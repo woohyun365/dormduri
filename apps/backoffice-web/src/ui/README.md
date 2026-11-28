@@ -15,7 +15,7 @@
   (`-[…]`)과 임의 속성(`[prop:value]`), CSS 변수 축약(`-(--…)`), raw 색 값, `font-sans`·`font-serif`·`font-mono`는
   [`eslint.config.mjs`](../../eslint.config.mjs)의 `no-restricted-syntax`가 오류로 막습니다. 같은 목록에 server action 금지(앱
   README §1)가 함께 있습니다. 한 파일에 걸린 뒤 block의 같은 rule 옵션이 앞 옵션을 바꾸므로 두 금지는 한 목록이어야 하고,
-  [`presentation-lint.test.ts`](./presentation-lint.test.ts)가 금지·허용 예와 실효 설정으로 그 목록을 지킵니다.
+  [`test/architecture/presentation-lint.spec.ts`](../../test/architecture/presentation-lint.spec.ts)가 금지·허용 예와 실효 설정으로 그 목록을 지킵니다.
 - 임의 selector variant(`[&>li]:` 등)는 값을 싣지 않아 lint가 막지 않지만 쓰지 않습니다. 같은 모양이 다시 필요하면 `globals.css`에
   `@utility`·`@custom-variant`로 이름을 붙입니다(예: `focus-ring`, `grid-cols-master-detail`).
 - 간격의 작은 값(`p-4`·`gap-2` 등)은 Tailwind 기본 배수(`--spacing`, 4px)를 쓰고, 화면의 큰 틀 간격은 아래 간격 역할을 씁니다. 글꼴
@@ -88,7 +88,7 @@
 1. 새 화면이 지금 역할로 표현할 수 없는 값을 쓰면 역할 이름을 정해 `globals.css` `@theme`에 더하고 이 절 표에 행을 둡니다. 이름은
    쓰는 곳의 역할이고 값이나 색 이름(`slate`, `blue`)을 담지 않습니다. 폭별로 다르면 같은 이름을 `@media`의 `:root`에서 바꿉니다.
 2. 다른 theme 변수를 참조하는 값은 `@theme inline`에 둡니다. utility가 참조한 값을 그대로 씁니다.
-3. 쓰지 않게 된 token·utility·variant는 그 변경이 지웁니다. 이름을 바꾸면 lint message와 `presentation-lint.test.ts` 허용 예의 이름도
+3. 쓰지 않게 된 token·utility·variant는 그 변경이 지웁니다. 이름을 바꾸면 lint message와 `test/architecture/presentation-lint.spec.ts` 허용 예의 이름도
    같은 변경에서 맞춥니다.
 
 ## ③ 앱 셸

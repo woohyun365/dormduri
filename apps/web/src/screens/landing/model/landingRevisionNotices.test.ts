@@ -4,7 +4,7 @@ import {
   INTERNAL_COPY_PATTERN,
   RAW_ID_PATTERN,
   copyStrings,
-} from '@/screens/ui/__tests__/userCopyChecks';
+} from '@/screens/ui/test-support/userCopyChecks';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import { landingCopy } from './landingCopy';
 import { toLandingRevisionLines } from './landingRevisionNotices';

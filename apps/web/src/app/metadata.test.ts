@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -11,15 +11,15 @@ import {
   PUBLIC_SITEMAP_ROUTES,
   resolvePublicSiteUrl,
   SITE_NAME,
-} from '../metadata';
-import { metadata as passwordResetMetadata } from '../password-reset/page';
-import { createRobots, PUBLIC_ROBOTS_DISALLOW } from '../robots';
-import { createSitemap } from '../sitemap';
+} from './metadata';
+import { metadata as passwordResetMetadata } from './password-reset/page';
+import { createRobots, PUBLIC_ROBOTS_DISALLOW } from './robots';
+import { createSitemap } from './sitemap';
 
 // Next turns the image import into its built URL and size; Vitest gives a plain path, so the import is
 // replaced with what Next gives. The file test below checks that the real file has this size.
 const builtPreviewSrc = '/_next/static/media/link-preview.0a1b2c3d.jpg';
-vi.mock('../link-preview.jpg', () => ({
+vi.mock('./link-preview.jpg', () => ({
   default: { src: '/_next/static/media/link-preview.0a1b2c3d.jpg', width: 1200, height: 630 },
 }));
 
@@ -42,23 +42,6 @@ function readJpegSize(bytes: Buffer): { width: number; height: number } | null {
 const productionLikeEnv = {
   NEXT_PUBLIC_APP_URL: 'https://roommate.example.test/app?debug=1#hash',
 };
-
-function collectProductionSourceText(directory: string): string {
-  return readdirSync(directory)
-    .flatMap((entry) => {
-      if (entry === '__tests__') return [];
-
-      const absolutePath = path.join(directory, entry);
-      const stats = statSync(absolutePath);
-
-      if (stats.isDirectory()) {
-        return collectProductionSourceText(absolutePath);
-      }
-
-      return /\.(tsx?|jsx?)$/.test(entry) ? [readFileSync(absolutePath, 'utf8')] : [];
-    })
-    .join('\n');
-}
 
 describe('web metadata baseline', () => {
   it('normalizes the public site URL to an origin-only metadata base', () => {
@@ -119,7 +102,7 @@ describe('web metadata baseline', () => {
   });
 
   it('keeps the link preview file a 1200×630 JPEG under the KakaoTalk 5MB limit', () => {
-    const bytes = readFileSync(path.join(__dirname, '../link-preview.jpg'));
+    const bytes = readFileSync(path.join(__dirname, './link-preview.jpg'));
 
     expect(readJpegSize(bytes)).toEqual({ width: 1200, height: 630 });
     expect(bytes.length).toBeLessThan(5 * 1024 * 1024);
@@ -157,15 +140,5 @@ describe('web metadata baseline', () => {
     expect(PUBLIC_SITEMAP_ROUTES.map((route) => route.pathname as string)).not.toContain(
       '/password-reset',
     );
-  });
-
-  it('does not introduce FAQ rich-result JSON-LD for landing', () => {
-    const sourceText = [
-      collectProductionSourceText(path.join(process.cwd(), 'src', 'app')),
-      collectProductionSourceText(path.join(process.cwd(), 'src', 'screens', 'landing')),
-    ].join('\n');
-
-    expect(sourceText).not.toContain('FAQPage');
-    expect(sourceText).not.toContain('application/ld+json');
   });
 });

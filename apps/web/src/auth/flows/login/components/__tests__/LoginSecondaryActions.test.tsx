@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import {
   LoginLegalFooter,
   LoginPasswordResetAction,
@@ -71,6 +72,7 @@ describe('LoginSecondaryActions', () => {
       notice.compareDocumentPosition(legalNavigation) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.queryByRole('link', { name: '자세히 보기' })).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
   });
 
   it('pending 상태에서는 비밀번호 찾기 action을 잠근다', async () => {

@@ -128,7 +128,7 @@ const eslintConfig = defineConfig([
   },
 
   {
-    files: ['src/**/*.test.{ts,tsx}', 'src/test-setup.ts'],
+    files: ['src/**/*.test.{ts,tsx}', 'src/test-setup.ts', 'test/**/*.{ts,tsx}'],
     languageOptions: {
       parserOptions: {
         projectService: false,

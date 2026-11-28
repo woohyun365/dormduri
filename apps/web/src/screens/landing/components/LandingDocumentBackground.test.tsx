@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LandingDocumentBackground } from '../components/LandingDocumentBackground';
+import { LandingDocumentBackground } from './LandingDocumentBackground';
 
 const frameBackground = 'rgb(11, 13, 24)';
 

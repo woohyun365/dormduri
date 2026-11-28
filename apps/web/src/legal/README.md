@@ -63,7 +63,7 @@ Release handoff:
   (`docs/runbooks/legal-publication.md`); the seed holds the first versions only.
 - Document id, version and effective-date rules belong to
   [legal-basis.md LB-R6](../../../../docs/policies/legal-basis.md).
-- `__tests__/legal-document-source-sync.test.ts` checks the seed versions in effect and the first
+- `test-support/legal-seed-documents.test.ts` checks the seed versions in effect and the first
   revision drafts: the inquiry email equals the footer address the Landing and Legal screens share
   (`src/screens/ui/model/serviceNotices.ts`), the overseas transfer and retention tables. It runs in the Web CI lane; the change classifier also runs that lane when
   only an API legal seed file changes (`WEB_TEST_API_SEED_FILES` in
@@ -72,8 +72,8 @@ Release handoff:
 Verification surface:
 
 - The `/terms`·`/privacy` screens, routes and their e2e are listed in the
-  [screens/legal README](../screens/legal/README.md#검사); `__tests__/legal-document-boundary.spec.ts`
-  keeps the routes `force-dynamic` and off the legacy constants.
+  [screens/legal README](../screens/legal/README.md#검사); the e2e last-success case shows that the
+  routes read per request (the check time appears when the API cannot be read).
 - Loader tests cover each failure kind, the 404 file deletion, malformed version keys without an
   API call, the timeout, an invalid kept file, and a write failure that still shows the published
   version.

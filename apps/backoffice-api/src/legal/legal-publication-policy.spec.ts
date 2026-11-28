@@ -34,6 +34,33 @@ const check = (
 ) => policy.checkLegalPublication({ candidate: next, versions, now: NOW, recipientCount });
 
 describe('legal publication checks at decision time', () => {
+  it('follows the latest of several historical records for the first publication', () => {
+    // Listed out of date order: the first publication starts the day after the latest record ends.
+    const versions = [
+      version({
+        noticeClass: 'HISTORICAL',
+        effectiveDate: '2026-03-01',
+        appliesUntil: '2026-05-31',
+      }),
+      version({
+        noticeClass: 'HISTORICAL',
+        effectiveDate: '2025-01-01',
+        appliesUntil: '2026-02-28',
+      }),
+    ];
+    expect(
+      check(candidate({ noticeClass: 'INITIAL', effectiveDate: '2026-06-01' }), versions),
+    ).toEqual({
+      ok: true,
+    });
+    expect(
+      check(candidate({ noticeClass: 'INITIAL', effectiveDate: '2026-03-01' }), versions),
+    ).toEqual({
+      ok: false,
+      reason: 'initial_not_after_history',
+    });
+  });
+
   it('needs seven days of notice for a general version and thirty for a significant one', () => {
     expect(check(candidate({ noticeClass: 'GENERAL', effectiveDate: '2026-12-07' }))).toEqual({
       ok: false,

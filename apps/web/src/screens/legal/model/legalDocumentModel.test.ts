@@ -10,7 +10,7 @@ import {
   INTERNAL_COPY_PATTERN,
   RAW_ID_PATTERN,
   copyStrings,
-} from '@/screens/ui/__tests__/userCopyChecks';
+} from '@/screens/ui/test-support/userCopyChecks';
 import {
   privacyComparison,
   privacyPage,

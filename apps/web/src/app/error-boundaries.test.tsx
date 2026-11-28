@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import RouteError from '../error';
-import GlobalError from '../global-error';
+import RouteError from './error';
+import GlobalError from './global-error';
 import { createRecordingOperationalTelemetryAdapter } from '@/observability/operational/adapters/recording';
 import {
   operationalTelemetry,
