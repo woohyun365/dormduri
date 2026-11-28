@@ -1,4 +1,4 @@
-// User host CD의 AWS 정책 원본(infra/aws/iam/*.json, infra/aws/ecr/lifecycle-policy.json) 계약. 각 함수는 어긋난 점의
+// AWS 정책 원본(infra/aws/iam/*.json, infra/aws/ssm/*.json, infra/aws/ecr/lifecycle-policy.json) 계약. 각 함수는 어긋난 점의
 // 목록을 돌려준다(빈 목록 = 통과). 기준: OIDC trust는 aud와 정확한 sub를 StringEquals로만 받는다. role은 workflow마다
 // 나뉜다: web-cd(`publish-role.*`·`deploy-role.*`, web·ingress 두 repository와 `dormduri-web-deploy`)와 api-cd
 // (`api-publish-role.*`·`api-deploy-role.*`, api·api-migrate·observability-config 세 repository와 `dormduri-api-deploy`,
@@ -9,6 +9,9 @@
 // repository와 `dormduri-backoffice-deploy`, 대상 tag `backoffice-app`)와 백오피스 host role(`backoffice-host-role.*`, 세
 // repository pull과 `/dormduri/production/backoffice` 하나). 백오피스 host role의 신뢰 정책은 host-role.trust.json과 같다.
 // 첫 owner 등록 code document(`dormduri-backoffice-bootstrap-owner`)는 어느 CD role도 보낼 수 없다(Owner 관리 권한만).
+// 관측 도구 접속(`ssm/dormduri-obs-*.json`·`iam/observability-forward.permissions.json`): 관측 permission set은 user host
+// (tag `user-app`)에 관측 session document 셋으로만 session을 열고, document마다 관측 loopback port 하나를 고정한다. 기본
+// shell document는 ssm:SessionDocumentAccessCheck로 막는다(조건이 없으면 document 없이 부른 StartSession이 기본 shell로 열린다).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -35,6 +38,14 @@ export const BACKOFFICE_DEPLOY_DOCUMENT = 'dormduri-backoffice-deploy';
 export const BACKOFFICE_HOST_SECRETS = Object.freeze(['/dormduri/production/backoffice']);
 export const USER_HOST_TARGET = 'user-app';
 export const BACKOFFICE_HOST_TARGET = 'backoffice-app';
+// Grafana·Prometheus·Alertmanager의 host loopback port(infra/deploy/user/api/compose.yml)마다 document 하나. Loki는 Grafana로만
+// 본다. Port를 매개변수로 받지 않고 고정한다(AWS session document schema의 Port 예시와 같은 모양).
+export const OBSERVABILITY_FORWARD_DOCUMENTS = Object.freeze({
+  'dormduri-obs-grafana': '3001',
+  'dormduri-obs-prometheus': '9090',
+  'dormduri-obs-alertmanager': '9093',
+});
+export const OBSERVABILITY_PORTS = Object.freeze(Object.values(OBSERVABILITY_FORWARD_DOCUMENTS));
 export const PLACEHOLDERS = Object.freeze([
   '<ACCOUNT_ID>',
   '<GITHUB_OWNER_ID>',
@@ -247,6 +258,67 @@ export function hostSecretProblems(policy, { name = 'host secrets', secrets = HO
   return problems;
 }
 
+// 관측 session document: AWS-StartPortForwardingSession과 같은 모양에서 host port를 하나로 고정한다. portNumber·host
+// 매개변수가 없어 다른 port나 host 밖(RDS 등)으로 포워딩하지 못한다.
+export function observabilityDocumentProblems(documentName, document) {
+  const name = `observability forward document ${documentName}`;
+  const port = OBSERVABILITY_FORWARD_DOCUMENTS[documentName];
+  const problems = [];
+  if (document.schemaVersion !== '1.0') problems.push(`${name}: schemaVersion is not 1.0`);
+  if (document.sessionType !== 'Port') problems.push(`${name}: not a Port session`);
+  if (!sameSet(Object.keys(document.parameters ?? {}), ['localPortNumber']))
+    problems.push(`${name}: parameters are not only localPortNumber`);
+  const properties = document.properties ?? {};
+  if (
+    !sameSet(Object.keys(properties), ['portNumber', 'type', 'localPortNumber']) ||
+    properties.type !== 'LocalPortForwarding' ||
+    properties.localPortNumber !== '{{ localPortNumber }}'
+  )
+    problems.push(`${name}: properties are not a local port forwarding`);
+  if (properties.portNumber !== port) problems.push(`${name}: does not forward only port ${port}`);
+  return problems;
+}
+
+export function observabilityForwardProblems(policy) {
+  const name = 'observability forward permissions';
+  const problems = [];
+  const documentArns = Object.keys(OBSERVABILITY_FORWARD_DOCUMENTS).map(documentArnOf);
+  const startResources = asList(policy.Statement)
+    .filter((statement) => asList(statement.Action).includes('ssm:StartSession'))
+    .flatMap((statement) => asList(statement.Resource));
+  if (!sameSet(startResources, [nodeArn, ...documentArns]))
+    problems.push(
+      `${name}: ssm:StartSession reaches more than the user host and the observability documents`,
+    );
+  const documentChecked = (condition) =>
+    condition?.BoolIfExists?.['ssm:SessionDocumentAccessCheck'] === 'true' &&
+    sameSet(Object.keys(condition.BoolIfExists), ['ssm:SessionDocumentAccessCheck']);
+  // 자기가 연 session만 끝내고 다시 잇는다(AWS 예시의 session-id tag 조건).
+  const ownSessions = (resources, condition) =>
+    sameSet(resources, ['arn:aws:ssm:*:*:session/*']) &&
+    sameSet(Object.keys(condition ?? {}), ['StringEquals']) &&
+    sameSet(Object.keys(condition.StringEquals), ['ssm:resourceTag/aws:ssmmessages:session-id']) &&
+    condition.StringEquals['ssm:resourceTag/aws:ssmmessages:session-id'] === '${aws:userid}';
+  problems.push(
+    ...allowedStatements(name, policy, {
+      'ssm:StartSession': (resources, condition) =>
+        documentChecked(condition) &&
+        ((sameSet(resources, documentArns) && sameSet(Object.keys(condition), ['BoolIfExists'])) ||
+          (sameSet(resources, [nodeArn]) &&
+            sameSet(Object.keys(condition), ['BoolIfExists', 'StringEquals']) &&
+            sameSet(Object.keys(condition.StringEquals), [
+              'ssm:resourceTag/dormduri-deploy-target',
+            ]) &&
+            condition.StringEquals['ssm:resourceTag/dormduri-deploy-target'] === USER_HOST_TARGET)),
+      'ssm:DescribeInstanceInformation': anyResource,
+      'ssm:TerminateSession': ownSessions,
+      'ssm:ResumeSession': ownSessions,
+      'ssmmessages:OpenDataChannel': ownSessions,
+    }),
+  );
+  return problems;
+}
+
 export function lifecycleProblems(policy) {
   const problems = [];
   const rules = asList(policy.rules);
@@ -284,6 +356,9 @@ export function readPolicyTemplates(repoRoot) {
     resolve(repoRoot, 'infra/aws/ecr/lifecycle-policy.json'),
     'utf8',
   );
+  const ssmDirectory = resolve(repoRoot, 'infra/aws/ssm');
+  for (const name of readdirSync(ssmDirectory).filter((file) => file.endsWith('.json')))
+    files[`infra/aws/ssm/${name}`] = readFileSync(join(ssmDirectory, name), 'utf8');
   return files;
 }
 
@@ -306,9 +381,11 @@ export function checkPolicyTemplates(files) {
     'iam/host-role.ecr-pull.json',
     'iam/host-role.secrets-read.json',
     'iam/host-role.trust.json',
+    'iam/observability-forward.permissions.json',
     'iam/publish-role.permissions.json',
     'iam/publish-role.trust.json',
     'ecr/lifecycle-policy.json',
+    ...Object.keys(OBSERVABILITY_FORWARD_DOCUMENTS).map((document) => `ssm/${document}.json`),
   ].map((path) => `infra/aws/${path}`);
   if (!sameSet(Object.keys(files), expected)) {
     return [`policy files differ: ${Object.keys(files).sort().join(', ')}`];
@@ -355,5 +432,9 @@ export function checkPolicyTemplates(files) {
     ...hostPermissionProblems(json('iam/host-role.ecr-pull.json')),
     ...hostSecretProblems(json('iam/host-role.secrets-read.json')),
     ...lifecycleProblems(json('ecr/lifecycle-policy.json')),
+    ...Object.keys(OBSERVABILITY_FORWARD_DOCUMENTS).flatMap((document) =>
+      observabilityDocumentProblems(document, json(`ssm/${document}.json`)),
+    ),
+    ...observabilityForwardProblems(json('iam/observability-forward.permissions.json')),
   ];
 }
