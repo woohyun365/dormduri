@@ -11,7 +11,8 @@
 // 첫 owner 등록 code document(`dormduri-backoffice-bootstrap-owner`)는 어느 CD role도 보낼 수 없다(Owner 관리 권한만).
 // 관측 도구 접속(`ssm/dormduri-obs-*.json`·`iam/observability-forward.permissions.json`): 관측 permission set은 user host
 // (tag `user-app`)에 관측 session document 셋으로만 session을 열고, document마다 관측 loopback port 하나를 고정한다. 기본
-// shell document는 ssm:SessionDocumentAccessCheck로 막는다(조건이 없으면 document 없이 부른 StartSession이 기본 shell로 열린다).
+// shell document는 AWS 문서가 권하는 ssm:SessionDocumentAccessCheck로도 막는다(조건 없는 운영자 permission set도 document 없는
+// StartSession이 거부됨을 시험했지만, 그 거부에 기대지 않는다).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
