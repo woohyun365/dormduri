@@ -20,10 +20,10 @@ const fixtures = JSON.parse(
 const legalEvidence = [
   { path: 'docs/policies/legal-basis.md' },
   { path: 'apps/web/src/screens/legal/LegalDocumentScreen.tsx' },
-  { path: 'apps/web/src/app/api/legal/documents/[kind]/route.ts' },
+  { path: 'apps/web/src/app/api/legal/documents/active-bundle/route.ts' },
   { path: 'apps/api/src/legal/legal.controller.ts' },
   { path: 'packages/shared/src/legal/contract.ts' },
-  { path: 'apps/web/src/screens/legal/__tests__/LegalDocumentScreen.test.tsx' },
+  { path: 'apps/web/src/screens/legal/LegalDocumentScreen.test.tsx' },
 ];
 
 test('discovers policy, FE, BFF, BE, shared contract, and test candidates for Legal analysis', () => {

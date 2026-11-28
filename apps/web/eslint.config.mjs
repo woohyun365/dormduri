@@ -171,24 +171,51 @@ const screensFeatureEntryPattern = {
 // Relative imports stay inside the feature root. A file `depth` directories below src/screens
 // (depth 1 = feature root) may climb `depth - 1` levels; files at the src/screens root may not
 // climb. Files deeper than the last block keep the alias rule only.
-const screensRelativeDepthBlocks = [0, 1, 2, 3, 4, 5, 6].map((depth) => ({
-  files: [`src/screens/${'*/'.repeat(depth)}*.{ts,tsx}`],
-  rules: {
-    'no-restricted-imports': [
-      'error',
-      {
-        paths: [sentryImportPath],
-        patterns: [
-          screensFeatureEntryPattern,
-          {
-            regex: String.raw`^(?:\./)?(?:\.\./){${Math.max(depth, 1)}}`,
-            message: `기능 root 밖의 파일은 상대 경로 대신 공개 entry(@/screens/<기능>)나 @/screens/ui/**로 import하세요. ${screensReadme}`,
-          },
-        ],
-      },
-    ],
-  },
+const screensDepths = [0, 1, 2, 3, 4, 5, 6];
+const screensDepthFiles = (depth) => [`src/screens/${'*/'.repeat(depth)}*.{ts,tsx}`];
+const screensRelativePattern = (depth) => ({
+  regex: String.raw`^(?:\./)?(?:\.\./){${Math.max(depth, 1)}}`,
+  message: `기능 root 밖의 파일은 상대 경로 대신 공개 entry(@/screens/<기능>)나 @/screens/ui/**로 import하세요. ${screensReadme}`,
+});
+const screensImports = (patterns) => [
+  'error',
+  { paths: [sentryImportPath], patterns: [screensFeatureEntryPattern, ...patterns] },
+];
+const screensRelativeDepthBlocks = screensDepths.map((depth) => ({
+  files: screensDepthFiles(depth),
+  rules: { 'no-restricted-imports': screensImports([screensRelativePattern(depth)]) },
 }));
+
+// L2: product files of the screen layer (tests, stories and test-support excluded) import @/ paths
+// only inside @/screens/**; the old feature directories (@/legal, @/auth, @/app …) stay outside it.
+// Stories and tests read @/legal/test-support, so they keep the options above. These blocks replace
+// the options above for product files, so they repeat the Sentry path, the feature entry pattern
+// and each depth's relative pattern; the model blocks below still replace them for model/ files.
+const screensProductIgnores = [
+  'src/screens/**/__tests__/**',
+  'src/screens/**/*.{test,spec}.{ts,tsx}',
+  'src/screens/**/*.stories.{ts,tsx}',
+  'src/screens/**/__stories__/**',
+  'src/screens/**/test-support/**',
+];
+const screensAliasPattern = {
+  regex: String.raw`^@/(?!screens(?:/|$))`,
+  message: `화면 계층 제품 파일은 @/screens/** 밖의 @/ 경로(옛 기능 디렉터리 @/legal·@/auth·@/app 등)를 import하지 않습니다. 필요한 값은 route가 props로 넘기거나 화면 계층 안에 둡니다. ${screensReadme}`,
+};
+const screensProductBlocks = [
+  {
+    files: ['src/screens/**/*.{ts,tsx}'],
+    ignores: screensProductIgnores,
+    rules: { 'no-restricted-imports': screensImports([screensAliasPattern]) },
+  },
+  ...screensDepths.map((depth) => ({
+    files: screensDepthFiles(depth),
+    ignores: screensProductIgnores,
+    rules: {
+      'no-restricted-imports': screensImports([screensRelativePattern(depth), screensAliasPattern]),
+    },
+  })),
+];
 
 // Renderer-neutral model (portable-now): src/screens/*/model/**, tests excluded. The rest of
 // src/screens and apps/web/src (BFF, navigation, storage, routes) is web-only, and the old screen
@@ -320,8 +347,9 @@ const eslintConfig = defineConfig([
   },
 
   // The test-only legal seed path (src/legal/test-support) holds the API seed text for tests, stories and the Playwright
-  // fixture. Production code never imports it; no other block sets this rule, so the
-  // screen layer blocks that redefine no-restricted-imports do not drop it.
+  // fixture, and the screen layer test-support (src/screens/ui/test-support) holds test checks. Production code never
+  // imports either; no other block sets this rule, so the screen layer blocks that redefine
+  // no-restricted-imports do not drop it.
   {
     files: ['src/**/*.{ts,tsx,js,mjs}'],
     ignores: [
@@ -331,6 +359,7 @@ const eslintConfig = defineConfig([
       'src/**/__stories__/**',
       'src/auth/stories/**',
       'src/legal/test-support/**',
+      'src/screens/ui/test-support/**',
       'src/test-setup.ts',
     ],
     rules: {
@@ -345,6 +374,11 @@ const eslintConfig = defineConfig([
               message:
                 'src/legal/test-support는 test·story 전용 seed 원본입니다. 제품 code는 공개 열람 API 응답만 씁니다(apps/web/src/legal/README.md).',
             },
+            {
+              target: './src',
+              from: './src/screens/ui/test-support',
+              message: `src/screens/ui/test-support는 test 전용 확인 함수입니다. 제품 code는 import하지 않습니다(${screensReadme}).`,
+            },
           ],
         },
       ],
@@ -352,7 +386,12 @@ const eslintConfig = defineConfig([
   },
 
   {
-    files: ['src/**/*.{test,spec}.{ts,tsx}', 'src/**/__tests__/**/*.{ts,tsx}', 'src/test-setup.ts'],
+    files: [
+      'src/**/*.{test,spec}.{ts,tsx}',
+      'src/**/__tests__/**/*.{ts,tsx}',
+      'src/test-setup.ts',
+      'test/**/*.{ts,tsx}',
+    ],
     languageOptions: {
       parserOptions: {
         projectService: false,
@@ -401,13 +440,11 @@ const eslintConfig = defineConfig([
     rules: {
       ...jsxA11yRecommended,
       'no-empty': 'error',
-      'no-restricted-imports': [
-        'error',
-        { paths: [sentryImportPath], patterns: [screensFeatureEntryPattern] },
-      ],
+      'no-restricted-imports': screensImports([]),
     },
   },
   ...screensRelativeDepthBlocks,
+  ...screensProductBlocks,
 
   // Raw style values: screens without tests, plus the token sample stories.
   {

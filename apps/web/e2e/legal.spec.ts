@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { formatLegalCheckedAt } from '@/screens/legal/model/legalDocumentModel';
 import { legalDocumentNames, legalScreenCopy } from '@/screens/legal/model/legalScreenCopy';
-import { INTERNAL_COPY_PATTERN } from '@/screens/ui/__tests__/userCopyChecks';
+import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import { WEB_E2E_LEGAL_CHECKED_AT } from './support/legal-last-success-fixture';
 
 // The Web-only lane has no API, so the two documents in effect come from the last success files the global setup

@@ -377,6 +377,18 @@ test('the repository catalog loads and picks documents by the Owner overlap rule
       `${path}: ${picked.join()}`,
     );
   }
+  // The app static contract tests (lint configuration fixtures in apps/<app>/test/architecture) select the
+  // repository structure document with swe. These are the real files, not example paths.
+  for (const path of [
+    'apps/web/test/architecture/presentation-lint.spec.ts',
+    'apps/backoffice-web/test/architecture/presentation-lint.spec.ts',
+  ]) {
+    const picked = pick(path);
+    assert.ok(
+      picked.includes('web-infra-repository-structure') && picked.includes('swe'),
+      `${path}: ${picked.join()}`,
+    );
+  }
   for (const path of ['apps/api/vitest.config.ts', 'apps/backoffice-api/vitest.config.ts']) {
     const picked = pick(path);
     assert.ok(!picked.includes('web-infra-repository-structure'), `${path}: ${picked.join()}`);

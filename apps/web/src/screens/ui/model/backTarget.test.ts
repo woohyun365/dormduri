@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goesBack } from '../model/backTarget';
+import { goesBack } from './backTarget';
 
 const site = 'https://dormduri.com';
 const missing = `${site}/no-such-page`;

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isValidElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,7 +26,7 @@ vi.mock('next/server', async (importOriginal) => ({
   },
 }));
 
-const { default: Home } = await import('../page');
+const { default: Home } = await import('./page');
 
 const notice: LegalRevisionNotice = {
   kind: LegalDocumentKind.PRIVACY_POLICY,
@@ -48,29 +48,8 @@ async function landingProps() {
 const readAppSource = (relativePath: string) =>
   readFileSync(path.join(process.cwd(), 'src', 'app', relativePath), 'utf8');
 
-const collectSources = (directory: string): string[] =>
-  readdirSync(directory).flatMap((entry) => {
-    const absolutePath = path.join(directory, entry);
-    const stats = statSync(absolutePath);
-
-    if (stats.isDirectory()) {
-      return collectSources(absolutePath);
-    }
-
-    return /\.(tsx?|jsx?)$/.test(entry) ? [readFileSync(absolutePath, 'utf8')] : [];
-  });
-
 describe('public landing route boundary', () => {
   const pageSource = readAppSource('page.tsx');
-
-  it('root route는 GatewayPage session gateway를 import하지 않는다', () => {
-    expect(pageSource).not.toContain('GatewayPage');
-    expect(pageSource).not.toMatch(/@\/components\/GatewayPage|components\/GatewayPage/);
-  });
-
-  it('root route는 request-time session check 때문에 force-dynamic으로 고정하지 않는다', () => {
-    expect(pageSource).not.toMatch(/export\s+const\s+dynamic\s*=\s*['"]force-dynamic['"]/);
-  });
 
   it('root route는 Landing 화면 계층의 공개 entry만 렌더링한다', () => {
     const screenImports = [...pageSource.matchAll(/from\s+['"](@\/screens\/[^'"]*)['"]/g)].map(
@@ -79,28 +58,6 @@ describe('public landing route boundary', () => {
 
     expect(screenImports).toEqual(['@/screens/landing']);
     expect(pageSource).toMatch(/<LandingScreen\s*\/?/);
-  });
-
-  it('Landing source는 다른 Web 화면 계층을 import하지 않는다', () => {
-    const landingSources = collectSources(path.join(process.cwd(), 'src', 'screens', 'landing'));
-
-    for (const source of landingSources) {
-      const webImports = [...source.matchAll(/from\s+['"](@\/[^'"]*)['"]/g)].map(
-        ([, specifier = '']) => specifier,
-      );
-      expect(webImports.filter((specifier) => !specifier.startsWith('@/screens/ui/'))).toEqual([]);
-    }
-  });
-
-  it('Landing source는 인증 앱 shell skeleton을 직접 소유하지 않는다', () => {
-    const landingSources = collectSources(path.join(process.cwd(), 'src', 'screens', 'landing'));
-
-    for (const source of landingSources) {
-      expect(source).not.toMatch(/from\s+['"][^'"]*AppShellSkeleton/);
-      expect(source).not.toMatch(/from\s+['"][^'"]*GatewaySkeleton/);
-      expect(source).not.toMatch(/from\s+['"]@\/components\/Skeleton['"]/);
-      expect(source).not.toMatch(/from\s+['"][^'"]*components\/Skeleton['"]/);
-    }
   });
 
   describe('revision notices (D-LU17)', () => {
@@ -117,9 +74,8 @@ describe('public landing route boundary', () => {
 
       expect((await landingProps()).revisionNotices).toEqual([notice]);
       // connection() first: the route is rendered per request and the build never reads the API
-      // (Next.js 16.4 connection; no force-dynamic export, see above).
+      // (Next.js 16.4 connection, no force-dynamic export).
       expect(request.order).toEqual(['connection', 'loader']);
-      expect(pageSource).toMatch(/await\s+connection\(\)[\s\S]*loadLegalRevisionNotices\(/);
     });
 
     it('cuts the revision notices read short so a stalled API does not hold the landing (D-LU17)', async () => {

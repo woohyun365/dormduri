@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  closeSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -60,8 +62,26 @@ const replace = (directory: string, name: string, write: (path: string) => void)
   write(path);
 };
 
-const run = (command: string, args: string[], input?: string) =>
-  spawnSync(command, args, { encoding: 'utf8', input });
+// A JSON bundle goes to the child's stdin from a temporary file, not through spawnSync `input`: from a forked vitest
+// worker on macOS, a pipe write of the oversized bundle (about 64 KiB) sometimes left python waiting on stdin (#953).
+// spawnSync blocks the worker, so the vitest test timeout cannot end a stuck child; the run timeout does, and the case
+// fails instead of hanging the unit run.
+const RUN_TIMEOUT_MS = 10_000;
+let inputCount = 0;
+const run = (command: string, args: string[], input?: string) => {
+  const options = { encoding: 'utf8', timeout: RUN_TIMEOUT_MS, killSignal: 'SIGKILL' } as const;
+  if (input === undefined) return spawnSync(command, args, options);
+  inputCount += 1;
+  const inputPath = join(root, `stdin-${inputCount}.json`);
+  writeFileSync(inputPath, input, { mode: 0o600 });
+  const stdin = openSync(inputPath, 'r');
+  try {
+    return spawnSync(command, args, { ...options, stdio: [stdin, 'pipe', 'pipe'] });
+  } finally {
+    closeSync(stdin);
+    rmSync(inputPath, { force: true });
+  }
+};
 const nodePasses = (directory: string) => run('sh', [nodeVerify, directory]).status === 0;
 const pythonPasses = (directory: string) =>
   run('python3', ['-I', pythonBundle, 'verify', contractPath, directory]).status === 0;

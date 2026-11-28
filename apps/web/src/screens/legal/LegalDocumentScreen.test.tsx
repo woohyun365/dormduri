@@ -11,7 +11,7 @@ import {
   LegalUnavailableScreen,
   LegalVersionNotFoundScreen,
   type LegalDocumentScreenProps,
-} from '../index';
+} from './index';
 import {
   STORY_CHECKED_AT,
   firstVersionComparison,
@@ -27,18 +27,18 @@ import {
   termsPage,
   termsScheduledComparison,
   termsScheduledPage,
-} from '../__stories__/storyDocuments';
+} from './__stories__/storyDocuments';
 import {
   formatLegalCheckedAt,
   MAJOR_CHANGE_LABEL,
   toLegalChangeSummaryView,
-} from '../model/legalDocumentModel';
+} from './model/legalDocumentModel';
 import {
   legalDocumentIntros,
   legalDocumentNames,
   legalScreenCopy,
   legalShellCopy,
-} from '../model/legalScreenCopy';
+} from './model/legalScreenCopy';
 
 const PRIVACY = LegalDocumentKind.PRIVACY_POLICY;
 const TERMS = LegalDocumentKind.TERMS_OF_SERVICE;

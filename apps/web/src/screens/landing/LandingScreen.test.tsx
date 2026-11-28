@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/shared/legal';
 import { brandName } from '@/screens/ui/brand';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
-import { LandingScreen } from '../LandingScreen';
+import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
+import { LandingScreen } from './LandingScreen';
 import {
   beforeStack,
   flowStepOrder,
@@ -13,8 +14,8 @@ import {
   heroAsk,
   landingCopy,
   landingSectionIds,
-} from '../model/landingCopy';
-import { LANDING_POLICY_COPY, LANDING_SURFACE_SECTION_IDS } from '../model/landingPolicyCopy';
+} from './model/landingCopy';
+import { LANDING_POLICY_COPY, LANDING_SURFACE_SECTION_IDS } from './model/landingPolicyCopy';
 
 type ImageSource = string | { src: string };
 const srcOf = (src: ImageSource) => (typeof src === 'string' ? src : src.src);
@@ -259,6 +260,7 @@ describe('LandingScreen', () => {
 
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(container.textContent).not.toMatch(/draft|scope|capability|registration|round-\d/i);
+    expect(container).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
   });
   describe('the revision line (D-LU17)', () => {
     const scheduled = (

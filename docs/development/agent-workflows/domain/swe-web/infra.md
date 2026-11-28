@@ -100,7 +100,7 @@ repository-structure 하위 layer에 둡니다.
 
 ### binding 키
 
-- `{{binding:repo-structure.workspace-layout}}`: workspace 선언, 최상위와 app의 e2e project, app test 설정의 위치
+- `{{binding:repo-structure.workspace-layout}}`: workspace 선언, 최상위와 app의 e2e project, app test 설정, app 정적 계약 test의 위치
 
 ## topology-runtime-config
 

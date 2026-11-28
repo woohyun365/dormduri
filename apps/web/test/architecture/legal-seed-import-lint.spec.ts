@@ -3,11 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { ESLint, type Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
-const webRoot = fileURLToPath(new URL('../../..', import.meta.url));
+const webRoot = fileURLToPath(new URL('../..', import.meta.url));
 const rule = 'import/no-restricted-paths';
 
 // Fixture paths do not exist on disk, so the TypeScript projects cannot parse them; the rule needs only the import
-// resolver (presentation-lint.test.ts lints its fixtures the same way).
+// resolver (presentation-lint.spec.ts lints its fixtures the same way).
 const untypedParse: Linter.Config = {
   files: ['**/*.{ts,tsx}'],
   languageOptions: { parserOptions: { projectService: false, project: null } },

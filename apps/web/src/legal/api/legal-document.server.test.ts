@@ -13,8 +13,8 @@ import {
   loadLegalDocumentPage,
   loadLegalRevisionNotices,
   loadLegalVersionComparison,
-} from '../api/legal-document.server';
-import { readLegalLastSuccess, writeLegalLastSuccess } from '../api/legal-last-success.store';
+} from './legal-document.server';
+import { readLegalLastSuccess, writeLegalLastSuccess } from './legal-last-success.store';
 import {
   seedLegalDocumentPage,
   seedLegalRevisionNotices,

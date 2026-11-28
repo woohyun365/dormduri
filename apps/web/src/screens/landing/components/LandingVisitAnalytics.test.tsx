@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import type { ImgHTMLAttributes, ScriptHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LandingScreen } from '../LandingScreen';
-import { LandingVisitAnalytics } from '../components/LandingVisitAnalytics';
+import { LandingVisitAnalytics } from './LandingVisitAnalytics';
 
 type ImageSource = string | { src: string };
 const srcOf = (src: ImageSource) => (typeof src === 'string' ? src : src.src);

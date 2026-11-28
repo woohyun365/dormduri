@@ -20,6 +20,7 @@
     "src/**/*.spec.tsx",
     "src/test-setup.ts",
     "src/__fixtures__/**/*.ts",
+    "test/**/*.ts",
     "type-tests/**/*.ts"
   ],
   "exclude": ["node_modules", ".next", "coverage"]

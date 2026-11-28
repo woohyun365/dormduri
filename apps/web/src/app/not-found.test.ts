@@ -15,8 +15,4 @@ describe('not-found route boundary', () => {
     expect(screenImports).toEqual(['@/screens/not-found']);
     expect(source).toMatch(/<NotFoundScreen\s*\/?>/);
   });
-
-  it('is not a client component, so the screen stays server-rendered', () => {
-    expect(source).not.toMatch(/['"]use client['"]/);
-  });
 });

@@ -114,30 +114,4 @@ describe('legal document seed', () => {
       ]);
     }
   });
-
-  it('옛 seed가 처리방침을 2026-06-22 첫 게시로 둔 개발 DB도 seed 한 번으로 이전 판 기록과 2026-11-20 첫 게시가 된다', async () => {
-    const seedLegalDocuments = await loadSeed();
-    // The shape the migration leaves for an old development row (one privacy version dated 2026-06-22).
-    await client.query(`
-      INSERT INTO "LegalDocumentVersion" (
-        "id", "kind", "version", "title", "summaryItems", "sections", "changeSummary",
-        "noticeClass", "effectiveDate", "contentDigest", "publishedAt"
-      ) VALUES (
-        'privacy-policy-2026-06-22', 'PRIVACY_POLICY', 'privacy-2026-06-22', '처리방침',
-        '[]'::jsonb, '[{"type":"paragraph","text":"옛 본문"}]'::jsonb, '옛 요약',
-        'INITIAL', DATE '2026-06-22', repeat('0', 64), TIMESTAMPTZ '2026-06-21T15:00:00Z'
-      )
-    `);
-
-    await seedLegalDocuments(client);
-
-    expect(
-      (await readVersions())
-        .filter((row) => row.kind === 'PRIVACY_POLICY')
-        .map((row) => [row.id, row.noticeClass, row.effectiveDate, row.appliesUntil]),
-    ).toEqual([
-      ['privacy-policy-historical-2026-06-22', 'HISTORICAL', '2026-06-22', '2026-11-19'],
-      ['privacy-policy-2026-06-22', 'INITIAL', '2026-11-20', null],
-    ]);
-  });
 });

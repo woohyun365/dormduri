@@ -1,11 +1,7 @@
 import { LegalDocumentKind } from '@repo/shared/legal';
 import { describe, expect, it } from 'vitest';
-import {
-  isPublicLegalDocumentKind,
-  legalDocumentPaths,
-  legalVersionHref,
-} from '../model/legalAddress';
-import { formatLegalDate } from '../model/legalDates';
+import { isPublicLegalDocumentKind, legalDocumentPaths, legalVersionHref } from './legalAddress';
+import { formatLegalDate } from './legalDates';
 
 describe('legal version addresses', () => {
   it('addresses the version in force by the document and the others by version key (G-LU5)', () => {
