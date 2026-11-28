@@ -156,7 +156,7 @@ test가 깨지지 않아야 합니다.
 | 방문 통계 script: token 없음·있음(`spa:false`)·잘못된 형식                                       | `components/LandingVisitAnalytics.test.tsx`(형식), `src/config/env.schema.test.ts`(공개 build 입력)           |
 | Storybook 렌더·axe                                                                               | `pnpm --dir apps/web ci:storybook:build && pnpm --dir apps/web ci:storybook:visual`                           |
 | route가 공개 entry만 렌더링, 개정 예고 요청 때 읽기·짧은 timeout·못 읽을 때                      | `apps/web/src/app/page.test.ts`                                                                               |
-| 이 계층 밖 `@/` import 없음(지운 skeleton·옛 기능 디렉터리 포함)                                 | `apps/web/eslint.config.mjs` 화면 계층 제품 파일 블록, `apps/web/test/architecture/presentation-lint.spec.ts` |
+| 이 계층 밖 `@/` import·동적 `import()` 없음(지운 skeleton·옛 기능 디렉터리 포함)                 | `apps/web/eslint.config.mjs` 화면 계층 제품 파일 블록, `apps/web/test/architecture/presentation-lint.spec.ts` |
 | 개정 예고 줄 고르기·띠 문구, 띠 줄과 link, 띠 없음                                               | `model/landingRevisionNotices.test.ts`, `LandingScreen.test.tsx`                                              |
 | 개정 예고 띠: 390×844 첫 화면, 320·1440px 가로 넘침, header 붙음, 처리방침 굵기                  | `apps/web/e2e/storybook/landing.storybook.ts`                                                                 |
 | 실제 `/`: 첫 화면 고지·주 행동 크기·focus·가로 넘침·목적지                                       | `apps/web/e2e/landing.spec.ts`(`pnpm web:e2e`)                                                                |

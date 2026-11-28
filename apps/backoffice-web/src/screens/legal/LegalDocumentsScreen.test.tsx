@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { LegalBackofficeVersion } from '@repo/shared/backoffice';
+import { LEGAL_VERSION_STATE_LABELS } from '@/ui/labels';
 import { LegalDocumentsScreen } from './LegalDocumentsScreen';
 import type { LegalDocumentsOverview } from './legal-types';
 
@@ -57,12 +58,14 @@ describe('LegalDocumentsScreen', () => {
 
     const table = screen.getByRole('region', { name: '개인정보 처리방침 판 목록' });
     const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows.map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual([
+    expect(rows.map((row) => within(row).getByRole('link').textContent)).toEqual([
       '2026-12-10',
-      '2026-11-20자기 승인',
+      '2026-11-20',
     ]);
-    expect(within(rows[0]!).getByText('시행 예정')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('시행 중')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText(LEGAL_VERSION_STATE_LABELS.scheduled)).toBeInTheDocument();
+    expect(within(rows[1]!).getByText(LEGAL_VERSION_STATE_LABELS.current)).toBeInTheDocument();
+    expect(within(rows[0]!).queryByText('자기 승인')).not.toBeInTheDocument();
+    expect(within(rows[1]!).getByText('자기 승인')).toBeInTheDocument();
     expect(within(table).getByRole('link', { name: '2026-12-10' })).toHaveAttribute(
       'href',
       `/legal/versions/${SCHEDULED_ID}`,

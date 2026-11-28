@@ -77,8 +77,8 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
   - `comparison`: `/comparison` 답. 읽지 못하면 `null`
 - `model/legalDocumentModel.ts`는 이 입력을 화면 model로 바꾸는 순수 함수입니다(본문 block과 heading id, 목차, 판 목록 줄, 안내,
   대조표 상태). 판 주소는 `src/screens/ui/model/legalAddress.ts`가 Landing 개정 예고 띠와 함께 만듭니다.
-- 이 화면의 제품 파일은 `@/legal/**`(옛 화면·data 읽기)을 import하지 않습니다. 화면 계층 제품 파일의 `@/screens/**` 밖 import를 막는
-  lint(`apps/web/eslint.config.mjs`, [화면 계층 import 규칙](../README.md#import-규칙))가 확인합니다.
+- 이 화면의 제품 파일은 `@/legal/**`(옛 화면·data 읽기)을 import하지 않습니다(동적 `import()` 포함). 화면 계층 제품 파일의
+  `@/screens/**` 밖 import를 막는 lint(`apps/web/eslint.config.mjs`, [화면 계층 import 규칙](../README.md#import-규칙))가 확인합니다.
 
 ## client 부품
 

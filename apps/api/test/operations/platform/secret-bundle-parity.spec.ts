@@ -65,10 +65,11 @@ const replace = (directory: string, name: string, write: (path: string) => void)
 // A JSON bundle goes to the child's stdin from a temporary file, not through spawnSync `input`: from a forked vitest
 // worker on macOS, a pipe write of the oversized bundle (about 64 KiB) sometimes left python waiting on stdin (#953).
 // spawnSync blocks the worker, so the vitest test timeout cannot end a stuck child; the run timeout does, and the case
-// fails instead of hanging the unit run.
+// fails instead of hanging the unit run. A timeout, a spawn failure or an end by signal is no verdict: run throws, so
+// a helper that reads a non-zero status as a refusal cannot pass a case whose expected verdict is a refusal.
 const RUN_TIMEOUT_MS = 10_000;
 let inputCount = 0;
-const run = (command: string, args: string[], input?: string) => {
+const spawn = (command: string, args: string[], input?: string) => {
   const options = { encoding: 'utf8', timeout: RUN_TIMEOUT_MS, killSignal: 'SIGKILL' } as const;
   if (input === undefined) return spawnSync(command, args, options);
   inputCount += 1;
@@ -81,6 +82,13 @@ const run = (command: string, args: string[], input?: string) => {
     closeSync(stdin);
     rmSync(inputPath, { force: true });
   }
+};
+const run = (command: string, args: string[], input?: string) => {
+  const result = spawn(command, args, input);
+  if (result.error) throw result.error;
+  if (result.status === null)
+    throw new Error(`${command} ended by ${result.signal ?? 'no status'}`);
+  return result;
 };
 const nodePasses = (directory: string) => run('sh', [nodeVerify, directory]).status === 0;
 const pythonPasses = (directory: string) =>

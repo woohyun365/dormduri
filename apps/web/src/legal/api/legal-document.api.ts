@@ -1,6 +1,7 @@
-export class LegalDocumentFetchError extends Error {
+// Thrown only by readJson; readLegalPublicResponse turns every throw into `failed`.
+class LegalDocumentFetchError extends Error {
   constructor(
-    public readonly code: 'LEGAL_DOCUMENT_UPSTREAM_UNAVAILABLE' | 'LEGAL_DOCUMENT_UPSTREAM_INVALID',
+    public readonly code: 'LEGAL_DOCUMENT_UPSTREAM_INVALID',
     message: string,
   ) {
     super(message);

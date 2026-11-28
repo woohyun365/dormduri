@@ -59,8 +59,16 @@ async function importOptions(filePath: string) {
   return options;
 }
 
-// L2 and the model allowlist, as written in apps/web/eslint.config.mjs.
+async function syntaxSelectors(filePath: string) {
+  const entry = await ruleEntry(filePath, 'no-restricted-syntax');
+  return (Array.isArray(entry) ? entry.slice(1) : []).map((option) =>
+    typeof option === 'string' ? option : (option as { selector: string }).selector,
+  );
+}
+
+// L2 (import declarations and dynamic import()) and the model allowlist, as written in apps/web/eslint.config.mjs.
 const screensAliasRegex = String.raw`^@/(?!screens(?:/|$))`;
+const screensDynamicAliasSelector = String.raw`ImportExpression[source.value=/^@\x2F(?!screens(?:\x2F|$))/]`;
 const modelAllowlistRegex = String.raw`^(?!\.{1,2}/|@repo/shared/|zod$)`;
 
 // Each class is written as a JSX attribute, a plain string and a template literal chunk.
@@ -284,11 +292,29 @@ describe('screens sensor rules', { timeout: 60_000 }, () => {
     expect(errorLines(legal, 'import/no-restricted-paths')).toEqual([4]);
   });
 
-  it('leaves tests, stories and test-support out of L2', async () => {
+  it('rejects dynamic import() of @/ paths outside the screen layer and re-exports through another test-support in product files (L2)', async () => {
+    const legal = await lint('src/screens/legal/components/LegalFixture.tsx', [
+      "export const loadPage = () => import('@/legal/api/legal-document.server');",
+      "export const loadBack = () => import('@/screens/ui/controls/BackButton');",
+      "export const loadLanding = () => import('@/screens/landing');",
+    ]);
+    const featureSupport = await lint('src/screens/legal/test-support/loader.ts', [
+      "export { loadLegalDocumentPage } from '@/legal/api/legal-document.server';",
+    ]);
+
+    expect(errorLines(legal, 'no-restricted-syntax')).toEqual([1]);
+    expect(legal.find((message) => message.ruleId === 'no-restricted-syntax')?.message).toContain(
+      screensReadme,
+    );
+    expect(importErrorLines(featureSupport)).toEqual([1]);
+  });
+
+  it('leaves tests, stories and the ui test-support out of L2', async () => {
     const lines = [
       "import { seedActiveLegalDocument } from '@/legal/test-support/legal-seed-documents';",
       "import { AppShellSkeleton } from '@/app/main/components/AppShellSkeleton';",
       "import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';",
+      "export const loadSeed = () => import('@/legal/test-support/legal-seed-documents');",
       'export const used = [seedActiveLegalDocument, AppShellSkeleton, INTERNAL_COPY_PATTERN];',
     ];
 
@@ -304,21 +330,29 @@ describe('screens sensor rules', { timeout: 60_000 }, () => {
         file,
         importErrorLines(messages),
         errorLines(messages, 'import/no-restricted-paths'),
-      ]).toEqual([file, [], []]);
+        errorLines(messages, 'no-restricted-syntax'),
+      ]).toEqual([file, [], [], []]);
     }
+    expect(await importOptions('src/screens/ui/test-support/case.ts')).toEqual(
+      await importOptions('src/screens/ui/test-support/case.test.ts'),
+    );
+    expect(await syntaxSelectors('src/screens/ui/test-support/case.ts')).not.toContain(
+      screensDynamicAliasSelector,
+    );
   });
 
   // Flat config: a later block's options replace an earlier one's, so the L2 blocks repeat the Sentry path, the
   // feature entry pattern and each depth's relative pattern for product files; model files keep the model blocks.
+  // Only the ui test-support is outside L2; another test-support directory is product code.
   it.each([0, 1, 2, 3, 4, 5, 6, 7])(
-    'adds L2 to the product file options and keeps the test, story and test-support options at screens depth %i',
+    'adds L2 to the product file options and keeps the test and story options at screens depth %i',
     async (depth) => {
       const directory = `src/screens/${'d/'.repeat(depth)}`;
       const product = await importOptions(`${directory}Case.tsx`);
       const test = await importOptions(`${directory}Case.test.tsx`);
       const story = await importOptions(`${directory}Case.stories.tsx`);
       const support = await importOptions(`${directory}test-support/case.ts`);
-      const supportTest = await importOptions(`${directory}test-support/case.test.ts`);
+      const supportProduct = await importOptions(`${directory}test-support/Case.tsx`);
 
       expect(test.paths).toEqual([expect.objectContaining({ name: '@sentry/nextjs' })]);
       expect(test.patterns).toHaveLength(depth <= 6 ? 2 : 1);
@@ -329,7 +363,14 @@ describe('screens sensor rules', { timeout: 60_000 }, () => {
         expect.objectContaining({ regex: screensAliasRegex }),
       ]);
       expect(story).toEqual(test);
-      expect(support).toEqual(supportTest);
+      expect(support).toEqual(supportProduct);
+      expect(await syntaxSelectors(`${directory}Case.tsx`)).toContain(screensDynamicAliasSelector);
+      expect(await syntaxSelectors(`${directory}Case.stories.tsx`)).not.toContain(
+        screensDynamicAliasSelector,
+      );
+      expect(await syntaxSelectors(`${directory}Case.test.tsx`)).not.toContain(
+        screensDynamicAliasSelector,
+      );
     },
   );
 
@@ -343,6 +384,10 @@ describe('screens sensor rules', { timeout: 60_000 }, () => {
 
       expect([file, regexes]).toEqual([file, expect.arrayContaining([modelAllowlistRegex])]);
       expect([file, regexes]).toEqual([file, expect.not.arrayContaining([screensAliasRegex])]);
+      expect([file, await syntaxSelectors(file)]).toEqual([
+        file,
+        expect.arrayContaining(['ImportExpression']),
+      ]);
     }
   });
 
@@ -610,7 +655,21 @@ describe('screens model renderer-neutral rules', { timeout: 60_000 }, () => {
 
     expect(modelImports.paths).toEqual(featureImports.paths);
     expect(modelImports.patterns).toContainEqual(featureImports.patterns[0]);
-    expect(modelSyntax.slice(1)).toEqual(expect.arrayContaining(screenSyntax.slice(1)));
+    // Model files forbid every dynamic import(), which covers the L2 dynamic import selector of product files.
+    const l2Dynamic = expect.objectContaining({ selector: screensDynamicAliasSelector });
+    expect(screenSyntax.slice(1)).toContainEqual(l2Dynamic);
+    expect(modelSyntax.slice(1)).toContainEqual(
+      expect.objectContaining({ selector: 'ImportExpression' }),
+    );
+    expect(modelSyntax.slice(1)).toEqual(
+      expect.arrayContaining(
+        screenSyntax
+          .slice(1)
+          .filter(
+            (option) => (option as { selector?: string }).selector !== screensDynamicAliasSelector,
+          ),
+      ),
+    );
 
     const messages = await lint(modelFile, [
       "import * as Sentry from '@sentry/nextjs';",

@@ -186,21 +186,31 @@ const screensRelativeDepthBlocks = screensDepths.map((depth) => ({
   rules: { 'no-restricted-imports': screensImports([screensRelativePattern(depth)]) },
 }));
 
-// L2: product files of the screen layer (tests, stories and test-support excluded) import @/ paths
+// L2: product files of the screen layer (tests, stories and ui/test-support excluded) import @/ paths
 // only inside @/screens/**; the old feature directories (@/legal, @/auth, @/app …) stay outside it.
 // Stories and tests read @/legal/test-support, so they keep the options above. These blocks replace
 // the options above for product files, so they repeat the Sentry path, the feature entry pattern
 // and each depth's relative pattern; the model blocks below still replace them for model/ files.
+// The test-support exception is the one directory the zone below keeps product code from importing;
+// a new test-support directory changes both lists.
+const screensTestSupport = 'src/screens/ui/test-support';
 const screensProductIgnores = [
   'src/screens/**/__tests__/**',
   'src/screens/**/*.{test,spec}.{ts,tsx}',
   'src/screens/**/*.stories.{ts,tsx}',
   'src/screens/**/__stories__/**',
-  'src/screens/**/test-support/**',
+  `${screensTestSupport}/**`,
 ];
+const screensAliasMessage = `화면 계층 제품 파일은 @/screens/** 밖의 @/ 경로(옛 기능 디렉터리 @/legal·@/auth·@/app 등)를 import하지 않습니다. 필요한 값은 route가 props로 넘기거나 화면 계층 안에 둡니다. ${screensReadme}`;
 const screensAliasPattern = {
   regex: String.raw`^@/(?!screens(?:/|$))`,
-  message: `화면 계층 제품 파일은 @/screens/** 밖의 @/ 경로(옛 기능 디렉터리 @/legal·@/auth·@/app 등)를 import하지 않습니다. 필요한 값은 route가 props로 넘기거나 화면 계층 안에 둡니다. ${screensReadme}`,
+  message: screensAliasMessage,
+};
+// no-restricted-imports reads import and export-from declarations only, so the same rule for a
+// dynamic import() is a syntax selector (esquery regex literals take no '/', hence \x2F).
+const screensDynamicAliasSyntax = {
+  selector: String.raw`ImportExpression[source.value=/^@\x2F(?!screens(?:\x2F|$))/]`,
+  message: `${screensAliasMessage} 동적 import()도 같습니다.`,
 };
 const screensProductBlocks = [
   {
@@ -359,7 +369,7 @@ const eslintConfig = defineConfig([
       'src/**/__stories__/**',
       'src/auth/stories/**',
       'src/legal/test-support/**',
-      'src/screens/ui/test-support/**',
+      `${screensTestSupport}/**`,
       'src/test-setup.ts',
     ],
     rules: {
@@ -376,8 +386,8 @@ const eslintConfig = defineConfig([
             },
             {
               target: './src',
-              from: './src/screens/ui/test-support',
-              message: `src/screens/ui/test-support는 test 전용 확인 함수입니다. 제품 code는 import하지 않습니다(${screensReadme}).`,
+              from: `./${screensTestSupport}`,
+              message: `${screensTestSupport}는 test 전용 확인 함수입니다. 제품 code는 import하지 않습니다(${screensReadme}).`,
             },
           ],
         },
@@ -452,6 +462,15 @@ const eslintConfig = defineConfig([
     ignores: ['src/screens/**/__tests__/**', 'src/screens/**/*.{test,spec}.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', ...rawValuePatterns],
+    },
+  },
+  // L2 for dynamic import(): product files add the selector to the raw value patterns; model files
+  // below replace both with their own list, which forbids every dynamic import().
+  {
+    files: ['src/screens/**/*.{ts,tsx}'],
+    ignores: screensProductIgnores,
+    rules: {
+      'no-restricted-syntax': ['error', ...rawValuePatterns, screensDynamicAliasSyntax],
     },
   },
   ...screensModelBlocks,

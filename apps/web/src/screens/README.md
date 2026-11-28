@@ -43,9 +43,10 @@ src/screens/
   파일 깊이별 검사는 기능 root 아래 다섯 단계까지이고, 그보다 깊은 파일은 alias 규칙만 받습니다. 예외는 하나입니다. 기능
   `model/` 파일은 `ui/model/`로 가는 상대 경로(`../../ui/model/…`)를 씁니다([model 경계](#model-경계)). `model/`은 `@/` alias를
   쓸 수 없기 때문입니다.
-- 이 계층의 제품 파일(test·story·`test-support` 제외)은 `@/screens/**` 밖의 `@/` 경로(`@/legal`·`@/auth`·`@/app` 같은 기존 기능
-  디렉터리)를 import하지 않습니다. 필요한 값은 route가 props로 넘기거나 이 계층 안에 둡니다. lint error입니다. test·story는
-  `@/legal/test-support` 같은 test 보조를 import할 수 있습니다. `ui/test-support/`는 test 전용이라 제품 code가 import하면 lint error입니다.
+- 이 계층의 제품 파일(test·story·`ui/test-support/` 제외)은 `@/screens/**` 밖의 `@/` 경로(`@/legal`·`@/auth`·`@/app` 같은 기존
+  기능 디렉터리)를 import하지 않습니다. import 선언·re-export와 동적 `import()` 모두 lint error입니다. 필요한 값은 route가 props로
+  넘기거나 이 계층 안에 둡니다. test·story는 `@/legal/test-support` 같은 test 보조를 import할 수 있습니다. `ui/test-support/`는 test
+  전용이라 제품 code가 import하면 lint error입니다. 다른 `test-support/` 디렉터리를 두려면 이 예외와 그 zone을 함께 바꿉니다.
 - `@sentry/nextjs` 제한은 앱 전체와 같습니다.
 - `model/` 파일은 이보다 좁은 허용 목록을 받습니다. `@/screens/**`와, 기능 안이지만 `model/` 밖인 상대 경로도 막힙니다
   ([model 경계](#model-경계)).
@@ -99,7 +100,7 @@ src/screens/
 - 허용: token utility(`bg-layer-basement`, `text-fg-muted`, `text-body`, `font-body`, `max-w-page`, `rounded-panel`,
   `ease-standard`, `focus-visible:focus-ring` …), static utility(`rounded-full`·`rounded-none`, `shadow-none`, `bg-transparent`·
   `bg-current`), spacing 배수(`p-4`, `gap-0.5`).
-- 센서(test 포함 `src/screens/**` 전체): 위 import 규칙(기존 기능 디렉터리 import 금지는 test·story·`test-support` 제외),
+- 센서(test 포함 `src/screens/**` 전체): 위 import 규칙(기존 기능 디렉터리 import 금지는 test·story·`ui/test-support/` 제외),
   `eslint-plugin-jsx-a11y` recommended 규칙과 그 option error(`alt-text`는 기본 element에 `next/image`의 `Image`를 더함), 빈
   block(`no-empty`, 빈 catch 포함) error.
 - `src/screens` 아래에는 `.css` 파일을 두지 않습니다. 값이 lint 밖 CSS로 숨지 않게 하려는 것이고, lint test가 파일 목록으로 확인합니다.
