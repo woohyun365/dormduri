@@ -1,7 +1,7 @@
 # 트러블슈팅: Claude hook 장애 시 KNU Agent가 계속 실행됨
 
 **상태**: Current
-**마지막 검증 환경**: Claude Code CLI 2.1.283, 일반 `claude --permission-mode auto`, owner Home 설정과 OMC 5.5.0 plugin 로드
+**마지막 검증 환경**: Claude Code CLI 2.1.283, 일반 `claude --permission-mode auto`, owner Home 설정과 third-party plugin 로드
 **현재 owner**: [Claude Code adapter](../../agent-workflows/adapters/claude-code.md)
 
 ## 증상

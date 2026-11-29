@@ -134,7 +134,7 @@ test('stale source denied before dispatch without requiring a clean checkout', (
   writeFileSync(join(f.root, 'sample.txt'), 'different');
   assert.equal(handle(f).hookSpecificOutput.permissionDecision, 'deny');
 });
-test('replayed task is denied; unrelated OMC role remains outside KNU policy', (t) => {
+test('replayed task is denied; an unrelated role remains outside KNU policy', (t) => {
   const f = setup(t);
   assert.deepEqual(handle(f), {});
   assert.equal(handle(f).hookSpecificOutput.permissionDecision, 'deny');
@@ -142,7 +142,7 @@ test('replayed task is denied; unrelated OMC role remains outside KNU policy', (
     handle(f, {
       ...f.event,
       tool_input: {
-        subagent_type: 'oh-my-claudecode:planner',
+        subagent_type: 'example-plugin:planner',
         model: 'opus',
         prompt: 'own policy',
       },
@@ -1295,12 +1295,12 @@ test('a foreground-completed reviewer cannot be resumed and its unreadable compl
     tool_input: { to: agentIdOf(settled), message: 'resume' },
   });
   assert.equal(resume.hookSpecificOutput.permissionDecision, 'deny');
-  // Messaging a child the registry never bound (for example an OMC child) stays untouched.
+  // Messaging a child the registry never bound (for example a third-party plugin child) stays untouched.
   assert.deepEqual(
     handle(settled, {
       ...settled.event,
       tool_name: 'SendMessage',
-      tool_input: { to: 'unrelated-omc-agent', message: 'hello' },
+      tool_input: { to: 'unrelated-agent', message: 'hello' },
     }),
     {},
   );
@@ -2361,7 +2361,7 @@ test('a foreign task does not block messaging a child the registry never bound',
     ...f.event,
     cwd: realpathSync(f.root),
     tool_name: 'SendMessage',
-    tool_input: { to: 'unrelated-omc-agent', message: 'hello' },
+    tool_input: { to: 'unrelated-agent', message: 'hello' },
   });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(JSON.parse(run.stdout), {});
@@ -2487,7 +2487,7 @@ test('a background child started from the short input records its stop and settl
   assert.equal(status.valid, true, status.errors.join(','));
 });
 
-test('SessionStart points the Lead at prepare and the short agent input', (t) => {
+test('SessionStart points the Lead at prepare and the full invocation', (t) => {
   const f = setup(t);
   const context = handle(f, {
     hook_event_name: 'SessionStart',
@@ -2495,7 +2495,9 @@ test('SessionStart points the Lead at prepare and the short agent input', (t) =>
     cwd: f.root,
   }).hookSpecificOutput.additionalContext;
   assert.match(context, /pnpm claude:native prepare --spec <JSON file>/u);
-  assert.match(context, /agentInput/u);
+  // The routine call is the whole returned invocation; the short input stays a helper output, not the guidance.
+  assert.match(context, /call Agent with the full invocation/u);
+  assert.doesNotMatch(context, /agentInput/u);
   assert.doesNotMatch(context, /register --input/u);
   // The skills are the routine entry; the helper command stays as their low-level form.
   for (const skill of ['/knu-delegate', '/knu-review', '/knu-settle'])

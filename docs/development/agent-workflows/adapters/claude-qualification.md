@@ -7,8 +7,8 @@
 [Claude-target bridge](../../../../scripts/agents/claude/review-bridge.mjs)는 [native child](./claude-native-registry.md)와 다른 transport입니다.
 현재 command descriptor는 `enabled:false`이며 고정 fake CLI만 검증합니다. Lead가 별도 승인한 local subscription
 CLI를 실행하는 구조와 native Agent 호출을 혼동하지 않습니다. `--restricted`, `--agent`, role 파일 존재만으로
-project loading·실제 도구/권한·구독 인증·effective model을 입증하지 않습니다. OMC advisor도 프로젝트 reviewer의
-대체 증거가 아닙니다. [교차 인계 계약](./cross-model-handoff.md#direct-cli-review-bridge-static-preparation-only)을
+project loading·실제 도구/권한·구독 인증·effective model을 입증하지 않습니다. Third-party 리뷰 도구의 의견도 프로젝트
+reviewer의 대체 증거가 아닙니다([호환 지침](./README.md#third-party-plugin-호환)). [교차 인계 계약](./cross-model-handoff.md#direct-cli-review-bridge-static-preparation-only)을
 따르며 native 차단을 다른 CLI나 API-key SDK로 우회하지 않습니다.
 
 ## Bounded fresh-host qualification

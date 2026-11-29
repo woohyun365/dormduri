@@ -16,7 +16,7 @@ pnpm claude:workflow -- --mode resume --plan .plans/example-plan.md --request '�
 ```
 
 `claude/session-preflight.mjs`는 raw Git 상태와 명시적으로 선택한 공통 `.plans` reader를 소비합니다. Fresh는 계획
-목록·memory·Claude Home 설정·OMC state를 직접 탐색하지 않습니다. 오류/unknown을 clean으로 바꾸지 않습니다. 미추적 일반 파일은 내용 digest로 결합하며(파일당8MiB/총32MiB),
+목록·memory·Claude Home 설정을 직접 탐색하지 않습니다. 오류/unknown을 clean으로 바꾸지 않습니다. 미추적 일반 파일은 내용 digest로 결합하며(파일당8MiB/총32MiB),
 ignored 입력은 Git fingerprint 밖입니다. Native task가 명시한 ignored 파일은 별도 inventory로 결합하지만 ignored 디렉터리 전체를 자동 조사하지 않습니다. 리뷰 task는 예외로, helper가 reviewer read path 중 ignored read path 아래와 `.plans/`·`.artifacts/`·`.local-docs/` 아래 ignored 파일을 manifest로 결속하고 등록·정산·builder 완료에서 다시 대조합니다([same-host 독립 review](./claude-same-host-review.md)). Codex 전용 `codex:preflight`를 대신 호출하지 않습니다.
 현재 설정·loaded roles·실제 permissions는 별도 관측이 필요하고 Git hash가 이를 인증하지 않습니다.
 Git filter의 설정 key만 bounded 조회해 clean/process·fsmonitor를 해당 명령에서 비활성화합니다. Submodule gitlink는

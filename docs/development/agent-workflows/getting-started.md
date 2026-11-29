@@ -25,11 +25,11 @@ Claude Code를 선택했다면 저장소 root에서 다음 표준 명령으로 �
 claude --permission-mode auto
 ```
 
-이 명령은 사용자의 기존 Home·project 설정을 그대로 로드합니다. OMC가 해당 설정에 설치·활성화되어 있으면 Claude가
-함께 로드하므로 별도 `omc` CLI prefix가 필요하지 않습니다. 모든 Claude 설치에 OMC가 있다는 뜻은 아니며 plugin
+이 명령은 사용자의 기존 Home·project 설정을 그대로 로드합니다. 그 설정에서 켠 third-party plugin은
+[호환 지침](./adapters/README.md#third-party-plugin-호환)을 따르고 plugin
 loading은 현재 Claude 설정이 결정합니다. 저장소 작업을 위해 Home에 plugin·hook·role을 설치하거나 기존 설정을
 바꾸지 않습니다. `auto`는 각 tool 요청을 Claude Code의 일반 승인 classifier로 판정하는 모드이며
-`bypassPermissions`가 아닙니다. Codex/OMX의 `--approve-for-me`와 같은 사용자 의도를 지원하지만
+`bypassPermissions`가 아닙니다. Codex의 `--approve-for-me`와 같은 사용자 의도를 지원하지만
 sandbox·reviewer·보안 강제가 동일하다는 뜻은 아닙니다.
 
 시작 후 현재 CLI의 실제 UI에서 permission mode, loaded source와 parent model을 확인합니다. 원하는 parent model이

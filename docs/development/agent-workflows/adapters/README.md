@@ -69,8 +69,8 @@ Claude adapter의 세부 reference(workflow entry·native registry·same-host re
 
 Claude의 `claude:preflight`·`claude:workflow`는 [Claude adapter](./claude-code.md#loading-and-scope)의 실제
 Git/계획·direct-task 경로입니다. `claude --permission-mode auto`는 기존 Home·project 설정을 로드하는 표준 interactive
-entry이며 bypass mode가 아닙니다. OMC가 Claude 설정에서 설치·활성화되어 있으면 Claude가 자동으로 plugin을 로드하므로
-별도 `omc` CLI prefix는 필요하지 않습니다. 모든 설치에 OMC가 있다는 뜻은 아닙니다. Codex/OMX의 승인 classifier와
+entry이며 bypass mode가 아닙니다. Claude 설정에서 켠 third-party plugin은 [Third-party plugin 호환](#third-party-plugin-호환)을
+따릅니다. Codex의 승인 classifier와
 의도는 유사하지만 sandbox·보안 동작이 동일하다는 뜻은 아닙니다. Parent model·fallback과 native Agent 지원은 실제
 UI/tool 결과로 확인합니다.
 

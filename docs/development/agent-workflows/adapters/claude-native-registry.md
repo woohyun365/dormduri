@@ -5,7 +5,7 @@
 ## 일반 interactive auto 세션
 
 기본 실행은 `claude --permission-mode auto`입니다. [시작과 승인 안내](../getting-started.md#claude-code-실행과-승인)를
-따르고 실제 UI에서 auto 적용을 확인합니다. Home·project 설정과 owner가 사용 중인 OMC를 그대로 로드합니다.
+따르고 실제 UI에서 auto 적용을 확인합니다. Home·project 설정과 사용자가 켠 third-party plugin을 그대로 로드합니다([호환 지침](./README.md#third-party-plugin-호환)).
 `--safe-mode`, `--restricted`, project-only settings, 빈 MCP, 강제 tool 축소로 운영 환경을 대체하지 않습니다.
 새 세션의 project `.claude/settings.json`은 hook만 추가하며 permission mode/allow/deny·plugin 설정을 덮어쓰지 않습니다.
 
@@ -29,26 +29,28 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    호출하고 거부 사유를 policy 사유와 입력 필드까지 그대로 보여 줍니다. Profile을 추론하거나 dispatch를 승인하지 않으며
    출력은 `dispatchAuthorized:false`입니다. 출력과 task 기록(`task.json`의 `record`)의 `requestRisk`(`intake`·`declared`·`belowIntake`)는
    요청 문장의 intake 위험과 선언 위험을 함께 남깁니다([DA-025](../agentic-architecture-decisions.md#read-delegation-risk-record)).
-4. 반환한 `agentInput` 객체 그대로 **현재 세션의 Agent 도구**를 호출합니다. `agentInput`은 등록 invocation과 같은 역할·model·description에
-   prompt로 task marker 한 줄(`KNU_NATIVE_TASK:<taskId>:<digest>`)만 가집니다. 정상 PreToolUse는 전체 invocation과 같은 검사를 거친 뒤
-   `updatedInput`으로 등록 invocation 전체를 child 입력에 주입합니다. 반환한 `invocation`을 그대로 호출해도 같은 검사로 동작합니다.
-   model 누락·임의 변경·미지원 인자·prompt 변경·다른 session·만료·재사용·source drift는 두 입력 모두 같은 사유로 거부됩니다.
+4. 반환한 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`) 그대로 **현재 세션의 Agent 도구**를 호출하는 것이 기본 경로입니다.
+   model 누락·임의 변경·미지원 인자·prompt 변경·다른 session·만료·재사용·source drift는 아래 짧은 입력과 같은 사유로 거부됩니다.
    이 등록은 업무/host 승인이나 악성 로컬 프로세스에 대한 인증 수단이 아닙니다. task artifact는 `.artifacts/tools/claude-native/`가 소유합니다.
-   주입은 fail-open입니다. Hook이 실행되지 않으면 child는 marker 한 줄만 받고 PostToolUse 관측이 없어 `complete`가
+   Hook이 실행되지 않아 PostToolUse 관측이 없으면 `complete`가
    `no-completion-observation`으로 거부합니다([완료 관측 누락](../../troubleshooting/tooling/claude-native-completion-observation-missing.md)).
    다른 hook이 같은 입력을 다시 바꾸면(마지막 hook이 이김) PostToolUse 입력이 invocation과 달라 검증되지 않고 완료도 같은 사유로 거부됩니다.
-   관측 범위(Claude Code 2.1.285): background 호출에서 10,910자 invocation prompt가 그대로 주입됐습니다. Foreground 호출과
+   Hook이 attempt를 먼저 기록하므로 hook 뒤에 호출이 거부된 task(auto classifier 판정 누락 등)는 다시 호출할 수 없습니다
+   (`task already attempted`). Child 종료를 확인한 뒤 새로 `prepare`한 task를 전체 `invocation`으로 호출합니다.
+   짧은 `agentInput`도 출력에 남지만 기본 경로가 아닙니다. 짧은 입력은 hook이 `updatedInput`으로 입력을 바꾸므로 auto mode가 그 호출을 거부할 수 있습니다([공식 hooks 문서](https://code.claude.com/docs/en/hooks#pretooluse-updatedinput-in-auto-mode)).
+   짧은 입력을 쓰면 다음이 더해집니다. `agentInput`은 등록 invocation과 같은 역할·model·description에
+   prompt로 task marker 한 줄(`KNU_NATIVE_TASK:<taskId>:<digest>`)만 가집니다. 정상 PreToolUse는 전체 invocation과 같은 검사를 거친 뒤
+   `updatedInput`으로 등록 invocation 전체를 child 입력에 주입합니다. 주입은 fail-open입니다. Hook이 실행되지 않으면 child는 marker 한
+   줄만 받습니다. 관측 범위(Claude Code 2.1.285): background 호출에서 10,910자 invocation prompt가 그대로 주입됐습니다. Foreground 호출과
    linked reviewer invocation(12,000자 prompt와 review packet)의 주입은 관측하지 않았습니다. 주입이 적용되지 않은 task는 검증 실패로 끝나고
-   같은 task는 다시 호출할 수 없습니다(`task already attempted`). Hook이 attempt를 먼저 기록하므로 hook 뒤에 호출이 거부된 task(auto
-   classifier 판정 누락 등)도 같습니다. Child 종료를 확인한 뒤 새로 `prepare`한 task를
-   전체 `invocation`으로 호출합니다.
+   같은 task는 다시 호출할 수 없습니다(`task already attempted`).
    완료하지 않을 task는 `pnpm claude:native release`로 닫습니다. 호출한 task는 child 종료를 확인한 뒤 `--task <taskId> --ended`,
    호출하지 않은 등록(`attempt.json` 없음)은 `--task <taskId> --not-dispatched`입니다. 후자는 `attempt.json`이 있으면 거부하고,
    취소한 task의 호출은 PreToolUse가 `task released before dispatch`로 거부합니다. Hook 장애로 실행된 child도 `attempt.json`이
    없으므로 실행되지 않았음을 먼저 확인합니다. 두 경우 모두 task는 invalid로 남고 완료로 쓸 수 없습니다.
 5. 정상 PreToolUse는 `allow`를 반환하지 않습니다(주입도 결정 없는 `updatedInput`). 기존 auto classifier·permission rules·다른 hook이 계속 판단합니다.
-   KNU role 또는 KNU marker를 가진 호출만 적용하고, 기존 OMC/기타 역할의 모델 통제를 대신하지 않습니다.
-   필수 KNU 작업을 OMC 역할로 바꿔 이 계약을 피하지 않습니다([OMC 공존](./claude-code.md#omc-공존과-skill-routing)).
+   KNU role 또는 KNU marker를 가진 호출만 적용하고, 다른 역할의 모델 통제를 대신하지 않습니다.
+   필수 KNU 작업을 다른 역할로 바꿔 이 계약을 피하지 않습니다([Workflow 단계와 native owner](./claude-code.md#workflow-단계와-native-owner)).
 6. Auto의 Agent는 background로 시작될 수 있고 현재 schema에는 `run_in_background` 입력이 없습니다. PostToolUse의
    `async_launched`는 같은 session/tool/input의 child ID·요청 모델 관측만 저장하며 완료가 아닙니다. SubagentStop도
    다시 실행될 수 있으므로 종료 보장으로 취급하지 않습니다. 같은 child/tool의 부모 `task-notification completed`와
@@ -56,7 +58,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    transcript는 CLI 2.1.283 실측 schema이며 지연 flush는 complete에서 같은 Stop에 한해서 재검사합니다.
    Parent transcript는 해당 child ID·task marker가 있는 행만 파싱합니다. Child transcript 32 MiB/parent 128MiB 한도를 넘으면 gap이지 PASS가 아닙니다. Child 한도는 메모리 보호이며 그 아래에서는 모든 행을 검사합니다. 누락·다른 모델·재개에 따른 transcript
    변경을 거부하고 output은 semantic PASS로 자동 승격하지 않습니다. Bound child에 대한 SendMessage 재개는 새 등록
-   없이 허용하지 않습니다. OMC의 다른 child messaging은 이 registry가 소유하지 않습니다.
+   없이 허용하지 않습니다. 이 registry가 결속하지 않은 child의 messaging은 이 registry가 소유하지 않습니다.
 7. `pnpm claude:native complete --task <taskId> --input <JSON file>`로 결과를 판정합니다. 입력은 공통 `results`,
    관측한 `responseDigest`, `acceptance` 배열의 criterion/passed/evidenceRef, 그리고 독립 QA가 필요한 builder의
    `reviewerTaskId` 또는 reviewer task 자신의 `reviewResult`입니다. Reviewer를 연결하지 않은 researcher(쓰기 범위 없음)는
@@ -138,7 +140,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
   `native-session.mjs`와 `native-task-helper.mjs`에서 시작하는 정적 import 닫힘의 파일, 역할 파일, settings로 판정하고, 닫힘 밖
   `scripts/agents/claude`·`scripts/agents/common` script의 변경은 정산 출력 `identityOutsideChanges`에 기록만 남습니다
   ([same-host 독립 review](./claude-same-host-review.md#same-host-independent-review)). Hook 장애 이후에도 prompt가 알아서
-  준수했을 것이라 가정하지 않습니다. 새로운 설정·CLI 버전·역할·OMC 조합의 실제 지원은 해당 조합의 증거로 판단합니다.
+  준수했을 것이라 가정하지 않습니다. 새로운 설정·CLI 버전·역할·third-party plugin 조합의 실제 지원은 해당 조합의 증거로 판단합니다.
 - Auto mode 판정이 서버에서 누락되면 명령은 실행되지 않습니다. 연속 재시도, 권한 설정 자가 수정, tracked settings의 permission 규칙으로
   해결하지 않고 [classifier no verdict 대응](../../troubleshooting/tooling/claude-auto-classifier-no-verdict.md)을 따릅니다.
 - 지원되는 auto 부모 모델과 child task 모델은 다른 선택입니다. Haiku child 가용성을 이유로 auto 부모도 Haiku로
