@@ -458,7 +458,8 @@
   고칩니다. `previous-result-round-mismatch`면 `--round`를 처분 기록 round + 1로 고치거나 그 회차의 처분 기록을 줍니다.
   `stop-analysis-required`면 그 subject의 처분 기록으로 `node scripts/agents/common/review-stop-analysis.mjs build`로 표를 만들어
   (quality stop이면 세 칸을 채움) `--stop-analysis`로 주고, `stop-analysis-stale`이면 표를 다시 만들며, `stop-analysis-invalid`의
-  사슬 기록 detail이면 그 회차 기록을 detail이 적은 사슬 기록으로 바꿉니다. 표의 기록이나 칸 값을 손으로 고쳐 맞추지 않습니다.
+  사슬 기록 detail이면 그 회차 기록을 detail이 적은 사슬 기록(1회차는 그 기록과 같은 그룹의, 사슬 기록이 담지 않은 구성원 기록까지)으로
+  바꿉니다. 표의 기록이나 칸 값을 손으로 고쳐 맞추지 않습니다.
 - `review-input-*`는 입력을 되돌려 맞추지 않습니다. 그 reviewer 결과를 쓰지 말고 `review-run`으로 review를 다시 만들어 새 reviewer로 재리뷰합니다.
   이전 helper로 만든 reviewer의 `review-input-manifest-missing`도 같습니다. 재발을 막으려면 `review` 생성부터 그 reviewer 정산과
   연결 builder 완료까지 사본 디렉터리(`<reviewId>.inputs/`)와 원본으로 결속한 ignored 경로를 바꾸지 않고, 정산 뒤 쓰는 result·처분

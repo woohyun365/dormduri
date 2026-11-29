@@ -518,9 +518,9 @@ function recordResultDigests(root, path) {
     : [];
 }
 // Host binding of a checked table (contract 4 (d)): round N-1 holds the --previous-result record (or a record naming
-// that result file); a round the chain decided holds the chain record and no other record, except, in round 1, records
+// that result file); a round the chain reached holds the chain record and no other record, except, in round 1, records
 // whose reviewers are all members of the chain record's group it does not hold (Owner P6 PR 1.1); a round 1 the chain
-// reached without deciding holds the chain record and records that hold every member of its group together.
+// reached without deciding holds, with those records, every member of its group.
 function stopTableBinding(root, rounds, table, previous, round) {
   const invalid = (detail) => `stop-analysis-invalid: ${detail}`;
   const byRound = new Map(table.rounds.map((entry) => [entry.round, entry]));

@@ -156,15 +156,16 @@ Native subject의 회차 줄은 그대로입니다.
 
 2회차부터 `--previous-result`가 처분 기록이면 그 `round`가 N-1이어야 합니다(아니면 `previous-result-round-mismatch`). 4회차부터는
 `review`·`review-run`이 함께 부르는 review 생성이 quality stop([리뷰 회차](../qa.md#리뷰-회차))을 판정합니다. Helper는 직전 처분
-기록에서 시작해, 그 기록 `reviews[]`의 reviewer task registry prompt `Previous result: <경로> <digest>` 줄이 가리키는 파일의
+기록에서 시작해, 그 기록 `reviews[]`의 reviewer task registry prompt 회차 줄(`- Review round <N>`으로 시작하는 줄, runner 기록
+줄이 아님)의 `Previous result: <경로> <digest>`가 가리키는 파일의
 bytes가 그 digest이고 같은 subject의 한 회차 앞 처분 기록일 때만 앞으로 갑니다(경로는 원본이든 입력 사본이든 결속에 쓰지 않음).
 직전 세 회차가 모두 non-PASS면 `--stop-analysis` 표 파일(`review-stop-analysis/v1`)과 세 칸이 있어야 등록하고(없으면
 `stop-analysis-required`, 칸이 비면 `stop-analysis-cells-missing: <칸>`), 그 안에 PASS가 보이면 파일 없이 등록합니다. 사슬이
 정하기 전에 끊기면(직전 입력이 result 파일, task 기록 없음, digest·schema·round·subject 불일치, 1회차 그룹 일부만 담은 PASS 기록)
 표 파일이 판정 입력입니다. 표 파일은 `review-stop-analysis.mjs check`를 지나야 하고(`stop-analysis-invalid`·
 `stop-analysis-stale`), N-1 회차에 `--previous-result`와 bytes가 같은 기록(result 파일이면 그 파일을 가리키는 기록)을 담으며,
-사슬이 값을 정한 회차에는 사슬 기록 하나만 담습니다. 예외는 1회차 같은 그룹에서 사슬 기록이 담지 않은 구성원만의 기록이고, 사슬이
-닿았지만 값을 모르는 1회차는 사슬 기록과 그룹 구성원 전부를 담습니다. 그 거부 detail은 회차와 사슬 기록 경로·digest를 적습니다.
+사슬이 값을 정한 회차에는 사슬 기록 하나만 담습니다. 예외는 1회차에서 사슬 기록과 같은 그룹(그룹 줄 id·크기)의, 사슬 기록이
+담지 않은 구성원만의 기록이고, 사슬이 닿았지만 값을 모르는 1회차도 그런 기록만 더해 그룹 구성원 전부를 담습니다. 그 거부 detail은 회차와 사슬 기록 경로·digest를 적습니다.
 판정 값은 사슬이 정한 회차는 사슬 값, 나머지는 표 값이고, 세 칸은 그 값이 quality stop일 때만 요구합니다. 표 파일은 prompt·packet·
 read path에 들지 않고, gate를 지난 4회차 이상 review는 판정 기록(`review-stop-judgment/v1`)을 `<reviewId>.stop-analysis.json`으로
 criteria 기록 옆에 씁니다.
