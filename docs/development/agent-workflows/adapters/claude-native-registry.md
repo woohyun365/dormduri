@@ -37,7 +37,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    다른 hook이 같은 입력을 다시 바꾸면(마지막 hook이 이김) PostToolUse 입력이 invocation과 달라 검증되지 않고 완료도 같은 사유로 거부됩니다.
    Hook이 attempt를 먼저 기록하므로 hook 뒤에 호출이 거부된 task(auto classifier 판정 누락 등)는 다시 호출할 수 없습니다
    (`task already attempted`). Child 종료를 확인한 뒤 새로 `prepare`한 task를 전체 `invocation`으로 호출합니다.
-   짧은 `agentInput`도 출력에 남지만 기본 경로가 아닙니다. 짧은 입력은 auto mode에서 hook이 입력을 바꾼 호출로 거부될 수 있습니다.
+   짧은 `agentInput`도 출력에 남지만 기본 경로가 아닙니다. 짧은 입력은 hook이 `updatedInput`으로 입력을 바꾸므로 auto mode가 그 호출을 거부할 수 있습니다([공식 hooks 문서](https://code.claude.com/docs/en/hooks#pretooluse-updatedinput-in-auto-mode)).
    짧은 입력을 쓰면 다음이 더해집니다. `agentInput`은 등록 invocation과 같은 역할·model·description에
    prompt로 task marker 한 줄(`KNU_NATIVE_TASK:<taskId>:<digest>`)만 가집니다. 정상 PreToolUse는 전체 invocation과 같은 검사를 거친 뒤
    `updatedInput`으로 등록 invocation 전체를 child 입력에 주입합니다. 주입은 fail-open입니다. Hook이 실행되지 않으면 child는 marker 한
