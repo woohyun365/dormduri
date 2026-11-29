@@ -310,10 +310,12 @@ test('the legal seed files the Web test-only seed source imports select the Web 
 
 test('the cross-app e2e workspace and every app path it imports select the Web lane', () => {
   // The workspace's static check runs in the Web gate. It imports only the app paths its tsconfig maps (e2e/README.md),
-  // so a change to one of them must run that check too.
+  // so a change to one of them must run that check too. This test reads those mappings, so a change to the tsconfig
+  // also runs the repo-policy lane that holds it (like the API test files above).
   const workspace = [...tracked].filter((path) => path.startsWith('e2e/'));
   assert.ok(workspace.includes('e2e/playwright.config.ts'), 'the e2e workspace is tracked');
   for (const path of workspace) {
+    const readHere = path === 'e2e/tsconfig.json';
     assert.deepEqual(
       classifyChanges([path]),
       {
@@ -323,8 +325,8 @@ test('the cross-app e2e workspace and every app path it imports select the Web l
         shared: false,
         storybook: false,
         infra: false,
-        repoPolicy: false,
-        agentWorkflow: false,
+        repoPolicy: readHere,
+        agentWorkflow: readHere,
       },
       path,
     );

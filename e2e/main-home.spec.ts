@@ -8,14 +8,16 @@ import {
   setHomeE2eSamcheokOperated,
   type HomeE2eSeedMode,
 } from './support/home-e2e-seed';
+import { USER_API_PORT, USER_WEB_URL } from './support/ports';
 
 const nonOperatedEmail = 'test-samcheok-m@kangwon.ac.kr';
 const homeViewerEmail = 'home-e2e-viewer@kangwon.ac.kr';
 const historyOnlyEmail = 'home-e2e-history@kangwon.ac.kr';
 const incompleteEmail = 'home-e2e-incomplete@kangwon.ac.kr';
 const fixturePassword = '1q2w3e4r';
-const webBaseUrl = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3000';
-const apiHealthUrl = `${process.env.API_URL ?? 'http://127.0.0.1:4000'}/health`;
+// The run's servers (support/ports.ts); the config does not reuse other servers.
+const webBaseUrl = USER_WEB_URL;
+const apiHealthUrl = `http://127.0.0.1:${USER_API_PORT}/health`;
 const homeE2eRuntimeMode =
   process.env.HOME_E2E_WEB_RUNTIME_MODE === 'production' ? 'production' : 'development';
 const authCookieNames = resolveAuthCookieNames(homeE2eRuntimeMode);

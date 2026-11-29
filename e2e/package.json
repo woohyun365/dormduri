@@ -8,8 +8,11 @@
   },
   "scripts": {
     "test": "playwright test",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint"
+    "ci:prepare": "pnpm --filter @repo/shared build",
+    "ci:lint": "eslint",
+    "ci:typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "pnpm run ci:prepare && pnpm run ci:lint",
+    "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",

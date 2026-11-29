@@ -1,4 +1,4 @@
-import { startBackofficeApi } from './support/backoffice-api';
+import { startBackofficeApi } from './support/api-server';
 import { createE2eDatabase } from './support/database';
 
 /**

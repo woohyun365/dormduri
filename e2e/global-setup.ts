@@ -1,4 +1,4 @@
-import { startBackofficeApi, type BackofficeApi } from '@backoffice-web/e2e/support/backoffice-api';
+import { startBackofficeApi, type BackofficeApi } from '@backoffice-web/e2e/support/api-server';
 import { createCrossAppDatabase } from './support/database';
 import { BACKOFFICE_API_PORT, BACKOFFICE_OWNER, USER_API_PORT } from './support/ports';
 import { assertPortFree, startUserApi, type UserApi } from './support/user-api';

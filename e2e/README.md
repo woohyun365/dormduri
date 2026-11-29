@@ -5,14 +5,14 @@
 
 ## 흐름
 
-| spec                        | 흐름                                                                                                                                   |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `legal-publication.spec.ts` | 백오피스 owner가 처리방침 새 판을 게시 요청하고 1인 자기 승인(사유·passkey 재인증) → 사용자 Web `/privacy`에 시행 예정 판과 그 판 본문 |
-| `legal.spec.ts`             | 사용자 API 게시본이 `/privacy`·`/terms`에 출처 표지 `published`로 보이고 마지막 성공본 파일로 남음, 판 주소, 없는 판 404               |
-| `auth-session.spec.ts`      | remember-off browser-session cookie, access 만료 뒤 renewal rotation, logout 뒤 unauthenticated 수렴                                   |
-| `main-home.spec.ts`         | `/login` UI 입력 → session cookie → `/main` handoff와 seed한 Home dashboard 상태                                                       |
-| `main-roommate.spec.ts`     | Roommate 조건 필터 query가 실제 BFF·API 요청으로 감                                                                                    |
-| `main-routes.spec.ts`       | `/main` 다섯 목적지의 deep link·새로고침·뒤로가기, 로그아웃 뒤 닫힘                                                                    |
+| spec                        | 흐름                                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `legal-publication.spec.ts` | 백오피스 owner가 처리방침 새 판을 게시 요청하고 1인 자기 승인(사유·passkey 재인증) → 사용자 Web `/privacy`에 시행 예정 판과 그 판 본문        |
+| `legal.spec.ts`             | 사용자 API 게시본이 `/privacy`에 출처 표지 `published`로 보이고 마지막 성공본 파일로 남음, 적용 기간·이전 판, 판 주소, `/terms`의 없는 판 404 |
+| `auth-session.spec.ts`      | remember-off browser-session cookie, access 만료 뒤 renewal rotation, logout 뒤 unauthenticated 수렴                                          |
+| `main-home.spec.ts`         | `/login` UI 입력 → session cookie → `/main` handoff와 seed한 Home dashboard 상태                                                              |
+| `main-roommate.spec.ts`     | Roommate 조건 필터 query가 실제 BFF·API 요청으로 감                                                                                           |
+| `main-routes.spec.ts`       | `/main` 다섯 목적지의 deep link·새로고침·뒤로가기, 로그아웃 뒤 닫힘                                                                           |
 
 `setup/main-home-auth.setup.ts`가 Home seed 사용자로 로그인한 상태를 `playwright/.auth/`에 남기고(git에 올리지 않음), 사용자
 흐름 다섯은 Chromium desktop·mobile project에서 돈다. 게시 journey는 그 둘이 끝난 뒤 desktop 하나에서 돈다. 새 판을 게시하면
@@ -30,8 +30,10 @@
 - DB는 run마다 일회용 schema 하나다. Global setup이 백오피스 e2e harness(`apps/backoffice-web/e2e/support/database.ts`)로 운영과
   같은 role bootstrap·migration·grant 표를 적용하고, 사용자 API seed(`apps/api/prisma/seed.js`)를 그 schema owner로 넣는다. 사용자
   API는 schema owner로, 백오피스 API는 `dormduri_backoffice`로 같은 schema를 본다. 끝나면 API 둘을 멈추고 schema를 지운다.
-  개발 DB(schema `public`)는 바꾸지 않는다. 백오피스 API는 운영 grant가 적용된 DB만 보고, 게시 journey가 남긴 판은 다음 run의
-  판 목록을 바꾸므로 run마다 schema를 새로 만든다(옮기기 전 Web full-stack config는 개발 DB에 `db:push`·`db:seed`했다).
+  개발 DB의 data(schema `public`의 표)는 바꾸지 않는다. Role bootstrap은 백오피스 e2e와 같이 admin DB에 운영 role(없을 때만
+  만듦)과 그 local login 비밀번호, `public` schema·database의 기본 권한을 운영 bootstrap과 같게 맞춘다. 백오피스 API는 운영
+  grant가 적용된 DB만 보고, 게시 journey가 남긴 판은 다음 run의 판 목록을 바꾸므로 run마다 schema를 새로 만든다(옮기기 전 Web
+  full-stack config는 개발 DB에 `db:push`·`db:seed`했다).
 - 네 port 가운데 하나라도 다른 server가 쓰고 있으면 시작하지 않는다(그 server가 이 run 대신 답하지 않게). 백오피스 e2e와 같은
   port를 쓰므로 둘은 하나씩 돌린다.
 - Admin DB URL은 `DORMDURI_BACKOFFICE_E2E_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`, 없으면 local `dormduri` DB다. loopback이
@@ -51,7 +53,9 @@ pnpm e2e:test
 - 한 spec만: `pnpm --dir e2e exec playwright test main-home.spec.ts --project=desktop-chromium`.
 - 게시 journey만: `pnpm --dir e2e exec playwright test --project=cross-app-chromium --no-deps`. Run마다 schema를 새로 seed하므로
   앞 spec 없이 돈다. 전체 실행에서는 앞 project의 test 하나가 실패하면 journey가 돌지 않는다(`dependencies`).
-- 정적 검사 `pnpm e2e:typecheck`·`pnpm e2e:lint`는 CI Web gate가 돌린다. Browser 실행은 CI에 없고 local에서 돌린다.
+- 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 `@repo/shared` build를 먼저 하고(type이 build 결과에서 옴), root `pnpm lint`·
+  `pnpm typecheck`·`pnpm check`에도 든다. CI Web gate는 shared build 뒤 prepared 판(`pnpm e2e:lint:prepared`·
+  `pnpm e2e:typecheck:prepared`)을 돌린다. Browser 실행은 CI에 없고 local에서 돌린다.
 - Web dev server를 띄운 뒤 `apps/web/next-env.d.ts`가 `.next/dev/types`로 바뀔 수 있다. 이 generated drift는 commit하지 않고
   원복한다.
 
@@ -73,14 +77,19 @@ pnpm e2e:test
   `current-matching`으로 되돌린다.
 - `/login` UI locator는 desktop help panel 문구와 label이 겹치지 않게 `getByRole('textbox', { name: '이메일' })`처럼 role·name으로
   고정한다.
-- production Web runtime에 synthetic session cookie를 넣는 isolated harness는 `HOME_E2E_WEB_RUNTIME_MODE=production`을 명시한다.
-  Playwright·seed process의 `NODE_ENV`를 production server cookie 이름의 대리값으로 쓰지 않는다.
+- 이 config는 사용자 Web dev server를 띄우므로 seed session cookie는 development 이름이다. spec이 읽는
+  `HOME_E2E_WEB_RUNTIME_MODE=production`은 production Web runtime에 cookie를 넣는 harness를 위한 값이고, 이 config는 그 runtime을
+  띄우지 않는다. Playwright·seed process의 `NODE_ENV`를 production server cookie 이름의 대리값으로 쓰지 않는다.
 
 ## 이 workspace에 두는 흐름의 규칙
 
 - 여러 app·DB를 잇는 흐름만 둔다. 한 app과 가짜 upstream으로 확인되는 흐름은 그 app의 e2e다.
 - App code는 `tsconfig.json` `paths`가 가리키는 것만 import한다: 사용자 Web의 상수·설정 module(그 module 안 import가 상대
-  경로인 것)과 백오피스 e2e support. 화면 문구는 그 기능의 content 상수에서 import하고, 화면 부품·server code는 import하지 않는다
-  (ESLint가 app 안 상대 경로와 Web `@/` alias를 막는다). 새 module이 필요하면 `paths`에 한 줄을 더한다.
-- App의 e2e는 이 workspace를 import하지 않는다(이 workspace가 백오피스 e2e support를 쓰는 방향만 있다).
+  경로인 것)과 백오피스 e2e support. 화면 부품·server code는 import하지 않는다(ESLint가 app 안 상대 경로와 Web `@/` alias를
+  정적·동적 import 모두 막는다). 새 module이 필요하면 `paths`에 한 줄을 더한다. 그 변경은 분류기 test가 보는 입력이라
+  repo-policy lane도 켠다.
+- 사용자 Web 새 화면 계층의 문구는 그 기능의 content 상수(`model/*Copy.ts`)에서 import한다. 문구 상수가 없는 화면(지금 백오피스
+  Web)은 role과 화면에 보이는 이름 글자로 찾는다.
+- App의 e2e는 이 workspace를 import하지 않는다(이 workspace가 백오피스 e2e support를 쓰는 방향만 있다). 이 방향은 아직 lint가
+  막지 않고, project 경계 검사는 Phase S3 Nx 입력이다.
 - DB에 남는 것이 다른 spec의 기대를 바꾸는 흐름은 project `dependencies`로 그 spec 뒤에 둔다.

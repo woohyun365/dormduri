@@ -106,6 +106,7 @@ Public command는 fresh checkout에서 단독 실행할 수 있도록 Shared bui
 | API build          | `pnpm api:build`                      | `pnpm api:build:prepared`                |
 | Web 준비           | public command가 자동 수행            | `pnpm web:prepare`                       |
 | Web static         | `pnpm web:lint`, `pnpm web:typecheck` | 각 prepared command                      |
+| e2e static         | `pnpm e2e:lint`, `pnpm e2e:typecheck` | 각 prepared command                      |
 | Web unit           | `pnpm web:test`                       | `pnpm web:test:prepared`                 |
 | Web build          | `pnpm web:build`                      | `pnpm web:build:prepared`                |
 | Web browser smoke  | `pnpm web:e2e`                        | `pnpm web:e2e:prepared`                  |

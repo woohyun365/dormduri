@@ -9,8 +9,9 @@ import {
 /**
  * One disposable schema for the whole run. The backoffice e2e harness applies the production role bootstrap, every
  * migration and the grant table to it; the user API seed then fills it as the schema owner. The user API and the
- * backoffice API read the same schema, so a version the backoffice publishes is the user API's to serve. The user's
- * development database (schema `public`) is not touched.
+ * backoffice API read the same schema, so a version the backoffice publishes is the user API's to serve. The data of
+ * the development database (the tables of schema `public`) is not touched; like the backoffice e2e, the role bootstrap
+ * sets the production roles, their local passwords and the schema and database default privileges on the admin database.
  */
 export const API_DIR = path.resolve(__dirname, '../../apps/api');
 
