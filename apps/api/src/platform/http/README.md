@@ -108,9 +108,11 @@ default 200 on abort does not prove client success). Route templates and their g
 `platform/observability/README.md`; narrowing types is not full adapter portability or a zero-native-dependency claim.
 
 The exception filter owns the JSON representation of the common error envelope. It explicitly sets `application/json` through
-the Nest adapter before replying, replacing any pre-set success or non-JSON media type without an adapter warning. Metrics sets
-its registry Content-Type only after successful collection; collection failures use the common JSON error response. Unknown
-failures remain 500 and explicit service-unavailable errors remain 503, with the existing Retry-After/envelope behavior.
+the Nest adapter before replying, replacing any pre-set success or non-JSON media type without an adapter warning. The
+adapter's `setHeader` adds the charset as Express does, so error envelopes carry `application/json; charset=utf-8`, the same
+type as successful JSON responses. Metrics sets its registry Content-Type only after successful collection; collection
+failures use the common JSON error response. Unknown failures remain 500 and explicit service-unavailable errors remain 503,
+with the existing Retry-After/envelope behavior.
 `http-response-boundary.spec.ts` exercises the real Nest/NodeAdapter response, successful scrape, collection and pre-set-header errors,
 metrics access rejection, request IDs, async context and event counts. Adjacent runtime/filter/interceptor tests cover ordering,
 coercion and completion paths. Response-write failures remain visible; already-sent/streaming recovery is not a new policy here.
@@ -137,8 +139,6 @@ Behavior that differs from the earlier Express adapter and is locked by the same
 - A path with malformed percent-encoding (`/x/%FF`) is rejected by the router before any middleware with the 400 envelope
   (`URI malformed`; Express answered 400 with another message). Helmet still runs through the security hook, but the response
   no longer has the CORS headers Express sent. It has no `X-Request-Id`, as before, and its route label is `UNKNOWN_ROUTE`.
-- Error envelopes from the exception filter use `application/json` without a charset parameter. Successful JSON responses
-  keep `application/json; charset=utf-8`.
 - JSON and urlencoded bodies with `__proto__` or `constructor.prototype` keys answer the 400 envelope instead of reaching
   the handler. Malformed JSON answers 400 and a body over the 100 KB default answers the 413 envelope.
 - Successful responses carry no `ETag`, so a conditional request gets 200 instead of 304. Query strings are parsed by

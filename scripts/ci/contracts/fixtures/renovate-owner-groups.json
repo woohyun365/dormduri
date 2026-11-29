@@ -159,7 +159,6 @@
       "@aws-sdk/client-secrets-manager",
       "@aws-sdk/client-sesv2",
       "@node-rs/argon2",
-      "cron",
       "dotenv",
       "helmet",
       "joi",
@@ -173,5 +172,6 @@
     "shared-contract": ["zod"],
     "api-test-tooling": ["@types/supertest", "supertest"]
   },
+  "parentPinnedPackages": ["cron"],
   "ignoredPackages": ["@repo/database", "@repo/eslint-config", "@repo/shared", "@repo/tsconfig"]
 }
