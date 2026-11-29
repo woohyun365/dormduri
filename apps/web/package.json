@@ -15,7 +15,6 @@
     "test:coverage": "pnpm run ci:prepare && pnpm run ci:test:coverage",
     "typecheck:e2e": "pnpm run ci:prepare && pnpm run ci:typecheck:e2e",
     "e2e": "pnpm run ci:prepare && pnpm run ci:build && pnpm run ci:e2e",
-    "e2e:fullstack": "playwright test -c playwright.fullstack.config.ts",
     "storybook": "pnpm run ci:prepare && pnpm run ci:storybook",
     "storybook:build": "pnpm run ci:prepare && pnpm run ci:storybook:build",
     "typecheck:storybook": "pnpm run ci:prepare && pnpm run ci:typecheck:storybook",

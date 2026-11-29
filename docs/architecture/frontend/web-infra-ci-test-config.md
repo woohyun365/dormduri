@@ -66,10 +66,10 @@ pnpm --dir apps/web exec playwright install chromium
 - `apps/web/src/test-setup.ts`는 Testing Library matcher와 jsdom 공통 gap(`matchMedia`, `scrollTo`, `scrollIntoView`)을 제공한다. 개별 테스트에서 같은 mock을 반복하지 않는다.
 - Story/test fixture는 owning domain의 `stories/fixtures/`, `__stories__/`, test-support 경계에 둔다. shared contract나 fixture shape 변경은 focused regression test로 드러나게 한다.
 - Playwright spec은 `apps/web/e2e/`에 둔다. Locator는 role/name 기반을 우선하고, 실패 산출물은 `apps/web/playwright-report/`, `apps/web/test-results/`에 생성된다.
-  App 하나의 e2e는 그 app의 `e2e/`(백오피스 Web은 `apps/backoffice-web/e2e/`)에 둔다. 여러 app·DB를 잇는 흐름의 자리는 최상위
-  `e2e/` workspace이고, 그것을 만들기 전 spec은 `apps/web/e2e/*.fullstack.spec.ts`다.
+  App 하나의 e2e는 그 app의 `e2e/`(백오피스 Web은 `apps/backoffice-web/e2e/`)에 둔다. 여러 app·DB를 잇는 흐름은 최상위
+  `e2e/` workspace에 두고, 실행 명령과 그 흐름의 규칙은 [`e2e/README.md`](../../../e2e/README.md)가 소유한다.
 - 기본 browser smoke는 Chromium desktop/mobile project를 사용한다. Cross-browser matrix나 strict visual diff는 별도 CI/infra 후속 범위다.
-- 인증 상태 파일은 secret성 runtime artifact로 취급해 `apps/web/playwright/.auth/`에 저장하고 git에는 올리지 않는다.
+- 인증 상태 파일은 secret성 runtime artifact로 취급해 git에 올리지 않는다. 로그인 상태를 남기는 setup은 최상위 `e2e/`에만 있고 `e2e/playwright/.auth/`에 쓴다.
 
 다시 만든 화면의 화면 test는 다음 값을 고른다. 지금은 새 화면 계층(`apps/web/src/screens/**`)이고, 다른 영역도 그 영역을
 다시 만들 때 이 값을 따른다. 사례는 [Landing](../../../apps/web/src/screens/landing/README.md#검증)과
@@ -102,7 +102,7 @@ Web CI는 DB service 없이 실행된다. `pnpm web:e2e`도 Web standalone artif
 
 Web-only smoke는 닿지 않는 local `API_URL`로 standalone server를 실행한다(`apps/web/playwright.config.ts`). Landing은 개정 예고 밖의 API를 부르지 않고 FAQ도 정적 문구라 API 없이 그대로 렌더링된다(개정 예고를 읽지 못하면 띠 없이 그린다). 법적 문서 화면은 global setup이 seed로 쓴 마지막 성공본으로 그린다. 따라서 `pnpm web:e2e`는 공개 Landing·법적 고지·auth route shell과 browser runtime을 검증하지만, API success path나 로그인 사용자 journey를 검증하지 않는다.
 
-API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 별도 full-stack E2E로 다룬다. Web feature 계획에서 API-backed 흐름이 핵심 acceptance라면 `pnpm web:e2e` 통과만으로 완료 처리하지 말고 API test/e2e 또는 별도 full-stack gate를 명시한다.
+API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상위 `e2e/` workspace(`pnpm e2e:test`, local 실행. CI는 정적 검사만)로 다룬다. Web feature 계획에서 API-backed 흐름이 핵심 acceptance라면 `pnpm web:e2e` 통과만으로 완료 처리하지 말고 API test/e2e 또는 별도 full-stack gate를 명시한다.
 
 ## Web CI/test/config와 production deploy 경계
 

@@ -1,0 +1,20 @@
+{
+  "extends": "@repo/tsconfig/playwright.json",
+  "compilerOptions": {
+    "paths": {
+      "@web/config/auth-cookie.config": ["../apps/web/src/config/auth-cookie.config.ts"],
+      "@web/screens/legal/model/legalScreenCopy": [
+        "../apps/web/src/screens/legal/model/legalScreenCopy.ts"
+      ],
+      "@backoffice-web/e2e/support/*": ["../apps/backoffice-web/e2e/support/*"]
+    }
+  },
+  "include": [
+    "playwright.config.ts",
+    "global-setup.ts",
+    "*.spec.ts",
+    "setup/**/*.ts",
+    "support/**/*.ts"
+  ],
+  "exclude": ["node_modules", "playwright-report", "test-results"]
+}

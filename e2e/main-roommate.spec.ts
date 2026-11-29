@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { resolveAuthCookieNames } from '@/config/auth-cookie.config';
+import { resolveAuthCookieNames } from '@web/config/auth-cookie.config';
 import {
   issueHomeE2eSessionToken,
   resetHomeE2eSeed,
