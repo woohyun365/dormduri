@@ -86,6 +86,12 @@ cookie가 같이 간다). Node ID와 화면의 식별자는 기록에 쓰지 않
 ([식별자 규칙](../../../../docs/deploy/README.md#식별자-규칙)). Grafana anonymous access와 self sign-up은 꺼져 있다. Prometheus와
 Loki API에는 application-level 인증이 없으므로 public reverse proxy를 두지 않는다.
 
+정책 원본을 바꾸면 Owner가 관리 permission set으로 AWS에 다시 적용한다. Document는 바꾼 원본으로 새 version을 만들어 기본
+version으로 정한 뒤 AWS document hash가 원본 파일 sha256과 같은지 보고, inline 정책은 원본(`<ACCOUNT_ID>`만 채움)을 다시 넣고
+provisioning한 뒤 저장된 정책이 원본과 같은지 본다. Console에서 따로 고치지 않는다. 월 1회
+[날짜 snapshot 재확인](../../../../docs/README.md#날짜-snapshot-재확인) 때도 Owner가 document 셋의 기본 version hash와 저장된
+inline 정책을 원본과 대조하고, 다르면 원본으로 다시 맞춘다. 바꾼 날과 내용(식별자 없이)은 이슈 댓글로 남긴다.
+
 ## 수집과 가림
 
 - Alloy는 compose project `dormduri-web`의 service `api|ingress|web` stdout만 받는다.

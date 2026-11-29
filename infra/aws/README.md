@@ -32,7 +32,7 @@ Web 단계 CD가 쓰는 계정 resource와 관측 도구 접속의 정책 원본
   `iam/observability-forward.permissions.json`: 관측 도구 접속. Session document 셋은 user host loopback의 Grafana(3001)·
   Prometheus(9090)·Alertmanager(9093) port를 하나씩 고정해 포워딩하고 port·host 매개변수가 없다. 관측 permission set의
   inline 정책은 tag `dormduri-deploy-target=user-app` node에 이 document 셋으로만 session을 열고
-  (`ssm:SessionDocumentAccessCheck`로 기본 shell을 막음), node 조회와 자기 session 종료·재개만 더한다
+  (`ssm:SessionDocumentAccessCheck`로 기본 shell을 막음), node 조회와 자기 session의 data channel·종료·재개만 더한다
 
 - `rds-setup-checklist.md`: PostgreSQL 18, private network, backup/PITR, SSL, connection budget
 - `secrets-manager-checklist.md`: Secrets Manager 묶음, host role secret reader, secret을 읽지 않는 OIDC release principal,
