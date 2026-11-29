@@ -63,6 +63,12 @@
   invalid review request: previous-result-invalid: a review result JSON with verdict and findings
   invalid review request: previous-result-invalid: <result path> is not a review result JSON with verdict and findings
   invalid review request: previous-result-invalid: adjudication record <kind> <id>
+  invalid review request: previous-result-round-mismatch: --previous-result is the adjudication record of round <r>, so this is round <r+1>, not <N>
+  invalid review request: stop-analysis-required: round <N> follows 3 non-PASS rounds the adjudication record chain shows; …
+  invalid review request: stop-analysis-required: the adjudication record chain from --previous-result breaks before it decides …
+  invalid review request: stop-analysis-invalid: round <k> holds records other than the chain record <path> <digest>
+  invalid review request: stop-analysis-stale: record <path> changed since the table was built
+  invalid review request: stop-analysis-cells-missing: root, guarantee
   invalid review request: criteria-invalid: no docs/development/agent-workflows/review-criteria/<id>.md
   invalid review request: criteria-invalid: none cannot be combined with criteria ids
   invalid review request: review-input-too-large: 2400 files > 2000; give narrower read paths
@@ -226,7 +232,10 @@
 - 리뷰 회차 입력: `--round`는 양의 정수이고, 2회차부터 `--previous-result`가 필요하며 1회차에는 줄 수 없습니다. 직전 결과는
   root 안의 일반 파일로 native task 기록이 아니며, verdict·findings가 있는 result JSON이거나 1회차 그룹의 `review-adjudication/v1`
   처분 기록입니다. 처분 기록이면 기록이 가리키는 result마다 같은 조건을 보고, 기록 자체가 validator 규칙을 어기면
-  `previous-result-invalid: adjudication record <kind> <id>`입니다. `--criteria`는 `review-criteria/` 아래 있는 기준 문서 id 목록이거나
+  `previous-result-invalid: adjudication record <kind> <id>`입니다. 2회차부터 처분 기록의 round는 N-1이어야 하고
+  (`previous-result-round-mismatch`), 4회차부터는 직전 세 회차가 quality stop이면 세 칸을 채운 표 파일, 앞 회차 사슬이 끊기면 표
+  파일을 판정 입력으로 받습니다(`stop-analysis-required`·`stop-analysis-invalid`·`stop-analysis-stale`·`stop-analysis-cells-missing`,
+  [same-host review](../../agent-workflows/adapters/claude-same-host-review.md#same-host-independent-review)). `--criteria`는 `review-criteria/` 아래 있는 기준 문서 id 목록이거나
   `none` 하나입니다. `none`은 기준 문서 없이 리뷰하는 비교 측정(교정·baseline) 전용 값이고 필수 리뷰에는 쓰지 않습니다.
 - Ignored 리뷰 입력: review snapshot은 tracked·비ignored 파일만 결속합니다. 그래서 helper는 reviewer read path 중 ignored read path
   아래 파일과 기록 위치(`.plans/`·`.artifacts/`·`.local-docs/`) 아래 ignored 파일(runner 출력, 2회차 직전 결과 포함)을 따로
@@ -446,7 +455,10 @@
   연결해 FAIL을 덮을 수 없습니다. 예외는 1회차 그룹에서 Parent가 재현해 기각한 non-PASS 구성원뿐입니다.
 - 회차 입력 거부: `--round <N>`을 줍니다. 2회차부터는 직전 회차 result 파일이나 처분 기록을 `--previous-result`로 주고,
   1회차에는 빼고 `--criteria`의 빈 목록·중복·없는 id와 `none`을 다른 id와 섞은 목록을 고칩니다. 처분 기록이 가리키는 result 파일을 고쳐 맞추지 말고 기록의 경로를
-  고칩니다.
+  고칩니다. `previous-result-round-mismatch`면 `--round`를 처분 기록 round + 1로 고치거나 그 회차의 처분 기록을 줍니다.
+  `stop-analysis-required`면 그 subject의 처분 기록으로 `node scripts/agents/common/review-stop-analysis.mjs build`로 표를 만들어
+  (quality stop이면 세 칸을 채움) `--stop-analysis`로 주고, `stop-analysis-stale`이면 표를 다시 만들며, `stop-analysis-invalid`의
+  사슬 기록 detail이면 그 회차 기록을 detail이 적은 사슬 기록으로 바꿉니다. 표의 기록이나 칸 값을 손으로 고쳐 맞추지 않습니다.
 - `review-input-*`는 입력을 되돌려 맞추지 않습니다. 그 reviewer 결과를 쓰지 말고 `review-run`으로 review를 다시 만들어 새 reviewer로 재리뷰합니다.
   이전 helper로 만든 reviewer의 `review-input-manifest-missing`도 같습니다. 재발을 막으려면 `review` 생성부터 그 reviewer 정산과
   연결 builder 완료까지 사본 디렉터리(`<reviewId>.inputs/`)와 원본으로 결속한 ignored 경로를 바꾸지 않고, 정산 뒤 쓰는 result·처분
@@ -575,7 +587,8 @@ runner records`가 runner 기록 결속을 고정합니다.
 `read-only reviewer cites runner-owned checks`, `reviewer registration rejects the reviewer as runner`,
 `a reviewer FAIL receipt cannot be bypassed` 테스트가 위 규칙을 고정합니다. 1회차 그룹은 `a group FAIL rejected with a bound
 reproduction log`, `only the members of one first-round group`, `a first-round composition builds one frozen review per member`
-테스트가 고정합니다. 회차 입력과 ignored 리뷰 입력은 `a review names its round`, `round 2 takes an adjudication record`,
+테스트가 고정합니다. 4회차부터의 quality stop gate는 `G2: round 4 after three non-PASS rounds`, `G4·G5·G21: a chain that breaks`,
+`G6·G14·G20·G22·G23·G30: a table the chain does not bind` 테스트가 고정합니다. 회차 입력과 ignored 리뷰 입력은 `a review names its round`, `round 2 takes an adjudication record`,
 `a review binds the bounded ignored inputs`, `a changed, added, deleted or relinked input copy`,
 `a reviewer reads ignored inputs from copies`, `an ignored input with a name registration refuses is read through its copy`,
 `a missing, misplaced, unreadable or other manifest`, `a read path in another case than its stored name`,

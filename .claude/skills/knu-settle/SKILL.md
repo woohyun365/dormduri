@@ -91,6 +91,13 @@ helper 명령(pnpm `-s`) 출력의 첫 줄은 pnpm이 내는 `$ node …` 줄이
   구성원은 처분으로 마감하지 않습니다. 새 builder task와 재리뷰로 갑니다. 다른 구성원의 PASS는 근거가 아닙니다.
 - Native builder 판정 파일에 non-PASS 구성원이 있으면 `reviewerTaskId`에 PASS 구성원을, `reviewAdjudication`에 처분 기록의 root 기준
   경로를 적습니다. 규칙의 원본은 [builder 완료와 1회차 그룹](../../../docs/development/agent-workflows/adapters/claude-same-host-review.md#builder-완료와-1회차-그룹)입니다.
+- Quality stop(연속 non-PASS 3회)에 이르거나 같은 뿌리의 previously-missed blocking이 2회 이어졌다고 판단하면 Owner에게 묻기 전에
+  그 subject의 처분 기록을 회차 순으로 넘겨 표를 만듭니다:
+  `node scripts/agents/common/review-stop-analysis.mjs build --record <처분 기록> --out <계획 증거 위치의 표 파일>`(`--record` 반복).
+  표 파일은 `r<N-1>-stop-analysis.json`처럼 `-adjudication.json`으로 끝나지 않는 이름으로 리뷰 read path와 subject `paths` 밖에 두고,
+  `root`·`guarantee`·`options`(kind `change-guarantee`·`drop-scope` 하나 이상씩)와 `recommended`(options 번호, 1부터)를 채웁니다.
+  `fix-case`를 권장하면 `closure`에 원소(`element`)마다 관측 수단(`observation`)을 적습니다. 다음 회차 `review-run`에
+  `--stop-analysis`로 줍니다([QA 리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)).
 - 리뷰 회차를 측정하는 PR은 마지막 회차를 정산한 뒤 `node scripts/agents/claude/review-ledger-source.mjs`를 실행해 행을 남깁니다.
 
 정산 결과가 invalid면 완료를 보고하지 않고 사유와 다음 행동을 남깁니다. Boolean·receipt·JSON만으로 수행 사실을 인증하지 않습니다.

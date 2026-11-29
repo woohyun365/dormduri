@@ -27,7 +27,10 @@ Project hook(`.codex/hooks.json` → `.codex/hooks/knu-subagent-hooks.mjs`)은 �
 - **등록·수락**: Parent는 spawn 전에 dispatch가 계산한 spawn 인자를 `codex:register`(`task-registry.mjs`의 `registerDispatch()`)로
   `.artifacts/tools/codex-native/<Parent session>/<task_name>.json`에 한 번만 씁니다(같은 이름의 두 번째 등록은 거절). 등록은
   `task_name`이 lane id·token(재시도는 `_retry`)이나 reviewer round와 맞고, (역할, model)이 허용 쌍이고, effort가 역할 pin이고,
-  `fork_turns`가 `"none"`일 때만 됩니다. Hook은 그 파일이 없으면 `registration-missing`, 형식이 틀리거나 task name이 정하는 필드(lane
+  `fork_turns`가 `"none"`일 때만 됩니다. 4회차 이상 review 등록은 dispatch의 표 파일(`stopAnalysis` 경로·digest)이 지금 파일과
+  같고(아니면 `stop-analysis-stale`, field가 없으면 `stop-analysis-required`) 공통 표 검사와 회차마다 `review_<token>_<round>` 기록
+  하나의 결속을 지나며 표가 quality stop이면 세 칸이 있을 때만 되고, 판정 기록 `<reviewId>.stop-analysis.json`을 남깁니다(등록
+  기록은 표 field를 옮기지 않음). Hook은 그 파일이 없으면 `registration-missing`, 형식이 틀리거나 task name이 정하는 필드(lane
   id·token·재시도 표시, reviewer round·`reviewId`)가 task name과 맞지 않거나 `reviewOf`가 lane id 목록이 아니면 `registration-invalid`,
   `task_name`·`agent_type`·`model`·`reasoning_effort`·`fork_turns` 중 하나라도 다르면 `registration-mismatch`, 같은 task name의 allow가
   이미 있으면 `registration-used`, primary child가 수락된 lane의 재시도면 `lane-accepted`로 deny합니다. 허용하면 등록 파일의
