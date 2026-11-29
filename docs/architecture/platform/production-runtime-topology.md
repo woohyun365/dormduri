@@ -317,8 +317,7 @@ scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingr
   진입점·설정·route·조립만 둔다. 기능 code는 domain별 종류 library(`packages/<domain>/<type>`)로 옮기는 중이고, 영역을 다시 만들
   때 옮긴다(Legal이 첫 영역). 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. 두 domain 이상이 쓰는 것만
   `packages/shared`에 둔다([code 단위](../decisions/infra.md#infraarchcode-unit)).
-- 여러 app·DB를 잇는 흐름 test의 자리는 최상위 `e2e/` workspace(자기 package와 browser test 설정)다. 만들기 전에는 그 spec이
-  `apps/web/e2e/*.fullstack.spec.ts`에 있다. Test 층 배치 값은 [binding의 고른 값](../../development/agent-workflows/domain/knu-binding.md#고른-값)
+- 여러 app·DB를 잇는 흐름 test의 자리는 최상위 `e2e/` workspace(자기 package와 browser test 설정)다. Test 층 배치 값은 [binding의 고른 값](../../development/agent-workflows/domain/knu-binding.md#고른-값)
   `infra.arch.test-placement` 행이 소유한다.
 - App image 정의는 `infra/deploy/<app>/`에, 한 host에서 함께 도는 구성은 `infra/deploy/<host>/` 하나에 둔다. 그 host만
   쓰는 image(ingress)는 host 묶음 안에 둔다.

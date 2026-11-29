@@ -1,15 +1,17 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { resolveAuthCookieNames } from '@/config/auth-cookie.config';
+import { resolveAuthCookieNames } from '@web/config/auth-cookie.config';
 import {
   issueHomeE2eSessionToken,
   resetHomeE2eSeed,
   type HomeE2eSeedMode,
 } from './support/home-e2e-seed';
+import { USER_API_PORT, USER_WEB_URL } from './support/ports';
 
 const roommateFilterViewerEmail = 'home-e2e-requester@kangwon.ac.kr';
-const webBaseUrl = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3000';
-const apiHealthUrl = `${process.env.API_URL ?? 'http://127.0.0.1:4000'}/health`;
+// The run's servers (support/ports.ts); the config does not reuse other servers.
+const webBaseUrl = USER_WEB_URL;
+const apiHealthUrl = `http://127.0.0.1:${USER_API_PORT}/health`;
 const homeE2eRuntimeMode =
   process.env.HOME_E2E_WEB_RUNTIME_MODE === 'production' ? 'production' : 'development';
 const authCookieNames = resolveAuthCookieNames(homeE2eRuntimeMode);

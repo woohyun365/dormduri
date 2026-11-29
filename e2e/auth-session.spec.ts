@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expireHomeE2eAccessToken } from './support/home-e2e-seed';
-import { resolveAuthCookieNames } from '@/config/auth-cookie.config';
+import { resolveAuthCookieNames } from '@web/config/auth-cookie.config';
 
 const viewerEmail = 'home-e2e-viewer@kangwon.ac.kr';
 const viewerPassword = '1q2w3e4r';

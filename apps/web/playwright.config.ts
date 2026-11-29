@@ -9,7 +9,7 @@ const standaloneServerCommand = `pnpm run ci:standalone:prepare && ${smokeRuntim
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: ['**/*.fullstack.spec.ts', '**/*.setup.ts'],
+  testIgnore: ['**/*.setup.ts'],
   globalSetup: './e2e/support/legal-last-success-fixture.ts',
   timeout: 30_000,
   expect: {

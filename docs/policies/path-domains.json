@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-11-27",
-    "basis": "#1012"
+    "date": "2026-11-29",
+    "basis": "#1039"
   },
   "productRoots": [
     "apps/**",
@@ -12,7 +12,8 @@
     "infra/**",
     "package.json",
     "pnpm-lock.yaml",
-    "pnpm-workspace.yaml"
+    "pnpm-workspace.yaml",
+    "e2e/**"
   ],
   "entries": [
     {
@@ -442,7 +443,12 @@
         "apps/web/src/**/__tests__/**",
         "apps/web/src/proxy.test.ts",
         "packages/shared/test/**",
-        "apps/web/type-tests/**"
+        "apps/web/type-tests/**",
+        "apps/web/test/**",
+        "apps/backoffice-web/test/**",
+        "apps/web/src/app/*.test.ts",
+        "apps/web/src/app/*.test.tsx",
+        "e2e/**"
       ],
       "reason": "검증 코드. 도메인은 같은 변경의 제품 code가 정한다"
     },

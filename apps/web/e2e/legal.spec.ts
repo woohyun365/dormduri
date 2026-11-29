@@ -6,7 +6,7 @@ import { WEB_E2E_LEGAL_CHECKED_AT } from './support/legal-last-success-fixture';
 
 // The Web-only lane has no API, so the two documents in effect come from the last success files the global setup
 // writes from the legal seed (e2e/support/legal-last-success-fixture.ts). Version addresses have no kept file. The
-// published path against a running API is legal.fullstack.spec.ts. Three flows (E1~E3) and one state only the
+// published path against a running API is the cross-app e2e/legal.spec.ts. Three flows (E1~E3) and one state only the
 // server answer shows (E4, the 404), then the load state cases the last success fixture brought.
 const LAST_SUCCESS_NOTICE = legalScreenCopy.lastSuccessNotice;
 const LAST_SUCCESS_CHECKED_AT = formatLegalCheckedAt(WEB_E2E_LEGAL_CHECKED_AT);

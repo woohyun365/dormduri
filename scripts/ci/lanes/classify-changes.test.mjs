@@ -308,6 +308,56 @@ test('the legal seed files the Web test-only seed source imports select the Web 
   );
 });
 
+test('the cross-app e2e workspace and every app path it imports select the Web lane', () => {
+  // The workspace's static check runs in the Web gate. It imports only the app paths its tsconfig maps (e2e/README.md),
+  // so a change to one of them must run that check too. This test reads those mappings, so a change to the tsconfig
+  // also runs the repo-policy lane that holds it (like the API test files above).
+  const workspace = [...tracked].filter((path) => path.startsWith('e2e/'));
+  assert.ok(workspace.includes('e2e/playwright.config.ts'), 'the e2e workspace is tracked');
+  for (const path of workspace) {
+    const readHere = path === 'e2e/tsconfig.json';
+    assert.deepEqual(
+      classifyChanges([path]),
+      {
+        web: true,
+        api: false,
+        backoffice: false,
+        shared: false,
+        storybook: false,
+        infra: false,
+        repoPolicy: readHere,
+        agentWorkflow: readHere,
+      },
+      path,
+    );
+  }
+  const { compilerOptions } = JSON.parse(
+    readFileSync(resolve(repoRoot, 'e2e/tsconfig.json'), 'utf8'),
+  );
+  const imported = Object.values(compilerOptions.paths)
+    .flat()
+    .map((target) =>
+      relative(repoRoot, resolve(repoRoot, 'e2e', target))
+        .split(sep)
+        .join('/'),
+    )
+    .flatMap((target) =>
+      target.endsWith('/*')
+        ? [...tracked].filter((path) => path.startsWith(target.slice(0, -1)))
+        : [target],
+    );
+  assert.ok(
+    imported.includes('apps/backoffice-web/e2e/support/totp.ts'),
+    'the e2e workspace imports the backoffice e2e support',
+  );
+  for (const path of imported) {
+    assert.ok(tracked.has(path), `${path} is not tracked`);
+    assert.equal(classifyChanges([path]).web, true, path);
+  }
+  // The backoffice e2e uses the same support, so the backoffice lane stays on.
+  assert.equal(classifyChanges(['apps/backoffice-web/e2e/support/totp.ts']).backoffice, true);
+});
+
 test('product files that agent tests read select the agent workflow lane, other product files do not', () => {
   assert.deepEqual(classifyChanges(['apps/web/src/legal/test-support/legal-seed-documents.ts']), {
     web: true,
@@ -566,6 +616,14 @@ const JOINED_API_TEST_ROOTS = new Map([
   ['infra/aws', 'backup-restore-drill.spec.ts joins the RDS checklist'],
   ['infra/runbooks/operations/database', 'backup-restore-drill.spec.ts joins the backup runbook'],
 ]);
+// One-word literals of an API test that equal a repository directory name but are not paths: the source and the
+// literal, with what it names. Each must still appear in its source.
+const API_TEST_NON_PATH_LITERALS = new Map([
+  [
+    'apps/api/test/architecture/testing/api-test-runner-boundary.spec.ts',
+    new Map([['e2e', 'the API e2e Vitest lane, not the cross-app e2e/ workspace']]),
+  ],
+]);
 const PATH_LITERAL = /['"`]([^'"`\s$]+)['"`]/gu;
 const MARKDOWN_LINK = /\]\(([^)\s]+)\)/gu;
 
@@ -611,6 +669,7 @@ function apiTestRepositoryReads() {
   };
   for (const [source, values] of literals)
     for (const value of values) {
+      if (API_TEST_NON_PATH_LITERALS.get(source)?.has(value)) continue;
       const path = value
         .replace(/#.*$/u, '')
         .replace(/^(?:\.\.?\/)+/u, '')
@@ -652,6 +711,10 @@ function apiTestRepositoryReads() {
   for (const directory of JOINED_API_TEST_ROOTS.keys())
     if (!named.has(directory) || listed(directory))
       problems.push(`${directory}: a joined root must be named by an API test and not listed`);
+  for (const [source, values] of API_TEST_NON_PATH_LITERALS)
+    for (const value of values.keys())
+      if (!literals.get(source)?.includes(value))
+        problems.push(`${source}: the non-path literal ${value} no longer appears`);
   for (const prefix of API_TEST_REPOSITORY_INPUTS.prefixes)
     if (!named.has(prefix.replace(/\/$/u, ''))) problems.push(`${prefix}: no API test names it`);
   return { files, problems, sources };

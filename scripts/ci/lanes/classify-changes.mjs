@@ -395,6 +395,15 @@ export function classifyChanges(paths) {
       matched = true;
     }
 
+    // The cross-app e2e workspace (e2e/README.md): the Web gate runs its static check, which also reads the backoffice
+    // e2e support the workspace imports. The browser run is local. classify-changes.test.mjs reads the tsconfig's
+    // mappings (every app path the workspace imports must select this lane), so a change to it also runs that test.
+    if (path.startsWith('e2e/') || path.startsWith('apps/backoffice-web/e2e/support/')) {
+      result.web = true;
+      result.repoPolicy ||= path === 'e2e/tsconfig.json';
+      matched = true;
+    }
+
     if (path.startsWith('packages/shared/')) {
       result.shared = true;
       result.web = true;

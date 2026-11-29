@@ -140,7 +140,7 @@ Storybook은 로그인 세션, DB seed, API server를 대체하지 않는 **visu
 ## Playwright / browser smoke boundary
 
 `apps/web/playwright.config.ts`는 Web-only standalone smoke를 위해 invalid local `API_URL`을 사용한다.
-로그인된 `/main` dashboard는 `apps/web/playwright.fullstack.config.ts`에서 API server, local Postgres, DB seed, Web dev server를 함께 띄우는 full-stack lane으로 검증한다.
+로그인된 `/main` dashboard는 최상위 `e2e/` workspace(`e2e/playwright.config.ts`)가 API server, local Postgres의 일회용 schema와 seed, Web dev server를 함께 띄워 검증한다.
 
 따라서 Home browser evidence는 다음처럼 분리한다.
 
@@ -151,11 +151,11 @@ Storybook은 로그인 세션, DB seed, API server를 대체하지 않는 **visu
 Home/Auth handoff final-readiness full-stack matrix는 아래 명령으로 실행한다.
 
 ```bash
-pnpm --dir apps/web e2e:fullstack -- main-home.fullstack.spec.ts
+pnpm --dir e2e exec playwright test main-home.spec.ts
 ```
 
 이 spec은 실제 로그인 UI smoke 1개를 유지하되, mode/account matrix 검증은 테스트 전용 `AuthSession`을 DB에 직접 seed해 로그인 rate-limit 검증과 분리한다.
-Seed mode 전환은 `apps/web/e2e/support/home-e2e-seed.ts`가 소유하고, spec 종료 시 `current-matching`으로 복원한다.
+Seed mode 전환은 `e2e/support/home-e2e-seed.ts`가 소유하고, spec 종료 시 `current-matching`으로 복원한다.
 Playwright helper는 API seed script를 직접 실행해 테스트 중 `@repo/shared` build output을 지우지 않도록 한다.
 
 ## Full-stack seed matrix
