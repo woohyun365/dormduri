@@ -122,6 +122,7 @@ test('common import graph cannot acquire Codex, Claude, model or OMX policy', ()
     'common/review-prejudgment-phrases.mjs',
     'common/review-adjudication.mjs',
     'common/review-ledger.mjs',
+    'common/review-stop-analysis.mjs',
   ];
   for (const file of neutralFiles) {
     assert.ok(existsSync(resolve(root, 'scripts/agents', file)), `${file} is missing`);

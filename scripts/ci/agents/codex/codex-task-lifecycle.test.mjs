@@ -1134,3 +1134,111 @@ test('the registry command releases an ended task against the session hook recor
   ])
     assert.throws(() => runRegistryCommand(bad, { root, env }), TypeError, JSON.stringify(bad));
 });
+
+// Quality stop gate at registration (OSS-RL P6 contract 4 (c), Owner P6 readiness 3.2, decision table G24·G26): a review
+// dispatch of round 4 or later, hand-made ones included, registers only with a table file whose digest it carries.
+const stopModule = () => import('../../../agents/common/review-stop-analysis.mjs');
+function stopRecords(dir, token, verdicts) {
+  mkdirSync(dir, { recursive: true });
+  return verdicts.map((verdict, index) => {
+    const round = index + 1;
+    const findings = verdict === 'PASS' ? [] : [{ id: `F${round}`, severity: 'medium' }];
+    const resultPath = join(dir, `r${round}-result.json`);
+    writeFileSync(resultPath, JSON.stringify({ verdict, findings }));
+    const path = join(dir, `r${round}-adjudication.json`);
+    writeFileSync(
+      path,
+      JSON.stringify({
+        schema: 'review-adjudication/v1',
+        subject: `codex:${token}`,
+        round,
+        reviews: [{ taskId: `review_${token}_${round}`, resultPath }],
+        findings: findings.map(({ id }) => ({
+          id,
+          severity: 'medium',
+          disposition: 'fixed',
+          fixRef: 'x',
+          ...(round >= 2 ? { origin: 'fix-induced' } : {}),
+        })),
+      }),
+    );
+    return path;
+  });
+}
+
+test('G24·G26: codex:register gates a round 4 review dispatch on its table field and keeps the registration bytes (P6 RED 8, regression 4)', async (t) => {
+  const { createReviewDispatch, readRegistration, registryDirectory, runRegistryCommand } =
+    await registry();
+  const { buildStopAnalysis } = await stopModule().catch(() => ({}));
+  assert.equal(typeof buildStopAnalysis, 'function', 'review-stop-analysis module is missing');
+  const root = mkdtempSync(join(tmpdir(), 'knu-stop-register-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const token = 'stopccc3';
+  const register = (dispatch, name) => {
+    const file = join(root, `${name}.json`);
+    writeFileSync(file, JSON.stringify(dispatch));
+    return () =>
+      runRegistryCommand(['register', '--dispatch', file, '--session', SESSION], { root });
+  };
+  const hand = createReviewDispatch({ laneIds: ['lane-one'], dispatchToken: token, round: 4 });
+  assert.throws(register(hand, 'hand'), /stop-analysis-required/u);
+  const dir = join(root, 'history');
+  const built = buildStopAnalysis(stopRecords(dir, token, ['PASS', 'FAIL', 'FAIL']), { root });
+  assert.deepEqual(built.issues, []);
+  const table = join(dir, 'r3-stop-analysis.json');
+  writeFileSync(table, JSON.stringify(built.table));
+  const digest = sha256(readFileSync(table, 'utf8'));
+  assert.throws(
+    register({ ...hand, stopAnalysis: { path: table, digest: sha256('other') } }, 'stale'),
+    /stop-analysis-stale/u,
+  );
+  const withField = createReviewDispatch({
+    laneIds: ['lane-one'],
+    dispatchToken: token,
+    round: 4,
+    stopAnalysis: { path: table, digest },
+  });
+  const registered = JSON.parse(register(withField, 'field')().stdout).registered;
+  assert.deepEqual(
+    registered.map((entry) => entry.taskName),
+    [`review_${token}_4`],
+  );
+  // The registration record keeps no table field: its bytes are those of the dispatch without it.
+  const text = readFileSync(
+    join(registryDirectory(root, SESSION), `review_${token}_4.json`),
+    'utf8',
+  );
+  assert.equal(
+    text,
+    JSON.stringify({
+      schema: 'knu-codex-task-registration/v1',
+      sessionId: SESSION,
+      taskName: `review_${token}_4`,
+      kind: 'review',
+      reviewId: `review-${token}-4`,
+      dispatchToken: token,
+      round: 4,
+      reviewOf: ['lane-one'],
+      spawnArguments: hand.spawnArguments,
+    }),
+  );
+  assert.equal(
+    readRegistration({ root, sessionId: SESSION, taskName: `review_${token}_4` }).digest,
+    registered[0].digest,
+  );
+  const judgment = JSON.parse(
+    readFileSync(
+      join(registryDirectory(root, SESSION), `review-${token}-4.stop-analysis.json`),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(
+    [judgment.chain, judgment.qualityStop, judgment.cells, judgment.stopAnalysis],
+    ['codex', false, 'not-required', { path: table, digest }],
+  );
+  // A lower round of the same session and token is still refused as registered; round 3 reads no table field.
+  const lower = createReviewDispatch({ laneIds: ['lane-one'], dispatchToken: token, round: 2 });
+  register(lower, 'lower')();
+  assert.throws(register(lower, 'lower-again'), /task already registered/u);
+  assert.throws(register(withField, 'field-again'), /task already registered/u);
+});
