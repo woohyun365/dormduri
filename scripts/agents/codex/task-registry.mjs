@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveArtifactPath } from '../../artifacts/paths.mjs';
+import { cellsIssue, checkStopAnalysis } from '../common/review-stop-analysis.mjs';
 import { ALLOWED_ROLE_MODELS, getModelProfile, ROLE_EFFORTS } from './model-profiles.mjs';
 import {
   ACCEPTANCE_SCHEMA,
@@ -31,7 +32,10 @@ export const REGISTRY_SEGMENT = 'codex-native';
 export const REGISTRATION_SCHEMA = 'knu-codex-task-registration/v1';
 export const RELEASE_SCHEMA = 'knu-codex-task-release/v1';
 const SESSION_ID = /^[A-Za-z0-9-]{1,128}$/u;
-const REVIEW_DISPATCH_INPUTS = new Set(['laneIds', 'dispatchToken', 'round']);
+const REVIEW_DISPATCH_INPUTS = new Set(['laneIds', 'dispatchToken', 'round', 'stopAnalysis']);
+// From this round a review dispatch carries the quality stop table file it was judged with (qa.md review rounds).
+export const STOP_ANALYSIS_ROUND = 4;
+const STOP_JUDGMENT_SCHEMA = 'review-stop-judgment/v1';
 // The hook reads only task names in this form.
 const TASK_NAME = /^[a-z0-9_]{1,128}$/u;
 
@@ -48,9 +52,20 @@ export function createReviewDispatch(input = {}) {
   for (const key of Object.keys(input ?? {}))
     if (!REVIEW_DISPATCH_INPUTS.has(key))
       throw new TypeError(`Unsupported review dispatch input: ${key}`);
-  const { laneIds, dispatchToken, round = 1 } = input ?? {};
+  const { laneIds, dispatchToken, round = 1, stopAnalysis } = input ?? {};
   if (!Array.isArray(laneIds) || laneIds.length === 0 || !laneIds.every(isLaneId))
     throw new TypeError('A review dispatch names the lane ids it reviews.');
+  if (
+    stopAnalysis !== undefined &&
+    !(
+      typeof stopAnalysis?.path === 'string' &&
+      stopAnalysis.path &&
+      /^sha256:[0-9a-f]{64}$/u.test(stopAnalysis?.digest ?? '')
+    )
+  )
+    throw new TypeError(
+      'A review dispatch names its stop analysis table by path and sha256 digest.',
+    );
   const profile = getModelProfile('review');
   const [role] = profile.roles;
   return {
@@ -67,6 +82,58 @@ export function createReviewDispatch(input = {}) {
       reasoning_effort: ROLE_EFFORTS[role],
       fork_turns: 'none',
     },
+    ...(stopAnalysis === undefined
+      ? {}
+      : { stopAnalysis: { path: stopAnalysis.path, digest: stopAnalysis.digest } }),
+  };
+}
+
+// The quality stop gate of a review round (qa.md review rounds, OSS-RL P6). Codex keeps no reviewer result in its
+// registry, so from round 4 the judgment input is the table file of the token's adjudication records: its bytes are the
+// digest the dispatch carries, the common check passes for this round, each round has one record of one review whose
+// task is `review_<token>_<round>`, and when the table is a quality stop its three cells are filled. Returns null below
+// round 4, else the judgment record's values; throws the refusal.
+export function judgeReviewStop({ root, dispatchToken, round, stopAnalysis }) {
+  if (!(round >= STOP_ANALYSIS_ROUND)) return null;
+  if (stopAnalysis === undefined)
+    throw new TypeError(
+      `stop-analysis-required: review round ${round} takes the table of the earlier rounds (node scripts/agents/common/review-stop-analysis.mjs build) as --stop-analysis`,
+    );
+  let bytes;
+  try {
+    bytes = readFileSync(resolve(root, stopAnalysis.path));
+  } catch {
+    throw new TypeError(`stop-analysis-stale: ${stopAnalysis.path} is no longer a readable file`);
+  }
+  if (digest(bytes) !== stopAnalysis.digest)
+    throw new TypeError(`stop-analysis-stale: ${stopAnalysis.path} changed after the dispatch`);
+  let value;
+  try {
+    value = JSON.parse(bytes);
+  } catch {
+    throw new TypeError('stop-analysis-invalid: the table is not JSON');
+  }
+  const checked = checkStopAnalysis(value, { root, round });
+  if (checked.issue) throw new TypeError(checked.issue);
+  for (const { round: at, records } of checked.table.rounds) {
+    const taskName = reviewTaskName(dispatchToken, at);
+    if (records.length !== 1)
+      throw new TypeError(
+        `stop-analysis-invalid: round ${at} holds ${records.length} records; a Codex round has one reviewer`,
+      );
+    if (records[0].taskIds.length !== 1 || records[0].taskIds[0] !== taskName)
+      throw new TypeError(
+        `stop-analysis-invalid: the round ${at} record reviews ${records[0].taskIds.join(', ')}, not ${taskName} of this dispatch`,
+      );
+  }
+  const { qualityStop } = checked.table.signals;
+  if (qualityStop && checked.cellsMissing.length)
+    throw new TypeError(cellsIssue(checked.cellsMissing));
+  return {
+    chain: 'codex',
+    stopAnalysis: { path: stopAnalysis.path, digest: stopAnalysis.digest },
+    qualityStop,
+    cells: qualityStop ? 'complete' : 'not-required',
   };
 }
 
@@ -75,6 +142,16 @@ export function createReviewDispatch(input = {}) {
 export function registerDispatch({ root, sessionId, dispatch }) {
   const directory = registryDirectory(root, sessionId);
   const registration = { schema: REGISTRATION_SCHEMA, sessionId, ...describe(dispatch) };
+  // A review dispatch, hand-made ones included, is judged again here; the registration keeps no table field.
+  const judgment =
+    registration.kind === 'review'
+      ? judgeReviewStop({
+          root,
+          dispatchToken: registration.dispatchToken,
+          round: registration.round,
+          stopAnalysis: dispatch.stopAnalysis,
+        })
+      : null;
   if (
     registration.kind === 'lane' &&
     registration.retry &&
@@ -95,6 +172,12 @@ export function registerDispatch({ root, sessionId, dispatch }) {
       throw new TypeError(`task already registered: ${registration.taskName}`);
     throw error;
   }
+  // The judgment record of a round 4 or later review, beside the review-run records of that review id.
+  if (judgment)
+    writeFileSync(
+      join(directory, `${registration.reviewId}.stop-analysis.json`),
+      `${JSON.stringify({ schema: STOP_JUDGMENT_SCHEMA, reviewId: registration.reviewId, round: registration.round, ...judgment })}\n`,
+    );
   return registration;
 }
 

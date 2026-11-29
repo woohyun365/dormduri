@@ -5,7 +5,7 @@
 // still checks against the source, not a permission grant.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildTaskEnvelope } from '../common/intake-policy.mjs';
@@ -28,7 +28,9 @@ import {
 } from './routing-policy.mjs';
 import { isDispatchToken } from './subagent-hook-records.mjs';
 import {
+  STOP_ANALYSIS_ROUND,
   createReviewDispatch,
+  judgeReviewStop,
   readRegistration,
   registerDispatch,
   registryDirectory,
@@ -230,12 +232,28 @@ function pass2From(evidence, { root, contextPack }) {
 
 const COMMAND_OPTIONS = {
   lanes: { required: ['--spec', '--out'], optional: [] },
-  review: { required: ['--lanes', '--token', '--out'], optional: ['--round'] },
+  review: { required: ['--lanes', '--token', '--out'], optional: ['--round', '--stop-analysis'] },
   'review-run': {
     required: ['--lanes', '--token', '--out', '--paths'],
-    optional: ['--round', '--session', '--criteria', '--lifecycle-draft'],
+    optional: ['--round', '--session', '--criteria', '--lifecycle-draft', '--stop-analysis'],
   },
 };
+// From round 4 the table file a review dispatch carries by path and digest (rounds 1 to 3 never read it).
+function stopAnalysisInput(options, round) {
+  if (round < STOP_ANALYSIS_ROUND || options['stop-analysis'] === undefined) return undefined;
+  const path = resolve(options['stop-analysis']);
+  let bytes = null;
+  try {
+    if (lstatSync(path).isFile()) bytes = readFileSync(path);
+  } catch {
+    bytes = null;
+  }
+  if (bytes === null)
+    throw new TypeError(
+      `stop-analysis-invalid: ${options['stop-analysis']} is not a readable file`,
+    );
+  return { path, digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}` };
+}
 export const REVIEW_RUN_SCHEMA = 'knu-codex-review-run/v1';
 
 // review-run: one command for a review round. It chooses the criteria documents and collects the context inputs for
@@ -268,7 +286,7 @@ function runReview(options, round, { root, registryRoot, env }) {
     };
   const sessionId = options.session ?? env.CODEX_THREAD_ID;
   const paths = options.paths.split(',').filter(Boolean);
-  const review = createReviewDispatch({
+  let review = createReviewDispatch({
     laneIds: options.lanes.split(','),
     dispatchToken: options.token,
     round,
@@ -282,9 +300,18 @@ function runReview(options, round, { root, registryRoot, env }) {
   let collected;
   let context;
   let registration;
-  // The choice and the inputs come first and the registration last, so a refusal of any of them
-  // leaves nothing registered.
+  // The quality stop gate, the choice and the inputs come first and the registration last, so a refusal of any of
+  // them leaves nothing registered.
   try {
+    const stopAnalysis = stopAnalysisInput(options, round);
+    judgeReviewStop({ root, dispatchToken: options.token, round, stopAnalysis });
+    if (stopAnalysis)
+      review = createReviewDispatch({
+        laneIds: options.lanes.split(','),
+        dispatchToken: options.token,
+        round,
+        stopAnalysis,
+      });
     criteria = selectReviewCriteria({
       paths,
       catalog: loadReviewCriteriaCatalog(root),
@@ -364,10 +391,14 @@ export function runDelegateCommand(argv, { root, registryRoot = root, env = proc
   const round = options.round === undefined ? 1 : Number(options.round);
   if (!Number.isInteger(round) || round < 1) throw new TypeError('--round is a positive integer');
   if (command === 'review-run') return runReview(options, round, { root, registryRoot, env });
+  // The round branch both commands pass: from round 4 the dispatch is judged and carries its table file.
+  const stopAnalysis = stopAnalysisInput(options, round);
+  judgeReviewStop({ root, dispatchToken: options.token, round, stopAnalysis });
   const review = createReviewDispatch({
     laneIds: options.lanes.split(','),
     dispatchToken: options.token,
     round,
+    ...(stopAnalysis ? { stopAnalysis } : {}),
   });
   writeJson(options.out, review);
   return {

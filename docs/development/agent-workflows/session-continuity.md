@@ -253,8 +253,9 @@ staging을 시작합니다.
    파일 묶음의 `--root .` 실행을 기준으로 같은 방식으로 판정합니다. 이때 `.plans` 밖 대상은 위반으로 판정되고, `.plans` 안
    대상은 여전히 목록으로 나오므로 같은 방식으로 확인합니다. 근거 문서가 있으면 `citation-check.mjs`도 실행합니다. 바뀐 plan
    파일(staged 파일, P0면 고친 판)에는 `node scripts/agents/common/plan-shape-check.mjs <plan md...>`를 실행해 경고 목록
-   (header·Status 줄 길이, Status 하위 bullet, 표 행의 날짜 뒤 변경 표시)을 runner 기록에 남깁니다. 경고는 exit 0이고, 의도한
-   예외는 항목마다 이유를 적습니다.
+   (header·Status 줄 길이, Status 하위 bullet, 표 행의 날짜 뒤 변경 표시, contract 절 목록 항목의 생략·재사용 낱말에 관측
+   닫힘·수락 전 확인이 없음(`skip-rule-check-missing`))을 runner 기록에 남깁니다. 경고는 exit 0이고, 의도한 예외는 항목마다
+   이유를 적습니다.
 4. **리뷰**: P2·P3만 [독립 리뷰](./qa.md#리뷰-회차)를 받습니다. P3는 staged 파일과 manifest의 원본을 파일 단위 read path로
    줍니다. P2의 1회차는 단일 reviewer에게 바뀐 절(Parent가 만든 `<plan>.scope.diff`: 원본과 staged 파일의 바뀐 절과 그 앞뒤)과
    그 절이 인용한 결정 행만 주고 계획 파일 전체는 read path에 넣지 않습니다. 2회차부터는 리뷰 회차의 범위를 따릅니다.

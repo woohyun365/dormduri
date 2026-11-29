@@ -407,3 +407,31 @@ test('the Codex runner check step says Codex does not carry records and a carrie
   assert.ok(step.includes('Codex는 이어 쓰지 않습니다'), step);
   assert.ok(step.includes('`carry-basis-missing`'), step);
 });
+
+// OSS-RL P6 RED 11: from round 4 Codex review and review-run take the quality stop table file, the settle skill builds
+// it before asking the Owner, and the registry document names the registration condition.
+test('the Codex skills and registry document carry the round 4 table file (OSS-RL P6 RED 11)', () => {
+  const flat = (path) => read(path).replace(/\s+/gu, ' ');
+  const steps = read(skillPath('knu-review')).split(/\n(?=\d+\. )/u);
+  const step3 = (steps.find((step) => step.startsWith('3. ')) ?? '').replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '4회차부터 `review-run`과 `review`에 `--stop-analysis <표 파일>`',
+    'node scripts/agents/common/review-stop-analysis.mjs build',
+    '`stop-analysis-required`',
+  ])
+    assert.ok(step3.includes(phrase), `Codex knu-review step 3: ${phrase}`);
+  const settle = flat(skillPath('knu-settle'));
+  assert.ok(
+    settle.includes('node scripts/agents/common/review-stop-analysis.mjs build'),
+    'Codex knu-settle builds the table',
+  );
+  assert.ok(settle.includes('`r<N-1>-stop-analysis.json`'), 'Codex knu-settle names the file');
+  const registry = flat('docs/development/agent-workflows/adapters/codex-native-registry.md');
+  const register = registry.slice(registry.indexOf('**등록·수락**'));
+  for (const phrase of ['4회차 이상 review 등록은', '`stopAnalysis`', '`stop-analysis-stale`'])
+    assert.ok(register.includes(phrase), `codex-native-registry.md 등록·수락: ${phrase}`);
+  const sameHost = flat('docs/development/agent-workflows/adapters/codex-same-host-review.md');
+  const rounds = sameHost.slice(sameHost.indexOf('### 회차와 후속 질문'));
+  assert.ok(rounds.includes('4회차부터'), 'codex-same-host-review.md 회차');
+  assert.ok(rounds.includes('`--stop-analysis`'), 'codex-same-host-review.md --stop-analysis');
+});

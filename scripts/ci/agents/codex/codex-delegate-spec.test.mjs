@@ -527,3 +527,241 @@ test('review-run reports a round that is already registered as a failed run', ()
     rmSync(registryRoot, { recursive: true, force: true });
   }
 });
+
+// Quality stop gate (OSS-RL P6 contract 4 (c)·(d), decision table G12·G13·G25): Codex keeps no reviewer result, so from
+// round 4 review and review-run take a table file of the token's adjudication records (`review_<token>_<round>` tasks)
+// as the judgment input and want the three cells only when that table is a quality stop.
+const stopModule = await import('../../../agents/common/review-stop-analysis.mjs').catch(
+  () => null,
+);
+const STOP_CELLS = {
+  root: '같은 결속을 모양을 다 세지 않은 식별자의 같음으로 대조함',
+  guarantee: '판정은 표의 다시 만든 값',
+  options: [
+    { label: '보장 수단 바꾸기', kind: 'change-guarantee' },
+    { label: '범위 빼기', kind: 'drop-scope' },
+  ],
+  recommended: 2,
+  closure: [],
+};
+function codexHistory(
+  dir,
+  token,
+  verdicts,
+  { taskOf = (round) => `review_${token}_${round}` } = {},
+) {
+  mkdirSync(dir, { recursive: true });
+  return verdicts.map((verdict, index) => {
+    const round = index + 1;
+    const findings = verdict === 'PASS' ? [] : [{ id: `F${round}`, severity: 'medium' }];
+    const resultPath = join(dir, `r${round}-result.json`);
+    writeFileSync(resultPath, JSON.stringify({ verdict, findings }));
+    const path = join(dir, `r${round}-adjudication.json`);
+    writeFileSync(
+      path,
+      JSON.stringify({
+        schema: 'review-adjudication/v1',
+        subject: `codex:${token}`,
+        round,
+        reviews: [{ taskId: taskOf(round), resultPath }],
+        findings: findings.map(({ id }) => ({
+          id,
+          severity: 'medium',
+          disposition: 'fixed',
+          fixRef: 'x',
+          ...(round >= 2 ? { origin: 'fix-induced' } : {}),
+        })),
+      }),
+    );
+    return path;
+  });
+}
+function codexTable(dir, paths, cells = {}, name = 'r3-stop-analysis.json') {
+  if (!stopModule) assert.fail('review-stop-analysis module is missing');
+  // The records sit outside the repository root, so the table keeps their absolute paths and reads the same from the
+  // repository root (dispatch creation) and the registry root (registration).
+  const built = stopModule.buildStopAnalysis(paths, { root });
+  assert.deepEqual(built.issues, []);
+  const path = join(dir, name);
+  writeFileSync(path, JSON.stringify({ ...built.table, ...cells }));
+  return path;
+}
+const reviewArgs = (token, round, out, extra = []) => [
+  'review',
+  '--lanes',
+  'legal-read',
+  '--token',
+  token,
+  '--round',
+  String(round),
+  '--out',
+  out,
+  ...extra,
+];
+const refusal = (run) => {
+  try {
+    run();
+  } catch (error) {
+    return error.message;
+  }
+  return 'written';
+};
+
+test('G12·G13: Codex review from round 4 wants the table file and carries its path and digest in the dispatch (P6 RED 8)', () => {
+  const temp = mkdtempSync(join(tmpdir(), 'knu-stop-review-'));
+  try {
+    const token = 'stopaaa1';
+    const out = join(temp, 'review.json');
+    assert.match(
+      refusal(() => delegateSpec.runDelegateCommand(reviewArgs(token, 4, out), { root })),
+      /stop-analysis-required/u,
+    );
+    // Rounds 1 to 3 never read the file and keep the dispatch as it was.
+    const garbage = join(temp, 'garbage.json');
+    writeFileSync(garbage, 'not json');
+    delegateSpec.runDelegateCommand(reviewArgs(token, 3, out, ['--stop-analysis', garbage]), {
+      root,
+    });
+    assert.deepEqual(
+      JSON.parse(readFileSync(out, 'utf8')),
+      createReviewDispatch({ laneIds: ['legal-read'], dispatchToken: token, round: 3 }),
+    );
+    // PASS, FAIL, FAIL: no quality stop, so no cells.
+    const passed = codexHistory(join(temp, 'p'), token, ['PASS', 'FAIL', 'FAIL']);
+    const table = codexTable(join(temp, 'p'), passed);
+    delegateSpec.runDelegateCommand(reviewArgs(token, 4, out, ['--stop-analysis', table]), {
+      root,
+    });
+    const written = JSON.parse(readFileSync(out, 'utf8'));
+    assert.deepEqual(written.stopAnalysis, {
+      path: table,
+      digest: `sha256:${createHash('sha256').update(readFileSync(table)).digest('hex')}`,
+    });
+    assert.deepEqual(
+      written.spawnArguments,
+      createReviewDispatch({ laneIds: ['legal-read'], dispatchToken: token, round: 4 })
+        .spawnArguments,
+    );
+    // Three non-PASS rounds: the cells are required.
+    const stopped = codexHistory(join(temp, 's'), token, ['FAIL', 'FAIL', 'FAIL']);
+    assert.match(
+      refusal(() =>
+        delegateSpec.runDelegateCommand(
+          reviewArgs(token, 4, out, ['--stop-analysis', codexTable(join(temp, 's'), stopped)]),
+          { root },
+        ),
+      ),
+      /stop-analysis-cells-missing/u,
+    );
+    const filled = codexTable(join(temp, 's'), stopped, STOP_CELLS, 'filled.json');
+    assert.equal(
+      refusal(() =>
+        delegateSpec.runDelegateCommand(reviewArgs(token, 4, out, ['--stop-analysis', filled]), {
+          root,
+        }),
+      ),
+      'written',
+    );
+    // The records of another dispatch token, two records in a round or a table that ends before round 3.
+    const foreign = codexHistory(join(temp, 'f'), token, ['FAIL', 'FAIL', 'FAIL'], {
+      taskOf: (round) => `review_otherto1_${round}`,
+    });
+    const twice = codexHistory(join(temp, 't'), token, ['FAIL', 'FAIL', 'FAIL']);
+    const extra = codexHistory(join(temp, 'x'), token, ['FAIL', 'FAIL', 'FAIL']);
+    for (const [name, file] of [
+      ['another token', codexTable(join(temp, 'f'), foreign, STOP_CELLS)],
+      ['two records in round 3', codexTable(join(temp, 't'), [...twice, extra[2]], STOP_CELLS)],
+      ['ends at round 2', codexTable(join(temp, 'x'), extra.slice(0, 2), STOP_CELLS, 'short.json')],
+    ])
+      assert.match(
+        refusal(() =>
+          delegateSpec.runDelegateCommand(reviewArgs(token, 4, out, ['--stop-analysis', file]), {
+            root,
+          }),
+        ),
+        /stop-analysis-invalid/u,
+        name,
+      );
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test('G12·G25: Codex review-run from round 4 refuses without the table and writes the judgment record when it registers (P6 RED 8·12)', () => {
+  const registryRoot = mkdtempSync(join(tmpdir(), 'knu-stop-review-run-'));
+  const session = 'rl-p6-review-run';
+  const token = 'stopbbb2';
+  const run = (out, extra = []) =>
+    delegateSpec.runDelegateCommand(
+      [
+        'review-run',
+        '--lanes',
+        'legal-read',
+        '--token',
+        token,
+        '--round',
+        '4',
+        '--session',
+        session,
+        '--out',
+        join(registryRoot, out),
+        '--paths',
+        SOURCE,
+        ...extra,
+      ],
+      { root, registryRoot },
+    );
+  try {
+    const refused = run('none');
+    assert.match(refused.stdout, /^review-run failed stop-analysis-required/u);
+    assert.equal(refused.exitCode, 1);
+    const directory = registryDirectory(registryRoot, session);
+    assert.equal(existsSync(join(directory, `review_${token}_4.json`)), false);
+    const records = codexHistory(join(registryRoot, 'h'), token, ['FAIL', 'FAIL', 'FAIL']);
+    const table = codexTable(join(registryRoot, 'h'), records, STOP_CELLS);
+    const ok = run('ok', ['--stop-analysis', table]);
+    assert.equal(ok.exitCode, 0, ok.stdout);
+    const judgment = JSON.parse(
+      readFileSync(join(directory, `review-${token}-4.stop-analysis.json`), 'utf8'),
+    );
+    assert.deepEqual(
+      [
+        judgment.round,
+        judgment.chain,
+        judgment.qualityStop,
+        judgment.cells,
+        judgment.stopAnalysis.path,
+      ],
+      [4, 'codex', true, 'complete', table],
+    );
+  } finally {
+    rmSync(registryRoot, { recursive: true, force: true });
+  }
+});
+
+// Positive control of the Codex record binding (OSS-RL P6 operator sweep survivor): a round record whose reviews hold the
+// task of this dispatch and one more reviewer is not a Codex round.
+test('G13: a Codex round record with a second review is stop-analysis-invalid even when its first task is this dispatch (P6 positive control)', () => {
+  const temp = mkdtempSync(join(tmpdir(), 'knu-stop-two-reviews-'));
+  try {
+    const token = 'stopddd4';
+    const records = codexHistory(join(temp, 'h'), token, ['FAIL', 'FAIL', 'FAIL']);
+    const extra = join(temp, 'h', 'r3-extra-result.json');
+    writeFileSync(extra, JSON.stringify({ verdict: 'PASS', findings: [] }));
+    const third = JSON.parse(readFileSync(records[2], 'utf8'));
+    third.reviews.push({ taskId: `review_${token}_3_other`, resultPath: extra });
+    writeFileSync(records[2], JSON.stringify(third));
+    const table = codexTable(join(temp, 'h'), records, STOP_CELLS);
+    assert.match(
+      refusal(() =>
+        delegateSpec.runDelegateCommand(
+          reviewArgs(token, 4, join(temp, 'review.json'), ['--stop-analysis', table]),
+          { root },
+        ),
+      ),
+      /stop-analysis-invalid: the round 3 record reviews review_stopddd4_3, review_stopddd4_3_other/u,
+    );
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});

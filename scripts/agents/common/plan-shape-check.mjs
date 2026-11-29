@@ -1,6 +1,7 @@
 // Plan shape warnings: a header longer than 4,000 characters, a Status line longer than 600 characters, bullets
-// nested under the Status line and table rows whose date is followed by a change mark or a decision id. The warnings
-// are advisory (exit 0); the plan staging and promote procedure runs this on changed plan files.
+// nested under the Status line, table rows whose date is followed by a change mark or a decision id, and list items of
+// a contract section that skip or reuse a result without `관측 닫힘` or `수락 전 확인` (skip-rule-check-missing). The
+// warnings are advisory (exit 0); the plan staging and promote procedure runs this on changed plan files.
 // Revision grades: `--revision` grades every changed line of a plan revision (P0 mechanical, P1 added record, P2
 // contract change) and prints the minimum review grade of each document; P3 is only ever declared. A declared grade
 // below the highest minimum is `grade-below-minimum` (exit 1). The Parent may declare higher, never lower.
@@ -35,6 +36,13 @@ const TOP_LEVEL_ITEM = /^ ?([-*+]|\d+\.)\s/u;
 const SUB_BULLET = /^\s{2,}([-*+]|\d+\.)\s/u;
 const TABLE_ROW = /^\s*\|/u;
 const DATE_MARK = /\d{4}-\d{2}-\d{2} (주석|추가|개정|변경|보충|정정|갱신|D-[A-Z]+-?\d)/u;
+// skip-rule-check-missing (agent-execution-contract.md "Permission modes and evidence"): a section whose heading holds
+// `contract` runs from that heading to the next heading of the same or a higher level. Its list items (a top-level item
+// line and the lines below it, up to the next top-level item, a blank line or a heading) that name skipping or reusing
+// a result must say how the skip stays correct: a closed observation or a check before accepting the result.
+const SECTION_HEADING = /^(#{1,6})\s+(.*)$/u;
+const SKIP_WORDS = /(생략|재사용|이어 ?쓰|건너뛰|건너뜀|skip|reuse|carry)/iu;
+const SKIP_CHECKS = /관측 닫힘|수락 전 확인/u;
 
 class InputError extends Error {}
 
@@ -92,7 +100,40 @@ export function checkPlanShape(text) {
     const mark = DATE_MARK.exec(lines[index]);
     if (mark) warnings.push({ kind: 'table-date-mark', line: index + 1, value: mark[0] });
   }
+  warnings.push(...skipRuleWarnings(lines, prose));
   return { warnings };
+}
+
+// One warning per contract-section list item that holds a skip or reuse word and neither check label; the value is
+// the first word it holds, as written.
+function skipRuleWarnings(lines, prose) {
+  const warnings = [];
+  let level = null;
+  let item = null;
+  const flush = () => {
+    const word = item && SKIP_WORDS.exec(item.text);
+    if (word && !SKIP_CHECKS.test(item.text))
+      warnings.push({ kind: 'skip-rule-check-missing', line: item.index + 1, value: word[1] });
+    item = null;
+  };
+  for (const index of prose) {
+    const line = lines[index];
+    const heading = SECTION_HEADING.exec(line);
+    if (heading) {
+      flush();
+      if (level !== null && heading[1].length <= level) level = null;
+      if (level === null && heading[2].includes('contract')) level = heading[1].length;
+      continue;
+    }
+    if (level === null) continue;
+    if (TOP_LEVEL_ITEM.test(line)) {
+      flush();
+      item = { index, text: line };
+    } else if (!line.trim()) flush();
+    else if (item) item.text += `\n${line}`;
+  }
+  flush();
+  return warnings;
 }
 
 export const GRADES = ['P0', 'P1', 'P2', 'P3'];
