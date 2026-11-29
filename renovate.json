@@ -163,7 +163,6 @@
         "@aws-sdk/client-secrets-manager",
         "@aws-sdk/client-sesv2",
         "@node-rs/argon2",
-        "cron",
         "dotenv",
         "helmet",
         "joi",
@@ -175,6 +174,12 @@
       ],
       "groupName": "api-runtime",
       "groupSlug": "api-runtime"
+    },
+    {
+      "description": "Keep cron on the exact version @nestjs/schedule pins (its dependencies.cron), so the lockfile holds one cron: SchedulerRegistry.addCronJob takes that cron's CronJob type, and a cron-only update installs a second cron and breaks the API typecheck. Renovate never updates cron on its own. When an api-framework update moves that pin, the API typecheck fails there and a reviewed PR sets apps/api cron to the new pin. A pnpm override is not used because it would force a version on @nestjs/schedule against its own pin.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["cron"],
+      "enabled": false
     },
     {
       "description": "Group compatible API observability minor/patch updates.",
