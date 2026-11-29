@@ -8959,3 +8959,151 @@ test('CLI review and review-run take --stop-analysis once and name it in their u
   ]);
   assert.equal(done.result.status, 0, `${done.result.stdout}${done.result.stderr}`);
 });
+
+// Positive control of the chain and its binding (OSS-RL P6 operator sweep survivors): a PASS three rounds back, a later
+// round record with two reviews (one FAIL, one PASS), a chain step to a file that is not JSON or breaks the adjudication
+// rules, and round 1 records of another group or of a forged group size.
+const groupLineOf = (r, taskId) =>
+  /^KNU review group ([0-9a-f]{8}) (\d+)\/(\d+) /mu.exec(
+    JSON.parse(
+      readFileSync(join(r.root, '.artifacts/tools/claude-native', taskId, 'task.json'), 'utf8'),
+    ).record.prompt,
+  );
+// A round 1 record of one reviewer task whose prompt has the given group line.
+function groupMemberRecord(r, name, groupLine, verdict = 'PASS') {
+  const taskId = randomUUID();
+  stopTask(r, taskId, [
+    `KNU review snapshot sha256:${'0'.repeat(64)}`,
+    groupLine,
+    '- Review round 1: report broadly.',
+  ]);
+  const resultPath = `${STOP_DIR}/${name}-result.json`;
+  const findings =
+    verdict === 'PASS' ? [] : [{ id: `F-${name}`, severity: 'medium', location: 'sample.txt:1' }];
+  writeFileSync(join(r.root, resultPath), JSON.stringify({ verdict, findings }));
+  const path = `${STOP_DIR}/${name}-adjudication.json`;
+  writeFileSync(
+    join(r.root, path),
+    JSON.stringify({
+      schema: 'review-adjudication/v1',
+      subject: 'stop-subject',
+      round: 1,
+      reviews: [{ taskId, resultPath }],
+      findings: findings.map(({ id, severity }) => ({
+        id,
+        severity,
+        disposition: 'fixed',
+        fixRef: 'sample.txt',
+      })),
+    }),
+  );
+  return path;
+}
+// Points the round 3 reviewer task of a history at another previous result file.
+function repointRound3(r, history, path) {
+  stopTask(r, history[2].members[0].taskId, [
+    `KNU review snapshot sha256:${'0'.repeat(64)}`,
+    `- Review round 3: read the full scope again but report only blocking findings (critical, high or medium). Previous result: ${path} ${sha256(readFileSync(join(r.root, path)))}`,
+  ]);
+}
+const CHAIN_BREAKS =
+  /stop-analysis-required: the adjudication record chain from --previous-result breaks/u;
+const named = (name, specs) => specs.map((spec) => ({ ...spec, name }));
+
+test('G3·G4·G28·G30: a PASS three rounds back, two-review later rounds, a step that is no adjudication record and other or forged group members (P6 positive control)', (t) => {
+  const r = repo(t);
+  // A PASS at round 1 is within the three rounds before round 4.
+  const early = stopHistory(
+    r,
+    named('e', [{ verdict: 'PASS' }, { verdict: 'FAIL' }, { verdict: 'FAIL' }]),
+  );
+  assert.equal(
+    refusalOf(() => stopReview(r, 4, early)),
+    'registered',
+  );
+  // A round 3 record with two reviews, one FAIL and one PASS: round 3 is non-PASS and the chain stops there.
+  const mixed = stopHistory(
+    r,
+    named('m', [{ verdict: 'FAIL' }, { verdict: 'FAIL' }, { verdicts: ['FAIL', 'PASS'] }]),
+  );
+  assert.match(
+    refusalOf(() => stopReview(r, 4, mixed)),
+    CHAIN_BREAKS,
+  );
+  // A step to a file with the named digest that is not JSON, or a round 2 record with an unknown key, ends the chain.
+  const text = stopHistory(r, named('t', FAILS));
+  writeFileSync(join(r.root, STOP_DIR, 'r2t-text.json'), 'not json');
+  repointRound3(r, text, `${STOP_DIR}/r2t-text.json`);
+  assert.match(
+    refusalOf(() => stopReview(r, 4, text)),
+    CHAIN_BREAKS,
+  );
+  const ruled = stopHistory(r, named('u', FAILS));
+  const unknownKey = `${STOP_DIR}/r2u-unknown-key.json`;
+  writeFileSync(
+    join(r.root, unknownKey),
+    JSON.stringify({
+      ...JSON.parse(readFileSync(join(r.root, recordOf(ruled, 2)), 'utf8')),
+      note: 'x',
+    }),
+  );
+  repointRound3(r, ruled, unknownKey);
+  assert.match(
+    refusalOf(() => stopReview(r, 4, ruled)),
+    CHAIN_BREAKS,
+  );
+  // Round 1 written as one record per member and PASS so far: the chain does not know round 1, and only members of the
+  // chain record's group with its size count toward it.
+  const group = stopHistory(
+    r,
+    named('g', [
+      { verdicts: ['PASS', 'PASS'], split: true },
+      { verdict: 'FAIL' },
+      { verdict: 'FAIL' },
+    ]),
+  );
+  const [, groupId] = groupLineOf(r, group[0].members[0].taskId);
+  const otherId = `${groupId[0] === 'a' ? 'b' : 'a'}${groupId.slice(1)}`;
+  for (const [name, line] of [
+    ['g-other-group', `KNU review group ${otherId} 2/2 e2`],
+    ['g-other-size', `KNU review group ${groupId} 2/3 e2`],
+  ]) {
+    const member = groupMemberRecord(r, name, line);
+    const table = stopTable(
+      r,
+      [recordOf(group, 1), member, recordOf(group, 2), recordOf(group, 3)],
+      {},
+      `${name}.json`,
+    );
+    assert.match(
+      refusalOf(() => stopReview(r, 4, group, { stopAnalysis: table })),
+      /stop-analysis-invalid: round 1 records hold 1 of the 2 members/u,
+      name,
+    );
+  }
+  // A non-PASS round 1 chain record decides round 1: a record of another group is no exception.
+  const decided = stopHistory(
+    r,
+    named('x', [
+      { verdicts: ['FAIL', 'PASS'], split: true },
+      { verdict: 'FAIL' },
+      { verdict: 'FAIL' },
+    ]),
+  );
+  const [, decidedId] = groupLineOf(r, decided[0].members[0].taskId);
+  const foreign = groupMemberRecord(
+    r,
+    'x-other-group',
+    `KNU review group ${decidedId[0] === 'a' ? 'b' : 'a'}${decidedId.slice(1)} 2/2 e2`,
+  );
+  const foreignTable = stopTable(
+    r,
+    [recordOf(decided, 1), foreign, recordOf(decided, 2), recordOf(decided, 3)],
+    STOP_CELLS,
+    'x-other-group.json',
+  );
+  assert.match(
+    refusalOf(() => stopReview(r, 4, decided, { stopAnalysis: foreignTable })),
+    /stop-analysis-invalid: round 1 holds records other than the chain record/u,
+  );
+});

@@ -738,3 +738,30 @@ test('G12·G25: Codex review-run from round 4 refuses without the table and writ
     rmSync(registryRoot, { recursive: true, force: true });
   }
 });
+
+// Positive control of the Codex record binding (OSS-RL P6 operator sweep survivor): a round record whose reviews hold the
+// task of this dispatch and one more reviewer is not a Codex round.
+test('G13: a Codex round record with a second review is stop-analysis-invalid even when its first task is this dispatch (P6 positive control)', () => {
+  const temp = mkdtempSync(join(tmpdir(), 'knu-stop-two-reviews-'));
+  try {
+    const token = 'stopddd4';
+    const records = codexHistory(join(temp, 'h'), token, ['FAIL', 'FAIL', 'FAIL']);
+    const extra = join(temp, 'h', 'r3-extra-result.json');
+    writeFileSync(extra, JSON.stringify({ verdict: 'PASS', findings: [] }));
+    const third = JSON.parse(readFileSync(records[2], 'utf8'));
+    third.reviews.push({ taskId: `review_${token}_3_other`, resultPath: extra });
+    writeFileSync(records[2], JSON.stringify(third));
+    const table = codexTable(join(temp, 'h'), records, STOP_CELLS);
+    assert.match(
+      refusal(() =>
+        delegateSpec.runDelegateCommand(
+          reviewArgs(token, 4, join(temp, 'review.json'), ['--stop-analysis', table]),
+          { root },
+        ),
+      ),
+      /stop-analysis-invalid: the round 3 record reviews review_stopddd4_3, review_stopddd4_3_other/u,
+    );
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});

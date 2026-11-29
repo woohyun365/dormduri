@@ -491,10 +491,8 @@ function reviewRoundChain(root, previous, round) {
       reviewerTaskPrompt(root, link.value.reviews[0].taskId) ?? '',
     );
     const next = line ? chainRecord(root, line[1], line[2]) : null;
-    link =
-      next && next.value.round === at - 1 && next.value.subject === link.value.subject
-        ? next
-        : null;
+    // The loop condition checks that the next record is of the round before (and the first one is round N-1).
+    link = next && next.value.subject === link.value.subject ? next : null;
   }
   return rounds;
 }
@@ -547,8 +545,8 @@ function stopTableBinding(root, rounds, table, previous, round) {
     const group = link.group?.[0] ?? null;
     const held = new Set((link.group ?? []).map((member) => member?.index));
     if (link.verdict !== 'partial') {
+      // Only a round 1 chain record that is not PASS carries its group.
       const exception = (record) =>
-        at === 1 &&
         group !== null &&
         members(record.taskIds).every(
           (member) => member && member.id === group.id && !held.has(member.index),

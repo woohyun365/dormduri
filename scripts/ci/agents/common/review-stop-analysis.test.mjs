@@ -407,3 +407,48 @@ test('the module knows no host path and imports only node built-ins and the adju
     /claude-native|codex-native|claude-review-packets|\.claude\/|\.codex\//u,
   );
 });
+
+// Positive control of the list and shape conditions (operator sweep survivors): a round listed again or back, a round
+// entry without records (it would rebuild as a PASS round) and round 0 are stop-analysis-invalid, and three rounds that
+// do not start at round 1 decide the quality stop.
+test('G14·G20: a round listed again or back, a round without records and round 0 are invalid; three rounds from round 2 decide', () => {
+  const root = scratch();
+  const paths = stopped(root);
+  const value = { ...table(root, paths), ...CELLS };
+  const second = writeRecord(root, 3, [FAIL()], { name: 'r3-second.json' });
+  const again = structuredClone(value);
+  again.rounds.push(table(root, [second]).rounds[0]);
+  assert.match(
+    check(root, again, 4).issue ?? 'accepted',
+    /^stop-analysis-invalid: round 3 is followed by round 3/u,
+  );
+  const back = structuredClone(value);
+  back.rounds.push(
+    table(root, [writeRecord(root, 2, [FAIL()], { name: 'r2-second.json' })]).rounds[0],
+  );
+  assert.match(
+    check(root, back, 3).issue ?? 'accepted',
+    /^stop-analysis-invalid: round 3 is followed by round 2/u,
+  );
+  // A round 2 entry without records whose values are those of a PASS round: the signals and the other rounds rebuild.
+  const passTwo = writeRecord(root, 2, [PASS()], { name: 'r2-pass-empty.json' });
+  const empty = { ...table(root, [paths[0], passTwo, paths[2]]), ...CELLS };
+  empty.rounds[1].records = [];
+  assert.match(
+    check(root, empty, 4).issue ?? 'accepted',
+    /^stop-analysis-invalid: rounds must list each round/u,
+  );
+  const zero = structuredClone(value);
+  zero.rounds[0].round = 0;
+  assert.match(
+    check(root, zero, 4).issue ?? 'accepted',
+    /^stop-analysis-invalid: rounds must list each round/u,
+  );
+  // Rounds 2 to 4, all non-PASS, for round 5: three rounds decide without round 1.
+  const later = [2, 3, 4].map((round) =>
+    writeRecord(root, round, [FAIL()], { name: `later-r${round}.json` }),
+  );
+  const decided = check(root, { ...table(root, later), ...CELLS }, 5);
+  assert.equal(decided.issue, null);
+  assert.equal(decided.table.signals.qualityStop, true);
+});
