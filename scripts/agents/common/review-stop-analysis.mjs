@@ -7,7 +7,7 @@
 //
 // Usage: node scripts/agents/common/review-stop-analysis.mjs build --record <adjudication.json> [--record ...]
 //          --out <table.json> [--root <dir>]
-//        node scripts/agents/common/review-stop-analysis.mjs check --table <table.json> --round <N> [--root <dir>]
+//        node scripts/agents/common/review-stop-analysis.mjs check --table <table.json> --round <N of 2 or more> [--root <dir>]
 // build lists the records in round order (a round may have several records) and writes the table with empty cells:
 // exit 0, 1 when a record breaks the adjudication rules or the list conditions (no table), 2 for input errors. A short
 // table (the cause record at the second same-root round) builds; only check decides whether it is complete.
@@ -263,6 +263,9 @@ const ROUND_KEYS = ['round', 'records', 'verdict', 'blocking', 'unjudgedRaised']
 // record's current bytes and the rounds and signals those records rebuild. Returns { issue, table, cellsMissing }:
 // issue is null for a valid table; table is the rebuilt table (rounds and signals) when the records could be read.
 export function checkStopAnalysis(value, { root = process.cwd(), round } = {}) {
+  // The table binds to a registration round; a call without one is a caller error, not a check that skips it.
+  if (!(Number.isInteger(round) && round >= 2))
+    throw new TypeError('checkStopAnalysis needs the registration round (an integer of 2 or more)');
   const result = (issue, table = null) => ({
     issue,
     table,
@@ -288,8 +291,7 @@ export function checkStopAnalysis(value, { root = process.cwd(), round } = {}) {
   if (!shaped)
     return result(invalid('rounds must list each round with its records (path, digest)'));
   const last = value.rounds.at(-1).round;
-  if (Number.isInteger(round) && last !== round - 1)
-    return result(invalid(`the last round is ${last}, not ${round - 1}`));
+  if (last !== round - 1) return result(invalid(`the last round is ${last}, not ${round - 1}`));
   const digests = value.rounds.flatMap(({ records }) => records.map(({ digest }) => digest));
   const twice = digests.find((digest, index) => digests.indexOf(digest) !== index);
   if (twice) return result(invalid(`record ${twice} is listed twice`));
@@ -372,9 +374,9 @@ export function main(argv, { cwd = process.cwd(), log = console.log, error = con
       );
       return 0;
     }
-    if (!values.table || !/^[1-9]\d*$/u.test(values.round ?? ''))
+    if (!values.table || !/^([2-9]|[1-9]\d+)$/u.test(values.round ?? ''))
       throw new InputError(
-        'usage: review-stop-analysis check --table <table.json> --round <N> [--root <dir>]',
+        'usage: review-stop-analysis check --table <table.json> --round <N of 2 or more> [--root <dir>]',
       );
     const bytes = readBytes(cwd, values.table);
     if (bytes === null) throw new InputError(`${values.table}: no such file`);

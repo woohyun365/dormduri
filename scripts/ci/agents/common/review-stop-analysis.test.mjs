@@ -452,3 +452,17 @@ test('G14·G20: a round listed again or back, a round without records and round 
   assert.equal(decided.issue, null);
   assert.equal(decided.table.signals.qualityStop, true);
 });
+
+// Round 1 review disposition of the P6 PR (m2-F5): the check binds the table to a registration round, so a call
+// without an integer round of 2 or more is an input error instead of a check that skips the last-round condition.
+test('G6: a check without an integer registration round of 2 or more is an input error (P6 review r1)', () => {
+  const root = scratch();
+  const value = { ...table(root, stopped(root)), ...CELLS };
+  assert.equal(check(root, value, 4).issue, null);
+  for (const round of [undefined, null, 3.5, '4', 1, 0])
+    assert.throws(
+      () => api().checkStopAnalysis(value, { root, round }),
+      /checkStopAnalysis needs the registration round \(an integer of 2 or more\)/u,
+      String(round),
+    );
+});

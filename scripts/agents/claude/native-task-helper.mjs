@@ -409,14 +409,16 @@ function reviewRoundInputs({ reviewRound, previousResult, criteria }, root) {
 // Quality stop gate (qa.md review rounds, OSS-RL P6): a round N of 4 or later after three non-PASS rounds registers
 // only with the cause table file (review-stop-analysis/v1, --stop-analysis) whose three cells are filled. The rounds
 // come from the chain of adjudication records back from --previous-result: each record names a reviewer task whose
-// registry prompt has the round line's `Previous result: <path> <digest>`, and only that file's bytes bind the step
+// registry prompt has the round line's `Previous result: <path> <digest>` (the line roundLine writes, never a runner
+// record line that quotes one), and only that file's bytes bind the step
 // (the path may be an input copy). A chain that breaks before it decides takes the table as the judgment input. The
 // table file is a registration input only: it never enters the prompt, the packet or the read paths.
 const STOP_ANALYSIS_ROUND = 4;
 const QUALITY_STOP_ROUNDS = 3;
 const STOP_ANALYSIS_TOOL = 'review-stop-analysis.mjs';
 const STOP_JUDGMENT_SCHEMA = 'review-stop-judgment/v1';
-const PREVIOUS_RESULT_LINE = /Previous result: (\S+) (sha256:[0-9a-f]{64})/u;
+const PREVIOUS_RESULT_LINE =
+  /^- Review round \d+(?: \(delta\))?: .*Previous result: (\S+) (sha256:[0-9a-f]{64})$/mu;
 const GROUP_MEMBER_LINE = /^KNU review group ([0-9a-f]{8}) (\d+)\/(\d+) /mu;
 // The registry prompt of a reviewer task, or null when its record cannot be read.
 function reviewerTaskPrompt(root, taskId) {
@@ -544,22 +546,22 @@ function stopTableBinding(root, rounds, table, previous, round) {
     const members = (taskIds) => taskIds.map((taskId) => groupMemberOf(root, taskId));
     const group = link.group?.[0] ?? null;
     const held = new Set((link.group ?? []).map((member) => member?.index));
-    if (link.verdict !== 'partial') {
-      // Only a round 1 chain record that is not PASS carries its group.
-      const exception = (record) =>
-        group !== null &&
-        members(record.taskIds).every(
-          (member) => member && member.id === group.id && !held.has(member.index),
-        );
-      if (others.length && !others.every(exception))
-        return invalid(`round ${at} holds records other than the chain record ${chain}`);
-      continue;
-    }
+    // Owner P6 PR 1.1: a record beside the chain record holds only members of the chain record's group (the same group
+    // line id and size) that the chain record does not hold, so no result outside the group enters the round sum. Only
+    // a round 1 chain record that is not PASS or partial carries its group.
+    const exception = (record) =>
+      group !== null &&
+      members(record.taskIds).every(
+        (member) =>
+          member && member.id === group.id && member.size === group.size && !held.has(member.index),
+      );
+    if (others.length && !others.every(exception))
+      return invalid(`round ${at} holds records other than the chain record ${chain}`);
+    if (link.verdict !== 'partial') continue;
+    // A round 1 the chain reached without deciding: the records hold every member of the group.
     const covered = new Set(held);
     for (const record of others)
-      for (const member of members(record.taskIds))
-        if (member && member.id === group.id && member.size === group.size)
-          covered.add(member.index);
+      for (const member of members(record.taskIds)) covered.add(member.index);
     if (covered.size !== group.size)
       return invalid(
         `round 1 records hold ${covered.size} of the ${group.size} members of the chain record's group (${chain})`,

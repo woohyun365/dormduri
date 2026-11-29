@@ -1028,7 +1028,7 @@ test('the P6 layers are written where their owners keep them (OSS-RL P6 RED 11)'
   );
   for (const phrase of [
     '관측 닫힘(관측 도구·경로를 제한하고 모르는 경우는 생략하지 않는 쪽으로 판정)일 때만 `deterministic-static` 근거로 씁니다',
-    '그 추정은 후보를 고르는 최적화(`advisory`)이고, 결과를 받기 전 확인(재실행·전체 대조, 수락 전 확인)이 정확성을 지킵니다',
+    '그 추정은 후보를 고르는 최적화(`advisory-policy`)이고, 결과를 받기 전 확인(재실행·전체 대조, 수락 전 확인)이 정확성을 지킵니다',
     '그 조건이 덮는 집합의 원소를 모두 적고 각각의 관측 수단을 보일 때만 닫힌 관측입니다',
   ])
     assert.ok(evidence.includes(phrase), `agent-execution-contract.md layer 1: ${phrase}`);

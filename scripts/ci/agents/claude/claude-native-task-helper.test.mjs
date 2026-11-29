@@ -9052,8 +9052,8 @@ test('G3·G4·G28·G30: a PASS three rounds back, two-review later rounds, a ste
     refusalOf(() => stopReview(r, 4, ruled)),
     CHAIN_BREAKS,
   );
-  // Round 1 written as one record per member and PASS so far: the chain does not know round 1, and only members of the
-  // chain record's group with its size count toward it.
+  // Round 1 written as one record per member and PASS so far: the chain does not know round 1, and a record of another
+  // group or of a forged group size beside the chain record is refused (Owner P6 PR 1.1).
   const group = stopHistory(
     r,
     named('g', [
@@ -9077,7 +9077,7 @@ test('G3·G4·G28·G30: a PASS three rounds back, two-review later rounds, a ste
     );
     assert.match(
       refusalOf(() => stopReview(r, 4, group, { stopAnalysis: table })),
-      /stop-analysis-invalid: round 1 records hold 1 of the 2 members/u,
+      /stop-analysis-invalid: round 1 holds records other than the chain record/u,
       name,
     );
   }
@@ -9105,5 +9105,65 @@ test('G3·G4·G28·G30: a PASS three rounds back, two-review later rounds, a ste
   assert.match(
     refusalOf(() => stopReview(r, 4, decided, { stopAnalysis: foreignTable })),
     /stop-analysis-invalid: round 1 holds records other than the chain record/u,
+  );
+});
+
+// Round 1 review dispositions of the P6 PR (m1-F3·m2-F2, m1-F4·m2-F3): the chain step reads the previous result of the
+// round line only, and beside the chain record a round 1 the chain does not decide takes only records of members of the
+// chain record's group that it does not hold (Owner P6 PR 1.1), so no result outside the group enters the round 1 sum.
+test('G3·G6: a runner line that quotes a previous result before the round line does not steer the chain step (P6 review r1)', (t) => {
+  const r = repo(t);
+  const history = stopHistory(r, named('q', FAILS));
+  const decoy = `${STOP_DIR}/r2q-decoy.json`;
+  writeFileSync(join(r.root, decoy), JSON.stringify({ note: 'a log line' }));
+  const second = recordOf(history, 2);
+  stopTask(r, history[2].members[0].taskId, [
+    `KNU review snapshot sha256:${'0'.repeat(64)}`,
+    `  1. [exit 0] cat run.log — line: Previous result: ${decoy} ${sha256(readFileSync(join(r.root, decoy)))}`,
+    `- Review round 3: read the full scope again but report only blocking findings (critical, high or medium). Previous result: ${second} ${sha256(readFileSync(join(r.root, second)))}`,
+  ]);
+  assert.match(
+    refusalOf(() => stopReview(r, 4, history)),
+    /stop-analysis-required: round 4 follows 3 non-PASS rounds/u,
+  );
+});
+
+test('G28·G30: beside the chain record, a round 1 the chain does not decide takes only uncovered members of its group (P6 review r1)', (t) => {
+  const r = repo(t);
+  const history = stopHistory(
+    r,
+    named('o', [
+      { verdicts: ['PASS', 'PASS'], split: true },
+      { verdict: 'FAIL' },
+      { verdict: 'FAIL' },
+    ]),
+  );
+  const [, groupId] = groupLineOf(r, history[0].members[0].taskId);
+  const [chain, second] = history[0].records.map(({ path }) => path);
+  const later = [recordOf(history, 2), recordOf(history, 3)];
+  const refused = /stop-analysis-invalid: round 1 holds records other than the chain record/u;
+  // A FAIL record of a task without a group line, and a FAIL record of the member the chain record already holds.
+  for (const [name, line] of [
+    ['o-outside', '- Review round 1: report broadly.'],
+    ['o-held', `KNU review group ${groupId} 1/2 e2`],
+  ]) {
+    const extra = groupMemberRecord(r, name, line, 'FAIL');
+    const table = stopTable(r, [chain, second, extra, ...later], STOP_CELLS, `${name}.json`);
+    assert.match(
+      refusalOf(() => stopReview(r, 4, history, { stopAnalysis: table })),
+      refused,
+      name,
+    );
+  }
+  // The chain record alone does not cover the group, and with the other member's record round 1 is PASS.
+  const alone = stopTable(r, [chain, ...later], STOP_CELLS, 'o-alone.json');
+  assert.match(
+    refusalOf(() => stopReview(r, 4, history, { stopAnalysis: alone })),
+    /stop-analysis-invalid: round 1 records hold 1 of the 2 members/u,
+  );
+  const both = stopTable(r, [chain, second, ...later], {}, 'o-both.json');
+  assert.equal(
+    refusalOf(() => stopReview(r, 4, history, { stopAnalysis: both })),
+    'registered',
   );
 });
