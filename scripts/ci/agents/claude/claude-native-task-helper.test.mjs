@@ -9167,3 +9167,24 @@ test('G28·G30: beside the chain record, a round 1 the chain does not decide tak
     'registered',
   );
 });
+
+// Positive control of the binding exception (OSS-RL P6 operator sweep 3): a round the chain decided without a group (a
+// round 1 PASS of one reviewer) refuses a record of a grouped task beside the chain record with the binding reason.
+test('G30: beside a round 1 PASS chain record without a group, a grouped task record is stop-analysis-invalid (P6 positive control 3)', (t) => {
+  const r = repo(t);
+  const history = stopHistory(
+    r,
+    named('n', [{ verdict: 'PASS' }, { verdict: 'FAIL' }, { verdict: 'FAIL' }]),
+  );
+  const grouped = groupMemberRecord(r, 'n-grouped', 'KNU review group 0123abcd 1/2 e2', 'FAIL');
+  const table = stopTable(
+    r,
+    [recordOf(history, 1), grouped, recordOf(history, 2), recordOf(history, 3)],
+    STOP_CELLS,
+    'n-grouped.json',
+  );
+  assert.match(
+    refusalOf(() => stopReview(r, 4, history, { stopAnalysis: table })),
+    /stop-analysis-invalid: round 1 holds records other than the chain record/u,
+  );
+});
