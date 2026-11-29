@@ -148,6 +148,7 @@ export const API_TEST_REPOSITORY_INPUTS = {
     'docs/runbooks/season-operation.md',
     'infra/README.md',
     'infra/aws/README.md',
+    'infra/aws/iam/observability-forward.permissions.json',
     'infra/aws/rds-setup-checklist.md',
     'infra/aws/secrets-manager-checklist.md',
     'infra/aws/ses-setup-checklist.md',
