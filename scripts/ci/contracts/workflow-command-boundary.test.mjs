@@ -269,6 +269,8 @@ for (const workflow of [
     required: [
       'pnpm web:lint:prepared',
       'pnpm web:typecheck:prepared',
+      'pnpm e2e:lint:prepared',
+      'pnpm e2e:typecheck:prepared',
       'pnpm web:test:prepared',
       'pnpm web:build:prepared',
       'pnpm web:e2e:prepared',

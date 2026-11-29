@@ -79,7 +79,7 @@ Verification surface:
   version.
 - Playwright Web-only smoke (no API) renders `/terms` and `/privacy` from last success files the
   global setup writes from the seed (`e2e/support/legal-last-success-fixture.ts`);
-  `e2e/legal.fullstack.spec.ts` covers the published path against the seeded API.
+  the cross-app `e2e/legal.spec.ts` at the repository root covers the published path against the seeded API.
 - Signup legal tests must cover stale legal document ids, the blocked step without the bundle, no
   full-body browser storage, and required consent separation from privacy-policy read evidence.
 - Dialog tests should keep the minimum accessibility contract covered: `role="dialog"`, `aria-modal`, ESC/close-button dismissal, focus restoration, focus trap, and mobile scroll/touch-target classes.

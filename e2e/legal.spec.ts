@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { legalDocumentNames, legalScreenCopy } from '@/screens/legal/model/legalScreenCopy';
-import { WEB_FULLSTACK_LEGAL_LAST_SUCCESS_DIR } from './support/legal-last-success-fixture';
+import { legalDocumentNames, legalScreenCopy } from '@web/screens/legal/model/legalScreenCopy';
+import { E2E_LEGAL_LAST_SUCCESS_DIR } from './support/legal-last-success';
 
 // Public legal reading against the seeded development API: a published answer is
 // shown with the published source mark and kept as this Web's last success, with its periods of
@@ -13,7 +13,7 @@ const labels = legalScreenCopy.versionStatusLabel;
 
 test.describe('Public legal documents from the API', () => {
   test('/privacy는 API 게시본을 보여주고 그 응답을 마지막 성공본으로 남긴다', async ({ page }) => {
-    const kept = join(WEB_FULLSTACK_LEGAL_LAST_SUCCESS_DIR, 'page.PRIVACY_POLICY.current.json');
+    const kept = join(E2E_LEGAL_LAST_SUCCESS_DIR, 'page.PRIVACY_POLICY.current.json');
     await rm(kept, { force: true });
 
     await page.goto('/privacy');

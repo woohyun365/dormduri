@@ -4,20 +4,25 @@ import { resolve } from 'node:path';
 
 export type HomeE2eSeedMode = 'current-matching' | 'season-open' | 'post-match' | 'future-preview';
 
-const localDatabaseUrl =
-  process.env.HOME_E2E_DATABASE_URL ??
-  'postgresql://dormduri_dev:dormduri_dev_password@localhost:5432/dormduri?schema=public';
-const apiDir = resolve(process.cwd(), '../api');
+const apiDir = resolve(__dirname, '../../apps/api');
 const accessTokenTtlSeconds = 60 * 15;
 const sessionTtlSeconds = 60 * 60 * 24;
+
+// The run's disposable schema (global-setup.ts), never the development database. Read when a helper runs: listing the
+// tests loads this module without the global setup.
+function localDatabaseUrl(): string {
+  const url = process.env.HOME_E2E_DATABASE_URL;
+  if (!url) throw new Error('HOME_E2E_DATABASE_URL is set by the e2e global setup');
+  return url;
+}
 
 export function resetHomeE2eSeed(mode: HomeE2eSeedMode) {
   const result = spawnSync('node', ['prisma/seed.js'], {
     cwd: apiDir,
     env: {
       ...process.env,
-      DATABASE_URL: localDatabaseUrl,
-      DIRECT_URL: localDatabaseUrl,
+      DATABASE_URL: localDatabaseUrl(),
+      DIRECT_URL: localDatabaseUrl(),
       HOME_E2E_SEED_MODE: mode,
     },
     stdio: 'inherit',
@@ -68,7 +73,7 @@ export function setHomeE2eSamcheokOperated(operated: boolean): boolean {
       cwd: apiDir,
       env: {
         ...process.env,
-        DATABASE_URL: localDatabaseUrl,
+        DATABASE_URL: localDatabaseUrl(),
         HOME_E2E_CAMPUS_OPERATED: String(operated),
       },
       encoding: 'utf8',
@@ -159,7 +164,7 @@ export function issueHomeE2eSessionToken(email: string) {
       cwd: apiDir,
       env: {
         ...process.env,
-        DATABASE_URL: localDatabaseUrl,
+        DATABASE_URL: localDatabaseUrl(),
         HOME_E2E_SESSION_EMAIL: email,
         HOME_E2E_SESSION_ID: sessionId,
         HOME_E2E_SESSION_TOKEN_HASH: sessionTokenHash,
@@ -227,7 +232,7 @@ export function expireHomeE2eAccessToken(accessToken: string) {
       cwd: apiDir,
       env: {
         ...process.env,
-        DATABASE_URL: localDatabaseUrl,
+        DATABASE_URL: localDatabaseUrl(),
         HOME_E2E_SESSION_ID: sessionId,
       },
       encoding: 'utf8',
