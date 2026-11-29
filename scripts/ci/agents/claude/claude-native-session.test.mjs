@@ -2487,7 +2487,7 @@ test('a background child started from the short input records its stop and settl
   assert.equal(status.valid, true, status.errors.join(','));
 });
 
-test('SessionStart points the Lead at prepare and the short agent input', (t) => {
+test('SessionStart points the Lead at prepare and the full invocation', (t) => {
   const f = setup(t);
   const context = handle(f, {
     hook_event_name: 'SessionStart',
@@ -2495,7 +2495,9 @@ test('SessionStart points the Lead at prepare and the short agent input', (t) =>
     cwd: f.root,
   }).hookSpecificOutput.additionalContext;
   assert.match(context, /pnpm claude:native prepare --spec <JSON file>/u);
-  assert.match(context, /agentInput/u);
+  // The routine call is the whole returned invocation; the short input stays a helper output, not the guidance.
+  assert.match(context, /call Agent with the full invocation/u);
+  assert.doesNotMatch(context, /agentInput/u);
   assert.doesNotMatch(context, /register --input/u);
   // The skills are the routine entry; the helper command stays as their low-level form.
   for (const skill of ['/knu-delegate', '/knu-review', '/knu-settle'])
