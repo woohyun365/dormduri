@@ -94,7 +94,9 @@ route template은 [platform/observability README](../../../apps/api/src/platform
 - 근거: 같은 harness에서 처리량 중앙값 +35.7 %, 요청당 CPU -27.7 %였고(판정 기준 +10 % 또는 -10 %) `express` 계열 package가
   lockfile에서 빠졌다. Unit·integration·e2e와 trust proxy 네 조합, 보안 header·CORS와 응답 동작 test가 NodeAdapter에서 green이다.
   바뀐 응답 동작(path 대소문자 구분, 오류 응답 charset, prototype key body 거절, `ETag`·304 없음, 잘못된 percent-encoding path
-  400의 CORS header 없음, static route 우선 match)은 구현자가 Web BFF 호출 경로로 client 영향을 확인하고 받아들였다. Owner 확인
+  400의 CORS header 없음, static route 우선 match)은 구현자가 Web BFF 호출 경로로 client 영향을 확인하고 받아들였다. 그 가운데
+  오류 응답 charset 차이는 `@nestjs/platform-node` 12.6의 `setHeader`가 Express처럼 charset을 붙이면서 없어졌고, 오류 envelope도
+  성공 JSON 응답과 같은 `application/json; charset=utf-8`인 것을 Owner가 받아들였다. Owner 확인
   범위는 adapter 채택, `qs` override, 성숙 기간 면제다. 첫 정식 release가 2026-10-27이라 regression 보고가 적을 수 있다. 비가역이
   아니고 PR revert로 되돌린다. Env 계약과 배포 설정은 바뀌지 않는다
 - 기각한 대안: Express 유지(측정 이득을 버린다), Fastify adapter([#468](https://github.com/woohyun365/dormduri/issues/468), NestJS
@@ -105,7 +107,7 @@ route template은 [platform/observability README](../../../apps/api/src/platform
 - 재검토 조건: NestJS가 NodeAdapter나 Express adapter의 지원 상태를 바꿀 때(v13 기본 adapter 변경 포함), `@nestjs/platform-node`가
   `qs` 6.16.1 이상에 기댈 때(override 제거), trust proxy·body parser·Socket.IO·exception filter에 걸린 NodeAdapter regression이 보고될 때,
   API 배포 뒤 metrics로 본 처리량·CPU가 evidence와 크게 다를 때
-- 출처: #773, Owner 확인 2026-10-31(adapter 채택·`qs` override·성숙 기간 면제)
+- 출처: #773, Owner 확인 2026-10-31(adapter 채택·`qs` override·성숙 기간 면제), #1047, Owner 확인 2026-11-29(오류 응답 charset)
 - pack 결정: 없음
 
 ## background-integration-performance

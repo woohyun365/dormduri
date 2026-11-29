@@ -119,6 +119,11 @@ npm minor/patch update는 현재 owner boundary에 따라 다음 group으로 나
 - `shared-contract`
 - `api-test-tooling`
 
+API의 `cron`은 어느 group에도 들지 않는다. `@nestjs/schedule`이 정확한 판으로 고정하고 `SchedulerRegistry`가 그 판의
+`CronJob` 타입을 받으므로, `cron`만 올리면 lockfile에 `cron`이 둘 생겨 API typecheck가 깨진다. 그래서 `renovate.json`이
+`cron` 갱신을 끄고(Renovate 보안 PR 포함), `cron` advisory는 Dependabot alert로 보고 owning parent인 `@nestjs/schedule` 갱신으로
+고친다([DS-R4](../../policies/dependency-security.md)). pnpm override로 `@nestjs/schedule`의 `cron`까지 강제하지 않는다.
+
 Image와 workflow update는 다음 group으로 나눈다.
 
 - `actions-minor-patch`: GitHub Actions minor/patch. 커밋 제목은 `ci(deps):`를 쓴다.
