@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import test from 'node:test';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { API_DOCUMENT_NAME, API_COMPOSE_PATH, DOCUMENT_NAME } from '../user-host/ssm-document.mjs';
@@ -385,6 +386,31 @@ test('each widened trust or permission is rejected', () => {
       (p) => delete p.Statement.find((s) => s.Action.includes('ssm:TerminateSession')).Condition,
       /observability forward permissions: ssm:TerminateSession resource or condition is wider/u,
     ],
+    [
+      forwardPermissions,
+      (p) => delete startNode(p).Condition.StringEquals,
+      /observability forward permissions: ssm:StartSession resource or condition is wider/u,
+    ],
+    [
+      forwardPermissions,
+      (p) => (startNode(p).Condition.BoolIfExists['aws:MultiFactorAuthPresent'] = 'true'),
+      /observability forward permissions: ssm:StartSession resource or condition is wider/u,
+    ],
+    [
+      forwardPermissions,
+      (p) => (startDocuments(p).Condition.StringLike = { 'aws:PrincipalTag/team': '*' }),
+      /observability forward permissions: ssm:StartSession resource or condition is wider/u,
+    ],
+    [
+      grafanaDocument,
+      (p) => (p.properties.type = 'Standard_Stream'),
+      /observability forward document dormduri-obs-grafana: properties are not a local port forwarding/u,
+    ],
+    [
+      grafanaDocument,
+      (p) => (p.properties.localPortNumber = '3001'),
+      /observability forward document dormduri-obs-grafana: properties are not a local port forwarding/u,
+    ],
   );
   for (const [path, change, expected] of cases) {
     const problems = mutated(path, change);
@@ -422,4 +448,26 @@ test('a missing or extra observability forward document is rejected', () => {
   const extra = readPolicyTemplates(repoRoot);
   extra['infra/aws/ssm/dormduri-obs-shell.json'] = extra['infra/aws/ssm/dormduri-obs-grafana.json'];
   assert.match(checkPolicyTemplates(extra).join(' | '), /policy files differ/u);
+});
+
+test('the ssm directory read takes every .json file on disk and nothing else', () => {
+  const root = mkdtempSync(join(tmpdir(), 'policy-templates-'));
+  try {
+    for (const directory of ['iam', 'ecr', 'ssm'])
+      cpSync(resolve(repoRoot, 'infra/aws', directory), join(root, 'infra/aws', directory), {
+        recursive: true,
+      });
+    writeFileSync(join(root, 'infra/aws/ssm/README.md'), 'notes\n');
+    assert.deepEqual(checkPolicyTemplates(readPolicyTemplates(root)), []);
+    cpSync(
+      join(root, 'infra/aws/ssm/dormduri-obs-grafana.json'),
+      join(root, 'infra/aws/ssm/dormduri-obs-shell.json'),
+    );
+    assert.match(
+      checkPolicyTemplates(readPolicyTemplates(root)).join(' | '),
+      /policy files differ/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
