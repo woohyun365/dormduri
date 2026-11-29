@@ -70,7 +70,7 @@ diff, subject `paths`에 더함)에 둡니다. Stdout은 `review-run ok …` 또
 경로는 그대로이고, Parent subject의 2회차 이상만 `review-run`이 필요합니다.
 
 독립 리뷰의 근거는 이 절차로 등록한 `knu_reviewer` task의 관측뿐입니다. Host 자체 리뷰(built-in `/code-review`, Ultracode·Workflow
-리뷰, fork 자식, Codex Ultra 자식)의 결과는 OMC code-reviewer와 같은 보조 의견이며 PASS·builder 완료·finding 처분의 근거가
+리뷰, fork 자식, Codex Ultra 자식)의 결과는 third-party 리뷰 도구와 같은 보조 의견이며 PASS·builder 완료·finding 처분의 근거가
 아닙니다.
 
 Parent subject의 `request`는 요구사항(사용자 요청·issue·plan acceptance)이고 구현 설명·추론·자기평가를 넣지 않습니다. `review`는

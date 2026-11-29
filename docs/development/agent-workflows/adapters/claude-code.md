@@ -53,7 +53,7 @@ spec의 `sessionId`와 `review --session`에 현재 session ID(`${CLAUDE_SESSION
 1. `pnpm claude:preflight -- --mode fresh`로 branch·HEAD·working tree와 계획 상태를 확인합니다.
 2. `pnpm claude:workflow -- --mode fresh --request '<요청>'`으로 공통 intake 분류와 읽을 문서를 확인합니다.
 3. 위임할 때만 Lead가 역할·profile·선택 근거·범위·acceptance를 정해 `pnpm claude:native prepare --spec <JSON file>`로 등록합니다.
-4. 반환된 `agentInput` 그대로 Agent를 호출합니다(hook이 등록 prompt를 주입). 정산 전에는 [Parent도 tracked·비ignored 파일을 수정하지 않습니다](./claude-native-registry.md#일반-interactive-auto-세션). Reviewer는 `review` 생성부터 연결 builder 완료까지 리뷰 입력인 ignored 경로도 수정하지 않습니다.
+4. 반환된 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`) 그대로 Agent를 호출하는 것이 기본 경로입니다. 짧은 `agentInput`도 출력에 남지만 기본 경로가 아닙니다([registry 4단계](./claude-native-registry.md#일반-interactive-auto-세션)). 정산 전에는 [Parent도 tracked·비ignored 파일을 수정하지 않습니다](./claude-native-registry.md#일반-interactive-auto-세션). Reviewer는 `review` 생성부터 연결 builder 완료까지 리뷰 입력인 ignored 경로도 수정하지 않습니다.
 5. Background child는 완료 알림(`task-notification completed`)을 받은 **다음** `settle --task <taskId>`로 관측을 정산합니다.
    Foreground 호출은 PostToolUse가 완료를 기록하므로 알림을 기다리지 않습니다. 알림 전 정산은
    거부되므로 알림을 받기 전에는 같은 turn에서 정산을 반복 시도하지 않습니다. 이어서 `settle --judgment`로 판정합니다.
@@ -73,7 +73,7 @@ Auto mode 판정이 누락되면 [classifier no verdict 대응](../../troublesho
 `expectedResolvedModel`과 native 기록의 `resolvedModel`을 대조해 확인하며, 다르면 그 결과를 쓰지 않습니다. 권한 규칙처럼 이
 기록에 나타나지 않는 변경은 실제 허용·거절을 관측하기 전까지 적용됐다고 보지 않습니다.
 
-Routine 위임 대상은 live 관측(CLI 2.1.284~2.1.306, owner Home·OMC 로드)이 있는 역할×profile 조합뿐입니다. 관측은 해당 조합이
+Routine 위임 대상은 live 관측(CLI 2.1.284~2.1.306, owner Home·third-party plugin 로드)이 있는 역할×profile 조합뿐입니다. 관측은 해당 조합이
 동작했다는 증거이지 가용성·품질 보장이 아닙니다. Q 행은 live 증거가 생길 때까지 routine으로 쓰지 않습니다.
 Live 증거는 필요조건일 뿐이며, Q 행을 routine으로 바꾸는 것은 이 표를 갱신하는 별도 채택 결정입니다.
 `Q(관측 <버전>, 채택 대기)`는 live 관측은 있지만 채택 결정 전인 Q 행입니다.
@@ -151,25 +151,29 @@ Claude Parent 기본값은 **Opus 5.5 high**입니다. Framing·통합 추론 �
   Native FAIL을 새 builder task로 고쳐도 같은 변경이면 같은 subject로 세며, 회차는 reviewer 실행 수가 아니라 리뷰한 snapshot
   수입니다. 해당 작업의 무인 계속을 멈추고 원인을 먼저 구분합니다.
 
-## OMC 공존과 skill routing
+## Workflow 단계와 native owner
 
-저장소 작업의 지침 우선순위는 **현재 요청 > `AGENTS.md`·`CLAUDE.md` > 이 adapter > OMC·Home 권장**입니다.
+지침 우선순위와 third-party plugin 규칙은 [Third-party plugin 호환](./README.md#third-party-plugin-호환)이 소유합니다.
 
-- OMC agent·skill은 선택적 보조입니다. 보조 조사와 저장소에 쓰지 않는 초안(제안)만 만들고, Parent가 검토해 채택합니다.
 - 위임한 저장소 읽기와 필수 독립 QA는 **등록·정산된 KNU 역할**만 충족합니다. 정산은 `complete`(또는 `settle --judgment`)와
   Parent 작성 변경의 `settlement:"parent-adjudication"` 판정을 포함합니다. Lead 직접 구현은 그대로 허용됩니다.
-- KNU hook은 KNU 역할·marker 호출에만 적용되어 OMC 사용을 막지 않습니다(hook 자체 오류의 남는 한계는 [운영 보장과 제한](./claude-native-registry.md#운영-보장과-제한)).
+- KNU hook은 KNU 역할·marker 호출에만 적용됩니다(hook 자체 오류의 남는 한계는 [운영 보장과 제한](./claude-native-registry.md#운영-보장과-제한)).
   이 규칙은 runtime 차단이 아니라 운영 규칙입니다.
-- OMC code reviewer와 host 자체 리뷰(built-in `/code-review`, Ultracode·Workflow 리뷰, fork 자식)의 결과는 보조 의견이고 필수 독립
-  review를 대신하지 않습니다([same-host 독립 review](./claude-same-host-review.md#same-host-independent-review)).
 
-| OMC 요청·skill                          | 저장소 workflow owner                                                                                      |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `plan`, `ralplan`, `deep-interview`     | [Plan authoring](../plan-authoring/core.md). OMC 초안은 `.plans` 계획으로 채택하기 전 제안입니다.          |
-| `execute`, `autopilot`, `ralph`, `team` | [Branch와 PR 전략](../../github/branch-and-pr-strategy.md)과 Lead 직접 구현(구현 위임 경로는 없음)         |
-| `review`, `verify`, code reviewer       | [QA](../qa.md#independent-review-disposition)의 필수 독립 review는 `claude:native review`와 `knu_reviewer` |
-| `research`, document specialist         | 공식 근거가 acceptance에 필요하면 `knu_researcher`                                                         |
-| `wiki`, `remember`, notepad             | Local memory입니다. Source of truth가 아닙니다(`AGENTS.md` §1)                                             |
+| 단계                     | native owner                                                                                                                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 진입                     | [Routine operation](#routine-operation) 1·2단계(`claude:preflight`·`claude:workflow`)와 [Workflow entry](./claude-workflow-entry.md)                                                            |
+| plan: 명확화             | [Discovery 질문](../plan-authoring/discovery.md#질문-형식)과 [사용자 질문 수단](#사용자-질문-수단)                                                                                              |
+| plan: 계획               | [Plan authoring](../plan-authoring/core.md)                                                                                                                                                     |
+| delegate: 분석·공식 근거 | Parent 또는 `knu_explorer`·`knu_researcher`([`/knu-delegate`](../../../../.claude/skills/knu-delegate/SKILL.md))                                                                                |
+| delegate: 구현           | [Branch와 PR 전략](../../github/branch-and-pr-strategy.md)과 Parent(구현 위임 경로는 없음)                                                                                                      |
+| review                   | [QA 리뷰 회차](../qa.md#리뷰-회차)와 `knu_reviewer`([`/knu-review`](../../../../.claude/skills/knu-review/SKILL.md), [Same-host review](./claude-same-host-review.md))                          |
+| settle·merge·evidence    | [`/knu-settle`](../../../../.claude/skills/knu-settle/SKILL.md), [Branch와 PR 전략](../../github/branch-and-pr-strategy.md), [evidence instruction](../../../portfolio/evidence-instruction.md) |
+| 재개·multi-goal          | [Session continuity](../session-continuity.md)와 [Plan continuity](#plan-continuity)                                                                                                            |
+| E2E·회귀                 | [QA](../qa.md)와 해당 test owner                                                                                                                                                                |
+| cleanup                  | [`AGENTS.md`](../../../../AGENTS.md) §6과 [refactor-analysis](../refactor-analysis.md)                                                                                                          |
+| local memory             | [`AGENTS.md`](../../../../AGENTS.md) §1·§11(source of truth가 아님)                                                                                                                             |
+| design                   | [Visual design workflow](../visual-design/README.md)                                                                                                                                            |
 
 ## 사용자 질문 수단
 
@@ -193,14 +197,11 @@ Claude Parent 기본값은 **Opus 5.5 high**입니다. Framing·통합 추론 �
   해제를 전달합니다. Codex runtime state를 Claude에 복사하거나 Codex 명령을 Claude preflight로 사용하지 않습니다.
 - 완료 AC와 통합 근거가 충족되면 `.plans/finished/YYYY/MM/<domain>/`, 취소/대체는 `.plans/cancelled/YYYY/MM/<domain>/`에
   이동하고 링크를 갱신합니다. 독립 미완료 supporting plan을 함께 완료하지 않습니다.
-- OMC 사용은 owner 선택입니다. 같은 repository 계획을 소비하되 실제 OMC 초안 경로·session 소유권·resume/stop API는
-  현재 runtime의 확인된 절차를 따릅니다. `.omc/plans`를 자동 canonical로 추측하거나 `.omx` 명령/state를 사용하지 않습니다.
-  OMC 없이도 위 Git/계획 진단은 작동합니다. 특정 session resume/cleanup 지원은 별도 live 증거가 필요합니다.
 
 ### 저장소 root와 runtime state 위치
 
 - Claude Code는 저장소 root에서 시작하고, Bash에서 하위 디렉터리로 작업 위치를 영구히 옮기지 않습니다. 하위 경로는
   절대 경로, `git -C <dir>`, 명령 인자, 또는 subshell `( cd <dir> && … )`로 다룹니다.
-- Agent가 만든 screenshot·log·검증 출력은 `.omc`가 아니라 [`.artifacts/`](../../../../.artifacts/README.md#배치-규칙)에 둡니다.
-- `pnpm check:fast`(pre-commit)는 `scripts/git/workspace-layout-check.mjs`로 root 밖 `.omc`·`.omx`와 이름을 바꾸기 전의 local 작업 공간 root를 탐지해 commit을 멈춥니다. 탐지이지 차단 장치가 아니므로 발견하면 내용을 옮기고
-  원인이 된 작업 위치를 바로잡습니다.
+- Agent가 만든 screenshot·log·검증 출력은 [`.artifacts/`](../../../../.artifacts/README.md#배치-규칙)에 둡니다.
+- `pnpm check:fast`(pre-commit)는 `scripts/git/workspace-layout-check.mjs`로 binding `nestedState` runtime state root가 root 밖 하위 디렉터리에 생긴 것([layout guard](../workspace-layout.md#layout-guard))과 이름을 바꾸기 전의 local 작업 공간 root를 탐지해 commit을 멈춥니다. 탐지이지 차단 장치가 아니므로 발견하면 내용을 옮기고
+  원인이 된 작업 위치를 바로잡습니다. 저장소 root의 모르는 항목은 [호환 지침](./README.md#third-party-plugin-호환) 3을 따릅니다.
