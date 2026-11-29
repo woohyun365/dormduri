@@ -11,7 +11,7 @@ Reviewer에게 기대 결론을 전달하거나 PASS로 유도하지 않습니�
 말 것", "최대 low", "계획이 그렇게 정함" 등)를 쓰지 않고, 범위는 paths·기준 선택으로만 줄입니다.
 
 리뷰 근거는 이 절차로 등록한 reviewer task의 관측뿐입니다. Host 자체 리뷰(built-in `/code-review`, Ultracode·Workflow 리뷰, fork
-자식, Codex Ultra 자식)의 결과는 OMC code-reviewer와 같은 보조 의견으로 표시하고 PASS·완료 근거나 finding 처분 근거로 쓰지
+자식, Codex Ultra 자식)의 결과는 third-party 리뷰 도구와 같은 보조 의견으로 표시하고 PASS·완료 근거나 finding 처분 근거로 쓰지
 않습니다. 보조 의견이 결함을 가리키면 Parent가 재현해 다음 회차 입력으로 씁니다.
 
 ## Native subject 경로 (위임한 task의 QA)

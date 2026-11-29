@@ -24,7 +24,7 @@
       "path": "docs/development/agent-workflows/adapters/claude-code.md",
       "owner": "Claude native adapter owner",
       "kind": "adapter",
-      "rationale": "Claude 진입 절차(loading, 구조, routine operation, recovery, quality stop, OMC·plan continuity)를 Claude owner에 두고 세부는 reference 5개로 연결한다. static preparation을 live qualification으로 승격하지 않는다."
+      "rationale": "Claude 진입 절차(loading, 구조, routine operation, recovery, quality stop, plan continuity)를 Claude owner에 두고 세부는 reference 5개로 연결한다. static preparation을 live qualification으로 승격하지 않는다."
     },
     {
       "path": "docs/development/agent-workflows/adapters/claude-model-profiles.md",

@@ -32,7 +32,7 @@ const KEPT = [
   '## Routine operation',
   '## Recovery',
   '## Parent 운영과 quality stop',
-  '## OMC 공존과 skill routing',
+  '## Workflow 단계와 native owner',
   '## 사용자 질문 수단',
   '## Plan continuity',
   '### 저장소 root와 runtime state 위치',

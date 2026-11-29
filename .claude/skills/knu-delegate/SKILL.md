@@ -110,7 +110,8 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 ## 2. 등록과 호출
 
 - `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native prepare --spec <absolute-spec-path>`
-- 출력의 `agentInput`을 **그대로** Agent 도구 입력으로 씁니다. Hook이 등록된 prompt를 주입합니다. 등록은 권한 승인이 아닙니다.
+- 출력의 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`)을 **그대로** Agent 도구 입력으로 씁니다. 짧은
+  `agentInput`(marker 한 줄, hook이 prompt를 주입)도 출력에 남지만 기본 경로가 아닙니다. 등록은 권한 승인이 아닙니다.
 - 완료 알림을 받으면 `/knu-settle`로 정산합니다. 독립 QA가 필요하면 `/knu-review`를 먼저 따릅니다.
 
 ## 3. 실패 복구

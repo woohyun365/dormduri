@@ -21,9 +21,10 @@
   `pnpm claude:native register --input <JSON-file>`로 등록합니다. Registry는 dispatcher·인증·업무 승인 수단이 아니며
   Codex 명령으로 대체하지 않습니다.
 - Claude 표준 interactive entry는 `claude --permission-mode auto`입니다. 기존 Home·project 설정을 로드하고, 그
-  설정에서 설치·활성화된 OMC plugin도 Claude가 자동으로 로드하므로 별도 `omc` CLI prefix가 필요하지 않습니다.
-  모든 설치에 OMC가 있다는 뜻은 아닙니다. Home 설정을 설치·변경하지 않습니다. `auto`는 bypass가 아니고
-  Codex/OMX와 동일한 sandbox·보안 계약도 아닙니다.
+  설정에서 켠 third-party plugin은
+  [호환 지침](../../docs/development/agent-workflows/adapters/README.md#third-party-plugin-호환)을 따릅니다.
+  Home 설정을 설치·변경하지 않습니다. `auto`는 bypass가 아니고
+  Codex와 동일한 sandbox·보안 계약도 아닙니다.
 - Project `SessionStart`, `PreToolUse Agent`, `PostToolUse Agent` hook은 session manifest와 정확한 Agent input/receipt를
   연결합니다. Healthy PreToolUse는 profile alias와 다른 model 또는 model 누락을 거부하고, 성공 시 allow override를
   반환하지 않아 일반 auto classifier를 유지합니다. Hook 부재·crash는 fail-closed가 아니므로 receipt만으로 완료하지
