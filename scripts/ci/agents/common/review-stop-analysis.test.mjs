@@ -392,6 +392,12 @@ test('the check CLI prints its JSON and exits 0, 1 or 2', () => {
   assert.match(JSON.parse(text.stdout).issue, /^stop-analysis-invalid/u);
   assert.equal(run(['--round', '4']).status, 2);
   assert.equal(run(['--table', join(root, 'none.json'), '--round', '4']).status, 2);
+  // A registration round below 2 is a usage error, not a check (OSS-RL P6 operator sweep, P6 review r1 m2-F5).
+  for (const round of ['1', '0', '01']) {
+    const low = run(['--table', file, '--round', round]);
+    assert.equal(low.status, 2, round);
+    assert.match(low.stderr, /--round <N of 2 or more>/u, round);
+  }
 });
 
 test('the module knows no host path and imports only node built-ins and the adjudication module', () => {
