@@ -172,6 +172,6 @@
     "shared-contract": ["zod"],
     "api-test-tooling": ["@types/supertest", "supertest"]
   },
-  "heldPackages": ["cron"],
+  "parentPinnedPackages": ["cron"],
   "ignoredPackages": ["@repo/database", "@repo/eslint-config", "@repo/shared", "@repo/tsconfig"]
 }

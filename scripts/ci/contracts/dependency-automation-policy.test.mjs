@@ -303,17 +303,17 @@ test('does not treat pnpm worker overrides as a proved hosted OOM fix', () => {
   );
 });
 
-test('maps every external direct dependency to exactly one owner group', () => {
+test('maps every external direct dependency to exactly one owner group or a parent pin', () => {
   const currentDependencies = collectDependencyDeclarations().all;
   const expectedDependencies = [
     ...Object.values(renovateOwnerGroups.groups).flat(),
-    ...renovateOwnerGroups.heldPackages,
+    ...renovateOwnerGroups.parentPinnedPackages,
     ...renovateOwnerGroups.ignoredPackages,
   ].sort();
   const externalDependencies = currentDependencies.filter(
     (packageName) =>
       !renovateOwnerGroups.ignoredPackages.includes(packageName) &&
-      !renovateOwnerGroups.heldPackages.includes(packageName),
+      !renovateOwnerGroups.parentPinnedPackages.includes(packageName),
   );
   const assignments = mapRenovateOwnerGroups(renovateConfig, externalDependencies);
 
@@ -325,11 +325,11 @@ test('maps every external direct dependency to exactly one owner group', () => {
   }
 });
 
-test('keeps a held dependency out of every owner group and off Renovate updates', () => {
+test('keeps a parent-pinned dependency out of every owner group and off Renovate updates', () => {
   // cron stays on the exact version @nestjs/schedule pins: SchedulerRegistry takes that cron's CronJob type, so a
   // cron-only update installs a second cron and breaks the API typecheck (#1046).
-  assert.deepEqual(renovateOwnerGroups.heldPackages, ['cron']);
-  for (const packageName of renovateOwnerGroups.heldPackages) {
+  assert.deepEqual(renovateOwnerGroups.parentPinnedPackages, ['cron']);
+  for (const packageName of renovateOwnerGroups.parentPinnedPackages) {
     assert.throws(
       () => mapRenovateOwnerGroups(renovateConfig, [packageName]),
       /must map to exactly one Renovate owner group, received: \[\]/u,
@@ -338,13 +338,13 @@ test('keeps a held dependency out of every owner group and off Renovate updates'
       rule.matchPackageNames?.includes(packageName),
     );
     assert.equal(rules.length, 1);
-    const [holdRule] = rules;
-    assert.equal(holdRule.enabled, false);
-    assert.deepEqual(holdRule.matchManagers, ['npm']);
-    assert.deepEqual(holdRule.matchPackageNames, [packageName]);
+    const [disableRule] = rules;
+    assert.equal(disableRule.enabled, false);
+    assert.deepEqual(disableRule.matchManagers, ['npm']);
+    assert.deepEqual(disableRule.matchPackageNames, [packageName]);
     // A rule with no update type turns off every update of the dependency, major included.
-    assert.equal(holdRule.matchUpdateTypes, undefined);
-    assert.equal(holdRule.groupName, undefined);
+    assert.equal(disableRule.matchUpdateTypes, undefined);
+    assert.equal(disableRule.groupName, undefined);
   }
 });
 

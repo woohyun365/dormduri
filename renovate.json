@@ -176,7 +176,7 @@
       "groupSlug": "api-runtime"
     },
     {
-      "description": "Keep cron on the exact version @nestjs/schedule pins (its dependencies.cron), so the lockfile holds one cron: SchedulerRegistry.addCronJob takes that cron's CronJob type, and a cron-only update installs a second cron and breaks the API typecheck. Renovate never updates cron on its own. When an api-framework update moves that pin, the API typecheck fails there and a reviewed PR sets apps/api cron to the new pin. A pnpm override is not used because it would force a version on @nestjs/schedule against its own pin.",
+      "description": "Keep cron on the exact version @nestjs/schedule pins (its dependencies.cron), so the lockfile holds one cron: SchedulerRegistry.addCronJob takes that cron's CronJob type, and a cron-only update installs a second cron and breaks the API typecheck. Renovate never updates cron on its own, vulnerability fixes included (a packageRules enabled=false also stops its vulnerability PRs). A cron advisory stays visible as a Dependabot alert and is fixed through an @nestjs/schedule update, the owning parent. When an api-framework update moves that pin, the API typecheck fails there and a reviewed PR sets apps/api cron to the new pin. A pnpm override is not used because it would force a version on @nestjs/schedule against its own pin. Lift this rule when apps/api no longer imports cron or @nestjs/schedule stops pinning one exact cron version.",
       "matchManagers": ["npm"],
       "matchPackageNames": ["cron"],
       "enabled": false
