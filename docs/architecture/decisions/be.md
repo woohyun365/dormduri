@@ -90,8 +90,7 @@ route template은 [platform/observability README](../../../apps/api/src/platform
   함수로 바꿔 넘긴다. `maxParamLength`는 Node 기본 `maxHeaderSize`(16384)다. Route template은 Nest path metadata로 만들고, interceptor
   전에 끝나는 요청은 전역 guard가 기록한다. Helmet은 adapter security hook으로 걸어 router가 middleware 전에 거절하는 요청에도
   보안 header를 둔다. `qs`는 `@nestjs/platform-node`가 고정한 판(12.6.3의 6.17.1)을 workspace override 없이 쓰고, 보안 하한
-  6.16.1은 dependency alert inventory test의 lockfile 해석 하한이 지킨다. 전환 때 12.3.2가 고정한 6.16.0은 범위 override
-  `'@nestjs/platform-node>qs'`로 올렸고, `@nestjs/platform-node`가 6.17.1에 기대면서 그 override를 지웠다
+  6.16.1은 dependency alert inventory test의 lockfile 해석 하한이 지킨다
 - 근거: 같은 harness에서 처리량 중앙값 +35.7 %, 요청당 CPU -27.7 %였고(판정 기준 +10 % 또는 -10 %) `express` 계열 package가
   lockfile에서 빠졌다. Unit·integration·e2e와 trust proxy 네 조합, 보안 header·CORS와 응답 동작 test가 NodeAdapter에서 green이다.
   바뀐 응답 동작(path 대소문자 구분, 오류 응답 charset, prototype key body 거절, `ETag`·304 없음, 잘못된 percent-encoding path
@@ -107,6 +106,9 @@ route template은 [platform/observability README](../../../apps/api/src/platform
   바꾼다), `qs` 6.16.1 이상에 기대는 NestJS release를 기다림(Owner가 범위 override로 진행하기로 했다), `maxParamLength` 기본값
   100(긴 parameter가 공통 envelope 대신 414가 된다), Helmet을 Nest `app.useSecurityHeaders()`로 교체(같은 hook을 쓰지만 header
   생성 주체와 dependency를 바꾸는 별도 변경이라 header 값 동등성을 따로 확인해야 한다)
+- 이전 선택: 2026-10-31 `@nestjs/platform-node` 12.3.2가 고정한 `qs` 6.16.0을 범위 override `'@nestjs/platform-node>qs': 6.16.1`로
+  올림. 바꾼 이유: `@nestjs/platform-node` 12.6.3이 `qs` 6.17.1에 기대어 override 제거 조건(재검토 조건 "`qs` 6.16.1 이상에
+  기댈 때")에 닿음. 출처 #1052, Owner 확인 2026-11-30
 - 재검토 조건: NestJS가 NodeAdapter나 Express adapter의 지원 상태를 바꿀 때(v13 기본 adapter 변경 포함), `@nestjs/platform-node`가
   고정한 `qs`가 보안 하한 6.16.1 아래로 갈 때(lockfile 해석 하한 test가 실패한다), trust proxy·body parser·Socket.IO·exception
   filter에 걸린 NodeAdapter regression이 보고될 때, API 배포 뒤 metrics로 본 처리량·CPU가 evidence와 크게 다를 때
