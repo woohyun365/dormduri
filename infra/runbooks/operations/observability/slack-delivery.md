@@ -10,7 +10,7 @@ stack은 1~6절을 따른다. 본문 형식과 금지 값은 [payload 정책](..
    값으로 바뀌지 않는다).
 2. API 배포 document가 그 값을 Alertmanager UID 소유 0400 파일로 쓰고 Alertmanager가 `api_url_file`로 읽는다. 값을 바꾸면 같은
    API 묶음을 다시 배포한다(관측 단계가 파일을 다시 쓰고 Alertmanager를 다시 띄운다).
-3. 시험: Owner가 Alertmanager port forwarding(`portNumber=9093`,
+3. 시험: Owner가 Alertmanager port forwarding(`dormduri-obs-alertmanager`, local port 9093,
    [operator 접근](./production-stack.md#operator-접근))을 연 뒤 아래 smoke를 보낸다. Channel에 `SlackAlertSmoke`(info, mention
    없음)가 오면 단계 기록의 관측 줄에 받은 날짜만 적는다.
 

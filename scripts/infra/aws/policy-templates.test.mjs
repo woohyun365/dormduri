@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import test from 'node:test';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { API_DOCUMENT_NAME, DOCUMENT_NAME } from '../user-host/ssm-document.mjs';
+import { API_DOCUMENT_NAME, API_COMPOSE_PATH, DOCUMENT_NAME } from '../user-host/ssm-document.mjs';
 import { DEPLOY_DOCUMENT_NAME } from '../backoffice-host/ssm-document.mjs';
 import {
   API_DEPLOY_DOCUMENT,
   BACKOFFICE_DEPLOY_DOCUMENT,
   BACKOFFICE_HOST_TARGET,
   DEPLOY_DOCUMENT,
+  OBSERVABILITY_FORWARD_DOCUMENTS,
+  OBSERVABILITY_PORTS,
   USER_HOST_TARGET,
   checkPolicyTemplates,
   readPolicyTemplates,
@@ -308,6 +312,106 @@ test('each widened trust or permission is rejected', () => {
       /^host permissions: ecr:BatchGetImage resource or condition is wider/u,
     ],
   );
+  // 관측 permission set은 user host의 관측 port 셋만 연다. DB 포워딩 document, 기본 shell, 백오피스 host, 다른 port에 닿지 않는다.
+  const grafanaDocument = 'infra/aws/ssm/dormduri-obs-grafana.json';
+  const forwardPermissions = 'infra/aws/iam/observability-forward.permissions.json';
+  const remoteHostDocument =
+    'arn:aws:ssm:ap-northeast-2:<ACCOUNT_ID>:document/AWS-StartPortForwardingSessionToRemoteHost';
+  const startNode = (p) =>
+    p.Statement.find((s) => s.Action === 'ssm:StartSession' && s.Condition?.StringEquals);
+  const startDocuments = (p) =>
+    p.Statement.find((s) => s.Action === 'ssm:StartSession' && !s.Condition?.StringEquals);
+  cases.push(
+    [
+      grafanaDocument,
+      (p) => {
+        p.parameters.portNumber = { type: 'String', allowedPattern: '^[0-9]{1,5}$' };
+        p.properties.portNumber = '{{ portNumber }}';
+      },
+      /observability forward document dormduri-obs-grafana: parameters are not only localPortNumber/u,
+    ],
+    [
+      grafanaDocument,
+      (p) => {
+        p.parameters.host = { type: 'String', default: 'localhost' };
+        p.properties.host = '{{ host }}';
+      },
+      /observability forward document dormduri-obs-grafana: properties are not a local port forwarding/u,
+    ],
+    [
+      grafanaDocument,
+      (p) => (p.properties.portNumber = '9480'),
+      /observability forward document dormduri-obs-grafana: does not forward only port 3001/u,
+    ],
+    [
+      'infra/aws/ssm/dormduri-obs-prometheus.json',
+      (p) => (p.properties.portNumber = '3001'),
+      /observability forward document dormduri-obs-prometheus: does not forward only port 9090/u,
+    ],
+    [
+      grafanaDocument,
+      (p) => (p.sessionType = 'Standard_Stream'),
+      /observability forward document dormduri-obs-grafana: not a Port session/u,
+    ],
+    [
+      forwardPermissions,
+      (p) => startDocuments(p).Resource.push(remoteHostDocument),
+      /observability forward permissions: ssm:StartSession reaches more than the user host and the observability documents/u,
+    ],
+    [
+      forwardPermissions,
+      (p) => delete startNode(p).Condition.BoolIfExists,
+      /observability forward permissions: ssm:StartSession resource or condition is wider/u,
+    ],
+    [
+      forwardPermissions,
+      (p) => delete startDocuments(p).Condition,
+      /observability forward permissions: ssm:StartSession resource or condition is wider/u,
+    ],
+    [
+      forwardPermissions,
+      (p) =>
+        (startNode(p).Condition.StringEquals['ssm:resourceTag/dormduri-deploy-target'] =
+          'backoffice-app'),
+      /observability forward permissions: ssm:StartSession resource or condition is wider/u,
+    ],
+    [
+      forwardPermissions,
+      (p) =>
+        p.Statement.push({ Effect: 'Allow', Action: 'rds:DescribeDBInstances', Resource: '*' }),
+      /observability forward permissions: action rds:DescribeDBInstances is not allowed/u,
+    ],
+    [
+      forwardPermissions,
+      (p) => delete p.Statement.find((s) => s.Action.includes('ssm:TerminateSession')).Condition,
+      /observability forward permissions: ssm:TerminateSession resource or condition is wider/u,
+    ],
+    [
+      forwardPermissions,
+      (p) => delete startNode(p).Condition.StringEquals,
+      /observability forward permissions: ssm:StartSession resource or condition is wider/u,
+    ],
+    [
+      forwardPermissions,
+      (p) => (startNode(p).Condition.BoolIfExists['aws:MultiFactorAuthPresent'] = 'true'),
+      /observability forward permissions: ssm:StartSession resource or condition is wider/u,
+    ],
+    [
+      forwardPermissions,
+      (p) => (startDocuments(p).Condition.StringLike = { 'aws:PrincipalTag/team': '*' }),
+      /observability forward permissions: ssm:StartSession resource or condition is wider/u,
+    ],
+    [
+      grafanaDocument,
+      (p) => (p.properties.type = 'Standard_Stream'),
+      /observability forward document dormduri-obs-grafana: properties are not a local port forwarding/u,
+    ],
+    [
+      grafanaDocument,
+      (p) => (p.properties.localPortNumber = '3001'),
+      /observability forward document dormduri-obs-grafana: properties are not a local port forwarding/u,
+    ],
+  );
   for (const [path, change, expected] of cases) {
     const problems = mutated(path, change);
     assert.ok(
@@ -325,4 +429,45 @@ test('the committed backoffice role templates name the backoffice-cd workflow, e
     files['infra/aws/iam/backoffice-deploy-role.permissions.json'],
     /bootstrap-owner/u,
   );
+});
+
+test('the observability forward documents open only the loopback ports the API bundle binds for the three tools', () => {
+  const files = readPolicyTemplates(repoRoot);
+  for (const document of Object.keys(OBSERVABILITY_FORWARD_DOCUMENTS))
+    assert.ok(files[`infra/aws/ssm/${document}.json`], document);
+  // Grafana·Prometheus·Alertmanager는 host loopback에만 bind한다. Port를 바꾸면 document와 이 목록도 같이 바꾼다.
+  const compose = readFileSync(resolve(repoRoot, API_COMPOSE_PATH), 'utf8');
+  const loopback = [...compose.matchAll(/'127\.0\.0\.1:(\d+):\d+'/gu)].map((match) => match[1]);
+  assert.deepEqual([...loopback].sort(), [...OBSERVABILITY_PORTS].sort());
+});
+
+test('a missing or extra observability forward document is rejected', () => {
+  const missing = readPolicyTemplates(repoRoot);
+  delete missing['infra/aws/ssm/dormduri-obs-alertmanager.json'];
+  assert.match(checkPolicyTemplates(missing).join(' | '), /policy files differ/u);
+  const extra = readPolicyTemplates(repoRoot);
+  extra['infra/aws/ssm/dormduri-obs-shell.json'] = extra['infra/aws/ssm/dormduri-obs-grafana.json'];
+  assert.match(checkPolicyTemplates(extra).join(' | '), /policy files differ/u);
+});
+
+test('the ssm directory read takes every .json file on disk and nothing else', () => {
+  const root = mkdtempSync(join(tmpdir(), 'policy-templates-'));
+  try {
+    for (const directory of ['iam', 'ecr', 'ssm'])
+      cpSync(resolve(repoRoot, 'infra/aws', directory), join(root, 'infra/aws', directory), {
+        recursive: true,
+      });
+    writeFileSync(join(root, 'infra/aws/ssm/README.md'), 'notes\n');
+    assert.deepEqual(checkPolicyTemplates(readPolicyTemplates(root)), []);
+    cpSync(
+      join(root, 'infra/aws/ssm/dormduri-obs-grafana.json'),
+      join(root, 'infra/aws/ssm/dormduri-obs-shell.json'),
+    );
+    assert.match(
+      checkPolicyTemplates(readPolicyTemplates(root)).join(' | '),
+      /policy files differ/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
