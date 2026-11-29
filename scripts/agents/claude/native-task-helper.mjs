@@ -406,6 +406,261 @@ function reviewRoundInputs({ reviewRound, previousResult, criteria }, root) {
   };
 }
 
+// Quality stop gate (qa.md review rounds, OSS-RL P6): a round N of 4 or later after three non-PASS rounds registers
+// only with the cause table file (review-stop-analysis/v1, --stop-analysis) whose three cells are filled. The rounds
+// come from the chain of adjudication records back from --previous-result: each record names a reviewer task whose
+// registry prompt has the round line's `Previous result: <path> <digest>`, and only that file's bytes bind the step
+// (the path may be an input copy). A chain that breaks before it decides takes the table as the judgment input. The
+// table file is a registration input only: it never enters the prompt, the packet or the read paths.
+const STOP_ANALYSIS_ROUND = 4;
+const QUALITY_STOP_ROUNDS = 3;
+const STOP_ANALYSIS_TOOL = 'review-stop-analysis.mjs';
+const STOP_JUDGMENT_SCHEMA = 'review-stop-judgment/v1';
+const PREVIOUS_RESULT_LINE = /Previous result: (\S+) (sha256:[0-9a-f]{64})/u;
+const GROUP_MEMBER_LINE = /^KNU review group ([0-9a-f]{8}) (\d+)\/(\d+) /mu;
+// The registry prompt of a reviewer task, or null when its record cannot be read.
+function reviewerTaskPrompt(root, taskId) {
+  if (typeof taskId !== 'string' || !TASK_ID.test(taskId)) return null;
+  try {
+    const { record } = JSON.parse(
+      readFileSync(join(resolveArtifactPath(root, ['claude-native'], {}), taskId, 'task.json')),
+    );
+    return record?.taskId === taskId && typeof record.prompt === 'string' ? record.prompt : null;
+  } catch {
+    return null;
+  }
+}
+// The group line of a round 1 reviewer prompt: { id, index, size }, null without one, undefined when unreadable.
+function groupMemberOf(root, taskId) {
+  const prompt = reviewerTaskPrompt(root, taskId);
+  if (prompt === null) return undefined;
+  const line = GROUP_MEMBER_LINE.exec(prompt);
+  return line ? { id: line[1], index: Number(line[2]), size: Number(line[3]) } : null;
+}
+// An adjudication record the chain reads like a previous input: its bytes digest, value and result verdicts.
+function chainRecord(root, path, digest) {
+  const input = previousInput(root, path);
+  if (input.issue || (digest !== undefined && input.digest !== digest)) return null;
+  if (input.value?.schema !== ADJUDICATION_SCHEMA) return null;
+  const verdicts = [];
+  const violations = validateAdjudication(input.value, (resultPath) => {
+    const result = previousInput(root, resultPath);
+    if (result.issue || !isReviewResult(result.value)) throw new Error('unreadable result');
+    verdicts.push(result.value.verdict);
+    return result.value;
+  });
+  return violations.length
+    ? null
+    : { path: input.path, digest: input.digest, value: input.value, verdicts };
+}
+// The value a chain record gives its round: non-PASS when one result is not PASS; PASS when every result is and the
+// record holds the whole round (round 1: one reviewer without a group line, or every member of one group); `partial`
+// for a round 1 group record that holds some members; `unread` when a round 1 reviewer task cannot be read, which
+// stops the chain before that round.
+function chainValue(root, link) {
+  if (link.verdicts.some((verdict) => verdict !== 'PASS')) return 'non-PASS';
+  if (link.value.round !== 1) return 'PASS';
+  const members = link.value.reviews.map(({ taskId }) => groupMemberOf(root, taskId));
+  if (members.some((member) => member === undefined)) return 'unread';
+  if (members.length === 1 && members[0] === null) return 'PASS';
+  const [first] = members;
+  if (
+    !first ||
+    members.some((member) => !member || member.id !== first.id || member.size !== first.size)
+  )
+    return 'unread';
+  const indexes = new Set(members.map((member) => member.index));
+  return indexes.size === first.size ? 'PASS' : 'partial';
+}
+// The chain from the previous record (round N-1) back while each step binds: the reviewer task of a later round record
+// (one review from round 2) names a file whose bytes match its digest and that is an adjudication record of the round
+// before and the same subject. A previous result file starts no chain.
+function reviewRoundChain(root, previous, round) {
+  const rounds = new Map();
+  let link = previous?.results ? chainRecord(root, previous.path, previous.digest) : null;
+  for (let at = round - 1; link && link.value.round === at; at -= 1) {
+    const value = chainValue(root, link);
+    if (value === 'unread') break;
+    const group =
+      at === 1 && value !== 'PASS'
+        ? link.value.reviews.map(({ taskId }) => groupMemberOf(root, taskId))
+        : null;
+    rounds.set(at, { ...link, verdict: value, group });
+    if (at === 1 || link.value.reviews.length !== 1) break;
+    const line = PREVIOUS_RESULT_LINE.exec(
+      reviewerTaskPrompt(root, link.value.reviews[0].taskId) ?? '',
+    );
+    const next = line ? chainRecord(root, line[1], line[2]) : null;
+    link =
+      next && next.value.round === at - 1 && next.value.subject === link.value.subject
+        ? next
+        : null;
+  }
+  return rounds;
+}
+// pass (a PASS within the three rounds before N), quality-stop (all three non-PASS) or broken (undecided).
+function chainState(rounds, round) {
+  for (let at = round - 1; at >= round - QUALITY_STOP_ROUNDS; at -= 1) {
+    const verdict = rounds.get(at)?.verdict;
+    if (verdict === 'PASS') return 'pass';
+    if (verdict !== 'non-PASS') return 'broken';
+  }
+  return 'quality-stop';
+}
+// The bytes digests of the results an adjudication record names, for a previous result file's binding.
+function recordResultDigests(root, path) {
+  const input = previousInput(root, path);
+  return Array.isArray(input.value?.reviews)
+    ? input.value.reviews.flatMap(({ resultPath }) => {
+        const result = previousInput(root, resultPath);
+        return result.issue ? [] : [result.digest];
+      })
+    : [];
+}
+// Host binding of a checked table (contract 4 (d)): round N-1 holds the --previous-result record (or a record naming
+// that result file); a round the chain decided holds the chain record and no other record, except, in round 1, records
+// whose reviewers are all members of the chain record's group it does not hold (Owner P6 PR 1.1); a round 1 the chain
+// reached without deciding holds the chain record and records that hold every member of its group together.
+function stopTableBinding(root, rounds, table, previous, round) {
+  const invalid = (detail) => `stop-analysis-invalid: ${detail}`;
+  const byRound = new Map(table.rounds.map((entry) => [entry.round, entry]));
+  const last = byRound.get(round - 1);
+  if (previous.results) {
+    if (!last.records.some(({ digest }) => digest === previous.digest))
+      return invalid(
+        `round ${round - 1} holds no record with the --previous-result digest ${previous.digest}`,
+      );
+  } else if (
+    !last.records.some(({ path }) => recordResultDigests(root, path).includes(previous.digest))
+  )
+    return invalid(
+      `round ${round - 1} holds no record naming a result with the --previous-result digest ${previous.digest}`,
+    );
+  for (const [at, link] of rounds) {
+    const entry = byRound.get(at);
+    if (!entry) continue;
+    const chain = `${link.path} ${link.digest}`;
+    if (!entry.records.some(({ digest }) => digest === link.digest))
+      return invalid(`round ${at} does not hold the chain record ${chain}`);
+    const others = entry.records.filter(({ digest }) => digest !== link.digest);
+    const members = (taskIds) => taskIds.map((taskId) => groupMemberOf(root, taskId));
+    const group = link.group?.[0] ?? null;
+    const held = new Set((link.group ?? []).map((member) => member?.index));
+    if (link.verdict !== 'partial') {
+      const exception = (record) =>
+        at === 1 &&
+        group !== null &&
+        members(record.taskIds).every(
+          (member) => member && member.id === group.id && !held.has(member.index),
+        );
+      if (others.length && !others.every(exception))
+        return invalid(`round ${at} holds records other than the chain record ${chain}`);
+      continue;
+    }
+    const covered = new Set(held);
+    for (const record of others)
+      for (const member of members(record.taskIds))
+        if (member && member.id === group.id && member.size === group.size)
+          covered.add(member.index);
+    if (covered.size !== group.size)
+      return invalid(
+        `round 1 records hold ${covered.size} of the ${group.size} members of the chain record's group (${chain})`,
+      );
+  }
+  return null;
+}
+// The judged value (contract 4 (c)): each round the chain decided keeps the chain value; the table fills the others.
+function judgedQualityStop(rounds, table, round) {
+  const fromTable = new Map(table.rounds.map((entry) => [entry.round, entry.verdict]));
+  for (let at = round - 1; at >= round - QUALITY_STOP_ROUNDS; at -= 1) {
+    const link = rounds.get(at);
+    const verdict = link && link.verdict !== 'partial' ? link.verdict : fromTable.get(at);
+    if (verdict === 'PASS') return false;
+    if (verdict !== 'non-PASS') return null;
+  }
+  return true;
+}
+// The gate of a round N registration: issues, or the judgment record a passed round N of 4 or later writes.
+function stopAnalysisGate(root, { round, previous, stopAnalysis }) {
+  if (round < STOP_ANALYSIS_ROUND) return { issues: [], judgment: null };
+  const rounds = reviewRoundChain(root, previous, round);
+  const chain = chainState(rounds, round);
+  if (stopAnalysis === undefined)
+    return chain === 'pass'
+      ? {
+          issues: [],
+          judgment: { chain, stopAnalysis: null, qualityStop: false, cells: 'not-required' },
+        }
+      : {
+          issues: [
+            chain === 'quality-stop'
+              ? `stop-analysis-required: round ${round} follows ${QUALITY_STOP_ROUNDS} non-PASS rounds the adjudication record chain shows; build the cause table (node scripts/agents/common/${STOP_ANALYSIS_TOOL} build), fill root, guarantee and options and give --stop-analysis`
+              : `stop-analysis-required: the adjudication record chain from --previous-result breaks before it decides whether round ${round} follows a quality stop; give the table of the earlier rounds as --stop-analysis`,
+          ],
+        };
+  const path = typeof stopAnalysis === 'string' ? resolve(root, stopAnalysis) : '';
+  if (!path || !existsSync(path) || !lstatSync(path).isFile())
+    return { issues: [`stop-analysis-invalid: ${stopAnalysis} is not a readable file`] };
+  const bytes = readFileSync(path);
+  const run = spawnSync(
+    process.execPath,
+    [
+      checkTool(STOP_ANALYSIS_TOOL),
+      'check',
+      '--table',
+      path,
+      '--round',
+      String(round),
+      '--root',
+      root,
+    ],
+    { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+  );
+  let checked = null;
+  try {
+    checked = JSON.parse(run.stdout);
+  } catch {
+    checked = null;
+  }
+  if (![0, 1].includes(run.status) || !checked)
+    return {
+      issues: [
+        `stop-analysis-invalid: ${STOP_ANALYSIS_TOOL} check exit ${run.status ?? run.signal}: ${oneLine(run.stderr ?? '').slice(0, 200)}`,
+      ],
+    };
+  if (checked.issue) return { issues: [checked.issue] };
+  const binding = stopTableBinding(root, rounds, checked.table, previous, round);
+  if (binding) return { issues: [binding] };
+  const qualityStop = judgedQualityStop(rounds, checked.table, round);
+  if (qualityStop === null)
+    return {
+      issues: [`stop-analysis-invalid: the table does not decide the rounds before round ${round}`],
+    };
+  if (qualityStop && checked.cellsMissing.length)
+    return { issues: [`stop-analysis-cells-missing: ${checked.cellsMissing.join(', ')}`] };
+  const shown = relative(root, path);
+  return {
+    issues: [],
+    judgment: {
+      chain,
+      stopAnalysis: {
+        path: shown && !shown.startsWith('..') && !isAbsolute(shown) ? shown : path,
+        digest: packetDigest(bytes),
+      },
+      qualityStop,
+      cells: qualityStop ? 'complete' : 'not-required',
+    },
+  };
+}
+// Round 2 and later: a previous adjudication record is the record of round N-1 (previous-result-round-mismatch).
+function previousRoundIssue(root, round, previous, previousResult) {
+  if (!(round > 1) || !previous?.results) return null;
+  const recorded = previousInput(root, previousResult).value?.round;
+  return recorded === round - 1
+    ? null
+    : `previous-result-round-mismatch: --previous-result is the adjudication record of round ${recorded}, so this is round ${recorded + 1}, not ${round}`;
+}
+
 // First-round composition (qa.md E5): e2 gives every member the same scope, e3 splits the selected
 // criteria items into contiguous member ranges. Later rounds stay single (F5).
 const COMPOSITIONS = ['e2', 'e3'];
@@ -1989,6 +2244,8 @@ export function buildClaudeNativeReview(
     planFiles,
     // review-run only: the run's out directory when a runner record is carried (carriedFrom).
     carry,
+    // From round 4: the quality stop table file (review-stop-analysis/v1), a registration input only.
+    stopAnalysis,
   } = {},
   { root = process.cwd() } = {},
 ) {
@@ -2076,7 +2333,13 @@ export function buildClaudeNativeReview(
   selection ??= reviewCriteriaSelection(root, targetPaths, criteria);
   const native = subject.settlement === 'native-subject';
   const laterParentRound = !native && subject.round > 1;
+  // The round check and the quality stop gate of rounds 4 and later, before any packet file is written.
+  const roundIssue = previousRoundIssue(root, subject.round, subject.previous, previousResult);
+  const stop = roundIssue
+    ? { issues: [roundIssue], judgment: null }
+    : stopAnalysisGate(root, { round: subject.round, previous: subject.previous, stopAnalysis });
   fail('invalid review request', [
+    ...stop.issues,
     ...(planGrade === undefined || PLAN_GRADES.includes(planGrade)
       ? []
       : [`plan-grade-invalid: ${PLAN_GRADES.join(' or ')}`]),
@@ -2445,6 +2708,16 @@ export function buildClaudeNativeReview(
       writeClaudeReviewPacket(root, member.reviewId, member.scopeBytes, '.scope.json');
     writeClaudeReviewPacket(root, member.reviewId, member.promptBytes, '.prompt.json');
     writeClaudeReviewPacket(root, member.reviewId, member.criteriaBytes, '.criteria.json');
+    // The gate's judgment record of a round 4 or later registration, beside the criteria record.
+    if (stop.judgment)
+      writeClaudeReviewPacket(
+        root,
+        member.reviewId,
+        Buffer.from(
+          `${JSON.stringify({ schema: STOP_JUDGMENT_SCHEMA, reviewId: member.reviewId, round: subject.round, ...stop.judgment })}\n`,
+        ),
+        '.stop-analysis.json',
+      );
     writeClaudeReviewPacket(root, member.reviewId, member.contextBytes, '.context.json');
     writeClaudeReviewPacket(root, member.reviewId, openingRecord(member.reviewId), OPEN_SUFFIX);
   }
@@ -2578,6 +2851,7 @@ const REVIEW_RUN_FIELDS = [
   'composition',
   'reviewers',
   'requirementSources',
+  'stopAnalysis',
 ];
 export function runClaudeNativeReview(options = {}, { root = process.cwd() } = {}) {
   root = realpathSync(root);

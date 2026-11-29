@@ -2734,6 +2734,8 @@ const REVIEW_OPTIONS = {
   '--reviewers': 'reviewers',
   // Repeated: each a repository-relative requirement source file of a native subject.
   '--requirement-source': 'requirementSources',
+  // From round 4: the quality stop table file the registration judges (review-stop-analysis/v1).
+  '--stop-analysis': 'stopAnalysis',
 };
 // review-run takes the review options and these: where its result files go, the declared risk
 // trigger and plan grade, a plan subject's staging inputs and the checkout board line's session.
@@ -2774,8 +2776,8 @@ async function helperCommand(action, args) {
     check(
       key && args[i + 1] && (key === 'requirementSources' || !Object.hasOwn(options, key)),
       run
-        ? 'expected review-run --subject ID [--requirement-source PATH]... | --parent-subject FILE --runner-evidence FILE --basis REF --reviewer-model ID --round N --out DIR [--previous-result FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID] [--risk-trigger ITEM] [--plan-grade P2|P3 --plan-drafts DIR --plan-view DIR --plan-baseline DIR] [--board-session NAME] [--board-checkout main|product-clone]'
-        : 'expected review --subject ID [--requirement-source PATH]... | --parent-subject FILE [--runner-evidence FILE --basis REF --reviewer-model ID --round N [--previous-result FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID]]',
+        ? 'expected review-run --subject ID [--requirement-source PATH]... | --parent-subject FILE --runner-evidence FILE --basis REF --reviewer-model ID --round N --out DIR [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID] [--risk-trigger ITEM] [--plan-grade P2|P3 --plan-drafts DIR --plan-view DIR --plan-baseline DIR] [--board-session NAME] [--board-checkout main|product-clone]'
+        : 'expected review --subject ID [--requirement-source PATH]... | --parent-subject FILE [--runner-evidence FILE --basis REF --reviewer-model ID --round N [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID]]',
     );
     const value = args[i + 1];
     options[key] = ['parentSubject', 'runnerEvidence'].includes(key)
@@ -2784,7 +2786,7 @@ async function helperCommand(action, args) {
         ? /^[1-9]\d*$/u.test(value)
           ? Number(value)
           : value
-        : key === 'previousResult'
+        : key === 'previousResult' || key === 'stopAnalysis'
           ? resolve(value)
           : key === 'criteria'
             ? value.split(',')

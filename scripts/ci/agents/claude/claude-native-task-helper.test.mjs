@@ -8897,8 +8897,26 @@ test('G15: the reviewer prompt, packet and read paths of round 4 are the same wi
   );
   const plain = stopReview(r, 4, history);
   const withFile = stopReview(r, 4, history, { stopAnalysis: table });
+  // Each review has its own id, and the helper files the prompt binds hold it, so their digests differ by it alone.
   const normal = (review, value) => value.replaceAll(reviewIdOf(review), '<reviewId>');
-  assert.equal(normal(plain, plain.reviewerPrompt), normal(withFile, withFile.reviewerPrompt));
+  const bound = (review) =>
+    normal(review, review.reviewerPrompt).replace(
+      /^(KNU_REVIEW_[A-Z_]+_FILE:\S+) sha256:[0-9a-f]{64}$/gmu,
+      '$1 sha256:<digest>',
+    );
+  assert.equal(bound(plain), bound(withFile));
+  for (const suffix of ['.json', '.template.json', '.runner.json', '.inputs.json'])
+    assert.equal(
+      normal(
+        plain,
+        readFileSync(join(r.root, PACKET_DIR, `${reviewIdOf(plain)}${suffix}`), 'utf8'),
+      ),
+      normal(
+        withFile,
+        readFileSync(join(r.root, PACKET_DIR, `${reviewIdOf(withFile)}${suffix}`), 'utf8'),
+      ),
+      suffix,
+    );
   assert.equal(
     normal(plain, JSON.stringify(plain.packet)),
     normal(withFile, JSON.stringify(withFile.packet)),

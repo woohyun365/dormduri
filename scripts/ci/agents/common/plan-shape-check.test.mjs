@@ -174,7 +174,7 @@ test('W1·W2: contract 절 항목의 생략·재사용 낱말은 두 label이 �
     '### 3.1 P1 contract — 도구',
     '',
     '- **목표**',
-    '  1. 문서만 바뀐 회차는 앞 결과를 이어 쓴다.',
+    '  1. 문서만 바뀐 회차는 앞 결과를 이어 쓰기로 보낸다.',
     '  2. 같은 log를 재사용한다.',
     '- 확인: 생략하는 검사는 관측 닫힘(도구 목록)일 때만이다.',
     '- 확인: 앞 결과를 carry하고 수락 전 확인으로 다시 돈다.',
@@ -253,7 +253,10 @@ test('W3·W4·W5: contract 절 밖·fence 안은 경고가 없고 contract 절 �
 
 test('W6: skip-rule-check-missing만 있어도 CLI exit 0이고 같은 출력 꼴이다', () => {
   const root = scratch();
-  writeFileSync(resolve(root, 'p.md'), '# Plan\n## 3. P6 contract\n- 앞 결과를 이어 쓴다.\n');
+  writeFileSync(
+    resolve(root, 'p.md'),
+    '# Plan\n## 3. P6 contract\n- 앞 결과를 이어 쓰기로 둔다.\n',
+  );
   const ok = capture(['p.md'], root);
   assert.equal(ok.code, 0);
   assert.deepEqual(ok.out, ['p.md:3\tskip-rule-check-missing\t이어 쓰', 'files 1 warnings 1']);
