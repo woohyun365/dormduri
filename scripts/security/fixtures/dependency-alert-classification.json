@@ -193,8 +193,8 @@
       "parent": "@nestjs/platform-node",
       "classification": "shipped-reachable",
       "action": "runtime-remediation",
-      "mitigation": "@nestjs/platform-node 12.3.2 pins qs 6.16.0, so the scoped workspace override '@nestjs/platform-node>qs' resolves the patched 6.16.1 line. The adapter's urlencoded body parser calls only qs.parse; query strings use fast-querystring.",
-      "revisit": "Remove the override when a @nestjs/platform-node release depends on qs 6.16.1 or newer, and recheck form parsing whenever the HTTP adapter or parser configuration changes."
+      "mitigation": "@nestjs/platform-node 12.6.3 pins patched qs 6.17.1, so the patched version resolves without a repository selector. The adapter's urlencoded body parser calls only qs.parse; query strings use fast-querystring.",
+      "revisit": "Recheck when @nestjs/platform-node changes its qs pin, and recheck form parsing whenever the HTTP adapter or parser configuration changes."
     },
     {
       "name": "sharp",

@@ -89,8 +89,9 @@ route template은 [platform/observability README](../../../apps/api/src/platform
   하나가 만들고 다른 production 파일은 adapter·Express를 import하지 않는다. Trust proxy env 계약은 그대로 두고 hop 수는 per-hop
   함수로 바꿔 넘긴다. `maxParamLength`는 Node 기본 `maxHeaderSize`(16384)다. Route template은 Nest path metadata로 만들고, interceptor
   전에 끝나는 요청은 전역 guard가 기록한다. Helmet은 adapter security hook으로 걸어 router가 middleware 전에 거절하는 요청에도
-  보안 header를 둔다. `@nestjs/platform-node`가 고정한 `qs` 6.16.0은 범위 override `'@nestjs/platform-node>qs': 6.16.1`로 보안
-  하한을 지킨다
+  보안 header를 둔다. `qs`는 `@nestjs/platform-node`가 고정한 판(12.6.3의 6.17.1)을 workspace override 없이 쓰고, 보안 하한
+  6.16.1은 dependency alert inventory test의 lockfile 해석 하한이 지킨다. 전환 때 12.3.2가 고정한 6.16.0은 범위 override
+  `'@nestjs/platform-node>qs'`로 올렸고, `@nestjs/platform-node`가 6.17.1에 기대면서 그 override를 지웠다
 - 근거: 같은 harness에서 처리량 중앙값 +35.7 %, 요청당 CPU -27.7 %였고(판정 기준 +10 % 또는 -10 %) `express` 계열 package가
   lockfile에서 빠졌다. Unit·integration·e2e와 trust proxy 네 조합, 보안 header·CORS와 응답 동작 test가 NodeAdapter에서 green이다.
   바뀐 응답 동작(path 대소문자 구분, 오류 응답 charset, prototype key body 거절, `ETag`·304 없음, 잘못된 percent-encoding path
@@ -98,16 +99,19 @@ route template은 [platform/observability README](../../../apps/api/src/platform
   오류 응답 charset 차이는 `@nestjs/platform-node` 12.6의 `setHeader`가 Express처럼 charset을 붙이면서 없어졌고, 오류 envelope도
   성공 JSON 응답과 같은 `application/json; charset=utf-8`인 것을 Owner가 받아들였다. Owner 확인
   범위는 adapter 채택, `qs` override, 성숙 기간 면제다. 첫 정식 release가 2026-10-27이라 regression 보고가 적을 수 있다. 비가역이
-  아니고 PR revert로 되돌린다. Env 계약과 배포 설정은 바뀌지 않는다
+  아니고 PR revert로 되돌린다. Env 계약과 배포 설정은 바뀌지 않는다. `@nestjs/platform-node` 12.6 갱신과 `qs` override 제거는
+  HTTP adapter evidence의 재측정 조건에 닿았지만 다시 재지 않았다. Override 제거는 설치된 `qs`가 같은 판이고, 처리량·CPU는
+  API 첫 배포 뒤 metrics로 본다
 - 기각한 대안: Express 유지(측정 이득을 버린다), Fastify adapter([#468](https://github.com/woohyun365/dormduri/issues/468), NestJS
   공식 권장이 NodeAdapter로 옮겨 갔다), API를 처음 배포하는 단계에서 전환(첫 배포 image가 정해진 adapter로 build되게 그 전에
   바꾼다), `qs` 6.16.1 이상에 기대는 NestJS release를 기다림(Owner가 범위 override로 진행하기로 했다), `maxParamLength` 기본값
   100(긴 parameter가 공통 envelope 대신 414가 된다), Helmet을 Nest `app.useSecurityHeaders()`로 교체(같은 hook을 쓰지만 header
   생성 주체와 dependency를 바꾸는 별도 변경이라 header 값 동등성을 따로 확인해야 한다)
 - 재검토 조건: NestJS가 NodeAdapter나 Express adapter의 지원 상태를 바꿀 때(v13 기본 adapter 변경 포함), `@nestjs/platform-node`가
-  `qs` 6.16.1 이상에 기댈 때(override 제거), trust proxy·body parser·Socket.IO·exception filter에 걸린 NodeAdapter regression이 보고될 때,
-  API 배포 뒤 metrics로 본 처리량·CPU가 evidence와 크게 다를 때
-- 출처: #773, Owner 확인 2026-10-31(adapter 채택·`qs` override·성숙 기간 면제), #1047, Owner 확인 2026-11-29(오류 응답 charset)
+  고정한 `qs`가 보안 하한 6.16.1 아래로 갈 때(lockfile 해석 하한 test가 실패한다), trust proxy·body parser·Socket.IO·exception
+  filter에 걸린 NodeAdapter regression이 보고될 때, API 배포 뒤 metrics로 본 처리량·CPU가 evidence와 크게 다를 때
+- 출처: #773, Owner 확인 2026-10-31(adapter 채택·`qs` override·성숙 기간 면제), #1047, Owner 확인 2026-11-29(오류 응답 charset),
+  #1052, Owner 확인 2026-11-30(`qs` override 제거, 재측정 안 함)
 - pack 결정: 없음
 
 ## background-integration-performance

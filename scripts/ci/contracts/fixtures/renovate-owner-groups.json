@@ -87,7 +87,7 @@
       "@repo/shared",
       "@repo/tsconfig"
     ],
-    "overrideSelectors": ["@nestjs/platform-node>qs", "esbuild", "postcss"],
+    "overrideSelectors": ["esbuild", "postcss"],
     "lockfile": "pnpm-lock.yaml"
   },
   "groups": {

@@ -169,7 +169,6 @@ test('retained security overrides and resolved lock entries keep the known vulne
       workspace,
       lockfile,
       minimumWorkspaceOverrides: {
-        '@nestjs/platform-node>qs': '6.16.1',
         postcss: '8.5.28',
       },
       minimumLockResolutions: {
@@ -186,6 +185,8 @@ test('retained security overrides and resolved lock entries keep the known vulne
         mysql2: '3.24.3',
         next: '16.4.1',
         piscina: '4.9.4',
+        // @nestjs/platform-node pins qs itself with no workspace override; 6.16.1 carries the
+        // GHSA-6pq8-jhm2-2vcw fix.
         qs: '6.16.1',
         sharp: '0.35.5',
         'source-map-js': '1.2.2',
@@ -199,6 +200,7 @@ test('retained security overrides and resolved lock entries keep the known vulne
   for (const removedSelector of [
     "'@babel/core':",
     "'@nestjs/platform-express>multer':",
+    "'@nestjs/platform-node>qs':",
     "'@prisma/config>deepmerge-ts':",
     "'brace-expansion@<2.0.0':",
     "'brace-expansion@>=5.0.0 <6.0.0':",
@@ -281,7 +283,6 @@ test('residual no-fix and retained-override exceptions stay evidence-backed', ()
     'mysql2',
     'next',
     'postcss',
-    'qs',
     'sharp',
     'ws',
   ]) {
