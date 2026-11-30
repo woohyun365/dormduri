@@ -87,7 +87,7 @@
       "@repo/shared",
       "@repo/tsconfig"
     ],
-    "overrideSelectors": ["esbuild", "postcss"],
+    "overrideSelectors": ["@prisma/config>effect", "esbuild", "postcss"],
     "lockfile": "pnpm-lock.yaml"
   },
   "groups": {

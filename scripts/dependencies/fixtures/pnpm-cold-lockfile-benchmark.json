@@ -6,33 +6,33 @@
   "mutations": [
     {
       "file": "pnpm-workspace.yaml",
-      "from": "  '@types/node': 26.6.5",
-      "to": "  '@types/node': 26.6.4"
+      "from": "  '@types/node': 26.6.11",
+      "to": "  '@types/node': 26.6.10"
     },
     {
       "file": "pnpm-workspace.yaml",
-      "from": "  '@eslint/js': 9.39.5",
-      "to": "  '@eslint/js': 9.39.4"
+      "from": "  '@eslint/js': 10.0.1",
+      "to": "  '@eslint/js': 10.0.0"
     },
     {
       "file": "pnpm-workspace.yaml",
-      "from": "  '@typescript-eslint/eslint-plugin': 8.72.1",
-      "to": "  '@typescript-eslint/eslint-plugin': 8.72.0"
+      "from": "  '@typescript-eslint/eslint-plugin': 8.74.0",
+      "to": "  '@typescript-eslint/eslint-plugin': 8.73.0"
     },
     {
       "file": "pnpm-workspace.yaml",
-      "from": "  '@typescript-eslint/parser': 8.72.1",
-      "to": "  '@typescript-eslint/parser': 8.72.0"
+      "from": "  '@typescript-eslint/parser': 8.74.0",
+      "to": "  '@typescript-eslint/parser': 8.73.0"
     },
     {
       "file": "pnpm-workspace.yaml",
-      "from": "  eslint: 9.39.5",
-      "to": "  eslint: 9.39.4"
+      "from": "  eslint: 10.16.0",
+      "to": "  eslint: 10.15.0"
     },
     {
       "file": "pnpm-workspace.yaml",
-      "from": "  typescript-eslint: 8.72.1",
-      "to": "  typescript-eslint: 8.72.0"
+      "from": "  typescript-eslint: 8.74.0",
+      "to": "  typescript-eslint: 8.73.0"
     }
   ]
 }

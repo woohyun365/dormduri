@@ -169,6 +169,10 @@ test('retained security overrides and resolved lock entries keep the known vulne
       workspace,
       lockfile,
       minimumWorkspaceOverrides: {
+        // @prisma/config pins effect exactly; 3.22.1 carries the GHSA-7589-6fvf-x4pw fix.
+        '@prisma/config>effect': '3.22.1',
+        // 8.5.28 is the repository floor, not an advisory fix: the newest PostCSS advisory
+        // (GHSA-fxqj-rqcc-2cmp) is fixed in 8.5.23, the version Next pins.
         postcss: '8.5.28',
       },
       minimumLockResolutions: {
@@ -178,9 +182,10 @@ test('retained security overrides and resolved lock entries keep the known vulne
         '@humanfs/node': '0.16.8',
         '@vitest/mocker': '5.0.3',
         'baseline-browser-mapping': '2.11.18',
+        effect: '3.22.1',
         'engine.io': '6.6.10',
         'fast-uri': '3.1.9',
-        'js-yaml': '4.3.2',
+        // js-yaml has a conditional floor below: ESLint 10 dropped @eslint/eslintrc, its only parent.
         multer: '2.5.0',
         mysql2: '3.24.3',
         next: '16.4.1',
@@ -194,6 +199,16 @@ test('retained security overrides and resolved lock entries keep the known vulne
         ws: '8.21.3',
       },
     }),
+    [],
+  );
+
+  // ESLint 10 dropped @eslint/eslintrc, the only parent that resolved js-yaml, so the graph has no
+  // js-yaml line left. A parent that brings it back must still resolve the patched 4.3.2 or newer.
+  assert.deepEqual(
+    findMinimumVersionViolations({
+      lockfile,
+      minimumLockResolutions: { 'js-yaml': '4.3.2' },
+    }).filter((finding) => finding !== 'missing lock resolution: js-yaml'),
     [],
   );
 
@@ -239,6 +254,7 @@ test('retained security overrides and resolved lock entries keep the known vulne
     'brace-expansion@5.0.10',
     'brace-expansion@5.0.11',
     'deepmerge@4.3.1',
+    'effect@3.20.0',
     'fast-uri@3.1.2',
     'fast-uri@3.1.6',
     'flatted@3.3.3',
@@ -279,7 +295,10 @@ test('residual no-fix and retained-override exceptions stay evidence-backed', ()
   for (const packageName of [
     '@humanfs/node',
     'baseline-browser-mapping',
+    'effect',
+    'glob',
     'js-yaml',
+    'minimatch',
     'mysql2',
     'next',
     'postcss',
