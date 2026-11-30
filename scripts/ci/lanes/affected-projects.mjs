@@ -45,6 +45,9 @@ export function lanesForProjects(projects) {
 
 // One Nx run per call: no daemon, no Nx Cloud, no terminal UI.
 export const NX_ENV = Object.freeze({ NX_DAEMON: 'false', NX_NO_CLOUD: 'true', NX_TUI: 'false' });
+// A run that hangs is killed and throws like a failed run, so the caller keeps every lane before the classify job's own
+// limit (ci.yml timeout-minutes) ends the job without outputs.
+export const NX_TIMEOUT_MS = 120_000;
 
 function runNx(cwd, args, run) {
   return run(join(cwd, 'node_modules', '.bin', 'nx'), args, {
@@ -52,6 +55,7 @@ function runNx(cwd, args, run) {
     encoding: 'utf8',
     env: { ...process.env, ...NX_ENV },
     stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: NX_TIMEOUT_MS,
   });
 }
 

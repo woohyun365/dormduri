@@ -34,6 +34,7 @@ test('summarizes GitHub run wall, raw compute, billed rounding, queue, cache, te
   });
   assert.deepEqual(evidence.change, {
     affectedProjects: ['e2e', 'web'],
+    affectedResult: 'nx',
     changedPaths: ['apps/web/src/example.tsx'],
     classification: {
       agentWorkflow: false,
@@ -238,16 +239,29 @@ test('counts the agent workflow gate as the agent lane an agent-only change sele
   assert.equal(evidence.change.surface, 'docs-config-tooling-only');
 });
 
-test('reads the classify job Nx result from the run log and keeps every lane without it', () => {
-  for (const log of ['Cache not found for input keys:\n', 'nx affected projects: failed\n']) {
-    const evidence = buildRunEvidence({
-      ...fixture,
-      changedPaths: ['docs/product/intent.md'],
-      log,
-    });
-    assert.equal(evidence.change.affectedProjects, null);
-    assert.ok(Object.values(evidence.change.classification).every(Boolean), log);
-  }
+test('reads the classify job Nx result from the run log: a failed run keeps every lane, an older run has none', () => {
+  const failed = buildRunEvidence({
+    ...fixture,
+    changedPaths: ['docs/product/intent.md'],
+    log: 'nx affected projects: failed\n',
+  });
+  assert.equal(failed.change.affectedProjects, null);
+  assert.equal(failed.change.affectedResult, 'failed');
+  assert.ok(Object.values(failed.change.classification).every(Boolean));
+  assert.equal(failed.change.expectedSurface, 'full');
+  // A run from before Nx selected the product lanes has no line: its expected lanes stay unknown and the cohort
+  // surface comes from the jobs it ran.
+  const older = buildRunEvidence({
+    ...fixture,
+    changedPaths: ['apps/web/src/example.tsx'],
+    log: 'Cache not found for input keys:\n',
+  });
+  assert.equal(older.change.affectedProjects, null);
+  assert.equal(older.change.affectedResult, 'not-in-log');
+  assert.equal(older.change.classification, null);
+  assert.equal(older.change.expectedSurface, null);
+  assert.equal(older.change.selectionMatchesObservedJobs, null);
+  assert.equal(older.change.surface, older.change.observedSurface);
   const lockfile = buildRunEvidence({
     ...fixture,
     changedPaths: ['pnpm-lock.yaml'],

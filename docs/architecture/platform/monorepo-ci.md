@@ -86,7 +86,7 @@ CI summary         # 선택된 모든 lane과 pull request의 lifecycle-gate 결
   infra lane을 실행한다. API test 파일을 바꾸면 그
   읽기를 목록과 대조하는 repo-policy lane도 실행한다. 경로별 규칙은
   [CI surface ownership](../../development/ci/ci-surface-ownership.md)이 소유한다.
-- 비교 기준 계산 실패, Nx affected 실패와 lane이 없는 project, 알 수 없는 경로는 모든 검증 lane으로 fail-open한다.
+- 비교 기준 계산 실패, Nx affected 실패와 lane·library 목록 밖 project, 알 수 없는 경로는 모든 검증 lane으로 fail-open한다.
 - `Lifecycle gate`는 `pull_request` event 조건으로만 실행되고 `CI summary`도 같은 조건으로 선택 여부를 정한다. Job은 실행 시점의
   PR 본문을 REST API로 읽고(`pull-requests: read`는 이 job에만), event의 base·head merge-base부터 head까지의 diff에 정책 우선
   검사와 영역 기준 존재 검사, 경고만 내는 리뷰 snapshot 검사를 적용한다. 본문 API·경로 표 JSON·merge-base 오류와, 제품 경로를

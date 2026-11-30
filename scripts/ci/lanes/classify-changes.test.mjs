@@ -612,6 +612,15 @@ test('surface ownership document rows match the CI lanes for every representativ
           `${row.family}: Nx must decide the product lanes of ${path}`,
         );
     }
+    // A tracked file the family cell names selects the row's lanes too. A row that says its agent test input files also
+    // select agentWorkflow leaves that lane out of the comparison.
+    const agentInputNote = row.family.includes('`agentWorkflow`도 켬');
+    for (const path of codeSpans(row.family).filter((span) => tracked.has(span))) {
+      const actual = ciLanes([path]);
+      const expected = expectedLanes(row.lanes);
+      if (agentInputNote) actual.agentWorkflow = expected.agentWorkflow;
+      assert.deepEqual(actual, expected, `${row.family}: ${path} (named in the family cell)`);
+    }
   }
   const fanOutFamilies = rows
     .filter((row) => row.status !== '분류됨')

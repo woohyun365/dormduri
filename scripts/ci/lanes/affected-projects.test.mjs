@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -9,6 +10,7 @@ import {
   lanesForProjects,
   loadProjectGraph,
   NX_ENV,
+  NX_TIMEOUT_MS,
   parseAffectedLogLine,
   PROJECT_LANES,
   projectsDependingOn,
@@ -47,7 +49,7 @@ test('projects map to their lanes and libraries map to none', () => {
 test('Nx affected runs once per call between two commits, or a base and the working tree', () => {
   const calls = [];
   const run = (command, args, options) => {
-    calls.push({ command, args, cwd: options.cwd, env: options.env });
+    calls.push({ command, args, cwd: options.cwd, env: options.env, timeout: options.timeout });
     return '["web","e2e"]\n';
   };
   assert.deepEqual(affectedProjects({ base: 'b', head: 'h', cwd: '/repo', run }), ['e2e', 'web']);
@@ -63,6 +65,14 @@ test('Nx affected runs once per call between two commits, or a base and the work
   ]);
   assert.deepEqual(calls[1].args, ['show', 'projects', '--affected', '--base=b', '--json']);
   for (const [key, value] of Object.entries(NX_ENV)) assert.equal(calls[0].env[key], value);
+  // A hung run is killed and throws (fail-open) well before the classify job's own limit ends the job without outputs.
+  assert.equal(calls[0].timeout, NX_TIMEOUT_MS);
+  const classifyMinutes = Number(
+    readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8').match(
+      /\n {2}classify:\n(?: {4}.*\n)*? {4}timeout-minutes: (\d+)\n/u,
+    )?.[1],
+  );
+  assert.ok(NX_TIMEOUT_MS <= (classifyMinutes * 60_000) / 2, `classify job ${classifyMinutes} min`);
   assert.throws(() => affectedProjects({ cwd: '/repo', run }), /needs a base commit/u);
   assert.throws(
     () => affectedProjects({ base: 'b', head: 'h', run: () => '{"web":true}' }),

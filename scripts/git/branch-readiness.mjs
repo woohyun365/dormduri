@@ -248,7 +248,9 @@ export function collectBranchEvidence({
   }
 
   // The lanes CI selects: the path rules plus the Nx affected projects between the merge base and the working tree
-  // (uncommitted and untracked files included). A failed Nx run keeps every lane, as CI does.
+  // (uncommitted and untracked files included). A failed Nx run keeps every lane, as CI does. Nx also sees the excluded
+  // doNotTouch paths: `--files`, which could leave them out, cannot be combined with the `--base` its lockfile comparison
+  // needs, so the lanes can only be more than the changed paths select, never fewer.
   const { classification, affectedProjects, affectedFailed } = classifyComparison({
     base: mergeBase,
     changedPaths,

@@ -398,10 +398,10 @@ test('the guard exclusion list is the non-agent .gitignore rules that can create
   );
 });
 
-// Root literal scan. Universe: tracked scripts and configuration outside the app packages, without tests (`.test.`,
-// `.spec.` and test directories), fixtures (their test guards them) and the manifests themselves. A literal is a root
-// name that is neither in a whole-line comment nor a property access (`value.artifacts`, `value?.artifacts`) or a
-// spread identifier (`...artifacts`); an escaped regex root is a literal.
+// Root literal scan. Universe: tracked scripts and configuration outside the app packages and the infra contract test
+// project (its specs lived under apps/api before they moved there), without tests, fixtures (their test guards them) and
+// the manifests themselves. A literal is a root name that is neither in a whole-line comment nor a property access
+// (`value.artifacts`, `value?.artifacts`) or a spread identifier (`...artifacts`); an escaped regex root is a literal.
 const ROOT_NAME = /\.(?:plans|omc|omx)\b|\.codex.{0,2}state|\.local-docs|\.artifacts/gu;
 const COMMENT_LINE = /^(?:\/\/|\/\*|\*|#)/u;
 
@@ -409,8 +409,8 @@ function scanUniverse(paths) {
   return paths.filter(
     (path) =>
       /\.(?:mjs|js|ts|cjs|sh|py|json|toml)$/u.test(path) &&
-      !/^(?:apps|packages)\//u.test(path) &&
-      !/\.test\.|\.spec\.|\/test\/|__tests__|\/fixtures\//u.test(path) &&
+      !/^(?:apps|packages|infra\/contract-tests)\//u.test(path) &&
+      !/\.test\.|\/test\/|__tests__|\/fixtures\//u.test(path) &&
       !MANIFEST_FILES.includes(path),
   );
 }
@@ -500,16 +500,19 @@ test('the root literal scan reports new literals and renamed roots and skips fix
   assert.deepEqual(rootLiteralViolations(layout, [['scripts/git/probe.mjs', probe]]).unlisted, [
     'scripts/git/probe.mjs: const z = /^\\.omx\\/context/u;',
   ]);
-  // Fixtures, tests, app packages and the manifests stay outside the universe.
+  // Fixtures, tests, app packages, the infra contract test project and the manifests stay outside the universe; a
+  // top-level cross-app e2e spec stays inside.
   assert.deepEqual(
     scanUniverse([
       'scripts/ci/agents/common/fixtures/workflow-document-owners.json',
       'scripts/git/workspace-layout-check.test.mjs',
       'apps/api/test/stress/docker/run-dockerized-smoke.mjs',
+      'infra/contract-tests/operations/platform/deployment-infra.spec.ts',
       ...MANIFEST_FILES,
+      'e2e/legal.spec.ts',
       'scripts/git/workspace-layout-check.mjs',
     ]),
-    ['scripts/git/workspace-layout-check.mjs'],
+    ['e2e/legal.spec.ts', 'scripts/git/workspace-layout-check.mjs'],
   );
 });
 
