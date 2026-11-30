@@ -507,6 +507,12 @@ test('lets only Docker Hub digest updates pass the stability check without a rel
       (config) => (config.customManagers[0].registryUrlTemplate = 'https://mirror.gcr.io'),
       /docker lookups must stay on Docker Hub/u,
     ],
+    // Renovate matches matchDatasources as case-insensitive globs, regexes and negations, each of which reaches docker.
+    ...[['!npm'], ['/^dock/'], ['dock*'], ['Docker']].map((matchDatasources) => [
+      (config) =>
+        config.packageRules.push({ matchDatasources, registryUrls: ['https://mirror.gcr.io'] }),
+      /docker lookups must stay on Docker Hub/u,
+    ]),
   ]) {
     const config = structuredClone(renovateConfig);
     mutate(config);
@@ -519,6 +525,11 @@ test('lets only Docker Hub digest updates pass the stability check without a rel
       config.packageRules.push({
         matchDatasources: ['npm'],
         registryUrls: ['https://registry.npmjs.org'],
+      }),
+    (config) =>
+      config.packageRules.push({
+        matchDatasources: ['github-tags', 'node-version'],
+        registryUrls: ['https://example.invalid'],
       }),
     (config) => (config.internalChecksFilter = 'strict'),
   ]) {

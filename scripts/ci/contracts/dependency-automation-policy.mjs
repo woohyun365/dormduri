@@ -329,9 +329,12 @@ function validateMinimumReleaseAgeBehaviour(config) {
     );
   }
   // A registryUrls value (or the custom manager's registryUrlTemplate) sends a bare image name to that registry, which
-  // publishes no release timestamps, so the Docker Hub image pattern would then skip the age check.
+  // publishes no release timestamps, so the Docker Hub image pattern would then skip the age check. Renovate matches
+  // matchDatasources as case-insensitive globs, regexes and negations, so only a list of plain lowercase datasource
+  // names without docker keeps a rule away from the docker datasource.
   const mayMatchDocker = (rule) =>
-    rule.matchDatasources === undefined || rule.matchDatasources.includes('docker');
+    !Array.isArray(rule.matchDatasources) ||
+    rule.matchDatasources.some((name) => name === 'docker' || !/^[a-z0-9-]+$/u.test(name));
   if (
     [...wideSettings, ...config.packageRules.filter(mayMatchDocker)].some(
       (settings) =>
