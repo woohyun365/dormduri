@@ -541,6 +541,8 @@ test('the cache-warm workflow saves each cache family only from dev pushes and p
   assert.match(trigger, /^ {2}workflow_dispatch:$/mu);
   assert.doesNotMatch(cacheWarm, /pull_request/u);
   assert.match(cacheWarm, /^concurrency:\n {2}group: .+\n {2}cancel-in-progress: false$/mu);
+  // The group carries the ref, so a manual run on another branch cannot replace a pending dev run.
+  assert.match(cacheWarm, /^ {2}group: cache-warm-\$\{\{ github\.ref \}\}$/mu);
   const jobs = workflowJobs(cacheWarm);
   assert.deepEqual(
     jobs.map(({ id }) => id),

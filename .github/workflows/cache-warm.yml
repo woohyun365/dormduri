@@ -29,10 +29,11 @@ on:
 permissions:
   contents: read
 
-# Runs never overlap. A newer queued run replaces the pending one, so a commit in between may not get its own run; the
-# run of the latest dev commit still saves and prunes.
+# Runs of one ref never overlap. A newer queued run replaces the pending one, so a commit in between may not get its own
+# run; the run of the latest dev commit still saves and prunes. The ref in the group keeps a manual run on another
+# branch, which skips both jobs, from replacing a pending dev run.
 concurrency:
-  group: cache-warm
+  group: cache-warm-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

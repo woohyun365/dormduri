@@ -139,10 +139,11 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   (GitHub dependency caching)라, PR run이 저장한 entry는 다른 PR이 쓰지 못하고 한도만 채운다. `main` push run과 `main`이
   base인 승격 PR은 복원할 entry가 없어 store 없이 설치한다.
 - `cache-warm.yml`은 cache key가 읽는 파일(key의 `hashFiles` 입력, test가 path filter와 대조)을 바꾼 `dev` push와 수동 실행에서
-  돌고, run은 겹치지 않는다(`concurrency`, `cancel-in-progress: false`). Family마다 정확한 key가 이미 있으면 저장하지 않는다
-  (key는 바꿀 수 없다: "You cannot change the contents of an existing cache. Instead, you can create a new cache with a new
-  key."). pnpm store는 정확한 key만 복원하고 없으면 빈 store에서 설치해 저장하므로 저장된 store에는 그 lockfile의 package만
-  있다. Next·Web TypeScript는 Web gate와 같은 명령·env·key로 build하고 저장한다.
+  돌고, 같은 ref의 run은 겹치지 않는다(ref를 넣은 `concurrency` group, `cancel-in-progress: false`. 다른 branch의 수동
+  실행이 기다리는 `dev` run을 대신하지 않는다). Family마다 정확한 key가 이미 있으면 저장하지 않는다(key는 바꿀 수 없다:
+  "You cannot change the contents of an existing cache. Instead, you can create a new cache with a new key."). pnpm
+  store는 정확한 key만 복원하고 없으면 빈 store에서 설치해 저장하므로 저장된 store에는 그 lockfile의 package만 있다.
+  Next·Web TypeScript는 Web gate와 같은 명령·env·key로 build하고 저장한다.
 - 저장 뒤 정리 job(`actions: write`는 이 job만)이 family마다 이번 run의 key만 남기고 `refs/heads/dev`의 앞 entry를 REST API로
   지운다. 한도 초과 때 GitHub가 마지막 접근 순으로 지우는 eviction("GitHub will save the new cache but will begin evicting
   caches until the total size is less than the repository limit.")에 맡기지 않는다. Run commit이 정리 직전 `dev` head가 아니면
