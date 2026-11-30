@@ -28,7 +28,7 @@ overrides:
   # and the Tailwind, Vite, Storybook, and Sentry ranges on a single PostCSS
   # instead of a Next-only duplicate; 8.5.28 is the repository floor, not an
   # advisory fix. Remove it when every build parent resolves 8.5.28+ without it.
-  postcss: 8.5.33
+  postcss: 8.5.34
   # @prisma/config 7.10.1 (the Prisma CLI config loader, shipped in the API,
   # backoffice API and migrate images) pins effect 3.20.0 exactly, below the
   # GHSA-7589-6fvf-x4pw fix. Its config schema never calls Schema.TemplateLiteral,
