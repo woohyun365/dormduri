@@ -28,7 +28,10 @@
 ## Routine Renovate flow
 
 1. Renovate가 non-major update(npm owner group, GitHub Actions, image)와 security update PR을 직접 연다. Patch·minor는 release
-   뒤 3일을 기다린다.
+   뒤 3일을 기다린다. Docker image digest update는 그 tag가 Docker Hub에 push된 뒤 3일을 기다린다. Dashboard에 lookup 경고
+   ("Some release(s) did not have a releaseTimestamp …")가 보이면 tag의 release timestamp를 받지 못한 run(Docker Hub tags API
+   실패 등)에서 digest update가 대기 없이 올라왔을 수 있다
+   ([자동 merge 경계](../../architecture/platform/dependency-automation.md#자동-merge-경계)).
 2. Security·patch·minor PR과 Docker image digest PR은 `CI summary`가 통과하고 `dev`에 최신이면 Renovate가 squash merge한다.
    `dev`가 움직이면 Renovate가 branch를 rebase하고 CI가 다시 돈다. 사람은 이 PR을 merge하지 않는다.
 3. Major와 pnpm 승인 줄은 [Dependency Dashboard #353](https://github.com/woohyun365/dormduri/issues/353)에서 한 후보만 체크해
