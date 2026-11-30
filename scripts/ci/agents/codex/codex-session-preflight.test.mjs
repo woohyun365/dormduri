@@ -755,3 +755,41 @@ test('omx missing from PATH adds no omx-unavailable limitation and its context i
     { limitations: [], reasons: ['context-missing'] },
   );
 });
+
+// Schema 2 keeps only these keys (sorted) in the fresh and resume JSON output.
+const SCHEMA_KEYS = {
+  output: [
+    'activePlans',
+    'canonicalVerification',
+    'mode',
+    'next',
+    'planDiscovery',
+    'readOnly',
+    'repository',
+    'resume',
+    'schemaVersion',
+    'sourcePriority',
+  ],
+  resume: ['diagnostics', 'plan', 'planBinding', 'warning'],
+  diagnostics: ['limitations', 'planStatus', 'taskId', 'taskIdSource'],
+};
+
+test('fresh and resume JSON report schemaVersion 2 with only the kept top-level, resume and diagnostics keys', (t) => {
+  const f = fixture(t);
+  f.put(canonicalPlan, canonicalBody());
+  const fresh = f.summary(['--fresh', '--json']);
+  const resumed = f.summary(resumePlan(canonicalPlan));
+  for (const s of [fresh, resumed])
+    assert.deepEqual(
+      { schemaVersion: s.schemaVersion, keys: Object.keys(shape(s)) },
+      { schemaVersion: 2, keys: SCHEMA_KEYS.output },
+    );
+  assert.equal(fresh.resume, null);
+  assert.deepEqual(
+    {
+      resume: Object.keys(shape(resumed.resume)),
+      diagnostics: Object.keys(shape(resumed.resume.diagnostics)),
+    },
+    { resume: SCHEMA_KEYS.resume, diagnostics: SCHEMA_KEYS.diagnostics },
+  );
+});

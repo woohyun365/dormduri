@@ -311,3 +311,48 @@ test('getting-started starts Codex with the native codex commands', () => {
     `codex --sandbox workspace-write --ask-for-approval on-request -c 'approvals_reviewer="user"'`,
   ]);
 });
+
+const ROUTING = '## Workflow 단계와 native owner';
+// The workflow stages in order; the Claude entry table uses the same list.
+const STAGES = [
+  '진입',
+  'plan: 명확화',
+  'plan: 계획',
+  'delegate: 분석·공식 근거',
+  'delegate: 구현',
+  'review',
+  'settle·merge·evidence',
+  '재개·multi-goal',
+  'E2E·회귀',
+  'cleanup',
+  'local memory',
+  'design',
+];
+
+test('the routing section maps each workflow stage, in order, to a linked native owner', () => {
+  const routing = section(read(ENTRY), ROUTING);
+  assert.ok(routing, `entry needs a ${ROUTING} section`);
+  const cells = (row) =>
+    row
+      .trim()
+      .replace(/^\||\|$/gu, '')
+      .split('|')
+      .map((cell) => cell.trim());
+  const rows = routing
+    .split('\n')
+    .filter((line) => line.trimStart().startsWith('|'))
+    .map(cells);
+  assert.ok(rows.length >= 2, 'routing table');
+  for (const row of rows) assert.equal(row.length, 2, `two columns: ${row.join(' | ')}`);
+  assert.ok(
+    rows[1].every((cell) => /^:?-+:?$/u.test(cell)),
+    'routing table separator',
+  );
+  const body = rows.slice(2);
+  assert.deepEqual(
+    body.map(([stage]) => stage),
+    STAGES,
+  );
+  for (const [stage, owner] of body)
+    assert.match(owner, /\[[^\]]+\]\([^)\s]+\)/u, `${stage}: owner link`);
+});
