@@ -29,5 +29,6 @@ pnpm --dir infra/contract-tests test
 
 - 새 spec이 저장소 파일을 새로 읽으면 같은 PR에서 분류기의 `INFRA_CONTRACT_REPOSITORY_INPUTS`를 갱신한다. 분류기 test가 spec의
   경로 literal에서 읽기를 계산해 목록과 양쪽으로 대조한다.
-- 이 project는 다른 project에 의존하지 않고 어떤 project도 이 project에 의존하지 않는다. 최상위 `e2e/`에 의존하는 project가
-  없는지도 이 gate가 graph로 검사한다(`scripts/ci/lanes/project-graph-boundary.mjs`).
+- 이 project가 의존하는 project는 lint 설정 package `@repo/eslint-config`뿐이고(`package.json` devDependency), 어떤 project도
+  이 project에 의존하지 않는다. 그래서 `packages/eslint-config/**`를 바꾸면 Nx가 이 project도 affected로 고른다(infra lane).
+  최상위 `e2e/`에 의존하는 project가 없는지도 이 gate가 graph로 검사한다(`scripts/ci/lanes/project-graph-boundary.mjs`).
