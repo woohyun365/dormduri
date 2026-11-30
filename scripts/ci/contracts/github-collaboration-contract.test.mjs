@@ -89,7 +89,7 @@ test('developer documentation separates local feedback, CI, and remote settings'
     '[skip ci]',
     'failed job',
     'Pre-PR CI lane preflight',
-    'classifyChanges',
+    'classifyComparison',
     'git diff --name-only',
     'repoPolicy',
     'environment gap',
@@ -551,7 +551,7 @@ test('branch readiness stays advisory, semantic, and discoverable before pre-PR 
     assert.match(readiness, new RegExp(contract, 'iu'));
   }
 
-  assert.match(readiness, /classifyChanges\(\)/u);
+  assert.match(readiness, /classifyComparison\(\)/u);
   assert.match(readiness, /advisory/u);
   assert.doesNotMatch(readiness, /\.omx\/plans|Phase\s+\d/iu);
 });

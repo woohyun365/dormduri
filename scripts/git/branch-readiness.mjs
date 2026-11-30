@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { classifyChanges } from '../ci/lanes/classify-changes.mjs';
+import { classifyComparison } from '../ci/lanes/classify-changes.mjs';
 
 const RECOMMENDATIONS = new Set(['cohesive', 'scope-audit-required', 'stop-and-split']);
 const DISPOSITIONS = [
@@ -192,7 +192,12 @@ function classifyNoise(paths) {
   };
 }
 
-export function collectBranchEvidence({ base, declaration = {}, cwd = process.cwd() }) {
+export function collectBranchEvidence({
+  base,
+  declaration = {},
+  cwd = process.cwd(),
+  affected = undefined,
+}) {
   if (!base) {
     throw new Error('`--base`가 필요합니다. 예: `--base origin/dev`');
   }
@@ -242,7 +247,14 @@ export function collectBranchEvidence({ base, declaration = {}, cwd = process.cw
     }
   }
 
-  const classification = classifyChanges(changedPaths);
+  // The lanes CI selects: the path rules plus the Nx affected projects between the merge base and the working tree
+  // (uncommitted and untracked files included). A failed Nx run keeps every lane, as CI does.
+  const { classification, affectedProjects, affectedFailed } = classifyComparison({
+    base: mergeBase,
+    changedPaths,
+    cwd,
+    ...(affected ? { affected } : {}),
+  });
   const selectedLanes = Object.entries(classification)
     .filter(([, selected]) => selected)
     .map(([lane]) => lane);
@@ -266,6 +278,8 @@ export function collectBranchEvidence({ base, declaration = {}, cwd = process.cw
     stats: summarizeStats(records, changedPaths),
     noise: classifyNoise(changedPaths),
     classification,
+    affectedProjects,
+    affectedFailed,
     selectedLanes,
   };
 }

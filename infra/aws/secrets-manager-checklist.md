@@ -69,7 +69,7 @@ API 배포 document(`infra/deploy/user/api/ssm/deploy-api.sh`)가 rollout 전에
 2. `secret_bundle.py`(host의 `python3`, contract를 읽음)가 `/opt/dormduri/secrets/api/releases/<release>`에 key별 파일을 쓴다.
    파일 0400, 디렉터리 0500, 소유 10001:10001이다. 이름·mode·크기·symlink·빠진 key·여분 key를 검사하고, 그 판정은 Node 구현
    (`infra/deploy/scripts/*-api-secret-bundle.sh`, rehearsal·fixture 경로)과 같다
-   (`apps/api/test/operations/platform/secret-bundle-parity.spec.ts`).
+   (`infra/contract-tests/operations/platform/secret-bundle-parity.spec.ts`).
 3. 새 API container에 그 release를 read-only로 mount한다(`/run/secrets/dormduri-api`). Readiness와 host 안 smoke가 통과한 뒤에만
    `current` link를 그 release로 바꾼다.
 4. 남기는 release는 `current`와 그 직전 성공 release 둘이다(contract `minimumRetainedReleases`). Readiness까지 가지 못한 release는

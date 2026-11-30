@@ -23,11 +23,13 @@ jobs:
       api: ${{ steps.changes.outputs.api }}
       backoffice: ${{ steps.changes.outputs.backoffice }}
       shared: ${{ steps.changes.outputs.shared }}
+      e2e: ${{ steps.changes.outputs.e2e }}
       storybook: ${{ steps.changes.outputs.storybook }}
       infra: ${{ steps.changes.outputs.infra }}
       repo_policy: ${{ steps.changes.outputs.repoPolicy }}
       agent_workflow: ${{ steps.changes.outputs.agentWorkflow }}
       classification_failed: ${{ steps.changes.outputs.classification_failed }}
+      affected_failed: ${{ steps.changes.outputs.affected_failed }}
       formatting_scope: ${{ steps.changes.outputs.formatting_scope }}
       formatting_paths: ${{ steps.changes.outputs.formatting_paths_json }}
     steps:
@@ -37,10 +39,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # Nx reads the project graph from the root install: the graph of a root-only install equals a full install's. The
+      # classifier adds the lanes of the projects `nx show projects --affected` marks to its path-rule lanes.
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
         with:
-          node-version: '26'
+          install-filter: .
 
       - name: Classify changes
         id: changes
@@ -55,11 +59,15 @@ jobs:
           COMPARISON_HEAD: ${{ steps.changes.outputs.comparison_head }}
           COMPARISON_STRATEGY: ${{ steps.changes.outputs.comparison_strategy }}
           CLASSIFICATION_FAILED: ${{ steps.changes.outputs.classification_failed }}
+          AFFECTED_FAILED: ${{ steps.changes.outputs.affected_failed }}
+          AFFECTED_PROJECTS: ${{ steps.changes.outputs.affected_projects_json }}
           FORMATTING_SCOPE: ${{ steps.changes.outputs.formatting_scope }}
         run: |
           echo "### Change classification" >> "$GITHUB_STEP_SUMMARY"
           echo "- comparison: ${COMPARISON_BASE}..${COMPARISON_HEAD} (${COMPARISON_STRATEGY})" >> "$GITHUB_STEP_SUMMARY"
           echo "- fallback_to_all_lanes: ${CLASSIFICATION_FAILED}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- nx_affected_fallback_to_all_lanes: ${AFFECTED_FAILED}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- nx_affected_projects: \`${AFFECTED_PROJECTS}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- formatting_scope: ${FORMATTING_SCOPE}" >> "$GITHUB_STEP_SUMMARY"
           echo "- changed_path_count: ${CHANGED_PATH_COUNT}" >> "$GITHUB_STEP_SUMMARY"
           echo "- changed_paths_sample_truncated: ${CHANGED_PATHS_TRUNCATED}" >> "$GITHUB_STEP_SUMMARY"
@@ -111,6 +119,101 @@ jobs:
     needs: classify
     if: ${{ needs.classify.outputs.infra == 'true' }}
     uses: ./.github/workflows/infra-ci.yml
+
+  # The cross-app e2e workspace (e2e/README.md): its static checks and the browser run on one disposable schema, the user
+  # API and Web as dev servers and the backoffice API and Web as production builds (e2e/playwright.config.ts). The Nx
+  # project `e2e` depends on the four apps, so a change to any of them selects this job.
+  e2e:
+    name: Cross-app e2e
+    needs: classify
+    if: ${{ needs.classify.outputs.e2e == 'true' }}
+    runs-on: ubuntu-26.04
+    # Bounds the preparation as well; the browser run itself stops at the CI globalTimeout of the Playwright config.
+    timeout-minutes: 35
+    env:
+      DATABASE_URL: postgresql://dormduri_dev:dormduri_dev_password@localhost:5432/dormduri?schema=public
+      DIRECT_URL: postgresql://dormduri_dev:dormduri_dev_password@localhost:5432/dormduri?schema=public
+    services:
+      postgres:
+        image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        env:
+          POSTGRES_USER: dormduri_dev
+          POSTGRES_PASSWORD: dormduri_dev_password
+          POSTGRES_DB: dormduri
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dormduri_dev -d dormduri"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start CI timing
+        id: timing
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup workspace
+        id: setup
+        uses: ./.github/actions/setup-workspace
+        with:
+          install-timing-scope: CrossAppE2e
+
+      # The backoffice API build generates TypedSQL from the migrated schema.
+      - name: Prepare CI database schema
+        run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=schema -- pnpm --dir packages/database exec prisma migrate deploy --schema prisma/schema.prisma
+
+      - name: Prepare cross-app dependencies
+        run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=prepare -- pnpm backoffice-api:prepare
+
+      - name: Cross-app e2e static checks
+        run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=static -- sh -c 'pnpm e2e:lint:prepared && pnpm e2e:typecheck:prepared'
+
+      - name: Check project graph boundary
+        run: node scripts/ci/lanes/project-graph-boundary.mjs
+
+      - name: Backoffice API production build
+        run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=api-build -- pnpm backoffice-api:build:prepared
+
+      - name: Backoffice Web production build
+        run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=web-build -- pnpm backoffice-web:build:prepared
+
+      - name: Install Playwright Chromium
+        run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=browser-install -- pnpm --dir e2e exec playwright install --with-deps chromium
+
+      - name: Cross-app e2e browser run
+        run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=e2e -- pnpm e2e:test
+
+      - name: Upload Playwright report
+        if: ${{ failure() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cross-app-e2e-playwright-report
+          path: e2e/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload Playwright failure evidence
+        if: ${{ failure() && !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cross-app-e2e-playwright-test-results
+          path: e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Summarize cross-app e2e duration
+        if: ${{ always() && !cancelled() }}
+        env:
+          STARTED_AT: ${{ steps.timing.outputs.started_at }}
+        run: |
+          duration_seconds=$(($(date +%s) - STARTED_AT))
+          echo "- total_duration_seconds: ${duration_seconds}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- pnpm_store_cache_hit: ${{ steps.setup.outputs.pnpm-store-cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
 
   repo_policy:
     name: Repository policy gate
@@ -196,6 +299,7 @@ jobs:
       - api
       - backoffice
       - web
+      - e2e
       - infra
       - repo_policy
       - agent_workflow
@@ -215,6 +319,8 @@ jobs:
           BACKOFFICE_RESULT: ${{ needs.backoffice.result }}
           WEB_SELECTED: ${{ needs.classify.outputs.web }}
           WEB_RESULT: ${{ needs.web.result }}
+          E2E_SELECTED: ${{ needs.classify.outputs.e2e }}
+          E2E_RESULT: ${{ needs.e2e.result }}
           INFRA_SELECTED: ${{ needs.classify.outputs.infra }}
           INFRA_RESULT: ${{ needs.infra.result }}
           REPO_POLICY_SELECTED: ${{ needs.classify.outputs.repo_policy }}
@@ -253,6 +359,7 @@ jobs:
           require_selected_lane "api" "$API_SELECTED" "$API_RESULT"
           require_selected_lane "backoffice" "$BACKOFFICE_SELECTED" "$BACKOFFICE_RESULT"
           require_selected_lane "web" "$WEB_SELECTED" "$WEB_RESULT"
+          require_selected_lane "e2e" "$E2E_SELECTED" "$E2E_RESULT"
           require_selected_lane "infra" "$INFRA_SELECTED" "$INFRA_RESULT"
           require_selected_lane "repo-policy" "$REPO_POLICY_SELECTED" "$REPO_POLICY_RESULT"
           require_selected_lane "agent-workflow" "$AGENT_WORKFLOW_SELECTED" "$AGENT_WORKFLOW_RESULT"
@@ -267,6 +374,7 @@ jobs:
             echo "| api | ${API_SELECTED} | ${API_RESULT} |"
             echo "| backoffice | ${BACKOFFICE_SELECTED} | ${BACKOFFICE_RESULT} |"
             echo "| web | ${WEB_SELECTED} | ${WEB_RESULT} |"
+            echo "| e2e | ${E2E_SELECTED} | ${E2E_RESULT} |"
             echo "| infra | ${INFRA_SELECTED} | ${INFRA_RESULT} |"
             echo "| repo-policy | ${REPO_POLICY_SELECTED} | ${REPO_POLICY_RESULT} |"
             echo "| agent-workflow | ${AGENT_WORKFLOW_SELECTED} | ${AGENT_WORKFLOW_RESULT} |"

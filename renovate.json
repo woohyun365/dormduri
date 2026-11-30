@@ -219,6 +219,14 @@
       "groupSlug": "api-test-tooling"
     },
     {
+      "description": "Group the Nx core and any @nx plugin so the project graph and affected selection move in one update.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["nx", "@nx/*"],
+      "groupName": "nx",
+      "groupSlug": "nx"
+    },
+    {
       "description": "Group GitHub Actions minor/patch updates; every action stays pinned to a full commit SHA with its version comment.",
       "matchManagers": ["github-actions"],
       "matchDatasources": ["github-tags"],

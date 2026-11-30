@@ -385,7 +385,7 @@ test('the guard exclusion list is the non-agent .gitignore rules that can create
     missing: [],
     unclassified: [],
   });
-  assert.equal(layout.guardExclusions.length, 14);
+  assert.equal(layout.guardExclusions.length, 15);
   assert.ok(layout.guardExclusions.includes('next-env.d.ts'));
   // Controls: a new global rule must be classified, a dropped .gitignore rule leaves the list.
   assert.deepEqual(
@@ -398,10 +398,10 @@ test('the guard exclusion list is the non-agent .gitignore rules that can create
   );
 });
 
-// Root literal scan. Universe: tracked scripts and configuration outside the app packages, without tests,
-// fixtures (their test guards them) and the manifests themselves. A literal is a root name that is neither
-// in a whole-line comment nor a property access (`value.artifacts`, `value?.artifacts`) or a spread identifier
-// (`...artifacts`); an escaped regex root is a literal.
+// Root literal scan. Universe: tracked scripts and configuration outside the app packages, without tests (`.test.`,
+// `.spec.` and test directories), fixtures (their test guards them) and the manifests themselves. A literal is a root
+// name that is neither in a whole-line comment nor a property access (`value.artifacts`, `value?.artifacts`) or a
+// spread identifier (`...artifacts`); an escaped regex root is a literal.
 const ROOT_NAME = /\.(?:plans|omc|omx)\b|\.codex.{0,2}state|\.local-docs|\.artifacts/gu;
 const COMMENT_LINE = /^(?:\/\/|\/\*|\*|#)/u;
 
@@ -410,7 +410,7 @@ function scanUniverse(paths) {
     (path) =>
       /\.(?:mjs|js|ts|cjs|sh|py|json|toml)$/u.test(path) &&
       !/^(?:apps|packages)\//u.test(path) &&
-      !/\.test\.|\/test\/|__tests__|\/fixtures\//u.test(path) &&
+      !/\.test\.|\.spec\.|\/test\/|__tests__|\/fixtures\//u.test(path) &&
       !MANIFEST_FILES.includes(path),
   );
 }

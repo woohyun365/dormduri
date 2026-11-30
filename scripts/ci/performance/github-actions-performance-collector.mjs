@@ -8,7 +8,8 @@ import { pathToFileURL } from 'node:url';
 
 import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { buildDependencyFingerprint } from './dependency-fingerprint.mjs';
-import { classifyChanges } from '../lanes/classify-changes.mjs';
+import { parseAffectedLogLine } from '../lanes/affected-projects.mjs';
+import { classifyWithProjects } from '../lanes/classify-changes.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const ansiPattern = /\u001b\[[0-9;]*m/gu;
@@ -166,7 +167,10 @@ export function buildRunEvidence({
     };
   });
   const parsedLog = parseRunLog(log);
-  const classification = classifyChanges(changedPaths);
+  // The run's own Nx affected result (the classify job's log line) with the path rules. A run without that line (a failed
+  // Nx run, or one before Nx selected the product lanes) keeps every lane, as CI does.
+  const affectedProjects = parseAffectedLogLine(log) ?? null;
+  const classification = classifyWithProjects(changedPaths, affectedProjects);
   const observedSelectedLanes = unique(
     jobs
       .filter((job) => job.conclusion !== 'skipped')
@@ -234,6 +238,7 @@ export function buildRunEvidence({
     attempt: run.run_attempt,
     cache: cacheEvidence,
     change: {
+      affectedProjects,
       changedPaths,
       classification,
       expectedSurface: classifyPerformanceSurface(classification),

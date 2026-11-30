@@ -367,11 +367,12 @@ Backup/restore drillì€ `infra/runbooks/operations/database/backup-restore.md` ê
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  test/operations/platform/database-deploy.spec.ts \
   test/operations/database/role-grant-matrix.spec.ts \
   test/operations/database/column-classes.spec.ts \
-  test/operations/database/migration-baseline.spec.ts \
-  test/operations/database/db-script-tls.spec.ts
+  test/operations/database/migration-baseline.spec.ts
+pnpm --dir infra/contract-tests exec vitest run \
+  operations/platform/database-deploy.spec.ts \
+  operations/database/db-script-tls.spec.ts
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts \
   test/integration/platform/database-role-grants.integration.spec.ts
 sh -n infra/db/*.sh

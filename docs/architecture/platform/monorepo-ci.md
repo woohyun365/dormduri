@@ -2,7 +2,7 @@
 
 ## 책임
 
-돔두리의 pull request와 default `main` push 검증은 `.github/workflows/ci.yml`이 진입점이다. `dev`는 active ruleset이 PR-only integration과 green `CI summary`를 요구하므로 merge 직후 같은 graph를 다시 실행하지 않는다. Workflow는 변경 경로를 분류하고 필요한 reusable app workflow만 호출한다. Pull request에서는 분류와 무관하게 `Lifecycle gate`도 실행하고, 항상 존재하는 `CI summary` job에서 선택된 lane과 `Lifecycle gate`의 성공 여부를 fail-closed로 판정한다.
+돔두리의 pull request와 default `main` push 검증은 `.github/workflows/ci.yml`이 진입점이다. `dev`는 active ruleset이 PR-only integration과 green `CI summary`를 요구하므로 merge 직후 같은 graph를 다시 실행하지 않는다. Workflow는 변경 경로를 분류하고 Nx project graph의 affected project를 더해 필요한 reusable app workflow와 job만 호출한다. Pull request에서는 분류와 무관하게 `Lifecycle gate`도 실행하고, 항상 존재하는 `CI summary` job에서 선택된 lane과 `Lifecycle gate`의 성공 여부를 fail-closed로 판정한다.
 
 이 문서의 CI workflow는 production deploy 권한을 갖지 않는다(`PRS-R47`). CD는 서비스마다 별도 workflow다. Web 단계는
 `.github/workflows/web-cd.yml`, API 단계는 `.github/workflows/api-cd.yml`이 `main` push(그 서비스의 배포 입력 경로)와 `main`의
@@ -27,6 +27,13 @@ repository를 분리하지 않고, 변경 surface 분류·준비 작업 재사�
 - 반대로 root/shared/lockfile 변경은 여러 lane과 cache를 무효화하고, 무분별한 job 분리는 cache transfer·install·분 단위
   billing을 반복한다.
 
+Product lane 선택 단위는 Nx project다. `nx` core(framework plugin 없음, `nx.json`)가 package.json workspace와 source import로
+project graph를 만들고, classify job이 `nx show projects --affected`(project 단위, 의존 방향으로 퍼짐)로 바뀐 project와 그것에
+의존하는 project의 lane을 고른다. Lockfile은 `projectsAffectedByDependencyUpdates: "auto"`라 해석된 의존이 바뀐 project만
+고른다. Lane job과 그 명령은 project 단위 task 실행(`nx affected -t`)으로 바꾸지 않는다. 경로 규칙 분류기는 project가 아닌
+surface(infra·docs·agent workflow·repo policy·formatting)와 project 밖 파일의 교차만 남긴다. Nx 실패와 모르는 경로는 전체
+lane이다.
+
 ## Alternatives와 consequences
 
 - **Repository 분리:** 독립 release/data/ownership 경계가 생기기 전에는 contract publish와 호환성 관리 비용이 더 크므로
@@ -36,7 +43,7 @@ repository를 분리하지 않고, 변경 surface 분류·준비 작업 재사�
 - **먼저 job을 많이 분할:** wall time은 줄어도 raw compute, cache transfer와 job별 올림 비용이 증가할 수 있어 기본값으로
   사용하지 않는다. 한 job 안의 준비 재사용과 환경 분리를 먼저 측정한다.
 - **Turborepo/remote cache 즉시 도입:** native workflow 개선 이후에도 대표 narrow PR에서 충분한 hit와 추가 절감이 확인될
-  때만 재검토한다.
+  때만 재검토한다. Nx도 remote cache(Nx Cloud) 없이 project graph와 affected 선택에만 쓴다.
 
 결과적으로 monorepo의 atomic change 장점은 유지되지만, root/shared 변경의 넓은 fan-out은 의도된 비용으로 남는다. 성능
 최적화는 wall time만이 아니라 raw compute, job-rounded minutes, transfer/storage와 실패·retry waste를 함께 통과해야 한다.
@@ -44,7 +51,7 @@ repository를 분리하지 않고, 변경 surface 분류·준비 작업 재사�
 ## Job graph
 
 ```text
-classify
+classify           # root 설치 뒤 경로 규칙 + nx show projects --affected
   ├─ shared        # packages/shared 또는 root/shared contract 변경
   ├─ api
   │   ├─ core      # static, runtime contract, unit, E2E, stress, build, compose
@@ -54,28 +61,32 @@ classify
   ├─ web
   │   ├─ core      # static, build, optional Storybook, browser smoke
   │   └─ unit      # Node/jsdom Vitest projects
-  ├─ infra         # infra와 observability 변경
+  ├─ e2e           # Cross-app e2e: 최상위 e2e/ 정적 검사, PostgreSQL과 app 넷의 browser 실행, project graph 방향 검사
+  ├─ infra         # infra와 observability 변경, infra 계약 project(infra/contract-tests)
   ├─ repo-policy   # CI/workflow/root policy, tree 전체 guard와 repository formatting
   └─ agent-workflow # agent workflow test(package install 없음)
 lifecycle-gate     # 모든 pull request(분류와 무관): PR 본문 Lifecycle 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사
 CI summary         # 선택된 모든 lane과 pull request의 lifecycle-gate 결과를 하나의 required check로 판정
 ```
 
-- Web-only 변경은 API/PostgreSQL lane을 실행하지 않는다.
-- API-only 변경은 Web/Playwright lane을 실행하지 않는다.
-- 백오피스 API-only 변경은 backoffice lane만 실행한다. 두 API가 함께 쓰는 `packages/database`·`packages/shared` 변경은 API와
-  backoffice lane을 함께 실행한다.
-- Shared/root toolchain 변경은 Shared, API, Web을 함께 검증한다.
+- Web-only 변경은 API lane을 실행하지 않는다. 최상위 `e2e` project가 app 넷에 의존하므로 app 변경은 Cross-app e2e job도
+  실행한다.
+- API-only 변경은 Web lane을 실행하지 않는다(Cross-app e2e job은 실행).
+- 백오피스 API-only 변경은 backoffice lane과 Cross-app e2e job만 실행한다. 두 API가 함께 쓰는 `packages/database`·
+  `packages/shared` 변경은 Nx graph의 의존 project인 API와 backoffice lane을 함께 실행한다.
+- Shared와 root manifest·workspace·Nx 설정 변경은 Shared, API, Web을 함께 검증한다. Lockfile만 바꾼 변경은 Nx가 해석한 의존이
+  바뀐 project의 lane만 실행한다(경로 규칙은 infra·repo-policy·agent-workflow·Storybook 입력을 그대로 켠다).
 - Storybook-owned 변경은 Web lane 안에서만 Storybook static build를 추가한다.
 - Docs-only 변경은 product lane을 실행하지 않는다. 다만 API test가 읽는 문서(분류기의 `API_TEST_REPOSITORY_INPUTS`)를 바꾸면
-  API lane도 실행한다.
+  API lane도, infra 계약이 읽는 문서(`INFRA_CONTRACT_REPOSITORY_INPUTS`)를 바꾸면 infra lane도 실행한다.
 - Agent workflow(host 설정, agent script·test·문서), repository 지원 script·설정, tracked local record 변경도 repo-policy lane과
   agent-workflow lane만 실행한다. Agent workflow test가 읽는 product 파일을 바꾸면 그 product lane과 함께 agent-workflow lane도
   실행한다. 다만 lane job이 실행·import하거나 lane package 파일이 import·참조하는 저장소 script는 그 lane도 실행하고, API test가
-  읽는 파일(`.github/**`·`infra/deploy/**`·`infra/observability/**` 전체 포함)은 API lane도 실행한다. API test 파일을 바꾸면 그
+  읽는 파일(`infra/deploy/**`·`infra/observability/**` 전체 포함)은 API lane을, infra 계약이 읽는 파일(`.github/**` 전체 포함)은
+  infra lane을 실행한다. API test 파일을 바꾸면 그
   읽기를 목록과 대조하는 repo-policy lane도 실행한다. 경로별 규칙은
   [CI surface ownership](../../development/ci/ci-surface-ownership.md)이 소유한다.
-- 비교 기준 계산 실패 또는 알 수 없는 경로는 모든 검증 lane으로 fail-open한다.
+- 비교 기준 계산 실패, Nx affected 실패와 lane이 없는 project, 알 수 없는 경로는 모든 검증 lane으로 fail-open한다.
 - `Lifecycle gate`는 `pull_request` event 조건으로만 실행되고 `CI summary`도 같은 조건으로 선택 여부를 정한다. Job은 실행 시점의
   PR 본문을 REST API로 읽고(`pull-requests: read`는 이 job에만), event의 base·head merge-base부터 head까지의 diff에 정책 우선
   검사와 영역 기준 존재 검사, 경고만 내는 리뷰 snapshot 검사를 적용한다. 본문 API·경로 표 JSON·merge-base 오류와, 제품 경로를
@@ -89,7 +100,10 @@ CI summary         # 선택된 모든 lane과 pull request의 lifecycle-gate 결
 [CI surface ownership](../../development/ci/ci-surface-ownership.md)이 소유한다. 분류 개선의 문제·측정·결정 기록은
 [CI change classification evidence](../../evidence/ci/ci-change-classification-evidence.md)에 둔다.
 
-분류 source of truth는 `scripts/ci/lanes/classify-changes.mjs`이며 path matrix는 `scripts/ci/lanes/fixtures/`와 Node built-in tests가 고정한다.
+분류 source of truth는 경로 규칙 `scripts/ci/lanes/classify-changes.mjs`와 project lane `scripts/ci/lanes/affected-projects.mjs`·
+`nx.json`이며 path matrix는 `scripts/ci/lanes/fixtures/`와 Node built-in tests가 이 tree의 project graph로 고정한다. 어떤
+project도 최상위 `e2e`에 의존하지 않는다는 방향은 `scripts/ci/lanes/project-graph-boundary.mjs`가 Cross-app e2e job과
+Infrastructure static gate에서 graph로 검사한다.
 
 ## Public command와 prepared command
 
@@ -106,7 +120,8 @@ Public command는 fresh checkout에서 단독 실행할 수 있도록 Shared bui
 | API build          | `pnpm api:build`                      | `pnpm api:build:prepared`                |
 | Web 준비           | public command가 자동 수행            | `pnpm web:prepare`                       |
 | Web static         | `pnpm web:lint`, `pnpm web:typecheck` | 각 prepared command                      |
-| e2e static         | `pnpm e2e:lint`, `pnpm e2e:typecheck` | 각 prepared command                      |
+| e2e static         | `pnpm e2e:lint`, `pnpm e2e:typecheck` | 각 prepared command(Cross-app e2e job)   |
+| Cross-app e2e      | `pnpm e2e:test`                       | `pnpm e2e:test`(Cross-app e2e job)       |
 | Web unit           | `pnpm web:test`                       | `pnpm web:test:prepared`                 |
 | Web build          | `pnpm web:build`                      | `pnpm web:build:prepared`                |
 | Web browser smoke  | `pnpm web:e2e`                        | `pnpm web:e2e:prepared`                  |
@@ -184,6 +199,7 @@ Next 16은 Turbopack을 기본 bundler로 사용하고 repository에 Babel fallb
 flag를 별도로 강제하지 않고 current Next default/config compatibility를 lockfile upgrade 때 재검증한다.
 
 Classify, Lifecycle gate, CI summary는 product compile을 수행하지 않으므로 official `ubuntu-slim` 1-core x64 runner를 사용한다.
+Classify는 Nx graph에 필요한 root만 설치한다(root만 설치한 graph가 전체 설치 graph와 같음).
 Repository policy는 slim에서 docs/config feedback budget을 넘겨 standard x64 runner로 복구했다. Shared/API/Web/Infra도
 standard x64에 남는다. Product arm64는 Prisma, SWC, Argon2, Playwright, Docker와 cache architecture parity를 증명하기
 전에는 사용하지 않는다. Larger runner는 personal repository의 current owner surface가 아니며 cost-neutral evidence도 없어
@@ -278,6 +294,17 @@ Web unit summary 단계:
 - install
 - prepare
 - unit
+
+Cross-app e2e summary 단계:
+
+- install
+- public schema migration
+- prepare
+- static
+- api-build
+- web-build
+- browser install
+- e2e
 
 ## Historical baseline과 performance budget
 

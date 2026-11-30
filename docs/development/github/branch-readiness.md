@@ -12,7 +12,7 @@ mechanical change를 무조건 거절하는 문제를 함께 피하는 것입니
    - 확인된 base, merge-base, HEAD
    - changed path와 meaningful added/deleted lines
    - lockfile, generated path, deletion context
-   - GitHub Actions와 같은 `classifyChanges()`가 선택한 CI lane
+   - GitHub Actions와 같은 `classifyComparison()`(분류기 경로 규칙과 merge-base부터 working tree까지의 Nx affected)이 선택한 CI lane
 2. **Declared semantic disposition**
    - prospective outcome, acceptance, non-scope
    - Issue와 장기 plan 연결
@@ -125,12 +125,12 @@ CODEOWNERS와 non-author approval을 검토합니다.
 
 ## Evidence map
 
-| 질문                                                | Tracked evidence                                                                                     |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 왜 fresh branch를 사용하는가                        | [`branch-and-pr-strategy.md`](./branch-and-pr-strategy.md)의 implementation preflight                |
-| 왜 작은 PR을 선호하면서 숫자 제한은 두지 않는가     | 이 문서의 evidence/disposition과 숫자 비-gate 원칙                                                   |
-| scope drift는 어떻게 다루는가                       | [`branch-and-pr-strategy.md`](./branch-and-pr-strategy.md)의 four dispositions                       |
-| blocker와 follow-up은 어디에 남기는가               | [`issues-and-work-tracking.md`](./issues-and-work-tracking.md)                                       |
-| agent 병렬 작업이 branch를 오염시키지 않는가        | branch strategy와 [`orchestration.md`](../agent-workflows/orchestration.md)의 single-writer boundary |
-| 어떤 CI를 실행할지 어떻게 정하는가                  | `scripts/ci/lanes/classify-changes.mjs`와 pre-PR CI lane preflight                                   |
-| guardrail이 size gate로 변하지 않는 근거는 무엇인가 | `scripts/git/branch-readiness.test.mjs`의 semantic·mechanical negative fixtures                      |
+| 질문                                                | Tracked evidence                                                                                                                    |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 왜 fresh branch를 사용하는가                        | [`branch-and-pr-strategy.md`](./branch-and-pr-strategy.md)의 implementation preflight                                               |
+| 왜 작은 PR을 선호하면서 숫자 제한은 두지 않는가     | 이 문서의 evidence/disposition과 숫자 비-gate 원칙                                                                                  |
+| scope drift는 어떻게 다루는가                       | [`branch-and-pr-strategy.md`](./branch-and-pr-strategy.md)의 four dispositions                                                      |
+| blocker와 follow-up은 어디에 남기는가               | [`issues-and-work-tracking.md`](./issues-and-work-tracking.md)                                                                      |
+| agent 병렬 작업이 branch를 오염시키지 않는가        | branch strategy와 [`orchestration.md`](../agent-workflows/orchestration.md)의 single-writer boundary                                |
+| 어떤 CI를 실행할지 어떻게 정하는가                  | `scripts/ci/lanes/classify-changes.mjs`(경로 규칙)·`scripts/ci/lanes/affected-projects.mjs`(Nx affected)와 pre-PR CI lane preflight |
+| guardrail이 size gate로 변하지 않는 근거는 무엇인가 | `scripts/git/branch-readiness.test.mjs`의 semantic·mechanical negative fixtures                                                     |

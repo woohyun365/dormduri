@@ -28,7 +28,7 @@ pnpm web:check
 - `e2e:test`: 최상위 [`e2e/`](../../e2e/README.md) workspace가 local Postgres의 일회용 schema와 API·Web dev server, 백오피스를 띄워 로그인 사용자 `/main`과 법적 문서 게시·열람 흐름을 실행합니다. 기본 PR gate는 아니지만 `/main`/Home/Auth handoff를 마감할 때는 final-readiness evidence로 실행합니다.
 - `web:storybook`: 로그인/DB 없이 HomeTab의 주요 시즌·매칭 UI 상태를 비교하는 visual workshop을 실행합니다.
 - `web:storybook:build`: HomeTab Storybook surface가 정적으로 빌드되는지 확인합니다. API/BFF/auth/DB 통합 정합성 근거는 아닙니다.
-- `web:check`: Web PR 기본 gate와 같은 순서로 lint, typecheck, test, build를 실행합니다. Web gate가 함께 돌리는 최상위 `e2e/` 정적 검사는 `pnpm e2e:lint`·`pnpm e2e:typecheck`입니다(root `pnpm lint`·`pnpm typecheck`·`pnpm check`에 듦).
+- `web:check`: Web PR 기본 gate와 같은 순서로 lint, typecheck, test, build를 실행합니다. 최상위 `e2e/` 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 root `pnpm lint`·`pnpm typecheck`·`pnpm check`에 들고, CI에서는 `ci.yml`의 Cross-app e2e job이 prepared 판과 browser 실행을 함께 돌립니다([`e2e/README.md`](../../e2e/README.md#ci-실행)).
 
 각 public 명령은 fresh checkout에서 단독 실행할 수 있도록 Shared build를 포함합니다. GitHub Actions는 `pnpm web:prepare`를 한 번 실행한 뒤 prepared command를 단계별로 실행해 준비 작업을 반복하지 않고 구간별 시간을 남깁니다.
 

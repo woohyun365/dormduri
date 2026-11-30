@@ -69,6 +69,7 @@
       "lint-staged",
       "lucide-react",
       "motion",
+      "nx",
       "pg",
       "pino",
       "prisma",
@@ -170,7 +171,8 @@
     ],
     "api-observability": ["@prometheus-io/client"],
     "shared-contract": ["zod"],
-    "api-test-tooling": ["@types/supertest", "supertest"]
+    "api-test-tooling": ["@types/supertest", "supertest"],
+    "nx": ["nx"]
   },
   "parentPinnedPackages": ["cron"],
   "ignoredPackages": ["@repo/database", "@repo/eslint-config", "@repo/shared", "@repo/tsconfig"]

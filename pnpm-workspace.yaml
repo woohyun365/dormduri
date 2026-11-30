@@ -2,12 +2,15 @@ packages:
   - apps/*
   - packages/*
   - e2e
+  - infra/contract-tests
 
 allowBuilds:
   '@prisma/engines': true
   '@sentry/cli': true
   '@swc/core': true
   esbuild: true
+  # The Nx postinstall only checks the platform and updates an Nx Cloud client, which this workspace does not use.
+  nx: false
   prisma: true
   sharp: true
   unrs-resolver: true

@@ -212,6 +212,12 @@
       "ownerPath": ".github/workflows/backoffice-ci.yml",
       "repository": "postgres",
       "updateOwner": "renovate"
+    },
+    {
+      "name": "postgres-cross-app-e2e-ci",
+      "ownerPath": ".github/workflows/ci.yml",
+      "repository": "postgres",
+      "updateOwner": "renovate"
     }
   ]
 }

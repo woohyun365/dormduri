@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-import { findMinimumVersionViolations } from '../dependencies/dependency-health-contract.mjs';
+import {
+  findMinimumVersionViolations,
+  lockResolutionVersions,
+} from '../dependencies/dependency-health-contract.mjs';
 import {
   buildDependencyAlertInventory,
   parseDependencyAlertClassification,
@@ -195,9 +198,27 @@ test('retained security overrides and resolved lock entries keep the known vulne
         qs: '6.16.1',
         sharp: '0.35.5',
         'source-map-js': '1.2.2',
-        undici: '8.12.2',
         ws: '8.21.3',
       },
+    }),
+    [],
+  );
+
+  // undici keeps a floor per major line: jsdom resolves 8.x and nx pins 7.30.1 exactly. The advisories behind the 8.12.2
+  // floor (GHSA-4w7w-5xrc-9h26, GHSA-2m5v-pch6-74hx and the rest published 2026-10-23..27) list 7.30.1 as the 7.x fix,
+  // so a resolution below its line's floor or on another major line fails.
+  const undiciFloors = { 7: '7.30.1', 8: '8.12.2' };
+  const undiciVersions = lockResolutionVersions(lockfile, 'undici');
+  assert.ok(undiciVersions.length > 0, 'missing lock resolution: undici');
+  assert.deepEqual(
+    undiciVersions.flatMap((version) => {
+      const floor = undiciFloors[version.split('.')[0]];
+      return floor
+        ? findMinimumVersionViolations({
+            lockfile: `  undici@${version}:\n`,
+            minimumLockResolutions: { undici: floor },
+          })
+        : [`undici@${version} is on a major line without a floor`];
     }),
     [],
   );

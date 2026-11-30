@@ -7,20 +7,25 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { lanesForProjects, loadProjectGraph, projectsForFiles } from './affected-projects.mjs';
 import { discoverSuiteTests } from './repo-policy-test-files.mjs';
 import {
   AGENT_TEST_PRODUCT_INPUTS,
   API_TEST_REPOSITORY_INPUTS,
   changedPathsForComparison,
   classifyChanges,
+  classifyComparison,
   classifyGithubEvent,
   eventComparisonHints,
   FORMATTING_CHANGED_PATH_LIMIT,
   formattingScope,
+  INFRA_CONTRACT_REPOSITORY_INPUTS,
   isApiTestFile,
   isIntendedFanOut,
+  NX_PRODUCT_LANES,
   summarizeChangedPaths,
   WEB_TEST_API_SEED_FILES,
+  withProjectLanes,
 } from './classify-changes.mjs';
 
 const fixtureUrl = new URL('./fixtures/change-impact-cases.json', import.meta.url);
@@ -32,15 +37,22 @@ const LANES = [
   'api',
   'backoffice',
   'shared',
+  'e2e',
   'storybook',
   'infra',
   'repoPolicy',
   'agentWorkflow',
 ];
-const STATUSES = ['분류됨', '의도한 fan-out'];
+const STATUSES = ['분류됨', '의도한 fan-out', 'Nx 판정 fan-out'];
 const tracked = new Set(
   execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' }).split('\0'),
 );
+// The project graph of this tree. CI adds the lanes of the projects Nx marks as affected to the path-rule lanes
+// (classifyComparison); for files inside project roots those are the owning project and its dependents.
+const graph = loadProjectGraph({ cwd: repoRoot });
+function ciLanes(paths) {
+  return withProjectLanes(classifyChanges(paths), lanesForProjects(projectsForFiles(graph, paths)));
+}
 
 function codeSpans(cell) {
   return [...cell.matchAll(/`([^`]+)`/gu)].map((match) => match[1]);
@@ -82,7 +94,7 @@ function expectedLanes(cell) {
 
 for (const fixture of cases) {
   test(`classifies ${fixture.name} changes without unrelated product lanes`, () => {
-    assert.deepEqual(classifyChanges(fixture.paths), fixture.expected);
+    assert.deepEqual(ciLanes(fixture.paths), fixture.expected);
   });
 }
 
@@ -92,6 +104,7 @@ test('keeps an empty comparison visible through the repo-policy lane', () => {
     api: false,
     backoffice: false,
     shared: false,
+    e2e: false,
     storybook: false,
     infra: false,
     repoPolicy: true,
@@ -111,12 +124,135 @@ test('tracked Claude project adapter files select policy checks without unrelate
       api: false,
       backoffice: false,
       shared: false,
+      e2e: false,
       storybook: false,
       infra: false,
       repoPolicy: true,
       agentWorkflow: true,
     });
   }
+});
+
+// Project paths (apps, packages, e2e) select no product lane through the path rules: the Nx project graph selects the
+// owning project and its dependents (scripts/ci/lanes/affected-projects.mjs). The rules keep the other lanes a project
+// file feeds, and the paths stay matched, so they never fall into the unknown-path fail-open.
+test('project paths get their product lanes from the Nx project graph, not from path rules', () => {
+  for (const [path, lanes] of [
+    ['apps/web/src/app/page.tsx', ['web', 'e2e']],
+    ['apps/api/src/main.ts', ['api', 'e2e']],
+    ['apps/backoffice-api/src/main.ts', ['backoffice', 'e2e']],
+    ['apps/backoffice-web/src/proxy.ts', ['backoffice', 'e2e']],
+    ['apps/backoffice-web/e2e/support/totp.ts', ['backoffice', 'e2e']],
+    ['e2e/legal.spec.ts', ['e2e']],
+    ['packages/shared/package.json', ['web', 'api', 'backoffice', 'shared', 'e2e']],
+    ['packages/database/package.json', ['api', 'backoffice', 'e2e']],
+  ]) {
+    assert.ok(tracked.has(path), `${path} is not tracked`);
+    assert.deepEqual(
+      NX_PRODUCT_LANES.filter((lane) => classifyChanges([path])[lane]),
+      [],
+      `${path}: no path rule selects a product lane`,
+    );
+    assert.equal(formattingScope([path]), path.endsWith('package.json') ? 'full' : 'changed', path);
+    assert.deepEqual(
+      NX_PRODUCT_LANES.filter((lane) => ciLanes([path])[lane]),
+      lanes,
+      `${path}: the Nx graph selects the project and its dependents`,
+    );
+  }
+  // A tsconfig package change reaches the shared and database packages through their implicit dependencies.
+  assert.ok(Object.values(ciLanes(['packages/tsconfig/base.json'])).every(Boolean));
+});
+
+test('the CI lanes are the path-rule lanes plus the lanes of the Nx affected projects', () => {
+  const calls = [];
+  const affected = ({ base, head, cwd }) => {
+    calls.push({ base, head, cwd });
+    return ['api', 'e2e', '@repo/database'];
+  };
+  const result = classifyComparison({
+    base: 'base-sha',
+    head: 'head-sha',
+    changedPaths: ['packages/database/prisma/schema.prisma', 'scripts/README.md'],
+    cwd: '/repo',
+    affected,
+  });
+  assert.deepEqual(calls, [{ base: 'base-sha', head: 'head-sha', cwd: '/repo' }]);
+  assert.deepEqual(result.affectedProjects, ['api', 'e2e', '@repo/database']);
+  assert.equal(result.affectedFailed, false);
+  assert.deepEqual(result.classification, {
+    web: false,
+    api: true,
+    backoffice: false,
+    shared: false,
+    e2e: true,
+    storybook: false,
+    infra: false,
+    repoPolicy: true,
+    agentWorkflow: true,
+  });
+});
+
+// A lockfile-only change (a Renovate update) no longer fans out to every product lane: Nx marks only the projects whose
+// resolved dependencies changed (nx.json projectsAffectedByDependencyUpdates "auto"); the surface lanes stay.
+test('a lockfile-only change selects only the product lanes of the projects Nx marks', () => {
+  const { classification } = classifyComparison({
+    base: 'base-sha',
+    head: 'head-sha',
+    changedPaths: ['pnpm-lock.yaml'],
+    affected: () => ['api', 'e2e'],
+  });
+  assert.deepEqual(classification, {
+    web: false,
+    api: true,
+    backoffice: false,
+    shared: false,
+    e2e: true,
+    storybook: true,
+    infra: true,
+    repoPolicy: true,
+    agentWorkflow: true,
+  });
+  assert.equal(isIntendedFanOut('pnpm-lock.yaml'), true);
+});
+
+test('a failed Nx run or a project without a lane keeps every lane like a failed classification', () => {
+  for (const affected of [
+    () => {
+      throw new Error('nx exited with 1');
+    },
+    () => ['web', 'future-app'],
+  ]) {
+    const result = classifyComparison({
+      base: 'base-sha',
+      head: 'head-sha',
+      changedPaths: ['docs/README.md'],
+      affected,
+    });
+    assert.equal(result.affectedFailed, true);
+    assert.equal(result.affectedProjects, null);
+    assert.ok(Object.values(result.classification).every(Boolean), result.affectedError);
+  }
+});
+
+// The infra contracts moved out of the API (infra/contract-tests): the workflows and documents only they read select
+// the infra lane, not the API lane.
+test('files that only the infra contracts read select the infra lane, not the API lane', () => {
+  for (const path of [
+    '.github/workflows/web-tls-check.yml',
+    '.github/PULL_REQUEST_TEMPLATE.md',
+    'docs/deploy/README.md',
+    'apps/api/package.json',
+  ]) {
+    assert.ok(tracked.has(path), `${path} is not tracked`);
+    assert.equal(ciLanes([path]).infra, true, path);
+  }
+  for (const path of ['.github/workflows/web-tls-check.yml', '.github/PULL_REQUEST_TEMPLATE.md'])
+    assert.equal(ciLanes([path]).api, false, path);
+  assert.equal(
+    ciLanes(['infra/contract-tests/operations/platform/deployment-infra.spec.ts']).api,
+    false,
+  );
 });
 
 test('uses pull request base and head commits as the primary comparison hints', () => {
@@ -167,6 +303,7 @@ test('unknown paths outside every surface keep the conservative fail-open', () =
       api: true,
       backoffice: true,
       shared: true,
+      e2e: true,
       storybook: true,
       infra: true,
       repoPolicy: true,
@@ -186,6 +323,7 @@ test('common agent workflow scripts select only the repo-policy lane', () => {
       api: false,
       backoffice: false,
       shared: false,
+      e2e: false,
       storybook: false,
       infra: false,
       repoPolicy: true,
@@ -206,6 +344,7 @@ test('agent surface changes select the agent workflow lane with the repo-policy 
       api: false,
       backoffice: false,
       shared: false,
+      e2e: false,
       storybook: false,
       infra: false,
       repoPolicy: true,
@@ -226,12 +365,13 @@ test('token, new screen and Storybook check paths select the storybook lane', ()
     'apps/web/react-compiler.config.ts',
   ]) {
     assert.deepEqual(
-      classifyChanges([path]),
+      ciLanes([path]),
       {
         web: true,
         api: false,
         backoffice: false,
         shared: false,
+        e2e: true,
         storybook: true,
         infra: false,
         repoPolicy: false,
@@ -254,12 +394,13 @@ test('token, new screen and Storybook check paths select the storybook lane', ()
     'apps/web/src/app/globals.css',
   ]) {
     assert.deepEqual(
-      classifyChanges([path]),
+      ciLanes([path]),
       {
         web: true,
         api: false,
         backoffice: false,
         shared: false,
+        e2e: true,
         storybook: true,
         infra: false,
         repoPolicy: false,
@@ -283,7 +424,8 @@ test('the storybook lane runs the static build and then the story visual check',
 });
 
 // Web tests, stories and the Playwright fixture read their legal text from the API seed files through
-// apps/web/src/legal/test-support/legal-seed-source.mjs, so a change to those files alone also runs the Web lane.
+// apps/web/src/legal/test-support/legal-seed-source.mjs, so a change to those files alone also runs the Web lane. This
+// test reads the seed source's imports, so a change to the seed source also runs the repo-policy lane that holds it.
 test('the legal seed files the Web test-only seed source imports select the Web lane with the API lane', () => {
   const sourcePath = 'apps/web/src/legal/test-support/legal-seed-source.mjs';
   const imported = [
@@ -296,33 +438,37 @@ test('the legal seed files the Web test-only seed source imports select the Web 
   assert.deepEqual([...(WEB_TEST_API_SEED_FILES ?? [])].sort(), imported);
   for (const path of imported) {
     assert.ok(tracked.has(path), `${path} is not tracked`);
-    const lanes = classifyChanges([path]);
+    const lanes = ciLanes([path]);
     assert.equal(lanes.web, true, path);
     assert.equal(lanes.api, true, path);
     // The Legal stories render this text through the seed source, so the story check runs too.
     assert.equal(lanes.storybook, true, path);
   }
+  assert.equal(ciLanes(['apps/api/prisma/seed-data/reference/seed-legal-documents.js']).web, false);
+  assert.equal(ciLanes([sourcePath]).repoPolicy, true, 'the seed source runs this test');
   assert.equal(
-    classifyChanges(['apps/api/prisma/seed-data/reference/seed-legal-documents.js']).web,
+    ciLanes(['apps/web/src/legal/test-support/legal-seed-documents.ts']).repoPolicy,
     false,
   );
 });
 
-test('the cross-app e2e workspace and every app path it imports select the Web lane', () => {
-  // The workspace's static check runs in the Web gate. It imports only the app paths its tsconfig maps (e2e/README.md),
-  // so a change to one of them must run that check too. This test reads those mappings, so a change to the tsconfig
-  // also runs the repo-policy lane that holds it (like the API test files above).
+test('the cross-app e2e workspace and every app path it imports select the e2e lane', () => {
+  // The workspace's static check and browser run are the Cross-app e2e job of the e2e lane. It imports only the app paths
+  // its tsconfig maps (e2e/README.md), so a change to one of them must run that job too: the e2e project depends on the
+  // four apps (implicitDependencies). This test reads those mappings, so a change to the tsconfig also runs the
+  // repo-policy lane that holds it (like the API test files above).
   const workspace = [...tracked].filter((path) => path.startsWith('e2e/'));
   assert.ok(workspace.includes('e2e/playwright.config.ts'), 'the e2e workspace is tracked');
   for (const path of workspace) {
     const readHere = path === 'e2e/tsconfig.json';
     assert.deepEqual(
-      classifyChanges([path]),
+      ciLanes([path]),
       {
-        web: true,
+        web: false,
         api: false,
         backoffice: false,
         shared: false,
+        e2e: true,
         storybook: false,
         infra: false,
         repoPolicy: readHere,
@@ -352,18 +498,19 @@ test('the cross-app e2e workspace and every app path it imports select the Web l
   );
   for (const path of imported) {
     assert.ok(tracked.has(path), `${path} is not tracked`);
-    assert.equal(classifyChanges([path]).web, true, path);
+    assert.equal(ciLanes([path]).e2e, true, path);
   }
   // The backoffice e2e uses the same support, so the backoffice lane stays on.
-  assert.equal(classifyChanges(['apps/backoffice-web/e2e/support/totp.ts']).backoffice, true);
+  assert.equal(ciLanes(['apps/backoffice-web/e2e/support/totp.ts']).backoffice, true);
 });
 
 test('product files that agent tests read select the agent workflow lane, other product files do not', () => {
-  assert.deepEqual(classifyChanges(['apps/web/src/legal/test-support/legal-seed-documents.ts']), {
+  assert.deepEqual(ciLanes(['apps/web/src/legal/test-support/legal-seed-documents.ts']), {
     web: true,
     api: false,
     backoffice: false,
     shared: false,
+    e2e: true,
     storybook: true,
     infra: false,
     repoPolicy: false,
@@ -426,7 +573,7 @@ test('agent test product inputs are tracked and cover every product file the age
   );
 });
 
-test('surface ownership document rows match the classifier for every representative path', async () => {
+test('surface ownership document rows match the CI lanes for every representative path', async () => {
   const { surfaces, rows } = surfaceTable(await readFile(`${repoRoot}${surfaceDocPath}`, 'utf8'));
   assert.ok(surfaces.length > 0, 'surface definitions must name each surface in code spans');
   assert.ok(rows.length > 0, 'surface table must have rows');
@@ -441,7 +588,7 @@ test('surface ownership document rows match the classifier for every representat
     assert.ok(STATUSES.includes(row.status), `${row.family}: unknown status ${row.status}`);
     assert.equal(
       row.lanes === '전체',
-      row.status !== '분류됨',
+      row.status === '의도한 fan-out',
       `${row.family}: only intended fan-out rows select every lane`,
     );
     assert.ok(codeSpans(row.owner).length > 0, `${row.family}: owner document is required`);
@@ -451,16 +598,23 @@ test('surface ownership document rows match the classifier for every representat
     assert.ok(row.examples.length > 0, `${row.family}: representative path is required`);
     for (const path of row.examples) {
       assert.ok(tracked.has(path), `${row.family}: ${path} is not tracked`);
-      assert.deepEqual(classifyChanges([path]), expectedLanes(row.lanes), `${row.family}: ${path}`);
+      assert.deepEqual(ciLanes([path]), expectedLanes(row.lanes), `${row.family}: ${path}`);
       assert.equal(
         isIntendedFanOut(path),
-        row.status === '의도한 fan-out',
+        row.status !== '분류됨',
         `${row.family}: ${path} status must match isIntendedFanOut`,
       );
+      // An Nx-decided fan-out path selects every surface lane, and Nx alone decides its product lanes.
+      if (row.status === 'Nx 판정 fan-out')
+        assert.deepEqual(
+          NX_PRODUCT_LANES.filter((lane) => classifyChanges([path])[lane]),
+          [],
+          `${row.family}: Nx must decide the product lanes of ${path}`,
+        );
     }
   }
   const fanOutFamilies = rows
-    .filter((row) => row.status === '의도한 fan-out')
+    .filter((row) => row.status !== '분류됨')
     .flatMap((row) => codeSpans(row.family));
   const uncovered = [...tracked]
     .filter((path) => path && isIntendedFanOut(path))
@@ -485,14 +639,16 @@ test('the shared setup action fans out to every lane and the cache-warm workflow
   const setupAction = '.github/actions/setup-workspace/action.yml';
   assert.ok(isIntendedFanOut(setupAction));
   assert.ok(Object.values(classifyChanges([setupAction])).every(Boolean));
-  // The API lane comes from the API test input prefix `.github/` (API_TEST_REPOSITORY_INPUTS), not from this rule.
+  // The infra lane comes from the infra contract input prefix `.github/` (INFRA_CONTRACT_REPOSITORY_INPUTS), not from
+  // this rule.
   assert.deepEqual(classifyChanges(['.github/workflows/cache-warm.yml']), {
     web: false,
-    api: true,
+    api: false,
     backoffice: false,
     shared: false,
+    e2e: false,
     storybook: false,
-    infra: false,
+    infra: true,
     repoPolicy: true,
     agentWorkflow: true,
   });
@@ -596,6 +752,11 @@ test('scripts run or referenced by lane jobs and their imports select that lane'
     ciWorkflow.indexOf('\n  api:'),
   );
   assert.match(sharedJob, /pnpm shared:/u, 'the shared job must be found in ci.yml');
+  const e2eJob = ciWorkflow.slice(
+    ciWorkflow.indexOf('\n  e2e:'),
+    ciWorkflow.indexOf('\n  repo_policy:'),
+  );
+  assert.match(e2eJob, /pnpm e2e:test/u, 'the Cross-app e2e job must be found in ci.yml');
   const webWorkflow = read('.github/workflows/web-ci.yml');
   const storybookSteps = webWorkflow
     .split(/\n\s+- name:/u)
@@ -616,14 +777,15 @@ test('scripts run or referenced by lane jobs and their imports select that lane'
     web: laneEntries([webWorkflow, read('infra/deploy/web/Dockerfile')], 'apps/web'),
     storybook: laneEntries(storybookSteps),
     shared: laneEntries([sharedJob], 'packages/shared'),
+    e2e: laneEntries([e2eJob], 'e2e'),
     infra: { run: [...infra.run, ...infraChecks], named: [] },
   };
-  for (const lane of ['api', 'backoffice', 'web', 'storybook', 'infra'])
+  for (const lane of ['api', 'backoffice', 'web', 'storybook', 'infra', 'e2e'])
     assert.ok(lanes[lane].run.length > 0, `${lane} lane must run at least one repository script`);
   const missing = [];
   for (const [lane, { run, named }] of Object.entries(lanes))
     for (const path of new Set([...importClosure(run), ...named.filter((p) => tracked.has(p))]))
-      if (!classifyChanges([path])[lane]) missing.push(`${lane}: ${path}`);
+      if (!ciLanes([path])[lane]) missing.push(`${lane}: ${path}`);
   assert.deepEqual(missing, []);
 });
 
@@ -631,9 +793,9 @@ test('scripts run or referenced by lane jobs and their imports select that lane'
 // name outside the API lane rules is listed (git ls-files, readdir) and must be a prefix of API_TEST_REPOSITORY_INPUTS.
 const JOINED_API_TEST_ROOTS = new Map([
   ['docs/policies', 'pair-only-policy-boundary.spec.ts joins the policy documents it reads'],
-  ['infra/aws', 'backup-restore-drill.spec.ts joins the RDS checklist'],
-  ['infra/runbooks/operations/database', 'backup-restore-drill.spec.ts joins the backup runbook'],
 ]);
+// The same for the infra contract project (infra/contract-tests), against INFRA_CONTRACT_REPOSITORY_INPUTS.
+const JOINED_INFRA_CONTRACT_ROOTS = new Map();
 // One-word literals of an API test that equal a repository directory name but are not paths: the source and the
 // literal, with what it names. Each must still appear in its source.
 const API_TEST_NON_PATH_LITERALS = new Map([
@@ -643,6 +805,9 @@ const API_TEST_NON_PATH_LITERALS = new Map([
   ],
 ]);
 const PATH_LITERAL = /['"`]([^'"`\s$]+)['"`]/gu;
+// A template literal that joins a name to a directory (`dir/${name}`) names that directory; the joined names are the
+// literals of the same file (a joined root).
+const TEMPLATE_DIRECTORY = /`([^`\s$]+)\/\$\{/gu;
 const MARKDOWN_LINK = /\]\(([^)\s]+)\)/gu;
 
 function resolvedImport(fromPath, specifier) {
@@ -652,25 +817,58 @@ function resolvedImport(fromPath, specifier) {
   );
 }
 
-// Repository files that API tests read: tracked files they name by repository path (a `#fragment` and leading `../`
-// segments dropped), files under the listed directories they name, file names joined to a named joined root (taken from
-// the naming file and the files that import it), and the local link targets of the documents named by a test that
-// parses markdown links (its source holds the `\]\(` of a link pattern): such a test checks that each target exists and
-// carries the linked heading. Link targets are not followed further, and a directory target only has to exist.
-function apiTestRepositoryReads() {
+// The two test suites that read repository files outside their lane rules: API test files (API lane) and the infra
+// contract project's test files (infra lane), each with its input list.
+const READ_SUITES = {
+  api: {
+    lane: 'api',
+    sources: () => [...tracked].filter(isApiTestFile),
+    ownPath: (path) => path === 'apps/api' || path.startsWith('apps/api/'),
+    inputs: API_TEST_REPOSITORY_INPUTS,
+    joinedRoots: JOINED_API_TEST_ROOTS,
+    nonPathLiterals: API_TEST_NON_PATH_LITERALS,
+  },
+  infra: {
+    lane: 'infra',
+    sources: () =>
+      [...tracked].filter(
+        (path) => path.startsWith('infra/contract-tests/') && /\.[cm]?[jt]sx?$/u.test(path),
+      ),
+    ownPath: (path) => path === 'infra' || path.startsWith('infra/'),
+    inputs: INFRA_CONTRACT_REPOSITORY_INPUTS,
+    joinedRoots: JOINED_INFRA_CONTRACT_ROOTS,
+    nonPathLiterals: new Map(),
+  },
+};
+
+// Repository files that a suite's tests read: tracked files they name by repository path (a `#fragment` and leading
+// `../` segments dropped), files under the listed directories they name, file names joined to a named joined root
+// (taken from the naming file and the files that import it), and the local link targets of the documents named by a
+// test that parses markdown links (its source holds the `\]\(` of a link pattern): such a test checks that each target
+// exists and carries the linked heading. Link targets are not followed further, and a directory target only has to exist.
+function repositoryReads({
+  lane,
+  sources: sourceFiles,
+  ownPath,
+  inputs,
+  joinedRoots,
+  nonPathLiterals,
+}) {
   const directories = new Set();
   for (const path of tracked)
     for (let index = path.indexOf('/'); index > 0; index = path.indexOf('/', index + 1))
       directories.add(path.slice(0, index));
-  const ownPath = (path) => path === 'apps/api' || path.startsWith('apps/api/');
-  const sources = [...tracked].filter(isApiTestFile);
+  const sources = sourceFiles();
   const literals = new Map(
-    sources.map((path) => [
-      path,
-      [...readFileSync(`${repoRoot}${path}`, 'utf8').matchAll(PATH_LITERAL)].map(
-        (match) => match[1],
-      ),
-    ]),
+    sources.map((path) => {
+      const source = readFileSync(`${repoRoot}${path}`, 'utf8');
+      return [
+        path,
+        [...source.matchAll(PATH_LITERAL), ...source.matchAll(TEMPLATE_DIRECTORY)].map(
+          (match) => match[1],
+        ),
+      ];
+    }),
   );
   const importers = new Map();
   for (const path of sources)
@@ -687,7 +885,7 @@ function apiTestRepositoryReads() {
   };
   for (const [source, values] of literals)
     for (const value of values) {
-      if (API_TEST_NON_PATH_LITERALS.get(source)?.has(value)) continue;
+      if (nonPathLiterals.get(source)?.has(value)) continue;
       const path = value
         .replace(/#.*$/u, '')
         .replace(/^(?:\.\.?\/)+/u, '')
@@ -697,13 +895,13 @@ function apiTestRepositoryReads() {
       else if (directories.has(path)) named.set(path, [...(named.get(path) ?? []), source]);
     }
   const listed = (directory) =>
-    API_TEST_REPOSITORY_INPUTS.prefixes.some((prefix) => `${directory}/`.startsWith(prefix));
-  const apiOnly = (directory) =>
-    [...tracked].every((path) => !path.startsWith(`${directory}/`) || classifyChanges([path]).api);
+    inputs.prefixes.some((prefix) => `${directory}/`.startsWith(prefix));
+  const laneOnly = (directory) =>
+    [...tracked].every((path) => !path.startsWith(`${directory}/`) || ciLanes([path])[lane]);
   const problems = [];
   for (const [directory, namedBy] of named) {
-    if (listed(directory) || apiOnly(directory)) continue;
-    if (!JOINED_API_TEST_ROOTS.has(directory)) {
+    if (listed(directory) || laneOnly(directory)) continue;
+    if (!joinedRoots.has(directory)) {
       problems.push(`${directory} (named by ${namedBy[0]}): add a listed prefix or a joined root`);
       continue;
     }
@@ -711,7 +909,7 @@ function apiTestRepositoryReads() {
       for (const value of literals.get(source)) {
         const path = `${directory}/${value.replace(/^\.\//u, '').replace(/\/$/u, '')}`;
         if (tracked.has(path)) read(source, path);
-        else if (directories.has(path) && !listed(path) && !apiOnly(path))
+        else if (directories.has(path) && !listed(path) && !laneOnly(path))
           problems.push(
             `${path} (joined by ${source}): a joined directory must be a listed prefix`,
           );
@@ -723,46 +921,46 @@ function apiTestRepositoryReads() {
       for (const match of readFileSync(`${repoRoot}${document}`, 'utf8').matchAll(MARKDOWN_LINK)) {
         if (/^(?:[a-z][a-z0-9+.-]*:|#)/iu.test(match[1])) continue;
         const target = repositoryPath(dirname(document), match[1].replace(/#.*$/u, ''));
-        if (tracked.has(target)) files.add(target);
+        if (tracked.has(target) && !ownPath(target)) files.add(target);
       }
   }
-  for (const directory of JOINED_API_TEST_ROOTS.keys())
+  for (const directory of joinedRoots.keys())
     if (!named.has(directory) || listed(directory))
-      problems.push(`${directory}: a joined root must be named by an API test and not listed`);
-  for (const [source, values] of API_TEST_NON_PATH_LITERALS)
+      problems.push(`${directory}: a joined root must be named by a test and not listed`);
+  for (const [source, values] of nonPathLiterals)
     for (const value of values.keys())
       if (!literals.get(source)?.includes(value))
         problems.push(`${source}: the non-path literal ${value} no longer appears`);
-  for (const prefix of API_TEST_REPOSITORY_INPUTS.prefixes)
-    if (!named.has(prefix.replace(/\/$/u, ''))) problems.push(`${prefix}: no API test names it`);
+  for (const prefix of inputs.prefixes)
+    if (!named.has(prefix.replace(/\/$/u, ''))) problems.push(`${prefix}: no test names it`);
   return { files, problems, sources };
 }
 
-test('repository files that API tests read select the API lane, and the input list has no stale entry', () => {
-  const { files, problems, sources } = apiTestRepositoryReads();
-  assert.ok(files.size > 0, 'the scan must find repository files that API tests read');
-  assert.deepEqual(
-    sources.filter((path) => !classifyChanges([path]).repoPolicy),
-    [],
-    'an API test file must select the repo-policy lane, which runs this check',
-  );
-  assert.deepEqual(problems, []);
-  const listed = (path) =>
-    API_TEST_REPOSITORY_INPUTS.prefixes.some((prefix) => path.startsWith(prefix));
-  assert.deepEqual(
-    [...files].filter((path) => !classifyChanges([path]).api).sort(),
-    [],
-    'add these files to API_TEST_REPOSITORY_INPUTS',
-  );
-  assert.deepEqual(
-    API_TEST_REPOSITORY_INPUTS.files.filter((path) => !files.has(path) || listed(path)),
-    [],
-    'remove these entries: no API test reads them, or a listed prefix covers them',
-  );
-  for (const prefix of API_TEST_REPOSITORY_INPUTS.prefixes)
-    for (const path of [...tracked].filter((candidate) => candidate.startsWith(prefix)))
-      assert.equal(classifyChanges([path]).api, true, path);
-});
+for (const [name, suite] of Object.entries(READ_SUITES))
+  test(`repository files that ${name} tests read select the ${suite.lane} lane, and the input list has no stale entry`, () => {
+    const { files, problems, sources } = repositoryReads(suite);
+    assert.ok(files.size > 0, 'the scan must find repository files that the tests read');
+    assert.deepEqual(
+      sources.filter((path) => !classifyChanges([path]).repoPolicy),
+      [],
+      'a test file of the suite must select the repo-policy lane, which runs this check',
+    );
+    assert.deepEqual(problems, []);
+    const listed = (path) => suite.inputs.prefixes.some((prefix) => path.startsWith(prefix));
+    assert.deepEqual(
+      [...files].filter((path) => !ciLanes([path])[suite.lane]).sort(),
+      [],
+      `add these files to the ${name} input list`,
+    );
+    assert.deepEqual(
+      suite.inputs.files.filter((path) => !files.has(path) || listed(path)),
+      [],
+      'remove these entries: no test reads them, or a listed prefix covers them',
+    );
+    for (const prefix of suite.inputs.prefixes)
+      for (const path of [...tracked].filter((candidate) => candidate.startsWith(prefix)))
+        assert.equal(ciLanes([path])[suite.lane], true, path);
+  });
 
 test('formatting configuration changes at any depth select the full formatting check', () => {
   for (const path of [
@@ -885,7 +1083,7 @@ test('changed paths list deletions and both sides of a rename for classification
       'docs/kept.md',
       'docs/moved.ts',
     ]);
-    const lanes = classifyChanges(paths);
+    const lanes = ciLanes(paths);
     assert.equal(lanes.web, true, 'the rename source keeps its lane');
     assert.equal(lanes.api, true, 'the deleted path keeps its lane');
     assert.equal(formattingScope(paths), 'changed');

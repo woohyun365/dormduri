@@ -353,6 +353,7 @@
   "guardExclusions": [
     "node_modules",
     ".pnpm-store/",
+    ".nx/",
     ".env",
     ".env.*",
     "pnpm-debug.log*",
