@@ -16,19 +16,27 @@ allowBuilds:
 # owner resolves an equal-or-newer safe version and the closest regression passes.
 overrides:
   # Vite (^0.27 || ^0.28) and Storybook (^0.18 ... ^0.28) still admit esbuild
-  # lines below 0.28.1 (GHSA-gv7w-rqvm-qjhr), so one root floor keeps every build
+  # lines below 0.28.1 (GHSA-g7r4-m6w7-qqqr), so one root floor keeps every build
   # parent on the patched line; the dependency-health contract checks it. Remove
   # it when every build parent's declared range starts at 0.28.1 or newer.
   esbuild: 0.28.2
-  # Next 16.3 and 16.4 pin PostCSS 8.5.23 exactly. One root line keeps that pin
-  # and the Tailwind, Vite, Storybook, and Sentry ranges on a single patched
-  # PostCSS instead of a Next-only duplicate. Remove it when every build parent
-  # resolves 8.5.28+ without it.
+  # Next 16.3 and 16.4 pin PostCSS 8.5.23 exactly, which already carries the
+  # newest PostCSS advisory fix (GHSA-fxqj-rqcc-2cmp). One root line keeps that pin
+  # and the Tailwind, Vite, Storybook, and Sentry ranges on a single PostCSS
+  # instead of a Next-only duplicate; 8.5.28 is the repository floor, not an
+  # advisory fix. Remove it when every build parent resolves 8.5.28+ without it.
   postcss: 8.5.33
+  # @prisma/config 7.10.1 (the Prisma CLI config loader, shipped in the API,
+  # backoffice API and migrate images) pins effect 3.20.0 exactly, below the
+  # GHSA-7589-6fvf-x4pw fix. Its config schema never calls Schema.TemplateLiteral,
+  # so this keeps the same major's first patched release; Prisma validate,
+  # migrate and generate --sql are the regression. Remove it when a stable
+  # @prisma/config declares effect 3.22.1 or newer.
+  '@prisma/config>effect': 3.22.1
 
 catalog:
   '@types/node': 26.6.11
-  '@eslint/js': 9.39.5
+  '@eslint/js': 10.0.1
   '@playwright/test': 1.65.1
   '@sentry/nextjs': 10.78.0
   '@tailwindcss/postcss': 4.3.5
@@ -38,7 +46,7 @@ catalog:
   '@typescript-eslint/parser': 8.74.0
   '@vitejs/plugin-react': 6.3.0
   '@vitest/coverage-v8': 5.1.2
-  eslint: 9.39.5
+  eslint: 10.16.0
   eslint-config-next: 16.4.6
   eslint-config-prettier: 10.1.8
   next: 16.4.6
@@ -57,5 +65,9 @@ catalog:
 # scripts/dependencies/fixtures/dependency-health-contract.json.
 peerDependencyRules:
   allowedVersions:
-    '@swc/cli>chokidar': '4'
+    # eslint-config-next 16.4.6 brings these plugins and wraps the react and import
+    # rules for the ESLint 10 rule context; their peer ranges still stop at ESLint 9.
+    'eslint-plugin-import>eslint': '10'
+    'eslint-plugin-jsx-a11y>eslint': '10'
+    'eslint-plugin-react>eslint': '10'
     'tsconfck>typescript': '6'

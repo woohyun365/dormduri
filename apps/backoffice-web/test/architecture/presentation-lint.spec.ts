@@ -30,6 +30,13 @@ async function lint(filePath: string, lines: readonly string[]) {
   );
 }
 
+// ESLint 10 resolves undefined for a file its config ignores; these checks need the effective config.
+async function configFor(filePath: string) {
+  const config = await eslint.calculateConfigForFile(path.join(appRoot, filePath));
+  if (!config) throw new Error(`no ESLint config for ${filePath}`);
+  return config;
+}
+
 // Each class is written as a JSX attribute, a plain string and a template literal chunk.
 function classFixture(classNames: readonly string[]) {
   return [
@@ -80,10 +87,10 @@ describe('backoffice presentation lint', { timeout: 60_000 }, () => {
       'src/screens/login/LoginScreen.tsx',
       'src/screens/login/LoginScreen.test.tsx',
     ]) {
-      const config = await eslint.calculateConfigForFile(path.join(appRoot, file));
-      const typeAware = Object.entries(config.rules ?? {}).filter(([ruleId, entry]) => {
-        const severity = Array.isArray(entry) ? entry[0] : entry;
-        if (severity === 0 || severity === 'off') return false;
+      const config = await configFor(file);
+      // The calculated config normalizes every rule to [numeric severity, ...options].
+      const typeAware = Object.entries(config.rules ?? {}).filter(([ruleId, [severity]]) => {
+        if (severity === 0) return false;
         const slash = ruleId.lastIndexOf('/');
         const plugin = slash === -1 ? undefined : config.plugins?.[ruleId.slice(0, slash)];
         const rule = plugin?.rules?.[ruleId.slice(slash + 1)] as
@@ -151,7 +158,7 @@ describe('backoffice presentation lint', { timeout: 60_000 }, () => {
 
   it('lists the server action selector in the effective rule of the app code', async () => {
     for (const file of ['src/screens/login/LoginScreen.tsx', 'src/app/layout.tsx']) {
-      const config = await eslint.calculateConfigForFile(path.join(appRoot, file));
+      const config = await configFor(file);
       const entry = config.rules?.['no-restricted-syntax'];
       const selectors = (Array.isArray(entry) ? entry.slice(1) : []).map((option) =>
         typeof option === 'object' && option !== null && 'selector' in option
