@@ -31,10 +31,10 @@ jobs:
       - name: Run canonical static infrastructure gate
         run: pnpm infra:check:static
 
-      # Contracts that read only repository files (infra/contract-tests/README.md), from the project directory. The API test
-      # typecheck checked them before they left apps/api, so the gate type-checks them as well.
+      # Contracts that read only repository files (infra/contract-tests/README.md), from the project directory. The API lint
+      # and test typecheck checked them before they left apps/api, so the gate lints and type-checks them as well.
       - name: Run infra contract tests
-        run: pnpm --dir infra/contract-tests typecheck && pnpm --dir infra/contract-tests test
+        run: pnpm --dir infra/contract-tests lint && pnpm --dir infra/contract-tests typecheck && pnpm --dir infra/contract-tests test
 
       - name: Check project graph boundary
         run: node scripts/ci/lanes/project-graph-boundary.mjs

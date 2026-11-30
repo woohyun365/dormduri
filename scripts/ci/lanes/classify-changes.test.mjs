@@ -636,6 +636,28 @@ test('surface ownership document rows match the CI lanes for every representativ
   assert.deepEqual(uncovered, [], 'every intended fan-out path needs a fan-out row');
 });
 
+// Nx leaves out the files .gitignore matches, so a tracked file inside a project root that an ignore rule matches selects
+// no project lane. Each one stays listed with why no build, test or runtime reads it; a new one needs a lane rule or a
+// place here.
+const IGNORED_TRACKED_PROJECT_FILES = {
+  // Next loads .env, .env.local and .env.<mode>[.local] only, and no repository script or test reads the template.
+  'apps/web/.env.example': 'env template that no build, test or runtime loads',
+};
+
+test('tracked project files that an ignore rule matches are the listed inert ones', () => {
+  const roots = Object.values(graph.nodes)
+    .map((node) => node.data.root)
+    .filter((root) => root && root !== '.');
+  const ignoredTracked = execFileSync('git', ['ls-files', '-i', '-c', '--exclude-standard'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter(Boolean)
+    .filter((path) => roots.some((root) => path.startsWith(`${root}/`)));
+  assert.deepEqual(ignoredTracked, Object.keys(IGNORED_TRACKED_PROJECT_FILES));
+});
+
 test('every tracked path that selects every lane is an intended fan-out path', () => {
   const gaps = [...tracked]
     .filter(Boolean)

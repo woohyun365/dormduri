@@ -470,10 +470,11 @@ test('the Infrastructure static gate runs the infra contract project and the pro
   );
   assertIncludesAll(staticJob, [
     'name: Infrastructure static gate',
-    'pnpm --dir infra/contract-tests typecheck && pnpm --dir infra/contract-tests test',
+    'pnpm --dir infra/contract-tests lint && pnpm --dir infra/contract-tests typecheck && pnpm --dir infra/contract-tests test',
     'node scripts/ci/lanes/project-graph-boundary.mjs',
   ]);
   const contractScripts = readPackage('infra/contract-tests/package.json');
+  assert.equal(scriptValue(contractScripts, 'lint'), 'eslint');
   assert.equal(scriptValue(contractScripts, 'test'), 'vitest run');
   assert.equal(scriptValue(contractScripts, 'typecheck'), 'tsc -p tsconfig.json --noEmit');
 });

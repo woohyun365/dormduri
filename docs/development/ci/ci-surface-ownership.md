@@ -17,7 +17,9 @@ project 밖 파일의 교차를 고릅니다. 아래 표의 lane은 둘을 합�
 `api`→`api`, `backoffice-web`·`backoffice-api`→`backoffice`, `@repo/shared`→`shared`, `e2e`→`e2e`,
 `infra-contract-tests`→`infra`입니다. Library project(`@repo/database`·`@repo/eslint-config`·`@repo/tsconfig`)는 lane이 없고,
 Nx가 그것에 의존하는 project를 함께 고르므로 그 project의 lane이 돕니다. Nx 실행이 실패하거나 lane 목록과 library 목록
-어디에도 없는 project가 나오면 전체 lane을 켭니다(fail-open, `affected_failed`). Workflow는 켜진 출력의 job만 실행합니다. 모든 경우에
+어디에도 없는 project가 나오면 전체 lane을 켭니다(fail-open, `affected_failed`). Nx는 `.gitignore`에 맞는 파일을 보지 않으므로 project
+root 안에서 ignore 규칙에 맞는 tracked 파일은 project lane을 켜지 않습니다. 그런 파일은 어떤 build·test·runtime도 읽지 않는
+것(`apps/web/.env.example`)만 두고 `classify-changes.test.mjs`가 그 목록을 고정합니다. Workflow는 켜진 출력의 job만 실행합니다. 모든 경우에
 `Classify changed surfaces`와 `CI summary` job은 실행됩니다.
 Pull request에서는 분류 출력과 무관하게 `Lifecycle gate` job(PR 본문 `Lifecycle` 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사,
 [작성법](../github/collaboration.md#lifecycle-절))도 실행되고 `CI summary`가 그 결과를 판정합니다. 이 job은 분류 출력이 아니므로

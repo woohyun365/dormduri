@@ -7,12 +7,13 @@ project다(Nx project `infra-contract-tests`). API 안에 있던 계약 spec 가
 ## 실행
 
 ```sh
-pnpm --dir infra/contract-tests test
+pnpm --dir infra/contract-tests lint
 pnpm --dir infra/contract-tests typecheck
+pnpm --dir infra/contract-tests test
 ```
 
-- CI에서는 Infrastructure static gate(`.github/workflows/infra-ci.yml`)가 typecheck와 test를 실행한다(옮기기 전에는 API test
-  typecheck가 이 spec을 검사했다). infra lane을 켜는 경로와 이 project가 읽는 infra lane 밖 파일의 목록은
+- CI에서는 Infrastructure static gate(`.github/workflows/infra-ci.yml`)가 lint, typecheck, test를 실행한다(옮기기 전에는 API
+  lint와 test typecheck가 이 spec을 검사했다. lint 규칙은 API와 같은 type-checked 기준이다). infra lane을 켜는 경로와 이 project가 읽는 infra lane 밖 파일의 목록은
   [CI surface ownership](../../docs/development/ci/ci-surface-ownership.md#infra-계약-입력)이다.
 - Spec은 저장소 root를 작업 디렉터리의 두 단계 위로 계산하므로 이 디렉터리에서 실행한다(위 명령, `pnpm --dir`).
 - `pnpm infra:rehearsal:lightsail-secrets`는 API의 secret 전달 spec과 함께 이 project의 release surface 검사
