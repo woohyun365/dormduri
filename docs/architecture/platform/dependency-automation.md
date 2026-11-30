@@ -159,6 +159,17 @@ Patch·minor는 `minimumReleaseAge` 3일을 기다린다. Security update는 Ren
 `vulnerabilityAlerts.prConcurrentLimit`이 동시 PR 수를 제한한다. `dev` → `main` 승격과 production 배포는 사람이 하고, 승격
 PR은 Owner가 확인한 head SHA로만 merge한다.
 
+Docker image digest update도 3일을 기다린다. Renovate는 lookup 단계에서 digest update를 그 tag의 Docker Hub
+`tag_last_pushed`로 재므로 tag를 다시 push하면 대기가 새로 시작된다. Branch 단계 `renovate/stability-days` check는 digest
+update의 release timestamp를 보지 못해 기본값 `timestamp-required`에서 계속 pending이다(renovatebot/renovate#45236). 그래서
+Docker Hub image의 digest update만 `minimumReleaseAgeBehaviour: "timestamp-optional"`로 둔다. Timestamp가 있는 release는 이
+값과 상관없이 나이로 판정한다. Release timestamp는 Docker Hub만 주므로 규칙은 첫 경로 segment에 `.`·`:`가 있는 registry
+host의 image를 빼고, 다른 datasource와 update type은 `timestamp-required`를 유지한다. 남는 위험은 lookup 중 Docker Hub tags
+API가 실패한 run이다. 그 run에서 Renovate는 timestamp 없는 registry tag 목록으로 넘어가 digest update를 대기 없이 올리고,
+Dependency Dashboard에 lookup 경고("Some release(s) did not have a releaseTimestamp …")를 남긴다. Digest branch마다 나는
+branch 단계 경고("Some upgrade(s) did not have a releaseTimestamp …")만 `logLevelRemap`으로 info로 낮춘다. Renovate가
+renovatebot/renovate#46645 같은 수정을 내면 규칙과 remap을 함께 지운다. Policy test가 규칙 범위와 remap을 단언한다.
+
 Mend Portal은 Dependency Updates ON, Silent mode OFF, Automated PRs ON, Require config file ON, Create onboarding PRs OFF를
 운영값으로 사용한다. 저장소 Settings의 Allow auto-merge는 OFF로 둔다. Renovate는
 [Dependency Dashboard](https://github.com/woohyun365/dormduri/issues/353)를 갱신하고 major 후보는 owner가 체크한 것만 PR로

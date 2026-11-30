@@ -31,6 +31,12 @@
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
   "minimumReleaseAge": "3 days",
+  "logLevelRemap": [
+    {
+      "matchMessage": "/^Some upgrade\\(s\\) did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding/",
+      "newLogLevel": "info"
+    }
+  ],
   "vulnerabilityAlerts": {
     "prConcurrentLimit": 5
   },
@@ -49,6 +55,13 @@
       "matchDatasources": ["docker"],
       "matchUpdateTypes": ["digest"],
       "automerge": true
+    },
+    {
+      "description": "Let renovate/stability-days pass Docker Hub digest updates. Renovate holds a digest update for minimumReleaseAge at lookup, aged against the tag's Docker Hub tag_last_pushed, but the branch-level check never sees that timestamp and stays pending forever under the default timestamp-required (renovatebot/renovate#45236); a release with a timestamp is still aged under either value. Only Docker Hub publishes release timestamps, so the pattern leaves out any image whose first path segment holds a . or :, the registry host test of the docker datasource, and every other datasource and update type keeps timestamp-required. Residual risk: when the Docker Hub tags API fails during a lookup, Renovate falls back to registry tags without timestamps and raises the digest update without the wait; that lookup logs the 'Some release(s) did not have a releaseTimestamp' warning on the Dependency Dashboard (logLevelRemap lowers only the branch-level 'Some upgrade(s)' warning). Remove this rule and the logLevelRemap entry once Renovate ships a fix such as renovatebot/renovate#46645.",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["digest"],
+      "matchPackageNames": ["!/^[^/]*[.:][^/]*\\//"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
       "description": "Group compatible lint and local developer tooling minor/patch updates.",

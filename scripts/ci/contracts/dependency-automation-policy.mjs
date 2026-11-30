@@ -252,6 +252,82 @@ function validateAutomerge(config) {
   }
 }
 
+// Renovate holds a digest update for minimumReleaseAge at lookup, aged against the tag's Docker Hub tag_last_pushed, but
+// the branch-level stability check reads upgrade.releaseTimestamp, which a digest update never carries, so under the
+// default timestamp-required that check stays pending forever (renovatebot/renovate#45236). One packageRule sets
+// timestamp-optional for Docker Hub digest updates only; Renovate still ages any release that has a timestamp. Every
+// other datasource and update type keeps timestamp-required, so an update without a release timestamp keeps waiting.
+// The package pattern leaves out a name whose first path segment holds a . or :, the registry host test of the docker
+// datasource; only Docker Hub publishes release timestamps.
+const DOCKER_HUB_IMAGE_PATTERN = '!/^[^/]*[.:][^/]*\\//';
+const DOCKER_HUB_DIGEST_RULE_KEYS = [
+  'description',
+  'matchDatasources',
+  'matchUpdateTypes',
+  'matchPackageNames',
+  'minimumReleaseAgeBehaviour',
+];
+// The rule makes Renovate log this branch-level warning for every Docker digest branch, so only it moves to info. The
+// lookup-level warning ("Some release(s) did not have a releaseTimestamp …") marks a lookup that aged nothing and stays
+// a warning on the Dependency Dashboard.
+const BRANCH_TIMESTAMP_WARNING_PATTERN =
+  "/^Some upgrade\\(s\\) did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding/";
+
+function validateMinimumReleaseAgeBehaviour(config) {
+  // The top level, vulnerabilityAlerts and the update-type objects (digest, minor, …) apply beyond one packageRule.
+  const wideSettings = [
+    config,
+    ...Object.entries(config)
+      .filter(([key, value]) => key !== 'packageRules' && value && typeof value === 'object')
+      .map(([, value]) => value),
+  ];
+  const behaviourRules = config.packageRules.filter(
+    (rule) => rule.minimumReleaseAgeBehaviour !== undefined,
+  );
+  if (
+    wideSettings.some((settings) => settings.minimumReleaseAgeBehaviour !== undefined) ||
+    behaviourRules.length > 1
+  ) {
+    throw new TypeError('only the Docker Hub digest rule may set minimumReleaseAgeBehaviour');
+  }
+
+  const [dockerHubDigest] = behaviourRules;
+  if (
+    dockerHubDigest &&
+    (dockerHubDigest.minimumReleaseAgeBehaviour !== 'timestamp-optional' ||
+      typeof dockerHubDigest.description !== 'string' ||
+      !sameMembers(Object.keys(dockerHubDigest), DOCKER_HUB_DIGEST_RULE_KEYS) ||
+      !sameMembers(dockerHubDigest.matchDatasources, ['docker']) ||
+      !sameMembers(dockerHubDigest.matchUpdateTypes, ['digest']) ||
+      !sameMembers(dockerHubDigest.matchPackageNames, [DOCKER_HUB_IMAGE_PATTERN]))
+  ) {
+    throw new TypeError(
+      'timestamp-optional must stay limited to Docker Hub digest updates: the docker datasource, the digest update type and the Docker Hub image pattern',
+    );
+  }
+
+  const remaps = config.logLevelRemap;
+  if (!dockerHubDigest) {
+    if (remaps !== undefined) {
+      throw new TypeError(
+        'logLevelRemap is only for the Docker Hub digest rule warning; remove it with the rule',
+      );
+    }
+    return;
+  }
+  if (
+    !Array.isArray(remaps) ||
+    remaps.length !== 1 ||
+    !sameMembers(Object.keys(remaps[0] ?? {}), ['matchMessage', 'newLogLevel']) ||
+    remaps[0].matchMessage !== BRANCH_TIMESTAMP_WARNING_PATTERN ||
+    remaps[0].newLogLevel !== 'info'
+  ) {
+    throw new TypeError(
+      'logLevelRemap must lower only the branch-level timestamp-optional warning to info',
+    );
+  }
+}
+
 export function validateHostedRenovateConfig(config) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     throw new TypeError('Renovate config must be an object');
@@ -336,6 +412,7 @@ export function validateHostedRenovateConfig(config) {
   }
 
   validateAutomerge(config);
+  validateMinimumReleaseAgeBehaviour(config);
   validateDashboardVisibility(config);
   validatePnpmPins(config);
   validateMajorGroups(config);
