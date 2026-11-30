@@ -144,8 +144,8 @@ Behavior that differs from the earlier Express adapter and is locked by the same
 - Successful responses carry no `ETag`, so a conditional request gets 200 instead of 304. Query strings are parsed by
   `fast-querystring` into the same objects as the earlier `simple` parser: bracket keys stay flat strings and a repeated key
   becomes an array.
-- The urlencoded body parser calls `qs.parse`. The workspace override `'@nestjs/platform-node>qs'` keeps it on a patched
-  qs line until a NodeAdapter release depends on one; the nested-body tests guard that override.
+- The urlencoded body parser calls `qs.parse`. The NodeAdapter release pins a patched qs line itself, so no workspace
+  override is needed; the nested-body tests guard the parse result when that pin moves.
 
 Route matching also differs: a static path segment matches before a parameter whatever the registration order, where Express
 took the first registered route. When a parameter route of one method covers another route's static path, the static route

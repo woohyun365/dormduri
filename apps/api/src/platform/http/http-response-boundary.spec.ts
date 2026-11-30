@@ -385,7 +385,7 @@ describe('real HTTP adapter response and observability boundary', () => {
     return request(url).post('/boundary-probe/echo').set('content-type', type).send(body);
   }
 
-  // Compatibility check for the '@nestjs/platform-node>qs' workspace override: the adapter's
+  // Compatibility check for the qs line that @nestjs/platform-node pins: the adapter's
   // urlencoded parser calls qs.parse for nested keys and arrays.
   it('parses JSON and nested urlencoded bodies', async () => {
     const json = await postEcho('application/json', '{"a":{"b":1},"c":[2,3]}');
