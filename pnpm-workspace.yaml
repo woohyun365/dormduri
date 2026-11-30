@@ -64,7 +64,6 @@ catalog:
 # scripts/dependencies/fixtures/dependency-health-contract.json.
 peerDependencyRules:
   allowedVersions:
-    '@swc/cli>chokidar': '4'
     # eslint-config-next 16.4.6 brings these plugins and wraps the react and import
     # rules for the ESLint 10 rule context; their peer ranges still stop at ESLint 9.
     'eslint-plugin-import>eslint': '10'
