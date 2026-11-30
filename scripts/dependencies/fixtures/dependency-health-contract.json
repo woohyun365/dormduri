@@ -1,8 +1,14 @@
 {
   "schemaVersion": 2,
-  "reviewedAt": "2026-10-30",
+  "reviewedAt": "2026-11-30",
   "reviewAfter": "2026-12-08",
-  "requiredWorkspaceEntries": ["'@swc/cli>chokidar': '4'", "'tsconfck>typescript': '6'"],
+  "requiredWorkspaceEntries": [
+    "'@swc/cli>chokidar': '4'",
+    "'eslint-plugin-import>eslint': '10'",
+    "'eslint-plugin-jsx-a11y>eslint': '10'",
+    "'eslint-plugin-react>eslint': '10'",
+    "'tsconfck>typescript': '6'"
+  ],
   "minimumWorkspaceOverrides": {
     "esbuild": "0.28.2"
   },
@@ -20,6 +26,30 @@
       "reason": "The latest @swc/cli declares optional Chokidar 5, but its current lock snapshot remains on the compatible Chokidar 4 line used by Nest build tooling.",
       "evidence": "API production build and an actual SWC file-change/recompile smoke",
       "revisit": "Remove when @swc/cli resolves Chokidar 5 naturally or widens its peer metadata after the same behavior checks pass."
+    },
+    {
+      "selector": "eslint-plugin-import>eslint",
+      "allowedVersion": "10",
+      "owner": "web-lint-tooling",
+      "reason": "eslint-plugin-import 2.32.0 (latest) still declares ESLint ^9, while eslint-config-next 16.4.6 registers it through fixupPluginRules, which restores the rule-context methods ESLint 10 removed.",
+      "evidence": "Full pnpm lint across the seven ESLint configs and the ESLint API architecture tests (apps/web, apps/backoffice-web, packages/shared) under ESLint 10",
+      "revisit": "Remove when a stable eslint-plugin-import release declares ESLint 10 and the same lint and ESLint API checks pass."
+    },
+    {
+      "selector": "eslint-plugin-jsx-a11y>eslint",
+      "allowedVersion": "10",
+      "owner": "web-lint-tooling",
+      "reason": "eslint-plugin-jsx-a11y 6.10.2 (latest) still declares ESLint ^9; its rules call none of the rule-context or SourceCode methods ESLint 10 removed.",
+      "evidence": "Full pnpm lint across the seven ESLint configs and the ESLint API architecture tests (apps/web, apps/backoffice-web, packages/shared) under ESLint 10",
+      "revisit": "Remove when a stable eslint-plugin-jsx-a11y release declares ESLint 10 (jsx-eslint/eslint-plugin-jsx-a11y#1075) and the same lint and ESLint API checks pass."
+    },
+    {
+      "selector": "eslint-plugin-react>eslint",
+      "allowedVersion": "10",
+      "owner": "web-lint-tooling",
+      "reason": "eslint-plugin-react 7.37.5 (latest) still declares ESLint ^9.7, while eslint-config-next 16.4.6 registers it through fixupPluginRules and the plugin reads scope and ancestors from SourceCode first.",
+      "evidence": "Full pnpm lint across the seven ESLint configs and the ESLint API architecture tests (apps/web, apps/backoffice-web, packages/shared) under ESLint 10",
+      "revisit": "Remove when a stable eslint-plugin-react release declares ESLint 10 (jsx-eslint/eslint-plugin-react#4022) and the same lint and ESLint API checks pass."
     },
     {
       "selector": "tsconfck>typescript",

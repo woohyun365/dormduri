@@ -77,7 +77,7 @@ export class LegalPublishedVersionReader {
     kinds: readonly LegalDocumentKind[],
     endpoint: LegalReadEndpoint,
   ): Promise<LegalPublishedRead> {
-    let fresh: Map<LegalDocumentKind, KindSnapshot> | null = null;
+    let fresh: Map<LegalDocumentKind, KindSnapshot> | null;
     const progress: { step: ReadStep } = { step: 'database_time' };
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {

@@ -180,7 +180,8 @@ test('retained security overrides and resolved lock entries keep the known vulne
         'baseline-browser-mapping': '2.11.18',
         'engine.io': '6.6.10',
         'fast-uri': '3.1.9',
-        'js-yaml': '4.3.2',
+        // No js-yaml floor: ESLint 10 dropped @eslint/eslintrc, the only parent that resolved it, so
+        // the graph has no js-yaml line left. The vulnerable list below still keeps 4.1.1 and 4.3.1 out.
         multer: '2.5.0',
         mysql2: '3.24.3',
         next: '16.4.1',

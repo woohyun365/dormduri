@@ -108,12 +108,12 @@
     },
     {
       "name": "js-yaml",
-      "owner": "lint-and-nest-cli",
-      "parent": "eslint/Nest CLI",
+      "owner": "lint-tooling",
+      "parent": "eslint 9 > @eslint/eslintrc",
       "classification": "cli-only",
       "action": "toolchain-remediation",
-      "mitigation": "ESLint and Nest CLI parents both accept JS-YAML 4.3.2 through their declared ranges, so the patched version resolves naturally without a root override.",
-      "revisit": "Recheck the graph when @eslint/eslintrc, cosmiconfig, ESLint, or Nest CLI changes its JS-YAML ownership."
+      "mitigation": "ESLint 10 no longer depends on @eslint/eslintrc, the only parent that resolved JS-YAML, so the dev graph has no JS-YAML line; the default branch keeps the patched 4.3.2 through ESLint 9 until the next promotion.",
+      "revisit": "Delete this entry once the default branch no longer resolves js-yaml, and recheck the graph if a lint or CLI parent adds JS-YAML again."
     },
     {
       "name": "lodash",

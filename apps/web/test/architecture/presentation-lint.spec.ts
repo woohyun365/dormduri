@@ -36,8 +36,15 @@ function importErrorLines(messages: Linter.LintMessage[]) {
   return [...new Set(errorLines(messages, 'no-restricted-imports'))];
 }
 
-async function ruleEntry(filePath: string, ruleId: string) {
+// ESLint 10 resolves undefined for a file its config ignores; these checks need the effective config.
+async function configFor(filePath: string) {
   const config = await eslint.calculateConfigForFile(path.join(webRoot, filePath));
+  if (!config) throw new Error(`no ESLint config for ${filePath}`);
+  return config;
+}
+
+async function ruleEntry(filePath: string, ruleId: string) {
+  const config = await configFor(filePath);
   return config.rules?.[ruleId];
 }
 
@@ -160,10 +167,10 @@ describe('screens raw value rules', { timeout: 60_000 }, () => {
       'src/screens/landing/LandingScreen.tsx',
       'src/screens/landing/model/rules.ts',
     ]) {
-      const config = await eslint.calculateConfigForFile(path.join(webRoot, file));
-      const typeAware = Object.entries(config.rules ?? {}).filter(([ruleId, entry]) => {
-        const severity = Array.isArray(entry) ? entry[0] : entry;
-        if (severity === 0 || severity === 'off') return false;
+      const config = await configFor(file);
+      // The calculated config normalizes every rule to [numeric severity, ...options].
+      const typeAware = Object.entries(config.rules ?? {}).filter(([ruleId, [severity]]) => {
+        if (severity === 0) return false;
         const slash = ruleId.lastIndexOf('/');
         const plugin = slash === -1 ? undefined : config.plugins?.[ruleId.slice(0, slash)];
         const rule = plugin?.rules?.[ruleId.slice(slash + 1)] as
@@ -392,9 +399,7 @@ describe('screens sensor rules', { timeout: 60_000 }, () => {
   });
 
   it('reports jsx-a11y recommended rules and empty blocks as errors, tests included', async () => {
-    const config = await eslint.calculateConfigForFile(
-      path.join(webRoot, 'src/screens/landing/LandingScreen.tsx'),
-    );
+    const config = await configFor('src/screens/landing/LandingScreen.tsx');
     const plugin = config.plugins?.['jsx-a11y'] as
       { configs: { recommended: { rules: Record<string, Linter.RuleEntry> } } } | undefined;
     const recommended = Object.entries(plugin?.configs.recommended.rules ?? {})
@@ -425,7 +430,7 @@ describe('screens sensor rules', { timeout: 60_000 }, () => {
 
   it('keeps the recommended options instead of options inherited from eslint-config-next', async () => {
     const file = 'src/screens/landing/LandingScreen.tsx';
-    const config = await eslint.calculateConfigForFile(path.join(webRoot, file));
+    const config = await configFor(file);
     const plugin = config.plugins?.['jsx-a11y'] as
       { configs: { recommended: { rules: Record<string, Linter.RuleEntry> } } } | undefined;
     const recommended = Object.entries(plugin?.configs.recommended.rules ?? {}).filter(

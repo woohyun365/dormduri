@@ -28,7 +28,7 @@ overrides:
 
 catalog:
   '@types/node': 26.6.11
-  '@eslint/js': 9.39.5
+  '@eslint/js': 10.0.1
   '@playwright/test': 1.65.1
   '@sentry/nextjs': 10.78.0
   '@tailwindcss/postcss': 4.3.5
@@ -38,7 +38,7 @@ catalog:
   '@typescript-eslint/parser': 8.74.0
   '@vitejs/plugin-react': 6.3.0
   '@vitest/coverage-v8': 5.1.2
-  eslint: 9.39.5
+  eslint: 10.16.0
   eslint-config-next: 16.4.6
   eslint-config-prettier: 10.1.8
   next: 16.4.6
@@ -58,4 +58,9 @@ catalog:
 peerDependencyRules:
   allowedVersions:
     '@swc/cli>chokidar': '4'
+    # eslint-config-next 16.4.6 brings these plugins and wraps the react and import
+    # rules for the ESLint 10 rule context; their peer ranges still stop at ESLint 9.
+    'eslint-plugin-import>eslint': '10'
+    'eslint-plugin-jsx-a11y>eslint': '10'
+    'eslint-plugin-react>eslint': '10'
     'tsconfck>typescript': '6'

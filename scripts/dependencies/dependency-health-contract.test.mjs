@@ -30,6 +30,9 @@ test('peer exceptions stay dated, scoped, and owner-backed', () => {
   assert.ok(Date.parse(contract.reviewAfter) > Date.parse(contract.reviewedAt));
   assert.deepEqual(contract.peerExceptions.map(({ selector }) => selector).sort(), [
     '@swc/cli>chokidar',
+    'eslint-plugin-import>eslint',
+    'eslint-plugin-jsx-a11y>eslint',
+    'eslint-plugin-react>eslint',
     'tsconfck>typescript',
   ]);
   for (const exception of contract.peerExceptions) {
