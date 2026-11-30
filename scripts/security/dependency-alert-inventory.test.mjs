@@ -169,6 +169,8 @@ test('retained security overrides and resolved lock entries keep the known vulne
       workspace,
       lockfile,
       minimumWorkspaceOverrides: {
+        // @prisma/config pins effect exactly; 3.22.1 carries the GHSA-7589-6fvf-x4pw fix.
+        '@prisma/config>effect': '3.22.1',
         postcss: '8.5.28',
       },
       minimumLockResolutions: {
@@ -178,6 +180,7 @@ test('retained security overrides and resolved lock entries keep the known vulne
         '@humanfs/node': '0.16.8',
         '@vitest/mocker': '5.0.3',
         'baseline-browser-mapping': '2.11.18',
+        effect: '3.22.1',
         'engine.io': '6.6.10',
         'fast-uri': '3.1.9',
         // No js-yaml floor: ESLint 10 dropped @eslint/eslintrc, the only parent that resolved it, so
@@ -240,6 +243,7 @@ test('retained security overrides and resolved lock entries keep the known vulne
     'brace-expansion@5.0.10',
     'brace-expansion@5.0.11',
     'deepmerge@4.3.1',
+    'effect@3.20.0',
     'fast-uri@3.1.2',
     'fast-uri@3.1.6',
     'flatted@3.3.3',
@@ -280,7 +284,10 @@ test('residual no-fix and retained-override exceptions stay evidence-backed', ()
   for (const packageName of [
     '@humanfs/node',
     'baseline-browser-mapping',
+    'effect',
+    'glob',
     'js-yaml',
+    'minimatch',
     'mysql2',
     'next',
     'postcss',
