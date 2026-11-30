@@ -10,7 +10,6 @@
 `pnpm codex:preflight` 또는
 `node scripts/agents/codex/session-preflight.mjs --resume --plan <repository-relative-plan> --json`이 소비합니다.
 탐색은 공통 reader의 `.plans`입니다.
-Source caller 전환은 local plan 파일 이동의 완료 증거가 아니며, 이동은 별도 owner receipt로 확인합니다.
 
 `schemaVersion: 2`의 기존 CLI 옵션과 `resume.plan.{path,exists}`는 유지합니다.
 Fresh 모드의 `resume`은 `null`입니다. `activePlans`는 canonical `.plans`의

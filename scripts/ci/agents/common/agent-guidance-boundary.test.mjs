@@ -297,7 +297,7 @@ test('agentic decisions and orchestration keep bounded single-first routing', ()
   assert.match(codexEffortRouting, /역할을 prompt label로 가장하지 않고/u);
 });
 
-test('repository scripts do not mutate tool-owned state or generate durable documentation', () => {
+test('repository scripts do not generate durable documentation', () => {
   const generatedDocsPattern =
     /\b(?:appendFile|copyFile|mkdir|rename|rm|unlink|writeFile)(?:Sync)?\s*\(\s*(?:['"`]docs\/|resolve\([^)]*['"`]docs(?:\/|['"`]))/u;
   const violations = workingPaths()
@@ -464,7 +464,7 @@ test('tracked files do not point to renamed local workspace roots', () => {
   assert.deepEqual(matches, []);
 });
 
-test('the local artifact guide describes the shared layout without host runtime paths', () => {
+test('the local artifact guide describes the shared layout', () => {
   const guide = readFileSync(resolve(repoRoot, '.artifacts/README.md'), 'utf8');
 
   for (const pattern of [

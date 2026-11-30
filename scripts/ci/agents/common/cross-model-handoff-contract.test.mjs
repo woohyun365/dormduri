@@ -166,7 +166,7 @@ test('H4 matrix is explicitly unqualified, bidirectional, runner-oracle-owned an
   }
 });
 
-test('tracked workflow docs discover the neutral contract without local plan authority', () => {
+test('tracked workflow docs discover the neutral contract', () => {
   const repoRoot = resolve(import.meta.dirname, '../../../..');
   const adapterPath = resolve(
     repoRoot,

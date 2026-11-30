@@ -18,7 +18,6 @@ import test from 'node:test';
 
 const repoRoot = resolve(import.meta.dirname, '../../../..');
 const head = 'a'.repeat(40);
-const otherHead = 'b'.repeat(40);
 
 function fixture(t, options = {}) {
   const root = realpathSync(mkdtempSync(resolve(tmpdir(), 'knu-session-preflight-')));
@@ -45,39 +44,24 @@ function fixture(t, options = {}) {
   put('README.md', 'public fixture file');
   const settings = { head, branch: 'fix/example', status: '', ...options };
   const stub = `#!${process.execPath}
-import { appendFileSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 const config = JSON.parse(readFileSync(new URL('../settings.json', import.meta.url), 'utf8'));
 const args = process.argv.slice(2);
 const kind = process.argv[1].split('/').pop();
-appendFileSync(new URL('../calls.jsonl', import.meta.url), JSON.stringify([kind, ...args]) + '\\n');
 const key = JSON.stringify(args);
 if (kind === 'git') {
  const known = new Map([
   [JSON.stringify(['branch','--show-current']), config.branch],
   [JSON.stringify(['rev-parse','HEAD']), config.head],
   [JSON.stringify(['status','--porcelain=v1','-z','--untracked-files=all']), config.status],
-  ...[config.head, '${otherHead}'].flatMap(sha => [sha, sha.slice(0, 8)].map(value => [JSON.stringify(['rev-parse','--verify','--end-of-options',value+'^{commit}']), sha])),
  ]);
  if (known.has(key)) { process.stdout.write(known.get(key) + (args[0] === 'status' ? '' : '\\n')); process.exit(0); }
- if (args[0] === 'rev-parse' && args[1] === '--verify' && args[2] === '--end-of-options' && /^[a-f0-9]{7,40}\\^\\{commit\\}$/.test(args[3] ?? '')) process.exit(1);
 } else { process.stderr.write('UNEXPECTED COMMAND'); process.exit(92); }
 if (kind === 'git') { process.stderr.write('UNEXPECTED COMMAND'); process.exit(92); }
 `;
   for (const bin of ['git']) chmodSync(put(`bin/${bin}`, stub), 0o755);
-  const lines = (name) => {
-    try {
-      return readFileSync(resolve(root, name), 'utf8')
-        .trim()
-        .split('\n')
-        .filter(Boolean)
-        .map(JSON.parse);
-    } catch {
-      return [];
-    }
-  };
   const run = (args = ['--fresh', '--json']) => {
     put('settings.json', JSON.stringify(settings));
-    put('calls.jsonl', '');
     const result = spawnSync(
       process.execPath,
       [resolve(root, 'scripts/agents/codex/session-preflight.mjs'), ...args],
@@ -89,7 +73,7 @@ if (kind === 'git') { process.stderr.write('UNEXPECTED COMMAND'); process.exit(9
       },
     );
     assert.ok(!result.stderr.includes('UNEXPECTED COMMAND'), result.stderr);
-    return { ...result, calls: lines('calls.jsonl') };
+    return result;
   };
   const summary = (args) => {
     const r = run(args);

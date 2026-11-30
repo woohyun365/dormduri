@@ -178,7 +178,7 @@ function resolveRepositoryPath(input) {
 }
 
 // Check every component before opening a body, including symlinked owner directories.
-function inspectPath(input, owner = '', kind = 'file') {
+function inspectPath(input, owner) {
   if (typeof input !== 'string' || !input || isAbsolute(input)) return { safe: false };
   const absolute = resolve(repoRoot, input);
   const path = relative(repoRoot, absolute);
@@ -186,7 +186,7 @@ function inspectPath(input, owner = '', kind = 'file') {
     !path ||
     path === '..' ||
     path.startsWith(`..${sep}`) ||
-    (owner && path !== owner && !path.startsWith(`${owner}/`))
+    (path !== owner && !path.startsWith(`${owner}/`))
   )
     return { safe: false };
   const parts = path.split(sep);
@@ -197,11 +197,7 @@ function inspectPath(input, owner = '', kind = 'file') {
       const stat = lstatSync(current);
       if (
         stat.isSymbolicLink() ||
-        (index < parts.length - 1
-          ? !stat.isDirectory()
-          : kind === 'directory'
-            ? !stat.isDirectory()
-            : !stat.isFile())
+        (index < parts.length - 1 ? !stat.isDirectory() : !stat.isFile())
       )
         return { safe: false };
     }

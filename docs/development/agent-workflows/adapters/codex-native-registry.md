@@ -55,7 +55,7 @@ Project hook(`.codex/hooks.json` → `.codex/hooks/knu-subagent-hooks.mjs`)은 �
   수락·해제된 것으로 보고 후속·메시지를 deny합니다. Hook은 그 파일의 전제(완료 대조·child 종료)를 다시 보지 않습니다.
 - **Parent 쓰기**: 모든 `knu_*` 역할은 읽기 전용이고 구현은 Lead가 하므로([DA-023](../agentic-architecture-decisions.md#executor-retirement))
   hook은 Parent의 `apply_patch`를 판정하거나 기록하지 않습니다.
-- **내장 역할**: project hook이 로드된 세션에서는 이 repository 안의 내장 역할(`default` 등) spawn이 막힙니다. third-party 역할은 [호환 지침](./README.md#third-party-plugin-호환) (가)를 따릅니다.
+- **내장 역할**: project hook이 로드된 세션에서는 이 repository 안의 내장 역할(`default` 등) spawn이 막힙니다. third-party 역할은 [호환 지침](./README.md#third-party-plugin-호환) 1을 따릅니다.
   Repository 위임은 `knu_*` 역할로 합니다.
 - **완료 기록**: SubagentStart·SubagentStop은 Parent session별 `.codex/state/knu-subagent-hooks/<session>.jsonl`에 child
   `agent_id`·`agent_type`·`model`, child rollout의 task path, own-turn model·effort를 남깁니다. SubagentStart의 `model`은

@@ -1,7 +1,7 @@
 # Parent-owned subagent lifecycle
 
-결과 회수·writer 소유권·검증 의무는 host 공통입니다. 아래 `agent thread limit reached`, native close capability와
-Claude Code의 실제 subagent 종료·permission 동작은
+결과 회수·writer 소유권·검증 의무는 host 공통입니다. 아래 `agent thread limit reached`와 native close capability는
+Codex runtime에 한정합니다. Claude Code의 실제 subagent 종료·permission 동작은
 [Claude Code adapter](./adapters/claude-code.md)와 현재 host 관측으로 판정하고, 이 절차를 그대로 이식하지 않습니다.
 
 Parent가 child 작업 완료 후 결과 회수·capability별 cleanup 판정·자원 관측과 `agent thread limit reached` 복구를 소유합니다.

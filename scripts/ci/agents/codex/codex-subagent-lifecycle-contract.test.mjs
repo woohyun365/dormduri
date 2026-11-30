@@ -268,12 +268,10 @@ test('stop and resume do not silently reopen owned writes or supply native capab
   assert.match(guide, /새 task 이름.*retry ceiling.*초기화하지/u);
 });
 
-test('lifecycle guides use portable links and do not depend on a local implementation plan', () => {
+test('lifecycle guides use portable links and cite no implementation phase', () => {
   for (const path of ownerPaths) {
     const source = read(path);
     assert.doesNotMatch(source, /\bPhase\s+\d|\/Users\/|\/private\/tmp\//u);
-    // Continuity legitimately documents generic plan locations, not a dependency
-    // on this task's ignored plan. Lifecycle guides must remain plan-independent.
     for (const [, href] of source.matchAll(/\]\(([^)]+)\)/gu)) {
       if (/^https?:/u.test(href) || href.startsWith('#')) continue;
       const target = resolve(dirname(resolve(repoRoot, path)), href.split('#')[0]);

@@ -58,7 +58,7 @@ API의 `directAssignment` 또는 선택된 child별 `assignments`, `currentSnaps
 
 - Agent가 만든 screenshot·dev server log·검증 출력은 app 하위 디렉터리가 아니라
   [`.artifacts/`](../../../../.artifacts/README.md#배치-규칙)에 둡니다. repository script는 `resolveArtifactPath()`를 씁니다.
-- `pnpm check:fast`(pre-commit)는 `scripts/git/workspace-layout-check.mjs`로 root 밖 runtime state와 옛 root 이름을 탐지해(모르는 root는 [호환 지침](./README.md#third-party-plugin-호환) (다))
+- `pnpm check:fast`(pre-commit)는 `scripts/git/workspace-layout-check.mjs`로 root 밖 runtime state와 옛 root 이름을 탐지해(모르는 root는 [호환 지침](./README.md#third-party-plugin-호환) 3)
   commit을 멈춥니다. 탐지이지 차단 장치가 아니므로 발견하면 내용을 옮기고 시작 위치를 바로잡습니다.
 
 ## Reasoning effort routing
@@ -173,9 +173,9 @@ Parent+child+QA+수정/복구 총 비용의 절감 실측이 아닙니다. Token
 [decision packet](../owner-lead-collaboration.md#짧은-협의-decision-packet)이 정하고, 이 절은 Codex의 수단만 정합니다.
 
 - Default mode는 권장안과 되돌릴 수 있는지를 담은 평문 질문을 하나씩 묻고, 글로 쓴 객관식 선택지를 쓰지 않습니다.
-  codex-cli 0.169.0의 Default mode에도 `request_user_input`이 있지만 host 지시가 그 도구를 답이 결과를 낫게 하는 선택적
-  질문에만 쓰게 하므로, 진행에 필요한 사용자 결정은 평문으로 묻습니다.
+  codex-cli 0.169.0의 Default mode에도 `request_user_input`·`request_user_input_async`가 있지만 host 지시가 두 도구를 답이
+  결과를 낫게 하는 선택적 질문에만 쓰게 합니다.
 - 선택지를 나란히 비교해야 하면 Plan mode(`request_user_input`, 질문 1~3개) 전환을 안내합니다.
 - Default mode template의 "가정으로 진행"은 discovery 판정이 Defer·Infer인 항목에만 적용합니다. Escalate·Ask 항목은
-  가정하지 않고 묻습니다. codex-cli 0.169.0 관측에서 사용자만 정할 선택이 든 분석 요청은 묻지도 고르지도 않고 비교만 낸 뒤
-  결정을 사용자에게 남겼습니다. 그 선택이 다음 단계를 막을 때 위 평문 질문으로 묻습니다.
+  가정하지 않고 묻습니다. codex-cli 0.169.0 관측에서는 사용자만 정할 선택이 든 분석 요청에 질문 도구도 평문 질문도 쓰지 않고
+  비교만 낸 뒤 결정을 사용자에게 남겼고, Plan mode 전환도 안내하지 않았습니다. 이 관측은 위 규칙을 바꾸지 않습니다.

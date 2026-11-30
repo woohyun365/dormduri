@@ -31,6 +31,7 @@ function fixture(t) {
 
 test('missing common root is explicit, never reads legacy runtime or creates files', (t) => {
   const { root, put } = fixture(t);
+  put('runtime/plans/legacy.md');
   assert.deepEqual(discoverPlans(root), {
     plans: [],
     issues: ['missing-root'],

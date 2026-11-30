@@ -348,7 +348,7 @@ test('visual corpus retains content, authority, style freedom and refinement cha
   }
 });
 
-test('durable visual guidance does not depend on a local plan or implementation phase', () => {
+test('durable visual guidance does not cite an implementation phase', () => {
   for (const path of [...visualGuidePaths, ...entryPaths]) {
     const source = read(path);
 
