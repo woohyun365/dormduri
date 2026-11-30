@@ -45,8 +45,8 @@ Repository-policy lane은 다음 두 경계를 함께 유지한다.
 
 - 전체 job: `timeout-minutes: 15`
 - `Setup workspace` step: `timeout-minutes: 10`. 이 step은 `.github/actions/setup-workspace`로 pnpm bootstrap, Node 설정,
-  pnpm store 복원, frozen install을 차례로 실행한다. 이 action은 모든 lane job이 같이 쓰고, composite action 안의 step에는
-  상한을 따로 두지 않으므로 상한은 이 action을 부르는 step에 둔다.
+  pnpm store 복원, frozen install을 차례로 실행한다. 이 action은 pnpm을 쓰는 lane job이 같이 쓰고, composite action 안의
+  step에는 상한을 따로 두지 않으므로 상한은 이 action을 부르는 step에 둔다.
 
 전체 budget은 관측된 약 7분의 setup tail과 실제 policy 작업을 수용한다. 별도 setup cap은 외부 bootstrap과 설치가 무기한
 기다리지 않게 한다. pnpm version, action SHA, Node version, cache key, frozen install, policy 및 formatting 명령은 timeout
@@ -56,8 +56,8 @@ Repository-policy lane은 다음 두 경계를 함께 유지한다.
 
 1. 실패 job에서 최초로 실패하거나 취소된 step을 확인한다.
 2. `Setup workspace` step이 10분 상한이나 job budget에서 끝나고 이후 step이 모두 skipped라면 이 문서의 경계로 분류한다.
-   Log에서 그 step 안의 `Setup pnpm` group이 끝나지 않았으면 pnpm bootstrap 지연이고, `pnpm install --frozen-lockfile`
-   group에서 멈췄으면 설치 단계의 registry 지연이다.
+   그 step log의 마지막 출력이 pnpm/action-setup의 pnpm bootstrap이면 bootstrap 지연이고, `pnpm install --frozen-lockfile`의
+   진행 출력이면 설치 단계의 registry 지연이다.
 3. `Verify repository policy scripts` 또는 `Verify repository formatting`이 실제로 실행되어 실패했다면 timeout으로
    분류하지 말고 해당 assertion/format output을 해결한다.
 4. 같은 run의 다른 job에서 pnpm setup duration을 비교한다. 여러 job이 동시에 지연되면 provider/bootstrap trigger일

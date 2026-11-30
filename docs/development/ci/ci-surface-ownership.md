@@ -237,7 +237,8 @@ CI에서는 그 파일을 바꾸는 PR이나 설정 변경을 포함하는 `dev`
 
 - `packages/eslint-config/**`, `packages/tsconfig/**`: 모든 workspace의 lint·typecheck 설정을 바꿉니다.
 - `.github/workflows/ci.yml`: 분류와 모든 lane의 실행 graph 자체를 바꿉니다.
-- `.github/actions/**`: 모든 lane job이 pnpm·Node 설정, pnpm store 복원, 설치를 이 composite action으로 합니다.
+- `.github/actions/**`: pnpm을 쓰는 lane job이 pnpm·Node 설정, pnpm store 복원, 설치를 이 composite action으로 합니다
+  (설치가 필요 없는 Infrastructure container config gate는 설정만 합니다).
 - `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version`, `.lintstagedrc.mjs`: 모든 lane의 install과
   toolchain 입력을 바꿉니다.
 

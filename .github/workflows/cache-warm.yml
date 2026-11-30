@@ -1,7 +1,7 @@
 name: Cache warm
 
-# Pull request runs only restore caches; this workflow is the one place that saves them (repository-structure S3-Q2). A
-# dev push that changes a cache key saves each family (pnpm store, Next build cache, Web TypeScript build info) on
+# Pull request runs only restore caches; this workflow is the one place that saves them. A dev push that changes a cache
+# key saves each family (pnpm store, Next build cache, Web TypeScript build info) on
 # refs/heads/dev, where every pull request into dev can restore it, then deletes the earlier dev entries of each family
 # (docs/architecture/platform/monorepo-ci.md "Build와 cache 경계"). It is not a required check.
 on:
@@ -42,7 +42,8 @@ jobs:
     if: ${{ github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    # The Web gate's build environment (.github/workflows/web-ci.yml web-core), so the saved caches match its keys.
+    # The Web gate's build environment (.github/workflows/web-ci.yml web-core; the workflow contract test compares the two
+    # env blocks), so the saved caches come from the same build inputs as the gate that restores them.
     env:
       NEXT_PUBLIC_APP_URL: https://ci.dormduri.invalid
       NEXT_PUBLIC_SENTRY_ENABLED: '0'
@@ -131,8 +132,8 @@ jobs:
           echo "- next_build_cache_hit: ${{ steps.next-cache.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- web_tsc_cache_hit: ${{ steps.web-tsc-cache.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
 
-  # The only job that may delete caches. It deletes only when this run's commit is still the dev head when it reads it;
-  # otherwise a later dev push's run, or the 7-day unaccessed expiry, removes the earlier entries.
+  # The only job that may delete caches. It deletes only when this run is the newest cache-warm run on dev; a re-run of
+  # an older run, or a run with a newer one queued behind it, leaves the pruning to that newer run.
   prune:
     name: Prune earlier dev caches
     needs: warm

@@ -109,8 +109,9 @@ function assertSinglePnpmSetupPin(pins) {
 }
 
 // The five lane workflows set up pnpm, Node.js and the restored pnpm store through one composite action. Only the
-// dev-push cache-warm workflow saves caches (repository-structure S3-Q2): a pull request run restores the caches of its
-// base branch, and a cache it saves is restorable only by re-runs of that pull request.
+// dev-push cache-warm workflow saves caches (docs/architecture/platform/monorepo-ci.md "Build와 cache 경계"): a pull
+// request run restores the caches of its base branch, and a cache it saves is restorable only by re-runs of that pull
+// request.
 const LANE_WORKFLOWS = ['ci.yml', 'api-ci.yml', 'backoffice-ci.yml', 'web-ci.yml', 'infra-ci.yml'];
 const SETUP_ACTION_PATH = '.github/actions/setup-workspace/action.yml';
 const SETUP_ACTION_USE = 'uses: ./.github/actions/setup-workspace';
@@ -380,7 +381,8 @@ test('every workflow and local action pins pnpm/action-setup to one full commit 
 });
 
 // The cap covers pnpm bootstrap, Node.js setup, the store restore and the install, which the workspace action runs as one
-// step (Owner S3aPR-Q4); the policy and formatting steps keep the rest of the job budget.
+// step (docs/development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md); the policy and formatting steps keep
+// the rest of the job budget.
 test('the repository policy gate bounds workspace setup, install included, before policy execution', () => {
   const repositoryPolicyJob = workflowJob(read('.github/workflows/ci.yml'), 'repo_policy');
   const setupAction = read(SETUP_ACTION_PATH);
@@ -529,7 +531,7 @@ test('lane workflow jobs that run pnpm set up through the shared workspace actio
   assert.ok(!runsPnpm('      # pnpm install runs elsewhere'));
 });
 
-test('the cache-warm workflow saves each cache family only from dev pushes and prunes only from the dev head', () => {
+test('the cache-warm workflow saves each cache family only from dev pushes and prunes only from the newest dev run', () => {
   const cacheWarm = read(`.github/workflows/${CACHE_WARM_WORKFLOW}`);
   const webWorkflow = read('.github/workflows/web-ci.yml');
   const trigger = cacheWarm.slice(
@@ -585,6 +587,22 @@ test('the cache-warm workflow saves each cache family only from dev pushes and p
     'pnpm web:typecheck:prepared',
     'pnpm web:build:prepared',
   ]);
+  // The caches come from the Web gate's build inputs: the same job environment and the same step environment for the
+  // typecheck and the production build.
+  const jobEnv = (job) => job.match(/^ {4}env:\n((?: {6}\S.*\n)+)/mu)?.[1];
+  const webCore = workflowJob(webWorkflow, 'web-core');
+  assert.ok(jobEnv(webCore), 'the Web gate job environment must be found');
+  assert.equal(
+    jobEnv(warm),
+    jobEnv(webCore),
+    'cache-warm must build with the Web gate job environment',
+  );
+  for (const stepEnv of [
+    'NODE_OPTIONS: --max-old-space-size=4096',
+    'SENTRY_AUTH_TOKEN: sentry-ci-secret-must-not-ship',
+  ]) {
+    assert.ok(webCore.includes(stepEnv) && warm.includes(stepEnv), stepEnv);
+  }
 
   const prune = jobs.find(({ id }) => id === 'prune').text;
   assertIncludesAll(prune, [
@@ -759,13 +777,19 @@ test('Backoffice CI migrates the public schema before TypedSQL and times every s
     ],
   };
 
-  // The install stage runs inside the workspace action with the job's timing scope.
+  // The install stage runs inside the workspace action with the job's timing scope; the action times the install only
+  // for a non-empty scope, so each job names its own scope (the --scope value each job used before the action).
   assert.ok(read(SETUP_ACTION_PATH).includes('--stage=install -- '));
+  const installScopes = { api: 'Backoffice', web: 'BackofficeWeb' };
   for (const [name, job] of Object.entries(jobs)) {
+    assert.match(
+      job,
+      new RegExp(`^ +install-timing-scope: ${installScopes[name]}$`, 'mu'),
+      `${name}: install timing scope`,
+    );
     assertIncludesAll(job, [
       'pnpm --dir packages/database exec prisma migrate deploy --schema prisma/schema.prisma',
       SETUP_ACTION_USE,
-      'install-timing-scope: ',
       // The `--` after the stage name keeps one stage from matching another that starts with it (`storybook`).
       ...stages[name].filter((stage) => stage !== 'install').map((stage) => `--stage=${stage} -- `),
       'total_duration_seconds',

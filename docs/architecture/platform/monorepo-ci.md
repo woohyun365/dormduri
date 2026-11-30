@@ -125,8 +125,9 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   owner-local disposable schema migration은 별도 test isolation 경계다.
 - Web core job은 Next production build를 한 번 수행하고 같은 workspace의 standalone artifact로 desktop/mobile Chromium
   smoke를 실행한다. Web unit job은 독립적으로 실행되어 static/build/browser와 wall time을 공유하지 않는다.
-- pnpm을 쓰는 lane job은 모두 local composite action `.github/actions/setup-workspace`로 pnpm·Node를 설정하고, pnpm store를
-  복원한 뒤 `pnpm install --frozen-lockfile`을 한 step에서 실행한다. API·Backoffice·Web job은 `install-timing-scope`를 넘겨
+- pnpm을 쓰는 lane job은 local composite action `.github/actions/setup-workspace`로 pnpm·Node를 설정하고, pnpm store를
+  복원한 뒤 `pnpm install --frozen-lockfile`을 한 step에서 실행한다. 설치가 필요 없는 Infrastructure container config gate는
+  `install: 'false'`로 설정만 하고 복원·설치를 건너뛴다. API·Backoffice·Web job은 `install-timing-scope`를 넘겨
   install stage 시간을 summary에 남긴다. `actions/setup-node`의 자동 cache는 끈다("To turn off automatic caching, set
   `package-manager-cache` to `false`."). setup-node의 저장은 post step이라 lane job에서 저장만 끌 수 없기 때문이다. Store key는
   `<os>-<arch>-pnpm-store-<lockfile hash>`이고 restore-keys는 `<os>-<arch>-pnpm-store-` 접두다. 접두가 여럿 맞으면 가장 최근
@@ -146,9 +147,11 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   Next·Web TypeScript는 Web gate와 같은 명령·env·key로 build하고 저장한다.
 - 저장 뒤 정리 job(`actions: write`는 이 job만)이 family마다 이번 run의 key만 남기고 `refs/heads/dev`의 앞 entry를 REST API로
   지운다. 한도 초과 때 GitHub가 마지막 접근 순으로 지우는 eviction("GitHub will save the new cache but will begin evicting
-  caches until the total size is less than the repository limit.")에 맡기지 않는다. Run commit이 정리 직전 `dev` head가 아니면
-  지우지 않고, 그 앞 entry는 다음 cache-warm run의 정리나 7일 미접근 삭제("GitHub will remove any cache entries that have not
-  been accessed in over 7 days.")가 지운다. 남길 entry가 목록에 없는 family는 지우지 않는다. 선택 규칙은
+  caches until the total size is less than the repository limit.")에 맡기지 않는다. 정리는 그 run이 `dev`의 가장 최근
+  cache-warm run일 때만 한다(REST workflow run 목록의 첫 run id와 비교). 옛 run의 재실행이나 뒤에 더 새 run이 기다리는 run은
+  지우지 않고 그 정리를 더 새 run에 맡긴다. Cache key 입력을 바꾸지 않은 `dev` push는 run을 만들지 않으므로 정리를 막지
+  않는다. 남길 entry가 목록에 없는 family는 지우지 않고, 목록을 읽은 뒤 이미 없어진 entry는 건너뛴다. 정리가 남긴 entry는
+  7일 미접근 삭제("GitHub will remove any cache entries that have not been accessed in over 7 days.")가 지운다. 선택 규칙은
   `scripts/ci/performance/github-actions-cache-prune.mjs`와 그 test가 고정한다.
 - Playwright browser binary는 cache하지 않는다("Caching browser binaries is not recommended, since the amount of time it
   takes to restore the cache is comparable to the time it takes to download the binaries.").

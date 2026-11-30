@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   CACHE_WARM_REF,
+  CACHE_WARM_WORKFLOW,
   pruneDecision,
   runCachePrune,
   staleCacheEntries,
@@ -67,51 +68,60 @@ test('rejects a kept key that belongs to another family', () => {
   );
 });
 
-test('prunes only from the dev ref when the run commit is still the dev head', () => {
-  assert.deepEqual(pruneDecision({ ref: CACHE_WARM_REF, runSha: 'a', devHeadSha: 'a' }), {
+test('prunes only from the dev ref when the run is the newest cache-warm run on dev', () => {
+  assert.deepEqual(pruneDecision({ ref: CACHE_WARM_REF, runId: '101', latestRunId: 101 }), {
     prune: true,
-    reason: 'run-is-dev-head',
+    reason: 'run-is-latest',
   });
-  // An overlapping earlier run, or a re-run of one, finds a newer dev head.
-  assert.deepEqual(pruneDecision({ ref: CACHE_WARM_REF, runSha: 'a', devHeadSha: 'b' }), {
+  // A re-run of an older run, or a run with a newer one queued behind it, leaves the pruning to the newer run.
+  assert.deepEqual(pruneDecision({ ref: CACHE_WARM_REF, runId: '101', latestRunId: 102 }), {
     prune: false,
-    reason: 'dev-head-moved',
+    reason: 'newer-run-exists',
   });
   // A manual dispatch from another branch deletes nothing.
-  assert.deepEqual(pruneDecision({ ref: 'refs/heads/feature', runSha: 'a', devHeadSha: 'a' }), {
+  assert.deepEqual(pruneDecision({ ref: 'refs/heads/feature', runId: '101', latestRunId: 101 }), {
     prune: false,
     reason: 'not-dev-ref',
   });
-  assert.deepEqual(pruneDecision({ ref: CACHE_WARM_REF, runSha: 'a', devHeadSha: '' }), {
-    prune: false,
-    reason: 'dev-head-unknown',
-  });
+  for (const ids of [
+    { runId: '101', latestRunId: '' },
+    { runId: '', latestRunId: 101 },
+  ])
+    assert.deepEqual(pruneDecision({ ref: CACHE_WARM_REF, ...ids }), {
+      prune: false,
+      reason: 'run-unknown',
+    });
 });
 
-function fakeGithub({ devHeadSha, pages }) {
+const RUNS_URL = `https://api.example.test/repos/owner/repo/actions/workflows/${CACHE_WARM_WORKFLOW}/runs?branch=dev&exclude_pull_requests=true&per_page=1`;
+
+function fakeGithub({ latestRunId, pages, gone = [] }) {
   const calls = [];
   const fetchImpl = async (url, init = {}) => {
     const method = init.method ?? 'GET';
     calls.push(`${method} ${url}`);
     const { pathname, searchParams } = new URL(url);
-    if (pathname.endsWith('/git/ref/heads/dev')) {
-      return Response.json({ object: { sha: devHeadSha } });
+    if (pathname.endsWith(`/actions/workflows/${CACHE_WARM_WORKFLOW}/runs`)) {
+      return Response.json({ workflow_runs: latestRunId ? [{ id: latestRunId }] : [] });
     }
     if (pathname.endsWith('/actions/caches') && method === 'GET') {
       const page = Number(searchParams.get('page'));
       return Response.json({ actions_caches: pages[page - 1] ?? [] });
     }
-    if (method === 'DELETE') return new Response(null, { status: 204 });
+    if (method === 'DELETE') {
+      const id = Number(pathname.split('/').at(-1));
+      return new Response(null, { status: gone.includes(id) ? 404 : 204 });
+    }
     return new Response('unexpected', { status: 500 });
   };
   return { calls, fetchImpl };
 }
 
-const env = (sha) => ({
+const env = (runId) => ({
   GITHUB_API_URL: 'https://api.example.test',
   GITHUB_REF: CACHE_WARM_REF,
   GITHUB_REPOSITORY: 'owner/repo',
-  GITHUB_SHA: sha,
+  GITHUB_RUN_ID: runId,
   GITHUB_TOKEN: 'token',
   KEEP_NEXT_KEY: keep.next,
   KEEP_PNPM_STORE_KEY: keep.pnpm,
@@ -120,9 +130,13 @@ const env = (sha) => ({
 
 test('deletes the selected entries by id after listing every dev page', async () => {
   const pages = [caches.slice(0, 5), caches.slice(5)];
-  const { calls, fetchImpl } = fakeGithub({ devHeadSha: 'a', pages });
-  const result = await runCachePrune({ env: env('a'), fetchImpl, pageSize: 5 });
+  const { calls, fetchImpl } = fakeGithub({ latestRunId: 101, pages });
+  const result = await runCachePrune({ env: env('101'), fetchImpl, pageSize: 5 });
 
+  // The decision reads the newest cache-warm run on dev, not the dev head: a dev push outside the path filter starts no
+  // run, so this run stays the newest one and still prunes.
+  assert.equal(calls[0], `GET ${RUNS_URL}`);
+  assert.ok(!calls.some((call) => call.includes('/git/ref/')));
   assert.deepEqual(
     result.deleted.map(({ id }) => id),
     [1, 3, 5, 7],
@@ -140,11 +154,26 @@ test('deletes the selected entries by id after listing every dev page', async ()
   );
 });
 
-test('lists and deletes nothing when the dev head moved', async () => {
-  const { calls, fetchImpl } = fakeGithub({ devHeadSha: 'b', pages: [caches] });
-  const result = await runCachePrune({ env: env('a'), fetchImpl });
+test('lists and deletes nothing when a newer cache-warm run exists on dev', async () => {
+  const { calls, fetchImpl } = fakeGithub({ latestRunId: 102, pages: [caches] });
+  const result = await runCachePrune({ env: env('101'), fetchImpl });
 
-  assert.equal(result.decision.reason, 'dev-head-moved');
+  assert.equal(result.decision.reason, 'newer-run-exists');
   assert.deepEqual(result.deleted, []);
-  assert.deepEqual(calls, ['GET https://api.example.test/repos/owner/repo/git/ref/heads/dev']);
+  assert.deepEqual(calls, [`GET ${RUNS_URL}`]);
+});
+
+test('keeps deleting after an entry that is already gone', async () => {
+  const { calls, fetchImpl } = fakeGithub({ latestRunId: 101, pages: [caches], gone: [1] });
+  const result = await runCachePrune({ env: env('101'), fetchImpl });
+
+  assert.deepEqual(
+    result.gone.map(({ id }) => id),
+    [1],
+  );
+  assert.deepEqual(
+    result.deleted.map(({ id }) => id),
+    [3, 5, 7],
+  );
+  assert.equal(calls.filter((call) => call.startsWith('DELETE')).length, 4);
 });

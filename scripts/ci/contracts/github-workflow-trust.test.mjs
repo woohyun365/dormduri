@@ -72,7 +72,8 @@ export const DESIGNATED_WRITE_SCOPES = Object.freeze({
   'web-cd.yml': CD_WRITE_SCOPES,
   'api-cd.yml': CD_WRITE_SCOPES,
   'backoffice-cd.yml': CD_WRITE_SCOPES,
-  // The cache-warm prune job deletes earlier dev cache entries through the REST API (repository-structure S3-Q2).
+  // The cache-warm prune job deletes earlier dev cache entries through the REST API
+  // (docs/architecture/platform/monorepo-ci.md "Build와 cache 경계").
   'cache-warm.yml': Object.freeze({ prune: Object.freeze(['actions']) }),
 });
 
