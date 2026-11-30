@@ -17,21 +17,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.16.1
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '26'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Initialize runner-owned artifact path
         run: echo "KNU_ARTIFACTS_DIR=$RUNNER_TEMP/dormduri-artifacts" >> "$GITHUB_ENV"
@@ -65,16 +52,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # This gate uses pnpm only to run a root script and installs no packages, so the action skips the store restore too.
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
         with:
-          version: 12.16.1
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '26'
+          install: 'false'
 
       - name: Initialize runner-owned artifact path
         run: echo "KNU_ARTIFACTS_DIR=$RUNNER_TEMP/dormduri-artifacts" >> "$GITHUB_ENV"

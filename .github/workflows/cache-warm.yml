@@ -1,0 +1,162 @@
+name: Cache warm
+
+# Pull request runs only restore caches; this workflow is the one place that saves them (repository-structure S3-Q2). A
+# dev push that changes a cache key saves each family (pnpm store, Next build cache, Web TypeScript build info) on
+# refs/heads/dev, where every pull request into dev can restore it, then deletes the earlier dev entries of each family
+# (docs/architecture/platform/monorepo-ci.md "Build와 cache 경계"). It is not a required check.
+on:
+  push:
+    branches:
+      - dev
+    paths:
+      - pnpm-lock.yaml
+      - apps/web/package.json
+      - apps/web/next.config.*
+      - apps/web/tsconfig*.json
+      - packages/shared/package.json
+      - packages/tsconfig/**
+      - apps/web/src/**/*.ts
+      - apps/web/src/**/*.tsx
+      - apps/web/e2e/**/*.ts
+      - apps/web/.storybook/**/*.ts
+      - apps/web/.storybook/**/*.tsx
+      - apps/web/*.ts
+      - packages/shared/src/**/*.ts
+      - .github/actions/setup-workspace/**
+      - .github/workflows/cache-warm.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Runs never overlap. A newer queued run replaces the pending one, so a commit in between may not get its own run; the
+# run of the latest dev commit still saves and prunes.
+concurrency:
+  group: cache-warm
+  cancel-in-progress: false
+
+jobs:
+  warm:
+    name: Warm dev caches
+    if: ${{ github.ref == 'refs/heads/dev' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    # The Web gate's build environment (.github/workflows/web-ci.yml web-core), so the saved caches match its keys.
+    env:
+      NEXT_PUBLIC_APP_URL: https://ci.dormduri.invalid
+      NEXT_PUBLIC_SENTRY_ENABLED: '0'
+      NEXT_PUBLIC_SENTRY_PRIVACY_APPROVED: '0'
+      NEXT_PUBLIC_SENTRY_RELEASE_EVIDENCE_APPROVED: '0'
+      SENTRY_SOURCE_MAP_UPLOAD_ENABLED: '0'
+      SENTRY_RELEASE_EVIDENCE_APPROVED: '0'
+    outputs:
+      pnpm_store_key: ${{ steps.setup.outputs.pnpm-store-key }}
+      next_key: ${{ steps.next-cache.outputs.cache-primary-key }}
+      web_tsc_key: ${{ steps.web-tsc-cache.outputs.cache-primary-key }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Exact key only: on a miss the install fills an empty store, so the saved store holds only this lockfile's packages.
+      - name: Setup workspace
+        id: setup
+        uses: ./.github/actions/setup-workspace
+        with:
+          restore-prefix: 'false'
+
+      - name: Save pnpm store
+        if: ${{ steps.setup.outputs.pnpm-store-cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.setup.outputs.pnpm-store-path }}
+          key: ${{ steps.setup.outputs.pnpm-store-key }}
+
+      - name: Restore Next build cache
+        id: next-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.next/cache
+          key: ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/package.json', 'apps/web/next.config.*', 'apps/web/tsconfig*.json', 'packages/shared/package.json', 'packages/tsconfig/**') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-
+            ${{ runner.os }}-${{ runner.arch }}-next-
+
+      - name: Restore Web TypeScript build info
+        id: web-tsc-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/*.tsbuildinfo
+          key: ${{ runner.os }}-${{ runner.arch }}-web-tsc-${{ hashFiles('pnpm-lock.yaml', 'packages/tsconfig/**', 'apps/web/tsconfig*.json') }}-${{ hashFiles('apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx', 'apps/web/e2e/**/*.ts', 'apps/web/.storybook/**/*.ts', 'apps/web/.storybook/**/*.tsx', 'apps/web/*.ts', 'packages/shared/src/**/*.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-web-tsc-${{ hashFiles('pnpm-lock.yaml', 'packages/tsconfig/**', 'apps/web/tsconfig*.json') }}-
+
+      - name: Prepare Web dependencies
+        if: ${{ steps.next-cache.outputs.cache-hit != 'true' || steps.web-tsc-cache.outputs.cache-hit != 'true' }}
+        run: pnpm web:prepare
+
+      - name: Web typecheck
+        if: ${{ steps.web-tsc-cache.outputs.cache-hit != 'true' }}
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm web:typecheck:prepared
+
+      - name: Save Web TypeScript build info
+        if: ${{ steps.web-tsc-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/*.tsbuildinfo
+          key: ${{ steps.web-tsc-cache.outputs.cache-primary-key }}
+
+      - name: Web production build
+        if: ${{ steps.next-cache.outputs.cache-hit != 'true' }}
+        env:
+          SENTRY_AUTH_TOKEN: sentry-ci-secret-must-not-ship
+        run: pnpm web:build:prepared
+
+      - name: Save Next build cache
+        if: ${{ steps.next-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.next/cache
+          key: ${{ steps.next-cache.outputs.cache-primary-key }}
+
+      - name: Summarize saved caches
+        if: ${{ always() && !cancelled() }}
+        run: |
+          echo "### Cache warm" >> "$GITHUB_STEP_SUMMARY"
+          echo "- pnpm_store_cache_hit: ${{ steps.setup.outputs.pnpm-store-cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- next_build_cache_hit: ${{ steps.next-cache.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- web_tsc_cache_hit: ${{ steps.web-tsc-cache.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
+
+  # The only job that may delete caches. It deletes only when this run's commit is still the dev head when it reads it;
+  # otherwise a later dev push's run, or the 7-day unaccessed expiry, removes the earlier entries.
+  prune:
+    name: Prune earlier dev caches
+    needs: warm
+    if: ${{ github.ref == 'refs/heads/dev' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The prune script imports no installed package, so this job installs no dependencies.
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+
+      - name: Delete earlier dev entries of each cache family
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          KEEP_PNPM_STORE_KEY: ${{ needs.warm.outputs.pnpm_store_key }}
+          KEEP_NEXT_KEY: ${{ needs.warm.outputs.next_key }}
+          KEEP_WEB_TSC_KEY: ${{ needs.warm.outputs.web_tsc_key }}
+        run: node scripts/ci/performance/github-actions-cache-prune.mjs

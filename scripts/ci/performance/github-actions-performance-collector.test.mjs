@@ -6,6 +6,7 @@ import {
   buildRunEvidence,
   parseArgs,
   parseRunLog,
+  pnpmCacheRestoreRef,
   resolveCollectorOutputPath,
   runnerClass,
 } from './github-actions-performance-collector.mjs';
@@ -157,13 +158,13 @@ test('leaves unknown runner labels unpriced instead of guessing a class', () => 
   assert.equal(evidence.estimatedGrossUsd, null);
 });
 
-test('records the run-head fingerprint and reads a pnpm cache miss against the default-branch lockfile', () => {
+test('records the run-head fingerprint and reads a pnpm cache miss against the dev cache-warm lockfile', () => {
   const runHeadLockfile = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
   const runHeadFingerprint = {
     ...fixture.runHeadFingerprint,
     fileSha256: { ...fixture.runHeadFingerprint.fileSha256, 'pnpm-lock.yaml': runHeadLockfile },
   };
-  const scope = (lockfileSha256) => ({ lockfileSha256, ref: 'main', sha: 'c'.repeat(40) });
+  const scope = (lockfileSha256) => ({ lockfileSha256, ref: 'dev', sha: 'c'.repeat(40) });
   const missWith = (pnpmCacheScope) =>
     buildRunEvidence({
       ...fixture,
@@ -173,7 +174,7 @@ test('records the run-head fingerprint and reads a pnpm cache miss against the d
       runHeadFingerprint,
     });
 
-  // The pull request leaves the lockfile alone, but its base moved the lockfile away from the default branch.
+  // The pull request leaves the lockfile alone, but dev has moved its lockfile since the pull request head.
   const drift = missWith(scope('a'.repeat(64)));
   assert.deepEqual(drift.dependencyFingerprint, runHeadFingerprint);
   assert.deepEqual(drift.cache.pnpmCacheScope, scope('a'.repeat(64)));
@@ -183,6 +184,14 @@ test('records the run-head fingerprint and reads a pnpm cache miss against the d
     'investigate-eviction-or-configuration',
   );
   assert.equal(missWith(null).cache.pnpmInterpretation, 'not-determined');
+});
+
+test('only a pull request into dev can restore the store that the dev cache-warm workflow saves', () => {
+  const pullRequest = (ref) => ({ base: { ref } });
+  assert.equal(pnpmCacheRestoreRef({ event: 'pull_request' }, pullRequest('dev')), 'dev');
+  assert.equal(pnpmCacheRestoreRef({ event: 'pull_request' }, pullRequest('main')), null);
+  assert.equal(pnpmCacheRestoreRef({ event: 'push' }, null), null);
+  assert.equal(pnpmCacheRestoreRef({ event: 'push' }, pullRequest('dev')), null);
 });
 
 test('separates expected change surface from the jobs the historical workflow actually ran', () => {
