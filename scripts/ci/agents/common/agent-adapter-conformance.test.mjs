@@ -108,7 +108,7 @@ test('a third adapter is injected as data without host-specific core policy', ()
     new URL('../../../agents/common/adapter-contract.mjs', import.meta.url),
     'utf8',
   );
-  assert.doesNotMatch(source, /from ['"].*(?:codex|claude)|gpt-|OMX_|fork_turns/);
+  assert.doesNotMatch(source, /from ['"].*(?:codex|claude)|gpt-|fork_turns/);
 });
 
 test('declared support and static observations never prove runtime capability', () => {

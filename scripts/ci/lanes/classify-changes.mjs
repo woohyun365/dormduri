@@ -347,7 +347,6 @@ export const REPO_POLICY_PREFIXES = [
   '.vscode/',
   '.artifacts/',
   '.plans/',
-  'omx_wiki/',
 ];
 export const REPO_POLICY_PATHS = new Set([
   'AGENTS.md',
@@ -359,7 +358,6 @@ export const REPO_POLICY_PATHS = new Set([
   'scripts/README.md',
   '.editorconfig',
   '.gitignore',
-  '.omx-config.json',
   '.prettierignore',
   '.prettierrc',
 ]);

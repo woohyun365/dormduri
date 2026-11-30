@@ -16,8 +16,6 @@ const PLANS = workspaceRoot('plans').path;
 const ARTIFACTS = workspaceRoot('artifacts').path;
 const HOST_STATE = workspaceRoot('codex-hook-state').path;
 const CLAUDE = workspaceRoot('claude-local').path;
-const OMX_MARKER = workspaceRoot('omx').marker;
-const OMX_WIKI = workspaceRoot('omx-wiki').path;
 
 // P0 output 4, section 1 draft with `!/config.*` narrowed to `!/config.json` (OQ-SCAF-5).
 const MANAGED_GITIGNORE = [
@@ -361,11 +359,9 @@ test('this repository: the binding allowlist passes and .claude files are left t
     [
       `${ARTIFACTS}/.gitignore`,
       `${ARTIFACTS}/README.md`,
-      OMX_MARKER,
       ...['cancelled', 'finished', 'pending', 'supporting'].map(
         (stage) => `${PLANS}/${stage}/README.md`,
       ),
-      `${OMX_WIKI}/.gitignore`,
     ].sort(),
   );
 });

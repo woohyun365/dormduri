@@ -193,5 +193,5 @@ test('resume CLI consumes only the explicitly selected common plan; legacy remai
   };
   assert.equal(call('.plans/task.md').plan.state, 'active');
   assert.equal(call('.plans/moved.md').plan.state, 'missing');
-  assert.equal(call('.omx/plans/task.md').plan.state, 'unsafe');
+  assert.equal(call('runtime/plans/task.md').plan.state, 'unsafe');
 });

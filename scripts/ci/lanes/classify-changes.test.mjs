@@ -1004,7 +1004,6 @@ test('formatting configuration changes at any depth select the full formatting c
     '.gitignore',
     '.gitattributes',
     'apps/web/.gitattributes',
-    'omx_wiki/.gitignore',
     '.editorconfig',
     'apps/api/.editorconfig',
     'package.json',

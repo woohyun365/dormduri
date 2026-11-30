@@ -1,6 +1,6 @@
 # Codex same-host independent review
 
-[Codex adapter](./codex.md)의 Codex/OMX host 전용 reference입니다. 진입 절차와 routine 운영은 그 문서를, 회차·처분의 공통
+[Codex adapter](./codex.md)의 Codex host 전용 reference입니다. 진입 절차와 routine 운영은 그 문서를, 회차·처분의 공통
 규칙은 [QA 리뷰 회차](../qa.md#리뷰-회차)와 [처분 기록](../review-criteria/README.md#처분-기록)을 먼저 읽습니다. 절 순서는
 [Claude same-host review](./claude-same-host-review.md)와 같고, 실행 단계는 `$knu-review`·`$knu-settle` skill이 가집니다.
 

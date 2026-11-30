@@ -249,14 +249,37 @@ test('skills link the single source documents, and every link resolves', () => {
   }
 });
 
-test('the Codex entry routes the repeated procedures to the four skills', () => {
+// The routing table rows whose owner cell links a repository skill, and that skill.
+const ROUTED_SKILLS = {
+  진입: 'knu-workflow',
+  'delegate: 분석·공식 근거': 'knu-delegate',
+  review: 'knu-review',
+  'settle·merge·evidence': 'knu-settle',
+};
+
+test('the Codex entry table links each repeated procedure row to its skill', () => {
   const entry = read('docs/development/agent-workflows/adapters/codex.md');
-  const routing = entry.slice(entry.indexOf('## Skill과 workflow routing'));
-  for (const name of SKILLS)
-    assert.ok(
-      routing.split('\n').some((line) => line.startsWith('- ') && line.endsWith(`: \`$${name}\``)),
-      `${name} in the Codex entry skill routing`,
+  const start = entry.indexOf('\n## Workflow 단계와 native owner\n');
+  assert.ok(start >= 0, 'Codex entry needs the workflow stage table');
+  const rows = entry
+    .slice(start + 1, entry.indexOf('\n## ', start + 1))
+    .split('\n')
+    .filter((line) => line.startsWith('|'))
+    .map((line) =>
+      line
+        .replace(/^\||\|$/gu, '')
+        .split('|')
+        .map((cell) => cell.trim()),
     );
+  for (const [stage, name] of Object.entries(ROUTED_SKILLS)) {
+    const row = rows.find(([cell]) => cell === stage);
+    assert.ok(row, `${stage} row in the Codex entry table`);
+    assert.ok(
+      row[1].includes(`[\`$${name}\`](../../../../${skillPath(name)})`),
+      `${stage} owner links $${name}`,
+    );
+  }
+  assert.deepEqual(Object.values(ROUTED_SKILLS).sort(), [...SKILLS].sort());
   assert.match(entry, /repository skill\(`\.agents\/skills`\)로 호출합니다/u);
 });
 

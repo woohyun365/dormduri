@@ -19,7 +19,6 @@ const codexTests = [
   'model-profiles',
   'orchestration-policy',
   'routing-policy',
-  'session-contract',
   'session-preflight',
   'subagent-lifecycle-contract',
   'intake-baseline',

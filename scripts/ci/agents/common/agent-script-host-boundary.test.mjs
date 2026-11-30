@@ -9,7 +9,6 @@ const codexOwners = [
   'routing-policy',
   'child-task-contract',
   'orchestration-policy',
-  'session-contract',
   'review-ledger-source',
 ];
 // Callerless advisory modules stay removed; hook records and the package CLIs carry their observations.
@@ -36,9 +35,8 @@ test('common facade exposes only host-neutral intake, decision, readiness and QA
     'selectAgentRoute',
     'recommendDelegation',
     'createDispatchRecommendation',
-    'parseContextContract',
   ]) {
-    assert.equal(common[name], undefined, `${name} must remain Codex/OMX-owned`);
+    assert.equal(common[name], undefined, `${name} must remain Codex-owned`);
   }
 
   const envelope = common.buildTaskEnvelope({ request: '저장소 workflow 경계 변경을 구현해줘.' });
@@ -105,7 +103,7 @@ test('Codex implementations have one owner and no root compatibility imports rem
   );
 });
 
-test('common import graph cannot acquire Codex, Claude, model or OMX policy', () => {
+test('common import graph cannot acquire Codex, Claude or model policy', () => {
   const neutralFiles = [
     'common/index.mjs',
     'common/workflow-entry.mjs',
@@ -129,10 +127,10 @@ test('common import graph cannot acquire Codex, Claude, model or OMX policy', ()
     const source = readFileSync(resolve(root, 'scripts/agents', file), 'utf8');
     assert.doesNotMatch(
       source,
-      /(?:from|import)\s*['"][^'"]*(?:\/codex\/|\/claude\/|model-profiles|routing-policy|child-task-contract|orchestration-policy|session-contract|session-preflight)/u,
+      /(?:from|import)\s*['"][^'"]*(?:\/codex\/|\/claude\/|model-profiles|routing-policy|child-task-contract|orchestration-policy|session-preflight)/u,
       file,
     );
-    assert.doesNotMatch(source, /gpt-\d|reasoning_effort|\.omx\//iu, file);
+    assert.doesNotMatch(source, /gpt-\d|reasoning_effort/iu, file);
   }
 });
 

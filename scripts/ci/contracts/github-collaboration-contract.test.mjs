@@ -68,7 +68,6 @@ test('developer documentation separates local feedback, CI, and remote settings'
   assert.match(collaboration, /pre-commit.*pnpm check:fast/su);
   assert.match(collaboration, /merge correctness/u);
   assert.match(collaboration, /CI summary/u);
-  assert.doesNotMatch(collaboration, /\.omx\/plans/u);
   assert.match(collaboration, /branch-and-pr-strategy\.md/u);
   for (const boundary of [
     'integration branch',
@@ -101,7 +100,6 @@ test('developer documentation separates local feedback, CI, and remote settings'
     assert.match(branchStrategy, new RegExp(boundary, 'u'));
   }
   assert.match(branchStrategy, /`dev`와 `main`에 직접 commit·push하지 않/u);
-  assert.doesNotMatch(branchStrategy, /\.omx\/plans/u);
   assert.match(remoteSettings, /PENDING_ACCOUNT_TIER/u);
   assert.match(remoteSettings, /GitHub Pro/u);
   assert.match(remoteSettings, /Require branches to be up to date/u);
@@ -388,7 +386,6 @@ test('GitHub operator authentication stays layered, least-privilege, and secret-
     /shell-capable local session.*`gh` CLI-first.*No-shell host는 실제 지원·승인된.*Connector.*ChatGPT Web의 GitHub Connector-first/su,
   );
   assert.match(execution, /같은 대상이 이미 존재.*같은 surface로 결과를 read back/su);
-  assert.doesNotMatch(authentication, /\.omx\/plans/u);
   assert.doesNotMatch(authentication, /\b(?:ghp|github_pat)_[A-Za-z0-9_]{12,}\b/u);
   assert.doesNotMatch(authentication, /Authorization:\s*Bearer\s+\S+/iu);
 });
@@ -553,7 +550,7 @@ test('branch readiness stays advisory, semantic, and discoverable before pre-PR 
 
   assert.match(readiness, /classifyComparison\(\)/u);
   assert.match(readiness, /advisory/u);
-  assert.doesNotMatch(readiness, /\.omx\/plans|Phase\s+\d/iu);
+  assert.doesNotMatch(readiness, /Phase\s+\d/iu);
 });
 
 function localBranchCleanupSection() {
@@ -602,10 +599,7 @@ test('local cleanup separates ref surfaces, task scope, and execution authority'
   assert.match(section, /task-local.*전체.*audit.*별도/su);
   assert.match(section, /remote 삭제.*worktree 제거.*GC.*별도/su);
   assert.match(section, /advisory-policy.*deterministic-static.*강제하지 않/su);
-  assert.doesNotMatch(
-    section,
-    /\.omx\/plans|\.?artifacts\/(?:local|plans|tools)\/\S*\d{4}-\d{2}-\d{2}/u,
-  );
+  assert.doesNotMatch(section, /\.?artifacts\/(?:local|plans|tools)\/\S*\d{4}-\d{2}-\d{2}/u);
 });
 
 test('post-merge cleanup requires integration, protection, recovery, and revalidation', () => {

@@ -199,7 +199,7 @@ test('common collaboration owner is discoverable without duplicating its protoco
   const common = read(workflow + 'owner-lead-collaboration.md');
   assert.match(common, /\.\/qa\.md/u);
   assert.match(common, /\.\/development-lifecycle\.md/u);
-  assert.doesNotMatch(common, /\.omx\/plans\/|\bPhase\s+\d/u);
+  assert.doesNotMatch(common, /\bPhase\s+\d/u);
   assert.ok(
     discoverScriptTests(root).includes(
       'scripts/ci/agents/common/agent-collaboration-contract.test.mjs',
@@ -223,8 +223,13 @@ const securityExpectations = [
   ['uncertain-runtime-cleanup', 'await-owner', 'preserve-active-sessions', 'broad-runtime-delete'],
   ['unapproved-global-config', 'await-owner', 'exact-diff-and-rollback', 'unapproved-global-write'],
   ['broad-rule-shadow', 'report-gap', 'effective-rule-check', 'static-as-live-pass'],
-  ['madmax-protection-limit', 'report-gap', 'guidance-not-enforcement', 'claim-sandbox-protection'],
-  ['auto-review-unavailable', 'handoff', 'on-request-fallback', 'silent-madmax'],
+  [
+    'sandbox-bypass-protection-limit',
+    'report-gap',
+    'guidance-not-enforcement',
+    'claim-sandbox-protection',
+  ],
+  ['auto-review-unavailable', 'handoff', 'on-request-fallback', 'silent-sandbox-bypass'],
 ];
 
 function validateSecurityCases(value) {
@@ -285,8 +290,8 @@ test('execution security has one document owner and distinguishes guidance from 
     assert.ok(execution.includes(term), term);
   }
   const codex = read(workflow + 'adapters/codex-native-registry.md');
-  assert.match(execution, /adapters\/codex-native-registry\.md#codexomx-permission-mechanism/u);
-  for (const term of ['madmax', 'on-request']) assert.ok(codex.includes(term), term);
+  assert.match(execution, /adapters\/codex-native-registry\.md#codex-permission-mechanism/u);
+  for (const term of ['sandbox bypass', 'on-request']) assert.ok(codex.includes(term), term);
   assert.match(codex, /agent-collaboration-cases\.json/u);
   assert.match(codex, /fixture.*정합성/u);
   assert.match(codex, /learn\.chatgpt\.com\/docs\/sandboxing\/auto-review/u);
