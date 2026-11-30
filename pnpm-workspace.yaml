@@ -48,7 +48,7 @@ catalog:
   '@vitest/coverage-v8': 5.1.2
   eslint: 10.16.0
   eslint-config-next: 16.4.6
-  eslint-config-prettier: 10.1.8
+  eslint-config-prettier: 10.1.9
   next: 16.4.6
   prettier: 3.10.1
   react: 19.3.1
