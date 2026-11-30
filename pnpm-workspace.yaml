@@ -16,14 +16,15 @@ allowBuilds:
 # owner resolves an equal-or-newer safe version and the closest regression passes.
 overrides:
   # Vite (^0.27 || ^0.28) and Storybook (^0.18 ... ^0.28) still admit esbuild
-  # lines below 0.28.1 (GHSA-gv7w-rqvm-qjhr), so one root floor keeps every build
+  # lines below 0.28.1 (GHSA-g7r4-m6w7-qqqr), so one root floor keeps every build
   # parent on the patched line; the dependency-health contract checks it. Remove
   # it when every build parent's declared range starts at 0.28.1 or newer.
   esbuild: 0.28.2
-  # Next 16.3 and 16.4 pin PostCSS 8.5.23 exactly. One root line keeps that pin
-  # and the Tailwind, Vite, Storybook, and Sentry ranges on a single patched
-  # PostCSS instead of a Next-only duplicate. Remove it when every build parent
-  # resolves 8.5.28+ without it.
+  # Next 16.3 and 16.4 pin PostCSS 8.5.23 exactly, which already carries the
+  # newest PostCSS advisory fix (GHSA-fxqj-rqcc-2cmp). One root line keeps that pin
+  # and the Tailwind, Vite, Storybook, and Sentry ranges on a single PostCSS
+  # instead of a Next-only duplicate; 8.5.28 is the repository floor, not an
+  # advisory fix. Remove it when every build parent resolves 8.5.28+ without it.
   postcss: 8.5.33
   # @prisma/config 7.10.1 (the Prisma CLI config loader, shipped in the API,
   # backoffice API and migrate images) pins effect 3.20.0 exactly, below the

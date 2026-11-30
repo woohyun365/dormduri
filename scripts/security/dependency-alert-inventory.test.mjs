@@ -171,6 +171,8 @@ test('retained security overrides and resolved lock entries keep the known vulne
       minimumWorkspaceOverrides: {
         // @prisma/config pins effect exactly; 3.22.1 carries the GHSA-7589-6fvf-x4pw fix.
         '@prisma/config>effect': '3.22.1',
+        // 8.5.28 is the repository floor, not an advisory fix: the newest PostCSS advisory
+        // (GHSA-fxqj-rqcc-2cmp) is fixed in 8.5.23, the version Next pins.
         postcss: '8.5.28',
       },
       minimumLockResolutions: {
@@ -183,8 +185,7 @@ test('retained security overrides and resolved lock entries keep the known vulne
         effect: '3.22.1',
         'engine.io': '6.6.10',
         'fast-uri': '3.1.9',
-        // No js-yaml floor: ESLint 10 dropped @eslint/eslintrc, the only parent that resolved it, so
-        // the graph has no js-yaml line left. The vulnerable list below still keeps 4.1.1 and 4.3.1 out.
+        // js-yaml has a conditional floor below: ESLint 10 dropped @eslint/eslintrc, its only parent.
         multer: '2.5.0',
         mysql2: '3.24.3',
         next: '16.4.1',
@@ -198,6 +199,16 @@ test('retained security overrides and resolved lock entries keep the known vulne
         ws: '8.21.3',
       },
     }),
+    [],
+  );
+
+  // ESLint 10 dropped @eslint/eslintrc, the only parent that resolved js-yaml, so the graph has no
+  // js-yaml line left. A parent that brings it back must still resolve the patched 4.3.2 or newer.
+  assert.deepEqual(
+    findMinimumVersionViolations({
+      lockfile,
+      minimumLockResolutions: { 'js-yaml': '4.3.2' },
+    }).filter((finding) => finding !== 'missing lock resolution: js-yaml'),
     [],
   );
 
