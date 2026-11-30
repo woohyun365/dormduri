@@ -92,7 +92,7 @@ Project hook(`.codex/hooks.json` → `.codex/hooks/knu-subagent-hooks.mjs`)은 �
   그 등록의 `reviewOf`가 현재 lane을 모두 담아야 합니다. 보고된 `observedModel`만으로는 PASS를 연결하지 않습니다. Cross-model handoff
   계약 자체는 바뀌지 않습니다. Claude의 `parent-adjudication`·terminal reviewer 구분은 두지 않습니다. 그 구분은 Claude registry가
   builder task 완료를 reviewer task에 연결할 때 Parent subject와 reviewer 자신의 정산을 가르는 장치인데, Codex의 결속은 위처럼 dispatch
-  token 단위이고 Parent가 쓴 변경도 같은 `codex:delegate -- review-run`으로 reviewer를 등록하고 수락합니다. Finding의 Parent 재현·처분과
+  token 단위이고 Parent가 쓴 변경도 같은 `codex:delegate -- review-run`으로 reviewer를 등록하고 `codex:accept`로 수락합니다. Finding의 Parent 재현·처분과
   연속 non-PASS quality stop은 [리뷰 회차](../qa.md#리뷰-회차)를 따릅니다.
 - **Hook 전체 부재**: linked git worktree(codex-cli 0.160.0 관측: main 경로를 trust해도 project hook이 `/hooks`에 나타나지 않음), untrusted project, hook trust 전·재검토 대기에서는 기록이 없으므로
   완료 거부가 정상 경로입니다. 이때 호출 시점 deny도 없어 child가 허용 목록 밖 model이나 roster 밖 역할로 실행될 수 있습니다.
