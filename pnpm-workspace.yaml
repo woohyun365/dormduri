@@ -32,7 +32,7 @@ overrides:
   # so this keeps the same major's first patched release; Prisma validate,
   # migrate and generate --sql are the regression. Remove it when a stable
   # @prisma/config declares effect 3.22.1 or newer.
-  '@prisma/config>effect': 3.22.1
+  '@prisma/config>effect': 3.22.5
 
 catalog:
   '@types/node': 26.6.11
