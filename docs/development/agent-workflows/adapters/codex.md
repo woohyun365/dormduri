@@ -1,6 +1,6 @@
-# Codex and OMX execution adapter
+# Codex execution adapter
 
-이 문서는 공통 [orchestration](../orchestration.md)·[execution](../agent-execution-contract.md)·[QA](../qa.md)를 소비하는 Codex/OMX 전용 모델·effort·dispatch·복구 owner입니다. 다른 host에 자동 적용하지 않습니다. 기존 finite cohort(routing 후보 자격)는 유지합니다. Lane별 model admission grant는 2026-10-07, 구현 child 경로(executor)와 그 필수 Astra QA는 2026-11-01 삭제됐습니다([DA-023](../agentic-architecture-decisions.md#executor-retirement)).
+이 문서는 공통 [orchestration](../orchestration.md)·[execution](../agent-execution-contract.md)·[QA](../qa.md)를 소비하는 Codex 전용 모델·effort·dispatch·복구 owner입니다. 다른 host에 자동 적용하지 않습니다. 기존 finite cohort(routing 후보 자격)는 유지합니다. Lane별 model admission grant는 2026-10-07, 구현 child 경로(executor)와 그 필수 Astra QA는 2026-11-01 삭제됐습니다([DA-023](../agentic-architecture-decisions.md#executor-retirement)).
 
 Child 완료·추가 배정·capacity 오류·turn 종료 시 Parent가 [subagent lifecycle](../subagent-lifecycle.md)에 따라 결과 회수, explicit-close/verified-no-close/unknown과 slot 증거를 구별합니다. Child 상한은 6(root 제외, V2가 표시하는 slot 7은 root 포함)이며 close 미지원만으로 release 또는 실패를 단정하지 않습니다. V2 runtime-managed에서는 같은 lane 후속에 `followup_task`를 우선하되(수락·해제 전 child만, 수락·해제한 child는 hook이 deny하고 보완은 새 dispatch) 최초 독립 QA는 fresh scoped context를 유지합니다. `/agents`는 선택적인 operator evidence이지 필수 기반이 아닙니다.
 
@@ -15,10 +15,10 @@ Codex 실행 접점은 여섯 층입니다. 각 층은 다른 층의 보장을 �
 - 이 문서: 위임·리뷰·완료 판정의 routine 규칙입니다. 세부는 아래 reference를 필요할 때 읽습니다.
 - Skills: `.agents/skills`의 Parent 반복 절차이며 권한을 부여하지 않습니다([호출 규칙](#routine-task-model-operation)).
 - 역할: `.codex/agents/knu_*.toml`이 역할별 effort pin·지시를 정합니다. Model은 profile이 정하며 역할 파일에 두지 않습니다.
-- Hooks: project hook(`.codex/hooks.json`)이 호출 시점 guardrail(spawn guard)과 child 완료 기록을 맡습니다. Hook 부재·실패에서는
+- Hooks: project hook(`.codex/hooks.json`)이 호출 시점 guardrail(spawn guard)과 child 완료 기록, 편집 시점 센서 호출을 맡습니다. Hook 부재·실패에서는
   호출이 막히지 않고 남는 보장은 완료 판정 거부입니다([Native registry](./codex-native-registry.md#subagent-hook-guardrail과-완료-관측)).
 - Sandbox·approval: 사용자·세션이 정하고 child가 물려받습니다. 저장소는 project 기본값·실행 규칙(`.codex/rules`)을 두지 않고 역할 파일의
-  `sandbox_mode`는 이를 override하지 않는 역할 경계 표시입니다([permission mechanism](./codex-native-registry.md#codexomx-permission-mechanism)).
+  `sandbox_mode`는 이를 override하지 않는 역할 경계 표시입니다([permission mechanism](./codex-native-registry.md#codex-permission-mechanism)).
 
 ## Reference 문서
 
@@ -29,14 +29,16 @@ Routine 순서는 이 문서에 있습니다. Cold-start 2단계가 보내는 [A
   descriptor입니다. 역할과 effort를 배정할 때 읽습니다.
 - [Model profiles](./codex-model-profiles.md): 후보 profile 표와 admission, profile 세대교체, 역할 설정과 fresh loading, cohort
   철회입니다. 모델·profile을 고르거나 바꿀 때 읽습니다.
-- [Native registry](./codex-native-registry.md): spawn 등록·hook guardrail·완료 관측·수락과 Codex/OMX 권한 수단입니다. 등록·완료
+- [Native registry](./codex-native-registry.md): spawn 등록·hook guardrail·완료 관측·수락과 Codex 권한 수단입니다. 등록·완료
   거부 사유나 hook 동작을 확인할 때 읽습니다.
-- [Diagnostics](./codex-diagnostics.md): `codex:preflight` resume 진단의 필드·identity·freshness·bounded read입니다. 계획 재개
+- [Diagnostics](./codex-diagnostics.md): `codex:preflight` resume 진단의 필드·identity·bounded read입니다. 계획 재개
   진단을 해석할 때 읽습니다.
 - [Qualification](./codex-qualification.md): Claude Lead를 위한 top-level `codex exec` 교차 reviewer의 정적 경계와 native live
   pilot 절차입니다. Bridge나 live pilot을 다룰 때 읽습니다.
 - [Codex delegation](./codex-delegation.md): candidate schema·`modelRequest`·context delivery·count와 write policy입니다. Lane
   입력을 만들 때 읽습니다.
+- [Codex same-host review](./codex-same-host-review.md): Parent subject·native subject 리뷰의 등록·회차·정산 절차입니다.
+  독립 리뷰를 등록하거나 결과를 처분할 때 읽습니다.
 
 ## Repository workflow entry
 
@@ -46,19 +48,17 @@ pnpm codex:workflow -- --request '지정 작업을 분석해줘.' --mode resume 
 pnpm codex:preflight -- --fresh
 ```
 
-`codex/workflow-entry.mjs`의 `prepareCodexWorkflow`는 공통 intake/context/readset → 기존 Codex delegation/dispatch 추천 → 공통 bounded lane 검증을 연결합니다. CLI는 현재 요청의 deterministic 진단이며 provider·native agent·OMX를 실행하지 않습니다. API 입력은 정해진 key만 받고 그 밖 key는 `Unsupported workflow input: <key>` TypeError입니다(삭제된 runtime evidence·admission 입력이 조용히 무시되지 않게). 명시한 plan 외에 local memory를 탐색하지 않습니다.
+`codex/workflow-entry.mjs`의 `prepareCodexWorkflow`는 공통 intake/context/readset → 기존 Codex delegation/dispatch 추천 → 공통 bounded lane 검증을 연결합니다. CLI는 현재 요청의 deterministic 진단이며 provider·native agent를 실행하지 않습니다. API 입력은 정해진 key만 받고 그 밖 key는 `Unsupported workflow input: <key>` TypeError입니다(삭제된 runtime evidence·admission 입력이 조용히 무시되지 않게). 명시한 plan 외에 local memory를 탐색하지 않습니다.
 
 API의 `directAssignment` 또는 선택된 child별 `assignments`, `currentSnapshot`, `adapterIdentity`는 Parent가 현재 source와 비교해 제공합니다. Missing binding은 gap이며 자동 권한이 아닙니다. `validateCodexWorkflowResults`는 원래 입력에서 계약을 다시 계산하고 common fan-in과 독립 QA exchange를 검사합니다. `reviewDisposition: { required, reason }`에 공통 QA trigger를 검토한 Lead 판단을 명시합니다. 오탈자 등 저위험 direct 작업의 `not-needed` 의미를 보존하고, disposition 누락은 gap입니다. QA가 필요하면 현재 task/owner/snapshot뿐 아니라 lane acceptance와 read/write scope에 대응하는 완료 PASS를 요구합니다. 제출된 coverage·관측 모델은 Lead가 실제 증거와 다시 대조해야 합니다. 결과 `valid`는 정적 정합성뿐입니다. 실제 호출·model/permission·finding 재현·Astra QA·종료 입증은 계속 Parent와 host의 책임입니다.
 
-`codex:preflight`는 Codex Git/OMX snapshot 명령이며 request CLI의 alias가 아닙니다. 기본 계획 탐색은 `.plans`, 명시적 legacy `.omx/plans` 읽기만 과도기 호환입니다. `planDiscovery.complete/issues` 및 선택된 `planBinding`으로 불완전한 inventory와 잘못된 상태를 드러냅니다. Legacy reader 제거 조건은 필요한 callers와 owner-local 계획 migration 완료입니다. 파일을 자동 생성·이동하거나 runtime `.omx/context`를 옮기지 않습니다.
+`codex:preflight`는 Codex Git snapshot 명령이며 request CLI의 alias가 아닙니다. 계획 탐색은 `.plans`입니다. `planDiscovery.complete/issues` 및 선택된 `planBinding`으로 불완전한 inventory와 잘못된 상태를 드러냅니다. 파일을 자동 생성·이동하지 않습니다.
 
 ### 저장소 root와 runtime state 위치
 
-- Codex와 OMX는 저장소 root에서 시작합니다. OMX 0.21.6은 `OMX_ROOT`·`OMX_STATE_ROOT`가 없으면 현재 작업 디렉터리의
-  `.omx`를 state root로 쓰고 위치 표식을 지원하지 않습니다. 하위 디렉터리에서 시작하면 그 아래에 `.omx`가 생깁니다.
-- Agent가 만든 screenshot·dev server log·검증 출력은 `.omx/`나 app 하위 디렉터리가 아니라
+- Agent가 만든 screenshot·dev server log·검증 출력은 app 하위 디렉터리가 아니라
   [`.artifacts/`](../../../../.artifacts/README.md#배치-규칙)에 둡니다. repository script는 `resolveArtifactPath()`를 씁니다.
-- `pnpm check:fast`(pre-commit)는 `scripts/git/workspace-layout-check.mjs`로 root 밖 `.omx`·`.omc`와 옛 root 이름을 탐지해
+- `pnpm check:fast`(pre-commit)는 `scripts/git/workspace-layout-check.mjs`로 root 밖 runtime state와 옛 root 이름을 탐지해(모르는 root는 [호환 지침](./README.md#third-party-plugin-호환) 3)
   commit을 멈춥니다. 탐지이지 차단 장치가 아니므로 발견하면 내용을 옮기고 시작 위치를 바로잡습니다.
 
 ## Reasoning effort routing
@@ -135,7 +135,7 @@ cohort 품질 근거·독립 QA를 마칠 때까지 Q(routine으로 쓰지 않�
 6. **결과·독립 QA**: 반환 child/task/source와 실제 oracle/회귀·독립 결과를 대조하고 `codex:completion`과
    [criterion별 QA](../qa.md#portable-qa-packet)로 확인합니다. Parent/default/최종 QA는 Astra이며 reviewer는 계층과 무관하게 `knu_reviewer`(effort pin xhigh)입니다.
    완료로 받을 child는 `pnpm codex:accept -- --task <task_name> --role <agent_type> --model <계약 model>`로 수락하고 출력의
-   `registrationDigest`가 등록 때의 `digest`와 같은지 확인하며, 수락한 child는 후속 작업을 주지 않습니다. Reviewer는 `codex:delegate -- review`(`createReviewDispatch()`)로 만든 dispatch를 등록·spawn·수락하며 결과의 `dispatchId`는 그 round의 `reviewId`입니다.
+   `registrationDigest`가 등록 때의 `digest`와 같은지 확인하며, 수락한 child는 후속 작업을 주지 않습니다. Reviewer는 `codex:delegate -- review-run`이 등록하고 `review-run.json`에 쓴 spawn 인자로 spawn·수락하며 결과의 `dispatchId`는 그 round의 `reviewId`입니다.
    `prepareLeaderSynthesis()`에 Parent session의 hook 기록·수락 기록과 그 dispatch의 token을 넘겨 failed/blocked/conflicting evidence를 보존하고,
    hook 기록이 없거나 bind·등록 봉인·계약 model·역할 effort·수락 기록과 맞지 않는 completed와 self-PASS를 수용하지 않습니다([완료 관측](./codex-native-registry.md#subagent-hook-guardrail과-완료-관측)).
 7. **실패·기록·cleanup**: 실패한 candidate는 child 회수(끝나고 수락하지 않을 child는 `codex:release -- --task <task_name> --ended`) 뒤 재시도 한 번 또는 Parent 판단·handoff로 돌아갑니다. 재시도는
@@ -148,24 +148,24 @@ cohort 품질 근거·독립 QA를 마칠 때까지 Q(routine으로 쓰지 않�
 Parent+child+QA+수정/복구 총 비용의 절감 실측이 아닙니다. Token/weekly 수집이 없어도 품질 판정은 가능하지만 절감 숫자는
 만들지 않습니다. Portfolio/전체 통합 평가는 현재 운영 계약이나 이 작은 표본과 별도로 검증합니다.
 
-## Skill과 workflow routing
+## Workflow 단계와 native owner
 
-- 저장소 workflow 진입: `$knu-workflow`
-- bounded child 위임: `$knu-delegate`
-- 위임·변경의 독립 리뷰: `$knu-review`
-- child·reviewer 완료 수락: `$knu-settle`
-- read-only 원인/책임 분석: `$analyze`
-- 공식 최신 근거 조사: `$best-practice-research`
-- 요구가 모호하고 가정 금지: `$deep-interview`
-- architecture/test 합의가 필요한 계획: `$ralplan`
-- 한 owner 구현: solo 또는 executor
-- 독립 구현 lane과 shared coordination: 실제 OMX runtime의 `$team`
-- durable multi-goal completion과 resume: `$ultragoal`
-- hostile E2E/회귀: `$ultraqa`
-- cleanup: 계획과 회귀 보호 뒤 `$ai-slop-cleaner`
-- UI 방향·비평·승인된 구현: [Visual design workflow](../visual-design/README.md); skill 호출이나 Figma 연결은 필수가 아님
+지침 우선순위와 third-party plugin 규칙은 [Third-party plugin 호환](./README.md#third-party-plugin-호환)이 소유합니다.
 
-Runtime이 없는 surface에서 team/ralph/ultrawork를 이름만 흉내 내지 않습니다.
+| 단계                     | native owner                                                                                                                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 진입                     | [Repository workflow entry](#repository-workflow-entry)와 [`$knu-workflow`](../../../../.agents/skills/knu-workflow/SKILL.md)                                                                   |
+| plan: 명확화             | [Discovery 질문](../plan-authoring/discovery.md#질문-형식)과 [사용자 질문 수단](#사용자-질문-수단)                                                                                              |
+| plan: 계획               | [Plan authoring](../plan-authoring/core.md)                                                                                                                                                     |
+| delegate: 분석·공식 근거 | Parent 또는 `knu_explorer`·`knu_researcher`([`$knu-delegate`](../../../../.agents/skills/knu-delegate/SKILL.md))                                                                                |
+| delegate: 구현           | [Branch와 PR 전략](../../github/branch-and-pr-strategy.md)과 Parent(구현 위임 경로는 없음)                                                                                                      |
+| review                   | [QA 리뷰 회차](../qa.md#리뷰-회차)와 `knu_reviewer`([`$knu-review`](../../../../.agents/skills/knu-review/SKILL.md), [Same-host review](./codex-same-host-review.md))                           |
+| settle·merge·evidence    | [`$knu-settle`](../../../../.agents/skills/knu-settle/SKILL.md), [Branch와 PR 전략](../../github/branch-and-pr-strategy.md), [evidence instruction](../../../portfolio/evidence-instruction.md) |
+| 재개·multi-goal          | [Session continuity](../session-continuity.md)와 [Diagnostics](./codex-diagnostics.md)                                                                                                          |
+| E2E·회귀                 | [QA](../qa.md)와 해당 test owner                                                                                                                                                                |
+| cleanup                  | [`AGENTS.md`](../../../../AGENTS.md) §6과 [refactor-analysis](../refactor-analysis.md)                                                                                                          |
+| local memory             | [`AGENTS.md`](../../../../AGENTS.md) §1·§11(source of truth가 아님)                                                                                                                             |
+| design                   | [Visual design workflow](../visual-design/README.md)                                                                                                                                            |
 
 ## 사용자 질문 수단
 
@@ -173,12 +173,10 @@ Runtime이 없는 surface에서 team/ralph/ultrawork를 이름만 흉내 내지 
 [decision packet](../owner-lead-collaboration.md#짧은-협의-decision-packet)이 정하고, 이 절은 Codex의 수단만 정합니다.
 
 - Default mode는 권장안과 되돌릴 수 있는지를 담은 평문 질문을 하나씩 묻고, 글로 쓴 객관식 선택지를 쓰지 않습니다.
-- 선택지를 비교해야 하면 Plan mode(`request_user_input`, 질문 1~3개) 전환을 안내합니다.
+  codex-cli 0.169.0의 Default mode 지시는 `request_user_input`을 답이 결과를 크게 낫게 하는 선택적 질문에만 쓰고, 진행에 꼭
+  필요한 입력은 그 도구 대신 평문 질문 하나로 묻게 합니다. 함께 있는 `request_user_input_async`는 그 지시에 없고, 기본 지시가
+  빠진 정보·선호를 물을 때 쓸 수 있다고 적습니다.
+- 선택지를 나란히 비교해야 하면 Plan mode(`request_user_input`, 질문 1~3개) 전환을 안내합니다.
 - Default mode template의 "가정으로 진행"은 discovery 판정이 Defer·Infer인 항목에만 적용합니다. Escalate·Ask 항목은
-  가정하지 않고 묻습니다.
-
-## OMX 종료 기록 경계
-
-**Codex/OMX에서만:** `omx_wiki/`는 명시적으로 승격한 재사용 지식만 소유합니다. 세션 종료 메타데이터는 repository
-`.omx-config.json`의 `wiki.autoCapture: false`로 자동 생성하지 않으며, `session-log-*.md`는 Git 방어선에서도
-제외합니다.
+  가정하지 않고 묻습니다. codex-cli 0.169.0 관측에서는 사용자만 정할 선택이 든 분석 요청에 질문 도구도 평문 질문도 쓰지 않고
+  비교만 낸 뒤 결정을 사용자에게 남겼고, Plan mode 전환도 안내하지 않았습니다. 이 관측은 위 규칙을 바꾸지 않습니다.

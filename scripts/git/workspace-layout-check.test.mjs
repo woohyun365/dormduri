@@ -60,8 +60,6 @@ test('root runtime state, tracked host configuration and local workspace roots a
     findWorkspaceLayoutIssues([
       '.omc/',
       '.omx/',
-      'omx_wiki/session-log-2099-01-01.md',
-      '.omx-config.json',
       '.artifacts/tools/',
       '.local-docs/',
       '.plans/root-plan.md',
@@ -136,7 +134,6 @@ test('top-level entries outside the manifest are reported; exclusions and tracke
       '.local-docs/',
       '.plans/root-plan.md',
       '.artifacts/tools/',
-      'omx_wiki/log.md',
       '.omc/',
       '.omx/',
       '.claude/settings.local.json',
@@ -202,7 +199,7 @@ test('manifest roots and the tracked .gitignore files agree on what is ignored',
   assert.deepEqual(layoutCheck.findGitignoreIssues(repoRoot), []);
   const { root } = fixtureRepository([]);
   try {
-    for (const path of ['.artifacts/.gitignore', 'omx_wiki/.gitignore']) {
+    for (const path of ['.artifacts/.gitignore']) {
       mkdirSync(dirname(resolve(root, path)), { recursive: true });
       writeFileSync(resolve(root, path), readFileSync(resolve(repoRoot, path)));
     }
@@ -240,12 +237,11 @@ test('host adapters anchor runtime state at the repository root', () => {
     assert.match(guide, /workspace-layout-check\.mjs/u);
     assert.match(guide, /\.artifacts\//u);
   }
-  assert.match(codex, /OMX_ROOT/u);
 });
 
 test('the layout check reports forced tracking in an agent root and prints the tracked capacity', () => {
   const { root, git } = fixtureRepository([
-    ['.omx-config.json', true],
+    ['.artifacts/README.md', true],
     ['.local-docs/handoff.md', false],
   ]);
   try {

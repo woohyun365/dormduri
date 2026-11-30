@@ -289,7 +289,6 @@ test('readiness policy is pure advisory and owns no execution or workspace mutat
     /\bfetch\s*\(/u,
     /\bset(?:Timeout|Interval)\s*\(/u,
     /\bwriteFile(?:Sync)?\s*\(/u,
-    /\.omx\/(?:state|notepad|project-memory)/u,
   ]) {
     assert.doesNotMatch(source, forbidden);
   }

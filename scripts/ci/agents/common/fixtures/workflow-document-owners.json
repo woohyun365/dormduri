@@ -66,7 +66,7 @@
       "path": "docs/development/agent-workflows/adapters/codex-diagnostics.md",
       "owner": "Codex adapter/history owner",
       "kind": "adapter",
-      "rationale": "codex:preflight resume 진단 필드와 identity·freshness·bounded read 규칙의 reference다. 계획 재개 진단을 해석할 때만 읽는다."
+      "rationale": "codex:preflight resume 진단 필드와 identity·bounded read 규칙의 reference다. 계획 재개 진단을 해석할 때만 읽는다."
     },
     {
       "path": "docs/development/agent-workflows/adapters/codex-effort-routing.md",
@@ -84,7 +84,7 @@
       "path": "docs/development/agent-workflows/adapters/codex-native-registry.md",
       "owner": "Codex adapter/history owner",
       "kind": "adapter",
-      "rationale": "spawn 등록·hook guardrail·완료 관측·수락의 원문과 Codex/OMX 권한 수단 reference다. 진입 문서가 필요할 때만 연결한다."
+      "rationale": "spawn 등록·hook guardrail·완료 관측·수락의 원문과 Codex 권한 수단 reference다. 진입 문서가 필요할 때만 연결한다."
     },
     {
       "path": "docs/development/agent-workflows/adapters/codex-qualification.md",
@@ -114,7 +114,7 @@
       "path": "docs/development/agent-workflows/agent-execution-contract.md",
       "owner": "general development workflow owner",
       "kind": "normative",
-      "rationale": "intent/authority·source priority·결과 계약은 공통 owner에 남긴다. Auto-review/sandbox/rules/madmax는 Codex permission destination으로 옮기고 debug와 continuity 축을 분리한다."
+      "rationale": "intent/authority·source priority·결과 계약은 공통 owner에 남긴다. Auto-review/sandbox/rules/sandbox bypass는 Codex permission destination으로 옮기고 debug와 continuity 축을 분리한다."
     },
     {
       "path": "docs/development/agent-workflows/agentic-architecture-decisions.md",
@@ -510,7 +510,7 @@
       "path": "docs/development/agent-workflows/request-intake/orchestration-recovery.md",
       "owner": "Codex adapter/history owner",
       "kind": "adapter",
-      "rationale": "현재 Codex/OMX native gate와 recovery가 명시적으로 scoped되어 있다. 공통 필수 경로에서 제거하는 대신 조건부 Codex destination으로 보존한다."
+      "rationale": "현재 Codex native gate와 recovery가 명시적으로 scoped되어 있다. 공통 필수 경로에서 제거하는 대신 조건부 Codex destination으로 보존한다."
     },
     {
       "path": "docs/development/agent-workflows/request-intake/output-contracts.md",
@@ -528,7 +528,7 @@
       "path": "docs/development/agent-workflows/session-continuity.md",
       "owner": "general development workflow owner",
       "kind": "normative",
-      "rationale": "current source 재구성·portable handoff·공통 .plans lifecycle을 유지한다. Codex preflight/schema 및 OMX context/priority/wiki는 Codex runtime owner로 분리하고 실제 이동은 Parent cutover가 소유한다."
+      "rationale": "current source 재구성·portable handoff·공통 .plans lifecycle을 유지한다. Codex preflight/schema는 Codex runtime owner로 분리하고 실제 이동은 Parent cutover가 소유한다."
     },
     {
       "path": "docs/development/agent-workflows/subagent-lifecycle.md",

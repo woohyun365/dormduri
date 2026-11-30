@@ -264,21 +264,6 @@ async function namedConstants() {
   const { REVIEW_INPUT_RECORD_DIRS } = await import('../agents/claude/native-session.mjs');
   const lanes = await import('../ci/lanes/classify-changes.mjs');
   const source = (path) => readFileSync(resolve(repoRoot, path), 'utf8');
-  // The three Codex `.omx/context` locations are module-private; their root token is read from the source line.
-  const omxContext = [
-    [
-      'scripts/agents/codex/session-contract.mjs',
-      /^const CONTEXT_PATH_PATTERN = \/\^(\S+?)\\\/context\\\//mu,
-    ],
-    [
-      'scripts/agents/codex/session-preflight.mjs',
-      /^const contextPattern = \/\^(\S+?)\\\/context\\\//mu,
-    ],
-    [
-      'scripts/agents/codex/session-preflight.mjs',
-      /^\s+const path = `(\S+?)\/context\/\$\{entry\.name\}`;$/mu,
-    ],
-  ].map(([path, pattern]) => source(path).match(pattern)?.[1]?.replaceAll('\\', '') ?? null);
   return {
     PLAN_ROOT,
     DEFAULT_ARTIFACTS_DIRECTORY,
@@ -287,7 +272,6 @@ async function namedConstants() {
     HOOK_RECORD_DIRECTORY,
     REVIEW_INPUT_RECORD_DIRS,
     CLASSIFIER_ENTRIES: [...lanes.REPO_POLICY_PREFIXES, ...lanes.REPO_POLICY_PATHS],
-    OMX_CONTEXT_ROOTS: omxContext,
   };
 }
 
@@ -322,7 +306,6 @@ function namedConstantMismatches(layout, actual) {
       .map((root) => `${root.path}/`)
       .sort(),
     CLASSIFIER_ENTRIES: classifierExpected,
-    OMX_CONTEXT_ROOTS: [path('omx'), path('omx'), path('omx')],
   };
   const observed = {
     ...actual,
@@ -347,11 +330,7 @@ test('root constants held by host wiring match the manifest', async () => {
     ['PLAN_ROOT', '.plan'],
     ['DEFAULT_ARTIFACTS_DIRECTORY', '.artifacts/tool'],
     ['REVIEW_INPUT_RECORD_DIRS', actual.REVIEW_INPUT_RECORD_DIRS.slice(1)],
-    [
-      'CLASSIFIER_ENTRIES',
-      actual.CLASSIFIER_ENTRIES.filter((entry) => entry !== '.omx-config.json'),
-    ],
-    ['OMX_CONTEXT_ROOTS', [null, ...actual.OMX_CONTEXT_ROOTS.slice(1)]],
+    ['CLASSIFIER_ENTRIES', actual.CLASSIFIER_ENTRIES.filter((entry) => entry !== '.artifacts/')],
   ])
     assert.deepEqual(
       namedConstantMismatches(layout, { ...actual, [name]: value }).map((m) => m.name),
@@ -495,10 +474,10 @@ test('the root literal scan reports new literals and renamed roots and skips fix
     'const y = result.plans.map(f);',
     'const w = inventory?.artifacts ?? null;',
     'return { ...artifacts, total };',
-    'const z = /^\\.omx\\/context/u;',
+    'const z = /^\\.codex\\/state/u;',
   ].join('\n');
   assert.deepEqual(rootLiteralViolations(layout, [['scripts/git/probe.mjs', probe]]).unlisted, [
-    'scripts/git/probe.mjs: const z = /^\\.omx\\/context/u;',
+    'scripts/git/probe.mjs: const z = /^\\.codex\\/state/u;',
   ]);
   // Fixtures, tests, app packages and the manifests stay outside the universe.
   assert.deepEqual(

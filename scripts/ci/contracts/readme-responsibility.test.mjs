@@ -66,7 +66,6 @@ test('human-facing agentic engineering methodology is discoverable without becom
   }
   assert.match(methodology, /human-to-human/u);
   assert.match(methodology, /AGENTS\.md.*instruction owner/u);
-  assert.doesNotMatch(methodology, /\.omx\/plans/u);
   assert.doesNotMatch(methodology, /\bPhase\s+\d+(?:[.-]\d+)?\b/u);
 });
 

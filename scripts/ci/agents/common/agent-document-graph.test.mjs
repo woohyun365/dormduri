@@ -945,7 +945,7 @@ test('host mechanics remain scoped and no unrelated host is mandatory in shared 
   for (const [path, pattern] of [
     [
       'agent-execution-contract.md',
-      /adapters\/codex-native-registry\.md#codexomx-permission-mechanism/u,
+      /adapters\/codex-native-registry\.md#codex-permission-mechanism/u,
     ],
     ['session-continuity.md', /adapters\/codex-diagnostics\.md#diagnostic-contract/u],
     ['request-intake/decisions.md', /Codex/u],
@@ -967,8 +967,7 @@ test('host mechanics remain scoped and no unrelated host is mandatory in shared 
 test('Codex mechanisms have a conditional canonical host owner after extraction', () => {
   const read = (path) =>
     readFileSync(resolve(root, 'docs/development/agent-workflows', path), 'utf8');
-  assert.match(read('adapters/codex-native-registry.md'), /Codex\/OMX host 전용/u);
-  assert.match(read('adapters/codex-diagnostics.md'), /Codex\/OMX 전용 호환 계약/u);
+  assert.match(read('adapters/codex-native-registry.md'), /Codex host 전용/u);
+  assert.match(read('adapters/codex-diagnostics.md'), /Codex 전용 호환 계약/u);
   assert.doesNotMatch(read('agent-execution-contract.md'), /\[auto_review\]\.policy/u);
-  assert.doesNotMatch(read('session-continuity.md'), /"taskMatch"\s*:/u);
 });

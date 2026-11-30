@@ -128,9 +128,9 @@ UI의 시각적 방향·reference·화면 비평을 다루면 Plan 여부와 무
 부정형 허용 조건의 열거는 그 조건이 덮는 집합의 원소를 모두 적고 각각의 관측 수단을 보일 때만 닫힌 관측입니다. 계획
 contract의 그런 규칙은 둘 가운데 어느 쪽인지 적습니다(`plan-shape-check` 경고 `skip-rule-check-missing`).
 
-#### Codex/OMX permission mechanism
+#### Codex permission mechanism
 
-Codex에서만 [permission mechanism](./adapters/codex-native-registry.md#codexomx-permission-mechanism)을 읽습니다. 다른 host의 승인·격리를 Codex 모드로 추정하지 않습니다. 공통 evidence 분류와 업무 권한은 위 절이 소유하며 host 설정·실행 규칙은 adapter가 소유합니다.
+Codex에서만 [permission mechanism](./adapters/codex-native-registry.md#codex-permission-mechanism)을 읽습니다. 다른 host의 승인·격리를 Codex 모드로 추정하지 않습니다. 공통 evidence 분류와 업무 권한은 위 절이 소유하며 host 설정·실행 규칙은 adapter가 소유합니다.
 
 #### Claude Code permission mechanism
 

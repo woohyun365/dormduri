@@ -23,11 +23,11 @@ const REFERENCES = {
   ],
   'codex-native-registry.md': [
     '## Subagent hook guardrail과 완료 관측',
-    '## Codex/OMX permission mechanism',
+    '## Codex permission mechanism',
   ],
   'codex-diagnostics.md': [
     '## Diagnostic contract',
-    '### Identity and freshness',
+    '### Identity',
     '### Bounded reads and failure handling',
   ],
   'codex-qualification.md': [
@@ -55,10 +55,9 @@ const KEPT = [
   '## Reasoning effort routing',
   '### Parent-high 운영과 quality stop',
   '## Routine task-model operation',
-  '## Skill과 workflow routing',
+  '## Workflow 단계와 native owner',
   '## 사용자 질문 수단',
   '### 저장소 root와 runtime state 위치',
-  '## OMX 종료 기록 경계',
 ];
 
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
@@ -310,4 +309,49 @@ test('getting-started starts Codex with the native codex commands', () => {
     'codex --approve-for-me',
     `codex --sandbox workspace-write --ask-for-approval on-request -c 'approvals_reviewer="user"'`,
   ]);
+});
+
+const ROUTING = '## Workflow 단계와 native owner';
+// The workflow stages in order; the Claude entry table uses the same list.
+const STAGES = [
+  '진입',
+  'plan: 명확화',
+  'plan: 계획',
+  'delegate: 분석·공식 근거',
+  'delegate: 구현',
+  'review',
+  'settle·merge·evidence',
+  '재개·multi-goal',
+  'E2E·회귀',
+  'cleanup',
+  'local memory',
+  'design',
+];
+
+test('the routing section maps each workflow stage, in order, to a linked native owner', () => {
+  const routing = section(read(ENTRY), ROUTING);
+  assert.ok(routing, `entry needs a ${ROUTING} section`);
+  const cells = (row) =>
+    row
+      .trim()
+      .replace(/^\||\|$/gu, '')
+      .split('|')
+      .map((cell) => cell.trim());
+  const rows = routing
+    .split('\n')
+    .filter((line) => line.trimStart().startsWith('|'))
+    .map(cells);
+  assert.ok(rows.length >= 2, 'routing table');
+  for (const row of rows) assert.equal(row.length, 2, `two columns: ${row.join(' | ')}`);
+  assert.ok(
+    rows[1].every((cell) => /^:?-+:?$/u.test(cell)),
+    'routing table separator',
+  );
+  const body = rows.slice(2);
+  assert.deepEqual(
+    body.map(([stage]) => stage),
+    STAGES,
+  );
+  for (const [stage, owner] of body)
+    assert.match(owner, /\[[^\]]+\]\([^)\s]+\)/u, `${stage}: owner link`);
 });
