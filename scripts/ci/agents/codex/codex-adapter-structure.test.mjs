@@ -23,11 +23,11 @@ const REFERENCES = {
   ],
   'codex-native-registry.md': [
     '## Subagent hook guardrail과 완료 관측',
-    '## Codex/OMX permission mechanism',
+    '## Codex permission mechanism',
   ],
   'codex-diagnostics.md': [
     '## Diagnostic contract',
-    '### Identity and freshness',
+    '### Identity',
     '### Bounded reads and failure handling',
   ],
   'codex-qualification.md': [
@@ -55,10 +55,9 @@ const KEPT = [
   '## Reasoning effort routing',
   '### Parent-high 운영과 quality stop',
   '## Routine task-model operation',
-  '## Skill과 workflow routing',
+  '## Workflow 단계와 native owner',
   '## 사용자 질문 수단',
   '### 저장소 root와 runtime state 위치',
-  '## OMX 종료 기록 경계',
 ];
 
 const read = (path) => readFileSync(resolve(root, path), 'utf8');

@@ -8,7 +8,6 @@ import test from 'node:test';
 const repoRoot = resolve(import.meta.dirname, '../../../..');
 const rootAgentsPath = resolve(repoRoot, 'AGENTS.md');
 const gitignorePath = resolve(repoRoot, '.gitignore');
-const omxConfigPath = resolve(repoRoot, '.omx-config.json');
 const textExtensions = new Set([
   '.js',
   '.json',
@@ -34,8 +33,6 @@ const localPlanBoundaryAllowlist = new Set([
   'scripts/ci/agents/claude/claude-workflow-entry.test.mjs',
   'scripts/ci/agents/common/agent-native-adapter-contract.test.mjs',
   'scripts/agents/codex/session-preflight.mjs',
-  'scripts/ci/agents/codex/fixtures/codex-session-context.valid.md',
-  'scripts/ci/agents/codex/codex-session-contract.test.mjs',
   'scripts/ci/agents/codex/codex-session-preflight.test.mjs',
   'scripts/ci/agents/common/agent-guidance-boundary.test.mjs',
   'scripts/agents/common/plan-store.mjs',
@@ -157,8 +154,6 @@ const staleHandoffNames = ['frontend', 'backend', 'infrastructure'].map(
   (area) => `${area}-feature-refactor-plan-authoring-` + 'handoff.md',
 );
 const retiredWorkflowTokens = [
-  '$' + 'ralph',
-  '$' + 'ultrawork',
   '$' + 'pipeline',
   'autoresearch' + '-goal',
   'prometheus' + '-strict',
@@ -302,25 +297,7 @@ test('agentic decisions and orchestration keep bounded single-first routing', ()
   assert.match(codexEffortRouting, /역할을 prompt label로 가장하지 않고/u);
 });
 
-test('runtime code and scripts do not use retired OMX directories as output owners', () => {
-  const retiredOutputOwners = ['.omx/reports', '.omx/screenshots', '.omx/artifacts'];
-  const references = workingPaths()
-    .filter((path) => /^(apps|packages|scripts|\.github)\//u.test(path))
-    .filter((path) => textExtensions.has(extname(path)))
-    .filter((path) => !/(?:^|\/)(?:test|tests|__tests__)(?:\/|$)|\.(?:spec|test)\./u.test(path))
-    .flatMap((path) => {
-      const absolutePath = resolve(repoRoot, path);
-      if (!existsSync(absolutePath)) return [];
-      const source = readFileSync(absolutePath, 'utf8');
-      return retiredOutputOwners.some((owner) => source.includes(owner)) ? [path] : [];
-    });
-
-  assert.deepEqual(references, []);
-});
-
 test('repository scripts do not mutate tool-owned state or generate durable documentation', () => {
-  const stateMutationPattern =
-    /\b(?:appendFile|copyFile|mkdir|rename|rm|unlink|writeFile)(?:Sync)?\s*\([\s\S]{0,240}(?:\.omx\/(?:state|notepad\.md)|['"]\.omx['"]\s*,\s*['"](?:state|notepad\.md)['"])/u;
   const generatedDocsPattern =
     /\b(?:appendFile|copyFile|mkdir|rename|rm|unlink|writeFile)(?:Sync)?\s*\(\s*(?:['"`]docs\/|resolve\([^)]*['"`]docs(?:\/|['"`]))/u;
   const violations = workingPaths()
@@ -334,27 +311,11 @@ test('repository scripts do not mutate tool-owned state or generate durable docu
       if (!existsSync(absolutePath)) return [];
       const source = readFileSync(absolutePath, 'utf8');
       const reasons = [];
-      if (stateMutationPattern.test(source)) reasons.push('tool-owned OMX state mutation');
       if (generatedDocsPattern.test(source)) reasons.push('generated docs output');
       return reasons.map((reason) => `${path}: ${reason}`);
     });
 
   assert.deepEqual(violations, []);
-});
-
-test('OMX wiki stays curated instead of auto-capturing session transcripts', () => {
-  assert.equal(existsSync(omxConfigPath), true, '.omx-config.json must exist');
-
-  const omxConfig = JSON.parse(readFileSync(omxConfigPath, 'utf8'));
-  const wikiIgnore = readFileSync(resolve(repoRoot, 'omx_wiki/.gitignore'), 'utf8');
-
-  assert.equal(omxConfig.wiki?.autoCapture, false);
-  assert.match(wikiIgnore, /^session-log-\*\.md$/mu);
-  assert.equal(
-    isIgnored('omx_wiki/session-log-2099-01-01-example.md'),
-    true,
-    'generated session logs must not become Git candidates',
-  );
 });
 
 test('generated local evidence stays outside the repository formatting gate', async () => {
@@ -372,7 +333,6 @@ test('generated local evidence stays outside the repository formatting gate', as
     '.local-docs/analysis.md',
     '.plans/example-plan.md',
     '.plans/finished/2026/09/domain/example-plan.md',
-    'omx_wiki/page.md',
   ])
     assert.equal(await formatIgnored(path), true, path);
   for (const path of localWorkspaceReadmes) assert.equal(await formatIgnored(path), false, path);
@@ -419,36 +379,6 @@ test('tracked workspace guides link only to tracked sources and defer lifecycle 
       /작성일|완료일|결정일|Status:/u,
       `${path} restates lifecycle rules`,
     );
-  }
-});
-
-// Plans moved to the shared .plans root; .omx/plans remains only as explicit legacy read compatibility.
-const legacyPlanRootFiles = new Set([
-  'docs/development/agent-workflows/adapters/README.md',
-  'docs/development/agent-workflows/adapters/codex-diagnostics.md',
-  'docs/development/agent-workflows/adapters/codex.md',
-  'scripts/agents/codex/session-preflight.mjs',
-  'scripts/agents/fixtures/codex-preflight/disposable-preflight.mjs',
-  'scripts/ci/agents/codex/fixtures/codex-session-context.valid.md',
-  // The root literal allowlist quotes the session-preflight legacy read lines.
-  'scripts/artifacts/workspace-layout.knu.json',
-]);
-
-test('tracked guidance does not present host runtime directories as the plan location', () => {
-  const sources = trackedPaths()
-    .filter((path) => textExtensions.has(extname(path)) && !path.endsWith('.test.mjs'))
-    .filter((path) => existsSync(resolve(repoRoot, path)))
-    .map((path) => [path, readFileSync(resolve(repoRoot, path), 'utf8')]);
-
-  const legacyMentions = sources
-    .filter(([path, source]) => /\.omx\/plans/u.test(source) && !legacyPlanRootFiles.has(path))
-    .map(([path]) => path);
-  assert.deepEqual(legacyMentions, []);
-
-  for (const [path, source] of sources.filter(([path]) => /^docs\/.*\.md$/u.test(path))) {
-    for (const line of source.split('\n').filter((text) => /\.omx\/plans/u.test(text)))
-      assert.match(line, /legacy|명시적/u, `${path}: ${line}`);
-    assert.doesNotMatch(source, /계획[^\n`]{0,30}`\.omx\/`/u, path);
   }
 });
 
@@ -546,22 +476,17 @@ test('the local artifact guide describes the shared layout without host runtime 
     /\.plans\/supporting\//u,
   ])
     assert.match(guide, pattern);
-  assert.doesNotMatch(guide, /\.omx\//u);
   assert.doesNotMatch(guide, /figma/iu);
 });
 
 // Generic root explanation is allowed; an individual ignored plan cannot be durable authority.
 function referencesLocalPlan(source) {
-  return /(?:\.omx\/plans|\.plans)\/[^\s`'"<>)]/u.test(source);
+  return /\.plans\/[^\s`'"<>)]/u.test(source);
 }
 test('local-plan guard distinguishes root usage from ignored task authority', () => {
-  for (const source of ['`.plans/` is the local root', '`.omx/plans/` legacy root'])
+  for (const source of ['`.plans/` is the local root'])
     assert.equal(referencesLocalPlan(source), false);
-  for (const source of [
-    'See .plans/task-plan.md',
-    '[authority](.plans/supporting/task/detail.md)',
-    'Use .omx/plans/task.md',
-  ])
+  for (const source of ['See .plans/task-plan.md', '[authority](.plans/supporting/task/detail.md)'])
     assert.equal(referencesLocalPlan(source), true);
 });
 test('tracked durable documentation does not use ignored plans as source of truth', () => {

@@ -1024,7 +1024,7 @@ test('the P6 layers are written where their owners keep them (OSS-RL P6 RED 11)'
   const contract = flat('docs/development/agent-workflows/agent-execution-contract.md');
   const evidence = contract.slice(
     contract.indexOf('### Permission modes and evidence'),
-    contract.indexOf('#### Codex/OMX permission mechanism'),
+    contract.indexOf('#### Codex permission mechanism'),
   );
   for (const phrase of [
     '관측 닫힘(관측 도구·경로를 제한하고 모르는 경우는 생략하지 않는 쪽으로 판정)일 때만 `deterministic-static` 근거로 씁니다',

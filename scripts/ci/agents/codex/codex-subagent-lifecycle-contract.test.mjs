@@ -274,7 +274,6 @@ test('lifecycle guides use portable links and do not depend on a local implement
     assert.doesNotMatch(source, /\bPhase\s+\d|\/Users\/|\/private\/tmp\//u);
     // Continuity legitimately documents generic plan locations, not a dependency
     // on this task's ignored plan. Lifecycle guides must remain plan-independent.
-    if (path !== ownerPaths[3]) assert.doesNotMatch(source, /\.omx\/plans\//u);
     for (const [, href] of source.matchAll(/\]\(([^)]+)\)/gu)) {
       if (/^https?:/u.test(href) || href.startsWith('#')) continue;
       const target = resolve(dirname(resolve(repoRoot, path)), href.split('#')[0]);
@@ -317,7 +316,6 @@ test('routine cold start and withdrawal have tracked owners with bounded adoptio
   assert.doesNotMatch(decisions, /Luna high/u);
   assert.match(decisions, /provider-effective.*미관측/iu);
   assert.match(decisions, /weekly.*미측정/u);
-  assert.doesNotMatch(operation, /\.omx\/plans\//u);
 });
 
 // Portable summary/link guards only: actual observation truth requires source-first QA.
@@ -354,7 +352,7 @@ test('portfolio preserves unmeasured cost and session-owned Parent choice with p
   assert.match(handoff, /실제.*적용.*미관측/u);
   assert.match(handoff, /xhigh/u);
   assert.match(handoff, /scope.*위반/iu);
-  assert.doesNotMatch(source, /\.omx\/plans\/|\.?artifacts\/(?:local|plans|tools)\/|\/Users\//u);
+  assert.doesNotMatch(source, /\.?artifacts\/(?:local|plans|tools)\/|\/Users\//u);
   const requiredLinks = [
     '../../../scripts/agents/codex/model-profiles.mjs',
     '../../../scripts/agents/codex/subagent-hook-records.mjs',

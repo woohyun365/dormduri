@@ -181,7 +181,6 @@ test('tracked workflow docs discover the neutral contract without local plan aut
   );
   assert.match(qa, /adapters\/cross-model-handoff\.md/u);
   assert.match(adapterIndex, /cross-model-handoff\.md/u);
-  assert.doesNotMatch(adapter, /\.omx\/plans/u);
   for (const linkedPath of [
     '../../../../scripts/agents/common/cross-model-handoff.mjs',
     '../../../../scripts/ci/agents/common/fixtures/cross-model-handoff-cases.json',

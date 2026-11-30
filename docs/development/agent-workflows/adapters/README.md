@@ -29,8 +29,8 @@ adapter는 **명시적으로 선택한 현재 host의 실행 세부**만 연결�
 
 `codex/workflow-entry.mjs`는 공통 route·lane/result/QA contract와 기존 Codex policy의 실제 composition입니다. `codex:workflow`가 이를 소비하며 native/provider 실행은 하지 않습니다.
 
-`codex/session-contract`와 `codex/session-preflight`는 Codex/OMX 소유입니다. `pnpm codex:preflight`는 해당 owner를 직접
-호출하며 Claude용 명령이 아닙니다. 기존 caller의 기본 authoring 탐색은 공통 `.plans` reader를 소비하며 legacy `.omx/plans`는 명시적 읽기만 유지합니다. native/plugin 출력 설정이나 실제 local 파일 이동까지 완료됐다는 뜻은 아닙니다.
+`codex/session-preflight`는 Codex 소유입니다. `pnpm codex:preflight`는 해당 owner를 직접
+호출하며 Claude용 명령이 아닙니다. native/plugin 출력 설정이나 실제 local 파일 이동까지 완료됐다는 뜻은 아닙니다.
 공통 계획 생성·legacy 원본 보존·실제 이동 gate는 [Session continuity](../session-continuity.md#active-plan-lifecycle)를 따릅니다.
 
 [Codex child policy](./codex-delegation.md)와 [Codex recovery](../request-intake/orchestration-recovery.md)는 해당 host만

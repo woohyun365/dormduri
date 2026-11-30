@@ -64,6 +64,7 @@
 - Host별 모델·역할·권한 실행은 `docs/development/agent-workflows/adapters/README.md`에서 현재 host adapter를 선택한다.
 - 명확한 기술 작업은 승인 범위에서 진행하고 중요한 제품·비용·위험 선택은 근거를 갖춰 사용자와 협의한다.
   결정권·짧은 협의·specialist 통신 경계는 `docs/development/agent-workflows/owner-lead-collaboration.md`를 따른다.
+- 사용자와 대화하는 Lead는 사용자가 정해야 하는 선택을 현재 host adapter의 사용자 질문 수단 절대로 묻는다.
 - 한 owner 작업은 single agent가 기본이다. 독립적인 evidence·파일 ownership이 있을 때만 bounded child lane을 사용한다.
 - Codex child 완료 또는 thread limit 오류 시 Parent는 `docs/development/agent-workflows/subagent-lifecycle.md`에 따라 결과 회수·
   capability별 완료 판정을 수행한다. V2 자동 회수 계약에서 close 부재를 결함으로 간주하지 않는다. Codex child 상한 6은 유지한다. 다른 host의 lifecycle·상한은 adapter가 소유하며 미지원 종료를 완료로 가장하지 않는다.

@@ -727,7 +727,6 @@ test('infrastructure CI separates static and container-backed validation', () =>
     '>> "$GITHUB_ENV"',
   ]);
   assert.ok(!infraWorkflow.includes('KNU_ARTIFACTS_DIR: ${{ runner.temp }}'));
-  assert.ok(!infraWorkflow.includes('.omx/'));
 });
 
 test('API CI migrates its fresh public schema before generating TypedSQL artifacts', () => {

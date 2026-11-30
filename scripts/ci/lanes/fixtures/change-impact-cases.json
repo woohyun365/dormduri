@@ -428,7 +428,6 @@
       ".claude/agents/knu_executor_xhigh.md",
       ".codex/config.toml",
       ".codex/agents/knu_reviewer.toml",
-      ".omx-config.json",
       "AGENTS.md",
       "CLAUDE.md",
       "docs/development/agent-workflows/README.md",
@@ -508,7 +507,7 @@
   },
   {
     "name": "local-record-placeholders-only",
-    "paths": [".artifacts/README.md", "omx_wiki/.gitignore"],
+    "paths": [".artifacts/README.md"],
     "expected": {
       "web": false,
       "api": false,

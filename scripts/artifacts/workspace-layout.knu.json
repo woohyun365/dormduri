@@ -136,23 +136,12 @@
       "purpose": "OMX overlay runtime state. 저장소 root에서 시작한 세션만 root에 둔다",
       "ruleOwner": "docs/development/agent-workflows/adapters/codex.md",
       "tracking": "ignored",
-      "marker": ".omx-config.json",
       "creator": ["overlay"],
       "retention": {
         "class": "sensitive-or-undetermined"
       },
       "copy": "forbidden",
       "nestedState": true
-    },
-    {
-      "id": "omx-wiki",
-      "path": "omx_wiki",
-      "kind": "directory",
-      "purpose": "OMX가 명시적으로 승격한 재사용 지식(추적). OMX가 다시 만드는 index.md·log.md·session-log-*.md만 자체 .gitignore가 제외한다",
-      "ruleOwner": "docs/development/agent-workflows/adapters/codex.md",
-      "tracking": "tracked",
-      "creator": ["overlay"],
-      "copy": "unspecified"
     },
     {
       "id": "claude-local",
@@ -441,54 +430,6 @@
       "transition": "P4"
     },
     {
-      "file": "scripts/agents/codex/session-contract.mjs",
-      "text": "const CONTEXT_PATH_PATTERN = /^\\.omx\\/context\\/[a-z0-9][a-z0-9-]*-\\d{8}T\\d{6}Z\\.md$/u;",
-      "category": "codex-context",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/codex/session-contract.mjs",
-      "text": "errors.push('contextPath must match .omx/context/<task-slug>-<timestamp>.md');",
-      "category": "message",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/codex/session-preflight.mjs",
-      "text": "const contextPattern = /^\\.omx\\/context\\/([a-z0-9][a-z0-9-]*)-(\\d{8}T\\d{6}Z)\\.md$/u;",
-      "category": "codex-context",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/codex/session-preflight.mjs",
-      "text": "const directory = inspectPath('.omx/context', '.omx/context', 'directory');",
-      "category": "path-check",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/codex/session-preflight.mjs",
-      "text": "const path = `.omx/context/${entry.name}`;",
-      "category": "codex-context",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/codex/session-preflight.mjs",
-      "text": "info.selected?.path.startsWith('.omx/plans/finished/')",
-      "category": "path-check",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/codex/session-preflight.mjs",
-      "text": "const body = readBounded(path, '.omx/context');",
-      "category": "path-check",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/codex/session-preflight.mjs",
-      "text": "const source = readBounded(path, '.omx/plans');",
-      "category": "path-check",
-      "transition": "P4"
-    },
-    {
       "file": "scripts/agents/codex/session-preflight.mjs",
       "text": "if (input.startsWith('.plans/')) return '.plans';",
       "category": "path-check",
@@ -496,26 +437,8 @@
     },
     {
       "file": "scripts/agents/codex/session-preflight.mjs",
-      "text": "if (input.startsWith('.omx/plans/')) return '.omx/plans';",
-      "category": "path-check",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/codex/session-preflight.mjs",
-      "text": "planOwner(input) !== '.plans' && legacyPath.startsWith('.omx/plans/') ? legacyPath : input;",
-      "category": "path-check",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/codex/session-preflight.mjs",
-      "text": "if (!owner) fail('--plan must point safely inside .plans/ or explicitly inside .omx/plans/.');",
+      "text": "if (!owner) fail('--plan must point safely inside .plans/.');",
       "category": "message",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/codex/session-preflight.mjs",
-      "text": "const binding = owner === '.plans' ? readPlan(repoRoot, path) : null;",
-      "category": "path-check",
       "transition": "P4"
     },
     {
@@ -526,7 +449,7 @@
     },
     {
       "file": "scripts/agents/codex/session-preflight.mjs",
-      "text": "if (!inspected.safe) fail('--plan must point safely inside .plans/ or .omx/plans/.');",
+      "text": "if (!inspected.safe) fail('--plan must point safely inside .plans/.');",
       "category": "message",
       "transition": "P4"
     },
@@ -563,12 +486,6 @@
     {
       "file": "scripts/ci/lanes/classify-changes.mjs",
       "text": "'.plans/',",
-      "category": "classifier-workspace",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/ci/lanes/classify-changes.mjs",
-      "text": "'.omx-config.json',",
       "category": "classifier-workspace",
       "transition": "P4"
     },

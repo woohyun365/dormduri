@@ -31,7 +31,6 @@ function fixture(t) {
 
 test('missing common root is explicit, never reads legacy runtime or creates files', (t) => {
   const { root, put } = fixture(t);
-  put('.omx/plans/legacy.md');
   assert.deepEqual(discoverPlans(root), {
     plans: [],
     issues: ['missing-root'],
@@ -69,7 +68,6 @@ test('path boundary rejects root, nested symlinks, traversal and absolute/foreig
   for (const path of [
     '.plans/../outside.md',
     join(root, '.plans/ok.md'),
-    '.omx/plans/ok.md',
     '.plans/link.md',
     '.plans/directory/outside.md',
     '.plans//ok.md',

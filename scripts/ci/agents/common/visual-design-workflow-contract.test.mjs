@@ -353,7 +353,6 @@ test('durable visual guidance does not depend on a local plan or implementation 
     const source = read(path);
 
     assert.doesNotMatch(source, /\bPhase\s+\d+(?:[.-]\d+)?\b/u, path);
-    assert.doesNotMatch(source, /\.omx\/plans\//u, path);
   }
 });
 

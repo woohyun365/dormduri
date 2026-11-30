@@ -1,7 +1,7 @@
 # Parent-owned subagent lifecycle
 
 결과 회수·writer 소유권·검증 의무는 host 공통입니다. 아래 `agent thread limit reached`, native close capability와
-OMX Team 절차는 Codex/OMX runtime에 한정합니다. Claude Code의 실제 subagent 종료·permission 동작은
+Claude Code의 실제 subagent 종료·permission 동작은
 [Claude Code adapter](./adapters/claude-code.md)와 현재 host 관측으로 판정하고, 이 절차를 그대로 이식하지 않습니다.
 
 Parent가 child 작업 완료 후 결과 회수·capability별 cleanup 판정·자원 관측과 `agent thread limit reached` 복구를 소유합니다.
@@ -15,7 +15,7 @@ Parent가 child 작업 완료 후 결과 회수·capability별 cleanup 판정·�
   상한 우회는 복구가 아닙니다. Runtime이 허용한 dispatch만 실행하며 과거 roster 길이로 잔여 슬롯을 계산하지 않습니다.
 - 현재 session의 실제 tool schema와 fresh status를 확인합니다. 문서에 close가 설명되어 있거나 CLI가 설치돼 있다는
   사실만으로 지금 호출 가능한 기능이라고 단정하지 않습니다.
-- native thread, OS process, 저장된 session, OMX Team task는 다른 자원입니다. 각 owner의 lifecycle을 혼용하지 않습니다.
+- native thread, OS process, 저장된 session은 다른 자원입니다. 각 owner의 lifecycle을 혼용하지 않습니다.
 
 ## 상태와 책임 경계
 

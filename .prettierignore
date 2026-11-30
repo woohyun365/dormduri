@@ -8,7 +8,6 @@ pnpm-lock.yaml
 .local-docs/
 .artifacts/*
 !.artifacts/README.md
-omx_wiki/
 
 # Generated from the API config registry; preserve generator-owned serialization.
 infra/deploy/api/env.manifest.json

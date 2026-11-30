@@ -181,7 +181,6 @@ test('cross-cutting guides and migration map preserve security and release conce
   assert.match(read(`${authoringRoot}/README.md`), /유일한 durable owner/u);
 
   for (const document of [security, operations, migration]) {
-    assert.doesNotMatch(document, /\.omx\/plans/u);
   }
 });
 
