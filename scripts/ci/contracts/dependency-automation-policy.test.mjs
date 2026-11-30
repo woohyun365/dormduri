@@ -333,21 +333,27 @@ test('lets only Docker Hub digest updates pass the stability check without a rel
   assert.match(dockerHubDigest.description, /Docker Hub tags API fails/u);
   assert.match(dockerHubDigest.description, /renovatebot\/renovate#46645/u);
 
-  // The pattern repeats Renovate's registry test (lib/modules/datasource/docker/common.ts getRegistryRepository): a
-  // first path segment with a . or : names a registry host; any other name is a Docker Hub repository. Every pinned
-  // image in the inventory is a Docker Hub repository today.
+  // The pattern repeats Renovate's registry test (lib/modules/datasource/docker/common.ts getRegistryRepository): with
+  // more than one path segment, a first segment holding a . or : names a registry host; any other name is a Docker Hub
+  // repository. The pinned inventory images are compared with that test rather than asserted to be Docker Hub, so an
+  // infra change that adds another registry's image keeps this repo-policy test green and that image keeps waiting.
   const { images } = JSON.parse(
     readFileSync(resolve(process.cwd(), 'infra/image-inventory.json'), 'utf8'),
   );
+  const hasRegistryHost = (name) => {
+    const [first, ...rest] = name.split('/');
+    return rest.length > 0 && /[.:]/u.test(first);
+  };
   const pinnedRepositories = [...new Set(images.map(({ repository }) => repository))];
   assert.ok(pinnedRepositories.length > 0);
-  for (const name of [
-    ...pinnedRepositories,
-    'node',
-    'library/node',
-    'grafana/loki',
-    'docker/dockerfile',
-  ]) {
+  for (const name of pinnedRepositories) {
+    assert.equal(
+      renovatePatternListMatches(name, dockerHubDigest.matchPackageNames),
+      !hasRegistryHost(name),
+      name,
+    );
+  }
+  for (const name of ['node', 'library/node', 'grafana/loki', 'docker/dockerfile', 'foo.bar']) {
     assert.equal(
       renovatePatternListMatches(name, dockerHubDigest.matchPackageNames),
       true,
@@ -465,10 +471,60 @@ test('lets only Docker Hub digest updates pass the stability check without a rel
       },
       /logLevelRemap is only for the Docker Hub digest rule warning/u,
     ],
+    // The lookup holds a young digest only under internalChecksFilter strict, which also keeps an open branch from
+    // moving to it; loosening it would let a Docker Hub digest through without the wait.
+    [
+      (config) => (config.internalChecksFilter = 'flexible'),
+      /internalChecksFilter must stay strict/u,
+    ],
+    [
+      (config) =>
+        config.packageRules.push({ matchDatasources: ['docker'], internalChecksFilter: 'none' }),
+      /internalChecksFilter must stay strict/u,
+    ],
+    // Another registry for docker lookups gives bare names no release timestamp, so the pattern would skip the wait.
+    [
+      (config) => (config.registryUrls = ['https://mirror.gcr.io']),
+      /docker lookups must stay on Docker Hub/u,
+    ],
+    [
+      (config) =>
+        config.packageRules.push({
+          matchDatasources: ['docker'],
+          registryUrls: ['https://mirror.gcr.io'],
+        }),
+      /docker lookups must stay on Docker Hub/u,
+    ],
+    [
+      (config) =>
+        config.packageRules.push({
+          matchPackageNames: ['node'],
+          defaultRegistryUrls: ['https://mirror.gcr.io'],
+        }),
+      /docker lookups must stay on Docker Hub/u,
+    ],
+    [
+      (config) => (config.customManagers[0].registryUrlTemplate = 'https://mirror.gcr.io'),
+      /docker lookups must stay on Docker Hub/u,
+    ],
   ]) {
     const config = structuredClone(renovateConfig);
     mutate(config);
     assert.throws(() => validateHostedRenovateConfig(config), message);
+  }
+
+  // A registry for another datasource and an explicit strict leave Docker Hub digest updates waiting.
+  for (const mutate of [
+    (config) =>
+      config.packageRules.push({
+        matchDatasources: ['npm'],
+        registryUrls: ['https://registry.npmjs.org'],
+      }),
+    (config) => (config.internalChecksFilter = 'strict'),
+  ]) {
+    const config = structuredClone(renovateConfig);
+    mutate(config);
+    assert.doesNotThrow(() => validateHostedRenovateConfig(config));
   }
 
   // Once Renovate fixes the branch-level check, the rule and the remap go together.

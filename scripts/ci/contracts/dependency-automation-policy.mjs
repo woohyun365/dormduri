@@ -315,6 +315,34 @@ function validateMinimumReleaseAgeBehaviour(config) {
     }
     return;
   }
+  // Under the default internalChecksFilter strict a digest update younger than minimumReleaseAge marks the lookup
+  // pending: Renovate neither creates its branch nor updates an open one to it. With timestamp-optional the branch
+  // check no longer holds a Docker Hub digest, so strict is the only wait left and must not be loosened.
+  if (
+    [...wideSettings, ...config.packageRules].some(
+      (settings) =>
+        settings.internalChecksFilter !== undefined && settings.internalChecksFilter !== 'strict',
+    )
+  ) {
+    throw new TypeError(
+      'internalChecksFilter must stay strict so the lookup keeps holding Docker Hub digest updates',
+    );
+  }
+  // A registryUrls value (or the custom manager's registryUrlTemplate) sends a bare image name to that registry, which
+  // publishes no release timestamps, so the Docker Hub image pattern would then skip the age check.
+  const mayMatchDocker = (rule) =>
+    rule.matchDatasources === undefined || rule.matchDatasources.includes('docker');
+  if (
+    [...wideSettings, ...config.packageRules.filter(mayMatchDocker)].some(
+      (settings) =>
+        settings.registryUrls !== undefined || settings.defaultRegistryUrls !== undefined,
+    ) ||
+    (config.customManagers ?? []).some((manager) => manager.registryUrlTemplate !== undefined)
+  ) {
+    throw new TypeError(
+      'docker lookups must stay on Docker Hub: no registryUrls, defaultRegistryUrls or registryUrlTemplate may reach the docker datasource',
+    );
+  }
   if (
     !Array.isArray(remaps) ||
     remaps.length !== 1 ||
