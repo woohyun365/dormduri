@@ -355,6 +355,15 @@ test('the repository catalog loads and picks documents by the Owner overlap rule
   assert.ok(screen.includes('web-fe-design-system'), screen.join());
   const lockfile = pick('pnpm-lock.yaml');
   assert.ok(lockfile.includes('web-infra-capacity-cost-supply-chain'), lockfile.join());
+  // A CI workflow and a local composite action that lane jobs call select the CI/CD document with swe
+  // (example paths, like the untracked paths below).
+  for (const path of ['.github/workflows/example.yml', '.github/actions/example/action.yml']) {
+    const picked = pick(path);
+    assert.ok(
+      picked.includes('web-infra-ci-cd') && picked.includes('swe'),
+      `${path}: ${picked.join()}`,
+    );
+  }
   assert.deepEqual(pick('apps/web/example/README.md'), ['documents']);
   // The workspace declaration, the top-level and app e2e projects and the Web app test settings select the
   // repository structure document with swe. Untracked example paths stand for product files the agent suite
