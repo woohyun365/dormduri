@@ -348,3 +348,35 @@ test('fresh and resume JSON report schemaVersion 2 with only the kept top-level,
     { resume: SCHEMA_KEYS.resume, diagnostics: SCHEMA_KEYS.diagnostics },
   );
 });
+
+// The selected plan's metadata decides the resume limitations: an identified plan with a known status adds none, a plan
+// without a Plan ID adds plan-metadata-unknown, and a missing plan keeps an unknown status.
+test('resume limitations follow the selected plan metadata', (t) => {
+  const f = fixture(t);
+  f.put(canonicalPlan, canonicalBody());
+  f.put('.plans/no-id-plan.md', '# Plan\n- Status: active\n');
+  const pick = (path) => {
+    const d = f.summary(resumePlan(path)).resume.diagnostics;
+    return {
+      taskIdSource: d.taskIdSource,
+      planStatus: d.planStatus,
+      metadataUnknown: d.limitations.includes('plan-metadata-unknown'),
+    };
+  };
+  assert.deepEqual(f.summary(resumePlan(canonicalPlan)).resume.diagnostics.limitations, []);
+  assert.deepEqual(pick(canonicalPlan), {
+    taskIdSource: 'plan-id',
+    planStatus: 'active',
+    metadataUnknown: false,
+  });
+  assert.deepEqual(pick('.plans/no-id-plan.md'), {
+    taskIdSource: 'unknown',
+    planStatus: 'active',
+    metadataUnknown: true,
+  });
+  assert.deepEqual(pick('.plans/missing-plan.md'), {
+    taskIdSource: 'unknown',
+    planStatus: 'unknown',
+    metadataUnknown: true,
+  });
+});
