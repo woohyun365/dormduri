@@ -125,15 +125,45 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   owner-local disposable schema migration은 별도 test isolation 경계다.
 - Web core job은 Next production build를 한 번 수행하고 같은 workspace의 standalone artifact로 desktop/mobile Chromium
   smoke를 실행한다. Web unit job은 독립적으로 실행되어 static/build/browser와 wall time을 공유하지 않는다.
-- `actions/setup-node`가 pnpm store cache를 관리한다. 이 action은 workflow에서 안정적인 hit/miss output을 제공하지 않으므로 install duration을 관측 신호로 사용한다.
+- pnpm을 쓰는 lane job은 local composite action `.github/actions/setup-workspace`로 pnpm·Node를 설정하고, pnpm store를
+  복원한 뒤 `pnpm install --frozen-lockfile`을 한 step에서 실행한다. 설치가 필요 없는 Infrastructure container config gate는
+  `install: 'false'`로 설정만 하고 복원·설치를 건너뛴다. API·Backoffice·Web job은 `install-timing-scope`를 넘겨
+  install stage 시간을 summary에 남긴다. `actions/setup-node`의 자동 cache는 끈다("To turn off automatic caching, set
+  `package-manager-cache` to `false`."). setup-node의 저장은 post step이라 lane job에서 저장만 끌 수 없기 때문이다. Store key는
+  `<os>-<arch>-pnpm-store-<lockfile hash>`이고 restore-keys는 `<os>-<arch>-pnpm-store-` 접두다. 접두가 여럿 맞으면 가장 최근
+  entry를 고른다("If there are multiple partial matches for a restore key, the action returns the most recently created
+  cache."). Store 경로와 key는 action output이라 복원과 저장이 같은 규칙을 쓴다. 정확한 key 복원 여부는 summary의
+  `pnpm_store_cache_hit`이다.
+- Cache 저장은 `dev` push 전용 `.github/workflows/cache-warm.yml`만 한다. Pull request run은 복원만 한다. Pull request run은
+  base branch의 cache를 복원할 수 있지만("If a workflow run is triggered for a pull request, it can also restore caches
+  created in the base branch") pull request run이 만든 cache는 "can only be restored by re-runs of the pull request."
+  (GitHub dependency caching)라, PR run이 저장한 entry는 다른 PR이 쓰지 못하고 한도만 채운다. `main` push run과 `main`이
+  base인 승격 PR은 복원할 entry가 없어 store 없이 설치한다.
+- `cache-warm.yml`은 cache key가 읽는 파일(key의 `hashFiles` 입력, test가 path filter와 대조)을 바꾼 `dev` push와 수동 실행에서
+  돌고, 같은 ref의 run은 겹치지 않는다(ref를 넣은 `concurrency` group, `cancel-in-progress: false`. 다른 branch의 수동
+  실행이 기다리는 `dev` run을 대신하지 않는다). Family마다 정확한 key가 이미 있으면 저장하지 않는다(key는 바꿀 수 없다:
+  "You cannot change the contents of an existing cache. Instead, you can create a new cache with a new key."). pnpm
+  store는 정확한 key만 복원하고 없으면 빈 store에서 설치해 저장하므로 저장된 store에는 그 lockfile의 package만 있다.
+  Next·Web TypeScript는 Web gate와 같은 명령·env·key로 build하고 저장한다.
+- 저장 뒤 정리 job(`actions: write`는 이 job만)이 family마다 이번 run의 key만 남기고 `refs/heads/dev`의 앞 entry를 REST API로
+  지운다. 한도 초과 때 GitHub가 마지막 접근 순으로 지우는 eviction("GitHub will save the new cache but will begin evicting
+  caches until the total size is less than the repository limit.")에 맡기지 않는다. 정리는 그 run이 `dev`의 가장 최근
+  cache-warm run일 때만 한다(REST workflow run 목록의 첫 run id와 비교). 옛 run의 재실행이나 뒤에 더 새 run이 기다리는 run은
+  지우지 않고 그 정리를 더 새 run에 맡긴다. Cache key 입력을 바꾸지 않은 `dev` push는 run을 만들지 않으므로 정리를 막지
+  않는다. 남길 entry가 목록에 없는 family는 지우지 않고, 목록을 읽은 뒤 이미 없어진 entry는 건너뛴다. 정리가 남긴 entry는
+  7일 미접근 삭제("GitHub will remove any cache entries that have not been accessed in over 7 days.")가 지운다. 선택 규칙은
+  `scripts/ci/performance/github-actions-cache-prune.mjs`와 그 test가 고정한다.
+- Playwright browser binary는 cache하지 않는다("Caching browser binaries is not recommended, since the amount of time it
+  takes to restore the cache is comparable to the time it takes to download the binaries.").
 - Web TypeScript build-info는 architecture, lockfile, config, source-aware exact key와 config-compatible restore prefix를
   사용한다. 상대 경로만 포함하는 약 865KB 파일이며 stateful DB나 secret을 포함하지 않는다. API build-info는 hosted
   static stage를 줄이지 못해 cache하지 않는다.
-- Web `.next/cache`는 별도 `actions/cache`가 관리하고 `next_build_cache_hit`을 summary에 남긴다. Key는 OS/architecture,
-  lockfile, Next/package/tsconfig toolchain으로 고정하고 source hash를 포함하지 않는다. Turbopack이 changed source를
-  invalidation하며, corrective push마다 새 230MB entry를 만드는 대신 PR ref마다 한 entry를 재사용한다.
-- Cache는 repository별 10GiB 경계와 7일 retention을 사용한다. pnpm과 Next family를 별도로 측정하며, 80%부터 eviction
-  churn 검토 신호로 사용한다.
+- Web `.next/cache`는 Web gate가 `actions/cache/restore`로 복원하고 `next_build_cache_hit`을 summary에 남긴다. Key는
+  OS/architecture, lockfile, Next/package/tsconfig toolchain으로 고정하고 source hash를 포함하지 않는다. Turbopack이 changed
+  source를 invalidation하며, key 입력이 바뀐 `dev` push에서만 cache-warm이 새 entry를 만든다.
+- Cache는 repository별 10GiB 경계와 7일 retention을 사용한다. 기대 상태는 `refs/heads/dev`에 family(pnpm store·Next·Web
+  TypeScript)마다 entry 하나이고 PR ref entry가 0이다. Family를 별도로 측정하며, 80%부터 eviction churn 검토 신호로
+  사용한다.
 - Routine 성공 artifact는 downstream consumer가 없으면 업로드하지 않는다. Playwright report와 failure evidence는
   browser failure에서만 업로드하고 7일 안에 만료한다. Cache와 달리 Actions artifact/Packages shared allowance에
   포함된다.
@@ -208,6 +238,8 @@ reuse는 후속 DAG 최적화 대상이다. Timing과 cost 수치는
 ## Stage timing evidence
 
 `scripts/ci/lanes/run-timed-command.mjs`는 install, prepare, static, unit, DB suite, build, browser 단계를 실행하면서 `GITHUB_STEP_SUMMARY`에 시간과 성공 여부를 남긴다. 실패한 command의 exit code를 그대로 반환하므로 timing 수집이 gate 의미를 바꾸지 않는다.
+Install 단계는 `.github/actions/setup-workspace`가 job의 `install-timing-scope`로 재고, 각 summary는 pnpm store의 정확한 key
+복원 여부(`pnpm_store_cache_hit`)도 남긴다.
 
 개선 전 비교 denominator는 [Monorepo CI baseline](../../evidence/ci/monorepo-ci-baseline.md)의 기준값 표와 Git 이력이
 보존하고 fixture로 두지 않는다. Actions collector는 current checkout이 아니라 각 workflow run head commit의 dependency

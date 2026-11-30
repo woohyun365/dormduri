@@ -24,7 +24,11 @@ const ROOT_TOOLCHAIN_PATHS = new Set([
 
 // Paths that change every lane's inputs. Any other path that selects every lane is a classification gap
 // (scripts/ci/lanes/classify-changes.test.mjs checks the tracked tree against this list).
-const INTENDED_FAN_OUT_PREFIXES = ['packages/eslint-config/', 'packages/tsconfig/'];
+const INTENDED_FAN_OUT_PREFIXES = [
+  'packages/eslint-config/',
+  'packages/tsconfig/',
+  '.github/actions/',
+];
 const INTENDED_FAN_OUT_PATHS = new Set([...ROOT_TOOLCHAIN_PATHS, '.github/workflows/ci.yml']);
 
 export function isIntendedFanOut(rawPath) {
@@ -498,6 +502,13 @@ export function classifyChanges(paths) {
 
     if (path === '.github/workflows/infra-ci.yml') {
       result.infra = true;
+      result.repoPolicy = true;
+      matched = true;
+    }
+
+    // The cache-warm workflow runs only from dev pushes and saves the caches that lane jobs restore. Its workflow and cache
+    // contract tests run in the repo-policy lane.
+    if (path === '.github/workflows/cache-warm.yml') {
       result.repoPolicy = true;
       matched = true;
     }

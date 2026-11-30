@@ -236,12 +236,37 @@ export function actionAllowListProblems(remoteSettings, workflows) {
   return problems;
 }
 
+// Local composite actions (`.github/actions/<name>/action.yml`): the repository Actions setting also applies to the
+// actions their steps use.
+function localActions() {
+  return readdirSync(resolve(repoRoot, '.github/actions'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => `.github/actions/${entry.name}/action.yml`)
+    .filter((path) => existsSync(resolve(repoRoot, path)))
+    .map((path) => [path, read(path)]);
+}
+
 test('every workflow action is GitHub-owned or in the documented Actions allow list', () => {
   const remoteSettings = read('docs/development/github/remote-repository-settings.md');
   const workflows = readdirSync(resolve(repoRoot, '.github/workflows'))
     .filter((name) => /\.ya?ml$/u.test(name))
     .map((name) => [name, read(`.github/workflows/${name}`)]);
-  assert.deepEqual(actionAllowListProblems(remoteSettings, workflows), []);
+  const actions = localActions();
+  assert.ok(actions.length > 0, 'the local setup action must be checked');
+  assert.deepEqual(actionAllowListProblems(remoteSettings, [...workflows, ...actions]), []);
+
+  // Every local action a workflow uses exists, and every local action has a workflow caller.
+  const used = new Set(
+    workflows.flatMap(([, text]) =>
+      [...text.matchAll(/^\s*(?:-\s+)?uses:\s*\.\/(\S+)\s*$/gmu)]
+        .map((match) => match[1])
+        .filter((path) => path.startsWith('.github/actions/')),
+    ),
+  );
+  for (const path of used)
+    assert.ok(existsSync(resolve(repoRoot, path, 'action.yml')), `${path}/action.yml is missing`);
+  for (const [path] of actions)
+    assert.ok(used.has(path.replace(/\/action\.yml$/u, '')), `${path} has no workflow caller`);
 });
 
 test('the Actions allow list check rejects an unlisted publisher and an unused pattern', () => {

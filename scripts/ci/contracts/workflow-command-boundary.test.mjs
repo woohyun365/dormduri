@@ -75,7 +75,7 @@ function workflowJob(source, jobId) {
 }
 
 // Renovate moves the pnpm/action-setup SHA and version comment, so the contract is one full-SHA pin shared by every
-// workflow instead of a copied SHA value.
+// workflow and local action instead of a copied SHA value.
 const PNPM_SETUP_PIN = /uses: pnpm\/action-setup@([^\s#]+)(?: # (\S+))?$/gmu;
 
 function pnpmSetupPins(sources) {
@@ -104,8 +104,28 @@ function assertSinglePnpmSetupPin(pins) {
   assert.equal(
     new Set(pins.map(({ reference, versionComment }) => `${reference} ${versionComment}`)).size,
     1,
-    'every workflow must pin the same pnpm/action-setup commit',
+    'every workflow and local action must pin the same pnpm/action-setup commit',
   );
+}
+
+// The five lane workflows set up pnpm, Node.js and the restored pnpm store through one composite action. Only the
+// dev-push cache-warm workflow saves caches (docs/architecture/platform/monorepo-ci.md "Build와 cache 경계"): a pull
+// request run restores the caches of its base branch, and a cache it saves is restorable only by re-runs of that pull
+// request.
+const LANE_WORKFLOWS = ['ci.yml', 'api-ci.yml', 'backoffice-ci.yml', 'web-ci.yml', 'infra-ci.yml'];
+const SETUP_ACTION_PATH = '.github/actions/setup-workspace/action.yml';
+const SETUP_ACTION_USE = 'uses: ./.github/actions/setup-workspace';
+const CACHE_WARM_WORKFLOW = 'cache-warm.yml';
+const DEV_REF_CONDITION = "if: ${{ github.ref == 'refs/heads/dev' }}";
+
+// Local composite actions (`.github/actions/<name>/action.yml`); their steps run inside the workflow jobs that use them.
+function actionMetadataSources() {
+  const directory = resolve(repoRoot, '.github/actions');
+  return readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => `.github/actions/${entry.name}/action.yml`)
+    .filter((path) => existsSync(resolve(repoRoot, path)))
+    .map((path) => read(path));
 }
 
 const rootScripts = readPackage('package.json');
@@ -310,16 +330,20 @@ test('the monorepo orchestrator always produces a fail-closed summary', () => {
   ]);
   assert.match(orchestrator, /push:\s*\n\s*branches:\s*\n\s*- main/u);
   assert.doesNotMatch(orchestrator, /push:\s*\n\s*branches:[\s\S]{0,80}\n\s*- dev/u);
-  assertIncludesAll(orchestrator, [
+  // The pnpm setup and the frozen install that the orchestrator jobs run come from the shared workspace action.
+  assertIncludesAll(read(SETUP_ACTION_PATH), [
     'uses: pnpm/action-setup@',
     'pnpm install --frozen-lockfile',
+  ]);
+  assertIncludesAll(orchestrator, [
+    SETUP_ACTION_USE,
     'formatting_scope: ${{ steps.changes.outputs.formatting_scope }}',
     'formatting_paths: ${{ steps.changes.outputs.formatting_paths_json }}',
     'node scripts/ci/lanes/check-formatting.mjs',
   ]);
-  assertIncludesAll(apiWorkflow, ['workflow_call:', 'cache: pnpm']);
-  assertIncludesAll(backofficeWorkflow, ['workflow_call:', 'cache: pnpm']);
-  assertIncludesAll(webWorkflow, ['workflow_call:', 'cache: pnpm']);
+  assertIncludesAll(apiWorkflow, ['workflow_call:', SETUP_ACTION_USE]);
+  assertIncludesAll(backofficeWorkflow, ['workflow_call:', SETUP_ACTION_USE]);
+  assertIncludesAll(webWorkflow, ['workflow_call:', SETUP_ACTION_USE]);
   assertIncludesAll(infraWorkflow, ['workflow_call:', 'permissions:', 'contents: read']);
   assert.ok(!apiWorkflow.includes('pull_request:'));
   assert.ok(!backofficeWorkflow.includes('pull_request:'));
@@ -327,8 +351,8 @@ test('the monorepo orchestrator always produces a fail-closed summary', () => {
   assert.ok(!infraWorkflow.includes('pull_request:'));
 });
 
-test('every workflow pins pnpm/action-setup to one full commit SHA with its version comment', () => {
-  assertSinglePnpmSetupPin(pnpmSetupPins([workflowSources()]));
+test('every workflow and local action pins pnpm/action-setup to one full commit SHA with its version comment', () => {
+  assertSinglePnpmSetupPin(pnpmSetupPins([workflowSources(), ...actionMetadataSources()]));
 
   const sha = (character) => character.repeat(40);
   const pinned = `        uses: pnpm/action-setup@${sha('a')} # v6.0.10`;
@@ -356,17 +380,23 @@ test('every workflow pins pnpm/action-setup to one full commit SHA with its vers
   assert.throws(() => assertSinglePnpmSetupPin([]), /missing pnpm\/action-setup/u);
 });
 
-test('the repository policy gate gives pnpm setup bounded headroom before policy execution', () => {
+// The cap covers pnpm bootstrap, Node.js setup, the store restore and the install, which the workspace action runs as one
+// step (docs/development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md); the policy and formatting steps keep
+// the rest of the job budget.
+test('the repository policy gate bounds workspace setup, install included, before policy execution', () => {
   const repositoryPolicyJob = workflowJob(read('.github/workflows/ci.yml'), 'repo_policy');
+  const setupAction = read(SETUP_ACTION_PATH);
 
   assert.match(repositoryPolicyJob, /^    timeout-minutes: 15$/mu);
   assert.match(
     repositoryPolicyJob,
-    /- name: Setup pnpm\n\s+timeout-minutes: 10\n\s+uses: pnpm\/action-setup@[a-f0-9]{40} # v\d+\.\d+\.\d+$/mu,
+    /- name: Setup workspace\n\s+timeout-minutes: 10\n\s+uses: \.\/\.github\/actions\/setup-workspace$/mu,
   );
   assert.equal(occurrences(repositoryPolicyJob, 'timeout-minutes:'), 2);
+  assert.ok(!repositoryPolicyJob.includes('install:'), 'the bounded step installs (default input)');
+  assert.match(setupAction, /uses: pnpm\/action-setup@[a-f0-9]{40} # v\d+\.\d+\.\d+$/mu);
+  assertIncludesAll(setupAction, ['pnpm install --frozen-lockfile']);
   assertIncludesAll(repositoryPolicyJob, [
-    'pnpm install --frozen-lockfile',
     'node scripts/ci/lanes/run-repo-policy.mjs --suite repo-policy',
     'FORMATTING_SCOPE: ${{ needs.classify.outputs.formatting_scope }}',
     'FORMATTING_PATHS: ${{ needs.classify.outputs.formatting_paths }}',
@@ -388,18 +418,201 @@ test('the agent workflow gate runs the agent suite without installing packages',
     "node-version: '26'",
     'node scripts/ci/lanes/run-repo-policy.mjs --suite agent-workflow',
   ]);
-  for (const installStep of ['pnpm install', 'pnpm/action-setup', 'cache: pnpm'])
+  for (const installStep of ['pnpm install', 'pnpm/action-setup', 'cache: pnpm', SETUP_ACTION_USE])
     assert.ok(!agentJob.includes(installStep), `agent workflow gate must not use ${installStep}`);
 });
 
 const PULL_REQUEST_CONDITION = "${{ github.event_name == 'pull_request' }}";
 
-function workflowSources() {
+function workflowFileNames() {
   return readdirSync(resolve(repoRoot, '.github/workflows'))
     .filter((fileName) => fileName.endsWith('.yml') || fileName.endsWith('.yaml'))
+    .sort();
+}
+
+function workflowSources() {
+  return workflowFileNames()
     .map((fileName) => read(`.github/workflows/${fileName}`))
     .join('\n');
 }
+
+// Every job block of a workflow, keyed by job id.
+function workflowJobs(source) {
+  const jobs = source.slice(source.search(/^jobs:$/mu));
+  return [...jobs.matchAll(/^ {2}([A-Za-z0-9_-]+):\n/gmu)].map((match) => ({
+    id: match[1],
+    text: workflowJob(source, match[1]),
+  }));
+}
+
+// A step that saves a cache: actions/cache (its post step saves), actions/cache/save, or actions/setup-node with a
+// package-manager `cache` input (its post step saves the package manager store).
+function cacheSavingSteps(source) {
+  return [
+    ...[...source.matchAll(/uses: actions\/cache@/gu)].map(() => 'actions/cache'),
+    ...[...source.matchAll(/uses: actions\/cache\/save@/gu)].map(() => 'actions/cache/save'),
+    ...[...source.matchAll(/^\s+cache:\s*\S/gmu)].map(() => 'setup-node cache input'),
+  ];
+}
+
+// A job runs pnpm when a non-comment line calls a pnpm command (`pnpm install`, `pnpm web:build:prepared`, ...).
+function runsPnpm(jobText) {
+  return jobText
+    .split('\n')
+    .filter((line) => !/^\s*#/u.test(line))
+    .some((line) => /(?:^|[\s'"])pnpm [a-z-]/u.test(line));
+}
+
+// The step block (from its `- name:` line to the next step) that holds `needle`.
+function stepBlock(source, needle) {
+  const index = source.indexOf(needle);
+  assert.notEqual(index, -1, `missing step with ${needle}`);
+  const start = source.lastIndexOf('- name:', index);
+  const next = source.indexOf('- name:', index);
+  return source.slice(start, next === -1 ? source.length : next);
+}
+
+// The key and restore-keys lines of the actions/cache/restore step for one cached path.
+function restoreKeyLines(source, path) {
+  const block = stepBlock(source, `path: ${path}\n`);
+  assert.match(
+    block,
+    /uses: actions\/cache\/restore@/u,
+    `${path} must be restored by actions/cache/restore`,
+  );
+  const restoreKeys = block.match(/restore-keys: \|\n((?: {12}.+\n)+)/u)?.[1] ?? '';
+  return {
+    key: block.match(/^ +key: (.+)$/mu)?.[1],
+    restoreKeys: restoreKeys
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean),
+  };
+}
+
+test('pull request workflows restore caches without saving them and only the dev cache-warm workflow saves', () => {
+  for (const fileName of workflowFileNames().filter((name) => name !== CACHE_WARM_WORKFLOW)) {
+    assert.deepEqual(cacheSavingSteps(read(`.github/workflows/${fileName}`)), [], fileName);
+  }
+  const setupAction = read(SETUP_ACTION_PATH);
+  assert.deepEqual(cacheSavingSteps(setupAction), [], SETUP_ACTION_PATH);
+  assertIncludesAll(setupAction, [
+    'using: composite',
+    'uses: actions/cache/restore@',
+    'package-manager-cache: false',
+    'pnpm-store-path:',
+    'pnpm-store-key:',
+  ]);
+
+  const cacheWarm = read(`.github/workflows/${CACHE_WARM_WORKFLOW}`);
+  assert.ok(cacheSavingSteps(cacheWarm).includes('actions/cache/save'), 'cache-warm must save');
+  assert.ok(!cacheSavingSteps(cacheWarm).includes('actions/cache'), 'cache-warm saves explicitly');
+});
+
+test('lane workflow jobs that run pnpm set up through the shared workspace action', () => {
+  for (const fileName of LANE_WORKFLOWS) {
+    const source = read(`.github/workflows/${fileName}`);
+    assert.ok(
+      !source.includes('pnpm/action-setup'),
+      `${fileName} must set up pnpm through ${SETUP_ACTION_PATH}`,
+    );
+    const pnpmJobs = workflowJobs(source).filter(({ text }) => runsPnpm(text));
+    assert.ok(pnpmJobs.length > 0, `${fileName} must run pnpm`);
+    for (const { id, text } of pnpmJobs) {
+      assert.equal(occurrences(text, SETUP_ACTION_USE), 1, `${fileName} ${id}`);
+      assert.ok(
+        text.indexOf('uses: actions/checkout@') < text.indexOf(SETUP_ACTION_USE),
+        `${fileName} ${id} must check out the repository before the local action`,
+      );
+    }
+  }
+  assert.ok(runsPnpm("        run: sh -c 'pnpm web:lint:prepared'"));
+  assert.ok(!runsPnpm('          echo "- pnpm_store_cache_hit: true"'));
+  assert.ok(!runsPnpm('      # pnpm install runs elsewhere'));
+});
+
+test('the cache-warm workflow saves each cache family only from dev pushes and prunes only from the newest dev run', () => {
+  const cacheWarm = read(`.github/workflows/${CACHE_WARM_WORKFLOW}`);
+  const webWorkflow = read('.github/workflows/web-ci.yml');
+  const trigger = cacheWarm.slice(
+    cacheWarm.indexOf('\non:\n'),
+    cacheWarm.search(/^permissions:/mu),
+  );
+
+  assert.match(trigger, /^ {2}push:\n {4}branches:\n {6}- dev\n {4}paths:\n/mu);
+  assert.match(trigger, /^ {2}workflow_dispatch:$/mu);
+  assert.doesNotMatch(cacheWarm, /pull_request/u);
+  assert.match(cacheWarm, /^concurrency:\n {2}group: .+\n {2}cancel-in-progress: false$/mu);
+  // The group carries the ref, so a manual run on another branch cannot replace a pending dev run.
+  assert.match(cacheWarm, /^ {2}group: cache-warm-\$\{\{ github\.ref \}\}$/mu);
+  const jobs = workflowJobs(cacheWarm);
+  assert.deepEqual(
+    jobs.map(({ id }) => id),
+    ['warm', 'prune'],
+  );
+  for (const { id, text } of jobs)
+    assert.ok(text.includes(DEV_REF_CONDITION), `${id} must run only on dev`);
+
+  // Every input that a saved key hashes is a push path, so a dev push that changes a key runs the workflow.
+  const paths = [...trigger.matchAll(/^ {6}- (.+)$/gmu)].map((match) => match[1]);
+  const hashed = [...cacheWarm.matchAll(/hashFiles\(([^)]*)\)/gu)].flatMap((match) =>
+    [...match[1].matchAll(/'([^']+)'/gu)].map((literal) => literal[1]),
+  );
+  assert.ok(hashed.length > 0);
+  for (const input of hashed) assert.ok(paths.includes(input), `push paths must include ${input}`);
+  assertIncludesAll(trigger, [
+    SETUP_ACTION_PATH.replace('action.yml', '**'),
+    `.github/workflows/${CACHE_WARM_WORKFLOW}`,
+  ]);
+
+  // The pnpm store path and key come from the shared action, so restore and save use one rule.
+  const warm = jobs.find(({ id }) => id === 'warm').text;
+  assert.equal(occurrences(warm, SETUP_ACTION_USE), 1);
+  assert.ok(warm.indexOf('uses: actions/checkout@') < warm.indexOf(SETUP_ACTION_USE));
+  const pnpmSave = stepBlock(warm, 'path: ${{ steps.setup.outputs.pnpm-store-path }}\n');
+  assert.match(pnpmSave, /uses: actions\/cache\/save@/u);
+  assert.match(pnpmSave, /key: \$\{\{ steps\.setup\.outputs\.pnpm-store-key \}\}$/mu);
+  assert.match(
+    warm,
+    /uses: \.\/\.github\/actions\/setup-workspace\n\s+with:\n\s+restore-prefix: 'false'$/mu,
+  );
+
+  // The Next and Web TypeScript caches use the Web gate's keys; each save takes its restore step's primary key.
+  for (const path of ['apps/web/.next/cache', 'apps/web/*.tsbuildinfo']) {
+    assert.deepEqual(restoreKeyLines(cacheWarm, path), restoreKeyLines(webWorkflow, path), path);
+  }
+  assertIncludesAll(warm, [
+    'key: ${{ steps.next-cache.outputs.cache-primary-key }}',
+    'key: ${{ steps.web-tsc-cache.outputs.cache-primary-key }}',
+    'pnpm web:typecheck:prepared',
+    'pnpm web:build:prepared',
+  ]);
+  // The caches come from the Web gate's build inputs: the same job environment and the same step environment for the
+  // typecheck and the production build.
+  const jobEnv = (job) => job.match(/^ {4}env:\n((?: {6}\S.*\n)+)/mu)?.[1];
+  const webCore = workflowJob(webWorkflow, 'web-core');
+  assert.ok(jobEnv(webCore), 'the Web gate job environment must be found');
+  assert.equal(
+    jobEnv(warm),
+    jobEnv(webCore),
+    'cache-warm must build with the Web gate job environment',
+  );
+  for (const stepEnv of [
+    'NODE_OPTIONS: --max-old-space-size=4096',
+    'SENTRY_AUTH_TOKEN: sentry-ci-secret-must-not-ship',
+  ]) {
+    assert.ok(webCore.includes(stepEnv) && warm.includes(stepEnv), stepEnv);
+  }
+
+  const prune = jobs.find(({ id }) => id === 'prune').text;
+  assertIncludesAll(prune, [
+    'needs: warm',
+    'actions: write',
+    'node scripts/ci/performance/github-actions-cache-prune.mjs',
+  ]);
+  assert.ok(!runsPnpm(prune), 'the prune job installs no packages');
+  assert.ok(!warm.includes('actions: write'), 'only the prune job may delete caches');
+});
 
 test('the lifecycle gate reads every pull request without waiting for classification', () => {
   const lifecycleJob = workflowJob(read('.github/workflows/ci.yml'), 'lifecycle_gate');
@@ -421,7 +634,7 @@ test('the lifecycle gate reads every pull request without waiting for classifica
     !lifecycleJob.includes('needs.classify'),
     'the lifecycle gate must not read classify outputs',
   );
-  for (const installStep of ['pnpm install', 'pnpm/action-setup', 'cache: pnpm'])
+  for (const installStep of ['pnpm install', 'pnpm/action-setup', 'cache: pnpm', SETUP_ACTION_USE])
     assert.ok(!lifecycleJob.includes(installStep), `lifecycle gate must not use ${installStep}`);
   assert.ok(
     !workflowSources().includes('github.event.pull_request.body'),
@@ -564,11 +777,21 @@ test('Backoffice CI migrates the public schema before TypedSQL and times every s
     ],
   };
 
+  // The install stage runs inside the workspace action with the job's timing scope; the action times the install only
+  // for a non-empty scope, so each job names its own scope (the --scope value each job used before the action).
+  assert.ok(read(SETUP_ACTION_PATH).includes('--stage=install -- '));
+  const installScopes = { api: 'Backoffice', web: 'BackofficeWeb' };
   for (const [name, job] of Object.entries(jobs)) {
+    assert.match(
+      job,
+      new RegExp(`^ +install-timing-scope: ${installScopes[name]}$`, 'mu'),
+      `${name}: install timing scope`,
+    );
     assertIncludesAll(job, [
       'pnpm --dir packages/database exec prisma migrate deploy --schema prisma/schema.prisma',
+      SETUP_ACTION_USE,
       // The `--` after the stage name keeps one stage from matching another that starts with it (`storybook`).
-      ...stages[name].map((stage) => `--stage=${stage} -- `),
+      ...stages[name].filter((stage) => stage !== 'install').map((stage) => `--stage=${stage} -- `),
       'total_duration_seconds',
       'pnpm_store_cache',
     ]);
@@ -600,9 +823,15 @@ test('app workflows publish comparable stage timing and cache evidence', () => {
   const apiWorkflow = read('.github/workflows/api-ci.yml');
   const webWorkflow = read('.github/workflows/web-ci.yml');
 
+  // The install stage is timed inside the workspace action with each job's scope.
+  assert.ok(
+    read(SETUP_ACTION_PATH).includes(
+      'run-timed-command.mjs --scope="$INSTALL_TIMING_SCOPE" --stage=install',
+    ),
+  );
   assertIncludesAll(apiWorkflow, [
     'run-timed-command.mjs',
-    '--stage=install',
+    'install-timing-scope: API',
     '--stage=static',
     '--stage=build',
     'total_duration_seconds',
@@ -629,10 +858,18 @@ test('compiler cache stays small, architecture-aware, and owner-local', () => {
   assertIncludesAll(webWorkflow, [
     'path: apps/web/.next/cache',
     'Restore Web TypeScript build info',
+    'apps/web/*.tsbuildinfo',
+    '${{ runner.os }}-${{ runner.arch }}-web-tsc-',
+  ]);
+  // Pull request runs restore the build info; the dev cache-warm workflow saves it.
+  assert.ok(!webWorkflow.includes('Save Web TypeScript build info'));
+  const cacheWarm = read(`.github/workflows/${CACHE_WARM_WORKFLOW}`);
+  assertIncludesAll(cacheWarm, [
     'Save Web TypeScript build info',
     'apps/web/*.tsbuildinfo',
     '${{ runner.os }}-${{ runner.arch }}-web-tsc-',
   ]);
+  assert.ok(!cacheWarm.includes('apps/api/dist/.tsbuildinfo'));
 });
 
 // Renovate moves the standard Ubuntu label of every workflow in one update, so the contract is the runner structure: the
@@ -731,10 +968,11 @@ test('Web CI reuses one production build and preserves bounded browser evidence'
     'pnpm web:sentry:verify-build',
     'if: ${{ failure() && !cancelled() }}',
   ]);
-  const nextCache = webWorkflow.slice(
-    webWorkflow.indexOf('- name: Restore Next build cache'),
-    webWorkflow.indexOf('- name: Install dependencies'),
-  );
+  const nextCacheStart = webWorkflow.indexOf('- name: Restore Next build cache');
+  const nextCacheEnd = webWorkflow.indexOf('- name: Restore Web TypeScript build info');
+  assert.ok(nextCacheStart !== -1 && nextCacheEnd > nextCacheStart);
+  const nextCache = webWorkflow.slice(nextCacheStart, nextCacheEnd);
+  assert.equal(occurrences(nextCache, '- name:'), 1, 'the slice holds only the Next cache step');
   assert.match(nextCache, /runner\.os \}\}-\$\{\{ runner\.arch \}\}-next-/u);
   assert.ok(!nextCache.includes('apps/web/src'));
   assert.ok(!webWorkflow.includes('if: ${{ !cancelled() }}'));
@@ -745,10 +983,11 @@ test('Web CI reuses one production build and preserves bounded browser evidence'
   assert.match(playwrightConfig, /workers: process\.env\.CI \? 1 : undefined/);
   assertIncludesAll(playwrightConfig, ["name: 'desktop-chromium'", "name: 'mobile-chromium'"]);
 
-  const staticStep = webWorkflow.slice(
-    webWorkflow.indexOf('- name: Web static checks'),
-    webWorkflow.indexOf('- name: Save Web TypeScript build info'),
-  );
+  const staticStart = webWorkflow.indexOf('- name: Web static checks');
+  const staticEnd = webWorkflow.indexOf('- name: Cross-app e2e static checks');
+  assert.ok(staticStart !== -1 && staticEnd > staticStart);
+  const staticStep = webWorkflow.slice(staticStart, staticEnd);
+  assert.equal(occurrences(staticStep, '- name:'), 1, 'the slice holds only the static step');
   assert.match(staticStep, /NODE_OPTIONS: --max-old-space-size=4096/u);
 });
 

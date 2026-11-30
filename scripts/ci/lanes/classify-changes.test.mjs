@@ -481,6 +481,24 @@ test('every tracked path that selects every lane is an intended fan-out path', (
   assert.deepEqual(gaps, []);
 });
 
+test('the shared setup action fans out to every lane and the cache-warm workflow selects the policy lanes', () => {
+  const setupAction = '.github/actions/setup-workspace/action.yml';
+  assert.ok(isIntendedFanOut(setupAction));
+  assert.ok(Object.values(classifyChanges([setupAction])).every(Boolean));
+  // The API lane comes from the API test input prefix `.github/` (API_TEST_REPOSITORY_INPUTS), not from this rule.
+  assert.deepEqual(classifyChanges(['.github/workflows/cache-warm.yml']), {
+    web: false,
+    api: true,
+    backoffice: false,
+    shared: false,
+    storybook: false,
+    infra: false,
+    repoPolicy: true,
+    agentWorkflow: true,
+  });
+  assert.ok(!isIntendedFanOut('.github/workflows/cache-warm.yml'));
+});
+
 test('every path literal in the classifier rules matches a tracked path', async () => {
   const source = await readFile(new URL('./classify-changes.mjs', import.meta.url), 'utf8');
   const start = source.indexOf('const ROOT_TOOLCHAIN_PATHS');
