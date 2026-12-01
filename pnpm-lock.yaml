@@ -281,10 +281,10 @@ importers:
     dependencies:
       '@aws-sdk/client-secrets-manager':
         specifier: ^3.1157.0
-        version: 3.1178.0
+        version: 3.1179.0
       '@aws-sdk/client-sesv2':
         specifier: ^3.1157.0
-        version: 3.1178.0
+        version: 3.1179.0
       '@nestjs/common':
         specifier: ^12.3.2
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1)
@@ -830,12 +830,12 @@ packages:
     resolution: {integrity: sha512-a1h7xNqBLQVo1e5eCyOU3axSbA9AFU6nnSH5QhlNhggfMeZde+eBrueSt25xsewoxlKO8EvkVT3+knMUkDYiGQ==}
     engines: {node: ^22.22.3 || ^24.15.0 || >=26.0.0, npm: ^6.11.0 || ^7.5.6 || >=8.0.0, yarn: '>= 1.13.0'}
 
-  '@aws-sdk/client-secrets-manager@3.1178.0':
-    resolution: {integrity: sha512-Ad8jv2KIdkXEGZ8W4HY4JkNtYbuqXs7XZJnp5DMiVCTJP0apx9lEb2c1Dxi8vyPOK9bO9ORwa5k7pf893QGXIg==}
+  '@aws-sdk/client-secrets-manager@3.1179.0':
+    resolution: {integrity: sha512-cTiffOMy2sEoSdx5FLJYhEaz/kHJ5RXM0KztxRl5TG0GXBt+6cbUgxzKlkub4H3cv9izsrreuDV6Io/mMixUqw==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-sesv2@3.1178.0':
-    resolution: {integrity: sha512-gkQfd/n4QUgunUfGVfgbXIJIbOFOG7nRYw9ET1OW8jxtIISHWMDkAQpbJ6xSXB/pqmqhDhXy5w7FUuSpMmNG0g==}
+  '@aws-sdk/client-sesv2@3.1179.0':
+    resolution: {integrity: sha512-zyvyrKNJEQvm18IM0K+FpkeylKxLKF5ZUPAPnkERMmp+64vD2jktXZnwnGOV7gf15P47a6GC7vCVyR3XdTgk7A==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/core@3.981.2':
@@ -7247,7 +7247,7 @@ snapshots:
     transitivePeerDependencies:
       - chokidar
 
-  '@aws-sdk/client-secrets-manager@3.1178.0':
+  '@aws-sdk/client-secrets-manager@3.1179.0':
     dependencies:
       '@aws-sdk/core': 3.981.2
       '@aws-sdk/credential-provider-node': 3.972.99
@@ -7258,7 +7258,7 @@ snapshots:
       '@smithy/types': 4.20.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-sesv2@3.1178.0':
+  '@aws-sdk/client-sesv2@3.1179.0':
     dependencies:
       '@aws-sdk/core': 3.981.2
       '@aws-sdk/credential-provider-node': 3.972.99
