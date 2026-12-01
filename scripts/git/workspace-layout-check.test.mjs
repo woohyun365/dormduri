@@ -203,6 +203,15 @@ test('manifest roots and the tracked .gitignore files agree on what is ignored',
       layoutCheck.findGitignoreIssues(root).map((issue) => [issue.path, issue.kind]),
       [['.local-docs', 'gitignore-mismatch']],
     );
+    // A trackedFiles entry that .gitignore ignores is a mismatch of its root.
+    writeFileSync(
+      resolve(root, '.gitignore'),
+      ignore.replace(/^!\.plans\/cancelled\/README\.md\n/mu, ''),
+    );
+    assert.deepEqual(
+      layoutCheck.findGitignoreIssues(root).map((issue) => [issue.path, issue.kind]),
+      [['.plans', 'gitignore-mismatch']],
+    );
   } finally {
     rmSync(root, { force: true, recursive: true });
   }
@@ -398,6 +407,14 @@ test('a U+FFFD name is not asked and stays an issue while the other candidates a
   });
   assert.deepEqual(fixture.rule('.foo\uFFFD'), ['.git/info/exclude', '/.foo\uFFFD/']);
   assert.deepEqual(fixture.report(), [['.foo\uFFFD/', OUTSIDE]]);
+});
+
+test('the first segment of a multi-segment manifest root is inside the manifest when it is not tracked', () => {
+  // .codex/state is a binding root; its first segment passes although the tracked names do not hold it.
+  assert.deepEqual(
+    findWorkspaceLayoutIssues(['.codex/'], { trackedTopLevel: new Set(['docs']) }),
+    [],
+  );
 });
 
 test('the outside-manifest-root hint first asks about .git/info/exclude and keeps the manifest guidance', () => {

@@ -142,6 +142,14 @@ test('manifest validation rejects unknown fields, values outside the vocabulary 
     ['retired root target', ({ binding }) => (binding.retiredRoots[0].use = 'nowhere')],
     ['core id', ({ binding }) => (binding.roots[0].core = 'nowhere')],
     ['kind without class', ({ binding }) => delete binding.toolKinds[0].retention],
+    [
+      'reviewInput other than true',
+      ({ binding }) => (binding.roots.find((root) => root.reviewInput).reviewInput = false),
+    ],
+    [
+      'overridable other than true',
+      ({ binding }) => (binding.roots.find((root) => root.overridable).overridable = 'yes'),
+    ],
     ['path escape', ({ binding }) => (binding.roots[0].path = '../outside')],
     ['schema', ({ core }) => (core.schema = 'htc-workspace-layout-core/v0')],
     // The guard matches these values against one path segment.
