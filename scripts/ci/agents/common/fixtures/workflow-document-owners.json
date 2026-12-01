@@ -12,7 +12,7 @@
       "path": "docs/development/agent-workflows/README.md",
       "owner": "general development workflow owner",
       "kind": "explanation",
-      "rationale": "최소 guide 선택과 source freshness를 유지하되 Subagent lifecycle의 무조건 탐색을 Codex 조건으로 바꾸고 Codex memory 예시를 공통 의미와 분리한다."
+      "rationale": "최소 guide 선택과 source freshness를 유지하되 Subagent lifecycle의 무조건 탐색을 Codex 조건으로 바꾼다."
     },
     {
       "path": "docs/development/agent-workflows/adapters/README.md",

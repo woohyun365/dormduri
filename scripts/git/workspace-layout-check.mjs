@@ -20,7 +20,7 @@ import { checkTrackedScope, formatCapacity } from './tracked-scope.mjs';
 const PROBE = 'htc-layout-probe.md';
 
 // Untracked and ignored entries. --directory collapses wholly ignored trees (node_modules, .artifacts/tools)
-// and nested repositories; the ignored listing adds the ignored top-level entries, which the root rules also judge.
+// and nested repositories; the ignored listing adds ignored entries at any depth, judged like untracked entries.
 export function listUntrackedEntries(root) {
   const list = (...args) =>
     execFileSync(

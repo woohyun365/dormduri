@@ -78,6 +78,9 @@ test('untracked listing collapses ignored trees and nested repositories', () => 
     git(resolve(root, 'worktrees/nested'), 'init', '-q');
     mkdirSync(resolve(root, 'worktrees/nested/.tool-state'));
     writeFileSync(resolve(root, 'worktrees/nested/.tool-state/state.json'), 'x\n');
+    // An ignored name inside a nested repository shows whether the ignored listing descends into it.
+    mkdirSync(resolve(root, 'worktrees/nested/node_modules/pkg'), { recursive: true });
+    writeFileSync(resolve(root, 'worktrees/nested/node_modules/pkg/state.json'), 'x\n');
     // A linked worktree has a .git file instead of a directory.
     git(
       root,
@@ -92,6 +95,8 @@ test('untracked listing collapses ignored trees and nested repositories', () => 
     assert.equal(git(root, 'worktree', 'add', '-q', 'linked-worktree').status, 0);
     mkdirSync(resolve(root, 'linked-worktree/.tool-state'));
     writeFileSync(resolve(root, 'linked-worktree/.tool-state/state.json'), 'x\n');
+    mkdirSync(resolve(root, 'linked-worktree/node_modules/pkg'), { recursive: true });
+    writeFileSync(resolve(root, 'linked-worktree/node_modules/pkg/state.json'), 'x\n');
 
     // Ignored trees (node_modules, .artifacts/tools) and nested repositories are one entry each; nothing below them
     // is listed.

@@ -58,6 +58,7 @@ API의 `directAssignment` 또는 선택된 child별 `assignments`, `currentSnaps
 
 - Agent가 만든 screenshot·dev server log·검증 출력은 app 하위 디렉터리가 아니라
   [`.artifacts/`](../../../../.artifacts/README.md#배치-규칙)에 둡니다. repository script는 `resolveArtifactPath()`를 씁니다.
+- Codex subagent hook 기록은 그 checkout에 묶인 ignored `.codex/state/`에 둡니다([hook guardrail](./codex-native-registry.md#subagent-hook-guardrail과-완료-관측)).
 - `pnpm check:fast`(pre-commit)는 `scripts/git/workspace-layout-check.mjs`로 옛 root 이름을 탐지해(모르는 root는 [호환 지침](./README.md#third-party-plugin-호환) 3)
   commit을 멈춥니다. 탐지이지 차단 장치가 아니므로 발견하면 내용을 옮깁니다.
 
