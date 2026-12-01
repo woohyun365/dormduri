@@ -1,6 +1,6 @@
 # Codex native registry, hooks and permissions
 
-[Codex adapter](./codex.md)의 reference입니다. Spawn 등록·hook guardrail·완료 관측·수락·해제의 원문과 Codex/OMX 권한 수단을 담습니다.
+[Codex adapter](./codex.md)의 reference입니다. Spawn 등록·hook guardrail·완료 관측·수락·해제의 원문과 Codex 권한 수단을 담습니다.
 등록·완료 거부 사유, hook 동작이나 권한 모드를 확인할 때 읽습니다. 위임 순서는 진입 문서의
 [Routine task-model operation](./codex.md#routine-task-model-operation)이 소유합니다.
 
@@ -27,7 +27,10 @@ Project hook(`.codex/hooks.json` → `.codex/hooks/knu-subagent-hooks.mjs`)은 �
 - **등록·수락**: Parent는 spawn 전에 dispatch가 계산한 spawn 인자를 `codex:register`(`task-registry.mjs`의 `registerDispatch()`)로
   `.artifacts/tools/codex-native/<Parent session>/<task_name>.json`에 한 번만 씁니다(같은 이름의 두 번째 등록은 거절). 등록은
   `task_name`이 lane id·token(재시도는 `_retry`)이나 reviewer round와 맞고, (역할, model)이 허용 쌍이고, effort가 역할 pin이고,
-  `fork_turns`가 `"none"`일 때만 됩니다. Hook은 그 파일이 없으면 `registration-missing`, 형식이 틀리거나 task name이 정하는 필드(lane
+  `fork_turns`가 `"none"`일 때만 됩니다. 4회차 이상 review 등록은 dispatch의 표 파일(`stopAnalysis` 경로·digest)이 지금 파일과
+  같고(아니면 `stop-analysis-stale`, field가 없으면 `stop-analysis-required`) 공통 표 검사와 회차마다 `review_<token>_<round>` 기록
+  하나의 결속을 지나며 표가 quality stop이면 세 칸이 있을 때만 되고, 판정 기록 `<reviewId>.stop-analysis.json`을 남깁니다(등록
+  기록은 표 field를 옮기지 않음). Hook은 그 파일이 없으면 `registration-missing`, 형식이 틀리거나 task name이 정하는 필드(lane
   id·token·재시도 표시, reviewer round·`reviewId`)가 task name과 맞지 않거나 `reviewOf`가 lane id 목록이 아니면 `registration-invalid`,
   `task_name`·`agent_type`·`model`·`reasoning_effort`·`fork_turns` 중 하나라도 다르면 `registration-mismatch`, 같은 task name의 allow가
   이미 있으면 `registration-used`, primary child가 수락된 lane의 재시도면 `lane-accepted`로 deny합니다. 허용하면 등록 파일의
@@ -52,7 +55,7 @@ Project hook(`.codex/hooks.json` → `.codex/hooks/knu-subagent-hooks.mjs`)은 �
   수락·해제된 것으로 보고 후속·메시지를 deny합니다. Hook은 그 파일의 전제(완료 대조·child 종료)를 다시 보지 않습니다.
 - **Parent 쓰기**: 모든 `knu_*` 역할은 읽기 전용이고 구현은 Lead가 하므로([DA-023](../agentic-architecture-decisions.md#executor-retirement))
   hook은 Parent의 `apply_patch`를 판정하거나 기록하지 않습니다.
-- **내장·OMX 역할**: project hook이 로드된 세션에서는 이 repository 안의 내장 역할(`default` 등)·OMX 역할 spawn이 막힙니다.
+- **내장 역할**: project hook이 로드된 세션에서는 이 repository 안의 내장 역할(`default` 등) spawn이 막힙니다. third-party 역할은 [호환 지침](./README.md#third-party-plugin-호환) 1을 따릅니다.
   Repository 위임은 `knu_*` 역할로 합니다.
 - **완료 기록**: SubagentStart·SubagentStop은 Parent session별 `.codex/state/knu-subagent-hooks/<session>.jsonl`에 child
   `agent_id`·`agent_type`·`model`, child rollout의 task path, own-turn model·effort를 남깁니다. SubagentStart의 `model`은
@@ -89,7 +92,7 @@ Project hook(`.codex/hooks.json` → `.codex/hooks/knu-subagent-hooks.mjs`)은 �
   그 등록의 `reviewOf`가 현재 lane을 모두 담아야 합니다. 보고된 `observedModel`만으로는 PASS를 연결하지 않습니다. Cross-model handoff
   계약 자체는 바뀌지 않습니다. Claude의 `parent-adjudication`·terminal reviewer 구분은 두지 않습니다. 그 구분은 Claude registry가
   builder task 완료를 reviewer task에 연결할 때 Parent subject와 reviewer 자신의 정산을 가르는 장치인데, Codex의 결속은 위처럼 dispatch
-  token 단위이고 Parent가 쓴 변경도 같은 `codex:delegate -- review`로 reviewer를 등록·수락합니다. Finding의 Parent 재현·처분과
+  token 단위이고 Parent가 쓴 변경도 같은 `codex:delegate -- review-run`으로 reviewer를 등록하고 `codex:accept`로 수락합니다. Finding의 Parent 재현·처분과
   연속 non-PASS quality stop은 [리뷰 회차](../qa.md#리뷰-회차)를 따릅니다.
 - **Hook 전체 부재**: linked git worktree(codex-cli 0.160.0 관측: main 경로를 trust해도 project hook이 `/hooks`에 나타나지 않음), untrusted project, hook trust 전·재검토 대기에서는 기록이 없으므로
   완료 거부가 정상 경로입니다. 이때 호출 시점 deny도 없어 child가 허용 목록 밖 model이나 roster 밖 역할로 실행될 수 있습니다.
@@ -113,9 +116,9 @@ Project hook(`.codex/hooks.json` → `.codex/hooks/knu-subagent-hooks.mjs`)은 �
   `model-profiles.mjs` 허용 목록·역할 쌍·역할 roster와 같고 roster의 역할 파일이 모두 `sandbox_mode = "read-only"`임은 test가
   결속합니다. 사본 schema(v4)가 맞지 않거나 쌍이 없으면 hook은 spawn을 deny합니다. `hooks.json`을 바꾸면 trust를 다시 받아야 합니다.
 
-## Codex/OMX permission mechanism
+## Codex permission mechanism
 
-이 절의 `workspace-write`, Auto-review, `on-request`, `madmax` 및 실행 규칙은 **Codex/OMX host 전용**입니다.
+이 절의 `workspace-write`, Auto-review, `on-request`, sandbox bypass(`--dangerously-bypass-approvals-and-sandbox`) 및 실행 규칙은 **Codex host 전용**입니다.
 공통 권한 원칙은 위의 source·scope·authority 계약이며, Claude Code의 native 도구/permission 검증은
 [Claude Code adapter](./claude-code.md)를 따릅니다. Codex 권한 모드를 다른 host의 실제 격리로 추정하지 않습니다.
 
@@ -130,7 +133,7 @@ Project hook(`.codex/hooks.json` → `.codex/hooks/knu-subagent-hooks.mjs`)은 �
   [공식 실행 규칙](https://learn.chatgpt.com/docs/agent-configuration/rules)
 - 기본 reviewer policy는 유지합니다. `[auto_review].policy`는 추가 병합이 아닌 교체이므로 짧은 repository 지침을 넣어
   기존 보호를 덮어쓰지 않습니다. 개인 실행값은 로컬 설정이고, 업무 안전 계약은 이 문서가 소유합니다.
-- `madmax`/sandbox bypass에서도 업무·비밀·소유권 지침은 유지되지만 Codex shell sandbox와 승인 검토가 유지된다고
+- sandbox bypass에서도 업무·비밀·소유권 지침은 유지되지만 Codex shell sandbox와 승인 검토가 유지된다고
   보고하지 않습니다. OS/managed policy/provider 제한은 별개입니다. 전면 접근이 불가피하면 최소 credential의 별도 격리
   환경을 검토하며, worktree를 보안 sandbox로 간주하지 않습니다.
   [공식 승인·보안 문서](https://learn.chatgpt.com/docs/agent-approvals-security)

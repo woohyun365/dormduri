@@ -1,0 +1,37 @@
+{
+  "name": "e2e",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "ci:prepare": "pnpm --filter @repo/shared build",
+    "ci:lint": "eslint",
+    "ci:typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "pnpm run ci:prepare && pnpm run ci:lint",
+    "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@playwright/test": "catalog:",
+    "@repo/eslint-config": "workspace:*",
+    "@repo/shared": "workspace:*",
+    "@repo/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
+  },
+  "nx": {
+    "implicitDependencies": [
+      "web",
+      "api",
+      "backoffice-web",
+      "backoffice-api"
+    ]
+  }
+}

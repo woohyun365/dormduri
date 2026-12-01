@@ -32,6 +32,7 @@ const FILE_FLAGS = new Set([
   '--parent-subject',
   '--runner-evidence',
   '--previous-result',
+  '--stop-analysis',
   '--judgment',
 ]);
 const COMMAND_PREFIX = /^pnpm -C "\$\{CLAUDE_PROJECT_DIR\}" -s claude:native (\S+)(.*)$/u;
@@ -1014,4 +1015,71 @@ test('the review owner documents name the carry rules and the evidence source wa
     '`carry-confirm-pending`은 확인 실행이 `<out-dir>/confirm/evidence.json`을 아직 옮기지 않은 것',
   ])
     assert.ok(rejections.includes(phrase), `rejection guide: ${phrase}`);
+});
+
+// OSS-RL P6 RED 11: the design rule (layer 1), the quality stop cause record (layer 3) and the round gate (layer 4) in
+// the owner documents and the two Claude skills, and the plan warning in the staging procedure (layer 2).
+test('the P6 layers are written where their owners keep them (OSS-RL P6 RED 11)', () => {
+  const flat = (path) => read(path).replace(/\s+/gu, ' ');
+  const contract = flat('docs/development/agent-workflows/agent-execution-contract.md');
+  const evidence = contract.slice(
+    contract.indexOf('### Permission modes and evidence'),
+    contract.indexOf('#### Codex permission mechanism'),
+  );
+  for (const phrase of [
+    '관측 닫힘(관측 도구·경로를 제한하고 모르는 경우는 생략하지 않는 쪽으로 판정)일 때만 `deterministic-static` 근거로 씁니다',
+    '그 추정은 후보를 고르는 최적화(`advisory-policy`)이고, 결과를 받기 전 확인(재실행·전체 대조, 수락 전 확인)이 정확성을 지킵니다',
+    '그 조건이 덮는 집합의 원소를 모두 적고 각각의 관측 수단을 보일 때만 닫힌 관측입니다',
+  ])
+    assert.ok(evidence.includes(phrase), `agent-execution-contract.md layer 1: ${phrase}`);
+  assert.doesNotMatch(evidence, /clone|셸 문자열|\bref\b/u, 'layer 1 names no case word');
+  const qa = flat('docs/development/agent-workflows/qa.md');
+  const stop = qa.slice(
+    qa.indexOf('**같은 subject의 연속 non-PASS 회차가 3회에 이르면 quality stop**'),
+    qa.indexOf('### PASS 뒤 처분'),
+  );
+  for (const phrase of [
+    '같은 뿌리의 previously-missed blocking이 2회 이어졌다고 Parent가 판단하면 Owner에게 묻기 전에 원인 기록을 씁니다',
+    '`review-stop-analysis.mjs`',
+    '보장 수단 바꾸기(`change-guarantee`)와 범위 빼기(`drop-scope`)를 반드시 넣습니다',
+    '`closure`',
+    '"더 없을 것"이라는 서술은 근거가 아닙니다',
+    '`--stop-analysis`',
+    '"같은 뿌리 2회" 발동은 Parent 판단이고 등록이 강제하지 않습니다',
+  ])
+    assert.ok(stop.includes(phrase), `qa.md quality stop: ${phrase}`);
+  const review = skill('knu-review').replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '4회차부터 `--stop-analysis <absolute-table-path>`',
+    'node scripts/agents/common/review-stop-analysis.mjs build',
+    '`stop-analysis-required`',
+    '`previous-result-round-mismatch`',
+  ])
+    assert.ok(review.includes(phrase), `knu-review: ${phrase}`);
+  const settle = skill('knu-settle').replace(/\s+/gu, ' ');
+  const records = settle.slice(settle.indexOf('## 회차 처분 기록'));
+  for (const phrase of [
+    'node scripts/agents/common/review-stop-analysis.mjs build',
+    '`r<N-1>-stop-analysis.json`',
+    '`root`·`guarantee`·`options`',
+  ])
+    assert.ok(records.includes(phrase), `knu-settle 회차 처분 기록: ${phrase}`);
+  assert.ok(
+    flat('docs/development/agent-workflows/session-continuity.md').includes(
+      'contract 절 목록 항목의 생략·재사용 낱말에 관측 닫힘·수락 전 확인이 없음(`skip-rule-check-missing`)',
+    ),
+    'session-continuity.md warning list',
+  );
+  const sameHost = flat('docs/development/agent-workflows/adapters/claude-same-host-review.md');
+  const rejections = flat(REJECTIONS);
+  for (const reason of [
+    'previous-result-round-mismatch',
+    'stop-analysis-required',
+    'stop-analysis-invalid',
+    'stop-analysis-stale',
+    'stop-analysis-cells-missing',
+  ]) {
+    assert.ok(sameHost.includes(`\`${reason}`), `claude-same-host-review.md: ${reason}`);
+    assert.ok(rejections.includes(`\`${reason}`), `rejection guide: ${reason}`);
+  }
 });

@@ -41,7 +41,7 @@ Version 값은 이 문서에 복사하지 않는다. Renovate가 갱신하는 �
 | ------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `pnpm web:lint`          | Web ESLint + Next lint config 확인        | shared package build를 선행한다.                                                              |
 | `pnpm web:typecheck`     | product/test/e2e TypeScript boundary 확인 | `tsconfig.json`, `tsconfig.test.json`, `tsconfig.e2e.json`을 순차 실행한다.                   |
-| `pnpm web:test`          | Vitest unit/component/BFF route test      | `src/**/*.{test,spec}.{ts,tsx}`를 대상으로 한다.                                              |
+| `pnpm web:test`          | Vitest unit/component/BFF route test      | `src/**/*.{test,spec}.{ts,tsx}`와 정적 계약 `test/**/*.spec.ts`를 대상으로 한다.              |
 | `pnpm web:test:coverage` | Vitest coverage 산출                      | `apps/web/coverage/`는 산출물이다.                                                            |
 | `pnpm web:build`         | shared build + Next production build      | `output: 'standalone'` artifact를 생성한다.                                                   |
 | `pnpm web:e2e`           | Playwright Chromium desktop/mobile smoke  | production-like standalone server smoke다.                                                    |
@@ -57,17 +57,22 @@ pnpm --dir apps/web exec playwright install chromium
 
 ## 테스트 경계
 
-- Unit/component/hook 테스트는 `apps/web/src/**/*.test.{ts,tsx}` 또는 `__tests__` 아래에 둔다.
+- Unit/component/hook 테스트는 source 파일 옆에 `*.test.{ts,tsx}`로 둔다. 지금은 `__tests__`와 source 옆이 섞여 있고,
+  `__tests__`는 영역마다 source 옆으로 옮긴다. Test 층 배치 값은 [binding의 고른 값](../../development/agent-workflows/domain/knu-binding.md#고른-값)
+  `infra.arch.test-placement` 행이, 원칙은 pack 결정 [`infra.arch.test-placement`](../../development/agent-workflows/domain/swe-web/infra.md#infraarchtest-placement)가 소유한다.
 - 컴포넌트 테스트는 `getByRole`, `getByLabelText`, accessible name 기반 query를 우선한다. `data-testid`는 role/name으로 표현하기 어려운 상태나 구조 검증에만 사용한다.
 - 공통 render는 `apps/web/src/test/render.tsx`의 `renderWithProviders`를 우선 사용한다.
 - BFF route 테스트는 `apps/web/src/test/bff-route.ts`의 `createBffRequest`, `stubJsonFetch`, `firstFetchInput`, `firstFetchInit`를 사용해 request/fetch stub 모양을 맞춘다.
 - `apps/web/src/test-setup.ts`는 Testing Library matcher와 jsdom 공통 gap(`matchMedia`, `scrollTo`, `scrollIntoView`)을 제공한다. 개별 테스트에서 같은 mock을 반복하지 않는다.
 - Story/test fixture는 owning domain의 `stories/fixtures/`, `__stories__/`, test-support 경계에 둔다. shared contract나 fixture shape 변경은 focused regression test로 드러나게 한다.
 - Playwright spec은 `apps/web/e2e/`에 둔다. Locator는 role/name 기반을 우선하고, 실패 산출물은 `apps/web/playwright-report/`, `apps/web/test-results/`에 생성된다.
+  App 하나의 e2e는 그 app의 `e2e/`(백오피스 Web은 `apps/backoffice-web/e2e/`)에 둔다. 여러 app·DB를 잇는 흐름은 최상위
+  `e2e/` workspace에 두고, 실행 명령과 그 흐름의 규칙은 [`e2e/README.md`](../../../e2e/README.md)가 소유한다.
 - 기본 browser smoke는 Chromium desktop/mobile project를 사용한다. Cross-browser matrix나 strict visual diff는 별도 CI/infra 후속 범위다.
-- 인증 상태 파일은 secret성 runtime artifact로 취급해 `apps/web/playwright/.auth/`에 저장하고 git에는 올리지 않는다.
+- 인증 상태 파일은 secret성 runtime artifact로 취급해 git에 올리지 않는다. 로그인 상태를 남기는 setup은 최상위 `e2e/`에만 있고 `e2e/playwright/.auth/`에 쓴다.
 
-새 화면 계층(`apps/web/src/screens/**`)의 화면 test는 다음 값을 고른다. 사례는 [Landing](../../../apps/web/src/screens/landing/README.md#검증)과
+다시 만든 화면의 화면 test는 다음 값을 고른다. 지금은 새 화면 계층(`apps/web/src/screens/**`)이고, 다른 영역도 그 영역을
+다시 만들 때 이 값을 따른다. 사례는 [Landing](../../../apps/web/src/screens/landing/README.md#검증)과
 [Legal](../../../apps/web/src/screens/legal/README.md#검사)이다.
 
 - 실패하면 사용자에게 문제가 생기는 동작만 test한다. 섹션 순서·DOM 구조·class 이름·스냅샷은 고정하지 않는다. 문구와 구성을 다시
@@ -77,15 +82,17 @@ pnpm --dir apps/web exec playwright install chromium
   [LB-R1](../../policies/legal-basis.md))뿐이다. 법적 문서 본문은 글자 대신 section 종류별 fixture가 빠짐없이 순서·글자
   그대로 그려지는지 본다.
 - 판단 로직(주소, 판 목록, 뒤로 가기 같은 규칙)은 `model/`의 순수 함수로 DOM 없이 검사한다. 두 기능이 함께 쓰는 규칙은
-  `screens/ui/model/`과 `screens/ui/__tests__/`에 둔다.
+  `screens/ui/model/`에 두고, 그 test는 source 옆(`screens/ui/model/*.test.ts`)에 둔다.
 - story가 렌더·axe의 공통 fixture다(`e2e/storybook/stories.storybook.ts`). 굵기·크기·자리처럼 화면에서만 보이는 성질은 class
   이름 대신 그 기능의 `e2e/storybook/<기능>.storybook.ts`가 계산 style·위치로 본다.
 - e2e의 흐름 case는 화면마다 핵심 흐름 2~3개다. 크기·focus·넘침처럼 화면 성질을 보는 case와 server 응답에서만 보이는
   상태(예: HTTP 404)는 흐름 수 밖의 확인 case로 둔다.
-- 사용자 문구의 내부 문구 negative(plan·issue·내부 경로·raw id·내부 상태 이름)는 content 상수 test와 e2e에 둔다.
+- 사용자 문구의 내부 문구 negative(plan·issue·내부 경로·raw id·내부 상태 이름)는 content 상수 test와 e2e에 둔다. 여러 원천의
+  문구를 함께 그리는 공개 진입점 부품(Landing 화면, 로그인·가입 layout과 그 고지)은 렌더 test에도 둔다
+  (`screens/ui/test-support/userCopyChecks.ts`의 `INTERNAL_COPY_PATTERN`).
 - import·token·renderer 중립 규칙은 lint가 지키고, test는 그 규칙 설정을 fixture로 확인할 때만 쓴다
-  (`screens/__tests__/presentation-lint.test.ts`). 새 계층으로 옮긴 뒤 지운 화면 부품이 없다는 test는 두지 않는다. 삭제는 PR
-  diff가 보이고, 경계는 import 단언이나 lint가 지킨다(기준은 [Scripts test 정리 기준](../../development/ci/README.md#scripts-test-정리-기준) 2항과 같다).
+  (`apps/web/test/architecture/presentation-lint.spec.ts`. lint 설정 fixture test는 app 정적 계약이라 `apps/web/test/architecture/`에
+  둔다). 새 계층으로 옮긴 뒤 지운 화면 부품이 없다는 test는 두지 않는다. 삭제는 PR diff가 보이고, 경계는 import 단언이나 lint가 지킨다(기준은 [Scripts test 정리 기준](../../development/ci/README.md#scripts-test-정리-기준) 2항과 같다).
 - "화면을 바꾸지 않는다"는 변경은 같은 story × viewport 전체 화면 캡처의 전후 hash가 같음을 보인다
   ([새 화면 계층](../../../apps/web/src/screens/README.md#storybook과-검토)).
 
@@ -95,11 +102,11 @@ Web CI는 DB service 없이 실행된다. `pnpm web:e2e`도 Web standalone artif
 
 Web-only smoke는 닿지 않는 local `API_URL`로 standalone server를 실행한다(`apps/web/playwright.config.ts`). Landing은 개정 예고 밖의 API를 부르지 않고 FAQ도 정적 문구라 API 없이 그대로 렌더링된다(개정 예고를 읽지 못하면 띠 없이 그린다). 법적 문서 화면은 global setup이 seed로 쓴 마지막 성공본으로 그린다. 따라서 `pnpm web:e2e`는 공개 Landing·법적 고지·auth route shell과 browser runtime을 검증하지만, API success path나 로그인 사용자 journey를 검증하지 않는다.
 
-API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 별도 full-stack E2E로 다룬다. Web feature 계획에서 API-backed 흐름이 핵심 acceptance라면 `pnpm web:e2e` 통과만으로 완료 처리하지 말고 API test/e2e 또는 별도 full-stack gate를 명시한다.
+API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상위 `e2e/` workspace(`pnpm e2e:test`)로 다룬다. CI는 Nx project `e2e`가 affected인 PR에서 Cross-app e2e job이 정적 검사와 browser 실행을 함께 돌린다(`e2e/README.md` CI 실행). Web feature 계획에서 API-backed 흐름이 핵심 acceptance라면 `pnpm web:e2e` 통과만으로 완료 처리하지 말고 API test/e2e 또는 별도 full-stack gate를 명시한다.
 
 ## Web CI/test/config와 production deploy 경계
 
-이 문서는 Web 개발/검증 기준을 고정하지만 production deploy 구현을 제공하지 않는다. `.github/workflows/ci.yml`이 PR/push 변경을 분류하고 `.github/workflows/web-ci.yml` reusable workflow를 호출한다. Web lane은 lint, typecheck, Vitest, build, prebuilt Playwright smoke를 실행하지만 environment 승인, deployment identity, artifact publish, rollout, rollback을 수행하지 않는다.
+이 문서는 Web 개발/검증 기준을 고정하지만 production deploy 구현을 제공하지 않는다. `.github/workflows/ci.yml`이 PR/push 변경을 분류하고 `.github/workflows/web-ci.yml` reusable workflow를 호출한다. Web lane은 lint, typecheck, 최상위 `e2e/` 정적 검사, Vitest, build, prebuilt Playwright smoke를 실행하지만 environment 승인, deployment identity, artifact publish, rollout, rollback을 수행하지 않는다.
 
 `apps/web/next.config.ts`의 `output: 'standalone'` artifact는 `infra/deploy/web/Dockerfile`이 Web runtime image로 묶는다. Image의 runtime 계약과 후보 검증은 [Runtime container candidates](../../../infra/deploy/README.md)가 소유한다. `.next/standalone`이 생성되고 Playwright smoke가 통과해도 Web이 production에 배포되었다는 뜻은 아니다.
 

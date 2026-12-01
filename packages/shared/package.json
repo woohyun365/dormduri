@@ -238,5 +238,10 @@
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "nx": {
+    "implicitDependencies": [
+      "@repo/tsconfig"
+    ]
   }
 }

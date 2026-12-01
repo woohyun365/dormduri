@@ -22,7 +22,7 @@ export default defineConfig({
           name: 'node',
           environment: 'node',
           setupFiles: [],
-          include: ['src/**/*.{test,spec}.ts'],
+          include: ['src/**/*.{test,spec}.ts', 'test/**/*.spec.ts'],
           exclude: [...commonTestExcludes, ...domTypeScriptTests],
         },
       },

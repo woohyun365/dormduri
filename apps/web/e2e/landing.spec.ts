@@ -361,6 +361,12 @@ test.describe('Landing runtime SEO boundary', () => {
     expect(image.headers()['content-type']).toBe('image/jpeg');
   });
 
+  test('그린 Landing HTML에는 FAQ rich result용 JSON-LD script가 없다', async ({ page }) => {
+    await page.goto('/');
+
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
+  });
+
   test('robots.txt excludes API and protected app shell routes', async ({ request }) => {
     const response = await request.get('/robots.txt');
     expect(response.ok()).toBe(true);

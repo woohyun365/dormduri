@@ -264,21 +264,6 @@ async function namedConstants() {
   const { REVIEW_INPUT_RECORD_DIRS } = await import('../agents/claude/native-session.mjs');
   const lanes = await import('../ci/lanes/classify-changes.mjs');
   const source = (path) => readFileSync(resolve(repoRoot, path), 'utf8');
-  // The three Codex `.omx/context` locations are module-private; their root token is read from the source line.
-  const omxContext = [
-    [
-      'scripts/agents/codex/session-contract.mjs',
-      /^const CONTEXT_PATH_PATTERN = \/\^(\S+?)\\\/context\\\//mu,
-    ],
-    [
-      'scripts/agents/codex/session-preflight.mjs',
-      /^const contextPattern = \/\^(\S+?)\\\/context\\\//mu,
-    ],
-    [
-      'scripts/agents/codex/session-preflight.mjs',
-      /^\s+const path = `(\S+?)\/context\/\$\{entry\.name\}`;$/mu,
-    ],
-  ].map(([path, pattern]) => source(path).match(pattern)?.[1]?.replaceAll('\\', '') ?? null);
   return {
     PLAN_ROOT,
     DEFAULT_ARTIFACTS_DIRECTORY,
@@ -287,7 +272,6 @@ async function namedConstants() {
     HOOK_RECORD_DIRECTORY,
     REVIEW_INPUT_RECORD_DIRS,
     CLASSIFIER_ENTRIES: [...lanes.REPO_POLICY_PREFIXES, ...lanes.REPO_POLICY_PATHS],
-    OMX_CONTEXT_ROOTS: omxContext,
   };
 }
 
@@ -322,7 +306,6 @@ function namedConstantMismatches(layout, actual) {
       .map((root) => `${root.path}/`)
       .sort(),
     CLASSIFIER_ENTRIES: classifierExpected,
-    OMX_CONTEXT_ROOTS: [path('omx'), path('omx'), path('omx')],
   };
   const observed = {
     ...actual,
@@ -347,11 +330,7 @@ test('root constants held by host wiring match the manifest', async () => {
     ['PLAN_ROOT', '.plan'],
     ['DEFAULT_ARTIFACTS_DIRECTORY', '.artifacts/tool'],
     ['REVIEW_INPUT_RECORD_DIRS', actual.REVIEW_INPUT_RECORD_DIRS.slice(1)],
-    [
-      'CLASSIFIER_ENTRIES',
-      actual.CLASSIFIER_ENTRIES.filter((entry) => entry !== '.omx-config.json'),
-    ],
-    ['OMX_CONTEXT_ROOTS', [null, ...actual.OMX_CONTEXT_ROOTS.slice(1)]],
+    ['CLASSIFIER_ENTRIES', actual.CLASSIFIER_ENTRIES.filter((entry) => entry !== '.artifacts/')],
   ])
     assert.deepEqual(
       namedConstantMismatches(layout, { ...actual, [name]: value }).map((m) => m.name),
@@ -385,7 +364,7 @@ test('the guard exclusion list is the non-agent .gitignore rules that can create
     missing: [],
     unclassified: [],
   });
-  assert.equal(layout.guardExclusions.length, 14);
+  assert.equal(layout.guardExclusions.length, 15);
   assert.ok(layout.guardExclusions.includes('next-env.d.ts'));
   // Controls: a new global rule must be classified, a dropped .gitignore rule leaves the list.
   assert.deepEqual(
@@ -398,10 +377,10 @@ test('the guard exclusion list is the non-agent .gitignore rules that can create
   );
 });
 
-// Root literal scan. Universe: tracked scripts and configuration outside the app packages, without tests,
-// fixtures (their test guards them) and the manifests themselves. A literal is a root name that is neither
-// in a whole-line comment nor a property access (`value.artifacts`, `value?.artifacts`) or a spread identifier
-// (`...artifacts`); an escaped regex root is a literal.
+// Root literal scan. Universe: tracked scripts and configuration outside the app packages and the infra contract test
+// project (its specs lived under apps/api before they moved there), without tests, fixtures (their test guards them) and
+// the manifests themselves. A literal is a root name that is neither in a whole-line comment nor a property access
+// (`value.artifacts`, `value?.artifacts`) or a spread identifier (`...artifacts`); an escaped regex root is a literal.
 const ROOT_NAME = /\.(?:plans|omc|omx)\b|\.codex.{0,2}state|\.local-docs|\.artifacts/gu;
 const COMMENT_LINE = /^(?:\/\/|\/\*|\*|#)/u;
 
@@ -409,7 +388,7 @@ function scanUniverse(paths) {
   return paths.filter(
     (path) =>
       /\.(?:mjs|js|ts|cjs|sh|py|json|toml)$/u.test(path) &&
-      !/^(?:apps|packages)\//u.test(path) &&
+      !/^(?:apps|packages|infra\/contract-tests)\//u.test(path) &&
       !/\.test\.|\/test\/|__tests__|\/fixtures\//u.test(path) &&
       !MANIFEST_FILES.includes(path),
   );
@@ -495,21 +474,24 @@ test('the root literal scan reports new literals and renamed roots and skips fix
     'const y = result.plans.map(f);',
     'const w = inventory?.artifacts ?? null;',
     'return { ...artifacts, total };',
-    'const z = /^\\.omx\\/context/u;',
+    'const z = /^\\.codex\\/state/u;',
   ].join('\n');
   assert.deepEqual(rootLiteralViolations(layout, [['scripts/git/probe.mjs', probe]]).unlisted, [
-    'scripts/git/probe.mjs: const z = /^\\.omx\\/context/u;',
+    'scripts/git/probe.mjs: const z = /^\\.codex\\/state/u;',
   ]);
-  // Fixtures, tests, app packages and the manifests stay outside the universe.
+  // Fixtures, tests, app packages, the infra contract test project and the manifests stay outside the universe; a
+  // top-level cross-app e2e spec stays inside.
   assert.deepEqual(
     scanUniverse([
       'scripts/ci/agents/common/fixtures/workflow-document-owners.json',
       'scripts/git/workspace-layout-check.test.mjs',
       'apps/api/test/stress/docker/run-dockerized-smoke.mjs',
+      'infra/contract-tests/operations/platform/deployment-infra.spec.ts',
       ...MANIFEST_FILES,
+      'e2e/legal.spec.ts',
       'scripts/git/workspace-layout-check.mjs',
     ]),
-    ['scripts/git/workspace-layout-check.mjs'],
+    ['e2e/legal.spec.ts', 'scripts/git/workspace-layout-check.mjs'],
   );
 });
 

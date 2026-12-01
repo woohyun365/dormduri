@@ -16,4 +16,4 @@ node --test scripts/ci/agents/common/agent-workflow-contract.test.mjs
 node --test scripts/ci/agents/codex/codex-git-status.test.mjs scripts/ci/agents/codex/codex-session-preflight.test.mjs
 ```
 
-Codex Git/OMX 실제 preflight fixture는 `../codex-preflight/`가 소유합니다. `skip`, `todo`, 실패 기대 wrapper로 결함을 숨기지 않으며 정상 CI가 현재 intended behavior를 보호한다. Native 모델·권한 관측과 테스트 fixture는 다른 증거다.
+Codex Git 실제 preflight fixture는 `../codex-preflight/`가 소유합니다. `skip`, `todo`, 실패 기대 wrapper로 결함을 숨기지 않으며 정상 CI가 현재 intended behavior를 보호한다. Native 모델·권한 관측과 테스트 fixture는 다른 증거다.

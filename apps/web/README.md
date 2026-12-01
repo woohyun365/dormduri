@@ -13,7 +13,7 @@ pnpm web:test
 pnpm web:test:coverage
 pnpm web:build
 pnpm web:e2e
-pnpm web:e2e:fullstack # optional/final-readiness: API/DB-backed /main smoke
+pnpm e2e:test # optional/final-readiness: 최상위 e2e/(API·DB·백오피스와 함께)
 pnpm web:storybook # optional: HomeTab visual workshop
 pnpm web:storybook:build # optional: HomeTab Storybook static build
 pnpm web:check
@@ -25,10 +25,10 @@ pnpm web:check
 - `web:test:coverage`: Vitest coverage report(`apps/web/coverage/`)를 생성합니다.
 - `web:build`: shared package 빌드 후 Next.js production build를 실행합니다.
 - `web:e2e`: Playwright Chromium desktop/mobile project로 production-like standalone browser smoke를 실행합니다.
-- `web:e2e:fullstack`: local Postgres + API + Web dev server를 띄워 로그인 사용자 `/main` smoke를 실행합니다. 기본 PR gate는 아니지만 `/main`/Home/Auth handoff를 마감할 때는 final-readiness evidence로 실행합니다.
+- `e2e:test`: 최상위 [`e2e/`](../../e2e/README.md) workspace가 local Postgres의 일회용 schema와 API·Web dev server, 백오피스를 띄워 로그인 사용자 `/main`과 법적 문서 게시·열람 흐름을 실행합니다. 기본 PR gate는 아니지만 `/main`/Home/Auth handoff를 마감할 때는 final-readiness evidence로 실행합니다.
 - `web:storybook`: 로그인/DB 없이 HomeTab의 주요 시즌·매칭 UI 상태를 비교하는 visual workshop을 실행합니다.
 - `web:storybook:build`: HomeTab Storybook surface가 정적으로 빌드되는지 확인합니다. API/BFF/auth/DB 통합 정합성 근거는 아닙니다.
-- `web:check`: Web PR 기본 gate와 같은 순서로 lint, typecheck, test, build를 실행합니다.
+- `web:check`: Web PR 기본 gate와 같은 순서로 lint, typecheck, test, build를 실행합니다. 최상위 `e2e/` 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 root `pnpm lint`·`pnpm typecheck`·`pnpm check`에 들고, CI에서는 `ci.yml`의 Cross-app e2e job이 prepared 판과 browser 실행을 함께 돌립니다([`e2e/README.md`](../../e2e/README.md#ci-실행)).
 
 각 public 명령은 fresh checkout에서 단독 실행할 수 있도록 Shared build를 포함합니다. GitHub Actions는 `pnpm web:prepare`를 한 번 실행한 뒤 prepared command를 단계별로 실행해 준비 작업을 반복하지 않고 구간별 시간을 남깁니다.
 
@@ -37,6 +37,8 @@ pnpm web:check
 | 준비                 | public command가 자동 수행                                | `pnpm web:prepare`                  |
 | lint                 | `pnpm web:lint`                                           | `pnpm web:lint:prepared`            |
 | typecheck            | `pnpm web:typecheck`                                      | `pnpm web:typecheck:prepared`       |
+| e2e lint             | `pnpm e2e:lint`                                           | `pnpm e2e:lint:prepared`            |
+| e2e typecheck        | `pnpm e2e:typecheck`                                      | `pnpm e2e:typecheck:prepared`       |
 | unit                 | `pnpm web:test`                                           | `pnpm web:test:prepared`            |
 | build                | `pnpm web:build`                                          | `pnpm web:build:prepared`           |
 | browser smoke        | `pnpm web:e2e`                                            | `pnpm web:e2e:prepared`             |
@@ -77,7 +79,7 @@ Playwright는 desktop/mobile Chromium smoke를 제공하고, trace/screenshot/vi
 - 이 참조 소스는 generated reference로 취급해 Git 추적과 Web lint/type 대상에서 제외합니다([Artifact 보존 규칙](../../.artifacts/README.md)).
 - Monorepo CI의 Web validation은 DB service 없이 실행되므로 API 통합 검증은 별도 API validation이 담당합니다.
 - Web Playwright smoke도 기본은 Web-only 경계입니다. Landing E2E webServer는 support API 부재를 fallback으로 검증하기 위해 local invalid `API_URL`로 실행합니다.
-- 로그인 사용자 `/main` journey는 `playwright.fullstack.config.ts`가 API 서버와 DB seed를 함께 띄워 별도 full-stack lane에서 검증합니다. 이 lane은 Docker/API 의존성이 있어 상시 PR gate보다는 manual/scheduled 또는 final-readiness 후보입니다.
+- 로그인 사용자 `/main` journey는 최상위 `e2e/` workspace가 API 서버와 일회용 DB schema를 함께 띄워 검증합니다. Docker/API 의존성이 있어 상시 PR gate가 아닌 local 실행이고, CI Web gate는 그 workspace의 정적 검사만 돌립니다.
 - HomeTab Storybook은 visual state workshop입니다. Story data는 `src/main/test-support` typed builder를 재사용할 수 있지만, production Home runtime source가 `__stories__`, `test-support`, 삭제된 `src/main/dev-only/fixtures` mock surface를 import하면 안 됩니다.
 - `web:storybook:build`가 생성하는 `apps/web/storybook-static/`은 검증 산출물이므로 버전 관리하지 않습니다.
 - Web-only smoke의 후속 후보는 Safari/Firefox matrix, Lighthouse hard gate, strict visual diff입니다. 이 항목들은 현재 Web gate 실패가 아니라 별도 제품/인프라 backlog로 봅니다.
@@ -89,7 +91,7 @@ Playwright는 desktop/mobile Chromium smoke를 제공하고, trace/screenshot/vi
 - Runtime env parser: `apps/web/src/config/env.schema.ts`, `apps/web/src/config/env.ts`
 - BFF proxy/security helper: `apps/web/src/app/api/_bff/security.ts`, `apps/web/src/app/api/_bff/forward.ts`
 - Vitest config/setup: `apps/web/vitest.config.ts`, `apps/web/src/test-setup.ts`
-- Playwright config/spec: `apps/web/playwright.config.ts`, `apps/web/playwright.fullstack.config.ts`, `apps/web/playwright.storybook.config.ts`, `apps/web/e2e/*`, `apps/web/e2e/storybook/*`
+- Playwright config/spec: `apps/web/playwright.config.ts`, `apps/web/playwright.storybook.config.ts`, `apps/web/e2e/*`, `apps/web/e2e/storybook/*`(여러 app을 잇는 흐름은 `e2e/playwright.config.ts`)
 - Storybook config/spec: `apps/web/.storybook/*`, `apps/web/tsconfig.storybook.json`, `apps/web/src/main/tabs/home/__stories__/*`, `apps/web/src/styles/tokens/__stories__/*`, `apps/web/src/screens/**/*.stories.tsx`
 - Web Vitals seam: `apps/web/src/observability/*`
 
@@ -99,4 +101,4 @@ Playwright는 desktop/mobile Chromium smoke를 제공하고, trace/screenshot/vi
 - `data-testid`는 role/name으로 표현하기 어려운 상태나 구조 검증에 한정합니다.
 - 컴포넌트 테스트는 `src/test/render.tsx`의 `renderWithProviders`를 우선 사용합니다.
 - BFF route 테스트는 `src/test/bff-route.ts`의 `createBffRequest`, `stubJsonFetch`, `firstFetchInput`, `firstFetchInit` helper를 우선 사용합니다.
-- 인증 상태 파일은 secret에 준하는 runtime artifact로 취급해 `apps/web/playwright/.auth/`에 저장하고 git에는 올리지 않습니다.
+- 인증 상태 파일은 secret에 준하는 runtime artifact로 취급해 git에 올리지 않습니다. 로그인 상태를 남기는 setup은 최상위 `e2e/`에만 있고 `e2e/playwright/.auth/`에 씁니다.

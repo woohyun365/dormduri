@@ -28,7 +28,10 @@
 ## Routine Renovate flow
 
 1. Renovate가 non-major update(npm owner group, GitHub Actions, image)와 security update PR을 직접 연다. Patch·minor는 release
-   뒤 3일을 기다린다.
+   뒤 3일을 기다린다. Docker image digest update는 그 tag가 Docker Hub에 push된 뒤 3일을 기다린다. Dashboard에 lookup 경고
+   ("Some release(s) did not have a releaseTimestamp …")가 보이면 tag의 release timestamp를 받지 못한 run(Docker Hub tags API
+   실패 등)에서 digest update가 대기 없이 올라왔을 수 있다
+   ([자동 merge 경계](../../architecture/platform/dependency-automation.md#자동-merge-경계)).
 2. Security·patch·minor PR과 Docker image digest PR은 `CI summary`가 통과하고 `dev`에 최신이면 Renovate가 squash merge한다.
    `dev`가 움직이면 Renovate가 branch를 rebase하고 CI가 다시 돈다. 사람은 이 PR을 merge하지 않는다.
 3. Major와 pnpm 승인 줄은 [Dependency Dashboard #353](https://github.com/woohyun365/dormduri/issues/353)에서 한 후보만 체크해
@@ -60,6 +63,10 @@ close하거나 본문을 재작성하지 않는다.
 
 Dashboard에서 여러 group이 같은 작업처럼 보여도 framework, persistence, observability, shared contract와 test tooling을
 한 PR로 다시 합치지 않는다. 각 group은 독립된 review·rollback·verification clock을 가진다.
+
+API의 `cron`은 group에 넣지 않는다. `@nestjs/schedule`이 정확한 판으로 고정하므로 `renovate.json` 규칙이 `cron` 갱신을
+끄고(보안 PR 포함), `cron` 판은 `api-framework`의 `@nestjs/schedule` 갱신을 따른다. 고정 판이 바뀌면 그 PR의 API typecheck가
+실패하고, 사람이 `apps/api`의 `cron`을 새 고정 판에 맞추는 PR을 연다.
 
 ### Workflow·image groups
 
@@ -146,7 +153,8 @@ selector 후보가 Dashboard에서 사라졌는지 확인하되, provider 결과
 
 ## Alert inventory 점검
 
-Renovate [SECURITY] PR은 direct dependency만 고치므로 transitive alert는 사람이 확인한다. Dependency security owner가 월
+Renovate [SECURITY] PR은 direct dependency만 고치고 갱신을 끈 `cron`도 고치지 않으므로 transitive alert와 `cron` alert는 사람이
+확인한다(`cron`은 `@nestjs/schedule` 갱신으로 고친다). Dependency security owner가 월
 1회, 그리고 Renovate 보안 PR이 merge되지 않거나 실패할 때 `pnpm security:dependabot:inventory`를 실행한다.
 
 - 분류 ledger(`scripts/security/fixtures/dependency-alert-classification.json`)에 없는 package가 있으면 script가 그 package를

@@ -31,6 +31,12 @@
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
   "minimumReleaseAge": "3 days",
+  "logLevelRemap": [
+    {
+      "matchMessage": "/^Some upgrade\\(s\\) did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding/",
+      "newLogLevel": "info"
+    }
+  ],
   "vulnerabilityAlerts": {
     "prConcurrentLimit": 5
   },
@@ -49,6 +55,13 @@
       "matchDatasources": ["docker"],
       "matchUpdateTypes": ["digest"],
       "automerge": true
+    },
+    {
+      "description": "Let renovate/stability-days pass Docker Hub digest updates. Renovate holds a digest update for minimumReleaseAge at lookup, aged against the tag's Docker Hub tag_last_pushed, but the branch-level check never sees that timestamp and stays pending forever under the default timestamp-required (renovatebot/renovate#45236); a release with a timestamp is still aged under either value. The wait relies on the default internalChecksFilter strict, which also keeps an open branch from moving to a digest younger than the wait. Only Docker Hub publishes release timestamps, so the pattern leaves out any image whose first path segment holds a . or :, the registry host test of the docker datasource, no registryUrls may send docker lookups elsewhere, and every other datasource and update type keeps timestamp-required. Residual risk: a lookup that gets no timestamp for the tag raises the digest update without the wait, for example when the Docker Hub tags API fails and Renovate falls back to registry tags without timestamps, or when the pinned tag is not a version (such as latest); that lookup logs the 'Some release(s) did not have a releaseTimestamp' warning on the Dependency Dashboard (logLevelRemap lowers only the branch-level 'Some upgrade(s)' warning, from the default branch config). Remove this rule and the logLevelRemap entry once Renovate ships a fix such as renovatebot/renovate#46645.",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["digest"],
+      "matchPackageNames": ["!/^[^/]*[.:][^/]*\\//"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
       "description": "Group compatible lint and local developer tooling minor/patch updates.",
@@ -163,7 +176,6 @@
         "@aws-sdk/client-secrets-manager",
         "@aws-sdk/client-sesv2",
         "@node-rs/argon2",
-        "cron",
         "dotenv",
         "helmet",
         "joi",
@@ -175,6 +187,12 @@
       ],
       "groupName": "api-runtime",
       "groupSlug": "api-runtime"
+    },
+    {
+      "description": "Keep cron on the exact version @nestjs/schedule pins (its dependencies.cron), so the lockfile holds one cron: SchedulerRegistry.addCronJob takes that cron's CronJob type, and a cron-only update installs a second cron and breaks the API typecheck. Renovate never updates cron on its own, vulnerability fixes included (a packageRules enabled=false also stops its vulnerability PRs). A cron advisory stays visible as a Dependabot alert and is fixed through an @nestjs/schedule update, the owning parent. When an api-framework update moves that pin, the API typecheck fails there and a reviewed PR sets apps/api cron to the new pin. A pnpm override is not used because it would force a version on @nestjs/schedule against its own pin. Lift this rule when apps/api no longer imports cron or @nestjs/schedule stops pinning one exact cron version.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["cron"],
+      "enabled": false
     },
     {
       "description": "Group compatible API observability minor/patch updates.",
@@ -199,6 +217,14 @@
       "matchPackageNames": ["@types/supertest", "supertest"],
       "groupName": "api-test-tooling",
       "groupSlug": "api-test-tooling"
+    },
+    {
+      "description": "Group the Nx core and any @nx plugin so the project graph and affected selection move in one update.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["nx", "@nx/*"],
+      "groupName": "nx",
+      "groupSlug": "nx"
     },
     {
       "description": "Group GitHub Actions minor/patch updates; every action stays pinned to a full commit SHA with its version comment.",

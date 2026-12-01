@@ -10,7 +10,10 @@ import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const dayMilliseconds = 24 * 60 * 60 * 1_000;
 
-function cacheFamily(key) {
+// The setup-workspace action keys the pnpm store `<os>-<arch>-pnpm-store-<lockfile hash>`. Entries that the earlier
+// setup-node pnpm cache saved (`node-cache-<os>-<arch>-pnpm-...`) are the same family until they expire.
+export function cacheFamily(key) {
+  if (/^Linux(?:-[A-Za-z0-9_]+)?-pnpm-store-/u.test(key)) return 'pnpm';
   if (key.startsWith('node-cache-') && key.includes('-pnpm-')) return 'pnpm';
   if (/^Linux(?:-[A-Za-z0-9_]+)?-next-/u.test(key)) return 'next';
   if (/-(?:api|web)-tsc-/u.test(key)) return 'typescript';

@@ -355,7 +355,70 @@ test('the repository catalog loads and picks documents by the Owner overlap rule
   assert.ok(screen.includes('web-fe-design-system'), screen.join());
   const lockfile = pick('pnpm-lock.yaml');
   assert.ok(lockfile.includes('web-infra-capacity-cost-supply-chain'), lockfile.join());
+  // A CI workflow and a local composite action that lane jobs call select the CI/CD document with swe
+  // (example paths, like the untracked paths below).
+  for (const path of ['.github/workflows/example.yml', '.github/actions/example/action.yml']) {
+    const picked = pick(path);
+    assert.ok(
+      picked.includes('web-infra-ci-cd') && picked.includes('swe'),
+      `${path}: ${picked.join()}`,
+    );
+  }
   assert.deepEqual(pick('apps/web/example/README.md'), ['documents']);
+  // The workspace declaration, the top-level and app e2e projects and the Web app test settings select the
+  // repository structure document with swe. Untracked example paths stand for product files the agent suite
+  // does not read; the Vitest configuration and test setup are named with an example app directory. The API
+  // test settings keep only the BE documents, because the BE configuration key is the more specific layer key.
+  for (const path of [
+    'pnpm-workspace.yaml',
+    'package.json',
+    'e2e/example.spec.ts',
+    'apps/web/e2e/legal.spec.ts',
+    'apps/backoffice-web/e2e/example.spec.ts',
+    'apps/web/playwright.config.ts',
+    'apps/web/playwright.example.ts',
+    'apps/example/vitest.config.ts',
+    'apps/example/src/test-setup.ts',
+  ]) {
+    const picked = pick(path);
+    assert.ok(
+      picked.includes('web-infra-repository-structure') && picked.includes('swe'),
+      `${path}: ${picked.join()}`,
+    );
+  }
+  // The app static contract tests (lint configuration fixtures in apps/<app>/test/architecture) select the
+  // repository structure document with swe. These are the real files, not example paths.
+  for (const path of [
+    'apps/web/test/architecture/presentation-lint.spec.ts',
+    'apps/backoffice-web/test/architecture/presentation-lint.spec.ts',
+  ]) {
+    const picked = pick(path);
+    assert.ok(
+      picked.includes('web-infra-repository-structure') && picked.includes('swe'),
+      `${path}: ${picked.join()}`,
+    );
+  }
+  // The Nx project graph configuration and the infra contract project (contracts that read only repository files)
+  // select the same documents. These are the real files.
+  for (const path of [
+    'nx.json',
+    'infra/contract-tests/package.json',
+    'infra/contract-tests/operations/platform/deployment-infra.spec.ts',
+  ]) {
+    const picked = pick(path);
+    assert.ok(
+      picked.includes('web-infra-repository-structure') && picked.includes('swe'),
+      `${path}: ${picked.join()}`,
+    );
+  }
+  for (const path of ['apps/api/vitest.config.ts', 'apps/backoffice-api/vitest.config.ts']) {
+    const picked = pick(path);
+    assert.ok(!picked.includes('web-infra-repository-structure'), `${path}: ${picked.join()}`);
+    assert.ok(
+      picked.some((id) => id.startsWith('web-be-')),
+      `${path}: ${picked.join()}`,
+    );
+  }
 });
 
 // Selection reads item headings and `repo-structure.*` rows only: lines added under an item and other

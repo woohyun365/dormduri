@@ -249,14 +249,37 @@ test('skills link the single source documents, and every link resolves', () => {
   }
 });
 
-test('the Codex entry routes the repeated procedures to the four skills', () => {
+// The routing table rows whose owner cell links a repository skill, and that skill.
+const ROUTED_SKILLS = {
+  진입: 'knu-workflow',
+  'delegate: 분석·공식 근거': 'knu-delegate',
+  review: 'knu-review',
+  'settle·merge·evidence': 'knu-settle',
+};
+
+test('the Codex entry table links each repeated procedure row to its skill', () => {
   const entry = read('docs/development/agent-workflows/adapters/codex.md');
-  const routing = entry.slice(entry.indexOf('## Skill과 workflow routing'));
-  for (const name of SKILLS)
-    assert.ok(
-      routing.split('\n').some((line) => line.startsWith('- ') && line.endsWith(`: \`$${name}\``)),
-      `${name} in the Codex entry skill routing`,
+  const start = entry.indexOf('\n## Workflow 단계와 native owner\n');
+  assert.ok(start >= 0, 'Codex entry needs the workflow stage table');
+  const rows = entry
+    .slice(start + 1, entry.indexOf('\n## ', start + 1))
+    .split('\n')
+    .filter((line) => line.startsWith('|'))
+    .map((line) =>
+      line
+        .replace(/^\||\|$/gu, '')
+        .split('|')
+        .map((cell) => cell.trim()),
     );
+  for (const [stage, name] of Object.entries(ROUTED_SKILLS)) {
+    const row = rows.find(([cell]) => cell === stage);
+    assert.ok(row, `${stage} row in the Codex entry table`);
+    assert.ok(
+      row[1].includes(`[\`$${name}\`](../../../../${skillPath(name)})`),
+      `${stage} owner links $${name}`,
+    );
+  }
+  assert.deepEqual(Object.values(ROUTED_SKILLS).sort(), [...SKILLS].sort());
   assert.match(entry, /repository skill\(`\.agents\/skills`\)로 호출합니다/u);
 });
 
@@ -406,4 +429,32 @@ test('the Codex runner check step says Codex does not carry records and a carrie
   const step = section.steps.find(({ name }) => name === 'Runner 기록 검사').text;
   assert.ok(step.includes('Codex는 이어 쓰지 않습니다'), step);
   assert.ok(step.includes('`carry-basis-missing`'), step);
+});
+
+// OSS-RL P6 RED 11: from round 4 Codex review and review-run take the quality stop table file, the settle skill builds
+// it before asking the Owner, and the registry document names the registration condition.
+test('the Codex skills and registry document carry the round 4 table file (OSS-RL P6 RED 11)', () => {
+  const flat = (path) => read(path).replace(/\s+/gu, ' ');
+  const steps = read(skillPath('knu-review')).split(/\n(?=\d+\. )/u);
+  const step3 = (steps.find((step) => step.startsWith('3. ')) ?? '').replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '4회차부터 `review-run`과 `review`에 `--stop-analysis <표 파일>`',
+    'node scripts/agents/common/review-stop-analysis.mjs build',
+    '`stop-analysis-required`',
+  ])
+    assert.ok(step3.includes(phrase), `Codex knu-review step 3: ${phrase}`);
+  const settle = flat(skillPath('knu-settle'));
+  assert.ok(
+    settle.includes('node scripts/agents/common/review-stop-analysis.mjs build'),
+    'Codex knu-settle builds the table',
+  );
+  assert.ok(settle.includes('`r<N-1>-stop-analysis.json`'), 'Codex knu-settle names the file');
+  const registry = flat('docs/development/agent-workflows/adapters/codex-native-registry.md');
+  const register = registry.slice(registry.indexOf('**등록·수락**'));
+  for (const phrase of ['4회차 이상 review 등록은', '`stopAnalysis`', '`stop-analysis-stale`'])
+    assert.ok(register.includes(phrase), `codex-native-registry.md 등록·수락: ${phrase}`);
+  const sameHost = flat('docs/development/agent-workflows/adapters/codex-same-host-review.md');
+  const rounds = sameHost.slice(sameHost.indexOf('### 회차와 후속 질문'));
+  assert.ok(rounds.includes('4회차부터'), 'codex-same-host-review.md 회차');
+  assert.ok(rounds.includes('`--stop-analysis`'), 'codex-same-host-review.md --stop-analysis');
 });

@@ -104,7 +104,7 @@ pnpm --dir apps/web typecheck:test
 pnpm --dir apps/web typecheck:storybook
 pnpm --dir apps/web storybook:build
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/architecture
-pnpm --dir apps/web exec eslint src/app/login/page.tsx src/auth/hooks/useAuthSession.ts src/auth/hooks/useRedirectIfAuthenticated.ts src/auth/flows/login src/app/main/__tests__/MainRouteShell.test.tsx src/proxy.test.ts e2e/smoke.spec.ts e2e/main-home.fullstack.spec.ts
+pnpm --dir apps/web exec eslint src/app/login/page.tsx src/auth/hooks/useAuthSession.ts src/auth/hooks/useRedirectIfAuthenticated.ts src/auth/flows/login src/app/main/__tests__/MainRouteShell.test.tsx src/proxy.test.ts e2e/smoke.spec.ts
 pnpm api:typecheck
 pnpm exec prettier --check --ignore-unknown apps/web/src/app/login/page.tsx apps/web/src/auth/hooks/useAuthSession.ts apps/web/src/auth/flows/login apps/web/e2e docs/policies/production-runtime-safety.md
 pnpm --dir apps/web exec playwright test e2e/smoke.spec.ts --project=desktop-chromium
@@ -140,18 +140,18 @@ Auth/Login/
 
 Result story의 문구는 `login-result.mapper.ts`, validation story는 `login-form.validation.ts` 결과를 사용해 production copy와 독립적으로 drift하지 않게 한다.
 
-Full-stack login UI locator를 바꾸면 아래 smoke를 추가 실행한다.
+최상위 `e2e/`의 login UI locator를 바꾸면 아래 smoke를 추가 실행한다(준비 명령은 `e2e/README.md`).
 
 ```bash
-pnpm --dir apps/web exec playwright test -c playwright.fullstack.config.ts e2e/main-home.fullstack.spec.ts --project=desktop-chromium --grep "로그인 UI 입력"
+pnpm --dir e2e exec playwright test main-home.spec.ts --project=desktop-chromium --grep "로그인 UI 입력"
 ```
 
 ## Operational notes
 
-- Full-stack Playwright/dev server 실행 후 `apps/web/next-env.d.ts`가 `.next/dev/types` 경로로 drift될 수 있다. 생성 파일 drift는 commit하지 말고 revert한다.
+- 최상위 `e2e/` Playwright/dev server 실행 후 `apps/web/next-env.d.ts`가 `.next/dev/types` 경로로 drift될 수 있다. 생성 파일 drift는 commit하지 말고 revert한다.
 - Web-only smoke는 public route와 unauthenticated `/main -> /login` redirect를 API/DB 없이 확인한다.
-- Full-stack smoke는 DB/API/Web을 함께 띄워 실제 `/login` UI 입력 → BFF cookie → `/main` handoff를 확인한다.
-- `auth-session.fullstack.spec.ts`는 remember-off access 만료 후 renewal rotation과 logout 후 unauthenticated 수렴을 검증한다.
+- 최상위 `e2e/`의 smoke는 DB/API/Web을 함께 띄워 실제 `/login` UI 입력 → BFF cookie → `/main` handoff를 확인한다.
+- `e2e/auth-session.spec.ts`는 remember-off access 만료 후 renewal rotation과 logout 후 unauthenticated 수렴을 검증한다.
 - Browser 종료 시 session cookie 제거 자체는 jsdom/unit test로 재현하지 않는다. 자동화 테스트는 `Max-Age` 부재와 access 만료 후 renewal 복구를 검증하고, 실제 종료 동작은 browser smoke에서 확인한다.
 - 여러 tab이 같은 renewal token을 동시에 사용하면 한 요청만 cookie를 회전한다. 나머지는 stale 응답에서 cookie를 유지하고 browser session resolve를 한 번 재시도한다.
 - API 관측은 login outcome, real/dummy password verify p95·in-flight, renewal outcome만 low-cardinality metric으로 남기며 운영 절차는 `infra/runbooks/incidents/auth-session.md`를 따른다.

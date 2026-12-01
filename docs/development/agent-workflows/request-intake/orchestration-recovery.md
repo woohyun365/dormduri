@@ -1,6 +1,6 @@
 # Bounded orchestration, recovery, and leader synthesis
 
-이 문서는 Codex adapter가 소유하는 reference입니다. Model profile, recovery 상한, `scripts/agents/codex/` descriptor는 Codex/OMX 실행 계약입니다.
+이 문서는 Codex adapter가 소유하는 reference입니다. Model profile, recovery 상한, `scripts/agents/codex/` descriptor는 Codex 실행 계약입니다.
 공통 one-writer·source freshness·authority·QA는 [orchestration](../orchestration.md)과 [execution contract](../agent-execution-contract.md)가 소유합니다.
 Claude Code에는 [native adapter](../adapters/claude-code.md)를 사용하며 이 schema로 Claude model/runtime 지원을 가장하지 않습니다.
 
@@ -59,7 +59,7 @@ Parent가 보고하는 사후 실행 대조는 두지 않습니다. 그 확인�
 
 Project child 기본값은 `.codex/config.toml`의 Astra입니다. 일곱 역할 모두 model pin 없이 profile이 정한 명시적 task 모델을
 받고(`knu_reviewer`는 `review` profile의 Astra), effort는 각 역할 파일의 pin이 정합니다. 호출할 수 있는 (역할, model) 쌍은
-각 profile의 역할과 그 profile model입니다. Parent model 변경이나 OMX의 기본값 업데이트를 project 역할·설정의 실제 로드
+각 profile의 역할과 그 profile model입니다. Parent model 변경이나 Codex의 기본값 업데이트를 project 역할·설정의 실제 로드
 증거로 사용하지 않습니다. Runtime policy의 child 기본값은 허용 목록 owner의 `BASELINE_CHILD_MODEL`이고, `.codex/config.toml`
 기본값은 test로 이 값에 결속되며 역할 파일의 `model` 필드는 test가 금지합니다. 허용 목록 밖 model 거절은 합성 ID 하나로
 검증합니다. 이 모델 선택은 parent의 session model/effort나 child의 기존 sandbox·count 경계를 바꾸지 않습니다.

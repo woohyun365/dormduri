@@ -14,11 +14,10 @@ src/screens/
 │   ├── desktop/ mobile/    # split-presentation 판정일 때만
 │   ├── components/         # 이 기능 전용 표현. 페이지 섹션은 components/sections/에 하나씩
 │   ├── model/              # DOM·React·Next.js와 무관한 순수 model·use-case
-│   ├── __stories__/        # Storybook(아래 Storybook과 검토)
-│   └── __tests__/          # 기능 조합 test
-├── ui/                     # 두 기능 이상이 쓰는 부품
-│   └── model/              # 두 기능 model이 함께 쓰는 순수 module(판단 함수·공용 고지 문구 등)
-└── __tests__/              # 계층 전체 검사(lint 규칙 test)
+│   └── __stories__/        # Storybook(아래 Storybook과 검토)
+└── ui/                     # 두 기능 이상이 쓰는 부품
+    ├── model/              # 두 기능 model이 함께 쓰는 순수 module(판단 함수·공용 고지 문구 등)
+    └── test-support/       # test가 함께 쓰는 확인 함수. 제품 code는 import하지 않습니다
 ```
 
 - 기본은 Desktop·Mobile이 같은 부품을 responsive class로 조정하는 shared-responsive입니다. 탐색·정보 위계·상호작용이 실질적으로
@@ -29,7 +28,10 @@ src/screens/
 - 한 기능 안에서만 쓰는 부품은 그 기능의 `components/`에 둡니다. 두 번째 기능이 같은 부품을 쓰게 되면 `ui/`로 옮기고 두 기능이
   `@/screens/ui/...`로 import합니다. 두 기능의 `model/`이 같은 순수 규칙이나 문구를 함께 써야 하면 `ui/model/`에 둡니다.
   `ui/model/`도 `model/` 경계 규칙을 받습니다.
-- `src/screens` root에는 README와 `__tests__/`만 둡니다.
+- `src/screens` root에는 README만 둡니다.
+- test는 그 source 옆에 `<source>.test.ts(x)`로 둡니다(예: `LandingScreen.test.tsx`). 여러 source를 함께 보는 test는 그 source들의
+  가장 가까운 공통 디렉터리에 둡니다. 계층 전체 lint 규칙 test는 app 정적 계약이라 `apps/web/test/architecture/`에 있습니다
+  (저장소 test 배치는 [Web infra CI/test/config 기준](../../../../docs/architecture/frontend/web-infra-ci-test-config.md#테스트-경계)).
 
 ## import 규칙
 
@@ -41,6 +43,10 @@ src/screens/
   파일 깊이별 검사는 기능 root 아래 다섯 단계까지이고, 그보다 깊은 파일은 alias 규칙만 받습니다. 예외는 하나입니다. 기능
   `model/` 파일은 `ui/model/`로 가는 상대 경로(`../../ui/model/…`)를 씁니다([model 경계](#model-경계)). `model/`은 `@/` alias를
   쓸 수 없기 때문입니다.
+- 이 계층의 제품 파일(test·story·`ui/test-support/` 제외)은 `@/screens/**` 밖의 `@/` 경로(`@/legal`·`@/auth`·`@/app` 같은 기존
+  기능 디렉터리)를 import하지 않습니다. import 선언·re-export와 동적 `import()` 모두 lint error입니다. 필요한 값은 route가 props로
+  넘기거나 이 계층 안에 둡니다. test·story는 `@/legal/test-support` 같은 test 보조를 import할 수 있습니다. `ui/test-support/`는 test
+  전용이라 제품 code가 import하면 lint error입니다. 다른 `test-support/` 디렉터리를 두려면 이 예외와 그 zone을 함께 바꿉니다.
 - `@sentry/nextjs` 제한은 앱 전체와 같습니다.
 - `model/` 파일은 이보다 좁은 허용 목록을 받습니다. `@/screens/**`와, 기능 안이지만 `model/` 밖인 상대 경로도 막힙니다
   ([model 경계](#model-경계)).
@@ -74,7 +80,7 @@ src/screens/
 ## lint와 값 규칙
 
 `apps/web/eslint.config.mjs`의 screens 블록이 `pnpm lint`·`pnpm check`·CI에서 error로 막습니다. 규칙 test는
-[`__tests__/presentation-lint.test.ts`](./__tests__/presentation-lint.test.ts)입니다.
+[`apps/web/test/architecture/presentation-lint.spec.ts`](../../test/architecture/presentation-lint.spec.ts)입니다.
 
 - 색·글자·간격·폭·radius·motion 값은 [token](../styles/tokens/README.md)에서만 가져옵니다. 문자열·template literal 안의 다음 이름은
   error입니다(test 파일 제외, token 견본 story `src/styles/tokens/**/*.stories.tsx` 포함).
@@ -94,8 +100,9 @@ src/screens/
 - 허용: token utility(`bg-layer-basement`, `text-fg-muted`, `text-body`, `font-body`, `max-w-page`, `rounded-panel`,
   `ease-standard`, `focus-visible:focus-ring` …), static utility(`rounded-full`·`rounded-none`, `shadow-none`, `bg-transparent`·
   `bg-current`), spacing 배수(`p-4`, `gap-0.5`).
-- 센서(test 포함 `src/screens/**` 전체): 위 import 규칙, `eslint-plugin-jsx-a11y` recommended 규칙과 그 option error(`alt-text`는
-  기본 element에 `next/image`의 `Image`를 더함), 빈 block(`no-empty`, 빈 catch 포함) error.
+- 센서(test 포함 `src/screens/**` 전체): 위 import 규칙(기존 기능 디렉터리 import 금지는 test·story·`ui/test-support/` 제외),
+  `eslint-plugin-jsx-a11y` recommended 규칙과 그 option error(`alt-text`는 기본 element에 `next/image`의 `Image`를 더함), 빈
+  block(`no-empty`, 빈 catch 포함) error.
 - `src/screens` 아래에는 `.css` 파일을 두지 않습니다. 값이 lint 밖 CSS로 숨지 않게 하려는 것이고, lint test가 파일 목록으로 확인합니다.
 - 한계: 문자열을 조합해 만든 class(`` `text-${size}` ``), `style` 속성의 숫자 값, 임의 at-rule variant(`[@media(…)]:`)는 lint가
   보지 못합니다. at-rule variant는 breakpoint token으로 나타낼 수 없는 조건에만 씁니다(예: Landing 첫 화면의 세로 그림 비율
@@ -105,7 +112,7 @@ src/screens/
 
 `src/screens/<기능>/model/**`(test 파일 제외)는 다른 renderer(native app 등)와 함께 쓸 수 있게 둔 순수 model·use-case 자리입니다.
 `apps/web/eslint.config.mjs`의 model 블록이 `pnpm lint`·`pnpm check`·CI에서 error로 막습니다. 규칙 test는 위와 같은
-[`__tests__/presentation-lint.test.ts`](./__tests__/presentation-lint.test.ts)입니다.
+[`apps/web/test/architecture/presentation-lint.spec.ts`](../../test/architecture/presentation-lint.spec.ts)입니다.
 
 - import 허용 목록: 같은 `model/` 안 상대 경로, 공용 순수 module `src/screens/ui/model/`로 가는 상대 경로, `@repo/shared/**`,
   `zod`. 그 밖(Next.js·React·React DOM·React Native·Expo·Node builtin·`@/` alias·목록 밖 package)은 값 import뿐 아니라

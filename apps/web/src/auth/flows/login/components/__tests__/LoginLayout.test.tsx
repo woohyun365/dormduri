@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { brandName } from '@/screens/ui/brand';
+import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import { LoginLayout } from '../LoginLayout';
 
 vi.mock('next/image', () => ({
@@ -44,6 +45,7 @@ describe('LoginLayout', () => {
     );
     const headerContainer = screen.getByRole('banner').firstElementChild;
     expect(headerContainer).toHaveClass('max-w-5xl', 'lg:px-8');
+    expect(document.body).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
   });
 
   it('header 로고는 서비스 이름 하나로 읽히고 /로 간다', () => {

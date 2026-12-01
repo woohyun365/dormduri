@@ -58,7 +58,7 @@ coherent protected bootstrap 전체를 가리는 `main/loading.tsx`나 blanket S
   `test-support/` builder는 contract shape를 만들 뿐 product correctness source가 아니다.
 - unit tests는 실제 runtime/route adapter의 dashboard 요청 수, capability, navigation intent, Profile editor 수명과 identity reset을 보호한다.
   Next route delivery mock은 browser history/scroll/announcement 검증을 대신하지 않는다.
-- `e2e/main-routes.fullstack.spec.ts` 및 Home/Roommates/auth fullstack은 disposable DB seed 기반 실제 BFF/API로 검증한다.
-  fullstack 실행 전 DB identity·소유권·폐기 가능성과 서버 대상을 확인한다.
+- 최상위 `e2e/main-routes.spec.ts`와 Home/Roommates/auth spec은 run마다 만든 일회용 DB schema seed 기반 실제 BFF/API로 검증한다.
+  실행 전 admin DB가 loopback인지(아니면 폐기 가능한 DB인지)와 port를 쓰는 다른 서버가 없는지 확인한다(`e2e/README.md`).
 - route chunk 경계와 client JS/navigation 성능은 production build/browser에서 측정한다. import guard나 `use client` 개수만으로
   code splitting·성능 개선을 주장하지 않는다.

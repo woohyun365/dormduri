@@ -25,7 +25,10 @@ description: 이 저장소에서 Codex Parent가 위임한 child나 reviewer가 
    때는 그 줄의 주장과 같은 원천(같은 명령 출력·같은 기록)을 쓰는 주장과 같은 문단의 주장을 한 번에 대조합니다. `raised`가 하나라도
    있으면 그 문단 전체를 다시 대조한 뒤 다음 회차를 요청합니다. 대조한 주장과 결과는 처분 근거 log에 남깁니다. 작성한 처분 기록은
    [작성 때 검사](../../../docs/development/agent-workflows/adapters/codex-same-host-review.md#처분-기록과-ledger)가 exit 0인지
-   확인합니다. 그 검사와 ledger reader는 같은 reference가 소유합니다.
+   확인합니다. 그 검사와 ledger reader는 같은 reference가 소유합니다. Quality stop이나 같은 뿌리 previously-missed 2회 뒤에는
+   Owner에게 묻기 전에 그 dispatch token의 처분 기록으로 `node scripts/agents/common/review-stop-analysis.mjs build`(`--record`
+   회차 순 반복, `--out`)로 `r<N-1>-stop-analysis.json` 같은 표 파일을 만들고 세 칸을 채워
+   [리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)대로 다음 회차 `--stop-analysis`로 줍니다.
 3. 수락 전에 QA trigger에 따라 독립 QA를 `$knu-review`로 받습니다.
    대조나 QA가 찾은 결함은 아직 수락·해제하지 않은 같은 child에 `followup_task`로 돌려줍니다.
 4. 대조와 QA를 통과해 완료로 받을 child와, 끝난 reviewer는 `pnpm -s codex:accept -- --task <task_name> --role <agent_type> --model <계약 model>`로

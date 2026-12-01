@@ -34,8 +34,9 @@ import { RequestRouteTemplateGuard } from '../observability/logging/request-rout
 import observabilityConfig from '../observability/observability.config.js';
 import { createHttpAdapter } from './http-adapter.js';
 
-// The exception filter sets the type itself; NodeAdapter does not append a charset (JSON is UTF-8).
-const ERROR_CONTENT_TYPE = 'application/json';
+// The exception filter sets `application/json`; NodeAdapter's setHeader adds the charset as Express does, so error
+// envelopes carry the same type as successful JSON responses (JSON is UTF-8).
+const ERROR_CONTENT_TYPE = 'application/json; charset=utf-8';
 const ALLOWED_ORIGIN = 'https://app.example.com';
 
 @Controller('boundary-probe')
@@ -384,7 +385,7 @@ describe('real HTTP adapter response and observability boundary', () => {
     return request(url).post('/boundary-probe/echo').set('content-type', type).send(body);
   }
 
-  // Compatibility check for the '@nestjs/platform-node>qs' workspace override: the adapter's
+  // Compatibility check for the qs line that @nestjs/platform-node pins: the adapter's
   // urlencoded parser calls qs.parse for nested keys and arrays.
   it('parses JSON and nested urlencoded bodies', async () => {
     const json = await postEcho('application/json', '{"a":{"b":1},"c":[2,3]}');

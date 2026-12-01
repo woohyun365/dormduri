@@ -11,8 +11,6 @@ import { writeLegalLastSuccess } from '../../src/legal/api/legal-last-success.st
 // effect are kept: a version address has no file and shows "cannot load".
 export const WEB_E2E_LEGAL_LAST_SUCCESS_DIR = join(tmpdir(), 'dormduri-web-e2e-legal');
 export const WEB_E2E_LEGAL_CHECKED_AT = '2026-11-25T09:30:00.000Z';
-// The full-stack lane's Web writes the API's published responses here (legal.fullstack.spec.ts reads them back).
-export const WEB_FULLSTACK_LEGAL_LAST_SUCCESS_DIR = join(tmpdir(), 'dormduri-web-fullstack-legal');
 
 const KINDS = ['PRIVACY_POLICY', 'TERMS_OF_SERVICE'] as const;
 
@@ -30,7 +28,7 @@ function seedPages(): Record<(typeof KINDS)[number], LegalDocumentPageResponse> 
         )));
       });`,
     ],
-    // Playwright runs from apps/web, as e2e/support/home-e2e-seed.ts assumes.
+    // Playwright runs from apps/web, the directory of its config.
     { cwd: process.cwd(), encoding: 'utf8' },
   );
   return JSON.parse(output) as Record<(typeof KINDS)[number], LegalDocumentPageResponse>;

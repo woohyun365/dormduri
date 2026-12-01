@@ -347,11 +347,11 @@ test('native request and caller-supplied supported reports never authorize dispa
     /unsupported/,
   );
 });
-test('actual CLI routes full neutral intent corpus with no provider, OMX or private Home access', (t) => {
+test('actual CLI routes full neutral intent corpus with no provider or private Home access', (t) => {
   const f = fixture(t),
     bin = join(f.root, 'bin');
   mkdirSync(bin);
-  for (const name of ['claude', 'codex', 'omx', 'omc'])
+  for (const name of ['claude', 'codex'])
     writeFileSync(join(bin, name), '#!/bin/sh\nprintf called >> "$PWD/process-calls"\nexit 99\n', {
       mode: 0o755,
     });
@@ -520,10 +520,7 @@ test('exports and package scripts point to real Claude entries without host poli
   );
   for (const path of ['workflow-entry.mjs', 'session-preflight.mjs']) {
     const source = readFileSync(new URL(`../../../agents/claude/${path}`, import.meta.url), 'utf8');
-    assert.doesNotMatch(
-      source,
-      /(?:from|import)\s*['"][^'"]*(?:\/codex\/|\.omx|\.omc)|homedir\(|\.claude\//u,
-    );
+    assert.doesNotMatch(source, /(?:from|import)\s*['"][^'"]*\/codex\/|homedir\(|\.claude\//u);
   }
 });
 

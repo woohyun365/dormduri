@@ -120,7 +120,15 @@ acceptance coverage gap 0**이 merge 조건입니다. 보고된 blocking finding
   처분 요약을 기록합니다.
 - **같은 subject의 연속 non-PASS 회차가 3회에 이르면 quality stop**입니다. PASS가 나오면 다시 셉니다. 무인 계속을 멈추고
   Owner에게 다음 행동을 묻습니다. 이 상한은
-  [maker-checker 기본 2회](./orchestration.md#pattern-selector)의 독립 리뷰 예외입니다.
+  [maker-checker 기본 2회](./orchestration.md#pattern-selector)의 독립 리뷰 예외입니다. Quality stop에 이르거나 같은 뿌리의
+  previously-missed blocking이 2회 이어졌다고 Parent가 판단하면 Owner에게 묻기 전에 원인 기록을 씁니다. 원인 기록은
+  `review-stop-analysis.mjs`가 그 subject의 처분 기록에서 만든 표 파일(`review-stop-analysis/v1`: 회차별 verdict·blocking
+  finding의 origin·위치·미판정 `raised` 수와 연속 non-PASS·previously-missed 연속·같은 위치 신호)에 Parent가 세 칸(뿌리
+  `root`, 보장 수단 `guarantee`, 선택지 `options`와 권장 `recommended`)을 채운 것입니다. 선택지에는 보장 수단
+  바꾸기(`change-guarantee`)와 범위 빼기(`drop-scope`)를 반드시 넣습니다. 사례 고침(`fix-case`)을 권장하려면 그 유형이 닫혀
+  있음(집합의 원소를 모두 적고 각각의 관측 수단을 보임)을 `closure`에 적습니다. "더 없을 것"이라는 서술은 근거가 아닙니다.
+  4회차부터 두 host 리뷰 등록은 직전 세 회차가 quality stop이면 세 칸을 채운 표 파일(`--stop-analysis`)이 있어야 등록하고,
+  판정 입력과 거부 사유는 host adapter가 정합니다. "같은 뿌리 2회" 발동은 Parent 판단이고 등록이 강제하지 않습니다.
 
 ### PASS 뒤 처분
 

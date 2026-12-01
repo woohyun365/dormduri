@@ -175,7 +175,7 @@ manifest에 묶는다.
   test, fixture, manifest 제외). 찾는 이름은 `.plans`, `.artifacts`, `.local-docs`, `.codex/state`, `.omc`, `.omx` 여섯이고,
   이 이름이 들어간 줄마다 literal이 manifest root 경로와 같고 binding `rootLiteralAllowlist`에 (파일, 줄 내용) 그대로 있어야
   한다. 줄 전체 주석, 속성 접근(`value.name`, `value?.name`)과 spread identifier는 literal이 아니고, escape한 regex 안의
-  root 이름은 literal이다. 그 밖 manifest root(`.claude`, `omx_wiki`, 제품 문서 root)는 scan하지 않는다. CI 분류기에 있는
+  root 이름은 literal이다. 그 밖 manifest root(`.claude`, 제품 문서 root)는 scan하지 않는다. CI 분류기에 있는
   것만 이름 있는 상수 test가 본다.
 - 허용 목록 항목은 `file`, `text`(앞뒤 공백을 뺀 줄), `count`(같은 줄이 여러 번일 때), `category`, `transition`(그 literal을
   manifest 읽기로 바꿀 단계, 단계를 소유한 계획은 `rootLiteralTransitionPlan`)이다. 새 literal, 바뀐 줄, root 이름 변경은

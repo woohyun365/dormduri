@@ -1,0 +1,91 @@
+import { defineConfig, devices } from '@playwright/test';
+import { E2E_LEGAL_LAST_SUCCESS_DIR } from './support/legal-last-success';
+import {
+  BACKOFFICE_API_PORT,
+  BACKOFFICE_WEB_URL,
+  USER_API_PORT,
+  USER_WEB_URL,
+} from './support/ports';
+
+/**
+ * Journeys across the apps (README): the user Web and API and the backoffice Web and API on one disposable schema.
+ * The global setup creates the schema, seeds it and starts the two APIs; the two Web servers are the webServer below.
+ * One worker: the specs reseed the shared schema between steps.
+ */
+const authStatePath = 'playwright/.auth/main-home.json';
+
+export default defineConfig({
+  testDir: '.',
+  timeout: 45_000,
+  expect: {
+    timeout: 15_000,
+  },
+  fullyParallel: false,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
+  // Playwright: "Always set a global timeout in CI." A run past it stops itself and fails, so the Cross-app e2e job
+  // still uploads the report and traces before its own timeout-minutes.
+  globalTimeout: process.env.CI ? 20 * 60_000 : undefined,
+  workers: 1,
+  globalSetup: './global-setup.ts',
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  outputDir: 'test-results',
+  use: {
+    baseURL: USER_WEB_URL,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
+  },
+  projects: [
+    {
+      name: 'setup',
+      testMatch: /setup\/.*\.setup\.ts/,
+    },
+    {
+      name: 'desktop-chromium',
+      dependencies: ['setup'],
+      testIgnore: /legal-publication\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], storageState: authStatePath },
+    },
+    {
+      name: 'mobile-chromium',
+      dependencies: ['setup'],
+      testIgnore: /legal-publication\.spec\.ts/,
+      use: { ...devices['Pixel 5'], storageState: authStatePath },
+    },
+    {
+      // Publishing a version changes what legal.spec.ts reads (the privacy version list and its new version notice), so
+      // the journey runs after the other projects.
+      name: 'cross-app-chromium',
+      dependencies: ['desktop-chromium', 'mobile-chromium'],
+      testMatch: /legal-publication\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+  ],
+  webServer: [
+    {
+      // The legal last success directory exists before the Web starts, as the Web image makes it on the user host.
+      command: `mkdir -p ${E2E_LEGAL_LAST_SUCCESS_DIR} && pnpm dev --hostname 127.0.0.1 --port 3000`,
+      cwd: '../apps/web',
+      env: {
+        API_URL: `http://127.0.0.1:${USER_API_PORT}`,
+        DORMDURI_LEGAL_LAST_SUCCESS_DIR: E2E_LEGAL_LAST_SUCCESS_DIR,
+      },
+      url: USER_WEB_URL,
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
+    {
+      // The production build (apps/backoffice-web README §7), on its fixed origin.
+      command: 'pnpm exec next start -p 4300',
+      cwd: '../apps/backoffice-web',
+      env: {
+        BACKOFFICE_API_URL: `http://127.0.0.1:${BACKOFFICE_API_PORT}`,
+        NEXT_TELEMETRY_DISABLED: '1',
+      },
+      url: `${BACKOFFICE_WEB_URL}/login`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
+});

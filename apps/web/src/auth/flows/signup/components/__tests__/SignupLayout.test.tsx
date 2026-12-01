@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import { SignupLayout } from '../SignupLayout';
 
 vi.mock('next/image', () => ({
@@ -63,5 +64,6 @@ describe('SignupLayout', () => {
       'sm:inline',
       'sm:whitespace-normal',
     );
+    expect(document.body).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
   });
 });

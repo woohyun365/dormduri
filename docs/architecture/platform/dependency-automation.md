@@ -91,7 +91,7 @@ Repository가 직접 검증한 지원선은 다음과 같다. 행마다 검증 �
 | ----------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Node runtime      | Node 26 LTS(`.node-version` patch)                                      | local·CI·Docker를 한 줄로 검증; `.node-version`과 Docker Node image patch는 `node-image` group이 한 PR로 옮긴다(두 datasource의 숙성 시각이 달라 한쪽이 잠깐 앞설 수 있고, policy test는 major만 대조한다); maintenance 2027-10-20, EOL 2029-04-30; Node 27 LTS 시작(2027-10-20)이 전환 plan trigger                               |
 | backend framework | NestJS 12.3.2                                                           | API unit·integration·e2e와 lifecycle hook 순서 test 검증; NestJS는 지원 종료 일정을 발표하지 않으므로 NestJS 13 stable release가 전환 plan trigger                                                                                                                                                                                 |
-| ESLint core       | 9.39.5                                                                  | shared/API lint와 전체 CI 통과; ESLint 10은 `eslint`·`@eslint/js` pair의 `eslint-major` Dashboard 승인 줄로 보이고, plugin peer support가 완성되면 승인해 fresh migration으로 옮긴다                                                                                                                                               |
+| ESLint core       | 10.16.0(`@eslint/js` 10.0.1)                                            | 전체 lint와 ESLint API architecture test 통과; `eslint-config-next`가 react·import plugin rule을 ESLint 10 rule context로 감싸고, peer가 아직 ESLint 9까지인 react·jsx-a11y·import plugin은 `peerDependencyRules` 부모 범위 예외와 dependency-health contract 제거 조건으로 둔다; ESLint 11 release가 다음 전환 trigger            |
 | TypeScript ESLint | 8.69.0                                                                  | parser·plugin·meta package를 같은 owner group으로 검증                                                                                                                                                                                                                                                                             |
 | Node type         | 26.6.5                                                                  | Node 26 runtime line과 일치                                                                                                                                                                                                                                                                                                        |
 | SWC resolution    | `@swc/core` 1.16.20, `unplugin-swc` 2.0.0                               | lockfile exact-candidate와 API compiler boundary 검증                                                                                                                                                                                                                                                                              |
@@ -119,6 +119,11 @@ npm minor/patch update는 현재 owner boundary에 따라 다음 group으로 나
 - `shared-contract`
 - `api-test-tooling`
 
+API의 `cron`은 어느 group에도 들지 않는다. `@nestjs/schedule`이 정확한 판으로 고정하고 `SchedulerRegistry`가 그 판의
+`CronJob` 타입을 받으므로, `cron`만 올리면 lockfile에 `cron`이 둘 생겨 API typecheck가 깨진다. 그래서 `renovate.json`이
+`cron` 갱신을 끄고(Renovate 보안 PR 포함), `cron` advisory는 Dependabot alert로 보고 owning parent인 `@nestjs/schedule` 갱신으로
+고친다([DS-R4](../../policies/dependency-security.md)). pnpm override로 `@nestjs/schedule`의 `cron`까지 강제하지 않는다.
+
 Image와 workflow update는 다음 group으로 나눈다.
 
 - `actions-minor-patch`: GitHub Actions minor/patch. 커밋 제목은 `ci(deps):`를 쓴다.
@@ -138,7 +143,7 @@ pair 하나다. `eslint-major` group이 `eslint`·`@eslint/js` major를 한 승�
 `pnpm-package-manager` group은 update type을 가리지 않고 pnpm의 모든 update를 한 승인 줄로 묶으므로 이 major 예외와
 다르다. 취약점을 고치는 version이 major뿐이면 security update PR은 Renovate `vulnerabilityAlerts`
 기본값(`dependencyDashboardApproval: false`)대로 승인 없이 열리고, major 규칙이 자동 merge를 막아 사람이 검토한다.
-현재 toolchain이 지원하지 않는 major(TypeScript 7, ESLint 10)도 config에서 끄지 않고 승인 줄로 남긴다. 호환 조건이
+현재 toolchain이 지원하지 않는 major(TypeScript 7 등)도 config에서 끄지 않고 승인 줄로 남긴다. 호환 조건이
 충족되면 Owner가 승인해 fresh migration으로 옮긴다.
 
 ## 자동 merge 경계
@@ -153,6 +158,24 @@ group 규칙에 `automerge: false`를 두면 그 group만 멈춘다. Policy test
 Patch·minor는 `minimumReleaseAge` 3일을 기다린다. Security update는 Renovate 기본값대로 release 대기·schedule·일반 PR 한도를 건너뛰고
 `vulnerabilityAlerts.prConcurrentLimit`이 동시 PR 수를 제한한다. `dev` → `main` 승격과 production 배포는 사람이 하고, 승격
 PR은 Owner가 확인한 head SHA로만 merge한다.
+
+Docker image digest update도 3일을 기다린다. Renovate는 lookup 단계에서 digest update를 그 tag의 Docker Hub
+`tag_last_pushed`로 재므로 tag를 다시 push하면 대기가 새로 시작된다. 기본값 `internalChecksFilter: strict`에서 나이가 덜 찬
+digest는 branch를 만들지 않고, 열린 branch도 그 digest로 갱신하거나 자동 merge하지 않는다. Branch 단계
+`renovate/stability-days` check는 digest update의 release timestamp를 보지 못해 기본값 `timestamp-required`에서 계속
+pending이다(renovatebot/renovate#45236). 그래서 Docker Hub image의 digest update만 `minimumReleaseAgeBehaviour:
+"timestamp-optional"`로 둔다. Timestamp가 있는 release는 이 값과 상관없이 나이로 판정한다. Release timestamp는 Docker Hub만
+주므로 규칙은 첫 경로 segment에 `.`·`:`가 있는 registry host의 image를 빼고, 다른 datasource와 update type은
+`timestamp-required`를 유지한다. Policy test는 규칙 범위와 remap을 단언하고, `internalChecksFilter`를 strict 밖으로 바꾸거나
+docker lookup을 다른 registry로 보내는(`registryUrls` 등) 판을 거부한다.
+
+남는 위험은 lookup이 그 tag의 release timestamp를 받지 못한 run이다. Docker Hub tags API가 실패해 timestamp 없는 registry
+tag 목록으로 넘어갔거나 pin한 tag가 version이 아니면(`latest` 등) Renovate는 digest update를 대기 없이 올리고, Dependency
+Dashboard에 lookup 경고("Some release(s) did not have a releaseTimestamp …")를 남긴다. 그래서 image는 지금처럼 version tag로
+pin한다. Digest branch마다 나는 branch 단계 경고("Some upgrade(s) did not have a releaseTimestamp …")만 `logLevelRemap`으로
+info로 낮춘다. Renovate는 `logLevelRemap`을 기본 branch(`main`) 설정에서 읽으므로 remap은 `dev` → `main` 승격 뒤에 효력을
+갖고, 그 전에는 branch 단계 경고도 Dashboard에 보인다. 규칙은 `dev` merge 뒤 바로 효력을 갖는다. Renovate가
+renovatebot/renovate#46645 같은 수정을 내면 규칙과 remap을 함께 지운다.
 
 Mend Portal은 Dependency Updates ON, Silent mode OFF, Automated PRs ON, Require config file ON, Create onboarding PRs OFF를
 운영값으로 사용한다. 저장소 Settings의 Allow auto-merge는 OFF로 둔다. Renovate는

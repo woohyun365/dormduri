@@ -61,7 +61,7 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 | `components/`          | 섹션이 쓰는 부품, 페이지 frame(`LandingFrame`), hook, 그림(`art/`)                                                            |
 | `model/`               | 문구(`landingCopy`), 고지 원본(`landingPolicyCopy`)과 배치, 개정 예고 줄 고르기(`landingRevisionNotices`), 예시 답. 순수 data |
 | `__stories__/`         | Storybook `Landing/Page` · `Sections` · `Components`                                                                          |
-| `__tests__/`           | 페이지 조합·고지 위치·행동 링크 검사                                                                                          |
+| `*.test.tsx`           | 그 source 옆 test. `LandingScreen.test.tsx`가 페이지 조합·고지 위치·행동 링크 검사                                            |
 
 ## 고지 규칙
 
@@ -74,7 +74,7 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
   전후 대조를 확인합니다. 그 밖의 글자를 바꿔야 하면 전문가 검토를 먼저 받습니다.
 - 나머지 셋은 뜻을 지키는 범위에서 다듬을 수 있습니다. 바꾸는 절차는 아래 "고지·사실 문구를 바꿀 때"입니다.
 - 보일 영역은 `LANDING_SURFACE_SECTION_IDS`의 element id(`hero`·`notices`·`season`·`landing-footer`)이고, 섹션이 같은 상수로 id를
-  답니다. `__tests__/LandingScreen.test.tsx`가 고지마다 그 영역에 문장이 있는지 확인합니다.
+  답니다. `LandingScreen.test.tsx`가 고지마다 그 영역에 문장이 있는지 확인합니다.
 - 390×844 첫 화면에는 "학교 공식 서비스가 아닙니다"와 "기숙사 배정·호실 선택을 보장하지 않습니다"가 보입니다.
 
 ## 콘텐츠 규칙
@@ -135,7 +135,7 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 - 글자 대비 4.5:1(큰 글자 3:1), 터치 타깃, `focus-visible:focus-ring`은 [Foundations](../../styles/tokens/README.md) token을 씁니다.
   임의 값(`-[…]`)과 raw 색은 lint error입니다.
 - 질문 상자는 섹션 id로 갑니다(단계 표시는 이동하지 않습니다). 이동 대상 섹션은 id를 `landingSectionIds` 하나에서 받고, 질문 상자는 그 섹션으로
-  focus도 옮깁니다(WCAG 2.4.3). `__tests__/LandingScreen.test.tsx`가 질문마다 대상 섹션이 있는지와 focus 이동을 확인합니다.
+  focus도 옮깁니다(WCAG 2.4.3). `LandingScreen.test.tsx`가 질문마다 대상 섹션이 있는지와 focus 이동을 확인합니다.
 
 ## SEO
 
@@ -149,16 +149,17 @@ test가 글자로 고정하는 문구는 정책 고지와 법이 정한 처리�
 e2e는 랜드마크·링크 목적지·고지 문장으로 찾습니다. 섹션 순서와 DOM 구조도 고정하지 않습니다. 고지와 그 명칭 밖 문구 하나를 바꿔도
 test가 깨지지 않아야 합니다.
 
-| 검사                                                                            | 위치                                                                                               |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| 조합·고지 위치·링크·예시 표식                                                   | `__tests__/LandingScreen.test.tsx`, `model/landingPolicyCopy.test.ts`                              |
-| 예시 답과 공유 schema                                                           | `model/comparePairs.test.ts`                                                                       |
-| 방문 통계 script: token 없음·있음(`spa:false`)·잘못된 형식                      | `__tests__/LandingVisitAnalytics.test.tsx`(형식), `src/config/env.schema.test.ts`(공개 build 입력) |
-| Storybook 렌더·axe                                                              | `pnpm --dir apps/web ci:storybook:build && pnpm --dir apps/web ci:storybook:visual`                |
-| route·화면 import 경계, 개정 예고 요청 때 읽기·짧은 timeout·못 읽을 때          | `apps/web/src/app/__tests__/public-landing-route.test.ts`                                          |
-| 개정 예고 줄 고르기·띠 문구, 띠 줄과 link, 띠 없음                              | `model/landingRevisionNotices.test.ts`, `__tests__/LandingScreen.test.tsx`                         |
-| 개정 예고 띠: 390×844 첫 화면, 320·1440px 가로 넘침, header 붙음, 처리방침 굵기 | `apps/web/e2e/storybook/landing.storybook.ts`                                                      |
-| 실제 `/`: 첫 화면 고지·주 행동 크기·focus·가로 넘침·목적지                      | `apps/web/e2e/landing.spec.ts`(`pnpm web:e2e`)                                                     |
-| 실제 `/`: footer 처리방침 링크의 명칭과 이용약관 링크보다 굵은 계산 굵기        | `apps/web/e2e/landing.spec.ts`                                                                     |
-| `html`·`body` 배경 설정과 되돌림                                                | `__tests__/LandingDocumentBackground.test.tsx`                                                     |
-| 실제 `/`: `viewport-fit=cover`·문서 배경, 법적 문서는 원래 값, 미리보기 이미지  | `apps/web/e2e/landing.spec.ts`, `src/app/__tests__/metadata.test.ts`                               |
+| 검사                                                                                             | 위치                                                                                                          |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| 조합·고지 위치·링크·예시 표식, 화면 문구에 내부 이름 없음                                        | `LandingScreen.test.tsx`, `model/landingPolicyCopy.test.ts`                                                   |
+| 예시 답과 공유 schema                                                                            | `model/comparePairs.test.ts`                                                                                  |
+| 방문 통계 script: token 없음·있음(`spa:false`)·잘못된 형식                                       | `components/LandingVisitAnalytics.test.tsx`(형식), `src/config/env.schema.test.ts`(공개 build 입력)           |
+| Storybook 렌더·axe                                                                               | `pnpm --dir apps/web ci:storybook:build && pnpm --dir apps/web ci:storybook:visual`                           |
+| route가 공개 entry만 렌더링, 개정 예고 요청 때 읽기·짧은 timeout·못 읽을 때                      | `apps/web/src/app/page.test.ts`                                                                               |
+| 이 계층 밖 `@/` import·동적 `import()` 없음(지운 skeleton·옛 기능 디렉터리 포함)                 | `apps/web/eslint.config.mjs` 화면 계층 제품 파일 블록, `apps/web/test/architecture/presentation-lint.spec.ts` |
+| 개정 예고 줄 고르기·띠 문구, 띠 줄과 link, 띠 없음                                               | `model/landingRevisionNotices.test.ts`, `LandingScreen.test.tsx`                                              |
+| 개정 예고 띠: 390×844 첫 화면, 320·1440px 가로 넘침, header 붙음, 처리방침 굵기                  | `apps/web/e2e/storybook/landing.storybook.ts`                                                                 |
+| 실제 `/`: 첫 화면 고지·주 행동 크기·focus·가로 넘침·목적지                                       | `apps/web/e2e/landing.spec.ts`(`pnpm web:e2e`)                                                                |
+| 실제 `/`: footer 처리방침 링크의 명칭과 이용약관 링크보다 굵은 계산 굵기                         | `apps/web/e2e/landing.spec.ts`                                                                                |
+| `html`·`body` 배경 설정과 되돌림                                                                 | `components/LandingDocumentBackground.test.tsx`                                                               |
+| 실제 `/`: `viewport-fit=cover`·문서 배경, 법적 문서는 원래 값, 미리보기 이미지, FAQ JSON-LD 없음 | `apps/web/e2e/landing.spec.ts`, `src/app/metadata.test.ts`                                                    |

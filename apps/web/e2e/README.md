@@ -1,6 +1,7 @@
 # Web Playwright E2E
 
-Web Playwright는 세 lane으로 분리한다.
+Web Playwright는 두 lane으로 분리한다. 사용자 API·DB나 백오피스와 함께 도는 흐름(로그인 사용자 `/main`, API 게시본 열람,
+Legal 게시 journey)은 최상위 [`e2e/`](../../../e2e/README.md) workspace다.
 
 ## Web-only smoke
 
@@ -18,48 +19,7 @@ pnpm web:e2e
   OS 임시 디렉터리에 쓰고, server는 `DORMDURI_LEGAL_LAST_SUCCESS_DIR`로 그 디렉터리를 읽는다. 판 주소는 파일이 없어
   '불러올 수 없음'이다. seed 문서는 Node 자식 과정(TypeScript type stripping)이 만든다: Playwright loader가 `@repo/shared`의
   ES module build를 CommonJS로 읽다가 실패하기 때문이다.
-  실제 이메일 인증 코드 발송, signup/reset happy path, cookie가 필요한 로그인 성공 journey는 full-stack lane 또는 별도 auth E2E에서 다룬다.
-
-## Full-stack `/main` smoke
-
-```bash
-pnpm web:e2e:fullstack
-# 또는
-pnpm --dir apps/web exec playwright test -c playwright.fullstack.config.ts
-```
-
-- `apps/web/playwright.fullstack.config.ts`를 사용한다.
-- local Postgres를 `docker-compose.dev.yml`로 띄우고, Prisma schema push/seed 후 API dev server와 Web dev server를 함께 실행한다.
-- `main-home.fullstack.spec.ts`는 실제 `/login` UI 입력 → session cookie → `/main` handoff smoke 1개를 유지한다.
-- `legal.fullstack.spec.ts`는 seed한 API의 법적 문서 게시본(출처 표지 `published`), 그 응답이 마지막 성공본 파일로 남는 것,
-  시행일 주소와 API에 없는 판 주소를 확인한다. Web dev server는 OS 임시 디렉터리를 마지막 성공본 디렉터리로 받는다.
-- `auth-session.fullstack.spec.ts`는 remember-off browser-session cookie, access 만료 후 renewal rotation, logout 후 unauthenticated 수렴을 실제 BFF/API/DB로 확인한다.
-- Home 상태 matrix는 테스트 전용 `AuthSession`을 DB에 직접 seed해 로그인 rate-limit과 분리하고, 실제 API/BFF/DB/Web render를 함께 확인한다.
-- seed mode 전환은 `apps/web/e2e/support/home-e2e-seed.ts`가 소유한다. spec 종료 시 `HOME_E2E_SEED_MODE=current-matching`으로 복원한다.
-- `/login` UI locator는 desktop help panel 문구와 label ambiguity가 생기지 않도록 `getByRole('textbox', { name: '이메일' })`처럼 role/name 기준으로 고정한다.
-- 기본 DB URL은 `postgresql://dormduri_dev:dormduri_dev_password@localhost:5432/dormduri?schema=public`이다.
-  다른 DB를 쓰려면 `HOME_E2E_DATABASE_URL`을 명시한다.
-- 기본 API/Web URL은 각각 `http://127.0.0.1:4000`, `http://127.0.0.1:3000`이다.
-  필요하면 `API_URL`, `PLAYWRIGHT_BASE_URL`로 override한다.
-- production Web runtime에 synthetic session cookie를 주입하는 isolated harness는
-  `HOME_E2E_WEB_RUNTIME_MODE=production`을 명시한다. Playwright/seed process의 `NODE_ENV`를
-  production server cookie 이름의 대리값으로 사용하지 않는다.
-
-### Seed accounts / mode matrix
-
-| 시나리오                                | email                               | password   |
-| --------------------------------------- | ----------------------------------- | ---------- |
-| Home dashboard 기준 사용자              | `home-e2e-viewer@kangwon.ac.kr`     | `1q2w3e4r` |
-| 과거 시즌 등록 이력만 있는 사용자       | `home-e2e-history@kangwon.ac.kr`    | `1q2w3e4r` |
-| 시즌 오픈 수동 검증 후보                | `home-e2e-open@kangwon.ac.kr`       | `1q2w3e4r` |
-| 시즌 마감 정리 수동 검증 후보           | `home-e2e-postmatch@kangwon.ac.kr`  | `1q2w3e4r` |
-| season profile complete + 기숙사 미선택 | `home-e2e-incomplete@kangwon.ac.kr` | `1q2w3e4r` |
-| 비운영 캠퍼스 fail-closed               | `test-samcheok-m@kangwon.ac.kr`     | `1q2w3e4r` |
-
-`home-e2e-viewer`는 현재 시즌 matching window, 다산관 배정, active match, 받은 pending request, unread chat count를 함께 검증하도록 seed된다.
-`HOME_E2E_SEED_MODE`는 `current-matching`, `future-preview`, `season-open`, `post-match`를 지원한다.
-Playwright matrix는 mode별로 seed를 reset하고, 직접 로그인 smoke를 제외한 케이스는 test-only session cookie를 사용한다.
-Playwright auth storage state는 `apps/web/playwright/.auth/`에 생성되며 git에 올리지 않는다.
+  실제 이메일 인증 코드 발송, signup/reset happy path, cookie가 필요한 로그인 성공 journey는 최상위 `e2e/` 또는 별도 auth E2E에서 다룬다.
 
 ## Storybook story 검사
 
@@ -79,7 +39,7 @@ pnpm --dir apps/web ci:storybook:visual
 ## Boundary
 
 - Web-only smoke는 PR 기본 Web gate 후보로 가볍게 유지한다.
-- Full-stack smoke는 API/DB/Docker 의존성이 있으므로 local/manual 또는 별도 scheduled/label CI 후보로 둔다.
-- Full-stack/dev server 실행 후 `apps/web/next-env.d.ts`가 `.next/dev/types`로 바뀔 수 있다. 이 generated drift는 commit하지 않고 원복한다.
-- Home UI state를 빠르게 시각 비교하는 용도는 Storybook/visual workshop에서 다루고, 실제 auth/API/DB 정합성은 full-stack smoke가 담당한다.
+- API/DB/Docker가 필요한 흐름은 최상위 `e2e/`다(CI는 Nx project `e2e`가 affected인 PR에서 Cross-app e2e job이 정적 검사와 browser 실행을 돌린다).
+- Web dev server를 띄운 뒤(최상위 `e2e/` 포함) `apps/web/next-env.d.ts`가 `.next/dev/types`로 바뀔 수 있다. 이 generated drift는 commit하지 않고 원복한다.
+- Home UI state를 빠르게 시각 비교하는 용도는 Storybook/visual workshop에서 다루고, 실제 auth/API/DB 정합성은 최상위 `e2e/`가 담당한다.
 - Password Reset의 controller→transaction recovery evidence는 API의 disposable-schema HTTP E2E가 소유하고, Web lane은 BFF grant cookie와 production flow reducer/component를 검증한다. 통합 release command는 `infra/runbooks/release/components/auth/password-reset-evidence.md`를 따른다.

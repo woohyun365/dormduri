@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-import { findMinimumVersionViolations } from '../dependencies/dependency-health-contract.mjs';
+import {
+  findMinimumVersionViolations,
+  lockResolutionVersions,
+} from '../dependencies/dependency-health-contract.mjs';
 import {
   buildDependencyAlertInventory,
   parseDependencyAlertClassification,
@@ -169,7 +172,10 @@ test('retained security overrides and resolved lock entries keep the known vulne
       workspace,
       lockfile,
       minimumWorkspaceOverrides: {
-        '@nestjs/platform-node>qs': '6.16.1',
+        // @prisma/config pins effect exactly; 3.22.1 carries the GHSA-7589-6fvf-x4pw fix.
+        '@prisma/config>effect': '3.22.1',
+        // 8.5.28 is the repository floor, not an advisory fix: the newest PostCSS advisory
+        // (GHSA-fxqj-rqcc-2cmp) is fixed in 8.5.23, the version Next pins.
         postcss: '8.5.28',
       },
       minimumLockResolutions: {
@@ -179,26 +185,58 @@ test('retained security overrides and resolved lock entries keep the known vulne
         '@humanfs/node': '0.16.8',
         '@vitest/mocker': '5.0.3',
         'baseline-browser-mapping': '2.11.18',
+        effect: '3.22.1',
         'engine.io': '6.6.10',
         'fast-uri': '3.1.9',
-        'js-yaml': '4.3.2',
+        // js-yaml has a conditional floor below: ESLint 10 dropped @eslint/eslintrc, its only parent.
         multer: '2.5.0',
         mysql2: '3.24.3',
         next: '16.4.1',
         piscina: '4.9.4',
+        // @nestjs/platform-node pins qs itself with no workspace override; 6.16.1 carries the
+        // GHSA-6pq8-jhm2-2vcw fix.
         qs: '6.16.1',
         sharp: '0.35.5',
         'source-map-js': '1.2.2',
-        undici: '8.12.2',
         ws: '8.21.3',
       },
     }),
     [],
   );
 
+  // undici keeps a floor per major line: jsdom resolves 8.x and nx pins 7.30.1 exactly. The advisories behind the 8.12.2
+  // floor (GHSA-4w7w-5xrc-9h26, GHSA-2m5v-pch6-74hx and the rest published 2026-10-23..27) list 7.30.1 as the 7.x fix,
+  // so a resolution below its line's floor or on another major line fails.
+  const undiciFloors = { 7: '7.30.1', 8: '8.12.2' };
+  const undiciVersions = lockResolutionVersions(lockfile, 'undici');
+  assert.ok(undiciVersions.length > 0, 'missing lock resolution: undici');
+  assert.deepEqual(
+    undiciVersions.flatMap((version) => {
+      const floor = undiciFloors[version.split('.')[0]];
+      return floor
+        ? findMinimumVersionViolations({
+            lockfile: `  undici@${version}:\n`,
+            minimumLockResolutions: { undici: floor },
+          })
+        : [`undici@${version} is on a major line without a floor`];
+    }),
+    [],
+  );
+
+  // ESLint 10 dropped @eslint/eslintrc, the only parent that resolved js-yaml, so the graph has no
+  // js-yaml line left. A parent that brings it back must still resolve the patched 4.3.2 or newer.
+  assert.deepEqual(
+    findMinimumVersionViolations({
+      lockfile,
+      minimumLockResolutions: { 'js-yaml': '4.3.2' },
+    }).filter((finding) => finding !== 'missing lock resolution: js-yaml'),
+    [],
+  );
+
   for (const removedSelector of [
     "'@babel/core':",
     "'@nestjs/platform-express>multer':",
+    "'@nestjs/platform-node>qs':",
     "'@prisma/config>deepmerge-ts':",
     "'brace-expansion@<2.0.0':",
     "'brace-expansion@>=5.0.0 <6.0.0':",
@@ -237,6 +275,7 @@ test('retained security overrides and resolved lock entries keep the known vulne
     'brace-expansion@5.0.10',
     'brace-expansion@5.0.11',
     'deepmerge@4.3.1',
+    'effect@3.20.0',
     'fast-uri@3.1.2',
     'fast-uri@3.1.6',
     'flatted@3.3.3',
@@ -277,11 +316,13 @@ test('residual no-fix and retained-override exceptions stay evidence-backed', ()
   for (const packageName of [
     '@humanfs/node',
     'baseline-browser-mapping',
+    'effect',
+    'glob',
     'js-yaml',
+    'minimatch',
     'mysql2',
     'next',
     'postcss',
-    'qs',
     'sharp',
     'ws',
   ]) {

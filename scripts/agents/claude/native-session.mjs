@@ -1803,7 +1803,7 @@ export function handleClaudeNativeSessionEvent(event, { root = process.cwd() } =
     return {
       hookSpecificOutput: {
         hookEventName: 'SessionStart',
-        additionalContext: `KNU native session_id=${event.session_id}. Start with claude --permission-mode auto. For repository knu_* delegation use /knu-delegate, /knu-review and /knu-settle, and read docs/development/agent-workflows/adapters/claude-code.md; the skills register a bounded task with pnpm claude:native prepare --spec <JSON file>, then call Agent with the returned agentInput (the hook injects the registered prompt). Registration is not permission approval. Existing OMC roles keep their own policy; do not substitute them for a required KNU role. Missing/error hook is not fail-closed; verify completion receipts and semantic QA.`,
+        additionalContext: `KNU native session_id=${event.session_id}. Start with claude --permission-mode auto. For repository knu_* delegation use /knu-delegate, /knu-review and /knu-settle, and read docs/development/agent-workflows/adapters/claude-code.md; the skills register a bounded task with pnpm claude:native prepare --spec <JSON file>, then call Agent with the full invocation it returns (subagent_type, model, description, prompt). Registration is not permission approval. Third-party plugins: see docs/development/agent-workflows/adapters/README.md#third-party-plugin-호환; do not substitute them for a required KNU role. Missing/error hook is not fail-closed; verify completion receipts and semantic QA.`,
       },
     };
   }
@@ -1819,7 +1819,7 @@ export function handleClaudeNativeSessionEvent(event, { root = process.cwd() } =
   const managed =
     event.tool_input?.subagent_type?.startsWith('knu_') ||
     event.tool_input?.prompt?.includes('KNU_NATIVE_TASK:');
-  if (!managed) return {}; // OMC/native unrelated roles retain their own contract.
+  if (!managed) return {}; // Unrelated roles retain their own contract.
   let currentTask;
   let terminalObserved = false;
   try {
@@ -2734,6 +2734,8 @@ const REVIEW_OPTIONS = {
   '--reviewers': 'reviewers',
   // Repeated: each a repository-relative requirement source file of a native subject.
   '--requirement-source': 'requirementSources',
+  // From round 4: the quality stop table file the registration judges (review-stop-analysis/v1).
+  '--stop-analysis': 'stopAnalysis',
 };
 // review-run takes the review options and these: where its result files go, the declared risk
 // trigger and plan grade, a plan subject's staging inputs and the checkout board line's session.
@@ -2774,8 +2776,8 @@ async function helperCommand(action, args) {
     check(
       key && args[i + 1] && (key === 'requirementSources' || !Object.hasOwn(options, key)),
       run
-        ? 'expected review-run --subject ID [--requirement-source PATH]... | --parent-subject FILE --runner-evidence FILE --basis REF --reviewer-model ID --round N --out DIR [--previous-result FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID] [--risk-trigger ITEM] [--plan-grade P2|P3 --plan-drafts DIR --plan-view DIR --plan-baseline DIR] [--board-session NAME] [--board-checkout main|product-clone]'
-        : 'expected review --subject ID [--requirement-source PATH]... | --parent-subject FILE [--runner-evidence FILE --basis REF --reviewer-model ID --round N [--previous-result FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID]]',
+        ? 'expected review-run --subject ID [--requirement-source PATH]... | --parent-subject FILE --runner-evidence FILE --basis REF --reviewer-model ID --round N --out DIR [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID] [--risk-trigger ITEM] [--plan-grade P2|P3 --plan-drafts DIR --plan-view DIR --plan-baseline DIR] [--board-session NAME] [--board-checkout main|product-clone]'
+        : 'expected review --subject ID [--requirement-source PATH]... | --parent-subject FILE [--runner-evidence FILE --basis REF --reviewer-model ID --round N [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID]]',
     );
     const value = args[i + 1];
     options[key] = ['parentSubject', 'runnerEvidence'].includes(key)
@@ -2784,7 +2786,7 @@ async function helperCommand(action, args) {
         ? /^[1-9]\d*$/u.test(value)
           ? Number(value)
           : value
-        : key === 'previousResult'
+        : key === 'previousResult' || key === 'stopAnalysis'
           ? resolve(value)
           : key === 'criteria'
             ? value.split(',')

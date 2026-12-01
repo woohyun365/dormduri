@@ -1,12 +1,16 @@
 packages:
   - apps/*
   - packages/*
+  - e2e
+  - infra/contract-tests
 
 allowBuilds:
   '@prisma/engines': true
   '@sentry/cli': true
   '@swc/core': true
   esbuild: true
+  # The Nx postinstall only checks the platform and updates an Nx Cloud client, which this workspace does not use.
+  nx: false
   prisma: true
   sharp: true
   unrs-resolver: true
@@ -14,52 +18,59 @@ allowBuilds:
 # Keep only active parent-boundary exceptions. Remove a selector as soon as its
 # owner resolves an equal-or-newer safe version and the closest regression passes.
 overrides:
-  # @nestjs/platform-node 12.3.2 pins qs 6.16.0 exactly, below the 6.16.1 fix for
-  # GHSA-6pq8-jhm2-2vcw. Its body parser calls only qs.parse, and the urlencoded and
-  # JSON body tests in apps/api guard the raised line. Remove this selector when a
-  # @nestjs/platform-node release depends on qs 6.16.1 or newer.
-  '@nestjs/platform-node>qs': 6.17.1
   # Vite (^0.27 || ^0.28) and Storybook (^0.18 ... ^0.28) still admit esbuild
-  # lines below 0.28.1 (GHSA-gv7w-rqvm-qjhr), so one root floor keeps every build
+  # lines below 0.28.1 (GHSA-g7r4-m6w7-qqqr), so one root floor keeps every build
   # parent on the patched line; the dependency-health contract checks it. Remove
   # it when every build parent's declared range starts at 0.28.1 or newer.
   esbuild: 0.28.2
-  # Next 16.3 and 16.4 pin PostCSS 8.5.23 exactly. One root line keeps that pin
-  # and the Tailwind, Vite, Storybook, and Sentry ranges on a single patched
-  # PostCSS instead of a Next-only duplicate. Remove it when every build parent
-  # resolves 8.5.28+ without it.
-  postcss: 8.5.33
+  # Next 16.3 and 16.4 pin PostCSS 8.5.23 exactly, which already carries the
+  # newest PostCSS advisory fix (GHSA-fxqj-rqcc-2cmp). One root line keeps that pin
+  # and the Tailwind, Vite, Storybook, and Sentry ranges on a single PostCSS
+  # instead of a Next-only duplicate; 8.5.28 is the repository floor, not an
+  # advisory fix. Remove it when every build parent resolves 8.5.28+ without it.
+  postcss: 8.5.34
+  # @prisma/config 7.10.1 (the Prisma CLI config loader, shipped in the API,
+  # backoffice API and migrate images) pins effect 3.20.0 exactly, below the
+  # GHSA-7589-6fvf-x4pw fix. Its config schema never calls Schema.TemplateLiteral,
+  # so this keeps the same major's first patched release; Prisma validate,
+  # migrate and generate --sql are the regression. Remove it when a stable
+  # @prisma/config declares effect 3.22.1 or newer.
+  '@prisma/config>effect': 3.22.5
 
 catalog:
-  '@types/node': 26.6.6
-  '@eslint/js': 9.39.5
+  '@types/node': 26.6.11
+  '@eslint/js': 10.0.1
   '@playwright/test': 1.65.1
   '@sentry/nextjs': 10.78.0
   '@tailwindcss/postcss': 4.3.5
-  '@storybook/addon-docs': 10.6.8
-  '@storybook/nextjs-vite': 10.6.8
-  '@typescript-eslint/eslint-plugin': 8.73.0
-  '@typescript-eslint/parser': 8.73.0
+  '@storybook/addon-docs': 10.6.9
+  '@storybook/nextjs-vite': 10.6.9
+  '@typescript-eslint/eslint-plugin': 8.74.0
+  '@typescript-eslint/parser': 8.74.0
   '@vitejs/plugin-react': 6.3.0
-  '@vitest/coverage-v8': 5.1.1
-  eslint: 9.39.5
+  '@vitest/coverage-v8': 5.1.2
+  eslint: 10.16.0
   eslint-config-next: 16.4.6
-  eslint-config-prettier: 10.1.8
+  eslint-config-prettier: 10.1.9
   next: 16.4.6
   prettier: 3.10.1
   react: 19.3.1
   react-dom: 19.3.1
-  storybook: 10.6.8
+  storybook: 10.6.9
   tailwindcss: 4.3.5
   typescript: 6.0.3
-  typescript-eslint: 8.73.0
-  vite: 8.3.8
-  vitest: 5.1.1
+  typescript-eslint: 8.74.0
+  vite: 8.4.0
+  vitest: 5.1.2
 
 # These exceptions are parent-scoped, dated compatibility contracts rather than
 # broad warning suppression. Their owner tests and removal triggers live in
 # scripts/dependencies/fixtures/dependency-health-contract.json.
 peerDependencyRules:
   allowedVersions:
-    '@swc/cli>chokidar': '4'
+    # eslint-config-next 16.4.6 brings these plugins and wraps the react and import
+    # rules for the ESLint 10 rule context; their peer ranges still stop at ESLint 9.
+    'eslint-plugin-import>eslint': '10'
+    'eslint-plugin-jsx-a11y>eslint': '10'
+    'eslint-plugin-react>eslint': '10'
     'tsconfck>typescript': '6'

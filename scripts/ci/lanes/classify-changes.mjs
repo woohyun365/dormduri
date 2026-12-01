@@ -3,11 +3,14 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { affectedLogLine, affectedProjects, lanesForProjects } from './affected-projects.mjs';
+
 const ALL_PRODUCT_LANES = {
   web: true,
   api: true,
   backoffice: true,
   shared: true,
+  e2e: true,
   storybook: true,
   infra: true,
   repoPolicy: true,
@@ -24,14 +27,35 @@ const ROOT_TOOLCHAIN_PATHS = new Set([
 
 // Paths that change every lane's inputs. Any other path that selects every lane is a classification gap
 // (scripts/ci/lanes/classify-changes.test.mjs checks the tracked tree against this list).
-const INTENDED_FAN_OUT_PREFIXES = ['packages/eslint-config/', 'packages/tsconfig/'];
-const INTENDED_FAN_OUT_PATHS = new Set([...ROOT_TOOLCHAIN_PATHS, '.github/workflows/ci.yml']);
+const INTENDED_FAN_OUT_PREFIXES = [
+  'packages/eslint-config/',
+  'packages/tsconfig/',
+  '.github/actions/',
+];
+const INTENDED_FAN_OUT_PATHS = new Set([
+  ...ROOT_TOOLCHAIN_PATHS,
+  'nx.json',
+  '.github/workflows/ci.yml',
+]);
 
 export function isIntendedFanOut(rawPath) {
   const path = normalizePath(rawPath);
   return (
     INTENDED_FAN_OUT_PATHS.has(path) ||
     INTENDED_FAN_OUT_PREFIXES.some((prefix) => path.startsWith(prefix))
+  );
+}
+
+// Intended fan-out paths whose product lanes the Nx project graph decides: the lockfile (nx.json
+// projectsAffectedByDependencyUpdates "auto" marks only the projects whose resolved dependencies changed) and the two
+// configuration packages, whose dependents Nx marks. They still select every other lane.
+const NX_PRODUCT_LANE_FAN_OUT = new Set(['pnpm-lock.yaml']);
+const NX_PRODUCT_LANE_FAN_OUT_PREFIXES = ['packages/eslint-config/', 'packages/tsconfig/'];
+
+function isNxProductLaneFanOut(path) {
+  return (
+    NX_PRODUCT_LANE_FAN_OUT.has(path) ||
+    NX_PRODUCT_LANE_FAN_OUT_PREFIXES.some((prefix) => path.startsWith(prefix))
   );
 }
 
@@ -65,6 +89,8 @@ const WEB_ENV_COMPOSE_FILES = new Set([
   'infra/deploy/user/compose.yml',
   'infra/rehearsal/compose.web.yml',
 ]);
+// The Web's test-only seed source, which reads the API legal seed files below.
+const WEB_TEST_SEED_SOURCE = 'apps/web/src/legal/test-support/legal-seed-source.mjs';
 // API legal seed files that Web tests, stories and the Playwright fixture read through the test-only seed source
 // (apps/web/src/legal/test-support/legal-seed-source.mjs). The Web keeps no copy of the
 // legal text, so a change to one of them alone also runs the web lane. classify-changes.test.mjs derives the list from
@@ -101,7 +127,9 @@ const LANE_SCRIPT_PATHS = new Map([
   ['scripts/artifacts/workspace-layout.knu.json', ['api']],
   ['scripts/ci/product/prepare-next-standalone.mjs', ['web']],
   ['scripts/ci/lanes/repo-policy-test-files.mjs', ['infra']],
-  ['scripts/ci/lanes/run-timed-command.mjs', ['web', 'api', 'backoffice', 'storybook']],
+  ['scripts/ci/lanes/run-timed-command.mjs', ['web', 'api', 'backoffice', 'e2e', 'storybook']],
+  ['scripts/ci/lanes/project-graph-boundary.mjs', ['e2e', 'infra']],
+  ['scripts/ci/lanes/affected-projects.mjs', ['e2e', 'infra']],
   ['scripts/infra/compose/profile.mjs', ['api']],
   ['scripts/observability/production/environment.mjs', ['api']],
   ['scripts/observability/sentry/check-build.mjs', ['web']],
@@ -125,8 +153,42 @@ export function isApiTestFile(path) {
 // test files and checks the list in both directions.
 export const API_TEST_REPOSITORY_INPUTS = {
   files: [
-    'docs/README.md',
     'docs/architecture/backend/runtime-composition-and-process-state.md',
+    'docs/architecture/platform/production-runtime-topology.md',
+    'docs/policies/README.md',
+    'docs/policies/matching-lifecycle.md',
+    'docs/policies/production-runtime-safety.md',
+    'docs/policies/season-lifecycle.md',
+    'docs/runbooks/observability/api-stress-release-runbook.md',
+    'infra/aws/secrets-manager-checklist.md',
+    'infra/rehearsal/compose.api.runtime.yml',
+    'infra/runbooks/release/components/api-secrets-manager/evidence.md',
+    'infra/runbooks/release/components/api-secrets-manager/readiness.md',
+    'infra/runbooks/release/components/lightsail-runtime/evidence.md',
+    'infra/runbooks/release/components/lightsail-runtime/readiness.md',
+    'infra/runbooks/release/production-release-evidence.md',
+  ],
+  prefixes: ['infra/deploy/', 'infra/observability/'],
+};
+
+function isApiTestRepositoryInput(path) {
+  return (
+    API_TEST_REPOSITORY_INPUTS.files.includes(path) ||
+    API_TEST_REPOSITORY_INPUTS.prefixes.some((prefix) => path.startsWith(prefix))
+  );
+}
+
+// Repository files outside the infra lane rules that the infra contract project (infra/contract-tests) reads, found the
+// same way as the API test inputs: a change to one also runs the infra lane, whose static gate runs those contracts.
+// classify-changes.test.mjs derives these reads from the path literals of the contract test files and checks the list
+// in both directions.
+export const INFRA_CONTRACT_REPOSITORY_INPUTS = {
+  files: [
+    'apps/api/package.json',
+    'apps/api/test/stress/docker/compose.stress.yml',
+    'apps/api/test/stress/evidence/renderers/report-template.md',
+    'apps/api/tsconfig.build.json',
+    'docs/README.md',
     'docs/architecture/decisions/security-privacy.md',
     'docs/architecture/frontend/web-observability.md',
     'docs/architecture/platform/observability-topology.md',
@@ -134,64 +196,27 @@ export const API_TEST_REPOSITORY_INPUTS = {
     'docs/deploy/README.md',
     'docs/deploy/production-environment.md',
     'docs/deploy/server-costs.md',
-    'docs/policies/README.md',
     'docs/policies/account-authentication.md',
     'docs/policies/data-retention.md',
     'docs/policies/legal-basis.md',
-    'docs/policies/matching-lifecycle.md',
     'docs/policies/operational-observability.md',
     'docs/policies/production-runtime-safety.md',
-    'docs/policies/season-lifecycle.md',
     'docs/runbooks/README.md',
     'docs/runbooks/legal-publication.md',
     'docs/runbooks/observability/api-stress-release-runbook.md',
     'docs/runbooks/season-operation.md',
-    'infra/README.md',
-    'infra/aws/README.md',
-    'infra/aws/rds-setup-checklist.md',
-    'infra/aws/secrets-manager-checklist.md',
-    'infra/aws/ses-setup-checklist.md',
-    'infra/rehearsal/compose.api.runtime.yml',
-    'infra/rehearsal/compose.observability.yml',
-    'infra/rehearsal/compose.web.yml',
-    'infra/runbooks/README.md',
-    'infra/runbooks/incidents/observability-alert-delivery.md',
-    'infra/runbooks/incidents/observability-collector.md',
-    'infra/runbooks/incidents/release-rollback.md',
-    'infra/runbooks/operations/database/backup-restore.md',
-    'infra/runbooks/operations/observability/browser-sentry.md',
-    'infra/runbooks/operations/observability/production-stack.md',
-    'infra/runbooks/operations/observability/slack-delivery.md',
-    'infra/runbooks/operations/observability/web-bff.md',
-    'infra/runbooks/rehearsal/api-observability.md',
-    'infra/runbooks/rehearsal/full-stack.md',
-    'infra/runbooks/release/api-stage-deploy.md',
-    'infra/runbooks/release/backoffice-stage-deploy.md',
-    'infra/runbooks/release/components/api-secrets-manager/evidence.md',
-    'infra/runbooks/release/components/api-secrets-manager/readiness.md',
-    'infra/runbooks/release/components/auth/password-reset-evidence.md',
-    'infra/runbooks/release/components/auth/registration-credential-evidence.md',
-    'infra/runbooks/release/components/backoffice/readiness.md',
-    'infra/runbooks/release/components/infrastructure-target/evidence.md',
-    'infra/runbooks/release/components/infrastructure-target/readiness.md',
-    'infra/runbooks/release/components/lightsail-runtime/evidence.md',
-    'infra/runbooks/release/components/lightsail-runtime/readiness.md',
-    'infra/runbooks/release/components/observability-collector/evidence.md',
-    'infra/runbooks/release/components/observability-collector/readiness.md',
-    'infra/runbooks/release/components/web-sentry/evidence.md',
-    'infra/runbooks/release/components/web-sentry/readiness.md',
-    'infra/runbooks/release/legal-stage-deploy.md',
-    'infra/runbooks/release/production-release-evidence.md',
-    'infra/runbooks/release/production-release-readiness.md',
-    'infra/runbooks/release/web-stage-deploy.md',
   ],
-  prefixes: ['.github/', 'infra/deploy/', 'infra/observability/'],
+  prefixes: [
+    '.github/',
+    'packages/database/prisma/migrations/',
+    'packages/database/prisma/role-grants/',
+  ],
 };
 
-function isApiTestRepositoryInput(path) {
+function isInfraContractRepositoryInput(path) {
   return (
-    API_TEST_REPOSITORY_INPUTS.files.includes(path) ||
-    API_TEST_REPOSITORY_INPUTS.prefixes.some((prefix) => path.startsWith(prefix))
+    INFRA_CONTRACT_REPOSITORY_INPUTS.files.includes(path) ||
+    INFRA_CONTRACT_REPOSITORY_INPUTS.prefixes.some((prefix) => path.startsWith(prefix))
   );
 }
 
@@ -222,6 +247,7 @@ export const AGENT_TEST_PRODUCT_INPUTS = {
     'apps/api/src/platform/runtime/bootstrap/prepare-runtime-environment.ts',
     'apps/api/src/seasons/operations/season-operations.repository.ts',
     'apps/api/src/users/users.controller.ts',
+    'apps/api/test/README.md',
     'apps/api/test/architecture/domain-context/domain-context-route-matrix.spec.ts',
     'apps/api/test/architecture/domains/notices-boundary.spec.ts',
     'apps/api/test/architecture/security/auth-access-route-matrix.spec.ts',
@@ -229,6 +255,16 @@ export const AGENT_TEST_PRODUCT_INPUTS = {
     'apps/api/test/integration/notifications/notifications.integration.spec.ts',
     'apps/api/test/operations/database/updated-at-ownership.spec.ts',
     'apps/api/test/stress/README.md',
+    'apps/backoffice-web/README.md',
+    'apps/backoffice-web/src/app/api/bff-route-table.test.ts',
+    'apps/backoffice-web/src/app/error.tsx',
+    'apps/backoffice-web/src/bff/mutation-route.ts',
+    'apps/backoffice-web/src/bff/request-guard.ts',
+    'apps/backoffice-web/src/bff/upstream.ts',
+    'apps/backoffice-web/src/client/bff-client.ts',
+    'apps/backoffice-web/src/proxy.ts',
+    'apps/backoffice-web/src/ui/README.md',
+    'apps/backoffice-web/test/architecture/presentation-lint.spec.ts',
     'apps/web/.storybook/preview.tsx',
     'apps/web/e2e/legal.spec.ts',
     'apps/web/playwright.config.ts',
@@ -236,7 +272,6 @@ export const AGENT_TEST_PRODUCT_INPUTS = {
     'apps/web/src/app/api/_bff/forward.ts',
     'apps/web/src/app/api/_bff/security.ts',
     'apps/web/src/app/api/auth/__tests__/login-route.test.ts',
-    'apps/web/src/app/api/legal/documents/[kind]/route.ts',
     'apps/web/src/app/api/legal/documents/active-bundle/route.ts',
     'apps/web/src/app/api/matches/requests/route.ts',
     'apps/web/src/app/globals.css',
@@ -269,14 +304,15 @@ export const AGENT_TEST_PRODUCT_INPUTS = {
     'apps/web/src/main/tabs/roommate-list/hooks/__tests__/useRoommateBookmarkList.test.tsx',
     'apps/web/src/main/tabs/roommate-list/hooks/useDesktopRoommateLayout.ts',
     'apps/web/src/screens/README.md',
+    'apps/web/src/screens/legal/LegalDocumentScreen.test.tsx',
     'apps/web/src/screens/legal/LegalDocumentScreen.tsx',
-    'apps/web/src/screens/legal/__tests__/LegalDocumentScreen.test.tsx',
     'apps/web/src/screens/legal/components/DocumentActions.tsx',
     'apps/web/src/screens/legal/model/legalDocumentModel.ts',
     'apps/web/src/screens/legal/model/legalScreenCopy.ts',
     'apps/web/src/screens/ui/controls/BackButton.tsx',
     'apps/web/src/styles/knu.css',
     'apps/web/src/styles/tokens/README.md',
+    'apps/web/test/architecture/presentation-lint.spec.ts',
     'packages/database/prisma/schema.prisma',
     'packages/shared/src/chat/request.ts',
     'packages/shared/src/legal/contract.ts',
@@ -311,7 +347,6 @@ export const REPO_POLICY_PREFIXES = [
   '.vscode/',
   '.artifacts/',
   '.plans/',
-  'omx_wiki/',
 ];
 export const REPO_POLICY_PATHS = new Set([
   'AGENTS.md',
@@ -323,7 +358,6 @@ export const REPO_POLICY_PATHS = new Set([
   'scripts/README.md',
   '.editorconfig',
   '.gitignore',
-  '.omx-config.json',
   '.prettierignore',
   '.prettierrc',
 ]);
@@ -338,6 +372,7 @@ function emptyClassification() {
     api: false,
     backoffice: false,
     shared: false,
+    e2e: false,
     storybook: false,
     infra: false,
     repoPolicy: false,
@@ -347,6 +382,15 @@ function emptyClassification() {
 
 function markAll(result) {
   Object.assign(result, ALL_PRODUCT_LANES);
+}
+
+// The lanes of the app, package and e2e projects, which the Nx project graph selects for project paths. The infra lane
+// is also a surface lane: its rules below stay, and the infra contract project adds to it.
+export const NX_PRODUCT_LANES = Object.freeze(['web', 'api', 'backoffice', 'shared', 'e2e']);
+
+function markAllButProductLanes(result) {
+  for (const lane of Object.keys(ALL_PRODUCT_LANES))
+    if (!NX_PRODUCT_LANES.includes(lane)) result[lane] = true;
 }
 
 export function classifyChanges(paths) {
@@ -362,41 +406,36 @@ export function classifyChanges(paths) {
     const path = normalizePath(rawPath);
     let matched = false;
 
+    // Project paths (apps, packages, e2e): the Nx project graph selects their product lanes (scripts/ci/lanes/
+    // affected-projects.mjs, project and dependents). The rules here add only the other lanes a project file feeds.
     if (path.startsWith('apps/web/')) {
-      result.web = true;
       result.storybook ||= isStorybookInput(path);
       result.infra ||= isUserHostIngressInput(path);
+      // classify-changes.test.mjs derives WEB_TEST_API_SEED_FILES from this seed source's imports.
+      result.repoPolicy ||= path === WEB_TEST_SEED_SOURCE;
       matched = true;
     }
 
     if (path.startsWith('apps/api/')) {
-      result.api = true;
       result.repoPolicy ||= isApiTestFile(path);
       result.web ||= WEB_TEST_API_SEED_FILES.includes(path);
       result.storybook ||= WEB_TEST_API_SEED_FILES.includes(path);
       matched = true;
     }
 
-    // The backoffice lane builds and tests both backoffice apps; the Web e2e runs against the API build.
     if (path.startsWith('apps/backoffice-api/') || path.startsWith('apps/backoffice-web/')) {
-      result.backoffice = true;
       matched = true;
     }
 
-    if (path.startsWith('packages/shared/')) {
-      result.shared = true;
-      result.web = true;
-      result.api = true;
-      result.backoffice = true;
+    // The cross-app e2e workspace (e2e/README.md) is the e2e project. classify-changes.test.mjs reads its tsconfig's
+    // mappings (every app path the workspace imports must be a dependency of the e2e project), so a change to it also
+    // runs that test.
+    if (path.startsWith('e2e/')) {
+      result.repoPolicy ||= path === 'e2e/tsconfig.json';
       matched = true;
     }
 
-    // The shared database package (Prisma schema, migrations, TypedSQL, grant SQL and the generated client) is built
-    // and tested by its two consumers: the API lane and the backoffice lane (whose integration tests apply the grant
-    // SQL and run the backoffice TypedSQL as its LOGIN users).
-    if (path.startsWith('packages/database/')) {
-      result.api = true;
-      result.backoffice = true;
+    if (path.startsWith('packages/shared/') || path.startsWith('packages/database/')) {
       matched = true;
     }
 
@@ -405,9 +444,17 @@ export function classifyChanges(paths) {
       result.api = true;
     }
 
-    if (isIntendedFanOut(path)) {
+    if (isNxProductLaneFanOut(path)) {
+      markAllButProductLanes(result);
+      matched = true;
+    } else if (isIntendedFanOut(path)) {
       markAll(result);
       matched = true;
+    }
+
+    // Repository files that the infra contract project (infra/contract-tests) reads outside the infra rules below.
+    if (isInfraContractRepositoryInput(path)) {
+      result.infra = true;
     }
 
     if (
@@ -481,6 +528,13 @@ export function classifyChanges(paths) {
       matched = true;
     }
 
+    // The cache-warm workflow runs only from dev pushes and saves the caches that lane jobs restore. Its workflow and cache
+    // contract tests run in the repo-policy lane.
+    if (path === '.github/workflows/cache-warm.yml') {
+      result.repoPolicy = true;
+      matched = true;
+    }
+
     // Web CD, API CD, Backoffice CD and the daily TLS check run only from main or a schedule. A change to them is checked
     // by the infra lane (user-host and backoffice-host scripts they call and their contract tests) and the repo-policy
     // lane (workflow trust tests).
@@ -513,6 +567,54 @@ export function classifyChanges(paths) {
   // select the repo-policy lane, so every repo-policy change also runs them.
   result.agentWorkflow ||= result.repoPolicy;
   return result;
+}
+
+// Adds the lanes of the projects Nx marked as affected to the path-rule lanes. Only the product lanes and the infra lane
+// come from projects; the policy, agent workflow and Storybook lanes stay as the path rules chose them.
+export function withProjectLanes(classification, projectLanes) {
+  const result = { ...classification };
+  for (const [lane, selected] of Object.entries(projectLanes)) result[lane] ||= selected;
+  return result;
+}
+
+// The CI lanes for the changed paths and a known Nx affected result. Null (a failed Nx run) and a project without a lane
+// keep every lane, as CI does.
+export function classifyWithProjects(changedPaths, projects) {
+  if (projects === null) return { ...ALL_PRODUCT_LANES };
+  try {
+    return withProjectLanes(classifyChanges(changedPaths), lanesForProjects(projects));
+  } catch {
+    return { ...ALL_PRODUCT_LANES };
+  }
+}
+
+// The lanes CI selects for a comparison: the path rules for the changed paths plus the lanes of the Nx affected
+// projects. A failed Nx run keeps every lane (fail-open), as a failed classification does. Head omitted compares the base
+// with the working tree, including uncommitted and untracked files (branch readiness).
+export function classifyComparison({
+  base,
+  head,
+  changedPaths,
+  cwd = process.cwd(),
+  affected = affectedProjects,
+}) {
+  const classification = classifyChanges(changedPaths);
+  try {
+    const projects = affected({ base, head, cwd });
+    return {
+      classification: withProjectLanes(classification, lanesForProjects(projects)),
+      affectedProjects: projects,
+      affectedFailed: false,
+      affectedError: null,
+    };
+  } catch (caught) {
+    return {
+      classification: { ...ALL_PRODUCT_LANES },
+      affectedProjects: null,
+      affectedFailed: true,
+      affectedError: caught instanceof Error ? caught.message : String(caught),
+    };
+  }
 }
 
 // Files that change how Prettier formats or which files it checks, matched at any depth: Prettier and EditorConfig
@@ -678,21 +780,38 @@ export function classifyGithubEvent({
   githubSha = process.env.GITHUB_SHA,
   githubOutput = process.env.GITHUB_OUTPUT,
   cwd = process.cwd(),
+  affected = affectedProjects,
 } = {}) {
   let comparison = null;
   let changedPaths = [];
   let classification = ALL_PRODUCT_LANES;
   let classificationFailed = false;
   let error = null;
+  let projects = null;
+  let affectedFailed = false;
+  let affectedError = null;
 
   try {
     const event = readGithubEvent(eventPath);
     comparison = resolveComparison({ eventName, event, githubSha, cwd });
     changedPaths = changedPathsForComparison(comparison, cwd);
-    classification = classifyChanges(changedPaths);
   } catch (caught) {
     classificationFailed = true;
     error = caught instanceof Error ? caught.message : String(caught);
+  }
+
+  if (!classificationFailed) {
+    const combined = classifyComparison({
+      base: comparison.base,
+      head: comparison.head,
+      changedPaths,
+      cwd,
+      affected,
+    });
+    classification = combined.classification;
+    projects = combined.affectedProjects;
+    affectedFailed = combined.affectedFailed;
+    affectedError = combined.affectedError;
   }
 
   // Only a change list measured against the PR base or the pushed range can narrow the formatting check; a failure
@@ -703,6 +822,8 @@ export function classifyGithubEvent({
   const outputs = {
     ...classification,
     classification_failed: classificationFailed,
+    affected_failed: affectedFailed,
+    affected_projects_json: JSON.stringify(projects ?? []),
     formatting_scope: formatting,
     formatting_paths_json: JSON.stringify(formatting === 'changed' ? changedPaths : []),
     ...summarizeChangedPaths(changedPaths),
@@ -718,6 +839,9 @@ export function classifyGithubEvent({
   return {
     classification,
     classificationFailed,
+    affectedProjects: projects,
+    affectedFailed,
+    affectedError,
     changedPaths,
     comparison,
     formattingScope: formatting,
@@ -730,5 +854,9 @@ const isDirectExecution =
 
 if (isDirectExecution) {
   const result = classifyGithubEvent();
+  // One line the Actions performance collector reads back (affected-projects.mjs parseAffectedLogLine).
+  process.stdout.write(
+    `${affectedLogLine(result.affectedFailed || result.classificationFailed ? null : result.affectedProjects)}\n`,
+  );
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 }

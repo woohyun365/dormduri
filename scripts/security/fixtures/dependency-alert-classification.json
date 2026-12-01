@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedAt": "2026-10-31",
+  "reviewedAt": "2026-11-30",
   "defaultBranch": "main",
   "packages": [
     {
@@ -65,6 +65,15 @@
       "action": "toolchain-remediation"
     },
     {
+      "name": "effect",
+      "owner": "prisma-toolchain",
+      "parent": "prisma > @prisma/config",
+      "classification": "shipped-not-called",
+      "action": "artifact-remediation",
+      "mitigation": "@prisma/config 7.10.1 pins effect 3.20.0 exactly, so a bounded root override (@prisma/config>effect) keeps the same major's first patched release 3.22.1 in the API, backoffice API and migrate images. The config loader decodes the repository's prisma.config.ts with Schema.Struct, String and optional only and never calls Schema.TemplateLiteral; Prisma validate, migrate deploy and status, and generate --sql pass on 3.22.1.",
+      "revisit": "Remove the override when a stable @prisma/config declares effect 3.22.1 or newer (the 7.11.0 dev line already does) and the same Prisma regressions pass."
+    },
+    {
       "name": "engine.io",
       "owner": "api-realtime",
       "parent": "socket.io",
@@ -93,6 +102,15 @@
       "action": "toolchain-remediation"
     },
     {
+      "name": "glob",
+      "owner": "web-build",
+      "parent": "@sentry/bundler-plugins via @sentry/nextjs 10, and the Storybook React docgen plugin",
+      "classification": "build-only",
+      "action": "documented-mitigation",
+      "mitigation": "glob 13.0.6 runs only in the Web build and the Storybook build; it is absent from the Web and backoffice Web standalone output and from the API deploy outputs. Both callers glob repository-authored patterns without an AbortSignal, so the abort-continuation path of GHSA-3g3m-2fjr-6pw4 is not reached. The fix is the glob 14 major, outside both parents' ranges (^13.0.6 and ^13.0.1).",
+      "revisit": "Recheck when the Web moves to @sentry/nextjs 11 (#758; @sentry/bundler-plugins 11 declares glob ^14.0.3), when Storybook adopts the docgen plugin 0.9 line (no glob), or when a caller passes a signal or untrusted patterns."
+    },
+    {
       "name": "hono",
       "owner": "prisma-toolchain",
       "parent": "prisma > @prisma/dev",
@@ -108,12 +126,12 @@
     },
     {
       "name": "js-yaml",
-      "owner": "lint-and-nest-cli",
-      "parent": "eslint/Nest CLI",
+      "owner": "lint-tooling",
+      "parent": "eslint 9 > @eslint/eslintrc",
       "classification": "cli-only",
       "action": "toolchain-remediation",
-      "mitigation": "ESLint and Nest CLI parents both accept JS-YAML 4.3.2 through their declared ranges, so the patched version resolves naturally without a root override.",
-      "revisit": "Recheck the graph when @eslint/eslintrc, cosmiconfig, ESLint, or Nest CLI changes its JS-YAML ownership."
+      "mitigation": "ESLint 10 no longer depends on @eslint/eslintrc, the only parent that resolved JS-YAML, so the dev graph has no JS-YAML line; the default branch keeps the patched 4.3.2 through ESLint 9 until the next promotion.",
+      "revisit": "Delete this entry once the default branch no longer resolves js-yaml, and recheck the graph if a lint or CLI parent adds JS-YAML again."
     },
     {
       "name": "lodash",
@@ -121,6 +139,15 @@
       "parent": "@nestjs/config and @nestjs/cli",
       "classification": "mixed",
       "action": "toolchain-remediation"
+    },
+    {
+      "name": "minimatch",
+      "owner": "api-build-and-web-build",
+      "parent": "@swc/cli via Nest CLI, and glob 13 via the Sentry bundler and Storybook docgen plugins",
+      "classification": "build-only",
+      "action": "documented-mitigation",
+      "mitigation": "minimatch 9.0.9 (@swc/cli ^9.0.3) and 10.2.6 (glob 13 ^10.2.2) run only in the API build and the Web and Storybook builds and are absent from every production artifact. GHSA-g3hv-75wg-m249 amplifies an attacker-supplied pattern when optimizationLevel is 2 or more: @swc/cli keeps minimatch's default level 1, and glob 13 passes level 2 but only for repository-authored build patterns. The fix (11.0.1) is a major outside both parents' ranges. ESLint 10 already resolves 11.0.9, and 3.1.5 is outside the advisory range.",
+      "revisit": "Recheck when @swc/cli declares minimatch 11, when the glob parents move to glob 14 (Sentry 11 in #758, Storybook docgen 0.9), or when a build input accepts untrusted glob patterns."
     },
     {
       "name": "multer",
@@ -176,8 +203,8 @@
       "parent": "Tailwind/Next/Vite",
       "classification": "build-only",
       "action": "toolchain-remediation",
-      "mitigation": "The root override keeps PostCSS at or above the patched 8.5.28 (Renovate raises its value) while Next still pins 8.5.23 exactly.",
-      "revisit": "Remove the override when Next, Tailwind, Sentry, Storybook, and Vite all resolve PostCSS 8.5.28 or newer without it and their closest build regressions pass."
+      "mitigation": "Next still pins PostCSS 8.5.23 exactly, which already carries the newest PostCSS advisory fix (GHSA-fxqj-rqcc-2cmp, <= 8.5.22). The root override keeps every build parent on one PostCSS line at or above the repository floor 8.5.28 (Renovate raises its value); the floor is not an advisory fix.",
+      "revisit": "Remove the override when Next, Tailwind, Sentry, Storybook, and Vite all resolve PostCSS 8.5.28 (the repository floor) or newer without it and their closest build regressions pass."
     },
     {
       "name": "proxy-addr",
@@ -193,8 +220,8 @@
       "parent": "@nestjs/platform-node",
       "classification": "shipped-reachable",
       "action": "runtime-remediation",
-      "mitigation": "@nestjs/platform-node 12.3.2 pins qs 6.16.0, so the scoped workspace override '@nestjs/platform-node>qs' resolves the patched 6.16.1 line. The adapter's urlencoded body parser calls only qs.parse; query strings use fast-querystring.",
-      "revisit": "Remove the override when a @nestjs/platform-node release depends on qs 6.16.1 or newer, and recheck form parsing whenever the HTTP adapter or parser configuration changes."
+      "mitigation": "@nestjs/platform-node 12.6.3 pins patched qs 6.17.1, so the patched version resolves without a repository selector. The adapter's urlencoded body parser calls only qs.parse; query strings use fast-querystring.",
+      "revisit": "Recheck when @nestjs/platform-node changes its qs pin, and recheck form parsing whenever the HTTP adapter or parser configuration changes."
     },
     {
       "name": "sharp",
@@ -229,7 +256,7 @@
     {
       "name": "undici",
       "owner": "test-tooling",
-      "parent": "jsdom via vitest",
+      "parent": "jsdom via vitest; nx (CI project graph, pins 7.x)",
       "classification": "test-only",
       "action": "toolchain-remediation"
     },

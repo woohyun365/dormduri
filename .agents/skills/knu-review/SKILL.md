@@ -45,7 +45,10 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
    lane acceptance, 2단계 기록의 기준 문서, 읽기 범위를 담고, 2회차부터는 직전 회차의 finding과 처분, 그 뒤의 수정 diff, 수정이
    닿은 절·함수를 delta로 줍니다. 계획 리뷰의 등급별 리뷰 여부·입력은 [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)이,
    2회차부터 delta만 읽는 범위와 전 범위로 돌아가는 조건은 [리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)가
-   정합니다. 2단계 리뷰어 입력의
+   정합니다. 4회차부터 `review-run`과 `review`에 `--stop-analysis <표 파일>`(그 dispatch token의 처분 기록으로
+   `node scripts/agents/common/review-stop-analysis.mjs build`가 만든 `review-stop-analysis/v1`)을 줍니다. 없으면
+   `stop-analysis-required`이고, 표가 quality stop이면 세 칸이 있어야 하며 `codex:register`도 같은 판정을 다시 합니다
+   ([회차와 후속 질문](../../../docs/development/agent-workflows/adapters/codex-same-host-review.md#회차와-후속-질문)). 2단계 리뷰어 입력의
    `inputs[].path`를 읽기 범위에 넣고 입력 줄에는 경로와 포함 이유만 적습니다(원본 초안과 binding 문서는 넣지 않음. 입력이 없으면
    "없음", 초안이 없으면 "등급 기록 없음: feature로 봄", 초안 절 추출이 있으면 그 `변경 등급`·`등급 근거`·`정책 영향 없음`·`인용 규칙`은
    근거가 아니라 diff와 대조할 주장).

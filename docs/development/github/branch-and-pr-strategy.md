@@ -218,24 +218,23 @@ pnpm git:branch-readiness -- \
    count는 context이며 그 자체로 pass/fail gate가 아닙니다.
 3. 현재 branch의 merge-base, `origin/dev...HEAD` changed path, dirty working tree와 `doNotTouch` 제외가 의도와 맞는지
    확인합니다. Raw evidence를 직접 대조할 때는 `git diff --name-only origin/dev...HEAD`를 사용합니다.
-4. Branch readiness command가 CI가 import하는 동일한 `classifyChanges()`로 출력한 예상 lane을 확인합니다. 필요한 경우
-   다음 raw classifier 확인으로 evidence를 교차 검증할 수 있습니다.
+4. Branch readiness command가 CI가 import하는 동일한 `classifyComparison()`(분류기 경로 규칙과 Nx affected project lane)으로
+   출력한 예상 lane을 확인합니다. 필요한 경우 다음 raw classifier 확인으로 evidence를 교차 검증할 수 있습니다.
+   Nx affected는 설치된 workspace에서 돌고, 실패하면 CI처럼 전체 lane을 냅니다.
 
 ```bash
 node --input-type=module <<'NODE'
 import { execFileSync } from 'node:child_process';
-import { classifyChanges } from './scripts/ci/lanes/classify-changes.mjs';
+import { classifyComparison } from './scripts/ci/lanes/classify-changes.mjs';
 
-const paths = execFileSync(
-  'git',
-  ['diff', '--name-only', '--diff-filter=ACDMRTUXB', 'origin/dev...HEAD'],
-  { encoding: 'utf8' },
-)
-  .trim()
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const base = git('merge-base', 'origin/dev', 'HEAD');
+const head = git('rev-parse', 'HEAD');
+const paths = git('diff', '--name-only', '--diff-filter=ACDMRTUXB', base, head)
   .split(/\n/u)
   .filter(Boolean);
 
-console.log(JSON.stringify({ paths, classification: classifyChanges(paths) }, null, 2));
+console.log(JSON.stringify({ paths, ...classifyComparison({ base, head, changedPaths: paths }) }, null, 2));
 NODE
 ```
 

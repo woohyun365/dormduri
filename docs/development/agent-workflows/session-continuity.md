@@ -16,7 +16,7 @@ node scripts/agents/common/workflow-entry.mjs --host codex --mode resume --reque
 Host는 Lead가 실제 session을 확인해 명시합니다. 다른 host 이름을 쓰거나 경로를 전달해 권한·모델을 가장하지 않습니다.
 Common CLI는 문서 readset·기존 ContextPack과 선택된 계획 metadata만 반환합니다. Fresh는 계획·memory를 탐색하지 않습니다.
 Git 기준점은 `git branch --show-current`, `git rev-parse HEAD`, `git status --short`로 직접 확인합니다.
-`pnpm codex:preflight`는 **Codex/OMX 전용 snapshot CLI**이며 공통 CLI의 alias가 아닙니다.
+`pnpm codex:preflight`는 **Codex 전용 snapshot CLI**이며 공통 CLI의 alias가 아닙니다.
 
 ## Fresh task
 
@@ -24,7 +24,7 @@ Git 기준점은 `git branch --show-current`, `git rev-parse HEAD`, `git status 
 2. branch, `HEAD`, `git status --short`를 확인합니다.
 3. 요청과 직접 관련된 production code, contract, test, tracked docs만 읽습니다.
 4. 사용자가 plan을 명시했거나 작업 복잡도가 요구할 때만 active plan을 읽습니다.
-5. notepad, context snapshot, wiki, project memory, finished plan을 기본 입력으로 읽지 않습니다.
+5. host runtime memory, wiki, project memory, finished plan을 기본 입력으로 읽지 않습니다.
 
 ## Resume task
 
@@ -34,7 +34,7 @@ Git 기준점은 `git branch --show-current`, `git rev-parse HEAD`, `git status 
 - current request가 같은 task를 계속하는 내용이고, 그 task의 명시적으로 확인한 active workflow가 존재함
 - current request가 interruption 또는 compaction 이후 같은 task의 계속을 요구하고, bounded checkpoint가 존재함
 
-notepad priority, context snapshot 또는 active runtime이 존재한다는 사실만으로 fresh request를 resume으로 바꾸지 않습니다.
+host runtime memory 또는 active runtime이 존재한다는 사실만으로 fresh request를 resume으로 바꾸지 않습니다.
 항상 current request가 같은 task의 연속성을 나타내는지 먼저 확인합니다.
 
 Resume 순서:
@@ -84,15 +84,15 @@ current schema·pending 작업·정확한 scope를 다시 확인합니다.
 
 ## Diagnostic contract
 
-공통 진단은 요청·source identity·계획 상태·불완전한 evidence를 구별합니다. Codex의 실제 preflight JSON과 OMX priority/context 필드는 [Codex diagnostic contract](./adapters/codex-diagnostics.md#diagnostic-contract)가 소유합니다.
+공통 진단은 요청·source identity·계획 상태·불완전한 evidence를 구별합니다. Codex의 실제 preflight JSON 필드는 [Codex diagnostic contract](./adapters/codex-diagnostics.md#diagnostic-contract)가 소유합니다.
 
 ### Identity and freshness
 
-공통 plan reader의 identity와 source 재확인에 host session metadata를 혼합하지 않습니다. Codex의 `taskMatch`/`freshness` 의미는 [host identity](./adapters/codex-diagnostics.md#identity-and-freshness)를 따릅니다.
+공통 plan reader의 identity와 source 재확인에 host session metadata를 혼합하지 않습니다. Codex 계획 재개 진단의 identity는 [host identity](./adapters/codex-diagnostics.md#identity)를 따릅니다.
 
 ### Bounded reads and failure handling
 
-공통 reader의 bounded-path/중복/상태 검사는 아래 lifecycle 계약을 따릅니다. Codex context의 경로·read budget·fallback은 [host bounded reads](./adapters/codex-diagnostics.md#bounded-reads-and-failure-handling)에서 확인합니다.
+공통 reader의 bounded-path/중복/상태 검사는 아래 lifecycle 계약을 따릅니다. Codex 계획 읽기의 경로 검사와 실패 처리는 [host bounded reads](./adapters/codex-diagnostics.md#bounded-reads-and-failure-handling)에서 확인합니다.
 
 ## Portable handoff
 
@@ -253,8 +253,9 @@ staging을 시작합니다.
    파일 묶음의 `--root .` 실행을 기준으로 같은 방식으로 판정합니다. 이때 `.plans` 밖 대상은 위반으로 판정되고, `.plans` 안
    대상은 여전히 목록으로 나오므로 같은 방식으로 확인합니다. 근거 문서가 있으면 `citation-check.mjs`도 실행합니다. 바뀐 plan
    파일(staged 파일, P0면 고친 판)에는 `node scripts/agents/common/plan-shape-check.mjs <plan md...>`를 실행해 경고 목록
-   (header·Status 줄 길이, Status 하위 bullet, 표 행의 날짜 뒤 변경 표시)을 runner 기록에 남깁니다. 경고는 exit 0이고, 의도한
-   예외는 항목마다 이유를 적습니다.
+   (header·Status 줄 길이, Status 하위 bullet, 표 행의 날짜 뒤 변경 표시, contract 절 목록 항목의 생략·재사용 낱말에 관측
+   닫힘·수락 전 확인이 없음(`skip-rule-check-missing`))을 runner 기록에 남깁니다. 경고는 exit 0이고, 의도한 예외는 항목마다
+   이유를 적습니다.
 4. **리뷰**: P2·P3만 [독립 리뷰](./qa.md#리뷰-회차)를 받습니다. P3는 staged 파일과 manifest의 원본을 파일 단위 read path로
    줍니다. P2의 1회차는 단일 reviewer에게 바뀐 절(Parent가 만든 `<plan>.scope.diff`: 원본과 staged 파일의 바뀐 절과 그 앞뒤)과
    그 절이 인용한 결정 행만 주고 계획 파일 전체는 read path에 넣지 않습니다. 2회차부터는 리뷰 회차의 범위를 따릅니다.
@@ -320,7 +321,7 @@ staging을 시작합니다.
 
 ## Closeout
 
-작업 종료 시 plan과 notepad를 진행 결과처럼 보고하지 않습니다. 실제 파일 변경, 검증 결과와 blocker를 보고하고 active
+작업 종료 시 plan과 host runtime memory를 진행 결과처럼 보고하지 않습니다. 실제 파일 변경, 검증 결과와 blocker를 보고하고 active
 runtime이 있다면 지원 API와 정확한 소유권으로 정리합니다. 미지원 종료는 완료로 가장하지 않습니다. local state가 tracked source of truth를 대신하지 않게 정리합니다.
 
 Host별 자동 기록·보존 설정은 해당 [adapter](./adapters/README.md)가 소유합니다.

@@ -11,7 +11,7 @@ Reviewer에게 기대 결론을 전달하거나 PASS로 유도하지 않습니�
 말 것", "최대 low", "계획이 그렇게 정함" 등)를 쓰지 않고, 범위는 paths·기준 선택으로만 줄입니다.
 
 리뷰 근거는 이 절차로 등록한 reviewer task의 관측뿐입니다. Host 자체 리뷰(built-in `/code-review`, Ultracode·Workflow 리뷰, fork
-자식, Codex Ultra 자식)의 결과는 OMC code-reviewer와 같은 보조 의견으로 표시하고 PASS·완료 근거나 finding 처분 근거로 쓰지
+자식, Codex Ultra 자식)의 결과는 third-party 리뷰 도구와 같은 보조 의견으로 표시하고 PASS·완료 근거나 finding 처분 근거로 쓰지
 않습니다. 보조 의견이 결함을 가리키면 Parent가 재현해 다음 회차 입력으로 씁니다.
 
 ## Native subject 경로 (위임한 task의 QA)
@@ -196,7 +196,10 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
 - 회차 입력: `--round <N>`은 항상 줍니다. 2회차부터 `--previous-result <absolute-adjudication-path>`(직전 회차의
   `review-adjudication/v1` 처분 기록을 계획 증거 위치에 저장한 파일. 단일 reviewer 회차도 처분 기록이 그 result 파일을 가리킴)를
   더합니다. Prompt는 그 처분과 이유(미판정 줄 처분 포함)를 Parent 주장으로 적습니다. 회차와 처분 규칙은
-  [QA 리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)입니다.
+  [QA 리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)입니다. 처분 기록의 round가 N-1이 아니면
+  `previous-result-round-mismatch`입니다. 4회차부터 `--stop-analysis <absolute-table-path>`를 줄 수 있습니다. Helper는 직전 처분
+  기록에서 앞 회차를 따라가 직전 세 회차가 모두 non-PASS면 세 칸을 채운 표 파일이 있어야 등록하고(`stop-analysis-required`),
+  따라가지 못하면 표 파일을 판정 입력으로 받습니다([quality stop gate](../../../docs/development/agent-workflows/adapters/claude-same-host-review.md#same-host-independent-review)).
 - CLI 출력: helper 명령(pnpm `-s`) 출력의 첫 줄은 pnpm이 내는 `$ node …` 줄이고 JSON은 그 다음 줄부터입니다(또는
   `scripts/agents/claude/native-session.mjs`를 node로 직접 실행).
 - 2회차 범위: Parent subject의 2회차부터는 `review-run`이 직전 회차 뒤 바뀐 파일로 범위를 정해 `deltaScope`에 남깁니다. 바뀐
@@ -250,4 +253,6 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
 - Read path는 가능하면 파일로 줍니다. 디렉터리를 주면 그 아래 ignored 파일 전체가 복사되고 결속됩니다. 정산 뒤 쓸 result·처분
   기록·재현 로그는 리뷰 read path 밖(예: 리뷰 대상과 다른 `review/` 디렉터리)에 둡니다.
 - 같은 subject(같은 변경; 새 builder task로 고쳐도 같음)의 연속 non-PASS 회차가 3회에 이르면 quality stop입니다. 회차는
-  reviewer 실행 수가 아니라 리뷰한 snapshot 수입니다. Owner에게 다음 행동을 묻습니다.
+  reviewer 실행 수가 아니라 리뷰한 snapshot 수입니다. Owner에게 다음 행동을 묻습니다. 묻기 전에 그 subject의 처분 기록으로
+  `node scripts/agents/common/review-stop-analysis.mjs build --record <처분 기록> --out <표 파일>`(기록은 회차 순으로 반복)을 만들고
+  세 칸을 채웁니다(`/knu-settle` 회차 처분 기록). 다음 회차는 그 표 파일을 `--stop-analysis`로 줍니다.

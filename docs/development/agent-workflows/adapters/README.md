@@ -23,14 +23,14 @@ adapter는 **명시적으로 선택한 현재 host의 실행 세부**만 연결�
 | `common/plan-store.mjs`       | 공통 authoring root의 bounded metadata·discovery·resume 후보                             | 공통 CLI와 tests; host memory/state를 읽거나 쓰지 않음                                |
 | `common/adapter-contract.mjs` | descriptor/capability, bounded lanes·receipt/fan-in, 독립 QA 입력 적합성                 | static conformance tests와 명시적 API 소비자; scheduler·provider launcher 아님        |
 | `common/index.mjs`            | 위 공통 API의 공개 facade                                                                | export만으로 host admission/invocation을 입증하지 않음                                |
-| `codex/`                      | profiles·routing·child/orchestration·hook 기록 판정·session parser/preflight             | 기존 Codex tests/CLI 유지, 모델·effort·상한은 공통 기본값이 아님                      |
+| `codex/`                      | profiles·routing·child/orchestration·hook 기록 판정·session preflight                    | 기존 Codex tests/CLI 유지, 모델·effort·상한은 공통 기본값이 아님                      |
 | `claude/`                     | Git/계획 preflight·direct workflow·finite model policy·native session coordination       | 공통 계약과 project hook이 manifest/Agent input/receipt를 연결; 인증·전역 지원 아님   |
 | `bridge/`                     | static one-shot packet와 고정 fake process                                               | 실제 provider launcher가 아님; live 기본 비활성 유지                                  |
 
 `codex/workflow-entry.mjs`는 공통 route·lane/result/QA contract와 기존 Codex policy의 실제 composition입니다. `codex:workflow`가 이를 소비하며 native/provider 실행은 하지 않습니다.
 
-`codex/session-contract`와 `codex/session-preflight`는 Codex/OMX 소유입니다. `pnpm codex:preflight`는 해당 owner를 직접
-호출하며 Claude용 명령이 아닙니다. 기존 caller의 기본 authoring 탐색은 공통 `.plans` reader를 소비하며 legacy `.omx/plans`는 명시적 읽기만 유지합니다. native/plugin 출력 설정이나 실제 local 파일 이동까지 완료됐다는 뜻은 아닙니다.
+`codex/session-preflight`는 Codex 소유입니다. `pnpm codex:preflight`는 해당 owner를 직접
+호출하며 Claude용 명령이 아닙니다.
 공통 계획 생성·legacy 원본 보존·실제 이동 gate는 [Session continuity](../session-continuity.md#active-plan-lifecycle)를 따릅니다.
 
 [Codex child policy](./codex-delegation.md)와 [Codex recovery](../request-intake/orchestration-recovery.md)는 해당 host만
@@ -69,8 +69,8 @@ Claude adapter의 세부 reference(workflow entry·native registry·same-host re
 
 Claude의 `claude:preflight`·`claude:workflow`는 [Claude adapter](./claude-code.md#loading-and-scope)의 실제
 Git/계획·direct-task 경로입니다. `claude --permission-mode auto`는 기존 Home·project 설정을 로드하는 표준 interactive
-entry이며 bypass mode가 아닙니다. OMC가 Claude 설정에서 설치·활성화되어 있으면 Claude가 자동으로 plugin을 로드하므로
-별도 `omc` CLI prefix는 필요하지 않습니다. 모든 설치에 OMC가 있다는 뜻은 아닙니다. Codex/OMX의 승인 classifier와
+entry이며 bypass mode가 아닙니다. Claude 설정에서 켠 third-party plugin은 [Third-party plugin 호환](#third-party-plugin-호환)을
+따릅니다. Codex의 승인 classifier와
 의도는 유사하지만 sandbox·보안 동작이 동일하다는 뜻은 아닙니다. Parent model·fallback과 native Agent 지원은 실제
 UI/tool 결과로 확인합니다.
 

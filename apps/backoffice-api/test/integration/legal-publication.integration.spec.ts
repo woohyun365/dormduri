@@ -512,6 +512,12 @@ describe('backoffice legal publication (OA-R9)', () => {
       contentDigest: version.contentDigest,
     });
     expect((await detailOf(withdrawRequest)).check).toEqual({ ok: true });
+    // One pending withdrawal per version: a second request through the API is refused.
+    await test.http
+      .post(`/legal/versions/${version.id}/withdraw-requests`)
+      .set(bearer(owner.token))
+      .send({})
+      .expect(409);
     // A second request written before the first decision (a race the conditional UPDATE settles).
     const raceId = randomUUID();
     await sandbox.admin.query(
@@ -737,6 +743,38 @@ describe('backoffice legal publication (OA-R9)', () => {
       .expect(409);
     expect(await draftStatus(discarded.id)).toBe('DISCARDED');
     await discard(newer).expect(200);
+  });
+
+  it('lists every status of a kind without a filter, a closed status alone, and keeps a draft kind', async () => {
+    const kind = 'PERSONAL_DATA_COLLECTION_USE_CONSENT';
+    const initialAt = (days: number) => ({
+      noticeClass: 'INITIAL',
+      proposedEffectiveDate: addDays(today, days),
+    });
+    const editing = await createDraft(kind, initialAt(-60));
+    const waiting = await createDraft(kind, initialAt(-61));
+    const request = await requestPublish(waiting);
+    const closed = await createDraft(kind, initialAt(-62));
+    await discard(closed).expect(200);
+    const listed = async (status: string) =>
+      (await listDrafts(`kind=${kind}&limit=100${status}`)).drafts.map((draft) => draft.id);
+
+    // The drafts screen opens without a status filter: every status of the kind is listed.
+    expect(await listed('')).toEqual(expect.arrayContaining([editing.id, waiting.id, closed.id]));
+    const discarded = await listed('&status=DISCARDED');
+    expect(discarded).toContain(closed.id);
+    expect(discarded).not.toContain(editing.id);
+    expect(discarded).not.toContain(waiting.id);
+
+    // A draft keeps the document kind it was made for.
+    const otherKind = await saveDraft(editing, 'AGE_14_OR_ABOVE_NOTICE', initialAt(-63));
+    expect(otherKind.status).toBe(400);
+    expect(otherKind.body.error.code).toBe('invalid_request');
+
+    // The requester cancels a waiting request once; a closed request is no longer theirs to cancel.
+    await cancel(request).expect(200);
+    await cancel(request).expect(404);
+    expect(await draftStatus(waiting.id)).toBe('EDITING');
   });
 
   it('returns the draft to editing when its request is rejected, cancelled or expired', async () => {

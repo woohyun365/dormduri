@@ -277,6 +277,276 @@ test('lets Renovate itself squash-merge non-major updates only when green and up
   assert.doesNotThrow(() => validateHostedRenovateConfig(stoppedGroup));
 });
 
+// Renovate's string pattern rules (lib/util/string-match.ts): an entry written as /…/ or !/…/ is a regex, a leading !
+// negates it, and a name matches a list with only negated entries when every negation holds. Only regex entries are
+// evaluated here.
+function renovatePatternMatches(input, pattern) {
+  assert.match(pattern, /^!?\/.*\/i?$/u, `${pattern} must be a Renovate regex pattern`);
+  const body = pattern.replace(/^!?\//u, '').replace(/\/i?$/u, '');
+  const matched = new RegExp(body, pattern.endsWith('i') ? 'iu' : 'u').test(input);
+  return pattern.startsWith('!') ? !matched : matched;
+}
+
+function renovatePatternListMatches(input, patterns) {
+  const positive = patterns.filter((pattern) => !pattern.startsWith('!'));
+  const negative = patterns.filter((pattern) => pattern.startsWith('!'));
+  if (positive.length && !positive.some((pattern) => renovatePatternMatches(input, pattern))) {
+    return false;
+  }
+  return negative.every((pattern) => renovatePatternMatches(input, pattern));
+}
+
+// Renovate's own log messages (renovatebot/renovate 6df00623, lib/workers/repository/update/branch/status-checks.ts and
+// lib/workers/repository/process/lookup/filter-checks.ts).
+const BRANCH_TIMESTAMP_OPTIONAL_WARNING =
+  "Some upgrade(s) did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding. See debug logs for more information";
+const LOOKUP_TIMESTAMP_OPTIONAL_WARNING =
+  "Some release(s) did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding. See debug logs for more information";
+
+test('lets only Docker Hub digest updates pass the stability check without a release timestamp', () => {
+  const policy = validateHostedRenovateConfig(renovateConfig);
+  const behaviourRules = policy.packageRules.filter(
+    (rule) => rule.minimumReleaseAgeBehaviour !== undefined,
+  );
+
+  // Every other datasource and update type keeps the default timestamp-required.
+  assert.equal(policy.minimumReleaseAgeBehaviour, undefined);
+  assert.equal(policy.vulnerabilityAlerts.minimumReleaseAgeBehaviour, undefined);
+  assert.equal(policy.digest, undefined);
+  assert.equal(policy.minimumReleaseAge, '3 days');
+  assert.equal(behaviourRules.length, 1);
+  const [dockerHubDigest] = behaviourRules;
+  assert.deepEqual(Object.keys(dockerHubDigest).sort(), [
+    'description',
+    'matchDatasources',
+    'matchPackageNames',
+    'matchUpdateTypes',
+    'minimumReleaseAgeBehaviour',
+  ]);
+  assert.deepEqual(dockerHubDigest.matchDatasources, ['docker']);
+  assert.deepEqual(dockerHubDigest.matchUpdateTypes, ['digest']);
+  assert.deepEqual(dockerHubDigest.matchPackageNames, ['!/^[^/]*[.:][^/]*\\//']);
+  assert.equal(dockerHubDigest.minimumReleaseAgeBehaviour, 'timestamp-optional');
+  // The reason, the residual risk and the removal condition stay next to the rule.
+  assert.match(dockerHubDigest.description, /renovatebot\/renovate#45236/u);
+  assert.match(dockerHubDigest.description, /tag_last_pushed/u);
+  assert.match(dockerHubDigest.description, /Docker Hub tags API fails/u);
+  assert.match(dockerHubDigest.description, /renovatebot\/renovate#46645/u);
+
+  // The pattern repeats Renovate's registry test (lib/modules/datasource/docker/common.ts getRegistryRepository): with
+  // more than one path segment, a first segment holding a . or : names a registry host; any other name is a Docker Hub
+  // repository. The pinned inventory images are compared with that test rather than asserted to be Docker Hub, so an
+  // infra change that adds another registry's image keeps this repo-policy test green and that image keeps waiting.
+  const { images } = JSON.parse(
+    readFileSync(resolve(process.cwd(), 'infra/image-inventory.json'), 'utf8'),
+  );
+  const hasRegistryHost = (name) => {
+    const [first, ...rest] = name.split('/');
+    return rest.length > 0 && /[.:]/u.test(first);
+  };
+  const pinnedRepositories = [...new Set(images.map(({ repository }) => repository))];
+  assert.ok(pinnedRepositories.length > 0);
+  for (const name of pinnedRepositories) {
+    assert.equal(
+      renovatePatternListMatches(name, dockerHubDigest.matchPackageNames),
+      !hasRegistryHost(name),
+      name,
+    );
+  }
+  for (const name of ['node', 'library/node', 'grafana/loki', 'docker/dockerfile', 'foo.bar']) {
+    assert.equal(
+      renovatePatternListMatches(name, dockerHubDigest.matchPackageNames),
+      true,
+      `${name} is a Docker Hub image`,
+    );
+  }
+  // Other registries publish no release timestamp, so their digest updates keep timestamp-required. A Docker Hub
+  // name written with a docker.io host is left out too and keeps waiting like before.
+  for (const name of [
+    'ghcr.io/owner/image',
+    'quay.io/prometheus/prometheus',
+    'public.ecr.aws/docker/library/node',
+    'registry.k8s.io/pause',
+    'mcr.microsoft.com/dotnet/runtime',
+    'localhost:5000/app',
+    'docker.io/library/node',
+  ]) {
+    assert.equal(
+      renovatePatternListMatches(name, dockerHubDigest.matchPackageNames),
+      false,
+      `${name} is not a Docker Hub image`,
+    );
+  }
+
+  // The rule logs the branch-level warning for every Docker digest branch, so only that warning moves to info. The
+  // lookup-level warning means a lookup aged nothing (the Docker Hub tags API failed) and stays on the Dashboard.
+  assert.deepEqual(policy.logLevelRemap, [
+    {
+      matchMessage:
+        "/^Some upgrade\\(s\\) did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding/",
+      newLogLevel: 'info',
+    },
+  ]);
+  const [branchRemap] = policy.logLevelRemap;
+  assert.equal(
+    renovatePatternMatches(BRANCH_TIMESTAMP_OPTIONAL_WARNING, branchRemap.matchMessage),
+    true,
+  );
+  assert.equal(
+    renovatePatternMatches(LOOKUP_TIMESTAMP_OPTIONAL_WARNING, branchRemap.matchMessage),
+    false,
+  );
+
+  const dockerHubDigestOf = (config) =>
+    config.packageRules.find((rule) => rule.minimumReleaseAgeBehaviour !== undefined);
+  for (const [mutate, message] of [
+    [
+      (config) => (config.minimumReleaseAgeBehaviour = 'timestamp-optional'),
+      /only the Docker Hub digest rule may set minimumReleaseAgeBehaviour/u,
+    ],
+    [
+      (config) => (config.vulnerabilityAlerts.minimumReleaseAgeBehaviour = 'timestamp-optional'),
+      /only the Docker Hub digest rule may set minimumReleaseAgeBehaviour/u,
+    ],
+    [
+      (config) => (config.digest = { minimumReleaseAgeBehaviour: 'timestamp-optional' }),
+      /only the Docker Hub digest rule may set minimumReleaseAgeBehaviour/u,
+    ],
+    [
+      (config) =>
+        config.packageRules.push({
+          matchDatasources: ['npm'],
+          minimumReleaseAgeBehaviour: 'timestamp-optional',
+        }),
+      /only the Docker Hub digest rule may set minimumReleaseAgeBehaviour/u,
+    ],
+    [
+      (config) => delete dockerHubDigestOf(config).matchDatasources,
+      /timestamp-optional must stay limited to Docker Hub digest updates/u,
+    ],
+    [
+      (config) => (dockerHubDigestOf(config).matchDatasources = ['docker', 'github-digest']),
+      /timestamp-optional must stay limited to Docker Hub digest updates/u,
+    ],
+    [
+      (config) => delete dockerHubDigestOf(config).matchUpdateTypes,
+      /timestamp-optional must stay limited to Docker Hub digest updates/u,
+    ],
+    [
+      (config) => (dockerHubDigestOf(config).matchUpdateTypes = ['digest', 'patch']),
+      /timestamp-optional must stay limited to Docker Hub digest updates/u,
+    ],
+    [
+      (config) => delete dockerHubDigestOf(config).matchPackageNames,
+      /timestamp-optional must stay limited to Docker Hub digest updates/u,
+    ],
+    [
+      (config) => (dockerHubDigestOf(config).matchPackageNames = ['*']),
+      /timestamp-optional must stay limited to Docker Hub digest updates/u,
+    ],
+    [
+      (config) => (dockerHubDigestOf(config).minimumReleaseAge = null),
+      /timestamp-optional must stay limited to Docker Hub digest updates/u,
+    ],
+    [
+      (config) =>
+        (config.logLevelRemap = [
+          {
+            matchMessage:
+              "/Some .+ did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding/",
+            newLogLevel: 'info',
+          },
+        ]),
+      /logLevelRemap must lower only the branch-level timestamp-optional warning/u,
+    ],
+    [
+      (config) => delete config.logLevelRemap,
+      /logLevelRemap must lower only the branch-level timestamp-optional warning/u,
+    ],
+    [
+      (config) => {
+        config.packageRules = config.packageRules.filter(
+          (rule) => rule.minimumReleaseAgeBehaviour === undefined,
+        );
+      },
+      /logLevelRemap is only for the Docker Hub digest rule warning/u,
+    ],
+    // The lookup holds a young digest only under internalChecksFilter strict, which also keeps an open branch from
+    // moving to it; loosening it would let a Docker Hub digest through without the wait.
+    [
+      (config) => (config.internalChecksFilter = 'flexible'),
+      /internalChecksFilter must stay strict/u,
+    ],
+    [
+      (config) =>
+        config.packageRules.push({ matchDatasources: ['docker'], internalChecksFilter: 'none' }),
+      /internalChecksFilter must stay strict/u,
+    ],
+    // Another registry for docker lookups gives bare names no release timestamp, so the pattern would skip the wait.
+    [
+      (config) => (config.registryUrls = ['https://mirror.gcr.io']),
+      /docker lookups must stay on Docker Hub/u,
+    ],
+    [
+      (config) =>
+        config.packageRules.push({
+          matchDatasources: ['docker'],
+          registryUrls: ['https://mirror.gcr.io'],
+        }),
+      /docker lookups must stay on Docker Hub/u,
+    ],
+    [
+      (config) =>
+        config.packageRules.push({
+          matchPackageNames: ['node'],
+          defaultRegistryUrls: ['https://mirror.gcr.io'],
+        }),
+      /docker lookups must stay on Docker Hub/u,
+    ],
+    [
+      (config) => (config.customManagers[0].registryUrlTemplate = 'https://mirror.gcr.io'),
+      /docker lookups must stay on Docker Hub/u,
+    ],
+    // Renovate matches matchDatasources as case-insensitive globs, regexes and negations, each of which reaches docker.
+    ...[['!npm'], ['/^dock/'], ['dock*'], ['Docker']].map((matchDatasources) => [
+      (config) =>
+        config.packageRules.push({ matchDatasources, registryUrls: ['https://mirror.gcr.io'] }),
+      /docker lookups must stay on Docker Hub/u,
+    ]),
+  ]) {
+    const config = structuredClone(renovateConfig);
+    mutate(config);
+    assert.throws(() => validateHostedRenovateConfig(config), message);
+  }
+
+  // A registry for another datasource and an explicit strict leave Docker Hub digest updates waiting.
+  for (const mutate of [
+    (config) =>
+      config.packageRules.push({
+        matchDatasources: ['npm'],
+        registryUrls: ['https://registry.npmjs.org'],
+      }),
+    (config) =>
+      config.packageRules.push({
+        matchDatasources: ['github-tags', 'node-version'],
+        registryUrls: ['https://example.invalid'],
+      }),
+    (config) => (config.internalChecksFilter = 'strict'),
+  ]) {
+    const config = structuredClone(renovateConfig);
+    mutate(config);
+    assert.doesNotThrow(() => validateHostedRenovateConfig(config));
+  }
+
+  // Once Renovate fixes the branch-level check, the rule and the remap go together.
+  const upstreamFixed = structuredClone(renovateConfig);
+  upstreamFixed.packageRules = upstreamFixed.packageRules.filter(
+    (rule) => rule.minimumReleaseAgeBehaviour === undefined,
+  );
+  delete upstreamFixed.logLevelRemap;
+  assert.doesNotThrow(() => validateHostedRenovateConfig(upstreamFixed));
+});
+
 test('fails closed when the Node heap guard for pnpm 11.x and earlier is missing or enlarged', () => {
   const missingGuard = structuredClone(renovateConfig);
   delete missingGuard.toolSettings;
@@ -303,14 +573,17 @@ test('does not treat pnpm worker overrides as a proved hosted OOM fix', () => {
   );
 });
 
-test('maps every external direct dependency to exactly one owner group', () => {
+test('maps every external direct dependency to exactly one owner group or a parent pin', () => {
   const currentDependencies = collectDependencyDeclarations().all;
   const expectedDependencies = [
     ...Object.values(renovateOwnerGroups.groups).flat(),
+    ...renovateOwnerGroups.parentPinnedPackages,
     ...renovateOwnerGroups.ignoredPackages,
   ].sort();
   const externalDependencies = currentDependencies.filter(
-    (packageName) => !renovateOwnerGroups.ignoredPackages.includes(packageName),
+    (packageName) =>
+      !renovateOwnerGroups.ignoredPackages.includes(packageName) &&
+      !renovateOwnerGroups.parentPinnedPackages.includes(packageName),
   );
   const assignments = mapRenovateOwnerGroups(renovateConfig, externalDependencies);
 
@@ -319,6 +592,29 @@ test('maps every external direct dependency to exactly one owner group', () => {
     for (const packageName of packageNames) {
       assert.equal(assignments[packageName], groupName);
     }
+  }
+});
+
+test('keeps a parent-pinned dependency out of every owner group and off Renovate updates', () => {
+  // cron stays on the exact version @nestjs/schedule pins: SchedulerRegistry takes that cron's CronJob type, so a
+  // cron-only update installs a second cron and breaks the API typecheck (#1046).
+  assert.deepEqual(renovateOwnerGroups.parentPinnedPackages, ['cron']);
+  for (const packageName of renovateOwnerGroups.parentPinnedPackages) {
+    assert.throws(
+      () => mapRenovateOwnerGroups(renovateConfig, [packageName]),
+      /must map to exactly one Renovate owner group, received: \[\]/u,
+    );
+    const rules = renovateConfig.packageRules.filter((rule) =>
+      rule.matchPackageNames?.includes(packageName),
+    );
+    assert.equal(rules.length, 1);
+    const [disableRule] = rules;
+    assert.equal(disableRule.enabled, false);
+    assert.deepEqual(disableRule.matchManagers, ['npm']);
+    assert.deepEqual(disableRule.matchPackageNames, [packageName]);
+    // A rule with no update type turns off every update of the dependency, major included.
+    assert.equal(disableRule.matchUpdateTypes, undefined);
+    assert.equal(disableRule.groupName, undefined);
   }
 });
 

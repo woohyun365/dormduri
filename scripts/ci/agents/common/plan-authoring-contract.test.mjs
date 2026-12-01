@@ -160,9 +160,8 @@ test('primary domain guides retain their non-overlapping planning concerns', () 
   }
 });
 
-test('cross-cutting guides and migration map preserve security and release concerns without local plan dependency', () => {
+test('cross-cutting guides and migration map preserve security and release concerns', () => {
   const security = read(`${authoringRoot}/cross-cutting/security-privacy.md`);
-  const operations = read(`${authoringRoot}/cross-cutting/operations-release.md`);
   const migration = read(`${authoringRoot}/migration-map.md`);
 
   assert.match(security, /Auth, legal, PII, profile\/chat, moderation, abuse/u);
@@ -179,10 +178,6 @@ test('cross-cutting guides and migration map preserve security and release conce
   assert.match(migration, /Infrastructure feature\/refactor authoring/u);
   assert.match(migration, /Former local handoffs were retired/u);
   assert.match(read(`${authoringRoot}/README.md`), /유일한 durable owner/u);
-
-  for (const document of [security, operations, migration]) {
-    assert.doesNotMatch(document, /\.omx\/plans/u);
-  }
 });
 
 test('developer entry points discover tracked plan-authoring guidance', () => {

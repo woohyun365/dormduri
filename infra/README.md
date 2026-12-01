@@ -6,14 +6,15 @@
 
 ## 디렉터리 책임
 
-| 디렉터리         | 책임                                                                                                                | 소유하지 않는 것                                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `deploy/`        | API/Web image, user host 묶음(Web·API compose 조각, ingress, SSM document 둘), API runtime candidate, release smoke | provider host, registry, rollout 자동화(Web 단계 CD는 `.github/workflows/web-cd.yml`), local resource fixture |
-| `rehearsal/`     | production candidate에만 합성하는 local resource·network·fixture overlay                                            | 실제 release evidence, production DB 성능                                                                     |
-| `observability/` | Prometheus·Loki·Grafana·Alloy·Alertmanager configuration asset                                                      | incident 절차, release 판정, managed Sentry 저장소                                                            |
-| `db/`            | migration·role grant·credential smoke operator script                                                               | DB 생성, credential 발급, backup 승인                                                                         |
-| `aws/`           | AWS setup checklist, release-gated 입력, Web 단계 CD의 IAM·ECR 정책 template                                        | IaC, 지금 적용한 구성의 설명(`docs/deploy/`), release 완료 증거                                               |
-| `runbooks/`      | release, operation, incident, rehearsal 실행 절차와 evidence handoff                                                | 제품 정책과 architecture 설명                                                                                 |
+| 디렉터리          | 책임                                                                                                                | 소유하지 않는 것                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `deploy/`         | API/Web image, user host 묶음(Web·API compose 조각, ingress, SSM document 둘), API runtime candidate, release smoke | provider host, registry, rollout 자동화(Web 단계 CD는 `.github/workflows/web-cd.yml`), local resource fixture |
+| `rehearsal/`      | production candidate에만 합성하는 local resource·network·fixture overlay                                            | 실제 release evidence, production DB 성능                                                                     |
+| `observability/`  | Prometheus·Loki·Grafana·Alloy·Alertmanager configuration asset                                                      | incident 절차, release 판정, managed Sentry 저장소                                                            |
+| `db/`             | migration·role grant·credential smoke operator script                                                               | DB 생성, credential 발급, backup 승인                                                                         |
+| `aws/`            | AWS setup checklist, release-gated 입력, Web 단계 CD의 IAM·ECR 정책 template                                        | IaC, 지금 적용한 구성의 설명(`docs/deploy/`), release 완료 증거                                               |
+| `runbooks/`       | release, operation, incident, rehearsal 실행 절차와 evidence handoff                                                | 제품 정책과 architecture 설명                                                                                 |
+| `contract-tests/` | app code 없이 저장소 파일만 읽는 배포·관측·DB 운영 계약 test(Infrastructure static gate가 실행)                     | app code를 import하는 계약(그 app의 test), 실제 배포·rehearsal 실행                                           |
 
 `image-inventory.json`은 외부 image와 그 pin을 소유한 owner 파일 목록이다. Tag와 digest는 owner 파일(Dockerfile·Compose·
 workflow)이 갖고 Renovate가 갱신한다. `runtime-hardening.json`, `compose-profiles.json`은 각각 runtime hardening, Compose 합성

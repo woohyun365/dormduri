@@ -77,7 +77,8 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
   - `comparison`: `/comparison` 답. 읽지 못하면 `null`
 - `model/legalDocumentModel.ts`는 이 입력을 화면 model로 바꾸는 순수 함수입니다(본문 block과 heading id, 목차, 판 목록 줄, 안내,
   대조표 상태). 판 주소는 `src/screens/ui/model/legalAddress.ts`가 Landing 개정 예고 띠와 함께 만듭니다.
-- 이 화면의 제품 파일은 `@/legal/**`(옛 화면·data 읽기)을 import하지 않습니다(`legal-document-boundary.spec.ts`).
+- 이 화면의 제품 파일은 `@/legal/**`(옛 화면·data 읽기)을 import하지 않습니다(동적 `import()` 포함). 화면 계층 제품 파일의
+  `@/screens/**` 밖 import를 막는 lint(`apps/web/eslint.config.mjs`, [화면 계층 import 규칙](../README.md#import-규칙))가 확인합니다.
 
 ## client 부품
 
@@ -100,13 +101,13 @@ story 안 link는 `__stories__/storyLinks.tsx`가 그 주소를 보이는 story�
 
 ## 검사
 
-| 무엇                                                                                                                                       | 어디                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| 입력 → 화면 model(본문 보존, 목차, 판 목록, 안내, 대조표, 문구)                                                                            | `model/legalDocumentModel.test.ts`                                   |
-| 화면(본문·대조표 글자, h1, 읽는 순서, 목차, label, 날짜, 판 목록, 안내, 대조표 상태, 인쇄·링크 복사, 메시지 화면, header, 로고, 출처 표시) | `__tests__/LegalDocumentScreen.test.tsx`                             |
-| route(공개 entry import, load 상태별 화면, `notFound()`, 탭 제목)                                                                          | `src/app/__tests__/legal-routes.test.tsx`                            |
-| 옛 화면 부품 import 없음, `force-dynamic`                                                                                                  | `src/legal/__tests__/legal-document-boundary.spec.ts`                |
-| '이전 화면으로' 판단, 판 주소·날짜                                                                                                         | `src/screens/ui/__tests__/backTarget.test.ts`·`legalAddress.test.ts` |
-| 흐름: 문서 전환과 돌아가기, 목차 이동, 좁은 화면·320px·인쇄, 없는 판 404, load 상태                                                        | `apps/web/e2e/legal.spec.ts`(Web-only, 마지막 성공본 fixture)        |
-| API 게시본, 판 목록·대조표                                                                                                                 | `apps/web/e2e/legal.fullstack.spec.ts`(local, Docker)                |
-| 렌더·axe, heading·callout label 계산 style                                                                                                 | `apps/web/e2e/storybook/stories.storybook.ts`·`legal.storybook.ts`   |
+| 무엇                                                                                                                                       | 어디                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| 입력 → 화면 model(본문 보존, 목차, 판 목록, 안내, 대조표, 문구)                                                                            | `model/legalDocumentModel.test.ts`                                                                            |
+| 화면(본문·대조표 글자, h1, 읽는 순서, 목차, label, 날짜, 판 목록, 안내, 대조표 상태, 인쇄·링크 복사, 메시지 화면, header, 로고, 출처 표시) | `LegalDocumentScreen.test.tsx`                                                                                |
+| route(공개 entry import, load 상태별 화면, `notFound()`, 탭 제목)                                                                          | `src/app/legal-routes.test.tsx`                                                                               |
+| 화면 계층 밖 `@/` import 없음(옛 화면 부품·data 읽기 포함)                                                                                 | `apps/web/eslint.config.mjs` 화면 계층 제품 파일 블록, `apps/web/test/architecture/presentation-lint.spec.ts` |
+| '이전 화면으로' 판단, 판 주소·날짜                                                                                                         | `src/screens/ui/model/backTarget.test.ts`·`legalAddress.test.ts`                                              |
+| 흐름: 문서 전환과 돌아가기, 목차 이동, 좁은 화면·320px·인쇄, 없는 판 404, load 상태(요청마다 읽어 API를 못 읽을 때 확인 시각 표시)         | `apps/web/e2e/legal.spec.ts`(Web-only, 마지막 성공본 fixture)                                                 |
+| API 게시본, 판 목록·대조표                                                                                                                 | `e2e/legal.spec.ts`(최상위 e2e, local·Docker)                                                                 |
+| 렌더·axe, heading·callout label 계산 style                                                                                                 | `apps/web/e2e/storybook/stories.storybook.ts`·`legal.storybook.ts`                                            |

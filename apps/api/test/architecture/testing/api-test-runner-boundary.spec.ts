@@ -253,7 +253,6 @@ describe('API test runner boundary', () => {
     expect(runtimeBoundaryConfig).toContain(
       "'test/operations/platform/deployment-env-contract.spec.ts'",
     );
-    expect(runtimeBoundaryConfig).toContain("'test/operations/platform/deployment-infra.spec.ts'");
   });
 
   it('keeps parallel integration files on isolated disposable schema owners', () => {

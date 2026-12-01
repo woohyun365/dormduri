@@ -1371,7 +1371,7 @@ test('dispatch gate guidance names the hook guard and completion check, not lead
     assert.match(gate, pointer);
   assert.doesNotMatch(
     `${orchestration}\n${recovery}`,
-    /host-tool-schema|omx-runtime-overlay|requiresLeaderRuntimeConfirmation|modelUseByLane/u,
+    /host-tool-schema|requiresLeaderRuntimeConfirmation|modelUseByLane/u,
   );
 });
 

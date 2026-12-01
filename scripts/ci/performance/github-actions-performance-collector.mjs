@@ -8,14 +8,15 @@ import { pathToFileURL } from 'node:url';
 
 import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { buildDependencyFingerprint } from './dependency-fingerprint.mjs';
-import { classifyChanges } from '../lanes/classify-changes.mjs';
+import { parseAffectedLogLine } from '../lanes/affected-projects.mjs';
+import { classifyWithProjects } from '../lanes/classify-changes.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const ansiPattern = /\u001b\[[0-9;]*m/gu;
-// Every workflow restores the pnpm store with `cache-dependency-path: pnpm-lock.yaml`, so the cache key follows the run head
-// lockfile. CI saves caches only on pull requests and on default-branch pushes, and a pull request restores only its own
-// caches and the default branch's, so a miss is expected when the run head lockfile differs from the default-branch
-// lockfile the run could restore. The collector does not see a pull request's own earlier caches.
+// Every lane job restores the pnpm store through .github/actions/setup-workspace with a key that follows the run head
+// lockfile. Only the dev-push cache-warm workflow saves the store, so a pull request into dev restores dev's entry, and a
+// miss is expected when the run head lockfile differs from the dev lockfile the run could restore. A run that cannot
+// restore dev's entries (a push to main, a pull request into main) has no store to restore.
 
 function secondsBetween(start, end) {
   const startMs = Date.parse(start ?? '');
@@ -166,7 +167,13 @@ export function buildRunEvidence({
     };
   });
   const parsedLog = parseRunLog(log);
-  const classification = classifyChanges(changedPaths);
+  // The run's own Nx affected result (the classify job's log line) with the path rules. A failed Nx run (`failed`) keeps
+  // every lane, as CI does. A run without the line ran before Nx selected the product lanes: today's rules cannot
+  // reproduce its selection, so its expected lanes are unknown (null) and only the observed jobs describe it.
+  const affectedLine = parseAffectedLogLine(log);
+  const affectedProjects = affectedLine ?? null;
+  const classification =
+    affectedLine === undefined ? null : classifyWithProjects(changedPaths, affectedProjects);
   const observedSelectedLanes = unique(
     jobs
       .filter((job) => job.conclusion !== 'skipped')
@@ -234,15 +241,18 @@ export function buildRunEvidence({
     attempt: run.run_attempt,
     cache: cacheEvidence,
     change: {
+      affectedProjects,
+      affectedResult:
+        affectedLine === undefined ? 'not-in-log' : affectedLine === null ? 'failed' : 'nx',
       changedPaths,
       classification,
-      expectedSurface: classifyPerformanceSurface(classification),
+      expectedSurface: classification === null ? null : classifyPerformanceSurface(classification),
       observedSurface: classifyPerformanceSurface(observedClassification),
       observedSelectedLanes,
-      selectionMatchesObservedJobs: sameValues(
-        expectedObservedLanes(classification),
-        observedComparableLanes,
-      ),
+      selectionMatchesObservedJobs:
+        classification === null
+          ? null
+          : sameValues(expectedObservedLanes(classification), observedComparableLanes),
       surface: classifyPerformanceSurface(observedClassification),
     },
     conclusion: run.conclusion,
@@ -319,9 +329,19 @@ function ghLines(args) {
   return output ? output.split('\n').filter(Boolean) : [];
 }
 
-// The default-branch commit that was current when the run started holds the lockfile of the caches the run could restore.
-function collectPnpmCacheScope(repository, run) {
-  const { default_branch: ref } = ghJson(['api', `repos/${repository}`]);
+export const PNPM_CACHE_WARM_BRANCH = 'dev';
+
+// The branch whose cache-warm pnpm store entry the run could restore, or null when it can restore none.
+export function pnpmCacheRestoreRef(run, pullRequest) {
+  return run.event === 'pull_request' && pullRequest?.base?.ref === PNPM_CACHE_WARM_BRANCH
+    ? PNPM_CACHE_WARM_BRANCH
+    : null;
+}
+
+// The dev commit that was current when the run started holds the lockfile of the store entry the run could restore.
+function collectPnpmCacheScope(repository, run, pullRequest) {
+  const ref = pnpmCacheRestoreRef(run, pullRequest);
+  if (!ref) return null;
   const until = encodeURIComponent(run.run_started_at ?? run.created_at);
   const [commit] = ghJson([
     'api',
@@ -399,7 +419,7 @@ export function collectGithubActionsRun(repository, runId, { pricing } = {}) {
     changedPaths: context.changedPaths,
     jobs,
     log,
-    pnpmCacheScope: collectPnpmCacheScope(repository, run),
+    pnpmCacheScope: collectPnpmCacheScope(repository, run, context.pullRequest),
     pricing,
     pullRequest: context.pullRequest,
     run,

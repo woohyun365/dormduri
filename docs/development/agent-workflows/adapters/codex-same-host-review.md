@@ -1,6 +1,6 @@
 # Codex same-host independent review
 
-[Codex adapter](./codex.md)의 Codex/OMX host 전용 reference입니다. 진입 절차와 routine 운영은 그 문서를, 회차·처분의 공통
+[Codex adapter](./codex.md)의 Codex host 전용 reference입니다. 진입 절차와 routine 운영은 그 문서를, 회차·처분의 공통
 규칙은 [QA 리뷰 회차](../qa.md#리뷰-회차)와 [처분 기록](../review-criteria/README.md#처분-기록)을 먼저 읽습니다. 절 순서는
 [Claude same-host review](./claude-same-host-review.md)와 같고, 실행 단계는 `$knu-review`·`$knu-settle` skill이 가집니다.
 
@@ -27,6 +27,10 @@ Codex Parent가 위임한 lane이나 Parent 자신이 쓴 변경은 같은 host�
 
 - 1회차는 `--round 1`, 수정 뒤 새 snapshot을 리뷰하면 같은 dispatch token에 다음 `--round`입니다. 2회차부터 delta만 읽는 범위와
   전 범위로 돌아가는 조건은 [리뷰 회차](../qa.md#리뷰-회차)가 정합니다.
+- 4회차부터 `review`·`review-run`은 `--stop-analysis`로 그 dispatch token 처분 기록의 표 파일(`review-stop-analysis/v1`)을 판정
+  입력으로 받습니다. Codex registry는 reviewer 결과를 갖지 않아 앞 회차를 따라갈 입력이 없습니다. 표는 회차마다
+  `review_<token>_<round>` 기록 하나이고 N-1 회차에서 끝나야 하며, 표가 quality stop이면 세 칸이 있어야 합니다. Dispatch는 표 파일
+  경로·digest를 싣고 등록이 다시 판정합니다([등록·수락](./codex-native-registry.md#subagent-hook-guardrail과-완료-관측)).
 - 실행 중이거나 멈춘 reviewer에 대한 `followup_task`·`send_message`는 hook이 `review-child`로 deny합니다. Reviewer에 더할 질문은
   새 회차로 보냅니다([hook guardrail](./codex-native-registry.md#subagent-hook-guardrail과-완료-관측)).
 - 구현자 자신의 PASS와 host 자체 리뷰(built-in `/review`, fork 자식)는 독립 리뷰 근거가 아닙니다.

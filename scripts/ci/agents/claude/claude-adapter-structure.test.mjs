@@ -32,10 +32,26 @@ const KEPT = [
   '## Routine operation',
   '## Recovery',
   '## Parent 운영과 quality stop',
-  '## OMC 공존과 skill routing',
+  '## Workflow 단계와 native owner',
   '## 사용자 질문 수단',
   '## Plan continuity',
   '### 저장소 root와 runtime state 위치',
+];
+// The workflow stages in the order of the OSS-N P0 inventory (umbrella D-OSS-13); each row names its native owner.
+const ROUTING = '## Workflow 단계와 native owner';
+const STAGES = [
+  '진입',
+  'plan: 명확화',
+  'plan: 계획',
+  'delegate: 분석·공식 근거',
+  'delegate: 구현',
+  'review',
+  'settle·merge·evidence',
+  '재개·multi-goal',
+  'E2E·회귀',
+  'cleanup',
+  'local memory',
+  'design',
 ];
 
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
@@ -172,6 +188,34 @@ test('positional pointers and see-also links reach the moved text', () => {
     assert.ok(link, `${doc}: ${text} link`);
     assert.ok(link[1].endsWith(`adapters/${target}`), `${doc}: ${link[1]}`);
   }
+});
+
+test('the routing section maps each workflow stage, in order, to a linked native owner', () => {
+  const routing = section(read(ENTRY), ROUTING);
+  assert.ok(routing, `entry needs a ${ROUTING} section`);
+  const cells = (row) =>
+    row
+      .trim()
+      .replace(/^\||\|$/gu, '')
+      .split('|')
+      .map((cell) => cell.trim());
+  const rows = routing
+    .split('\n')
+    .filter((line) => line.trimStart().startsWith('|'))
+    .map(cells);
+  assert.ok(rows.length >= 2, 'routing table');
+  for (const row of rows) assert.equal(row.length, 2, `two columns: ${row.join(' | ')}`);
+  assert.ok(
+    rows[1].every((cell) => /^:?-+:?$/u.test(cell)),
+    'routing table separator',
+  );
+  const body = rows.slice(2);
+  assert.deepEqual(
+    body.map(([stage]) => stage),
+    STAGES,
+  );
+  for (const [stage, owner] of body)
+    assert.match(owner, /\[[^\]]+\]\([^)\s]+\)/u, `${stage}: owner link`);
 });
 
 test('the user question section asks with the question tool and links the discovery flow', () => {

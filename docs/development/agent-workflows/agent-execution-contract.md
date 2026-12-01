@@ -122,9 +122,15 @@ UI의 시각적 방향·reference·화면 비평을 다루면 Plan 여부와 무
 실제 host/provider 강제(`native-runtime`)를 구별합니다. 설정 선언이나 parent 옵션만으로 child의 실제 권한을
 입증하지 않으며, 각 adapter가 현재 지원과 관측을 연결해야 합니다.
 
-#### Codex/OMX permission mechanism
+검사·리뷰·실행을 생략·축소하거나 앞 결과를 재사용·이어 쓰는 판정은 관측 닫힘(관측 도구·경로를 제한하고 모르는 경우는
+생략하지 않는 쪽으로 판정)일 때만 `deterministic-static` 근거로 씁니다. 관측 공간이 열려 있으면 그 추정은 후보를 고르는
+최적화(`advisory-policy`)이고, 결과를 받기 전 확인(재실행·전체 대조, 수락 전 확인)이 정확성을 지킵니다. "X가 없으면 안전" 같은
+부정형 허용 조건의 열거는 그 조건이 덮는 집합의 원소를 모두 적고 각각의 관측 수단을 보일 때만 닫힌 관측입니다. 계획
+contract의 그런 규칙은 둘 가운데 어느 쪽인지 적습니다(`plan-shape-check` 경고 `skip-rule-check-missing`).
 
-Codex에서만 [permission mechanism](./adapters/codex-native-registry.md#codexomx-permission-mechanism)을 읽습니다. 다른 host의 승인·격리를 Codex 모드로 추정하지 않습니다. 공통 evidence 분류와 업무 권한은 위 절이 소유하며 host 설정·실행 규칙은 adapter가 소유합니다.
+#### Codex permission mechanism
+
+Codex에서만 [permission mechanism](./adapters/codex-native-registry.md#codex-permission-mechanism)을 읽습니다. 다른 host의 승인·격리를 Codex 모드로 추정하지 않습니다. 공통 evidence 분류와 업무 권한은 위 절이 소유하며 host 설정·실행 규칙은 adapter가 소유합니다.
 
 #### Claude Code permission mechanism
 

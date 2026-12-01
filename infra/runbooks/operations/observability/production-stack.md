@@ -61,20 +61,36 @@ API 배포 document는 API rollout과 host 안 smoke가 끝난 뒤 관측 단계
 
 ## Operator 접근
 
-Grafana·Prometheus·Alertmanager에는 공개 경로가 없다. Owner가 Identity Center 단기 credential로 SSM port forwarding을 연다.
+Grafana·Prometheus·Alertmanager에는 공개 경로가 없다. Owner가 관측 permission set의 Identity Center 단기 credential로 SSM
+port forwarding을 연다. 이 permission set은 user host(tag `dormduri-deploy-target=user-app`)에 관측 session document
+셋으로만 session을 시작한다. Document는 host loopback port 하나씩을 고정하고 port를 매개변수로 받지 않는다:
+`dormduri-obs-grafana`(3001), `dormduri-obs-prometheus`(9090), `dormduri-obs-alertmanager`(9093). 기본 shell, DB
+포워딩(`AWS-StartPortForwardingSessionToRemoteHost`), 다른 port, 백오피스 host는 거부된다. 관리 permission set으로 열지
+않는다. 정책 원본은 [`infra/aws/ssm/`](../../../aws/ssm/)의 document 셋과
+[`infra/aws/iam/observability-forward.permissions.json`](../../../aws/iam/observability-forward.permissions.json)이고
+`scripts/infra/aws/policy-templates.test.mjs`가 고정한다. Prometheus와 Alertmanager에는 로그인이 없어 이 permission set이 곧
+접근 권한이다(Prometheus는 remote write를 받고 Alertmanager는 silence를 만들 수 있다).
 
 ```bash
 aws ssm start-session --target <managed-node-id> \
-  --document-name AWS-StartPortForwardingSession \
-  --parameters 'portNumber=3001,localPortNumber=3001'
+  --document-name dormduri-obs-grafana \
+  --parameters 'localPortNumber=3001'
 ```
 
 그 뒤 `http://127.0.0.1:3001`에서 Grafana에 `dormduri-operator`와 관측 묶음의 password로 들어간다. Grafana는 이 password를
 `grafana-data` volume을 처음 만들 때만 쓴다(Grafana `admin_password`는 첫 기동 값). 관측 묶음의 값을 바꾼 뒤에는 Grafana 화면의
-profile에서 같은 값으로 바꾼다. Prometheus는 `portNumber=9090`,
-Alertmanager는 `portNumber=9093`으로 같은 방식이다. Node ID와 화면의 식별자는 기록에 쓰지 않는다
+profile에서 같은 값으로 바꾼다. Prometheus는 `dormduri-obs-prometheus`와 `localPortNumber=9090`, Alertmanager는
+`dormduri-obs-alertmanager`와 `localPortNumber=9093`으로 같은 방식이다. 주소창은
+`127.0.0.1`을 쓰고 백오피스 전용 browser profile에서 열지 않는다(`localhost`로 열면 port를 가리지 않는 백오피스 session
+cookie가 같이 간다). Node ID와 화면의 식별자는 기록에 쓰지 않는다
 ([식별자 규칙](../../../../docs/deploy/README.md#식별자-규칙)). Grafana anonymous access와 self sign-up은 꺼져 있다. Prometheus와
 Loki API에는 application-level 인증이 없으므로 public reverse proxy를 두지 않는다.
+
+정책 원본을 바꾸면 Owner가 관리 permission set으로 AWS에 다시 적용한다. Document는 바꾼 원본으로 새 version을 만들어 기본
+version으로 정한 뒤 AWS document hash가 원본 파일 sha256과 같은지 보고, inline 정책은 원본(`<ACCOUNT_ID>`만 채움)을 다시 넣고
+provisioning한 뒤 저장된 정책이 원본과 같은지 본다. Console에서 따로 고치지 않는다. 월 1회
+[날짜 snapshot 재확인](../../../../docs/README.md#날짜-snapshot-재확인) 때도 Owner가 document 셋의 기본 version hash와 저장된
+inline 정책을 원본과 대조하고, 다르면 원본으로 다시 맞춘다. 바꾼 날과 내용(식별자 없이)은 이슈 댓글로 남긴다.
 
 ## 수집과 가림
 

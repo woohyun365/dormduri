@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
@@ -12,6 +12,14 @@ const workflowFiles = readdirSync(workflowDirectory)
 function readWorkflow(fileName) {
   return readFileSync(resolve(workflowDirectory, fileName), 'utf8');
 }
+
+// Local composite actions run their steps inside the calling job, so their external actions need the same pins.
+const actionDirectory = resolve(repoRoot, '.github/actions');
+const actionFiles = readdirSync(actionDirectory, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => `${entry.name}/action.yml`)
+  .filter((path) => existsSync(resolve(actionDirectory, path)))
+  .sort();
 
 function externalActionReferences(source) {
   return [...source.matchAll(/^\s*-?\s*uses:\s*([^\s@]+)@([^\s#]+)/gmu)]
@@ -64,6 +72,9 @@ export const DESIGNATED_WRITE_SCOPES = Object.freeze({
   'web-cd.yml': CD_WRITE_SCOPES,
   'api-cd.yml': CD_WRITE_SCOPES,
   'backoffice-cd.yml': CD_WRITE_SCOPES,
+  // The cache-warm prune job deletes earlier dev cache entries through the REST API
+  // (docs/architecture/platform/monorepo-ci.md "Build와 cache 경계").
+  'cache-warm.yml': Object.freeze({ prune: Object.freeze(['actions']) }),
 });
 
 // Every `<scope>: write` line with the job whose permissions block holds it ('' outside a job permissions block).
@@ -116,12 +127,36 @@ function jobLevelFieldCount(source, field) {
 }
 
 test('external GitHub Actions stay pinned to immutable full commit SHAs', () => {
-  for (const fileName of workflowFiles) {
-    const references = externalActionReferences(readWorkflow(fileName));
+  const sources = [
+    ...workflowFiles.map((fileName) => [fileName, readWorkflow(fileName)]),
+    ...actionFiles.map((path) => [path, readFileSync(resolve(actionDirectory, path), 'utf8')]),
+  ];
+  assert.ok(actionFiles.length > 0, 'the local setup action must be checked');
+  for (const [fileName, source] of sources) {
+    const references = externalActionReferences(source);
     assert.ok(references.length > 0, `${fileName} must declare at least one external action`);
     for (const { owner, reference } of references) {
       assert.match(reference, /^[a-f0-9]{40}$/u, `${fileName}: ${owner}@${reference}`);
     }
+  }
+});
+
+// The only workflow that may delete caches runs from dev pushes and manual dispatch, never from a pull request, and only
+// its prune job holds the write scope.
+test('the cache-warm workflow keeps cache deletion off pull request events', () => {
+  const source = readWorkflow('cache-warm.yml');
+  const trigger = source.slice(source.indexOf('\non:\n'), source.search(/^permissions:/mu));
+  assert.deepEqual(
+    [...trigger.matchAll(/^ {2}([a-z_]+):/gmu)].map((match) => match[1]),
+    ['push', 'workflow_dispatch'],
+  );
+  assert.match(trigger, /^ {4}branches:\n {6}- dev$/mu);
+  assert.deepEqual(writeScopeLines(source), [{ job: 'prune', scope: 'actions' }]);
+  for (const fileName of workflowFiles.filter((name) => name !== 'cache-warm.yml')) {
+    assert.ok(
+      !writeScopeLines(readWorkflow(fileName)).some(({ scope }) => scope === 'actions'),
+      `${fileName} must not hold actions: write`,
+    );
   }
 });
 
@@ -301,9 +336,10 @@ test('a write scope outside the designated api-cd jobs is rejected', () => {
   }
   assert.deepEqual(
     Object.keys(DESIGNATED_WRITE_SCOPES).sort(),
-    ['api-cd.yml', 'backoffice-cd.yml', 'web-cd.yml'],
-    'only the three CD workflows hold designated write scopes',
+    ['api-cd.yml', 'backoffice-cd.yml', 'cache-warm.yml', 'web-cd.yml'],
+    'only the three CD workflows and the cache-warm prune job hold designated write scopes',
   );
+  assert.deepEqual(DESIGNATED_WRITE_SCOPES['cache-warm.yml'], { prune: ['actions'] });
   assert.deepEqual(DESIGNATED_WRITE_SCOPES['api-cd.yml'], DESIGNATED_WRITE_SCOPES['web-cd.yml']);
   assert.deepEqual(
     DESIGNATED_WRITE_SCOPES['backoffice-cd.yml'],

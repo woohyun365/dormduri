@@ -27,13 +27,13 @@ API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:pre
 
 - Vitest API는 `vitest`에서 명시적으로 import한다.
 - 제품 behavior spec은 production source와 함께 두고 실제 함수·서비스·repository의 관찰 가능한 결과를 검증한다. 자기 구현 파일을 `node:fs`로 다시 읽어 문자열을 비교하지 않는다.
-- import 방향·public surface·purity 같은 정적 invariant는 `test/architecture`, SQL·migration·배포 artifact·runbook evidence는 `test/operations`가 소유한다.
+- import 방향·public surface·purity 같은 정적 invariant는 `test/architecture`, SQL·migration과 API code를 쓰는 운영·release 계약은 `test/operations`가 소유한다. API code 없이 저장소 파일만 읽는 배포·관측·release evidence 계약은 infra 계약 project(`infra/contract-tests/`)가 소유한다.
 - `@repo/shared` schema behavior와 package export surface는 `packages/shared/test`가 소유한다. API는 transport/presenter 또는 API-local orchestration만 검증한다.
 - Integration spec 하나는 하나의 user journey 또는 transaction invariant를 소유하고, 공통 DB seed와 app lifecycle은 `test/integration/_support`에서 재사용한다.
 - Integration의 local/full command는 suite별 UUID schema ownership을 전제로 `pool: 'forks'`, `fileParallelism: true`,
   `--maxWorkers=2`를 사용한다. Hosted CI는 두 runner가 각각 독립 PostgreSQL service와 Vitest `1/2`, `2/2` shard를
   소유하고 shard 안에서는 `--maxWorkers=1`을 유지한다. E2E는 `fileParallelism: false`, `--maxWorkers=1`을 유지한다.
-- `test/operations`는 DB·reference data·infra artifact와 외부 provider/release smoke의 bounded contract를 검증한다. 실제 side effect 실행은 명시적 script와 env guard를 사용한다.
+- `test/operations`는 API code·schema·seed를 import하거나 실행하는 DB·reference data·운영 계약과 외부 provider/release smoke의 bounded contract를 검증한다. 실제 side effect 실행은 명시적 script와 env guard를 사용한다. API code 없이 infra·문서·workflow·배포 입력만 읽는 계약(배포 image·compose·SSM, secret bundle parity, backup drill, 관측 stack·경보, release evidence 문서, DB script TLS)은 infra 계약 project [`infra/contract-tests/`](../../../infra/contract-tests/README.md)에 두고 Infrastructure static gate가 실행한다.
 - Stress raw artifact는 `test/stress/reports/.tmp-*`에 mode `0600`으로 만들고 종료 시 제거한다. parser와 renderer source는 `test/stress/evidence`가 소유한다.
 - `jest` runner/dependency를 재도입하지 않는다.
 - TypeScript CLI·stress 도구를 build 없이 실행하는 `package.json` script는 `node --import ./test/support/ts-esm-loader.mjs <file>.ts`를 쓴다. Loader는 `apps/api/tsconfig.json`의 compiler option으로 변환만 하고, type은 `src`도 포함하는 test tsconfig로 `typecheck:test`가 검사한다.
@@ -44,7 +44,14 @@ API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:pre
 [swe S12](../../../docs/development/agent-workflows/review-criteria/swe.md#s12-동작계약을-고정하는-test)와
 [S6](../../../docs/development/agent-workflows/review-criteria/swe.md#s6-보호-test)이다.
 
-- 동작은 가장 가까운 층에서 검사한다: unit은 domain 규칙과 순수 판정, integration은 DB·transaction·grant, e2e는 route 계약.
+- 동작은 가장 가까운 층에서 검사한다: unit은 domain 규칙·순수 판정과 빠른 route 계약, integration은 DB·transaction·grant, e2e는
+  실제 HTTP 경계의 journey.
+- Test 위치: unit은 source 옆 `src/**/*.spec.ts`, DB integration은 `test/integration/**/*.integration.spec.ts`, 실제 HTTP e2e는
+  `test/e2e/**/*.e2e-spec.ts`, 정적 계약은 `test/architecture/`·`test/operations/`다. 배치 값은
+  [binding의 고른 값](../../../docs/development/agent-workflows/domain/knu-binding.md#고른-값) `infra.arch.test-placement` 행이 소유한다.
+- Route 계약: 빠른 route·command 계약은 그 domain의 `src/<domain>/contracts/*.spec.ts`(unit lane, 저장소 대역. HTTP 응답까지 보는
+  계약은 Nest test module과 supertest)이고, 실제 HTTP·DB를 잇는 journey는 `test/e2e`나 integration이다. 백오피스 API는 e2e lane이
+  없어 integration이 HTTP·DB journey를 맡는다.
 - import 방향과 금지 import는 각 app의 `eslint.config.mjs`가 지키고 test로 복제하지 않는다.
 - 지운 module·옛 이름이 없다는 test는 두지 않는다.
 - negative는 인증·권한·입력 검증·fail-closed 경로에 둔다. route마다의 접근 규칙은 route 전수 표

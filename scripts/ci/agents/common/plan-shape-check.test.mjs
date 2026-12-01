@@ -160,6 +160,108 @@ test('표 행의 날짜 뒤 변경 낱말과 결정 id는 table-date-mark이고 
   assert.deepEqual(found('# Plan\n| a | 2026-01-02 D-kps-9 |\n| b | 2026-01-02개정 |\n'), []);
 });
 
+// 2층 경고(OSS-RL P6 contract 목표 2, 대조표 W1~W6): heading에 `contract`가 든 절의 목록 항목이 생략·재사용 낱말을
+// 담고 `관측 닫힘`도 `수락 전 확인`도 담지 않으면 그 항목 첫 줄에 `skip-rule-check-missing`(값은 걸린 낱말)이다.
+const skipRule = (text) =>
+  checkPlanShape(text)
+    .warnings.filter(({ kind }) => kind === 'skip-rule-check-missing')
+    .map(({ line, value }) => `${line}:${value}`);
+
+test('W1·W2: contract 절 항목의 생략·재사용 낱말은 두 label이 없을 때만 skip-rule-check-missing이다', () => {
+  const plan = [
+    '# Plan',
+    '',
+    '### 3.1 P1 contract — 도구',
+    '',
+    '- **목표**',
+    '  1. 문서만 바뀐 회차는 앞 결과를 이어 쓰기로 보낸다.',
+    '  2. 같은 log를 재사용한다.',
+    '- 확인: 생략하는 검사는 관측 닫힘(도구 목록)일 때만이다.',
+    '- 확인: 앞 결과를 carry하고 수락 전 확인으로 다시 돈다.',
+    '- Skip 판정은 경로 이름으로 한다.',
+    '- 낱말 없는 항목.',
+    '',
+    '1. 번호 항목은 건너뛰기를 적는다.',
+  ].join('\n');
+  // The first item spans its indented lines and warns on its first line with the first word it finds.
+  assert.deepEqual(
+    skipRule(plan),
+    ['5:이어 쓰', '10:Skip', '13:건너뛰'],
+    'skip-rule-check-missing lines',
+  );
+  for (const word of [
+    '생략',
+    '재사용',
+    '이어 쓰',
+    '이어쓰',
+    '건너뛰',
+    '건너뜀',
+    'skip',
+    'reuse',
+    'carry',
+  ]) {
+    assert.deepEqual(
+      skipRule(`# Plan\n## 3. P contract\n- 규칙은 ${word}를 적는다.\n`),
+      [`3:${word}`],
+      word,
+    );
+    assert.deepEqual(
+      skipRule(`# Plan\n## 3. P contract\n- 규칙은 ${word}를 적는다. 관측 닫힘\n`),
+      [],
+      word,
+    );
+  }
+  assert.deepEqual(skipRule('# Plan\n## 3. P contract\n- CARRY와 Reuse.\n'), ['3:CARRY']);
+});
+
+test('W3·W4·W5: contract 절 밖·fence 안은 경고가 없고 contract 절 아래 낮은 단계 heading 항목은 경고다', () => {
+  const plan = [
+    '# Plan',
+    '',
+    '## 2. 받는 것',
+    '',
+    '- 앞 결과를 재사용한다.',
+    '',
+    '## 3. Phase',
+    '',
+    '### 3.2 P2 contract — 도구',
+    '',
+    '```text',
+    '- fence 안 생략',
+    '```',
+    '',
+    '#### 3.2.1 세부',
+    '',
+    '- 세부 항목은 생략한다.',
+    '',
+    '### 3.3 P3 범위',
+    '',
+    '- 같은 단계 heading 뒤 생략은 contract 밖이다.',
+    '',
+    '## 4. 순서',
+    '',
+    '- 높은 단계 heading 뒤 skip도 밖이다.',
+    '',
+    '### 4.1 Contract 대문자 heading',
+    '',
+    '- 대문자 Contract heading 아래 생략은 밖이다.',
+  ].join('\n');
+  assert.deepEqual(skipRule(plan), ['17:생략'], 'skip-rule-check-missing lines');
+  // A blank line ends an item; a line after it that is no list item is not part of any item.
+  assert.deepEqual(skipRule('# Plan\n## 3. P contract\n- 항목\n\n  이어진 생략\n'), []);
+});
+
+test('W6: skip-rule-check-missing만 있어도 CLI exit 0이고 같은 출력 꼴이다', () => {
+  const root = scratch();
+  writeFileSync(
+    resolve(root, 'p.md'),
+    '# Plan\n## 3. P6 contract\n- 앞 결과를 이어 쓰기로 둔다.\n',
+  );
+  const ok = capture(['p.md'], root);
+  assert.equal(ok.code, 0);
+  assert.deepEqual(ok.out, ['p.md:3\tskip-rule-check-missing\t이어 쓰', 'files 1 warnings 1']);
+});
+
 test('CLI는 경고가 있어도 exit 0이고 입력 오류는 exit 2다', () => {
   const root = scratch();
   writeFileSync(

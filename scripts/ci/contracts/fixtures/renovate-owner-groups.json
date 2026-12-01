@@ -69,6 +69,7 @@
       "lint-staged",
       "lucide-react",
       "motion",
+      "nx",
       "pg",
       "pino",
       "prisma",
@@ -87,7 +88,7 @@
       "@repo/shared",
       "@repo/tsconfig"
     ],
-    "overrideSelectors": ["@nestjs/platform-node>qs", "esbuild", "postcss"],
+    "overrideSelectors": ["@prisma/config>effect", "esbuild", "postcss"],
     "lockfile": "pnpm-lock.yaml"
   },
   "groups": {
@@ -159,7 +160,6 @@
       "@aws-sdk/client-secrets-manager",
       "@aws-sdk/client-sesv2",
       "@node-rs/argon2",
-      "cron",
       "dotenv",
       "helmet",
       "joi",
@@ -171,7 +171,9 @@
     ],
     "api-observability": ["@prometheus-io/client"],
     "shared-contract": ["zod"],
-    "api-test-tooling": ["@types/supertest", "supertest"]
+    "api-test-tooling": ["@types/supertest", "supertest"],
+    "nx": ["nx"]
   },
+  "parentPinnedPackages": ["cron"],
   "ignoredPackages": ["@repo/database", "@repo/eslint-config", "@repo/shared", "@repo/tsconfig"]
 }

@@ -35,31 +35,21 @@ jobs:
         id: timing
         run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Setup workspace
+        id: setup
+        uses: ./.github/actions/setup-workspace
         with:
-          version: 12.16.1
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '26'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+          install-timing-scope: Web
 
       - name: Restore Next build cache
         id: next-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.next/cache
           key: ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/package.json', 'apps/web/next.config.*', 'apps/web/tsconfig*.json', 'packages/shared/package.json', 'packages/tsconfig/**') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-${{ runner.arch }}-next-
-
-      - name: Install dependencies
-        run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web --stage=install -- pnpm install --frozen-lockfile
 
       - name: Restore Web TypeScript build info
         id: web-tsc-cache
@@ -77,13 +67,6 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web --stage=static -- sh -c 'pnpm web:lint:prepared && pnpm web:typecheck:prepared'
-
-      - name: Save Web TypeScript build info
-        if: ${{ steps.web-tsc-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/web/*.tsbuildinfo
-          key: ${{ steps.web-tsc-cache.outputs.cache-primary-key }}
 
       - name: Web production build
         env:
@@ -136,7 +119,7 @@ jobs:
           echo "### Web CI timing" >> "$GITHUB_STEP_SUMMARY"
           echo "- total_duration_seconds: ${duration_seconds}" >> "$GITHUB_STEP_SUMMARY"
           echo "- next_build_cache_hit: ${{ steps.next-cache.outputs.cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- pnpm_store_cache: setup-node managed; install timing is the observable signal" >> "$GITHUB_STEP_SUMMARY"
+          echo "- pnpm_store_cache_hit: ${{ steps.setup.outputs.pnpm-store-cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- storybook_build: ${{ inputs.run_storybook }}" >> "$GITHUB_STEP_SUMMARY"
 
   web-unit:
@@ -161,21 +144,11 @@ jobs:
         id: timing
         run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Setup workspace
+        id: setup
+        uses: ./.github/actions/setup-workspace
         with:
-          version: 12.16.1
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '26'
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install dependencies
-        run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web-unit --stage=install -- pnpm install --frozen-lockfile
+          install-timing-scope: Web-unit
 
       - name: Prepare Web dependencies
         run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web-unit --stage=prepare -- pnpm web:prepare
@@ -191,4 +164,4 @@ jobs:
           duration_seconds=$(($(date +%s) - STARTED_AT))
           echo "### Web unit timing" >> "$GITHUB_STEP_SUMMARY"
           echo "- total_duration_seconds: ${duration_seconds}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- pnpm_store_cache: setup-node managed; install timing is the observable signal" >> "$GITHUB_STEP_SUMMARY"
+          echo "- pnpm_store_cache_hit: ${{ steps.setup.outputs.pnpm-store-cache-hit == 'true' }}" >> "$GITHUB_STEP_SUMMARY"

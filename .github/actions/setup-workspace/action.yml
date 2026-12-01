@@ -1,0 +1,97 @@
+name: Setup workspace
+description: >-
+  Set up pnpm and Node.js, restore the pnpm store and install the workspace with the frozen lockfile. This action never
+  saves a cache: only the dev-push cache-warm workflow saves, so a pull request run restores the entries of its base
+  branch (docs/architecture/platform/monorepo-ci.md "Build와 cache 경계").
+
+inputs:
+  install:
+    description: >-
+      Restore the pnpm store and run `pnpm install --frozen-lockfile`. 'false' sets up pnpm and Node.js only and skips
+      the restore.
+    required: false
+    default: 'true'
+  install-timing-scope:
+    description: >-
+      When set, the install runs through scripts/ci/lanes/run-timed-command.mjs with this scope and the install stage, so
+      the job summary keeps its stage timing row.
+    required: false
+    default: ''
+  install-filter:
+    description: >-
+      When set, install only the workspace projects this pnpm filter selects (`--filter`). The classify job installs the
+      root ('.'): the Nx project graph of a root-only install equals the graph of a full install.
+    required: false
+    default: ''
+  restore-prefix:
+    description: >-
+      When the exact lockfile key is missing, also restore the most recent store with the same prefix. The cache-warm
+      workflow sets 'false', so the store it saves holds only the current lockfile's packages.
+    required: false
+    default: 'true'
+
+outputs:
+  pnpm-store-path:
+    description: The pnpm store directory that this restore and the cache-warm save use.
+    value: ${{ steps.store.outputs.path }}
+  pnpm-store-key:
+    description: The exact pnpm store key, <os>-<arch>-pnpm-store-<lockfile hash>.
+    value: ${{ steps.store.outputs.key }}
+  pnpm-store-cache-hit:
+    description: "'true' only when the entry with the exact pnpm store key was restored."
+    value: ${{ steps.restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Setup pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        version: 12.16.1
+        run_install: false
+
+    # The pnpm store is restored below and saved only by the cache-warm workflow, so setup-node caches nothing.
+    - name: Setup Node.js
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '26'
+        package-manager-cache: false
+
+    - name: Resolve pnpm store
+      id: store
+      shell: bash
+      env:
+        LOCKFILE_HASH: ${{ hashFiles('pnpm-lock.yaml') }}
+      run: |
+        prefix="${RUNNER_OS}-${RUNNER_ARCH}-pnpm-store-"
+        {
+          echo "path=$(pnpm store path --silent)"
+          echo "prefix=${prefix}"
+          echo "key=${prefix}${LOCKFILE_HASH}"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Restore pnpm store
+      id: restore
+      if: ${{ inputs.install == 'true' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: ${{ steps.store.outputs.key }}
+        restore-keys: ${{ inputs.restore-prefix == 'true' && steps.store.outputs.prefix || '' }}
+
+    - name: Install dependencies
+      if: ${{ inputs.install == 'true' }}
+      shell: bash
+      env:
+        INSTALL_TIMING_SCOPE: ${{ inputs.install-timing-scope }}
+        INSTALL_FILTER: ${{ inputs.install-filter }}
+      run: |
+        filter=()
+        if [ -n "$INSTALL_FILTER" ]; then
+          filter=(--filter "$INSTALL_FILTER")
+        fi
+        if [ -n "$INSTALL_TIMING_SCOPE" ]; then
+          node scripts/ci/lanes/run-timed-command.mjs --scope="$INSTALL_TIMING_SCOPE" --stage=install -- pnpm install --frozen-lockfile "${filter[@]}"
+        else
+          pnpm install --frozen-lockfile "${filter[@]}"
+        fi
