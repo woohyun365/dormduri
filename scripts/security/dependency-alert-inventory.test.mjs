@@ -185,9 +185,16 @@ test('retained security overrides and resolved lock entries keep the known vulne
         '@humanfs/node': '0.16.8',
         '@vitest/mocker': '5.0.3',
         'baseline-browser-mapping': '2.11.18',
+        // ESLint, execa and prisma > @prisma/dev > foreground-child all declare ^7.0.x; 7.1.0 carries the
+        // GHSA-ghv9-86vm-4v8m fix.
+        'cross-spawn': '7.1.0',
         effect: '3.22.1',
-        'engine.io': '6.6.10',
+        // socket.io 4.8.4 declares ~6.6.0; 6.6.12 carries the GHSA-v775-f652-7rv6 fix.
+        'engine.io': '6.6.12',
         'fast-uri': '3.1.9',
+        // The Sentry bundler plugins (^13.0.6) and the Storybook docgen plugin (^13.0.1) resolve 13.0.7, the
+        // GHSA-3g3m-2fjr-6pw4 fix; GHSA-qxr8-q827-836c needs glob 14 (classification mitigation).
+        glob: '13.0.7',
         // js-yaml has a conditional floor below: ESLint 10 dropped @eslint/eslintrc, its only parent.
         multer: '2.5.0',
         mysql2: '3.24.3',
@@ -263,6 +270,7 @@ test('retained security overrides and resolved lock entries keep the known vulne
     'body-parser@2.2.2',
     'body-parser@2.3.0',
     'engine.io@6.6.8',
+    'engine.io@6.6.11',
     'brace-expansion@1.1.12',
     'brace-expansion@1.1.18',
     'brace-expansion@1.1.19',
@@ -274,12 +282,14 @@ test('retained security overrides and resolved lock entries keep the known vulne
     'brace-expansion@5.0.9',
     'brace-expansion@5.0.10',
     'brace-expansion@5.0.11',
+    'cross-spawn@7.0.6',
     'deepmerge@4.3.1',
     'effect@3.20.0',
     'fast-uri@3.1.2',
     'fast-uri@3.1.6',
     'flatted@3.3.3',
     'form-data@4.0.5',
+    'glob@13.0.6',
     'hono@4.12.18',
     'js-yaml@4.1.1',
     'js-yaml@4.3.1',
