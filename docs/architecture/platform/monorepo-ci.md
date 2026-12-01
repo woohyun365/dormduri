@@ -199,7 +199,9 @@ Next 16은 Turbopack을 기본 bundler로 사용하고 repository에 Babel fallb
 flag를 별도로 강제하지 않고 current Next default/config compatibility를 lockfile upgrade 때 재검증한다.
 
 Classify, Lifecycle gate, CI summary는 product compile을 수행하지 않으므로 official `ubuntu-slim` 1-core x64 runner를 사용한다.
-Classify는 Nx graph에 필요한 root만 설치한다(root만 설치한 graph가 전체 설치 graph와 같음).
+Classify는 Nx graph에 필요한 root만 설치한다(root만 설치한 graph가 전체 설치 graph와 같음). 설치에 pnpm bootstrap이
+들어 Repository policy gate와 같은 setup 상한(job 15분, `Setup workspace` step 10분)을 둔다
+([setup timeout 트러블슈팅](../../development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md)).
 Repository policy는 slim에서 docs/config feedback budget을 넘겨 standard x64 runner로 복구했다. Shared/API/Web/Infra도
 standard x64에 남는다. Product arm64는 Prisma, SWC, Argon2, Playwright, Docker와 cache architecture parity를 증명하기
 전에는 사용하지 않는다. Larger runner는 personal repository의 current owner surface가 아니며 cost-neutral evidence도 없어

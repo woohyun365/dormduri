@@ -17,7 +17,7 @@ jobs:
   classify:
     name: Classify changed surfaces
     runs-on: ubuntu-slim
-    timeout-minutes: 5
+    timeout-minutes: 15
     outputs:
       web: ${{ steps.changes.outputs.web }}
       api: ${{ steps.changes.outputs.api }}
@@ -40,8 +40,11 @@ jobs:
           persist-credentials: false
 
       # Nx reads the project graph from the root install: the graph of a root-only install equals a full install's. The
-      # classifier adds the lanes of the projects `nx show projects --affected` marks to its path-rule lanes.
+      # classifier adds the lanes of the projects `nx show projects --affected` marks to its path-rule lanes. The cap
+      # bounds pnpm bootstrap, Node.js setup, the store restore and the install like the repository policy gate's
+      # (docs/development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md).
       - name: Setup workspace
+        timeout-minutes: 10
         uses: ./.github/actions/setup-workspace
         with:
           install-filter: .

@@ -417,6 +417,14 @@ test('the classify job installs the root and adds the Nx affected lanes to the c
   ]);
   for (const saved of ['actions/cache/save', 'actions/cache@'])
     assert.ok(!classify.includes(saved), `classify must not save a cache through ${saved}`);
+  // The root install brings pnpm bootstrap into this job, so it keeps the repository policy gate's setup cap and a job
+  // budget past it (docs/development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md).
+  assert.match(classify, /^    timeout-minutes: 15$/mu);
+  assert.match(
+    classify,
+    /- name: Setup workspace\n\s+timeout-minutes: 10\n\s+uses: \.\/\.github\/actions\/setup-workspace$/mu,
+  );
+  assert.equal(occurrences(classify, 'timeout-minutes:'), 2);
   // The install filter reaches pnpm only through the shared action.
   assertIncludesAll(read(SETUP_ACTION_PATH), [
     'install-filter:',
