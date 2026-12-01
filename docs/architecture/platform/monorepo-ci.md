@@ -349,7 +349,10 @@ Agent workflow 목표는 job 분리 뒤 agent-only 표본 14개의 p95에서 정
 lane이 없는 PR은 Agent workflow gate가 critical path이고, 이런 PR 15개(agent-only 14, Docs/config/tooling 1)의 job 분 올림 합 p95
 7분이 Docs/config/tooling 목표를 넘는다. Docs 경로만 바꾼 PR의 표본은 1개라 Docs-only 목표는 아직 판정하지 않는다
 ([CI change classification evidence](../../evidence/ci/ci-change-classification-evidence.md) §6).
-`Lifecycle gate`는 이 표본 뒤에 더해진 job이라 위 job 분 올림 합에 들어 있지 않고, 모든 pull request에 `ubuntu-slim` job 하나를 더한다.
+`Lifecycle gate`는 이 표본 뒤에 더해진 job이라 위 job 분 올림 합에 들어 있지 않고, 모든 pull request에 `ubuntu-slim` job 하나를 더한다. Classify job도 이
+표본 뒤에 Nx graph를 읽으려고 root를 설치해 모든 pull request에서 중앙값 51초 길어지고 job 분 올림이 1분에서 2분이 됐다. 이 증가로 Agent workflow
+선을 넘는지는 merge 뒤 agent-only 표본으로 보고, classify 단축 후속까지 초과를 받아들인다
+([Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md) §7).
 
 Runner minutes도 함께 본다. Job split으로 wall time이 줄어도 total runner minutes가 증가하면 자동 채택하지 않는다. 표본과 산출 근거는 `docs/evidence/ci/`에 유지한다.
 

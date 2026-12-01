@@ -132,15 +132,15 @@ PR #1070 run `46487703844` attempt 2·3·4(같은 commit 재실행):
 
 Nx affected 전 값은 공통 action 뒤 표본이고, 바꾼 판은 #1070 자체 run입니다.
 
-| 표본                  | run                                                                   | job 초 합                  | 분 올림 합       | wall                 | classify        |
+| 표본                  | run                                                                   | job 시간 합                | 분 올림 합       | wall                 | classify        |
 | --------------------- | --------------------------------------------------------------------- | -------------------------- | ---------------- | -------------------- | --------------- |
 | 사람 PR(Nx 전)        | `46464353920`·`46467982237`                                           | 30.8·33.4분                | 39·42분          | 312·352s             | 20·20s          |
 | Renovate PR(Nx 전)    | `46420974301`·`46451919837`·`46469408451`·`46533358085`·`46533329498` | 32.5·19.4·18.6·32.0·33.5분 | 41·25·24·39·42분 | 400·299·355·378·399s | 21·27·29·28·32s |
 | #1070(Nx affected 판) | `46487703844` attempt 2·3·4                                           | 41.2·38.1·39.0분           | 50·47·48분       | 451·412·484s         | 78·65·113s      |
 
-- Renovate PR 가운데 observability image 두 run(`46451919837`·`46469408451`)은 Repository policy gate·Infrastructure static
-  gate 실패로 job 10개만 돌았습니다.
-- Wall은 classify job, 가장 긴 job, CI summary를 차례로 이은 길이입니다. #1070의 가장 긴 job은 Web gate 329~365초로 Nx 전
+- Renovate PR 가운데 observability image 두 run(`46451919837`·`46469408451`)은 바꾸기 전 분류기가 Web·Shared·Backoffice
+  lane을 고르지 않아 그 job이 건너뛰어졌고(job 10개), Repository policy gate와 Infrastructure static gate는 실패했습니다.
+- Wall은 classify job, 가장 긴 job, CI summary를 차례로 이은 길이에 job 시작 대기 3~9초를 더한 값입니다. #1070의 가장 긴 job은 Web gate 329~365초로 Nx 전
   product lane 넷이 모두 돈 5 run의 가장 긴 job 282~371초와 비슷하고, Cross-app e2e job(246~328초)은 그보다 짧아 wall을
   늘리지 않았습니다. Classify가 20~32초에서 65~113초로 늘어 그 차이만큼 wall이 늘고(#1070 412~484초 대 Nx 전 사람 PR
   312~352초), 가장 긴 job의 run 편차가 더해집니다.
@@ -166,6 +166,10 @@ Nx affected 전 값은 공통 action 뒤 표본이고, 바꾼 판은 #1070 자�
   Web gate가 돈 PR run의 절감 합, 표본용 재실행 제외)으로 다시 세고, 비용이 계속 크면 store family별 저장을 다시 판단합니다.
 - Classify job 첫 시도가 멈춘 구간은 log가 없어 확정하지 못했습니다. 상한을 둔 뒤에도 `Setup workspace`가 10분에 걸리면
   troubleshooting 문서의 진단 순서로 bootstrap·설치 단계를 나눕니다.
+- Classify 증가분은 product lane이 없는 PR(agent workflow·문서)에도 붙습니다. 그런 PR의 회귀 방지선(wall p95 4m, 기록 당시
+  3m 32s, job 분 올림 합 7분, [Monorepo CI architecture](../../architecture/platform/monorepo-ci.md))을 중앙값 +51초·분 올림
+  +1분이 넘길 수 있습니다. Owner는 classify 단축 후속까지 이 초과를 받아들였고, merge 뒤 agent-only PR 표본으로 실제 초과를
+  잽니다.
 
 - Remote cache 판단 입력: lane job은 Nx task가 아니라 각 job의 명령을 그대로 돌리므로 Nx local·remote cache가 줄일 task가
   없습니다. 이번 이득은 affected로 lane을 고르는 데서만 나왔고 product lane job 분 전망은 −4.7%, classify 증가분을 더하면 40 commit에 +1.0분입니다.
