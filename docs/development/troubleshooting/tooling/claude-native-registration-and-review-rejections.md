@@ -110,7 +110,7 @@
   `warnings`에 `request-implementation-marker`·`reference-paths-unchecked`가 나옵니다.
 
   ```text
-  invalid parentSubject: local-state-path:.codex/state/notepad.md
+  invalid parentSubject: local-state-path:.codex/state/session.md
   invalid parentSubject: path-not-repository-relative:~/notes.md
   invalid parentSubject: requirement-heading-missing: .plans/<plan>.md § <heading>
   invalid parentSubject: requirement-heading-duplicate: .plans/<plan>.md § <heading>

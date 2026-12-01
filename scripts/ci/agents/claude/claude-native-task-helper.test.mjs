@@ -1767,7 +1767,7 @@ test('a Parent subject path into local state is refused before any review file i
   const r = repo(t);
   writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
   for (const path of [
-    '.codex/state/notepad.md',
+    '.codex/state/session.md',
     '.codex/state',
     '.claude/projects/k/session.json',
     '.codex/state/thread.json',
@@ -1775,9 +1775,9 @@ test('a Parent subject path into local state is refused before any review file i
     '~/notes.md',
     '/tmp/notes.md',
     join(r.root, 'sample.txt'),
-    './.codex/state/notepad.md',
+    './.codex/state/session.md',
     'docs/../.claude/projects/k/session.json',
-    '.CODEX/state/notepad.md',
+    '.CODEX/state/session.md',
   ])
     assert.throws(
       () => parentReview(r, { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', path] }),
