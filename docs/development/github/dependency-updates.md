@@ -27,9 +27,10 @@
 
 ## Routine Renovate flow
 
-1. Renovate가 non-major update(npm owner group, GitHub Actions, image)와 security update PR을 직접 연다. Branch 생성과 자동 merge는
-   매일 밤 22~07시 KST에만 하고, security update는 시간대와 상관없이 열고 merge한다. Patch·minor는 release
-   뒤 3일을 기다린다. Docker image digest update는 그 tag가 Docker Hub에 push된 뒤 3일을 기다린다. Dashboard에 lookup 경고
+1. Renovate가 non-major update(npm owner group, GitHub Actions, image)와 security update PR을 직접 연다. Renovate가 스스로 하는
+   branch 생성·갱신과 자동 merge는 매일 밤 22~07시 KST에만 하고, security update는 시간대와 상관없이 열고 merge한다. Dashboard에서 체크한 줄(3단계)은
+   시간대 밖에서도 다음 run에서 열린다. Patch·minor는 release 뒤 3일을 기다린다. Docker image digest update는 그 tag가
+   Docker Hub에 push된 뒤 3일을 기다린다. Dashboard에 lookup 경고
    ("Some release(s) did not have a releaseTimestamp …")가 보이면 tag의 release timestamp를 받지 못한 run(Docker Hub tags API
    실패 등)에서 digest update가 대기 없이 올라왔을 수 있다
    ([자동 merge 경계](../../architecture/platform/dependency-automation.md#자동-merge-경계)).
