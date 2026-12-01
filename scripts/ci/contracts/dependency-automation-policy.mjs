@@ -360,6 +360,48 @@ function validateMinimumReleaseAgeBehaviour(config) {
   }
 }
 
+// Renovate opens update branches and merges them only in the nightly KST window, so a daytime human PR does not have to
+// catch up with dev and rerun CI after each Renovate merge. A row a person ticks in the Dependency Dashboard still opens
+// outside the window, because a Dashboard check forces the PR past the schedule. updateNotScheduled false keeps open branches still outside the
+// window. automergeSchedule binds the merge time only because platformAutomerge is false (Renovate merges in its own run).
+// Vulnerability alerts keep Renovate's default empty schedule (they skip the schedule) and set automergeSchedule to at any
+// time (without it they would inherit the nightly window), so security fixes open and merge whenever a run finds them. stopUpdatingLabel names the label that a person adds to a Renovate PR that
+// needs a human fix, so Renovate stops rebasing and updating it.
+const UPDATE_WINDOW_TIMEZONE = 'Asia/Seoul';
+const UPDATE_WINDOW = ['* 22-23,0-6 * * *'];
+const UPDATE_WINDOW_KEYS = ['schedule', 'automergeSchedule', 'timezone', 'updateNotScheduled'];
+const STOP_UPDATING_LABEL = 'stop-updating';
+
+function validateUpdateWindow(config) {
+  if (config.timezone !== UPDATE_WINDOW_TIMEZONE) {
+    throw new TypeError(`timezone must be ${UPDATE_WINDOW_TIMEZONE}`);
+  }
+  if (!sameMembers(config.schedule, UPDATE_WINDOW)) {
+    throw new TypeError(`schedule must be the nightly window ${UPDATE_WINDOW.join(', ')}`);
+  }
+  if (!sameMembers(config.automergeSchedule, UPDATE_WINDOW)) {
+    throw new TypeError(`automergeSchedule must be the nightly window ${UPDATE_WINDOW.join(', ')}`);
+  }
+  if (config.updateNotScheduled !== false) {
+    throw new TypeError('updateNotScheduled must be false');
+  }
+  for (const rule of config.packageRules) {
+    for (const key of UPDATE_WINDOW_KEYS) {
+      if (key in rule) throw new TypeError(`packageRules must not override ${key}`);
+    }
+  }
+  const vulnerabilityAlerts = config.vulnerabilityAlerts ?? {};
+  if (!sameMembers(vulnerabilityAlerts.automergeSchedule, ['at any time'])) {
+    throw new TypeError('vulnerability fixes must automerge at any time');
+  }
+  for (const key of ['schedule', 'timezone', 'updateNotScheduled']) {
+    if (key in vulnerabilityAlerts) throw new TypeError(`vulnerabilityAlerts must not set ${key}`);
+  }
+  if (config.stopUpdatingLabel !== STOP_UPDATING_LABEL) {
+    throw new TypeError(`stopUpdatingLabel must be ${STOP_UPDATING_LABEL}`);
+  }
+}
+
 export function validateHostedRenovateConfig(config) {
   if (!config || typeof config !== 'object' || Array.isArray(config)) {
     throw new TypeError('Renovate config must be an object');
@@ -444,6 +486,7 @@ export function validateHostedRenovateConfig(config) {
   }
 
   validateAutomerge(config);
+  validateUpdateWindow(config);
   validateMinimumReleaseAgeBehaviour(config);
   validateDashboardVisibility(config);
   validatePnpmPins(config);

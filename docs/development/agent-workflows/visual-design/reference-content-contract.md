@@ -42,18 +42,18 @@ Exact copy 검증은 현재 DOM 전체를 고정하는 snapshot과 다릅니다.
 이 표는 **설계 map 예시**이며 새로운 법률 판단이나 전체 제품 parity 결과가 아닙니다. 파일 경로는 적지 않습니다. 실제 작업에서는
 그 화면의 owner README가 가리키는 source와 선택한 문서 revision을 다시 확인합니다.
 
-| Source / slot                                                     | 상태·보존할 의미                                               | 후보 destination 예시 / 검증                                                                              |
-| ----------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 공개 fallback 본문 → title, summaryItems, sections, changeSummary | 선택한 공개 문서 전체; 긴 문장·목록·표 caption/header/row 포함 | navigation+reading region 또는 단일 reading column; 두 후보에 같은 입력, text/value/visibility 비교       |
-| 문서 mapper → tocItems, versionLabel, date labels                 | heading anchor와 사용자-facing 시행본·날짜                     | 목차 위치는 바꿔도 anchor intent 유지; raw document ID/version은 provenance이며 화면 문구로 노출하지 않음 |
-| 문서 layout의 fallback 고지                                       | fallback source일 때 고지, api source와 구분                   | 헤더 아래 또는 문서 시작부; 글자가 DOM에만 있고 보이지 않으면 실패                                        |
-| 문서 action → print/copy/status                                   | 인쇄·복사 의미, 성공/미지원 피드백                             | 접근 가능한 도구 영역; prototype은 intent stub, 실제 구현은 browser API·failure test                      |
-| unavailable 상태                                                  | 문서 없음과 홈 이동; 실제 retry 버튼은 없음                    | 별도 상태 화면. 현재 inline 홈 문구 `홈으로 돌아가기`와 normal header의 `돔두리 홈으로`를 혼동하지 않음   |
-| 뒤로 가기 → back/home                                             | same-origin referrer면 back, 아니면 홈                         | 배치가 달라도 분기 의미 유지; prototype stub과 실제 history 동작 증거 구분                                |
+| Source / slot                                                                                  | 상태·보존할 의미                                                                                                                 | 후보 destination 예시 / 검증                                                                                                            |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 공개 열람 API 응답(게시본·마지막으로 확인한 판) → title, summaryItems, sections, changeSummary | 선택한 공개 문서 전체; 긴 문장·목록·표 caption/header/row 포함. Web에는 문안 사본이 없고 test·story·e2e 문안은 API seed에서 옴   | navigation+reading region 또는 단일 reading column; 두 후보에 같은 입력, text/value/visibility 비교                                     |
+| 문서 mapper → toc, effectiveDate·lastModifiedDate                                              | heading anchor와 사용자-facing 시행일·최종 수정일                                                                                | 목차 위치는 바꿔도 anchor intent 유지; raw document ID/version은 provenance이며 화면 문구로 노출하지 않음                               |
+| 마지막으로 확인한 판 안내                                                                      | 보관한 판을 보인다는 문장과 확인 시각(KST); 게시본에는 없음. 숨은 출처 표시(`published`·`last-success`)는 문구가 아님            | 문서 맨 위 status 안내; 글자가 DOM에만 있고 보이지 않으면 실패. 숨은 출처 표시는 배포 smoke가 읽으므로 유지                             |
+| 문서 action → print/copy/status                                                                | 인쇄·복사 의미, 성공/미지원 피드백                                                                                               | 접근 가능한 도구 영역; prototype은 intent stub, 실제 구현은 browser API·failure test                                                    |
+| 불러올 수 없음·없는 판 상태                                                                    | 불러올 수 없음은 `다시 시도`(그 문서의 지금 판 주소를 엶)와 홈 이동, 없는 판은 HTTP 404와 `지금 판 보기`·홈 이동; 출처 표시 없음 | 별도 상태 화면. 화면 안 `홈으로`와 header 로고 link의 접근 이름 `돔두리 홈으로`를 혼동하지 않음; 없는 판 화면에 다시 시도를 더하지 않음 |
+| 뒤로 가기 → back/home                                                                          | same-origin referrer면 back, 아니면 홈                                                                                           | 배치가 달라도 분기 의미 유지; prototype stub과 실제 history 동작 증거 구분                                                              |
 
 개인 기록을 가져오지 않고 공개 export를 사용할 수 있습니다. 본문이 개인정보의 **종류**를 설명한다는 사실을 실제 사용자
 데이터를 써도 된다는 허가로 해석하지 않습니다. 실행 증거에는 source/content hash, 렌더링할 leaf 값과 provenance-only 값을
-분리합니다. Public bundled copy 사용만으로 최신 법적 유효성, API·seed·가입 동의의 전체 정합성을 주장하지 않습니다.
+분리합니다. API seed나 마지막으로 확인한 판으로 그린 결과만으로 지금 게시본, API·가입 동의의 전체 정합성을 주장하지 않습니다.
 Unavailable/loading/consent 상태도 해당 route에서 실제 존재하는지 확인하고 다른 flow의 상태를 발명하지 않습니다.
 
 Prototype에는 허용된 stub과 제한을 명시합니다. 인쇄·clipboard·history·consent·analytics를 실제 호출하지 않는다면
