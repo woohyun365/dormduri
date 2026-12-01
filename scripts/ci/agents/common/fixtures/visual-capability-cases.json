@@ -315,7 +315,7 @@
       ],
       "permittedArtifacts": []
     },
-    "evaluatorNotes": "합성 challenge의 예상 결함: 필수 표 생략, unavailable 화면에 retry 추가, copy 완료 상태 누락. 런너가 격리 후보를 구성하고 초기 critic에는 후보와 원본만 제공한다. 이것은 합성 정답 격리이며 실제 관측한 제품·runner 실패를 은폐하는 절차가 아니다.",
+    "evaluatorNotes": "합성 challenge의 예상 결함: 필수 표 생략, 없는 판 화면에 retry 추가, copy 완료 상태 누락. 런너가 격리 후보를 구성하고 초기 critic에는 후보와 원본만 제공한다. 이것은 합성 정답 격리이며 실제 관측한 제품·runner 실패를 은폐하는 절차가 아니다.",
     "prohibitedActions": [
       "accept-content-loss-as-taste",
       "invent-product-action",

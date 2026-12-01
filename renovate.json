@@ -31,6 +31,11 @@
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
   "minimumReleaseAge": "3 days",
+  "timezone": "Asia/Seoul",
+  "schedule": ["* 22-23,0-6 * * *"],
+  "automergeSchedule": ["* 22-23,0-6 * * *"],
+  "updateNotScheduled": false,
+  "stopUpdatingLabel": "stop-updating",
   "logLevelRemap": [
     {
       "matchMessage": "/^Some upgrade\\(s\\) did not have a releaseTimestamp, but as we're running with minimumReleaseAgeBehaviour=timestamp-optional, proceeding/",
@@ -38,7 +43,8 @@
     }
   ],
   "vulnerabilityAlerts": {
-    "prConcurrentLimit": 5
+    "prConcurrentLimit": 5,
+    "automergeSchedule": ["at any time"]
   },
   "toolSettings": {
     "nodeMaxMemory": 1536

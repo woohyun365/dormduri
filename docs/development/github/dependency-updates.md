@@ -27,13 +27,15 @@
 
 ## Routine Renovate flow
 
-1. Renovate가 non-major update(npm owner group, GitHub Actions, image)와 security update PR을 직접 연다. Patch·minor는 release
-   뒤 3일을 기다린다. Docker image digest update는 그 tag가 Docker Hub에 push된 뒤 3일을 기다린다. Dashboard에 lookup 경고
+1. Renovate가 non-major update(npm owner group, GitHub Actions, image)와 security update PR을 직접 연다. Renovate가 스스로 하는
+   branch 생성·갱신과 자동 merge는 매일 밤 22~07시 KST에만 하고, security update는 시간대와 상관없이 열고 merge한다. Dashboard에서 체크한 줄(3단계)은
+   시간대 밖에서도 다음 run에서 열린다. Patch·minor는 release 뒤 3일을 기다린다. Docker image digest update는 그 tag가
+   Docker Hub에 push된 뒤 3일을 기다린다. Dashboard에 lookup 경고
    ("Some release(s) did not have a releaseTimestamp …")가 보이면 tag의 release timestamp를 받지 못한 run(Docker Hub tags API
    실패 등)에서 digest update가 대기 없이 올라왔을 수 있다
    ([자동 merge 경계](../../architecture/platform/dependency-automation.md#자동-merge-경계)).
 2. Security·patch·minor PR과 Docker image digest PR은 `CI summary`가 통과하고 `dev`에 최신이면 Renovate가 squash merge한다.
-   `dev`가 움직이면 Renovate가 branch를 rebase하고 CI가 다시 돈다. 사람은 이 PR을 merge하지 않는다.
+   `dev`가 움직이면 Renovate가 시간대 안 run에서 branch를 rebase하고 CI가 다시 돈다. 사람은 이 PR을 merge하지 않는다.
 3. Major와 pnpm 승인 줄은 [Dependency Dashboard #353](https://github.com/woohyun365/dormduri/issues/353)에서 한 후보만 체크해
    PR을 연다. pnpm은 아래 [pnpm package-manager 변경](#pnpm-package-manager-변경)의 비교를 먼저 한다.
    `Create all pending approval PRs at once`는 체크하지 않는다. 취약점을 고치는 version이 major뿐인 security update PR은
@@ -41,6 +43,9 @@
 4. Major PR과 GitHub Actions digest PR(같은 tag가 다른 commit을 가리킴)은 아래 checklist로 읽고 사람이 squash merge한다.
 5. CI가 실패한 bot PR은 자동 merge되지 않는다. Bot branch에 사람 commit을 더하지 않고, 호환성 수정은 fresh `dev` 기반 branch에서
    한다. 실패 원인이 bot이 갱신한 값을 복제한 test면 [CI README](../ci/README.md)의 기준대로 test를 구조 검사로 바꾼다.
+   사람이 고쳐야 하는 bot PR에는 `stop-updating` 라벨을 붙여 Renovate가 그 branch를 rebase·갱신하지 않게 한다(고칠 동안 같은
+   실패로 CI가 다시 돌지 않음). 고친 사람 PR이 `dev`에 merge되면 라벨을 뗀다. 그러면 Renovate가 다음 run에서 branch를 다시
+   맞추고, 사람 PR이 같은 갱신을 담아 더 바꿀 판이 없으면 PR을 닫는다.
 6. Dashboard edit webhook이 job을 시작하지 않으면 Mend Portal에서 Run Renovate Scan을 한 번 실행한다.
 
 Mend Portal Automated PRs의 운영값은 ON이다(목표와 마지막 확인 값은
