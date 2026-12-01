@@ -88,7 +88,14 @@
       "@repo/shared",
       "@repo/tsconfig"
     ],
-    "overrideSelectors": ["@prisma/config>effect", "esbuild", "postcss"],
+    "overrideSelectors": [
+      "@joshwooding/vite-plugin-react-docgen-typescript>glob",
+      "@prisma/config>effect",
+      "@sentry/bundler-plugins>glob",
+      "@swc/cli>minimatch",
+      "esbuild",
+      "postcss"
+    ],
     "lockfile": "pnpm-lock.yaml"
   },
   "groups": {

@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 
 import {
+  compareVersions,
   findMinimumVersionViolations,
   lockResolutionVersions,
 } from '../dependencies/dependency-health-contract.mjs';
@@ -172,8 +173,14 @@ test('retained security overrides and resolved lock entries keep the known vulne
       workspace,
       lockfile,
       minimumWorkspaceOverrides: {
+        // The Storybook docgen plugin 0.7 (^13.0.1) and the Sentry bundler plugins 10 (^13.0.6) admit
+        // only glob 13; 14.0.6 carries the GHSA-qxr8-q827-836c fix.
+        '@joshwooding/vite-plugin-react-docgen-typescript>glob': '14.0.6',
         // @prisma/config pins effect exactly; 3.22.1 carries the GHSA-7589-6fvf-x4pw fix.
         '@prisma/config>effect': '3.22.1',
+        '@sentry/bundler-plugins>glob': '14.0.6',
+        // @swc/cli 0.8.2 declares ^9.0.3; 11.0.1 carries the GHSA-g3hv-75wg-m249 fix.
+        '@swc/cli>minimatch': '11.0.1',
         // 8.5.28 is the repository floor, not an advisory fix: the newest PostCSS advisory
         // (GHSA-fxqj-rqcc-2cmp) is fixed in 8.5.23, the version Next pins.
         postcss: '8.5.28',
@@ -192,9 +199,8 @@ test('retained security overrides and resolved lock entries keep the known vulne
         // socket.io 4.8.4 declares ~6.6.0; 6.6.12 carries the GHSA-v775-f652-7rv6 fix.
         'engine.io': '6.6.12',
         'fast-uri': '3.1.9',
-        // The Sentry bundler plugins (^13.0.6) and the Storybook docgen plugin (^13.0.1) resolve 13.0.7, the
-        // GHSA-3g3m-2fjr-6pw4 fix; GHSA-qxr8-q827-836c needs glob 14 (classification mitigation).
-        glob: '13.0.7',
+        // The two glob overrides above resolve 14.0.6, which also carries the GHSA-3g3m-2fjr-6pw4 fix.
+        glob: '14.0.6',
         // js-yaml has a conditional floor below: ESLint 10 dropped @eslint/eslintrc, its only parent.
         multer: '2.5.0',
         mysql2: '3.24.3',
@@ -227,6 +233,17 @@ test('retained security overrides and resolved lock entries keep the known vulne
           })
         : [`undici@${version} is on a major line without a floor`];
     }),
+    [],
+  );
+
+  // minimatch keeps two lines: the ESLint plugins declare ^3.1.x, below GHSA-g3hv-75wg-m249 (>= 7.0.0),
+  // and every other parent resolves 11.x. A resolution inside the advisory range fails.
+  const minimatchVersions = lockResolutionVersions(lockfile, 'minimatch');
+  assert.ok(minimatchVersions.length > 0, 'missing lock resolution: minimatch');
+  assert.deepEqual(
+    minimatchVersions.filter(
+      (version) => compareVersions(version, '7.0.0') >= 0 && compareVersions(version, '11.0.1') < 0,
+    ),
     [],
   );
 
@@ -290,10 +307,13 @@ test('retained security overrides and resolved lock entries keep the known vulne
     'flatted@3.3.3',
     'form-data@4.0.5',
     'glob@13.0.6',
+    'glob@13.0.7',
     'hono@4.12.18',
     'js-yaml@4.1.1',
     'js-yaml@4.3.1',
     'lodash@4.17.23',
+    'minimatch@9.0.9',
+    'minimatch@10.2.6',
     'multer@2.1.1',
     'multer@2.2.0',
     'mysql2@3.15.3',
