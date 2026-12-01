@@ -66,7 +66,7 @@
     },
     {
       "name": "cross-spawn",
-      "owner": "prisma-toolchain-and-lint-tooling",
+      "owner": "prisma-toolchain-lint-and-api-build",
       "parent": "prisma > @prisma/dev > foreground-child, ESLint, and execa via @swc/cli (Nest CLI) binary checks",
       "classification": "shipped-not-called",
       "action": "artifact-remediation",
