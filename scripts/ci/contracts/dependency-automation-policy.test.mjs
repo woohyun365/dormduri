@@ -904,3 +904,57 @@ test('puts the root and CI pnpm pins on one dashboard approval line for every up
     /automerge rules must match only minor, patch, or digest/u,
   );
 });
+
+test('gathers Renovate updates and automerge into the nightly KST window while security fixes merge at any time', () => {
+  const policy = validateHostedRenovateConfig(renovateConfig);
+  const nightly = ['* 22-23,0-6 * * *'];
+
+  assert.equal(policy.timezone, 'Asia/Seoul');
+  assert.deepEqual(policy.schedule, nightly);
+  assert.deepEqual(policy.automergeSchedule, nightly);
+  assert.equal(policy.updateNotScheduled, false);
+  assert.deepEqual(policy.vulnerabilityAlerts.automergeSchedule, ['at any time']);
+  assert.equal(policy.stopUpdatingLabel, 'stop-updating');
+
+  for (const [mutate, message] of [
+    [(config) => delete config.timezone, /timezone must be Asia\/Seoul/u],
+    [(config) => (config.timezone = 'UTC'), /timezone must be Asia\/Seoul/u],
+    [(config) => (config.schedule = ['at any time']), /schedule must be the nightly window/u],
+    [(config) => delete config.schedule, /schedule must be the nightly window/u],
+    [
+      (config) => (config.automergeSchedule = ['* 0-23 * * *']),
+      /automergeSchedule must be the nightly window/u,
+    ],
+    [(config) => delete config.updateNotScheduled, /updateNotScheduled must be false/u],
+    [(config) => (config.updateNotScheduled = true), /updateNotScheduled must be false/u],
+    [
+      (config) => (config.packageRules[0].schedule = ['at any time']),
+      /packageRules must not override schedule/u,
+    ],
+    [
+      (config) => (config.packageRules[0].automergeSchedule = ['at any time']),
+      /packageRules must not override automergeSchedule/u,
+    ],
+    [
+      (config) => delete config.vulnerabilityAlerts.automergeSchedule,
+      /vulnerability fixes must automerge at any time/u,
+    ],
+    [
+      (config) => (config.vulnerabilityAlerts.automergeSchedule = ['* 22-23,0-6 * * *']),
+      /vulnerability fixes must automerge at any time/u,
+    ],
+    [
+      (config) => (config.vulnerabilityAlerts.schedule = ['* 22-23,0-6 * * *']),
+      /vulnerabilityAlerts must not set schedule/u,
+    ],
+    [(config) => delete config.stopUpdatingLabel, /stopUpdatingLabel must be stop-updating/u],
+    [
+      (config) => (config.stopUpdatingLabel = 'renovate-stop'),
+      /stopUpdatingLabel must be stop-updating/u,
+    ],
+  ]) {
+    const config = structuredClone(renovateConfig);
+    mutate(config);
+    assert.throws(() => validateHostedRenovateConfig(config), message);
+  }
+});
