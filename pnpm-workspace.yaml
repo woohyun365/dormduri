@@ -37,17 +37,21 @@ overrides:
   # @prisma/config declares effect 3.22.1 or newer.
   '@prisma/config>effect': 3.22.5
   # GHSA-qxr8-q827-836c is fixed only in glob 14.0.6, but the last @sentry/bundler-plugins
-  # 10.x (^13.0.6, Web build) and the docgen plugin 0.7 that Storybook 10.6 declares
-  # (^13.0.1, Storybook builds) admit only glob 13. Both call the glob() and globSync()
-  # API that glob 14 keeps; the Web build and both Storybook builds are the regression.
-  # Remove the Sentry line with @sentry/nextjs 11 (#758, glob ^14.0.3), and the docgen
-  # line when @storybook/react-vite declares docgen 0.9.1+ (no glob) or drops it.
+  # 10.x (^13.0.6, Web source map upload) and the docgen plugin 0.7 that Storybook 10.6
+  # declares (^13.0.1, react-docgen-typescript only) admit only glob 13. Both call glob()
+  # or globSync() with options glob 14 keeps. Neither call runs today (upload is off and
+  # Storybook keeps react-docgen), so the builds do not test them; the regression is each
+  # caller's real options on a Web build output under the old and new glob, rerun before
+  # a new glob major. Remove the Sentry line with @sentry/nextjs 11 (#758, glob ^14.0.3),
+  # and the docgen line when @storybook/react-vite declares docgen 0.9.1+ or drops it.
   '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.6
   '@sentry/bundler-plugins>glob': 14.0.6
   # @swc/cli 0.8.2 (Nest SWC builder) declares minimatch ^9.0.3, below the
-  # GHSA-g3hv-75wg-m249 fix (11.0.1); it calls only minimatch(), which 11 keeps. Both
-  # API builds are the regression (same output). Remove it when @swc/cli declares
-  # minimatch 11.0.1 or newer.
+  # GHSA-g3hv-75wg-m249 fix (11.0.1). It calls only minimatch(), which 11 keeps, and only
+  # in watch mode (nest start --watch applies the nest-cli.json ignore list) and for
+  # --only; nest build hands ignore to tinyglobby. The regression is the watch ignore
+  # verdicts for both API sources under the old and new minimatch. Remove it when
+  # @swc/cli declares minimatch 11.0.1 or newer.
   '@swc/cli>minimatch': 11.0.9
 
 catalog:
