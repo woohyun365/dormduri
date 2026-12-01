@@ -116,7 +116,7 @@
       "parent": "@sentry/bundler-plugins via @sentry/nextjs 10, and the Storybook React docgen plugin",
       "classification": "build-only",
       "action": "documented-mitigation",
-      "mitigation": "glob runs only in the Web build and the Storybook build; it is absent from the Web and backoffice Web standalone output and from the API deploy outputs. Both parents' ranges (^13.0.6 and ^13.0.1) resolve 13.0.7, the GHSA-3g3m-2fjr-6pw4 fix. GHSA-qxr8-q827-836c (ignore patterns skip the braceExpandMax limit) is fixed only in the glob 14 major, outside both ranges; both callers pass repository-authored ignore patterns, so an attacker-supplied brace pattern does not reach glob.",
+      "mitigation": "glob runs only in the Web build and the Storybook build; it is absent from the Web and backoffice Web standalone output and from the API deploy outputs. Both parents' ranges (^13.0.6 and ^13.0.1) resolve 13.0.7, the GHSA-3g3m-2fjr-6pw4 fix. GHSA-qxr8-q827-836c (ignore patterns skip the braceExpandMax limit) is fixed only in the glob 14 major, outside both ranges; no untrusted pattern reaches glob: the Web Sentry build keeps source map steps disabled unless the release env flags are all set (the bundler plugin globs build output only in those steps), and both Storybook configs keep the react-docgen default, so the docgen-typescript plugin that globs is not loaded; any pattern either caller uses is a library default or repository configuration.",
       "revisit": "Recheck when the Web moves to @sentry/nextjs 11 (#758; @sentry/bundler-plugins 11 declares glob ^14.0.3), when Storybook adopts the docgen plugin 0.9 line (no glob), or when a caller passes a signal or untrusted patterns."
     },
     {
