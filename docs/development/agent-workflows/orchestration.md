@@ -21,7 +21,7 @@ Agent 수 자체를 품질 지표로 사용하지 않습니다. sequential task,
 
 공통 입력·책임은 [Independent lane and child task contract](./request-intake/delegation.md)를 따릅니다.
 현재 host의 [adapter](./adapters/README.md)가 공통 packet을 실제 역할·권한에 연결합니다. 공통 문서와 정적 validator는
-실행 engine이 아닙니다. **Codex/OMX를 사용하는 경우에만** `scripts/agents/codex/child-task-contract.mjs`의
+실행 engine이 아닙니다. **Codex를 사용하는 경우에만** `scripts/agents/codex/child-task-contract.mjs`의
 recommendation을 확인하며, 그 helper도 child를 직접 생성하지 않습니다.
 
 Child task에는 다음을 포함합니다.
@@ -85,13 +85,12 @@ snapshot만 task-local evidence에 짧게 남기며 비용 때문에 생략하�
 후속 사실 확인·보고·만료 조건도 공통 계약과 [QA owner](./qa.md)를 따릅니다. 지침은 native message ACL이나 자동 CC가 아닙니다.
 지원/권한이 불명확하면 중계하고, 반복 peer 의존성은 Parent가 순차화합니다. 선택적 native specialist를 자동 runtime Team으로
 취급하지 않으며 명시적 Team 실행에는 해당 host-authority/lifecycle 제약도 별도로 적용합니다.
-Codex/OMX의 Team/Conductor는 그 adapter를 선택했을 때만 적용되는 실행 방식입니다.
 
 ## Subagent lifecycle
 
 Child 완료·capacity 오류·turn 종료 시 Parent는 결과를 회수하고 실제 host가 제공하는 종료/자원 반환 capability를
 확인합니다. 완료 선언과 종료·slot 반환을 같은 상태로 취급하지 않으며 후속 배정은 현재 host의 관측에 따릅니다.
-[Codex/OMX subagent lifecycle](./subagent-lifecycle.md)의 exact close/continuation 절차와 상한은 Codex adapter에 한정합니다.
+[Codex subagent lifecycle](./subagent-lifecycle.md)의 exact close/continuation 절차와 상한은 Codex adapter에 한정합니다.
 Claude Code는 [Claude adapter](./adapters/claude-code.md)와 현재 native surface를 확인합니다.
 
 ## Git branch/worktree isolation
@@ -112,7 +111,7 @@ recurring human production owner가 생길 때 CODEOWNERS와 non-author approval
 
 앞의 single-first·context·소유권·검증 계약은 모든 coding agent에 공통입니다. 모델·effort 기본값, 역할 설정,
 runtime API·명령·권한 동작은 이름만으로 이식되지 않습니다. [Adapter index](./adapters/README.md)에서 현재 host를
-명시적으로 선택합니다. Codex/OMX는 [Codex/OMX adapter](./adapters/codex.md), Claude Code는
+명시적으로 선택합니다. Codex는 [Codex adapter](./adapters/codex.md), Claude Code는
 [Claude Code adapter](./adapters/claude-code.md)의 실제 capability를 확인합니다. 제3 host에 Codex 값을 자동 대입하지 않습니다.
 선택적 위임 미지원은 승인 범위의 direct/sequential 작업으로 제한합니다. 필수 독립 QA·권한 증거가 부족하면 gap/NO-GO이며,
 prompt label이나 다른 CLI로 미지원 기능·권한을 가장하지 않습니다.
@@ -219,7 +218,7 @@ Legal 정책과 FE/BE를 함께 바꾸는 작업은 정책 결정을 먼저 고�
 Fan-in 이후 leader는 source 누락, conflicting inference, unresolved high-risk decision, changed file ownership과 실제
 verification을 확인합니다. Blocking finding이 남으면 완료로 판정하지 않습니다.
 
-Codex/OMX의 machine-checkable native dispatch, one-alternate recovery와 synthesis input validation은
+Codex의 machine-checkable native dispatch, one-alternate recovery와 synthesis input validation은
 [Bounded orchestration, recovery, and leader synthesis](./request-intake/orchestration-recovery.md)를 따릅니다. 이
 policy는 child lifecycle을 실행하지 않으며 최종 completion authority를 갖지 않습니다. Codex child의 completed 결과는 leader
 보고만으로 받지 않고 Parent session의 [subagent hook 기록](./adapters/codex-native-registry.md#subagent-hook-guardrail과-완료-관측)이 호출 시점

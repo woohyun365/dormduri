@@ -154,7 +154,7 @@ read surface를 제공하더라도 local CLI workflow의 primary owner가 자동
 다르며 같은 행동을 Connector나 다른 shell로 우회하지 않습니다. 기존 control-plane fallback 계약도 실행 권한을 추가하지
 않습니다. 일상 credential에 billing/admin 권한을 합쳐 해결하지 않습니다.
 
-## GitHub connector와 Codex/OMX GitHub workflow
+## GitHub connector와 Codex GitHub workflow
 
 GitHub connector는 local gh token을 사용하지 않습니다. ChatGPT/Codex의 app OAuth와 GitHub App installation이 별도로
 결정하며, local gh login이 connector access를 넓히거나 복구하지 않습니다.
@@ -180,7 +180,6 @@ GitHub connector는 local gh token을 사용하지 않습니다. ChatGPT/Codex�
 | `github:yeet`                | local Git commit/push + connector PR 생성          | Git HTTPS write; connector 실패 시 authenticated gh fallback |
 | `github:gh-fix-ci`           | gh Actions checks·logs·rerun                       | `repo` scope; rerun에는 Actions write capability             |
 | `github:gh-address-comments` | connector summary + `gh api graphql` review thread | `repo` scope; unresolved/resolved thread read                |
-| OMX orchestration            | local/team workflow                                | GitHub 기능을 호출하지 않으면 GitHub token 불필요            |
 
 ChatGPT/Codex app access는 GitHub의 source permission을 넘을 수 없습니다. Connector access 문제는 ChatGPT Apps와 GitHub
 installation을 확인하고, gh 문제는 local CLI auth를 확인합니다.

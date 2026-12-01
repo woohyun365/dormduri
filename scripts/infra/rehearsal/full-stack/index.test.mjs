@@ -50,7 +50,6 @@ test('full-stack runner proves product, observability, secret and cleanup bounda
   assert.match(runner, /runtime-artifact-secret-scan/u);
   assert.match(runner, /cleanup-idempotency/u);
   assert.match(runner, /cleanupPass\(\);[\s\S]*cleanupPass\(\);/u);
-  assert.doesNotMatch(runner, /\.omx\/(?:reports|artifacts|screenshots)/u);
 });
 
 test('full-stack Web runs the full-stack-web-rehearsal profile against the real API', () => {

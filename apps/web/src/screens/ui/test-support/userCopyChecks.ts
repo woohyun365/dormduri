@@ -2,7 +2,7 @@
 // names no plan, issue, internal path, raw id or internal state. INTERNAL_COPY_PATTERN is the e2e
 // negative pattern the public legal pages have kept since the legal refactor.
 export const INTERNAL_COPY_PATTERN =
-  /\.omx|apps\/web|web-terms-privacy-refactor-plan|active 사용자|user-facing|read model|payload|tombstone|cache|active 계정|ticket|공개 API/i;
+  /apps\/web|web-terms-privacy-refactor-plan|active 사용자|user-facing|read model|payload|tombstone|cache|active 계정|ticket|공개 API/i;
 
 // Raw version keys and ids, the contract's internal state names (only addresses may carry a version
 // key), plan decision ids and issue numbers.

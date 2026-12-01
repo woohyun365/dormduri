@@ -69,10 +69,10 @@ test('rejects local-only leakage and premature acceptance in a proposed plan', (
   input.status = 'proposed';
   input.targetPaths = [
     {
-      path: '.omx/state/session.json',
+      path: '.codex/state/session.json',
       intendedState: 'local-only',
       trackingState: 'tracked',
-      trackingEvidence: 'git ls-files --error-unmatch .omx/state/session.json',
+      trackingEvidence: 'git ls-files --error-unmatch .codex/state/session.json',
     },
   ];
   input.acceptance = [

@@ -353,7 +353,7 @@ test('this repository: the binding allowlist passes and .claude files are left t
   const { checkTrackedScope } = await scopeModule();
   const { issues, report } = checkTrackedScope(repoRoot, loadWorkspaceLayout());
   assert.deepEqual(issues, []);
-  // Ignored roots' tracked files, root markers and the tracked files of tracked agent roots (Owner 2026-10-26 P1c 1.1).
+  // Ignored roots' tracked files and the tracked files of tracked agent roots (Owner 2026-10-26 P1c 1.1).
   assert.deepEqual(
     report.files.map((file) => file.path).sort(),
     [

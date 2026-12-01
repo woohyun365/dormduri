@@ -323,7 +323,7 @@ nginx는 다음 route만 API upstream으로 전달한다.
 - private allowlist와 bearer guard를 통과한 `/internal/metrics`
 
 REST CORS와 realtime origin은 각 explicit allowlist를 사용한다. Base candidate에 placeholder TLS
-certificate를 mount하지 않는다. API/Web image는 non-root user로 실행하며 `.env`, `.omx`, local
+certificate를 mount하지 않는다. API/Web image는 non-root user로 실행하며 `.env`, local
 stress·rehearsal secret surface를 포함하지 않는다. API runtime image는 `pnpm deploy` 결과의 `package.json`·`node_modules`와 build한
 `dist`·`prisma`만 담고 `apps/api`의 source·test·개발 설정은 담지 않는다. migrate image는 npm cache와 `ssl-cert`의 snakeoil key를
 지운다. 두 image는 push 전에 image secret scan(`scripts/infra/user-host/image-secret-scan.mjs`)을 통과한다.

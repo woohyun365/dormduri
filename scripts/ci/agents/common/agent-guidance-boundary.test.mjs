@@ -136,6 +136,37 @@ test('repository guidance is available to clean clones and remains within the st
   );
 });
 
+test('the AGENTS.md repository map names every pnpm workspace package path', () => {
+  const workspace = readFileSync(resolve(repoRoot, 'pnpm-workspace.yaml'), 'utf8');
+  const entries = /^packages:\n((?: {2}- .+\n)+)/mu
+    .exec(workspace)?.[1]
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.replace(/^ {2}- /u, '').replace(/^(['"])(.*)\1$/u, '$2'));
+  assert.ok(entries?.length, 'pnpm-workspace.yaml must list packages');
+  const tracked = trackedPaths();
+  // A trailing `/*` stands for each tracked directory below it; the map names each of them, not the pattern.
+  const expected = entries.flatMap((entry) => {
+    if (!entry.endsWith('/*')) return [entry];
+    const parent = entry.slice(0, -1);
+    return [
+      ...new Set(
+        tracked
+          .filter((path) => path.startsWith(parent) && path.slice(parent.length).includes('/'))
+          .map((path) => parent + path.slice(parent.length).split('/')[0]),
+      ),
+    ];
+  });
+  const agents = readFileSync(rootAgentsPath, 'utf8');
+  const map = /^## 2\. Repository map\n([\s\S]*?)^## /mu.exec(agents)?.[1] ?? '';
+  const named = new Set([...map.matchAll(/`([^`]+)`/gu)].map((match) => match[1]));
+  assert.deepEqual(
+    expected.filter((path) => !named.has(path)),
+    [],
+    'AGENTS.md §2 Repository map must name each workspace package path',
+  );
+});
+
 test('repository guidance does not depend on retired workflow names or documentation paths', () => {
   const source = readFileSync(rootAgentsPath, 'utf8');
   const forbiddenReferences = [
@@ -279,7 +310,7 @@ test('agentic decisions and orchestration keep bounded single-first routing', ()
     assert.match(decisions, new RegExp(`DA-${String(index).padStart(3, '0')}`, 'u'));
   }
   assert.match(orchestration, /single agent/u);
-  assert.match(orchestration, /Codex\/OMX adapter/u);
+  assert.match(orchestration, /\[Codex adapter\]\(\.\/adapters\/codex\.md\)/u);
   assert.match(orchestration, /Claude Code adapter/u);
   assert.match(codexEffortRouting, /Pass 1/u);
   assert.match(codexEffortRouting, /Pass 2/u);
@@ -419,7 +450,7 @@ test('local workspace roots ignore content and keep only guidance files for clea
   for (const path of localWorkspaceReadmes) assert.equal(result[path], false, path);
 
   const dockerIgnore = readFileSync(resolve(repoRoot, '.dockerignore'), 'utf8');
-  for (const entry of ['.artifacts', '.local-docs', '.plans', '.omc', '.omx'])
+  for (const entry of ['.artifacts', '.local-docs', '.plans'])
     assert.match(dockerIgnore, new RegExp(`^${entry.replace('.', '\\.')}$`, 'mu'), entry);
 });
 

@@ -51,7 +51,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    untracked이거나 `--basis` commit 뒤 바뀌었으면 `reference-path-changed`, `--basis`가 commit이 아니면 비교하지 않고 `warnings`에 `reference-paths-unchecked`). 바뀐 파일은 `paths`에 둡니다(ignored 파일은 바뀜을 검사할
    수 없음). `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native review --parent-subject <absolute-subject-path> --session ${CLAUDE_SESSION_ID}`로
    `logHeader`를 받습니다.
-   - `paths`의 `.omc/`·`.omx/`·`.codex/state/`·`.claude/projects/` 아래 경로는 `local-state-path:<path>`로, Home(`~`) 경로와
+   - `paths`의 `.codex/state/`·`.claude/projects/` 아래 경로는 `local-state-path:<path>`로, Home(`~`) 경로와
      절대 경로는 `path-not-repository-relative:<path>`로 거부됩니다(`lifecycleDraft`도 같음). 추적 `.claude/` 설정·skill·역할
      파일은 해당하지 않습니다.
    - `request`에 완료형 구현 서술(`고쳤다`·`구현했다` 등)이 있으면 출력 `warnings`에 `request-implementation-marker`가 나오고 packet

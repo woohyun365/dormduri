@@ -142,7 +142,7 @@ test('capability closeout separates known no-close from unknown and native relea
   assert.match(body, /host.*인증.*권한.*생성하지/u);
   const entry = section(ownerPaths[2], 'Subagent lifecycle');
   assert.match(entry, /실제 host.*capability/u);
-  assert.match(entry, /Codex\/OMX subagent lifecycle/u);
+  assert.match(entry, /Codex subagent lifecycle/u);
   assert.doesNotMatch(entry, /완료 thread를 지원 도구로 종료한 뒤/u);
 });
 
