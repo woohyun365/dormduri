@@ -56,7 +56,7 @@ test('the core manifest and the KNU binding validate with the retention vocabula
   // The core default names no KNU root.
   assert.doesNotMatch(
     readFileSync(resolve(repoRoot, MANIFEST_FILES[0]), 'utf8'),
-    /\.(?:plans|artifacts|omc|omx)\b|\.local-docs|knu/iu,
+    /\.(?:plans|artifacts)\b|\.local-docs|knu/iu,
   );
   assert.deepEqual(layout.core.retentionClasses, [
     'current-input',
@@ -145,10 +145,6 @@ test('manifest validation rejects unknown fields, values outside the vocabulary 
     ['path escape', ({ binding }) => (binding.roots[0].path = '../outside')],
     ['schema', ({ core }) => (core.schema = 'htc-workspace-layout-core/v0')],
     // The guard matches these values against one path segment.
-    [
-      'nested state path with a slash',
-      ({ binding }) => (binding.roots.find((root) => root.nestedState).path = '.omc/state'),
-    ],
     ['retired root name with a slash', ({ binding }) => (binding.retiredRoots[0].name = 'a/b')],
     ['guard exclusion with a slash', ({ binding }) => binding.guardExclusions.push('apps/web/out')],
   ];
@@ -315,23 +311,12 @@ async function namedConstants() {
 function namedConstantMismatches(layout, actual) {
   const path = (id) => rootPath(layout, id);
   const ignored = layout.roots.filter((root) => root.tracking === 'ignored');
-  const overlayTracked = layout.roots.filter(
-    (root) => root.tracking === 'tracked' && root.creator.includes('overlay'),
-  );
-  const markers = layout.roots.flatMap((root) => (root.marker ? [root.marker] : []));
-  // Ignored roots whose tracked files change in a PR, tracked overlay roots and the overlay markers route to
-  // repo-policy.
-  const classifierExpected = [
-    ...ignored
-      .filter((root) => root.trackedFiles || root.trackedFilesOwner)
-      .map((root) => `${root.path}/`),
-    ...overlayTracked.map((root) => `${root.path}/`),
-    ...markers,
-  ].sort();
-  const classifierNamed = new Set([
-    ...[...ignored, ...overlayTracked].map((root) => `${root.path}/`),
-    ...markers,
-  ]);
+  // Ignored roots whose tracked files change in a PR route to repo-policy.
+  const classifierExpected = ignored
+    .filter((root) => root.trackedFiles || root.trackedFilesOwner)
+    .map((root) => `${root.path}/`)
+    .sort();
+  const classifierNamed = new Set(ignored.map((root) => `${root.path}/`));
   const expected = {
     PLAN_ROOT: path('plans'),
     DEFAULT_ARTIFACTS_DIRECTORY: path('tools'),
@@ -418,7 +403,7 @@ test('the guard exclusion list is the non-agent .gitignore rules that can create
 // project (its specs lived under apps/api before they moved there), without tests, fixtures (their test guards them) and
 // the manifests themselves. A literal is a root name that is neither in a whole-line comment nor a property access
 // (`value.artifacts`, `value?.artifacts`) or a spread identifier (`...artifacts`); an escaped regex root is a literal.
-const ROOT_NAME = /\.(?:plans|omc|omx)\b|\.codex.{0,2}state|\.local-docs|\.artifacts/gu;
+const ROOT_NAME = /\.plans\b|\.codex.{0,2}state|\.local-docs|\.artifacts/gu;
 const COMMENT_LINE = /^(?:\/\/|\/\*|\*|#)/u;
 
 function scanUniverse(paths) {

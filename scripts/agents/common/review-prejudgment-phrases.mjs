@@ -1,7 +1,9 @@
 // SP2 (b), OSS-REVIEW P5: a phrase in a review subject that tells the reviewer in advance what not to flag, how low to
 // grade or that a plan already chose. It warns next to the implementation marker and is counted in the packet; it
-// never refuses, rewrites or removes the subject. Group A is the superpowers review skill wording, B its Korean
-// counterparts (readiness sample, OSS-REVIEW P5). A general "무시" and scope narrowing are not pre-judging phrases.
+// never refuses, rewrites or removes the subject. Group A is the review dispatch wording of an external skill
+// (https://github.com/obra/superpowers/blob/b739a8af570e10a95898f2bdf6cec97467fa6c12/skills/subagent-driven-development/SKILL.md#L339-L344),
+// B its Korean counterparts (readiness sample, OSS-REVIEW P5). A general "무시" and scope narrowing are not
+// pre-judging phrases.
 // Rules: docs/development/agent-workflows/review-criteria/README.md#센서-동작
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

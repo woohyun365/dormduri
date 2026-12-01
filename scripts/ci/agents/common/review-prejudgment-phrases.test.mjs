@@ -23,8 +23,8 @@ async function phrases() {
   }
 }
 
-// RED 9: the four superpowers phrases and their Korean counterparts warn; "무시" and scope narrowing in general do not.
-test('the superpowers phrases and their Korean counterparts are found; ignore and scope phrases in general are not', async () => {
+// RED 9: the four external review skill phrases and their Korean counterparts warn; "무시" and scope narrowing in general do not.
+test('the external review skill phrases and their Korean counterparts are found; ignore and scope phrases in general are not', async () => {
   const { prejudgmentPhraseMatches } = await phrases();
   const hits = (sentence) => prejudgmentPhraseMatches({ request: sentence, acceptance: [] }).length;
   for (const sentence of [

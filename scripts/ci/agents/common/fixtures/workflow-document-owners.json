@@ -12,7 +12,7 @@
       "path": "docs/development/agent-workflows/README.md",
       "owner": "general development workflow owner",
       "kind": "explanation",
-      "rationale": "최소 guide 선택과 source freshness를 유지하되 Subagent lifecycle의 무조건 탐색을 Codex 조건으로 바꾸고 .omx memory 예시를 공통 의미와 분리한다."
+      "rationale": "최소 guide 선택과 source freshness를 유지하되 Subagent lifecycle의 무조건 탐색을 Codex 조건으로 바꾸고 Codex memory 예시를 공통 의미와 분리한다."
     },
     {
       "path": "docs/development/agent-workflows/adapters/README.md",
@@ -132,7 +132,7 @@
       "path": "docs/development/agent-workflows/getting-started.md",
       "owner": "general development workflow owner",
       "kind": "explanation",
-      "rationale": "공통 요청 예시와 명시적 host 선택을 유지하되 OMX launch/approve/rule 확인 절차는 Codex startup owner로 분리한다."
+      "rationale": "공통 요청 예시와 명시적 host 선택을 유지하되 Codex launch/approve/rule 확인 절차는 Codex startup owner로 분리한다."
     },
     {
       "path": "docs/development/agent-workflows/lifecycle-state-machine.md",
@@ -168,7 +168,7 @@
       "path": "docs/development/agent-workflows/plan-authoring/core.md",
       "owner": "general development workflow owner",
       "kind": "normative",
-      "rationale": "Decision/OQ·dependency·acceptance·readiness gate와 enforcement enum은 공통이다. native-runtime 설명의 Codex/OMX 예시만 조건부로 분리하고 stable anchor를 보존한다."
+      "rationale": "Decision/OQ·dependency·acceptance·readiness gate와 enforcement enum은 공통이다. native-runtime 설명의 Codex 예시만 조건부로 분리하고 stable anchor를 보존한다."
     },
     {
       "path": "docs/development/agent-workflows/plan-authoring/cross-cutting/operations-release.md",
@@ -552,7 +552,7 @@
       "path": "docs/development/agent-workflows/visual-design/design-task-orchestration.md",
       "owner": "general development workflow owner",
       "kind": "domain",
-      "rationale": "연구/설계/구현/critic과 one-writer는 공통이다. role/effort/OMX 호출은 Codex destination으로 분리한다. 최대 두 independent advisory lane과 maker/checker 최대 두 cycle은 공통 task-shape budget으로 유지하며 cap6/runtime concurrency와 분리한다."
+      "rationale": "연구/설계/구현/critic과 one-writer는 공통이다. role/effort 호출은 Codex destination으로 분리한다. 최대 두 independent advisory lane과 maker/checker 최대 두 cycle은 공통 task-shape budget으로 유지하며 cap6/runtime concurrency와 분리한다."
     },
     {
       "path": "docs/development/agent-workflows/visual-design/device-presentation-and-verification.md",

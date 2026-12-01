@@ -34,20 +34,12 @@ function fixtureRepository(files) {
   return { root, git };
 }
 
-test('host runtime state below the root and retired root names are reported', () => {
-  const issues = findWorkspaceLayoutIssues([
-    'apps/web/.omx/',
-    'docs/development/troubleshooting/.omc/',
-    'artifacts/',
-    'local-docs/',
-    'references/',
-  ]);
+test('retired root names are reported', () => {
+  const issues = findWorkspaceLayoutIssues(['artifacts/', 'local-docs/', 'references/']);
 
   assert.deepEqual(
     issues.map((issue) => [issue.path, issue.kind]),
     [
-      ['apps/web/.omx/', 'nested-runtime-state'],
-      ['docs/development/troubleshooting/.omc/', 'nested-runtime-state'],
       ['artifacts/', 'retired-root'],
       ['local-docs/', 'retired-root'],
       ['references/', 'retired-root'],
@@ -55,11 +47,9 @@ test('host runtime state below the root and retired root names are reported', ()
   );
 });
 
-test('root runtime state, tracked host configuration and local workspace roots are accepted', () => {
+test('tracked host configuration and local workspace roots are accepted', () => {
   assert.deepEqual(
     findWorkspaceLayoutIssues([
-      '.omc/',
-      '.omx/',
       '.artifacts/tools/',
       '.local-docs/',
       '.plans/root-plan.md',
@@ -74,21 +64,20 @@ test('root runtime state, tracked host configuration and local workspace roots a
 test('untracked listing collapses ignored trees and nested repositories', () => {
   const { root, git } = fixtureRepository([
     ['apps/web/package.json', true],
-    ['apps/web/.omx/logs/next-dev.log', false],
+    ['apps/web/.tool-state/logs/next-dev.log', false],
     ['docs/guide.md', true],
-    ['docs/x/.omc/state.json', false],
+    ['docs/x/.tool-state/state.json', false],
     ['.artifacts/README.md', true],
-    ['.artifacts/tools/claude-native/.omx/state.json', false],
-    ['node_modules/pkg/.omc/state.json', false],
+    ['.artifacts/tools/claude-native/.tool-state/state.json', false],
+    ['node_modules/pkg/.tool-state/state.json', false],
     ['artifacts/local/result.json', false],
-    ['.omc/state.json', false],
-    ['.omx/state.json', false],
+    ['.tool-state/state.json', false],
   ]);
   try {
     mkdirSync(resolve(root, 'worktrees/nested'), { recursive: true });
     git(resolve(root, 'worktrees/nested'), 'init', '-q');
-    mkdirSync(resolve(root, 'worktrees/nested/.omc'));
-    writeFileSync(resolve(root, 'worktrees/nested/.omc/state.json'), 'x\n');
+    mkdirSync(resolve(root, 'worktrees/nested/.tool-state'));
+    writeFileSync(resolve(root, 'worktrees/nested/.tool-state/state.json'), 'x\n');
     // A linked worktree has a .git file instead of a directory.
     git(
       root,
@@ -101,14 +90,20 @@ test('untracked listing collapses ignored trees and nested repositories', () => 
       'init',
     );
     assert.equal(git(root, 'worktree', 'add', '-q', 'linked-worktree').status, 0);
-    mkdirSync(resolve(root, 'linked-worktree/.omc'));
-    writeFileSync(resolve(root, 'linked-worktree/.omc/state.json'), 'x\n');
+    mkdirSync(resolve(root, 'linked-worktree/.tool-state'));
+    writeFileSync(resolve(root, 'linked-worktree/.tool-state/state.json'), 'x\n');
 
-    const issues = findWorkspaceLayoutIssues(listUntrackedEntries(root));
-    assert.deepEqual(issues.map((issue) => issue.path).sort(), [
-      'apps/web/.omx/',
+    // Ignored trees (node_modules, .artifacts/tools) and nested repositories are one entry each; nothing below them
+    // is listed.
+    assert.deepEqual(listUntrackedEntries(root).sort(), [
+      '.artifacts/tools/',
+      '.tool-state/',
+      'apps/web/.tool-state/',
       'artifacts/',
-      'docs/x/.omc/',
+      'docs/x/',
+      'linked-worktree/',
+      'node_modules/',
+      'worktrees/',
     ]);
   } finally {
     rmSync(root, { force: true, recursive: true });
@@ -134,8 +129,6 @@ test('top-level entries outside the manifest are reported; exclusions and tracke
       '.local-docs/',
       '.plans/root-plan.md',
       '.artifacts/tools/',
-      '.omc/',
-      '.omx/',
       '.claude/settings.local.json',
       '.codex/state/',
     ],
@@ -271,7 +264,7 @@ test('the layout check reports forced tracking in an agent root and prints the t
 // GIT_CONFIG_NOSYSTEM set and inherited GIT_ variables dropped. A core.excludesFile case sets the fixture's local
 // config; the default global ignore is the fixture's XDG_CONFIG_HOME/git/ignore.
 const OUTSIDE = 'outside-manifest-root';
-const TOP_LEVEL_KINDS = [OUTSIDE, 'retired-root', 'nested-runtime-state'];
+const TOP_LEVEL_KINDS = [OUTSIDE, 'retired-root'];
 const REPORT = [
   `import { checkWorkspaceLayout } from ${JSON.stringify(import.meta.resolve('./workspace-layout-check.mjs'))};`,
   `const kinds = new Set(${JSON.stringify(TOP_LEVEL_KINDS)});`,
@@ -488,15 +481,9 @@ test('a U+FFFD name stays an issue even when an info/exclude line matches it', (
   assert.deepEqual(fixture.report(), [['.foo\uFFFD/', OUTSIDE]]);
 });
 
-test('info/exclude does not change a retired root or nested runtime state', (t) => {
+test('info/exclude does not change a retired root', (t) => {
   const retired = ignoreFixture(t, { exclude: 'artifacts/\n', files: ['artifacts/a'] });
-  const nested = ignoreFixture(t, {
-    exclude: '.omx/\n',
-    tracked: ['lib/index.js'],
-    files: ['lib/.omx/state.json'],
-  });
   assert.deepEqual(retired.report(), [['artifacts/', 'retired-root']]);
-  assert.deepEqual(nested.report(), [['lib/.omx/', 'nested-runtime-state']]);
 });
 
 test('a directory with only some files excluded by info/exclude stays outside-manifest-root', (t) => {
@@ -577,9 +564,9 @@ test('a colon name is not read as pathspec magic and stays an issue when only an
 
 test('the layout check asks git about ignore rules only when an outside-manifest-root candidate exists', (t) => {
   const fixture = ignoreFixture(t, {
-    exclude: 'artifacts/\n.omx/\nnotes.local\n',
+    exclude: 'artifacts/\nnotes.local\n',
     tracked: ['lib/index.js'],
-    files: ['artifacts/a', 'lib/.omx/state.json'],
+    files: ['artifacts/a'],
   });
   const bin = resolve(fixture.home, 'bin');
   const log = resolve(fixture.home, 'git-calls.log');
@@ -601,22 +588,10 @@ test('the layout check asks git about ignore rules only when an outside-manifest
     assert.ok(calls.includes('ls-files -z'), calls.join(' | '));
     return [issues, calls.filter((call) => RULE_QUERIES.includes(call))];
   };
-  // Retired roots and nested runtime state are not candidates, so their names are never asked.
-  assert.deepEqual(judged(), [
-    [
-      ['artifacts/', 'retired-root'],
-      ['lib/.omx/', 'nested-runtime-state'],
-    ],
-    [],
-  ]);
+  // Retired roots are not candidates, so their names are never asked.
+  assert.deepEqual(judged(), [[['artifacts/', 'retired-root']], []]);
   writeFileSync(resolve(fixture.root, 'notes.local'), 'x\n');
-  assert.deepEqual(judged(), [
-    [
-      ['artifacts/', 'retired-root'],
-      ['lib/.omx/', 'nested-runtime-state'],
-    ],
-    RULE_QUERIES,
-  ]);
+  assert.deepEqual(judged(), [[['artifacts/', 'retired-root']], RULE_QUERIES]);
 });
 
 // readInfoExcluded over spawnSync-shaped results: `check` from git check-ignore -v -n -z, `gitPath` from
@@ -716,8 +691,8 @@ test('readInfoExcluded compares the source with the --git-path output byte for b
   assert.deepEqual(judged(Buffer.from(INFO_EXCLUDE), ran(`${INFO_EXCLUDE}\n\n`)), []);
 });
 
-test('only info/exclude names leave the outside-manifest-root branch; retired and nested state stay', () => {
-  const entries = ['a/', 'a/x.log', 'b', 'artifacts/', 'lib/.omx/', 'c'];
+test('only info/exclude names leave the outside-manifest-root branch; retired roots stay', () => {
+  const entries = ['a/', 'a/x.log', 'b', 'artifacts/', 'c'];
   const judged = (options) =>
     findWorkspaceLayoutIssues(entries, { trackedTopLevel: new Set(['lib']), ...options }).map(
       (issue) => [issue.path, issue.kind],
@@ -725,14 +700,12 @@ test('only info/exclude names leave the outside-manifest-root branch; retired an
   assert.deepEqual(judged({ infoExcluded: new Set(['a', 'artifacts', 'lib', 'c']) }), [
     ['b', OUTSIDE],
     ['artifacts/', 'retired-root'],
-    ['lib/.omx/', 'nested-runtime-state'],
   ]);
   assert.deepEqual(judged({}), [
     ['a/', OUTSIDE],
     ['a/x.log', OUTSIDE],
     ['b', OUTSIDE],
     ['artifacts/', 'retired-root'],
-    ['lib/.omx/', 'nested-runtime-state'],
     ['c', OUTSIDE],
   ]);
 });

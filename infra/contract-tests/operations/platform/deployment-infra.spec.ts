@@ -127,7 +127,6 @@ describe('deployment infra', () => {
     expect(dockerfile).not.toContain('prisma db push');
     expect(dockerfile).not.toContain('prisma migrate');
 
-    expect(dockerignore).toContain('.omx');
     expect(dockerignore).toContain('.env.*');
     expect(dockerignore).toContain('apps/api/test/stress/reports/.tmp-*');
     // Local auth state and stress temp files stay out of the API and Web image build context.

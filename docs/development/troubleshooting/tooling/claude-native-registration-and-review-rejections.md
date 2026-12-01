@@ -110,7 +110,7 @@
   `warnings`에 `request-implementation-marker`·`reference-paths-unchecked`가 나옵니다.
 
   ```text
-  invalid parentSubject: local-state-path:.omc/notepad.md
+  invalid parentSubject: local-state-path:.codex/state/notepad.md
   invalid parentSubject: path-not-repository-relative:~/notes.md
   invalid parentSubject: requirement-heading-missing: .plans/<plan>.md § <heading>
   invalid parentSubject: requirement-heading-duplicate: .plans/<plan>.md § <heading>
@@ -311,7 +311,7 @@
     구성원의 기록과 섞인 것입니다.
   - `review-prompt-unbound`: 기록이 없거나 review id를 얻을 수 없습니다. Prompt에서 packet 파일 줄을 지웠거나, 기록 파일을 지웠거나,
     `review` 없이 만든 prompt를 직접 등록한 것입니다.
-- Parent subject 입력: `paths`의 `.omc/`·`.omx/`·`.codex/state/`·`.claude/projects/` 아래 경로는 host·세션
+- Parent subject 입력: `paths`의 `.codex/state/`·`.claude/projects/` 아래 경로는 host·세션
   상태라 `local-state-path:<path>`로, Home(`~`) 경로와 절대 경로는 저장소 기준 상대 경로가 아니라
   `path-not-repository-relative:<path>`로 거부합니다(`lifecycleDraft`도 같음). 추적 `.claude/` 설정·skill·역할 파일은 해당하지
   않습니다. 등록이 `unsafe-path`로 거부할 read path(Unicode 글자·숫자, `.`·`_`·`-`·괄호·대괄호 밖 문자가 든 경로 조각, NFC가 아닌 경로 등)는 `review`가

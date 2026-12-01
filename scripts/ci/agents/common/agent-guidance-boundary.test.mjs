@@ -310,7 +310,7 @@ test('agentic decisions and orchestration keep bounded single-first routing', ()
     assert.match(decisions, new RegExp(`DA-${String(index).padStart(3, '0')}`, 'u'));
   }
   assert.match(orchestration, /single agent/u);
-  assert.match(orchestration, /Codex\/OMX adapter/u);
+  assert.match(orchestration, /\[Codex adapter\]\(\.\/adapters\/codex\.md\)/u);
   assert.match(orchestration, /Claude Code adapter/u);
   assert.match(codexEffortRouting, /Pass 1/u);
   assert.match(codexEffortRouting, /Pass 2/u);
@@ -450,7 +450,7 @@ test('local workspace roots ignore content and keep only guidance files for clea
   for (const path of localWorkspaceReadmes) assert.equal(result[path], false, path);
 
   const dockerIgnore = readFileSync(resolve(repoRoot, '.dockerignore'), 'utf8');
-  for (const entry of ['.artifacts', '.local-docs', '.plans', '.omc', '.omx'])
+  for (const entry of ['.artifacts', '.local-docs', '.plans'])
     assert.match(dockerIgnore, new RegExp(`^${entry.replace('.', '\\.')}$`, 'mu'), entry);
 });
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
-// Commit-time detector for the workspace layout manifest (scripts/artifacts/workspace-layout.*.json): scattered host
-// runtime state, retired and unknown top-level roots, the plans and artifacts child rules, manifest roots whose
-// tracking disagrees with .gitignore, and the tracked scope guard (tracked-scope.mjs) with its capacity line.
+// Commit-time detector for the workspace layout manifest (scripts/artifacts/workspace-layout.*.json): retired and
+// unknown top-level roots, the plans and artifacts child rules, manifest roots whose tracking disagrees with
+// .gitignore, and the tracked scope guard (tracked-scope.mjs) with its capacity line.
 // Detection, not prevention: hosts should start at the repository root and write evidence under the manifest roots.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
@@ -20,7 +20,7 @@ import { checkTrackedScope, formatCapacity } from './tracked-scope.mjs';
 const PROBE = 'htc-layout-probe.md';
 
 // Untracked and ignored entries. --directory collapses wholly ignored trees (node_modules, .artifacts/tools)
-// and nested repositories; the ignored listing still finds .omc/.omx inside otherwise untracked directories.
+// and nested repositories; the ignored listing adds the ignored top-level entries, which the root rules also judge.
 export function listUntrackedEntries(root) {
   const list = (...args) =>
     execFileSync(
@@ -64,36 +64,19 @@ const isExcluded = (layout, name) =>
   layout.guardExclusions.some((pattern) => matchesPattern(pattern, name));
 
 // Top-level names are checked only when the tracked top-level names are given; an entry under a tracked top-level
-// directory is nested and only the runtime state rule sees it. `infoExcluded` holds the top-level names that this
+// directory is not judged. `infoExcluded` holds the top-level names that this
 // clone's .git/info/exclude excludes as a whole (infoExcludedRoots); they are not outside-manifest-root.
 export function findWorkspaceLayoutIssues(
   entries,
   { trackedTopLevel, layout = loadWorkspaceLayout(), infoExcluded = new Set() } = {},
 ) {
-  const runtimeState = new Set(
-    layout.roots.filter((root) => root.nestedState).map((root) => root.path),
-  );
   const retired = new Map(
     layout.retiredRoots.map((entry) => [entry.name, workspaceRoot(entry.use, layout).path]),
   );
-  const manifestTop = new Set(
-    layout.roots.flatMap((root) => [
-      root.path.split('/')[0],
-      ...(root.marker ? [root.marker] : []),
-    ]),
-  );
+  const manifestTop = new Set(layout.roots.map((root) => root.path.split('/')[0]));
   const issues = [];
   for (const path of entries) {
     const segments = path.split('/').filter(Boolean);
-    // Root .omc/.omx are the anchored host state roots; any deeper one came from a subdirectory cwd.
-    if (segments.slice(1).some((segment) => runtimeState.has(segment))) {
-      issues.push({
-        path,
-        kind: 'nested-runtime-state',
-        hint: 'start the host at the repository root',
-      });
-      continue;
-    }
     if (retired.has(segments[0])) {
       issues.push({ path, kind: 'retired-root', hint: `use ${retired.get(segments[0])}/` });
       continue;
@@ -172,16 +155,13 @@ export function findWorkspaceStructureIssues(root, layout = loadWorkspaceLayout(
 const ignored = (root, path) =>
   spawnSync('git', ['check-ignore', '-q', '--no-index', path], { cwd: root }).status === 0;
 
-// Ignored roots must be ignored and their tracked files and markers not; tracked roots must not be ignored.
+// Ignored roots must be ignored and their tracked files not; tracked roots must not be ignored.
 // A directory root is probed with a file name inside it.
 export function findGitignoreIssues(root, layout = loadWorkspaceLayout()) {
   const issues = [];
   for (const entry of layout.roots) {
     const probe = entry.kind === 'directory' ? `${entry.path}/${PROBE}` : entry.path;
-    const keep = [
-      ...(entry.trackedFiles ?? []).map((file) => `${entry.path}/${file}`),
-      ...(entry.marker ? [entry.marker] : []),
-    ];
+    const keep = (entry.trackedFiles ?? []).map((file) => `${entry.path}/${file}`);
     const wrong =
       ignored(root, probe) !== (entry.tracking === 'ignored') ||
       keep.some((path) => ignored(root, path));

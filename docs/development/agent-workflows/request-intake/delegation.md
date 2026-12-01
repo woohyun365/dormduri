@@ -2,7 +2,7 @@
 
 한 task에는 하나의 write owner만 둡니다. 위임은 선택적·advisory이며 자동 child 생성이 아닙니다. Lead가 배정·scope 변경·통합·최종 QA·중단 판정을 소유합니다. 최초 독립 검토자는 source와 인수 기준을 받되 builder의 reasoning은 받지 않습니다. Finding은 재현 전까지 가설입니다. 통신은 [Owner–Lead collaboration](../owner-lead-collaboration.md)을 따릅니다.
 
-역할·모델·effort·admission·runtime·lifecycle은 [현재 host adapter](../adapters/README.md)를 선택합니다. 기존 `recommendDelegation()` schema와 구현은 [Codex/OMX child policy](../adapters/codex-delegation.md)가 소유하며 Claude나 제3 host의 매개변수가 아닙니다.
+역할·모델·effort·admission·runtime·lifecycle은 [현재 host adapter](../adapters/README.md)를 선택합니다. 기존 `recommendDelegation()` schema와 구현은 [Codex child policy](../adapters/codex-delegation.md)가 소유하며 Claude나 제3 host의 매개변수가 아닙니다.
 
 ## Single-first gate
 

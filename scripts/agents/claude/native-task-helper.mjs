@@ -791,7 +791,7 @@ function validateRunnerEvidence(
 
 // Parent subject inputs (OQ-REV-3). A path into host or session state is refused (G2); tracked
 // repository configuration under .claude/ (settings, skills, roles) is not local state.
-const LOCAL_STATE_DIRS = ['.omc', '.omx', '.codex/state', '.claude/projects'];
+const LOCAL_STATE_DIRS = ['.codex/state', '.claude/projects'];
 // A home-relative or absolute path is not a repository-relative path, whether or not it points
 // inside the repository; it gets its own reason instead of the local state one.
 const notRepositoryRelative = (path) => path.startsWith('~') || isAbsolute(path);

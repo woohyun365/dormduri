@@ -9,13 +9,13 @@
 
 ## Host 선택
 
-Codex/OMX에서는 아래의 native 실행·승인 경계를 따릅니다. Claude Code에서는 root `CLAUDE.md`가 `AGENTS.md`를
+Codex에서는 아래의 native 실행·승인 경계를 따릅니다. Claude Code에서는 root `CLAUDE.md`가 `AGENTS.md`를
 명시적으로 import하며, [Claude Code adapter](./adapters/claude-code.md)의 역할·도구·권한 확인을 거칩니다.
 같은 요청 예시를 사용할 수 있지만 Codex의 model/effort/승인 옵션을 Claude 옵션으로 번역하지 않습니다.
 모든 host는 [adapter index](./adapters/README.md)에서 명시적으로 경로를 선택하고 현재 로드된 권한을 확인합니다.
 미등록 host에는 Codex 옵션을 대입하지 않습니다. 공통 입력·진행·QA 계약으로 허용된 직접 작업은 가능하지만,
 미입증 위임·필수 독립 검토는 완료로 가장하지 않습니다. 실제 결과와 정적 문서 검사를 구분합니다.
-아래 Codex 절은 Codex/OMX를 선택한 경우에만 읽으며, 다른 host는 **공통 입력**으로 이동합니다.
+아래 Codex 절은 Codex를 선택한 경우에만 읽으며, 다른 host는 **공통 입력**으로 이동합니다.
 
 ## Claude Code 실행과 승인
 
@@ -49,7 +49,7 @@ pnpm claude:native register --input <JSON-file>
 
 세부 hook과 증거 경계는 [Claude Code adapter](./adapters/claude-code.md)를 따릅니다. Cross-CLI bridge는 계속 미지원입니다.
 
-## Codex/OMX 실행과 승인
+## Codex 실행과 승인
 
 저장소로 이동한 뒤, 설치된 `codex --help`가 `--approve-for-me`를 지원하고 계정·managed 정책이 허용하면
 다음처럼 **새 세션**을 시작합니다. 모델·추론 수준은 작업에 맞게 선택하며 전역 설정 변경은 필수가 아닙니다.
@@ -67,7 +67,6 @@ workspace-write 경계를 유지하면서 필요한 승인 요청을 reviewer에
 `on-request` 표시만으로 reviewer가 사람인지 Auto-review인지 단정하지 않습니다. 명령이 인식되거나 문서·fixture가
 통과한 것만으로 실제 적용을 확인했다고 보고하지 않습니다. 확인이 필요하면 비밀이 없는 workspace 임시 파일,
 정확히 승인한 disposable 외부 파일, 알려진 GitHub 대상 GET으로 제한하며 실제 PR/merge/delete로 시험하지 않습니다.
-검증용 세션을 동시에 열 때는 기존 session/root를 재사용하지 말고 해당 OMX 버전의 독립 root 절차를 확인합니다.
 
 지원되지 않거나 실제 reviewer를 확인하지 못하면 자동으로 full access로 바꾸지 않습니다. 사람에게 필요한 승인만
 묻는 대안은 다음과 같습니다. 이 대안도 현재 설치 버전·managed 정책에서 허용되는지 확인합니다.
@@ -79,7 +78,7 @@ codex --sandbox workspace-write --ask-for-approval on-request -c 'approvals_revi
 기존 broad allow는 새 세션에도 남을 수 있습니다. 예를 들어 `gh api` 허용은 GET·이 저장소에 한정된 규칙이 아니므로,
 필요하면 실제 로드되는 rule과 안전한 negative argv를 `codex execpolicy check`로 점검합니다. 이는 명령 실행이 아닌
 정적 평가입니다. 기존 규칙 변경은 정확한 diff·백업·복구와 별도 권한을 먼저 정하며, 좁은 allow 추가만으로 해결됐다고
-하지 않습니다. 기본 Auto-review policy는 유지합니다. `madmax`나 `never`는 위 대안과 동등한 보안 모드가 아닙니다.
+하지 않습니다. 기본 Auto-review policy는 유지합니다. sandbox bypass(`--dangerously-bypass-approvals-and-sandbox`)나 `never`는 위 대안과 동등한 보안 모드가 아닙니다.
 
 승인된 구현·검증은 업무 재승인 없이 진행하지만 PR 생성 요청이 merge·배포까지 허용하는 것은 아닙니다.
 GitHub 연결 실패는 [인증·접근 복구](../github/authentication-and-operator-access.md#failure-classification-before-authentication-recovery)에
