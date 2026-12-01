@@ -136,6 +136,37 @@ test('repository guidance is available to clean clones and remains within the st
   );
 });
 
+test('the AGENTS.md repository map names every pnpm workspace package path', () => {
+  const workspace = readFileSync(resolve(repoRoot, 'pnpm-workspace.yaml'), 'utf8');
+  const entries = /^packages:\n((?: {2}- .+\n)+)/mu
+    .exec(workspace)?.[1]
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.replace(/^ {2}- /u, '').replace(/^(['"])(.*)\1$/u, '$2'));
+  assert.ok(entries?.length, 'pnpm-workspace.yaml must list packages');
+  const tracked = trackedPaths();
+  // A trailing `/*` stands for each tracked directory below it; the map names each of them, not the pattern.
+  const expected = entries.flatMap((entry) => {
+    if (!entry.endsWith('/*')) return [entry];
+    const parent = entry.slice(0, -1);
+    return [
+      ...new Set(
+        tracked
+          .filter((path) => path.startsWith(parent) && path.slice(parent.length).includes('/'))
+          .map((path) => parent + path.slice(parent.length).split('/')[0]),
+      ),
+    ];
+  });
+  const agents = readFileSync(rootAgentsPath, 'utf8');
+  const map = /^## 2\. Repository map\n([\s\S]*?)^## /mu.exec(agents)?.[1] ?? '';
+  const named = new Set([...map.matchAll(/`([^`]+)`/gu)].map((match) => match[1]));
+  assert.deepEqual(
+    expected.filter((path) => !named.has(path)),
+    [],
+    'AGENTS.md §2 Repository map must name each workspace package path',
+  );
+});
+
 test('repository guidance does not depend on retired workflow names or documentation paths', () => {
   const source = readFileSync(rootAgentsPath, 'utf8');
   const forbiddenReferences = [

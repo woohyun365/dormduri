@@ -85,6 +85,43 @@ test('the core manifest and the KNU binding validate with the retention vocabula
   );
 });
 
+// Closed lists: the core creator vocabulary and the fields a binding root uses. A new value or field changes them here.
+const CORE_CREATORS = ['core-scaffold', 'host-adapter', 'human', 'repository-script'];
+const BINDING_ROOT_FIELDS = [
+  'archive',
+  'children',
+  'copy',
+  'core',
+  'creator',
+  'id',
+  'kind',
+  'overridable',
+  'path',
+  'purpose',
+  'retention',
+  'reviewInput',
+  'ruleOwner',
+  'trackedFiles',
+  'trackedFilesOwner',
+  'tracking',
+];
+
+test('the core creators and the binding root fields are the expected closed lists', () => {
+  const { core, binding } = readManifests();
+  // One comparison, so a failure shows both lists.
+  assert.deepEqual(
+    {
+      creators: core.creators,
+      outsideFields: binding.roots.flatMap((root) =>
+        Object.keys(root)
+          .filter((field) => !BINDING_ROOT_FIELDS.includes(field))
+          .map((field) => `${root.id}.${field}`),
+      ),
+    },
+    { creators: CORE_CREATORS, outsideFields: [] },
+  );
+});
+
 test('manifest validation rejects unknown fields, values outside the vocabulary and dangling ids', async () => {
   const { validateWorkspaceLayout } = await layoutModule();
   const mutations = [
