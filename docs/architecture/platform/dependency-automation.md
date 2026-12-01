@@ -163,11 +163,12 @@ Renovate는 갱신 branch를 만들고 자동 merge하는 시점을 매일 밤 2
 `schedule`·`automergeSchedule` `* 22-23,0-6 * * *`). `updateNotScheduled: false`라 이미 열린 branch도 시간대 밖에서는 갱신하지
 않는다. 낮에 여는 사람 PR이 Renovate merge 때문에 `dev` 최신화와 CI를 다시 돌리는 일을 줄이려는 것이다. Renovate는 주기
 실행과 webhook으로 run을 돌리고, 시간대 밖 run은 branch를 만들거나 merge하지 않는다. `automergeSchedule`은
-`platformAutomerge: false`라 Renovate가 자기 run에서 merge할 때만 지켜진다. 보안 갱신은 Renovate가 언제나 `schedule`을
-무시하고(설정으로 바꿀 수 없음) `vulnerabilityAlerts.automergeSchedule`이 `at any time`이라 시간대와 상관없이 열리고 merge된다.
+`platformAutomerge: false`라 Renovate가 자기 run에서 merge할 때만 지켜진다. 보안 갱신은 Renovate 기본값(`vulnerabilityAlerts`의
+`schedule: []`)대로 `schedule`을 건너뛰고, `vulnerabilityAlerts.automergeSchedule`이 `at any time`이라(두지 않으면 위 시간대를
+물려받음) 시간대와 상관없이 열리고 merge된다.
 사람이 고쳐야 하는 Renovate PR에는 `stop-updating` 라벨(`stopUpdatingLabel`)을 붙여 Renovate가 그 branch를 rebase·갱신하지
 않게 한다([Dependency update operations](../../development/github/dependency-updates.md#routine-renovate-flow)). Policy test가
-이 값들과, `packageRules`가 시간대 설정을 덮지 않는 것을 단언한다.
+이 값들과, `packageRules`가 시간대 설정을 덮지 않고 `vulnerabilityAlerts`가 `schedule`을 두지 않는 것을 단언한다.
 
 Docker image digest update도 3일을 기다린다. Renovate는 lookup 단계에서 digest update를 그 tag의 Docker Hub
 `tag_last_pushed`로 재므로 tag를 다시 push하면 대기가 새로 시작된다. 기본값 `internalChecksFilter: strict`에서 나이가 덜 찬

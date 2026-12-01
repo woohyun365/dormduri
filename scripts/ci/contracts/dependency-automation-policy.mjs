@@ -363,8 +363,8 @@ function validateMinimumReleaseAgeBehaviour(config) {
 // Renovate opens update branches and merges them only in the nightly KST window, so a daytime human PR does not have to
 // catch up with dev and rerun CI after each Renovate merge. updateNotScheduled false keeps open branches still outside the
 // window. automergeSchedule binds the merge time only because platformAutomerge is false (Renovate merges in its own run).
-// Renovate always ignores schedule for vulnerability alerts, and their automergeSchedule is at any time, so security fixes
-// open and merge whenever a run finds them. stopUpdatingLabel names the label that a person adds to a Renovate PR that
+// Vulnerability alerts keep Renovate's default empty schedule (they skip the schedule) and set automergeSchedule to at any
+// time (without it they would inherit the nightly window), so security fixes open and merge whenever a run finds them. stopUpdatingLabel names the label that a person adds to a Renovate PR that
 // needs a human fix, so Renovate stops rebasing and updating it.
 const UPDATE_WINDOW_TIMEZONE = 'Asia/Seoul';
 const UPDATE_WINDOW = ['* 22-23,0-6 * * *'];
