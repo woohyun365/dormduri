@@ -21,7 +21,7 @@ const legalEvidence = [
   { path: 'docs/policies/legal-basis.md', kind: 'policy' },
   { path: 'apps/web/src/legal/README.md', kind: 'owner-readme' },
   { path: 'apps/api/src/legal/legal.controller.ts', kind: 'controller' },
-  { path: 'packages/shared/src/legal/contract.ts', kind: 'contract' },
+  { path: 'packages/shared/src/backoffice/legal/contract.ts', kind: 'contract' },
   { path: 'apps/web/src/screens/legal/LegalDocumentScreen.test.tsx', kind: 'test' },
 ];
 
@@ -501,11 +501,11 @@ test('rejects lexical risk substitution and keeps implementation lanes with the 
     laneCandidates: [
       implementationLane(contextPack, {
         id: 'contract-writer',
-        writeOwnership: ['packages/shared/src/legal'],
+        writeOwnership: ['packages/shared/src/backoffice/legal'],
       }),
       implementationLane(contextPack, {
         id: 'contract-file-writer',
-        writeOwnership: ['packages/shared/src/legal/contract.ts'],
+        writeOwnership: ['packages/shared/src/backoffice/legal/contract.ts'],
       }),
     ],
   });

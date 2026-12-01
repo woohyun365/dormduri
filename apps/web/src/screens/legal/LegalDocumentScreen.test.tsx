@@ -4,7 +4,7 @@ import {
   LegalDocumentKind,
   type LegalDocumentSection,
   type LegalVersionComparison,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import {
   LegalDocumentScreen,

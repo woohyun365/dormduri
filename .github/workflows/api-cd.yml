@@ -16,6 +16,8 @@ on:
     paths:
       - apps/api/**
       - packages/database/**
+      - packages/legal/contract/**
+      - packages/legal/util/**
       - packages/shared/**
       - packages/tsconfig/**
       - packages/eslint-config/package.json

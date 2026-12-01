@@ -14,7 +14,7 @@ import {
   type LegalVersionComparison,
   type LegalVersionKey,
   type LegalVersionSummary,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import type { LegalVersionEntry } from '../domain/legal-version.js';
 
 /**

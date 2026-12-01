@@ -179,6 +179,10 @@ jobs:
       - name: Check project graph boundary
         run: node scripts/ci/lanes/project-graph-boundary.mjs
 
+      # The image Dockerfiles copy and build the workspace projects the Nx project graph gives each image.
+      - name: Check Dockerfile workspace lines
+        run: node scripts/infra/check/docker-workspace-packages.mjs --check
+
       - name: Backoffice API production build
         run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=api-build -- pnpm backoffice-api:build:prepared
 

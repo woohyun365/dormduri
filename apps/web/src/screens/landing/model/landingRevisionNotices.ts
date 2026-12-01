@@ -1,4 +1,4 @@
-import type { LegalRevisionNotice } from '@repo/shared/legal';
+import type { LegalRevisionNotice } from '@repo/legal-contract';
 import type { PublicLegalDocumentKind } from '../../ui/model/legalAddress';
 
 // The revision line's documents (D-LU17): the public reading API names every kind with a version

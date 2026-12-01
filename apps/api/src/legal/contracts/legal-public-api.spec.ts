@@ -4,7 +4,7 @@ import {
   LegalDocumentKind,
   legalDocumentResponseSchema,
   type LegalDocumentKind as LegalDocumentKindValue,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import { legalTimelineOf, type LegalVersion } from '../domain/legal-version.js';
 import { LegalDocumentQuery } from '../queries/legal-document.query.js';
 import type {

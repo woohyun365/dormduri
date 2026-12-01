@@ -16,5 +16,11 @@
     "next.json",
     "vitest.json",
     "playwright.json"
-  ]
+  ],
+  "nx": {
+    "tags": [
+      "scope:tooling",
+      "type:config"
+    ]
+  }
 }

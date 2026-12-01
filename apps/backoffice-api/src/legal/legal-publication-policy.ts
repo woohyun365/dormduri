@@ -1,11 +1,10 @@
 import type { LegalPublicationRefusal, LegalWithdrawalRefusal } from '@repo/shared/backoffice';
 import {
-  legalEffectiveInstant,
-  toLegalKstDate,
   type LegalDocumentKind,
   type LegalNoticeClass,
   type LegalVersionKey,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
+import { legalEffectiveInstant, toLegalKstDate } from '@repo/legal-util';
 
 /** Days of notice before a version takes effect (legal-basis LB-R10). */
 export const LEGAL_NOTICE_DAYS: Readonly<Partial<Record<LegalNoticeClass, number>>> = {

@@ -9,7 +9,7 @@ import {
   type LegalDraft,
   type LegalRequest,
 } from '@repo/shared/backoffice';
-import { legalNoticeClassSchema, type LegalNoticeClass } from '@repo/shared/legal';
+import { legalNoticeClassSchema, type LegalNoticeClass } from '@repo/legal-contract';
 import { postBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
 import { accountName } from '@/ui/account-name';

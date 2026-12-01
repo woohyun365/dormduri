@@ -1,10 +1,9 @@
 import {
-  buildLegalVersionTimeline,
   type LegalDocumentKind,
   type LegalNoticeClass,
-  type LegalTimelineEntry,
   type LegalVersionKey,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
+import { buildLegalVersionTimeline, type LegalTimelineEntry } from '@repo/legal-util';
 import type { LegalDocumentVersionRecord } from '../repositories/legal-document.repository.js';
 
 /** A published version in the form the shared timeline reads (dates as KST version keys). */

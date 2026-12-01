@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { Client } from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { toLegalKstDate } from '@repo/shared/legal';
+import { toLegalKstDate } from '@repo/legal-util';
 import { LegalReconsentCommand } from '../../../src/legal/commands/legal-reconsent.command.js';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 

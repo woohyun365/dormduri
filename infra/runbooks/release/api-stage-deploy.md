@@ -28,7 +28,8 @@ host의 one-off container가 한다.
   `dormduri-api-deploy` document를 배포 대상 tag의 node에 보낸다. 어느 role도 secret을 읽지 않는다(정책 원본
   [`infra/aws/iam/`](../../aws/iam/)).
 - API 배포 입력 경로(trigger의 `paths`)는 API Dockerfile이 복사하는 경로(`apps/api/**`, `packages/database/**`,
-  `packages/shared/**`, `packages/tsconfig/**`, `packages/eslint-config/package.json`, root lockfile·workspace 파일,
+  `packages/legal/contract/**`, `packages/legal/util/**`, `packages/shared/**`, `packages/tsconfig/**`,
+  `packages/eslint-config/package.json`, root lockfile·workspace 파일,
   `infra/deploy/api/**`, `infra/db/**`), `.dockerignore`, 관측 설정 image가 복사하는 운영 관측 설정(`infra/observability/Dockerfile`
   `COPY` 원본, local compose·예시·README는 빠짐), API 묶음 조각·document 원본(`infra/deploy/user/api/**`), 두 document가 같이 담는
   `infra/deploy/user/ssm/lib.sh`와 이 workflow다. 공유 package·lockfile·`.dockerignore`·`lib.sh`를 바꾼 merge는

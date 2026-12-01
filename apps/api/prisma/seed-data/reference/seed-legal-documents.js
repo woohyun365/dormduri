@@ -1,11 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import {
-  LEGAL_CONTENT_SCHEMA_VERSION,
-  legalContentDigestInput,
-  legalDocumentDraftImportSchema,
-  legalEffectiveInstant,
-} from '@repo/shared/legal';
+import { LEGAL_CONTENT_SCHEMA_VERSION, legalDocumentDraftImportSchema } from '@repo/legal-contract';
+import { legalContentDigestInput, legalEffectiveInstant } from '@repo/legal-util';
 import { LEGAL_DOCUMENT_REFERENCE_ROWS } from './legal-document-seed-data.js';
 
 // Legal text that is not one of the four document arrays lives in JSON data files next to this module: the version

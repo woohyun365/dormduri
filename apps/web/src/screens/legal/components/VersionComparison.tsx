@@ -1,4 +1,4 @@
-import type { LegalDocumentSection } from '@repo/shared/legal';
+import type { LegalDocumentSection } from '@repo/legal-contract';
 import type { LegalComparisonArticle, LegalComparisonView } from '../model/legalDocumentModel';
 import { legalScreenCopy } from '../model/legalScreenCopy';
 import { DocumentBody, headingJumpClass } from './DocumentBody';

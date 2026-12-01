@@ -11,6 +11,8 @@ on:
     # COPY·.dockerignore와 맞는지 고정한다. user host의 API 묶음 입력(infra/deploy/user/api/**)은 api-cd 몫이라 뺀다.
     paths:
       - apps/web/**
+      - packages/legal/contract/**
+      - packages/legal/util/**
       - packages/shared/**
       - packages/tsconfig/**
       - packages/eslint-config/**

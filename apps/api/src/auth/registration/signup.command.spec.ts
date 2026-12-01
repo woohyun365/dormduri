@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LegalDocumentKind } from '@repo/shared/legal';
+import { LegalDocumentKind } from '@repo/legal-contract';
 import { parseDisplayIdentityNickname } from '@repo/shared/user/identity/display';
 import { DisplayIdentityNicknamePolicyError } from '../../users/identity/display/display-identity-nickname-policy.service.js';
 import { signup } from './signup.command.js';

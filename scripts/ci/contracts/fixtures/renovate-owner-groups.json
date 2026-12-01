@@ -85,6 +85,8 @@
     "workspacePackages": [
       "@repo/database",
       "@repo/eslint-config",
+      "@repo/legal-contract",
+      "@repo/legal-util",
       "@repo/shared",
       "@repo/tsconfig"
     ],
@@ -182,5 +184,12 @@
     "nx": ["nx"]
   },
   "parentPinnedPackages": ["cron"],
-  "ignoredPackages": ["@repo/database", "@repo/eslint-config", "@repo/shared", "@repo/tsconfig"]
+  "ignoredPackages": [
+    "@repo/database",
+    "@repo/eslint-config",
+    "@repo/legal-contract",
+    "@repo/legal-util",
+    "@repo/shared",
+    "@repo/tsconfig"
+  ]
 }

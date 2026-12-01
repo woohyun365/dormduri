@@ -2,7 +2,7 @@ import {
   LegalAcceptanceAction,
   LegalDocumentKind,
   type SignupLegalAcceptances,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import type { Prisma } from '@repo/database/client';
 import { currentLegalVersionOf, legalTimelineOf, toLegalVersion } from '../domain/legal-version.js';
 import { findPublishedLegalVersions } from '../repositories/legal-document.repository.js';

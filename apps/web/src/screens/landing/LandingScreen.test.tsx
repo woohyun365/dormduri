@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/shared/legal';
+import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contract';
 import { brandName } from '@/screens/ui/brand';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';

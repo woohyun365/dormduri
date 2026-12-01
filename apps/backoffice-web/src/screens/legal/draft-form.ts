@@ -6,7 +6,7 @@ import {
   type LegalDocumentKind,
   type LegalDocumentSection,
   type LegalNoticeClass,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 
 // The editor's model of a draft: the stored content with a stable key per section (so a moved section keeps its
 // inputs), the import body a save sends, and the contract's issues said in the editor's words.

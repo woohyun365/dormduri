@@ -374,7 +374,7 @@ function legalEvidence({ officialVerified }) {
     { path: 'apps/web/src/legal/README.md', kind: 'owner-readme' },
     { path: 'apps/web/src/app/api/legal/documents/active-bundle/route.ts', kind: 'bff' },
     { path: 'apps/api/src/legal/legal.controller.ts', kind: 'controller' },
-    { path: 'packages/shared/src/legal/contract.ts', kind: 'contract' },
+    { path: 'packages/shared/src/backoffice/legal/contract.ts', kind: 'contract' },
     { path: 'apps/web/src/screens/legal/LegalDocumentScreen.test.tsx', kind: 'test' },
     { path: 'apps/api/src/legal/contracts/legal-public-api.spec.ts', kind: 'test' },
     {
@@ -407,7 +407,7 @@ function legalLanes(outputKind) {
         'apps/web/src/legal',
         'apps/web/src/app/api/legal',
         'apps/api/src/legal',
-        'packages/shared/src/legal',
+        'packages/shared/src/backoffice/legal',
       ],
       writeOwnership: [],
       dependencies: [],

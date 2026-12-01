@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { LegalDocumentKind } from '@repo/shared/legal';
+import type { LegalDocumentKind } from '@repo/legal-contract';
 import type { Prisma } from '@repo/database/client';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 

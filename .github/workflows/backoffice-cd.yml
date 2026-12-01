@@ -17,6 +17,8 @@ on:
       - apps/backoffice-api/**
       - apps/backoffice-web/**
       - packages/database/**
+      - packages/legal/contract/**
+      - packages/legal/util/**
       - packages/shared/**
       - packages/tsconfig/**
       - packages/eslint-config/**

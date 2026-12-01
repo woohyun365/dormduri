@@ -6,7 +6,7 @@ import {
   LegalDocumentKind,
   type LegalDocumentPageResponse,
   type LegalVersionComparison,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import {
   privacyComparison,
   privacyPage,

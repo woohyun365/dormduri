@@ -18,5 +18,11 @@
     "./next": "./next.mjs",
     "./vitest": "./vitest.mjs",
     "./playwright": "./playwright.mjs"
+  },
+  "nx": {
+    "tags": [
+      "scope:tooling",
+      "type:config"
+    ]
   }
 }

@@ -1,4 +1,4 @@
-import { LegalDocumentKind } from '@repo/shared/legal';
+import { LegalDocumentKind } from '@repo/legal-contract';
 import { describe, expect, it } from 'vitest';
 import { isPublicLegalDocumentKind, legalDocumentPaths, legalVersionHref } from './legalAddress';
 import { formatLegalDate } from './legalDates';

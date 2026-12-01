@@ -5,7 +5,7 @@ import type {
   LegalDocumentSection,
   LegalVersionComparison,
   LegalVersionStatus,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import {
   legalDocumentPaths,
   legalVersionHref,

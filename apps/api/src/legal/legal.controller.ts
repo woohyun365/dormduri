@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { legalDocumentKindSchema, type LegalDocumentKind } from '@repo/shared/legal';
+import { legalDocumentKindSchema, type LegalDocumentKind } from '@repo/legal-contract';
 import { Public } from '../auth/access/auth-access.decorator.js';
 import { parsePathParam } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';

@@ -5,7 +5,7 @@ import type {
   LegalDraft,
   LegalRequest,
 } from '@repo/shared/backoffice';
-import type { LegalArticleComparison, LegalDocumentSection } from '@repo/shared/legal';
+import type { LegalArticleComparison, LegalDocumentSection } from '@repo/legal-contract';
 import type {
   LegalDocumentsOverview,
   LegalDraftDetail,

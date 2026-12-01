@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { LegalDocumentKind, LegalVersionKey } from '@repo/shared/legal';
+import type { LegalDocumentKind, LegalVersionKey } from '@repo/legal-contract';
 import { getLegalLastSuccessDirectory, webEnvDefaults } from '@/config/env';
 
 // The last successful public reading response of each request, kept in one directory: the user host named volume

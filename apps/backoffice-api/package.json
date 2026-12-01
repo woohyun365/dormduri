@@ -15,7 +15,7 @@
     "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck",
     "test": "pnpm run ci:prepare && pnpm run ci:test:unit",
     "test:integration": "pnpm run ci:prepare && pnpm run ci:test:integration",
-    "ci:prepare": "pnpm --filter @repo/shared build && pnpm --filter @repo/database prisma:generate && pnpm --filter @repo/database build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared build && pnpm --filter @repo/database prisma:generate && pnpm --filter @repo/database build",
     "ci:build": "nest build",
     "ci:lint": "eslint",
     "ci:typecheck": "tsc --noEmit && tsc -p test/tsconfig.json --noEmit",
@@ -30,6 +30,8 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prometheus-io/client": "^0.16.1",
     "@repo/database": "workspace:*",
+    "@repo/legal-contract": "workspace:*",
+    "@repo/legal-util": "workspace:*",
     "@repo/shared": "workspace:*",
     "@simplewebauthn/server": "^14.1.0",
     "helmet": "^8.3.0",
@@ -60,5 +62,11 @@
     "unplugin-swc": "^2.0.0",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "scope:backoffice",
+      "type:app-api"
+    ]
   }
 }

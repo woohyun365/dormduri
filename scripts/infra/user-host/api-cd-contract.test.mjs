@@ -771,6 +771,7 @@ test('every deploy input triggers exactly the workflows that deploy it and the f
     ['packages/eslint-config/base.mjs', ['web-cd']],
     [LIB_PATH, ['web-cd', 'api-cd']],
     ['packages/shared/package.json', ['web-cd', 'api-cd']],
+    ['packages/legal/contract/src/contract.ts', ['web-cd', 'api-cd']],
     ['packages/eslint-config/package.json', ['web-cd', 'api-cd']],
     ['pnpm-lock.yaml', ['web-cd', 'api-cd']],
     ['.dockerignore', ['web-cd', 'api-cd']],

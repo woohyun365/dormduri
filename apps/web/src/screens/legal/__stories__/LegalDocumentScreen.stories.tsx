@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { LegalDocumentKind } from '@repo/shared/legal';
+import { LegalDocumentKind } from '@repo/legal-contract';
 import { withStoryLinks } from './storyLinks';
 import {
   LegalDocumentScreen,

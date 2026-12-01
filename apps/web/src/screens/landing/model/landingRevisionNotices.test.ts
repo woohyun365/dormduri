@@ -1,4 +1,4 @@
-import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/shared/legal';
+import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contract';
 import { describe, expect, it } from 'vitest';
 import {
   INTERNAL_COPY_PATTERN,

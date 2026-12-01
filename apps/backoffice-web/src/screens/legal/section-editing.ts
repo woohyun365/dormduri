@@ -1,4 +1,4 @@
-import type { LegalDocumentSection } from '@repo/shared/legal';
+import type { LegalDocumentSection } from '@repo/legal-contract';
 import { sectionKey, type EditableSection, type SectionType } from './draft-form';
 
 // Section edits of the structure editor (README §8): add, delete and reorder sections, and keep a table's header and every

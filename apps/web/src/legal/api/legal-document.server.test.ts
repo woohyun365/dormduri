@@ -7,7 +7,7 @@ import {
   legalDocumentPageResponseSchema,
   legalRevisionNoticesResponseSchema,
   legalVersionComparisonSchema,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import {
   LEGAL_DOCUMENT_REQUEST_TIMEOUT_MS,
   loadLegalDocumentPage,

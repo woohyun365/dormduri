@@ -71,7 +71,7 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
 
 ## 입력과 model
 
-- 화면 입력은 공개 열람 계약(`@repo/shared/legal`)입니다.
+- 화면 입력은 공개 열람 계약(`@repo/legal-contract`)입니다.
   - `page`: `/page` 답. 보이는 판, 판 목록, 공지된 새 판
   - `source`: `published`, 또는 `last-success`와 확인 시각
   - `comparison`: `/comparison` 답. 읽지 못하면 `null`

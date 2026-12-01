@@ -19,7 +19,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 ## 판과 시각
 
 - 판 하나가 `LegalDocumentVersion` 행 하나이고, 게시한 판의 내용은 바뀌지 않는다(어느 runtime role도 내용 열 UPDATE·DELETE 권한이 없음). 규칙은 [legal-basis.md](../../../../docs/policies/legal-basis.md) `LB-R6`, 결정은 [DB 결정 기록](../../../../docs/architecture/decisions/db.md) `db.schema.history-model/legal`이다.
-- 판의 공개 key는 시행일(`effectiveDate`, 한국 시간 날짜)이다. 시행 시각은 시행일 00:00 한국 시간이고, 상태(시행 예정·시행 중·이전)와 적용기간은 상태 열 없이 DB 시각으로 계산한다(`@repo/shared/legal`의 `buildLegalVersionTimeline`). 이전 판 기록(`HISTORICAL`)은 늘 이전 판이고 자기 적용 끝 날짜를 갖는다.
+- 판의 공개 key는 시행일(`effectiveDate`, 한국 시간 날짜)이다. 시행 시각은 시행일 00:00 한국 시간이고, 상태(시행 예정·시행 중·이전)와 적용기간은 상태 열 없이 DB 시각으로 계산한다(`@repo/legal-util`의 `buildLegalVersionTimeline`). 이전 판 기록(`HISTORICAL`)은 늘 이전 판이고 자기 적용 끝 날짜를 갖는다.
 - 공지가 시작되지 않은 판(`publishedAt`이 DB 시각보다 뒤)과 철회한 판은 읽지 않는다. 철회 시각은 공지 기간이 있는 판에만, 시행 시각 전 값으로만 쓸 수 있다(DB CHECK).
 - 판의 본문(`summaryItems`·`sections`)은 형식 version(`contentSchemaVersion`)을 갖고, `domain/legal-version.ts`의 version별 reader가 지금 모양으로 읽는다. 읽는 법이 없는 version은 읽기 실패로 다룬다. 게시 판의 승인 사실(게시 요청자·승인자·자기 승인)은 승인 요청에서 복사한 값이다.
 - 옛 두 endpoint의 `effectiveAt`·`lastModifiedAt`은 그 한국 시간 날짜의 `T00:00:00.000Z`이고(Web이 앞 10자를 날짜로 읽음), 새 endpoint의 날짜는 `YYYY-MM-DD`다. `lastModifiedAt`은 이전 판 기록과 kind의 첫 게시는 시행일, 그 뒤 판은 승인일(한국 시간)이다. 호환 결정은 [BE 결정 기록](../../../../docs/architecture/decisions/be.md) `be.api.compatibility/legal`이다.
@@ -69,7 +69,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 - HTTP route parsing/delegation: `legal.controller.ts`, `legal-consent.controller.ts`.
 - Controller-facing facade: `application/legal.service.ts`.
 - 공개 열람 query behavior: `queries/legal-document.query.ts`; 마지막 성공 묶음: `queries/legal-published-version.reader.ts`.
-- 판 계산·대조·digest 입력과 공유 schema: `packages/shared/src/legal/`.
+- 판 계산·대조·digest 입력: `packages/legal/util/`(`@repo/legal-util`). 공유 schema: `packages/legal/contract/`(`@repo/legal-contract`).
 - `LegalDocumentVersion` 읽기 shape: `repositories/legal-document.repository.ts`.
 - Public response allowlist: `presenters/legal-document.presenter.ts`.
 - 재동의: `commands/legal-reconsent.command.ts`.
@@ -103,7 +103,7 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   test/operations/database/migration-baseline.spec.ts
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts \
   test/integration/legal test/integration/platform/database-role-grants.integration.spec.ts
-pnpm --filter @repo/shared exec vitest run test/contracts/legal
+pnpm --filter "@repo/legal-*" test
 pnpm api:typecheck
 pnpm --dir apps/api exec eslint <changed legal files without apps/api prefix>
 git diff --check

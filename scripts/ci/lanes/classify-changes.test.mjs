@@ -145,6 +145,8 @@ test('project paths get their product lanes from the Nx project graph, not from 
     ['apps/backoffice-web/e2e/support/totp.ts', ['backoffice', 'e2e']],
     ['e2e/legal.spec.ts', ['e2e']],
     ['packages/shared/package.json', ['web', 'api', 'backoffice', 'shared', 'e2e']],
+    ['packages/legal/contract/package.json', ['web', 'api', 'backoffice', 'shared', 'e2e']],
+    ['packages/legal/util/src/timeline.ts', ['web', 'api', 'backoffice', 'shared', 'e2e']],
     ['packages/database/package.json', ['api', 'backoffice', 'e2e']],
   ]) {
     assert.ok(tracked.has(path), `${path} is not tracked`);
@@ -516,7 +518,10 @@ test('product files that agent tests read select the agent workflow lane, other 
     repoPolicy: false,
     agentWorkflow: true,
   });
-  assert.equal(classifyChanges(['packages/shared/src/legal/contract.ts']).agentWorkflow, true);
+  assert.equal(
+    classifyChanges(['packages/shared/src/backoffice/legal/contract.ts']).agentWorkflow,
+    true,
+  );
   assert.equal(
     classifyChanges(['apps/web/src/main/tabs/home/sections/activity/dialogs/NewDialog.tsx'])
       .agentWorkflow,

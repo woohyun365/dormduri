@@ -1,4 +1,4 @@
-import type { LegalNoticeClass, LegalVersionKey, LegalVersionStatus } from './contract.js';
+import type { LegalNoticeClass, LegalVersionKey, LegalVersionStatus } from '@repo/legal-contract';
 
 // Korea Standard Time has no daylight saving time, so 00:00 KST is always 15:00 UTC of the day before.
 const KST_OFFSET_MS = 9 * 60 * 60 * 1_000;

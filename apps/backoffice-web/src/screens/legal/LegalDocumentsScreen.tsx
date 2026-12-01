@@ -1,5 +1,5 @@
 import type { Route } from 'next';
-import { legalDocumentKindSchema } from '@repo/shared/legal';
+import { legalDocumentKindSchema } from '@repo/legal-contract';
 import { Card } from '@/ui/Card';
 import { EmptyState } from '@/ui/EmptyState';
 import { formatKstShort } from '@/ui/format';

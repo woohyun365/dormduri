@@ -134,7 +134,7 @@ API 실패는 사용자 문구 비교가 아니라 error code를 `retryable`, `v
 | Signup/auth responsibility   | `docs/policies/account-authentication.md`                                         |
 | Season profile/registration  | `docs/policies/season-participation.md`                                           |
 | Profile model and intro rule | `docs/policies/profile-model.md`                                                  |
-| Legal consent contract       | `packages/shared/src/legal/contract.ts`                                           |
+| Legal consent contract       | `packages/legal/contract/src/contract.ts`                                         |
 | Signup request contract      | `packages/shared/src/auth/contract/requests.ts`                                   |
 | College code catalog/schema  | `packages/shared/src/college/catalog.ts`, `packages/shared/src/college/schema.ts` |
 | Campus matching copy         | `model/signup-academic-copy.ts`                                                   |

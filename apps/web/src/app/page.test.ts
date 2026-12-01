@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isValidElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/shared/legal';
+import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contract';
 import { LandingScreen } from '@/screens/landing';
 
 // The `/` route reads the legal revision notices per request (D-LU17). The loader (apps/web/src/legal/api)
