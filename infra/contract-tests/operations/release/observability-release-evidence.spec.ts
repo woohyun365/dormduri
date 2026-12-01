@@ -2,8 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const apiRoot = process.cwd();
-const repoRoot = join(apiRoot, '../..');
+const repoRoot = join(process.cwd(), '../..');
 
 describe('observability release evidence', () => {
   it('keeps credential lifecycle metrics in release smoke and runbook evidence', () => {
@@ -32,7 +31,7 @@ describe('observability release evidence', () => {
       'utf8',
     );
     const report = readFileSync(
-      join(apiRoot, 'test/stress/evidence/renderers/report-template.md'),
+      join(repoRoot, 'apps/api/test/stress/evidence/renderers/report-template.md'),
       'utf8',
     );
     const slackRunbook = readFileSync(

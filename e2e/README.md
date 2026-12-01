@@ -54,10 +54,20 @@ pnpm e2e:test
 - 게시 journey만: `pnpm --dir e2e exec playwright test --project=cross-app-chromium --no-deps`. Run마다 schema를 새로 seed하므로
   앞 spec 없이 돈다. 전체 실행에서는 앞 project의 test 하나가 실패하면 journey가 돌지 않는다(`dependencies`).
 - 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 `@repo/shared` build를 먼저 하고(type이 build 결과에서 옴), root `pnpm lint`·
-  `pnpm typecheck`·`pnpm check`에도 든다. CI Web gate는 shared build 뒤 prepared 판(`pnpm e2e:lint:prepared`·
-  `pnpm e2e:typecheck:prepared`)을 돌린다. Browser 실행은 CI에 없고 local에서 돌린다.
+  `pnpm typecheck`·`pnpm check`에도 든다.
 - Web dev server를 띄운 뒤 `apps/web/next-env.d.ts`가 `.next/dev/types`로 바뀔 수 있다. 이 generated drift는 commit하지 않고
   원복한다.
+
+## CI 실행
+
+- Nx project `e2e`가 app 넷에 의존하므로(`package.json` `nx.implicitDependencies`) 이 workspace나 app 넷, 그 의존 package를 바꾼
+  pull request에서 `ci.yml`의 Cross-app e2e job이 돈다. 순서는 위 실행 절과 같다. Postgres service(loopback `5432`, admin DB URL은
+  `DATABASE_URL`)에 public schema migration, `pnpm backoffice-api:prepare`, prepared 정적 검사(`pnpm e2e:lint:prepared`·
+  `pnpm e2e:typecheck:prepared`), project graph 방향 검사, 백오피스 API·Web production build, Chromium 설치 뒤 `pnpm e2e:test`다.
+  사용자 API·Web은 local과 같이 dev server로 뜬다.
+- CI에서는 config의 `globalTimeout`이 run 전체 상한이다. 상한에 걸린 run도 실패로 끝나 job이 `playwright-report`와
+  `test-results`를 artifact로 올린다(실패 때만, 7일). Job `timeout-minutes`는 준비 단계를 더한 바깥 상한으로 그보다 크다.
+- 어떤 project도 이 workspace에 의존하지 않는다는 방향은 `scripts/ci/lanes/project-graph-boundary.mjs`가 Nx graph로 검사한다.
 
 ## Seed 사용자와 Home mode
 
@@ -90,6 +100,6 @@ pnpm e2e:test
   repo-policy lane도 켠다.
 - 사용자 Web 새 화면 계층의 문구는 그 기능의 content 상수(`model/*Copy.ts`)에서 import한다. 문구 상수가 없는 화면(지금 백오피스
   Web)은 role과 화면에 보이는 이름 글자로 찾는다.
-- App의 e2e는 이 workspace를 import하지 않는다(이 workspace가 백오피스 e2e support를 쓰는 방향만 있다). 이 방향은 아직 lint가
-  막지 않고, project 경계 검사는 Phase S3 Nx 입력이다.
+- App의 e2e는 이 workspace를 import하지 않는다(이 workspace가 백오피스 e2e support를 쓰는 방향만 있다). Lint는 아직 막지 않고,
+  CI의 project graph 방향 검사가 막는다.
 - DB에 남는 것이 다른 spec의 기대를 바꾸는 흐름은 project `dependencies`로 그 spec 뒤에 둔다.

@@ -25,5 +25,13 @@
     "eslint-config-prettier": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:"
+  },
+  "nx": {
+    "implicitDependencies": [
+      "web",
+      "api",
+      "backoffice-web",
+      "backoffice-api"
+    ]
   }
 }

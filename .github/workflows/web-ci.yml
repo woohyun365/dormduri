@@ -68,10 +68,6 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web --stage=static -- sh -c 'pnpm web:lint:prepared && pnpm web:typecheck:prepared'
 
-      # The cross-app e2e workspace (e2e/README.md) imports Web constant modules; its browser run is local.
-      - name: Cross-app e2e static checks
-        run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web --stage=e2e-static -- sh -c 'pnpm e2e:lint:prepared && pnpm e2e:typecheck:prepared'
-
       - name: Web production build
         env:
           SENTRY_AUTH_TOKEN: sentry-ci-secret-must-not-ship

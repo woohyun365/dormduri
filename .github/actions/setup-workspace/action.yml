@@ -17,6 +17,12 @@ inputs:
       the job summary keeps its stage timing row.
     required: false
     default: ''
+  install-filter:
+    description: >-
+      When set, install only the workspace projects this pnpm filter selects (`--filter`). The classify job installs the
+      root ('.'): the Nx project graph of a root-only install equals the graph of a full install.
+    required: false
+    default: ''
   restore-prefix:
     description: >-
       When the exact lockfile key is missing, also restore the most recent store with the same prefix. The cache-warm
@@ -78,9 +84,14 @@ runs:
       shell: bash
       env:
         INSTALL_TIMING_SCOPE: ${{ inputs.install-timing-scope }}
+        INSTALL_FILTER: ${{ inputs.install-filter }}
       run: |
+        filter=()
+        if [ -n "$INSTALL_FILTER" ]; then
+          filter=(--filter "$INSTALL_FILTER")
+        fi
         if [ -n "$INSTALL_TIMING_SCOPE" ]; then
-          node scripts/ci/lanes/run-timed-command.mjs --scope="$INSTALL_TIMING_SCOPE" --stage=install -- pnpm install --frozen-lockfile
+          node scripts/ci/lanes/run-timed-command.mjs --scope="$INSTALL_TIMING_SCOPE" --stage=install -- pnpm install --frozen-lockfile "${filter[@]}"
         else
-          pnpm install --frozen-lockfile
+          pnpm install --frozen-lockfile "${filter[@]}"
         fi

@@ -256,7 +256,7 @@
     {
       "name": "undici",
       "owner": "test-tooling",
-      "parent": "jsdom via vitest",
+      "parent": "jsdom via vitest; nx (CI project graph, pins 7.x)",
       "classification": "test-only",
       "action": "toolchain-remediation"
     },

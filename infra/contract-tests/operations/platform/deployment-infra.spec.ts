@@ -2,8 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const apiRoot = process.cwd();
-const repoRoot = join(apiRoot, '../..');
+const repoRoot = join(process.cwd(), '../..');
 const deployRoot = join(repoRoot, 'infra/deploy');
 
 const requiredFiles = [

@@ -8,7 +8,8 @@ import { pathToFileURL } from 'node:url';
 
 import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { buildDependencyFingerprint } from './dependency-fingerprint.mjs';
-import { classifyChanges } from '../lanes/classify-changes.mjs';
+import { parseAffectedLogLine } from '../lanes/affected-projects.mjs';
+import { classifyWithProjects } from '../lanes/classify-changes.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const ansiPattern = /\u001b\[[0-9;]*m/gu;
@@ -166,7 +167,13 @@ export function buildRunEvidence({
     };
   });
   const parsedLog = parseRunLog(log);
-  const classification = classifyChanges(changedPaths);
+  // The run's own Nx affected result (the classify job's log line) with the path rules. A failed Nx run (`failed`) keeps
+  // every lane, as CI does. A run without the line ran before Nx selected the product lanes: today's rules cannot
+  // reproduce its selection, so its expected lanes are unknown (null) and only the observed jobs describe it.
+  const affectedLine = parseAffectedLogLine(log);
+  const affectedProjects = affectedLine ?? null;
+  const classification =
+    affectedLine === undefined ? null : classifyWithProjects(changedPaths, affectedProjects);
   const observedSelectedLanes = unique(
     jobs
       .filter((job) => job.conclusion !== 'skipped')
@@ -234,15 +241,18 @@ export function buildRunEvidence({
     attempt: run.run_attempt,
     cache: cacheEvidence,
     change: {
+      affectedProjects,
+      affectedResult:
+        affectedLine === undefined ? 'not-in-log' : affectedLine === null ? 'failed' : 'nx',
       changedPaths,
       classification,
-      expectedSurface: classifyPerformanceSurface(classification),
+      expectedSurface: classification === null ? null : classifyPerformanceSurface(classification),
       observedSurface: classifyPerformanceSurface(observedClassification),
       observedSelectedLanes,
-      selectionMatchesObservedJobs: sameValues(
-        expectedObservedLanes(classification),
-        observedComparableLanes,
-      ),
+      selectionMatchesObservedJobs:
+        classification === null
+          ? null
+          : sameValues(expectedObservedLanes(classification), observedComparableLanes),
       surface: classifyPerformanceSurface(observedClassification),
     },
     conclusion: run.conclusion,

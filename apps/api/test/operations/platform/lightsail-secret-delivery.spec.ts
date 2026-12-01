@@ -69,37 +69,8 @@ describe('Lightsail secret delivery contract', () => {
     expect([...readContract().requiredFiles].sort()).toEqual(expected);
   });
 
-  it('keeps long-lived AWS access key assignments out of committed release surfaces', () => {
-    const files = spawnSync('git', ['ls-files', '.github', 'infra/deploy'], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    })
-      .stdout.split(/\r?\n/u)
-      .filter(Boolean);
-    const violations = files.filter((path) => {
-      const content = readFileSync(join(repoRoot, path), 'utf8');
-      return /(?:AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY)\s*[:=]\s*[^\s#]+/u.test(content);
-    });
-
-    expect(violations).toEqual([]);
-  });
-
-  it('keeps materialized bundles out of CI artifact upload paths', () => {
-    const workflowFiles = spawnSync('git', ['ls-files', '.github/workflows'], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    })
-      .stdout.split(/\r?\n/u)
-      .filter(Boolean);
-    const violations = workflowFiles.filter((path) => {
-      const content = readFileSync(join(repoRoot, path), 'utf8');
-      return /upload-artifact[\s\S]{0,500}(?:secret-bundle|\/var\/lib\/dormduri\/secrets)/u.test(
-        content,
-      );
-    });
-
-    expect(violations).toEqual([]);
-  });
+  // The release-surface cases (access keys, artifact upload paths) read only workflows and deploy files and live in the
+  // infra contract project (infra/contract-tests/operations/platform/release-surface-secrets.spec.ts).
 
   it('materializes, verifies, installs, activates, and rolls back without exposing values', () => {
     const root = mkdtempSync(join(tmpdir(), 'secret-delivery-'));

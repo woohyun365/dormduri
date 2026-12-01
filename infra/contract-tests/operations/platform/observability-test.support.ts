@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const apiRoot = process.cwd();
-export const repoRoot = join(apiRoot, '../..');
+export const repoRoot = join(process.cwd(), '../..');
 export const observabilityRoot = join(repoRoot, 'infra/observability');
 const dashboardsRoot = join(observabilityRoot, 'grafana/dashboards');
 

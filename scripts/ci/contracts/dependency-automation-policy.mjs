@@ -64,6 +64,7 @@ const RENOVATE_OWNER_GROUPS = [
   'api-observability',
   'shared-contract',
   'api-test-tooling',
+  'nx',
 ];
 
 const HOSTED_RENOVATE_NODE_MAX_MEMORY_MIB = 1536;

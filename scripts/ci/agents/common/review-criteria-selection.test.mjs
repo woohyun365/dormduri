@@ -398,6 +398,19 @@ test('the repository catalog loads and picks documents by the Owner overlap rule
       `${path}: ${picked.join()}`,
     );
   }
+  // The Nx project graph configuration and the infra contract project (contracts that read only repository files)
+  // select the same documents. These are the real files.
+  for (const path of [
+    'nx.json',
+    'infra/contract-tests/package.json',
+    'infra/contract-tests/operations/platform/deployment-infra.spec.ts',
+  ]) {
+    const picked = pick(path);
+    assert.ok(
+      picked.includes('web-infra-repository-structure') && picked.includes('swe'),
+      `${path}: ${picked.join()}`,
+    );
+  }
   for (const path of ['apps/api/vitest.config.ts', 'apps/backoffice-api/vitest.config.ts']) {
     const picked = pick(path);
     assert.ok(!picked.includes('web-infra-repository-structure'), `${path}: ${picked.join()}`);

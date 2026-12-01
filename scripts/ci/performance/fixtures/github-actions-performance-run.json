@@ -90,5 +90,5 @@
       "expired": false
     }
   ],
-  "log": "Cache hit for: node-cache-Linux-x64-pnpm-fixture\nCache Size: ~310 MB (325058560 B)\n- next_build_cache_hit: true\nTest Files 221 passed (221)\nTests 1232 passed (1232)\n26 passed (19.2s)\n"
+  "log": "nx affected projects: [\"e2e\",\"web\"]\nCache hit for: node-cache-Linux-x64-pnpm-fixture\nCache Size: ~310 MB (325058560 B)\n- next_build_cache_hit: true\nTest Files 221 passed (221)\nTests 1232 passed (1232)\n26 passed (19.2s)\n"
 }

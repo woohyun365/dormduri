@@ -289,13 +289,12 @@ for (const workflow of [
     required: [
       'pnpm web:lint:prepared',
       'pnpm web:typecheck:prepared',
-      'pnpm e2e:lint:prepared',
-      'pnpm e2e:typecheck:prepared',
       'pnpm web:test:prepared',
       'pnpm web:build:prepared',
       'pnpm web:e2e:prepared',
     ],
-    forbidden: ['pnpm shared:build'],
+    // The cross-app e2e workspace checks moved to the Cross-app e2e job of ci.yml.
+    forbidden: ['pnpm shared:build', 'pnpm e2e:lint:prepared', 'pnpm e2e:typecheck:prepared'],
   },
 ]) {
   test(`${workflow.path} prepares each runner and invokes prepared capabilities`, () => {
@@ -402,6 +401,90 @@ test('the repository policy gate bounds workspace setup, install included, befor
     'FORMATTING_PATHS: ${{ needs.classify.outputs.formatting_paths }}',
     'node scripts/ci/lanes/check-formatting.mjs',
   ]);
+});
+
+test('the classify job installs the root and adds the Nx affected lanes to the classifier lanes', () => {
+  const classify = workflowJob(read('.github/workflows/ci.yml'), 'classify');
+  assertIncludesAll(classify, [
+    'runs-on: ubuntu-slim',
+    'fetch-depth: 0',
+    SETUP_ACTION_USE,
+    'install-filter: .',
+    'node scripts/ci/lanes/classify-changes.mjs',
+    'e2e: ${{ steps.changes.outputs.e2e }}',
+    'affected_failed: ${{ steps.changes.outputs.affected_failed }}',
+    'classification_failed: ${{ steps.changes.outputs.classification_failed }}',
+  ]);
+  for (const saved of ['actions/cache/save', 'actions/cache@'])
+    assert.ok(!classify.includes(saved), `classify must not save a cache through ${saved}`);
+  // The root install brings pnpm bootstrap into this job, so it keeps the repository policy gate's setup cap and a job
+  // budget past it (docs/development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md).
+  assert.match(classify, /^    timeout-minutes: 15$/mu);
+  assert.match(
+    classify,
+    /- name: Setup workspace\n\s+timeout-minutes: 10\n\s+uses: \.\/\.github\/actions\/setup-workspace$/mu,
+  );
+  assert.equal(occurrences(classify, 'timeout-minutes:'), 2);
+  // The install filter reaches pnpm only through the shared action.
+  assertIncludesAll(read(SETUP_ACTION_PATH), [
+    'install-filter:',
+    'INSTALL_FILTER: ${{ inputs.install-filter }}',
+    'filter=(--filter "$INSTALL_FILTER")',
+    'pnpm install --frozen-lockfile "${filter[@]}"',
+  ]);
+});
+
+test('the Cross-app e2e job runs the e2e workspace checks and the browser run when the e2e lane is selected', () => {
+  const ci = read('.github/workflows/ci.yml');
+  const job = workflowJob(ci, 'e2e');
+  assertIncludesAll(job, [
+    'name: Cross-app e2e',
+    'needs: classify',
+    "if: ${{ needs.classify.outputs.e2e == 'true' }}",
+    'timeout-minutes:',
+    'image: postgres:',
+    '- 5432:5432',
+    'DATABASE_URL: postgresql://dormduri_dev:dormduri_dev_password@localhost:5432/dormduri?schema=public',
+    SETUP_ACTION_USE,
+    'prisma migrate deploy --schema prisma/schema.prisma',
+    'pnpm backoffice-api:prepare',
+    'pnpm e2e:lint:prepared',
+    'pnpm e2e:typecheck:prepared',
+    'node scripts/ci/lanes/project-graph-boundary.mjs',
+    'pnpm backoffice-api:build:prepared',
+    'pnpm backoffice-web:build:prepared',
+    'pnpm --dir e2e exec playwright install --with-deps chromium',
+    'pnpm e2e:test',
+    'path: e2e/playwright-report',
+    'path: e2e/test-results',
+  ]);
+  // Both upload steps run only after a failure, like the Web and backoffice browser evidence.
+  assert.equal(occurrences(job, 'if: ${{ failure() && !cancelled() }}'), 2);
+  // The job timeout bounds the preparation; the browser run stops first at the CI globalTimeout of the config.
+  const jobMinutes = Number(job.match(/^ {4}timeout-minutes: (\d+)$/mu)?.[1]);
+  const playwrightConfig = read('e2e/playwright.config.ts');
+  const globalMinutes = Number(
+    playwrightConfig.match(/globalTimeout: process\.env\.CI \? (\d+) \* 60_000 : undefined/u)?.[1],
+  );
+  assert.ok(globalMinutes > 0, 'the e2e config sets a CI-only globalTimeout in minutes');
+  assert.ok(jobMinutes > globalMinutes, 'the job timeout must exceed the Playwright globalTimeout');
+});
+
+test('the Infrastructure static gate runs the infra contract project and the project graph boundary', () => {
+  const infraWorkflow = read('.github/workflows/infra-ci.yml');
+  const staticJob = infraWorkflow.slice(
+    infraWorkflow.indexOf('\n  static:'),
+    infraWorkflow.indexOf('\n  runtime-config:'),
+  );
+  assertIncludesAll(staticJob, [
+    'name: Infrastructure static gate',
+    'pnpm --dir infra/contract-tests lint && pnpm --dir infra/contract-tests typecheck && pnpm --dir infra/contract-tests test',
+    'node scripts/ci/lanes/project-graph-boundary.mjs',
+  ]);
+  const contractScripts = readPackage('infra/contract-tests/package.json');
+  assert.equal(scriptValue(contractScripts, 'lint'), 'eslint');
+  assert.equal(scriptValue(contractScripts, 'test'), 'vitest run');
+  assert.equal(scriptValue(contractScripts, 'typecheck'), 'tsc -p tsconfig.json --noEmit');
 });
 
 test('the agent workflow gate runs the agent suite without installing packages', () => {
@@ -656,8 +739,9 @@ function selectionSource(ci, summary, job) {
 test('the CI summary fails closed for every lane job it waits for', () => {
   const ci = read('.github/workflows/ci.yml');
   const summary = workflowJob(ci, 'ci-summary');
-  const needs = [...summary.matchAll(/^      - ([a-z_]+)$/gmu)].map((match) => match[1]);
+  const needs = [...summary.matchAll(/^      - ([a-z0-9_]+)$/gmu)].map((match) => match[1]);
   assert.ok(needs.includes('agent_workflow'), 'ci-summary must wait for agent_workflow');
+  assert.ok(needs.includes('e2e'), 'ci-summary must wait for the Cross-app e2e job');
   assert.ok(needs.includes('lifecycle_gate'), 'ci-summary must wait for lifecycle_gate');
   for (const job of needs.filter((name) => name !== 'classify')) {
     const env = job.toUpperCase();
@@ -983,7 +1067,7 @@ test('Web CI reuses one production build and preserves bounded browser evidence'
   assertIncludesAll(playwrightConfig, ["name: 'desktop-chromium'", "name: 'mobile-chromium'"]);
 
   const staticStart = webWorkflow.indexOf('- name: Web static checks');
-  const staticEnd = webWorkflow.indexOf('- name: Cross-app e2e static checks');
+  const staticEnd = webWorkflow.indexOf('- name: Web production build');
   assert.ok(staticStart !== -1 && staticEnd > staticStart);
   const staticStep = webWorkflow.slice(staticStart, staticEnd);
   assert.equal(occurrences(staticStep, '- name:'), 1, 'the slice holds only the static step');

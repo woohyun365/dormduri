@@ -23,6 +23,9 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  // Playwright: "Always set a global timeout in CI." A run past it stops itself and fails, so the Cross-app e2e job
+  // still uploads the report and traces before its own timeout-minutes.
+  globalTimeout: process.env.CI ? 20 * 60_000 : undefined,
   workers: 1,
   globalSetup: './global-setup.ts',
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
