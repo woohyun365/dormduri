@@ -2356,13 +2356,14 @@ export function completeClaudeNativeTask(
         errors.push('review result must be terminal complete PASS or FAIL');
       const runner = boundRunnerRecords(root, invocation.prompt);
       if (runner.changed) errors.push(REVIEW_RUNNER_CHANGED);
-      if (evidenceSummaryChanged(root, invocation.prompt))
-        errors.push(REVIEW_EVIDENCE_SUMMARY_CHANGED);
       else if (
         runner.records !== undefined &&
         !isDeepStrictEqual(delivered.commandsActuallyRun, runner.records)
       )
         errors.push('review commandsActuallyRun differs from the bound runner records');
+      // The evidence summary binding (OSS-RL P7) is its own check: it adds a reason and leaves the runner ones as they were.
+      if (evidenceSummaryChanged(root, invocation.prompt))
+        errors.push(REVIEW_EVIDENCE_SUMMARY_CHANGED);
       for (const criterion of record.independentReview.subjectAcceptance) {
         if (
           !delivered.acceptanceCoverage?.some(

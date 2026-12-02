@@ -1284,7 +1284,7 @@ const oneLine = (text) => String(text).replace(/\s*\n\s*/gu, ' ');
 // keeps its own line, because settlement finds the carry record by that line (CARRIED_LINE).
 const EVIDENCE_SUMMARY_SUFFIX = '.evidence.json';
 const EVIDENCE_SUMMARY_INSTRUCTION =
-  "- Read the runner evidence summary file (KNU_REVIEW_EVIDENCE_SUMMARY_FILE) first: each record's command, exit and result fragments, the evidence gaps and the changed-line coverage. Open a record's raw output only for the detail of a record whose exit is not 0 or that has failed tests, a suspicion that the summary differs from it, reproducing a finding, or a judgment that relies on an uncovered changed line.";
+  "- Read the runner evidence summary file (KNU_REVIEW_EVIDENCE_SUMMARY_FILE) first: each record's command, exit and result fragments, the evidence gaps and the changed-line coverage. Open a record's raw output only for the detail of a record whose exit is not 0, that has failed tests or whose output format is unknown, a suspicion that the summary differs from it, reproducing a finding, or a judgment that relies on an uncovered changed line.";
 // Counts past this show as `9999+`, so the count line is never longer than the budget check's (review-run --budget-check).
 const COUNT_SHOWN_LIMIT = 9999;
 const shownCount = (count) => (count > COUNT_SHOWN_LIMIT ? `${COUNT_SHOWN_LIMIT}+` : String(count));
@@ -1319,12 +1319,14 @@ function budgetRunnerEvidence(given, snapshotDigest, { syntheticPath }) {
     ],
   };
 }
-const carriedRecordLines = (evidence) =>
+// The budget check numbers a carried line with the widest number the count line shows: registration may place the
+// carried record later in the evidence than the budget check's evidence does.
+export const carriedRecordLines = (evidence, { widest = false } = {}) =>
   evidence.records.flatMap((record, index) =>
     record.carriedFrom === undefined
       ? []
       : [
-          `  ${index + 1}. [exit ${record.exit}${red(record) ? `, red expected ${record.expectedExit}` : ''}] ${oneLine(recordName(record))} — ${oneLine(record.observedResult)} (carried from ${record.carriedFrom})`,
+          `  ${widest ? COUNT_SHOWN_LIMIT : index + 1}. [exit ${record.exit}${red(record) ? `, red expected ${record.expectedExit}` : ''}] ${oneLine(recordName(record))} — ${oneLine(record.observedResult)} (carried from ${record.carriedFrom})`,
         ],
   );
 // A carried record line of a registered prompt: settlement asks for the carry record whenever one is there.
@@ -1956,7 +1958,7 @@ function reviewerPrompt(
   packetFile,
   member,
   inputsFile,
-  { evidence, runnerFile, copies, summary },
+  { evidence, runnerFile, copies, summary, budgetCheck = false },
 ) {
   const shown = (path) =>
     copies.directory !== null && Object.hasOwn(copies.copies, `${copies.directory}/${path}`)
@@ -1978,7 +1980,7 @@ function reviewerPrompt(
       EVIDENCE_SUMMARY_INSTRUCTION,
       `${REVIEW_EVIDENCE_SUMMARY_LINE}${summary.file.path} ${summary.file.digest}`,
       runnerCountLine(summary.counts),
-      ...carriedRecordLines(evidence),
+      ...carriedRecordLines(evidence, { widest: budgetCheck }),
     ]),
     ...tag('instructions', [
       '- notRun lists only required checks nobody ran; knownGaps lists unresolved gaps blocking acceptance.',
@@ -2701,7 +2703,7 @@ export function buildClaudeNativeReview(
       packetFile,
       member,
       inputsFile,
-      { evidence: runnerEvidence, runnerFile, copies, summary },
+      { evidence: runnerEvidence, runnerFile, copies, summary, budgetCheck: Boolean(budgetCheck) },
     );
     // The budget check reports the sizes instead of refusing.
     fail('invalid review request', [
@@ -3032,6 +3034,55 @@ const REVIEW_RUN_FIELDS = [
 // limit exits 1. For a round without carried records, and for a round whose carried records are given with
 // --runner-evidence, registration builds no longer a prompt than this.
 const BUDGET_SCHEMA = 'claude-review-budget-check/v1';
+// The synthetic RED record's output, never written: a runner output path beside the packet directory under the artifact
+// root whatever the --out directory (registration takes any ignored directory as --out, a runner output stays under the
+// artifact root).
+const budgetSyntheticOutput = (root) =>
+  join(
+    dirname(relative(root, resolveArtifactPath(root, ['claude-review-packets'], {}))),
+    'review-budget-check',
+    'synthetic-runner.log',
+  );
+// A P2 plan is reviewed by its changed sections: the diff of each original and its staged revision, written to the
+// --out directory and added to the subject paths (registration and the budget check alike).
+function writePlanScopeDiffs(root, plans, outPath) {
+  const planScopeDiffs = [];
+  for (const plan of plans.staged.filter((candidate) => candidate.source !== null)) {
+    const diff = spawnSync(
+      'diff',
+      [
+        '-U1',
+        '-F',
+        '^#',
+        '--label',
+        plan.source,
+        '--label',
+        plan.path,
+        join(root, plan.source),
+        join(root, plan.path),
+      ],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    );
+    if (diff.status === 0) continue;
+    if (diff.status !== 1) throw new TypeError(`plan-scope-diff-failed: ${plan.path}`);
+    let name = `${basename(plan.path, '.md')}.scope.diff`;
+    for (let n = 2; planScopeDiffs.includes(`${outPath}/${name}`); n += 1)
+      name = `${basename(plan.path, '.md')}-${n}.scope.diff`;
+    writeFileSync(join(root, outPath, name), diff.stdout);
+    planScopeDiffs.push(`${outPath}/${name}`);
+  }
+  return planScopeDiffs;
+}
+const withScopeDiffs = (review, planScopeDiffs) =>
+  planScopeDiffs.length
+    ? {
+        parentSubject: {
+          ...review.parentSubject,
+          paths: [...new Set([...review.parentSubject.paths, ...planScopeDiffs])],
+        },
+      }
+    : {};
+
 function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDrafts }) {
   const round = review.reviewRound;
   const recordPath = `${outPath}/budget-check.json`;
@@ -3051,18 +3102,18 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
     round > 1 &&
     review.previousResult !== undefined;
   let result;
+  let planScopeDiffs = [];
   try {
     if (carried.length && !laterParentRound)
       fail('invalid runner evidence', [CARRY_PATH_UNSUPPORTED]);
+    const plans = planDrafts === undefined ? undefined : stagedPlans(root, planDrafts);
     const planFiles =
-      planDrafts === undefined
+      plans === undefined
         ? undefined
         : Object.fromEntries(
-            stagedPlans(root, planDrafts).staged.map((plan) => [
-              plan.path,
-              workingFileDigest(root, plan.path),
-            ]),
+            plans.staged.map((plan) => [plan.path, workingFileDigest(root, plan.path)]),
           );
+    planScopeDiffs = plans && planGrade === 'P2' ? writePlanScopeDiffs(root, plans, outPath) : [];
     let deltaScope;
     if (laterParentRound) {
       const read = previousRound(root, review.previousResult);
@@ -3079,12 +3130,13 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
     result = buildClaudeNativeReview(
       {
         ...review,
+        ...withScopeDiffs(review, planScopeDiffs),
         ...(deltaScope ? { deltaScope } : {}),
         ...(carried.length ? { carry: { outPath } } : {}),
         planGrade,
         riskTrigger,
         planFiles,
-        budgetCheck: { syntheticPath: `${outPath}/budget-check/synthetic-runner.log` },
+        budgetCheck: { syntheticPath: budgetSyntheticOutput(root) },
       },
       { root },
     );
@@ -3105,6 +3157,7 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
     limit: budget.limit,
     reviewers: budget.reviewers,
     evidence: given === undefined ? 'synthetic' : 'given-and-synthetic',
+    ...(planScopeDiffs.length ? { planScopeDiffs } : {}),
     guarantee:
       given === undefined
         ? 'registration of this round builds no longer a prompt, unless the round carries records: give them with --runner-evidence'
@@ -3464,33 +3517,8 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
       stdout: `review-run failed checks=${failed.map((check) => check.name).join(',')} registered=0 out=${recordPath}\n`,
     };
   }
-  // A P2 plan is reviewed by its changed sections: the diff of each original and its staged revision.
-  const planScopeDiffs = [];
-  if (plans && planGrade === 'P2')
-    for (const plan of plans.staged.filter((candidate) => candidate.source !== null)) {
-      const diff = spawnSync(
-        'diff',
-        [
-          '-U1',
-          '-F',
-          '^#',
-          '--label',
-          plan.source,
-          '--label',
-          plan.path,
-          join(root, plan.source),
-          join(root, plan.path),
-        ],
-        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-      );
-      if (diff.status === 0) continue;
-      if (diff.status !== 1) throw new TypeError(`plan-scope-diff-failed: ${plan.path}`);
-      let name = `${basename(plan.path, '.md')}.scope.diff`;
-      for (let n = 2; planScopeDiffs.includes(`${outPath}/${name}`); n += 1)
-        name = `${basename(plan.path, '.md')}-${n}.scope.diff`;
-      writeFileSync(join(root, outPath, name), diff.stdout);
-      planScopeDiffs.push(`${outPath}/${name}`);
-    }
+  const planScopeDiffs =
+    plans && planGrade === 'P2' ? writePlanScopeDiffs(root, plans, outPath) : [];
   const planFiles = plans
     ? Object.fromEntries(
         plans.staged.map((plan) => [plan.path, workingFileDigest(root, plan.path)]),
@@ -3518,14 +3546,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
     built = buildClaudeNativeReview(
       {
         ...review,
-        ...(planScopeDiffs.length
-          ? {
-              parentSubject: {
-                ...review.parentSubject,
-                paths: [...new Set([...review.parentSubject.paths, ...planScopeDiffs])],
-              },
-            }
-          : {}),
+        ...withScopeDiffs(review, planScopeDiffs),
         ...(deltaScope ? { deltaScope } : {}),
         ...(carryBasisPath ? { carry: { outPath } } : {}),
         planGrade,

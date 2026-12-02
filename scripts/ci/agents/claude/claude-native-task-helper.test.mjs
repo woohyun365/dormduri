@@ -1420,7 +1420,7 @@ const NO_GRADE_LINE = '- No change-grade record: judge the change as a feature.'
 // The runner records part of every prompt (OSS-RL P7): the read instruction, the evidence summary file line and the
 // count line; a carried record keeps its own line.
 const SUMMARY_READ_LINE =
-  "- Read the runner evidence summary file (KNU_REVIEW_EVIDENCE_SUMMARY_FILE) first: each record's command, exit and result fragments, the evidence gaps and the changed-line coverage. Open a record's raw output only for the detail of a record whose exit is not 0 or that has failed tests, a suspicion that the summary differs from it, reproducing a finding, or a judgment that relies on an uncovered changed line.";
+  "- Read the runner evidence summary file (KNU_REVIEW_EVIDENCE_SUMMARY_FILE) first: each record's command, exit and result fragments, the evidence gaps and the changed-line coverage. Open a record's raw output only for the detail of a record whose exit is not 0, that has failed tests or whose output format is unknown, a suspicion that the summary differs from it, reproducing a finding, or a judgment that relies on an uncovered changed line.";
 const SUMMARY_FILE_LINE = 'KNU_REVIEW_EVIDENCE_SUMMARY_FILE:';
 test('the native subject reviewer prompt keeps its fixed lines and gets no packet file', (t) => {
   const r = settledSubject(t);
@@ -4314,6 +4314,11 @@ test('the registry refuses a result copied from a runner file that changed after
   );
   assert.equal(checked.valid, false);
   assert.ok(checked.errors.includes('review-runner-file-changed'), checked.errors.join('; '));
+  // The copy is not compared with a changed file: the one reason is the change.
+  assert.ok(
+    !checked.errors.includes('review commandsActuallyRun differs from the bound runner records'),
+    checked.errors.join('; '),
+  );
 });
 
 // Completeness warnings name a likely missing review input and never stop the review.
@@ -9414,6 +9419,30 @@ test('the registry refuses a native review result whose summary file changed aft
   );
 });
 
+// OSS-RL P7 review round 1 (m1-F1, m2-F3): the summary check is its own; a changed summary keeps the runner copy check.
+test('a changed summary file keeps the commandsActuallyRun check of an unchanged runner file (OSS-RL P7 review r1)', (t) => {
+  const s = settledSubject(t);
+  const native = reviewOf(s);
+  const reviewer = prepareClaudeNativeTask(native.reviewerSpec, { root: s.root });
+  const delivered = JSON.parse(passing(native));
+  delivered.commandsActuallyRun = [];
+  dispatch(s, reviewer, 'review-1', JSON.stringify(delivered));
+  writeFileSync(join(s.root, native.evidenceSummaryFile.path), '{}\n');
+  const completion = JSON.parse(readFileSync(join(reviewer.evidenceDirectory, 'completion.json')));
+  const checked = completeClaudeNativeTask(
+    reviewer.taskId,
+    { responseDigest: completion.responseDigest },
+    { root: s.root },
+  );
+  assert.equal(checked.valid, false);
+  for (const reason of [
+    'review-evidence-summary-changed',
+    'review commandsActuallyRun differs from the bound runner records',
+  ])
+    assert.ok(checked.errors.includes(reason), `${reason}: ${checked.errors.join('; ')}`);
+  assert.ok(!checked.errors.includes('review-runner-file-changed'), checked.errors.join('; '));
+});
+
 test('a summary line binds only a review summary file of the packet directory by its digest (OSS-RL P7 RED 2)', (t) => {
   const changed = sessionModule.evidenceSummaryChanged;
   assert.equal(
@@ -9994,4 +10023,70 @@ test('the budget check fits a prompt of exactly 12,000 characters and not one mo
   assert.equal(Math.max(...e3Over.chars), 12001, JSON.stringify(e3Over.chars));
   assert.ok(Math.min(...e3Over.chars) <= 12000, JSON.stringify(e3Over.chars));
   assert.equal(e3Over.exit, 1, 'P7 RED 5 boundary: one e3 member over the limit is over');
+});
+
+// OSS-RL P7 review round 1 (m2-F6): the synthetic RED output stays under .artifacts/ whatever the --out directory, so
+// the budget check takes an ignored --out registration takes.
+test('review-run --budget-check takes an ignored --out outside .artifacts/ (OSS-RL P7 review r1)', (t) => {
+  const f = runFixture(t);
+  writeFileSync(join(f.r.root, '.git/info/exclude'), '.artifacts/\n.plans/\n');
+  const run = p7Run(f, { args: ['--budget-check'], out: '.plans/helper-test/budget' });
+  assert.equal(run.result.status, 0, `${run.result.stdout}${run.result.stderr}`.slice(0, 300));
+  assert.equal(run.budget.ok, true);
+  assert.equal(existsSync(join(f.r.root, '.artifacts/tools/review-budget-check')), false);
+});
+
+// OSS-RL P7 review round 1 (unjudged in both results): a P2 plan's scope diffs join the subject paths in the budget
+// check as at registration.
+test('review-run --budget-check writes and counts the scope diffs of a P2 plan (OSS-RL P7 review r1)', (t) => {
+  const { r, run } = planFixture(t, 'A sentence added to the scope.');
+  const out = `${RUN_DIR}/r1-bout`;
+  const checked = run(1, [...PLAN_ARGS, '--budget-check'], SMALL_PARENT_SUBJECT, out);
+  assert.equal(checked.result.status, 0, `${checked.result.stdout}${checked.result.stderr}`);
+  const budget = JSON.parse(readFileSync(join(r.root, out, 'budget-check.json'), 'utf8'));
+  assert.deepEqual(budget.planScopeDiffs, [`${out}/a.scope.diff`]);
+  assert.match(
+    readFileSync(join(r.root, out, 'a.scope.diff'), 'utf8'),
+    /^\+A sentence added to the scope\.$/mu,
+  );
+  const registered = run(1, PLAN_ARGS);
+  assert.equal(registered.result.status, 0, registered.result.stderr);
+  const prompt = JSON.parse(
+    readFileSync(join(r.root, registered.record.reviewers[0].specFile), 'utf8'),
+  ).prompt;
+  assert.ok(
+    prompt.length <= budget.reviewers[0].chars,
+    `${prompt.length} > ${budget.reviewers[0].chars}`,
+  );
+});
+
+// OSS-RL P7 review round 1 (unjudged (다)): registration may place a carried record later in the evidence than the
+// budget check's evidence, so the budget check numbers a carried line with the widest number the count line shows.
+test('the budget check numbers a carried line with the widest record number (OSS-RL P7 review r1)', () => {
+  const lines = helperModule.carriedRecordLines;
+  assert.equal(
+    typeof lines,
+    'function',
+    'P7 review r1: native-task-helper exports carriedRecordLines',
+  );
+  const evidence = {
+    records: [
+      { command: 'node --test a.test.mjs', exit: 0, observedResult: 'pass' },
+      {
+        command: 'node --test b.test.mjs',
+        exit: 0,
+        observedResult: 'pass',
+        carriedFrom: 'abcd1234-0123abcd',
+      },
+    ],
+  };
+  const [registered] = lines(evidence);
+  const [budget] = lines(evidence, { widest: true });
+  assert.match(registered, /^ {2}2\. \[exit 0\] /u);
+  assert.equal(budget, registered.replace(/^ {2}2\./u, '  9999.'));
+  for (let index = 1; index <= 9999; index *= 10)
+    assert.ok(
+      registered.replace(/^ {2}2\./u, `  ${index}.`).length <= budget.length,
+      String(index),
+    );
 });
