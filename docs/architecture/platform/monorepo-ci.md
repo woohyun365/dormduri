@@ -214,7 +214,7 @@ Classify, Lifecycle gate, CI summary는 product compile을 수행하지 않으�
 Classify는 Nx graph에 필요한 root만 설치한다(root만 설치한 graph가 전체 설치 graph와 같음). pnpm store는 복원하지 않는다.
 1-core runner에서 workspace 전체 store(압축 약 365MB)를 복원하고 푸는 시간이 root package 406개를 받는 시간보다 길었다(store를
 복원한 run의 classify 중앙값 104초 대 store 없이 설치한 run 45·65초, 받기 약 3초. [Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md)
-§6). 설치에 pnpm bootstrap과 registry 요청(package 받기, pnpm의 lockfile supply-chain 검증)이 들어 Repository policy gate와
+§3·§6). 설치에 pnpm bootstrap과 registry 요청(package 받기, pnpm의 lockfile supply-chain 검증)이 들어 Repository policy gate와
 같은 setup 상한(job 15분, `Setup workspace` step 10분)을 둔다
 ([setup timeout 트러블슈팅](../../development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md)).
 Repository policy는 slim에서 docs/config feedback budget을 넘겨 standard x64 runner로 복구했다. Shared/API/Web/Infra도

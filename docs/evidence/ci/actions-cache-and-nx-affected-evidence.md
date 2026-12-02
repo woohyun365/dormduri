@@ -5,10 +5,12 @@
 > [CI surface ownership](../../development/ci/ci-surface-ownership.md), setup 상한의 장애 기록은
 > [setup timeout 트러블슈팅](../../development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md)이 소유합니다.
 
-2026-11-30~12-01에 두 단계로 바꾼 CI 기록입니다. 첫째는 lane job의 pnpm·Node 설정, store 복원, 설치를 공통 composite
+2026-11-30~12-02에 세 단계로 바꾼 CI 기록입니다. 첫째는 lane job의 pnpm·Node 설정, store 복원, 설치를 공통 composite
 action(`.github/actions/setup-workspace`)으로 모으고 cache 저장을 `dev` push 전용 workflow(`cache-warm.yml`)로만 옮긴
 변경입니다(#1066, merge `faab707d`, 이슈 #795·#1065). 둘째는 product lane을 경로 접두 규칙 대신 Nx project graph의 affected
 project로 고르고, 최상위 `e2e/` workspace의 browser 실행을 PR CI의 `Cross-app e2e` job으로 둔 변경입니다(#1070, 이슈 #1068).
+셋째는 Nx affected 뒤 길어진 classify job의 pnpm store 복원을 빼고, browser 설치를 Chromium headless shell로 줄이고, API
+integration 두 shard를 CI 실행 시간 표로 나눈 변경입니다(#1089, 이슈 #1088).
 
 ## 1. 문제와 관측
 
@@ -22,20 +24,26 @@ project로 고르고, 최상위 `e2e/` workspace의 browser 실행을 PR CI의 `
   app 넷에 implicit 의존하는 e2e뿐이었습니다.
 - Cross-app 흐름: 여러 app·DB를 잇는 최상위 `e2e/` spec은 CI에서 Web gate 안 정적 검사만 돌았고 browser 실행은 local에서만
   했습니다.
+- Nx affected 뒤 시간(2026-12-01~02 PR run 16개): classify job은 전체 store를 복원한 성공 run 12개 중앙값 104s로, 모든 lane이
+  그만큼 늦게 시작했습니다. API integration 두 shard의 step은 중앙값 195.5s·109s(12 run)로 한쪽이 lane 끝을 정했습니다.
+  Browser 설치 step은 세 job 중앙값 19~20.5s였지만 apt 구간이 30초를 넘은 job 9개가 69~388s였습니다.
 
 ## 2. 측정 방법과 재현 명령
 
-| 신호                     | 방법                                                                                                                                                                                                                                                                        |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cache 목록               | `gh api --paginate 'repos/woohyun365/dormduri/actions/caches?per_page=100'`을 ref와 key 접두(family)로 셉니다                                                                                                                                                               |
-| Job·step 초              | `gh api repos/woohyun365/dormduri/actions/runs/<run>/jobs`(재실행은 `.../attempts/<n>/jobs`)의 step `started_at`·`completed_at` 차이                                                                                                                                        |
-| pnpm store 복원          | run log의 `Cache restored from key`·`Cache hit for restore-key` 줄. before는 setup-node의 `node-cache-…-pnpm` key, after는 setup action의 `…-pnpm-store-<lockfile hash>` key이고 restore-key 줄이 있으면 접두 복원입니다                                                    |
-| setup 초                 | before는 `Setup pnpm`·`Setup Node.js`·`Install dependencies`·`Post Setup Node.js`·`Post Setup pnpm` 합, after는 `Setup workspace`·`Post Setup workspace` 합. pnpm을 설치하는 lane job만 셉니다                                                                              |
-| Web gate                 | `Web static checks`·`Web production build` step 초와 job summary의 `next_build_cache_hit`, Web tsc 복원 줄                                                                                                                                                                  |
-| cache-warm 비용          | `gh run list --workflow cache-warm.yml`의 run마다 job 초                                                                                                                                                                                                                    |
-| Lane 전후                | 같은 commit 범위(`X^..X`)에 바꾸기 전 분류기(경로 규칙)와 바꾼 분류기(경로 규칙 + `nx show projects --affected`)를 적용합니다. dev first-parent 최근 40 commit과 lockfile만 바꾼 commit, 파일 하나만 바꾼 probe commit을 씁니다                                             |
-| Run job 분·wall          | run(재실행은 attempt)마다 job 초 합과 job마다 분 올림한 합을 셉니다. Wall은 `Classify changed surfaces` 시작부터 마지막 job 끝까지입니다(lane job과 CI summary가 모두 classify 뒤에 돕니다)                                                                                 |
-| Product lane job 분 전망 | Lane 전후와 같은 dev first-parent 40 commit(`dc8bbfbb`부터)마다 두 분류기가 고른 product lane의 lane별 job 분을 더한 추정입니다. Lane별 분은 공통 action 뒤 표본 가운데 product lane 넷이 모두 돈 5 run의 lane job 초 합 중앙값, e2e는 `Cross-app e2e` job 3회 중앙값입니다 |
+| 신호                     | 방법                                                                                                                                                                                                                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cache 목록               | `gh api --paginate 'repos/woohyun365/dormduri/actions/caches?per_page=100'`을 ref와 key 접두(family)로 셉니다                                                                                                                                                                           |
+| Job·step 초              | `gh api repos/woohyun365/dormduri/actions/runs/<run>/jobs`(재실행은 `.../attempts/<n>/jobs`)의 step `started_at`·`completed_at` 차이                                                                                                                                                    |
+| pnpm store 복원          | run log의 `Cache restored from key`·`Cache hit for restore-key` 줄. before는 setup-node의 `node-cache-…-pnpm` key, after는 setup action의 `…-pnpm-store-<lockfile hash>` key이고 restore-key 줄이 있으면 접두 복원입니다                                                                |
+| setup 초                 | before는 `Setup pnpm`·`Setup Node.js`·`Install dependencies`·`Post Setup Node.js`·`Post Setup pnpm` 합, after는 `Setup workspace`·`Post Setup workspace` 합. pnpm을 설치하는 lane job만 셉니다                                                                                          |
+| Web gate                 | `Web static checks`·`Web production build` step 초와 job summary의 `next_build_cache_hit`, Web tsc 복원 줄                                                                                                                                                                              |
+| cache-warm 비용          | `gh run list --workflow cache-warm.yml`의 run마다 job 초                                                                                                                                                                                                                                |
+| Lane 전후                | 같은 commit 범위(`X^..X`)에 바꾸기 전 분류기(경로 규칙)와 바꾼 분류기(경로 규칙 + `nx show projects --affected`)를 적용합니다. dev first-parent 최근 40 commit과 lockfile만 바꾼 commit, 파일 하나만 바꾼 probe commit을 씁니다                                                         |
+| Run job 분·wall          | run(재실행은 attempt)마다 job 초 합과 job마다 분 올림한 합을 셉니다. Wall은 `Classify changed surfaces` 시작부터 마지막 job 끝까지입니다(lane job과 CI summary가 모두 classify 뒤에 돕니다)                                                                                             |
+| Product lane job 분 전망 | Lane 전후와 같은 dev first-parent 40 commit(`dc8bbfbb`부터)마다 두 분류기가 고른 product lane의 lane별 job 분을 더한 추정입니다. Lane별 분은 공통 action 뒤 표본 가운데 product lane 넷이 모두 돈 5 run의 lane job 초 합 중앙값, e2e는 `Cross-app e2e` job 3회 중앙값입니다             |
+| Classify 구성            | classify job log 시각으로 `Setup workspace`를 pnpm 설치, Node 설정, store 복원(받기·풀기), root 설치로 나눕니다. root 설치는 pnpm supply-chain 검증 초(`entries in`), `Lockfile is up to date`부터 `Progress: ... done` 줄까지(받기·연결)와 그 줄의 `downloaded` 수, `Done in` 초입니다 |
+| Browser 설치             | `Install Playwright Chromium` step 초와 job log의 apt 구간(`Installing dependencies...`부터 첫 `Downloading` 줄까지)·browser 받기 구간(첫 `Downloading`부터 마지막 `downloaded to` 줄까지), 받은 browser 이름, 설치 뒤 Playwright 단계의 `passed`·`flaky` 줄                            |
+| API integration shard    | 두 shard job의 `API integration tests` step 초와 Vitest 파일별 `✓ <file> (<n> tests) <ms>ms` 줄(file·case 수)                                                                                                                                                                           |
 
 ## 3. Baseline
 
@@ -54,12 +62,30 @@ project로 고르고, 최상위 `e2e/` workspace의 browser 실행을 PR CI의 `
 Classify job은 Nx 전까지 설치 없이 Node만 설정했으므로 공통 action 전후 차이가 없어, 위 6 run과 공통 action 뒤 Nx 전 PR 7 run을
 합친 13 run으로 셉니다.
 
+Classify store 복원 빼기·browser headless shell·shard 실행 시간 배정 전(Nx affected 뒤 PR run 16개, 2026-12-01T02:59Z~
+12-02T01:37Z, 사람·agent·Renovate·승격 PR. 실패 1 run은 classify가 setup 10분 상한에 걸림):
+
+| 신호                                    | 값                                                                                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Classify job(store 복원, 성공 12 run)   | 중앙값 104s(60~160), `Setup workspace` 84s(47~131)                                                                 |
+| 그 구성 중앙값                          | store 복원 28.15s(풀기 22.6s), root 설치 17.25s(supply-chain 검증 11.35s, 받기·연결 1.1s), pnpm 7.75s, Node 21.05s |
+| Classify job(store miss, 승격 PR 2 run) | 45·65s, root 설치 15.8·19.5s(받기·연결 2.7~3.9s, `downloaded 406`)                                                 |
+| Browser 설치 step                       | Web 13 run 중앙값 19s(14~388), Cross-app e2e 13 run 20s(15~324), 백오피스 Web 8 run 20.5s(14~243)                  |
+| Browser 받기 구간                       | 중앙값 Web 7.2s, Cross-app e2e 8.3s, 백오피스 Web 7.15s(Chrome for Testing·FFmpeg·headless shell)                  |
+| API integration step                    | shard 1 중앙값 195.5s(158~253), shard 2 109s(82~135), 차이 90s(26~133), 12 run. file 17·16, case 149·117           |
+
 ## 4. 원인
 
 - Cache: 저장이 PR run의 post step(setup-node cache, Next `actions/cache`, Web tsc save)에서 일어났습니다. PR run이 만든 entry는
   그 PR의 재실행만 복원할 수 있어 다른 PR이 쓰지 못하고 한도만 채웠고, 한도를 넘은 동안 마지막 접근 순 삭제가 base branch
   entry도 지웠습니다.
 - Lane: 경로 접두는 파일이 어느 디렉터리에 있는지만 보고 project 사이 의존과 lockfile에서 실제로 바뀐 의존을 보지 않습니다.
+- Classify(Nx affected 뒤): 1-core `ubuntu-slim`에서 workspace 전체 store(압축 약 365MB)를 받아 푸는 데 중앙값 28초가 들지만,
+  root만 설치하는 classify가 그 store로 아낀 것은 받기·연결 약 2초(store 없이 2.7~3.9s, 복원 뒤 1.1s)입니다. supply-chain
+  검증은 store와 무관하게 registry에 요청합니다.
+- Browser: Playwright config에 `channel`이 없어 test는 headless shell로 도는데, 설치 명령은 쓰지 않는 Chrome for Testing도
+  받았습니다. Step 편차는 `--with-deps`의 apt 받기 구간에서 왔습니다.
+- Shard: Vitest 기본 shard는 파일 경로 hash 순으로 파일 수만 나눠, 실행 시간과 무관하게 긴 파일이 한쪽에 몰렸습니다.
 
 ## 5. 대안과 기각
 
@@ -70,8 +96,18 @@ Classify job은 Nx 전까지 설치 없이 Node만 설정했으므로 공통 act
 - 분류기 경로 규칙을 더 잘게 나누기: lockfile 안에서 바뀐 의존을 project까지 따라가려면 lockfile을 해석해 project graph를 다시
   만들어야 하고, 그것이 Nx `projectsAffectedByDependencyUpdates: "auto"`가 하는 일입니다. Nx framework plugin·Nx Cloud·remote
   cache는 쓰지 않습니다.
-- Classify job만 store 복원 끄기: Classify 첫 시도 취소(§6) 뒤 검토했지만, 원인이 문서로 남은 pnpm bootstrap 지연과 맞고 복원을
-  끄면 registry에서 받는 package가 63개에서 406개로 늘어 기각했습니다. 대신 Repository policy gate와 같은 setup 상한을 둡니다.
+- Classify job만 store 복원 끄기: #1070 때 Classify 첫 시도 취소(§6) 뒤 검토했지만, 원인이 문서로 남은 pnpm bootstrap 지연과
+  맞고 복원을 끄면 registry에서 받는 package가 63개에서 406개로 늘어 기각했습니다. 대신 Repository policy gate와 같은 setup
+  상한을 뒀습니다. #1089에서 Nx affected 뒤 run을 재니 복원·풀기(중앙값 28.15s)가 받기·연결 차이(약 2초)보다 커 복원을
+  뺐습니다(§3, §6).
+- Classify용 root store를 따로 저장: root만 설치한 store는 압축 54.5MB·풀린 183.4MB이고 1 CPU container에서 풀기 0.7s, 그
+  store로 다시 설치 2.5s였습니다. 이득이 받기·연결 2.7~3.9s와 비슷한데 cache-warm 저장 단계·새 cache family·정리 module
+  변경이 붙어 쓰지 않았습니다.
+- Classify를 standard runner로: store 복원 없이 classify가 줄면 분 단가가 더 높은 runner로 옮기지 않습니다.
+- Browser binary cache: Playwright 문서가 비권장합니다(복원 시간이 받기와 비슷). Playwright container image는 job의 OS·apt
+  환경이 바뀌는 변경이라 이번에 재지 않았습니다.
+- Integration shard 셋 이상: shard마다 설치·prepare·PostgreSQL service가 되풀이돼 job 분이 늘어납니다. 두 shard를 실행 시간
+  표로 고르게 나눴습니다.
 
 ## 6. 개선별 전후 측정
 
@@ -132,11 +168,13 @@ PR #1070 run `46487703844` attempt 2·3·4(같은 commit 재실행):
 
 Nx affected 전 값은 공통 action 뒤 표본이고, 바꾼 판은 #1070 자체 run입니다.
 
-| 표본                  | run                                                                   | job 시간 합                | 분 올림 합       | wall                 | classify        |
-| --------------------- | --------------------------------------------------------------------- | -------------------------- | ---------------- | -------------------- | --------------- |
-| 사람 PR(Nx 전)        | `46464353920`·`46467982237`                                           | 30.8·33.4분                | 39·42분          | 312·352s             | 20·20s          |
-| Renovate PR(Nx 전)    | `46420974301`·`46451919837`·`46469408451`·`46533358085`·`46533329498` | 32.5·19.4·18.6·32.0·33.5분 | 41·25·24·39·42분 | 400·299·355·378·399s | 21·27·29·28·32s |
-| #1070(Nx affected 판) | `46487703844` attempt 2·3·4                                           | 41.2·38.1·39.0분           | 50·47·48분       | 451·412·484s         | 78·65·113s      |
+| 표본                        | run                                                                           | job 시간 합                | 분 올림 합       | wall                 | classify        |
+| --------------------------- | ----------------------------------------------------------------------------- | -------------------------- | ---------------- | -------------------- | --------------- |
+| 사람 PR(Nx 전)              | `46464353920`·`46467982237`                                                   | 30.8·33.4분                | 39·42분          | 312·352s             | 20·20s          |
+| Renovate PR(Nx 전)          | `46420974301`·`46451919837`·`46469408451`·`46533358085`·`46533329498`         | 32.5·19.4·18.6·32.0·33.5분 | 41·25·24·39·42분 | 400·299·355·378·399s | 21·27·29·28·32s |
+| #1070(Nx affected 판)       | `46487703844` attempt 2·3·4                                                   | 41.2·38.1·39.0분           | 50·47·48분       | 451·412·484s         | 78·65·113s      |
+| 사람 PR(Nx affected 뒤)     | `46578541798`(#1073, API·Infra 경로)·`46610485945`(#1078, lockfile로 전 lane) | 19.6·39.5분                | 25·47분          | 341·506s             | 81·160s         |
+| Renovate PR(Nx affected 뒤) | `46565235927`(#903, 배포 생성본 불일치 실패)                                  | 18.4분                     | 24분             | 328s                 | 67s             |
 
 - Renovate PR 가운데 observability image 두 run(`46451919837`·`46469408451`)은 바꾸기 전 분류기가 Web·Shared·Backoffice
   lane을 고르지 않아 그 job이 건너뛰어졌고(job 10개), Repository policy gate와 Infrastructure static gate는 실패했습니다.
@@ -145,6 +183,9 @@ Nx affected 전 값은 공통 action 뒤 표본이고, 바꾼 판은 #1070 자�
   늘리지 않았습니다. Classify가 20~32초에서 65~113초로 늘어 그 차이만큼 wall이 늘고(#1070 412~484초 대 Nx 전 사람 PR
   312~352초), 가장 긴 job의 run 편차가 더해집니다.
 - 실패 job만 다시 돌린 attempt 2는 Lifecycle gate가 앞 attempt 시각을 가져, 첫 job 시작부터 세면 wall이 1,301초가 됩니다.
+- Nx affected 뒤(merge 뒤 같은 종류 PR) 표본은 사람 PR 2·Renovate PR 1입니다. API·Infra 경로만 바꾼 #1073은 job 10개로 Nx 전
+  사람 PR(job 시간 합 30.8·33.4분)보다 짧고, lockfile로 전 lane을 켠 #1078은 #1070 재실행(38.1~41.2분)과 비슷합니다. 두 run
+  모두 classify가 81·160초로 Nx 전 20~32초보다 길었고, 이것이 아래 classify store 복원 빼기의 입력입니다.
 
 ### Classify job
 
@@ -154,12 +195,48 @@ Nx affected 전 값은 공통 action 뒤 표본이고, 바꾼 판은 #1070 자�
   local 1-core Linux container에서 같은 tree의 root만 cold 설치는 12초였습니다. Repository policy gate가 겪은 pnpm bootstrap 지연과
   같은 경계로 보고 job 15분(single-CPU runner 상한)·`Setup workspace` step 10분 상한을 뒀습니다.
 
+### Classify store 복원 빼기·browser headless shell·shard 실행 시간 배정
+
+PR #1089 run `46808726277` attempt 1·2·3(같은 commit 재실행, 모두 전 lane 16 job 성공). before는 §3의 Nx affected 뒤 표본입니다.
+
+| 신호                 | before                                                    | after(attempt 1·2·3)                                               |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------------------------------ |
+| Classify job         | 중앙값 104s(store 복원 성공 12 run)                       | 58·89·63s, 중앙값 63s                                              |
+| `Setup workspace`    | 중앙값 84s                                                | 중앙값 42s(40~57)                                                  |
+| Root 설치            | 17.25s(받기·연결 1.1s)                                    | 중앙값 17.6s(받기·연결 3.8~5.4s, `downloaded 406`)                 |
+| Browser 설치 step    | Web 19s·Cross-app e2e 20s·백오피스 Web 20.5s              | Web 14s(12~189)·Cross-app e2e 12s(10~19)·백오피스 Web 136s(31~188) |
+| Browser 받기 구간    | 7.2·8.3·7.15s                                             | 3.2·3·3s(2.4~3.9)                                                  |
+| 받은 browser         | Chrome for Testing·FFmpeg·headless shell                  | headless shell·FFmpeg                                              |
+| Browser 통과 case    | Web 150·68, Cross-app e2e 48, 백오피스 Web 135·13         | 세 run 모두 같음                                                   |
+| API integration step | 중앙값 195.5·109s, 차이 90s(26~133)                       | 163·172s, 191·197s, 198·103s, 차이 9·6·95s(중앙값 9s)              |
+| Shard file·case      | 17·16 file, 149·117 case                                  | 14·19 file, 94·172 case(합 33 file·266 case)                       |
+| 전 lane run job 분   | 시간 합 중앙값 39.85분, 분 올림 합 47분, wall 502s(8 run) | 39.9·43.8·39.2분, 47·52·47분, wall 411·581·468s                    |
+
+- Classify는 store 복원·풀기가 빠져 중앙값 104s에서 63s가 됐습니다. 받기·연결은 1.1s에서 3.8~5.4s로 늘었고, supply-chain
+  검증(중앙값 10.3s)은 복원과 무관하게 남습니다.
+- Browser 받기 구간은 세 job 모두 7~8초에서 약 3초로 줄었고 통과 case 수는 같습니다. Step 초는 apt 구간이 정합니다. Web
+  attempt 2(apt 184.7s)와 백오피스 Web attempt 1·3(apt 133.1·185.1s)이 느린 apt run이라 백오피스 Web step 중앙값은
+  before보다 큽니다.
+- Shard 차이는 중앙값 90s에서 9s가 됐습니다. Attempt 3은 shard 2 runner가 같은 19 file을 85.3s에 끝내(attempt 1·2는
+  152.3·170.5s) 차이가 95s였습니다. 파일 시간은 표 중앙값으로 나눠도 runner마다 크게 다르고, before의 두 shard 파일 시간 합도
+  226.1~340.1s였습니다.
+- Job 분 올림 합 중앙값은 47분으로 before와 같습니다. Attempt 2는 이 PR이 바꾸지 않은 job도 길었습니다(API core gate 242s,
+  Agent workflow gate 245s, before 중앙값 195.5·205s).
+
 ## 7. 한계와 재측정 조건
 
 - 표본이 작습니다. 공통 action after는 사람 PR 2 run·Renovate PR 5 run이고, Cross-app e2e는 같은 commit의 재실행 3회입니다.
   p50·p95는 게시하지 않습니다.
-- Nx affected의 after(merge 뒤 같은 종류 PR의 job 분·wall)는 이 기록 시점에 표본 0/3입니다. merge 뒤 사람 PR·Renovate PR
-  run을 §6 run 단위 표의 Nx 전 값과 같은 방법으로 비교합니다. PR마다 켜지는 lane이 달라 바뀐 경로가 비슷한 run끼리 맞댑니다.
+- Classify store 복원 빼기·browser headless shell·shard 배정의 after는 한 PR의 같은 commit 재실행 3회입니다. product lane 없는
+  PR(agent workflow·문서)의 wall·job 분은 merge 뒤 표본으로 보고, 회귀 방지선을 넘으면 classify 몫과 Agent workflow gate 몫을
+  나눠 판정합니다. Agent workflow gate job은 2026-12-01~02 PR run 15개에서 138~261초였습니다.
+- Browser 설치 step은 apt 받기 편차가 받기 구간 감소(약 4초)보다 커 step 중앙값만으로는 판정하지 않고 받기 구간을 함께 봅니다.
+- Shard 실행 시간 표는 CI shard log 12 run의 파일별 중앙값입니다. 새 spec은 기본 배정이라 빠지지 않지만, spec이 늘거나 바뀌어
+  차이가 다시 벌어지면 `pnpm --dir apps/api test:integration:durations`로 표를 다시 씁니다. Local 확인에서 shard 2 첫 실행의
+  DB 연결 timeout 1건은 새 DB 재실행에서 통과했고, CI 세 run에서는 재현되지 않았습니다.
+- Nx affected의 after(merge 뒤 같은 종류 PR의 job 분·wall)는 사람 PR 2·Renovate PR 1입니다(§6 run 단위 표). PR마다 켜지는
+  lane이 달라 바뀐 경로가 비슷한 run끼리만 맞대고, Renovate 표본은 실패 run 하나라 성공 run과 같은 값으로 보지 않습니다.
+  agent-only 표본은 0입니다.
 - Product lane job 분 전망은 lane별 중앙값을 더한 추정이고, 실제 run의 cache 상태·runner 편차를 반영하지 않습니다. #1070 run은
   모든 lane을 켠 한 PR의 같은 commit 재실행이라 wall 비교도 참고값입니다.
 - cache-warm 대 Web gate 절감 비교는 `dev` push 3번 구간입니다. `dev` push가 쌓이면 같은 방법(cache-warm run job 초 합 대
