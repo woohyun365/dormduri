@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -9,11 +10,13 @@ import {
   attestationManifestDigest,
   gitDeployTag,
   hasSbomLayer,
+  inMaintenance,
   imageDeployTag,
   lastBuildDeployRecord,
   matchesRecord,
   parseStageRecord,
   planRun,
+  readReleases,
   renderStageRecord,
   sameRunRecord,
   servingRecord,
@@ -348,6 +351,17 @@ const apiRelease = (overrides = {}, tagCommit = commit('c')) => {
 };
 const yamlOf = (body) => /```yaml\n([\s\S]*?)```/u.exec(body)[1];
 
+// 가장 최근 기록이 maintenance면 서비스가 내려가 있다(배포 계획이 건너뛰지 않는 조건). serving 기록은 그 앞 deploy 그대로다.
+test('a stage is in maintenance only while its latest record is maintenance', () => {
+  const deployed = apiRelease({ action: 'deploy' });
+  const down = apiRelease({ action: 'maintenance' });
+  assert.equal(inMaintenance([deployed, down], 'api'), true);
+  assert.equal(servingRecord([deployed, down], 'api')?.action, 'deploy');
+  assert.equal(inMaintenance([deployed, down, apiRelease({ action: 'rollback' })], 'api'), false);
+  assert.equal(inMaintenance([deployed], 'api'), false);
+  assert.equal(inMaintenance([], 'api'), false);
+});
+
 test('the API stage record keeps the template fields, names the API pair and passes the public record scan', () => {
   const evidence = readFileSync(
     resolve(repoRoot, 'infra/runbooks/release/production-release-evidence.md'),
@@ -504,6 +518,76 @@ test('a stage keeps its own recent Releases however many the other stage adds', 
   assert.throws(() => stageReleases(newestFirst, 'admin'), /unknown stage: admin/u);
 });
 
+// 상위 배포 workflow 한 run은 Release를 열 번 가까이 읽는다(계획 셋, 배포 판정 셋, schema gate, 배포 job 셋). 한 번 읽기가 Release
+// 수만큼 REST를 부르면 GITHUB_TOKEN 한도(저장소당 시간 1,000건)에 닿으므로 본문은 쪽마다 100개인 목록과 함께 받는다. 목록의
+// created_at은 tag commit 시각이라 같은 commit의 Release끼리 같고, 그때는 만든 순서(id)가 새 것이다.
+test('reading a stage takes the Release bodies from the paginated list instead of one call per Release', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-record-gh-'));
+  const saved = {
+    PATH: process.env.PATH,
+    GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY,
+    FAKE_GH_CALLS: process.env.FAKE_GH_CALLS,
+    FAKE_GH_PAGES: process.env.FAKE_GH_PAGES,
+  };
+  try {
+    const all = Array.from({ length: 120 }, (_, index) => {
+      const n = index + 1;
+      const at = Math.min(n, 119);
+      const clock = [Math.floor(at / 60), at % 60].map((part) => String(part).padStart(2, '0'));
+      return {
+        id: 5000 + n,
+        tag_name: `deploy-api-20261203-b${n}`,
+        created_at: `2026-12-03T${clock.join(':')}:00Z`,
+        body: `body ${n}`,
+      };
+    });
+    // REST 쪽은 created_at 순서를 지키지 않는다. 마지막 둘(id 5119·5120)은 같은 commit 시각이다.
+    const pages = [all.slice(0, 100).reverse(), all.slice(100)];
+    writeFileSync(join(dir, 'pages.json'), JSON.stringify(pages));
+    writeFileSync(
+      join(dir, 'gh'),
+      `#!/usr/bin/env node
+const { appendFileSync, readFileSync } = require('node:fs');
+const args = process.argv.slice(2);
+appendFileSync(process.env.FAKE_GH_CALLS, JSON.stringify(args) + '\\n');
+const pages = JSON.parse(readFileSync(process.env.FAKE_GH_PAGES, 'utf8'));
+const all = pages.flat();
+if (args[0] === 'api' && args.includes('--paginate')) process.stdout.write(JSON.stringify(pages));
+else if (args[0] === 'release' && args[1] === 'list')
+  process.stdout.write(JSON.stringify(all.map((r) => ({ tagName: r.tag_name, createdAt: r.created_at }))));
+else if (args[0] === 'release' && args[1] === 'view')
+  process.stdout.write(JSON.stringify({ body: all.find((r) => r.tag_name === args[2]).body }));
+else process.exit(3);
+`,
+    );
+    chmodSync(join(dir, 'gh'), 0o755);
+    Object.assign(process.env, {
+      PATH: `${dir}:${saved.PATH}`,
+      GITHUB_REPOSITORY: 'example/repository',
+      FAKE_GH_CALLS: join(dir, 'calls.log'),
+      FAKE_GH_PAGES: join(dir, 'pages.json'),
+    });
+    const releases = readReleases({ stage: 'api' });
+    const calls = readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n');
+    assert.equal(calls.length, 1, `gh calls: ${calls.length}`);
+    assert.equal(releases.length, STAGE_WINDOW);
+    assert.deepEqual(
+      releases.slice(0, 3).map(({ tagName, body }) => [tagName, body]),
+      [
+        ['deploy-api-20261203-b120', 'body 120'],
+        ['deploy-api-20261203-b119', 'body 119'],
+        ['deploy-api-20261203-b118', 'body 118'],
+      ],
+    );
+    assert.equal(releases.at(-1).tagName, 'deploy-api-20261203-b21');
+  } finally {
+    for (const [name, value] of Object.entries(saved))
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('each stage parses and plans only its own Releases', () => {
   const apiFirst = apiRelease({ previousSafe: null });
   const webFirst = release({ previousSafe: null });
@@ -557,7 +641,7 @@ test('each stage parses and plans only its own Releases', () => {
 });
 
 // 백오피스 단계(backoffice-foundation D-BF16). 묶음은 backoffice-api·backoffice-web·backoffice-ingress와 관측 설정
-// image(저장소 구조 Phase S5b부터)이고, 공개 주소가 없어 smoke 칸은 host 안 smoke를 담은 SSM command 결과 한 줄이다. migration은
+// image(관측 설정 image 칸이 생긴 기록부터)이고, 공개 주소가 없어 smoke 칸은 host 안 smoke를 담은 SSM command 결과 한 줄이다. migration은
 // api-cd가 먼저 적용하므로 DB migration은 해당 없음이다.
 const boPair = (api, web, ingress, obs = '9') => ({
   'backoffice-api': digest(api),
@@ -565,7 +649,7 @@ const boPair = (api, web, ingress, obs = '9') => ({
   'backoffice-ingress': digest(ingress),
   'backoffice-observability-config': digest(obs),
 });
-// S5b 전 기록: 관측 설정 줄(images·attestation·previous_safe)이 없는 본문.
+// 옛 기록: 관측 설정 줄(images·attestation·previous_safe)이 없는 본문.
 const legacyBody = (body) =>
   body
     .split('\n')
@@ -708,7 +792,7 @@ test('the backoffice stage plans from its own Releases with the host deploy and 
   );
 });
 
-// S5b 경계(저장소 구조 계획 Owner S5-Q8): S5b 전 기록(앱 image 셋, 관측 설정 줄 없음)도 묶음으로 읽어 지금 쌍·직전 안전 쌍·되돌릴
+// 관측 설정 image 경계(저장소 구조 계획 Owner S5-Q8): 관측 설정 줄 없는 옛 기록(앱 image 셋)도 묶음으로 읽어 지금 쌍·직전 안전 쌍·되돌릴
 // 쌍을 낸다. 그 묶음으로 되돌리거나 다시 배포할 때 관측 설정은 지금 serving 묶음의 것이라 입력 관측 설정이 그것과 같아야 한다.
 test('the backoffice stage reads records written before the observability config image and keeps the serving config', () => {
   let n = 0;
@@ -739,10 +823,10 @@ test('the backoffice stage reads records written before the observability config
     current: legacyPair('a', 'b', 'c'),
     previousSafe: legacyPair('d', 'e', 'f'),
   });
-  // 첫 S5b 배포: 옛 지금 묶음이 직전 안전 묶음이 되고 기록에 앱 image 셋으로 남는다.
+  // 관측 설정 image를 처음 싣는 배포: 옛 지금 묶음이 직전 안전 묶음이 되고 기록에 앱 image 셋으로 남는다.
   const plan = planRun({ action: 'deploy', pair: boPair('1', '2', '3', '4') }, [old], 'backoffice');
   assert.deepEqual(plan.previousSafe, legacyPair('a', 'b', 'c'));
-  const firstS5b = renderStageRecord(
+  const firstWithConfig = renderStageRecord(
     boInput({
       pair: boPair('1', '2', '3', '4'),
       previousSafe: plan.previousSafe,
@@ -750,10 +834,10 @@ test('the backoffice stage reads records written before the observability config
     }),
   );
   assert.deepEqual(
-    parseStageRecord(firstS5b, 'backoffice').previousSafe,
+    parseStageRecord(firstWithConfig, 'backoffice').previousSafe,
     legacyPair('a', 'b', 'c'),
   );
-  const releases = [old, { ...boRelease({}), body: firstS5b, tagCommit: commit('2') }];
+  const releases = [old, { ...boRelease({}), body: firstWithConfig, tagCommit: commit('2') }];
   // 옛 묶음으로 되돌리기: 앱 image 셋은 옛 묶음, 관측 설정은 지금 serving 것(4)이어야 한다.
   assert.deepEqual(
     planRun({ action: 'rollback', pair: boPair('a', 'b', 'c', '4') }, releases, 'backoffice'),

@@ -65,13 +65,14 @@ function nextOutput({ seed, chunk = 'chunk', release = 'comparison' }) {
 const webManifest = (build, rules) => manifestDigest(nextLines(build, '/app', rules));
 
 const record = (sourceCommit, runtimeManifest) => ({ sourceCommit, runtimeManifest });
-const decide = (service, { files = [LOCKFILE], serving, now, force = false }) =>
+const decide = (service, { files = [LOCKFILE], serving, now, force = false, maintenance }) =>
   decideDeploy({
     service,
     record: serving === undefined ? record(commit('a'), {}) : serving,
     files,
     manifests: now,
     force,
+    maintenance,
   });
 
 test('the second promotion sample skips only Web: its normalized output is the same while API and backoffice packages moved', () => {
@@ -157,6 +158,32 @@ test('an image input file other than the lockfile, a missing record or manifest,
   assert.equal(decide('web', { serving, now: same, files: null }).deploy, true);
   assert.equal(decide('web', { serving, now: same, force: true }).deploy, true);
   assert.equal(decide('web', { serving, now: same, files: [] }).deploy, false);
+});
+
+// maintenance 기록 뒤에는 서비스가 내려가 있다. serving 기록(maintenance를 뺀 마지막 deploy·rollback)과 입력·runtime이 같아도
+// 건너뛰면 다음 강제 배포까지 내려가 있으므로 계획은 부르고 판정은 배포한다.
+test('a stage whose latest record is maintenance is called and deployed even when nothing changed', () => {
+  const same = { web: webManifest(nextOutput({ seed: 'a' })) };
+  const serving = record(commit('a'), same);
+  assert.equal(decide('web', { serving, now: same, files: [] }).deploy, false);
+  assert.match(
+    decide('web', { serving, now: same, files: [], maintenance: true }).reason,
+    /latest record is maintenance/u,
+  );
+  const plan = planServices({
+    event: 'push',
+    serving: () => record(commit('a')),
+    changed: () => [],
+    maintenance: (name) => name === 'api',
+  });
+  assert.deepEqual(
+    ORDER.map((name) => [name, plan[name].call]),
+    [
+      ['api', true],
+      ['backoffice', false],
+      ['web', false],
+    ],
+  );
 });
 
 test('the plan calls a service whose deploy inputs changed since its serving record, or that has none', () => {

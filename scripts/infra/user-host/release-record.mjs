@@ -37,7 +37,7 @@ const DB_UNCHANGED = '해당 없음(이 실행은 DB를 바꾸지 않음)';
 
 // 단계마다 올리는 image(배포 묶음), git tag, 그 Release를 만드는 workflow, 기록하는 component(D-WB9·D-WB12, D-AB2·D-AB17).
 // api 묶음은 관측 설정 image를 함께 배포하므로(D-AB14) 관측 component를 적는다. 관측 단계는 fail-open이라 host RESULT 줄의
-// observability 값(ok·failed)은 operator가 옮겨 적는다(node별 결과를 읽지 않음, D-WB7).
+// observability 값(ok·failed·kept)은 operator가 옮겨 적는다(node별 결과를 읽지 않음, D-WB7).
 export const STAGES = Object.freeze({
   web: Object.freeze({
     title: 'Web 단계 배포 기록',
@@ -90,9 +90,9 @@ export const STAGES = Object.freeze({
     maintenanceCheck: '해당 없음(API를 내림)',
   }),
   // 백오피스 host 묶음(backoffice-foundation D-BF16). migration은 api-cd가 먼저 적용하고(schema gate) 이 묶음은 실행하지
-  // 않는다. 외부 smoke 대신 host 안 smoke가 SSM command 결과에 든다. 관측 설정 image(Alloy 설정과 Alloy image 판)는 저장소 구조
-  // Phase S5b부터 묶음에 든다. 그 전 기록(앱 image 셋)도 묶음으로 읽고, 그 묶음으로 되돌리거나 다시 배포할 때 관측 설정은 지금
-  // serving 묶음의 것이다(host deploy.sh와 같은 규칙, 저장소 구조 계획 Owner S5-Q8).
+  // 않는다. 외부 smoke 대신 host 안 smoke가 SSM command 결과에 든다. 관측 설정 image(Alloy 설정과 Alloy image 판)는 그 칸이
+  // 생긴 기록부터 묶음에 든다. 그 칸이 없는 옛 기록(앱 image 셋)도 묶음으로 읽고, 그 묶음으로 되돌리거나 다시 배포할 때 관측
+  // 설정은 지금 serving 묶음의 것이다(host deploy.sh와 같은 규칙, 저장소 구조 계획 Owner S5-Q8).
   backoffice: Object.freeze({
     title: '백오피스 단계 배포 기록',
     images: Object.freeze([
@@ -370,6 +370,12 @@ export function servingRecord(releases, stageName = 'web') {
   );
 }
 
+// 그 단계의 가장 최근 기록이 maintenance인지(지금 서비스가 내려가 있음). 배포 계획은 이때 runtime이 serving 기록과 같아도
+// 건너뛰지 않는다(scripts/infra/deploy/deploy-plan.mjs).
+export function inMaintenance(releases, stageName = 'web') {
+  return records(releases, stageName)[0]?.record.action === 'maintenance';
+}
+
 // 마지막 build 경로 deploy 기록(schema gate 원천, scripts/infra/backoffice-host/schema-gate.mjs). rollback·dispatch 기록은
 // schema를 바꾸지 않아 세지 않는다. 없으면 null.
 export function lastBuildDeployRecord(releases, stageName = 'web') {
@@ -443,36 +449,39 @@ function gh(args) {
 
 // 한 단계가 보는 Release 수. 저장소 목록(최신순)에서 그 단계 tag만 세므로 다른 단계 Release가 창을 쓰지 않는다.
 export const STAGE_WINDOW = 100;
-// 저장소 전체를 한 번에 받는 목록 크기. 두 단계 Release를 합쳐도 이보다 많아지기 전에 다시 본다.
-const LIST_LIMIT = 1000;
 export function stageReleases(list, stage) {
   const { gitTag } = stageOf(stage);
   return list.filter((release) => gitTag.test(release.tagName)).slice(0, STAGE_WINDOW);
 }
 
-// 배포 tag의 Release를 읽는다(GH_TOKEN·GITHUB_REPOSITORY 환경). 공개 저장소라 contents: read로 충분하다.
+// REST Release 목록(쪽마다 100개, 본문 포함)을 최신순으로 편다. `created_at`은 tag가 가리키는 commit의 시각이라 같은 commit의
+// Release끼리 같으므로 Release id(만든 순서)로 가른다(`gh release list` 순서와 같음).
+export function releaseList(pages) {
+  return pages
+    .flat()
+    .map((release) => ({
+      tagName: release.tag_name,
+      createdAt: release.created_at,
+      body: release.body ?? '',
+      id: release.id,
+    }))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id - left.id)
+    .map(({ id, ...release }) => release);
+}
+
+// 배포 tag의 Release를 읽는다(GH_TOKEN·GITHUB_REPOSITORY 환경). 공개 저장소라 contents: read로 충분하다. 본문은 목록 한 번(쪽
+// 수만큼의 REST 호출)에 함께 받는다. 상위 배포 workflow 한 run이 계획·배포 판정·schema gate·배포 job에서 열 번 가까이 읽으므로
+// Release마다 따로 읽으면 GITHUB_TOKEN REST 한도(저장소당 시간 1,000건)에 닿는다.
 export function readReleases({ stage = 'web', withTagCommit = false } = {}) {
   const repository = process.env.GITHUB_REPOSITORY;
   const list = stageReleases(
-    JSON.parse(
-      gh([
-        'release',
-        'list',
-        '--repo',
-        repository,
-        '--limit',
-        String(LIST_LIMIT),
-        '--json',
-        'tagName,createdAt',
-      ]),
+    releaseList(
+      JSON.parse(gh(['api', '--paginate', '--slurp', `repos/${repository}/releases?per_page=100`])),
     ),
     stage,
   );
   return list.map((release) => ({
     ...release,
-    body: JSON.parse(
-      gh(['release', 'view', release.tagName, '--repo', repository, '--json', 'body']),
-    ).body,
     ...(withTagCommit
       ? {
           tagCommit: gh([

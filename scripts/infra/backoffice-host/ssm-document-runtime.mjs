@@ -173,7 +173,7 @@ export const BACKOFFICE_DOCUMENT_CASES = Object.freeze([
     name: 'maintenance',
     ...fields(0, 'RESULT=succeeded action=maintenance', { current: '2', running: 'none' }),
   },
-  // S5b 경계(저장소 구조 계획 Owner S5-Q8): S5b 전 기록(관측 설정 줄 없음)에서 첫 S5b 배포는 그 묶음을 previous로 두고 관측
+  // 관측 설정 image 경계(저장소 구조 계획 Owner S5-Q8): 관측 설정 줄 없는 옛 기록에서 관측 설정 image를 처음 싣는 배포는 그 묶음을 previous로 두고 관측
   // 설정 image로 Alloy를 다시 만든다. 그 묶음으로 되돌리면 앱 image만 바뀌고 Alloy는 지금 관측 설정(c) 그대로이며, 다른 관측
   // 설정을 넘긴 되돌림은 거부한다.
   {

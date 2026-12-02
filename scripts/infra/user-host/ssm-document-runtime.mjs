@@ -621,7 +621,7 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
     obsup: 'no',
     obsdir: 'yes',
   },
-  // S5b 경계(저장소 구조 계획 Owner S5-Q8): 관측 설정 image의 판 조각으로 관측 container를 다시 만든다. 판 조각 없는 설정(판을
+  // 관측 설정 image 경계(저장소 구조 계획 Owner S5-Q8): 관측 설정 image의 판 조각으로 관측 container를 다시 만든다. 판 조각 없는 설정(판을
   // document가 담던 때의 설정 image)으로 배포하거나 그 묶음으로 되돌리면 앱 image만 바뀌고 관측 container는 지금 설정 그대로다
   // (observability=kept). 그 설정 경로는 정리에서 남는다.
   {

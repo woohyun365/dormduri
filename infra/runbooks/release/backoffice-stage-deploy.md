@@ -117,7 +117,7 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
 
 1. 백오피스 배포 입력을 바꾼 PR이 `main`에 들어가면 상위 배포 workflow가 api 호출 뒤 Backoffice CD를 부른다. `build`의 배포
    판정이 배포면 `schema`가 schema gate를 보고, 지나면 `deploy`가 `production-backoffice` 승인을 기다린다. runtime이 serving 기록과
-   같으면 승인 요청 없이 끝난다. 같은 승격이 schema를 바꿨으면 api 승인·배포가 먼저 끝나야 gate가 지난다.
+   같으면 승인 요청 없이 끝난다(가장 최근 기록이 `maintenance`면 배포). 같은 승격이 schema를 바꿨으면 api 승인·배포가 먼저 끝나야 gate가 지난다.
 2. 첫 실행은 build job log를 연다. Account ID와 registry host가 `***`로 가려졌고 workflow artifact가 없음을 본 뒤 승인한다.
 3. 승인하면 deploy job이 더 새 변경, attestation, SBOM, 배포 기록, document 해시를 차례로 본다. 하나라도 실패하면 host에
    아무것도 보내지 않는다.
@@ -170,14 +170,14 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
 Actions > Backoffice CD > Run workflow에서 branch `main`을 고르고 `action`과 digest 넷을 넣는다. 묶음은 `deploy-backoffice-*`
 Release 단계 기록의 `images`나 `previous_safe`에서 복사한다. Dispatch는 build·schema gate·attestation 생성을 하지 않고, 앱 image
 digest 셋의 attestation source commit이 같고 그 commit의 백오피스 배포 기록 묶음이 입력과 같을 때만 진행한다. 관측 설정 image 줄이
-없는 S5b 전 기록의 묶음은 앱 image만 되돌리고 관측 설정은 지금 serving 것을 유지하므로(저장소 구조 계획 Owner S5-Q8) 관측 설정
+없는 옛 기록의 묶음은 앱 image만 되돌리고 관측 설정은 지금 serving 것을 유지하므로 관측 설정
 digest에 가장 최근 deploy·rollback Release의 `images` 관측 설정 줄을 넣는다(다른 값이면 기록 대조와 host가 거부한다).
 
-| `action`      | 넣는 묶음                                                                 | 결과                                                                                                                                                               |
-| ------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `rollback`    | 가장 최근 `deploy-backoffice-*` deploy·rollback Release의 `previous_safe` | 그 묶음으로 되돌린다. secret은 지금 값을 다시 꺼내 새 release로 설치하고 compose는 그 묶음의 release 것, Alloy는 그 묶음의 관측 설정(S5b 전 묶음은 지금 것)을 쓴다 |
-| `deploy`      | 기록이 있는 아무 묶음                                                     | 그 묶음을 다시 올린다. 지금 묶음과 다르면 지금 묶음이 새 `previous_safe`가 된다                                                                                    |
-| `maintenance` | 기록이 있는 묶음(보통 지금 묶음)                                          | 세 service를 내린다(운영자 접속 닫힘). Alloy는 남아 `BackofficeNotReady`가 온다. 끝내려면 지금 묶음을 `deploy`로 다시 올린다                                       |
+| `action`      | 넣는 묶음                                                                 | 결과                                                                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rollback`    | 가장 최근 `deploy-backoffice-*` deploy·rollback Release의 `previous_safe` | 그 묶음으로 되돌린다. secret은 지금 값을 다시 꺼내 새 release로 설치하고 compose는 그 묶음의 release 것, Alloy는 그 묶음의 관측 설정(관측 설정 줄 없는 옛 묶음은 지금 것)을 쓴다 |
+| `deploy`      | 기록이 있는 아무 묶음                                                     | 그 묶음을 다시 올린다. 지금 묶음과 다르면 지금 묶음이 새 `previous_safe`가 된다                                                                                                  |
+| `maintenance` | 기록이 있는 묶음(보통 지금 묶음)                                          | 세 service를 내린다(운영자 접속 닫힘). Alloy는 남아 `BackofficeNotReady`가 온다. 끝내려면 지금 묶음을 `deploy`로 다시 올린다                                                     |
 
 DB migration은 되돌리지 않는다. 옛 백오피스 image가 새 schema와 맞지 않으면 rollback 대신 고친 코드로 다시 배포한다.
 

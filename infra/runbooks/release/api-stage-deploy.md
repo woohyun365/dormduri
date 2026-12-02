@@ -49,8 +49,9 @@ API 정지 → 새 API 시작 → readiness(`/health/ready`) → host 안 smoke(
 `/internal/metrics` 닫힘) → `current` 갱신 → 관측 단계(설정 image 펼치기, 관측 secret 파일 쓰기, upstream 관측 image 받기,
 관측 다섯 다시 만들기)다. 관측 단계의 network 호출은 step 상한(900초)보다 60초 이른 840초 안에 끝나게 끊는다.
 결과는 command 출력의 `RESULT=` 줄이고 성공한 `deploy`는 migrate 시작 시각 `migrateStarted=<UTC>`를 함께 쓴다. 관측 단계는
-fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대신 성공한 `deploy`·`rollback`의 `RESULT` 줄에 있는 `observability=ok|failed`가 관측 결과다
-([운영 관측 runbook](../operations/observability/production-stack.md#배포rollback과-fail-open)). `maintenance`는 관측 stack을
+fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대신 성공한 `deploy`·`rollback`의 `RESULT` 줄에 있는
+`observability=ok|failed|kept`가 관측 결과다(`kept`는 판 조각이 없는 옛 관측 설정 image의 묶음이라 관측 container를 그대로 둔
+경우) ([운영 관측 runbook](../operations/observability/production-stack.md#배포rollback과-fail-open)). `maintenance`는 관측 stack을
 건드리지 않는다.
 
 | 결과                                                                                                                    | 뜻                                                                                            | host 상태                                                                                                                              |
@@ -93,7 +94,8 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 ## 배포
 
 1. API 배포 입력을 바꾼 PR이 `main`에 들어가면 상위 배포 workflow가 API CD를 먼저 부른다. `build`의 배포 판정이 배포면
-   `deploy`가 `production-api` 승인을 기다리고, runtime이 serving 기록과 같으면 승인 요청 없이 끝난다(run 요약에 이유).
+   `deploy`가 `production-api` 승인을 기다리고, runtime이 serving 기록과 같으면 승인 요청 없이 끝난다(run 요약에 이유. 가장
+   최근 기록이 `maintenance`면 배포).
 2. 첫 실행은 build job log를 연다. Account ID(role unique ID 앞부분 포함)와 registry host가 `***`로 가려졌고 workflow
    artifact가 없음을 본 뒤 승인한다.
 3. 승인하면 deploy job이 차례로 확인한다. 하나라도 실패하면 host에 아무것도 보내지 않는다.

@@ -17,7 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { readReleases, servingRecord } from '../user-host/release-record.mjs';
+import { inMaintenance, readReleases, servingRecord } from '../user-host/release-record.mjs';
 import { runtimeManifest } from './runtime-manifest.mjs';
 
 export const DEPLOY_WORKFLOW = '.github/workflows/deploy.yml';
@@ -159,8 +159,16 @@ export const triggerPaths = () => [
 ];
 
 // plan job 판정. `serving(service)`는 그 stage의 지금 serving 기록(없으면 null), `changed(service, base)`는 기준 commit 대비 바뀐
-// 배포 입력 경로 목록(비교하지 못하면 null)이다. 결과: 서비스마다 { call, force, reason }.
-export function planServices({ event, mode = 'deploy', services = [], serving, changed }) {
+// 배포 입력 경로 목록(비교하지 못하면 null), `maintenance(service)`는 그 stage의 가장 최근 기록이 maintenance인지다(서비스가
+// 내려가 있으면 입력이 같아도 부른다). 결과: 서비스마다 { call, force, reason }.
+export function planServices({
+  event,
+  mode = 'deploy',
+  services = [],
+  serving,
+  changed,
+  maintenance = () => false,
+}) {
   const forced = new Set(services);
   for (const name of forced)
     if (!Object.hasOwn(SERVICES, name)) throw new Error(`unknown service: ${name}`);
@@ -176,6 +184,12 @@ export function planServices({ event, mode = 'deploy', services = [], serving, c
           ? { call: true, force: true, reason: 'forced by the workflow_dispatch input' }
           : { call: false, force: false, reason: 'not named in the workflow_dispatch input' };
       else if (!record) decision = { call: true, force: false, reason: 'no serving deploy record' };
+      else if (maintenance(name))
+        decision = {
+          call: true,
+          force: false,
+          reason: 'the latest record is maintenance: the service stays down until a deploy',
+        };
       else if (paths === null)
         decision = {
           call: true,
@@ -206,11 +220,23 @@ export function planServices({ event, mode = 'deploy', services = [], serving, c
 }
 
 // CD build 뒤 판정. `files`는 기준 commit 대비 바뀐 배포 입력 파일(비교하지 못하면 null), `manifests`는 이번 build의
-// { image: digest }다. 결과: { deploy, reason }.
-export function decideDeploy({ service, record, files, manifests, force = false }) {
+// { image: digest }, `maintenance`는 그 stage의 가장 최근 기록이 maintenance인지다. 결과: { deploy, reason }.
+export function decideDeploy({
+  service,
+  record,
+  files,
+  manifests,
+  force = false,
+  maintenance = false,
+}) {
   const expected = Object.keys(SERVICES[service].manifests);
   if (force) return { deploy: true, reason: 'forced by the workflow_dispatch input' };
   if (!record) return { deploy: true, reason: 'no serving deploy record' };
+  if (maintenance)
+    return {
+      deploy: true,
+      reason: 'the latest record is maintenance: the service stays down until a deploy',
+    };
   if (files === null)
     return {
       deploy: true,
@@ -273,11 +299,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(pathspecs(argument).join('\n'));
   } else if (command === 'plan') {
     const head = option('head');
+    const releases = Object.fromEntries(
+      ORDER.map((name) => [name, readReleases({ stage: SERVICES[name].stage })]),
+    );
     const records = Object.fromEntries(
-      ORDER.map((name) => [
-        name,
-        servingRecord(readReleases({ stage: SERVICES[name].stage }), SERVICES[name].stage),
-      ]),
+      ORDER.map((name) => [name, servingRecord(releases[name], SERVICES[name].stage)]),
     );
     const plan = planServices({
       event: option('event'),
@@ -285,6 +311,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       services: (option('services') ?? '').split(/[\s,]+/u).filter(Boolean),
       serving: (name) => records[name],
       changed: (name, base) => changedPaths(name, base, head),
+      maintenance: (name) => inMaintenance(releases[name], SERVICES[name].stage),
     });
     for (const name of ORDER)
       console.log(`${name}=${plan[name].call}\n${name}_force=${plan[name].force}`);
@@ -311,7 +338,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         runtimeManifest(kind, `${option('layouts')}/${layout ?? image}.oci`, root).digest,
       ]),
     );
-    const record = servingRecord(readReleases({ stage }), stage);
+    const releases = readReleases({ stage });
+    const record = servingRecord(releases, stage);
     const files = record ? changedPaths(service, record.sourceCommit, option('head')) : null;
     const decision = decideDeploy({
       service,
@@ -319,6 +347,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       files,
       manifests,
       force: option('force') === 'true',
+      maintenance: inMaintenance(releases, stage),
     });
     console.log(`deploy=${decision.deploy}`);
     for (const [image, digest] of Object.entries(manifests))

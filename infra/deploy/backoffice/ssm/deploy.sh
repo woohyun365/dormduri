@@ -354,7 +354,7 @@ case "${action}" in
     fail entered-maintenance
     ;;
   rollback)
-    # 입력 묶음이 host의 previous와 같을 때만 되돌린다. 관측 설정 줄이 없는 옛 previous(S5b 전 묶음)는 앱 image만 되돌리고
+    # 입력 묶음이 host의 previous와 같을 때만 되돌린다. 관측 설정 줄이 없는 옛 previous는 앱 image만 되돌리고
     # 관측 설정은 지금 것을 쓰므로(Owner S5-Q8) 입력 관측 설정이 current의 것과 같아야 한다. secret은 지금 값을 다시 꺼내 새
     # release로 설치하고(DB 비밀번호 교체 뒤에도 지금 credential로 뜬다), 조각은 previous 기록의 것을 쓴다.
     [ -f "${state}/previous" ] || fail no-previous 2

@@ -119,12 +119,20 @@ test('layers overlay in order with whiteouts and opaque directories', () => {
   assert.deepEqual([...files.keys()].sort(), ['app/keep/y', 'app/old/z']);
 });
 
-test('the package manifest lists external store packages and leaves workspace packages out', () => {
+test('the package manifest lists external store packages, registry or not, and leaves workspace packages out', () => {
   const { root, cleanup } = layout([
     [
       { path: `${PNPM}/engine.io@6.6.4/node_modules/engine.io/package.json`, data: '{}' },
       { path: `${PNPM}/@nestjs+core@11.1.0_reflect-metadata@0.2.2/node_modules/x`, data: '' },
       { path: `${PNPM}/file+packages+database/node_modules/@repo/database/index.js`, data: '' },
+      {
+        path: `${PNPM}/@repo+shared@file+packages+shared/node_modules/@repo/shared/index.js`,
+        data: '',
+      },
+      {
+        path: `${PNPM}/left-pad@https+++codeload.github.com+example+left-pad+tar.gz+0a1b2c3/node_modules/left-pad/index.js`,
+        data: '',
+      },
       { path: `${PNPM}/node_modules/.modules.yaml`, data: '' },
       { path: `${PNPM}/lock.yaml`, data: '' },
       { path: 'app/dist/main.js', data: 'console.log(1)' },
@@ -132,7 +140,11 @@ test('the package manifest lists external store packages and leaves workspace pa
   ]);
   try {
     const { lines, digest } = runtimeManifest('packages', root, '/app/node_modules/.pnpm');
-    assert.deepEqual(lines, ['@nestjs+core@11.1.0_reflect-metadata@0.2.2', 'engine.io@6.6.4']);
+    assert.deepEqual(lines, [
+      '@nestjs+core@11.1.0_reflect-metadata@0.2.2',
+      'engine.io@6.6.4',
+      'left-pad@https+++codeload.github.com+example+left-pad+tar.gz+0a1b2c3',
+    ]);
     assert.match(digest, /^sha256:[a-f0-9]{64}$/u);
     assert.throws(() => runtimeManifest('packages', root, '/app/missing'), /nothing under/u);
   } finally {

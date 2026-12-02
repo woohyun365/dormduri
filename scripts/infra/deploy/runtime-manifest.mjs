@@ -128,14 +128,16 @@ const under = (files, root) => {
     .map(([path, entry]) => [path.slice(prefix.length), entry]);
 };
 
-// 외부 package 목록: `.pnpm` 아래 첫 단계 디렉터리 이름 가운데 registry package(`<이름>@<판>`)만.
+// 외부 package 목록: `.pnpm` 아래 첫 단계 디렉터리 이름 가운데 판이 붙은 것(`<이름>@<판>`). registry 밖 원천(git·tarball,
+// `<이름>@<원천>`)도 세므로 lockfile만으로 그 원천이 바뀌어도 목록이 달라진다. workspace package(`file+`·`link+` 디렉터리, `pnpm deploy`가
+// 넣은 `<이름>@file+…`)는 뺀다(그 source는 배포 입력 파일로 본다).
 export function packageLines(files, store) {
   const names = new Set();
   for (const [path] of under(files, store)) {
     const name = path.split('/')[0];
     if (!name || name === 'node_modules' || name === 'lock.yaml') continue;
     if (/^(?:file|link|workspace)\+/u.test(name)) continue;
-    if (/^(?:@[^+@]+\+)?[^@]+@\d/u.test(name)) names.add(name);
+    if (/^(?:@[^+@]+\+)?[^@]+@(?!(?:file|link|workspace)\+)./u.test(name)) names.add(name);
   }
   return [...names].sort();
 }

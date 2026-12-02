@@ -346,7 +346,7 @@ jobs:
 
       # 네 digest가 main의 이 workflow가 만든 attestation을 갖는지 본다. push는 네 image 모두 이 실행 commit이다. dispatch는 앱
       # image 셋의 source commit이 같고 그 commit의 백오피스 배포 기록 묶음이 입력과 같아야 한다. dispatch에서 관측 설정만 다른
-      # commit이면 S5b 전 묶음을 지금 관측 설정으로 받는 경우뿐이고, 기록 대조가 그 관측 설정이 지금 serving 묶음의 것인지
+      # commit이면 관측 설정 줄 없는 옛 묶음을 지금 관측 설정으로 받는 경우뿐이고, 기록 대조가 그 관측 설정이 지금 serving 묶음의 것인지
       # 본다(Owner S5-Q8).
       - name: Verify the provenance of the four images
         id: provenance

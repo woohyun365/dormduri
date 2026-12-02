@@ -82,7 +82,8 @@ test('the upper workflow takes main pushes on the deploy input union and a main-
   assert.deepEqual(Object.keys(UPPER), ['plan', ...ORDER]);
 });
 
-// RED 3a·3b: 승인(environment)과 배포 role은 CD deploy job에만 있고, 상위 workflow는 CD마다 그 CD의 publish role secret만 넘긴다.
+// RED 3a·3b: 승인(environment)과 배포 role은 CD deploy job에만 있고, 상위 workflow는 CD마다 그 CD의 repository secret(publish role,
+// web-cd는 Web Analytics token도)만 넘긴다.
 test('approval and deploy roles stay in each CD and the upper workflow passes each CD only its own publish secrets', () => {
   assert.doesNotMatch(upper, /environment:/u, 'the upper workflow holds no environment');
   assert.doesNotMatch(upper, /secrets: inherit/u);
@@ -179,6 +180,15 @@ const CALLED_FORCE = {
   github: { event_name: 'workflow_dispatch', ref: 'refs/heads/main', run_id: '42' },
   inputs: { build: true, force: true },
 };
+const UPPER_PUSH = { github: { event_name: 'push', ref: 'refs/heads/main', run_id: '51' } };
+const UPPER_FORCE = {
+  github: { event_name: 'workflow_dispatch', ref: 'refs/heads/main', run_id: '52' },
+  inputs: { mode: 'deploy', services: 'web' },
+};
+const UPPER_PLAN = {
+  github: { event_name: 'workflow_dispatch', ref: 'refs/heads/main', run_id: '53' },
+  inputs: { mode: 'plan', services: '' },
+};
 const DIRECT = {
   github: { event_name: 'workflow_dispatch', ref: 'refs/heads/main', run_id: '43' },
   inputs: { action: 'rollback' },
@@ -269,8 +279,27 @@ test('a called CD takes the build path on both upper triggers and a direct CD di
 // group을 두고, CD의 workflow 단위 group은 직접 dispatch에서만 host group이다(호출될 때 같은 group을 두 겹으로 잡지 않게).
 test('every run of a CD holds its host group, from a direct dispatch or from the calling job, and nothing cancels a running deploy', () => {
   const workflowGroup = /^concurrency:\n {2}group: (.+)\n {2}cancel-in-progress: false$/mu;
+  // 상위 workflow: push와 강제 배포는 한 group에 서고(대기 실행은 더 새 실행으로 바뀜), CD를 부르지 않는 계획만 보기는 run마다
+  // 따로인 group이라 대기 중인 배포 실행을 바꾸지 않는다. 어느 쪽도 host group이 아니다.
   const upperGroup = workflowGroup.exec(upper)?.[1];
-  assert.ok(upperGroup && !/host-production/u.test(evaluate(upperGroup, CALLED_PUSH)), upperGroup);
+  assert.ok(upperGroup, 'the upper workflow keeps a workflow-level group');
+  const deployGroup = evaluate(upperGroup, UPPER_PUSH);
+  assert.equal(
+    evaluate(upperGroup, UPPER_FORCE),
+    deployGroup,
+    'push and forced deploy share one group',
+  );
+  const planGroups = [
+    UPPER_PLAN,
+    { ...UPPER_PLAN, github: { ...UPPER_PLAN.github, run_id: '54' } },
+  ].map((context) => evaluate(upperGroup, context));
+  assert.ok(
+    !planGroups.includes(deployGroup),
+    'a plan-only dispatch does not queue in the deploy group',
+  );
+  assert.notEqual(planGroups[0], planGroups[1], 'plan-only dispatches do not replace each other');
+  for (const value of [deployGroup, ...planGroups])
+    assert.ok(typeof value === 'string' && value && !/host-production/u.test(value), value);
   assert.doesNotMatch(upper, /cancel-in-progress: true/u);
   for (const name of ORDER) {
     const { group } = SERVICE[name];

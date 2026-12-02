@@ -5,7 +5,8 @@ name: Deploy
 # rollout) → backoffice → web 순서로 부른다. 부른 CD는 build 뒤 lockfile 밖 배포 입력과 image runtime manifest가 serving 기록과
 # 같으면 승인 요청 없이 배포를 건너뛴다. 서비스별 environment 승인, 배포 role, rollback 단계(CD 자체 workflow_dispatch의
 # deploy·rollback·maintenance, 외부 smoke 실패 뒤 되돌림)는 각 CD가 그대로 갖는다(docs/architecture/decisions/infra.md
-# `infra.ci.deploy-authority`). 이 workflow는 environment·secret 값을 직접 쓰지 않고 CD에 publish role secret만 넘긴다.
+# `infra.ci.deploy-authority`). 이 workflow는 environment·secret 값을 직접 쓰지 않고 CD에 그 CD의 repository secret(publish role,
+# web-cd는 Web Analytics token도)만 넘긴다.
 on:
   push:
     branches: [main]
@@ -83,10 +84,11 @@ on:
 permissions:
   contents: read
 
-# host group(user-host-production·backoffice-host-production)과 다른 이름이다. 실행 하나와 대기 하나이고, 대기 중인 실행은 더
-# 새 실행으로 바뀐다. host 직렬화는 CD를 부르는 job의 group이 맡는다(CD 자체 dispatch 실행과 같은 group).
+# host group(user-host-production·backoffice-host-production)과 다른 이름이다. push와 강제 배포 dispatch는 group `deploy-plan`에
+# 실행 하나와 대기 하나로 서고, 대기 중인 실행은 더 새 실행으로 바뀐다. 계획만 보기 dispatch는 CD를 부르지 않으므로 run마다 따로인
+# group을 써 대기 중인 배포 실행을 바꾸지 않는다. host 직렬화는 CD를 부르는 job의 group이 맡는다(CD 자체 dispatch 실행과 같은 group).
 concurrency:
-  group: deploy-plan
+  group: ${{ inputs.mode == 'plan' && format('deploy-plan-view-{0}', github.run_id) || 'deploy-plan' }}
   cancel-in-progress: false
 
 defaults:

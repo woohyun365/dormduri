@@ -169,7 +169,7 @@ test('the backoffice document gets its bundle parameters and the backoffice targ
   const short = run(valid, 'Success\t1\t1\t0', { document: 'dormduri-backoffice-deploy' });
   assert.equal(short.status, 2, 'two digests are refused for the backoffice bundle');
   assert.equal(short.calls, '');
-  // S5b 전 세 digest(관측 설정 없음)도 거부한다. 관측 설정 image digest가 document parameter다.
+  // 관측 설정 digest 없는 옛 세 digest도 거부한다. 관측 설정 image digest가 document parameter다.
   const three = run([...args.slice(0, 4), args[5]], 'Success\t1\t1\t0', {
     document: 'dormduri-backoffice-deploy',
   });

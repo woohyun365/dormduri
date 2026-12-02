@@ -170,7 +170,8 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   실패 처리와 DB 경계는 `infra/db/README.md` Release order와 `infra/runbooks/incidents/release-rollback.md`가 소유한다.
 - `rollback`은 host의 `previous`와 세 digest가 모두 같을 때만, migrate 단계 없이 되돌리고 관측도 그 묶음의 설정으로 다시
   만든다(수신 gateway를 처음 들인 묶음의 앞 묶음으로 되돌릴 때는 관측이 그대로 남고 `observability=failed`다, 운영 관측 runbook.
-  판 조각이 없는 S5b 전 설정의 묶음으로 되돌리면 앱 image만 바뀌고 관측은 지금 것 그대로다, `observability=kept`). `maintenance`는 API를 내리고 관측 stack은 건드리지 않는다. 관측 배치·접근·대응은
+  판 조각이 없는 옛 설정 image의 묶음으로 되돌리면 앱 image만 바뀌고 관측은 지금 것 그대로다, `observability=kept`).
+  `maintenance`는 API를 내리고 관측 stack은 건드리지 않는다. 관측 배치·접근·대응은
   [운영 관측 runbook](../runbooks/operations/observability/production-stack.md)이 소유한다.
 
 ### Local rehearsal과 검사
@@ -214,9 +215,9 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   (`/opt/dormduri/secrets/backoffice/releases/<release>`, UID 10001 소유 0400, 디렉터리 0500, API container는 그 가운데 넷만 파일 단위로
   mount)과 Alloy가 읽는 셋의 사본(metrics token, 수신 주소·token, `.../observability/<release>`, root 소유 0400). contract는 `backoffice-api/secret-mount.contract.json`이다.
 - Host 경로: `/opt/dormduri/state`(root 0700, 기록 `current`·`previous`·lock·host log, Alloy가 mount하는 설정 디렉터리 목록
-  `observability`), `/opt/dormduri/releases/backoffice/<release>`(compose·기록 사본. S5b 전 release는 옆 `alloy/`에 Alloy 설정),
+  `observability`), `/opt/dormduri/releases/backoffice/<release>`(compose·기록 사본. `recordFormat=2` 전 release는 옆 `alloy/`에 Alloy 설정),
   `/opt/dormduri/observability/config/<digest>/`(관측 설정 image를 펼친 Alloy 설정과 판 조각). 기록은 `recordFormat=2`부터 관측
-  설정 digest 줄을 갖고, 그 줄이 없는 S5b 전 기록도 읽는다(앱 image만 되돌리고 관측 설정은 지금 것).
+  설정 digest 줄을 갖고, 그 줄이 없는 옛 기록도 읽는다(앱 image만 되돌리고 관측 설정은 지금 것).
 - Document 둘(`backoffice/ssm/`, 생성기 `scripts/infra/backoffice-host/ssm-document.mjs`, `--check`로 생성본 대조):
   `dormduri-backoffice-deploy`(입력 `action`과 digest 넷 `backofficeApiDigest`·`backofficeWebDigest`·`backofficeIngressDigest`·
   `backofficeObservabilityConfigDigest`)와

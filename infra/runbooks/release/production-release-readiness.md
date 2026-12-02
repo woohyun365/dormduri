@@ -39,7 +39,7 @@ smoke 실패 뒤 되돌림은 그대로다([결정 기록 `infra.ci.deploy-autho
 
 - 계획(`plan` job, `scripts/infra/deploy/deploy-plan.mjs`): 서비스마다 지금 serving 중인 배포 기록(마지막 deploy·rollback
   Release의 source commit)부터 이 commit까지 그 서비스의 배포 입력 경로가 바뀌었으면 그 CD를 부른다. 기록이 없거나 비교할 수
-  없으면 부른다. 서비스별 배포 입력 경로 목록은 그 script가 원본이고 이 workflow의 `on.push.paths`는 그 합집합이다.
+  없거나, 그 단계의 가장 최근 기록이 `maintenance`(서비스가 내려가 있음)면 부른다. 서비스별 배포 입력 경로 목록은 그 script가 원본이고 이 workflow의 `on.push.paths`는 그 합집합이다.
 - 순서: `api`(호출된 `api-cd`의 deploy가 migrate 뒤 rollout) → `backoffice` → `web`. 뒤 서비스는 앞 서비스가 실패·거절·건너뜀이어도
   돈다. 백오피스는 schema gate가 이 commit의 `packages/database/prisma`를 마지막 build 경로 API 배포 기록과 대조해 다르면
   멈춘다([백오피스 단계 배포](./backoffice-stage-deploy.md#workflow-구성)).
@@ -47,7 +47,8 @@ smoke 실패 뒤 되돌림은 그대로다([결정 기록 `infra.ci.deploy-autho
   대비 차이와 image runtime manifest(`scripts/infra/deploy/runtime-manifest.mjs`)를 본다. Runtime manifest는 API·migrate·백오피스
   API가 외부 runtime package 목록이고, Web 둘은 build마다 새로 정해지는 값(BUILD_ID·preview key 셋·server action 암호 key)을
   자리표시로 바꾼 standalone 출력이며, 사용자 Web은 release build 인자만 고정한 비교용 build(`web-comparison`, push하지 않음)로
-  잰다. 둘 다 같으면 push·deploy·tag·record를 건너뛰고 승인 요청이 없다. 기준 기록이나 그 manifest 줄이 없으면 배포한다. 정규화가
+  잰다. 둘 다 같으면 push·deploy·tag·record를 건너뛰고 승인 요청이 없다. 기준 기록이나 그 manifest 줄이 없거나 가장 최근 기록이
+  `maintenance`면 배포한다. 정규화가
   모자라면 배포 쪽으로 틀린다. 판정과 이유는 run 요약에 서비스마다 남는다.
 - 승격 뒤 승인: 승격 PR을 merge하면 승인 요청이 api → backoffice → web 순서로 온다. 각 runbook의 Owner 확인(document 갱신 등)은
   그 서비스 승인 전에 한다. 승인 요청이 오지 않은 서비스는 계획이나 배포 판정이 건너뛴 것이다(run 요약의 이유를 본다).
@@ -55,7 +56,10 @@ smoke 실패 뒤 되돌림은 그대로다([결정 기록 `infra.ci.deploy-autho
   CD도 부르지 않음)이나 `deploy`(`services`에 공백으로 나눠 적은 서비스를 runtime이 같아도 build 경로로 배포)로 둔다. 그 commit의
   image를 이미 push한 서비스(그 commit의 build 경로 실행이 배포를 시도함)는 `sha-<commit>` tag immutability로 push에서 멈추므로
   그 실행을 Re-run failed jobs로 다시 돌린다.
-- 직렬화: 상위 workflow는 workflow 단위 group `deploy-plan`에 실행 하나·대기 하나로 줄 선다(대기 실행은 더 새 실행으로 바뀐다).
+- 직렬화: 상위 workflow의 push와 강제 배포 dispatch는 workflow 단위 group `deploy-plan`에 실행 하나·대기 하나로 줄 선다(대기
+  실행은 더 새 실행으로 바뀐다). 그래서 강제 배포는 대기 중인 push 실행을 바꾸고, 그 승격의 다른 서비스 변경은 다음 push 실행이나
+  강제 배포가 받는다(계획이 serving 기록부터 비교하므로 빠진 변경을 다시 본다). 계획만 보기 dispatch는 run마다 따로인 group이라
+  대기 중인 실행을 바꾸지 않는다.
   CD를 부르는 job이 host group(`api`·`web`은 `user-host-production`, `backoffice`는 `backoffice-host-production`)을 잡아 호출된 CD
   실행 전체(build·deploy·tag·record)가 CD 자체 dispatch 실행과 같은 줄에 선다. 호출 job이 대기 중 취소되면 그 서비스는 배포되지
   않은 채 run 요약에 남고 다음 승격이나 강제 배포가 받는다.

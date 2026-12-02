@@ -101,8 +101,8 @@ bootstrap bootstrap-input-long owner@example.com "$(printf '가%.0s' $(seq 61))"
 bootstrap bootstrap-issued owner@example.com "$(printf '가%.0s' $(seq 60))"
 bootstrap bootstrap-refused owner@example.com Owner BOOTSTRAP_EXIT=2
 deploy maintenance maintenance 2
-# S5b 경계(저장소 구조 계획 Owner S5-Q8): S5b 전 document가 남긴 기록(recordFormat=1, 관측 설정 줄 없음, Alloy 설정은 release
-# 디렉터리 옆 alloy/)에서 시작한다. 첫 S5b 배포는 그 묶음을 previous로 두고 관측 설정 image로 Alloy를 다시 만든다. 그 묶음으로
+# 관측 설정 image 경계(저장소 구조 계획 Owner S5-Q8): 관측 설정 image 전 document가 남긴 기록(recordFormat=1, 관측 설정 줄 없음, Alloy 설정은 release
+# 디렉터리 옆 alloy/)에서 시작한다. 관측 설정 image를 처음 싣는 배포는 그 묶음을 previous로 두고 관측 설정 image로 Alloy를 다시 만든다. 그 묶음으로
 # 되돌리면 앱 image만 바뀌고 Alloy는 지금 관측 설정 그대로다(입력 관측 설정이 current의 것과 다르면 거부).
 rm -rf "${state}/current" "${state}/previous" "${state}/observability" /opt/dormduri/releases/backoffice \
   /opt/dormduri/observability /tmp/running /tmp/running_obs

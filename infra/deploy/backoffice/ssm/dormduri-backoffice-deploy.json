@@ -63,7 +63,7 @@
           "state=${base}/state",
           "log=${state}/deploy-backoffice.log",
           "document_name=dormduri-backoffice-deploy",
-          "document_source=d0e4708d763e9e53ac8587629703360fcc887307c73277f618eea6a001809a92",
+          "document_source=d05523f0dc8e2df597a3becc54c46ad48162e8412af4cec681777dead1e4dba9",
           "",
           "action=${SSM_action:-}",
           "api=${SSM_backofficeApiDigest:-}",

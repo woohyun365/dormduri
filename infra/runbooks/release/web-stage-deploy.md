@@ -52,7 +52,8 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 ## 배포
 
 1. Web 배포 입력을 바꾼 PR이 `main`에 들어가면 상위 배포 workflow가 api·backoffice 호출 뒤 Web CD를 부른다. `build`의 배포
-   판정이 배포면 `deploy`가 `production` 승인을 기다리고, runtime이 serving 기록과 같으면 승인 요청 없이 끝난다(run 요약에 이유).
+   판정이 배포면 `deploy`가 `production` 승인을 기다리고, runtime이 serving 기록과 같으면 승인 요청 없이 끝난다(run 요약에 이유.
+   가장 최근 기록이 `maintenance`면 배포).
 2. 첫 실행은 build job log를 연다. Account ID(role unique ID 앞부분 포함, `Authenticated as assumedRoleId ***…`)와 registry host가 `***`로 가려졌고 workflow artifact가 없음을 본 뒤 승인한다.
 3. 승인하면 deploy job이 차례로 확인한다. 하나라도 실패하면 host에 아무것도 보내지 않는다.
    - 승인을 기다리는 동안 `main`의 배포 입력이 바뀌었는가(이 실행 commit과 `main` 끝의 배포 입력 경로 tree를 비교한다.
@@ -124,8 +125,9 @@ Host는 `rollback` 입력이 host의 직전 쌍과 같을 때만 받는다. 기�
   - dispatch `maintenance`: 점검 mode 기록은 지금 쌍·직전 쌍 계산에 들지 않으므로 다시 보내지 않고 이슈 댓글에 동작과 쌍을
     남긴다.
   - build 경로 실행: 새 쌍은 기록이 없어 dispatch 대조를 통과하지 못하므로 가장 최근 Release의 `images` 쌍을 `deploy`로 올리고, 그
-    변경은 다음 승격이나 강제 배포로 다시 올린다(serving 기록이 옛 commit이라 계획이 Web CD를 다시 부른다). host의 직전 쌍은 그 새
-    쌍이 된다.
+    변경은 다음 승격으로 다시 올린다(serving 기록이 옛 commit이라 계획이 Web CD를 다시 부른다). 그 실행이 이 commit의
+    `sha-<commit>` image를 이미 push했으므로 `main`이 아직 이 commit이면 강제 배포는 tag immutability로 push에서 멈춘다. `main`이
+    다른 commit으로 움직인 뒤에는 강제 배포도 된다. host의 직전 쌍은 그 새 쌍이 된다.
   - 어느 경우든 지금 쌍은 기록과 host가 같아진다. 직전 쌍은 `rollback`·build 경로 경우에 다음 배포까지 다를 수 있고, 기록의
     `previous_safe`로 `rollback`하면 host가 exit 2로 거부하고 바뀌지 않는다. 다음 배포부터 둘이 다시 같다.
 - `record` job이 `HTTP 403: Resource not accessible by integration`으로 실패했으면 실행이 만들어진 뒤 record job 전에(줄 대기·
