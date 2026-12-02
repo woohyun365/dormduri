@@ -1,7 +1,8 @@
 // backoffice-cd.yml의 결정적 검사(backoffice-foundation D-BF16, api-cd와 같은 신뢰 구조). 실제 AWS·GitHub 동작은 백오피스 단계
 // 첫 실행이 확인하고, 여기서는 workflow 글이 신뢰 경계를 지키는지 본다: job별 권한과 environment, 백오피스 host 직렬화, schema
 // gate 순서, attestation 이름·조건, provenance·SBOM·기록·document hash가 host 명령보다 앞섬, role secret 위치와 mask, 외부 smoke
-// 없음, 단계 기록 helper의 backoffice stage 호출, 경로 filter와 배포 입력(배포 입력 파일마다 걸림, filter는 그 밖을 걸지 않음).
+// 없음, 단계 기록 helper의 backoffice stage 호출, 배포 입력 경로 목록(배포 계획 scripts/infra/deploy/deploy-plan.mjs 원본)과
+// 배포 입력(배포 입력 파일마다 걸림, 목록은 그 밖을 걸지 않음).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -9,17 +10,17 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { DEPLOY_WORKFLOW, pathspecs, SERVICES } from '../deploy/deploy-plan.mjs';
 import {
   copySources,
+  evaluate,
   jobs,
   permissions,
   buildImages,
   localActions,
   pairs,
-  pushPaths,
   readWorkflow,
   runScript,
-  stalePaths,
   stepIndex,
   stepEnv,
   steps,
@@ -58,24 +59,33 @@ test('only the designated jobs hold write scopes and only deploy references the 
   assert.deepEqual(Object.keys(JOBS), ['build', 'schema', 'deploy', 'tag', 'record']);
   for (const name of ['build', 'deploy', 'tag', 'record'])
     assert.deepEqual(permissions(JOBS[name]), permissions(API_JOBS[name]), name);
-  assert.deepEqual(permissions(JOBS.schema), { contents: 'read', actions: 'read' });
+  // schema gate는 API 배포 기록 Release만 읽는다(workflow run 조회 없음).
+  assert.deepEqual(permissions(JOBS.schema), { contents: 'read' });
   assert.match(JOBS.deploy, /^ {4}environment: production-backoffice$/mu);
   for (const name of ['build', 'schema', 'tag', 'record'])
     assert.doesNotMatch(JOBS[name], /environment:/u, name);
 });
 
+// 직접 dispatch 실행은 workflow 단위로 백오피스 host group에 줄 서고, 상위 배포 workflow가 부르면 부르는 job이 그 group을 잡는다
+// (scripts/infra/deploy/deploy-workflow-contract.test.mjs).
 test('backoffice-cd has its own host concurrency group that never cancels a running deploy', () => {
-  assert.match(
-    workflow,
-    /^concurrency:\n {2}group: backoffice-host-production\n {2}cancel-in-progress: false$/mu,
-  );
-  assert.match(apiWorkflow, /^ {2}group: user-host-production$/mu);
+  const group = (source) =>
+    /^concurrency:\n {2}group: (.+)\n {2}cancel-in-progress: false$/mu.exec(source)?.[1];
+  const direct = { github: { event_name: 'workflow_dispatch', run_id: '9' }, inputs: {} };
+  const called = { github: { event_name: 'push', run_id: '9' }, inputs: { build: true } };
+  assert.equal(evaluate(group(workflow), direct), 'backoffice-host-production');
+  assert.equal(evaluate(group(apiWorkflow), direct), 'user-host-production');
+  for (const value of [evaluate(group(workflow), called), evaluate(group(apiWorkflow), called)])
+    assert.ok(!/host-production/u.test(value), value);
+  assert.doesNotMatch(Object.values(JOBS).join('\n'), /concurrency:/u);
 });
 
 test('every assumed role ID is masked by the same script as api-cd before the action prints it', () => {
-  const apiMask = runScript(
-    steps(API_JOBS.build).find(({ name }) => name === 'Mask the account part of the role ID').body,
+  const apiMaskStep = steps(API_JOBS.build).find(
+    ({ name }) => name === 'Mask the account part of the role ID',
   );
+  assert.ok(apiMaskStep, 'api-cd build masks the role ID before it assumes the role');
+  const apiMask = runScript(apiMaskStep.body);
   const roles = {};
   for (const [name, job] of Object.entries(JOBS)) {
     const list = steps(job);
@@ -167,32 +177,32 @@ test('the build job builds the four images with the api-cd tool pins and scans t
   );
 });
 
-test('the schema gate runs on push before the approval and the deploy job needs it', () => {
+test('the schema gate runs on the build path before the approval and the deploy job needs it', () => {
   assert.match(JOBS.schema, /^ {4}needs: build$/mu);
   assert.match(
     JOBS.schema,
-    /^ {4}if: \$\{\{ github\.event_name == 'push' && needs\.build\.result == 'success' \}\}$/mu,
+    /^ {4}if: \$\{\{ inputs\.build && needs\.build\.result == 'success' && needs\.build\.outputs\.deploy == 'true' \}\}$/mu,
   );
   assert.match(
-    step('schema', 'Wait for the api-cd deploy of this schema').body,
+    step('schema', 'Check the schema against the last build path API deploy').body,
     /run: node scripts\/infra\/backoffice-host\/schema-gate\.mjs --sha="\$GITHUB_SHA"$/mu,
   );
   assert.match(JOBS.schema, /fetch-depth: 0/u);
   assert.match(JOBS.deploy, /^ {4}needs: \[build, schema\]$/mu);
   assert.match(
     JOBS.deploy,
-    /github\.event_name == 'workflow_dispatch' \|\| \(needs\.build\.result == 'success' && needs\.schema\.result == 'success'\)/u,
+    /!inputs\.build && github\.event_name == 'workflow_dispatch' \|\| needs\.build\.result == 'success' && needs\.build\.outputs\.deploy == 'true' && needs\.schema\.result == 'success'/u,
   );
   assert.match(JOBS.deploy, /github\.ref == 'refs\/heads\/main'/u);
 });
 
-test('attestations are made only on push, after approval, with literal subject names and the build digests', () => {
+test('attestations are made only on the build path, after approval, with literal subject names and the build digests', () => {
   const list = steps(JOBS.deploy);
   const attests = list.filter(({ body }) => /actions\/attest@/u.test(body));
   assert.equal(attests.length, 4);
   IMAGES.forEach((name, index) => {
     const { body } = attests[index];
-    assert.match(body, /if: \$\{\{ github\.event_name == 'push' \}\}/u);
+    assert.match(body, /if: \$\{\{ inputs\.build \}\}/u);
     assert.match(body, new RegExp(`subject-name: dormduri/${name}$`, 'mu'));
     assert.match(
       body,
@@ -368,9 +378,11 @@ const INPUTS = new Set([
   DEPLOY_DOCUMENT_PATH,
   BOOTSTRAP_DOCUMENT_PATH,
   '.github/workflows/backoffice-cd.yml',
+  DEPLOY_WORKFLOW,
   ...expand(localActions(read('.github/workflows/backoffice-cd.yml'))),
 ]);
-const FILTER = pushPaths(workflow);
+// 서비스별 배포 입력 경로 목록의 백오피스 몫(상위 배포 workflow가 main push를 받는 합집합의 일부).
+const FILTER = SERVICES.backoffice.paths;
 
 test('every backoffice deploy input triggers backoffice-cd and the filter takes nothing else', () => {
   for (const path of INPUTS) assert.ok(tracked.includes(path), `${path} is tracked`);
@@ -401,11 +413,12 @@ test('every backoffice deploy input triggers backoffice-cd and the filter takes 
 });
 
 test('the newer-change check compares the same paths as the backoffice-cd trigger', () => {
+  assert.match(
+    read('scripts/infra/user-host/deploy-inputs-current.sh'),
+    /deploy\/deploy-plan\.mjs" paths "\$\{3:-web\}"/u,
+  );
   assert.deepEqual(
-    stalePaths(
-      read('scripts/infra/user-host/deploy-inputs-current.sh'),
-      'BACKOFFICE_DEPLOY_INPUT_PATHS',
-    ).sort(),
+    [...pathspecs('backoffice')].sort(),
     FILTER.map((path) => path.replace(/\/\*\*$/u, '')).sort(),
   );
 });

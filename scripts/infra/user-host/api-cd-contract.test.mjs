@@ -1,8 +1,9 @@
 // api-cd.yml의 결정적 검사(production-api-baseline D-AB12, web-cd와 같은 신뢰 구조). 실제 AWS·GitHub 동작은 API 단계 배포
 // 첫 실행이 확인하고, 여기서는 workflow 글이 신뢰 경계를 지키는지 본다: job별 권한과 environment, web-cd와 같은 직렬화,
 // attestation 이름·조건·순서, provenance 검증 조건과 순서, mask 순서, role secret 위치와 IAM trust 대조, artifact upload
-// 없음, node별 SSM 조회 없음, 단계 기록 helper의 API stage 호출, 경로 filter와 배포 입력(배포 입력 파일마다 그 입력을
-// 배포하는 workflow만 걸림).
+// 없음, node별 SSM 조회 없음, 단계 기록 helper의 API stage 호출, 배포 입력 경로 목록과 배포 입력(배포 입력 파일마다 그 입력을
+// 배포하는 서비스만 걸림). 경로 목록의 원본은 배포 계획(scripts/infra/deploy/deploy-plan.mjs)이고 상위 배포 workflow가 그
+// 합집합으로 main push를 받는다.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,17 +12,17 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { DEPLOY_WORKFLOW, pathspecs, SERVICES } from '../deploy/deploy-plan.mjs';
 import {
   buildImages,
   copySources,
+  evaluate,
   jobs,
   localActions,
   pairs,
   permissions,
-  pushPaths,
   readWorkflow,
   runScript,
-  stalePaths,
   stepEnv,
   stepIndex,
   steps,
@@ -78,13 +79,27 @@ test('the permissions reader keeps quoted values and lines with a trailing comme
   assert.deepEqual(permissions(job), { contents: 'read', 'id-token': 'write', packages: 'write' });
 });
 
+// 직접 dispatch 실행은 workflow 단위로 user host group에 줄 선다. 상위 배포 workflow가 부를 때는 부르는 job이 같은 host group을
+// 잡으므로(deploy-workflow-contract.test.mjs) 이 실행만의 group이다. 두 진입점 모두 실행 전체가 한 host group에 묶인다.
+const DIRECT = {
+  github: { event_name: 'workflow_dispatch', run_id: '9' },
+  inputs: { action: 'rollback' },
+};
+const CALLED = {
+  github: { event_name: 'push', run_id: '9' },
+  inputs: { build: true, force: false },
+};
 test('api-cd and web-cd share one workflow-level concurrency group that never cancels a running deploy', () => {
-  const block = (source) => /^concurrency:\n(?: {2}.+\n)+/mu.exec(source)?.[0];
+  const group = (source) =>
+    /^concurrency:\n {2}group: (.+)\n {2}cancel-in-progress: false\n(?! )/mu.exec(source)?.[1];
+  assert.equal(evaluate(group(workflow), DIRECT), 'user-host-production');
   assert.equal(
-    block(workflow),
-    'concurrency:\n  group: user-host-production\n  cancel-in-progress: false\n',
+    evaluate(group(webWorkflow), DIRECT),
+    'user-host-production',
+    'the two CD workflows queue in one group',
   );
-  assert.equal(block(workflow), block(webWorkflow), 'the two CD workflows queue in one group');
+  assert.notEqual(evaluate(group(workflow), CALLED), 'user-host-production');
+  assert.notEqual(evaluate(group(webWorkflow), CALLED), 'user-host-production');
   assert.doesNotMatch(Object.values(JOBS).join('\n'), /concurrency:/u);
   assert.doesNotMatch(workflow, /^ {2}queue:/mu, 'the default single pending run, as in web-cd');
 });
@@ -121,9 +136,11 @@ test('the API roles are their own secrets and their trust templates name this wo
 });
 
 test('every assumed role ID is masked by the web-cd mask script before the action prints it', () => {
-  const webMask = runScript(
-    steps(WEB_JOBS.build).find(({ name }) => name === 'Mask the account part of the role ID').body,
+  const webMaskStep = steps(WEB_JOBS.build).find(
+    ({ name }) => name === 'Mask the account part of the role ID',
   );
+  assert.ok(webMaskStep, 'web-cd build masks the role ID before it assumes the role');
+  const webMask = runScript(webMaskStep.body);
   let count = 0;
   for (const [name, job] of Object.entries(JOBS)) {
     const list = steps(job);
@@ -444,7 +461,7 @@ test('the build tools are the inventory pins web-cd uses', async () => {
   }
 });
 
-test('attestations are made only on push, after approval, with literal subject names and the build digests', () => {
+test('attestations are made only on the build path, after approval, with literal subject names and the build digests', () => {
   const attests = steps(JOBS.deploy).filter(({ body }) => /actions\/attest@/u.test(body));
   assert.deepEqual(
     attests.map(({ body }) => [
@@ -455,7 +472,7 @@ test('attestations are made only on push, after approval, with literal subject n
     IMAGES.map((name) => [
       `dormduri/${name}`,
       `\${{ needs.build.outputs.${name.replaceAll('-', '_')}_digest }}`,
-      "${{ github.event_name == 'push' }}",
+      '${{ inputs.build }}',
     ]),
   );
   for (const { body } of attests) assert.match(body, /push-to-registry: false/u);
@@ -467,8 +484,10 @@ test('every run step uses bash with pipefail and only main runs reach the enviro
   assert.match(workflow, /^defaults:\n {2}run:\n {4}shell: bash$/mu);
   assert.doesNotMatch(workflow, /^ +shell: (?!bash$)/mu);
   assert.match(JOBS.deploy, /^ {4}if: \$\{\{ [^\n]*github\.ref == 'refs\/heads\/main'/mu);
-  assert.match(JOBS.build, /^ {4}if: \$\{\{ github\.event_name == 'push' \}\}$/mu);
-  assert.match(workflow, /^ {2}push:\n {4}branches: \[main\]$/mu);
+  assert.match(JOBS.build, /^ {4}if: \$\{\{ inputs\.build \}\}$/mu);
+  // build 경로는 상위 배포 workflow(main push·main dispatch)만 부른다. 이 workflow는 push를 직접 받지 않는다.
+  assert.match(workflow, /^ {2}workflow_call:\n {4}inputs:\n {6}build:\n/mu);
+  assert.doesNotMatch(workflow, /^ {2}push:/mu);
 });
 
 test('provenance, SBOM, deploy records and the document hash are checked before the host gets anything', () => {
@@ -524,7 +543,8 @@ test('every record helper call names the API stage and every deploy output it re
     );
   assert.ok(calls.length >= 5);
   for (const [command, rest] of calls) {
-    if (['attestation-manifest', 'check-sbom'].includes(command)) continue;
+    // 같은 run 확인은 Release 본문의 run URL 줄만 본다(단계와 무관).
+    if (['attestation-manifest', 'check-sbom', 'same-run'].includes(command)) continue;
     assert.match(rest, /^ --stage=api /u, command);
   }
   const outputs = (job) =>
@@ -538,8 +558,9 @@ test('every record helper call names the API stage and every deploy output it re
     for (const [, name] of JOBS[job].matchAll(/needs\.deploy\.outputs\.([a-z_]+)/gu))
       assert.ok(deploy.has(name), `${job} reads deploy output ${name}`);
   const build = outputs(JOBS.build);
-  for (const [, name] of JOBS.deploy.matchAll(/needs\.build\.outputs\.([a-z_]+)/gu))
-    assert.ok(build.has(name), `deploy reads build output ${name}`);
+  for (const job of ['deploy', 'record'])
+    for (const [, name] of JOBS[job].matchAll(/needs\.build\.outputs\.([a-z_]+)/gu))
+      assert.ok(build.has(name), `${job} reads build output ${name}`);
   const ids = new Set([...JOBS.deploy.matchAll(/^ {8}id: ([a-z]+)$/gmu)].map((match) => match[1]));
   for (const [, id] of JOBS.deploy.matchAll(/steps\.([a-z]+)\.(?:outputs|outcome)/gu))
     assert.ok(ids.has(id), `step ${id} exists`);
@@ -767,6 +788,7 @@ const INPUTS = {
     COMPOSE_PATH,
     DOCUMENT_PATH,
     '.github/workflows/web-cd.yml',
+    DEPLOY_WORKFLOW,
     ...expand(localActions(read('.github/workflows/web-cd.yml'))),
   ]),
   'api-cd': new Set([
@@ -782,10 +804,13 @@ const INPUTS = {
     SECRET_CONTRACT_PATH,
     API_DOCUMENT_PATH,
     '.github/workflows/api-cd.yml',
+    DEPLOY_WORKFLOW,
     ...expand(localActions(read('.github/workflows/api-cd.yml'))),
   ]),
 };
-const FILTERS = { 'web-cd': pushPaths(webWorkflow), 'api-cd': pushPaths(workflow) };
+// 서비스별 배포 입력 경로 목록(배포 계획 원본). 상위 배포 workflow는 그 합집합으로 main push를 받아 목록 경로가 바뀐 서비스의
+// CD만 부른다(deploy-plan.test.mjs가 합집합을 대조한다).
+const FILTERS = { 'web-cd': SERVICES.web.paths, 'api-cd': SERVICES.api.paths };
 const triggered = (path) => Object.keys(FILTERS).filter((name) => triggers(path, FILTERS[name]));
 const deploys = (path) => Object.keys(INPUTS).filter((name) => INPUTS[name].has(path));
 
@@ -838,8 +863,9 @@ test('every deploy input triggers exactly the workflows that deploy it and the f
 
 test('the newer-change check compares the same paths as the api-cd trigger', () => {
   const script = read('scripts/infra/user-host/deploy-inputs-current.sh');
+  assert.match(script, /deploy\/deploy-plan\.mjs" paths "\$\{3:-web\}"/u);
   assert.deepEqual(
-    stalePaths(script, 'API_DEPLOY_INPUT_PATHS').sort(),
+    [...pathspecs('api')].sort(),
     FILTERS['api-cd']
       .map((path) => path.replace(/\/\*\*$/u, '').replace(/^!/u, ':(exclude)'))
       .sort(),

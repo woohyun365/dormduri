@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   buildImages,
+  evaluate,
   expandActions,
   localActions,
   pairs,
@@ -240,4 +241,35 @@ test('the CD workflows use every CD common step action and no other local action
       assert.ok(checkout >= 0 && checkout < call, `${path}: ${job.slice(2, job.indexOf(':'))}`);
     }
   }
+});
+
+// 계약 test가 job·step `if`와 concurrency group을 fixture context로 평가한다. GitHub 식처럼 `&&`가 `||`보다 먼저 묶이고 피연산자
+// 값을 돌려주며, 모르는 토큰은 거부한다(조용히 다른 값을 내지 않게).
+test('the expression evaluator follows GitHub precedence and operand values and refuses unknown syntax', () => {
+  const context = {
+    inputs: { build: true },
+    github: { run_id: '7', event_name: 'push' },
+    status: 'failure',
+  };
+  assert.equal(
+    evaluate("${{ inputs.build && format('called-{0}', github.run_id) || 'host' }}", context),
+    'called-7',
+  );
+  assert.equal(evaluate("${{ inputs.missing && 'a' || 'host' }}", context), 'host');
+  assert.equal(
+    evaluate("${{ !inputs.build && github.event_name == 'push' || true && false }}", context),
+    false,
+  );
+  assert.equal(
+    evaluate("${{ github.event_name == 'PUSH' }}", context),
+    true,
+    'string comparison ignores case',
+  );
+  assert.equal(evaluate('${{ !cancelled() && failure() }}', context), true);
+  assert.equal(evaluate('${{ success() }}', context), false);
+  assert.throws(() => evaluate('${{ inputs.a > 1 }}', context), /unsupported/u);
+  assert.throws(
+    () => evaluate("${{ contains(github.ref, 'main') }}", context),
+    /unsupported function/u,
+  );
 });

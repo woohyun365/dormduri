@@ -570,10 +570,11 @@ export function classifyChanges(paths) {
       matched = true;
     }
 
-    // Web CD, API CD, Backoffice CD, their common step actions and the daily TLS check run only from main or a schedule. A
-    // change to them is checked by the infra lane (user-host and backoffice-host scripts they call and their contract tests)
-    // and the repo-policy lane (workflow trust tests).
+    // The deploy workflow, the Web CD, API CD and Backoffice CD it calls, their common step actions and the daily TLS check
+    // run only from main or a schedule. A change to them is checked by the infra lane (deploy plan, user-host and
+    // backoffice-host scripts they call and their contract tests) and the repo-policy lane (workflow trust tests).
     if (
+      path === '.github/workflows/deploy.yml' ||
       path === '.github/workflows/web-cd.yml' ||
       path === '.github/workflows/api-cd.yml' ||
       path === '.github/workflows/backoffice-cd.yml' ||

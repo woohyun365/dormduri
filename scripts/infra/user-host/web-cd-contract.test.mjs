@@ -1,6 +1,7 @@
 // web-cd.yml의 결정적 검사(D-WB5·D-WB7). 실제 AWS·GitHub 동작은 Phase 4 첫 실행이 확인하고, 여기서는 workflow 글이
 // 신뢰 경계를 지키는지 본다: job별 권한과 environment, 직렬화, attestation 이름·조건·순서, provenance 검증 조건과 순서,
-// mask 순서, role secret 위치, artifact upload 없음, node별 SSM 조회 없음, 경로 filter와 두 Dockerfile 입력의 일치.
+// mask 순서, role secret 위치, artifact upload 없음, node별 SSM 조회 없음, 배포 입력 경로 목록(배포 계획
+// scripts/infra/deploy/deploy-plan.mjs 원본)과 두 Dockerfile 입력의 일치, 비교용 build가 push·배포되지 않음.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,15 +10,15 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { pathspecs, SERVICES } from '../deploy/deploy-plan.mjs';
 import {
   copySources as dockerfileCopySources,
+  evaluate,
   jobs,
   permissions,
   pairs,
-  pushPaths,
   readWorkflow,
   runScript,
-  stalePaths,
   stepEnv,
   stepIndex,
   steps,
@@ -50,10 +51,19 @@ test('only the designated jobs hold write scopes and only deploy references the 
     assert.doesNotMatch(JOBS[name], /environment:/u, name);
 });
 
+// 직접 dispatch 실행은 workflow 단위로 host group에 줄 서고, 상위 배포 workflow가 부르면 부르는 job이 host group을 잡는다
+// (scripts/infra/deploy/deploy-workflow-contract.test.mjs). 두 진입점 모두 실행 전체가 한 group에 묶인다.
 test('one workflow-level concurrency group serializes every run without cancelling the running one', () => {
-  assert.match(
+  const group = /^concurrency:\n {2}group: (.+)\n {2}cancel-in-progress: false$/mu.exec(
     workflow,
-    /^concurrency:\n {2}group: user-host-production\n {2}cancel-in-progress: false$/mu,
+  )?.[1];
+  assert.equal(
+    evaluate(group, { github: { event_name: 'workflow_dispatch', run_id: '9' }, inputs: {} }),
+    'user-host-production',
+  );
+  assert.notEqual(
+    evaluate(group, { github: { event_name: 'push', run_id: '9' }, inputs: { build: true } }),
+    'user-host-production',
   );
   assert.doesNotMatch(Object.values(JOBS).join('\n'), /concurrency:/u);
 });
@@ -190,7 +200,7 @@ test('no workflow value reaches a step through an unmasked variable', () => {
   );
 });
 
-test('attestations are made only on push, after approval, with literal subject names and the build digests', () => {
+test('attestations are made only on the build path, after approval, with literal subject names and the build digests', () => {
   const list = steps(JOBS.deploy);
   const attests = list.filter(({ body }) => /actions\/attest@/u.test(body));
   assert.deepEqual(
@@ -200,16 +210,8 @@ test('attestations are made only on push, after approval, with literal subject n
       /if: (.+)/u.exec(body)?.[1].trim(),
     ]),
     [
-      [
-        'dormduri/web',
-        '${{ needs.build.outputs.web_digest }}',
-        "${{ github.event_name == 'push' }}",
-      ],
-      [
-        'dormduri/ingress',
-        '${{ needs.build.outputs.ingress_digest }}',
-        "${{ github.event_name == 'push' }}",
-      ],
+      ['dormduri/web', '${{ needs.build.outputs.web_digest }}', '${{ inputs.build }}'],
+      ['dormduri/ingress', '${{ needs.build.outputs.ingress_digest }}', '${{ inputs.build }}'],
     ],
   );
   assert.doesNotMatch(
@@ -228,8 +230,10 @@ test('every run step uses bash with pipefail so a piped failure stops the step',
 
 test('only main runs reach the environment job', () => {
   assert.match(JOBS.deploy, /^ {4}if: \$\{\{ [^\n]*github\.ref == 'refs\/heads\/main'/mu);
-  assert.match(JOBS.build, /^ {4}if: \$\{\{ github\.event_name == 'push' \}\}$/mu);
-  assert.match(workflow, /^ {2}push:\n {4}branches: \[main\]$/mu);
+  assert.match(JOBS.build, /^ {4}if: \$\{\{ inputs\.build \}\}$/mu);
+  // build 경로는 상위 배포 workflow(main push·main dispatch)만 부른다. 이 workflow는 push를 직접 받지 않는다.
+  assert.match(workflow, /^ {2}workflow_call:\n {4}inputs:\n {6}build:\n/mu);
+  assert.doesNotMatch(workflow, /^ {2}push:/mu);
 });
 
 test('provenance is verified for both digests before anything is sent to the host', () => {
@@ -319,7 +323,8 @@ const copySources = (dockerfile, context) => dockerfileCopySources(repoRoot, doc
 const covered = (path, filters) => triggers(path, filters);
 
 test('the push path filter covers every Dockerfile input and matches the stale-run check', () => {
-  const paths = pushPaths(workflow);
+  // 배포 입력 경로 목록(상위 배포 workflow가 main push를 받는 합집합의 web 몫).
+  const paths = SERVICES.web.paths;
   for (const source of [
     ...copySources('infra/deploy/web/Dockerfile', ''),
     ...copySources('infra/deploy/user/ingress/Dockerfile', 'infra/deploy/user/ingress'),
@@ -338,9 +343,9 @@ test('the push path filter covers every Dockerfile input and matches the stale-r
     assert.ok(paths.includes(required), required);
   }
   const script = read('scripts/infra/user-host/deploy-inputs-current.sh');
-  const stale = stalePaths(script, 'WEB_DEPLOY_INPUT_PATHS');
+  assert.match(script, /deploy\/deploy-plan\.mjs" paths "\$\{3:-web\}"/u);
   assert.deepEqual(
-    stale.sort(),
+    [...pathspecs('web')].sort(),
     paths.map((path) => path.replace(/\/\*\*$/u, '').replace(/^!/u, ':(exclude)')).sort(),
     'the newer-change check compares the same paths as the trigger',
   );
@@ -352,7 +357,7 @@ test('the push path filter covers every Dockerfile input and matches the stale-r
 
 // web 묶음 입력은 web-cd를 걸고 API 묶음 입력(infra/deploy/user/api/**)은 걸지 않는다(api-cd 몫, D-AB11).
 test('the push path filter takes the web bundle inputs and leaves the API bundle inputs to api-cd', () => {
-  const paths = pushPaths(workflow);
+  const paths = SERVICES.web.paths;
   for (const path of [
     'infra/deploy/user/compose.yml',
     'infra/deploy/user/ssm/deploy.sh',
@@ -525,11 +530,27 @@ test('the build tools are pinned images from the inventory', async () => {
     (JOBS.build.match(/--attest "type=sbom,generator=\$SBOM_SCANNER_IMAGE"/gu) ?? []).length,
     1,
   );
+  const lines = stepEnv(
+    steps(JOBS.build).find(({ body }) => /docker buildx build/u.test(body)).body,
+  )
+    .IMAGES.split('\n')
+    .filter(Boolean);
   assert.deepEqual(
-    stepEnv(steps(JOBS.build).find(({ body }) => /docker buildx build/u.test(body)).body)
-      .IMAGES.split('\n')
-      .map((line) => line.split(' ')[0]),
-    ['web', 'ingress'],
+    lines.map((line) => line.split(' ')[0]),
+    ['web', 'ingress', 'web-comparison'],
   );
+  // 비교용 build는 배포 build와 build 인자까지 같고 release만 고정 자리표시다(배포 판정용, push·배포하지 않음).
+  assert.equal(
+    lines[2]
+      .replace(/^web-comparison /u, 'web ')
+      .replace('NEXT_PUBLIC_WEB_RELEASE=comparison', 'NEXT_PUBLIC_WEB_RELEASE=${{ github.sha }}'),
+    lines[0],
+  );
+  assert.equal(SERVICES.web.manifests.web.layout, 'web-comparison');
+  const pushStep = steps(JOBS.build).find(({ body }) => /docker:\/\/\$REGISTRY/u.test(body));
+  assert.ok(pushStep, 'the build job pushes the scanned layouts');
+  const push = pushStep.body;
+  assert.deepEqual(stepEnv(push).IMAGES.split(' '), ['web', 'ingress']);
+  assert.doesNotMatch(workflow, /web[-_]comparison_digest|dormduri\/web-comparison/u);
   assert.doesNotMatch(JOBS.build, /--sbom=/u, 'the default SBOM generator is a moving tag');
 });

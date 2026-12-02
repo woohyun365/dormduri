@@ -10,7 +10,8 @@ rehearsal(stress, full-stack)이 쓰는 API·nginx **production-neutral runtime 
 
 Web 단계의 hosting target·registry·전달 경로는 [Production environment](../../docs/deploy/production-environment.md)가
 적는다. Web·ingress image를 build·publish하고 배포 명령을 부르는 것은 CD workflow
-[`web-cd.yml`](../../.github/workflows/web-cd.yml)이고, 그 실행 절차는
+[`web-cd.yml`](../../.github/workflows/web-cd.yml)이고(`main` push에서는 상위 배포 workflow
+[`deploy.yml`](../../.github/workflows/deploy.yml)이 배포 계획 뒤 api → backoffice → web 순서로 CD를 부른다), 그 실행 절차는
 [Web 단계 배포](../runbooks/release/web-stage-deploy.md)가 소유한다. API·migrate image와 API 배포 명령은
 [`api-cd.yml`](../../.github/workflows/api-cd.yml)과 [API 단계 배포](../runbooks/release/api-stage-deploy.md)가 같은 방식으로
 맡는다. Host에서 할 일은 아래 [User host 묶음](#user-host-묶음)의
@@ -316,8 +317,9 @@ COPY, build stage의 source COPY와 library tsc build)은 `# BEGIN workspace …
 graph에서 image마다 고른 project로 `node scripts/infra/check/docker-workspace-packages.mjs --write`가 만든다. 손으로 고치지 않는다.
 `--check`는 Infrastructure static gate(`pnpm infra:check:static`)와 Cross-app e2e job이 돌리고, block 밖의 `COPY`·`ADD`가 build
 context에서 workspace project(그 root·`package.json`, 그 위 디렉터리, 그것에 맞는 pattern)를 가져와도 실패한다(원본 여럿·JSON 배열
-형식·이어진 줄 포함. `--from` stage 복사와 build 변수 원본은 판정하지 않는다). 새 library가 image에 들면 그 경로를 그 image를 배포하는 CD workflow의 `on.push.paths`와
-`scripts/infra/user-host/deploy-inputs-current.sh` 목록에도 더한다(CD 계약 test가 COPY 원본과 trigger를 대조한다).
+형식·이어진 줄 포함. `--from` stage 복사와 build 변수 원본은 판정하지 않는다). 새 library가 image에 들면 그 경로를 그 image를 배포하는 서비스의 배포 입력 경로 목록(`scripts/infra/deploy/deploy-plan.mjs`
+`SERVICES`, 승인 대기 중 더 새 변경 확인 `scripts/infra/user-host/deploy-inputs-current.sh`도 읽음)과 상위 배포 workflow의
+`on.push.paths`(그 합집합)에 더한다(CD 계약 test가 COPY 원본과 목록을, `deploy-plan.test.mjs`가 합집합을 대조한다).
 
 API Dockerfile의 `pnpm deploy --legacy --filter api --prod /workspace/runtime`은 dependency를 production runtime tree로
 materialize하는 **격리된 image build stage** 전용 명령이다. 같은 검증을 active developer checkout에서 직접 실행하면

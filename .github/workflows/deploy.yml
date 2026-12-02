@@ -1,0 +1,193 @@
+name: Deploy
+
+# main 배포(저장소 구조 계획 Phase S5b, Owner S5-Q1·S5-Q5·S5-Q7·S5-Q9). main push를 하나로 받아 배포 계획
+# (scripts/infra/deploy/deploy-plan.mjs)이 서비스마다 지금 serving 중인 배포 기록 대비 배포 입력이 바뀐 CD만 api(migrate →
+# rollout) → backoffice → web 순서로 부른다. 부른 CD는 build 뒤 lockfile 밖 배포 입력과 image runtime manifest가 serving 기록과
+# 같으면 승인 요청 없이 배포를 건너뛴다. 서비스별 environment 승인, 배포 role, rollback 단계(CD 자체 workflow_dispatch의
+# deploy·rollback·maintenance, 외부 smoke 실패 뒤 되돌림)는 각 CD가 그대로 갖는다(docs/architecture/decisions/infra.md
+# `infra.ci.deploy-authority`). 이 workflow는 environment·secret 값을 직접 쓰지 않고 CD에 publish role secret만 넘긴다.
+on:
+  push:
+    branches: [main]
+    # 서비스별 배포 입력 경로의 합집합(원본 scripts/infra/deploy/deploy-plan.mjs SERVICES, deploy-plan.test.mjs가 대조).
+    paths:
+      - apps/api/**
+      - packages/database/**
+      - packages/legal/contract/**
+      - packages/legal/util/**
+      - packages/shared/**
+      - packages/tsconfig/**
+      - packages/eslint-config/package.json
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .dockerignore
+      - infra/deploy/api/**
+      - infra/db/**
+      - infra/deploy/user/api/**
+      - infra/deploy/user/ssm/lib.sh
+      - infra/observability/Dockerfile
+      - infra/observability/compose.images.yml
+      - infra/observability/alloy/config.alloy
+      - infra/observability/alloy/pipeline.alloy
+      - infra/observability/loki/loki.yml
+      - infra/observability/loki/rules/**
+      - infra/observability/prometheus/prometheus.production.yml
+      - infra/observability/prometheus/rules/**
+      - infra/observability/alertmanager/alertmanager.production.yml
+      - infra/observability/alertmanager/templates/**
+      - infra/observability/grafana/provisioning/**
+      - infra/observability/grafana/dashboards/**
+      - infra/observability/gateway/**
+      - .github/workflows/api-cd.yml
+      - .github/workflows/deploy.yml
+      - .github/actions/cd-assume-role/**
+      - .github/actions/cd-confirm-sbom/**
+      - .github/actions/cd-deploy-tag/**
+      - .github/actions/cd-document-hash/**
+      - .github/actions/cd-external-smoke/**
+      - .github/actions/cd-host-command/**
+      - .github/actions/cd-oci-build/**
+      - .github/actions/cd-oci-push/**
+      - .github/actions/cd-registry-login/**
+      - .github/actions/cd-smoke-recover/**
+      - .github/actions/cd-stage-record/**
+      - .github/actions/cd-verify-provenance/**
+      - apps/backoffice-api/**
+      - apps/backoffice-web/**
+      - packages/eslint-config/**
+      - infra/deploy/api/rds-ca-bundle.sha256
+      - infra/deploy/backoffice/**
+      - infra/deploy/backoffice-api/**
+      - infra/deploy/backoffice-web/**
+      - infra/deploy/user/api/ssm/secret_bundle.py
+      - .github/workflows/backoffice-cd.yml
+      - apps/web/**
+      - scripts/ci/product/prepare-next-standalone.mjs
+      - infra/deploy/web/**
+      - infra/deploy/user/**
+      - .github/workflows/web-cd.yml
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: plan(계획만 run 요약에 적음) 또는 deploy(services의 서비스를 build 경로로 강제 배포)
+        required: true
+        type: choice
+        options: [plan, deploy]
+      services:
+        description: deploy mode에서 강제 배포할 서비스(api·backoffice·web, 공백으로 구분)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# host group(user-host-production·backoffice-host-production)과 다른 이름이다. 실행 하나와 대기 하나이고, 대기 중인 실행은 더
+# 새 실행으로 바뀐다. host 직렬화는 CD를 부르는 job의 group이 맡는다(CD 자체 dispatch 실행과 같은 group).
+concurrency:
+  group: deploy-plan
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: Plan the services to deploy
+    # dispatch도 main에서만 받는다(각 CD deploy job의 environment 보호 규칙과 이중).
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      api: ${{ steps.plan.outputs.api }}
+      api_force: ${{ steps.plan.outputs.api_force }}
+      backoffice: ${{ steps.plan.outputs.backoffice }}
+      backoffice_force: ${{ steps.plan.outputs.backoffice_force }}
+      web: ${{ steps.plan.outputs.web }}
+      web_force: ${{ steps.plan.outputs.web_force }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+
+      # 서비스마다 마지막 deploy·rollback 배포 기록의 source commit..이 commit에서 배포 입력 경로가 바뀌었는지 본다(기록이 없으면
+      # 부른다). 판정과 이유는 run 요약에 서비스마다 적는다.
+      - name: Plan from the serving deploy records
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
+          SERVICES: ${{ inputs.services }}
+        run: |
+          node scripts/infra/deploy/deploy-plan.mjs plan --head="$GITHUB_SHA" --event="$EVENT" --mode="${MODE:-deploy}" \
+            --services="$SERVICES" >> "$GITHUB_OUTPUT"
+
+  # 호출된 CD의 실행 전체(build·deploy·tag·record)가 host group에 줄 선다. environment는 호출된 CD의 deploy job에만 있다.
+  api:
+    name: API
+    needs: plan
+    if: ${{ needs.plan.outputs.api == 'true' }}
+    concurrency:
+      group: user-host-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/api-cd.yml
+    with:
+      build: true
+      force: ${{ needs.plan.outputs.api_force == 'true' }}
+    secrets:
+      AWS_API_PUBLISH_ROLE_ARN: ${{ secrets.AWS_API_PUBLISH_ROLE_ARN }}
+
+  # api가 실패·거절·건너뜀이어도 돈다. schema gate가 마지막 build 경로 API 배포 기록으로 지나갈지 정한다.
+  backoffice:
+    name: Backoffice
+    needs: [plan, api]
+    if: ${{ !cancelled() && needs.plan.outputs.backoffice == 'true' }}
+    concurrency:
+      group: backoffice-host-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/backoffice-cd.yml
+    with:
+      build: true
+      force: ${{ needs.plan.outputs.backoffice_force == 'true' }}
+    secrets:
+      AWS_BACKOFFICE_PUBLISH_ROLE_ARN: ${{ secrets.AWS_BACKOFFICE_PUBLISH_ROLE_ARN }}
+
+  # api·backoffice 결과와 상관없이 그 뒤에 돈다.
+  web:
+    name: Web
+    needs: [plan, api, backoffice]
+    if: ${{ !cancelled() && needs.plan.outputs.web == 'true' }}
+    concurrency:
+      group: user-host-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/web-cd.yml
+    with:
+      build: true
+      force: ${{ needs.plan.outputs.web_force == 'true' }}
+    secrets:
+      AWS_PUBLISH_ROLE_ARN: ${{ secrets.AWS_PUBLISH_ROLE_ARN }}
+      CLOUDFLARE_WEB_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_WEB_ANALYTICS_TOKEN }}

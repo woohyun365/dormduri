@@ -1,49 +1,31 @@
 name: Backoffice CD
 
-# 백오피스 단계 배포(infra/runbooks/release/backoffice-stage-deploy.md, backoffice-foundation D-BF16). main에서 백오피스 배포 입력이
-# 바뀌면 backoffice-api·backoffice-web·admin ingress image와 백오피스 관측 설정 image(Alloy 설정과 Alloy image 판 조각)를
-# build·검사·push하고, schema gate(api-cd가 이 commit의
+# 백오피스 단계 배포(infra/runbooks/release/backoffice-stage-deploy.md, backoffice-foundation D-BF16). 상위 배포 workflow가 build
+# 경로로 부르면 backoffice-api·backoffice-web·admin ingress image와 백오피스 관측 설정 image(Alloy 설정과 Alloy image 판 조각)를
+# build·검사·push하고, 배포 판정(runtime이 serving 기록과 같으면 건너뜀)과 schema gate(마지막 build 경로 API 배포가 이 commit의
 # `packages/database/prisma`를 운영 DB에 적용했는지) 뒤 production-backoffice 승인을 받아 provenance를 만들고 검증한 다음 SSM
 # document로 백오피스 host에 배포한다(host가 Docker 하한·secret 꺼내기·rollout·host 안 smoke를 하고, 실패면 직전 묶음으로 되돌린다.
 # 이 workflow는 secret과 운영 DB에 닿지 않고, 백오피스 API는 migration을 실행하지 않는다). 공개 주소가 없어 외부 smoke가 없다.
 # workflow_dispatch는 기록된 묶음의 재배포·rollback·백오피스 내림(maintenance)용이다. 공개 저장소라 account ID·registry host·ARN·
 # node ID·IP를 log와 기록에 남기지 않는다(D-WB7). 신뢰 구조는 api-cd.yml과 같다(production-api-baseline D-AB12).
 on:
-  push:
-    branches: [main]
-    # 네 image가 복사하는 입력(두 Dockerfile COPY, ingress·관측 설정 build context), 백오피스 host 묶음(compose·document
-    # 원본·생성본)과 deploy document가 담는 secret 묶음 script, 이 workflow·그것이 부르는 CD composite action.
-    # scripts/infra/backoffice-host/backoffice-cd-contract.test.mjs가 Dockerfile COPY·.dockerignore·document 원본과 맞는지
-    # 고정한다.
-    paths:
-      - apps/backoffice-api/**
-      - apps/backoffice-web/**
-      - packages/database/**
-      - packages/legal/contract/**
-      - packages/legal/util/**
-      - packages/shared/**
-      - packages/tsconfig/**
-      - packages/eslint-config/**
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - .dockerignore
-      - infra/deploy/api/rds-ca-bundle.sha256
-      - infra/deploy/backoffice/**
-      - infra/deploy/backoffice-api/**
-      - infra/deploy/backoffice-web/**
-      - infra/deploy/user/api/ssm/secret_bundle.py
-      - .github/workflows/backoffice-cd.yml
-      - .github/actions/cd-assume-role/**
-      - .github/actions/cd-confirm-sbom/**
-      - .github/actions/cd-deploy-tag/**
-      - .github/actions/cd-document-hash/**
-      - .github/actions/cd-host-command/**
-      - .github/actions/cd-oci-build/**
-      - .github/actions/cd-oci-push/**
-      - .github/actions/cd-registry-login/**
-      - .github/actions/cd-stage-record/**
-      - .github/actions/cd-verify-provenance/**
+  # 상위 배포 workflow(.github/workflows/deploy.yml)가 main push·강제 배포에서 build 경로로 부른다. 배포 입력 경로 목록과 배포
+  # 계획은 scripts/infra/deploy/deploy-plan.mjs가 원본이다. 호출된 workflow는 caller의 event를 물려받으므로 build·schema·기록
+  # 분기는 github.event_name이 아니라 `build` input으로 고른다.
+  workflow_call:
+    inputs:
+      build:
+        description: build 경로(build·provenance 생성·배포 판정). 상위 배포 workflow가 true로 부른다
+        type: boolean
+        required: true
+      force:
+        description: runtime이 serving 기록과 같아도 배포한다(상위 배포 workflow의 workflow_dispatch 강제 배포)
+        type: boolean
+        required: false
+        default: false
+    secrets:
+      AWS_BACKOFFICE_PUBLISH_ROLE_ARN:
+        required: true
   workflow_dispatch:
     inputs:
       action:
@@ -71,9 +53,11 @@ on:
 permissions:
   contents: read
 
-# 백오피스 host는 user host와 다른 node라 group이 다르다(host의 두 document도 같은 host lock). 대기 자리는 하나다.
+# 백오피스 host는 user host와 다른 node라 group이 다르다(host의 두 document도 같은 host lock). 대기 자리는 하나다. 직접
+# dispatch 실행은 workflow 단위로 이 group에 줄 서고, 상위 배포 workflow가 부를 때는 부르는 job이 같은 group을 잡으므로 이
+# 실행만의 group이다.
 concurrency:
-  group: backoffice-host-production
+  group: ${{ inputs.build && format('backoffice-cd-called-{0}', github.run_id) || 'backoffice-host-production' }}
   cancel-in-progress: false
 
 env:
@@ -91,7 +75,7 @@ defaults:
 jobs:
   build:
     name: Build, scan and push the backoffice bundle images
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ inputs.build }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
@@ -102,6 +86,9 @@ jobs:
       backoffice_web_digest: ${{ steps.push.outputs.backoffice_web_digest }}
       backoffice_ingress_digest: ${{ steps.push.outputs.backoffice_ingress_digest }}
       backoffice_observability_config_digest: ${{ steps.push.outputs.backoffice_observability_config_digest }}
+      deploy: ${{ steps.decide.outputs.deploy }}
+      manifest_backoffice_api: ${{ steps.decide.outputs.manifest_backoffice_api }}
+      manifest_backoffice_web: ${{ steps.decide.outputs.manifest_backoffice_web }}
     # TypedSQL 생성(`prisma generate --sql`)이 migration을 적용한 PostgreSQL에 결과 type을 묻는다. 이 job 안에서만 쓰고 버리는
     # DB이며 production과 닿지 않는다(값은 CI와 같은 공개 개발 값).
     services:
@@ -123,6 +110,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # 배포 판정이 serving 기록의 source commit과 이 commit을 비교한다.
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -167,17 +156,32 @@ jobs:
             backoffice-ingress infra/deploy/backoffice/ingress --file infra/deploy/backoffice/ingress/Dockerfile
             backoffice-observability-config infra/deploy/backoffice/alloy --file infra/deploy/backoffice/alloy/Dockerfile
 
+      # 배포 판정(scripts/infra/deploy/deploy-plan.mjs): serving 기록 대비 lockfile 밖 배포 입력이 같고 runtime manifest도 같으면
+      # publish role·push와 deploy·tag·record job을 건너뛴다(승인 요청 없음, 같은 commit의 뒤 강제 배포가 `sha-<commit>` tag를
+      # 처음 쓴다). 기준 기록이나 그 manifest 줄이 없으면 배포한다. 이유는 run 요약에 적는다.
+      - name: Decide the deploy from the runtime manifests
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          node scripts/infra/deploy/deploy-plan.mjs decide --service=backoffice --head="$GITHUB_SHA" --layouts="$RUNNER_TEMP" \
+            --force="$FORCE" >> "$GITHUB_OUTPUT"
+
       - name: Assume the publish role
+        if: ${{ steps.decide.outputs.deploy == 'true' }}
         uses: ./.github/actions/cd-assume-role
         with:
           role-arn: ${{ secrets.AWS_BACKOFFICE_PUBLISH_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Log in to the registry
+        if: ${{ steps.decide.outputs.deploy == 'true' }}
         id: ecr
         uses: ./.github/actions/cd-registry-login
 
       - name: Push the scanned layouts without changing their digests
+        if: ${{ steps.decide.outputs.deploy == 'true' }}
         id: push
         uses: ./.github/actions/cd-oci-push
         with:
@@ -187,13 +191,13 @@ jobs:
   schema:
     name: Wait until the API stage deployed this schema
     needs: build
-    # schema 순서(D-SF15·D-BF16): 운영 DB schema는 api-cd만 바꾼다. 승인 요청 전에 이 commit의 schema가 적용됐는지 본다.
-    if: ${{ github.event_name == 'push' && needs.build.result == 'success' }}
+    # schema 순서(D-SF15·D-BF16): 운영 DB schema는 api-cd만 바꾼다. 승인 요청 전에 마지막 build 경로 API 배포 기록이 이 commit의
+    # schema인지 본다(상위 배포 workflow가 api 뒤에 부르므로 기다리지 않음, scripts/infra/backoffice-host/schema-gate.mjs).
+    if: ${{ inputs.build && needs.build.result == 'success' && needs.build.outputs.deploy == 'true' }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 100
+    timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -206,7 +210,7 @@ jobs:
         with:
           node-version: '26'
 
-      - name: Wait for the api-cd deploy of this schema
+      - name: Check the schema against the last build path API deploy
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/infra/backoffice-host/schema-gate.mjs --sha="$GITHUB_SHA"
@@ -214,8 +218,8 @@ jobs:
   deploy:
     name: Verify and deploy to the backoffice host
     needs: [build, schema]
-    # dispatch도 main에서만 받는다(environment 보호 규칙과 이중). push는 build와 schema gate가 성공해야 한다.
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (needs.build.result == 'success' && needs.schema.result == 'success')) }}
+    # dispatch도 main에서만 받는다(environment 보호 규칙과 이중). build 경로는 build 성공, 배포 판정 배포, schema gate 통과여야 한다.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (!inputs.build && github.event_name == 'workflow_dispatch' || needs.build.result == 'success' && needs.build.outputs.deploy == 'true' && needs.schema.result == 'success') }}
     runs-on: ubuntu-26.04
     # host command 하나(document 실행 상한 15분)와 승인 뒤 검증이 이 안에 끝난다.
     timeout-minutes: 45
@@ -257,7 +261,7 @@ jobs:
       - name: Resolve the deploy request
         id: request
         env:
-          EVENT: ${{ github.event_name }}
+          BUILD: ${{ inputs.build }}
           INPUT_ACTION: ${{ inputs.action }}
           INPUT_API: ${{ inputs.backoffice_api_digest }}
           INPUT_WEB: ${{ inputs.backoffice_web_digest }}
@@ -268,7 +272,7 @@ jobs:
           BUILT_INGRESS: ${{ needs.build.outputs.backoffice_ingress_digest }}
           BUILT_OBS: ${{ needs.build.outputs.backoffice_observability_config_digest }}
         run: |
-          if [ "$EVENT" = push ]; then
+          if [ "$BUILD" = true ]; then
             action=deploy; api=$BUILT_API; web=$BUILT_WEB; ingress=$BUILT_INGRESS; obs=$BUILT_OBS
           else
             action=$INPUT_ACTION; api=$INPUT_API; web=$INPUT_WEB; ingress=$INPUT_INGRESS; obs=$INPUT_OBS
@@ -289,13 +293,13 @@ jobs:
       # 승인 대기 중 main의 백오피스 배포 입력이 바뀌었으면 이 실행은 옛 묶음이다(runbook 대기 실행 규칙).
       - name: Reject a push run that a newer deploy input change superseded
         id: fresh
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ inputs.build }}
         run: bash scripts/infra/user-host/deploy-inputs-current.sh "$GITHUB_SHA" origin/main backoffice
 
       # 승인 뒤 첫 단계에서 build job 출력 digest에 provenance를 만든다. subject 이름에 registry host를 넣지 않고,
       # registry에 attestation을 올리지 않는다.
       - name: Attest the backoffice API image
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ inputs.build }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: dormduri/backoffice-api
@@ -304,7 +308,7 @@ jobs:
           show-summary: false
 
       - name: Attest the backoffice Web image
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ inputs.build }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: dormduri/backoffice-web
@@ -313,7 +317,7 @@ jobs:
           show-summary: false
 
       - name: Attest the admin ingress image
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ inputs.build }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: dormduri/backoffice-ingress
@@ -322,7 +326,7 @@ jobs:
           show-summary: false
 
       - name: Attest the backoffice observability config image
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ inputs.build }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: dormduri/backoffice-observability-config
@@ -348,6 +352,7 @@ jobs:
         id: provenance
         uses: ./.github/actions/cd-verify-provenance
         with:
+          build: ${{ inputs.build }}
           workflow: backoffice-cd.yml
           registry: ${{ steps.ecr.outputs.registry }}
           stage: backoffice
@@ -410,9 +415,12 @@ jobs:
         run: |
           echo "summary=host smoke (backoffice): SSM command Success" >> "$GITHUB_OUTPUT"
 
+      # build 경로(상위 배포 workflow의 run 번호)와 CD dispatch(이 workflow의 run 번호)는 tag 이름이 갈린다.
       - name: Name the deploy tags
         id: tags
-        run: node scripts/infra/user-host/release-record.mjs tags --stage=backoffice --run-number="$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+        env:
+          EXECUTION_PATH: ${{ inputs.build && 'build' || 'dispatch' }}
+        run: node scripts/infra/user-host/release-record.mjs tags --stage=backoffice --run-number="$GITHUB_RUN_NUMBER" --path="$EXECUTION_PATH" >> "$GITHUB_OUTPUT"
 
       # 멈춘 실행은 단계 기록이 아니다. 멈춘 조건을 run 요약에 남긴다(release evidence 단계 배포 기록).
       - name: Write the stop condition to the run summary
@@ -479,7 +487,7 @@ jobs:
 
   record:
     name: Record the deploy tag and Release
-    needs: [deploy, tag]
+    needs: [build, deploy, tag]
     # host가 바뀐 실행은 tag 결과와 상관없이 기록한다. 기록이 host보다 늦으면 다음 실행의 직전 묶음 계산이 어긋난다.
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-26.04
@@ -502,6 +510,8 @@ jobs:
       - name: Create the deploy tag and Release with the stage record
         uses: ./.github/actions/cd-stage-record
         with:
+          execution-path: ${{ inputs.build && 'build' || 'dispatch' }}
+          runtime-manifests: backoffice-api=${{ needs.build.outputs.manifest_backoffice_api }} backoffice-web=${{ needs.build.outputs.manifest_backoffice_web }}
           stage: backoffice
           action: ${{ needs.deploy.outputs.action }}
           release-id: ${{ needs.deploy.outputs.git_tag }}

@@ -1,7 +1,10 @@
 #!/usr/bin/env node
-// CD의 단계 기록(D-WB5·D-WB12, production-api-baseline D-AB12·D-AB17). 배포가 성공한 실행마다 record job이 실행 commit(push
-// 실행은 source commit, dispatch 실행은 실행한 main commit)에 git tag `deploy-<stage>-<UTC YYYYMMDD>-<run number>`와 GitHub
-// Release를 만들고, 본문과 run 요약에 같은 단계 기록을 남긴다. 배포한 source commit은 본문 release_commit_sha다. 형식은
+// CD의 단계 기록(D-WB5·D-WB12, production-api-baseline D-AB12·D-AB17). 배포가 성공한 실행마다 record job이 실행 commit(build
+// 경로는 source commit, dispatch 실행은 실행한 main commit)에 git tag `deploy-<stage>-<UTC YYYYMMDD>-<run>`과 GitHub Release를
+// 만들고, 본문과 run 요약에 같은 단계 기록을 남긴다. `<run>`은 build 경로(상위 배포 workflow가 부른 CD, run 번호는 상위
+// workflow 것)가 `b<run number>`, CD 자체 dispatch가 `<run number>`라 두 진입점이 같은 날 같은 번호여도 겹치지 않는다(옛 build
+// 경로 기록은 접두 없음). 배포한 source commit은 본문 release_commit_sha이고, 실행 경로(build·dispatch)와 build 경로의 image
+// runtime manifest(scripts/infra/deploy/runtime-manifest.mjs)를 함께 적는다. 형식은
 // infra/runbooks/release/production-release-evidence.md "단계 배포 기록"의 YAML template이다.
 // stage는 web(web-cd: web·ingress), api(api-cd: api·api-migrate·observability-config), backoffice(backoffice-cd:
 // backoffice-api·backoffice-web·backoffice-ingress·backoffice-observability-config)다. CLI는 `--stage=<stage>`로 고르고 기본은 web이다.
@@ -14,6 +17,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ACTIONS = Object.freeze(['deploy', 'rollback', 'maintenance']);
+// build: 상위 배포 workflow가 부른 CD(build·provenance 생성), dispatch: CD 자체 workflow_dispatch(기록된 묶음).
+export const EXECUTION_PATHS = Object.freeze(['build', 'dispatch']);
 const DIGEST = /^sha256:[a-f0-9]{64}$/u;
 const COMMIT = /^[a-f0-9]{40}$/u;
 const RUN_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/[0-9]+$/u;
@@ -37,7 +42,7 @@ export const STAGES = Object.freeze({
   web: Object.freeze({
     title: 'Web 단계 배포 기록',
     images: Object.freeze(['web', 'ingress']),
-    gitTag: /^deploy-web-[0-9]{8}-[0-9]+$/u,
+    gitTag: /^deploy-web-[0-9]{8}-b?[0-9]+$/u,
     workflow: '.github/workflows/web-cd.yml',
     components: () => [
       ...['Infrastructure target(Web 부분)', 'Rollback', 'TLS 만료 경보', '외부 가용성'].map(
@@ -53,7 +58,7 @@ export const STAGES = Object.freeze({
   api: Object.freeze({
     title: 'API 단계 배포 기록',
     images: Object.freeze(['api', 'api-migrate', 'observability-config']),
-    gitTag: /^deploy-api-[0-9]{8}-[0-9]+$/u,
+    gitTag: /^deploy-api-[0-9]{8}-b?[0-9]+$/u,
     workflow: '.github/workflows/api-cd.yml',
     // deploy만 migrate·grant·role smoke·auth mail outbox 확인을 돈다(rollback은 돌지 않고, maintenance는 API를 내린다).
     // migrate 시작 시각(UTC)은 host RESULT 줄에만 있어(node별 결과를 읽지 않음, D-WB7) operator가 옮겨 적는다.
@@ -97,7 +102,7 @@ export const STAGES = Object.freeze({
       'backoffice-observability-config',
     ]),
     legacyImages: Object.freeze(['backoffice-observability-config']),
-    gitTag: /^deploy-backoffice-[0-9]{8}-[0-9]+$/u,
+    gitTag: /^deploy-backoffice-[0-9]{8}-b?[0-9]+$/u,
     workflow: '.github/workflows/backoffice-cd.yml',
     // 고정 문장 하나와 글자 그대로 같을 때만 받는다(정규식으로 바꾸지 않아 escape할 글자가 없다).
     smoke: Object.freeze({ test: (value) => value === BACKOFFICE_SMOKE }),
@@ -136,15 +141,24 @@ const pad = (value) => String(value).padStart(2, '0');
 const utcDay = (date) =>
   `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}`;
 
+const runMark = (runNumber, path) => {
+  ensure(EXECUTION_PATHS.includes(path), `unknown execution path: ${path}`);
+  return `${path === 'build' ? 'b' : ''}${runNumber}`;
+};
+
 // ECR image에 더하는 배포 tag(D-WB3). 숫자 12자리가 이어지지 않게 날짜와 시각 사이에 T를 둔다.
-export function imageDeployTag(date, runNumber) {
-  return `deploy-${utcDay(date)}T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}-${runNumber}`;
+export function imageDeployTag(date, runNumber, path = 'dispatch') {
+  return `deploy-${utcDay(date)}T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}-${runMark(runNumber, path)}`;
 }
 
-export function gitDeployTag(date, runNumber, stage = 'web') {
+export function gitDeployTag(date, runNumber, stage = 'web', path = 'dispatch') {
   stageOf(stage);
-  return `deploy-${stage}-${utcDay(date)}-${runNumber}`;
+  return `deploy-${stage}-${utcDay(date)}-${runMark(runNumber, path)}`;
 }
+
+// 이미 있는 배포 tag의 Release가 이 실행의 것인지(record job을 다시 실행함). 다른 실행의 것이면 tag 이름이 겹친 것이라 멈춘다.
+export const sameRunRecord = (body, runUrl) =>
+  RUN_URL.test(runUrl ?? '') && (body ?? '').split('\n').includes(`  - run: ${runUrl}`);
 
 // 배포 묶음(Web 둘, API 셋, 백오피스 넷): 그 stage의 image 이름만 key로 갖고 값이 모두 digest다. legacy는 그 image가 없던 옛 기록을
 // 위해 빠져도 되는 image 이름이다(백오피스 관측 설정). 새 기록은 늘 모든 image를 담는다.
@@ -201,7 +215,8 @@ export function hasSbomLayer(manifest) {
 }
 
 export function renderStageRecord(input) {
-  const { action, releaseId, sourceCommit, pair, sbom, event, runUrl, smoke } = input;
+  const { action, releaseId, sourceCommit, pair, sbom, executionPath, runUrl, smoke } = input;
+  const runtimeManifest = input.runtimeManifest ?? {};
   const { previousSafe, operator, collectedAt } = input;
   const stageName = input.stage ?? 'web';
   const stage = stageOf(stageName);
@@ -216,7 +231,13 @@ export function renderStageRecord(input) {
       images.every((name) => DIGEST.test(sbom[name] ?? '')),
     'an SBOM manifest digest is missing',
   );
-  ensure(['push', 'workflow_dispatch'].includes(event), `unknown event: ${event}`);
+  ensure(EXECUTION_PATHS.includes(executionPath), `unknown execution path: ${executionPath}`);
+  ensure(
+    Object.entries(runtimeManifest).every(
+      ([name, value]) => images.includes(name) && DIGEST.test(value),
+    ),
+    'a runtime manifest is not an image of this stage with a sha256 digest',
+  );
   ensure(RUN_URL.test(runUrl ?? ''), 'run URL is not a workflow run URL');
   ensure(
     (stage.smoke ?? SMOKE).test(smoke ?? ''),
@@ -230,7 +251,16 @@ export function renderStageRecord(input) {
   ensure(TIMESTAMP.test(collectedAt ?? ''), 'collected_at is not a UTC timestamp');
 
   const provenance =
-    event === 'push' ? 'provenance 생성·검증 통과' : 'provenance 검증·배포 기록 대조 통과';
+    executionPath === 'build' ? 'provenance 생성·검증 통과' : 'provenance 검증·배포 기록 대조 통과';
+  const manifestNames = images.filter((name) => runtimeManifest[name]);
+  const manifest = manifestNames.length
+    ? [
+        'runtime_manifest:',
+        ...manifestNames.map((name) => `  - dormduri/${name}: ${runtimeManifest[name]}`),
+      ]
+    : [
+        `runtime_manifest: 없음(${executionPath === 'build' ? 'runtime manifest를 재는 image가 없음' : 'dispatch는 build하지 않음'})`,
+      ];
   const rollbackCheck = {
     deploy: '확인 전(rollback 실행의 Release가 기록)',
     rollback: stage.rollbackCheck(runUrl),
@@ -250,8 +280,10 @@ export function renderStageRecord(input) {
     `action: ${action}`,
     `release_id: ${releaseId}`,
     `release_commit_sha: ${sourceCommit}`,
+    `execution_path: ${executionPath}`,
     'images:',
     ...imageLines(pair, images),
+    ...manifest,
     'attestation:',
     ...images.map(
       (name) =>
@@ -301,7 +333,23 @@ export function parseStageRecord(body, stageName = 'web') {
   ) {
     return null;
   }
-  return { action, sourceCommit, pair, previousSafe: list('previous_safe') };
+  // 실행 경로 줄이 없는 옛 기록은 provenance 문장(push 실행만 provenance를 만들었다)으로 읽는다.
+  const executionPath =
+    value('execution_path') ?? (/provenance 생성·검증 통과/u.test(yaml) ? 'build' : 'dispatch');
+  const manifestBlock = /^runtime_manifest:\n((?: {2}- .+\n)+)/mu.exec(yaml)?.[1] ?? '';
+  const runtimeManifest = Object.fromEntries(
+    [...manifestBlock.matchAll(/^ {2}- dormduri\/([a-z-]+): (sha256:[a-f0-9]{64})$/gmu)]
+      .filter((match) => images.includes(match[1]))
+      .map((match) => [match[1], match[2]]),
+  );
+  return {
+    action,
+    sourceCommit,
+    pair,
+    previousSafe: list('previous_safe'),
+    executionPath: EXECUTION_PATHS.includes(executionPath) ? executionPath : 'dispatch',
+    runtimeManifest,
+  };
 }
 
 function records(releases, stageName) {
@@ -311,6 +359,25 @@ function records(releases, stageName) {
     .map((release) => ({ ...release, record: parseStageRecord(release.body, stageName) }))
     .filter((release) => release.record)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+}
+
+// 마지막 deploy·rollback 기록(지금 serving 묶음의 기록). maintenance는 묶음을 바꾸지 않는다. 배포 계획의 기준이다
+// (scripts/infra/deploy/deploy-plan.mjs). 없으면 null.
+export function servingRecord(releases, stageName = 'web') {
+  return (
+    records(releases, stageName).find((release) => release.record.action !== 'maintenance')
+      ?.record ?? null
+  );
+}
+
+// 마지막 build 경로 deploy 기록(schema gate 원천, scripts/infra/backoffice-host/schema-gate.mjs). rollback·dispatch 기록은
+// schema를 바꾸지 않아 세지 않는다. 없으면 null.
+export function lastBuildDeployRecord(releases, stageName = 'web') {
+  return (
+    records(releases, stageName).find(
+      (release) => release.record.action === 'deploy' && release.record.executionPath === 'build',
+    )?.record ?? null
+  );
 }
 
 // 마지막 deploy·rollback 기록이 host의 지금 쌍(current)과 직전 안전 쌍(host previous)이다. maintenance는 둘을 바꾸지 않는다.
@@ -352,7 +419,8 @@ export function planRun({ action, pair }, releases, stageName = 'web') {
 }
 
 // dispatch 입력 쌍이 그 source commit에 있는 배포 기록과 같은지 본다. tagCommit은 tag가 가리키는 commit이다. tag는 실행
-// commit에 붙으므로 통과하는 기록은 그 쌍을 만든 push 실행의 것이다(dispatch 기록은 실행 commit이 source와 같을 때만).
+// commit에 붙으므로 통과하는 기록은 그 쌍을 만든 build 경로 실행(옛 기록은 push 실행)의 것이다(dispatch 기록은 실행 commit이
+// source와 같을 때만).
 // 쌍은 `pair`로 주거나 image 이름 key(web: `web`·`ingress`)로 준다.
 // 옛 기록(관측 설정 칸 없음)은 관측 설정이 지금 serving 묶음의 것일 때만 같다고 본다(Owner S5-Q8).
 export function matchesRecord(releases, input, stageName = 'web') {
@@ -474,7 +542,8 @@ if (isDirectExecution()) {
           sourceCommit: option('source'),
           pair: inputPair(),
           sbom: pairFrom((name) => `${name}-sbom`),
-          event: option('event'),
+          executionPath: option('path'),
+          runtimeManifest: pairFrom((name) => `manifest-${name}`),
           runUrl: option('run-url'),
           smoke: option('smoke'),
           previousSafe: Object.values(previousSafe).some(Boolean) ? previousSafe : null,
@@ -486,11 +555,18 @@ if (isDirectExecution()) {
       const date = new Date();
       const run = option('run-number');
       ensure(/^[0-9]+$/u.test(run ?? ''), 'run number is not a number');
-      console.log(`image_tag=${imageDeployTag(date, run)}`);
-      console.log(`git_tag=${gitDeployTag(date, run, stage)}`);
+      const path = option('path') ?? 'dispatch';
+      console.log(`image_tag=${imageDeployTag(date, run, path)}`);
+      console.log(`git_tag=${gitDeployTag(date, run, stage, path)}`);
+    } else if (command === 'same-run') {
+      ensure(
+        sameRunRecord(readFileSync(file, 'utf8'), option('run-url')),
+        'the deploy tag already names a Release of another run',
+      );
+      console.log('the Release is the record of this run');
     } else {
       console.error(
-        'usage: release-record.mjs plan|match|attestation-manifest|check-sbom|record|tags [file] [--stage=web|api|backoffice] [--options]',
+        'usage: release-record.mjs plan|match|attestation-manifest|check-sbom|record|tags|same-run [file] [--stage=web|api|backoffice] [--options]',
       );
       process.exit(2);
     }

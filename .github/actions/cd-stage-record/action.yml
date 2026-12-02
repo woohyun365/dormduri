@@ -2,7 +2,7 @@ name: CD stage record
 description: >-
   Write the stage deploy record (infra/runbooks/release/production-release-evidence.md), pass it through the public
   record scanner, and only then put it in the run summary and a Release with the deploy tag on the run commit. A re-run
-  keeps the Release it already made. Needs `contents: write`.
+  keeps the Release it already made; a Release of another run on the same tag stops the step. Needs `contents: write`.
 
 inputs:
   stage:
@@ -10,6 +10,9 @@ inputs:
     required: true
   action:
     description: deploy, rollback or maintenance.
+    required: true
+  execution-path:
+    description: build (the deploy workflow called the CD) or dispatch (the CD's own workflow_dispatch).
     required: true
   release-id:
     description: The git deploy tag (release-record.mjs tags `git_tag`).
@@ -29,6 +32,12 @@ inputs:
   smoke:
     description: The smoke summary line.
     required: true
+  runtime-manifests:
+    description: >-
+      `<image name>=<runtime manifest digest>` pairs, space separated, from the build job (empty values on the dispatch
+      path).
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -45,7 +54,8 @@ runs:
         SBOMS: ${{ inputs.sboms }}
         PREVIOUS: ${{ inputs.previous }}
         SMOKE: ${{ inputs.smoke }}
-        EVENT: ${{ github.event_name }}
+        EXECUTION_PATH: ${{ inputs.execution-path }}
+        MANIFESTS: ${{ inputs.runtime-manifests }}
         OPERATOR: ${{ github.triggering_actor }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
@@ -56,17 +66,21 @@ runs:
         for pair in "${pairs[@]}"; do bundle+=("--${pair%%=*}-sbom=${pair#*=}"); done
         read -ra pairs <<<"$PREVIOUS"
         for pair in "${pairs[@]}"; do bundle+=("--previous-$pair"); done
+        read -ra pairs <<<"$MANIFESTS"
+        for pair in "${pairs[@]}"; do bundle+=("--manifest-$pair"); done
         node scripts/infra/user-host/release-record.mjs record --stage="$STAGE" --action="$ACTION" --release-id="$GIT_TAG" \
-          --source="$SOURCE" --event="$EVENT" --run-url="$RUN_URL" --smoke="$SMOKE" --operator="$OPERATOR" "${bundle[@]}" \
-          > "$RUNNER_TEMP/record.md"
+          --source="$SOURCE" --path="$EXECUTION_PATH" --run-url="$RUN_URL" --smoke="$SMOKE" --operator="$OPERATOR" \
+          "${bundle[@]}" > "$RUNNER_TEMP/record.md"
         node scripts/infra/user-host/public-record-scan.mjs "$RUNNER_TEMP/record.md"
         cat "$RUNNER_TEMP/record.md" >> "$GITHUB_STEP_SUMMARY"
-        # 다시 실행한 job은 이미 만든 Release를 그대로 둔다(같은 run number라 tag 이름이 같다).
-        if gh release view "$GIT_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+        # 다시 실행한 job은 이미 만든 Release를 그대로 둔다(같은 run이라 tag 이름이 같다). 다른 실행의 Release가 그 tag를
+        # 쓰면 두 진입점의 tag 이름이 겹친 것이라 멈춘다.
+        if gh release view "$GIT_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$RUNNER_TEMP/existing.md" 2>/dev/null; then
+          node scripts/infra/user-host/release-record.mjs same-run --run-url="$RUN_URL" "$RUNNER_TEMP/existing.md"
           echo "$GIT_TAG already exists"
           exit 0
         fi
-        # tag는 이 실행의 commit(GITHUB_SHA)에 둔다. push 실행은 source commit과 같고 dispatch 실행은 실행한 main commit이다.
+        # tag는 이 실행의 commit(GITHUB_SHA)에 둔다. build 경로 실행은 source commit과 같고 dispatch 실행은 실행한 main commit이다.
         # workflow 파일이 default branch(main)와 다른 commit에 tag·Release를 만들려면 Workflows 권한이 필요한데 GITHUB_TOKEN에는
         # 없어, 옛 source commit에는 만들지 못한다(403). 배포한 source는 본문 release_commit_sha가 적는다.
         gh release create "$GIT_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \

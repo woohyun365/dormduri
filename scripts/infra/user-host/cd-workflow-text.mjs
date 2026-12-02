@@ -208,7 +208,7 @@ export function runScript(body) {
     .join('\n');
 }
 
-// push trigger의 `paths` 목록(따옴표를 뗀 값). 목록 안에 주석 줄을 두지 않는다.
+// push trigger의 `paths` 목록(따옴표를 뗀 값, 상위 배포 workflow). 목록 안에 주석 줄을 두지 않는다.
 export function pushPaths(source) {
   const block = /^ {4}paths:\n((?: {6}- .+\n)+)/mu.exec(source)[1];
   return [...block.matchAll(/^ {6}- (\S+)$/gmu)].map((match) =>
@@ -233,16 +233,6 @@ export function copySources(repoRoot, dockerfile, context) {
     const parts = match[1].split(/\s+/u).filter((part) => !part.startsWith('--'));
     return parts.slice(0, -1).map((source) => (context ? `${context}/${source}` : source));
   });
-}
-
-// 배포 입력 stale check script의 `<NAME>=(...)` 경로 목록을 workflow `paths` 형식으로 되돌린다.
-export function stalePaths(script, name) {
-  const list = new RegExp(`^${name}=\\(\\n([\\s\\S]+?)\\n\\)$`, 'mu').exec(script);
-  if (!list) throw new Error(`${name}=(...) path list not found`);
-  return list[1]
-    .split(/\s+/u)
-    .filter(Boolean)
-    .map((path) => path.replace(/^'(.*)'$/u, '$1'));
 }
 
 // step 글의 env → { 이름: 값 }. `|` block 값은 줄바꿈으로 잇는다.
@@ -292,3 +282,102 @@ export const buildImages = (value) =>
 export const localActions = (source) => [
   ...new Set([...source.matchAll(new RegExp(LOCAL_ACTION.source, 'gmu'))].map((match) => match[1])),
 ];
+
+// GitHub Actions 식(`${{ … }}` 안)을 fixture context로 평가한다(CD·상위 배포 workflow의 job `if`·concurrency group 계약 test용).
+// 지원: 문자열·숫자·true·false·null, 점 속성 접근, `!`, `==`·`!=`(문자열은 대소문자 무시), `&&`·`||`(GitHub처럼 피연산자 값을
+// 돌려줌), 괄호, 상태 함수(`success()`·`failure()`·`cancelled()`·`always()`, context `status`로 정함), `format()`.
+export function evaluate(expression, context) {
+  const source = expression.replace(/^\$\{\{\s*|\s*\}\}$/gu, '');
+  const tokens = [
+    ...source.matchAll(
+      /\s*('(?:[^']|'')*'|[0-9]+(?:\.[0-9]+)?|&&|\|\||==|!=|[!().,]|[A-Za-z_][A-Za-z0-9_-]*)/gu,
+    ),
+  ].map((match) => match[1]);
+  if (tokens.join('').replace(/\s/gu, '') !== source.replace(/\s/gu, ''))
+    throw new Error(`unsupported expression: ${source}`);
+  let position = 0;
+  const peek = () => tokens[position];
+  const take = (expected) => {
+    const token = tokens[position];
+    if (expected !== undefined && token !== expected)
+      throw new Error(`expected ${expected} in ${source}`);
+    position += 1;
+    return token;
+  };
+  const truthy = (value) =>
+    !(value === false || value === 0 || value === '' || value === null || value === undefined);
+  const equal = (left, right) =>
+    typeof left === 'string' && typeof right === 'string'
+      ? left.toLowerCase() === right.toLowerCase()
+      : (left ?? null) === (right ?? null);
+  const status = context.status ?? 'success';
+  const functions = {
+    success: () => status === 'success',
+    failure: () => status === 'failure',
+    cancelled: () => status === 'cancelled',
+    always: () => true,
+    format: (template, ...values) =>
+      String(template).replace(/\{([0-9]+)\}/gu, (_, index) => String(values[Number(index)] ?? '')),
+  };
+  function primary() {
+    const token = take();
+    if (token === '(') {
+      const value = or();
+      take(')');
+      return value;
+    }
+    if (token === '!') return !truthy(primary());
+    if (token.startsWith("'")) return token.slice(1, -1).replaceAll("''", "'");
+    if (/^[0-9]/u.test(token)) return Number(token);
+    if (token === 'true' || token === 'false') return token === 'true';
+    if (token === 'null') return null;
+    if (peek() === '(') {
+      take('(');
+      const args = [];
+      while (peek() !== ')') {
+        args.push(or());
+        if (peek() === ',') take(',');
+      }
+      take(')');
+      if (!functions[token]) throw new Error(`unsupported function ${token}`);
+      return functions[token](...args);
+    }
+    let value = context[token];
+    while (peek() === '.') {
+      take('.');
+      const key = take();
+      value = value === null || value === undefined ? undefined : value[key];
+    }
+    return value ?? null;
+  }
+  function comparison() {
+    let value = primary();
+    while (peek() === '==' || peek() === '!=') {
+      const operator = take();
+      const right = primary();
+      value = operator === '==' ? equal(value, right) : !equal(value, right);
+    }
+    return value;
+  }
+  function and() {
+    let value = comparison();
+    while (peek() === '&&') {
+      take();
+      const right = comparison();
+      value = truthy(value) ? right : value;
+    }
+    return value;
+  }
+  function or() {
+    let value = and();
+    while (peek() === '||') {
+      take();
+      const right = and();
+      value = truthy(value) ? value : right;
+    }
+    return value;
+  }
+  const value = or();
+  if (position !== tokens.length) throw new Error(`unparsed tail in ${source}`);
+  return value;
+}

@@ -10,12 +10,16 @@ import {
   gitDeployTag,
   hasSbomLayer,
   imageDeployTag,
+  lastBuildDeployRecord,
   matchesRecord,
   parseStageRecord,
   planRun,
   renderStageRecord,
+  sameRunRecord,
+  servingRecord,
   servingState,
   BACKOFFICE_SMOKE,
+  STAGES,
   STAGE_WINDOW,
   stageReleases,
 } from './release-record.mjs';
@@ -31,7 +35,7 @@ const input = (overrides = {}) => ({
   sourceCommit: commit('c'),
   pair: pair('a', 'b'),
   sbom: { web: digest('5'), ingress: digest('6') },
-  event: 'push',
+  executionPath: 'build',
   runUrl,
   smoke: 'external smoke (serving): 21/21 passed',
   previousSafe: pair('d', 'e'),
@@ -56,6 +60,71 @@ test('deploy tags follow D-WB3·D-WB5 names in UTC and never form a 12-digit run
   assert.equal(gitDeployTag(date, 42), 'deploy-web-20261027-42');
   assert.equal(imageDeployTag(new Date('2026-01-02T03:04:00+09:00'), 7), 'deploy-20260101T1804-7');
   assert.doesNotMatch(imageDeployTag(date, 123456), /[0-9]{12}/u);
+});
+
+// 상위 배포 workflow(build 경로)의 run 번호와 CD dispatch의 run 번호는 따로 센다. 같은 날 같은 번호여도 tag가 다르고, 이미 다른
+// 실행의 Release가 쓰는 tag면 record job이 멈춘다(저장소 구조 계획 S5b RED 5).
+test('the build and dispatch entry points get different deploy tags and a tag taken by another run stops the record', () => {
+  const date = new Date('2026-12-02T15:30:00Z');
+  assert.equal(gitDeployTag(date, 7, 'api', 'build'), 'deploy-api-20261202-b7');
+  assert.equal(gitDeployTag(date, 7, 'api', 'dispatch'), 'deploy-api-20261202-7');
+  assert.notEqual(imageDeployTag(date, 7, 'build'), imageDeployTag(date, 7, 'dispatch'));
+  assert.equal(imageDeployTag(date, 7, 'build'), 'deploy-20261202T1530-b7');
+  assert.throws(() => gitDeployTag(date, 7, 'api', 'push'), /unknown execution path/u);
+  for (const tag of ['deploy-api-20261202-b7', 'deploy-api-20261202-7', 'deploy-api-20261111-42'])
+    assert.match(tag, STAGES.api.gitTag, tag);
+  assert.doesNotMatch('deploy-api-20261202-x7', STAGES.api.gitTag);
+  const body = renderStageRecord(input());
+  assert.equal(sameRunRecord(body, runUrl), true, 'a re-run keeps the Release of its run');
+  assert.equal(
+    sameRunRecord(body, 'https://github.com/woohyun365/dormduri/actions/runs/41573137219'),
+    false,
+    'another run with the same tag stops',
+  );
+  assert.equal(sameRunRecord('', runUrl), false);
+});
+
+// build 경로 기록은 runtime manifest와 실행 경로를 적고, 줄이 없는 옛 기록은 provenance 문장으로 실행 경로를 읽는다. 배포 계획은
+// 지금 serving 기록을, schema gate는 마지막 build 경로 deploy 기록을 기준으로 삼는다.
+test('the stage record carries the execution path and runtime manifests and old records read their path', () => {
+  const built = renderStageRecord(input({ runtimeManifest: { web: digest('7') } }));
+  assert.match(built, /^execution_path: build$/mu);
+  assert.match(built, new RegExp(`^runtime_manifest:\n {2}- dormduri/web: ${digest('7')}$`, 'mu'));
+  assert.deepEqual(parseStageRecord(built).runtimeManifest, { web: digest('7') });
+  const dispatched = renderStageRecord(input({ executionPath: 'dispatch', action: 'rollback' }));
+  assert.match(dispatched, /^runtime_manifest: 없음\(dispatch는 build하지 않음\)$/mu);
+  assert.match(dispatched, /provenance 검증·배포 기록 대조 통과/u);
+  const old = (body) =>
+    body.replace(/^execution_path: .+\n/mu, '').replace(/^runtime_manifest: .+\n/mu, '');
+  assert.equal(parseStageRecord(old(renderStageRecord(input()))).executionPath, 'build');
+  assert.equal(parseStageRecord(old(dispatched)).executionPath, 'dispatch');
+  const at = (hour, overrides, tag) => ({
+    tagName: tag,
+    createdAt: `2026-12-02T0${hour}:00:00Z`,
+    body: renderStageRecord(input({ releaseId: tag, ...overrides })),
+  });
+  const releases = [
+    at(
+      1,
+      { sourceCommit: commit('1'), runtimeManifest: { web: digest('1') } },
+      'deploy-web-20261202-b1',
+    ),
+    at(2, { sourceCommit: commit('2'), executionPath: 'dispatch' }, 'deploy-web-20261202-5'),
+    at(
+      3,
+      { sourceCommit: commit('3'), action: 'maintenance', executionPath: 'dispatch' },
+      'deploy-web-20261202-6',
+    ),
+  ];
+  assert.equal(
+    servingRecord(releases).sourceCommit,
+    commit('2'),
+    'maintenance keeps the serving bundle',
+  );
+  assert.equal(lastBuildDeployRecord(releases).sourceCommit, commit('1'));
+  assert.deepEqual(lastBuildDeployRecord(releases).runtimeManifest, { web: digest('1') });
+  assert.equal(servingRecord([]), null);
+  assert.equal(lastBuildDeployRecord(releases.slice(1)), null);
 });
 
 test('the stage record has the template fields in order and passes the public record scan', () => {
@@ -91,7 +160,9 @@ test('the stage record refuses values outside the fixed forms', () => {
     { sourceCommit: 'main' },
     { pair: { web: 'dormduri/web:latest', ingress: digest('b') } },
     { sbom: { web: digest('5') } },
-    { event: 'schedule' },
+    { executionPath: 'schedule' },
+    { runtimeManifest: { api: digest('7') } },
+    { runtimeManifest: { web: 'sha256:short' } },
     { runUrl: 'https://example.org/run/1' },
     { smoke: 'external smoke (serving): 21/21 passed\nrelease_commit_sha: x' },
     { operator: 'owner@example.org' },
@@ -108,6 +179,8 @@ test('the stage record parses back to its action, source, pair and previous safe
     sourceCommit: commit('c'),
     pair: pair('a', 'b'),
     previousSafe: pair('d', 'e'),
+    executionPath: 'build',
+    runtimeManifest: {},
   });
   assert.equal(
     parseStageRecord(renderStageRecord(input({ previousSafe: null }))).previousSafe,
@@ -182,7 +255,7 @@ test('a dispatch record tagged at its run commit feeds the serving state and vou
     createdAt: at('11'),
   };
   const rollbackA = {
-    ...release({ action: 'rollback', event: 'workflow_dispatch', previousSafe: null }, runCommit),
+    ...release({ action: 'rollback', executionPath: 'dispatch', previousSafe: null }, runCommit),
     createdAt: at('12'),
   };
   const releases = [pushA, pushB, rollbackA];
@@ -440,6 +513,8 @@ test('each stage parses and plans only its own Releases', () => {
     sourceCommit: commit('c'),
     pair: apiPair('a', 'b'),
     previousSafe: null,
+    executionPath: 'build',
+    runtimeManifest: {},
   });
   assert.equal(parseStageRecord(apiBody, 'web'), null);
   assert.equal(parseStageRecord(apiBody), null, 'the default stage is web');
@@ -657,6 +732,8 @@ test('the backoffice stage reads records written before the observability config
     sourceCommit: commit('1'),
     pair: legacyPair('a', 'b', 'c'),
     previousSafe: legacyPair('d', 'e', 'f'),
+    executionPath: 'build',
+    runtimeManifest: {},
   });
   assert.deepEqual(servingState([old], 'backoffice'), {
     current: legacyPair('a', 'b', 'c'),
