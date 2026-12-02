@@ -1,0 +1,227 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+
+// OSS-RL P7 goal 3 (plan 3.8, RED 6): the selector's choice from a test read index, and the shadow record review-run
+// writes beside a round. The module is loaded in each test so a missing module fails each test with its RED name.
+async function load() {
+  try {
+    return await import('../../../agents/common/evidence-selector.mjs');
+  } catch {
+    return assert.fail('P7 RED 6: scripts/agents/common/evidence-selector.mjs is not there');
+  }
+}
+
+// R1 changed test (e), R2 a read of a changed path (a), R3 a listing of a directory that gained a path (a), R4 an open
+// trace sharing the first two path segments with a change (b). c only lists the changed file and d has a closed trace
+// next to the change, so neither is selected.
+const INDEX = {
+  'scripts/ci/a.test.mjs': {
+    reads: { 'scripts/lib/a.mjs': ['read'], 'scripts/lib': ['list'] },
+    closed: true,
+  },
+  'scripts/ci/b.test.mjs': { reads: { 'docs/guide/b.md': ['read'] }, closed: false },
+  'scripts/ci/c.test.mjs': { reads: { 'scripts/lib/a.mjs': ['list'] }, closed: true },
+  'scripts/ci/d.test.mjs': { reads: { 'docs/guide/x.md': ['read', 'stat'] }, closed: true },
+  'scripts/ci/e.test.mjs': { reads: {}, closed: true },
+};
+const HEAD_TESTS = Object.keys(INDEX);
+const CHANGES = [
+  { status: 'M', path: 'scripts/lib/a.mjs' },
+  { status: 'A', path: 'scripts/lib/new.mjs' },
+  { status: 'M', path: 'docs/guide/c.md' },
+  { status: 'M', path: 'scripts/ci/e.test.mjs' },
+];
+
+test('the selector takes R1 to R4 and names the changed paths no indexed test reads (OSS-RL P7 RED 6)', async () => {
+  const { selectTests } = await load();
+  assert.deepEqual(selectTests(INDEX, CHANGES, HEAD_TESTS), {
+    tests: [
+      { test: 'scripts/ci/a.test.mjs', rules: ['R2', 'R3'] },
+      { test: 'scripts/ci/b.test.mjs', rules: ['R4'] },
+      { test: 'scripts/ci/e.test.mjs', rules: ['R1'] },
+    ],
+    unread: ['docs/guide/c.md', 'scripts/lib/new.mjs'],
+  });
+  // A deleted path is a shape change of its directories too; a test the head no longer has is not selected.
+  assert.deepEqual(
+    selectTests(INDEX, [{ status: 'D', path: 'scripts/lib/old.mjs' }], HEAD_TESTS.slice(1)).tests,
+    [],
+  );
+  assert.deepEqual(
+    selectTests(INDEX, [{ status: 'D', path: 'scripts/lib/old.mjs' }], HEAD_TESTS).tests,
+    [{ test: 'scripts/ci/a.test.mjs', rules: ['R3'] }],
+  );
+});
+
+test('the estimate runs the selection four at a time, longest first', async () => {
+  const { estimate } = await load();
+  const index = Object.fromEntries([50, 40, 30, 20, 10].map((wall, i) => [`t${i}`, { wall }]));
+  assert.deepEqual(estimate(index, Object.keys(index)), {
+    serialSeconds: 150,
+    parallelSeconds: 50,
+  });
+});
+
+const git = (root, ...args) =>
+  execFileSync(
+    'git',
+    ['-C', root, '-c', 'user.name=T', '-c', 'user.email=t@example.invalid', ...args],
+    { encoding: 'utf8' },
+  ).trim();
+const write = (root, path, text) => {
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  writeFileSync(join(root, path), text);
+};
+function repo(t) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'evidence-selector-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  git(root, 'init', '-q');
+  write(root, '.gitignore', '.artifacts/\n');
+  write(root, 'lib/a.mjs', 'export const a = 1;\n');
+  write(root, 'lib/b.mjs', 'export const b = 1;\n');
+  write(root, 't/a.test.mjs', "import '../lib/a.mjs';\n");
+  write(root, 't/b.test.mjs', "import '../lib/b.mjs';\n");
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'base');
+  const base = git(root, 'rev-parse', 'HEAD');
+  write(root, 'lib/a.mjs', 'export const a = 2;\n');
+  // The round's record log: t/b.test.mjs failed.
+  write(
+    root,
+    '.artifacts/run/runner.log',
+    [
+      'ℹ tests 2',
+      'ℹ pass 1',
+      'ℹ fail 1',
+      '✖ failing tests:',
+      'test at t/b.test.mjs:1:1',
+      '✖ b fails (1ms)',
+      '  Error: b',
+      'exit=1',
+    ].join('\n'),
+  );
+  return { root, base };
+}
+const EVIDENCE = {
+  runner: 'lead-runner',
+  records: [{ outputPaths: ['.artifacts/run/runner.log'] }],
+};
+const writeIndex = (root, path, commit, index) => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify({ schema: 'evidence-selector-index/v1', commit, index }));
+};
+
+test('without an index of the round base the selection is every test, low confidence and not counted (OSS-RL P7 RED 6)', async (t) => {
+  const { shadowRecord, indexPath } = await load();
+  const r = repo(t);
+  const options = { basis: r.base, reviewIds: ['abcd1234-0123abcd'], round: 1, evidence: EVIDENCE };
+  for (const prepare of [
+    () => {},
+    // An index file at the base path that was made for another commit is stale.
+    () => writeIndex(r.root, indexPath(r.root, r.base), 'f'.repeat(40), {}),
+  ]) {
+    prepare();
+    const record = await shadowRecord(r.root, options);
+    assert.equal(record.confidence, 'low', JSON.stringify(record.index));
+    assert.equal(record.countsForAcceptance, false);
+    assert.equal(record.index.matchesBase, false);
+    assert.deepEqual(record.selection, { full: true, tests: 2, unread: [] });
+    assert.deepEqual(record.missed, []);
+    assert.deepEqual(record.failedTests, ['t/b.test.mjs']);
+  }
+  assert.equal((await shadowRecord(r.root, options)).index.state, 'index-stale');
+  // A plan reference names no base commit.
+  const planned = await shadowRecord(r.root, { ...options, basis: 'plan:p7/review' });
+  assert.equal(planned.index.state, 'base-not-a-commit');
+  assert.equal(planned.countsForAcceptance, false);
+});
+
+test('with the index of the round base the shadow record selects, estimates and names a missed failed test (OSS-RL P7 RED 6)', async (t) => {
+  const { shadowRecord, writeShadowRecord, indexPath, shadowPath } = await load();
+  const r = repo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, {
+    't/a.test.mjs': { wall: 30, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+    't/b.test.mjs': { wall: 20, reads: { 'lib/b.mjs': ['read'] }, closed: true },
+  });
+  const options = { basis: r.base, reviewIds: ['abcd1234-0123abcd'], round: 2, evidence: EVIDENCE };
+  const record = await shadowRecord(r.root, options);
+  assert.equal(record.index.matchesBase, true);
+  assert.equal(record.countsForAcceptance, true);
+  assert.equal(record.confidence, 'high');
+  assert.deepEqual(record.selection, {
+    full: false,
+    tests: 1,
+    selected: [{ test: 't/a.test.mjs', rules: ['R2'] }],
+    unread: [],
+  });
+  assert.deepEqual(record.estimate, { serialSeconds: 30, parallelSeconds: 30, known: true });
+  assert.equal(record.withinLimit, true);
+  assert.equal(record.limitSeconds, 480);
+  // The failed test file the selection left out is a miss.
+  assert.deepEqual(record.missed, ['t/b.test.mjs']);
+  const written = await writeShadowRecord(r.root, options);
+  assert.equal(written.path, '.artifacts/tools/evidence-selector/shadow/abcd1234-0123abcd.json');
+  assert.equal(join(r.root, written.path), shadowPath(r.root, 'abcd1234-0123abcd'));
+  assert.equal(
+    JSON.parse(readFileSync(join(r.root, written.path), 'utf8')).schema,
+    'evidence-selector-shadow/v1',
+  );
+});
+
+test('index and shadow records stay in the checkout under a KNU_ARTIFACTS_DIR override (OSS-RL P7 RED 6)', async (t) => {
+  const { indexPath, shadowPath } = await load();
+  const r = repo(t);
+  const outside = realpathSync(mkdtempSync(join(tmpdir(), 'evidence-selector-override-')));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const environment = { KNU_ARTIFACTS_DIR: outside };
+  assert.equal(
+    indexPath(r.root, r.base, environment),
+    join(r.root, '.artifacts/tools/evidence-selector/index', `${r.base}.json`),
+  );
+  assert.equal(
+    shadowPath(r.root, 'abcd1234-0123abcd', environment),
+    join(r.root, '.artifacts/tools/evidence-selector/shadow/abcd1234-0123abcd.json'),
+  );
+  assert.equal(existsSync(join(outside, 'evidence-selector')), false);
+});
+
+test('the index entry of a test is closed only when its trace saw every read', async () => {
+  const { indexEntry } = await load();
+  const trace = {
+    reads: [{ path: 'lib/a.mjs', kinds: ['read'] }],
+    unobserved: [],
+    nonNodeSpawns: 0,
+  };
+  const log = 'ℹ tests 3\nℹ pass 3\nℹ fail 0\n';
+  assert.deepEqual(indexEntry({ wall: 1.234, exit: 0, trace, log }), {
+    wall: 1.23,
+    exit: 0,
+    reads: { 'lib/a.mjs': ['read'] },
+    unobserved: [],
+    nonNodeSpawns: 0,
+    tests: 3,
+    fail: 0,
+    closed: true,
+  });
+  assert.equal(
+    indexEntry({ wall: 1, exit: 0, trace: { ...trace, nonNodeSpawns: 1 }, log }).closed,
+    false,
+  );
+  assert.equal(
+    indexEntry({ wall: 1, exit: 0, trace: { ...trace, unobserved: ['execSync'] }, log }).closed,
+    false,
+  );
+  assert.equal(indexEntry({ wall: 1, exit: 1, trace: null, log: null }).closed, false);
+});
