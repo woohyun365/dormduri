@@ -11,11 +11,28 @@ Lightsail secret delivery의 AWS-account-free candidate/activation/rollback faul
 [`lightsail-secret-delivery.md`](../runbooks/rehearsal/lightsail-secret-delivery.md)와
 `pnpm infra:rehearsal:lightsail-secrets`가 소유한다. Raw bundle은 rehearsal artifact로 보존하지 않는다.
 
+## API runtime candidate
+
+`compose.api.yml`과 `nginx/`는 API 개발 rehearsal(stress, full-stack)이 base로 쓰는 API·nginx production-neutral runtime
+candidate다(profile `api-base`, 분류 `production-candidate`). 운영 배포 입력이 아니어서 `infra/deploy/`가 아니라 이 디렉터리에
+두고, API image는 운영과 같은 `infra/deploy/api/Dockerfile`로 build한다. `compose.api.yml`은 API와 nginx의 공통 runtime shape만
+정의하고 다음 항목은 다른 owner가 합성한다.
+
+- product container resource budget, network overlay: `compose.api.runtime.yml`
+- disposable PostgreSQL 18: `compose.postgres.yml`
+- stress-only throttle: `apps/api/test/stress/docker/compose.stress.yml`
+- observability topology: `infra/observability/`
+- migration과 role grant: `infra/db/`
+
+Compose의 상대 경로(build context `../..`, nginx mount `./nginx/`, overlay의 `../rehearsal/…`)는 첫 파일인 `compose.api.yml`의
+디렉터리 기준이다. Candidate 검증 명령과 nginx route 불변 조건은
+[`infra/deploy/README.md`](../deploy/README.md#candidate-검증)에 있다.
+
 ## Profile composition
 
 | Profile                    | 분류                 | Compose order                                                       | Responsibility                                                                                                   |
 | -------------------------- | -------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `api-base`                 | production-candidate | `infra/deploy/compose.api.yml`                                      | API/nginx production-neutral runtime candidate                                                                   |
+| `api-base`                 | production-candidate | `compose.api.yml`                                                   | API/nginx production-neutral runtime candidate                                                                   |
 | `api-rehearsal`            | rehearsal-only       | `api-base` → `compose.api.runtime.yml`                              | 제품 container resource budget와 observability network                                                           |
 | `api-stress`               | stress-only          | `api-rehearsal` → `apps/api/test/stress/docker/compose.stress.yml`  | stress-only throttle와 proxy knobs                                                                               |
 | `api-stress-standalone`    | stress-only          | `api-base` → `apps/api/test/stress/docker/compose.stress.yml`       | 관측 stack과 resource budget 없이 실행하는 production-like stress smoke                                          |

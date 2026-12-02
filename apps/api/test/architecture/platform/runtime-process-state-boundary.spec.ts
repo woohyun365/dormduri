@@ -50,7 +50,7 @@ describe('combined runtime documentation boundary', () => {
   it('grounds the combined role in the current executable and deployment composition', () => {
     const main = readApi('src/main.ts');
     const appModule = readApi('src/app.module.ts');
-    const compose = readFileSync(join(workspaceRoot, 'infra/deploy/compose.api.yml'), 'utf8');
+    const compose = readFileSync(join(workspaceRoot, 'infra/rehearsal/compose.api.yml'), 'utf8');
 
     expect(main.match(/NestFactory\.create\s*\(/g)).toHaveLength(1);
     expect(main).toMatch(/NestFactory\.create\(AppModule\b/);

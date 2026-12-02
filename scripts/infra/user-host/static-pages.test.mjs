@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
@@ -167,4 +168,82 @@ test('not-found.html has the tab title of the Web 404 screen', () => {
   const title = /^\s*title: '([^']+)',$/mu.exec(copy)?.[1];
   assert.ok(title, 'the Web 404 copy has a title');
   assert.match(read('not-found.html'), new RegExp(`<title>돔두리 \\| ${title}</title>`, 'u'));
+});
+
+// 색·손글씨 글자·곰 mark는 Web 원본의 사본이다(infra/deploy/README.md "정적 안내 화면"). 원본과 대응은
+// static-page-sources.json(ingress image 입력 밖)에 있고, 원본이 바뀌면 사본을 다시 만들 때까지 아래 test가 실패한다.
+const repoRoot = resolve(import.meta.dirname, '../../..');
+const sources = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, 'static-page-sources.json'), 'utf8'),
+);
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+// Landing 어두운 palette의 색 token: `[data-palette='dark']`가 덮은 값, 덮지 않은 token은 `@theme` 기본값.
+function darkPalette(css) {
+  const block = (selector) => {
+    const start = css.indexOf(`\n${selector} {\n`);
+    assert.ok(start >= 0, `${selector} block`);
+    const body = css.slice(start, css.indexOf('\n}\n', start));
+    return Object.fromEntries(
+      [...body.matchAll(/^\s*(--color-[\w-]+):\s*([^;]+);$/gmu)].map((match) => [
+        match[1],
+        match[2],
+      ]),
+    );
+  };
+  return { ...block('@theme'), ...block("[data-palette='dark']") };
+}
+
+test('the page colors are the Landing dark palette tokens recorded for them', () => {
+  const palette = darkPalette(readFileSync(resolve(repoRoot, sources.palette.source), 'utf8'));
+  const style = styleOf(read('not-found.html'))[0];
+  const colors = [...new Set(style.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/gu))].sort();
+  assert.deepEqual(
+    colors,
+    Object.keys(sources.palette.colors).sort(),
+    'every page color is recorded',
+  );
+  for (const [color, token] of Object.entries(sources.palette.colors)) {
+    const name = typeof token === 'string' ? token : token.token;
+    const value = palette[name];
+    assert.match(value ?? '', /^#[0-9a-f]{6}$/u, `${name} is an opaque palette color`);
+    const [red, green, blue] = [1, 3, 5].map((index) =>
+      Number.parseInt(value.slice(index, index + 2), 16),
+    );
+    const expected =
+      typeof token === 'string' ? value : `rgb(${red} ${green} ${blue} / ${token.alpha})`;
+    assert.equal(
+      color,
+      expected,
+      `${color} must be ${name}${typeof token === 'string' ? '' : ` at ${token.alpha}`}`,
+    );
+  }
+});
+
+test('the page lettering is the BrandLogo SVG paths', () => {
+  const lettering = [
+    ...readFileSync(resolve(repoRoot, sources.lettering.source), 'utf8').matchAll(
+      /<path d="([^"]+)"/gu,
+    ),
+  ].map((match) => match[1]);
+  assert.ok(lettering.length > 0, 'BrandLogo has SVG paths');
+  for (const name of Object.keys(pages)) {
+    const copy = [...read(name).matchAll(/<path\b[^>]*\bd="([^"]+)"/gu)].map((match) => match[1]);
+    assert.deepEqual(copy, lettering, name);
+  }
+});
+
+test('the page bear mark is the recorded copy of the Web logo mark', () => {
+  assert.equal(
+    sha256(readFileSync(resolve(repoRoot, sources.mark.source))),
+    sources.mark.sourceSha256,
+    'the Web logo mark changed: make the copy again (infra/deploy/README.md 정적 안내 화면) and record both digests',
+  );
+  for (const name of Object.keys(pages)) {
+    const marks = [...read(name).matchAll(/src="data:image\/png;base64,([^"]+)"/gu)].map(
+      (match) => match[1],
+    );
+    assert.equal(marks.length, 1, `${name} has one bear mark`);
+    assert.equal(sha256(Buffer.from(marks[0], 'base64')), sources.mark.copySha256, name);
+  }
 });
