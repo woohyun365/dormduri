@@ -82,8 +82,9 @@ jobs:
         if: ${{ inputs.run_storybook }}
         run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web --stage=storybook -- pnpm --dir apps/web ci:storybook:build
 
+      # The Playwright projects run headless without a `channel`, so only the Chromium headless shell is installed.
       - name: Install Playwright Chromium
-        run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web --stage=browser-install -- pnpm --dir apps/web exec playwright install --with-deps chromium
+        run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web --stage=browser-install -- pnpm --dir apps/web exec playwright install --with-deps --only-shell chromium
 
       - name: Check new Storybook stories
         if: ${{ inputs.run_storybook }}

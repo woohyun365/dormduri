@@ -2,7 +2,7 @@
 
 **상태**: Current
 
-**마지막 검증 환경**: GitHub-hosted `ubuntu-24.04`, pnpm/action-setup v6.0.10, pnpm 11.24.0, Node.js 24
+**마지막 검증 환경**: GitHub-hosted `ubuntu-slim`(classify job), pnpm/action-setup v6.1.1, pnpm 12.16.1, Node.js 26(2026-12-01 run `46675385415`). 첫 기록은 `ubuntu-24.04`, pnpm/action-setup v6.0.10, pnpm 11.24.0, Node.js 24
 
 **현재 owner**: `.github/workflows/ci.yml`의 `repo_policy`·`classify` job과 그 job이 부르는 `.github/actions/setup-workspace`
 
@@ -49,6 +49,7 @@ Repository-policy lane은 다음 두 경계를 함께 유지한다.
   step에는 상한을 따로 두지 않으므로 상한은 이 action을 부르는 step에 둔다.
 
 `Classify changed surfaces` job도 Nx project graph를 읽으려고 같은 action으로 root를 설치하므로 pnpm bootstrap이 들어 있다.
+이 job은 store를 복원하지 않고(`restore-store: 'false'`) root package를 registry에서 받는다.
 그래서 같은 경계(job `timeout-minutes: 15`, `Setup workspace` step `timeout-minutes: 10`)를 둔다. 이 job은 single-CPU
 runner(`ubuntu-slim`)라 GitHub가 정한 job 상한도 15분이다. 2026-11-30 PR #1070 run `46487703844` 첫 시도에서 job 상한이
 5분일 때 `Setup workspace`가 7분 51초 뒤 취소되고 뒤 step이 모두 skipped였으며, 같은 commit의 재실행은 그 step을 49~90초에
@@ -63,7 +64,11 @@ runner(`ubuntu-slim`)라 GitHub가 정한 job 상한도 15분이다. 2026-11-30 
 1. 실패 job에서 최초로 실패하거나 취소된 step을 확인한다.
 2. `Setup workspace` step이 10분 상한이나 job budget에서 끝나고 이후 step이 모두 skipped라면 이 문서의 경계로 분류한다.
    그 step log의 마지막 출력이 pnpm/action-setup의 pnpm bootstrap이면 bootstrap 지연이고, `pnpm install --frozen-lockfile`의
-   진행 출력이면 설치 단계의 registry 지연이다.
+   진행 출력이면 설치 단계의 지연이다. 설치 출력이 `Verifying lockfile against supply-chain policies` 뒤
+   `[WARN] Request took …ms` 줄이면 pnpm이 lockfile 항목마다 registry metadata를 읽는 supply-chain 검증의 지연이고, 이 검증은
+   store를 복원해도 돈다. 검증 뒤 `Progress: resolved` 줄이 `downloaded 0`인 채 느리게 늘면 registry가 아니라 runner의 연결
+   단계 지연이다(2026-12-01 run `46675385415` classify: store를 복원한 뒤 검증 3분 23초(요청 하나 93~118초), 406 package
+   연결 약 5분, postinstall 약 1분으로 10분 상한에 걸림).
 3. `Verify repository policy scripts` 또는 `Verify repository formatting`이 실제로 실행되어 실패했다면 timeout으로
    분류하지 말고 해당 assertion/format output을 해결한다.
 4. 같은 run의 다른 job에서 pnpm setup duration을 비교한다. 여러 job이 동시에 지연되면 provider/bootstrap trigger일

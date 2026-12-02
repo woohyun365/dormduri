@@ -135,8 +135,9 @@ jobs:
       - name: Backoffice API production build for the e2e
         run: node scripts/ci/lanes/run-timed-command.mjs --scope=BackofficeWeb --stage=api-build -- pnpm backoffice-api:build:prepared
 
+      # The Playwright projects run headless without a `channel`, so only the Chromium headless shell is installed.
       - name: Install Playwright Chromium
-        run: node scripts/ci/lanes/run-timed-command.mjs --scope=BackofficeWeb --stage=browser-install -- pnpm --dir apps/backoffice-web exec playwright install --with-deps chromium
+        run: node scripts/ci/lanes/run-timed-command.mjs --scope=BackofficeWeb --stage=browser-install -- pnpm --dir apps/backoffice-web exec playwright install --with-deps --only-shell chromium
 
       # Story check (apps/backoffice-web/src/ui/README.md ⑨): every story of the Storybook static build renders in
       # Chromium without errors or axe violations. No screenshot baseline.
