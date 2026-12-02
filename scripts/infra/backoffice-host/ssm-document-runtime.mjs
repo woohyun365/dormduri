@@ -30,6 +30,8 @@ const unchanged = (current, previous, running) => ({ current, previous, running,
 export const BACKOFFICE_DOCUMENT_CASES = Object.freeze([
   { name: 'action', ...fields(2, 'RESULT=rejected reason=action', { pulled: 'no' }) },
   { name: 'digest', ...fields(2, 'RESULT=rejected reason=digest', { pulled: 'no' }) },
+  // 관측 설정 image digest도 document parameter다(Alloy 설정·판은 document가 아니라 그 image가 싣는다).
+  { name: 'obs-digest', ...fields(2, 'RESULT=rejected reason=digest', { pulled: 'no' }) },
   { name: 'locked', ...fields(75, 'RESULT=locked action=deploy', { pulled: 'no' }) },
   // loopback publish 보호의 하한(Docker Engine 28.0.0)과 보호를 끄는 설정은 image를 받기 전에 멈춘다.
   {
@@ -92,7 +94,9 @@ export const BACKOFFICE_DOCUMENT_CASES = Object.freeze([
       current: '1',
       previous: 'none',
       running: '1',
-      obs: 'ok',
+      obs: 'c',
+      obsrec: 'c',
+      obsdirs: '1',
       perms: 'yes',
       releases: '1',
       secretreleases: '1',
@@ -168,6 +172,38 @@ export const BACKOFFICE_DOCUMENT_CASES = Object.freeze([
   {
     name: 'maintenance',
     ...fields(0, 'RESULT=succeeded action=maintenance', { current: '2', running: 'none' }),
+  },
+  // S5b 경계(저장소 구조 계획 Owner S5-Q8): S5b 전 기록(관측 설정 줄 없음)에서 첫 S5b 배포는 그 묶음을 previous로 두고 관측
+  // 설정 image로 Alloy를 다시 만든다. 그 묶음으로 되돌리면 앱 image만 바뀌고 Alloy는 지금 관측 설정(c) 그대로이며, 다른 관측
+  // 설정을 넘긴 되돌림은 거부한다.
+  {
+    name: 'legacy-first-s5b-deploy',
+    ...fields(0, 'RESULT=succeeded action=deploy', {
+      current: '6',
+      previous: '5',
+      running: '6',
+      obs: 'c',
+      obsrec: 'c',
+      releases: '2',
+    }),
+  },
+  {
+    name: 'legacy-rollback-other-config',
+    ...fields(2, 'RESULT=failed action=rollback reason=previous-mismatch', {
+      ...unchanged('6', '5', '6'),
+      pulled: 'no',
+    }),
+  },
+  {
+    name: 'legacy-rollback-keeps-observability',
+    ...fields(0, 'RESULT=succeeded action=rollback', {
+      current: '5',
+      previous: 'none',
+      running: '5',
+      obs: 'c',
+      obsrec: 'c',
+      obsdirs: '1',
+    }),
   },
   { name: 'leak', exit: 0, secret: 'no', code: 'no', result: 'none' },
 ]);

@@ -20,14 +20,19 @@ Web 단계 CD가 쓰는 계정 resource와 관측 도구 접속의 정책 원본
   다루고, deploy role은 environment `production-api`에서만 `dormduri-api-deploy` document를 부른다. 어느 OIDC role도 secret을
   읽지 않는다
 - `iam/backoffice-publish-role.*`·`iam/backoffice-deploy-role.*`: 백오피스 묶음(`backoffice-cd`)이 쓰는 같은 모양의 두 OIDC role.
-  세 백오피스 repository(`dormduri/backoffice-api`·`backoffice-web`·`backoffice-ingress`)만 다루고, deploy role은 environment
+  네 백오피스 repository(`dormduri/backoffice-api`·`backoffice-web`·`backoffice-ingress`·`backoffice-observability-config`)만
+  다루고, deploy role은 environment
   `production-backoffice`에서만 `dormduri-backoffice-deploy` document를 tag `dormduri-deploy-target=backoffice-app` node에 부른다.
   첫 owner 등록 code document(`dormduri-backoffice-bootstrap-owner`)는 어느 OIDC role도 부르지 못한다
 - `iam/backoffice-host-role.ecr-pull.json`·`iam/backoffice-host-role.secrets-read.json`: 백오피스 host role
-  (`dormduri-backoffice-host-ssm`, trust는 `host-role.trust.json`과 같음)이 세 백오피스 repository에서 image를 받고 Secrets Manager
+  (`dormduri-backoffice-host-ssm`, trust는 `host-role.trust.json`과 같음)이 네 백오피스 repository에서 image를 받고 Secrets Manager
   `/dormduri/production/backoffice` 하나만 읽는 권한. User host role과 서로의 repository·secret에 닿지 않는다
 - `iam/github-oidc-sub-template.json`: 저장소의 GitHub OIDC `sub` claim 설정. 여섯 OIDC role trust가 이 형식으로 대조한다
-- `ecr/lifecycle-policy.json`: 여덟 ECR repository에 같이 쓰는 image 보존 규칙
+- `ecr/lifecycle-policy.json`: 아홉 ECR repository에 같이 쓰는 image 보존 규칙
+- 백오피스 관측 설정 repository(`dormduri/backoffice-observability-config`, Alloy 설정과 Alloy image 판 조각을 담는 FROM scratch
+  image, 저장소 구조 Phase S5b): 그 image를 처음 싣는 승격 PR을 merge하기 전에 Owner가 다른 repository와 같게 만든다(tag
+  immutability, `ecr/lifecycle-policy.json`). 같은 시점에 백오피스 publish·deploy·host role에 위 정책 원본의 그 repository 줄을
+  더한다. 없으면 승격 뒤 첫 `backoffice-cd` build가 push에서 멈춘다(host는 바뀌지 않음)
 - `ssm/dormduri-obs-grafana.json`·`ssm/dormduri-obs-prometheus.json`·`ssm/dormduri-obs-alertmanager.json`·
   `iam/observability-forward.permissions.json`: 관측 도구 접속. Session document 셋은 user host loopback의 Grafana(3001)·
   Prometheus(9090)·Alertmanager(9093) port를 하나씩 고정해 포워딩하고 port·host 매개변수가 없다. 관측 permission set의

@@ -44,6 +44,7 @@ API_DEPLOY_INPUT_PATHS=(
   infra/deploy/user/api
   infra/deploy/user/ssm/lib.sh
   infra/observability/Dockerfile
+  infra/observability/compose.images.yml
   infra/observability/alloy/config.alloy
   infra/observability/alloy/pipeline.alloy
   infra/observability/loki/loki.yml

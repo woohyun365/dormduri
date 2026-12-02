@@ -39,20 +39,21 @@ eslint-config}/**`, `packages/legal/{contract,util}/**`, root manifest·lockfile
 
 Document 원본은 [`infra/deploy/backoffice/ssm/deploy.sh`](../../deploy/backoffice/ssm/deploy.sh)다. 순서와 멈춤:
 
-1. 입력 검사(action·digest 셋, exit 2)와 host lock(`/opt/dormduri/state/lock`, 다른 실행이 잡았으면 exit 75). 첫 owner 등록 code
+1. 입력 검사(action·digest 넷: 앱 image 셋과 백오피스 관측 설정 image, exit 2)와 host lock(`/opt/dormduri/state/lock`, 다른 실행이 잡았으면 exit 75). 첫 owner 등록 code
    document도 같은 lock을 쓴다.
 2. [Docker Engine 하한](#docker-engine-하한) 확인. 하한 밖이면 image를 받기 전에 exit 2로 멈춘다.
 3. 세 image를 digest로 받고 Secrets Manager `/dormduri/production/backoffice`를 꺼내 key 여섯을 UID 10001 소유 0400
    release(디렉터리 0500)로, Alloy가 읽는 셋(metrics token, 수신 주소·token)을 root 소유 0400 사본으로 설치한다. API container는
    그 가운데 네 파일만 파일 단위로 mount한다. 여기까지 실패하면 지금 묶음은 그대로 돈다.
-4. 새 release 디렉터리(compose·Alloy 설정·기록)로 세 service를 `up --wait`한 뒤 host 안 smoke를 본다: Host `localhost:4300`의
+4. 새 release 디렉터리(compose·기록)로 세 service를 `up --wait`한 뒤 host 안 smoke를 본다: Host `localhost:4300`의
    `/login` 200, 다른 Host(`127.0.0.1:4300`) 421, 다른 Origin의 BFF 상태 변경 403과 고정 origin header의 통과, API metrics가 token이
    있을 때만 열림, 묶음이 host에 publish한 것이 `127.0.0.1:4300` 하나뿐.
 5. 실패하면 직전 묶음으로 다시 띄우고(`reason=rolled-back-to-current`), 직전이 없으면 세 service를 내린 채 둔다
-   (`reason=entered-maintenance`, 운영자 접속 닫힘). 성공하면 기록(`current`·`previous`)을 바꾸고 Alloy를 다시 띄운다(fail-open,
-   실패는 RESULT 줄 `observability=failed`로만 남는다).
+   (`reason=entered-maintenance`, 운영자 접속 닫힘). 성공하면 기록(`current`·`previous`)을 바꾸고, 관측 설정 image를
+   `/opt/dormduri/observability/config/<digest>/`에 펼쳐 그 판 조각(`compose.images.yml`)으로 Alloy를 다시 띄운다(fail-open, 실패는
+   RESULT 줄 `observability=failed`로만 남는다). Alloy 설정과 Alloy image 판은 document가 아니라 관측 설정 image가 싣는다.
 
-실제 동작은 `scripts/infra/backoffice-host/ssm-document-runtime.mjs`가 일회용 container에서 가짜 docker·aws·curl로 28가지 경로를
+실제 동작은 `scripts/infra/backoffice-host/ssm-document-runtime.mjs`가 일회용 container에서 가짜 docker·aws·curl로 32가지 경로를
 돌려 판정하고(`pnpm infra:check` runtime gate), admin ingress의 Host·header 경계는 `scripts/infra/backoffice-host/ingress-smoke.mjs`가
 실제 nginx로 본다.
 
@@ -162,15 +163,17 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
 
 ## 재배포, rollback, 백오피스 내림
 
-Actions > Backoffice CD > Run workflow에서 branch `main`을 고르고 `action`과 digest 셋을 넣는다. 묶음은 `deploy-backoffice-*`
-Release 단계 기록의 `images`나 `previous_safe`에서 복사한다. Dispatch는 build·schema gate·attestation 생성을 하지 않고, 세 digest의
-attestation source commit이 같고 그 commit의 백오피스 배포 기록 묶음이 입력과 같을 때만 진행한다.
+Actions > Backoffice CD > Run workflow에서 branch `main`을 고르고 `action`과 digest 넷을 넣는다. 묶음은 `deploy-backoffice-*`
+Release 단계 기록의 `images`나 `previous_safe`에서 복사한다. Dispatch는 build·schema gate·attestation 생성을 하지 않고, 앱 image
+digest 셋의 attestation source commit이 같고 그 commit의 백오피스 배포 기록 묶음이 입력과 같을 때만 진행한다. 관측 설정 image 줄이
+없는 S5b 전 기록의 묶음은 앱 image만 되돌리고 관측 설정은 지금 serving 것을 유지하므로(저장소 구조 계획 Owner S5-Q8) 관측 설정
+digest에 가장 최근 deploy·rollback Release의 `images` 관측 설정 줄을 넣는다(다른 값이면 기록 대조와 host가 거부한다).
 
-| `action`      | 넣는 묶음                                                                 | 결과                                                                                                                         |
-| ------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `rollback`    | 가장 최근 `deploy-backoffice-*` deploy·rollback Release의 `previous_safe` | 그 묶음으로 되돌린다. secret은 지금 값을 다시 꺼내 새 release로 설치하고 compose·Alloy 설정은 그 묶음의 release 것을 쓴다    |
-| `deploy`      | 기록이 있는 아무 묶음                                                     | 그 묶음을 다시 올린다. 지금 묶음과 다르면 지금 묶음이 새 `previous_safe`가 된다                                              |
-| `maintenance` | 기록이 있는 묶음(보통 지금 묶음)                                          | 세 service를 내린다(운영자 접속 닫힘). Alloy는 남아 `BackofficeNotReady`가 온다. 끝내려면 지금 묶음을 `deploy`로 다시 올린다 |
+| `action`      | 넣는 묶음                                                                 | 결과                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rollback`    | 가장 최근 `deploy-backoffice-*` deploy·rollback Release의 `previous_safe` | 그 묶음으로 되돌린다. secret은 지금 값을 다시 꺼내 새 release로 설치하고 compose는 그 묶음의 release 것, Alloy는 그 묶음의 관측 설정(S5b 전 묶음은 지금 것)을 쓴다 |
+| `deploy`      | 기록이 있는 아무 묶음                                                     | 그 묶음을 다시 올린다. 지금 묶음과 다르면 지금 묶음이 새 `previous_safe`가 된다                                                                                    |
+| `maintenance` | 기록이 있는 묶음(보통 지금 묶음)                                          | 세 service를 내린다(운영자 접속 닫힘). Alloy는 남아 `BackofficeNotReady`가 온다. 끝내려면 지금 묶음을 `deploy`로 다시 올린다                                       |
 
 DB migration은 되돌리지 않는다. 옛 백오피스 image가 새 schema와 맞지 않으면 rollback 대신 고친 코드로 다시 배포한다.
 

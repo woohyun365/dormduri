@@ -4,7 +4,7 @@
 // Release를 만들고, 본문과 run 요약에 같은 단계 기록을 남긴다. 배포한 source commit은 본문 release_commit_sha다. 형식은
 // infra/runbooks/release/production-release-evidence.md "단계 배포 기록"의 YAML template이다.
 // stage는 web(web-cd: web·ingress), api(api-cd: api·api-migrate·observability-config), backoffice(backoffice-cd:
-// backoffice-api·backoffice-web·backoffice-ingress)다. CLI는 `--stage=<stage>`로 고르고 기본은 web이다.
+// backoffice-api·backoffice-web·backoffice-ingress·backoffice-observability-config)다. CLI는 `--stage=<stage>`로 고르고 기본은 web이다.
 // deploy job은 이 기록으로 host의 지금 쌍과 직전 안전 쌍을 알고(외부 smoke 실패 때 되돌릴 쌍), dispatch 입력 쌍이 그
 // source commit의 기록과 같은지 대조한다(D-WB3). 두 stage의 Release는 tag 이름으로 갈려 서로의 계산에 들지 않는다. 기록에는
 // registry host·ARN·node ID 자리가 없고 image는 `dormduri/<name>@sha256:…`로만 적는다(D-WB7).
@@ -85,10 +85,18 @@ export const STAGES = Object.freeze({
     maintenanceCheck: '해당 없음(API를 내림)',
   }),
   // 백오피스 host 묶음(backoffice-foundation D-BF16). migration은 api-cd가 먼저 적용하고(schema gate) 이 묶음은 실행하지
-  // 않는다. 외부 smoke 대신 host 안 smoke가 SSM command 결과에 든다.
+  // 않는다. 외부 smoke 대신 host 안 smoke가 SSM command 결과에 든다. 관측 설정 image(Alloy 설정과 Alloy image 판)는 저장소 구조
+  // Phase S5b부터 묶음에 든다. 그 전 기록(앱 image 셋)도 묶음으로 읽고, 그 묶음으로 되돌리거나 다시 배포할 때 관측 설정은 지금
+  // serving 묶음의 것이다(host deploy.sh와 같은 규칙, 저장소 구조 계획 Owner S5-Q8).
   backoffice: Object.freeze({
     title: '백오피스 단계 배포 기록',
-    images: Object.freeze(['backoffice-api', 'backoffice-web', 'backoffice-ingress']),
+    images: Object.freeze([
+      'backoffice-api',
+      'backoffice-web',
+      'backoffice-ingress',
+      'backoffice-observability-config',
+    ]),
+    legacyImages: Object.freeze(['backoffice-observability-config']),
     gitTag: /^deploy-backoffice-[0-9]{8}-[0-9]+$/u,
     workflow: '.github/workflows/backoffice-cd.yml',
     // 고정 문장 하나와 글자 그대로 같을 때만 받는다(정규식으로 바꾸지 않아 escape할 글자가 없다).
@@ -138,16 +146,31 @@ export function gitDeployTag(date, runNumber, stage = 'web') {
   return `deploy-${stage}-${utcDay(date)}-${runNumber}`;
 }
 
-// 배포 묶음(Web 둘, API 셋, 백오피스 셋): 그 stage의 image 이름만 key로 갖고 값이 모두 digest다.
-const isPair = (pair, images) =>
+// 배포 묶음(Web 둘, API 셋, 백오피스 넷): 그 stage의 image 이름만 key로 갖고 값이 모두 digest다. legacy는 그 image가 없던 옛 기록을
+// 위해 빠져도 되는 image 이름이다(백오피스 관측 설정). 새 기록은 늘 모든 image를 담는다.
+const isPair = (pair, images, legacy = []) =>
   Boolean(pair) &&
-  Object.keys(pair).length === images.length &&
-  images.every((name) => DIGEST.test(pair[name] ?? ''));
-const samePair = (left, right, images) =>
-  isPair(left, images) &&
-  isPair(right, images) &&
+  Object.keys(pair).every((name) => images.includes(name)) &&
+  images.every((name) =>
+    legacy.includes(name) && pair[name] === undefined ? true : DIGEST.test(pair[name] ?? ''),
+  );
+const samePair = (left, right, images, legacy = []) =>
+  isPair(left, images, legacy) &&
+  isPair(right, images, legacy) &&
   images.every((name) => left[name] === right[name]);
-const imageLines = (pair, images) => images.map((name) => `  - dormduri/${name}@${pair[name]}`);
+const imageLines = (pair, images) =>
+  images.filter((name) => pair[name]).map((name) => `  - dormduri/${name}@${pair[name]}`);
+const legacyOf = (stage) => stage.legacyImages ?? [];
+// 옛 기록 묶음에 없는 image는 지금 serving 묶음의 것으로 채운다(앱 image만 되돌리고 관측 설정은 지금 것을 유지, Owner S5-Q8).
+// serving 묶음에도 없으면 채우지 않아 완전한 입력 묶음과 같을 수 없다.
+function withServingLegacy(target, current, legacy) {
+  if (!target) return target;
+  const filled = { ...target };
+  for (const name of legacy) {
+    if (filled[name] === undefined && current?.[name] !== undefined) filled[name] = current[name];
+  }
+  return filled;
+}
 
 function ensure(condition, message) {
   if (!condition) throw new Error(message);
@@ -199,7 +222,10 @@ export function renderStageRecord(input) {
     (stage.smoke ?? SMOKE).test(smoke ?? ''),
     stage.smoke ? `smoke is not "${BACKOFFICE_SMOKE}"` : 'smoke is not an external smoke summary',
   );
-  ensure(previousSafe === null || isPair(previousSafe, images), 'previous safe pair is malformed');
+  ensure(
+    previousSafe === null || isPair(previousSafe, images, legacyOf(stage)),
+    'previous safe pair is malformed',
+  );
   ensure(OPERATOR.test(operator ?? ''), 'operator is not a GitHub account name');
   ensure(TIMESTAMP.test(collectedAt ?? ''), 'collected_at is not a UTC timestamp');
 
@@ -251,7 +277,8 @@ export function renderStageRecord(input) {
 
 // 단계 기록에서 동작·source commit·image 쌍·직전 안전 쌍을 읽는다. 그 stage의 형식이 아니면 null이다.
 export function parseStageRecord(body, stageName = 'web') {
-  const { images } = stageOf(stageName);
+  const stage = stageOf(stageName);
+  const { images } = stage;
   const yaml = /```yaml\n([\s\S]*?)```/u.exec(body ?? '')?.[1];
   if (!yaml) return null;
   const value = (key) => new RegExp(`^${key}: (.*)$`, 'mu').exec(yaml)?.[1]?.trim();
@@ -261,7 +288,7 @@ export function parseStageRecord(body, stageName = 'web') {
     for (const match of block.matchAll(/^ {2}- dormduri\/([a-z-]+)@(sha256:[a-f0-9]{64})$/gmu)) {
       pair[match[1]] = match[2];
     }
-    return isPair(pair, images) ? pair : null;
+    return isPair(pair, images, legacyOf(stage)) ? pair : null;
   };
   const action = value('action');
   const sourceCommit = value('release_commit_sha');
@@ -303,17 +330,20 @@ export function servingState(releases, stageName = 'web') {
 // deploy는 다른 쌍을 올리면 current를 previous로 두고, 같은 쌍이면 previous를 그대로 둔다. rollback은 previous와 같은 쌍만
 // 받고 성공하면 previous를 비운다.
 export function planRun({ action, pair }, releases, stageName = 'web') {
-  const { images } = stageOf(stageName);
+  const stage = stageOf(stageName);
+  const { images } = stage;
+  const legacy = legacyOf(stage);
   ensure(ACTIONS.includes(action), `unknown action: ${action}`);
   ensure(isPair(pair, images), `the image pair is not ${images.join(' and ')} sha256 digests`);
   const { current, previousSafe } = servingState(releases, stageName);
   if (action === 'deploy') {
-    const previous = current && !samePair(current, pair, images) ? current : previousSafe;
+    const previous = current && !samePair(current, pair, images, legacy) ? current : previousSafe;
     return { previousSafe: previous, rollbackTarget: previous };
   }
   if (action === 'rollback') {
+    // 옛 기록의 previous_safe는 관측 설정 칸이 없다. host는 그 칸을 current의 관측 설정으로 받는다.
     ensure(
-      samePair(previousSafe, pair, images),
+      samePair(withServingLegacy(previousSafe, current, legacy), pair, images, legacy),
       'a rollback must name the previous_safe pair of the latest deploy record',
     );
     return { previousSafe: null, rollbackTarget: null };
@@ -324,14 +354,18 @@ export function planRun({ action, pair }, releases, stageName = 'web') {
 // dispatch 입력 쌍이 그 source commit에 있는 배포 기록과 같은지 본다. tagCommit은 tag가 가리키는 commit이다. tag는 실행
 // commit에 붙으므로 통과하는 기록은 그 쌍을 만든 push 실행의 것이다(dispatch 기록은 실행 commit이 source와 같을 때만).
 // 쌍은 `pair`로 주거나 image 이름 key(web: `web`·`ingress`)로 준다.
+// 옛 기록(관측 설정 칸 없음)은 관측 설정이 지금 serving 묶음의 것일 때만 같다고 본다(Owner S5-Q8).
 export function matchesRecord(releases, input, stageName = 'web') {
-  const { images } = stageOf(stageName);
+  const stage = stageOf(stageName);
+  const { images } = stage;
+  const legacy = legacyOf(stage);
   const pair = input.pair ?? Object.fromEntries(images.map((name) => [name, input[name]]));
+  const { current } = servingState(releases, stageName);
   return records(releases, stageName).some(
     (release) =>
       release.tagCommit === input.sourceCommit &&
       release.record.sourceCommit === input.sourceCommit &&
-      samePair(release.record.pair, pair, images),
+      samePair(withServingLegacy(release.record.pair, current, legacy), pair, images, legacy),
   );
 }
 
@@ -398,9 +432,12 @@ if (isDirectExecution()) {
   const stage = option('stage') ?? 'web';
   try {
     const { images } = stageOf(stage);
-    // image마다 `--<image>=`(digest), `--<image>-sbom=`, `--previous-<image>=`.
+    // image마다 `--<image>=`(digest), `--<image>-sbom=`, `--previous-<image>=`. 빈 값은 칸이 없는 것으로 읽는다(옛 기록의
+    // previous_safe는 관측 설정 칸이 비어 있다).
     const pairFrom = (format) =>
-      Object.fromEntries(images.map((name) => [name, option(format(name))]));
+      Object.fromEntries(
+        images.map((name) => [name, option(format(name))]).filter(([, value]) => value),
+      );
     const inputPair = () => pairFrom((name) => name);
     if (command === 'plan') {
       // GITHUB_OUTPUT 형식. 쌍이 없으면 빈 값이다.

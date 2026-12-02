@@ -97,14 +97,14 @@ test('every assumed role ID is masked by the same script as api-cd before the ac
   assert.doesNotMatch(workflow, /\$\{\{\s*vars\./u);
 });
 
-test('the build job builds the three images with the api-cd tool pins and scans them before push', () => {
+test('the build job builds the four images with the api-cd tool pins and scans them before push', () => {
   for (const name of ['BUILDKIT_IMAGE', 'SBOM_SCANNER_IMAGE']) {
     const pin = new RegExp(`^ {2}${name}: (\\S+)$`, 'mu');
     assert.equal(pin.exec(workflow)[1], pin.exec(apiWorkflow)[1], name);
   }
   const postgres = /^ {8}image: (postgres:\S+)$/mu;
   assert.equal(postgres.exec(JOBS.build)[1], postgres.exec(API_JOBS.build)[1]);
-  const build = runScript(step('build', 'Build the three images as OCI layouts with an SBOM').body);
+  const build = runScript(step('build', 'Build the four images as OCI layouts with an SBOM').body);
   for (const [name, file, context] of [
     ['backoffice-api', 'infra/deploy/backoffice-api/Dockerfile --target runtime', '.'],
     ['backoffice-web', 'infra/deploy/backoffice-web/Dockerfile --target runtime', '.'],
@@ -112,6 +112,11 @@ test('the build job builds the three images with the api-cd tool pins and scans 
       'backoffice-ingress',
       'infra/deploy/backoffice/ingress/Dockerfile',
       'infra/deploy/backoffice/ingress',
+    ],
+    [
+      'backoffice-observability-config',
+      'infra/deploy/backoffice/alloy/Dockerfile',
+      'infra/deploy/backoffice/alloy',
     ],
   ]) {
     assert.ok(
@@ -124,7 +129,7 @@ test('the build job builds the three images with the api-cd tool pins and scans 
   assert.equal(
     (build.match(/--attest "type=sbom,generator=\$SBOM_SCANNER_IMAGE" --provenance=false/gu) ?? [])
       .length,
-    3,
+    4,
   );
   const list = steps(JOBS.build);
   const scan = stepIndex(list, /image-secret-scan\.mjs/u);
@@ -166,7 +171,7 @@ test('the schema gate runs on push before the approval and the deploy job needs 
 test('attestations are made only on push, after approval, with literal subject names and the build digests', () => {
   const list = steps(JOBS.deploy);
   const attests = list.filter(({ body }) => /actions\/attest@/u.test(body));
-  assert.equal(attests.length, 3);
+  assert.equal(attests.length, 4);
   IMAGES.forEach((name, index) => {
     const { body } = attests[index];
     assert.match(body, /if: \$\{\{ github\.event_name == 'push' \}\}/u);
@@ -192,7 +197,7 @@ test('freshness, provenance, SBOM, deploy records and the document hash are chec
     /check-sbom/u,
     /release-record\.mjs plan --stage=backoffice/u,
     /describe-document --name "\$DEPLOY_DOCUMENT"/u,
-    /ssm-send\.sh "\$ACTION" "\$API" "\$WEB" "\$INGRESS" "\$HASH"/u,
+    /ssm-send\.sh "\$ACTION" "\$API" "\$WEB" "\$INGRESS" "\$OBS" "\$HASH"/u,
   ].map((pattern) => stepIndex(list, pattern));
   assert.ok(
     order.every((index) => index >= 0),
@@ -202,14 +207,17 @@ test('freshness, provenance, SBOM, deploy records and the document hash are chec
     [...order].sort((a, b) => a - b),
     order,
   );
-  const verify = runScript(step('deploy', 'Verify the provenance of the three images').body);
+  const verify = runScript(step('deploy', 'Verify the provenance of the four images').body);
   assert.match(
     verify,
     /--signer-workflow "\$GITHUB_REPOSITORY\/\.github\/workflows\/backoffice-cd\.yml"/u,
   );
   assert.match(verify, /--source-ref refs\/heads\/main/u);
   assert.match(verify, /--deny-self-hosted-runners/u);
-  assert.match(verify, /for name in backoffice-api backoffice-web backoffice-ingress; do/u);
+  assert.match(
+    verify,
+    /for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do/u,
+  );
   assert.match(workflow, new RegExp(`^ {2}DEPLOY_DOCUMENT: ${DEPLOY_DOCUMENT_NAME}$`, 'mu'));
   assert.ok(
     step('deploy', 'Check the deploy document hash').body.includes(
@@ -278,14 +286,14 @@ test('tag and record follow api-cd: after a successful deploy, skip what a re-ru
     /gh release create "\$GIT_TAG" --repo "\$GITHUB_REPOSITORY" --target "\$GITHUB_SHA" \\$/mu,
   );
   assert.match(
-    runScript(step('tag', 'Add the deploy tag to the three digests').body),
-    /for name in backoffice-api backoffice-web backoffice-ingress; do/u,
+    runScript(step('tag', 'Add the deploy tag to the four digests').body),
+    /for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do/u,
   );
 });
 
-// 배포 입력: 세 image의 Dockerfile·COPY 원본(ingress는 build context 전체)·.dockerignore, deploy document의 원본·생성본(compose·
-// Alloy 설정·lib·secret 묶음 script·contract), bootstrap document의 원본·생성본, 이 workflow. filter는 그 밖의 tracked 파일을
-// 걸지 않는다(document 생성기·test는 걸지 않음).
+// 배포 입력: 네 image의 Dockerfile·COPY 원본(ingress·관측 설정은 build context 전체)·.dockerignore, deploy document의 원본·
+// 생성본(compose·lib·secret 묶음 script·contract), bootstrap document의 원본·생성본, 이 workflow. filter는 그 밖의 tracked
+// 파일을 걸지 않는다(document 생성기·test는 걸지 않음).
 const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
   cwd: repoRoot,
   encoding: 'utf8',
@@ -303,6 +311,7 @@ const INPUTS = new Set([
     ...copySources(repoRoot, 'infra/deploy/backoffice-api/Dockerfile', ''),
     ...copySources(repoRoot, 'infra/deploy/backoffice-web/Dockerfile', ''),
     'infra/deploy/backoffice/ingress',
+    'infra/deploy/backoffice/alloy',
   ]),
   'infra/deploy/backoffice-api/Dockerfile',
   'infra/deploy/backoffice-web/Dockerfile',

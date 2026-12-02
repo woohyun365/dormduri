@@ -332,7 +332,10 @@ export function observabilityProblems(config, pins = {}) {
     if (String(service.user ?? '') !== expected.user)
       problems.push(`${name}: user is not ${expected.user}`);
     if (!service.deploy?.resources?.limits?.cpus) problems.push(`${name}: no CPU limit`);
-    if (service.profiles?.length) problems.push(`${name}: is behind a profile`);
+    // 관측 service는 `observability` profile에만 있고 image는 관측 설정 image의 판 조각이 준다. 관측 단계 밖 compose 호출(판
+    // 조각 없음)은 그 service를 profile 밖에 둔다(저장소 구조 Phase S5b).
+    if (JSON.stringify(service.profiles ?? []) !== '["observability"]')
+      problems.push(`${name}: is not an observability-profile service`);
     const ports = (service.ports ?? []).map(portText).sort();
     if (JSON.stringify(ports) !== JSON.stringify([...expected.ports].sort()))
       problems.push(`${name}: published ports ${ports.join(', ')} differ from ${expected.ports}`);

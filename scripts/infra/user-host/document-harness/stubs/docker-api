@@ -1,9 +1,11 @@
 #!/bin/bash
 # API document harness의 가짜 docker. migrate one-off는 secret 파일 넷이 0400·10001일 때만 돌고(BAD_STEP 단계는 실패),
 # api up은 secret release 디렉터리가 0500·10001일 때만 뜬다(BAD_UP digest는 실패). exec web은 host 안 smoke다(BAD_SMOKE).
-# 관측: create·cp는 설정 image를 흉내 내 fixture 설정을 펼치고(BAD_CONFIG=partial은 파일 하나를 빼고 symlink는 symlink를 더함),
-# 관측 up은 설정 경로와 관측 secret 파일 셋이 그 container UID 소유 0400일 때만 container를 다시 만든다. 실제 compose처럼
-# 다시 만든 뒤 healthy 대기에서 실패할 수 있다(BAD_OBS_UP: 새 설정으로 다시 만든 뒤 실패).
+# 관측: create·cp는 설정 image를 흉내 내 fixture 설정과 관측 image 판 조각(compose.images.yml)을 펼친다(BAD_CONFIG=partial은 파일
+# 하나를 빼고 symlink는 symlink를 더함, LEGACY_CONFIG=<label>은 그 digest를 판 조각 없는 S5b 전 설정 image로 흉내 냄). 관측
+# pull·up은 그 설정 경로의 판 조각과 observability profile을 넘길 때만 받고, up은 설정 경로와 관측 secret 파일 셋이 그 container
+# UID 소유 0400일 때만 container를 다시 만든다. 실제 compose처럼 다시 만든 뒤 healthy 대기에서 실패할 수 있다(BAD_OBS_UP: 새
+# 설정으로 다시 만든 뒤 실패).
 . /work/common.sh
 echo "docker $*" >>/tmp/docker.log
 [ "$1" = login ] && cat >/dev/null
@@ -19,6 +21,9 @@ case "$1" in
     ;;
   cp)
     dest=${3%/}
+    label=${2#cid-}
+    label=${label%%:*}
+    if [ "${LEGACY_CONFIG:-}" != "${label}" ]; then printf 'services: {}\n' >"${dest}/compose.images.yml"; fi
     for file in alloy/config.alloy alloy/pipeline.alloy loki/loki.yml loki/rules/web-bff-alerts.yml \
       prometheus/prometheus.production.yml prometheus/rules/api-alerts.yml alertmanager/alertmanager.production.yml \
       alertmanager/templates/slack.tmpl grafana/provisioning/datasources/datasources.yml gateway/nginx.conf; do
@@ -35,6 +40,13 @@ esac
 compose_args "$@"
 require_fragments
 echo "${sub}:${services}" >>/tmp/services.log
+# 관측 service는 판 조각과 observability profile 없이 다루지 않는다(판 조각 없는 compose 호출에서는 profile 밖이다).
+case " ${services} " in
+  *" prometheus "*)
+    case " ${files} " in *" ${OBSERVABILITY_CONFIG_DIR:-/nonexistent}/compose.images.yml "*) ;; *) exit 7 ;; esac
+    case " ${profiles} " in *" observability "*) ;; *) exit 7 ;; esac
+    ;;
+esac
 case "${sub}" in
   run)
     step=${!#}

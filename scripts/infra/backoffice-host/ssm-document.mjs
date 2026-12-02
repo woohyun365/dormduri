@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // 백오피스 host SSM Command document 둘(schema 2.2, backoffice-foundation D-BF13·D-BF16)을 만든다.
-// - `dormduri-backoffice-deploy`: infra/deploy/backoffice/ssm/deploy.sh + lib.sh + infra/deploy/backoffice/compose.yml +
-//   infra/deploy/backoffice/alloy/config.alloy + secret 묶음 script(infra/deploy/user/api/ssm/secret_bundle.py의 install·verify) +
-//   infra/deploy/backoffice-api/secret-mount.contract.json
+// - `dormduri-backoffice-deploy`: infra/deploy/backoffice/ssm/deploy.sh + lib.sh + infra/deploy/backoffice/compose.yml + secret 묶음
+//   script(infra/deploy/user/api/ssm/secret_bundle.py의 install·verify) + infra/deploy/backoffice-api/secret-mount.contract.json.
+//   Alloy 설정과 Alloy image 판은 담지 않는다(백오피스 관측 설정 image infra/deploy/backoffice/alloy/Dockerfile이 싣고 digest
+//   parameter로 받는다). 그래서 Renovate 관측 image PR이 이 생성본을 바꾸지 않는다.
 // - `dormduri-backoffice-bootstrap-owner`: infra/deploy/backoffice/ssm/bootstrap-owner.sh + lib.sh
 // 결과 JSON은 tracked 파일이고 그 바이트의 sha256이 AWS document Hash와 같다. backoffice-cd는 배포 전에 deploy document의 Hash를
 // 대조한다. document 생성·갱신은 Owner가 한다. 64 KB 한도와 주석 줄 빼기·marker 규칙은 user host 생성기
@@ -35,6 +36,9 @@ export const BOOTSTRAP_SCRIPT_PATH = 'infra/deploy/backoffice/ssm/bootstrap-owne
 export const LIB_PATH = 'infra/deploy/backoffice/ssm/lib.sh';
 export const COMPOSE_PATH = 'infra/deploy/backoffice/compose.yml';
 export const ALLOY_CONFIG_PATH = 'infra/deploy/backoffice/alloy/config.alloy';
+// 백오피스 관측 설정 image의 원본(build context infra/deploy/backoffice/alloy, backoffice-cd가 build한다).
+export const OBSERVABILITY_CONFIG_DOCKERFILE_PATH = 'infra/deploy/backoffice/alloy/Dockerfile';
+export const OBSERVABILITY_IMAGE_PINS_PATH = 'infra/deploy/backoffice/alloy/compose.images.yml';
 export const SECRET_BUNDLE_PATH = 'infra/deploy/user/api/ssm/secret_bundle.py';
 export const SECRET_CONTRACT_PATH = 'infra/deploy/backoffice-api/secret-mount.contract.json';
 // bootstrap 입력. SSM allowedPattern(Java 정규식)이 먼저 거르고 script와 앱(zod)이 다시 본다. 이름은 제어 문자 없이 60자까지다.
@@ -69,10 +73,9 @@ const digestParameter = (description) => ({
   allowedPattern: DIGEST_PATTERN,
 });
 
-export function buildDeployDocument({ script, lib, compose, alloy, secretBundle, contract }) {
+export function buildDeployDocument({ script, lib, compose, secretBundle, contract }) {
   let body = embed(stripCommentLines(script), '#__BACKOFFICE_HOST_LIB__', stripCommentLines(lib));
   body = embed(body, '#__COMPOSE_YML__', stripCommentLines(compose), 'COMPOSE');
-  body = embed(body, '#__ALLOY_CONFIG__', alloy, 'ALLOY');
   body = embed(body, '#__SECRET_BUNDLE_PY__', stripCommentLines(secretBundle), 'PY');
   body = embed(body, '#__SECRET_CONTRACT_JSON__', contract, 'JSON');
   return documentJson({
@@ -90,8 +93,11 @@ export function buildDeployDocument({ script, lib, compose, alloy, secretBundle,
       backofficeIngressDigest: digestParameter(
         'dormduri/backoffice-ingress image digest (sha256:...)',
       ),
+      backofficeObservabilityConfigDigest: digestParameter(
+        'dormduri/backoffice-observability-config image digest (sha256:...)',
+      ),
     },
-    body: finish(body, { script, lib, compose, alloy, secretBundle, contract }),
+    body: finish(body, { script, lib, compose, secretBundle, contract }),
   });
 }
 
@@ -134,7 +140,6 @@ export function readDeploySources(repoRoot = defaultRepoRoot) {
     script: read(repoRoot, DEPLOY_SCRIPT_PATH),
     lib: read(repoRoot, LIB_PATH),
     compose: read(repoRoot, COMPOSE_PATH),
-    alloy: read(repoRoot, ALLOY_CONFIG_PATH),
     secretBundle: read(repoRoot, SECRET_BUNDLE_PATH),
     contract: read(repoRoot, SECRET_CONTRACT_PATH),
   };

@@ -89,7 +89,11 @@
     "user-host-bundle": {
       "classification": "production-candidate",
       "project": "dormduri-web",
-      "files": ["infra/deploy/user/compose.yml", "infra/deploy/user/api/compose.yml"]
+      "files": [
+        "infra/deploy/user/compose.yml",
+        "infra/deploy/user/api/compose.yml",
+        "infra/observability/compose.images.yml"
+      ]
     },
     "user-host-rehearsal": {
       "classification": "rehearsal-only",

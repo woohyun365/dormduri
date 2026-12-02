@@ -1,7 +1,8 @@
 name: Backoffice CD
 
 # 백오피스 단계 배포(infra/runbooks/release/backoffice-stage-deploy.md, backoffice-foundation D-BF16). main에서 백오피스 배포 입력이
-# 바뀌면 backoffice-api·backoffice-web·admin ingress image 셋을 build·검사·push하고, schema gate(api-cd가 이 commit의
+# 바뀌면 backoffice-api·backoffice-web·admin ingress image와 백오피스 관측 설정 image(Alloy 설정과 Alloy image 판 조각)를
+# build·검사·push하고, schema gate(api-cd가 이 commit의
 # `packages/database/prisma`를 운영 DB에 적용했는지) 뒤 production-backoffice 승인을 받아 provenance를 만들고 검증한 다음 SSM
 # document로 백오피스 host에 배포한다(host가 Docker 하한·secret 꺼내기·rollout·host 안 smoke를 하고, 실패면 직전 묶음으로 되돌린다.
 # 이 workflow는 secret과 운영 DB에 닿지 않고, 백오피스 API는 migration을 실행하지 않는다). 공개 주소가 없어 외부 smoke가 없다.
@@ -10,7 +11,7 @@ name: Backoffice CD
 on:
   push:
     branches: [main]
-    # 세 image가 복사하는 입력(두 Dockerfile COPY, ingress build context), 백오피스 host 묶음(compose·Alloy 설정·document
+    # 네 image가 복사하는 입력(두 Dockerfile COPY, ingress·관측 설정 build context), 백오피스 host 묶음(compose·document
     # 원본·생성본)과 deploy document가 담는 secret 묶음 script, 이 workflow. scripts/infra/backoffice-host/
     # backoffice-cd-contract.test.mjs가 Dockerfile COPY·.dockerignore·document 원본과 맞는지 고정한다.
     paths:
@@ -51,6 +52,10 @@ on:
         description: dormduri/backoffice-ingress image digest (sha256:...)
         required: true
         type: string
+      backoffice_observability_config_digest:
+        description: dormduri/backoffice-observability-config image digest (sha256:...)
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -85,6 +90,7 @@ jobs:
       backoffice_api_digest: ${{ steps.push.outputs.backoffice_api_digest }}
       backoffice_web_digest: ${{ steps.push.outputs.backoffice_web_digest }}
       backoffice_ingress_digest: ${{ steps.push.outputs.backoffice_ingress_digest }}
+      backoffice_observability_config_digest: ${{ steps.push.outputs.backoffice_observability_config_digest }}
     # TypedSQL 생성(`prisma generate --sql`)이 migration을 적용한 PostgreSQL에 결과 type을 묻는다. 이 job 안에서만 쓰고 버리는
     # DB이며 production과 닿지 않는다(값은 CI와 같은 공개 개발 값).
     services:
@@ -138,9 +144,10 @@ jobs:
           test -f packages/database/src/generated/prisma/client.ts
           test -f packages/database/src/generated/prisma/sql.ts
 
-      # 같은 commit·builder에서 세 image를 build한다. SBOM은 image index의 attestation manifest로만 남긴다(ECR 비공개, workflow
-      # artifact 없음). provenance는 승인 뒤 deploy job이 GitHub artifact attestation으로 만든다.
-      - name: Build the three images as OCI layouts with an SBOM
+      # 같은 commit·builder에서 앱 image 셋과 관측 설정 image(FROM scratch, build context infra/deploy/backoffice/alloy)를 build한다.
+      # SBOM은 image index의 attestation manifest로만 남긴다(ECR 비공개, workflow artifact 없음). provenance는 승인 뒤 deploy job이
+      # GitHub artifact attestation으로 만든다.
+      - name: Build the four images as OCI layouts with an SBOM
         run: |
           docker buildx create --name backoffice-cd --driver docker-container --driver-opt "image=$BUILDKIT_IMAGE" --use
           docker buildx build --builder backoffice-cd --platform linux/amd64 \
@@ -155,11 +162,15 @@ jobs:
             --attest "type=sbom,generator=$SBOM_SCANNER_IMAGE" --provenance=false \
             --file infra/deploy/backoffice/ingress/Dockerfile \
             --output "type=oci,dest=$RUNNER_TEMP/backoffice-ingress.oci,tar=false" infra/deploy/backoffice/ingress
+          docker buildx build --builder backoffice-cd --platform linux/amd64 \
+            --attest "type=sbom,generator=$SBOM_SCANNER_IMAGE" --provenance=false \
+            --file infra/deploy/backoffice/alloy/Dockerfile \
+            --output "type=oci,dest=$RUNNER_TEMP/backoffice-observability-config.oci,tar=false" infra/deploy/backoffice/alloy
 
       - name: Scan the image filesystems before push
         run: |
           node scripts/infra/user-host/image-secret-scan.mjs "$RUNNER_TEMP/backoffice-api.oci" "$RUNNER_TEMP/backoffice-web.oci" \
-            "$RUNNER_TEMP/backoffice-ingress.oci"
+            "$RUNNER_TEMP/backoffice-ingress.oci" "$RUNNER_TEMP/backoffice-observability-config.oci"
 
       # configure-aws-credentials는 assume한 role의 unique ID(AROA…)를 끌 수 없게 찍는다. 그 ID의 AROA 뒤 9자는 첫 bit,
       # account ID와 다음 임의 4bit로 정해진다. action이 찍기 전에 ARN secret의 account ID로 후보 32개를 만들어 가린다.
@@ -205,7 +216,7 @@ jobs:
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
-          for name in backoffice-api backoffice-web backoffice-ingress; do
+          for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do
             skopeo copy --quiet --all --preserve-digests \
               "oci:$RUNNER_TEMP/$name.oci" "docker://$REGISTRY/dormduri/$name:sha-$GITHUB_SHA"
             digest=$(jq -r '.manifests[0].digest' "$RUNNER_TEMP/$name.oci/index.json")
@@ -258,13 +269,16 @@ jobs:
       backoffice_api_digest: ${{ steps.request.outputs.backoffice_api_digest }}
       backoffice_web_digest: ${{ steps.request.outputs.backoffice_web_digest }}
       backoffice_ingress_digest: ${{ steps.request.outputs.backoffice_ingress_digest }}
+      backoffice_observability_config_digest: ${{ steps.request.outputs.backoffice_observability_config_digest }}
       source_commit: ${{ steps.provenance.outputs.source_commit }}
       backoffice_api_sbom: ${{ steps.sbom.outputs.backoffice_api_sbom }}
       backoffice_web_sbom: ${{ steps.sbom.outputs.backoffice_web_sbom }}
       backoffice_ingress_sbom: ${{ steps.sbom.outputs.backoffice_ingress_sbom }}
+      backoffice_observability_config_sbom: ${{ steps.sbom.outputs.backoffice_observability_config_sbom }}
       previous_safe_backoffice_api: ${{ steps.plan.outputs.previous_safe_backoffice_api }}
       previous_safe_backoffice_web: ${{ steps.plan.outputs.previous_safe_backoffice_web }}
       previous_safe_backoffice_ingress: ${{ steps.plan.outputs.previous_safe_backoffice_ingress }}
+      previous_safe_backoffice_observability_config: ${{ steps.plan.outputs.previous_safe_backoffice_observability_config }}
       smoke: ${{ steps.smoke.outputs.summary }}
       image_tag: ${{ steps.tags.outputs.image_tag }}
       git_tag: ${{ steps.tags.outputs.git_tag }}
@@ -288,17 +302,19 @@ jobs:
           INPUT_API: ${{ inputs.backoffice_api_digest }}
           INPUT_WEB: ${{ inputs.backoffice_web_digest }}
           INPUT_INGRESS: ${{ inputs.backoffice_ingress_digest }}
+          INPUT_OBS: ${{ inputs.backoffice_observability_config_digest }}
           BUILT_API: ${{ needs.build.outputs.backoffice_api_digest }}
           BUILT_WEB: ${{ needs.build.outputs.backoffice_web_digest }}
           BUILT_INGRESS: ${{ needs.build.outputs.backoffice_ingress_digest }}
+          BUILT_OBS: ${{ needs.build.outputs.backoffice_observability_config_digest }}
         run: |
           if [ "$EVENT" = push ]; then
-            action=deploy; api=$BUILT_API; web=$BUILT_WEB; ingress=$BUILT_INGRESS
+            action=deploy; api=$BUILT_API; web=$BUILT_WEB; ingress=$BUILT_INGRESS; obs=$BUILT_OBS
           else
-            action=$INPUT_ACTION; api=$INPUT_API; web=$INPUT_WEB; ingress=$INPUT_INGRESS
+            action=$INPUT_ACTION; api=$INPUT_API; web=$INPUT_WEB; ingress=$INPUT_INGRESS; obs=$INPUT_OBS
           fi
           case "$action" in deploy|rollback|maintenance) ;; *) echo "unknown action"; exit 1 ;; esac
-          for digest in "$api" "$web" "$ingress"; do
+          for digest in "$api" "$web" "$ingress" "$obs"; do
             [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "a digest is not sha256:<64 hex>"; exit 1; }
           done
           {
@@ -306,8 +322,9 @@ jobs:
             echo "backoffice_api_digest=$api"
             echo "backoffice_web_digest=$web"
             echo "backoffice_ingress_digest=$ingress"
+            echo "backoffice_observability_config_digest=$obs"
           } >> "$GITHUB_OUTPUT"
-          echo "$action dormduri/backoffice-api@$api dormduri/backoffice-web@$web dormduri/backoffice-ingress@$ingress"
+          echo "$action dormduri/backoffice-api@$api dormduri/backoffice-web@$web dormduri/backoffice-ingress@$ingress dormduri/backoffice-observability-config@$obs"
 
       # 승인 대기 중 main의 백오피스 배포 입력이 바뀌었으면 이 실행은 옛 묶음이다(runbook 대기 실행 규칙).
       - name: Reject a push run that a newer deploy input change superseded
@@ -341,6 +358,15 @@ jobs:
         with:
           subject-name: dormduri/backoffice-ingress
           subject-digest: ${{ needs.build.outputs.backoffice_ingress_digest }}
+          push-to-registry: false
+          show-summary: false
+
+      - name: Attest the backoffice observability config image
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: dormduri/backoffice-observability-config
+          subject-digest: ${{ needs.build.outputs.backoffice_observability_config_digest }}
           push-to-registry: false
           show-summary: false
 
@@ -378,9 +404,9 @@ jobs:
         with:
           mask-password: 'true'
 
-      # 세 digest가 main의 이 workflow가 만든 attestation을 갖는지 본다. push는 이 실행 commit이어야 하고, dispatch는 세
-      # source commit이 같고 그 commit의 백오피스 배포 기록 묶음이 입력과 같아야 한다.
-      - name: Verify the provenance of the three images
+      # 네 digest가 main의 이 workflow가 만든 attestation을 갖는지 본다. push는 이 실행 commit이어야 하고, dispatch는 네
+      # source commit이 같고 그 commit의 백오피스 배포 기록 묶음이 입력과 같아야 한다(S5b 전 기록은 앱 image 셋과 지금 관측 설정).
+      - name: Verify the provenance of the four images
         id: provenance
         env:
           GH_TOKEN: ${{ github.token }}
@@ -389,11 +415,12 @@ jobs:
           API: ${{ steps.request.outputs.backoffice_api_digest }}
           WEB: ${{ steps.request.outputs.backoffice_web_digest }}
           INGRESS: ${{ steps.request.outputs.backoffice_ingress_digest }}
+          OBS: ${{ steps.request.outputs.backoffice_observability_config_digest }}
         run: |
           source_digest=()
           if [ "$EVENT" = push ]; then source_digest=(--source-digest "$GITHUB_SHA"); fi
-          declare -A digests=([backoffice-api]=$API [backoffice-web]=$WEB [backoffice-ingress]=$INGRESS)
-          for name in backoffice-api backoffice-web backoffice-ingress; do
+          declare -A digests=([backoffice-api]=$API [backoffice-web]=$WEB [backoffice-ingress]=$INGRESS [backoffice-observability-config]=$OBS)
+          for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do
             digest=${digests[$name]}
             gh attestation verify "oci://$REGISTRY/dormduri/$name@$digest" \
               --repo "$GITHUB_REPOSITORY" \
@@ -411,23 +438,29 @@ jobs:
           for name in backoffice-web backoffice-ingress; do
             [ "$source" = "$(cat "$RUNNER_TEMP/$name.source")" ] || { echo "the images come from different commits"; exit 1; }
           done
+          # push는 네 image 모두 이 실행 commit이다(--source-digest). dispatch에서 관측 설정만 다른 commit이면 S5b 전 묶음을
+          # 지금 관측 설정으로 받는 경우뿐이고, 아래 기록 대조가 그 관측 설정이 지금 serving 묶음의 것인지 본다(Owner S5-Q8).
+          if [ "$EVENT" = push ] && [ "$source" != "$(cat "$RUNNER_TEMP/backoffice-observability-config.source")" ]; then
+            echo "the images come from different commits"; exit 1
+          fi
           if [ "$EVENT" = workflow_dispatch ]; then
             node scripts/infra/user-host/release-record.mjs match --stage=backoffice --source="$source" --backoffice-api="$API" \
-              --backoffice-web="$WEB" --backoffice-ingress="$INGRESS"
+              --backoffice-web="$WEB" --backoffice-ingress="$INGRESS" --backoffice-observability-config="$OBS"
           fi
           echo "source_commit=$source" >> "$GITHUB_OUTPUT"
           echo "provenance verified: source $source"
 
       # SBOM은 build가 image index에 붙인 attestation manifest다(D-WB3). 그 manifest가 SPDX layer를 갖는지 본다.
-      - name: Confirm the SBOM attestation of the three images
+      - name: Confirm the SBOM attestation of the four images
         id: sbom
         env:
           API: ${{ steps.request.outputs.backoffice_api_digest }}
           WEB: ${{ steps.request.outputs.backoffice_web_digest }}
           INGRESS: ${{ steps.request.outputs.backoffice_ingress_digest }}
+          OBS: ${{ steps.request.outputs.backoffice_observability_config_digest }}
         run: |
-          declare -A digests=([backoffice-api]=$API [backoffice-web]=$WEB [backoffice-ingress]=$INGRESS)
-          for name in backoffice-api backoffice-web backoffice-ingress; do
+          declare -A digests=([backoffice-api]=$API [backoffice-web]=$WEB [backoffice-ingress]=$INGRESS [backoffice-observability-config]=$OBS)
+          for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do
             digest=${digests[$name]}
             aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageDigest="$digest" \
               --accepted-media-types application/vnd.oci.image.index.v1+json \
@@ -450,9 +483,10 @@ jobs:
           API: ${{ steps.request.outputs.backoffice_api_digest }}
           WEB: ${{ steps.request.outputs.backoffice_web_digest }}
           INGRESS: ${{ steps.request.outputs.backoffice_ingress_digest }}
+          OBS: ${{ steps.request.outputs.backoffice_observability_config_digest }}
         run: |
           node scripts/infra/user-host/release-record.mjs plan --stage=backoffice --action="$ACTION" --backoffice-api="$API" \
-            --backoffice-web="$WEB" --backoffice-ingress="$INGRESS" >> "$GITHUB_OUTPUT"
+            --backoffice-web="$WEB" --backoffice-ingress="$INGRESS" --backoffice-observability-config="$OBS" >> "$GITHUB_OUTPUT"
 
       # document는 Owner가 저장소 생성본으로 console에서 만든다. 다르면 host에 아무것도 보내지 않는다.
       - name: Check the deploy document hash
@@ -477,8 +511,9 @@ jobs:
           API: ${{ steps.request.outputs.backoffice_api_digest }}
           WEB: ${{ steps.request.outputs.backoffice_web_digest }}
           INGRESS: ${{ steps.request.outputs.backoffice_ingress_digest }}
+          OBS: ${{ steps.request.outputs.backoffice_observability_config_digest }}
           HASH: ${{ steps.document.outputs.hash }}
-        run: bash scripts/infra/user-host/ssm-send.sh "$ACTION" "$API" "$WEB" "$INGRESS" "$HASH"
+        run: bash scripts/infra/user-host/ssm-send.sh "$ACTION" "$API" "$WEB" "$INGRESS" "$OBS" "$HASH"
 
       # 공개 주소가 없어 외부 smoke가 없다(D-BF2). host 안 smoke는 위 command의 Success에 든다.
       - name: Record the host smoke summary
@@ -498,6 +533,7 @@ jobs:
           API: ${{ steps.request.outputs.backoffice_api_digest }}
           WEB: ${{ steps.request.outputs.backoffice_web_digest }}
           INGRESS: ${{ steps.request.outputs.backoffice_ingress_digest }}
+          OBS: ${{ steps.request.outputs.backoffice_observability_config_digest }}
           FRESH: ${{ steps.fresh.outcome }}
           PROVENANCE: ${{ steps.provenance.outcome }}
           SBOM: ${{ steps.sbom.outcome }}
@@ -508,7 +544,7 @@ jobs:
           {
             echo "## Backoffice CD stopped"
             echo ""
-            echo "- action: ${ACTION:-unresolved}, bundle: dormduri/backoffice-api@${API:-none} dormduri/backoffice-web@${WEB:-none} dormduri/backoffice-ingress@${INGRESS:-none}"
+            echo "- action: ${ACTION:-unresolved}, bundle: dormduri/backoffice-api@${API:-none} dormduri/backoffice-web@${WEB:-none} dormduri/backoffice-ingress@${INGRESS:-none} dormduri/backoffice-observability-config@${OBS:-none}"
             echo "- newer change check: ${FRESH:-not run}, provenance: ${PROVENANCE:-not run}, SBOM: ${SBOM:-not run}"
             echo "- deploy records: ${PLAN:-not run}, document hash: ${DOCUMENT:-not run}, host command: ${SEND:-not run}"
             echo ""
@@ -553,15 +589,16 @@ jobs:
           mask-aws-account-id: true
 
       # 배포한 묶음에 deploy- tag를 더해 ECR lifecycle의 최근 배포 보존 규칙에 넣는다. 출력에는 registry 정보를 찍지 않는다.
-      - name: Add the deploy tag to the three digests
+      - name: Add the deploy tag to the four digests
         env:
           IMAGE_TAG: ${{ needs.deploy.outputs.image_tag }}
           API: ${{ needs.deploy.outputs.backoffice_api_digest }}
           WEB: ${{ needs.deploy.outputs.backoffice_web_digest }}
           INGRESS: ${{ needs.deploy.outputs.backoffice_ingress_digest }}
+          OBS: ${{ needs.deploy.outputs.backoffice_observability_config_digest }}
         run: |
-          declare -A digests=([backoffice-api]=$API [backoffice-web]=$WEB [backoffice-ingress]=$INGRESS)
-          for name in backoffice-api backoffice-web backoffice-ingress; do
+          declare -A digests=([backoffice-api]=$API [backoffice-web]=$WEB [backoffice-ingress]=$INGRESS [backoffice-observability-config]=$OBS)
+          for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do
             digest=${digests[$name]}
             # 다시 실행한 job이 이미 붙인 tag에서 멈추지 않게, 같은 digest에 같은 tag가 있으면 건너뛴다(tag immutability).
             existing=$(aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageTag="$IMAGE_TAG" \
@@ -612,12 +649,15 @@ jobs:
           API: ${{ needs.deploy.outputs.backoffice_api_digest }}
           WEB: ${{ needs.deploy.outputs.backoffice_web_digest }}
           INGRESS: ${{ needs.deploy.outputs.backoffice_ingress_digest }}
+          OBS: ${{ needs.deploy.outputs.backoffice_observability_config_digest }}
           API_SBOM: ${{ needs.deploy.outputs.backoffice_api_sbom }}
           WEB_SBOM: ${{ needs.deploy.outputs.backoffice_web_sbom }}
           INGRESS_SBOM: ${{ needs.deploy.outputs.backoffice_ingress_sbom }}
+          OBS_SBOM: ${{ needs.deploy.outputs.backoffice_observability_config_sbom }}
           PREVIOUS_API: ${{ needs.deploy.outputs.previous_safe_backoffice_api }}
           PREVIOUS_WEB: ${{ needs.deploy.outputs.previous_safe_backoffice_web }}
           PREVIOUS_INGRESS: ${{ needs.deploy.outputs.previous_safe_backoffice_ingress }}
+          PREVIOUS_OBS: ${{ needs.deploy.outputs.previous_safe_backoffice_observability_config }}
           SOURCE: ${{ needs.deploy.outputs.source_commit }}
           SMOKE: ${{ needs.deploy.outputs.smoke }}
           GIT_TAG: ${{ needs.deploy.outputs.git_tag }}
@@ -627,9 +667,12 @@ jobs:
         run: |
           node scripts/infra/user-host/release-record.mjs record --stage=backoffice --action="$ACTION" --release-id="$GIT_TAG" \
             --source="$SOURCE" --backoffice-api="$API" --backoffice-web="$WEB" --backoffice-ingress="$INGRESS" \
+            --backoffice-observability-config="$OBS" \
             --backoffice-api-sbom="$API_SBOM" --backoffice-web-sbom="$WEB_SBOM" --backoffice-ingress-sbom="$INGRESS_SBOM" \
+            --backoffice-observability-config-sbom="$OBS_SBOM" \
             --event="$EVENT" --run-url="$RUN_URL" --smoke="$SMOKE" --previous-backoffice-api="$PREVIOUS_API" \
             --previous-backoffice-web="$PREVIOUS_WEB" --previous-backoffice-ingress="$PREVIOUS_INGRESS" \
+            --previous-backoffice-observability-config="$PREVIOUS_OBS" \
             --operator="$OPERATOR" \
             > "$RUNNER_TEMP/record.md"
           node scripts/infra/user-host/public-record-scan.mjs "$RUNNER_TEMP/record.md"

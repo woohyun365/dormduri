@@ -56,6 +56,18 @@ export function embed(body, marker, content, terminator) {
   return body.replace(marker, () => text);
 }
 
+// 본문의 외부 image 참조(`<이름>:<tag>@sha256:…`, `${…}` 보간 밖의 `image:` 값). 배포 document는 image 판을 담지 않는다:
+// 관측 image 판은 관측 설정 image의 판 조각이 싣고 앱 image는 digest parameter로 받는다(저장소 구조 Phase S5b). 판을 document에
+// 두면 Renovate image PR이 생성본을 다시 만들지 않아 static gate에서 실패한다(#1048).
+export function externalImageReferences(body) {
+  const references = new Set();
+  for (const match of body.matchAll(/[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}/gu))
+    references.add(match[0]);
+  for (const match of body.matchAll(/^\s*image:\s*(\S+)/gmu))
+    if (!/^['"]?\$\{/u.test(match[1])) references.add(match[1]);
+  return [...references].sort();
+}
+
 export function finish(body, sources) {
   if (body.split(SOURCE_MARKER).length !== 2)
     throw new Error('document source marker must appear exactly once');

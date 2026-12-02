@@ -481,13 +481,25 @@ test('each stage parses and plans only its own Releases', () => {
   assert.throws(() => gitDeployTag(new Date('2026-11-11T15:30:00Z'), 7, 'admin'));
 });
 
-// 백오피스 단계(backoffice-foundation D-BF16). 묶음은 backoffice-api·backoffice-web·backoffice-ingress이고, 공개 주소가 없어
-// smoke 칸은 host 안 smoke를 담은 SSM command 결과 한 줄이다. migration은 api-cd가 먼저 적용하므로 DB migration은 해당 없음이다.
-const boPair = (api, web, ingress) => ({
+// 백오피스 단계(backoffice-foundation D-BF16). 묶음은 backoffice-api·backoffice-web·backoffice-ingress와 관측 설정
+// image(저장소 구조 Phase S5b부터)이고, 공개 주소가 없어 smoke 칸은 host 안 smoke를 담은 SSM command 결과 한 줄이다. migration은
+// api-cd가 먼저 적용하므로 DB migration은 해당 없음이다.
+const boPair = (api, web, ingress, obs = '9') => ({
   'backoffice-api': digest(api),
   'backoffice-web': digest(web),
   'backoffice-ingress': digest(ingress),
+  'backoffice-observability-config': digest(obs),
 });
+// S5b 전 기록: 관측 설정 줄(images·attestation·previous_safe)이 없는 본문.
+const legacyBody = (body) =>
+  body
+    .split('\n')
+    .filter((line) => !line.includes('backoffice-observability-config'))
+    .join('\n');
+const legacyPair = (api, web, ingress) => {
+  const { 'backoffice-observability-config': _obs, ...rest } = boPair(api, web, ingress);
+  return rest;
+};
 const boInput = (overrides = {}) =>
   input({
     stage: 'backoffice',
@@ -497,6 +509,7 @@ const boInput = (overrides = {}) =>
       'backoffice-api': digest('5'),
       'backoffice-web': digest('6'),
       'backoffice-ingress': digest('7'),
+      'backoffice-observability-config': digest('8'),
     },
     smoke: BACKOFFICE_SMOKE,
     previousSafe: boPair('d', 'e', 'f'),
@@ -520,6 +533,7 @@ test('the backoffice stage record keeps the template fields, names its bundle an
       `  - dormduri/backoffice-api@${digest('a')}`,
       `  - dormduri/backoffice-web@${digest('b')}`,
       `  - dormduri/backoffice-ingress@${digest('c')}`,
+      `  - dormduri/backoffice-observability-config@${digest('9')}`,
       '  - DB migration·role grant: 해당 없음(백오피스 묶음은 migration을 실행하지 않음, api-cd가 먼저 적용)',
     ]) {
       assert.ok(yaml.split('\n').includes(line), `${action}: ${line}`);
@@ -554,9 +568,14 @@ test('the backoffice stage refuses an external smoke summary and the other stage
     [{ releaseId: 'deploy-api-20261122-3' }, /release ID is not a deploy-backoffice tag/u],
     [
       { pair: apiPair('a', 'b') },
-      /image pair is not backoffice-api and backoffice-web and backoffice-ingress/u,
+      /image pair is not backoffice-api and backoffice-web and backoffice-ingress and backoffice-observability-config/u,
     ],
     [{ previousSafe: pair('d', 'e') }, /previous safe pair is malformed/u],
+    // 새 기록의 묶음은 관측 설정까지 넷이다(옛 기록 칸 없음은 previous_safe만 받는다).
+    [
+      { pair: legacyPair('a', 'b', 'c') },
+      /image pair is not backoffice-api and backoffice-web and backoffice-ingress and backoffice-observability-config/u,
+    ],
   ]) {
     assert.throws(() => renderStageRecord(boInput(overrides)), reason, JSON.stringify(overrides));
   }
@@ -611,5 +630,106 @@ test('the backoffice stage plans from its own Releases with the host deploy and 
   assert.equal(
     gitDeployTag(new Date('2026-11-22T15:30:00Z'), 3, 'backoffice'),
     'deploy-backoffice-20261122-3',
+  );
+});
+
+// S5b 경계(저장소 구조 계획 Owner S5-Q8): S5b 전 기록(앱 image 셋, 관측 설정 줄 없음)도 묶음으로 읽어 지금 쌍·직전 안전 쌍·되돌릴
+// 쌍을 낸다. 그 묶음으로 되돌리거나 다시 배포할 때 관측 설정은 지금 serving 묶음의 것이라 입력 관측 설정이 그것과 같아야 한다.
+test('the backoffice stage reads records written before the observability config image and keeps the serving config', () => {
+  let n = 0;
+  const boRelease = (overrides, legacy = false) => {
+    n += 1;
+    const body = renderStageRecord(boInput(overrides));
+    return {
+      tagName: `deploy-backoffice-20261201-${n}`,
+      createdAt: `2026-12-01T0${n}:00:00Z`,
+      tagCommit: commit(String(n)),
+      body: legacy ? legacyBody(body) : body,
+    };
+  };
+  const old = boRelease(
+    { sourceCommit: commit('1'), pair: boPair('a', 'b', 'c'), previousSafe: boPair('d', 'e', 'f') },
+    true,
+  );
+  assert.doesNotMatch(old.body, /observability-config/u);
+  assert.deepEqual(parseStageRecord(old.body, 'backoffice'), {
+    action: 'deploy',
+    sourceCommit: commit('1'),
+    pair: legacyPair('a', 'b', 'c'),
+    previousSafe: legacyPair('d', 'e', 'f'),
+  });
+  assert.deepEqual(servingState([old], 'backoffice'), {
+    current: legacyPair('a', 'b', 'c'),
+    previousSafe: legacyPair('d', 'e', 'f'),
+  });
+  // 첫 S5b 배포: 옛 지금 묶음이 직전 안전 묶음이 되고 기록에 앱 image 셋으로 남는다.
+  const plan = planRun({ action: 'deploy', pair: boPair('1', '2', '3', '4') }, [old], 'backoffice');
+  assert.deepEqual(plan.previousSafe, legacyPair('a', 'b', 'c'));
+  const firstS5b = renderStageRecord(
+    boInput({
+      pair: boPair('1', '2', '3', '4'),
+      previousSafe: plan.previousSafe,
+      sourceCommit: commit('2'),
+    }),
+  );
+  assert.deepEqual(
+    parseStageRecord(firstS5b, 'backoffice').previousSafe,
+    legacyPair('a', 'b', 'c'),
+  );
+  const releases = [old, { ...boRelease({}), body: firstS5b, tagCommit: commit('2') }];
+  // 옛 묶음으로 되돌리기: 앱 image 셋은 옛 묶음, 관측 설정은 지금 serving 것(4)이어야 한다.
+  assert.deepEqual(
+    planRun({ action: 'rollback', pair: boPair('a', 'b', 'c', '4') }, releases, 'backoffice'),
+    { previousSafe: null, rollbackTarget: null },
+  );
+  for (const obs of ['9', 'f']) {
+    assert.throws(
+      () =>
+        planRun({ action: 'rollback', pair: boPair('a', 'b', 'c', obs) }, releases, 'backoffice'),
+      /previous_safe pair of the latest deploy record/u,
+      obs,
+    );
+  }
+  // 두 기록이 모두 옛 형식이면(관측 설정을 모름) 되돌리기를 받지 않는다(host document도 거부).
+  assert.throws(() =>
+    planRun({ action: 'rollback', pair: boPair('d', 'e', 'f', '4') }, [old], 'backoffice'),
+  );
+  // dispatch 대조: 옛 기록의 묶음은 관측 설정이 지금 serving 것일 때만 같다.
+  assert.equal(
+    matchesRecord(
+      releases,
+      { sourceCommit: commit('1'), pair: boPair('a', 'b', 'c', '4') },
+      'backoffice',
+    ),
+    true,
+  );
+  assert.equal(
+    matchesRecord(
+      releases,
+      { sourceCommit: commit('1'), pair: boPair('a', 'b', 'c', '9') },
+      'backoffice',
+    ),
+    false,
+  );
+  // web·api 단계에는 옛 기록 칸이 없다: image 하나가 빠진 기록은 읽지 않는다.
+  const apiBody = renderStageRecord(
+    input({
+      stage: 'api',
+      releaseId: 'deploy-api-20261201-1',
+      pair: { api: digest('a'), 'api-migrate': digest('b'), 'observability-config': digest('c') },
+      sbom: { api: digest('5'), 'api-migrate': digest('6'), 'observability-config': digest('7') },
+      previousSafe: null,
+    }),
+  );
+  assert.ok(parseStageRecord(apiBody, 'api'));
+  assert.equal(
+    parseStageRecord(
+      apiBody
+        .split('\n')
+        .filter((line) => !line.includes('observability-config'))
+        .join('\n'),
+      'api',
+    ),
+    null,
   );
 });

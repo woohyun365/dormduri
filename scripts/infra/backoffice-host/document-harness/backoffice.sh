@@ -9,7 +9,7 @@ secrets=/opt/dormduri/secrets/backoffice
 P1=$(pair 1)
 count() { find "$1" -mindepth 1 -maxdepth 1 "${@:2}" 2>/dev/null | wc -l | tr -d ' '; }
 run() {
-  local name=$1 script=$2 code current previous running up perms obs pulled published arg
+  local name=$1 script=$2 code current previous running up perms obs obsrec pulled published arg
   local -a argv=()
   shift 2
   # DOCKERD_ARGV=<flag>는 document shell의 명령줄에 붙는다. 가짜 pidof(PIDOF_DOCKERD=parent)가 그 shell을 dockerd처럼 내므로
@@ -34,6 +34,7 @@ run() {
   pulled=no
   grep -q '^docker pull' /tmp/docker.log && pulled=yes
   obs=$(cat /tmp/running_obs 2>/dev/null || printf none)
+  obsrec=$(label backoffice-observability-config "${state}/current")
   # 지금 기록의 secret release 모양: API 디렉터리 0500·10001과 파일 여섯 0400, Alloy 디렉터리 0500·root와 파일 셋 0400.
   perms=none
   if [ -f "${state}/current" ]; then
@@ -45,17 +46,23 @@ run() {
       && [ "$(count "${secrets}/observability/${release}" -type f -user 0 -perm 0400)" = 3 ] && perms=yes
   fi
   published=$(count /opt/dormduri/releases/backoffice -type d)
-  printf 'case=%s exit=%s current=%s previous=%s running=%s up=%s pulled=%s obs=%s perms=%s releases=%s secretreleases=%s out=%s\n' \
-    "${name}" "${code}" "${current}" "${previous}" "${running}" "${up}" "${pulled}" "${obs}" "${perms}" "${published}" \
-    "$(count "${secrets}/releases" -type d)" "$(result_line /tmp/out)"
+  printf 'case=%s exit=%s current=%s previous=%s running=%s up=%s pulled=%s obs=%s obsrec=%s perms=%s releases=%s secretreleases=%s obsdirs=%s out=%s\n' \
+    "${name}" "${code}" "${current}" "${previous}" "${running}" "${up}" "${pulled}" "${obs}" "${obsrec}" "${perms}" \
+    "${published}" "$(count "${secrets}/releases" -type d)" "$(count /opt/dormduri/observability/config -type d)" \
+    "$(result_line /tmp/out)"
 }
+# 관측 설정 digest는 기본 c이고, 뒤에 붙인 SSM_backofficeObservabilityConfigDigest가 이긴다(env는 마지막 값을 쓴다).
 deploy() { run "$1" deploy.sh SSM_action="$2" SSM_backofficeApiDigest="$(pair "$3")" SSM_backofficeWebDigest="$(pair "$3")" \
-  SSM_backofficeIngressDigest="$(pair "$3")" "${@:4}"; }
+  SSM_backofficeIngressDigest="$(pair "$3")" SSM_backofficeObservabilityConfigDigest="$(pair c)" "${@:4}"; }
 bootstrap() { run "$1" bootstrap.sh SSM_email="$2" SSM_displayName="$3" "${@:4}"; }
 
 # 입력·상태 거부(Docker·AWS에 닿기 전, 또는 Docker 하한 검사에서 멈춤).
-run action deploy.sh SSM_action=destroy SSM_backofficeApiDigest="${P1}" SSM_backofficeWebDigest="${P1}" SSM_backofficeIngressDigest="${P1}"
-run digest deploy.sh SSM_action=deploy SSM_backofficeApiDigest=latest SSM_backofficeWebDigest="${P1}" SSM_backofficeIngressDigest="${P1}"
+run action deploy.sh SSM_action=destroy SSM_backofficeApiDigest="${P1}" SSM_backofficeWebDigest="${P1}" SSM_backofficeIngressDigest="${P1}" \
+  SSM_backofficeObservabilityConfigDigest="${P1}"
+run digest deploy.sh SSM_action=deploy SSM_backofficeApiDigest=latest SSM_backofficeWebDigest="${P1}" SSM_backofficeIngressDigest="${P1}" \
+  SSM_backofficeObservabilityConfigDigest="${P1}"
+run obs-digest deploy.sh SSM_action=deploy SSM_backofficeApiDigest="${P1}" SSM_backofficeWebDigest="${P1}" \
+  SSM_backofficeIngressDigest="${P1}" SSM_backofficeObservabilityConfigDigest=latest
 install -d -m 0700 "${state}"
 ( flock 9; /bin/sleep 3 ) 9>"${state}/lock" &
 /bin/sleep 1
@@ -94,6 +101,20 @@ bootstrap bootstrap-input-long owner@example.com "$(printf '가%.0s' $(seq 61))"
 bootstrap bootstrap-issued owner@example.com "$(printf '가%.0s' $(seq 60))"
 bootstrap bootstrap-refused owner@example.com Owner BOOTSTRAP_EXIT=2
 deploy maintenance maintenance 2
+# S5b 경계(저장소 구조 계획 Owner S5-Q8): S5b 전 document가 남긴 기록(recordFormat=1, 관측 설정 줄 없음, Alloy 설정은 release
+# 디렉터리 옆 alloy/)에서 시작한다. 첫 S5b 배포는 그 묶음을 previous로 두고 관측 설정 image로 Alloy를 다시 만든다. 그 묶음으로
+# 되돌리면 앱 image만 바뀌고 Alloy는 지금 관측 설정 그대로다(입력 관측 설정이 current의 것과 다르면 거부).
+rm -rf "${state}/current" "${state}/previous" "${state}/observability" /opt/dormduri/releases/backoffice \
+  /opt/dormduri/observability /tmp/running /tmp/running_obs
+legacy=/opt/dormduri/releases/backoffice/backoffice-legacy-5
+install -d "${legacy}/alloy"
+printf 'name: dormduri-backoffice\nservices: {}\n' >"${legacy}/compose.yml"
+printf 'fixture legacy alloy\n' >"${legacy}/alloy/config.alloy"
+printf 'recordFormat=1\nrelease=backoffice-legacy-5\nbackoffice-api=%s\nbackoffice-web=%s\nbackoffice-ingress=%s\nfragment=%s\nsecretRelease=backoffice-legacy-5\n' \
+  "$(pair 5)" "$(pair 5)" "$(pair 5)" "${legacy}/compose.yml" >"${state}/current"
+deploy legacy-first-s5b-deploy deploy 6
+deploy legacy-rollback-other-config rollback 5 SSM_backofficeObservabilityConfigDigest="$(pair d)"
+deploy legacy-rollback-keeps-observability rollback 5
 # 누설: 가짜 secret 값은 어디에도, 등록 code는 bootstrap SSM 출력 밖(배포 출력·host log·명령 인자)에 없어야 한다.
 leak=no
 grep -q fakesecretvalue /tmp/seen /opt/dormduri/state/*.log 2>/dev/null && leak=yes

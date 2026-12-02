@@ -176,6 +176,7 @@ function validBundle() {
         Object.fromEntries(spec.networks.map((key) => [key, {}])),
       ),
       image: `${name}@sha256:${'a'.repeat(64)}`,
+      profiles: ['observability'],
       user: spec.user,
       tmpfs: ['/tmp:size=32m,mode=1777'],
       ports: spec.ports.map((port) => {
@@ -456,6 +457,9 @@ test('each weakened observability boundary is rejected', () => {
   );
   assertRejected(bundleWithChange, [
     [(s) => delete s.loki, /services must be exactly/u],
+    // 관측 service가 profile 밖이면 판 조각 없는 compose 호출(migrate·api·Web 배포)이 image 없는 service로 실패한다.
+    [(s) => delete s.prometheus.profiles, /prometheus: is not an observability-profile service/u],
+    [(s) => (s.alloy.profiles = ['migrate']), /alloy: is not an observability-profile service/u],
     [
       (s) => (s.grafana.image = 'grafana/grafana:13.3.0'),
       /grafana: image is not pinned by digest/u,
