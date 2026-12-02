@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -304,4 +305,127 @@ test('the index command takes a base commit and refuses other input (OSS-RL P7 R
       'u',
     ),
   );
+});
+
+// The edges of the selection rules: R2 with a read that is also a listing, R3 for a directory two levels above an added
+// path and never for a modified one, R4 only for an open trace sharing both first segments with a change.
+test('each selection rule holds at its edge (OSS-RL P7 RED 6)', async () => {
+  const { selectTests } = await load();
+  const index = {
+    't/r2.test.mjs': { reads: { 'lib/deep/x.mjs': ['list', 'read'] }, closed: true },
+    't/r3.test.mjs': { reads: { 'lib/deep': ['list'] }, closed: true },
+    't/modified.test.mjs': { reads: { 'scripts/agents': ['list'] }, closed: true },
+    't/open.test.mjs': { reads: { 'scripts/ci/x.mjs': ['read'] }, closed: false },
+  };
+  const changes = [
+    { status: 'M', path: 'lib/deep/x.mjs' },
+    { status: 'A', path: 'lib/deep/sub/new.mjs' },
+    { status: 'M', path: 'scripts/agents/y.mjs' },
+  ];
+  assert.deepEqual(selectTests(index, changes, Object.keys(index)), {
+    tests: [
+      { test: 't/r2.test.mjs', rules: ['R2'] },
+      { test: 't/r3.test.mjs', rules: ['R3'] },
+    ],
+    unread: ['lib/deep/sub/new.mjs', 'scripts/agents/y.mjs'],
+  });
+});
+
+test('changes since the base are modified, added or deleted, a rename both (OSS-RL P7 RED 6)', async (t) => {
+  const { changesSince } = await load();
+  const r = repo(t);
+  write(r.root, 'lib/c.mjs', 'export const c = 1;\n');
+  write(r.root, 'lib/r.mjs', 'export const r = 1;\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'more');
+  const base = git(r.root, 'rev-parse', 'HEAD');
+  write(r.root, 'lib/a.mjs', 'export const a = 3;\n');
+  git(r.root, 'rm', '-q', 'lib/b.mjs');
+  rmSync(join(r.root, 'lib/c.mjs'));
+  symlinkSync('a.mjs', join(r.root, 'lib/c.mjs'));
+  git(r.root, 'mv', 'lib/r.mjs', 'lib/renamed.mjs');
+  write(r.root, 'lib/staged.mjs', 'export const s = 1;\n');
+  git(r.root, 'add', 'lib/staged.mjs');
+  write(r.root, 'lib/untracked.mjs', 'export const u = 1;\n');
+  const byPath = (a, b) => (a.path < b.path ? -1 : 1);
+  assert.deepEqual(changesSince(r.root, base).sort(byPath), [
+    { status: 'M', path: 'lib/a.mjs' },
+    { status: 'D', path: 'lib/b.mjs' },
+    { status: 'M', path: 'lib/c.mjs' },
+    { status: 'D', path: 'lib/r.mjs' },
+    { status: 'A', path: 'lib/renamed.mjs' },
+    { status: 'A', path: 'lib/staged.mjs' },
+    { status: 'A', path: 'lib/untracked.mjs' },
+  ]);
+});
+
+test('the shadow record keeps its head, the failed tests in and out of the selection and the limit edge (OSS-RL P7 RED 6)', async (t) => {
+  const { shadowRecord, indexPath } = await load();
+  const r = repo(t);
+  // A missing output comes before the round's logs; a Vitest log names a failed test outside the policy tests.
+  write(
+    r.root,
+    '.artifacts/run/vitest.log',
+    [' FAIL  src/x.test.ts > x', 'Error: x', ' Tests  1 failed (1)'].join('\n'),
+  );
+  const evidence = {
+    runner: 'lead-runner',
+    records: [
+      {
+        outputPaths: [
+          '.artifacts/run/missing.log',
+          '.artifacts/run/runner.log',
+          '.artifacts/run/vitest.log',
+        ],
+      },
+    ],
+  };
+  const options = { basis: r.base, reviewIds: ['abcd1234-0123abcd'], round: 1, evidence };
+  const head = git(r.root, 'rev-parse', 'HEAD');
+  const unindexed = await shadowRecord(r.root, options);
+  assert.equal(unindexed.head, head);
+  assert.deepEqual(unindexed.failedTests, ['src/x.test.ts', 't/b.test.mjs']);
+  assert.deepEqual(unindexed.outsideUniverse, ['src/x.test.ts']);
+  // Every test selected: the selection is full and not counted; a failed test the selection holds is no miss; a time
+  // of exactly the limit is within it.
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, {
+    't/a.test.mjs': { wall: 480, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+    't/b.test.mjs': { wall: 0, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+  });
+  const record = await shadowRecord(r.root, options);
+  assert.equal(record.head, head);
+  assert.equal(record.selection.full, true);
+  assert.equal(record.countsForAcceptance, false);
+  assert.equal(record.estimate.parallelSeconds, 480);
+  assert.equal(record.withinLimit, true);
+  assert.deepEqual(record.missed, []);
+  assert.deepEqual(record.outsideUniverse, ['src/x.test.ts']);
+});
+
+test('an index file of another schema or without an index object is unreadable (OSS-RL P7 RED 6)', async (t) => {
+  const { shadowRecord, indexPath } = await load();
+  const r = repo(t);
+  const path = indexPath(r.root, r.base);
+  const options = { basis: r.base, reviewIds: ['abcd1234-0123abcd'], round: 1, evidence: EVIDENCE };
+  for (const value of [
+    { schema: 'other-index/v1', commit: r.base, index: {} },
+    { schema: 'evidence-selector-index/v1', commit: r.base, index: 'x' },
+  ]) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify(value));
+    const record = await shadowRecord(r.root, options);
+    assert.equal(record.index.state, 'index-unreadable', JSON.stringify(value));
+    assert.equal(record.countsForAcceptance, false);
+  }
+});
+
+test('a base whose lockfile does not install makes no index (OSS-RL P7 RED 6)', async (t) => {
+  const { buildIndex, indexPath } = await load();
+  const r = indexRepo(t);
+  write(r.root, 'pnpm-lock.yaml', 'not a lockfile: [\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'lockfile');
+  const base = git(r.root, 'rev-parse', 'HEAD');
+  await assert.rejects(buildIndex({ root: r.root, base: 'HEAD' }), /pnpm install failed/u);
+  assert.equal(existsSync(indexPath(r.root, base)), false);
 });

@@ -569,7 +569,7 @@ export const REVIEW_RUNNER_CHANGED = 'review-runner-file-changed';
 // without the line (from before the summary) is settled as before.
 export const REVIEW_EVIDENCE_SUMMARY_LINE = 'KNU_REVIEW_EVIDENCE_SUMMARY_FILE:';
 export const REVIEW_EVIDENCE_SUMMARY_CHANGED = 'review-evidence-summary-changed';
-function evidenceSummaryChanged(root, prompt) {
+export function evidenceSummaryChanged(root, prompt) {
   const line = prompt.split('\n').find((l) => l.startsWith(REVIEW_EVIDENCE_SUMMARY_LINE));
   if (line === undefined) return false;
   const [path, digest, ...rest] = line.slice(REVIEW_EVIDENCE_SUMMARY_LINE.length).split(' ');

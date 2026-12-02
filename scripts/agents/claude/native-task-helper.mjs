@@ -1288,7 +1288,7 @@ const EVIDENCE_SUMMARY_INSTRUCTION =
 // Counts past this show as `9999+`, so the count line is never longer than the budget check's (review-run --budget-check).
 const COUNT_SHOWN_LIMIT = 9999;
 const shownCount = (count) => (count > COUNT_SHOWN_LIMIT ? `${COUNT_SHOWN_LIMIT}+` : String(count));
-const runnerCountLine = ({ records, exitNotZero }) =>
+export const runnerCountLine = ({ records, exitNotZero }) =>
   `- Runner records: ${shownCount(records)}, exit not 0: ${shownCount(exitNotZero)}.`;
 // The budget check's runner evidence (review-run --budget-check, before the runner runs): the given evidence, if any (a
 // round that carries records gives the previous round's records), and one synthetic RED record whose output is an

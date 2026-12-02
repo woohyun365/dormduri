@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 // OSS-RL P7 (plan 3.8): the evidence summary a reviewer reads before the raw runner outputs. The module is loaded in
 // each test so a missing module fails each test with its RED name.
@@ -306,4 +307,218 @@ test('the summary lists each record with its outputs, the counts, the gaps and t
     ],
   });
   assert.equal(summary.coverage.status, 'none');
+});
+
+// The edges of each part above, one assertion per way the part could go wrong.
+test('gap rows that are not objects are each named (OSS-RL P7 RED 3)', async () => {
+  const { runnerGapIssues } = await load('P7 RED 3');
+  assert.deepEqual(runnerGapIssues([null, ['pnpm check'], 'pnpm check']), [
+    'gaps[0] must be { check, reason, receiver }',
+    'gaps[1] must be { check, reason, receiver }',
+    'gaps[2] must be { check, reason, receiver }',
+  ]);
+});
+
+test('failed node tests are read after the failing-tests line, each with its first non-blank detail line (OSS-RL P7 RED 1)', async () => {
+  const { logResults } = await load('P7 RED 1');
+  const log = [
+    'ℹ tests 3',
+    'ℹ pass 1',
+    'ℹ fail 2',
+    '✖ listed before the failing-tests line (1ms)',
+    '✖ failing tests:',
+    '',
+    'test at a.test.mjs:3:1',
+    '✖ first (1ms)',
+    '',
+    '  Error: first detail',
+    'test at b.test.mjs:9:1',
+    '✖ last (1ms)',
+  ].join('\n');
+  assert.deepEqual(logResults(log).failed, [
+    { name: 'first', file: 'a.test.mjs', firstLine: 'Error: first detail' },
+    { name: 'last', file: 'b.test.mjs', firstLine: null },
+  ]);
+});
+
+test('a Vitest log is read from any line, with the test total or the failed and passed counts (OSS-RL P7 RED 1)', async () => {
+  const { logResults } = await load('P7 RED 1');
+  const log = [
+    ' RUN  v3.2.4 /repo',
+    '',
+    ' FAIL  src/a.test.ts > adds',
+    '',
+    ' ❯ src/a.test.ts:4:5',
+    'AssertionError: expected 3 to be 4',
+    '⎯⎯⎯⎯',
+    '      Tests  1 failed | 2 passed',
+  ].join('\n');
+  assert.deepEqual(logResults(log), {
+    format: 'vitest',
+    tests: 3,
+    pass: 2,
+    fail: 1,
+    failed: [
+      { name: 'adds', file: 'src/a.test.ts', firstLine: 'AssertionError: expected 3 to be 4' },
+    ],
+    failedListed: 1,
+  });
+  // The summary line alone, as the first line of the log.
+  assert.deepEqual(logResults('      Tests  2 passed (2)'), {
+    format: 'vitest',
+    tests: 2,
+    pass: 2,
+    fail: 0,
+    failed: [],
+    failedListed: 0,
+  });
+});
+
+test('the summary counts every record whose exit is not 0 (OSS-RL P7 RED 1)', async (t) => {
+  const { evidenceSummary } = await load('P7 RED 1');
+  const r = repo(t);
+  const summary = evidenceSummary(r.root, {
+    evidence: {
+      runner: 'lead-runner',
+      records: [1, 2, 0].map((exit) => ({
+        command: `node scripts/check.mjs ${exit}`,
+        exit,
+        outputPaths: [`.artifacts/run/${exit}.log`],
+      })),
+    },
+    basis: r.base,
+    name: (record) => record.command,
+  });
+  assert.deepEqual(summary.counts, { records: 3, exitNotZero: 2 });
+});
+
+test('a basis that is not text names no commit (OSS-RL P7 RED 4)', async (t) => {
+  const { basisCommit } = await load('P7 RED 4');
+  const r = repo(t);
+  assert.equal(basisCommit(r.root, r.base), r.base);
+  for (const basis of [undefined, 7, '', '-x']) assert.equal(basisCommit(r.root, basis), null);
+});
+
+test('changed lines are the added and changed code lines, untracked code files whole (OSS-RL P7 RED 4)', async (t) => {
+  const { changedLines } = await load('P7 RED 4');
+  const r = repo(t);
+  writeFileSync(
+    join(r.root, 'mid.mjs'),
+    'export const a = 1;\nexport const b = 1;\nexport const c = 1;\n',
+  );
+  writeFileSync(join(r.root, 'cut.mjs'), 'export const x = 1;\nexport const y = 1;\n');
+  writeFileSync(join(r.root, 'README.md'), '# base\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'more');
+  const base = git(r.root, 'rev-parse', 'HEAD');
+  // One line changed in the middle, one line removed, a document changed, an untracked link before an untracked file.
+  writeFileSync(
+    join(r.root, 'mid.mjs'),
+    'export const a = 1;\nexport const b = 2;\nexport const c = 1;\n',
+  );
+  writeFileSync(join(r.root, 'cut.mjs'), 'export const x = 1;\n');
+  writeFileSync(join(r.root, 'README.md'), '# changed\n');
+  symlinkSync('mid.mjs', join(r.root, 'aa-link.mjs'));
+  writeFileSync(join(r.root, 'new.mjs'), 'export const n = 1;\nexport const m = 2;\n');
+  assert.deepEqual(
+    [...changedLines(r.root, base)],
+    [
+      ['mid.mjs', [2]],
+      ['new.mjs', [1, 2]],
+    ],
+  );
+});
+
+test('a line extent runs from the first to the last non-blank character, and a blank line has none (OSS-RL P7 RED 4)', async () => {
+  const { lineExtents } = await load('P7 RED 4');
+  assert.deepEqual(lineExtents('a\n  b c  \n   \n'), [[0, 0], [4, 6], null, null]);
+});
+
+test('a line takes the count of the innermost range that holds it, an end offset not included (OSS-RL P7 RED 4)', async () => {
+  const { lineCount } = await load('P7 RED 4');
+  const extents = [[0, 4]];
+  const range = (startOffset, endOffset, count) => ({ startOffset, endOffset, count });
+  // A range ending at the line's last character does not hold it.
+  assert.equal(lineCount(extents, [range(0, 4, 0), range(0, 10, 1)], 1), 1);
+  // Of two ranges of the same width the first one counts.
+  assert.equal(lineCount(extents, [range(0, 10, 1), range(0, 10, 0)], 1), 1);
+});
+
+// Changed lines 2 to 7 of lib.mjs; a V8 coverage file per run, written as Node writes them.
+const COVERED_MODULE = `export const base = 1;
+const a = 1;
+const b = 2;
+const c = 3;
+const d = 4;
+const e = 5;
+const f = 6;
+`;
+function coverageReports(t) {
+  const r = repo(t);
+  writeFileSync(join(r.root, 'lib.mjs'), COVERED_MODULE);
+  writeFileSync(join(r.root, 'a.py'), 'print(1)\n');
+  const lineStart = (line) =>
+    COVERED_MODULE.split('\n')
+      .slice(0, line - 1)
+      .join('\n').length + 1;
+  const span = (from, to) => ({
+    startOffset: lineStart(from),
+    endOffset: lineStart(to + 1) - 1,
+    count: 0,
+  });
+  const report = (directory, name, result) => {
+    mkdirSync(join(r.root, directory), { recursive: true });
+    writeFileSync(join(r.root, directory, name), JSON.stringify({ result }));
+  };
+  const lib = (zeros) => ({
+    url: pathToFileURL(join(r.root, 'lib.mjs')).href,
+    functions: [
+      { ranges: [{ startOffset: 0, endOffset: COVERED_MODULE.length, count: 1 }, ...zeros] },
+    ],
+  });
+  return { r, span, report, lib };
+}
+
+test('coverage reads every coverage file of a directory and only the scripts under the root (OSS-RL P7 RED 4)', async (t) => {
+  const { changedLineCoverage } = await load('P7 RED 4');
+  const { r, span, report, lib } = coverageReports(t);
+  // Before the run's report: a file that is not a report, a report that is not JSON, a script without a URL, a URL
+  // that no longer resolves and a script outside the root.
+  report('cov/a', 'a-notes.json', []);
+  writeFileSync(join(r.root, 'cov/a', 'coverage-0.json'), '{');
+  report('cov/a', 'coverage-1.json', [
+    { functions: [] },
+    { url: pathToFileURL(join(r.root, 'gone.mjs')).href, functions: [] },
+    { url: pathToFileURL(process.execPath).href, functions: [] },
+    lib([span(2, 3), span(6, 7)]),
+  ]);
+  const coverage = changedLineCoverage(r.root, { basis: r.base, coverageDirs: ['cov/a'] });
+  assert.deepEqual(coverage.files, [
+    { path: 'a.py', changed: 1, status: 'no-provider' },
+    {
+      path: 'lib.mjs',
+      changed: 6,
+      covered: 2,
+      uncovered: [
+        [2, 3],
+        [6, 7],
+      ],
+      status: 'measured',
+    },
+  ]);
+});
+
+test('a changed line one run covered is covered (OSS-RL P7 RED 4)', async (t) => {
+  const { changedLineCoverage } = await load('P7 RED 4');
+  const { r, span, report, lib } = coverageReports(t);
+  report('cov/a', 'coverage-1.json', [lib([span(2, 3), span(6, 7)])]);
+  report('cov/b', 'coverage-1.json', [lib([span(6, 7)])]);
+  const coverage = changedLineCoverage(r.root, {
+    basis: r.base,
+    coverageDirs: ['cov/a', 'cov/b'],
+  });
+  assert.deepEqual(
+    coverage.files.find((file) => file.path === 'lib.mjs'),
+    { path: 'lib.mjs', changed: 6, covered: 4, uncovered: [[6, 7]], status: 'measured' },
+  );
 });

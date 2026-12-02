@@ -9394,6 +9394,61 @@ test('a summary file changed after registration fails the settlement; a prompt w
   assert.deepEqual(settled.observationErrors, []);
 });
 
+test('the registry refuses a native review result whose summary file changed after registration (OSS-RL P7 RED 2)', (t) => {
+  const s = settledSubject(t);
+  const native = reviewOf(s);
+  assert.ok(native.evidenceSummaryFile, 'P7 RED 2: native review returns evidenceSummaryFile');
+  const reviewer = prepareClaudeNativeTask(native.reviewerSpec, { root: s.root });
+  dispatch(s, reviewer, 'review-1', passing(native));
+  writeFileSync(join(s.root, native.evidenceSummaryFile.path), '{}\n');
+  const completion = JSON.parse(readFileSync(join(reviewer.evidenceDirectory, 'completion.json')));
+  const checked = completeClaudeNativeTask(
+    reviewer.taskId,
+    { responseDigest: completion.responseDigest },
+    { root: s.root },
+  );
+  assert.equal(checked.valid, false);
+  assert.ok(
+    checked.errors.includes('review-evidence-summary-changed'),
+    `P7 RED 2: ${checked.errors.join('; ')}`,
+  );
+});
+
+test('a summary line binds only a review summary file of the packet directory by its digest (OSS-RL P7 RED 2)', (t) => {
+  const changed = sessionModule.evidenceSummaryChanged;
+  assert.equal(
+    typeof changed,
+    'function',
+    'P7 RED 2: native-session exports evidenceSummaryChanged',
+  );
+  const r = repo(t);
+  const dir = '.artifacts/tools/claude-review-packets';
+  // The same bytes at the summary path, under a sibling directory of the same length and under a name that is no
+  // review id: only the first is a summary file.
+  const bytes = '{"schema":"review-evidence-summary/v1"}\n';
+  const path = `${dir}/abcd1234-0123abcd.evidence.json`;
+  for (const file of [
+    path,
+    `${dir.slice(0, -1)}z/abcd1234-0123abcd.evidence.json`,
+    `${dir}/summary.evidence.json`,
+  ]) {
+    mkdirSync(join(r.root, dirname(file)), { recursive: true });
+    writeFileSync(join(r.root, file), bytes);
+  }
+  const digest = sha256(Buffer.from(bytes));
+  const prompt = (rest) => `head\n${SUMMARY_FILE_LINE}${rest}\ntail`;
+  assert.equal(changed(r.root, 'head\ntail'), false);
+  assert.equal(changed(r.root, prompt(`${path} ${digest}`)), false);
+  for (const rest of [
+    `${path} ${sha256(Buffer.from('other'))}`,
+    `${path} ${digest} more`,
+    `${dir.slice(0, -1)}z/abcd1234-0123abcd.evidence.json ${digest}`,
+    `${dir}/summary.evidence.json ${digest}`,
+    `${dir}/abcd1234-0123abce.evidence.json ${digest}`,
+  ])
+    assert.equal(changed(r.root, prompt(rest)), true, `P7 RED 2: ${rest}`);
+});
+
 test('runner evidence gaps move to the summary and a gap without a reason is refused (OSS-RL P7 RED 3)', (t) => {
   const r = repo(t);
   writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
@@ -9437,8 +9492,19 @@ test('runner evidence gaps move to the summary and a gap without a reason is ref
   mkdirSync(join(r.root, P7_DIR, 'coverage'), { recursive: true });
   const covered = build({}, { coverageDir: `${P7_DIR}/coverage` });
   assert.equal(summaryOf(r, covered, 'P7 RED 3').records[0].coverageDir, `${P7_DIR}/coverage`);
-  for (const coverageDir of ['coverage', `${P7_DIR}/../p7/coverage`, `${P7_DIR}/missing`])
-    assert.throws(() => build({}, { coverageDir }), /records\[0\]\.coverageDir/u, coverageDir);
+  for (const coverageDir of [
+    'coverage',
+    `${P7_DIR}/../p7/coverage`,
+    `${P7_DIR}/./coverage`,
+    `${P7_DIR}//coverage`,
+    `${P7_DIR}/missing`,
+    42,
+  ])
+    assert.throws(
+      () => build({}, { coverageDir }),
+      /records\[0\]\.coverageDir/u,
+      String(coverageDir),
+    );
 });
 
 // review-run --budget-check: the request as review-run takes it, before the runner, without runner evidence unless the
@@ -9524,6 +9590,67 @@ test('review-run --budget-check sizes the prompt by part before the runner and w
       over.budget.reviewers[0].parts['runner records'],
   );
   assert.deepEqual(reviewFiles(f.r), []);
+  // The flag may come first.
+  const first = spawnSync(
+    process.execPath,
+    [
+      cliPath,
+      'review-run',
+      '--budget-check',
+      '--parent-subject',
+      f.write('first-subject.json', SMALL_PARENT_SUBJECT),
+      '--basis',
+      'plan:helper-test/review-run',
+      '--reviewer-model',
+      'claude-opus-4-6',
+      '--session',
+      f.r.sessionId,
+      '--round',
+      '1',
+      '--out',
+      `${RUN_DIR}/r1-budget-first`,
+    ],
+    { cwd: f.r.root, encoding: 'utf8' },
+  );
+  assert.equal(first.status, 0, `P7 RED 5: ${first.stdout}${first.stderr}`.slice(0, 300));
+  assert.match(oneLine(first)[0], BUDGET_LINE);
+});
+
+test('a count past 9,999 shows as 9999+ and 9,999 as itself (OSS-RL P7 RED 5)', () => {
+  const line = helperModule.runnerCountLine;
+  assert.equal(typeof line, 'function', 'P7 RED 5: native-task-helper exports runnerCountLine');
+  assert.equal(
+    line({ records: 9999, exitNotZero: 10000 }),
+    '- Runner records: 9999, exit not 0: 9999+.',
+  );
+});
+
+test('the budget check of a native subject writes no subject response (OSS-RL P7 RED 5)', (t) => {
+  const r = settledExplorer(t, 'sample.txt holds the value 42.');
+  const out = '.artifacts/plans/helper-test/native-budget';
+  const checked = spawnSync(
+    process.execPath,
+    [
+      cliPath,
+      'review-run',
+      '--subject',
+      r.subject.taskId,
+      '--basis',
+      'plan:helper-test/review-run',
+      '--reviewer-model',
+      'claude-opus-4-6',
+      '--session',
+      r.sessionId,
+      '--round',
+      '1',
+      '--out',
+      out,
+      '--budget-check',
+    ],
+    { cwd: r.root, encoding: 'utf8' },
+  );
+  assert.equal(checked.status, 0, `P7 RED 5: ${checked.stdout}${checked.stderr}`.slice(0, 300));
+  assert.equal(existsSync(join(r.root, responsePathOf(r.subject.taskId))), false);
 });
 
 // Each branch the runner evidence decides is taken by the budget check as at registration, so the registered prompt is
@@ -9553,8 +9680,10 @@ test('registration builds no longer a prompt than the budget check of the same r
       prompt.length <= budget.budget.reviewers[0].chars,
       `P7 RED 5 ${name}: registered ${prompt.length} > budget ${budget.budget.reviewers[0].chars}`,
     );
+    checked.budgets[name] = budget.budget;
     return prompt;
   };
+  checked.budgets = {};
   const evidenceOf = (name, subject, records) => {
     const { snapshotDigest, logHeader } = buildClaudeNativeReview(
       { parentSubject: subject },
@@ -9598,6 +9727,18 @@ test('registration builds no longer a prompt than the budget check of the same r
     evidenceOf('na', SMALL_PARENT_SUBJECT, [record('na', 1, { purpose: 'red', expectedExit: 1 })]),
   );
   assert.ok(na.split('\n').includes(RED_LINE), 'RED line');
+  // The budget's runner records lines are registration's but for the count line, which shows the longest counts.
+  const naLine = (start) => na.split('\n').find((line) => line.startsWith(start));
+  assert.equal(
+    checked.budgets.na.reviewers[0].parts['runner records'],
+    [
+      naLine('- Read the runner evidence summary file'),
+      naLine(SUMMARY_FILE_LINE),
+      '- Runner records: 9999+, exit not 0: 9999+.',
+      RED_LINE,
+    ].reduce((sum, line) => sum + line.length + 1, 0),
+    'P7 RED 5 (나): the budget runner records part',
+  );
   // (라) the runner output directory holds the requirement source, which is shown under the copy directory.
   const dir = `${RUN_DIR}/ra-outputs`;
   mkdirSync(join(f.r.root, dir), { recursive: true });
@@ -9653,6 +9794,36 @@ test('a round that carries records gives them to the budget check, which then me
     prompt.length <= record.reviewers[0].chars,
     `P7 RED 5 (다): registered ${prompt.length} > budget ${record.reviewers[0].chars}`,
   );
+  // Round 1 takes the given records only when none is carried, as registration does.
+  const roundOne = (evidence, name) =>
+    spawnSync(
+      process.execPath,
+      [
+        cliPath,
+        'review-run',
+        '--parent-subject',
+        `${RUN_DIR}/r2-subject.json`,
+        '--runner-evidence',
+        evidence,
+        '--basis',
+        'plan:helper-test/carry',
+        '--reviewer-model',
+        'claude-opus-4-6',
+        '--session',
+        f.r.sessionId,
+        '--round',
+        '1',
+        '--out',
+        `${RUN_DIR}/${name}`,
+        '--budget-check',
+      ],
+      { cwd: f.r.root, encoding: 'utf8' },
+    );
+  const plain = roundOne(`${RUN_DIR}/r1-evidence.json`, 'r1-plain-budget');
+  assert.equal(plain.status, 0, `P7 RED 5 (다): ${plain.stdout}${plain.stderr}`.slice(0, 300));
+  const carriedOne = roundOne(`${RUN_DIR}/r2-evidence.json`, 'r1-carried-budget');
+  assert.equal(carriedOne.status, 1, carriedOne.stdout);
+  assert.match(carriedOne.stdout, /carry-path-unsupported/u);
 });
 
 test('review-run writes the selector shadow record and the prompt is the same with or without an index (OSS-RL P7 RED 6)', (t) => {
@@ -9729,29 +9900,98 @@ test('the budget check fits a prompt of exactly 12,000 characters and not one mo
     if (!existsSync(join(f.r.root, path))) writeFileSync(join(f.r.root, path), `# ${index}\n`);
     return path;
   };
+  // Sources of 100-character names up to the limit, the last one sized so the prompt reaches it exactly (a name stays
+  // under 255 characters).
+  const fillTo = (limit, measure) => {
+    const one = measure([source(0, 100)]);
+    const step = measure([source(0, 100), source(1, 100)]) - one;
+    let count = Math.floor((limit - one) / step);
+    if (limit - one - count * step > 150) count += 1;
+    const filled = Array.from({ length: count }, (_, i) => source(i, 100));
+    const length = 100 + (limit - measure(filled) - step);
+    return (extra) => [...filled, source(count + extra, length + extra)];
+  };
   let run = 0;
-  const budget = (sources) => {
+  const budget = (sources, args = []) => {
     run += 1;
     const checked = p7Run(f, {
       subject: { ...SMALL_PARENT_SUBJECT, requirementSources: sources },
-      args: ['--budget-check'],
+      args: ['--budget-check', ...args],
       out: `${RUN_DIR}/boundary-${run}`,
     });
     assert.ok(
       checked.budget,
       `P7 RED 5 boundary: ${checked.result.stdout}${checked.result.stderr}`.slice(0, 300),
     );
-    return { exit: checked.result.status, chars: checked.budget.reviewers[0].chars };
+    return { exit: checked.result.status, chars: checked.budget.reviewers.map((m) => m.chars) };
   };
-  // One source, then two: the second adds its shown path and the separator.
-  const one = budget([source(0, 100)]).chars;
-  const step = budget([source(0, 100), source(1, 100)]).chars - one;
-  const count = Math.floor((12000 - one) / step);
-  const filled = Array.from({ length: count }, (_, i) => source(i, 100));
-  const below = budget(filled).chars;
-  const last = source(count, 100 + (12000 - below - step));
-  const exact = budget([...filled, last]);
-  assert.deepEqual(exact, { exit: 0, chars: 12000 }, 'P7 RED 5 boundary: 12,000 characters fit');
-  const over = budget([...filled, source(count + 1, 100 + (12000 - below - step) + 1)]);
-  assert.deepEqual(over, { exit: 1, chars: 12001 }, 'P7 RED 5 boundary: 12,001 characters do not');
+  const largest = (sources, args) => Math.max(...budget(sources, args).chars);
+  const atBudget = fillTo(12000, (sources) => largest(sources));
+  assert.deepEqual(
+    budget(atBudget(0)),
+    { exit: 0, chars: [12000] },
+    'P7 RED 5 boundary: 12,000 characters fit',
+  );
+  assert.deepEqual(
+    budget(atBudget(1)),
+    { exit: 1, chars: [12001] },
+    'P7 RED 5 boundary: 12,001 characters do not',
+  );
+  // Registration takes a prompt of exactly 12,000 characters and refuses one more.
+  const register = (sources) => {
+    run += 1;
+    const name = `boundary-${run}`;
+    const subject = { ...SMALL_PARENT_SUBJECT, requirementSources: sources };
+    const { snapshotDigest, logHeader } = buildClaudeNativeReview(
+      { parentSubject: subject },
+      { root: f.r.root },
+    );
+    const log = `${RUN_DIR}/${name}.log`;
+    writeFileSync(join(f.r.root, log), `${logHeader}\nℹ pass 3\nexit=0\n`);
+    const evidence = f.write(`${name}-evidence.json`, {
+      runner: 'lead-runner',
+      records: [
+        {
+          command: 'node --test scripts/ci/sample.test.mjs',
+          exit: 0,
+          environment: 'repository root',
+          observedResult: 'all pass `ℹ pass 3`',
+          outputPaths: [log],
+          sourceDigest: snapshotDigest,
+        },
+      ],
+    });
+    const registered = p7Run(f, { subject, evidence, out: `${RUN_DIR}/${name}` });
+    return registered.result.status === 0
+      ? { exit: 0, chars: registeredPrompt(f, registered).length }
+      : { exit: registered.result.status, error: String(registered.record?.error) };
+  };
+  const atRegistration = fillTo(12000, (sources) => register(sources).chars);
+  assert.deepEqual(
+    register(atRegistration(0)),
+    { exit: 0, chars: 12000 },
+    'P7 RED 5 boundary: registration takes 12,000 characters',
+  );
+  const refused = register(atRegistration(1));
+  assert.equal(refused.exit, 1, 'P7 RED 5 boundary: registration refuses 12,001 characters');
+  assert.match(refused.error, /reviewer-prompt-exceeds-12000-chars \(12001;/u);
+  // e3 members carry different item lines: the check fits only when every member fits.
+  writeCriteriaItems(f.r, 'documents', 'D', 8);
+  writeFileSync(
+    join(f.r.root, CRITERIA_DIR, 'agent-workflow-tooling.md'),
+    `# tooling\n\n${Array.from({ length: 8 }, (_, i) => `### W${i + 1}. item\n`).join('\n')}`,
+  );
+  execFileSync('git', ['add', CRITERIA_DIR], { cwd: f.r.root });
+  const e3 = [
+    '--composition',
+    'e3',
+    '--reviewers',
+    '2',
+    '--criteria',
+    'documents,agent-workflow-tooling',
+  ];
+  const e3Over = budget(fillTo(12001, (sources) => largest(sources, e3))(0), e3);
+  assert.equal(Math.max(...e3Over.chars), 12001, JSON.stringify(e3Over.chars));
+  assert.ok(Math.min(...e3Over.chars) <= 12000, JSON.stringify(e3Over.chars));
+  assert.equal(e3Over.exit, 1, 'P7 RED 5 boundary: one e3 member over the limit is over');
 });
