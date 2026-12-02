@@ -25,6 +25,18 @@ WEB_DEPLOY_INPUT_PATHS=(
   infra/deploy/user
   ':(exclude)infra/deploy/user/api'
   .github/workflows/web-cd.yml
+  .github/actions/cd-assume-role
+  .github/actions/cd-confirm-sbom
+  .github/actions/cd-deploy-tag
+  .github/actions/cd-document-hash
+  .github/actions/cd-external-smoke
+  .github/actions/cd-host-command
+  .github/actions/cd-oci-build
+  .github/actions/cd-oci-push
+  .github/actions/cd-registry-login
+  .github/actions/cd-smoke-recover
+  .github/actions/cd-stage-record
+  .github/actions/cd-verify-provenance
 )
 
 API_DEPLOY_INPUT_PATHS=(
@@ -57,6 +69,18 @@ API_DEPLOY_INPUT_PATHS=(
   infra/observability/grafana/dashboards
   infra/observability/gateway
   .github/workflows/api-cd.yml
+  .github/actions/cd-assume-role
+  .github/actions/cd-confirm-sbom
+  .github/actions/cd-deploy-tag
+  .github/actions/cd-document-hash
+  .github/actions/cd-external-smoke
+  .github/actions/cd-host-command
+  .github/actions/cd-oci-build
+  .github/actions/cd-oci-push
+  .github/actions/cd-registry-login
+  .github/actions/cd-smoke-recover
+  .github/actions/cd-stage-record
+  .github/actions/cd-verify-provenance
 )
 
 BACKOFFICE_DEPLOY_INPUT_PATHS=(
@@ -78,6 +102,16 @@ BACKOFFICE_DEPLOY_INPUT_PATHS=(
   infra/deploy/backoffice-web
   infra/deploy/user/api/ssm/secret_bundle.py
   .github/workflows/backoffice-cd.yml
+  .github/actions/cd-assume-role
+  .github/actions/cd-confirm-sbom
+  .github/actions/cd-deploy-tag
+  .github/actions/cd-document-hash
+  .github/actions/cd-host-command
+  .github/actions/cd-oci-build
+  .github/actions/cd-oci-push
+  .github/actions/cd-registry-login
+  .github/actions/cd-stage-record
+  .github/actions/cd-verify-provenance
 )
 
 run=${1:?the run commit}

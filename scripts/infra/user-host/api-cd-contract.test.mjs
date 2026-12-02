@@ -12,12 +12,17 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  buildImages,
   copySources,
   jobs,
+  localActions,
+  pairs,
   permissions,
   pushPaths,
+  readWorkflow,
   runScript,
   stalePaths,
+  stepEnv,
   stepIndex,
   steps,
   triggers,
@@ -38,8 +43,9 @@ import {
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const read = (path) => readFileSync(resolve(repoRoot, path), 'utf8');
-const workflow = read('.github/workflows/api-cd.yml');
-const webWorkflow = read('.github/workflows/web-cd.yml');
+// composite action(.github/actions/cd-*)까지 펼친 글이다(cd-workflow-text.mjs readWorkflow).
+const workflow = readWorkflow(repoRoot, '.github/workflows/api-cd.yml');
+const webWorkflow = readWorkflow(repoRoot, '.github/workflows/web-cd.yml');
 const JOBS = jobs(workflow);
 const WEB_JOBS = jobs(webWorkflow);
 const IMAGES = STAGES.api.images;
@@ -162,7 +168,13 @@ const BUILDS = [
     context: 'infra/observability',
   },
 ];
-const loopOf = (names) => new RegExp(`for name in ${names.join(' ')}; do`, 'u');
+// composite action에 넘긴 `<image>=<digest 식>` 쌍(image 순서는 배포 기록 순서). `source`는 식의 접두어, `suffix`는 꼬리.
+const bundlePairs = (source, suffix = '_digest') =>
+  IMAGES.map((name) => [name, `\${{ ${source}${name.replaceAll('-', '_')}${suffix} }}`]);
+const bundleValues = (source, suffix = '_digest') =>
+  bundlePairs(source, suffix)
+    .map(([, value]) => value)
+    .join(' ');
 
 test('the build job builds the API bundle images with a pinned SBOM generator and scans them before push', () => {
   assert.deepEqual(
@@ -171,22 +183,24 @@ test('the build job builds the API bundle images with a pinned SBOM generator an
   );
   const list = steps(JOBS.build);
   const build = list[stepIndex(list, /docker buildx build/u)].body;
-  const commands = build.split('docker buildx build').slice(1);
+  // cd-oci-build는 `images` 줄마다 같은 build 명령 하나를 돈다(줄: 이름, build context, Dockerfile·target).
+  const env = stepEnv(build);
+  assert.equal(env.BUILDER, 'api-cd');
   assert.deepEqual(
-    commands.map((command) => [
-      /--file (\S+)/u.exec(command)?.[1],
-      /--target (\S+)/u.exec(command)?.[1],
-      /dest=\$RUNNER_TEMP\/([a-z-]+)\.oci/u.exec(command)?.[1],
-      /,tar=false" (\S+)\n/u.exec(command)?.[1],
-    ]),
+    buildImages(env.IMAGES).map(({ name, file, target, context }) => [file, target, name, context]),
     BUILDS.map(({ name, file, target, context }) => [file, target, name, context]),
   );
+  const commands = runScript(build).split('docker buildx build').slice(1);
+  assert.equal(commands.length, 1);
+  assert.match(runScript(build), /^while read -r name context flags; do$/mu);
+  assert.match(runScript(build), /^done <<<"\$IMAGES"$/mu);
   for (const command of commands) {
     for (const flag of [
-      '--builder api-cd',
+      '--builder "$BUILDER"',
       '--platform linux/amd64',
       '--attest "type=sbom,generator=$SBOM_SCANNER_IMAGE"',
       '--provenance=false',
+      '--output "type=oci,dest=$RUNNER_TEMP/$name.oci,tar=false" "$context"',
     ])
       assert.ok(command.includes(flag), flag);
   }
@@ -200,14 +214,17 @@ test('the build job builds the API bundle images with a pinned SBOM generator an
   assert.doesNotMatch(build, /--sbom=|--build-arg|secret/u);
   const scan = stepIndex(list, /image-secret-scan\.mjs/u);
   assert.deepEqual(
-    [...list[scan].body.matchAll(/"\$RUNNER_TEMP\/([a-z-]+)\.oci"/gu)].map((match) => match[1]),
+    buildImages(stepEnv(list[scan].body).IMAGES).map(({ name }) => name),
     [...IMAGES],
     'every pushed layout is scanned',
   );
+  assert.match(runScript(list[scan].body), /layouts\+=\("\$RUNNER_TEMP\/\$name\.oci"\)/u);
+  assert.match(runScript(list[scan].body), /image-secret-scan\.mjs "\$\{layouts\[@\]\}"$/mu);
   const push = stepIndex(list, /skopeo copy/u);
   const assume = stepIndex(list, /configure-aws-credentials@/u);
   assert.ok(stepIndex(list, /docker buildx build/u) < scan && scan < assume && assume < push);
-  assert.match(list[push].body, loopOf(IMAGES));
+  assert.equal(stepEnv(list[push].body).IMAGES, IMAGES.join(' '));
+  assert.match(list[push].body, /for name in "\$\{names\[@\]\}"; do/u);
   assert.match(list[push].body, /echo "\$\{name\/\/-\/_\}_digest=\$digest" >> "\$GITHUB_OUTPUT"/u);
   for (const name of IMAGES) {
     const key = `${name.replaceAll('-', '_')}_digest`;
@@ -461,19 +478,25 @@ test('provenance, SBOM, deploy records and the document hash are checked before 
   const lastAttest = list.map(({ body }) => /actions\/attest@/u.test(body)).lastIndexOf(true);
   assert.ok(verify > lastAttest && verify < send, 'attest → verify → send');
   const body = list[verify].body;
-  assert.match(body, /--signer-workflow "\$GITHUB_REPOSITORY\/\.github\/workflows\/api-cd\.yml"/u);
+  const env = stepEnv(body);
+  assert.match(
+    body,
+    /--signer-workflow "\$GITHUB_REPOSITORY\/\.github\/workflows\/\$SIGNER_WORKFLOW"/u,
+  );
+  assert.equal(env.SIGNER_WORKFLOW, 'api-cd.yml');
   assert.match(body, /--source-ref refs\/heads\/main/u);
   assert.match(body, /--deny-self-hosted-runners/u);
   assert.match(body, /--source-digest "\$GITHUB_SHA"/u, 'a push run deploys only its own commit');
-  assert.match(body, loopOf(IMAGES));
+  assert.deepEqual(pairs(env.DIGESTS), bundlePairs('steps.request.outputs.'));
+  assert.match(body, /for pair in "\$\{pairs\[@\]\}"; do match\+=\("--\$pair"\); done/u);
   assert.match(
     body,
-    /release-record\.mjs match --stage=api --source="\$source" --api="\$API" --api-migrate="\$API_MIGRATE" \\\n\s+--observability-config="\$OBSERVABILITY_CONFIG"/u,
+    /release-record\.mjs match --stage="\$STAGE" --source="\$source" "\$\{match\[@\]\}"/u,
   );
-  assert.match(
-    body,
-    /for name in api-migrate observability-config; do\n[^\n]*\$RUNNER_TEMP\/\$name\.source/u,
-  );
+  assert.equal(env.STAGE, 'api');
+  // 묶음의 첫 image(api)가 정한 source commit과 나머지 image가 같아야 하고, API 묶음은 dispatch에서도 예외가 없다.
+  assert.match(body, /for name in "\$\{names\[@\]:1\}"; do\n[^\n]*\$RUNNER_TEMP\/\$name\.source/u);
+  assert.equal(env.DISPATCH_MAY_DIFFER, '');
   for (const [label, pattern] of [
     ['the newer change check', /deploy-inputs-current\.sh "\$GITHUB_SHA" origin\/main api$/mu],
     ['the SBOM check', /release-record\.mjs check-sbom/u],
@@ -484,14 +507,23 @@ test('provenance, SBOM, deploy records and the document hash are checked before 
     assert.ok(position >= 0 && position < send, `${label} runs before sending`);
   }
   const hash = list[stepIndex(list, /describe-document/u)].body;
-  assert.ok(hash.includes(`sha256sum ${API_DOCUMENT_PATH} `), 'the API document generated file');
+  assert.ok(hash.includes('sha256sum "$DOCUMENT_PATH" '));
+  assert.equal(stepEnv(hash).DOCUMENT_PATH, API_DOCUMENT_PATH, 'the API document generated file');
   assert.match(workflow, new RegExp(`^ {2}DEPLOY_DOCUMENT: ${API_DOCUMENT_NAME}$`, 'mu'));
 });
 
 test('every record helper call names the API stage and every deploy output it reads exists', () => {
-  const calls = [...workflow.matchAll(/release-record\.mjs (\S+)([^\n]*)/gu)];
+  // composite action 안 호출은 `--stage="$STAGE"`이고 그 step env의 STAGE가 단계다.
+  const calls = Object.values(JOBS)
+    .flatMap(steps)
+    .flatMap(({ body }) =>
+      [...body.matchAll(/release-record\.mjs (\S+)([^\n]*)/gu)].map(([, command, rest]) => [
+        command,
+        rest.replace(/^ --stage="\$STAGE" /u, ` --stage=${stepEnv(body).STAGE} `),
+      ]),
+    );
   assert.ok(calls.length >= 5);
-  for (const [, command, rest] of calls) {
+  for (const [command, rest] of calls) {
     if (['attestation-manifest', 'check-sbom'].includes(command)) continue;
     assert.match(rest, /^ --stage=api /u, command);
   }
@@ -540,21 +572,27 @@ test('the host command carries only the action and the API bundle digests under 
     list('names'),
     Object.keys(document.parameters).filter((name) => name !== 'action'),
   );
-  const sends = [
-    ...workflow.matchAll(/ssm-send\.sh ([^\s;]+) ([^\s;]+) ([^\s;]+) ([^\s;]+) ([^\s;]+)/gu),
-  ].map((m) => m.slice(1));
+  // cd-host-command·cd-smoke-recover는 digest 목록 env를 그 순서 그대로 document parameter 순서로 넘긴다.
+  const sends = [...workflow.matchAll(/ssm-send\.sh ([^\s;]+) ([^\s;]+) ([^\s;]+)/gu)].map((m) =>
+    m.slice(1),
+  );
   assert.deepEqual(sends, [
-    ['"$ACTION"', '"$API"', '"$API_MIGRATE"', '"$OBSERVABILITY_CONFIG"', '"$HASH"'],
-    [
-      'rollback',
-      '"$ROLLBACK_API"',
-      '"$ROLLBACK_API_MIGRATE"',
-      '"$ROLLBACK_OBSERVABILITY_CONFIG"',
-      '"$HASH"',
-    ],
-    ['maintenance', '"$API"', '"$API_MIGRATE"', '"$OBSERVABILITY_CONFIG"', '"$HASH"'],
+    ['"$ACTION"', '"${digests[@]}"', '"$HASH"'],
+    ['rollback', '"${previous[@]}"', '"$HASH"'],
+    ['maintenance', '"${current[@]}"', '"$HASH"'],
   ]);
   assert.equal((workflow.match(/ssm-send\.sh /gu) ?? []).length, sends.length);
+  const deploySteps = steps(JOBS.deploy);
+  const send = deploySteps.find(({ body }) => /ssm-send\.sh "\$ACTION"/u.test(body));
+  const recover = deploySteps.find(
+    ({ name }) => name === 'Roll back after a failed external smoke',
+  );
+  assert.equal(stepEnv(send.body).DIGESTS, bundleValues('steps.request.outputs.'));
+  assert.equal(stepEnv(recover.body).DIGESTS, bundleValues('steps.request.outputs.'));
+  assert.equal(
+    stepEnv(recover.body).ROLLBACK_DIGESTS,
+    bundleValues('steps.plan.outputs.rollback_', ''),
+  );
 });
 
 test('no workflow artifact is uploaded, no per-node SSM invocation is read and dispatch inputs reach shells only through env', () => {
@@ -572,8 +610,9 @@ test('the external smoke checks the public paths that stay the same with or with
   const smoke = steps(JOBS.deploy).find(
     ({ name }) => name === 'Smoke the public host from outside',
   );
-  assert.match(smoke.body, /external-smoke\.mjs --mode=serving \|/u);
-  assert.doesNotMatch(JOBS.deploy, /--mode=maintenance|mode=maintenance/u);
+  assert.match(smoke.body, /external-smoke\.mjs --mode="\$MODE" \|/u);
+  assert.equal(stepEnv(smoke.body).MODE, 'serving');
+  assert.doesNotMatch(JOBS.deploy, /--mode=maintenance|mode=maintenance|MODE: maintenance/u);
 });
 
 // recover step의 script를 가짜 ssm-send.sh 위에서 돌린다. codes는 동작별 exit code, 결과는 보낸 동작 순서·exit·요약.
@@ -589,12 +628,10 @@ function runRecover(script, { rollbackApi, codes }) {
       PATH: process.env.PATH,
       CALLS: join(root, 'calls'),
       GITHUB_STEP_SUMMARY: join(root, 'summary'),
-      ROLLBACK_API: rollbackApi,
-      ROLLBACK_API_MIGRATE: rollbackApi ? 'sha256:previous-migrate' : '',
-      ROLLBACK_OBSERVABILITY_CONFIG: rollbackApi ? 'sha256:previous-config' : '',
-      API: 'sha256:new-api',
-      API_MIGRATE: 'sha256:new-migrate',
-      OBSERVABILITY_CONFIG: 'sha256:new-config',
+      ROLLBACK_DIGESTS: rollbackApi
+        ? `${rollbackApi} sha256:previous-migrate sha256:previous-config`
+        : '',
+      DIGESTS: 'sha256:new-api sha256:new-migrate sha256:new-config',
       HASH: 'document-hash',
     };
     const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
@@ -670,12 +707,14 @@ test('tag and record follow web-cd: they run after a successful deploy, skip wha
   const condition = (job) => /^ {4}if: (.+)$/mu.exec(job)?.[1];
   for (const name of ['tag', 'record'])
     assert.equal(condition(JOBS[name]), condition(WEB_JOBS[name]));
-  assert.match(JOBS.tag, loopOf(IMAGES));
-  assert.match(JOBS.tag, /already tagged \$IMAGE_TAG/u);
+  const tag = steps(JOBS.tag).find(({ body }) => /already tagged \$IMAGE_TAG/u.test(body));
+  assert.deepEqual(pairs(stepEnv(tag.body).DIGESTS), bundlePairs('needs.deploy.outputs.'));
+  assert.match(tag.body, /for pair in "\$\{pairs\[@\]\}"; do/u);
   assert.match(JOBS.record, /gh release view "\$GIT_TAG"/u);
   const record = steps(JOBS.record).at(-1).body;
+  assert.equal(stepEnv(steps(JOBS.record).at(-1).body).STAGE, 'api');
   const order = [
-    'release-record.mjs record --stage=api',
+    'release-record.mjs record --stage="$STAGE"',
     'public-record-scan.mjs "$RUNNER_TEMP/record.md"',
     'cat "$RUNNER_TEMP/record.md" >> "$GITHUB_STEP_SUMMARY"',
     'gh release create',
@@ -699,7 +738,7 @@ test('tag and record follow web-cd: they run after a successful deploy, skip wha
 });
 
 // 배포 입력: 그 workflow가 build하는 image의 Dockerfile·COPY 원본·.dockerignore, 그 workflow가 대조하는 SSM document의 원본·
-// 생성본, 그 workflow 자신. 배포 입력 파일마다 그 입력을 배포하는 workflow만 걸린다(API 묶음 조각·document 원본은 api-cd만,
+// 생성본, 그 workflow 자신과 그것이 부르는 CD composite action. 배포 입력 파일마다 그 입력을 배포하는 workflow만 걸린다(API 묶음 조각·document 원본은 api-cd만,
 // web document 원본은 web-cd만, 공유 package·lockfile·.dockerignore·두 document가 담는 lib.sh는 둘 다). filter는 배포 입력
 // 밖의 tracked 파일을 걸지 않는다.
 const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
@@ -728,6 +767,7 @@ const INPUTS = {
     COMPOSE_PATH,
     DOCUMENT_PATH,
     '.github/workflows/web-cd.yml',
+    ...expand(localActions(read('.github/workflows/web-cd.yml'))),
   ]),
   'api-cd': new Set([
     ...expand(copySources(repoRoot, 'infra/deploy/api/Dockerfile', '')),
@@ -742,6 +782,7 @@ const INPUTS = {
     SECRET_CONTRACT_PATH,
     API_DOCUMENT_PATH,
     '.github/workflows/api-cd.yml',
+    ...expand(localActions(read('.github/workflows/api-cd.yml'))),
   ]),
 };
 const FILTERS = { 'web-cd': pushPaths(webWorkflow), 'api-cd': pushPaths(workflow) };

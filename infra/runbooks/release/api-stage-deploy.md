@@ -23,7 +23,10 @@ host의 one-off container가 한다.
 | `record` | deploy 성공(tag 결과와 상관없이)                         | `contents: write`                                                            | 단계 기록을 만들어 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-api-<UTC YYYYMMDD>-<run>` 본문에 쓴다                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 - Workflow 최상위 권한은 `contents: read`이고 write는 위 job에만 있다(`scripts/ci/contracts/github-workflow-trust.test.mjs`).
-  Workflow 글의 신뢰 경계는 `scripts/infra/user-host/api-cd-contract.test.mjs`가 고정한다.
+  Workflow 글의 신뢰 경계는 `scripts/infra/user-host/api-cd-contract.test.mjs`가 고정한다. CD 셋의 공통 단계(role assume·registry
+  login, OCI build·scan·push, provenance·SBOM 확인, document hash, host 명령·외부 smoke·되돌림, deploy tag, 단계 기록)는
+  composite action `.github/actions/cd-*`가 원본이고 deploy job 안에서 돌아 OIDC claim·attestation signer는 이 workflow 그대로다.
+  계약 test는 그 action까지 펼친 글(`scripts/infra/user-host/cd-workflow-text.mjs`)을 본다.
 - API role은 Web role과 나뉜다. Publish role은 세 API repository만 push·retag하고, deploy role은 environment `production-api`에서만
   `dormduri-api-deploy` document를 배포 대상 tag의 node에 보낸다. 어느 role도 secret을 읽지 않는다(정책 원본
   [`infra/aws/iam/`](../../aws/iam/)).
@@ -32,8 +35,8 @@ host의 one-off container가 한다.
   `packages/eslint-config/package.json`, root lockfile·workspace 파일,
   `infra/deploy/api/**`, `infra/db/**`), `.dockerignore`, 관측 설정 image가 복사하는 운영 관측 설정(`infra/observability/Dockerfile`
   `COPY` 원본, local compose·예시·README는 빠짐), API 묶음 조각·document 원본(`infra/deploy/user/api/**`), 두 document가 같이 담는
-  `infra/deploy/user/ssm/lib.sh`와 이 workflow다. 공유 package·lockfile·`.dockerignore`·`lib.sh`를 바꾼 merge는
-  `web-cd`와 `api-cd`를 함께 시작한다.
+  `infra/deploy/user/ssm/lib.sh`와 이 workflow·그것이 부르는 CD 공통 단계 action(`.github/actions/cd-*`)이다. 공유 package·lockfile·
+  `.dockerignore`·`lib.sh`·CD 공통 단계 action을 바꾼 merge는 `web-cd`와 `api-cd`를 함께 시작한다.
 - Run log와 run 요약은 7일 뒤 지워진다. 남길 것(멈춘 실행의 멈춘 조건·복구 결과, host `RESULT=` 줄, 첫 실행의 공개 기록 검사
   결과)은 7일 안에 그 단계 이슈 댓글로 옮긴다. 단계 기록은 Release 본문이라 보존 기간과 상관없다.
 

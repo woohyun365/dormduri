@@ -134,7 +134,18 @@ test('external GitHub Actions stay pinned to immutable full commit SHAs', () => 
   assert.ok(actionFiles.length > 0, 'the local setup action must be checked');
   for (const [fileName, source] of sources) {
     const references = externalActionReferences(source);
-    assert.ok(references.length > 0, `${fileName} must declare at least one external action`);
+    // Every external `uses:` line must read as owner@ref (a reference without `@` fails here). Each workflow declares at
+    // least one external action; a composite action of run steps only (a CD common step) may declare none.
+    const externalUses = [...source.matchAll(/^\s*-?\s*uses:\s*(\S+)/gmu)].filter(
+      ([, target]) => !target.startsWith('./'),
+    );
+    assert.equal(
+      references.length,
+      externalUses.length,
+      `${fileName}: every external uses line is read`,
+    );
+    if (workflowFiles.includes(fileName))
+      assert.ok(references.length > 0, `${fileName} must declare at least one external action`);
     for (const { owner, reference } of references) {
       assert.match(reference, /^[a-f0-9]{40}$/u, `${fileName}: ${owner}@${reference}`);
     }

@@ -1,0 +1,45 @@
+name: CD deploy tag
+description: >-
+  Add the deploy tag to every deployed digest so the ECR lifecycle keeps the recent deploys. Run it after
+  cd-assume-role with the publish role. The output names no registry host.
+
+inputs:
+  image-tag:
+    description: The deploy tag (release-record.mjs tags `image_tag`).
+    required: true
+  digests:
+    description: '`<image name>=<digest>` pairs, space separated.'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Add the deploy tag to the digests
+      shell: bash
+      env:
+        IMAGE_TAG: ${{ inputs.image-tag }}
+        DIGESTS: ${{ inputs.digests }}
+      run: |
+        read -ra pairs <<<"$DIGESTS"
+        for pair in "${pairs[@]}"; do
+          name=${pair%%=*}
+          digest=${pair#*=}
+          # 다시 실행한 job이 이미 붙인 tag에서 멈추지 않게, 같은 digest에 같은 tag가 있으면 건너뛴다(tag immutability).
+          existing=$(aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageTag="$IMAGE_TAG" \
+            --accepted-media-types application/vnd.oci.image.index.v1+json \
+            --query 'images[0].imageId.imageDigest' --output text)
+          if [ "$existing" = "$digest" ]; then
+            echo "dormduri/$name@$digest already tagged $IMAGE_TAG"
+            continue
+          fi
+          # 명령 치환이 끝 줄바꿈을 지워 manifest 원문 그대로 다시 올린다(바이트가 다르면 digest가 달라 거부된다).
+          manifest=$(aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageDigest="$digest" \
+            --accepted-media-types application/vnd.oci.image.index.v1+json \
+            --query 'images[0].imageManifest' --output text)
+          tagged=$(aws ecr put-image --repository-name "dormduri/$name" --image-tag "$IMAGE_TAG" \
+            --image-manifest "$manifest" \
+            --image-manifest-media-type application/vnd.oci.image.index.v1+json --image-digest "$digest" \
+            --query image.imageId.imageDigest --output text)
+          [ "$tagged" = "$digest" ] || { echo "$name: tagged digest differs"; exit 1; }
+          echo "dormduri/$name@$digest tagged $IMAGE_TAG"
+        done

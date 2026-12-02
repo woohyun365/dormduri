@@ -13,10 +13,15 @@ import {
   copySources,
   jobs,
   permissions,
+  buildImages,
+  localActions,
+  pairs,
   pushPaths,
+  readWorkflow,
   runScript,
   stalePaths,
   stepIndex,
+  stepEnv,
   steps,
   triggers,
 } from '../user-host/cd-workflow-text.mjs';
@@ -36,8 +41,9 @@ import {
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const read = (path) => readFileSync(resolve(repoRoot, path), 'utf8');
-const workflow = read('.github/workflows/backoffice-cd.yml');
-const apiWorkflow = read('.github/workflows/api-cd.yml');
+// composite action(.github/actions/cd-*)까지 펼친 글이다(cd-workflow-text.mjs readWorkflow).
+const workflow = readWorkflow(repoRoot, '.github/workflows/backoffice-cd.yml');
+const apiWorkflow = readWorkflow(repoRoot, '.github/workflows/api-cd.yml');
 const JOBS = jobs(workflow);
 const API_JOBS = jobs(apiWorkflow);
 const IMAGES = STAGES.backoffice.images;
@@ -104,40 +110,52 @@ test('the build job builds the four images with the api-cd tool pins and scans t
   }
   const postgres = /^ {8}image: (postgres:\S+)$/mu;
   assert.equal(postgres.exec(JOBS.build)[1], postgres.exec(API_JOBS.build)[1]);
-  const build = runScript(step('build', 'Build the four images as OCI layouts with an SBOM').body);
-  for (const [name, file, context] of [
-    ['backoffice-api', 'infra/deploy/backoffice-api/Dockerfile --target runtime', '.'],
-    ['backoffice-web', 'infra/deploy/backoffice-web/Dockerfile --target runtime', '.'],
-    [
-      'backoffice-ingress',
-      'infra/deploy/backoffice/ingress/Dockerfile',
-      'infra/deploy/backoffice/ingress',
-    ],
-    [
-      'backoffice-observability-config',
-      'infra/deploy/backoffice/alloy/Dockerfile',
-      'infra/deploy/backoffice/alloy',
-    ],
-  ]) {
-    assert.ok(
-      build.includes(
-        `--file ${file} \\\n  --output "type=oci,dest=$RUNNER_TEMP/${name}.oci,tar=false" ${context}\n`,
-      ),
+  // cd-oci-build는 `images` 줄(이름, build context, Dockerfile·target)마다 같은 build 명령 하나를 돈다.
+  const buildStep = step('build', 'Build the images as OCI layouts with an SBOM').body;
+  const build = runScript(buildStep);
+  assert.equal(stepEnv(buildStep).BUILDER, 'backoffice-cd');
+  assert.deepEqual(
+    buildImages(stepEnv(buildStep).IMAGES).map(({ name, file, target, context }) => [
       name,
-    );
-  }
+      file,
+      target,
+      context,
+    ]),
+    [
+      ['backoffice-api', 'infra/deploy/backoffice-api/Dockerfile', 'runtime', '.'],
+      ['backoffice-web', 'infra/deploy/backoffice-web/Dockerfile', 'runtime', '.'],
+      [
+        'backoffice-ingress',
+        'infra/deploy/backoffice/ingress/Dockerfile',
+        undefined,
+        'infra/deploy/backoffice/ingress',
+      ],
+      [
+        'backoffice-observability-config',
+        'infra/deploy/backoffice/alloy/Dockerfile',
+        undefined,
+        'infra/deploy/backoffice/alloy',
+      ],
+    ],
+  );
+  assert.ok(
+    build.includes('--output "type=oci,dest=$RUNNER_TEMP/$name.oci,tar=false" "$context"\n'),
+  );
   assert.equal(
     (build.match(/--attest "type=sbom,generator=\$SBOM_SCANNER_IMAGE" --provenance=false/gu) ?? [])
       .length,
-    4,
+    1,
   );
   const list = steps(JOBS.build);
   const scan = stepIndex(list, /image-secret-scan\.mjs/u);
   assert.ok(
     scan > stepIndex(list, /docker buildx build/u) && scan < stepIndex(list, /skopeo copy/u),
   );
-  for (const name of IMAGES)
-    assert.match(list[scan].body, new RegExp(`\\$RUNNER_TEMP/${name}\\.oci`, 'u'));
+  assert.deepEqual(
+    buildImages(stepEnv(list[scan].body).IMAGES).map(({ name }) => name),
+    [...IMAGES],
+  );
+  assert.match(runScript(list[scan].body), /layouts\+=\("\$RUNNER_TEMP\/\$name\.oci"\)/u);
   // 생성 step은 api-cd의 것과 같고 NODE_IMAGE만 백오피스 API Dockerfile에서 읽는다.
   const generate = (source) =>
     runScript(steps(source).find(({ name }) => name.startsWith('Generate the Prisma client')).body);
@@ -197,8 +215,15 @@ test('freshness, provenance, SBOM, deploy records and the document hash are chec
     /check-sbom/u,
     /release-record\.mjs plan --stage=backoffice/u,
     /describe-document --name "\$DEPLOY_DOCUMENT"/u,
-    /ssm-send\.sh "\$ACTION" "\$API" "\$WEB" "\$INGRESS" "\$OBS" "\$HASH"/u,
+    /ssm-send\.sh "\$ACTION" "\$\{digests\[@\]\}" "\$HASH"/u,
   ].map((pattern) => stepIndex(list, pattern));
+  // host 명령은 네 digest를 document parameter 순서(앱 셋, 관측 설정)로 넘긴다.
+  assert.equal(
+    stepEnv(list.at(order.at(-1)).body).DIGESTS,
+    IMAGES.map((name) => `\${{ steps.request.outputs.${name.replaceAll('-', '_')}_digest }}`).join(
+      ' ',
+    ),
+  );
   assert.ok(
     order.every((index) => index >= 0),
     JSON.stringify(order),
@@ -207,23 +232,29 @@ test('freshness, provenance, SBOM, deploy records and the document hash are chec
     [...order].sort((a, b) => a - b),
     order,
   );
-  const verify = runScript(step('deploy', 'Verify the provenance of the four images').body);
+  const verifyStep = step('deploy', 'Verify the provenance of the images').body;
+  const verify = runScript(verifyStep);
   assert.match(
     verify,
-    /--signer-workflow "\$GITHUB_REPOSITORY\/\.github\/workflows\/backoffice-cd\.yml"/u,
+    /--signer-workflow "\$GITHUB_REPOSITORY\/\.github\/workflows\/\$SIGNER_WORKFLOW"/u,
   );
+  assert.equal(stepEnv(verifyStep).SIGNER_WORKFLOW, 'backoffice-cd.yml');
   assert.match(verify, /--source-ref refs\/heads\/main/u);
   assert.match(verify, /--deny-self-hosted-runners/u);
-  assert.match(
-    verify,
-    /for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do/u,
+  assert.deepEqual(
+    pairs(stepEnv(verifyStep).DIGESTS),
+    IMAGES.map((name) => [
+      name,
+      `\${{ steps.request.outputs.${name.replaceAll('-', '_')}_digest }}`,
+    ]),
   );
+  // 앱 image 셋은 언제나 한 source commit이고, 관측 설정만 dispatch에서 다를 수 있다(기록 대조가 지금 serving 것인지 본다).
+  assert.equal(stepEnv(verifyStep).DISPATCH_MAY_DIFFER, 'backoffice-observability-config');
+  assert.deepEqual(STAGES.backoffice.legacyImages, ['backoffice-observability-config']);
   assert.match(workflow, new RegExp(`^ {2}DEPLOY_DOCUMENT: ${DEPLOY_DOCUMENT_NAME}$`, 'mu'));
-  assert.ok(
-    step('deploy', 'Check the deploy document hash').body.includes(
-      `sha256sum ${DEPLOY_DOCUMENT_PATH} `,
-    ),
-  );
+  const hash = step('deploy', 'Check the deploy document hash').body;
+  assert.ok(hash.includes('sha256sum "$DOCUMENT_PATH" '));
+  assert.equal(stepEnv(hash).DOCUMENT_PATH, DEPLOY_DOCUMENT_PATH);
 });
 
 test('there is no external smoke: the record smoke is the host smoke summary the stage record accepts', () => {
@@ -242,9 +273,16 @@ test('there is no external smoke: the record smoke is the host smoke summary the
 });
 
 test('every record helper call names the backoffice stage and every deploy output it reads exists', () => {
-  const calls = [...workflow.matchAll(/release-record\.mjs (plan|match|record|tags)\b[^\n]*/gu)];
+  // composite action 안 호출은 `--stage="$STAGE"`이고 그 step env의 STAGE가 단계다.
+  const calls = Object.values(JOBS)
+    .flatMap(steps)
+    .flatMap(({ body }) =>
+      [...body.matchAll(/release-record\.mjs (plan|match|record|tags)\b[^\n]*/gu)].map(([line]) =>
+        line.replace('--stage="$STAGE"', `--stage=${stepEnv(body).STAGE}`),
+      ),
+    );
   assert.equal(calls.length, 4);
-  for (const [line] of calls) assert.match(line, /--stage=backoffice/u, line);
+  for (const line of calls) assert.match(line, /--stage=backoffice/u, line);
   const outputs = new Set(
     [...JOBS.deploy.matchAll(/^ {6}([a-z_]+): \$\{\{ steps\./gmu)].map((m) => m[1]),
   );
@@ -285,14 +323,18 @@ test('tag and record follow api-cd: after a successful deploy, skip what a re-ru
     record,
     /gh release create "\$GIT_TAG" --repo "\$GITHUB_REPOSITORY" --target "\$GITHUB_SHA" \\$/mu,
   );
-  assert.match(
-    runScript(step('tag', 'Add the deploy tag to the four digests').body),
-    /for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do/u,
+  assert.deepEqual(
+    pairs(stepEnv(step('tag', 'Add the deploy tag to the digests').body).DIGESTS),
+    IMAGES.map((name) => [
+      name,
+      `\${{ needs.deploy.outputs.${name.replaceAll('-', '_')}_digest }}`,
+    ]),
   );
 });
 
 // 배포 입력: 네 image의 Dockerfile·COPY 원본(ingress·관측 설정은 build context 전체)·.dockerignore, deploy document의 원본·
-// 생성본(compose·lib·secret 묶음 script·contract), bootstrap document의 원본·생성본, 이 workflow. filter는 그 밖의 tracked
+// 생성본(compose·lib·secret 묶음 script·contract), bootstrap document의 원본·생성본, 이 workflow와 그것이 부르는 CD composite
+// action. filter는 그 밖의 tracked
 // 파일을 걸지 않는다(document 생성기·test는 걸지 않음).
 const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
   cwd: repoRoot,
@@ -326,6 +368,7 @@ const INPUTS = new Set([
   DEPLOY_DOCUMENT_PATH,
   BOOTSTRAP_DOCUMENT_PATH,
   '.github/workflows/backoffice-cd.yml',
+  ...expand(localActions(read('.github/workflows/backoffice-cd.yml'))),
 ]);
 const FILTER = pushPaths(workflow);
 

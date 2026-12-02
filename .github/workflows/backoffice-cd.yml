@@ -12,8 +12,9 @@ on:
   push:
     branches: [main]
     # 네 image가 복사하는 입력(두 Dockerfile COPY, ingress·관측 설정 build context), 백오피스 host 묶음(compose·document
-    # 원본·생성본)과 deploy document가 담는 secret 묶음 script, 이 workflow. scripts/infra/backoffice-host/
-    # backoffice-cd-contract.test.mjs가 Dockerfile COPY·.dockerignore·document 원본과 맞는지 고정한다.
+    # 원본·생성본)과 deploy document가 담는 secret 묶음 script, 이 workflow·그것이 부르는 CD composite action.
+    # scripts/infra/backoffice-host/backoffice-cd-contract.test.mjs가 Dockerfile COPY·.dockerignore·document 원본과 맞는지
+    # 고정한다.
     paths:
       - apps/backoffice-api/**
       - apps/backoffice-web/**
@@ -33,6 +34,16 @@ on:
       - infra/deploy/backoffice-web/**
       - infra/deploy/user/api/ssm/secret_bundle.py
       - .github/workflows/backoffice-cd.yml
+      - .github/actions/cd-assume-role/**
+      - .github/actions/cd-confirm-sbom/**
+      - .github/actions/cd-deploy-tag/**
+      - .github/actions/cd-document-hash/**
+      - .github/actions/cd-host-command/**
+      - .github/actions/cd-oci-build/**
+      - .github/actions/cd-oci-push/**
+      - .github/actions/cd-registry-login/**
+      - .github/actions/cd-stage-record/**
+      - .github/actions/cd-verify-provenance/**
   workflow_dispatch:
     inputs:
       action:
@@ -144,85 +155,34 @@ jobs:
           test -f packages/database/src/generated/prisma/client.ts
           test -f packages/database/src/generated/prisma/sql.ts
 
-      # 같은 commit·builder에서 앱 image 셋과 관측 설정 image(FROM scratch, build context infra/deploy/backoffice/alloy)를 build한다.
-      # SBOM은 image index의 attestation manifest로만 남긴다(ECR 비공개, workflow artifact 없음). provenance는 승인 뒤 deploy job이
-      # GitHub artifact attestation으로 만든다.
-      - name: Build the four images as OCI layouts with an SBOM
-        run: |
-          docker buildx create --name backoffice-cd --driver docker-container --driver-opt "image=$BUILDKIT_IMAGE" --use
-          docker buildx build --builder backoffice-cd --platform linux/amd64 \
-            --attest "type=sbom,generator=$SBOM_SCANNER_IMAGE" --provenance=false \
-            --file infra/deploy/backoffice-api/Dockerfile --target runtime \
-            --output "type=oci,dest=$RUNNER_TEMP/backoffice-api.oci,tar=false" .
-          docker buildx build --builder backoffice-cd --platform linux/amd64 \
-            --attest "type=sbom,generator=$SBOM_SCANNER_IMAGE" --provenance=false \
-            --file infra/deploy/backoffice-web/Dockerfile --target runtime \
-            --output "type=oci,dest=$RUNNER_TEMP/backoffice-web.oci,tar=false" .
-          docker buildx build --builder backoffice-cd --platform linux/amd64 \
-            --attest "type=sbom,generator=$SBOM_SCANNER_IMAGE" --provenance=false \
-            --file infra/deploy/backoffice/ingress/Dockerfile \
-            --output "type=oci,dest=$RUNNER_TEMP/backoffice-ingress.oci,tar=false" infra/deploy/backoffice/ingress
-          docker buildx build --builder backoffice-cd --platform linux/amd64 \
-            --attest "type=sbom,generator=$SBOM_SCANNER_IMAGE" --provenance=false \
-            --file infra/deploy/backoffice/alloy/Dockerfile \
-            --output "type=oci,dest=$RUNNER_TEMP/backoffice-observability-config.oci,tar=false" infra/deploy/backoffice/alloy
-
-      - name: Scan the image filesystems before push
-        run: |
-          node scripts/infra/user-host/image-secret-scan.mjs "$RUNNER_TEMP/backoffice-api.oci" "$RUNNER_TEMP/backoffice-web.oci" \
-            "$RUNNER_TEMP/backoffice-ingress.oci" "$RUNNER_TEMP/backoffice-observability-config.oci"
-
-      # configure-aws-credentials는 assume한 role의 unique ID(AROA…)를 끌 수 없게 찍는다. 그 ID의 AROA 뒤 9자는 첫 bit,
-      # account ID와 다음 임의 4bit로 정해진다. action이 찍기 전에 ARN secret의 account ID로 후보 32개를 만들어 가린다.
-      # 남는 글자에는 account ID bit가 없다(D-WB7).
-      - name: Mask the account part of the role ID
-        env:
-          ROLE_ARN: ${{ secrets.AWS_BACKOFFICE_PUBLISH_ROLE_ARN }}
-        run: |
-          IFS=: read -r _ _ _ _ account _ <<<"$ROLE_ARN"
-          [[ $account =~ ^[0-9]{12}$ ]] || { echo 'The role ARN secret holds no account ID.' >&2; exit 1; }
-          alphabet=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567
-          for top in 0 1; do
-            for low in {0..15}; do
-              bits=$(( ((top << 47) | (10#$account << 7) | (low << 3)) >> 3 ))
-              prefix=AROA
-              for shift in 40 35 30 25 20 15 10 5 0; do prefix+=${alphabet:$(( (bits >> shift) & 31 )):1}; done
-              echo "::add-mask::$prefix"
-            done
-          done
+      # 네 image를 build하고 credential을 받기 전에 검사한다. 관측 설정 image는 FROM scratch(build context
+      # infra/deploy/backoffice/alloy)다. CD 공통 단계는 .github/actions/cd-*가 원본이다.
+      - name: Build the four images and scan them before push
+        uses: ./.github/actions/cd-oci-build
+        with:
+          builder: backoffice-cd
+          images: |
+            backoffice-api . --file infra/deploy/backoffice-api/Dockerfile --target runtime
+            backoffice-web . --file infra/deploy/backoffice-web/Dockerfile --target runtime
+            backoffice-ingress infra/deploy/backoffice/ingress --file infra/deploy/backoffice/ingress/Dockerfile
+            backoffice-observability-config infra/deploy/backoffice/alloy --file infra/deploy/backoffice/alloy/Dockerfile
 
       - name: Assume the publish role
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        uses: ./.github/actions/cd-assume-role
         with:
-          role-to-assume: ${{ secrets.AWS_BACKOFFICE_PUBLISH_ROLE_ARN }}
+          role-arn: ${{ secrets.AWS_BACKOFFICE_PUBLISH_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-          mask-aws-account-id: true
-
-      # Registry host는 account ID를 담는다. login action이 그 주소를 찍기 전에 script 안에서 만들어 가린다.
-      - name: Mask the registry host
-        run: |
-          account=$(aws sts get-caller-identity --query Account --output text)
-          echo "::add-mask::$account.dkr.ecr.$AWS_REGION.amazonaws.com"
 
       - name: Log in to the registry
         id: ecr
-        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
-        with:
-          mask-password: 'true'
+        uses: ./.github/actions/cd-registry-login
 
-      # 검사한 layout을 digest 그대로 올린다. tag immutability라 같은 commit의 두 번째 push는 거부된다.
       - name: Push the scanned layouts without changing their digests
         id: push
-        env:
-          REGISTRY: ${{ steps.ecr.outputs.registry }}
-        run: |
-          for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do
-            skopeo copy --quiet --all --preserve-digests \
-              "oci:$RUNNER_TEMP/$name.oci" "docker://$REGISTRY/dormduri/$name:sha-$GITHUB_SHA"
-            digest=$(jq -r '.manifests[0].digest' "$RUNNER_TEMP/$name.oci/index.json")
-            echo "${name//-/_}_digest=$digest" >> "$GITHUB_OUTPUT"
-            echo "dormduri/$name@$digest"
-          done
+        uses: ./.github/actions/cd-oci-push
+        with:
+          registry: ${{ steps.ecr.outputs.registry }}
+          images: backoffice-api backoffice-web backoffice-ingress backoffice-observability-config
 
   schema:
     name: Wait until the API stage deployed this schema
@@ -370,109 +330,43 @@ jobs:
           push-to-registry: false
           show-summary: false
 
-      - name: Mask the account part of the role ID
-        env:
-          ROLE_ARN: ${{ secrets.AWS_BACKOFFICE_DEPLOY_ROLE_ARN }}
-        run: |
-          IFS=: read -r _ _ _ _ account _ <<<"$ROLE_ARN"
-          [[ $account =~ ^[0-9]{12}$ ]] || { echo 'The role ARN secret holds no account ID.' >&2; exit 1; }
-          alphabet=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567
-          for top in 0 1; do
-            for low in {0..15}; do
-              bits=$(( ((top << 47) | (10#$account << 7) | (low << 3)) >> 3 ))
-              prefix=AROA
-              for shift in 40 35 30 25 20 15 10 5 0; do prefix+=${alphabet:$(( (bits >> shift) & 31 )):1}; done
-              echo "::add-mask::$prefix"
-            done
-          done
-
       - name: Assume the deploy role
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        uses: ./.github/actions/cd-assume-role
         with:
-          role-to-assume: ${{ secrets.AWS_BACKOFFICE_DEPLOY_ROLE_ARN }}
+          role-arn: ${{ secrets.AWS_BACKOFFICE_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-          mask-aws-account-id: true
-
-      - name: Mask the registry host
-        run: |
-          account=$(aws sts get-caller-identity --query Account --output text)
-          echo "::add-mask::$account.dkr.ecr.$AWS_REGION.amazonaws.com"
 
       - name: Log in to the registry
         id: ecr
-        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
-        with:
-          mask-password: 'true'
+        uses: ./.github/actions/cd-registry-login
 
-      # 네 digest가 main의 이 workflow가 만든 attestation을 갖는지 본다. push는 이 실행 commit이어야 하고, dispatch는 네
-      # source commit이 같고 그 commit의 백오피스 배포 기록 묶음이 입력과 같아야 한다(S5b 전 기록은 앱 image 셋과 지금 관측 설정).
+      # 네 digest가 main의 이 workflow가 만든 attestation을 갖는지 본다. push는 네 image 모두 이 실행 commit이다. dispatch는 앱
+      # image 셋의 source commit이 같고 그 commit의 백오피스 배포 기록 묶음이 입력과 같아야 한다. dispatch에서 관측 설정만 다른
+      # commit이면 S5b 전 묶음을 지금 관측 설정으로 받는 경우뿐이고, 기록 대조가 그 관측 설정이 지금 serving 묶음의 것인지
+      # 본다(Owner S5-Q8).
       - name: Verify the provenance of the four images
         id: provenance
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          REGISTRY: ${{ steps.ecr.outputs.registry }}
-          API: ${{ steps.request.outputs.backoffice_api_digest }}
-          WEB: ${{ steps.request.outputs.backoffice_web_digest }}
-          INGRESS: ${{ steps.request.outputs.backoffice_ingress_digest }}
-          OBS: ${{ steps.request.outputs.backoffice_observability_config_digest }}
-        run: |
-          source_digest=()
-          if [ "$EVENT" = push ]; then source_digest=(--source-digest "$GITHUB_SHA"); fi
-          declare -A digests=([backoffice-api]=$API [backoffice-web]=$WEB [backoffice-ingress]=$INGRESS [backoffice-observability-config]=$OBS)
-          for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do
-            digest=${digests[$name]}
-            gh attestation verify "oci://$REGISTRY/dormduri/$name@$digest" \
-              --repo "$GITHUB_REPOSITORY" \
-              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/backoffice-cd.yml" \
-              --source-ref refs/heads/main \
-              --deny-self-hosted-runners \
-              "${source_digest[@]}" \
-              --format json \
-              | jq -r '[.[].verificationResult.signature.certificate.sourceRepositoryDigest] | unique | .[]' \
-              > "$RUNNER_TEMP/$name.source"
-            [ "$(wc -l < "$RUNNER_TEMP/$name.source")" -eq 1 ] || { echo "$name: attestations name more than one source commit"; exit 1; }
-          done
-          source=$(cat "$RUNNER_TEMP/backoffice-api.source")
-          [[ "$source" =~ ^[a-f0-9]{40}$ ]] || { echo "the attested source commit is malformed"; exit 1; }
-          for name in backoffice-web backoffice-ingress; do
-            [ "$source" = "$(cat "$RUNNER_TEMP/$name.source")" ] || { echo "the images come from different commits"; exit 1; }
-          done
-          # push는 네 image 모두 이 실행 commit이다(--source-digest). dispatch에서 관측 설정만 다른 commit이면 S5b 전 묶음을
-          # 지금 관측 설정으로 받는 경우뿐이고, 아래 기록 대조가 그 관측 설정이 지금 serving 묶음의 것인지 본다(Owner S5-Q8).
-          if [ "$EVENT" = push ] && [ "$source" != "$(cat "$RUNNER_TEMP/backoffice-observability-config.source")" ]; then
-            echo "the images come from different commits"; exit 1
-          fi
-          if [ "$EVENT" = workflow_dispatch ]; then
-            node scripts/infra/user-host/release-record.mjs match --stage=backoffice --source="$source" --backoffice-api="$API" \
-              --backoffice-web="$WEB" --backoffice-ingress="$INGRESS" --backoffice-observability-config="$OBS"
-          fi
-          echo "source_commit=$source" >> "$GITHUB_OUTPUT"
-          echo "provenance verified: source $source"
+        uses: ./.github/actions/cd-verify-provenance
+        with:
+          workflow: backoffice-cd.yml
+          registry: ${{ steps.ecr.outputs.registry }}
+          stage: backoffice
+          digests: >-
+            backoffice-api=${{ steps.request.outputs.backoffice_api_digest }}
+            backoffice-web=${{ steps.request.outputs.backoffice_web_digest }}
+            backoffice-ingress=${{ steps.request.outputs.backoffice_ingress_digest }}
+            backoffice-observability-config=${{ steps.request.outputs.backoffice_observability_config_digest }}
+          dispatch-may-differ: backoffice-observability-config
 
-      # SBOM은 build가 image index에 붙인 attestation manifest다(D-WB3). 그 manifest가 SPDX layer를 갖는지 본다.
       - name: Confirm the SBOM attestation of the four images
         id: sbom
-        env:
-          API: ${{ steps.request.outputs.backoffice_api_digest }}
-          WEB: ${{ steps.request.outputs.backoffice_web_digest }}
-          INGRESS: ${{ steps.request.outputs.backoffice_ingress_digest }}
-          OBS: ${{ steps.request.outputs.backoffice_observability_config_digest }}
-        run: |
-          declare -A digests=([backoffice-api]=$API [backoffice-web]=$WEB [backoffice-ingress]=$INGRESS [backoffice-observability-config]=$OBS)
-          for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do
-            digest=${digests[$name]}
-            aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageDigest="$digest" \
-              --accepted-media-types application/vnd.oci.image.index.v1+json \
-              --query 'images[0].imageManifest' --output text > "$RUNNER_TEMP/$name.index.json"
-            attestation=$(node scripts/infra/user-host/release-record.mjs attestation-manifest "$RUNNER_TEMP/$name.index.json")
-            aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageDigest="$attestation" \
-              --accepted-media-types application/vnd.oci.image.manifest.v1+json \
-              --query 'images[0].imageManifest' --output text > "$RUNNER_TEMP/$name.attestation.json"
-            node scripts/infra/user-host/release-record.mjs check-sbom "$RUNNER_TEMP/$name.attestation.json"
-            echo "${name//-/_}_sbom=$attestation" >> "$GITHUB_OUTPUT"
-            echo "dormduri/$name SBOM attestation manifest $attestation"
-          done
+        uses: ./.github/actions/cd-confirm-sbom
+        with:
+          digests: >-
+            backoffice-api=${{ steps.request.outputs.backoffice_api_digest }}
+            backoffice-web=${{ steps.request.outputs.backoffice_web_digest }}
+            backoffice-ingress=${{ steps.request.outputs.backoffice_ingress_digest }}
+            backoffice-observability-config=${{ steps.request.outputs.backoffice_observability_config_digest }}
 
       # 백오피스 배포 기록으로 host의 지금 묶음과 직전 안전 묶음을 알아낸다. rollback은 마지막 기록의 previous_safe 묶음만 받는다.
       - name: Plan the run from the deploy records
@@ -491,29 +385,24 @@ jobs:
       # document는 Owner가 저장소 생성본으로 console에서 만든다. 다르면 host에 아무것도 보내지 않는다.
       - name: Check the deploy document hash
         id: document
-        run: |
-          expected=$(sha256sum infra/deploy/backoffice/ssm/dormduri-backoffice-deploy.json | cut -d' ' -f1)
-          actual=$(aws ssm describe-document --name "$DEPLOY_DOCUMENT" --query Document.Hash --output text)
-          if [ "$actual" != "$expected" ]; then
-            echo "the AWS document differs from infra/deploy/backoffice/ssm/dormduri-backoffice-deploy.json"
-            exit 1
-          fi
-          echo "hash=$expected" >> "$GITHUB_OUTPUT"
-          echo "document hash matches ($expected)"
+        uses: ./.github/actions/cd-document-hash
+        with:
+          document: infra/deploy/backoffice/ssm/dormduri-backoffice-deploy.json
 
       # host가 Docker Engine 하한 확인 → image 받기 → secret 꺼내기·설치 → rollout → host 안 smoke(고정 Host만 화면, 다른 Host 421,
       # 다른 Origin 403, metric token, publish 127.0.0.1:4300 하나) → 기록 → Alloy(fail-open)를 한다. rollout 뒤 실패면 host가 직전
       # 묶음으로 되돌리고, 직전이 없으면 세 service를 내린다(document 원본 infra/deploy/backoffice/ssm/deploy.sh).
       - name: Send the deploy command and wait for its command-level status
         id: send
-        env:
-          ACTION: ${{ steps.request.outputs.action }}
-          API: ${{ steps.request.outputs.backoffice_api_digest }}
-          WEB: ${{ steps.request.outputs.backoffice_web_digest }}
-          INGRESS: ${{ steps.request.outputs.backoffice_ingress_digest }}
-          OBS: ${{ steps.request.outputs.backoffice_observability_config_digest }}
-          HASH: ${{ steps.document.outputs.hash }}
-        run: bash scripts/infra/user-host/ssm-send.sh "$ACTION" "$API" "$WEB" "$INGRESS" "$OBS" "$HASH"
+        uses: ./.github/actions/cd-host-command
+        with:
+          action: ${{ steps.request.outputs.action }}
+          digests: >-
+            ${{ steps.request.outputs.backoffice_api_digest }}
+            ${{ steps.request.outputs.backoffice_web_digest }}
+            ${{ steps.request.outputs.backoffice_ingress_digest }}
+            ${{ steps.request.outputs.backoffice_observability_config_digest }}
+          hash: ${{ steps.document.outputs.hash }}
 
       # 공개 주소가 없어 외부 smoke가 없다(D-BF2). host 안 smoke는 위 command의 Success에 든다.
       - name: Record the host smoke summary
@@ -565,60 +454,28 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: Mask the account part of the role ID
-        env:
-          ROLE_ARN: ${{ secrets.AWS_BACKOFFICE_PUBLISH_ROLE_ARN }}
-        run: |
-          IFS=: read -r _ _ _ _ account _ <<<"$ROLE_ARN"
-          [[ $account =~ ^[0-9]{12}$ ]] || { echo 'The role ARN secret holds no account ID.' >&2; exit 1; }
-          alphabet=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567
-          for top in 0 1; do
-            for low in {0..15}; do
-              bits=$(( ((top << 47) | (10#$account << 7) | (low << 3)) >> 3 ))
-              prefix=AROA
-              for shift in 40 35 30 25 20 15 10 5 0; do prefix+=${alphabet:$(( (bits >> shift) & 31 )):1}; done
-              echo "::add-mask::$prefix"
-            done
-          done
+      # local composite action은 checkout한 tree에서 읽는다.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Assume the publish role
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        uses: ./.github/actions/cd-assume-role
         with:
-          role-to-assume: ${{ secrets.AWS_BACKOFFICE_PUBLISH_ROLE_ARN }}
+          role-arn: ${{ secrets.AWS_BACKOFFICE_PUBLISH_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-          mask-aws-account-id: true
 
       # 배포한 묶음에 deploy- tag를 더해 ECR lifecycle의 최근 배포 보존 규칙에 넣는다. 출력에는 registry 정보를 찍지 않는다.
       - name: Add the deploy tag to the four digests
-        env:
-          IMAGE_TAG: ${{ needs.deploy.outputs.image_tag }}
-          API: ${{ needs.deploy.outputs.backoffice_api_digest }}
-          WEB: ${{ needs.deploy.outputs.backoffice_web_digest }}
-          INGRESS: ${{ needs.deploy.outputs.backoffice_ingress_digest }}
-          OBS: ${{ needs.deploy.outputs.backoffice_observability_config_digest }}
-        run: |
-          declare -A digests=([backoffice-api]=$API [backoffice-web]=$WEB [backoffice-ingress]=$INGRESS [backoffice-observability-config]=$OBS)
-          for name in backoffice-api backoffice-web backoffice-ingress backoffice-observability-config; do
-            digest=${digests[$name]}
-            # 다시 실행한 job이 이미 붙인 tag에서 멈추지 않게, 같은 digest에 같은 tag가 있으면 건너뛴다(tag immutability).
-            existing=$(aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageTag="$IMAGE_TAG" \
-              --accepted-media-types application/vnd.oci.image.index.v1+json \
-              --query 'images[0].imageId.imageDigest' --output text)
-            if [ "$existing" = "$digest" ]; then
-              echo "dormduri/$name@$digest already tagged $IMAGE_TAG"
-              continue
-            fi
-            # 명령 치환이 끝 줄바꿈을 지워 manifest 원문 그대로 다시 올린다(바이트가 다르면 digest가 달라 거부된다).
-            manifest=$(aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageDigest="$digest" \
-              --accepted-media-types application/vnd.oci.image.index.v1+json \
-              --query 'images[0].imageManifest' --output text)
-            tagged=$(aws ecr put-image --repository-name "dormduri/$name" --image-tag "$IMAGE_TAG" \
-              --image-manifest "$manifest" \
-              --image-manifest-media-type application/vnd.oci.image.index.v1+json --image-digest "$digest" \
-              --query image.imageId.imageDigest --output text)
-            [ "$tagged" = "$digest" ] || { echo "$name: tagged digest differs"; exit 1; }
-            echo "dormduri/$name@$digest tagged $IMAGE_TAG"
-          done
+        uses: ./.github/actions/cd-deploy-tag
+        with:
+          image-tag: ${{ needs.deploy.outputs.image_tag }}
+          digests: >-
+            backoffice-api=${{ needs.deploy.outputs.backoffice_api_digest }}
+            backoffice-web=${{ needs.deploy.outputs.backoffice_web_digest }}
+            backoffice-ingress=${{ needs.deploy.outputs.backoffice_ingress_digest }}
+            backoffice-observability-config=${{ needs.deploy.outputs.backoffice_observability_config_digest }}
 
   record:
     name: Record the deploy tag and Release
@@ -643,45 +500,25 @@ jobs:
       # 단계 기록(infra/runbooks/release/production-release-evidence.md)을 만들고 공개 기록 scanner를 통과한 것만 run 요약과
       # Release 본문에 쓴다.
       - name: Create the deploy tag and Release with the stage record
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ACTION: ${{ needs.deploy.outputs.action }}
-          API: ${{ needs.deploy.outputs.backoffice_api_digest }}
-          WEB: ${{ needs.deploy.outputs.backoffice_web_digest }}
-          INGRESS: ${{ needs.deploy.outputs.backoffice_ingress_digest }}
-          OBS: ${{ needs.deploy.outputs.backoffice_observability_config_digest }}
-          API_SBOM: ${{ needs.deploy.outputs.backoffice_api_sbom }}
-          WEB_SBOM: ${{ needs.deploy.outputs.backoffice_web_sbom }}
-          INGRESS_SBOM: ${{ needs.deploy.outputs.backoffice_ingress_sbom }}
-          OBS_SBOM: ${{ needs.deploy.outputs.backoffice_observability_config_sbom }}
-          PREVIOUS_API: ${{ needs.deploy.outputs.previous_safe_backoffice_api }}
-          PREVIOUS_WEB: ${{ needs.deploy.outputs.previous_safe_backoffice_web }}
-          PREVIOUS_INGRESS: ${{ needs.deploy.outputs.previous_safe_backoffice_ingress }}
-          PREVIOUS_OBS: ${{ needs.deploy.outputs.previous_safe_backoffice_observability_config }}
-          SOURCE: ${{ needs.deploy.outputs.source_commit }}
-          SMOKE: ${{ needs.deploy.outputs.smoke }}
-          GIT_TAG: ${{ needs.deploy.outputs.git_tag }}
-          EVENT: ${{ github.event_name }}
-          OPERATOR: ${{ github.triggering_actor }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          node scripts/infra/user-host/release-record.mjs record --stage=backoffice --action="$ACTION" --release-id="$GIT_TAG" \
-            --source="$SOURCE" --backoffice-api="$API" --backoffice-web="$WEB" --backoffice-ingress="$INGRESS" \
-            --backoffice-observability-config="$OBS" \
-            --backoffice-api-sbom="$API_SBOM" --backoffice-web-sbom="$WEB_SBOM" --backoffice-ingress-sbom="$INGRESS_SBOM" \
-            --backoffice-observability-config-sbom="$OBS_SBOM" \
-            --event="$EVENT" --run-url="$RUN_URL" --smoke="$SMOKE" --previous-backoffice-api="$PREVIOUS_API" \
-            --previous-backoffice-web="$PREVIOUS_WEB" --previous-backoffice-ingress="$PREVIOUS_INGRESS" \
-            --previous-backoffice-observability-config="$PREVIOUS_OBS" \
-            --operator="$OPERATOR" \
-            > "$RUNNER_TEMP/record.md"
-          node scripts/infra/user-host/public-record-scan.mjs "$RUNNER_TEMP/record.md"
-          cat "$RUNNER_TEMP/record.md" >> "$GITHUB_STEP_SUMMARY"
-          # 다시 실행한 job은 이미 만든 Release를 그대로 둔다(같은 run number라 tag 이름이 같다).
-          if gh release view "$GIT_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "$GIT_TAG already exists"
-            exit 0
-          fi
-          # tag는 이 실행의 commit(GITHUB_SHA)에 둔다(api-cd와 같은 이유, 배포한 source는 본문 release_commit_sha).
-          gh release create "$GIT_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "$GIT_TAG ($ACTION)" --notes-file "$RUNNER_TEMP/record.md"
+        uses: ./.github/actions/cd-stage-record
+        with:
+          stage: backoffice
+          action: ${{ needs.deploy.outputs.action }}
+          release-id: ${{ needs.deploy.outputs.git_tag }}
+          source: ${{ needs.deploy.outputs.source_commit }}
+          smoke: ${{ needs.deploy.outputs.smoke }}
+          digests: >-
+            backoffice-api=${{ needs.deploy.outputs.backoffice_api_digest }}
+            backoffice-web=${{ needs.deploy.outputs.backoffice_web_digest }}
+            backoffice-ingress=${{ needs.deploy.outputs.backoffice_ingress_digest }}
+            backoffice-observability-config=${{ needs.deploy.outputs.backoffice_observability_config_digest }}
+          sboms: >-
+            backoffice-api=${{ needs.deploy.outputs.backoffice_api_sbom }}
+            backoffice-web=${{ needs.deploy.outputs.backoffice_web_sbom }}
+            backoffice-ingress=${{ needs.deploy.outputs.backoffice_ingress_sbom }}
+            backoffice-observability-config=${{ needs.deploy.outputs.backoffice_observability_config_sbom }}
+          previous: >-
+            backoffice-api=${{ needs.deploy.outputs.previous_safe_backoffice_api }}
+            backoffice-web=${{ needs.deploy.outputs.previous_safe_backoffice_web }}
+            backoffice-ingress=${{ needs.deploy.outputs.previous_safe_backoffice_ingress }}
+            backoffice-observability-config=${{ needs.deploy.outputs.previous_safe_backoffice_observability_config }}

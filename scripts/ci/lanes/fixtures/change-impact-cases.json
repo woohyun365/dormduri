@@ -916,6 +916,21 @@
     }
   },
   {
+    "name": "cd-common-step-action-selects-cd-lanes",
+    "paths": [".github/actions/cd-assume-role/action.yml"],
+    "expected": {
+      "web": false,
+      "api": false,
+      "backoffice": false,
+      "shared": false,
+      "e2e": false,
+      "storybook": false,
+      "infra": true,
+      "repoPolicy": true,
+      "agentWorkflow": true
+    }
+  },
+  {
     "name": "backoffice-host-bundle-selects-infra-and-policy",
     "paths": ["infra/deploy/backoffice/compose.yml"],
     "expected": {

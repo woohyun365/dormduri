@@ -25,14 +25,16 @@ API는 migration을 실행하지 않는다. 운영 DB schema는 `api-cd`만 바�
 | `record` | deploy 성공(tag 결과와 상관없이)               | `contents: write`                                                                 | 단계 기록(`stage: backoffice`, smoke 칸은 `host smoke (backoffice): SSM command Success`)을 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-backoffice-<UTC YYYYMMDD>-<run>` 본문에 쓴다                                                                                                                                                                                                             |
 
 - Workflow 최상위 권한은 `contents: read`이고 write는 위 job에만 있다(`scripts/ci/contracts/github-workflow-trust.test.mjs`).
-  Workflow 글의 신뢰 경계는 `scripts/infra/backoffice-host/backoffice-cd-contract.test.mjs`가 고정한다.
-- 백오피스 role은 user host role과 나뉜다. Publish role은 세 백오피스 repository만 push·retag하고, deploy role은 environment
+  Workflow 글의 신뢰 경계는 `scripts/infra/backoffice-host/backoffice-cd-contract.test.mjs`가 CD 공통 단계 composite action
+  (`.github/actions/cd-*`)까지 펼친 글로 고정한다([API 단계 배포](./api-stage-deploy.md#workflow-구성)).
+- 백오피스 role은 user host role과 나뉜다. Publish role은 네 백오피스 repository(앱 image 셋과 관측 설정 image)만 push·retag하고, deploy role은 environment
   `production-backoffice`에서만 `dormduri-backoffice-deploy` document를 배포 대상 tag `dormduri-deploy-target=backoffice-app`의
   node에 보낸다. 첫 owner 등록 code document는 어느 CD role도 보내지 못한다(Owner 관리 권한만). 정책 원본은
   [`infra/aws/iam/backoffice-*`](../../aws/iam/)이고 `scripts/infra/aws/policy-templates.test.mjs`가 고정한다.
 - 배포 입력 경로(trigger의 `paths`)는 두 Dockerfile이 복사하는 경로(`apps/backoffice-*/**`, `packages/{database,shared,tsconfig,
 eslint-config}/**`, `packages/legal/{contract,util}/**`, root manifest·lockfile, `.dockerignore`, `infra/deploy/api/rds-ca-bundle.sha256`), `infra/deploy/backoffice*/**`,
-  deploy document가 담는 `infra/deploy/user/api/ssm/secret_bundle.py`, 이 workflow다. Concurrency group은 `backoffice-host-production`
+  deploy document가 담는 `infra/deploy/user/api/ssm/secret_bundle.py`, 이 workflow·그것이 부르는 CD 공통 단계 action
+  (`.github/actions/cd-*`, 외부 smoke·되돌림 둘은 쓰지 않음)이다. Concurrency group은 `backoffice-host-production`
   이라 user host 배포(`user-host-production`)와 서로 기다리지 않는다.
 
 ## Host가 하는 일

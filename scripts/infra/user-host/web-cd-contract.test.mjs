@@ -13,9 +13,12 @@ import {
   copySources as dockerfileCopySources,
   jobs,
   permissions,
+  pairs,
   pushPaths,
+  readWorkflow,
   runScript,
   stalePaths,
+  stepEnv,
   stepIndex,
   steps,
   triggers,
@@ -23,7 +26,8 @@ import {
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const read = (path) => readFileSync(resolve(repoRoot, path), 'utf8');
-const workflow = read('.github/workflows/web-cd.yml');
+// composite action(.github/actions/cd-*)까지 펼친 글이다(cd-workflow-text.mjs readWorkflow).
+const workflow = readWorkflow(repoRoot, '.github/workflows/web-cd.yml');
 const sender = read('scripts/infra/user-host/ssm-send.sh');
 
 const index = stepIndex;
@@ -235,7 +239,16 @@ test('provenance is verified for both digests before anything is sent to the hos
   const lastAttest = list.map(({ body }) => /actions\/attest@/u.test(body)).lastIndexOf(true);
   assert.ok(verify > lastAttest && verify < send, 'attest → verify → send');
   const body = list[verify].body;
-  assert.match(body, /--signer-workflow "\$GITHUB_REPOSITORY\/\.github\/workflows\/web-cd\.yml"/u);
+  assert.match(
+    body,
+    /--signer-workflow "\$GITHUB_REPOSITORY\/\.github\/workflows\/\$SIGNER_WORKFLOW"/u,
+  );
+  assert.equal(stepEnv(body).SIGNER_WORKFLOW, 'web-cd.yml');
+  assert.deepEqual(pairs(stepEnv(body).DIGESTS), [
+    ['web', '${{ steps.request.outputs.web_digest }}'],
+    ['ingress', '${{ steps.request.outputs.ingress_digest }}'],
+  ]);
+  assert.equal(stepEnv(body).DISPATCH_MAY_DIFFER, '', 'both images come from one source commit');
   assert.match(body, /--source-ref refs\/heads\/main/u);
   assert.match(body, /--deny-self-hosted-runners/u);
   assert.match(body, /--source-digest "\$GITHUB_SHA"/u, 'a push run deploys only its own commit');
@@ -369,10 +382,8 @@ function runRecover(script, { rollbackWeb, codes }) {
       PATH: process.env.PATH,
       CALLS: join(root, 'calls'),
       GITHUB_STEP_SUMMARY: join(root, 'summary'),
-      ROLLBACK_WEB: rollbackWeb,
-      ROLLBACK_INGRESS: rollbackWeb ? 'sha256:previous-ingress' : '',
-      WEB: 'sha256:new-web',
-      INGRESS: 'sha256:new-ingress',
+      ROLLBACK_DIGESTS: rollbackWeb ? `${rollbackWeb} sha256:previous-ingress` : '',
+      DIGESTS: 'sha256:new-web sha256:new-ingress',
       HASH: 'document-hash',
     };
     const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
@@ -423,6 +434,22 @@ test('a failed external smoke of a deploy rolls back or enters maintenance, then
     at('Roll back after a failed external smoke') < at('Fail when the external smoke failed'),
   );
 
+  // 점검 mode 요청이면 smoke도 점검 mode 경로를 본다. 되돌림은 기록의 직전 쌍, 점검 mode는 실패한 쌍을 같은 순서로 보낸다.
+  assert.equal(
+    stepEnv(smoke.body).MODE,
+    "${{ steps.request.outputs.action == 'maintenance' && 'maintenance' || 'serving' }}",
+  );
+  const pair =
+    '${{ steps.request.outputs.web_digest }} ${{ steps.request.outputs.ingress_digest }}';
+  const send = list.find(({ body }) =>
+    /ssm-send\.sh "\$ACTION" "\$\{digests\[@\]\}" "\$HASH"/u.test(body),
+  );
+  assert.equal(stepEnv(send.body).DIGESTS, pair);
+  assert.equal(stepEnv(recover.body).DIGESTS, pair);
+  assert.equal(
+    stepEnv(recover.body).ROLLBACK_DIGESTS,
+    '${{ steps.plan.outputs.rollback_web }} ${{ steps.plan.outputs.rollback_ingress }}',
+  );
   const script = runScript(recover.body);
   const rollback = 'rollback sha256:previous-web sha256:previous-ingress document-hash';
   const maintenance = 'maintenance sha256:new-web sha256:new-ingress document-hash';
@@ -493,9 +520,16 @@ test('the build tools are pinned images from the inventory', async () => {
     );
   }
   assert.match(JOBS.build, /--driver-opt "image=\$BUILDKIT_IMAGE"/u);
+  // cd-oci-build는 `images` 줄(web·ingress)마다 이 build 명령 하나를 돈다.
   assert.equal(
     (JOBS.build.match(/--attest "type=sbom,generator=\$SBOM_SCANNER_IMAGE"/gu) ?? []).length,
-    2,
+    1,
+  );
+  assert.deepEqual(
+    stepEnv(steps(JOBS.build).find(({ body }) => /docker buildx build/u.test(body)).body)
+      .IMAGES.split('\n')
+      .map((line) => line.split(' ')[0]),
+    ['web', 'ingress'],
   );
   assert.doesNotMatch(JOBS.build, /--sbom=/u, 'the default SBOM generator is a moving tag');
 });

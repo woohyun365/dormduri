@@ -1,0 +1,86 @@
+name: CD provenance verification
+description: >-
+  Verify that every digest has an attestation from the given CD workflow on main, that the images come from one source
+  commit, and on workflow_dispatch that the deploy record of that commit holds the same bundle. A push run deploys only
+  its own commit.
+
+inputs:
+  workflow:
+    description: The CD workflow file name that signed the attestations (`<name>-cd.yml`).
+    required: true
+  registry:
+    description: The registry host from cd-registry-login.
+    required: true
+  stage:
+    description: The release-record stage (web, api or backoffice).
+    required: true
+  digests:
+    description: >-
+      `<image name>=<digest>` pairs, space separated, in record order. The first image's source commit is the bundle
+      source.
+    required: true
+  dispatch-may-differ:
+    description: >-
+      Image names, space separated, whose source commit may differ from the bundle source on workflow_dispatch only. The
+      deploy record match decides them (an image the stage record treats as legacy, release-record.mjs).
+    required: false
+    default: ''
+
+outputs:
+  source_commit:
+    description: The attested source commit of the bundle.
+    value: ${{ steps.provenance.outputs.source_commit }}
+
+runs:
+  using: composite
+  steps:
+    # digest마다 main의 그 CD workflow가 만든 attestation을 갖는지 본다. push는 이 실행 commit이어야 하고, dispatch는 source
+    # commit이 같고 그 commit의 배포 기록 묶음이 입력과 같아야 한다.
+    - name: Verify the provenance of the images
+      id: provenance
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EVENT: ${{ github.event_name }}
+        SIGNER_WORKFLOW: ${{ inputs.workflow }}
+        REGISTRY: ${{ inputs.registry }}
+        STAGE: ${{ inputs.stage }}
+        DIGESTS: ${{ inputs.digests }}
+        DISPATCH_MAY_DIFFER: ${{ inputs.dispatch-may-differ }}
+      run: |
+        source_digest=()
+        if [ "$EVENT" = push ]; then source_digest=(--source-digest "$GITHUB_SHA"); fi
+        read -ra pairs <<<"$DIGESTS"
+        names=()
+        for pair in "${pairs[@]}"; do
+          name=${pair%%=*}
+          digest=${pair#*=}
+          names+=("$name")
+          gh attestation verify "oci://$REGISTRY/dormduri/$name@$digest" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/$SIGNER_WORKFLOW" \
+            --source-ref refs/heads/main \
+            --deny-self-hosted-runners \
+            "${source_digest[@]}" \
+            --format json \
+            | jq -r '[.[].verificationResult.signature.certificate.sourceRepositoryDigest] | unique | .[]' \
+            > "$RUNNER_TEMP/$name.source"
+          [ "$(wc -l < "$RUNNER_TEMP/$name.source")" -eq 1 ] || { echo "$name: attestations name more than one source commit"; exit 1; }
+        done
+        source=$(cat "$RUNNER_TEMP/${names[0]}.source")
+        [[ "$source" =~ ^[a-f0-9]{40}$ ]] || { echo "the attested source commit is malformed"; exit 1; }
+        for name in "${names[@]:1}"; do
+          [ "$source" = "$(cat "$RUNNER_TEMP/$name.source")" ] && continue
+          # dispatch에서만 source가 달라도 되는 image(옛 기록의 묶음을 지금 serving image로 받는 경우, Owner S5-Q8)는 아래 기록
+          # 대조가 그 image가 지금 serving 묶음의 것인지 본다. push는 모든 image가 이 실행 commit이다(--source-digest).
+          if [ "$EVENT" = workflow_dispatch ] && [[ " $DISPATCH_MAY_DIFFER " == *" $name "* ]]; then continue; fi
+          echo "the images come from different commits"
+          exit 1
+        done
+        if [ "$EVENT" = workflow_dispatch ]; then
+          match=()
+          for pair in "${pairs[@]}"; do match+=("--$pair"); done
+          node scripts/infra/user-host/release-record.mjs match --stage="$STAGE" --source="$source" "${match[@]}"
+        fi
+        echo "source_commit=$source" >> "$GITHUB_OUTPUT"
+        echo "provenance verified: source $source"
