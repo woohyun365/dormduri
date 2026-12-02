@@ -9488,6 +9488,8 @@ test('review-run --budget-check sizes the prompt by part before the runner and w
   );
   const lines = oneLine(fits.result);
   assert.equal(lines.length, 1, fits.result.stdout);
+  // The synthetic runner output does not exist; no listing of it reaches the user's terminal.
+  assert.equal(fits.result.stderr, '', 'P7 RED 5: the budget check writes nothing to stderr');
   const [, state, prompt, remaining, file] = BUDGET_LINE.exec(lines[0]) ?? [];
   assert.equal(state, 'ok', lines[0]);
   assert.equal(Number(prompt) + Number(remaining), 12000);

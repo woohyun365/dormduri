@@ -1359,7 +1359,14 @@ const validDeltaScope = (scope) =>
 // `synthetic` (the budget check only) adds bound inputs that do not exist yet, with their digests.
 function reviewInputCopies(root, reviewId, readPaths, synthetic = {}) {
   const helperDir = `${relative(root, resolveArtifactPath(root, ['claude-review-packets'], {}))}/`;
-  const bound = { ...claudeReviewInputs(root, readPaths), ...synthetic };
+  // The helper directory binds nothing here (its files are bound by their prompt lines) and the synthetic inputs are
+  // bound as given: listing them would only make git warn about a directory the budget check never writes.
+  const listed = (paths) =>
+    claudeReviewInputs(
+      root,
+      paths.filter((path) => !path.startsWith(helperDir) && !Object.hasOwn(synthetic, path)),
+    );
+  const bound = { ...listed(readPaths), ...synthetic };
   const under = (file, path) => file === path || file.startsWith(`${path}/`);
   const replaced = readPaths.filter(
     (path) =>
@@ -1377,7 +1384,7 @@ function reviewInputCopies(root, reviewId, readPaths, synthetic = {}) {
   const kept = readPaths.filter((path) => !replaced.includes(path));
   return {
     readPaths: [...kept, directory],
-    files: claudeReviewInputs(root, kept),
+    files: listed(kept),
     copies: Object.fromEntries(
       copied.map((file) => [`${directory}/${file}`, { original: file, digest: bound[file] }]),
     ),
