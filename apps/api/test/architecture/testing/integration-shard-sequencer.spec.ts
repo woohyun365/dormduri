@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import type { ViteUserConfig } from 'vitest/config';
 import { BaseSequencer, type TestSpecification, type Vitest } from 'vitest/node';
 
 import {
@@ -10,6 +11,7 @@ import {
   readIntegrationShardDurations,
   staleIntegrationShardEntries,
 } from '../../setup/integration-shard-sequencer.js';
+import integrationConfig from '../../../vitest.config.integration.js';
 
 const apiRoot = process.cwd();
 
@@ -87,6 +89,11 @@ const fixtureDurations: Record<string, number> = {
 const fixtureFiles = Object.keys(fixtureDurations);
 
 describe('API integration shard sequencer', () => {
+  it('is the sequencer the integration config shards with', () => {
+    const config: ViteUserConfig = integrationConfig;
+    expect(config.test?.sequence?.sequencer).toBe(IntegrationShardSequencer);
+  });
+
   it('assigns every integration spec to exactly one shard with the committed duration table', async () => {
     const files = integrationSpecPaths();
     expect(files.length).toBeGreaterThan(1);

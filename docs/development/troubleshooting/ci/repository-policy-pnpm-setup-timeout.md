@@ -2,7 +2,7 @@
 
 **상태**: Current
 
-**마지막 검증 환경**: GitHub-hosted `ubuntu-24.04`, pnpm/action-setup v6.0.10, pnpm 11.24.0, Node.js 24
+**마지막 검증 환경**: GitHub-hosted `ubuntu-slim`(classify job), pnpm/action-setup v6.1.1, pnpm 12.16.1, Node.js 26(2026-12-01 run `46675385415`). 첫 기록은 `ubuntu-24.04`, pnpm/action-setup v6.0.10, pnpm 11.24.0, Node.js 24
 
 **현재 owner**: `.github/workflows/ci.yml`의 `repo_policy`·`classify` job과 그 job이 부르는 `.github/actions/setup-workspace`
 

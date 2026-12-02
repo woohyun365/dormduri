@@ -11,6 +11,9 @@ import {
 // Each log is `gh run view --job <API integration shard job id> --log` of a CI run; give the logs of both shards.
 const apiRoot = resolve(import.meta.dirname, '../..');
 const logPaths = process.argv.slice(2).filter((argument) => argument !== '--');
+// pnpm runs the script in apps/api and keeps the directory it was called from in INIT_CWD, so a relative log path is read
+// from where the command was typed.
+const callerDirectory = process.env.INIT_CWD ?? process.cwd();
 
 if (logPaths.length === 0) {
   console.error('Give the CI API integration shard job logs to read.');
@@ -28,7 +31,7 @@ function integrationSpecPaths(directory: string): string[] {
 
 const specPaths = integrationSpecPaths(join(apiRoot, 'test', 'integration'));
 const measured = buildIntegrationShardDurations(
-  logPaths.map((path) => readFileSync(resolve(process.cwd(), path), 'utf8')),
+  logPaths.map((path) => readFileSync(resolve(callerDirectory, path), 'utf8')),
 );
 const removed = staleIntegrationShardEntries(measured, specPaths);
 const durations = Object.fromEntries(

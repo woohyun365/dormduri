@@ -199,38 +199,46 @@ Nx affected 전 값은 공통 action 뒤 표본이고, 바꾼 판은 #1070 자�
 
 PR #1089 run `46808726277` attempt 1·2·3(같은 commit 재실행, 모두 전 lane 16 job 성공). before는 §3의 Nx affected 뒤 표본입니다.
 
-| 신호                 | before                                                    | after(attempt 1·2·3)                                               |
-| -------------------- | --------------------------------------------------------- | ------------------------------------------------------------------ |
-| Classify job         | 중앙값 104s(store 복원 성공 12 run)                       | 58·89·63s, 중앙값 63s                                              |
-| `Setup workspace`    | 중앙값 84s                                                | 중앙값 42s(40~57)                                                  |
-| Root 설치            | 17.25s(받기·연결 1.1s)                                    | 중앙값 17.6s(받기·연결 3.8~5.4s, `downloaded 406`)                 |
-| Browser 설치 step    | Web 19s·Cross-app e2e 20s·백오피스 Web 20.5s              | Web 14s(12~189)·Cross-app e2e 12s(10~19)·백오피스 Web 136s(31~188) |
-| Browser 받기 구간    | 7.2·8.3·7.15s                                             | 3.2·3·3s(2.4~3.9)                                                  |
-| 받은 browser         | Chrome for Testing·FFmpeg·headless shell                  | headless shell·FFmpeg                                              |
-| Browser 통과 case    | Web 150·68, Cross-app e2e 48, 백오피스 Web 135·13         | 세 run 모두 같음                                                   |
-| API integration step | 중앙값 195.5·109s, 차이 90s(26~133)                       | 163·172s, 191·197s, 198·103s, 차이 9·6·95s(중앙값 9s)              |
-| Shard file·case      | 17·16 file, 149·117 case                                  | 14·19 file, 94·172 case(합 33 file·266 case)                       |
-| 전 lane run job 분   | 시간 합 중앙값 39.85분, 분 올림 합 47분, wall 502s(8 run) | 39.9·43.8·39.2분, 47·52·47분, wall 411·581·468s                    |
+| 신호                 | before                                                    | after(attempt 1·2·3, 표본 3/5)                                      |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------------------------------- |
+| Classify job         | 중앙값 104s(store 복원 성공 12 run)                       | 58·89·63s                                                           |
+| `Setup workspace`    | 중앙값 84s                                                | 40·57·42s                                                           |
+| Root 설치            | 17.25s(받기·연결 1.1s)                                    | 17.6·18.7·17.4s(받기·연결 5.4·5.3·3.8s, `downloaded 406`)           |
+| Browser 설치 step    | 중앙값 Web 19s·Cross-app e2e 20s·백오피스 Web 20.5s       | Web 12·189·14s, Cross-app e2e 19·12·10s, 백오피스 Web 136·31·188s   |
+| Browser 받기 구간    | 중앙값 7.2·8.3·7.15s                                      | Web 3.2·3.8·2.9s, Cross-app e2e 3.9·3·2.4s, 백오피스 Web 3.2·2.8·3s |
+| 받은 browser         | Chrome for Testing·FFmpeg·headless shell                  | headless shell·FFmpeg                                               |
+| Browser 통과 case    | Web 150·68, Cross-app e2e 48, 백오피스 Web 135·13         | 세 run 모두 같음                                                    |
+| API integration step | 중앙값 195.5·109s, 차이 90s(26~133)                       | 163·172s, 191·197s, 198·103s, 차이 9·6·95s                          |
+| Shard file·case      | 17·16 file, 149·117 case                                  | 14·19 file, 94·172 case(합 33 file·266 case)                        |
+| 전 lane run job 분   | 시간 합 중앙값 39.85분, 분 올림 합 47분, wall 502s(8 run) | 39.9·43.8·39.2분, 47·52·47분, wall 411·581·468s                     |
 
-- Classify는 store 복원·풀기가 빠져 중앙값 104s에서 63s가 됐습니다. 받기·연결은 1.1s에서 3.8~5.4s로 늘었고, supply-chain
-  검증(중앙값 10.3s)은 복원과 무관하게 남습니다.
-- Browser 받기 구간은 세 job 모두 7~8초에서 약 3초로 줄었고 통과 case 수는 같습니다. Step 초는 apt 구간이 정합니다. Web
-  attempt 2(apt 184.7s)와 백오피스 Web attempt 1·3(apt 133.1·185.1s)이 느린 apt run이라 백오피스 Web step 중앙값은
-  before보다 큽니다.
-- Shard 차이는 중앙값 90s에서 9s가 됐습니다. Attempt 3은 shard 2 runner가 같은 19 file을 85.3s에 끝내(attempt 1·2는
-  152.3·170.5s) 차이가 95s였습니다. 파일 시간은 표 중앙값으로 나눠도 runner마다 크게 다르고, before의 두 shard 파일 시간 합도
-  226.1~340.1s였습니다.
-- Job 분 올림 합 중앙값은 47분으로 before와 같습니다. Attempt 2는 이 PR이 바꾸지 않은 job도 길었습니다(API core gate 242s,
-  Agent workflow gate 245s, before 중앙값 195.5·205s).
+after는 표본 3/5라 p50을 게시하지 않고 run별 값을 적습니다.
+
+- Classify는 세 run 모두 before 중앙값 104s보다 짧았습니다. Store 복원·풀기가 빠지고 받기·연결은 1.1s에서 3.8~5.4s로
+  늘었으며, supply-chain 검증(10.3·12.3·10s)은 복원과 무관하게 남습니다.
+- Browser 받기 구간은 세 job 모두 7~8초에서 2.4~3.9초로 줄었고 통과 case 수는 같습니다. Step 초는 apt 구간이 정합니다. Web
+  attempt 2(apt 184.7s)와 백오피스 Web attempt 1·3(apt 133.1·185.1s)이 느린 apt run이라 백오피스 Web step은 세 run 가운데
+  둘이 before 중앙값보다 깁니다. `--only-shell`이 바꾸는 것은 받기 구간뿐이라, browser 설치 전후는 받기 구간과 통과 case 수로
+  판정하고 step 초는 apt 편차를 표시해 기록합니다(Owner 결정).
+- Shard 차이는 before 중앙값 90s에서 9·6·95s가 됐습니다. Attempt 3은 shard 2 runner가 같은 19 file을 85.3s에 끝내(attempt
+  1·2는 152.3·170.5s) 차이가 95s였습니다. 파일 시간은 표 중앙값으로 나눠도 runner마다 크게 다르고, before의 두 shard 파일 시간
+  합도 226.1~340.1s였습니다.
+- Lane 끝을 정하는 느린 shard는 before shard 1 step 중앙값 195.5s·job 중앙값 252s(12 run)에서 after step 172·197·198s, job
+  233·258·251s였고 두 shard job 합은 458·504·412s였습니다. 표본 3/5이고 attempt 2는 바꾸지 않은 job도 길어, API lane 끝이
+  줄었는지는 아직 판정하지 않습니다(§7).
+- Job 분 올림 합은 47·52·47분(before 중앙값 47분)입니다. Attempt 2는 이 PR이 바꾸지 않은 job도 길었습니다(API core gate
+  242s, Agent workflow gate 245s, before 중앙값 195.5·205s).
 
 ## 7. 한계와 재측정 조건
 
 - 표본이 작습니다. 공통 action after는 사람 PR 2 run·Renovate PR 5 run이고, Cross-app e2e는 같은 commit의 재실행 3회입니다.
   p50·p95는 게시하지 않습니다.
-- Classify store 복원 빼기·browser headless shell·shard 배정의 after는 한 PR의 같은 commit 재실행 3회입니다. product lane 없는
-  PR(agent workflow·문서)의 wall·job 분은 merge 뒤 표본으로 보고, 회귀 방지선을 넘으면 classify 몫과 Agent workflow gate 몫을
-  나눠 판정합니다. Agent workflow gate job은 2026-12-01~02 PR run 15개에서 138~261초였습니다.
-- Browser 설치 step은 apt 받기 편차가 받기 구간 감소(약 4초)보다 커 step 중앙값만으로는 판정하지 않고 받기 구간을 함께 봅니다.
+- Classify store 복원 빼기·browser headless shell·shard 배정의 after는 한 PR의 같은 commit 재실행 3회(표본 3/5)입니다. product
+  lane 없는 PR(agent workflow·문서)의 wall·job 분은 merge 뒤 표본으로 보고, 회귀 방지선을 넘으면 classify 몫과 Agent workflow
+  gate 몫을 나눠 판정합니다. Agent workflow gate job은 2026-12-01~02 PR run 15개에서 138~261초였습니다. 전 lane PR run이 merge
+  뒤 5개 모이면 classify, 느린 shard의 step·job과 API lane 끝을 같은 방법으로 다시 잽니다.
+- Browser 설치 전후는 `--only-shell`이 바꾸는 받기 구간과 통과 case 수로 판정합니다. Step 초는 apt 받기 편차가 받기 구간
+  감소(약 4초)보다 커 기록만 합니다.
 - Shard 실행 시간 표는 CI shard log 12 run의 파일별 중앙값입니다. 새 spec은 기본 배정이라 빠지지 않지만, spec이 늘거나 바뀌어
   차이가 다시 벌어지면 `pnpm --dir apps/api test:integration:durations`로 표를 다시 씁니다. Local 확인에서 shard 2 첫 실행의
   DB 연결 timeout 1건은 새 DB 재실행에서 통과했고, CI 세 run에서는 재현되지 않았습니다.
@@ -246,7 +254,7 @@ PR #1089 run `46808726277` attempt 1·2·3(같은 commit 재실행, 모두 전 l
 - Classify 증가분은 product lane이 없는 PR(agent workflow·문서)에도 붙습니다. 그런 PR의 회귀 방지선(wall p95 4m, 기록 당시
   3m 32s, job 분 올림 합 7분, [Monorepo CI architecture](../../architecture/platform/monorepo-ci.md))을 중앙값 +51초·분 올림
   +1분이 넘길 수 있습니다. Owner는 classify 단축 후속까지 이 초과를 받아들였고, merge 뒤 agent-only PR 표본으로 실제 초과를
-  잽니다.
+  잽니다. 그 단축 후속이 #1089(§6 classify store 복원 빼기)이고, 그 뒤 판정은 이 절의 둘째 bullet을 따릅니다.
 
 - Remote cache 판단 입력: lane job은 Nx task가 아니라 각 job의 명령을 그대로 돌리므로 Nx local·remote cache가 줄일 task가
   없습니다. 이번 이득은 affected로 lane을 고르는 데서만 나왔고 product lane job 분 전망은 −4.7%, classify 증가분을 더하면 40 commit에 +1.0분입니다.
