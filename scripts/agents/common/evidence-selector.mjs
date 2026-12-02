@@ -280,6 +280,14 @@ export function indexEntry({ wall, exit, trace, log }) {
   return entry;
 }
 
+// Each test runs on its own, as the top-level run it is in the runner, even when the index is built under a test
+// runner (whose context would make the child report to it).
+const testEnvironment = () => {
+  const environment = { ...process.env };
+  delete environment.NODE_TEST_CONTEXT;
+  return environment;
+};
+
 function runTraced(clone, raw, header, file) {
   const slug = file.replaceAll('/', '__');
   const trace = join(raw, 'trace', `${slug}.json`);
@@ -303,7 +311,7 @@ function runTraced(clone, raw, header, file) {
         '--test',
         file,
       ],
-      { cwd: clone, stdio: 'ignore' },
+      { cwd: clone, stdio: 'ignore', env: testEnvironment() },
     );
     const timer = setTimeout(() => child.kill('SIGKILL'), TEST_TIMEOUT_SECONDS * 1000);
     child.on('close', (code, signal) => {

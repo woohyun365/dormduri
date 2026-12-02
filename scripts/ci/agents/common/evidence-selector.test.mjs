@@ -225,3 +225,83 @@ test('the index entry of a test is closed only when its trace saw every read', a
   );
   assert.equal(indexEntry({ wall: 1, exit: 1, trace: null, log: null }).closed, false);
 });
+
+// The index of a base commit: each test file run alone under the read trace in a clone of that commit.
+function indexRepo(t) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'evidence-selector-index-test-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  git(root, 'init', '-q');
+  write(root, '.gitignore', '.artifacts/\n');
+  write(root, 'lib/a.mjs', 'export const a = 1;\n');
+  write(
+    root,
+    't/a.test.mjs',
+    "import test from 'node:test';\nimport { readFileSync } from 'node:fs';\ntest('a', () => readFileSync(new URL('../lib/a.mjs', import.meta.url)));\n",
+  );
+  write(
+    root,
+    't/b.test.mjs',
+    "import test from 'node:test';\nimport { execSync } from 'node:child_process';\ntest('b', () => execSync('true'));\n",
+  );
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'base');
+  return { root, base: git(root, 'rev-parse', 'HEAD') };
+}
+
+test('the index of a base commit records each test file run alone with its reads (OSS-RL P7 RED 6)', async (t) => {
+  const { buildIndex, indexPath } = await load();
+  const r = indexRepo(t);
+  // A later working-tree change is not in the index: it is made from the commit.
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  const built = await buildIndex({ root: r.root, base: 'HEAD', concurrency: 2 });
+  assert.deepEqual(
+    { path: built.path, commit: built.commit, files: built.files, closed: built.closed },
+    {
+      path: `.artifacts/tools/evidence-selector/index/${r.base}.json`,
+      commit: r.base,
+      files: 2,
+      closed: 1,
+    },
+  );
+  const value = JSON.parse(readFileSync(indexPath(r.root, r.base), 'utf8'));
+  assert.equal(value.schema, 'evidence-selector-index/v1');
+  assert.equal(value.commit, r.base);
+  const a = value.index['t/a.test.mjs'];
+  assert.deepEqual([a.exit, a.tests, a.fail, a.closed], [0, 1, 0, true]);
+  assert.deepEqual(a.reads['lib/a.mjs'], ['read']);
+  // A test that starts a command the trace cannot follow has an open trace.
+  const b = value.index['t/b.test.mjs'];
+  assert.deepEqual([b.exit, b.nonNodeSpawns, b.closed], [0, 1, false]);
+});
+
+test('the index command takes a base commit and refuses other input (OSS-RL P7 RED 6)', async (t) => {
+  const { main } = await load();
+  const r = indexRepo(t);
+  const run = async (argv) => {
+    const out = [];
+    const error = [];
+    const exit = await main(argv, {
+      cwd: r.root,
+      out: (line) => out.push(line),
+      error: (line) => error.push(line),
+    });
+    return { exit, out, error };
+  };
+  for (const argv of [
+    [],
+    ['other', '--base', 'HEAD'],
+    ['index'],
+    ['index', '--base', 'HEAD', '--concurrency', '0'],
+    ['index', '--base', 'no-such-ref'],
+  ])
+    assert.equal((await run(argv)).exit, 2, argv.join(' '));
+  const ok = await run(['index', '--base', 'HEAD', '--concurrency', '1']);
+  assert.equal(ok.exit, 0, ok.error.join('\n'));
+  assert.match(
+    ok.out[0],
+    new RegExp(
+      `^evidence-selector index ${r.base} files=2 closed=1 wallSum=[\\d.]+s out=\\.artifacts/tools/evidence-selector/index/${r.base}\\.json$`,
+      'u',
+    ),
+  );
+});
