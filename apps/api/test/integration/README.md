@@ -10,6 +10,7 @@
 - side effect 격리: 자동 mail dispatcher는 끄고, worker 동작은 owning test가 명시적으로 호출
 - 실행 안전성: local/full command는 `pool: 'forks'`, `fileParallelism: true`, `--maxWorkers=2`; Hosted CI는 독립
   PostgreSQL runner 두 개가 `1/2`, `2/2` shard를 하나씩 소유하고 shard 안에서는 `--maxWorkers=1`을 사용
+- shard 배정: CI 실행 시간 표로 나눈다([API test runner guide](../README.md)). 새 spec은 표를 갱신하기 전까지 Vitest 기본 배정
 
 ## DB role mode
 

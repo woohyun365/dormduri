@@ -432,6 +432,22 @@ test('the classify job installs the root and adds the Nx affected lanes to the c
     'filter=(--filter "$INSTALL_FILTER")',
     'pnpm install --frozen-lockfile "${filter[@]}"',
   ]);
+  // On the single-CPU runner, restoring and unpacking the workspace store takes longer than downloading the root's
+  // packages, so classify installs the root into an empty store. Every other job that installs still restores.
+  assert.match(
+    classify,
+    /uses: \.\/\.github\/actions\/setup-workspace\n\s+with:\n\s+install-filter: \.\n\s+restore-store: 'false'$/mu,
+  );
+  assertIncludesAll(read(SETUP_ACTION_PATH), [
+    'restore-store:',
+    "if: ${{ inputs.install == 'true' && inputs.restore-store == 'true' }}",
+  ]);
+  const unrestored = workflowFileNames().flatMap((fileName) =>
+    workflowJobs(read(`.github/workflows/${fileName}`))
+      .filter(({ text }) => text.includes('restore-store:'))
+      .map(({ id }) => `${fileName} ${id}`),
+  );
+  assert.deepEqual(unrestored, ['ci.yml classify']);
 });
 
 test('the Cross-app e2e job runs the e2e workspace checks and the browser run when the e2e lane is selected', () => {
@@ -453,7 +469,7 @@ test('the Cross-app e2e job runs the e2e workspace checks and the browser run wh
     'node scripts/ci/lanes/project-graph-boundary.mjs',
     'pnpm backoffice-api:build:prepared',
     'pnpm backoffice-web:build:prepared',
-    'pnpm --dir e2e exec playwright install --with-deps chromium',
+    'pnpm --dir e2e exec playwright install --with-deps --only-shell chromium',
     'pnpm e2e:test',
     'path: e2e/playwright-report',
     'path: e2e/test-results',
@@ -468,6 +484,44 @@ test('the Cross-app e2e job runs the e2e workspace checks and the browser run wh
   );
   assert.ok(globalMinutes > 0, 'the e2e config sets a CI-only globalTimeout in minutes');
   assert.ok(jobMinutes > globalMinutes, 'the job timeout must exceed the Playwright globalTimeout');
+});
+
+test('the browser jobs install only the Chromium headless shell that the Playwright projects run', () => {
+  // Without a `channel`, Playwright runs headless Chromium on the headless shell, and the Desktop Chrome and Pixel 5
+  // descriptors set none, so the full Chromium download is not needed. The OS dependencies (--with-deps) stay.
+  const installs = {
+    'web-ci.yml': 'pnpm --dir apps/web exec playwright install --with-deps --only-shell chromium',
+    'ci.yml': 'pnpm --dir e2e exec playwright install --with-deps --only-shell chromium',
+    'backoffice-ci.yml':
+      'pnpm --dir apps/backoffice-web exec playwright install --with-deps --only-shell chromium',
+  };
+  for (const [fileName, command] of Object.entries(installs))
+    assert.equal(occurrences(read(`.github/workflows/${fileName}`), command), 1, fileName);
+  for (const fileName of workflowFileNames()) {
+    for (const line of read(`.github/workflows/${fileName}`).split('\n')) {
+      if (!line.includes('playwright install')) continue;
+      assert.match(
+        line,
+        / playwright install --with-deps --only-shell chromium$/u,
+        `${fileName}: ${line.trim()}`,
+      );
+    }
+  }
+  for (const config of [
+    'apps/web/playwright.config.ts',
+    'apps/web/playwright.storybook.config.ts',
+    'apps/backoffice-web/playwright.config.ts',
+    'apps/backoffice-web/playwright.storybook.config.ts',
+    'e2e/playwright.config.ts',
+  ]) {
+    const source = read(config);
+    assert.match(source, /devices\['(?:Desktop Chrome|Pixel 5)'\]/u, config);
+    assert.doesNotMatch(
+      source,
+      /\bchannel\b|headless: false/u,
+      `${config} must keep the headless shell`,
+    );
+  }
 });
 
 test('the Infrastructure static gate runs the infra contract project and the project graph boundary', () => {

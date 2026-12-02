@@ -147,7 +147,8 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   smoke를 실행한다. Web unit job은 독립적으로 실행되어 static/build/browser와 wall time을 공유하지 않는다.
 - pnpm을 쓰는 lane job은 local composite action `.github/actions/setup-workspace`로 pnpm·Node를 설정하고, pnpm store를
   복원한 뒤 `pnpm install --frozen-lockfile`을 한 step에서 실행한다. 설치가 필요 없는 Infrastructure container config gate는
-  `install: 'false'`로 설정만 하고 복원·설치를 건너뛴다. API·Backoffice·Web job은 `install-timing-scope`를 넘겨
+  `install: 'false'`로 설정만 하고 복원·설치를 건너뛴다. Classify job은 `restore-store: 'false'`로 store를 복원하지 않고
+  root만 빈 store에 설치한다(아래 runner 경계 문단). API·Backoffice·Web job은 `install-timing-scope`를 넘겨
   install stage 시간을 summary에 남긴다. `actions/setup-node`의 자동 cache는 끈다("To turn off automatic caching, set
   `package-manager-cache` to `false`."). setup-node의 저장은 post step이라 lane job에서 저장만 끌 수 없기 때문이다. Store key는
   `<os>-<arch>-pnpm-store-<lockfile hash>`이고 restore-keys는 `<os>-<arch>-pnpm-store-` 접두다. 접두가 여럿 맞으면 가장 최근
@@ -174,7 +175,13 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   7일 미접근 삭제("GitHub will remove any cache entries that have not been accessed in over 7 days.")가 지운다. 선택 규칙은
   `scripts/ci/performance/github-actions-cache-prune.mjs`와 그 test가 고정한다.
 - Playwright browser binary는 cache하지 않는다("Caching browser binaries is not recommended, since the amount of time it
-  takes to restore the cache is comparable to the time it takes to download the binaries.").
+  takes to restore the cache is comparable to the time it takes to download the binaries."). Web gate·Cross-app e2e·백오피스
+  Web gate는 Chromium headless shell만 받는다(`playwright install --with-deps --only-shell chromium`). Playwright config에
+  `channel`이 없고 쓰는 `Desktop Chrome`·`Pixel 5` descriptor도 두지 않아 test가 headless shell로 돌기 때문이다("If you are
+  only running tests in headless shell (i.e. the `channel` option is **not** specified)", "you can avoid downloading the
+  full Chromium browser by passing `--only-shell` during installation."). `--with-deps`의 OS 의존 설치는 그대로이고, 설치
+  step 시간의 큰 편차는 그 apt 받기에서 온다([Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md)
+  §6).
 - Web TypeScript build-info는 architecture, lockfile, config, source-aware exact key와 config-compatible restore prefix를
   사용한다. 상대 경로만 포함하는 약 865KB 파일이며 stateful DB나 secret을 포함하지 않는다. API build-info는 hosted
   static stage를 줄이지 못해 cache하지 않는다.
@@ -204,8 +211,11 @@ Next 16은 Turbopack을 기본 bundler로 사용하고 repository에 Babel fallb
 flag를 별도로 강제하지 않고 current Next default/config compatibility를 lockfile upgrade 때 재검증한다.
 
 Classify, Lifecycle gate, CI summary는 product compile을 수행하지 않으므로 official `ubuntu-slim` 1-core x64 runner를 사용한다.
-Classify는 Nx graph에 필요한 root만 설치한다(root만 설치한 graph가 전체 설치 graph와 같음). 설치에 pnpm bootstrap이
-들어 Repository policy gate와 같은 setup 상한(job 15분, `Setup workspace` step 10분)을 둔다
+Classify는 Nx graph에 필요한 root만 설치한다(root만 설치한 graph가 전체 설치 graph와 같음). pnpm store는 복원하지 않는다.
+1-core runner에서 workspace 전체 store(압축 약 365MB)를 복원하고 푸는 시간이 root package 406개를 받는 시간보다 길었다(store를
+복원한 run의 classify 중앙값 104초 대 store 없이 설치한 run 45·65초, 받기 약 3초. [Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md)
+§6). 설치에 pnpm bootstrap과 registry 요청(package 받기, pnpm의 lockfile supply-chain 검증)이 들어 Repository policy gate와
+같은 setup 상한(job 15분, `Setup workspace` step 10분)을 둔다
 ([setup timeout 트러블슈팅](../../development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md)).
 Repository policy는 slim에서 docs/config feedback budget을 넘겨 standard x64 runner로 복구했다. Shared/API/Web/Infra도
 standard x64에 남는다. Product arm64는 Prisma, SWC, Argon2, Playwright, Docker와 cache architecture parity를 증명하기
@@ -248,9 +258,13 @@ Integration spec은 UUID가 포함된 disposable schema를 생성하고 migratio
 정리한다. Local/full command는 이 process isolation을 이용해 worker 2를 사용한다.
 
 Hosted runner에서는 같은 job의 worker 2가 CPU와 PostgreSQL resource를 공유해 frozen p50 대비 목표 개선율을 충족하지
-못했다. CI는 stable Vitest `1/2`, `2/2` shard를 별도 runner와 PostgreSQL service에 배치하고 각 shard 내부를 worker 1로
-유지한다. Current inventory 27 files / 225 tests / 27 migrations는 local shard 기준 14 files / 123 tests / 15 migrations와
-13 files / 102 tests / 12 migrations로 정확히 합쳐진다. E2E/stress는 integration shard에 포함하지 않으며 top-level
+못했다. CI는 Vitest `1/2`, `2/2` shard를 별도 runner와 PostgreSQL service에 배치하고 각 shard 내부를 worker 1로
+유지한다. Vitest 기본 shard는 파일 경로 hash 순으로 파일 수만 나눠 실행 시간과 무관하므로("Vitest splits your test files, not
+your test cases, into shards."), 두 shard는 CI shard job log의 파일별 시간 중앙값 표
+(`apps/api/test/setup/integration-shard-durations.json`)로 가장 긴 파일부터 합이 작은 shard에 나눈다(`sequence.sequencer`,
+파일마다 import 비용 1초를 더함). 표에 없는 새 spec은 Vitest 기본 배정이고 표에만 남은 지운 spec은 sequencer test가 거부한다.
+Current inventory 33 files / 266 tests는 local shard 기준 14 files / 94 tests와 19 files / 172 tests로 정확히 합쳐진다.
+E2E/stress는 integration shard에 포함하지 않으며 top-level
 fail-closed summary가 reusable API workflow의 모든 job 결과를 집계한다.
 
 두 hosted 반복에서 느린 shard도 frozen integration p50 대비 acceptance를 넘었고 full-run job rounding 환산은 기존
@@ -355,9 +369,10 @@ lane이 없는 PR은 Agent workflow gate가 critical path이고, 이런 PR 15개
 7분이 Docs/config/tooling 목표를 넘는다. Docs 경로만 바꾼 PR의 표본은 1개라 Docs-only 목표는 아직 판정하지 않는다
 ([CI change classification evidence](../../evidence/ci/ci-change-classification-evidence.md) §6).
 `Lifecycle gate`는 이 표본 뒤에 더해진 job이라 위 job 분 올림 합에 들어 있지 않고, 모든 pull request에 `ubuntu-slim` job 하나를 더한다. Classify job도 이
-표본 뒤에 Nx graph를 읽으려고 root를 설치해 모든 pull request에서 중앙값 51초 길어지고 job 분 올림이 1분에서 2분이 됐다. 이 증가로 Agent workflow
-선을 넘는지는 merge 뒤 agent-only 표본으로 보고, classify 단축 후속까지 초과를 받아들인다
-([Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md) §7).
+표본 뒤에 Nx graph를 읽으려고 root를 설치해 모든 pull request에서 중앙값 51초 길어지고 job 분 올림이 1분에서 2분이 됐다. 그 뒤 store 복원을 빼
+classify를 줄였다(위 runner 경계 문단). Agent workflow gate job도 이 표본 뒤 길어져 2026-12-01~02 PR run 15개에서 138~261초였으므로,
+classify를 줄여도 선 안으로 돌아오지 않을 수 있다. 선을 넘는지는 merge 뒤 product lane 없는 PR 표본으로 보고, 넘으면 classify 몫과 Agent
+workflow gate 몫을 나눠 판정한다([Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md) §7).
 
 Runner minutes도 함께 본다. Job split으로 wall time이 줄어도 total runner minutes가 증가하면 자동 채택하지 않는다. 표본과 산출 근거는 `docs/evidence/ci/`에 유지한다.
 

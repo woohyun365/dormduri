@@ -418,7 +418,7 @@ test('the storybook lane runs the static build and then the story visual check',
   const steps = webWorkflow.split(/\n\s+- name:/u);
   const stepIndex = (command) => steps.findIndex((step) => step.includes(command));
   const build = stepIndex('pnpm --dir apps/web ci:storybook:build');
-  const browserInstall = stepIndex('playwright install --with-deps chromium');
+  const browserInstall = stepIndex('playwright install --with-deps --only-shell chromium');
   const visual = stepIndex('pnpm --dir apps/web ci:storybook:visual');
 
   assert.ok(build > 0 && browserInstall > build && visual > browserInstall);

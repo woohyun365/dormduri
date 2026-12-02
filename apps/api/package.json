@@ -24,6 +24,7 @@
     "lint": "pnpm run ci:prepare && pnpm run ci:lint",
     "test": "pnpm run ci:prepare && pnpm run ci:test:unit",
     "test:integration": "pnpm run ci:prepare && pnpm run ci:test:integration",
+    "test:integration:durations": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/setup/integration-shard-durations.cli.ts",
     "test:watch": "pnpm run ci:prepare && pnpm run ci:test:watch",
     "test:cov": "pnpm run ci:prepare && pnpm run ci:test:coverage",
     "test:debug": "pnpm run ci:prepare && pnpm run ci:test:debug",
