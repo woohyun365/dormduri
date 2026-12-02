@@ -86,8 +86,8 @@ DORMDURI_API_INTEGRATION_MIGRATION_EVIDENCE_FILE=/tmp/dormduri-integration-migra
 wc -l /tmp/dormduri-integration-migrations.jsonl
 ```
 
-Evidence opt-in이 없으면 파일이나 product log를 만들지 않는다. Current full suite는 27 files / 225 tests / migration
-27회다. Local worker 2 반복은 같은 inventory와 migration count를 통과했다. Hosted job에서 같은 runner의 worker 2는
-frozen p50 목표를 충족하지 못해 CI는 별도 runner의 stable Vitest shard를 사용한다. Local shard inventory는 14 files /
-123 tests / 15 migrations와 13 files / 102 tests / 12 migrations로 합계가 full suite와 일치한다. Targeted one-file
-debugging command는 noise를 줄이기 위해 `--maxWorkers=1`을 유지한다.
+Evidence opt-in이 없으면 파일이나 product log를 만들지 않는다. Current full suite는 33 files / 266 tests다. Hosted
+job에서 같은 runner의 worker 2는 frozen p50 목표를 충족하지 못해 CI는 별도 runner의 Vitest shard 둘을 사용한다. Local
+shard inventory(2026-12-02, 실행 시간 표 배정)는 14 files / 94 tests / 11 migrations와 19 files / 172 tests / 21
+migrations이고 file·test 합계가 full suite와 일치한다. Targeted one-file debugging command는 noise를 줄이기 위해
+`--maxWorkers=1`을 유지한다.
