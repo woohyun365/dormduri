@@ -89,6 +89,17 @@ const WEB_ENV_COMPOSE_FILES = new Set([
   'infra/deploy/user/compose.yml',
   'infra/rehearsal/compose.web.yml',
 ]);
+// The Playwright configs that scripts/ci/contracts/workflow-command-boundary.test.mjs reads (the browser jobs install only
+// the headless shell these configs run, and the e2e job timeout must exceed the e2e CI globalTimeout), so a change to one
+// of them also runs the repo-policy lane that holds that test. classify-changes.test.mjs checks the set against the tracked
+// Playwright configs.
+export const REPO_POLICY_PLAYWRIGHT_CONFIGS = new Set([
+  'apps/backoffice-web/playwright.config.ts',
+  'apps/backoffice-web/playwright.storybook.config.ts',
+  'apps/web/playwright.config.ts',
+  'apps/web/playwright.storybook.config.ts',
+  'e2e/playwright.config.ts',
+]);
 // The Web's test-only seed source, which reads the API legal seed files below.
 const WEB_TEST_SEED_SOURCE = 'apps/web/src/legal/test-support/legal-seed-source.mjs';
 // API legal seed files that Web tests, stories and the Playwright fixture read through the test-only seed source
@@ -435,6 +446,8 @@ export function classifyChanges(paths) {
       result.repoPolicy ||= path === 'e2e/tsconfig.json';
       matched = true;
     }
+
+    result.repoPolicy ||= REPO_POLICY_PLAYWRIGHT_CONFIGS.has(path);
 
     if (
       path.startsWith('packages/shared/') ||

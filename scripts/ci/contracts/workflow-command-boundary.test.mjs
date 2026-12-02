@@ -3,6 +3,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
+import { REPO_POLICY_PLAYWRIGHT_CONFIGS } from '../lanes/classify-changes.mjs';
+
 const repoRoot = process.cwd();
 
 function read(path) {
@@ -507,13 +509,8 @@ test('the browser jobs install only the Chromium headless shell that the Playwri
       );
     }
   }
-  for (const config of [
-    'apps/web/playwright.config.ts',
-    'apps/web/playwright.storybook.config.ts',
-    'apps/backoffice-web/playwright.config.ts',
-    'apps/backoffice-web/playwright.storybook.config.ts',
-    'e2e/playwright.config.ts',
-  ]) {
+  // Every Playwright config; a change to one also runs this repo-policy test (classify-changes.mjs).
+  for (const config of REPO_POLICY_PLAYWRIGHT_CONFIGS) {
     const source = read(config);
     assert.match(source, /devices\['(?:Desktop Chrome|Pixel 5)'\]/u, config);
     assert.doesNotMatch(
