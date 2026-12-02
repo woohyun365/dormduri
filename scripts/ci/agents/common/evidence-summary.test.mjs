@@ -528,6 +528,8 @@ test('a changed line one run covered is covered (OSS-RL P7 RED 4)', async (t) =>
 test('a coverage run of another version of the file is left out and counted (OSS-RL P7 review r1)', async (t) => {
   const { changedLineCoverage } = await load('P7 RED 4');
   const { r, span, report, lib } = coverageReports(t);
+  // A changed file after the stale one still gets its row.
+  writeFileSync(join(r.root, 'z.mjs'), 'export const z = 1;\n');
   const earlier = lib([]);
   earlier.functions[0].ranges[0].endOffset -= 1;
   report('cov/a', 'coverage-1.json', [earlier]);
@@ -536,6 +538,10 @@ test('a coverage run of another version of the file is left out and counted (OSS
       (file) => file.path === 'lib.mjs',
     ),
     { path: 'lib.mjs', changed: 6, status: 'unknown', staleRuns: 1 },
+  );
+  assert.deepEqual(
+    changedLineCoverage(r.root, { basis: r.base, coverageDirs: ['cov/a'] }).files.at(-1),
+    { path: 'z.mjs', changed: 1, status: 'unknown' },
   );
   report('cov/a', 'coverage-2.json', [lib([span(6, 7)])]);
   assert.deepEqual(
@@ -578,5 +584,8 @@ test('changed lines keep their paths under diff prefix settings and quoted names
   assert.equal(diffPath('"b/\\355\\225\\234.mjs"'), 'b/한.mjs');
   assert.equal(diffPath('"b/a\\\\b\\"c\\td\\q"'), 'b/a\\b"c\tdq');
   assert.equal(diffPath('b/plain.mjs'), 'b/plain.mjs');
+  // Octal escapes from \000 to \377, after any byte.
+  assert.equal(diffPath('"b/\\011t\\177"'), 'b/\tt\u007f');
+  assert.equal(diffPath('"b/x\\303\\251"'), 'b/xé');
   assert.equal(diffPath('"'), '"');
 });

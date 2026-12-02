@@ -9423,6 +9423,7 @@ test('the registry refuses a native review result whose summary file changed aft
 test('a changed summary file keeps the commandsActuallyRun check of an unchanged runner file (OSS-RL P7 review r1)', (t) => {
   const s = settledSubject(t);
   const native = reviewOf(s);
+  assert.ok(native.evidenceSummaryFile, 'P7 RED 2: native review returns evidenceSummaryFile');
   const reviewer = prepareClaudeNativeTask(native.reviewerSpec, { root: s.root });
   const delivered = JSON.parse(passing(native));
   delivered.commandsActuallyRun = [];
@@ -10029,9 +10030,13 @@ test('the budget check fits a prompt of exactly 12,000 characters and not one mo
 // the budget check takes an ignored --out registration takes.
 test('review-run --budget-check takes an ignored --out outside .artifacts/ (OSS-RL P7 review r1)', (t) => {
   const f = runFixture(t);
-  writeFileSync(join(f.r.root, '.git/info/exclude'), '.artifacts/\n.plans/\n');
-  const run = p7Run(f, { args: ['--budget-check'], out: '.plans/helper-test/budget' });
-  assert.equal(run.result.status, 0, `${run.result.stdout}${run.result.stderr}`.slice(0, 300));
+  writeFileSync(join(f.r.root, '.git/info/exclude'), `.artifacts/\n${PLANS}/\n`);
+  const run = p7Run(f, { args: ['--budget-check'], out: `${PLANS}/helper-test/budget` });
+  assert.equal(
+    run.result.status,
+    0,
+    `P7 RED 5: ${run.result.stdout}${run.result.stderr}`.slice(0, 300),
+  );
   assert.equal(run.budget.ok, true);
   assert.equal(existsSync(join(f.r.root, '.artifacts/tools/review-budget-check')), false);
 });
@@ -10042,7 +10047,11 @@ test('review-run --budget-check writes and counts the scope diffs of a P2 plan (
   const { r, run } = planFixture(t, 'A sentence added to the scope.');
   const out = `${RUN_DIR}/r1-bout`;
   const checked = run(1, [...PLAN_ARGS, '--budget-check'], SMALL_PARENT_SUBJECT, out);
-  assert.equal(checked.result.status, 0, `${checked.result.stdout}${checked.result.stderr}`);
+  assert.equal(
+    checked.result.status,
+    0,
+    `P7 RED 5: ${checked.result.stdout}${checked.result.stderr}`.slice(0, 300),
+  );
   const budget = JSON.parse(readFileSync(join(r.root, out, 'budget-check.json'), 'utf8'));
   assert.deepEqual(budget.planScopeDiffs, [`${out}/a.scope.diff`]);
   assert.match(
@@ -10058,6 +10067,68 @@ test('review-run --budget-check writes and counts the scope diffs of a P2 plan (
     prompt.length <= budget.reviewers[0].chars,
     `${prompt.length} > ${budget.reviewers[0].chars}`,
   );
+});
+
+// The scope diff writing the budget check shares with registration: an unchanged staged plan writes none and the plans
+// after it still do, plans of one file name get numbered names, and a P3 plan has no scope diff.
+test('the shared scope diff writing skips unchanged plans, numbers equal names and stays off for P3 (OSS-RL P7 review r1)', (t) => {
+  const { r, run } = planFixture(t, 'A sentence added to the scope.');
+  const manifest = join(r.root, PLAN_STAGE, 'plan-drafts/SOURCE-MANIFEST.tsv');
+  const rows = [];
+  const plan = (path, text, staged) => {
+    for (const [file, body] of [
+      [`${PLANS}/${path}`, text],
+      [`${PLAN_STAGE}/plan-drafts/${PLANS}/${path}`, staged],
+    ]) {
+      mkdirSync(join(r.root, file, '..'), { recursive: true });
+      writeFileSync(join(r.root, file), body);
+    }
+    const digest = createHash('sha256').update(text).digest('hex');
+    rows.push(`${digest}\t${PLANS}/${path}\t${PLANS}/${path}`);
+  };
+  const body = (name) => `# Plan ${name}\n\n- Plan ID: plan-${name}\n\n## 1. Body\n\ntext\n`;
+  plan('0.md', body('zero'), body('zero'));
+  for (const dir of ['x', 'y', 'z']) plan(`${dir}/c.md`, body(dir), `${body(dir)}more\n`);
+  writeFileSync(manifest, `${readFileSync(manifest, 'utf8')}${rows.join('\n')}\n`);
+  const budget = (grade, name) => {
+    const out = `${RUN_DIR}/${name}`;
+    const args = [...PLAN_ARGS, '--budget-check'];
+    args[1] = grade;
+    const checked = run(1, args, SMALL_PARENT_SUBJECT, out);
+    assert.equal(
+      checked.result.status,
+      0,
+      `P7 RED 5: ${checked.result.stdout}${checked.result.stderr}`.slice(0, 300),
+    );
+    return {
+      out,
+      record: JSON.parse(readFileSync(join(r.root, out, 'budget-check.json'), 'utf8')),
+    };
+  };
+  const p2 = budget('P2', 'r1-bmany');
+  assert.deepEqual(
+    p2.record.planScopeDiffs,
+    ['a', 'c', 'c-2', 'c-3'].map((name) => `${p2.out}/${name}.scope.diff`),
+  );
+  const p3 = budget('P3', 'r1-bp3');
+  assert.equal(p3.record.planScopeDiffs, undefined);
+  assert.deepEqual(
+    readdirSync(join(r.root, p3.out)).filter((name) => name.endsWith('.scope.diff')),
+    [],
+  );
+});
+
+test('registration of a P3 plan writes no scope diff (OSS-RL P7 review r1)', (t) => {
+  const { run } = planFixture(t, 'A sentence added to the scope.');
+  const args = [...PLAN_ARGS];
+  args[1] = 'P3';
+  const registered = run(1, args);
+  assert.equal(
+    registered.result.status,
+    0,
+    `${registered.result.stdout}${registered.result.stderr}`,
+  );
+  assert.equal(registered.record.planScopeDiffs, undefined);
 });
 
 // OSS-RL P7 review round 1 (unjudged (다)): registration may place a carried record later in the evidence than the

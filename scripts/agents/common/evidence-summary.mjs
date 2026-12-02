@@ -199,7 +199,8 @@ export function diffPath(field) {
   const bytes = [];
   for (let index = 0; index < raw.length; index += 1) {
     if (raw[index] !== 0x5c) bytes.push(raw[index]);
-    else if (raw[index + 1] >= 0x30 && raw[index + 1] <= 0x37) {
+    // A byte's three-digit octal escape starts with 0 to 3 (\000 to \377).
+    else if (raw[index + 1] >= 0x30 && raw[index + 1] <= 0x33) {
       bytes.push(Number.parseInt(raw.subarray(index + 1, index + 4).toString('latin1'), 8));
       index += 3;
     } else {
