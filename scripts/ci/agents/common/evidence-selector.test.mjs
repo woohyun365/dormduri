@@ -124,6 +124,39 @@ const writeIndex = (root, path, commit, index) => {
   writeFileSync(path, JSON.stringify({ schema: 'evidence-selector-index/v1', commit, index }));
 };
 
+// OSS-RL P7 review round 1 (m1-F2, m2-F5): a test without a trace may read anything, and a test that did not exit 0 at
+// the base may have stopped before its reads; neither counts as fully observed. A root listing is not traced, so a
+// path added at the top level stays unread.
+test('a test without a trace is selected by any change and one that failed at the base keeps an open trace (OSS-RL P7 review r1)', async () => {
+  const { selectTests } = await load();
+  const index = {
+    't/none.test.mjs': { reads: null, closed: false },
+    't/failed.test.mjs': { exit: 1, reads: { 'lib/x/a.mjs': ['read'] }, closed: true },
+    't/passed.test.mjs': { exit: 0, reads: { 'lib/x/a.mjs': ['read'] }, closed: true },
+  };
+  const tests = Object.keys(index);
+  assert.deepEqual(selectTests(index, [{ status: 'M', path: 'other/y.mjs' }], tests), {
+    tests: [{ test: 't/none.test.mjs', rules: ['R4'] }],
+    unread: ['other/y.mjs'],
+  });
+  assert.deepEqual(selectTests(index, [{ status: 'M', path: 'lib/x/b.mjs' }], tests).tests, [
+    { test: 't/failed.test.mjs', rules: ['R4'] },
+    { test: 't/none.test.mjs', rules: ['R4'] },
+  ]);
+  assert.deepEqual(selectTests(index, [], tests), { tests: [], unread: [] });
+  assert.deepEqual(
+    selectTests(
+      { 't/x.test.mjs': { reads: {}, closed: true } },
+      [{ status: 'A', path: 'top.mjs' }],
+      ['t/x.test.mjs'],
+    ),
+    {
+      tests: [],
+      unread: ['top.mjs'],
+    },
+  );
+});
+
 test('without an index of the round base the selection is every test, low confidence and not counted (OSS-RL P7 RED 6)', async (t) => {
   const { shadowRecord, indexPath } = await load();
   const r = repo(t);
@@ -179,6 +212,64 @@ test('with the index of the round base the shadow record selects, estimates and 
     JSON.parse(readFileSync(join(r.root, written.path), 'utf8')).schema,
     'evidence-selector-shadow/v1',
   );
+});
+
+// OSS-RL P7 review round 1 (m2-F2): misses come from every failed test of an output, not the summary's 50; a failed test
+// that names no file is counted, and its round shows no "no miss" (owner decision 1.3).
+test('a miss past the summary list counts and a failed test without its file keeps the round out of the count (OSS-RL P7 review r1)', async (t) => {
+  const { shadowRecord, failedTestFiles, indexPath } = await load();
+  const r = repo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, {
+    't/a.test.mjs': { wall: 30, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+    't/b.test.mjs': { wall: 20, reads: { 'lib/b.mjs': ['read'] }, closed: true },
+  });
+  const failing = (file, index) => [
+    `test at ${file}:${index + 1}:1`,
+    `✖ fails ${index} (1ms)`,
+    '  Error: x',
+  ];
+  const lines = [
+    'ℹ tests 51',
+    'ℹ pass 0',
+    'ℹ fail 51',
+    '✖ failing tests:',
+    ...Array.from({ length: 50 }, (_, index) => failing('t/a.test.mjs', index)).flat(),
+    ...failing('t/b.test.mjs', 50),
+  ];
+  write(r.root, '.artifacts/run/many.log', lines.join('\n'));
+  const evidence = {
+    runner: 'lead-runner',
+    records: [{ outputPaths: ['.artifacts/run/many.log'] }],
+  };
+  const options = { basis: r.base, reviewIds: ['abcd1234-0123abcd'], round: 1, evidence };
+  const listed = await shadowRecord(r.root, options);
+  assert.deepEqual(listed.failedTests, ['t/a.test.mjs', 't/b.test.mjs']);
+  assert.deepEqual(listed.missed, ['t/b.test.mjs']);
+  assert.equal(listed.failedWithoutFile, 0);
+  assert.equal(listed.countsForAcceptance, true);
+  // A failed test without a `test at` line, and one whose file is outside the repository, name no file.
+  write(
+    r.root,
+    '.artifacts/run/many.log',
+    [
+      ...lines,
+      '✖ no location (1ms)',
+      '  Error: y',
+      'test at ../outside.test.mjs:1:1',
+      '✖ outside (1ms)',
+    ].join('\n'),
+  );
+  assert.deepEqual(failedTestFiles(r.root, evidence), {
+    files: ['t/a.test.mjs', 't/b.test.mjs'],
+    withoutFile: 2,
+  });
+  const unlocated = await shadowRecord(r.root, options);
+  assert.equal(unlocated.failedWithoutFile, 2);
+  assert.equal(unlocated.countsForAcceptance, false);
+  assert.deepEqual(unlocated.missed, ['t/b.test.mjs']);
+  // Without an index the count is kept too.
+  rmSync(indexPath(r.root, r.base));
+  assert.equal((await shadowRecord(r.root, options)).failedWithoutFile, 2);
 });
 
 test('index and shadow records stay in the checkout under a KNU_ARTIFACTS_DIR override (OSS-RL P7 RED 6)', async (t) => {

@@ -136,8 +136,9 @@ function vitestResults(lines) {
 }
 
 // The result fragments of one output: node --test spec reporter or Vitest default reporter output; any other text is
-// "unknown" and keeps no counts, so the reviewer reads that output itself.
-export function logResults(content) {
+// "unknown" and keeps no counts, so the reviewer reads that output itself. The summary lists `failedLimit` failed tests;
+// the selector's shadow record reads every one (Infinity).
+export function logResults(content, { failedLimit = FAILED_LIMIT } = {}) {
   const lines = content
     .replace(ANSI, '')
     .split(/\r?\n/u)
@@ -147,16 +148,16 @@ export function logResults(content) {
     return {
       format: 'node-test',
       ...(node.counts ?? { tests: null, pass: null, fail: null }),
-      failed: node.failed.slice(0, FAILED_LIMIT),
-      failedListed: Math.min(node.failed.length, FAILED_LIMIT),
+      failed: node.failed.slice(0, failedLimit),
+      failedListed: Math.min(node.failed.length, failedLimit),
     };
   const vitest = vitestResults(lines);
   if (vitest.seen)
     return {
       format: 'vitest',
       ...(vitest.counts ?? { tests: null, pass: null, fail: null }),
-      failed: vitest.failed.slice(0, FAILED_LIMIT),
-      failedListed: Math.min(vitest.failed.length, FAILED_LIMIT),
+      failed: vitest.failed.slice(0, failedLimit),
+      failedListed: Math.min(vitest.failed.length, failedLimit),
     };
   return { format: 'unknown' };
 }
@@ -190,15 +191,39 @@ export function basisCommit(root, basis) {
   return run.status === 0 ? run.stdout.trim() : null;
 }
 
+// A `+++ ` line's path field: git quotes a path with special characters in C style ("b/l\"q.mjs", octal bytes).
+const NAMED_ESCAPES = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+export function diffPath(field) {
+  if (!(field.length > 1 && field.startsWith('"') && field.endsWith('"'))) return field;
+  const raw = Buffer.from(field.slice(1, -1), 'utf8');
+  const bytes = [];
+  for (let index = 0; index < raw.length; index += 1) {
+    if (raw[index] !== 0x5c) bytes.push(raw[index]);
+    else if (raw[index + 1] >= 0x30 && raw[index + 1] <= 0x37) {
+      bytes.push(Number.parseInt(raw.subarray(index + 1, index + 4).toString('latin1'), 8));
+      index += 3;
+    } else {
+      bytes.push(NAMED_ESCAPES[String.fromCharCode(raw[index + 1])] ?? raw[index + 1]);
+      index += 1;
+    }
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+
 // The lines each code file added or changed since the basis commit (git diff -U0 of the working tree), with untracked
-// files counted whole. Paths are repository-relative; a deleted file has no lines.
+// files counted whole. Paths are repository-relative; a deleted file has no lines. The prefixes are given, so a
+// configured diff.noprefix, diff.mnemonicPrefix or other prefix does not move the paths.
 export function changedLines(root, commit) {
   const diff = git(root, [
+    '-c',
+    'core.quotePath=false',
     'diff',
     '-U0',
     '--no-color',
     '--no-ext-diff',
     '--no-renames',
+    '--src-prefix=a/',
+    '--dst-prefix=b/',
     commit,
     '--',
   ]);
@@ -207,7 +232,7 @@ export function changedLines(root, commit) {
   let current = null;
   for (const line of diff.stdout.split('\n')) {
     if (line.startsWith('+++ ')) {
-      current = line === '+++ /dev/null' ? null : line.slice(6);
+      current = line === '+++ /dev/null' ? null : diffPath(line.slice(4)).slice(2);
       if (current !== null && !files.has(current)) files.set(current, []);
       continue;
     }
@@ -300,6 +325,13 @@ export function lineCount(extents, ranges, line) {
   return best === null ? 0 : best.count;
 }
 
+// The length of the source a run covered: V8 gives the script's own range, from offset 0 to the source end.
+const scriptLength = (ranges) =>
+  ranges.reduce(
+    (length, range) => (range.startOffset === 0 ? Math.max(length, range.endOffset) : length),
+    -1,
+  );
+
 const rangesOf = (lines) => {
   const out = [];
   for (const line of lines) {
@@ -346,11 +378,20 @@ export function changedLineCoverage(root, { basis, coverageDirs }) {
       files.push({ path, changed: lines.length, status: 'unknown' });
       continue;
     }
-    const extents = lineExtents(readFileSync(join(root, path), 'utf8'));
+    const source = readFileSync(join(root, path), 'utf8');
+    // A run of another version of the file (an earlier snapshot's output in the same directory) has a script range
+    // of another length; its offsets would land on other lines, so it is left out and counted.
+    const current = runs.filter((ranges) => scriptLength(ranges) === source.length);
+    const stale = runs.length - current.length;
+    if (!current.length) {
+      files.push({ path, changed: lines.length, status: 'unknown', staleRuns: stale });
+      continue;
+    }
+    const extents = lineExtents(source);
     const counted = lines
       .map((line) => ({
         line,
-        counts: runs.map((ranges) => lineCount(extents, ranges, line)),
+        counts: current.map((ranges) => lineCount(extents, ranges, line)),
       }))
       .filter(({ counts }) => counts.some((count) => count !== null));
     const uncovered = counted
@@ -362,6 +403,7 @@ export function changedLineCoverage(root, { basis, coverageDirs }) {
       covered: counted.length - uncovered.length,
       uncovered: rangesOf(uncovered),
       status: 'measured',
+      ...(stale ? { staleRuns: stale } : {}),
     });
   }
   return { provider: COVERAGE_PROVIDER, basis: commit, status: 'measured', files };

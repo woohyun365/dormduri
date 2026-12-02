@@ -39,8 +39,8 @@ Record는 prompt에 줄로 싣지 않고 증거 요약 파일 `.artifacts/tools/
 `unknown`이라 원출력을 읽음), 이어 쓴 표시, 출력 경로와 digest가 들고, runner evidence 최상위 `gaps[]`(뺀 검사·이유·받는 곳
 `ci`·`post-run`·`none`. 이유가 빈 행은 `runner-gap-reason-missing`으로 거부)를 옮긴 증거 공백표와 `--basis`(commit일 때) 대비
 추가·수정된 code 줄의 coverage(record `coverageDir`의 Node V8 출력을 줄로 바꿈. 출력이나 그 언어 provider가 없으면 그 행이고 실패가
-아님)가 듭니다. Prompt runner 부분은 요약을 먼저 읽고 record 원출력은 exit 0이 아니거나 실패한 record의 상세, 요약과 다르다는
-의심, finding 재현, 안 덮인 바뀐 줄에 기대는 판정일 때만 열라는 지시 한 줄, `KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<경로> <sha256 digest>`
+아님. 같은 디렉터리에 남은 다른 판 파일의 run은 script 범위 길이가 지금 파일과 달라 빼고 `staleRuns`로 셈)가 듭니다. Prompt runner 부분은 요약을 먼저 읽고 record 원출력은 exit 0이 아니거나 실패했거나 출력 형식을 모르는 record의 상세, 요약과
+다르다는 의심, finding 재현, 안 덮인 바뀐 줄에 기대는 판정일 때만 열라는 지시 한 줄, `KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<경로> <sha256 digest>`
 한 줄, record 수·exit 0 아닌 수 한 줄이고, RED record가 있으면 RED 안내 줄, 이어 쓴 record는 그 record 줄(끝
 `(carried from <reviewId>)`)이 붙습니다. 요약 파일은 reviewer read path에 들고 prompt 기록(`evidenceSummary`)이 digest를 결속하므로
 등록 뒤 바뀌면 `review-evidence-summary-changed`로 정산을 거부합니다. 요약 파일 줄이 없는 이전 형식 prompt는 대조하지 않습니다. 결과 template은
@@ -51,8 +51,9 @@ Record는 prompt에 줄로 싣지 않고 증거 요약 파일 `.artifacts/tools/
 12,000자를 넘으면 두 subject 경로 모두 `reviewer-prompt-exceeds-12000-chars (<글자 수>; instructions <n>, runner records <n>,
 acceptance and criteria <n>, context <n>, round <n>, files <n>)`처럼 부분별 글자 수(줄바꿈 포함, 합이 글자 수)를 내고 파일을 쓰지 않습니다.
 `review-run --budget-check`는 같은 입력 검사와 같은 `reviewerPrompt` 조립을 runner 실행 전에 합니다. Runner evidence 자리에는 합성
-evidence(RED record 하나, ignored 출력 경로, 가장 긴 digest와 수. 이어 쓸 record가 있는 회차는 `--runner-evidence`로 준 그 evidence에
-그 record를 더함)를 넣어 runner evidence에 달린 줄이 등록 때처럼 생기고, 결정적 검사·packet·등록 없이 부분별 글자 수와 남은 글자
+evidence(RED record 하나, `--out`과 상관없는 `.artifacts/` 아래 쓰지 않는 출력 경로, 가장 긴 digest와 수. 이어 쓸 record가 있는
+회차는 `--runner-evidence`로 준 그 evidence에 그 record를 더함)를 넣어 runner evidence에 달린 줄이 등록 때처럼 생기고, P2 계획
+subject는 등록처럼 범위 diff를 `--out`에 써 subject `paths`에 더합니다. 결정적 검사·packet·등록 없이 부분별 글자 수와 남은 글자
 수를 `<out-dir>/budget-check.json`과 stdout 한 줄로 냅니다. 12,000자를 넘으면 exit 1입니다. 이어 쓴 record가 없는 회차와 그
 evidence를 준 회차는 등록 때 prompt가 이 값을 넘지 않고, 이어 쓴 record가 있는데 evidence를 주지 않으면 그 보장 밖이라고 출력에
 적습니다. Runner 파일은
@@ -67,10 +68,12 @@ review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인�
 디렉터리. Packet 디렉터리·native task 기록·subject `paths` 안이면 `out-directory-required`로 거부)을 받아 결정적 검사, `review`, 역할 선택, 구성원마다 `prepare`를 이어 실행합니다.
 등록이 끝나면 선택기 그림자 기록 `.artifacts/tools/evidence-selector/shadow/<reviewId>.json`을 씁니다
 ([`evidence-selector.mjs`](../../../../scripts/agents/common/evidence-selector.mjs)). `--basis` commit의 test 읽기 index로 고른 test(R1
-바뀐 test, R2 index 읽기가 바뀐 경로를 가짐, R3 더하거나 지운 경로의 조상 디렉터리를 나열함, R4 trace가 닫히지 않은 test와 같은 상위
-두 단계 디렉터리 변경), index가 읽지 않는 바뀐 경로, 4개씩 돌린 추정 시간과 local 상한 8분 대조, 이번 회차 record log의 실패 test
-가운데 선택 밖인 것(놓침)이 듭니다. Index가 없거나 그 commit의 것이 아니면 선택은 전체이고 confidence가 낮으며 합격 셈 대상이
-아닙니다. 그림자 기록은 reviewer prompt·read path·packet에 들지 않고 등록 판정을 바꾸지 않으며, 쓰지 못하면 결과에
+바뀐 test, R2 index 읽기가 바뀐 경로를 가짐, R3 더하거나 지운 경로의 조상 디렉터리를 나열함, R4 trace가 닫히지 않았거나 base에서
+exit 0이 아닌 test는 그 읽기와 상위 두 단계 디렉터리가 같은 변경, trace가 없는 test는 모든 변경. Trace는 저장소 root 나열을 기록하지
+않으므로 최상위에 더한 경로는 index가 읽지 않는 경로로 남음), index가 읽지 않는 바뀐 경로, 4개씩 돌린 추정 시간과 local 상한 8분
+대조, 이번 회차 record log의 실패 test(요약의 출력당 50개 목록이 아니라 전체) 가운데 선택 밖인 것(놓침)이 듭니다. Index가 없거나 그
+commit의 것이 아니면 선택은 전체이고 confidence가 낮으며 합격 셈 대상이 아닙니다. 실패 test 가운데 저장소 안 파일을 알 수 없는 것이
+있으면 그 수(`failedWithoutFile`)를 적고, 놓침 0을 보일 수 없으므로 그 회차도 합격 셈 대상이 아닙니다. 그림자 기록은 reviewer prompt·read path·packet에 들지 않고 등록 판정을 바꾸지 않으며, 쓰지 못하면 결과에
 `shadowError`만 남습니다. Index는 `evidence-selector.mjs index --base <commit>`이 그 commit의 독립 clone에서 test 파일마다
 `runner-read-trace.mjs`로 감싸 4개씩 돌려 만듭니다. 검사는 runner evidence의
 `runner-log-check.mjs`이고(이어 쓴 record가 있으면 그 회차 packet·runner 파일·입력 manifest·범위 기록으로 쓴

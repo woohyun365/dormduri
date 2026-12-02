@@ -522,3 +522,61 @@ test('a changed line one run covered is covered (OSS-RL P7 RED 4)', async (t) =>
     { path: 'lib.mjs', changed: 6, covered: 4, uncovered: [[6, 7]], status: 'measured' },
   );
 });
+
+// OSS-RL P7 review round 1 (m2-F4): a run of another version of a file (an earlier snapshot's output in the same
+// coverage directory) is left out and counted; a file only such runs loaded is unknown.
+test('a coverage run of another version of the file is left out and counted (OSS-RL P7 review r1)', async (t) => {
+  const { changedLineCoverage } = await load('P7 RED 4');
+  const { r, span, report, lib } = coverageReports(t);
+  const earlier = lib([]);
+  earlier.functions[0].ranges[0].endOffset -= 1;
+  report('cov/a', 'coverage-1.json', [earlier]);
+  assert.deepEqual(
+    changedLineCoverage(r.root, { basis: r.base, coverageDirs: ['cov/a'] }).files.find(
+      (file) => file.path === 'lib.mjs',
+    ),
+    { path: 'lib.mjs', changed: 6, status: 'unknown', staleRuns: 1 },
+  );
+  report('cov/a', 'coverage-2.json', [lib([span(6, 7)])]);
+  assert.deepEqual(
+    changedLineCoverage(r.root, { basis: r.base, coverageDirs: ['cov/a'] }).files.find(
+      (file) => file.path === 'lib.mjs',
+    ),
+    {
+      path: 'lib.mjs',
+      changed: 6,
+      covered: 4,
+      uncovered: [[6, 7]],
+      status: 'measured',
+      staleRuns: 1,
+    },
+  );
+});
+
+// OSS-RL P7 review round 1 (m1-F3): the changed paths do not move with the diff prefix settings, and a quoted path is
+// read back.
+test('changed lines keep their paths under diff prefix settings and quoted names (OSS-RL P7 review r1)', async (t) => {
+  const { changedLines, diffPath } = await load('P7 RED 4');
+  const r = repo(t);
+  const names = ['dir/l"q.mjs', 'dir/한글.mjs', 'dir/tab\tname.mjs'];
+  mkdirSync(join(r.root, 'dir'));
+  for (const name of names) writeFileSync(join(r.root, name), 'export const v = 1;\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'names');
+  const base = git(r.root, 'rev-parse', 'HEAD');
+  for (const name of names) writeFileSync(join(r.root, name), 'export const v = 2;\n');
+  for (const [key, value] of [
+    ['diff.noprefix', 'true'],
+    ['diff.mnemonicPrefix', 'true'],
+    ['core.quotePath', 'true'],
+  ])
+    git(r.root, 'config', key, value);
+  assert.deepEqual(
+    [...changedLines(r.root, base)],
+    names.toSorted().map((name) => [name, [1]]),
+  );
+  assert.equal(diffPath('"b/\\355\\225\\234.mjs"'), 'b/한.mjs');
+  assert.equal(diffPath('"b/a\\\\b\\"c\\td\\q"'), 'b/a\\b"c\tdq');
+  assert.equal(diffPath('b/plain.mjs'), 'b/plain.mjs');
+  assert.equal(diffPath('"'), '"');
+});

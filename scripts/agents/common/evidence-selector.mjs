@@ -1,8 +1,10 @@
 // Evidence selector (OSS-RL P7, KNU adapter, shadow mode): which policy test files a change needs, from a read index
 // of the base commit. Each test file was run alone under runner-read-trace in an independent clone of the base commit
 // (`index`); a test is selected when it is a changed test (R1), its index reads a changed path (R2), it lists a
-// directory that gained or lost a path (R3), or its trace is not closed and a changed path shares the first two path
-// segments of one of its reads (R4). Changed paths no indexed test reads are gap candidates. Without an index of the
+// directory that gained or lost a path (R3), or its trace is not closed (or the test did not exit 0 at the base) and a
+// changed path shares the first two path segments of one of its reads, or it has no trace at all and any path changed
+// (R4). The trace does not record the repository root, so a listing of the root selects nothing; a path added at the
+// top level stays a gap candidate. Changed paths no indexed test reads are gap candidates. Without an index of the
 // round's base commit the selection is every test (low confidence). In the shadow period review-run only records the
 // selection beside the round (`shadow/<reviewId>.json`): it is no reviewer input, decides nothing and the runner scope
 // stays as it is (advisory-policy). Index and shadow records live in the checkout under `.artifacts/tools/evidence-selector/`.
@@ -117,7 +119,12 @@ export function selectTests(index, changes, headTests) {
   for (const path of changed) if (heads.has(path)) add(path, 'R1');
   const read = new Set();
   for (const [test, entry] of Object.entries(index)) {
-    const reads = entry.reads ?? {};
+    // No trace (none was written or it could not be read): the test may read anything, so any change selects it.
+    if (entry.reads === null || entry.reads === undefined) {
+      if (changed.size) add(test, 'R4');
+      continue;
+    }
+    const reads = entry.reads;
     for (const [path, kinds] of Object.entries(reads)) {
       if (changed.has(path) && kinds.some((kind) => kind !== 'list')) {
         add(test, 'R2');
@@ -125,7 +132,8 @@ export function selectTests(index, changes, headTests) {
       }
       if (kinds.includes('list') && shape.has(path)) add(test, 'R3');
     }
-    if (!entry.closed) {
+    // A test that failed or stopped at the base may have stopped before some of its reads: its trace is open too.
+    if (!entry.closed || (entry.exit ?? 0) !== 0) {
       const prefixes = new Set(Object.keys(reads).map(prefix));
       if ([...changed].some((path) => prefixes.has(prefix(path)))) add(test, 'R4');
     }
@@ -171,9 +179,12 @@ const repositoryPath = (root, file) => {
   return path.startsWith('..') ? null : path;
 };
 
-// The failed test files of the round's record outputs (node --test and Vitest results).
+// The failed test files of the round's record outputs (node --test and Vitest results), from every failed test of each
+// output, not the summary's shortened list. A failed test whose file the output does not name inside the repository is
+// counted in withoutFile: the selection cannot be checked against it.
 export function failedTestFiles(root, evidence) {
   const files = new Set();
+  let withoutFile = 0;
   for (const record of evidence?.records ?? [])
     for (const path of record.outputPaths ?? []) {
       let content;
@@ -182,23 +193,24 @@ export function failedTestFiles(root, evidence) {
       } catch {
         continue;
       }
-      for (const failed of logResults(content).failed ?? []) {
+      for (const failed of logResults(content, { failedLimit: Infinity }).failed ?? []) {
         const file = repositoryPath(root, failed.file);
         if (file) files.add(file);
+        else withoutFile += 1;
       }
     }
-  return [...files].sort();
+  return { files: [...files].sort(), withoutFile };
 }
 
 // The shadow record of one review round. It counts toward the default switch only when the index is of the round's
-// base commit and the selection is smaller than every test; a missed test is a failed test file of the round that the
-// selection left out.
+// base commit, the selection is smaller than every test and every failed test of the round names its file; a missed
+// test is a failed test file of the round that the selection left out.
 export async function shadowRecord(root, { basis, reviewIds, round, evidence }) {
   root = realpathSync(root);
   const base = basisCommit(root, basis);
   const head = git(root, ['rev-parse', 'HEAD']).stdout.trim() || null;
   const headTests = await testFiles(root);
-  const failed = failedTestFiles(root, evidence);
+  const { files: failed, withoutFile } = failedTestFiles(root, evidence);
   const known = readIndex(root, base ?? '0'.repeat(40));
   const record = {
     schema: SHADOW_SCHEMA,
@@ -227,6 +239,7 @@ export async function shadowRecord(root, { basis, reviewIds, round, evidence }) 
       withinLimit: null,
       countsForAcceptance: false,
       failedTests: failed,
+      failedWithoutFile: withoutFile,
       missed: [],
       outsideUniverse: failed.filter((file) => !headTests.includes(file)),
     };
@@ -248,8 +261,10 @@ export async function shadowRecord(root, { basis, reviewIds, round, evidence }) 
     },
     estimate: { ...time, known: true },
     withinLimit: time.parallelSeconds <= LOCAL_LIMIT_SECONDS,
-    countsForAcceptance: !full,
+    // A failed test without its file may be a miss nobody can see, so that round shows no "no miss".
+    countsForAcceptance: !full && withoutFile === 0,
     failedTests: failed,
+    failedWithoutFile: withoutFile,
     missed: failed.filter((file) => headTests.includes(file) && !chosen.includes(file)),
     outsideUniverse: failed.filter((file) => !headTests.includes(file)),
   };
@@ -311,9 +326,16 @@ function runTraced(clone, raw, header, file) {
         '--test',
         file,
       ],
-      { cwd: clone, stdio: 'ignore', env: testEnvironment() },
+      { cwd: clone, stdio: 'ignore', env: testEnvironment(), detached: true },
     );
-    const timer = setTimeout(() => child.kill('SIGKILL'), TEST_TIMEOUT_SECONDS * 1000);
+    // The wrapper leads its own process group, so the limit stops the traced test runner too, not only the wrapper.
+    const timer = setTimeout(() => {
+      try {
+        process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        child.kill('SIGKILL');
+      }
+    }, TEST_TIMEOUT_SECONDS * 1000);
     child.on('close', (code, signal) => {
       clearTimeout(timer);
       const wall = Number(process.hrtime.bigint() - started) / 1e9;
