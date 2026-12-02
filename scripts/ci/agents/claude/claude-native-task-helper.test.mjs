@@ -1767,17 +1767,17 @@ test('a Parent subject path into local state is refused before any review file i
   const r = repo(t);
   writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
   for (const path of [
-    '.omc/notepad.md',
-    '.omc',
-    '.omx/state/session.json',
+    '.codex/state/session.md',
+    '.codex/state',
+    '.claude/projects/k/session.json',
     '.codex/state/thread.json',
     '.claude/projects/k/memory/MEMORY.md',
     '~/notes.md',
     '/tmp/notes.md',
     join(r.root, 'sample.txt'),
-    './.omc/notepad.md',
-    'docs/../.omx/state/session.json',
-    '.OMC/notepad.md',
+    './.codex/state/session.md',
+    'docs/../.claude/projects/k/session.json',
+    '.CODEX/state/session.md',
   ])
     assert.throws(
       () => parentReview(r, { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', path] }),
@@ -1956,7 +1956,10 @@ test('requirementSections refuses a missing or repeated heading and a malformed 
       /requirement-heading-duplicate: \.plans\/dup\.md § A/u,
     ],
     [withSections(['A'], `${REQ_DIR}/none.md`), /requirement-path-unreadable: \.plans\/none\.md/u],
-    [withSections(['2. Acceptance'], '.omc/plan.md'), /local-state-path:\.omc\/plan\.md/u],
+    [
+      withSections(['2. Acceptance'], '.codex/state/plan.md'),
+      /local-state-path:\.codex\/state\/plan\.md/u,
+    ],
     [withSections([]), /requirementSections-invalid/u],
     [{ ...SMALL_PARENT_SUBJECT, requirementSections: [] }, /requirementSections-invalid/u],
     [
@@ -2506,7 +2509,7 @@ test('a change-grade draft is read as its bound Lifecycle section and the prompt
   assert.ok(!contextLine(review.reviewerPrompt).includes(path));
   prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
   for (const [draft, reason] of [
-    ['.omc/state/lifecycle.md', /local-state-path:\.omc\/state\/lifecycle\.md/u],
+    ['.codex/state/lifecycle.md', /local-state-path:\.codex\/state\/lifecycle\.md/u],
     ['.artifacts/plans/helper-test/none.md', /lifecycle-draft-invalid/u],
     [7, /lifecycle-draft-invalid/u],
   ])
@@ -6801,7 +6804,7 @@ test('requirement sources and reference paths refuse an empty, repeated or non-l
     const evidence = `.artifacts/tools/claude-native/${randomUUID()}/note.md`;
     for (const [path, text] of [
       ['ref/a b.md', 'a name with a space\n'],
-      ['.omx/state/note.md', 'local state\n'],
+      ['.codex/state/note.md', 'local state\n'],
       [evidence, 'native evidence\n'],
     ]) {
       mkdirSync(join(r.root, dirname(path)), { recursive: true });
@@ -6821,7 +6824,7 @@ test('requirement sources and reference paths refuse an empty, repeated or non-l
       );
     for (const source of [
       'ref/a b.md',
-      '.omx/state/note.md',
+      '.codex/state/note.md',
       evidence,
       dirname(REQUIREMENT_SOURCE),
     ])

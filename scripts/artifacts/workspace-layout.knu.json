@@ -116,34 +116,6 @@
       "copy": "forbidden"
     },
     {
-      "id": "omc",
-      "path": ".omc",
-      "kind": "directory",
-      "purpose": "OMC overlay runtime state",
-      "ruleOwner": "docs/development/agent-workflows/adapters/claude-code.md",
-      "tracking": "ignored",
-      "creator": ["overlay"],
-      "retention": {
-        "class": "sensitive-or-undetermined"
-      },
-      "copy": "forbidden",
-      "nestedState": true
-    },
-    {
-      "id": "omx",
-      "path": ".omx",
-      "kind": "directory",
-      "purpose": "OMX overlay runtime state. 저장소 root에서 시작한 세션만 root에 둔다",
-      "ruleOwner": "docs/development/agent-workflows/adapters/codex.md",
-      "tracking": "ignored",
-      "creator": ["overlay"],
-      "retention": {
-        "class": "sensitive-or-undetermined"
-      },
-      "copy": "forbidden",
-      "nestedState": true
-    },
-    {
       "id": "claude-local",
       "path": ".claude",
       "kind": "directory",
@@ -408,7 +380,7 @@
     },
     {
       "file": "scripts/agents/claude/native-task-helper.mjs",
-      "text": "const LOCAL_STATE_DIRS = ['.omc', '.omx', '.codex/state', '.claude/projects'];",
+      "text": "const LOCAL_STATE_DIRS = ['.codex/state', '.claude/projects'];",
       "category": "path-check",
       "transition": "P4"
     },

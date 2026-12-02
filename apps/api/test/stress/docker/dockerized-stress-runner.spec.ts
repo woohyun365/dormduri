@@ -88,7 +88,6 @@ describe('dockerized stress smoke runner', () => {
   it('writes a sanitized report and removes raw .tmp artifacts', () => {
     expect(source).toContain("resolveArtifactPath(repoRoot, ['stress'])");
     expect(source).toContain('api-dockerized-stress-result-');
-    expect(source).not.toContain('.omx/reports');
     expect(source).toContain("captureGit('status', ['--porcelain'])");
     expect(reportRendererSource).toContain('bounded-write-mix');
     expect(source).toContain('cleanupRawArtifacts');

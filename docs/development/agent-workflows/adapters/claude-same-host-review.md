@@ -74,7 +74,7 @@ diff, subject `paths`에 더함)에 둡니다. Stdout은 `review-run ok …` 또
 아닙니다.
 
 Parent subject의 `request`는 요구사항(사용자 요청·issue·plan acceptance)이고 구현 설명·추론·자기평가를 넣지 않습니다. `review`는
-`paths`의 `.omc/`·`.omx/`·`.codex/state/`·`.claude/projects/` 아래 경로를 `local-state-path:<path>`로, Home(`~`) 경로와 절대 경로를
+`paths`의 `.codex/state/`·`.claude/projects/` 아래 경로를 `local-state-path:<path>`로, Home(`~`) 경로와 절대 경로를
 `path-not-repository-relative:<path>`로 거부합니다. 추적 `.claude/` 설정·skill·역할 파일은 local state가 아닙니다. `request`에 완료형 구현 서술 문장(`고쳤다`·`구현했다` 등
 16개 동사)이 있으면 거부하지 않고 출력 `warnings`에 `request-implementation-marker`를 내고 packet `evidence.environment`에
 `request-implementation-marker=<문장 수>`를 덧붙입니다. `evidence.environment`에는 걸린 문장을 넣지 않고 `knownGaps`도 쓰지 않아 PASS를

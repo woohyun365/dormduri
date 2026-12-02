@@ -8,7 +8,7 @@
     "sensitive-or-undetermined"
   ],
   "retentionUntil": ["plan-closed", "task-settled"],
-  "creators": ["core-scaffold", "host-adapter", "overlay", "human", "repository-script"],
+  "creators": ["core-scaffold", "host-adapter", "human", "repository-script"],
   "repositoryModes": ["managed", "vendored"],
   "trackedScope": {
     "workspace": "workspace",

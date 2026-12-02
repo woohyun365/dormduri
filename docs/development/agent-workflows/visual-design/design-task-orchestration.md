@@ -36,7 +36,7 @@ Human Owner ↔ Parent (brief, alternatives, important decisions)
 독립 병렬 task로 가장하지 않습니다. 초기 critic은 builder/peer와 대화하지 않고 먼저 판단합니다. 이후 짧은 사실 확인은
 공통 Owner–Lead 계약의 Parent 지정·scope·snapshot·보고 조건을 따릅니다. Child의 sub-child 생성·업무 재위임·승인 대행은
 허용하지 않습니다. 최대 두 advisory lane은 이 시각 작업의 공통 budget이지 host의 native 동시 호출 cap이 아닙니다.
-Native specialist 호출이 자동 runtime Team 실행을 뜻하지 않으며 Codex/OMX Team/Conductor는 해당 adapter에서만 확인합니다.
+Native specialist 호출이 자동 runtime Team 실행을 뜻하지 않습니다.
 
 ## 디자인 skill 경계
 

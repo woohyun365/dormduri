@@ -9,7 +9,7 @@
 해석하지 않습니다.
 
 공통 single-first·권한·QA 결정과 host별 모델 실행 결정을 구별합니다. DA-009/011/012/016/017/018의 GPT/effort·수치 cap·Pass 2,
-native/OMX dispatch, profile/admission은 **Codex cohort**에 한정하며
+native dispatch, profile/admission은 **Codex cohort**에 한정하며
 [Codex adapter](./adapters/codex.md)가 실행 절차를 소유합니다. Claude Code는 이 cohort에 자동 편입되지 않고
 [Claude adapter](./adapters/claude-code.md)의 역할·권한 확인과 공통 QA를 사용합니다.
 
@@ -84,7 +84,7 @@ native/OMX dispatch, profile/admission은 **Codex cohort**에 한정하며
 
 ## DA-009 — Child reasoning은 repository evidence로 두 번 판정
 
-이 결정의 model/effort와 Pass 1/2 helper는 Codex/OMX 실행에 한정합니다. 다른 host에 `medium | high | xhigh`나
+이 결정의 model/effort와 Pass 1/2 helper는 Codex 실행에 한정합니다. 다른 host에 `medium | high | xhigh`나
 Astra reviewer를 1:1 대응시키지 않습니다. 공통 위험도·boundedness는 [orchestration](./orchestration.md)을 따릅니다.
 
 - **문제**: task label·요청 keyword·lexical risk만으로 effort를 고르면 실제 transaction, migration, public contract,
@@ -114,7 +114,7 @@ Astra reviewer를 1:1 대응시키지 않습니다. 공통 위험도·boundednes
   비용을 불필요하게 키웁니다.
 - **공통 결정**: 기본 child 수는 0이며 독립적인 bounded lane 하나도 허용합니다. 순이익·one-writer·Lead 통합은 모든
   host에 적용하고 수치 cap과 추천 메커니즘은 현재 adapter가 소유합니다.
-- **Codex/OMX 결정**: Proactive 경로는 보통 최대 2개이고 current
+- **Codex 결정**: Proactive 경로는 보통 최대 2개이고 current
   Pass 2 evidence에 직접 연결된 high-value benefit이 있을 때만 세 번째를 허용합니다. Owner가 명시적으로 확장해도 child
   hard cap은 6(root 제외)이며 write-capable child는 하나만 선택합니다. 2026-11-01부터 child lane은 쓰기 범위를 갖지 않고
   write-capable child 하나는 [DA-023](#executor-retirement)이 대체합니다.
@@ -131,9 +131,9 @@ Astra reviewer를 1:1 대응시키지 않습니다. 공통 위험도·boundednes
   deny)와 hook 기록 기반 완료 대조가 leader 보고 runtime evidence·live 재확인·model admission·사후 보고 대조를 대체합니다.
   Dispatch descriptor는 contract에서 `spawnArguments`를 정합니다([Native dispatch gate](./request-intake/orchestration-recovery.md#native-dispatch-gate)).
   아래는 그 전 결정의 historical 기록입니다.
-- **문제**: tracked role TOML이나 user config가 존재해도 현재 native/OMX dispatch surface가 그 role·model·effort를 실제로
+- **문제**: tracked role TOML이나 user config가 존재해도 현재 native dispatch surface가 그 role·model·effort를 실제로
   제공한다는 뜻은 아닙니다.
-- **결정**: Native는 current-turn host tool schema, OMX는 current-session runtime overlay와 host-exposed role roster를
+- **결정**: Native는 current-turn host tool schema를
   bounded evidence로 사용합니다. 기본 Astra 또는 별도 admitted model과 `medium | high | xhigh`, role availability, effective effort, explicit-effort support,
   dispatch permission이 모두 맞아야 descriptor를 추천합니다. Evidence는 leader-reported이며 host-authenticated authority로
   표현하지 않고 실제 호출 직전에 leader가 다시 확인합니다. Candidate는 supported/resolved model, role pin/explicit model
@@ -147,7 +147,7 @@ Astra reviewer를 1:1 대응시키지 않습니다. 공통 위험도·boundednes
 - **Trigger**: validated delegation을 existing native child surface로 전달하려는 순간입니다.
 - **기각**: boolean capability assertion, local config inspection만으로 active authority 주장, generic role prompt label,
   stale session metadata 재사용.
-- **검증**: Native/OMX success, 허용 목록 밖 model·미허용 Low, fixed-effort conflict, unavailable role, stale/unknown provenance와 permission
+- **검증**: Native success, 허용 목록 밖 model·미허용 Low, fixed-effort conflict, unavailable role, stale/unknown provenance와 permission
   fallback fixture를 보존하고, authorized-pilot/adoption 분리·scope/config·예산/만료·context mismatch를 검사합니다.
   추가로 finite task profiles, semantic/resolved effort 분리, Luna xhigh·finite read-only, 허용 목록 밖 model 요청과 stale
   profile 승인 거절, null usage 비차단, Astra one-alternate와 writer clearance를 검사합니다. 중앙 profile policyRevision/hash는
@@ -626,7 +626,7 @@ Parent 판단이나 handoff로 돌아가며, 같은 역할로 한 단계씩 올�
 | DA-009 | Google scaling agent systems, repository semantic evidence          | Pass 1 intent/risk 뒤 current evidence Pass 2 / label·keyword shortcut 금지      | child-only two-pass + optional quality-gated model fixture                                         | 실제 품질·비용 측정 또는 native runtime contract가 tier를 반박할 때                                         |
 | DA-010 | OpenAI AGENTS.md, repository onboarding evidence                    | 사람 요청 예시와 agent 의무가 모두 필요 / tool별 규칙 복제 금지                  | getting-started와 execution contract 분리                                                          | generic agent가 동일 authority로 수렴하지 못할 때                                                           |
 | DA-011 | Google scaling agent systems, repository lane evidence              | 독립·bounded·positive-benefit lane / dependency·shared write                     | adaptive bounded fan-out과 one-write limit                                                         | count별 품질·walltime·conflict 실측이 현재 경계를 반박할 때                                                 |
-| DA-012 | OpenAI native surface, OMX runtime, repository smoke                | dispatch 직전 fresh reported evidence / config·과거 session만 존재               | dual-runtime + exact model admission과 sequential fallback                                         | superseded by hook guard·완료 대조(2026-10-07)                                                              |
+| DA-012 | OpenAI native surface, repository smoke                             | dispatch 직전 fresh reported evidence / config·과거 session만 존재               | exact model admission과 sequential fallback                                                        | superseded by hook guard·완료 대조(2026-10-07)                                                              |
 | DA-013 | 실행 계약, 계획 Decision/OQ owner                                   | 중요한 제약 변경 / 승인된 통상 작업                                              | 공통 decision rights와 짧은 협의                                                                   | 과잉 질문 또는 중요한 선택 누락                                                                             |
 | DA-014 | ContextPack registry, domain authoring guides                       | 근거가 요구하는 관점 / 단순 lookup                                               | model-mediated consultation; mapper 유지                                                           | 문서 과잉 또는 관점 누락                                                                                    |
 | DA-015 | delegation, QA, current runtime 제약                                | 지정된 독립 사실 확인 / offload·초기 QA 설득                                     | 중앙 authority와 제한된 peer 정보 교환                                                             | 실제 병목·오염·권한 위반                                                                                    |

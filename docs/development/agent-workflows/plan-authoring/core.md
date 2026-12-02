@@ -275,7 +275,7 @@ blocking 여부와 `GO`/`NO-GO` disposition입니다. Trigger가 생기기 전�
    - `deterministic-static`: test, schema 또는 script가 같은 입력에 기계적으로 판정
    - `advisory-policy`: 문서 지침이며 runtime 강제가 아님
    - `model-mediated`: agent가 evidence를 바탕으로 판단
-   - `native-runtime`: 현재 host/runtime/provider가 실행 시 강제 (Codex·OMX는 해당 adapter의 예)
+   - `native-runtime`: 현재 host/runtime/provider가 실행 시 강제 (Codex는 해당 adapter의 예)
    - `human-judgment`: 뜻·확인 주체·기록은 [lifecycle state machine](../lifecycle-state-machine.md#확인-주체와-강도), plan에서
      쓰는 claim은 [Frontend plan authoring](./frontend.md#visual-and-component-boundary)
 6. proposed 계획의 미실행 acceptance는 unchecked `required`로 유지합니다. Evidence가 없는 항목을 passed 또는 완료

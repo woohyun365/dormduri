@@ -93,26 +93,26 @@ Claude에서만 쓰는 해석은 다음과 같습니다.
 KNU 역할 파일은 `name`·`description`·`tools`·`effort`만 씁니다. 공식 필드 목록(2026-10-01 기준)의 처분은 다음과 같고,
 `scripts/ci/agents/common/agent-native-adapter-contract.test.mjs`가 이 목록을 복사본으로 고정합니다. 공식 필드가 늘면 이 표를 갱신합니다.
 
-| 필드              | 처분 | 근거                                                   |
-| ----------------- | ---- | ------------------------------------------------------ |
-| `name`            | 채택 | 필수                                                   |
-| `description`     | 채택 | 필수                                                   |
-| `tools`           | 채택 | 역할 도구 경계, 등록이 task 도구와 대조                |
-| `effort`          | 채택 | 세션 effort 상속 차단, 관측 대조의 기대값              |
-| `model`           | 기각 | 호출 alias가 우선하며 profile이 task마다 고름          |
-| `disallowedTools` | 기각 | `tools` allowlist로 충분                               |
-| `maxTurns`        | 기각 | 부분 결과를 완료로 혼동할 위험, 수명은 registry가 묶음 |
-| `skills`          | 기각 | KNU skill은 Parent 절차                                |
-| `permissionMode`  | 기각 | 권한 설정을 바꾸지 않음                                |
-| `isolation`       | 기각 | 읽기 전용 역할이 현재 working tree를 읽음              |
-| `memory`          | 기각 | memory는 source of truth가 아님                        |
-| `background`      | 기각 | 호출 방식은 Parent가 정함                              |
-| `hooks`           | 기각 | project hook이 소유                                    |
-| `mcpServers`      | 기각 | project 설정이 소유                                    |
-| `omitClaudeMd`    | 기각 | child도 `AGENTS.md`를 따름                             |
-| `color`           | 기각 | 해당 없음                                              |
-| `initialPrompt`   | 기각 | 등록 prompt를 hook이 주입                              |
-| `experimental`    | 기각 | 해당 없음                                              |
+| 필드              | 처분 | 근거                                                       |
+| ----------------- | ---- | ---------------------------------------------------------- |
+| `name`            | 채택 | 필수                                                       |
+| `description`     | 채택 | 필수                                                       |
+| `tools`           | 채택 | 역할 도구 경계, 등록이 task 도구와 대조                    |
+| `effort`          | 채택 | 세션 effort 상속 차단, 관측 대조의 기대값                  |
+| `model`           | 기각 | 호출 alias가 우선하며 profile이 task마다 고름              |
+| `disallowedTools` | 기각 | `tools` allowlist로 충분                                   |
+| `maxTurns`        | 기각 | 부분 결과를 완료로 혼동할 위험, 수명은 registry가 묶음     |
+| `skills`          | 기각 | KNU skill은 Parent 절차                                    |
+| `permissionMode`  | 기각 | 권한 설정을 바꾸지 않음                                    |
+| `isolation`       | 기각 | 읽기 전용 역할이 현재 working tree를 읽음                  |
+| `memory`          | 기각 | memory는 source of truth가 아님                            |
+| `background`      | 기각 | 호출 방식은 Parent가 정함                                  |
+| `hooks`           | 기각 | project hook이 소유                                        |
+| `mcpServers`      | 기각 | project 설정이 소유                                        |
+| `omitClaudeMd`    | 기각 | child도 `AGENTS.md`를 따름                                 |
+| `color`           | 기각 | 해당 없음                                                  |
+| `initialPrompt`   | 기각 | 등록 prompt는 invocation으로 전달(짧은 입력이면 hook 주입) |
+| `experimental`    | 기각 | 해당 없음                                                  |
 
 ### 요청·차단·관측의 세 경계
 

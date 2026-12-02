@@ -1,6 +1,6 @@
 # Workspace layout manifest
 
-작업 공간 root(계획 문서, 계획 진행 증거, script 출력, host·overlay runtime state, 제품 문서)의 위치와 성격은 manifest
+작업 공간 root(계획 문서, 계획 진행 증거, script 출력, host runtime state, 제품 문서)의 위치와 성격은 manifest
 두 파일이 값으로 가진다. 이 문서는 필드 의미와 그 값을 쓰는 검사·생성만 설명한다. 각 root의 배치·lifecycle 규칙 원본은
 manifest의 `ruleOwner`가 가리키는 문서(`.artifacts/README.md`, [Session continuity](./session-continuity.md), `.gitignore` 등)가
 그대로 소유한다.
@@ -27,14 +27,12 @@ import할 때는 읽지 않고 값을 쓰는 함수 안에서 읽는다. hook �
 | `tracking`          | `tracked` 또는 `ignored`. `.gitignore`와 같아야 한다(guard가 대조)                                                             |
 | `trackedFiles`      | ignored root 안에서 추적하는 파일(root 상대 경로)                                                                              |
 | `trackedFilesOwner` | 추적 예외 목록을 `.gitignore`만 아는 root. override 대상에서 빠진다                                                            |
-| `marker`            | overlay가 위치를 찾는 추적 표식 파일                                                                                           |
-| `creator`           | 만드는 주체: `core-scaffold`, `host-adapter`, `overlay`, `human`, `repository-script`                                          |
+| `creator`           | 만드는 주체: `core-scaffold`, `host-adapter`, `human`, `repository-script`                                                     |
 | `children`          | 허용 하위 구조: `markdown-only`, `declared-plan-id`(첫 단이 계획에 선언된 Plan ID), `tool-kinds`, `{ names }`(첫 단 이름 목록) |
 | `retention`         | 보존 분류(아래). 추적 root에는 두지 않는다(Git 이력이 보존한다)                                                                |
 | `copy`              | 다른 checkout·worktree로 복사: `allowed`, `forbidden`, `unspecified`                                                           |
 | `archive`           | 저장소 밖 보관 위치의 공통 폴더 이름(binding `archive.folders`)                                                                |
 | `reviewInput`       | 리뷰 입력 결속 대상 root                                                                                                       |
-| `nestedState`       | 하위 디렉터리에 생기면 시작 위치 오류로 보는 runtime state root(한 segment 경로)                                               |
 | `overridable`       | `KNU_ARTIFACTS_DIR`이 대체하는 root                                                                                            |
 | `modes`             | core에서, 그 tracked root가 있는 저장소 모드(`repositoryModes`). 없으면 모든 모드                                              |
 | `ignorable`         | core에서, setup이 ignore로 바꿀 수 있는 tracked root                                                                           |
@@ -114,15 +112,14 @@ caller는 env `{}`를 넘기므로 읽지 않는다.
 `pnpm check:fast`가 [`workspace-layout-check.mjs`](../../../scripts/git/workspace-layout-check.mjs)를 돌린다. 탐지만 하고
 옮기거나 지우지 않는다. 아래 추적 범위 guard도 같은 실행에서 돈다.
 
-| kind                      | 판정                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nested-runtime-state`    | `nestedState` root 이름이 저장소 root 밖 하위 디렉터리에 생김                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `retired-root`            | binding `retiredRoots`의 옛 top-level 이름(한 segment)                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `outside-manifest-root`   | top-level 이름이 manifest root·표식, 추적 top-level 이름, `guardExclusions` 어디에도 없음. 추적 top-level 디렉터리 안의 중첩 항목은 보지 않는다. 그 clone의 `.git/info/exclude`(위치는 `git rev-parse --git-path info/exclude`, linked worktree는 공통 git dir) 규칙이 이름 자체를 제외하면(`git check-ignore`가 고른 규칙의 출처가 그 파일이고 `!` 패턴이 아님) 세지 않고, 추적 `.gitignore`·`core.excludesFile`이 정한 무시와 U+FFFD가 든 이름은 그대로 센다 |
-| `plans-non-markdown`      | `markdown-only` root 안의 Markdown 밖 파일                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `artifacts-unknown-child` | `{ names }` root의 첫 단에 목록·`trackedFiles` 밖 이름                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `undeclared-plan-id`      | `declared-plan-id` root의 첫 단 이름이 계획 문서 header에 선언된 Plan ID가 아님                                                                                                                                                                                                                                                                                                                                                                                |
-| `gitignore-mismatch`      | root의 `tracking`, `trackedFiles`, `marker`가 `git check-ignore --no-index` 결과와 다름                                                                                                                                                                                                                                                                                                                                                                        |
+| kind                      | 판정                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `retired-root`            | binding `retiredRoots`의 옛 top-level 이름(한 segment)                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `outside-manifest-root`   | top-level 이름이 manifest root, 추적 top-level 이름, `guardExclusions` 어디에도 없음. 추적 top-level 디렉터리 안의 중첩 항목은 보지 않는다. 그 clone의 `.git/info/exclude`(위치는 `git rev-parse --git-path info/exclude`, linked worktree는 공통 git dir) 규칙이 이름 자체를 제외하면(`git check-ignore`가 고른 규칙의 출처가 그 파일이고 `!` 패턴이 아님) 세지 않고, 추적 `.gitignore`·`core.excludesFile`이 정한 무시와 U+FFFD가 든 이름은 그대로 센다 |
+| `plans-non-markdown`      | `markdown-only` root 안의 Markdown 밖 파일                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `artifacts-unknown-child` | `{ names }` root의 첫 단에 목록·`trackedFiles` 밖 이름                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `undeclared-plan-id`      | `declared-plan-id` root의 첫 단 이름이 계획 문서 header에 선언된 Plan ID가 아님                                                                                                                                                                                                                                                                                                                                                                           |
+| `gitignore-mismatch`      | root의 `tracking`, `trackedFiles`가 `git check-ignore --no-index` 결과와 다름                                                                                                                                                                                                                                                                                                                                                                             |
 
 `guardExclusions`는 추적 `.gitignore`의 비agent 규칙 중 top-level에 생길 수 있는 것이고 top-level 이름에만 적용한다
 (manifest root 아래의 하위 규칙에는 적용하지 않아 `.DS_Store`도 보고한다). 경로가 추적 top-level
@@ -134,9 +131,9 @@ caller는 env `{}`를 넘기므로 읽지 않는다.
 `tracked scope: <파일 수> files, <bytes> bytes` 용량 줄을 출력한다. CI 보장은 repo-policy suite의 test가 이 저장소 index에
 guard를 돌리는 것이다(새 workflow 단계 없음).
 
-- 범위: core workspace root 아래 root, binding에서는 그에 대응하는 root와 core 대응이 없는 이 저장소 root, 그 root들의
-  `marker`. 제품 문서 root는 보지 않는다.
-- allowlist: ignored root의 `trackedFiles`, `marker`, tracked root 아래 추적 파일. `trackedFilesOwner` root의 추적 파일은
+- 범위: core workspace root 아래 root, binding에서는 그에 대응하는 root와 core 대응이 없는 이 저장소 root. 제품 문서
+  root는 보지 않는다.
+- allowlist: ignored root의 `trackedFiles`, tracked root 아래 추적 파일. `trackedFilesOwner` root의 추적 파일은
   `.gitignore`가 정하므로 강제 추적만 본다.
 - 상한을 올리는 변경은 manifest PR로 리뷰한다.
 
@@ -172,7 +169,7 @@ manifest에 묶는다.
 - 이름 있는 상수: plan-store `PLAN_ROOT`, `paths.mjs` 기본 위치, Codex hook 기록·registry 위치, 리뷰 입력 결속 root
   목록, CI 분류기의 작업 공간 목록, Codex context 경로의 root가 manifest 값과 같아야 한다.
 - root literal scan: 대상은 추적 `.mjs`·`.js`·`.ts`·`.cjs`·`.sh`·`.py`·`.json`·`.toml` 파일이다(`apps/`·`packages/`,
-  test, fixture, manifest 제외). 찾는 이름은 `.plans`, `.artifacts`, `.local-docs`, `.codex/state`, `.omc`, `.omx` 여섯이고,
+  test, fixture, manifest 제외). 찾는 이름은 `.plans`, `.artifacts`, `.local-docs`, `.codex/state` 넷이고,
   이 이름이 들어간 줄마다 literal이 manifest root 경로와 같고 binding `rootLiteralAllowlist`에 (파일, 줄 내용) 그대로 있어야
   한다. 줄 전체 주석, 속성 접근(`value.name`, `value?.name`)과 spread identifier는 literal이 아니고, escape한 regex 안의
   root 이름은 literal이다. 그 밖 manifest root(`.claude`, 제품 문서 root)는 scan하지 않는다. CI 분류기에 있는

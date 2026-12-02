@@ -354,7 +354,7 @@ test('recovery, quality stop, adoption, run evidence and configuration rules are
   for (const [name, text] of Object.entries(rules)) {
     assert.doesNotMatch(
       text,
-      /Astra|Terra|GPT|\bSol\b|Luna|Opus|Sonnet|Haiku|Fable|OMX|OMC|Codex|Claude|knu_|TOML|settings\.json|fork_turns/iu,
+      /Astra|Terra|GPT|\bSol\b|Luna|Opus|Sonnet|Haiku|Fable|Codex|Claude|knu_|TOML|settings\.json|fork_turns/iu,
       name,
     );
     assert.match(
