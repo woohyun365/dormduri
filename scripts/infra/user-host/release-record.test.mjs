@@ -11,6 +11,7 @@ import {
   gitDeployTag,
   hasSbomLayer,
   inMaintenance,
+  LIST_PAGES,
   imageDeployTag,
   lastBuildDeployRecord,
   matchesRecord,
@@ -519,8 +520,8 @@ test('a stage keeps its own recent Releases however many the other stage adds', 
 });
 
 // 상위 배포 workflow 한 run은 Release를 열 번 가까이 읽는다(계획 셋, 배포 판정 셋, schema gate, 배포 job 셋). 한 번 읽기가 Release
-// 수만큼 REST를 부르면 GITHUB_TOKEN 한도(저장소당 시간 1,000건)에 닿으므로 본문은 쪽마다 100개인 목록과 함께 받는다. 목록의
-// created_at은 tag commit 시각이라 같은 commit의 Release끼리 같고, 그때는 만든 순서(id)가 새 것이다.
+// 수만큼 REST를 부르면 GITHUB_TOKEN 한도(저장소당 시간 1,000건)에 닿으므로 본문은 쪽마다 100개인 목록과 함께 받고 쪽 수는
+// LIST_PAGES까지다. 목록의 created_at은 tag commit 시각이라 같은 commit의 Release끼리 같고, 그때는 만든 순서(id)가 새 것이다.
 test('reading a stage takes the Release bodies from the paginated list instead of one call per Release', () => {
   const dir = mkdtempSync(join(tmpdir(), 'release-record-gh-'));
   const saved = {
@@ -552,7 +553,8 @@ const args = process.argv.slice(2);
 appendFileSync(process.env.FAKE_GH_CALLS, JSON.stringify(args) + '\\n');
 const pages = JSON.parse(readFileSync(process.env.FAKE_GH_PAGES, 'utf8'));
 const all = pages.flat();
-if (args[0] === 'api' && args.includes('--paginate')) process.stdout.write(JSON.stringify(pages));
+const page = /[?&]page=(\\d+)/u.exec(args[1] ?? '');
+if (args[0] === 'api' && page) process.stdout.write(JSON.stringify(pages[Number(page[1]) - 1] ?? []));
 else if (args[0] === 'release' && args[1] === 'list')
   process.stdout.write(JSON.stringify(all.map((r) => ({ tagName: r.tag_name, createdAt: r.created_at }))));
 else if (args[0] === 'release' && args[1] === 'view')
@@ -568,8 +570,8 @@ else process.exit(3);
       FAKE_GH_PAGES: join(dir, 'pages.json'),
     });
     const releases = readReleases({ stage: 'api' });
-    const calls = readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n');
-    assert.equal(calls.length, 1, `gh calls: ${calls.length}`);
+    const calls = () => readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n');
+    assert.equal(calls().length, 2, `gh calls: ${calls().length}`);
     assert.equal(releases.length, STAGE_WINDOW);
     assert.deepEqual(
       releases.slice(0, 3).map(({ tagName, body }) => [tagName, body]),
@@ -580,6 +582,22 @@ else process.exit(3);
       ],
     );
     assert.equal(releases.at(-1).tagName, 'deploy-api-20261203-b21');
+    // 쪽이 LIST_PAGES보다 많아도 그만큼만 읽는다(호출 상한).
+    const many = Array.from({ length: (LIST_PAGES + 2) * 100 }, (_, index) => ({
+      id: 9000 + index,
+      tag_name: `deploy-web-20261203-b${index + 1}`,
+      created_at: '2026-12-03T00:00:00Z',
+      body: '',
+    }));
+    writeFileSync(
+      join(dir, 'pages.json'),
+      JSON.stringify(
+        Array.from({ length: LIST_PAGES + 2 }, (_, n) => many.slice(n * 100, n * 100 + 100)),
+      ),
+    );
+    writeFileSync(join(dir, 'calls.log'), '');
+    readReleases({ stage: 'web' });
+    assert.equal(calls().length, LIST_PAGES);
   } finally {
     for (const [name, value] of Object.entries(saved))
       if (value === undefined) delete process.env[name];

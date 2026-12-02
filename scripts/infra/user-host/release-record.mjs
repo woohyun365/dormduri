@@ -469,17 +469,22 @@ export function releaseList(pages) {
     .map(({ id, ...release }) => release);
 }
 
-// 배포 tag의 Release를 읽는다(GH_TOKEN·GITHUB_REPOSITORY 환경). 공개 저장소라 contents: read로 충분하다. 본문은 목록 한 번(쪽
-// 수만큼의 REST 호출)에 함께 받는다. 상위 배포 workflow 한 run이 계획·배포 판정·schema gate·배포 job에서 열 번 가까이 읽으므로
-// Release마다 따로 읽으면 GITHUB_TOKEN REST 한도(저장소당 시간 1,000건)에 닿는다.
+// 한 번 읽는 저장소 Release 목록의 쪽 수(쪽마다 100개). REST 목록은 대략 최신순이라 최근 1,000개를 본다. 단계 창(STAGE_WINDOW)을
+// 셋 합쳐도 이보다 많아지기 전에 다시 본다. 쪽 수가 읽기 한 번의 REST 호출 상한이고 gh 출력이 helper buffer 안에 든다.
+export const LIST_PAGES = 10;
+
+// 배포 tag의 Release를 읽는다(GH_TOKEN·GITHUB_REPOSITORY 환경). 공개 저장소라 contents: read로 충분하다. 본문은 목록(쪽마다
+// 호출 하나, 많아야 LIST_PAGES)에 함께 받는다. 상위 배포 workflow 한 run이 계획·배포 판정·schema gate·배포 job에서 열 번 가까이
+// 읽으므로 Release마다 따로 읽으면 GITHUB_TOKEN REST 한도(저장소당 시간 1,000건)에 닿는다.
 export function readReleases({ stage = 'web', withTagCommit = false } = {}) {
   const repository = process.env.GITHUB_REPOSITORY;
-  const list = stageReleases(
-    releaseList(
-      JSON.parse(gh(['api', '--paginate', '--slurp', `repos/${repository}/releases?per_page=100`])),
-    ),
-    stage,
-  );
+  const pages = [];
+  for (let page = 1; page <= LIST_PAGES; page += 1) {
+    const items = JSON.parse(gh(['api', `repos/${repository}/releases?per_page=100&page=${page}`]));
+    pages.push(items);
+    if (items.length < 100) break;
+  }
+  const list = stageReleases(releaseList(pages), stage);
   return list.map((release) => ({
     ...release,
     ...(withTagCommit
