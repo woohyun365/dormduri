@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { LegalDocumentPageResponse, LegalVersionComparison } from '@repo/shared/legal';
+import type { LegalDocumentPageResponse, LegalVersionComparison } from '@repo/legal-contract';
 import { controlButton, quietButton } from '@/screens/ui/controls/buttons';
 import {
   isPublicLegalDocumentKind,

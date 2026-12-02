@@ -1,20 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import type { ZodType } from 'zod';
-import * as legal from '@repo/shared/legal';
+import * as legalContract from '@repo/legal-contract';
+import * as legalUtil from '@repo/legal-util';
 
-// The version model helpers are read through the package surface so a missing export fails as an assertion.
-const surface = legal as unknown as Record<string, unknown>;
+// The version model helpers are read through the surface of the two Legal libraries together, so a missing export
+// fails as an assertion.
+const surface = { ...legalContract, ...legalUtil } as unknown as Record<string, unknown>;
 
 function requireFunction<T>(name: string): T {
-  expect(typeof surface[name], `@repo/shared/legal ${name}`).toBe('function');
+  expect(typeof surface[name], `@repo/legal-contract·@repo/legal-util ${name}`).toBe('function');
   return surface[name] as T;
 }
 
-function requireSchema(name: string): ZodType {
+// The schema shape the cases use; the util package does not depend on zod itself.
+interface SafeParseSchema {
+  safeParse(value: unknown): { success: boolean };
+}
+
+function requireSchema(name: string): SafeParseSchema {
   expect(typeof (surface[name] as { safeParse?: unknown } | undefined)?.safeParse, name).toBe(
     'function',
   );
-  return surface[name] as ZodType;
+  return surface[name] as SafeParseSchema;
 }
 
 type NoticeClass = 'HISTORICAL' | 'INITIAL' | 'GENERAL' | 'SIGNIFICANT';

@@ -327,6 +327,12 @@ importers:
       '@repo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@repo/legal-contract':
+        specifier: workspace:*
+        version: link:../../packages/legal/contract
+      '@repo/legal-util':
+        specifier: workspace:*
+        version: link:../../packages/legal/util
       '@repo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -451,6 +457,12 @@ importers:
       '@repo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@repo/legal-contract':
+        specifier: workspace:*
+        version: link:../../packages/legal/contract
+      '@repo/legal-util':
+        specifier: workspace:*
+        version: link:../../packages/legal/util
       '@repo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -539,6 +551,12 @@ importers:
 
   apps/backoffice-web:
     dependencies:
+      '@repo/legal-contract':
+        specifier: workspace:*
+        version: link:../../packages/legal/contract
+      '@repo/legal-util':
+        specifier: workspace:*
+        version: link:../../packages/legal/util
       '@repo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -630,6 +648,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@repo/legal-contract':
+        specifier: workspace:*
+        version: link:../../packages/legal/contract
+      '@repo/legal-util':
+        specifier: workspace:*
+        version: link:../../packages/legal/util
       '@repo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -818,8 +842,43 @@ importers:
 
   packages/eslint-config: {}
 
+  packages/legal/contract:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(yaml@2.9.1))
+
+  packages/legal/util:
+    dependencies:
+      '@repo/legal-contract':
+        specifier: workspace:*
+        version: link:../contract
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(yaml@2.9.1))
+
   packages/shared:
     dependencies:
+      '@repo/legal-contract':
+        specifier: workspace:*
+        version: link:../legal/contract
       zod:
         specifier: ^4.6.7
         version: 4.6.7

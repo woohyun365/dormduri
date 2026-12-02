@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isCollegeAvailableForCampus } from '../../college/index.js';
 import { campusSchema, genderSchema } from '../../identity/primitives.js';
-import { signupLegalAcceptancesSchema } from '../../legal/contract.js';
+import { signupLegalAcceptancesSchema } from '@repo/legal-contract';
 import { userAcademicIdentitySchema } from '../../user/identity/academic.js';
 import { displayIdentityNicknameSchema } from '../../user/identity/display.js';
 import {

@@ -1,4 +1,4 @@
-import type { LegalDocumentKind, LegalNoticeClass, LegalVersionKey } from './contract.js';
+import type { LegalDocumentKind, LegalNoticeClass, LegalVersionKey } from '@repo/legal-contract';
 
 /** JSON with object keys sorted at every depth, so a JSONB round trip keeps the same text. */
 export function canonicalJson(value: unknown): string {

@@ -18,7 +18,7 @@
     "storybook": "pnpm run ci:prepare && pnpm run ci:storybook",
     "storybook:build": "pnpm run ci:prepare && pnpm run ci:storybook:build",
     "typecheck:storybook": "pnpm run ci:prepare && pnpm run ci:typecheck:storybook",
-    "ci:prepare": "pnpm --filter @repo/shared build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared build",
     "ci:check": "pnpm run ci:lint && pnpm run ci:typecheck && pnpm run ci:test && pnpm run ci:build",
     "ci:build": "next build",
     "ci:lint": "eslint",
@@ -38,6 +38,8 @@
     "ci:standalone:prepare": "node ../../scripts/ci/product/prepare-next-standalone.mjs --web-root=."
   },
   "dependencies": {
+    "@repo/legal-contract": "workspace:*",
+    "@repo/legal-util": "workspace:*",
     "@repo/shared": "workspace:*",
     "@sentry/nextjs": "catalog:",
     "@tabler/icons-react": "^3.49.0",
@@ -77,6 +79,10 @@
     "vitest": "catalog:"
   },
   "nx": {
+    "tags": [
+      "scope:user",
+      "type:app-web"
+    ],
     "implicitDependencies": [
       "!api"
     ]

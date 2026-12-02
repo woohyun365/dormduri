@@ -17,8 +17,8 @@ pnpm web:e2e
 - `/privacy`·`/terms`는 API 대신 Web의 법적 문서 마지막 성공본 파일로 그린다. global setup
   (`e2e/support/legal-last-success-fixture.ts`)이 API legal seed로 만든 시행 중 두 문서를 Web 저장소 형식 그대로
   OS 임시 디렉터리에 쓰고, server는 `DORMDURI_LEGAL_LAST_SUCCESS_DIR`로 그 디렉터리를 읽는다. 판 주소는 파일이 없어
-  '불러올 수 없음'이다. seed 문서는 Node 자식 과정(TypeScript type stripping)이 만든다: Playwright loader가 `@repo/shared`의
-  ES module build를 CommonJS로 읽다가 실패하기 때문이다.
+  '불러올 수 없음'이다. seed 문서는 Node 자식 과정(TypeScript type stripping)이 만든다: Playwright loader가 Legal library
+  (`@repo/legal-contract`·`@repo/legal-util`)의 ES module build를 CommonJS로 읽다가 실패하기 때문이다.
   실제 이메일 인증 코드 발송, signup/reset happy path, cookie가 필요한 로그인 성공 journey는 최상위 `e2e/` 또는 별도 auth E2E에서 다룬다.
 
 ## Storybook story 검사

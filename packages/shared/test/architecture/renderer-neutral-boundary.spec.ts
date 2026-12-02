@@ -65,6 +65,11 @@ const forbiddenImports: Array<[string, string]> = [
   ['접두사 없는 node builtin import', "import { readFileSync } from 'fs';"],
   ['Web alias import', "import { ProfileScreen } from '@/screens/profile';"],
   ['허용 목록 밖 package import', "import { format } from 'date-fns';"],
+  ['Legal util import', "import { canonicalJson } from '@repo/legal-util';"],
+  [
+    'Legal contract 하위 경로 import',
+    "import { legalDocumentKindSchema } from '@repo/legal-contract/contract';",
+  ],
   ['자기 package 공개 경로 import', "import { collegeCodeSchema } from '@repo/shared/college';"],
   // 문법마다 대표 family 하나
   ['type-only import', "import type { FC } from 'react';"],
@@ -123,14 +128,15 @@ describe('shared renderer 중립 경계', { timeout: 60_000 }, () => {
     ).toContain(screensReadme);
   });
 
-  it('package 안 상대 경로·zod·같은 이름의 지역 변수는 통과한다', async () => {
+  it('package 안 상대 경로·zod·Legal contract·같은 이름의 지역 변수는 통과한다', async () => {
     const messages = await lint(fixtureFile, [
       "import { z } from 'zod';",
+      "import { signupLegalAcceptancesSchema } from '@repo/legal-contract';",
       "import { LegalDocumentKind } from './contract.js';",
       "import type { CollegeCode } from '../college/index.js';",
       'export const kindOf = (document: { kind: string }) => document.kind;',
       "export const query = new URLSearchParams('page=1');",
-      'export const used = [z, LegalDocumentKind] as const;',
+      'export const used = [z, LegalDocumentKind, signupLegalAcceptancesSchema] as const;',
       'export type Used = CollegeCode;',
     ]);
 
@@ -140,8 +146,8 @@ describe('shared renderer 중립 경계', { timeout: 60_000 }, () => {
   it('test 파일은 경계 규칙을 받지 않는다', async () => {
     for (const file of [
       'test/architecture/case.spec.ts',
-      'src/legal/contract.spec.ts',
-      'src/legal/__tests__/contract.ts',
+      'src/backoffice/legal/contract.spec.ts',
+      'src/backoffice/legal/__tests__/contract.ts',
     ]) {
       const messages = await lint(file, [
         "import { readFileSync } from 'node:fs';",
@@ -155,7 +161,10 @@ describe('shared renderer 중립 경계', { timeout: 60_000 }, () => {
 
   it('src 파일의 effective config가 세 규칙을 error로 갖고 test 파일은 갖지 않는다', async () => {
     for (const ruleId of boundaryRuleIds) {
-      expect([ruleId, await severityOf('src/legal/contract.ts', ruleId)]).toEqual([ruleId, 2]);
+      expect([ruleId, await severityOf('src/backoffice/legal/contract.ts', ruleId)]).toEqual([
+        ruleId,
+        2,
+      ]);
       expect([ruleId, await severityOf(fixtureFile, ruleId)]).toEqual([ruleId, 2]);
       expect([
         ruleId,

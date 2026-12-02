@@ -6,7 +6,7 @@ import type {
   LegalDocumentResponse,
   LegalRevisionNoticesResponse,
   LegalVersionComparison,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import { LegalDocumentQuery } from '../queries/legal-document.query.js';
 
 @Injectable()

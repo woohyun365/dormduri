@@ -12,7 +12,7 @@ import { hashOpaqueToken } from '../../../src/auth/sessions/opaque-token.js';
 import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
 import { DEFAULT_DATABASE_URL } from '../../../src/platform/database/database.config.js';
 import { PrismaClient } from '@repo/database/client';
-import { toLegalKstDate } from '@repo/shared/legal';
+import { toLegalKstDate } from '@repo/legal-util';
 import {
   buildPrismaSessionOptions,
   stripPrismaConnectionOptions,

@@ -10,7 +10,8 @@ import {
   type LegalRequest,
   type LegalVersionState,
 } from '@repo/shared/backoffice';
-import { toLegalKstDate, type LegalNoticeClass } from '@repo/shared/legal';
+import { type LegalNoticeClass } from '@repo/legal-contract';
+import { toLegalKstDate } from '@repo/legal-util';
 import { postBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
 import { Button } from '@/ui/Button';

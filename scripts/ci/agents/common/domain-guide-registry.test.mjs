@@ -22,7 +22,7 @@ const legalEvidence = [
   { path: 'apps/web/src/screens/legal/LegalDocumentScreen.tsx' },
   { path: 'apps/web/src/app/api/legal/documents/active-bundle/route.ts' },
   { path: 'apps/api/src/legal/legal.controller.ts' },
-  { path: 'packages/shared/src/legal/contract.ts' },
+  { path: 'packages/shared/src/backoffice/legal/contract.ts' },
   { path: 'apps/web/src/screens/legal/LegalDocumentScreen.test.tsx' },
 ];
 

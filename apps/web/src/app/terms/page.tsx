@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { LegalDocumentKind } from '@repo/shared/legal';
+import { LegalDocumentKind } from '@repo/legal-contract';
 import {
   loadLegalDocumentPage,
   loadLegalVersionComparison,

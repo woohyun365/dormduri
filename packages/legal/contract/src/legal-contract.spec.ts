@@ -7,8 +7,8 @@ import {
   legalDocumentKindSchema,
   legalDocumentResponseSchema,
   signupLegalAcceptancesSchema,
-} from '@repo/shared/legal';
-import { legalDocumentSectionSchema } from '@repo/shared/legal/contract';
+} from '@repo/legal-contract';
+import { legalDocumentSectionSchema } from '@repo/legal-contract';
 
 function legalDocument(kind: LegalDocumentKind, version: string) {
   return {

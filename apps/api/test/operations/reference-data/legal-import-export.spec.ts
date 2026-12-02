@@ -5,11 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  compareLegalSections,
-  legalContentDigestInput,
-  legalDocumentDraftImportSchema,
-} from '@repo/shared/legal';
+import { legalDocumentDraftImportSchema } from '@repo/legal-contract';
+import { compareLegalSections, legalContentDigestInput } from '@repo/legal-util';
 // @ts-expect-error -- the legal version seed module is plain JS that reads the JSON data files
 import * as legalVersionSeed from '../../../prisma/seed-data/reference/seed-legal-documents.js';
 

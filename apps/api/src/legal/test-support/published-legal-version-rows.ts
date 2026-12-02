@@ -1,4 +1,4 @@
-import type { LegalDocumentKind } from '@repo/shared/legal';
+import type { LegalDocumentKind } from '@repo/legal-contract';
 
 /**
  * A `legalDocumentVersion.findMany` mock for unit specs that only need the version in effect of each

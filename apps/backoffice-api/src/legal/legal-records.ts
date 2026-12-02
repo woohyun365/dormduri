@@ -9,15 +9,14 @@ import type {
   LegalRequest,
 } from '@repo/shared/backoffice';
 import {
-  legalContentDigestInput,
   legalDocumentDraftImportSchema,
-  legalEffectiveInstant,
   type LegalDocumentDraftImport,
   type LegalDocumentSection,
   type LegalDocumentKind,
   type LegalNoticeClass,
   type LegalVersionKey,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
+import { legalContentDigestInput, legalEffectiveInstant } from '@repo/legal-util';
 import { shownStatus } from '../access-control/approval/approval-requests.service.js';
 import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
 import { BackofficeApiError } from '../platform/http/api-error.js';

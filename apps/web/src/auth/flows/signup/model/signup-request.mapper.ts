@@ -4,7 +4,7 @@ import {
   type Gender,
   type SignupRequest,
 } from '@repo/shared/auth';
-import type { SignupLegalAcceptances } from '@repo/shared/legal';
+import type { SignupLegalAcceptances } from '@repo/legal-contract';
 import type { CollegeCode } from '@repo/shared/college';
 
 export interface SignupRequestMapperInput {

@@ -9,7 +9,7 @@ import {
   type LegalRevisionNoticesResponse,
   type LegalVersionComparison,
   type LegalVersionKey,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import { getWebEnv } from '@/config/env';
 import { createOperationalEventEnvelope } from '@/observability/operational/operational-context';
 import {

@@ -2,7 +2,7 @@ import type {
   LegalArticleComparison,
   LegalDocumentSection,
   LegalArticleChange,
-} from './contract.js';
+} from '@repo/legal-contract';
 import { canonicalJson } from './digest.js';
 
 interface Article {

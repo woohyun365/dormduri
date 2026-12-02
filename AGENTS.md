@@ -25,6 +25,7 @@
 - `apps/backoffice-api`: 백오피스 NestJS API
 - `e2e`: 여러 app·DB를 잇는 최상위 흐름 workspace; app 하나의 e2e는 그 app의 `e2e/`
 - `packages/database`: Prisma schema·migration·typed SQL·DB role grant와 generated client
+- `packages/legal`: Legal domain library. `packages/legal/contract`는 Legal contract schema, `packages/legal/util`은 판 계산·대조·digest 순수 규칙
 - `packages/shared`: FE/BE 공유 contract와 schema
 - `packages/eslint-config`·`packages/tsconfig`: 공통 lint·test·build 설정
 - `docs/policies`: 제품·보안·운영 불변 정책

@@ -281,6 +281,14 @@ Web image는 공개 가능한 `NEXT_PUBLIC_*`만 build arg로 고정한다. Serv
 
 ## Candidate 검증
 
+App image Dockerfile 넷(`api/`·`backoffice-api/`·`web/`·`backoffice-web/`)의 workspace package 줄(`deps` stage의 `package.json`
+COPY, build stage의 source COPY와 library tsc build)은 `# BEGIN workspace …`·`# END workspace …` 주석 사이에 있고, Nx project
+graph에서 image마다 고른 project로 `node scripts/infra/check/docker-workspace-packages.mjs --write`가 만든다. 손으로 고치지 않는다.
+`--check`는 Infrastructure static gate(`pnpm infra:check:static`)와 Cross-app e2e job이 돌리고, block 밖의 `COPY`·`ADD`가 build
+context에서 workspace project(그 root·`package.json`, 그 위 디렉터리, 그것에 맞는 pattern)를 가져와도 실패한다(원본 여럿·JSON 배열
+형식·이어진 줄 포함. `--from` stage 복사와 build 변수 원본은 판정하지 않는다). 새 library가 image에 들면 그 경로를 그 image를 배포하는 CD workflow의 `on.push.paths`와
+`scripts/infra/user-host/deploy-inputs-current.sh` 목록에도 더한다(CD 계약 test가 COPY 원본과 trigger를 대조한다).
+
 API Dockerfile의 `pnpm deploy --legacy --filter api --prod /workspace/runtime`은 dependency를 production runtime tree로
 materialize하는 **격리된 image build stage** 전용 명령이다. 같은 검증을 active developer checkout에서 직접 실행하면
 workspace의 development module state가 production-only 상태로 reconcile될 수 있으므로 Docker build 또는 disposable

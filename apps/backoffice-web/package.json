@@ -14,7 +14,7 @@
     "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck",
     "test": "pnpm run ci:prepare && pnpm run ci:test",
     "e2e": "pnpm run ci:prepare && pnpm run ci:build && pnpm run ci:e2e",
-    "ci:prepare": "pnpm --filter @repo/shared build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared build",
     "ci:build": "next build",
     "ci:lint": "eslint",
     "ci:test": "vitest run",
@@ -26,6 +26,8 @@
     "ci:storybook:check": "playwright test -c playwright.storybook.config.ts"
   },
   "dependencies": {
+    "@repo/legal-contract": "workspace:*",
+    "@repo/legal-util": "workspace:*",
     "@repo/shared": "workspace:*",
     "@simplewebauthn/browser": "^14.0.0",
     "next": "catalog:",
@@ -57,5 +59,11 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "scope:backoffice",
+      "type:app-web"
+    ]
   }
 }

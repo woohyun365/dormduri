@@ -52,7 +52,7 @@ lane이다.
 
 ```text
 classify           # root 설치 뒤 경로 규칙 + nx show projects --affected
-  ├─ shared        # packages/shared 또는 root/shared contract 변경
+  ├─ shared        # packages/shared·packages/legal/*(Legal domain library) 또는 root/shared contract 변경
   ├─ api
   │   ├─ core      # static, runtime contract, unit, E2E, stress, build, compose
   │   ├─ shard 1   # integration 1/2 + 독립 PostgreSQL
@@ -61,7 +61,7 @@ classify           # root 설치 뒤 경로 규칙 + nx show projects --affected
   ├─ web
   │   ├─ core      # static, build, optional Storybook, browser smoke
   │   └─ unit      # Node/jsdom Vitest projects
-  ├─ e2e           # Cross-app e2e: 최상위 e2e/ 정적 검사, PostgreSQL과 app 넷의 browser 실행, project graph 방향 검사
+  ├─ e2e           # Cross-app e2e: 최상위 e2e/ 정적 검사, PostgreSQL과 app 넷의 browser 실행, project graph 방향·tag 검사, Dockerfile workspace 줄 검사
   ├─ infra         # infra와 observability 변경, infra 계약 project(infra/contract-tests)
   ├─ repo-policy   # CI/workflow/root policy, tree 전체 guard와 repository formatting
   └─ agent-workflow # agent workflow test(package install 없음)
@@ -73,7 +73,8 @@ CI summary         # 선택된 모든 lane과 pull request의 lifecycle-gate 결
   실행한다.
 - API-only 변경은 Web lane을 실행하지 않는다(Cross-app e2e job은 실행).
 - 백오피스 API-only 변경은 backoffice lane과 Cross-app e2e job만 실행한다. 두 API가 함께 쓰는 `packages/database`·
-  `packages/shared` 변경은 Nx graph의 의존 project인 API와 backoffice lane을 함께 실행한다.
+  `packages/shared`·`packages/legal/*` 변경은 Nx graph의 의존 project인 API와 backoffice lane을 함께 실행한다. Legal domain
+  library(`@repo/legal-contract`·`@repo/legal-util`)는 공유 package처럼 shared lane이고 app 넷이 의존하므로 Web lane도 켠다.
 - Shared와 root manifest·workspace·Nx 설정 변경은 Shared, API, Web을 함께 검증한다. Lockfile만 바꾼 변경은 Nx가 해석한 의존이
   바뀐 project의 lane만 실행한다(경로 규칙은 infra·repo-policy·agent-workflow·Storybook 입력을 그대로 켠다).
 - Storybook-owned 변경은 Web lane 안에서만 Storybook static build를 추가한다.
@@ -103,7 +104,11 @@ CI summary         # 선택된 모든 lane과 pull request의 lifecycle-gate 결
 분류 source of truth는 경로 규칙 `scripts/ci/lanes/classify-changes.mjs`와 project lane `scripts/ci/lanes/affected-projects.mjs`·
 `nx.json`이며 path matrix는 `scripts/ci/lanes/fixtures/`와 Node built-in tests가 이 tree의 project graph로 고정한다. 어떤
 project도 최상위 `e2e`에 의존하지 않는다는 방향은 `scripts/ci/lanes/project-graph-boundary.mjs`가 Cross-app e2e job과
-Infrastructure static gate에서 graph로 검사한다.
+Infrastructure static gate에서 graph로 검사한다. 같은 검사가 모든 project의 `package.json` `nx.tags`(scope·type 하나씩, 표에 있는
+값)와 graph의 모든 의존(static·implicit)에 tag 허용 표를 적용하고, `@repo/<domain>-contract`·`-util` 이름의 type tag와 contract·util
+type의 외부 runtime 의존(`zod`만)을 대조한다(표는 그 script의 상수, library type 표의 원본은
+[code 단위 결정 기록](../decisions/infra.md#infraarchcode-unit)). image Dockerfile의 workspace COPY·build 줄은
+`scripts/infra/check/docker-workspace-packages.mjs --check`가 같은 graph로 대조한다.
 
 ## Public command와 prepared command
 

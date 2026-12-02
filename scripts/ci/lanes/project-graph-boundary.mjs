@@ -1,17 +1,94 @@
 #!/usr/bin/env node
-// The cross-app e2e workspace (e2e/README.md) depends on the apps; no project may depend on it. An app's own e2e that
-// imports the workspace would make the app's lane run the workspace and turn the dependency direction around. This
-// check reads the Nx project graph of the working tree (`nx graph --file`) and fails on any project that depends on the
-// e2e project, directly or through another project. The Cross-app e2e job and the Infrastructure static gate run it; its
-// decision logic is tested in the repo-policy lane (project-graph-boundary.test.mjs).
-import { resolve } from 'node:path';
+// Project graph boundaries, read from the Nx project graph of the working tree (`nx graph --file`). The Cross-app e2e job
+// and the Infrastructure static gate run it; its decision logic is tested in the repo-policy lane
+// (project-graph-boundary.test.mjs).
+//
+// 1. The cross-app e2e workspace (e2e/README.md) depends on the apps; no project may depend on it. An app's own e2e that
+//    imports the workspace would make the app's lane run the workspace and turn the dependency direction around. Any
+//    project that depends on the e2e project, directly or through another project, fails.
+// 2. Every project carries `nx.tags` in its package.json (a scope and a type), and every dependency of the graph (static
+//    and implicit) must satisfy TAG_CONSTRAINTS: a source with the constraint's tag may only depend on a target that has
+//    every tag of one of the allowed sets. A project without a scope:* and a type:* tag fails, as in Nx: "Projects
+//    without any tags cannot depend on any other projects." (Nx itself adds npm:private to private packages, so that tag
+//    does not count.) A project needs exactly one scope:* and one type:* tag, each one the table names (a constraint's
+//    source tag or UNCONSTRAINED_SCOPES), so a misspelt or new tag cannot leave a project unconstrained. The library table
+//    and the reason for each type are the decision record docs/architecture/decisions/infra.md (`infra.arch.code-unit`).
+// 3. The Web screen model allowlist (apps/web/eslint.config.mjs) opens @repo/<domain>-contract and @repo/<domain>-util by
+//    name, so a project with such a name carries the type of its suffix, and a renderer-neutral library (type:contract or
+//    type:util) depends on workspace projects and NEUTRAL_EXTERNAL_DEPENDENCIES only (package.json dependencies,
+//    peerDependencies and optionalDependencies; pnpm does not resolve an undeclared package such as react from the
+//    library). The decision records are infra.md `infra.arch.code-unit` and fe.md `fe.comp.renderer-neutral-import-allowlist`.
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { loadProjectGraph, projectsDependingOn } from './affected-projects.mjs';
 
 export const E2E_PROJECT = 'e2e';
 
-export function projectGraphBoundaryViolations(graph) {
+const only = (...sets) => Object.freeze(sets.map((set) => Object.freeze(set)));
+export const TAG_CONSTRAINTS = Object.freeze([
+  // Types: what a project of each type may build on.
+  { sourceTag: 'type:contract', allowed: only(['type:contract'], ['type:config']) },
+  { sourceTag: 'type:util', allowed: only(['type:util'], ['type:contract'], ['type:config']) },
+  {
+    sourceTag: 'type:data-access-api',
+    allowed: only(['type:contract'], ['type:util'], ['type:config']),
+  },
+  // The Web apps do not use the database package; apps never depend on each other.
+  {
+    sourceTag: 'type:app-web',
+    allowed: only(['type:contract'], ['type:util'], ['type:config']),
+  },
+  {
+    sourceTag: 'type:app-api',
+    allowed: only(['type:contract'], ['type:util'], ['type:data-access-api'], ['type:config']),
+  },
+  {
+    sourceTag: 'type:e2e',
+    allowed: only(
+      ['type:app-web'],
+      ['type:app-api'],
+      ['type:contract'],
+      ['type:util'],
+      ['type:config'],
+    ),
+  },
+  { sourceTag: 'type:test', allowed: only(['type:config']) },
+  { sourceTag: 'type:config', allowed: only(['type:config']) },
+  // Scopes: a domain library builds on its own domain and tooling only.
+  { sourceTag: 'scope:legal', allowed: only(['scope:legal'], ['scope:tooling']) },
+  // Transitional exception: the signup request and backoffice Legal API contracts of @repo/shared use the Legal
+  // contract. Remove the scope:legal set when those two move to their own domain libraries.
+  {
+    sourceTag: 'scope:shared',
+    allowed: only(['scope:shared'], ['scope:tooling'], ['scope:legal', 'type:contract']),
+  },
+  {
+    sourceTag: 'scope:user',
+    allowed: only(['scope:user'], ['scope:legal'], ['scope:shared'], ['scope:tooling']),
+  },
+  {
+    sourceTag: 'scope:backoffice',
+    allowed: only(['scope:backoffice'], ['scope:legal'], ['scope:shared'], ['scope:tooling']),
+  },
+]);
+
+// Scopes without a scope constraint: the tooling packages and the test projects. Their type tag constrains them.
+export const UNCONSTRAINED_SCOPES = Object.freeze(['scope:tooling', 'scope:e2e', 'scope:infra']);
+// The external packages a renderer-neutral library may depend on.
+export const NEUTRAL_EXTERNAL_DEPENDENCIES = Object.freeze(['zod']);
+const NEUTRAL_TYPES = Object.freeze(['type:contract', 'type:util']);
+const DOMAIN_LIBRARY_NAME = /^@repo\/[a-z][a-z0-9-]*-(contract|util)$/u;
+const RUNTIME_DEPENDENCY_FIELDS = Object.freeze([
+  'dependencies',
+  'peerDependencies',
+  'optionalDependencies',
+]);
+
+const tagsOf = (graph, project) => graph.nodes[project]?.data?.tags ?? [];
+
+export function e2eDirectionViolations(graph) {
   if (!graph?.nodes || !Object.hasOwn(graph.nodes, E2E_PROJECT))
     return [`the project graph has no ${E2E_PROJECT} project`];
   const direct = Object.entries(graph.dependencies).flatMap(([source, edges]) =>
@@ -25,18 +102,106 @@ export function projectGraphBoundaryViolations(graph) {
   return [...direct, ...throughOthers].sort();
 }
 
+export function tagBoundaryViolations(graph, constraints = TAG_CONSTRAINTS) {
+  if (!graph?.nodes) return ['the project graph has no projects'];
+  const known = new Set([
+    ...constraints.map((constraint) => constraint.sourceTag),
+    ...UNCONSTRAINED_SCOPES,
+  ]);
+  const untagged = Object.keys(graph.nodes).flatMap((project) => {
+    const axes = ['scope:', 'type:'].map((prefix) =>
+      tagsOf(graph, project).filter((tag) => tag.startsWith(prefix)),
+    );
+    if (axes.some((tags) => tags.length === 0))
+      return [`${project} has no scope:* and type:* tags (package.json nx.tags)`];
+    return [
+      ...axes
+        .filter((tags) => tags.length > 1)
+        .map(
+          (tags) =>
+            `${project} has more than one ${tags[0].split(':')[0]}:* tag (${tags.join(',')})`,
+        ),
+      ...axes
+        .flat()
+        .filter((tag) => !known.has(tag))
+        .map((tag) => `${project} has the tag ${tag}, which the tag constraints do not name`),
+    ];
+  });
+  const forbidden = Object.entries(graph.dependencies ?? {}).flatMap(([source, edges]) =>
+    edges
+      // External packages (npm:…) are not projects of the graph.
+      .filter((edge) => Object.hasOwn(graph.nodes, edge.target))
+      .flatMap((edge) => {
+        const targetTags = tagsOf(graph, edge.target);
+        return constraints
+          .filter((constraint) => tagsOf(graph, source).includes(constraint.sourceTag))
+          .filter(
+            (constraint) =>
+              !constraint.allowed.some((set) => set.every((tag) => targetTags.includes(tag))),
+          )
+          .map(
+            (constraint) =>
+              `${source} [${constraint.sourceTag}] may not depend on ${edge.target} [${targetTags.join(',') || 'no tags'}] (${edge.type})`,
+          );
+      }),
+  );
+  return [...untagged, ...forbidden].sort();
+}
+
+// readPackage(root) returns the parsed package.json of a project root.
+export function neutralLibraryViolations(graph, readPackage) {
+  if (!graph?.nodes) return ['the project graph has no projects'];
+  return Object.entries(graph.nodes)
+    .flatMap(([project, node]) => {
+      const tags = tagsOf(graph, project);
+      const suffix = DOMAIN_LIBRARY_NAME.exec(project)?.[1];
+      const named =
+        suffix && !tags.includes(`type:${suffix}`)
+          ? [`${project} is named like a ${suffix} library but has no type:${suffix} tag`]
+          : [];
+      const type = NEUTRAL_TYPES.find((tag) => tags.includes(tag));
+      if (!type) return named;
+      const manifest = readPackage(node.data.root);
+      const external = RUNTIME_DEPENDENCY_FIELDS.flatMap((field) =>
+        Object.keys(manifest?.[field] ?? {})
+          .filter(
+            (name) =>
+              !Object.hasOwn(graph.nodes, name) && !NEUTRAL_EXTERNAL_DEPENDENCIES.includes(name),
+          )
+          .map(
+            (name) =>
+              `${project} [${type}] may not depend on the external package ${name} (${field}; renderer-neutral libraries use ${NEUTRAL_EXTERNAL_DEPENDENCIES.join(', ')} and workspace projects only)`,
+          ),
+      );
+      return [...named, ...external];
+    })
+    .sort();
+}
+
+export function projectGraphBoundaryViolations(graph, readPackage) {
+  return [
+    ...e2eDirectionViolations(graph),
+    ...tagBoundaryViolations(graph),
+    ...neutralLibraryViolations(graph, readPackage),
+  ].sort();
+}
+
 const isDirectExecution =
   process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
 
 if (isDirectExecution) {
   const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
-  const violations = projectGraphBoundaryViolations(loadProjectGraph({ cwd: repoRoot }));
+  const violations = projectGraphBoundaryViolations(loadProjectGraph({ cwd: repoRoot }), (root) =>
+    JSON.parse(readFileSync(join(repoRoot, root, 'package.json'), 'utf8')),
+  );
   if (violations.length > 0) {
     console.error(
-      'project graph boundary failed: no project may depend on the cross-app e2e workspace',
+      'project graph boundary failed: no project may depend on the cross-app e2e workspace, every project carries one known scope and type tag, every dependency must satisfy the tag constraints, and renderer-neutral libraries keep their names and external dependencies (scripts/ci/lanes/project-graph-boundary.mjs)',
     );
     for (const violation of violations) console.error(`- ${violation}`);
     process.exit(1);
   }
-  console.log(`project graph boundary ok: no project depends on ${E2E_PROJECT}`);
+  console.log(
+    `project graph boundary ok: no project depends on ${E2E_PROJECT}, every project is tagged and every dependency satisfies the tag constraints, renderer-neutral libraries keep their names and external dependencies`,
+  );
 }

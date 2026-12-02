@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { LegalArticleComparison, LegalDocumentSection } from '@repo/shared/legal';
+import type { LegalArticleComparison, LegalDocumentSection } from '@repo/legal-contract';
 import { StatusBadge, type Meaning } from '@/ui/status';
 import { TableRegion, TD, TH } from '@/ui/table';
 

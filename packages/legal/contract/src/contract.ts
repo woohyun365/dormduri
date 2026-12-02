@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { isoDateTimeStringSchema } from '../date/primitives.js';
+
+// Same rule as isoDateTimeStringSchema of @repo/shared/date. The Legal contract depends on zod only, because
+// @repo/shared imports this package (signup and backoffice Legal contracts) and the reverse import would be a
+// package cycle. The equivalence spec of @repo/shared keeps the two schemas deciding alike.
+const isoDateTimeStringSchema = z.iso.datetime({ offset: true });
 
 export const legalDocumentKindSchema = z.enum([
   'TERMS_OF_SERVICE',

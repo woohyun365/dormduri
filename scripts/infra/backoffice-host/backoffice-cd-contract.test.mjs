@@ -330,6 +330,7 @@ test('every backoffice deploy input triggers backoffice-cd and the filter takes 
   for (const [path, expected] of [
     ['apps/backoffice-api/src/main.ts', true],
     ['packages/database/prisma/schema.prisma', true],
+    ['packages/legal/util/src/timeline.ts', true],
     ['infra/deploy/api/rds-ca-bundle.sha256', true],
     [SECRET_BUNDLE_PATH, true],
     ['infra/deploy/user/api/ssm/deploy-api.sh', false],

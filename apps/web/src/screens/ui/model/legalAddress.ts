@@ -1,6 +1,6 @@
 // Type-only imports: the Legal e2e and Storybook tests import the copy and model built on this file,
 // and the Playwright loader cannot load the @repo/shared build (e2e/support/legal-last-success-fixture.ts).
-import type { LegalDocumentKind, LegalVersionStatus } from '@repo/shared/legal';
+import type { LegalDocumentKind, LegalVersionStatus } from '@repo/legal-contract';
 
 // The public legal documents and their addresses: the version in force at the document's own address,
 // any other version at `?version=<versionKey>` (its effective date, YYYY-MM-DD). The Legal screens and

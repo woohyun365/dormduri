@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - packages/legal/*
   - e2e
   - infra/contract-tests
 

@@ -6,7 +6,7 @@ import {
   legalDocumentSectionSchema,
   legalNoticeClassSchema,
   legalVersionKeySchema,
-} from '../../legal/contract.js';
+} from '@repo/legal-contract';
 import {
   accessRequestApproveRequestSchema,
   accessRequestRejectRequestSchema,

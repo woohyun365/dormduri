@@ -31,7 +31,7 @@ response를 무효화할 수 없습니다.
 - Unmount 또는 flow restart 이후 완료된 요청이 state를 갱신하지 않아야 합니다.
 
 ```bash
-pnpm --filter @repo/shared build
+pnpm shared:build
 pnpm --dir apps/web exec vitest run \
   src/auth/flows/signup/components/email-verification/__tests__/useSignupEmailVerification.dom.test.ts \
   src/auth/flows/password-reset/__tests__/PasswordReset.test.tsx

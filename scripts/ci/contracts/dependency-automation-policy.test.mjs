@@ -27,6 +27,8 @@ function collectDependencyDeclarations() {
   const manifestPaths = [
     'package.json',
     'packages/database/package.json',
+    'packages/legal/contract/package.json',
+    'packages/legal/util/package.json',
     'packages/shared/package.json',
     'packages/eslint-config/package.json',
     'packages/tsconfig/package.json',

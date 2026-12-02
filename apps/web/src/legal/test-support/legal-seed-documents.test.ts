@@ -3,7 +3,7 @@ import {
   LegalDocumentKind,
   type LegalDocumentResponse,
   type LegalDocumentSection,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import { serviceInquiryAddress } from '@/screens/ui/model/serviceNotices';
 
 import {

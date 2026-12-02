@@ -2,7 +2,10 @@
 
 import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
-import type { ActiveLegalDocumentsBundleResponse, LegalDocumentResponse } from '@repo/shared/legal';
+import type {
+  ActiveLegalDocumentsBundleResponse,
+  LegalDocumentResponse,
+} from '@repo/legal-contract';
 
 export type SignupLegalConsentChecks = {
   agreeAge: boolean;

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { LegalDocumentKind, legalRevisionNoticesResponseSchema } from '@repo/shared/legal';
+import { LegalDocumentKind, legalRevisionNoticesResponseSchema } from '@repo/legal-contract';
 import { LandingScreen } from '../LandingScreen';
 
 // The whole landing page. Each section and part has its own stories under Landing/Sections and

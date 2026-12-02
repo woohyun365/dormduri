@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import type { LegalDocumentSection } from '@repo/shared/legal';
+import type { LegalDocumentSection } from '@repo/legal-contract';
 import { Button } from '@/ui/Button';
 import { SelectField, TextAreaField, TextField } from '@/ui/fields';
 import { TableRegion } from '@/ui/table';

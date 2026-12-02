@@ -130,6 +130,7 @@ const LANE_SCRIPT_PATHS = new Map([
   ['scripts/ci/lanes/run-timed-command.mjs', ['web', 'api', 'backoffice', 'e2e', 'storybook']],
   ['scripts/ci/lanes/project-graph-boundary.mjs', ['e2e', 'infra']],
   ['scripts/ci/lanes/affected-projects.mjs', ['e2e', 'infra']],
+  ['scripts/infra/check/docker-workspace-packages.mjs', ['e2e', 'infra']],
   ['scripts/infra/compose/profile.mjs', ['api']],
   ['scripts/observability/production/environment.mjs', ['api']],
   ['scripts/observability/sentry/check-build.mjs', ['web']],
@@ -314,8 +315,8 @@ export const AGENT_TEST_PRODUCT_INPUTS = {
     'apps/web/src/styles/tokens/README.md',
     'apps/web/test/architecture/presentation-lint.spec.ts',
     'packages/database/prisma/schema.prisma',
+    'packages/shared/src/backoffice/legal/contract.ts',
     'packages/shared/src/chat/request.ts',
-    'packages/shared/src/legal/contract.ts',
     'packages/shared/src/match/contract/summary.ts',
   ],
   prefixes: ['apps/web/src/main/tabs/home/sections/activity/dialogs/'],
@@ -435,7 +436,11 @@ export function classifyChanges(paths) {
       matched = true;
     }
 
-    if (path.startsWith('packages/shared/') || path.startsWith('packages/database/')) {
+    if (
+      path.startsWith('packages/shared/') ||
+      path.startsWith('packages/legal/') ||
+      path.startsWith('packages/database/')
+    ) {
       matched = true;
     }
 

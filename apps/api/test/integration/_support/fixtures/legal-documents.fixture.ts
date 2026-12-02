@@ -1,5 +1,5 @@
 import { Client } from 'pg';
-import { toLegalKstDate } from '@repo/shared/legal';
+import { toLegalKstDate } from '@repo/legal-util';
 import type { IntegrationDatabaseSandbox } from '../integration-db.js';
 
 export interface SignupLegalDocumentIds {

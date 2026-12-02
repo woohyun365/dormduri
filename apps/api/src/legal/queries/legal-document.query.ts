@@ -1,7 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import {
   LegalDocumentKind,
-  compareLegalSections,
   legalDocumentResponseSchema,
   legalVersionKeySchema,
   type ActiveLegalDocumentsBundleResponse,
@@ -10,7 +9,8 @@ import {
   type LegalDocumentResponse,
   type LegalRevisionNoticesResponse,
   type LegalVersionComparison,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
+import { compareLegalSections } from '@repo/legal-util';
 import {
   currentLegalVersionOf,
   legalTimelineOf,

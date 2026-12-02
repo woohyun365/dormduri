@@ -1,4 +1,4 @@
-import { LegalDocumentKind } from '@repo/shared/legal';
+import { LegalDocumentKind } from '@repo/legal-contract';
 import { LegalVersionNotFoundScreen } from '@/screens/legal';
 
 // A version address (/privacy?version=…) whose version does not exist: page.tsx calls notFound() before

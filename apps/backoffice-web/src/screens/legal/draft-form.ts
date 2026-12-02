@@ -6,7 +6,7 @@ import {
   type LegalDocumentKind,
   type LegalDocumentSection,
   type LegalNoticeClass,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 
 // The editor's model of a draft: the stored content with a stable key per section (so a moved section keeps its
 // inputs), the import body a save sends, and the contract's issues said in the editor's words.
@@ -90,7 +90,7 @@ const FIELD_LABELS: Record<string, string> = {
   appliesUntil: '적용 끝',
 };
 
-// The shared contract's own refinement messages (packages/shared legal contract), in the editor's words.
+// The Legal contract's own refinement messages (@repo/legal-contract, packages/legal/contract), in the editor's words.
 const CONTRACT_MESSAGES: Record<string, string> = {
   'Only a historical record has an applies-until date, and it always has one':
     '이전 판 기록만 적용 끝이 있고, 이전 판 기록에는 늘 있어야 합니다.',

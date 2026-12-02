@@ -8,10 +8,11 @@
 ## 1. Shared·API·Web static gate
 
 ```bash
-pnpm --filter @repo/shared typecheck
+pnpm shared:build
+pnpm shared:typecheck
 pnpm api:typecheck
 pnpm web:typecheck
-pnpm --filter @repo/shared lint
+pnpm shared:lint
 pnpm api:lint
 pnpm web:lint
 ```

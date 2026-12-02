@@ -10,7 +10,8 @@ import type {
   LegalRequestRejectRequest,
   LegalWithdrawRequestCreate,
 } from '@repo/shared/backoffice';
-import { compareLegalSections, type LegalDocumentSection } from '@repo/shared/legal';
+import { type LegalDocumentSection } from '@repo/legal-contract';
+import { compareLegalSections } from '@repo/legal-util';
 import {
   APPROVAL_REQUEST_TTL_MS,
   decideApproval,

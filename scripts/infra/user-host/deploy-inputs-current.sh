@@ -11,6 +11,8 @@ set -euo pipefail
 
 WEB_DEPLOY_INPUT_PATHS=(
   apps/web
+  packages/legal/contract
+  packages/legal/util
   packages/shared
   packages/tsconfig
   packages/eslint-config
@@ -28,6 +30,8 @@ WEB_DEPLOY_INPUT_PATHS=(
 API_DEPLOY_INPUT_PATHS=(
   apps/api
   packages/database
+  packages/legal/contract
+  packages/legal/util
   packages/shared
   packages/tsconfig
   packages/eslint-config/package.json
@@ -58,6 +62,8 @@ BACKOFFICE_DEPLOY_INPUT_PATHS=(
   apps/backoffice-api
   apps/backoffice-web
   packages/database
+  packages/legal/contract
+  packages/legal/util
   packages/shared
   packages/tsconfig
   packages/eslint-config

@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// Nx projects (package.json workspaces, nx.json) and the CI lane that builds and tests each one. The three library
+// Nx projects (package.json workspaces, nx.json) and the CI lane that builds and tests each one. The Legal domain
+// libraries are built, linted and tested by the Shared contract gate with the shared package. The three library
 // projects have no lane of their own: Nx also marks every project that depends on a changed library, and those
 // projects' lanes run.
 export const PROJECT_LANES = Object.freeze({
@@ -12,6 +13,8 @@ export const PROJECT_LANES = Object.freeze({
   'backoffice-web': 'backoffice',
   'backoffice-api': 'backoffice',
   '@repo/shared': 'shared',
+  '@repo/legal-contract': 'shared',
+  '@repo/legal-util': 'shared',
   e2e: 'e2e',
   'infra-contract-tests': 'infra',
 });

@@ -51,6 +51,11 @@
 
 `@repo/shared/date`
 
+Legal contract(`@repo/legal-contract`)는 같은 ISO datetime 규칙(`z.iso.datetime({ offset: true })`)을 자기 안에 둔다.
+`@repo/shared`가 Legal contract를 import하므로 거꾸로 `@repo/shared/date`를 import하면 package 순환이 되기 때문이다. 두 schema가
+같은 표본(offset 있는 시각·offset 없는 시각·날짜만·잘못된 값)에서 같은 판정을 내는지는
+`packages/shared/test/contracts/identity/date-reference-contracts.spec.ts`가 지킨다.
+
 - `LocalDateString`
 - `IsoDateTimeString`
 - `toDateOnlyString(value)`
