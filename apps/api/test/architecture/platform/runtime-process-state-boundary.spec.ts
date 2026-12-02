@@ -50,7 +50,11 @@ describe('combined runtime documentation boundary', () => {
   it('grounds the combined role in the current executable and deployment composition', () => {
     const main = readApi('src/main.ts');
     const appModule = readApi('src/app.module.ts');
-    const compose = readFileSync(join(workspaceRoot, 'infra/rehearsal/compose.api.yml'), 'utf8');
+    // The API rehearsal candidate and the deployed user host API fragment both run one API service and no worker.
+    const compositions = [
+      'infra/rehearsal/compose.api.yml',
+      'infra/deploy/user/api/compose.yml',
+    ].map((path) => readFileSync(join(workspaceRoot, path), 'utf8'));
 
     expect(main.match(/NestFactory\.create\s*\(/g)).toHaveLength(1);
     expect(main).toMatch(/NestFactory\.create\(AppModule\b/);
@@ -60,8 +64,10 @@ describe('combined runtime documentation boundary', () => {
     for (const owner of ['AuthModule', 'ChatModule', 'LifecycleModule']) {
       expect(appModule).toMatch(new RegExp(`^\\s+${owner},$`, 'm'));
     }
-    expect(compose).toMatch(/^ {2}api:$/m);
-    expect(compose).not.toMatch(/^ {2}[\w-]*worker[\w-]*:$/m);
+    for (const compose of compositions) {
+      expect(compose).toMatch(/^ {2}api:$/m);
+      expect(compose).not.toMatch(/^ {2}[\w-]*worker[\w-]*:$/m);
+    }
   });
 
   it('retains six explicit semantic fields for each reviewed process-local state owner', () => {

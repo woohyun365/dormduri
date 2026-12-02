@@ -25,7 +25,10 @@ candidate다(profile `api-base`, 분류 `production-candidate`). 운영 배포 �
 - migration과 role grant: `infra/db/`
 
 Compose의 상대 경로(build context `../..`, nginx mount `./nginx/`, overlay의 `../rehearsal/…`)는 첫 파일인 `compose.api.yml`의
-디렉터리 기준이다. Candidate 검증 명령과 nginx route 불변 조건은
+디렉터리 기준이다. 같은 이유로 `--env-file` 없이 부르는 Compose(`pnpm --dir apps/api stress:docker:smoke`의 API compose 등)는
+interpolation 값(`API_IMAGE_TAG`·`API_RUNTIME_ENV_FILE` 등, 예시 `infra/deploy/.env.compose.example`)을 이 디렉터리의
+`.env`(git ignored)에서 읽는다. 옮기기 전처럼 `infra/deploy/.env`에 두었다면 이 디렉터리로 옮긴다. Candidate 검증 명령과
+nginx route 불변 조건은
 [`infra/deploy/README.md`](../deploy/README.md#candidate-검증)에 있다.
 
 ## Profile composition

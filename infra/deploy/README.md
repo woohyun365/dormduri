@@ -67,7 +67,8 @@ migration과 role grant를 실행하지 않고([Runtime environment contract](#r
 Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록만 Web으로 보내고 그 밖의 요청은 nginx가 직접
 끝낸다. 아래 표의 원본은 [`ingress-responses.json`](../../scripts/infra/user-host/ingress-responses.json)이다.
 `scripts/infra/user-host/ingress-responses.test.mjs`가 nginx 설정·이 표·ingress smoke case·Web document host smoke 경로를 원본과
-대조하므로, 응답이나 조건을 바꿀 때는 원본 표를 먼저 고친다.
+대조하므로, 응답이나 조건을 바꿀 때는 원본 표를 먼저 고친다. nginx 설정 문자열은 `ingress-config.test.mjs`도 따로 고정하므로
+그 test도 함께 고친다.
 
 | Listener      | 요청                                                                                                | 응답                                                          |
 | ------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -99,10 +100,9 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
 - Web 허용 목록과 준비 중 경로는 `apps/web/src/app`의 route 파일에서 유도해 대조한다(`scripts/infra/user-host/web-routes.mjs`,
   `ingress-config.test.mjs`). Web에 page를 더하면 이 test가 실패하므로 ingress 설정도 함께 고친다. Route 파일이 바뀌면 CI
   infra lane도 돈다.
-- 공개 `/api`와 그 아래는 Web의 BFF 경로가 열리기 전이라 JSON 준비 중으로 끝난다. API는 공개 listener에 닿지 않는다.
-- Web의 `API_URL`은 ingress의 private listener `http://ingress:8081`이다. 이 listener는 Web 주소(Web transit의 고정 주소)와
-  loopback만 받고(`allow`·`deny all`), API 운영 경로(`/internal/` 아래, 대소문자 무관)를 닫은 뒤 나머지를 API(`api:4000`)로
-  넘긴다. Forwarding header는 비워 보낸다.
+- 공개 API 주소는 Web의 BFF 경로가 열리기 전이라 JSON 준비 중으로 끝난다(위 표). API는 공개 listener에 닿지 않는다.
+- Web의 `API_URL`은 ingress의 private listener `http://ingress:8081`이다. 받는 peer(`allow`·`deny all`)와 닫는 API 운영 경로는
+  위 표의 private(8081) 행이고, 나머지를 API(`api:4000`)로 넘긴다. Forwarding header는 비워 보낸다.
 - 접속 log는 client IP를 가린 값(IPv4 /24·IPv6 /48), query string을 뗀 경로, user agent, `X-Request-Id`만 남기고 referer를
   남기지 않는다(`user/ingress/nginx.conf`, 정책은 `docs/policies/operational-observability.md` OO-R1). Error log는 nginx가 줄마다
   원본 client 주소·요청 줄·referrer를 붙이므로 alert 이상만 쓴다. Web·API 실패 원인은 접속 log 상태와 각 service log로 본다.
@@ -137,8 +137,8 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
 - 입력은 `action`(`deploy`·`rollback`·`maintenance`)과 `webDigest`·`ingressDigest`(`sha256:` 뒤 64자)뿐이다. 형식이 틀리면
   Docker·AWS에 닿기 전에 exit 2, 다른 실행이 host lock을 잡고 있으면 exit 75로 끝난다. 표준 출력에는 `RESULT` 줄과
   digest만 쓰고 registry 주소가 든 출력은 root 전용 host log에만 남긴다.
-- `deploy`는 새 digest 쌍을 올리고 health와 경로별 smoke(`/`·`/privacy`·`/terms` 200, `/signup` 준비 중 503, 없는 경로
-  404)를 본다. 실패하면 직전 쌍으로 되돌리고, 직전 쌍이 없으면(첫 배포) 점검 mode로 둔다. Host 상태는
+- `deploy`는 새 digest 쌍을 올리고 health와 경로별 smoke(`deploy.sh`의 `smoke_serving`. 경로와 기대 응답은
+  `ingress-responses.test.mjs`가 [경로와 응답](#경로와-응답) 원본 표와 대조한다)를 본다. 실패하면 직전 쌍으로 되돌리고, 직전 쌍이 없으면(첫 배포) 점검 mode로 둔다. Host 상태는
   `/opt/dormduri/state/{current,previous}`다. 기록마다 그 release의 조각 경로와 형식 표지(`recordFormat=2`)를 쓴다. 조각 경로가
   없는 옛 기록은 처음 만났을 때 옛 compose 파일을 `releases/web/legacy-*`로 복사해 채택하고, 옛 형식으로 되돌린 동안은
   표지 없이 둔다(API document가 이 표지로 Web 상태를 본다).
@@ -155,7 +155,7 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   셋 중 하나라도 없거나 형식이 틀리면 `RESULT=rejected reason=digest`(exit 2)다. Web document와 같은 host lock을 쓴다.
 - `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → secret 꺼내기·설치 → migrate image one-off
   `migrate`·`grant`·`smoke`·`outbox` → 옛 API 정지 → 새 API 시작 → readiness → host 안 smoke(private listener를 거친 공개 열람
-  응답, `/internal/metrics` 404) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 셋, upstream
+  응답, `/internal/metrics`가 닫혔는지) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 셋, upstream
   관측 image 받기, 관측 다섯 다시 만들기). 세 digest 가운데 하나라도 다르면 지금 묶음을 `previous`로 남긴다(관측 설정만 바뀐
   배포 포함). 관측 단계는 fail-open이라 실패가 exit code와 API 기록을 바꾸지 않고 `RESULT` 줄의 `observability=failed`로만
   남는다. 관측 단계의 network 호출은 SSM step 상한(900초)보다 60초 이른 상한 안에서 끝나고 남은 시간이 없으면 건너뛴다.
@@ -231,7 +231,7 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   함수를 허용 목록으로 정하므로, 새 요소가 필요하면 그것이 아무것도 받아 오지 않는지 확인한 뒤 test 목록에 더한다.
 - 색과 로고는 Web 원본을 복사했다. Landing 어두운 palette(`apps/web/src/styles/tokens/tokens.generated.css`),
   곰 mark(`apps/web/src/screens/ui/brand/art/logo-mark.png`를 96px로 줄인 PNG), 손글씨 글자
-  (`apps/web/src/screens/ui/brand/BrandLogo.tsx`의 SVG path)다. 원본과 대응은
+  (`apps/web/src/screens/ui/brand/BrandLogo.tsx`의 SVG 그림: path·점·group 배치와 색 역할)다. 원본과 대응은
   [`static-page-sources.json`](../../scripts/infra/user-host/static-page-sources.json)(화면 색 값마다 palette token, 곰 mark
   원본과 사본의 sha256)에 있고, `static-pages.test.mjs`가 사본을 원본과 대조해 로고나 palette가 바뀌면 이 네 파일을 다시
   만들 때까지 실패한다. 원본 변경은 CI infra lane도 켠다. 곰 mark는 macOS에서
@@ -270,7 +270,8 @@ pnpm infra:env:check
 - `.env.api.example`: runtime/retention DB, auth/mail/HMAC, metrics, origin/proxy key 이름
 - `.env.api.lightsail.example`: secret value와 AWS credential이 없는 Lightsail runtime 입력
 - `.env.api.migration.example`: one-off migration/admin credential 이름
-- `.env.compose.example`: image tag, nginx bind와 같은 Compose interpolation
+- `.env.compose.example`: image tag, nginx bind와 같은 Compose interpolation(local 복사본 자리는 API rehearsal 후보의 project
+  디렉터리 `infra/rehearsal/.env`, [API runtime candidate](../rehearsal/README.md#api-runtime-candidate))
 - `api/env.manifest.json`: 값이 없는 machine-readable required/secret/target projection
 
 `SECRET_SOURCE=env`에서는 entrypoint가 required runtime secret의 존재를 먼저 확인한다.

@@ -97,8 +97,8 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
    - document 해시가 저장소 생성본과 같은가
 4. SendCommand는 command 단위 상태만 기다린다(node별 결과는 조회하지 않는다). Host가 위 [Host가 하는 일](#host가-하는-일)을
    끝까지 통과하면 Success다.
-5. 밖에서 외부 smoke(`scripts/infra/user-host/external-smoke.mjs --mode=serving`)를 돌린다. 공개 API 주소가 없으므로 공개 경로는
-   API가 있든 없든 같다: `/`·`/privacy`·`/terms` 200, `/api/**`(`/api/health` 포함) JSON '준비 중' 503.
+5. 밖에서 외부 smoke(`scripts/infra/user-host/external-smoke.mjs --mode=serving`)를 돌린다. 공개 API 주소가 없으므로 공개 경로의
+   응답은 API가 있든 없든 같다([경로와 응답](../../deploy/README.md#경로와-응답) 원본 표의 HTTPS 행).
 6. 성공하면 tag·record job이 deploy image tag와 Release를 남긴다. Release의 `components`는 `미판정`으로 시작한다. Operator가
    evidence를 본 뒤 Release 본문을 고친다. `deploy` 기록의 DB migration 줄에는 host `RESULT=` 줄의 `migrateStarted`(UTC)를
    옮겨 적는다(데이터가 망가졌을 때의 PITR 기준 시각). `rollback`·`maintenance` 기록의 DB 항목은 `해당 없음(이 실행은 DB를

@@ -220,16 +220,114 @@ test('the page colors are the Landing dark palette tokens recorded for them', ()
   }
 });
 
-test('the page lettering is the BrandLogo SVG paths', () => {
-  const lettering = [
-    ...readFileSync(resolve(repoRoot, sources.lettering.source), 'utf8').matchAll(
-      /<path d="([^"]+)"/gu,
+// The lettering drawing: the svg·g·path·circle elements in order with the attributes that decide the shape, and the paint
+// each element declares. The Web source paints with Tailwind `stroke-*`·`fill-*` utilities (a palette token, `current` or
+// `none`); the page copy with `stroke`·`fill` attributes and class rules in its <style>, whose colors read back to tokens
+// through the recorded palette. JSX camelCase names and `{15}` values read the same as the HTML copy.
+const SHAPE_ATTRIBUTES = new Set([
+  'view-box',
+  'd',
+  'cx',
+  'cy',
+  'r',
+  'transform',
+  'stroke-width',
+  'stroke-linecap',
+  'stroke-linejoin',
+]);
+const PALETTE_TOKENS = Object.fromEntries(
+  Object.entries(sources.palette.colors).filter(([, token]) => typeof token === 'string'),
+);
+const attributesOf = (text) =>
+  Object.fromEntries(
+    [...text.matchAll(/([A-Za-z-]+)=(?:"([^"]*)"|\{([^}]*)\})/gu)].map(
+      ([, key, quoted, braced]) => [
+        key.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`),
+        (quoted ?? braced).replace(/\s+/gu, ' ').trim(),
+      ],
     ),
-  ].map((match) => match[1]);
-  assert.ok(lettering.length > 0, 'BrandLogo has SVG paths');
+  );
+const utilityPaint = (attributes) =>
+  Object.fromEntries(
+    (attributes['class-name'] ?? '')
+      .split(' ')
+      .map((name) => /^(stroke|fill)-(.+)$/u.exec(name))
+      .filter(Boolean)
+      .map(([, property, value]) => [
+        property,
+        { none: 'none', current: 'currentColor' }[value] ?? `--color-${value}`,
+      ]),
+  );
+const stylePaint = (style) => {
+  const rules = Object.fromEntries(
+    [...style.matchAll(/\.([\w-]+)\s*\{([^}]*)\}/gu)].map(([, name, body]) => [
+      name,
+      Object.fromEntries(
+        [...body.matchAll(/(?:^|[\s;])(stroke|fill):\s*([^;]+);/gu)].map(([, property, value]) => [
+          property,
+          value.trim(),
+        ]),
+      ),
+    ]),
+  );
+  // A class rule wins over a presentation attribute, as in SVG.
+  return (attributes) => {
+    const paint = Object.fromEntries(
+      ['stroke', 'fill']
+        .filter((property) => attributes[property])
+        .map((property) => [property, attributes[property]]),
+    );
+    for (const name of (attributes.class ?? '').split(' ')) Object.assign(paint, rules[name] ?? {});
+    return Object.fromEntries(
+      Object.entries(paint).map(([property, value]) => [property, PALETTE_TOKENS[value] ?? value]),
+    );
+  };
+};
+function letteringDrawing(svg, paintOf) {
+  return [...svg.matchAll(/<(\/?)(svg|g|path|circle)\b([^>]*?)\/?>/gu)].map(
+    ([, close, name, text]) => {
+      if (close) return `/${name}`;
+      const attributes = attributesOf(text);
+      const shape = Object.entries(attributes)
+        .filter(([key]) => SHAPE_ATTRIBUTES.has(key))
+        .map(([key, value]) => `${key}=${value}`);
+      const paint = Object.entries(paintOf(attributes))
+        .sort()
+        .map(([property, value]) => `${property}:${value}`);
+      return [name, ...shape, ...paint].join(' ');
+    },
+  );
+}
+const svgOf = (text, opening) => {
+  const start = text.indexOf(opening);
+  assert.ok(start >= 0, `no ${opening}`);
+  return text.slice(start, text.indexOf('</svg>', start) + '</svg>'.length);
+};
+
+test('the page lettering is the BrandLogo SVG drawing', () => {
+  const lettering = letteringDrawing(
+    svgOf(readFileSync(resolve(repoRoot, sources.lettering.source), 'utf8'), '<svg'),
+    utilityPaint,
+  );
+  assert.ok(
+    lettering.some((item) => item.startsWith('path ')),
+    'BrandLogo has SVG paths',
+  );
+  assert.ok(
+    lettering.some((item) => item.startsWith('circle ')),
+    'BrandLogo has the dot',
+  );
+  assert.ok(
+    lettering.some((item) => item.includes('stroke:--color-')),
+    'BrandLogo paints a group',
+  );
   for (const name of Object.keys(pages)) {
-    const copy = [...read(name).matchAll(/<path\b[^>]*\bd="([^"]+)"/gu)].map((match) => match[1]);
-    assert.deepEqual(copy, lettering, name);
+    const html = read(name);
+    assert.deepEqual(
+      letteringDrawing(svgOf(html, '<svg class="lettering"'), stylePaint(styleOf(html)[0])),
+      lettering,
+      name,
+    );
   }
 });
 

@@ -308,7 +308,7 @@ infra/
 │   ├── backoffice-api/      # app image: 백오피스 API(Dockerfile·entrypoint·secret mount 계약)
 │   └── backoffice/          # 백오피스 host 한 대의 실행 묶음(compose·admin ingress·Alloy 설정·SSM document)
 ├── aws/                     # 계정 resource: IAM·ECR 정책 template과 설정 checklist
-└── rehearsal/               # local rehearsal 덮어쓰기
+└── rehearsal/               # local rehearsal 덮어쓰기와 API rehearsal 후보(compose.api.yml·nginx/)
 scripts/infra/user-host/     # user host 묶음의 구조 계약·ingress smoke·SSM document 생성
 scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingress smoke·SSM document 생성·schema gate
 ```

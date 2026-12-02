@@ -21,7 +21,8 @@ one API process / AppModule
   └── purpose-specific local admission/state
 ```
 
-[API Compose](../../../infra/rehearsal/compose.api.yml)는 별도 worker가 아닌 하나의 API service를 대상으로 한다.
+운영 API 묶음 조각([`infra/deploy/user/api/compose.yml`](../../../infra/deploy/user/api/compose.yml))과 API rehearsal
+후보([`infra/rehearsal/compose.api.yml`](../../../infra/rehearsal/compose.api.yml))는 별도 worker가 아닌 하나의 API service를 둔다.
 현재 headless worker capability는 **NO-GO**다. WorkerModule, 별도 worker entrypoint/binary, runtime-role selector는 없다.
 Combined는 설명 용어이며 새 enum·환경변수·Boolean role matrix를 추가하는 설계가 아니다.
 

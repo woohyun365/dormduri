@@ -1,6 +1,6 @@
 // User host ingress 직접 응답 원본 표(ingress-responses.json)를 읽고, nginx 설정을 그 표의 사실로 읽어 내며, README 표 행을 그린다.
 // 대조는 ingress-responses.test.mjs가 한다. node 내장 module만 쓴다.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { expectedIngressRoutes } from './web-routes.mjs';
@@ -22,14 +22,17 @@ export function rowPaths(row, routes) {
   return row.when === 'segment-path' ? list.map((segment) => `/${segment}`) : list;
 }
 
-// nginx 설정 문장을 tree로 읽는다. 주석은 지우고 따옴표 안 문자는 그대로 둔다. `include /etc/nginx/snippets/*.conf`는 그 자리에
-// snippet 문장을 펼친다. 노드마다 `key`(server·location 경로와 문장)를 두어 어느 행이 그 문장을 읽었는지 셀 수 있게 한다.
+// nginx 설정 문장을 tree로 읽는다. image의 nginx.conf가 include하는 `conf.d/*.conf`를 이름 순서로 모두 읽고, 주석은 지우고
+// 따옴표 안 문자는 그대로 둔다. `include /etc/nginx/snippets/*.conf`는 그 자리에 snippet 문장을 펼치고, 그 밖의 include는
+// 대조 밖 문장이 생기므로 거부한다. 노드마다 `key`(server·location 경로와 문장)를 두어 어느 행이 그 문장을 읽었는지 셀 수 있게 한다.
 export function readIngressConfig(repoRoot) {
   const directory = resolve(repoRoot, INGRESS_DIRECTORY);
   const read = (relativePath) => readFileSync(resolve(directory, relativePath), 'utf8');
   const expand = (items, file) =>
     items.flatMap((item) => {
-      if (item.name === 'include' && item.args[0]?.startsWith(SNIPPET_PREFIX)) {
+      if (item.name === 'include') {
+        if (!item.args[0]?.startsWith(SNIPPET_PREFIX))
+          throw new Error(`${file}: include outside ${SNIPPET_PREFIX}: ${item.args.join(' ')}`);
         const snippet = `snippets/${item.args[0].slice(SNIPPET_PREFIX.length)}`;
         return expand(parseNginx(read(snippet)), snippet);
       }
@@ -37,7 +40,10 @@ export function readIngressConfig(repoRoot) {
         { ...item, file, ...(item.children ? { children: expand(item.children, file) } : {}) },
       ];
     });
-  const top = expand(parseNginx(read('conf.d/dormduri.conf')), 'conf.d/dormduri.conf');
+  const top = readdirSync(resolve(directory, 'conf.d'))
+    .filter((name) => name.endsWith('.conf'))
+    .sort()
+    .flatMap((name) => expand(parseNginx(read(`conf.d/${name}`)), `conf.d/${name}`));
   const nodes = [];
   // server block은 인자가 없으므로 listen·server_name으로 이름을 붙여 block마다 key가 다르게 한다.
   const label = (item) => {

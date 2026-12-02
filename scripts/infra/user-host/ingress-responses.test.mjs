@@ -14,10 +14,12 @@ import {
   PRIVATE_LISTENER_SMOKE_CASES,
 } from './ingress-smoke.mjs';
 import {
+  INGRESS_DIRECTORY,
   loadIngressResponses,
   locationOf,
   matchLocation,
   normalizeUri,
+  parseNginx,
   readIngressConfig,
   renderReadmeRow,
   rowPaths,
@@ -510,6 +512,28 @@ test('every location, return, error_page, Retry-After and access rule in the ing
   );
 });
 
+test('the image nginx.conf loads conf.d and answers nothing itself', () => {
+  const items = parseNginx(
+    readFileSync(resolve(repoRoot, INGRESS_DIRECTORY, 'nginx.conf'), 'utf8'),
+  );
+  const names = [];
+  const includes = [];
+  const walk = (list) => {
+    for (const item of list) {
+      names.push(item.name);
+      if (item.name === 'include') includes.push(item.args.join(' '));
+      if (item.children) walk(item.children);
+    }
+  };
+  walk(items);
+  // readIngressConfig는 conf.d/*.conf만 읽으므로, 응답을 만드는 문장은 nginx.conf에 없어야 한다.
+  assert.deepEqual(
+    names.filter((name) => ['server', 'location', 'return', 'error_page'].includes(name)),
+    [],
+  );
+  assert.deepEqual(includes, ['/etc/nginx/mime.types', '/etc/nginx/conf.d/*.conf']);
+});
+
 test('the common headers rule is what the public servers add and the private listener adds none', () => {
   const headerLines = (node) =>
     children(node, 'add_header')
@@ -583,15 +607,22 @@ test('the Web document host smoke paths expect what their table rows say', () =>
     return match[1];
   };
   const problems = [];
-  let calls = 0;
+  // 경로·상태가 글자로 적힌 page_ok 호출만 대조할 수 있으므로, 두 함수는 그 호출을 `&&`로 이은 것뿐이어야 한다(다른 helper나
+  // 변수 경로가 들어오면 실패).
+  const literalCall = /page_ok (\/\S*) (\d{3})(?: '([^']*)')?/gu;
   for (const [name, mode] of [
     ['smoke_serving', 'serving'],
     ['smoke_maintenance', 'maintenance'],
   ]) {
-    for (const [, path, code, screen] of body(name).matchAll(
-      /page_ok (\S+) (\d{3})(?: '([^']*)')?/gu,
-    )) {
-      calls += 1;
+    const text = body(name);
+    assert.equal(
+      text.replace(literalCall, '').replace(/&&|\\\n|\s/gu, ''),
+      '',
+      `${name} is only literal page_ok checks`,
+    );
+    const calls = [...text.matchAll(literalCall)];
+    assert.ok(calls.length > 0, `${name} has page_ok checks`);
+    for (const [, path, code, screen] of calls) {
       const id = classifyPublic({ mode, path });
       const row = rowById.get(id);
       if (row.form === 'web') {
@@ -607,11 +638,10 @@ test('the Web document host smoke paths expect what their table rows say', () =>
       }
     }
   }
-  assert.ok(calls >= 2, 'the host smoke page checks were found');
   assert.deepEqual(problems, []);
 });
 
-test('the README path and response table is the table rendered, and its prose repeats no status or Retry-After', () => {
+test('the README path and response table is the table rendered, and its prose repeats no status, Retry-After or row path', () => {
   const readme = readFileSync(resolve(repoRoot, 'infra/deploy/README.md'), 'utf8');
   const start = readme.indexOf('\n### 경로와 응답\n');
   assert.ok(start >= 0, 'README has the 경로와 응답 section');
@@ -637,6 +667,20 @@ test('the README path and response table is the table rendered, and its prose re
   // 상태 번호와 Retry-After 값은 표에만 둔다(사본이 하나만 남게).
   assert.doesNotMatch(prose, /\b[1-5]\d{2}\b/u);
   assert.doesNotMatch(prose, /Retry-After/u);
+  // 행 조건의 경로도 표에만 둔다: 산문 code span 가운데 표 행 경로(끝 slash 무시)와 같은 것이 없다. 뿌리 `/`는 뺀다.
+  const trimmed = (path) => path.replace(/\/+$/u, '');
+  const rowPathSet = new Set(
+    table.rows
+      .flatMap((row) => rowPaths(row, routes) ?? [])
+      .map(trimmed)
+      .filter(Boolean),
+  );
+  assert.deepEqual(
+    [...prose.matchAll(/`([^`]+)`/gu)]
+      .map((match) => match[1])
+      .filter((span) => rowPathSet.has(trimmed(span))),
+    [],
+  );
   const code = (value) => `\`${value}\``;
   assert.ok(
     prose.includes(
