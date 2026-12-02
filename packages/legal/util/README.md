@@ -17,7 +17,8 @@ Legal domain의 순수 규칙 library(`type:util`, `scope:legal`)입니다. 판 
   browser·Node 전역·동적 import 금지를 두고, `test/architecture/renderer-neutral-boundary.spec.ts`가 실제 `src` 전체를 lint합니다.
   규칙의 원본은 [화면 계층 README](../../../apps/web/src/screens/README.md)의 model 경계 절입니다.
 - project 사이 의존은 `package.json` `nx.tags`와 project graph 검사(`scripts/ci/lanes/project-graph-boundary.mjs`)의 tag 허용 표가
-  막습니다. `type:util`은 util·contract·config type만 의존합니다.
+  막습니다. `type:util`은 util·contract·config type만 의존합니다. 같은 검사가 이 이름의 `type:util` tag와 외부 runtime 의존
+  (`zod`만, 지금은 없음)을 지킵니다.
 
 ## 명령
 

@@ -19,7 +19,8 @@ Web·API와 백오피스 Web·API가 함께 씁니다. library 이름·type·tag
   import 금지를 두고, `test/architecture/renderer-neutral-boundary.spec.ts`가 실제 `src` 전체를 lint합니다. 규칙의 원본은
   [화면 계층 README](../../../apps/web/src/screens/README.md)의 model 경계 절입니다.
 - project 사이 의존은 `package.json` `nx.tags`와 project graph 검사(`scripts/ci/lanes/project-graph-boundary.mjs`)의 tag 허용 표가
-  막습니다. `type:contract`는 contract·config type만 의존합니다.
+  막습니다. `type:contract`는 contract·config type만 의존합니다. 같은 검사가 이 이름의 `type:contract` tag와 외부 runtime
+  의존(`zod`만)을 지킵니다.
 
 ## 명령
 

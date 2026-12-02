@@ -2,7 +2,7 @@
 
 **상태**: owner-confirmed
 **확인일**: 2026-12-02
-**확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(repository-structure의 `infra.arch.code-unit` Legal library 표·경계 수단, 2026-12-01), [#1084의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7317774374)(`infra.arch.code-unit` 재검토 조건 판정, 2026-12-02)
+**확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(repository-structure의 `infra.arch.code-unit` Legal library 표·경계 수단, 2026-12-01), [#1084의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7317774374)(`infra.arch.code-unit` 재검토 조건 판정, 2026-12-02), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(`infra.arch.code-unit` 표에 없는 tag와 contract·util 이름·외부 의존 검사, 2026-12-02)
 **근거**: [Production runtime topology](../platform/production-runtime-topology.md), [Web 단계 배포](../../../infra/runbooks/release/web-stage-deploy.md), [API 단계 배포](../../../infra/runbooks/release/api-stage-deploy.md), [백오피스 단계 배포](../../../infra/runbooks/release/backoffice-stage-deploy.md), [Production environment](../../deploy/production-environment.md), [Domain/SWE/Web/infra pack](../../development/agent-workflows/domain/swe-web/infra.md)
 
 `Domain/SWE/Web/infra` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -49,11 +49,16 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   util → util·contract·config, data-access-api → contract·util·config, app-web → contract·util·config, app-api →
   contract·util·data-access-api·config, e2e → app·contract·util·config, test·config → config를 의존할 수 있다. scope는 legal →
   legal·tooling, shared → shared·tooling과 Legal contract(전환 예외: 공유 package의 가입 요청·백오피스 Legal API contract가 쓴다. 그 둘이
-  자기 domain library로 옮겨지면 지운다), user·backoffice → 자기 scope·legal·shared·tooling이다
+  자기 domain library로 옮겨지면 지운다), user·backoffice → 자기 scope·legal·shared·tooling이다. tooling·e2e·infra scope는 scope 제약
+  없이 type 제약만 받는다. project마다 scope·type tag가 하나씩이고 이 표가 이름 붙인 값이어야 해서, 표에 없는 tag나 오타는 실패한다.
+  같은 검사가 `@repo/<domain>-contract`·`@repo/<domain>-util` 이름에 그 type tag를 요구하고, contract·util type의 외부 runtime 의존
+  (`dependencies`·`peerDependencies`·`optionalDependencies`)을 `zod`로 제한한다(나머지는 workspace project). 사용자 Web 화면
+  `model/`이 이 두 type을 이름으로 열기 때문이다(FE 결정 `fe.comp.renderer-neutral-import-allowlist`). 다른 외부 package가 필요하면
+  이 기록을 개정한다
 
-- 근거: domain 경계를 project graph의 tag 허용 표 검사가 CI에서 막고(graph의 모든 의존, tag가 없는 project는 실패), image의
+- 근거: domain 경계를 project graph의 tag 허용 표 검사가 CI에서 막고(graph의 모든 의존, tag가 없거나 표에 없는 project는 실패), image의
   workspace COPY·build 줄을 같은 graph에서 만들고 검사한다. 바뀐 library만 검사해 lane이 주는 것은 그 library에 app 일부만 기댈 때다
-  (Legal library 둘은 app 넷이 모두 기대어 Legal만 바꿔도 lane 수가 같다, 2026-12-02 측정). library마다 설정 파일이 늘어나므로 Legal
+  (Legal library 둘은 app 넷이 모두 기대어 Legal만 바꿔도 product lane이 그대로다, 2026-12-02 측정). library마다 설정 파일이 늘어나므로 Legal
   시범 뒤 나머지 영역의 type 표를 정한다. Legal 기능 code는 모두 app 내부 module을 import해 그 module이 library가 되기 전에는 옮기지
   않는다. code·import 경로·build 입력을 다시 써야 해서 되돌리는 비용이 크다(`costly`)
 - 이전 선택: 2026-11-26 domain 경계 수단은 tag 규칙 lint(ESLint). 바꾼 이유: Nx ESLint 규칙과 Conformance 규칙 모두 새
@@ -64,12 +69,14 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 - 재검토 조건: 다음 domain library도 app 넷이 모두 기대어 바뀐 library만 검사하는 lane이 줄지 않을 때, 저장소 모양을 다시 정할 때
   - 판정(2026-12-02, #1084, Owner 확인 2026-12-02): 이전 조건 "Legal library 시범에서 library 설정·build 비용이 바뀐 부분만 검사하는
     이득보다 클 때"에 닿았다. 비용은 설정 파일 12(library 둘 × `package.json`·tsconfig 둘·vitest·ESLint·README), Shared contract gate
-    명령열 중앙값 6.8초 → 9.7초, image마다 Legal tsc 두 단계 약 4초다. 이득은 Legal만 바꾼 변경과 Legal 밖 공유 contract만 바꾼 변경
-    모두 Nx affected project·CI lane 수가 전후 같다(app 넷이 두 library에 모두 기대고, Legal contract 변경은 project 6 → 8). 결론은
+    명령열 중앙값 6.8초 → 9.7초, image마다 Legal tsc 두 단계 약 4초다. 이득은 lane·project 수로 없다. Legal 순수 규칙만 바꾼 변경과
+    Legal 밖 공유 contract만 바꾼 변경은 Nx affected project 6·CI lane 5가 전후 같고, Legal contract만 바꾼 변경은 project 6 → 8, CI
+    lane 6 → 5다(product lane 다섯은 그대로, 빠진 agent workflow lane은 agent test 표본 경로를 공유 package에 남는 contract로 옮긴
+    몫이다). app 넷이 두 library에 모두 기대기 때문이다. 결론은
     유지다. tag 경계 검사와 graph로 만드는 image workspace 줄이 이득이고, 위 근거의 lane 문장과 이 재검토 조건을 측정대로 고쳤다
 - 출처: #1023, Owner 확인 2026-11-26(code 구조와 도구 "Nx + domain library"). Legal library 표·경계 수단은 #1084, Owner 확인
-  2026-12-01(library 둘 `contract`·`util`, 표 원본은 이 기록, project graph 검사). 재검토 판정과 근거·재검토 조건 고침은 #1084, Owner
-  확인 2026-12-02
+  2026-12-01(library 둘 `contract`·`util`, 표 원본은 이 기록, project graph 검사). 재검토 판정과 근거·재검토 조건 고침, 표에 없는
+  tag 실패와 contract·util 이름·외부 의존 검사는 #1084, Owner 확인 2026-12-02
 - pack 결정: [infra.arch.code-unit](../../development/agent-workflows/domain/swe-web/infra.md#infraarchcode-unit)
 
 #### infra.arch.test-placement

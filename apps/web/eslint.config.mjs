@@ -231,8 +231,9 @@ const screensProductBlocks = [
 // src/screens and apps/web/src (BFF, navigation, storage, routes) is web-only, and the old screen
 // layer model (src/main/model) is not-worth-sharing and unchecked. Imports are an allowlist (the
 // renderer-neutral types of the domain libraries, @repo/<domain>-contract and @repo/<domain>-util, are in it; the
-// other library types are not); browser and Node globals, dynamic import(), import('…') types, require() and JSX are
-// errors.
+// other library types are not. scripts/ci/lanes/project-graph-boundary.mjs keeps a project with such a name of that type
+// and its external runtime dependencies to zod); browser and Node globals, dynamic import(), import('…') types, require()
+// and JSX are errors.
 // These blocks come after the raw value block and replace its options, so they repeat the Sentry
 // path, the feature entry pattern and the raw value patterns. Model depth blocks keep relative
 // paths inside model/ down to the last screens depth block. The allowlist rejects bare '.' and

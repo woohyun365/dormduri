@@ -116,7 +116,8 @@ src/screens/
 
 - import 허용 목록: 같은 `model/` 안 상대 경로, 공용 순수 module `src/screens/ui/model/`로 가는 상대 경로, `@repo/shared/**`,
   renderer 중립 type의 domain library(`@repo/<domain>-contract`·`@repo/<domain>-util`, 예: `@repo/legal-contract`·`@repo/legal-util`.
-  하위 경로 없이 package 이름만), `zod`. domain library의 다른 type(`@repo/<domain>-feature-web`·`-ui-web`·`-data-access-web` 등)과
+  하위 경로 없이 package 이름만. 그 이름의 project는 같은 type tag를 갖고 외부 runtime 의존이 `zod`뿐이라는 것을
+  `scripts/ci/lanes/project-graph-boundary.mjs`가 검사합니다), `zod`. domain library의 다른 type(`@repo/<domain>-feature-web`·`-ui-web`·`-data-access-web` 등)과
   그 밖(Next.js·React·React DOM·React Native·Expo·Node builtin·`@/` alias·목록 밖 package)은 값 import뿐 아니라
   `import type`·inline `type`·`export … from`·`export *`·`import x = require()`도 error입니다. 기능의 공개 entry(`@/screens/<기능>`)도
   React 화면을 끌고 오므로 막힙니다. `ui/model/`도 alias(`@/screens/ui/model/…`)로는 막힙니다.

@@ -8,7 +8,9 @@
 //   compile    one tsc build per library with sources, in graph order, from the entry project's directory.
 // External dependencies stay with `pnpm deploy --legacy` (API images) and the Next.js standalone output (Web images).
 // `--write` rewrites the blocks; `--check` fails when a block differs from the graph, a block is missing, a stage's
-// install-only project left its closure, or a workspace project is copied outside a block. The Infrastructure static
+// install-only project left its closure, or a COPY or ADD outside a block takes a workspace project from the build context
+// (its root, its package.json, a directory above it or a pattern that matches one of those, from any source of the
+// instruction, JSON array form and continued lines included). The Infrastructure static
 // gate (scripts/infra/check/run.mjs --static) and the Cross-app e2e job run `--check`. The CD workflows trigger on the
 // COPY sources (scripts/infra/user-host/api-cd-contract.test.mjs and the other CD contract tests), so a library that
 // enters an image needs its path in those workflows' on.push.paths as well.
@@ -165,6 +167,70 @@ export function blockLines(graph, { entry, installOnly = [] }, block, readPackag
 }
 
 // The Dockerfile text with every block of the image regenerated, and the problems that make --check fail.
+const CONTEXT_COPY = /^\s*(?:COPY|ADD)\s+(.*)$/iu;
+const CONTINUED = /\\\s*$/u;
+const FLAG = /^--\S+\s*/u;
+const globPattern = (glob) =>
+  new RegExp(
+    `^${glob
+      .split(/(\*\*|\*|\?)/u)
+      .map((part) => {
+        if (part === '**') return '.*';
+        if (part === '*') return '[^/]*';
+        if (part === '?') return '[^/]';
+        return part.replace(/[.+^${}()|[\]\\]/gu, '\\$&');
+      })
+      .join('')}$`,
+    'u',
+  );
+
+// The build context sources of the COPY or ADD instruction that starts at lines[index] and takes a workspace project, as
+// [{ source, exact }] (exact: the source is a project root or its package.json). Stage copies (--from) and sources with a
+// build variable are not build context paths this check can judge.
+export function workspaceContextSources(lines, index, roots) {
+  const first = CONTEXT_COPY.exec(lines[index]);
+  if (!first) return [];
+  let rest = first[1];
+  for (let at = index + 1; CONTINUED.test(rest) && at < lines.length; at += 1)
+    rest = `${rest.replace(CONTINUED, ' ')}${lines[at]}`;
+  rest = rest.trim();
+  const flags = [];
+  for (let flag = FLAG.exec(rest); flag; flag = FLAG.exec(rest)) {
+    flags.push(flag[0].trim());
+    rest = rest.slice(flag[0].length);
+  }
+  if (flags.some((flag) => flag.startsWith('--from'))) return [];
+  let args = [];
+  if (rest.startsWith('[')) {
+    try {
+      args = JSON.parse(rest);
+    } catch {
+      args = [];
+    }
+  } else args = rest.split(/\s+/u).filter(Boolean);
+  const candidates = [...roots].flatMap((root) => [
+    { path: root, exact: true },
+    { path: `${root}/package.json`, exact: true },
+    ...root
+      .split('/')
+      .slice(0, -1)
+      .map((_, at, parts) => ({ path: parts.slice(0, at + 1).join('/'), exact: false })),
+    { path: '.', exact: false },
+  ]);
+  return args
+    .slice(0, -1)
+    .map((source) => source.replace(/^(?:\.\/)+(?=.)/u, '').replace(/(?<=.)\/+$/u, '') || '.')
+    .filter((source) => !source.includes('$'))
+    .flatMap((source) => {
+      const glob = /[*?]/u.test(source);
+      const matches = candidates.filter((candidate) =>
+        glob ? globPattern(source).test(candidate.path) : candidate.path === source,
+      );
+      if (matches.length === 0) return [];
+      return [{ source, exact: !glob && matches.some((match) => match.exact) }];
+    });
+}
+
 export function renderDockerfile(text, image, graph, readPackage) {
   const lines = text.split('\n');
   const problems = [];
@@ -182,14 +248,13 @@ export function renderDockerfile(text, image, graph, readPackage) {
     stage = FROM.exec(line)?.[1] ?? stage;
     const begin = BEGIN.exec(line);
     if (!begin) {
-      // A project root or its package.json copied from the build context outside a block (other files of a project,
-      // such as the migrate image's prisma directory, are runtime inputs, not workspace packages).
-      const source = /^COPY (?!--from)(?:--\S+\s+)*(\S+)\s+\S+\s*$/u
-        .exec(line)?.[1]
-        ?.replace(/\/$/u, '');
-      if (source && (roots.has(source) || roots.has(source.replace(/\/package\.json$/u, ''))))
+      // A workspace project taken from the build context outside a block (other files of a project, such as the migrate
+      // image's prisma directory, are runtime inputs, not workspace packages).
+      for (const { source, exact } of workspaceContextSources(lines, index, roots))
         problems.push(
-          `${image.dockerfile}:${index + 1} copies the workspace project ${source} outside a generated block`,
+          exact
+            ? `${image.dockerfile}:${index + 1} copies the workspace project ${source} outside a generated block`
+            : `${image.dockerfile}:${index + 1} copies ${source}, which takes in workspace projects, outside a generated block`,
         );
       out.push(line);
       continue;

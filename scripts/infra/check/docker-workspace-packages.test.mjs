@@ -184,7 +184,24 @@ test('missing, misplaced, duplicated and unterminated blocks and copies outside 
   ]);
   const outside = good.replace(
     'RUN test -f',
-    'COPY packages/shared packages/shared\nCOPY packages/db/package.json packages/db/package.json\nCOPY packages/db/prisma /app/prisma\nRUN test -f',
+    [
+      'COPY packages/shared packages/shared',
+      'COPY packages/db/package.json packages/db/package.json',
+      // Runtime inputs inside a project, root workspace files, stage copies and build variables pass.
+      'COPY packages/db/prisma /app/prisma',
+      'COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./',
+      'COPY --from=deps /workspace/packages/shared /app/shared',
+      'ADD ${CA_URL} ca.pem',
+      // Every source, JSON array form, ADD, continued lines, directories above a project and patterns are judged.
+      'COPY packages/tsconfig/package.json packages/lint/package.json ./',
+      'COPY ["./packages/domain/util/", "/workspace/util"]',
+      'add packages/domain packages/domain',
+      'COPY --chown=node:node apps/app/package.json \\',
+      '  packages/shared/package.json ./',
+      'COPY packages/*/package.json ./',
+      'COPY . .',
+      'RUN test -f',
+    ].join('\n'),
   );
   assert.deepEqual(
     renderDockerfile(outside, IMAGE, graph(), readPackage).problems.map((problem) =>
@@ -193,6 +210,14 @@ test('missing, misplaced, duplicated and unterminated blocks and copies outside 
     [
       'infra/deploy/app/Dockerfile copies the workspace project packages/shared outside a generated block',
       'infra/deploy/app/Dockerfile copies the workspace project packages/db/package.json outside a generated block',
+      'infra/deploy/app/Dockerfile copies the workspace project packages/tsconfig/package.json outside a generated block',
+      'infra/deploy/app/Dockerfile copies the workspace project packages/lint/package.json outside a generated block',
+      'infra/deploy/app/Dockerfile copies the workspace project packages/domain/util outside a generated block',
+      'infra/deploy/app/Dockerfile copies packages/domain, which takes in workspace projects, outside a generated block',
+      'infra/deploy/app/Dockerfile copies the workspace project apps/app/package.json outside a generated block',
+      'infra/deploy/app/Dockerfile copies the workspace project packages/shared/package.json outside a generated block',
+      'infra/deploy/app/Dockerfile copies packages/*/package.json, which takes in workspace projects, outside a generated block',
+      'infra/deploy/app/Dockerfile copies ., which takes in workspace projects, outside a generated block',
     ],
   );
   const misplaced = good.replace('FROM deps AS build', 'FROM deps AS other');

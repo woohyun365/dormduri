@@ -1,8 +1,8 @@
 # FE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-01
-**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01)
+**확인일**: 2026-12-02
+**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02)
 **근거**: [새 화면 계층](../../../apps/web/src/screens/README.md), [시각 값 token](../../../apps/web/src/styles/tokens/README.md), [Landing 화면](../../../apps/web/src/screens/landing/README.md), [Legal 화면](../../../apps/web/src/screens/legal/README.md), [백오피스 디자인 지침](../../../apps/backoffice-web/src/ui/README.md), [Domain/SWE/Web/FE pack](../../development/agent-workflows/domain/swe-web/fe.md)
 
 `Domain/SWE/Web/FE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -20,7 +20,8 @@
 - 고른 선택지: `packages/shared/src/**/*.ts`, renderer 중립 type domain library의 `packages/*/contract/src/**/*.ts`·
   `packages/*/util/src/**/*.ts`(지금 `packages/legal/contract`·`packages/legal/util`), `apps/web/src/screens/*/model/**`를 검사하고
   `**/__tests__/**`·`*.{test,spec}.{ts,tsx}`는 뺀다. 새 model 파일은 목록 수정 없이 glob으로 들어오고, 새 contract·util domain
-  library는 그 package의 ESLint config에 같은 블록을 둔다. 경로 소속은 `portable-now` = 세 범위, `web-only` = `src/screens`의 `model/`
+  library는 그 package의 ESLint config에 같은 블록을 둔다(이름의 type tag와 외부 runtime 의존은 project graph 검사가 막는다,
+  `infra.arch.code-unit`). 경로 소속은 `portable-now` = 세 범위, `web-only` = `src/screens`의 `model/`
   밖 파일과 그 밖 `apps/web/src/**`(BFF·navigation·storage·route 포함), `second-consumer-candidate` = 지금 없음,
   `not-worth-sharing` = 기존 화면 계층 model(`apps/web/src/main/model/**`)이다. 설정은 `apps/web/eslint.config.mjs`와
   renderer 중립 package마다의 `eslint.config.mjs`(`packages/shared`·`packages/legal/contract`·`packages/legal/util`) renderer 중립
@@ -87,7 +88,9 @@
   주소·적용일 표기, 공용 고지 문구)을 함께 써서 그 자리를 `ui/model/` 하나로 열었다. 공개 열람 계약 밖의 화면 규칙이라 `@repo/shared`가
   아니고, `@/` alias를 열면 Web 전체가 model로 들어오므로 상대 경로만 연다. domain library는 이름이 아니라 type으로 연다. contract·util
   type은 renderer 중립 검사를 받는 package이고(`fe.comp.renderer-neutral-guard-scope`) project graph의 tag 허용 표에서 `type:contract`·
-  `type:util`이 contract·util·config type만 의존하므로, 다음 domain library도 결정 개정 없이 들어오고 React 화면을 끌고 오지 않는다.
+  `type:util`이 contract·util·config type만 의존한다. 같은 검사가 `@repo/<domain>-contract`·`-util` 이름에 그 type tag를 요구하고
+  두 type의 외부 runtime 의존을 `zod`로 제한하므로(`infra.arch.code-unit`), 다음 domain library도 결정 개정 없이 들어오고 React
+  화면을 끌고 오지 않는다.
   model이 다른 type의 package나 다른 기능 model을 쓰려면 이 결정을 개정해야 한다. 비가역이 아니고 설정 revert로 되돌린다
 - 기각한 대안: 금지 family 목록(목록 밖 renderer 의존과 막지 않은 alias가 통과한다), 공용 규칙을 `@repo/shared`에 두기(API와 함께 쓰는
   계약이 아닌 화면 표기다), `@/screens/ui/model` alias 허용(alias 하나를 열면 다른 `@/` 경로와 구분하는 규칙이 더 든다)
@@ -99,7 +102,7 @@
 - 재검토 조건: `ui/model/` 밖의 다른 기능 model을 써야 할 때, 공용 규칙이 API와 함께 쓰는 계약이 될 때(`@repo/shared`나 그 domain의
   contract library로 옮김), model에 contract·util 밖 type의 package나 새 순수 package가 필요할 때
 - 출처: #659, Owner 확인 2026-10-20. `ui/model/` 상대 경로는 #1012, Owner 확인 2026-11-17. renderer 중립 type domain library는 #1084,
-  Owner 확인 2026-12-01
+  Owner 확인 2026-12-01. 그 이름·외부 의존 검사는 #1084, Owner 확인 2026-12-02
 - pack 결정: 없음
 
 #### fe.comp.route-entry-import-guard

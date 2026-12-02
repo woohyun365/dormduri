@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   e2eDirectionViolations,
+  neutralLibraryViolations,
   projectGraphBoundaryViolations,
   tagBoundaryViolations,
 } from './project-graph-boundary.mjs';
@@ -53,6 +54,18 @@ const WORKSPACE_EDGES = [
   ['infra-contract-tests', '@repo/eslint-config'],
 ];
 
+// The runtime dependency fields of the package.json files, by project root (the fixture root is the project name).
+const MANIFESTS = {
+  '@repo/legal-contract': { dependencies: { zod: '^4' } },
+  '@repo/legal-util': { dependencies: { '@repo/legal-contract': 'workspace:*' } },
+  '@repo/shared': { dependencies: { '@repo/legal-contract': 'workspace:*', zod: '^4' } },
+  web: { dependencies: { next: '^16', react: '^19', '@repo/shared': 'workspace:*' } },
+};
+const readManifests =
+  (manifests = MANIFESTS) =>
+  (root) =>
+    manifests[root] ?? {};
+
 function graph({ edges = WORKSPACE_EDGES, tags = TAGS, names = Object.keys(tags) } = {}) {
   return {
     nodes: Object.fromEntries(
@@ -69,8 +82,8 @@ function graph({ edges = WORKSPACE_EDGES, tags = TAGS, names = Object.keys(tags)
   };
 }
 
-test('the workspace graph passes both boundaries', () => {
-  assert.deepEqual(projectGraphBoundaryViolations(graph()), []);
+test('the workspace graph passes every boundary', () => {
+  assert.deepEqual(projectGraphBoundaryViolations(graph(), readManifests()), []);
 });
 
 test('the e2e workspace may depend on the apps', () => {
@@ -102,7 +115,7 @@ test('a graph without the e2e project fails instead of passing silently', () => 
     edges: WORKSPACE_EDGES.filter(([source, target]) => source !== 'e2e' && target !== 'e2e'),
   });
   assert.deepEqual(e2eDirectionViolations(withoutE2e), ['the project graph has no e2e project']);
-  assert.deepEqual(projectGraphBoundaryViolations(withoutE2e), [
+  assert.deepEqual(projectGraphBoundaryViolations(withoutE2e, readManifests()), [
     'the project graph has no e2e project',
   ]);
 });
@@ -173,7 +186,76 @@ test('apps do not depend on each other, implicit edges included', () => {
   );
 });
 
-test('dependencies on external packages are not judged', () => {
+test('a tag the constraints do not name and a second tag of an axis fail', () => {
+  // A new app type with no row would otherwise leave the app free to depend on another app of its scope.
+  const withAdmin = graph({
+    tags: { ...TAGS, 'admin-web': ['scope:backoffice', 'type:app-admin'] },
+    edges: [...WORKSPACE_EDGES, ['admin-web', 'backoffice-api']],
+  });
+  assert.deepEqual(tagBoundaryViolations(withAdmin), [
+    'admin-web has the tag type:app-admin, which the tag constraints do not name',
+  ]);
+  assert.deepEqual(
+    tagBoundaryViolations(graph({ tags: { ...TAGS, e2e: ['scope:e2e', 'type:e2ee'] } })),
+    ['e2e has the tag type:e2ee, which the tag constraints do not name'],
+  );
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({ tags: { ...TAGS, '@repo/legal-util': ['scope:legl', 'type:util'] } }),
+    ),
+    [
+      '@repo/legal-util has the tag scope:legl, which the tag constraints do not name',
+      'api [scope:user] may not depend on @repo/legal-util [scope:legl,type:util] (static)',
+      'backoffice-api [scope:backoffice] may not depend on @repo/legal-util [scope:legl,type:util] (static)',
+      'backoffice-web [scope:backoffice] may not depend on @repo/legal-util [scope:legl,type:util] (static)',
+      'web [scope:user] may not depend on @repo/legal-util [scope:legl,type:util] (static)',
+    ],
+  );
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        tags: { ...TAGS, '@repo/legal-util': ['scope:legal', 'type:util', 'type:contract'] },
+      }),
+    ),
+    ['@repo/legal-util has more than one type:* tag (type:util,type:contract)'],
+  );
+});
+
+test('a project named like a domain contract or util library carries that type', () => {
+  assert.deepEqual(neutralLibraryViolations(graph(), readManifests()), []);
+  const names = graph({
+    tags: {
+      ...TAGS,
+      '@repo/legal-util': ['scope:legal', 'type:contract'],
+      '@repo/chat-contract': ['scope:shared', 'type:data-access-api'],
+    },
+  });
+  assert.deepEqual(neutralLibraryViolations(names, readManifests()), [
+    '@repo/chat-contract is named like a contract library but has no type:contract tag',
+    '@repo/legal-util is named like a util library but has no type:util tag',
+  ]);
+});
+
+test('a renderer-neutral library depends on zod and workspace projects only', () => {
+  const withReact = readManifests({
+    ...MANIFESTS,
+    '@repo/legal-util': {
+      dependencies: { '@repo/legal-contract': 'workspace:*', react: '^19' },
+      peerDependencies: { 'react-dom': '^19' },
+      optionalDependencies: { next: '^16' },
+      devDependencies: { vitest: '^4' },
+    },
+  });
+  assert.deepEqual(neutralLibraryViolations(graph(), withReact), [
+    '@repo/legal-util [type:util] may not depend on the external package next (optionalDependencies; renderer-neutral libraries use zod and workspace projects only)',
+    '@repo/legal-util [type:util] may not depend on the external package react (dependencies; renderer-neutral libraries use zod and workspace projects only)',
+    '@repo/legal-util [type:util] may not depend on the external package react-dom (peerDependencies; renderer-neutral libraries use zod and workspace projects only)',
+  ]);
+  // Apps and other types are not renderer-neutral: their external dependencies are not judged here.
+  assert.ok(MANIFESTS.web.dependencies.react);
+});
+
+test('dependency edges to external packages are not judged by the tag constraints', () => {
   const withExternal = graph();
   withExternal.dependencies['@repo/legal-contract'].push({
     source: '@repo/legal-contract',

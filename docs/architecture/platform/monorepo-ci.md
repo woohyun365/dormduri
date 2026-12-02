@@ -104,8 +104,9 @@ CI summary         # 선택된 모든 lane과 pull request의 lifecycle-gate 결
 분류 source of truth는 경로 규칙 `scripts/ci/lanes/classify-changes.mjs`와 project lane `scripts/ci/lanes/affected-projects.mjs`·
 `nx.json`이며 path matrix는 `scripts/ci/lanes/fixtures/`와 Node built-in tests가 이 tree의 project graph로 고정한다. 어떤
 project도 최상위 `e2e`에 의존하지 않는다는 방향은 `scripts/ci/lanes/project-graph-boundary.mjs`가 Cross-app e2e job과
-Infrastructure static gate에서 graph로 검사한다. 같은 검사가 모든 project의 `package.json` `nx.tags`(scope·type)와 graph의 모든
-의존(static·implicit)에 tag 허용 표를 적용한다(표는 그 script의 상수, library type 표의 원본은
+Infrastructure static gate에서 graph로 검사한다. 같은 검사가 모든 project의 `package.json` `nx.tags`(scope·type 하나씩, 표에 있는
+값)와 graph의 모든 의존(static·implicit)에 tag 허용 표를 적용하고, `@repo/<domain>-contract`·`-util` 이름의 type tag와 contract·util
+type의 외부 runtime 의존(`zod`만)을 대조한다(표는 그 script의 상수, library type 표의 원본은
 [code 단위 결정 기록](../decisions/infra.md#infraarchcode-unit)). image Dockerfile의 workspace COPY·build 줄은
 `scripts/infra/check/docker-workspace-packages.mjs --check`가 같은 graph로 대조한다.
 

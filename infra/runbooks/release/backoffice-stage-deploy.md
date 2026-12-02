@@ -31,7 +31,7 @@ API는 migration을 실행하지 않는다. 운영 DB schema는 `api-cd`만 바�
   node에 보낸다. 첫 owner 등록 code document는 어느 CD role도 보내지 못한다(Owner 관리 권한만). 정책 원본은
   [`infra/aws/iam/backoffice-*`](../../aws/iam/)이고 `scripts/infra/aws/policy-templates.test.mjs`가 고정한다.
 - 배포 입력 경로(trigger의 `paths`)는 두 Dockerfile이 복사하는 경로(`apps/backoffice-*/**`, `packages/{database,shared,tsconfig,
-eslint-config}/**`, root manifest·lockfile, `.dockerignore`, `infra/deploy/api/rds-ca-bundle.sha256`), `infra/deploy/backoffice*/**`,
+eslint-config}/**`, `packages/legal/{contract,util}/**`, root manifest·lockfile, `.dockerignore`, `infra/deploy/api/rds-ca-bundle.sha256`), `infra/deploy/backoffice*/**`,
   deploy document가 담는 `infra/deploy/user/api/ssm/secret_bundle.py`, 이 workflow다. Concurrency group은 `backoffice-host-production`
   이라 user host 배포(`user-host-production`)와 서로 기다리지 않는다.
 
