@@ -46,11 +46,14 @@ function unused(value) {
 }
 export const keep = typeof unused;
 `;
-const CALLING_TEST = `import assert from 'node:assert/strict';
-import test from 'node:test';
-import { used } from './lib.mjs';
-test('used', () => assert.equal(used(1), 3));
-`;
+// Lines of a fixture file, not imports of this test (the agent workflow suite scans this file's import closure).
+const CALLING_TEST = [
+  "import assert from 'node:assert/strict';",
+  "import test from 'node:test';",
+  "import { used } from './lib.mjs';",
+  "test('used', () => assert.equal(used(1), 3));",
+  '',
+].join('\n');
 function coverageRun(t) {
   const r = repo(t);
   writeFileSync(join(r.root, 'lib.mjs'), CHANGED_MODULE);

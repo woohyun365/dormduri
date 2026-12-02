@@ -9715,3 +9715,41 @@ test('review-run writes the selector shadow record and the prompt is the same wi
   }
   assert.equal(prompts[1], prompts[0]);
 });
+
+// The budget check's limit comparison at its boundary: a prompt of exactly 12,000 characters fits and one more character
+// does not. The requirement source line grows by one character per character of a source file name.
+test('the budget check fits a prompt of exactly 12,000 characters and not one more (OSS-RL P7 RED 5 boundary)', (t) => {
+  const f = runFixture(t);
+  const dir = `${RUN_DIR}/boundary`;
+  mkdirSync(join(f.r.root, dir), { recursive: true });
+  const source = (index, length) => {
+    const path = `${dir}/${String(index).padStart(3, '0')}-${'s'.repeat(length)}.md`;
+    if (!existsSync(join(f.r.root, path))) writeFileSync(join(f.r.root, path), `# ${index}\n`);
+    return path;
+  };
+  let run = 0;
+  const budget = (sources) => {
+    run += 1;
+    const checked = p7Run(f, {
+      subject: { ...SMALL_PARENT_SUBJECT, requirementSources: sources },
+      args: ['--budget-check'],
+      out: `${RUN_DIR}/boundary-${run}`,
+    });
+    assert.ok(
+      checked.budget,
+      `P7 RED 5 boundary: ${checked.result.stdout}${checked.result.stderr}`.slice(0, 300),
+    );
+    return { exit: checked.result.status, chars: checked.budget.reviewers[0].chars };
+  };
+  // One source, then two: the second adds its shown path and the separator.
+  const one = budget([source(0, 100)]).chars;
+  const step = budget([source(0, 100), source(1, 100)]).chars - one;
+  const count = Math.floor((12000 - one) / step);
+  const filled = Array.from({ length: count }, (_, i) => source(i, 100));
+  const below = budget(filled).chars;
+  const last = source(count, 100 + (12000 - below - step));
+  const exact = budget([...filled, last]);
+  assert.deepEqual(exact, { exit: 0, chars: 12000 }, 'P7 RED 5 boundary: 12,000 characters fit');
+  const over = budget([...filled, source(count + 1, 100 + (12000 - below - step) + 1)]);
+  assert.deepEqual(over, { exit: 1, chars: 12001 }, 'P7 RED 5 boundary: 12,001 characters do not');
+});
