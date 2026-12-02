@@ -24,6 +24,7 @@ import {
   isIntendedFanOut,
   NX_PRODUCT_LANES,
   REPO_POLICY_PLAYWRIGHT_CONFIGS,
+  STATIC_PAGE_WEB_SOURCES,
   summarizeChangedPaths,
   WEB_TEST_API_SEED_FILES,
   withProjectLanes,
@@ -375,7 +376,8 @@ test('token, new screen and Storybook check paths select the storybook lane', ()
         shared: false,
         e2e: true,
         storybook: true,
-        infra: false,
+        // The generated token CSS is also a static page source (STATIC_PAGE_WEB_SOURCES).
+        infra: STATIC_PAGE_WEB_SOURCES.includes(path),
         repoPolicy: false,
         agentWorkflow: false,
       },
@@ -439,6 +441,26 @@ test('every tracked Playwright config selects the repo-policy lane that reads it
     assert.equal(lanes.agentWorkflow, true, path);
   }
   assert.equal(ciLanes(['apps/web/e2e/smoke.spec.ts']).repoPolicy, false);
+});
+
+// scripts/infra/user-host/static-pages.test.mjs checks the ingress static pages against the Web sources they copy, so a
+// change to one of those sources selects the infra lane that runs it. The list is what that test and its record read.
+test('every Web source the static pages copy selects the infra lane that checks the copies', () => {
+  const read = [
+    readFileSync(`${repoRoot}scripts/infra/user-host/static-pages.test.mjs`, 'utf8'),
+    readFileSync(`${repoRoot}scripts/infra/user-host/static-page-sources.json`, 'utf8'),
+  ].join('\n');
+  const sources = [...new Set(read.match(/apps\/web\/[\w./-]+\.[a-z]+/gu))].sort();
+  assert.ok(
+    sources.includes('apps/web/src/screens/ui/brand/art/logo-mark.png'),
+    'the sources are read',
+  );
+  assert.deepEqual([...STATIC_PAGE_WEB_SOURCES].sort(), sources);
+  for (const path of sources) {
+    assert.ok(tracked.has(path), `${path} is tracked`);
+    assert.equal(ciLanes([path]).infra, true, path);
+  }
+  assert.equal(ciLanes(['apps/web/src/screens/ui/brand/index.ts']).infra, false);
 });
 
 test('the storybook lane runs the static build and then the story visual check', () => {

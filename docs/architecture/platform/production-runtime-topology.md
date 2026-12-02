@@ -308,7 +308,7 @@ infra/
 │   ├── backoffice-api/      # app image: 백오피스 API(Dockerfile·entrypoint·secret mount 계약)
 │   └── backoffice/          # 백오피스 host 한 대의 실행 묶음(compose·admin ingress·Alloy 설정·SSM document)
 ├── aws/                     # 계정 resource: IAM·ECR 정책 template과 설정 checklist
-└── rehearsal/               # local rehearsal 덮어쓰기
+└── rehearsal/               # local rehearsal 덮어쓰기와 API rehearsal 후보(compose.api.yml·nginx/)
 scripts/infra/user-host/     # user host 묶음의 구조 계약·ingress smoke·SSM document 생성
 scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingress smoke·SSM document 생성·schema gate
 ```
@@ -332,8 +332,8 @@ scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingr
   바꾼다(profile `user-host-rehearsal`). 운영 구성을 rehearsal용으로 따로 복제하지 않는다.
 - API 단계는 별도 host나 ingress를 두지 않는다. 같은 host 묶음 안에 API 조각(`infra/deploy/user/api/compose.yml`)과 그
   document를 따로 두어 Web과 API를 따로 배포·되돌린다. 두 조각은 compose project 하나로 합치고 document마다 자기 service만
-  바꾼다. `ingress/`에는 private BFF 경로를 더한다. `infra/deploy/compose.api.yml`·`infra/deploy/nginx/`는 API 개발
-  rehearsal(stress, full-stack)이 쓰는 후보로 남는다.
+  바꾼다. `ingress/`에는 private BFF 경로를 더한다. API 개발 rehearsal(stress, full-stack)이 쓰는 API·nginx 후보
+  (`infra/rehearsal/compose.api.yml`·`infra/rehearsal/nginx/`)는 배포 입력이 아니어서 `infra/deploy/` 밖에 둔다.
 - 백오피스 host 묶음은 user host 묶음과 같은 배치 규칙을 따르고 CD workflow·경로 filter·image inventory 항목·environment·
   role·rollback 기록을 따로 둔다. 백오피스 API는 migration을 돌리지 않는다. schema가 바뀐 push는 `api-cd`가 migrate한 뒤에만
   `backoffice-cd`가 rollout한다.

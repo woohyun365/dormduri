@@ -114,10 +114,23 @@ export const WEB_TEST_API_SEED_FILES = Object.freeze([
   'apps/api/prisma/seed-data/reference/legal/version-seed-rows.json',
 ]);
 const WEB_PUBLIC_FILE = /^apps\/web\/public\/(?!\.gitkeep$).+/u;
+// Web sources that the Web stage ingress static pages copy (the Landing dark palette tokens, the BrandLogo lettering, the
+// bear mark and the 404 tab title). scripts/infra/user-host/static-pages.test.mjs checks the copies against them, so a
+// change to one also selects the infra lane. classify-changes.test.mjs derives the list from that test and its record
+// (scripts/infra/user-host/static-page-sources.json).
+export const STATIC_PAGE_WEB_SOURCES = Object.freeze([
+  'apps/web/src/screens/not-found/model/notFoundCopy.ts',
+  'apps/web/src/screens/ui/brand/BrandLogo.tsx',
+  'apps/web/src/screens/ui/brand/art/logo-mark.png',
+  'apps/web/src/styles/tokens/tokens.generated.css',
+]);
 
 export function isUserHostIngressInput(path) {
   return (
-    WEB_ROUTE_FILE.test(path) || WEB_APP_METADATA_FILE.test(path) || WEB_PUBLIC_FILE.test(path)
+    WEB_ROUTE_FILE.test(path) ||
+    WEB_APP_METADATA_FILE.test(path) ||
+    WEB_PUBLIC_FILE.test(path) ||
+    STATIC_PAGE_WEB_SOURCES.includes(path)
   );
 }
 
@@ -174,6 +187,7 @@ export const API_TEST_REPOSITORY_INPUTS = {
     'docs/runbooks/observability/api-stress-release-runbook.md',
     'infra/aws/secrets-manager-checklist.md',
     'infra/rehearsal/compose.api.runtime.yml',
+    'infra/rehearsal/compose.api.yml',
     'infra/runbooks/release/components/api-secrets-manager/evidence.md',
     'infra/runbooks/release/components/api-secrets-manager/readiness.md',
     'infra/runbooks/release/components/lightsail-runtime/evidence.md',
@@ -486,8 +500,8 @@ export function classifyChanges(paths) {
       if (
         path.startsWith('infra/db/') ||
         path.startsWith('infra/deploy/api/') ||
-        path.startsWith('infra/deploy/nginx/') ||
-        path === 'infra/deploy/compose.api.yml' ||
+        path.startsWith('infra/rehearsal/nginx/') ||
+        path === 'infra/rehearsal/compose.api.yml' ||
         path.startsWith('infra/deploy/scripts/')
       ) {
         result.api = true;

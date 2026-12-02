@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
@@ -28,9 +29,25 @@ test('production API profile에는 rehearsal과 stress overlay가 합성되지 �
   const args = buildComposeArgs(inventory, 'api-base', ['config'], { repoRoot });
   const command = args.join(' ');
 
-  assert.match(command, /infra\/deploy\/compose\.api\.yml/u);
-  assert.doesNotMatch(command, /infra\/rehearsal/u);
+  // The base itself lives in infra/rehearsal/ (it is not a deploy input), so the overlays are ruled out by the exact file
+  // list and by name.
+  assert.deepEqual(
+    args.filter((value, index) => args[index - 1] === '-f'),
+    ['infra/rehearsal/compose.api.yml'],
+  );
+  assert.doesNotMatch(command, /compose\.api\.runtime\.yml|compose\.postgres\.yml/u);
   assert.doesNotMatch(command, /compose\.stress\.yml/u);
+});
+
+test('every profile composes only tracked files', () => {
+  const tracked = new Set(
+    execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8' }).split('\0'),
+  );
+  const inventory = loadComposeInventory(repoRoot);
+  const missing = Object.entries(inventory.profiles).flatMap(([name, profile]) =>
+    profile.files.filter((file) => !tracked.has(file)).map((file) => `${name}: ${file}`),
+  );
+  assert.deepEqual(missing, []);
 });
 
 test('stress profile은 base, runtime resource, stress policy 순서로 합성된다', () => {
@@ -39,7 +56,7 @@ test('stress profile은 base, runtime resource, stress policy 순서로 합성�
   const files = args.filter((value, index) => args[index - 1] === '-f');
 
   assert.deepEqual(files, [
-    'infra/deploy/compose.api.yml',
+    'infra/rehearsal/compose.api.yml',
     'infra/rehearsal/compose.api.runtime.yml',
     'apps/api/test/stress/docker/compose.stress.yml',
   ]);
@@ -70,7 +87,7 @@ test('full-stack rehearsal profile은 production base와 resource budget, dispos
   const files = args.filter((value, index) => args[index - 1] === '-f');
 
   assert.deepEqual(files, [
-    'infra/deploy/compose.api.yml',
+    'infra/rehearsal/compose.api.yml',
     'infra/rehearsal/compose.api.runtime.yml',
     'infra/rehearsal/compose.postgres.yml',
   ]);
@@ -92,7 +109,7 @@ test('full-stack Web profile은 Web을 제품 resource budget과 함께 합성�
 });
 
 test('production render source에는 stress 전용 key가 없고 resource budget은 rehearsal owner가 가진다', () => {
-  const base = readFileSync(resolve(repoRoot, 'infra/deploy/compose.api.yml'), 'utf8');
+  const base = readFileSync(resolve(repoRoot, 'infra/rehearsal/compose.api.yml'), 'utf8');
   const runtime = readFileSync(
     resolve(repoRoot, 'infra/rehearsal/compose.api.runtime.yml'),
     'utf8',
@@ -141,7 +158,7 @@ test('runner overlay는 profile file 뒤에 붙고 profile 이름과 project는 
   assert.deepEqual(args.slice(0, 3), ['compose', '-p', 'runner-project']);
   assert.deepEqual(
     args.filter((value, index) => args[index - 1] === '-f'),
-    ['infra/deploy/compose.api.yml', 'apps/api/test/stress/docker/compose.local-labels.yml'],
+    ['infra/rehearsal/compose.api.yml', 'apps/api/test/stress/docker/compose.local-labels.yml'],
   );
   assert.deepEqual(args.slice(-2), ['build', 'api']);
 });
@@ -151,7 +168,7 @@ test('로컬 자원 label은 rehearsal·runner overlay에만 있고 운영 후�
   const labelKeys = /dormduri\.local\.created-by:[\s\S]*dormduri\.local\.run-id:/u;
 
   for (const path of [
-    'infra/deploy/compose.api.yml',
+    'infra/rehearsal/compose.api.yml',
     'infra/observability/compose.base.yml',
     'infra/observability/compose.production.yml',
     'infra/deploy/user/compose.yml',

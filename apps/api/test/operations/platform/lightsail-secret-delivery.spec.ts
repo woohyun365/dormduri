@@ -165,7 +165,7 @@ describe('Lightsail secret delivery contract', () => {
   });
 
   it('mounts the Lightsail secret pointer read-only without baking values into the image', () => {
-    const compose = readFileSync(join(deployRoot, 'compose.api.yml'), 'utf8');
+    const compose = readFileSync(join(repoRoot, 'infra/rehearsal/compose.api.yml'), 'utf8');
     const dockerfile = readFileSync(join(deployRoot, 'api/Dockerfile'), 'utf8');
     const contract = readContract();
 

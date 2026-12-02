@@ -1,0 +1,27 @@
+{
+  "$comment": [
+    "User host 정적 안내 화면(infra/deploy/user/ingress/html/) 넷이 복사한 Web 원본과 그 대응이다. static-pages.test.mjs가 사본을 원본과 대조하고,",
+    "원본이 바뀌면 사본을 다시 만들 때까지 실패한다. 사본 만드는 법은 infra/deploy/README.md '정적 안내 화면'이다.",
+    "palette.colors는 화면 <style>의 색 값마다 Landing 어두운 palette([data-palette='dark'], 덮지 않은 token은 @theme 기본값)의 token이다.",
+    "mark는 원본 PNG와 화면에 넣은 축소 사본(sips -Z 96)의 sha256이다. 축소를 원본에서 재현하지 않으므로 두 digest를 기록한다.",
+    "이 파일은 ingress image 입력과 CD trigger 경로 밖에 둔다."
+  ],
+  "palette": {
+    "source": "apps/web/src/styles/tokens/tokens.generated.css",
+    "colors": {
+      "#0b0d18": "--color-layer-basement",
+      "#a4b0ff": "--color-fg-brand",
+      "#b0b5c9": "--color-fg-muted",
+      "#eceefa": "--color-fg-neutral",
+      "rgb(67 83 255 / 22%)": { "token": "--color-brand-solid", "alpha": "22%" }
+    }
+  },
+  "lettering": {
+    "source": "apps/web/src/screens/ui/brand/BrandLogo.tsx"
+  },
+  "mark": {
+    "source": "apps/web/src/screens/ui/brand/art/logo-mark.png",
+    "sourceSha256": "9630fe959269705b72db7c548cdf6cbd4f70638b78dbb86aba285e7417816434",
+    "copySha256": "262eadc9c0642e80c1f891b2257510feaf17450de29ca03e32cd00bd89f6d054"
+  }
+}

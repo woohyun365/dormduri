@@ -64,7 +64,7 @@ for (const profileName of Object.keys(inventory.profiles)) {
   }
 }
 
-const productionBase = readFileSync(resolve(repoRoot, 'infra/deploy/compose.api.yml'), 'utf8');
+const productionBase = readFileSync(resolve(repoRoot, 'infra/rehearsal/compose.api.yml'), 'utf8');
 if (/\bSTRESS_[A-Z0-9_]+\b|AUTH_THROTTLE_LIMIT/u.test(productionBase)) {
   failures.push('api-base: production candidate contains stress policy');
 }
