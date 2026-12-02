@@ -32,14 +32,30 @@ runner 출력 경로이고, Parent subject의 read path도 subject `paths`와 ru
 산출물이므로 helper가 정산된 응답을 subject task 디렉터리의 `subject-response.txt`에 한 번 쓰고 read path 맨 앞에 두며, prompt는
 그 주장과 자기평가가 근거가 아니라고 적습니다. Parent가 응답을 옮겨 적는 parent-adjudication으로 우회하지 않습니다. 결과의
 `commandsActuallyRun`은 runner 기록에서만 채웁니다. Helper는 그 배열을 `.artifacts/tools/claude-review-packets/<reviewId>.runner.json`
-(runner 파일)에 쓰고, prompt에는 `KNU_REVIEW_RUNNER_FILE:<경로> <sha256 digest>` 한 줄(결과 template 파일 줄 뒤)과 기록마다 `command`·
-`exit`·`observedResult` 한 줄만 둡니다(`environment`·`outputPaths`는 runner 파일에만 있음). 결과 template은
+(runner 파일)에 쓰고, prompt에는 `KNU_REVIEW_RUNNER_FILE:<경로> <sha256 digest>` 한 줄(결과 template 파일 줄 뒤)을 둡니다.
+Record는 prompt에 줄로 싣지 않고 증거 요약 파일 `.artifacts/tools/claude-review-packets/<reviewId>.evidence.json`(schema
+`review-evidence-summary/v1`, [`evidence-summary.mjs`](../../../../scripts/agents/common/evidence-summary.mjs))에 씁니다. Record마다
+이름·`command`·exit, 출력 log의 결과 조각(test·통과·실패 수, 실패 test 이름과 첫 실패 줄. `node --test`·Vitest 밖 형식은
+`unknown`이라 원출력을 읽음), 이어 쓴 표시, 출력 경로와 digest가 들고, runner evidence 최상위 `gaps[]`(뺀 검사·이유·받는 곳
+`ci`·`post-run`·`none`. 이유가 빈 행은 `runner-gap-reason-missing`으로 거부)를 옮긴 증거 공백표와 `--basis`(commit일 때) 대비
+추가·수정된 code 줄의 coverage(record `coverageDir`의 Node V8 출력을 줄로 바꿈. 출력이나 그 언어 provider가 없으면 그 행이고 실패가
+아님)가 듭니다. Prompt runner 부분은 요약을 먼저 읽고 record 원출력은 exit 0이 아니거나 실패한 record의 상세, 요약과 다르다는
+의심, finding 재현, 안 덮인 바뀐 줄에 기대는 판정일 때만 열라는 지시 한 줄, `KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<경로> <sha256 digest>`
+한 줄, record 수·exit 0 아닌 수 한 줄이고, RED record가 있으면 RED 안내 줄, 이어 쓴 record는 그 record 줄(끝
+`(carried from <reviewId>)`)이 붙습니다. 요약 파일은 reviewer read path에 들고 prompt 기록(`evidenceSummary`)이 digest를 결속하므로
+등록 뒤 바뀌면 `review-evidence-summary-changed`로 정산을 거부합니다. 요약 파일 줄이 없는 이전 형식 prompt는 대조하지 않습니다. 결과 template은
 `.artifacts/tools/claude-review-packets/<reviewId>.template.json`(template 파일)에 쓰고, prompt에는
 `KNU_REVIEW_RESULT_TEMPLATE_FILE:<경로> <sha256 digest>` 한 줄과 먼저 읽으라는 지시만 둡니다. Template 파일은 packet 파일처럼 reviewer `allowedReadPaths`에 들고 prompt 기록
 (`template`)이 digest를 결속하므로, 등록 뒤 바뀌면 정산이 `review-template-changed`로 거부합니다. Template의 `commandsActuallyRun`
 자리는 runner 파일의 배열을 그대로 옮기라는 문장이고, 정산 때 reviewer 결과가 runner 파일의 기록과 같아야 합니다. Prompt가
 12,000자를 넘으면 두 subject 경로 모두 `reviewer-prompt-exceeds-12000-chars (<글자 수>; instructions <n>, runner records <n>,
-acceptance and criteria <n>, context <n>, round <n>, files <n>)`처럼 부분별 글자 수(줄바꿈 포함, 합이 글자 수)를 내고 파일을 쓰지 않습니다. Runner 파일은
+acceptance and criteria <n>, context <n>, round <n>, files <n>)`처럼 부분별 글자 수(줄바꿈 포함, 합이 글자 수)를 내고 파일을 쓰지 않습니다.
+`review-run --budget-check`는 같은 입력 검사와 같은 `reviewerPrompt` 조립을 runner 실행 전에 합니다. Runner evidence 자리에는 합성
+evidence(RED record 하나, ignored 출력 경로, 가장 긴 digest와 수. 이어 쓸 record가 있는 회차는 `--runner-evidence`로 준 그 evidence에
+그 record를 더함)를 넣어 runner evidence에 달린 줄이 등록 때처럼 생기고, 결정적 검사·packet·등록 없이 부분별 글자 수와 남은 글자
+수를 `<out-dir>/budget-check.json`과 stdout 한 줄로 냅니다. 12,000자를 넘으면 exit 1입니다. 이어 쓴 record가 없는 회차와 그
+evidence를 준 회차는 등록 때 prompt가 이 값을 넘지 않고, 이어 쓴 record가 있는데 evidence를 주지 않으면 그 보장 밖이라고 출력에
+적습니다. Runner 파일은
 reviewer read path에 들어가고 prompt 기록이 digest를 결속하므로, 등록 뒤 파일이 바뀌면 `review-runner-file-changed`로 정산을
 거부합니다. Runner 파일 줄이 없는 이전 형식 prompt는 template의 기록과 대조합니다. Reviewer spec은 유일한 reviewer 조합(`knu_reviewer`·`complex-critical`)과
 review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인한 뒤 `prepare`에 넘깁니다. 역할은
@@ -48,7 +64,15 @@ review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인�
 알 수 없으므로 `--session`이 필요합니다. Helper는 complete를 호출하지 않으며 정산은 아래 규칙을 따릅니다.
 
 `pnpm claude:native review-run`은 한 회차의 dispatch를 한 명령으로 묶습니다. `review`의 인자와 `--out <dir>`(저장소 안 ignored
-디렉터리. Packet 디렉터리·native task 기록·subject `paths` 안이면 `out-directory-required`로 거부)을 받아 결정적 검사, `review`, 역할 선택, 구성원마다 `prepare`를 이어 실행합니다. 검사는 runner evidence의
+디렉터리. Packet 디렉터리·native task 기록·subject `paths` 안이면 `out-directory-required`로 거부)을 받아 결정적 검사, `review`, 역할 선택, 구성원마다 `prepare`를 이어 실행합니다.
+등록이 끝나면 선택기 그림자 기록 `.artifacts/tools/evidence-selector/shadow/<reviewId>.json`을 씁니다
+([`evidence-selector.mjs`](../../../../scripts/agents/common/evidence-selector.mjs)). `--basis` commit의 test 읽기 index로 고른 test(R1
+바뀐 test, R2 index 읽기가 바뀐 경로를 가짐, R3 더하거나 지운 경로의 조상 디렉터리를 나열함, R4 trace가 닫히지 않은 test와 같은 상위
+두 단계 디렉터리 변경), index가 읽지 않는 바뀐 경로, 4개씩 돌린 추정 시간과 local 상한 8분 대조, 이번 회차 record log의 실패 test
+가운데 선택 밖인 것(놓침)이 듭니다. Index가 없거나 그 commit의 것이 아니면 선택은 전체이고 confidence가 낮으며 합격 셈 대상이
+아닙니다. 그림자 기록은 reviewer prompt·read path·packet에 들지 않고 등록 판정을 바꾸지 않으며, 쓰지 못하면 결과에
+`shadowError`만 남습니다. Index는 `evidence-selector.mjs index --base <commit>`이 그 commit의 독립 clone에서 test 파일마다
+`runner-read-trace.mjs`로 감싸 4개씩 돌려 만듭니다. 검사는 runner evidence의
 `runner-log-check.mjs`이고(이어 쓴 record가 있으면 그 회차 packet·runner 파일·입력 manifest·범위 기록으로 쓴
 `<out-dir>/checks/carry-basis.json`을 `--carry-basis`로 넘겨 `carry-basis-missing`·`carried-record-mismatch`·`carried-header-mismatch`·
 `carry-round-diff-not-docs`·`carry-doc-referenced`를 봄), 계획 subject(`--plan-grade <P2|P3> --plan-drafts <dir> --plan-view <dir> --plan-baseline <dir>`를 함께 줌)면
