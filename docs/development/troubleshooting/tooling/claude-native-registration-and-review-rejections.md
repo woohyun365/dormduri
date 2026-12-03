@@ -634,7 +634,7 @@ reproduction log`, `only the members of one first-round group`, `a first-round c
 `review-run records a request review refuses`, `review-run judges plan references against the baseline`,
 `a later round of a Parent subject gets its scope from review-run`, `review alone refuses a later round of a Parent subject`가,
 adapter identity 범위는 `claude-native-session.test.mjs`의 `the identity closure is the static imports of the registry and the task helper and the dispatcher`,
-`a change to the dispatcher the hooks run (13 R7) is identity drift at the call and at settlement`,
+`a change to the dispatcher the hooks run is identity drift at the call and at settlement`,
 `a script outside the identity closure changes without refusing the call or the settlement`가, runner log 검사는
 `scripts/ci/agents/common/runner-log-check.test.mjs`의 `an earlier whole-line exit that failed behind a final exit=0`,
 `a search exit written with its command name is not a step exit`가 고정합니다. Effort·QA 규칙은

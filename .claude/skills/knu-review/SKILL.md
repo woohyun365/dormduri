@@ -214,7 +214,9 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   `previous-result-round-mismatch`입니다. 4회차부터 `--stop-analysis <absolute-table-path>`를 줄 수 있습니다. Helper는 직전 처분
   기록에서 앞 회차를 따라가 직전 세 회차가 모두 non-PASS면 세 칸을 채운 표 파일이 있어야 등록하고(`stop-analysis-required`),
   따라가지 못하면 표 파일을 판정 입력으로 받습니다([quality stop gate](../../../docs/development/agent-workflows/adapters/claude-same-host-review.md#same-host-independent-review)).
-- CLI 출력: helper 명령의 stdout은 helper가 쓴 JSON뿐이고 사유·오류는 stderr로 나옵니다.
+- CLI 출력: `prepare`·`review`·`settle`은 결과 JSON 하나를 stdout에 쓰고, 거부도 그 JSON(`valid: false`·`errors`·
+  `observationErrors`)과 exit 1로 냅니다. 결과를 만들지 못한 오류(읽을 수 없는 task·입력)만 stdout 없이 stderr 한 줄과
+  exit 1입니다. `review-run`의 stdout은 위 review-run 결과 절의 요약 한 줄입니다.
 - 2회차 범위: Parent subject의 2회차부터는 `review-run`이 직전 회차 뒤 바뀐 파일로 범위를 정해 `deltaScope`에 남깁니다. 바뀐
   파일이 모두 직전 subject `paths` 안이면 `delta`(바뀐 파일과 직전 blocking finding 위치)이고, 새 파일(`new-file`), 직전
   `paths` 밖 변경(`outside-previous-paths`), `--risk-trigger <qa.md trigger 항목>` 선언(`risk-trigger`), 직전 회차의 범위 기록

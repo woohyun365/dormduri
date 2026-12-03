@@ -4986,7 +4986,8 @@ for (const [kind, change] of [
     (copy) => appendFileSync(join(copy, 'scripts/artifacts/paths.mjs'), '\n// edited\n'),
   ],
   [
-    'the dispatcher the hooks run (13 R7)',
+    // 13 R7: the dispatcher the hooks run is in the identity closure.
+    'the dispatcher the hooks run',
     (copy) => appendFileSync(join(copy, 'scripts/htyc.mjs'), '\n// edited\n'),
   ],
   [
