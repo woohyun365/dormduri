@@ -6404,6 +6404,14 @@ test('a researcher or explorer denial with its task names the task readScope, th
     `KNU read: a Glob without a path searches the whole repository; give a path inside the task readScope (task readScope: ${scope.slice(0, 8).join(', ')} and 2 more)`,
     'RED 6 (나): a read scope of ten paths shows eight and counts two',
   );
+  const eight = readRoleRun(t, 'knu_explorer_xhigh', [{ name: 'Glob', input: { pattern: '*' } }], {
+    readScope: scope.slice(0, 8),
+  });
+  assert.equal(
+    hookReason(eight.hook),
+    `KNU read: a Glob without a path searches the whole repository; give a path inside the task readScope (task readScope: ${scope.slice(0, 8).join(', ')})`,
+    'RED 6 (나): a read scope of exactly eight paths shows all of them and no count',
+  );
   // (다) Without its task the read scope is unknown and the denial is as before.
   const unbound = readRoleRun(t, 'knu_explorer', [{ name: 'Grep', input: { pattern: 'x' } }], {
     hookAgent: 'unbound-agent',

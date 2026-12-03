@@ -1768,6 +1768,34 @@ test('a classification value outside the allowed values names the field, the val
   );
 });
 
+// The issue sentences of the prepare spec check: a given value is cut to its first sixty characters, and childValue
+// takes a text of one to three hundred characters, the bounds its sentence names (model-policy `text`).
+test('a classification value is shown to sixty characters and childValue takes one to three hundred (KNU-FRICTION RED 2 boundaries)', (t) => {
+  const { nativeRequest } = fixture(t).input;
+  const issuesWith = (patch) =>
+    sessionModule.nativeRequestIssues({
+      ...nativeRequest,
+      task: { ...nativeRequest.task, ...patch },
+    });
+  assert.deepEqual(issuesWith({ kind: 'w'.repeat(100) }), [
+    `invalid-value:nativeRequest.task.kind "${'w'.repeat(59)} (allowed extract|read|review)`,
+  ]);
+  const childIssue =
+    'invalid-value:nativeRequest.task.childValue (a text of 1 to 300 characters naming what the child adds)';
+  for (const [childValue, issues] of [
+    ['', [childIssue]],
+    ['x', []],
+    ['x'.repeat(300), []],
+    ['x'.repeat(301), [childIssue]],
+    [42, [childIssue]],
+  ])
+    assert.deepEqual(
+      issuesWith({ childValue }),
+      issues,
+      `childValue of ${String(childValue).length}`,
+    );
+});
+
 test('prepare names the classification value before registration (KNU-FRICTION RED 2 (가))', (t) => {
   const f = fixture(t);
   writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
@@ -1970,6 +1998,21 @@ test('prepare and settle --judgment read a file through a symlinked directory an
     judgment.stderr,
     /artifact symlink/u,
     `S175 ②: settle --judgment: ${judgment.stderr}`,
+  );
+  // The judgment file is read before the task is looked up: a file that is not JSON fails as JSON.
+  writeFileSync(join(real, 'judgment.txt'), 'not json\n');
+  const unread = cli(
+    'settle',
+    '--task',
+    randomUUID(),
+    '--judgment',
+    join(outside, 'link', 'judgment.txt'),
+  );
+  assert.notEqual(unread.status, 0);
+  assert.match(
+    unread.stderr,
+    /is not valid JSON/u,
+    `S175 ②: settle --judgment reads the file: ${unread.stderr}`,
   );
 });
 
