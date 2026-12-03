@@ -611,6 +611,8 @@ Parent 판단이나 handoff로 돌아가며, 같은 역할로 한 단계씩 올�
   일반 업무 지표가 6.1 Sol보다 높습니다. 6.1 Sol 채택(DA-018)과 같은 단가 근거라 읽기 위임 비용은 늘지 않습니다. Code review 전용
   공식 지표는 없어 reviewer 충분성은 공식 근거로 닫히지 않습니다. `.codex/config.toml`의 `default_subagent_model`·
   `default_subagent_reasoning_effort`는 hook이 model 없는 spawn을 `model-missing`으로 거부하므로 정상 dispatch에 쓰이지 않았습니다.
+  Hook이 없는 세션은 호출 시점 deny 없이 child가 실행되지만 완료를 거부하므로([hook 전체 부재](./adapters/codex-native-registry.md#subagent-hook-guardrail과-완료-관측))
+  기본값 유무와 관계없이 그 child를 받지 않습니다.
 - **결정**: (1) `standard-read`·`elevated-read` model을 `gpt-6.2-sol`로 바꾸고 Owner 예외로 routine에 둡니다. 품질 근거는 없습니다.
   대신 지키는 것은 PR live의 `standard-read` lane 1개 own-turn model·effort 관측, `elevated-read`의 정적 회귀, 작업마다의 oracle·
   독립 검사와 hook이 관측한 model·effort의 완료 대조(DA-018과 같음)입니다. 허용 model과 (역할, model) 쌍은 profile에서 파생되어
@@ -624,7 +626,7 @@ Parent 판단이나 handoff로 돌아가며, 같은 역할로 한 단계씩 올�
 - **Trigger / non-trigger**: Codex routine 읽기 lane·독립 리뷰 `review` profile의 model과 project child 기본값 / 역할 effort, 역할 파일, `extract`,
   `astra-fallback`, Parent model, top-level review bridge, [Claude adapter](./adapters/claude-code.md).
 - **기각**: 두 profile을 품질 근거 뒤에 routine으로 두는 안(그동안 읽기 위임이 단가 5배 Astra 배정), child 기본값을 6.2 Sol로 바꾸는
-  안(hook이 거부하는 spawn에만 닿는 값), reviewer를 검증 없이 바로 바꾸는 안(reviewer 자신이 독립 검사라 보완 장치가 약함),
+  안(hook이 거부하거나 hook 없이 완료가 거부되는 spawn에만 닿는 값), reviewer를 검증 없이 바로 바꾸는 안(reviewer 자신이 독립 검사라 보완 장치가 약함),
   `knu_reviewer` 역할 파일 model 고정, Astra 기준선의 GPT-6.2 Astra 전환.
 - **구현 영향**: `model-profiles.mjs`(두 profile model, policy revision, 주석), hook 정책 사본 `.codex/hooks/knu-hook-policy.json`
   (파생값), `.codex/config.toml` 두 줄 삭제, Codex model 문서와 DA-009·DA-018·DA-019 상태 줄, Codex test(현재 허용 model 단언,
