@@ -79,14 +79,6 @@
       "types": "./dist/lifestyle/index.d.ts",
       "default": "./dist/lifestyle/index.js"
     },
-    "./legal": {
-      "types": "./dist/legal/index.d.ts",
-      "default": "./dist/legal/index.js"
-    },
-    "./legal/contract": {
-      "types": "./dist/legal/contract.d.ts",
-      "default": "./dist/legal/contract.js"
-    },
     "./home": {
       "types": "./dist/home/index.d.ts",
       "default": "./dist/home/index.js"
@@ -232,6 +224,7 @@
     "typecheck:test": "tsc -p test/tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@repo/legal-contract": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -240,6 +233,10 @@
     "vitest": "catalog:"
   },
   "nx": {
+    "tags": [
+      "scope:shared",
+      "type:contract"
+    ],
     "implicitDependencies": [
       "@repo/tsconfig"
     ]

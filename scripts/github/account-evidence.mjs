@@ -189,7 +189,7 @@ export function classifyBillingApiFailure(input = {}) {
   if (input.code === 'MISSING_ENV') {
     return {
       code: 'credential-missing',
-      ownerAction: 'Resume OMX from the same shell that exports KNU_GITHUB_PLAN_READ_TOKEN.',
+      ownerAction: 'Rerun from the same shell that exports KNU_GITHUB_PLAN_READ_TOKEN.',
       retryable: false,
     };
   }

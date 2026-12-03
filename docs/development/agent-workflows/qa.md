@@ -109,7 +109,9 @@ acceptance coverage gap 0**이 merge 조건입니다. 보고된 blocking finding
   finding 목록, 직전 회차 snapshot 뒤의 수정 diff, 수정이 닿은 절·함수이고, reviewer는 그 finding의 해소 여부와 그 범위의 새
   blocking을 보고합니다. `low`는 보고하지 않습니다. 수정이 직전 subject paths 밖 파일을 고치거나 새 파일을 만들었거나, 변경이
   [Independent review disposition](#independent-review-disposition)의 trigger를 충족하면 전 범위를 다시 읽습니다. Trigger
-  충족은 Parent가 정해 회차 기록에 적고, diff 크기로는 정하지 않습니다. 결정적 검사는 매 회차 다시 실행합니다. 회차 diff가
+  충족은 Parent가 정해 회차 기록에 적고, diff 크기로는 정하지 않습니다. 결정적 검사는 매 회차 다시 실행합니다. 같은 기계에서
+  무거운 결정적 검사(전체 suite 등)는 한 번에 한 판 돌립니다. 우선순위를 낮춘 실행(macOS `taskpolicy -b`)은 세션 Owner가 고를
+  때만 쓰고, 그때 시간 상한은 2400초입니다. 회차 diff가
   문서(`.md`)뿐이면(새·지운 `.md` 없음, 그 문서를 글자로 가진 `scripts/` 파일 없음) 앞 회차에 오래 걸린 code 검사 record는 앞 결과로 리뷰를 먼저 보내고, 리뷰 중 다시 돌려 정산 전에 결과 단위로
   대조합니다(Claude `review-run`만, [`/knu-review`](../../../.claude/skills/knu-review/SKILL.md)). 문서 검사·같은 유형 검색·evidence
   재현은 매 회차 다시 돕니다. 직전 회차 결과는 리뷰 입력으로 함께 줍니다.

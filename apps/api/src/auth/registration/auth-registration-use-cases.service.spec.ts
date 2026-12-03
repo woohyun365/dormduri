@@ -1,4 +1,4 @@
-import { LegalDocumentKind } from '@repo/shared/legal';
+import { LegalDocumentKind } from '@repo/legal-contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthRegistrationUseCases } from './auth-registration-use-cases.service.js';
 import { publishedLegalVersionRows } from '../../legal/test-support/published-legal-version-rows.js';

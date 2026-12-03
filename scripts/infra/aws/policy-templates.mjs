@@ -34,6 +34,7 @@ export const BACKOFFICE_REPOSITORIES = Object.freeze([
   'dormduri/backoffice-api',
   'dormduri/backoffice-web',
   'dormduri/backoffice-ingress',
+  'dormduri/backoffice-observability-config',
 ]);
 export const BACKOFFICE_DEPLOY_DOCUMENT = 'dormduri-backoffice-deploy';
 export const BACKOFFICE_HOST_SECRETS = Object.freeze(['/dormduri/production/backoffice']);

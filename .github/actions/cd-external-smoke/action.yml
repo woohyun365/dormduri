@@ -1,0 +1,26 @@
+name: CD external smoke
+description: >-
+  Smoke the public host from outside (scripts/infra/user-host/external-smoke.mjs) and output its last line as the stage
+  record smoke summary. The caller sets continue-on-error so a failure reaches its recover step.
+
+inputs:
+  mode:
+    description: serving or maintenance (the paths and responses external-smoke.mjs expects).
+    required: true
+
+outputs:
+  summary:
+    description: The last line of the smoke output.
+    value: ${{ steps.smoke.outputs.summary }}
+
+runs:
+  using: composite
+  steps:
+    - name: Smoke the public host from outside
+      id: smoke
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+      run: |
+        node scripts/infra/user-host/external-smoke.mjs --mode="$MODE" | tee "$RUNNER_TEMP/smoke.txt"
+        echo "summary=$(tail -n 1 "$RUNNER_TEMP/smoke.txt")" >> "$GITHUB_OUTPUT"

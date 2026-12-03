@@ -40,14 +40,17 @@ jobs:
           persist-credentials: false
 
       # Nx reads the project graph from the root install: the graph of a root-only install equals a full install's. The
-      # classifier adds the lanes of the projects `nx show projects --affected` marks to its path-rule lanes. The cap
-      # bounds pnpm bootstrap, Node.js setup, the store restore and the install like the repository policy gate's
+      # classifier adds the lanes of the projects `nx show projects --affected` marks to its path-rule lanes. The root
+      # installs into an empty store: on this single-CPU runner, restoring and unpacking the workspace store takes longer
+      # than downloading the root's packages (docs/architecture/platform/monorepo-ci.md). The cap bounds pnpm bootstrap,
+      # Node.js setup and the install like the repository policy gate's
       # (docs/development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md).
       - name: Setup workspace
         timeout-minutes: 10
         uses: ./.github/actions/setup-workspace
         with:
           install-filter: .
+          restore-store: 'false'
 
       - name: Classify changes
         id: changes
@@ -179,14 +182,19 @@ jobs:
       - name: Check project graph boundary
         run: node scripts/ci/lanes/project-graph-boundary.mjs
 
+      # The image Dockerfiles copy and build the workspace projects the Nx project graph gives each image.
+      - name: Check Dockerfile workspace lines
+        run: node scripts/infra/check/docker-workspace-packages.mjs --check
+
       - name: Backoffice API production build
         run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=api-build -- pnpm backoffice-api:build:prepared
 
       - name: Backoffice Web production build
         run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=web-build -- pnpm backoffice-web:build:prepared
 
+      # The Playwright projects run headless without a `channel`, so only the Chromium headless shell is installed.
       - name: Install Playwright Chromium
-        run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=browser-install -- pnpm --dir e2e exec playwright install --with-deps chromium
+        run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=browser-install -- pnpm --dir e2e exec playwright install --with-deps --only-shell chromium
 
       - name: Cross-app e2e browser run
         run: node scripts/ci/lanes/run-timed-command.mjs --scope=CrossAppE2e --stage=e2e -- pnpm e2e:test

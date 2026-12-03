@@ -1,0 +1,48 @@
+name: CD OCI build
+description: >-
+  Build each image as an OCI layout with an SBOM attestation, then scan the layout filesystems before anything is
+  pushed. The build tools are the job env pins BUILDKIT_IMAGE and SBOM_SCANNER_IMAGE. Run it before cd-assume-role so no
+  credential exists while the images build.
+
+inputs:
+  builder:
+    description: The buildx builder name.
+    required: true
+  images:
+    description: >-
+      One image per line: `<name> <build context> [docker buildx build flags]`. The layout goes to
+      `$RUNNER_TEMP/<name>.oci`. Flags split on spaces (no quoting); a build argument without a value reads the caller
+      step env.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # SBOM은 image index의 attestation manifest로만 남긴다(ECR 비공개, workflow artifact 없음). provenance는 승인 뒤 deploy
+    # job이 GitHub artifact attestation으로 만든다.
+    - name: Build the images as OCI layouts with an SBOM
+      shell: bash
+      env:
+        BUILDER: ${{ inputs.builder }}
+        IMAGES: ${{ inputs.images }}
+      run: |
+        docker buildx create --name "$BUILDER" --driver docker-container --driver-opt "image=$BUILDKIT_IMAGE" --use
+        while read -r name context flags; do
+          [ -n "$name" ] || continue
+          read -ra extra <<<"$flags"
+          docker buildx build --builder "$BUILDER" --platform linux/amd64 \
+            --attest "type=sbom,generator=$SBOM_SCANNER_IMAGE" --provenance=false \
+            "${extra[@]}" \
+            --output "type=oci,dest=$RUNNER_TEMP/$name.oci,tar=false" "$context"
+        done <<<"$IMAGES"
+
+    - name: Scan the image filesystems before push
+      shell: bash
+      env:
+        IMAGES: ${{ inputs.images }}
+      run: |
+        layouts=()
+        while read -r name _; do
+          [ -n "$name" ] && layouts+=("$RUNNER_TEMP/$name.oci")
+        done <<<"$IMAGES"
+        node scripts/infra/user-host/image-secret-scan.mjs "${layouts[@]}"

@@ -4,7 +4,8 @@
 # document(DEPLOY_DOCUMENT)가 digest parameter 이름과 수, 배포 대상 tag 값을 정한다(web-cd·api-cd·backoffice-cd):
 #   dormduri-web-deploy: <web digest> <ingress digest>                                       대상 user-app
 #   dormduri-api-deploy: <api digest> <api-migrate digest> <observability-config digest>     대상 user-app
-#   dormduri-backoffice-deploy: <backoffice-api> <backoffice-web> <backoffice-ingress digest> 대상 backoffice-app
+#   dormduri-backoffice-deploy: <backoffice-api> <backoffice-web> <backoffice-ingress> <backoffice-observability-config digest>
+#                               대상 backoffice-app
 # 결과는 command 단위 집계 상태(ListCommands)로만 본다. node별 invocation 조회는 node ID를 내므로 하지 않는다(D-WB7).
 # 실패 원인(입력 거부 exit 2, host lock exit 75, 자동 복귀 exit 1)은 operator가 console에서 본다(runbook).
 set -euo pipefail
@@ -17,8 +18,9 @@ case "$document" in
     names=(apiDigest apiMigrateDigest observabilityConfigDigest)
     ;;
   dormduri-backoffice-deploy)
-    workflow=backoffice-cd target=backoffice-app images=(backoffice-api backoffice-web backoffice-ingress)
-    names=(backofficeApiDigest backofficeWebDigest backofficeIngressDigest)
+    workflow=backoffice-cd target=backoffice-app
+    images=(backoffice-api backoffice-web backoffice-ingress backoffice-observability-config)
+    names=(backofficeApiDigest backofficeWebDigest backofficeIngressDigest backofficeObservabilityConfigDigest)
     ;;
   *) echo "DEPLOY_DOCUMENT names no known deploy document" >&2; exit 2 ;;
 esac

@@ -38,11 +38,14 @@ const INTENDED_FAN_OUT_PATHS = new Set([
   '.github/workflows/ci.yml',
 ]);
 
+// The CD common step actions run only inside the CD workflows, so they select the CD workflow lanes instead of every lane.
+const CD_ACTION = /^\.github\/actions\/cd-[a-z-]+\//u;
+
 export function isIntendedFanOut(rawPath) {
   const path = normalizePath(rawPath);
   return (
     INTENDED_FAN_OUT_PATHS.has(path) ||
-    INTENDED_FAN_OUT_PREFIXES.some((prefix) => path.startsWith(prefix))
+    (INTENDED_FAN_OUT_PREFIXES.some((prefix) => path.startsWith(prefix)) && !CD_ACTION.test(path))
   );
 }
 
@@ -89,6 +92,17 @@ const WEB_ENV_COMPOSE_FILES = new Set([
   'infra/deploy/user/compose.yml',
   'infra/rehearsal/compose.web.yml',
 ]);
+// The Playwright configs that scripts/ci/contracts/workflow-command-boundary.test.mjs reads (the browser jobs install only
+// the headless shell these configs run, and the e2e job timeout must exceed the e2e CI globalTimeout), so a change to one
+// of them also runs the repo-policy lane that holds that test. classify-changes.test.mjs checks the set against the tracked
+// Playwright configs.
+export const REPO_POLICY_PLAYWRIGHT_CONFIGS = new Set([
+  'apps/backoffice-web/playwright.config.ts',
+  'apps/backoffice-web/playwright.storybook.config.ts',
+  'apps/web/playwright.config.ts',
+  'apps/web/playwright.storybook.config.ts',
+  'e2e/playwright.config.ts',
+]);
 // The Web's test-only seed source, which reads the API legal seed files below.
 const WEB_TEST_SEED_SOURCE = 'apps/web/src/legal/test-support/legal-seed-source.mjs';
 // API legal seed files that Web tests, stories and the Playwright fixture read through the test-only seed source
@@ -103,10 +117,23 @@ export const WEB_TEST_API_SEED_FILES = Object.freeze([
   'apps/api/prisma/seed-data/reference/legal/version-seed-rows.json',
 ]);
 const WEB_PUBLIC_FILE = /^apps\/web\/public\/(?!\.gitkeep$).+/u;
+// Web sources that the Web stage ingress static pages copy (the Landing dark palette tokens, the BrandLogo lettering, the
+// bear mark and the 404 tab title). scripts/infra/user-host/static-pages.test.mjs checks the copies against them, so a
+// change to one also selects the infra lane. classify-changes.test.mjs derives the list from that test and its record
+// (scripts/infra/user-host/static-page-sources.json).
+export const STATIC_PAGE_WEB_SOURCES = Object.freeze([
+  'apps/web/src/screens/not-found/model/notFoundCopy.ts',
+  'apps/web/src/screens/ui/brand/BrandLogo.tsx',
+  'apps/web/src/screens/ui/brand/art/logo-mark.png',
+  'apps/web/src/styles/tokens/tokens.generated.css',
+]);
 
 export function isUserHostIngressInput(path) {
   return (
-    WEB_ROUTE_FILE.test(path) || WEB_APP_METADATA_FILE.test(path) || WEB_PUBLIC_FILE.test(path)
+    WEB_ROUTE_FILE.test(path) ||
+    WEB_APP_METADATA_FILE.test(path) ||
+    WEB_PUBLIC_FILE.test(path) ||
+    STATIC_PAGE_WEB_SOURCES.includes(path)
   );
 }
 
@@ -130,6 +157,7 @@ const LANE_SCRIPT_PATHS = new Map([
   ['scripts/ci/lanes/run-timed-command.mjs', ['web', 'api', 'backoffice', 'e2e', 'storybook']],
   ['scripts/ci/lanes/project-graph-boundary.mjs', ['e2e', 'infra']],
   ['scripts/ci/lanes/affected-projects.mjs', ['e2e', 'infra']],
+  ['scripts/infra/check/docker-workspace-packages.mjs', ['e2e', 'infra']],
   ['scripts/infra/compose/profile.mjs', ['api']],
   ['scripts/observability/production/environment.mjs', ['api']],
   ['scripts/observability/sentry/check-build.mjs', ['web']],
@@ -162,6 +190,7 @@ export const API_TEST_REPOSITORY_INPUTS = {
     'docs/runbooks/observability/api-stress-release-runbook.md',
     'infra/aws/secrets-manager-checklist.md',
     'infra/rehearsal/compose.api.runtime.yml',
+    'infra/rehearsal/compose.api.yml',
     'infra/runbooks/release/components/api-secrets-manager/evidence.md',
     'infra/runbooks/release/components/api-secrets-manager/readiness.md',
     'infra/runbooks/release/components/lightsail-runtime/evidence.md',
@@ -314,8 +343,8 @@ export const AGENT_TEST_PRODUCT_INPUTS = {
     'apps/web/src/styles/tokens/README.md',
     'apps/web/test/architecture/presentation-lint.spec.ts',
     'packages/database/prisma/schema.prisma',
+    'packages/shared/src/backoffice/legal/contract.ts',
     'packages/shared/src/chat/request.ts',
-    'packages/shared/src/legal/contract.ts',
     'packages/shared/src/match/contract/summary.ts',
   ],
   prefixes: ['apps/web/src/main/tabs/home/sections/activity/dialogs/'],
@@ -435,7 +464,13 @@ export function classifyChanges(paths) {
       matched = true;
     }
 
-    if (path.startsWith('packages/shared/') || path.startsWith('packages/database/')) {
+    result.repoPolicy ||= REPO_POLICY_PLAYWRIGHT_CONFIGS.has(path);
+
+    if (
+      path.startsWith('packages/shared/') ||
+      path.startsWith('packages/legal/') ||
+      path.startsWith('packages/database/')
+    ) {
       matched = true;
     }
 
@@ -468,8 +503,8 @@ export function classifyChanges(paths) {
       if (
         path.startsWith('infra/db/') ||
         path.startsWith('infra/deploy/api/') ||
-        path.startsWith('infra/deploy/nginx/') ||
-        path === 'infra/deploy/compose.api.yml' ||
+        path.startsWith('infra/rehearsal/nginx/') ||
+        path === 'infra/rehearsal/compose.api.yml' ||
         path.startsWith('infra/deploy/scripts/')
       ) {
         result.api = true;
@@ -535,13 +570,15 @@ export function classifyChanges(paths) {
       matched = true;
     }
 
-    // Web CD, API CD, Backoffice CD and the daily TLS check run only from main or a schedule. A change to them is checked
-    // by the infra lane (user-host and backoffice-host scripts they call and their contract tests) and the repo-policy
-    // lane (workflow trust tests).
+    // The deploy workflow, the Web CD, API CD and Backoffice CD it calls, their common step actions and the daily TLS check
+    // run only from main or a schedule. A change to them is checked by the infra lane (deploy plan, user-host and
+    // backoffice-host scripts they call and their contract tests) and the repo-policy lane (workflow trust tests).
     if (
+      path === '.github/workflows/deploy.yml' ||
       path === '.github/workflows/web-cd.yml' ||
       path === '.github/workflows/api-cd.yml' ||
       path === '.github/workflows/backoffice-cd.yml' ||
+      CD_ACTION.test(path) ||
       path === '.github/workflows/web-tls-check.yml'
     ) {
       result.infra = true;

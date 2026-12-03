@@ -7,7 +7,7 @@ import type {
   LegalVersionState,
   LegalWithdrawalRefusal,
 } from '@repo/shared/backoffice';
-import type { LegalDocumentKind, LegalNoticeClass } from '@repo/shared/legal';
+import type { LegalDocumentKind, LegalNoticeClass } from '@repo/legal-contract';
 
 export const ROLE_LABELS: Record<BackofficeRole, string> = {
   OWNER: '소유자(owner)',

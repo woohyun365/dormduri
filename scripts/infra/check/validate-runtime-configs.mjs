@@ -74,11 +74,11 @@ function validateNginx() {
     '--add-host',
     'api:127.0.0.1',
     '--volume',
-    `${resolve(repoRoot, 'infra/deploy/nginx/nginx.conf')}:/etc/nginx/nginx.conf:ro`,
+    `${resolve(repoRoot, 'infra/rehearsal/nginx/nginx.conf')}:/etc/nginx/nginx.conf:ro`,
     '--volume',
-    `${resolve(repoRoot, 'infra/deploy/nginx/conf.d')}:/etc/nginx/conf.d:ro`,
+    `${resolve(repoRoot, 'infra/rehearsal/nginx/conf.d')}:/etc/nginx/conf.d:ro`,
     '--volume',
-    `${resolve(repoRoot, 'infra/deploy/nginx/snippets')}:/etc/nginx/snippets:ro`,
+    `${resolve(repoRoot, 'infra/rehearsal/nginx/snippets')}:/etc/nginx/snippets:ro`,
     '--entrypoint',
     'nginx',
     requiredImage('api-ingress'),
@@ -266,6 +266,8 @@ function extractObservabilityConfig() {
   if (copied.status !== 0) fail('observability config copy failed');
   const extracted = walk(directory);
   const expected = [
+    // 관측 image 판 조각(관측 단계 compose가 덮어쓰는 image 줄). 배포 document에는 외부 image 판이 없다.
+    'compose.images.yml',
     'alloy/config.alloy',
     'alloy/pipeline.alloy',
     'loki/loki.yml',

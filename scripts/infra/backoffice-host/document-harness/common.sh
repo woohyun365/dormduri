@@ -13,19 +13,24 @@ label() {
 
 result_line() { grep 'RESULT=' "$1" | tail -n 1; }
 
-# 가짜 docker가 쓰는 compose 인자 해석: 하위 명령(sub), service 이름(services), compose 파일(files).
+# 가짜 docker가 쓰는 compose 인자 해석: 하위 명령(sub), service 이름(services), compose 파일(files), 켠 profile(profiles).
 compose_args() {
   shift
   sub=''
   services=''
   files=''
+  profiles=''
   while [ $# -gt 0 ]; do
     case "$1" in
       -f)
         files="${files} $2"
         shift 2
         ;;
-      -p | --profile) shift 2 ;;
+      --profile)
+        profiles="${profiles} $2"
+        shift 2
+        ;;
+      -p) shift 2 ;;
       -*) shift ;;
       *)
         sub=$1

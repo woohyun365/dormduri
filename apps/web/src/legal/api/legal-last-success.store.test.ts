@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { LegalDocumentKind, legalDocumentPageResponseSchema } from '@repo/shared/legal';
+import { LegalDocumentKind, legalDocumentPageResponseSchema } from '@repo/legal-contract';
 import {
   DEFAULT_LEGAL_LAST_SUCCESS_DIRECTORY,
   legalLastSuccessFileName,

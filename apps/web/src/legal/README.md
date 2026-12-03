@@ -8,7 +8,7 @@ legal consent surfaces. The public `/terms`·`/privacy` screens are the new scre
   (`legal-last-success.store.ts`), response validation, and UI mapping helpers.
 - `components/`: the signup consent summary, the document dialog and its section renderer. The Web keeps no copy of a
   legal document body.
-- `model/`: Web-only view models and load states derived from `@repo/shared/legal` contracts. Add
+- `model/`: Web-only view models and load states derived from `@repo/legal-contract` contracts. Add
   `hooks/` or `fixtures/` only when a concrete runtime owner appears; do not create empty owner
   directories.
 - `test-support/`: test-only legal documents built from the API legal seed

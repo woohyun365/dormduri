@@ -76,7 +76,7 @@ async function syntaxSelectors(filePath: string) {
 // L2 (import declarations and dynamic import()) and the model allowlist, as written in apps/web/eslint.config.mjs.
 const screensAliasRegex = String.raw`^@/(?!screens(?:/|$))`;
 const screensDynamicAliasSelector = String.raw`ImportExpression[source.value=/^@\x2F(?!screens(?:\x2F|$))/]`;
-const modelAllowlistRegex = String.raw`^(?!\.{1,2}/|@repo/shared/|zod$)`;
+const modelAllowlistRegex = String.raw`^(?!\.{1,2}/|@repo/shared/|@repo/[a-z][a-z0-9-]*-(?:contract|util)$|zod$)`;
 
 // Each class is written as a JSX attribute, a plain string and a template literal chunk.
 function classFixture(classNames: string[]) {
@@ -481,6 +481,17 @@ const forbiddenModelImports: Array<[string, string]> = [
   ['the Web alias to a feature entry', "import { ProfileScreen } from '@/screens/profile';"],
   ['the Web alias outside screens', "import { mainRoutes } from '@/main/model/mainRoutes';"],
   ['a package outside the allowlist', "import { format } from 'date-fns';"],
+  // Domain libraries of a type other than contract and util, and subpaths of the allowed ones.
+  ['a feature-web domain library', "import { LegalPage } from '@repo/legal-feature-web';"],
+  ['a ui-web domain library', "import { LegalCard } from '@repo/legal-ui-web';"],
+  [
+    'a data-access-web domain library',
+    "import { legalClient } from '@repo/legal-data-access-web';",
+  ],
+  [
+    'a subpath of a contract domain library',
+    "import { legalDocumentKindSchema } from '@repo/legal-contract/contract';",
+  ],
   // One representative family per import syntax.
   ['a type-only import', "import type { FC } from 'react';"],
   ['an inline type specifier', "import { type FC } from 'react';"],
@@ -576,17 +587,20 @@ describe('screens model renderer-neutral rules', { timeout: 60_000 }, () => {
     expect(errorLines(messages, 'no-restricted-syntax')).toEqual([3]);
   });
 
-  it('allows model-relative paths, @repo/shared subpaths, zod and local names', async () => {
+  it('allows model-relative paths, @repo/shared subpaths, contract and util domain libraries, zod and local names', async () => {
     const root = await lint(modelFile, [
       "import { z } from 'zod';",
       "import type { CollegeCode } from '@repo/shared/college';",
       "import { isoDateSchema } from '@repo/shared/date';",
+      "import type { LegalDocumentKind } from '@repo/legal-contract';",
+      "import { compareLegalSections } from '@repo/legal-util';",
+      "import type { ReportReason } from '@repo/social-safety-contract';",
       "import { rules } from './rules';",
       "import type { RuleSet } from './rules/types';",
       'export const titleOf = (document: { title: string }) => document.title;',
       "export const query = new URLSearchParams('page=1');",
-      'export const used = [z, isoDateSchema, rules] as const;',
-      'export type Used = [CollegeCode, RuleSet];',
+      'export const used = [z, isoDateSchema, rules, compareLegalSections] as const;',
+      'export type Used = [CollegeCode, RuleSet, LegalDocumentKind, ReportReason];',
     ]);
     const nested = await lint('src/screens/landing/model/rules/Case.ts', [
       "import { base } from '../base';",

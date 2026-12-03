@@ -564,6 +564,29 @@ function localIdentity(root, role) {
 export const REVIEW_RESULT_TEMPLATE_PREFIX = 'Result template: ';
 export const REVIEW_RUNNER_LINE = 'KNU_REVIEW_RUNNER_FILE:';
 export const REVIEW_RUNNER_CHANGED = 'review-runner-file-changed';
+// The evidence summary file (<reviewId>.evidence.json, OSS-RL P7) the prompt names with its digest: the reviewer reads it
+// before the raw runner outputs, so a summary changed after registration is no longer what the reviewer judged. A prompt
+// without the line (from before the summary) is settled as before.
+export const REVIEW_EVIDENCE_SUMMARY_LINE = 'KNU_REVIEW_EVIDENCE_SUMMARY_FILE:';
+export const REVIEW_EVIDENCE_SUMMARY_CHANGED = 'review-evidence-summary-changed';
+export function evidenceSummaryChanged(root, prompt) {
+  const line = prompt.split('\n').find((l) => l.startsWith(REVIEW_EVIDENCE_SUMMARY_LINE));
+  if (line === undefined) return false;
+  const [path, digest, ...rest] = line.slice(REVIEW_EVIDENCE_SUMMARY_LINE.length).split(' ');
+  const dir = `${claudeReviewInputsDirectory(root)}/`;
+  try {
+    check(
+      !rest.length &&
+        path.startsWith(dir) &&
+        /^[a-z0-9]{8}-[a-f0-9]{8}\.evidence\.json$/u.test(path.slice(dir.length)) &&
+        lstatSync(join(root, path)).isFile(),
+      'evidence summary line',
+    );
+    return hash(readFileSync(join(root, path))) !== digest;
+  } catch {
+    return true;
+  }
+}
 function boundRunnerRecords(root, prompt) {
   const lines = prompt.split('\n');
   const runner = lines.find((l) => l.startsWith(REVIEW_RUNNER_LINE));
@@ -2338,6 +2361,9 @@ export function completeClaudeNativeTask(
         !isDeepStrictEqual(delivered.commandsActuallyRun, runner.records)
       )
         errors.push('review commandsActuallyRun differs from the bound runner records');
+      // The evidence summary binding (OSS-RL P7) is its own check: it adds a reason and leaves the runner ones as they were.
+      if (evidenceSummaryChanged(root, invocation.prompt))
+        errors.push(REVIEW_EVIDENCE_SUMMARY_CHANGED);
       for (const criterion of record.independentReview.subjectAcceptance) {
         if (
           !delivered.acceptanceCoverage?.some(
@@ -2647,7 +2673,8 @@ export function observeClaudeNativeTask(id, { root = process.cwd() } = {}) {
   };
 }
 // Writes a settled read-only subject's response once; a later call only confirms the file is unchanged.
-export function writeClaudeNativeSubjectResponse(id, { root = process.cwd() } = {}) {
+// `write: false` (the budget check) only checks the subject and names the path the review would write.
+export function writeClaudeNativeSubjectResponse(id, { root = process.cwd(), write = true } = {}) {
   root = realpathSync(root);
   const task = loadTask(root, id);
   const state = currentObservation(task);
@@ -2656,6 +2683,7 @@ export function writeClaudeNativeSubjectResponse(id, { root = process.cwd() } = 
     `completed subject observation required: ${state.errors.join(',')}`,
   );
   const path = subjectResponsePath(root, id);
+  if (!write) return path;
   const text = subjectResponseText(state.observation);
   if (existsSync(join(root, path)))
     check(
@@ -2750,6 +2778,8 @@ const REVIEW_RUN_OPTIONS = {
   '--board-session': 'boardSession',
   '--board-checkout': 'boardCheckout',
 };
+// review-run flags without a value: --budget-check measures the prompt before the runner runs (OSS-RL P7).
+const REVIEW_RUN_FLAGS = { '--budget-check': 'budgetCheck' };
 async function helperCommand(action, args) {
   // Loaded on demand: the helper consumes this module, and hooks never need it.
   const helper = await import('./native-task-helper.mjs');
@@ -2772,11 +2802,17 @@ async function helperCommand(action, args) {
   const run = action === 'review-run';
   const known = run ? REVIEW_RUN_OPTIONS : REVIEW_OPTIONS;
   for (let i = 0; i < args.length; i += 2) {
+    if (run && Object.hasOwn(REVIEW_RUN_FLAGS, args[i])) {
+      check(!Object.hasOwn(options, REVIEW_RUN_FLAGS[args[i]]), `${args[i]} given twice`);
+      options[REVIEW_RUN_FLAGS[args[i]]] = true;
+      i -= 1;
+      continue;
+    }
     const key = Object.hasOwn(known, args[i]) ? known[args[i]] : undefined;
     check(
       key && args[i + 1] && (key === 'requirementSources' || !Object.hasOwn(options, key)),
       run
-        ? 'expected review-run --subject ID [--requirement-source PATH]... | --parent-subject FILE --runner-evidence FILE --basis REF --reviewer-model ID --round N --out DIR [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID] [--risk-trigger ITEM] [--plan-grade P2|P3 --plan-drafts DIR --plan-view DIR --plan-baseline DIR] [--board-session NAME] [--board-checkout main|product-clone]'
+        ? 'expected review-run --subject ID [--requirement-source PATH]... | --parent-subject FILE --runner-evidence FILE --basis REF --reviewer-model ID --round N --out DIR [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID] [--risk-trigger ITEM] [--plan-grade P2|P3 --plan-drafts DIR --plan-view DIR --plan-baseline DIR] [--board-session NAME] [--board-checkout main|product-clone] [--budget-check (before the runner; --runner-evidence only for a round that carries records)]'
         : 'expected review --subject ID [--requirement-source PATH]... | --parent-subject FILE [--runner-evidence FILE --basis REF --reviewer-model ID --round N [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID]]',
     );
     const value = args[i + 1];

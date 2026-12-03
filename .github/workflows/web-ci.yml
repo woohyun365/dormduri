@@ -46,7 +46,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.next/cache
-          key: ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/package.json', 'apps/web/next.config.*', 'apps/web/tsconfig*.json', 'packages/shared/package.json', 'packages/tsconfig/**') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/package.json', 'apps/web/next.config.*', 'apps/web/tsconfig*.json', 'packages/shared/package.json', 'packages/legal/*/package.json', 'packages/tsconfig/**') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-${{ runner.arch }}-next-
@@ -56,7 +56,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/*.tsbuildinfo
-          key: ${{ runner.os }}-${{ runner.arch }}-web-tsc-${{ hashFiles('pnpm-lock.yaml', 'packages/tsconfig/**', 'apps/web/tsconfig*.json') }}-${{ hashFiles('apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx', 'apps/web/e2e/**/*.ts', 'apps/web/.storybook/**/*.ts', 'apps/web/.storybook/**/*.tsx', 'apps/web/*.ts', 'packages/shared/src/**/*.ts') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-web-tsc-${{ hashFiles('pnpm-lock.yaml', 'packages/tsconfig/**', 'apps/web/tsconfig*.json') }}-${{ hashFiles('apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx', 'apps/web/e2e/**/*.ts', 'apps/web/.storybook/**/*.ts', 'apps/web/.storybook/**/*.tsx', 'apps/web/*.ts', 'packages/shared/src/**/*.ts', 'packages/legal/*/src/**/*.ts') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-web-tsc-${{ hashFiles('pnpm-lock.yaml', 'packages/tsconfig/**', 'apps/web/tsconfig*.json') }}-
 
@@ -82,8 +82,9 @@ jobs:
         if: ${{ inputs.run_storybook }}
         run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web --stage=storybook -- pnpm --dir apps/web ci:storybook:build
 
+      # The Playwright projects run headless without a `channel`, so only the Chromium headless shell is installed.
       - name: Install Playwright Chromium
-        run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web --stage=browser-install -- pnpm --dir apps/web exec playwright install --with-deps chromium
+        run: node scripts/ci/lanes/run-timed-command.mjs --scope=Web --stage=browser-install -- pnpm --dir apps/web exec playwright install --with-deps --only-shell chromium
 
       - name: Check new Storybook stories
         if: ${{ inputs.run_storybook }}

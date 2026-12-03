@@ -70,10 +70,8 @@ const BINDING_ROOT_KEYS = [
   'core',
   'ruleOwner',
   'trackedFilesOwner',
-  'marker',
   'archive',
   'reviewInput',
-  'nestedState',
   'overridable',
 ];
 const ALLOWLIST_KEYS = ['file', 'text', 'count', 'category', 'transition'];
@@ -354,15 +352,10 @@ function checkBinding(errors, binding, core, coreIds) {
       errors.push(`${where}: ruleOwner must be a repository path`);
     if ('archive' in root && !folders.includes(root.archive))
       errors.push(`${where}: archive folder ${root.archive} is unknown`);
-    if ('marker' in root && !isRelativePath(root.marker))
-      errors.push(`${where}: marker must be a repository path`);
     if ('trackedFilesOwner' in root && !isRelativePath(root.trackedFilesOwner))
       errors.push(`${where}: trackedFilesOwner must be a repository path`);
-    for (const key of ['reviewInput', 'nestedState', 'overridable'])
+    for (const key of ['reviewInput', 'overridable'])
       if (key in root && root[key] !== true) errors.push(`${where}: ${key} is a true flag`);
-    // The guard matches a nested state root against one path segment.
-    if (root.nestedState && root.path?.includes('/'))
-      errors.push(`${where}: a nestedState root is one path segment`);
   }
   if (!Array.isArray(binding.toolKinds) || binding.toolKinds.length === 0)
     errors.push('binding: toolKinds must be a list');

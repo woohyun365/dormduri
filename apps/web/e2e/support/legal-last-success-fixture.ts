@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { LegalDocumentPageResponse } from '@repo/shared/legal';
+import type { LegalDocumentPageResponse } from '@repo/legal-contract';
 import { writeLegalLastSuccess } from '../../src/legal/api/legal-last-success.store';
 
 // The Web-only lane has no API (API_URL points at a closed port), so /privacy and /terms show the last success this Web
@@ -15,7 +15,8 @@ export const WEB_E2E_LEGAL_CHECKED_AT = '2026-11-25T09:30:00.000Z';
 const KINDS = ['PRIVACY_POLICY', 'TERMS_OF_SERVICE'] as const;
 
 // The seed pages are built in a plain Node process (Node 26 strips the TypeScript types): the Playwright loader reads
-// the ES module build of @repo/shared as CommonJS and fails, so this process does not import it.
+// the ES module builds of the Legal libraries (@repo/legal-contract, @repo/legal-util) as CommonJS and fails, so this
+// process does not import them.
 function seedPages(): Record<(typeof KINDS)[number], LegalDocumentPageResponse> {
   const output = execFileSync(
     process.execPath,

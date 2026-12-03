@@ -1,0 +1,41 @@
+name: CD recovery after a failed external smoke
+description: >-
+  The new bundle passed the host checks but failed from outside. Roll back to the previous bundle of the deploy records,
+  and when there is none or the host does not take the rollback, send maintenance for the failed bundle. The caller runs
+  it only after a failed smoke of a deploy.
+
+inputs:
+  digests:
+    description: The failed bundle digests, space separated, in the order of the document parameters.
+    required: true
+  rollback-digests:
+    description: The previous bundle digests in the same order (release-record.mjs plan `rollback_*`), empty when none.
+    required: true
+  hash:
+    description: The document hash from cd-document-hash.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # 직전 묶음이 없거나 host가 그 되돌림을 받지 않으면(기록과 host 상태가 어긋남, 대상 기동 실패) maintenance로 둬 실패한 묶음을
+    # 계속 내보내지 않는다. migration은 되돌리지 않는다.
+    - name: Roll back after a failed external smoke
+      id: recover
+      shell: bash
+      env:
+        DIGESTS: ${{ inputs.digests }}
+        ROLLBACK_DIGESTS: ${{ inputs.rollback-digests }}
+        HASH: ${{ inputs.hash }}
+      run: |
+        read -ra current <<<"$DIGESTS"
+        read -ra previous <<<"$ROLLBACK_DIGESTS"
+        if [ "${#previous[@]}" -eq "${#current[@]}" ]; then
+          if bash scripts/infra/user-host/ssm-send.sh rollback "${previous[@]}" "$HASH"; then
+            echo "recovered: rolled back to the previous bundle" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "the rollback was not applied; entering maintenance instead"
+        fi
+        bash scripts/infra/user-host/ssm-send.sh maintenance "${current[@]}" "$HASH"
+        echo "recovered: entered maintenance" >> "$GITHUB_STEP_SUMMARY"

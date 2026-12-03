@@ -40,6 +40,7 @@ const CODE_KINDS = [
   ...HOST_RUNTIME_KINDS,
   'dependency-automation',
   'edit-sensors',
+  'evidence-selector',
   'github',
   'infra',
   'plan-impact',
@@ -56,7 +57,7 @@ test('the core manifest and the KNU binding validate with the retention vocabula
   // The core default names no KNU root.
   assert.doesNotMatch(
     readFileSync(resolve(repoRoot, MANIFEST_FILES[0]), 'utf8'),
-    /\.(?:plans|artifacts|omc|omx)\b|\.local-docs|knu/iu,
+    /\.(?:plans|artifacts)\b|\.local-docs|knu/iu,
   );
   assert.deepEqual(layout.core.retentionClasses, [
     'current-input',
@@ -72,16 +73,56 @@ test('the core manifest and the KNU binding validate with the retention vocabula
       until: 'task-settled',
     });
   }
-  for (const kind of ['ci-performance', 'stress', 'edit-sensors'])
+  for (const kind of ['ci-performance', 'stress', 'edit-sensors', 'evidence-selector'])
     assert.deepEqual(layout.toolKinds.get(kind).retention, { class: 'historical-observation' });
   // The sandboxed Codex sensor CLI writes inside the workspace only, so the activation records are never redirected.
   assert.equal(layout.toolKinds.get('edit-sensors').overridable, false);
+  // review-run reads the selector index of the checkout's base and writes the shadow record beside the round's packet
+  // files (OSS-RL P7 RED 6·7), so neither is redirected either.
+  assert.equal(layout.toolKinds.get('evidence-selector').overridable, false, 'P7 RED 7');
   assert.deepEqual(layout.toolKinds.get('test').retention, { class: 'regenerable-output' });
   for (const root of layout.roots)
     if (root.tracking === 'tracked') assert.equal(root.retention, undefined, root.id);
   assert.equal(
     layout.roots.find((root) => root.id === 'artifact-plans').retention.until,
     'plan-closed',
+  );
+});
+
+// Closed lists: the core creator vocabulary and the fields a binding root uses. A new value or field changes them here.
+const CORE_CREATORS = ['core-scaffold', 'host-adapter', 'human', 'repository-script'];
+const BINDING_ROOT_FIELDS = [
+  'archive',
+  'children',
+  'copy',
+  'core',
+  'creator',
+  'id',
+  'kind',
+  'overridable',
+  'path',
+  'purpose',
+  'retention',
+  'reviewInput',
+  'ruleOwner',
+  'trackedFiles',
+  'trackedFilesOwner',
+  'tracking',
+];
+
+test('the core creators and the binding root fields are the expected closed lists', () => {
+  const { core, binding } = readManifests();
+  // One comparison, so a failure shows both lists.
+  assert.deepEqual(
+    {
+      creators: core.creators,
+      outsideFields: binding.roots.flatMap((root) =>
+        Object.keys(root)
+          .filter((field) => !BINDING_ROOT_FIELDS.includes(field))
+          .map((field) => `${root.id}.${field}`),
+      ),
+    },
+    { creators: CORE_CREATORS, outsideFields: [] },
   );
 });
 
@@ -105,13 +146,17 @@ test('manifest validation rejects unknown fields, values outside the vocabulary 
     ['retired root target', ({ binding }) => (binding.retiredRoots[0].use = 'nowhere')],
     ['core id', ({ binding }) => (binding.roots[0].core = 'nowhere')],
     ['kind without class', ({ binding }) => delete binding.toolKinds[0].retention],
+    [
+      'reviewInput other than true',
+      ({ binding }) => (binding.roots.find((root) => root.reviewInput).reviewInput = false),
+    ],
+    [
+      'overridable other than true',
+      ({ binding }) => (binding.roots.find((root) => root.overridable).overridable = 'yes'),
+    ],
     ['path escape', ({ binding }) => (binding.roots[0].path = '../outside')],
     ['schema', ({ core }) => (core.schema = 'htc-workspace-layout-core/v0')],
     // The guard matches these values against one path segment.
-    [
-      'nested state path with a slash',
-      ({ binding }) => (binding.roots.find((root) => root.nestedState).path = '.omc/state'),
-    ],
     ['retired root name with a slash', ({ binding }) => (binding.retiredRoots[0].name = 'a/b')],
     ['guard exclusion with a slash', ({ binding }) => binding.guardExclusions.push('apps/web/out')],
   ];
@@ -278,23 +323,12 @@ async function namedConstants() {
 function namedConstantMismatches(layout, actual) {
   const path = (id) => rootPath(layout, id);
   const ignored = layout.roots.filter((root) => root.tracking === 'ignored');
-  const overlayTracked = layout.roots.filter(
-    (root) => root.tracking === 'tracked' && root.creator.includes('overlay'),
-  );
-  const markers = layout.roots.flatMap((root) => (root.marker ? [root.marker] : []));
-  // Ignored roots whose tracked files change in a PR, tracked overlay roots and the overlay markers route to
-  // repo-policy.
-  const classifierExpected = [
-    ...ignored
-      .filter((root) => root.trackedFiles || root.trackedFilesOwner)
-      .map((root) => `${root.path}/`),
-    ...overlayTracked.map((root) => `${root.path}/`),
-    ...markers,
-  ].sort();
-  const classifierNamed = new Set([
-    ...[...ignored, ...overlayTracked].map((root) => `${root.path}/`),
-    ...markers,
-  ]);
+  // Ignored roots whose tracked files change in a PR route to repo-policy.
+  const classifierExpected = ignored
+    .filter((root) => root.trackedFiles || root.trackedFilesOwner)
+    .map((root) => `${root.path}/`)
+    .sort();
+  const classifierNamed = new Set(ignored.map((root) => `${root.path}/`));
   const expected = {
     PLAN_ROOT: path('plans'),
     DEFAULT_ARTIFACTS_DIRECTORY: path('tools'),
@@ -381,7 +415,7 @@ test('the guard exclusion list is the non-agent .gitignore rules that can create
 // project (its specs lived under apps/api before they moved there), without tests, fixtures (their test guards them) and
 // the manifests themselves. A literal is a root name that is neither in a whole-line comment nor a property access
 // (`value.artifacts`, `value?.artifacts`) or a spread identifier (`...artifacts`); an escaped regex root is a literal.
-const ROOT_NAME = /\.(?:plans|omc|omx)\b|\.codex.{0,2}state|\.local-docs|\.artifacts/gu;
+const ROOT_NAME = /\.plans\b|\.codex.{0,2}state|\.local-docs|\.artifacts/gu;
 const COMMENT_LINE = /^(?:\/\/|\/\*|\*|#)/u;
 
 function scanUniverse(paths) {

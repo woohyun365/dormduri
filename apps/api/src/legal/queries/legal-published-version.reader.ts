@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { LegalDocumentKind } from '@repo/shared/legal';
+import type { LegalDocumentKind } from '@repo/legal-contract';
 import {
   DOMAIN_METRICS_PORT,
   type DomainMetricsPort,

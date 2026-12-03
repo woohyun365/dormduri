@@ -35,8 +35,8 @@
 
 ## api-design-contract
 
-공개 법적 문서 endpoint와 응답 계약은 [legal README](../../../apps/api/src/legal/README.md)와 공유 계약 `@repo/shared/legal`이
-소유합니다.
+공개 법적 문서 endpoint와 응답 계약은 [legal README](../../../apps/api/src/legal/README.md)와 Legal contract library
+`@repo/legal-contract`(`packages/legal/contract`)가 소유합니다.
 
 #### be.api.compatibility/legal
 

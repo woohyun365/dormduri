@@ -5,12 +5,9 @@
 import {
   LegalDocumentKind,
   activeLegalDocumentsBundleResponseSchema,
-  buildLegalVersionTimeline,
-  compareLegalSections,
   legalDocumentDraftImportSchema,
   legalDocumentPageResponseSchema,
   legalDocumentResponseSchema,
-  legalEffectiveInstant,
   legalRevisionNoticesResponseSchema,
   legalVersionComparisonSchema,
   type ActiveLegalDocumentsBundleResponse,
@@ -22,7 +19,12 @@ import {
   type LegalRevisionNoticesResponse,
   type LegalVersionComparison,
   type LegalVersionKey,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
+import {
+  buildLegalVersionTimeline,
+  compareLegalSections,
+  legalEffectiveInstant,
+} from '@repo/legal-util';
 import { LEGAL_SEED_SOURCE } from './legal-seed-source.mjs';
 
 /** The clock the seed timeline is computed with: after every seed version took effect. */

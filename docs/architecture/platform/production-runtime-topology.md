@@ -38,6 +38,8 @@ Owner 노트북 localhost:4300 → SSM 포트 포워딩(운영자 permission set
 RDS for PostgreSQL 18 (서울, private, Lightsail VPC peering으로 두 host에서만 5432)
   ← API·migrate one-off·BackOffice API, 사람 조회는 백오피스 host를 거친 SSM 포트 포워딩
 
+GitHub Actions deploy (main push → 배포 계획 → api-cd → backoffice-cd → web-cd, runtime이 같으면 건너뜀)
+
 GitHub Actions web-cd (main, production 승인)
 ├── build → ECR 비공개 dormduri/web·dormduri/ingress (digest, SBOM attestation manifest)
 └── deploy → Systems Manager Run Command(document dormduri-web-deploy) → host가 ECR에서 digest로 pull
@@ -47,7 +49,7 @@ GitHub Actions api-cd (main, production-api 승인)
 └── deploy → Run Command(document dormduri-api-deploy) → migrate one-off → API rollout → 관측 stack
 
 GitHub Actions backoffice-cd (main, schema gate, production-backoffice 승인)
-├── build → ECR 비공개 dormduri/backoffice-api·dormduri/backoffice-web·dormduri/backoffice-ingress
+├── build → ECR 비공개 dormduri/backoffice-api·dormduri/backoffice-web·dormduri/backoffice-ingress·dormduri/backoffice-observability-config
 └── deploy → Run Command(document dormduri-backoffice-deploy) → rollout → host 안 smoke → Alloy
 ```
 
@@ -59,8 +61,9 @@ GitHub Actions backoffice-cd (main, schema gate, production-backoffice 승인)
   host role로 ECR에서 digest 묶음을 받아 compose로 올리고 health·내부 smoke가 실패하면 직전 묶음으로 되돌린다. 새 Web 쌍은
   `/privacy`·`/terms`가 API 게시본 표지를 낼 때만 남는다(공개 법적 문서 출처 gate). API document는
   host role로 Secrets Manager 묶음을 꺼내 rollout 전에 migrate one-off를 돌린다. 백오피스 host는 따로 된 CD(`backoffice-cd.yml`)·
-  OIDC role·document `dormduri-backoffice-deploy`·host lock을 쓰고, schema gate가 같은 commit의 API 배포 성공을 기다린 뒤에만
-  rollout한다. SSH는 쓰지 않는다. 절차는 [Web 단계 배포](../../../infra/runbooks/release/web-stage-deploy.md),
+  OIDC role·document `dormduri-backoffice-deploy`·host lock을 쓰고, schema gate가 마지막 build 경로 API 배포 기록의 schema가 이
+  commit과 같을 때만 rollout한다. `main` push는 상위 배포 workflow(`deploy.yml`)가 받아 서비스 CD를 api → backoffice → web 순서로
+  부른다. SSH는 쓰지 않는다. 절차는 [Web 단계 배포](../../../infra/runbooks/release/web-stage-deploy.md),
   [API 단계 배포](../../../infra/runbooks/release/api-stage-deploy.md),
   [백오피스 단계 배포](../../../infra/runbooks/release/backoffice-stage-deploy.md)다.
 - 지금 상태: Landing을 공개하고 API와 BackOffice를 배포했다. 마지막 배포 기록은 [Production environment](../../deploy/production-environment.md#지금-상태)가 적는다.
@@ -308,15 +311,20 @@ infra/
 │   ├── backoffice-api/      # app image: 백오피스 API(Dockerfile·entrypoint·secret mount 계약)
 │   └── backoffice/          # 백오피스 host 한 대의 실행 묶음(compose·admin ingress·Alloy 설정·SSM document)
 ├── aws/                     # 계정 resource: IAM·ECR 정책 template과 설정 checklist
-└── rehearsal/               # local rehearsal 덮어쓰기
+└── rehearsal/               # local rehearsal 덮어쓰기와 API rehearsal 후보(compose.api.yml·nginx/)
 scripts/infra/user-host/     # user host 묶음의 구조 계약·ingress smoke·SSM document 생성
 scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingress smoke·SSM document 생성·schema gate
 ```
 
 - 저장소는 하나이고 배포 단위는 app 넷이다([저장소 모양](../decisions/infra.md#infraarchrepository-shape)). App은 배포 shell이라
   진입점·설정·route·조립만 둔다. 기능 code는 domain별 종류 library(`packages/<domain>/<type>`)로 옮기는 중이고, 영역을 다시 만들
-  때 옮긴다(Legal이 첫 영역). 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. 두 domain 이상이 쓰는 것만
-  `packages/shared`에 둔다([code 단위](../decisions/infra.md#infraarchcode-unit)).
+  때 옮긴다(Legal이 첫 영역). Legal은 contract와 순수 규칙 library 둘(`packages/legal/contract`·`packages/legal/util`)이 있고 app 안
+  Legal 기능 code는 app에 있다. 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. 두 domain 이상이 쓰는 것만
+  `packages/shared`에 둔다. library 이름·type·tag 표와 만들지 않은 type의 만들 조건은 [code 단위](../decisions/infra.md#infraarchcode-unit)
+  결정 기록이 원본이다.
+- Image Dockerfile의 workspace package COPY·build 줄은 Nx project graph에서 image마다 고른 project로
+  `scripts/infra/check/docker-workspace-packages.mjs`가 만들고 `--check`로 검사한다. 외부 dependency는 API image가 `pnpm deploy`,
+  Web image가 Next.js standalone 출력으로 고른다.
 - 여러 app·DB를 잇는 흐름 test의 자리는 최상위 `e2e/` workspace(자기 package와 browser test 설정)다. Test 층 배치 값은 [binding의 고른 값](../../development/agent-workflows/domain/knu-binding.md#고른-값)
   `infra.arch.test-placement` 행이 소유한다.
 - App image 정의는 `infra/deploy/<app>/`에, 한 host에서 함께 도는 구성은 `infra/deploy/<host>/` 하나에 둔다. 그 host만
@@ -327,11 +335,11 @@ scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingr
   바꾼다(profile `user-host-rehearsal`). 운영 구성을 rehearsal용으로 따로 복제하지 않는다.
 - API 단계는 별도 host나 ingress를 두지 않는다. 같은 host 묶음 안에 API 조각(`infra/deploy/user/api/compose.yml`)과 그
   document를 따로 두어 Web과 API를 따로 배포·되돌린다. 두 조각은 compose project 하나로 합치고 document마다 자기 service만
-  바꾼다. `ingress/`에는 private BFF 경로를 더한다. `infra/deploy/compose.api.yml`·`infra/deploy/nginx/`는 API 개발
-  rehearsal(stress, full-stack)이 쓰는 후보로 남는다.
+  바꾼다. `ingress/`에는 private BFF 경로를 더한다. API 개발 rehearsal(stress, full-stack)이 쓰는 API·nginx 후보
+  (`infra/rehearsal/compose.api.yml`·`infra/rehearsal/nginx/`)는 배포 입력이 아니어서 `infra/deploy/` 밖에 둔다.
 - 백오피스 host 묶음은 user host 묶음과 같은 배치 규칙을 따르고 CD workflow·경로 filter·image inventory 항목·environment·
-  role·rollback 기록을 따로 둔다. 백오피스 API는 migration을 돌리지 않는다. schema가 바뀐 push는 `api-cd`가 migrate한 뒤에만
-  `backoffice-cd`가 rollout한다.
+  role·rollback 기록을 따로 둔다. 백오피스 API는 migration을 돌리지 않는다. schema가 바뀐 승격은 상위 배포 workflow가 부른
+  `api-cd`가 migrate한 뒤에만 `backoffice-cd`가 rollout한다.
 
 ## Capacity 근거와 변경 trigger
 

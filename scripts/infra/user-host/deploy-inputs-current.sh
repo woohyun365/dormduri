@@ -4,86 +4,23 @@
 # 세 번째 인자는 단계다(기본 web: web-cd, api: api-cd, backoffice: backoffice-cd). main은 dev 승격을 merge commit으로 받으므로 history가 아니라 두
 # commit의 배포 입력 tree를 비교한다(pathspec `git log`는 merge를 건너뛰고 dev 쪽 commit을 낸다). 같으면 exit 0, 다르면 1(더
 # 새 실행을 승인한다), 모르는 단계와 git 오류는 2.
-# 경로 목록은 각 workflow의 push `paths`와 같다(web-cd-contract.test.mjs·api-cd-contract.test.mjs·
-# scripts/infra/backoffice-host/backoffice-cd-contract.test.mjs가 고정한다). `!` 제외 경로는
-# git `:(exclude)`다.
+# 경로 목록은 상위 배포 workflow가 서비스를 부르는 배포 입력 경로(원본 scripts/infra/deploy/deploy-plan.mjs SERVICES)이고,
+# `!` 제외 경로는 git `:(exclude)`다.
 set -euo pipefail
-
-WEB_DEPLOY_INPUT_PATHS=(
-  apps/web
-  packages/shared
-  packages/tsconfig
-  packages/eslint-config
-  package.json
-  pnpm-lock.yaml
-  pnpm-workspace.yaml
-  scripts/ci/product/prepare-next-standalone.mjs
-  .dockerignore
-  infra/deploy/web
-  infra/deploy/user
-  ':(exclude)infra/deploy/user/api'
-  .github/workflows/web-cd.yml
-)
-
-API_DEPLOY_INPUT_PATHS=(
-  apps/api
-  packages/database
-  packages/shared
-  packages/tsconfig
-  packages/eslint-config/package.json
-  package.json
-  pnpm-lock.yaml
-  pnpm-workspace.yaml
-  .dockerignore
-  infra/deploy/api
-  infra/db
-  infra/deploy/user/api
-  infra/deploy/user/ssm/lib.sh
-  infra/observability/Dockerfile
-  infra/observability/alloy/config.alloy
-  infra/observability/alloy/pipeline.alloy
-  infra/observability/loki/loki.yml
-  infra/observability/loki/rules
-  infra/observability/prometheus/prometheus.production.yml
-  infra/observability/prometheus/rules
-  infra/observability/alertmanager/alertmanager.production.yml
-  infra/observability/alertmanager/templates
-  infra/observability/grafana/provisioning
-  infra/observability/grafana/dashboards
-  infra/observability/gateway
-  .github/workflows/api-cd.yml
-)
-
-BACKOFFICE_DEPLOY_INPUT_PATHS=(
-  apps/backoffice-api
-  apps/backoffice-web
-  packages/database
-  packages/shared
-  packages/tsconfig
-  packages/eslint-config
-  package.json
-  pnpm-lock.yaml
-  pnpm-workspace.yaml
-  .dockerignore
-  infra/deploy/api/rds-ca-bundle.sha256
-  infra/deploy/backoffice
-  infra/deploy/backoffice-api
-  infra/deploy/backoffice-web
-  infra/deploy/user/api/ssm/secret_bundle.py
-  .github/workflows/backoffice-cd.yml
-)
 
 run=${1:?the run commit}
 main=${2:?the main ref}
 case "${3:-web}" in
-  web) paths=("${WEB_DEPLOY_INPUT_PATHS[@]}") ;;
-  api) paths=("${API_DEPLOY_INPUT_PATHS[@]}") ;;
-  backoffice) paths=("${BACKOFFICE_DEPLOY_INPUT_PATHS[@]}") ;;
+  web | api | backoffice) ;;
   *)
     echo "unknown stage: ${3}" >&2
     exit 2
     ;;
 esac
+# 경로 목록은 배포 계획의 서비스별 배포 입력(git pathspec)이다.
+list=$(node "$(dirname "${BASH_SOURCE[0]}")/../deploy/deploy-plan.mjs" paths "${3:-web}") || exit 2
+paths=()
+while IFS= read -r path; do paths+=("$path"); done <<<"$list"
 set +e
 git diff --quiet "$run" "$main" -- "${paths[@]}"
 code=$?

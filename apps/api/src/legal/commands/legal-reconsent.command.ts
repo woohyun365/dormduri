@@ -5,7 +5,7 @@ import {
   legalPendingConsentsResponseSchema,
   type LegalConsentKind,
   type LegalPendingConsentsResponse,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import type { Prisma } from '@repo/database/client';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { isPrismaKnownRequestError } from '../../platform/database/prisma-error.js';

@@ -98,6 +98,7 @@ function validConfig() {
       }),
       alloy: service('alloy', ['backoffice-front', 'backoffice-app', 'backoffice-egress'], {
         image: ALLOY,
+        profiles: ['observability'],
         user: '0:473',
         command: [
           'run',
@@ -241,6 +242,9 @@ test('each weakened container boundary is rejected', () => {
     'bootstrap with another image': (config) =>
       (config.services['bootstrap-owner'].image = ENV.BACKOFFICE_WEB_IMAGE),
     'API behind a profile': (config) => (config.services['backoffice-api'].profiles = ['x']),
+    'Alloy outside the observability profile': (config) => delete config.services.alloy.profiles,
+    'Alloy behind the bootstrap profile': (config) =>
+      (config.services.alloy.profiles = ['bootstrap']),
     'a missing API secret': (config) => config.services['backoffice-api'].volumes.pop(),
     'an extra API mount': (config) =>
       config.services['backoffice-api'].volumes.push({

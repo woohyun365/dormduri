@@ -15,6 +15,7 @@ import { buildComposeArgs, loadComposeInventory } from '../compose/profile.mjs';
 import {
   apiEnvironmentFromExamples,
   checkUserHostBundleCompose,
+  OBSERVABILITY_SERVICES,
   checkUserHostCompose,
   fragmentTextProblems,
   rehearsalDifferenceProblems,
@@ -64,7 +65,7 @@ for (const profileName of Object.keys(inventory.profiles)) {
   }
 }
 
-const productionBase = readFileSync(resolve(repoRoot, 'infra/deploy/compose.api.yml'), 'utf8');
+const productionBase = readFileSync(resolve(repoRoot, 'infra/rehearsal/compose.api.yml'), 'utf8');
 if (/\bSTRESS_[A-Z0-9_]+\b|AUTH_THROTTLE_LIMIT/u.test(productionBase)) {
   failures.push('api-base: production candidate contains stress policy');
 }
@@ -131,7 +132,9 @@ function renderUserHost(profileName, profiles = []) {
   return null;
 }
 const userHost = renderUserHost('user-host');
-const userHostBundle = renderUserHost('user-host-bundle', ['migrate']);
+// 묶음 profile은 관측 설정 image의 판 조각(infra/observability/compose.images.yml)까지 넘기고 관측 단계처럼 observability profile을
+// 켠다(API document 관측 단계의 compose 인자와 같다).
+const userHostBundle = renderUserHost('user-host-bundle', ['migrate', 'observability']);
 const userHostRehearsal = renderUserHost('user-host-rehearsal');
 if (userHost) {
   for (const problem of checkUserHostCompose(userHost)) failures.push(`user-host: ${problem}`);
@@ -156,6 +159,38 @@ if (userHostBundle) {
     failures.push(`user-host-bundle: ${problem}`);
   }
 }
+// 관측 단계 밖 compose 호출(API migrate·rollout, Web document 두 조각의 `up --remove-orphans`)은 판 조각 없이 성립하고 관측
+// service를 profile 밖에 둔다(저장소 구조 Phase S5b). 관측 service가 profile을 잃으면 image가 없어 이 render가 실패한다.
+for (const profiles of [[], ['migrate']]) {
+  const label = `user-host fragments without the image pins${profiles.length ? ` (--profile ${profiles})` : ''}`;
+  const result = spawnSync(
+    'docker',
+    [
+      'compose',
+      '-p',
+      'dormduri-web',
+      '-f',
+      'infra/deploy/user/compose.yml',
+      '-f',
+      'infra/deploy/user/api/compose.yml',
+      ...profiles.flatMap((name) => ['--profile', name]),
+      'config',
+      '--format',
+      'json',
+    ],
+    { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...userHostEnvironment } },
+  );
+  if (result.status !== 0) {
+    failures.push(`${label}: ${(result.stderr || result.stdout).trim()}`);
+    continue;
+  }
+  const names = Object.keys(JSON.parse(result.stdout).services ?? {}).sort();
+  const expected = ['api', 'ingress', ...profiles, 'web'].sort();
+  if (JSON.stringify(names) !== JSON.stringify(expected))
+    failures.push(`${label}: services ${names.join(', ')} are not ${expected.join(', ')}`);
+  for (const name of Object.keys(OBSERVABILITY_SERVICES))
+    if (names.includes(name)) failures.push(`${label}: ${name} runs without the image pins`);
+}
 for (const problem of transitSubnetProblems(
   readFileSync(resolve(repoRoot, 'infra/deploy/user/ssm/lib.sh'), 'utf8'),
 )) {
@@ -173,8 +208,28 @@ if (userHost && userHostRehearsal) {
   }
 }
 
-// 백오피스 host 묶음(backoffice-foundation D-BF2·D-BF16): bootstrap profile까지 render해 one-off service도 본다.
+// 백오피스 host 묶음(backoffice-foundation D-BF2·D-BF16): bootstrap profile까지 render해 one-off service도 본다. Alloy image는
+// 백오피스 관측 설정 image의 판 조각이 주고 Alloy는 observability profile에만 있다(document 관측 단계의 compose 인자와 같다).
 const backofficeRender = spawnSync(
+  'docker',
+  [
+    'compose',
+    '-f',
+    'infra/deploy/backoffice/compose.yml',
+    '-f',
+    'infra/deploy/backoffice/alloy/compose.images.yml',
+    '--profile',
+    'bootstrap',
+    '--profile',
+    'observability',
+    'config',
+    '--format',
+    'json',
+  ],
+  { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...BACKOFFICE_RENDER_ENVIRONMENT } },
+);
+// 앱 rollout·bootstrap-owner는 판 조각 없이 성립하고 Alloy를 profile 밖에 둔다.
+const backofficePinless = spawnSync(
   'docker',
   [
     'compose',
@@ -188,10 +243,15 @@ const backofficeRender = spawnSync(
   ],
   { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...BACKOFFICE_RENDER_ENVIRONMENT } },
 );
+if (backofficePinless.status !== 0) {
+  failures.push(`backoffice-host without the image pins: ${backofficePinless.stderr.trim()}`);
+} else if (Object.hasOwn(JSON.parse(backofficePinless.stdout).services ?? {}, 'alloy')) {
+  failures.push('backoffice-host without the image pins: alloy runs without the image pins');
+}
 if (backofficeRender.status !== 0) {
   failures.push(`backoffice-host render: ${backofficeRender.stderr}`);
 } else {
-  // 백오피스 Alloy는 local 관측 compose와 같은 pin이다(image inventory `backoffice-alloy`·`alloy`).
+  // 백오피스 Alloy 판 조각은 local 관측 compose와 같은 pin이다(image inventory `backoffice-alloy`·`alloy`).
   const alloyPin = resolveImageReference(
     repoRoot,
     loadImageInventory(repoRoot).images.find((image) => image.name === 'alloy'),

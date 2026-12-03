@@ -115,7 +115,7 @@ Shell/subprocess나 외부 model/agent 서비스를 통한 offload도 같으며,
 
 1. Parent가 실제 참여자 pair, 좁은 사실 주제, 허용된 읽기/evidence 범위와 현재 task/source snapshot을 지정합니다.
    기존 task text/allowed-tools/non-goals를 사용하며 새 권한 schema를 만들지 않습니다. 지정이 없으면 Parent 경유입니다.
-2. 현재 host/role/도구 권한이 허용해야 합니다. Parent 지정은 상위 지침·sandbox·Conductor/Team 제약을 우회하지 못합니다.
+2. 현재 host/role/도구 권한이 허용해야 합니다. Parent 지정은 상위 지침·sandbox 제약을 우회하지 못합니다.
    불명확하거나 더 좁은 제한이 있으면 Parent에게 알리고 중계 경로를 사용합니다.
 3. 이미 가진 사실 또는 배정된 read scope에서 즉시 확인 가능한 symbol/contract/fixture/기존 test evidence만 짧게 교환합니다.
    source/snapshot과 불확실성을 붙입니다. 새 조사·테스트 실행·구현 요청·정책 제안·논쟁은 Parent에게 보냅니다.
@@ -155,7 +155,7 @@ flowchart TD
 ```
 
 실선은 작업·보고·결정 경로, 점선은 기본적으로 없는 제한된 정보 교환입니다. 초기 QA에는 builder peer edge가 없습니다.
-Child 없는 경로가 기본이며 이 그림은 실제 상시 실행 인원이나 자동 OMX `$team` 실행을 나타내지 않습니다.
+Child 없는 경로가 기본이며 이 그림은 실제 상시 실행 인원을 나타내지 않습니다.
 
 ```text
 요청 → 현재 source/owner 확인 → 승인된 제약 안의 명확한 작업인가?

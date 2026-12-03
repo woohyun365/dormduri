@@ -1,4 +1,4 @@
-import type { LegalDocumentResponse, LegalDocumentSection } from '@repo/shared/legal';
+import type { LegalDocumentResponse, LegalDocumentSection } from '@repo/legal-contract';
 import type {
   LegalDocumentHeadingSection,
   LegalDocumentTocItem,

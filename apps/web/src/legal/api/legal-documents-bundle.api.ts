@@ -1,7 +1,7 @@
 import {
   activeLegalDocumentsBundleResponseSchema,
   type ActiveLegalDocumentsBundleResponse,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 
 export class LegalDocumentsBundleFetchError extends Error {
   constructor(

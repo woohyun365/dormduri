@@ -3,12 +3,15 @@
 # 부르는 쪽이 정하는 값: action, log, state, base. user host document(infra/deploy/user/ssm/lib.sh)와 host가 달라 공유하지 않는다.
 #
 # release 기록(key=value 줄, `current`·`previous`):
-#   recordFormat=1
+#   recordFormat=2                            옛 기록은 1(관측 설정 줄이 없고 Alloy 설정이 release 디렉터리 옆 alloy/에 있다)
 #   release=<id>                              release 이름(release 디렉터리 이름)
-#   backoffice-api|backoffice-web|backoffice-ingress=sha256:...   image digest 셋
-#   fragment=<절대 경로>                       그 release를 띄운 compose 사본(옆 alloy/에 Alloy 설정)
+#   backoffice-api|backoffice-web|backoffice-ingress=sha256:...   앱 image digest 셋
+#   backoffice-observability-config=sha256:...  관측 설정 image digest(Alloy 설정과 Alloy image 판 조각, 형식 2부터)
+#   fragment=<절대 경로>                       그 release를 띄운 compose 사본
 #   secretRelease=<id>                        secret release(API 파일 넷과 Alloy 파일 셋)
 #   document=<이름>, documentSource=<sha256>  그 release를 띄운 document와 원본 hash
+# Alloy는 관측 설정 image를 펼친 /opt/dormduri/observability/config/<digest>/alloy를 읽는다. 옛 기록으로 띄운 묶음(앱 image만
+# 되돌린 관측 설정 줄 없는 옛 묶음)은 지금 관측 설정을 그대로 쓴다(그 기록에는 관측 설정 줄이 없다).
 
 digest_re='^sha256:[a-f0-9]{64}$'
 project=dormduri-backoffice
@@ -17,6 +20,8 @@ secrets_root=${base}/secrets/backoffice
 secret_releases=${secrets_root}/releases
 obs_secret_releases=${secrets_root}/observability
 images='backoffice-api backoffice-web backoffice-ingress'
+obs_image=backoffice-observability-config
+obs_root=${base}/observability/config
 fragment=''
 
 say() {
@@ -111,16 +116,19 @@ registry_login() {
 }
 ref() { printf '%s/dormduri/%s@%s' "${registry}" "$1" "$2"; }
 
-# 기록 하나로 compose 변수를 정한다(image 셋, secret release, Alloy 설정 경로).
+# 기록 하나로 compose 변수를 정한다(image 셋, secret release, Alloy 설정 경로). 관측 설정 줄이 없는 옛 기록은 release 디렉터리
+# 옆 alloy/를 Alloy 설정 경로로 둔다.
 use_record() {
-  local api web ingress secret
+  local api web ingress secret obs
   [ -f "$1" ] || return 1
   api=$(record_get "$1" backoffice-api)
   web=$(record_get "$1" backoffice-web)
   ingress=$(record_get "$1" backoffice-ingress)
+  obs=$(record_get "$1" "${obs_image}")
   fragment=$(record_get "$1" fragment)
   secret=$(record_get "$1" secretRelease)
   [[ ${api} =~ ${digest_re} && ${web} =~ ${digest_re} && ${ingress} =~ ${digest_re} ]] || return 1
+  [ -z "${obs}" ] || [[ ${obs} =~ ${digest_re} ]] || return 1
   [ -n "${fragment}" ] && [ -s "${fragment}" ] && [ -n "${secret}" ] || return 1
   export BACKOFFICE_API_IMAGE BACKOFFICE_WEB_IMAGE BACKOFFICE_INGRESS_IMAGE BACKOFFICE_SECRET_RELEASE_DIR \
     BACKOFFICE_OBSERVABILITY_SECRET_DIR BACKOFFICE_ALLOY_CONFIG_DIR
@@ -129,7 +137,11 @@ use_record() {
   BACKOFFICE_INGRESS_IMAGE=$(ref backoffice-ingress "${ingress}")
   BACKOFFICE_SECRET_RELEASE_DIR=${secret_releases}/${secret}
   BACKOFFICE_OBSERVABILITY_SECRET_DIR=${obs_secret_releases}/${secret}
-  BACKOFFICE_ALLOY_CONFIG_DIR=$(dirname "${fragment}")/alloy
+  if [ -n "${obs}" ]; then
+    BACKOFFICE_ALLOY_CONFIG_DIR=${obs_root}/${obs#sha256:}/alloy
+  else
+    BACKOFFICE_ALLOY_CONFIG_DIR=$(dirname "${fragment}")/alloy
+  fi
 }
 
 run_compose() {

@@ -1,6 +1,5 @@
 import {
   LegalDocumentKind,
-  compareLegalSections,
   legalDocumentPageResponseSchema,
   legalVersionComparisonSchema,
   type LegalDocumentDraftImport,
@@ -8,7 +7,8 @@ import {
   type LegalDocumentResponse,
   type LegalVersionComparison,
   type LegalVersionSummary,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
+import { compareLegalSections } from '@repo/legal-util';
 import {
   seedLegalDocumentPage,
   seedLegalFirstRevisionDraft,

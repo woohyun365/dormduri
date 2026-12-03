@@ -5,8 +5,9 @@ import {
   LegalDocumentKind,
   legalDocumentResponseSchema,
   type LegalDocumentKind as LegalDocumentKindValue,
-} from '@repo/shared/legal';
-import * as sharedLegal from '@repo/shared/legal';
+} from '@repo/legal-contract';
+import * as legalContract from '@repo/legal-contract';
+import * as legalUtil from '@repo/legal-util';
 // @ts-expect-error -- seed reference data is plain JS and intentionally imported for regression coverage
 import * as legalSeedData from '../../../prisma/seed-data/reference/legal-document-seed-data.js';
 // @ts-expect-error -- the legal version seed module is plain JS that reads the JSON data files
@@ -63,8 +64,14 @@ function readFirstRevisionDraft(
   ) as Record<string, unknown>;
 }
 
+// The Legal schemas are read through the two Legal library surfaces together, so a missing export fails as an assertion.
+const legalSurface = { ...legalContract, ...legalUtil } as unknown as Record<
+  string,
+  { safeParse?: unknown }
+>;
+
 function requireSharedSchema(name: string) {
-  const schema = (sharedLegal as unknown as Record<string, { safeParse?: unknown }>)[name];
+  const schema = legalSurface[name];
   expect(typeof schema?.safeParse, name).toBe('function');
   return schema as unknown as { safeParse: (value: unknown) => { success: boolean } };
 }

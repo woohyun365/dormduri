@@ -1,8 +1,8 @@
 # Infra 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-11-27
-**확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27)
+**확인일**: 2026-12-02
+**확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(repository-structure의 `infra.arch.code-unit` Legal library 표·경계 수단, 2026-12-01), [#1084의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7317774374)(`infra.arch.code-unit` 재검토 조건 판정, 2026-12-02), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(`infra.arch.code-unit` 표에 없는 tag와 contract·util 이름·외부 의존 검사, 2026-12-02)
 **근거**: [Production runtime topology](../platform/production-runtime-topology.md), [Web 단계 배포](../../../infra/runbooks/release/web-stage-deploy.md), [API 단계 배포](../../../infra/runbooks/release/api-stage-deploy.md), [백오피스 단계 배포](../../../infra/runbooks/release/backoffice-stage-deploy.md), [Production environment](../../deploy/production-environment.md), [Domain/SWE/Web/infra pack](../../development/agent-workflows/domain/swe-web/infra.md)
 
 `Domain/SWE/Web/infra` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -32,15 +32,51 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: app은 배포 shell, 기능은 domain별 종류 library. app 넷은 진입점·설정·route·조립만 두고, 기능은
-  `packages/<domain>/<type>` library(feature·ui·data-access·util)로 옮긴다. 두 domain 이상이 쓸 때만 `packages/shared/<type>`에
-  두고, 지금 `packages/shared`의 domain별 contract는 그 domain을 옮길 때 `packages/<domain>/contract`로 나눈다. 옮기기는 영역을
-  다시 만들 때 하고 Legal이 첫 영역이다. 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다
-- 근거: 바뀐 library만 검사해 CI가 가벼워지고, domain 경계를 tag 규칙 lint가 막는다. library마다 설정 파일이 늘어나므로 Legal
-  시범 뒤 나머지 영역의 type 표를 정한다. code·import 경로·build 입력을 다시 써야 해서 되돌리는 비용이 크다(`costly`)
+  `packages/<domain>/<type>` library(feature·ui·data-access·util. contract는 util의 schema 갈래)로 옮긴다. 두 domain 이상이 쓸 때만
+  `packages/shared/<type>`에 두고, 지금 `packages/shared`의 domain별 contract는 그 domain을 옮길 때 `packages/<domain>/contract`로
+  나눈다. 옮기기는 영역을 다시 만들 때 하고 Legal이 첫 영역이다. Legal은 공유 package의 contract와 순수 규칙만 옮겼고 app 안 Legal
+  기능 code는 app에 있다. 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. library 이름·type·tag와 만들지 않은 type의 만들
+  조건은 아래 표가 원본이다. tag는 project `package.json`의 `nx.tags`이고, 모든 project(app·library·`e2e`·infra 계약 test)가 tag를 갖는다
+
+  | type                               | 경로                      | package                | tag                           | 의존                   | 상태                                                                                                                                                                                                      |
+  | ---------------------------------- | ------------------------- | ---------------------- | ----------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | contract                           | `packages/legal/contract` | `@repo/legal-contract` | `scope:legal`·`type:contract` | `zod`                  | 있음                                                                                                                                                                                                      |
+  | util(순수 규칙)                    | `packages/legal/util`     | `@repo/legal-util`     | `scope:legal`·`type:util`     | `@repo/legal-contract` | 있음                                                                                                                                                                                                      |
+  | feature-web·ui-web·data-access-web | `packages/legal/<type>`   | `@repo/legal-<type>`   | —                             | —                      | 만들지 않음(만들 조건: Web Legal code가 import하는 app 내부 module(사용자 Web `screens/ui`·`config/env`·관측, 백오피스 Web `ui/*`·`client/*`)이 library가 될 때)                                          |
+  | feature-api·data-access-api        | `packages/legal/<type>`   | `@repo/legal-<type>`   | —                             | —                      | 만들지 않음(만들 조건: API Legal code가 import하는 platform·인증·접근 제어·감사 module이 library가 될 때. 두 API가 함께 쓰는 server library는 BE 결정 `be.domain.owner-unit/backoffice`를 먼저 다시 본다) |
+
+  tag 허용 표는 project graph 검사(`scripts/ci/lanes/project-graph-boundary.mjs`)의 상수다. type은 contract → contract·config,
+  util → util·contract·config, data-access-api → contract·util·config, app-web → contract·util·config, app-api →
+  contract·util·data-access-api·config, e2e → app·contract·util·config, test·config → config를 의존할 수 있다. scope는 legal →
+  legal·tooling, shared → shared·tooling과 Legal contract(전환 예외: 공유 package의 가입 요청·백오피스 Legal API contract가 쓴다. 그 둘이
+  자기 domain library로 옮겨지면 지운다), user·backoffice → 자기 scope·legal·shared·tooling이다. tooling·e2e·infra scope는 scope 제약
+  없이 type 제약만 받는다. project마다 scope·type tag가 하나씩이고 이 표가 이름 붙인 값이어야 해서, 표에 없는 tag나 오타는 실패한다.
+  같은 검사가 `@repo/<domain>-contract`·`@repo/<domain>-util` 이름에 그 type tag를 요구하고, contract·util type의 외부 runtime 의존
+  (`dependencies`·`peerDependencies`·`optionalDependencies`)을 `zod`로 제한한다(나머지는 workspace project). 사용자 Web 화면
+  `model/`이 이 두 type을 이름으로 열기 때문이다(FE 결정 `fe.comp.renderer-neutral-import-allowlist`). 다른 외부 package가 필요하면
+  이 기록을 개정한다
+
+- 근거: domain 경계를 project graph의 tag 허용 표 검사가 CI에서 막고(graph의 모든 의존, tag가 없거나 표에 없는 project는 실패), image의
+  workspace COPY·build 줄을 같은 graph에서 만들고 검사한다. 바뀐 library만 검사해 lane이 주는 것은 그 library에 app 일부만 기댈 때다
+  (Legal library 둘은 app 넷이 모두 기대어 Legal만 바꿔도 product lane이 그대로다, 2026-12-02 측정). library마다 설정 파일이 늘어나므로 Legal
+  시범 뒤 나머지 영역의 type 표를 정한다. Legal 기능 code는 모두 app 내부 module을 import해 그 module이 library가 되기 전에는 옮기지
+  않는다. code·import 경로·build 입력을 다시 써야 해서 되돌리는 비용이 크다(`costly`)
+- 이전 선택: 2026-11-26 domain 경계 수단은 tag 규칙 lint(ESLint). 바꾼 이유: Nx ESLint 규칙과 Conformance 규칙 모두 새
+  devDependency가 필요해, 새 dependency 없이 기존 project graph 경계 검사를 넓혀 graph의 모든 의존에 tag 허용 표를 적용한다. 출처
+  #1084, Owner 확인 2026-12-01
 - 기각한 대안: app 안 기능 폴더(바뀐 부분만 검사하는 단위가 app이라 CI가 줄지 않고 경계는 손으로 쓴 lint뿐이다), domain마다
   app(`apps/<domain>/{web,api}`. 배포 단위가 domain 수만큼 늘어 route·인증 공유와 CD 비용이 크다)
-- 재검토 조건: Legal library 시범에서 library 설정·build 비용이 바뀐 부분만 검사하는 이득보다 클 때, 저장소 모양을 다시 정할 때
-- 출처: #1023, Owner 확인 2026-11-26(code 구조와 도구 "Nx + domain library")
+- 재검토 조건: 다음 domain library도 app 넷이 모두 기대어 바뀐 library만 검사하는 lane이 줄지 않을 때, 저장소 모양을 다시 정할 때
+  - 판정(2026-12-02, #1084, Owner 확인 2026-12-02): 이전 조건 "Legal library 시범에서 library 설정·build 비용이 바뀐 부분만 검사하는
+    이득보다 클 때"에 닿았다. 비용은 설정 파일 12(library 둘 × `package.json`·tsconfig 둘·vitest·ESLint·README), Shared contract gate
+    명령열 중앙값 6.8초 → 9.7초, image마다 Legal tsc 두 단계 약 4초다. 이득은 lane·project 수로 없다. Legal 순수 규칙만 바꾼 변경과
+    Legal 밖 공유 contract만 바꾼 변경은 Nx affected project 6·CI lane 5가 전후 같고, Legal contract만 바꾼 변경은 project 6 → 8, CI
+    lane 6 → 5다(product lane 다섯은 그대로, 빠진 agent workflow lane은 agent test 표본 경로를 공유 package에 남는 contract로 옮긴
+    몫이다). app 넷이 두 library에 모두 기대기 때문이다. 결론은
+    유지다. tag 경계 검사와 graph로 만드는 image workspace 줄이 이득이고, 위 근거의 lane 문장과 이 재검토 조건을 측정대로 고쳤다
+- 출처: #1023, Owner 확인 2026-11-26(code 구조와 도구 "Nx + domain library"). Legal library 표·경계 수단은 #1084, Owner 확인
+  2026-12-01(library 둘 `contract`·`util`, 표 원본은 이 기록, project graph 검사). 재검토 판정과 근거·재검토 조건 고침, 표에 없는
+  tag 실패와 contract·util 이름·외부 의존 검사는 #1084, Owner 확인 2026-12-02
 - pack 결정: [infra.arch.code-unit](../../development/agent-workflows/domain/swe-web/infra.md#infraarchcode-unit)
 
 #### infra.arch.test-placement
@@ -147,9 +183,12 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   서비스의 publish role만, record job은 `contents: write`만 갖는다. API 단계의 migrate·grant·role smoke는 승인 뒤 host의 SSM
   document가 rollout 전에 one-off container로 돌리고, secret은 host role이 꺼내므로 workflow는 secret과 DB에 닿지 않는다. 백오피스
   단계는 `backoffice-cd.yml`의 deploy job이 environment `production-backoffice`의 승인 뒤에만 백오피스 deploy role을 받는다. 백오피스
-  API는 migration을 돌리지 않는다. 같은 DB schema를 쓰므로 승인 전에 schema gate job(`actions: read`)이 이 commit의
-  `packages/database/prisma`가 마지막으로 host 배포에 성공한 `api-cd` push commit과 같은지 보고, 다르면 같은 commit의 `api-cd` 배포
-  성공을 기다리며(상한 90분) 실패·취소·없음이면 멈춘다
+  API는 migration을 돌리지 않는다. `main` push는 상위 배포 workflow `deploy.yml`이 받아 배포 입력이 바뀐 서비스의 CD를 api(migrate
+  → rollout) → backoffice → web 순서로 부른다. 부르는 job은 environment·deploy role을 갖지 않고 그 CD의 repository secret(publish
+  role, `web-cd`는 Web Analytics token도)만 넘기며, 부른 CD는 build 뒤 runtime이 지금 serving 기록과 같으면 승인 요청 없이
+  배포를 건너뛴다(가장 최근 기록이 `maintenance`면 배포). CD 자체 dispatch(기록된 묶음의 `deploy`·`rollback`·`maintenance`)는 그대로다. 같은 DB schema를 쓰므로 승인
+  전에 schema gate job(`contents: read`)이 이 commit의 `packages/database/prisma`가 마지막 build 경로 API 배포 기록(상위 workflow가 부른 `api-cd`의 deploy Release)의 source commit과
+  같은지 보고 다르면 멈춘다(rollback·dispatch 기록은 schema를 바꾸지 않아 세지 않는다)
 - 근거: 검증 권한과 배포 권한이 갈리고, 되돌릴 수 없는 적용 전에 Owner가 build log의 mask와 실행을 본다. 승인 지점 하나가 image
   rollout과 migration을 함께 지킨다. Migration은 앞으로만 가므로(forward-fix) 되돌리는 대신 승인 전에 변경을 본다. 승인은 직무
   분리가 아니라 의도적으로 멈추는 지점이라 self-approval을 허용한다. Long-lived access key 없이 OIDC 단기 credential만 쓴다
@@ -161,5 +200,7 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   완료 확인과 순서), 사용자 release 선언 뒤 expand-contract가 한 배포를 여러 단계로 나눌 때
 - 출처: #696, #890(재검토 조건 "API 단계가 DB migration을 CD에 넣을 때"가 걸려 다시 보고 같은 선택지를 유지), #974(재검토 조건
   "다른 서비스 CD가 같은 DB schema를 쓰게 될 때"가 걸려 다시 보고 같은 선택지를 유지하고 schema gate를 더함), Owner 확인
-  2026-10-27·2026-11-04(서비스별 workflow, schema가 바뀐 push는 `api-cd` migrate 뒤 백오피스 rollout)·2026-11-11
+  2026-10-27·2026-11-04(서비스별 workflow, schema가 바뀐 push는 `api-cd` migrate 뒤 백오피스 rollout)·2026-11-11·2026-12-01(#1094:
+  `main` push는 상위 배포 workflow 하나가 받아 서비스별 CD를 부름, 서비스별 environment·role은 그대로, schema gate 원천은 build 경로
+  API 배포 기록)
 - pack 결정: [infra.ci.deploy-authority](../../development/agent-workflows/domain/swe-web/infra.md#infracideploy-authority)

@@ -51,7 +51,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    untracked이거나 `--basis` commit 뒤 바뀌었으면 `reference-path-changed`, `--basis`가 commit이 아니면 비교하지 않고 `warnings`에 `reference-paths-unchecked`). 바뀐 파일은 `paths`에 둡니다(ignored 파일은 바뀜을 검사할
    수 없음). `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native review --parent-subject <absolute-subject-path> --session ${CLAUDE_SESSION_ID}`로
    `logHeader`를 받습니다.
-   - `paths`의 `.omc/`·`.omx/`·`.codex/state/`·`.claude/projects/` 아래 경로는 `local-state-path:<path>`로, Home(`~`) 경로와
+   - `paths`의 `.codex/state/`·`.claude/projects/` 아래 경로는 `local-state-path:<path>`로, Home(`~`) 경로와
      절대 경로는 `path-not-repository-relative:<path>`로 거부됩니다(`lifecycleDraft`도 같음). 추적 `.claude/` 설정·skill·역할
      파일은 해당하지 않습니다.
    - `request`에 완료형 구현 서술(`고쳤다`·`구현했다` 등)이 있으면 출력 `warnings`에 `request-implementation-marker`가 나오고 packet
@@ -89,11 +89,16 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   남고 stdout은 `error=`입니다. 구성원 일부만 등록된 뒤 실패했으면 `registered`의 task를
   `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native release --task <taskId> --not-dispatched`로 닫습니다.
 - 통과하면 `reviewers[]`에 구성원마다 `taskId`, 등록한 호출 전체인 `invocationFile`, `specFile`, `packetFile`·`promptFile`·
-  `runnerFile`·`inputsFile`이 있습니다. Agent는 `invocationFile`의 JSON(`subagent_type`·`model`·`description`·`prompt`)을 그대로
+  `runnerFile`·`evidenceSummaryFile`·`inputsFile`이 있습니다. Agent는 `invocationFile`의 JSON(`subagent_type`·`model`·`description`·`prompt`)을 그대로
   입력으로 호출합니다. 짧은 `agentInput`(marker 한 줄, hook이 prompt를 주입)도 결과에 남지만 기본 경로가 아닙니다. Hook 뒤
   거부(auto classifier 판정 누락 등)로 `task already attempted`가 된 task는 같은 호출을 다시 보내지 않고
   [registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)대로 그 `specFile`을 새로
   `prepare`해 전체 `invocation`으로 한 번 보냅니다(native subject 경로는 새 review).
+- `evidenceSummaryFile`(`.artifacts/tools/claude-review-packets/<reviewId>.evidence.json`)은 reviewer가 record 원출력보다 먼저
+  읽는 증거 요약입니다. Record마다 이름·`command`·exit·log 결과 조각(test·통과·실패 수, 실패 test 이름과 첫 실패 줄, 형식 모름),
+  runner evidence `gaps[]`의 증거 공백표, `--basis` 대비 바뀐 code 줄 coverage가 듭니다. 결과의 `shadowRecord`는 선택기 그림자
+  기록(`.artifacts/tools/evidence-selector/shadow/<reviewId>.json`)이고 reviewer 입력이 아닙니다. 쓰지 못하면 `shadowError`만
+  남고 등록은 그대로입니다.
 - `reviewerRole`(역할과 선택 이유), `warnings`, `criteriaSelection`, 2회차부터 `deltaScope`가 함께 남습니다. Checkout을 여러
   세션이 함께 쓰는 운영이면 Agent 호출 전에 `boardLine`을 그 조율 기록에 적습니다(`--board-session <세션 이름>`,
   `--board-checkout main|product-clone`으로 채움).
@@ -122,7 +127,16 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   경로에만 쓰고 tracked 파일과 리뷰 read path를 바꾸지 않습니다. 문서 검사·같은 유형 검색·evidence 재현·diff record는 매 회차 다시
   돌립니다. Evidence 재현 record는 `runner-read-trace.mjs`로 감쌉니다. 감싼 실행
   `node scripts/agents/common/runner-read-trace.mjs --header "<logHeader>" --out <trace.json> --log <log> -- <명령>`이 log를 쓰고,
-  record `command`는 감싼 명령(argv를 공백으로 이은 문자열), `outputPaths`는 그 log와 trace입니다.
+  record `command`는 감싼 명령(argv를 공백으로 이은 문자열), `outputPaths`는 그 log와 trace입니다. Runner를 돌리기 전에 같은
+  `review-run` 인자에 `--budget-check`를 더해 한 번 실행합니다(`--out`은 등록과 다른 디렉터리. `--runner-evidence`는 이어 쓸
+  record가 있는 회차에만 그 record를 담은 evidence로 줌). 결정적 검사·packet·등록 없이 prompt 부분별 글자 수와 남은 글자 수를
+  stdout 한 줄과 `<out-dir>/budget-check.json`에 내고, 12,000자를 넘으면 exit 1이니 큰 부분을 줄인 뒤 runner를 돌립니다. Runner가
+  뺀 검사는 runner evidence 최상위 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`none`)로 적고, 이유가
+  빈 행은 `runner-gap-reason-missing`으로 등록되지 않습니다. Node test record를 `NODE_V8_COVERAGE=<출력 경로 아래 새 디렉터리>`로
+  돌려 그 디렉터리를 record `coverageDir`로 적으면 증거 요약이 바뀐 code 줄 coverage를 셉니다. 그림자 기간에는 PR 첫 회차 runner
+  전에 그 PR base commit의 index(`.artifacts/tools/evidence-selector/index/<sha>.json`)가 없으면
+  `node scripts/agents/common/evidence-selector.mjs index --base <base sha>`를 한 판 돌립니다(독립 clone, 무거운 결정적 검사 한 판
+  규칙, 이 저장소에서 약 4.4분). `review-run`은 `--basis`가 가리키는 commit의 index로 그림자 기록을 씁니다.
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지
   않습니다.
 
@@ -228,13 +242,16 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
 
 - Reviewer prompt는 12,000자를 넘을 수 없습니다. 결과 template은 `.artifacts/tools/claude-review-packets/<reviewId>.template.json`으로
   빠지고 prompt에는 `KNU_REVIEW_RESULT_TEMPLATE_FILE:<경로> <digest>` 한 줄과 먼저 읽으라는 지시만 남습니다(등록 뒤 바뀌면 정산이
-  `review-template-changed`로 거부). Parent 경로는 packet이 파일로 빠진 뒤 크기입니다. Runner 기록의 `environment`·`outputPaths`는
-  `<reviewId>.runner.json`으로 빠지고 prompt에는 `KNU_REVIEW_RUNNER_FILE:<경로> <digest>` 한 줄과 기록마다 `command`·`exit`·
-  `observedResult`만 남습니다. Reviewer는 그 파일의 `commandsActuallyRun`을 결과에 그대로 옮기고, 등록 뒤 파일이 바뀌면 정산이
-  `review-runner-file-changed`로 거부합니다. 넘으면 오류가 부분별 글자 수(`instructions`·`runner records`·`acceptance and criteria`·
-  `context`·`round`·`files`)를 내니 큰 부분을 줄입니다. 보통은 기록의 `command`·`observedResult`라서 runner 기록의 낱개 줄은 log에
-  두고 record에는 요약 조각만 둡니다. 긴 명령은 script 파일에 두고 record `command`에는 그 실행 한 줄을 적습니다(`command` 글자가
-  prompt에 그대로 실립니다). `e3`에서 넘으면 구성원 배정 줄이 없는 `e2`를 고려합니다.
+  `review-template-changed`로 거부). Parent 경로는 packet이 파일로 빠진 뒤 크기입니다. Runner 기록은 `<reviewId>.runner.json`
+  (`commandsActuallyRun`)과 증거 요약 `<reviewId>.evidence.json`으로 빠지고, prompt에는 `KNU_REVIEW_RUNNER_FILE:<경로> <digest>`
+  한 줄과 runner 부분(요약을 먼저 읽으라는 지시 한 줄, `KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<경로> <digest>` 한 줄, record 수·exit 0
+  아닌 수 한 줄. RED record가 있으면 RED 안내 줄, 이어 쓴 record는 그 record 줄이 더해짐)만 남아 runner 부분이 record 수와
+  무관합니다. Reviewer는 runner 파일의 `commandsActuallyRun`을 결과에 그대로 옮기고, 등록 뒤 runner 파일이 바뀌면
+  `review-runner-file-changed`, 요약 파일이 바뀌면 `review-evidence-summary-changed`로 정산이 거부합니다. 넘으면 오류가 부분별 글자
+  수(`instructions`·`runner records`·`acceptance and criteria`·`context`·`round`·`files`)를 내니 큰 부분을 줄입니다. 보통은 기준
+  문서·요구 원천(`acceptance and criteria`)이나 이어 쓴 record 줄입니다. runner 기록의 낱개 줄은 log에 두고 record에는 요약 조각만
+  둡니다. 긴 명령은 script 파일에 두고 record `command`에는 그 실행 한 줄을 적습니다(이어 쓴 record의 `command` 글자는 prompt에
+  그대로 실립니다). Runner 전에 `--budget-check`(Runner 환경)로 미리 잽니다. `e3`에서 넘으면 구성원 배정 줄이 없는 `e2`를 고려합니다.
 - `reviewerSpec`의 prompt는 고치지 않고 등록합니다. `review`가 reviewer마다 prompt digest를
   `.artifacts/tools/claude-review-packets/<reviewId>.prompt.json`에 남기고, 등록은 다른 prompt를 `review-prompt-changed`로, 기록이
   없거나 packet 파일 줄이 빠진 prompt를 `review-prompt-unbound`로 거부합니다(registry 직접 등록도 같음). 바꿀 것이 있으면 `review`를

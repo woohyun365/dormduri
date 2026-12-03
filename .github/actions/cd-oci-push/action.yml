@@ -1,0 +1,62 @@
+name: CD OCI push
+description: >-
+  Push the scanned OCI layouts to the registry without changing their digests, tagged `sha-<commit>`. Run it after
+  cd-oci-build, cd-assume-role and cd-registry-login. A composite action declares its outputs, so the outputs list every
+  CD image (`scripts/infra/user-host/cd-workflow-text.test.mjs` checks them against the release-record stages).
+
+inputs:
+  registry:
+    description: The registry host from cd-registry-login.
+    required: true
+  images:
+    description: The image names, space separated, in the order the deploy records list them.
+    required: true
+
+outputs:
+  api_digest:
+    description: The dormduri/api digest.
+    value: ${{ steps.push.outputs.api_digest }}
+  api_migrate_digest:
+    description: The dormduri/api-migrate digest.
+    value: ${{ steps.push.outputs.api_migrate_digest }}
+  observability_config_digest:
+    description: The dormduri/observability-config digest.
+    value: ${{ steps.push.outputs.observability_config_digest }}
+  web_digest:
+    description: The dormduri/web digest.
+    value: ${{ steps.push.outputs.web_digest }}
+  ingress_digest:
+    description: The dormduri/ingress digest.
+    value: ${{ steps.push.outputs.ingress_digest }}
+  backoffice_api_digest:
+    description: The dormduri/backoffice-api digest.
+    value: ${{ steps.push.outputs.backoffice_api_digest }}
+  backoffice_web_digest:
+    description: The dormduri/backoffice-web digest.
+    value: ${{ steps.push.outputs.backoffice_web_digest }}
+  backoffice_ingress_digest:
+    description: The dormduri/backoffice-ingress digest.
+    value: ${{ steps.push.outputs.backoffice_ingress_digest }}
+  backoffice_observability_config_digest:
+    description: The dormduri/backoffice-observability-config digest.
+    value: ${{ steps.push.outputs.backoffice_observability_config_digest }}
+
+runs:
+  using: composite
+  steps:
+    # 검사한 layout을 digest 그대로 올린다. tag immutability라 같은 commit의 두 번째 push는 거부된다.
+    - name: Push the scanned layouts without changing their digests
+      id: push
+      shell: bash
+      env:
+        REGISTRY: ${{ inputs.registry }}
+        IMAGES: ${{ inputs.images }}
+      run: |
+        read -ra names <<<"$IMAGES"
+        for name in "${names[@]}"; do
+          skopeo copy --quiet --all --preserve-digests \
+            "oci:$RUNNER_TEMP/$name.oci" "docker://$REGISTRY/dormduri/$name:sha-$GITHUB_SHA"
+          digest=$(jq -r '.manifests[0].digest' "$RUNNER_TEMP/$name.oci/index.json")
+          echo "${name//-/_}_digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "dormduri/$name@$digest"
+        done

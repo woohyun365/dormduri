@@ -115,7 +115,10 @@ src/screens/
 [`apps/web/test/architecture/presentation-lint.spec.ts`](../../test/architecture/presentation-lint.spec.ts)입니다.
 
 - import 허용 목록: 같은 `model/` 안 상대 경로, 공용 순수 module `src/screens/ui/model/`로 가는 상대 경로, `@repo/shared/**`,
-  `zod`. 그 밖(Next.js·React·React DOM·React Native·Expo·Node builtin·`@/` alias·목록 밖 package)은 값 import뿐 아니라
+  renderer 중립 type의 domain library(`@repo/<domain>-contract`·`@repo/<domain>-util`, 예: `@repo/legal-contract`·`@repo/legal-util`.
+  하위 경로 없이 package 이름만. 그 이름의 project는 같은 type tag를 갖고 외부 runtime 의존이 `zod`뿐이라는 것을
+  `scripts/ci/lanes/project-graph-boundary.mjs`가 검사합니다), `zod`. domain library의 다른 type(`@repo/<domain>-feature-web`·`-ui-web`·`-data-access-web` 등)과
+  그 밖(Next.js·React·React DOM·React Native·Expo·Node builtin·`@/` alias·목록 밖 package)은 값 import뿐 아니라
   `import type`·inline `type`·`export … from`·`export *`·`import x = require()`도 error입니다. 기능의 공개 entry(`@/screens/<기능>`)도
   React 화면을 끌고 오므로 막힙니다. `ui/model/`도 alias(`@/screens/ui/model/…`)로는 막힙니다.
 - 상대 경로: `model/` 밖으로 나가는 상대 경로(`../components/...`, 기능 root를 가리키는 `'./..'`·`'../..'`)는 error입니다. 파일 깊이별
@@ -127,13 +130,16 @@ src/screens/
   error입니다. 같은 이름의 지역 변수·매개변수는 통과합니다. 필요한 값은 `model/` 밖 Web 표현이 인자로 넘깁니다.
 - 문법: 동적 `import()`, `import('…')` type 표현, `require()`, JSX는 error입니다.
 - 위 import 규칙(Sentry 제한·기능 내부 import 금지)과 값 규칙도 `model/` 파일에 그대로 걸립니다.
-- `packages/shared/src/**/*.ts`도 `packages/shared/eslint.config.mjs`에서 같은 전역·문법 규칙과 허용 목록(package 안 상대 경로, `zod`)을
-  받습니다. 규칙 test는 `packages/shared/test/architecture/renderer-neutral-boundary.spec.ts`이고, 그 spec이 실제 src 전체를 lint해
-  `pnpm shared:test`·CI shared 단계에서 위반을 막습니다. `pnpm shared:lint`(`pnpm lint`·`pnpm check`가 부름)도 glob을 ESLint에 넘겨
-  src·test 전체를 lint합니다. package 밖 상대 경로는 lint가 아니라 `tsc`의 `rootDir`(TS6059)가 `.ts` 파일에서 막고, package 밖
-  `.d.ts`를 가리키는 `import type`은 둘 다 통과합니다.
+- renderer 중립 package도 package마다 자기 `eslint.config.mjs`에서 같은 전역·문법 규칙과 허용 목록을 받습니다.
+  `packages/shared/src/**/*.ts`는 package 안 상대 경로, `zod`, 공유 package가 쓰는 Legal contract(`@repo/legal-contract`),
+  `packages/legal/contract/src/**/*.ts`는 package 안 상대 경로와 `zod`, `packages/legal/util/src/**/*.ts`는 package 안 상대 경로,
+  `@repo/legal-contract`, `zod`입니다. 규칙 test는 package마다 `test/architecture/renderer-neutral-boundary.spec.ts`이고, 그 spec이
+  실제 src 전체를 lint해 `pnpm shared:test`·CI Shared contract gate에서 위반을 막습니다. `pnpm shared:lint`(`pnpm lint`·`pnpm check`가
+  부름)도 세 package의 src·test 전체를 lint합니다. package 밖 상대 경로는 lint가 아니라 `tsc`의 `rootDir`(TS6059)가 `.ts` 파일에서
+  막고, package 밖 `.d.ts`를 가리키는 `import type`은 둘 다 통과합니다.
 - 경로 소속:
-  - `portable-now`: `src/screens/*/model/**`와 `packages/shared/src/**/*.ts`(둘 다 test 파일 제외)
+  - `portable-now`: `src/screens/*/model/**`, `packages/shared/src/**/*.ts`, renderer 중립 type domain library의
+    `packages/*/contract/src/**/*.ts`·`packages/*/util/src/**/*.ts`(모두 test 파일 제외)
   - `web-only`: `src/screens`의 `model/` 밖 파일과 그 밖 `apps/web/src/**`(BFF·navigation·storage·route 포함)
   - `second-consumer-candidate`: 지금 없음. 두 번째 renderer를 승인할 때 정합니다
   - `not-worth-sharing`: 기존 화면 계층 model(`apps/web/src/main/model/**`). 검사하지 않습니다

@@ -1,8 +1,8 @@
 # FE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-11-26
-**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26)
+**확인일**: 2026-12-02
+**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02)
 **근거**: [새 화면 계층](../../../apps/web/src/screens/README.md), [시각 값 token](../../../apps/web/src/styles/tokens/README.md), [Landing 화면](../../../apps/web/src/screens/landing/README.md), [Legal 화면](../../../apps/web/src/screens/legal/README.md), [백오피스 디자인 지침](../../../apps/backoffice-web/src/ui/README.md), [Domain/SWE/Web/FE pack](../../development/agent-workflows/domain/swe-web/fe.md)
 
 `Domain/SWE/Web/FE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -17,35 +17,44 @@
 
 - 판정: Ask
 - 상태: validated
-- 고른 선택지: `packages/shared/src/**/*.ts`와 `apps/web/src/screens/*/model/**`를 검사하고 `**/__tests__/**`·`*.{test,spec}.{ts,tsx}`는
-  뺀다. 새 model 파일은 목록 수정 없이 glob으로 들어온다. 경로 소속은 `portable-now` = 두 범위, `web-only` = `src/screens`의 `model/`
+- 고른 선택지: `packages/shared/src/**/*.ts`, renderer 중립 type domain library의 `packages/*/contract/src/**/*.ts`·
+  `packages/*/util/src/**/*.ts`(지금 `packages/legal/contract`·`packages/legal/util`), `apps/web/src/screens/*/model/**`를 검사하고
+  `**/__tests__/**`·`*.{test,spec}.{ts,tsx}`는 뺀다. 새 model 파일은 목록 수정 없이 glob으로 들어오고, 새 contract·util domain
+  library는 그 package의 ESLint config에 같은 블록을 둔다(이름의 type tag와 외부 runtime 의존은 project graph 검사가 막는다,
+  `infra.arch.code-unit`). 경로 소속은 `portable-now` = 세 범위, `web-only` = `src/screens`의 `model/`
   밖 파일과 그 밖 `apps/web/src/**`(BFF·navigation·storage·route 포함), `second-consumer-candidate` = 지금 없음,
   `not-worth-sharing` = 기존 화면 계층 model(`apps/web/src/main/model/**`)이다. 설정은 `apps/web/eslint.config.mjs`와
-  `packages/shared/eslint.config.mjs`의 renderer 중립 블록이다
+  renderer 중립 package마다의 `eslint.config.mjs`(`packages/shared`·`packages/legal/contract`·`packages/legal/util`) renderer 중립
+  블록이다
 - 근거: 영향은 lint·test 범위이고 제품 동작·contract·data는 바뀌지 않는다. 기존 `apps/web/src/main/model/**`은 새 화면 계층으로 바뀌면
   지울 화면이라 검사를 보강하지 않고, 그 안의 `mainRoutes.ts`가 `next`의 `Route` type을 import해 범위에 넣으면 기존 화면 수정이나 예외가
   필요하다. 비가역이 아니고 설정 revert로 되돌린다
 - 기각한 대안: 기존 `main/model`의 순수 파일을 명시 목록으로 함께 검사(지울 화면에 검사를 보강하고 지울 때 목록도 지워야 한다), screens
   model 파일 명시 목록(목록에 넣지 않은 새 model 파일이 검사 밖에 남는다)
+- 이전 선택: 2026-10-20 검사 범위는 `packages/shared/src/**/*.ts`와 `apps/web/src/screens/*/model/**` 둘. 바꾼 이유: Legal contract와
+  순수 규칙을 공유 package에서 domain library 둘로 옮겨 화면 model이 그 library를 import하므로, renderer 중립 type(contract·util)
+  library의 src도 같은 검사를 받는다(model 허용 목록 개정과 같은 경계). 출처 #1084, Owner 확인 2026-12-01
 - 재검토 조건: `model/` 밖에 순수 module을 두는 구조가 생길 때, 두 번째 renderer를 승인할 때(`second-consumer-candidate` 판정),
   기존 화면 계층 model을 지운 뒤(`not-worth-sharing` 줄 정리)
-- 출처: #659, Owner 확인 2026-10-20
+- 출처: #659, Owner 확인 2026-10-20. domain library 범위는 #1084, Owner 확인 2026-12-01
 - pack 결정: 없음
 
 #### fe.comp.renderer-neutral-guard-tool
 
 - 판정: Ask
 - 상태: validated
-- 고른 선택지: 두 package의 ESLint config에 블록을 하나씩 두고 ESLint core 규칙만 쓴다. `no-restricted-imports`(import 허용 목록),
+- 고른 선택지: Web과 renderer 중립 package마다(`packages/shared`·`packages/legal/contract`·`packages/legal/util`) ESLint config에 블록을
+  하나씩 두고 ESLint core 규칙만 쓴다. `no-restricted-imports`(import 허용 목록),
   `no-restricted-globals`(`window`·`document`·`navigator`·`location`·`history`·`localStorage`·`sessionStorage`·`indexedDB`·
   `globalThis`·`self`·`process`), `no-restricted-syntax`(동적 `import()`, `import('…')` type 표현, `require()`, Web은 JSX도). Web model
   블록은 앞 screens 블록의 Sentry path·기능 entry pattern·raw 값 pattern을 함께 다시 담고, model 깊이별 블록이 `model/` 밖으로 나가는
   상대 경로를 막는다. 규칙 test는 ESLint Node API로 금지·허용·범위 밖 fixture와 effective config를 단언한다
-  (`apps/web/test/architecture/presentation-lint.spec.ts`, `packages/shared/test/architecture/renderer-neutral-boundary.spec.ts`)
+  (`apps/web/test/architecture/presentation-lint.spec.ts`, renderer 중립 package마다 `test/architecture/renderer-neutral-boundary.spec.ts`:
+  `packages/shared`·`packages/legal/contract`·`packages/legal/util`)
 - 근거: 새 화면 계층 lint와 같은 방식이라 editor와 기존 lint·test 명령이 돌고 새 dependency가 없다. Web model은 `pnpm lint`·
-  `pnpm check`·CI Web lint가 막고, shared src 전체는 spec의 실제 src lint가 `pnpm shared:test`·CI shared 단계에서 막는다
-  (`pnpm shared:lint`도 src·test 전체를 lint한다). 전역 판정이 scope를 봐서 같은 이름의 지역 변수(shared `legal/contract.ts`의
-  `document` 매개변수)를 통과시킨다. flat config는 같은 규칙을 다시 정한 뒤 블록의 option으로
+  `pnpm check`·CI Web lint가 막고, renderer 중립 package의 src 전체는 package마다 spec의 실제 src lint가 `pnpm shared:test`·CI Shared
+  contract gate에서 막는다(`pnpm shared:lint`도 세 package의 src·test 전체를 lint한다). 전역 판정이 scope를 봐서 같은 이름의 지역
+  변수(Legal contract `contract.ts`의 `document` 매개변수)를 통과시킨다. flat config는 같은 규칙을 다시 정한 뒤 블록의 option으로
   앞 option을 바꾸므로 model 블록이 앞 규칙을 다시 담고 test가 effective config로 확인한다. 새 JSX transform은 `react/jsx-runtime`
   import를 source에 쓰지 않아 import 규칙만으로는 JSX를 못 잡으므로 JSX 문법을 막는다. `process`는 `process.env`를 포함해 전역 전체를
   막는다(React Native에 Node `process` 계약이 없다). 불확실성은 이름 목록 밖 전역, type 위치의 DOM 참조(`HTMLElement`·`MouseEvent`
@@ -56,8 +65,11 @@
 - 기각한 대안: TypeScript compiler API test(전역을 scope로 가리려면 type checker가 필요하고 editor 피드백이 없으며 판정 code가 두
   package에 중복된다), 파일 문자열 scan test(`document` 매개변수 오탐, 여러 줄 import 같은 문법 한계), 새 공통 ESLint preset(각
   package config에 블록만 더한다)
+- 이전 선택: 2026-10-20 블록 자리는 Web과 `packages/shared` 두 package의 ESLint config, 규칙 test는 그 둘의 spec. 바꾼 이유: 검사 범위가
+  renderer 중립 type domain library로 넓어져(`fe.comp.renderer-neutral-guard-scope`) 그 package마다 같은 블록과 spec을 둔다. 출처
+  #1084, Owner 확인 2026-12-01
 - 재검토 조건: 이름 목록 밖 전역이 리뷰에서 실제로 나올 때(목록 개정), ESLint major 상향으로 core 규칙 동작이 바뀔 때(fixture 재실행)
-- 출처: #659, Owner 확인 2026-10-20
+- 출처: #659, Owner 확인 2026-10-20. domain library 블록은 #1084, Owner 확인 2026-12-01
 - pack 결정: 없음
 
 #### fe.comp.renderer-neutral-import-allowlist
@@ -65,20 +77,32 @@
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: 허용 목록만 통과하고 나머지는 실패한다(fail-closed). screens model은 같은 `model/` 안 상대 경로·새 화면 계층 공용 순수
-  module `src/screens/ui/model/`로 가는 상대 경로(`../../ui/model/…`, `ui/model/` 뒤 `..` 없음)·`@repo/shared/**`·`zod`, shared는
-  package 안 상대 경로와 `zod`다. `ui/model/`도 같은 model 규칙을 받고 `@/screens/ui/model` alias는 다른 `@/`처럼 실패한다. Next.js·React·React DOM·React Native·Expo·Node builtin·`@/` Web alias·목록 밖 package는
+  module `src/screens/ui/model/`로 가는 상대 경로(`../../ui/model/…`, `ui/model/` 뒤 `..` 없음)·`@repo/shared/**`·renderer 중립 type의
+  domain library(`@repo/<domain>-contract`·`@repo/<domain>-util`, 하위 경로 없음)·`zod`다. shared는 package 안 상대 경로·`zod`·공유
+  package가 쓰는 Legal contract(`@repo/legal-contract`), Legal contract는 package 안 상대 경로와 `zod`, Legal util은 package 안 상대
+  경로·`@repo/legal-contract`·`zod`다. domain library의 다른 type(`feature-*`·`ui-*`·`data-access-*`)은 실패한다. `ui/model/`도 같은 model 규칙을 받고 `@/screens/ui/model` alias는 다른 `@/`처럼 실패한다. Next.js·React·React DOM·React Native·Expo·Node builtin·`@/` Web alias·목록 밖 package는
   값·`import type`·inline `type`·`export … from`·`export *`·`import x = require()` 모두 실패하고, 진단 메시지는 금지 family와 허용
   목록, 새 화면 계층 README 경로를 담는다
 - 근거: 목록에 없는 renderer 의존과 alias를 거친 간접 의존(model이 `@/screens/<기능>` 공개 entry를 import하면 React 화면이 따라온다)을
   이름 목록 없이 막는다. 지금 shared는 상대 경로 밖으로 `zod`만 import해 위반이 0이다. Landing과 Legal model이 같은 순수 규칙(판
   주소·적용일 표기, 공용 고지 문구)을 함께 써서 그 자리를 `ui/model/` 하나로 열었다. 공개 열람 계약 밖의 화면 규칙이라 `@repo/shared`가
-  아니고, `@/` alias를 열면 Web 전체가 model로 들어오므로 상대 경로만 연다. model이 새 순수 package나 다른 기능 model을 쓰려면 이
-  결정을 개정해야 한다. 비가역이 아니고 설정 revert로 되돌린다
+  아니고, `@/` alias를 열면 Web 전체가 model로 들어오므로 상대 경로만 연다. domain library는 이름이 아니라 type으로 연다. contract·util
+  type은 renderer 중립 검사를 받는 package이고(`fe.comp.renderer-neutral-guard-scope`) project graph의 tag 허용 표에서 `type:contract`·
+  `type:util`이 contract·util·config type만 의존한다. 같은 검사가 `@repo/<domain>-contract`·`-util` 이름에 그 type tag를 요구하고
+  두 type의 외부 runtime 의존을 `zod`로 제한하므로(`infra.arch.code-unit`), 다음 domain library도 결정 개정 없이 들어오고 React
+  화면을 끌고 오지 않는다.
+  model이 다른 type의 package나 다른 기능 model을 쓰려면 이 결정을 개정해야 한다. 비가역이 아니고 설정 revert로 되돌린다
 - 기각한 대안: 금지 family 목록(목록 밖 renderer 의존과 막지 않은 alias가 통과한다), 공용 규칙을 `@repo/shared`에 두기(API와 함께 쓰는
   계약이 아닌 화면 표기다), `@/screens/ui/model` alias 허용(alias 하나를 열면 다른 `@/` 경로와 구분하는 규칙이 더 든다)
-- 재검토 조건: `ui/model/` 밖의 다른 기능 model을 써야 할 때, 공용 규칙이 API와 함께 쓰는 계약이 될 때(`@repo/shared`로 옮김),
-  model에 새 순수 package가 필요할 때
-- 출처: #659, Owner 확인 2026-10-20. `ui/model/` 상대 경로는 #1012, Owner 확인 2026-11-17
+- 이전 선택: 2026-10-20(2026-11-17 `ui/model/` 개정 포함) screens model 허용 목록은 같은 `model/` 안 상대 경로·`ui/model/` 상대
+  경로·`@repo/shared/**`·`zod`, shared는 package 안 상대 경로와 `zod`. 바꾼 이유: Legal contract와 순수 규칙이 공유 package에서 domain
+  library 둘로 옮겨져 Legal·Landing·`ui/model` model 다섯 파일이 그것을 import하고(재검토 조건 "model에 새 순수 package가 필요할 때"),
+  공유 package의 가입 요청·백오피스 Legal API contract도 Legal contract를 import한다. 이름 둘만 여는 안은 고르지 않았다(다음 domain
+  library마다 개정). 출처 #1084, Owner 확인 2026-12-01
+- 재검토 조건: `ui/model/` 밖의 다른 기능 model을 써야 할 때, 공용 규칙이 API와 함께 쓰는 계약이 될 때(`@repo/shared`나 그 domain의
+  contract library로 옮김), model에 contract·util 밖 type의 package나 새 순수 package가 필요할 때
+- 출처: #659, Owner 확인 2026-10-20. `ui/model/` 상대 경로는 #1012, Owner 확인 2026-11-17. renderer 중립 type domain library는 #1084,
+  Owner 확인 2026-12-01. 그 이름·외부 의존 검사는 #1084, Owner 확인 2026-12-02
 - pack 결정: 없음
 
 #### fe.comp.route-entry-import-guard

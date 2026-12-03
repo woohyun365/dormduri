@@ -141,7 +141,7 @@ test('the API document gets the API bundle parameters and an unknown document is
 
 // 백오피스 host는 다른 배포 대상 tag(backoffice-app)로 고른다(backoffice-foundation D-BF16). user host 대상은 그대로다.
 test('the backoffice document gets its bundle parameters and the backoffice target tag only', () => {
-  const args = ['rollback', digest('a'), digest('b'), digest('d'), 'c'.repeat(64)];
+  const args = ['rollback', digest('a'), digest('b'), digest('d'), digest('e'), 'c'.repeat(64)];
   const backoffice = run(args, 'Success\t1\t1\t0', { document: 'dormduri-backoffice-deploy' });
   assert.equal(backoffice.status, 0, backoffice.stderr);
   assert.match(
@@ -152,14 +152,14 @@ test('the backoffice document gets its bundle parameters and the backoffice targ
   assert.match(
     backoffice.calls,
     new RegExp(
-      `--parameters \\{"action":\\["rollback"\\],"backofficeApiDigest":\\["${digest('a')}"\\],"backofficeWebDigest":\\["${digest('b')}"\\],"backofficeIngressDigest":\\["${digest('d')}"\\]\\}`,
+      `--parameters \\{"action":\\["rollback"\\],"backofficeApiDigest":\\["${digest('a')}"\\],"backofficeWebDigest":\\["${digest('b')}"\\],"backofficeIngressDigest":\\["${digest('d')}"\\],"backofficeObservabilityConfigDigest":\\["${digest('e')}"\\]\\}`,
       'u',
     ),
   );
   assert.match(backoffice.calls, /--comment backoffice-cd 41573137218 rollback/u);
   for (const document of ['dormduri-web-deploy', 'dormduri-api-deploy']) {
     const user = run(
-      document === 'dormduri-web-deploy' ? valid : [...args.slice(0, 4), args[4]],
+      document === 'dormduri-web-deploy' ? valid : [...args.slice(0, 4), args[5]],
       'Success\t1\t1\t0',
       { document },
     );
@@ -169,4 +169,10 @@ test('the backoffice document gets its bundle parameters and the backoffice targ
   const short = run(valid, 'Success\t1\t1\t0', { document: 'dormduri-backoffice-deploy' });
   assert.equal(short.status, 2, 'two digests are refused for the backoffice bundle');
   assert.equal(short.calls, '');
+  // 관측 설정 digest 없는 옛 세 digest도 거부한다. 관측 설정 image digest가 document parameter다.
+  const three = run([...args.slice(0, 4), args[5]], 'Success\t1\t1\t0', {
+    document: 'dormduri-backoffice-deploy',
+  });
+  assert.equal(three.status, 2, 'three digests are refused for the backoffice bundle');
+  assert.equal(three.calls, '');
 });

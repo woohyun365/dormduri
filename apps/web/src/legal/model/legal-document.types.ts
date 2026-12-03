@@ -2,7 +2,7 @@ import type {
   LegalDocumentKind,
   LegalDocumentResponse,
   LegalDocumentSection,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 
 /** Where a shown document came from: the API's published version, or this Web's last success of the request. */
 export type LegalDocumentSource =

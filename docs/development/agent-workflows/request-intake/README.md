@@ -13,10 +13,10 @@
 - [ContextPack](./context-pack.md): repository evidence에서 domain candidate와 최소 tracked guide를 발견하는 계약
 - [Delegation](./delegation.md): independent lane, one-writer, source-bound handoff 공통 책임
 - [Codex child policy](../adapters/codex-delegation.md): typed child handoff, role·effort·model recommendation
-- [Codex orchestration and recovery](./orchestration-recovery.md): Codex/OMX native dispatch gate, one-alternate ceiling,
+- [Codex orchestration and recovery](./orchestration-recovery.md): Codex native dispatch gate, one-alternate ceiling,
   leader-only synthesis 계약. Claude 기본값이 아님.
 
-공통 문서는 위의 Decisions부터 Delegation까지 필요한 부분만 읽습니다. Codex child policy와 recovery는 **Codex/OMX일 때만**
+공통 문서는 위의 Decisions부터 Delegation까지 필요한 부분만 읽습니다. Codex child policy와 recovery는 **Codex일 때만**
 조건부로 선택하며 Claude·제3 host의 실행 전제가 아닙니다. 다른 host는 [adapter index](../adapters/README.md)를 사용합니다.
 
 ## Regression surface
@@ -25,7 +25,7 @@
 
 ### Codex adapter 회귀
 
-다음 조합 test와 host-specific fixture는 **Codex/OMX adapter 회귀**입니다. Claude·제3 host의 native 실행 입증이나
+다음 조합 test와 host-specific fixture는 **Codex adapter 회귀**입니다. Claude·제3 host의 native 실행 입증이나
 공통 startup 명령으로 사용하지 않습니다.
 
 - `scripts/ci/agents/codex/codex-intake-integration.test.mjs`: intake부터 Codex dispatch 또는 handoff까지의 조합, source freshness,

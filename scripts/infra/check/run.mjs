@@ -19,6 +19,8 @@ if (selectedMode !== '--runtime') {
   run(process.execPath, ['scripts/infra/check/validate-shell-db.mjs']);
   run(process.execPath, ['scripts/infra/check/validate-production-candidates.mjs']);
   run(process.execPath, ['scripts/observability/production/validate-stack.mjs']);
+  // Dockerfile workspace COPY and build lines match the Nx project graph (docker-workspace-packages.mjs).
+  run(process.execPath, ['scripts/infra/check/docker-workspace-packages.mjs', '--check']);
 }
 
 if (selectedMode !== '--static') {

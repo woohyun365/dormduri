@@ -1,4 +1,4 @@
-import type { LegalDocumentResponse } from '@repo/shared/legal';
+import type { LegalDocumentResponse } from '@repo/legal-contract';
 
 // Type-only import: the Storybook style test (e2e/storybook/legal.storybook.ts) reads this sample, and
 // the Playwright loader cannot load the @repo/shared build.

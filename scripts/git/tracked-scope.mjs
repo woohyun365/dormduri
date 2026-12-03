@@ -206,14 +206,13 @@ function sortIssues(issues) {
   });
 }
 
-// Index entries below the scope roots and root markers. Forced: .gitignore ignores the file, or an ignored root holds
+// Index entries below the scope roots. Forced: .gitignore ignores the file, or an ignored root holds
 // it outside its trackedFiles (a root whose trackedFilesOwner is .gitignore has only the first rule and its other
 // files are left to that owner). The rest is the allowlist: size limits (the nearest root `limits`, else the core
 // default), NUL byte, secret patterns and, below a tracked plans root, the checkpoint rule.
 export function checkTrackedScope(repository, layout) {
   const { core } = layout;
   const roots = scopeRoots(layout);
-  const markers = new Set(roots.flatMap((root) => (root.marker ? [root.marker] : [])));
   // Only the tracked .gitignore files decide: a user exclude file or info/exclude would make the result local.
   const ignored = new Set(
     list(repository, [
@@ -233,14 +232,13 @@ export function checkTrackedScope(repository, layout) {
     const path = line.slice(tab + 1);
     if (stage !== '0' || mode === GITLINK) continue;
     const containing = deepest(path, roots);
-    const marker = markers.has(path);
-    if (!containing.length && !marker) continue;
+    if (!containing.length) continue;
     const [root] = containing;
     const outside =
       root?.tracking === 'ignored' &&
       !root.trackedFilesOwner &&
       !(root.trackedFiles ?? []).some((file) => path === `${root.path}/${file}`);
-    if (ignored.has(path) || (!marker && outside)) {
+    if (ignored.has(path) || outside) {
       issues.push({
         path,
         kind: 'tracked-forced',
@@ -248,7 +246,7 @@ export function checkTrackedScope(repository, layout) {
       });
       continue;
     }
-    if (!marker && root.trackedFilesOwner) continue;
+    if (root.trackedFilesOwner) continue;
     allowed.push({ path, oid, containing });
   }
   const sizes = blobSizes(repository, [...new Set(allowed.map((entry) => entry.oid))]);

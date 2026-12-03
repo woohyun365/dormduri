@@ -60,7 +60,8 @@ export const BACKOFFICE_RENDER_ENVIRONMENT = Object.freeze({
   BACKOFFICE_INGRESS_IMAGE: `registry.invalid/dormduri/backoffice-ingress@sha256:${'3'.repeat(64)}`,
   BACKOFFICE_SECRET_RELEASE_DIR: '/opt/dormduri/secrets/backoffice/releases/validation',
   BACKOFFICE_OBSERVABILITY_SECRET_DIR: '/opt/dormduri/secrets/backoffice/observability/validation',
-  BACKOFFICE_ALLOY_CONFIG_DIR: '/opt/dormduri/releases/backoffice/validation/alloy',
+  // 관측 설정 image를 펼친 digest 경로의 alloy/(배포 document 관측 단계).
+  BACKOFFICE_ALLOY_CONFIG_DIR: `/opt/dormduri/observability/config/${'4'.repeat(64)}/alloy`,
 });
 
 function cidrRange(cidr) {
@@ -260,9 +261,13 @@ export function checkBackofficeCompose(config, { contract, pins = {}, environmen
   if ((bootstrap.volumes ?? []).length !== contract.apiFiles.length)
     problems.push('bootstrap-owner: mounts more than its secret files');
   for (const [name, service] of Object.entries(services)) {
-    if (name !== 'bootstrap-owner' && service.profiles?.length)
+    if (name !== 'bootstrap-owner' && name !== 'alloy' && service.profiles?.length)
       problems.push(`${name}: is behind a profile`);
   }
+  // Alloy는 `observability` profile에만 있고 image는 백오피스 관측 설정 image의 판 조각이 준다(앱 rollout·bootstrap-owner는 판
+  // 조각 없이 Alloy를 profile 밖에 둔다, 저장소 구조 Phase S5b).
+  if (JSON.stringify(services.alloy.profiles ?? []) !== '["observability"]')
+    problems.push('alloy: is not behind the observability profile');
 
   const alloy = services.alloy;
   if (pins.alloy && alloy.image !== pins.alloy)

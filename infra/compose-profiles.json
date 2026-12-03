@@ -4,19 +4,19 @@
     "api-base": {
       "classification": "production-candidate",
       "project": "dormduri-api",
-      "files": ["infra/deploy/compose.api.yml"]
+      "files": ["infra/rehearsal/compose.api.yml"]
     },
     "api-rehearsal": {
       "classification": "rehearsal-only",
       "project": "dormduri-api",
-      "files": ["infra/deploy/compose.api.yml", "infra/rehearsal/compose.api.runtime.yml"],
+      "files": ["infra/rehearsal/compose.api.yml", "infra/rehearsal/compose.api.runtime.yml"],
       "managedNetworks": [{ "env": "OBSERVABILITY_NETWORK", "default": "dormduri-observability" }]
     },
     "api-stress": {
       "classification": "stress-only",
       "project": "dormduri-api",
       "files": [
-        "infra/deploy/compose.api.yml",
+        "infra/rehearsal/compose.api.yml",
         "infra/rehearsal/compose.api.runtime.yml",
         "apps/api/test/stress/docker/compose.stress.yml"
       ],
@@ -25,13 +25,13 @@
     "api-stress-standalone": {
       "classification": "stress-only",
       "project": "dormduri-api",
-      "files": ["infra/deploy/compose.api.yml", "apps/api/test/stress/docker/compose.stress.yml"]
+      "files": ["infra/rehearsal/compose.api.yml", "apps/api/test/stress/docker/compose.stress.yml"]
     },
     "full-stack-api-rehearsal": {
       "classification": "rehearsal-only",
       "project": "dormduri-full-stack-api",
       "files": [
-        "infra/deploy/compose.api.yml",
+        "infra/rehearsal/compose.api.yml",
         "infra/rehearsal/compose.api.runtime.yml",
         "infra/rehearsal/compose.postgres.yml"
       ],
@@ -89,7 +89,11 @@
     "user-host-bundle": {
       "classification": "production-candidate",
       "project": "dormduri-web",
-      "files": ["infra/deploy/user/compose.yml", "infra/deploy/user/api/compose.yml"]
+      "files": [
+        "infra/deploy/user/compose.yml",
+        "infra/deploy/user/api/compose.yml",
+        "infra/observability/compose.images.yml"
+      ]
     },
     "user-host-rehearsal": {
       "classification": "rehearsal-only",

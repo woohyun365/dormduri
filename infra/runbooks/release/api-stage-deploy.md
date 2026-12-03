@@ -15,24 +15,30 @@ host의 one-off container가 한다.
 
 ## Workflow 구성
 
-| Job      | 실행 조건                                                | 권한·principal                                                               | 하는 일                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| -------- | -------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build`  | `main` push에서 API 배포 입력 경로가 바뀜                | `id-token: write`, API publish role(repository secret)                       | 일회용 PostgreSQL service에 migration을 적용하고 격리 container(API Dockerfile의 `NODE_IMAGE`, workspace가 아닌 설치 입력 사본과 일회용 DB URL만 받고 runner 환경변수는 받지 않음)에서 Prisma client·TypedSQL을 생성해 생성본만 workspace로 복사한 뒤, `infra/deploy/api/Dockerfile`의 `runtime`·`migrate` target과 관측 설정 image(`infra/observability/Dockerfile`)를 SBOM과 함께 OCI layout으로 build, image filesystem secret scan, digest 그대로 ECR `dormduri/api`·`dormduri/api-migrate`·`dormduri/observability-config`에 push |
-| `deploy` | build 성공 또는 `main`의 dispatch, `production-api` 승인 | `id-token: write`·`attestations: write`, API deploy role(environment secret) | 더 새 변경 확인, provenance 생성(push만)·검증, SBOM 확인, 배포 기록으로 직전 묶음 계산, document 해시 대조, SendCommand, 외부 smoke, 실패 시 rollback 또는 API 내림                                                                                                                                                                                                                                                                                                                                                                    |
-| `tag`    | deploy 성공, 동작이 `maintenance`가 아님                 | `id-token: write`, API publish role                                          | 배포한 묶음에 `deploy-<UTC YYYYMMDD>T<HHmm>-<run>` image tag를 더한다(ECR lifecycle의 최근 배포 보존)                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `record` | deploy 성공(tag 결과와 상관없이)                         | `contents: write`                                                            | 단계 기록을 만들어 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-api-<UTC YYYYMMDD>-<run>` 본문에 쓴다                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Job      | 실행 조건                                                                                         | 권한·principal                                                               | 하는 일                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`  | 상위 배포 workflow가 build 경로로 부름(`main` push에서 API 배포 입력 경로가 바뀜, 또는 강제 배포) | `id-token: write`, API publish role(repository secret)                       | 일회용 PostgreSQL service에 migration을 적용하고 격리 container(API Dockerfile의 `NODE_IMAGE`, workspace가 아닌 설치 입력 사본과 일회용 DB URL만 받고 runner 환경변수는 받지 않음)에서 Prisma client·TypedSQL을 생성해 생성본만 workspace로 복사한 뒤, `infra/deploy/api/Dockerfile`의 `runtime`·`migrate` target과 관측 설정 image(`infra/observability/Dockerfile`)를 SBOM과 함께 OCI layout으로 build, image filesystem secret scan, 배포 판정(runtime이 serving 기록과 같으면 publish role·push 없이 끝남), digest 그대로 ECR `dormduri/api`·`dormduri/api-migrate`·`dormduri/observability-config`에 push |
+| `deploy` | build 성공과 배포 판정 배포, 또는 `main`의 dispatch. `production-api` 승인                        | `id-token: write`·`attestations: write`, API deploy role(environment secret) | 더 새 변경 확인, provenance 생성(build 경로만)·검증, SBOM 확인, 배포 기록으로 직전 묶음 계산, document 해시 대조, SendCommand, 외부 smoke, 실패 시 rollback 또는 API 내림                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `tag`    | deploy 성공, 동작이 `maintenance`가 아님                                                          | `id-token: write`, API publish role                                          | 배포한 묶음에 `deploy-<UTC YYYYMMDD>T<HHmm>-<run>`(build 경로는 `b<상위 workflow run>`) image tag를 더한다(ECR lifecycle의 최근 배포 보존)                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `record` | deploy 성공(tag 결과와 상관없이)                                                                  | `contents: write`                                                            | 단계 기록(실행 경로·runtime manifest 줄 포함)을 만들어 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-api-<UTC YYYYMMDD>-<run>`(build 경로는 `b<상위 workflow run>`) 본문에 쓴다                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 - Workflow 최상위 권한은 `contents: read`이고 write는 위 job에만 있다(`scripts/ci/contracts/github-workflow-trust.test.mjs`).
-  Workflow 글의 신뢰 경계는 `scripts/infra/user-host/api-cd-contract.test.mjs`가 고정한다.
+  Workflow 글의 신뢰 경계는 `scripts/infra/user-host/api-cd-contract.test.mjs`가 고정한다. CD 셋의 공통 단계(role assume·registry
+  login, OCI build·scan·push, provenance·SBOM 확인, document hash, host 명령·외부 smoke·되돌림, deploy tag, 단계 기록)는
+  composite action `.github/actions/cd-*`가 원본이고 deploy job 안에서 돌아 OIDC claim·attestation signer는 이 workflow 그대로다.
+  계약 test는 그 action까지 펼친 글(`scripts/infra/user-host/cd-workflow-text.mjs`)을 본다.
 - API role은 Web role과 나뉜다. Publish role은 세 API repository만 push·retag하고, deploy role은 environment `production-api`에서만
   `dormduri-api-deploy` document를 배포 대상 tag의 node에 보낸다. 어느 role도 secret을 읽지 않는다(정책 원본
   [`infra/aws/iam/`](../../aws/iam/)).
-- API 배포 입력 경로(trigger의 `paths`)는 API Dockerfile이 복사하는 경로(`apps/api/**`, `packages/database/**`,
-  `packages/shared/**`, `packages/tsconfig/**`, `packages/eslint-config/package.json`, root lockfile·workspace 파일,
+- API 배포 입력 경로(배포 계획 `scripts/infra/deploy/deploy-plan.mjs`의 api 목록)는 API Dockerfile이 복사하는 경로(`apps/api/**`, `packages/database/**`,
+  `packages/legal/contract/**`, `packages/legal/util/**`, `packages/shared/**`, `packages/tsconfig/**`,
+  `packages/eslint-config/package.json`, root lockfile·workspace 파일,
   `infra/deploy/api/**`, `infra/db/**`), `.dockerignore`, 관측 설정 image가 복사하는 운영 관측 설정(`infra/observability/Dockerfile`
   `COPY` 원본, local compose·예시·README는 빠짐), API 묶음 조각·document 원본(`infra/deploy/user/api/**`), 두 document가 같이 담는
-  `infra/deploy/user/ssm/lib.sh`와 이 workflow다. 공유 package·lockfile·`.dockerignore`·`lib.sh`를 바꾼 merge는
-  `web-cd`와 `api-cd`를 함께 시작한다.
+  `infra/deploy/user/ssm/lib.sh`와 이 workflow·그것이 부르는 CD 공통 단계 action(`.github/actions/cd-*`)·상위 배포 workflow다. 공유
+  package·lockfile·`.dockerignore`·`lib.sh`·CD 공통 단계 action을 바꾼 merge는 상위 배포 workflow가 `api-cd`와 `web-cd`를 둘 다
+  부른다(lockfile만 바뀌었으면 runtime이 같은 쪽은 배포 판정이 건너뛴다,
+  [상위 배포 workflow](./production-release-readiness.md#상위-배포-workflow)).
 - Run log와 run 요약은 7일 뒤 지워진다. 남길 것(멈춘 실행의 멈춘 조건·복구 결과, host `RESULT=` 줄, 첫 실행의 공개 기록 검사
   결과)은 7일 안에 그 단계 이슈 댓글로 옮긴다. 단계 기록은 Release 본문이라 보존 기간과 상관없다.
 
@@ -43,8 +49,9 @@ API 정지 → 새 API 시작 → readiness(`/health/ready`) → host 안 smoke(
 `/internal/metrics` 닫힘) → `current` 갱신 → 관측 단계(설정 image 펼치기, 관측 secret 파일 쓰기, upstream 관측 image 받기,
 관측 다섯 다시 만들기)다. 관측 단계의 network 호출은 step 상한(900초)보다 60초 이른 840초 안에 끝나게 끊는다.
 결과는 command 출력의 `RESULT=` 줄이고 성공한 `deploy`는 migrate 시작 시각 `migrateStarted=<UTC>`를 함께 쓴다. 관측 단계는
-fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대신 성공한 `deploy`·`rollback`의 `RESULT` 줄에 있는 `observability=ok|failed`가 관측 결과다
-([운영 관측 runbook](../operations/observability/production-stack.md#배포rollback과-fail-open)). `maintenance`는 관측 stack을
+fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대신 성공한 `deploy`·`rollback`의 `RESULT` 줄에 있는
+`observability=ok|failed|kept`가 관측 결과다(`kept`는 판 조각이 없는 옛 관측 설정 image의 묶음이라 관측 container를 그대로 둔
+경우) ([운영 관측 runbook](../operations/observability/production-stack.md#배포rollback과-fail-open)). `maintenance`는 관측 stack을
 건드리지 않는다.
 
 | 결과                                                                                                                    | 뜻                                                                                            | host 상태                                                                                                                              |
@@ -86,7 +93,9 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 
 ## 배포
 
-1. API 배포 입력을 바꾼 PR이 `main`에 들어가면 `build`가 돌고 `deploy`가 `production-api` 승인을 기다린다.
+1. API 배포 입력을 바꾼 PR이 `main`에 들어가면 상위 배포 workflow가 API CD를 먼저 부른다. `build`의 배포 판정이 배포면
+   `deploy`가 `production-api` 승인을 기다리고, runtime이 serving 기록과 같으면 승인 요청 없이 끝난다(run 요약에 이유. 가장
+   최근 기록이 `maintenance`면 배포).
 2. 첫 실행은 build job log를 연다. Account ID(role unique ID 앞부분 포함)와 registry host가 `***`로 가려졌고 workflow
    artifact가 없음을 본 뒤 승인한다.
 3. 승인하면 deploy job이 차례로 확인한다. 하나라도 실패하면 host에 아무것도 보내지 않는다.
@@ -96,8 +105,8 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
    - document 해시가 저장소 생성본과 같은가
 4. SendCommand는 command 단위 상태만 기다린다(node별 결과는 조회하지 않는다). Host가 위 [Host가 하는 일](#host가-하는-일)을
    끝까지 통과하면 Success다.
-5. 밖에서 외부 smoke(`scripts/infra/user-host/external-smoke.mjs --mode=serving`)를 돌린다. 공개 API 주소가 없으므로 공개 경로는
-   API가 있든 없든 같다: `/`·`/privacy`·`/terms` 200, `/api/**`(`/api/health` 포함) JSON '준비 중' 503.
+5. 밖에서 외부 smoke(`scripts/infra/user-host/external-smoke.mjs --mode=serving`)를 돌린다. 공개 API 주소가 없으므로 공개 경로의
+   응답은 API가 있든 없든 같다([경로와 응답](../../deploy/README.md#경로와-응답) 원본 표의 HTTPS 행).
 6. 성공하면 tag·record job이 deploy image tag와 Release를 남긴다. Release의 `components`는 `미판정`으로 시작한다. Operator가
    evidence를 본 뒤 Release 본문을 고친다. `deploy` 기록의 DB migration 줄에는 host `RESULT=` 줄의 `migrateStarted`(UTC)를
    옮겨 적는다(데이터가 망가졌을 때의 PITR 기준 시각). `rollback`·`maintenance` 기록의 DB 항목은 `해당 없음(이 실행은 DB를
@@ -107,25 +116,27 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 
 ## 대기 실행
 
-- `api-cd`와 `web-cd`는 concurrency group `user-host-production` 하나를 workflow 단위로 같이 쓴다. 실행 중인 run은 하나이고
-  대기 자리도 하나다. 새 run이 오면 GitHub가 대기 중인 run을 취소하고 새 run이 그 자리를 잡는다. 그래서 한 서비스의 대기 run이
-  다른 서비스의 새 run에 취소될 수 있다. 대기 중에 취소된 run은 build 전이라 push한 image가 없으므로, 앞 run이 끝난 뒤 그 run을
-  Re-run all jobs로 다시 돌린다.
+- `api-cd`와 `web-cd`의 직접 dispatch 실행은 concurrency group `user-host-production` 하나를 workflow 단위로 같이 쓰고, 상위 배포
+  workflow의 `api`·`web` 호출 job도 같은 group을 job 단위로 잡는다. 실행 중인 것은 하나이고 대기 자리도 하나다. 새 실행이 오면
+  GitHub가 대기 중인 것을 취소하고 새 것이 그 자리를 잡는다. 그래서 한 서비스의 대기 실행이 다른 서비스의 새 실행에 취소될 수
+  있다. 대기 중에 취소된 것은 build 전이라 push한 image가 없다. 직접 dispatch는 앞 실행이 끝난 뒤 Re-run all jobs로 다시 돌리고,
+  호출 job은 다음 승격이나 강제 배포가 받는다([상위 배포 workflow](./production-release-readiness.md#상위-배포-workflow)).
 - GitHub [workflow syntax의 `concurrency`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)는
   group 안 run을 들어온 순서(FIFO)로 처리하지만 실제 시작 시각이 달라 순서는 보장하지 않는다고 적는다. 승인을 기다리는 run도
   끝나지 않은 run이라 group을 잡고 있다고 본다(그 문서와
   [Control deployments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments)가
   승인 대기를 직접 말하지 않아 "group 안 실행은 하나" 규칙에서 낸 판단이다. 첫 실행에서 관찰로 확인한다).
-- Web 먼저: 한 merge가 `web-cd`와 `api-cd`를 함께 시작했고 API 배포가 새 Web 묶음(ingress private listener)에 기대면 Web을
-  먼저 끝낸다. `api-cd`가 먼저 group을 잡아 승인을 기다리면 그 승인을 거절(Reject)한다. 거절한 run은 실패로 끝나고 group이
-  풀려 `web-cd`가 돈다. `web-cd` 완료와 Landing smoke를 본 뒤 거절한 `api-cd` run을 Re-run failed jobs로 다시 돌린다. 이
-  재실행은 build를 다시 돌지 않고(같은 commit의 두 번째 push는 tag immutability로 거부된다) build job 출력 digest로 deploy부터
-  다시 한다. 잘못 승인해도 Web 기록이 옛 형식이면 host가 exit 2로 멈추고 아무것도 바꾸지 않는다.
+- Web 먼저: 한 승격이 API와 Web을 함께 바꿨고 API 배포가 새 Web 묶음(ingress private listener)에 기대면 Web을 먼저 끝낸다.
+  상위 배포 workflow는 api를 먼저 부르므로 `api-cd` 승인을 거절(Reject)한다. backoffice·web 호출이 이어 돈다. Web 완료와 Landing
+  smoke를 본 뒤 그 run을 Re-run failed jobs로 다시 돌린다(이미 이 commit을 배포한 뒤 서비스는 판정이 건너뛴다). 호출된 CD 안의
+  성공한 build가 다시 돌면 같은 commit의 두 번째 push가 tag immutability로 거부돼 host는 바뀌지 않고, 그때는 다음 승격이 API를
+  받는다. 잘못 승인해도 Web 기록이 옛 형식이면 host가 exit 2로 멈추고 아무것도 바꾸지 않는다.
 - Rollback·`maintenance` dispatch가 급하면 승인 대기 중인 run(Web 포함)을 먼저 거절한다. 그렇지 않으면 dispatch가 그 뒤에서
-  기다리고, 그 사이 새 push run이 오면 대기 중인 dispatch가 취소된다([Web 단계 배포의 대기 실행](./web-stage-deploy.md#대기-실행)과
+  기다리고, 그 사이 상위 배포 workflow의 호출 job이 오면 대기 중인 dispatch가 취소된다([Web 단계 배포의 대기 실행](./web-stage-deploy.md#대기-실행)과
   같은 규칙).
-- 승인 대기 중인 run보다 더 새 API 배포 입력 run이 있으면 옛 run을 거절한다. 잘못 승인해도 deploy job의 "더 새 변경" 확인이
-  host에 보내기 전에 멈춘다. Web 배포 입력만 바뀐 새 run은 옛 API run을 낡게 만들지 않는다.
+- 승인 대기 중에 API 배포 입력을 바꾼 더 새 승격이 들어오면(상위 배포 workflow의 새 실행은 group `deploy-plan`에서 기다림) 옛
+  run의 승인을 거절한다. 새 실행이 다시 계획·판정한다. 잘못 승인해도 deploy job의 "더 새 변경" 확인이 host에 보내기 전에 멈춘다.
+  Web 배포 입력만 바뀐 새 승격은 옛 API run을 낡게 만들지 않는다.
 - Job이나 run을 취소했으면 다음 run 전에 Systems Manager > Run Command > Command history에서 마지막 command가 끝났는지
   본다. 취소해도 host의 command는 끝까지 돌 수 있고, 그동안 다음 command(Web 포함)는 host lock으로 exit 75가 된다.
 

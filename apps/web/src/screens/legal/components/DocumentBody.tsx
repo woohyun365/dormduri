@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { LegalDocumentSection } from '@repo/shared/legal';
+import type { LegalDocumentSection } from '@repo/legal-contract';
 import type { LegalBlock, LegalHeadingBlock } from '../model/legalDocumentModel';
 import { legalScreenCopy } from '../model/legalScreenCopy';
 import { Notice } from './Notice';

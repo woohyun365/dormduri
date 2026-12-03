@@ -1,0 +1,64 @@
+name: CD SBOM confirmation
+description: >-
+  Confirm that every image index carries the SPDX SBOM attestation manifest the build attached (D-WB3), and output its
+  digest for the stage record. A composite action declares its outputs, so the outputs list every CD image.
+
+inputs:
+  digests:
+    description: '`<image name>=<digest>` pairs, space separated.'
+    required: true
+
+outputs:
+  api_sbom:
+    description: The dormduri/api SBOM attestation manifest digest.
+    value: ${{ steps.sbom.outputs.api_sbom }}
+  api_migrate_sbom:
+    description: The dormduri/api-migrate SBOM attestation manifest digest.
+    value: ${{ steps.sbom.outputs.api_migrate_sbom }}
+  observability_config_sbom:
+    description: The dormduri/observability-config SBOM attestation manifest digest.
+    value: ${{ steps.sbom.outputs.observability_config_sbom }}
+  web_sbom:
+    description: The dormduri/web SBOM attestation manifest digest.
+    value: ${{ steps.sbom.outputs.web_sbom }}
+  ingress_sbom:
+    description: The dormduri/ingress SBOM attestation manifest digest.
+    value: ${{ steps.sbom.outputs.ingress_sbom }}
+  backoffice_api_sbom:
+    description: The dormduri/backoffice-api SBOM attestation manifest digest.
+    value: ${{ steps.sbom.outputs.backoffice_api_sbom }}
+  backoffice_web_sbom:
+    description: The dormduri/backoffice-web SBOM attestation manifest digest.
+    value: ${{ steps.sbom.outputs.backoffice_web_sbom }}
+  backoffice_ingress_sbom:
+    description: The dormduri/backoffice-ingress SBOM attestation manifest digest.
+    value: ${{ steps.sbom.outputs.backoffice_ingress_sbom }}
+  backoffice_observability_config_sbom:
+    description: The dormduri/backoffice-observability-config SBOM attestation manifest digest.
+    value: ${{ steps.sbom.outputs.backoffice_observability_config_sbom }}
+
+runs:
+  using: composite
+  steps:
+    # SBOM은 build가 image index에 붙인 attestation manifest다(D-WB3). 그 manifest가 SPDX layer를 갖는지 본다.
+    - name: Confirm the SBOM attestation of the images
+      id: sbom
+      shell: bash
+      env:
+        DIGESTS: ${{ inputs.digests }}
+      run: |
+        read -ra pairs <<<"$DIGESTS"
+        for pair in "${pairs[@]}"; do
+          name=${pair%%=*}
+          digest=${pair#*=}
+          aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageDigest="$digest" \
+            --accepted-media-types application/vnd.oci.image.index.v1+json \
+            --query 'images[0].imageManifest' --output text > "$RUNNER_TEMP/$name.index.json"
+          attestation=$(node scripts/infra/user-host/release-record.mjs attestation-manifest "$RUNNER_TEMP/$name.index.json")
+          aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageDigest="$attestation" \
+            --accepted-media-types application/vnd.oci.image.manifest.v1+json \
+            --query 'images[0].imageManifest' --output text > "$RUNNER_TEMP/$name.attestation.json"
+          node scripts/infra/user-host/release-record.mjs check-sbom "$RUNNER_TEMP/$name.attestation.json"
+          echo "${name//-/_}_sbom=$attestation" >> "$GITHUB_OUTPUT"
+          echo "dormduri/$name SBOM attestation manifest $attestation"
+        done

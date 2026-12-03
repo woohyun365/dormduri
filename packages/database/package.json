@@ -43,6 +43,10 @@
     "typescript": "catalog:"
   },
   "nx": {
+    "tags": [
+      "scope:shared",
+      "type:data-access-api"
+    ],
     "implicitDependencies": [
       "@repo/tsconfig"
     ]

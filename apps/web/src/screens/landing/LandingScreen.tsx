@@ -1,4 +1,4 @@
-import type { LegalRevisionNotice } from '@repo/shared/legal';
+import type { LegalRevisionNotice } from '@repo/legal-contract';
 import type { BrandLogoTone } from '@/screens/ui/brand';
 import { LandingDocumentBackground } from './components/LandingDocumentBackground';
 import { LandingFrame } from './components/LandingFrame';

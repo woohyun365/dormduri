@@ -43,6 +43,15 @@ test('projects map to their lanes and libraries map to none', () => {
     false,
     false,
   ]);
+  // The Legal domain libraries run in the Shared contract gate.
+  assert.deepEqual(lanesForProjects(['@repo/legal-contract', '@repo/legal-util']), {
+    web: false,
+    api: false,
+    backoffice: false,
+    shared: true,
+    e2e: false,
+    infra: false,
+  });
   assert.throws(() => lanesForProjects(['web', 'future-app']), /future-app has no CI lane/u);
 });
 

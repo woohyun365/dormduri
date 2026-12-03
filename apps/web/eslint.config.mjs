@@ -229,8 +229,11 @@ const screensProductBlocks = [
 
 // Renderer-neutral model (portable-now): src/screens/*/model/**, tests excluded. The rest of
 // src/screens and apps/web/src (BFF, navigation, storage, routes) is web-only, and the old screen
-// layer model (src/main/model) is not-worth-sharing and unchecked. Imports are an allowlist;
-// browser and Node globals, dynamic import(), import('…') types, require() and JSX are errors.
+// layer model (src/main/model) is not-worth-sharing and unchecked. Imports are an allowlist (the
+// renderer-neutral types of the domain libraries, @repo/<domain>-contract and @repo/<domain>-util, are in it; the
+// other library types are not. scripts/ci/lanes/project-graph-boundary.mjs keeps a project with such a name of that type
+// and its external runtime dependencies to zod); browser and Node globals, dynamic import(), import('…') types, require()
+// and JSX are errors.
 // These blocks come after the raw value block and replace its options, so they repeat the Sentry
 // path, the feature entry pattern and the raw value patterns. Model depth blocks keep relative
 // paths inside model/ down to the last screens depth block. The allowlist rejects bare '.' and
@@ -241,9 +244,9 @@ const screensProductBlocks = [
 // (allowlist only), import.meta, /// <reference> directives, aliased require and require.resolve.
 const modelRoot = 'src/screens/*/model';
 const modelTestIgnores = ['src/screens/**/__tests__/**', 'src/screens/**/*.{test,spec}.{ts,tsx}'];
-const modelAllowlist = `같은 model/ 안 상대 경로, 공용 순수 module src/screens/ui/model/로 가는 상대 경로, @repo/shared/**, zod만 import합니다. ${screensReadme}`;
+const modelAllowlist = `같은 model/ 안 상대 경로, 공용 순수 module src/screens/ui/model/로 가는 상대 경로, @repo/shared/**, renderer 중립 type의 domain library(@repo/<domain>-contract·@repo/<domain>-util), zod만 import합니다. ${screensReadme}`;
 const modelAllowlistPattern = {
-  regex: String.raw`^(?!\.{1,2}/|@repo/shared/|zod$)`,
+  regex: String.raw`^(?!\.{1,2}/|@repo/shared/|@repo/[a-z][a-z0-9-]*-(?:contract|util)$|zod$)`,
   message: `model/은 Next.js·React·React Native·Expo·Node builtin·@/ Web alias·그 밖 package를 import하지 않고 ${modelAllowlist}`,
 };
 const rendererGlobals = [

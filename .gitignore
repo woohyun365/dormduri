@@ -53,7 +53,7 @@ apps/backoffice-web/storybook-static/
 # Next.js가 next dev·build·typegen 때 다시 만드는 타입 참조 파일. 공식 TypeScript 문서 권장대로 추적하지 않는다.
 next-env.d.ts
 
-## AI 도구 (Claude Code, Codex, OMC, OMX)
+## AI 도구 (Claude Code, Codex)
 # 검토한 프로젝트 adapter와 agent만 추적하고 개인 설정·세션·plugin cache는 제외한다.
 .claude/*
 !.claude/settings.json
@@ -79,8 +79,6 @@ next-env.d.ts
 .codex/hooks/*
 !.codex/hooks/knu-*.mjs
 !.codex/hooks/knu-*.json
-.omc/
-.omx/
 
 ## Local 작업 공간: 내용은 추적하지 않고 안내 파일만 추적한다(.artifacts/README.md).
 .local-docs/

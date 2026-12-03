@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { X } from 'lucide-react';
-import type { LegalDocumentResponse } from '@repo/shared/legal';
+import type { LegalDocumentResponse } from '@repo/legal-contract';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { toLegalDocumentViewModel } from '../api/legal-document.mapper';
 import { LegalDocumentSections } from './LegalDocumentSections';

@@ -1,0 +1,8 @@
+# 백오피스 host Alloy image 판 조각(backoffice-foundation D-BF15). 백오피스 관측 설정 image(./Dockerfile)가 이 파일을
+# /dormduri-observability/compose.images.yml로 싣는다. 백오피스 배포 document의 관측 단계는 펼친 설정 디렉터리의 이 파일을 백오피스
+# compose(../compose.yml) 뒤에 넘기고 `--profile observability`를 켠다. compose 여러 파일 병합에서 image는 뒤 파일 값이라 Alloy
+# image가 여기서 정해지고 배포 document 본문에는 외부 image 판이 없다. 판은 local 관측 compose(infra/observability/compose.base.yml)의
+# Alloy와 같고 scripts/infra/check/validate-compose.mjs가 대조한다. Renovate `observability-images` 묶음이 함께 고친다.
+services:
+  alloy:
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189

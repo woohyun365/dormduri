@@ -1,0 +1,32 @@
+name: CD document hash
+description: >-
+  Compare the hash of the SSM document named by the job env DEPLOY_DOCUMENT with the sha256 of its generated file in
+  the repository. The Owner creates the document from that file in the console; when they differ the host gets nothing.
+
+inputs:
+  document:
+    description: The generated document file path.
+    required: true
+
+outputs:
+  hash:
+    description: The document hash (sha256 of the generated file).
+    value: ${{ steps.document.outputs.hash }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check the deploy document hash
+      id: document
+      shell: bash
+      env:
+        DOCUMENT_PATH: ${{ inputs.document }}
+      run: |
+        expected=$(sha256sum "$DOCUMENT_PATH" | cut -d' ' -f1)
+        actual=$(aws ssm describe-document --name "$DEPLOY_DOCUMENT" --query Document.Hash --output text)
+        if [ "$actual" != "$expected" ]; then
+          echo "the AWS document differs from $DOCUMENT_PATH"
+          exit 1
+        fi
+        echo "hash=$expected" >> "$GITHUB_OUTPUT"
+        echo "document hash matches ($expected)"

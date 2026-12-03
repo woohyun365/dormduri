@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = join(process.cwd(), '../..');
 const deployRoot = join(repoRoot, 'infra/deploy');
+// The API + nginx runtime candidate that the API rehearsals (stress, full-stack) compose. It is not a deploy input.
+const rehearsalRoot = join(repoRoot, 'infra/rehearsal');
 
 const requiredFiles = [
   'README.md',
@@ -11,7 +13,6 @@ const requiredFiles = [
   '.env.api.lightsail.example',
   '.env.api.migration.example',
   '.env.compose.example',
-  'compose.api.yml',
   'api/Dockerfile',
   'api/env.manifest.json',
   'api/secret-mount.contract.json',
@@ -20,6 +21,10 @@ const requiredFiles = [
   'scripts/materialize-api-secret-bundle.sh',
   'scripts/verify-api-secret-bundle.sh',
   'scripts/install-api-secret-bundle.sh',
+];
+
+const requiredRehearsalFiles = [
+  'compose.api.yml',
   'nginx/nginx.conf',
   'nginx/conf.d/api.conf',
   'nginx/examples/api.tls.conf',
@@ -44,6 +49,10 @@ function readDeployFile(relativePath: string): string {
   return readFileSync(join(deployRoot, relativePath), 'utf8');
 }
 
+function readRehearsalFile(relativePath: string): string {
+  return readFileSync(join(rehearsalRoot, relativePath), 'utf8');
+}
+
 function readRepoFile(relativePath: string): string {
   return readFileSync(join(repoRoot, relativePath), 'utf8');
 }
@@ -63,16 +72,19 @@ function proxyNginxLocations(source: string): string[] {
 }
 
 describe('deployment infra', () => {
-  it('keeps BE deploy files in the expected infra/deploy locations', () => {
-    const missingFiles = requiredFiles.filter(
-      (relativePath) => !existsSync(join(deployRoot, relativePath)),
-    );
+  it('keeps BE deploy files in infra/deploy and the API rehearsal candidate in infra/rehearsal', () => {
+    const missingFiles = [
+      ...requiredFiles.filter((relativePath) => !existsSync(join(deployRoot, relativePath))),
+      ...requiredRehearsalFiles
+        .filter((relativePath) => !existsSync(join(rehearsalRoot, relativePath)))
+        .map((relativePath) => `infra/rehearsal/${relativePath}`),
+    ];
 
     expect(missingFiles).toEqual([]);
   });
 
   it('defines api and nginx services without owning a production database service', () => {
-    const compose = readDeployFile('compose.api.yml');
+    const compose = readRehearsalFile('compose.api.yml');
 
     expect(compose).toContain('api:');
     expect(compose).toContain('nginx:');
@@ -86,7 +98,7 @@ describe('deployment infra', () => {
   });
 
   it('keeps observability network outside the production-neutral base', () => {
-    const compose = readDeployFile('compose.api.yml');
+    const compose = readRehearsalFile('compose.api.yml');
     const override = readRepoFile('infra/rehearsal/compose.api.runtime.yml');
     const stress = readRepoFile('apps/api/test/stress/docker/compose.stress.yml');
 
@@ -127,7 +139,6 @@ describe('deployment infra', () => {
     expect(dockerfile).not.toContain('prisma db push');
     expect(dockerfile).not.toContain('prisma migrate');
 
-    expect(dockerignore).toContain('.omx');
     expect(dockerignore).toContain('.env.*');
     expect(dockerignore).toContain('apps/api/test/stress/reports/.tmp-*');
     // Local auth state and stress temp files stay out of the API and Web image build context.
@@ -178,7 +189,7 @@ describe('deployment infra', () => {
 
   it('documents direct nginx TLS example knobs without loading them in the base compose', () => {
     const envExample = readDeployFile('.env.compose.example');
-    const compose = readDeployFile('compose.api.yml');
+    const compose = readRehearsalFile('compose.api.yml');
 
     for (const envName of nginxTlsExampleKnobNames) {
       expect(envExample).toContain(`${envName}=`);
@@ -191,9 +202,9 @@ describe('deployment infra', () => {
   });
 
   it('proxies public API/auth/health/socket paths and keeps metrics private', () => {
-    const apiConf = readDeployFile('nginx/conf.d/api.conf');
-    const allowlist = readDeployFile('nginx/snippets/internal-metrics-allowlist.conf');
-    const proxyCommon = readDeployFile('nginx/snippets/proxy-common.conf');
+    const apiConf = readRehearsalFile('nginx/conf.d/api.conf');
+    const allowlist = readRehearsalFile('nginx/snippets/internal-metrics-allowlist.conf');
+    const proxyCommon = readRehearsalFile('nginx/snippets/proxy-common.conf');
     const healthcheck = readDeployFile('api/healthcheck.sh');
 
     expect(apiConf).toContain('location /api/');
@@ -228,9 +239,9 @@ describe('deployment infra', () => {
   });
 
   it('keeps the TLS/domain example outside the active nginx conf.d mount', () => {
-    const compose = readDeployFile('compose.api.yml');
-    const tlsExample = readDeployFile('nginx/examples/api.tls.conf');
-    const apiConf = readDeployFile('nginx/conf.d/api.conf');
+    const compose = readRehearsalFile('compose.api.yml');
+    const tlsExample = readRehearsalFile('nginx/examples/api.tls.conf');
+    const apiConf = readRehearsalFile('nginx/conf.d/api.conf');
 
     expect(compose).toContain('./nginx/conf.d:/etc/nginx/conf.d:ro');
     expect(compose).not.toContain('./nginx/examples:/etc/nginx/conf.d');

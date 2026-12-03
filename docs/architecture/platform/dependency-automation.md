@@ -131,7 +131,9 @@ Image와 workflow update는 다음 group으로 나눈다.
   `.node-version`(nodenv, `node-version` datasource)도 같은 PR로 옮긴다. CI `actions/setup-node`의 `node-version` 입력은
   major(`26`)만 적고 `github-releases` datasource로 추출되어 이 group에 들지 않는다. Node 27 major는 일반 major 승인
   규칙이 받는다.
-- `observability-images`: `infra/observability/**` Compose image의 minor/patch/digest
+- `observability-images`: `infra/observability/**`(local 관측 compose와 user host 관측 설정 image의 판 조각)와 백오피스 Alloy 판
+  조각(`infra/deploy/backoffice/alloy/compose.images.yml`) Compose image의 minor/patch/digest. 배포 document는 image 판을 담지 않아
+  이 PR이 document 생성본을 바꾸지 않는다
 
 Image tag와 digest는 owner 파일(Dockerfile·Compose·workflow) 하나가 소유하고 `infra/image-inventory.json`은 image 이름,
 owner 파일, repository만 소유한다. CI는 bot이 갱신하는 version·digest 값을 복제하지 않고 pin 형식과 owner 일치만

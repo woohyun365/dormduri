@@ -3,7 +3,7 @@ import {
   LegalAcceptanceAction,
   LegalDocumentKind,
   type SignupLegalAcceptances,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import {
   createSignupLegalAcceptanceRecords,
   resolveSignupLegalAcceptances,

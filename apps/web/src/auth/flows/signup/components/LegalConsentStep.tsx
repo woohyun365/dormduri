@@ -3,7 +3,7 @@ import type {
   ActiveLegalDocumentsBundleResponse,
   LegalDocumentResponse,
   SignupLegalAcceptances,
-} from '@repo/shared/legal';
+} from '@repo/legal-contract';
 import { StepHeader } from '@/auth/components/StepHeader';
 import { StepNavigation } from './StepNavigation';
 import { Field, FieldMessage } from '@/auth/components/form/Field';

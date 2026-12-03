@@ -6,7 +6,8 @@ import type {
   LegalDraftUpdateRequest,
   LegalPublishRequestCreate,
 } from '@repo/shared/backoffice';
-import { compareLegalSections, type LegalVersionKey } from '@repo/shared/legal';
+import { type LegalVersionKey } from '@repo/legal-contract';
+import { compareLegalSections } from '@repo/legal-util';
 import { APPROVAL_REQUEST_TTL_MS } from '../access-control/approval/approval-policy.js';
 import { adminActor, type AdminAuditWriter } from '../audit/admin-audit-writer.js';
 import type {

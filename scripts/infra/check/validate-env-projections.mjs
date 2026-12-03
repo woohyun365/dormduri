@@ -127,7 +127,7 @@ reportMissing(
 
 const entrypoint = readRepoFile('infra/deploy/api/entrypoint.sh');
 const apiDockerfile = readRepoFile('infra/deploy/api/Dockerfile');
-const apiCompose = readRepoFile('infra/deploy/compose.api.yml');
+const apiCompose = readRepoFile('infra/rehearsal/compose.api.yml');
 if (!entrypoint.includes('containerStartupRequired') || !entrypoint.includes('env.manifest.json')) {
   failures.push('API entrypoint does not consume the generated runtime projection');
 }

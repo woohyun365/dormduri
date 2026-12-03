@@ -10,7 +10,7 @@ import {
   type LegalDraftStatus,
   type PageCursor,
 } from '@repo/shared/backoffice';
-import { legalDocumentKindSchema, type LegalDocumentKind } from '@repo/shared/legal';
+import { legalDocumentKindSchema, type LegalDocumentKind } from '@repo/legal-contract';
 import { postBff } from '@/client/bff-client';
 import { accountName } from '@/ui/account-name';
 import { Button } from '@/ui/Button';

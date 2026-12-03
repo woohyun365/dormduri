@@ -1,4 +1,4 @@
-// Types for legal-seed-source.mjs. The values are checked against the shared legal contract in
+// Types for legal-seed-source.mjs. The values are checked against the Legal contract (@repo/legal-contract) in
 // legal-seed-documents.ts, so they stay unknown here.
 export declare const LEGAL_SEED_SOURCE: {
   readonly referenceRows: readonly unknown[];

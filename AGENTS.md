@@ -21,22 +21,25 @@
 
 - `apps/web`: Next.js 사용자 Web과 BFF
 - `apps/api`: NestJS API와 개발·test seed
+- `apps/backoffice-web`: 운영자 백오피스 화면과 BFF
+- `apps/backoffice-api`: 백오피스 NestJS API
+- `e2e`: 여러 app·DB를 잇는 최상위 흐름 workspace; app 하나의 e2e는 그 app의 `e2e/`
 - `packages/database`: Prisma schema·migration·typed SQL·DB role grant와 generated client
+- `packages/legal`: Legal domain library. `packages/legal/contract`는 Legal contract schema, `packages/legal/util`은 판 계산·대조·digest 순수 규칙
 - `packages/shared`: FE/BE 공유 contract와 schema
-- `packages/config-*`: 공통 lint·test·build 설정
+- `packages/eslint-config`·`packages/tsconfig`: 공통 lint·test·build 설정
 - `docs/policies`: 제품·보안·운영 불변 정책
 - `docs/architecture`: 현재 책임 경계와 설계 결정
 - `docs/development`: 개발·CI 기준과 troubleshooting
 - `docs/runbooks`: 제품·서비스 운영 절차
 - `docs/deploy`: 지금 적용한 운영 환경과 서버·도메인·메일 비용(식별자 없음); 배포·복구 절차는 `infra/runbooks/`
 - `docs/evidence`: 개선의 측정값·설계 근거·문제 해결 기록(사람 대상, 규칙 owner 아님)
-- `infra`: 배포 후보, rehearsal, observability, release runbook
+- `infra`: 배포 후보, rehearsal, observability, release runbook, 계약 test project(`infra/contract-tests`)
 - 로컬 infra 환경 선택: `infra/runbooks/rehearsal/local-environments.md`에서 OrbStack·독립 Linux VM의 용도와 증거 경계를 확인한다.
 - `scripts`: CI·검증·artifact·infra 자동화
 - `.local-docs`: Git에서 제외하는 legacy·개인 분석·과거 기록
 - `.artifacts`: Git에서 제외하는 실행 증거·script 출력; 구조와 보존 규칙은 `.artifacts/README.md`
 - `.plans`: host 공통 local 계획; lifecycle은 tracked session-continuity가 소유
-- `.omx`·`.omc`: 선택한 host의 local runtime state; 제품 source of truth가 아님
 
 ## 3. Canonical commands
 
@@ -130,7 +133,6 @@
 - CI 생성물: `${{ runner.temp }}` 아래 생성 후 `upload-artifact`
 - repository script는 `scripts/artifacts/paths.mjs`의 `resolveArtifactPath()`를 사용한다.
 - repository script가 `docs/`에 generated output을 쓰지 않는다.
-- `.omx/reports`, `.omx/screenshots`, `.omx/artifacts`를 일반 CI·stress·rehearsal 출력 경로로 사용하지 않는다.
 
 ## 10. Repository inspection tools
 
@@ -149,5 +151,3 @@
 - 완료된 작업의 긴 transcript나 이미 commit된 diff를 memory에 반복 저장하지 않는다.
 - local history와 finished plan은 조사 근거일 뿐 current implementation authority가 아니다.
 - destructive action, production 변경, credential 사용, 외부 side effect는 사용자 권한과 release evidence를 확인한다.
-- `.omx/wiki`, `.omx/reports`, `.omx/screenshots`를 session progress나 일반 검증 출력 owner로 만들지 않는다.
-- `.omx/state`는 runtime/hooks가 소유하며 agent가 mode를 가장하는 JSON을 수동 생성하지 않는다.
