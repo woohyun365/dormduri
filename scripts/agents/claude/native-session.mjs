@@ -26,11 +26,14 @@ import { quoteCheckSettlement } from '../common/quote-check.mjs';
 import { resultFindingIds, validateAdjudication } from '../common/review-adjudication.mjs';
 import { prepareClaudeWorkflow, validateClaudeWorkflowResults } from './workflow-entry.mjs';
 import {
+  CLAUDE_TASK_CLASSIFICATION,
   IMPLEMENTATION_RETIRED,
   claudeModelSupportsEffort,
   claudeRecoveryStep,
   claudeRequestRisk,
+  evaluateClaudeProfileEligibility,
   isRetiredClaudeTask,
+  listClaudeSubagentProfiles,
 } from './model-policy.mjs';
 import {
   CHILD_TRANSCRIPT_BYTE_LIMIT,
@@ -629,7 +632,9 @@ function boundRunnerRecords(root, prompt) {
   }
 }
 // model-policy owns the decision and reports malformed input only as `invalid-input`. These checks
-// mirror its input rules so a refusal names the field; they never admit what the policy refuses.
+// mirror its input rules so a refusal names the field; they never admit what the policy refuses. A
+// classification value outside the policy's own values (CLAUDE_TASK_CLASSIFICATION) is named with the
+// value given and the values allowed, and uncertainty with its meaning (KNU-FRICTION D-KRF-4).
 const SAFE_REF = /^[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,299}$/u;
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
 export const safeRef = (value) =>
@@ -670,16 +675,119 @@ export function nativeRequestIssues(nativeRequest) {
   for (const field of ['readScope', 'writeScope'])
     for (const path of Array.isArray(task?.[field]) ? task[field] : [])
       if (!safePath(path)) issues.push(`unsafe-path:nativeRequest.task.${field}:${path}`);
+  for (const [field, allowed] of Object.entries(CLAUDE_TASK_CLASSIFICATION))
+    if (!allowed.includes(task?.[field]))
+      issues.push(
+        `invalid-value:nativeRequest.task.${field} ${String(JSON.stringify(task?.[field])).slice(0, 60)} (allowed ${allowed.join('|')}${field === 'uncertainty' ? `. ${UNCERTAINTY_MEANING}` : ''})`,
+      );
+  const child = task?.childValue;
+  if (!(typeof child === 'string' && child.length > 0 && child.length <= 300))
+    issues.push(
+      'invalid-value:nativeRequest.task.childValue (a text of 1 to 300 characters naming what the child adds)',
+    );
   return issues;
 }
-function notReadyReasons(workflow, nativeRequest) {
+// Profile refusal guidance (KNU-FRICTION D-KRF-4): one line per classification reason of the profile decision names
+// what the chosen profile admits and which other profile takes the task's value, and an uncertainty refusal adds its
+// meaning. model-policy stays the only judge: the lines read its decision on the same selection with one field or the
+// profile changed, so they never state a rule of their own. They only add words; the reasons, their order and the
+// decision stay as they were.
+const CLASSIFICATION_TABLE =
+  'docs/development/agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건';
+const UNCERTAINTY_MEANING = `uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: ${CLASSIFICATION_TABLE})`;
+const PROFILE_REASON_FIELDS = {
+  kind: 'kind',
+  'impact-risk': 'impactRisk',
+  complexity: 'complexity',
+  uncertainty: 'uncertainty',
+};
+const CLASSIFICATION_REASONS = new Set([
+  ...Object.keys(PROFILE_REASON_FIELDS),
+  'critical-signal',
+  'role',
+  'kind-role',
+  'effort-tier',
+  'child-value',
+]);
+const either = (values) =>
+  values.length > 1 ? `${values.slice(0, -1).join(', ')} or ${values.at(-1)}` : values.join('');
+function profileGuidance(selection, reasons) {
+  const profiles = listClaudeSubagentProfiles();
+  const profile = profiles.find(({ id }) => id === selection.profileId);
+  const reasonsOf = (input) => evaluateClaudeProfileEligibility(input).reasons;
+  // Only the selection the policy judged: a reconstruction that decides otherwise gives no guidance.
+  if (!profile || !isDeepStrictEqual(reasonsOf(selection), reasons)) return [];
+  const task = selection.task;
+  const withTask = (patch) => reasonsOf({ ...selection, task: { ...task, ...patch } });
+  const takenBy = (admits) => {
+    const ids = profiles
+      .filter(({ id }) => id !== profile.id && admits(reasonsOf({ ...selection, profileId: id })))
+      .map(({ id }) => id);
+    return ids.length ? ids.join(', ') : 'no other profile';
+  };
+  const without = (reason) => (found) => !found.includes(reason);
+  const lines = [];
+  for (const reason of reasons) {
+    const field = PROFILE_REASON_FIELDS[reason];
+    if (field) {
+      const admitted = CLAUDE_TASK_CLASSIFICATION[field].filter(
+        (value) => !withTask({ [field]: value }).includes(reason),
+      );
+      lines.push(
+        `profile ${reason}: ${profile.id} admits ${field} ${admitted.join(', ')}; ${field} ${task[field]} is admitted by ${takenBy(without(reason))}`,
+      );
+    } else if (reason === 'critical-signal') {
+      const signals = ['impactRisk', 'complexity', 'uncertainty'].flatMap((name) =>
+        CLAUDE_TASK_CLASSIFICATION[name]
+          .filter((value) => !withTask({ [name]: value }).includes(reason))
+          .map((value) => `${name} ${value}`),
+      );
+      lines.push(
+        `profile critical-signal: ${profile.id} admits ${either(signals)}; this task's classification is admitted by ${takenBy((found) => !found.some((code) => CLASSIFICATION_REASONS.has(code)))}`,
+      );
+    } else if (reason === 'role')
+      lines.push(
+        `profile role: ${profile.id} admits role ${profile.roles.join(', ')}; role ${task.role} is admitted by ${takenBy(without(reason))}`,
+      );
+    else if (reason === 'effort-tier')
+      lines.push(
+        `profile effort-tier: ${profile.id} admits role ${profile.roles.filter((role) => role !== task.role).join(', ')} (${task.role} only as the bound one-step retry of an extraction); role ${task.role} is admitted by ${takenBy(without(reason))}`,
+      );
+    else if (reason === 'child-value')
+      lines.push(
+        `profile child-value: ${profile.id} admits any childValue but none; childValue none is admitted by ${takenBy(without(reason))}`,
+      );
+  }
+  if (reasons.includes('uncertainty')) lines.push(UNCERTAINTY_MEANING);
+  return lines;
+}
+// The first line is the refusal as before; guidance lines follow it.
+function notReadyReasons(workflow, nativeRequest, adapterIdentity) {
   const profile = workflow.native.profileAssessment?.reasons ?? [];
   const issues = profile.includes('invalid-input') ? nativeRequestIssues(nativeRequest) : [];
+  let guidance = [];
+  if (profile.some((reason) => CLASSIFICATION_REASONS.has(reason)))
+    try {
+      guidance = profileGuidance(
+        {
+          ...nativeRequest,
+          envelope: workflow.envelope,
+          sourceDigest: adapterIdentity?.sourceDigest,
+          configDigest: adapterIdentity?.configDigest,
+        },
+        profile,
+      );
+    } catch {
+      guidance = [];
+    }
   return [
-    workflow.gaps.join(','),
-    ...(profile.length ? [`profile: ${profile.join(',')}`] : []),
-    ...(issues.length ? [`input: ${issues.join(',')}`] : []),
-  ].join('; ');
+    [
+      workflow.gaps.join(','),
+      ...(profile.length ? [`profile: ${profile.join(',')}`] : []),
+      ...(issues.length ? [`input: ${issues.join(',')}`] : []),
+    ].join('; '),
+    ...guidance,
+  ].join('\n');
 }
 function baseline(root) {
   const p = runClaudePreflight({ root, mode: 'fresh' });
@@ -845,7 +953,7 @@ export function registerClaudeNativeTask({
     binding = workflow.native.binding;
   check(
     workflow.native.requestStatus === 'eligible' && workflow.gaps.length === 0,
-    `workflow not ready: ${notReadyReasons(workflow, input.nativeRequest)}`,
+    `workflow not ready: ${notReadyReasons(workflow, input.nativeRequest, input.adapterIdentity)}`,
   );
   check(
     Date.now() >= Date.parse(binding.issuedAt) && Date.now() <= Date.parse(binding.expiresAt),
