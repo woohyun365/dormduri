@@ -21,7 +21,7 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
 1. 등록 전에 아래 [Dispatch 전 단계](#dispatch-전-단계)를 실행합니다. 그 검사가 실패하거나 자체 정합 점검이 파일을 고치면 그
    뒤에 등록합니다. `pnpm -s codex:delegate -- review-run --lanes <laneId[,laneId…]> --token <dispatch token> --round <N> --paths <리뷰 대상 경로[,경로…]> --out <출력 디렉터리>`가
    기준 문서 선택, 리뷰어 입력 수집, reviewer dispatch 등록을 한 번에 합니다. Reviewer는 계층과 무관하게 `knu_reviewer`(effort pin
-   xhigh)와 Astra입니다. 리뷰 대상 경로는 lane이나 Parent가 바꾼 파일과 그 소비자·실행 경로입니다(Dispatch 전 단계의
+   xhigh)와 `review` profile model(GPT-6.2 Sol)입니다. 리뷰 대상 경로는 lane이나 Parent가 바꾼 파일과 그 소비자·실행 경로입니다(Dispatch 전 단계의
    Subject 경로). 다른 기준 문서가 필요하면
    `--criteria documents,agent-workflow-tooling`처럼 id를 더해 override하고, PR `## Lifecycle` 초안 파일이 있으면
    `--lifecycle-draft <경로>`를 더합니다. Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이고 결과는

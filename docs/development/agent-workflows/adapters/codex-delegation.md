@@ -43,7 +43,7 @@ verificationFacts:
   extract: acceptance / fixedInput / outputSchema / singleStep / independentCheck
 ```
 
-Assignment profile(`review`·`astra-fallback`)은 routing이 정하는 Astra 배정이라 `modelRequest`로 요청할 수 없습니다.
+Assignment profile(`review`·`astra-fallback`)은 routing이 정하는 배정(`review`는 6.2 Sol, `astra-fallback`은 Astra)이라 `modelRequest`로 요청할 수 없습니다.
 
 각 verification 값은 current Pass 2의 high-confidence `factId`입니다. Acceptance와 실행 가능한 검사/독립 확인을
 실제 source에 근거해 작성합니다. Policy가 자연어 사실의 진실이나 앞으로
@@ -125,7 +125,7 @@ mode를 확인하고 불일치/unknown이면 ordinary Astra에서도 dispatch �
 PASS로 바꾸지 않습니다.
 
 Descriptor는 contract에서 `spawnArguments={task_name, agent_type, model, reasoning_effort, fork_turns: none}`를 정합니다.
-`agent_type`은 route 역할, `model`은 route profile의 model(ordinary는 `gpt-6-astra`), `reasoning_effort`는 역할 pin입니다. `task_name`은 lane id의 `-`를 `_`로 바꾼 값이고, Parent가 dispatch마다 준 `dispatchToken`이 있으면 `_<token>`을
+`agent_type`은 route 역할, `model`은 route profile의 model(ordinary 읽기는 `gpt-6-astra`, reviewer는 `gpt-6.2-sol`), `reasoning_effort`는 역할 pin입니다. `task_name`은 lane id의 `-`를 `_`로 바꾼 값이고, Parent가 dispatch마다 준 `dispatchToken`이 있으면 `_<token>`을
 붙입니다. 이 이름이 hook 완료 기록과 그 dispatch의 lane을 잇습니다. `fork_turns`는 V2 인자입니다. Parent는 이 descriptor를
 spawn 전에 `codex:register`로 등록하고, hook은 평문 인자가 그 등록과 같고 task name이 정하는 등록 필드(lane id·token·재시도
 표시)가 그 이름과 맞을 때만 spawn을 허용합니다

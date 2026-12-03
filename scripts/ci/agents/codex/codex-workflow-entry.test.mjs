@@ -754,7 +754,7 @@ test('bounded actual caller preserves leaf model/effort/recovery policy and enfo
     validateCodexWorkflowResults(
       i,
       settled(
-        reviewed(lanesOnly, observedReviews({ laneIds: ['legal-test'], model: 'gpt-6.2-sol' })),
+        reviewed(lanesOnly, observedReviews({ laneIds: ['legal-test'], model: 'gpt-6-astra' })),
       ),
     ).errors,
     ['QA reviewer review_disp1_1 completion refused: pair-not-allowed'],

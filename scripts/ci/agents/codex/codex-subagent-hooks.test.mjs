@@ -433,14 +433,11 @@ test('the installed hook writes session records under .codex/state and prints th
   assert.match(output.hookSpecificOutput.permissionDecisionReason, /fork_turns "none";/u);
   assert.doesNotMatch(output.hookSpecificOutput.permissionDecisionReason, /positive integer/u);
 
-  // The installed copy carries the profile pairs: the reviewer runs only on its review profile model.
-  const unpaired = run(spawnCall({ agent_type: 'knu_reviewer', model: SOL }));
+  // The installed copy carries the profile pairs: the reviewer runs only on its review profile model (6.2 Sol, DA-026),
+  // so Astra, still allowed for the fallback read roles, is no reviewer pair.
+  const unpaired = run(spawnCall({ agent_type: 'knu_reviewer', model: ASTRA }));
   assert.equal(unpaired.status, 0, unpaired.stderr);
-  assert.notEqual(
-    unpaired.stdout,
-    '',
-    'the installed pair guard must deny the reviewer on 6.2 Sol',
-  );
+  assert.notEqual(unpaired.stdout, '', 'the installed pair guard must deny the reviewer on Astra');
   assert.match(
     JSON.parse(unpaired.stdout).hookSpecificOutput.permissionDecisionReason,
     /pair-not-allowed/u,
@@ -1255,6 +1252,7 @@ test('the installed hook reads the review seal from its own records, not from th
   const reviewer = spawnCall({
     task_name: 'review_k3x9_1',
     agent_type: 'knu_reviewer',
+    model: SOL,
     reasoning_effort: 'xhigh',
   });
   writeFileSync(
@@ -1310,7 +1308,7 @@ test('the installed hook reads the review seal from its own records, not from th
     run({
       session_id: SESSION,
       hook_event_name: event,
-      model: ASTRA,
+      model: SOL,
       agent_id: REVIEWER,
       agent_type: 'knu_reviewer',
       ...(event === 'SubagentStart'

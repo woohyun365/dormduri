@@ -645,7 +645,7 @@ test('a review dispatch names its round and binds the review profile and the rev
     spawnArguments: {
       task_name: 'review_disp1_1',
       agent_type: 'knu_reviewer',
-      model: ASTRA,
+      model: SOL,
       reasoning_effort: 'xhigh',
       fork_turns: 'none',
     },
@@ -716,7 +716,7 @@ test('registration writes each task once with its spawn arguments and refuses in
     spawnArguments: {
       task_name: 'review_disp1_1',
       agent_type: 'knu_reviewer',
-      model: ASTRA,
+      model: SOL,
       reasoning_effort: 'xhigh',
       fork_turns: 'none',
     },
@@ -896,9 +896,9 @@ test('a reviewer child is accepted on the review role and model of its registrat
       expectedModel,
       observation,
     });
-  assert.equal(accept('knu_reviewer', SOL).reason, 'registration-mismatch');
-  assert.equal(accept('knu_explorer', ASTRA).reason, 'registration-mismatch');
-  const accepted = accept('knu_reviewer', ASTRA);
+  assert.equal(accept('knu_reviewer', ASTRA).reason, 'registration-mismatch');
+  assert.equal(accept('knu_explorer', SOL).reason, 'registration-mismatch');
+  const accepted = accept('knu_reviewer', SOL);
   assert.equal(accepted.accepted, true, JSON.stringify(accepted));
   assert.equal(accepted.acceptance.kind, 'review');
   // A review registration file whose fields do not spell its task name is not that reviewer's registration.

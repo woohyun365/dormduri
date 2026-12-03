@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 export const BASELINE_CHILD_MODEL = 'gpt-6-astra';
 // Bump for eligibility changes outside this data, too. Old bindings never migrate implicitly.
-const POLICY_REVISION = '2026-12-03.1';
+const POLICY_REVISION = '2026-12-03.2';
 // Role files pin `model_reasoning_effort`, which outranks a spawn's effort; a test binds each `.codex/agents` file here.
 export const ROLE_EFFORTS = deepFreeze({
   knu_explorer_medium: 'medium',
@@ -22,7 +22,8 @@ const READ = {
   requiredTools: [],
 };
 // A profile names the model passed as spawn_agent.model; the chosen role names the effort. Candidate profiles are
-// model requests with a quality gate and one effort; assignment profiles carry the Astra roles of every effort.
+// model requests with a quality gate and one effort; an assignment profile names the model for roles of every effort
+// (review: 6.2 Sol after the K1·K2 reviewer check, DA-026; astra-fallback: Astra).
 // 6.2 Sol is the routine bounded model (Owner exception adoption 2026-12-01, DA-026); its quality rests on the oracle, the
 // independent check and the hook-observed model and effort. Every role is read-only: implementation stays with the Lead.
 const PROFILES = deepFreeze({
@@ -79,7 +80,7 @@ const PROFILES = deepFreeze({
     profileId: 'review',
     policyRevision: POLICY_REVISION,
     kind: 'assignment',
-    model: BASELINE_CHILD_MODEL,
+    model: 'gpt-6.2-sol',
     roles: ['knu_reviewer'],
   },
   'astra-fallback': {

@@ -1943,7 +1943,7 @@ test('runtime-managed no-close permits same-lane continuation without synthetic 
   assert.equal(createLifecycleRecommendation(input).recommendation, 'wait');
 });
 
-test('a route without an admitted candidate names an Astra assignment profile and spawns Astra', () => {
+test('a route without an admitted candidate names an assignment profile and an ordinary read spawns Astra', () => {
   const ordinary = createDispatchRecommendation(ordinaryScopedDispatchInput());
   assert.equal(ordinary.dispatches[0].spawnArguments.model, 'gpt-6-astra');
   for (const profileId of ['extract', 'elevated-read']) {
@@ -1951,7 +1951,7 @@ test('a route without an admitted candidate names an Astra assignment profile an
     input.delegation.recommendedChildren[0].routeRecommendation.profileId = profileId;
     assert.throws(() => createDispatchRecommendation(input), {
       name: 'TypeError',
-      message: 'A route without an admitted candidate must name an Astra assignment profile.',
+      message: 'A route without an admitted candidate must name an assignment profile.',
     });
   }
 });
@@ -2117,14 +2117,14 @@ test('a result-quality failure retries once one rung up on its role and other fa
       same('knu_researcher', 'standard-read', 'gpt-6.2-sol'),
       failureCategory,
     );
-  // An Astra lane has no rung above it.
-  for (const route of [
-    { role: 'knu_reviewer', profileId: 'review' },
-    { role: 'knu_explorer', profileId: 'astra-fallback' },
+  // An assignment lane (the 6.2 Sol reviewer, an Astra read) has no rung above it.
+  for (const [route, model] of [
+    [{ role: 'knu_reviewer', profileId: 'review' }, 'gpt-6.2-sol'],
+    [{ role: 'knu_explorer', profileId: 'astra-fallback' }, 'gpt-6-astra'],
   ])
     assert.deepEqual(
       decide(route, 'verification-failed').retryRoute,
-      same(route.role, route.profileId, 'gpt-6-astra'),
+      same(route.role, route.profileId, model),
       route.profileId,
     );
   const quota = decide(sol, 'quota-exhausted');

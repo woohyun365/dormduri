@@ -13,7 +13,7 @@ This is the host-neutral handoff for a Codex or Claude Code maker and an indepen
 | Finding acceptance/rejection, repair and final QA                | Integration Lead; each finding is a hypothesis until reproduced or rejected with evidence                                       |
 | Live host/model/permission/cleanup qualification                 | Separately authorized H4 runner; static file or role names are not proof                                                        |
 
-The direction can be **Claude maker → Codex checker** or **Codex maker → Claude checker**. Role names and similar packets do not make the hosts equivalent. The Lead selects a supported manual or native review path for the current environment; a direct cross-host CLI process is a separate, default-off transport with its own admission and qualification. Never turn a denied native call into an unannounced CLI, model or permission fallback. The existing [Codex-required Astra QA](./codex.md) remains required where applicable; an additional Claude review does not replace it.
+The direction can be **Claude maker → Codex checker** or **Codex maker → Claude checker**. Role names and similar packets do not make the hosts equivalent. The Lead selects a supported manual or native review path for the current environment; a direct cross-host CLI process is a separate, default-off transport with its own admission and qualification. Never turn a denied native call into an unannounced CLI, model or permission fallback. The existing [Codex-required independent QA](./codex.md) remains required where applicable; an additional Claude review does not replace it.
 
 ## Packet preparation and context separation
 

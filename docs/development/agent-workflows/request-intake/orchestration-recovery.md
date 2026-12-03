@@ -38,7 +38,7 @@ Descriptor는 `spawn_agent`, tmux, tool command를 실행하지 않습니다. Pa
 ```
 
 `spawnArguments`는 contract에서 결정됩니다. `task_name`은 lane id와 dispatch token, `agent_type`은 route 역할, `model`은 route
-profile의 model(후보가 없으면 `gpt-6-astra`), `reasoning_effort`는 그 역할 파일의 pin effort, `fork_turns`는 `none`입니다.
+profile의 model(후보가 없는 읽기는 `gpt-6-astra`, reviewer는 `gpt-6.2-sol`), `reasoning_effort`는 그 역할 파일의 pin effort, `fork_turns`는 `none`입니다.
 `dispatch.effort`도 같은 pin이고 semantic 계층은 contract의 `routeRecommendation.tier`에 남습니다. 같은 role의 다른 model
 lane(2026-10-06 native 관측)도 candidate를 포함해 일반 동시 한도 안에서 함께 나가며, 한도를 넘는 lane은
 `runtime-concurrency-limit` gap으로 미룹니다.
@@ -58,7 +58,7 @@ Parent가 보고하는 사후 실행 대조는 두지 않습니다. 그 확인�
   decision의 `retryRoute` model로 대조합니다([Recovery ceiling](#recovery-ceiling)).
 
 `.codex/config.toml`은 child 기본 model·effort를 두지 않습니다(model 없는 spawn은 hook이 `model-missing`으로 거부). 일곱 역할 모두 model pin 없이 profile이 정한 명시적 task 모델을
-받고(`knu_reviewer`는 `review` profile의 Astra), effort는 각 역할 파일의 pin이 정합니다. 호출할 수 있는 (역할, model) 쌍은
+받고(`knu_reviewer`는 `review` profile의 GPT-6.2 Sol), effort는 각 역할 파일의 pin이 정합니다. 호출할 수 있는 (역할, model) 쌍은
 각 profile의 역할과 그 profile model입니다. Parent model 변경이나 Codex의 기본값 업데이트를 project 역할·설정의 실제 로드
 증거로 사용하지 않습니다. Runtime policy의 child 기본값은 허용 목록 owner의 `BASELINE_CHILD_MODEL`이고, `.codex/config.toml`에
 기본값이 없음은 test가 지키며 역할 파일의 `model` 필드는 test가 금지합니다. 허용 목록 밖 model 거절은 합성 ID 하나로

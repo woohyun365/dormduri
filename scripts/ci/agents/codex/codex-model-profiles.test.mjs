@@ -250,7 +250,7 @@ const EXPECTED_PROFILES = {
     ['knu_explorer_xhigh', 'knu_researcher_xhigh'],
     ['knu_explorer_xhigh', 'knu_researcher_xhigh'],
   ],
-  review: ['assignment', 'gpt-6-astra', ['knu_reviewer'], null],
+  review: ['assignment', 'gpt-6.2-sol', ['knu_reviewer'], null],
   'astra-fallback': [
     'assignment',
     'gpt-6-astra',
@@ -307,7 +307,7 @@ test('allowed (role, model) pairs are the profile roles with their profile model
     knu_researcher_medium: [astra],
     knu_researcher: [astra, sol],
     knu_researcher_xhigh: [astra, sol],
-    knu_reviewer: [astra],
+    knu_reviewer: [sol],
   });
   assert.deepEqual(Object.keys(ALLOWED_ROLE_MODELS), Object.keys(ROLE_EFFORTS));
   assert.ok(
@@ -322,7 +322,7 @@ test('allowed (role, model) pairs are the profile roles with their profile model
     for (const role of getModelProfile(profileId).roles)
       assert.equal(isAllowedRoleModel(role, next), true, `${profileId}:${role}`);
   for (const [role, model] of [
-    ['knu_reviewer', sol],
+    ['knu_reviewer', astra],
     ['knu_explorer_medium', luna],
     ['knu_explorer', luna],
     ['knu_explorer', UNLISTED_MODEL],

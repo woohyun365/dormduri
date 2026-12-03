@@ -247,8 +247,8 @@ function routeTier(assessment) {
   return assessment.mediumEligibility ? 'medium' : 'high';
 }
 
-// Astra assignment when no candidate profile is admitted. Reads treat high impact like XHigh and go to astra-fallback;
-// review always uses the xhigh reviewer.
+// Assignment profile when no candidate profile is admitted. Reads treat high impact like XHigh and go to astra-fallback
+// (Astra); review always uses the xhigh reviewer on the review profile model (6.2 Sol, DA-026).
 function assignRole({ taskKind, impactRisk, tier }) {
   const family = TASK_ROLES.get(taskKind);
   if (family === 'knu_reviewer') return { role: family, profileId: 'review' };

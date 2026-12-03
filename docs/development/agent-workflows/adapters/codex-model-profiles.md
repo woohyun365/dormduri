@@ -17,7 +17,7 @@ Pass 2 계층을 먼저 판정한 뒤 선택 입력 `modelRequest`가 있을 때
 | `standard-read`   | `gpt-6.2-sol` / `knu_explorer`·`knu_researcher`(high) | Medium, low·medium               | lookup·analysis·research read-only, acceptance·독립 검사              | routine | 미관측                                           |
 | `elevated-read`   | `gpt-6.2-sol` / `_xhigh` 읽기 역할(xhigh)             | High·XHigh 또는 impact high 읽기 | 위와 같음                                                             | routine | 미관측                                           |
 
-- Astra: Parent, 최종 QA, 미해결 실패·위험/품질 gap, admission 밖 Pass 2 결과.
+- Astra: Parent, 미해결 실패·위험/품질 gap, admission 밖 Pass 2 결과. 최종 QA(`knu_reviewer`)는 `review` profile의 GPT-6.2 Sol입니다([DA-026](../agentic-architecture-decisions.md#routine-model-gpt62-sol)).
 - 구현·디버깅·test(`implementation`·`debugging`·`test`)는 child에 위임하지 않고 Parent가 직접 합니다(routing gap `lead-task-kind`).
 
 관측 열은 native live에서 child own-turn(hook Stop 기록·rollout `turn_context`)으로 본 역할·model/effort와 그때의 codex-cli 버전이며 routine 상태를 바꾸지 않습니다.
@@ -44,7 +44,7 @@ semantic eligibility나 admission을 완화하지 않습니다.
 허가 packet은 없습니다. Pilot PASS는 운영 채택 GO가 아닙니다.
 Parent는 일반 bounded task에서 이 표를 소비해 적합한 modelRequest를 채웁니다. `codex:delegate`는 요청을 생략한 lane에
 Parent가 태그한 검증 fact와 Pass 2 결과로 맞는 행을 채웁니다(`defaultModelRequest()`). 자동 keyword classifier나 scheduler는 없습니다.
-맞는 행이 없는 lane·`false` lane과 최종 QA는 Astra입니다. Reviewer를 포함한 모든 `knu_*` 역할은 model pin 없이 profile model을 명시적으로 받지만,
+맞는 행이 없는 lane·`false` lane은 Astra이고 최종 QA는 `review` profile의 6.2 Sol입니다. Reviewer를 포함한 모든 `knu_*` 역할은 model pin 없이 profile model을 명시적으로 받지만,
 실제 loaded role에 pin이 있으면 lower model 인자로 이를 우회하지 않습니다. 설정 파일과 native 지원은 아래처럼 별도로 확인합니다.
 Descriptor의 `spawnArguments`를 그대로 native 호출에 전달하고, 호출 시점의 (역할, model) 쌍·fork는 hook이 다시 검사합니다.
 Lower-model lane도 일반 동시 한도를 따릅니다(같은 role의 다른 model lane 포함). 품질/지원 불일치는 pending child를 회수한 뒤 [재시도 한 번](../request-intake/orchestration-recovery.md#recovery-ceiling) 또는 Parent 판단·handoff로 넘기며,
@@ -96,7 +96,7 @@ Dispatch는 config 입력을 받지 않으므로 loaded config의 drift는 dispa
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.codex/config.toml`                                           | child 상한 6. child 기본 model·effort는 두지 않음(spawn이 profile model을 명시하고 역할이 effort를 pin). Parent 모델·provider·전역 설정은 소유하지 않음                               |
 | `knu_explorer*`, `knu_researcher*`(각 `_medium`·기본·`_xhigh`) | effort pin medium·high·xhigh, model pin 없음, read-only와 각 조사 책임                                                                                                                |
-| `knu_reviewer`                                                 | effort pin xhigh, model pin 없음(`review` profile Astra), read-only                                                                                                                   |
+| `knu_reviewer`                                                 | effort pin xhigh, model pin 없음(`review` profile 6.2 Sol), read-only                                                                                                                 |
 | `.codex/hooks.json`, `.codex/hooks/knu-*`                      | spawn guard(등록 대조·봉인)·수락·해제 child 후속 deny·subagent 완료 기록, 허용 model·역할 쌍·roster 정책 사본([hook](./codex-native-registry.md#subagent-hook-guardrail과-완료-관측)) |
 
 Custom agent TOML의 model/effort는 해당 필드의 explicit spawn → agents default → Parent 상속보다 우선합니다.

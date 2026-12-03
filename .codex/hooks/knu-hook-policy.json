@@ -8,7 +8,7 @@
     "knu_researcher_medium": ["gpt-6-astra"],
     "knu_researcher": ["gpt-6-astra", "gpt-6.2-sol"],
     "knu_researcher_xhigh": ["gpt-6-astra", "gpt-6.2-sol"],
-    "knu_reviewer": ["gpt-6-astra"]
+    "knu_reviewer": ["gpt-6.2-sol"]
   },
   "roster": [
     "knu_explorer_medium",
