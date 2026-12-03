@@ -46,7 +46,7 @@ overrides:
   # build output under the old and new glob, rerun before a new glob major. Remove the
   # Sentry line with @sentry/nextjs 11 (#758, glob ^14.0.3), and the docgen line when
   # @storybook/react-vite declares docgen 0.9.1+ or drops it.
-  '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.6
+  '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.7
   '@sentry/bundler-plugins>glob': 14.0.6
   # @swc/cli 0.8.2 (Nest SWC builder) declares minimatch ^9.0.3, below the
   # GHSA-g3hv-75wg-m249 fix (11.0.1). It calls only minimatch(), which 11 keeps, and only
