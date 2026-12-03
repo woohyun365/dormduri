@@ -13,6 +13,15 @@
   workflow not ready: strict-native-dispatch-not-qualified; profile: invalid-input; input: binding-lifetime-exceeds-30m
   workflow not ready: strict-native-dispatch-not-qualified; profile: invalid-input; input: unsafe-reference:nativeRequest.task.facts[0].sourceRef
   workflow not ready: strict-native-dispatch-not-qualified; profile: risk-downgrade
+  workflow not ready: strict-native-dispatch-not-qualified; profile: invalid-input; input: invalid-value:nativeRequest.task.uncertainty "open" (allowed resolved|uncertain. uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: …))
+  ```
+
+- 분류 field 값으로 profile이 거부하면 첫 줄 뒤에 사유마다(`kind-role` 밖) 안내 줄이 붙습니다.
+
+  ```text
+  workflow not ready: strict-native-dispatch-not-qualified; profile: uncertainty
+  profile uncertainty: bounded-standard admits uncertainty resolved; uncertainty uncertain is admitted by complex-critical
+  uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: …)
   ```
 
 - `pnpm claude:native prepare --spec <JSON file>`는 같은 입력 필드 사유를 register 전에 `invalid prepare spec:`으로 보여 줍니다.
@@ -22,6 +31,7 @@
   invalid prepare spec: selection-basis-required
   invalid prepare spec: binding-lifetime-exceeds-30m
   invalid prepare spec: fact-confidence-not-high:source-bound
+  invalid prepare spec: invalid-value:nativeRequest.task.childValue (a text of 1 to 300 characters naming what the child adds)
   invalid prepare spec: review-snapshot-stale: rebuild the review for the current source
   invalid prepare spec: review-input-stale: .artifacts/tools/claude-review-packets/<reviewId>.inputs/.plans/<plan>.md
   invalid prepare spec: review-input-manifest-missing
@@ -147,7 +157,10 @@
 - Reviewer child의 Grep·Glob이 `KNU review read: a Grep without a path searches the whole repository; …`,
   `KNU review read: Grep path <path> is the repository root or a directory above it; …`,
   `KNU review read: Grep path <path> is outside packet.boundaries.allowedReadPaths; give a path inside them` 꼴로 거부됩니다.
-  또는 settle 출력 `readOutsidePaths`(read 범위 밖 Read 대상)에 경로가 있습니다.
+  Researcher·explorer child는 `KNU read: a Grep without a path searches the whole repository; give a path inside the task readScope`,
+  `KNU read: Grep path <path> is outside the task readScope; give a path inside it` 꼴로 거부되고, child task를 찾으면 끝에
+  `(task readScope: <경로>, …)`(정렬한 앞 8개, 나머지는 `and <수> more`)가 붙습니다.
+  또는 reviewer settle 출력 `readOutsidePaths`(read 범위 밖 Read 대상)에 경로가 있습니다.
 - Parent reviewer의 `settle --task` `observationErrors`에 `review-result-unparsed`나 `review-packet-settled`가 있고 출력
   `resultPath`가 null입니다.
 - 정산·완료가 `adapter/role/settings drift`로 거부됩니다. 또는 거부 없이 settle 결과의 `identityOutsideChanges`·
@@ -180,6 +193,14 @@
 - `knu_reviewer`(kind `review`)와 쓰기 범위가 있는 task의 `impactRisk`가 intake가 판정한 요청 risk보다 낮으면 `risk-downgrade`입니다.
   쓰기 범위가 빈 explorer·researcher의 `read`·`extract`는 비교하지 않고 등록하며, prepare 결과와 task 기록의 `requestRisk`에 두 위험을 남깁니다.
 - Task `readScope`가 빈 배열이면 model policy가 `invalid-input`으로 거부합니다.
+- Task 분류 field(`kind`·`impactRisk`·`complexity`·`uncertainty`·`childValue`)의 허용 값·뜻·profile 조건은
+  [분류 field 값 표](../../agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건)입니다. 허용 밖 값은 `invalid-input`이고 입력 사유는
+  `invalid-value:nativeRequest.task.<field>`(준 값 앞 60자와 허용 값)입니다. `childValue`는 1~300자 글이어야 하고 빈 값·301자 이상·
+  글이 아닌 값은 그 규칙을 말하는 입력 사유로 거부합니다. `uncertainty`는 결과 사실의 불확실성이 아니라 task 정의
+  (범위·acceptance·oracle)가 정해졌는가이고 `complex-critical` 밖 profile은 `resolved`만 받습니다(`uncertainty`). Profile 사유
+  `kind`·`impact-risk`·`complexity`·`uncertainty`·`critical-signal`·`role`·`effort-tier`·`child-value`는 사유마다 고른 profile이
+  받는 값과 그 값을 받는 다른 profile을 한 줄로 안내합니다. `kind-role`은 profile이 아니라 kind와 역할의 짝이 정하므로 안내 줄 없이
+  값 표의 짝을 봅니다.
 - Kind `build` spec은 `prepare`와 등록 모두 `implementation-retired`로 거부합니다. 구현 child 경로(build kind와 executor 역할)는
   철회됐습니다. Parent가 직접 구현하고 그 diff를 `/knu-review --parent-subject`로 리뷰받습니다.
 - Task `facts`에는 kind별 필수 fact가 모두 있어야 하며, 빠지면 `required-facts`입니다. 필수 fact는 model policy 기준으로 다음과
@@ -218,7 +239,10 @@
   - `effort-mismatch`: 관측 effort가 역할 파일의 기대값과 다릅니다. 모델 능력표 `CLAUDE_MODEL_CAPABILITIES`가 effort 미지원으로
     둔 기대 모델(exact ID)만 transcript를 읽은 뒤의 `effort-unobserved`와 이 사유를 판정하지 않고 관측값만 남깁니다.
 - 공통 intake가 모든 한국어 조사 표현을 읽기 intent로 분류하지는 않습니다. `조사해줘`·문장 끝 `조사`는 `analyze`지만
-  `살펴봐줘`·`확인해줘`, `원인` 없이 쓴 `파악해줘`처럼 인식하지 않는 표현은 `unknown`으로 남습니다.
+  `살펴봐줘`·`확인해줘`, `원인` 없이 쓴 `파악해줘`처럼 인식하지 않는 표현은 `unknown`으로 남습니다. 추출 요청의 `나열해줘`·
+  `추출해줘`도 `unknown`이라 등록이 `intake-not-child-ready`로 거부됩니다.
+- `prepare --spec`·`settle --judgment`에 준 파일이 symlink면 `artifact symlink`로 거부합니다. 조상 디렉터리의 symlink(macOS
+  `/var` → `/private/var` 등)는 풀어 읽습니다.
 - 공통 PASS 규칙은 `notRun`·`knownGaps`·coverage gap이 하나라도 있으면 PASS를 거부합니다. 읽기 전용 reviewer에게 검증 명령을
   실행하지 말라고 하면서 실행 결과 칸을 비우게 하면, 실행하지 않은 검증이 `notRun`으로 들어가 PASS가 거부됩니다.
 - 읽기 전용 reviewer는 packet의 runner(`authority.runnerOwner`)가 될 수 없습니다.
@@ -273,10 +297,12 @@
 - Prompt 한도: reviewer prompt는 12,000자까지입니다. 넘으면 부분별 글자 수(`instructions`·`runner records`·`acceptance and criteria`·
   `context`·`round`·`files`)가 사유에 붙습니다. 결과 template과 packet은 파일이라 acceptance가 많아도 prompt가 길어지지 않고, 보통은
   runner 기록 줄(`runner records`)이나 기준 문서 줄이 큽니다.
-- Review-read hook: `knu_reviewer` 역할 frontmatter의 PreToolUse hook이 path 없는·빈 path·저장소 root와 그 상위·read 범위 밖
-  Grep·Glob을 거부하고 task 디렉터리 `review-read-denials.jsonl`에 줄로 남깁니다. 정산은 그 기록에 있는 호출만 의존 판정에서 빼므로
+- Read 경계 hook: 읽기 역할 넷(`knu_reviewer`·`knu_researcher`·`knu_explorer`·`knu_explorer_xhigh`) frontmatter의 PreToolUse
+  hook이 path 없는·빈 path·저장소 root와 그 상위·read 범위(reviewer는 `readScope`와 packet `allowedReadPaths`, 나머지는
+  `readScope`) 밖 Grep·Glob을 거부하고 task 디렉터리 `review-read-denials.jsonl`에 줄로 남깁니다. 정산은 그 기록에 있는 호출만 의존 판정에서 빼므로
   저장소 전체 판정(`basis: repository`)이 되지 않습니다. 기록에 읽지 못하는 줄이 있으면 기록 전체를 쓰지 않습니다. Read는 거부하지
-  않고 read 범위 밖 대상을 `readOutsidePaths`에 기록만 합니다. Child task를 찾지 못하면(transcript·marker·task 기록이 맞지 않을 때)
+  않습니다. Reviewer의 read 범위 밖 Read 대상은 `readOutsidePaths`에 기록만 하고, 나머지 역할의 Read는 의존 판정에 들며
+  `readOutsidePaths`는 비어 있습니다. Child task를 찾지 못하면(transcript·marker·task 기록이 맞지 않을 때)
   path 없음·root·상위만 거부하고 기록을 남기지 않습니다. 신뢰하지 않은 폴더 세션처럼 hook이 돌지 않으면 거부도 기록도 없습니다.
 - Adapter identity: 등록 때와 hook·정산 때의 identity가 다르면 `adapter/role/settings drift`입니다. Source digest는
   `native-session.mjs`와 `native-task-helper.mjs`에서 시작하는 정적 import 닫힘의 파일들이고 역할 파일과 settings digest가 함께
@@ -373,7 +399,14 @@
   그 결과를 쓰지 않고 새 task로 다시 위임합니다. `effort-transcript-too-large`는 task를 나눠 다시 위임하고 transcript를 손으로
   추출해 정산하지 않습니다. 수명이 지난 뒤의 `effort-unobserved`도 결과를 쓰지 않습니다. `effort-mismatch`는 역할 파일의 effort를 무시하는 설정이 있는지 먼저 확인합니다(`CLAUDE_CODE_EFFORT_LEVEL`
   환경변수, effort 상한 설정, 역할 파일을 바꾼 뒤 재시작하지 않은 세션).
-- 요청 문장은 분석·검토처럼 intake가 인식하는 동사로 씁니다. 분류를 우회하려고 intent를 직접 조작하지 않습니다.
+- 요청 문장은 분석·검토처럼 intake가 인식하는 동사로 씁니다. 추출 요청도 `나열해줘`·`추출해줘` 대신 `분석해줘`·`조사해줘`로 씁니다.
+  분류를 우회하려고 intent를 직접 조작하지 않습니다.
+- `invalid-value:<field>`와 분류 profile 사유는 [분류 field 값 표](../../agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건)의 뜻대로 값을 고르고, 그 값을 고른 profile이 받지
+  않으면 안내 줄의 다른 profile로 다시 prepare합니다. 거부를 피하려고 뜻과 다른 값을 넣지 않습니다. Task 정의가 정해지지 않았으면
+  `uncertain`과 `complex-critical`입니다.
+- Researcher·explorer의 read 경계 거부는 거부 기록으로 정산 의존 판정에서 빠지므로 결과는 쓸 수 있습니다. 거부 뒤 답에 gap이
+  남으면 prompt에 Grep·Glob을 `readScope` 안 path로 부르라고 적거나, 넓은 질문이면 `readScope`에 찾을 top-level 디렉터리를
+  나열해 새로 위임합니다.
 - 검증 명령은 Parent(runner)가 실행하고 `pnpm claude:native review`로 packet을 만듭니다. `review --subject <taskId>`만 실행하면
   이번 회차의 `snapshotDigest`와 `logHeader`가 나옵니다. Runner는 `logHeader`를 검증 로그 첫 줄에 두고, 각 기록을
   `{command, exit, environment, observedResult, outputPaths, sourceDigest}`로 남깁니다(`sourceDigest`는 그 digest,

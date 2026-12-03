@@ -23,7 +23,8 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    [등록·리뷰 거부](../../troubleshooting/tooling/claude-native-registration-and-review-rejections.md)를 확인합니다.
    일상 경로는 `pnpm claude:native prepare --spec <JSON file>`입니다. Spec에는 `sessionId`·`request`와 Lead가 고른 `role`·
    `profileId`·`selectionBasisRef`(필수)·`expectedResolvedModel`·task 분류(`kind`·`impactRisk`·`complexity`·`uncertainty`·
-   `childValue`)·`owner`·read/write 범위·`acceptance`·`reviewDisposition`·`facts`(각 `confidence` 포함)·`prompt`만 둡니다.
+   `childValue`, 허용 값·뜻·profile 조건은 [분류 field 값 표](./claude-model-profiles.md#분류-field-값과-profile-입장-조건))·`owner`·
+   read/write 범위·`acceptance`·`reviewDisposition`·`facts`(각 `confidence` 포함)·`prompt`만 둡니다.
    선택 필드는 `lifetimeMinutes`·`independentReview`·`recovery`뿐이며 다른 필드는 `unknown-field`로 거부합니다.
    `recovery`는 [Recovery 결속](#recovery-결속)을 따릅니다. Helper는 수명(기본 15분, 최대 30분)·role 파일의 도구 목록·ID를 채워 같은 register를
    호출하고 거부 사유를 policy 사유와 입력 필드까지 그대로 보여 줍니다. Profile을 추론하거나 dispatch를 승인하지 않으며
@@ -93,10 +94,13 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    결속한 ignored 입력, child transcript가 보인 Read·Grep·Glob 대상) 안의 변경만 거부하고, 집합 밖 변경과 HEAD 변경은 결과
    `dependencyJudgment`와 `accepted.json`에 기록만 남깁니다. Hand-back(`SubagentHandback`)과 `WebSearch`·`WebFetch`는 저장소를
    읽지 않으므로 건너뜁니다. Transcript를 읽지 못하거나 경로 없는 검색, 저장소 root나 그 위 디렉터리 검색, 저장 이름과 대소문자가
-   다른 대상, 그 밖 도구가 보이면 저장소 전체로 판정합니다(`dependencyJudgment.reason`). `knu_reviewer`는 역할 frontmatter
-   PreToolUse hook(`--hook --review-read`)이 path 없는·빈 path·저장소 root와 그 상위·read 범위 밖 Grep·Glob을 이유와 함께 거부하고
-   거부한 호출의 `tool_use_id`를 task 디렉터리 `review-read-denials.jsonl`에 줄로 남기며, 정산은 그 기록(읽지 못하는 줄이 있으면 기록
-   전체를 쓰지 않음)에 있는 Grep·Glob만 이 판정에서 빼고 Read 대상 중 read 범위 밖 경로는 `readOutsidePaths`에 기록만 합니다.
+   다른 대상, 그 밖 도구가 보이면 저장소 전체로 판정합니다(`dependencyJudgment.reason`). 읽기 역할 넷(`knu_reviewer`·
+   `knu_researcher`·`knu_explorer`·`knu_explorer_xhigh`)은 역할 frontmatter PreToolUse hook(`--hook --review-read`)이 path 없는·빈
+   path·저장소 root와 그 상위·read 범위(reviewer는 `readScope`와 packet `allowedReadPaths`, 나머지는 `readScope`) 밖 Grep·Glob을
+   이유와 함께 거부하고 거부한 호출의 `tool_use_id`를 task 디렉터리 `review-read-denials.jsonl`에 줄로 남깁니다. Researcher·explorer
+   거부 이유는 끝에 그 task `readScope` 경로(정렬한 앞 8개와 나머지 수)를 붙입니다. Child task를 찾지
+   못하면 path 없음·root·상위만 거부하고 기록하지 않습니다. 정산은 역할과 무관하게 그 기록(읽지 못하는 줄이 있으면 기록 전체를
+   쓰지 않음)에 있는 Grep·Glob만 이 판정에서 빼고, reviewer의 Read 대상 중 read 범위 밖 경로는 `readOutsidePaths`에 기록만 합니다.
    기록에 없는 경로 없는 검색(hook이 건너뛰어진 신뢰하지 않은 폴더 세션 포함)은 지금처럼 저장소 전체 판정입니다. 저장된 `completion.json`과 아래 recovery 결속은 저장소 전체 판정 그대로이고, recovery 결속은 저장소 전체 판정 reviewer의 tree 비교 없이 commit까지 대조합니다.
    File guard(PreToolUse `Edit|Write|NotebookEdit`)는 Parent 쓰기를 막지 않으므로 Parent 쓰기는 이 운영 규칙과 정산의
    `unattributable-change` 거부로 다룹니다([Parent 동시 쓰기](../../troubleshooting/tooling/claude-native-parent-concurrent-write.md)).

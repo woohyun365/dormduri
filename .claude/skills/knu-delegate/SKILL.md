@@ -49,14 +49,19 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 
 - 역할·profile·모델 조합은 adapter의 routine 표에서 `관측` 행만 고릅니다. Effort는 역할 파일이 정하므로 역할로 고릅니다.
 
-  | 작업                                        | 역할                 | Profile              | 모델·effort | 상태 |
-  | ------------------------------------------- | -------------------- | -------------------- | ----------- | ---- |
-  | 고정 입력 추출                              | `knu_explorer`       | `bounded-standard`   | Sonnet high | 관측 |
-  | 고정 입력 추출                              | `knu_explorer_xhigh` | `bounded-extraction` | Haiku xhigh | 관측 |
-  | 공식 근거 조사(`read`·`extract`, 인용 대조) | `knu_researcher`     | `bounded-standard`   | Sonnet high | 관측 |
-  | repository 읽기                             | `knu_explorer`       | `bounded-standard`   | Sonnet high | 관측 |
+  | 작업                                        | 역할                 | Profile              | 모델·effort | 상태 | 분류 preset                                                                 |
+  | ------------------------------------------- | -------------------- | -------------------- | ----------- | ---- | --------------------------------------------------------------------------- |
+  | 고정 입력 추출                              | `knu_explorer`       | `bounded-standard`   | Sonnet high | 관측 | `extract`·`low`·`bounded`·`resolved`·`independent-extraction`               |
+  | 고정 입력 추출                              | `knu_explorer_xhigh` | `bounded-extraction` | Haiku xhigh | 관측 | `extract`·`low`·`bounded`·`resolved`·`independent-extraction`               |
+  | 공식 근거 조사(`read`·`extract`, 인용 대조) | `knu_researcher`     | `bounded-standard`   | Sonnet high | 관측 | `read`/`extract`·`low`/`medium`·`bounded`·`resolved`·`independent-research` |
+  | repository 읽기                             | `knu_explorer`       | `bounded-standard`   | Sonnet high | 관측 | `read`·`low`/`medium`·`bounded`·`resolved`·`independent-read`               |
 
-  상태는 adapter의 routine 표가 원본입니다. Adapter 표에서 Q인 조합은 routine 위임에 쓰지 않습니다.
+  상태는 adapter의 routine 표가 원본입니다. Adapter 표에서 Q인 조합은 routine 위임에 쓰지 않습니다. 분류 preset은 spec의
+  `kind`·`impactRisk`·`complexity`·`uncertainty`·`childValue` 순서이고 `/`는 둘 중 하나입니다. repository 읽기는 독립 QA가
+  필요합니다(`reviewDisposition.required:true`). Task 정의(범위·acceptance·oracle)가 정해지지 않았거나(`uncertain`) `high`·`complex`면
+  preset을 쓰지 않고 `complex-critical`(Opus, `knu_explorer`·`knu_researcher`)로 등록합니다. 값의 뜻과 profile 조건은
+  [분류 field 값 표](../../../docs/development/agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건)이고, `uncertainty`는 결과 사실의
+  불확실성이 아니라 task 정의가 정해졌는가입니다.
 
 - 구현은 위임하지 않습니다. Kind `build` spec은 `prepare`가 `implementation-retired`로 거부합니다. Parent가 직접 구현하고
   그 diff를 `/knu-review`의 Parent 작성 diff 경로(`--parent-subject`)로 리뷰받습니다.
@@ -65,8 +70,16 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
   `knu_researcher`면 kind `read`·`extract` 모두 쓸 수 있습니다. Researcher는 아래 인용 대조로 정산합니다.
 - kind별 필수 fact와 빈 `readScope` 금지는
   [등록 거부 원인](../../../docs/development/troubleshooting/tooling/claude-native-registration-and-review-rejections.md#원인)을
-  따릅니다. 요청 문장은 intake가 인식하는 동사로 씁니다. 읽기 위임은 선언 `impactRisk`가 요청 문장의 intake 위험보다 낮아도
-  등록되고 prepare 결과의 `requestRisk`(`belowIntake:true`)에 두 위험이 남으니, 요청 문장을 바꿔 다시 등록하지 않습니다.
+  따릅니다. 요청 문장은 intake가 인식하는 동사(`분석해줘`·`조사해줘`)로 씁니다. `나열해줘`·`추출해줘`는 intake가 의도를 읽지
+  못해 `intake-not-child-ready`로 거부되니 추출 요청도 `분석해줘`·`조사해줘`로 씁니다. 읽기 위임은 선언 `impactRisk`가 요청 문장의
+  intake 위험보다 낮아도 등록되고 prepare 결과의 `requestRisk`(`belowIntake:true`)에 두 위험이 남으니, 요청 문장을 바꿔 다시
+  등록하지 않습니다.
+- 세 읽기 역할(`knu_explorer`·`knu_explorer_xhigh`·`knu_researcher`)의 Grep·Glob은 역할 hook이 `readScope` 안 path로만 받습니다.
+  path 없는 검색·저장소 root·그 상위·`readScope` 밖 검색은 거부되고 그 거부는 정산 의존 판정에 들지 않습니다. Child는 거부
+  문장 전에는 `readScope` 값을 보지 못하니 prompt에 `readScope` 경로를 그대로 적고 Grep·Glob을 그 안 path로 부르라고 적으며,
+  저장소를 넓게 찾는 explorer 질문은 `readScope`에 찾을 top-level 디렉터리를 나열합니다. `readScope`가 넓을수록 실행 중 그 안의 Parent 편집이 정산을 막는 범위도 넓어집니다.
+- 실행 중 Parent가 고칠 파일(Owner 답 기록, 다른 세션이 promote하는 `.plans` 원본 등)은 `readScope`로 주지 않거나, 위임 직전 그
+  작업의 evidence 위치에 만든 고정 사본을 줍니다. `readScope` 안 파일이 실행 중 바뀌면 정산이 `unattributable-change`로 거부합니다.
 
 ### 공식 근거 조사(researcher)
 
@@ -113,6 +126,8 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 - 출력의 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`)을 **그대로** Agent 도구 입력으로 씁니다. 짧은
   `agentInput`(marker 한 줄, hook이 prompt를 주입)도 출력에 남지만 기본 경로가 아닙니다. 등록은 권한 승인이 아닙니다.
 - 완료 알림을 받으면 `/knu-settle`로 정산합니다. 독립 QA가 필요하면 `/knu-review`를 먼저 따릅니다.
+- 등록 재시도·분류 field 값·helper 사유 code는 사용자 보고에 쓰지 않고 결과·영향·다음 행동만 씁니다(사유 code는 evidence·노트에
+  남깁니다). 정산이 invalid면 "그 결과를 쓰지 못함 + 영향 + 다음 행동"으로 보고합니다.
 
 ## 3. 실패 복구
 

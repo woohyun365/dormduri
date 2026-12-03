@@ -32,8 +32,9 @@ const ROLE_EFFORT = {
   knu_reviewer: 'xhigh',
 };
 const roleSource = (role) => read(`.claude/agents/${role}.md`);
-// The knu_reviewer frontmatter hook: its Grep and Glob calls go through the review-read guard.
-const REVIEWER_HOOKS = [
+// The read boundary frontmatter hook of the four read roles (knu_reviewer since OSS-REVIEW P6 PR ④, the researcher and
+// explorer roles since KNU-FRICTION D-KRF-1): their Grep and Glob calls go through the review-read guard.
+const READ_BOUNDARY_HOOKS = [
   'hooks:',
   '  PreToolUse:',
   "    - matcher: 'Grep|Glob'",
@@ -41,6 +42,13 @@ const REVIEWER_HOOKS = [
   '        - type: command',
   `          command: 'node "$CLAUDE_PROJECT_DIR/scripts/agents/claude/native-session.mjs" --hook --review-read'`,
 ].join('\n');
+// The tools line of each role stays as it was (KNU-FRICTION 4.3: the hook adds no tool and removes none).
+const ROLE_TOOLS_LINE = {
+  knu_explorer: 'Read, Grep, Glob',
+  knu_explorer_xhigh: 'Read, Grep, Glob',
+  knu_researcher: 'Read, Grep, Glob, WebSearch, WebFetch',
+  knu_reviewer: 'Read, Grep, Glob',
+};
 const roleBody = (source) => source.replace(/^---\n[\s\S]*?\n---\n/u, '');
 
 test('four project Claude agents declare bounded native tools and a fixed effort', () => {
@@ -51,21 +59,26 @@ test('four project Claude agents declare bounded native tools and a fixed effort
     const source = roleSource(role);
     const frontmatter = /^---\n([\s\S]*?)\n---/u.exec(source)?.[1];
     assert.ok(frontmatter, `${path}: missing YAML frontmatter`);
-    // Top-level keys; knu_reviewer adds its review-read hook block (OSS-REVIEW P6 PR ④), exactly as written here.
+    // Top-level keys; every read role adds the read boundary hook block (OSS-REVIEW P6 PR ④, KNU-FRICTION RED 5),
+    // exactly as written here.
     assert.deepEqual(
       frontmatter
         .split('\n')
         .filter((line) => !line.startsWith(' '))
         .map((line) => line.slice(0, line.indexOf(':'))),
-      ['name', 'description', 'tools', 'effort', ...(role === 'knu_reviewer' ? ['hooks'] : [])],
-      `${path}: frontmatter keys`,
+      ['name', 'description', 'tools', 'effort', 'hooks'],
+      `KNU-FRICTION RED 5: ${path}: frontmatter keys`,
     );
-    if (role === 'knu_reviewer')
-      assert.equal(
-        frontmatter.slice(frontmatter.indexOf('\nhooks:') + 1),
-        REVIEWER_HOOKS,
-        `${path}: review-read hook`,
-      );
+    assert.equal(
+      frontmatter.slice(frontmatter.indexOf('\nhooks:') + 1),
+      READ_BOUNDARY_HOOKS,
+      `KNU-FRICTION RED 5: ${path}: read boundary hook`,
+    );
+    assert.match(
+      frontmatter,
+      new RegExp(`^tools: ${ROLE_TOOLS_LINE[role]}$`, 'mu'),
+      `KNU-FRICTION RED 5: ${path}: tools line`,
+    );
     assert.match(frontmatter, new RegExp(`^name: ${role}$`, 'mu'));
     assert.match(frontmatter, /^description: .+$/mu);
     assert.match(frontmatter, new RegExp(`^effort: ${effort}$`, 'mu'), `${path}: effort`);
@@ -215,6 +228,13 @@ test('effort documents cover rejection reasons, four roles, field dispositions a
   const table = profiles.split('### Frontmatter 필드 처분')[1]?.split('\n#')[0] ?? '';
   const fields = [...table.matchAll(/^\| `([A-Za-z]+)` +\|/gmu)].map((match) => match[1]);
   assert.deepEqual([...fields].sort(), [...OFFICIAL_SUBAGENT_FIELDS].sort(), 'field dispositions');
+  // The read roles' frontmatter hook (KNU-FRICTION D-KRF-2): the hooks row and the sentence above the table adopt it.
+  assert.match(table, /^\| `hooks` +\| 채택 +\|/mu, 'KNU-FRICTION: the hooks disposition');
+  const intro = profiles.split('### Frontmatter 필드 처분')[1]?.split('\n\n')[1] ?? '';
+  assert.ok(
+    intro.includes('`hooks`'),
+    `KNU-FRICTION: the role field sentence names hooks: ${intro}`,
+  );
 });
 
 test('Claude private runtime state stays ignored while both host adapters have entry points', () => {

@@ -18,6 +18,38 @@ Lead가 현재 facts를 근거로 선택하며 role 이름·토큰 잔량만으�
 `runtimeQualification:not-run`입니다. Source/config/scope/expiry·writer 충돌·missing/child-chosen/free-form 모델·unknown
 runtime·unapproved fallback은 거부합니다. Source가 바뀌면 이전 binding을 재사용하지 않습니다.
 
+### 분류 field 값과 profile 입장 조건
+
+등록 spec의 task 분류 field 다섯의 허용 값과 뜻입니다. 허용 값의 원본은 [model policy](../../../../scripts/agents/claude/model-policy.mjs)의
+`CLAUDE_TASK_CLASSIFICATION`이고 `validateTask`가 그 밖 값을 `invalid-input`으로 거부합니다. `prepare`와 등록은 허용 밖 값에
+field 이름·준 값(앞 60자)·허용 값을, `childValue`에는 field 이름과 1~300자 규칙을 입력 사유(`invalid-value:<field>`)로 냅니다.
+
+| Field         | 허용 값                   | 뜻                                                                                                     |
+| ------------- | ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `kind`        | `extract`·`read`·`review` | 일 종류. 고정 입력 추출, 저장소·공식 근거 읽기, 독립 review                                            |
+| `impactRisk`  | `low`·`medium`·`high`     | 결과가 틀렸을 때의 영향                                                                                |
+| `complexity`  | `bounded`·`complex`       | 범위가 정해진 일인가, 여러 단계 판단이 드는 일인가                                                     |
+| `uncertainty` | `resolved`·`uncertain`    | 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가                           |
+| `childValue`  | 1~300자 글                | child가 Parent에 더하는 값(`independent-read`·`independent-research` 등). `none`은 모든 profile이 거부 |
+
+Profile별 입장 조건입니다. 열 값의 원본은 model policy의 profile 정의(`listClaudeSubagentProfiles`)와 판정이고, test가 이 표를 code
+상수·profile 정의·판정 출력과 대조합니다.
+
+| Profile              | `kind`                    | `impactRisk`          | `complexity`        | `uncertainty`          | 역할                                                 | 입장 신호                                                                                                                                                                 |
+| -------------------- | ------------------------- | --------------------- | ------------------- | ---------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bounded-extraction` | `extract`                 | `low`                 | `bounded`           | `resolved`             | `knu_explorer_xhigh`                                 | 없음                                                                                                                                                                      |
+| `bounded-standard`   | `extract`·`read`          | `low`·`medium`        | `bounded`           | `resolved`             | `knu_explorer`·`knu_explorer_xhigh`·`knu_researcher` | 없음                                                                                                                                                                      |
+| `complex-critical`   | `extract`·`read`·`review` | `low`·`medium`·`high` | `bounded`·`complex` | `resolved`·`uncertain` | `knu_explorer`·`knu_researcher`·`knu_reviewer`       | `impactRisk` `high`·`complexity` `complex`·`uncertainty` `uncertain` 가운데 하나. 독립 review(`kind` `review`·`role` `knu_reviewer`)와 결속 1단계 재시도는 신호 없이 받음 |
+
+- 열을 벗어나면 profile 사유는 `kind`·`impact-risk`·`complexity`·`uncertainty`·`role`이고, 입장 신호가 없으면 `critical-signal`입니다.
+  `knu_explorer_xhigh`는 `bounded-standard`에서 `bounded-extraction`의 결속 1단계 재시도로만 받고(그 밖은 `effort-tier`), kind와 역할의
+  짝(`extract`는 explorer 둘·researcher, `read`는 `knu_explorer`·`knu_researcher`, `review`는 `knu_reviewer`)이 어긋나면 `kind-role`,
+  `childValue`가 `none`이면 `child-value`입니다.
+- 등록이 이 사유로 거부되면 `kind-role` 밖의 사유마다 한 줄로 고른 profile이 받는 값과 그 값을 받는 다른 profile을 안내하고,
+  `uncertainty` 안내는 위 뜻 한 줄을 함께 냅니다. `kind-role`은 profile이 아니라 위 kind와 역할의 짝이 정하므로 안내 줄이 없습니다. 안내 문장은 model policy 판정에서 계산하며 사유 code와 판정은 바꾸지 않습니다.
+- Task 정의가 정해지지 않았거나(`uncertain`) `high`·`complex`면 `complex-critical`(Opus)이고, routine 위임의 값 preset은
+  [knu-delegate skill](../../../../.claude/skills/knu-delegate/SKILL.md) routine 표가 둡니다.
+
 ### 역할 effort와 effort 변형
 
 Effort는 역할 파일의 `effort`가 정하고 Parent 세션 effort를 상속하지 않습니다([subagent 설정](https://code.claude.com/docs/en/sub-agents)).
@@ -90,7 +122,8 @@ Claude에서만 쓰는 해석은 다음과 같습니다.
 
 ### Frontmatter 필드 처분
 
-KNU 역할 파일은 `name`·`description`·`tools`·`effort`만 씁니다. 공식 필드 목록(2026-10-01 기준)의 처분은 다음과 같고,
+KNU 역할 파일은 `name`·`description`·`tools`·`effort`를 쓰고, 읽기 역할 넷(`knu_reviewer`·`knu_researcher`·`knu_explorer`·
+`knu_explorer_xhigh`)은 Grep·Glob read 경계 `hooks`를 더 씁니다. 공식 필드 목록(2026-10-01 기준)의 처분은 다음과 같고,
 `scripts/ci/agents/common/agent-native-adapter-contract.test.mjs`가 이 목록을 복사본으로 고정합니다. 공식 필드가 늘면 이 표를 갱신합니다.
 
 | 필드              | 처분 | 근거                                                       |
@@ -107,7 +140,7 @@ KNU 역할 파일은 `name`·`description`·`tools`·`effort`만 씁니다. 공�
 | `isolation`       | 기각 | 읽기 전용 역할이 현재 working tree를 읽음                  |
 | `memory`          | 기각 | memory는 source of truth가 아님                            |
 | `background`      | 기각 | 호출 방식은 Parent가 정함                                  |
-| `hooks`           | 기각 | project hook이 소유                                        |
+| `hooks`           | 채택 | 읽기 역할 넷의 Grep·Glob read 경계 hook(PreToolUse)        |
 | `mcpServers`      | 기각 | project 설정이 소유                                        |
 | `omitClaudeMd`    | 기각 | child도 `AGENTS.md`를 따름                                 |
 | `color`           | 기각 | 해당 없음                                                  |

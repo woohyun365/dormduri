@@ -34,8 +34,8 @@ helper 명령(pnpm `-s`) 출력의 첫 줄은 pnpm이 내는 `$ node …` 줄이
   안 변경이 없으면 등록 snapshot과, 있으면 `finalSnapshot`과 대조하므로 다른 세션의 집합 밖 편집·commit은 settle 결과
   `dependencyJudgment`에 기록만 남습니다. 저장소 전체 판정(`basis: repository`)이면 HEAD tree·dirty diff·untracked 입력 digest로
   대조해, 같은 tree의 fast-forward·squash merge처럼 commit만 바뀌었으면 mismatch를 넣지 않고 `headChanged: true`만 남습니다.
-  Review-read hook이 거부한 Grep·Glob(task 디렉터리 `review-read-denials.jsonl`)은 의존 판정에서 빠지고, read 범위 밖 Read 대상은
-  `readOutsidePaths`에 기록만 남습니다. Packet 파일 review는 settle 결과의 `reviewPacket`을 함께 봅니다. Reviewer가 packet 파일을 성공적으로 읽지 않았으면
+  읽기 역할 넷(`knu_reviewer`·`knu_researcher`·`knu_explorer`·`knu_explorer_xhigh`)의 read 경계 hook이 거부한 Grep·Glob(task 디렉터리
+  `review-read-denials.jsonl`)은 의존 판정에서 빠지고, reviewer의 read 범위 밖 Read 대상은 `readOutsidePaths`에 기록만 남습니다. Packet 파일 review는 settle 결과의 `reviewPacket`을 함께 봅니다. Reviewer가 packet 파일을 성공적으로 읽지 않았으면
   `review-packet-unread`, 파일이 prompt의 digest와 다르면 `review-packet-changed`, prompt에서 packet 파일 줄이 빠졌으면
   `review-packet-missing`이 `observationErrors`에 들어가므로 재리뷰합니다. 리뷰 입력 사본이나 그 manifest가 바뀌었거나
   빠졌으면 `review-input-*`가, runner 파일이 등록 뒤 바뀌었으면 `review-runner-file-changed`가, 증거 요약 파일
@@ -101,4 +101,6 @@ helper 명령(pnpm `-s`) 출력의 첫 줄은 pnpm이 내는 `$ node …` 줄이
   `--stop-analysis`로 줍니다([QA 리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)).
 - 리뷰 회차를 측정하는 PR은 마지막 회차를 정산한 뒤 `node scripts/agents/claude/review-ledger-source.mjs`를 실행해 행을 남깁니다.
 
-정산 결과가 invalid면 완료를 보고하지 않고 사유와 다음 행동을 남깁니다. Boolean·receipt·JSON만으로 수행 사실을 인증하지 않습니다.
+정산 결과가 invalid면 완료를 보고하지 않고 사유와 다음 행동을 evidence·노트에 남깁니다. 사용자 보고는 "그 결과를 쓰지 못함 + 영향 +
+다음 행동"으로 쓰고, 등록 재시도·분류 field 값·helper 사유 code는 사용자 보고에 쓰지 않고 결과·영향·다음 행동만 씁니다(사유
+code는 evidence·노트에). Boolean·receipt·JSON만으로 수행 사실을 인증하지 않습니다.

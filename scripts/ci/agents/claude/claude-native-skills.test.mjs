@@ -6,7 +6,10 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import { buildTaskEnvelope } from '../../../agents/common/index.mjs';
-import { evaluateClaudeProfileEligibility } from '../../../agents/claude/model-policy.mjs';
+import {
+  evaluateClaudeProfileEligibility,
+  listClaudeSubagentProfiles,
+} from '../../../agents/claude/model-policy.mjs';
 import { prepareClaudeNativeTask } from '../../../agents/claude/native-task-helper.mjs';
 import { handleClaudeNativeSessionEvent } from '../../../agents/claude/native-session.mjs';
 import {
@@ -243,6 +246,203 @@ test('the delegate template passes prepare and the rejection document binds fact
         `${kind}: ${key} must be required`,
       );
   }
+});
+
+// KNU-FRICTION D-KRF-2·3: the classification value table (B1) in claude-model-profiles.md and the knu-delegate
+// routine presets. Cells name values in backticks; `·` separates the fields of a preset and `/` its alternatives.
+const PROFILES_DOC = 'docs/development/agent-workflows/adapters/claude-model-profiles.md';
+const B1_HEADING = '### 분류 field 값과 profile 입장 조건';
+const ticks = (cell) => [...cell.matchAll(/`([^`]+)`/gu)].map((match) => match[1]);
+const tableRows = (text) =>
+  text
+    .split('\n')
+    .filter((line) => /^\| `/u.test(line))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split('|')
+        .map((cell) => cell.trim()),
+    );
+const ROLE_TOOLS = {
+  ...TOOLS,
+  knu_researcher: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'],
+};
+const FACTS_BY_KIND = {
+  extract: [
+    'source-bound',
+    'fixed-input',
+    'single-step',
+    'output-schema',
+    'acceptance',
+    'independent-check',
+  ],
+  read: ['source-bound', 'bounded-scope', 'acceptance', 'oracle', 'independent-qa'],
+  review: [
+    'source-bound',
+    'bounded-scope',
+    'acceptance',
+    'oracle',
+    'independent-qa',
+    'fresh-context',
+  ],
+};
+function classified(profileId, role, task) {
+  const envelope = buildTaskEnvelope({
+    request: task.kind === 'review' ? 'sample.txt 변경을 리뷰해줘.' : 'sample.txt 내용을 분석해줘.',
+  });
+  const issuedAt = new Date();
+  return evaluateClaudeProfileEligibility({
+    envelope,
+    profileId,
+    selectedBy: 'lead',
+    selectionBasisRef: 'plan:skills-test/classification',
+    task: {
+      taskId: 'skills-test',
+      role,
+      allowedTools: [...ROLE_TOOLS[role]],
+      readScope: ['sample.txt'],
+      writeScope: [],
+      writeOwner: null,
+      independent: true,
+      knownGaps: [],
+      facts: FACTS_BY_KIND[task.kind].map((key) => ({
+        key,
+        sourceRef: 'plan:skills-test',
+        confidence: 'high',
+      })),
+      ...task,
+    },
+    sourceDigest: `sha256:${'1'.repeat(64)}`,
+    configDigest: `sha256:${'2'.repeat(64)}`,
+    issuedAt: issuedAt.toISOString(),
+    expiresAt: new Date(issuedAt.getTime() + 15 * 60 * 1000).toISOString(),
+  });
+}
+
+test('the classification table matches the policy values and profile conditions (KNU-FRICTION RED 3)', async () => {
+  const policy = await import('../../../agents/claude/model-policy.mjs');
+  const values = policy.CLAUDE_TASK_CLASSIFICATION;
+  assert.ok(values, 'RED 3: model-policy exports CLAUDE_TASK_CLASSIFICATION');
+  const section = read(PROFILES_DOC).split(B1_HEADING)[1]?.split('\n#')[0];
+  assert.ok(section, `RED 3: ${PROFILES_DOC} has the section ${B1_HEADING}`);
+  const rows = tableRows(section);
+  const fieldRows = rows.filter(([first]) => !first.includes('-'));
+  assert.deepEqual(
+    fieldRows.map(([first]) => ticks(first)[0]),
+    [...Object.keys(values), 'childValue'],
+    'RED 3: field rows',
+  );
+  for (const [first, allowed] of fieldRows.slice(0, -1))
+    assert.deepEqual(ticks(allowed), values[ticks(first)[0]], `RED 3: ${first} values`);
+  const uncertainty = fieldRows.find(([first]) => first === '`uncertainty`')?.join(' ') ?? '';
+  assert.ok(
+    uncertainty.includes(
+      '결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가',
+    ),
+    `RED 3: the uncertainty meaning: ${uncertainty}`,
+  );
+  const profiles = listClaudeSubagentProfiles();
+  const profileRows = rows.filter(([first]) => first.includes('-'));
+  assert.deepEqual(
+    profileRows.map(([first]) => ticks(first)[0]),
+    profiles.map(({ id }) => id),
+    'RED 3: profile rows',
+  );
+  for (const [first, kinds, impactRisks, complexities, uncertainties, roles] of profileRows) {
+    const profile = profiles.find(({ id }) => id === ticks(first)[0]);
+    assert.deepEqual(ticks(kinds), profile.kinds, `RED 3: ${profile.id} kinds`);
+    assert.deepEqual(ticks(impactRisks), profile.impactRisks, `RED 3: ${profile.id} impactRisks`);
+    assert.deepEqual(
+      ticks(complexities),
+      profile.complexities,
+      `RED 3: ${profile.id} complexities`,
+    );
+    assert.deepEqual(ticks(roles), profile.roles, `RED 3: ${profile.id} roles`);
+    // The uncertainty rule is the policy's decision, not a profile field: read it from the decision.
+    const probe = {
+      kind: profile.kinds[0],
+      impactRisk: 'high',
+      complexity: 'complex',
+      childValue: 'x',
+    };
+    assert.deepEqual(
+      ticks(uncertainties),
+      values.uncertainty.filter(
+        (value) =>
+          !classified(profile.id, profile.roles[0], {
+            ...probe,
+            uncertainty: value,
+          }).reasons.includes('uncertainty'),
+      ),
+      `RED 3: ${profile.id} uncertainty`,
+    );
+  }
+});
+
+test('every observed knu-delegate routine row has a classification preset its profile and role admit (KNU-FRICTION RED 4)', () => {
+  const delegate = skill('knu-delegate');
+  assert.ok(
+    delegate.includes('claude-model-profiles.md#분류-field-값과-profile-입장-조건'),
+    'RED 4: knu-delegate links the classification table',
+  );
+  const table = delegate.slice(delegate.indexOf('| 작업'), delegate.indexOf('상태는 adapter'));
+  // The table is indented under its bullet: rows are read after trimming.
+  const lines = table.split('\n').map((line) => line.trim());
+  const header = lines[0]
+    .slice(1, -1)
+    .split('|')
+    .map((cell) => cell.trim());
+  const at = (name) => header.findIndex((cell) => cell.startsWith(name));
+  const presetAt = at('분류 preset');
+  assert.ok(presetAt > 0, `RED 4: the routine table has a preset column: ${header.join(' | ')}`);
+  const rows = lines
+    .slice(2)
+    .filter((line) => line.startsWith('|'))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split('|')
+        .map((cell) => cell.trim()),
+    );
+  const observed = rows.filter((row) => row[at('상태')] === '관측');
+  assert.ok(observed.length >= 4, 'RED 4: observed rows');
+  for (const row of observed) {
+    const [role] = ticks(row[at('역할')]);
+    const [profileId] = ticks(row[at('Profile')]);
+    const fields = row[presetAt].split('·').map(ticks);
+    assert.equal(fields.length, 5, `RED 4: ${row.join(' | ')}: five preset fields`);
+    const combinations = fields.reduce(
+      (all, choices) => all.flatMap((prefix) => choices.map((choice) => [...prefix, choice])),
+      [[]],
+    );
+    for (const [kind, impactRisk, complexity, uncertainty, childValue] of combinations)
+      assert.deepEqual(
+        classified(profileId, role, { kind, impactRisk, complexity, uncertainty, childValue })
+          .reasons,
+        [],
+        `RED 4: ${role} ${profileId} ${kind}·${impactRisk}·${complexity}·${uncertainty}·${childValue}`,
+      );
+  }
+});
+
+// Registry S175 ①: the request verbs knu-delegate names are the ones intake reads as a child-ready analysis, and the
+// verbs it warns about are the ones intake does not read.
+test('knu-delegate names the request verbs intake reads and the ones it refuses (S175 ①)', () => {
+  const delegate = skill('knu-delegate').replace(/\s+/gu, ' ');
+  for (const [verb, intent] of [
+    ['분석해줘', 'analyze'],
+    ['조사해줘', 'analyze'],
+    ['나열해줘', 'unknown'],
+    ['추출해줘', 'unknown'],
+  ]) {
+    assert.ok(delegate.includes(`\`${verb}\``), `S175 ①: knu-delegate names ${verb}`);
+    assert.equal(
+      buildTaskEnvelope({ request: `sample.txt의 항목을 ${verb}.` }).intent,
+      intent,
+      `S175 ①: intake reads ${verb} as ${intent}`,
+    );
+  }
+  assert.ok(delegate.includes('`intake-not-child-ready`'), 'S175 ①: the refusal reason');
 });
 
 test('skills guide only helper actions in the project-rooted form', () => {
