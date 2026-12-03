@@ -6208,11 +6208,16 @@ test('settlement records the reads outside allowedReadPaths and keeps its judgme
 
 // KNU-FRICTION D-KRF-1: the researcher and explorer roles have the reviewer's Grep·Glob read boundary hook. A
 // researcher or explorer `read` task (bounded-standard) or an xhigh extraction (bounded-extraction) over sample.txt,
-// in a committed repository with other.txt outside the read scope.
-function readRoleRepo(t) {
+// in a committed repository with other.txt outside the read scope; `files` are committed too and `readScope` replaces
+// sample.txt as the read scope.
+function readRoleRepo(t, files = []) {
   const r = repo(t);
   writeRole(r.root, 'knu_researcher', 'Read, Grep, Glob, WebSearch, WebFetch', 'Official sources.');
   writeFileSync(join(r.root, 'other.txt'), 'outside the read scope\n');
+  for (const path of files) {
+    mkdirSync(dirname(join(r.root, path)), { recursive: true });
+    writeFileSync(join(r.root, path), `${path}\n`);
+  }
   execFileSync('git', ['add', '.'], { cwd: r.root });
   execFileSync(
     'git',
@@ -6223,11 +6228,13 @@ function readRoleRepo(t) {
   );
   return r;
 }
-function readRoleSpec(r, role) {
-  if (role === 'knu_explorer_xhigh') return explorerSpec(r);
+function readRoleSpec(r, role, readScope) {
+  const scope = readScope ? { readScope } : {};
+  if (role === 'knu_explorer_xhigh') return explorerSpec(r, scope);
   const researcher = role === 'knu_researcher';
   return {
     ...subjectSpec(r),
+    ...scope,
     role,
     impactRisk: 'low',
     childValue: researcher ? 'independent-research' : 'independent-read',
@@ -6240,9 +6247,9 @@ function readRoleSpec(r, role) {
 // Dispatches the task, calls the read boundary hook as the role's frontmatter hook would for the child's first call
 // (tool use id toolu_0 of writeChildTranscript), lets the Parent edit `edit` during the run, records the completion
 // whose child transcript holds `tools` and settles it.
-function readRoleRun(t, role, tools, { edit = 'other.txt', hookAgent } = {}) {
-  const r = readRoleRepo(t);
-  const prepared = prepareClaudeNativeTask(readRoleSpec(r, role), { root: r.root });
+function readRoleRun(t, role, tools, { edit = 'other.txt', hookAgent, readScope } = {}) {
+  const r = readRoleRepo(t, readScope ?? []);
+  const prepared = prepareClaudeNativeTask(readRoleSpec(r, role, readScope), { root: r.root });
   dispatch(r, prepared, 'read-1');
   const agentId = 'read-1-agent';
   const transcriptPath = writeChildTranscript(r.root, {
@@ -6352,6 +6359,72 @@ test('a researcher search outside its read scope is denied and recorded when its
   assert.deepEqual(
     run.rows.map((row) => [row.toolUseId, row.reason, row.path]),
     [['toolu_0', 'outside-read-paths', 'other.txt']],
+  );
+});
+
+// Owner 2.1 (live L2: an explorer not told its readScope searched outside it 21 times): a researcher or explorer
+// denial whose task is found ends with the task read scope, its first eight paths and a count of the rest; a denial
+// without the task and the reviewer's sentences are unchanged.
+test('a researcher or explorer denial with its task names the task readScope, the first eight paths and a count of the rest (KNU-FRICTION RED 6)', (t) => {
+  // (가) Each denial of a found task ends with the task readScope.
+  for (const [role, tool, input, sentence] of [
+    [
+      'knu_explorer',
+      'Grep',
+      { pattern: 'x', path: 'other.txt' },
+      'Grep path other.txt is outside the task readScope; give a path inside it',
+    ],
+    [
+      'knu_researcher',
+      'Grep',
+      { pattern: 'oracle' },
+      'a Grep without a path searches the whole repository; give a path inside the task readScope',
+    ],
+    [
+      'knu_researcher',
+      'Glob',
+      { pattern: '*', path: '.' },
+      'Glob path . is the repository root or a directory above it; give a path inside the task readScope',
+    ],
+  ]) {
+    const run = readRoleRun(t, role, [{ name: tool, input }]);
+    assert.equal(
+      hookReason(run.hook),
+      `KNU read: ${sentence} (task readScope: sample.txt)`,
+      `RED 6 (가): the ${role} ${tool} denial names the task readScope`,
+    );
+  }
+  // (나) A longer read scope: its first eight paths in order and the count of the rest.
+  const scope = Array.from({ length: 10 }, (_, i) => `scope/f${String(i).padStart(2, '0')}.txt`);
+  const long = readRoleRun(t, 'knu_explorer_xhigh', [{ name: 'Glob', input: { pattern: '*' } }], {
+    readScope: scope,
+  });
+  assert.equal(
+    hookReason(long.hook),
+    `KNU read: a Glob without a path searches the whole repository; give a path inside the task readScope (task readScope: ${scope.slice(0, 8).join(', ')} and 2 more)`,
+    'RED 6 (나): a read scope of ten paths shows eight and counts two',
+  );
+  // (다) Without its task the read scope is unknown and the denial is as before.
+  const unbound = readRoleRun(t, 'knu_explorer', [{ name: 'Grep', input: { pattern: 'x' } }], {
+    hookAgent: 'unbound-agent',
+  });
+  assert.equal(
+    hookReason(unbound.hook),
+    'KNU read: a Grep without a path searches the whole repository; give a path inside the task readScope',
+    'RED 6 (다): a denial without the task',
+  );
+  // (라) The reviewer's sentences are unchanged.
+  const review = reviewReadRun(t);
+  const outside = join(review.r.root, 'other.txt');
+  assert.equal(
+    hookReason(review.guard(review.event('Grep', { pattern: 'x', path: outside }))),
+    `KNU review read: Grep path ${outside} is outside packet.boundaries.allowedReadPaths; give a path inside them`,
+    'RED 6 (라): the reviewer outside sentence',
+  );
+  assert.equal(
+    hookReason(review.guard(review.event('Grep', { pattern: 'x' }))),
+    'KNU review read: a Grep without a path searches the whole repository; give a path inside packet.boundaries.allowedReadPaths',
+    'RED 6 (라): the reviewer path-less sentence',
   );
 });
 
