@@ -39,7 +39,8 @@ smoke 실패 뒤 되돌림은 그대로다([결정 기록 `infra.ci.deploy-autho
 
 - 계획(`plan` job, `scripts/infra/deploy/deploy-plan.mjs`): 서비스마다 지금 serving 중인 배포 기록(마지막 deploy·rollback
   Release의 source commit)부터 이 commit까지 그 서비스의 배포 입력 경로가 바뀌었으면 그 CD를 부른다. 기록이 없거나 비교할 수
-  없거나, 그 단계의 가장 최근 기록이 `maintenance`(서비스가 내려가 있음)면 부른다. 서비스별 배포 입력 경로 목록은 그 script가 원본이고 이 workflow의 `on.push.paths`는 그 합집합이다.
+  없으면 부른다. 가장 최근 기록이 `maintenance`(서비스가 내려가 있음)인 단계도 배포 입력이 바뀐 승격에서만 부르고(부르면 배포
+  판정이 배포한다), 입력 변경 없이 다시 올리려면 아래 강제 배포를 쓴다. 서비스별 배포 입력 경로 목록은 그 script가 원본이고 이 workflow의 `on.push.paths`는 그 합집합이다.
 - 순서: `api`(호출된 `api-cd`의 deploy가 migrate 뒤 rollout) → `backoffice` → `web`. 뒤 서비스는 앞 서비스가 실패·거절·건너뜀이어도
   돈다. 백오피스는 schema gate가 이 commit의 `packages/database/prisma`를 마지막 build 경로 API 배포 기록과 대조해 다르면
   멈춘다([백오피스 단계 배포](./backoffice-stage-deploy.md#workflow-구성)).

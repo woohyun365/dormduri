@@ -160,30 +160,35 @@ test('an image input file other than the lockfile, a missing record or manifest,
   assert.equal(decide('web', { serving, now: same, files: [] }).deploy, false);
 });
 
-// maintenance 기록 뒤에는 서비스가 내려가 있다. serving 기록(maintenance를 뺀 마지막 deploy·rollback)과 입력·runtime이 같아도
-// 건너뛰면 다음 강제 배포까지 내려가 있으므로 계획은 부르고 판정은 배포한다.
-test('a stage whose latest record is maintenance is called and deployed even when nothing changed', () => {
+// maintenance 기록 뒤에는 서비스가 내려가 있다. 계획은 다른 단계처럼 배포 입력이 바뀐 승격에서만 부르고(무관한 승격은 그 단계
+// 승인 요청을 만들지 않음, 건너뛰는 이유에 강제 배포를 적음), 부른 CD의 판정은 serving 기록(maintenance를 뺀 마지막
+// deploy·rollback)과 입력·runtime이 같아도 배포해 서비스를 다시 올린다.
+test('a stage whose latest record is maintenance is called only when its inputs changed and is then deployed', () => {
   const same = { web: webManifest(nextOutput({ seed: 'a' })) };
   const serving = record(commit('a'), same);
   assert.equal(decide('web', { serving, now: same, files: [] }).deploy, false);
-  assert.match(
-    decide('web', { serving, now: same, files: [], maintenance: true }).reason,
-    /latest record is maintenance/u,
-  );
+  const down = decide('web', { serving, now: same, files: [], maintenance: true });
+  assert.equal(down.deploy, true);
+  assert.match(down.reason, /latest record is maintenance/u);
   const plan = planServices({
     event: 'push',
     serving: () => record(commit('a')),
-    changed: () => [],
-    maintenance: (name) => name === 'api',
+    changed: (name) => (name === 'backoffice' ? ['apps/backoffice-api/src/main.ts'] : []),
+    maintenance: (name) => name !== 'web',
   });
   assert.deepEqual(
     ORDER.map((name) => [name, plan[name].call]),
     [
-      ['api', true],
-      ['backoffice', false],
+      ['api', false],
+      ['backoffice', true],
       ['web', false],
     ],
   );
+  assert.match(
+    plan.api.reason,
+    /^no deploy input changed .*latest record is maintenance.*forced deploy/u,
+  );
+  assert.doesNotMatch(plan.web.reason, /maintenance/u);
 });
 
 test('the plan calls a service whose deploy inputs changed since its serving record, or that has none', () => {
