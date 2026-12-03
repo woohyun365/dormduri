@@ -159,7 +159,7 @@
   `KNU review read: Grep path <path> is outside packet.boundaries.allowedReadPaths; give a path inside them` 꼴로 거부됩니다.
   Researcher·explorer child는 `KNU read: a Grep without a path searches the whole repository; give a path inside the task readScope`,
   `KNU read: Grep path <path> is outside the task readScope; give a path inside it` 꼴로 거부되고, child task를 찾으면 끝에
-  `(task readScope: <경로>, …)`(앞 8개, 나머지는 `and <수> more`)가 붙습니다.
+  `(task readScope: <경로>, …)`(정렬한 앞 8개, 나머지는 `and <수> more`)가 붙습니다.
   또는 reviewer settle 출력 `readOutsidePaths`(read 범위 밖 Read 대상)에 경로가 있습니다.
 - Parent reviewer의 `settle --task` `observationErrors`에 `review-result-unparsed`나 `review-packet-settled`가 있고 출력
   `resultPath`가 null입니다.

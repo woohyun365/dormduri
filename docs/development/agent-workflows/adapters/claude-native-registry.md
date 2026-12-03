@@ -98,7 +98,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    `knu_researcher`·`knu_explorer`·`knu_explorer_xhigh`)은 역할 frontmatter PreToolUse hook(`--hook --review-read`)이 path 없는·빈
    path·저장소 root와 그 상위·read 범위(reviewer는 `readScope`와 packet `allowedReadPaths`, 나머지는 `readScope`) 밖 Grep·Glob을
    이유와 함께 거부하고 거부한 호출의 `tool_use_id`를 task 디렉터리 `review-read-denials.jsonl`에 줄로 남깁니다. Researcher·explorer
-   거부 이유는 끝에 그 task `readScope` 경로(앞 8개와 나머지 수)를 붙입니다. Child task를 찾지
+   거부 이유는 끝에 그 task `readScope` 경로(정렬한 앞 8개와 나머지 수)를 붙입니다. Child task를 찾지
    못하면 path 없음·root·상위만 거부하고 기록하지 않습니다. 정산은 역할과 무관하게 그 기록(읽지 못하는 줄이 있으면 기록 전체를
    쓰지 않음)에 있는 Grep·Glob만 이 판정에서 빼고, reviewer의 Read 대상 중 read 범위 밖 경로는 `readOutsidePaths`에 기록만 합니다.
    기록에 없는 경로 없는 검색(hook이 건너뛰어진 신뢰하지 않은 폴더 세션 포함)은 지금처럼 저장소 전체 판정입니다. 저장된 `completion.json`과 아래 recovery 결속은 저장소 전체 판정 그대로이고, recovery 결속은 저장소 전체 판정 reviewer의 tree 비교 없이 commit까지 대조합니다.
