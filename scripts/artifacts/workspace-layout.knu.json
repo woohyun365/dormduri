@@ -1,5 +1,5 @@
 {
-  "schema": "htc-workspace-layout-binding/v1",
+  "schema": "htyc-workspace-layout-binding/v1",
   "core": "workspace-layout.core.json",
   "guide": "docs/development/agent-workflows/workspace-layout.md",
   "roots": [
