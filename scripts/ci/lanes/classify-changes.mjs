@@ -249,114 +249,6 @@ function isInfraContractRepositoryInput(path) {
   );
 }
 
-// Product files that agent workflow tests read (measured by tracing the agent suite's file reads). A change to one
-// re-runs the agent workflow lane next to its product lane. classify-changes.test.mjs checks that every product file
-// the agent tests or their fixtures name, or that a development document links, is listed here.
-export const AGENT_TEST_PRODUCT_INPUTS = {
-  files: [
-    'apps/api/prisma/seeds/reference/README.md',
-    'apps/api/src/auth/README.md',
-    'apps/api/src/auth/access/authenticated-user.guard.ts',
-    'apps/api/src/auth/adapters/email/ses-email-sender.service.ts',
-    'apps/api/src/auth/auth.module.ts',
-    'apps/api/src/auth/mail/auth-mail-dispatcher.service.ts',
-    'apps/api/src/health/README.md',
-    'apps/api/src/health/health.controller.spec.ts',
-    'apps/api/src/legal/contracts/legal-public-api.spec.ts',
-    'apps/api/src/legal/legal.controller.ts',
-    'apps/api/src/matches/README.md',
-    'apps/api/src/notices/README.md',
-    'apps/api/src/platform/database/README.md',
-    'apps/api/src/platform/database/prisma.service.ts',
-    'apps/api/src/platform/domain-context/README.md',
-    'apps/api/src/platform/http/README.md',
-    'apps/api/src/platform/http/api-error.ts',
-    'apps/api/src/platform/observability/README.md',
-    'apps/api/src/platform/observability/logging/log-redaction.policy.ts',
-    'apps/api/src/platform/runtime/bootstrap/prepare-runtime-environment.ts',
-    'apps/api/src/seasons/operations/season-operations.repository.ts',
-    'apps/api/src/users/users.controller.ts',
-    'apps/api/test/README.md',
-    'apps/api/test/architecture/domain-context/domain-context-route-matrix.spec.ts',
-    'apps/api/test/architecture/domains/notices-boundary.spec.ts',
-    'apps/api/test/architecture/security/auth-access-route-matrix.spec.ts',
-    'apps/api/test/architecture/testing/api-acid-coverage.spec.ts',
-    'apps/api/test/integration/notifications/notifications.integration.spec.ts',
-    'apps/api/test/operations/database/updated-at-ownership.spec.ts',
-    'apps/api/test/stress/README.md',
-    'apps/backoffice-web/README.md',
-    'apps/backoffice-web/src/app/api/bff-route-table.test.ts',
-    'apps/backoffice-web/src/app/error.tsx',
-    'apps/backoffice-web/src/bff/mutation-route.ts',
-    'apps/backoffice-web/src/bff/request-guard.ts',
-    'apps/backoffice-web/src/bff/upstream.ts',
-    'apps/backoffice-web/src/client/bff-client.ts',
-    'apps/backoffice-web/src/proxy.ts',
-    'apps/backoffice-web/src/ui/README.md',
-    'apps/backoffice-web/test/architecture/presentation-lint.spec.ts',
-    'apps/web/.storybook/preview.tsx',
-    'apps/web/e2e/legal.spec.ts',
-    'apps/web/playwright.config.ts',
-    'apps/web/src/app/api/__tests__/matches-bff-routes.test.ts',
-    'apps/web/src/app/api/_bff/forward.ts',
-    'apps/web/src/app/api/_bff/security.ts',
-    'apps/web/src/app/api/auth/__tests__/login-route.test.ts',
-    'apps/web/src/app/api/legal/documents/active-bundle/route.ts',
-    'apps/web/src/app/api/matches/requests/route.ts',
-    'apps/web/src/app/globals.css',
-    'apps/web/src/app/layout.tsx',
-    'apps/web/src/app/main/layout.tsx',
-    'apps/web/src/auth/README.md',
-    'apps/web/src/auth/bff/auth-cookies.ts',
-    'apps/web/src/auth/bff/auth-request-guard.ts',
-    'apps/web/src/auth/model/__tests__/authSharedValidation.contract.test.ts',
-    'apps/web/src/components/ui/Button.tsx',
-    'apps/web/src/components/ui/Chip.tsx',
-    'apps/web/src/legal/README.md',
-    'apps/web/src/legal/test-support/legal-seed-documents.ts',
-    'apps/web/src/main/README.md',
-    'apps/web/src/main/hooks/__tests__/useMainProfileState.dom.test.ts',
-    'apps/web/src/main/hooks/useMainProfileState.ts',
-    'apps/web/src/main/model/mainRoutes.ts',
-    'apps/web/src/main/routes/HomeRoute.tsx',
-    'apps/web/src/main/routes/ProfileRoute.tsx',
-    'apps/web/src/main/runtime/MainRuntime.test.tsx',
-    'apps/web/src/main/tabs/home/__tests__/HomeDashboardLayout.test.tsx',
-    'apps/web/src/main/tabs/home/__tests__/HomeResponsiveOverlay.test.tsx',
-    'apps/web/src/main/tabs/home/overlays/HomeResponsiveDialog.tsx',
-    'apps/web/src/main/tabs/home/sections/primary/PrimaryWithdrawalSheet.tsx',
-    'apps/web/src/main/tabs/matching/README.md',
-    'apps/web/src/main/tabs/matching/api/matching.api.ts',
-    'apps/web/src/main/tabs/profile/ProfileCompatibility.tsx',
-    'apps/web/src/main/tabs/roommate-list/RoommateListTab.tsx',
-    'apps/web/src/main/tabs/roommate-list/components/__tests__/RoommateSummaryCard.test.tsx',
-    'apps/web/src/main/tabs/roommate-list/hooks/__tests__/useRoommateBookmarkList.test.tsx',
-    'apps/web/src/main/tabs/roommate-list/hooks/useDesktopRoommateLayout.ts',
-    'apps/web/src/screens/README.md',
-    'apps/web/src/screens/legal/LegalDocumentScreen.test.tsx',
-    'apps/web/src/screens/legal/LegalDocumentScreen.tsx',
-    'apps/web/src/screens/legal/components/DocumentActions.tsx',
-    'apps/web/src/screens/legal/model/legalDocumentModel.ts',
-    'apps/web/src/screens/legal/model/legalScreenCopy.ts',
-    'apps/web/src/screens/ui/controls/BackButton.tsx',
-    'apps/web/src/styles/knu.css',
-    'apps/web/src/styles/tokens/README.md',
-    'apps/web/test/architecture/presentation-lint.spec.ts',
-    'packages/database/prisma/schema.prisma',
-    'packages/shared/src/backoffice/legal/contract.ts',
-    'packages/shared/src/chat/request.ts',
-    'packages/shared/src/match/contract/summary.ts',
-  ],
-  prefixes: ['apps/web/src/main/tabs/home/sections/activity/dialogs/'],
-};
-
-function isAgentTestProductInput(path) {
-  return (
-    AGENT_TEST_PRODUCT_INPUTS.files.includes(path) ||
-    AGENT_TEST_PRODUCT_INPUTS.prefixes.some((prefix) => path.startsWith(prefix))
-  );
-}
-
 // Surfaces checked by the repo-policy lane. Agent workflow paths (host configuration, agent scripts, tests and
 // instructions) and repository support files select no product lane unless a rule above adds one (lane scripts, files
 // that API tests read).
@@ -592,10 +484,6 @@ export function classifyChanges(paths) {
 
     if (!matched) {
       markAll(result);
-    }
-
-    if (isAgentTestProductInput(path)) {
-      result.agentWorkflow = true;
     }
   }
 

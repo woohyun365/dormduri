@@ -112,6 +112,9 @@ export const CI_TARGETS = Object.freeze({
   'repo-artifacts': Object.freeze({ 'ci:test': governance }),
   'repo-git': Object.freeze({ 'ci:test': governance }),
   'observability-scripts': Object.freeze({ 'ci:test': governance }),
+  // The agent workflow tests import no installed package (scripts/ci/agents/project.json; the agent workflow lane owns its
+  // inputs).
+  'agent-workflow': Object.freeze({ 'ci:test': target('governance', { install: 'none' }) }),
 });
 
 // The Nx projects that run nothing in CI themselves: configuration packages that their dependents' targets read.

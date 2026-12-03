@@ -26,6 +26,7 @@ export const LIBRARY_PROJECTS = Object.freeze([
 // The repository tooling projects (scripts/*/project.json) have no product lane: the classifier's path rules select the
 // policy and infra lanes their files feed.
 export const TOOLING_PROJECTS = Object.freeze([
+  'agent-workflow',
   'ci-tooling',
   'infra-scripts',
   'observability-scripts',

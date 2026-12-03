@@ -17,15 +17,6 @@ import { ciTaskCommands, commandTestFiles, testOwnership } from './test-ownershi
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const graph = loadProjectGraph({ cwd: repoRoot });
 
-// Until the agent workflow tests get their own Nx project, the Agent workflow gate of ci.yml runs them.
-const TRANSITIONAL_TASKS = [
-  {
-    id: 'ci.yml Agent workflow gate',
-    cwd: '.',
-    command: 'node scripts/ci/lanes/run-repo-policy.mjs --suite agent-workflow',
-  },
-];
-
 test('every Nx project has CI targets in the table or is a configuration package', () => {
   assert.deepEqual(
     Object.keys(graph.nodes).sort(),
@@ -74,10 +65,10 @@ test('every CI target declares its external dependencies', () => {
 });
 
 test('every tracked test file runs in exactly one CI target', () => {
-  const { testFiles, unowned, duplicated, untracked, owners } = testOwnership(repoRoot, [
-    ...ciTaskCommands(repoRoot, graph, CI_TARGETS),
-    ...TRANSITIONAL_TASKS,
-  ]);
+  const { testFiles, unowned, duplicated, untracked, owners } = testOwnership(
+    repoRoot,
+    ciTaskCommands(repoRoot, graph, CI_TARGETS),
+  );
   assert.ok(testFiles.length > 900, `the scan must see the tracked tests (${testFiles.length})`);
   assert.deepEqual(unowned, [], 'tests that no CI target runs');
   assert.deepEqual(duplicated, [], 'tests that more than one CI target runs');

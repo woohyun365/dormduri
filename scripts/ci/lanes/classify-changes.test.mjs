@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 import { lanesForProjects, loadProjectGraph, projectsForFiles } from './affected-projects.mjs';
 import { discoverSuiteTests } from './repo-policy-test-files.mjs';
 import {
-  AGENT_TEST_PRODUCT_INPUTS,
   API_TEST_REPOSITORY_INPUTS,
   changedPathsForComparison,
   classifyChanges,
@@ -397,6 +396,8 @@ test('token, new screen and Storybook check paths select the storybook lane', ()
     'apps/web/src/screens/README.md',
     'apps/web/src/app/globals.css',
   ]) {
+    // The agent workflow tests read these files too; the agent-workflow target inputs carry them
+    // (scripts/ci/agents/project.json, checked by target-inputs.test.mjs), not the classifier.
     assert.deepEqual(
       ciLanes([path]),
       {
@@ -408,7 +409,7 @@ test('token, new screen and Storybook check paths select the storybook lane', ()
         storybook: true,
         infra: false,
         repoPolicy: false,
-        agentWorkflow: true,
+        agentWorkflow: false,
       },
       path,
     );
@@ -555,78 +556,6 @@ test('the cross-app e2e workspace and every app path it imports select the e2e l
   }
   // The backoffice e2e uses the same support, so the backoffice lane stays on.
   assert.equal(ciLanes(['apps/backoffice-web/e2e/support/totp.ts']).backoffice, true);
-});
-
-test('product files that agent tests read select the agent workflow lane, other product files do not', () => {
-  assert.deepEqual(ciLanes(['apps/web/src/legal/test-support/legal-seed-documents.ts']), {
-    web: true,
-    api: false,
-    backoffice: false,
-    shared: false,
-    e2e: true,
-    storybook: true,
-    infra: false,
-    repoPolicy: false,
-    agentWorkflow: true,
-  });
-  assert.equal(
-    classifyChanges(['packages/shared/src/backoffice/legal/contract.ts']).agentWorkflow,
-    true,
-  );
-  assert.equal(
-    classifyChanges(['apps/web/src/main/tabs/home/sections/activity/dialogs/NewDialog.tsx'])
-      .agentWorkflow,
-    true,
-  );
-  assert.equal(classifyChanges(['apps/web/src/app/page.tsx']).agentWorkflow, false);
-  assert.equal(classifyChanges(['apps/api/src/auth/auth.controller.ts']).agentWorkflow, false);
-});
-
-test('agent test product inputs are tracked and cover every product file the agent suite names or links', () => {
-  for (const path of AGENT_TEST_PRODUCT_INPUTS.files) {
-    assert.ok(tracked.has(path), `${path} is not tracked`);
-    assert.match(path, /^(?:apps|packages)\//u);
-  }
-  for (const prefix of AGENT_TEST_PRODUCT_INPUTS.prefixes) {
-    assert.ok(
-      [...tracked].some((path) => path.startsWith(prefix)),
-      `${prefix} has no tracked file`,
-    );
-  }
-  const covered = (path) =>
-    AGENT_TEST_PRODUCT_INPUTS.files.includes(path) ||
-    AGENT_TEST_PRODUCT_INPUTS.prefixes.some((prefix) => path.startsWith(prefix));
-  // Files under the agent test directory (tests of the agent suite, helpers and fixtures) that name a tracked product file,
-  // and development documents that link one (the document graph test reads link targets). Directory names are routing
-  // examples, not reads.
-  const suite = discoverSuiteTests(repoRoot, 'agent-workflow');
-  const sources = [...tracked].filter(
-    (path) =>
-      path.startsWith('scripts/ci/agents/') &&
-      (!path.endsWith('.test.mjs') || suite.includes(path)),
-  );
-  const named = new Set();
-  for (const source of sources) {
-    for (const match of readFileSync(resolve(repoRoot, source), 'utf8').matchAll(
-      /['`"]((?:apps|packages)\/[^'`"\s]+)['`"]/gu,
-    ))
-      if (tracked.has(match[1])) named.add(match[1]);
-  }
-  for (const document of [...tracked].filter(
-    (path) => path.startsWith('docs/development/') && path.endsWith('.md'),
-  )) {
-    for (const match of readFileSync(resolve(repoRoot, document), 'utf8').matchAll(
-      /\]\(([^)#\s]+)(?:#[^)]*)?\)/gu,
-    )) {
-      const target = relative(repoRoot, resolve(repoRoot, dirname(document), match[1]));
-      if (/^(?:apps|packages)\//u.test(target) && tracked.has(target)) named.add(target);
-    }
-  }
-  assert.ok(named.size > 0, 'the scan must find product files named by the agent suite');
-  assert.deepEqual(
-    [...named].filter((path) => !covered(path)),
-    [],
-  );
 });
 
 test('surface ownership document rows match the CI lanes for every representative path', async () => {

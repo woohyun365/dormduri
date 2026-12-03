@@ -25,6 +25,7 @@ const TAGS = {
   '@repo/eslint-config': ['scope:tooling', 'type:config'],
   ...Object.fromEntries(
     [
+      'agent-workflow',
       'ci-tooling',
       'repo-contracts',
       'ops-tooling',
@@ -78,6 +79,8 @@ const WORKSPACE_EDGES = [
   ['repo-artifacts', 'ci-tooling', 'dynamic'],
   ['repo-git', 'ci-tooling'],
   ['repo-git', 'repo-artifacts'],
+  ['agent-workflow', 'ci-tooling'],
+  ['agent-workflow', 'repo-artifacts'],
 ];
 
 // The runtime dependency fields of the package.json files, by project root (the fixture root is the project name).
