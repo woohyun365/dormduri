@@ -250,6 +250,13 @@
       "overridable": false
     },
     {
+      "name": "evidence-selector",
+      "retention": {
+        "class": "historical-observation"
+      },
+      "overridable": false
+    },
+    {
       "name": "github",
       "retention": {
         "class": "sensitive-or-undetermined"

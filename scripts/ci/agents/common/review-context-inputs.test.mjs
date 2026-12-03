@@ -764,12 +764,13 @@ test('the repository binding yields rows for an API service path and a renamed h
   );
 });
 
-// The subject paths of the held-out rescore set as of usage record ho-005 (review criteria README `### 재채점`): r11 E3
-// from the calibration designation, r14 (ho-004) and r15 (ho-005) that replaced r07 and r13. The designation and usage
-// records are ignored evidence a CI run cannot read, so the paths are copied here from the subject records (their
-// `paths` and the copy directory file names only). The selection reads only the path, so a later subject keeps this
-// protection while it stays under the same `.artifacts/**` copy shape; the next PR that runs a rescore copies the set of
-// its start here (README `### 재채점`).
+// The subject paths of the held-out rescore set at the start of the OSS-RL P7 first PR rescore (review criteria README
+// `### 재채점`): r11 E3 from the calibration designation, r16 (copied under ho-006) and r17 (copied under ho-007). The
+// designation and usage records are ignored evidence a CI run cannot read, and the writer of a rescore PR reads only the
+// usage record's head line, so the rescore reader gave these paths (the subject records' `paths` and the copy
+// directories only). The selection reads only the path, so a later subject keeps this protection while it stays under
+// the same `.artifacts/**` copy shape; the next PR that runs a rescore copies the set of its start here (README
+// `### 재채점`).
 const HELD_OUT = '.artifacts/plans/agent-workflow-oss-program/code-review-system';
 const HELD_OUT_COPY_PATHS = {
   r11: [
@@ -779,19 +780,23 @@ const HELD_OUT_COPY_PATHS = {
     'files/apps/api/src/chat/realtime/chat-realtime.metrics.spec.ts',
     'change.diff',
   ].map((path) => `${HELD_OUT}/p3/subjects/r11/${path}`),
-  r14: [
-    'files/docs/architecture/platform/dependency-automation.md',
-    'files/docs/development/github/dependency-updates.md',
-    'files/docs/development/github/renovate-provider-readiness.md',
+  r16: [
+    'files/infra/deploy/user/ingress/html/coming-soon.html',
+    'files/infra/deploy/user/ingress/html/maintenance.html',
+    'files/infra/deploy/user/ingress/html/not-found.html',
+    'files/infra/deploy/user/ingress/html/unavailable.html',
+    'files/infra/deploy/user/ssm/deploy.sh',
+    'files/infra/deploy/user/ssm/dormduri-web-deploy.json',
+    'files/scripts/infra/user-host/static-pages.test.mjs',
     'change.diff',
-  ].map((path) => `${HELD_OUT}/held-out/ho-004/subjects/r14/${path}`),
-  r15: [
-    'files/apps/web/react-compiler.config.ts',
-    'files/apps/web/next.config.ts',
-    'files/apps/web/vitest.config.ts',
-    'files/apps/web/.storybook/main.ts',
+  ].map((path) => `${HELD_OUT}/held-out/ho-006/subjects/r16/${path}`),
+  r17: [
+    'files/apps/web/src/screens/legal/model/legalScreenCopy.ts',
+    'files/apps/web/e2e/legal.spec.ts',
+    'files/infra/runbooks/release/legal-stage-deploy.md',
+    'files/infra/runbooks/release/api-stage-deploy.md',
     'change.diff',
-  ].map((path) => `${HELD_OUT}/held-out/ho-005/subjects/r15/${path}`),
+  ].map((path) => `${HELD_OUT}/held-out/ho-007/subjects/r17/${path}`),
 };
 
 // The repository binding and pack tie no row to the criteria documents the automatic selection picks for the

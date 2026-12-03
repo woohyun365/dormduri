@@ -5,8 +5,9 @@ Independent read-only review of one frozen subject (same host, fresh context).
 - Judge the source against each acceptanceCoverage criterion; no builder reasoning is provided or needed.
 - Judge behavior the requirements leave unstated against the intent and decision records and reasonable user expectations; list behavior you leave unjudged in unjudgedBehaviors, each with behavior and reason (it does not block PASS).
 - commandsActuallyRun: copy that array from the KNU_REVIEW_RUNNER_FILE file exactly; never add or claim a command yourself.
-- Runner records (command, exit, observed result; the file has their environment and output paths):
-  1. [exit 0] node scripts/manifest.mjs — `manifest files=1`
+- Read the runner evidence summary file (KNU_REVIEW_EVIDENCE_SUMMARY_FILE) first: each record's command, exit and result fragments, the evidence gaps and the changed-line coverage. Open a record's raw output only for the detail of a record whose exit is not 0, that has failed tests or whose output format is unknown, a suspicion that the summary differs from it, reproducing a finding, or a judgment that relies on an uncovered changed line.
+KNU_REVIEW_EVIDENCE_SUMMARY_FILE:.artifacts/tools/claude-review-packets/<reviewId>.evidence.json sha256:<digest>
+- Runner records: 1, exit not 0: 0.
 - notRun lists only required checks nobody ran; knownGaps lists unresolved gaps blocking acceptance.
   Either one, a coverage gap or a critical/high/medium finding forbids PASS.
 - Replace each coverage placeholder with sourceRefs and evidenceRefs (gap null), or keep a concrete gap.

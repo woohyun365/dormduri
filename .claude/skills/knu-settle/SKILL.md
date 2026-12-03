@@ -38,7 +38,8 @@ helper 명령(pnpm `-s`) 출력의 첫 줄은 pnpm이 내는 `$ node …` 줄이
   `readOutsidePaths`에 기록만 남습니다. Packet 파일 review는 settle 결과의 `reviewPacket`을 함께 봅니다. Reviewer가 packet 파일을 성공적으로 읽지 않았으면
   `review-packet-unread`, 파일이 prompt의 digest와 다르면 `review-packet-changed`, prompt에서 packet 파일 줄이 빠졌으면
   `review-packet-missing`이 `observationErrors`에 들어가므로 재리뷰합니다. 리뷰 입력 사본이나 그 manifest가 바뀌었거나
-  빠졌으면 `review-input-*`가, runner 파일이 등록 뒤 바뀌었으면 `review-runner-file-changed`가, 결과 template 파일이 바뀌었으면
+  빠졌으면 `review-input-*`가, runner 파일이 등록 뒤 바뀌었으면 `review-runner-file-changed`가, 증거 요약 파일
+  (`<reviewId>.evidence.json`)이 바뀌었으면 `review-evidence-summary-changed`가, 결과 template 파일이 바뀌었으면
   `review-template-changed`가 들어가므로 역시 결과를 쓰지 않고 `review-run`을 다시 실행해 재리뷰합니다. 이어 쓴 record가 있는
   회차(prompt runner 줄 끝 `(carried from <reviewId>)`, packet 디렉터리 `<reviewId>.carry.json`)는 결과를 쓰기 전에 runner의 확인
   기록(`<out-dir>/confirm/evidence.json`)을 결과 단위(exit·조각·test 결과 줄)와 snapshot으로 대조하고, 이어 쓴 출력이 등록 때 carry

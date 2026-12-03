@@ -4405,6 +4405,7 @@ const IDENTITY_CLOSURE = [
   'scripts/agents/common/discovery-questions.mjs',
   'scripts/agents/common/domain-guide-registry.mjs',
   'scripts/agents/common/edit-sensors.mjs',
+  'scripts/agents/common/evidence-summary.mjs',
   'scripts/agents/common/index.mjs',
   'scripts/agents/common/intake-policy.mjs',
   'scripts/agents/common/markdown-links.mjs',
