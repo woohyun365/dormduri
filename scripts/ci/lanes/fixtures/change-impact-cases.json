@@ -255,6 +255,21 @@
     }
   },
   {
+    "name": "htyc-dispatcher-only",
+    "paths": ["scripts/htyc.mjs"],
+    "expected": {
+      "web": false,
+      "api": false,
+      "backoffice": false,
+      "shared": false,
+      "e2e": false,
+      "storybook": false,
+      "infra": false,
+      "repoPolicy": true,
+      "agentWorkflow": true
+    }
+  },
+  {
     "name": "github-documentation-only",
     "paths": [".github/PULL_REQUEST_TEMPLATE.md", ".github/SECURITY.md"],
     "expected": {

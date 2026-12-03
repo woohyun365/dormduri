@@ -111,7 +111,7 @@ test('the Codex knu-review step runs the CLI and puts a non-zero count in the pa
   const step3 = skill.split(/\n(?=\d+\. )/u).find((step) => step.startsWith('3. '));
   assert.ok(step3, 'knu-review has a step 3');
   assert.ok(
-    step3.includes('node scripts/agents/common/review-prejudgment-phrases.mjs --input'),
+    step3.includes('node scripts/htyc.mjs common:review-prejudgment-phrases --input'),
     'step 3 runs the phrase CLI',
   );
   assert.match(step3, /`environment`에 `review-prejudgment-phrase=<count>`/u);

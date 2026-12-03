@@ -19,7 +19,7 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
 재현해 다음 회차 입력으로 씁니다.
 
 1. 등록 전에 아래 [Dispatch 전 단계](#dispatch-전-단계)를 실행합니다. 그 검사가 실패하거나 자체 정합 점검이 파일을 고치면 그
-   뒤에 등록합니다. `pnpm -s codex:delegate -- review-run --lanes <laneId[,laneId…]> --token <dispatch token> --round <N> --paths <리뷰 대상 경로[,경로…]> --out <출력 디렉터리>`가
+   뒤에 등록합니다. `(cd "$(git rev-parse --show-toplevel)" && node scripts/htyc.mjs codex:delegate -- review-run --lanes <laneId[,laneId…]> --token <dispatch token> --round <N> --paths <리뷰 대상 경로[,경로…]> --out <출력 디렉터리>)`가
    기준 문서 선택, 리뷰어 입력 수집, reviewer dispatch 등록을 한 번에 합니다. Reviewer는 계층과 무관하게 `knu_reviewer`(effort pin
    xhigh)와 `review` profile model(GPT-6.2 Sol)입니다. 리뷰 대상 경로는 lane이나 Parent가 바꾼 파일과 그 소비자·실행 경로입니다(Dispatch 전 단계의
    Subject 경로). 다른 기준 문서가 필요하면
@@ -46,7 +46,7 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
    닿은 절·함수를 delta로 줍니다. 계획 리뷰의 등급별 리뷰 여부·입력은 [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)이,
    2회차부터 delta만 읽는 범위와 전 범위로 돌아가는 조건은 [리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)가
    정합니다. 4회차부터 `review-run`과 `review`에 `--stop-analysis <표 파일>`(그 dispatch token의 처분 기록으로
-   `node scripts/agents/common/review-stop-analysis.mjs build`가 만든 `review-stop-analysis/v1`)을 줍니다. 없으면
+   `node scripts/htyc.mjs common:review-stop-analysis build`가 만든 `review-stop-analysis/v1`)을 줍니다. 없으면
    `stop-analysis-required`이고, 표가 quality stop이면 세 칸이 있어야 하며 `codex:register`도 같은 판정을 다시 합니다
    ([회차와 후속 질문](../../../docs/development/agent-workflows/adapters/codex-same-host-review.md#회차와-후속-질문)). 2단계 리뷰어 입력의
    `inputs[].path`를 읽기 범위에 넣고 입력 줄에는 경로와 포함 이유만 적습니다(원본 초안과 binding 문서는 넣지 않음. 입력이 없으면
@@ -57,7 +57,7 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
    `path:line`으로 적는다"를 넣습니다([Portable QA packet](../../../docs/development/agent-workflows/qa.md#portable-qa-packet)). 실행 중이거나 멈춘
    reviewer에 대한 `followup_task`·`send_message`는 hook이 `review-child`로 deny하므로 더할 질문은 새 회차로 보냅니다. Spawn 전에 그
    메시지의 요청·acceptance·요구 절 문장을 `{"request": …, "acceptance": […], "requirements": …}` JSON 파일로 출력 디렉터리에 두고
-   `node scripts/agents/common/review-prejudgment-phrases.mjs --input <파일> --session <sessionId> --host codex`로 사전 판단 문구를
+   `node scripts/htyc.mjs common:review-prejudgment-phrases --input <파일> --session <sessionId> --host codex`로 사전 판단 문구를
    셉니다. 출력 `count`가 0보다 크면 `matches`의 문장(지적하지 말 것, severity 상한, 계획이 이미 골랐다는 문장)을 위 규칙대로
    고칠지 판단하고, 고치지 않고 보내면 QA packet의 `environment`에 `review-prejudgment-phrase=<count>`를 적습니다(0이면 packet은
    그대로). 이 검사는 막지 않고 경고마다 발동 기록 한 줄을 남깁니다
@@ -100,22 +100,22 @@ Claude knu-review의 같은 절과 같습니다.
 2. 새 파일: frozen source는 HEAD와 변경 파일이고 새 파일도 `--paths`에 경로로 넣으므로 stage하지 않습니다. Tracked 파일만 보는
    검사(`pnpm test:repo-policy`)가 새 파일을 보게 하려면 commit한 snapshot에서 실행하고, commit 전이면 저장소 밖 독립 clone에서
    새 파일을 add한 뒤 실행해 record로 남깁니다. 메인 checkout의 stage를 바꾸지 않습니다.
-3. RED 사유: RED 기록이 있으면 `node scripts/agents/common/red-reason-check.mjs --log <file> --expect <regex>`로 실패 사유를
+3. RED 사유: RED 기록이 있으면 `node scripts/htyc.mjs common:red-reason-check --log <file> --expect <regex>`로 실패 사유를
    대조합니다. 입력은 `node --test` spec reporter나 Vitest 기본 reporter의 자르지 않은 출력입니다. `no-failure-blocks`이거나
    block이 `'test failed'`뿐이면 module 수준 오류가 block 밖에 찍힌 것이므로 `--test-isolation=none`으로 다시 실행합니다.
-4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `node scripts/agents/common/citation-check.mjs <md file...>`을
+4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `node scripts/htyc.mjs common:citation-check <md file...>`을
    실행합니다.
 5. 계획 리뷰 등급: 계획 리뷰면 등급을 선언하고
-   `node scripts/agents/common/plan-shape-check.mjs --revision <before.md> <after.md> --declared <P0|P1|P2|P3>`을 실행합니다(P0는
+   `node scripts/htyc.mjs common:plan-shape-check --revision <before.md> <after.md> --declared <P0|P1|P2|P3>`을 실행합니다(P0는
    리뷰 없음, P1은 reviewer 없음.
    [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)). P2·P3면
-   `node scripts/agents/common/plan-reference-check.mjs <plan md...>`도 그 절 3번의 기준 대비 판정(기준과 promote view에 함께
+   `node scripts/htyc.mjs common:plan-reference-check <plan md...>`도 그 절 3번의 기준 대비 판정(기준과 promote view에 함께
    돌려 기준에 없던 위반이 0)으로 실행합니다.
-6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `node scripts/agents/common/mutation-harness.mjs --spec <JSON>`을
+6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `node scripts/htyc.mjs common:mutation-harness --spec <JSON>`을
    실행합니다(spec은 계획 증거 위치의 리뷰 디렉터리). 판정 분기의 test 보호를 주장하는 변경은 저장소 밖 독립 clone에서 바뀐 판정
    module의 연산자 mutation sweep(비교·논리 연산자, 경계값, 조건 반전)을 돌려 survivor 목록을 runner 기록에 두고, survivor를 동등으로
    처분할 때마다 동등을 보이는 재현 입력과 출력(결과가 달라질 수 있는 입력을 찾아본 범위 포함)을 붙입니다.
-7. Runner 기록 검사: 1단계 등록 전에 `node scripts/agents/common/runner-log-check.mjs --evidence <JSON> --header "<logHeader>"`를
+7. Runner 기록 검사: 1단계 등록 전에 `node scripts/htyc.mjs common:runner-log-check --evidence <JSON> --header "<logHeader>"`를
    runner 기록 JSON과 위 header로 실행하고 exit 0이 아니면 등록하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다.
    이 실행은 같은 기록의 record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다. 경고
    `absence-without-control`은 exit를 바꾸지 않으니 양성 대조를 더하거나, 대조할 수 없으면 그 이유를 그 record의 log에 적습니다.

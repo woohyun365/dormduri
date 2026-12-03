@@ -38,7 +38,8 @@ const FILE_FLAGS = new Set([
   '--stop-analysis',
   '--judgment',
 ]);
-const COMMAND_PREFIX = /^pnpm -C "\$\{CLAUDE_PROJECT_DIR\}" -s claude:native (\S+)(.*)$/u;
+const COMMAND_PREFIX =
+  /^\(cd "\$\{CLAUDE_PROJECT_DIR\}" && node scripts\/htyc\.mjs claude:native (\S+)(.*)\)$/u;
 
 // The helper owns spec keys and CLI flags; read them from source so the skills cannot drift.
 function sourceArray(source, name) {
@@ -82,7 +83,9 @@ function skillIssues(text, directory) {
 
 function commandsIn(text) {
   return [
-    ...text.matchAll(/(?:pnpm|node)\b[^\n`]*(?:claude:native|native-session\.mjs)[^\n`]*/gu),
+    ...text.matchAll(
+      /(?:\(cd "[^"\n`]*" && )?(?:pnpm|node)\b[^\n`]*(?:claude:native|native-session\.mjs)[^\n`]*/gu,
+    ),
   ].map((match) => match[0].trim());
 }
 function commandIssues(command, flags) {
@@ -167,16 +170,18 @@ test('skill and command checks reject bad synthetic input before reading real sk
 
   const flags = helperFlags();
   assert.ok(flags.size >= 5, 'helper flags must be read from source');
-  const ok = 'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native prepare --spec <spec.json>';
+  const ok =
+    '(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native prepare --spec <spec.json>)';
   assert.deepEqual(commandIssues(ok, flags), []);
   for (const bad of [
-    'pnpm claude:native register --input x',
-    'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native register --input /x.json',
-    'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native complete --task x',
-    'pnpm -s claude:native prepare --spec /a.json',
+    'node scripts/htyc.mjs claude:native register --input x',
+    '(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native register --input /x.json)',
+    '(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native complete --task x)',
+    'node "${CLAUDE_PROJECT_DIR}/scripts/htyc.mjs" claude:native prepare --spec /a.json',
+    'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native prepare --spec /a.json',
     'node scripts/agents/claude/native-session.mjs prepare --spec spec.json',
-    'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native prepare --spec spec.json',
-    'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native settle --task x --unknown y',
+    '(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native prepare --spec spec.json)',
+    '(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native settle --task x --unknown y)',
   ])
     assert.notDeepEqual(commandIssues(bad, flags), [], bad);
   assert.equal(
@@ -487,8 +492,11 @@ test('the review skill names real composition flags and dispatch-step tools', ()
   for (const tool of tools)
     assert.ok(existsSync(resolve(root, 'scripts/agents/common', tool)), tool);
   const settle = skill('knu-settle');
-  for (const [, path] of settle.matchAll(/`node (scripts\/agents\/[a-z/-]+\.mjs)/gu))
-    assert.ok(existsSync(resolve(root, path)), path);
+  // A tool the settle skill runs is a <host>:<module name> dispatcher subcommand of an existing module.
+  for (const [, host, name] of settle.matchAll(
+    /`node scripts\/htyc\.mjs (claude|common):([a-z-]+)/gu,
+  ))
+    assert.ok(existsSync(resolve(root, `scripts/agents/${host}/${name}.mjs`)), `${host}:${name}`);
   assert.match(settle, /reviewAdjudication/u);
 });
 
@@ -838,7 +846,12 @@ test('the researcher rule is the same in the routine, the delegate skill and the
     ['knu-delegate', skill('knu-delegate')],
     ['codex-delegation.md', codex],
   ]) {
-    assert.ok(text.includes('scripts/agents/common/quote-check.mjs'), `${name}: quote-check CLI`);
+    // The CLI by its module path or as the dispatcher subcommand that runs it.
+    assert.match(
+      text,
+      /scripts\/agents\/common\/quote-check\.mjs|node scripts\/htyc\.mjs common:quote-check /u,
+      `${name}: quote-check CLI`,
+    );
     assert.match(text, /\{url, quote, checkedAt\}/u, `${name}: claim fields`);
   }
   for (const [name, text] of [
@@ -889,7 +902,9 @@ test('knu-review tells how to write exit lines and to install after a lockfile c
     assert.ok(step.includes(phrase), `runner log friction: step 1 ${phrase}`);
   const flat = skill('knu-review').replace(/\s+/gu, ' ');
   assert.ok(
-    flat.includes('lockfile이 바뀐 직후에는 helper 전에 `pnpm install --frozen-lockfile`'),
+    flat.includes(
+      'lockfile이 바뀐 직후에는 helper 전에 저장소의 frozen install 명령(이 저장소: `pnpm install --frozen-lockfile`)',
+    ),
     'runner log friction: install after a lockfile change',
   );
 });
@@ -1251,7 +1266,7 @@ test('the P6 layers are written where their owners keep them (OSS-RL P6 RED 11)'
   const review = skill('knu-review').replace(/\s+/gu, ' ');
   for (const phrase of [
     '4회차부터 `--stop-analysis <absolute-table-path>`',
-    'node scripts/agents/common/review-stop-analysis.mjs build',
+    'node scripts/htyc.mjs common:review-stop-analysis build',
     '`stop-analysis-required`',
     '`previous-result-round-mismatch`',
   ])
@@ -1259,7 +1274,7 @@ test('the P6 layers are written where their owners keep them (OSS-RL P6 RED 11)'
   const settle = skill('knu-settle').replace(/\s+/gu, ' ');
   const records = settle.slice(settle.indexOf('## 회차 처분 기록'));
   for (const phrase of [
-    'node scripts/agents/common/review-stop-analysis.mjs build',
+    'node scripts/htyc.mjs common:review-stop-analysis build',
     '`r<N-1>-stop-analysis.json`',
     '`root`·`guarantee`·`options`',
   ])
@@ -1307,7 +1322,7 @@ test('the review documents carry the evidence summary, the budget check and the 
     '`gaps[]`',
     '`runner-gap-reason-missing`',
     '`coverageDir`',
-    '`node scripts/agents/common/evidence-selector.mjs index --base <base sha>`를 한 판 돌립니다',
+    '`node scripts/htyc.mjs common:evidence-selector index --base <base sha>`를 한 판 돌립니다',
   ])
     assert.ok(environment.includes(phrase), `P7 RED 7: Runner 환경: ${phrase}`);
   const settle = flat('.claude/skills/knu-settle/SKILL.md');

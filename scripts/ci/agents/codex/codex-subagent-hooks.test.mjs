@@ -1436,7 +1436,7 @@ test('an apply_patch PostToolUse runs the sensor CLI inside codex sandbox and re
   assert.deepEqual(more, []);
   assert.ok(
     call.startsWith(
-      `sandbox -P :workspace -C ${root} -- node ${root}/scripts/agents/common/edit-sensors.mjs codex `,
+      `sandbox -P :workspace -C ${root} -- node ${root}/scripts/htyc.mjs common:edit-sensors codex `,
     ),
     call,
   );

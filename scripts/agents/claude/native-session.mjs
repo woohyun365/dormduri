@@ -516,10 +516,12 @@ function responseErrors(record, r) {
 }
 // Adapter identity source. The digest covers the static import closure of this registry and of the
 // task helper it loads on demand, wherever those modules live: the code that registers, observes
-// and settles a task. A script in the two agent directories outside that closure (a check the
+// and settles a task. The entry dispatcher the project hooks run this registry through
+// (scripts/htyc.mjs, imports none of them statically) is in it too: a change there can change
+// what a hook runs. A script in the two agent directories outside that closure (a check the
 // Parent runs, a ledger tool) cannot change a settlement, so its change is reported by
 // identityOutsideChanges and refused nowhere.
-const IDENTITY_ENTRIES = ['native-session.mjs', 'native-task-helper.mjs'];
+const IDENTITY_ENTRIES = ['native-session.mjs', 'native-task-helper.mjs', '../../htyc.mjs'];
 const IDENTITY_OUTSIDE_DIRECTORIES = ['claude', 'common'];
 const STATIC_IMPORT =
   /(?:^|\n)[ \t]*(?:import|export)\s(?:[^'"]*?\sfrom\s*)?['"](\.{1,2}\/[^'"]+)['"]/gu;
@@ -1966,7 +1968,7 @@ export function handleClaudeNativeSessionEvent(event, { root = process.cwd() } =
     return {
       hookSpecificOutput: {
         hookEventName: 'SessionStart',
-        additionalContext: `KNU native session_id=${event.session_id}. Start with claude --permission-mode auto. For repository knu_* delegation use /knu-delegate, /knu-review and /knu-settle, and read docs/development/agent-workflows/adapters/claude-code.md; the skills register a bounded task with pnpm claude:native prepare --spec <JSON file>, then call Agent with the full invocation it returns (subagent_type, model, description, prompt). Registration is not permission approval. Third-party plugins: see docs/development/agent-workflows/adapters/README.md#third-party-plugin-호환; do not substitute them for a required KNU role. Missing/error hook is not fail-closed; verify completion receipts and semantic QA.`,
+        additionalContext: `KNU native session_id=${event.session_id}. Start with claude --permission-mode auto. For repository knu_* delegation use /knu-delegate, /knu-review and /knu-settle, and read docs/development/agent-workflows/adapters/claude-code.md; the skills register a bounded task with node scripts/htyc.mjs claude:native prepare --spec <JSON file>, then call Agent with the full invocation it returns (subagent_type, model, description, prompt). Registration is not permission approval. Third-party plugins: see docs/development/agent-workflows/adapters/README.md#third-party-plugin-호환; do not substitute them for a required KNU role. Missing/error hook is not fail-closed; verify completion receipts and semantic QA.`,
       },
     };
   }
@@ -2110,7 +2112,7 @@ export function handleClaudeNativeSessionEvent(event, { root = process.cwd() } =
     return {
       hookSpecificOutput: {
         hookEventName: event.hook_event_name,
-        additionalContext: `KNU task ${record.taskId}: ${observation.valid ? 'child completed; effort, semantic acceptance and QA are judged at settle' : 'NOT COMPLETE: ' + errors.join(',')}. Evidence ${dir}/completion.json. Complete with pnpm claude:native complete --task ${record.taskId} --input <result JSON>.`,
+        additionalContext: `KNU task ${record.taskId}: ${observation.valid ? 'child completed; effort, semantic acceptance and QA are judged at settle' : 'NOT COMPLETE: ' + errors.join(',')}. Evidence ${dir}/completion.json. Complete with node scripts/htyc.mjs claude:native complete --task ${record.taskId} --input <result JSON>.`,
       },
     };
   } catch (error) {

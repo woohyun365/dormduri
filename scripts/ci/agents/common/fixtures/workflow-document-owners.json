@@ -702,7 +702,7 @@
       "path": "docs/development/troubleshooting/tooling/agent-plan-impact-inventory-misses.md",
       "owner": "general development workflow owner",
       "kind": "domain",
-      "rationale": "구조 변경 plan의 손 영향 목록이 재현 불가능하게 누락되는 원인과 `pnpm plan:impact` 재생성·검사 절차를 보존한다. Host와 무관하며 plan 개정 때만 조건부로 읽는다."
+      "rationale": "구조 변경 plan의 손 영향 목록이 재현 불가능하게 누락되는 원인과 `node scripts/htyc.mjs plan:impact` 재생성·검사 절차를 보존한다. Host와 무관하며 plan 개정 때만 조건부로 읽는다."
     },
     {
       "path": "docs/development/troubleshooting/tooling/agent-thread-limit-reached.md",

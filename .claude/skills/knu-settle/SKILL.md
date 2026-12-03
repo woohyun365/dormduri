@@ -7,7 +7,7 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
 
 규칙의 원본은 [Routine operation](../../../docs/development/agent-workflows/adapters/claude-code.md#routine-operation) 5단계입니다.
 
-1. Background child는 완료 알림을 받은 **다음** `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native settle --task <taskId>`로 관측을
+1. Background child는 완료 알림을 받은 **다음** `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native settle --task <taskId>)`로 관측을
    정산합니다. Foreground 호출은 PostToolUse가 완료를 기록하므로 알림을 기다리지 않습니다. 알림 전
    조회는 거부되며 알림 전에는 반복하지 않습니다. Background child의 hand-back이 먼저 와도 완료 관측이 아닙니다. hand-back을 받은 turn은
    text로 끝내지 않고 finding 재현 같은 tool 작업으로 이어 가며, 알림이 그 turn에 오면 바로 정산합니다. Text로만 끝내면 알림이
@@ -19,10 +19,9 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
    `quoteCheckResponsePath`(정산된 응답)를 `--response`로 `/knu-delegate`의 인용 대조를 실행하고, 그 출력 경로를 `quoteCheck`에
    채웁니다. 출력은 저장소 안·native task evidence 밖 ignored 경로(예: 그 작업의 계획 증거 경로 `.artifacts/plans/<umbrella Plan ID>/<bounded Plan ID>/`. `.artifacts` 바로 아래 새 디렉터리는 layout guard가 `artifacts-unknown-child`로 막습니다)에 둡니다. 정산은 출력이 없거나 다른 task·응답을 가리키거나 응답에 없는 주장을 대조했으면 거부하고, 통과하면 결과의
    `quoteCheck.candidates`(`found`)만 evidence 후보로, `excluded`는 사유와 함께 제외로 남깁니다.
-4. `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native settle --task <taskId> --judgment <absolute-template-path>`로 판정합니다.
+4. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native settle --task <taskId> --judgment <absolute-template-path>)`로 판정합니다.
 
-helper 명령(pnpm `-s`) 출력의 첫 줄은 pnpm이 내는 `$ node …` 줄이고 JSON은 그 다음 줄부터입니다(또는
-`scripts/agents/claude/native-session.mjs`를 node로 직접 실행).
+helper 명령의 stdout은 helper가 쓴 JSON뿐이고 사유·오류는 stderr로 나옵니다.
 
 ## Reviewer 종류
 
@@ -64,7 +63,7 @@ helper 명령(pnpm `-s`) 출력의 첫 줄은 pnpm이 내는 `$ node …` 줄이
 ## 회차 처분 기록
 
 - 회차마다 `r<N>-adjudication.json`(`review-adjudication/v1`)을 계획 증거 위치에 써서
-  `node scripts/agents/common/review-adjudication.mjs <파일>`이 exit 0인지 확인합니다. Parent reviewer의 result는 `settle --task`
+  `node scripts/htyc.mjs common:review-adjudication <파일>`이 exit 0인지 확인합니다. Parent reviewer의 result는 `settle --task`
   출력 `resultPath`의 결과 파일이고 처분 기록 `reviews[].resultPath`에 그 경로를 적습니다. 출력 `response` 문자열을 그대로
   저장하지 않습니다(`review-result-unparsed`면 결과 없는 회차입니다). Native subject reviewer는 전달한 result를 그대로
   `r<N>-result.json`(그룹은 `r<N>-result-<i>.json`)으로 저장합니다. 처분 기록 `subject`는 회차와 무관한 변경 이름이고 같은 변경의
@@ -94,12 +93,12 @@ helper 명령(pnpm `-s`) 출력의 첫 줄은 pnpm이 내는 `$ node …` 줄이
   경로를 적습니다. 규칙의 원본은 [builder 완료와 1회차 그룹](../../../docs/development/agent-workflows/adapters/claude-same-host-review.md#builder-완료와-1회차-그룹)입니다.
 - Quality stop(연속 non-PASS 3회)에 이르거나 같은 뿌리의 previously-missed blocking이 2회 이어졌다고 판단하면 Owner에게 묻기 전에
   그 subject의 처분 기록을 회차 순으로 넘겨 표를 만듭니다:
-  `node scripts/agents/common/review-stop-analysis.mjs build --record <처분 기록> --out <계획 증거 위치의 표 파일>`(`--record` 반복).
+  `node scripts/htyc.mjs common:review-stop-analysis build --record <처분 기록> --out <계획 증거 위치의 표 파일>`(`--record` 반복).
   표 파일은 `r<N-1>-stop-analysis.json`처럼 `-adjudication.json`으로 끝나지 않는 이름으로 리뷰 read path와 subject `paths` 밖에 두고,
   `root`·`guarantee`·`options`(kind `change-guarantee`·`drop-scope` 하나 이상씩)와 `recommended`(options 번호, 1부터)를 채웁니다.
   `fix-case`를 권장하면 `closure`에 원소(`element`)마다 관측 수단(`observation`)을 적습니다. 다음 회차 `review-run`에
   `--stop-analysis`로 줍니다([QA 리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)).
-- 리뷰 회차를 측정하는 PR은 마지막 회차를 정산한 뒤 `node scripts/agents/claude/review-ledger-source.mjs`를 실행해 행을 남깁니다.
+- 리뷰 회차를 측정하는 PR은 마지막 회차를 정산한 뒤 `node scripts/htyc.mjs claude:review-ledger-source`를 실행해 행을 남깁니다.
 
 정산 결과가 invalid면 완료를 보고하지 않고 사유와 다음 행동을 evidence·노트에 남깁니다. 사용자 보고는 "그 결과를 쓰지 못함 + 영향 +
 다음 행동"으로 쓰고, 등록 재시도·분류 field 값·helper 사유 code는 사용자 보고에 쓰지 않고 결과·영향·다음 행동만 씁니다(사유

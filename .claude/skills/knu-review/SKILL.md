@@ -18,14 +18,14 @@ Reviewer에게 기대 결론을 전달하거나 PASS로 유도하지 않습니�
 
 Builder 판정에 reviewer를 연결하는 규칙은 [`/knu-settle`](../knu-settle/SKILL.md)의 3단계입니다.
 
-1. `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native review --subject <taskId>`로 이번 회차 `logHeader`와 digest를 받습니다.
+1. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review --subject <taskId>)`로 이번 회차 `logHeader`와 digest를 받습니다.
 2. Runner(Parent)가 `logHeader`를 첫 줄에 둔 검증 로그를 남기고 runner evidence JSON을 만듭니다. 각 기록은
    `{command, exit, environment, observedResult, outputPaths, sourceDigest}`이고 수정 전 실패(RED)는
    `purpose:"red"`·`expectedExit`를 더합니다. Exit를 뒤집어 기록하지 않습니다. 같은 `command`를 두 번 실행했으면 기록마다
    `label`(두 실행의 차이)을 더합니다. `label` 없이 `command`가 같은 기록은 거부됩니다. 선택 필드
    `carriedFrom`(그 log를 만든 회차 reviewId)은 Parent subject `review-run` 2회차부터 앞 회차 record를 이어 쓸 때만 둡니다(아래
    Runner 환경). 그 밖의 경로는 `carry-path-unsupported`로 거부합니다.
-3. `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native review-run --subject <taskId> --runner-evidence <absolute-evidence-path> --basis <ref> --reviewer-model <model-id> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID}`
+3. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review-run --subject <taskId> --runner-evidence <absolute-evidence-path> --basis <ref> --reviewer-model <model-id> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID})`
    이 명령이 결정적 검사, `review`, `prepare`를 이어 실행합니다. 출력과 실패 처리는 아래 [review-run 결과](#review-run-결과)를
    따릅니다. 사용자 요구 원본 파일(세션 요청을 옮긴 파일 등)이 있으면 `--requirement-source <저장소 안 경로>`(반복)로 packet 요구
    원천과 read path에 넣습니다(subject read path와 겹치면 `requirement-source-in-paths`).
@@ -49,7 +49,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    넣고(`paths`와 겹치면 `requirement-source-in-paths`), `referencePaths: ["<경로>"]`는 바뀌지 않은 배경 파일(외부 provider 전제의
    researcher 근거 파일 등)을 read path에만 넣습니다(기준 자동 선택에 들지 않음. `paths`와 겹치면 `reference-path-in-paths`, dirty·
    untracked이거나 `--basis` commit 뒤 바뀌었으면 `reference-path-changed`, `--basis`가 commit이 아니면 비교하지 않고 `warnings`에 `reference-paths-unchecked`). 바뀐 파일은 `paths`에 둡니다(ignored 파일은 바뀜을 검사할
-   수 없음). `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native review --parent-subject <absolute-subject-path> --session ${CLAUDE_SESSION_ID}`로
+   수 없음). `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review --parent-subject <absolute-subject-path> --session ${CLAUDE_SESSION_ID})`로
    `logHeader`를 받습니다.
    - `paths`의 `.codex/state/`·`.claude/projects/` 아래 경로는 `local-state-path:<path>`로, Home(`~`) 경로와
      절대 경로는 `path-not-repository-relative:<path>`로 거부됩니다(`lifecycleDraft`도 같음). 추적 `.claude/` 설정·skill·역할
@@ -70,7 +70,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
      `evidence-source-outside-read-paths`(그 수치를 출력에 가진 record의 읽기 trace가 read path 밖 ignored 파일을 읽었거나, trace가
      없거나, node가 아닌 process·worker 읽기를 보지 못함)는 그 원천을 `paths`에 더하거나 record를 읽기 trace로 감쌉니다.
 2. 그 digest로 runner evidence를 만듭니다(기록 형식은 native subject 경로 2단계와 같습니다).
-3. `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native review-run --parent-subject <absolute-subject-path> --runner-evidence <absolute-evidence-path> --basis <ref> --reviewer-model <model-id> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID}`
+3. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review-run --parent-subject <absolute-subject-path> --runner-evidence <absolute-evidence-path> --basis <ref> --reviewer-model <model-id> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID})`
    이 명령이 결정적 검사, `review`, `prepare`를 이어 실행합니다. 출력과 실패 처리는 아래 [review-run 결과](#review-run-결과)를
    따릅니다. 2회차부터는 이 명령만 Parent subject를 받습니다(공통 절의 회차 입력).
 4. `review-run.json`의 `reviewers[]`마다 `invocationFile`의 내용 그대로 Agent를 호출합니다. Packet은 prompt에 싣지 않고
@@ -83,11 +83,11 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
 - Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이고 결과는 `<out-dir>/review-run.json`입니다. 다른 출력(설치
   안내 등)이 stdout에 섞여도 그 파일로 결과를 읽습니다. `--out`은 저장소 안 ignored 디렉터리이고 리뷰 read path 밖(예: 계획 증거
   위치의 `review/r<N>-run/`)에 둡니다. Packet 디렉터리(`.artifacts/tools/claude-review-packets/`), native task 기록, subject
-  `paths` 안이면 `out-directory-required`로 거부됩니다. lockfile이 바뀐 직후에는 helper 전에 `pnpm install --frozen-lockfile`을 먼저 실행합니다.
+  `paths` 안이면 `out-directory-required`로 거부됩니다. lockfile이 바뀐 직후에는 helper 전에 저장소의 frozen install 명령(이 저장소: `pnpm install --frozen-lockfile`)을 먼저 실행합니다.
 - 검사(`checks[]`의 이름·exit·`outputPath`)가 하나라도 실패하면 exit 1이고 등록하지 않습니다. `review`나 `prepare`가 요청을
   거부해도 exit 1이고 `error`에 사유가 남습니다. 예상하지 못한 오류(Git·파일 쓰기 실패)도 같은 기록에 `unexpected: true`로
   남고 stdout은 `error=`입니다. 구성원 일부만 등록된 뒤 실패했으면 `registered`의 task를
-  `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native release --task <taskId> --not-dispatched`로 닫습니다.
+  `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --not-dispatched)`로 닫습니다.
 - 통과하면 `reviewers[]`에 구성원마다 `taskId`, 등록한 호출 전체인 `invocationFile`, `specFile`, `packetFile`·`promptFile`·
   `runnerFile`·`evidenceSummaryFile`·`inputsFile`이 있습니다. Agent는 `invocationFile`의 JSON(`subagent_type`·`model`·`description`·`prompt`)을 그대로
   입력으로 호출합니다. 짧은 `agentInput`(marker 한 줄, hook이 prompt를 주입)도 결과에 남지만 기본 경로가 아닙니다. Hook 뒤
@@ -126,7 +126,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   `<out-dir>/confirm/evidence.json`으로 옮깁니다. 등록보다 먼저 끝나도 그 전에는 옮기지 않습니다. 확인 실행은 새 출력
   경로에만 쓰고 tracked 파일과 리뷰 read path를 바꾸지 않습니다. 문서 검사·같은 유형 검색·evidence 재현·diff record는 매 회차 다시
   돌립니다. Evidence 재현 record는 `runner-read-trace.mjs`로 감쌉니다. 감싼 실행
-  `node scripts/agents/common/runner-read-trace.mjs --header "<logHeader>" --out <trace.json> --log <log> -- <명령>`이 log를 쓰고,
+  `node scripts/htyc.mjs common:runner-read-trace --header "<logHeader>" --out <trace.json> --log <log> -- <명령>`이 log를 쓰고,
   record `command`는 감싼 명령(argv를 공백으로 이은 문자열), `outputPaths`는 그 log와 trace입니다. Runner를 돌리기 전에 같은
   `review-run` 인자에 `--budget-check`를 더해 한 번 실행합니다(`--out`은 등록과 다른 디렉터리. `--runner-evidence`는 이어 쓸
   record가 있는 회차에만 그 record를 담은 evidence로 줌). 결정적 검사·packet·등록 없이 prompt 부분별 글자 수와 남은 글자 수를
@@ -135,7 +135,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   빈 행은 `runner-gap-reason-missing`으로 등록되지 않습니다. Node test record를 `NODE_V8_COVERAGE=<출력 경로 아래 새 디렉터리>`로
   돌려 그 디렉터리를 record `coverageDir`로 적으면 증거 요약이 바뀐 code 줄 coverage를 셉니다. 그림자 기간에는 PR 첫 회차 runner
   전에 그 PR base commit의 index(`.artifacts/tools/evidence-selector/index/<sha>.json`)가 없으면
-  `node scripts/agents/common/evidence-selector.mjs index --base <base sha>`를 한 판 돌립니다(독립 clone, 무거운 결정적 검사 한 판
+  `node scripts/htyc.mjs common:evidence-selector index --base <base sha>`를 한 판 돌립니다(독립 clone, 무거운 결정적 검사 한 판
   규칙, 이 저장소에서 약 4.4분). `review-run`은 `--basis`가 가리키는 commit의 index로 그림자 기록을 씁니다.
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지
   않습니다.
@@ -214,8 +214,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   `previous-result-round-mismatch`입니다. 4회차부터 `--stop-analysis <absolute-table-path>`를 줄 수 있습니다. Helper는 직전 처분
   기록에서 앞 회차를 따라가 직전 세 회차가 모두 non-PASS면 세 칸을 채운 표 파일이 있어야 등록하고(`stop-analysis-required`),
   따라가지 못하면 표 파일을 판정 입력으로 받습니다([quality stop gate](../../../docs/development/agent-workflows/adapters/claude-same-host-review.md#same-host-independent-review)).
-- CLI 출력: helper 명령(pnpm `-s`) 출력의 첫 줄은 pnpm이 내는 `$ node …` 줄이고 JSON은 그 다음 줄부터입니다(또는
-  `scripts/agents/claude/native-session.mjs`를 node로 직접 실행).
+- CLI 출력: helper 명령의 stdout은 helper가 쓴 JSON뿐이고 사유·오류는 stderr로 나옵니다.
 - 2회차 범위: Parent subject의 2회차부터는 `review-run`이 직전 회차 뒤 바뀐 파일로 범위를 정해 `deltaScope`에 남깁니다. 바뀐
   파일이 모두 직전 subject `paths` 안이면 `delta`(바뀐 파일과 직전 blocking finding 위치)이고, 새 파일(`new-file`), 직전
   `paths` 밖 변경(`outside-previous-paths`), `--risk-trigger <qa.md trigger 항목>` 선언(`risk-trigger`), 직전 회차의 범위 기록
@@ -271,5 +270,5 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   기록·재현 로그는 리뷰 read path 밖(예: 리뷰 대상과 다른 `review/` 디렉터리)에 둡니다.
 - 같은 subject(같은 변경; 새 builder task로 고쳐도 같음)의 연속 non-PASS 회차가 3회에 이르면 quality stop입니다. 회차는
   reviewer 실행 수가 아니라 리뷰한 snapshot 수입니다. Owner에게 다음 행동을 묻습니다. 묻기 전에 그 subject의 처분 기록으로
-  `node scripts/agents/common/review-stop-analysis.mjs build --record <처분 기록> --out <표 파일>`(기록은 회차 순으로 반복)을 만들고
+  `node scripts/htyc.mjs common:review-stop-analysis build --record <처분 기록> --out <표 파일>`(기록은 회차 순으로 반복)을 만들고
   세 칸을 채웁니다(`/knu-settle` 회차 처분 기록). 다음 회차는 그 표 파일을 `--stop-analysis`로 줍니다.

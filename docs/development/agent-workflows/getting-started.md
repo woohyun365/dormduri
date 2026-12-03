@@ -39,7 +39,7 @@ model을 설정하거나 task 권한을 부여한다고 가정하지 않습니�
 Native Agent에 맡길 bounded task가 있을 때만 같은 parent session의 `session_id`로 manifest를 등록합니다.
 
 ```bash
-pnpm claude:native register --input <JSON-file>
+node scripts/htyc.mjs claude:native register --input <JSON-file>
 ```
 
 입력 파일의 manifest는 역할·범위·profile과 정확한 Agent 입력을 연결하는 coordination record입니다. 인증이나 업무 승인 수단이

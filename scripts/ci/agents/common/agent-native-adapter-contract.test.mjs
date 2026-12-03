@@ -8,6 +8,8 @@ import * as policy from '../../../agents/claude/model-policy.mjs';
 
 const root = resolve(import.meta.dirname, '../../../..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
+// Loaded dynamically so a missing dispatcher fails only the test that uses it, with its own reason.
+const { SUBCOMMANDS = {} } = await import('../../../htyc.mjs').catch(() => ({}));
 
 function isIgnored(path) {
   const result = spawnSync('git', ['check-ignore', '--no-index', '-q', path], { cwd: root });
@@ -40,7 +42,7 @@ const READ_BOUNDARY_HOOKS = [
   "    - matcher: 'Grep|Glob'",
   '      hooks:',
   '        - type: command',
-  `          command: 'node "$CLAUDE_PROJECT_DIR/scripts/agents/claude/native-session.mjs" --hook --review-read'`,
+  `          command: 'node "$CLAUDE_PROJECT_DIR/scripts/htyc.mjs" claude:native-session --hook --review-read'`,
 ].join('\n');
 // The tools line of each role stays as it was (KNU-FRICTION 4.3: the hook adds no tool and removes none).
 const ROLE_TOOLS_LINE = {
@@ -348,7 +350,7 @@ test('visual guard: Codex-only visual sentences stay out of guides, adapters and
   for (const [path, line, expected] of [
     [adapter, 'Visual 작업은 **Codex 전용** 절차를 따른다.', ['codex-only-visual']],
     [guide, '이 단계는 Codex 전용이다.', ['codex-only-visual']],
-    [adapter, '`pnpm codex:preflight`는 Codex 전용 명령이다.', []],
+    [adapter, '`node scripts/htyc.mjs codex:preflight`는 Codex 전용 명령이다.', []],
     [guide, '외부 디자인 skill은 입력으로만 읽는다.', []],
   ])
     assert.deepEqual(forbiddenVisualRules(path, line), expected, `${path}: ${line}`);
@@ -398,7 +400,7 @@ test('visual guard: the orchestration guide has no host-named routing lines', ()
     ['**Codex**: `$x`를 쓴다.', true],
     ['Codex에서는 이 역할을 위임 task로 연결합니다.', false],
     ['독립 리뷰는 `$knu-review`로 합니다.', false],
-    ['`pnpm codex:preflight`로 확인합니다.', false],
+    ['`node scripts/htyc.mjs codex:preflight`로 확인합니다.', false],
   ])
     assert.equal(hostRoutingLines(ORCHESTRATION, line).length > 0, flagged, line);
 
@@ -503,10 +505,12 @@ test('Claude entry documents actual host commands and keeps native/lifecycle evi
     ['claude:workflow', 'workflow-entry'],
     ['claude:native', 'native-session'],
   ]) {
-    assert.ok(manifest.scripts[command].includes(`scripts/agents/claude/${file}.mjs`));
+    // The package alias and the documented command are the dispatcher subcommand that runs the module.
+    assert.equal(manifest.scripts[command], `node scripts/htyc.mjs ${command}`);
+    assert.equal(SUBCOMMANDS[command]?.module, `scripts/agents/claude/${file}.mjs`);
     assert.ok(existsSync(resolve(root, `scripts/agents/claude/${file}.mjs`)));
-    assert.ok(guide.includes(`pnpm ${command}`));
-    assert.ok(entry.includes(`pnpm ${command}`));
+    assert.ok(guide.includes(`node scripts/htyc.mjs ${command}`));
+    assert.ok(entry.includes(`node scripts/htyc.mjs ${command}`));
   }
   // Each pinned boundary is read from the one document that holds it after the adapter split.
   const boundaries = {

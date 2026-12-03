@@ -1,12 +1,12 @@
 # 트러블슈팅: Claude native 등록·독립 리뷰 결과가 거부됨
 
 **상태**: Current
-**마지막 검증 환경**: Claude Code CLI 2.1.289, `pnpm claude:native prepare/register/review/settle/complete`
+**마지막 검증 환경**: Claude Code CLI 2.1.289, `node scripts/htyc.mjs claude:native prepare/register/review/settle/complete`
 **현재 owner**: [Claude Code adapter](../../agent-workflows/adapters/claude-code.md)
 
 ## 증상
 
-- `pnpm claude:native register --input <JSON file>`가 거부됩니다. 일반 사유 뒤에 model policy 사유(`profile:`)와
+- `node scripts/htyc.mjs claude:native register --input <JSON file>`가 거부됩니다. 일반 사유 뒤에 model policy 사유(`profile:`)와
   입력 필드(`input:`)가 붙습니다.
 
   ```text
@@ -24,7 +24,7 @@
   uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: …)
   ```
 
-- `pnpm claude:native prepare --spec <JSON file>`는 같은 입력 필드 사유를 register 전에 `invalid prepare spec:`으로 보여 줍니다.
+- `node scripts/htyc.mjs claude:native prepare --spec <JSON file>`는 같은 입력 필드 사유를 register 전에 `invalid prepare spec:`으로 보여 줍니다.
   Policy 판정 사유(`risk-downgrade` 등)는 register와 같은 형식으로 나옵니다.
 
   ```text
@@ -305,7 +305,8 @@
   `readOutsidePaths`는 비어 있습니다. Child task를 찾지 못하면(transcript·marker·task 기록이 맞지 않을 때)
   path 없음·root·상위만 거부하고 기록을 남기지 않습니다. 신뢰하지 않은 폴더 세션처럼 hook이 돌지 않으면 거부도 기록도 없습니다.
 - Adapter identity: 등록 때와 hook·정산 때의 identity가 다르면 `adapter/role/settings drift`입니다. Source digest는
-  `native-session.mjs`와 `native-task-helper.mjs`에서 시작하는 정적 import 닫힘의 파일들이고 역할 파일과 settings digest가 함께
+  `native-session.mjs`·`native-task-helper.mjs`·hook 진입 dispatcher `scripts/htyc.mjs`에서 시작하는 정적 import 닫힘의 파일들이고
+  역할 파일과 settings digest가 함께
   듭니다. 닫힘 밖 `scripts/agents/claude`·`scripts/agents/common` script(dispatch 전 검사 도구 등)의 변경은 거부하지 않고
   `identityOutsideChanges`에 기록합니다.
 - 2회차 범위: Parent subject의 2회차 이상은 `review-run`이 직전 회차의 범위 기록과 지금 tree를 비교해 `deltaScope`를 정합니다.
@@ -381,7 +382,7 @@
 
 ## 해결
 
-- 등록 입력은 `pnpm claude:native prepare --spec <JSON file>`로 조립합니다. Spec은 Lead가 고른 role·profile·선택 근거·
+- 등록 입력은 `node scripts/htyc.mjs claude:native prepare --spec <JSON file>`로 조립합니다. Spec은 Lead가 고른 role·profile·선택 근거·
   scope·acceptance·QA disposition·facts만 담고, helper는 수명(기본 15분, 최대 30분)·도구 목록·ID를 채워 register합니다.
   출력의 `dispatchAuthorized:false`는 host 권한이 아니라는 뜻입니다. 만료되면 새로 prepare합니다.
 - 참조는 `plan:<Plan ID>/<절>`·`owner-request:<ID>`처럼 영문자로 시작하는 형식을 씁니다.
@@ -407,7 +408,7 @@
 - Researcher·explorer의 read 경계 거부는 거부 기록으로 정산 의존 판정에서 빠지므로 결과는 쓸 수 있습니다. 거부 뒤 답에 gap이
   남으면 prompt에 Grep·Glob을 `readScope` 안 path로 부르라고 적거나, 넓은 질문이면 `readScope`에 찾을 top-level 디렉터리를
   나열해 새로 위임합니다.
-- 검증 명령은 Parent(runner)가 실행하고 `pnpm claude:native review`로 packet을 만듭니다. `review --subject <taskId>`만 실행하면
+- 검증 명령은 Parent(runner)가 실행하고 `node scripts/htyc.mjs claude:native review`로 packet을 만듭니다. `review --subject <taskId>`만 실행하면
   이번 회차의 `snapshotDigest`와 `logHeader`가 나옵니다. Runner는 `logHeader`를 검증 로그 첫 줄에 두고, 각 기록을
   `{command, exit, environment, observedResult, outputPaths, sourceDigest}`로 남깁니다(`sourceDigest`는 그 digest,
   `outputPaths`는 `.artifacts/` 아래). 이어서 `--runner-evidence <file> --basis <ref> --reviewer-model <model ID>`를 더하면
@@ -632,7 +633,8 @@ reproduction log`, `only the members of one first-round group`, `a first-round c
 `review-run`과 2회차 범위는 `review-run checks, builds, selects the role and registers`, `review-run registers nothing when a check fails`,
 `review-run records a request review refuses`, `review-run judges plan references against the baseline`,
 `a later round of a Parent subject gets its scope from review-run`, `review alone refuses a later round of a Parent subject`가,
-adapter identity 범위는 `claude-native-session.test.mjs`의 `the identity closure is the static imports of the registry and the task helper`,
+adapter identity 범위는 `claude-native-session.test.mjs`의 `the identity closure is the static imports of the registry and the task helper and the dispatcher`,
+`a change to the dispatcher the hooks run (13 R7) is identity drift at the call and at settlement`,
 `a script outside the identity closure changes without refusing the call or the settlement`가, runner log 검사는
 `scripts/ci/agents/common/runner-log-check.test.mjs`의 `an earlier whole-line exit that failed behind a final exit=0`,
 `a search exit written with its command name is not a step exit`가 고정합니다. Effort·QA 규칙은
