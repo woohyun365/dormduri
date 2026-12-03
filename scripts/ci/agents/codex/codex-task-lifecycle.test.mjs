@@ -23,7 +23,7 @@ const policyPath = resolve(repoRoot, '.codex/hooks/knu-hook-policy.json');
 const SESSION = '01a10cfc-ad92-7063-894c-5da2be8c9650';
 const CHILD = '01a10cfd-0302-7160-bff3-21e68e480903';
 const ASTRA = 'gpt-6-astra';
-const SOL = 'gpt-6.1-sol';
+const SOL = 'gpt-6.2-sol';
 const POLICY = {
   allowedModels: [...ALLOWED_CHILD_MODELS],
   roster: Object.keys(ROLE_EFFORTS),

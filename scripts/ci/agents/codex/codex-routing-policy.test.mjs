@@ -27,8 +27,8 @@ const TASK_KINDS = [
 
 test('optional model advice keeps the semantic tier and admits a candidate role only with quality evidence', () => {
   for (const [taskKind, model, cohort, profileId, role] of [
-    ['lookup', 'gpt-6.1-sol', 'bounded-read-only', 'standard-read', 'knu_explorer'],
-    ['research', 'gpt-6.1-sol', 'bounded-read-only', 'standard-read', 'knu_researcher'],
+    ['lookup', 'gpt-6.2-sol', 'bounded-read-only', 'standard-read', 'knu_explorer'],
+    ['research', 'gpt-6.2-sol', 'bounded-read-only', 'standard-read', 'knu_researcher'],
   ]) {
     const input = routeInput({ taskKind, impactRisk: 'low', predicateIds: mediumPredicateIds() });
     const legacy = selectAgentRoute(input);
@@ -137,7 +137,7 @@ test('a lane without a model request gets the candidate its Pass 2 result admits
       mediumPredicateIds(),
       READ_KEYS,
       'standard-read',
-      'gpt-6.1-sol',
+      'gpt-6.2-sol',
       'knu_explorer',
     ],
     [
@@ -146,7 +146,7 @@ test('a lane without a model request gets the candidate its Pass 2 result admits
       mediumPredicateIds(),
       READ_KEYS,
       'standard-read',
-      'gpt-6.1-sol',
+      'gpt-6.2-sol',
       'knu_researcher',
     ],
     [
@@ -155,10 +155,10 @@ test('a lane without a model request gets the candidate its Pass 2 result admits
       mediumPredicateIds(),
       READ_KEYS,
       'elevated-read',
-      'gpt-6.1-sol',
+      'gpt-6.2-sol',
       'knu_explorer_xhigh',
     ],
-    ['lookup', 'low', ['M-01'], READ_KEYS, 'elevated-read', 'gpt-6.1-sol', 'knu_explorer_xhigh'],
+    ['lookup', 'low', ['M-01'], READ_KEYS, 'elevated-read', 'gpt-6.2-sol', 'knu_explorer_xhigh'],
   ]) {
     const input = routeInput({ taskKind, impactRisk, predicateIds });
     const verificationFacts = facts(input, keys);
@@ -729,7 +729,7 @@ test('Luna extraction requires low-impact finite semantic work and never replace
   assert.equal(selectAgentRoute({ ...make(), childBenefit: false }).spawn, false);
 });
 
-test('researcher and explorer routine requests get the 6.1 Sol read profile like a pilot', () => {
+test('researcher and explorer routine requests get the 6.2 Sol read profile like a pilot', () => {
   const input = routeInput({
     taskKind: 'research',
     impactRisk: 'low',
@@ -779,7 +779,7 @@ test('Pass 2 tier, task family and impact select the role variant, its pinned ef
   }
 });
 
-test('6.1 Sol profiles admit pilot and routine requests on their own role variants', () => {
+test('6.2 Sol profiles admit pilot and routine requests on their own role variants', () => {
   for (const [taskKind, profileId, predicateIds, role] of [
     ['lookup', 'standard-read', mediumPredicateIds(), 'knu_explorer'],
     ['research', 'elevated-read', HIGH_PREDICATES, 'knu_researcher_xhigh'],
@@ -796,7 +796,7 @@ test('6.1 Sol profiles admit pilot and routine requests on their own role varian
       assert.equal(route.modelRecommendation.status, 'candidate', `${label}/${purpose}`);
       assert.equal(
         route.modelRecommendation.recommendedModel,
-        'gpt-6.1-sol',
+        'gpt-6.2-sol',
         `${label}/${purpose}`,
       );
       assert.equal(route.role, role, `${label}/${purpose}`);

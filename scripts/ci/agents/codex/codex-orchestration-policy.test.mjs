@@ -1173,8 +1173,8 @@ test('hook observations bind each completed lane to its contract role, model and
     ),
     ['observation-unbound', 'observation-unbound'],
   );
-  // 6.1 Sol is an allowed pair for both roles, but the contracts asked for Astra.
-  const otherModel = synthesize(observedChildren(delegation, { model: 'gpt-6.1-sol' }));
+  // 6.2 Sol is an allowed pair for both roles, but the contracts asked for Astra.
+  const otherModel = synthesize(observedChildren(delegation, { model: 'gpt-6.2-sol' }));
   assert.equal(otherModel.readyForLeaderDecision, false);
   assert.deepEqual(
     otherModel.completionChecks.map(({ reason }) => reason),
@@ -1381,12 +1381,12 @@ test('model candidates spawn their profile model with the role pin effort for pi
     const before = structuredClone(input);
     const result = createDispatchRecommendation(input);
     assert.equal(result.execution, 'native-bounded-dispatch');
-    assert.equal(result.dispatches[0].model, 'gpt-6.1-sol');
+    assert.equal(result.dispatches[0].model, 'gpt-6.2-sol');
     assert.equal(result.dispatches[0].modelPurpose, purpose);
     assert.deepEqual(result.dispatches[0].spawnArguments, {
       task_name: 'legal_repository_map',
       agent_type: 'knu_explorer',
-      model: 'gpt-6.1-sol',
+      model: 'gpt-6.2-sol',
       reasoning_effort: 'high',
       fork_turns: 'none',
     });
@@ -1428,7 +1428,7 @@ test('model candidates fail closed when their context, snapshot or cohort change
 });
 
 test('same-role lanes on different models dispatch together under the ordinary concurrency limit', () => {
-  // Native observation (DA-018): two concurrent knu_explorer children ran on gpt-6.1-sol and gpt-6-astra as requested.
+  // Native observation (DA-018, then on 6.1 Sol): two concurrent knu_explorer children ran on Sol and Astra as requested.
   const ordinaryLane = (contextPack) => ({
     ...repositoryLane(contextPack),
     id: 'legal-repository-owners',
@@ -1456,7 +1456,7 @@ test('same-role lanes on different models dispatch together under the ordinary c
       spawnArguments.model,
     ]),
     [
-      ['legal-repository-map', 'knu_explorer', 'gpt-6.1-sol'],
+      ['legal-repository-map', 'knu_explorer', 'gpt-6.2-sol'],
       ['legal-repository-owners', 'knu_explorer', 'gpt-6-astra'],
     ],
   );
@@ -2015,7 +2015,7 @@ test('recovery and synthesis refuse model attribution because the retry route is
     outcome: 'failure',
     failureCategory: 'verification-failed',
     evidence: 'The Sol attempt failed its oracle.',
-    model: 'gpt-6.1-sol',
+    model: 'gpt-6.2-sol',
     effort: 'high',
   };
   const astraAlternate = {
@@ -2028,7 +2028,7 @@ test('recovery and synthesis refuse model attribution because the retry route is
   };
   // The retry model comes from the lane route and the ladder, so an attempt carries no model, effort or child identity.
   const attributed = {
-    model: 'gpt-6.1-sol',
+    model: 'gpt-6.2-sol',
     effort: 'high',
     executed: true,
     identity: { taskId: 'task-1' },
@@ -2100,7 +2100,7 @@ test('a result-quality failure retries once one rung up on its role and other fa
   }
   assert.deepEqual(
     decide({ role: 'knu_explorer_xhigh', profileId: 'extract' }, 'verification-failed').retryRoute,
-    ladder('knu_explorer_xhigh', 'elevated-read', 'gpt-6.1-sol'),
+    ladder('knu_explorer_xhigh', 'elevated-read', 'gpt-6.2-sol'),
   );
   assert.deepEqual(
     decide({ role: 'knu_explorer_xhigh', profileId: 'elevated-read' }, 'unknown').retryRoute,
@@ -2114,7 +2114,7 @@ test('a result-quality failure retries once one rung up on its role and other fa
   ])
     assert.deepEqual(
       decide(sol, failureCategory).retryRoute,
-      same('knu_researcher', 'standard-read', 'gpt-6.1-sol'),
+      same('knu_researcher', 'standard-read', 'gpt-6.2-sol'),
       failureCategory,
     );
   // An Astra lane has no rung above it.
@@ -2209,7 +2209,7 @@ test('a retried lane completes on its retry route model and task path, and decis
   const onRetry = (model) => observedChildren(delegation, { model, retryLaneIds: [laneId] });
   assert.equal(synthesize(onRetry('gpt-6-astra')).readyForLeaderDecision, true);
   // The retry ran one rung up, so the contract model on the retry path is refused.
-  assert.equal(synthesize(onRetry('gpt-6.1-sol')).completionChecks[0].reason, 'model-mismatch');
+  assert.equal(synthesize(onRetry('gpt-6.2-sol')).completionChecks[0].reason, 'model-mismatch');
   // The primary task path is not the retry, and an accepted primary child ends the lane before its retry.
   const primaryOnly = observedChildren(delegation, { model: 'gpt-6-astra' });
   assert.equal(
@@ -2220,7 +2220,7 @@ test('a retried lane completes on its retry route model and task path, and decis
   assert.throws(
     () =>
       synthesize(onRetry('gpt-6-astra'), [
-        { ...retried, retryRoute: { ...retried.retryRoute, model: 'gpt-6.1-sol' } },
+        { ...retried, retryRoute: { ...retried.retryRoute, model: 'gpt-6.2-sol' } },
       ]),
     {
       name: 'TypeError',
@@ -2270,7 +2270,7 @@ test('a retry dispatch takes its spawn arguments from a pending decision and the
       recoveryDecision: sameContract,
       dispatchToken: 'disp2',
     }).spawnArguments.model,
-    'gpt-6.1-sol',
+    'gpt-6.2-sol',
   );
   const finished = evaluateRecovery({
     laneId,

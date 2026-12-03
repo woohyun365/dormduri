@@ -105,14 +105,14 @@ test('an eligible lane without a request gets the routine candidate and a regist
       profileId: 'standard-read',
       role: 'knu_explorer',
       effort: 'high',
-      model: 'gpt-6.1-sol',
+      model: 'gpt-6.2-sol',
     },
   ]);
   assert.equal(out.dispatches.length, 1);
   assert.deepEqual(out.dispatches[0].spawnArguments, {
     task_name: `legal_read_${TOKEN}`,
     agent_type: 'knu_explorer',
-    model: 'gpt-6.1-sol',
+    model: 'gpt-6.2-sol',
     reasoning_effort: 'high',
     fork_turns: 'none',
   });
@@ -213,7 +213,7 @@ test('an explicit request is kept as the Parent wrote it, with facts from the ta
   assert.equal(out.lanes[0].modelRequest, 'explicit');
   const { request } = out.dispatches[0].contract.routeRecommendation.modelRecommendation;
   assert.equal(request.purpose, 'pilot');
-  assert.equal(out.lanes[0].model, 'gpt-6.1-sol');
+  assert.equal(out.lanes[0].model, 'gpt-6.2-sol');
 });
 
 test('the spec is strict and refuses evidence the context pack cannot bind', () => {

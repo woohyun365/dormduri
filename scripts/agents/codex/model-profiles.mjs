@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 export const BASELINE_CHILD_MODEL = 'gpt-6-astra';
 // Bump for eligibility changes outside this data, too. Old bindings never migrate implicitly.
-const POLICY_REVISION = '2026-11-01.1';
+const POLICY_REVISION = '2026-12-03.1';
 // Role files pin `model_reasoning_effort`, which outranks a spawn's effort; a test binds each `.codex/agents` file here.
 export const ROLE_EFFORTS = deepFreeze({
   knu_explorer_medium: 'medium',
@@ -23,8 +23,8 @@ const READ = {
 };
 // A profile names the model passed as spawn_agent.model; the chosen role names the effort. Candidate profiles are
 // model requests with a quality gate and one effort; assignment profiles carry the Astra roles of every effort.
-// 6.1 Sol is the routine bounded model (Owner adoption 2026-10-06); its quality rests on the oracle, the independent check
-// and the hook-observed model and effort. Every role is read-only: implementation stays with the Lead.
+// 6.2 Sol is the routine bounded model (Owner exception adoption 2026-12-01, DA-026); its quality rests on the oracle, the
+// independent check and the hook-observed model and effort. Every role is read-only: implementation stays with the Lead.
 const PROFILES = deepFreeze({
   extract: {
     profileId: 'extract',
@@ -53,7 +53,7 @@ const PROFILES = deepFreeze({
     profileId: 'standard-read',
     policyRevision: POLICY_REVISION,
     kind: 'candidate',
-    model: 'gpt-6.1-sol',
+    model: 'gpt-6.2-sol',
     resolvedEffort: 'high',
     cohort: 'bounded-read-only',
     tiers: ['medium'],
@@ -66,7 +66,7 @@ const PROFILES = deepFreeze({
     profileId: 'elevated-read',
     policyRevision: POLICY_REVISION,
     kind: 'candidate',
-    model: 'gpt-6.1-sol',
+    model: 'gpt-6.2-sol',
     resolvedEffort: 'xhigh',
     cohort: 'elevated-read-only',
     tiers: ['high', 'xhigh'],
@@ -138,7 +138,7 @@ export function getModelProfile(profileId) {
   return PROFILES[profileId];
 }
 
-// The promotion ladder: a candidate profile's next rung for the same role (Luna → 6.1 Sol, 6.1 Sol → Astra). A failed
+// The promotion ladder: a candidate profile's next rung for the same role (Luna → 6.2 Sol, 6.2 Sol → Astra). A failed
 // lane climbs at most one rung, once; assignment profiles are the top rung.
 export const RECOVERY_LADDER = deepFreeze({
   extract: 'elevated-read',
