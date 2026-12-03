@@ -6077,9 +6077,10 @@ test('the review-read hook denies a Grep or Glob without a path inside allowedRe
   for (const [label, input] of [
     ['a Grep of a read path', event('Grep', { pattern: 'x', path: join(r.root, 'sample.txt') })],
     ['a Grep of a read path given relative', event('Grep', { pattern: 'x', path: 'sample.txt' })],
+    // A role outside the KNU read roles (KNU-FRICTION D-KRF-1: the researcher and explorer roles are guarded too).
     [
-      'another role without a path',
-      event('Grep', { pattern: 'x' }, { agent_type: 'knu_explorer' }),
+      'a role outside KNU without a path',
+      event('Grep', { pattern: 'x' }, { agent_type: 'general-purpose' }),
     ],
     ['a tool other than Grep and Glob', event('Read', { file_path: join(r.root, 'other.txt') })],
   ])
@@ -6203,6 +6204,247 @@ test('settlement records the reads outside allowedReadPaths and keeps its judgme
   assert.deepEqual(outside.readOutsidePaths, ['other.txt'], 'P6-4 RED 5: a read outside');
   assert.equal(outside.dependencyJudgment.basis, inside.dependencyJudgment.basis);
   assert.deepEqual(outside.observationErrors, inside.observationErrors);
+});
+
+// KNU-FRICTION D-KRF-1: the researcher and explorer roles have the reviewer's Grep·Glob read boundary hook. A
+// researcher or explorer `read` task (bounded-standard) or an xhigh extraction (bounded-extraction) over sample.txt,
+// in a committed repository with other.txt outside the read scope.
+function readRoleRepo(t) {
+  const r = repo(t);
+  writeRole(r.root, 'knu_researcher', 'Read, Grep, Glob, WebSearch, WebFetch', 'Official sources.');
+  writeFileSync(join(r.root, 'other.txt'), 'outside the read scope\n');
+  execFileSync('git', ['add', '.'], { cwd: r.root });
+  execFileSync(
+    'git',
+    ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'read roles'],
+    {
+      cwd: r.root,
+    },
+  );
+  return r;
+}
+function readRoleSpec(r, role) {
+  if (role === 'knu_explorer_xhigh') return explorerSpec(r);
+  const researcher = role === 'knu_researcher';
+  return {
+    ...subjectSpec(r),
+    role,
+    impactRisk: 'low',
+    childValue: researcher ? 'independent-research' : 'independent-read',
+    owner: researcher ? 'researcher' : 'explorer',
+    reviewDisposition: researcher
+      ? { required: false, reason: 'cited claims settled by the Parent quote check' }
+      : { required: true, reason: 'a repository read requires independent QA' },
+  };
+}
+// Dispatches the task, calls the read boundary hook as the role's frontmatter hook would for the child's first call
+// (tool use id toolu_0 of writeChildTranscript), lets the Parent edit `edit` during the run, records the completion
+// whose child transcript holds `tools` and settles it.
+function readRoleRun(t, role, tools, { edit = 'other.txt', hookAgent } = {}) {
+  const r = readRoleRepo(t);
+  const prepared = prepareClaudeNativeTask(readRoleSpec(r, role), { root: r.root });
+  dispatch(r, prepared, 'read-1');
+  const agentId = 'read-1-agent';
+  const transcriptPath = writeChildTranscript(r.root, {
+    sessionId: r.sessionId,
+    agentId,
+    prompt: prepared.invocation.prompt,
+    model: prepared.registerInput.expectedResolvedModel,
+    effort: ROLE_EFFORT[role],
+    tools,
+  });
+  const hook = sessionModule.guardClaudeReviewRead(
+    {
+      hook_event_name: 'PreToolUse',
+      session_id: r.sessionId,
+      transcript_path: transcriptPath,
+      cwd: r.root,
+      permission_mode: 'auto',
+      tool_name: tools[0].name,
+      tool_input: tools[0].input,
+      tool_use_id: 'toolu_0',
+      agent_id: hookAgent ?? agentId,
+      agent_type: role,
+    },
+    { root: r.root },
+  );
+  writeFileSync(join(r.root, edit), 'parent edit during the run\n');
+  handleClaudeNativeSessionEvent(
+    {
+      hook_event_name: 'PostToolUse',
+      session_id: r.sessionId,
+      cwd: r.root,
+      permission_mode: 'auto',
+      tool_name: 'Agent',
+      tool_use_id: 'read-1',
+      tool_input: prepared.invocation,
+      transcript_path: transcriptPath,
+      tool_response: {
+        status: 'completed',
+        agentId,
+        resolvedModel: prepared.registerInput.expectedResolvedModel,
+        content: [{ type: 'text', text: 'sample.txt holds oracle.' }],
+      },
+    },
+    { root: r.root },
+  );
+  const status = settleClaudeNativeTask(prepared.taskId, undefined, { root: r.root });
+  const denials = join(prepared.evidenceDirectory, 'review-read-denials.jsonl');
+  const rows = existsSync(denials)
+    ? readFileSync(denials, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
+    : [];
+  return { r, prepared, hook, status, denials, rows };
+}
+const hookReason = (output) => output?.hookSpecificOutput?.permissionDecisionReason ?? '';
+
+test('a researcher or explorer search without a path is denied, recorded and left out of the settlement (KNU-FRICTION RED 1 (가)(나))', (t) => {
+  for (const role of ['knu_researcher', 'knu_explorer']) {
+    const run = readRoleRun(t, role, [{ name: 'Grep', input: { pattern: 'oracle' } }]);
+    const judged = run.status.dependencyJudgment;
+    assert.equal(
+      decision(run.hook),
+      'deny',
+      `RED 1: ${role} path-less Grep passed the hook; record=${existsSync(run.denials)} basis=${judged?.basis} reason=${judged?.reason} errors=${JSON.stringify(run.status.observationErrors)}`,
+    );
+    assert.match(hookReason(run.hook), /readScope/u, `RED 1: ${role} reason names readScope`);
+    assert.deepEqual(
+      run.rows.map((row) => [row.toolUseId, row.tool, row.reason]),
+      [['toolu_0', 'Grep', 'without-path']],
+      `RED 1: ${role} denial record`,
+    );
+    assert.equal(judged.basis, 'dependency', `RED 1: ${role} ${JSON.stringify(judged)}`);
+    assert.deepEqual(run.status.observationErrors, [], `RED 1: ${role} settles`);
+    assert.deepEqual(
+      run.status.readOutsidePaths,
+      [],
+      `RED 1: ${role} readOutsidePaths stays reviewer-only`,
+    );
+  }
+});
+
+test('a researcher search of the repository root is denied and its settlement keeps the dependency judgment (KNU-FRICTION RED 1 (라))', (t) => {
+  const run = readRoleRun(t, 'knu_researcher', [
+    { name: 'Grep', input: { pattern: 'oracle', path: '.' } },
+  ]);
+  const judged = run.status.dependencyJudgment;
+  assert.equal(
+    decision(run.hook),
+    'deny',
+    `RED 1 (라): root Grep passed the hook; basis=${judged?.basis} reason=${judged?.reason}`,
+  );
+  assert.deepEqual(
+    run.rows.map((row) => row.reason),
+    ['whole-repository'],
+  );
+  assert.equal(judged.basis, 'dependency', `RED 1 (라): ${JSON.stringify(judged)}`);
+  assert.deepEqual(run.status.observationErrors, []);
+});
+
+test('a researcher search outside its read scope is denied and recorded when its task is found (KNU-FRICTION RED 1 (마))', (t) => {
+  const run = readRoleRun(t, 'knu_researcher', [
+    { name: 'Grep', input: { pattern: 'x', path: 'other.txt' } },
+  ]);
+  assert.equal(decision(run.hook), 'deny', 'RED 1 (마): outside-scope Grep passed the hook');
+  assert.match(hookReason(run.hook), /other\.txt is outside the task readScope/u);
+  assert.deepEqual(
+    run.rows.map((row) => [row.toolUseId, row.reason, row.path]),
+    [['toolu_0', 'outside-read-paths', 'other.txt']],
+  );
+});
+
+test('the xhigh explorer search without a path is denied and recorded with its task, and only denied without it (KNU-FRICTION RED 1 (다)(바))', (t) => {
+  // (바) Its extraction task is found: denied, recorded and the settlement stays over the dependencies.
+  const found = readRoleRun(t, 'knu_explorer_xhigh', [{ name: 'Glob', input: { pattern: '*' } }]);
+  assert.equal(decision(found.hook), 'deny', 'RED 1 (바): xhigh path-less Glob passed the hook');
+  assert.deepEqual(
+    found.rows.map((row) => [row.toolUseId, row.tool, row.reason]),
+    [['toolu_0', 'Glob', 'without-path']],
+  );
+  assert.equal(
+    found.status.dependencyJudgment.basis,
+    'dependency',
+    `RED 1 (바): ${JSON.stringify(found.status.dependencyJudgment)}`,
+  );
+  // (다) The child's task is not found (another agent id): denied, nothing recorded.
+  const unbound = readRoleRun(
+    t,
+    'knu_explorer_xhigh',
+    [{ name: 'Glob', input: { pattern: '*' } }],
+    {
+      hookAgent: 'unbound-agent',
+    },
+  );
+  assert.equal(decision(unbound.hook), 'deny', 'RED 1 (다): xhigh path-less Glob without its task');
+  assert.ok(!existsSync(unbound.denials), 'RED 1 (다): no record without the task');
+});
+
+test('read role searches inside the read scope, other agents and other tools pass the read boundary hook (KNU-FRICTION R1·R2·R3·R9)', (t) => {
+  // R1: a path inside readScope passes and the settlement keeps the dependency judgment.
+  const inside = readRoleRun(t, 'knu_researcher', [
+    { name: 'Grep', input: { pattern: 'oracle', path: 'sample.txt' } },
+  ]);
+  assert.deepEqual(inside.hook, {}, 'R1: a Grep inside readScope passes');
+  assert.equal(inside.status.dependencyJudgment.basis, 'dependency');
+  assert.deepEqual(inside.status.observationErrors, []);
+  assert.ok(!existsSync(inside.denials), 'R1: nothing recorded');
+
+  const r = readRoleRepo(t);
+  const event = (patch) => ({
+    hook_event_name: 'PreToolUse',
+    session_id: r.sessionId,
+    transcript_path: join(r.root, '.artifacts/transcripts/none.jsonl'),
+    cwd: r.root,
+    permission_mode: 'auto',
+    tool_name: 'Grep',
+    tool_input: { pattern: 'x' },
+    tool_use_id: 'toolu_p',
+    agent_id: 'missing-agent',
+    ...patch,
+  });
+  const guard = (patch) => sessionModule.guardClaudeReviewRead(event(patch), { root: r.root });
+  // R2: the main thread (no agent type) and a role outside KNU are not guarded.
+  assert.deepEqual(guard({ agent_id: undefined }), {}, 'R2: main thread');
+  assert.deepEqual(guard({ agent_type: 'general-purpose' }), {}, 'R2: a role outside KNU');
+  // R3: Read and the web tools pass for every read role.
+  for (const role of ['knu_researcher', 'knu_explorer', 'knu_explorer_xhigh'])
+    for (const [tool, input] of [
+      ['Read', { file_path: join(r.root, 'other.txt') }],
+      ['WebFetch', { url: 'https://example.com/', prompt: 'x' }],
+      ['WebSearch', { query: 'x' }],
+    ])
+      assert.deepEqual(
+        guard({ agent_type: role, tool_name: tool, tool_input: input }),
+        {},
+        `R3: ${role} ${tool}`,
+      );
+  // R9: without its task, a researcher search outside the read scope passes (the reviewer rule).
+  assert.deepEqual(
+    guard({ agent_type: 'knu_researcher', tool_input: { pattern: 'x', path: 'other.txt' } }),
+    {},
+    'R9: no task, outside path',
+  );
+});
+
+test('a read role whose read scope changed during the run is refused as before and records no outside reads (KNU-FRICTION R6)', (t) => {
+  for (const role of ['knu_researcher', 'knu_explorer']) {
+    const run = readRoleRun(
+      t,
+      role,
+      [
+        { name: 'Grep', input: { pattern: 'oracle', path: 'sample.txt' } },
+        { name: 'Read', input: { file_path: 'other.txt' } },
+      ],
+      { edit: 'sample.txt' },
+    );
+    assert.ok(
+      run.status.observationErrors.includes('unattributable-change:sample.txt'),
+      `R6: ${role} ${JSON.stringify(run.status.observationErrors)}`,
+    );
+    assert.deepEqual(run.status.readOutsidePaths, [], `R6: ${role} readOutsidePaths`);
+  }
 });
 
 // A reviewer of a committed Parent change whose transcript has a search without a path (the repository-wide judgment),
