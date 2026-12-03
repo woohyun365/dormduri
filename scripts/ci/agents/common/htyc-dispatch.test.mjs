@@ -205,8 +205,12 @@ test('the hook commands reach the hook module through the dispatcher with the sa
       .flat()
       .flatMap((entry) => entry.hooks.map((hook) => hook.command)),
   );
-  for (const role of ['knu_reviewer', 'knu_explorer', 'knu_explorer_xhigh', 'knu_researcher'])
-    commands.add(/^ {10}command: '([^']+)'$/mu.exec(read(`.claude/agents/${role}.md`))?.[1]);
+  // Each read role runs the read boundary hook; the set below alone would let one role drop its flag.
+  for (const role of ['knu_reviewer', 'knu_explorer', 'knu_explorer_xhigh', 'knu_researcher']) {
+    const command = /^ {10}command: '([^']+)'$/mu.exec(read(`.claude/agents/${role}.md`))?.[1];
+    assert.equal(HOOK_COMMAND.exec(command ?? '')?.[1], '--hook --review-read', `R4 ${role} hook`);
+    commands.add(command);
+  }
   for (const command of commands) assert.match(command ?? '', HOOK_COMMAND, 'R4 hook command');
   assert.deepEqual(
     [...commands].map((command) => HOOK_COMMAND.exec(command)[1]).sort(),
@@ -331,6 +335,13 @@ test('the skills run the helpers with the cwd at the repository root, as the pnp
     `${claude}\n${codex}`,
     /pnpm[^`\n]*(?:claude|codex|plan):[a-z]/u,
     'R8 pnpm call',
+  );
+  // Every helper call anchors the cwd; the call set below alone would let one of two same calls drop it.
+  assert.equal(
+    [...`${claude}\n${codex}`.matchAll(/scripts\/htyc\.mjs"? (?:claude:native|codex:[a-z]+)\b/gu)]
+      .length,
+    [...claude.matchAll(CLAUDE_CALL)].length + [...codex.matchAll(CODEX_CALL)].length,
+    'R8 every helper call anchors the cwd',
   );
   const calls = new Set([
     ...[...claude.matchAll(CLAUDE_CALL)].map(([, name, action]) => `${name} ${action}`),
