@@ -184,9 +184,10 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   document가 rollout 전에 one-off container로 돌리고, secret은 host role이 꺼내므로 workflow는 secret과 DB에 닿지 않는다. 백오피스
   단계는 `backoffice-cd.yml`의 deploy job이 environment `production-backoffice`의 승인 뒤에만 백오피스 deploy role을 받는다. 백오피스
   API는 migration을 돌리지 않는다. `main` push는 상위 배포 workflow `deploy.yml`이 받아 배포 입력이 바뀐 서비스의 CD를 api(migrate
-  → rollout) → backoffice → web 순서로 부른다. 부르는 job은 environment·deploy role을 갖지 않고 그 CD의 repository secret(publish
-  role, `web-cd`는 Web Analytics token도)만 넘기며, 부른 CD는 build 뒤 runtime이 지금 serving 기록과 같으면 승인 요청 없이
-  배포를 건너뛴다(가장 최근 기록이 `maintenance`면 배포). CD 자체 dispatch(기록된 묶음의 `deploy`·`rollback`·`maintenance`)는 그대로다. 같은 DB schema를 쓰므로 승인
+  → rollout) → backoffice → web 순서로 부른다. 부르는 job은 environment를 갖지 않고 그 CD의 repository secret(publish role,
+  `web-cd`는 Web Analytics token도)과 deploy role secret만 이름으로 넘기며(deploy role secret은 environment secret이라 값은 부른
+  CD에서 그 environment를 가진 deploy job만 받고, 넘기지 않으면 빈 값이다), 부른 CD는 build 뒤 runtime이 지금 serving 기록과
+  같으면 승인 요청 없이 배포를 건너뛴다(가장 최근 기록이 `maintenance`면 배포). CD 자체 dispatch(기록된 묶음의 `deploy`·`rollback`·`maintenance`)는 그대로다. 같은 DB schema를 쓰므로 승인
   전에 schema gate job(`contents: read`)이 이 commit의 `packages/database/prisma`가 마지막 build 경로 API 배포 기록(상위 workflow가 부른 `api-cd`의 deploy Release)의 source commit과
   같은지 보고 다르면 멈춘다(rollback·dispatch 기록은 schema를 바꾸지 않아 세지 않는다)
 - 근거: 검증 권한과 배포 권한이 갈리고, 되돌릴 수 없는 적용 전에 Owner가 build log의 mask와 실행을 본다. 승인 지점 하나가 image
@@ -202,5 +203,6 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   "다른 서비스 CD가 같은 DB schema를 쓰게 될 때"가 걸려 다시 보고 같은 선택지를 유지하고 schema gate를 더함), Owner 확인
   2026-10-27·2026-11-04(서비스별 workflow, schema가 바뀐 push는 `api-cd` migrate 뒤 백오피스 rollout)·2026-11-11·2026-12-01(#1094:
   `main` push는 상위 배포 workflow 하나가 받아 서비스별 CD를 부름, 서비스별 environment·role은 그대로, schema gate 원천은 build 경로
-  API 배포 기록)
+  API 배포 기록)·2026-12-03(#1094: 첫 상위 배포 run에서 넘기지 않은 deploy role secret이 빈 값이라 deploy job이 role assume 전에
+  멈춰 그 secret을 이름으로 넘김)
 - pack 결정: [infra.ci.deploy-authority](../../development/agent-workflows/domain/swe-web/infra.md#infracideploy-authority)

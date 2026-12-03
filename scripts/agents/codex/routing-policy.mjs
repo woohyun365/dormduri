@@ -1,5 +1,4 @@
 import {
-  BASELINE_CHILD_MODEL,
   MODEL_PROFILE_IDS,
   ROLE_EFFORTS,
   getModelProfile,
@@ -247,8 +246,8 @@ function routeTier(assessment) {
   return assessment.mediumEligibility ? 'medium' : 'high';
 }
 
-// Astra assignment when no candidate profile is admitted. Reads treat high impact like XHigh and go to astra-fallback;
-// review always uses the xhigh reviewer.
+// Assignment profile when no candidate profile is admitted. Reads treat high impact like XHigh and go to astra-fallback
+// (Astra); review always uses the xhigh reviewer on the review profile model (6.2 Sol, DA-026).
 function assignRole({ taskKind, impactRisk, tier }) {
   const family = TASK_ROLES.get(taskKind);
   if (family === 'knu_reviewer') return { role: family, profileId: 'review' };
@@ -312,12 +311,15 @@ export function recommendModel({ modelRequest, taskKind, impactRisk, assessment 
     assessment.facts.some((fact) => fact.factId === id && fact.confidence === 'high'),
   );
   const eligible = cohortMatches && bounded && verified;
+  // Without admission the route keeps its assignment profile, so the record names that profile's model (the 6.2 Sol
+  // reviewer for review kinds, Astra for reads), the model the spawn will carry.
+  const assigned = assignRole({ taskKind, impactRisk, tier });
   return {
     request,
     taskKind,
-    role: eligible ? role : assignRole({ taskKind, impactRisk, tier }).role,
+    role: eligible ? role : assigned.role,
     profileBinding: createModelProfileBinding(profile),
-    recommendedModel: eligible ? profile.model : BASELINE_CHILD_MODEL,
+    recommendedModel: eligible ? profile.model : getModelProfile(assigned.profileId).model,
     status: eligible ? 'candidate' : 'baseline',
     reason: eligible ? 'bounded-quality-evidence-candidate-only' : 'baseline-risk-or-quality-gate',
     applied: false,
@@ -327,7 +329,7 @@ export function recommendModel({ modelRequest, taskKind, impactRisk, assessment 
 // Routine default for a lane the Parent sent without a request. The Parent names which current Pass 2 facts verify
 // which key; the first candidate profile (table order: extract, standard-read, elevated-read) whose keys are all named
 // and whose recommendation is a candidate becomes the request. Nothing
-// admitted returns undefined, so the lane keeps the Astra assignment. An explicit request stays the Parent's choice.
+// admitted returns undefined, so the lane keeps its assignment (Astra for reads). An explicit request stays the Parent's choice.
 export function defaultModelRequest(input, verificationFacts) {
   assertRecord(input, 'routing input');
   if (input.modelRequest !== undefined)

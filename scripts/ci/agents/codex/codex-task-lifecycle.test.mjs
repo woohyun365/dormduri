@@ -23,7 +23,7 @@ const policyPath = resolve(repoRoot, '.codex/hooks/knu-hook-policy.json');
 const SESSION = '01a10cfc-ad92-7063-894c-5da2be8c9650';
 const CHILD = '01a10cfd-0302-7160-bff3-21e68e480903';
 const ASTRA = 'gpt-6-astra';
-const SOL = 'gpt-6.1-sol';
+const SOL = 'gpt-6.2-sol';
 const POLICY = {
   allowedModels: [...ALLOWED_CHILD_MODELS],
   roster: Object.keys(ROLE_EFFORTS),
@@ -645,7 +645,7 @@ test('a review dispatch names its round and binds the review profile and the rev
     spawnArguments: {
       task_name: 'review_disp1_1',
       agent_type: 'knu_reviewer',
-      model: ASTRA,
+      model: SOL,
       reasoning_effort: 'xhigh',
       fork_turns: 'none',
     },
@@ -716,7 +716,7 @@ test('registration writes each task once with its spawn arguments and refuses in
     spawnArguments: {
       task_name: 'review_disp1_1',
       agent_type: 'knu_reviewer',
-      model: ASTRA,
+      model: SOL,
       reasoning_effort: 'xhigh',
       fork_turns: 'none',
     },
@@ -896,9 +896,9 @@ test('a reviewer child is accepted on the review role and model of its registrat
       expectedModel,
       observation,
     });
-  assert.equal(accept('knu_reviewer', SOL).reason, 'registration-mismatch');
-  assert.equal(accept('knu_explorer', ASTRA).reason, 'registration-mismatch');
-  const accepted = accept('knu_reviewer', ASTRA);
+  assert.equal(accept('knu_reviewer', ASTRA).reason, 'registration-mismatch');
+  assert.equal(accept('knu_explorer', SOL).reason, 'registration-mismatch');
+  const accepted = accept('knu_reviewer', SOL);
   assert.equal(accepted.accepted, true, JSON.stringify(accepted));
   assert.equal(accepted.acceptance.kind, 'review');
   // A review registration file whose fields do not spell its task name is not that reviewer's registration.

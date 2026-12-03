@@ -82,8 +82,9 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
 
 ## 첫 실행 전 Owner 확인
 
-1. ECR repository `dormduri/backoffice-api`·`dormduri/backoffice-web`·`dormduri/backoffice-ingress`가 있다(tag immutability, scan on
-   push, [`infra/aws/ecr/lifecycle-policy.json`](../../aws/ecr/lifecycle-policy.json)).
+1. ECR repository `dormduri/backoffice-api`·`dormduri/backoffice-web`·`dormduri/backoffice-ingress`·
+   `dormduri/backoffice-observability-config`가 있다(tag immutability, scan on push,
+   [`infra/aws/ecr/lifecycle-policy.json`](../../aws/ecr/lifecycle-policy.json)).
 2. 백오피스 publish·deploy role이 [`backoffice-publish-role.*`](../../aws/iam/backoffice-publish-role.permissions.json)·
    [`backoffice-deploy-role.*`](../../aws/iam/backoffice-deploy-role.permissions.json)과 같다(trust `sub`은 publish가
    `ref:refs/heads/main`, deploy가 `environment:production-backoffice`이고 둘 다 `backoffice-cd.yml`). 백오피스 host role

@@ -34,7 +34,7 @@ adapter는 **명시적으로 선택한 현재 host의 실행 세부**만 연결�
 공통 계획 생성·legacy 원본 보존·실제 이동 gate는 [Session continuity](../session-continuity.md#active-plan-lifecycle)를 따릅니다.
 
 [Codex child policy](./codex-delegation.md)와 [Codex recovery](../request-intake/orchestration-recovery.md)는 해당 host만
-소비합니다. 기존 Codex 모델 cohort와 Astra QA 의무를 Claude review로 대체하지 않습니다. 교차 검토는 별도 승인된
+소비합니다. 기존 Codex 모델 cohort와 독립 QA 의무를 Claude review로 대체하지 않습니다. 교차 검토는 별도 승인된
 [교차 모델 계약](./cross-model-handoff.md)과 [QA packet](../qa.md#portable-qa-packet)을 사용합니다.
 
 ## Adapter 적합성
