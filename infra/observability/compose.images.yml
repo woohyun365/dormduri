@@ -1,0 +1,19 @@
+# user host 관측 service image 판 조각(production-api-baseline D-AB14). 관측 설정 image `dormduri/observability-config`
+# (./Dockerfile)가 이 파일을 /dormduri-observability/compose.images.yml로 싣는다. API 배포 document의 관측 단계는 펼친 설정
+# 디렉터리의 이 파일을 API 묶음 조각(infra/deploy/user/api/compose.yml) 뒤에 넘기고 `--profile observability`를 켠다. compose 여러
+# 파일 병합에서 image는 뒤 파일 값이라 관측 service image가 여기서 정해지고, 배포 document 본문에는 외부 image 판이 없다. 관측 단계
+# 밖 compose 호출은 이 파일 없이 관측 service를 profile 밖에 둔다. 판은 local 관측 compose(compose.base.yml)와 같고
+# scripts/infra/check/validate-compose.mjs가 대조한다. Renovate `observability-images` 묶음이 두 파일을 함께 고친다.
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+  loki:
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+  alloy:
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+  alertmanager:
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+  grafana:
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+  obs-gateway:
+    image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae

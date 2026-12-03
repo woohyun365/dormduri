@@ -170,6 +170,13 @@ deploy obs-fill-failure-after-recreate 9 "$(obs a)" BAD_CONFIG=partial
 deploy obs-second-fill-failure-keeps-mounted 2 "$(obs b)" BAD_CONFIG=partial
 deploy obs-image-pull-timeout-keeps-containers 3 "$(obs a)" SLOW_OBS=pull
 deploy obs-step-budget-exhausted 4 "$(obs b)" SECONDS=830
+# 관측 설정 image 경계(저장소 구조 계획 Owner S5-Q8): 판 조각이 있는 설정은 그 조각으로 관측 container를 다시 만든다. 판 조각 없는 설정(판을
+# document가 담던 때의 설정 image)으로 배포하거나 그 묶음으로 되돌리면 앱 image만 바뀌고 관측 container는 지금 것 그대로다
+# (observability=kept, 관측 secret은 다시 씀).
+deploy obs-pins-recreate 5 "$(obs 1)"
+deploy obs-legacy-config-keeps-containers 6 "$(obs 2)" LEGACY_CONFIG=2
+deploy obs-after-legacy-config 7 "$(obs 3)"
+rollback obs-rollback-to-legacy-keeps-observability 6 "$(obs 2)" LEGACY_CONFIG=2
 cat "${state}/deploy-api.log" >>/tmp/seen 2>/dev/null
 found=no
 grep -q fakesecretvalue /tmp/seen && found=yes

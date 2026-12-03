@@ -51,6 +51,20 @@ test('a promotion merge commit at the main head is current', () => {
   }
 });
 
+// 경로 목록은 배포 계획(scripts/infra/deploy/deploy-plan.mjs)이 원본이고, 상위 배포 workflow 파일은 세 서비스 모두의 배포 입력이다.
+test('a newer promotion that changes the deploy workflow makes the older run of every stage stale', () => {
+  const { root, promote, cleanup } = fixture();
+  try {
+    const older = promote('apps/web/page.tsx', 'b\n');
+    promote('.github/workflows/deploy.yml', 'name: Deploy\n');
+    for (const stage of ['web', 'api', 'backoffice'])
+      assert.equal(check(root, older, 'main', stage).status, 1, stage);
+    assert.equal(check(root, older, 'main', 'admin').status, 2);
+  } finally {
+    cleanup();
+  }
+});
+
 test('a newer promotion that changes a deploy input makes the older run stale', () => {
   const { root, promote, cleanup } = fixture();
   try {

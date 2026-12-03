@@ -14,6 +14,7 @@ import {
   DOCUMENT_NAME,
   DOCUMENT_PATH,
   DOCUMENT_SIZE_LIMIT,
+  externalImageReferences,
   readApiSources,
   readSources,
   sha256,
@@ -56,6 +57,33 @@ test('the committed documents are the generator output of their sources and fit 
 });
 
 // API 묶음은 관측 설정 image digest를 함께 받는다(production-api-baseline D-AB14).
+// 관측 image 판은 관측 설정 image의 판 조각(infra/observability/compose.images.yml)이 싣는다. document가 판을 담으면 Renovate 관측
+// image PR이 생성본을 다시 만들지 않아 Infrastructure static gate에서 실패한다(#1048, 저장소 구조 Phase S5b).
+test('the deploy documents carry no external image pin and the observability pins ride in the config image', () => {
+  for (const [name, { body }] of Object.entries({ web, api })) {
+    assert.deepEqual(externalImageReferences(body), [], `${name} document`);
+  }
+  const fragment = readFileSync(resolve(repoRoot, 'infra/deploy/user/api/compose.yml'), 'utf8');
+  assert.deepEqual(externalImageReferences(fragment), []);
+  const pins = readFileSync(resolve(repoRoot, 'infra/observability/compose.images.yml'), 'utf8');
+  assert.equal(externalImageReferences(pins).length, 6);
+  assert.match(
+    readFileSync(resolve(repoRoot, 'infra/observability/Dockerfile'), 'utf8'),
+    /^COPY compose\.images\.yml \/dormduri-observability\/$/mu,
+  );
+  // 판 하나를 바꾼 판 조각은 document 원본이 아니라 생성본이 그대로다.
+  const changed = pins.replace(
+    /v3\.16\.0@sha256:[a-f0-9]{64}/u,
+    `v3.16.1@sha256:${'0'.repeat(64)}`,
+  );
+  assert.notEqual(changed, pins);
+  assert.equal(buildApiDocument(readApiSources(repoRoot)), api.committed);
+  assert.deepEqual(
+    externalImageReferences('image: nginx:1.31.10-alpine@sha256:' + 'a'.repeat(64)),
+    [`nginx:1.31.10-alpine@sha256:${'a'.repeat(64)}`],
+  );
+});
+
 test('each document takes only the action and its image digests, each validated by SSM before the script runs', () => {
   for (const [{ document }, digests] of [
     [web, ['ingressDigest', 'webDigest']],
@@ -363,10 +391,14 @@ test('the API observability step bounds its network calls inside the document st
   const up = functionBody(api.body, 'observability_up');
   assert.match(fill, /obs_within config-pull docker pull -q /u);
   assert.match(secrets, /obs_within secret-fetch aws secretsmanager get-secret-value /u);
-  assert.match(up, /obs_compose image-pull pull -q --policy missing \$\{obs_services\}/u);
+  // upstream 관측 image는 관측 설정 image의 판 조각이 정하고 관측 service는 `observability` profile에만 있다.
   assert.match(
     up,
-    /obs_compose up up -d --no-deps --force-recreate --pull never --wait --wait-timeout 120 /u,
+    /obs_compose image-pull -f "\$\{pins\}" --profile observability pull -q --policy missing \$\{obs_services\}/u,
+  );
+  assert.match(
+    up,
+    /obs_compose up -f "\$\{pins\}" --profile observability up -d --no-deps --force-recreate --pull never --wait \\\n\s*--wait-timeout 120 /u,
   );
   assert.doesNotMatch(
     `${fill}\n${secrets}\n${up}`,

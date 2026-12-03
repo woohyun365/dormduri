@@ -25,7 +25,8 @@
 이 단계의 `dev`에는 판 목록·적용기간·조항 대조표·새 판 공지 줄을 그리는 사용자 Web legal 화면이 이미 merge돼 있어야 한다. 그
 화면 전의 Web은 보고 있는 판의 본문만 그리므로 아래 [공개 확인](#공개-확인)의 둘째·셋째 줄을 볼 수 없다.
 
-1. `dev` → `main` 승격 PR을 merge한다(승격 직전 확인은 [단계 배포](./production-release-readiness.md#단계-배포)).
+1. `dev` → `main` 승격 PR을 merge한다(승격 직전 확인은 [단계 배포](./production-release-readiness.md#단계-배포)). 상위 배포
+   workflow가 `api-cd` → `backoffice-cd` → `web-cd` 순서로 부른다([상위 배포 workflow](./production-release-readiness.md#상위-배포-workflow)).
 2. `api-cd`(migrate·grant·role smoke) → `backoffice-cd` 순서로 승인한다. 둘 다 각 runbook의 성공 확인까지 본다.
 3. 백오피스에서 문서마다 첫 게시를 올린다([법적 문서 게시 runbook의 첫 게시](../../../docs/runbooks/legal-publication.md#첫-게시)).
    처리방침은 이전 판 기록(적용 2026-06-22~2026-11-19)을 먼저 승인하고 지금 판(시행일 2026-11-20)을 승인한다. 나머지 셋은
@@ -46,11 +47,10 @@
    골라 승인한다([개정](../../../docs/runbooks/legal-publication.md#개정)). 4를 다시 돌려 그 문서의 판 수가 하나 늘었는지
    본다(4의 출력은 시행 중 판만 보이므로 새 판의 시행 예정 상태는 7의 공개 확인에서 새 판 공지로 본다).
 6. Owner가 [document 갱신](#document-갱신)을 한 뒤 `web-cd`를 승인한다. Host가 새 쌍의 법적 문서 출처를 확인한다.
-   `api-cd`와 `web-cd`는 concurrency group(`user-host-production`)을 workflow 단위로 같이 써서, 먼저 시작한 run이 끝날 때까지
-   다른 run은 build도 하지 않고 기다린다([대기 실행](./api-stage-deploy.md#대기-실행)).
-   `web-cd`가 2(`api-cd`)보다 먼저 group을 잡아 승인을 기다리면 거절한다. 거절했거나 document 갱신 전에 승인해 deploy job이 document
-   해시 대조에서 멈췄으면(SendCommand 전이라 host는 바뀌지 않는다), 갱신 뒤 그 run을 Re-run failed jobs로 다시 돌린다(build는
-   다시 돌지 않는다).
+   `web-cd` 승인 요청은 backoffice 호출이 끝난 뒤에 오므로 3~5를 마칠 때까지 승인하지 않고 둔다(승인 대기 중에도 host group
+   `user-host-production`을 잡는다, [대기 실행](./api-stage-deploy.md#대기-실행)). 거절했거나 document 갱신 전에 승인해 deploy job이
+   document 해시 대조에서 멈췄으면(SendCommand 전이라 host는 바뀌지 않는다), 갱신 뒤 그 상위 배포 workflow run을 Re-run failed
+   jobs로 다시 돌린다([재실행](./production-release-readiness.md#상위-배포-workflow)).
 7. 아래 [공개 확인](#공개-확인)과 [API 중단 시험](#api-중단-시험)을 한다.
 8. 단계 기록(Release)을 확인하고, 첫 개정 시행일 다음 날 공개 화면에서 그 판이 시행 중인지 본다.
 

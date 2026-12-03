@@ -6,7 +6,7 @@
 # 표준 출력은 SSM 결과로 deploy role에 보이므로 RESULT·단계 줄과 digest만 쓴다. registry 주소·compose 출력은 root 전용
 # host log(/opt/dormduri/state/deploy-api.log)에만 남긴다. secret 값은 어디에도 쓰지 않는다(Secrets Manager → pipe → 0400 파일).
 # 순서(D-AB12): lock → secret 꺼내기·설치 → migrate·grant·role smoke·auth mail outbox 확인(one-off) → 옛 API 정지 →
-# 새 API 시작 → readiness → host 안 smoke → current 갱신 → 관측(설정 펼침·관측 secret·관측 container). rollout 전 실패면
+# 새 API 시작 → readiness → host 안 smoke → current 갱신 → 관측(설정 펼침·관측 secret·판 조각으로 관측 container). rollout 전 실패면
 # rollout하지 않는다. rollout 뒤 실패면 직전 API 묶음으로 되돌리고(migration은 되돌리지 않음), 직전이 없으면 API를 내린 채
 # 둔다(private listener는 JSON 503). 관측 단계 실패는 API 결과를 바꾸지 않는다(fail-open, RESULT의 observability=failed).
 # 종료 코드: 0 성공, 1 실패(rollout 없음·되돌림·API 내림), 2 입력·상태 거부, 75 다른 배포가 실행 중(host lock).
@@ -221,10 +221,13 @@ stop_api() {
   run_compose rm -f api || true
 }
 
-# 관측(D-AB14, fail-open). 설정 image(FROM scratch, 설정 파일만)를 `docker create`·`docker cp`로 digest 경로에 펼치고(Owner
-# 2026-11-11), 관측 secret을 그 파일을 읽는 container UID 소유 0400 파일로 쓰고(D-AB7: Slack webhook·Grafana 비밀번호는 관측
-# 묶음, Prometheus scrape token은 이번 runtime release의 METRICS_BEARER_TOKEN), upstream 관측 image를 받은 뒤 관측 container를 다시
-# 만든다. 이미 펼친 digest 경로는 다시 쓰지 않는다. 실패하면 RESULT 줄의 observability=failed로만 남고 실패 단계는 host log에 쓴다.
+# 관측(D-AB14, fail-open). 설정 image(FROM scratch, 설정 파일과 관측 image 판 조각)를 `docker create`·`docker cp`로 digest 경로에
+# 펼치고(Owner 2026-11-11), 관측 secret을 그 파일을 읽는 container UID 소유 0400 파일로 쓰고(D-AB7: Slack webhook·Grafana 비밀번호는
+# 관측 묶음, Prometheus scrape token은 이번 runtime release의 METRICS_BEARER_TOKEN), 판 조각을 API 조각 뒤에 넘겨(`--profile
+# observability`) upstream 관측 image를 받은 뒤 관측 container를 다시 만든다. 판 조각이 없는 설정(판을 document가 담던 때의 설정
+# image)으로 되돌리거나 다시 배포하면 관측 container는 지금 것 그대로 두고 관측 secret만 다시 쓴다(observability=kept, 저장소 구조
+# 계획 Owner S5-Q8). 이미 펼친 digest 경로는 다시 쓰지 않는다. 실패하면 RESULT 줄의 observability=failed로만 남고 실패 단계는 host
+# log에 쓴다.
 # 관측 단계는 `current` 갱신 뒤 같은 SSM step(document timeoutSeconds 900) 안에서 돈다. step이 끊기면 RESULT 줄 없이 TimedOut이
 # 되어 CD가 외부 smoke·단계 기록을 건너뛰므로, network를 쓰는 호출은 shell 시작부터 obs_deadline초 안에 끝나게 timeout으로 감싸고
 # 남은 시간이 30초 미만이면 건너뛴다. 그 뒤 60초는 기록 정리와 RESULT 줄 몫이다.
@@ -290,14 +293,20 @@ write_obs_secrets() {
 # `up --force-recreate --wait`는 container를 먼저 다시 만든 뒤 healthy를 기다리므로, up 전에 지금 digest들과 새 digest를 함께 적고
 # 성공했을 때만 새 digest 하나로 줄인다.
 observability_up() {
-  local digest before
+  local digest before pins
   digest=$(record_get "${api_state}/current" observability-config)
   before=$(cat "${api_state}/observability" 2>/dev/null || true)
   obs_status=failed
   fill_obs_config "${digest}" || return 0
   write_obs_secrets "$1" || return 0
+  pins=${obs_root}/${digest#sha256:}/compose.images.yml
+  if [ ! -f "${pins}" ]; then
+    obs_note "config has no image pin fragment: kept the running observability containers"
+    obs_status=kept
+    return 0
+  fi
   # shellcheck disable=SC2086
-  if ! obs_compose image-pull pull -q --policy missing ${obs_services}; then
+  if ! obs_compose image-pull -f "${pins}" --profile observability pull -q --policy missing ${obs_services}; then
     obs_note "image pull failed"
     return 0
   fi
@@ -306,7 +315,8 @@ observability_up() {
     return 0
   fi
   # shellcheck disable=SC2086
-  if ! obs_compose up up -d --no-deps --force-recreate --pull never --wait --wait-timeout 120 ${obs_services}; then
+  if ! obs_compose up -f "${pins}" --profile observability up -d --no-deps --force-recreate --pull never --wait \
+    --wait-timeout 120 ${obs_services}; then
     obs_note "up failed"
     return 0
   fi

@@ -2,7 +2,9 @@
 # 백오피스 document harness의 가짜 docker. 실행 중 묶음은 /tmp/running(api image digest의 label 한 글자)에 둔다.
 # - version·info: ENGINE_VERSION(기본 29.10.0), FIREWALL_BACKEND(기본 iptables)
 # - compose up(app 셋): API secret release가 0500·10001, Alloy secret release가 0500·root, 파일이 0400일 때만 뜬다(BAD_UP label은 실패)
-# - compose up alloy: release의 Alloy 설정과 Alloy secret 파일 셋이 root 소유 0400일 때만(BAD_OBS_UP은 실패)
+# - create·cp: 관측 설정 image를 흉내 내 Alloy 설정과 Alloy image 판 조각(compose.images.yml)을 펼친다
+# - compose up alloy: 판 조각과 observability profile을 넘기고, 펼친 Alloy 설정과 Alloy secret 파일 셋이 root 소유 0400일 때만
+#   뜬다(BAD_OBS_UP은 실패). 실행 중 Alloy는 /tmp/running_obs(관측 설정 digest의 label 한 글자)에 둔다
 # - compose exec backoffice-api: metric smoke(BAD_METRICS label은 실패)
 # - compose run bootstrap-owner: 등록 code JSON을 표준 출력에 낸다(BOOTSTRAP_EXIT가 있으면 그 code)
 # - ps·port: 묶음 container 셋과 ingress publish(BAD_PUBLISH label은 0.0.0.0에 publish한 것처럼 보인다)
@@ -14,6 +16,17 @@ case "$1" in
   info) printf '{"FirewallBackend":{"Driver":"%s"}}\n' "${FIREWALL_BACKEND:-iptables}"; exit 0 ;;
   login) cat >/dev/null; exit 0 ;;
   logout | pull | rm) exit 0 ;;
+  create)
+    echo "cid-${*: -2:1}" | sed 's/.*@sha256:\(.\).*/cid-\1/'
+    exit 0
+    ;;
+  cp)
+    dest=${3%/}
+    mkdir -p "${dest}/alloy"
+    printf 'fixture alloy\n' >"${dest}/alloy/config.alloy"
+    printf 'services: {}\n' >"${dest}/compose.images.yml"
+    exit 0
+    ;;
   image) exit 0 ;;
   ps)
     [ "$(running)" != none ] || exit 0
@@ -42,11 +55,14 @@ case "${sub}" in
     case " ${services} " in
       *" alloy "*)
         [ -f "${BACKOFFICE_ALLOY_CONFIG_DIR:-/nonexistent}/config.alloy" ] || exit 5
+        pins=$(dirname "${BACKOFFICE_ALLOY_CONFIG_DIR}")/compose.images.yml
+        case " ${files} " in *" ${pins} "*) ;; *) exit 7 ;; esac
+        case " ${profiles} " in *" observability "*) ;; *) exit 7 ;; esac
         o=${BACKOFFICE_OBSERVABILITY_SECRET_DIR:-/nonexistent}
         [ "$(stat -c '%u:%g:%a' "${o}" "${o}/BACKOFFICE_METRICS_BEARER_TOKEN" "${o}/OBSERVABILITY_INGEST_URL" \
           "${o}/OBSERVABILITY_INGEST_TOKEN" 2>/dev/null | paste -sd' ')" = '0:0:500 0:0:400 0:0:400 0:0:400' ] || exit 6
         [ -z "${BAD_OBS_UP:-}" ] || exit 1
-        printf 'ok' >/tmp/running_obs
+        basename "$(dirname "${BACKOFFICE_ALLOY_CONFIG_DIR}")" | cut -c1 >/tmp/running_obs
         exit 0
         ;;
     esac

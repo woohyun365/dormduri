@@ -38,11 +38,14 @@ const INTENDED_FAN_OUT_PATHS = new Set([
   '.github/workflows/ci.yml',
 ]);
 
+// The CD common step actions run only inside the CD workflows, so they select the CD workflow lanes instead of every lane.
+const CD_ACTION = /^\.github\/actions\/cd-[a-z-]+\//u;
+
 export function isIntendedFanOut(rawPath) {
   const path = normalizePath(rawPath);
   return (
     INTENDED_FAN_OUT_PATHS.has(path) ||
-    INTENDED_FAN_OUT_PREFIXES.some((prefix) => path.startsWith(prefix))
+    (INTENDED_FAN_OUT_PREFIXES.some((prefix) => path.startsWith(prefix)) && !CD_ACTION.test(path))
   );
 }
 
@@ -567,13 +570,15 @@ export function classifyChanges(paths) {
       matched = true;
     }
 
-    // Web CD, API CD, Backoffice CD and the daily TLS check run only from main or a schedule. A change to them is checked
-    // by the infra lane (user-host and backoffice-host scripts they call and their contract tests) and the repo-policy
-    // lane (workflow trust tests).
+    // The deploy workflow, the Web CD, API CD and Backoffice CD it calls, their common step actions and the daily TLS check
+    // run only from main or a schedule. A change to them is checked by the infra lane (deploy plan, user-host and
+    // backoffice-host scripts they call and their contract tests) and the repo-policy lane (workflow trust tests).
     if (
+      path === '.github/workflows/deploy.yml' ||
       path === '.github/workflows/web-cd.yml' ||
       path === '.github/workflows/api-cd.yml' ||
       path === '.github/workflows/backoffice-cd.yml' ||
+      CD_ACTION.test(path) ||
       path === '.github/workflows/web-tls-check.yml'
     ) {
       result.infra = true;

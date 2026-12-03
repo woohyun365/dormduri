@@ -12,21 +12,24 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 
 ## Workflow 구성
 
-| Job      | 실행 조건                                            | 권한·principal                                                           | 하는 일                                                                                                                                                            |
-| -------- | ---------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `build`  | `main` push에서 Web 배포 입력 경로가 바뀜            | `id-token: write`, publish role(repository secret)                       | Web·ingress image를 SBOM과 함께 OCI layout으로 build, image filesystem secret scan, digest 그대로 ECR에 `sha-<commit>` tag로 push                                  |
-| `deploy` | build 성공 또는 `main`의 dispatch, `production` 승인 | `id-token: write`·`attestations: write`, deploy role(environment secret) | 더 새 변경 확인, provenance 생성(push만)·검증, SBOM 확인, 배포 기록으로 직전 쌍 계산, document 해시 대조, SendCommand, 외부 smoke, 실패 시 rollback 또는 점검 mode |
-| `tag`    | deploy 성공, 동작이 `maintenance`가 아님             | `id-token: write`, publish role                                          | 배포한 쌍에 `deploy-<UTC YYYYMMDD>T<HHmm>-<run>` image tag를 더한다(ECR lifecycle의 최근 배포 보존)                                                                |
-| `record` | deploy 성공(tag 결과와 상관없이)                     | `contents: write`                                                        | 단계 기록을 만들어 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-web-<UTC YYYYMMDD>-<run>`(실행 commit에 tag, push 실행은 source commit) 본문에 쓴다    |
+| Job      | 실행 조건                                                                                         | 권한·principal                                                           | 하는 일                                                                                                                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `build`  | 상위 배포 workflow가 build 경로로 부름(`main` push에서 Web 배포 입력 경로가 바뀜, 또는 강제 배포) | `id-token: write`, publish role(repository secret)                       | Web·ingress image와 비교용 build(`web-comparison`, release 인자만 고정, push하지 않음)를 SBOM과 함께 OCI layout으로 build, image filesystem secret scan, 배포 판정(runtime이 serving 기록과 같으면 publish role·push 없이 끝남), digest 그대로 ECR에 `sha-<commit>` tag로 push |
+| `deploy` | build 성공과 배포 판정 배포, 또는 `main`의 dispatch. `production` 승인                            | `id-token: write`·`attestations: write`, deploy role(environment secret) | 더 새 변경 확인, provenance 생성(build 경로만)·검증, SBOM 확인, 배포 기록으로 직전 쌍 계산, document 해시 대조, SendCommand, 외부 smoke, 실패 시 rollback 또는 점검 mode                                                                                                       |
+| `tag`    | deploy 성공, 동작이 `maintenance`가 아님                                                          | `id-token: write`, publish role                                          | 배포한 쌍에 `deploy-<UTC YYYYMMDD>T<HHmm>-<run>`(build 경로는 `b<상위 workflow run>`) image tag를 더한다(ECR lifecycle의 최근 배포 보존)                                                                                                                                       |
+| `record` | deploy 성공(tag 결과와 상관없이)                                                                  | `contents: write`                                                        | 단계 기록(실행 경로·runtime manifest 줄 포함)을 만들어 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-web-<UTC YYYYMMDD>-<run>`(build 경로는 `b<상위 workflow run>`, 실행 commit에 tag, build 경로 실행은 source commit) 본문에 쓴다                                 |
 
 - Workflow 최상위 권한은 `contents: read`이고 write는 위 job에만 있다(`scripts/ci/contracts/github-workflow-trust.test.mjs`).
-  Workflow 글의 신뢰 경계는 `scripts/infra/user-host/web-cd-contract.test.mjs`가 고정한다.
-- 모든 실행은 concurrency group `user-host-production` 하나에 줄 선다(`cancel-in-progress: false`). `api-cd.yml`도 같은
-  group을 쓰므로 대기 자리 하나를 두 workflow가 나눈다. 아래 [대기 실행](#대기-실행)과
+  Workflow 글의 신뢰 경계는 `scripts/infra/user-host/web-cd-contract.test.mjs`가 CD 공통 단계 composite action
+  (`.github/actions/cd-*`)까지 펼친 글로 고정한다([API 단계 배포](./api-stage-deploy.md#workflow-구성)).
+- 모든 실행은 concurrency group `user-host-production` 하나에 줄 선다(`cancel-in-progress: false`). 직접 dispatch 실행은 이
+  workflow가, 상위 배포 workflow가 부른 실행은 부르는 `web` job이 그 group을 잡는다([상위 배포 workflow](./production-release-readiness.md#상위-배포-workflow)).
+  `api-cd.yml`도 같은 group을 쓰므로 대기 자리 하나를 두 workflow가 나눈다. 아래 [대기 실행](#대기-실행)과
   [API 단계 배포의 대기 실행](./api-stage-deploy.md#대기-실행)을 따른다. host의 두 document는 같은 host lock을 쓰므로 web 묶음과
   API 묶음 배포가 host에서 겹치지 않는다(겹치면 늦은 쪽이 `RESULT=locked`, exit 75).
-- Web 배포 입력 경로(trigger의 `paths`)는 두 Dockerfile이 복사하는 경로, `.dockerignore`, `infra/deploy/web/**`,
-  `infra/deploy/user/**`(API 묶음 입력 `infra/deploy/user/api/**`는 뺀다)와 이 workflow다. 그 밖의 merge는 build하지 않는다.
+- Web 배포 입력 경로(배포 계획 `scripts/infra/deploy/deploy-plan.mjs`의 web 목록)는 두 Dockerfile이 복사하는 경로,
+  `.dockerignore`, `infra/deploy/web/**`, `infra/deploy/user/**`(API 묶음 입력 `infra/deploy/user/api/**`는 뺀다)와 이
+  workflow·그것이 부르는 CD 공통 단계 action(`.github/actions/cd-*`)·상위 배포 workflow다. 그 밖의 merge는 Web CD를 부르지 않는다.
 - Image를 만드는 BuildKit과 SBOM scanner도 workflow `env`의 `BUILDKIT_IMAGE`·`SBOM_SCANNER_IMAGE`에 tag와 digest로 고정하고,
   Renovate custom regex manager가 갱신한다([image inventory](../../image-inventory.json)).
 - `web-tls-check.yml`이 매일 공개 인증서의 남은 기간과 apex·`www` 포함을 본다(아래 [경보 대응](#경보-대응)).
@@ -48,7 +51,9 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 
 ## 배포
 
-1. Web 배포 입력을 바꾼 PR이 `main`에 들어가면 `build`가 돌고 `deploy`가 `production` 승인을 기다린다.
+1. Web 배포 입력을 바꾼 PR이 `main`에 들어가면 상위 배포 workflow가 api·backoffice 호출 뒤 Web CD를 부른다. `build`의 배포
+   판정이 배포면 `deploy`가 `production` 승인을 기다리고, runtime이 serving 기록과 같으면 승인 요청 없이 끝난다(run 요약에 이유.
+   가장 최근 기록이 `maintenance`면 배포).
 2. 첫 실행은 build job log를 연다. Account ID(role unique ID 앞부분 포함, `Authenticated as assumedRoleId ***…`)와 registry host가 `***`로 가려졌고 workflow artifact가 없음을 본 뒤 승인한다.
 3. 승인하면 deploy job이 차례로 확인한다. 하나라도 실패하면 host에 아무것도 보내지 않는다.
    - 승인을 기다리는 동안 `main`의 배포 입력이 바뀌었는가(이 실행 commit과 `main` 끝의 배포 입력 경로 tree를 비교한다.
@@ -78,7 +83,8 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
   [API 단계 배포의 대기 실행](./api-stage-deploy.md#대기-실행)).
 - 승인 대기 중인 실행보다 더 새 실행이 있으면 옛 실행을 거절(Reject)한다. 잘못 승인해도 deploy job의 "더 새 변경" 확인이
   host에 보내기 전에 멈춘다.
-- Rollback dispatch가 급하면 승인 대기 중인 실행을 먼저 거절한다. 그렇지 않으면 dispatch가 그 뒤에서 기다린다.
+- Rollback dispatch가 급하면 승인 대기 중인 실행(상위 배포 workflow가 부른 실행 포함)을 먼저 거절한다. 그렇지 않으면 dispatch가
+  그 뒤에서 기다린다.
 - Job이나 실행을 취소했으면 다음 실행 전에 Systems Manager > Run Command > Command history에서 마지막 command가 끝났는지
   본다. 취소해도 host의 command는 끝까지 돌 수 있고, 그동안 다음 command는 host lock으로 exit 75가 된다.
 
@@ -87,7 +93,7 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 Actions > Web CD > Run workflow에서 branch `main`을 고르고 `action`과 digest 쌍을 넣는다. 쌍은 Release 단계 기록의 `images`나
 `previous_safe`에서 복사한다. Dispatch는 build와 attestation 생성을 하지 않고, 두 digest의 attestation source commit이 같고 그
 commit의 배포 기록 쌍이 입력과 같을 때만 진행한다. 그래서 기록이 없는 쌍(로컬 build, 섞은 쌍)은 SendCommand 전에 거부된다.
-대조하는 기록은 `deploy-web-*` Release의 최근 100개(API Release는 세지 않는다) 안에서 tag가 그 source commit을 가리키는 것, 곧 그 쌍을 만든 push 실행의 기록이다. Dispatch
+대조하는 기록은 `deploy-web-*` Release의 최근 100개(API Release는 세지 않는다) 안에서 tag가 그 source commit을 가리키는 것, 곧 그 쌍을 만든 build 경로 실행의 기록이다. Dispatch
 기록의 tag는 실행한 `main` commit에 붙으므로 그 쌍을 보증하지 않는다.
 
 | `action`      | 넣는 쌍                                             | 결과                                                                                                                    |
@@ -111,16 +117,18 @@ Host는 `rollback` 입력이 host의 직전 쌍과 같을 때만 받는다. 기�
   않으면(기록과 host 상태가 어긋남, 직전 쌍 기동 실패) `maintenance`를 보내 실패한 쌍을 계속 내보내지 않는다. 결과는 run 요약의
   `recovered:` 줄이다. Maintenance까지 실패했으면 아래 [Break-glass](#break-glass)로 간다.
 - Host는 바뀌었는데 `tag`나 `record` job이 실패했으면 그 실행의 Re-run failed jobs로 다시 돌린다. 두 job은 이미 붙인 tag와 이미
-  만든 Release를 건너뛴다. 다시 실패하면 기록이 host보다 늦은 상태다. 다음 push 배포의 자동 되돌림은 위처럼 점검 mode로
+  만든 Release를 건너뛴다. 다시 실패하면 기록이 host보다 늦은 상태다. 다음 build 경로 배포의 자동 되돌림은 위처럼 점검 mode로
   떨어질 수 있으므로, 원인을 고친 뒤 지금 `main`에서 실행 종류별로 기록과 host를 맞춘다.
   - dispatch `deploy`·`rollback`: 그 실행이 host에 올린 쌍(입력 쌍)을 `deploy`로 다시 보낸다. 같은 쌍이라 host는 직전 쌍을
     그대로 두고 기록만 생긴다. 가장 최근 Release의 쌍을 올리면 방금 한 동작이 되돌려진다. `rollback` 뒤에는 새 기록의
     `previous_safe`가 되돌리기 전 쌍으로 남지만 host는 직전 쌍을 비웠다.
   - dispatch `maintenance`: 점검 mode 기록은 지금 쌍·직전 쌍 계산에 들지 않으므로 다시 보내지 않고 이슈 댓글에 동작과 쌍을
     남긴다.
-  - push 실행: 새 쌍은 기록이 없어 dispatch 대조를 통과하지 못하므로 가장 최근 Release의 `images` 쌍을 `deploy`로 올리고, 그
-    변경은 다음 push 배포로 다시 올린다. host의 직전 쌍은 그 새 쌍이 된다.
-  - 어느 경우든 지금 쌍은 기록과 host가 같아진다. 직전 쌍은 `rollback`·push 경우에 다음 배포까지 다를 수 있고, 기록의
+  - build 경로 실행: 새 쌍은 기록이 없어 dispatch 대조를 통과하지 못하므로 가장 최근 Release의 `images` 쌍을 `deploy`로 올리고, 그
+    변경은 다음 승격으로 다시 올린다(serving 기록이 옛 commit이라 계획이 Web CD를 다시 부른다). 그 실행이 이 commit의
+    `sha-<commit>` image를 이미 push했으므로 `main`이 아직 이 commit이면 강제 배포는 tag immutability로 push에서 멈춘다. `main`이
+    다른 commit으로 움직인 뒤에는 강제 배포도 된다. host의 직전 쌍은 그 새 쌍이 된다.
+  - 어느 경우든 지금 쌍은 기록과 host가 같아진다. 직전 쌍은 `rollback`·build 경로 경우에 다음 배포까지 다를 수 있고, 기록의
     `previous_safe`로 `rollback`하면 host가 exit 2로 거부하고 바뀌지 않는다. 다음 배포부터 둘이 다시 같다.
 - `record` job이 `HTTP 403: Resource not accessible by integration`으로 실패했으면 실행이 만들어진 뒤 record job 전에(줄 대기·
   승인 대기·deploy 중) `main`에 workflow 파일 변경이 들어와 실행 commit의 workflow가 `main`(default branch)과 달라진 것이다.

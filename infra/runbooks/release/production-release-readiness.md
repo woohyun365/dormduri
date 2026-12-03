@@ -30,6 +30,50 @@
 - 단계 기록의 형식, 위치와 식별자 범위는
   [단계 배포 기록](./production-release-evidence.md#단계-배포-기록)을 따른다.
 
+### 상위 배포 workflow
+
+`main` push는 상위 배포 workflow [`deploy.yml`](../../../.github/workflows/deploy.yml) 하나가 받는다. 서비스별 CD
+(`api-cd.yml`·`backoffice-cd.yml`·`web-cd.yml`)는 push를 직접 받지 않고 이 workflow가 build 경로로 부른다. 서비스별
+environment 승인·deploy role·job 구조, CD 자체 `workflow_dispatch`(기록된 묶음의 `deploy`·`rollback`·`maintenance`)와 외부
+smoke 실패 뒤 되돌림은 그대로다([결정 기록 `infra.ci.deploy-authority`](../../../docs/architecture/decisions/infra.md#infracideploy-authority)).
+
+- 계획(`plan` job, `scripts/infra/deploy/deploy-plan.mjs`): 서비스마다 지금 serving 중인 배포 기록(마지막 deploy·rollback
+  Release의 source commit)부터 이 commit까지 그 서비스의 배포 입력 경로가 바뀌었으면 그 CD를 부른다. 기록이 없거나 비교할 수
+  없으면 부른다. 가장 최근 기록이 `maintenance`(서비스가 내려가 있음)인 단계도 배포 입력이 바뀐 승격에서만 부르고(부르면 배포
+  판정이 배포한다), 입력 변경 없이 다시 올리려면 그 CD의 dispatch `deploy`로 지금 묶음을 다시 올린다(build 없음, 각 단계
+  runbook의 `maintenance` 행). 서비스별 배포 입력 경로 목록은 그 script가 원본이고 이 workflow의 `on.push.paths`는 그 합집합이다.
+- 순서: `api`(호출된 `api-cd`의 deploy가 migrate 뒤 rollout) → `backoffice` → `web`. 뒤 서비스는 앞 서비스가 실패·거절·건너뜀이어도
+  돈다. 백오피스는 schema gate가 이 commit의 `packages/database/prisma`를 마지막 build 경로 API 배포 기록과 대조해 다르면
+  멈춘다([백오피스 단계 배포](./backoffice-stage-deploy.md#workflow-구성)).
+- 배포 판정(부른 CD의 build job): build·image secret scan 뒤, publish role·push 전에 lockfile 밖 배포 입력 파일의 serving 기록
+  대비 차이와 image runtime manifest(`scripts/infra/deploy/runtime-manifest.mjs`)를 본다. Runtime manifest는 API·migrate·백오피스
+  API가 외부 runtime package 목록이고, Web 둘은 build마다 새로 정해지는 값(BUILD_ID·preview key 셋·server action 암호 key)을
+  자리표시로 바꾼 standalone 출력이며, 사용자 Web은 release build 인자만 고정한 비교용 build(`web-comparison`, push하지 않음)로
+  잰다. 둘 다 같으면 push·deploy·tag·record를 건너뛰고 승인 요청이 없다. 기준 기록이나 그 manifest 줄이 없거나 가장 최근 기록이
+  `maintenance`면 배포한다. 정규화가
+  모자라면 배포 쪽으로 틀린다. 판정과 이유는 run 요약에 서비스마다 남는다.
+- 승격 뒤 승인: 승격 PR을 merge하면 승인 요청이 api → backoffice → web 순서로 온다. 각 runbook의 Owner 확인(document 갱신 등)은
+  그 서비스 승인 전에 한다. 승인 요청이 오지 않은 서비스는 계획이나 배포 판정이 건너뛴 것이다(run 요약의 이유를 본다).
+- 강제 배포·계획만 보기: Actions > Deploy > Run workflow에서 branch `main`을 고르고 `mode`를 `plan`(계획만 run 요약에 적고 아무
+  CD도 부르지 않음)이나 `deploy`(`services`에 공백으로 나눠 적은 서비스를 runtime이 같아도 build 경로로 배포)로 둔다. 그 commit의
+  image를 이미 push한 서비스(그 commit의 build 경로 실행이 배포를 시도함)는 `sha-<commit>` tag immutability로 push에서 멈추므로
+  그 실행을 Re-run failed jobs로 다시 돌린다.
+- 직렬화: 상위 workflow의 push와 강제 배포 dispatch는 workflow 단위 group `deploy-plan`에 실행 하나·대기 하나로 줄 선다(대기
+  실행은 더 새 실행으로 바뀐다). 그래서 강제 배포는 대기 중인 push 실행을 바꾸고, 그 승격의 다른 서비스 변경은 다음 push 실행이나
+  강제 배포가 받는다(계획이 serving 기록부터 비교하므로 빠진 변경을 다시 본다). 계획만 보기 dispatch는 run마다 따로인 group이라
+  대기 중인 실행을 바꾸지 않는다.
+  CD를 부르는 job이 host group(`api`·`web`은 `user-host-production`, `backoffice`는 `backoffice-host-production`)을 잡아 호출된 CD
+  실행 전체(build·deploy·tag·record)가 CD 자체 dispatch 실행과 같은 줄에 선다. 호출 job이 대기 중 취소되면 그 서비스는 배포되지
+  않은 채 run 요약에 남고 다음 승격이나 강제 배포가 받는다.
+- Tag와 기록: build 경로의 배포 tag는 `deploy-<stage>-<UTC YYYYMMDD>-b<상위 workflow run 번호>`(image tag는
+  `deploy-<UTC YYYYMMDD>T<HHmm>-b<run>`)이고 CD dispatch는 `b` 없이 CD run 번호다. 다른 실행의 Release가 이미 그 tag를 쓰면 record
+  job이 멈춘다. 단계 기록에 실행 경로와 runtime manifest 줄이 있다([단계 배포 기록](./production-release-evidence.md#단계-배포-기록)).
+- 재실행: 상위 workflow run의 Re-run failed jobs는 실패한 job과 그것에 기대는 뒤 job을 다시 돌린다(GitHub
+  [Re-running workflows and jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)). 이미
+  이 commit을 배포한 뒤 서비스는 serving 기록이 이 commit이라 다시 판정해 건너뛴다(판정이 배포로 나오면 이미 있는 `sha-<commit>`
+  tag로 push에서 멈추고 host는 바뀌지 않는다). 호출된 CD 안에서 성공한 build job이 다시 도는지는 문서에 문장이 없어 첫 실행에서
+  본다.
+
 ## 미래 배포 담당자와 Codex의 읽기 순서
 
 1. 이 문서에서 필수 입력과 중단 조건을 확인한다.

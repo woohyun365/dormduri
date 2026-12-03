@@ -147,7 +147,13 @@ function validateRenderedConfig(config, operations) {
 function renderUserHostBundle(inventory) {
   const rendered = spawnSync(
     'docker',
-    buildComposeArgs(inventory, 'user-host-bundle', ['config', '--format', 'json'], { repoRoot }),
+    // 관측 service는 observability profile에만 있고 image는 profile의 판 조각(관측 설정 image 원본)이 준다.
+    buildComposeArgs(
+      inventory,
+      'user-host-bundle',
+      ['--profile', 'observability', 'config', '--format', 'json'],
+      { repoRoot },
+    ),
     { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...USER_HOST_RENDER_ENVIRONMENT } },
   );
   if (rendered.status !== 0) fail(rendered.stderr || rendered.stdout);

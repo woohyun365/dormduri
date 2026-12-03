@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -9,13 +10,20 @@ import {
   attestationManifestDigest,
   gitDeployTag,
   hasSbomLayer,
+  inMaintenance,
+  LIST_PAGES,
   imageDeployTag,
+  lastBuildDeployRecord,
   matchesRecord,
   parseStageRecord,
   planRun,
+  readReleases,
   renderStageRecord,
+  sameRunRecord,
+  servingRecord,
   servingState,
   BACKOFFICE_SMOKE,
+  STAGES,
   STAGE_WINDOW,
   stageReleases,
 } from './release-record.mjs';
@@ -31,7 +39,7 @@ const input = (overrides = {}) => ({
   sourceCommit: commit('c'),
   pair: pair('a', 'b'),
   sbom: { web: digest('5'), ingress: digest('6') },
-  event: 'push',
+  executionPath: 'build',
   runUrl,
   smoke: 'external smoke (serving): 21/21 passed',
   previousSafe: pair('d', 'e'),
@@ -56,6 +64,71 @@ test('deploy tags follow D-WB3·D-WB5 names in UTC and never form a 12-digit run
   assert.equal(gitDeployTag(date, 42), 'deploy-web-20261027-42');
   assert.equal(imageDeployTag(new Date('2026-01-02T03:04:00+09:00'), 7), 'deploy-20260101T1804-7');
   assert.doesNotMatch(imageDeployTag(date, 123456), /[0-9]{12}/u);
+});
+
+// 상위 배포 workflow(build 경로)의 run 번호와 CD dispatch의 run 번호는 따로 센다. 같은 날 같은 번호여도 tag가 다르고, 이미 다른
+// 실행의 Release가 쓰는 tag면 record job이 멈춘다(저장소 구조 계획 S5b RED 5).
+test('the build and dispatch entry points get different deploy tags and a tag taken by another run stops the record', () => {
+  const date = new Date('2026-12-02T15:30:00Z');
+  assert.equal(gitDeployTag(date, 7, 'api', 'build'), 'deploy-api-20261202-b7');
+  assert.equal(gitDeployTag(date, 7, 'api', 'dispatch'), 'deploy-api-20261202-7');
+  assert.notEqual(imageDeployTag(date, 7, 'build'), imageDeployTag(date, 7, 'dispatch'));
+  assert.equal(imageDeployTag(date, 7, 'build'), 'deploy-20261202T1530-b7');
+  assert.throws(() => gitDeployTag(date, 7, 'api', 'push'), /unknown execution path/u);
+  for (const tag of ['deploy-api-20261202-b7', 'deploy-api-20261202-7', 'deploy-api-20261111-42'])
+    assert.match(tag, STAGES.api.gitTag, tag);
+  assert.doesNotMatch('deploy-api-20261202-x7', STAGES.api.gitTag);
+  const body = renderStageRecord(input());
+  assert.equal(sameRunRecord(body, runUrl), true, 'a re-run keeps the Release of its run');
+  assert.equal(
+    sameRunRecord(body, 'https://github.com/woohyun365/dormduri/actions/runs/41573137219'),
+    false,
+    'another run with the same tag stops',
+  );
+  assert.equal(sameRunRecord('', runUrl), false);
+});
+
+// build 경로 기록은 runtime manifest와 실행 경로를 적고, 줄이 없는 옛 기록은 provenance 문장으로 실행 경로를 읽는다. 배포 계획은
+// 지금 serving 기록을, schema gate는 마지막 build 경로 deploy 기록을 기준으로 삼는다.
+test('the stage record carries the execution path and runtime manifests and old records read their path', () => {
+  const built = renderStageRecord(input({ runtimeManifest: { web: digest('7') } }));
+  assert.match(built, /^execution_path: build$/mu);
+  assert.match(built, new RegExp(`^runtime_manifest:\n {2}- dormduri/web: ${digest('7')}$`, 'mu'));
+  assert.deepEqual(parseStageRecord(built).runtimeManifest, { web: digest('7') });
+  const dispatched = renderStageRecord(input({ executionPath: 'dispatch', action: 'rollback' }));
+  assert.match(dispatched, /^runtime_manifest: 없음\(dispatch는 build하지 않음\)$/mu);
+  assert.match(dispatched, /provenance 검증·배포 기록 대조 통과/u);
+  const old = (body) =>
+    body.replace(/^execution_path: .+\n/mu, '').replace(/^runtime_manifest: .+\n/mu, '');
+  assert.equal(parseStageRecord(old(renderStageRecord(input()))).executionPath, 'build');
+  assert.equal(parseStageRecord(old(dispatched)).executionPath, 'dispatch');
+  const at = (hour, overrides, tag) => ({
+    tagName: tag,
+    createdAt: `2026-12-02T0${hour}:00:00Z`,
+    body: renderStageRecord(input({ releaseId: tag, ...overrides })),
+  });
+  const releases = [
+    at(
+      1,
+      { sourceCommit: commit('1'), runtimeManifest: { web: digest('1') } },
+      'deploy-web-20261202-b1',
+    ),
+    at(2, { sourceCommit: commit('2'), executionPath: 'dispatch' }, 'deploy-web-20261202-5'),
+    at(
+      3,
+      { sourceCommit: commit('3'), action: 'maintenance', executionPath: 'dispatch' },
+      'deploy-web-20261202-6',
+    ),
+  ];
+  assert.equal(
+    servingRecord(releases).sourceCommit,
+    commit('2'),
+    'maintenance keeps the serving bundle',
+  );
+  assert.equal(lastBuildDeployRecord(releases).sourceCommit, commit('1'));
+  assert.deepEqual(lastBuildDeployRecord(releases).runtimeManifest, { web: digest('1') });
+  assert.equal(servingRecord([]), null);
+  assert.equal(lastBuildDeployRecord(releases.slice(1)), null);
 });
 
 test('the stage record has the template fields in order and passes the public record scan', () => {
@@ -91,7 +164,9 @@ test('the stage record refuses values outside the fixed forms', () => {
     { sourceCommit: 'main' },
     { pair: { web: 'dormduri/web:latest', ingress: digest('b') } },
     { sbom: { web: digest('5') } },
-    { event: 'schedule' },
+    { executionPath: 'schedule' },
+    { runtimeManifest: { api: digest('7') } },
+    { runtimeManifest: { web: 'sha256:short' } },
     { runUrl: 'https://example.org/run/1' },
     { smoke: 'external smoke (serving): 21/21 passed\nrelease_commit_sha: x' },
     { operator: 'owner@example.org' },
@@ -108,6 +183,8 @@ test('the stage record parses back to its action, source, pair and previous safe
     sourceCommit: commit('c'),
     pair: pair('a', 'b'),
     previousSafe: pair('d', 'e'),
+    executionPath: 'build',
+    runtimeManifest: {},
   });
   assert.equal(
     parseStageRecord(renderStageRecord(input({ previousSafe: null }))).previousSafe,
@@ -182,7 +259,7 @@ test('a dispatch record tagged at its run commit feeds the serving state and vou
     createdAt: at('11'),
   };
   const rollbackA = {
-    ...release({ action: 'rollback', event: 'workflow_dispatch', previousSafe: null }, runCommit),
+    ...release({ action: 'rollback', executionPath: 'dispatch', previousSafe: null }, runCommit),
     createdAt: at('12'),
   };
   const releases = [pushA, pushB, rollbackA];
@@ -274,6 +351,17 @@ const apiRelease = (overrides = {}, tagCommit = commit('c')) => {
   };
 };
 const yamlOf = (body) => /```yaml\n([\s\S]*?)```/u.exec(body)[1];
+
+// 가장 최근 기록이 maintenance면 서비스가 내려가 있다(배포 계획이 건너뛰지 않는 조건). serving 기록은 그 앞 deploy 그대로다.
+test('a stage is in maintenance only while its latest record is maintenance', () => {
+  const deployed = apiRelease({ action: 'deploy' });
+  const down = apiRelease({ action: 'maintenance' });
+  assert.equal(inMaintenance([deployed, down], 'api'), true);
+  assert.equal(servingRecord([deployed, down], 'api')?.action, 'deploy');
+  assert.equal(inMaintenance([deployed, down, apiRelease({ action: 'rollback' })], 'api'), false);
+  assert.equal(inMaintenance([deployed], 'api'), false);
+  assert.equal(inMaintenance([], 'api'), false);
+});
 
 test('the API stage record keeps the template fields, names the API pair and passes the public record scan', () => {
   const evidence = readFileSync(
@@ -431,6 +519,93 @@ test('a stage keeps its own recent Releases however many the other stage adds', 
   assert.throws(() => stageReleases(newestFirst, 'admin'), /unknown stage: admin/u);
 });
 
+// 상위 배포 workflow 한 run은 Release를 열 번 가까이 읽는다(계획 셋, 배포 판정 셋, schema gate, 배포 job 셋). 한 번 읽기가 Release
+// 수만큼 REST를 부르면 GITHUB_TOKEN 한도(저장소당 시간 1,000건)에 닿으므로 본문은 쪽마다 100개인 목록과 함께 받고 쪽 수는
+// LIST_PAGES까지다. 목록의 created_at은 tag commit 시각이라 같은 commit의 Release끼리 같고, 그때는 만든 순서(id)가 새 것이다.
+test('reading a stage takes the Release bodies from the paginated list instead of one call per Release', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-record-gh-'));
+  const saved = {
+    PATH: process.env.PATH,
+    GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY,
+    FAKE_GH_CALLS: process.env.FAKE_GH_CALLS,
+    FAKE_GH_PAGES: process.env.FAKE_GH_PAGES,
+  };
+  try {
+    const all = Array.from({ length: 120 }, (_, index) => {
+      const n = index + 1;
+      const at = Math.min(n, 119);
+      const clock = [Math.floor(at / 60), at % 60].map((part) => String(part).padStart(2, '0'));
+      return {
+        id: 5000 + n,
+        tag_name: `deploy-api-20261203-b${n}`,
+        created_at: `2026-12-03T${clock.join(':')}:00Z`,
+        body: `body ${n}`,
+      };
+    });
+    // REST 쪽은 created_at 순서를 지키지 않는다. 마지막 둘(id 5119·5120)은 같은 commit 시각이다.
+    const pages = [all.slice(0, 100).reverse(), all.slice(100)];
+    writeFileSync(join(dir, 'pages.json'), JSON.stringify(pages));
+    writeFileSync(
+      join(dir, 'gh'),
+      `#!/usr/bin/env node
+const { appendFileSync, readFileSync } = require('node:fs');
+const args = process.argv.slice(2);
+appendFileSync(process.env.FAKE_GH_CALLS, JSON.stringify(args) + '\\n');
+const pages = JSON.parse(readFileSync(process.env.FAKE_GH_PAGES, 'utf8'));
+const all = pages.flat();
+const page = /[?&]page=(\\d+)/u.exec(args[1] ?? '');
+if (args[0] === 'api' && page) process.stdout.write(JSON.stringify(pages[Number(page[1]) - 1] ?? []));
+else if (args[0] === 'release' && args[1] === 'list')
+  process.stdout.write(JSON.stringify(all.map((r) => ({ tagName: r.tag_name, createdAt: r.created_at }))));
+else if (args[0] === 'release' && args[1] === 'view')
+  process.stdout.write(JSON.stringify({ body: all.find((r) => r.tag_name === args[2]).body }));
+else process.exit(3);
+`,
+    );
+    chmodSync(join(dir, 'gh'), 0o755);
+    Object.assign(process.env, {
+      PATH: `${dir}:${saved.PATH}`,
+      GITHUB_REPOSITORY: 'example/repository',
+      FAKE_GH_CALLS: join(dir, 'calls.log'),
+      FAKE_GH_PAGES: join(dir, 'pages.json'),
+    });
+    const releases = readReleases({ stage: 'api' });
+    const calls = () => readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n');
+    assert.equal(calls().length, 2, `gh calls: ${calls().length}`);
+    assert.equal(releases.length, STAGE_WINDOW);
+    assert.deepEqual(
+      releases.slice(0, 3).map(({ tagName, body }) => [tagName, body]),
+      [
+        ['deploy-api-20261203-b120', 'body 120'],
+        ['deploy-api-20261203-b119', 'body 119'],
+        ['deploy-api-20261203-b118', 'body 118'],
+      ],
+    );
+    assert.equal(releases.at(-1).tagName, 'deploy-api-20261203-b21');
+    // 쪽이 LIST_PAGES보다 많아도 그만큼만 읽는다(호출 상한).
+    const many = Array.from({ length: (LIST_PAGES + 2) * 100 }, (_, index) => ({
+      id: 9000 + index,
+      tag_name: `deploy-web-20261203-b${index + 1}`,
+      created_at: '2026-12-03T00:00:00Z',
+      body: '',
+    }));
+    writeFileSync(
+      join(dir, 'pages.json'),
+      JSON.stringify(
+        Array.from({ length: LIST_PAGES + 2 }, (_, n) => many.slice(n * 100, n * 100 + 100)),
+      ),
+    );
+    writeFileSync(join(dir, 'calls.log'), '');
+    readReleases({ stage: 'web' });
+    assert.equal(calls().length, LIST_PAGES);
+  } finally {
+    for (const [name, value] of Object.entries(saved))
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('each stage parses and plans only its own Releases', () => {
   const apiFirst = apiRelease({ previousSafe: null });
   const webFirst = release({ previousSafe: null });
@@ -440,6 +615,8 @@ test('each stage parses and plans only its own Releases', () => {
     sourceCommit: commit('c'),
     pair: apiPair('a', 'b'),
     previousSafe: null,
+    executionPath: 'build',
+    runtimeManifest: {},
   });
   assert.equal(parseStageRecord(apiBody, 'web'), null);
   assert.equal(parseStageRecord(apiBody), null, 'the default stage is web');
@@ -481,13 +658,25 @@ test('each stage parses and plans only its own Releases', () => {
   assert.throws(() => gitDeployTag(new Date('2026-11-11T15:30:00Z'), 7, 'admin'));
 });
 
-// 백오피스 단계(backoffice-foundation D-BF16). 묶음은 backoffice-api·backoffice-web·backoffice-ingress이고, 공개 주소가 없어
-// smoke 칸은 host 안 smoke를 담은 SSM command 결과 한 줄이다. migration은 api-cd가 먼저 적용하므로 DB migration은 해당 없음이다.
-const boPair = (api, web, ingress) => ({
+// 백오피스 단계(backoffice-foundation D-BF16). 묶음은 backoffice-api·backoffice-web·backoffice-ingress와 관측 설정
+// image(관측 설정 image 칸이 생긴 기록부터)이고, 공개 주소가 없어 smoke 칸은 host 안 smoke를 담은 SSM command 결과 한 줄이다. migration은
+// api-cd가 먼저 적용하므로 DB migration은 해당 없음이다.
+const boPair = (api, web, ingress, obs = '9') => ({
   'backoffice-api': digest(api),
   'backoffice-web': digest(web),
   'backoffice-ingress': digest(ingress),
+  'backoffice-observability-config': digest(obs),
 });
+// 옛 기록: 관측 설정 줄(images·attestation·previous_safe)이 없는 본문.
+const legacyBody = (body) =>
+  body
+    .split('\n')
+    .filter((line) => !line.includes('backoffice-observability-config'))
+    .join('\n');
+const legacyPair = (api, web, ingress) => {
+  const { 'backoffice-observability-config': _obs, ...rest } = boPair(api, web, ingress);
+  return rest;
+};
 const boInput = (overrides = {}) =>
   input({
     stage: 'backoffice',
@@ -497,6 +686,7 @@ const boInput = (overrides = {}) =>
       'backoffice-api': digest('5'),
       'backoffice-web': digest('6'),
       'backoffice-ingress': digest('7'),
+      'backoffice-observability-config': digest('8'),
     },
     smoke: BACKOFFICE_SMOKE,
     previousSafe: boPair('d', 'e', 'f'),
@@ -520,6 +710,7 @@ test('the backoffice stage record keeps the template fields, names its bundle an
       `  - dormduri/backoffice-api@${digest('a')}`,
       `  - dormduri/backoffice-web@${digest('b')}`,
       `  - dormduri/backoffice-ingress@${digest('c')}`,
+      `  - dormduri/backoffice-observability-config@${digest('9')}`,
       '  - DB migration·role grant: 해당 없음(백오피스 묶음은 migration을 실행하지 않음, api-cd가 먼저 적용)',
     ]) {
       assert.ok(yaml.split('\n').includes(line), `${action}: ${line}`);
@@ -554,9 +745,14 @@ test('the backoffice stage refuses an external smoke summary and the other stage
     [{ releaseId: 'deploy-api-20261122-3' }, /release ID is not a deploy-backoffice tag/u],
     [
       { pair: apiPair('a', 'b') },
-      /image pair is not backoffice-api and backoffice-web and backoffice-ingress/u,
+      /image pair is not backoffice-api and backoffice-web and backoffice-ingress and backoffice-observability-config/u,
     ],
     [{ previousSafe: pair('d', 'e') }, /previous safe pair is malformed/u],
+    // 새 기록의 묶음은 관측 설정까지 넷이다(옛 기록 칸 없음은 previous_safe만 받는다).
+    [
+      { pair: legacyPair('a', 'b', 'c') },
+      /image pair is not backoffice-api and backoffice-web and backoffice-ingress and backoffice-observability-config/u,
+    ],
   ]) {
     assert.throws(() => renderStageRecord(boInput(overrides)), reason, JSON.stringify(overrides));
   }
@@ -611,5 +807,108 @@ test('the backoffice stage plans from its own Releases with the host deploy and 
   assert.equal(
     gitDeployTag(new Date('2026-11-22T15:30:00Z'), 3, 'backoffice'),
     'deploy-backoffice-20261122-3',
+  );
+});
+
+// 관측 설정 image 경계(저장소 구조 계획 Owner S5-Q8): 관측 설정 줄 없는 옛 기록(앱 image 셋)도 묶음으로 읽어 지금 쌍·직전 안전 쌍·되돌릴
+// 쌍을 낸다. 그 묶음으로 되돌리거나 다시 배포할 때 관측 설정은 지금 serving 묶음의 것이라 입력 관측 설정이 그것과 같아야 한다.
+test('the backoffice stage reads records written before the observability config image and keeps the serving config', () => {
+  let n = 0;
+  const boRelease = (overrides, legacy = false) => {
+    n += 1;
+    const body = renderStageRecord(boInput(overrides));
+    return {
+      tagName: `deploy-backoffice-20261201-${n}`,
+      createdAt: `2026-12-01T0${n}:00:00Z`,
+      tagCommit: commit(String(n)),
+      body: legacy ? legacyBody(body) : body,
+    };
+  };
+  const old = boRelease(
+    { sourceCommit: commit('1'), pair: boPair('a', 'b', 'c'), previousSafe: boPair('d', 'e', 'f') },
+    true,
+  );
+  assert.doesNotMatch(old.body, /observability-config/u);
+  assert.deepEqual(parseStageRecord(old.body, 'backoffice'), {
+    action: 'deploy',
+    sourceCommit: commit('1'),
+    pair: legacyPair('a', 'b', 'c'),
+    previousSafe: legacyPair('d', 'e', 'f'),
+    executionPath: 'build',
+    runtimeManifest: {},
+  });
+  assert.deepEqual(servingState([old], 'backoffice'), {
+    current: legacyPair('a', 'b', 'c'),
+    previousSafe: legacyPair('d', 'e', 'f'),
+  });
+  // 관측 설정 image를 처음 싣는 배포: 옛 지금 묶음이 직전 안전 묶음이 되고 기록에 앱 image 셋으로 남는다.
+  const plan = planRun({ action: 'deploy', pair: boPair('1', '2', '3', '4') }, [old], 'backoffice');
+  assert.deepEqual(plan.previousSafe, legacyPair('a', 'b', 'c'));
+  const firstWithConfig = renderStageRecord(
+    boInput({
+      pair: boPair('1', '2', '3', '4'),
+      previousSafe: plan.previousSafe,
+      sourceCommit: commit('2'),
+    }),
+  );
+  assert.deepEqual(
+    parseStageRecord(firstWithConfig, 'backoffice').previousSafe,
+    legacyPair('a', 'b', 'c'),
+  );
+  const releases = [old, { ...boRelease({}), body: firstWithConfig, tagCommit: commit('2') }];
+  // 옛 묶음으로 되돌리기: 앱 image 셋은 옛 묶음, 관측 설정은 지금 serving 것(4)이어야 한다.
+  assert.deepEqual(
+    planRun({ action: 'rollback', pair: boPair('a', 'b', 'c', '4') }, releases, 'backoffice'),
+    { previousSafe: null, rollbackTarget: null },
+  );
+  for (const obs of ['9', 'f']) {
+    assert.throws(
+      () =>
+        planRun({ action: 'rollback', pair: boPair('a', 'b', 'c', obs) }, releases, 'backoffice'),
+      /previous_safe pair of the latest deploy record/u,
+      obs,
+    );
+  }
+  // 두 기록이 모두 옛 형식이면(관측 설정을 모름) 되돌리기를 받지 않는다(host document도 거부).
+  assert.throws(() =>
+    planRun({ action: 'rollback', pair: boPair('d', 'e', 'f', '4') }, [old], 'backoffice'),
+  );
+  // dispatch 대조: 옛 기록의 묶음은 관측 설정이 지금 serving 것일 때만 같다.
+  assert.equal(
+    matchesRecord(
+      releases,
+      { sourceCommit: commit('1'), pair: boPair('a', 'b', 'c', '4') },
+      'backoffice',
+    ),
+    true,
+  );
+  assert.equal(
+    matchesRecord(
+      releases,
+      { sourceCommit: commit('1'), pair: boPair('a', 'b', 'c', '9') },
+      'backoffice',
+    ),
+    false,
+  );
+  // web·api 단계에는 옛 기록 칸이 없다: image 하나가 빠진 기록은 읽지 않는다.
+  const apiBody = renderStageRecord(
+    input({
+      stage: 'api',
+      releaseId: 'deploy-api-20261201-1',
+      pair: { api: digest('a'), 'api-migrate': digest('b'), 'observability-config': digest('c') },
+      sbom: { api: digest('5'), 'api-migrate': digest('6'), 'observability-config': digest('7') },
+      previousSafe: null,
+    }),
+  );
+  assert.ok(parseStageRecord(apiBody, 'api'));
+  assert.equal(
+    parseStageRecord(
+      apiBody
+        .split('\n')
+        .filter((line) => !line.includes('observability-config'))
+        .join('\n'),
+      'api',
+    ),
+    null,
   );
 });

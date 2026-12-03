@@ -1,100 +1,81 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { API_CD_DEPLOY_JOB, judgeSchemaGate, readApiCdRuns } from './schema-gate.mjs';
+import { renderStageRecord, lastBuildDeployRecord } from '../user-host/release-record.mjs';
+import { judgeSchemaGate } from './schema-gate.mjs';
 
 const sha = 'a'.repeat(40);
-const older = 'b'.repeat(40);
-const run = (id, headSha, status, deployConclusion) => ({ id, headSha, status, deployConclusion });
-const judge = (runs, same = () => false) => judgeSchemaGate({ sha, runs, sameSchema: same });
+const commit = (character) => character.repeat(40);
+const digest = (character) => `sha256:${character.repeat(64)}`;
+let created = 0;
+// API 단계 기록 Release(실행 경로·동작만 바꾼다).
+const apiRelease = (sourceCommit, { action = 'deploy', executionPath = 'build' } = {}) => {
+  created += 1;
+  const tag = `deploy-api-20261202-${executionPath === 'build' ? 'b' : ''}${created}`;
+  return {
+    tagName: tag,
+    createdAt: `2026-12-02T${String(created).padStart(2, '0')}:00:00Z`,
+    body: renderStageRecord({
+      stage: 'api',
+      action,
+      releaseId: tag,
+      sourceCommit,
+      pair: { api: digest('1'), 'api-migrate': digest('2'), 'observability-config': digest('3') },
+      sbom: { api: digest('4'), 'api-migrate': digest('5'), 'observability-config': digest('6') },
+      executionPath,
+      runUrl: 'https://github.com/woohyun365/dormduri/actions/runs/1',
+      smoke: 'external smoke (serving): 21/21 passed',
+      previousSafe: null,
+      operator: 'woohyun365',
+      collectedAt: '2026-12-02T00:00:00Z',
+    }),
+  };
+};
+// releases는 최신순(gh release list 순서)이다.
+const judge = (releases, same) =>
+  judgeSchemaGate({ sha, record: lastBuildDeployRecord(releases, 'api'), sameSchema: same });
 
-test('the gate names the deploy job that api-cd.yml defines', () => {
-  const source = readFileSync('.github/workflows/api-cd.yml', 'utf8');
-  assert.match(source, new RegExp(`^  deploy:\\n    name: ${API_CD_DEPLOY_JOB}$`, 'mu'));
+test('a schema the last build path API deploy applied passes, a different one fails', () => {
+  const releases = [apiRelease(commit('b'))];
+  assert.equal(judge(releases, (other) => other === commit('b')).decision, 'pass');
+  assert.equal(judge(releases, () => false).decision, 'fail');
 });
 
-test('a schema the API stage already deployed passes without waiting', () => {
-  const result = judge([run(2, older, 'completed', 'success')], (other) => other === older);
-  assert.equal(result.decision, 'pass');
+// 같은 run의 api가 실패·거절·건너뜀이면 이 commit의 build 경로 기록이 없다. 앞선 기록의 schema가 다르면 멈춘다.
+test('without a build path API deploy record of the schema the gate stops instead of waiting', () => {
+  assert.equal(judge([], () => true).decision, 'fail', 'first deploy without an API record');
+  const result = judge([apiRelease(commit('b'))], (other) => other === sha);
+  assert.equal(result.decision, 'fail');
+  assert.match(result.reason, /deploy the API stage of this commit first/u);
 });
 
-test('a changed schema waits for the same-commit api-cd deploy and passes once it succeeds', () => {
-  const deployed = run(1, older, 'completed', 'success');
-  assert.equal(judge([run(2, sha, 'in_progress', null), deployed]).decision, 'wait');
-  assert.equal(judge([run(2, sha, 'waiting', null), deployed]).decision, 'wait');
-  assert.equal(judge([run(2, sha, 'completed', 'success'), deployed]).decision, 'pass');
-});
-
-test('a changed schema stops when the same-commit api-cd deploy failed, was skipped or never ran', () => {
-  const deployed = run(1, older, 'completed', 'success');
-  for (const own of [
-    run(2, sha, 'completed', 'failure'),
-    run(2, sha, 'completed', 'cancelled'),
-    run(2, sha, 'completed', 'skipped'),
-    run(2, sha, 'completed', null),
-    run(2, sha, 'in_progress', 'failure'),
-  ]) {
-    assert.equal(judge([own, deployed]).decision, 'fail', JSON.stringify(own));
-  }
-  assert.equal(judge([deployed]).decision, 'fail');
-  // 첫 배포: api-cd가 배포에 성공한 적이 없으면 같은 commit 실행을 기다리거나 멈춘다.
-  assert.equal(judge([]).decision, 'fail');
-  assert.equal(judge([run(3, sha, 'queued', null)]).decision, 'wait');
-});
-
-test('the newest successful api-cd deploy decides, not an older one with the same schema', () => {
-  // 더 오래된 배포가 이 schema였어도 그 뒤 배포가 다른 schema를 적용했으면 지나가지 않는다.
-  const newer = 'c'.repeat(40);
-  const runs = [run(3, newer, 'completed', 'success'), run(1, older, 'completed', 'success')];
-  assert.equal(judge(runs, (other) => other === older).decision, 'fail');
-  assert.equal(judge(runs, (other) => other === newer).decision, 'pass');
+// rollback·dispatch 기록은 schema를 바꾸지 않아 세지 않는다(지금 규칙과 같음).
+test('the newest build path deploy decides and rollback or dispatch records do not count', () => {
+  const build = apiRelease(commit('b'));
+  const rollback = apiRelease(commit('c'), { action: 'rollback', executionPath: 'dispatch' });
+  const redeploy = apiRelease(commit('d'), { executionPath: 'dispatch' });
+  const releases = [redeploy, rollback, build].sort((left, right) =>
+    right.createdAt.localeCompare(left.createdAt),
+  );
+  assert.equal(judge(releases, (other) => other === commit('b')).decision, 'pass');
+  assert.equal(judge(releases, (other) => other !== commit('b')).decision, 'fail');
+  const newer = apiRelease(commit('e'));
+  const withNewer = [newer, ...releases];
+  assert.equal(
+    judge(withNewer, (other) => other === commit('b')).decision,
+    'fail',
+    'an older build deploy with this schema does not pass after a newer one applied another',
+  );
+  assert.equal(judge(withNewer, (other) => other === commit('e')).decision, 'pass');
 });
 
 test('a run commit that is not a full SHA is refused', () => {
-  // 같은 schema가 배포돼 full SHA면 지나가는 조건에서, branch 이름·짧은·긴·대문자 SHA는 api-cd 실행의 head SHA(소문자 40자)와
-  // 대조할 수 없어 멈춘다.
-  const runs = [run(1, older, 'completed', 'success')];
-  assert.equal(judgeSchemaGate({ sha, runs, sameSchema: () => true }).decision, 'pass');
-  for (const value of ['main', 'a'.repeat(7), 'a'.repeat(39), 'a'.repeat(41), 'A'.repeat(40)]) {
+  const record = lastBuildDeployRecord([apiRelease(commit('b'))], 'api');
+  assert.equal(judgeSchemaGate({ sha, record, sameSchema: () => true }).decision, 'pass');
+  for (const value of ['main', 'a'.repeat(7), 'a'.repeat(39), 'a'.repeat(41), 'A'.repeat(40)])
     assert.equal(
-      judgeSchemaGate({ sha: value, runs, sameSchema: () => true }).decision,
+      judgeSchemaGate({ sha: value, record, sameSchema: () => true }).decision,
       'fail',
       value,
     );
-  }
-});
-
-// 기다리는 동안 GITHUB_TOKEN REST 한도를 쓰지 않도록, 끝난 실행의 job 결과는 다음 회에 다시 묻지 않는다.
-test('reading the api-cd runs asks for the jobs of a finished run only once', () => {
-  const calls = [];
-  const listed = [
-    { id: 3, head_sha: sha, status: 'in_progress' },
-    { id: 2, head_sha: older, status: 'completed' },
-    { id: 1, head_sha: 'c'.repeat(40), status: 'completed' },
-  ];
-  const jobs = {
-    3: [{ name: API_CD_DEPLOY_JOB, status: 'in_progress', conclusion: null }],
-    2: [{ name: API_CD_DEPLOY_JOB, status: 'completed', conclusion: 'success' }],
-    1: [{ name: 'Build images', status: 'completed', conclusion: 'success' }],
-  };
-  const request = (args) => {
-    calls.push(args[1]);
-    const id = /\/runs\/(\d+)\/jobs/u.exec(args[1])?.[1];
-    return id ? { jobs: jobs[id] } : { workflow_runs: listed };
-  };
-  const completed = new Map();
-  const first = readApiCdRuns('owner/repo', { request, completed });
-  assert.deepEqual(first, [
-    run(3, sha, 'in_progress', null),
-    run(2, older, 'completed', 'success'),
-    run(1, 'c'.repeat(40), 'completed', null),
-  ]);
-  assert.equal(calls.length, 4);
-  calls.length = 0;
-  assert.deepEqual(readApiCdRuns('owner/repo', { request, completed }), first);
-  assert.deepEqual(calls, [
-    'repos/owner/repo/actions/workflows/api-cd.yml/runs?branch=main&event=push&per_page=30',
-    'repos/owner/repo/actions/runs/3/jobs?per_page=50',
-  ]);
 });

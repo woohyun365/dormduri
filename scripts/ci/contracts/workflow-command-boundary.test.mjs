@@ -1053,18 +1053,34 @@ test('orchestration jobs use the one-core runner and every other job shares one 
 // Only the CD workflows assume AWS roles through OIDC (production-web-baseline D-WB4·D-WB5, production-api-baseline
 // D-AB12, backoffice-foundation D-BF16); every validation workflow stays without deployment authority.
 // web-cd-contract.test.mjs, api-cd-contract.test.mjs and scripts/infra/backoffice-host/backoffice-cd-contract.test.mjs own
-// which jobs of each CD workflow hold it.
+// which jobs of each CD workflow hold it. The deploy workflow only calls them: its calling jobs grant `id-token: write` to
+// the called CD and it assumes no role itself (scripts/infra/deploy/deploy-workflow-contract.test.mjs).
 const DEPLOYMENT_WORKFLOWS = ['web-cd.yml', 'api-cd.yml', 'backoffice-cd.yml'];
+const CALLING_WORKFLOWS = ['deploy.yml'];
 
 test('current workflows validate changes without claiming production deployment authority', () => {
   const workflowDirectory = resolve(repoRoot, '.github/workflows');
   const workflowSource = readdirSync(workflowDirectory)
     .filter((fileName) => fileName.endsWith('.yml') || fileName.endsWith('.yaml'))
-    .filter((fileName) => !DEPLOYMENT_WORKFLOWS.includes(fileName))
+    .filter((fileName) => ![...DEPLOYMENT_WORKFLOWS, ...CALLING_WORKFLOWS].includes(fileName))
     .map((fileName) => read(`.github/workflows/${fileName}`))
     .join('\n');
-  for (const fileName of DEPLOYMENT_WORKFLOWS) {
+  for (const fileName of [...DEPLOYMENT_WORKFLOWS, ...CALLING_WORKFLOWS]) {
     assert.ok(readdirSync(workflowDirectory).includes(fileName), `${fileName} is missing`);
+  }
+  for (const fileName of CALLING_WORKFLOWS) {
+    const source = read(`.github/workflows/${fileName}`);
+    assert.ok(!source.includes('aws-actions/configure-aws-credentials'), fileName);
+    const callers = source
+      .split(/^ {2}(?=[a-z][a-z0-9_-]*:$)/mu)
+      .filter((job) => job.includes('id-token: write'));
+    assert.ok(callers.length > 0, fileName);
+    for (const job of callers)
+      assert.match(
+        job,
+        /^ {4}uses: \.\/\.github\/workflows\/[a-z-]+-cd\.yml$/mu,
+        `${fileName}: ${job.slice(0, job.indexOf(':'))}`,
+      );
   }
 
   for (const unsupportedCapability of [

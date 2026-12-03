@@ -10,7 +10,8 @@ rehearsal(stress, full-stack)이 쓰는 API·nginx **production-neutral runtime 
 
 Web 단계의 hosting target·registry·전달 경로는 [Production environment](../../docs/deploy/production-environment.md)가
 적는다. Web·ingress image를 build·publish하고 배포 명령을 부르는 것은 CD workflow
-[`web-cd.yml`](../../.github/workflows/web-cd.yml)이고, 그 실행 절차는
+[`web-cd.yml`](../../.github/workflows/web-cd.yml)이고(`main` push에서는 상위 배포 workflow
+[`deploy.yml`](../../.github/workflows/deploy.yml)이 배포 계획 뒤 api → backoffice → web 순서로 CD를 부른다), 그 실행 절차는
 [Web 단계 배포](../runbooks/release/web-stage-deploy.md)가 소유한다. API·migrate image와 API 배포 명령은
 [`api-cd.yml`](../../.github/workflows/api-cd.yml)과 [API 단계 배포](../runbooks/release/api-stage-deploy.md)가 같은 방식으로
 맡는다. Host에서 할 일은 아래 [User host 묶음](#user-host-묶음)의
@@ -26,14 +27,14 @@ infra/deploy/
 │   ├── ingress/                     # ingress image: nginx.conf, conf.d/, snippets/, html/(정적 안내 화면 넷)
 │   ├── ssm/                         # lib.sh(두 document 공통), deploy.sh(원본)와 dormduri-web-deploy.json(생성본)
 │   └── api/
-│       ├── compose.yml              # API 묶음 조각: api service, migrate one-off(profile migrate), 관측 service 다섯, 수신 gateway
+│       ├── compose.yml              # API 묶음 조각: api service, migrate one-off(profile migrate), 관측 service 다섯·수신 gateway(profile observability)
 │       └── ssm/                     # deploy-api.sh·secret_bundle.py(원본)와 dormduri-api-deploy.json(생성본)
 ├── backoffice-api/                  # 백오피스 API image: Dockerfile, entrypoint.sh, secret-mount.contract.json
 ├── backoffice-web/Dockerfile        # 백오피스 Web standalone image
 ├── backoffice/                      # 백오피스 host 묶음
 │   ├── compose.yml                  # admin ingress·backoffice-web·backoffice-api·bootstrap-owner one-off·Alloy
 │   ├── ingress/                     # admin ingress image: Dockerfile, nginx.conf
-│   ├── alloy/config.alloy           # 백오피스 host 관측 수집(user host 수신 gateway로 보냄)
+│   ├── alloy/                       # 백오피스 관측 설정 image: Dockerfile, config.alloy(user host 수신 gateway로 보냄), compose.images.yml(Alloy 판)
 │   └── ssm/                         # lib.sh·deploy.sh·bootstrap-owner.sh(원본)와 document 생성본 둘
 ├── .env.api.example                 # API runtime env projection
 ├── .env.api.lightsail.example       # Lightsail non-secret runtime projection
@@ -111,8 +112,13 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
 
 - Compose project는 `dormduri-web` 하나다. 두 document는 지금 기록된 두 조각을 함께 넘겨 compose를 부르되 자기 묶음의
   service만 `up`·`stop`·`rm`하고 project 전체 `down`은 쓰지 않는다. `--remove-orphans`는 두 조각을 다 넘긴 `up`에서만 쓴다.
-  관측 service 다섯(Prometheus·Loki·Alloy·Alertmanager·Grafana)과 수신 gateway(`obs-gateway`)는 API 조각에 있어 API 묶음 service다. Web document의 `up`에서도
-  orphan이 아니고, API document가 API rollout 뒤 따로 다시 띄운다(실패해도 API 결과는 그대로, fail-open).
+  관측 service 다섯(Prometheus·Loki·Alloy·Alertmanager·Grafana)과 수신 gateway(`obs-gateway`)는 API 조각에 있어 API 묶음 service다.
+  API 조각에서는 image 줄 없이 `observability` profile에만 있고, image 판은 관측 설정 image가 싣는 판 조각
+  (`infra/observability/compose.images.yml`)이 준다. 관측 단계 밖 compose 호출(API migrate·rollout, Web document의 두 조각
+  `up --remove-orphans`)은 판 조각 없이 관측 service를 profile 밖에 두고, compose는 profile 밖 service의 container를 orphan으로
+  지우지 않는다. 그래서 배포 document에는 외부 image 판이 없고 Renovate 관측 image PR이 생성본을 바꾸지 않는다. API document가 API
+  rollout 뒤 펼친 판 조각을 API 조각 뒤에 넘기고 profile을 켜 관측 container를 따로 다시 띄운다(실패해도 API 결과는 그대로,
+  fail-open).
 - Web transit(`web-transit`, Web과 ingress에 고정 주소)은 Web 조각이 만들고, API transit(`dormduri-api-transit`, external)은
   두 document가 compose 전에 없을 때만 고정 subnet으로 만든다. 값은 `user/compose.yml`(Web)·`user/ssm/lib.sh`(API)에 있고
   `scripts/infra/user-host/compose-contract.mjs`가 render 결과와 lib.sh 값을 계약과 대조하며, 두 대역이 서로·Docker 기본 주소
@@ -155,13 +161,17 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   셋 중 하나라도 없거나 형식이 틀리면 `RESULT=rejected reason=digest`(exit 2)다. Web document와 같은 host lock을 쓴다.
 - `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → secret 꺼내기·설치 → migrate image one-off
   `migrate`·`grant`·`smoke`·`outbox` → 옛 API 정지 → 새 API 시작 → readiness → host 안 smoke(private listener를 거친 공개 열람
-  응답, `/internal/metrics`가 닫혔는지) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 셋, upstream
-  관측 image 받기, 관측 다섯 다시 만들기). 세 digest 가운데 하나라도 다르면 지금 묶음을 `previous`로 남긴다(관측 설정만 바뀐
+  응답, `/internal/metrics`가 닫혔는지) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 셋, 펼친
+  판 조각으로 upstream 관측 image 받기, 관측 다섯 다시 만들기). 판 조각이 없는 설정 image(판을 document가 담던 때의 묶음)로
+  배포하거나 되돌리면 관측 container는 지금 것 그대로 두고 관측 secret만 다시 쓴다(`observability=kept`). 세 digest 가운데
+  하나라도 다르면 지금 묶음을 `previous`로 남긴다(관측 설정만 바뀐
   배포 포함). 관측 단계는 fail-open이라 실패가 exit code와 API 기록을 바꾸지 않고 `RESULT` 줄의 `observability=failed`로만
   남는다. 관측 단계의 network 호출은 SSM step 상한(900초)보다 60초 이른 상한 안에서 끝나고 남은 시간이 없으면 건너뛴다.
   실패 처리와 DB 경계는 `infra/db/README.md` Release order와 `infra/runbooks/incidents/release-rollback.md`가 소유한다.
 - `rollback`은 host의 `previous`와 세 digest가 모두 같을 때만, migrate 단계 없이 되돌리고 관측도 그 묶음의 설정으로 다시
-  만든다(수신 gateway를 처음 들인 묶음의 앞 묶음으로 되돌릴 때는 관측이 그대로 남고 `observability=failed`다, 운영 관측 runbook). `maintenance`는 API를 내리고 관측 stack은 건드리지 않는다. 관측 배치·접근·대응은
+  만든다(수신 gateway를 처음 들인 묶음의 앞 묶음으로 되돌릴 때는 관측이 그대로 남고 `observability=failed`다, 운영 관측 runbook.
+  판 조각이 없는 옛 설정 image의 묶음으로 되돌리면 앱 image만 바뀌고 관측은 지금 것 그대로다, `observability=kept`).
+  `maintenance`는 API를 내리고 관측 stack은 건드리지 않는다. 관측 배치·접근·대응은
   [운영 관측 runbook](../runbooks/operations/observability/production-stack.md)이 소유한다.
 
 ### Local rehearsal과 검사
@@ -191,7 +201,10 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
 
 - Compose project `dormduri-backoffice`(`backoffice/compose.yml`): admin ingress(`backoffice/ingress`, nginx), `backoffice-web`
   (Next.js standalone, `backoffice-web/Dockerfile`), `backoffice-api`(`backoffice-api/Dockerfile`, migration 없음), one-off
-  `bootstrap-owner`(profile `bootstrap`, 같은 API image, log driver none), Alloy(upstream pin, Docker socket·host 경로 읽기 전용).
+  `bootstrap-owner`(profile `bootstrap`, 같은 API image, log driver none), Alloy(profile `observability`, Docker socket·host 경로
+  읽기 전용). Alloy 설정과 Alloy image 판은 백오피스 관측 설정 image(`backoffice/alloy/Dockerfile`, FROM scratch, build context
+  `backoffice/alloy/`: `config.alloy`와 판 조각 `compose.images.yml`)가 싣고, 배포 document의 관측 단계만 펼친 판 조각을 compose 뒤에
+  넘기고 profile을 켠다(앱 rollout·bootstrap-owner는 판 조각 없이 Alloy를 profile 밖에 둔다).
 - Host publish는 admin ingress의 `127.0.0.1:4300 → 8080` 한 줄뿐이다. 운영자는 SSM 포트 포워딩으로 `http://localhost:4300`에
   닿는다. Admin ingress는 Host가 정확히 `localhost:4300`일 때만 Web에 넘기고(다른 Host 421), Host를 port까지 그대로, Origin·
   Sec-Fetch-*·Cookie를 받은 그대로 넘기며 forwarding header를 비운다. 접속 log에는 주소·query string을 쓰지 않는다.
@@ -201,10 +214,13 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
 - Secret은 Secrets Manager `/dormduri/production/backoffice` 하나를 host role이 꺼내 release마다 파일로 둔다: key 여섯
   (`/opt/dormduri/secrets/backoffice/releases/<release>`, UID 10001 소유 0400, 디렉터리 0500, API container는 그 가운데 넷만 파일 단위로
   mount)과 Alloy가 읽는 셋의 사본(metrics token, 수신 주소·token, `.../observability/<release>`, root 소유 0400). contract는 `backoffice-api/secret-mount.contract.json`이다.
-- Host 경로: `/opt/dormduri/state`(root 0700, 기록 `current`·`previous`·lock·host log), `/opt/dormduri/releases/backoffice/<release>`
-  (compose·Alloy 설정·기록 사본).
+- Host 경로: `/opt/dormduri/state`(root 0700, 기록 `current`·`previous`·lock·host log, Alloy가 mount하는 설정 디렉터리 목록
+  `observability`), `/opt/dormduri/releases/backoffice/<release>`(compose·기록 사본. `recordFormat=2` 전 release는 옆 `alloy/`에 Alloy 설정),
+  `/opt/dormduri/observability/config/<digest>/`(관측 설정 image를 펼친 Alloy 설정과 판 조각). 기록은 `recordFormat=2`부터 관측
+  설정 digest 줄을 갖고, 그 줄이 없는 옛 기록도 읽는다(앱 image만 되돌리고 관측 설정은 지금 것).
 - Document 둘(`backoffice/ssm/`, 생성기 `scripts/infra/backoffice-host/ssm-document.mjs`, `--check`로 생성본 대조):
-  `dormduri-backoffice-deploy`(입력 `action`과 digest 셋 `backofficeApiDigest`·`backofficeWebDigest`·`backofficeIngressDigest`)와
+  `dormduri-backoffice-deploy`(입력 `action`과 digest 넷 `backofficeApiDigest`·`backofficeWebDigest`·`backofficeIngressDigest`·
+  `backofficeObservabilityConfigDigest`)와
   `dormduri-backoffice-bootstrap-owner`(입력 email·표시 이름, Owner만 보낸다). 두 document는 같은 host lock을 쓴다. Deploy document는
   Docker Engine 하한(28, iptables backend, loopback 보호를 끄는 설정 없음)을 먼저 보고, rollout 뒤 host 안 smoke가 실패하면 직전 묶음으로
   되돌린다.
@@ -302,8 +318,9 @@ COPY, build stage의 source COPY와 library tsc build)은 `# BEGIN workspace …
 graph에서 image마다 고른 project로 `node scripts/infra/check/docker-workspace-packages.mjs --write`가 만든다. 손으로 고치지 않는다.
 `--check`는 Infrastructure static gate(`pnpm infra:check:static`)와 Cross-app e2e job이 돌리고, block 밖의 `COPY`·`ADD`가 build
 context에서 workspace project(그 root·`package.json`, 그 위 디렉터리, 그것에 맞는 pattern)를 가져와도 실패한다(원본 여럿·JSON 배열
-형식·이어진 줄 포함. `--from` stage 복사와 build 변수 원본은 판정하지 않는다). 새 library가 image에 들면 그 경로를 그 image를 배포하는 CD workflow의 `on.push.paths`와
-`scripts/infra/user-host/deploy-inputs-current.sh` 목록에도 더한다(CD 계약 test가 COPY 원본과 trigger를 대조한다).
+형식·이어진 줄 포함. `--from` stage 복사와 build 변수 원본은 판정하지 않는다). 새 library가 image에 들면 그 경로를 그 image를 배포하는 서비스의 배포 입력 경로 목록(`scripts/infra/deploy/deploy-plan.mjs`
+`SERVICES`, 승인 대기 중 더 새 변경 확인 `scripts/infra/user-host/deploy-inputs-current.sh`도 읽음)과 상위 배포 workflow의
+`on.push.paths`(그 합집합)에 더한다(CD 계약 test가 COPY 원본과 목록을, `deploy-plan.test.mjs`가 합집합을 대조한다).
 
 API Dockerfile의 `pnpm deploy --legacy --filter api --prod /workspace/runtime`은 dependency를 production runtime tree로
 materialize하는 **격리된 image build stage** 전용 명령이다. 같은 검증을 active developer checkout에서 직접 실행하면

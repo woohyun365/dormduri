@@ -37,7 +37,8 @@
       "Resource": [
         "arn:aws:ecr:ap-northeast-2:<ACCOUNT_ID>:repository/dormduri/backoffice-api",
         "arn:aws:ecr:ap-northeast-2:<ACCOUNT_ID>:repository/dormduri/backoffice-web",
-        "arn:aws:ecr:ap-northeast-2:<ACCOUNT_ID>:repository/dormduri/backoffice-ingress"
+        "arn:aws:ecr:ap-northeast-2:<ACCOUNT_ID>:repository/dormduri/backoffice-ingress",
+        "arn:aws:ecr:ap-northeast-2:<ACCOUNT_ID>:repository/dormduri/backoffice-observability-config"
       ]
     },
     {
@@ -53,7 +54,8 @@
       "Resource": [
         "arn:aws:ecr:ap-northeast-2:<ACCOUNT_ID>:repository/dormduri/backoffice-api",
         "arn:aws:ecr:ap-northeast-2:<ACCOUNT_ID>:repository/dormduri/backoffice-web",
-        "arn:aws:ecr:ap-northeast-2:<ACCOUNT_ID>:repository/dormduri/backoffice-ingress"
+        "arn:aws:ecr:ap-northeast-2:<ACCOUNT_ID>:repository/dormduri/backoffice-ingress",
+        "arn:aws:ecr:ap-northeast-2:<ACCOUNT_ID>:repository/dormduri/backoffice-observability-config"
       ]
     }
   ]

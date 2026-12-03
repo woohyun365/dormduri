@@ -100,7 +100,9 @@ redaction_confirmed: false
 [단계 배포](./production-release-readiness.md#단계-배포)는 배포마다 아래 형식으로 그 단계의 결과를 남긴다. 단계 기록은
 최종 판정을 선언하지 않는다.
 
-- 위치: 그 배포의 배포 tag에 붙은 GitHub Release 본문과 그 배포 workflow run의 요약에 같은 내용을 남긴다. 배포 tag와
+- 위치: 그 배포의 배포 tag에 붙은 GitHub Release 본문과 그 배포 workflow run의 요약에 같은 내용을 남긴다. 배포 tag는
+  `deploy-<stage>-<UTC YYYYMMDD>-<run>`이고 build 경로는 `<run>`이 `b<상위 배포 workflow run 번호>`, CD dispatch는 `<CD run 번호>`다.
+  다른 실행의 Release가 이미 그 tag를 쓰면 record job이 멈춘다(같은 실행의 재실행은 그 Release를 그대로 둔다). 배포 tag와
   Release는 배포가 성공한 실행에만 만든다. 중단 조건에 걸려 멈추거나 되돌린 실행은 단계 기록으로 세지 않고 멈춘 조건과
   되돌림 결과를 그 run 요약에 남긴다.
 - 식별자: [식별자 규칙](../../../docs/deploy/README.md#식별자-규칙)을 따른다. 그 규칙이 기록하지 않는 값이 필요한
@@ -111,7 +113,9 @@ stage:
 action:
 release_id:
 release_commit_sha:
+execution_path:
 images:
+runtime_manifest:
 attestation:
 components:
 smoke:
@@ -126,24 +130,26 @@ rollback_owner:
 redaction_confirmed: false
 ```
 
-| 필드                           | 적는 값                                                                                                                                                     |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stage`                        | 단계 이름(`web`·`api`·`backoffice`)                                                                                                                         |
-| `action`                       | 그 실행의 동작(`deploy`·`rollback`·`maintenance`). `rollback`의 `images`는 되돌린 쌍이고, `maintenance`는 지금 쌍과 직전 안전 쌍을 바꾸지 않는다            |
-| `release_id`                   | 배포 tag 이름                                                                                                                                               |
-| `release_commit_sha`           | 배포한 source commit SHA                                                                                                                                    |
-| `images`                       | image마다 registry host 없는 `<repository 이름>@sha256:<digest>`                                                                                            |
-| `attestation`                  | image마다 provenance 검증 결과와 그 검증을 한 workflow run URL                                                                                              |
-| `components`                   | 그 단계가 올리거나 바꾼 component마다 결과(`PASS`·`FAIL`·`ACCEPTED_RISK`)와 evidence identifier. 그 단계에 들지 않는 component와 항목은 `해당 없음(<이유>)` |
-| `smoke`                        | target smoke에서 확인한 경로와 결과                                                                                                                         |
-| `rollback_check`               | 그 단계 rollback 확인 결과와 그 실행의 workflow run URL                                                                                                     |
-| `previous_safe`                | 이 실행 뒤 rollback 대상이 되는 직전 안전 image(`images`와 같은 형식). 첫 배포면 `없음(첫 배포)`, rollback 뒤에는 `없음(rollback 뒤 host가 직전 쌍을 비움)` |
-| `aggregate_state`              | `COLLECTING`                                                                                                                                                |
-| `final_decision`               | `PENDING_TARGET`                                                                                                                                            |
-| `operator`                     | 배포를 승인·실행한 사람의 역할 또는 GitHub 계정 이름                                                                                                        |
-| `collected_at`                 | 기록 시각(UTC)                                                                                                                                              |
-| `risk_owner`, `rollback_owner` | 그 단계의 risk owner와 rollback owner                                                                                                                       |
-| `redaction_confirmed`          | 식별자 규칙과 아래 secret-free 규칙을 확인했으면 `true`                                                                                                     |
+| 필드                           | 적는 값                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stage`                        | 단계 이름(`web`·`api`·`backoffice`)                                                                                                                                                                                                                                                                                         |
+| `action`                       | 그 실행의 동작(`deploy`·`rollback`·`maintenance`). `rollback`의 `images`는 되돌린 쌍이고, `maintenance`는 지금 쌍과 직전 안전 쌍을 바꾸지 않는다                                                                                                                                                                            |
+| `release_id`                   | 배포 tag 이름                                                                                                                                                                                                                                                                                                               |
+| `release_commit_sha`           | 배포한 source commit SHA                                                                                                                                                                                                                                                                                                    |
+| `execution_path`               | `build`(상위 배포 workflow가 부른 CD가 build·provenance 생성) 또는 `dispatch`(CD 자체 workflow_dispatch, 기록된 묶음). 이 줄이 없는 옛 기록은 provenance 문장으로 읽는다(`provenance 생성·검증 통과`가 build)                                                                                                               |
+| `images`                       | image마다 registry host 없는 `<repository 이름>@sha256:<digest>`                                                                                                                                                                                                                                                            |
+| `runtime_manifest`             | build 경로가 잰 image runtime manifest(`<repository 이름>: sha256:<digest>`, API·백오피스 API·migrate는 외부 runtime package 목록, Web 둘은 정규화한 standalone 출력, 사용자 Web은 비교용 build). 다음 승격이 lockfile만 바뀌었을 때 이 값과 같으면 그 서비스 배포를 건너뛴다. dispatch는 `없음(dispatch는 build하지 않음)` |
+| `attestation`                  | image마다 provenance 검증 결과와 그 검증을 한 workflow run URL                                                                                                                                                                                                                                                              |
+| `components`                   | 그 단계가 올리거나 바꾼 component마다 결과(`PASS`·`FAIL`·`ACCEPTED_RISK`)와 evidence identifier. 그 단계에 들지 않는 component와 항목은 `해당 없음(<이유>)`                                                                                                                                                                 |
+| `smoke`                        | target smoke에서 확인한 경로와 결과                                                                                                                                                                                                                                                                                         |
+| `rollback_check`               | 그 단계 rollback 확인 결과와 그 실행의 workflow run URL                                                                                                                                                                                                                                                                     |
+| `previous_safe`                | 이 실행 뒤 rollback 대상이 되는 직전 안전 image(`images`와 같은 형식). 첫 배포면 `없음(첫 배포)`, rollback 뒤에는 `없음(rollback 뒤 host가 직전 쌍을 비움)`                                                                                                                                                                 |
+| `aggregate_state`              | `COLLECTING`                                                                                                                                                                                                                                                                                                                |
+| `final_decision`               | `PENDING_TARGET`                                                                                                                                                                                                                                                                                                            |
+| `operator`                     | 배포를 승인·실행한 사람의 역할 또는 GitHub 계정 이름                                                                                                                                                                                                                                                                        |
+| `collected_at`                 | 기록 시각(UTC)                                                                                                                                                                                                                                                                                                              |
+| `risk_owner`, `rollback_owner` | 그 단계의 risk owner와 rollback owner                                                                                                                                                                                                                                                                                       |
+| `redaction_confirmed`          | 식별자 규칙과 아래 secret-free 규칙을 확인했으면 `true`                                                                                                                                                                                                                                                                     |
 
 `해당 없음(<이유>)`은 component result가 아니다. 최종 판정에는 그 component의 실제 결과가 필요하다.
 

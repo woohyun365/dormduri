@@ -10,7 +10,10 @@ import {
   DEPLOY_DOCUMENT_PATH,
   DOCUMENT_SIZE_LIMIT,
   expectedDocuments,
+  OBSERVABILITY_CONFIG_DOCKERFILE_PATH,
+  OBSERVABILITY_IMAGE_PINS_PATH,
 } from './ssm-document.mjs';
+import { externalImageReferences } from '../user-host/ssm-document.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 
@@ -30,4 +33,27 @@ test('the committed backoffice documents are the generator output of their sourc
   }
   assert.equal(DEPLOY_DOCUMENT_NAME, 'dormduri-backoffice-deploy');
   assert.equal(BOOTSTRAP_DOCUMENT_NAME, 'dormduri-backoffice-bootstrap-owner');
+});
+
+// Alloy image 판과 설정은 백오피스 관측 설정 image가 싣는다. 생성본 둘에는 외부 image 판이 없어 Renovate 관측 image PR이 생성본을
+// 바꾸지 않는다(#1048, 저장소 구조 Phase S5b).
+test('the backoffice documents carry no external image pin and the Alloy pin rides in the observability config image', () => {
+  for (const { path } of expectedDocuments(repoRoot)) {
+    const document = JSON.parse(readFileSync(resolve(repoRoot, path), 'utf8'));
+    const body = document.mainSteps[0].inputs.runCommand.join('\n');
+    assert.deepEqual(externalImageReferences(body), [], path);
+    assert.doesNotMatch(body, /^ALLOY$/mu, `${path} embeds no Alloy config`);
+  }
+  const deploy = JSON.parse(readFileSync(resolve(repoRoot, DEPLOY_DOCUMENT_PATH), 'utf8'));
+  assert.ok(deploy.parameters.backofficeObservabilityConfigDigest);
+  assert.deepEqual(
+    externalImageReferences(
+      readFileSync(resolve(repoRoot, OBSERVABILITY_IMAGE_PINS_PATH), 'utf8'),
+    ).map((reference) => reference.split(':')[0]),
+    ['grafana/alloy'],
+  );
+  const dockerfile = readFileSync(resolve(repoRoot, OBSERVABILITY_CONFIG_DOCKERFILE_PATH), 'utf8');
+  assert.match(dockerfile, /^FROM scratch$/mu);
+  assert.match(dockerfile, /^COPY compose\.images\.yml \/dormduri-observability\/$/mu);
+  assert.match(dockerfile, /^COPY config\.alloy \/dormduri-observability\/alloy\/$/mu);
 });
