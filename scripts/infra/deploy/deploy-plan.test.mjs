@@ -161,8 +161,8 @@ test('an image input file other than the lockfile, a missing record or manifest,
 });
 
 // maintenance 기록 뒤에는 서비스가 내려가 있다. 계획은 다른 단계처럼 배포 입력이 바뀐 승격에서만 부르고(무관한 승격은 그 단계
-// 승인 요청을 만들지 않음, 건너뛰는 이유에 강제 배포를 적음), 부른 CD의 판정은 serving 기록(maintenance를 뺀 마지막
-// deploy·rollback)과 입력·runtime이 같아도 배포해 서비스를 다시 올린다.
+// 승인 요청을 만들지 않음, 건너뛰는 이유에 CD dispatch로 지금 묶음을 다시 올린다고 적음), 부른 CD의 판정은 serving
+// 기록(maintenance를 뺀 마지막 deploy·rollback)과 입력·runtime이 같아도 배포해 서비스를 다시 올린다.
 test('a stage whose latest record is maintenance is called only when its inputs changed and is then deployed', () => {
   const same = { web: webManifest(nextOutput({ seed: 'a' })) };
   const serving = record(commit('a'), same);
@@ -186,7 +186,7 @@ test('a stage whose latest record is maintenance is called only when its inputs 
   );
   assert.match(
     plan.api.reason,
-    /^no deploy input changed .*latest record is maintenance.*forced deploy/u,
+    /^no deploy input changed .*latest record is maintenance.*CD dispatch deploys the current bundle/u,
   );
   assert.doesNotMatch(plan.web.reason, /maintenance/u);
 });
