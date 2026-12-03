@@ -41,7 +41,8 @@ rollback 기록을 따로 둔다.
 
 사용자 제품과 BackOffice는 다음 항목을 독립적으로 소유한다.
 
-- OCI image와 immutable digest(ECR `dormduri/backoffice-api`·`dormduri/backoffice-web`·`dormduri/backoffice-ingress`)
+- OCI image와 immutable digest(ECR `dormduri/backoffice-api`·`dormduri/backoffice-web`·`dormduri/backoffice-ingress`와 Alloy 설정·image
+  판 조각을 담은 `dormduri/backoffice-observability-config`)
 - runtime env manifest와 secret namespace(`/dormduri/production/backoffice`)
 - deploy/pull principal과 최소 권한 IAM role(`infra/aws/iam/backoffice-*`)
 - ingress, firewall과 canonical host(admin ingress `127.0.0.1:4300`, 고정 origin `http://localhost:4300`)
