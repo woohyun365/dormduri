@@ -161,7 +161,8 @@ export const triggerPaths = () => [
 // plan job 판정. `serving(service)`는 그 stage의 지금 serving 기록(없으면 null), `changed(service, base)`는 기준 commit 대비 바뀐
 // 배포 입력 경로 목록(비교하지 못하면 null), `maintenance(service)`는 그 stage의 가장 최근 기록이 maintenance인지다. 서비스가
 // 내려가 있어도 다른 단계처럼 배포 입력이 바뀐 승격에서만 부르고(부르면 배포 판정이 배포한다), 입력이 같으면 건너뛰는 이유에
-// 강제 배포로 다시 올린다고 적는다. 결과: 서비스마다 { call, force, reason }.
+// CD dispatch `deploy`로 지금 묶음을 다시 올린다고 적는다(상위 workflow 강제 배포는 마지막 build 경로 배포와 같은 commit이면
+// tag immutability로 push에서 멈춘다). 결과: 서비스마다 { call, force, reason }.
 export function planServices({
   event,
   mode = 'deploy',
@@ -203,7 +204,7 @@ export function planServices({
           force: false,
           reason: `no deploy input changed since ${record.sourceCommit}${
             maintenance(name)
-              ? ' (the latest record is maintenance: the service stays down until a forced deploy)'
+              ? ' (the latest record is maintenance: the service stays down until the CD dispatch deploys the current bundle again)'
               : ''
           }`,
         };
