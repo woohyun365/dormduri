@@ -158,11 +158,16 @@ function ensureLocalDirectory(root, target) {
     );
   }
 }
+// The git calls of the completion and snapshot paths a hook runs (inventory, gitIgnored, headTree). The native-session
+// hook commands have timeouts of 10 seconds and more in .claude/settings.json and a hook stopped there records nothing,
+// so each call ends before the shortest. Under load a 5 second limit left a foreground completion unrecorded
+// (`no-completion-observation`, registry S176).
+export const CLAUDE_HOOK_GIT_TIMEOUT_MS = 8000;
 function inventory(root, readScope = []) {
   const names = execFileSync(
     'git',
     ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-    { cwd: root, maxBuffer: 4 * 1024 * 1024, timeout: 5000 },
+    { cwd: root, maxBuffer: 4 * 1024 * 1024, timeout: CLAUDE_HOOK_GIT_TIMEOUT_MS },
   )
     .toString()
     .split('\0')
@@ -210,7 +215,9 @@ export const REVIEW_INPUT_RECORD_DIRS = ['.plans/', '.artifacts/', '.local-docs/
 export const REVIEW_INPUTS_LINE = 'KNU_REVIEW_INPUTS_FILE:';
 const REVIEW_INPUT_LIMITS = { file: 8 * 1024 * 1024, total: 32 * 1024 * 1024, count: 2000 };
 export const gitIgnored = (root, path) => {
-  const r = spawnSync('git', ['-C', root, 'check-ignore', '-q', '--', path], { timeout: 5000 });
+  const r = spawnSync('git', ['-C', root, 'check-ignore', '-q', '--', path], {
+    timeout: CLAUDE_HOOK_GIT_TIMEOUT_MS,
+  });
   check(r.status === 0 || r.status === 1, 'git check-ignore failed');
   return r.status === 0;
 };
@@ -1684,18 +1691,27 @@ function repositoryPath(root, absolute) {
   const path = relative(root, join(realpathSync(existing), ...rest));
   return !path || path === '..' || path.startsWith('../') || isAbsolute(path) ? null : path;
 }
-// Review-read guard (`--hook --review-read`, the knu_reviewer frontmatter PreToolUse hook for Grep and Glob). A search
-// without a path, of the repository root or a directory above it, or outside the reviewer's read paths (its read scope
-// and a native subject packet's allowedReadPaths) is denied with the reason, and the denied call's tool use id is
-// appended to review-read-denials.jsonl in the reviewer's task directory: the call does not run, so settlement leaves
-// it out of the dependency judgment. The task is the one whose marker ends the child's first transcript row; without it
-// (no transcript, no marker, another session or role) only a search without a path, of the root or above is denied and
-// nothing is recorded. Other roles and tools pass. It never allows.
-const denyRead = (reason) => ({
+// Read boundary guard (`--hook --review-read`, the frontmatter PreToolUse hook for Grep and Glob of the four read roles:
+// knu_reviewer since OSS-REVIEW P6 PR ④, knu_researcher, knu_explorer and knu_explorer_xhigh since KNU-FRICTION
+// D-KRF-1). A search without a path, of the repository root or a directory above it, or outside the task's read paths
+// (its read scope and a native subject packet's allowedReadPaths) is denied with the reason, and the denied call's tool
+// use id is appended to review-read-denials.jsonl in the task directory: the call does not run, so settlement, which
+// reads that record for every role, leaves it out of the dependency judgment. The task is the one of the same role
+// whose marker ends the child's first transcript row; without it (no transcript, no marker, another session or role)
+// only a search without a path, of the root or above is denied and nothing is recorded. The reviewer's reason names
+// the packet's allowedReadPaths and the other roles' names the task readScope. The main thread, other roles and other
+// tools pass. It never allows.
+const READ_BOUNDARY_ROLES = new Set([
+  'knu_reviewer',
+  'knu_researcher',
+  'knu_explorer',
+  'knu_explorer_xhigh',
+]);
+const denyRead = (role, reason) => ({
   hookSpecificOutput: {
     hookEventName: 'PreToolUse',
     permissionDecision: 'deny',
-    permissionDecisionReason: `KNU review read: ${reason}`,
+    permissionDecisionReason: `${role === 'knu_reviewer' ? 'KNU review read' : 'KNU read'}: ${reason}`,
   },
 });
 const FIRST_ROW_LIMIT = 4 * 1024 * 1024;
@@ -1731,9 +1747,11 @@ function reviewReadTask(root, event) {
     const [, taskId, digest] = marker.exec(prompt) ?? [];
     check(taskId !== undefined, 'review read marker');
     const task = loadTask(root, taskId);
+    const role = task.record.input.nativeRequest.task.role;
     check(
       task.record.sessionId === sessionId &&
-        task.record.input.nativeRequest.task.role === 'knu_reviewer' &&
+        READ_BOUNDARY_ROLES.has(role) &&
+        role === event.agent_type &&
         marker.exec(task.invocation.prompt)?.[2] === digest &&
         jsonFile(join(task.dir, 'attempt.json')).sessionId === sessionId,
       'review read task',
@@ -1746,9 +1764,11 @@ function reviewReadTask(root, event) {
 export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
   if (event?.hook_event_name !== 'PreToolUse' || !['Grep', 'Glob'].includes(event.tool_name))
     return {};
-  if (event.agent_type !== 'knu_reviewer') return {};
+  if (!READ_BOUNDARY_ROLES.has(event.agent_type)) return {};
   root = realpathSync(root);
   const tool = event.tool_name;
+  const reviewer = event.agent_type === 'knu_reviewer';
+  const inside = reviewer ? 'packet.boundaries.allowedReadPaths' : 'the task readScope';
   const given = event.tool_input?.path;
   const repository =
     typeof given === 'string' && given
@@ -1759,13 +1779,13 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
   let code;
   if (repository === undefined) {
     code = 'without-path';
-    reason = `a ${tool} without a path searches the whole repository; give a path inside packet.boundaries.allowedReadPaths`;
+    reason = `a ${tool} without a path searches the whole repository; give a path inside ${inside}`;
   } else if (repository === '') {
     code = 'whole-repository';
-    reason = `${tool} path ${given} is the repository root or a directory above it; give a path inside packet.boundaries.allowedReadPaths`;
+    reason = `${tool} path ${given} is the repository root or a directory above it; give a path inside ${inside}`;
   } else if (task && (repository === null || !covered(repository, givenReadScope(task.record)))) {
     code = 'outside-read-paths';
-    reason = `${tool} path ${given} is outside packet.boundaries.allowedReadPaths; give a path inside them`;
+    reason = `${tool} path ${given} is outside ${inside}; give a path inside ${reviewer ? 'them' : 'it'}`;
   } else return {};
   if (task)
     appendFileSync(
@@ -1779,7 +1799,7 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
       })}\n`,
       { mode: 0o600 },
     );
-  return denyRead(reason);
+  return denyRead(event.agent_type, reason);
 }
 // Edit, Write and NotebookEdit guard. It denies only a subagent writing native evidence; no child
 // writes the repository (D-OSS-35), so the main thread is never held back. It never allows. Bash and
@@ -2705,7 +2725,7 @@ export function claudeNativeSnapshotDigest(snapshot) {
 const headTree = (root, sha) => {
   const r = spawnSync('git', ['-C', root, 'rev-parse', '--verify', '-q', `${sha}^{tree}`], {
     encoding: 'utf8',
-    timeout: 5000,
+    timeout: CLAUDE_HOOK_GIT_TIMEOUT_MS,
   });
   return r.status === 0 ? r.stdout.trim() : null;
 };
@@ -2780,12 +2800,18 @@ const REVIEW_RUN_OPTIONS = {
 };
 // review-run flags without a value: --budget-check measures the prompt before the runner runs (OSS-RL P7).
 const REVIEW_RUN_FLAGS = { '--budget-check': 'budgetCheck' };
+// A JSON file the CLI is given for prepare and settle may sit under a symlinked directory, such as macOS /var for
+// /private/var (registry S175 ②): its directory is resolved first, and the file itself may still not be a symlink.
+function cliJsonFile(path) {
+  const absolute = resolve(path);
+  return jsonFile(join(realpathSync(dirname(absolute)), basename(absolute)));
+}
 async function helperCommand(action, args) {
   // Loaded on demand: the helper consumes this module, and hooks never need it.
   const helper = await import('./native-task-helper.mjs');
   if (action === 'prepare') {
     check(args.length === 2 && args[0] === '--spec', 'expected prepare --spec FILE');
-    return helper.prepareClaudeNativeTask(jsonFile(resolve(args[1])));
+    return helper.prepareClaudeNativeTask(cliJsonFile(args[1]));
   }
   if (action === 'settle') {
     check(
@@ -2795,7 +2821,7 @@ async function helperCommand(action, args) {
     );
     return helper.settleClaudeNativeTask(
       args[1],
-      args.length === 4 ? jsonFile(resolve(args[3])) : undefined,
+      args.length === 4 ? cliJsonFile(args[3]) : undefined,
     );
   }
   const options = {};
@@ -2918,6 +2944,8 @@ async function main(args) {
     }
     return;
   }
+  // The read boundary hook of the four read roles' frontmatter (guardClaudeReviewRead). The branch keeps the name the
+  // reviewer hook was given first; the role files name it.
   if (args[0] === '--hook' && args[1] === '--review-read' && args.length === 2) {
     try {
       const raw = readFileSync(0);
