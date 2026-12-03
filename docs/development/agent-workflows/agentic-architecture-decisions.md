@@ -86,6 +86,7 @@ native dispatch, profile/admission은 **Codex cohort**에 한정하며
 
 이 결정의 model/effort와 Pass 1/2 helper는 Codex 실행에 한정합니다. 다른 host에 `medium | high | xhigh`나
 Astra reviewer를 1:1 대응시키지 않습니다. 공통 위험도·boundedness는 [orchestration](./orchestration.md)을 따릅니다.
+아래 결정의 후보 model 이름(GPT-6.1 Sol)은 2026-12-03부터 [DA-026](#routine-model-gpt62-sol)이 GPT-6.2 Sol로 바꿉니다.
 
 - **문제**: task label·요청 keyword·lexical risk만으로 effort를 고르면 실제 transaction, migration, public contract,
   trust boundary 복잡도를 놓치거나 단순 lookup을 불필요하게 child로 보낼 수 있습니다.
@@ -313,7 +314,8 @@ fresh Parent 전체의 준수율·생산성·비용 향상, 모든 공격 입력
   결정·구현 영향·검증의 model recovery 중단과 recovery 입구 차단은 그 경로의 삭제로 대체되었습니다. 2026-10-09부터 실패한 lane의
   재시도는 [DA-019](#recovery-ladder)의 승격 사다리(결과 품질 실패만 같은 역할의 한 단 위 model, lane당 한 번)이고 policy revision은
   DA-019가 정합니다. 2026-11-01부터 build profile(`standard-build`·`elevated-build`·`deep-build`)과 executor 역할은
-  [DA-023](#executor-retirement)이 대체합니다.
+  [DA-023](#executor-retirement)이 대체합니다. 2026-12-03부터 routine 읽기 model(`standard-read`·`elevated-read`)은
+  [DA-026](#routine-model-gpt62-sol)이 GPT-6.2 Sol로 바꿉니다.
 - **문제/근거**: Custom agent 파일의 `model_reasoning_effort`는 spawn의 explicit effort보다 우선합니다
   ([공식 subagent 설정](https://learn.chatgpt.com/docs/agent-configuration/subagents)). Effort pin이 없는 역할 하나에 호출마다
   effort를 넘기는 구조는 Pass 2 계층과 무관하게 xhigh 호출을 기록했고, 역할 이름으로 effort를 검증할 수 없었습니다.
@@ -361,7 +363,8 @@ Parent 판단이나 handoff로 돌아가며, 같은 역할로 한 단계씩 올�
   approach만 바꾼 한 번)을 대체합니다. 사다리의 build 단(build profile → `deep-build`)과 Claude 2단계는 2026-11-01부터
   [DA-023](#executor-retirement)이 대체합니다.
   Policy revision `2026-10-09.1`; 사다리 데이터는 `scripts/agents/codex/model-profiles.mjs`의 `RECOVERY_LADDER`, 재시도 판정은
-  [Recovery ceiling](./request-intake/orchestration-recovery.md#recovery-ceiling)이 소유합니다.
+  [Recovery ceiling](./request-intake/orchestration-recovery.md#recovery-ceiling)이 소유합니다. 사다리 단의 model 이름(6.1 Sol)은
+  2026-12-03부터 [DA-026](#routine-model-gpt62-sol)이 6.2 Sol로 바꿉니다(사다리 구성은 그대로).
 - **문제/근거**: 6.1 Sol·Luna lane이 결과 품질로 실패하면 같은 model에서 approach만 바꾼 재시도가 유일한 경로였고, 한 단 위 model로
   맡기려면 terminal handoff 뒤 새 위임을 만들어야 했습니다. Claude는 결속 재시도가 사다리 한 단을 오르되 세션·사실 묶음마다 한 번이고
   재시도의 재시도가 없습니다([Claude 상향 사다리](./adapters/claude-model-profiles.md#recovery-상향-사다리)). 공통
@@ -594,6 +597,38 @@ Parent 판단이나 handoff로 돌아가며, 같은 역할로 한 단계씩 올�
 - **재검토**: 기록된 `belowIntake:true` task의 결과가 evidence·plan에 잘못 옮겨진 사례가 나올 때, reviewer 역할 선택의 위험
   trigger 기계 판정 입력이 정해질 때(그 입력을 위임 등록 위험에도 쓸지), 읽기 역할의 도구·권한을 바꿀 때입니다.
 
+<a id="routine-model-gpt62-sol"></a>
+
+## DA-026 — Codex routine 읽기 model을 GPT-6.2 Sol로 바꾸고 project child 기본값을 지운다
+
+- **상태/결정일**: accepted, 2026-12-03(Owner 2026-12-01). [DA-018](#task-model-effort-structure) 표의 routine 읽기 model
+  (`standard-read`·`elevated-read`)과 [DA-019](#recovery-ladder) 사다리 단의 model 이름을 대체합니다. 역할 effort pin·역할 파일,
+  사다리 구성, Astra 배정(`review`·`astra-fallback`), `extract`(Luna), Parent model은 그대로입니다. Policy revision은 Codex
+  `2026-12-03.1`, Claude는 바뀌지 않습니다.
+- **문제/근거**: 공식 Codex credit 단가에서 GPT-6.2 Sol은 GPT-6.1 Sol과 같고 GPT-6 Astra의 1/5(cached input 1/10)이며, 공식 비교에서
+  일반 업무 지표가 6.1 Sol보다 높습니다. 6.1 Sol 채택(DA-018)과 같은 단가 근거라 읽기 위임 비용은 늘지 않습니다. Code review 전용
+  공식 지표는 없어 reviewer 충분성은 공식 근거로 닫히지 않습니다. `.codex/config.toml`의 `default_subagent_model`·
+  `default_subagent_reasoning_effort`는 hook이 model 없는 spawn을 `model-missing`으로 거부하므로 정상 dispatch에 쓰이지 않았습니다.
+- **결정**: (1) `standard-read`·`elevated-read` model을 `gpt-6.2-sol`로 바꾸고 Owner 예외로 routine에 둡니다. 품질 근거는 없습니다.
+  대신 지키는 것은 PR live의 `standard-read` lane 1개 own-turn model·effort 관측, `elevated-read`의 정적 회귀, 작업마다의 oracle·
+  독립 검사와 hook이 관측한 model·effort의 완료 대조(DA-018과 같음)입니다. 허용 model과 (역할, model) 쌍은 profile에서 파생되어
+  `gpt-6.1-sol`이 빠집니다. (2) `.codex/config.toml`의 child 기본 model·effort 두 줄을 지웁니다. `[agents]`의 `enabled`와
+  `max_concurrent_threads_per_session = 6`은 그대로입니다. (3) 독립 리뷰 `review` profile(GPT-6 Astra)은 정답이 있는 packet 둘
+  (실제 결함, 심은 결함과 막힌 입력)로 6.2 Sol을 재고, 실행 전에 고정한 합격선을 넘고 Owner가 채택할 때만 바꿉니다.
+- **Trigger / non-trigger**: Codex routine 읽기 lane의 model과 project child 기본값 / 역할 effort, 역할 파일, `extract`,
+  `astra-fallback`, Parent model, top-level review bridge, [Claude adapter](./adapters/claude-code.md).
+- **기각**: 두 profile을 품질 근거 뒤에 routine으로 두는 안(그동안 읽기 위임이 단가 5배 Astra 배정), child 기본값을 6.2 Sol로 바꾸는
+  안(hook이 거부하는 spawn에만 닿는 값), reviewer를 검증 없이 바로 바꾸는 안(reviewer 자신이 독립 검사라 보완 장치가 약함),
+  `knu_reviewer` 역할 파일 model 고정, Astra 기준선의 GPT-6.2 Astra 전환.
+- **구현 영향**: `model-profiles.mjs`(두 profile model, policy revision, 주석), hook 정책 사본 `.codex/hooks/knu-hook-policy.json`
+  (파생값), `.codex/config.toml` 두 줄 삭제, Codex model 문서와 DA-009·DA-018·DA-019 상태 줄, Codex test(현재 허용 model 단언,
+  config 기본값 부재, 설치 정책 사본의 6.2 Sol 허용과 6.1 Sol `model-not-allowed`). 이전 revision의 binding은 재사용하지 않고
+  6.1 Sol은 허용 목록 밖 model로 거절됩니다.
+- **검증/한계**: 정적 회귀(profile·허용 목록·hook 사본 파생 대조, config 부재, 설치 사본의 허용·거부, stale binding 거절)와 양성
+  대조는 native 실행 증거가 아닙니다. 6.2 Sol의 결과 품질, provider-effective 값, tokens·비용 절감은 미관측입니다.
+- **재검토**: 6.2 Sol lane의 반복된 oracle·QA 실패나 품질 finding, 읽지 못한 입력을 보고하지 않은 사례, 역할 pin 우선순위 등 host
+  지원 변화, 다음 세대 교체 때입니다.
+
 ## Evidence inventory
 
 - [OpenAI Codex AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md.md)
@@ -640,3 +675,4 @@ Parent 판단이나 handoff로 돌아가며, 같은 역할로 한 단계씩 올�
 | DA-023 | 구현 위임 쓴 기록, writer 기간 guard·리뷰 분기 유지 비용            | 구현·디버깅·test 위임 요청 / 읽기 위임·독립 리뷰·`writeOwnership` 필드           | Claude `build` 거부·역할 넷, Codex `lead-task-kind`·역할 일곱, writer lease·Parent 쓰기 guard 삭제 | 구현 위임의 반복 필요, hook 범위·trust 변화                                                                 |
 | DA-024 | researcher 짝 리뷰 비용·`kind-role` 거부 관찰, 인용 대조 결정성     | 쓰기 범위 빈 researcher 조사 / explorer·`required:true`·쓰기 task·Codex 수락     | researcher `extract`·QA 생략·medium 상한, 정산 인용 대조 gate, `release --not-dispatched`          | researcher 도구 변경, 대조 거짓 양성·누락, evidence 오옮김, Codex 수락 gate 필요                            |
 | DA-025 | explorer 거부 2건의 문장만 바꾼 재등록, 거부가 바꾼 것은 기록뿐     | 쓰기 범위 빈 explorer·researcher 등록 / reviewer·쓰기 task·intake 분류·Codex     | 읽기 위임 위험 비교 생략, prepare·task 기록 `requestRisk`, policy revision                         | `belowIntake:true` 결과 오옮김, reviewer 위험 trigger 판정 입력, 읽기 역할 도구·권한 변경                   |
+| DA-026 | 공식 Codex 단가·능력 대조, Owner 예외 채택, 정답 있는 리뷰 packet   | Codex 읽기 model·child 기본값 / 역할 effort·`astra-fallback`·Parent·Claude       | 두 profile model·policy revision, hook 정책 사본, config 기본값 삭제                               | 6.2 Sol 반복 품질 실패, 읽지 못한 입력 미보고, host 지원 변화                                               |

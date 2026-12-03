@@ -100,7 +100,7 @@ scoped로 공급하든 contract에서 정해지며, 공급 context의 호환성�
 다시 묻지 않습니다. 그러나 현재 작업 범위·독립 QA를 생략하거나 과거 pilot PASS를 채택 근거로 재사용하지 않습니다.
 Profile model이 바뀐 cohort는 새 model ID·effort의 native live 관측과 [세대교체 절차](./codex-model-profiles.md#central-profile-migration-boundary)의
 cohort 품질 근거·독립 QA를 마칠 때까지 Q(routine으로 쓰지 않음)이며, 이전 model의 관측 행은 historical로 남습니다.
-예외는 Owner가 품질 근거 전에 routine으로 채택한 경우이며 결정에 그 사실과 대신 지키는 gate를 기록합니다(6.1 Sol, DA-018).
+예외는 Owner가 품질 근거 전에 routine으로 채택한 경우이며 결정에 그 사실과 대신 지키는 gate를 기록합니다(6.1 Sol, DA-018; 6.2 Sol, DA-026).
 행별 현재 상태는 위 채택 결정의 표가 소유합니다.
 운영 procedure는 model-mediated이며 script/schema만으로 task의 실제 의미나 권한을 인증하지 않습니다.
 

@@ -53,7 +53,7 @@ Assignment profile(`review`·`astra-fallback`)은 routing이 정하는 Astra 배
 `codex:delegate`는 spec에서 `modelRequest`를 생략한 lane에 Parent가 태그한 검증 fact와 Pass 2 결과로 맞는 profile을
 `purpose=routine`으로 채우고(`defaultModelRequest()`), 맞는 profile이 없으면 생략합니다. `false`는 Astra를 고정합니다.
 사용자에게 모델명을 매번 다시 선택하게 하지 않습니다. 단, cohort 채택과 이번 task의 실제 작업 권한은 별개입니다.
-GPT-6.1 Sol은 `standard-read`·`elevated-read`의 lookup/analysis/research
+GPT-6.2 Sol은 `standard-read`·`elevated-read`의 lookup/analysis/research
 후보이며 routine과 pilot 모두 받습니다. GPT-6 Luna는 `extract`의 low-impact
 lookup/analysis 고정 입력·단일 semantic extraction만 후보입니다. Luna에는 무제한 조사·공식 웹 탐색·쓰기 권한을 부여하지 않습니다. 단순 grep/list/format이면 child 없이 도구를 씁니다.
 

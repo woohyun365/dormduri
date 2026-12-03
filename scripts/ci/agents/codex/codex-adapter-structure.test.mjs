@@ -39,13 +39,7 @@ const REFERENCES = {
 // observation column records evidence only; routine status stays with the profile decision.
 const OBSERVED = {
   extract: ['`knu_explorer_xhigh`', '`gpt-6-luna`/xhigh', '0.160.0'],
-  'standard-read': [
-    '`knu_explorer`',
-    '`gpt-6.1-sol`/high',
-    '0.160.0',
-    '0.162.0',
-    '`knu_researcher` 미관측',
-  ],
+  'standard-read': ['미관측'],
   'elevated-read': ['미관측'],
 };
 const KEPT = [
