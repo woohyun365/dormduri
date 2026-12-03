@@ -7,6 +7,7 @@ import {
   affectedLogLine,
   affectedProjects,
   LIBRARY_PROJECTS,
+  TOOLING_PROJECTS,
   lanesForProjects,
   loadProjectGraph,
   NX_ENV,
@@ -19,10 +20,13 @@ import {
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 
-test('every project of this tree maps to a CI lane or is a library', () => {
+test('every project of this tree maps to a CI lane or is a library or tooling project', () => {
   const graph = loadProjectGraph({ cwd: repoRoot });
   const projects = Object.keys(graph.nodes).sort();
-  assert.deepEqual(projects, [...Object.keys(PROJECT_LANES), ...LIBRARY_PROJECTS].sort());
+  assert.deepEqual(
+    projects,
+    [...Object.keys(PROJECT_LANES), ...LIBRARY_PROJECTS, ...TOOLING_PROJECTS].sort(),
+  );
   assert.doesNotThrow(() => lanesForProjects(projects));
 });
 
@@ -35,7 +39,7 @@ test('projects map to their lanes and libraries map to none', () => {
     e2e: false,
     infra: true,
   });
-  assert.deepEqual(Object.values(lanesForProjects(LIBRARY_PROJECTS)), [
+  assert.deepEqual(Object.values(lanesForProjects([...LIBRARY_PROJECTS, ...TOOLING_PROJECTS])), [
     false,
     false,
     false,

@@ -84,7 +84,7 @@ catalog:
 
 # These exceptions are parent-scoped, dated compatibility contracts rather than
 # broad warning suppression. Their owner tests and removal triggers live in
-# scripts/dependencies/fixtures/dependency-health-contract.json.
+# scripts/repo/fixtures/dependency-health-contract.json.
 peerDependencyRules:
   allowedVersions:
     # eslint-config-next 16.4.6 brings these plugins and wraps the react and import

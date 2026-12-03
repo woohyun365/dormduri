@@ -23,6 +23,17 @@ export const LIBRARY_PROJECTS = Object.freeze([
   '@repo/eslint-config',
   '@repo/tsconfig',
 ]);
+// The repository tooling projects (scripts/*/project.json) have no product lane: the classifier's path rules select the
+// policy and infra lanes their files feed.
+export const TOOLING_PROJECTS = Object.freeze([
+  'ci-tooling',
+  'infra-scripts',
+  'observability-scripts',
+  'ops-tooling',
+  'repo-artifacts',
+  'repo-contracts',
+  'repo-git',
+]);
 export const PROJECT_LANE_NAMES = Object.freeze([
   'web',
   'api',
@@ -32,13 +43,13 @@ export const PROJECT_LANE_NAMES = Object.freeze([
   'infra',
 ]);
 
-// Every project the graph knows maps to a lane or is a library. A project this map does not know throws, so the caller
+// Every project the graph knows maps to a lane or is a library or tooling project. A project this map does not know throws, so the caller
 // keeps every lane (fail-open) until the project gets its lane.
 export function lanesForProjects(projects) {
   const lanes = Object.fromEntries(PROJECT_LANE_NAMES.map((lane) => [lane, false]));
   for (const project of projects) {
     if (Object.hasOwn(PROJECT_LANES, project)) lanes[PROJECT_LANES[project]] = true;
-    else if (!LIBRARY_PROJECTS.includes(project))
+    else if (!LIBRARY_PROJECTS.includes(project) && !TOOLING_PROJECTS.includes(project))
       throw new Error(
         `Nx project ${project} has no CI lane (scripts/ci/lanes/affected-projects.mjs)`,
       );

@@ -271,7 +271,7 @@
   },
   {
     "name": "github-account-evidence-only",
-    "paths": ["scripts/github/account-evidence.mjs", "scripts/github/account-evidence.test.mjs"],
+    "paths": ["scripts/ops/account-evidence.mjs", "scripts/ops/account-evidence.test.mjs"],
     "expected": {
       "web": false,
       "api": false,
@@ -494,8 +494,8 @@
   {
     "name": "repository-support-scripts-only",
     "paths": [
-      "scripts/dependencies/dependency-health-contract.mjs",
-      "scripts/security/dependency-alert-inventory.mjs",
+      "scripts/repo/dependency-health-contract.mjs",
+      "scripts/ops/dependency-alert-inventory.mjs",
       "scripts/README.md"
     ],
     "expected": {

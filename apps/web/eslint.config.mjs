@@ -332,6 +332,8 @@ const eslintConfig = defineConfig([
             'vitest.config.ts',
             'src/styles/tokens/build-tokens.mjs',
             'src/legal/test-support/legal-seed-source.mjs',
+            // Node test runner contracts of the Web package (ci:test:contracts).
+            'test/contracts/*.test.mjs',
           ],
         },
         tsconfigRootDir: import.meta.dirname,

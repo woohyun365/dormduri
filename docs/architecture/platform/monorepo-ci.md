@@ -232,7 +232,7 @@ Web unit tests는 전용 Web unit CI job의 한 Vitest process 안에서 두 pro
 - `.tsx` tests와 명시적 `.dom.test.ts`: jsdom environment, `src/test-setup.ts` 적용
 - Pool: repeated local correctness/timing을 통과한 `threads`; 고정 `maxWorkers`는 사용하지 않음
 
-DOM 의존 TypeScript test는 suffix로 owner를 드러내며, `scripts/ci/product/web-vitest-project-ownership.test.mjs`가 test 파일마다
+DOM 의존 TypeScript test는 suffix로 owner를 드러내며, `apps/web/test/contracts/web-vitest-project-ownership.test.mjs`가 test 파일마다
 project 하나(두 project 모두 비어 있지 않음), Node project의 Testing Library exclusion, jsdom-only setup을 고정한다. 파일·case 수는
 고정하지 않는다. Node/jsdom project를 각각 별도 GitHub
 job이나 artifact로 나누지 않는다. Unit cohort 전체만 static/build/browser core와 병렬화한다.

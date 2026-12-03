@@ -349,7 +349,7 @@ test('GitHub operator authentication stays layered, least-privilege, and secret-
 
   assert.match(authentication, /Billing.*Plan: Read.*repository access 없음/su);
   // The billing policy fixture owns the token expiry; every expiry date in the document must match it.
-  const billingPolicy = JSON.parse(read('scripts/github/fixtures/account-evidence-policy.json'));
+  const billingPolicy = JSON.parse(read('scripts/ops/fixtures/account-evidence-policy.json'));
   const documentedExpiries = [...authentication.matchAll(/(\d{4}-\d{2}-\d{2})에 만료/gu)].map(
     ([, date]) => date,
   );

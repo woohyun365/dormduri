@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from 'node:fs';
-import { extname, relative, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const enforcedClassifications = new Set(['production-candidate', 'runtime-base']);
@@ -159,7 +161,15 @@ function isDirectExecution() {
   return process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 }
 
+// `--write` keeps the inventory as CI evidence at the artifact path (KNU_ARTIFACTS_DIR in CI) instead of stdout.
 if (isDirectExecution()) {
-  const report = redactInspectionReport(inspectRepository());
-  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  const report = `${JSON.stringify(redactInspectionReport(inspectRepository()), null, 2)}\n`;
+  if (process.argv.includes('--write')) {
+    const output = resolveArtifactPath(repoRoot, ['infra', 'inspection.json']);
+    mkdirSync(dirname(output), { recursive: true });
+    writeFileSync(output, report);
+    process.stdout.write(`infrastructure inventory: ${output}\n`);
+  } else {
+    process.stdout.write(report);
+  }
 }

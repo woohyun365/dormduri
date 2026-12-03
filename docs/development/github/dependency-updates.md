@@ -162,7 +162,7 @@ Renovate [SECURITY] PR은 direct dependency만 고치고 갱신을 끈 `cron`도
 확인한다(`cron`은 `@nestjs/schedule` 갱신으로 고친다). Dependency security owner가 월
 1회, 그리고 Renovate 보안 PR이 merge되지 않거나 실패할 때 `pnpm security:dependabot:inventory`를 실행한다.
 
-- 분류 ledger(`scripts/security/fixtures/dependency-alert-classification.json`)에 없는 package가 있으면 script가 그 package를
+- 분류 ledger(`scripts/ops/fixtures/dependency-alert-classification.json`)에 없는 package가 있으면 script가 그 package를
   모두(alert 수·최고 severity) 적고 실패한다. 각 package를 정책 3절 상태로 분류해 ledger에 더한 뒤 다시 실행한다.
 - High·critical alert는 owner와 `unknown`이 아닌 분류가 있어야 통과한다. Patch가 없는 alert는 정책 5절 예외 필드를 ledger
   `mitigation`·`revisit`에 둔다.

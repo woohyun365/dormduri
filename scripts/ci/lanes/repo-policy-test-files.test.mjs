@@ -15,7 +15,7 @@ import {
 } from './repo-policy-test-files.mjs';
 
 test('includes dependency automation contracts in the canonical policy lane', () => {
-  assert.ok(REPO_POLICY_SCRIPT_DIRECTORIES.includes('scripts/dependencies'));
+  assert.ok(REPO_POLICY_SCRIPT_DIRECTORIES.includes('scripts/repo'));
 });
 
 test('every scripts directory with colocated tests is part of the policy lane discovery', () => {

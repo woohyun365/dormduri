@@ -10,7 +10,10 @@
   "scripts": {
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "ci:lint": "eslint",
+    "ci:typecheck": "tsc -p tsconfig.json --noEmit",
+    "ci:test": "vitest run"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
@@ -26,6 +29,21 @@
     "tags": [
       "scope:infra",
       "type:test"
-    ]
+    ],
+    "targets": {
+      "ci:test": {
+        "inputs": [
+          "default",
+          "^production",
+          "infraContractReads",
+          "{workspaceRoot}/infra/**/*",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      }
+    }
   }
 }

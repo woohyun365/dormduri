@@ -12,7 +12,7 @@ import {
 
 const contract = parseDependencyHealthContract(
   JSON.parse(
-    readFileSync(resolve('scripts/dependencies/fixtures/dependency-health-contract.json'), 'utf8'),
+    readFileSync(resolve('scripts/repo/fixtures/dependency-health-contract.json'), 'utf8'),
   ),
 );
 

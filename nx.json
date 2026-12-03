@@ -1,7 +1,272 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "namedInputs": {
-    "default": ["{projectRoot}/**/*"]
+    "default": ["{projectRoot}/**/*", "ciPipeline"],
+    "production": [
+      "default",
+      "!{projectRoot}/**/*.spec.{ts,tsx,mts,mjs,js}",
+      "!{projectRoot}/**/*.test.{ts,tsx,mts,mjs,js}",
+      "!{projectRoot}/test/**/*",
+      "!{projectRoot}/e2e/**/*",
+      "!{projectRoot}/docker/**/*",
+      "!{projectRoot}/**/*.stories.{ts,tsx}",
+      "!{projectRoot}/.storybook/**/*"
+    ],
+    "ciPipeline": [
+      "{workspaceRoot}/.github/workflows/ci.yml",
+      "{workspaceRoot}/.github/actions/setup-workspace/**/*",
+      "{workspaceRoot}/.node-version",
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/scripts/ci/lanes/run-timed-command.mjs"
+    ],
+    "lintConfig": ["{workspaceRoot}/packages/eslint-config/**/*"],
+    "typescriptConfig": ["{workspaceRoot}/packages/tsconfig/**/*"],
+    "agentSurface": [
+      "{workspaceRoot}/scripts/agents/**/*",
+      "{workspaceRoot}/.agents/**/*",
+      "{workspaceRoot}/.claude/**/*",
+      "{workspaceRoot}/.codex/**/*",
+      "{workspaceRoot}/docs/development/agent-workflows/**/*",
+      "{workspaceRoot}/AGENTS.md",
+      "{workspaceRoot}/CLAUDE.md"
+    ],
+    "repoPolicySurface": [
+      "{workspaceRoot}/docs/**/*",
+      "{workspaceRoot}/scripts/artifacts/**/*",
+      "{workspaceRoot}/scripts/ci/**/*",
+      "{workspaceRoot}/scripts/git/**/*",
+      "{workspaceRoot}/scripts/infra/**/*",
+      "{workspaceRoot}/scripts/observability/**/*",
+      "{workspaceRoot}/scripts/ops/**/*",
+      "{workspaceRoot}/scripts/repo/**/*",
+      "{workspaceRoot}/scripts/README.md",
+      "{workspaceRoot}/.github/**/*",
+      "{workspaceRoot}/.husky/**/*",
+      "{workspaceRoot}/.vscode/**/*",
+      "{workspaceRoot}/.artifacts/**/*",
+      "{workspaceRoot}/infra/**/*",
+      "{workspaceRoot}/CONTRIBUTING.md",
+      "{workspaceRoot}/README.md",
+      "{workspaceRoot}/SERVICE.md",
+      "{workspaceRoot}/renovate.json",
+      "{workspaceRoot}/.editorconfig",
+      "{workspaceRoot}/.gitignore",
+      "{workspaceRoot}/.prettierignore",
+      "{workspaceRoot}/.prettierrc",
+      "{workspaceRoot}/.lintstagedrc.mjs",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/docker-compose.dev.yml",
+      "{workspaceRoot}/.dockerignore",
+      "lintConfig",
+      "typescriptConfig"
+    ],
+    "productTestReads": [
+      "{workspaceRoot}/apps/api/test/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
+      "{workspaceRoot}/apps/api/**/*.{spec,test}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
+      "{workspaceRoot}/apps/web/src/legal/test-support/legal-seed-source.mjs",
+      "{workspaceRoot}/e2e/tsconfig.json",
+      "{workspaceRoot}/apps/backoffice-web/playwright.config.ts",
+      "{workspaceRoot}/apps/backoffice-web/playwright.storybook.config.ts",
+      "{workspaceRoot}/apps/web/playwright.config.ts",
+      "{workspaceRoot}/apps/web/playwright.storybook.config.ts",
+      "{workspaceRoot}/e2e/playwright.config.ts"
+    ],
+    "webTestSeeds": [
+      "{workspaceRoot}/apps/api/prisma/seed-data/reference/legal-document-seed-data.js",
+      "{workspaceRoot}/apps/api/prisma/seed-data/reference/legal/privacy-policy-first-revision.draft.json",
+      "{workspaceRoot}/apps/api/prisma/seed-data/reference/legal/privacy-policy-historical-2026-06-22.json",
+      "{workspaceRoot}/apps/api/prisma/seed-data/reference/legal/terms-of-service-first-revision.draft.json",
+      "{workspaceRoot}/apps/api/prisma/seed-data/reference/legal/version-seed-rows.json"
+    ],
+    "projectGraph": [
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/**/package.json",
+      "{workspaceRoot}/**/project.json"
+    ],
+    "infraContractReads": [
+      "{workspaceRoot}/apps/api/package.json",
+      "{workspaceRoot}/apps/api/test/stress/docker/compose.stress.yml",
+      "{workspaceRoot}/apps/api/test/stress/evidence/renderers/report-template.md",
+      "{workspaceRoot}/apps/api/tsconfig.build.json",
+      "{workspaceRoot}/docs/README.md",
+      "{workspaceRoot}/docs/architecture/decisions/security-privacy.md",
+      "{workspaceRoot}/docs/architecture/frontend/web-observability.md",
+      "{workspaceRoot}/docs/architecture/platform/observability-topology.md",
+      "{workspaceRoot}/docs/architecture/platform/production-runtime-topology.md",
+      "{workspaceRoot}/docs/deploy/README.md",
+      "{workspaceRoot}/docs/deploy/production-environment.md",
+      "{workspaceRoot}/docs/deploy/server-costs.md",
+      "{workspaceRoot}/docs/policies/account-authentication.md",
+      "{workspaceRoot}/docs/policies/data-retention.md",
+      "{workspaceRoot}/docs/policies/legal-basis.md",
+      "{workspaceRoot}/docs/policies/operational-observability.md",
+      "{workspaceRoot}/docs/policies/production-runtime-safety.md",
+      "{workspaceRoot}/docs/runbooks/README.md",
+      "{workspaceRoot}/docs/runbooks/legal-publication.md",
+      "{workspaceRoot}/docs/runbooks/observability/api-stress-release-runbook.md",
+      "{workspaceRoot}/docs/runbooks/season-operation.md",
+      "{workspaceRoot}/.github/**/*",
+      "{workspaceRoot}/packages/database/prisma/migrations/**/*",
+      "{workspaceRoot}/packages/database/prisma/role-grants/**/*"
+    ],
+    "apiTestReads": [
+      "{workspaceRoot}/docs/architecture/backend/runtime-composition-and-process-state.md",
+      "{workspaceRoot}/docs/architecture/platform/production-runtime-topology.md",
+      "{workspaceRoot}/docs/policies/README.md",
+      "{workspaceRoot}/docs/policies/matching-lifecycle.md",
+      "{workspaceRoot}/docs/policies/production-runtime-safety.md",
+      "{workspaceRoot}/docs/policies/season-lifecycle.md",
+      "{workspaceRoot}/docs/runbooks/observability/api-stress-release-runbook.md",
+      "{workspaceRoot}/infra/aws/secrets-manager-checklist.md",
+      "{workspaceRoot}/infra/rehearsal/compose.api.runtime.yml",
+      "{workspaceRoot}/infra/rehearsal/compose.api.yml",
+      "{workspaceRoot}/infra/runbooks/release/components/api-secrets-manager/evidence.md",
+      "{workspaceRoot}/infra/runbooks/release/components/api-secrets-manager/readiness.md",
+      "{workspaceRoot}/infra/runbooks/release/components/lightsail-runtime/evidence.md",
+      "{workspaceRoot}/infra/runbooks/release/components/lightsail-runtime/readiness.md",
+      "{workspaceRoot}/infra/runbooks/release/production-release-evidence.md",
+      "{workspaceRoot}/infra/deploy/**/*",
+      "{workspaceRoot}/infra/observability/**/*"
+    ],
+    "apiLaneReads": [
+      "{workspaceRoot}/infra/db/**/*",
+      "{workspaceRoot}/infra/deploy/api/**/*",
+      "{workspaceRoot}/infra/deploy/scripts/**/*",
+      "{workspaceRoot}/infra/rehearsal/nginx/**/*",
+      "{workspaceRoot}/infra/rehearsal/compose.api.yml",
+      "{workspaceRoot}/docker-compose.dev.yml",
+      "{workspaceRoot}/.dockerignore",
+      "{workspaceRoot}/scripts/artifacts/paths.mjs",
+      "{workspaceRoot}/scripts/artifacts/workspace-layout.mjs",
+      "{workspaceRoot}/scripts/artifacts/workspace-layout.core.json",
+      "{workspaceRoot}/scripts/artifacts/workspace-layout.knu.json",
+      "{workspaceRoot}/scripts/infra/compose/profile.mjs",
+      "{workspaceRoot}/scripts/observability/production/environment.mjs"
+    ],
+    "webIngressSources": [
+      "{workspaceRoot}/apps/web/src/app/**/{page,route}.{ts,tsx,js,jsx,md,mdx}",
+      "{workspaceRoot}/apps/web/src/app/{robots,sitemap,manifest,favicon,icon*,apple-icon*,opengraph-image*,twitter-image*}.*",
+      "{workspaceRoot}/apps/web/public/**/*",
+      "!{workspaceRoot}/apps/web/public/.gitkeep",
+      "{workspaceRoot}/apps/web/src/screens/not-found/model/notFoundCopy.ts",
+      "{workspaceRoot}/apps/web/src/screens/ui/brand/BrandLogo.tsx",
+      "{workspaceRoot}/apps/web/src/screens/ui/brand/art/logo-mark.png",
+      "{workspaceRoot}/apps/web/src/styles/tokens/tokens.generated.css"
+    ],
+    "webStorybookSources": [
+      "{projectRoot}/**/.storybook/**/*",
+      "{projectRoot}/**/stories/**/*",
+      "{projectRoot}/**/__stories__/**/*",
+      "{projectRoot}/**/*.stories.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
+      "{projectRoot}/src/styles/**/*",
+      "{projectRoot}/src/screens/**/*",
+      "{projectRoot}/src/legal/test-support/**/*",
+      "{projectRoot}/e2e/storybook/**/*",
+      "{projectRoot}/playwright.storybook.config.ts",
+      "{projectRoot}/src/app/globals.css",
+      "{projectRoot}/postcss.config.mjs",
+      "{projectRoot}/react-compiler.config.ts",
+      "{projectRoot}/package.json",
+      "webTestSeeds",
+      "ciPipeline"
+    ],
+    "infraLaneReads": [
+      "{workspaceRoot}/infra/**/*",
+      "{workspaceRoot}/.github/**/*",
+      "webIngressSources",
+      "{workspaceRoot}/docker-compose.dev.yml",
+      "{workspaceRoot}/.dockerignore",
+      "lintConfig",
+      "typescriptConfig"
+    ],
+    "e2eImportedTestSupport": ["{workspaceRoot}/apps/backoffice-web/e2e/support/**/*"],
+    "infraScriptReads": [
+      "{workspaceRoot}/renovate.json",
+      "{workspaceRoot}/README.md",
+      "{workspaceRoot}/docs/README.md",
+      "{workspaceRoot}/.artifacts/README.md"
+    ]
+  },
+  "targetDefaults": {
+    "build": {
+      "dependsOn": ["^build"]
+    },
+    "ci:lint": {
+      "inputs": [
+        "default",
+        "^production",
+        "lintConfig",
+        "typescriptConfig",
+        {
+          "externalDependencies": [
+            "nx",
+            "eslint",
+            "@typescript-eslint/eslint-plugin",
+            "@typescript-eslint/parser",
+            "eslint-config-next",
+            "eslint-config-prettier",
+            "prettier"
+          ]
+        }
+      ]
+    },
+    "ci:typecheck": {
+      "inputs": [
+        "default",
+        "^production",
+        "typescriptConfig",
+        {
+          "externalDependencies": ["nx", "typescript"]
+        }
+      ]
+    },
+    "ci:build": {
+      "inputs": [
+        "production",
+        "^production",
+        "typescriptConfig",
+        {
+          "externalDependencies": ["nx", "typescript"]
+        }
+      ]
+    },
+    "ci:test": {
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "externalDependencies": ["nx"]
+        }
+      ]
+    },
+    "ci:test:unit": {
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "externalDependencies": ["nx"]
+        }
+      ]
+    },
+    "ci:test:integration": {
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "externalDependencies": ["nx"]
+        }
+      ]
+    },
+    "ci:e2e": {
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "externalDependencies": ["nx"]
+        }
+      ]
+    }
   },
   "pluginsConfig": {
     "@nx/js": {

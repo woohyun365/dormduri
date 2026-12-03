@@ -14,10 +14,7 @@ import {
 
 const fixture = parseBenchmarkFixture(
   JSON.parse(
-    readFileSync(
-      resolve('scripts/dependencies/fixtures/pnpm-cold-lockfile-benchmark.json'),
-      'utf8',
-    ),
+    readFileSync(resolve('scripts/ops/fixtures/pnpm-cold-lockfile-benchmark.json'), 'utf8'),
   ),
 );
 

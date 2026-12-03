@@ -260,8 +260,8 @@ test('the Infrastructure static gate and the Cross-app e2e job run the check', (
   // scripts/infra/check/run.mjs --static (pnpm infra:check:static of the Infrastructure static gate).
   const runner = read('scripts/infra/check/run.mjs');
   const staticPart = runner.slice(
-    runner.indexOf("if (selectedMode !== '--runtime')"),
-    runner.indexOf("if (selectedMode !== '--static')"),
+    runner.indexOf("if (mode !== '--runtime')"),
+    runner.indexOf("if (mode !== '--static' && mode !== '--static-checks')"),
   );
   assert.ok(
     staticPart.includes(`run(process.execPath, ['${check}', '--check']);`),

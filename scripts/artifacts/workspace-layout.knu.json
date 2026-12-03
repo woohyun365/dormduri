@@ -470,6 +470,18 @@
       "transition": "P4"
     },
     {
+      "file": "nx.json",
+      "text": "\"{workspaceRoot}/.artifacts/**/*\",",
+      "category": "classifier-workspace",
+      "transition": "P4"
+    },
+    {
+      "file": "nx.json",
+      "text": "\"{workspaceRoot}/.artifacts/README.md\"",
+      "category": "classifier-workspace",
+      "transition": "P4"
+    },
+    {
       "file": "scripts/git/workspace-layout-check.mjs",
       "text": "'See .artifacts/README.md and the host adapter guide; move the content instead of deleting it.',",
       "category": "message",

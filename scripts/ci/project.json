@@ -1,0 +1,50 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "ci-tooling",
+  "projectType": "library",
+  "tags": ["scope:tooling", "type:tooling"],
+  "targets": {
+    "ci:test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node scripts/ci/lanes/run-repo-policy.mjs --suite repo-policy --directory scripts/ci",
+        "cwd": "{workspaceRoot}"
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "repoPolicySurface",
+        "agentSurface",
+        "productTestReads",
+        "{workspaceRoot}/pnpm-lock.yaml",
+        "{workspaceRoot}/scripts/ci/agents/common/agent-guidance-boundary.test.mjs",
+        {
+          "externalDependencies": ["nx", "prettier", "lint-staged"]
+        }
+      ]
+    },
+    "ci:format": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node scripts/ci/lanes/check-formatting.mjs",
+        "cwd": "{workspaceRoot}"
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "repoPolicySurface",
+        "agentSurface",
+        "productTestReads",
+        "{workspaceRoot}/**/.prettierrc*",
+        "{workspaceRoot}/**/prettier.config.*",
+        "{workspaceRoot}/**/.prettierignore",
+        "{workspaceRoot}/**/.editorconfig",
+        "{workspaceRoot}/**/.gitattributes",
+        "{workspaceRoot}/**/.gitignore",
+        {
+          "externalDependencies": ["nx", "prettier"]
+        }
+      ]
+    }
+  }
+}

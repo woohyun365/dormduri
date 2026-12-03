@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import test from 'node:test';
 
-const repoRoot = process.cwd();
+const repoRoot = resolve(import.meta.dirname, '../../../..');
 const webSourceRoot = resolve(repoRoot, 'apps/web/src');
 const testFilePattern = /\.(?:test|spec)\.(?:ts|tsx)$/u;
 const domTypeScriptPattern = /\.dom\.(?:test|spec)\.ts$/u;

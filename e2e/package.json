@@ -12,7 +12,8 @@
     "ci:lint": "eslint",
     "ci:typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "pnpm run ci:prepare && pnpm run ci:lint",
-    "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck"
+    "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck",
+    "ci:test": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
@@ -36,6 +37,102 @@
       "api",
       "backoffice-web",
       "backoffice-api"
-    ]
+    ],
+    "targets": {
+      "ci:test": {
+        "dependsOn": [
+          {
+            "projects": [
+              "backoffice-api",
+              "backoffice-web"
+            ],
+            "target": "ci:build"
+          }
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          "e2eImportedTestSupport",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:graph-boundary": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "node scripts/ci/lanes/project-graph-boundary.mjs",
+          "cwd": "{workspaceRoot}"
+        },
+        "inputs": [
+          "ciPipeline",
+          "projectGraph",
+          "^production",
+          "{workspaceRoot}/scripts/ci/lanes/project-graph-boundary.mjs",
+          "{workspaceRoot}/scripts/ci/lanes/affected-projects.mjs",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:docker-workspace": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "node scripts/infra/check/docker-workspace-packages.mjs --check",
+          "cwd": "{workspaceRoot}"
+        },
+        "inputs": [
+          "ciPipeline",
+          "projectGraph",
+          "^production",
+          "{workspaceRoot}/infra/deploy/**/Dockerfile",
+          "{workspaceRoot}/scripts/infra/check/docker-workspace-packages.mjs",
+          "{workspaceRoot}/scripts/ci/lanes/affected-projects.mjs",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:lint": {
+        "inputs": [
+          "default",
+          "^production",
+          "e2eImportedTestSupport",
+          "lintConfig",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "eslint",
+              "@typescript-eslint/eslint-plugin",
+              "@typescript-eslint/parser",
+              "eslint-config-next",
+              "eslint-config-prettier",
+              "prettier"
+            ]
+          }
+        ]
+      },
+      "ci:typecheck": {
+        "inputs": [
+          "default",
+          "^production",
+          "e2eImportedTestSupport",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "typescript"
+            ]
+          }
+        ]
+      }
+    }
   }
 }

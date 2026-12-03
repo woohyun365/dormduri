@@ -55,6 +55,9 @@ export const TAG_CONSTRAINTS = Object.freeze([
     ),
   },
   { sourceTag: 'type:test', allowed: only(['type:config']) },
+  // Repository tooling (the scripts/* Nx projects) builds on other tooling and configuration only; no app or library
+  // depends on it.
+  { sourceTag: 'type:tooling', allowed: only(['type:tooling'], ['type:config']) },
   { sourceTag: 'type:config', allowed: only(['type:config']) },
   // Scopes: a domain library builds on its own domain and tooling only.
   { sourceTag: 'scope:legal', allowed: only(['scope:legal'], ['scope:tooling']) },
