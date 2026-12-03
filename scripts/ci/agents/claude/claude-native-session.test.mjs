@@ -2016,8 +2016,9 @@ test('prepare and settle --judgment read a file through a symlinked directory an
   );
 });
 
-// Registry S176: the completion and snapshot git calls of the hook share one timeout that stays below the hook timeout
-// .claude/settings.json gives every native-session hook command (a hook killed at its timeout records nothing either).
+// Registry S176: the native-session.mjs git calls of the completion and snapshot paths share one timeout that stays
+// below the hook timeout .claude/settings.json gives every native-session hook command (a hook killed at its timeout
+// records nothing either). The session-preflight.mjs calls of the same paths keep their own 5 second limit.
 test('the hook git calls share one timeout below every native-session hook timeout (S176)', () => {
   const repository = resolve(import.meta.dirname, '../../../..');
   assert.equal(sessionModule.CLAUDE_HOOK_GIT_TIMEOUT_MS, 8000, 'S176: the hook git timeout');
@@ -2037,7 +2038,7 @@ test('the hook git calls share one timeout below every native-session hook timeo
   assert.deepEqual(
     source.match(/timeout: 5000/gu) ?? [],
     [],
-    'S176: no git call keeps the 5 second timeout',
+    'S176: no native-session.mjs git call keeps the 5 second timeout',
   );
 });
 

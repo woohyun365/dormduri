@@ -164,7 +164,9 @@ function ensureLocalDirectory(root, target) {
 // The git calls of the completion and snapshot paths a hook runs (inventory, gitIgnored, headTree). The native-session
 // hook commands have timeouts of 10 seconds and more in .claude/settings.json and a hook stopped there records nothing,
 // so each call ends before the shortest. Under load a 5 second limit left a foreground completion unrecorded
-// (`no-completion-observation`, registry S176).
+// (`no-completion-observation`, registry S176). This limit alone does not keep a slow completion recorded: the same
+// completion takes its final snapshot through session-preflight.mjs, whose git calls keep their own 5 second limit,
+// and the hook timeout bounds the sum of all these calls.
 export const CLAUDE_HOOK_GIT_TIMEOUT_MS = 8000;
 function inventory(root, readScope = []) {
   const names = execFileSync(
