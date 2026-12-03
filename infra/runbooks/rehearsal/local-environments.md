@@ -119,7 +119,7 @@ label이 붙는다. Label은 남은 자원을 골라 지우기 위한 표시이�
   [full-stack runbook 종료 확인](./full-stack.md#종료-확인)을 따른다.
 - Dockerized smoke: 그 runner만 붙이는 `apps/api/test/stress/docker/compose.local-labels.yml`이 API image에 label을
   둔다. Image tag가 고정(`.env.api`의 `API_IMAGE_TAG`)이라 run ID label은 `local`이다. Label 값이 실행마다 바뀌면 같은
-  source를 다시 build해도 image ID가 새로 생기고 이전 판이 tag 없이 남는다. 운영 후보 `infra/deploy/compose.api.yml`의
+  source를 다시 build해도 image ID가 새로 생기고 이전 판이 tag 없이 남는다. 운영 후보 `infra/rehearsal/compose.api.yml`의
   build 정의에는 label이 없다.
 - 이름이 고정된 project(dockerized smoke의 `dormduri-api`·`dormduri-observability`, `pnpm infra:compose`로 직접 띄운
   project)의 volume에는 label을 두지 않는다. Compose는 volume label을 volume 설정

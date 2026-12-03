@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// User host ingress image smoke(경로 표: infra/deploy/README.md 'User host 묶음'). ingress image를 build해 로컬 Docker에서 띄우고,
-// 경로·method·mode(정상·Web 무응답·점검)별로 status·<title>·header를 단언한다. 세 503 화면은 status가 같아
-// `nginx -t`만으로는 어느 화면이 나가는지 알 수 없으므로 실제 응답을 본다. 결과 표는 evidence로도 쓴다.
+// User host ingress image smoke(원본 표: ingress-responses.json, 사람용 사본은 infra/deploy/README.md '경로와 응답').
+// ingress image를 build해 로컬 Docker에서 띄우고, 경로·method·mode(정상·Web 무응답·점검)별로 status·<title>·header를
+// 단언한다. 세 503 화면은 status가 같아 `nginx -t`만으로는 어느 화면이 나가는지 알 수 없으므로 실제 응답을 본다. 결과 표는
+// evidence로도 쓴다.
 // smoke network는 운영 Web transit과 같은 고정 subnet·주소(compose-contract WEB_TRANSIT)라 private listener의 listen·allow
 // 주소를 그대로 시험한다. 같은 subnet을 쓰는 다른 local network(user host rehearsal)가 떠 있으면 network 생성이 실패한다.
 // private listener(stub Web에서만 확인): Web 주소만 받고, 같은 network의 다른 주소와 API network의 peer는 403,
@@ -71,7 +72,8 @@ export const LOG_PROBE_REFERER = 'https://referer.invalid/from?token=probe';
 // sameAs: Web이 그 경로와 같은 page를 내야 한다(stub Web은 받은 URI를 X-Stub-Uri로 돌려준다).
 const web = (sameAs) => ({ status: 200, web: true, ...(sameAs ? { sameAs } : {}) });
 
-// 경로별 기대값. mode: serving(Web 응답), web-down(Web 무응답), maintenance(점검 flag).
+// 경로별 기대값. mode: serving(Web 응답), web-down(Web 무응답), maintenance(점검 flag). 기대값은 원본 표(ingress-responses.json)
+// 행과 ingress-responses.test.mjs가 대조한다.
 export const INGRESS_SMOKE_CASES = Object.freeze([
   ...['/', '/terms'].map((path) => ({ mode: 'serving', path, expect: web() })),
   { mode: 'serving', path: '/privacy', headers: { Referer: LOG_PROBE_REFERER }, expect: web() },
@@ -469,51 +471,75 @@ async function probeUntil(container, target, path, accept, extraHeaders = {}) {
   return response;
 }
 
-const unavailable = (response) =>
-  response.status === 503 &&
-  response.contentType === 'application/json' &&
-  response.body === '{"status":"unavailable"}';
-
-async function privateListenerChecks({ names, directories, nginxImage }) {
-  const rows = [];
-  const legal = '/api/legal/documents/active-bundle';
-  // API가 없을 때: Web 주소에서 JSON 503, health 204, API 운영 경로는 JSON 404.
-  const absent = probePrivate(names.web, 'ingress', legal);
-  rows.push(
-    privateRow(`web→:8081${legal} (API none)`, absent, unavailable(absent) ? [] : [absent.raw]),
-  );
-  const health = probePrivate(names.web, 'ingress', '/__ingress/health');
-  rows.push(
-    privateRow('web→:8081/__ingress/health', health, health.status === 204 ? [] : [health.raw]),
-  );
-  const internalClosed = (response) =>
-    response.status === 404 &&
-    response.body === '{"status":"not-found"}' &&
-    response.stubUri === null;
-  for (const path of ['/internal/metrics', '/INTERNAL/metrics']) {
-    const internal = probePrivate(names.web, 'ingress', path);
-    rows.push(
-      privateRow(`web→:8081${path}`, internal, internalClosed(internal) ? [] : [internal.raw]),
-    );
-  }
+// private listener(8081) 경로별 기대값. 목록 순서대로 보낸다. from: 요청을 보내는 container(web: Web 주소, webPeer: 같은 Web
+// transit의 다른 주소, apiPeer: API transit의 peer). api: 그때 API container(none: 아직 없음, stub: API stub이 뜸, stopped: stub을
+// 내린 뒤, 이 순서로만 바뀐다). api 상태가 바뀐 뒤 첫 요청은 ingress resolver cache(valid=10s)가 끝날 때까지 다시 보낸다.
+// 기대값은 원본 표(ingress-responses.json)의 private 행과 ingress-responses.test.mjs가 대조한다.
+const PRIVATE_LEGAL_PATH = '/api/legal/documents/active-bundle';
+const API_UNAVAILABLE = { status: 503, json: '{"status":"unavailable"}' };
+const INTERNAL_CLOSED = { status: 404, json: '{"status":"not-found"}' };
+export const PRIVATE_LISTENER_SMOKE_CASES = Object.freeze([
+  { from: 'web', api: 'none', path: PRIVATE_LEGAL_PATH, expect: API_UNAVAILABLE },
+  { from: 'web', api: 'none', path: '/__ingress/health', expect: { status: 204 } },
+  // API 운영 경로는 대소문자를 바꿔도 ingress가 닫는다(API router는 대소문자를 구분하지 않는다).
+  ...['/internal/metrics', '/INTERNAL/metrics'].map((path) => ({
+    from: 'web',
+    api: 'none',
+    path,
+    expect: INTERNAL_CLOSED,
+  })),
   // 같은 Web network의 다른 주소와 API network의 peer: 403(본문을 API로 보내지 않는다).
-  const otherPeer = probePrivate(names.webPeer, WEB_TRANSIT.ingress, legal);
-  rows.push(
-    privateRow(
-      `web-transit peer→:8081${legal}`,
-      otherPeer,
-      otherPeer.status === 403 ? [] : [otherPeer.raw],
-    ),
-  );
-  const apiPeer = probePrivate(names.apiPeer, 'ingress', legal);
-  rows.push(
-    privateRow(
-      `api-transit peer→:8081${legal}`,
-      apiPeer,
-      apiPeer.status === 403 ? [] : [apiPeer.raw],
-    ),
-  );
+  ...['webPeer', 'apiPeer'].map((from) => ({
+    from,
+    api: 'none',
+    path: PRIVATE_LEGAL_PATH,
+    expect: { status: 403 },
+  })),
   // API stub이 뜨면 그리로 보낸다. 앞 hop의 client 주소 header는 지우고, `/internal/`은 여전히 ingress가 닫는다.
+  {
+    from: 'web',
+    api: 'stub',
+    path: PRIVATE_LEGAL_PATH,
+    headers: { 'X-Forwarded-For': '203.0.113.9', 'X-Real-IP': '203.0.113.9' },
+    expect: { status: 200, api: true },
+  },
+  ...['/internal/metrics', '/Internal/Metrics'].map((path) => ({
+    from: 'web',
+    api: 'stub',
+    path,
+    expect: INTERNAL_CLOSED,
+  })),
+  // API를 내리면(API maintenance) 다시 JSON 503이다.
+  { from: 'web', api: 'stopped', path: PRIVATE_LEGAL_PATH, expect: API_UNAVAILABLE },
+]);
+const PRIVATE_FROM_LABELS = Object.freeze({
+  web: 'web',
+  webPeer: 'web-transit peer',
+  apiPeer: 'api-transit peer',
+});
+
+export function checkPrivateResponse(testCase, response) {
+  const { expect } = testCase;
+  const problems = [];
+  if (response.status !== expect.status)
+    problems.push(`status ${response.status} != ${expect.status}`);
+  if (expect.json !== undefined) {
+    if (response.contentType !== 'application/json')
+      problems.push(`content-type ${response.contentType}`);
+    if (response.body !== expect.json) problems.push(`body ${response.body} != ${expect.json}`);
+  }
+  if (expect.api) {
+    if (response.stubUri !== testCase.path || response.body !== '{"stub":"api"}')
+      problems.push('request did not reach the API stub unchanged');
+    if (response.forwarded.length)
+      problems.push(`forwarding headers reached API: ${response.forwarded}`);
+  } else if (response.stubUri !== null) {
+    problems.push('request reached API');
+  }
+  return problems.length ? [...problems, response.raw] : [];
+}
+
+function startApiStub({ names, directories, nginxImage }) {
   docker([
     'run',
     '-d',
@@ -529,40 +555,42 @@ async function privateListenerChecks({ names, directories, nginxImage }) {
     `${directories.stub}/api.conf:/etc/nginx/conf.d/default.conf:ro`,
     nginxImage,
   ]);
-  const spoofed = { 'X-Forwarded-For': '203.0.113.9', 'X-Real-IP': '203.0.113.9' };
-  const present = await probeUntil(
-    names.web,
-    'ingress',
-    legal,
-    (response) => response.status === 200,
-    spoofed,
-  );
-  const presentProblems = [];
-  if (present.status !== 200 || present.stubUri !== legal || present.body !== '{"stub":"api"}')
-    presentProblems.push(present.raw);
-  if (present.forwarded.length)
-    presentProblems.push(`forwarding headers reached API: ${present.forwarded}`);
-  rows.push(privateRow(`web→:8081${legal} (API stub)`, present, presentProblems));
-  for (const path of ['/internal/metrics', '/Internal/Metrics']) {
-    const internalWithApi = probePrivate(names.web, 'ingress', path);
+}
+
+async function privateListenerChecks({ names, directories, nginxImage }) {
+  const rows = [];
+  const containers = { web: names.web, webPeer: names.webPeer, apiPeer: names.apiPeer };
+  const nextApiState = { none: 'stub', stub: 'stopped' };
+  let api = 'none';
+  for (const testCase of PRIVATE_LISTENER_SMOKE_CASES) {
+    const changed = testCase.api !== api;
+    if (changed && testCase.api !== nextApiState[api])
+      throw new Error(`private listener case order: API ${api} -> ${testCase.api}`);
+    if (changed && testCase.api === 'stub') startApiStub({ names, directories, nginxImage });
+    if (changed && testCase.api === 'stopped')
+      docker(['rm', '-f', names.api], { allowFailure: true });
+    api = testCase.api;
+    // The other Web transit peer reaches the ingress by its fixed address; the others use the network alias.
+    const target = testCase.from === 'webPeer' ? WEB_TRANSIT.ingress : 'ingress';
+    const container = containers[testCase.from];
+    const response = changed
+      ? await probeUntil(
+          container,
+          target,
+          testCase.path,
+          (candidate) => checkPrivateResponse(testCase, candidate).length === 0,
+          testCase.headers,
+        )
+      : probePrivate(container, target, testCase.path, testCase.headers);
+    const suffix = testCase.from === 'web' ? ` (API ${testCase.api})` : '';
     rows.push(
       privateRow(
-        `web→:8081${path} (API stub)`,
-        internalWithApi,
-        internalClosed(internalWithApi) ? [] : [internalWithApi.raw],
+        `${PRIVATE_FROM_LABELS[testCase.from]}→:8081${testCase.path}${suffix}`,
+        response,
+        checkPrivateResponse(testCase, response),
       ),
     );
   }
-  // API를 내리면(API maintenance) 다시 JSON 503이다.
-  docker(['rm', '-f', names.api], { allowFailure: true });
-  const stopped = await probeUntil(names.web, 'ingress', legal, unavailable);
-  rows.push(
-    privateRow(
-      `web→:8081${legal} (API stopped)`,
-      stopped,
-      unavailable(stopped) ? [] : [stopped.raw],
-    ),
-  );
   return rows;
 }
 

@@ -30,6 +30,21 @@
     }
   },
   {
+    "name": "static-page-web-source-selects-ingress-check",
+    "paths": ["apps/web/src/screens/ui/brand/BrandLogo.tsx"],
+    "expected": {
+      "web": true,
+      "api": false,
+      "backoffice": false,
+      "shared": false,
+      "e2e": true,
+      "storybook": true,
+      "infra": true,
+      "repoPolicy": false,
+      "agentWorkflow": false
+    }
+  },
+  {
     "name": "web-public-file-selects-ingress-check",
     "paths": ["apps/web/public/og/card.png"],
     "expected": {
@@ -361,7 +376,7 @@
   },
   {
     "name": "api-compose",
-    "paths": ["infra/deploy/compose.api.yml"],
+    "paths": ["infra/rehearsal/compose.api.yml"],
     "expected": {
       "web": false,
       "api": true,

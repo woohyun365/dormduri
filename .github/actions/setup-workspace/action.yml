@@ -29,6 +29,13 @@ inputs:
       workflow sets 'false', so the store it saves holds only the current lockfile's packages.
     required: false
     default: 'true'
+  restore-store:
+    description: >-
+      Restore the pnpm store before the install. 'false' installs into an empty store: the classify job installs only
+      the root, and on its single-CPU runner downloading the root's packages takes less time than restoring and
+      unpacking the workspace store.
+    required: false
+    default: 'true'
 
 outputs:
   pnpm-store-path:
@@ -72,7 +79,7 @@ runs:
 
     - name: Restore pnpm store
       id: restore
-      if: ${{ inputs.install == 'true' }}
+      if: ${{ inputs.install == 'true' && inputs.restore-store == 'true' }}
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.store.outputs.path }}

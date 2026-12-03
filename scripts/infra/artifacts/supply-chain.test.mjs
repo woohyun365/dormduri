@@ -133,7 +133,7 @@ test('production and observability runtime candidates have a documented hardenin
     assert.ok(Array.isArray(service.writablePaths));
   }
 
-  for (const path of ['infra/deploy/compose.api.yml', 'infra/observability/compose.base.yml']) {
+  for (const path of ['infra/rehearsal/compose.api.yml', 'infra/observability/compose.base.yml']) {
     const compose = readRepoFile(path);
     assert.match(compose, /no-new-privileges:true/u);
     assert.match(compose, /cap_drop:\s*\n\s*- ALL/u);

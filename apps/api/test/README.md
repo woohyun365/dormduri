@@ -33,6 +33,10 @@ API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:pre
 - Integration의 local/full command는 suite별 UUID schema ownership을 전제로 `pool: 'forks'`, `fileParallelism: true`,
   `--maxWorkers=2`를 사용한다. Hosted CI는 두 runner가 각각 독립 PostgreSQL service와 Vitest `1/2`, `2/2` shard를
   소유하고 shard 안에서는 `--maxWorkers=1`을 유지한다. E2E는 `fileParallelism: false`, `--maxWorkers=1`을 유지한다.
+- Integration shard는 파일을 path hash 대신 CI 실행 시간 표 `test/setup/integration-shard-durations.json`으로 나눈다
+  (`test/setup/integration-shard-sequencer.ts`). 표에 없는 새 spec은 Vitest 기본 path hash로 배정되고, 표에만 남은 지운 spec은
+  `test/architecture/testing/integration-shard-sequencer.spec.ts`가 거부한다. 표는 CI shard job log(`gh run view --job <id> --log`)
+  여러 run의 파일별 시간 중앙값으로 `pnpm --dir apps/api test:integration:durations -- <log>...`가 다시 쓴다.
 - `test/operations`는 API code·schema·seed를 import하거나 실행하는 DB·reference data·운영 계약과 외부 provider/release smoke의 bounded contract를 검증한다. 실제 side effect 실행은 명시적 script와 env guard를 사용한다. API code 없이 infra·문서·workflow·배포 입력만 읽는 계약(배포 image·compose·SSM, secret bundle parity, backup drill, 관측 stack·경보, release evidence 문서, DB script TLS)은 infra 계약 project [`infra/contract-tests/`](../../../infra/contract-tests/README.md)에 두고 Infrastructure static gate가 실행한다.
 - Stress raw artifact는 `test/stress/reports/.tmp-*`에 mode `0600`으로 만들고 종료 시 제거한다. parser와 renderer source는 `test/stress/evidence`가 소유한다.
 - `jest` runner/dependency를 재도입하지 않는다.

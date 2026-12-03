@@ -23,6 +23,8 @@ import {
   isApiTestFile,
   isIntendedFanOut,
   NX_PRODUCT_LANES,
+  REPO_POLICY_PLAYWRIGHT_CONFIGS,
+  STATIC_PAGE_WEB_SOURCES,
   summarizeChangedPaths,
   WEB_TEST_API_SEED_FILES,
   withProjectLanes,
@@ -361,7 +363,6 @@ test('token, new screen and Storybook check paths select the storybook lane', ()
     'apps/web/src/styles/tokens/tokens.generated.css',
     'apps/web/src/styles/fonts.ts',
     'apps/web/src/screens/landing/LandingScreen.tsx',
-    'apps/web/playwright.storybook.config.ts',
     'apps/web/e2e/storybook/stories.storybook.ts',
     'apps/web/postcss.config.mjs',
     'apps/web/react-compiler.config.ts',
@@ -375,7 +376,8 @@ test('token, new screen and Storybook check paths select the storybook lane', ()
         shared: false,
         e2e: true,
         storybook: true,
-        infra: false,
+        // The generated token CSS is also a static page source (STATIC_PAGE_WEB_SOURCES).
+        infra: STATIC_PAGE_WEB_SOURCES.includes(path),
         repoPolicy: false,
         agentWorkflow: false,
       },
@@ -411,6 +413,54 @@ test('token, new screen and Storybook check paths select the storybook lane', ()
       path,
     );
   }
+  // The Storybook check config is also a Playwright config the workflow contract test reads (below).
+  assert.deepEqual(ciLanes(['apps/web/playwright.storybook.config.ts']), {
+    web: true,
+    api: false,
+    backoffice: false,
+    shared: false,
+    e2e: true,
+    storybook: true,
+    infra: false,
+    repoPolicy: true,
+    agentWorkflow: true,
+  });
+});
+
+// scripts/ci/contracts/workflow-command-boundary.test.mjs reads every Playwright config (the headless shell the browser
+// jobs install, the e2e CI globalTimeout), so a change to one also runs the repo-policy lane that holds that test.
+test('every tracked Playwright config selects the repo-policy lane that reads it', () => {
+  const configs = [...tracked]
+    .filter((path) => /(^|\/)playwright(\.[a-z]+)?\.config\.[cm]?[jt]s$/u.test(path))
+    .sort();
+  assert.ok(configs.includes('e2e/playwright.config.ts'), 'the Playwright configs are tracked');
+  assert.deepEqual([...REPO_POLICY_PLAYWRIGHT_CONFIGS].sort(), configs);
+  for (const path of configs) {
+    const lanes = ciLanes([path]);
+    assert.equal(lanes.repoPolicy, true, path);
+    assert.equal(lanes.agentWorkflow, true, path);
+  }
+  assert.equal(ciLanes(['apps/web/e2e/smoke.spec.ts']).repoPolicy, false);
+});
+
+// scripts/infra/user-host/static-pages.test.mjs checks the ingress static pages against the Web sources they copy, so a
+// change to one of those sources selects the infra lane that runs it. The list is what that test and its record read.
+test('every Web source the static pages copy selects the infra lane that checks the copies', () => {
+  const read = [
+    readFileSync(`${repoRoot}scripts/infra/user-host/static-pages.test.mjs`, 'utf8'),
+    readFileSync(`${repoRoot}scripts/infra/user-host/static-page-sources.json`, 'utf8'),
+  ].join('\n');
+  const sources = [...new Set(read.match(/apps\/web\/[\w./-]+\.[a-z]+/gu))].sort();
+  assert.ok(
+    sources.includes('apps/web/src/screens/ui/brand/art/logo-mark.png'),
+    'the sources are read',
+  );
+  assert.deepEqual([...STATIC_PAGE_WEB_SOURCES].sort(), sources);
+  for (const path of sources) {
+    assert.ok(tracked.has(path), `${path} is tracked`);
+    assert.equal(ciLanes([path]).infra, true, path);
+  }
+  assert.equal(ciLanes(['apps/web/src/screens/ui/brand/index.ts']).infra, false);
 });
 
 test('the storybook lane runs the static build and then the story visual check', () => {
@@ -418,7 +468,7 @@ test('the storybook lane runs the static build and then the story visual check',
   const steps = webWorkflow.split(/\n\s+- name:/u);
   const stepIndex = (command) => steps.findIndex((step) => step.includes(command));
   const build = stepIndex('pnpm --dir apps/web ci:storybook:build');
-  const browserInstall = stepIndex('playwright install --with-deps chromium');
+  const browserInstall = stepIndex('playwright install --with-deps --only-shell chromium');
   const visual = stepIndex('pnpm --dir apps/web ci:storybook:visual');
 
   assert.ok(build > 0 && browserInstall > build && visual > browserInstall);
@@ -462,7 +512,8 @@ test('the cross-app e2e workspace and every app path it imports select the e2e l
   const workspace = [...tracked].filter((path) => path.startsWith('e2e/'));
   assert.ok(workspace.includes('e2e/playwright.config.ts'), 'the e2e workspace is tracked');
   for (const path of workspace) {
-    const readHere = path === 'e2e/tsconfig.json';
+    // The workflow contract test reads the Playwright config too (every Playwright config, below).
+    const readHere = path === 'e2e/tsconfig.json' || REPO_POLICY_PLAYWRIGHT_CONFIGS.has(path);
     assert.deepEqual(
       ciLanes([path]),
       {
