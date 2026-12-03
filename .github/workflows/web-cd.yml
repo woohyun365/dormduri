@@ -23,6 +23,9 @@ on:
     secrets:
       AWS_PUBLISH_ROLE_ARN:
         required: true
+      # environment secret. 호출하는 workflow가 이름으로 넘겨야 deploy job이 그 environment 값을 받는다(안 넘기면 빈 문자열).
+      AWS_DEPLOY_ROLE_ARN:
+        required: true
       CLOUDFLARE_WEB_ANALYTICS_TOKEN:
         required: false
   workflow_dispatch:
