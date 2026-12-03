@@ -9,6 +9,9 @@
 - `dependencies/`: provider 계정 없이 dependency update 정책과 package-manager artifact 변경을 검증하는 bounded rehearsal
 - `git/`: commit message처럼 local Git hook과 CI가 공유하는 경량 repository contract
 - `github/`: account/repository control-plane을 mutate하지 않고 sanitized owner evidence만 수집하는 capability
+- `htyc.mjs`: agent workflow 진입 dispatcher. `node scripts/htyc.mjs <하위 명령> [인자…]`가 하위 명령 표대로 `agents/`의 module을
+  같은 process에서 실행하고, package alias(`claude:*`·`codex:*`·`plan:impact`)·hook·skill·agent 정의·지침이 이 경로로 부른다. Node
+  기본 module만 쓴다
 - `infra/check/`: 정적·container-backed 인프라 검증 진입점과 bounded validator
 - `infra/compose/`: Compose profile inventory 해석과 안전한 명령 조합
 - `infra/artifacts/`: image inventory와 공급망 고정값 검사

@@ -78,11 +78,11 @@ description: 이 저장소에서 Codex Parent가 bounded 읽기 작업을 KNU �
 
 ## 2. Dispatch 생성과 등록
 
-1. `pnpm -s codex:delegate -- lanes --spec <spec> --out <delegation.json>`을 실행합니다. 출력 `lanes`에서 lane마다
+1. `(cd "$(git rev-parse --show-toplevel)" && node scripts/htyc.mjs codex:delegate -- lanes --spec <spec> --out <delegation.json>)`을 실행합니다. 출력 `lanes`에서 lane마다
    `modelRequest`(`default`·`omitted`·`explicit`·`astra`), 역할·effort·model과 보류 사유(`deferred`)를 확인합니다.
    `deferred.stage`가 `delegation`이면 그 lane의 route·선택 사유(`reasons`), `dispatch`면 dispatch 사유와 `gaps`입니다.
    보류된 lane은 사유를 고치거나 Parent가 직접 합니다.
-2. `pnpm -s codex:register -- --dispatch <delegation.json>`으로 등록합니다. 출력의 `digest`는 수락 때 대조하므로 기록합니다.
+2. `(cd "$(git rev-parse --show-toplevel)" && node scripts/htyc.mjs codex:register -- --dispatch <delegation.json>)`으로 등록합니다. 출력의 `digest`는 수락 때 대조하므로 기록합니다.
 3. 출력의 `spawnArguments`를 바꾸지 않고 spawn 도구에 그대로 넘깁니다. 메시지에는 delegation 파일의 그 dispatch `contract`
    (objective, 범위, acceptance, stop·handoff 조건)를 담습니다. 등록이 없거나 인자가 다르면 hook이 spawn을 거부합니다
    ([등록·수락](../../../docs/development/agent-workflows/adapters/codex-native-registry.md#subagent-hook-guardrail과-완료-관측)).

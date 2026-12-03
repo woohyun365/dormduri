@@ -52,8 +52,8 @@ const CODE_KINDS = [
 test('the core manifest and the KNU binding validate with the retention vocabulary', async () => {
   const { loadWorkspaceLayout } = await layoutModule();
   const layout = loadWorkspaceLayout();
-  assert.equal(layout.core.schema, 'htc-workspace-layout-core/v1');
-  assert.equal(layout.binding.schema, 'htc-workspace-layout-binding/v1');
+  assert.equal(layout.core.schema, 'htyc-workspace-layout-core/v1');
+  assert.equal(layout.binding.schema, 'htyc-workspace-layout-binding/v1');
   // The core default names no KNU root.
   assert.doesNotMatch(
     readFileSync(resolve(repoRoot, MANIFEST_FILES[0]), 'utf8'),
@@ -155,7 +155,7 @@ test('manifest validation rejects unknown fields, values outside the vocabulary 
       ({ binding }) => (binding.roots.find((root) => root.overridable).overridable = 'yes'),
     ],
     ['path escape', ({ binding }) => (binding.roots[0].path = '../outside')],
-    ['schema', ({ core }) => (core.schema = 'htc-workspace-layout-core/v0')],
+    ['schema', ({ core }) => (core.schema = 'unknown-layout/v1')],
     // The guard matches these values against one path segment.
     ['retired root name with a slash', ({ binding }) => (binding.retiredRoots[0].name = 'a/b')],
     ['guard exclusion with a slash', ({ binding }) => binding.guardExclusions.push('apps/web/out')],
@@ -172,13 +172,13 @@ test('manifest validation rejects unknown fields, values outside the vocabulary 
   assert.doesNotThrow(() => validateWorkspaceLayout(readManifests()));
 });
 
-test('the core manifest holds the .htc workspace, its tracked allowlist, size limits and the checkpoint rule', async () => {
+test('the core manifest holds the .htyc workspace, its tracked allowlist, size limits and the checkpoint rule', async () => {
   const { loadWorkspaceLayout } = await layoutModule();
   const { core } = loadWorkspaceLayout();
   const workspace = core.roots.filter(
-    (root) => root.path === '.htc' || root.path.startsWith('.htc/'),
+    (root) => root.path === '.htyc' || root.path.startsWith('.htyc/'),
   );
-  // Plan 1절 `.htc` table: default-deny, tracked config·.gitignore·baselines·artifacts README·plans, vendored vendor.
+  // Plan 1절 `.htyc` table: default-deny, tracked config·.gitignore·baselines·artifacts README·plans, vendored vendor.
   assert.deepEqual(
     workspace.map((root) => [
       root.id,
@@ -190,14 +190,14 @@ test('the core manifest holds the .htc workspace, its tracked allowlist, size li
       root.ignorable ?? false,
     ]),
     [
-      ['workspace', '.htc', 'directory', 'ignored', null, null, false],
-      ['gitignore', '.htc/.gitignore', 'file', 'tracked', null, null, false],
-      ['config', '.htc/config.json', 'file', 'tracked', null, null, false],
-      ['baselines', '.htc/baselines', 'directory', 'tracked', null, null, false],
-      ['artifacts', '.htc/artifacts', 'directory', 'ignored', ['README.md'], null, false],
-      ['state', '.htc/state', 'directory', 'ignored', null, null, false],
-      ['plans', '.htc/plans', 'directory', 'tracked', null, null, true],
-      ['vendor', '.htc/vendor', 'directory', 'tracked', null, ['vendored'], false],
+      ['workspace', '.htyc', 'directory', 'ignored', null, null, false],
+      ['gitignore', '.htyc/.gitignore', 'file', 'tracked', null, null, false],
+      ['config', '.htyc/config.json', 'file', 'tracked', null, null, false],
+      ['baselines', '.htyc/baselines', 'directory', 'tracked', null, null, false],
+      ['artifacts', '.htyc/artifacts', 'directory', 'ignored', ['README.md'], null, false],
+      ['state', '.htyc/state', 'directory', 'ignored', null, null, false],
+      ['plans', '.htyc/plans', 'directory', 'tracked', null, null, true],
+      ['vendor', '.htyc/vendor', 'directory', 'tracked', null, ['vendored'], false],
     ],
   );
   assert.deepEqual(core.repositoryModes, ['managed', 'vendored']);

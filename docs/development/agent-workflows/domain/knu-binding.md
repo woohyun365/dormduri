@@ -1,6 +1,6 @@
 # KNU domain binding
 
-이 문서는 KNU Roommate 저장소가 [Domain/SWE/Web pack](./swe-web/README.md)과 [review criteria](../review-criteria/README.md)의
+이 문서는 dormduri 저장소가 [Domain/SWE/Web pack](./swe-web/README.md)과 [review criteria](../review-criteria/README.md)의
 binding 키에 주는 값입니다. pack과 기준 문서는 저장소 값을 쓰지 않고 `{{binding:<kind>.<key>}}`로만 가리키며, 그 값은 이 표가
 소유합니다. 문서 graph test가 pack·기준 문서의 binding 키가 이 표에 있는지 검사합니다.
 

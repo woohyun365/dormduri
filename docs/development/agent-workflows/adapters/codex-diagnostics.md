@@ -7,8 +7,8 @@
 ## Diagnostic contract
 
 **Codex 전용 호환 계약**입니다. 다른 host에 이 필드·CLI를 요구하지 않습니다.
-`pnpm codex:preflight` 또는
-`node scripts/agents/codex/session-preflight.mjs --resume --plan <repository-relative-plan> --json`이 소비합니다.
+`node scripts/htyc.mjs codex:preflight` 또는
+`node scripts/htyc.mjs codex:session-preflight --resume --plan <repository-relative-plan> --json`이 소비합니다.
 탐색은 공통 reader의 `.plans`입니다.
 
 `schemaVersion: 2`의 기존 CLI 옵션과 `resume.plan.{path,exists}`는 유지합니다.

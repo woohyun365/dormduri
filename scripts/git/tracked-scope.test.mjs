@@ -40,19 +40,19 @@ function write(root, path, content) {
   writeFileSync(resolve(root, path), content);
 }
 
-// A consumer repository whose .htc/.gitignore is the draft (plus `!/vendor/` when vendored). Files are staged; `force`
+// A consumer repository whose .htyc/.gitignore is the draft (plus `!/vendor/` when vendored). Files are staged; `force`
 // stages an ignored file with `git add -f`.
 function consumerRepository(t, files, { vendored = false, rules = [] } = {}) {
-  const root = realpathSync(mkdtempSync(resolve(tmpdir(), 'htc-scope-')));
+  const root = realpathSync(mkdtempSync(resolve(tmpdir(), 'htyc-scope-')));
   t.after(() => rmSync(root, { force: true, recursive: true }));
   const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   git('init', '-q');
   write(
     root,
-    '.htc/.gitignore',
+    '.htyc/.gitignore',
     `${[...MANAGED_GITIGNORE, ...(vendored ? ['!/vendor/'] : []), ...rules].join('\n')}\n`,
   );
-  assert.equal(git('add', '.htc/.gitignore').status, 0);
+  assert.equal(git('add', '.htyc/.gitignore').status, 0);
   for (const [path, content, { force = false } = {}] of files) {
     write(root, path, content);
     const added = git('add', ...(force ? ['-f'] : []), path);
@@ -69,11 +69,11 @@ const plan = (checkpoint) =>
 test('consumer files on the allowlist within the limits pass and the tracked capacity is reported', async (t) => {
   const { checkTrackedScope } = await scopeModule();
   const root = consumerRepository(t, [
-    ['.htc/config.json', '{"schema":"htc-config/v1"}\n'],
-    ['.htc/baselines/lint.json', '{}\n'],
-    ['.htc/artifacts/README.md', '# Artifacts\n'],
+    ['.htyc/config.json', '{"schema":"htyc-config/v1"}\n'],
+    ['.htyc/baselines/lint.json', '{}\n'],
+    ['.htyc/artifacts/README.md', '# Artifacts\n'],
     [
-      '.htc/plans/alpha-plan.md',
+      '.htyc/plans/alpha-plan.md',
       plan(
         '- 2026-10-26\n  - 상태: RED\n  - 다음 행동: GREEN\n  - 근거: [log](../artifacts/p1/red.log)\n',
       ),
@@ -86,11 +86,11 @@ test('consumer files on the allowlist within the limits pass and the tracked cap
   assert.deepEqual(
     report.files.map((file) => file.path),
     [
-      '.htc/.gitignore',
-      '.htc/artifacts/README.md',
-      '.htc/baselines/lint.json',
-      '.htc/config.json',
-      '.htc/plans/alpha-plan.md',
+      '.htyc/.gitignore',
+      '.htyc/artifacts/README.md',
+      '.htyc/baselines/lint.json',
+      '.htyc/config.json',
+      '.htyc/plans/alpha-plan.md',
     ],
   );
   assert.equal(
@@ -104,62 +104,62 @@ test('an ignored workspace file tracked with git add -f is reported as forced tr
   const root = consumerRepository(
     t,
     [
-      ['.htc/state/session.json', '{}\n', { force: true }],
-      ['.htc/artifacts/p1/red.log', 'x\n', { force: true }],
+      ['.htyc/state/session.json', '{}\n', { force: true }],
+      ['.htyc/artifacts/p1/red.log', 'x\n', { force: true }],
       // `!/config.json` admits no other config file.
-      ['.htc/config.yaml', 'a: 1\n', { force: true }],
+      ['.htyc/config.yaml', 'a: 1\n', { force: true }],
       // Managed mode: vendor/ is not on the allowlist.
-      ['.htc/vendor/plugin.json', '{}\n', { force: true }],
+      ['.htyc/vendor/plugin.json', '{}\n', { force: true }],
       // A rule added by hand opens a path the manifest does not allow.
-      ['.htc/notes/todo.md', 'x\n'],
+      ['.htyc/notes/todo.md', 'x\n'],
     ],
     { rules: ['!/notes/'] },
   );
   assert.deepEqual(kinds(checkTrackedScope(root, consumer()).issues), [
-    ['.htc/artifacts/p1/red.log', 'tracked-forced'],
-    ['.htc/config.yaml', 'tracked-forced'],
-    ['.htc/notes/todo.md', 'tracked-forced'],
-    ['.htc/state/session.json', 'tracked-forced'],
-    ['.htc/vendor/plugin.json', 'tracked-forced'],
+    ['.htyc/artifacts/p1/red.log', 'tracked-forced'],
+    ['.htyc/config.yaml', 'tracked-forced'],
+    ['.htyc/notes/todo.md', 'tracked-forced'],
+    ['.htyc/state/session.json', 'tracked-forced'],
+    ['.htyc/vendor/plugin.json', 'tracked-forced'],
   ]);
 });
 
 test('files over the size limits are reported: 128 KiB per file, 256 KiB per vendor file and 4 MiB in vendor', async (t) => {
   const { checkTrackedScope } = await scopeModule();
   const vendorFiles = Array.from({ length: 16 }, (_, index) => [
-    `.htc/vendor/part-${String(index).padStart(2, '0')}.js`,
+    `.htyc/vendor/part-${String(index).padStart(2, '0')}.js`,
     'v'.repeat(256 * KIB),
   ]);
   const root = consumerRepository(
     t,
     [
-      ['.htc/plans/edge-plan.md', 'x'.repeat(128 * KIB)],
-      ['.htc/plans/big-plan.md', 'x'.repeat(128 * KIB + 1)],
-      ['.htc/baselines/big.json', 'x'.repeat(128 * KIB + 1)],
+      ['.htyc/plans/edge-plan.md', 'x'.repeat(128 * KIB)],
+      ['.htyc/plans/big-plan.md', 'x'.repeat(128 * KIB + 1)],
+      ['.htyc/baselines/big.json', 'x'.repeat(128 * KIB + 1)],
       ...vendorFiles,
-      ['.htc/vendor/big.js', 'v'.repeat(256 * KIB + 1)],
+      ['.htyc/vendor/big.js', 'v'.repeat(256 * KIB + 1)],
     ],
     { vendored: true },
   );
   const { issues, report } = checkTrackedScope(root, consumer());
   assert.deepEqual(kinds(issues), [
-    ['.htc/baselines/big.json', 'tracked-too-large'],
-    ['.htc/plans/big-plan.md', 'tracked-too-large'],
-    ['.htc/vendor', 'tracked-total-too-large'],
-    ['.htc/vendor/big.js', 'tracked-too-large'],
+    ['.htyc/baselines/big.json', 'tracked-too-large'],
+    ['.htyc/plans/big-plan.md', 'tracked-too-large'],
+    ['.htyc/vendor', 'tracked-total-too-large'],
+    ['.htyc/vendor/big.js', 'tracked-too-large'],
   ]);
   // Sixteen vendor files at the per-file limit fill the 4 MiB total exactly.
-  assert.ok(report.files.some((file) => file.path === '.htc/vendor/part-15.js'));
+  assert.ok(report.files.some((file) => file.path === '.htyc/vendor/part-15.js'));
 });
 
 test('only .gitignore decides forced tracking, not the user exclude file or info/exclude', async (t) => {
   const { checkTrackedScope } = await scopeModule();
   const root = consumerRepository(t, [
-    ['.htc/config.json', '{}\n'],
-    ['.htc/plans/a-plan.md', '# A\n'],
+    ['.htyc/config.json', '{}\n'],
+    ['.htyc/plans/a-plan.md', '# A\n'],
   ]);
   const excludes = resolve(root, '.git/user-excludes');
-  writeFileSync(excludes, '.htc/\n');
+  writeFileSync(excludes, '.htyc/\n');
   assert.equal(
     spawnSync('git', ['config', 'core.excludesFile', excludes], { cwd: root }).status,
     0,
@@ -171,13 +171,13 @@ test('only .gitignore decides forced tracking, not the user exclude file or info
 test('a file with a NUL byte is reported as binary', async (t) => {
   const { checkTrackedScope } = await scopeModule();
   const root = consumerRepository(t, [
-    ['.htc/baselines/data.bin', Buffer.from([0x50, 0x00, 0x51])],
-    ['.htc/plans/odd-plan.md', '# Odd\n\0\n'],
-    ['.htc/baselines/text.json', '{"a":"b"}\n'],
+    ['.htyc/baselines/data.bin', Buffer.from([0x50, 0x00, 0x51])],
+    ['.htyc/plans/odd-plan.md', '# Odd\n\0\n'],
+    ['.htyc/baselines/text.json', '{"a":"b"}\n'],
   ]);
   assert.deepEqual(kinds(checkTrackedScope(root, consumer()).issues), [
-    ['.htc/baselines/data.bin', 'tracked-binary'],
-    ['.htc/plans/odd-plan.md', 'tracked-binary'],
+    ['.htyc/baselines/data.bin', 'tracked-binary'],
+    ['.htyc/plans/odd-plan.md', 'tracked-binary'],
   ]);
 });
 
@@ -191,18 +191,18 @@ test('secret-like values are reported by pattern name and line without the value
     url: ['postgres://', 'app:', 'pass', 'word@db:5432/app'].join(''),
   };
   const root = consumerRepository(t, [
-    ['.htc/baselines/key.json', `{\n"pem": "${fakes.key}"\n}\n`],
-    ['.htc/config.json', `{"token":"${fakes.github}"}\n`],
-    ['.htc/plans/aws-plan.md', `# Aws\n\n${fakes.aws}\n`],
-    ['.htc/artifacts/README.md', `# Artifacts\n\n${fakes.url}\n`],
-    ['.htc/baselines/clean.json', '{"note":"no secret here"}\n'],
+    ['.htyc/baselines/key.json', `{\n"pem": "${fakes.key}"\n}\n`],
+    ['.htyc/config.json', `{"token":"${fakes.github}"}\n`],
+    ['.htyc/plans/aws-plan.md', `# Aws\n\n${fakes.aws}\n`],
+    ['.htyc/artifacts/README.md', `# Artifacts\n\n${fakes.url}\n`],
+    ['.htyc/baselines/clean.json', '{"note":"no secret here"}\n'],
   ]);
   const { issues } = checkTrackedScope(root, consumer());
   assert.deepEqual(kinds(issues), [
-    ['.htc/artifacts/README.md:3', 'tracked-secret'],
-    ['.htc/baselines/key.json:2', 'tracked-secret'],
-    ['.htc/config.json:1', 'tracked-secret'],
-    ['.htc/plans/aws-plan.md:3', 'tracked-secret'],
+    ['.htyc/artifacts/README.md:3', 'tracked-secret'],
+    ['.htyc/baselines/key.json:2', 'tracked-secret'],
+    ['.htyc/config.json:1', 'tracked-secret'],
+    ['.htyc/plans/aws-plan.md:3', 'tracked-secret'],
   ]);
   const text = JSON.stringify(issues);
   for (const value of Object.values(fakes)) assert.equal(text.includes(value), false, value);
@@ -229,13 +229,13 @@ test('checkpoint entries with an unknown field, a missing required field or a th
     '  - 다음 행동: 줄이기',
     '',
   ].join('\n');
-  const root = consumerRepository(t, [['.htc/plans/alpha-plan.md', plan(checkpoint)]]);
+  const root = consumerRepository(t, [['.htyc/plans/alpha-plan.md', plan(checkpoint)]]);
   const issues = checkTrackedScope(root, consumer()).issues;
   // The plan header takes 11 lines before the first entry (line 12).
   assert.deepEqual(kinds(issues), [
-    ['.htc/plans/alpha-plan.md:20', 'checkpoint-unknown-field'],
-    ['.htc/plans/alpha-plan.md:21', 'checkpoint-missing-field'],
-    ['.htc/plans/alpha-plan.md:24', 'checkpoint-field-too-long'],
+    ['.htyc/plans/alpha-plan.md:20', 'checkpoint-unknown-field'],
+    ['.htyc/plans/alpha-plan.md:21', 'checkpoint-missing-field'],
+    ['.htyc/plans/alpha-plan.md:24', 'checkpoint-field-too-long'],
   ]);
   assert.match(issues[1].hint, /다음 행동/u);
 });
@@ -340,12 +340,12 @@ test('only the Checkpoint section is read, outside fenced code', async () => {
 
 test('the guard reads the staged content, not the working tree', async (t) => {
   const { checkTrackedScope } = await scopeModule();
-  const root = consumerRepository(t, [['.htc/baselines/lint.json', '{}\n']]);
-  writeFileSync(resolve(root, '.htc/baselines/lint.json'), Buffer.from([0x00]));
+  const root = consumerRepository(t, [['.htyc/baselines/lint.json', '{}\n']]);
+  writeFileSync(resolve(root, '.htyc/baselines/lint.json'), Buffer.from([0x00]));
   assert.deepEqual(checkTrackedScope(root, consumer()).issues, []);
-  spawnSync('git', ['add', '.htc/baselines/lint.json'], { cwd: root });
+  spawnSync('git', ['add', '.htyc/baselines/lint.json'], { cwd: root });
   assert.deepEqual(kinds(checkTrackedScope(root, consumer()).issues), [
-    ['.htc/baselines/lint.json', 'tracked-binary'],
+    ['.htyc/baselines/lint.json', 'tracked-binary'],
   ]);
 });
 
@@ -368,7 +368,7 @@ test('this repository: the binding allowlist passes and .claude files are left t
 
 test('in a binding repository a forced file in an agent root is reported, product documents are not read', async (t) => {
   const { checkTrackedScope } = await scopeModule();
-  const root = realpathSync(mkdtempSync(resolve(tmpdir(), 'htc-scope-binding-')));
+  const root = realpathSync(mkdtempSync(resolve(tmpdir(), 'htyc-scope-binding-')));
   t.after(() => rmSync(root, { force: true, recursive: true }));
   const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   git('init', '-q');
@@ -407,7 +407,7 @@ test('in a binding repository a forced file in an agent root is reported, produc
 
 test('a binding root mapped to a core root takes the core root limits', async (t) => {
   const { checkTrackedScope } = await scopeModule();
-  const root = realpathSync(mkdtempSync(resolve(tmpdir(), 'htc-scope-mapped-')));
+  const root = realpathSync(mkdtempSync(resolve(tmpdir(), 'htyc-scope-mapped-')));
   t.after(() => rmSync(root, { force: true, recursive: true }));
   const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   git('init', '-q');

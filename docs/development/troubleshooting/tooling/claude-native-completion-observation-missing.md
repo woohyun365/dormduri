@@ -6,13 +6,13 @@
 
 ## 증상
 
-Child가 끝났는데 `pnpm claude:native complete --task <taskId> --input <JSON file>`가 다음 오류로 거부됩니다.
+Child가 끝났는데 `node scripts/htyc.mjs claude:native complete --task <taskId> --input <JSON file>`가 다음 오류로 거부됩니다.
 
 ```text
 no-completion-observation
 ```
 
-`pnpm claude:native settle --task <taskId>`는 같은 상태를 다음 문구로 거부합니다.
+`node scripts/htyc.mjs claude:native settle --task <taskId>`는 같은 상태를 다음 문구로 거부합니다.
 
 ```text
 cannot settle yet (no-completion-observation): wait for the completed task-notification, then settle

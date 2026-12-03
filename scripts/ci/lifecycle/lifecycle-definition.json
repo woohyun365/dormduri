@@ -68,7 +68,7 @@
     {
       "id": "P-INIT",
       "state": "uninitialized",
-      "input": ["repo binding(`.htc/config`. 이름 대응만 하는 저장소는 manifest의 대응 항목)"],
+      "input": ["repo binding(`.htyc/config`. 이름 대응만 하는 저장소는 manifest의 대응 항목)"],
       "strength": ["deterministic-static"],
       "confirmer": "setup",
       "hook": "판정만",

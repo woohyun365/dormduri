@@ -422,7 +422,7 @@ function asList(value) {
   return Array.isArray(value) ? value : [];
 }
 
-// pnpm codex:completion -- --lane <laneId> --token <dispatch token> --role <agent_type> --model <contract model>
+// node scripts/htyc.mjs codex:completion -- --lane <laneId> --token <dispatch token> --role <agent_type> --model <contract model>
 //   [--session <parent thread id>] [--retry]
 // The role and model are the lane contract (route role, profile model); with --retry they are the recovery decision's
 // retry route and the check reads the retry task path. The session defaults to CODEX_THREAD_ID, which Codex sets for the

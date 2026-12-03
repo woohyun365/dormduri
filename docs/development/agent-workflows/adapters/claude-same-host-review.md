@@ -4,7 +4,7 @@
 
 ## Same-host independent review
 
-Reviewer 입력은 `pnpm claude:native review`로 만듭니다. `--subject <taskId>`만 주면 관측이 정산된 subject의 이번 회차
+Reviewer 입력은 `node scripts/htyc.mjs claude:native review`로 만듭니다. `--subject <taskId>`만 주면 관측이 정산된 subject의 이번 회차
 `snapshotDigest`와 `logHeader`를 출력하고, 완료 관측이 없으면 거부합니다. Runner는 `logHeader`를 검증 로그 첫 줄에 두고
 각 실행을 `{command, exit, environment, observedResult, outputPaths, sourceDigest}` 기록으로 남깁니다. Parent subject
 `review-run` 2회차부터는 앞 회차 record를 그 log 그대로 이어 쓸 수 있고 선택 필드 `carriedFrom`(그 log를 만든 회차 reviewId)을
@@ -64,7 +64,7 @@ review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인�
 `reviewerRole`과 prompt 기록에 남깁니다. `--parent-subject`는 등록할 세션을
 알 수 없으므로 `--session`이 필요합니다. Helper는 complete를 호출하지 않으며 정산은 아래 규칙을 따릅니다.
 
-`pnpm claude:native review-run`은 한 회차의 dispatch를 한 명령으로 묶습니다. `review`의 인자와 `--out <dir>`(저장소 안 ignored
+`node scripts/htyc.mjs claude:native review-run`은 한 회차의 dispatch를 한 명령으로 묶습니다. `review`의 인자와 `--out <dir>`(저장소 안 ignored
 디렉터리. Packet 디렉터리·native task 기록·subject `paths` 안이면 `out-directory-required`로 거부)을 받아 결정적 검사, `review`, 역할 선택, 구성원마다 `prepare`를 이어 실행합니다.
 등록이 끝나면 선택기 그림자 기록 `.artifacts/tools/evidence-selector/shadow/<reviewId>.json`을 씁니다
 ([`evidence-selector.mjs`](../../../../scripts/agents/common/evidence-selector.mjs)). `--basis` commit의 test 읽기 index로 고른 test(R1
@@ -260,8 +260,8 @@ Reviewer는 write 범위가 비어 있으므로 정산 drift를 의존 집합으
 mismatch` 대조는 그대로입니다. 저장소 전체로 판정하는 조건은 [registry 8단계](./claude-native-registry.md)를 따릅니다.
 
 Adapter identity drift(`adapter/role/settings drift`)는 등록 때의 identity와 hook·정산 시점의 identity가 다르면 거부합니다. Identity의
-source digest는 `native-session.mjs`와 그것이 동적 import하는 등록·정산 진입 `native-task-helper.mjs`에서 시작하는 정적 import
-닫힘의 파일들로 계산합니다. 경로는 제한하지 않으므로 `scripts/agents/common`의 contract·policy module과 `scripts/artifacts`·
+source digest는 `native-session.mjs`, 그것이 동적 import하는 등록·정산 진입 `native-task-helper.mjs`, project hook이 이 registry를
+부르는 진입 dispatcher `scripts/htyc.mjs`에서 시작하는 정적 import 닫힘의 파일들로 계산합니다. 경로는 제한하지 않으므로 `scripts/agents/common`의 contract·policy module과 `scripts/artifacts`·
 `scripts/ci/lifecycle`의 import된 module이 들고, 목록은 test가 고정합니다. 역할 파일과 `.claude/settings.json`·
 `.claude/settings.local.json`의 digest는 그대로 identity에 듭니다. `scripts/agents/claude`·`scripts/agents/common`의 `*.mjs` 가운데
 닫힘 밖 파일(dispatch 전 검사 도구, ledger 도구 등)은 등록·정산 판정에 쓰이지 않으므로, 등록 뒤 바뀌거나 생기거나 사라져도
@@ -350,7 +350,7 @@ reviewer task(Parent reviewer는 prompt의 `KNU_REVIEW_PACKET_FILE:` 줄, native
 열림 기록을 쓰기 전 helper가 등록한 것이라 닫힘 기록이 생기지 않을 수 있으므로, 닫힘 기록의 `taskId`가 기준 task이거나 기준
 task에 완료 관측(`completion.json`)이 있으면 닫힌 것으로 봅니다. 정산하지 않을 task는 release해 기준 task에서 뺍니다. `.plans`
 promote·상태 정정 전 결속 확인은 이 규칙으로 열린 packet의 `.inputs.json`을 봅니다
-(`node scripts/agents/claude/review-packet-open.mjs --paths <경로>[,<경로>…]`가 그 경로를 결속한 packet마다 상태를 내고 열린 packet이
+(`node scripts/htyc.mjs claude:review-packet-open --paths <경로>[,<경로>…]`가 그 경로를 결속한 packet마다 상태를 내고 열린 packet이
 있거나 읽을 수 없는 task 기록(어느 packet의 기준 task인지 알 수 없음)이 있으면 exit 1이며, 다른 checkout root로 등록된 task(저장소 경로가 바뀌기 전 등록 등, registry가 `foreign task`로 읽지 않음)는 기준 task에서 빼고, launch 없이 만료된 기준 task의 packet은 `open-expired-unlaunched`로 따로 세고 막지 않습니다).
 
 ### 리뷰 입력 사본
@@ -421,5 +421,5 @@ non-PASS 구성원을 처분 기록으로 마감할 때는 결과를 전달한 �
 못합니다.
 
 세션 종료·취소·권한 거부로 Post 이벤트가 없으면 실제 child 종료를 먼저 확인한 뒤
-`pnpm claude:native release --task <taskId> --ended`로 그 task만 닫습니다. Timeout/만료를 종료 증거로 추측하지
+`node scripts/htyc.mjs claude:native release --task <taskId> --ended`로 그 task만 닫습니다. Timeout/만료를 종료 증거로 추측하지
 않습니다. Release는 작업 완료가 아닙니다.

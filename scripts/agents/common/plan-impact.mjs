@@ -2,7 +2,7 @@
 // and checks that nothing is left unclassified or outside the blocks a plan revision reviews.
 // Procedure: docs/development/troubleshooting/tooling/agent-plan-impact-inventory-misses.md
 //
-// Usage: pnpm plan:impact -- --spec <dir> [--root <repo>] [--out <dir>]
+// Usage: node scripts/htyc.mjs plan:impact -- --spec <dir> [--root <repo>] [--out <dir>]
 // The spec directory holds the inputs described in readSpec(). Output goes to `--out` or
 // `.artifacts/tools/plan-impact/<spec directory name>/`. Exit 1 when any check fails; exit 2 without output for
 // usage errors and specs that cannot be read (invalid JSON or config, malformed line ranges).

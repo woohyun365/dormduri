@@ -199,7 +199,7 @@ test('settings connect real project hooks without overriding auto/Home/plugins/t
   // A separate entry keeps the file guard's exit rules apart from the task hook's.
   assert.equal(settings.hooks.PreToolUse.length, 2);
   assert.equal(settings.hooks.PreToolUse[1].matcher, 'Edit|Write|NotebookEdit');
-  const hook = 'node "$CLAUDE_PROJECT_DIR/scripts/agents/claude/native-session.mjs" --hook';
+  const hook = 'node "$CLAUDE_PROJECT_DIR/scripts/htyc.mjs" claude:native-session --hook';
   assert.deepEqual(settings.hooks.PreToolUse[0].hooks, [
     { type: 'command', command: hook, timeout: 10 },
   ]);
@@ -2044,7 +2044,7 @@ test('the hook git calls share one timeout below every native-session hook timeo
   )
     .flat()
     .flatMap((matcher) => matcher.hooks)
-    .filter((hook) => hook.command.includes('scripts/agents/claude/native-session.mjs'));
+    .filter((hook) => hook.command.includes('scripts/htyc.mjs" claude:native-session '));
   assert.ok(hooks.length >= 5, 'native-session hooks read from settings');
   for (const hook of hooks)
     assert.ok(
@@ -2859,7 +2859,7 @@ test('SessionStart points the Lead at prepare and the full invocation', (t) => {
     session_id: f.event.session_id,
     cwd: f.root,
   }).hookSpecificOutput.additionalContext;
-  assert.match(context, /pnpm claude:native prepare --spec <JSON file>/u);
+  assert.match(context, /node scripts\/htyc\.mjs claude:native prepare --spec <JSON file>/u);
   // The routine call is the whole returned invocation; the short input stays a helper output, not the guidance.
   assert.match(context, /call Agent with the full invocation/u);
   assert.doesNotMatch(context, /agentInput/u);
@@ -4755,8 +4755,8 @@ test('a quote-check output is refused for a task that is not a researcher settle
 
 // ---- Adapter identity follows the modules the registry loads (OSS-RL P2 RED 4). ----
 // The source digest covers the static import closure of the registry and the task helper, wherever
-// those modules live. A change to another script in the two agent directories is recorded at
-// settlement and refused nowhere.
+// those modules live, and the dispatcher the hooks run them through (13 R7). A change to another
+// script in the two agent directories is recorded at settlement and refused nowhere.
 const SCRIPTS_ROOT = resolve(import.meta.dirname, '../../../..');
 const IDENTITY_CLOSURE = [
   'scripts/agents/claude/model-policy.mjs',
@@ -4787,14 +4787,21 @@ const IDENTITY_CLOSURE = [
   'scripts/ci/lifecycle/document-header.mjs',
   'scripts/ci/lifecycle/lifecycle-section.mjs',
   'scripts/ci/lifecycle/policy-first-check.mjs',
+  'scripts/htyc.mjs',
 ];
 // A private copy of the scripts the registry loads, so a case can change a module without touching
 // this checkout. The copy computes its identity from its own files.
+// The entry scripts at the top of scripts/: the dispatcher the hooks run is in the identity closure (13 R7).
+function copyEntryScripts(target) {
+  for (const name of readdirSync(join(SCRIPTS_ROOT, 'scripts')).filter((n) => n.endsWith('.mjs')))
+    cpSync(join(SCRIPTS_ROOT, 'scripts', name), join(target, 'scripts', name));
+}
 async function scriptsCopy(t) {
   const copy = realpathSync(mkdtempSync(join(tmpdir(), 'native-scripts-')));
   t.after(() => rmSync(copy, { recursive: true, force: true }));
   for (const dir of ['agents', 'artifacts', 'ci/lifecycle'])
     cpSync(join(SCRIPTS_ROOT, 'scripts', dir), join(copy, 'scripts', dir), { recursive: true });
+  copyEntryScripts(copy);
   const module = await import(
     pathToFileURL(join(copy, 'scripts/agents/claude/native-session.mjs')).href
   );
@@ -4850,7 +4857,7 @@ function copiedTask(t, module) {
   return { ...g, call, complete };
 }
 
-test('the identity closure is the static imports of the registry and the task helper (RL-P2 RED 4)', () => {
+test('the identity closure is the static imports of the registry and the task helper and the dispatcher (RL-P2 RED 4, 13 R7)', () => {
   assert.equal(
     typeof sessionModule.claudeIdentityClosure,
     'function',
@@ -4886,6 +4893,7 @@ async function taskInScriptsCheckout(t) {
   writeFileSync(join(root, '.git/info/exclude'), '.artifacts/\n');
   for (const dir of ['agents', 'artifacts', 'ci/lifecycle'])
     cpSync(join(SCRIPTS_ROOT, 'scripts', dir), join(root, 'scripts', dir), { recursive: true });
+  copyEntryScripts(root);
   execFileSync('git', ['add', 'scripts'], { cwd: root });
   execFileSync(
     'git',
@@ -4976,6 +4984,11 @@ for (const [kind, change] of [
   [
     'a closure module outside the agent directories',
     (copy) => appendFileSync(join(copy, 'scripts/artifacts/paths.mjs'), '\n// edited\n'),
+  ],
+  [
+    // 13 R7: the dispatcher the hooks run is in the identity closure.
+    'the dispatcher the hooks run',
+    (copy) => appendFileSync(join(copy, 'scripts/htyc.mjs'), '\n// edited\n'),
   ],
   [
     'the role file',

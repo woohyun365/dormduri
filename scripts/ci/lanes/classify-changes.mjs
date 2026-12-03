@@ -385,6 +385,7 @@ export const REPO_POLICY_PATHS = new Set([
   'SERVICE.md',
   'renovate.json',
   'scripts/README.md',
+  'scripts/htyc.mjs',
   '.editorconfig',
   '.gitignore',
   '.prettierignore',

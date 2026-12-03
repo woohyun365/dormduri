@@ -97,9 +97,12 @@ test('Codex implementations have one owner and no root compatibility imports rem
   const cli = resolve(root, 'scripts/agents/codex/session-preflight.mjs');
   assert.notEqual(statSync(cli).mode & 0o111, 0, 'direct preflight CLI stays executable');
   const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+  // The alias calls the dispatcher by name; the dispatcher table names the module.
+  assert.equal(manifest.scripts['codex:preflight'], 'node scripts/htyc.mjs codex:preflight');
+  const { SUBCOMMANDS } = await import('../../../htyc.mjs');
   assert.match(
-    manifest.scripts['codex:preflight'],
-    /scripts\/agents\/codex\/session-preflight\.mjs/u,
+    SUBCOMMANDS['codex:preflight'].module,
+    /^scripts\/agents\/codex\/session-preflight\.mjs$/u,
   );
 });
 

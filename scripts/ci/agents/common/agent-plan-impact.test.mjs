@@ -646,7 +646,13 @@ test('the impact tool stays OS-neutral: no shell, ripgrep or subprocess other th
   }
 });
 
-test('the root package script runs the impact tool', () => {
+test('the root package script runs the impact tool', async () => {
   const scripts = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')).scripts;
-  assert.equal(scripts['plan:impact'], 'node scripts/agents/common/plan-impact.mjs');
+  // The alias calls the dispatcher by name; the dispatcher table runs the impact module with no fixed argument.
+  assert.equal(scripts['plan:impact'], 'node scripts/htyc.mjs plan:impact');
+  const { SUBCOMMANDS } = await import('../../../htyc.mjs');
+  assert.deepEqual(SUBCOMMANDS['plan:impact'], {
+    module: 'scripts/agents/common/plan-impact.mjs',
+    args: [],
+  });
 });
