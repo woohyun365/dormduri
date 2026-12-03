@@ -386,16 +386,16 @@ test('every observed knu-delegate routine row has a classification preset its pr
     'RED 4: knu-delegate links the classification table',
   );
   const table = delegate.slice(delegate.indexOf('| 작업'), delegate.indexOf('상태는 adapter'));
-  const header = table
-    .split('\n')[0]
+  // The table is indented under its bullet: rows are read after trimming.
+  const lines = table.split('\n').map((line) => line.trim());
+  const header = lines[0]
     .slice(1, -1)
     .split('|')
     .map((cell) => cell.trim());
   const at = (name) => header.findIndex((cell) => cell.startsWith(name));
   const presetAt = at('분류 preset');
   assert.ok(presetAt > 0, `RED 4: the routine table has a preset column: ${header.join(' | ')}`);
-  const rows = table
-    .split('\n')
+  const rows = lines
     .slice(2)
     .filter((line) => line.startsWith('|'))
     .map((line) =>
