@@ -1,6 +1,6 @@
 # QA workflow
 
-인수 기준·독립성·증거 packet은 host 공통입니다. Codex의 독립 QA(`knu_reviewer`, Astra `review` profile)는
+인수 기준·독립성·증거 packet은 host 공통입니다. Codex의 독립 QA(`knu_reviewer`, `review` profile)는
 [Codex adapter](./adapters/codex.md)와 [채택 결정](./agentic-architecture-decisions.md)이 소유하며,
 Claude reviewer의 독립 검토로 그 requirement를 충족했다고 주장하지 않습니다. 반대로 Claude Code의 native
 read-only 여부는 [Claude adapter](./adapters/claude-code.md)의 실제 permission/tool 관측이 필요합니다.

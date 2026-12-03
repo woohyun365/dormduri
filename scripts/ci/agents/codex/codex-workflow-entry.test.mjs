@@ -426,7 +426,7 @@ test('bounded actual caller preserves leaf model/effort/recovery policy and enfo
   assert.equal(w.requiresIndependentReview, true);
   assert.equal(
     w.delegation.recommendedChildren[0].routeRecommendation.modelRecommendation.recommendedModel,
-    'gpt-6.1-sol',
+    'gpt-6.2-sol',
   );
   const leaf = recommendDelegation({
     envelope: w.envelope,
@@ -503,16 +503,16 @@ test('bounded actual caller preserves leaf model/effort/recovery policy and enfo
   assert.deepEqual(reportedOnly.errors, [
     'child lane legal-test completion refused: observation-missing',
   ]);
-  const solChild = reviewed(observedChildren(w.delegation, { model: 'gpt-6.1-sol' }));
+  const solChild = reviewed(observedChildren(w.delegation, { model: 'gpt-6.2-sol' }));
   const observed = validateCodexWorkflowResults(i, settled(solChild));
   assert.equal(observed.valid, true, JSON.stringify(observed.errors));
   assert.deepEqual(
     observed.completionChecks.map(({ laneId, accepted }) => [laneId, accepted]),
     [['legal-test', true]],
   );
-  // The lane contract asks for 6.1 Sol; an allowed Astra child of the same role does not complete it.
+  // The lane contract asks for 6.2 Sol; an allowed Astra child of the same role does not complete it.
   const [legalTest] = w.delegation.recommendedChildren;
-  assert.equal(getModelProfile(legalTest.routeRecommendation.profileId).model, 'gpt-6.1-sol');
+  assert.equal(getModelProfile(legalTest.routeRecommendation.profileId).model, 'gpt-6.2-sol');
   assert.deepEqual(
     validateCodexWorkflowResults(
       i,
@@ -520,7 +520,7 @@ test('bounded actual caller preserves leaf model/effort/recovery policy and enfo
     ).errors,
     ['child lane legal-test completion refused: model-mismatch'],
   );
-  // The 6.1 Sol attempt failed its result quality and retried one rung up: the Astra retry child completes the lane
+  // The 6.2 Sol attempt failed its result quality and retried one rung up: the Astra retry child completes the lane
   // only with its recovery decision, which names the retry route and task path.
   const { role, profileId } = legalTest.routeRecommendation;
   const retried = evaluateRecovery({
@@ -659,7 +659,7 @@ test('bounded actual caller preserves leaf model/effort/recovery policy and enfo
   );
   // Reviewer binding: a registered reviewer spawn on the review profile, covering every lane, whose latest round
   // reported the result; an earlier sibling round stays bound by its own acceptance.
-  const lanesOnly = observedChildren(w.delegation, { model: 'gpt-6.1-sol' });
+  const lanesOnly = observedChildren(w.delegation, { model: 'gpt-6.2-sol' });
   assert.deepEqual(validateCodexWorkflowResults(i, settled(lanesOnly)).errors, [
     'QA review has no registered reviewer spawn under this dispatch token',
   ]);
@@ -754,7 +754,7 @@ test('bounded actual caller preserves leaf model/effort/recovery policy and enfo
     validateCodexWorkflowResults(
       i,
       settled(
-        reviewed(lanesOnly, observedReviews({ laneIds: ['legal-test'], model: 'gpt-6.1-sol' })),
+        reviewed(lanesOnly, observedReviews({ laneIds: ['legal-test'], model: 'gpt-6-astra' })),
       ),
     ).errors,
     ['QA reviewer review_disp1_1 completion refused: pair-not-allowed'],

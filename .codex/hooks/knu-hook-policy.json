@@ -1,14 +1,14 @@
 {
   "schema": "knu-codex-hook-policy/v4",
-  "allowedModels": ["gpt-6-astra", "gpt-6-luna", "gpt-6.1-sol"],
+  "allowedModels": ["gpt-6-astra", "gpt-6-luna", "gpt-6.2-sol"],
   "allowedRoleModels": {
     "knu_explorer_medium": ["gpt-6-astra"],
-    "knu_explorer": ["gpt-6-astra", "gpt-6.1-sol"],
-    "knu_explorer_xhigh": ["gpt-6-astra", "gpt-6-luna", "gpt-6.1-sol"],
+    "knu_explorer": ["gpt-6-astra", "gpt-6.2-sol"],
+    "knu_explorer_xhigh": ["gpt-6-astra", "gpt-6-luna", "gpt-6.2-sol"],
     "knu_researcher_medium": ["gpt-6-astra"],
-    "knu_researcher": ["gpt-6-astra", "gpt-6.1-sol"],
-    "knu_researcher_xhigh": ["gpt-6-astra", "gpt-6.1-sol"],
-    "knu_reviewer": ["gpt-6-astra"]
+    "knu_researcher": ["gpt-6-astra", "gpt-6.2-sol"],
+    "knu_researcher_xhigh": ["gpt-6-astra", "gpt-6.2-sol"],
+    "knu_reviewer": ["gpt-6.2-sol"]
   },
   "roster": [
     "knu_explorer_medium",
