@@ -244,13 +244,14 @@ test('the Codex hook runs the edit sensors through the dispatcher inside codex s
 
 // R8: the skills anchor the helper's cwd at the repository root, as `pnpm -C <root>` (Claude) and `pnpm` choosing the
 // root package from a directory without a package.json (Codex) did. The fixture is a git repository with a copy of the
-// scripts, a plan under .plans and a docs/ directory; the session cwd is docs/.
+// scripts, a plan in the local plan directory and a docs/ directory; the session cwd is docs/.
 const CLAUDE_CALL =
   /\(cd "\$\{CLAUDE_PROJECT_DIR\}" && node scripts\/htyc\.mjs (claude:native) ([a-z-]+)\b[^`\n]*\)/gu;
 const CODEX_CALL =
   /\(cd "\$\(git rev-parse --show-toplevel\)" && node scripts\/htyc\.mjs (codex:[a-z]+)(?: -- ([a-z-]+))?\b[^`\n]*\)/gu;
 const ID = '00000000-0000-4000-8000-000000000000';
-const PLAN = '.plans/r8-plan.md';
+const PLANS = '.plans';
+const PLAN = `${PLANS}/r8-plan.md`;
 // Inputs without side effects whose output depends on the root the module takes: a relative path it resolves.
 const R8 = {
   'claude:native prepare': ['prepare', '--spec', 'r8-missing.json'],
@@ -310,7 +311,7 @@ function r8Repository(t) {
     },
   });
   cpSync(join(root, 'package.json'), join(repo, 'package.json'));
-  mkdirSync(join(repo, '.plans'));
+  mkdirSync(join(repo, PLANS));
   writeFileSync(join(repo, PLAN), '# R8\n\n- Plan ID: r8-plan\n- Status: proposed — 2026-12-03\n');
   mkdirSync(join(repo, 'docs'));
   spawnSync('git', ['init', '-q'], { cwd: repo });
