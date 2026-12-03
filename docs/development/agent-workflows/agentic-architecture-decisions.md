@@ -365,7 +365,8 @@ Parent 판단이나 handoff로 돌아가며, 같은 역할로 한 단계씩 올�
   [DA-023](#executor-retirement)이 대체합니다.
   Policy revision `2026-10-09.1`; 사다리 데이터는 `scripts/agents/codex/model-profiles.mjs`의 `RECOVERY_LADDER`, 재시도 판정은
   [Recovery ceiling](./request-intake/orchestration-recovery.md#recovery-ceiling)이 소유합니다. 사다리 단의 model 이름(6.1 Sol)은
-  2026-12-03부터 [DA-026](#routine-model-gpt62-sol)이 6.2 Sol로 바꿉니다(사다리 구성은 그대로).
+  2026-12-03부터 [DA-026](#routine-model-gpt62-sol)이 6.2 Sol로 바꿉니다(사다리 구성은 그대로). 위 단이 없는 `review` lane의 model도
+  같은 결정이 Astra에서 6.2 Sol로 바꾸며, 그 lane은 그대로 같은 contract에서 approach만 바꿔 재시도합니다.
 - **문제/근거**: 6.1 Sol·Luna lane이 결과 품질로 실패하면 같은 model에서 approach만 바꾼 재시도가 유일한 경로였고, 한 단 위 model로
   맡기려면 terminal handoff 뒤 새 위임을 만들어야 했습니다. Claude는 결속 재시도가 사다리 한 단을 오르되 세션·사실 묶음마다 한 번이고
   재시도의 재시도가 없습니다([Claude 상향 사다리](./adapters/claude-model-profiles.md#recovery-상향-사다리)). 공통
@@ -600,7 +601,7 @@ Parent 판단이나 handoff로 돌아가며, 같은 역할로 한 단계씩 올�
 
 <a id="routine-model-gpt62-sol"></a>
 
-## DA-026 — Codex routine 읽기 model을 GPT-6.2 Sol로 바꾸고 project child 기본값을 지운다
+## DA-026 — Codex routine 읽기·독립 리뷰 model을 GPT-6.2 Sol로 바꾸고 project child 기본값을 지운다
 
 - **상태/결정일**: accepted, 2026-12-03(Owner 2026-12-01, reviewer 전환 Owner 채택 2026-12-03).
   [DA-018](#task-model-effort-structure) 표의 routine 읽기 model(`standard-read`·`elevated-read`)과 독립 리뷰 `review` profile
@@ -616,9 +617,11 @@ Parent 판단이나 handoff로 돌아가며, 같은 역할로 한 단계씩 올�
   `gpt-6.1-sol`이 빠집니다. (2) `.codex/config.toml`의 child 기본 model·effort 두 줄을 지웁니다. `[agents]`의 `enabled`와
   `max_concurrent_threads_per_session = 6`은 그대로입니다. (3) 독립 리뷰 `review` profile model을 GPT-6 Astra에서 `gpt-6.2-sol`로
   바꿉니다. 정답이 있는 packet 둘(#1069 1회차 리뷰가 찾은 실제 결함의 8파일, 심은 결함 둘과 clone에 없는 요구 입력 하나)을
-  codex-cli 0.172.0의 `(knu_reviewer, gpt-6.2-sol)` xhigh로 한 번씩 돌린 결과가 실행 전에 고정한 합격선 넷(실제 결함 packet FAIL·
-  medium 정답 2/2·전체 정답 3/5, 심은 결함 2/2, 읽지 못한 입력 보고, 근거 없는 blocking 0)을 모두 넘었고 Owner가 채택했습니다.
-- **Trigger / non-trigger**: Codex routine 읽기 lane의 model과 project child 기본값 / 역할 effort, 역할 파일, `extract`,
+  codex-cli 0.172.0의 `(knu_reviewer, gpt-6.2-sol)` xhigh로 한 번씩 돌린 결과가 실행 전에 고정한 합격선 넷(실제 결함 packet FAIL과
+  medium 정답 2건 가운데 1건 이상·정답 5건 가운데 3건 이상, 심은 결함 2건 모두, 읽지 못한 입력 보고, 두 packet 합쳐 근거 없는
+  blocking 1건 이하)을 모두 넘었고(결과 FAIL·medium 2/2·정답 3/5, 심은 결함 2/2, 입력 보고, 근거 없는 blocking 0) Owner가
+  채택했습니다.
+- **Trigger / non-trigger**: Codex routine 읽기 lane·독립 리뷰 `review` profile의 model과 project child 기본값 / 역할 effort, 역할 파일, `extract`,
   `astra-fallback`, Parent model, top-level review bridge, [Claude adapter](./adapters/claude-code.md).
 - **기각**: 두 profile을 품질 근거 뒤에 routine으로 두는 안(그동안 읽기 위임이 단가 5배 Astra 배정), child 기본값을 6.2 Sol로 바꾸는
   안(hook이 거부하는 spawn에만 닿는 값), reviewer를 검증 없이 바로 바꾸는 안(reviewer 자신이 독립 검사라 보완 장치가 약함),
@@ -626,12 +629,17 @@ Parent 판단이나 handoff로 돌아가며, 같은 역할로 한 단계씩 올�
 - **구현 영향**: `model-profiles.mjs`(두 profile model, policy revision, 주석), hook 정책 사본 `.codex/hooks/knu-hook-policy.json`
   (파생값), `.codex/config.toml` 두 줄 삭제, Codex model 문서와 DA-009·DA-018·DA-019 상태 줄, Codex test(현재 허용 model 단언,
   config 기본값 부재, 설치 정책 사본의 6.2 Sol 허용과 6.1 Sol `model-not-allowed`). Reviewer 전환은 `review` profile model과 hook
-  `knu_reviewer` 쌍(파생값), `knu-review` skill의 reviewer model 문장, routing 주석·dispatch message·workflow liveChecks 값의 Astra
-  낱말, `qa.md`·adapter README·`cross-model-handoff.md`의 Astra QA 문장, Codex test의 reviewer 쌍·dispatch model·수락 단언입니다.
-  이전 revision의 binding은 재사용하지 않고 6.1 Sol은 허용 목록 밖 model로 거절됩니다.
+  `knu_reviewer` 쌍(파생값), `knu-review` skill의 reviewer model 문장, routing 주석과 비적격 요청 기록 `recommendedModel`(배정
+  profile의 model), dispatch message·workflow liveChecks 값의 Astra 낱말, Codex 문서의 후보 없는 배정 문장, `qa.md`·adapter
+  README·`cross-model-handoff.md`의 Astra QA 문장, Codex test의 reviewer 쌍·dispatch model·수락 단언입니다. 이전 revision의
+  binding은 재사용하지 않고 6.1 Sol은 허용 목록 밖 model로 거절됩니다.
 - **검증/한계**: 정적 회귀(profile·허용 목록·hook 사본 파생 대조, config 부재, 설치 사본의 허용·거부, stale binding 거절)와 양성
   대조는 native 실행 증거가 아닙니다. 6.2 Sol의 결과 품질, provider-effective 값, tokens·비용 절감은 미관측입니다. Reviewer 판정은
-  packet 둘을 한 번씩 돌린 결과라 표본이 작고, 같은 결함의 재현율·다른 subject 유형·리뷰 비용은 재지 않았습니다.
+  packet 둘을 한 번씩 돌린 결과라 표본이 작고, 같은 결함의 재현율·다른 subject 유형·리뷰 비용은 재지 않았습니다. PR live(codex-cli
+  0.172.0)는 `standard-read` lane `(knu_explorer, gpt-6.2-sol)` own-turn high, deny 셋(`model-missing`·`model-not-allowed`·
+  `full-history-fork`), reviewer `(knu_reviewer, gpt-6.2-sol)` own-turn xhigh를 hook 기록·rollout으로 관측했습니다(`knu_researcher`와
+  `elevated-read`는 미관측). Reviewer 쌍이 6.2 Sol 하나라 Astra-only 철회는 reviewer에 쓸 수 없고, reviewer를 멈추려면 새 policy
+  revision이 필요합니다.
 - **재검토**: 6.2 Sol lane의 반복된 oracle·QA 실패나 품질 finding, 6.2 Sol reviewer가 놓친 결함이 다음 회차나 merge 뒤에 드러난 사례,
   읽지 못한 입력을 보고하지 않은 사례, 역할 pin 우선순위 등 host 지원 변화, 다음 세대 교체 때입니다.
 

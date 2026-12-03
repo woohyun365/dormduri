@@ -30,8 +30,8 @@ child 경로가 없어 Lead가 맡습니다(`bounded-child` 요청은 spawn 없�
 기본 역할과 같고 이름·설명·effort만 다르며 test가 이를 결속합니다. Keyword, path, file count, LOC, broad verification
 하나만으로 계층을 올리지 않으며 같은 fact를 여러 composite category로 중복 계산하지 않습니다. Role 이름 자체는 live runtime
 지원 증거가 아닙니다. 호출 시점의 역할·(역할, model) 쌍·fork는 [hook guard](./codex-native-registry.md#subagent-hook-guardrail과-완료-관측)가 검사합니다. Low와 `max/ultra`는 일반 repository child route에 사용하지 않습니다. Low 역할도 없습니다.
-실패한 lane의 재시도는 한 번입니다. 결과 품질 실패는 같은 역할로 사다리 한 단 위 model(Luna → 6.2 Sol, 6.2 Sol → Astra)에서,
-근거·도구 실패와 Astra lane은 같은 contract에서 approach만 바꿔 실행하며 연쇄 상향은 없습니다([Recovery ceiling](../request-intake/orchestration-recovery.md#recovery-ceiling)).
+실패한 lane의 재시도는 한 번입니다. 결과 품질 실패는 같은 역할로 사다리 한 단 위 model(Luna → 6.2 Sol, 6.2 Sol 읽기 → Astra)에서,
+근거·도구 실패와 위 단이 없는 assignment lane(6.2 Sol reviewer, Astra `astra-fallback`)은 같은 contract에서 approach만 바꿔 실행하며 연쇄 상향은 없습니다([Recovery ceiling](../request-intake/orchestration-recovery.md#recovery-ceiling)).
 Role routing을 증명하지 못하면 역할을 prompt label로 가장하지 않고 single/sequential fallback을 사용합니다.
 
 Dispatch descriptor는 contract에서 `spawnArguments`(역할, profile model, 역할 pin effort, `fork_turns: none`)를 정하고, leader가

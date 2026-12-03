@@ -9,7 +9,7 @@ import {
   normalizeModelRequest,
 } from '../../../agents/codex/routing-policy.mjs';
 import * as routingPolicy from '../../../agents/codex/routing-policy.mjs';
-import { ALLOWED_CHILD_MODELS } from '../../../agents/codex/model-profiles.mjs';
+import { ALLOWED_CHILD_MODELS, getModelProfile } from '../../../agents/codex/model-profiles.mjs';
 
 const UNLISTED_MODEL = 'gpt-x-unlisted';
 
@@ -49,7 +49,8 @@ test('optional model advice keeps the semantic tier and admits a candidate role 
   }
 });
 
-test('model advice retains Astra for risk, QA, uncertainty and missing boundedness', () => {
+// A refused request keeps the route's assignment model: the 6.2 Sol reviewer for the QA kinds (DA-026), Astra otherwise.
+test('model advice keeps the assignment model for risk, QA, uncertainty and missing boundedness', () => {
   const cases = [
     { taskKind: 'architecture' },
     { taskKind: 'review' },
@@ -76,9 +77,10 @@ test('model advice retains Astra for risk, QA, uncertainty and missing boundedne
       purpose: 'pilot',
       verificationFacts: modelVerification(input.pass2Evidence),
     };
+    const qa = ['architecture', 'review', 'verification'].includes(patch.taskKind);
     assert.equal(
       selectAgentRoute(input).modelRecommendation.recommendedModel,
-      'gpt-6-astra',
+      qa ? 'gpt-6.2-sol' : 'gpt-6-astra',
       JSON.stringify(patch),
     );
   }
@@ -109,7 +111,7 @@ test('model advice retains Astra for risk, QA, uncertainty and missing boundedne
 });
 
 // A lane without an explicit request: the Parent names which Pass 2 facts verify which key; the function picks the
-// candidate profile the route admits (routing table rows 1-5) or returns nothing, which keeps the Astra assignment.
+// candidate profile the route admits (routing table rows 1-5) or returns nothing, which keeps the assignment (Astra for reads).
 test('a lane without a model request gets the candidate its Pass 2 result admits and nothing otherwise', () => {
   const READ_KEYS = ['acceptance', 'independentCheck'];
   const EXTRACT_KEYS = [
@@ -700,14 +702,17 @@ test('Luna extraction requires low-impact finite semantic work and never replace
   assert.equal(result.tier, 'medium');
   assert.equal(result.effort, 'xhigh');
   assert.equal(result.modelRecommendation.profileBinding.resolvedEffort, 'xhigh');
-  for (const patch of [
-    { impactRisk: 'medium' },
-    { impactRisk: 'high' },
-    ...['research', 'review', 'verification', 'architecture'].map((taskKind) => ({
-      taskKind,
-    })),
+  // A non-admitted request records the model of the route's assignment profile: Astra for reads, the 6.2 Sol
+  // reviewer for review kinds (DA-026).
+  for (const [patch, model] of [
+    [{ impactRisk: 'medium' }, 'gpt-6-astra'],
+    [{ impactRisk: 'high' }, 'gpt-6-astra'],
+    [{ taskKind: 'research' }, 'gpt-6-astra'],
+    ...['review', 'verification', 'architecture'].map((taskKind) => [{ taskKind }, 'gpt-6.2-sol']),
   ]) {
-    assert.equal(selectAgentRoute(make(patch)).modelRecommendation.recommendedModel, 'gpt-6-astra');
+    const route = selectAgentRoute(make(patch));
+    assert.equal(route.modelRecommendation.recommendedModel, model, JSON.stringify(patch));
+    assert.equal(getModelProfile(route.profileId).model, model, JSON.stringify(patch));
   }
   for (const key of [
     'acceptance',

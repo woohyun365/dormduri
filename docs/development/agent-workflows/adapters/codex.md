@@ -22,7 +22,7 @@ Codex 실행 접점은 여섯 층입니다. 각 층은 다른 층의 보장을 �
 
 ## Reference 문서
 
-Routine 순서는 이 문서에 있습니다. Cold-start 2단계가 보내는 [Astra 배정](#reasoning-effort-routing)의 역할·effort 배정 표는
+Routine 순서는 이 문서에 있습니다. Cold-start 2단계가 보내는 [후보 없는 배정](#reasoning-effort-routing)의 역할·effort 배정 표는
 [Effort routing](./codex-effort-routing.md)에 있고, 다음 세부는 필요할 때만 읽습니다.
 
 - [Effort routing](./codex-effort-routing.md): Pass 1·2 판정, child 계층과 역할 effort 배정 표, 재시도, dispatch
@@ -116,9 +116,9 @@ cohort 품질 근거·독립 QA를 마칠 때까지 Q(routine으로 쓰지 않�
 2. **Task→profile**: current Pass 2 사실에서 complete boundedness·빈 gap과 실제 oracle/검증 계획을 확인하고, 계층·impact가
    [후보 표](./codex-model-profiles.md#quality-gated-model-advice)의 한 행에 맞는지 봅니다. Medium 읽기는 `standard-read`, High·XHigh·impact high 읽기는 `elevated-read`, 고정 입력의
    low-impact 단일 추출은 `extract`입니다. 구현·디버깅·test는 위임하지 않고 Parent가 직접 합니다(routing gap `lead-task-kind`).
-   Risk/owner/의미상 복잡도가 다르거나 미채택 role이면 [Astra 배정](#reasoning-effort-routing)입니다.
+   Risk/owner/의미상 복잡도가 다르거나 미채택 role이면 [후보 없는 배정](#reasoning-effort-routing)(읽기 lane은 Astra)입니다.
    `modelRequest`를 생략한 lane은 `codex:delegate`가 Parent가 태그한 검증 fact로 맞는 행의 요청(`purpose=routine`)을
-   채우고(`defaultModelRequest()`), 맞는 행이 없으면 생략해 Astra 배정으로 둡니다.
+   채우고(`defaultModelRequest()`), 맞는 행이 없으면 생략해 후보 없는 배정으로 둡니다.
 3. **완전한 packet**: [request/context 계약](./codex-delegation.md#model-recommendation)의 `purpose=routine`, 현재
    profileBinding, scope/도구/쓰기 owner·사실/실패·acceptance·stop/return을 작성합니다. 최초 QA는 fresh source-first context입니다.
    Full history를 복사하지 않되 필요한 실패·제약을 생략하지 않습니다. Candidate의 미해결 실패는 새 lower-model task로 숨기지 않습니다.

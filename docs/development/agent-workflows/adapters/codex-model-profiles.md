@@ -7,15 +7,15 @@ routine 위임 순서는 진입 문서의 [Reasoning effort routing](./codex.md#
 ## Quality-gated model advice
 
 Pass 2 계층을 먼저 판정한 뒤 선택 입력 `modelRequest`가 있을 때만 finite model 후보를 추천합니다. API 입력에 요청이 없거나
-후보가 admission을 통과하지 못하면 [Astra 배정](./codex.md#reasoning-effort-routing)이 그대로입니다. `codex:delegate`는 요청을
-생략한 lane을 아래 표의 맞는 행으로 채우고, `false`면 Astra를 고정합니다. 결정적인 grep/check/list는 child 없이 도구로 처리합니다.
+후보가 admission을 통과하지 못하면 [후보 없는 배정](./codex.md#reasoning-effort-routing)(읽기 lane은 Astra, review 계열은 `review` profile)이 그대로입니다. `codex:delegate`는 요청을
+생략한 lane을 아래 표의 맞는 행으로 채우고, `false`면 후보 없는 배정을 고정합니다. 결정적인 grep/check/list는 child 없이 도구로 처리합니다.
 후보는 자기 역할 변형을 가지며, 그 역할의 pin effort가 곧 호출 effort입니다.
 
-| Candidate profile | model / 역할(effort)                                  | 계층·impact                      | 범위                                                                  | 운영    | 관측(own-turn)                                   |
-| ----------------- | ----------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------- | ------- | ------------------------------------------------ |
-| `extract`         | `gpt-6-luna` / `knu_explorer_xhigh`(xhigh)            | Medium, low                      | 고정 repository 입력·output schema·단일 semantic extraction·독립 검사 | routine | `knu_explorer_xhigh` `gpt-6-luna`/xhigh(0.160.0) |
-| `standard-read`   | `gpt-6.2-sol` / `knu_explorer`·`knu_researcher`(high) | Medium, low·medium               | lookup·analysis·research read-only, acceptance·독립 검사              | routine | `knu_explorer` `gpt-6.2-sol`/high(0.172.0)       |
-| `elevated-read`   | `gpt-6.2-sol` / `_xhigh` 읽기 역할(xhigh)             | High·XHigh 또는 impact high 읽기 | 위와 같음                                                             | routine | 미관측                                           |
+| Candidate profile | model / 역할(effort)                                  | 계층·impact                      | 범위                                                                  | 운영    | 관측(own-turn)                                                      |
+| ----------------- | ----------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------- | ------- | ------------------------------------------------------------------- |
+| `extract`         | `gpt-6-luna` / `knu_explorer_xhigh`(xhigh)            | Medium, low                      | 고정 repository 입력·output schema·단일 semantic extraction·독립 검사 | routine | `knu_explorer_xhigh` `gpt-6-luna`/xhigh(0.160.0)                    |
+| `standard-read`   | `gpt-6.2-sol` / `knu_explorer`·`knu_researcher`(high) | Medium, low·medium               | lookup·analysis·research read-only, acceptance·독립 검사              | routine | `knu_explorer` `gpt-6.2-sol`/high(0.172.0), `knu_researcher` 미관측 |
+| `elevated-read`   | `gpt-6.2-sol` / `_xhigh` 읽기 역할(xhigh)             | High·XHigh 또는 impact high 읽기 | 위와 같음                                                             | routine | 미관측                                                              |
 
 - Astra: Parent, 미해결 실패·위험/품질 gap, admission 밖 Pass 2 결과. 최종 QA(`knu_reviewer`)는 `review` profile의 GPT-6.2 Sol입니다([DA-026](../agentic-architecture-decisions.md#routine-model-gpt62-sol)).
 - 구현·디버깅·test(`implementation`·`debugging`·`test`)는 child에 위임하지 않고 Parent가 직접 합니다(routing gap `lead-task-kind`).
@@ -83,10 +83,10 @@ profile을 current source/config에 다시 승인해 복귀하며 허용 목록�
    테스트의 synthetic revision은 데이터 seam 검사이지 새 모델 실행·품질 증거가 아닙니다.
 5. **Data rollback도 새 revision**으로 게시하고 새 승인으로 연결합니다. 현재 validator가 installed data와 비교하는 것이지,
    과거 code와 binding을 함께 복원하는 운영자를 막는 monotonic history store는 아닙니다. Git revert만으로 옛 binding이나 허용 목록에서
-   빠진 모델을 되살리지 않습니다. 급한 중단은 registry/config를 바꾸기보다 아래 Astra-only 철회를 우선합니다.
+   빠진 모델을 되살리지 않습니다. 급한 중단은 registry/config를 바꾸기보다 아래 Astra-only 철회를 우선합니다. Reviewer는 그 철회로 Astra로 돌릴 수 없습니다(아래 절).
 
 Reproduction: `scripts/ci/agents/codex/codex-model-profiles.test.mjs`의 revision/rollback fingerprint 검사,
-`scripts/ci/agents/codex/codex-orchestration-policy.test.mjs`의 후보 없는 Astra 배정·stale binding 회귀, 역할 파일의 model
+`scripts/ci/agents/codex/codex-orchestration-policy.test.mjs`의 후보 없는 읽기 lane Astra 배정·stale binding 회귀, 역할 파일의 model
 pin·effort drift를 거절하는 `scripts/ci/agents/codex/project-codex-config.test.mjs`. 실제 설정 변경 없이 fixture로 검증합니다.
 Dispatch는 config 입력을 받지 않으므로 loaded config의 drift는 dispatch 회귀가 아니라 이 config test와 hook 관측이 맡습니다. Parent/default/reviewer generation은 별도 설정·권한 결정입니다.
 
@@ -102,7 +102,7 @@ Dispatch는 config 입력을 받지 않으므로 loaded config의 drift는 dispa
 Custom agent TOML의 model/effort는 해당 필드의 explicit spawn → agents default → Parent 상속보다 우선합니다.
 그래서 effort는 역할 pin이 정하고, dispatch descriptor는 spawn의 `reasoning_effort`를 그 값으로 채웁니다. Model pin이
 없는 역할은 **명시적 모델 선택을 받을 수 있는 설정**이지 기본값을 Sol로 바꾸는 조치가 아닙니다. Parent는 profile의 model을
-명시하며, 미분류 경로·맞는 행이 없는 무요청 lane·`false` lane은 Astra 기본값을 유지합니다.
+명시하며, 미분류 경로·맞는 행이 없는 무요청 lane·`false` lane은 후보 없는 배정(읽기 lane은 Astra, reviewer는 `review` profile)을 유지합니다.
 [공식 subagent 설정](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 
 설정 변경 후 실제 dispatch 전 Parent가 수행할 확인([공통 원칙](../agent-execution-contract.md#configuration-changes)의 Codex 절차):
@@ -135,6 +135,9 @@ Rollback은 이 역할 설정 변경의 corrective revert와 연결된 tests/doc
   기록합니다. **철회는 Parent의 운영 책임**이며 불일치 source/config/role·실패한 checks는 그대로 남깁니다. Scope/권한·보안·허위 완료는 [quality stop](./codex.md#parent-high-운영과-quality-stop)을 적용합니다.
 - Pending child의 결과·도구 사용을 먼저 회수합니다. 현재 source로 새 Astra ordinary contract를 판정하거나 Parent가 직접 처리합니다.
   Candidate의 model 필드만 Astra로 바꾸거나 scope를 늘려 재시도하지 않습니다. Quota/cap/permission 거절은 다른 모델로 우회하지 않습니다.
+- Reviewer(`knu_reviewer`)의 허용 쌍은 `review` profile model(6.2 Sol) 하나라 이 철회로 Astra reviewer를 쓸 수 없습니다(hook이
+  `(knu_reviewer, gpt-6-astra)`를 `pair-not-allowed`로 거부, [DA-026](../agentic-architecture-decisions.md#routine-model-gpt62-sol)). Reviewer를 멈추려면 `review` profile을 바꾸는 새
+  policy revision을 게시하고, 그 전까지 Codex 독립 QA가 필요한 작업은 완료로 보고하지 않습니다(Claude review로 대신하지 않음, [QA](../qa.md)).
 - 재채택은 문제 원인과 required checks·독립 QA, current profile/host/source/config를 다시 확인한 **새** 채택 결정입니다.
   단순한 config 복원이 adoption GO를 복구하지 않습니다. 설정 rollback이 정말 필요하면 정확한 권한·diff로 수행하며 현재 child가
   자동 종료/재설정되었다고 가정하지 않습니다. 여기서는 TOML을 변경하는 자동 rollback command를 만들지 않습니다.

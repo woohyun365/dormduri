@@ -109,8 +109,8 @@ primary attempt
 - 재시도 route는 보고받지 않고 lane 계약에서 계산합니다. 결과 품질 실패(`verification-failed`·`unknown`)는 같은 역할로 사다리 한 단 위
   profile에서 한 번 실행합니다(`retryRoute.kind` `ladder`): Luna `extract` → 6.2 Sol `elevated-read`, 6.2 Sol 읽기
   (`standard-read`·`elevated-read`) → Astra `astra-fallback`.
-  근거·도구 실패(`tool-unavailable`·`official-source-unavailable`·`repository-evidence-missing`)와 위 단이 없는 Astra lane
-  (`review`·`astra-fallback`)은 같은 contract에서 approach만 바꿉니다(`same-contract`). 사다리 데이터는
+  근거·도구 실패(`tool-unavailable`·`official-source-unavailable`·`repository-evidence-missing`)와 위 단이 없는 assignment lane
+  (`review`의 6.2 Sol reviewer, `astra-fallback`의 Astra)은 같은 contract에서 approach만 바꿉니다(`same-contract`). 사다리 데이터는
   `model-profiles.mjs`의 `RECOVERY_LADDER`가 소유하고 모든 단은 기존 (역할, model) 허용 쌍 안입니다.
 - 재시도는 lane당 한 번이며 재시도의 재시도·연쇄 상향은 없습니다. Luna lane의 6.2 Sol 재시도가 실패하면 Astra로 다시 오르지 않고
   terminal handoff입니다. 이 상한은 Claude 결속 재시도의 상한(세션·사실 묶음마다 한 번)과 같습니다.

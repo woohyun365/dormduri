@@ -38,6 +38,7 @@ const POLICY = {
     ...Object.fromEntries(Object.keys(ROLE_EFFORTS).map((role) => [role, [ASTRA]])),
     knu_explorer: [ASTRA, SOL],
     knu_explorer_xhigh: [ASTRA, LUNA, SOL],
+    knu_reviewer: [SOL],
   },
   roleEfforts: ROLE_EFFORTS,
 };
@@ -113,7 +114,7 @@ test('guard allows a repo roster spawn with an allowed explicit model and a fres
   const { decideToolUse } = await hooks();
   for (const [input, toolName] of [
     [{}, 'collaborationspawn_agent'],
-    [{ agent_type: 'knu_reviewer' }, 'teamspawn_agent'],
+    [{ agent_type: 'knu_reviewer', model: SOL }, 'teamspawn_agent'],
   ]) {
     const call = spawnCall(input, { toolName });
     const { registration, ...decision } = decideToolUse(call, POLICY, registryFor(call));
@@ -151,7 +152,7 @@ test('guard denies an allowed model that the role has no profile pair for', asyn
   const { decideToolUse } = await hooks();
   const deny = { action: 'deny', tool: 'spawn_agent', caller: 'root', reason: 'pair-not-allowed' };
   for (const input of [
-    { agent_type: 'knu_reviewer', model: SOL },
+    { agent_type: 'knu_reviewer', model: ASTRA },
     { agent_type: 'knu_explorer', model: LUNA },
     { agent_type: 'knu_researcher_medium', model: SOL },
     // The pair check runs before the fork check, so a bad pair names its own reason.
