@@ -75,9 +75,9 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
   intake 위험보다 낮아도 등록되고 prepare 결과의 `requestRisk`(`belowIntake:true`)에 두 위험이 남으니, 요청 문장을 바꿔 다시
   등록하지 않습니다.
 - 세 읽기 역할(`knu_explorer`·`knu_explorer_xhigh`·`knu_researcher`)의 Grep·Glob은 역할 hook이 `readScope` 안 path로만 받습니다.
-  path 없는 검색·저장소 root·그 상위·`readScope` 밖 검색은 거부되고 그 거부는 정산 의존 판정에 들지 않습니다. Prompt에
-  Grep·Glob을 `readScope` 안 path로 부르라고 적고, 저장소를 넓게 찾는 explorer 질문은 `readScope`에 찾을 top-level 디렉터리를
-  나열합니다. `readScope`가 넓을수록 실행 중 그 안의 Parent 편집이 정산을 막는 범위도 넓어집니다.
+  path 없는 검색·저장소 root·그 상위·`readScope` 밖 검색은 거부되고 그 거부는 정산 의존 판정에 들지 않습니다. Child는 거부
+  문장 전에는 `readScope` 값을 보지 못하니 prompt에 `readScope` 경로를 그대로 적고 Grep·Glob을 그 안 path로 부르라고 적으며,
+  저장소를 넓게 찾는 explorer 질문은 `readScope`에 찾을 top-level 디렉터리를 나열합니다. `readScope`가 넓을수록 실행 중 그 안의 Parent 편집이 정산을 막는 범위도 넓어집니다.
 - 실행 중 Parent가 고칠 파일(Owner 답 기록, 다른 세션이 promote하는 `.plans` 원본 등)은 `readScope`로 주지 않거나, 위임 직전 그
   작업의 evidence 위치에 만든 고정 사본을 줍니다. `readScope` 안 파일이 실행 중 바뀌면 정산이 `unattributable-change`로 거부합니다.
 

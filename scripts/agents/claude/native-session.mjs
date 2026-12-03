@@ -1807,14 +1807,20 @@ function repositoryPath(root, absolute) {
 // reads that record for every role, leaves it out of the dependency judgment. The task is the one of the same role
 // whose marker ends the child's first transcript row; without it (no transcript, no marker, another session or role)
 // only a search without a path, of the root or above is denied and nothing is recorded. The reviewer's reason names
-// the packet's allowedReadPaths and the other roles' names the task readScope. The main thread, other roles and other
-// tools pass. It never allows.
+// the packet's allowedReadPaths and the other roles' names the task readScope; with their task found it ends with the
+// paths of that read scope, the first READ_SCOPE_SHOWN and a count of the rest, since nothing else shows a child its
+// readScope (KNU-FRICTION Owner 2.1). The main thread, other roles and other tools pass. It never allows.
 const READ_BOUNDARY_ROLES = new Set([
   'knu_reviewer',
   'knu_researcher',
   'knu_explorer',
   'knu_explorer_xhigh',
 ]);
+const READ_SCOPE_SHOWN = 8;
+const readScopeShown = (paths) =>
+  ` (task readScope: ${paths.slice(0, READ_SCOPE_SHOWN).join(', ')}${
+    paths.length > READ_SCOPE_SHOWN ? ` and ${paths.length - READ_SCOPE_SHOWN} more` : ''
+  })`;
 const denyRead = (role, reason) => ({
   hookSpecificOutput: {
     hookEventName: 'PreToolUse',
@@ -1907,7 +1913,10 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
       })}\n`,
       { mode: 0o600 },
     );
-  return denyRead(event.agent_type, reason);
+  return denyRead(
+    event.agent_type,
+    task && !reviewer ? `${reason}${readScopeShown(givenReadScope(task.record))}` : reason,
+  );
 }
 // Edit, Write and NotebookEdit guard. It denies only a subagent writing native evidence; no child
 // writes the repository (D-OSS-35), so the main thread is never held back. It never allows. Bash and
