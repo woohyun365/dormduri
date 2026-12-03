@@ -1905,6 +1905,23 @@ test('a profile reason names what the chosen profile admits and which profile ta
   }
 });
 
+// Review round 1 (m1-F1·m2-F3): only a profile that lists the role admits it as the bound retry, so the effort-tier
+// line names the retry only there; complex-critical does not list knu_explorer_xhigh at all.
+test('the effort-tier guidance names the bound retry only for a profile that lists the role (KNU-FRICTION RED 2 (라) effort tier)', (t) => {
+  const f = fixture(t);
+  f.input.nativeRequest.profileId = 'complex-critical';
+  const message = registrationRefusal(f);
+  assert.ok(message, 'registered');
+  const tier = message.split('\n').filter((line) => line.startsWith('profile effort-tier: '));
+  assert.deepEqual(
+    tier,
+    [
+      'profile effort-tier: complex-critical admits role knu_explorer, knu_researcher, knu_reviewer; role knu_explorer_xhigh is admitted by bounded-extraction',
+    ],
+    `RED 2 (라) effort tier: complex-critical does not admit knu_explorer_xhigh as a retry: ${message}`,
+  );
+});
+
 test('the input refusal of an allowed classification keeps its sentence (KNU-FRICTION R7)', (t) => {
   for (const [mutate, expected] of [
     [

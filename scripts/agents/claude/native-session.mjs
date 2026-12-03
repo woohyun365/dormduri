@@ -752,8 +752,9 @@ function profileGuidance(selection, reasons) {
         `profile role: ${profile.id} admits role ${profile.roles.join(', ')}; role ${task.role} is admitted by ${takenBy(without(reason))}`,
       );
     else if (reason === 'effort-tier')
+      // A profile that lists the role admits it only as the bound retry; one that does not list it never admits it.
       lines.push(
-        `profile effort-tier: ${profile.id} admits role ${profile.roles.filter((role) => role !== task.role).join(', ')} (${task.role} only as the bound one-step retry of an extraction); role ${task.role} is admitted by ${takenBy(without(reason))}`,
+        `profile effort-tier: ${profile.id} admits role ${profile.roles.filter((role) => role !== task.role).join(', ')}${profile.roles.includes(task.role) ? ` (${task.role} only as the bound one-step retry of an extraction)` : ''}; role ${task.role} is admitted by ${takenBy(without(reason))}`,
       );
     else if (reason === 'child-value')
       lines.push(
