@@ -39,7 +39,7 @@ const REFERENCES = {
 // observation column records evidence only; routine status stays with the profile decision.
 const OBSERVED = {
   extract: ['`knu_explorer_xhigh`', '`gpt-6-luna`/xhigh', '0.160.0'],
-  'standard-read': ['미관측'],
+  'standard-read': ['`knu_explorer`', '`gpt-6.2-sol`/high', '0.172.0'],
   'elevated-read': ['미관측'],
 };
 const KEPT = [
@@ -154,7 +154,7 @@ test('the observation column names the version it stands at and who updates it',
   const advice = section(reference('codex-model-profiles.md'), '## Quality-gated model advice');
   assert.match(
     advice,
-    /관측 열[^.]*0\.162\.1[^.]*기준/u,
+    /관측 열[^.]*0\.172\.0[^.]*기준/u,
     'observation column must name its as-of version',
   );
   assert.match(

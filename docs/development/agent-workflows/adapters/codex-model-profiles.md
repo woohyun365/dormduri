@@ -14,7 +14,7 @@ Pass 2 계층을 먼저 판정한 뒤 선택 입력 `modelRequest`가 있을 때
 | Candidate profile | model / 역할(effort)                                  | 계층·impact                      | 범위                                                                  | 운영    | 관측(own-turn)                                   |
 | ----------------- | ----------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------- | ------- | ------------------------------------------------ |
 | `extract`         | `gpt-6-luna` / `knu_explorer_xhigh`(xhigh)            | Medium, low                      | 고정 repository 입력·output schema·단일 semantic extraction·독립 검사 | routine | `knu_explorer_xhigh` `gpt-6-luna`/xhigh(0.160.0) |
-| `standard-read`   | `gpt-6.2-sol` / `knu_explorer`·`knu_researcher`(high) | Medium, low·medium               | lookup·analysis·research read-only, acceptance·독립 검사              | routine | 미관측                                           |
+| `standard-read`   | `gpt-6.2-sol` / `knu_explorer`·`knu_researcher`(high) | Medium, low·medium               | lookup·analysis·research read-only, acceptance·독립 검사              | routine | `knu_explorer` `gpt-6.2-sol`/high(0.172.0)       |
 | `elevated-read`   | `gpt-6.2-sol` / `_xhigh` 읽기 역할(xhigh)             | High·XHigh 또는 impact high 읽기 | 위와 같음                                                             | routine | 미관측                                           |
 
 - Astra: Parent, 미해결 실패·위험/품질 gap, admission 밖 Pass 2 결과. 최종 QA(`knu_reviewer`)는 `review` profile의 GPT-6.2 Sol입니다([DA-026](../agentic-architecture-decisions.md#routine-model-gpt62-sol)).
@@ -22,7 +22,7 @@ Pass 2 계층을 먼저 판정한 뒤 선택 입력 `modelRequest`가 있을 때
 
 관측 열은 native live에서 child own-turn(hook Stop 기록·rollout `turn_context`)으로 본 역할·model/effort와 그때의 codex-cli 버전이며 routine 상태를 바꾸지 않습니다.
 관측 열은 조합별 model·effort 적용 이력이지 품질 근거가 아니며, 작업마다의 품질 gate는 아래 완료 대조와 독립 검사입니다. 미관측은 역할 변형 단위의 표시이고 그 행의 routine 상태는 아래 Owner 채택이 정하며, 그
-역할의 첫 위임 완료 대조가 첫 관측입니다. 관측 열은 codex-cli 0.162.1(2026-10-11) 기준이며, 새 조합이나 CLI 버전을 관측하면 Parent가 그 receipt를 근거로 관측 열을 갱신합니다.
+역할의 첫 위임 완료 대조가 첫 관측입니다. 관측 열은 codex-cli 0.172.0(2026-12-03) 기준이며(칸의 괄호는 그 receipt의 버전), 새 조합이나 CLI 버전을 관측하면 Parent가 그 receipt를 근거로 관측 열을 갱신합니다.
 
 모든 후보는 complete boundedness 조건(high-confidence facts, 빈 gap/domain/composite signal)을 요구합니다. Standard profile은
 complete Medium 계층, elevated profile은 같은 조건의 High 계층입니다(읽기는 XHigh와 impact high 읽기도 포함). Task/cohort/검증 fact와 write/context gate도 통과해야 합니다.
