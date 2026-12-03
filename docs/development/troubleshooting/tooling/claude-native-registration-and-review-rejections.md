@@ -16,7 +16,7 @@
   workflow not ready: strict-native-dispatch-not-qualified; profile: invalid-input; input: invalid-value:nativeRequest.task.uncertainty "open" (allowed resolved|uncertain. uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: …))
   ```
 
-- 분류 field 값으로 profile이 거부하면 첫 줄 뒤에 사유마다 안내 줄이 붙습니다.
+- 분류 field 값으로 profile이 거부하면 첫 줄 뒤에 사유마다(`kind-role` 밖) 안내 줄이 붙습니다.
 
   ```text
   workflow not ready: strict-native-dispatch-not-qualified; profile: uncertainty
@@ -160,7 +160,7 @@
   Researcher·explorer child는 `KNU read: a Grep without a path searches the whole repository; give a path inside the task readScope`,
   `KNU read: Grep path <path> is outside the task readScope; give a path inside it` 꼴로 거부되고, child task를 찾으면 끝에
   `(task readScope: <경로>, …)`(앞 8개, 나머지는 `and <수> more`)가 붙습니다.
-  또는 settle 출력 `readOutsidePaths`(read 범위 밖 Read 대상)에 경로가 있습니다.
+  또는 reviewer settle 출력 `readOutsidePaths`(read 범위 밖 Read 대상)에 경로가 있습니다.
 - Parent reviewer의 `settle --task` `observationErrors`에 `review-result-unparsed`나 `review-packet-settled`가 있고 출력
   `resultPath`가 null입니다.
 - 정산·완료가 `adapter/role/settings drift`로 거부됩니다. 또는 거부 없이 settle 결과의 `identityOutsideChanges`·
@@ -194,11 +194,13 @@
   쓰기 범위가 빈 explorer·researcher의 `read`·`extract`는 비교하지 않고 등록하며, prepare 결과와 task 기록의 `requestRisk`에 두 위험을 남깁니다.
 - Task `readScope`가 빈 배열이면 model policy가 `invalid-input`으로 거부합니다.
 - Task 분류 field(`kind`·`impactRisk`·`complexity`·`uncertainty`·`childValue`)의 허용 값·뜻·profile 조건은
-  [분류 field 값 표](../../agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건)입니다. 허용 밖 값과 빈 `childValue`는 `invalid-input`이고 입력 사유는
-  `invalid-value:nativeRequest.task.<field>`(준 값과 허용 값)입니다. `uncertainty`는 결과 사실의 불확실성이 아니라 task 정의
+  [분류 field 값 표](../../agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건)입니다. 허용 밖 값은 `invalid-input`이고 입력 사유는
+  `invalid-value:nativeRequest.task.<field>`(준 값 앞 60자와 허용 값)입니다. `childValue`는 1~300자 글이어야 하고 빈 값·301자 이상·
+  글이 아닌 값은 그 규칙을 말하는 입력 사유로 거부합니다. `uncertainty`는 결과 사실의 불확실성이 아니라 task 정의
   (범위·acceptance·oracle)가 정해졌는가이고 `complex-critical` 밖 profile은 `resolved`만 받습니다(`uncertainty`). Profile 사유
   `kind`·`impact-risk`·`complexity`·`uncertainty`·`critical-signal`·`role`·`effort-tier`·`child-value`는 사유마다 고른 profile이
-  받는 값과 그 값을 받는 다른 profile을 한 줄로 안내합니다.
+  받는 값과 그 값을 받는 다른 profile을 한 줄로 안내합니다. `kind-role`은 profile이 아니라 kind와 역할의 짝이 정하므로 안내 줄 없이
+  값 표의 짝을 봅니다.
 - Kind `build` spec은 `prepare`와 등록 모두 `implementation-retired`로 거부합니다. 구현 child 경로(build kind와 executor 역할)는
   철회됐습니다. Parent가 직접 구현하고 그 diff를 `/knu-review --parent-subject`로 리뷰받습니다.
 - Task `facts`에는 kind별 필수 fact가 모두 있어야 하며, 빠지면 `required-facts`입니다. 필수 fact는 model policy 기준으로 다음과
@@ -299,7 +301,8 @@
   hook이 path 없는·빈 path·저장소 root와 그 상위·read 범위(reviewer는 `readScope`와 packet `allowedReadPaths`, 나머지는
   `readScope`) 밖 Grep·Glob을 거부하고 task 디렉터리 `review-read-denials.jsonl`에 줄로 남깁니다. 정산은 그 기록에 있는 호출만 의존 판정에서 빼므로
   저장소 전체 판정(`basis: repository`)이 되지 않습니다. 기록에 읽지 못하는 줄이 있으면 기록 전체를 쓰지 않습니다. Read는 거부하지
-  않고 read 범위 밖 대상을 `readOutsidePaths`에 기록만 합니다. Child task를 찾지 못하면(transcript·marker·task 기록이 맞지 않을 때)
+  않습니다. Reviewer의 read 범위 밖 Read 대상은 `readOutsidePaths`에 기록만 하고, 나머지 역할의 Read는 의존 판정에 들며
+  `readOutsidePaths`는 비어 있습니다. Child task를 찾지 못하면(transcript·marker·task 기록이 맞지 않을 때)
   path 없음·root·상위만 거부하고 기록을 남기지 않습니다. 신뢰하지 않은 폴더 세션처럼 hook이 돌지 않으면 거부도 기록도 없습니다.
 - Adapter identity: 등록 때와 hook·정산 때의 identity가 다르면 `adapter/role/settings drift`입니다. Source digest는
   `native-session.mjs`와 `native-task-helper.mjs`에서 시작하는 정적 import 닫힘의 파일들이고 역할 파일과 settings digest가 함께

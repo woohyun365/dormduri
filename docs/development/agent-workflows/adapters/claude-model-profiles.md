@@ -22,7 +22,7 @@ runtime·unapproved fallback은 거부합니다. Source가 바뀌면 이전 bind
 
 등록 spec의 task 분류 field 다섯의 허용 값과 뜻입니다. 허용 값의 원본은 [model policy](../../../../scripts/agents/claude/model-policy.mjs)의
 `CLAUDE_TASK_CLASSIFICATION`이고 `validateTask`가 그 밖 값을 `invalid-input`으로 거부합니다. `prepare`와 등록은 허용 밖 값에
-field 이름·준 값·허용 값을 입력 사유(`invalid-value:<field>`)로 냅니다.
+field 이름·준 값(앞 60자)·허용 값을, `childValue`에는 field 이름과 1~300자 규칙을 입력 사유(`invalid-value:<field>`)로 냅니다.
 
 | Field         | 허용 값                   | 뜻                                                                                                     |
 | ------------- | ------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -45,8 +45,8 @@ Profile별 입장 조건입니다. 열 값의 원본은 model policy의 profile 
   `knu_explorer_xhigh`는 `bounded-standard`에서 `bounded-extraction`의 결속 1단계 재시도로만 받고(그 밖은 `effort-tier`), kind와 역할의
   짝(`extract`는 explorer 둘·researcher, `read`는 `knu_explorer`·`knu_researcher`, `review`는 `knu_reviewer`)이 어긋나면 `kind-role`,
   `childValue`가 `none`이면 `child-value`입니다.
-- 등록이 이 사유로 거부되면 사유마다 한 줄로 고른 profile이 받는 값과 그 값을 받는 다른 profile을 안내하고, `uncertainty` 안내는
-  위 뜻 한 줄을 함께 냅니다. 안내 문장은 model policy 판정에서 계산하며 사유 code와 판정은 바꾸지 않습니다.
+- 등록이 이 사유로 거부되면 `kind-role` 밖의 사유마다 한 줄로 고른 profile이 받는 값과 그 값을 받는 다른 profile을 안내하고,
+  `uncertainty` 안내는 위 뜻 한 줄을 함께 냅니다. `kind-role`은 profile이 아니라 위 kind와 역할의 짝이 정하므로 안내 줄이 없습니다. 안내 문장은 model policy 판정에서 계산하며 사유 code와 판정은 바꾸지 않습니다.
 - Task 정의가 정해지지 않았거나(`uncertain`) `high`·`complex`면 `complex-critical`(Opus)이고, routine 위임의 값 preset은
   [knu-delegate skill](../../../../.claude/skills/knu-delegate/SKILL.md) routine 표가 둡니다.
 
