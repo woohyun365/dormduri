@@ -41,7 +41,8 @@ rollback 기록을 따로 둔다.
 
 사용자 제품과 BackOffice는 다음 항목을 독립적으로 소유한다.
 
-- OCI image와 immutable digest(ECR `dormduri/backoffice-api`·`dormduri/backoffice-web`·`dormduri/backoffice-ingress`)
+- OCI image와 immutable digest(ECR `dormduri/backoffice-api`·`dormduri/backoffice-web`·`dormduri/backoffice-ingress`와 Alloy 설정·image
+  판 조각을 담은 `dormduri/backoffice-observability-config`)
 - runtime env manifest와 secret namespace(`/dormduri/production/backoffice`)
 - deploy/pull principal과 최소 권한 IAM role(`infra/aws/iam/backoffice-*`)
 - ingress, firewall과 canonical host(admin ingress `127.0.0.1:4300`, 고정 origin `http://localhost:4300`)
@@ -54,7 +55,8 @@ BackOffice host는 public product ingress를 재사용하지 않는다. 운영�
 ## Database와 migration 경계
 
 - 사용자 API와 BackOffice API가 같은 release에서 migration을 각각 실행하지 않는다. 백오피스 API는 migration을 실행하지 않고,
-  `backoffice-cd`의 schema gate가 같은 commit의 `api-cd` 배포 성공(또는 마지막 API 배포와 같은 schema)을 확인한 뒤에만 rollout한다.
+  `backoffice-cd`의 schema gate가 기다리지 않고 이 commit의 `packages/database/prisma`를 마지막 build 경로 API 배포 기록
+  (rollback·dispatch 기록은 세지 않음)의 source commit과 대조해 같을 때만 rollout한다.
 - 단일 release migration owner(`api-cd`의 migrate one-off)가 schema migration과 role grant를 한 번만 수행한다.
 - BackOffice API는 browser가 아니라 별도 최소 권한 DB credential(`dormduri_backoffice`·`dormduri_backoffice_retention`)을 소유한다.
 - 관리자 조회·변경은 capability guard와 actor/action/target/outcome 감사 기록을 남긴다.

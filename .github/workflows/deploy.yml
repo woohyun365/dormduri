@@ -6,7 +6,7 @@ name: Deploy
 # 같으면 승인 요청 없이 배포를 건너뛴다. 서비스별 environment 승인, 배포 role, rollback 단계(CD 자체 workflow_dispatch의
 # deploy·rollback·maintenance, 외부 smoke 실패 뒤 되돌림)는 각 CD가 그대로 갖는다(docs/architecture/decisions/infra.md
 # `infra.ci.deploy-authority`). 이 workflow는 environment·secret 값을 직접 쓰지 않고 CD에 그 CD의 repository secret(publish role,
-# web-cd는 Web Analytics token도)만 넘긴다.
+# web-cd는 Web Analytics token도)과 deploy role secret(environment secret, 값은 호출된 CD의 deploy job만 받음)만 이름으로 넘긴다.
 on:
   push:
     branches: [main]
@@ -137,6 +137,8 @@ jobs:
             --services="$SERVICES" >> "$GITHUB_OUTPUT"
 
   # 호출된 CD의 실행 전체(build·deploy·tag·record)가 host group에 줄 선다. environment는 호출된 CD의 deploy job에만 있다.
+  # 배포 role secret은 environment secret이라 이 job에서는 값이 없지만 이름으로 넘기면 호출된 CD에서 environment를 가진 deploy
+  # job이 그 environment의 값으로 받는다. 넘기지 않으면 호출된 CD에서 빈 문자열이 된다(GitHub Reuse workflows).
   api:
     name: API
     needs: plan
@@ -154,6 +156,7 @@ jobs:
       force: ${{ needs.plan.outputs.api_force == 'true' }}
     secrets:
       AWS_API_PUBLISH_ROLE_ARN: ${{ secrets.AWS_API_PUBLISH_ROLE_ARN }}
+      AWS_API_DEPLOY_ROLE_ARN: ${{ secrets.AWS_API_DEPLOY_ROLE_ARN }}
 
   # api가 실패·거절·건너뜀이어도 돈다. schema gate가 마지막 build 경로 API 배포 기록으로 지나갈지 정한다.
   backoffice:
@@ -173,6 +176,7 @@ jobs:
       force: ${{ needs.plan.outputs.backoffice_force == 'true' }}
     secrets:
       AWS_BACKOFFICE_PUBLISH_ROLE_ARN: ${{ secrets.AWS_BACKOFFICE_PUBLISH_ROLE_ARN }}
+      AWS_BACKOFFICE_DEPLOY_ROLE_ARN: ${{ secrets.AWS_BACKOFFICE_DEPLOY_ROLE_ARN }}
 
   # api·backoffice 결과와 상관없이 그 뒤에 돈다.
   web:
@@ -192,4 +196,5 @@ jobs:
       force: ${{ needs.plan.outputs.web_force == 'true' }}
     secrets:
       AWS_PUBLISH_ROLE_ARN: ${{ secrets.AWS_PUBLISH_ROLE_ARN }}
+      AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
       CLOUDFLARE_WEB_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_WEB_ANALYTICS_TOKEN }}

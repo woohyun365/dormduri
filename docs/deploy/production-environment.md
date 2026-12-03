@@ -13,7 +13,9 @@ resource 이름은 "Owner console"로 적습니다. 비용은 [서버 비용](./
   2026-11-27 Legal 단계 배포 뒤 지금 상태 행을 단계 기록 Release 셋과 공개 확인으로 대조했습니다. Legal 단계는 resource를
   만들거나 지우지 않았습니다(`dormduri-web-deploy` document는 새 version만). 2026-11-29 관측 도구 접속을 옮긴 뒤 관측 행과
   계정 절의 permission set 줄을 Owner 적용 기록(session document 셋 hash = 원본 sha256, 저장된 inline 정책 = 원본, 할당·
-  provisioning 성공)과 읽기 전용 조회(document 종류·고정 port·매개변수)로 대조했습니다.
+  provisioning 성공)과 읽기 전용 조회(document 종류·고정 port·매개변수)로 대조했습니다. 2026-12-03 백오피스 관측 설정 ECR
+  repository를 만들고 백오피스 role 셋의 inline 정책에 그 repository를 더한 뒤 권한·Registry 행을 Owner 적용 기록(적용 전·뒤
+  대조)과 읽기 전용 조회(role 신뢰·inline·관리 정책, repository의 tag 변경 금지·암호화·보존 규칙)로 대조했습니다.
 - 다시 볼 때: resource를 만들거나 지우거나 상태를 바꿀 때([이 문서를 고치는 때](#이-문서를-고치는-때)), 저장소 공개 상태를 바꾸기
   전, 그리고 [날짜 snapshot 재확인](../README.md#날짜-snapshot-재확인)의 월 1회 점검 때.
 
@@ -21,18 +23,21 @@ resource 이름은 "Owner console"로 적습니다. 비용은 [서버 비용](./
 
 - 단계: API 단계·백오피스 단계·Legal 단계(Landing 공개, API는 공개 주소 없이 ingress private listener로 Web BFF에서만 받음, 공개
   `/api/**`는 JSON 503. 백오피스는 공개 주소 없이 운영자 SSM 포트 포워딩으로만 열림. 공개 `/privacy`·`/terms`는 백오피스에서 승인한
-  게시 판을 API에서 읽어 보이고, API가 답하지 못하면 Web이 마지막으로 받은 판을 보임). 가입·로그인은 닫혀 있습니다. Web CD·API CD·
-  Backoffice CD로 배포하며 마지막 배포는 GitHub Release `deploy-web-20261127-21`·`deploy-api-20261127-11`·
-  `deploy-backoffice-20261127-2`(2026-11-27)입니다. 절차와 기록 위치는 [Web 단계 배포](../../infra/runbooks/release/web-stage-deploy.md),
+  게시 판을 API에서 읽어 보이고, API가 답하지 못하면 Web이 마지막으로 받은 판을 보임). 가입·로그인은 닫혀 있습니다. 상위 배포
+  workflow가 부르는 Web CD·API CD·Backoffice CD로 배포하며, 단계마다 마지막 배포 기록은 GitHub Release 목록에서 그 단계 tag
+  (`deploy-web-*`·`deploy-api-*`·`deploy-backoffice-*`)의 가장 최근 Release입니다. 절차와 기록 위치는 [Web 단계 배포](../../infra/runbooks/release/web-stage-deploy.md),
   [API 단계 배포](../../infra/runbooks/release/api-stage-deploy.md),
   [백오피스 단계 배포](../../infra/runbooks/release/backoffice-stage-deploy.md)입니다.
 - DB: API, 배포 때의 migrate one-off, 백오피스 API가 managed PostgreSQL(RDS)에 붙습니다. Migration은 API CD만 rollout 전에
-  적용하고 Backoffice CD는 schema gate로 그 배포를 기다립니다.
+  적용합니다. Backoffice CD는 API 배포를 기다리지 않고, schema gate가 그 commit의 schema를 마지막 build 경로 API 배포 기록과
+  대조해 다르면 멈춥니다.
 - 관측: user host에 관측 stack 다섯(Prometheus·Loki·Alloy·Alertmanager·Grafana)이 API 묶음으로 돌고 경보는 Slack channel
   하나로 갑니다. 백오피스 host Alloy는 log·지표를 user host 수신 gateway로 보냅니다. Web Sentry는 끕니다. 흐름은
   [Observability topology](../architecture/platform/observability-topology.md)입니다.
-- 저장소에 Web CD workflow(`.github/workflows/web-cd.yml`), API CD workflow(`api-cd.yml`), Backoffice CD workflow
-  (`backoffice-cd.yml`)와 인증서 확인 workflow(`web-tls-check.yml`)가 있고, 모두 `main`에서 실행합니다.
+- 저장소에 상위 배포 workflow(`.github/workflows/deploy.yml`), Web CD workflow(`web-cd.yml`), API CD workflow(`api-cd.yml`),
+  Backoffice CD workflow(`backoffice-cd.yml`)와 인증서 확인 workflow(`web-tls-check.yml`)가 있고, 모두 `main`에서 실행합니다.
+  `main` push는 상위 배포 workflow가 받아 배포 계획이 고른 CD를 api → backoffice → web 순서로 부르고, 기록된 묶음의
+  `deploy`·`rollback`·`maintenance`는 각 CD를 직접 dispatch합니다.
 
 ## 지금 구성
 
@@ -42,8 +47,8 @@ resource 이름은 "Owner console"로 적습니다. 비용은 [서버 비용](./
 | 도메인·DNS  | `dormduri.com`을 Route 53에서 등록(자동 갱신, transfer lock). Public hosted zone 하나에 apex·`www` A record(host static IP), CAA, SES DKIM record. Canonical Web host는 apex이고 `www`는 apex로 redirect                                                                                                                                                                                                                                                                                                                                                                                                                           | Route 53 > Registered domains, Hosted zones                                           |
 | Host        | Lightsail instance 하나(서울, Ubuntu 24.04 LTS, Linux 4 GB bundle: 2 vCPU·80 GB SSD·4 TB 전송). Static IP 하나 연결, firewall은 80·443만 열림(22 닫힘), 수동 snapshot 하나. 자동 snapshot은 끈 채 두고 위험한 변경 직전에 수동 snapshot을 찍으며, host는 새 instance와 CD 재배포로 복구한다(Owner 2026-11-05). Instance·static IP·snapshot 이름은 Owner console. 백오피스 host: Lightsail instance 하나(서울, user host와 같은 가용 영역, Ubuntu 24.04 LTS, Linux 2 GB bundle: 2 vCPU·60 GB SSD·3 TB 전송, dual-stack). Static IP·snapshot 없음, firewall 규칙 없음(IPv4·IPv6 모두 닫힘), sshd 끔·mask. 장애 때는 새 host로 바꾼다 | Lightsail > Instances, Networking, Snapshots                                          |
 | 배포 전달   | 두 host를 Systems Manager hybrid managed node로 등록하고 배포 대상 tag(`dormduri-deploy-target=user-app`·`backoffice-app`)로 지정. Command document는 user host의 `dormduri-web-deploy`·`dormduri-api-deploy`, 백오피스 host의 `dormduri-backoffice-deploy`(배포)·`dormduri-backoffice-bootstrap-owner`(첫 owner 등록 code, Owner 관리 권한만). 배포 동작 `deploy`·`rollback`·`maintenance`, digest 파라미터, host마다 같은 host lock. 배포는 SSH를 쓰지 않음                                                                                                                                                                      | Systems Manager > Fleet Manager, Documents                                            |
-| 권한        | GitHub OIDC identity provider, host용 role 둘(user host: ECR pull과 Secrets Manager 묶음 셋 읽기, 백오피스 host: 백오피스 repository 셋 pull과 백오피스 묶음 하나 읽기), Web·API·백오피스 서비스마다 GitHub publish role·deploy role. Long-lived access key 없음. 이름은 Owner console                                                                                                                                                                                                                                                                                                                                             | IAM > Identity providers, Roles                                                       |
-| Registry    | ECR 비공개 repository `dormduri/web`·`dormduri/ingress`·`dormduri/api`·`dormduri/api-migrate`·`dormduri/observability-config`·`dormduri/backoffice-api`·`dormduri/backoffice-web`·`dormduri/backoffice-ingress`(서울). Rehearsal image는 지움                                                                                                                                                                                                                                                                                                                                                                                      | Amazon ECR > Private registry > Repositories                                          |
+| 권한        | GitHub OIDC identity provider, host용 role 둘(user host: ECR pull과 Secrets Manager 묶음 셋 읽기, 백오피스 host: 백오피스 repository 넷 pull과 백오피스 묶음 하나 읽기), Web·API·백오피스 서비스마다 GitHub publish role·deploy role. Long-lived access key 없음. 이름은 Owner console                                                                                                                                                                                                                                                                                                                                             | IAM > Identity providers, Roles                                                       |
+| Registry    | ECR 비공개 repository `dormduri/web`·`dormduri/ingress`·`dormduri/api`·`dormduri/api-migrate`·`dormduri/observability-config`·`dormduri/backoffice-api`·`dormduri/backoffice-web`·`dormduri/backoffice-ingress`·`dormduri/backoffice-observability-config`(서울). Rehearsal image는 지움                                                                                                                                                                                                                                                                                                                                           | Amazon ECR > Private registry > Repositories                                          |
 | TLS         | Let's Encrypt 인증서 하나(apex·`www`), certbot의 HTTP-01 webroot 갱신, CAA, HSTS                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 공개 HTTPS 응답의 인증서 만료일                                                       |
 | 외부 가용성 | Route 53 HTTPS health check 하나(apex `/`, SNI) → `us-east-1` CloudWatch alarm 하나 → SNS 주제의 email 구독. 이름과 받는 주소는 Owner console                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Route 53 > Health checks, CloudWatch(`us-east-1`) > Alarms, SNS(`us-east-1`) > Topics |
 | 메일        | SES(서울) domain identity `dormduri.com`(Easy DKIM), 구성 세트 `dormduri-production`과 SNS event destination(BOUNCE·COMPLAINT·DELIVERY_DELAY·REJECT·RENDERING_FAILURE) → SNS 주제의 email 구독. Event destination·주제 이름, 주제 region과 받는 주소는 Owner console. 계정은 sandbox, 요금 plan Essentials                                                                                                                                                                                                                                                                                                                         | Amazon SES > Identities, Configuration sets, Account dashboard, Amazon SNS > Topics   |
