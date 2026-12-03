@@ -1,8 +1,9 @@
 // 상위 배포 workflow(.github/workflows/deploy.yml)와 그것이 부르는 CD 셋의 결정적 검사(저장소 구조 계획 Phase S5b, Owner S5-Q1).
 // 실제 GitHub 동작(호출된 job의 OIDC claim, 건너뛴 deploy job의 승인 요청 없음, 두 진입점의 host group 대기)은 승격 뒤 첫
 // 실행이 확인하고, 여기서는 글과 식을 본다: 서비스별 environment 승인·배포 role은 CD에 그대로 있고(상위 workflow는
-// environment·deploy role을 갖지 않음), api(migrate → rollout) → backoffice → web 순서, 호출된 CD는 build 경로를 타고 CD 자체
-// dispatch는 계획 없이 build를 건너뜀, 두 진입점 모두 실행 전체가 host group 하나에 묶임, rollback 단계가 그대로임.
+// environment를 갖지 않고 배포 role secret은 이름으로만 넘김), api(migrate → rollout) → backoffice → web 순서, 호출된 CD는
+// build 경로를 타고 CD 자체 dispatch는 계획 없이 build를 건너뜀, 두 진입점 모두 실행 전체가 host group 하나에 묶임, rollback
+// 단계가 그대로임.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -26,8 +27,8 @@ const CD = Object.fromEntries(
 );
 const CD_JOBS = Object.fromEntries(ORDER.map((name) => [name, jobs(CD[name])]));
 
-// 서비스마다 environment(승인), 배포 role secret(environment secret), publish role secret(repository secret, 상위 workflow가
-// 넘김), host group. 바꾸면 멈추는 값이다(environment 이름·보호 규칙, 배포 role 분리).
+// 서비스마다 environment(승인), 배포 role secret(environment secret, 상위 workflow가 이름으로 넘김), publish role secret
+// (repository secret, 상위 workflow가 넘김), host group. 바꾸면 멈추는 값이다(environment 이름·보호 규칙, 배포 role 분리).
 const SERVICE = {
   api: {
     environment: 'production-api',
@@ -83,8 +84,12 @@ test('the upper workflow takes main pushes on the deploy input union and a main-
 });
 
 // RED 3a·3b: 승인(environment)과 배포 role은 CD deploy job에만 있고, 상위 workflow는 CD마다 그 CD의 repository secret(publish role,
-// web-cd는 Web Analytics token도)만 넘긴다.
-test('approval and deploy roles stay in each CD and the upper workflow passes each CD only its own publish secrets', () => {
+// web-cd는 Web Analytics token도)과 그 CD의 배포 role secret만 이름으로 넘긴다. 배포 role secret은 environment secret이라 호출
+// job(environment 없음)에서는 값이 없지만, 이름으로 넘긴 secret은 호출된 workflow에서 environment를 가진 job이 그 environment의
+// 값으로 받는다. 넘기지 않으면 호출된 workflow에서 빈 문자열이 되고 run은 오류를 내지 않는다(GitHub Reuse workflows). 그래서 CD는
+// 그 secret을 `required: true`로 선언해 넘기지 않는 호출이 시작 전에 실패하게 한다(2026-12-03 첫 상위 배포 run의 deploy job이 빈
+// role ARN으로 멈춤, #1094).
+test('approval and deploy roles stay in each CD and the upper workflow passes each CD only its own publish secrets and deploy role secret', () => {
   assert.doesNotMatch(upper, /environment:/u, 'the upper workflow holds no environment');
   assert.doesNotMatch(upper, /secrets: inherit/u);
   assert.match(upper, /^permissions:\n {2}contents: read\n\n/mu);
@@ -102,13 +107,22 @@ test('approval and deploy roles stay in each CD and the upper workflow passes ea
       attestations: 'write',
     });
     const given = [...job.matchAll(/^ {6}([A-Z_]+): \$\{\{ secrets\.([A-Z_]+) \}\}$/gmu)];
-    assert.deepEqual(sorted(given.map((match) => match[1])), sorted(passed), name);
+    assert.deepEqual(
+      sorted(given.map((match) => match[1])),
+      sorted([...passed, deploySecret]),
+      name,
+    );
     for (const [, key, value] of given) assert.equal(key, value, name);
     const declared = /^ {4}secrets:\n((?: {6}.+\n)+)/mu.exec(CD[name])?.[1] ?? '';
     assert.deepEqual(
       sorted([...declared.matchAll(/^ {6}([A-Z_]+):$/gmu)].map((match) => match[1])),
-      sorted(passed),
+      sorted([...passed, deploySecret]),
       `${name} declares the secrets the upper workflow passes`,
+    );
+    assert.match(
+      declared,
+      new RegExp(`^ {6}${deploySecret}:\\n {8}required: true$`, 'mu'),
+      `${name} requires its deploy role secret from the caller`,
     );
     const used = new Set([...CD[name].matchAll(/secrets\.([A-Z_]+)/gu)].map((match) => match[1]));
     assert.deepEqual(

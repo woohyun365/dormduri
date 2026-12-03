@@ -36,6 +36,10 @@
 (`api-cd.yml`·`backoffice-cd.yml`·`web-cd.yml`)는 push를 직접 받지 않고 이 workflow가 build 경로로 부른다. 서비스별
 environment 승인·deploy role·job 구조, CD 자체 `workflow_dispatch`(기록된 묶음의 `deploy`·`rollback`·`maintenance`)와 외부
 smoke 실패 뒤 되돌림은 그대로다([결정 기록 `infra.ci.deploy-authority`](../../../docs/architecture/decisions/infra.md#infracideploy-authority)).
+부르는 job은 environment를 갖지 않고 CD마다 그 CD의 publish role secret(`web-cd`는 Web Analytics token도)과 deploy role secret을
+이름으로 넘긴다. Deploy role secret은 environment secret이라 값은 부른 CD의 deploy job이 승인 뒤 받는다. 넘기지 않으면 호출된
+CD에서 빈 값이 되어 deploy job이 role assume 전에 멈추므로, CD 셋은 그 secret을 `workflow_call`에 `required: true`로 선언해 넘기지
+않는 호출을 시작 전에 막는다.
 
 - 계획(`plan` job, `scripts/infra/deploy/deploy-plan.mjs`): 서비스마다 지금 serving 중인 배포 기록(마지막 deploy·rollback
   Release의 source commit)부터 이 commit까지 그 서비스의 배포 입력 경로가 바뀌었으면 그 CD를 부른다. 기록이 없거나 비교할 수
