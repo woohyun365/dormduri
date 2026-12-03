@@ -37,6 +37,7 @@ import {
   validateAdjudication,
 } from '../common/review-adjudication.mjs';
 import { PLAN_ROOT } from '../common/plan-store.mjs';
+import { evidenceSummary, runnerGapIssues } from '../common/evidence-summary.mjs';
 import {
   prejudgmentPhraseMatches,
   prejudgmentWarning,
@@ -66,6 +67,8 @@ import {
   claudeReviewInputErrors,
   claudeReviewPromptId,
   claudeReviewPromptRecord,
+  REVIEW_EVIDENCE_SUMMARY_CHANGED,
+  REVIEW_EVIDENCE_SUMMARY_LINE,
   REVIEW_INPUTS_LINE,
   REVIEW_PACKET_LINE,
   REVIEW_PROMPT_SCHEMA,
@@ -117,8 +120,14 @@ const RUNNER_RECORD_FIELDS = [
 // A RED record shows a check failing before the fix. It declares the exit it expects; only that exit
 // keeps it out of knownFailures, and any other exit, including 0, is a known failure.
 const RED_RECORD_FIELDS = ['purpose', 'expectedExit'];
-// Records that share a command (a check run before and after a fix) are told apart by a label.
-const OPTIONAL_RECORD_FIELDS = [...RED_RECORD_FIELDS, 'label'];
+// Records that share a command (a check run before and after a fix) are told apart by a label. A record that ran with
+// Node's V8 coverage on names its output directory (coverageDir, under .artifacts/); the evidence summary counts the
+// changed lines it covers.
+const COVERAGE_DIR = 'coverageDir';
+const OPTIONAL_RECORD_FIELDS = [...RED_RECORD_FIELDS, 'label', COVERAGE_DIR];
+// Besides runner and records, runner evidence may list its evidence gaps: the checks it left out, why, and who runs them
+// instead (gaps[] of { check, reason, receiver }); the evidence summary carries them to the reviewer.
+const RUNNER_GAPS = 'gaps';
 // A carried record keeps the log of an earlier round of the same Parent subject: carriedFrom is the review id of the
 // round that made it. Only review-run takes one, from round 2 with a previous result, because only it writes the carry
 // basis the runner check reads (runner-log-check --carry-basis) and the carry record the settlement compares the
@@ -709,8 +718,16 @@ function validateRunnerEvidence(
   const issues = [];
   if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence))
     fail('invalid runner evidence', ['object required']);
-  if (!isDeepStrictEqual(Object.keys(evidence).sort(), ['records', 'runner']))
-    issues.push('runner evidence fields are runner and records');
+  if (
+    !isDeepStrictEqual(
+      Object.keys(evidence)
+        .filter((key) => key !== RUNNER_GAPS)
+        .sort(),
+      ['records', 'runner'],
+    )
+  )
+    issues.push('runner evidence fields are runner and records, and an optional gaps list');
+  issues.push(...runnerGapIssues(evidence[RUNNER_GAPS]));
   if (typeof evidence.runner !== 'string' || !ID.test(evidence.runner))
     issues.push(
       'runner identifier required: an ASCII letter or digit, then letters, digits, _ or - (64 at most)',
@@ -733,7 +750,7 @@ function validateRunnerEvidence(
       )
     ) {
       issues.push(
-        `records[${index}]: runner evidence record fields are ${RUNNER_RECORD_FIELDS.join(', ')}, plus ${RED_RECORD_FIELDS.join(' and ')} together for a RED record and an optional label`,
+        `records[${index}]: runner evidence record fields are ${RUNNER_RECORD_FIELDS.join(', ')}, plus ${RED_RECORD_FIELDS.join(' and ')} together for a RED record, an optional label and an optional ${COVERAGE_DIR}`,
       );
       continue;
     }
@@ -781,6 +798,33 @@ function validateRunnerEvidence(
     )
       issues.push(`records[${index}].outputPaths must stay under .artifacts/`);
     else issues.push(...nativeEvidenceIssues(root, record.outputPaths));
+    // The record's V8 coverage output (OSS-RL P7) stays under the root its output paths stay under.
+    if (record[COVERAGE_DIR] !== undefined) {
+      const directory = record[COVERAGE_DIR];
+      const outputRoot = textList(record.outputPaths)
+        ? `${record.outputPaths[0].split('/')[0]}/`
+        : null;
+      if (
+        typeof directory !== 'string' ||
+        outputRoot === null ||
+        !directory.startsWith(outputRoot) ||
+        directory
+          .replace(/\/$/u, '')
+          .split('/')
+          .some((part) => part === '..' || part === '.' || part === '')
+      )
+        issues.push(
+          `records[${index}].${COVERAGE_DIR} must stay under the directory its outputPaths stay under`,
+        );
+      else if (
+        !existsSync(join(root, directory)) ||
+        !lstatSync(join(root, directory)).isDirectory()
+      )
+        issues.push(
+          `records[${index}].${COVERAGE_DIR} is not a directory (the NODE_V8_COVERAGE output of the record's run)`,
+        );
+      else issues.push(...nativeEvidenceIssues(root, [directory]));
+    }
     if (record.sourceDigest !== snapshotDigest)
       issues.push(
         `records[${index}].sourceDigest is not the current subject snapshot ${snapshotDigest}`,
@@ -1228,16 +1272,62 @@ function resultTemplate(packet, evidence) {
 
 // The runner file. The records a result must carry (commandsActuallyRun, with their environment and
 // output paths) go to <reviewId>.runner.json in the helper directory; the prompt keeps the file's
-// path and digest on one line and each record's command, exit and observed result. The template slot
-// in the prompt points at the file, and the reviewer copies the file's array into its result. Every
-// reviewer prompt carries these fixed lines, so they name the file by its prompt line, not its path.
+// path and digest on one line. The template slot in the prompt points at the file, and the reviewer
+// copies the file's array into its result. Every reviewer prompt carries these fixed lines, so they
+// name the file by its prompt line, not its path.
 const RUNNER_SCHEMA = 'claude-review-runner/v1';
 const RUNNER_POINTER = 'Copy this array from the KNU_REVIEW_RUNNER_FILE file exactly.';
 const oneLine = (text) => String(text).replace(/\s*\n\s*/gu, ' ');
-const runnerRecordLines = (evidence) =>
-  evidence.records.map(
-    (record, index) =>
-      `  ${index + 1}. [exit ${record.exit}${red(record) ? `, red expected ${record.expectedExit}` : ''}] ${oneLine(recordName(record))} — ${oneLine(record.observedResult)}${record.carriedFrom === undefined ? '' : ` (carried from ${record.carriedFrom})`}`,
+// The evidence summary (OSS-RL P7): the runner records part of the prompt is one instruction line, the summary file line
+// and one count line, whatever the number of records. The summary (<reviewId>.evidence.json) holds each record's
+// command, exit and result fragments, the runner's evidence gaps and the changed-line coverage. Only a carried record
+// keeps its own line, because settlement finds the carry record by that line (CARRIED_LINE).
+const EVIDENCE_SUMMARY_SUFFIX = '.evidence.json';
+const EVIDENCE_SUMMARY_INSTRUCTION =
+  "- Read the runner evidence summary file (KNU_REVIEW_EVIDENCE_SUMMARY_FILE) first: each record's command, exit and result fragments, the evidence gaps and the changed-line coverage. Open a record's raw output only for the detail of a record whose exit is not 0, that has failed tests or whose output format is unknown, a suspicion that the summary differs from it, reproducing a finding, or a judgment that relies on an uncovered changed line.";
+// Counts past this show as `9999+`, so the count line is never longer than the budget check's (review-run --budget-check).
+const COUNT_SHOWN_LIMIT = 9999;
+const shownCount = (count) => (count > COUNT_SHOWN_LIMIT ? `${COUNT_SHOWN_LIMIT}+` : String(count));
+export const runnerCountLine = ({ records, exitNotZero }) =>
+  `- Runner records: ${shownCount(records)}, exit not 0: ${shownCount(exitNotZero)}.`;
+// The budget check's runner evidence (review-run --budget-check, before the runner runs): the given evidence, if any (a
+// round that carries records gives the previous round's records), and one synthetic RED record whose output is an
+// ignored path. With it every prompt branch that depends on the runner evidence is taken as at registration: the RED
+// line, the input copy line and the inputs manifest lines (an ignored output is copied), and the summary lines with the
+// longest digest and counts. The given records' snapshot digests are this snapshot's; they do not reach the prompt.
+const BUDGET_DIGEST = `sha256:${'f'.repeat(64)}`;
+const BUDGET_RECORD = 'review-run --budget-check synthetic RED record';
+function budgetRunnerEvidence(given, snapshotDigest, { syntheticPath }) {
+  return {
+    runner: typeof given?.runner === 'string' ? given.runner : 'budget-check',
+    ...(given?.[RUNNER_GAPS] === undefined ? {} : { [RUNNER_GAPS]: given[RUNNER_GAPS] }),
+    records: [
+      ...(Array.isArray(given?.records) ? given.records : []).map((record) => ({
+        ...record,
+        sourceDigest: snapshotDigest,
+      })),
+      {
+        command: BUDGET_RECORD,
+        exit: 1,
+        purpose: 'red',
+        expectedExit: 1,
+        environment: 'synthetic',
+        observedResult: 'synthetic',
+        outputPaths: [syntheticPath],
+        sourceDigest: snapshotDigest,
+      },
+    ],
+  };
+}
+// The budget check numbers a carried line with the widest number the count line shows: registration may place the
+// carried record later in the evidence than the budget check's evidence does.
+export const carriedRecordLines = (evidence, { widest = false } = {}) =>
+  evidence.records.flatMap((record, index) =>
+    record.carriedFrom === undefined
+      ? []
+      : [
+          `  ${widest ? COUNT_SHOWN_LIMIT : index + 1}. [exit ${record.exit}${red(record) ? `, red expected ${record.expectedExit}` : ''}] ${oneLine(recordName(record))} — ${oneLine(record.observedResult)} (carried from ${record.carriedFrom})`,
+        ],
   );
 // A carried record line of a registered prompt: settlement asks for the carry record whenever one is there.
 const CARRIED_LINE = /^ {2}\d+\. \[exit [^\]]*\] .* \(carried from [a-z0-9]{8}-[a-f0-9]{8}\)$/mu;
@@ -1268,9 +1358,17 @@ const validDeltaScope = (scope) =>
 // copied to <reviewId>.inputs/ and that directory replaces the read path, so the reviewer reads a
 // frozen copy and a later edit of the original no longer makes the review stale. An input still
 // reachable through a kept read path stays bound as it is.
-function reviewInputCopies(root, reviewId, readPaths) {
+// `synthetic` (the budget check only) adds bound inputs that do not exist yet, with their digests.
+function reviewInputCopies(root, reviewId, readPaths, synthetic = {}) {
   const helperDir = `${relative(root, resolveArtifactPath(root, ['claude-review-packets'], {}))}/`;
-  const bound = claudeReviewInputs(root, readPaths);
+  // The helper directory binds nothing here (its files are bound by their prompt lines) and the synthetic inputs are
+  // bound as given: listing them would only make git warn about a directory the budget check never writes.
+  const listed = (paths) =>
+    claudeReviewInputs(
+      root,
+      paths.filter((path) => !path.startsWith(helperDir) && !Object.hasOwn(synthetic, path)),
+    );
+  const bound = { ...listed(readPaths), ...synthetic };
   const under = (file, path) => file === path || file.startsWith(`${path}/`);
   const replaced = readPaths.filter(
     (path) =>
@@ -1288,7 +1386,7 @@ function reviewInputCopies(root, reviewId, readPaths) {
   const kept = readPaths.filter((path) => !replaced.includes(path));
   return {
     readPaths: [...kept, directory],
-    files: claudeReviewInputs(root, kept),
+    files: listed(kept),
     copies: Object.fromEntries(
       copied.map((file) => [`${directory}/${file}`, { original: file, digest: bound[file] }]),
     ),
@@ -1784,6 +1882,15 @@ const BOUND_EXTRACTS = [
   // record binds it like the other extracts.
   { suffix: '.scope.json', key: 'scope', error: 'review-scope-changed', status: 'reviewScope' },
   { suffix: '.runner.json', key: 'runner', error: REVIEW_RUNNER_CHANGED, status: 'reviewRunner' },
+  // The evidence summary the prompt names (OSS-RL P7); a prompt from before it has no summary line and is not checked,
+  // whatever its read paths hold.
+  {
+    suffix: EVIDENCE_SUMMARY_SUFFIX,
+    key: 'evidenceSummary',
+    error: REVIEW_EVIDENCE_SUMMARY_CHANGED,
+    status: 'reviewEvidenceSummary',
+    named: true,
+  },
   TEMPLATE_EXTRACT,
 ];
 
@@ -1851,7 +1958,7 @@ function reviewerPrompt(
   packetFile,
   member,
   inputsFile,
-  { evidence, runnerFile, copies },
+  { evidence, runnerFile, copies, summary, budgetCheck = false },
 ) {
   const shown = (path) =>
     copies.directory !== null && Object.hasOwn(copies.copies, `${copies.directory}/${path}`)
@@ -1870,8 +1977,10 @@ function reviewerPrompt(
       '- commandsActuallyRun: copy that array from the KNU_REVIEW_RUNNER_FILE file exactly; never add or claim a command yourself.',
     ]),
     ...tag('runner records', [
-      '- Runner records (command, exit, observed result; the file has their environment and output paths):',
-      ...runnerRecordLines(evidence),
+      EVIDENCE_SUMMARY_INSTRUCTION,
+      `${REVIEW_EVIDENCE_SUMMARY_LINE}${summary.file.path} ${summary.file.digest}`,
+      runnerCountLine(summary.counts),
+      ...carriedRecordLines(evidence, { widest: budgetCheck }),
     ]),
     ...tag('instructions', [
       '- notRun lists only required checks nobody ran; knownGaps lists unresolved gaps blocking acceptance.',
@@ -1984,6 +2093,7 @@ function reviewerPrompt(
   return {
     text: lines.map(([, line]) => line).join('\n'),
     parts: PROMPT_PARTS.map((part) => `${part} ${sizes[part]}`).join(', '),
+    sizes,
   };
 }
 
@@ -2246,6 +2356,9 @@ export function buildClaudeNativeReview(
     carry,
     // From round 4: the quality stop table file (review-stop-analysis/v1), a registration input only.
     stopAnalysis,
+    // review-run --budget-check only: { syntheticPath } of an ignored path. Every prompt is built as registration builds
+    // it, with a synthetic runner evidence, and only the sizes return; no file is written and nothing is registered.
+    budgetCheck,
   } = {},
   { root = process.cwd() } = {},
 ) {
@@ -2295,7 +2408,7 @@ export function buildClaudeNativeReview(
     dispatchAuthorized: false,
     ...(warnings.length ? { warnings } : {}),
   };
-  if (runnerEvidence === undefined) return status;
+  if (runnerEvidence === undefined && !budgetCheck) return status;
   const basisIssues =
     typeof selectionBasisRef === 'string' && selectionBasisRef.trim()
       ? safeRef(selectionBasisRef)
@@ -2374,6 +2487,9 @@ export function buildClaudeNativeReview(
     ? Array.from({ length: group.size }, (_, i) => `${reviewerId}-${i + 1}`)
     : [reviewerId];
   const carryTaken = carry !== undefined && laterParentRound;
+  // The budget check builds the prompts with a synthetic runner evidence (the given one, if any, plus one RED record).
+  if (budgetCheck)
+    runnerEvidence = budgetRunnerEvidence(runnerEvidence, snapshotDigest, budgetCheck);
   for (const id of reviewerIds)
     validateRunnerEvidence(runnerEvidence, snapshotDigest, id, root, { carry: carryTaken });
   const carriedRecords = runnerEvidence.records.filter(
@@ -2381,10 +2497,21 @@ export function buildClaudeNativeReview(
   );
   if (subject.settlement === 'native-subject') {
     // The reviewer can check a read-only subject's claims against its read scope; the response
-    // itself is read from a file bound to the settled response.
-    subject.responsePath = writeClaudeNativeSubjectResponse(subject.taskId, { root });
+    // itself is read from a file bound to the settled response. The budget check only names it.
+    subject.responsePath = writeClaudeNativeSubjectResponse(subject.taskId, {
+      root,
+      write: !budgetCheck,
+    });
   }
-  // Both settlements read the raw runner outputs, so no reviewer depends on a runner's summary.
+  // The evidence summary of the round (OSS-RL P7), the same for every group member but its review id.
+  const summaryBody = budgetCheck
+    ? null
+    : evidenceSummary(root, {
+        evidence: runnerEvidence,
+        basis: selectionBasisRef,
+        name: recordName,
+      });
+  // Both settlements read the raw runner outputs too: the evidence summary is an index of them, not a replacement.
   const sharedPaths = [
     ...new Set([
       ...(subject.responsePath ? [subject.responsePath] : []),
@@ -2438,6 +2565,21 @@ export function buildClaudeNativeReview(
         }
       : undefined;
     const runnerPath = reviewPacketPath(root, reviewId, '.runner.json').path;
+    // The evidence summary file the reviewer reads first: a read path the prompt record binds like the runner file. The
+    // budget check names it with the longest digest and counts, so its lines are never shorter than registration's.
+    const summaryPath = reviewPacketPath(root, reviewId, EVIDENCE_SUMMARY_SUFFIX).path;
+    const summaryBytes = summaryBody
+      ? Buffer.from(`${JSON.stringify({ schema: summaryBody.schema, reviewId, ...summaryBody })}\n`)
+      : null;
+    const summary = {
+      file: {
+        path: summaryPath,
+        digest: summaryBytes ? packetDigest(summaryBytes) : BUDGET_DIGEST,
+      },
+      counts: summaryBody
+        ? summaryBody.counts
+        : { records: COUNT_SHOWN_LIMIT + 1, exitNotZero: COUNT_SHOWN_LIMIT + 1 },
+    };
     // The result template file the reviewer reads first; its path is a read path like the packet file's.
     const templatePath = reviewPacketPath(root, reviewId, TEMPLATE_EXTRACT.suffix).path;
     // A delta round names its changed paths in the scope record; the prompt line counts them.
@@ -2446,18 +2588,25 @@ export function buildClaudeNativeReview(
     // The ignored inputs under an ignored read path become copies; what stays reachable is bound as before.
     let copies;
     try {
-      copies = reviewInputCopies(root, reviewId, [
-        ...new Set([
-          ...sharedPaths,
-          ...extracts.map(({ file }) => file.path),
-          ...(verificationFile ? [verificationFile.path] : []),
-          ...(requirementsFile ? [requirementsFile.path] : []),
-          runnerPath,
-          templatePath,
-          ...(scopeRead ? [scopePath] : []),
-          ...(packetPath ? [packetPath] : []),
-        ]),
-      ]);
+      copies = reviewInputCopies(
+        root,
+        reviewId,
+        [
+          ...new Set([
+            ...sharedPaths,
+            ...extracts.map(({ file }) => file.path),
+            ...(verificationFile ? [verificationFile.path] : []),
+            ...(requirementsFile ? [requirementsFile.path] : []),
+            runnerPath,
+            summaryPath,
+            templatePath,
+            ...(scopeRead ? [scopePath] : []),
+            ...(packetPath ? [packetPath] : []),
+          ]),
+        ],
+        // The synthetic RED record's output does not exist yet; it is copied as an ignored input would be.
+        budgetCheck ? { [budgetCheck.syntheticPath]: BUDGET_DIGEST } : {},
+      );
     } catch (error) {
       fail('invalid review request', [error.message]);
     }
@@ -2542,7 +2691,11 @@ export function buildClaudeNativeReview(
     const inputsFile = inputsBytes
       ? { path: inputsPath, digest: packetDigest(inputsBytes) }
       : undefined;
-    const { text: prompt, parts: promptParts } = reviewerPrompt(
+    const {
+      text: prompt,
+      parts: promptParts,
+      sizes: promptSizes,
+    } = reviewerPrompt(
       logHeader,
       memberSubject,
       packet,
@@ -2550,14 +2703,15 @@ export function buildClaudeNativeReview(
       packetFile,
       member,
       inputsFile,
-      { evidence: runnerEvidence, runnerFile, copies },
+      { evidence: runnerEvidence, runnerFile, copies, summary, budgetCheck: Boolean(budgetCheck) },
     );
+    // The budget check reports the sizes instead of refusing.
     fail('invalid review request', [
-      ...(prompt.length <= PROMPT_LIMIT
+      ...(budgetCheck || prompt.length <= PROMPT_LIMIT
         ? []
         : [
             // Acceptance, read paths and the result template are files, not prompt text.
-            `reviewer-prompt-exceeds-${PROMPT_LIMIT}-chars (${prompt.length}; ${promptParts}): shorten the largest part, usually record commands and summaries (runner records) or the criteria documents and requirement sources (acceptance and criteria)${member?.items ? '; --composition e2 gives every member the same scope without the assigned item line' : ''}`,
+            `reviewer-prompt-exceeds-${PROMPT_LIMIT}-chars (${prompt.length}; ${promptParts}): shorten the largest part, usually the criteria documents and requirement sources (acceptance and criteria) or carried record lines (runner records)${member?.items ? '; --composition e2 gives every member the same scope without the assigned item line' : ''}`,
           ]),
     ]);
     const reviewerSpec = {
@@ -2630,6 +2784,7 @@ export function buildClaudeNativeReview(
         ...(previousResults.length ? { previousResults } : {}),
         ...(carryFile ? { carry: carryFile } : {}),
         runner: runnerFile,
+        evidenceSummary: summary.file,
         [TEMPLATE_EXTRACT.key]: templateFile,
         reviewerRole,
         ...(subject.deltaScope ? { deltaScope: subject.deltaScope } : {}),
@@ -2669,6 +2824,8 @@ export function buildClaudeNativeReview(
       verificationFile,
       runnerBytes,
       runnerFile,
+      summaryBytes,
+      summaryFile: summary.file,
       carryBytes,
       carryFile,
       templateBytes,
@@ -2680,9 +2837,25 @@ export function buildClaudeNativeReview(
       promptFile,
       template,
       prompt,
+      promptSizes,
       reviewerSpec,
     };
   });
+  // The budget check returns the size of every member's prompt; it writes no file.
+  if (budgetCheck)
+    return {
+      ...status,
+      budget: {
+        limit: PROMPT_LIMIT,
+        fits: members.every((member) => member.prompt.length <= PROMPT_LIMIT),
+        reviewers: members.map((member) => ({
+          chars: member.prompt.length,
+          remaining: PROMPT_LIMIT - member.prompt.length,
+          parts: member.promptSizes,
+        })),
+        carriedRecords: carriedRecords.length,
+      },
+    };
   // Only a review that will be returned leaves packet files behind: every prompt fits first.
   for (const member of members) {
     if (member.requirementsFile)
@@ -2698,6 +2871,7 @@ export function buildClaudeNativeReview(
       );
     if (member.packetFile) writeClaudeReviewPacket(root, member.reviewId, member.packetBytes);
     writeClaudeReviewPacket(root, member.reviewId, member.runnerBytes, '.runner.json');
+    writeClaudeReviewPacket(root, member.reviewId, member.summaryBytes, EVIDENCE_SUMMARY_SUFFIX);
     if (member.carryFile)
       writeClaudeReviewPacket(root, member.reviewId, member.carryBytes, CARRY_SUFFIX);
     writeClaudeReviewPacket(root, member.reviewId, member.templateBytes, TEMPLATE_EXTRACT.suffix);
@@ -2741,6 +2915,7 @@ export function buildClaudeNativeReview(
     ...Object.fromEntries(member.extracts.map(({ key, file }) => [`${key}File`, file])),
     ...(member.verificationFile ? { verificationFile: member.verificationFile } : {}),
     runnerFile: member.runnerFile,
+    evidenceSummaryFile: member.summaryFile,
     templateFile: member.templateFile,
     contextInputs: member.contextInputs,
     promptFile: member.promptFile,
@@ -2853,9 +3028,150 @@ const REVIEW_RUN_FIELDS = [
   'requirementSources',
   'stopAnalysis',
 ];
-export function runClaudeNativeReview(options = {}, { root = process.cwd() } = {}) {
+// review-run --budget-check (OSS-RL P7, registry S152 ①): before the runner runs, the same request checks and the same
+// prompt assembly as registration, with the synthetic runner evidence of budgetRunnerEvidence. It runs no check, writes
+// no packet and registers nothing; the sizes go to <out>/budget-check.json and one stdout line, and a prompt over the
+// limit exits 1. For a round without carried records, and for a round whose carried records are given with
+// --runner-evidence, registration builds no longer a prompt than this.
+const BUDGET_SCHEMA = 'claude-review-budget-check/v1';
+// The synthetic RED record's output, never written: a runner output path beside the packet directory under the artifact
+// root whatever the --out directory (registration takes any ignored directory as --out, a runner output stays under the
+// artifact root).
+const budgetSyntheticOutput = (root) =>
+  join(
+    dirname(relative(root, resolveArtifactPath(root, ['claude-review-packets'], {}))),
+    'review-budget-check',
+    'synthetic-runner.log',
+  );
+// A P2 plan is reviewed by its changed sections: the diff of each original and its staged revision, written to the
+// --out directory and added to the subject paths (registration and the budget check alike).
+function writePlanScopeDiffs(root, plans, outPath) {
+  const planScopeDiffs = [];
+  for (const plan of plans.staged.filter((candidate) => candidate.source !== null)) {
+    const diff = spawnSync(
+      'diff',
+      [
+        '-U1',
+        '-F',
+        '^#',
+        '--label',
+        plan.source,
+        '--label',
+        plan.path,
+        join(root, plan.source),
+        join(root, plan.path),
+      ],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    );
+    if (diff.status === 0) continue;
+    if (diff.status !== 1) throw new TypeError(`plan-scope-diff-failed: ${plan.path}`);
+    let name = `${basename(plan.path, '.md')}.scope.diff`;
+    for (let n = 2; planScopeDiffs.includes(`${outPath}/${name}`); n += 1)
+      name = `${basename(plan.path, '.md')}-${n}.scope.diff`;
+    writeFileSync(join(root, outPath, name), diff.stdout);
+    planScopeDiffs.push(`${outPath}/${name}`);
+  }
+  return planScopeDiffs;
+}
+const withScopeDiffs = (review, planScopeDiffs) =>
+  planScopeDiffs.length
+    ? {
+        parentSubject: {
+          ...review.parentSubject,
+          paths: [...new Set([...review.parentSubject.paths, ...planScopeDiffs])],
+        },
+      }
+    : {};
+
+function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDrafts }) {
+  const round = review.reviewRound;
+  const recordPath = `${outPath}/budget-check.json`;
+  mkdirSync(join(root, outPath), { recursive: true });
+  const write = (record) =>
+    writeFileSync(
+      join(root, recordPath),
+      `${JSON.stringify({ schema: BUDGET_SCHEMA, ...record }, null, 2)}\n`,
+    );
+  const given = review.runnerEvidence;
+  const carried = (Array.isArray(given?.records) ? given.records : []).filter(
+    (record) => record && typeof record === 'object' && CARRIED_FROM in record,
+  );
+  const laterParentRound =
+    review.parentSubject !== undefined &&
+    Number.isInteger(round) &&
+    round > 1 &&
+    review.previousResult !== undefined;
+  let result;
+  let planScopeDiffs = [];
+  try {
+    if (carried.length && !laterParentRound)
+      fail('invalid runner evidence', [CARRY_PATH_UNSUPPORTED]);
+    const plans = planDrafts === undefined ? undefined : stagedPlans(root, planDrafts);
+    const planFiles =
+      plans === undefined
+        ? undefined
+        : Object.fromEntries(
+            plans.staged.map((plan) => [plan.path, workingFileDigest(root, plan.path)]),
+          );
+    planScopeDiffs = plans && planGrade === 'P2' ? writePlanScopeDiffs(root, plans, outPath) : [];
+    let deltaScope;
+    if (laterParentRound) {
+      const read = previousRound(root, review.previousResult);
+      if (!read.issue)
+        deltaScope = roundDeltaScope(root, {
+          previousResults: read.values,
+          riskTrigger,
+          planFiles,
+          subjectPaths: Array.isArray(review.parentSubject?.paths)
+            ? review.parentSubject.paths
+            : [],
+        });
+    }
+    result = buildClaudeNativeReview(
+      {
+        ...review,
+        ...withScopeDiffs(review, planScopeDiffs),
+        ...(deltaScope ? { deltaScope } : {}),
+        ...(carried.length ? { carry: { outPath } } : {}),
+        planGrade,
+        riskTrigger,
+        planFiles,
+        budgetCheck: { syntheticPath: budgetSyntheticOutput(root) },
+      },
+      { root },
+    );
+  } catch (error) {
+    const message = String(error?.message ?? error);
+    write({ ok: false, round, error: message });
+    return {
+      exitCode: 1,
+      stdout: `review-run budget-check refused=${JSON.stringify(oneLine(message).slice(0, 240))} out=${recordPath}\n`,
+    };
+  }
+  const { budget } = result;
+  const largest = budget.reviewers.reduce((a, b) => (b.chars > a.chars ? b : a));
+  write({
+    ok: budget.fits,
+    round,
+    snapshotDigest: result.snapshotDigest,
+    limit: budget.limit,
+    reviewers: budget.reviewers,
+    evidence: given === undefined ? 'synthetic' : 'given-and-synthetic',
+    ...(planScopeDiffs.length ? { planScopeDiffs } : {}),
+    guarantee:
+      given === undefined
+        ? 'registration of this round builds no longer a prompt, unless the round carries records: give them with --runner-evidence'
+        : `registration with these ${budget.carriedRecords} carried record(s) builds no longer a prompt`,
+  });
+  return {
+    exitCode: budget.fits ? 0 : 1,
+    stdout: `review-run budget-check ${budget.fits ? 'ok' : 'over'} prompt=${largest.chars} limit=${budget.limit} remaining=${largest.remaining} parts=${PROMPT_PARTS.map((part) => `${part.replace(/ /gu, '-')}:${largest.parts[part]}`).join(',')} out=${recordPath}\n`,
+  };
+}
+export async function runClaudeNativeReview(options = {}, { root = process.cwd() } = {}) {
   root = realpathSync(root);
   const { out, riskTrigger, planGrade, planDrafts, planView, planBaseline } = options;
+  const budgetCheck = options.budgetCheck === true;
   const boardCheckout = options.boardCheckout ?? 'main';
   const outPath = typeof out === 'string' && out.trim() ? relative(root, resolve(root, out)) : '';
   // The run's files are no review record and no review input: not beside the packet files, not in
@@ -2878,7 +3194,7 @@ export function runClaudeNativeReview(options = {}, { root = process.cwd() } = {
       : [
           'out-directory-required: --out is an ignored directory inside the repository (for example under the plan evidence directory), outside the review packet directory, the native task records and the subject paths, so its files stay out of the review snapshot and the review inputs',
         ]),
-    ...(options.runnerEvidence === undefined ? ['runner-evidence-required'] : []),
+    ...(options.runnerEvidence === undefined && !budgetCheck ? ['runner-evidence-required'] : []),
     ...(BOARD_CHECKOUTS.includes(boardCheckout)
       ? []
       : [`board-checkout-invalid: ${BOARD_CHECKOUTS.join(' or ')}`]),
@@ -2897,6 +3213,8 @@ export function runClaudeNativeReview(options = {}, { root = process.cwd() } = {
     REVIEW_RUN_FIELDS.filter((key) => options[key] !== undefined).map((key) => [key, options[key]]),
   );
   const round = review.reviewRound;
+  if (budgetCheck)
+    return budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDrafts });
   const checksDir = join(root, outPath, 'checks');
   mkdirSync(checksDir, { recursive: true });
   const recordPath = `${outPath}/review-run.json`;
@@ -3199,33 +3517,8 @@ export function runClaudeNativeReview(options = {}, { root = process.cwd() } = {
       stdout: `review-run failed checks=${failed.map((check) => check.name).join(',')} registered=0 out=${recordPath}\n`,
     };
   }
-  // A P2 plan is reviewed by its changed sections: the diff of each original and its staged revision.
-  const planScopeDiffs = [];
-  if (plans && planGrade === 'P2')
-    for (const plan of plans.staged.filter((candidate) => candidate.source !== null)) {
-      const diff = spawnSync(
-        'diff',
-        [
-          '-U1',
-          '-F',
-          '^#',
-          '--label',
-          plan.source,
-          '--label',
-          plan.path,
-          join(root, plan.source),
-          join(root, plan.path),
-        ],
-        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-      );
-      if (diff.status === 0) continue;
-      if (diff.status !== 1) throw new TypeError(`plan-scope-diff-failed: ${plan.path}`);
-      let name = `${basename(plan.path, '.md')}.scope.diff`;
-      for (let n = 2; planScopeDiffs.includes(`${outPath}/${name}`); n += 1)
-        name = `${basename(plan.path, '.md')}-${n}.scope.diff`;
-      writeFileSync(join(root, outPath, name), diff.stdout);
-      planScopeDiffs.push(`${outPath}/${name}`);
-    }
+  const planScopeDiffs =
+    plans && planGrade === 'P2' ? writePlanScopeDiffs(root, plans, outPath) : [];
   const planFiles = plans
     ? Object.fromEntries(
         plans.staged.map((plan) => [plan.path, workingFileDigest(root, plan.path)]),
@@ -3253,14 +3546,7 @@ export function runClaudeNativeReview(options = {}, { root = process.cwd() } = {
     built = buildClaudeNativeReview(
       {
         ...review,
-        ...(planScopeDiffs.length
-          ? {
-              parentSubject: {
-                ...review.parentSubject,
-                paths: [...new Set([...review.parentSubject.paths, ...planScopeDiffs])],
-              },
-            }
-          : {}),
+        ...withScopeDiffs(review, planScopeDiffs),
         ...(deltaScope ? { deltaScope } : {}),
         ...(carryBasisPath ? { carry: { outPath } } : {}),
         planGrade,
@@ -3290,6 +3576,7 @@ export function runClaudeNativeReview(options = {}, { root = process.cwd() } = {
         ...(member.packetFile ? { packetFile: member.packetFile } : {}),
         promptFile: member.promptFile,
         runnerFile: member.runnerFile,
+        evidenceSummaryFile: member.evidenceSummaryFile,
         ...(member.inputsFile ? { inputsFile: member.inputsFile } : {}),
         lifetimeMinutes: prepared.lifetimeMinutes,
       });
@@ -3299,12 +3586,28 @@ export function runClaudeNativeReview(options = {}, { root = process.cwd() } = {
     // the Parent releases it (release --task <id> --not-dispatched).
     return refused(error, base, registered);
   }
+  // The selector's shadow record of the round (OSS-RL P7, evidence-selector.mjs): written after registration, read by no
+  // reviewer and judged by nothing, so a failure to write it is only noted in the result.
+  let shadow;
+  try {
+    const selector = await import('../common/evidence-selector.mjs');
+    const written = await selector.writeShadowRecord(root, {
+      basis: review.selectionBasisRef,
+      reviewIds: (built.reviewers ?? [built]).map((member) => member.packet.packetId.slice(7)),
+      round,
+      evidence: review.runnerEvidence,
+    });
+    shadow = { shadowRecord: written.path };
+  } catch (error) {
+    shadow = { shadowError: oneLine(String(error?.message ?? error)).slice(0, 240) };
+  }
   const now = new Date();
   const two = (value) => String(value).padStart(2, '0');
   const started = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}`;
   write({
     ok: true,
     ...base,
+    ...shadow,
     reviewerRole: built.reviewerRole,
     ...(built.deltaScope ? { deltaScope: built.deltaScope } : {}),
     ...(built.criteriaSelection ? { criteriaSelection: built.criteriaSelection } : {}),
@@ -3434,13 +3737,16 @@ function reviewPacketStatus(state, root) {
 const taskReviewId = (root, record) =>
   claudeReviewPromptId(root, record.prompt) ??
   /^review-([a-z0-9]{8}-[a-f0-9]{8})$/u.exec(record.independentReview?.packet?.packetId)?.[1];
-function reviewExtractStatus(state, root, { suffix, key }) {
+function reviewExtractStatus(state, root, { suffix, key, named = false }) {
   // The caller prompt as registered; the invocation prompt also carries the registry marker.
   const { prompt } = state.record;
   const reviewId = taskReviewId(root, state.record);
   if (reviewId === undefined) return null;
   const { path } = reviewPacketPath(root, reviewId, suffix);
-  if (!prompt.includes(path) && !state.record.input.nativeRequest.task.readScope.includes(path))
+  if (
+    !prompt.includes(path) &&
+    (named || !state.record.input.nativeRequest.task.readScope.includes(path))
+  )
     return null;
   const record = claudeReviewPromptRecord(root, reviewId);
   const expectedDigest =

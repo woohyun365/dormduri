@@ -1083,3 +1083,58 @@ test('the P6 layers are written where their owners keep them (OSS-RL P6 RED 11)'
     assert.ok(rejections.includes(`\`${reason}`), `rejection guide: ${reason}`);
   }
 });
+
+// OSS-RL P7 RED 7 (plan 3.8): the review and settle skills and the review documents name the evidence summary file and
+// its binding, the budget check before the runner, the runner's gaps and coverage output, the shadow index run of the
+// shadow period, the heavy-check sentence of qa.md and the W6 extension.
+test('the review documents carry the evidence summary, the budget check and the shadow index run (OSS-RL P7 RED 7)', () => {
+  const flat = (path) => read(path).replace(/\s+/gu, ' ');
+  const review = flat('.claude/skills/knu-review/SKILL.md');
+  for (const phrase of [
+    '`evidenceSummaryFile`',
+    '`KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<경로> <digest>`',
+    '`review-evidence-summary-changed`',
+    '`shadowRecord`',
+    'runner 부분이 record 수와 무관합니다',
+  ])
+    assert.ok(review.includes(phrase), `P7 RED 7: knu-review: ${phrase}`);
+  const environment = dispatchSection(skill('knu-review'))
+    .bullets.find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  for (const phrase of [
+    'Runner를 돌리기 전에 같은 `review-run` 인자에 `--budget-check`를 더해 한 번 실행합니다',
+    '`<out-dir>/budget-check.json`',
+    '`gaps[]`',
+    '`runner-gap-reason-missing`',
+    '`coverageDir`',
+    '`node scripts/agents/common/evidence-selector.mjs index --base <base sha>`를 한 판 돌립니다',
+  ])
+    assert.ok(environment.includes(phrase), `P7 RED 7: Runner 환경: ${phrase}`);
+  const settle = flat('.claude/skills/knu-settle/SKILL.md');
+  assert.ok(settle.includes('`review-evidence-summary-changed`'), 'P7 RED 7: knu-settle refusal');
+  const adapter = flat('docs/development/agent-workflows/adapters/claude-same-host-review.md');
+  for (const phrase of [
+    '`.artifacts/tools/claude-review-packets/<reviewId>.evidence.json`',
+    '`KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<경로> <sha256 digest>`',
+    '`review-run --budget-check`',
+    '`.artifacts/tools/evidence-selector/shadow/<reviewId>.json`',
+    '요약 파일 줄이 없는 이전 형식 prompt는 대조하지 않습니다',
+  ])
+    assert.ok(adapter.includes(phrase), `P7 RED 7: adapter: ${phrase}`);
+  const qa = flat('docs/development/agent-workflows/qa.md');
+  assert.ok(
+    qa.includes(
+      '결정적 검사는 매 회차 다시 실행합니다. 같은 기계에서 무거운 결정적 검사(전체 suite 등)는 한 번에 한 판 돌립니다. 우선순위를 낮춘 실행(macOS `taskpolicy -b`)은 세션 Owner가 고를 때만 쓰고, 그때 시간 상한은 2400초입니다.',
+    ),
+    'P7 RED 7: qa.md heavy-check sentence',
+  );
+  const tooling = flat(
+    'docs/development/agent-workflows/review-criteria/agent-workflow-tooling.md',
+  );
+  const w6 = tooling.slice(tooling.indexOf('### W6.'), tooling.indexOf('### W7.'));
+  for (const phrase of [
+    '이전 결과 재사용·생략을 열린 관측의 부정형 조건으로 deterministic 보장',
+    '관측이 닫혀 있음을 보이거나 수락 전 확인이 있다',
+  ])
+    assert.ok(w6.includes(phrase), `P7 RED 7: W6: ${phrase}`);
+});

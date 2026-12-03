@@ -478,12 +478,14 @@ test('a read-only subject is reviewed from its bound response, its read scope an
   const r = settledExplorer(t, claim);
   const review = reviewOf(r);
   const responsePath = responsePathOf(r.subject.taskId);
+  assert.ok(review.evidenceSummaryFile, 'P7 RED 1: review returns evidenceSummaryFile');
   // The response is the deliverable under review; the reviewer can check its claim against sample.txt.
   assert.deepEqual(review.packet.boundaries.allowedReadPaths, [
     responsePath,
     'sample.txt',
     '.artifacts/plans/helper-test/runner.log',
     review.runnerFile.path,
+    review.evidenceSummaryFile.path,
     review.templateFile.path,
   ]);
   assert.deepEqual(review.reviewerSpec.readScope, review.packet.boundaries.allowedReadPaths);
@@ -702,16 +704,18 @@ test('a RED record passes only at its declared expected exit and the reviewer se
   assert.equal(reviewed.valid, true, reviewed.errors.join('; '));
 });
 
-// The acceptance criteria and the result template are files (the packet and template files), so the runner record
-// lines the prompt lists make it too long here.
-const LONG_LINE_RECORDS = (snapshotDigest) => ({
-  runner: 'parent',
-  records: Array.from({ length: 60 }, (_, i) => ({
-    ...runnerEvidence(snapshotDigest).records[0],
-    command: `node --test scripts/ci/sample.test.mjs # case ${i}`.padEnd(120, 'x'),
-    observedResult: `case ${i} `.padEnd(160, 'y'),
-  })),
-});
+// The acceptance criteria and the result template are files (the packet and template files), and the runner records
+// part no longer grows with the records (OSS-RL P7: they are in the evidence summary file), so the requirement source
+// line, which names every source, makes the prompt too long here.
+const LONG_SOURCE_DIR = '.artifacts/plans/helper-test/request';
+function longSources(r, count = 80) {
+  mkdirSync(join(r.root, LONG_SOURCE_DIR), { recursive: true });
+  return Array.from({ length: count }, (_, i) => {
+    const path = `${LONG_SOURCE_DIR}/${'a-long-requirement-source-name-'.repeat(3)}${i}.md`;
+    writeFileSync(join(r.root, path), `# source ${i}\n`);
+    return path;
+  });
+}
 test('an oversized reviewer prompt is refused by the helper before registration', (t) => {
   const r = repo(t);
   const parentSubject = {
@@ -719,6 +723,7 @@ test('an oversized reviewer prompt is refused by the helper before registration'
     owner: 'parent',
     acceptance: ['sample.txt updated'],
     paths: ['sample.txt'],
+    requirementSources: longSources(r),
   };
   const { snapshotDigest } = buildClaudeNativeReview({ parentSubject }, { root: r.root });
   assert.throws(
@@ -726,7 +731,7 @@ test('an oversized reviewer prompt is refused by the helper before registration'
       buildClaudeNativeReview(
         {
           parentSubject,
-          runnerEvidence: LONG_LINE_RECORDS(snapshotDigest),
+          runnerEvidence: runnerEvidence(snapshotDigest),
           selectionBasisRef: 'plan:helper-test/review',
           reviewerModel: 'claude-opus-4-6',
           reviewRound: 1,
@@ -1412,9 +1417,15 @@ const FINDINGS_LINE =
 const NO_CONTEXT_LINE = '- Context inputs: none.';
 const NO_GRADE_LINE = '- No change-grade record: judge the change as a feature.';
 
+// The runner records part of every prompt (OSS-RL P7): the read instruction, the evidence summary file line and the
+// count line; a carried record keeps its own line.
+const SUMMARY_READ_LINE =
+  "- Read the runner evidence summary file (KNU_REVIEW_EVIDENCE_SUMMARY_FILE) first: each record's command, exit and result fragments, the evidence gaps and the changed-line coverage. Open a record's raw output only for the detail of a record whose exit is not 0, that has failed tests or whose output format is unknown, a suspicion that the summary differs from it, reproducing a finding, or a judgment that relies on an uncovered changed line.";
+const SUMMARY_FILE_LINE = 'KNU_REVIEW_EVIDENCE_SUMMARY_FILE:';
 test('the native subject reviewer prompt keeps its fixed lines and gets no packet file', (t) => {
   const r = settledSubject(t);
   const review = reviewOf(r);
+  assert.ok(review.evidenceSummaryFile, 'P7 RED 1: review returns evidenceSummaryFile');
   const lines = review.reviewerPrompt.split('\n');
   assert.equal(lines[0], review.logHeader);
   // The result template is a file the prompt names by path and digest (P6 PR ④), beside the runner file.
@@ -1423,8 +1434,8 @@ test('the native subject reviewer prompt keeps its fixed lines and gets no packe
     `KNU_REVIEW_RUNNER_FILE:${review.runnerFile.path} ${review.runnerFile.digest}`,
   ]);
   // Beside the earlier fixed lines a review without context inputs adds only the unstated-behavior, findings and
-  // same-type lines and the two context lines (none, no change-grade record). The runner records are listed by
-  // command, exit and observed result; the rest of each record is in the runner file.
+  // same-type lines and the two context lines (none, no change-grade record). The runner records are counted beside the
+  // evidence summary file line (OSS-RL P7); the records are in the summary and the runner file.
   assert.deepEqual(lines.slice(1, -2), [
     'Independent read-only review of one frozen subject (same host, fresh context).',
     '- Read only packet.boundaries.allowedReadPaths at this snapshot. Do not edit, run commands or delegate.',
@@ -1432,8 +1443,9 @@ test('the native subject reviewer prompt keeps its fixed lines and gets no packe
     '- Judge the source against each acceptanceCoverage criterion; no builder reasoning is provided or needed.',
     UNSTATED_LINE,
     '- commandsActuallyRun: copy that array from the KNU_REVIEW_RUNNER_FILE file exactly; never add or claim a command yourself.',
-    '- Runner records (command, exit, observed result; the file has their environment and output paths):',
-    '  1. [exit 0] node --test scripts/ci/sample.test.mjs — 3/3 pass',
+    SUMMARY_READ_LINE,
+    `${SUMMARY_FILE_LINE}${review.evidenceSummaryFile.path} ${review.evidenceSummaryFile.digest}`,
+    '- Runner records: 1, exit not 0: 0.',
     '- notRun lists only required checks nobody ran; knownGaps lists unresolved gaps blocking acceptance.',
     '  Either one, a coverage gap or a critical/high/medium finding forbids PASS.',
     '- Replace each coverage placeholder with sourceRefs and evidenceRefs (gap null), or keep a concrete gap.',
@@ -1513,7 +1525,7 @@ test('a packet file is written once, only after the prompt fits, and only under 
   parentReview(r, SMALL_PARENT_SUBJECT);
   assert.equal(packetFiles(r).length, 1);
   assert.throws(
-    () => parentReview(r, SMALL_PARENT_SUBJECT, LONG_LINE_RECORDS('unused').records),
+    () => parentReview(r, { ...SMALL_PARENT_SUBJECT, requirementSources: longSources(r) }),
     /reviewer-prompt-exceeds-12000-chars/u,
   );
   assert.equal(packetFiles(r).length, 1);
@@ -1686,10 +1698,12 @@ test('review records each reviewer prompt digest beside its packet as ignored he
     assert.ok(review.promptFile, `${kind}: review returns promptFile`);
     assert.equal(review.promptFile.path, `${PACKET_DIR}/${id}.prompt.json`, kind);
     const bytes = readFileSync(join(r.root, review.promptFile.path));
-    // The record binds the prompt, the runner file and the result template file and keeps the role choice.
-    const { runner, template, reviewerRole, ...bound } = JSON.parse(bytes);
+    // The record binds the prompt, the runner file, the evidence summary file and the result template file and keeps
+    // the role choice.
+    const { runner, evidenceSummary, template, reviewerRole, ...bound } = JSON.parse(bytes);
     assert.deepEqual(bound, JSON.parse(promptRecordBytes(id, review.reviewerPrompt)), kind);
     assert.deepEqual(runner, review.runnerFile, kind);
+    assert.deepEqual(evidenceSummary, review.evidenceSummaryFile, kind);
     assert.deepEqual(template, review.templateFile, kind);
     assert.deepEqual(reviewerRole, review.reviewerRole, kind);
     assert.equal(review.promptFile.digest, sha256(bytes), kind);
@@ -2644,7 +2658,7 @@ test('a binding extract changed after the review, or a lost record, fails settle
 test('a review whose paths take no binding row keeps the prompt it has without binding sections', (t) => {
   const subject = { ...SMALL_PARENT_SUBJECT, paths: ['docs/product/intent.md'] };
   const identity =
-    /^(?:KNU review snapshot |KNU_REVIEW_PACKET_FILE:|KNU_REVIEW_RUNNER_FILE:|KNU_REVIEW_INPUTS_FILE:|KNU_REVIEW_RESULT_TEMPLATE_FILE:)/u;
+    /^(?:KNU review snapshot |KNU_REVIEW_PACKET_FILE:|KNU_REVIEW_RUNNER_FILE:|KNU_REVIEW_EVIDENCE_SUMMARY_FILE:|KNU_REVIEW_INPUTS_FILE:|KNU_REVIEW_RESULT_TEMPLATE_FILE:)/u;
   const built = [contextRepo(t), contextRepo(t, { conventions: true })].map((r) => {
     const review = parentReview(r, subject);
     return {
@@ -2666,6 +2680,7 @@ test('a review whose paths take no binding row keeps the prompt it has without b
     'reviewId',
     'promptDigest',
     'runner',
+    'evidenceSummary',
     'template',
     'reviewerRole',
   ]);
@@ -2991,14 +3006,22 @@ test('a first-round composition builds one frozen review per member with a share
     assert.ok(member.reviewerSpec.readScope.includes(member.packetFile.path));
     assert.equal(member.reviewerSpec.prompt, member.reviewerPrompt);
   });
+  for (const member of built.reviewers)
+    assert.ok(member.evidenceSummaryFile, 'P7 RED 1: member returns evidenceSummaryFile');
   const [first, second] = built.reviewers;
   assert.notEqual(first.packet.packetId, second.packet.packetId);
   assert.notEqual(first.packet.lifecycle.dispatchId, second.packet.lifecycle.dispatchId);
-  // Each member reads its own packet, runner and result template file; every other read path is the same.
+  // Each member reads its own packet, runner, evidence summary and result template file; every other read path is the
+  // same.
   const others = (member) =>
     member.reviewerSpec.readScope.filter(
       (path) =>
-        ![member.packetFile.path, member.runnerFile.path, member.templateFile.path].includes(path),
+        ![
+          member.packetFile.path,
+          member.runnerFile.path,
+          member.evidenceSummaryFile.path,
+          member.templateFile.path,
+        ].includes(path),
     );
   assert.deepEqual(others(first), others(second));
   assert.equal(packetFiles(r).length, 2);
@@ -3089,11 +3112,18 @@ test('a native subject composition gives each member its own reviewer id and the
     },
     { root: r.root },
   );
+  for (const member of built.reviewers)
+    assert.ok(member.evidenceSummaryFile, 'P7 RED 1: member returns evidenceSummaryFile');
   const [first, second] = built.reviewers;
-  // Each member has its own runner and result template file; the rest of the read paths is shared.
+  // Each member has its own runner, evidence summary and result template file; the rest of the read paths is shared.
   const shared = (member) =>
     member.reviewerSpec.readScope.filter(
-      (path) => path !== member.runnerFile.path && path !== member.templateFile.path,
+      (path) =>
+        ![
+          member.runnerFile.path,
+          member.evidenceSummaryFile.path,
+          member.templateFile.path,
+        ].includes(path),
     );
   assert.deepEqual(shared(first), shared(second));
   assert.ok(first.reviewerSpec.readScope.includes(first.runnerFile.path));
@@ -4188,9 +4218,14 @@ test('runner records move to a runner file the prompt names and the reviewer cop
   const runnerBytes = readFileSync(join(r.root, review.runnerFile.path));
   assert.equal(review.runnerFile.digest, sha256(runnerBytes));
   const runner = JSON.parse(runnerBytes);
-  // The prompt keeps command, exit and observedResult; environment and outputPaths stay in the file.
+  // The prompt counts the records beside the evidence summary file (OSS-RL P7); command, environment and outputPaths
+  // stay in the files.
+  assert.ok(
+    promptLines(prompt).includes('- Runner records: 40, exit not 0: 0.'),
+    'P7 RED 1: count line',
+  );
   for (const record of LONG_RECORDS) {
-    assert.ok(prompt.includes(record.command), record.command);
+    assert.ok(!prompt.includes(record.command), record.command);
     assert.ok(!prompt.includes(record.outputPaths[0]), record.outputPaths[0]);
   }
   assert.ok(!prompt.includes(LONG_RECORDS[0].environment), 'environment stays in the file');
@@ -4279,6 +4314,11 @@ test('the registry refuses a result copied from a runner file that changed after
   );
   assert.equal(checked.valid, false);
   assert.ok(checked.errors.includes('review-runner-file-changed'), checked.errors.join('; '));
+  // The copy is not compared with a changed file: the one reason is the change.
+  assert.ok(
+    !checked.errors.includes('review commandsActuallyRun differs from the bound runner records'),
+    checked.errors.join('; '),
+  );
 });
 
 // Completeness warnings name a likely missing review input and never stop the review.
@@ -4442,8 +4482,13 @@ test('records that share a command are told apart by a label (RL-P2 RED 7)', (t)
     { ...record, label: 'before the fix' },
     { ...record, label: 'after the fix' },
   ]);
-  assert.match(review.reviewerPrompt, /\(before the fix\)/u);
-  assert.match(review.reviewerPrompt, /\(after the fix\)/u);
+  assert.ok(review.evidenceSummaryFile, 'P7 RED 1: review returns evidenceSummaryFile');
+  // The evidence summary names each record with its label (OSS-RL P7); the prompt no longer lists records.
+  const summary = JSON.parse(readFileSync(join(r.root, review.evidenceSummaryFile.path), 'utf8'));
+  assert.deepEqual(
+    summary.records.map(({ name }) => name),
+    [`${record.command} (before the fix)`, `${record.command} (after the fix)`],
+  );
   assert.deepEqual(reviewedWhile(r, review).observationErrors, []);
   // A label is text and unique among the records of one command.
   assert.throws(
@@ -5220,7 +5265,7 @@ test('review alone refuses a later round of a Parent subject and points at revie
 // template to a file and added the findings line, the template read line and the manifest digest line (its rescore).
 const COPY_SHAPE_DIR = '.artifacts/plans/helper-test/held-out/ho-001';
 const COPY_SHAPE_CHANGED =
-  /^(?:KNU review snapshot |KNU_REVIEW_PACKET_FILE:|KNU_REVIEW_INPUTS_FILE:|KNU_REVIEW_RUNNER_FILE:|KNU_REVIEW_RESULT_TEMPLATE_FILE:|- The file digests in the KNU_REVIEW_INPUTS_FILE manifest |- commandsActuallyRun|- Runner records|  \d+\. \[exit |- Ignored inputs )/u;
+  /^(?:KNU review snapshot |KNU_REVIEW_PACKET_FILE:|KNU_REVIEW_INPUTS_FILE:|KNU_REVIEW_RUNNER_FILE:|KNU_REVIEW_RESULT_TEMPLATE_FILE:|- The file digests in the KNU_REVIEW_INPUTS_FILE manifest |- commandsActuallyRun|- Read the runner evidence summary file |KNU_REVIEW_EVIDENCE_SUMMARY_FILE:|- Runner records|  \d+\. \[exit |- Ignored inputs )/u;
 const COPY_SHAPE_KEPT = [
   'Independent read-only review of one frozen subject (same host, fresh context).',
   '- Read only packet.boundaries.allowedReadPaths at this snapshot. Do not edit, run commands or delegate.',
@@ -5279,8 +5324,9 @@ test('a held-out copy subject keeps its prompt outside the runner record and inp
     [
       'KNU review snapshot ',
       '- commandsActuallyRun',
+      '- Read the runner evidence summary file ',
+      'KNU_REVIEW_EVIDENCE_SUMMARY_FILE:',
       '- Runner records',
-      '  1. [exit ',
       '- Ignored inputs ',
       'KNU_REVIEW_RESULT_TEMPLATE_FILE:',
       'KNU_REVIEW_PACKET_FILE:',
@@ -5592,7 +5638,8 @@ test('a review packet records its opening at registration and keeps it after the
 // P6 ② RED 9 (a protection test, not RED): the reviewer prompt of a held-out copy-shaped subject is, to the
 // character, the fixture. P6 ② kept the prompt (fixture captured at 7e1d95a8, 재채점 해당 없음); P6 PR ④ changed it
 // (result template file, findings line, template read line, manifest digest line, criteria and delta lines) and
-// captured it again, so its rescore runs this prompt. A later change to the fixture is a rescore input change.
+// captured it again, so its rescore runs this prompt. OSS-RL P7 changed its runner records lines (the evidence summary
+// file) with its own rescore. A later change to the fixture is a rescore input change.
 // Review id, digests and SHAs are masked.
 test('a held-out copy subject prompt is the fixture prompt to the character (P6 ② RED 9)', (t) => {
   const r = repo(t);
@@ -5849,18 +5896,17 @@ function completeReviewerAgent(r, reviewer, transcriptPath, text, agentId = 'rev
   });
 }
 
+const overLimitReview = (r, kind) => {
+  const requirementSources = longSources(r);
+  return kind === 'native'
+    ? kindReview(r, kind, { requirementSources })
+    : kindReview(r, kind, { parentSubject: { ...SMALL_PARENT_SUBJECT, requirementSources } });
+};
 test('a prompt over the limit names the size of each part on both subject paths (P6 ④ RED 2)', (t) => {
-  const records = Array.from({ length: 60 }, (_, i) => ({
-    command: `node --test scripts/ci/sample.test.mjs # case ${i}`.padEnd(120, 'x'),
-    exit: 0,
-    environment: 'repository root',
-    observedResult: `case ${i} `.padEnd(160, 'y'),
-    outputPaths: ['.artifacts/plans/helper-test/runner.log'],
-  }));
   for (const kind of ['native', 'parent']) {
     const r = kindRepo(t, kind);
     assert.throws(
-      () => kindReview(r, kind, { records }),
+      () => overLimitReview(r, kind),
       (error) => {
         assert.match(error.message, /reviewer-prompt-exceeds-12000-chars \(\d+/u, kind);
         const parts = /reviewer-prompt-exceeds-12000-chars \(\d+; ([^)]*)\)/u.exec(
@@ -6874,17 +6920,10 @@ test('a later round names the round its previous result adjudicated (P6 ④ swee
 });
 
 test('the part sizes of a prompt over the limit add up to its length (P6 ④ sweep)', (t) => {
-  const records = Array.from({ length: 60 }, (_, i) => ({
-    command: `node --test scripts/ci/sample.test.mjs # case ${i}`.padEnd(120, 'x'),
-    exit: 0,
-    environment: 'repository root',
-    observedResult: `case ${i} `.padEnd(160, 'y'),
-    outputPaths: ['.artifacts/plans/helper-test/runner.log'],
-  }));
   for (const kind of ['native', 'parent']) {
     const r = kindRepo(t, kind);
     assert.throws(
-      () => kindReview(r, kind, { records }),
+      () => overLimitReview(r, kind),
       (error) => {
         const [, total, parts] =
           /reviewer-prompt-exceeds-12000-chars \((\d+); ([^)]*)\)/u.exec(error.message) ?? [];
@@ -6984,6 +7023,7 @@ test('the over-limit refusal points at prompt parts, not acceptance or read path
     owner: 'parent',
     acceptance: ['sample.txt updated'],
     paths: ['sample.txt'],
+    requirementSources: longSources(r),
   };
   const { snapshotDigest } = buildClaudeNativeReview({ parentSubject }, { root: r.root });
   let message = '';
@@ -6991,7 +7031,7 @@ test('the over-limit refusal points at prompt parts, not acceptance or read path
     buildClaudeNativeReview(
       {
         parentSubject,
-        runnerEvidence: LONG_LINE_RECORDS(snapshotDigest),
+        runnerEvidence: runnerEvidence(snapshotDigest),
         selectionBasisRef: 'plan:helper-test/review',
         reviewerModel: 'claude-opus-4-6',
         reviewRound: 1,
@@ -7199,7 +7239,8 @@ test('review-run takes a carried record from round 2 of a Parent subject and wri
     path: carryPath,
     digest: sha256(readFileSync(join(f.r.root, carryPath))),
   });
-  // RED 6: the carried record line ends with its producing round; the other line is as before.
+  // RED 6: the carried record line ends with its producing round. The other record has no line (OSS-RL P7): the count
+  // line counts both.
   const { prompt } = JSON.parse(
     readFileSync(join(f.r.root, second.record.reviewers[0].invocationFile), 'utf8'),
   );
@@ -7208,7 +7249,8 @@ test('review-run takes a carried record from round 2 of a Parent subject and wri
     lines.includes(`  1. [exit 0] ${LONG} — all pass \`ℹ pass 2\` (carried from ${f.firstId})`),
     prompt,
   );
-  assert.ok(lines.includes(`  2. [exit 0] ${DOCS} — documents pass \`docs ok\``), prompt);
+  assert.ok(lines.includes('- Runner records: 2, exit not 0: 0.'), 'P7 RED 1: count line');
+  assert.ok(!lines.some((line) => line.startsWith('  2. [exit ')), prompt);
   // RED 4: the runner file and the result template keep today's shape, without carriedFrom.
   const runnerBytes = readFileSync(
     join(f.r.root, second.record.reviewers[0].runnerFile.path),
@@ -7755,7 +7797,7 @@ test('an uncarried round with a carry record or a carry key in its prompt record
 
 // OSS-RL P5 RED 6: a rescore copy shaped subject (one runner record without carriedFrom, an ignored input) gets the
 // prompt the helper built before this change, byte for byte once the review ids and digests of the run are masked.
-// The text is the output of the helper at c6228e69 for this subject.
+// The text is the output of the helper at c6228e69 for this subject, its runner records lines those of OSS-RL P7.
 const COPY_SHAPED_PROMPT = [
   'KNU review snapshot sha256:<digest>',
   'Independent read-only review of one frozen subject (same host, fresh context).',
@@ -7764,8 +7806,9 @@ const COPY_SHAPED_PROMPT = [
   '- Judge the source against each acceptanceCoverage criterion; no builder reasoning is provided or needed.',
   '- Judge behavior the requirements leave unstated against the intent and decision records and reasonable user expectations; list behavior you leave unjudged in unjudgedBehaviors, each with behavior and reason (it does not block PASS).',
   '- commandsActuallyRun: copy that array from the KNU_REVIEW_RUNNER_FILE file exactly; never add or claim a command yourself.',
-  '- Runner records (command, exit, observed result; the file has their environment and output paths):',
-  '  1. [exit 0] node --test scripts/ci/sample.test.mjs — all pass `ℹ pass 3`',
+  SUMMARY_READ_LINE,
+  'KNU_REVIEW_EVIDENCE_SUMMARY_FILE:.artifacts/tools/claude-review-packets/<reviewId>.evidence.json sha256:<digest>',
+  '- Runner records: 1, exit not 0: 0.',
   '- notRun lists only required checks nobody ran; knownGaps lists unresolved gaps blocking acceptance.',
   '  Either one, a coverage gap or a critical/high/medium finding forbids PASS.',
   '- Replace each coverage placeholder with sourceRefs and evidenceRefs (gap null), or keep a concrete gap.',
@@ -9190,4 +9233,931 @@ test('G30: beside a round 1 PASS chain record without a group, a grouped task re
     refusalOf(() => stopReview(r, 4, history, { stopAnalysis: table })),
     /stop-analysis-invalid: round 1 holds records other than the chain record/u,
   );
+});
+
+// OSS-RL P7 (plan 3.8, registry S152 ①): the evidence summary file a reviewer reads before the raw runner outputs, its
+// binding at settlement, the runner's evidence gaps, the prompt budget check before the runner and the selector shadow
+// record beside a round.
+const P7_DIR = '.artifacts/plans/helper-test/p7';
+const P7_FAILING_LOG = [
+  '✔ keeps the value (1.2ms)',
+  '✖ breaks the value (2.5ms)',
+  'ℹ tests 2',
+  'ℹ pass 1',
+  'ℹ fail 1',
+  '',
+  '✖ failing tests:',
+  '',
+  'test at scripts/ci/sample.test.mjs:12:1',
+  '✖ breaks the value (2.5ms)',
+  '  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:',
+  '',
+  'exit=1',
+].join('\n');
+function p7Logs(r) {
+  mkdirSync(join(r.root, P7_DIR), { recursive: true });
+  writeFileSync(join(r.root, P7_DIR, 'failing.log'), P7_FAILING_LOG);
+  writeFileSync(join(r.root, P7_DIR, 'passing.log'), 'ℹ tests 3\nℹ pass 3\nℹ fail 0\nexit=0\n');
+  writeFileSync(join(r.root, P7_DIR, 'plain.log'), 'built 3 files\nexit=0\n');
+}
+const p7Record = (command, exit, log, extra = {}) => ({
+  command,
+  exit,
+  environment: 'repository root',
+  observedResult: `exit ${exit}`,
+  outputPaths: [`${P7_DIR}/${log}`],
+  ...extra,
+});
+const P7_RECORDS = [
+  p7Record('node --test scripts/ci/sample.test.mjs', 1, 'failing.log'),
+  p7Record('node --test scripts/ci/other.test.mjs', 0, 'passing.log'),
+  p7Record('node scripts/build.mjs', 0, 'plain.log'),
+];
+const RED_LINE =
+  '- A record with purpose "red" shows a check failing before the fix; it is a known failure unless exit equals expectedExit.';
+function summaryOf(r, review, red) {
+  assert.ok(review.evidenceSummaryFile, `${red}: review returns evidenceSummaryFile`);
+  return JSON.parse(readFileSync(join(r.root, review.evidenceSummaryFile.path), 'utf8'));
+}
+// The runner records lines before the instructions that follow them.
+function runnerPart(prompt) {
+  const lines = prompt.split('\n');
+  const from = lines.findIndex((line) => line.startsWith('- commandsActuallyRun'));
+  const to = lines.findIndex((line) => line.startsWith('- notRun'));
+  return lines.slice(from + 1, to);
+}
+
+test('the evidence summary file lists every record and the prompt names it in three lines (OSS-RL P7 RED 1)', (t) => {
+  for (const kind of ['native', 'parent']) {
+    const r = kindRepo(t, kind, p7Logs);
+    const review = kindReview(r, kind, { records: P7_RECORDS });
+    const id = reviewIdOf(review);
+    const summary = summaryOf(r, review, `P7 RED 1: ${kind}`);
+    const { path, digest } = review.evidenceSummaryFile;
+    assert.equal(path, `${PACKET_DIR}/${id}.evidence.json`, kind);
+    assert.equal(digest, sha256(readFileSync(join(r.root, path))), kind);
+    assert.ok(review.reviewerSpec.readScope.includes(path), kind);
+    assert.equal(summary.schema, 'review-evidence-summary/v1', kind);
+    assert.equal(summary.reviewId, id, kind);
+    assert.deepEqual(summary.counts, { records: 3, exitNotZero: 1 }, kind);
+    assert.deepEqual(
+      summary.records.map(({ name, exit }) => [name, exit]),
+      P7_RECORDS.map(({ command, exit }) => [command, exit]),
+      kind,
+    );
+    const [failing] = summary.records[0].outputs;
+    assert.deepEqual(
+      [
+        failing.format,
+        failing.tests,
+        failing.pass,
+        failing.fail,
+        failing.failed.map(({ name }) => name),
+      ],
+      ['node-test', 2, 1, 1, ['breaks the value']],
+      kind,
+    );
+    assert.equal(failing.digest, sha256(Buffer.from(P7_FAILING_LOG)), kind);
+    assert.equal(summary.records[2].outputs[0].format, 'unknown', `${kind}: unknown format row`);
+    // The runner records part: the instruction, the summary file line and the count line, no line per record.
+    assert.deepEqual(
+      runnerPart(review.reviewerPrompt),
+      [
+        SUMMARY_READ_LINE,
+        `${SUMMARY_FILE_LINE}${path} ${digest}`,
+        '- Runner records: 3, exit not 0: 1.',
+      ],
+      `P7 RED 1: ${kind}: runner records part`,
+    );
+    for (const { command } of P7_RECORDS)
+      assert.ok(!review.reviewerPrompt.includes(command), command);
+    assert.ok(!review.reviewerPrompt.split('\n').includes(RED_LINE), kind);
+    // The summary file is a packet directory file the prompt record binds, not an input copy.
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(r.root, review.promptFile.path), 'utf8')).evidenceSummary,
+      review.evidenceSummaryFile,
+      kind,
+    );
+    assert.ok(!existsSync(join(r.root, copyDirOf(review), path)), kind);
+  }
+  // A RED record adds today's RED line.
+  const r = kindRepo(t, 'parent', p7Logs);
+  const review = kindReview(r, 'parent', {
+    records: [{ ...P7_RECORDS[0], purpose: 'red', expectedExit: 1 }, P7_RECORDS[1]],
+  });
+  assert.ok(review.reviewerPrompt.split('\n').includes(RED_LINE), 'RED line');
+  assert.deepEqual(summaryOf(r, review, 'P7 RED 1').records[0].red, { expectedExit: 1 });
+});
+
+test('a summary file changed after registration fails the settlement; a prompt without its line settles as before (OSS-RL P7 RED 2)', (t) => {
+  // A Parent subject: the settle observation names the changed file.
+  const r = repo(t);
+  writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
+  const review = parentReview(r, SMALL_PARENT_SUBJECT);
+  assert.ok(review.evidenceSummaryFile, 'P7 RED 2: review returns evidenceSummaryFile');
+  const status = reviewedWhile(r, review, () =>
+    writeFileSync(join(r.root, review.evidenceSummaryFile.path), '{}\n'),
+  );
+  assert.ok(
+    status.observationErrors.includes('review-evidence-summary-changed'),
+    `P7 RED 2: ${status.observationErrors.join(',')}`,
+  );
+  // A native subject: the reviewer cannot complete from the changed file.
+  const s = settledSubject(t);
+  const native = reviewOf(s);
+  assert.ok(native.evidenceSummaryFile, 'P7 RED 2: native review returns evidenceSummaryFile');
+  const reviewer = prepareClaudeNativeTask(native.reviewerSpec, { root: s.root });
+  dispatch(s, reviewer, 'review-1', passing(native));
+  writeFileSync(join(s.root, native.evidenceSummaryFile.path), '{}\n');
+  assert.throws(
+    () =>
+      settleClaudeNativeTask(
+        reviewer.taskId,
+        judgment(reviewer, 'terminal review result delivered for the frozen packet'),
+        { root: s.root },
+      ),
+    /review-evidence-summary-changed/u,
+  );
+  // A prompt registered before the summary (no summary line, no prompt record key) settles as before: the summary
+  // binding is not judged, though the prompt record binds no summary digest (a read path change would still be drift).
+  const o = repo(t);
+  writeFileSync(join(o.root, 'sample.txt'), 'parent edit');
+  const old = parentReview(o, SMALL_PARENT_SUBJECT);
+  const prepared = prepareClaudeNativeTask(old.reviewerSpec, { root: o.root });
+  const prompt = prepared.registerInput.prompt
+    .split('\n')
+    .filter((line) => !line.startsWith(SUMMARY_FILE_LINE))
+    .join('\n');
+  const promptRecord = JSON.parse(readFileSync(join(o.root, old.promptFile.path), 'utf8'));
+  delete promptRecord.evidenceSummary;
+  promptRecord.promptDigest = sha256(Buffer.from(prompt));
+  writeFileSync(join(o.root, old.promptFile.path), `${JSON.stringify(promptRecord)}\n`);
+  const direct = registerClaudeNativeTask({ ...structuredClone(prepared.registerInput), prompt });
+  dispatch(o, { ...prepared, ...direct }, 'direct-1', passing(old));
+  readRows(o, 'direct-1-agent', old.packetFile.path);
+  const settled = settleClaudeNativeTask(direct.taskId, undefined, { root: o.root });
+  assert.deepEqual(settled.observationErrors, []);
+});
+
+test('the registry refuses a native review result whose summary file changed after registration (OSS-RL P7 RED 2)', (t) => {
+  const s = settledSubject(t);
+  const native = reviewOf(s);
+  assert.ok(native.evidenceSummaryFile, 'P7 RED 2: native review returns evidenceSummaryFile');
+  const reviewer = prepareClaudeNativeTask(native.reviewerSpec, { root: s.root });
+  dispatch(s, reviewer, 'review-1', passing(native));
+  writeFileSync(join(s.root, native.evidenceSummaryFile.path), '{}\n');
+  const completion = JSON.parse(readFileSync(join(reviewer.evidenceDirectory, 'completion.json')));
+  const checked = completeClaudeNativeTask(
+    reviewer.taskId,
+    { responseDigest: completion.responseDigest },
+    { root: s.root },
+  );
+  assert.equal(checked.valid, false);
+  assert.ok(
+    checked.errors.includes('review-evidence-summary-changed'),
+    `P7 RED 2: ${checked.errors.join('; ')}`,
+  );
+});
+
+// OSS-RL P7 review round 1 (m1-F1, m2-F3): the summary check is its own; a changed summary keeps the runner copy check.
+test('a changed summary file keeps the commandsActuallyRun check of an unchanged runner file (OSS-RL P7 review r1)', (t) => {
+  const s = settledSubject(t);
+  const native = reviewOf(s);
+  assert.ok(native.evidenceSummaryFile, 'P7 RED 2: native review returns evidenceSummaryFile');
+  const reviewer = prepareClaudeNativeTask(native.reviewerSpec, { root: s.root });
+  const delivered = JSON.parse(passing(native));
+  delivered.commandsActuallyRun = [];
+  dispatch(s, reviewer, 'review-1', JSON.stringify(delivered));
+  writeFileSync(join(s.root, native.evidenceSummaryFile.path), '{}\n');
+  const completion = JSON.parse(readFileSync(join(reviewer.evidenceDirectory, 'completion.json')));
+  const checked = completeClaudeNativeTask(
+    reviewer.taskId,
+    { responseDigest: completion.responseDigest },
+    { root: s.root },
+  );
+  assert.equal(checked.valid, false);
+  for (const reason of [
+    'review-evidence-summary-changed',
+    'review commandsActuallyRun differs from the bound runner records',
+  ])
+    assert.ok(checked.errors.includes(reason), `${reason}: ${checked.errors.join('; ')}`);
+  assert.ok(!checked.errors.includes('review-runner-file-changed'), checked.errors.join('; '));
+});
+
+test('a summary line binds only a review summary file of the packet directory by its digest (OSS-RL P7 RED 2)', (t) => {
+  const changed = sessionModule.evidenceSummaryChanged;
+  assert.equal(
+    typeof changed,
+    'function',
+    'P7 RED 2: native-session exports evidenceSummaryChanged',
+  );
+  const r = repo(t);
+  const dir = '.artifacts/tools/claude-review-packets';
+  // The same bytes at the summary path, under a sibling directory of the same length and under a name that is no
+  // review id: only the first is a summary file.
+  const bytes = '{"schema":"review-evidence-summary/v1"}\n';
+  const path = `${dir}/abcd1234-0123abcd.evidence.json`;
+  for (const file of [
+    path,
+    `${dir.slice(0, -1)}z/abcd1234-0123abcd.evidence.json`,
+    `${dir}/summary.evidence.json`,
+  ]) {
+    mkdirSync(join(r.root, dirname(file)), { recursive: true });
+    writeFileSync(join(r.root, file), bytes);
+  }
+  const digest = sha256(Buffer.from(bytes));
+  const prompt = (rest) => `head\n${SUMMARY_FILE_LINE}${rest}\ntail`;
+  assert.equal(changed(r.root, 'head\ntail'), false);
+  assert.equal(changed(r.root, prompt(`${path} ${digest}`)), false);
+  for (const rest of [
+    `${path} ${sha256(Buffer.from('other'))}`,
+    `${path} ${digest} more`,
+    `${dir.slice(0, -1)}z/abcd1234-0123abcd.evidence.json ${digest}`,
+    `${dir}/summary.evidence.json ${digest}`,
+    `${dir}/abcd1234-0123abce.evidence.json ${digest}`,
+  ])
+    assert.equal(changed(r.root, prompt(rest)), true, `P7 RED 2: ${rest}`);
+});
+
+test('runner evidence gaps move to the summary and a gap without a reason is refused (OSS-RL P7 RED 3)', (t) => {
+  const r = repo(t);
+  writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
+  const { snapshotDigest } = buildClaudeNativeReview(
+    { parentSubject: SMALL_PARENT_SUBJECT },
+    { root: r.root },
+  );
+  const build = (extra, record = {}) =>
+    buildClaudeNativeReview(
+      {
+        parentSubject: SMALL_PARENT_SUBJECT,
+        runnerEvidence: {
+          ...runnerEvidence(snapshotDigest, record),
+          runner: 'lead-runner',
+          ...extra,
+        },
+        selectionBasisRef: 'plan:helper-test/p7',
+        reviewerModel: 'claude-opus-4-6',
+        reviewRound: 1,
+        sessionId: r.sessionId,
+      },
+      { root: r.root },
+    );
+  const gaps = [
+    { check: 'pnpm test:repo-policy', reason: 'the CI runs the full suite', receiver: 'ci' },
+    { check: 'live session', reason: 'it needs a new session', receiver: 'post-run' },
+  ];
+  let review;
+  try {
+    review = build({ gaps });
+  } catch (error) {
+    assert.fail(`P7 RED 3: gaps refused: ${error.message.slice(0, 200)}`);
+  }
+  assert.deepEqual(summaryOf(r, review, 'P7 RED 3').gaps, gaps);
+  assert.throws(
+    () => build({ gaps: [{ ...gaps[0], reason: ' ' }] }),
+    /gaps\[0\]: runner-gap-reason-missing/u,
+  );
+  assert.throws(() => build({ gaps: [{ ...gaps[0], receiver: 'later' }] }), /gaps\[0\]\.receiver/u);
+  // A record's coverage output is a directory under the root its output paths stay under.
+  mkdirSync(join(r.root, P7_DIR, 'coverage'), { recursive: true });
+  const covered = build({}, { coverageDir: `${P7_DIR}/coverage` });
+  assert.equal(summaryOf(r, covered, 'P7 RED 3').records[0].coverageDir, `${P7_DIR}/coverage`);
+  for (const coverageDir of [
+    'coverage',
+    `${P7_DIR}/../p7/coverage`,
+    `${P7_DIR}/./coverage`,
+    `${P7_DIR}//coverage`,
+    `${P7_DIR}/missing`,
+    42,
+  ])
+    assert.throws(
+      () => build({}, { coverageDir }),
+      /records\[0\]\.coverageDir/u,
+      String(coverageDir),
+    );
+});
+
+// review-run --budget-check: the request as review-run takes it, before the runner, without runner evidence unless the
+// round carries records.
+function p7Run(f, { round = 1, subject = SMALL_PARENT_SUBJECT, evidence, basis, args = [], out }) {
+  const name = out.split('/').at(-1);
+  const result = spawnSync(
+    process.execPath,
+    [
+      cliPath,
+      'review-run',
+      '--parent-subject',
+      f.write(`${name}-subject.json`, subject),
+      ...(evidence ? ['--runner-evidence', evidence] : []),
+      '--basis',
+      basis ?? 'plan:helper-test/review-run',
+      '--reviewer-model',
+      'claude-opus-4-6',
+      '--session',
+      f.r.sessionId,
+      '--round',
+      String(round),
+      '--out',
+      out,
+      ...args,
+    ],
+    { cwd: f.r.root, encoding: 'utf8' },
+  );
+  const read = (file) =>
+    existsSync(join(f.r.root, out, file))
+      ? JSON.parse(readFileSync(join(f.r.root, out, file), 'utf8'))
+      : null;
+  return { result, out, budget: read('budget-check.json'), record: read('review-run.json'), read };
+}
+const BUDGET_LINE =
+  /^review-run budget-check (ok|over) prompt=(\d+) limit=12000 remaining=(-?\d+) parts=instructions:\d+,runner-records:\d+,acceptance-and-criteria:\d+,context:\d+,round:\d+,files:\d+ out=(\S+)$/u;
+const registeredPrompt = (f, run, index = 1) => run.read(`reviewer-${index}.spec.json`).prompt;
+
+test('review-run --budget-check sizes the prompt by part before the runner and writes no review file (OSS-RL P7 RED 5)', (t) => {
+  const f = runFixture(t);
+  const out = `${RUN_DIR}/r1-budget`;
+  const fits = p7Run(f, { args: ['--budget-check'], out });
+  assert.equal(
+    fits.result.status,
+    0,
+    `P7 RED 5: ${`${fits.result.stdout}${fits.result.stderr}`.slice(0, 300)}`,
+  );
+  const lines = oneLine(fits.result);
+  assert.equal(lines.length, 1, fits.result.stdout);
+  // The synthetic runner output does not exist; no listing of it reaches the user's terminal.
+  assert.equal(fits.result.stderr, '', 'P7 RED 5: the budget check writes nothing to stderr');
+  const [, state, prompt, remaining, file] = BUDGET_LINE.exec(lines[0]) ?? [];
+  assert.equal(state, 'ok', lines[0]);
+  assert.equal(Number(prompt) + Number(remaining), 12000);
+  assert.equal(file, `${out}/budget-check.json`);
+  const [member] = fits.budget.reviewers;
+  assert.equal(member.chars, Number(prompt));
+  assert.equal(
+    Object.values(member.parts).reduce((sum, size) => sum + size, 0),
+    member.chars,
+  );
+  assert.equal(fits.budget.ok, true);
+  assert.equal(fits.budget.evidence, 'synthetic');
+  assert.match(fits.budget.guarantee, /unless the round carries records/u);
+  // No check ran, no packet was written and nothing was registered.
+  assert.deepEqual(reviewFiles(f.r), []);
+  assert.equal(existsSync(join(f.r.root, out, 'checks')), false);
+  assert.equal(fits.record, null);
+  // Over the limit by a non-runner part: exit 1, the part sizes, and still no review file.
+  const sources = longSources(f.r);
+  const over = p7Run(f, {
+    subject: { ...SMALL_PARENT_SUBJECT, requirementSources: sources },
+    args: ['--budget-check'],
+    out: `${RUN_DIR}/r1-budget-over`,
+  });
+  assert.equal(over.result.status, 1, over.result.stdout);
+  const [, overState, overPrompt, overRemaining] = BUDGET_LINE.exec(oneLine(over.result)[0]) ?? [];
+  assert.equal(overState, 'over');
+  assert.ok(Number(overPrompt) > 12000 && Number(overRemaining) < 0, oneLine(over.result)[0]);
+  assert.equal(over.budget.ok, false);
+  assert.ok(
+    over.budget.reviewers[0].parts['acceptance and criteria'] >
+      over.budget.reviewers[0].parts['runner records'],
+  );
+  assert.deepEqual(reviewFiles(f.r), []);
+  // The flag may come first.
+  const first = spawnSync(
+    process.execPath,
+    [
+      cliPath,
+      'review-run',
+      '--budget-check',
+      '--parent-subject',
+      f.write('first-subject.json', SMALL_PARENT_SUBJECT),
+      '--basis',
+      'plan:helper-test/review-run',
+      '--reviewer-model',
+      'claude-opus-4-6',
+      '--session',
+      f.r.sessionId,
+      '--round',
+      '1',
+      '--out',
+      `${RUN_DIR}/r1-budget-first`,
+    ],
+    { cwd: f.r.root, encoding: 'utf8' },
+  );
+  assert.equal(first.status, 0, `P7 RED 5: ${first.stdout}${first.stderr}`.slice(0, 300));
+  assert.match(oneLine(first)[0], BUDGET_LINE);
+});
+
+test('a count past 9,999 shows as 9999+ and 9,999 as itself (OSS-RL P7 RED 5)', () => {
+  const line = helperModule.runnerCountLine;
+  assert.equal(typeof line, 'function', 'P7 RED 5: native-task-helper exports runnerCountLine');
+  assert.equal(
+    line({ records: 9999, exitNotZero: 10000 }),
+    '- Runner records: 9999, exit not 0: 9999+.',
+  );
+});
+
+test('the budget check of a native subject writes no subject response (OSS-RL P7 RED 5)', (t) => {
+  const r = settledExplorer(t, 'sample.txt holds the value 42.');
+  const out = '.artifacts/plans/helper-test/native-budget';
+  const checked = spawnSync(
+    process.execPath,
+    [
+      cliPath,
+      'review-run',
+      '--subject',
+      r.subject.taskId,
+      '--basis',
+      'plan:helper-test/review-run',
+      '--reviewer-model',
+      'claude-opus-4-6',
+      '--session',
+      r.sessionId,
+      '--round',
+      '1',
+      '--out',
+      out,
+      '--budget-check',
+    ],
+    { cwd: r.root, encoding: 'utf8' },
+  );
+  assert.equal(checked.status, 0, `P7 RED 5: ${checked.stdout}${checked.stderr}`.slice(0, 300));
+  assert.equal(existsSync(join(r.root, responsePathOf(r.subject.taskId))), false);
+});
+
+// Each branch the runner evidence decides is taken by the budget check as at registration, so the registered prompt is
+// never longer than the budget check of the same request: (가) only the runner output is ignored, (나) a RED record,
+// (다) carried records given with --runner-evidence, (라) a runner output directory holding a requirement source.
+test('registration builds no longer a prompt than the budget check of the same request (OSS-RL P7 RED 5 (가)(나)(라))', (t) => {
+  const f = runFixture(t);
+  const checked = (name, subject, evidence) => {
+    const budget = p7Run(f, {
+      subject,
+      args: ['--budget-check'],
+      out: `${RUN_DIR}/${name}-budget`,
+    });
+    assert.equal(
+      budget.result.status,
+      0,
+      `P7 RED 5 ${name}: ${budget.result.stdout}${budget.result.stderr}`.slice(0, 300),
+    );
+    const registered = p7Run(f, { subject, evidence, out: `${RUN_DIR}/${name}-out` });
+    assert.equal(
+      registered.result.status,
+      0,
+      `${name}: ${registered.result.stdout}${registered.result.stderr}`,
+    );
+    const prompt = registeredPrompt(f, registered);
+    assert.ok(
+      prompt.length <= budget.budget.reviewers[0].chars,
+      `P7 RED 5 ${name}: registered ${prompt.length} > budget ${budget.budget.reviewers[0].chars}`,
+    );
+    checked.budgets[name] = budget.budget;
+    return prompt;
+  };
+  checked.budgets = {};
+  const evidenceOf = (name, subject, records) => {
+    const { snapshotDigest, logHeader } = buildClaudeNativeReview(
+      { parentSubject: subject },
+      { root: f.r.root },
+    );
+    return f.write(`${name}-evidence.json`, {
+      runner: 'lead-runner',
+      records: records.map(({ lines, ...record }) => {
+        writeFileSync(
+          join(f.r.root, record.outputPaths[0]),
+          `${[logHeader, ...lines].join('\n')}\n`,
+        );
+        return { ...record, sourceDigest: snapshotDigest };
+      }),
+    });
+  };
+  const record = (name, exit, extra = {}) => ({
+    command: `node --test scripts/ci/sample.test.mjs # ${name}`,
+    exit,
+    environment: 'repository root',
+    observedResult: `exit ${exit}`,
+    outputPaths: [`${RUN_DIR}/${name}-runner.log`],
+    lines: [exit ? 'ℹ fail 1' : 'ℹ pass 3', `exit=${exit}`],
+    ...extra,
+  });
+  // (가) tracked subject, only the runner output ignored: the input copy line and the manifest lines.
+  const ga = checked(
+    'ga',
+    SMALL_PARENT_SUBJECT,
+    evidenceOf('ga', SMALL_PARENT_SUBJECT, [record('ga', 0)]),
+  );
+  assert.ok(
+    ga.includes('- Ignored inputs (plans, evidence, runner outputs) are frozen copies'),
+    'copy line',
+  );
+  assert.ok(ga.includes('KNU_REVIEW_INPUTS_FILE:'), 'manifest line');
+  // (나) a RED record: the RED line.
+  const na = checked(
+    'na',
+    SMALL_PARENT_SUBJECT,
+    evidenceOf('na', SMALL_PARENT_SUBJECT, [record('na', 1, { purpose: 'red', expectedExit: 1 })]),
+  );
+  assert.ok(na.split('\n').includes(RED_LINE), 'RED line');
+  // The budget's runner records lines are registration's but for the count line, which shows the longest counts.
+  const naLine = (start) => na.split('\n').find((line) => line.startsWith(start));
+  assert.equal(
+    checked.budgets.na.reviewers[0].parts['runner records'],
+    [
+      naLine('- Read the runner evidence summary file'),
+      naLine(SUMMARY_FILE_LINE),
+      '- Runner records: 9999+, exit not 0: 9999+.',
+      RED_LINE,
+    ].reduce((sum, line) => sum + line.length + 1, 0),
+    'P7 RED 5 (나): the budget runner records part',
+  );
+  // (라) the runner output directory holds the requirement source, which is shown under the copy directory.
+  const dir = `${RUN_DIR}/ra-outputs`;
+  mkdirSync(join(f.r.root, dir), { recursive: true });
+  writeFileSync(join(f.r.root, dir, 'user-request.md'), '# 요구\n\n- sample.txt를 고친다.\n');
+  const subject = { ...SMALL_PARENT_SUBJECT, requirementSources: [`${dir}/user-request.md`] };
+  const ra = checked(
+    'ra',
+    subject,
+    evidenceOf('ra', subject, [{ ...record('ra', 0), outputPaths: [`${dir}/runner.log`] }]),
+  );
+  assert.match(ra, new RegExp(`\\.inputs/${dir.replaceAll('.', '\\.')}/user-request\\.md`, 'u'));
+});
+
+test('a round that carries records gives them to the budget check, which then measures them (OSS-RL P7 RED 5 (다))', (t) => {
+  const f = carryFixture(t);
+  const { second } = carriedRound(f);
+  assert.equal(second.result.status, 0, second.result.stderr);
+  const prompt = JSON.parse(
+    readFileSync(join(f.r.root, `${second.out}/reviewer-1.spec.json`), 'utf8'),
+  ).prompt;
+  const out = `${RUN_DIR}/r2-budget`;
+  const budget = spawnSync(
+    process.execPath,
+    [
+      cliPath,
+      'review-run',
+      '--parent-subject',
+      `${RUN_DIR}/r2-subject.json`,
+      '--runner-evidence',
+      `${RUN_DIR}/r2-evidence.json`,
+      '--previous-result',
+      f.previous,
+      '--basis',
+      'plan:helper-test/carry',
+      '--reviewer-model',
+      'claude-opus-4-6',
+      '--session',
+      f.r.sessionId,
+      '--round',
+      '2',
+      '--out',
+      out,
+      '--budget-check',
+    ],
+    { cwd: f.r.root, encoding: 'utf8' },
+  );
+  assert.equal(budget.status, 0, `P7 RED 5 (다): ${budget.stdout}${budget.stderr}`.slice(0, 300));
+  const record = JSON.parse(readFileSync(join(f.r.root, out, 'budget-check.json'), 'utf8'));
+  assert.equal(record.evidence, 'given-and-synthetic');
+  assert.match(record.guarantee, /1 carried record/u);
+  assert.ok(prompt.includes('(carried from '), 'the registered prompt has the carried line');
+  assert.ok(
+    prompt.length <= record.reviewers[0].chars,
+    `P7 RED 5 (다): registered ${prompt.length} > budget ${record.reviewers[0].chars}`,
+  );
+  // Round 1 takes the given records only when none is carried, as registration does.
+  const roundOne = (evidence, name) =>
+    spawnSync(
+      process.execPath,
+      [
+        cliPath,
+        'review-run',
+        '--parent-subject',
+        `${RUN_DIR}/r2-subject.json`,
+        '--runner-evidence',
+        evidence,
+        '--basis',
+        'plan:helper-test/carry',
+        '--reviewer-model',
+        'claude-opus-4-6',
+        '--session',
+        f.r.sessionId,
+        '--round',
+        '1',
+        '--out',
+        `${RUN_DIR}/${name}`,
+        '--budget-check',
+      ],
+      { cwd: f.r.root, encoding: 'utf8' },
+    );
+  const plain = roundOne(`${RUN_DIR}/r1-evidence.json`, 'r1-plain-budget');
+  assert.equal(plain.status, 0, `P7 RED 5 (다): ${plain.stdout}${plain.stderr}`.slice(0, 300));
+  const carriedOne = roundOne(`${RUN_DIR}/r2-evidence.json`, 'r1-carried-budget');
+  assert.equal(carriedOne.status, 1, carriedOne.stdout);
+  assert.match(carriedOne.stdout, /carry-path-unsupported/u);
+});
+
+test('review-run writes the selector shadow record and the prompt is the same with or without an index (OSS-RL P7 RED 6)', (t) => {
+  const prompts = [];
+  for (const indexed of [false, true]) {
+    const f = runFixture(t);
+    const base = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: f.r.root,
+      encoding: 'utf8',
+    }).trim();
+    if (indexed) {
+      const path = join(f.r.root, '.artifacts/tools/evidence-selector/index', `${base}.json`);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(
+        path,
+        JSON.stringify({ schema: 'evidence-selector-index/v1', commit: base, index: {} }),
+      );
+    }
+    const { snapshotDigest, logHeader } = buildClaudeNativeReview(
+      { parentSubject: SMALL_PARENT_SUBJECT },
+      { root: f.r.root },
+    );
+    writeFileSync(join(f.r.root, RUN_DIR, 'shadow-runner.log'), `${logHeader}\nℹ pass 3\nexit=0\n`);
+    const evidence = f.write('shadow-evidence.json', {
+      runner: 'lead-runner',
+      records: [
+        {
+          command: 'node --test scripts/ci/sample.test.mjs',
+          exit: 0,
+          environment: 'repository root',
+          observedResult: 'all pass `ℹ pass 3`',
+          outputPaths: [`${RUN_DIR}/shadow-runner.log`],
+          sourceDigest: snapshotDigest,
+        },
+      ],
+    });
+    const run = p7Run(f, { evidence, basis: base, out: `${RUN_DIR}/shadow-out` });
+    assert.equal(run.result.status, 0, `${run.result.stdout}${run.result.stderr}`);
+    assert.ok(
+      run.record.shadowRecord,
+      `P7 RED 6: review-run.json shadowRecord ${JSON.stringify(run.record.shadowError ?? null)}`,
+    );
+    const id = /([a-z0-9]{8}-[a-f0-9]{8})\.json$/u.exec(run.record.reviewers[0].packetFile.path)[1];
+    assert.equal(run.record.shadowRecord, `.artifacts/tools/evidence-selector/shadow/${id}.json`);
+    const shadow = JSON.parse(readFileSync(join(f.r.root, run.record.shadowRecord), 'utf8'));
+    assert.equal(shadow.index.matchesBase, indexed);
+    assert.equal(shadow.index.state, indexed ? 'index-current' : 'index-missing');
+    const prompt = registeredPrompt(f, run);
+    assert.ok(!prompt.includes('evidence-selector'), 'the shadow record is no reviewer input');
+    assert.ok(
+      !run
+        .read('reviewer-1.spec.json')
+        .readScope.some((path) => path.includes('evidence-selector')),
+      'nor a read path',
+    );
+    prompts.push(
+      prompt
+        .replaceAll(id, '<reviewId>')
+        .replace(/sha256:[a-f0-9]{64}/gu, 'sha256:<digest>')
+        .replace(/\b[a-f0-9]{40}\b/gu, '<sha>'),
+    );
+  }
+  assert.equal(prompts[1], prompts[0]);
+});
+
+// The budget check's limit comparison at its boundary: a prompt of exactly 12,000 characters fits and one more character
+// does not. The requirement source line grows by one character per character of a source file name.
+test('the budget check fits a prompt of exactly 12,000 characters and not one more (OSS-RL P7 RED 5 boundary)', (t) => {
+  const f = runFixture(t);
+  const dir = `${RUN_DIR}/boundary`;
+  mkdirSync(join(f.r.root, dir), { recursive: true });
+  const source = (index, length) => {
+    const path = `${dir}/${String(index).padStart(3, '0')}-${'s'.repeat(length)}.md`;
+    if (!existsSync(join(f.r.root, path))) writeFileSync(join(f.r.root, path), `# ${index}\n`);
+    return path;
+  };
+  // Sources of 100-character names up to the limit, the last one sized so the prompt reaches it exactly (a name stays
+  // under 255 characters).
+  const fillTo = (limit, measure) => {
+    const one = measure([source(0, 100)]);
+    const step = measure([source(0, 100), source(1, 100)]) - one;
+    let count = Math.floor((limit - one) / step);
+    if (limit - one - count * step > 150) count += 1;
+    const filled = Array.from({ length: count }, (_, i) => source(i, 100));
+    const length = 100 + (limit - measure(filled) - step);
+    return (extra) => [...filled, source(count + extra, length + extra)];
+  };
+  let run = 0;
+  const budget = (sources, args = []) => {
+    run += 1;
+    const checked = p7Run(f, {
+      subject: { ...SMALL_PARENT_SUBJECT, requirementSources: sources },
+      args: ['--budget-check', ...args],
+      out: `${RUN_DIR}/boundary-${run}`,
+    });
+    assert.ok(
+      checked.budget,
+      `P7 RED 5 boundary: ${checked.result.stdout}${checked.result.stderr}`.slice(0, 300),
+    );
+    return { exit: checked.result.status, chars: checked.budget.reviewers.map((m) => m.chars) };
+  };
+  const largest = (sources, args) => Math.max(...budget(sources, args).chars);
+  const atBudget = fillTo(12000, (sources) => largest(sources));
+  assert.deepEqual(
+    budget(atBudget(0)),
+    { exit: 0, chars: [12000] },
+    'P7 RED 5 boundary: 12,000 characters fit',
+  );
+  assert.deepEqual(
+    budget(atBudget(1)),
+    { exit: 1, chars: [12001] },
+    'P7 RED 5 boundary: 12,001 characters do not',
+  );
+  // Registration takes a prompt of exactly 12,000 characters and refuses one more.
+  const register = (sources) => {
+    run += 1;
+    const name = `boundary-${run}`;
+    const subject = { ...SMALL_PARENT_SUBJECT, requirementSources: sources };
+    const { snapshotDigest, logHeader } = buildClaudeNativeReview(
+      { parentSubject: subject },
+      { root: f.r.root },
+    );
+    const log = `${RUN_DIR}/${name}.log`;
+    writeFileSync(join(f.r.root, log), `${logHeader}\nℹ pass 3\nexit=0\n`);
+    const evidence = f.write(`${name}-evidence.json`, {
+      runner: 'lead-runner',
+      records: [
+        {
+          command: 'node --test scripts/ci/sample.test.mjs',
+          exit: 0,
+          environment: 'repository root',
+          observedResult: 'all pass `ℹ pass 3`',
+          outputPaths: [log],
+          sourceDigest: snapshotDigest,
+        },
+      ],
+    });
+    const registered = p7Run(f, { subject, evidence, out: `${RUN_DIR}/${name}` });
+    return registered.result.status === 0
+      ? { exit: 0, chars: registeredPrompt(f, registered).length }
+      : { exit: registered.result.status, error: String(registered.record?.error) };
+  };
+  const atRegistration = fillTo(12000, (sources) => register(sources).chars);
+  assert.deepEqual(
+    register(atRegistration(0)),
+    { exit: 0, chars: 12000 },
+    'P7 RED 5 boundary: registration takes 12,000 characters',
+  );
+  const refused = register(atRegistration(1));
+  assert.equal(refused.exit, 1, 'P7 RED 5 boundary: registration refuses 12,001 characters');
+  assert.match(refused.error, /reviewer-prompt-exceeds-12000-chars \(12001;/u);
+  // e3 members carry different item lines: the check fits only when every member fits.
+  writeCriteriaItems(f.r, 'documents', 'D', 8);
+  writeFileSync(
+    join(f.r.root, CRITERIA_DIR, 'agent-workflow-tooling.md'),
+    `# tooling\n\n${Array.from({ length: 8 }, (_, i) => `### W${i + 1}. item\n`).join('\n')}`,
+  );
+  execFileSync('git', ['add', CRITERIA_DIR], { cwd: f.r.root });
+  const e3 = [
+    '--composition',
+    'e3',
+    '--reviewers',
+    '2',
+    '--criteria',
+    'documents,agent-workflow-tooling',
+  ];
+  const e3Over = budget(fillTo(12001, (sources) => largest(sources, e3))(0), e3);
+  assert.equal(Math.max(...e3Over.chars), 12001, JSON.stringify(e3Over.chars));
+  assert.ok(Math.min(...e3Over.chars) <= 12000, JSON.stringify(e3Over.chars));
+  assert.equal(e3Over.exit, 1, 'P7 RED 5 boundary: one e3 member over the limit is over');
+});
+
+// OSS-RL P7 review round 1 (m2-F6): the synthetic RED output stays under .artifacts/ whatever the --out directory, so
+// the budget check takes an ignored --out registration takes.
+test('review-run --budget-check takes an ignored --out outside .artifacts/ (OSS-RL P7 review r1)', (t) => {
+  const f = runFixture(t);
+  writeFileSync(join(f.r.root, '.git/info/exclude'), `.artifacts/\n${PLANS}/\n`);
+  const run = p7Run(f, { args: ['--budget-check'], out: `${PLANS}/helper-test/budget` });
+  assert.equal(
+    run.result.status,
+    0,
+    `P7 RED 5: ${run.result.stdout}${run.result.stderr}`.slice(0, 300),
+  );
+  assert.equal(run.budget.ok, true);
+  assert.equal(existsSync(join(f.r.root, '.artifacts/tools/review-budget-check')), false);
+});
+
+// OSS-RL P7 review round 1 (unjudged in both results): a P2 plan's scope diffs join the subject paths in the budget
+// check as at registration.
+test('review-run --budget-check writes and counts the scope diffs of a P2 plan (OSS-RL P7 review r1)', (t) => {
+  const { r, run } = planFixture(t, 'A sentence added to the scope.');
+  const out = `${RUN_DIR}/r1-bout`;
+  const checked = run(1, [...PLAN_ARGS, '--budget-check'], SMALL_PARENT_SUBJECT, out);
+  assert.equal(
+    checked.result.status,
+    0,
+    `P7 RED 5: ${checked.result.stdout}${checked.result.stderr}`.slice(0, 300),
+  );
+  const budget = JSON.parse(readFileSync(join(r.root, out, 'budget-check.json'), 'utf8'));
+  assert.deepEqual(budget.planScopeDiffs, [`${out}/a.scope.diff`]);
+  assert.match(
+    readFileSync(join(r.root, out, 'a.scope.diff'), 'utf8'),
+    /^\+A sentence added to the scope\.$/mu,
+  );
+  const registered = run(1, PLAN_ARGS);
+  assert.equal(registered.result.status, 0, registered.result.stderr);
+  const prompt = JSON.parse(
+    readFileSync(join(r.root, registered.record.reviewers[0].specFile), 'utf8'),
+  ).prompt;
+  assert.ok(
+    prompt.length <= budget.reviewers[0].chars,
+    `${prompt.length} > ${budget.reviewers[0].chars}`,
+  );
+});
+
+// The scope diff writing the budget check shares with registration: an unchanged staged plan writes none and the plans
+// after it still do, plans of one file name get numbered names, and a P3 plan has no scope diff.
+test('the shared scope diff writing skips unchanged plans, numbers equal names and stays off for P3 (OSS-RL P7 review r1)', (t) => {
+  const { r, run } = planFixture(t, 'A sentence added to the scope.');
+  const manifest = join(r.root, PLAN_STAGE, 'plan-drafts/SOURCE-MANIFEST.tsv');
+  const rows = [];
+  const plan = (path, text, staged) => {
+    for (const [file, body] of [
+      [`${PLANS}/${path}`, text],
+      [`${PLAN_STAGE}/plan-drafts/${PLANS}/${path}`, staged],
+    ]) {
+      mkdirSync(join(r.root, file, '..'), { recursive: true });
+      writeFileSync(join(r.root, file), body);
+    }
+    const digest = createHash('sha256').update(text).digest('hex');
+    rows.push(`${digest}\t${PLANS}/${path}\t${PLANS}/${path}`);
+  };
+  const body = (name) => `# Plan ${name}\n\n- Plan ID: plan-${name}\n\n## 1. Body\n\ntext\n`;
+  plan('0.md', body('zero'), body('zero'));
+  for (const dir of ['x', 'y', 'z']) plan(`${dir}/c.md`, body(dir), `${body(dir)}more\n`);
+  writeFileSync(manifest, `${readFileSync(manifest, 'utf8')}${rows.join('\n')}\n`);
+  const budget = (grade, name) => {
+    const out = `${RUN_DIR}/${name}`;
+    const args = [...PLAN_ARGS, '--budget-check'];
+    args[1] = grade;
+    const checked = run(1, args, SMALL_PARENT_SUBJECT, out);
+    assert.equal(
+      checked.result.status,
+      0,
+      `P7 RED 5: ${checked.result.stdout}${checked.result.stderr}`.slice(0, 300),
+    );
+    return {
+      out,
+      record: JSON.parse(readFileSync(join(r.root, out, 'budget-check.json'), 'utf8')),
+    };
+  };
+  const p2 = budget('P2', 'r1-bmany');
+  assert.deepEqual(
+    p2.record.planScopeDiffs,
+    ['a', 'c', 'c-2', 'c-3'].map((name) => `${p2.out}/${name}.scope.diff`),
+  );
+  const p3 = budget('P3', 'r1-bp3');
+  assert.equal(p3.record.planScopeDiffs, undefined);
+  assert.deepEqual(
+    readdirSync(join(r.root, p3.out)).filter((name) => name.endsWith('.scope.diff')),
+    [],
+  );
+});
+
+test('registration of a P3 plan writes no scope diff (OSS-RL P7 review r1)', (t) => {
+  const { run } = planFixture(t, 'A sentence added to the scope.');
+  const args = [...PLAN_ARGS];
+  args[1] = 'P3';
+  const registered = run(1, args);
+  assert.equal(
+    registered.result.status,
+    0,
+    `${registered.result.stdout}${registered.result.stderr}`,
+  );
+  assert.equal(registered.record.planScopeDiffs, undefined);
+});
+
+// OSS-RL P7 review round 1 (unjudged (다)): registration may place a carried record later in the evidence than the
+// budget check's evidence, so the budget check numbers a carried line with the widest number the count line shows.
+test('the budget check numbers a carried line with the widest record number (OSS-RL P7 review r1)', () => {
+  const lines = helperModule.carriedRecordLines;
+  assert.equal(
+    typeof lines,
+    'function',
+    'P7 review r1: native-task-helper exports carriedRecordLines',
+  );
+  const evidence = {
+    records: [
+      { command: 'node --test a.test.mjs', exit: 0, observedResult: 'pass' },
+      {
+        command: 'node --test b.test.mjs',
+        exit: 0,
+        observedResult: 'pass',
+        carriedFrom: 'abcd1234-0123abcd',
+      },
+    ],
+  };
+  const [registered] = lines(evidence);
+  const [budget] = lines(evidence, { widest: true });
+  assert.match(registered, /^ {2}2\. \[exit 0\] /u);
+  assert.equal(budget, registered.replace(/^ {2}2\./u, '  9999.'));
+  for (let index = 1; index <= 9999; index *= 10)
+    assert.ok(
+      registered.replace(/^ {2}2\./u, `  ${index}.`).length <= budget.length,
+      String(index),
+    );
 });

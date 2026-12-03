@@ -33,6 +33,7 @@ const TRIGGER_PATHS = [
   'docs/development/agent-workflows/review-criteria/**',
   'scripts/agents/claude/native-task-helper.mjs',
   'scripts/agents/common/review-context-inputs.mjs',
+  'scripts/agents/common/evidence-summary.mjs',
   '.claude/agents/knu_reviewer.md',
   '.codex/agents/knu_reviewer.toml',
   '.agents/skills/knu-review/SKILL.md',
