@@ -70,8 +70,8 @@ test('runtime modules take model IDs only from the allowlist owner', () => {
 
 const CANDIDATE_PROFILES = [
   ['extract', 'gpt-6-luna', 'xhigh'],
-  ['standard-read', 'gpt-6.1-sol', 'high'],
-  ['elevated-read', 'gpt-6.1-sol', 'xhigh'],
+  ['standard-read', 'gpt-6.2-sol', 'high'],
+  ['elevated-read', 'gpt-6.2-sol', 'xhigh'],
 ];
 
 test('finite immutable candidate profiles bind their model and the effort of their roles', () => {
@@ -163,40 +163,48 @@ test('quality-only revision grants do not survive recovery policy activation', (
   }
 });
 
-// GPT-6 Sol to GPT-6.1 Sol and the effort structure: each change came with a new revision.
+// GPT-6 Sol to GPT-6.1 Sol, the effort structure and GPT-6.1 Sol to GPT-6.2 Sol: each change came with a new revision.
 const SOL_PROFILES = ['standard-read', 'elevated-read'];
 const SOL6_REVISION = '2026-09-24.3';
+// The last revision that named GPT-6.1 Sol (DA-026 replaced it).
+const SOL61_REVISION = '2026-11-01.1';
 const STALE_REASON = {
   name: 'TypeError',
   message: 'Model profile binding must match the current installed policy.',
 };
 
-test('Sol profiles bind GPT-6.1 Sol under a revision newer than both earlier Sol revisions', () => {
+test('Sol profiles bind GPT-6.2 Sol under a revision newer than every earlier Sol revision', () => {
   for (const id of SOL_PROFILES) {
     const profile = getModelProfile(id);
-    assert.equal(profile.model, 'gpt-6.1-sol');
-    for (const old of [SOL6_REVISION, '2026-10-05.1']) assert.notEqual(profile.policyRevision, old);
+    assert.equal(profile.model, 'gpt-6.2-sol');
+    for (const old of [SOL6_REVISION, '2026-10-05.1', SOL61_REVISION])
+      assert.notEqual(profile.policyRevision, old);
   }
+  // The allowlist follows the profiles: 6.2 Sol is in it and 6.1 Sol, no longer any profile's model, is not.
+  assert.ok(ALLOWED_CHILD_MODELS.includes('gpt-6.2-sol'));
+  assert.equal(ALLOWED_CHILD_MODELS.includes('gpt-6.1-sol'), false);
   for (const id of MODEL_PROFILE_IDS)
     assert.equal(getModelProfile(id).policyRevision, getModelProfile('extract').policyRevision);
 });
 
 test('the previous revision is stale even when it already names the new model', () => {
-  for (const id of SOL_PROFILES) {
-    const stale = createModelProfileBinding({
-      ...getModelProfile(id),
-      model: 'gpt-6.1-sol',
-      policyRevision: SOL6_REVISION,
-    });
-    assert.throws(() => assertCurrentModelProfileBinding(stale), STALE_REASON);
-  }
+  for (const id of SOL_PROFILES)
+    for (const policyRevision of [SOL6_REVISION, SOL61_REVISION]) {
+      const stale = createModelProfileBinding({
+        ...getModelProfile(id),
+        model: 'gpt-6.2-sol',
+        policyRevision,
+      });
+      assert.throws(() => assertCurrentModelProfileBinding(stale), STALE_REASON);
+    }
 });
 
-test('a reused Sol 6 grant fails like any unlisted model, with no rule naming it', () => {
+test('a reused Sol 6 or 6.1 Sol grant fails like any unlisted model, with no rule naming it', () => {
   for (const id of SOL_PROFILES) {
     const old = { ...getModelProfile(id), model: 'gpt-6-sol', policyRevision: SOL6_REVISION };
+    const sol61 = { ...getModelProfile(id), model: 'gpt-6.1-sol', policyRevision: SOL61_REVISION };
     const unlisted = { ...old, model: UNLISTED_MODEL };
-    for (const profile of [old, unlisted])
+    for (const profile of [old, sol61, unlisted])
       assert.throws(
         () => assertCurrentModelProfileBinding(createModelProfileBinding(profile)),
         UNLISTED_REASON,
@@ -232,13 +240,13 @@ const EXPECTED_PROFILES = {
   extract: ['candidate', 'gpt-6-luna', ['knu_explorer_xhigh'], ['knu_explorer_xhigh']],
   'standard-read': [
     'candidate',
-    'gpt-6.1-sol',
+    'gpt-6.2-sol',
     ['knu_explorer', 'knu_researcher'],
     ['knu_explorer', 'knu_researcher'],
   ],
   'elevated-read': [
     'candidate',
-    'gpt-6.1-sol',
+    'gpt-6.2-sol',
     ['knu_explorer_xhigh', 'knu_researcher_xhigh'],
     ['knu_explorer_xhigh', 'knu_researcher_xhigh'],
   ],
@@ -268,7 +276,7 @@ test('profiles own models and roles while each role file owns its effort', async
     assert.deepEqual(profile.roles, roles, id);
     assert.ok(Object.isFrozen(profile.roles), id);
     if (kind === 'candidate') {
-      // Every candidate is routine on all of its roles: 6.1 Sol by Owner adoption, Luna from its observed cohort.
+      // Every candidate is routine on all of its roles: 6.2 Sol by Owner adoption, Luna from its observed cohort.
       assert.deepEqual(profile.routineRoles, routineRoles, id);
       for (const role of roles)
         assert.equal(profile.resolvedEffort, ROLE_EFFORTS[role], `${id}:${role}`);
@@ -305,7 +313,7 @@ test('allowed (role, model) pairs are the profile roles with their profile model
   assert.ok(
     Object.isFrozen(ALLOWED_ROLE_MODELS) && Object.isFrozen(ALLOWED_ROLE_MODELS.knu_reviewer),
   );
-  // The promotion ladder (failed row 1 → 6.1 Sol, rows 2~3 → Astra, same role) stays inside these pairs.
+  // The promotion ladder (failed row 1 → 6.2 Sol, rows 2~3 → Astra, same role) stays inside these pairs.
   for (const [profileId, next] of [
     ['extract', sol],
     ['standard-read', astra],
@@ -327,7 +335,7 @@ test('allowed (role, model) pairs are the profile roles with their profile model
 
 test('the recovery ladder raises a lane one rung on its own role inside the allowed pairs', () => {
   const { getRecoveryStep, RECOVERY_LADDER } = modelProfiles;
-  const rungs = ['gpt-6-luna', 'gpt-6.1-sol', 'gpt-6-astra'];
+  const rungs = ['gpt-6-luna', 'gpt-6.2-sol', 'gpt-6-astra'];
   assert.deepEqual(RECOVERY_LADDER, {
     extract: 'elevated-read',
     'standard-read': 'astra-fallback',
@@ -406,7 +414,7 @@ test('a ladder rung is used only when its next profile admits the lane boundary 
   );
   assert.deepEqual(getRecoveryStep('extract', 'knu_explorer_xhigh'), {
     profileId: 'elevated-read',
-    model: 'gpt-6.1-sol',
+    model: 'gpt-6.2-sol',
   });
   // A rung that does not admit the lane leaves the retry on the same contract (no step).
   assert.equal(
