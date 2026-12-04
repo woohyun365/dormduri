@@ -128,15 +128,31 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   돌립니다. Evidence 재현 record는 `runner-read-trace.mjs`로 감쌉니다. 감싼 실행
   `node scripts/htyc.mjs common:runner-read-trace --header "<logHeader>" --out <trace.json> --log <log> -- <명령>`이 log를 쓰고,
   record `command`는 감싼 명령(argv를 공백으로 이은 문자열), `outputPaths`는 그 log와 trace입니다. Runner를 돌리기 전에 같은
-  `review-run` 인자에 `--budget-check`를 더해 한 번 실행합니다(`--out`은 등록과 다른 디렉터리. `--runner-evidence`는 이어 쓸
-  record가 있는 회차에만 그 record를 담은 evidence로 줌). 결정적 검사·packet·등록 없이 prompt 부분별 글자 수와 남은 글자 수를
+  `review-run` 인자에 `--budget-check`를 더해 한 번 실행합니다(`--out`은 등록 `--out`과 같은 경로 key root 아래 다른 디렉터리,
+  예: 등록이 `<증거>/review/r1-run`이면 `<증거>/review/r1-budget`. `--runner-evidence`는 이어 쓸 record가 있는 회차에만 그 record를
+  담은 evidence로 줌). 결정적 검사·packet·등록 없이 prompt 부분별 글자 수와 남은 글자 수를
   stdout 한 줄과 `<out-dir>/budget-check.json`에 내고, 12,000자를 넘으면 exit 1이니 큰 부분을 줄인 뒤 runner를 돌립니다. Runner가
   뺀 검사는 runner evidence 최상위 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`none`)로 적고, 이유가
   빈 행은 `runner-gap-reason-missing`으로 등록되지 않습니다. Node test record를 `NODE_V8_COVERAGE=<출력 경로 아래 새 디렉터리>`로
-  돌려 그 디렉터리를 record `coverageDir`로 적으면 증거 요약이 바뀐 code 줄 coverage를 셉니다. 그림자 기간에는 PR 첫 회차 runner
-  전에 그 PR base commit의 index(`.artifacts/tools/evidence-selector/index/<sha>.json`)가 없으면
+  돌려 그 디렉터리를 record `coverageDir`로 적으면 증거 요약이 바뀐 code 줄 coverage를 셉니다. Runner의 선택기 대상 suite 몫(이
+  저장소는 `pnpm test:repo-policy`의 두 suite)은
+  [Pre-PR CI lane preflight](../../../docs/development/github/branch-and-pr-strategy.md#pre-pr-ci-lane-preflight) 표가
+  `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 전체 실행 대신 run plan을 따릅니다. Runner 전에
+  `node scripts/htyc.mjs common:evidence-selector plan --base <base sha> --out <out-dir>/run-plan.json`(RED test는 `--add <test>`
+  반복)을 실행해 plan `local` 목록의 test를 4개씩 돌리고(`node --test --test-concurrency=4 <목록>`. local 목록이 비면 그 실행을 건너뜁니다. 인자 없는 `node --test`는
+  저장소의 test를 모두 찾음), plan의 `gaps`를 runner evidence
+  최상위 `gaps[]`에 그대로 옮깁니다. 받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두
+  lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지 않습니다. 그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖
+  targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서 결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은
+  `--base` commit의 index(`.artifacts/tools/evidence-selector/index/<sha>.json`)로 고르고, index가 없거나 base와 다르면
+  `mode: full`(대상 전체, 상한·공백 행 없음)입니다. 1회차 runner 때 그 index가 없으면 1회차 리뷰를 기다리는 동안
   `node scripts/htyc.mjs common:evidence-selector index --base <base sha>`를 한 판 돌립니다(독립 clone, 무거운 결정적 검사 한 판
-  규칙, 이 저장소에서 약 4.4분). `review-run`은 `--basis`가 가리키는 commit의 index로 그림자 기록을 씁니다.
+  규칙, 이 저장소에서 약 4.4분. 그 시간은 runner 시간과 따로 적음). 2회차부터 그 index로 고릅니다. 같은 base의 index가 이미 있으면
+  1회차부터 고르고, 리뷰 중 base가 바뀌면 그 회차는 `mode: full`이며 같은 규칙으로 새 base index를 만듭니다. `review-run`은
+  `--basis`가 가리키는 commit의 index로 그림자 기록을 씁니다. 상위 집합 suite와 그 부분 집합을 함께 돌지 않고(인자 없는
+  `pnpm test:repo-policy`는 `--suite repo-policy`·`--suite agent-workflow`를 모두 포함), 포맷·lint는 CI와 같은 바뀐 경로 범위로
+  돌리며(`FORMATTING_SCOPE=changed FORMATTING_PATHS=<basis 대비 바뀐 경로의 JSON 배열> node scripts/ci/lanes/check-formatting.mjs`.
+  저장소 전체 `prettier . -c`는 쓰지 않음), 무거운 suite끼리 병렬로 돌리지 않습니다.
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지
   않습니다.
 

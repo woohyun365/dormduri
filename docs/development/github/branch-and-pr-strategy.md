@@ -166,8 +166,9 @@ Agent orchestration은 Git mutation authority를 자동으로 만들지 않습�
 Local iteration은 빠른 feedback 경계이고 remote push는 GitHub Actions 사용량을 발생시키는 검증 이벤트입니다. Bounded PR
 원칙은 유지하되, 같은 결과를 얻기 위한 불필요한 remote synchronization을 줄입니다.
 
-1. 첫 push 전에 작업 범위의 targeted test, repository policy, lint/format과 diff check를 가능한 범위까지 local-green으로
-   만듭니다.
+1. 첫 push 전에 작업 범위의 targeted test, repository policy(선택기 run plan의 local 목록. 나머지 대상 test는 증거 공백 행으로
+   같은 sha CI나 merge 전 background local 실행이 받음, [PR과 merge](#pr과-merge) 7), lint/format과 diff check를 가능한 범위까지
+   local-green으로 만듭니다.
 2. 기본 remote budget은 reviewable branch의 최초 full validation push 1회와, 실제 remote evidence에 근거한 corrective push
    1회입니다. 세 번째 source push가 필요하면 이전 결과에서 일괄 수정하지 못한 이유를 checkpoint/PR에 남깁니다.
 3. 동일한 active run 중 cosmetic text, PR body, local evidence만 변경하는 source push를 하지 않습니다. 같은 outcome의 변경을
@@ -241,13 +242,13 @@ NODE
 
 5. 항상 task-targeted regression을 먼저 실행하고, plan 결과의 영역에 따라 다음 경계를 확장합니다.
 
-| 선택된 영역(`selectedLanes`)                | Pre-PR local gate                                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `repoPolicy`, `agentWorkflow`               | `pnpm test:repo-policy`(두 suite 모두 실행)                                                       |
-| `shared`, `api`, `web`, `backoffice`, `e2e` | local PostgreSQL 준비 후 `pnpm check`; API runtime 변경은 관련 API test target을 추가             |
-| `web` 행에 Storybook target이 있음          | `pnpm --dir apps/web ci:storybook:build`                                                          |
-| `infra`                                     | `pnpm infra:check:static`; runtime/Compose 변경일 때만 `pnpm infra:check`까지 확장                |
-| 여러 product 영역 또는 fail-open            | 위 gate를 합치되 같은 build·prepare를 불필요하게 반복하지 않고 가장 강한 aggregate command를 우선 |
+| 선택된 영역(`selectedLanes`)                | Pre-PR local gate                                                                                                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repoPolicy`, `agentWorkflow`               | 선택기 run plan의 local 목록(`evidence-selector plan`, 대상은 `pnpm test:repo-policy` 두 suite. 나머지는 증거 공백 행, base index가 없으면 두 suite 전체) |
+| `shared`, `api`, `web`, `backoffice`, `e2e` | local PostgreSQL 준비 후 `pnpm check`; API runtime 변경은 관련 API test target을 추가                                                                     |
+| `web` 행에 Storybook target이 있음          | `pnpm --dir apps/web ci:storybook:build`                                                                                                                  |
+| `infra`                                     | `pnpm infra:check:static`; runtime/Compose 변경일 때만 `pnpm infra:check`까지 확장                                                                        |
+| 여러 product 영역 또는 fail-open            | 위 gate를 합치되 같은 build·prepare를 불필요하게 반복하지 않고 가장 강한 aggregate command를 우선                                                         |
 
 6. 실제 assertion·type·format·build 실패는 첫 push 전에 해결합니다. Agent sandbox의 port binding 차단, provider credential,
    Docker authority처럼 source 변경으로 해결할 수 없는 **environment gap**은 같은 명령을 적절한 local authority에서 한 번만
@@ -271,7 +272,13 @@ NODE
    [Remote push budget](#remote-push-budget) 9를 따릅니다.
 6. [Pre-PR CI lane preflight](#pre-pr-ci-lane-preflight)를 거쳐 branch를 한 번 push하고 PR을 만듭니다. PR은 `dev`를
    target으로 하며 실제 검증 결과, 검증 공백과 독립 검토 결과를 기록합니다.
-7. Required CI가 green이 된 뒤 target branch가 허용하는 merge method로 merge합니다.
+7. Required CI가 green이 된 뒤 target branch가 허용하는 merge method로 merge합니다. merge는 `gh pr merge --match-head-commit <sha>`로
+   하고, 그 sha의 CI run이 완료·green인지 확인합니다. 리뷰한 sha와 다르면 Lifecycle gate W-REVIEW 행(PASS head와 PR head, base
+   쪽을 뺀 바뀐 파일 수, `scripts/ci/lifecycle/review-snapshot-check.mjs`)이 base 쪽 변경만임을 보이는지 확인합니다. PASS 뒤 기계적
+   수정 commit이 있으면 W-REVIEW의 PR 쪽 파일이 그 PASS 뒤 처분 기록(`fixed-mechanical`)의 파일뿐인지 확인합니다
+   ([QA PASS 뒤 처분](../agent-workflows/qa.md#pass-뒤-처분)). 리뷰 증거 공백에 받는 곳 `post-run` 행이 있으면 그 background
+   결과(통과)를 merge 전에 PR Review evidence 칸에 적습니다. Run plan으로 리뷰한 PR에서 run plan이 고르지 않은 대상 test가 그 sha의
+   CI에서 실패하면 놓친 회귀로 PR Review evidence와 작업 노트에 한 줄로 적습니다. 새 강제 수단은 두지 않고 이 확인으로 대신합니다.
 8. merge 후 local `dev`를 fast-forward하고 [local branch disposition](#local-branch-cleanup)을 기록합니다.
    다음 dependent work는 그 상태에서 새 branch를 만듭니다.
 

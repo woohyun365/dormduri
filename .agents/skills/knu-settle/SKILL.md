@@ -12,7 +12,9 @@ description: 이 저장소에서 Codex Parent가 위임한 child나 reviewer가 
    hook 기록과 lane 계약을 대조합니다. 역할과 model은 delegation 파일의 그 dispatch 값입니다.
 2. 반환 결과를 실제 source·oracle·회귀 결과와 대조합니다. Failed·blocked·conflicting evidence는 지우지 않고 보존하며,
    hook 기록이 없거나 bind·등록 봉인·계약 model·역할 effort와 맞지 않는 completed와 self-PASS는 받지 않습니다.
-   Reviewer 결과는 그 작업 계획 증거 위치에 `r<N>-result.json`으로 저장하고, 처분 기록 파일은 Claude와 같은 형식의
+   증거 요약을 쓴 리뷰 회차(`review-run.json`의 `evidenceSummary`)는 결과를 저장하기 전에 그 `path` 파일의 sha256을 다시 재어
+   `digest`와 다르면 결과를 쓰지 않고 `review-run`을 다시 실행해 새 회차로 리뷰합니다(runner 기록 대조와 같은 model-mediated 대조이고,
+   등록·정산이 그 digest를 결정적으로 결속하지는 않음). Reviewer 결과는 그 작업 계획 증거 위치에 `r<N>-result.json`으로 저장하고, 처분 기록 파일은 Claude와 같은 형식의
    `r<N>-adjudication.json`(`review-adjudication/v1`, [처분 기록](../../../docs/development/agent-workflows/review-criteria/README.md#처분-기록))으로
    남깁니다(`reviews[].taskId`는 Codex task 이름, `reviews[].resultPath`는 그 결과 파일). 처분 기록 `subject`는 회차와 무관한
    변경 이름이고 같은 변경의 모든 회차가 같은 문자열을 씁니다. 재현되면 고친 뒤 `fixed`와 `fixRef`(수정 commit의 40자 SHA,

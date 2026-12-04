@@ -11,8 +11,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
+
+const REPO_ROOT = resolve(import.meta.dirname, '../../../..');
 
 // OSS-RL P7 goal 3 (plan 3.8, RED 6): the selector's choice from a test read index, and the shadow record review-run
 // writes beside a round. The module is loaded in each test so a missing module fails each test with its RED name.
@@ -519,4 +521,618 @@ test('a base whose lockfile does not install makes no index (OSS-RL P7 RED 6)', 
   const base = git(r.root, 'rev-parse', 'HEAD');
   await assert.rejects(buildIndex({ root: r.root, base: 'HEAD' }), /pnpm install failed/u);
   assert.equal(existsSync(indexPath(r.root, base)), false);
+});
+
+// --- OSS-RL P7 ② default switch (plan 3.8 "② 기본값 전환 PR contract", RED R1~R4 and R2b) ---------------------------
+// The run plan: the base index's selection split by the time budget into the local list and evidence gap rows.
+async function need(name, red) {
+  const module = await load();
+  assert.equal(typeof module[name], 'function', `P7② ${red}: ${name} is not there`);
+  return module;
+}
+
+// R1 r1 (changed test, forced), R2 a·b·c, R3 d (lists lib, which gained lib/new.mjs), R4 e (open trace under the
+// changed scripts/agents), u unselected. b and e read a setting path (scripts/agents/**), so their risk is 2.
+const PLAN_INDEX = {
+  't/r1.test.mjs': { wall: 10, reads: {}, closed: true },
+  't/a.test.mjs': { wall: 50, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+  't/b.test.mjs': { wall: 20, reads: { 'scripts/agents/x.mjs': ['read'] }, closed: true },
+  't/c.test.mjs': { wall: 90, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+  't/d.test.mjs': { wall: 0.5, reads: { lib: ['list'] }, closed: true },
+  't/e.test.mjs': { wall: 100, reads: { 'scripts/agents/other.mjs': ['read'] }, closed: false },
+  't/u.test.mjs': { wall: 30, reads: { 'other/z.mjs': ['read'] }, closed: true },
+};
+const PLAN_CHANGES = [
+  { status: 'M', path: 'lib/a.mjs' },
+  { status: 'M', path: 'scripts/agents/x.mjs' },
+  { status: 'A', path: 'lib/new.mjs' },
+  { status: 'M', path: 't/r1.test.mjs' },
+];
+
+test('the run plan puts forced tests first, then (risk × relevance) / time, within the 4-lane limit (P7② RED R1)', async () => {
+  const { scheduleTests, selectTests } = await need('scheduleTests', 'R1');
+  const heads = Object.keys(PLAN_INDEX);
+  const { tests: selected } = selectTests(PLAN_INDEX, PLAN_CHANGES, heads);
+  const plan = scheduleTests({ index: PLAN_INDEX, selected, forced: [], limitSeconds: 60 });
+  // r1 is forced (R1); d 2/1, b (3 × 2)/20, a 3/50, c 3/90, e (1 × 2)/100.
+  assert.deepEqual(
+    plan.local.map((row) => [row.test, row.relevance, row.risk, row.forced]),
+    [
+      ['t/r1.test.mjs', 4, 1, true],
+      ['t/d.test.mjs', 2, 1, false],
+      ['t/b.test.mjs', 3, 2, false],
+      ['t/a.test.mjs', 3, 1, false],
+    ],
+  );
+  assert.deepEqual(
+    plan.over.map((row) => row.test),
+    ['t/c.test.mjs', 't/e.test.mjs'],
+  );
+  assert.deepEqual(plan.estimate, { serialSeconds: 80.5, parallelSeconds: 50 });
+  // A total of exactly the limit is within it; a hair less leaves that test out.
+  assert.deepEqual(
+    scheduleTests({ index: PLAN_INDEX, selected, forced: [], limitSeconds: 50 }).local.map(
+      (row) => row.test,
+    ),
+    ['t/r1.test.mjs', 't/d.test.mjs', 't/b.test.mjs', 't/a.test.mjs'],
+  );
+  assert.deepEqual(
+    scheduleTests({ index: PLAN_INDEX, selected, forced: [], limitSeconds: 49.9 }).over.map(
+      (row) => row.test,
+    ),
+    ['t/a.test.mjs', 't/c.test.mjs', 't/e.test.mjs'],
+  );
+  // An --add test runs locally first even when it was not selected; the rest fill what the limit leaves.
+  const added = scheduleTests({
+    index: PLAN_INDEX,
+    selected,
+    forced: ['t/u.test.mjs'],
+    limitSeconds: 40,
+  });
+  assert.deepEqual(
+    added.local.map((row) => [row.test, row.forced]),
+    [
+      ['t/r1.test.mjs', true],
+      ['t/u.test.mjs', true],
+      ['t/d.test.mjs', false],
+      ['t/b.test.mjs', false],
+    ],
+  );
+  // Forced tests stay local even past the limit; then nothing else fits.
+  const over = scheduleTests({
+    index: PLAN_INDEX,
+    selected,
+    forced: ['t/u.test.mjs'],
+    limitSeconds: 20,
+  });
+  assert.deepEqual(
+    over.local.map((row) => row.test),
+    ['t/r1.test.mjs', 't/u.test.mjs'],
+  );
+  assert.deepEqual(
+    over.over.map((row) => row.test),
+    ['t/d.test.mjs', 't/b.test.mjs', 't/a.test.mjs', 't/c.test.mjs', 't/e.test.mjs'],
+  );
+});
+
+// A git fixture with the KNU test list and CI classifier modules of its own: a change under apps/web/ turns no CI lane
+// on, any other change turns both on; t/ag-*.test.mjs is the agent workflow suite.
+function planRepo(t, { classifier = true } = {}) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'evidence-selector-plan-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  git(root, 'init', '-q');
+  write(root, '.gitignore', '.artifacts/\n');
+  write(
+    root,
+    'scripts/ci/lanes/repo-policy-test-files.mjs',
+    [
+      "import { readdirSync } from 'node:fs';",
+      "import { join } from 'node:path';",
+      "export const testSuite = (path) => (path.startsWith('t/ag-') ? 'agent-workflow' : 'repo-policy');",
+      "export const discoverScriptTests = (root) => readdirSync(join(root, 't')).filter((name) => name.endsWith('.test.mjs')).sort().map((name) => `t/${name}`);",
+      '',
+    ].join('\n'),
+  );
+  if (classifier)
+    write(
+      root,
+      'scripts/ci/lanes/classify-changes.mjs',
+      [
+        'export function classifyChanges(paths) {',
+        "  const on = paths.some((path) => !path.startsWith('apps/web/'));",
+        '  return { repoPolicy: on, agentWorkflow: on };',
+        '}',
+        '',
+      ].join('\n'),
+    );
+  write(root, 'lib/a.mjs', 'export const a = 1;\n');
+  write(root, 'apps/web/page.mjs', 'export const page = 1;\n');
+  for (const name of ['a', 'b', 'u', 'ag-v']) write(root, `t/${name}.test.mjs`, '\n');
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'base');
+  return { root, base: git(root, 'rev-parse', 'HEAD') };
+}
+const PLAN_REPO_INDEX = {
+  't/a.test.mjs': { wall: 40, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+  't/b.test.mjs': { wall: 400, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+  't/u.test.mjs': { wall: 30, reads: { 'other/z.mjs': ['read'] }, closed: true },
+  't/ag-v.test.mjs': { wall: 30, reads: { 'other/v.mjs': ['read'] }, closed: true },
+};
+
+test('the run plan writes the local list, a gap row per selected test past the limit and one row per unselected list (P7② RED R1)', async (t) => {
+  const { writeRunPlan, indexPath } = await need('writeRunPlan', 'R1');
+  const r = planRepo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  git(r.root, 'commit', '-qam', 'lib');
+  const out = join(r.root, '.artifacts/run/plan.json');
+  const written = await writeRunPlan(r.root, { base: r.base, out, limitSeconds: 100 });
+  assert.equal(written.path, '.artifacts/run/plan.json');
+  const plan = JSON.parse(readFileSync(out, 'utf8'));
+  assert.equal(plan.schema, 'evidence-selector-run-plan/v1');
+  assert.equal(plan.mode, 'select');
+  assert.equal(plan.base, r.base);
+  assert.equal(plan.limitSeconds, 100);
+  assert.equal(plan.ciSource, 'after-push');
+  assert.deepEqual(
+    plan.local.map((row) => row.test),
+    ['t/a.test.mjs'],
+  );
+  assert.equal(plan.withinLimit, true);
+  const list = '.artifacts/run/plan.unselected-ci.txt';
+  assert.deepEqual(plan.gaps, [
+    {
+      check: 't/b.test.mjs',
+      reason: 'selected (R2) but past the local limit of 100s (4-lane estimate)',
+      receiver: 'ci',
+    },
+    {
+      check: `2 target tests the selector did not select (list ${list})`,
+      reason: `no selection rule (R1-R4) took them from the read index of base ${r.base.slice(0, 12)}`,
+      receiver: 'ci',
+    },
+  ]);
+  assert.equal(readFileSync(join(r.root, list), 'utf8'), 't/ag-v.test.mjs\nt/u.test.mjs\n');
+  // Every gap row is a runner evidence gap: check, reason and receiver.
+  for (const gap of plan.gaps) assert.deepEqual(Object.keys(gap), ['check', 'reason', 'receiver']);
+});
+
+test('a gap row goes to ci only when the CI result source exists and the suite lane is on (P7② RED R2)', async (t) => {
+  const { gapReceiver, runPlan, indexPath } = await need('gapReceiver', 'R2');
+  const on = { laneOn: () => true };
+  const off = { laneOn: () => false };
+  assert.equal(gapReceiver({ ciSource: 'after-push', lanes: on, test: 't/a.test.mjs' }), 'ci');
+  assert.equal(
+    gapReceiver({ ciSource: 'draft-before-review', lanes: on, test: 't/a.test.mjs' }),
+    'ci',
+  );
+  assert.equal(gapReceiver({ ciSource: 'none', lanes: on, test: 't/a.test.mjs' }), 'post-run');
+  assert.equal(
+    gapReceiver({ ciSource: 'after-push', lanes: off, test: 't/a.test.mjs' }),
+    'post-run',
+  );
+  assert.equal(
+    gapReceiver({ ciSource: 'after-push', lanes: null, test: 't/a.test.mjs' }),
+    'post-run',
+  );
+  const throwing = {
+    laneOn: () => {
+      throw new Error('x');
+    },
+  };
+  assert.equal(
+    gapReceiver({ ciSource: 'after-push', lanes: throwing, test: 't/a.test.mjs' }),
+    'post-run',
+  );
+  // Through the KNU adapter of the fixture: a committed change under apps/web/ only turns no lane on.
+  const r = planRepo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  write(r.root, 'apps/web/page.mjs', 'export const page = 2;\n');
+  git(r.root, 'commit', '-qam', 'web');
+  const web = await runPlan(r.root, { base: r.base, out: join(r.root, '.artifacts/p.json') });
+  assert.equal(web.plan.lanes.state, 'read');
+  assert.deepEqual(
+    web.plan.gaps.map((gap) => gap.receiver),
+    ['post-run'],
+  );
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  const noSource = await runPlan(r.root, {
+    base: r.base,
+    out: join(r.root, '.artifacts/p.json'),
+    limitSeconds: 100,
+    ciSource: 'none',
+  });
+  assert.deepEqual(
+    noSource.plan.gaps.map((gap) => gap.receiver),
+    ['post-run', 'post-run'],
+  );
+  // Without the classifier module the adapter cannot say: every row goes to post-run.
+  const bare = planRepo(t, { classifier: false });
+  writeIndex(bare.root, indexPath(bare.root, bare.base), bare.base, PLAN_REPO_INDEX);
+  write(bare.root, 'lib/a.mjs', 'export const a = 2;\n');
+  const unread = await runPlan(bare.root, {
+    base: bare.base,
+    out: join(bare.root, '.artifacts/p.json'),
+    limitSeconds: 100,
+  });
+  assert.equal(unread.plan.lanes.state, 'unreadable');
+  assert.deepEqual(
+    unread.plan.gaps.map((gap) => gap.receiver),
+    ['post-run', 'post-run'],
+  );
+});
+
+test('the CI lane adapter reads the committed names from the base to HEAD, as the PR CI does (P7② review r1 m1-F4)', async (t) => {
+  const { runPlan, indexPath } = await need('runPlan', 'R2');
+  // Committed: a product path only. Working tree: a library change and an untracked library file, which the selection
+  // reads but the PR CI does not see, so no lane turns on and every row goes to post-run.
+  const r = planRepo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  write(r.root, 'apps/web/page.mjs', 'export const page = 2;\n');
+  git(r.root, 'commit', '-qam', 'web');
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  write(r.root, 'lib/extra.mjs', 'export const extra = 1;\n');
+  const local = await runPlan(r.root, {
+    base: r.base,
+    out: join(r.root, '.artifacts/p.json'),
+    limitSeconds: 100,
+  });
+  assert.deepEqual(
+    local.plan.local.map((row) => row.test),
+    ['t/a.test.mjs'],
+  );
+  assert.deepEqual(local.plan.lanes, {
+    state: 'read',
+    flags: { repoPolicy: false, agentWorkflow: false },
+    paths: 1,
+  });
+  assert.deepEqual(
+    local.plan.gaps.map((gap) => gap.receiver),
+    ['post-run', 'post-run'],
+  );
+  // A committed rename is both names, as the CI comparison lists it (--no-renames): moving a library file under apps/web/
+  // still names the library path and turns the lanes on.
+  const moved = planRepo(t);
+  writeIndex(moved.root, indexPath(moved.root, moved.base), moved.base, PLAN_REPO_INDEX);
+  git(moved.root, 'mv', 'lib/a.mjs', 'apps/web/a.mjs');
+  git(moved.root, 'commit', '-qm', 'move');
+  const renamed = await runPlan(moved.root, {
+    base: moved.base,
+    out: join(moved.root, '.artifacts/p.json'),
+    limitSeconds: 100,
+  });
+  assert.deepEqual(renamed.plan.lanes, {
+    state: 'read',
+    flags: { repoPolicy: true, agentWorkflow: true },
+    paths: 2,
+  });
+});
+
+// Operator sweep survivors (P7② review r1 notRun): the plan's head, index match and unknown times, the limit edge, the
+// limit input and a plan path outside the repository.
+test('the run plan records its head, index match and unknown times and holds the limit edge (P7② operator sweep)', async (t) => {
+  const { runPlan, writeRunPlan, indexPath } = await need('writeRunPlan', 'R1');
+  const r = planRepo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  write(r.root, 't/n.test.mjs', '\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'lib and a new test');
+  const out = join(r.root, '.artifacts/p.json');
+  const wide = (await runPlan(r.root, { base: r.base, out, limitSeconds: 1000 })).plan;
+  assert.equal(wide.head, git(r.root, 'rev-parse', 'HEAD'));
+  assert.equal(wide.index.matchesBase, true);
+  assert.equal(wide.estimate.known, true);
+  assert.deepEqual(wide.estimate.unknownTimes, ['t/n.test.mjs']);
+  assert.deepEqual(
+    wide.gaps.filter((gap) => !gap.check.includes('(list ')),
+    [],
+  );
+  // An estimate of exactly the limit is within it: the same local list, still within.
+  const edge = (
+    await runPlan(r.root, { base: r.base, out, limitSeconds: wide.estimate.parallelSeconds })
+  ).plan;
+  assert.deepEqual(
+    edge.local.map((row) => row.test),
+    wide.local.map((row) => row.test),
+  );
+  assert.equal(edge.estimate.parallelSeconds, edge.limitSeconds);
+  assert.equal(edge.withinLimit, true);
+  // The library takes only a positive finite limit (the command line takes whole seconds).
+  for (const limitSeconds of [0, -1, Number.POSITIVE_INFINITY, Number.NaN])
+    await assert.rejects(
+      runPlan(r.root, { base: r.base, out, limitSeconds }),
+      /--limit is a positive number of seconds/u,
+      String(limitSeconds),
+    );
+  // The default full with the current index knows its estimate; without the index nothing matches and it does not.
+  const full = (await runPlan(r.root, { base: r.base, out, defaultMode: 'full' })).plan;
+  assert.equal(full.index.matchesBase, true);
+  assert.equal(full.estimate.known, true);
+  const bare = planRepo(t);
+  const missing = (
+    await runPlan(bare.root, { base: bare.base, out: join(bare.root, '.artifacts/p.json') })
+  ).plan;
+  assert.equal(missing.index.matchesBase, false);
+  assert.equal(missing.estimate.known, false);
+  // A plan written outside the repository is named by its absolute path.
+  const outside = realpathSync(mkdtempSync(join(tmpdir(), 'evidence-selector-out-')));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const far = await writeRunPlan(r.root, {
+    base: r.base,
+    out: join(outside, 'plan.json'),
+    limitSeconds: 100,
+  });
+  assert.equal(far.path, join(outside, 'plan.json'));
+});
+
+test('the plan command takes the local limit default and names a --limit that is not whole seconds (P7② operator sweep)', async (t) => {
+  const { main, indexPath } = await need('writeRunPlan', 'R1');
+  const r = planRepo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  const run = async (extra) => {
+    const out = [];
+    const error = [];
+    const exit = await main(['plan', '--base', r.base, '--out', '.artifacts/p.json', ...extra], {
+      cwd: r.root,
+      out: (line) => out.push(line),
+      error: (line) => error.push(line),
+    });
+    return { exit, out, error };
+  };
+  const fallback = await run([]);
+  assert.equal(fallback.exit, 0, fallback.error.join('\n'));
+  assert.match(fallback.out[0], / limit=480s /u);
+  for (const limit of ['0', '1.5', '100000']) {
+    const bad = await run(['--limit', limit]);
+    assert.equal(bad.exit, 2, limit);
+    assert.match(
+      bad.error.join('\n'),
+      /--limit is a whole number of seconds from 1 to 99999/u,
+      limit,
+    );
+  }
+});
+
+test('the KNU CI lane adapter refuses a classifier or test list without its function (P7② operator sweep)', async (t) => {
+  const { knuCiLanes } = await need('knuCiLanes', 'R2b');
+  const noSuite = planRepo(t);
+  write(
+    noSuite.root,
+    'scripts/ci/lanes/repo-policy-test-files.mjs',
+    'export const discoverScriptTests = () => [];\n',
+  );
+  await assert.rejects(knuCiLanes(noSuite.root, ['lib/a.mjs']), /testSuite is not a function/u);
+  const noClassifier = planRepo(t);
+  write(noClassifier.root, 'scripts/ci/lanes/classify-changes.mjs', 'export const other = 1;\n');
+  await assert.rejects(
+    knuCiLanes(noClassifier.root, ['lib/a.mjs']),
+    /classifyChanges or .* testSuite is not a function/u,
+  );
+});
+
+test('unselected tests are listed by receiver when only one suite lane is on (P7② RED R2)', async (t) => {
+  const { runPlan, indexPath } = await need('runPlan', 'R2');
+  const r = planRepo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  const lanes = async () => ({ laneOn: (test) => test.startsWith('t/ag-') });
+  const { plan, lists } = await runPlan(r.root, {
+    base: r.base,
+    out: join(r.root, '.artifacts/p.json'),
+    limitSeconds: 100,
+    lanes,
+  });
+  assert.deepEqual(
+    plan.gaps.map((gap) => [gap.check, gap.receiver]),
+    [
+      ['t/b.test.mjs', 'post-run'],
+      ['1 target tests the selector did not select (list .artifacts/p.unselected-ci.txt)', 'ci'],
+      [
+        '1 target tests the selector did not select (list .artifacts/p.unselected-post-run.txt)',
+        'post-run',
+      ],
+    ],
+  );
+  assert.deepEqual(lists, {
+    '.artifacts/p.unselected-ci.txt': ['t/ag-v.test.mjs'],
+    '.artifacts/p.unselected-post-run.txt': ['t/u.test.mjs'],
+  });
+});
+
+test('the KNU CI lane adapter reads the real classifier and test list (P7② RED R2b)', async () => {
+  const { knuCiLanes } = await need('knuCiLanes', 'R2b');
+  // The base probe (readiness remeasure/classify-5045b5f3.log): a product-only diff turns both lanes off, a diff of this
+  // PR's shape turns both on. The product paths are untracked samples: a tracked product file this suite names would be an
+  // agent test product input (classify-changes.test.mjs).
+  for (const path of [
+    'apps/web/src/app/p7-sample/page.tsx',
+    'apps/api/src/p7-sample.ts',
+    'packages/shared/src/p7-sample.ts',
+  ]) {
+    const lanes = await knuCiLanes(REPO_ROOT, [path]);
+    assert.deepEqual(lanes.flags, { repoPolicy: false, agentWorkflow: false }, path);
+    assert.equal(lanes.laneOn('scripts/ci/agents/common/evidence-selector.test.mjs'), false, path);
+  }
+  for (const path of [
+    'scripts/agents/common/evidence-selector.mjs',
+    '.claude/skills/knu-review/SKILL.md',
+    'docs/development/agent-workflows/qa.md',
+  ]) {
+    const lanes = await knuCiLanes(REPO_ROOT, [path]);
+    assert.deepEqual(lanes.flags, { repoPolicy: true, agentWorkflow: true }, path);
+    assert.equal(lanes.laneOn('scripts/ci/contracts/github-collaboration-contract.test.mjs'), true);
+  }
+  const lanes = await knuCiLanes(REPO_ROOT, ['scripts/agents/common/evidence-selector.mjs']);
+  assert.deepEqual(
+    [
+      'scripts/ci/agents/common/evidence-selector.test.mjs',
+      'scripts/ci/agents/common/agent-guidance-boundary.test.mjs',
+      'scripts/ci/contracts/github-collaboration-contract.test.mjs',
+    ].map((test) => lanes.suiteOf(test)),
+    ['agent-workflow', 'repo-policy', 'repo-policy'],
+  );
+});
+
+test('without the base index, or with the default full, the run plan is every test with no limit and no gap (P7② RED R3)', async (t) => {
+  const module = await need('runPlan', 'R3');
+  const { runPlan, indexPath } = module;
+  assert.equal(module.SELECTION_DEFAULT, 'select', 'P7② R3: the KNU default is select');
+  const r = planRepo(t);
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  const out = join(r.root, '.artifacts/p.json');
+  const all = ['t/a.test.mjs', 't/ag-v.test.mjs', 't/b.test.mjs', 't/u.test.mjs'];
+  const missing = await runPlan(r.root, { base: r.base, out, limitSeconds: 100 });
+  assert.equal(missing.plan.mode, 'full');
+  assert.equal(missing.plan.reason, 'index-missing');
+  assert.deepEqual(
+    missing.plan.local.map((row) => row.test),
+    all,
+  );
+  assert.deepEqual(missing.plan.gaps, []);
+  assert.equal(missing.plan.withinLimit, null);
+  writeIndex(r.root, indexPath(r.root, r.base), 'f'.repeat(40), PLAN_REPO_INDEX);
+  assert.equal((await runPlan(r.root, { base: r.base, out })).plan.reason, 'index-stale');
+  // The default full: the index is current and the whole estimate (400s) is past the limit, still no gap row.
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  const reverted = await runPlan(r.root, {
+    base: r.base,
+    out,
+    limitSeconds: 100,
+    defaultMode: 'full',
+  });
+  assert.equal(reverted.plan.mode, 'full');
+  assert.equal(reverted.plan.reason, 'default-full');
+  assert.deepEqual(
+    reverted.plan.local.map((row) => row.test),
+    all,
+  );
+  assert.deepEqual(reverted.plan.gaps, []);
+  assert.equal(reverted.plan.withinLimit, null);
+  assert.equal(reverted.plan.estimate.parallelSeconds, 400);
+});
+
+// R4: a round whose failures the outputs do not show with their files counts as no "no miss" (u3·u1·u5), and a
+// file-known failed test the selection left out stays a miss.
+const UNKNOWN_FAILED = ['ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL some/pkg', 'exit=1'].join('\n');
+const VITEST_FILTERED = [
+  '     × rolls the change back when the audit row cannot be written 147ms',
+  ' Test Files  1 failed (1)',
+  '      Tests  1 failed | 12 passed (13)',
+  'exit=1',
+].join('\n');
+const NODE_AND_VITEST = [
+  'ℹ tests 38',
+  'ℹ pass 38',
+  'ℹ fail 0',
+  ' Test Files  1 passed (1)',
+  '      Tests  11 passed (11)',
+  'exit=0',
+].join('\n');
+
+test('a failing record of unknown format, a short failure list or two formats in one output keep the round out of the count (P7② RED R4)', async (t) => {
+  const { shadowRecord, indexPath } = await load();
+  const r = repo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, {
+    't/a.test.mjs': { wall: 30, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+    't/b.test.mjs': { wall: 20, reads: { 'lib/b.mjs': ['read'] }, closed: true },
+  });
+  write(r.root, '.artifacts/run/unknown.log', UNKNOWN_FAILED);
+  write(r.root, '.artifacts/run/vitest-filtered.log', VITEST_FILTERED);
+  write(r.root, '.artifacts/run/mixed.log', NODE_AND_VITEST);
+  write(r.root, '.artifacts/run/clean.log', 'ℹ tests 1\nℹ pass 1\nℹ fail 0\nexit=0\n');
+  const round = (records) => ({
+    basis: r.base,
+    reviewIds: ['abcd1234-0123abcd'],
+    round: 1,
+    evidence: { runner: 'lead-runner', records },
+  });
+  const clean = await shadowRecord(
+    r.root,
+    round([{ exit: 0, outputPaths: ['.artifacts/run/clean.log'] }]),
+  );
+  assert.equal(clean.countsForAcceptance, true, 'a clean round counts');
+  for (const [name, records] of [
+    ['(가) unknown format', [{ exit: 1, outputPaths: ['.artifacts/run/unknown.log'] }]],
+    [
+      '(나) fail count over listed',
+      [{ exit: 1, outputPaths: ['.artifacts/run/vitest-filtered.log'] }],
+    ],
+    ['(다) node test and Vitest', [{ exit: 0, outputPaths: ['.artifacts/run/mixed.log'] }]],
+  ]) {
+    const hidden = await shadowRecord(r.root, round(records));
+    assert.equal(hidden.countsForAcceptance, false, `P7② R4 ${name}: not counted`);
+    assert.ok(hidden.failedWithoutFile >= 1, `P7② R4 ${name}: ${hidden.failedWithoutFile}`);
+    assert.deepEqual(hidden.missed, [], name);
+    // The same round with a file-known failure the selection left out (runner.log: t/b.test.mjs) keeps that miss.
+    const withMiss = await shadowRecord(
+      r.root,
+      round([...records, { exit: 1, outputPaths: ['.artifacts/run/runner.log'] }]),
+    );
+    assert.deepEqual(withMiss.missed, ['t/b.test.mjs'], `P7② R4 ${name}: miss kept`);
+    assert.equal(withMiss.countsForAcceptance, false, name);
+  }
+  // A failing record with a node test output beside an unknown one is read: not (가).
+  const known = await shadowRecord(
+    r.root,
+    round([{ exit: 1, outputPaths: ['.artifacts/run/unknown.log', '.artifacts/run/runner.log'] }]),
+  );
+  assert.equal(known.failedWithoutFile, 0);
+  assert.deepEqual(known.missed, ['t/b.test.mjs']);
+  // An unknown output of a record that exited 0 hides no failure.
+  const passed = await shadowRecord(
+    r.root,
+    round([{ exit: 0, outputPaths: ['.artifacts/run/unknown.log'] }]),
+  );
+  assert.equal(passed.countsForAcceptance, true);
+});
+
+test('the plan command writes the plan and refuses other input (P7② RED R1)', async (t) => {
+  const { main, indexPath } = await need('writeRunPlan', 'R1');
+  const r = planRepo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  const run = async (argv) => {
+    const out = [];
+    const error = [];
+    const exit = await main(argv, {
+      cwd: r.root,
+      out: (line) => out.push(line),
+      error: (line) => error.push(line),
+    });
+    return { exit, out, error };
+  };
+  for (const argv of [
+    ['plan', '--out', '.artifacts/p.json'],
+    ['plan', '--base', r.base],
+    ['plan', '--base', 'no-such-ref', '--out', '.artifacts/p.json'],
+    ['plan', '--base', r.base, '--out', '.artifacts/p.json', '--limit', '0'],
+    ['plan', '--base', r.base, '--out', '.artifacts/p.json', '--ci-source', 'later'],
+    ['plan', '--base', r.base, '--out', '.artifacts/p.json', '--add', 't/missing.test.mjs'],
+  ])
+    assert.equal((await run(argv)).exit, 2, argv.join(' '));
+  const ok = await run([
+    'plan',
+    '--base',
+    r.base,
+    '--out',
+    '.artifacts/p.json',
+    '--limit',
+    '100',
+    '--add',
+    't/u.test.mjs',
+  ]);
+  assert.equal(ok.exit, 0, ok.error.join('\n'));
+  assert.equal(
+    ok.out[0],
+    'evidence-selector plan mode=select local=2 gaps=2 estimate=40s limit=100s out=.artifacts/p.json',
+  );
+  const plan = JSON.parse(readFileSync(join(r.root, '.artifacts/p.json'), 'utf8'));
+  assert.deepEqual(
+    plan.local.map((row) => [row.test, row.forced]),
+    [
+      ['t/u.test.mjs', true],
+      ['t/a.test.mjs', false],
+    ],
+  );
 });

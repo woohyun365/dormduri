@@ -99,6 +99,11 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
   `root`·`guarantee`·`options`(kind `change-guarantee`·`drop-scope` 하나 이상씩)와 `recommended`(options 번호, 1부터)를 채웁니다.
   `fix-case`를 권장하면 `closure`에 원소(`element`)마다 관측 수단(`observation`)을 적습니다. 다음 회차 `review-run`에
   `--stop-analysis`로 줍니다([QA 리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)).
+- PASS 회차의 runner evidence `gaps[]`에 행이 있으면(run plan의 상한 밖·선택 밖 test 등) 판정을
+  [QA Verification strategy](../../../docs/development/agent-workflows/qa.md#verification-strategy)대로 나눕니다. 남은 행이 모두
+  받는 곳 `ci`·`post-run`이면 `범위 PASS + CI 대기`, `none` 행이 있으면 `범위 PASS + 공백`입니다. 그 판정과 수락 전 확인(`ci` 행은
+  같은 commit sha의 CI green, `post-run` 행은 그 test의 background local 결과)을 그 회차 처분 근거 log와 PR Review evidence 칸에
+  적습니다(처분 기록 schema는 그대로). 확인이 실패하면 다음 회차 입력입니다.
 - 리뷰 회차를 측정하는 PR은 마지막 회차를 정산한 뒤 `node scripts/htyc.mjs claude:review-ledger-source`를 실행해 행을 남깁니다.
 
 정산 결과가 invalid면 완료를 보고하지 않고 사유와 다음 행동을 evidence·노트에 남깁니다. 사용자 보고는 "그 결과를 쓰지 못함 + 영향 +
