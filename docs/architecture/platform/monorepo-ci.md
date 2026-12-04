@@ -89,7 +89,8 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
 - Agent workflow 행은 agent harness 자기 선택기로 suite 안 test를 다시 고른다(`scripts/agents/common/evidence-selector.mjs`
   `ciRun`. plan이 행 env `KNU_AGENT_CI`로 mode, 비교 base·head, 바뀐 경로와 상태를 넘기고 `run-repo-policy.mjs`가 그 env가 있을 때
   맡김). PR은 비교 base(merge-base) commit의 `dev` push run이 올린 index artifact(`evidence-selector-index-<sha>`)를 행의 job
-  token(`actions: read`, 이 행만)으로 받아, 읽기 trace가 닫혔고 base에서 exit 0이며 바뀐 경로가 R1~R3(바뀐 test, 바뀐 경로 읽기,
+  token(governance job의 `actions: read`, `GH_TOKEN`은 이 행만)으로 받아, 읽기 trace가 닫혔고 base에서 exit 0이며 바뀐 경로가
+  R1~R3(바뀐 test, 바뀐 경로 읽기(복사한 디렉터리 아래 경로 포함),
   경로가 더해지거나 빠진 디렉터리 나열)로 닿지 않는 test만 뺀다. `node_modules/` 아래를 읽은 test는 `pnpm-lock.yaml`·
   `pnpm-workspace.yaml`·어느 위치의 `package.json`이 바뀐 PR에서 돈다. Index를 받지 못하거나, 행의 Node.js 판이 index와 다르거나,
   선택 장치 경로(선택기·trace와 그 import, suite 실행기, CI plan·행 실행기와 그 import, agent target, `nx.json`, 이 workflow,

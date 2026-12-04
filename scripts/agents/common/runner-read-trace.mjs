@@ -4,8 +4,9 @@
 // load hook. Spawns that are not node and calls it cannot observe (worker threads, `glob`, `watch`) are counted and
 // listed, not followed. A spawn that is not node but whose reads its place and arguments fix outside the repository (the
 // spawn location rule below) is counted apart as closed. The trace is input of an advisory warning
-// (evidence-source-outside-read-paths) and of the evidence selector's closed tests; a read it cannot see makes the
-// warning say less and keeps a test open, so it never makes a check pass.
+// (evidence-source-outside-read-paths) and of the evidence selector's closed tests. A call it knows it cannot see keeps a
+// test open, but what a closed spawn reads by itself is not seen, and such a test can leave a pull request's CI run (the
+// risk the spawn location rule below names).
 // Rules and usage: docs/development/agent-workflows/review-criteria/README.md
 //
 // Usage: node scripts/agents/common/runner-read-trace.mjs --header "<logHeader>" --out <trace.json> --log <log>
@@ -115,8 +116,17 @@ export function gitPlaces(args, cwd) {
   return { places: [at, ...named], at };
 }
 
-// Whether a spawn that is not node is closed under the spawn location rule. `root` is the real repository root.
-export function spawnClosed({
+// Whether a spawn that is not node is closed under the spawn location rule. `root` is the real repository root. A failure
+// inside the rule keeps the spawn open.
+export function spawnClosed(spawn) {
+  try {
+    return closedUnderRule(spawn);
+  } catch {
+    return false;
+  }
+}
+
+function closedUnderRule({
   file,
   args = [],
   options = {},
@@ -316,15 +326,16 @@ async function preload() {
   const { default: childProcess } = await import('node:child_process');
   const { default: workerThreads } = await import('node:worker_threads');
   const moduleApi = await import('node:module');
-  // A node child without this preload in its NODE_OPTIONS is not traced: it is an unobserved call. Node refuses options
-  // that are no object, so the env of any other value is no environment.
+  // A node child without this preload in its NODE_OPTIONS is not traced, and one whose env names another sink or root (an
+  // inner trace's child) writes its reads elsewhere: both are unobserved calls. Node refuses options that are no object,
+  // so the env of any other value is no environment.
   const childEnvironment = (options) => options?.env;
   const nodeChild = (env) => {
-    if (
-      env !== undefined &&
-      !String(env?.NODE_OPTIONS ?? '').includes(pathToFileURL(selfPath).href)
-    )
+    if (env === undefined) return;
+    if (!String(env?.NODE_OPTIONS ?? '').includes(pathToFileURL(selfPath).href))
       trace.unobservedCall('node-without-trace');
+    else if (env?.[SINK] !== sinkDir || env?.[ROOT] !== rootDir)
+      trace.unobservedCall('node-with-another-sink');
   };
   const spawnOf = (file, args, options) => {
     const opts = Array.isArray(args) ? options : args;

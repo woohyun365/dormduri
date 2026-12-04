@@ -299,6 +299,32 @@ test('git places follow each -C in order, name --git-dir and --work-tree and ski
     assert.deepEqual(gitPlaces(args, '/w').places, places, args.join(' '));
 });
 
+test('a failure inside the spawn location rule keeps the spawn open (OSS-RL P7 ③a review r1)', async () => {
+  const { spawnClosed } = await import(pathToFileURL(tool).href);
+  let result;
+  try {
+    result = spawnClosed({
+      file: 'git',
+      args: ['status'],
+      root: '/p/r',
+      cwd: '/p/o',
+      env: { PATH: '/usr/bin' },
+      temp: '/t',
+      realpath: (path) => path,
+      exists: () => {
+        throw new Error('stat failed');
+      },
+    });
+  } catch (error) {
+    result = error;
+  }
+  assert.equal(
+    result,
+    false,
+    'P7③a review r1: a failure inside the spawn location rule keeps the spawn open',
+  );
+});
+
 test('each early return of the spawn location rule keeps its spawn open (OSS-RL P7 ③a operator sweep)', async () => {
   const { spawnClosed } = await import(pathToFileURL(tool).href);
   // These paths exist and are their own real path, /link is a link to the root /p/r, nothing else exists.
@@ -430,6 +456,13 @@ spawnSync('python3', ['-c', 'pass']);
   assert.equal(result.status, 0, result.stderr);
   const inner = JSON.parse(readFileSync(join(f.root, 'out/trace.json'), 'utf8'));
   assert.equal(inner.nonNodeSpawns, 2, 'P7③a R5: the inner trace counts each spawn once');
+  // The inner trace sends its child's reads to its own sink: the outer trace does not see them and says so.
+  const outer = JSON.parse(readFileSync(join(f.root, 'out/outer.json'), 'utf8'));
+  assert.deepEqual(
+    outer.unobserved,
+    [{ call: 'node-with-another-sink' }],
+    'P7③a review r1: an outer trace counts a child that writes to another trace as unobserved',
+  );
 });
 
 test('globSync on a repository path and a worker thread are unobserved calls', () => {
@@ -533,6 +566,26 @@ test('a bare node command and node children are node, and a child with its own e
   );
   assert.deepEqual(kindsOf(dropped, 'data/g.txt'), []);
   assert.deepEqual(dropped.unobserved, [{ call: 'node-without-trace' }]);
+  // An env that keeps the preload but names another sink or no root: the child's reads do not reach this trace.
+  for (const env of [
+    "{ ...process.env, KNU_RUNNER_READ_TRACE_DIR: mkdtempSync(join(tmpdir(), 'sink-')) }",
+    '{ ...process.env, KNU_RUNNER_READ_TRACE_ROOT: undefined }',
+  ]) {
+    const elsewhere = traced(
+      run(
+        fixture(
+          `import { spawnSync } from 'node:child_process';\nimport { mkdtempSync } from 'node:fs';\nimport { tmpdir } from 'node:os';\nimport { join } from 'node:path';\nspawnSync(process.execPath, ['child.mjs'], { env: ${env} });\n`,
+          child,
+        ),
+      ),
+    );
+    assert.deepEqual(kindsOf(elsewhere, 'data/g.txt'), [], env);
+    assert.deepEqual(
+      elsewhere.unobserved,
+      [{ call: 'node-with-another-sink' }],
+      `P7③a review r1: a node child with another sink is unobserved (${env})`,
+    );
+  }
 });
 
 test('open is a read for a read flag only', () => {

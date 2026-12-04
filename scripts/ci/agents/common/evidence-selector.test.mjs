@@ -951,8 +951,8 @@ test('unselected tests are listed by receiver when only one suite lane is on (P7
 
 test('the KNU CI lane adapter reads the real classifier and test list (P7② RED R2b)', async (t) => {
   const { knuCiLanes } = await need('knuCiLanes', 'R2b');
-  // The classifier answers from the CI's Nx task selection, so it needs the installed workspace. The CI agent workflow row
-  // installs nothing: there the adapter refuses, and the selector reads a refusal as an unreadable adapter (every gap row
+  // The classifier answers from the CI's Nx task selection, so it needs the installed workspace. The pull request run of the
+  // CI agent workflow row installs nothing: there the adapter refuses, and the selector reads a refusal as an unreadable adapter (every gap row
   // post-run). The real flags of real paths are also checked in the installed CI row by classify-changes.test.mjs
   // (Owner S6PR-Q18).
   if (!existsSync(join(REPO_ROOT, 'node_modules', '.bin', 'nx'))) {
@@ -1280,6 +1280,50 @@ test('the CI selection leaves out only closed tests with exit 0 that no changed 
   assert.deepEqual(whole({ defaultMode: 'full' }), ['full', 'default-full']);
   assert.deepEqual(whole({ runtime: 'v26.1.0' }), ['full', 'runtime-changed']);
   assert.deepEqual(whole({ changes: null }), ['full', 'changes-unknown']);
+});
+
+test('a changed path under a copied directory reaches the test that copied it (P7③a review r1)', async () => {
+  const { selectTests, ciSelection } = await needCi('ciSelection', 'R3');
+  // A recursive copy (`cp`·`cpSync`) reads every file under its source inside Node, and the trace keeps only the source.
+  const index = {
+    's/copy.test.mjs': { closed: true, exit: 0, reads: { 'fix/dir': ['copy', 'exists'] } },
+    's/stat.test.mjs': { closed: true, exit: 0, reads: { 'fix/dir': ['exists'] } },
+    's/file.test.mjs': { closed: true, exit: 0, reads: { 'fix/dir.json': ['copy'] } },
+  };
+  const tests = Object.keys(index);
+  for (const [status, path] of [
+    ['M', 'fix/dir/a.json'],
+    ['A', 'fix/dir/deep/n.json'],
+    ['D', 'fix/dir/a.json'],
+  ]) {
+    const changes = [{ status, path }];
+    assert.deepEqual(
+      selectTests(index, changes, tests),
+      { tests: [{ test: 's/copy.test.mjs', rules: ['R2'] }], unread: [] },
+      `P7③a review r1: a changed path under a copied directory reaches the test that copied it (${status} ${path})`,
+    );
+    assert.deepEqual(
+      ciSelection({
+        entries: index,
+        indexCommit: 'a'.repeat(40),
+        indexRuntime: 'v26.0.0',
+        runtime: 'v26.0.0',
+        changes,
+        suiteTests: tests,
+        device: CI_DEVICE,
+      }).run,
+      ['s/copy.test.mjs'],
+      `P7③a review r1: the CI selection runs the test that copied the directory (${status} ${path})`,
+    );
+  }
+  // The copied path itself, and a path that only begins with its name.
+  assert.deepEqual(selectTests(index, [{ status: 'M', path: 'fix/dir.json' }], tests).tests, [
+    { test: 's/file.test.mjs', rules: ['R2'] },
+  ]);
+  assert.deepEqual(selectTests(index, [{ status: 'M', path: 'fix/dirx/a.json' }], tests), {
+    tests: [],
+    unread: ['fix/dirx/a.json'],
+  });
 });
 
 test('the selection device paths are computed from the selector, the trace and the CI plan and workflow (P7③a RED R3)', async () => {
@@ -1883,15 +1927,20 @@ test('the changed paths, the import walk, the CI context and the index path read
         mode: 'pr',
         base: 'main',
         head: 'h',
-        changes: [
-          { path: 'a', status: 'R' },
-          { path: 1, status: 'M' },
-          { path: 'b', status: 'M' },
-        ],
+        changes: [{ path: 'b', status: 'M' }],
       }),
     ),
     { mode: 'pr', base: null, head: 'h', changes: [{ path: 'b', status: 'M' }] },
   );
+  // A change entry it does not know makes the changes unknown (the row runs the whole suite), not a shorter list.
+  for (const entry of [{ path: 'a', status: 'R' }, { path: 1, status: 'M' }, null])
+    assert.equal(
+      readCiContext(
+        JSON.stringify({ schema, mode: 'pr', changes: [entry, { path: 'b', status: 'M' }] }),
+      ).changes,
+      null,
+      `P7③a review r1: an unknown change entry makes the changes unknown (${JSON.stringify(entry)})`,
+    );
   assert.deepEqual(readCiContext(JSON.stringify({ schema, mode: 'full', base: sha, head: 5 })), {
     mode: 'full',
     base: sha,
@@ -2005,7 +2054,8 @@ test('the dev push row prints each test result and names failed tests of other s
   const summary = readFileSync(environment.GITHUB_STEP_SUMMARY, 'utf8');
   assert.match(
     summary,
-    /^- failed tests of other suites \(their own row fails\): `t\/u\.test\.mjs`$/mu,
+    /^- failed tests of other suites under the read trace \(this row does not fail on them; their own rows run them without the trace\): `t\/u\.test\.mjs`$/mu,
+    'P7③a review r1: the dev push row says it does not fail on other suites under the trace',
   );
   assert.match(summary, /^- failed suite tests: none$/mu);
 });

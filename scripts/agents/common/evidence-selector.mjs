@@ -457,9 +457,14 @@ export function selectTests(index, changes, headTests) {
     }
     const reads = entry.reads;
     for (const [path, kinds] of Object.entries(reads)) {
-      if (changed.has(path) && kinds.some((kind) => kind !== 'list')) {
+      // A copy of a directory (`cp`·`cpSync`) reads every file under it inside Node, where the trace keeps only the
+      // source: a changed path under a copied path is a read of it.
+      const hits = changed.has(path) && kinds.some((kind) => kind !== 'list') ? [path] : [];
+      if (kinds.includes('copy'))
+        hits.push(...[...changed].filter((one) => one.startsWith(`${path}/`)));
+      if (hits.length) {
         add(test, 'R2');
-        read.add(path);
+        for (const one of hits) read.add(one);
       }
       if (kinds.includes('list') && shape.has(path)) add(test, 'R3');
     }
@@ -1181,12 +1186,14 @@ export function readCiContext(text) {
       base:
         typeof value.base === 'string' && /^[0-9a-f]{40}$/u.test(value.base) ? value.base : null,
       head: typeof value.head === 'string' ? value.head : null,
-      changes: Array.isArray(value.changes)
-        ? value.changes.filter(
-            (change) =>
-              typeof change?.path === 'string' && ['A', 'D', 'M'].includes(change?.status),
-          )
-        : null,
+      // An entry it does not know makes the changes unknown (the whole suite runs), never a shorter list.
+      changes:
+        Array.isArray(value.changes) &&
+        value.changes.every(
+          (change) => typeof change?.path === 'string' && ['A', 'D', 'M'].includes(change?.status),
+        )
+          ? value.changes
+          : null,
     };
   } catch {
     return null;
@@ -1295,7 +1302,7 @@ export async function ciRun({
         `- mode: full (dev push): every target test ran alone under the read trace for the index of ${head.slice(0, 12)}`,
         `- index: ${value.files} files, ${value.closed} closed, artifact ${INDEX_ARTIFACT_PREFIX}${head}`,
         `- failed suite tests: ${failed.length ? failed.map((test) => `\`${test}\``).join(', ') : 'none'}`,
-        `- failed tests of other suites (their own row fails): ${others.length ? others.map((test) => `\`${test}\``).join(', ') : 'none'}`,
+        `- failed tests of other suites under the read trace (this row does not fail on them; their own rows run them without the trace): ${others.length ? others.map((test) => `\`${test}\``).join(', ') : 'none'}`,
         report.state === 'checked'
           ? `- missed by the pull request selection of ${before.slice(0, 12)}..${head.slice(0, 12)} (${report.selection}${report.selection === 'full' ? `, ${report.reason}` : ''}): ${report.missed.length ? report.missed.map((test) => `\`${test}\``).join(', ') : 'none'}`
           : `- missed by the pull request selection: not checked (${report.reason})`,

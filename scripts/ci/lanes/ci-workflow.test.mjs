@@ -285,3 +285,32 @@ test('only the agent workflow row gets the token and a full run uploads its evid
   assert.equal(value('if-no-files-found'), 'error');
   assert.equal(value('retention-days'), '30');
 });
+
+test('the agent workflow row sets up Node.js as the dev push run that builds the index does (P7③a review r1)', () => {
+  // The pull request row compares its Node.js with the index's exactly (evidence-selector.mjs ciSelection), and the dev
+  // push row that builds the index installs through setup-workspace. Both resolve the same action and version.
+  const action = readFileSync(
+    new URL('../../../.github/actions/setup-workspace/action.yml', import.meta.url),
+    'utf8',
+  );
+  const setup = (block) => ({
+    uses: /^ *uses: (actions\/setup-node@\S+)/mu.exec(block)?.[1] ?? null,
+    version: /^ *node-version: (.+)$/mu.exec(block)?.[1] ?? null,
+    versionFile: /^ *node-version-file:/mu.test(block),
+  });
+  const start = action.indexOf('    - name: Setup Node.js\n');
+  assert.ok(start >= 0, 'setup-workspace has a Setup Node.js step');
+  const rest = action.slice(start + 1);
+  const end = rest.search(/\n {4}- name: /u);
+  const workspace = setup(end < 0 ? rest : rest.slice(0, end + 1));
+  const row = setup(stepBlock(jobBlock('governance'), 'Setup Node.js'));
+  assert.ok(
+    row.uses && row.version,
+    'the governance job sets up Node.js for rows that install nothing',
+  );
+  assert.deepEqual(
+    row,
+    workspace,
+    'P7③a review r1: the pull request agent row resolves Node.js as the dev push row that builds the index',
+  );
+});
