@@ -210,6 +210,8 @@ const spawnCounts = (body) => {
 test('spawns whose places and arguments are all outside the repository are closed (OSS-RL P7 ③a RED R1)', () => {
   for (const [name, body] of [
     ['git -C <outside>', "spawnSync('git', ['-C', OUT, 'init', '-q']);"],
+    // Each -C resolves from the one before: OUT, then OUT/sub, though the spawn's own directory is the repository.
+    ['git -C <outside> -C <relative>', "spawnSync('git', ['-C', OUT, '-C', 'sub', 'init', '-q']);"],
     [
       'git with GIT_DIR outside',
       "spawnSync('git', ['rev-parse', '--git-dir'], { ...at, env: { ...process.env, GIT_DIR: OUT + '/.git' } });",
@@ -234,6 +236,11 @@ test('spawns with a place or argument in the repository, a shell or a binary out
       "spawnSync('git', ['status'], { ...at, env: { ...process.env, GIT_DIR: ROOT + '/.git' } });",
     ],
     ['an argument naming the root', "spawnSync('diff', [OUT + '/a', ROOT + '/data/a.txt'], at);"],
+    // The root inside an argument that is no path (a URL) is not resolved as a place, so only its text keeps it open.
+    [
+      'an argument holding the root as text',
+      "spawnSync('diff', [OUT + '/a', 'file:' + ROOT + '/data/a.txt'], at);",
+    ],
     [
       'a relative argument that resolves into the repository',
       "spawnSync('diff', [OUT + '/a', relative(OUT, ROOT + '/data/a.txt')], at);",
