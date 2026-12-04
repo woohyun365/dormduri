@@ -162,7 +162,7 @@ const POLICY_SUITE_LANES = Object.freeze({
 });
 
 // The policy suite lanes the CI runs whole for these changed paths, read by the agent review runner's selector
-// (scripts/agents/common/evidence-selector.mjs loads this module by path and calls `classifyChanges`; it sends a test it
+// (the agent harness's evidence selector loads this module by path and calls `classifyChanges`; it sends a test it
 // leaves out to the CI only when the lane of the test's suite is on, Owner S6PR-Q16·Q17). The CI runs a suite in several
 // tasks (the repository policy runner's `--directory` parts and the agent workflow target), so a lane is on only when the
 // paths select every CI task that runs a test of that suite: then the CI runs each of its tests. Nx answers which CI tasks
