@@ -264,9 +264,20 @@ node scripts/htyc.mjs common:runner-read-trace --header "<logHeader>" --out <tra
 
 Log는 wrapper가 쓰며 첫 줄은 header, 둘째 줄은 `node --version` 값, 그 뒤 명령 출력, 끝 줄은 `exit=<n>`입니다. Trace
 (`runner-read-trace/v1`)에는 header, 감싼 argv, log 경로와 sha256, node process가 읽은 저장소 안 경로(realpath로 풀어 경로마다 한 번,
-종류 `read`·`list`·`exists`·`copy`·`module`), node가 아닌 spawn 수, 보지 못한 호출 목록(`unobserved`: `Worker`, `glob(Sync)`·`watch`의
-저장소 안 호출, trace preload 없이 연 자식 node)을 둡니다. 입력 오류는 명령을 실행하지 않고 exit 2입니다. Trace는 경고
-`evidence-source-outside-read-paths`의 입력이라 빈틈이 판정을 통과시키지 않습니다.
+종류 `read`·`list`·`exists`·`copy`·`module`), node가 아닌 spawn 수(`nonNodeSpawns`)와 저장소를 읽지 않는다고 보인 node가 아닌 spawn
+수(`closedSpawns`), 보지 못한 호출 목록(`unobserved`: `Worker`, `glob(Sync)`·`watch`의 저장소 안 호출, trace preload 없이 연 자식
+node)을 둡니다. 입력 오류는 명령을 실행하지 않고 exit 2입니다. Trace는 경고 `evidence-source-outside-read-paths`의 입력이라 빈틈이
+판정을 통과시키지 않습니다.
+
+node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉니다: shell이 아님(`shell` 옵션, `exec`·`execSync`, 이름이
+`sh`·`bash`·`zsh`·`dash`인 실행 파일은 셈), 실행 파일(spawn env `PATH`로 푼 경로)의 realpath가 저장소 root(realpath) 밖, 읽기 자리
+표에 있는 이름(`git`: spawn cwd에 차례로 푼 `-C`, `--git-dir`·`--work-tree` 인자. `diff`·`mkfifo`: cwd)이거나 실행 파일 realpath가
+시스템 임시 디렉터리 아래(test fixture가 만든 stub·wrapper, cwd가 자리), 자리가 root 밖, `/`가 든 인자를 자리 기준으로 푼 경로가
+root 밖, 어느 인자에도 root 문자열이 없음, 이름이 `GIT_`로 시작하는 env 값이 root를 가리키지 않음. 표 밖 시스템 binary는 셉니다.
+규칙 상수 `SPAWN_LOCATION_RULE`을 끄면 모두 `nonNodeSpawns`입니다. 임시 디렉터리 실행 파일과 `PATH` wrapper가 스스로 읽는 곳은 보지
+않습니다(Owner가 받아들인 남은 위험, 안전망은 `dev` push 전체 실행의 놓침 보고). 같은 process에 trace preload는 한 번만 설치되어
+바깥 trace 아래에서 연 trace도 spawn을 두 번 세지 않습니다. 증거 선택기 index는 `nonNodeSpawns`가 0이고 `unobserved`가 빈 test만
+닫힘(`closed`)으로 봅니다.
 
 ### RED 사유
 

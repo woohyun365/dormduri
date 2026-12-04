@@ -48,8 +48,10 @@ Pull request에서는 plan과 무관하게 `Lifecycle gate` job(PR 본문 `Lifec
 `scripts/ci/lanes/run-repo-policy.mjs`는 policy test를 두 suite로 나눠 실행합니다(`scripts/ci/lanes/repo-policy-test-files.mjs`).
 
 - `agent-workflow`: `scripts/ci/agents/**`의 test에서 tree 전체 guard(`agent-guidance-boundary`)를 뺀 것. 저장소 밖 package를
-  import하지 않아 agent workflow 행은 `pnpm install`과 pnpm 설정 없이 Node.js만 설정해 실행합니다. Nx project
-  `agent-workflow`(`scripts/ci/agents/project.json`)의 `ci:test` target입니다.
+  import하지 않아 PR의 agent workflow 행은 `pnpm install`과 pnpm 설정 없이 Node.js만 설정해 실행합니다(`dev` push 행은 index를
+  만들려고 설치). Nx project `agent-workflow`(`scripts/ci/agents/project.json`)의 `ci:test` target입니다. CI 행에서는 plan이 넘긴
+  비교(`KNU_AGENT_CI`)로 agent harness의 하위 선택이 suite 안 test를 다시 고릅니다(PR은 base index가 닫힘으로 적은 미영향 test를
+  빼고, `dev` push는 전체를 trace 아래 돌려 index artifact와 놓침 보고를 냄, [Monorepo CI](../../architecture/platform/monorepo-ci.md#job-graph)).
 - `repo-policy`: 나머지 전부와 tree 전체 guard. 디렉터리마다 도구 project의 `ci:test` target이 `--directory`로 나눠 돌리고, tree
   전체 guard는 `ci-tooling`이 돌립니다. 이 guard는 `prettier`를 import하고 tracked 경로 전체를 읽습니다.
 - 인자가 없으면(로컬 `pnpm test:repo-policy`) 두 suite를 모두 실행합니다. Test가 모든 policy test가 정확히 한 suite에 속하는지

@@ -167,8 +167,8 @@ Local iteration은 빠른 feedback 경계이고 remote push는 GitHub Actions �
 원칙은 유지하되, 같은 결과를 얻기 위한 불필요한 remote synchronization을 줄입니다.
 
 1. 첫 push 전에 작업 범위의 targeted test, repository policy(선택기 run plan의 local 목록. 나머지 대상 test는 증거 공백 행으로
-   같은 sha CI나 merge 전 background local 실행이 받음, [PR과 merge](#pr과-merge) 7), lint/format과 diff check를 가능한 범위까지
-   local-green으로 만듭니다.
+   같은 sha CI나 merge 전 background local 실행이 받고, 닫힌 미영향 test는 공백 행이 아님, [PR과 merge](#pr과-merge) 7),
+   lint/format과 diff check를 가능한 범위까지 local-green으로 만듭니다.
 2. 기본 remote budget은 reviewable branch의 최초 full validation push 1회와, 실제 remote evidence에 근거한 corrective push
    1회입니다. 세 번째 source push가 필요하면 이전 결과에서 일괄 수정하지 못한 이유를 checkpoint/PR에 남깁니다.
 3. 동일한 active run 중 cosmetic text, PR body, local evidence만 변경하는 source push를 하지 않습니다. 같은 outcome의 변경을
@@ -242,13 +242,13 @@ NODE
 
 5. 항상 task-targeted regression을 먼저 실행하고, plan 결과의 영역에 따라 다음 경계를 확장합니다.
 
-| 선택된 영역(`selectedLanes`)                | Pre-PR local gate                                                                                                                                         |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `repoPolicy`, `agentWorkflow`               | 선택기 run plan의 local 목록(`evidence-selector plan`, 대상은 `pnpm test:repo-policy` 두 suite. 나머지는 증거 공백 행, base index가 없으면 두 suite 전체) |
-| `shared`, `api`, `web`, `backoffice`, `e2e` | local PostgreSQL 준비 후 `pnpm check`; API runtime 변경은 관련 API test target을 추가                                                                     |
-| `web` 행에 Storybook target이 있음          | `pnpm --dir apps/web ci:storybook:build`                                                                                                                  |
-| `infra`                                     | `pnpm infra:check:static`; runtime/Compose 변경일 때만 `pnpm infra:check`까지 확장                                                                        |
-| 여러 product 영역 또는 fail-open            | 위 gate를 합치되 같은 build·prepare를 불필요하게 반복하지 않고 가장 강한 aggregate command를 우선                                                         |
+| 선택된 영역(`selectedLanes`)                | Pre-PR local gate                                                                                                                                                                               |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repoPolicy`, `agentWorkflow`               | 선택기 run plan의 local 목록(`evidence-selector plan`, 대상은 `pnpm test:repo-policy` 두 suite. 나머지는 증거 공백 행이고 닫힌 미영향 test는 공백 행이 아님, base index가 없으면 두 suite 전체) |
+| `shared`, `api`, `web`, `backoffice`, `e2e` | local PostgreSQL 준비 후 `pnpm check`; API runtime 변경은 관련 API test target을 추가                                                                                                           |
+| `web` 행에 Storybook target이 있음          | `pnpm --dir apps/web ci:storybook:build`                                                                                                                                                        |
+| `infra`                                     | `pnpm infra:check:static`; runtime/Compose 변경일 때만 `pnpm infra:check`까지 확장                                                                                                              |
+| 여러 product 영역 또는 fail-open            | 위 gate를 합치되 같은 build·prepare를 불필요하게 반복하지 않고 가장 강한 aggregate command를 우선                                                                                               |
 
 6. 실제 assertion·type·format·build 실패는 첫 push 전에 해결합니다. Agent sandbox의 port binding 차단, provider credential,
    Docker authority처럼 source 변경으로 해결할 수 없는 **environment gap**은 같은 명령을 적절한 local authority에서 한 번만
