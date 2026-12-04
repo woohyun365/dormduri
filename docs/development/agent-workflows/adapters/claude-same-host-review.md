@@ -72,8 +72,12 @@ review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인�
 exit 0이 아닌 test는 그 읽기와 상위 두 단계 디렉터리가 같은 변경, trace가 없는 test는 모든 변경. Trace는 저장소 root 나열을 기록하지
 않으므로 최상위에 더한 경로는 index가 읽지 않는 경로로 남음), index가 읽지 않는 바뀐 경로, 4개씩 돌린 추정 시간과 local 상한 8분
 대조, 이번 회차 record log의 실패 test(요약의 출력당 50개 목록이 아니라 전체) 가운데 선택 밖인 것(놓침)이 듭니다. Index가 없거나 그
-commit의 것이 아니면 선택은 전체이고 confidence가 낮으며 합격 셈 대상이 아닙니다. 실패 test 가운데 저장소 안 파일을 알 수 없는 것이
-있으면 그 수(`failedWithoutFile`)를 적고, 놓침 0을 보일 수 없으므로 그 회차도 합격 셈 대상이 아닙니다. 그림자 기록은 reviewer prompt·read path·packet에 들지 않고 등록 판정을 바꾸지 않으며, 쓰지 못하면 결과에
+commit의 것이 아니면 선택은 전체이고 confidence가 낮으며 합격 셈 대상이 아닙니다. 실패 가운데 저장소 안 파일을 알 수 없는 것이
+있으면 그 수(`failedWithoutFile`)를 적고, 놓침 0을 보일 수 없으므로 그 회차도 합격 셈 대상이 아닙니다. 그 수에는 파일 없는 실패
+항목과 함께 (가) exit 0이 아닌 record의 출력이 모두 형식 모름이거나 읽을 수 없음, (나) 한 출력의 실패 수가 파일 있는 실패 항목보다
+많음(`×` 줄만 남긴 Vitest 출력 등. node test는 subtest가 실패한 부모 test도 실패 수에 세므로 그런 회차도 여기 듦), (다) 한 출력에
+node test 결과와 Vitest 요약이 함께 있음이 듭니다. 파일이 보이는 실패 test가 선택 밖이면 그 회차가 셈에서 빠져도 놓침(`missed`)에
+남습니다. 그림자 기록은 reviewer prompt·read path·packet에 들지 않고 등록 판정을 바꾸지 않으며, 쓰지 못하면 결과에
 `shadowError`만 남습니다. Index는 `evidence-selector.mjs index --base <commit>`이 그 commit의 독립 clone에서 test 파일마다
 `runner-read-trace.mjs`로 감싸 4개씩 돌려 만듭니다. 검사는 runner evidence의
 `runner-log-check.mjs`이고(이어 쓴 record가 있으면 그 회차 packet·runner 파일·입력 manifest·범위 기록으로 쓴
@@ -95,6 +99,21 @@ diff, subject `paths`에 더함)에 둡니다. Stdout은 `review-run ok …` 또
 `review-run failed error=…`입니다. Agent 호출과 조율 기록 쓰기는 Parent가 하고, Agent는 `invocationFile`의 invocation 전체로
 호출합니다. 검사 도구는 child process로 실행하므로 아래 adapter identity 닫힘에 들지 않습니다. `review`와 `prepare`를 따로 실행하는
 경로는 그대로이고, Parent subject의 2회차 이상만 `review-run`이 필요합니다.
+
+Runner는 선택기 대상 test(KNU는 `pnpm test:repo-policy` 두 suite)를 전체로 돌리지 않고 run plan을 따릅니다(Claude·Codex
+knu-review skill "Dispatch 전 단계" Runner 환경). `evidence-selector.mjs plan --base <commit> --out <file> [--limit <초>]
+[--ci-source <값>] [--add <test>]`은 base index의 선택을 예산 scheduler로 나눕니다. 강제 test(R1 바뀐 test와 `--add`)가 경로 순으로
+먼저 local 목록에 들고 상한을 넘어도 남습니다. 나머지는 (위험 × 관련도) / max(기록 시간, 1초)가 큰 순(관련도 R1 4·R2 3·R3 2·R4 1 가운데
+큰 값, 위험은 index 읽기에 `.claude/`·`.codex/`·`.agents/`·`scripts/agents/`·`docs/policies/` 경로가 있으면 2, 없으면 1)으로, 4개씩
+돌린 추정이 local 상한 480초(`--limit`) 안이면 local 목록에, 아니면 상한 밖입니다. 상한 밖 선택 test는 행마다, 선택되지 않은 test는
+받는 곳마다 목록 파일(`<out stem>.unselected-<받는 곳>.txt`)을 가리키는 한 행으로 runner evidence `gaps[]` 꼴 공백 행이 되고, runner가
+그 행을 evidence에 그대로 옮깁니다. 받는 곳은 CI 결과 출처(`--ci-source`: `after-push` 기본값·KNU 값, `draft-before-review`, `none`)가
+`none`이 아니고 CI lane adapter가 그 PR의 바뀐 경로로 그 test의 lane이 켜진다고 말할 때 `ci`, 그 밖(출처 `none`, lane 꺼짐, adapter를
+읽지 못함)은 `post-run`(리뷰 중 background local 실행, merge 전 확인)입니다. KNU adapter는 `scripts/ci/lanes/repo-policy-test-files.mjs`
+`testSuite`로 suite를 정하고 `scripts/ci/lanes/classify-changes.mjs` `classifyChanges`의 `repoPolicy`·`agentWorkflow` flag를 읽기만
+합니다(Nx 넓힘은 보지 않아 보수적). Index가 없거나 base와 다르면, 또는 KNU 기본값 상수 `SELECTION_DEFAULT`(`select`)를 `full`로
+바꾸면(되돌림 한 줄) plan은 `mode: full`이고 대상 전체를 상한·공백 행 없이 local 목록으로 냅니다. 선택은 관측 공간이 열린
+최적화(`advisory-policy`)이고 정확성은 받는 곳의 merge 전 확인이 지킵니다([QA Verification strategy](../qa.md#verification-strategy)).
 
 독립 리뷰의 근거는 이 절차로 등록한 `knu_reviewer` task의 관측뿐입니다. Host 자체 리뷰(built-in `/code-review`, Ultracode·Workflow
 리뷰, fork 자식, Codex Ultra 자식)의 결과는 third-party 리뷰 도구와 같은 보조 의견이며 PASS·builder 완료·finding 처분의 근거가

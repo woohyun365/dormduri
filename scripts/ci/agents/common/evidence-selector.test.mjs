@@ -792,11 +792,12 @@ test('unselected tests are listed by receiver when only one suite lane is on (P7
 test('the KNU CI lane adapter reads the real classifier and test list (P7② RED R2b)', async () => {
   const { knuCiLanes } = await need('knuCiLanes', 'R2b');
   // The base probe (readiness remeasure/classify-5045b5f3.log): a product-only diff turns both lanes off, a diff of this
-  // PR's shape turns both on.
+  // PR's shape turns both on. The product paths are untracked samples: a tracked product file this suite names would be an
+  // agent test product input (classify-changes.test.mjs).
   for (const path of [
-    'apps/web/src/app/page.tsx',
-    'apps/api/src/main.ts',
-    'packages/shared/src/index.ts',
+    'apps/web/src/app/p7-sample/page.tsx',
+    'apps/api/src/p7-sample.ts',
+    'packages/shared/src/p7-sample.ts',
   ]) {
     const lanes = await knuCiLanes(REPO_ROOT, [path]);
     assert.deepEqual(lanes.flags, { repoPolicy: false, agentWorkflow: false }, path);

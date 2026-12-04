@@ -1371,7 +1371,7 @@ test('the Claude review documents switch the target suites to the run plan (P7�
     '1회차 리뷰를 기다리는 동안',
     '2회차부터 그 index로 고릅니다',
     '상위 집합 suite와 그 부분 집합을 함께 돌지 않고',
-    '`FORMATTING_SCOPE=changed`',
+    'FORMATTING_SCOPE=changed',
     '무거운 suite끼리 병렬로 돌리지 않습니다',
     '`--out`은 등록 `--out`과 같은 경로 key root 아래 다른 디렉터리',
   ])
