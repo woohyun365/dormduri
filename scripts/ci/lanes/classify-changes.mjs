@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { loadProjectGraph } from './affected-projects.mjs';
@@ -156,6 +157,7 @@ export function summarizeChangedPaths(changedPaths, limit = 100) {
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const POLICY_RUNNER = 'scripts/ci/lanes/run-repo-policy.mjs';
+const NX_BIN = 'node_modules/.bin/nx';
 const POLICY_SUITE_LANES = Object.freeze({
   'repo-policy': 'repoPolicy',
   'agent-workflow': 'agentWorkflow',
@@ -167,8 +169,14 @@ const POLICY_SUITE_LANES = Object.freeze({
 // tasks (the repository policy runner's `--directory` parts and the agent workflow target), so a lane is on only when the
 // paths select every CI task that runs a test of that suite: then the CI runs each of its tests. Nx answers which CI tasks
 // read each path (`nx affected --files`), as for the plan of a comparison. A path no CI task reads (a new path, where the
-// plan keeps every row) selects no task here, so the lane stays off and the selector keeps those tests local.
+// plan keeps every row) selects no task here, so the lane stays off and the selector keeps those tests local. Nx needs the
+// installed workspace, so a checkout without it (such as the CI agent workflow row, which installs nothing) gets a refusal;
+// the selector reads a refusal as an unreadable adapter and keeps every test it leaves out local (Owner S6PR-Q18).
 export function classifyChanges(paths, { cwd = REPOSITORY_ROOT, run, graph } = {}) {
+  if ((!run || !graph) && !existsSync(join(cwd, NX_BIN)))
+    throw new Error(
+      `classifyChanges needs the installed workspace: ${NX_BIN} is missing, and Nx answers which CI tasks read a path`,
+    );
   const selected = new Set();
   const files = paths.map(normalizePath);
   for (const tasks of tasksForFiles({ files, cwd, ...(run ? { run } : {}) }).values())

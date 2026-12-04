@@ -250,3 +250,19 @@ test('the policy suite lanes of real paths follow the CI task selection', () => 
   for (const [path, expected] of Object.entries(cases))
     assert.deepEqual(classifyChanges([path], { graph }), expected, path);
 });
+
+// Nx answers the CI tasks of a path, so a checkout without the installed workspace gets a refusal instead of an answer (the
+// CI agent workflow row installs nothing; the selector reads a refusal as an unreadable adapter, Owner S6PR-Q18).
+test('classifyChanges refuses a checkout without the installed workspace', () => {
+  const root = mkdtempSync(join(tmpdir(), 'classify-no-nx-'));
+  try {
+    const refusal = /needs the installed workspace: node_modules\/\.bin\/nx is missing/u;
+    assert.throws(() => classifyChanges(['docs/sample.md'], { cwd: root }), refusal);
+    assert.throws(
+      () => classifyChanges(['docs/sample.md'], { cwd: root, run: () => '{}' }),
+      refusal,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
