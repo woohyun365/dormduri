@@ -481,3 +481,46 @@ test('the Codex skills and registry document carry the round 4 table file (OSS-R
   assert.ok(rounds.includes('4회차부터'), 'codex-same-host-review.md 회차');
   assert.ok(rounds.includes('`--stop-analysis`'), 'codex-same-host-review.md --stop-analysis');
 });
+
+// OSS-RL P7 ② RED R6 (plan 3.8 "② 기본값 전환 PR contract" goals 5·8·9; owner decision 1.1 of the PR): the Codex runner
+// follows the same run plan and runner rules, review-run takes the runner evidence and the QA packet names the summary
+// file the settle step measures again.
+test('the Codex review and settle skills carry the run plan and the evidence summary (P7② RED R6)', () => {
+  const environment = dispatchSection(read(skillPath('knu-review')))
+    .bullets.find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`node scripts/htyc.mjs common:evidence-selector plan --base <base sha> --out <out-dir>/run-plan.json`',
+    'plan의 `gaps`를 runner evidence 최상위 `gaps[]`에 그대로 옮깁니다',
+    '받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다',
+    '두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지 않습니다',
+    'index가 없거나 base와 다르면 `mode: full`',
+    '1회차 리뷰를 기다리는 동안',
+    '2회차부터 그 index로 고릅니다',
+    '상위 집합 suite와 그 부분 집합을 함께 돌지 않고',
+    '`FORMATTING_SCOPE=changed`',
+    '무거운 suite끼리 병렬로 돌리지 않습니다',
+  ])
+    assert.ok(environment.includes(phrase), `P7② R6: Codex Runner 환경: ${phrase}`);
+  const review = read(skillPath('knu-review')).replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`--runner-evidence <runner 기록 JSON>`',
+    '`review-run.json`의 `evidenceSummary`',
+    '`KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<path> sha256:<digest>`',
+    '요약을 먼저 읽',
+  ])
+    assert.ok(review.includes(phrase), `P7② R6: Codex knu-review: ${phrase}`);
+  const settle = read(skillPath('knu-settle')).replace(/\s+/gu, ' ');
+  for (const phrase of ['`evidenceSummary`', 'sha256을 다시 재', '결과를 쓰지 않'])
+    assert.ok(settle.includes(phrase), `P7② R6: Codex knu-settle: ${phrase}`);
+  const reference = read(
+    'docs/development/agent-workflows/adapters/codex-same-host-review.md',
+  ).replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`--runner-evidence <runner 기록 JSON>`',
+    '`evidence-summary.json`',
+    '`evidenceSummary`',
+    '`spawn-arguments.json`은 spawn 도구 입력 다섯 key 그대로',
+  ])
+    assert.ok(reference.includes(phrase), `P7② R6: codex-same-host-review: ${phrase}`);
+});

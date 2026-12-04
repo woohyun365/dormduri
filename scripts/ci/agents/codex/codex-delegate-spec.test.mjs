@@ -765,3 +765,137 @@ test('G13: a Codex round record with a second review is stop-analysis-invalid ev
     rmSync(temp, { recursive: true, force: true });
   }
 });
+
+// OSS-RL P7 ② goal 8 (plan 3.8 "② 기본값 전환 PR contract", RED R5; owner decision 1.1 of the PR): review-run takes the
+// runner evidence, writes the shared evidence summary under --out and names its path and sha256 in review-run.json and
+// the stdout line. The spawn arguments stay the five sealed keys the spawn tool takes as they are.
+test('review-run --runner-evidence writes the evidence summary and names its path and digest (P7② RED R5)', () => {
+  const registryRoot = mkdtempSync(join(tmpdir(), 'knu-review-run-'));
+  const session = 'rl-p7-review-run';
+  const base = join(root, '.artifacts/tools/test');
+  mkdirSync(base, { recursive: true });
+  const work = mkdtempSync(join(base, 'codex-runner-evidence-'));
+  const relativeWork = work.slice(root.length + 1);
+  const log = `${relativeWork}/tests.log`;
+  writeFileSync(join(root, log), 'ℹ tests 3\nℹ pass 3\nℹ fail 0\nexit=0\n');
+  const evidence = join(work, 'evidence.json');
+  writeFileSync(
+    evidence,
+    JSON.stringify({
+      runner: 'codex-runner',
+      records: [
+        { command: 'node --test x', exit: 0, observedResult: 'pass 3', outputPaths: [log] },
+      ],
+      gaps: [{ check: 't/b.test.mjs', reason: 'past the local limit', receiver: 'ci' }],
+    }),
+  );
+  const out = join(work, 'out');
+  const args = (extra) => [
+    'review-run',
+    '--lanes',
+    'legal-read',
+    '--token',
+    TOKEN,
+    '--session',
+    session,
+    '--out',
+    out,
+    '--paths',
+    SOURCE,
+    ...extra,
+  ];
+  try {
+    let run;
+    assert.doesNotThrow(() => {
+      run = delegateSpec.runDelegateCommand(args(['--runner-evidence', evidence]), {
+        root,
+        registryRoot,
+      });
+    }, 'P7② R5: review-run takes --runner-evidence');
+    assert.equal(run.exitCode, 0, run.stdout);
+    const record = JSON.parse(readFileSync(join(out, 'review-run.json'), 'utf8'));
+    const summaryPath = `${relativeWork}/out/evidence-summary.json`;
+    const bytes = readFileSync(join(root, summaryPath));
+    const digest = `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+    assert.deepEqual(record.evidenceSummary, {
+      path: summaryPath,
+      digest,
+      records: 1,
+      exitNotZero: 0,
+      gaps: 1,
+    });
+    const summary = JSON.parse(bytes);
+    assert.equal(summary.schema, 'review-evidence-summary/v1');
+    assert.equal(summary.reviewId, record.reviewId);
+    assert.deepEqual(summary.gaps, [
+      { check: 't/b.test.mjs', reason: 'past the local limit', receiver: 'ci' },
+    ]);
+    assert.equal(summary.records[0].outputs[0].format, 'node-test');
+    assert.match(
+      run.stdout,
+      new RegExp(`^review-run ok .* evidence=${summaryPath} ${digest} out=`, 'u'),
+    );
+    // The spawn tool takes the spawn arguments as they are: the five keys the registration seals.
+    assert.deepEqual(
+      Object.keys(JSON.parse(readFileSync(join(out, 'spawn-arguments.json'), 'utf8'))).sort(),
+      ['agent_type', 'fork_turns', 'model', 'reasoning_effort', 'task_name'],
+    );
+    // Evidence that cannot be read, or a gap without a reason, registers nothing.
+    for (const [name, content] of [
+      ['unreadable.json', null],
+      ['broken.json', '{'],
+      [
+        'no-reason.json',
+        JSON.stringify({
+          runner: 'codex-runner',
+          records: [{ command: 'x', exit: 0, observedResult: 'x', outputPaths: [log] }],
+          gaps: [{ check: 'x', reason: '', receiver: 'ci' }],
+        }),
+      ],
+      ['no-records.json', JSON.stringify({ runner: 'codex-runner', records: [] })],
+    ]) {
+      const file = join(work, name);
+      if (content !== null) writeFileSync(file, content);
+      const refusedOut = join(work, `out-${name}`);
+      const refused = delegateSpec.runDelegateCommand(
+        [
+          'review-run',
+          '--lanes',
+          'legal-read',
+          '--token',
+          TOKEN,
+          '--round',
+          '2',
+          '--session',
+          `${session}-refused`,
+          '--out',
+          refusedOut,
+          '--paths',
+          SOURCE,
+          '--runner-evidence',
+          file,
+        ],
+        { root, registryRoot },
+      );
+      assert.equal(refused.exitCode, 1, name);
+      assert.match(
+        refused.stdout,
+        /^review-run failed runner-evidence-invalid: .* registered=0 /u,
+        name,
+      );
+      assert.equal(
+        readRegistration({
+          root: registryRoot,
+          sessionId: `${session}-refused`,
+          taskName: `review_${TOKEN}_2`,
+        }),
+        null,
+        name,
+      );
+      assert.equal(existsSync(join(refusedOut, 'evidence-summary.json')), false, name);
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+    rmSync(registryRoot, { recursive: true, force: true });
+  }
+});

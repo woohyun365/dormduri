@@ -1353,3 +1353,70 @@ test('the review documents carry the evidence summary, the budget check and the 
   ])
     assert.ok(w6.includes(phrase), `P7 RED 7: W6: ${phrase}`);
 });
+
+// OSS-RL P7 ② RED R6 (plan 3.8 "② 기본값 전환 PR contract" goals 5~9): the runner follows the run plan for the selector's
+// target suites, keeps the runner rules of registry S164, supplies the base index in round 1, and the review documents
+// carry the scoped verdict, the same-sha merge check and the run plan rules; the shadow-period sentence is gone.
+test('the Claude review documents switch the target suites to the run plan (P7② RED R6)', () => {
+  const flat = (path) => read(path).replace(/\s+/gu, ' ');
+  const environment = dispatchSection(skill('knu-review'))
+    .bullets.find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`node scripts/htyc.mjs common:evidence-selector plan --base <base sha> --out <out-dir>/run-plan.json`',
+    'plan의 `gaps`를 runner evidence 최상위 `gaps[]`에 그대로 옮깁니다',
+    '받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다',
+    '두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지 않습니다',
+    'index가 없거나 base와 다르면 `mode: full`',
+    '1회차 리뷰를 기다리는 동안',
+    '2회차부터 그 index로 고릅니다',
+    '상위 집합 suite와 그 부분 집합을 함께 돌지 않고',
+    '`FORMATTING_SCOPE=changed`',
+    '무거운 suite끼리 병렬로 돌리지 않습니다',
+    '`--out`은 등록 `--out`과 같은 경로 key root 아래 다른 디렉터리',
+  ])
+    assert.ok(environment.includes(phrase), `P7② R6: Runner 환경: ${phrase}`);
+  for (const old of ['그림자 기간에는 PR 첫 회차 runner', '(`--out`은 등록과 다른 디렉터리.'])
+    assert.ok(!environment.includes(old), `P7② R6: old Runner 환경 sentence: ${old}`);
+  const settle = flat('.claude/skills/knu-settle/SKILL.md');
+  for (const phrase of [
+    '`범위 PASS + CI 대기`',
+    '`범위 PASS + 공백`',
+    '처분 근거 log',
+    'PR Review evidence 칸',
+  ])
+    assert.ok(settle.includes(phrase), `P7② R6: knu-settle: ${phrase}`);
+  const qa = flat('docs/development/agent-workflows/qa.md');
+  for (const phrase of [
+    '선택기 대상 suite는 매 회차 run plan의 local 목록만 돌리고',
+    '`범위 PASS + CI 대기`',
+    '`범위 PASS + 공백`',
+    '같은 commit sha의 CI green',
+    'background local 결과',
+  ])
+    assert.ok(qa.includes(phrase), `P7② R6: qa.md: ${phrase}`);
+  const strategy = flat('docs/development/github/branch-and-pr-strategy.md');
+  for (const phrase of [
+    'repository policy(선택기 run plan의 local 목록',
+    '선택기 run plan의 local 목록(`evidence-selector plan`',
+    '`gh pr merge --match-head-commit <sha>`',
+    'W-REVIEW',
+    '`scripts/ci/lifecycle/review-snapshot-check.mjs`',
+    '놓친 회귀(R2)',
+  ])
+    assert.ok(strategy.includes(phrase), `P7② R6: branch-and-pr-strategy: ${phrase}`);
+  assert.ok(
+    !strategy.includes('`pnpm test:repo-policy`(두 suite 모두 실행)'),
+    'P7② R6: the old preflight row',
+  );
+  const adapter = flat('docs/development/agent-workflows/adapters/claude-same-host-review.md');
+  for (const phrase of [
+    '`evidence-selector.mjs plan',
+    '`SELECTION_DEFAULT`',
+    'local 상한 480초',
+    '`after-push`',
+    '`post-run`',
+    '`failedWithoutFile`',
+  ])
+    assert.ok(adapter.includes(phrase), `P7② R6: claude-same-host-review: ${phrase}`);
+});
