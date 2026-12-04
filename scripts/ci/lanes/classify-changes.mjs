@@ -1,8 +1,17 @@
 import { execFileSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { loadProjectGraph } from './affected-projects.mjs';
+import { CI_TARGETS } from './ci-targets.mjs';
+import { discoverSuiteTests } from './repo-policy-test-files.mjs';
+import { tasksForFiles } from './task-affected.mjs';
+import { ciTaskCommands, commandTestFiles } from './test-ownership.mjs';
 
 // The comparison of a CI run (the pull request base and head, the pushed range, or a bounded fallback), its changed paths
 // and the formatting scope. The CI plan (scripts/ci/lanes/ci-plan.mjs) selects the rows for these paths; the lifecycle
-// gate reads the same comparison.
+// gate reads the same comparison. `classifyChanges` answers which policy test suites the CI runs whole for a set of
+// changed paths, for the agent review runner (below).
 
 function normalizePath(path) {
   return path.replaceAll('\\', '/').replace(/^\.\//, '');
@@ -143,4 +152,38 @@ export function summarizeChangedPaths(changedPaths, limit = 100) {
     changed_paths_json: JSON.stringify(sample),
     changed_paths_truncated: changedPaths.length > sample.length,
   };
+}
+
+const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const POLICY_RUNNER = 'scripts/ci/lanes/run-repo-policy.mjs';
+const POLICY_SUITE_LANES = Object.freeze({
+  'repo-policy': 'repoPolicy',
+  'agent-workflow': 'agentWorkflow',
+});
+
+// The policy suite lanes the CI runs whole for these changed paths, read by the agent review runner's selector
+// (scripts/agents/common/evidence-selector.mjs loads this module by path and calls `classifyChanges`; it sends a test it
+// leaves out to the CI only when the lane of the test's suite is on, Owner S6PR-Q16·Q17). The CI runs a suite in several
+// tasks (the repository policy runner's `--directory` parts and the agent workflow target), so a lane is on only when the
+// paths select every CI task that runs a test of that suite: then the CI runs each of its tests. Nx answers which CI tasks
+// read each path (`nx affected --files`), as for the plan of a comparison. A path no CI task reads (a new path, where the
+// plan keeps every row) selects no task here, so the lane stays off and the selector keeps those tests local.
+export function classifyChanges(paths, { cwd = REPOSITORY_ROOT, run, graph } = {}) {
+  const selected = new Set();
+  const files = paths.map(normalizePath);
+  for (const tasks of tasksForFiles({ files, cwd, ...(run ? { run } : {}) }).values())
+    for (const task of tasks) selected.add(task);
+  const context = { repoRoot: realpathSync(cwd) };
+  const owners = new Map();
+  for (const task of ciTaskCommands(cwd, graph ?? loadProjectGraph({ cwd }), CI_TARGETS))
+    if (task.command.includes(POLICY_RUNNER))
+      for (const file of commandTestFiles(context, task.cwd, task.command))
+        owners.set(file, [...(owners.get(file) ?? []), task.id]);
+  return Object.fromEntries(
+    Object.entries(POLICY_SUITE_LANES).map(([suite, lane]) => {
+      const tests = discoverSuiteTests(cwd, suite);
+      const ranByCi = (test) => (owners.get(test) ?? []).some((task) => selected.has(task));
+      return [lane, tests.length > 0 && tests.every(ranByCi)];
+    }),
+  );
 }

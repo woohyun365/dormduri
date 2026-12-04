@@ -7,16 +7,19 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { loadProjectGraph } from './affected-projects.mjs';
+import { CI_TARGETS } from './ci-targets.mjs';
 import {
   changedPathsForComparison,
+  classifyChanges,
   eventComparisonHints,
   FORMATTING_CHANGED_PATH_LIMIT,
   formattingScope,
   summarizeChangedPaths,
 } from './classify-changes.mjs';
 
-// The comparison, changed paths and formatting scope of a CI run. The rows a change selects are checked in
-// ci-plan.test.mjs and target-inputs.test.mjs.
+// The comparison, changed paths and formatting scope of a CI run, and the policy suite lanes the agent review runner reads.
+// The rows a change selects are checked in ci-plan.test.mjs and target-inputs.test.mjs.
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const surfaceDocPath = 'docs/development/ci/ci-surface-ownership.md';
 
@@ -187,4 +190,63 @@ test('changed paths list deletions and both sides of a rename for the plan and f
   } finally {
     rmSync(repository.root, { recursive: true, force: true });
   }
+});
+
+// The agent review runner's selector sends a test it leaves out to the CI only when classifyChanges says the CI runs the
+// lane of the test's suite (Owner S6PR-Q16·Q17). The CI runs each policy suite in several tasks, so a lane is on only when
+// every task that runs a test of the suite is selected. The tasks of a suite are read here from the suite a target's
+// command names; classifyChanges reads the test files each policy runner task runs.
+test('a policy suite lane is on only when every CI task that runs part of the suite is selected', () => {
+  const graph = loadProjectGraph({ cwd: repoRoot });
+  const tasks = Object.entries(CI_TARGETS).flatMap(([project, targets]) =>
+    Object.keys(targets).map((target) => ({
+      id: `${project}:${target}`,
+      command: graph.nodes[project]?.data?.targets?.[target]?.options?.command ?? '',
+    })),
+  );
+  const suiteTasks = (suite) =>
+    tasks
+      .filter(({ command }) => command.includes(`run-repo-policy.mjs --suite ${suite}`))
+      .map(({ id }) => id);
+  const lanes = {
+    repoPolicy: suiteTasks('repo-policy'),
+    agentWorkflow: suiteTasks('agent-workflow'),
+  };
+  assert.ok(
+    lanes.repoPolicy.length > 1,
+    `the repository policy suite runs in parts (${lanes.repoPolicy})`,
+  );
+  assert.equal(lanes.agentWorkflow.length, 1);
+  // A fake `nx affected --explain` that selects the given tasks for the changed path.
+  const nx = (selected) => () =>
+    JSON.stringify({
+      affected: Object.fromEntries(
+        selected.map((task) => [task, [{ kind: 'input-file', file: 'docs/sample.md' }]]),
+      ),
+    });
+  const classify = (selected) => classifyChanges(['docs/sample.md'], { run: nx(selected), graph });
+  const all = tasks.map(({ id }) => id);
+  assert.deepEqual(classify(all), { repoPolicy: true, agentWorkflow: true });
+  assert.deepEqual(classify([]), { repoPolicy: false, agentWorkflow: false });
+  for (const left of all) {
+    const expected = Object.fromEntries(
+      Object.entries(lanes).map(([lane, ids]) => [lane, !ids.includes(left)]),
+    );
+    assert.deepEqual(classify(all.filter((task) => task !== left)), expected, `without ${left}`);
+  }
+  assert.deepEqual(classifyChanges([], { graph }), { repoPolicy: false, agentWorkflow: false });
+});
+
+// The same reading against Nx: an agent workflow path selects the agent workflow target and only some of the repository
+// policy suite's tasks, a CI plan module selects every policy task, and a product path (tracked or new) selects none.
+test('the policy suite lanes of real paths follow the CI task selection', () => {
+  const graph = loadProjectGraph({ cwd: repoRoot });
+  const cases = {
+    'scripts/agents/common/evidence-selector.mjs': { repoPolicy: false, agentWorkflow: true },
+    'scripts/ci/lanes/ci-plan.mjs': { repoPolicy: true, agentWorkflow: true },
+    'apps/web/src/app/error.tsx': { repoPolicy: false, agentWorkflow: false },
+    'apps/web/src/app/policy-lane-sample/page.tsx': { repoPolicy: false, agentWorkflow: false },
+  };
+  for (const [path, expected] of Object.entries(cases))
+    assert.deepEqual(classifyChanges([path], { graph }), expected, path);
 });

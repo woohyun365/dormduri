@@ -8,7 +8,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // The product modules that agent code (the agent workflow scripts, their tests and the host hooks) imports, with the names
 // it imports. Agent code is owned by the agent workflow lane and moves to its own bundle later; until then a product change
 // must keep these paths and export names, or tell that lane first. scripts/agents/common/evidence-selector.mjs also loads
-// the policy test list module by path at run time and calls discoverScriptTests.
+// the policy test list module and the CI classifier module by path at run time and calls their functions below (the CI
+// lane adapter of its run plan, Owner S6PR-Q16).
 const AGENT_IMPORTED_PRODUCT_MODULES = {
   'scripts/artifacts/paths.mjs': ['resolveArtifactPath'],
   'scripts/artifacts/workspace-layout.mjs': ['loadWorkspaceLayout', 'workspaceRoot'],
@@ -21,7 +22,10 @@ const AGENT_IMPORTED_PRODUCT_MODULES = {
     'policyPath',
   ],
 };
-const RUNTIME_LOADED = { 'scripts/ci/lanes/repo-policy-test-files.mjs': ['discoverScriptTests'] };
+const RUNTIME_LOADED = {
+  'scripts/ci/lanes/classify-changes.mjs': ['classifyChanges'],
+  'scripts/ci/lanes/repo-policy-test-files.mjs': ['discoverScriptTests', 'testSuite'],
+};
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const AGENT_CODE = /^(?:scripts\/agents|scripts\/ci\/agents|\.claude|\.codex|\.agents)\//u;
@@ -75,7 +79,10 @@ test('agent code imports exactly the listed product modules and names', () => {
 });
 
 test('every product module that agent code imports keeps its path and exports', async () => {
-  for (const [path, names] of Object.entries(AGENT_IMPORTED_PRODUCT_MODULES)) {
+  for (const [path, names] of [
+    ...Object.entries(AGENT_IMPORTED_PRODUCT_MODULES),
+    ...Object.entries(RUNTIME_LOADED),
+  ]) {
     const module = await import(pathToFileURL(resolve(repoRoot, path)).href);
     for (const name of names)
       assert.notEqual(module[name], undefined, `${path} no longer exports ${name}`);

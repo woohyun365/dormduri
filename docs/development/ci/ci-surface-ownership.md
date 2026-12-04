@@ -55,6 +55,12 @@ Pull request에서는 plan과 무관하게 `Lifecycle gate` job(PR 본문 `Lifec
 - 인자가 없으면(로컬 `pnpm test:repo-policy`) 두 suite를 모두 실행합니다. Test가 모든 policy test가 정확히 한 suite에 속하는지
   확인합니다.
 
+Agent 리뷰 runner의 선택기(`scripts/agents/common/evidence-selector.mjs`)는 고르지 않은 policy test를 CI에 맡길지 정하려고
+`scripts/ci/lanes/classify-changes.mjs`의 `classifyChanges(paths)`를 path로 읽습니다. `repoPolicy`·`agentWorkflow`는 바뀐 경로가 그
+suite의 test를 돌리는 CI task를 모두 고를 때만 켜집니다. `repo-policy` suite는 디렉터리마다 다른 task가 돌리므로 그중 하나라도 빠지면
+CI가 그 suite의 test 일부를 돌지 않아 꺼집니다. Nx가 어느 CI task의 input으로도 보지 않는 경로(새 경로)는 task를 고르지 않아 꺼집니다.
+`classify-changes.test.mjs`가 task마다 대조하고, `agent-imported-product-modules` test가 이 export를 고정합니다.
+
 Agent workflow test는 agent 표면과 문서·repository 지원 파일을 읽으므로 `agent-workflow:ci:test`의 inputs는 repository policy
 target이 읽는 경로 전체(`repoPolicySurface`)와 agent 경로(`agentSurface`), agent test가 읽는 product 파일을 담습니다. 그래서
 repository policy 경로를 바꾼 PR은 두 target을 함께 고릅니다. `ci-tooling:ci:test`는 선택 규칙 guard(CI target 표, target inputs
