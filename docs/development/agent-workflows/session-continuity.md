@@ -9,14 +9,14 @@
 공통 읽기 경로 진단은 다음 명령을 명시적으로 호출할 수 있습니다. 자동 hook이나 dispatch가 아닙니다.
 
 ```sh
-node scripts/agents/common/workflow-entry.mjs --host claude-code --mode fresh --request '변경 내용을 설명해줘.'
-node scripts/agents/common/workflow-entry.mjs --host codex --mode resume --request '지정 작업을 분석해줘.' --plan .plans/example-plan.md
+node scripts/htyc.mjs common:workflow-entry --host claude-code --mode fresh --request '변경 내용을 설명해줘.'
+node scripts/htyc.mjs common:workflow-entry --host codex --mode resume --request '지정 작업을 분석해줘.' --plan .plans/example-plan.md
 ```
 
 Host는 Lead가 실제 session을 확인해 명시합니다. 다른 host 이름을 쓰거나 경로를 전달해 권한·모델을 가장하지 않습니다.
 Common CLI는 문서 readset·기존 ContextPack과 선택된 계획 metadata만 반환합니다. Fresh는 계획·memory를 탐색하지 않습니다.
 Git 기준점은 `git branch --show-current`, `git rev-parse HEAD`, `git status --short`로 직접 확인합니다.
-`pnpm codex:preflight`는 **Codex 전용 snapshot CLI**이며 공통 CLI의 alias가 아닙니다.
+`node scripts/htyc.mjs codex:preflight`는 **Codex 전용 snapshot CLI**이며 공통 CLI의 alias가 아닙니다.
 
 ## Fresh task
 
@@ -210,7 +210,7 @@ staging에서 완성해 승격합니다. 경로는 모두 저장소 root 기준(
 - **P3 구현 착수 readiness**: 구현 PR 직전 readiness contract와 그 readiness가 쓰는 phase contract 작성. 아래 1~5를 거치고 4의
   리뷰는 단일 reviewer가 readiness 대상 전체를 읽습니다.
 
-등급은 개정마다 Parent가 선언합니다. `node scripts/agents/common/plan-shape-check.mjs --revision <고치기 전 사본|-> <고친 판>
+등급은 개정마다 Parent가 선언합니다. `node scripts/htyc.mjs common:plan-shape-check --revision <고치기 전 사본|-> <고친 판>
 --declared <P0|P1|P2|P3>`가 바뀐 줄로 최소 등급(P0~P2)을 내고, 선언이 그보다 낮으면 `grade-below-minimum`으로 exit 1입니다.
 Parent는 최소 등급보다 올리기만 합니다. 검사가 가르지 못하는 다음 개정은 Parent가 올려 선언합니다: 처리 시점이 기존 착수·
 readiness가 아니거나 순서·범위를 바꾸는 등록부 행, Owner 답을 계획 문장으로 옮기는 개정, 다른 계획의 범위를 바꾸는 새 draft의
@@ -252,7 +252,7 @@ staging을 시작합니다.
    고칩니다. 승격한 뒤에는 승격한 파일과 그 파일을 가리키는 계획에 저장소 root 기준(`--root .`)으로 다시 실행하고, 승격 전 같은
    파일 묶음의 `--root .` 실행을 기준으로 같은 방식으로 판정합니다. 이때 `.plans` 밖 대상은 위반으로 판정되고, `.plans` 안
    대상은 여전히 목록으로 나오므로 같은 방식으로 확인합니다. 근거 문서가 있으면 `citation-check.mjs`도 실행합니다. 바뀐 plan
-   파일(staged 파일, P0면 고친 판)에는 `node scripts/agents/common/plan-shape-check.mjs <plan md...>`를 실행해 경고 목록
+   파일(staged 파일, P0면 고친 판)에는 `node scripts/htyc.mjs common:plan-shape-check <plan md...>`를 실행해 경고 목록
    (header·Status 줄 길이, Status 하위 bullet, 표 행의 날짜 뒤 변경 표시, contract 절 목록 항목의 생략·재사용 낱말에 관측
    닫힘·수락 전 확인이 없음(`skip-rule-check-missing`))을 runner 기록에 남깁니다. 경고는 exit 0이고, 의도한 예외는 항목마다
    이유를 적습니다.

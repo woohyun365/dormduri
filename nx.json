@@ -24,6 +24,7 @@
     "typescriptConfig": ["{workspaceRoot}/packages/tsconfig/**/*"],
     "agentSurface": [
       "{workspaceRoot}/scripts/agents/**/*",
+      "{workspaceRoot}/scripts/htyc.mjs",
       "{workspaceRoot}/.agents/**/*",
       "{workspaceRoot}/.claude/**/*",
       "{workspaceRoot}/.codex/**/*",

@@ -51,8 +51,8 @@ Parent가 보고하는 사후 실행 대조는 두지 않습니다. 그 확인�
   name이 정하는 등록 필드 포함)를
   검사하고, child가 연 spawn과 수락·해제된 child를 대상으로 한 후속·메시지를 막습니다. Context delivery의
   full-history 요청은 이 거절을 반영해 `full-history-fork-denied`로 호환되지 않습니다.
-- **완료**: Parent는 `pnpm codex:completion -- --lane <lane> --token <token> --role <agent_type> --model <model>`로 hook 기록을
-  lane 계약과 대조하고, 받을 child는 `pnpm codex:accept`로 수락합니다. 기록이 없거나 bind·등록 봉인·계약 model·역할 effort와
+- **완료**: Parent는 `node scripts/htyc.mjs codex:completion -- --lane <lane> --token <token> --role <agent_type> --model <model>`로 hook 기록을
+  lane 계약과 대조하고, 받을 child는 `node scripts/htyc.mjs codex:accept`로 수락합니다. 기록이 없거나 bind·등록 봉인·계약 model·역할 effort와
   맞지 않거나 수락 기록이 없으면 완료로 받지 않습니다
   ([hook guardrail과 완료 관측](../adapters/codex-native-registry.md#subagent-hook-guardrail과-완료-관측)). Recovery 재시도 child는 `--retry`와
   decision의 `retryRoute` model로 대조합니다([Recovery ceiling](#recovery-ceiling)).
@@ -77,8 +77,8 @@ pin을 수정하거나 서버/CLI를 시작하지 않습니다. 후보 판정은
 기록 원칙은 [Execution evidence](../qa.md#execution-evidence)가 소유하며 이 절은 Codex에서 그 원칙을 채우는 관측과 기록을 정합니다.
 
 - **관측**: child가 실제로 받은 model·effort와 시작·종료는 project hook이 Parent session별
-  `.codex/state/knu-subagent-hooks/<session>.jsonl`에 남깁니다. Parent는 `pnpm codex:completion -- --lane <lane> --token <token>
---role <agent_type> --model <model>`로 그 기록을 lane 계약과 대조하고 `pnpm codex:accept`로 수락합니다. 기록이 없거나 spawn
+  `.codex/state/knu-subagent-hooks/<session>.jsonl`에 남깁니다. Parent는 `node scripts/htyc.mjs codex:completion -- --lane <lane> --token <token>
+--role <agent_type> --model <model>`로 그 기록을 lane 계약과 대조하고 `node scripts/htyc.mjs codex:accept`로 수락합니다. 기록이 없거나 spawn
   bind·등록 봉인·계약 model·역할 effort와 맞지 않거나 수락 기록이 없으면 완료로 받지 않습니다([hook guardrail과 완료 관측](../adapters/codex-native-registry.md#subagent-hook-guardrail과-완료-관측)).
   재시도 child의 계약 model은 decision의 `retryRoute` model입니다. 허용 목록 밖 관측 값(예: Home pin)도 실패 사실로 남고 성공으로 바뀌지 않습니다.
 - **원인과 조치**: Hook 기록은 원인을 담지 않습니다. Parent는 확인된 사실과 원인 가설을 나눠 남기며 확정되지 않은 원인은

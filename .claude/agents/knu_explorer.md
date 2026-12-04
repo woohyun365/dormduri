@@ -8,7 +8,7 @@ hooks:
     - matcher: 'Grep|Glob'
       hooks:
         - type: command
-          command: 'node "$CLAUDE_PROJECT_DIR/scripts/agents/claude/native-session.mjs" --hook --review-read'
+          command: 'node "$CLAUDE_PROJECT_DIR/scripts/htyc.mjs" claude:native-session --hook --review-read'
 ---
 
 한 repository 질문의 현재 파일·심볼·owner·호출자와 근거만 조사합니다. 현재 요청과 `AGENTS.md`를 먼저 읽고 필요한

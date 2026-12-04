@@ -5,8 +5,11 @@
 ## 디렉터리 책임
 
 - `artifacts/`: 로컬·CI 산출물 경로 계약처럼 여러 실행 영역이 공유하는 작은 capability
-- `ci/`: CI 검증 script를 책임별 하위 디렉터리에 둔다. `lanes/`(변경 분류·lane 선택·policy test 실행·formatting·step 시간 측정), `performance/`(GitHub Actions 성능·자원 측정), `contracts/`(workflow·GitHub·toolchain·dependency automation·문서 경로 계약 test), `product/`(Web standalone 준비. web image 입력이라 그 Dockerfile과 함께 옮긴다), `agents/`(agent workflow test), `lifecycle/`(PR 본문 `Lifecycle` 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사, `Lifecycle gate` job 진입점)
+- `ci/`: CI 검증 script를 책임별 하위 디렉터리에 둔다. `lanes/`(CI plan의 행 선택과 비교 범위·행 실행·CI summary·target 표·policy test 실행·formatting·step 시간 측정), `performance/`(GitHub Actions 성능·자원 측정), `contracts/`(workflow·GitHub·toolchain·dependency automation·문서 경로 계약 test), `product/`(Web standalone 준비. web image 입력이라 그 Dockerfile과 함께 옮긴다), `agents/`(agent workflow test), `lifecycle/`(PR 본문 `Lifecycle` 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사, `Lifecycle gate` job 진입점)
 - `git/`: commit message처럼 local Git hook과 CI가 공유하는 경량 repository contract
+- `htyc.mjs`: agent workflow 진입 dispatcher. `node scripts/htyc.mjs <하위 명령> [인자…]`가 하위 명령 표대로 `agents/`의 module을
+  같은 process에서 실행하고, package alias(`claude:*`·`codex:*`·`plan:impact`)·hook·skill·agent 정의·지침이 이 경로로 부른다. Node
+  기본 module만 쓴다
 - `ops/`: 손으로 돌리는 측정·운영 도구. provider 계정 없이 dependency update 정책과 package-manager artifact 변경을 검증하는 bounded rehearsal(Renovate dry-run·provider preflight, cold lockfile benchmark), account/repository control-plane을 mutate하지 않고 sanitized owner evidence만 수집하는 GitHub 계정 증거, Dependabot alert inventory
 - `repo/`: 의존성 상태 계약(lockfile·override·최소 판을 고정값과 대조)처럼 저장소 상태를 지키는 test
 - `infra/check/`: 정적·container-backed 인프라 검증 진입점과 bounded validator

@@ -8,7 +8,7 @@ hooks:
     - matcher: 'Grep|Glob'
       hooks:
         - type: command
-          command: 'node "$CLAUDE_PROJECT_DIR/scripts/agents/claude/native-session.mjs" --hook --review-read'
+          command: 'node "$CLAUDE_PROJECT_DIR/scripts/htyc.mjs" claude:native-session --hook --review-read'
 ---
 
 이미 선택된 기술·버전·정책의 공식 primary 근거만 조사합니다. `AGENTS.md`와

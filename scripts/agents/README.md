@@ -16,9 +16,9 @@
 
 ## 명명과 호출
 
-- host 명령은 `<host>:<operation>`: `pnpm codex:preflight`, `pnpm codex:workflow`, `pnpm codex:completion`.
-  Claude는 `pnpm claude:preflight`·`pnpm claude:workflow`를 사용하고, 같은 interactive session의 bounded Agent task만
-  `pnpm claude:native register --input <JSON-file>`로 등록합니다. Registry는 dispatcher·인증·업무 승인 수단이 아니며
+- host 명령은 `<host>:<operation>`: `node scripts/htyc.mjs codex:preflight`, `node scripts/htyc.mjs codex:workflow`, `node scripts/htyc.mjs codex:completion`.
+  Claude는 `node scripts/htyc.mjs claude:preflight`·`node scripts/htyc.mjs claude:workflow`를 사용하고, 같은 interactive session의 bounded Agent task만
+  `node scripts/htyc.mjs claude:native register --input <JSON-file>`로 등록합니다. Registry는 dispatcher·인증·업무 승인 수단이 아니며
   Codex 명령으로 대체하지 않습니다.
 - Claude 표준 interactive entry는 `claude --permission-mode auto`입니다. 기존 Home·project 설정을 로드하고, 그
   설정에서 켠 third-party plugin은

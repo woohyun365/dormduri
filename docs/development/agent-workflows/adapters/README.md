@@ -29,7 +29,7 @@ adapter는 **명시적으로 선택한 현재 host의 실행 세부**만 연결�
 
 `codex/workflow-entry.mjs`는 공통 route·lane/result/QA contract와 기존 Codex policy의 실제 composition입니다. `codex:workflow`가 이를 소비하며 native/provider 실행은 하지 않습니다.
 
-`codex/session-preflight`는 Codex 소유입니다. `pnpm codex:preflight`는 해당 owner를 직접
+`codex/session-preflight`는 Codex 소유입니다. `node scripts/htyc.mjs codex:preflight`는 해당 owner를 직접
 호출하며 Claude용 명령이 아닙니다.
 공통 계획 생성·legacy 원본 보존·실제 이동 gate는 [Session continuity](../session-continuity.md#active-plan-lifecycle)를 따릅니다.
 
@@ -74,7 +74,7 @@ entry이며 bypass mode가 아닙니다. Claude 설정에서 켠 third-party plu
 의도는 유사하지만 sandbox·보안 동작이 동일하다는 뜻은 아닙니다. Parent model·fallback과 native Agent 지원은 실제
 UI/tool 결과로 확인합니다.
 
-같은 session에서 `pnpm claude:native register --input <JSON-file>`로 등록한 manifest는 project `SessionStart`,
+같은 session에서 `node scripts/htyc.mjs claude:native register --input <JSON-file>`로 등록한 manifest는 project `SessionStart`,
 `PreToolUse Agent`, `PostToolUse Agent` hook이 정확한 Agent 입력과 receipt를 연결하는 coordination record입니다.
 Manifest는 인증·업무 승인·model 설정이 아닙니다. Healthy PreToolUse는 model 누락·불일치를 거부하고 일치하면 allow
 override 없이 정상 `auto` classifier에 맡깁니다. Hook 부재·crash는 fail-closed 보장이 아니므로 같은 session/tool

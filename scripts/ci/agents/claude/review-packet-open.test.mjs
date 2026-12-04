@@ -265,7 +265,7 @@ test('the open packet rule names the tool and the tool reads the records the hel
     'utf8',
   ).replace(/\s+/gu, ' ');
   assert.ok(
-    rule.includes('`node scripts/agents/claude/review-packet-open.mjs --paths <경로>[,<경로>…]`'),
+    rule.includes('`node scripts/htyc.mjs claude:review-packet-open --paths <경로>[,<경로>…]`'),
     'the open packet paragraph names the tool',
   );
 });

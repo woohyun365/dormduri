@@ -38,7 +38,7 @@
 ## 판정
 
 ```sh
-node scripts/agents/common/plan-reference-check.mjs [--root <repo>] [--report-only] [--json] <plan md...>
+node scripts/htyc.mjs common:plan-reference-check [--root <repo>] [--report-only] [--json] <plan md...>
 ```
 
 - 위반: 해석되지 않는 참조(`unresolved`), 대상 파일이 없고 ignore되지도 않은 참조(`unresolved-target`), 같은 절 번호나

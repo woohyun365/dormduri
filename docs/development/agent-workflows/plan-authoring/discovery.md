@@ -10,7 +10,7 @@
 
 ## 질문 공간
 
-- `node scripts/agents/common/discovery-questions.mjs --sublayer <하위 layer id>`가
+- `node scripts/htyc.mjs common:discovery-questions --sublayer <하위 layer id>`가
   [Domain/SWE/Web pack](../domain/swe-web/README.md)의 결정 목록을 working tree에서 읽어 JSON으로 냅니다. 하위 layer id는
   `Domain/SWE/Web/FE/rendering-boundary` 형식이고, 생략하면 모든 하위 layer를 냅니다.
   - 결정마다 수준·질문·선택지·먼저 정할 결정·되돌림·기본값·확인 단서·기준 항목과 pack 규칙으로 계산한 `irreversible`

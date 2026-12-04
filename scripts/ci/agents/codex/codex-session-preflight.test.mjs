@@ -248,10 +248,13 @@ test('canonical safe paths reject escapes, symlink files/owners and retain incom
   assert.notEqual(f.run(resumePlan(canonicalPlan)).status, 0);
 });
 
-test('host-named package preflight accepts one forwarded separator after its default flags', (t) => {
+test('host-named package preflight accepts one forwarded separator after its default flags', async (t) => {
   const f = fixture(t);
   const manifest = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8'));
-  const defaults = manifest.scripts['codex:preflight'].split(' ').slice(2);
+  // The alias calls the dispatcher by name; the dispatcher table holds the default flags.
+  assert.equal(manifest.scripts['codex:preflight'], 'node scripts/htyc.mjs codex:preflight');
+  const { SUBCOMMANDS } = await import('../../../htyc.mjs');
+  const defaults = SUBCOMMANDS['codex:preflight'].args;
   assert.deepEqual(defaults, ['--json']);
   assert.equal(f.summary([...defaults, '--', '--fresh']).mode, 'fresh');
   f.put(canonicalPlan, canonicalBody());

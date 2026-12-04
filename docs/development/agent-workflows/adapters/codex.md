@@ -43,9 +43,9 @@ Routine 순서는 이 문서에 있습니다. Cold-start 2단계가 보내는 [�
 ## Repository workflow entry
 
 ```sh
-pnpm codex:workflow -- --request '변경 원인을 분석해줘.' --mode fresh --json
-pnpm codex:workflow -- --request '지정 작업을 분석해줘.' --mode resume --plan .plans/example-plan.md --json
-pnpm codex:preflight -- --fresh
+node scripts/htyc.mjs codex:workflow -- --request '변경 원인을 분석해줘.' --mode fresh --json
+node scripts/htyc.mjs codex:workflow -- --request '지정 작업을 분석해줘.' --mode resume --plan .plans/example-plan.md --json
+node scripts/htyc.mjs codex:preflight -- --fresh
 ```
 
 `codex/workflow-entry.mjs`의 `prepareCodexWorkflow`는 공통 intake/context/readset → 기존 Codex delegation/dispatch 추천 → 공통 bounded lane 검증을 연결합니다. CLI는 현재 요청의 deterministic 진단이며 provider·native agent를 실행하지 않습니다. API 입력은 정해진 key만 받고 그 밖 key는 `Unsupported workflow input: <key>` TypeError입니다(삭제된 runtime evidence·admission 입력이 조용히 무시되지 않게). 명시한 plan 외에 local memory를 탐색하지 않습니다.
@@ -105,8 +105,8 @@ cohort 품질 근거·독립 QA를 마칠 때까지 Q(routine으로 쓰지 않�
 운영 procedure는 model-mediated이며 script/schema만으로 task의 실제 의미나 권한을 인증하지 않습니다.
 
 아래 반복 절차는 repository skill(`.agents/skills`)로 호출합니다. 진입은 `$knu-workflow`, 위임(2·3·5단계)은 `$knu-delegate`,
-독립 리뷰는 `$knu-review`, 수락·정산(6·7단계)은 `$knu-settle`입니다. Skill은 이 문서가 안내하는 `package.json` script(진입은
-[Repository workflow entry](#repository-workflow-entry))와 `scripts/agents/common/review-criteria-selection.mjs`·`scripts/agents/common/review-context-inputs.mjs`·`scripts/agents/common/review-prejudgment-phrases.mjs`, dispatch 전 결정적 검사 `scripts/agents/common/red-reason-check.mjs`·`scripts/agents/common/citation-check.mjs`·`scripts/agents/common/plan-shape-check.mjs`·`scripts/agents/common/plan-reference-check.mjs`·`scripts/agents/common/mutation-harness.mjs`·`scripts/agents/common/runner-log-check.mjs`·`scripts/agents/common/review-stop-analysis.mjs`만 호출하고 규칙은 이 문서와 링크된 문서가 소유합니다. Parent 전용이라 child 역할 파일은 `[[skills.config]]`의 `enabled = false`로 넷 다 끕니다.
+독립 리뷰는 `$knu-review`, 수락·정산(6·7단계)은 `$knu-settle`입니다. Skill은 이 문서가 안내하는 진입 dispatcher 하위 명령(`node scripts/htyc.mjs <하위 명령>`, `package.json` alias와 같은 이름. 진입은
+[Repository workflow entry](#repository-workflow-entry))과 `scripts/agents/common/review-criteria-selection.mjs`·`scripts/agents/common/review-context-inputs.mjs`·`scripts/agents/common/review-prejudgment-phrases.mjs`, dispatch 전 결정적 검사 `scripts/agents/common/red-reason-check.mjs`·`scripts/agents/common/citation-check.mjs`·`scripts/agents/common/plan-shape-check.mjs`·`scripts/agents/common/plan-reference-check.mjs`·`scripts/agents/common/mutation-harness.mjs`·`scripts/agents/common/runner-log-check.mjs`·`scripts/agents/common/review-stop-analysis.mjs`만 호출하고 규칙은 이 문서와 링크된 문서가 소유합니다. Parent 전용이라 child 역할 파일은 `[[skills.config]]`의 `enabled = false`로 넷 다 끕니다.
 
 새 세션/일반 task의 cold-start 순서:
 
@@ -125,9 +125,9 @@ cohort 품질 근거·독립 QA를 마칠 때까지 Q(routine으로 쓰지 않�
 4. **권한 확인**: 이 cohort 결정과 현재 사용자 업무 권한을 함께 확인합니다. 원래 권한이 부족하거나 범위를 늘리는 경우에만
    해당 경계를 협의합니다. Lane별 허가 packet은 없습니다. 후보 자격은 routing이, 호출 시점의 (역할, model) 쌍은 hook이,
    완료는 hook 기록 대조가 확인합니다.
-5. **Native 실행**: `pnpm codex:delegate -- lanes --spec <spec> --out <파일>`이 spec의 Pass 2 ID·digest를 계산해
+5. **Native 실행**: `node scripts/htyc.mjs codex:delegate -- lanes --spec <spec> --out <파일>`이 spec의 Pass 2 ID·digest를 계산해
    `prepareCodexWorkflow()`·`createDispatchRecommendation()`으로 `{schema, dispatchToken, lanes, dispatches}` 파일을 씁니다.
-   `dispatchToken`은 Parent가 spec에 위임마다 새로 정하며 CLI는 형식만 검사합니다. 그 파일을 `pnpm codex:register -- --dispatch <파일>`로 등록한 뒤 출력된
+   `dispatchToken`은 Parent가 spec에 위임마다 새로 정하며 CLI는 형식만 검사합니다. 그 파일을 `node scripts/htyc.mjs codex:register -- --dispatch <파일>`로 등록한 뒤 출력된
    `spawnArguments`(lane id와 token으로 만든 `task_name` 포함)를 실제 도구에 그대로 전달하되 완료 packet도 함께 전달합니다.
    출력의 `digest`는 수락 때 대조합니다. 등록이 없거나 인자가 다르면 hook이 spawn을
    deny합니다([등록·수락](./codex-native-registry.md#subagent-hook-guardrail과-완료-관측)).
@@ -135,7 +135,7 @@ cohort 품질 근거·독립 QA를 마칠 때까지 Q(routine으로 쓰지 않�
    지원/권한 불명은 Astra/direct 또는 handoff이지 generic role·새 root·서버로 우회할 이유가 아닙니다.
 6. **결과·독립 QA**: 반환 child/task/source와 실제 oracle/회귀·독립 결과를 대조하고 `codex:completion`과
    [criterion별 QA](../qa.md#portable-qa-packet)로 확인합니다. Parent/default는 Astra이며 최종 QA reviewer는 계층과 무관하게 `knu_reviewer`(effort pin xhigh)와 `review` profile model(GPT-6.2 Sol, [DA-026](../agentic-architecture-decisions.md#routine-model-gpt62-sol))입니다.
-   완료로 받을 child는 `pnpm codex:accept -- --task <task_name> --role <agent_type> --model <계약 model>`로 수락하고 출력의
+   완료로 받을 child는 `node scripts/htyc.mjs codex:accept -- --task <task_name> --role <agent_type> --model <계약 model>`로 수락하고 출력의
    `registrationDigest`가 등록 때의 `digest`와 같은지 확인하며, 수락한 child는 후속 작업을 주지 않습니다. Reviewer는 `codex:delegate -- review-run`이 등록하고 `review-run.json`에 쓴 spawn 인자로 spawn·수락하며 결과의 `dispatchId`는 그 round의 `reviewId`입니다.
    `prepareLeaderSynthesis()`에 Parent session의 hook 기록·수락 기록과 그 dispatch의 token을 넘겨 failed/blocked/conflicting evidence를 보존하고,
    hook 기록이 없거나 bind·등록 봉인·계약 model·역할 effort·수락 기록과 맞지 않는 completed와 self-PASS를 수용하지 않습니다([완료 관측](./codex-native-registry.md#subagent-hook-guardrail과-완료-관측)).

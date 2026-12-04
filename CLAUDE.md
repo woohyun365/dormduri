@@ -6,9 +6,9 @@
 `docs/development/agent-workflows/adapters/claude-code.md`에서 확인합니다.
 
 - 표준 interactive 시작: `claude --permission-mode auto`
-- Git/계획 진단: `pnpm claude:preflight -- --mode fresh`
-- 공통 요청·문서 경로: `pnpm claude:workflow -- --mode fresh --request '변경 내용을 설명해줘.'`
-- KNU 위임·리뷰·정산: `/knu-delegate`·`/knu-review`·`/knu-settle` skill(내부는 `pnpm claude:native prepare`·`review`·`settle`)
+- Git/계획 진단: `node scripts/htyc.mjs claude:preflight -- --mode fresh`
+- 공통 요청·문서 경로: `node scripts/htyc.mjs claude:workflow -- --mode fresh --request '변경 내용을 설명해줘.'`
+- KNU 위임·리뷰·정산: `/knu-delegate`·`/knu-review`·`/knu-settle` skill(내부는 `node scripts/htyc.mjs claude:native prepare`·`review`·`settle`)
 - 사용자 선택 질문: 사용자와 대화하는 Lead는 사용자가 정해야 하는 선택을 `AskUserQuestion`으로 묻고 권장안을 첫 선택지로 둡니다. 세부는 adapter의 [사용자 질문 수단](docs/development/agent-workflows/adapters/claude-code.md#사용자-질문-수단)을 따릅니다.
 - 재개: 명시적인 `.plans` 경로와 현재 source를 대조합니다.
 

@@ -100,6 +100,11 @@
     "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
+    "name": "htyc-dispatcher-only",
+    "paths": ["scripts/htyc.mjs"],
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+  },
+  {
     "name": "github-documentation-only",
     "paths": [".github/PULL_REQUEST_TEMPLATE.md", ".github/SECURITY.md"],
     "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]

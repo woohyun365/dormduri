@@ -115,14 +115,14 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 - `impactRisk`는 요청 문장의 intake 위험과 비교하지 않습니다. 요청에 `배포`가 있어도 `bounded-standard`에 선언 위험으로
   등록되고 `requestRisk`에 두 위험이 남습니다. `high`를 적고 `complex-critical`을 고를 수 있습니다. Explorer 읽기·추출도 같습니다.
 - 정산 전에 Parent는 evidence로 옮길 주장만 골라 그 URL 원문(raw, `curl` 등. WebFetch 요약이 아님)을 직접 받고,
-  `node scripts/agents/common/quote-check.mjs --task <taskId> --response <response.json> --select <선택 JSON> --out <출력 JSON>`으로
+  `node scripts/htyc.mjs common:quote-check --task <taskId> --response <response.json> --select <선택 JSON> --out <출력 JSON>`으로
   대조합니다. 선택 JSON은 `[{ "url", "quote", "raw": <원문 파일> }]`이고 `response.json`은 첫 `settle` 결과의
   `quoteCheckResponsePath`입니다(`/knu-settle`). 출력 파일은 저장소 안이면서 native task evidence(`.artifacts/tools/claude-native/`) 밖인 ignored 경로(예: 그 작업의 계획 증거 경로 `.artifacts/plans/<umbrella Plan ID>/<bounded Plan ID>/`. `.artifacts` 바로 아래 새 디렉터리는 layout guard가 `artifacts-unknown-child`로 막습니다)에 둡니다. 저장소 밖(scratchpad 포함)이나 task evidence 안 파일은 정산이 `quote-check-output-unreadable`로 거부합니다.
   `found`만 evidence 후보이고 나머지는 제외입니다. 인용이 질문의 답인지는 Parent가 판단해 판정에 남깁니다.
 
 ## 2. 등록과 호출
 
-- `pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native prepare --spec <absolute-spec-path>`
+- `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native prepare --spec <absolute-spec-path>)`
 - 출력의 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`)을 **그대로** Agent 도구 입력으로 씁니다. 짧은
   `agentInput`(marker 한 줄, hook이 prompt를 주입)도 출력에 남지만 기본 경로가 아닙니다. 등록은 권한 승인이 아닙니다.
 - 완료 알림을 받으면 `/knu-settle`로 정산합니다. 독립 QA가 필요하면 `/knu-review`를 먼저 따릅니다.
@@ -134,9 +134,9 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 [Recovery](../../../docs/development/agent-workflows/adapters/claude-code.md#recovery)를 따릅니다. 같은 task는 다시 호출할 수 없고
 재시도는 한 번입니다. 실행·관측된 task는 `release`하지 않고 정산합니다. `release`한 task는 결속 재시도의 1차가 될 수
 없습니다(`recovery-not-ran`). 관측 없이 끝난 task는 child 종료를 확인한 뒤
-`pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native release --task <taskId> --ended`로 닫고 새로 `prepare`합니다.
+`(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --ended)`로 닫고 새로 `prepare`합니다.
 등록했지만 Agent를 호출하지 않은 task(`attempt.json` 없음)는
-`pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native release --task <taskId> --not-dispatched`로 취소합니다. Hook 장애로 실행된
+`(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --not-dispatched)`로 취소합니다. Hook 장애로 실행된
 child도 `attempt.json`이 없으므로 child가 실행되지 않았음을 먼저 확인합니다. 취소한 task는 호출할 수 없습니다.
 
 재시도는 실패한 1차 task에 결속합니다.

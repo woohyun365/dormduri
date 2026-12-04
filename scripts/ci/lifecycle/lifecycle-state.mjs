@@ -415,7 +415,7 @@ const PROJECT_RULES = {
           failure(
             'P-INIT',
             'repo binding 없음',
-            'repo binding(.htc/config.json 또는 binding의 제품 root 대응)',
+            'repo binding(.htyc/config.json 또는 binding의 제품 root 대응)',
           ),
         ],
   // The grade is always computed (a missing grade is feature, an unknown one an input error); the record is reviewed.
