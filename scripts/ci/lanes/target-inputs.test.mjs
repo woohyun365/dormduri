@@ -126,17 +126,6 @@ const tasksOf = (path) => {
 const selectsAny = (path, prefix) => [...tasksOf(path)].some((task) => task.startsWith(prefix));
 const nxJson = JSON.parse(readFileSync(resolve(repoRoot, 'nx.json'), 'utf8'));
 
-// Any code file can import across projects, test files and tool scripts included, so a change to one can add a project
-// dependency that the project graph boundary check rejects; production inputs alone miss test and tool files.
-test('every tracked code file selects the project graph boundary check', () => {
-  const code = [...tracked].filter((path) => /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(path));
-  assert.ok(code.length > 1000, `the scan must see the tracked code files (${code.length})`);
-  assert.deepEqual(
-    code.filter((path) => !tasksOf(path).has('e2e:ci:graph-boundary')),
-    [],
-  );
-});
-
 // The repository policy target runs the guards of the selection rules (the CI target table, the target inputs and the
 // test ownership through each runner's configuration), so the files that hold those rules select it.
 test('the project, workspace and test runner configuration files select the repository policy target', () => {
@@ -152,6 +141,37 @@ test('the project, workspace and test runner configuration files select the repo
   );
 });
 const graph = loadProjectGraph({ cwd: repoRoot });
+
+// Any code file of a project can import across projects, test files and tool scripts included, so a change to one can
+// add a project dependency that the project graph boundary check rejects; production inputs alone miss test and tool
+// files. A code file outside every project adds no project dependency, so it does not select the check (project settings
+// and CI pipeline files still do): a new code path that no other target reads stays uncovered and keeps every row
+// (fail-open).
+test('every tracked code file of a project, and no other code file, selects the project graph boundary check', () => {
+  const roots = Object.values(graph.nodes)
+    .map((node) => node.data.root)
+    .filter((root) => root && root !== '.');
+  const inProject = (path) => roots.some((root) => path.startsWith(`${root}/`));
+  const code = [...tracked].filter((path) => /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(path));
+  const projectCode = code.filter(inProject);
+  const outside = code.filter((path) => !inProject(path));
+  assert.ok(
+    projectCode.length > 1000,
+    `the scan must see the project code files (${projectCode.length})`,
+  );
+  assert.ok(
+    outside.length > 10,
+    `the scan must see code files outside every project (${outside.length})`,
+  );
+  assert.deepEqual(
+    projectCode.filter((path) => !tasksOf(path).has('e2e:ci:graph-boundary')),
+    [],
+  );
+  assert.deepEqual(
+    outside.filter((path) => tasksOf(path).has('e2e:ci:graph-boundary')),
+    [],
+  );
+});
 
 // The workspace paths a named input lists: literal files, and the directory of each `<directory>/**/*` entry.
 function namedInputPaths(name) {

@@ -63,7 +63,7 @@
   {
     "name": "lint-staged-config",
     "paths": [".lintstagedrc.mjs"],
-    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-database-infra",
@@ -97,12 +97,12 @@
   {
     "name": "agent-guidance-only",
     "paths": ["scripts/agents/codex/session-preflight.mjs"],
-    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "htyc-dispatcher-only",
     "paths": ["scripts/htyc.mjs"],
-    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "github-documentation-only",
@@ -502,17 +502,17 @@
   {
     "name": "common-agent-workflow-scripts-select-policy-rows",
     "paths": ["scripts/agents/common/workflow-entry.mjs"],
-    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "agent-plan-store-selects-policy-rows",
     "paths": ["scripts/agents/common/plan-store.mjs"],
-    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "agent-adapter-contract-selects-policy-rows",
     "paths": ["scripts/agents/common/adapter-contract.mjs"],
-    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "agent-skill-test-selects-policy-rows",
@@ -522,7 +522,7 @@
   {
     "name": "agent-native-session-selects-policy-rows",
     "paths": ["scripts/agents/claude/native-session.mjs"],
-    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "agent-review-skill-selects-policy-rows",

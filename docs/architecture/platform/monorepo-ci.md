@@ -72,12 +72,13 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
 - 행은 준비(DB schema migrate, 준비 script, Playwright headless shell 설치)를 한 번 하고 target마다 Nx task 하나를 시간 기록과
   함께 돌린다(`scripts/ci/lanes/run-ci-row.mjs`). 같은 행에서 이미 돈 의존 task(Web build)는 다시 돌리지 않는다. 의존 일부만 행에서
   돌았으면(백오피스 Web e2e는 행의 백오피스 Web build와 행 밖 백오피스 API build에 기댐) 행 밖 의존을 먼저 따로 돌린다.
-- Web-only 변경은 API 행을 돌리지 않는다. 최상위 `e2e` project가 app의 production input을 읽으므로 app 제품 code 변경은 e2e 행도
-  돌리고, app test 파일만 바꾼 변경은 돌리지 않는다.
+- Web-only 변경은 API 행을 돌리지 않는다. 최상위 `e2e` project가 app의 production input을 읽으므로 app 제품 code 변경은 e2e 행에서
+  cross-app e2e target도 돌리고, app test 파일만 바꾼 변경은 e2e 행에서 project graph 경계 검사만 돌린다(아래 graph 검사 문단).
 - 두 API가 함께 쓰는 `packages/database`·`packages/shared`·`packages/legal/*` 변경은 그 production input을 `^production`으로 읽는
   app target을 함께 고른다.
-- Docs-only 변경은 repository policy 행만 돌린다. API test가 읽는 문서(`apiTestReads`)를 바꾸면 API test target도, infra 계약이
-  읽는 문서(`infraContractReads`)를 바꾸면 infra 계약 target도 고른다.
+- Docs-only 변경은 product 행을 돌리지 않고 governance profile의 저장소 정책·저장소 도구·agent workflow 행을 돌린다. API test가 읽는
+  문서(`apiTestReads`)를 바꾸면 API test target도, infra 계약·infra script가 읽는 문서(`infraContractReads`·`infraScriptReads`, 예:
+  `docs/README.md`)를 바꾸면 그 infra target도 고른다.
 - Agent workflow(host 설정, agent script·test·문서), repository 지원 script·설정 변경은 repository policy 행과 agent workflow 행을
   돌린다. Agent workflow test가 읽는 product 파일은 `agent-workflow:ci:test`의 inputs다.
 - `dev` push 전체 실행은 실패한 행마다 그 push 범위의 PR plan이 그 행을 골랐는지 summary에 적고, 고르지 않았으면 누락, 골랐으면
@@ -104,8 +105,10 @@ target 표, target inputs 대조, test 소속)는 repository policy target(`ci-t
 (`package.json`·`project.json`·`nx.json`)과 test runner 설정(vitest·Playwright config)을 inputs로 읽어 규칙을 바꾼 PR에서 골라진다.
 어느 runner도 수집하지 않는 새 test 파일만 더한 PR은 `dev` push 전체 실행이 잡는다. 어떤 project도 최상위 `e2e`에 의존하지 않는다는
 방향은 `scripts/ci/lanes/project-graph-boundary.mjs`가 e2e project의 `ci:graph-boundary` target에서 graph로 검사한다. test 파일과 도구
-script의 import도 project 의존을 만들므로 이 target의 inputs는 모든 code 파일(named input `projectSources`)과 project 설정이고, code를
-바꾼 PR마다 이 target만 든 `e2e` 행(static profile)이 돈다. 같은 검사가 모든 project의 `package.json` `nx.tags`(scope·type 하나씩, 표에 있는
+script의 import도 project 의존을 만들므로 이 target의 inputs는 project마다 그 code 파일(named input `projectSources`를 입력 객체
+`projects: "*"`로 읽음)과 project 설정이고, project의 code를 바꾼 PR마다 `e2e` 행이 이 target을 돈다(다른 e2e target을 고르지 않았으면
+이 target만 든 static profile 행). project 밖 code 파일(`scripts/agents/**`, `scripts/htyc.mjs`, root 설정 module)은 project 의존을
+만들지 않아 이 target을 고르지 않는다. 같은 검사가 모든 project의 `package.json` `nx.tags`(scope·type 하나씩, 표에 있는
 값)와 graph의 모든 의존(static·implicit)에 tag 허용 표를 적용하고, `@repo/<domain>-contract`·`-util` 이름의 type tag와 contract·util
 type의 외부 runtime 의존(`zod`만)을 대조한다(표는 그 script의 상수, library type 표의 원본은
 [code 단위 결정 기록](../decisions/infra.md#infraarchcode-unit)). image Dockerfile의 workspace COPY·build 줄은
@@ -330,12 +333,14 @@ Job-rounded billed-minute advisory budget:
 | Agent workflow      |  7 minutes |
 
 Product 영역이 없는 PR(Docs-only, Docs/config/tooling, Agent workflow)은 plan, governance job의 repository policy·repository
-tools·agent workflow 행, CI summary를 실행한다(pull request에서는 Lifecycle gate도). 행 선택이 비슷하므로 Agent workflow 분류는 변경
+tools·agent workflow 행, CI summary를 실행한다(pull request에서는 Lifecycle gate도). project 안 code(agent test `scripts/ci/agents/**`,
+`scripts/ci/**` 같은 도구 project)를 바꾸면 project graph 경계 검사만 든 static `e2e` 행이, infra가 읽는 문서를 바꾸면 그 infra
+행이 더해진다. 행 선택이 비슷하므로 Agent workflow 분류는 변경
 경로로 고른다: agent 지침·adapter·script·test·host 설정을 바꾼 PR이다. 성능 collector의 surface는 영역 기준이라 이 셋을
 `docs-config-tooling-only`로 묶는다. 그래서 Agent workflow 예산은 collector의 advisory budget fixture에 두지 않고
 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)의 분류별 표본으로 판정한다.
 위 Agent workflow 목표(wall 4m, job 분 올림 합 7분)는 옛 job 그래프(classify, Repository policy gate, Agent workflow gate)의
-agent-only 표본 14개 p95에서 정한 회귀 방지선이다. 새 job 그래프(plan, governance 행, Lifecycle gate, CI summary)의 선은 merge 뒤
+agent-only 표본 14개 p95에서 정한 회귀 방지선이다. 새 job 그래프(plan, governance 행과 위에서 더해지는 행, Lifecycle gate, CI summary)의 선은 merge 뒤
 product 영역이 없는 PR 표본 3 run 이상의 wall과 job 분 올림 합으로 다시 쓴다(표본 10개 전에는 p95를 게시하지
 않음). 그 중앙값이 같은 모양 옛 표본의 중앙값보다 늘면 측정을 보이고 Owner가 정한다. Agent workflow 행 자체의 길이는 agent test
 분할(OSS lane)이 받는다. 옛 표본과 classify·Agent workflow gate 몫의 기록은

@@ -80,7 +80,7 @@
       "{workspaceRoot}/apps/api/prisma/seed-data/reference/legal/terms-of-service-first-revision.draft.json",
       "{workspaceRoot}/apps/api/prisma/seed-data/reference/legal/version-seed-rows.json"
     ],
-    "projectSources": ["{workspaceRoot}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    "projectSources": ["{projectRoot}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
     "testRunnerConfigs": [
       "{workspaceRoot}/**/vitest.config*.{ts,mts,mjs,js}",
       "{workspaceRoot}/**/playwright*.config.{ts,mts,mjs,js}"
