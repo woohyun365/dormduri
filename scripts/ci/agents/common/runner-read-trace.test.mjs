@@ -192,7 +192,7 @@ spawnSync('python3', ['-c', 'pass']);
 const spawnProbe = (body) => `
 import { chmodSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { relative } from 'node:path';
+import { dirname, relative } from 'node:path';
 const OUT = process.env.OUTSIDE;
 const ROOT = process.cwd();
 writeFileSync(OUT + '/a', 'a\\n');
@@ -226,6 +226,16 @@ test('spawns whose places and arguments are all outside the repository are close
 test('spawns with a place or argument in the repository, a shell or a binary outside the table stay open (OSS-RL P7 ③a RED R1)', () => {
   for (const [name, body] of [
     ['git in the repository working directory', "spawnSync('git', ['status']);"],
+    // Places alone: no argument names a path and the env has no GIT_ value (a session's GIT_EDITOR would resolve from the
+    // place too), so only the working directory (in the repository, or holding it) opens it.
+    [
+      'diff with options only in the repository working directory',
+      "spawnSync('diff', ['--version'], { env: { PATH: process.env.PATH } });",
+    ],
+    [
+      'git in a directory holding the repository',
+      "spawnSync('git', ['--version'], { cwd: dirname(ROOT), env: { PATH: process.env.PATH } });",
+    ],
     ['git -C <root>', "spawnSync('git', ['-C', ROOT, 'status'], at);"],
     [
       'git --git-dir=<root>/.git',
