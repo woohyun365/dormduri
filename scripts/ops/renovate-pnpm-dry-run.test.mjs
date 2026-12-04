@@ -17,16 +17,13 @@ import {
 const repoRoot = process.cwd();
 const fixture = parseDryRunFixture(
   JSON.parse(
-    readFileSync(
-      resolve(repoRoot, 'scripts/dependencies/fixtures/renovate-pnpm-dry-run.json'),
-      'utf8',
-    ),
+    readFileSync(resolve(repoRoot, 'scripts/ops/fixtures/renovate-pnpm-dry-run.json'), 'utf8'),
   ),
 );
 const repositoryConfig = JSON.parse(readFileSync(resolve(repoRoot, 'renovate.json'), 'utf8'));
 const { packageManager } = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8'));
 const lookupLog = readFileSync(
-  resolve(repoRoot, 'scripts/dependencies/fixtures/renovate-local-lookup.ndjson'),
+  resolve(repoRoot, 'scripts/ops/fixtures/renovate-local-lookup.ndjson'),
   'utf8',
 );
 const lookupRecords = () =>

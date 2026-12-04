@@ -220,7 +220,7 @@ PR로 되돌린다.
 Dashboard 승인 줄로 보인다.
 
 원본 hosted job log는 Git으로 추적하지 않는 `.artifacts/tools/dependency-automation/`에 둔다. 재현 가능한 account-free
-lookup과 canonical lockfile rehearsal은 `pnpm dependency:renovate:dry-run`과 `scripts/dependencies/`가 소유한다.
+lookup과 canonical lockfile rehearsal은 `pnpm dependency:renovate:dry-run`과 `scripts/ops/`가 소유한다.
 
 ## Provider-independent 검증
 

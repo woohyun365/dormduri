@@ -8,12 +8,12 @@ import { pathToFileURL } from 'node:url';
 
 import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { buildDependencyFingerprint } from './dependency-fingerprint.mjs';
-import { parseAffectedLogLine } from '../lanes/affected-projects.mjs';
-import { classifyWithProjects } from '../lanes/classify-changes.mjs';
+import { ROWS, parsePlanLogLine } from '../lanes/ci-plan.mjs';
+import { rowOfJob } from '../lanes/ci-summary.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const ansiPattern = /\u001b\[[0-9;]*m/gu;
-// Every lane job restores the pnpm store through .github/actions/setup-workspace with a key that follows the run head
+// Every profile job restores the pnpm store through .github/actions/setup-workspace with a key that follows the run head
 // lockfile. Only the dev-push cache-warm workflow saves the store, so a pull request into dev restores dev's entry, and a
 // miss is expected when the run head lockfile differs from the dev lockfile the run could restore. A run that cannot
 // restore dev's entries (a push to main, a pull request into main) has no store to restore.
@@ -40,15 +40,22 @@ export function runnerClass(label) {
   return null;
 }
 
+const ROW_AREA = new Map(ROWS.map((row) => [row.id, row.area]));
+const AREAS = ['agentWorkflow', 'api', 'backoffice', 'e2e', 'infra', 'repoPolicy', 'shared', 'web'];
+
+// The area a job checked: a profile matrix job's row area, or the lane of a job from before the profile jobs.
 function jobLane(job) {
+  if (job.name === 'Plan CI rows') return 'plan';
   if (job.name === 'Classify changed surfaces') return 'classify';
+  if (job.name === 'CI summary') return 'summary';
+  const row = rowOfJob(job.name);
+  if (row) return ROW_AREA.get(row);
   if (job.name === 'Repository policy gate') return 'repoPolicy';
   if (job.name === 'Agent workflow gate') return 'agentWorkflow';
   if (job.name === 'Shared contract gate') return 'shared';
   if (job.name.startsWith('API validation')) return 'api';
   if (job.name.startsWith('Web validation')) return 'web';
   if (job.name.startsWith('Infrastructure validation')) return 'infra';
-  if (job.name === 'CI summary') return 'summary';
   return null;
 }
 
@@ -59,10 +66,8 @@ export function classifyPerformanceSurface(classification) {
   return `${selectedProducts[0]}-only`;
 }
 
-function expectedObservedLanes(classification) {
-  return ['repoPolicy', 'agentWorkflow', 'shared', 'api', 'web', 'infra'].filter(
-    (lane) => classification[lane],
-  );
+function areaClassification(areas) {
+  return Object.fromEntries(AREAS.map((area) => [area, areas.includes(area)]));
 }
 
 function sameValues(left, right) {
@@ -167,31 +172,21 @@ export function buildRunEvidence({
     };
   });
   const parsedLog = parseRunLog(log);
-  // The run's own Nx affected result (the classify job's log line) with the path rules. A failed Nx run (`failed`) keeps
-  // every lane, as CI does. A run without the line ran before Nx selected the product lanes: today's rules cannot
-  // reproduce its selection, so its expected lanes are unknown (null) and only the observed jobs describe it.
-  const affectedLine = parseAffectedLogLine(log);
-  const affectedProjects = affectedLine ?? null;
+  // The run's own plan (the plan job's log line): its rows, or every row for a fail-open plan. A run without the line ran
+  // before the plan job: today's plan cannot reproduce its selection, so its expected rows are unknown (null) and only
+  // the observed jobs describe it.
+  const planned = parsePlanLogLine(log);
+  const plannedRows = planned?.rows ?? null;
   const classification =
-    affectedLine === undefined ? null : classifyWithProjects(changedPaths, affectedProjects);
-  const observedSelectedLanes = unique(
-    jobs
-      .filter((job) => job.conclusion !== 'skipped')
-      .map(jobLane)
-      .filter(Boolean),
+    plannedRows === null
+      ? null
+      : areaClassification(plannedRows.map((row) => ROW_AREA.get(row)).filter(Boolean));
+  const ranJobs = jobs.filter((job) => job.conclusion !== 'skipped');
+  const observedSelectedLanes = unique(ranJobs.map(jobLane).filter(Boolean));
+  const observedRows = unique(ranJobs.map((job) => rowOfJob(job.name)).filter(Boolean));
+  const observedClassification = areaClassification(
+    observedSelectedLanes.filter((lane) => !['plan', 'classify', 'summary'].includes(lane)),
   );
-  const observedComparableLanes = observedSelectedLanes.filter(
-    (lane) => lane !== 'classify' && lane !== 'summary',
-  );
-  const observedClassification = {
-    agentWorkflow: observedComparableLanes.includes('agentWorkflow'),
-    api: observedComparableLanes.includes('api'),
-    infra: observedComparableLanes.includes('infra'),
-    repoPolicy: observedComparableLanes.includes('repoPolicy'),
-    shared: observedComparableLanes.includes('shared'),
-    storybook: false,
-    web: observedComparableLanes.includes('web'),
-  };
   const failedJobs = completedJobs.filter((job) => job.conclusion === 'failure');
   const cancelledJobs = completedJobs.filter((job) => job.conclusion === 'cancelled');
   const wastedJobs = completedJobs.filter((job) =>
@@ -241,18 +236,17 @@ export function buildRunEvidence({
     attempt: run.run_attempt,
     cache: cacheEvidence,
     change: {
-      affectedProjects,
-      affectedResult:
-        affectedLine === undefined ? 'not-in-log' : affectedLine === null ? 'failed' : 'nx',
       changedPaths,
       classification,
       expectedSurface: classification === null ? null : classifyPerformanceSurface(classification),
-      observedSurface: classifyPerformanceSurface(observedClassification),
+      failOpen: planned?.failOpen ?? null,
+      observedRows,
       observedSelectedLanes,
+      observedSurface: classifyPerformanceSurface(observedClassification),
+      planMode: planned?.mode ?? null,
+      plannedRows,
       selectionMatchesObservedJobs:
-        classification === null
-          ? null
-          : sameValues(expectedObservedLanes(classification), observedComparableLanes),
+        plannedRows === null ? null : sameValues(plannedRows, observedRows),
       surface: classifyPerformanceSurface(observedClassification),
     },
     conclusion: run.conclusion,

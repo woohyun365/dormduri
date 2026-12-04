@@ -6,8 +6,8 @@ Sentry는 Web browser runtime error, unexpected Next.js server/edge exception, s
 
 ## Account-free 구현 검증
 
-외부 계정·DSN·token 없이 Web CI가 Web lane PR마다 검증한다(unit gate의 `src/observability/sentry/__tests__` 등, static/build
-gate의 `pnpm web:sentry:verify-build`). 이 검증은 다음을 확인한다.
+외부 계정·DSN·token 없이 CI가 Web 행을 고른 PR마다 검증한다(`web-unit` 행의 `src/observability/sentry/__tests__` 등, `web` 행의
+`ci:sentry:verify` target, 로컬 `pnpm web:sentry:verify-build`). 이 검증은 다음을 확인한다.
 
 - client/node/edge 설정 선택과 production evidence gate
 - privacy scrub, 같은 Error 중복 방지, provider rejection fail-open
@@ -15,8 +15,8 @@ gate의 `pnpm web:sentry:verify-build`). 이 검증은 다음을 확인한다.
 - Sentry SDK 외부 feature import 금지
 - upload-disabled production build와 public source map 부재
 
-Storybook 정적 산출물에 외부 Sentry intake 설정이 없는지는 자동 검사가 없다. Web CI는 Storybook 소유 변경에서만 Storybook을
-build하고 그 산출물을 검사하지 않는다.
+Storybook 정적 산출물에 외부 Sentry intake 설정이 없는지는 자동 검사가 없다. CI는 Web Storybook target을 고르는 변경에서만
+Storybook을 build하고 그 산출물을 검사하지 않는다.
 
 이 결과는 managed intake나 source-map symbolication 성공을 의미하지 않는다.
 

@@ -9,7 +9,8 @@
 ## 현재 repository 상태
 
 - account-free Sentry SDK·privacy·sampling·release contract 구현은 완료되어 있다.
-- Account-free 검사는 외부 Sentry account 없이 Web CI가 PR마다 돈다(unit gate와 `pnpm web:sentry:verify-build`).
+- Account-free 검사는 외부 Sentry account 없이 CI가 Web 행을 고른 PR마다 돈다(`web-unit` 행의 unit test와 `web` 행의 `ci:sentry:verify`
+  target, 로컬 `pnpm web:sentry:verify-build`).
 - Production capture와 source-map upload는 managed evidence가 없으면 no-op이다.
 - 실제 managed intake, source-map symbolication, provider-side privacy 설정은 아직 검증하지 않았다.
 - 현재 component 상태는 실패가 아니라 배포 대상이 정해지지 않은 `PENDING_TARGET`다.
@@ -71,8 +72,8 @@
 
 ### 1. Account-free baseline 재확인
 
-- 배포할 commit의 Web CI 결과에서 unit gate(SDK, privacy, sampling)와 static/build gate(upload-disabled build의
-  `pnpm web:sentry:verify-build`)가 통과했는지 본다. Storybook 산출물의 Sentry 설정은 자동 검사가 없다.
+- 배포할 commit의 CI 결과에서 `web-unit` 행(SDK, privacy, sampling)과 `web` 행(upload-disabled build의 `ci:sentry:verify`
+  target, 로컬 `pnpm web:sentry:verify-build`)이 통과했는지 본다. Storybook 산출물의 Sentry 설정은 자동 검사가 없다.
 - BFF stdout → Alloy → Loki 경로는 [Web 운영 관측 runbook의 Local 확인](../../../operations/observability/web-bff.md#local-확인)을 따른다.
 - 이 결과는 managed Sentry intake 성공을 의미하지 않는다.
 

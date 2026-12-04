@@ -61,11 +61,15 @@ pnpm e2e:test
 
 ## CI 실행
 
-- Nx project `e2e`가 app 넷에 의존하므로(`package.json` `nx.implicitDependencies`) 이 workspace나 app 넷, 그 의존 package를 바꾼
-  pull request에서 `ci.yml`의 Cross-app e2e job이 돈다. 순서는 위 실행 절과 같다. Postgres service(loopback `5432`, admin DB URL은
-  `DATABASE_URL`)에 public schema migration, `pnpm backoffice-api:prepare`, prepared 정적 검사(`pnpm e2e:lint:prepared`·
-  `pnpm e2e:typecheck:prepared`), project graph 방향 검사, 백오피스 API·Web production build, Chromium 설치 뒤 `pnpm e2e:test`다.
-  사용자 API·Web은 local과 같이 dev server로 뜬다.
+- CI에서는 `ci.yml`의 profile job이 `e2e` 행으로 plan이 고른 target만 돌린다(`docs/development/ci/ci-surface-ownership.md`). 이 workspace의
+  파일이나 app 넷의 production input을 바꾼 pull request에서 Nx task 단위 affected가 e2e target을 고르고, lockfile 변경은 project
+  단위 affected가 이 project를 고르면 e2e target 전부를 더한다. e2e가 읽는 production input 밖의 project code(test 파일, 도구
+  script)만 바꾼 PR은 project graph 방향 검사 `ci:graph-boundary`만 골라 `e2e` 행이 static profile job에서 그 검사만 돈다. project 설정
+  (`package.json`·`project.json`)을 바꾼 PR은 Dockerfile workspace 검사 `ci:docker-workspace`도 고른다. browser profile 행의 순서는 위 실행 절과 같다. Postgres service(loopback `5432`, admin
+  DB URL은 `DATABASE_URL`)에 public schema migration, `pnpm backoffice-api:prepare`, Chromium 설치 뒤 target(`ci:lint`·
+  `ci:typecheck`, project graph 방향 검사 `ci:graph-boundary`, Dockerfile workspace 검사 `ci:docker-workspace`, `ci:test`)을
+  Nx task로 돌린다. `ci:test`는 백오피스 API·Web production build(`ci:build`)에 의존해 Nx가 먼저 돌린다. 사용자 API·Web은
+  local과 같이 dev server로 뜬다.
 - CI에서는 config의 `globalTimeout`이 run 전체 상한이다. 상한에 걸린 run도 실패로 끝나 job이 `playwright-report`와
   `test-results`를 artifact로 올린다(실패 때만, 7일). Job `timeout-minutes`는 준비 단계를 더한 바깥 상한으로 그보다 크다.
 - 어떤 project도 이 workspace에 의존하지 않는다는 방향은 `scripts/ci/lanes/project-graph-boundary.mjs`가 Nx graph로 검사한다.
@@ -97,8 +101,8 @@ pnpm e2e:test
 - 여러 app·DB를 잇는 흐름만 둔다. 한 app과 가짜 upstream으로 확인되는 흐름은 그 app의 e2e다.
 - App code는 `tsconfig.json` `paths`가 가리키는 것만 import한다: 사용자 Web의 상수·설정 module(그 module 안 import가 상대
   경로인 것)과 백오피스 e2e support. 화면 부품·server code는 import하지 않는다(ESLint가 app 안 상대 경로와 Web `@/` alias를
-  정적·동적 import 모두 막는다). 새 module이 필요하면 `paths`에 한 줄을 더한다. 그 변경은 분류기 test가 보는 입력이라
-  repo-policy lane도 켠다.
+  정적·동적 import 모두 막는다). 새 module이 필요하면 `paths`에 한 줄을 더한다. target inputs 대조 test가 그 `paths`를 읽으므로
+  그 변경은 repository policy 행도 고른다.
 - 사용자 Web 새 화면 계층의 문구는 그 기능의 content 상수(`model/*Copy.ts`)에서 import한다. 문구 상수가 없는 화면(지금 백오피스
   Web)은 role과 화면에 보이는 이름 글자로 찾는다.
 - App의 e2e는 이 workspace를 import하지 않는다(이 workspace가 백오피스 e2e support를 쓰는 방향만 있다). Lint는 아직 막지 않고,

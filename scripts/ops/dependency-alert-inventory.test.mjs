@@ -7,7 +7,7 @@ import {
   compareVersions,
   findMinimumVersionViolations,
   lockResolutionVersions,
-} from '../dependencies/dependency-health-contract.mjs';
+} from '../repo/dependency-health-contract.mjs';
 import {
   buildDependencyAlertInventory,
   parseDependencyAlertClassification,
@@ -20,7 +20,7 @@ function escapeRegExp(value) {
 const classification = parseDependencyAlertClassification(
   JSON.parse(
     readFileSync(
-      resolve(process.cwd(), 'scripts/security/fixtures/dependency-alert-classification.json'),
+      resolve(process.cwd(), 'scripts/ops/fixtures/dependency-alert-classification.json'),
       'utf8',
     ),
   ),

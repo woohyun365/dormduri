@@ -202,19 +202,13 @@
       "updateOwner": "renovate"
     },
     {
-      "name": "postgres-ci",
-      "ownerPath": ".github/workflows/api-ci.yml",
+      "name": "postgres-ci-db-profile",
+      "ownerPath": ".github/workflows/ci.yml",
       "repository": "postgres",
       "updateOwner": "renovate"
     },
     {
-      "name": "postgres-backoffice-ci",
-      "ownerPath": ".github/workflows/backoffice-ci.yml",
-      "repository": "postgres",
-      "updateOwner": "renovate"
-    },
-    {
-      "name": "postgres-cross-app-e2e-ci",
+      "name": "postgres-ci-browser-profile",
       "ownerPath": ".github/workflows/ci.yml",
       "repository": "postgres",
       "updateOwner": "renovate"

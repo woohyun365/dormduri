@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { classifyComparison } from '../ci/lanes/classify-changes.mjs';
+import { planComparison } from '../ci/lanes/ci-plan.mjs';
 
 const RECOMMENDATIONS = new Set(['cohesive', 'scope-audit-required', 'stop-and-split']);
 const DISPOSITIONS = [
@@ -247,19 +247,18 @@ export function collectBranchEvidence({
     }
   }
 
-  // The lanes CI selects: the path rules plus the Nx affected projects between the merge base and the working tree
-  // (uncommitted and untracked files included). A failed Nx run keeps every lane, as CI does. Nx also sees the excluded
-  // doNotTouch paths: `--files`, which could leave them out, cannot be combined with the `--base` its lockfile comparison
-  // needs, so the lanes can only be more than the changed paths select, never fewer.
-  const { classification, affectedProjects, affectedFailed } = classifyComparison({
-    base: mergeBase,
+  // The rows the pull request CI plan selects between the merge base and the working tree (uncommitted and untracked
+  // files included: Nx affected without a head reads the working tree). A failed Nx run or a path no CI target input
+  // covers keeps every row, as CI does. Nx also sees the excluded doNotTouch paths, so the rows can only be more than the
+  // changed paths select, never fewer. The selected lanes are the areas of those rows (named like the CI lanes before
+  // rows).
+  const plan = planComparison({
+    comparison: { base: mergeBase },
     changedPaths,
     cwd,
     ...(affected ? { affected } : {}),
   });
-  const selectedLanes = Object.entries(classification)
-    .filter(([, selected]) => selected)
-    .map(([lane]) => lane);
+  const selectedLanes = [...new Set(plan.rows.map((row) => row.area))];
   const status = runGit(['status', '--porcelain=v2', '-z'], cwd, { trim: false });
 
   return {
@@ -279,9 +278,11 @@ export function collectBranchEvidence({
     changedPaths,
     stats: summarizeStats(records, changedPaths),
     noise: classifyNoise(changedPaths),
-    classification,
-    affectedProjects,
-    affectedFailed,
+    plan: {
+      rows: plan.rows.map((row) => row.id),
+      failOpen: plan.failOpen,
+      uncovered: plan.uncovered,
+    },
     selectedLanes,
   };
 }

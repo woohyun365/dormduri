@@ -23,6 +23,18 @@ const TAGS = {
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
   '@repo/eslint-config': ['scope:tooling', 'type:config'],
+  ...Object.fromEntries(
+    [
+      'agent-workflow',
+      'ci-tooling',
+      'repo-contracts',
+      'ops-tooling',
+      'repo-artifacts',
+      'repo-git',
+      'observability-scripts',
+      'infra-scripts',
+    ].map((name) => [name, ['scope:tooling', 'type:tooling']]),
+  ),
 };
 const tooling = ['@repo/eslint-config', '@repo/tsconfig'];
 // The dependencies of the workspace graph (static unless marked), as `nx graph` reports them.
@@ -52,6 +64,23 @@ const WORKSPACE_EDGES = [
   ...tooling.map((target) => ['e2e', target]),
   ...['api', 'backoffice-api', 'web', 'backoffice-web'].map((app) => ['e2e', app, 'implicit']),
   ['infra-contract-tests', '@repo/eslint-config'],
+  // The scripts/* tooling projects import each other's modules.
+  ['ci-tooling', 'repo-artifacts'],
+  ['ci-tooling', 'infra-scripts'],
+  ['infra-scripts', 'ci-tooling'],
+  ['infra-scripts', 'repo-artifacts'],
+  ['infra-scripts', 'observability-scripts'],
+  ['observability-scripts', 'repo-artifacts'],
+  ['observability-scripts', 'infra-scripts'],
+  ['ops-tooling', 'repo-artifacts'],
+  ['ops-tooling', 'ci-tooling'],
+  ['ops-tooling', 'repo-contracts'],
+  ['repo-artifacts', 'repo-git'],
+  ['repo-artifacts', 'ci-tooling', 'dynamic'],
+  ['repo-git', 'ci-tooling'],
+  ['repo-git', 'repo-artifacts'],
+  ['agent-workflow', 'ci-tooling'],
+  ['agent-workflow', 'repo-artifacts'],
 ];
 
 // The runtime dependency fields of the package.json files, by project root (the fixture root is the project name).
@@ -128,6 +157,13 @@ test('a Legal library that depends on the shared package fails the scope constra
     [
       '@repo/legal-contract [scope:legal] may not depend on @repo/shared [scope:shared,type:contract] (static)',
     ],
+  );
+});
+
+test('an app that depends on a repository tooling project fails the type constraint', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(graph({ edges: [...WORKSPACE_EDGES, ['api', 'repo-artifacts']] })),
+    ['api [type:app-api] may not depend on repo-artifacts [scope:tooling,type:tooling] (static)'],
   );
 });
 

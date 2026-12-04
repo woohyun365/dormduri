@@ -11,7 +11,7 @@
 | E2E                              | `pnpm --dir apps/api test:e2e`         | 실제 HTTP 경계의 `test/e2e/**/*.e2e-spec.ts`                                         |
 | Stress harness                   | `pnpm --dir apps/api test:stress`      | K6/Artillery/Docker 실행기가 아닌 parser·fixture·redaction·static contract           |
 | Local aggregate                  | `pnpm api:test:ci`                     | 준비 작업 후 위 네 lane을 순차 실행                                                  |
-| CI prepared aggregate            | `pnpm api:test:ci:prepared`            | workflow에서 Shared/Prisma 준비를 마친 뒤 위 네 lane만 실행                          |
+| Prepared aggregate               | `pnpm api:test:ci:prepared`            | Shared/Prisma 준비를 마친 뒤 위 네 lane만 실행(CI 행은 lane별 `ci:test:*` target)    |
 | Coverage                         | `pnpm --dir apps/api test:cov`         | unit V8 coverage                                                                     |
 | Product typecheck                | `pnpm --dir apps/api typecheck`        | production source                                                                    |
 | Test typecheck                   | `pnpm --dir apps/api typecheck:test`   | test support와 별도 runner source                                                    |
@@ -19,9 +19,9 @@
 
 K6, Artillery, Docker load는 일반 CI aggregate에 포함하지 않는다. 승인된 로컬 rehearsal 또는 운영 evidence 수집에서 `stress:*` 명령을 별도로 실행한다.
 
-Shared contract lane의 public 명령 `pnpm shared:test`는 fresh checkout에서 단독 실행할 수 있도록 build를 선행한다. CI prepare-once 경계에서는 Shared build 후 `pnpm shared:test:prepared`를 사용하고, `pnpm shared:typecheck:test`로 test source를 별도 검사한다. Monorepo change classifier는 `packages/shared/**` 변경을 Shared lane과 API/Web consumer 검증 모두에 fan-out한다.
+Shared contract lane의 public 명령 `pnpm shared:test`는 fresh checkout에서 단독 실행할 수 있도록 build를 선행한다. CI `shared` 행은 Shared build를 한 번 한 뒤 각 package의 `ci:test`와 test source까지 보는 `ci:typecheck` target을 돌리고, local prepare-once 경계는 Shared build 후 `pnpm shared:test:prepared`·`pnpm shared:typecheck:test`다. `packages/shared/**` 변경은 그 production input을 `^production`으로 읽는 API·Web·백오피스 target도 고른다.
 
-API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:prepare`를 포함한다. workflow와 root aggregate는 `pnpm api:prepare`를 한 번 실행한 뒤 `*:prepared` 명령만 호출한다. prepared 명령은 Shared build나 Prisma generate를 암묵적으로 다시 실행하지 않는다.
+API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:prepare`를 포함한다. CI 행과 root aggregate는 `pnpm api:prepare`를 한 번 실행한 뒤 준비 없는 명령(CI는 `ci:*` target, root는 `*:prepared`)만 호출한다. prepared 명령은 Shared build나 Prisma generate를 암묵적으로 다시 실행하지 않는다.
 
 ## Authoring rules
 
@@ -37,7 +37,7 @@ API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:pre
   (`test/setup/integration-shard-sequencer.ts`). 표에 없는 새 spec은 Vitest 기본 path hash로 배정되고, 표에만 남은 지운 spec은
   `test/architecture/testing/integration-shard-sequencer.spec.ts`가 거부한다. 표는 CI shard job log(`gh run view --job <id> --log`)
   여러 run의 파일별 시간 중앙값으로 `pnpm --dir apps/api test:integration:durations -- <log>...`가 다시 쓴다.
-- `test/operations`는 API code·schema·seed를 import하거나 실행하는 DB·reference data·운영 계약과 외부 provider/release smoke의 bounded contract를 검증한다. 실제 side effect 실행은 명시적 script와 env guard를 사용한다. API code 없이 infra·문서·workflow·배포 입력만 읽는 계약(배포 image·compose·SSM, secret bundle parity, backup drill, 관측 stack·경보, release evidence 문서, DB script TLS)은 infra 계약 project [`infra/contract-tests/`](../../../infra/contract-tests/README.md)에 두고 Infrastructure static gate가 실행한다.
+- `test/operations`는 API code·schema·seed를 import하거나 실행하는 DB·reference data·운영 계약과 외부 provider/release smoke의 bounded contract를 검증한다. 실제 side effect 실행은 명시적 script와 env guard를 사용한다. API code 없이 infra·문서·workflow·배포 입력만 읽는 계약(배포 image·compose·SSM, secret bundle parity, backup drill, 관측 stack·경보, release evidence 문서, DB script TLS)은 infra 계약 project [`infra/contract-tests/`](../../../infra/contract-tests/README.md)에 두고 CI `infra-contract-tests` 행이 실행한다.
 - Stress raw artifact는 `test/stress/reports/.tmp-*`에 mode `0600`으로 만들고 종료 시 제거한다. parser와 renderer source는 `test/stress/evidence`가 소유한다.
 - `jest` runner/dependency를 재도입하지 않는다.
 - TypeScript CLI·stress 도구를 build 없이 실행하는 `package.json` script는 `node --import ./test/support/ts-esm-loader.mjs <file>.ts`를 쓴다. Loader는 `apps/api/tsconfig.json`의 compiler option으로 변환만 하고, type은 `src`도 포함하는 test tsconfig로 `typecheck:test`가 검사한다.

@@ -13,7 +13,7 @@ import {
 const baseline = parseRenovateProviderBaseline(
   JSON.parse(
     readFileSync(
-      resolve(process.cwd(), 'scripts/dependencies/fixtures/renovate-provider-app-baseline.json'),
+      resolve(process.cwd(), 'scripts/ops/fixtures/renovate-provider-app-baseline.json'),
       'utf8',
     ),
   ),
@@ -36,7 +36,7 @@ const timeoutDocument = readFileSync(
 const ownerDecision = parseRenovateProviderOwnerDecision(
   JSON.parse(
     readFileSync(
-      resolve(process.cwd(), 'scripts/dependencies/fixtures/renovate-provider-owner-decision.json'),
+      resolve(process.cwd(), 'scripts/ops/fixtures/renovate-provider-owner-decision.json'),
       'utf8',
     ),
   ),
@@ -164,7 +164,7 @@ test('keeps dependency update operations bounded and timeout recovery owner-awar
 
 test('keeps the preflight read-only and free of installation mutations', () => {
   const source = readFileSync(
-    resolve(process.cwd(), 'scripts/dependencies/renovate-provider-preflight.mjs'),
+    resolve(process.cwd(), 'scripts/ops/renovate-provider-preflight.mjs'),
     'utf8',
   );
 

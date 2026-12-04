@@ -53,7 +53,7 @@ native binary 실행, owning build를 함께 읽습니다.
 ## 회귀 검증
 
 ```bash
-node --test scripts/dependencies/dependency-health-contract.test.mjs
+node --test scripts/repo/dependency-health-contract.test.mjs
 pnpm peers check
 CI=true pnpm install --frozen-lockfile
 pnpm test:repo-policy

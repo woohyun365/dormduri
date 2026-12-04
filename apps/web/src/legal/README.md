@@ -65,9 +65,8 @@ Release handoff:
   [legal-basis.md LB-R6](../../../../docs/policies/legal-basis.md).
 - `test-support/legal-seed-documents.test.ts` checks the seed versions in effect and the first
   revision drafts: the inquiry email equals the footer address the Landing and Legal screens share
-  (`src/screens/ui/model/serviceNotices.ts`), the overseas transfer and retention tables. It runs in the Web CI lane; the change classifier also runs that lane when
-  only an API legal seed file changes (`WEB_TEST_API_SEED_FILES` in
-  `scripts/ci/lanes/classify-changes.mjs`).
+  (`src/screens/ui/model/serviceNotices.ts`), the overseas transfer and retention tables. It runs in the Web unit test target (`web:ci:test`), whose inputs include the API
+  legal seed files (`webTestSeeds` in `nx.json`), so a change to only those files selects it.
 
 Verification surface:
 

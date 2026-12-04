@@ -64,6 +64,84 @@
     "tags": [
       "scope:backoffice",
       "type:app-web"
-    ]
+    ],
+    "targets": {
+      "ci:storybook:build": {
+        "inputs": [
+          "default",
+          "^production",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:storybook:check": {
+        "dependsOn": [
+          "ci:storybook:build"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:e2e": {
+        "dependsOn": [
+          "ci:build",
+          {
+            "projects": [
+              "backoffice-api"
+            ],
+            "target": "ci:build"
+          }
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          {
+            "input": "production",
+            "projects": [
+              "backoffice-api"
+            ]
+          },
+          {
+            "input": "production",
+            "projects": [
+              "backoffice-api"
+            ],
+            "dependencies": true
+          },
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:lint": {
+        "inputs": [
+          "default",
+          "^production",
+          "lintConfig",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "eslint",
+              "eslint-config-next",
+              "eslint-config-prettier",
+              "@typescript-eslint/eslint-plugin",
+              "@typescript-eslint/parser"
+            ]
+          }
+        ]
+      }
+    }
   }
 }

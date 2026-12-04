@@ -35,7 +35,9 @@
     "ci:storybook:build": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build",
     "ci:storybook:visual": "playwright test -c playwright.storybook.config.ts",
     "ci:e2e": "PLAYWRIGHT_PREBUILT=1 playwright test",
-    "ci:standalone:prepare": "node ../../scripts/ci/product/prepare-next-standalone.mjs --web-root=."
+    "ci:standalone:prepare": "node ../../scripts/ci/product/prepare-next-standalone.mjs --web-root=.",
+    "ci:sentry:verify": "node ../../scripts/observability/sentry/check-build.mjs",
+    "ci:test:contracts": "node --test test/contracts/*.test.mjs"
   },
   "dependencies": {
     "@repo/legal-contract": "workspace:*",
@@ -85,6 +87,109 @@
     ],
     "implicitDependencies": [
       "!api"
-    ]
+    ],
+    "targets": {
+      "ci:test": {
+        "inputs": [
+          "default",
+          "^production",
+          "webTestSeeds",
+          "{workspaceRoot}/infra/deploy/web/**/*",
+          "{workspaceRoot}/infra/deploy/user/compose.yml",
+          "{workspaceRoot}/infra/rehearsal/compose.web.yml",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:test:contracts": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/apps/api/prisma/seed-data/**/*",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:sentry:verify": {
+        "dependsOn": [
+          "ci:build"
+        ],
+        "inputs": [
+          "production",
+          "^production",
+          "{workspaceRoot}/scripts/observability/sentry/check-build.mjs",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:e2e": {
+        "dependsOn": [
+          "ci:build"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          "webTestSeeds",
+          "{workspaceRoot}/scripts/ci/product/prepare-next-standalone.mjs",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:storybook:build": {
+        "inputs": [
+          "webStorybookSources",
+          "^production",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:storybook:visual": {
+        "dependsOn": [
+          "ci:storybook:build"
+        ],
+        "inputs": [
+          "webStorybookSources",
+          "^production",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:lint": {
+        "inputs": [
+          "default",
+          "^production",
+          "lintConfig",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "eslint",
+              "eslint-config-next",
+              "eslint-config-prettier",
+              "@typescript-eslint/eslint-plugin",
+              "@typescript-eslint/parser"
+            ]
+          }
+        ]
+      }
+    }
   }
 }

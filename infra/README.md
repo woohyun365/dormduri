@@ -14,7 +14,7 @@
 | `db/`             | migration·role grant·credential smoke operator script                                                      | DB 생성, credential 발급, backup 승인                                                                         |
 | `aws/`            | AWS setup checklist, release-gated 입력, Web 단계 CD의 IAM·ECR 정책 template                               | IaC, 지금 적용한 구성의 설명(`docs/deploy/`), release 완료 증거                                               |
 | `runbooks/`       | release, operation, incident, rehearsal 실행 절차와 evidence handoff                                       | 제품 정책과 architecture 설명                                                                                 |
-| `contract-tests/` | app code 없이 저장소 파일만 읽는 배포·관측·DB 운영 계약 test(Infrastructure static gate가 실행)            | app code를 import하는 계약(그 app의 test), 실제 배포·rehearsal 실행                                           |
+| `contract-tests/` | app code 없이 저장소 파일만 읽는 배포·관측·DB 운영 계약 test(CI `infra-contract-tests` 행이 실행)          | app code를 import하는 계약(그 app의 test), 실제 배포·rehearsal 실행                                           |
 
 `image-inventory.json`은 외부 image와 그 pin을 소유한 owner 파일 목록이다. Tag와 digest는 owner 파일(Dockerfile·Compose·
 workflow)이 갖고 Renovate가 갱신한다. `runtime-hardening.json`, `compose-profiles.json`은 각각 runtime hardening, Compose 합성

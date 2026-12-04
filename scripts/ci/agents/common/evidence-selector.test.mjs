@@ -940,11 +940,26 @@ test('unselected tests are listed by receiver when only one suite lane is on (P7
   });
 });
 
-test('the KNU CI lane adapter reads the real classifier and test list (P7② RED R2b)', async () => {
+test('the KNU CI lane adapter reads the real classifier and test list (P7② RED R2b)', async (t) => {
   const { knuCiLanes } = await need('knuCiLanes', 'R2b');
-  // The base probe (readiness remeasure/classify-5045b5f3.log): a product-only diff turns both lanes off, a diff of this
-  // PR's shape turns both on. The product paths are untracked samples: a tracked product file this suite names would be an
-  // agent test product input (classify-changes.test.mjs).
+  // The classifier answers from the CI's Nx task selection, so it needs the installed workspace. The CI agent workflow row
+  // installs nothing: there the adapter refuses, and the selector reads a refusal as an unreadable adapter (every gap row
+  // post-run). The real flags of real paths are also checked in the installed CI row by classify-changes.test.mjs
+  // (Owner S6PR-Q18).
+  if (!existsSync(join(REPO_ROOT, 'node_modules', '.bin', 'nx'))) {
+    t.diagnostic('Nx is not installed: the adapter refusal is checked instead of the real flags');
+    await assert.rejects(
+      knuCiLanes(REPO_ROOT, ['scripts/agents/common/evidence-selector.mjs']),
+      /classifyChanges needs the installed workspace/u,
+    );
+    return;
+  }
+  // The base probe (readiness remeasure/classify-5045b5f3.log): a product-only diff turns both lanes off. The CI graph
+  // (repository structure S6, Owner S6PR-Q17) runs the repository policy suite in one task per policy directory and turns
+  // a lane on only when every task of its suite is selected: a diff of this PR's shape selects the agent workflow target and
+  // some policy tasks (agent lane on, policy lane off), and a diff of the CI's own classifier module selects every task.
+  // The product paths are untracked samples: a tracked product file this suite names would be an agent test product input
+  // (target-inputs.test.mjs).
   for (const path of [
     'apps/web/src/app/p7-sample/page.tsx',
     'apps/api/src/p7-sample.ts',
@@ -960,7 +975,16 @@ test('the KNU CI lane adapter reads the real classifier and test list (P7② RED
     'docs/development/agent-workflows/qa.md',
   ]) {
     const lanes = await knuCiLanes(REPO_ROOT, [path]);
-    assert.deepEqual(lanes.flags, { repoPolicy: true, agentWorkflow: true }, path);
+    assert.deepEqual(lanes.flags, { repoPolicy: false, agentWorkflow: true }, path);
+    assert.equal(lanes.laneOn('scripts/ci/agents/common/evidence-selector.test.mjs'), true, path);
+    assert.equal(
+      lanes.laneOn('scripts/ci/contracts/github-collaboration-contract.test.mjs'),
+      false,
+    );
+  }
+  {
+    const lanes = await knuCiLanes(REPO_ROOT, ['scripts/ci/lanes/classify-changes.mjs']);
+    assert.deepEqual(lanes.flags, { repoPolicy: true, agentWorkflow: true });
     assert.equal(lanes.laneOn('scripts/ci/contracts/github-collaboration-contract.test.mjs'), true);
   }
   const lanes = await knuCiLanes(REPO_ROOT, ['scripts/agents/common/evidence-selector.mjs']);

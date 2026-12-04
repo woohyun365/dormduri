@@ -47,9 +47,9 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 
   tag 허용 표는 project graph 검사(`scripts/ci/lanes/project-graph-boundary.mjs`)의 상수다. type은 contract → contract·config,
   util → util·contract·config, data-access-api → contract·util·config, app-web → contract·util·config, app-api →
-  contract·util·data-access-api·config, e2e → app·contract·util·config, test·config → config를 의존할 수 있다. scope는 legal →
-  legal·tooling, shared → shared·tooling과 Legal contract(전환 예외: 공유 package의 가입 요청·백오피스 Legal API contract가 쓴다. 그 둘이
-  자기 domain library로 옮겨지면 지운다), user·backoffice → 자기 scope·legal·shared·tooling이다. tooling·e2e·infra scope는 scope 제약
+  contract·util·data-access-api·config, e2e → app·contract·util·config, test·config → config, tooling(`scripts/*` 도구
+  project) → tooling·config를 의존할 수 있다. scope는 legal → legal·tooling, shared → shared·tooling과 Legal contract(전환
+  예외: 공유 package의 가입 요청·백오피스 Legal API contract가 쓴다. 그 둘이 자기 domain library로 옮겨지면 지운다), user·backoffice → 자기 scope·legal·shared·tooling이다. tooling·e2e·infra scope는 scope 제약
   없이 type 제약만 받는다. project마다 scope·type tag가 하나씩이고 이 표가 이름 붙인 값이어야 해서, 표에 없는 tag나 오타는 실패한다.
   같은 검사가 `@repo/<domain>-contract`·`@repo/<domain>-util` 이름에 그 type tag를 요구하고, contract·util type의 외부 runtime 의존
   (`dependencies`·`peerDependencies`·`optionalDependencies`)을 `zod`로 제한한다(나머지는 workspace project). 사용자 Web 화면

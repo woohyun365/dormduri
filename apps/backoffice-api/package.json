@@ -67,6 +67,26 @@
     "tags": [
       "scope:backoffice",
       "type:app-api"
-    ]
+    ],
+    "targets": {
+      "ci:lint": {
+        "inputs": [
+          "default",
+          "^production",
+          "lintConfig",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "eslint",
+              "@eslint/js",
+              "typescript-eslint",
+              "eslint-config-prettier",
+              "globals"
+            ]
+          }
+        ]
+      }
+    }
   }
 }

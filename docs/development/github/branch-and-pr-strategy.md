@@ -184,7 +184,7 @@ Local iteration은 빠른 feedback 경계이고 remote push는 GitHub Actions �
 8. Draft PR도 현재 `pull_request` workflow를 실행합니다. Remote test runner 용도로만 draft를 일찍 열지 않고, hosted-only
    evidence나 PR에서만 할 수 있는 review(사람 reviewer 등)가 필요할 때 생성합니다.
 9. Agent 독립 검토는 hosted CI 없이 local commit의 diff와 검증 기록으로 할 수 있으므로 첫 push 전에 받습니다. PR을 먼저
-   열면 검토 지적을 고칠 때마다 선택된 lane 전체가 다시 실행됩니다. 검토 입력에 hosted-only evidence가 꼭 필요하면 그 이유를
+   열면 검토 지적을 고칠 때마다 선택된 행 전체가 다시 실행됩니다. 검토 입력에 hosted-only evidence가 꼭 필요하면 그 이유를
    PR에 남기고 먼저 push합니다.
 10. `[skip ci]`, direct `dev`/`main` push, red fail-closed summary merge는 정상적인 비용 절감 수단이 아닙니다.
 11. Review 시작 후 단순 history 미화를 위한 force-push를 피합니다. 추가 bounded commit으로 evidence를 보존하고 `dev`
@@ -198,9 +198,9 @@ change selection, local-green 검증, 같은 목적의 batch와 failed-job rerun
 ## Pre-PR CI lane preflight
 
 Feature branch push 자체는 현재 Monorepo CI를 시작하지 않지만 draft를 포함한 PR 생성은 `pull_request` workflow를 즉시
-시작합니다. 따라서 최초 PR 생성 전에 GitHub와 동일한 changed-path classifier로 예상 lane을 확인하고, 선택된 lane의 가장
-가까운 local gate를 실행합니다. 문서나 설정 변경처럼 보여도 root toolchain 또는 미분류 경로가 포함되면 fail-open으로 모든
-lane이 선택될 수 있으므로 파일 종류만 보고 CI 범위를 추측하지 않습니다.
+시작합니다. 따라서 최초 PR 생성 전에 GitHub와 동일한 CI plan으로 예상 행을 확인하고, 그 행이 속한 영역의 가장 가까운 local
+gate를 실행합니다. 문서나 설정 변경처럼 보여도 CI pipeline 입력이나 어느 CI target input에도 없는 경로가 포함되면 모든 행이
+선택될 수 있으므로 파일 종류만 보고 CI 범위를 추측하지 않습니다.
 
 1. `git fetch origin dev` 후 [Branch readiness evidence](./branch-readiness.md)를 실행합니다. 간단한 변경은 outcome,
    acceptance, non-scope를 command line에 선언하고, owner/boundary 판단이 필요하면 task-local JSON을 사용합니다.
@@ -219,14 +219,14 @@ pnpm git:branch-readiness -- \
    count는 context이며 그 자체로 pass/fail gate가 아닙니다.
 3. 현재 branch의 merge-base, `origin/dev...HEAD` changed path, dirty working tree와 `doNotTouch` 제외가 의도와 맞는지
    확인합니다. Raw evidence를 직접 대조할 때는 `git diff --name-only origin/dev...HEAD`를 사용합니다.
-4. Branch readiness command가 CI가 import하는 동일한 `classifyComparison()`(분류기 경로 규칙과 Nx affected project lane)으로
-   출력한 예상 lane을 확인합니다. 필요한 경우 다음 raw classifier 확인으로 evidence를 교차 검증할 수 있습니다.
-   Nx affected는 설치된 workspace에서 돌고, 실패하면 CI처럼 전체 lane을 냅니다.
+4. Branch readiness command가 CI가 import하는 동일한 `planComparison()`(Nx task 단위 affected와 target inputs)으로 출력한 예상
+   행과 그 영역(`selectedLanes`)을 확인합니다. 필요한 경우 다음 raw plan 확인으로 evidence를 교차 검증할 수 있습니다. Nx
+   affected는 설치된 workspace에서 돌고, 실패하면 CI처럼 모든 행을 냅니다.
 
 ```bash
 node --input-type=module <<'NODE'
 import { execFileSync } from 'node:child_process';
-import { classifyComparison } from './scripts/ci/lanes/classify-changes.mjs';
+import { planComparison } from './scripts/ci/lanes/ci-plan.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const base = git('merge-base', 'origin/dev', 'HEAD');
@@ -235,19 +235,20 @@ const paths = git('diff', '--name-only', '--diff-filter=ACDMRTUXB', base, head)
   .split(/\n/u)
   .filter(Boolean);
 
-console.log(JSON.stringify({ paths, ...classifyComparison({ base, head, changedPaths: paths }) }, null, 2));
+const plan = planComparison({ comparison: { base, head }, changedPaths: paths });
+console.log(JSON.stringify({ paths, rows: plan.rows.map((row) => row.id), failOpen: plan.failOpen }, null, 2));
 NODE
 ```
 
-5. 항상 task-targeted regression을 먼저 실행하고, classifier 결과에 따라 다음 경계를 확장합니다.
+5. 항상 task-targeted regression을 먼저 실행하고, plan 결과의 영역에 따라 다음 경계를 확장합니다.
 
-| Selected lane                  | Pre-PR local gate                                                                                                                                         |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `repoPolicy`, `agentWorkflow`  | 선택기 run plan의 local 목록(`evidence-selector plan`, 대상은 `pnpm test:repo-policy` 두 suite. 나머지는 증거 공백 행, base index가 없으면 두 suite 전체) |
-| `shared`, `api`, `web`         | local PostgreSQL 준비 후 `pnpm check`; API runtime 변경은 관련 API test lane을 추가                                                                       |
-| `storybook`                    | `pnpm --dir apps/web ci:storybook:build`                                                                                                                  |
-| `infra`                        | `pnpm infra:check:static`; runtime/Compose 변경일 때만 `pnpm infra:check`까지 확장                                                                        |
-| 여러 product lane 또는 unknown | 위 gate를 합치되 같은 build·prepare를 불필요하게 반복하지 않고 가장 강한 aggregate command를 우선                                                         |
+| 선택된 영역(`selectedLanes`)                | Pre-PR local gate                                                                                                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repoPolicy`, `agentWorkflow`               | 선택기 run plan의 local 목록(`evidence-selector plan`, 대상은 `pnpm test:repo-policy` 두 suite. 나머지는 증거 공백 행, base index가 없으면 두 suite 전체) |
+| `shared`, `api`, `web`, `backoffice`, `e2e` | local PostgreSQL 준비 후 `pnpm check`; API runtime 변경은 관련 API test target을 추가                                                                     |
+| `web` 행에 Storybook target이 있음          | `pnpm --dir apps/web ci:storybook:build`                                                                                                                  |
+| `infra`                                     | `pnpm infra:check:static`; runtime/Compose 변경일 때만 `pnpm infra:check`까지 확장                                                                        |
+| 여러 product 영역 또는 fail-open            | 위 gate를 합치되 같은 build·prepare를 불필요하게 반복하지 않고 가장 강한 aggregate command를 우선                                                         |
 
 6. 실제 assertion·type·format·build 실패는 첫 push 전에 해결합니다. Agent sandbox의 port binding 차단, provider credential,
    Docker authority처럼 source 변경으로 해결할 수 없는 **environment gap**은 같은 명령을 적절한 local authority에서 한 번만

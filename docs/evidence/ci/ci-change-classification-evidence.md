@@ -137,6 +137,9 @@ Repository policy gate의 step 시간(초). Job 전체는 job 시작·종료 기
 | `renovate.json`                            |       1 |
 | `scripts/README.md`                        |       1 |
 
+표의 경로는 측정 당시 tree의 것이다. `scripts/dependencies/**`의 의존성 상태 계약은 `scripts/repo/`로, 나머지와
+`scripts/security/**`는 `scripts/ops/`로 옮겼다.
+
 ### 최근 commit replay
 
 `0eafa5cd` 기준 first-parent 60개 commit 중 21개가 전체 lane으로 분류됩니다.

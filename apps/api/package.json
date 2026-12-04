@@ -86,7 +86,9 @@
     "ci:test:coverage": "vitest run --config ./vitest.config.unit.ts --coverage --maxWorkers=50%",
     "ci:test:debug": "vitest run --inspectBrk --config ./vitest.config.unit.ts --maxWorkers=1",
     "env:manifest:generate": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/manifest/deployment-env-manifest.cli.ts",
-    "env:manifest:check": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/manifest/deployment-env-manifest.cli.ts --check"
+    "env:manifest:check": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/manifest/deployment-env-manifest.cli.ts --check",
+    "ci:schema-diff": "pnpm --dir ../../packages/database exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
+    "ci:compose": "API_IMAGE_TAG=\"${API_IMAGE_TAG:-ci}\" API_RUNTIME_ENV_FILE=\"${API_RUNTIME_ENV_FILE:-../rehearsal/fixtures/empty.runtime-env}\" pnpm --dir ../.. infra:compose -- api-base config >\"${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dormduri-api-compose.yml\""
   },
   "dependencies": {
     "@aws-sdk/client-secrets-manager": "^3.1157.0",
@@ -145,6 +147,108 @@
     "tags": [
       "scope:user",
       "type:app-api"
-    ]
+    ],
+    "targets": {
+      "ci:test:unit": {
+        "inputs": [
+          "default",
+          "^production",
+          "apiTestReads",
+          "apiLaneReads",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:test:stress": {
+        "inputs": [
+          "default",
+          "^production",
+          "apiTestReads",
+          "apiLaneReads",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:test:integration:shard": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/infra/db/**/*",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:test:e2e": {
+        "inputs": [
+          "default",
+          "^production",
+          "apiTestReads",
+          "apiLaneReads",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:schema-diff": {
+        "inputs": [
+          "ciPipeline",
+          "{projectRoot}/package.json",
+          "{workspaceRoot}/packages/database/**/*",
+          {
+            "externalDependencies": [
+              "nx",
+              "prisma"
+            ]
+          }
+        ]
+      },
+      "ci:compose": {
+        "inputs": [
+          "ciPipeline",
+          "{projectRoot}/package.json",
+          "{workspaceRoot}/infra/compose-profiles.json",
+          "{workspaceRoot}/infra/rehearsal/compose.api.yml",
+          "{workspaceRoot}/infra/rehearsal/fixtures/empty.runtime-env",
+          "{workspaceRoot}/infra/deploy/api/**/*",
+          "{workspaceRoot}/infra/rehearsal/nginx/**/*",
+          "{workspaceRoot}/scripts/infra/compose/profile.mjs",
+          "{workspaceRoot}/scripts/observability/production/environment.mjs",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
+      "ci:lint": {
+        "inputs": [
+          "default",
+          "^production",
+          "lintConfig",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "eslint",
+              "@eslint/js",
+              "typescript-eslint",
+              "eslint-config-prettier",
+              "globals"
+            ]
+          }
+        ]
+      }
+    }
   }
 }

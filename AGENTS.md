@@ -36,7 +36,9 @@
 - `docs/evidence`: 개선의 측정값·설계 근거·문제 해결 기록(사람 대상, 규칙 owner 아님)
 - `infra`: 배포 후보, rehearsal, observability, release runbook, 계약 test project(`infra/contract-tests`)
 - 로컬 infra 환경 선택: `infra/runbooks/rehearsal/local-environments.md`에서 OrbStack·독립 Linux VM의 용도와 증거 경계를 확인한다.
-- `scripts`: CI·검증·artifact·infra 자동화
+- `scripts`: CI·검증·artifact·infra 자동화. `agents`를 뺀 하위 디렉터리마다 Nx 도구 project(`project.json`)이고, `ci`는 CI 파이프라인
+  code(plan·lanes·contracts·lifecycle·performance, agent test는 `ci/agents`), `repo`는 의존성 상태 계약, `ops`는 손으로 돌리는
+  측정·운영 도구다
 - `.local-docs`: Git에서 제외하는 legacy·개인 분석·과거 기록
 - `.artifacts`: Git에서 제외하는 실행 증거·script 출력; 구조와 보존 규칙은 `.artifacts/README.md`
 - `.plans`: host 공통 local 계획; lifecycle은 tracked session-continuity가 소유

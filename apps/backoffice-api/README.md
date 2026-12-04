@@ -125,7 +125,7 @@ Integration은 global setup이 운영과 같은 `bootstrap-roles.sql`로 group r
 migration과 grant 표를 적용한 뒤 앱을 두 LOGIN user로 띄운다. 그래서 모든 query가 운영 권한 아래에서 돈다. Admin URL은
 `DORMDURI_BACKOFFICE_INTEGRATION_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`이고 loopback이 아니면
 `DORMDURI_BACKOFFICE_INTEGRATION_DISPOSABLE_DATABASE=yes`가 있어야 돈다. Passkey는 `test/support/software-authenticator.ts`의
-software authenticator(ES256, `none` attestation)가 응답한다. CI는 `.github/workflows/backoffice-ci.yml`이 이 순서로 돌린다.
+software authenticator(ES256, `none` attestation)가 응답한다. CI는 `.github/workflows/ci.yml`의 db profile job이 `backoffice-api` 행으로 이 순서를 돌린다(schema migrate와 준비 뒤 각 target을 Nx task로).
 
 ```sh
 pnpm db:up

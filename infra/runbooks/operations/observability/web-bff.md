@@ -22,7 +22,7 @@ Host compose(`infra/deploy/user/compose.yml`)의 Web service 이름은 `web`이�
 
 ## Release 전 확인
 
-1. Sentry release readiness 입력이 준비되고 managed release evidence와 Web CI의 account-free Sentry 검사가 통과한다.
+1. Sentry release readiness 입력이 준비되고 managed release evidence와 CI Web 행(`web-unit`·`web`)의 account-free Sentry 검사가 통과한다.
 2. BFF synthetic timeout이 `outcome=timeout`과 requestId correlation으로 Loki에서 조회된다.
 3. email, token, cookie, body, raw URL/query가 Sentry와 Loki 검색 결과에 없다.
 4. Sentry runtime/performance kill switch를 각각 끈 뒤 사용자 navigation과 API flow가 정상이다.
@@ -30,8 +30,8 @@ Host compose(`infra/deploy/user/compose.yml`)의 Web service 이름은 `web`이�
 
 ## Local 확인
 
-- Sentry SDK·privacy·sampling·upload-disabled build의 account-free 검사는 Web CI가 Web lane PR마다 돈다(unit gate의 Sentry·
-  operational·Web Vitals test, static/build gate의 `pnpm web:sentry:verify-build`). Storybook 산출물의 Sentry 설정은 자동 검사가
+- Sentry SDK·privacy·sampling·upload-disabled build의 account-free 검사는 CI가 Web 행을 고른 PR마다 돈다(`web-unit` 행의
+  Sentry·operational·Web Vitals test, `web` 행의 `ci:sentry:verify` target, 로컬 `pnpm web:sentry:verify-build`). Storybook 산출물의 Sentry 설정은 자동 검사가
   없다([Sentry runbook](./browser-sentry.md#account-free-구현-검증)).
 - 관측 component(Alloy·Loki·Prometheus·Grafana) 장애 중 API `/health`와 Web root 응답 유지는 full-stack rehearsal
   (`pnpm infra:rehearsal:full-stack`)이 확인한다.

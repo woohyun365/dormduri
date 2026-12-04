@@ -2,20 +2,21 @@
 
 **상태**: Current
 
-**마지막 검증 환경**: GitHub-hosted `ubuntu-slim`(classify job), pnpm/action-setup v6.1.1, pnpm 12.16.1, Node.js 26(2026-12-01 run `46675385415`). 첫 기록은 `ubuntu-24.04`, pnpm/action-setup v6.0.10, pnpm 11.24.0, Node.js 24
+**마지막 검증 환경**: GitHub-hosted `ubuntu-slim`(옛 classify job, 지금 plan job), pnpm/action-setup v6.1.1, pnpm 12.16.1, Node.js 26(2026-12-01 run `46675385415`). 첫 기록은 `ubuntu-24.04`, pnpm/action-setup v6.0.10, pnpm 11.24.0, Node.js 24
 
-**현재 owner**: `.github/workflows/ci.yml`의 `repo_policy`·`classify` job과 그 job이 부르는 `.github/actions/setup-workspace`
+**현재 owner**: `.github/workflows/ci.yml`의 `governance`·`plan` job과 그 job이 부르는 `.github/actions/setup-workspace`
 
 ## 증상
 
-`Repository policy gate`가 다음 명령을 실행하기 전에 `Setup pnpm`에서 취소된다.
+repository policy를 도는 job(지금 `governance` profile job의 행, 옛 `Repository policy gate`)이 다음 명령을 실행하기 전에
+`Setup pnpm`에서 취소된다.
 
 ```text
 Error: The operation was canceled.
 ```
 
 Actions UI에서는 job이 약 5분 뒤 `cancelled`로 종료되고, 뒤의 Node setup, frozen install, repository policy, formatting step은
-`skipped`로 표시된다. 최종 `CI summary`는 선택된 lane의 취소를 정상적으로 실패로 판정한다.
+`skipped`로 표시된다. 최종 `CI summary`는 행이 있는 profile job의 취소를 정상적으로 실패로 판정한다.
 
 2026-09-04 main run `33859791472`에서는 이 현상이 같은 setup step에서 세 번 반복됐다. 같은 run의 Web unit 및
 Infrastructure job에서는 동일한 pnpm setup이 약 7분 걸린 뒤 성공했기 때문에 제품 test failure와 구분할 수 있었다.
@@ -41,14 +42,15 @@ registry 내부 장애 원인은 repository log만으로 확정하지 않는다.
 
 ## 해결
 
-Repository-policy lane은 다음 두 경계를 함께 유지한다.
+Repository policy target을 도는 `governance` profile job은 다음 두 경계를 함께 유지한다.
 
-- 전체 job: `timeout-minutes: 15`
+- 전체 job: `timeout-minutes: 20`(행 하나가 그 행의 target을 모두 돈다)
 - `Setup workspace` step: `timeout-minutes: 10`. 이 step은 `.github/actions/setup-workspace`로 pnpm bootstrap, Node 설정,
-  pnpm store 복원, frozen install을 차례로 실행한다. 이 action은 pnpm을 쓰는 lane job이 같이 쓰고, composite action 안의
+  pnpm store 복원, frozen install을 차례로 실행한다. 이 action은 pnpm을 쓰는 profile job이 같이 쓰고, composite action 안의
   step에는 상한을 따로 두지 않으므로 상한은 이 action을 부르는 step에 둔다.
 
-`Classify changed surfaces` job도 Nx project graph를 읽으려고 같은 action으로 root를 설치하므로 pnpm bootstrap이 들어 있다.
+`Plan CI rows` job(옛 `Classify changed surfaces` job)도 Nx project graph와 task 목록을 읽으려고 같은 action으로 root를
+설치하므로 pnpm bootstrap이 들어 있다.
 이 job은 store를 복원하지 않고(`restore-store: 'false'`) root package를 registry에서 받는다.
 그래서 같은 경계(job `timeout-minutes: 15`, `Setup workspace` step `timeout-minutes: 10`)를 둔다. 이 job은 single-CPU
 runner(`ubuntu-slim`)라 GitHub가 정한 job 상한도 15분이다. 2026-11-30 PR #1070 run `46487703844` 첫 시도에서 job 상한이
@@ -92,9 +94,9 @@ git diff --check
 
 원격에서는 다음 조건을 모두 확인한다.
 
-- PR의 `Repository policy gate`: first-attempt success
+- PR의 `Governance · …` 행(repository policy target): first-attempt success
 - PR의 `CI summary`: success
-- main push의 `Repository policy gate`: first-attempt success
+- main push의 `Governance · …` 행: first-attempt success
 - main push의 `CI summary`: success
 - setup/install/policy/format step이 모두 실제로 실행됨
 

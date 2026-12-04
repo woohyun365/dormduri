@@ -21,7 +21,10 @@
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" vitest.config.ts",
     "test": "pnpm build && pnpm test:prepared",
     "test:prepared": "vitest run --config ./vitest.config.ts",
-    "typecheck:test": "tsc -p test/tsconfig.json --noEmit"
+    "typecheck:test": "tsc -p test/tsconfig.json --noEmit",
+    "ci:lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" vitest.config.ts",
+    "ci:typecheck": "tsc --noEmit && tsc -p test/tsconfig.json --noEmit",
+    "ci:test": "vitest run --config ./vitest.config.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"
@@ -38,6 +41,50 @@
     ],
     "implicitDependencies": [
       "@repo/tsconfig"
-    ]
+    ],
+    "targets": {
+      "ci:lint": {
+        "dependsOn": [
+          "^build"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          "lintConfig",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "eslint",
+              "@eslint/js",
+              "typescript-eslint",
+              "eslint-config-prettier"
+            ]
+          }
+        ]
+      },
+      "ci:typecheck": {
+        "dependsOn": [
+          "^build"
+        ]
+      },
+      "ci:test": {
+        "dependsOn": [
+          "build",
+          "^build"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/apps/api/package.json",
+          "{workspaceRoot}/apps/web/src/screens/README.md",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      }
+    }
   }
 }
