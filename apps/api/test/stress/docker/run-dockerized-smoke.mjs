@@ -16,10 +16,14 @@ import {
   readOrCreateMetricsToken,
   readStressEnvValue,
 } from './local-stress-env-files.mjs';
+// The API target inputs name this repository script and its imports; ignoring the import keeps the tooling project out of
+// the API project's dependencies (an app may not depend on tooling, scripts/ci/lanes/project-graph-boundary.mjs).
+// nx-ignore-next-line
 import {
   buildComposeArgs,
   loadComposeInventory,
 } from '../../../../../scripts/infra/compose/profile.mjs';
+// nx-ignore-next-line
 import { resolveArtifactPath } from '../../../../../scripts/artifacts/paths.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
