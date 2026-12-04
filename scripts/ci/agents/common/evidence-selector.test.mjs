@@ -664,6 +664,7 @@ test('the run plan writes the local list, a gap row per selected test past the l
   const r = planRepo(t);
   writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
   write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  git(r.root, 'commit', '-qam', 'lib');
   const out = join(r.root, '.artifacts/run/plan.json');
   const written = await writeRunPlan(r.root, { base: r.base, out, limitSeconds: 100 });
   assert.equal(written.path, '.artifacts/run/plan.json');
@@ -723,10 +724,11 @@ test('a gap row goes to ci only when the CI result source exists and the suite l
     gapReceiver({ ciSource: 'after-push', lanes: throwing, test: 't/a.test.mjs' }),
     'post-run',
   );
-  // Through the KNU adapter of the fixture: a change under apps/web/ only turns no lane on.
+  // Through the KNU adapter of the fixture: a committed change under apps/web/ only turns no lane on.
   const r = planRepo(t);
   writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
   write(r.root, 'apps/web/page.mjs', 'export const page = 2;\n');
+  git(r.root, 'commit', '-qam', 'web');
   const web = await runPlan(r.root, { base: r.base, out: join(r.root, '.artifacts/p.json') });
   assert.equal(web.plan.lanes.state, 'read');
   assert.deepEqual(
@@ -758,6 +760,52 @@ test('a gap row goes to ci only when the CI result source exists and the suite l
     unread.plan.gaps.map((gap) => gap.receiver),
     ['post-run', 'post-run'],
   );
+});
+
+test('the CI lane adapter reads the committed names from the base to HEAD, as the PR CI does (P7② review r1 m1-F4)', async (t) => {
+  const { runPlan, indexPath } = await need('runPlan', 'R2');
+  // Committed: a product path only. Working tree: a library change and an untracked library file, which the selection
+  // reads but the PR CI does not see, so no lane turns on and every row goes to post-run.
+  const r = planRepo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  write(r.root, 'apps/web/page.mjs', 'export const page = 2;\n');
+  git(r.root, 'commit', '-qam', 'web');
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  write(r.root, 'lib/extra.mjs', 'export const extra = 1;\n');
+  const local = await runPlan(r.root, {
+    base: r.base,
+    out: join(r.root, '.artifacts/p.json'),
+    limitSeconds: 100,
+  });
+  assert.deepEqual(
+    local.plan.local.map((row) => row.test),
+    ['t/a.test.mjs'],
+  );
+  assert.deepEqual(local.plan.lanes, {
+    state: 'read',
+    flags: { repoPolicy: false, agentWorkflow: false },
+    paths: 1,
+  });
+  assert.deepEqual(
+    local.plan.gaps.map((gap) => gap.receiver),
+    ['post-run', 'post-run'],
+  );
+  // A committed rename is both names, as the CI comparison lists it (--no-renames): moving a library file under apps/web/
+  // still names the library path and turns the lanes on.
+  const moved = planRepo(t);
+  writeIndex(moved.root, indexPath(moved.root, moved.base), moved.base, PLAN_REPO_INDEX);
+  git(moved.root, 'mv', 'lib/a.mjs', 'apps/web/a.mjs');
+  git(moved.root, 'commit', '-qm', 'move');
+  const renamed = await runPlan(moved.root, {
+    base: moved.base,
+    out: join(moved.root, '.artifacts/p.json'),
+    limitSeconds: 100,
+  });
+  assert.deepEqual(renamed.plan.lanes, {
+    state: 'read',
+    flags: { repoPolicy: true, agentWorkflow: true },
+    paths: 2,
+  });
 });
 
 test('unselected tests are listed by receiver when only one suite lane is on (P7② RED R2)', async (t) => {

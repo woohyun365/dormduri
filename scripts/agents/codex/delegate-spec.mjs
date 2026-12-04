@@ -426,8 +426,8 @@ function runReview(options, round, { root, registryRoot, env }) {
     if (Object.hasOwn(collected.extracts, input.kind))
       writeReviewContextExtract(registryRoot, input.path, collected.extracts[input.kind]);
   writeJson(join(options.out, 'review.json'), review);
-  // The spawn tool takes these as they are: the five keys the registration seals, nothing more (owner decision 1.1 of
-  // OSS-RL P7 ②). The evidence summary's path and digest go to review-run.json and the stdout line.
+  // The spawn tool takes these as they are: the five keys the registration seals, nothing more. The evidence summary's
+  // path and digest go to review-run.json and the stdout line.
   writeJson(join(options.out, 'spawn-arguments.json'), spawnArguments);
   if (summary) writeFileSync(summary.file, summary.bytes);
   writeJson(outFile, {

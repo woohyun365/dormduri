@@ -116,6 +116,23 @@ export function changesSince(root, base) {
   return changes;
 }
 
+// The changed paths of the PR as its CI reads them: the committed names from the base to HEAD, a rename as both names
+// (`--no-renames`, as the CI comparison of scripts/ci/lanes/classify-changes.mjs lists them). Working tree and untracked
+// paths are not in the PR CI, so they choose tests (changesSince) but turn no CI lane on.
+export function committedPaths(root, base) {
+  const diff = git(root, [
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '--diff-filter=ACDMRTUXB',
+    base,
+    'HEAD',
+    '--',
+  ]);
+  if (diff.status !== 0) throw new TypeError(`git diff failed: ${diff.stderr.trim()}`);
+  return diff.stdout.split('\n').filter(Boolean);
+}
+
 // The policy test files of a checkout (KNU binding: REPO_POLICY_SCRIPT_DIRECTORIES).
 export async function testFiles(root) {
   const list = join(root, KNU_TEST_LIST);
@@ -211,7 +228,7 @@ const repositoryPath = (root, file) => {
   return path.startsWith('..') ? null : path;
 };
 
-// A Vitest summary line in an output that reads as node --test: the Vitest part is not read (u5).
+// A Vitest summary line in an output that reads as node --test: the Vitest part is not read.
 const ANSI = /\u001b\[[0-9;]*[A-Za-z]/gu;
 const VITEST_SUMMARY = /^Tests {2}\S/u;
 const hasVitestSummary = (content) =>
@@ -223,9 +240,9 @@ const hasVitestSummary = (content) =>
 // The failed test files of the round's record outputs (node --test and Vitest results), from every failed test of each
 // output, not the summary's shortened list. withoutFile counts the failures whose file inside the repository the outputs
 // do not show, so the selection cannot be checked against them: a listed failed test without its file; an output whose
-// failed count is larger than its failed tests with a file (a filtered Vitest output that keeps only the `×` lines, u5);
-// an output with a node test result and a Vitest summary (only the node test part is read, u5); and a record that did not
-// exit 0 whose outputs are all of unknown format or unreadable (another reporter, a prefixed recursive run, u3·u1).
+// failed count is larger than its failed tests with a file (a filtered Vitest output that keeps only the `×` lines);
+// an output with a node test result and a Vitest summary (only the node test part is read); and a record that did not
+// exit 0 whose outputs are all of unknown format or unreadable (another reporter, a prefixed recursive run).
 // node --test also counts a test whose subtest failed, and lists only the subtest, so a failed subtest under a test()
 // counts here too: that round shows no "no miss" (the safe side; the policy tests of this repository have no subtests).
 // A miss stays a miss: a failed test whose file is shown is in files whatever else the round hides.
@@ -535,8 +552,13 @@ export async function runPlan(
   let adapter = null;
   let laneState;
   try {
-    adapter = await lanes(root, [...new Set(changes.map((change) => change.path))]);
-    laneState = { state: 'read', ...(adapter?.flags ? { flags: adapter.flags } : {}) };
+    const lanePaths = committedPaths(root, sha);
+    adapter = await lanes(root, lanePaths);
+    laneState = {
+      state: 'read',
+      ...(adapter?.flags ? { flags: adapter.flags } : {}),
+      paths: lanePaths.length,
+    };
   } catch (error) {
     laneState = { state: 'unreadable', error: String(error?.message ?? error).slice(0, 240) };
   }

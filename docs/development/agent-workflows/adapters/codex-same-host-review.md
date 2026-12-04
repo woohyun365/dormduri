@@ -26,8 +26,8 @@ Codex Parent가 위임한 lane이나 Parent 자신이 쓴 변경은 같은 host�
 - Packet: Parent가 `spawn-arguments.json` 내용을 그대로 spawn 도구에 넘기고, 메시지에 QA packet(frozen source 기준, acceptance,
   기준 문서, 읽기 범위, 2회차부터 delta)을 싣습니다. 증거 요약을 쓴 회차는 `commands` 첫 줄에
   `KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<path> sha256:<digest>`를 두고 reviewer가 요약을 먼저 읽게 하며, 정산 때 그 파일의 sha256을 다시
-  재어 다르면 결과를 쓰지 않습니다(model-mediated 대조. Claude `review-evidence-summary-changed` 같은 결정적 결속은 OSS-CORE P1 몫,
-  umbrella 등록부 S40). 보내기 전에 사전 판단 문구를 셉니다(`$knu-review` 3단계).
+  재어 다르면 결과를 쓰지 않습니다(model-mediated 대조. Claude 정산의 `review-evidence-summary-changed` 같은 결정적 결속은 Codex에 아직
+  없음). 보내기 전에 사전 판단 문구를 셉니다(`$knu-review` 3단계).
 - 완료: reviewer가 멈추면 hook 기록과 결과를 대조한 뒤 `node scripts/htyc.mjs codex:accept`로 수락하고 `<task_name>.accepted.json`이 남습니다
   ([완료 관측](./codex-native-registry.md#subagent-hook-guardrail과-완료-관측)). Codex는 reviewer 결과 JSON을 registry나 hook
   기록에 두지 않으므로 Parent가 그 작업 계획 증거 위치에 저장합니다.

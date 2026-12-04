@@ -139,7 +139,8 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   [Pre-PR CI lane preflight](../../../docs/development/github/branch-and-pr-strategy.md#pre-pr-ci-lane-preflight) 표가
   `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 전체 실행 대신 run plan을 따릅니다. Runner 전에
   `node scripts/htyc.mjs common:evidence-selector plan --base <base sha> --out <out-dir>/run-plan.json`(RED test는 `--add <test>`
-  반복)을 실행해 plan `local` 목록의 test를 4개씩 돌리고(`node --test --test-concurrency=4 <목록>`), plan의 `gaps`를 runner evidence
+  반복)을 실행해 plan `local` 목록의 test를 4개씩 돌리고(`node --test --test-concurrency=4 <목록>`. local 목록이 비면 그 실행을 건너뜁니다. 인자 없는 `node --test`는
+  저장소의 test를 모두 찾음), plan의 `gaps`를 runner evidence
   최상위 `gaps[]`에 그대로 옮깁니다. 받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두
   lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지 않습니다. 그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖
   targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서 결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은

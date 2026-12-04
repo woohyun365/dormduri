@@ -100,8 +100,9 @@ diff, subject `paths`에 더함)에 둡니다. Stdout은 `review-run ok …` 또
 호출합니다. 검사 도구는 child process로 실행하므로 아래 adapter identity 닫힘에 들지 않습니다. `review`와 `prepare`를 따로 실행하는
 경로는 그대로이고, Parent subject의 2회차 이상만 `review-run`이 필요합니다.
 
-Runner는 선택기 대상 test(KNU는 `pnpm test:repo-policy` 두 suite)를 전체로 돌리지 않고 run plan을 따릅니다(Claude·Codex
-knu-review skill "Dispatch 전 단계" Runner 환경). `evidence-selector.mjs plan --base <commit> --out <file> [--limit <초>]
+Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 runner는 선택기 대상 test(KNU는
+`pnpm test:repo-policy` 두 suite)를 전체로 돌리지 않고 run plan을 따릅니다. 두 행이 모두 꺼진 PR은 대상 test도 run plan도 돌지
+않습니다(Claude·Codex knu-review skill "Dispatch 전 단계" Runner 환경). `evidence-selector.mjs plan --base <commit> --out <file> [--limit <초>]
 [--ci-source <값>] [--add <test>]`은 base index의 선택을 예산 scheduler로 나눕니다. 강제 test(R1 바뀐 test와 `--add`)가 경로 순으로
 먼저 local 목록에 들고 상한을 넘어도 남습니다. 나머지는 (위험 × 관련도) / max(기록 시간, 1초)가 큰 순(관련도 R1 4·R2 3·R3 2·R4 1 가운데
 큰 값, 위험은 index 읽기에 `.claude/`·`.codex/`·`.agents/`·`scripts/agents/`·`docs/policies/` 경로가 있으면 2, 없으면 1)으로, 4개씩
@@ -111,7 +112,8 @@ knu-review skill "Dispatch 전 단계" Runner 환경). `evidence-selector.mjs pl
 `none`이 아니고 CI lane adapter가 그 PR의 바뀐 경로로 그 test의 lane이 켜진다고 말할 때 `ci`, 그 밖(출처 `none`, lane 꺼짐, adapter를
 읽지 못함)은 `post-run`(리뷰 중 background local 실행, merge 전 확인)입니다. KNU adapter는 `scripts/ci/lanes/repo-policy-test-files.mjs`
 `testSuite`로 suite를 정하고 `scripts/ci/lanes/classify-changes.mjs` `classifyChanges`의 `repoPolicy`·`agentWorkflow` flag를 읽기만
-합니다(Nx 넓힘은 보지 않아 보수적). Index가 없거나 base와 다르면, 또는 KNU 기본값 상수 `SELECTION_DEFAULT`(`select`)를 `full`로
+합니다(Nx 넓힘은 보지 않아 보수적). Lane 판정 입력은 PR CI처럼 base부터 HEAD까지 commit된 이름(rename은 두 이름)이고, 작업
+트리·untracked 경로는 선택에만 들고 lane을 켜지 않습니다. Index가 없거나 base와 다르면, 또는 KNU 기본값 상수 `SELECTION_DEFAULT`(`select`)를 `full`로
 바꾸면(되돌림 한 줄) plan은 `mode: full`이고 대상 전체를 상한·공백 행 없이 local 목록으로 냅니다. 선택은 관측 공간이 열린
 최적화(`advisory-policy`)이고 정확성은 받는 곳의 merge 전 확인이 지킵니다([QA Verification strategy](../qa.md#verification-strategy)).
 

@@ -840,19 +840,41 @@ test('review-run --runner-evidence writes the evidence summary and names its pat
       Object.keys(JSON.parse(readFileSync(join(out, 'spawn-arguments.json'), 'utf8'))).sort(),
       ['agent_type', 'fork_turns', 'model', 'reasoning_effort', 'task_name'],
     );
-    // Evidence that cannot be read, or a gap without a reason, registers nothing.
-    for (const [name, content] of [
-      ['unreadable.json', null],
-      ['broken.json', '{'],
+    // Evidence that cannot be read, or that breaks a record rule, or a gap without a reason, registers nothing and names
+    // the rule it broke (P7② review r1 m1-F1: every refusal branch of the runner evidence check).
+    const valid = { command: 'x', exit: 0, observedResult: 'x', outputPaths: [log] };
+    const evidenceOf = (records, more = {}) =>
+      JSON.stringify({ runner: 'codex-runner', records, ...more });
+    for (const [name, content, reason] of [
+      ['unreadable.json', null, /is not a readable JSON file/u],
+      ['broken.json', '{', /is not a readable JSON file/u],
+      ['array.json', '[]', /an object of records and optional runner and gaps is required/u],
       [
         'no-reason.json',
-        JSON.stringify({
-          runner: 'codex-runner',
-          records: [{ command: 'x', exit: 0, observedResult: 'x', outputPaths: [log] }],
-          gaps: [{ check: 'x', reason: '', receiver: 'ci' }],
-        }),
+        evidenceOf([valid], { gaps: [{ check: 'x', reason: '', receiver: 'ci' }] }),
+        /gaps\[0\]/u,
       ],
-      ['no-records.json', JSON.stringify({ runner: 'codex-runner', records: [] })],
+      ['no-records.json', evidenceOf([]), /at least one record/u],
+      ['blank-runner.json', evidenceOf([valid], { runner: ' ' }), /runner text/u],
+      ['record-not-object.json', evidenceOf([1]), /records\[0\] must be an object/u],
+      [
+        'blank-command.json',
+        evidenceOf([{ ...valid, command: ' ' }]),
+        /records\[0\]\.command text/u,
+      ],
+      ['text-exit.json', evidenceOf([{ ...valid, exit: '0' }]), /records\[0\]\.exit integer/u],
+      ['fraction-exit.json', evidenceOf([{ ...valid, exit: 1.5 }]), /records\[0\]\.exit integer/u],
+      ...[
+        ['absolute', ['/tmp/x.log']],
+        ['parent', ['../x.log']],
+        ['empty-part', ['a//b.log']],
+        ['empty', ['']],
+        ['missing', undefined],
+      ].map(([label, outputPaths]) => [
+        `output-${label}.json`,
+        evidenceOf([{ ...valid, outputPaths }]),
+        /records\[0\]\.outputPaths are repository-relative paths/u,
+      ]),
     ]) {
       const file = join(work, name);
       if (content !== null) writeFileSync(file, content);
@@ -883,6 +905,7 @@ test('review-run --runner-evidence writes the evidence summary and names its pat
         /^review-run failed runner-evidence-invalid: .* registered=0 /u,
         name,
       );
+      assert.match(refused.stdout.split(' registered=0 ')[0], reason, name);
       assert.equal(
         readRegistration({
           root: registryRoot,

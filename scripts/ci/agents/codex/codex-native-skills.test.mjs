@@ -482,7 +482,7 @@ test('the Codex skills and registry document carry the round 4 table file (OSS-R
   assert.ok(rounds.includes('`--stop-analysis`'), 'codex-same-host-review.md --stop-analysis');
 });
 
-// OSS-RL P7 ② RED R6 (plan 3.8 "② 기본값 전환 PR contract" goals 5·8·9; owner decision 1.1 of the PR): the Codex runner
+// OSS-RL P7 ② RED R6 (plan 3.8 "② 기본값 전환 PR contract" goals 5·8·9): the Codex runner
 // follows the same run plan and runner rules, review-run takes the runner evidence and the QA packet names the summary
 // file the settle step measures again.
 test('the Codex review and settle skills carry the run plan and the evidence summary (P7② RED R6)', () => {
@@ -498,10 +498,17 @@ test('the Codex review and settle skills carry the run plan and the evidence sum
     '1회차 리뷰를 기다리는 동안',
     '2회차부터 그 index로 고릅니다',
     '상위 집합 suite와 그 부분 집합을 함께 돌지 않고',
-    'FORMATTING_SCOPE=changed',
+    '포맷·lint는 CI와 같은 바뀐 경로 범위로 돌리며',
     '무거운 suite끼리 병렬로 돌리지 않습니다',
+    '은 매 회차 돌고 local 상한에 들지 않습니다',
+    'local 목록이 비면 그 실행을 건너뜁니다',
   ])
     assert.ok(environment.includes(phrase), `P7② R6: Codex Runner 환경: ${phrase}`);
+  // The skill names only the CLIs the codex.md call rule names (review r1 m2-F2): the formatting module is not one.
+  assert.ok(
+    !environment.includes('scripts/ci/lanes/check-formatting.mjs'),
+    'P7② R6: Codex Runner 환경 calls the formatting module',
+  );
   const review = read(skillPath('knu-review')).replace(/\s+/gu, ' ');
   for (const phrase of [
     '`--runner-evidence <runner 기록 JSON>`',
@@ -523,4 +530,11 @@ test('the Codex review and settle skills carry the run plan and the evidence sum
     '`spawn-arguments.json`은 spawn 도구 입력 다섯 key 그대로',
   ])
     assert.ok(reference.includes(phrase), `P7② R6: codex-same-host-review: ${phrase}`);
+  // Tracked documents state the present boundary, not plan phases or registry rows (review r1 m1-F2·m2-F3).
+  for (const [name, text] of [
+    ['codex-same-host-review', reference],
+    ['Codex knu-settle', settle],
+  ])
+    for (const id of ['OSS-CORE P1', '등록부 S40'])
+      assert.ok(!text.includes(id), `P7② R6: ${name} names ${id}`);
 });
