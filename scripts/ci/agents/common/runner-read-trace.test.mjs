@@ -346,6 +346,11 @@ test('each early return of the spawn location rule keeps its spawn open (OSS-RL 
       'a variable that is not GIT_ may name the root',
       closed('git', outsideGit, { ...at, env: { PATH: '/usr/bin', HOME: '/p/r' } }),
     ],
+    // A GIT_ value that is no string names no path (spawn turns it into text such as 1).
+    [
+      'a GIT_ value that is not a string',
+      closed('git', outsideGit, { ...at, env: { PATH: '/usr/bin', GIT_TRACE: 1 } }),
+    ],
   ])
     assert.equal(value, true, name);
   for (const [name, value] of [
