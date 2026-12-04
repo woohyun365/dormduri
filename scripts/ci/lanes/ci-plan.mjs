@@ -340,6 +340,26 @@ function readEvent(eventPath) {
 // The GitHub outputs of the plan job: one matrix JSON and row count per profile, the formatting scope that the formatting
 // target reads, and for a full run the row ids that the pull request plan picks for the pushed range (the missed-row
 // check of the CI summary).
+// A pull request event names the base branch tip, which can be ahead of the pull request's fork point. Nx affected
+// compares from the merge-base, so the plan does too: a path that only the base branch changed is not this pull
+// request's path (it would be uncovered and keep every row). The shared comparison (`resolveComparison`, which other
+// readers take as it is) keeps the event base; only the plan's range moves.
+export function planRange(comparison, cwd = process.cwd()) {
+  if (comparison.strategy !== 'event-sha') return comparison;
+  try {
+    const mergeBase = execFileSync('git', ['merge-base', comparison.base, comparison.head], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+    if (/^[0-9a-f]{40}$/u.test(mergeBase) && mergeBase !== comparison.head)
+      return { ...comparison, base: mergeBase };
+  } catch {
+    // Unrelated histories keep the event base.
+  }
+  return comparison;
+}
+
 export function planGithubEvent({
   eventName = process.env.GITHUB_EVENT_NAME,
   eventPath = process.env.GITHUB_EVENT_PATH,
@@ -356,7 +376,10 @@ export function planGithubEvent({
   let changedPaths = [];
   let comparisonError = null;
   try {
-    comparison = resolveComparison({ eventName, event: readEvent(eventPath), githubSha, cwd });
+    comparison = planRange(
+      resolveComparison({ eventName, event: readEvent(eventPath), githubSha, cwd }),
+      cwd,
+    );
     changedPaths = changedPathsForComparison(comparison, cwd);
   } catch (caught) {
     comparisonError = caught instanceof Error ? caught.message : String(caught);

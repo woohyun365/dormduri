@@ -15,12 +15,14 @@ import {
   planGithubEvent,
   planLogLine,
   planMode,
+  planRange,
   rowsByProfile,
   rowsForTask,
   rowsForTasks,
   selectTasks,
   uncoveredPaths,
 } from './ci-plan.mjs';
+import { changedPathsForComparison, resolveComparison } from './classify-changes.mjs';
 import { PROFILES, ciTasks } from './ci-targets.mjs';
 import { affectedTasks, tasksByFile } from './task-affected.mjs';
 
@@ -273,6 +275,38 @@ test('the change impact cases select their expected rows', () => {
   }
 });
 
+// A pull request event names the base branch tip, which can be ahead of the pull request's fork point. The plan compares
+// from the merge-base as Nx affected does, so a path that only the base branch changed is not a change of the pull
+// request (it would be uncovered and keep every row); the shared comparison keeps the event base.
+test('a pull request behind its base plans from the merge-base', () => {
+  const repository = temporaryRepository();
+  try {
+    repository.write('docs/README.md', '# Docs\n');
+    repository.write('apps/web/src/page.ts', 'export const page = 1;\n');
+    const fork = repository.commit('fork point');
+    repository.git('checkout', '-q', '-b', 'feature');
+    repository.write('apps/web/src/page.ts', 'export const page = 2;\n');
+    const head = repository.commit('pull request change');
+    repository.git('checkout', '-q', '-b', 'base', fork);
+    repository.write('docs/README.md', '# Docs\n\nBase moved.\n');
+    const baseTip = repository.commit('base moves');
+    const event = { pull_request: { base: { sha: baseTip }, head: { sha: head } } };
+    const comparison = resolveComparison({
+      eventName: 'pull_request',
+      event,
+      cwd: repository.root,
+    });
+    assert.deepEqual(comparison, { base: baseTip, head, strategy: 'event-sha' });
+    const range = planRange(comparison, repository.root);
+    assert.deepEqual(range, { base: fork, head, strategy: 'event-sha' });
+    assert.deepEqual(changedPathsForComparison(range, repository.root), ['apps/web/src/page.ts']);
+    const push = { base: fork, head, strategy: 'merge-base' };
+    assert.deepEqual(planRange(push, repository.root), push);
+  } finally {
+    rmSync(repository.root, { recursive: true, force: true });
+  }
+});
+
 function temporaryRepository() {
   const root = mkdtempSync(join(tmpdir(), 'dormduri-ci-plan-'));
   const git = (...args) =>
@@ -294,7 +328,7 @@ function temporaryRepository() {
     git('commit', '-q', '--no-verify', '-m', message);
     return git('rev-parse', 'HEAD');
   };
-  return { root, write, commit };
+  return { root, git, write, commit };
 }
 
 // An explain stand-in: every given path matches the format and repository policy targets.

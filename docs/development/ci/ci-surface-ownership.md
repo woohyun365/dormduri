@@ -4,7 +4,8 @@
 affected가 고릅니다. 각 project의 CI target(`ci:*`)은 읽는 파일을 `inputs`로 선언하고(`nx.json`의 named input과 app·library
 `package.json`·`project.json`의 target 설정), plan(`scripts/ci/lanes/ci-plan.mjs`)은 비교 범위의 바뀐 경로가 고른 task를 행으로
 묶습니다. 비교 범위는 event의 base와 head의 merge-base부터
-head까지라(Nx affected와 같음) base branch에만 들어온 변경은 PR의 경로로 보지 않습니다(`scripts/ci/lanes/classify-changes.mjs`). 아래 표의 행은 대표 경로마다 이 tree의 target inputs로 계산한 선택이고, `scripts/ci/lanes/target-inputs.test.mjs`가
+head까지라(Nx affected와 같음) base branch에만 들어온 변경은 PR의 경로로 보지 않습니다(`scripts/ci/lanes/ci-plan.mjs`의 `planRange`. 다른 곳이 읽는 공유 비교
+`resolveComparison`은 event base 그대로). 아래 표의 행은 대표 경로마다 이 tree의 target inputs로 계산한 선택이고, `scripts/ci/lanes/target-inputs.test.mjs`가
 행마다 대조합니다. 설계 결정과 job graph는 [Monorepo CI architecture](../../architecture/platform/monorepo-ci.md), 분류별 누적
 측정 표본은 [Monorepo CI baseline](../../evidence/ci/monorepo-ci-baseline.md), 손으로 쓴 분류기 시절의 문제·측정·결정 기록은
 [CI change classification evidence](../../evidence/ci/ci-change-classification-evidence.md)가 소유합니다.
