@@ -1445,6 +1445,7 @@ test('the Claude review documents take the CI index and list the closed unaffect
     '`--base`를 HEAD와의 merge-base로 풀어',
     '`node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`',
     '받지 못하면 그 회차는 `mode: full`입니다',
+    '`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다',
     '`plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일',
     '`<out-dir>/run-plan.closed.txt`',
     'run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다',
@@ -1474,7 +1475,8 @@ test('the Claude review documents take the CI index and list the closed unaffect
     '`evidence-selector.mjs fetch --base <commit>`은 HEAD와의 merge-base로 푼 commit의 그 artifact',
     '`--base`를 HEAD와의 merge-base로 풀어',
     '공백 행이 아니라 run plan `closedUnaffected` 목록과 목록 파일 (`<out stem>.closed.txt`)',
-    '같은 index·같은 바뀐 경로의 CI 하위 선택이 그 test를 돌 때만 켜지고',
+    '같은 index·같은 바뀐 경로의 CI 하위 선택이 그 test를 돌 때만 켜집니다',
+    '`plan`은 CI가 만든 index(`source.kind: ci`)만 읽고',
     '닫힌 미영향 test는 공백 행이 아니고 수락 전 확인이 없습니다',
   ])
     assert.ok(adapter.includes(phrase), `P7③a R7: claude-same-host-review: ${phrase}`);

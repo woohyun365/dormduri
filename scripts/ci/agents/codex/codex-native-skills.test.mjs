@@ -547,6 +547,7 @@ test('the Codex review skill takes the CI index and lists the closed unaffected 
     '`--base`를 HEAD와의 merge-base로 풀어',
     '`node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`',
     '받지 못하면 그 회차는 `mode: full`입니다',
+    '`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다',
     '`plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일',
     '`<out-dir>/run-plan.closed.txt`',
     'run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다',

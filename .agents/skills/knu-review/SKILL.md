@@ -98,8 +98,8 @@ Claude knu-review의 같은 절과 같습니다.
   base와 같음. run plan `base`·`requestedBase`·`changedPaths`) 그 commit의 index
   (`.artifacts/tools/evidence-selector/index/<sha>.json`)로 고르고, index가 없거나 base와 다르면 `mode: full`(대상 전체, 상한·공백
   행 없음)입니다. 그 index는 1회차 runner 전에 `node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`로 그 commit의
-  `dev` push CI run artifact를 받고, 받지 못하면 그 회차는 `mode: full`입니다(`index` 하위 명령은 남지만 그 index로는 CI 하위
-  선택을 알 수 없어 agent workflow suite 행이 `post-run`). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로 받습니다.
+  `dev` push CI run artifact를 받고, 받지 못하면 그 회차는 `mode: full`입니다(`index` 하위 명령은 남지만 plan은 CI가 만든 index만
+  읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로 받습니다.
   `plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일
   (`<out-dir>/run-plan.closed.txt`)을 둡니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
   test, run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다. 상위 집합 suite와 그

@@ -758,30 +758,22 @@ export async function knuCiLanes(root, paths, { ciRun = { mode: 'full' } } = {})
 }
 
 // The KNU binding's CI sub-selection for a run plan: the sub-selected suite's tests among the head tests
-// (KNU_TEST_LIST testSuite) and the selection the CI row makes for them from the same index and committed changes. The
-// CI selects from the index its dev push run built, so only an index from the CI (`source.kind: 'ci'`, as `fetch`
-// writes it) says what the CI leaves out; with another index (`index` builds `local`) the selection is `unknown`
-// unless a selection device path changed, which runs the whole suite whatever the index.
-export async function knuCiSelection(
-  root,
-  { entries, indexCommit, indexSource, changes, headTests },
-) {
+// (KNU_TEST_LIST testSuite) and the selection the CI row makes for them from the same index (the run plan takes only an
+// index the CI built) and the committed changes.
+export async function knuCiSelection(root, { entries, indexCommit, changes, headTests }) {
   const list = await import(pathToFileURL(join(root, KNU_TEST_LIST)).href);
   if (typeof list.testSuite !== 'function')
     throw new TypeError(`${KNU_TEST_LIST} testSuite is not a function`);
   const suiteTests = headTests.filter((test) => list.testSuite(test) === KNU_CI_SUITE);
-  const device = selectionDevicePaths(root);
-  if (indexSource !== 'ci' && !deviceChange(device, changes))
-    return {
-      suite: KNU_CI_SUITE,
-      mode: 'unknown',
-      reason: 'index-not-from-ci',
-      run: [],
-      excluded: [],
-    };
   return {
     suite: KNU_CI_SUITE,
-    ...ciSelection({ entries, indexCommit, changes, suiteTests, device }),
+    ...ciSelection({
+      entries,
+      indexCommit,
+      changes,
+      suiteTests,
+      device: selectionDevicePaths(root),
+    }),
   };
 }
 
@@ -829,7 +821,14 @@ export async function runPlan(
   for (const test of add)
     if (!heads.has(test))
       throw new InputError(`--add ${test} is not a target test of the selector`);
-  const known = readIndex(root, sha);
+  // The base index is the one the dev push CI run of the base built (`fetch` writes it with `source.kind: 'ci'`): the CI
+  // sub-selection of the agent workflow suite and its recorded times come from that index, so the plan reads no other. An
+  // index `index` built here reads as none (`index-not-from-ci`) and the round runs every target test.
+  const read = readIndex(root, sha);
+  const known =
+    read.state === 'index-current' && read.source !== 'ci'
+      ? { ...read, state: 'index-not-from-ci' }
+      : read;
   const stem = planPath(roots, out).replace(/\.json$/u, '');
   const plan = {
     schema: RUN_PLAN_SCHEMA,
@@ -889,7 +888,6 @@ export async function runPlan(
     ci = await ciSelect(root, {
       entries: known.index,
       indexCommit: known.commit,
-      indexSource: known.source,
       changes: committedChanges(root, sha),
       headTests,
     });

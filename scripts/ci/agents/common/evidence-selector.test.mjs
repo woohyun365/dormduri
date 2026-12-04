@@ -121,9 +121,14 @@ const EVIDENCE = {
   runner: 'lead-runner',
   records: [{ outputPaths: ['.artifacts/run/runner.log'] }],
 };
-const writeIndex = (root, path, commit, index) => {
+// A base index file. The run plan reads only the index the dev push CI run built (`source.kind: 'ci'`, as `fetch` writes
+// it), so a fixture base index is that one unless a test passes another source.
+const writeIndex = (root, path, commit, index, source = { kind: 'ci', runId: '1' }) => {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify({ schema: 'evidence-selector-index/v1', commit, index }));
+  writeFileSync(
+    path,
+    JSON.stringify({ schema: 'evidence-selector-index/v1', commit, source, index }),
+  );
 };
 
 // OSS-RL P7 review round 1 (m1-F2, m2-F5): a test without a trace may read anything, and a test that did not exit 0 at
@@ -1562,11 +1567,12 @@ test('a suite test has its CI lane on only when the CI selection runs it (P7③a
   assert.equal((await lanes({ mode: 'full' })).laneOn('t/ag-v.test.mjs'), true);
 });
 
-test('with an index the CI did not build the CI selection is unknown and its suite rows go to post-run (P7③a RED R4)', async (t) => {
+test('with an index the CI did not build the run plan runs every target test (P7③a RED R4)', async (t) => {
   const { runPlan, indexPath } = await load();
   const r = ciPlanRepo(t);
-  // `index` builds the index in a local clone: the CI selects from its own index, so the plan cannot say what it leaves out.
-  writeIndex(r.root, indexPath(r.root, r.base), r.base, CI_PLAN_INDEX);
+  // `index` builds the index in a local clone. The CI selects from the index its dev push run built and the plan's times
+  // are that run's, so the plan reads no other index: the round runs every target test, as without an index.
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, CI_PLAN_INDEX, { kind: 'local' });
   write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
   git(r.root, 'commit', '-qam', 'lib');
   const { plan, lists } = await runPlan(r.root, {
@@ -1574,14 +1580,15 @@ test('with an index the CI did not build the CI selection is unknown and its sui
     out: join(r.root, '.artifacts/p.json'),
     limitSeconds: 100,
   });
-  assert.equal(plan.ci?.mode, 'unknown', 'P7③a R4: a local index gives no CI selection');
-  assert.equal(plan.ci.reason, 'index-not-from-ci');
+  assert.equal(plan.mode, 'full', 'P7③a R4: a local index is not the base index of the run plan');
+  assert.equal(plan.reason, 'index-not-from-ci');
+  assert.equal(plan.index.matchesBase, false);
+  assert.equal(plan.local.length, plan.universe);
+  assert.deepEqual(plan.gaps, []);
   assert.deepEqual(plan.closedUnaffected, { list: null, tests: [] });
-  assert.deepEqual(lists['.artifacts/p.unselected-post-run.txt'], [
-    't/ag-v.test.mjs',
-    't/ag-w.test.mjs',
-  ]);
-  // A selection device path makes the CI run the whole suite whatever the index: the suite's rows go to ci.
+  assert.deepEqual(lists, {});
+  // With the index the CI built, a selection device path makes the CI run the whole suite: the suite's rows go to ci.
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, CI_PLAN_INDEX);
   write(
     r.root,
     'scripts/ci/lanes/classify-changes.mjs',
@@ -1593,11 +1600,13 @@ test('with an index the CI did not build the CI selection is unknown and its sui
     out: join(r.root, '.artifacts/p.json'),
     limitSeconds: 100,
   });
+  assert.equal(device.plan.mode, 'select');
   assert.equal(device.plan.ci.mode, 'full');
   assert.equal(
     device.plan.ci.reason,
     'selection-device-changed: scripts/ci/lanes/classify-changes.mjs',
   );
+  assert.deepEqual(device.plan.closedUnaffected, { list: null, tests: [] });
 });
 
 test('the run plan resolves --base to the merge-base with HEAD and writes its index and changed paths (P7③a RED R4)', async (t) => {
