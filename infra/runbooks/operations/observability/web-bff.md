@@ -30,8 +30,8 @@ Host compose(`infra/deploy/user/compose.yml`)의 Web service 이름은 `web`이�
 
 ## Local 확인
 
-- Sentry SDK·privacy·sampling·upload-disabled build의 account-free 검사는 Web CI가 Web lane PR마다 돈다(unit gate의 Sentry·
-  operational·Web Vitals test, static/build gate의 `pnpm web:sentry:verify-build`). Storybook 산출물의 Sentry 설정은 자동 검사가
+- Sentry SDK·privacy·sampling·upload-disabled build의 account-free 검사는 CI가 Web 행을 고른 PR마다 돈다(`web-unit` 행의
+  Sentry·operational·Web Vitals test, `web` 행의 `ci:sentry:verify` target, 로컬 `pnpm web:sentry:verify-build`). Storybook 산출물의 Sentry 설정은 자동 검사가
   없다([Sentry runbook](./browser-sentry.md#account-free-구현-검증)).
 - 관측 component(Alloy·Loki·Prometheus·Grafana) 장애 중 API `/health`와 Web root 응답 유지는 full-stack rehearsal
   (`pnpm infra:rehearsal:full-stack`)이 확인한다.

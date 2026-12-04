@@ -171,8 +171,8 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   7일 미접근 삭제("GitHub will remove any cache entries that have not been accessed in over 7 days.")가 지운다. 선택 규칙은
   `scripts/ci/performance/github-actions-cache-prune.mjs`와 그 test가 고정한다.
 - Playwright browser binary는 cache하지 않는다("Caching browser binaries is not recommended, since the amount of time it
-  takes to restore the cache is comparable to the time it takes to download the binaries."). Web gate·Cross-app e2e·백오피스
-  Web gate는 Chromium headless shell만 받는다(`playwright install --with-deps --only-shell chromium`). Playwright config에
+  takes to restore the cache is comparable to the time it takes to download the binaries."). browser profile 행(Web·백오피스
+  Web·`e2e`)은 Chromium headless shell만 받는다(`playwright install --with-deps --only-shell chromium`). Playwright config에
   `channel`이 없고 쓰는 `Desktop Chrome`·`Pixel 5` descriptor도 두지 않아 test가 headless shell로 돌기 때문이다("If you are
   only running tests in headless shell (i.e. the `channel` option is **not** specified)", "you can avoid downloading the
   full Chromium browser by passing `--only-shell` during installation."). `--with-deps`의 OS 의존 설치는 그대로이고, 설치
@@ -280,48 +280,18 @@ input을 읽어 fingerprint를 생성한다. Image input은 `infra/image-invento
 reference이므로 tag나 digest만 바뀐 image update도 fingerprint를 바꾼다. Report는 이 fingerprint로 표본을 묶고, exact input
 hash, event, change surface가 다른 표본을 하나의 cohort로 합치지 않는다. 손으로 회전하는 측정 구간 fixture는 두지 않는다.
 
-API summary 단계:
+행 summary 단계(profile job의 행마다 행 이름 하나로, 이 순서):
 
-- install
-- public schema migration
-- migration·Prisma schema 차이 검사
-- prepare
-- static
-- runtime config/health contract
-- unit
-- integration-db
-- e2e-db
-- stress-harness
-- build
-- compose
+- install(`.github/actions/setup-workspace`. 설치 없는 행은 이 단계가 없음)
+- schema(CI DB schema가 필요한 target이 있는 행)
+- prepare(행의 준비 명령마다: shared build, `api:prepare`, `backoffice-api:prepare`, `@repo/database` Prisma generate)
+- browser-install(browser profile 행)
+- 행의 target마다 그 target 이름(`scripts/ci/lanes/ci-targets.mjs` 표. 예: API 행은 `ci:lint`·`ci:typecheck`·`ci:test:unit`·
+  `ci:test:e2e`·`ci:test:stress`·`ci:build`·`ci:schema-diff`·`ci:compose`, API integration shard 행은
+  `ci:test:integration:shard`)
 
-Web core summary 단계:
-
-- install
-- prepare
-- static
-- build
-- optional Storybook
-- browser install
-- browser smoke
-- Next cache hit/miss
-
-Web unit summary 단계:
-
-- install
-- prepare
-- unit
-
-Cross-app e2e summary 단계:
-
-- install
-- public schema migration
-- prepare
-- static
-- api-build
-- web-build
-- browser install
-- e2e
+각 행의 timing 절은 전체 시간과 pnpm store 복원 여부를 남기고, Web 행은 Next build cache 복원 여부(`next_build_cache_hit`)도
+남긴다.
 
 ## Historical baseline과 performance budget
 

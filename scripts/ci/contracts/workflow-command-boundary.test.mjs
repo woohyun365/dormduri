@@ -369,7 +369,7 @@ test('every workflow and local action pins pnpm/action-setup to one full commit 
 test('the governance job bounds workspace setup, install included, before the policy targets', () => {
   const governance = workflowJob(read('.github/workflows/ci.yml'), 'governance');
   const setupAction = read(SETUP_ACTION_PATH);
-  assert.match(governance, /^ {4}timeout-minutes: \d+$/mu);
+  assert.match(governance, /^ {4}timeout-minutes: 20$/mu);
   assert.match(
     governance,
     /- name: Setup workspace\n\s+id: setup\n\s+if: \$\{\{ matrix\.row\.install != 'none' \}\}\n\s+timeout-minutes: 10\n\s+uses: \.\/\.github\/actions\/setup-workspace$/mu,

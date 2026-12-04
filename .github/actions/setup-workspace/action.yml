@@ -19,8 +19,8 @@ inputs:
     default: ''
   install-filter:
     description: >-
-      When set, install only the workspace projects this pnpm filter selects (`--filter`). The classify job installs the
-      root ('.'): the Nx project graph of a root-only install equals the graph of a full install.
+      When set, install only the workspace projects this pnpm filter selects (`--filter`). The plan job installs the
+      root ('.'): the Nx project graph and the task plan of a root-only install equal those of a full install.
     required: false
     default: ''
   restore-prefix:
@@ -31,7 +31,7 @@ inputs:
     default: 'true'
   restore-store:
     description: >-
-      Restore the pnpm store before the install. 'false' installs into an empty store: the classify job installs only
+      Restore the pnpm store before the install. 'false' installs into an empty store: the plan job installs only
       the root, and on its single-CPU runner downloading the root's packages takes less time than restoring and
       unpacking the workspace store.
     required: false

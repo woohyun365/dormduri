@@ -116,7 +116,7 @@ export function resolveComparison({ eventName, event, githubSha, cwd = process.c
   return { base: emptyTree, head, strategy: 'empty-tree' };
 }
 
-// --no-renames lists a rename as its deleted source and added destination, so both paths select their lanes
+// --no-renames lists a rename as its deleted source and added destination, so both paths select their rows
 // regardless of the diff.renames setting.
 export function changedPathsForComparison(comparison, cwd = process.cwd()) {
   const output = execFileSync(

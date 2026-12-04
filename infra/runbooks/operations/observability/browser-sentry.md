@@ -6,8 +6,8 @@ Sentry는 Web browser runtime error, unexpected Next.js server/edge exception, s
 
 ## Account-free 구현 검증
 
-외부 계정·DSN·token 없이 Web CI가 Web lane PR마다 검증한다(unit gate의 `src/observability/sentry/__tests__` 등, static/build
-gate의 `pnpm web:sentry:verify-build`). 이 검증은 다음을 확인한다.
+외부 계정·DSN·token 없이 CI가 Web 행을 고른 PR마다 검증한다(`web-unit` 행의 `src/observability/sentry/__tests__` 등, `web` 행의
+`ci:sentry:verify` target, 로컬 `pnpm web:sentry:verify-build`). 이 검증은 다음을 확인한다.
 
 - client/node/edge 설정 선택과 production evidence gate
 - privacy scrub, 같은 Error 중복 방지, provider rejection fail-open
