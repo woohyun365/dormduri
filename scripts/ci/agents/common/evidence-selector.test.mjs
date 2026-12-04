@@ -808,6 +808,109 @@ test('the CI lane adapter reads the committed names from the base to HEAD, as th
   });
 });
 
+// Operator sweep survivors (P7② review r1 notRun): the plan's head, index match and unknown times, the limit edge, the
+// limit input and a plan path outside the repository.
+test('the run plan records its head, index match and unknown times and holds the limit edge (P7② operator sweep)', async (t) => {
+  const { runPlan, writeRunPlan, indexPath } = await need('writeRunPlan', 'R1');
+  const r = planRepo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  write(r.root, 't/n.test.mjs', '\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'lib and a new test');
+  const out = join(r.root, '.artifacts/p.json');
+  const wide = (await runPlan(r.root, { base: r.base, out, limitSeconds: 1000 })).plan;
+  assert.equal(wide.head, git(r.root, 'rev-parse', 'HEAD'));
+  assert.equal(wide.index.matchesBase, true);
+  assert.equal(wide.estimate.known, true);
+  assert.deepEqual(wide.estimate.unknownTimes, ['t/n.test.mjs']);
+  assert.deepEqual(
+    wide.gaps.filter((gap) => !gap.check.includes('(list ')),
+    [],
+  );
+  // An estimate of exactly the limit is within it: the same local list, still within.
+  const edge = (
+    await runPlan(r.root, { base: r.base, out, limitSeconds: wide.estimate.parallelSeconds })
+  ).plan;
+  assert.deepEqual(
+    edge.local.map((row) => row.test),
+    wide.local.map((row) => row.test),
+  );
+  assert.equal(edge.estimate.parallelSeconds, edge.limitSeconds);
+  assert.equal(edge.withinLimit, true);
+  // The library takes only a positive finite limit (the command line takes whole seconds).
+  for (const limitSeconds of [0, -1, Number.POSITIVE_INFINITY, Number.NaN])
+    await assert.rejects(
+      runPlan(r.root, { base: r.base, out, limitSeconds }),
+      /--limit is a positive number of seconds/u,
+      String(limitSeconds),
+    );
+  // The default full with the current index knows its estimate; without the index nothing matches and it does not.
+  const full = (await runPlan(r.root, { base: r.base, out, defaultMode: 'full' })).plan;
+  assert.equal(full.index.matchesBase, true);
+  assert.equal(full.estimate.known, true);
+  const bare = planRepo(t);
+  const missing = (
+    await runPlan(bare.root, { base: bare.base, out: join(bare.root, '.artifacts/p.json') })
+  ).plan;
+  assert.equal(missing.index.matchesBase, false);
+  assert.equal(missing.estimate.known, false);
+  // A plan written outside the repository is named by its absolute path.
+  const outside = realpathSync(mkdtempSync(join(tmpdir(), 'evidence-selector-out-')));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const far = await writeRunPlan(r.root, {
+    base: r.base,
+    out: join(outside, 'plan.json'),
+    limitSeconds: 100,
+  });
+  assert.equal(far.path, join(outside, 'plan.json'));
+});
+
+test('the plan command takes the local limit default and names a --limit that is not whole seconds (P7② operator sweep)', async (t) => {
+  const { main, indexPath } = await need('writeRunPlan', 'R1');
+  const r = planRepo(t);
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  const run = async (extra) => {
+    const out = [];
+    const error = [];
+    const exit = await main(['plan', '--base', r.base, '--out', '.artifacts/p.json', ...extra], {
+      cwd: r.root,
+      out: (line) => out.push(line),
+      error: (line) => error.push(line),
+    });
+    return { exit, out, error };
+  };
+  const fallback = await run([]);
+  assert.equal(fallback.exit, 0, fallback.error.join('\n'));
+  assert.match(fallback.out[0], / limit=480s /u);
+  for (const limit of ['0', '1.5', '100000']) {
+    const bad = await run(['--limit', limit]);
+    assert.equal(bad.exit, 2, limit);
+    assert.match(
+      bad.error.join('\n'),
+      /--limit is a whole number of seconds from 1 to 99999/u,
+      limit,
+    );
+  }
+});
+
+test('the KNU CI lane adapter refuses a classifier or test list without its function (P7② operator sweep)', async (t) => {
+  const { knuCiLanes } = await need('knuCiLanes', 'R2b');
+  const noSuite = planRepo(t);
+  write(
+    noSuite.root,
+    'scripts/ci/lanes/repo-policy-test-files.mjs',
+    'export const discoverScriptTests = () => [];\n',
+  );
+  await assert.rejects(knuCiLanes(noSuite.root, ['lib/a.mjs']), /testSuite is not a function/u);
+  const noClassifier = planRepo(t);
+  write(noClassifier.root, 'scripts/ci/lanes/classify-changes.mjs', 'export const other = 1;\n');
+  await assert.rejects(
+    knuCiLanes(noClassifier.root, ['lib/a.mjs']),
+    /classifyChanges or .* testSuite is not a function/u,
+  );
+});
+
 test('unselected tests are listed by receiver when only one suite lane is on (P7② RED R2)', async (t) => {
   const { runPlan, indexPath } = await need('runPlan', 'R2');
   const r = planRepo(t);

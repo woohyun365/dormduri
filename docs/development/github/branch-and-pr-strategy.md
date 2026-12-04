@@ -273,11 +273,11 @@ NODE
    target으로 하며 실제 검증 결과, 검증 공백과 독립 검토 결과를 기록합니다.
 7. Required CI가 green이 된 뒤 target branch가 허용하는 merge method로 merge합니다. merge는 `gh pr merge --match-head-commit <sha>`로
    하고, 그 sha의 CI run이 완료·green인지 확인합니다. 리뷰한 sha와 다르면 Lifecycle gate W-REVIEW 행(PASS head와 PR head, base
-   쪽을 뺀 바뀐 파일 수, `scripts/ci/lifecycle/review-snapshot-check.mjs`)이 base 쪽 변경만임을 보이는지 확인합니다. 리뷰 증거
-   공백에 받는 곳 `post-run` 행이 있으면 그 background 결과(통과)를 merge 전에 PR Review evidence 칸에 적습니다. Run plan으로
-   리뷰한 PR에서 run plan이 고르지 않은 대상 test가 그 sha의 CI에서 실패하면 놓친 회귀로 PR Review evidence와 작업 노트에 한 줄로
-   적습니다. 새 강제
-   수단은 두지 않고 이 확인으로 대신합니다.
+   쪽을 뺀 바뀐 파일 수, `scripts/ci/lifecycle/review-snapshot-check.mjs`)이 base 쪽 변경만임을 보이는지 확인합니다. PASS 뒤 기계적
+   수정 commit이 있으면 W-REVIEW의 PR 쪽 파일이 그 PASS 뒤 처분 기록(`fixed-mechanical`)의 파일뿐인지 확인합니다
+   ([QA PASS 뒤 처분](../agent-workflows/qa.md#pass-뒤-처분)). 리뷰 증거 공백에 받는 곳 `post-run` 행이 있으면 그 background
+   결과(통과)를 merge 전에 PR Review evidence 칸에 적습니다. Run plan으로 리뷰한 PR에서 run plan이 고르지 않은 대상 test가 그 sha의
+   CI에서 실패하면 놓친 회귀로 PR Review evidence와 작업 노트에 한 줄로 적습니다. 새 강제 수단은 두지 않고 이 확인으로 대신합니다.
 8. merge 후 local `dev`를 fast-forward하고 [local branch disposition](#local-branch-cleanup)을 기록합니다.
    다음 dependent work는 그 상태에서 새 branch를 만듭니다.
 

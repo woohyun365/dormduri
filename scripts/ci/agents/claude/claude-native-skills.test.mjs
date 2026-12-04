@@ -1412,6 +1412,8 @@ test('the Claude review documents switch the target suites to the run plan (P7�
     '그 sha의 CI run이 완료·green인지 확인',
     'background 결과(통과)를 merge 전에 PR Review evidence 칸에 적습니다',
     '새 강제 수단은 두지 않고',
+    // A mechanical fix after PASS closes without a new round (QA PASS 뒤 처분), so the same-sha check names its files.
+    'PASS 뒤 기계적 수정 commit이 있으면 W-REVIEW의 PR 쪽 파일이 그 PASS 뒤 처분 기록(`fixed-mechanical`)의 파일뿐인지',
     '놓친 회귀로 PR Review evidence와 작업 노트에 한 줄로 적습니다',
   ])
     assert.ok(strategy.includes(phrase), `P7② R6: branch-and-pr-strategy: ${phrase}`);

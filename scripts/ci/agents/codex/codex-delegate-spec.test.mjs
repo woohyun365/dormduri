@@ -785,6 +785,13 @@ test('review-run --runner-evidence writes the evidence summary and names its pat
       runner: 'codex-runner',
       records: [
         { command: 'node --test x', exit: 0, observedResult: 'pass 3', outputPaths: [log] },
+        {
+          command: 'node --test y',
+          label: 'policy',
+          exit: 0,
+          observedResult: 'pass 3',
+          outputPaths: [log],
+        },
       ],
       gaps: [{ check: 't/b.test.mjs', reason: 'past the local limit', receiver: 'ci' }],
     }),
@@ -820,7 +827,7 @@ test('review-run --runner-evidence writes the evidence summary and names its pat
     assert.deepEqual(record.evidenceSummary, {
       path: summaryPath,
       digest,
-      records: 1,
+      records: 2,
       exitNotZero: 0,
       gaps: 1,
     });
@@ -831,6 +838,11 @@ test('review-run --runner-evidence writes the evidence summary and names its pat
       { check: 't/b.test.mjs', reason: 'past the local limit', receiver: 'ci' },
     ]);
     assert.equal(summary.records[0].outputs[0].format, 'node-test');
+    // A record is named by its command, with its label when it has one.
+    assert.deepEqual(
+      summary.records.map((row) => row.name),
+      ['node --test x', 'node --test y (policy)'],
+    );
     assert.match(
       run.stdout,
       new RegExp(`^review-run ok .* evidence=${summaryPath} ${digest} out=`, 'u'),
@@ -839,6 +851,31 @@ test('review-run --runner-evidence writes the evidence summary and names its pat
     assert.deepEqual(
       Object.keys(JSON.parse(readFileSync(join(out, 'spawn-arguments.json'), 'utf8'))).sort(),
       ['agent_type', 'fork_turns', 'model', 'reasoning_effort', 'task_name'],
+    );
+    // A summary written outside the repository is named by its absolute path (P7② operator sweep).
+    const farOut = join(registryRoot, 'far-out');
+    const far = delegateSpec.runDelegateCommand(
+      [
+        'review-run',
+        '--lanes',
+        'legal-read',
+        '--token',
+        TOKEN,
+        '--session',
+        `${session}-far`,
+        '--out',
+        farOut,
+        '--paths',
+        SOURCE,
+        '--runner-evidence',
+        evidence,
+      ],
+      { root, registryRoot },
+    );
+    assert.equal(far.exitCode, 0, far.stdout);
+    assert.equal(
+      JSON.parse(readFileSync(join(farOut, 'review-run.json'), 'utf8')).evidenceSummary.path,
+      join(farOut, 'evidence-summary.json'),
     );
     // Evidence that cannot be read, or that breaks a record rule, or a gap without a reason, registers nothing and names
     // the rule it broke (P7② review r1 m1-F1: every refusal branch of the runner evidence check).
@@ -849,6 +886,8 @@ test('review-run --runner-evidence writes the evidence summary and names its pat
       ['unreadable.json', null, /is not a readable JSON file/u],
       ['broken.json', '{', /is not a readable JSON file/u],
       ['array.json', '[]', /an object of records and optional runner and gaps is required/u],
+      ['null.json', 'null', /an object of records and optional runner and gaps is required/u],
+      ['number.json', '5', /an object of records and optional runner and gaps is required/u],
       [
         'no-reason.json',
         evidenceOf([valid], { gaps: [{ check: 'x', reason: '', receiver: 'ci' }] }),
@@ -857,6 +896,12 @@ test('review-run --runner-evidence writes the evidence summary and names its pat
       ['no-records.json', evidenceOf([]), /at least one record/u],
       ['blank-runner.json', evidenceOf([valid], { runner: ' ' }), /runner text/u],
       ['record-not-object.json', evidenceOf([1]), /records\[0\] must be an object/u],
+      // A record after a non-object one is still checked.
+      [
+        'later-record.json',
+        evidenceOf([1, { ...valid, exit: '0' }]),
+        /records\[0\] must be an object; records\[1\]\.exit integer/u,
+      ],
       [
         'blank-command.json',
         evidenceOf([{ ...valid, command: ' ' }]),
@@ -870,6 +915,7 @@ test('review-run --runner-evidence writes the evidence summary and names its pat
         ['empty-part', ['a//b.log']],
         ['empty', ['']],
         ['missing', undefined],
+        ['one-of-two', [log, '/tmp/x.log']],
       ].map(([label, outputPaths]) => [
         `output-${label}.json`,
         evidenceOf([{ ...valid, outputPaths }]),
