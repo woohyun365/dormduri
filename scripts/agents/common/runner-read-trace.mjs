@@ -2,8 +2,10 @@
 // paths the command's node processes read. A preload (this module, loaded with `--import` through NODE_OPTIONS so every
 // node child inherits it) wraps the read, list, exists and copy-source functions of `fs` and `fs/promises` and a module
 // load hook. Spawns that are not node and calls it cannot observe (worker threads, `glob`, `watch`) are counted and
-// listed, not followed. The trace is input of an advisory warning (evidence-source-outside-read-paths), so a read it
-// cannot see makes the warning say less; it never makes a check pass.
+// listed, not followed. A spawn that is not node but whose reads its place and arguments fix outside the repository (the
+// spawn location rule below) is counted apart as closed. The trace is input of an advisory warning
+// (evidence-source-outside-read-paths) and of the evidence selector's closed tests; a read it cannot see makes the
+// warning say less and keeps a test open, so it never makes a check pass.
 // Rules and usage: docs/development/agent-workflows/review-criteria/README.md
 //
 // Usage: node scripts/agents/common/runner-read-trace.mjs --header "<logHeader>" --out <trace.json> --log <log>
@@ -16,7 +18,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { constants, tmpdir } from 'node:os';
-import { basename, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -36,15 +38,150 @@ const isNode = (file) =>
   (file === process.execPath || basename(file) === 'node' || basename(file) === 'node.exe');
 
 // ---------------------------------------------------------------------------------------------------------------
+// Spawn location rule (OSS-RL P7 ③a, Owner ③a readiness 1.1~1.3): a spawn that is not node is closed, counted apart
+// (`closedSpawns`) instead of as a spawn the trace cannot follow (`nonNodeSpawns`), when its reads are fixed by places
+// that are all outside the repository. The places are those of an executable in the place table (`git`: the directory
+// it works in, its working directory changed by each `-C` in order, and its `--git-dir` and `--work-tree`; `diff` and
+// `mkfifo`: the working directory) or the working directory of any executable whose real path is under the system
+// temporary directory (a stub or wrapper a test fixture wrote, named git or not). Every condition
+// holds: no shell (`shell` option, a shell name, `exec`), the executable's real path outside the repository, every place
+// and every argument resolved from the last place outside the repository (neither inside it nor holding it), no argument
+// naming the repository root, and no `GIT_` environment value pointing into it. What such an executable reads by itself
+// beyond its places (a wrapper script's own reads) is not observed: the risk Owner ③a readiness 1.2·1.3 accepted, with
+// the full run of every dev push as the safety net. Turning this one value off counts every spawn that is not node again.
+export const SPAWN_LOCATION_RULE = true;
+const SHELL_NAMES = new Set(['sh', 'bash', 'zsh', 'dash']);
+const PLACE_TABLE = new Set(['git', 'diff', 'mkfifo']);
+
+// The real path of a path, or of its nearest existing ancestor with the rest appended (a path not made yet).
+function realOrNearest(path, realpath) {
+  let head = path;
+  const rest = [];
+  for (;;) {
+    try {
+      return join(realpath(head), ...rest.reverse());
+    } catch {
+      const parent = dirname(head);
+      if (parent === head) return path;
+      rest.push(basename(head));
+      head = parent;
+    }
+  }
+}
+
+// Neither inside the root nor holding it.
+const apart = (path, root) => {
+  const down = relative(root, path);
+  const up = relative(path, root);
+  const inside = down === '' || (!down.startsWith('..') && !isAbsolute(down));
+  const holds = up === '' || (!up.startsWith('..') && !isAbsolute(up));
+  return !inside && !holds;
+};
+
+const placeText = (value) =>
+  typeof value === 'string' ? value : value instanceof URL ? fileURLToPath(value) : null;
+
+// The executable a spawn runs: a path with a slash from the working directory, else the first PATH entry holding it.
+function executablePath(file, cwd, env, exists) {
+  if (file.includes('/')) return resolve(cwd, file);
+  for (const dir of String(env?.PATH ?? '').split(':')) {
+    if (!dir) continue;
+    const candidate = resolve(cwd, dir, file);
+    if (exists(candidate)) return candidate;
+  }
+  return null;
+}
+
+// The places of a git command: where it works (its working directory with each `-C <path>` of its global options, before
+// the subcommand, resolved in order from the one before) and each `--git-dir` and `--work-tree` from where it stands.
+// Git changes to the `-C` directory before it reads anything, so the place it works is the last one; its arguments
+// resolve from there.
+function gitPlaces(args, cwd) {
+  const named = [];
+  let at = cwd;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (!arg.startsWith('-')) break;
+    if (arg === '-C' && index + 1 < args.length) {
+      at = resolve(at, args[index + 1]);
+      index += 1;
+    } else if ((arg === '--git-dir' || arg === '--work-tree') && index + 1 < args.length) {
+      named.push(resolve(at, args[index + 1]));
+      index += 1;
+    } else if (arg.startsWith('--git-dir=') || arg.startsWith('--work-tree=')) {
+      named.push(resolve(at, arg.slice(arg.indexOf('=') + 1)));
+    } else if (arg === '-c' || arg === '--namespace' || arg === '--exec-path') index += 1;
+  }
+  return { places: [at, ...named], at };
+}
+
+// Whether a spawn that is not node is closed under the spawn location rule. `root` is the real repository root.
+export function spawnClosed({
+  file,
+  args = [],
+  options = {},
+  root,
+  env = process.env,
+  cwd = process.cwd(),
+  temp = tmpdir(),
+  realpath = fs.realpathSync.native ?? fs.realpathSync,
+  exists = (path) => {
+    try {
+      return fs.statSync(path).isFile();
+    } catch {
+      return false;
+    }
+  },
+}) {
+  if (!SPAWN_LOCATION_RULE || typeof file !== 'string' || !root) return false;
+  if (options?.shell) return false;
+  const name = basename(file);
+  if (SHELL_NAMES.has(name)) return false;
+  const spawnEnv = options?.env ?? env;
+  const workingText = placeText(options?.cwd);
+  const working = resolve(cwd, workingText ?? '.');
+  const executable = executablePath(file, working, spawnEnv, exists);
+  if (executable === null) return false;
+  const real = (path) => realOrNearest(path, realpath);
+  const executableReal = real(executable);
+  if (!apart(executableReal, root)) return false;
+  const temporary = real(temp);
+  const fromTemporary = relative(temporary, executableReal);
+  const isTemporary = !fromTemporary.startsWith('..') && !isAbsolute(fromTemporary);
+  if (!PLACE_TABLE.has(name) && !isTemporary) return false;
+  const values = args.map((arg) => (typeof arg === 'string' ? arg : null));
+  if (values.includes(null)) return false;
+  const { places, at } =
+    name === 'git' ? gitPlaces(values, working) : { places: [working], at: working };
+  if (!places.every((place) => apart(real(place), root))) return false;
+  if (values.some((arg) => arg.includes(root))) return false;
+  for (const arg of values) {
+    const value = arg.startsWith('-')
+      ? arg.includes('=')
+        ? arg.slice(arg.indexOf('=') + 1)
+        : null
+      : arg;
+    if (value && !apart(real(resolve(at, value)), root)) return false;
+  }
+  for (const [key, value] of Object.entries(spawnEnv ?? {})) {
+    if (!key.startsWith('GIT_') || typeof value !== 'string' || value === '') continue;
+    if (value.includes(root) || !apart(real(resolve(at, value)), root)) return false;
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Preload: installed when this module is loaded in a traced process (the sink variable is set and it is not the CLI).
 function installPreload(rootDir) {
   const original = {
     realpathSync: fs.realpathSync.native ?? fs.realpathSync,
     writeFileSync: fs.writeFileSync,
+    statSync: fs.statSync,
   };
   const reads = new Map();
   const unobserved = new Map();
   let nonNodeSpawns = 0;
+  let closedSpawns = 0;
   const known = new Map();
   // The repository-relative path of an argument, or null outside the repository or for a descriptor.
   const repositoryPath = (value, base = process.cwd()) => {
@@ -144,14 +281,37 @@ function installPreload(rootDir) {
     unobserved,
     original,
     count: () => (nonNodeSpawns += 1),
+    countClosed: () => (closedSpawns += 1),
     state: () => nonNodeSpawns,
+    closedState: () => closedSpawns,
+    // The rule's file checks use the unwrapped functions, so they record no read of their own.
+    closed: (file, args, options) =>
+      spawnClosed({
+        file,
+        args,
+        options,
+        root: rootDir,
+        realpath: original.realpathSync,
+        exists: (path) => {
+          try {
+            return original.statSync(path).isFile();
+          } catch {
+            return false;
+          }
+        },
+      }),
   };
 }
+
+// One preload per process: a second copy of this module at another path (an outer trace around a test that starts its
+// own trace) would wrap the same functions again and count every spawn twice.
+const PRELOAD_MARK = Symbol.for('knu.runner-read-trace.preload');
 
 async function preload() {
   const sinkDir = process.env[SINK];
   const rootDir = process.env[ROOT];
-  if (!sinkDir || !rootDir) return;
+  if (!sinkDir || !rootDir || globalThis[PRELOAD_MARK]) return;
+  globalThis[PRELOAD_MARK] = true;
   const trace = installPreload(rootDir);
   const { default: childProcess } = await import('node:child_process');
   const { default: workerThreads } = await import('node:worker_threads');
@@ -170,6 +330,7 @@ async function preload() {
     const opts = Array.isArray(args) ? options : args;
     if (opts?.shell) return trace.count();
     if (isNode(file)) return nodeChild(childEnvironment(opts));
+    if (trace.closed(file, Array.isArray(args) ? args : [], opts ?? {})) return trace.countClosed();
     trace.count();
   };
   const wrapChild = (name, before) => {
@@ -209,6 +370,7 @@ async function preload() {
       reads: Object.fromEntries([...trace.reads].map(([path, kinds]) => [path, [...kinds]])),
       unobserved: [...trace.unobserved.values()],
       nonNodeSpawns: trace.state(),
+      closedSpawns: trace.closedState(),
     };
     try {
       trace.original.writeFileSync(
@@ -266,6 +428,7 @@ function merge(sinkDir) {
   const reads = new Map();
   const unobserved = new Map();
   let nonNodeSpawns = 0;
+  let closedSpawns = 0;
   // In name order, so the merge reads the parts the same way on every file system.
   for (const name of fs.readdirSync(sinkDir).sort()) {
     let part;
@@ -281,11 +444,13 @@ function merge(sinkDir) {
     for (const entry of part.unobserved ?? [])
       unobserved.set(`${entry.call}\0${entry.path ?? ''}`, entry);
     nonNodeSpawns += Number.isInteger(part.nonNodeSpawns) ? part.nonNodeSpawns : 0;
+    closedSpawns += Number.isInteger(part.closedSpawns) ? part.closedSpawns : 0;
   }
   return {
     reads: [...reads.keys()].sort().map((path) => ({ path, kinds: [...reads.get(path)].sort() })),
     unobserved: [...unobserved.keys()].sort().map((key) => unobserved.get(key)),
     nonNodeSpawns,
+    closedSpawns,
   };
 }
 
@@ -348,6 +513,7 @@ export function main(argv, { cwd = process.cwd(), error = console.error } = {}) 
     },
     reads: merged.reads,
     nonNodeSpawns: merged.nonNodeSpawns + topNonNode,
+    closedSpawns: merged.closedSpawns,
     unobserved: merged.unobserved,
   };
   fs.writeFileSync(outPath, `${JSON.stringify(trace, null, 2)}\n`);

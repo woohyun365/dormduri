@@ -420,6 +420,11 @@ jobs:
     if: ${{ needs.plan.outputs.governance_count != '0' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    # The agent workflow row reads the evidence selector index that a dev push run of this workflow uploaded (actions:
+    # read), docs/architecture/platform/monorepo-ci.md.
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -438,7 +443,8 @@ jobs:
         id: timing
         run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
 
-      # The agent workflow suite imports no installed package, so its row sets up Node.js only, without pnpm.
+      # The agent workflow suite imports no installed package, so its pull request row sets up Node.js only, without
+      # pnpm. Its dev push row installs: it runs every policy test under the read trace for the commit's index.
       - name: Setup Node.js
         if: ${{ matrix.row.install == 'none' }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -455,8 +461,23 @@ jobs:
         with:
           install-timing-scope: ${{ matrix.row.label }}
 
+      # The agent workflow row takes the base index of a pull request, or the dev push range's before index, through
+      # gh with the job token; no other row gets it.
       - name: Run row targets
+        env:
+          GH_TOKEN: ${{ matrix.row.id == 'agent-workflow' && github.token || '' }}
         run: node scripts/ci/lanes/run-ci-row.mjs targets
+
+      # A dev push's agent workflow row wrote this commit's evidence selector index; pull request rows and local
+      # review runners whose comparison base is this commit download it.
+      - name: Upload evidence selector index
+        if: ${{ always() && !cancelled() && matrix.row.id == 'agent-workflow' && needs.plan.outputs.mode == 'full' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence-selector-index-${{ github.sha }}
+          path: ${{ runner.temp }}/evidence-selector-index/${{ github.sha }}.json
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Summarize row duration
         if: ${{ always() && !cancelled() }}

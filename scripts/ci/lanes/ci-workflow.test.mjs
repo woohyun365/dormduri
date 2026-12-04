@@ -7,7 +7,7 @@ import { PROFILES } from './ci-targets.mjs';
 // The Monorepo CI workflow decides two things in GitHub expressions: which run a new push cancels (the concurrency group)
 // and which profile job runs (its `if`). This test evaluates those expressions on event and plan output fixtures with a
 // small evaluator of the expression syntax they use: literals, context properties, `!`, `==`, `!=`, `&&`, `||`,
-// parentheses and `always()`. Like GitHub, `==` compares strings without case, `&&` and `||` return an operand, and
+// parentheses, `always()` and `cancelled()` (a fixture run is not cancelled). Like GitHub, `==` compares strings without case, `&&` and `||` return an operand, and
 // false, 0, '' and null are falsy.
 const workflow = readFileSync(
   new URL('../../../.github/workflows/ci.yml', import.meta.url),
@@ -76,6 +76,7 @@ function evaluate(expression, context) {
       take('(');
       take(')');
       if (word === 'always') return true;
+      if (word === 'cancelled') return false;
       throw new Error(`unknown function ${word}`);
     }
     let value = context[word] ?? null;
@@ -224,5 +225,63 @@ test('the evaluator reads the expression syntax the workflow uses', () => {
   assert.equal(evaluate("!(github.ref != 'refs/heads/dev')", context), true);
   assert.equal(evaluate("'0' != '0'", context), false);
   assert.equal(evaluate('always()', context), true);
+  assert.equal(evaluate('always() && !cancelled()', context), true);
   assert.throws(() => evaluate('contains()', context), /unknown function contains/u);
+});
+
+// OSS-RL P7 ③a (plan 3.8 ③a contract goal 3): the governance job reads the evidence selector index a dev push run
+// uploaded (actions: read). Only the agent workflow row gets the job token for that download, and a full run's agent
+// workflow row uploads the commit's index under the name the pull request rows and local `fetch` ask for.
+function jobBlock(job) {
+  const start = workflow.indexOf(`\n  ${job}:\n`);
+  assert.ok(start >= 0, `job ${job} is in ci.yml`);
+  const rest = workflow.slice(start + 1);
+  const end = rest.slice(1).search(/\n {2}[a-z_-]+:\n/u);
+  return end < 0 ? rest : rest.slice(0, end + 1);
+}
+
+function stepBlock(block, name) {
+  const start = block.indexOf(`- name: ${name}\n`);
+  assert.ok(start >= 0, `P7③a R5: step ${name} is in the job`);
+  const rest = block.slice(start);
+  const end = rest.slice(1).search(/\n {6}- name: /u);
+  return end < 0 ? rest : rest.slice(0, end + 1);
+}
+
+test('only the agent workflow row gets the token and a full run uploads its evidence selector index (P7③a RED R5)', () => {
+  const governance = jobBlock('governance');
+  assert.match(
+    governance,
+    /^ {4}permissions:\n {6}contents: read\n {6}actions: read\n/mu,
+    'P7③a R5: the governance job reads the run artifacts',
+  );
+  const row = (id, mode = 'pr') => ({
+    matrix: { row: { id } },
+    github: { token: 'job-token', sha: 'f'.repeat(40) },
+    needs: { plan: { outputs: { mode } } },
+    runner: { temp: '/runner/temp' },
+  });
+  const targets = stepBlock(governance, 'Run row targets');
+  const token = /^ {10}GH_TOKEN: (.+)$/mu.exec(targets)?.[1];
+  assert.ok(token, 'P7③a R5: the row targets step sets GH_TOKEN');
+  assert.equal(field(token, row('agent-workflow')), 'job-token');
+  assert.equal(field(token, row('repo-policy')), '');
+  const upload = stepBlock(governance, 'Upload evidence selector index');
+  const condition = /^ {8}if: (.+)$/mu.exec(upload)?.[1];
+  assert.equal(truthy(field(condition, row('agent-workflow', 'full'))), true);
+  assert.equal(truthy(field(condition, row('agent-workflow', 'pr'))), false);
+  assert.equal(truthy(field(condition, row('repo-policy', 'full'))), false);
+  assert.match(
+    upload,
+    /^ {8}uses: actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7\.0\.2$/mu,
+  );
+  const value = (key) =>
+    field(
+      new RegExp(`^ {10}${key}: (.+)$`, 'mu').exec(upload)?.[1] ?? '',
+      row('agent-workflow', 'full'),
+    );
+  assert.equal(value('name'), `evidence-selector-index-${'f'.repeat(40)}`);
+  assert.equal(value('path'), `/runner/temp/evidence-selector-index/${'f'.repeat(40)}.json`);
+  assert.equal(value('if-no-files-found'), 'error');
+  assert.equal(value('retention-days'), '30');
 });

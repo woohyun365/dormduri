@@ -7,6 +7,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { loadProjectGraph } from './affected-projects.mjs';
+// OSS-RL P7 ③a names are read from the namespace, so a module without them fails in each test with its RED name.
+import * as ciPlanModule from './ci-plan.mjs';
 import {
   NO_CHECK_PATHS,
   ROWS,
@@ -519,4 +521,129 @@ test('the browser job installs Chromium before a row runs its targets, the visua
   assert.ok(step('Prepare row') > 0);
   assert.ok(step('Install Playwright Chromium') > step('Prepare row'));
   assert.ok(step('Run row targets') > step('Install Playwright Chromium'));
+});
+
+// OSS-RL P7 ③a (plan 3.8 ③a contract goal 3): the agent workflow row checks out one commit, so the plan hands it the
+// mode, the comparison and the changed paths with their status (KNU_AGENT_CI); a full run's row installs, because it
+// runs every policy test under the read trace for the commit's index.
+const agentExplain = (paths) => () =>
+  Object.fromEntries(
+    ['agent-workflow:ci:test'].map((task) => [
+      task,
+      paths.map((file) => ({ kind: 'input-file', file, pattern: 'docs/**/*' })),
+    ]),
+  );
+
+test('the agent workflow row gets the comparison and installs only in a full run (P7③a RED R5)', () => {
+  const { agentRowContext, withAgentContext, AGENT_CHANGES_BYTES } = ciPlanModule;
+  assert.equal(
+    typeof withAgentContext,
+    'function',
+    'P7③a R5: ci-plan.mjs withAgentContext is not there',
+  );
+  const comparison = { base: 'a'.repeat(40), head: 'b'.repeat(40), strategy: 'merge-base' };
+  const changes = [{ status: 'M', path: 'docs/x.md' }];
+  const rows = [
+    {
+      id: 'agent-workflow',
+      install: 'none',
+      env: { KEEP: '1' },
+      tasks: ['agent-workflow:ci:test'],
+    },
+    { id: 'repo-policy', install: 'workspace', tasks: ['ci-tooling:ci:test'] },
+  ];
+  const pr = withAgentContext(
+    rows,
+    agentRowContext({ mode: 'pr', comparison, precise: true, changes }),
+  );
+  assert.equal(pr[0].install, 'none');
+  assert.equal(pr[0].env.KEEP, '1');
+  assert.deepEqual(JSON.parse(pr[0].env.KNU_AGENT_CI), {
+    schema: 'knu-agent-ci/v1',
+    mode: 'pr',
+    ...comparison,
+    changes,
+  });
+  assert.deepEqual(pr[1], rows[1]);
+  const full = withAgentContext(
+    rows,
+    agentRowContext({ mode: 'full', comparison, precise: true, changes }),
+  );
+  assert.equal(full[0].install, 'workspace');
+  assert.equal(JSON.parse(full[0].env.KNU_AGENT_CI).mode, 'full');
+  // An imprecise comparison or changes past the environment budget give no changes: the row runs the whole suite.
+  assert.equal(agentRowContext({ mode: 'pr', comparison, precise: false, changes }).changes, null);
+  const many = Array.from({ length: 1500 }, (_, index) => ({
+    status: 'M',
+    path: `docs/many/${'x'.repeat(16)}-${index}.md`,
+  }));
+  assert.ok(Buffer.byteLength(JSON.stringify(many)) > AGENT_CHANGES_BYTES);
+  assert.equal(
+    agentRowContext({ mode: 'pr', comparison, precise: true, changes: many }).changes,
+    null,
+  );
+});
+
+test('the plan step hands the agent workflow row the merge-base comparison and the name status of its changes (P7③a RED R5)', () => {
+  assert.equal(
+    typeof ciPlanModule.changesForComparison,
+    'function',
+    'P7③a R5: ci-plan.mjs changesForComparison is not there',
+  );
+  const repository = temporaryRepository();
+  const event = join(repository.root, '..', `${basename(repository.root)}-event.json`);
+  try {
+    repository.write('docs/a.md', '# A\n');
+    repository.write('docs/b.md', '# B\n');
+    const base = repository.commit('base');
+    repository.git('mv', 'docs/a.md', 'docs/c.md');
+    repository.write('docs/b.md', '# B\n\nEdited.\n');
+    const head = repository.commit('docs');
+    const paths = ['docs/a.md', 'docs/b.md', 'docs/c.md'];
+    const run = (ref) => {
+      writeFileSync(event, JSON.stringify({ before: base, after: head }));
+      return planGithubEvent({
+        eventName: 'push',
+        eventPath: event,
+        githubSha: head,
+        ref,
+        cwd: repository.root,
+        graph,
+        ignored: notIgnored,
+        affected: agentExplain(paths),
+        projectsAffected: () => [],
+      }).outputs;
+    };
+    const agentRow = (outputs) =>
+      JSON.parse(outputs.governance_rows).find((row) => row.id === 'agent-workflow');
+    const changes = [
+      { status: 'D', path: 'docs/a.md' },
+      { status: 'M', path: 'docs/b.md' },
+      { status: 'A', path: 'docs/c.md' },
+    ];
+    const pr = agentRow(run('refs/heads/main'));
+    assert.ok(pr, 'the pull request plan picks the agent workflow row');
+    assert.equal(pr.install, 'none');
+    assert.deepEqual(JSON.parse(pr.env.KNU_AGENT_CI), {
+      schema: 'knu-agent-ci/v1',
+      mode: 'pr',
+      base,
+      head,
+      strategy: 'event-sha',
+      changes,
+    });
+    const full = agentRow(run('refs/heads/dev'));
+    assert.equal(full.install, 'workspace');
+    assert.deepEqual(JSON.parse(full.env.KNU_AGENT_CI), {
+      schema: 'knu-agent-ci/v1',
+      mode: 'full',
+      base,
+      head,
+      strategy: 'event-sha',
+      changes,
+    });
+  } finally {
+    rmSync(event, { force: true });
+    rmSync(repository.root, { recursive: true, force: true });
+  }
 });

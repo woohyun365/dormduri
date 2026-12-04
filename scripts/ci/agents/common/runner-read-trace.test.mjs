@@ -184,6 +184,107 @@ spawnSync('python3', ['-c', 'pass']);
   assert.equal(trace.nonNodeSpawns, 2);
 });
 
+// OSS-RL P7 ③a RED R1 (Owner ③a readiness 1.2·1.3): a spawn that is not node is closed when its places and arguments are
+// all outside the repository: git with its working directory, `-C`, `--git-dir`, `--work-tree` and `GIT_` env, diff and
+// mkfifo with their working directory, any executable a fixture wrote under the system temporary directory. It is counted
+// apart (closedSpawns) and leaves nonNodeSpawns alone. A shell, a system binary outside the table, and any place or
+// argument in the repository keep the spawn open.
+const spawnProbe = (body) => `
+import { chmodSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { relative } from 'node:path';
+const OUT = process.env.OUTSIDE;
+const ROOT = process.cwd();
+writeFileSync(OUT + '/a', 'a\\n');
+writeFileSync(OUT + '/b', 'b\\n');
+writeFileSync(OUT + '/stub', '#!/bin/sh\\nexit 0\\n');
+chmodSync(OUT + '/stub', 0o755);
+const at = { cwd: OUT };
+${body}
+`;
+const spawnCounts = (body) => {
+  const trace = traced(run(fixture(spawnProbe(body))));
+  return { nonNodeSpawns: trace.nonNodeSpawns, closedSpawns: trace.closedSpawns };
+};
+
+test('spawns whose places and arguments are all outside the repository are closed (OSS-RL P7 ③a RED R1)', () => {
+  for (const [name, body] of [
+    ['git -C <outside>', "spawnSync('git', ['-C', OUT, 'init', '-q']);"],
+    [
+      'git with GIT_DIR outside',
+      "spawnSync('git', ['rev-parse', '--git-dir'], { ...at, env: { ...process.env, GIT_DIR: OUT + '/.git' } });",
+    ],
+    ['diff of two outside files', "spawnSync('diff', [OUT + '/a', OUT + '/b'], at);"],
+    ['mkfifo outside', "spawnSync('mkfifo', [OUT + '/f'], at);"],
+    ['a stub under the temporary directory', "spawnSync(OUT + '/stub', ['x'], at);"],
+  ])
+    assert.deepEqual(spawnCounts(body), { nonNodeSpawns: 0, closedSpawns: 1 }, name);
+});
+
+test('spawns with a place or argument in the repository, a shell or a binary outside the table stay open (OSS-RL P7 ③a RED R1)', () => {
+  for (const [name, body] of [
+    ['git in the repository working directory', "spawnSync('git', ['status']);"],
+    ['git -C <root>', "spawnSync('git', ['-C', ROOT, 'status'], at);"],
+    [
+      'git --git-dir=<root>/.git',
+      "spawnSync('git', ['--git-dir=' + ROOT + '/.git', 'status'], at);",
+    ],
+    [
+      'git with GIT_DIR in the repository',
+      "spawnSync('git', ['status'], { ...at, env: { ...process.env, GIT_DIR: ROOT + '/.git' } });",
+    ],
+    ['an argument naming the root', "spawnSync('diff', [OUT + '/a', ROOT + '/data/a.txt'], at);"],
+    [
+      'a relative argument that resolves into the repository',
+      "spawnSync('diff', [OUT + '/a', relative(OUT, ROOT + '/data/a.txt')], at);",
+    ],
+    ['sh -c', "spawnSync('sh', ['-c', 'true'], at);"],
+    ['shell: true', "spawnSync('true', { ...at, shell: true });"],
+    ['a system binary outside the table', "spawnSync('cat', [OUT + '/a'], at);"],
+  ])
+    assert.deepEqual(spawnCounts(body), { nonNodeSpawns: 1, closedSpawns: 0 }, name);
+});
+
+// OSS-RL P7 ③a RED R5: a copy of the trace module at another path tracing a command that starts its own trace (an index
+// built from one checkout over a test of another) installs one preload per process, so every spawn counts once.
+test('an outer trace from another copy of the tool counts each spawn of an inner trace once (OSS-RL P7 ③a RED R5)', () => {
+  const f = fixture(`
+import { spawnSync } from 'node:child_process';
+spawnSync('bash', ['-c', 'true']);
+spawnSync('python3', ['-c', 'pass']);
+`);
+  const copy = join(f.outside, 'outer-runner-read-trace.mjs');
+  writeFileSync(copy, readFileSync(tool));
+  const result = spawnSync(
+    process.execPath,
+    [
+      copy,
+      '--header',
+      HEADER,
+      '--out',
+      'out/outer.json',
+      '--log',
+      'out/outer.log',
+      '--',
+      process.execPath,
+      tool,
+      '--header',
+      HEADER,
+      '--out',
+      'out/trace.json',
+      '--log',
+      'out/run.log',
+      '--',
+      process.execPath,
+      'probe.mjs',
+    ],
+    { cwd: f.root, encoding: 'utf8', env: { ...process.env, OUTSIDE: f.outside } },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const inner = JSON.parse(readFileSync(join(f.root, 'out/trace.json'), 'utf8'));
+  assert.equal(inner.nonNodeSpawns, 2, 'P7③a R5: the inner trace counts each spawn once');
+});
+
 test('globSync on a repository path and a worker thread are unobserved calls', () => {
   const trace = traced(
     run(
