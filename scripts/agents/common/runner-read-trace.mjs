@@ -96,7 +96,7 @@ function executablePath(file, cwd, env, exists) {
 // the subcommand, resolved in order from the one before) and each `--git-dir` and `--work-tree` from where it stands.
 // Git changes to the `-C` directory before it reads anything, so the place it works is the last one; its arguments
 // resolve from there.
-function gitPlaces(args, cwd) {
+export function gitPlaces(args, cwd) {
   const named = [];
   let at = cwd;
   for (let index = 0; index < args.length; index += 1) {

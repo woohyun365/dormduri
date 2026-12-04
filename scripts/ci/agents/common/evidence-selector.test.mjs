@@ -1844,6 +1844,172 @@ test('the dev push row builds the commit index of every target test and fails on
   }
 });
 
+// OSS-RL P7 ③a operator sweep: the input edges the CI selection reads (git name-status, the import walk, the CI context,
+// the index output path), the closing checks a fixture of the RED tests did not separate, fetch moving on to the next
+// run, and the dev push row's per-test lines and other-suite failures.
+test('the changed paths, the import walk, the CI context and the index path read their input edges (P7③a operator sweep)', async (t) => {
+  const { nameStatus, importClosure, readCiContext, ciIndexOutput } = await needCi(
+    'readCiContext',
+    'R3',
+  );
+  assert.deepEqual(nameStatus('A\0a\0D\0d\0T\0t\0M\0m\0'), [
+    { status: 'A', path: 'a' },
+    { status: 'D', path: 'd' },
+    { status: 'M', path: 't' },
+    { status: 'M', path: 'm' },
+  ]);
+  // A status without its path ends the list.
+  assert.deepEqual(nameStatus('M\0a\0D'), [{ status: 'M', path: 'a' }]);
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'evidence-selector-closure-')));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const root = join(parent, 'repo');
+  mkdirSync(join(root, 'dir'), { recursive: true });
+  writeFileSync(join(parent, 'outside.mjs'), '');
+  writeFileSync(
+    join(root, 'a.mjs'),
+    "import './b.mjs';\nimport './missing.mjs';\nimport '../outside.mjs';\n",
+  );
+  writeFileSync(join(root, 'b.mjs'), '');
+  // A directory entry cannot be read and is skipped; a missing module and one outside the root are not walked.
+  assert.deepEqual(importClosure(root, ['dir', 'a.mjs']), ['a.mjs', 'b.mjs', 'dir']);
+  const schema = 'knu-agent-ci/v1';
+  const sha = 'a'.repeat(40);
+  assert.equal(readCiContext(JSON.stringify({ schema, mode: 'push' })), null);
+  assert.equal(readCiContext(JSON.stringify({ schema: 'other/v1', mode: 'pr' })), null);
+  assert.deepEqual(
+    readCiContext(
+      JSON.stringify({
+        schema,
+        mode: 'pr',
+        base: 'main',
+        head: 'h',
+        changes: [
+          { path: 'a', status: 'R' },
+          { path: 1, status: 'M' },
+          { path: 'b', status: 'M' },
+        ],
+      }),
+    ),
+    { mode: 'pr', base: null, head: 'h', changes: [{ path: 'b', status: 'M' }] },
+  );
+  assert.deepEqual(readCiContext(JSON.stringify({ schema, mode: 'full', base: sha, head: 5 })), {
+    mode: 'full',
+    base: sha,
+    head: null,
+    changes: null,
+  });
+  assert.equal(
+    ciIndexOutput('s', { RUNNER_TEMP: '/runner' }),
+    '/runner/evidence-selector-index/s.json',
+  );
+  assert.equal(ciIndexOutput('s', {}), join(tmpdir(), 'evidence-selector-index', 's.json'));
+});
+
+test('the CI selection runs an entry without reads and a node_modules reader when any changed path is a dependency file (P7③a operator sweep)', async () => {
+  const { ciSelection } = await needCi('ciSelection', 'R3');
+  const entries = {
+    's/none.test.mjs': { reads: null, closed: true, exit: 0 },
+    's/nm.test.mjs': { reads: { 'node_modules/x/i.js': ['read'] }, closed: true, exit: 0 },
+    's/c.test.mjs': { reads: { 'lib/c.mjs': ['read'] }, closed: true, exit: 0 },
+  };
+  const selection = ciSelection({
+    entries,
+    indexCommit: 'b'.repeat(40),
+    changes: [
+      { status: 'M', path: 'pnpm-lock.yaml' },
+      { status: 'M', path: 'docs/x.md' },
+    ],
+    suiteTests: Object.keys(entries),
+    device: { files: [], prefixes: [] },
+  });
+  assert.deepEqual(selection.run, ['s/none.test.mjs', 's/nm.test.mjs']);
+  assert.deepEqual(
+    selection.excluded.map(({ test }) => test),
+    ['s/c.test.mjs'],
+  );
+});
+
+test('fetch fails on a failed list and tries the next run after a run without a usable index (P7③a operator sweep)', async () => {
+  const { fetchIndex } = await needCi('fetchIndex', 'R5');
+  const sha = 'b'.repeat(40);
+  const good = { schema: 'evidence-selector-index/v1', commit: sha, index: {} };
+  assert.equal(
+    fetchIndex('/repo', {
+      sha,
+      run: (command, args) =>
+        args[1] === 'list'
+          ? { status: 1, stdout: JSON.stringify([{ databaseId: 7 }]), stderr: 'failed' }
+          : assert.fail('no download after a failed list'),
+    }).state,
+    'gh-failed',
+  );
+  assert.equal(
+    fetchIndex('/repo', { sha, run: ghStub({ file: { ...good, index: 'x' } }).run }).state,
+    'index-schema-mismatch',
+  );
+  const twoRuns = (first) => (command, args) => {
+    if (args[1] === 'list')
+      return { status: 0, stdout: JSON.stringify([{ databaseId: 1 }, { databaseId: 2 }]) };
+    const value = args[2] === '1' ? first : good;
+    if (value === 'missing') return { status: 1, stdout: '', stderr: 'no artifact' };
+    writeFileSync(
+      join(args[args.indexOf('--dir') + 1], `${sha}.json`),
+      typeof value === 'string' ? value : JSON.stringify(value),
+    );
+    return { status: 0, stdout: '', stderr: '' };
+  };
+  for (const first of [
+    'missing',
+    '{',
+    { ...good, schema: 'other/v1' },
+    { ...good, commit: 'c'.repeat(40) },
+  ])
+    assert.deepEqual(
+      fetchIndex('/repo', { sha, run: twoRuns(first) }),
+      { state: 'fetched', runId: 2, value: good },
+      JSON.stringify(first),
+    );
+});
+
+test('the dev push row prints each test result and names failed tests of other suites without fetching an unknown range (P7③a operator sweep)', async (t) => {
+  const { ciRun } = await needCi('ciRun', 'R5');
+  const r = ciRowRepo(t);
+  write(
+    r.root,
+    't/u.test.mjs',
+    "import test from 'node:test';\ntest('u', () => { throw new Error('u fails'); });\n",
+  );
+  git(r.root, 'commit', '-qam', 'u fails');
+  const head = git(r.root, 'rev-parse', 'HEAD');
+  const environment = ciEnvironment(t);
+  const lines = [];
+  const code = await ciRun({
+    root: r.root,
+    tests: SUITE_FIXTURE,
+    // A known base without the changed paths (they were too long to hand over) is no range to check.
+    context: fullContext(r.before, head, null),
+    environment,
+    fetch: () => assert.fail('no changed paths: nothing to fetch'),
+    out: (line) => lines.push(line),
+    concurrency: 2,
+  });
+  assert.equal(code, 0);
+  assert.ok(
+    lines.some((line) => line.startsWith('ok t/ag-v.test.mjs ')),
+    'ok line',
+  );
+  assert.ok(
+    lines.some((line) => line.startsWith('not ok t/u.test.mjs ')),
+    'not ok line',
+  );
+  const summary = readFileSync(environment.GITHUB_STEP_SUMMARY, 'utf8');
+  assert.match(
+    summary,
+    /^- failed tests of other suites \(their own row fails\): `t\/u\.test\.mjs`$/mu,
+  );
+  assert.match(summary, /^- failed suite tests: none$/mu);
+});
+
 test('the dev push row names a failed suite test the pull request selection of the pushed range left out (P7③a RED R6)', async (t) => {
   const { ciRun, missReport } = await needCi('missReport', 'R6');
   const before = 'd'.repeat(40);

@@ -258,8 +258,133 @@ test('spawns with a place or argument in the repository, a shell or a binary out
     ['sh -c', "spawnSync('sh', ['-c', 'true'], at);"],
     ['shell: true', "spawnSync('true', { ...at, shell: true });"],
     ['a system binary outside the table', "spawnSync('cat', [OUT + '/a'], at);"],
+    // The preload's own file check: a command no PATH entry holds is no executable, even on a PATH under the temporary
+    // directory.
+    [
+      'a missing command on a PATH under the temporary directory',
+      "spawnSync('nosuch-command', [], { cwd: OUT, env: { PATH: OUT } });",
+    ],
   ])
     assert.deepEqual(spawnCounts(body), { nonNodeSpawns: 1, closedSpawns: 0 }, name);
+});
+
+// OSS-RL P7 ③a operator sweep: the git option walk and each early return of the rule on fixed paths and a fake file
+// system (spawnClosed takes realpath and exists), so a check that a later check also covers in a real spawn is held alone.
+test('git places follow each -C in order, name --git-dir and --work-tree and skip option values (OSS-RL P7 ③a operator sweep)', async () => {
+  const { gitPlaces } = await import(pathToFileURL(tool).href);
+  for (const [args, places] of [
+    [['-C', 'a', '-C', '../b', 'status'], ['/w/b']],
+    [
+      ['--git-dir', 'g', '--work-tree', 't', 'status'],
+      ['/w', '/w/g', '/w/t'],
+    ],
+    [
+      ['--git-dir=g', '--work-tree=t', 'log'],
+      ['/w', '/w/g', '/w/t'],
+    ],
+    [['-c', '-C', '--namespace', '-C', '--exec-path', '-C', 'status'], ['/w']],
+    [['--no-pager', 'status', '-C', 'x'], ['/w']],
+    [
+      ['-C', 'a', '--git-dir', 'g'],
+      ['/w/a', '/w/a/g'],
+    ],
+    [
+      ['--git-dir', 'g', '-C', 'a'],
+      ['/w/a', '/w/g'],
+    ],
+    [['-C'], ['/w']],
+    [['--git-dir'], ['/w']],
+    [['--work-tree'], ['/w']],
+  ])
+    assert.deepEqual(gitPlaces(args, '/w').places, places, args.join(' '));
+});
+
+test('each early return of the spawn location rule keeps its spawn open (OSS-RL P7 ③a operator sweep)', async () => {
+  const { spawnClosed } = await import(pathToFileURL(tool).href);
+  // These paths exist and are their own real path, /link is a link to the root /p/r, nothing else exists.
+  const present = new Set([
+    '/',
+    '/p',
+    '/p/r',
+    '/p/r/bin',
+    '/p/r/bin/tool',
+    '/p/o',
+    '/tmp',
+    '/usr',
+    '/usr/bin',
+    '/usr/bin/diff',
+    '/usr/bin/git',
+  ]);
+  const realpath = (path) => {
+    if (path === '/link') return '/p/r';
+    if (present.has(path)) return path;
+    throw new Error(`ENOENT ${path}`);
+  };
+  const exists = (path) => present.has(path) && /\/(?:diff|git|tool)$/u.test(path);
+  const at = { cwd: '/p/o', env: { PATH: '/usr/bin' } };
+  const closed = (file, args, options = at, extra = {}) =>
+    spawnClosed({
+      file,
+      args,
+      options,
+      root: '/p/r',
+      temp: '/tmp',
+      realpath,
+      exists,
+      cwd: '/p/o',
+      env: {},
+      ...extra,
+    });
+  const outsideGit = ['-C', '/p/o', 'status'];
+  assert.equal(closed('git', outsideGit), true, 'the outside git spawn the cases change');
+  for (const [name, value] of [
+    [
+      'an empty PATH entry is skipped',
+      closed('git', outsideGit, { ...at, env: { PATH: ':/usr/bin' } }),
+    ],
+    [
+      'a variable that is not GIT_ may name the root',
+      closed('git', outsideGit, { ...at, env: { PATH: '/usr/bin', HOME: '/p/r' } }),
+    ],
+  ])
+    assert.equal(value, true, name);
+  for (const [name, value] of [
+    ['no file', closed(undefined, [])],
+    ['no root', closed('git', outsideGit, at, { root: '' })],
+    ['shell: true', closed('git', outsideGit, { ...at, shell: true })],
+    ['no executable on PATH', closed('nosuch', [])],
+    ['an executable in the repository', closed('tool', [], { ...at, env: { PATH: '/p/r/bin' } })],
+    ['an argument that is not a string', closed('diff', ['/p/o/a', Buffer.from('x')])],
+    [
+      'a --git-dir in the repository before -C <outside>',
+      closed('git', ['--git-dir', 'x/.git', '-C', '/p/o', 'status'], { ...at, cwd: '/p/r' }),
+    ],
+    [
+      'an option value that resolves into the repository',
+      closed('diff', ['--from-file=../r/a', '/p/o/b']),
+    ],
+    [
+      'GIT_DIR relative into the repository',
+      closed('git', ['status'], { ...at, env: { PATH: '/usr/bin', GIT_DIR: '../r/.git' } }),
+    ],
+    ['a missing path under a link to the root', closed('diff', ['/link/new', '/p/o/b'])],
+  ])
+    assert.equal(value, false, name);
+  // The default file check on the real file system: a command no PATH entry holds is no executable.
+  const temp = realpathSync(mkdtempSync(join(tmpdir(), 'runner-read-trace-temp-')));
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'runner-read-trace-repo-')));
+  temporary.push(temp, repo);
+  assert.equal(
+    spawnClosed({
+      file: 'nosuch-command',
+      args: [],
+      options: { cwd: temp, env: { PATH: temp } },
+      root: repo,
+      temp,
+    }),
+    false,
+    'a missing command on a PATH under the temporary directory',
+  );
 });
 
 // OSS-RL P7 ③a RED R5: a copy of the trace module at another path tracing a command that starts its own trace (an index

@@ -582,6 +582,27 @@ test('the agent workflow row gets the comparison and installs only in a full run
     agentRowContext({ mode: 'pr', comparison, precise: true, changes: many }).changes,
     null,
   );
+  // The limit is inclusive (P7③a operator sweep): a list of exactly AGENT_CHANGES_BYTES is handed over, one byte more is
+  // not.
+  const sized = (bytes) => {
+    const frame = Buffer.byteLength(JSON.stringify([{ status: 'M', path: '' }]));
+    return [{ status: 'M', path: 'x'.repeat(bytes - frame) }];
+  };
+  const exact = sized(AGENT_CHANGES_BYTES);
+  assert.equal(Buffer.byteLength(JSON.stringify(exact)), AGENT_CHANGES_BYTES);
+  assert.deepEqual(
+    agentRowContext({ mode: 'pr', comparison, precise: true, changes: exact }).changes,
+    exact,
+  );
+  assert.equal(
+    agentRowContext({
+      mode: 'pr',
+      comparison,
+      precise: true,
+      changes: sized(AGENT_CHANGES_BYTES + 1),
+    }).changes,
+    null,
+  );
 });
 
 test('the plan step hands the agent workflow row the merge-base comparison and the name status of its changes (P7③a RED R5)', () => {
