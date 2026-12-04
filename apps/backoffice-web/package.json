@@ -105,6 +105,19 @@
           "default",
           "^production",
           {
+            "input": "production",
+            "projects": [
+              "backoffice-api"
+            ]
+          },
+          {
+            "input": "production",
+            "projects": [
+              "backoffice-api"
+            ],
+            "dependencies": true
+          },
+          {
             "externalDependencies": [
               "nx"
             ]

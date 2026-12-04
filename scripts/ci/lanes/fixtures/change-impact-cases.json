@@ -421,7 +421,7 @@
   {
     "name": "backoffice-api-only",
     "paths": ["apps/backoffice-api/src/main.ts"],
-    "rows": ["backoffice-api", "e2e"]
+    "rows": ["backoffice-api", "backoffice-web", "e2e"]
   },
   {
     "name": "backoffice-api-test-only",

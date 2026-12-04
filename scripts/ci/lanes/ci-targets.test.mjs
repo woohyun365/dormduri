@@ -64,6 +64,34 @@ test('every CI target declares its external dependencies', () => {
   assert.deepEqual(missing, []);
 });
 
+// Nx selects a task by its inputs, not by the task graph, so a CI target that runs another project's target (the
+// backoffice Web e2e starts the backoffice API build) reads that project's production files and those of its
+// dependencies unless the project graph already makes it a dependency (S6PR-Q11).
+test('a CI target that runs another project reads that project and its dependencies', () => {
+  const missing = [];
+  for (const task of ciTasks()) {
+    const [project, ...name] = task.split(':');
+    const target = graph.nodes[project].data.targets[name.join(':')];
+    const dependencies = new Set((graph.dependencies[project] ?? []).map((edge) => edge.target));
+    const others = (target.dependsOn ?? []).flatMap((entry) =>
+      typeof entry === 'object' && Array.isArray(entry.projects) ? entry.projects : [],
+    );
+    for (const other of new Set(others)) {
+      if (other === project || (dependencies.has(other) && target.inputs.includes('^production')))
+        continue;
+      const reads = (withDependencies) =>
+        target.inputs.some(
+          (input) =>
+            input?.input === 'production' &&
+            [input.projects].flat().includes(other) &&
+            Boolean(input.dependencies) === withDependencies,
+        );
+      if (!reads(false) || !reads(true)) missing.push(`${task} -> ${other}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
 test('every tracked test file runs in exactly one CI target', () => {
   const { testFiles, unowned, duplicated, untracked, owners } = testOwnership(
     repoRoot,
