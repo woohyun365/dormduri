@@ -143,7 +143,21 @@ App code 없이 infra·문서·workflow·app 배포 입력만 읽는 계약 test
   고릅니다.
 
 어느 CI target input에도 없고 project root 밖인 경로는 모든 행을 냅니다(fail-open). Tracked 경로에서는 test가 이를 막으므로 표에는
-fail-open 줄이 없습니다. 대표 경로는 그 줄의 행을 모두 고르는 tracked 파일이어야 하고, 행이 다른 파일은 줄을 나눕니다.
+fail-open 줄이 없습니다. 대표 경로는 그 줄의 행을 모두 고르는 tracked 파일이어야 하고, 대표 경로의 행이 다른 family는 줄을 나눕니다. 같은 family
+안에서도 파일 종류에 따라 아래 규칙대로 행이 더해지거나 빠지므로, 한 파일의 정확한 행은 local plan(`pnpm git:branch-readiness`,
+[Branch readiness](../github/branch-readiness.md))으로 봅니다.
+
+- project 설정(`nx.json`, 모든 `package.json`·`project.json`, named input `projectGraph`)은 Cross-app e2e의 graph·Dockerfile
+  workspace 검사(`e2e`), infra script 검사(`infra-scripts`), 저장소 정책 target(`repo-policy`)도 고릅니다.
+- `e2e`가 의존하지 않는 project(도구 script, infra 계약)의 code 밖 파일(문서, fixture)은 `e2e` 행을 고르지 않습니다. graph 검사가
+  읽는 project 파일은 code 파일과 project 설정이고, 다른 e2e target이 읽는 project 파일은 `e2e`가 의존하는 project의 production
+  파일입니다.
+- test runner 설정(vitest·Playwright config)은 저장소 정책 target(`repo-policy`)도 고릅니다.
+- 다른 target이 inputs로 읽는 파일(agent workflow test가 이름으로 읽는 product 파일, infra 계약·infra script·Web Storybook·Cross-app
+  e2e가 읽는 파일)은 그 target의 행도 고릅니다.
+
+`scripts/ci/lanes/target-inputs.test.mjs`가 규칙마다 해당 tracked 파일 전부를 대조합니다(project 설정, 도구 project의 code 밖 파일, test
+runner 설정과 Playwright config, agent workflow·infra 계약·Storybook·정적 화면 원본·Cross-app e2e import 입력).
 
 | 경로 family                                                                                                                                                                                | 표면              | 행                                                                                                                                                                              | 상태     | Owner                                                                                                                                           | 대표 경로                                                                                                                                                                                        |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -334,8 +334,8 @@ Job-rounded billed-minute advisory budget:
 
 Product 영역이 없는 PR(Docs-only, Docs/config/tooling, Agent workflow)은 plan, governance job의 repository policy·repository
 tools·agent workflow 행, CI summary를 실행한다(pull request에서는 Lifecycle gate도). project 안 code(agent test `scripts/ci/agents/**`,
-`scripts/ci/**` 같은 도구 project)를 바꾸면 project graph 경계 검사만 든 static `e2e` 행이, infra가 읽는 문서를 바꾸면 그 infra
-행이 더해진다. 행 선택이 비슷하므로 Agent workflow 분류는 변경
+`scripts/ci/**` 같은 도구 project)를 바꾸면 project graph 경계 검사만 든 static `e2e` 행이, project 설정(`package.json`·`project.json`)을
+바꾸면 Dockerfile workspace 검사와 infra script 행이, infra가 읽는 문서를 바꾸면 그 infra 행이 더해진다. 행 선택이 비슷하므로 Agent workflow 분류는 변경
 경로로 고른다: agent 지침·adapter·script·test·host 설정을 바꾼 PR이다. 성능 collector의 surface는 영역 기준이라 이 셋을
 `docs-config-tooling-only`로 묶는다. 그래서 Agent workflow 예산은 collector의 advisory budget fixture에 두지 않고
 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)의 분류별 표본으로 판정한다.

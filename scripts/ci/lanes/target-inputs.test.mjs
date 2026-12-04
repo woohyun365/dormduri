@@ -173,6 +173,69 @@ test('every tracked code file of a project, and no other code file, selects the 
   );
 });
 
+// Project settings (the named input `projectGraph`: `nx.json` and every `package.json` and `project.json`) shape the
+// project graph, so a change to one also selects the graph checks of the e2e workspace, the infra script checks that read
+// the graph and the repository policy target. The surface document's path family lines name the rows of their
+// representative paths and state this rule for the settings files of every family.
+test('every tracked project settings file selects the graph checks, the infra script checks and the repository policy target', () => {
+  const settings = [...tracked].filter(
+    (path) => path === 'nx.json' || /(?:^|\/)(?:package|project)\.json$/u.test(path),
+  );
+  assert.ok(
+    settings.length > 20,
+    `the scan must see the project settings files (${settings.length})`,
+  );
+  const required = [
+    'e2e:ci:graph-boundary',
+    'e2e:ci:docker-workspace',
+    'infra-scripts:ci:test',
+    'infra-scripts:ci:check:static',
+    'ci-tooling:ci:test',
+  ];
+  assert.deepEqual(
+    settings.flatMap((path) =>
+      required.filter((task) => !tasksOf(path).has(task)).map((task) => `${path} -> ${task}`),
+    ),
+    [],
+  );
+});
+
+// The e2e targets read the production files of the projects the e2e workspace depends on, the project settings and the
+// code files of every project (the graph check). A file of any other project that is neither code nor a project setting
+// (a document, a fixture) therefore selects no e2e target unless the CI pipeline reads it (every row); the surface
+// document states this rule for the tool project families.
+test('a non-code file of a project the e2e workspace does not depend on selects no e2e target', () => {
+  const closure = new Set(['e2e']);
+  const queue = ['e2e'];
+  while (queue.length > 0)
+    for (const edge of graph.dependencies[queue.pop()] ?? [])
+      if (graph.nodes[edge.target] && !closure.has(edge.target)) {
+        closure.add(edge.target);
+        queue.push(edge.target);
+      }
+  const roots = Object.entries(graph.nodes)
+    .filter(([name, node]) => !closure.has(name) && node.data.root && node.data.root !== '.')
+    .map(([, node]) => node.data.root);
+  const files = [...tracked]
+    .filter((path) => roots.some((root) => path.startsWith(`${root}/`)))
+    .filter(
+      (path) =>
+        !/\.(?:[cm]?[jt]s|[jt]sx)$/u.test(path) &&
+        !/(?:^|\/)(?:package|project)\.json$/u.test(path),
+    );
+  assert.ok(
+    files.length > 20,
+    `the scan must see the non-code tool project files (${files.length})`,
+  );
+  const everyRow = (path) => rowsForTasks([...tasksOf(path)]).length === ROWS.length;
+  assert.deepEqual(
+    files.filter(
+      (path) => !everyRow(path) && [...tasksOf(path)].some((task) => task.startsWith('e2e:')),
+    ),
+    [],
+  );
+});
+
 // The workspace paths a named input lists: literal files, and the directory of each `<directory>/**/*` entry.
 function namedInputPaths(name) {
   const files = [];
