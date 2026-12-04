@@ -478,6 +478,8 @@ jobs:
           path: ${{ runner.temp }}/evidence-selector-index/${{ github.sha }}.json
           if-no-files-found: error
           retention-days: 30
+          # A re-run of this row in the same run replaces the index it uploaded before.
+          overwrite: true
 
       - name: Summarize row duration
         if: ${{ always() && !cancelled() }}

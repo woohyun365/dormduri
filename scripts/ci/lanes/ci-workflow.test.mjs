@@ -284,6 +284,13 @@ test('only the agent workflow row gets the token and a full run uploads its evid
   assert.equal(value('path'), `/runner/temp/evidence-selector-index/${'f'.repeat(40)}.json`);
   assert.equal(value('if-no-files-found'), 'error');
   assert.equal(value('retention-days'), '30');
+  // A re-run of the row in the same run uploads the same name again: the newer index replaces the earlier one instead of
+  // failing the row on an artifact that already exists.
+  assert.equal(
+    value('overwrite'),
+    'true',
+    'P7③a review r1: a re-run of the dev push row replaces the index artifact of its run',
+  );
 });
 
 test('the agent workflow row sets up Node.js as the dev push run that builds the index does (P7③a review r1)', () => {
