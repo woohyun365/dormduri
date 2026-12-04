@@ -1302,6 +1302,23 @@ test('the selection device paths are computed from the selector, the trace and t
   ])
     assert.ok(device.files.includes(path), path);
   assert.deepEqual(device.prefixes, ['.github/actions/']);
+  // The suite runner loads the selector by its repository path only for the agent workflow row, so that row's target
+  // must read the selector's paths itself (scripts/agents/** through agentSurface, the CI modules through
+  // repoPolicySurface).
+  const target = JSON.parse(readFileSync(join(REPO_ROOT, 'scripts/ci/agents/project.json'), 'utf8'))
+    .targets['ci:test'];
+  assert.equal(
+    target.options.command,
+    'node scripts/ci/lanes/run-repo-policy.mjs --suite agent-workflow',
+  );
+  const named = JSON.parse(readFileSync(join(REPO_ROOT, 'nx.json'), 'utf8')).namedInputs;
+  assert.ok(
+    target.inputs.includes('agentSurface'),
+    'P7③a R3: the agent workflow target reads agentSurface',
+  );
+  assert.ok(named.agentSurface.includes('{workspaceRoot}/scripts/agents/**/*'));
+  assert.ok(target.inputs.includes('repoPolicySurface'));
+  assert.ok(named.repoPolicySurface.includes('{workspaceRoot}/scripts/ci/**/*'));
 });
 
 // The CI selection run under the read trace reads no repository path outside the selection device paths but the test
