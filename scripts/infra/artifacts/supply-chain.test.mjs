@@ -173,8 +173,8 @@ test('active local, CI and rehearsal surfaces share one PostgreSQL tag and diges
   const postgresImages = inventory.images.filter(({ name }) => name.startsWith('postgres-'));
   const references = new Set(postgresImages.map((image) => resolveImageReference(repoRoot, image)));
 
-  // Local development, full-stack rehearsal, API CI, backoffice CI and the cross-app e2e CI job.
-  assert.equal(postgresImages.length, 5);
+  // Local development, full-stack rehearsal and the CI db and browser profile jobs (.github/workflows/ci.yml).
+  assert.equal(postgresImages.length, 4);
   assert.ok(postgresImages.every(({ repository }) => repository === 'postgres'));
   assert.equal(references.size, 1);
 

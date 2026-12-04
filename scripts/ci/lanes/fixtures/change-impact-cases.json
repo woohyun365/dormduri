@@ -2,467 +2,256 @@
   {
     "name": "web-only",
     "paths": ["apps/web/src/auth/api/client.ts"],
-    "expected": {
-      "web": true,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "rows": ["web", "web-unit", "e2e"]
   },
   {
     "name": "web-route-selects-ingress-check",
     "paths": ["apps/web/src/app/login/page.tsx"],
-    "expected": {
-      "web": true,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "rows": ["web", "web-unit", "e2e", "infra-scripts", "repo-tools"]
   },
   {
     "name": "static-page-web-source-selects-ingress-check",
     "paths": ["apps/web/src/screens/ui/brand/BrandLogo.tsx"],
-    "expected": {
-      "web": true,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": true,
-      "storybook": true,
-      "infra": true,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "rows": ["web", "web-unit", "e2e", "infra-scripts", "repo-tools"]
   },
   {
-    "name": "web-public-file-selects-ingress-check",
-    "paths": ["apps/web/public/og/card.png"],
-    "expected": {
-      "web": true,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "name": "web-public-placeholder-skips-ingress-check",
+    "paths": ["apps/web/public/.gitkeep"],
+    "rows": ["web", "web-unit", "e2e"]
   },
   {
     "name": "storybook-only",
-    "paths": ["apps/web/src/main/MainPage.stories.tsx"],
-    "expected": {
-      "web": true,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": true,
-      "storybook": true,
-      "infra": false,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "paths": ["apps/web/src/main/tabs/chat/__stories__/ChatTab.off-season.threads.stories.tsx"],
+    "rows": ["web", "web-unit"]
   },
   {
     "name": "api-only",
     "paths": ["apps/api/src/auth/auth.controller.ts"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e"]
   },
   {
     "name": "api-config-only",
     "paths": ["apps/api/src/config/environment/env.validation.ts"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e", "infra-scripts"]
   },
   {
     "name": "api-health-only",
     "paths": ["apps/api/src/health/health.controller.ts"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e"]
   },
   {
     "name": "api-platform-only",
     "paths": ["apps/api/src/platform/runtime/bootstrap/runtime-bootstrap-receipt.ts"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e"]
   },
   {
     "name": "shared-contract",
-    "paths": ["packages/shared/src/auth/contract.ts"],
-    "expected": {
-      "web": true,
-      "api": true,
-      "backoffice": true,
-      "shared": true,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
-  },
-  {
-    "name": "lockfile-product-lanes-from-nx",
-    "paths": ["pnpm-lock.yaml"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": true,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "paths": ["packages/shared/src/auth/contract/requests.ts"],
+    "rows": [
+      "web",
+      "web-unit",
+      "api",
+      "api-integration-1-of-2",
+      "api-integration-2-of-2",
+      "backoffice-api",
+      "backoffice-web",
+      "e2e",
+      "shared",
+      "infra-scripts"
+    ]
   },
   {
     "name": "lint-staged-config",
     "paths": [".lintstagedrc.mjs"],
-    "expected": {
-      "web": true,
-      "api": true,
-      "backoffice": true,
-      "shared": true,
-      "e2e": true,
-      "storybook": true,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-database-infra",
     "paths": ["infra/db/migrate-deploy.sh"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "api-integration-1-of-2",
+      "api-integration-2-of-2",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "docs-only",
     "paths": ["docs/policies/service-boundary.md"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "local-git-gate-only",
     "paths": [".husky/commit-msg", "scripts/git/validate-commit-message.mjs"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "format-policy-only",
     "paths": [".prettierignore"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "agent-guidance-only",
     "paths": ["scripts/agents/codex/session-preflight.mjs"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "github-documentation-only",
     "paths": [".github/PULL_REQUEST_TEMPLATE.md", ".github/SECURITY.md"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "github-account-evidence-only",
     "paths": ["scripts/ops/account-evidence.mjs", "scripts/ops/account-evidence.test.mjs"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "observability-infra-only",
     "paths": ["infra/observability/loki/loki.yml"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "api-container",
     "paths": ["infra/deploy/api/Dockerfile"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "e2e",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "user-host-api-secret-installer",
     "paths": ["infra/deploy/user/api/ssm/secret_bundle.py"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "api-env-example-pool",
     "paths": ["infra/deploy/.env.api.example"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "api-lightsail-env-example-pool",
     "paths": ["infra/deploy/.env.api.lightsail.example"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "api-deploy-script",
     "paths": ["infra/deploy/scripts/api-release-smoke.sh"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "api-compose",
     "paths": ["infra/rehearsal/compose.api.yml"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "web-container",
     "paths": ["infra/deploy/web/Dockerfile"],
-    "expected": {
-      "web": true,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "web-unit",
+      "api",
+      "e2e",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "user-host-compose-selects-web-env-test",
     "paths": ["infra/deploy/user/compose.yml"],
-    "expected": {
-      "web": true,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "web-unit",
+      "api",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "web-rehearsal-compose-selects-web-env-test",
     "paths": ["infra/rehearsal/compose.web.yml"],
-    "expected": {
-      "web": true,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "web-unit",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
-    "name": "infra-workflow",
-    "paths": [".github/workflows/infra-ci.yml"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
-  },
-  {
-    "name": "api-workflow",
-    "paths": [".github/workflows/api-ci.yml"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "name": "monorepo-ci-workflow-selects-every-row",
+    "paths": [".github/workflows/ci.yml"],
+    "rows": [
+      "web",
+      "web-unit",
+      "api",
+      "api-integration-1-of-2",
+      "api-integration-2-of-2",
+      "backoffice-api",
+      "backoffice-web",
+      "e2e",
+      "shared",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "agent-host-configuration-only",
@@ -470,7 +259,7 @@
       ".claude/settings.json",
       ".claude/skills/knu-review/SKILL.md",
       ".agents/skills/knu-delegate/SKILL.md",
-      ".claude/agents/knu_executor_xhigh.md",
+      ".claude/agents/knu_explorer_xhigh.md",
       ".codex/config.toml",
       ".codex/agents/knu_reviewer.toml",
       "AGENTS.md",
@@ -479,17 +268,7 @@
       "scripts/agents/README.md",
       "scripts/ci/agents/claude/claude-native-session.test.mjs"
     ],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "repository-support-scripts-only",
@@ -498,466 +277,262 @@
       "scripts/ops/dependency-alert-inventory.mjs",
       "scripts/README.md"
     ],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "repository-configuration-only",
     "paths": ["renovate.json", ".editorconfig", ".prettierrc", ".vscode/settings.json"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "repository-root-documents-only",
     "paths": ["CONTRIBUTING.md", "SERVICE.md"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "github-issue-templates-only",
     "paths": [".github/ISSUE_TEMPLATE/work-item.yml", ".github/ISSUE_TEMPLATE/config.yml"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "local-record-placeholders-only",
     "paths": [".artifacts/README.md"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "artifact-path-module",
     "paths": ["scripts/artifacts/paths.mjs"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["api", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "infra-test-discovery",
     "paths": ["scripts/ci/lanes/repo-policy-test-files.mjs"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "lane-command-wrapper",
     "paths": ["scripts/ci/lanes/run-timed-command.mjs"],
-    "expected": {
-      "web": true,
-      "api": true,
-      "backoffice": true,
-      "shared": false,
-      "e2e": true,
-      "storybook": true,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "web",
+      "web-unit",
+      "api",
+      "api-integration-1-of-2",
+      "api-integration-2-of-2",
+      "backoffice-api",
+      "backoffice-web",
+      "e2e",
+      "shared",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "web-standalone-prepare",
     "paths": ["scripts/ci/product/prepare-next-standalone.mjs"],
-    "expected": {
-      "web": true,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["web", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "web-sentry-build-check",
     "paths": ["scripts/observability/sentry/check-build.mjs"],
-    "expected": {
-      "web": true,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["web", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-compose-profile",
     "paths": ["scripts/infra/compose/profile.mjs"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["api", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-production-environment",
     "paths": ["scripts/observability/production/environment.mjs"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["api", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "unknown-fail-open",
     "paths": ["future-surface/unknown.file"],
-    "expected": {
-      "web": true,
-      "api": true,
-      "backoffice": true,
-      "shared": true,
-      "e2e": true,
-      "storybook": true,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
-  },
-  {
-    "name": "unknown-github-workflow-fail-open",
-    "paths": [".github/workflows/future-lane.yml"],
-    "expected": {
-      "web": true,
-      "api": true,
-      "backoffice": true,
-      "shared": true,
-      "e2e": true,
-      "storybook": true,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": "every"
   },
   {
     "name": "api-test-read-policy-document",
     "paths": ["docs/policies/production-runtime-safety.md"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["api", "infra-contract-tests", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-test-joined-policy-document",
     "paths": ["docs/policies/matching-lifecycle.md"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["api", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-test-read-infra-runbook",
     "paths": ["infra/runbooks/release/production-release-evidence.md"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "infra-contract-link-target-document",
     "paths": ["docs/deploy/README.md"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["infra-contract-tests", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-test-spec-selects-repo-policy",
     "paths": ["apps/api/test/operations/platform/lightsail-secret-delivery.spec.ts"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "api-integration-1-of-2",
+      "api-integration-2-of-2",
+      "repo-policy",
+      "agent-workflow"
+    ]
   },
   {
     "name": "api-colocated-spec-selects-repo-policy",
     "paths": ["apps/api/src/platform/database/prisma.service.spec.ts"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "api-integration-1-of-2",
+      "api-integration-2-of-2",
+      "repo-policy",
+      "agent-workflow"
+    ]
   },
   {
     "name": "unread-policy-document",
     "paths": ["docs/policies/chat-lifecycle.md"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "unread-infra-runbook",
     "paths": ["infra/runbooks/incidents/auth-session.md"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "backoffice-api-only",
     "paths": ["apps/backoffice-api/src/main.ts"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": true,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "rows": ["backoffice-api", "e2e"]
   },
   {
     "name": "backoffice-api-test-only",
     "paths": ["apps/backoffice-api/test/integration/auth-flow.integration.spec.ts"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": true,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "rows": ["backoffice-api"]
   },
   {
     "name": "backoffice-web-only",
     "paths": ["apps/backoffice-web/src/app/api/auth/login/password/route.ts"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": true,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
+    "rows": ["backoffice-web", "e2e"]
   },
   {
     "name": "backoffice-web-e2e-only",
     "paths": ["apps/backoffice-web/e2e/backoffice-flow.spec.ts"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": true,
-      "shared": false,
-      "e2e": true,
-      "storybook": false,
-      "infra": false,
-      "repoPolicy": false,
-      "agentWorkflow": false
-    }
-  },
-  {
-    "name": "backoffice-workflow-only",
-    "paths": [".github/workflows/backoffice-ci.yml"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": true,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["backoffice-web"]
   },
   {
     "name": "backoffice-cd-workflow-selects-infra-and-policy",
     "paths": [".github/workflows/backoffice-cd.yml"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "cd-common-step-action-selects-cd-lanes",
     "paths": [".github/actions/cd-assume-role/action.yml"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "deploy-workflow-and-plan-select-cd-lanes",
     "paths": [".github/workflows/deploy.yml", "scripts/infra/deploy/deploy-plan.mjs"],
-    "expected": {
-      "web": false,
-      "api": false,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "backoffice-host-bundle-selects-infra-and-policy",
     "paths": ["infra/deploy/backoffice/compose.yml"],
-    "expected": {
-      "web": false,
-      "api": true,
-      "backoffice": false,
-      "shared": false,
-      "e2e": false,
-      "storybook": false,
-      "infra": true,
-      "repoPolicy": true,
-      "agentWorkflow": true
-    }
+    "rows": [
+      "api",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
+  },
+  {
+    "name": "shared-setup-action-selects-every-row",
+    "paths": [".github/actions/setup-workspace/action.yml"],
+    "rows": [
+      "web",
+      "web-unit",
+      "api",
+      "api-integration-1-of-2",
+      "api-integration-2-of-2",
+      "backoffice-api",
+      "backoffice-web",
+      "e2e",
+      "shared",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
+  },
+  {
+    "name": "cache-warm-workflow-selects-policy-and-infra",
+    "paths": [".github/workflows/cache-warm.yml"],
+    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+  },
+  {
+    "name": "common-agent-workflow-scripts-select-policy-rows",
+    "paths": ["scripts/agents/common/workflow-entry.mjs"],
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+  },
+  {
+    "name": "agent-plan-store-selects-policy-rows",
+    "paths": ["scripts/agents/common/plan-store.mjs"],
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+  },
+  {
+    "name": "agent-adapter-contract-selects-policy-rows",
+    "paths": ["scripts/agents/common/adapter-contract.mjs"],
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+  },
+  {
+    "name": "agent-skill-test-selects-policy-rows",
+    "paths": ["scripts/ci/agents/claude/claude-native-skills.test.mjs"],
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+  },
+  {
+    "name": "agent-native-session-selects-policy-rows",
+    "paths": ["scripts/agents/claude/native-session.mjs"],
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+  },
+  {
+    "name": "agent-review-skill-selects-policy-rows",
+    "paths": [".claude/skills/knu-review/SKILL.md"],
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+  },
+  {
+    "name": "agent-qa-guide-selects-policy-rows",
+    "paths": ["docs/development/agent-workflows/qa.md"],
+    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+  },
+  {
+    "name": "unknown-root-design-document-fail-open",
+    "paths": ["DESIGN.md"],
+    "rows": "every"
+  },
+  {
+    "name": "unknown-npm-configuration-fail-open",
+    "paths": [".npmrc"],
+    "rows": "every"
+  },
+  {
+    "name": "unknown-node-version-file-fail-open",
+    "paths": [".nvmrc"],
+    "rows": "every"
   }
 ]

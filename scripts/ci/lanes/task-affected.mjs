@@ -55,3 +55,26 @@ export function tasksByFile(affected) {
         result.set(reason.file, new Set([...(result.get(reason.file) ?? []), task]));
   return result;
 }
+
+// Linux caps one command-line argument at 128 KiB, so a long file list goes to Nx in parts; the selections are merged.
+export const FILES_ARGUMENT_LIMIT = 100_000;
+
+export function tasksForFiles({ files, cwd = process.cwd(), run = execFileSync }) {
+  const result = new Map();
+  let part = [];
+  let length = 0;
+  const flush = () => {
+    if (part.length === 0) return;
+    for (const [file, tasks] of tasksByFile(affectedTasks({ files: part, cwd, run })))
+      result.set(file, new Set([...(result.get(file) ?? []), ...tasks]));
+    part = [];
+    length = 0;
+  };
+  for (const file of files) {
+    if (length + file.length + 1 > FILES_ARGUMENT_LIMIT) flush();
+    part.push(file);
+    length += file.length + 1;
+  }
+  flush();
+  return result;
+}

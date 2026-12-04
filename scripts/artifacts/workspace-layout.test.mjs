@@ -307,7 +307,13 @@ async function namedConstants() {
   const codexHook = await import('../../.codex/hooks/knu-subagent-hooks.mjs');
   const { HOOK_RECORD_DIRECTORY } = await import('../agents/codex/subagent-hook-records.mjs');
   const { REVIEW_INPUT_RECORD_DIRS } = await import('../agents/claude/native-session.mjs');
-  const lanes = await import('../ci/lanes/classify-changes.mjs');
+  // The CI target inputs (nx.json named inputs) that name an ignored root as a workspace directory.
+  const { namedInputs } = JSON.parse(readFileSync(resolve(repoRoot, 'nx.json'), 'utf8'));
+  const inputRoots = Object.values(namedInputs)
+    .flat()
+    .map((entry) => /^\{workspaceRoot\}\/([^*{}/]+(?:\/[^*{}/]+)*)\/\*\*\/\*$/u.exec(entry)?.[1])
+    .filter(Boolean)
+    .map((path) => `${path}/`);
   const source = (path) => readFileSync(resolve(repoRoot, path), 'utf8');
   return {
     PLAN_ROOT,
@@ -316,19 +322,21 @@ async function namedConstants() {
     REGISTRY_DIRECTORY: codexHook.REGISTRY_DIRECTORY,
     HOOK_RECORD_DIRECTORY,
     REVIEW_INPUT_RECORD_DIRS,
-    CLASSIFIER_ENTRIES: [...lanes.REPO_POLICY_PREFIXES, ...lanes.REPO_POLICY_PATHS],
+    CI_INPUT_ROOTS: [...new Set(inputRoots)],
   };
 }
 
 function namedConstantMismatches(layout, actual) {
   const path = (id) => rootPath(layout, id);
   const ignored = layout.roots.filter((root) => root.tracking === 'ignored');
-  // Ignored roots whose tracked files change in a PR route to repo-policy.
-  const classifierExpected = ignored
-    .filter((root) => root.trackedFiles || root.trackedFilesOwner)
+  // Ignored roots whose tracked files change in a PR are CI target inputs (the repository policy and agent workflow
+  // targets read them), except the plans root: no CI target reads `.plans/`, so a change there keeps every row
+  // (fail-open, Owner S6PR-Q5).
+  const inputRootsExpected = ignored
+    .filter((root) => (root.trackedFiles || root.trackedFilesOwner) && root.id !== 'plans')
     .map((root) => `${root.path}/`)
     .sort();
-  const classifierNamed = new Set(ignored.map((root) => `${root.path}/`));
+  const ignoredNamed = new Set(ignored.map((root) => `${root.path}/`));
   const expected = {
     PLAN_ROOT: path('plans'),
     DEFAULT_ARTIFACTS_DIRECTORY: path('tools'),
@@ -339,14 +347,12 @@ function namedConstantMismatches(layout, actual) {
       .filter((root) => root.reviewInput)
       .map((root) => `${root.path}/`)
       .sort(),
-    CLASSIFIER_ENTRIES: classifierExpected,
+    CI_INPUT_ROOTS: inputRootsExpected,
   };
   const observed = {
     ...actual,
     REVIEW_INPUT_RECORD_DIRS: [...actual.REVIEW_INPUT_RECORD_DIRS].sort(),
-    CLASSIFIER_ENTRIES: actual.CLASSIFIER_ENTRIES.filter((entry) =>
-      classifierNamed.has(entry),
-    ).sort(),
+    CI_INPUT_ROOTS: actual.CI_INPUT_ROOTS.filter((entry) => ignoredNamed.has(entry)).sort(),
   };
   return Object.keys(expected)
     .filter((name) => JSON.stringify(observed[name]) !== JSON.stringify(expected[name]))
@@ -359,12 +365,17 @@ test('root constants held by host wiring match the manifest', async () => {
   assert.ok(layout.toolKinds.has('codex-native'));
   const actual = await namedConstants();
   assert.deepEqual(namedConstantMismatches(layout, actual), []);
-  // Control: a single changed constant or classifier entry is reported by name.
+  assert.ok(
+    !actual.CI_INPUT_ROOTS.includes(`${rootPath(layout, 'plans')}/`),
+    'no CI input reads the plans root',
+  );
+  // Control: a single changed constant or CI input root is reported by name.
   for (const [name, value] of [
     ['PLAN_ROOT', '.plan'],
     ['DEFAULT_ARTIFACTS_DIRECTORY', '.artifacts/tool'],
     ['REVIEW_INPUT_RECORD_DIRS', actual.REVIEW_INPUT_RECORD_DIRS.slice(1)],
-    ['CLASSIFIER_ENTRIES', actual.CLASSIFIER_ENTRIES.filter((entry) => entry !== '.artifacts/')],
+    ['CI_INPUT_ROOTS', actual.CI_INPUT_ROOTS.filter((entry) => entry !== '.artifacts/')],
+    ['CI_INPUT_ROOTS', [...actual.CI_INPUT_ROOTS, '.plans/']],
   ])
     assert.deepEqual(
       namedConstantMismatches(layout, { ...actual, [name]: value }).map((m) => m.name),

@@ -53,6 +53,7 @@
         "default",
         "{workspaceRoot}/infra/**/*",
         "{workspaceRoot}/.github/**/*",
+        "{workspaceRoot}/scripts/ci/lanes/repo-policy-test-files.mjs",
         {
           "externalDependencies": ["nx"]
         }

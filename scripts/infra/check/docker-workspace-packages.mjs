@@ -10,8 +10,8 @@
 // `--write` rewrites the blocks; `--check` fails when a block differs from the graph, a block is missing, a stage's
 // install-only project left its closure, or a COPY or ADD outside a block takes a workspace project from the build context
 // (its root, its package.json, a directory above it or a pattern that matches one of those, from any source of the
-// instruction, JSON array form and continued lines included). The Infrastructure static
-// gate (scripts/infra/check/run.mjs --static) and the Cross-app e2e job run `--check`. The CD workflows trigger on the
+// instruction, JSON array form and continued lines included). The infrastructure static check
+// (scripts/infra/check/run.mjs --static) and the e2e project's `ci:docker-workspace` target run `--check`. The CD workflows trigger on the
 // COPY sources (scripts/infra/user-host/api-cd-contract.test.mjs and the other CD contract tests), so a library that
 // enters an image needs its path in those workflows' on.push.paths as well.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ import { loadProjectGraph } from '../../ci/lanes/affected-projects.mjs';
 
 export const GENERATOR_COMMAND = 'node scripts/infra/check/docker-workspace-packages.mjs --write';
 // The marker names the script without `node`: a Dockerfile line that runs `node scripts/…` is a script the image build
-// runs (classify-changes.test.mjs reads the Web Dockerfile that way), and this one only rewrites the Dockerfile.
+// runs (target-inputs.test.mjs reads the Web Dockerfile that way), and this one only rewrites the Dockerfile.
 const MARKER_SOURCE = 'scripts/infra/check/docker-workspace-packages.mjs --write';
 // The only library build the images run; a different build script needs its own generated line first.
 const LIBRARY_BUILD_SCRIPT = 'rm -rf ./dist && tsc -p tsconfig.json';

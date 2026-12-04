@@ -18,7 +18,7 @@
       "{workspaceRoot}/.node-version",
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/scripts/ci/lanes/run-timed-command.mjs"
+      "{workspaceRoot}/scripts/ci/lanes/{affected-projects,ci-plan,ci-targets,classify-changes,run-ci-row,run-timed-command,task-affected}.mjs"
     ],
     "lintConfig": ["{workspaceRoot}/packages/eslint-config/**/*"],
     "typescriptConfig": ["{workspaceRoot}/packages/tsconfig/**/*"],
@@ -202,11 +202,9 @@
           "externalDependencies": [
             "nx",
             "eslint",
-            "@typescript-eslint/eslint-plugin",
-            "@typescript-eslint/parser",
-            "eslint-config-next",
-            "eslint-config-prettier",
-            "prettier"
+            "@eslint/js",
+            "typescript-eslint",
+            "eslint-config-prettier"
           ]
         }
       ]

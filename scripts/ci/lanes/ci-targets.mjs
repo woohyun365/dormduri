@@ -19,6 +19,12 @@ export const PREPARE_COMMANDS = Object.freeze({
   'backoffice-api': 'pnpm backoffice-api:prepare',
   database: 'pnpm --filter @repo/database prisma:generate',
 });
+// The preparations another one already runs: the API preparations build the shared libraries, and the backoffice API
+// preparation also generates the database client. A row runs each step once.
+export const PREPARE_INCLUDES = Object.freeze({
+  api: ['shared'],
+  'backoffice-api': ['shared', 'database'],
+});
 
 const target = (profile, extra = {}) => Object.freeze({ profile, ...extra });
 const sharedStatic = target('static', { prepare: 'shared' });

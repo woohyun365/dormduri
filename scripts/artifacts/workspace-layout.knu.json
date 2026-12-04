@@ -458,18 +458,6 @@
       "transition": "P4"
     },
     {
-      "file": "scripts/ci/lanes/classify-changes.mjs",
-      "text": "'.artifacts/',",
-      "category": "classifier-workspace",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/ci/lanes/classify-changes.mjs",
-      "text": "'.plans/',",
-      "category": "classifier-workspace",
-      "transition": "P4"
-    },
-    {
       "file": "nx.json",
       "text": "\"{workspaceRoot}/.artifacts/**/*\",",
       "category": "classifier-workspace",

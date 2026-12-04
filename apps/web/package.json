@@ -171,6 +171,24 @@
             ]
           }
         ]
+      },
+      "ci:lint": {
+        "inputs": [
+          "default",
+          "^production",
+          "lintConfig",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "eslint",
+              "eslint-config-next",
+              "eslint-config-prettier",
+              "@typescript-eslint/eslint-plugin",
+              "@typescript-eslint/parser"
+            ]
+          }
+        ]
       }
     }
   }

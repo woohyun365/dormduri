@@ -600,7 +600,7 @@
       "path": "docs/development/ci/ci-surface-ownership.md",
       "owner": "development domain owner",
       "kind": "domain",
-      "rationale": "경로 family별 CI 표면·lane·owner와 새 경로 추가 절차를 소유한다. 분류기 동작과의 일치는 classify-changes.test.mjs가 행마다 검사한다."
+      "rationale": "경로 family별 CI 표면·행·owner와 새 경로 추가 절차를 소유한다. CI target inputs와의 일치는 target-inputs.test.mjs가 줄마다 검사한다."
     },
     {
       "path": "docs/development/github/README.md",

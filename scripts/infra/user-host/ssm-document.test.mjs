@@ -58,7 +58,7 @@ test('the committed documents are the generator output of their sources and fit 
 
 // API 묶음은 관측 설정 image digest를 함께 받는다(production-api-baseline D-AB14).
 // 관측 image 판은 관측 설정 image의 판 조각(infra/observability/compose.images.yml)이 싣는다. document가 판을 담으면 Renovate 관측
-// image PR이 생성본을 다시 만들지 않아 Infrastructure static gate에서 실패한다(#1048, 저장소 구조 Phase S5b).
+// image PR이 생성본을 다시 만들지 않아 CI infra script test(`infra-scripts` 행)에서 실패한다(#1048, 저장소 구조 Phase S5b).
 test('the deploy documents carry no external image pin and the observability pins ride in the config image', () => {
   for (const [name, { body }] of Object.entries({ web, api })) {
     assert.deepEqual(externalImageReferences(body), [], `${name} document`);

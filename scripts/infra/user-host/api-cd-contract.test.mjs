@@ -364,8 +364,8 @@ test('the build job generates the Prisma client and TypedSQL in an isolated cont
   assert.ok(serviceImage(JOBS.build), 'the build job has a throwaway postgres service');
   assert.equal(
     serviceImage(JOBS.build),
-    serviceImage(jobs(read('.github/workflows/api-ci.yml')).api),
-    'the API CI database pin',
+    serviceImage(jobs(read('.github/workflows/ci.yml')).db),
+    'the CI database pin',
   );
   assert.ok(
     JOBS.build.includes(`          POSTGRES_PASSWORD: dormduri_dev_password\n`),

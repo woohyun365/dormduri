@@ -12,7 +12,8 @@ mechanical change를 무조건 거절하는 문제를 함께 피하는 것입니
    - 확인된 base, merge-base, HEAD
    - changed path와 meaningful added/deleted lines
    - lockfile, generated path, deletion context
-   - GitHub Actions와 같은 `classifyComparison()`(분류기 경로 규칙과 merge-base부터 working tree까지의 Nx affected)이 선택한 CI lane
+   - GitHub Actions와 같은 `planComparison()`(merge-base부터 working tree까지의 Nx task 단위 affected)이 고른 CI 행과 그 영역
+     (`selectedLanes`: 행의 `area`, 예전 lane 이름과 같음)
 2. **Declared semantic disposition**
    - prospective outcome, acceptance, non-scope
    - Issue와 장기 plan 연결
@@ -73,11 +74,11 @@ pnpm git:branch-readiness -- --base origin/dev --input /tmp/branch-readiness.jso
 ```
 
 `--base`는 필수입니다. Remote base가 없으면 command는 `git fetch origin dev`를 안내하고 fail-closed합니다. Command는
-`git diff`, `git status`, `git ls-files`, `git rev-parse`, `git merge-base`와 CI lane 선택의 `nx show projects --affected`만
-실행하며 index와 working tree를 수정하지 않습니다(Nx는 ignored `.nx/`에 graph cache만 씁니다). Uncommitted `doNotTouch`
-path는 존재 사실을 별도로 보고하고 branch 평가에서는 제외합니다. 다만 Nx affected는 merge-base부터 working tree 전체를 보므로
-그 path가 든 project의 lane도 켜질 수 있습니다. 경로를 좁히는 Nx `--files`는 lockfile 비교에 필요한 `--base`와 함께 쓸 수
-없어서, lane은 더 켜질 뿐 빠지지 않습니다. 이미 current branch에 commit된 path는 `doNotTouch`로 숨기지 못하며
+`git diff`, `git status`, `git ls-files`, `git rev-parse`, `git merge-base`와 CI 행 선택의 Nx affected(`nx affected -t <CI target>
+--explain`, lockfile이 바뀌면 `nx show projects --affected`)만 실행하며 index와 working tree를 수정하지 않습니다(Nx는 ignored
+`.nx/`에 graph cache만 씁니다). Uncommitted `doNotTouch` path는 존재 사실을 별도로 보고하고 branch 평가에서는 제외합니다. 다만 Nx
+affected는 merge-base부터 working tree 전체를 보므로 그 path를 읽는 target의 행도 골라질 수 있습니다. 경로를 좁히는 Nx `--files`는
+lockfile 비교에 필요한 `--base`와 함께 쓸 수 없어서, 행은 더 골라질 뿐 빠지지 않습니다. 이미 current branch에 commit된 path는 `doNotTouch`로 숨기지 못하며
 `scope-audit-required`로 보고합니다.
 
 ## Recommendation
@@ -128,12 +129,12 @@ CODEOWNERS와 non-author approval을 검토합니다.
 
 ## Evidence map
 
-| 질문                                                | Tracked evidence                                                                                                                    |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 왜 fresh branch를 사용하는가                        | [`branch-and-pr-strategy.md`](./branch-and-pr-strategy.md)의 implementation preflight                                               |
-| 왜 작은 PR을 선호하면서 숫자 제한은 두지 않는가     | 이 문서의 evidence/disposition과 숫자 비-gate 원칙                                                                                  |
-| scope drift는 어떻게 다루는가                       | [`branch-and-pr-strategy.md`](./branch-and-pr-strategy.md)의 four dispositions                                                      |
-| blocker와 follow-up은 어디에 남기는가               | [`issues-and-work-tracking.md`](./issues-and-work-tracking.md)                                                                      |
-| agent 병렬 작업이 branch를 오염시키지 않는가        | branch strategy와 [`orchestration.md`](../agent-workflows/orchestration.md)의 single-writer boundary                                |
-| 어떤 CI를 실행할지 어떻게 정하는가                  | `scripts/ci/lanes/classify-changes.mjs`(경로 규칙)·`scripts/ci/lanes/affected-projects.mjs`(Nx affected)와 pre-PR CI lane preflight |
-| guardrail이 size gate로 변하지 않는 근거는 무엇인가 | `scripts/git/branch-readiness.test.mjs`의 semantic·mechanical negative fixtures                                                     |
+| 질문                                                | Tracked evidence                                                                                     |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 왜 fresh branch를 사용하는가                        | [`branch-and-pr-strategy.md`](./branch-and-pr-strategy.md)의 implementation preflight                |
+| 왜 작은 PR을 선호하면서 숫자 제한은 두지 않는가     | 이 문서의 evidence/disposition과 숫자 비-gate 원칙                                                   |
+| scope drift는 어떻게 다루는가                       | [`branch-and-pr-strategy.md`](./branch-and-pr-strategy.md)의 four dispositions                       |
+| blocker와 follow-up은 어디에 남기는가               | [`issues-and-work-tracking.md`](./issues-and-work-tracking.md)                                       |
+| agent 병렬 작업이 branch를 오염시키지 않는가        | branch strategy와 [`orchestration.md`](../agent-workflows/orchestration.md)의 single-writer boundary |
+| 어떤 CI를 실행할지 어떻게 정하는가                  | `scripts/ci/lanes/ci-plan.mjs`(Nx task 단위 affected와 target inputs)와 pre-PR CI lane preflight     |
+| guardrail이 size gate로 변하지 않는 근거는 무엇인가 | `scripts/git/branch-readiness.test.mjs`의 semantic·mechanical negative fixtures                      |

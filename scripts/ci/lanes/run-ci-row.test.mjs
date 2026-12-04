@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { rowsForTasks } from './ci-plan.mjs';
+import { ciTasks } from './ci-targets.mjs';
+import { loadProjectGraph } from './affected-projects.mjs';
+import {
+  SCHEMA_COMMAND,
+  nxCalls,
+  projectJsonCommand,
+  rowSteps,
+  stepEnvironment,
+  taskDependencies,
+} from './run-ci-row.mjs';
+
+const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
+const byId = Object.fromEntries(rowsForTasks(ciTasks()).map((row) => [row.id, row]));
+
+const call = (task, excluded = false) => {
+  const [project, ...target] = task.split(':');
+  return [
+    target.join(':'),
+    'node_modules/.bin/nx',
+    'run-many',
+    `--targets=${target.join(':')}`,
+    `--projects=${project}`,
+    '--skip-nx-cache',
+    '--outputStyle=static',
+    ...(excluded ? ['--excludeTaskDependencies'] : []),
+  ];
+};
+
+test('a row runs each task once as its own timed Nx call, its dependencies first and without the cache', () => {
+  const dependencies = {
+    'web:ci:e2e': ['web:ci:build'],
+    'web:ci:sentry:verify': ['web:ci:build'],
+    'e2e:ci:test': ['backoffice-api:ci:build', 'backoffice-web:ci:build'],
+    'web:ci:typecheck': [null],
+  };
+  const dependenciesOf = (task) => dependencies[task] ?? [];
+  // The browser smoke and the Sentry check reuse the build that ran before them in the row.
+  assert.deepEqual(
+    nxCalls(['web:ci:e2e', 'web:ci:build', 'web:ci:sentry:verify'], dependenciesOf),
+    [call('web:ci:build'), call('web:ci:e2e', true), call('web:ci:sentry:verify', true)],
+  );
+  // A dependency outside the row, or one this reader cannot name, runs with its task.
+  assert.deepEqual(nxCalls(['web:ci:e2e', 'e2e:ci:test', 'web:ci:typecheck'], dependenciesOf), [
+    call('web:ci:e2e'),
+    call('e2e:ci:test'),
+    call('web:ci:typecheck'),
+  ]);
+  assert.throws(
+    () => nxCalls(['a:x', 'a:y'], (task) => (task === 'a:x' ? ['a:y'] : ['a:x'])),
+    /task dependency cycle/u,
+  );
+  const graph = loadProjectGraph({ cwd: repoRoot });
+  assert.deepEqual(taskDependencies(graph, 'web:ci:e2e'), ['web:ci:build']);
+  assert.deepEqual(taskDependencies(graph, 'e2e:ci:test'), [
+    'backoffice-api:ci:build',
+    'backoffice-web:ci:build',
+  ]);
+  assert.deepEqual(taskDependencies(graph, 'web:ci:lint'), []);
+  const web = nxCalls(byId.web.tasks, (task) => taskDependencies(graph, task));
+  assert.equal(web.filter(([stage]) => stage === 'ci:build').length, 1);
+  assert.deepEqual(
+    web
+      .filter((step) => step.includes('--excludeTaskDependencies'))
+      .map(([stage]) => stage)
+      .sort(),
+    ['ci:e2e', 'ci:sentry:verify', 'ci:storybook:visual'],
+  );
+});
+
+test('a row migrates the CI schema only when a target needs it and then runs its preparation once', () => {
+  assert.deepEqual(rowSteps(byId['backoffice-web'], 'prepare'), [
+    ['schema', ...SCHEMA_COMMAND],
+    ['prepare', 'sh', '-c', 'pnpm backoffice-api:prepare'],
+  ]);
+  assert.deepEqual(rowSteps(byId['repo-policy'], 'prepare'), []);
+  assert.deepEqual(rowSteps(byId.e2e, 'browsers'), [
+    [
+      'browser-install',
+      'pnpm',
+      '--dir',
+      'e2e',
+      'exec',
+      'playwright',
+      'install',
+      '--with-deps',
+      '--only-shell',
+      'chromium',
+    ],
+  ]);
+  assert.deepEqual(rowSteps(byId['web-unit'], 'browsers'), []);
+  assert.throws(() => rowSteps(byId.web, 'deploy'), /unknown phase deploy/u);
+});
+
+// The agent workflow row installs no package, so it cannot run Nx: it runs its target's command from the project file.
+test('a row without an install runs its target commands directly', () => {
+  const steps = rowSteps(byId['agent-workflow'], 'targets', {
+    projectCommand: (task) => projectJsonCommand(repoRoot, task),
+  });
+  assert.equal(steps.length, 1);
+  const [stage, shell, flag, command] = steps[0];
+  assert.deepEqual([stage, shell, flag], ['ci:test', 'sh', '-c']);
+  assert.match(command, /^cd "\.?" && node /u);
+  assert.throws(
+    () => projectJsonCommand(repoRoot, 'agent-workflow:ci:lint'),
+    /not an nx:run-commands target/u,
+  );
+  assert.deepEqual(
+    rowSteps(byId.api, 'targets').map(([stage]) => stage),
+    byId.api.tasks.map((task) => task.slice('api:'.length)),
+  );
+});
+
+// The Web static checks run with the larger heap; the unit tests, the build and the browser checks do not
+// (docs/development/troubleshooting/ci/web-eslint-node-heap-oom.md), and neither do the steps before the targets.
+test('a target-scoped environment reaches only that target and the static checks run without dependencies', () => {
+  const graph = loadProjectGraph({ cwd: repoRoot });
+  const heap = (row, phase, stage) => stepEnvironment(row, phase, stage, {}).NODE_OPTIONS;
+  const staticTargets = ['ci:lint', 'ci:typecheck'];
+  assert.deepEqual(Object.keys(byId.web.targetEnv).sort(), staticTargets);
+  for (const task of byId.web.tasks) {
+    const target = task.slice(task.indexOf(':') + 1);
+    assert.equal(
+      heap(byId.web, 'targets', target),
+      staticTargets.includes(target) ? '--max-old-space-size=4096' : undefined,
+      target,
+    );
+  }
+  for (const target of staticTargets)
+    assert.deepEqual(taskDependencies(graph, `web:${target}`), [], target);
+  for (const task of byId['web-unit'].tasks)
+    assert.equal(heap(byId['web-unit'], 'targets', task.slice(task.indexOf(':') + 1)), undefined);
+  assert.equal(heap(byId.web, 'prepare', 'ci:lint'), undefined);
+  assert.equal(byId['web-unit'].env.SENTRY_AUTH_TOKEN, undefined);
+  assert.equal(
+    stepEnvironment(byId.web, 'targets', 'ci:build', {}).SENTRY_AUTH_TOKEN,
+    'sentry-ci-secret-must-not-ship',
+  );
+});

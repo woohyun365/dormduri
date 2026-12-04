@@ -217,15 +217,34 @@
         "inputs": [
           "ciPipeline",
           "{projectRoot}/package.json",
-          "apiTestReads",
-          "apiLaneReads",
           "{workspaceRoot}/infra/compose-profiles.json",
-          "{workspaceRoot}/infra/rehearsal/**/*",
-          "{workspaceRoot}/scripts/infra/compose/**/*",
-          "!{workspaceRoot}/scripts/infra/compose/**/*.test.mjs",
+          "{workspaceRoot}/infra/rehearsal/compose.api.yml",
+          "{workspaceRoot}/infra/rehearsal/fixtures/empty.runtime-env",
+          "{workspaceRoot}/infra/deploy/api/**/*",
+          "{workspaceRoot}/infra/rehearsal/nginx/**/*",
+          "{workspaceRoot}/scripts/infra/compose/profile.mjs",
+          "{workspaceRoot}/scripts/observability/production/environment.mjs",
           {
             "externalDependencies": [
               "nx"
+            ]
+          }
+        ]
+      },
+      "ci:lint": {
+        "inputs": [
+          "default",
+          "^production",
+          "lintConfig",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "eslint",
+              "@eslint/js",
+              "typescript-eslint",
+              "eslint-config-prettier",
+              "globals"
             ]
           }
         ]

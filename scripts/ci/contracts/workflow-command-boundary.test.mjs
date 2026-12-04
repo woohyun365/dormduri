@@ -3,7 +3,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-import { REPO_POLICY_PLAYWRIGHT_CONFIGS } from '../lanes/classify-changes.mjs';
+import { loadProjectGraph } from '../lanes/affected-projects.mjs';
+import { rowsForTasks } from '../lanes/ci-plan.mjs';
+import { CI_TARGETS, PROFILES, ciTasks } from '../lanes/ci-targets.mjs';
+import { SCHEMA_COMMAND, nxCalls, rowSteps, taskDependencies } from '../lanes/run-ci-row.mjs';
+import { ciTaskCommands } from '../lanes/test-ownership.mjs';
 
 const repoRoot = process.cwd();
 
@@ -110,11 +114,10 @@ function assertSinglePnpmSetupPin(pins) {
   );
 }
 
-// The five lane workflows set up pnpm, Node.js and the restored pnpm store through one composite action. Only the
+// The Monorepo CI jobs set up pnpm, Node.js and the restored pnpm store through one composite action. Only the
 // dev-push cache-warm workflow saves caches (docs/architecture/platform/monorepo-ci.md "Build와 cache 경계"): a pull
 // request run restores the caches of its base branch, and a cache it saves is restorable only by re-runs of that pull
 // request.
-const LANE_WORKFLOWS = ['ci.yml', 'api-ci.yml', 'backoffice-ci.yml', 'web-ci.yml', 'infra-ci.yml'];
 const SETUP_ACTION_PATH = '.github/actions/setup-workspace/action.yml';
 const SETUP_ACTION_USE = 'uses: ./.github/actions/setup-workspace';
 const CACHE_WARM_WORKFLOW = 'cache-warm.yml';
@@ -248,108 +251,87 @@ test('infrastructure env commands prepare their Shared type dependency', () => {
   ]);
 });
 
-for (const workflow of [
-  {
-    path: '.github/workflows/api-ci.yml',
-    prepare: 'pnpm api:prepare',
-    prepareCount: 2,
-    required: [
-      'pnpm api:check:prepared',
-      'pnpm api:test:runtime-config-health-contract:prepared',
-      'pnpm api:test:prepared',
-      'pnpm --dir apps/api ci:test:integration:shard',
-      'pnpm api:test:e2e:prepared',
-      'pnpm api:test:stress:prepared',
-      'pnpm api:build:prepared',
-    ],
-    forbidden: ['pnpm shared:build', 'pnpm api:prisma:generate'],
-  },
-  {
-    path: '.github/workflows/backoffice-ci.yml',
-    // Two runners (API gate, Web gate); the Web e2e drives the API build, so both prepare the API.
-    prepare: 'pnpm backoffice-api:prepare',
-    prepareCount: 2,
-    required: [
-      'pnpm backoffice-api:check:prepared',
-      'pnpm backoffice-api:test:prepared',
-      'pnpm backoffice-api:test:integration:prepared',
-      'pnpm backoffice-api:build:prepared',
-      'pnpm backoffice-web:lint:prepared',
-      'pnpm backoffice-web:typecheck:prepared',
-      'pnpm backoffice-web:test:prepared',
-      'pnpm backoffice-web:build:prepared',
-      'pnpm backoffice-web:storybook:build:prepared',
-      'pnpm backoffice-web:storybook:check:prepared',
-      'pnpm backoffice-web:e2e:prepared',
-    ],
-    forbidden: ['pnpm shared:build', 'pnpm api:prisma:generate', 'pnpm api:prepare'],
-  },
-  {
-    path: '.github/workflows/web-ci.yml',
-    prepare: 'pnpm web:prepare',
-    prepareCount: 2,
-    required: [
-      'pnpm web:lint:prepared',
-      'pnpm web:typecheck:prepared',
-      'pnpm web:test:prepared',
-      'pnpm web:build:prepared',
-      'pnpm web:e2e:prepared',
-    ],
-    // The cross-app e2e workspace checks moved to the Cross-app e2e job of ci.yml.
-    forbidden: ['pnpm shared:build', 'pnpm e2e:lint:prepared', 'pnpm e2e:typecheck:prepared'],
-  },
-]) {
-  test(`${workflow.path} prepares each runner and invokes prepared capabilities`, () => {
-    const source = read(workflow.path);
-    assert.equal(occurrences(source, workflow.prepare), workflow.prepareCount);
-    assertIncludesAll(source, workflow.required);
-    for (const command of workflow.forbidden) {
-      assert.ok(!source.includes(command), `unexpected ${command}`);
-    }
-  });
-}
+// The CI rows (scripts/ci/lanes/ci-plan.mjs) replace the lane workflows: a row prepares its runner once and then runs its
+// CI targets, whose commands are the projects' preparation-free `ci:*` scripts. These tests keep what the lane workflow
+// tests held: one preparation per runner, the schema before TypedSQL, prepared capabilities only, timing evidence.
+const fullRows = Object.fromEntries(rowsForTasks(ciTasks()).map((row) => [row.id, row]));
+const graph = loadProjectGraph({ cwd: repoRoot });
+const taskCommands = Object.fromEntries(
+  ciTaskCommands(repoRoot, graph, CI_TARGETS).map(({ id, command }) => [id, command]),
+);
 
-test('the monorepo orchestrator always produces a fail-closed summary', () => {
+test('each row prepares its runner once, migrates the schema first and runs preparation-free CI scripts', () => {
+  for (const row of Object.values(fullRows)) {
+    const steps = rowSteps(row, 'prepare');
+    assert.equal(new Set(row.prepare).size, row.prepare.length, `${row.id}: one preparation each`);
+    if (row.schema) {
+      assert.deepEqual(steps[0], ['schema', ...SCHEMA_COMMAND], `${row.id}: schema first`);
+      assert.ok(steps.length > 1, `${row.id}: TypedSQL generation follows the schema`);
+    } else assert.ok(!steps.some(([stage]) => stage === 'schema'), row.id);
+    // The API preparations build the shared libraries, so no row builds them twice.
+    if (row.prepare.some((command) => /api:prepare$/u.test(command)))
+      assert.ok(!row.prepare.includes('pnpm shared:build'), `${row.id}: no second shared build`);
+  }
+  assert.deepEqual(
+    SCHEMA_COMMAND.join(' '),
+    'pnpm --dir packages/database exec prisma migrate deploy --schema prisma/schema.prisma',
+  );
+  assert.deepEqual(fullRows.api.prepare, ['pnpm api:prepare']);
+  assert.deepEqual(fullRows['backoffice-api'].prepare, ['pnpm backoffice-api:prepare']);
+  assert.deepEqual(fullRows['backoffice-web'].prepare, ['pnpm backoffice-api:prepare']);
+  assert.deepEqual(fullRows.web.prepare, ['pnpm shared:build']);
+  for (const [task, command] of Object.entries(taskCommands))
+    assert.doesNotMatch(
+      command,
+      /\bci:prepare\b|\bshared:build\b|\bprisma:generate\b|:prepare\b/u,
+      task,
+    );
+  // The schema diff checks the migrated public schema against the Prisma schema.
+  assert.match(
+    taskCommands['api:ci:schema-diff'],
+    /prisma migrate diff --from-config-datasource --to-schema prisma\/schema\.prisma --exit-code/u,
+  );
+});
+
+test('the monorepo workflow plans rows on every pull request and push and always produces a fail-closed summary', () => {
   const orchestrator = read('.github/workflows/ci.yml');
-  const apiWorkflow = read('.github/workflows/api-ci.yml');
-  const backofficeWorkflow = read('.github/workflows/backoffice-ci.yml');
-  const webWorkflow = read('.github/workflows/web-ci.yml');
-  const infraWorkflow = read('.github/workflows/infra-ci.yml');
-
   assertIncludesAll(orchestrator, [
     'pull_request:',
     'push:',
-    'node scripts/ci/lanes/classify-changes.mjs',
-    'node scripts/ci/lanes/run-repo-policy.mjs',
-    'uses: ./.github/workflows/api-ci.yml',
-    'uses: ./.github/workflows/backoffice-ci.yml',
-    'uses: ./.github/workflows/web-ci.yml',
-    'uses: ./.github/workflows/infra-ci.yml',
-    'Shared contract gate',
+    'node scripts/ci/lanes/ci-plan.mjs',
+    'node scripts/ci/lanes/run-ci-row.mjs prepare',
+    'node scripts/ci/lanes/run-ci-row.mjs targets',
+    'node scripts/ci/lanes/ci-summary.mjs',
     'CI summary',
     'if: ${{ always() }}',
   ]);
-  assert.match(orchestrator, /push:\s*\n\s*branches:\s*\n\s*- main/u);
-  assert.doesNotMatch(orchestrator, /push:\s*\n\s*branches:[\s\S]{0,80}\n\s*- dev/u);
-  // The pnpm setup and the frozen install that the orchestrator jobs run come from the shared workspace action.
+  // Owner CI-Q6: every dev push runs every row (ci-plan.mjs planMode), as does a main push's plan.
+  assert.match(orchestrator, /push:\s*\n\s*branches:\s*\n\s*- main\n\s*- dev\n/u);
+  for (const lane of ['api-ci.yml', 'backoffice-ci.yml', 'web-ci.yml', 'infra-ci.yml'])
+    assert.ok(
+      !existsSync(resolve(repoRoot, '.github/workflows', lane)),
+      `${lane} is replaced by the rows`,
+    );
+  // The pnpm setup and the frozen install that the jobs run come from the shared workspace action.
   assertIncludesAll(read(SETUP_ACTION_PATH), [
     'uses: pnpm/action-setup@',
     'pnpm install --frozen-lockfile',
   ]);
-  assertIncludesAll(orchestrator, [
+  const governance = workflowJob(orchestrator, 'governance');
+  assertIncludesAll(governance, [
     SETUP_ACTION_USE,
-    'formatting_scope: ${{ steps.changes.outputs.formatting_scope }}',
-    'formatting_paths: ${{ steps.changes.outputs.formatting_paths_json }}',
-    'node scripts/ci/lanes/check-formatting.mjs',
+    'FORMATTING_SCOPE: ${{ needs.plan.outputs.formatting_scope }}',
+    'FORMATTING_PATHS: ${{ needs.plan.outputs.formatting_paths }}',
   ]);
-  assertIncludesAll(apiWorkflow, ['workflow_call:', SETUP_ACTION_USE]);
-  assertIncludesAll(backofficeWorkflow, ['workflow_call:', SETUP_ACTION_USE]);
-  assertIncludesAll(webWorkflow, ['workflow_call:', SETUP_ACTION_USE]);
-  assertIncludesAll(infraWorkflow, ['workflow_call:', 'permissions:', 'contents: read']);
-  assert.ok(!apiWorkflow.includes('pull_request:'));
-  assert.ok(!backofficeWorkflow.includes('pull_request:'));
-  assert.ok(!webWorkflow.includes('pull_request:'));
-  assert.ok(!infraWorkflow.includes('pull_request:'));
+  assert.equal(taskCommands['ci-tooling:ci:format'], 'node scripts/ci/lanes/check-formatting.mjs');
+  assert.equal(
+    taskCommands['ci-tooling:ci:test'],
+    'node scripts/ci/lanes/run-repo-policy.mjs --suite repo-policy --directory scripts/ci',
+  );
+  assert.equal(
+    taskCommands['agent-workflow:ci:test'],
+    'node scripts/ci/lanes/run-repo-policy.mjs --suite agent-workflow',
+  );
 });
 
 test('every workflow and local action pins pnpm/action-setup to one full commit SHA with its version comment', () => {
@@ -382,52 +364,46 @@ test('every workflow and local action pins pnpm/action-setup to one full commit 
 });
 
 // The cap covers pnpm bootstrap, Node.js setup, the store restore and the install, which the workspace action runs as one
-// step (docs/development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md); the policy and formatting steps keep
-// the rest of the job budget.
-test('the repository policy gate bounds workspace setup, install included, before policy execution', () => {
-  const repositoryPolicyJob = workflowJob(read('.github/workflows/ci.yml'), 'repo_policy');
+// step (docs/development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md); the policy and formatting targets
+// keep the rest of the job budget.
+test('the governance job bounds workspace setup, install included, before the policy targets', () => {
+  const governance = workflowJob(read('.github/workflows/ci.yml'), 'governance');
   const setupAction = read(SETUP_ACTION_PATH);
-
-  assert.match(repositoryPolicyJob, /^    timeout-minutes: 15$/mu);
+  assert.match(governance, /^ {4}timeout-minutes: \d+$/mu);
   assert.match(
-    repositoryPolicyJob,
-    /- name: Setup workspace\n\s+timeout-minutes: 10\n\s+uses: \.\/\.github\/actions\/setup-workspace$/mu,
+    governance,
+    /- name: Setup workspace\n\s+id: setup\n\s+if: \$\{\{ matrix\.row\.install != 'none' \}\}\n\s+timeout-minutes: 10\n\s+uses: \.\/\.github\/actions\/setup-workspace$/mu,
   );
-  assert.equal(occurrences(repositoryPolicyJob, 'timeout-minutes:'), 2);
-  assert.ok(!repositoryPolicyJob.includes('install:'), 'the bounded step installs (default input)');
+  assert.equal(occurrences(governance, 'timeout-minutes:'), 2);
   assert.match(setupAction, /uses: pnpm\/action-setup@[a-f0-9]{40} # v\d+\.\d+\.\d+$/mu);
   assertIncludesAll(setupAction, ['pnpm install --frozen-lockfile']);
-  assertIncludesAll(repositoryPolicyJob, [
-    'node scripts/ci/lanes/run-repo-policy.mjs --suite repo-policy',
-    'FORMATTING_SCOPE: ${{ needs.classify.outputs.formatting_scope }}',
-    'FORMATTING_PATHS: ${{ needs.classify.outputs.formatting_paths }}',
-    'node scripts/ci/lanes/check-formatting.mjs',
-  ]);
 });
 
-test('the classify job installs the root and adds the Nx affected lanes to the classifier lanes', () => {
-  const classify = workflowJob(read('.github/workflows/ci.yml'), 'classify');
-  assertIncludesAll(classify, [
+test('the plan job installs only the root and plans every profile row', () => {
+  const plan = workflowJob(read('.github/workflows/ci.yml'), 'plan');
+  assertIncludesAll(plan, [
     'runs-on: ubuntu-slim',
     'fetch-depth: 0',
     SETUP_ACTION_USE,
     'install-filter: .',
-    'node scripts/ci/lanes/classify-changes.mjs',
-    'e2e: ${{ steps.changes.outputs.e2e }}',
-    'affected_failed: ${{ steps.changes.outputs.affected_failed }}',
-    'classification_failed: ${{ steps.changes.outputs.classification_failed }}',
+    'node scripts/ci/lanes/ci-plan.mjs',
+    'mode: ${{ steps.plan.outputs.mode }}',
+    'fail_open: ${{ steps.plan.outputs.fail_open }}',
+    'pull_request_rows: ${{ steps.plan.outputs.pull_request_rows_json }}',
+    ...PROFILES.flatMap((profile) => [
+      `${profile}_rows: \${{ steps.plan.outputs.${profile}_rows }}`,
+      `${profile}_count: \${{ steps.plan.outputs.${profile}_count }}`,
+    ]),
   ]);
   for (const saved of ['actions/cache/save', 'actions/cache@'])
-    assert.ok(!classify.includes(saved), `classify must not save a cache through ${saved}`);
-  // The root install brings pnpm bootstrap into this job, so it keeps the repository policy gate's setup cap and a job
-  // budget past it (docs/development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md).
-  assert.match(classify, /^    timeout-minutes: 15$/mu);
+    assert.ok(!plan.includes(saved), `plan must not save a cache through ${saved}`);
+  // The root install brings pnpm bootstrap into this job, so it keeps the setup cap and a job budget past it.
+  assert.match(plan, /^ {4}timeout-minutes: 15$/mu);
   assert.match(
-    classify,
+    plan,
     /- name: Setup workspace\n\s+timeout-minutes: 10\n\s+uses: \.\/\.github\/actions\/setup-workspace$/mu,
   );
-  assert.equal(occurrences(classify, 'timeout-minutes:'), 2);
-  // The install filter reaches pnpm only through the shared action.
+  assert.equal(occurrences(plan, 'timeout-minutes:'), 2);
   assertIncludesAll(read(SETUP_ACTION_PATH), [
     'install-filter:',
     'INSTALL_FILTER: ${{ inputs.install-filter }}',
@@ -435,9 +411,9 @@ test('the classify job installs the root and adds the Nx affected lanes to the c
     'pnpm install --frozen-lockfile "${filter[@]}"',
   ]);
   // On the single-CPU runner, restoring and unpacking the workspace store takes longer than downloading the root's
-  // packages, so classify installs the root into an empty store. Every other job that installs still restores.
+  // packages, so the plan installs the root into an empty store. Every other job that installs still restores.
   assert.match(
-    classify,
+    plan,
     /uses: \.\/\.github\/actions\/setup-workspace\n\s+with:\n\s+install-filter: \.\n\s+restore-store: 'false'$/mu,
   );
   assertIncludesAll(read(SETUP_ACTION_PATH), [
@@ -449,68 +425,102 @@ test('the classify job installs the root and adds the Nx affected lanes to the c
       .filter(({ text }) => text.includes('restore-store:'))
       .map(({ id }) => `${fileName} ${id}`),
   );
-  assert.deepEqual(unrestored, ['ci.yml classify']);
+  assert.deepEqual(unrestored, ['ci.yml plan']);
 });
 
-test('the Cross-app e2e job runs the e2e workspace checks and the browser run when the e2e lane is selected', () => {
+test('each profile job runs its matrix rows with the services and setup its profile needs', () => {
   const ci = read('.github/workflows/ci.yml');
-  const job = workflowJob(ci, 'e2e');
-  assertIncludesAll(job, [
-    'name: Cross-app e2e',
-    'needs: classify',
-    "if: ${{ needs.classify.outputs.e2e == 'true' }}",
-    'timeout-minutes:',
-    'image: postgres:',
-    '- 5432:5432',
-    'DATABASE_URL: postgresql://dormduri_dev:dormduri_dev_password@localhost:5432/dormduri?schema=public',
-    SETUP_ACTION_USE,
-    'prisma migrate deploy --schema prisma/schema.prisma',
-    'pnpm backoffice-api:prepare',
-    'pnpm e2e:lint:prepared',
-    'pnpm e2e:typecheck:prepared',
-    'node scripts/ci/lanes/project-graph-boundary.mjs',
-    'pnpm backoffice-api:build:prepared',
-    'pnpm backoffice-web:build:prepared',
-    'pnpm --dir e2e exec playwright install --with-deps --only-shell chromium',
-    'pnpm e2e:test',
-    'path: e2e/playwright-report',
-    'path: e2e/test-results',
+  for (const profile of PROFILES) {
+    const job = workflowJob(ci, profile);
+    assertIncludesAll(job, [
+      'needs: plan',
+      `if: \${{ needs.plan.outputs.${profile}_count != '0' }}`,
+      'fail-fast: false',
+      `row: \${{ fromJSON(needs.plan.outputs.${profile}_rows) }}`,
+      'CI_ROW: ${{ toJSON(matrix.row) }}',
+      'node scripts/ci/lanes/run-ci-row.mjs targets',
+      'timeout-minutes:',
+    ]);
+    assert.equal(occurrences(job, SETUP_ACTION_USE), 1, `${profile}: one workspace setup`);
+    assert.ok(job.indexOf('uses: actions/checkout@') < job.indexOf(SETUP_ACTION_USE), profile);
+    const postgres = ['db', 'browser'].includes(profile);
+    assert.equal(occurrences(job, 'services:'), postgres ? 1 : 0, `${profile}: PostgreSQL service`);
+    if (postgres)
+      assertIncludesAll(job, [
+        'image: postgres:',
+        '- 5432:5432',
+        'DATABASE_URL: postgresql://dormduri_dev:dormduri_dev_password@localhost:5432/dormduri?schema=public',
+        'node scripts/ci/lanes/run-ci-row.mjs prepare',
+      ]);
+  }
+  // Only the browser job installs Playwright, after the row's preparation and before its targets.
+  const browser = workflowJob(ci, 'browser');
+  assert.ok(
+    browser.indexOf('run-ci-row.mjs prepare') < browser.indexOf('run-ci-row.mjs browsers') &&
+      browser.indexOf('run-ci-row.mjs browsers') < browser.indexOf('run-ci-row.mjs targets'),
+  );
+  for (const profile of PROFILES.filter((name) => name !== 'browser'))
+    assert.ok(!workflowJob(ci, profile).includes('run-ci-row.mjs browsers'), profile);
+});
+
+test('the e2e row runs the e2e workspace checks and the browser run on the built backoffice apps', () => {
+  const row = fullRows.e2e;
+  assert.equal(row.profile, 'browser');
+  assert.equal(row.schema, true);
+  assert.deepEqual(row.prepare, ['pnpm backoffice-api:prepare']);
+  assert.deepEqual(row.browsers, ['e2e']);
+  assert.deepEqual([...row.tasks].sort(), [
+    'e2e:ci:docker-workspace',
+    'e2e:ci:graph-boundary',
+    'e2e:ci:lint',
+    'e2e:ci:test',
+    'e2e:ci:typecheck',
   ]);
+  assert.deepEqual(graph.nodes.e2e.data.targets['ci:test'].dependsOn, [
+    { projects: ['backoffice-api', 'backoffice-web'], target: 'ci:build' },
+  ]);
+  assert.equal(
+    taskCommands['e2e:ci:graph-boundary'],
+    'node scripts/ci/lanes/project-graph-boundary.mjs',
+  );
   // Both upload steps run only after a failure, like the Web and backoffice browser evidence.
-  assert.equal(occurrences(job, 'if: ${{ failure() && !cancelled() }}'), 2);
+  const browser = workflowJob(read('.github/workflows/ci.yml'), 'browser');
+  assertIncludesAll(browser, [
+    'path: ${{ matrix.row.browsers[0] }}/playwright-report',
+    'path: ${{ matrix.row.browsers[0] }}/test-results',
+  ]);
+  assert.equal(occurrences(browser, 'if: ${{ failure() && !cancelled() }}'), 2);
   // The job timeout bounds the preparation; the browser run stops first at the CI globalTimeout of the config.
-  const jobMinutes = Number(job.match(/^ {4}timeout-minutes: (\d+)$/mu)?.[1]);
-  const playwrightConfig = read('e2e/playwright.config.ts');
+  const jobMinutes = Number(browser.match(/^ {4}timeout-minutes: (\d+)$/mu)?.[1]);
   const globalMinutes = Number(
-    playwrightConfig.match(/globalTimeout: process\.env\.CI \? (\d+) \* 60_000 : undefined/u)?.[1],
+    read('e2e/playwright.config.ts').match(
+      /globalTimeout: process\.env\.CI \? (\d+) \* 60_000 : undefined/u,
+    )?.[1],
   );
   assert.ok(globalMinutes > 0, 'the e2e config sets a CI-only globalTimeout in minutes');
   assert.ok(jobMinutes > globalMinutes, 'the job timeout must exceed the Playwright globalTimeout');
 });
 
-test('the browser jobs install only the Chromium headless shell that the Playwright projects run', () => {
+test('the browser rows install only the Chromium headless shell that the Playwright projects run', () => {
   // Without a `channel`, Playwright runs headless Chromium on the headless shell, and the Desktop Chrome and Pixel 5
   // descriptors set none, so the full Chromium download is not needed. The OS dependencies (--with-deps) stay.
-  const installs = {
-    'web-ci.yml': 'pnpm --dir apps/web exec playwright install --with-deps --only-shell chromium',
-    'ci.yml': 'pnpm --dir e2e exec playwright install --with-deps --only-shell chromium',
-    'backoffice-ci.yml':
-      'pnpm --dir apps/backoffice-web exec playwright install --with-deps --only-shell chromium',
-  };
-  for (const [fileName, command] of Object.entries(installs))
-    assert.equal(occurrences(read(`.github/workflows/${fileName}`), command), 1, fileName);
-  for (const fileName of workflowFileNames()) {
-    for (const line of read(`.github/workflows/${fileName}`).split('\n')) {
-      if (!line.includes('playwright install')) continue;
+  for (const row of Object.values(fullRows))
+    for (const [, ...command] of rowSteps(row, 'browsers'))
       assert.match(
-        line,
+        command.join(' '),
         / playwright install --with-deps --only-shell chromium$/u,
-        `${fileName}: ${line.trim()}`,
+        row.id,
       );
-    }
-  }
-  // Every Playwright config; a change to one also runs this repo-policy test (classify-changes.mjs).
-  for (const config of REPO_POLICY_PLAYWRIGHT_CONFIGS) {
+  assert.deepEqual(fullRows.web.browsers, ['apps/web']);
+  assert.deepEqual(fullRows['backoffice-web'].browsers, ['apps/backoffice-web']);
+  for (const fileName of workflowFileNames())
+    assert.ok(!read(`.github/workflows/${fileName}`).includes('playwright install'), fileName);
+  // Every Playwright config; a change to one also runs this repository policy test (nx.json productTestReads).
+  const configs = JSON.parse(read('nx.json'))
+    .namedInputs.productTestReads.map((entry) => entry.replace('{workspaceRoot}/', ''))
+    .filter((path) => /playwright/u.test(path));
+  assert.ok(configs.length >= 5);
+  for (const config of configs) {
     const source = read(config);
     assert.match(source, /devices\['(?:Desktop Chrome|Pixel 5)'\]/u, config);
     assert.doesNotMatch(
@@ -521,39 +531,32 @@ test('the browser jobs install only the Chromium headless shell that the Playwri
   }
 });
 
-test('the Infrastructure static gate runs the infra contract project and the project graph boundary', () => {
-  const infraWorkflow = read('.github/workflows/infra-ci.yml');
-  const staticJob = infraWorkflow.slice(
-    infraWorkflow.indexOf('\n  static:'),
-    infraWorkflow.indexOf('\n  runtime-config:'),
-  );
-  assertIncludesAll(staticJob, [
-    'name: Infrastructure static gate',
-    'pnpm --dir infra/contract-tests lint && pnpm --dir infra/contract-tests typecheck && pnpm --dir infra/contract-tests test',
-    'node scripts/ci/lanes/project-graph-boundary.mjs',
-  ]);
+test('the infra contract project and the project graph boundary run as their own targets', () => {
+  assert.equal(taskCommands['infra-contract-tests:ci:lint'], 'eslint');
+  assert.equal(taskCommands['infra-contract-tests:ci:typecheck'], 'tsc -p tsconfig.json --noEmit');
+  assert.equal(taskCommands['infra-contract-tests:ci:test'], 'vitest run');
   const contractScripts = readPackage('infra/contract-tests/package.json');
   assert.equal(scriptValue(contractScripts, 'lint'), 'eslint');
   assert.equal(scriptValue(contractScripts, 'test'), 'vitest run');
   assert.equal(scriptValue(contractScripts, 'typecheck'), 'tsc -p tsconfig.json --noEmit');
 });
 
-test('the agent workflow gate runs the agent suite without installing packages', () => {
-  const ci = read('.github/workflows/ci.yml');
-  const agentJob = workflowJob(ci, 'agent_workflow');
-
-  assertIncludesAll(workflowJob(ci, 'classify'), [
-    'agent_workflow: ${{ steps.changes.outputs.agentWorkflow }}',
-  ]);
-  assertIncludesAll(agentJob, [
-    'name: Agent workflow gate',
-    'needs: classify',
-    "if: ${{ needs.classify.outputs.agent_workflow == 'true' }}",
-    "node-version: '26'",
-    'node scripts/ci/lanes/run-repo-policy.mjs --suite agent-workflow',
-  ]);
-  for (const installStep of ['pnpm install', 'pnpm/action-setup', 'cache: pnpm', SETUP_ACTION_USE])
-    assert.ok(!agentJob.includes(installStep), `agent workflow gate must not use ${installStep}`);
+test('the agent workflow row runs the agent suite without pnpm or installed packages', () => {
+  const row = fullRows['agent-workflow'];
+  assert.equal(row.profile, 'governance');
+  assert.equal(row.install, 'none');
+  const governance = workflowJob(read('.github/workflows/ci.yml'), 'governance');
+  const nodeOnly = stepBlock(governance, "if: ${{ matrix.row.install == 'none' }}")
+    .split('\n')
+    .filter((line) => !/^\s*#/u.test(line))
+    .join('\n');
+  assertIncludesAll(nodeOnly, ['uses: actions/setup-node@', "node-version: '26'"]);
+  for (const installStep of ['pnpm', 'cache:', SETUP_ACTION_USE])
+    assert.ok(!nodeOnly.includes(installStep), `the agent row setup must not use ${installStep}`);
+  assert.match(
+    stepBlock(governance, SETUP_ACTION_USE),
+    /if: \$\{\{ matrix\.row\.install != 'none' \}\}/u,
+  );
 });
 
 const PULL_REQUEST_CONDITION = "${{ github.event_name == 'pull_request' }}";
@@ -637,29 +640,33 @@ test('pull request workflows restore caches without saving them and only the dev
     'pnpm-store-path:',
     'pnpm-store-key:',
   ]);
-
   const cacheWarm = read(`.github/workflows/${CACHE_WARM_WORKFLOW}`);
   assert.ok(cacheSavingSteps(cacheWarm).includes('actions/cache/save'), 'cache-warm must save');
   assert.ok(!cacheSavingSteps(cacheWarm).includes('actions/cache'), 'cache-warm saves explicitly');
 });
 
-test('lane workflow jobs that run pnpm set up through the shared workspace action', () => {
-  for (const fileName of LANE_WORKFLOWS) {
-    const source = read(`.github/workflows/${fileName}`);
+test('Monorepo CI jobs that run pnpm set up through the shared workspace action', () => {
+  const source = read('.github/workflows/ci.yml');
+  assert.ok(
+    !source.includes('pnpm/action-setup'),
+    `ci.yml must set up pnpm through ${SETUP_ACTION_PATH}`,
+  );
+  const pnpmJobs = workflowJobs(source).filter(({ text }) => text.includes(SETUP_ACTION_USE));
+  assert.deepEqual(
+    pnpmJobs.map(({ id }) => id),
+    ['plan', ...PROFILES],
+  );
+  for (const { id, text } of pnpmJobs) {
+    assert.equal(occurrences(text, SETUP_ACTION_USE), 1, id);
     assert.ok(
-      !source.includes('pnpm/action-setup'),
-      `${fileName} must set up pnpm through ${SETUP_ACTION_PATH}`,
+      text.indexOf('uses: actions/checkout@') < text.indexOf(SETUP_ACTION_USE),
+      `${id} must check out the repository before the local action`,
     );
-    const pnpmJobs = workflowJobs(source).filter(({ text }) => runsPnpm(text));
-    assert.ok(pnpmJobs.length > 0, `${fileName} must run pnpm`);
-    for (const { id, text } of pnpmJobs) {
-      assert.equal(occurrences(text, SETUP_ACTION_USE), 1, `${fileName} ${id}`);
-      assert.ok(
-        text.indexOf('uses: actions/checkout@') < text.indexOf(SETUP_ACTION_USE),
-        `${fileName} ${id} must check out the repository before the local action`,
-      );
-    }
   }
+  for (const { id, text } of workflowJobs(source).filter(
+    ({ text }) => !text.includes(SETUP_ACTION_USE),
+  ))
+    assert.ok(!runsPnpm(text), `${id} runs pnpm without the workspace action`);
   assert.ok(runsPnpm("        run: sh -c 'pnpm web:lint:prepared'"));
   assert.ok(!runsPnpm('          echo "- pnpm_store_cache_hit: true"'));
   assert.ok(!runsPnpm('      # pnpm install runs elsewhere'));
@@ -667,7 +674,7 @@ test('lane workflow jobs that run pnpm set up through the shared workspace actio
 
 test('the cache-warm workflow saves each cache family only from dev pushes and prunes only from the newest dev run', () => {
   const cacheWarm = read(`.github/workflows/${CACHE_WARM_WORKFLOW}`);
-  const webWorkflow = read('.github/workflows/web-ci.yml');
+  const ci = read('.github/workflows/ci.yml');
   const trigger = cacheWarm.slice(
     cacheWarm.indexOf('\non:\n'),
     cacheWarm.search(/^permissions:/mu),
@@ -711,9 +718,15 @@ test('the cache-warm workflow saves each cache family only from dev pushes and p
     /uses: \.\/\.github\/actions\/setup-workspace\n\s+with:\n\s+restore-prefix: 'false'$/mu,
   );
 
-  // The Next and Web TypeScript caches use the Web gate's keys; each save takes its restore step's primary key.
+  // The Next and Web TypeScript caches use the Web row's keys in both jobs it can run in; each save takes its restore
+  // step's primary key.
   for (const path of ['apps/web/.next/cache', 'apps/web/*.tsbuildinfo']) {
-    assert.deepEqual(restoreKeyLines(cacheWarm, path), restoreKeyLines(webWorkflow, path), path);
+    for (const profile of ['static', 'browser'])
+      assert.deepEqual(
+        restoreKeyLines(cacheWarm, path),
+        restoreKeyLines(workflowJob(ci, profile), path),
+        `${profile}: ${path}`,
+      );
   }
   assertIncludesAll(warm, [
     'key: ${{ steps.next-cache.outputs.cache-primary-key }}',
@@ -721,22 +734,30 @@ test('the cache-warm workflow saves each cache family only from dev pushes and p
     'pnpm web:typecheck:prepared',
     'pnpm web:build:prepared',
   ]);
-  // The caches come from the Web gate's build inputs: the same job environment and the same step environment for the
-  // typecheck and the production build.
-  const jobEnv = (job) => job.match(/^ {4}env:\n((?: {6}\S.*\n)+)/mu)?.[1];
-  const webCore = workflowJob(webWorkflow, 'web-core');
-  assert.ok(jobEnv(webCore), 'the Web gate job environment must be found');
-  assert.equal(
-    jobEnv(warm),
-    jobEnv(webCore),
-    'cache-warm must build with the Web gate job environment',
+  // The caches come from the Web row's build inputs: the job environment is the Web environment (WEB_ENV in
+  // ci-plan.mjs), the production build step adds the row's Sentry token and the typecheck step the typecheck target heap.
+  const jobEnv = Object.fromEntries(
+    [
+      ...(warm.match(/^ {4}env:\n((?: {6}\S.*\n)+)/mu)?.[1] ?? '').matchAll(
+        /^ {6}([A-Z_]+): (.+)$/gmu,
+      ),
+    ].map((match) => [match[1], match[2].replace(/^'(.*)'$/u, '$1')]),
   );
-  for (const stepEnv of [
-    'NODE_OPTIONS: --max-old-space-size=4096',
-    'SENTRY_AUTH_TOKEN: sentry-ci-secret-must-not-ship',
-  ]) {
-    assert.ok(webCore.includes(stepEnv) && warm.includes(stepEnv), stepEnv);
-  }
+  assert.ok(Object.keys(jobEnv).length >= 6, 'the cache-warm job environment must be found');
+  for (const [name, value] of Object.entries(jobEnv))
+    assert.equal(fullRows.web.env[name], value, name);
+  assert.ok(warm.includes(`SENTRY_AUTH_TOKEN: ${fullRows.web.env.SENTRY_AUTH_TOKEN}`));
+  assert.ok(
+    warm.includes(`NODE_OPTIONS: ${fullRows.web.targetEnv['ci:typecheck'].NODE_OPTIONS}`),
+    'the typecheck step heap is the Web row typecheck target heap',
+  );
+  assert.equal(
+    Object.keys(fullRows.web.env)
+      .filter((name) => !Object.hasOwn(jobEnv, name))
+      .sort()
+      .join(' '),
+    'SENTRY_ARTIFACT_SECRET_SENTINEL SENTRY_AUTH_TOKEN',
+  );
 
   const prune = jobs.find(({ id }) => id === 'prune').text;
   assertIncludesAll(prune, [
@@ -748,9 +769,8 @@ test('the cache-warm workflow saves each cache family only from dev pushes and p
   assert.ok(!warm.includes('actions: write'), 'only the prune job may delete caches');
 });
 
-test('the lifecycle gate reads every pull request without waiting for classification', () => {
+test('the lifecycle gate reads every pull request without waiting for the plan', () => {
   const lifecycleJob = workflowJob(read('.github/workflows/ci.yml'), 'lifecycle_gate');
-
   assertIncludesAll(lifecycleJob, [
     'name: Lifecycle gate',
     `if: ${PULL_REQUEST_CONDITION}`,
@@ -762,12 +782,9 @@ test('the lifecycle gate reads every pull request without waiting for classifica
   assert.doesNotMatch(
     lifecycleJob,
     /^ {4}needs:/mu,
-    'the lifecycle gate must not wait for classify',
+    'the lifecycle gate must not wait for the plan',
   );
-  assert.ok(
-    !lifecycleJob.includes('needs.classify'),
-    'the lifecycle gate must not read classify outputs',
-  );
+  assert.ok(!lifecycleJob.includes('needs.plan'), 'the lifecycle gate must not read plan outputs');
   for (const installStep of ['pnpm install', 'pnpm/action-setup', 'cache: pnpm', SETUP_ACTION_USE])
     assert.ok(!lifecycleJob.includes(installStep), `lifecycle gate must not use ${installStep}`);
   assert.ok(
@@ -776,76 +793,38 @@ test('the lifecycle gate reads every pull request without waiting for classifica
   );
 });
 
-// A summary need is selected by its classify output or, for a job that runs on every pull request, by that job's own
-// event condition. Any other source would let a failed need pass as unselected.
-function selectionSource(ci, summary, job) {
-  const selected = summary.match(new RegExp(`^ +${job.toUpperCase()}_SELECTED: (.+)$`, 'mu'))?.[1];
-  if (selected === `\${{ needs.classify.outputs.${job} }}`) return 'classify';
-  const condition = workflowJob(ci, job).match(/^ {4}if: (.+)$/mu)?.[1];
-  return selected === PULL_REQUEST_CONDITION && condition === PULL_REQUEST_CONDITION
-    ? 'event'
-    : null;
-}
-
-test('the CI summary fails closed for every lane job it waits for', () => {
+// The summary needs the plan, every profile job and the lifecycle gate. A profile job is judged by the plan's row count
+// for it (ci-workflow.test.mjs evaluates the job conditions) and the lifecycle gate by its own event condition, so a
+// skipped job that should have run fails the summary (ci-summary.test.mjs).
+test('the CI summary fails closed for every job it waits for', () => {
   const ci = read('.github/workflows/ci.yml');
   const summary = workflowJob(ci, 'ci-summary');
-  const needs = [...summary.matchAll(/^      - ([a-z0-9_]+)$/gmu)].map((match) => match[1]);
-  assert.ok(needs.includes('agent_workflow'), 'ci-summary must wait for agent_workflow');
-  assert.ok(needs.includes('e2e'), 'ci-summary must wait for the Cross-app e2e job');
-  assert.ok(needs.includes('lifecycle_gate'), 'ci-summary must wait for lifecycle_gate');
-  for (const job of needs.filter((name) => name !== 'classify')) {
-    const env = job.toUpperCase();
-    assert.ok(
-      selectionSource(ci, summary, job),
-      `${job} must be selected by a classify output or its own event condition`,
-    );
-    assertIncludesAll(summary, [
-      `${env}_RESULT: \${{ needs.${job}.result }}`,
-      `"$${env}_SELECTED" "$${env}_RESULT"`,
-    ]);
-  }
-  assert.equal(selectionSource(ci, summary, 'lifecycle_gate'), 'event');
-});
-
-test('the summary selection check rejects a need without a classify output or its own event condition', () => {
-  const ci = [
-    'jobs:',
-    '  constant:',
-    '    runs-on: ubuntu-slim',
-    '  push_only:',
-    "    if: ${{ github.event_name == 'push' }}",
-    '  classified:',
-    "    if: ${{ needs.classify.outputs.web == 'true' }}",
-    '  ci-summary:',
-    '    needs:',
-    '      - constant',
-    '      - push_only',
-    '      - classified',
-    '    steps:',
-    '      - env:',
-    "          CONSTANT_SELECTED: 'true'",
-    `          PUSH_ONLY_SELECTED: ${PULL_REQUEST_CONDITION}`,
-    `          CLASSIFIED_SELECTED: ${PULL_REQUEST_CONDITION}`,
-    '',
-  ].join('\n');
-  const summary = workflowJob(ci, 'ci-summary');
-
-  for (const job of ['constant', 'push_only', 'classified'])
-    assert.equal(selectionSource(ci, summary, job), null, job);
-});
-
-test('infrastructure CI separates static and container-backed validation', () => {
-  const infraWorkflow = read('.github/workflows/infra-ci.yml');
-
-  assertIncludesAll(infraWorkflow, [
-    'Infrastructure static gate',
-    'Infrastructure container config gate',
-    'pnpm infra:check:static',
-    'pnpm infra:check:runtime',
-    'retention-days: 7',
-    'timeout-minutes: 15',
+  const needs = [...summary.matchAll(/^ {6}- ([a-z0-9_]+)$/gmu)].map((match) => match[1]);
+  assert.deepEqual(needs, ['plan', ...PROFILES, 'lifecycle_gate']);
+  assertIncludesAll(summary, [
+    'PLAN_RESULT: ${{ needs.plan.result }}',
+    'LIFECYCLE_GATE_RESULT: ${{ needs.lifecycle_gate.result }}',
+    `LIFECYCLE_GATE_SELECTED: ${PULL_REQUEST_CONDITION}`,
+    'actions: read',
   ]);
+  assert.equal(
+    workflowJob(ci, 'lifecycle_gate').match(/^ {4}if: (.+)$/mu)?.[1],
+    PULL_REQUEST_CONDITION,
+  );
+});
+
+test('infrastructure checks separate static and container-backed validation', () => {
+  const ci = read('.github/workflows/ci.yml');
+  assert.equal(CI_TARGETS['infra-scripts']['ci:check:static'].profile, 'static');
+  assert.equal(CI_TARGETS['infra-scripts']['ci:check:runtime'].profile, 'container');
+  assert.equal(
+    taskCommands['infra-scripts:ci:check:runtime'],
+    'node scripts/infra/check/run.mjs --runtime',
+  );
+  assert.match(
+    taskCommands['infra-scripts:ci:check:static'],
+    /scripts\/infra\/check\/run\.mjs --static-checks$/u,
+  );
   assert.match(scriptValue(rootScripts, 'infra:check'), /scripts\/infra\/check\/run\.mjs$/u);
   assert.match(
     scriptValue(rootScripts, 'infra:check:static'),
@@ -855,148 +834,79 @@ test('infrastructure CI separates static and container-backed validation', () =>
     scriptValue(rootScripts, 'infra:check:runtime'),
     /scripts\/infra\/check\/run\.mjs --runtime$/u,
   );
-  assert.ok(!infraWorkflow.includes('secrets.'));
-  assert.ok(infraWorkflow.includes('runner.temp'));
-  assertIncludesAll(infraWorkflow, [
-    'KNU_ARTIFACTS_DIR=$RUNNER_TEMP/dormduri-artifacts',
-    '>> "$GITHUB_ENV"',
-  ]);
-  assert.ok(!infraWorkflow.includes('KNU_ARTIFACTS_DIR: ${{ runner.temp }}'));
-});
-
-test('API CI migrates its fresh public schema before generating TypedSQL artifacts', () => {
-  const apiWorkflow = read('.github/workflows/api-ci.yml');
-
-  assertIncludesAll(apiWorkflow, [
-    '--stage=schema',
-    'pnpm --dir packages/database exec prisma migrate deploy --schema prisma/schema.prisma',
-    '--stage=schema-diff',
-    'pnpm --dir packages/database exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code',
-    'pnpm api:prepare',
-    '--stage=runtime-config-health-contract',
-    '--stage=unit',
-    '--stage=integration-db',
-    '--stage=e2e-db',
-    '--stage=stress-harness',
-  ]);
-  assert.ok(
-    apiWorkflow.indexOf('prisma migrate deploy') < apiWorkflow.indexOf('prisma migrate diff'),
-  );
-  assert.ok(apiWorkflow.indexOf('prisma migrate diff') < apiWorkflow.indexOf('pnpm api:prepare'));
-});
-
-test('Backoffice CI migrates the public schema before TypedSQL and times every stage', () => {
-  const backofficeWorkflow = read('.github/workflows/backoffice-ci.yml');
-  const webStart = backofficeWorkflow.indexOf('\n  backoffice-web:');
-  assert.ok(webStart > 0, 'the backoffice Web job must be found');
-  const jobs = {
-    api: backofficeWorkflow.slice(0, webStart),
-    web: backofficeWorkflow.slice(webStart),
-  };
-  const stages = {
-    api: ['install', 'schema', 'prepare', 'static', 'unit', 'integration-db', 'build'],
-    web: [
-      'install',
-      'schema',
-      'prepare',
-      'static',
-      'typecheck',
-      'unit',
-      'build',
-      'api-build',
-      'browser-install',
-      'storybook',
-      'storybook-check',
-      'e2e',
-    ],
-  };
-
-  // The install stage runs inside the workspace action with the job's timing scope; the action times the install only
-  // for a non-empty scope, so each job names its own scope (the --scope value each job used before the action).
-  assert.ok(read(SETUP_ACTION_PATH).includes('--stage=install -- '));
-  const installScopes = { api: 'Backoffice', web: 'BackofficeWeb' };
-  for (const [name, job] of Object.entries(jobs)) {
-    assert.match(
-      job,
-      new RegExp(`^ +install-timing-scope: ${installScopes[name]}$`, 'mu'),
-      `${name}: install timing scope`,
-    );
+  assert.ok(!ci.includes('secrets.'));
+  for (const profile of ['static', 'container']) {
+    const job = workflowJob(ci, profile);
     assertIncludesAll(job, [
-      'pnpm --dir packages/database exec prisma migrate deploy --schema prisma/schema.prisma',
-      SETUP_ACTION_USE,
-      // The `--` after the stage name keeps one stage from matching another that starts with it (`storybook`).
-      ...stages[name].filter((stage) => stage !== 'install').map((stage) => `--stage=${stage} -- `),
-      'total_duration_seconds',
-      'pnpm_store_cache',
+      'KNU_ARTIFACTS_DIR=$RUNNER_TEMP/dormduri-artifacts',
+      '>> "$GITHUB_ENV"',
+      'runner.temp',
+      'retention-days: 7',
     ]);
-    assert.ok(
-      job.indexOf('prisma migrate deploy') < job.indexOf('pnpm backoffice-api:prepare'),
-      `${name}: migrate before the TypedSQL prepare`,
-    );
-    assert.equal(occurrences(job, 'services:'), 1, `${name}: one PostgreSQL service`);
+    assert.ok(!job.includes('KNU_ARTIFACTS_DIR: ${{ runner.temp }}'));
   }
 });
 
 test('API integration shards own isolated runners and PostgreSQL services', () => {
-  const apiWorkflow = read('.github/workflows/api-ci.yml');
-
-  assertIncludesAll(apiWorkflow, [
-    'api-integration:',
-    'fail-fast: false',
-    "shard: '1/2'",
-    "shard: '2/2'",
-    'DORMDURI_API_INTEGRATION_SHARD: ${{ matrix.shard }}',
-    'DORMDURI_API_INTEGRATION_DATABASE_ROLES: separated',
-    'pnpm --dir apps/api ci:test:integration:shard',
-  ]);
-  assert.equal(occurrences(apiWorkflow, 'services:'), 2);
-  assert.equal(occurrences(apiWorkflow, 'POSTGRES_DB: dormduri'), 2);
+  for (const shard of ['1/2', '2/2']) {
+    const row = fullRows[`api-integration-${shard.replace('/', '-of-')}`];
+    assert.equal(row.profile, 'db');
+    assert.deepEqual(row.tasks, ['api:ci:test:integration:shard']);
+    assert.deepEqual(row.env, {
+      DORMDURI_API_INTEGRATION_DATABASE_ROLES: 'separated',
+      DORMDURI_API_INTEGRATION_SHARD: shard,
+    });
+  }
+  assert.ok(!fullRows.api.tasks.includes('api:ci:test:integration:shard'));
+  assert.match(
+    taskCommands['api:ci:test:integration:shard'],
+    /--shard=\$\{DORMDURI_API_INTEGRATION_SHARD:\?/u,
+  );
+  const db = workflowJob(read('.github/workflows/ci.yml'), 'db');
+  assertIncludesAll(db, ['fail-fast: false', 'POSTGRES_DB: dormduri']);
+  assert.equal(occurrences(db, 'services:'), 1);
 });
 
-test('app workflows publish comparable stage timing and cache evidence', () => {
-  const apiWorkflow = read('.github/workflows/api-ci.yml');
-  const webWorkflow = read('.github/workflows/web-ci.yml');
-
-  // The install stage is timed inside the workspace action with each job's scope.
+test('profile jobs publish comparable stage timing and cache evidence', () => {
+  const ci = read('.github/workflows/ci.yml');
+  // The install stage is timed inside the workspace action with each row's label; run-ci-row times every other stage.
   assert.ok(
     read(SETUP_ACTION_PATH).includes(
       'run-timed-command.mjs --scope="$INSTALL_TIMING_SCOPE" --stage=install',
     ),
   );
-  assertIncludesAll(apiWorkflow, [
-    'run-timed-command.mjs',
-    'install-timing-scope: API',
-    '--stage=static',
-    '--stage=build',
-    'total_duration_seconds',
-    'pnpm_store_cache',
+  const runner = read('scripts/ci/lanes/run-ci-row.mjs');
+  assertIncludesAll(runner, [
+    "'scripts/ci/lanes/run-timed-command.mjs'",
+    '`--scope=${row.label}`',
+    '`--stage=${stage}`',
   ]);
-  assertIncludesAll(webWorkflow, [
-    'id: next-cache',
-    'run-timed-command.mjs',
-    '--stage=unit',
-    '--stage=build',
-    '--stage=browser',
-    'next_build_cache_hit',
-    'total_duration_seconds',
-  ]);
+  for (const profile of PROFILES) {
+    const job = workflowJob(ci, profile);
+    assertIncludesAll(job, [
+      'install-timing-scope: ${{ matrix.row.label }}',
+      'total_duration_seconds',
+      'pnpm_store_cache_hit',
+    ]);
+  }
+  for (const profile of ['static', 'browser'])
+    assertIncludesAll(workflowJob(ci, profile), ['id: next-cache', 'next_build_cache_hit']);
 });
 
 test('compiler cache stays small, architecture-aware, and owner-local', () => {
-  const orchestrator = read('.github/workflows/ci.yml');
-  const apiWorkflow = read('.github/workflows/api-ci.yml');
-  const webWorkflow = read('.github/workflows/web-ci.yml');
-
-  assert.ok(!apiWorkflow.includes('API TypeScript build info'));
-  assert.ok(!apiWorkflow.includes('apps/api/dist/.tsbuildinfo'));
-  assertIncludesAll(webWorkflow, [
-    'path: apps/web/.next/cache',
-    'Restore Web TypeScript build info',
-    'apps/web/*.tsbuildinfo',
-    '${{ runner.os }}-${{ runner.arch }}-web-tsc-',
-  ]);
+  const ci = read('.github/workflows/ci.yml');
+  assert.ok(!ci.includes('API TypeScript build info'));
+  assert.ok(!ci.includes('apps/api/dist/.tsbuildinfo'));
+  for (const profile of ['static', 'browser'])
+    assertIncludesAll(workflowJob(ci, profile), [
+      'path: apps/web/.next/cache',
+      'Restore Web TypeScript build info',
+      'apps/web/*.tsbuildinfo',
+      '${{ runner.os }}-${{ runner.arch }}-web-tsc-',
+      "if: ${{ matrix.row.id == 'web' }}",
+    ]);
   // Pull request runs restore the build info; the dev cache-warm workflow saves it.
-  assert.ok(!webWorkflow.includes('Save Web TypeScript build info'));
+  assert.ok(!ci.includes('Save Web TypeScript build info'));
   const cacheWarm = read(`.github/workflows/${CACHE_WARM_WORKFLOW}`);
   assertIncludesAll(cacheWarm, [
     'Save Web TypeScript build info',
@@ -1008,7 +918,7 @@ test('compiler cache stays small, architecture-aware, and owner-local', () => {
 
 // Renovate moves the standard Ubuntu label of every workflow in one update, so the contract is the runner structure: the
 // stateless orchestration jobs use the one-core runner and every other job shares one standard Ubuntu label.
-const ORCHESTRATION_JOBS = ['ci.yml classify', 'ci.yml lifecycle_gate', 'ci.yml ci-summary'];
+const ORCHESTRATION_JOBS = ['ci.yml plan', 'ci.yml lifecycle_gate', 'ci.yml ci-summary'];
 
 function workflowRunners() {
   return readdirSync(resolve(repoRoot, '.github/workflows'))
@@ -1094,12 +1004,10 @@ test('current workflows validate changes without claiming production deployment 
   }
 });
 
-test('Web CI reuses one production build and preserves bounded browser evidence', () => {
-  const webWorkflow = read('.github/workflows/web-ci.yml');
+test('the Web row reuses one production build and preserves bounded browser evidence', () => {
   const playwrightConfig = read('apps/web/playwright.config.ts');
   const preparedCheck = scriptValue(webScripts, 'ci:check');
   const preparedE2e = scriptValue(webScripts, 'ci:e2e');
-
   assert.equal(occurrences(preparedCheck, 'ci:build'), 1);
   assert.match(preparedE2e, /PLAYWRIGHT_PREBUILT=1/);
   assert.doesNotMatch(preparedE2e, /ci:build/);
@@ -1112,51 +1020,56 @@ test('Web CI reuses one production build and preserves bounded browser evidence'
     'standaloneServerCommand',
     'NEXT_PUBLIC_APP_URL=https://ci.dormduri.invalid',
   ]);
-  assertIncludesAll(webWorkflow, [
-    'run_storybook:',
-    'pnpm --dir apps/web ci:storybook:build',
-    'pnpm web:sentry:verify-build',
-    'if: ${{ failure() && !cancelled() }}',
-  ]);
-  const nextCacheStart = webWorkflow.indexOf('- name: Restore Next build cache');
-  const nextCacheEnd = webWorkflow.indexOf('- name: Restore Web TypeScript build info');
-  assert.ok(nextCacheStart !== -1 && nextCacheEnd > nextCacheStart);
-  const nextCache = webWorkflow.slice(nextCacheStart, nextCacheEnd);
-  assert.equal(occurrences(nextCache, '- name:'), 1, 'the slice holds only the Next cache step');
-  assert.match(nextCache, /runner\.os \}\}-\$\{\{ runner\.arch \}\}-next-/u);
-  assert.ok(!nextCache.includes('apps/web/src'));
-  assert.ok(!webWorkflow.includes('if: ${{ !cancelled() }}'));
-  assert.equal(occurrences(webWorkflow, 'if: ${{ failure() && !cancelled() }}'), 2);
-  assert.equal(occurrences(webWorkflow, 'SENTRY_AUTH_TOKEN:'), 1);
-  assert.equal(occurrences(webWorkflow, 'SENTRY_ARTIFACT_SECRET_SENTINEL:'), 1);
-  assert.equal(occurrences(webWorkflow, 'pnpm web:build:prepared'), 1);
+  // The browser smoke and the Sentry artifact check read the one build that Nx runs before them in the row.
+  for (const target of ['ci:e2e', 'ci:sentry:verify'])
+    assert.deepEqual(graph.nodes.web.data.targets[target].dependsOn, ['ci:build'], target);
+  const webCalls = nxCalls(fullRows.web.tasks, (task) => taskDependencies(graph, task));
+  assert.equal(
+    webCalls.filter(([stage]) => stage === 'ci:build').length,
+    1,
+    'one build per Web row',
+  );
+  assert.equal(
+    taskCommands['web:ci:sentry:verify'],
+    'node ../../scripts/observability/sentry/check-build.mjs',
+  );
+  assert.equal(
+    fullRows.web.env.SENTRY_AUTH_TOKEN,
+    fullRows.web.env.SENTRY_ARTIFACT_SECRET_SENTINEL,
+  );
+  for (const target of ['ci:lint', 'ci:typecheck'])
+    assert.equal(fullRows.web.targetEnv[target].NODE_OPTIONS, '--max-old-space-size=4096', target);
+  assert.equal(
+    fullRows.web.env.NODE_OPTIONS,
+    undefined,
+    'the heap stays off the unit tests and the build',
+  );
   assert.match(playwrightConfig, /workers: process\.env\.CI \? 1 : undefined/);
   assertIncludesAll(playwrightConfig, ["name: 'desktop-chromium'", "name: 'mobile-chromium'"]);
-
-  const staticStart = webWorkflow.indexOf('- name: Web static checks');
-  const staticEnd = webWorkflow.indexOf('- name: Web production build');
-  assert.ok(staticStart !== -1 && staticEnd > staticStart);
-  const staticStep = webWorkflow.slice(staticStart, staticEnd);
-  assert.equal(occurrences(staticStep, '- name:'), 1, 'the slice holds only the static step');
-  assert.match(staticStep, /NODE_OPTIONS: --max-old-space-size=4096/u);
+  const ci = read('.github/workflows/ci.yml');
+  assert.ok(!ci.includes('if: ${{ !cancelled() }}'));
+  for (const profile of ['static', 'browser']) {
+    const nextCache = stepBlock(workflowJob(ci, profile), 'path: apps/web/.next/cache');
+    assert.match(nextCache, /runner\.os \}\}-\$\{\{ runner\.arch \}\}-next-/u);
+    assert.ok(
+      !nextCache.includes('apps/web/src'),
+      `${profile}: the Next cache key leaves out sources`,
+    );
+  }
 });
 
-test('Web CI isolates unit work without duplicating the production build', () => {
-  const webWorkflow = read('.github/workflows/web-ci.yml');
-  const [coreJob, unitJob] = webWorkflow.split('\n  web-unit:\n');
-
-  assert.ok(coreJob);
-  assert.ok(unitJob);
-  assertIncludesAll(coreJob, [
-    'web-core:',
-    'Web static checks',
-    'Web production build',
-    'Web browser smoke with prebuilt standalone artifact',
-  ]);
-  assert.ok(!coreJob.includes('Web unit tests'));
-  assertIncludesAll(unitJob, ['Web unit tests', 'pnpm web:test:prepared']);
-  assert.ok(!unitJob.includes('Web static checks'));
-  assert.ok(!unitJob.includes('Web production build'));
-  assert.ok(!unitJob.includes('Web browser smoke with prebuilt standalone artifact'));
-  assert.equal(occurrences(webWorkflow, 'Web production build'), 1);
+test('the Web unit row isolates unit work without the production build', () => {
+  assert.deepEqual(fullRows['web-unit'].tasks, ['web:ci:test', 'web:ci:test:contracts']);
+  assert.equal(fullRows['web-unit'].profile, 'static');
+  assert.deepEqual(fullRows['web-unit'].browsers, []);
+  for (const task of ['web:ci:test', 'web:ci:test:contracts'])
+    assert.ok(!fullRows.web.tasks.includes(task), task);
+  assert.ok(fullRows.web.tasks.includes('web:ci:build'));
+  assert.ok(!fullRows['web-unit'].tasks.includes('web:ci:build'));
+  for (const task of fullRows['web-unit'].tasks)
+    assert.equal(
+      graph.nodes.web.data.targets[task.slice('web:'.length)].dependsOn,
+      undefined,
+      task,
+    );
 });

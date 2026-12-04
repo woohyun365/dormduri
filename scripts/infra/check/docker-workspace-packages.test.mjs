@@ -255,9 +255,9 @@ test('the image Dockerfiles match the project graph of this tree', () => {
   }
 });
 
-test('the Infrastructure static gate and the Cross-app e2e job run the check', () => {
+test('the infrastructure static check and the cross-app e2e row run the check', () => {
   const check = 'scripts/infra/check/docker-workspace-packages.mjs';
-  // scripts/infra/check/run.mjs --static (pnpm infra:check:static of the Infrastructure static gate).
+  // scripts/infra/check/run.mjs --static (pnpm infra:check:static).
   const runner = read('scripts/infra/check/run.mjs');
   const staticPart = runner.slice(
     runner.indexOf("if (mode !== '--runtime')"),
@@ -267,14 +267,11 @@ test('the Infrastructure static gate and the Cross-app e2e job run the check', (
     staticPart.includes(`run(process.execPath, ['${check}', '--check']);`),
     'run.mjs --static',
   );
-  // The Cross-app e2e job of ci.yml, next to the project graph boundary step.
-  const ci = read('.github/workflows/ci.yml');
-  const e2eJob = ci.slice(ci.indexOf('\n  e2e:'), ci.indexOf('\n  repo_policy:'));
-  const boundary = e2eJob.indexOf('run: node scripts/ci/lanes/project-graph-boundary.mjs');
-  const dockerCheck = e2eJob.indexOf(`run: node ${check} --check`);
-  assert.ok(boundary > 0, 'the Cross-app e2e job runs the project graph boundary');
-  assert.ok(
-    dockerCheck > boundary,
-    'the Cross-app e2e job runs the docker workspace check after it',
+  // The e2e project's CI targets, which the cross-app e2e row runs next to the project graph boundary.
+  const { targets } = loadProjectGraph({ cwd: repoRoot }).nodes.e2e.data;
+  assert.equal(targets['ci:docker-workspace'].options.command, `node ${check} --check`);
+  assert.equal(
+    targets['ci:graph-boundary'].options.command,
+    'node scripts/ci/lanes/project-graph-boundary.mjs',
   );
 });

@@ -2,7 +2,7 @@
 
 ## 책임
 
-돔두리의 pull request와 default `main` push 검증은 `.github/workflows/ci.yml`이 진입점이다. `dev`는 active ruleset이 PR-only integration과 green `CI summary`를 요구하므로 merge 직후 같은 graph를 다시 실행하지 않는다. Workflow는 변경 경로를 분류하고 Nx project graph의 affected project를 더해 필요한 reusable app workflow와 job만 호출한다. Pull request에서는 분류와 무관하게 `Lifecycle gate`도 실행하고, 항상 존재하는 `CI summary` job에서 선택된 lane과 `Lifecycle gate`의 성공 여부를 fail-closed로 판정한다.
+돔두리의 pull request와 `main`·`dev` push 검증은 `.github/workflows/ci.yml`이 진입점이다. `Plan CI rows` job이 비교 범위의 Nx task 단위 affected로 CI target을 고르고 행으로 묶어, 실행 자원 profile(static·db·browser·container·governance) matrix job 다섯이 그 행을 돌린다. `dev` push는 PR 선택과 별개로 모든 행을 돌리는 안전망이다(Owner CI-Q6): `dev`는 active ruleset이 PR-only integration과 green `CI summary`를 요구하지만, task 단위 선택이 target inputs 선언에 기대므로 merge된 tree 전체를 한 번 더 돌려 선택 누락을 찾는다. Pull request에서는 plan과 무관하게 `Lifecycle gate`도 실행하고, 항상 존재하는 `CI summary` job에서 plan 결과, profile별 행 수와 job 결과, `Lifecycle gate`의 성공 여부를 fail-closed로 판정한다.
 
 이 문서의 CI workflow는 production deploy 권한을 갖지 않는다(`PRS-R47`). CD는 서비스마다 별도 workflow다. Web 단계는
 `.github/workflows/web-cd.yml`, API 단계는 `.github/workflows/api-cd.yml`, 백오피스 단계는 `.github/workflows/backoffice-cd.yml`이고,
@@ -11,7 +11,7 @@
 `production-backoffice`) 승인, OIDC deployment identity, SSM 배포, rollback을 소유한다. Web·API CD는 user host concurrency group
 하나에 줄 선다. CI graph(`ci.yml`)는 CD를 호출하지 않고 CD는 CI
 결과를 다시 판정하지 않는다. `main`에 들어온 commit은 이미 `dev` PR의 `CI summary`를 통과했다. CD workflow를 바꾼 PR은 infra
-lane(CD contract test)과 repo-policy lane(workflow trust test)을 켠다. CD 절차는
+계약 test와 repository policy 행(workflow trust test)을 고른다. CD 절차는
 [Web 단계 배포](../../../infra/runbooks/release/web-stage-deploy.md)와 [API 단계 배포](../../../infra/runbooks/release/api-stage-deploy.md),
 지금 운영 구성은 `docs/deploy/production-environment.md`가 소유한다.
 
@@ -26,15 +26,17 @@ repository를 분리하지 않고, 변경 surface 분류·준비 작업 재사�
 - 하나의 lockfile과 catalog는 framework·validation·test toolchain의 버전 drift를 줄인다.
 - FE/BE/contract 변경을 한 PR에서 atomic하게 검토할 수 있어 별도 schema publish와 compatibility coordination이 줄어든다.
 - lint, typecheck, test와 onboarding command를 공통화할 수 있다.
-- 반대로 root/shared/lockfile 변경은 여러 lane과 cache를 무효화하고, 무분별한 job 분리는 cache transfer·install·분 단위
+- 반대로 root/shared/lockfile 변경은 여러 행과 cache를 무효화하고, 무분별한 job 분리는 cache transfer·install·분 단위
   billing을 반복한다.
 
-Product lane 선택 단위는 Nx project다. `nx` core(framework plugin 없음, `nx.json`)가 package.json workspace와 source import로
-project graph를 만들고, classify job이 `nx show projects --affected`(project 단위, 의존 방향으로 퍼짐)로 바뀐 project와 그것에
-의존하는 project의 lane을 고른다. Lockfile은 `projectsAffectedByDependencyUpdates: "auto"`라 해석된 의존이 바뀐 project만
-고른다. Lane job과 그 명령은 project 단위 task 실행(`nx affected -t`)으로 바꾸지 않는다. 경로 규칙 분류기는 project가 아닌
-surface(infra·docs·agent workflow·repo policy·formatting)와 project 밖 파일의 교차만 남긴다. Nx 실패와 모르는 경로는 전체
-lane이다.
+행 선택 단위는 Nx task다. `nx` core(framework plugin 없음, `nx.json`)가 package.json workspace와 source import로 project graph를
+만들고, 모든 project의 CI target(`ci:*`)이 읽는 파일을 `inputs`로 선언한다(project 밖 파일은 `{workspaceRoot}` 항목과 named
+input). Plan job은 `nx affected -t <CI target> --explain`(task 단위, Nx 24 기본값)으로 바뀐 경로가 input에 걸린 task만 고르고,
+project 하나(작은 library·도구 project는 고정 묶음, Owner S6PR-Q2)를 행으로 그 행의 affected target만 돌린다. 긴 target은 shard
+행으로 나눈다(API integration 2, Web unit 행 분리). Lockfile은 target의 `externalDependencies` 선언으로 바뀐 package를 쓰는 task만
+고르고, 다른 app의 외부 package 판에 기대는 `type:e2e` project는 project 단위 affected(`nx show projects --affected`)로 더
+고른다. 어느 CI target input에도 없는 경로, Nx 실패와 비교 실패는 모든 행이다(fail-open). 행 target은 Nx task로 Nx cache 없이
+돈다.
 
 ## Alternatives와 consequences
 
@@ -44,8 +46,10 @@ lane이다.
   사용하지 않는다. 알 수 없는 경로와 분류 실패만 correctness 우선으로 fail-open한다.
 - **먼저 job을 많이 분할:** wall time은 줄어도 raw compute, cache transfer와 job별 올림 비용이 증가할 수 있어 기본값으로
   사용하지 않는다. 한 job 안의 준비 재사용과 환경 분리를 먼저 측정한다.
-- **Turborepo/remote cache 즉시 도입:** native workflow 개선 이후에도 대표 narrow PR에서 충분한 hit와 추가 절감이 확인될
-  때만 재검토한다. Nx도 remote cache(Nx Cloud) 없이 project graph와 affected 선택에만 쓴다.
+- **Turborepo/remote cache 도입:** 쓰지 않는다(OQ-RS1 닫음, Owner S67-Q9). 행은 Nx task로 돌지만 local·remote cache를 쓰지
+  않는다. Remote cache는 input hash가 같으면 실행 없이 결과를 재생하므로 inputs 선언이 빠진 task가 `dev` push 전체 실행에서도 옛
+  성공을 재생할 수 있고, Nx self-hosted cache package는 폐기됐다. 재검토 조건: `dev` push 안전망이 일정 기간 누락 0을 보이고 같은
+  input hash task의 반복 실행이 job 분의 큰 몫일 때(측정)이며, 그때도 안전망 실행은 cache를 쓰지 않는다.
 
 결과적으로 monorepo의 atomic change 장점은 유지되지만, root/shared 변경의 넓은 fan-out은 의도된 비용으로 남는다. 성능
 최적화는 wall time만이 아니라 raw compute, job-rounded minutes, transfer/storage와 실패·retry waste를 함께 통과해야 한다.
@@ -53,60 +57,50 @@ lane이다.
 ## Job graph
 
 ```text
-classify           # root 설치 뒤 경로 규칙 + nx show projects --affected
-  ├─ shared        # packages/shared·packages/legal/*(Legal domain library) 또는 root/shared contract 변경
-  ├─ api
-  │   ├─ core      # static, runtime contract, unit, E2E, stress, build, compose
-  │   ├─ shard 1   # integration 1/2 + 독립 PostgreSQL
-  │   └─ shard 2   # integration 2/2 + 독립 PostgreSQL
-  ├─ backoffice    # 백오피스 API static, unit·route 전수 표, integration(독립 PostgreSQL), build
-  ├─ web
-  │   ├─ core      # static, build, optional Storybook, browser smoke
-  │   └─ unit      # Node/jsdom Vitest projects
-  ├─ e2e           # Cross-app e2e: 최상위 e2e/ 정적 검사, PostgreSQL과 app 넷의 browser 실행, project graph 방향·tag 검사, Dockerfile workspace 줄 검사
-  ├─ infra         # infra와 observability 변경, infra 계약 project(infra/contract-tests)
-  ├─ repo-policy   # CI/workflow/root policy, tree 전체 guard와 repository formatting
-  └─ agent-workflow # agent workflow test(package install 없음)
-lifecycle-gate     # 모든 pull request(분류와 무관): PR 본문 Lifecycle 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사
-CI summary         # 선택된 모든 lane과 pull request의 lifecycle-gate 결과를 하나의 required check로 판정
+plan               # root 설치 뒤 nx affected -t <CI target> --explain → profile별 행 JSON(dev push는 모든 행)
+  ├─ static        # 서비스 없음: web-unit, infra-contract-tests, (선택된 target에 따라) shared·web 등
+  ├─ db            # PostgreSQL: api, api-integration-1-of-2, api-integration-2-of-2, backoffice-api, shared(database)
+  ├─ browser       # PostgreSQL + Playwright headless shell: web, backoffice-web, e2e
+  ├─ container     # docker: infra-scripts(container config 검사)
+  └─ governance    # 도구 test·formatting: repo-policy, repo-tools, agent-workflow(pnpm·설치 없음)
+lifecycle-gate     # 모든 pull request(plan과 무관): PR 본문 Lifecycle 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사
+CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결과를 하나의 required check로 판정(dev push는 실패 행 분류)
 ```
 
-- Web-only 변경은 API lane을 실행하지 않는다. 최상위 `e2e` project가 app 넷에 의존하므로 app 변경은 Cross-app e2e job도
-  실행한다.
-- API-only 변경은 Web lane을 실행하지 않는다(Cross-app e2e job은 실행).
-- 백오피스 API-only 변경은 backoffice lane과 Cross-app e2e job만 실행한다. 두 API가 함께 쓰는 `packages/database`·
-  `packages/shared`·`packages/legal/*` 변경은 Nx graph의 의존 project인 API와 backoffice lane을 함께 실행한다. Legal domain
-  library(`@repo/legal-contract`·`@repo/legal-util`)는 공유 package처럼 shared lane이고 app 넷이 의존하므로 Web lane도 켠다.
-- Shared와 root manifest·workspace·Nx 설정 변경은 Shared, API, Web을 함께 검증한다. Lockfile만 바꾼 변경은 Nx가 해석한 의존이
-  바뀐 project의 lane만 실행한다(경로 규칙은 infra·repo-policy·agent-workflow·Storybook 입력을 그대로 켠다).
-- Storybook-owned 변경은 Web lane 안에서만 Storybook static build를 추가한다.
-- Docs-only 변경은 product lane을 실행하지 않는다. 다만 API test가 읽는 문서(분류기의 `API_TEST_REPOSITORY_INPUTS`)를 바꾸면
-  API lane도, infra 계약이 읽는 문서(`INFRA_CONTRACT_REPOSITORY_INPUTS`)를 바꾸면 infra lane도 실행한다.
-- Agent workflow(host 설정, agent script·test·문서), repository 지원 script·설정, tracked local record 변경도 repo-policy lane과
-  agent-workflow lane만 실행한다. Agent workflow test가 읽는 product 파일을 바꾸면 그 product lane과 함께 agent-workflow lane도
-  실행한다. 다만 lane job이 실행·import하거나 lane package 파일이 import·참조하는 저장소 script는 그 lane도 실행하고, API test가
-  읽는 파일(`infra/deploy/**`·`infra/observability/**` 전체 포함)은 API lane을, infra 계약이 읽는 파일(`.github/**` 전체 포함)은
-  infra lane을 실행한다. API test 파일을 바꾸면 그
-  읽기를 목록과 대조하는 repo-policy lane도 실행한다. 경로별 규칙은
-  [CI surface ownership](../../development/ci/ci-surface-ownership.md)이 소유한다.
-- 비교 기준 계산 실패, Nx affected 실패와 lane·library 목록 밖 project, 알 수 없는 경로는 모든 검증 lane으로 fail-open한다.
+- 행은 고른 target 가운데 가장 무거운 profile job으로 간다. 행이 없는 profile job은 돌지 않고, 건너뛴 job은 required check에
+  성공으로 보이므로 `CI summary`가 profile별 행 수와 결과를 함께 본다.
+- 행은 준비(DB schema migrate, 준비 script, Playwright headless shell 설치)를 한 번 하고 target마다 Nx task 하나를 시간 기록과
+  함께 돌린다(`scripts/ci/lanes/run-ci-row.mjs`). 같은 행에서 이미 돈 의존 task(Web build)는 다시 돌리지 않는다.
+- Web-only 변경은 API 행을 돌리지 않는다. 최상위 `e2e` project가 app의 production input을 읽으므로 app 제품 code 변경은 e2e 행도
+  돌리고, app test 파일만 바꾼 변경은 돌리지 않는다.
+- 두 API가 함께 쓰는 `packages/database`·`packages/shared`·`packages/legal/*` 변경은 그 production input을 `^production`으로 읽는
+  app target을 함께 고른다.
+- Docs-only 변경은 repository policy 행만 돌린다. API test가 읽는 문서(`apiTestReads`)를 바꾸면 API test target도, infra 계약이
+  읽는 문서(`infraContractReads`)를 바꾸면 infra 계약 target도 고른다.
+- Agent workflow(host 설정, agent script·test·문서), repository 지원 script·설정 변경은 repository policy 행과 agent workflow 행을
+  돌린다. Agent workflow test가 읽는 product 파일은 `agent-workflow:ci:test`의 inputs다.
+- `dev` push 전체 실행은 실패한 행마다 그 push 범위의 PR plan이 그 행을 골랐는지 summary에 적고, 고르지 않았으면 누락, 골랐으면
+  `dev` 실패(flake·merge 경합), 앞 `dev` 전체 실행에서 이미 실패한 행이면 이어진 실패로 나눈다. 셋 다 workflow 실패다. `dev` push
+  run의 concurrency group은 commit마다 달라 연속 push의 어느 run도 취소·대체되지 않는다.
 - `Lifecycle gate`는 `pull_request` event 조건으로만 실행되고 `CI summary`도 같은 조건으로 선택 여부를 정한다. Job은 실행 시점의
   PR 본문을 REST API로 읽고(`pull-requests: read`는 이 job에만), event의 base·head merge-base부터 head까지의 diff에 정책 우선
   검사와 영역 기준 존재 검사, 경고만 내는 리뷰 snapshot 검사를 적용한다. 본문 API·경로 표 JSON·merge-base 오류와, 제품 경로를
   바꾼 PR의 리뷰 기준 catalog·영역 검사 제외 표 형식 오류는 job 실패다. Push에서는 건너뛰고 `CI summary`는 그 `skipped`를 통과로
   본다. 검사 판정은 `scripts/ci/lifecycle/`, PR 작성법은 [GitHub collaboration guide](../../development/github/collaboration.md#lifecycle-절)가
   소유한다.
-- Repo-policy lane의 formatting 검사는 formatting 설정이 그대로이고 PR base·push 범위 기준의 변경 목록을 얻은 경우에만
-  변경 파일로 좁히고, 그 밖에는 tree 전체를 검사한다. 판정 규칙은 CI surface ownership의 "Formatting 검사 범위"가 소유한다.
+- Formatting 검사는 formatting 설정이 그대로이고 PR base·push 범위 기준의 변경 목록을 얻었으며 plan이 행을 고른 PR에서만 변경
+  파일로 좁히고, 그 밖(`dev` 전체 실행 포함)에는 tree 전체를 검사한다. 판정 규칙은 CI surface ownership의 "Formatting 검사
+  범위"가 소유한다.
 
-경로 family별 표면·lane·owner와 새 경로를 추가하는 절차는
-[CI surface ownership](../../development/ci/ci-surface-ownership.md)이 소유한다. 분류 개선의 문제·측정·결정 기록은
+경로 family별 표면·행·owner와 새 경로를 추가하는 절차는
+[CI surface ownership](../../development/ci/ci-surface-ownership.md)이 소유한다. 손으로 쓴 분류기 시절의 문제·측정·결정 기록은
 [CI change classification evidence](../../evidence/ci/ci-change-classification-evidence.md)에 둔다.
 
-분류 source of truth는 경로 규칙 `scripts/ci/lanes/classify-changes.mjs`와 project lane `scripts/ci/lanes/affected-projects.mjs`·
-`nx.json`이며 path matrix는 `scripts/ci/lanes/fixtures/`와 Node built-in tests가 이 tree의 project graph로 고정한다. 어떤
-project도 최상위 `e2e`에 의존하지 않는다는 방향은 `scripts/ci/lanes/project-graph-boundary.mjs`가 Cross-app e2e job과
-Infrastructure static gate에서 graph로 검사한다. 같은 검사가 모든 project의 `package.json` `nx.tags`(scope·type 하나씩, 표에 있는
+선택 source of truth는 `nx.json`과 app·library·도구 project 설정의 target inputs, CI target 표 `scripts/ci/lanes/ci-targets.mjs`,
+plan `scripts/ci/lanes/ci-plan.mjs`이며, 경로 표본(`scripts/ci/lanes/fixtures/change-impact-cases.json`)과 Node built-in tests가
+이 tree의 Nx 판정으로 고정한다. 모든 tracked test 파일은 정확히 한 CI target이 돌린다(`ci-targets.test.mjs`). 어떤 project도 최상위
+`e2e`에 의존하지 않는다는 방향은 `scripts/ci/lanes/project-graph-boundary.mjs`가 e2e project의 `ci:graph-boundary` target과
+infrastructure 정적 검사에서 graph로 검사한다. 같은 검사가 모든 project의 `package.json` `nx.tags`(scope·type 하나씩, 표에 있는
 값)와 graph의 모든 의존(static·implicit)에 tag 허용 표를 적용하고, `@repo/<domain>-contract`·`-util` 이름의 type tag와 contract·util
 type의 외부 runtime 의존(`zod`만)을 대조한다(표는 그 script의 상수, library type 표의 원본은
 [code 단위 결정 기록](../decisions/infra.md#infraarchcode-unit)). image Dockerfile의 workspace COPY·build 줄은
@@ -114,7 +108,7 @@ type의 외부 runtime 의존(`zod`만)을 대조한다(표는 그 script의 상
 
 ## Public command와 prepared command
 
-Public command는 fresh checkout에서 단독 실행할 수 있도록 Shared build나 Prisma generation을 포함한다. CI는 app job마다 prepare를 한 번만 실행하고 이후 `*:prepared` command만 사용한다.
+Public command는 fresh checkout에서 단독 실행할 수 있도록 Shared build나 Prisma generation을 포함한다. CI는 행마다 prepare를 한 번만 실행하고 이후 각 project의 준비 없는 `ci:*` script를 Nx target으로 돌린다. 아래 표의 CI command는 같은 일을 하는 root prepared command이고, CI 행은 그 command가 부르는 project `ci:*` script를 target으로 직접 돌린다.
 
 | 목적               | Local public command                  | CI command                               |
 | ------------------ | ------------------------------------- | ---------------------------------------- |
@@ -127,8 +121,8 @@ Public command는 fresh checkout에서 단독 실행할 수 있도록 Shared bui
 | API build          | `pnpm api:build`                      | `pnpm api:build:prepared`                |
 | Web 준비           | public command가 자동 수행            | `pnpm web:prepare`                       |
 | Web static         | `pnpm web:lint`, `pnpm web:typecheck` | 각 prepared command                      |
-| e2e static         | `pnpm e2e:lint`, `pnpm e2e:typecheck` | 각 prepared command(Cross-app e2e job)   |
-| Cross-app e2e      | `pnpm e2e:test`                       | `pnpm e2e:test`(Cross-app e2e job)       |
+| e2e static         | `pnpm e2e:lint`, `pnpm e2e:typecheck` | 각 prepared command(e2e 행)              |
+| Cross-app e2e      | `pnpm e2e:test`                       | `pnpm e2e:test`(e2e 행)                  |
 | Web unit           | `pnpm web:test`                       | `pnpm web:test:prepared`                 |
 | Web build          | `pnpm web:build`                      | `pnpm web:build:prepared`                |
 | Web browser smoke  | `pnpm web:e2e`                        | `pnpm web:e2e:prepared`                  |
@@ -140,19 +134,19 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
 
 ## Build와 cache 경계
 
-- API job은 Shared build와 Prisma generation을 각각 한 번 수행한다.
-- API runtime emit은 ESM-configured Nest SWC를 사용하고 TypeScript noEmit typecheck는 static gate가 별도로 소유한다. API는
+- API 행은 Shared build와 Prisma generation을 각각 한 번 수행한다(API 준비가 Shared build를 포함하므로 행은 Shared build를 따로 돌리지 않는다).
+- API runtime emit은 ESM-configured Nest SWC를 사용하고 TypeScript noEmit typecheck는 `ci:typecheck` target이 별도로 소유한다. API는
   private runtime app이므로 declaration emit을 build artifact로 사용하지 않는다.
-- API job은 public CI schema migration을 한 번 적용한 뒤 TypedSQL/Prisma prepare를 실행한다. Integration/E2E suite의
+- DB를 쓰는 행은 public CI schema migration을 한 번 적용한 뒤 TypedSQL/Prisma prepare를 실행한다. Integration/E2E suite의
   owner-local disposable schema migration은 별도 test isolation 경계다.
-- Web core job은 Next production build를 한 번 수행하고 같은 workspace의 standalone artifact로 desktop/mobile Chromium
-  smoke를 실행한다. Web unit job은 독립적으로 실행되어 static/build/browser와 wall time을 공유하지 않는다.
-- pnpm을 쓰는 lane job은 local composite action `.github/actions/setup-workspace`로 pnpm·Node를 설정하고, pnpm store를
-  복원한 뒤 `pnpm install --frozen-lockfile`을 한 step에서 실행한다. 설치가 필요 없는 Infrastructure container config gate는
-  `install: 'false'`로 설정만 하고 복원·설치를 건너뛴다. Classify job은 `restore-store: 'false'`로 store를 복원하지 않고
-  root만 빈 store에 설치한다(아래 runner 경계 문단). API·Backoffice·Web job은 `install-timing-scope`를 넘겨
-  install stage 시간을 summary에 남긴다. `actions/setup-node`의 자동 cache는 끈다("To turn off automatic caching, set
-  `package-manager-cache` to `false`."). setup-node의 저장은 post step이라 lane job에서 저장만 끌 수 없기 때문이다. Store key는
+- Web 행은 Next production build를 한 번 수행하고 같은 workspace의 standalone artifact로 desktop/mobile Chromium smoke를
+  실행한다(browser smoke와 Sentry 검사 target이 build에 의존하고 같은 행에서 다시 돌리지 않음). Web unit 행은 독립적으로 실행되어
+  static/build/browser와 wall time을 공유하지 않는다.
+- pnpm을 쓰는 job은 local composite action `.github/actions/setup-workspace`로 pnpm·Node를 설정하고, pnpm store를 복원한 뒤
+  `pnpm install --frozen-lockfile`을 한 step에서 실행한다. 설치가 필요 없는 agent workflow 행은 이 action 없이 Node.js만 설정한다.
+  Plan job은 `restore-store: 'false'`로 store를 복원하지 않고 root만 빈 store에 설치한다(아래 runner 경계 문단). Profile job은 행
+  이름을 `install-timing-scope`로 넘겨 install stage 시간을 summary에 남긴다. `actions/setup-node`의 자동 cache는 끈다("To turn off automatic caching, set
+  `package-manager-cache` to `false`."). setup-node의 저장은 post step이라 job에서 저장만 끌 수 없기 때문이다. Store key는
   `<os>-<arch>-pnpm-store-<lockfile hash>`이고 restore-keys는 `<os>-<arch>-pnpm-store-` 접두다. 접두가 여럿 맞으면 가장 최근
   entry를 고른다("If there are multiple partial matches for a restore key, the action returns the most recently created
   cache."). Store 경로와 key는 action output이라 복원과 저장이 같은 규칙을 쓴다. 정확한 key 복원 여부는 summary의
@@ -212,15 +206,15 @@ Next 16은 Turbopack을 기본 bundler로 사용하고 repository에 Babel fallb
 제거한 hosted A/B에서 production build가 cached 10s에서 cold 43s로 증가했으므로 cache는 retained decision이다. Build cache
 flag를 별도로 강제하지 않고 current Next default/config compatibility를 lockfile upgrade 때 재검증한다.
 
-Classify, Lifecycle gate, CI summary는 product compile을 수행하지 않으므로 official `ubuntu-slim` 1-core x64 runner를 사용한다.
-Classify는 Nx graph에 필요한 root만 설치한다(root만 설치한 graph가 전체 설치 graph와 같음). pnpm store는 복원하지 않는다.
+Plan, Lifecycle gate, CI summary는 product compile을 수행하지 않으므로 official `ubuntu-slim` 1-core x64 runner를 사용한다.
+Plan은 Nx graph와 task inputs에 필요한 root만 설치한다(root만 설치한 판의 task 목록·사유가 전체 설치 판과 같음). pnpm store는 복원하지 않는다.
 1-core runner에서 workspace 전체 store(압축 약 365MB)를 복원하고 푸는 시간이 root package 406개를 받는 시간보다 길었다(store를
-복원한 run의 classify 중앙값 104초 대 store 없이 설치한 run 45·65초, 받기 약 3초. [Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md)
-§3·§6). 설치에 pnpm bootstrap과 registry 요청(package 받기, pnpm의 lockfile supply-chain 검증)이 들어 Repository policy gate와
+복원한 run의 옛 classify job 중앙값 104초 대 store 없이 설치한 run 45·65초, 받기 약 3초. [Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md)
+§3·§6). 설치에 pnpm bootstrap과 registry 요청(package 받기, pnpm의 lockfile supply-chain 검증)이 들어 governance job과
 같은 setup 상한(job 15분, `Setup workspace` step 10분)을 둔다
 ([setup timeout 트러블슈팅](../../development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md)).
-Repository policy는 slim에서 docs/config feedback budget을 넘겨 standard x64 runner로 복구했다. Shared/API/Web/Infra도
-standard x64에 남는다. Product arm64는 Prisma, SWC, Argon2, Playwright, Docker와 cache architecture parity를 증명하기
+Repository policy는 slim에서 docs/config feedback budget을 넘겨 standard x64 runner로 복구했고, profile job 다섯은 모두 standard
+x64에서 돈다. Product arm64는 Prisma, SWC, Argon2, Playwright, Docker와 cache architecture parity를 증명하기
 전에는 사용하지 않는다. Larger runner는 personal repository의 current owner surface가 아니며 cost-neutral evidence도 없어
 사용하지 않는다.
 
@@ -276,8 +270,8 @@ reuse는 후속 DAG 최적화 대상이다. Timing과 cost 수치는
 
 ## Stage timing evidence
 
-`scripts/ci/lanes/run-timed-command.mjs`는 install, prepare, static, unit, DB suite, build, browser 단계를 실행하면서 `GITHUB_STEP_SUMMARY`에 시간과 성공 여부를 남긴다. 실패한 command의 exit code를 그대로 반환하므로 timing 수집이 gate 의미를 바꾸지 않는다.
-Install 단계는 `.github/actions/setup-workspace`가 job의 `install-timing-scope`로 재고, 각 summary는 pnpm store의 정확한 key
+`scripts/ci/lanes/run-timed-command.mjs`는 install, schema, prepare, browser-install과 행의 target마다(`ci:lint`·`ci:test:unit`·`ci:build` 등) 실행하면서 `GITHUB_STEP_SUMMARY`에 시간과 성공 여부를 남긴다. 실패한 command의 exit code를 그대로 반환하므로 timing 수집이 gate 의미를 바꾸지 않는다.
+Install 단계는 `.github/actions/setup-workspace`가 행 이름(`install-timing-scope`)으로 재고, 각 summary는 pnpm store의 정확한 key
 복원 여부(`pnpm_store_cache_hit`)도 남긴다.
 
 개선 전 비교 denominator는 [Monorepo CI baseline](../../evidence/ci/monorepo-ci-baseline.md)의 기준값 표와 Git 이력이
@@ -336,8 +330,8 @@ Cross-app e2e summary 단계:
 fan-out의 critical path가 API·Web job으로 바뀌었다. 개선 전 표본, 단계별 p50/p95, 개선별 전후 측정은
 [Monorepo CI restructuring evidence](../../evidence/ci/monorepo-ci-restructuring-evidence.md)와
 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)이 소유한다. 아래 budget은 분류별 성공 run이 쌓인 뒤 판정하며,
-개선 전 표본만으로 목표 달성을 주장하지 않는다. 분류는 분류기가 고른 lane으로 정한다. 그래서 API test가 읽는 문서만 바꿔 API
-lane을 고른 run은 Docs-only가 아니라 API-only로 센다.
+개선 전 표본만으로 목표 달성을 주장하지 않는다. 분류는 plan이 고른 행의 영역으로 정한다. 그래서 API test가 읽는 문서만 바꿔 API
+target을 고른 run은 Docs-only가 아니라 API-only로 센다.
 
 Rollout budget:
 
@@ -360,23 +354,22 @@ Job-rounded billed-minute advisory budget:
 | Docs/config/tooling |  5 minutes |
 | Agent workflow      |  7 minutes |
 
-Product lane이 없는 PR(Docs-only, Docs/config/tooling, Agent workflow)은 모두 `repoPolicy`와 `agentWorkflow`를 선택해
-classify, Repository policy gate, Agent workflow gate, CI summary를 실행한다(pull request에서는 Lifecycle gate도). Lane 선택이 같으므로 Agent workflow 분류는 변경
-경로로 고른다: agent 지침·adapter·script·test·host 설정을 바꾼 PR이다. 성능 collector의 surface는 lane 기준이라 이 셋을
+Product 영역이 없는 PR(Docs-only, Docs/config/tooling, Agent workflow)은 plan, governance job의 repository policy·repository
+tools·agent workflow 행, CI summary를 실행한다(pull request에서는 Lifecycle gate도). 행 선택이 비슷하므로 Agent workflow 분류는 변경
+경로로 고른다: agent 지침·adapter·script·test·host 설정을 바꾼 PR이다. 성능 collector의 surface는 영역 기준이라 이 셋을
 `docs-config-tooling-only`로 묶는다. 그래서 Agent workflow 예산은 collector의 advisory budget fixture에 두지 않고
 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)의 분류별 표본으로 판정한다.
-Agent workflow 목표는 job 분리 뒤 agent-only 표본 14개의 p95에서 정한 회귀 방지선이다. Wall은 p95 3m 32s를 올린 4m, job 분
-올림 합은 p95와 같은 7분이다. Docs-only와 Docs/config/tooling 목표는 Agent workflow gate가 생기기 전부터 있던 값이다. 지금 product
-lane이 없는 PR은 Agent workflow gate가 critical path이고, 이런 PR 15개(agent-only 14, Docs/config/tooling 1)의 job 분 올림 합 p95
-7분이 Docs/config/tooling 목표를 넘는다. Docs 경로만 바꾼 PR의 표본은 1개라 Docs-only 목표는 아직 판정하지 않는다
-([CI change classification evidence](../../evidence/ci/ci-change-classification-evidence.md) §6).
-`Lifecycle gate`는 이 표본 뒤에 더해진 job이라 위 job 분 올림 합에 들어 있지 않고, 모든 pull request에 `ubuntu-slim` job 하나를 더한다. Classify job도 이
-표본 뒤에 Nx graph를 읽으려고 root를 설치해 모든 pull request에서 중앙값 51초 길어지고 job 분 올림이 1분에서 2분이 됐다. 그 뒤 store 복원을 빼
-classify를 줄였다(위 runner 경계 문단). Agent workflow gate job도 이 표본 뒤 길어져 2026-12-01~02 PR run 15개에서 138~261초였으므로,
-classify를 줄여도 선 안으로 돌아오지 않을 수 있다. 선을 넘는지는 merge 뒤 product lane 없는 PR 표본으로 보고, 넘으면 classify 몫과 Agent
-workflow gate 몫을 나눠 판정한다([Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md) §7).
+위 Agent workflow 목표(wall 4m, job 분 올림 합 7분)는 옛 job 그래프(classify, Repository policy gate, Agent workflow gate)의
+agent-only 표본 14개 p95에서 정한 회귀 방지선이다. 새 job 그래프(plan, governance 행, Lifecycle gate, CI summary)의 선은 merge 뒤
+product 영역이 없는 PR 표본 3 run 이상의 wall과 job 분 올림 합으로 다시 쓴다(Owner S67-Q1, 표본 10개 전에는 p95를 게시하지
+않음). 그 중앙값이 같은 모양 옛 표본의 중앙값보다 늘면 측정을 보이고 Owner가 정한다. Agent workflow 행 자체의 길이는 agent test
+분할(OSS lane)이 받는다. 옛 표본과 classify·Agent workflow gate 몫의 기록은
+[Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md) §7이 소유한다.
 
-Runner minutes도 함께 본다. Job split으로 wall time이 줄어도 total runner minutes가 증가하면 자동 채택하지 않는다. 표본과 산출 근거는 `docs/evidence/ci/`에 유지한다.
+Runner minutes도 함께 본다. Job split으로 wall time이 줄어도 total runner minutes가 증가하면 자동 채택하지 않는다. 행·profile 구조의
+상한은 모든 행을 돈 PR run 표본 3 run 이상의 job 분 올림 합 중앙값 52분이다(S4b 뒤 전 lane 표본 넷의 중앙값 48의 +10%, Owner
+CI-Q4, 설계 목표는 48 이하). `dev` push 전체 실행의 job 분은 PR run 상한과 따로 적는다. 표본과 산출 근거는 `docs/evidence/ci/`에
+유지한다.
 
 비용 budget은 초기에는 advisory다. 지금 저장소는 public이라 표준 GitHub-hosted runner 사용은 무료다. PR별 list-price
 estimate는 private 전환 뒤 비용을 미리 보는 값이고, 표준 Linux 2-core `$0.006/min`·1-core `$0.002/min`(2026-11-01 공식 문서
@@ -388,7 +381,7 @@ list-price estimate와 account-level discount/net은 서로 다른 책임이므�
 
 ## Verification과 revisit trigger
 
-- `pnpm ci:performance:collect`는 run identity, changed paths, expected/observed lane, stage, cache, tests, artifact, retry/waste와
+- `pnpm ci:performance:collect`는 run identity, changed paths, plan 행과 관측 행·영역, stage, cache, tests, artifact, retry/waste와
   list-price gross estimate를 `.artifacts/tools/ci-performance/`에 저장한다.
 - `pnpm ci:performance:resources`는 cache family와 artifact/Packages visibility를 별도 snapshot으로 수집한다.
 - `pnpm ci:performance:report`는 dependency fingerprint가 같은 자연 발생 PR만 cohort 통계로 집계한다.
@@ -396,13 +389,13 @@ list-price estimate와 account-level discount/net은 서로 다른 책임이므�
   snapshot만 `.artifacts/tools/github/`에 기록한다. 지금 유효한 billing token이 없어 쓸 때 새로 만든다
   ([GitHub authentication and operator access](../../development/github/authentication-and-operator-access.md#billing과-임시-권한)).
 - Concurrent contributor, stale-base failure, p95 budget 초과, cache 80% 이상 churn, test inventory drift 또는 default-branch
-  검증 공백이 관측되면 분류·ruleset·job graph를 재검토한다.
+  검증 공백, `dev` 전체 실행의 누락 행이 관측되면 target inputs·ruleset·job graph를 재검토한다.
 - Repository 분리는 독립 release/data/ownership boundary가 실제로 생겼을 때, Turborepo/remote cache는 native 개선 후에도
   대표 narrow PR에서 비용을 포함한 추가 이득이 남을 때만 재검토한다.
 
 ## Branch protection 적용
 
-Optional app job은 변경 분류에 따라 `skipped`될 수 있으므로 개별 API/Web/Infra job이 아니라 `CI summary` 하나를 required
+Profile job은 plan에 따라 `skipped`되거나 matrix 행 이름이 PR마다 달라지므로 개별 job이 아니라 `CI summary` 하나를 required
 check로 사용한다.
 
 - `dev-integration-gate`: exact `dev`, PR 필수, conversation resolution, linear history, squash only, `CI summary`와 strict
@@ -411,8 +404,9 @@ check로 사용한다.
   차단.
 - Strict up-to-date는 `dev`에서만 켠다. `dev`는 Renovate 자동 merge와 사람 PR로 자주 움직이고(Renovate 자동 merge 설정을 `main`에
   올린 뒤 약 2.1일 동안 34번), PR CI가 검사한 base와 merge 시점의 `dev`가 달라지는 일이 잦다. Strict는 그런 PR의 merge를 막고 Update branch 뒤
-  `CI summary`를 다시 요구한다. 사람 PR의 추가 CI 수는 이전의 수동 확인 절차와 같다. 대안인 `dev` push CI는 merge 뒤에야 깨진
-  조합을 알고 `dev`가 움직일 때마다 전체 CI가 돌아 쓰지 않는다. 근거와 수치는
+  `CI summary`를 다시 요구한다. 사람 PR의 추가 CI 수는 이전의 수동 확인 절차와 같다. `dev` push 전체 실행은 merge 전 판정을
+  대신하지 않는다: merge 뒤에야 깨진 조합을 알기 때문이다. 그 실행은 task 단위 선택의 누락을 찾는 안전망이고(Owner CI-Q6),
+  strict up-to-date가 merge 전 판정을 맡는다. 근거와 수치는
   [`dev` up-to-date gate evidence](../../evidence/ci/dev-up-to-date-gate-evidence.md)가 소유한다. `main`은 `dev`→`main` 승격
   PR만 받으므로 끈다.
 
@@ -430,4 +424,4 @@ pnpm web:check
 pnpm web:e2e
 ```
 
-변경 범위에 맞는 targeted command를 먼저 실행하고, workflow/classifier 변경은 repo policy tests와 app별 full gate로 마감한다. Alias 제거 시에는 package scripts, README, workflow, runbook callsite를 함께 검색한다.
+변경 범위에 맞는 targeted command를 먼저 실행하고, workflow·plan·target inputs 변경은 repo policy tests와 app별 full gate로 마감한다. Alias 제거 시에는 package scripts, README, workflow, runbook callsite를 함께 검색한다.

@@ -3,65 +3,14 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// Nx projects (package.json workspaces, nx.json) and the CI lane that builds and tests each one. The Legal domain
-// libraries are built, linted and tested by the Shared contract gate with the shared package. The three library
-// projects have no lane of their own: Nx also marks every project that depends on a changed library, and those
-// projects' lanes run.
-export const PROJECT_LANES = Object.freeze({
-  web: 'web',
-  api: 'api',
-  'backoffice-web': 'backoffice',
-  'backoffice-api': 'backoffice',
-  '@repo/shared': 'shared',
-  '@repo/legal-contract': 'shared',
-  '@repo/legal-util': 'shared',
-  e2e: 'e2e',
-  'infra-contract-tests': 'infra',
-});
-export const LIBRARY_PROJECTS = Object.freeze([
-  '@repo/database',
-  '@repo/eslint-config',
-  '@repo/tsconfig',
-]);
-// The repository tooling projects (scripts/*/project.json) have no product lane: the classifier's path rules select the
-// policy and infra lanes their files feed.
-export const TOOLING_PROJECTS = Object.freeze([
-  'agent-workflow',
-  'ci-tooling',
-  'infra-scripts',
-  'observability-scripts',
-  'ops-tooling',
-  'repo-artifacts',
-  'repo-contracts',
-  'repo-git',
-]);
-export const PROJECT_LANE_NAMES = Object.freeze([
-  'web',
-  'api',
-  'backoffice',
-  'shared',
-  'e2e',
-  'infra',
-]);
-
-// Every project the graph knows maps to a lane or is a library or tooling project. A project this map does not know throws, so the caller
-// keeps every lane (fail-open) until the project gets its lane.
-export function lanesForProjects(projects) {
-  const lanes = Object.fromEntries(PROJECT_LANE_NAMES.map((lane) => [lane, false]));
-  for (const project of projects) {
-    if (Object.hasOwn(PROJECT_LANES, project)) lanes[PROJECT_LANES[project]] = true;
-    else if (!LIBRARY_PROJECTS.includes(project) && !TOOLING_PROJECTS.includes(project))
-      throw new Error(
-        `Nx project ${project} has no CI lane (scripts/ci/lanes/affected-projects.mjs)`,
-      );
-  }
-  return lanes;
-}
+// The Nx project graph and project-level affected. The CI plan (ci-plan.mjs) selects rows by task-level affected
+// (task-affected.mjs); project-level affected stays for the lockfile rule of the cross-app e2e row, branch readiness and
+// the Dockerfile workspace check.
 
 // One Nx run per call: no daemon, no Nx Cloud, no terminal UI.
 export const NX_ENV = Object.freeze({ NX_DAEMON: 'false', NX_NO_CLOUD: 'true', NX_TUI: 'false' });
-// A run that hangs is killed and throws like a failed run, so the caller keeps every lane before the classify job's own
-// limit (ci.yml timeout-minutes) ends the job without outputs.
+// A run that hangs is killed and throws like a failed run, so the plan keeps every row before the plan job's own limit
+// (ci.yml timeout-minutes) ends the job without outputs.
 export const NX_TIMEOUT_MS = 120_000;
 
 function runNx(cwd, args, run) {
@@ -105,29 +54,13 @@ function dependentsClosure(graph, projects) {
   return [...found];
 }
 
-// The projects a change to these files affects on this graph: the project whose root holds each file and every project
-// that depends on one of them. It is what `nx show projects --affected` returns for files inside project roots; Nx's
-// own analysis of the lockfile and root files is only in the real command.
-export function projectsForFiles(graph, paths) {
-  const roots = Object.entries(graph.nodes)
-    .map(([name, node]) => [name, node.data.root])
-    .filter(([, root]) => root && root !== '.')
-    .sort(([, left], [, right]) => right.length - left.length);
-  const touched = new Set();
-  for (const path of paths) {
-    const owner = roots.find(([, root]) => path.startsWith(`${root}/`));
-    if (owner) touched.add(owner[0]);
-  }
-  return [...touched, ...dependentsClosure(graph, [...touched])].sort();
-}
-
 // Projects that depend on the given project, directly or through other projects. The cross-app e2e workspace must have
 // none: an app's tests import the apps, never the e2e workspace (scripts/ci/lanes/project-graph-boundary.mjs).
 export function projectsDependingOn(graph, project) {
   return dependentsClosure(graph, [project]).sort();
 }
 
-// Projects Nx marks as affected between two commits (both given, as the CI classify job passes them), or between a base
+// Projects Nx marks as affected between two commits (both given, as the CI plan passes them), or between a base
 // commit and the working tree with its uncommitted and untracked files (head omitted, as branch readiness passes it).
 // Project-level `nx show projects --affected` follows dependents, so a change to a library selects its dependents.
 export function affectedProjects({ base, head, cwd = process.cwd(), run = execFileSync }) {
@@ -139,17 +72,4 @@ export function affectedProjects({ base, head, cwd = process.cwd(), run = execFi
   if (!Array.isArray(projects) || projects.some((project) => typeof project !== 'string'))
     throw new Error('Nx affected output is not a project name list');
   return [...projects].sort();
-}
-
-// The single log line the classify job prints, which the Actions performance collector reads back.
-export const AFFECTED_LOG_PREFIX = 'nx affected projects: ';
-
-export function affectedLogLine(projects) {
-  return `${AFFECTED_LOG_PREFIX}${projects === null ? 'failed' : JSON.stringify(projects)}`;
-}
-
-export function parseAffectedLogLine(text) {
-  const match = String(text ?? '').match(/nx affected projects: (failed|\[[^\]\r\n]*\])/u);
-  if (!match) return undefined;
-  return match[1] === 'failed' ? null : JSON.parse(match[1]);
 }
