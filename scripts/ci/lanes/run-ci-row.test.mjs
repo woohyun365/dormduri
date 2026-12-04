@@ -160,3 +160,23 @@ test('a target-scoped environment reaches only that target and the static checks
     'sentry-ci-secret-must-not-ship',
   );
 });
+
+// Nx forks each task with FORCE_COLOR=true unless the environment sets it, which colors the values a task's child processes
+// print (an API unit test compares a child's output). The Nx calls of the targets phase run with FORCE_COLOR=0; a row that
+// installs nothing runs its commands without Nx, and the preparation steps run before any Nx task.
+test('the Nx calls of the targets phase run without the forced task colors', () => {
+  const color = (row, phase, stage) => stepEnvironment(row, phase, stage, {}).FORCE_COLOR;
+  const nxRows = Object.values(byId).filter((row) => row.install !== 'none');
+  assert.ok(nxRows.length > 0);
+  for (const row of nxRows)
+    for (const task of row.tasks) {
+      const target = task.slice(task.indexOf(':') + 1);
+      assert.equal(color(row, 'targets', target), '0', `${row.id} ${target}`);
+      assert.equal(color(row, 'prepare', target), undefined, `${row.id} ${target} prepare`);
+    }
+  const direct = Object.values(byId).filter((row) => row.install === 'none');
+  assert.ok(direct.length > 0);
+  for (const row of direct)
+    for (const task of row.tasks)
+      assert.equal(color(row, 'targets', task.slice(task.indexOf(':') + 1)), undefined, row.id);
+});

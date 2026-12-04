@@ -28,6 +28,9 @@ export const PREPARE_INCLUDES = Object.freeze({
 
 const target = (profile, extra = {}) => Object.freeze({ profile, ...extra });
 const sharedStatic = target('static', { prepare: 'shared' });
+// The libraries the shared build builds are checked after it, as the earlier Shared contract gate built them once before its
+// checks: their sources and tests import the packages by name, whose entry is the built dist, and a CI checkout has none.
+const sharedLibrary = sharedStatic;
 const apiDb = target('db', { schema: true, prepare: 'api' });
 const backofficeApiDb = target('db', { schema: true, prepare: 'backoffice-api' });
 const libraryStatic = target('static');
@@ -80,19 +83,19 @@ export const CI_TARGETS = Object.freeze({
     'ci:docker-workspace': target('static'),
   }),
   '@repo/shared': Object.freeze({
-    'ci:lint': libraryStatic,
-    'ci:typecheck': libraryStatic,
-    'ci:test': libraryStatic,
+    'ci:lint': sharedLibrary,
+    'ci:typecheck': sharedLibrary,
+    'ci:test': sharedLibrary,
   }),
   '@repo/legal-contract': Object.freeze({
-    'ci:lint': libraryStatic,
-    'ci:typecheck': libraryStatic,
-    'ci:test': libraryStatic,
+    'ci:lint': sharedLibrary,
+    'ci:typecheck': sharedLibrary,
+    'ci:test': sharedLibrary,
   }),
   '@repo/legal-util': Object.freeze({
-    'ci:lint': libraryStatic,
-    'ci:typecheck': libraryStatic,
-    'ci:test': libraryStatic,
+    'ci:lint': sharedLibrary,
+    'ci:typecheck': sharedLibrary,
+    'ci:test': sharedLibrary,
   }),
   // The database lint is type-aware: it reads the Prisma client that TypedSQL generation writes from the migrated schema.
   '@repo/database': Object.freeze({

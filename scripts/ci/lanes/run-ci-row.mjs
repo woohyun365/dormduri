@@ -144,11 +144,17 @@ export function projectJsonCommand(repoRoot, task) {
   throw new Error(`${task} has no project.json`);
 }
 
+// Nx forks each task with FORCE_COLOR=true unless the environment sets FORCE_COLOR (Nx task environment), so a task's child
+// processes would print colored values where the earlier lane steps, which ran the scripts without Nx, printed plain text (an
+// API unit test compares a child process's output). The Nx calls of the targets phase therefore run with FORCE_COLOR=0.
+export const NX_TASK_COLOR_ENV = Object.freeze({ FORCE_COLOR: '0' });
+
 // The environment of a step: the row environment, and a target's own (`targetEnv`) for its Nx call in the targets phase.
 export function stepEnvironment(row, phase, stage, base = process.env) {
   return {
     ...base,
     ...NX_ENV,
+    ...(phase === 'targets' && row.install !== 'none' ? NX_TASK_COLOR_ENV : {}),
     ...row.env,
     ...(phase === 'targets' ? (row.targetEnv?.[stage] ?? {}) : {}),
   };

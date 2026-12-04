@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -7,6 +8,7 @@ import {
   CI_TARGET_NAMES,
   CI_TARGETS,
   PREPARE_COMMANDS,
+  PREPARE_INCLUDES,
   PROFILES,
   PROJECTS_WITHOUT_CI_TARGETS,
   ciTasks,
@@ -44,6 +46,33 @@ test('every CI target names a known profile and preparation', () => {
       if (target.prepare !== undefined)
         assert.ok(Object.hasOwn(PREPARE_COMMANDS, target.prepare), `${project}:${name} prepare`);
       if (target.install !== undefined) assert.equal(target.install, 'none', `${project}:${name}`);
+    }
+});
+
+// A CI checkout has no build output. The libraries the shared build builds (the root `shared:build` filters) import the
+// packages by name, whose entry is the built dist, so each of their CI targets runs after the shared preparation, as the
+// earlier Shared contract gate built them once before its checks.
+test('the CI targets of the libraries the shared build builds run after that build', () => {
+  const script = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'))
+    .scripts['shared:build'];
+  assert.equal(PREPARE_COMMANDS.shared, 'pnpm shared:build');
+  const filters = [...script.matchAll(/--filter\s+"?([^"\s]+)"?/gu)].map((match) => match[1]);
+  assert.ok(filters.length > 0, `shared:build filters (${script})`);
+  const built = (project) =>
+    filters.some((filter) =>
+      new RegExp(
+        `^${filter.replace(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '.*')}$`,
+        'u',
+      ).test(project),
+    );
+  const libraries = Object.keys(CI_TARGETS).filter(built);
+  assert.deepEqual(libraries.sort(), ['@repo/legal-contract', '@repo/legal-util', '@repo/shared']);
+  for (const project of libraries)
+    for (const [name, target] of Object.entries(CI_TARGETS[project])) {
+      const prepares = target.prepare
+        ? [target.prepare, ...(PREPARE_INCLUDES[target.prepare] ?? [])]
+        : [];
+      assert.ok(prepares.includes('shared'), `${project}:${name} runs without the shared build`);
     }
 });
 

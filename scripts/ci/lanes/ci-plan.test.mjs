@@ -100,6 +100,7 @@ test('a row runs only its selected targets and moves to the profile they need', 
   assert.equal(shared.id, 'shared');
   assert.equal(shared.profile, 'static');
   assert.equal(shared.schema, false);
+  assert.deepEqual(shared.prepare, ['pnpm shared:build']);
   assert.deepEqual(
     shared.tasks,
     ['@repo/shared:ci:test', '@repo/legal-util:ci:lint'].sort(
@@ -109,7 +110,10 @@ test('a row runs only its selected targets and moves to the profile they need', 
   const [withDatabase] = rowsForTasks(['@repo/shared:ci:test', '@repo/database:ci:lint']);
   assert.equal(withDatabase.profile, 'db');
   assert.equal(withDatabase.schema, true);
-  assert.deepEqual(withDatabase.prepare, ['pnpm --filter @repo/database prisma:generate']);
+  assert.deepEqual(withDatabase.prepare, [
+    'pnpm --filter @repo/database prisma:generate',
+    'pnpm shared:build',
+  ]);
   assert.deepEqual(ids(rowsForTasks(['api:ci:test:integration:shard'])), [
     'api-integration-1-of-2',
     'api-integration-2-of-2',

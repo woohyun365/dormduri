@@ -72,6 +72,8 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
 - 행은 준비(DB schema migrate, 준비 script, Playwright headless shell 설치)를 한 번 하고 target마다 Nx task 하나를 시간 기록과
   함께 돌린다(`scripts/ci/lanes/run-ci-row.mjs`). 같은 행에서 이미 돈 의존 task(Web build)는 다시 돌리지 않는다. 의존 일부만 행에서
   돌았으면(백오피스 Web e2e는 행의 백오피스 Web build와 행 밖 백오피스 API build에 기댐) 행 밖 의존을 먼저 따로 돌린다.
+  Nx는 `FORCE_COLOR`가 없으면 task에 색 강제(`FORCE_COLOR=true`)를 넣어 자식 process 출력 값에 색을 입히므로, 행의 Nx 호출은
+  `FORCE_COLOR=0`으로 돌아 Nx 없이 script를 돌리던 옛 lane step과 같은 출력을 낸다.
 - Web-only 변경은 API 행을 돌리지 않는다. 최상위 `e2e` project가 app의 production input을 읽으므로 app 제품 code 변경은 e2e 행에서
   cross-app e2e target도 돌리고, app test 파일만 바꾼 변경은 e2e 행에서 project graph 경계 검사만 돌린다(아래 graph 검사 문단).
 - 두 API가 함께 쓰는 `packages/database`·`packages/shared`·`packages/legal/*` 변경은 그 production input을 `^production`으로 읽는
@@ -143,6 +145,8 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
 ## Build와 cache 경계
 
 - API 행은 Shared build와 Prisma generation을 각각 한 번 수행한다(API 준비가 Shared build를 포함하므로 행은 Shared build를 따로 돌리지 않는다).
+- Shared library(`@repo/shared`·`@repo/legal-*`)의 CI target은 행 준비로 Shared build를 한 번 수행한 뒤 돈다. source와 test가 package 이름으로
+  import하고 그 진입점이 build된 `dist`인데 CI checkout에는 build 산출물이 없다(옛 Shared contract gate도 build를 먼저 했다).
 - API runtime emit은 ESM-configured Nest SWC를 사용하고 TypeScript noEmit typecheck는 `ci:typecheck` target이 별도로 소유한다. API는
   private runtime app이므로 declaration emit을 build artifact로 사용하지 않는다.
 - DB를 쓰는 행은 public CI schema migration을 한 번 적용한 뒤 TypedSQL/Prisma prepare를 실행한다. Integration/E2E suite의
