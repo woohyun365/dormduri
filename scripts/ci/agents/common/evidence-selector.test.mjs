@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -1319,6 +1319,75 @@ test('the selection device paths are computed from the selector, the trace and t
   assert.ok(named.agentSurface.includes('{workspaceRoot}/scripts/agents/**/*'));
   assert.ok(target.inputs.includes('repoPolicySurface'));
   assert.ok(named.repoPolicySurface.includes('{workspaceRoot}/scripts/ci/**/*'));
+});
+
+// The suite runner hands the agent workflow suite to the selector's CI run only on that suite's CI row (KNU_AGENT_CI set
+// and exactly `--suite agent-workflow`). Every other run, the repository policy targets that share the runner and a local
+// `pnpm test:repo-policy` among them, runs its tests with node --test and does not load the selector.
+test('the suite runner hands only the agent workflow CI row to the selector (P7③a RED R3)', (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'suite-runner-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const directory of [
+    'artifacts',
+    'ci/agents',
+    'ci/lanes',
+    'git',
+    'infra',
+    'observability',
+    'ops',
+    'repo',
+  ])
+    mkdirSync(join(root, 'scripts', directory), { recursive: true });
+  for (const name of ['run-repo-policy.mjs', 'repo-policy-test-files.mjs'])
+    writeFileSync(
+      join(root, 'scripts/ci/lanes', name),
+      readFileSync(join(REPO_ROOT, 'scripts/ci/lanes', name)),
+    );
+  const passing = (name) => `import test from 'node:test';\ntest('${name}', () => {});\n`;
+  writeFileSync(join(root, 'scripts/ci/agents/a.test.mjs'), passing('a'));
+  writeFileSync(join(root, 'scripts/repo/r.test.mjs'), passing('r'));
+  mkdirSync(join(root, 'scripts/agents/common'), { recursive: true });
+  writeFileSync(
+    join(root, 'scripts/agents/common/evidence-selector.mjs'),
+    `import { writeFileSync } from 'node:fs';
+export async function ciRun({ root, tests, context }) {
+  writeFileSync(process.env.SELECTOR_CALL, JSON.stringify({ root, tests, context }));
+  return 7;
+}
+`,
+  );
+  const call = join(root, 'call.json');
+  const runner = (args, extra) => {
+    rmSync(call, { force: true });
+    const env = { ...process.env, SELECTOR_CALL: call };
+    delete env.KNU_AGENT_CI;
+    const result = spawnSync(process.execPath, ['scripts/ci/lanes/run-repo-policy.mjs', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...env, ...extra },
+    });
+    return {
+      status: result.status,
+      call: existsSync(call) ? JSON.parse(readFileSync(call, 'utf8')) : null,
+    };
+  };
+  const context = JSON.stringify({ schema: 'knu-agent-ci/v1', mode: 'pr' });
+  assert.deepEqual(
+    runner(['--suite', 'agent-workflow'], { KNU_AGENT_CI: context }),
+    { status: 7, call: { root, tests: ['scripts/ci/agents/a.test.mjs'], context } },
+    'P7③a R3: the agent workflow CI row runs the selector with its suite tests and the CI context',
+  );
+  for (const [args, extra] of [
+    [['--suite', 'agent-workflow'], {}],
+    [['--suite', 'repo-policy', '--directory', 'scripts/repo'], { KNU_AGENT_CI: context }],
+    [['--suite', 'repo-policy'], { KNU_AGENT_CI: context }],
+    [[], { KNU_AGENT_CI: context }],
+  ])
+    assert.deepEqual(
+      runner(args, extra),
+      { status: 0, call: null },
+      `P7③a R3: ${args.join(' ') || 'no arguments'} ${extra.KNU_AGENT_CI ? 'with' : 'without'} KNU_AGENT_CI runs node --test`,
+    );
 });
 
 // The CI selection run under the read trace reads no repository path outside the selection device paths but the test
