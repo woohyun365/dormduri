@@ -22,7 +22,7 @@
   {
     "name": "storybook-only",
     "paths": ["apps/web/src/main/tabs/chat/__stories__/ChatTab.off-season.threads.stories.tsx"],
-    "rows": ["web", "web-unit"]
+    "rows": ["web", "web-unit", "e2e"]
   },
   {
     "name": "api-only",
@@ -63,7 +63,7 @@
   {
     "name": "lint-staged-config",
     "paths": [".lintstagedrc.mjs"],
-    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-database-infra",
@@ -87,7 +87,7 @@
   {
     "name": "local-git-gate-only",
     "paths": [".husky/commit-msg", "scripts/git/validate-commit-message.mjs"],
-    "rows": ["infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "format-policy-only",
@@ -97,12 +97,12 @@
   {
     "name": "agent-guidance-only",
     "paths": ["scripts/agents/codex/session-preflight.mjs"],
-    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "htyc-dispatcher-only",
     "paths": ["scripts/htyc.mjs"],
-    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "github-documentation-only",
@@ -112,7 +112,7 @@
   {
     "name": "github-account-evidence-only",
     "paths": ["scripts/ops/account-evidence.mjs", "scripts/ops/account-evidence.test.mjs"],
-    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "observability-infra-only",
@@ -273,7 +273,7 @@
       "scripts/agents/README.md",
       "scripts/ci/agents/claude/claude-native-session.test.mjs"
     ],
-    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "repository-support-scripts-only",
@@ -282,7 +282,7 @@
       "scripts/ops/dependency-alert-inventory.mjs",
       "scripts/README.md"
     ],
-    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "repository-configuration-only",
@@ -307,12 +307,12 @@
   {
     "name": "artifact-path-module",
     "paths": ["scripts/artifacts/paths.mjs"],
-    "rows": ["api", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["api", "e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "infra-test-discovery",
     "paths": ["scripts/ci/lanes/repo-policy-test-files.mjs"],
-    "rows": ["infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "lane-command-wrapper",
@@ -337,22 +337,22 @@
   {
     "name": "web-standalone-prepare",
     "paths": ["scripts/ci/product/prepare-next-standalone.mjs"],
-    "rows": ["web", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["web", "e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "web-sentry-build-check",
     "paths": ["scripts/observability/sentry/check-build.mjs"],
-    "rows": ["web", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["web", "e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-compose-profile",
     "paths": ["scripts/infra/compose/profile.mjs"],
-    "rows": ["api", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["api", "e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-production-environment",
     "paths": ["scripts/observability/production/environment.mjs"],
-    "rows": ["api", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["api", "e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "unknown-fail-open",
@@ -393,6 +393,7 @@
       "api",
       "api-integration-1-of-2",
       "api-integration-2-of-2",
+      "e2e",
       "repo-policy",
       "agent-workflow"
     ]
@@ -404,6 +405,7 @@
       "api",
       "api-integration-1-of-2",
       "api-integration-2-of-2",
+      "e2e",
       "repo-policy",
       "agent-workflow"
     ]
@@ -426,7 +428,7 @@
   {
     "name": "backoffice-api-test-only",
     "paths": ["apps/backoffice-api/test/integration/auth-flow.integration.spec.ts"],
-    "rows": ["backoffice-api"]
+    "rows": ["backoffice-api", "e2e"]
   },
   {
     "name": "backoffice-web-only",
@@ -436,7 +438,7 @@
   {
     "name": "backoffice-web-e2e-only",
     "paths": ["apps/backoffice-web/e2e/backoffice-flow.spec.ts"],
-    "rows": ["backoffice-web"]
+    "rows": ["backoffice-web", "e2e"]
   },
   {
     "name": "backoffice-cd-workflow-selects-infra-and-policy",
@@ -451,7 +453,14 @@
   {
     "name": "deploy-workflow-and-plan-select-cd-lanes",
     "paths": [".github/workflows/deploy.yml", "scripts/infra/deploy/deploy-plan.mjs"],
-    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": [
+      "e2e",
+      "infra-contract-tests",
+      "infra-scripts",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "backoffice-host-bundle-selects-infra-and-policy",
@@ -493,27 +502,27 @@
   {
     "name": "common-agent-workflow-scripts-select-policy-rows",
     "paths": ["scripts/agents/common/workflow-entry.mjs"],
-    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "agent-plan-store-selects-policy-rows",
     "paths": ["scripts/agents/common/plan-store.mjs"],
-    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "agent-adapter-contract-selects-policy-rows",
     "paths": ["scripts/agents/common/adapter-contract.mjs"],
-    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "agent-skill-test-selects-policy-rows",
     "paths": ["scripts/ci/agents/claude/claude-native-skills.test.mjs"],
-    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "agent-native-session-selects-policy-rows",
     "paths": ["scripts/agents/claude/native-session.mjs"],
-    "rows": ["repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "agent-review-skill-selects-policy-rows",

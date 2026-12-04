@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { ROWS } from './ci-plan.mjs';
 import {
   classifyFullRunFailures,
   failedRowsOfJobs,
+  main,
   profileFailures,
   rowOfJob,
 } from './ci-summary.mjs';
@@ -116,4 +121,71 @@ test('the summary step exits non-zero when a profile with rows failed or the lif
     run({ LIFECYCLE_GATE_SELECTED: 'false', LIFECYCLE_GATE_RESULT: 'skipped' }).status,
     0,
   );
+});
+
+// A dev push reads its own failed rows and those of the previous dev run through the GitHub CLI. Dev runs do not cancel
+// each other, so the previous run can still be going: its finished failed rows count as continued and the summary says
+// the rest are not known.
+test('a full run reads the jobs of this run and of the previous dev run through the GitHub CLI', () => {
+  const label = (id) => ROWS.find((row) => row.id === id).label;
+  const directory = mkdtempSync(join(tmpdir(), 'dormduri-ci-summary-'));
+  const summary = join(directory, 'summary.md');
+  const run = (previousStatus, previousJobs) => {
+    const calls = [];
+    const jobs = {
+      7: [
+        { name: `Browser · ${label('web')}`, conclusion: 'failure' },
+        { name: `Governance · ${label('repo-policy')}`, conclusion: 'failure' },
+        { name: 'Plan CI rows', conclusion: 'success' },
+      ],
+      6: previousJobs,
+    };
+    const gh = (args) => {
+      calls.push(args[1]);
+      const runJobs = /\/actions\/runs\/(\d+)\/jobs$/u.exec(args[2] ?? '');
+      if (runJobs) return jobs[runJobs[1]].map((job) => JSON.stringify(job)).join('\n');
+      return JSON.stringify({ id: 6, status: previousStatus });
+    };
+    rmSync(summary, { force: true });
+    const exit = main(
+      {
+        PLAN_RESULT: 'success',
+        PLAN_MODE: 'full',
+        PROFILE_COUNTS: JSON.stringify(counts),
+        PROFILE_RESULTS: JSON.stringify({ ...results, browser: 'failure', governance: 'failure' }),
+        LIFECYCLE_GATE_SELECTED: 'false',
+        LIFECYCLE_GATE_RESULT: 'skipped',
+        GITHUB_RUN_ID: '7',
+        GITHUB_REPOSITORY: 'owner/repo',
+        GITHUB_WORKFLOW_REF: 'owner/repo/.github/workflows/ci.yml@refs/heads/dev',
+        PUSH_BEFORE: 'abc123',
+        PULL_REQUEST_ROWS: JSON.stringify(['web']),
+        GITHUB_STEP_SUMMARY: summary,
+      },
+      gh,
+    );
+    return { exit, calls, text: readFileSync(summary, 'utf8') };
+  };
+  try {
+    const done = run('completed', [
+      { name: `Governance · ${label('repo-policy')}`, conclusion: 'failure' },
+    ]);
+    assert.equal(done.exit, 1);
+    assert.ok(
+      done.calls.includes(
+        'repos/owner/repo/actions/workflows/ci.yml/runs?branch=dev&event=push&head_sha=abc123',
+      ),
+    );
+    assert.match(done.text, /- dev failures \(picked by the pull request plan\): web$/mu);
+    assert.match(done.text, /- continued from the previous dev run: repo-policy$/mu);
+    assert.match(done.text, /- missed by the pull request plan: none$/mu);
+    assert.doesNotMatch(done.text, /is still/u);
+    const going = run('in_progress', [
+      { name: `Governance · ${label('repo-policy')}`, conclusion: null },
+    ]);
+    assert.match(going.text, /- missed by the pull request plan: repo-policy$/mu);
+    assert.match(going.text, /- the previous dev run 6 is still in_progress: /u);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

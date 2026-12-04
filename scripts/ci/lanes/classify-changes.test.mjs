@@ -12,6 +12,7 @@ import {
   eventComparisonHints,
   FORMATTING_CHANGED_PATH_LIMIT,
   formattingScope,
+  resolveComparison,
   summarizeChangedPaths,
 } from './classify-changes.mjs';
 
@@ -184,6 +185,36 @@ test('changed paths list deletions and both sides of a rename for the plan and f
       'docs/moved.ts',
     ]);
     assert.equal(formattingScope(paths), 'changed');
+  } finally {
+    rmSync(repository.root, { recursive: true, force: true });
+  }
+});
+
+// A pull request event names the base branch tip, which can be ahead of the pull request's fork point. Nx affected compares
+// from the merge-base, so the comparison does too: a path that only the base branch changed is not a change of the pull
+// request (it would be uncovered and keep every row).
+test('a pull request behind its base compares from the merge-base', () => {
+  const repository = temporaryRepository();
+  try {
+    repository.write('docs/README.md', '# Docs\n');
+    repository.write('apps/web/src/page.ts', 'export const page = 1;\n');
+    const fork = repository.commit('fork point');
+    repository.git('checkout', '-q', '-b', 'feature');
+    repository.write('apps/web/src/page.ts', 'export const page = 2;\n');
+    const head = repository.commit('pull request change');
+    repository.git('checkout', '-q', '-b', 'base', fork);
+    repository.write('docs/README.md', '# Docs\n\nBase moved.\n');
+    const baseTip = repository.commit('base moves');
+    const event = { pull_request: { base: { sha: baseTip }, head: { sha: head } } };
+    const comparison = resolveComparison({
+      eventName: 'pull_request',
+      event,
+      cwd: repository.root,
+    });
+    assert.deepEqual(comparison, { base: fork, head, strategy: 'event-sha' });
+    assert.deepEqual(changedPathsForComparison(comparison, repository.root), [
+      'apps/web/src/page.ts',
+    ]);
   } finally {
     rmSync(repository.root, { recursive: true, force: true });
   }

@@ -44,7 +44,18 @@ test('a row runs each task once as its own timed Nx call, its dependencies first
     nxCalls(['web:ci:e2e', 'web:ci:build', 'web:ci:sentry:verify'], dependenciesOf),
     [call('web:ci:build'), call('web:ci:e2e', true), call('web:ci:sentry:verify', true)],
   );
-  // A dependency outside the row, or one this reader cannot name, runs with its task.
+  // A dependency outside the row runs first as its own call, staged by task name, when another dependency of the task
+  // ran in the row, so the row's build runs once (the backoffice Web e2e also starts the backoffice API build).
+  const backoffice = (task) =>
+    task === 'backoffice-web:ci:e2e' ? ['backoffice-web:ci:build', 'backoffice-api:ci:build'] : [];
+  const apiBuild = call('backoffice-api:ci:build');
+  apiBuild[0] = 'backoffice-api:ci:build';
+  assert.deepEqual(nxCalls(['backoffice-web:ci:e2e', 'backoffice-web:ci:build'], backoffice), [
+    call('backoffice-web:ci:build'),
+    apiBuild,
+    call('backoffice-web:ci:e2e', true),
+  ]);
+  // When no dependency ran in the row, or one this reader cannot name, the dependencies run with their task.
   assert.deepEqual(nxCalls(['web:ci:e2e', 'e2e:ci:test', 'web:ci:typecheck'], dependenciesOf), [
     call('web:ci:e2e'),
     call('e2e:ci:test'),
@@ -69,6 +80,14 @@ test('a row runs each task once as its own timed Nx call, its dependencies first
       .map(([stage]) => stage)
       .sort(),
     ['ci:e2e', 'ci:sentry:verify', 'ci:storybook:visual'],
+  );
+  const backofficeWeb = nxCalls(byId['backoffice-web'].tasks, (task) =>
+    taskDependencies(graph, task),
+  );
+  assert.equal(backofficeWeb.filter(([stage]) => stage === 'ci:build').length, 1);
+  assert.ok(backofficeWeb.some(([stage]) => stage === 'backoffice-api:ci:build'));
+  assert.ok(
+    backofficeWeb.find(([stage]) => stage === 'ci:e2e').includes('--excludeTaskDependencies'),
   );
 });
 

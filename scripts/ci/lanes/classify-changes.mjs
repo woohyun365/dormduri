@@ -88,7 +88,16 @@ export function resolveComparison({ eventName, event, githubSha, cwd = process.c
 
   const directBase = verifyCommit(hints.base, cwd);
   if (directBase && directBase !== head) {
-    return { base: directBase, head, strategy: 'event-sha' };
+    // A pull request event names the base branch tip, which can be ahead of the fork point. Nx affected compares from the
+    // merge-base, so the comparison does too and a change that only the base branch has is not this change's path.
+    let base = directBase;
+    try {
+      const mergeBase = runGit(['merge-base', directBase, head], cwd);
+      if (isSha(mergeBase) && mergeBase !== head) base = mergeBase;
+    } catch {
+      // Unrelated histories keep the event base.
+    }
+    return { base, head, strategy: 'event-sha' };
   }
 
   for (const reference of [hints.baseRef ? `origin/${hints.baseRef}` : null, hints.baseRef]) {

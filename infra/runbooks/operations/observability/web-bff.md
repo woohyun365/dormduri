@@ -22,7 +22,7 @@ Host compose(`infra/deploy/user/compose.yml`)의 Web service 이름은 `web`이�
 
 ## Release 전 확인
 
-1. Sentry release readiness 입력이 준비되고 managed release evidence와 Web CI의 account-free Sentry 검사가 통과한다.
+1. Sentry release readiness 입력이 준비되고 managed release evidence와 CI Web 행(`web-unit`·`web`)의 account-free Sentry 검사가 통과한다.
 2. BFF synthetic timeout이 `outcome=timeout`과 requestId correlation으로 Loki에서 조회된다.
 3. email, token, cookie, body, raw URL/query가 Sentry와 Loki 검색 결과에 없다.
 4. Sentry runtime/performance kill switch를 각각 끈 뒤 사용자 navigation과 API flow가 정상이다.

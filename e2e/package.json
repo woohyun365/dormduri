@@ -69,6 +69,7 @@
         "inputs": [
           "ciPipeline",
           "projectGraph",
+          "projectSources",
           "^production",
           "{workspaceRoot}/scripts/ci/lanes/project-graph-boundary.mjs",
           "{workspaceRoot}/scripts/ci/lanes/affected-projects.mjs",

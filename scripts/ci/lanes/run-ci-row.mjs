@@ -44,8 +44,10 @@ export function taskDependencies(graph, task) {
 
 // One Nx call per task, so each target is its own timed stage. Tasks run in the row's order with their dependencies
 // first; a task whose dependencies all ran earlier in the row skips them (`--excludeTaskDependencies`), so a build that
-// the browser checks reuse runs once. A dependency outside the row (the backoffice builds of the cross-app e2e run)
-// runs with its task. Nx cache is off (OQ-RS1 closed).
+// the browser checks reuse runs once. When only some of a task's dependencies ran (the backoffice Web e2e needs its own
+// build, run in the row, and the backoffice API build, outside it), the others run first as their own calls, staged by
+// task name, and the task then skips them all. When none ran (the backoffice builds of the cross-app e2e run) or a
+// dependency cannot be named, they run with the task. Nx cache is off (OQ-RS1 closed).
 export function nxCalls(tasks, dependenciesOf = () => []) {
   const ran = new Set();
   const ordered = [];
@@ -58,14 +60,10 @@ export function nxCalls(tasks, dependenciesOf = () => []) {
     ordered.push(task);
   };
   for (const task of tasks) visit(task);
-  return ordered.map((task) => {
+  const call = (task, stage, excluded) => {
     const { project, target } = splitTask(task);
-    const dependencies = dependenciesOf(task);
-    const excluded =
-      dependencies.length > 0 && dependencies.every((dependency) => ran.has(dependency));
-    ran.add(task);
     return [
-      target,
+      stage,
       'node_modules/.bin/nx',
       'run-many',
       `--targets=${target}`,
@@ -74,6 +72,20 @@ export function nxCalls(tasks, dependenciesOf = () => []) {
       '--outputStyle=static',
       ...(excluded ? ['--excludeTaskDependencies'] : []),
     ];
+  };
+  return ordered.flatMap((task) => {
+    const dependencies = dependenciesOf(task);
+    const calls = [];
+    if (dependencies.every(Boolean) && dependencies.some((dependency) => ran.has(dependency)))
+      for (const dependency of dependencies.filter((name) => !ran.has(name))) {
+        calls.push(call(dependency, dependency, false));
+        ran.add(dependency);
+      }
+    const excluded =
+      dependencies.length > 0 && dependencies.every((dependency) => ran.has(dependency));
+    ran.add(task);
+    calls.push(call(task, splitTask(task).target, excluded));
+    return calls;
   });
 }
 

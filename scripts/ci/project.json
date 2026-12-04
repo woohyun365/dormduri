@@ -16,6 +16,8 @@
         "repoPolicySurface",
         "agentSurface",
         "productTestReads",
+        "projectGraph",
+        "testRunnerConfigs",
         "{workspaceRoot}/pnpm-lock.yaml",
         "{workspaceRoot}/scripts/ci/agents/common/agent-guidance-boundary.test.mjs",
         {

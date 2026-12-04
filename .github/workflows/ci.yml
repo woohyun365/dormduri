@@ -149,14 +149,14 @@ jobs:
         run: node scripts/ci/lanes/run-ci-row.mjs targets
 
       - name: Upload static infrastructure evidence
-        if: ${{ always() && !cancelled() && matrix.row.id == 'infra-scripts' }}
+        if: ${{ always() && !cancelled() && contains(matrix.row.tasks, 'infra-scripts:ci:check:static') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: infra-static-evidence
           path: |
             ${{ runner.temp }}/dormduri-artifacts/infra/inspection.json
             ${{ runner.temp }}/dormduri-artifacts/infra/observability-production.json
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 7
 
       - name: Summarize row duration
@@ -383,16 +383,24 @@ jobs:
       - name: Run row targets
         run: node scripts/ci/lanes/run-ci-row.mjs targets
 
-      - name: Upload infrastructure evidence
-        if: ${{ always() && !cancelled() }}
+      - name: Upload static infrastructure evidence
+        if: ${{ always() && !cancelled() && contains(matrix.row.tasks, 'infra-scripts:ci:check:static') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: infra-container-evidence
+          name: infra-static-evidence
           path: |
             ${{ runner.temp }}/dormduri-artifacts/infra/inspection.json
             ${{ runner.temp }}/dormduri-artifacts/infra/observability-production.json
-            ${{ runner.temp }}/dormduri-artifacts/infra/runtime-configs.json
-          if-no-files-found: ignore
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload runtime configuration evidence
+        if: ${{ always() && !cancelled() && contains(matrix.row.tasks, 'infra-scripts:ci:check:runtime') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: infra-runtime-config-evidence
+          path: ${{ runner.temp }}/dormduri-artifacts/infra/runtime-configs.json
+          if-no-files-found: error
           retention-days: 7
 
       - name: Summarize row duration

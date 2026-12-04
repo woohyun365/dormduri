@@ -9,7 +9,8 @@
 ## 현재 repository 상태
 
 - account-free Sentry SDK·privacy·sampling·release contract 구현은 완료되어 있다.
-- Account-free 검사는 외부 Sentry account 없이 Web CI가 PR마다 돈다(unit gate와 `pnpm web:sentry:verify-build`).
+- Account-free 검사는 외부 Sentry account 없이 CI가 Web 행을 고른 PR마다 돈다(`web-unit` 행의 unit test와 `web` 행의 `ci:sentry:verify`
+  target, 로컬 `pnpm web:sentry:verify-build`).
 - Production capture와 source-map upload는 managed evidence가 없으면 no-op이다.
 - 실제 managed intake, source-map symbolication, provider-side privacy 설정은 아직 검증하지 않았다.
 - 현재 component 상태는 실패가 아니라 배포 대상이 정해지지 않은 `PENDING_TARGET`다.

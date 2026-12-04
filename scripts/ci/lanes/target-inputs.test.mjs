@@ -125,6 +125,32 @@ const tasksOf = (path) => {
 };
 const selectsAny = (path, prefix) => [...tasksOf(path)].some((task) => task.startsWith(prefix));
 const nxJson = JSON.parse(readFileSync(resolve(repoRoot, 'nx.json'), 'utf8'));
+
+// Any code file can import across projects, test files and tool scripts included, so a change to one can add a project
+// dependency that the project graph boundary check rejects; production inputs alone miss test and tool files.
+test('every tracked code file selects the project graph boundary check', () => {
+  const code = [...tracked].filter((path) => /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(path));
+  assert.ok(code.length > 1000, `the scan must see the tracked code files (${code.length})`);
+  assert.deepEqual(
+    code.filter((path) => !tasksOf(path).has('e2e:ci:graph-boundary')),
+    [],
+  );
+});
+
+// The repository policy target runs the guards of the selection rules (the CI target table, the target inputs and the
+// test ownership through each runner's configuration), so the files that hold those rules select it.
+test('the project, workspace and test runner configuration files select the repository policy target', () => {
+  const rules = [...tracked].filter((path) =>
+    /(?:^|\/)(?:package\.json|project\.json|nx\.json|vitest\.config[^/]*\.[cm]?[jt]s|playwright[^/]*\.config\.[cm]?[jt]s)$/u.test(
+      path,
+    ),
+  );
+  assert.ok(rules.length > 30, `the scan must see the configuration files (${rules.length})`);
+  assert.deepEqual(
+    rules.filter((path) => !tasksOf(path).has('ci-tooling:ci:test')),
+    [],
+  );
+});
 const graph = loadProjectGraph({ cwd: repoRoot });
 
 // The workspace paths a named input lists: literal files, and the directory of each `<directory>/**/*` entry.
@@ -268,7 +294,8 @@ test('the legal seed files the Web test-only seed source imports select the Web 
 test('the cross-app e2e workspace and every app path it imports select the e2e targets', () => {
   // The workspace's static check and browser run are the e2e row. It imports only the app paths its tsconfig maps
   // (e2e/README.md), so a change to one of them runs that row too. This test reads those mappings, so a change to the
-  // tsconfig also runs the repository policy target that holds it (like the Playwright configs above).
+  // tsconfig also runs the repository policy target that holds it (like the Playwright configs above), as does its
+  // package.json, which holds the e2e target inputs.
   const workspace = [...tracked].filter((path) => path.startsWith('e2e/'));
   assert.ok(workspace.includes('e2e/playwright.config.ts'), 'the e2e workspace is tracked');
   for (const path of workspace) {
@@ -276,7 +303,9 @@ test('the cross-app e2e workspace and every app path it imports select the e2e t
       assert.ok(tasksOf(path).has(task), `${path}: ${task}`);
     for (const prefix of ['web:', 'api:', 'backoffice-api:', 'backoffice-web:', '@repo/'])
       assert.equal(selectsAny(path, prefix), false, `${path}: ${prefix}`);
-    const readHere = path === 'e2e/tsconfig.json' || path === 'e2e/playwright.config.ts';
+    const readHere = ['e2e/tsconfig.json', 'e2e/playwright.config.ts', 'e2e/package.json'].includes(
+      path,
+    );
     assert.equal(tasksOf(path).has(REPO_POLICY_TASK), readHere, `${path}: ${REPO_POLICY_TASK}`);
   }
   const { compilerOptions } = JSON.parse(

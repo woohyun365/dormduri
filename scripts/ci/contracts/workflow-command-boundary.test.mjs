@@ -307,11 +307,6 @@ test('the monorepo workflow plans rows on every pull request and push and always
   ]);
   // Owner CI-Q6: every dev push runs every row (ci-plan.mjs planMode), as does a main push's plan.
   assert.match(orchestrator, /push:\s*\n\s*branches:\s*\n\s*- main\n\s*- dev\n/u);
-  for (const lane of ['api-ci.yml', 'backoffice-ci.yml', 'web-ci.yml', 'infra-ci.yml'])
-    assert.ok(
-      !existsSync(resolve(repoRoot, '.github/workflows', lane)),
-      `${lane} is replaced by the rows`,
-    );
   // The pnpm setup and the frozen install that the jobs run come from the shared workspace action.
   assertIncludesAll(read(SETUP_ACTION_PATH), [
     'uses: pnpm/action-setup@',
@@ -844,6 +839,27 @@ test('infrastructure checks separate static and container-backed validation', ()
       'retention-days: 7',
     ]);
     assert.ok(!job.includes('KNU_ARTIFACTS_DIR: ${{ runner.temp }}'));
+  }
+  // An infrastructure check that ran must leave its evidence: each upload runs when the row holds that check and fails
+  // when the file is missing.
+  const evidence = {
+    'infra-static-evidence': ['static', 'container', 'infra-scripts:ci:check:static'],
+    'infra-runtime-config-evidence': ['container', 'infra-scripts:ci:check:runtime'],
+  };
+  for (const [name, entries] of Object.entries(evidence)) {
+    const task = entries.at(-1);
+    for (const profile of entries.slice(0, -1)) {
+      const upload = stepBlock(workflowJob(ci, profile), `name: ${name}`);
+      assert.match(
+        upload,
+        new RegExp(
+          `if: \\$\\{\\{ always\\(\\) && !cancelled\\(\\) && contains\\(matrix\\.row\\.tasks, '${task}'\\) \\}\\}`,
+          'u',
+        ),
+        `${profile} ${name}`,
+      );
+      assert.match(upload, /if-no-files-found: error$/mu, `${profile} ${name}`);
+    }
   }
 });
 

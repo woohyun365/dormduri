@@ -62,41 +62,37 @@ export function failedRowsOfJobs(jobs) {
   ].sort();
 }
 
-function githubJobs(repository, runId) {
-  const output = execFileSync(
-    'gh',
-    [
-      'api',
-      '--paginate',
-      `repos/${repository}/actions/runs/${runId}/jobs`,
-      '--jq',
-      '.jobs[] | {name, conclusion}',
-    ],
-    { encoding: 'utf8' },
-  );
+// The GitHub CLI call of the full run classification (an argument so a test can answer it).
+const runGh = (args) => execFileSync('gh', args, { encoding: 'utf8' });
+
+function githubJobs(gh, repository, runId) {
+  const output = gh([
+    'api',
+    '--paginate',
+    `repos/${repository}/actions/runs/${runId}/jobs`,
+    '--jq',
+    '.jobs[] | {name, conclusion}',
+  ]);
   return output
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line));
 }
 
-// The previous dev full run: the push run of this workflow whose head is the pushed range's base.
-function previousRunId(repository, workflowRef, before) {
+// The previous dev full run: the push run of this workflow whose head is the pushed range's base, with its status. Dev
+// runs do not cancel each other, so that run can still be going.
+function previousRun(gh, repository, workflowRef, before) {
   const workflow = workflowRef.replace(/^[^/]+\/[^/]+\//u, '').replace(/@.*$/u, '');
-  const output = execFileSync(
-    'gh',
-    [
-      'api',
-      `repos/${repository}/actions/workflows/${workflow.split('/').at(-1)}/runs?branch=dev&event=push&head_sha=${before}`,
-      '--jq',
-      '.workflow_runs[0].id // empty',
-    ],
-    { encoding: 'utf8' },
-  ).trim();
-  return output || null;
+  const output = gh([
+    'api',
+    `repos/${repository}/actions/workflows/${workflow.split('/').at(-1)}/runs?branch=dev&event=push&head_sha=${before}`,
+    '--jq',
+    '.workflow_runs[0] // empty | {id, status}',
+  ]).trim();
+  return output ? JSON.parse(output) : null;
 }
 
-function main(env = process.env) {
+export function main(env = process.env, gh = runGh) {
   const counts = JSON.parse(env.PROFILE_COUNTS ?? '{}');
   const results = JSON.parse(env.PROFILE_RESULTS ?? '{}');
   const failures = profileFailures({ planResult: env.PLAN_RESULT, counts, results });
@@ -120,13 +116,13 @@ function main(env = process.env) {
   if (env.PLAN_MODE === 'full' && env.GITHUB_RUN_ID && env.GITHUB_REPOSITORY) {
     let classification;
     try {
-      const failedRows = failedRowsOfJobs(githubJobs(env.GITHUB_REPOSITORY, env.GITHUB_RUN_ID));
+      const failedRows = failedRowsOfJobs(githubJobs(gh, env.GITHUB_REPOSITORY, env.GITHUB_RUN_ID));
       let previousFailedRows = [];
       const previous = env.PUSH_BEFORE
-        ? previousRunId(env.GITHUB_REPOSITORY, env.GITHUB_WORKFLOW_REF ?? '', env.PUSH_BEFORE)
+        ? previousRun(gh, env.GITHUB_REPOSITORY, env.GITHUB_WORKFLOW_REF ?? '', env.PUSH_BEFORE)
         : null;
       if (previous)
-        previousFailedRows = failedRowsOfJobs(githubJobs(env.GITHUB_REPOSITORY, previous));
+        previousFailedRows = failedRowsOfJobs(githubJobs(gh, env.GITHUB_REPOSITORY, previous.id));
       classification = classifyFullRunFailures({
         failedRows,
         pullRequestRows: JSON.parse(env.PULL_REQUEST_ROWS ?? 'null'),
@@ -140,6 +136,10 @@ function main(env = process.env) {
         `- continued from the previous dev run: ${classification.continued.join(', ') || 'none'}`,
         `- unclassified (no pull request plan for this range): ${classification.unclassified.join(', ') || 'none'}`,
       );
+      if (previous && previous.status !== 'completed')
+        lines.push(
+          `- the previous dev run ${previous.id} is still ${previous.status}: only its finished failed rows count as continued`,
+        );
       for (const row of classification.missed)
         failures.push(
           `row ${row} failed and the pull request plan did not pick it (missed selection)`,

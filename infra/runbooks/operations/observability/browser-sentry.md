@@ -15,8 +15,8 @@ Sentry는 Web browser runtime error, unexpected Next.js server/edge exception, s
 - Sentry SDK 외부 feature import 금지
 - upload-disabled production build와 public source map 부재
 
-Storybook 정적 산출물에 외부 Sentry intake 설정이 없는지는 자동 검사가 없다. Web CI는 Storybook 소유 변경에서만 Storybook을
-build하고 그 산출물을 검사하지 않는다.
+Storybook 정적 산출물에 외부 Sentry intake 설정이 없는지는 자동 검사가 없다. CI는 Web Storybook target을 고르는 변경에서만
+Storybook을 build하고 그 산출물을 검사하지 않는다.
 
 이 결과는 managed intake나 source-map symbolication 성공을 의미하지 않는다.
 

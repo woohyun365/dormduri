@@ -45,7 +45,7 @@ pnpm web:check
 | Storybook static     | `pnpm web:storybook:build`                                | 관련 변경에서 `ci:storybook:build`  |
 | Storybook story 검사 | static build 뒤 `pnpm --dir apps/web ci:storybook:visual` | 관련 변경에서 `ci:storybook:visual` |
 
-Prepared command는 CI 내부 capability다. Web CI는 Next production build를 한 번만 만들고 같은 standalone artifact로 desktop/mobile Chromium smoke를 실행합니다. Storybook static build는 Storybook-owned 변경에서만 추가합니다.
+Prepared command는 CI 내부 capability다. CI의 `web` 행은 Next production build를 한 번만 만들고 같은 standalone artifact로 desktop/mobile Chromium smoke를 실행합니다. Storybook static build는 Storybook target을 고르는 변경에서만 추가합니다.
 
 Playwright browser가 로컬에 없으면 먼저 아래 명령을 실행합니다.
 
@@ -82,7 +82,7 @@ Playwright는 desktop/mobile Chromium smoke를 제공하고, trace/screenshot/vi
 - 로그인 사용자 `/main` journey는 최상위 `e2e/` workspace가 API 서버와 일회용 DB schema를 함께 띄워 검증합니다. CI에서는 그 workspace 파일이나 app의 production input이 바뀐 PR에서 `e2e` 행이 정적 검사와 browser 실행을 돌립니다([`e2e/README.md`](../../e2e/README.md#ci-실행)).
 - HomeTab Storybook은 visual state workshop입니다. Story data는 `src/main/test-support` typed builder를 재사용할 수 있지만, production Home runtime source가 `__stories__`, `test-support`, 삭제된 `src/main/dev-only/fixtures` mock surface를 import하면 안 됩니다.
 - `web:storybook:build`가 생성하는 `apps/web/storybook-static/`은 검증 산출물이므로 버전 관리하지 않습니다.
-- Web-only smoke의 후속 후보는 Safari/Firefox matrix, Lighthouse hard gate, strict visual diff입니다. 이 항목들은 현재 Web gate 실패가 아니라 별도 제품/인프라 backlog로 봅니다.
+- Web-only smoke의 후속 후보는 Safari/Firefox matrix, Lighthouse hard gate, strict visual diff입니다. 이 항목들은 현재 CI `web` 행 실패가 아니라 별도 제품/인프라 backlog로 봅니다.
 
 ## Runtime and test references
 
