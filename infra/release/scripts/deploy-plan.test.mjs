@@ -307,3 +307,27 @@ test('the service lists are git pathspecs for the newer-change check and the upp
       `${path}: the upper workflow triggers exactly when a service list takes the path`,
     );
 });
+
+// 구성 요소 안에 함께 두는 test·검사 script·runbook과 Nx project 설정은 배포 입력이 아니다. 배포 입력은 image 입력과 host 설정만이라
+// 구성 요소 디렉터리 전체 glob으로 넓히면 여기서 실패한다.
+test('no component test, script, runbook or project file is a deploy input of any service', () => {
+  const COMPONENT_TOOLING =
+    /^infra\/[^/]+\/(?:test|scripts|runbooks)\/|^infra\/[^/]+\/project\.json$/u;
+  for (const name of ORDER) {
+    const files = execFileSync('git', ['ls-files', '--', ...pathspecs(name)], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    })
+      .split('\n')
+      .filter(Boolean);
+    assert.ok(
+      files.some((path) => path.startsWith('infra/')),
+      `${name} takes host settings`,
+    );
+    assert.deepEqual(
+      files.filter((path) => COMPONENT_TOOLING.test(path)),
+      [],
+      name,
+    );
+  }
+});
