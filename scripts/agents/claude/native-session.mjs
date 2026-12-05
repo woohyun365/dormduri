@@ -1821,6 +1821,11 @@ function repositoryPath(root, absolute) {
 // the packet's allowedReadPaths and the other roles' names the task readScope; with their task found it ends with the
 // paths of that read scope, the first READ_SCOPE_SHOWN and a count of the rest, since nothing else shows a child its
 // readScope (KNU-FRICTION Owner 2.1). The main thread, other roles and other tools pass. It never allows.
+// A Glob whose path passes is also judged by its `pattern` (registry S189): a pattern that is absolute, has a `..`
+// segment or has a brace branch that is either reaches, branch by branch, the directory that branch names from the
+// path. One reaching the repository root or above is denied as `pattern-whole-repository` (with or without the task),
+// and with the task one outside the read paths as `pattern-outside-read-paths`; the record also keeps the pattern.
+// Grep's `pattern` (a regular expression) and `glob` (a file name filter) are not paths.
 const READ_BOUNDARY_ROLES = new Set([
   'knu_reviewer',
   'knu_researcher',
@@ -1839,6 +1844,62 @@ const denyRead = (role, reason) => ({
     permissionDecisionReason: `${role === 'knu_reviewer' ? 'KNU review read' : 'KNU read'}: ${reason}`,
   },
 });
+// A Glob pattern can leave its path only through an absolute branch or a `..` segment.
+const GLOB_LEAVES_PATH = /(?:^|[{,])\/|(?:^|[/{,])\.\.(?:$|[/},])/u;
+const GLOB_MAGIC = /[*?[\]{}()!+@]/u;
+const GLOB_BRANCH_LIMIT = 256;
+// The brace branches of a pattern (`a{b,c{d,e}}f` is abf, acdf and acef), or null past GLOB_BRANCH_LIMIT. A brace
+// without a top-level comma and an unclosed one stay literal, and the braces inside them are read from `from` on.
+function globBranches(pattern, from = 0) {
+  let open = -1;
+  let depth = 0;
+  const commas = [];
+  for (let index = from; index < pattern.length; index += 1) {
+    const char = pattern[index];
+    if (char === '\\') index += 1;
+    else if (char === '{') {
+      if (depth === 0) {
+        open = index;
+        commas.length = 0;
+      }
+      depth += 1;
+    } else if (char === ',' && depth === 1) commas.push(index);
+    else if (char === '}' && depth > 0 && (depth -= 1) === 0) {
+      if (commas.length === 0) return globBranches(pattern, open + 1);
+      const edges = [open, ...commas, index];
+      const branches = [];
+      for (let part = 0; part < edges.length - 1; part += 1)
+        for (const rest of globBranches(
+          pattern.slice(0, open) +
+            pattern.slice(edges[part] + 1, edges[part + 1]) +
+            pattern.slice(index + 1),
+        ) ?? [null]) {
+          if (rest === null || branches.length === GLOB_BRANCH_LIMIT) return null;
+          branches.push(rest);
+        }
+      return branches;
+    }
+  }
+  return depth > 0 ? globBranches(pattern, open + 1) : [pattern];
+}
+// The highest directory a branch can reach from `base`: its leading literal segments, where `..` steps back over a
+// literal or a one-segment wildcard and `**` is taken to match no directory.
+function globReach(base, branch) {
+  const segments = [];
+  let up = 0;
+  for (const segment of branch.split('/')) {
+    if (segment === '' || segment === '.' || segment === '**') continue;
+    if (segment !== '..') segments.push(GLOB_MAGIC.test(segment) ? null : segment);
+    else if (segments.length) segments.pop();
+    else up += 1;
+  }
+  const wild = segments.indexOf(null);
+  return resolve(
+    isAbsolute(branch) ? '/' : base,
+    ...Array(up).fill('..'),
+    ...segments.slice(0, wild === -1 ? segments.length : wild),
+  );
+}
 const FIRST_ROW_LIMIT = 4 * 1024 * 1024;
 function firstTranscriptRow(path) {
   const fd = openSync(path, 'r');
@@ -1900,6 +1961,7 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
       ? dependencyPath(root, resolve(typeof event.cwd === 'string' ? event.cwd : root, given))
       : undefined;
   const task = reviewReadTask(root, event);
+  const pattern = tool === 'Glob' ? event.tool_input?.pattern : undefined;
   let reason;
   let code;
   if (repository === undefined) {
@@ -1911,6 +1973,26 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
   } else if (task && (repository === null || !covered(repository, givenReadScope(task.record)))) {
     code = 'outside-read-paths';
     reason = `${tool} path ${given} is outside ${inside}; give a path inside ${reviewer ? 'them' : 'it'}`;
+  } else if (typeof pattern === 'string' && GLOB_LEAVES_PATH.test(pattern)) {
+    const base = resolve(typeof event.cwd === 'string' ? event.cwd : root, given);
+    const branches = globBranches(pattern);
+    if (branches === null && task) {
+      code = 'pattern-outside-read-paths';
+      reason = `Glob pattern ${pattern} has more than ${GLOB_BRANCH_LIMIT} brace branches to check; give a narrower pattern inside ${inside}`;
+    }
+    for (const branch of branches ?? []) {
+      const reach = globReach(base, branch);
+      const target = dependencyPath(root, reach);
+      if (target === '') {
+        code = 'pattern-whole-repository';
+        reason = `Glob pattern ${pattern} with path ${given} reaches the repository root or a directory above it; give a pattern that stays inside the path`;
+      } else if (task && (target === null || !covered(target, givenReadScope(task.record)))) {
+        code = 'pattern-outside-read-paths';
+        reason = `Glob pattern ${pattern} with path ${given} reaches ${target ?? reach}, outside ${inside}; give a pattern that stays inside ${reviewer ? 'them' : 'it'}`;
+      } else continue;
+      break;
+    }
+    if (code === undefined) return {};
   } else return {};
   if (task)
     appendFileSync(
@@ -1919,6 +2001,7 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
         toolUseId: typeof event.tool_use_id === 'string' ? event.tool_use_id : null,
         tool,
         path: typeof given === 'string' ? given : null,
+        ...(code.startsWith('pattern-') ? { pattern } : {}),
         reason: code,
         at: new Date().toISOString(),
       })}\n`,
