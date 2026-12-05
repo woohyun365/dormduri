@@ -170,7 +170,8 @@ const POLICY_SUITE_LANES = Object.freeze({
 // paths select every CI task that runs a test of that suite: then the CI runs each of its tests. Nx answers which CI tasks
 // read each path (`nx affected --files`), as for the plan of a comparison. A path no CI task reads (a new path, where the
 // plan keeps every row) selects no task here, so the lane stays off and the selector keeps those tests local. Nx needs the
-// installed workspace, so a checkout without it (such as the CI agent workflow row, which installs nothing) gets a refusal;
+// installed workspace, so a checkout without it (such as the pull request run of the CI agent workflow row, which installs
+// nothing) gets a refusal;
 // the selector reads a refusal as an unreadable adapter and keeps every test it leaves out local (Owner S6PR-Q18).
 export function classifyChanges(paths, { cwd = REPOSITORY_ROOT, run, graph } = {}) {
   if ((!run || !graph) && !existsSync(join(cwd, NX_BIN)))

@@ -79,7 +79,12 @@ commit의 것이 아니면 선택은 전체이고 confidence가 낮으며 합격
 node test 결과와 Vitest 요약이 함께 있음이 듭니다. 파일이 보이는 실패 test가 선택 밖이면 그 회차가 셈에서 빠져도 놓침(`missed`)에
 남습니다. 그림자 기록은 reviewer prompt·read path·packet에 들지 않고 등록 판정을 바꾸지 않으며, 쓰지 못하면 결과에
 `shadowError`만 남습니다. Index는 `evidence-selector.mjs index --base <commit>`이 그 commit의 독립 clone에서 test 파일마다
-`runner-read-trace.mjs`로 감싸 4개씩 돌려 만듭니다. 검사는 runner evidence의
+`runner-read-trace.mjs`로 감싸 4개씩 돌려 만듭니다. `dev` push CI run의 agent workflow 행은 같은 schema·대상의 그 commit index를
+artifact `evidence-selector-index-<sha>`로 올리고([Monorepo CI](../../../architecture/platform/monorepo-ci.md#job-graph)),
+`evidence-selector.mjs fetch --base <commit>`은 HEAD와의 merge-base로 푼 commit의 그 artifact를 같은 자리에 받습니다(`gh`. schema나
+`commit`이 다르거나 받지 못하면 쓰지 않고 이름 붙은 사유로 exit 1). Runner가 쓰는 index 공급은 `fetch`이고, 받지 못한 회차는
+`mode: full`입니다. CI 하위 선택과 기록 시간이 그 CI run의 index에서 오므로 `plan`은 CI가 만든 index(`source.kind: ci`)만 읽고,
+`index`로 만든 index는 없는 것으로 봅니다(`index-not-from-ci`). 검사는 runner evidence의
 `runner-log-check.mjs`이고(이어 쓴 record가 있으면 그 회차 packet·runner 파일·입력 manifest·범위 기록으로 쓴
 `<out-dir>/checks/carry-basis.json`을 `--carry-basis`로 넘겨 `carry-basis-missing`·`carried-record-mismatch`·`carried-header-mismatch`·
 `carry-round-diff-not-docs`·`carry-doc-referenced`를 봄), 계획 subject(`--plan-grade <P2|P3> --plan-drafts <dir> --plan-view <dir> --plan-baseline <dir>`를 함께 줌)면
@@ -103,19 +108,28 @@ diff, subject `paths`에 더함)에 둡니다. Stdout은 `review-run ok …` 또
 Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 runner는 선택기 대상 test(KNU는
 `pnpm test:repo-policy` 두 suite)를 전체로 돌리지 않고 run plan을 따릅니다. 두 행이 모두 꺼진 PR은 대상 test도 run plan도 돌지
 않습니다(Claude·Codex knu-review skill "Dispatch 전 단계" Runner 환경). `evidence-selector.mjs plan --base <commit> --out <file> [--limit <초>]
-[--ci-source <값>] [--add <test>]`은 base index의 선택을 예산 scheduler로 나눕니다. 강제 test(R1 바뀐 test와 `--add`)가 경로 순으로
+[--ci-source <값>] [--add <test>]`은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교 base. run plan `base`·`requestedBase`·
+`changedPaths`) 그 commit index의 선택을 예산 scheduler로 나눕니다. 강제 test(R1 바뀐 test와 `--add`)가 경로 순으로
 먼저 local 목록에 들고 상한을 넘어도 남습니다. 나머지는 (위험 × 관련도) / max(기록 시간, 1초)가 큰 순(관련도 R1 4·R2 3·R3 2·R4 1 가운데
 큰 값, 위험은 index 읽기에 `.claude/`·`.codex/`·`.agents/`·`scripts/agents/`·`docs/policies/` 경로가 있으면 2, 없으면 1)으로, 4개씩
 돌린 추정이 local 상한 480초(`--limit`) 안이면 local 목록에, 아니면 상한 밖입니다. 상한 밖 선택 test는 행마다, 선택되지 않은 test는
 받는 곳마다 목록 파일(`<out stem>.unselected-<받는 곳>.txt`)을 가리키는 한 행으로 runner evidence `gaps[]` 꼴 공백 행이 되고, runner가
-그 행을 evidence에 그대로 옮깁니다. 받는 곳은 CI 결과 출처(`--ci-source`: `after-push` 기본값·KNU 값, `draft-before-review`, `none`)가
+그 행을 evidence에 그대로 옮깁니다. 선택되지 않은 test 가운데 CI 하위 선택이 빼는 닫힌 미영향 test(agent workflow suite에서 base
+index가 닫힘·exit 0으로 적고 바뀐 경로가 R1~R3로 닿지 않는 test)는 공백 행이 아니라 run plan `closedUnaffected` 목록과 목록 파일
+(`<out stem>.closed.txt`)에 들고, runner는 그 파일을 `plan` 실행 record의 출력 경로에 둡니다. 받는 곳은 CI 결과
+출처(`--ci-source`: `after-push` 기본값·KNU 값, `draft-before-review`, `none`)가
 `none`이 아니고 CI lane adapter가 그 PR의 바뀐 경로로 그 test의 lane이 켜진다고 말할 때 `ci`, 그 밖(출처 `none`, lane 꺼짐, adapter를
 읽지 못함)은 `post-run`(리뷰 중 background local 실행, merge 전 확인)입니다. KNU adapter는 `scripts/ci/lanes/repo-policy-test-files.mjs`
 `testSuite`로 suite를 정하고 `scripts/ci/lanes/classify-changes.mjs` `classifyChanges`의 `repoPolicy`·`agentWorkflow` flag를 읽기만
-합니다(Nx 넓힘은 보지 않아 보수적). Lane 판정 입력은 PR CI처럼 base부터 HEAD까지 commit된 이름(rename은 두 이름)이고, 작업
-트리·untracked 경로는 선택에만 들고 lane을 켜지 않습니다. Index가 없거나 base와 다르면, 또는 KNU 기본값 상수 `SELECTION_DEFAULT`(`select`)를 `full`로
+합니다(Nx 넓힘은 보지 않아 보수적). Agent workflow suite test의 lane은 같은 index·같은 바뀐 경로의 CI 하위 선택이 그 test를 돌
+때만 켜집니다(선택 장치 경로가 바뀐 PR은 CI가 suite 전체를 돎). Lane 판정 입력은 PR CI처럼 base부터 HEAD까지 commit된 이름(rename은 두
+이름)이고, 작업
+트리·untracked 경로는 선택에만 들고 lane을 켜지 않습니다. Index가 없거나 base와 다르거나 CI가 만든 것이 아니면, 또는 KNU 기본값 상수 `SELECTION_DEFAULT`(`select`)를 `full`로
 바꾸면(되돌림 한 줄) plan은 `mode: full`이고 대상 전체를 상한·공백 행 없이 local 목록으로 냅니다. 선택은 관측 공간이 열린
 최적화(`advisory-policy`)이고 정확성은 받는 곳의 merge 전 확인이 지킵니다([QA Verification strategy](../qa.md#verification-strategy)).
+닫힌 미영향 test는 공백 행이 아니고 수락 전 확인이 없습니다. 그 제외는 base index의 닫힌 읽기 trace에 근거한 관측
+닫힘(`deterministic-static`)이고, trace가 보지 못하는 임시 디렉터리 실행 파일과 `PATH` wrapper의 읽기는 Owner가 받아들인 남은
+위험이며 안전망은 `dev` push 전체 실행의 놓침 보고입니다.
 
 독립 리뷰의 근거는 이 절차로 등록한 `knu_reviewer` task의 관측뿐입니다. Host 자체 리뷰(built-in `/code-review`, Ultracode·Workflow
 리뷰, fork 자식, Codex Ultra 자식)의 결과는 third-party 리뷰 도구와 같은 보조 의견이며 PASS·builder 완료·finding 처분의 근거가

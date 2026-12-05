@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -121,9 +121,14 @@ const EVIDENCE = {
   runner: 'lead-runner',
   records: [{ outputPaths: ['.artifacts/run/runner.log'] }],
 };
-const writeIndex = (root, path, commit, index) => {
+// A base index file. The run plan reads only the index the dev push CI run built (`source.kind: 'ci'`, as `fetch` writes
+// it), so a fixture base index is that one unless a test passes another source.
+const writeIndex = (root, path, commit, index, source = { kind: 'ci', runId: '1' }) => {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify({ schema: 'evidence-selector-index/v1', commit, index }));
+  writeFileSync(
+    path,
+    JSON.stringify({ schema: 'evidence-selector-index/v1', commit, source, index }),
+  );
 };
 
 // OSS-RL P7 review round 1 (m1-F2, m2-F5): a test without a trace may read anything, and a test that did not exit 0 at
@@ -297,14 +302,17 @@ test('the index entry of a test is closed only when its trace saw every read', a
     reads: [{ path: 'lib/a.mjs', kinds: ['read'] }],
     unobserved: [],
     nonNodeSpawns: 0,
+    closedSpawns: 2,
   };
   const log = 'ℹ tests 3\nℹ pass 3\nℹ fail 0\n';
+  // Spawns the trace shows read nothing in the repository (closedSpawns, OSS-RL P7 ③a) keep the entry closed.
   assert.deepEqual(indexEntry({ wall: 1.234, exit: 0, trace, log }), {
     wall: 1.23,
     exit: 0,
     reads: { 'lib/a.mjs': ['read'] },
     unobserved: [],
     nonNodeSpawns: 0,
+    closedSpawns: 2,
     tests: 3,
     fail: 0,
     closed: true,
@@ -662,7 +670,8 @@ const PLAN_REPO_INDEX = {
 test('the run plan writes the local list, a gap row per selected test past the limit and one row per unselected list (P7② RED R1)', async (t) => {
   const { writeRunPlan, indexPath } = await need('writeRunPlan', 'R1');
   const r = planRepo(t);
-  writeIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
+  // The CI's index (P7③a): t/ag-v has no exit, so the CI selection runs it and its row goes to ci.
+  writeCiIndex(r.root, indexPath(r.root, r.base), r.base, PLAN_REPO_INDEX);
   write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
   git(r.root, 'commit', '-qam', 'lib');
   const out = join(r.root, '.artifacts/run/plan.json');
@@ -942,8 +951,8 @@ test('unselected tests are listed by receiver when only one suite lane is on (P7
 
 test('the KNU CI lane adapter reads the real classifier and test list (P7② RED R2b)', async (t) => {
   const { knuCiLanes } = await need('knuCiLanes', 'R2b');
-  // The classifier answers from the CI's Nx task selection, so it needs the installed workspace. The CI agent workflow row
-  // installs nothing: there the adapter refuses, and the selector reads a refusal as an unreadable adapter (every gap row
+  // The classifier answers from the CI's Nx task selection, so it needs the installed workspace. The pull request run of the
+  // CI agent workflow row installs nothing: there the adapter refuses, and the selector reads a refusal as an unreadable adapter (every gap row
   // post-run). The real flags of real paths are also checked in the installed CI row by classify-changes.test.mjs
   // (Owner S6PR-Q18).
   if (!existsSync(join(REPO_ROOT, 'node_modules', '.bin', 'nx'))) {
@@ -1159,4 +1168,1087 @@ test('the plan command writes the plan and refuses other input (P7② RED R1)', 
       ['t/a.test.mjs', false],
     ],
   );
+});
+
+// OSS-RL P7 ③a (plan 3.8 "③a agent harness CI 하위 선택 PR contract"): the CI sub-selection of the agent workflow
+// suite, its base index supply and the integration branch miss report. RED names are the contract's R3 to R6.
+async function needCi(name, red) {
+  const module = await load();
+  assert.equal(typeof module[name], 'function', `P7③a ${red}: ${name} is not there`);
+  return module;
+}
+
+// closed (closed, exit 0, reads nothing changed) and nm (reads under node_modules/) leave the CI run; open (not closed),
+// failed (exit 1 at the base), bare (no exit), untraced (no trace), r1 (changed test), r2 (reads a changed path), r3
+// (lists a directory that gained a path) and new (not in the index) run.
+const CI_INDEX = {
+  's/closed.test.mjs': { wall: 30, exit: 0, reads: { 'lib/c.mjs': ['read'] }, closed: true },
+  's/open.test.mjs': { wall: 5, exit: 0, reads: { 'lib/o.mjs': ['read'] }, closed: false },
+  's/failed.test.mjs': { wall: 5, exit: 1, reads: { 'lib/f.mjs': ['read'] }, closed: true },
+  's/bare.test.mjs': { wall: 5, reads: { 'lib/b.mjs': ['read'] }, closed: true },
+  's/untraced.test.mjs': { wall: 5, exit: 0, reads: null, closed: false },
+  's/r1.test.mjs': { wall: 5, exit: 0, reads: {}, closed: true },
+  's/r2.test.mjs': { wall: 5, exit: 0, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+  's/r3.test.mjs': { wall: 5, exit: 0, reads: { lib: ['list'] }, closed: true },
+  's/nm.test.mjs': {
+    wall: 5,
+    exit: 0,
+    reads: { 'node_modules/x/index.js': ['read'], 'lib/n.mjs': ['read'] },
+    closed: true,
+  },
+};
+const CI_SUITE = [...Object.keys(CI_INDEX), 's/new.test.mjs'];
+const CI_DEVICE = { files: ['tool/selector.mjs'], prefixes: ['.github/actions/'] };
+const CI_CHANGES = [
+  { status: 'M', path: 's/r1.test.mjs' },
+  { status: 'M', path: 'lib/a.mjs' },
+  { status: 'A', path: 'lib/new.mjs' },
+];
+
+test('the CI selection leaves out only closed tests with exit 0 that no changed path reaches by R1 to R3 (P7③a RED R3)', async () => {
+  const { ciSelection } = await needCi('ciSelection', 'R3');
+  const select = (options) =>
+    ciSelection({
+      entries: CI_INDEX,
+      indexCommit: 'a'.repeat(40),
+      indexRuntime: 'v26.0.0',
+      changes: CI_CHANGES,
+      suiteTests: CI_SUITE,
+      device: CI_DEVICE,
+      runtime: 'v26.0.0',
+      ...options,
+    });
+  const selected = select({});
+  assert.equal(selected.mode, 'select');
+  assert.deepEqual(selected.run, [
+    's/open.test.mjs',
+    's/failed.test.mjs',
+    's/bare.test.mjs',
+    's/untraced.test.mjs',
+    's/r1.test.mjs',
+    's/r2.test.mjs',
+    's/r3.test.mjs',
+    's/new.test.mjs',
+  ]);
+  assert.deepEqual(selected.excluded, [
+    {
+      test: 's/closed.test.mjs',
+      reason: 'closed in the index of aaaaaaaaaaaa, exit 0, reads no changed path',
+    },
+    {
+      test: 's/nm.test.mjs',
+      reason: 'closed in the index of aaaaaaaaaaaa, exit 0, reads no changed path',
+    },
+  ]);
+  // A test that reads under node_modules/ runs when a dependency file changes, wherever the package.json is.
+  for (const path of [
+    'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    'package.json',
+    'apps/x/package.json',
+  ])
+    assert.deepEqual(
+      select({ changes: [{ status: 'M', path }] }).excluded.map((entry) => entry.test),
+      ['s/closed.test.mjs', 's/r1.test.mjs', 's/r2.test.mjs', 's/r3.test.mjs'],
+      path,
+    );
+  assert.deepEqual(
+    select({ changes: [{ status: 'M', path: 'docs/x.md' }] }).excluded.map((entry) => entry.test),
+    ['s/closed.test.mjs', 's/r1.test.mjs', 's/r2.test.mjs', 's/r3.test.mjs', 's/nm.test.mjs'],
+  );
+  // Whole suite: a selection device path, a dev push, no base index, the default full, another Node.js, unknown changes.
+  const whole = (options) => {
+    const result = select(options);
+    assert.deepEqual(result.run, CI_SUITE);
+    assert.deepEqual(result.excluded, []);
+    return [result.mode, result.reason];
+  };
+  assert.deepEqual(whole({ changes: [{ status: 'M', path: 'tool/selector.mjs' }] }), [
+    'full',
+    'selection-device-changed: tool/selector.mjs',
+  ]);
+  assert.deepEqual(
+    whole({ changes: [{ status: 'A', path: '.github/actions/setup/action.yml' }] }),
+    ['full', 'selection-device-changed: .github/actions/setup/action.yml'],
+  );
+  assert.deepEqual(whole({ mode: 'full' }), ['full', 'full-run']);
+  assert.deepEqual(whole({ entries: null, indexState: 'run-not-found' }), [
+    'full',
+    'run-not-found',
+  ]);
+  assert.deepEqual(whole({ entries: null }), ['full', 'index-missing']);
+  assert.deepEqual(whole({ defaultMode: 'full' }), ['full', 'default-full']);
+  assert.deepEqual(whole({ runtime: 'v26.1.0' }), ['full', 'runtime-changed']);
+  assert.deepEqual(whole({ changes: null }), ['full', 'changes-unknown']);
+});
+
+test('a changed path under a copied directory reaches the test that copied it (P7③a review r1)', async () => {
+  const { selectTests, ciSelection } = await needCi('ciSelection', 'R3');
+  // A recursive copy (`cp`·`cpSync`) reads every file under its source inside Node, and the trace keeps only the source.
+  const index = {
+    's/copy.test.mjs': { closed: true, exit: 0, reads: { 'fix/dir': ['copy', 'exists'] } },
+    's/stat.test.mjs': { closed: true, exit: 0, reads: { 'fix/dir': ['exists'] } },
+    's/file.test.mjs': { closed: true, exit: 0, reads: { 'fix/dir.json': ['copy'] } },
+  };
+  const tests = Object.keys(index);
+  for (const [status, path] of [
+    ['M', 'fix/dir/a.json'],
+    ['A', 'fix/dir/deep/n.json'],
+    ['D', 'fix/dir/a.json'],
+  ]) {
+    const changes = [{ status, path }];
+    assert.deepEqual(
+      selectTests(index, changes, tests),
+      { tests: [{ test: 's/copy.test.mjs', rules: ['R2'] }], unread: [] },
+      `P7③a review r1: a changed path under a copied directory reaches the test that copied it (${status} ${path})`,
+    );
+    assert.deepEqual(
+      ciSelection({
+        entries: index,
+        indexCommit: 'a'.repeat(40),
+        indexRuntime: 'v26.0.0',
+        runtime: 'v26.0.0',
+        changes,
+        suiteTests: tests,
+        device: CI_DEVICE,
+      }).run,
+      ['s/copy.test.mjs'],
+      `P7③a review r1: the CI selection runs the test that copied the directory (${status} ${path})`,
+    );
+  }
+  // The copied path itself, and a path that only begins with its name.
+  assert.deepEqual(selectTests(index, [{ status: 'M', path: 'fix/dir.json' }], tests).tests, [
+    { test: 's/file.test.mjs', rules: ['R2'] },
+  ]);
+  assert.deepEqual(selectTests(index, [{ status: 'M', path: 'fix/dirx/a.json' }], tests), {
+    tests: [],
+    unread: ['fix/dirx/a.json'],
+  });
+});
+
+test('the selection device paths are computed from the selector, the trace and the CI plan and workflow (P7③a RED R3)', async () => {
+  const { selectionDevicePaths, CI_SELECTION } = await needCi('selectionDevicePaths', 'R3');
+  assert.equal(CI_SELECTION, 'select');
+  const device = selectionDevicePaths(REPO_ROOT);
+  // The base's import closure of the selector and the trace (readiness measure/import-closure.log), the suite runner,
+  // the CI plan and row runner, the agent target, Nx, the workflow, the root package.json and the actions.
+  for (const path of [
+    'scripts/agents/common/evidence-selector.mjs',
+    'scripts/agents/common/runner-read-trace.mjs',
+    'scripts/agents/common/evidence-summary.mjs',
+    'scripts/artifacts/paths.mjs',
+    'scripts/artifacts/workspace-layout.mjs',
+    'scripts/ci/lanes/classify-changes.mjs',
+    'scripts/ci/lanes/affected-projects.mjs',
+    'scripts/ci/lanes/repo-policy-test-files.mjs',
+    'scripts/ci/lanes/run-repo-policy.mjs',
+    'scripts/ci/lanes/ci-plan.mjs',
+    'scripts/ci/lanes/run-ci-row.mjs',
+    'scripts/ci/agents/project.json',
+    'nx.json',
+    '.github/workflows/ci.yml',
+    'package.json',
+  ])
+    assert.ok(device.files.includes(path), path);
+  assert.deepEqual(device.prefixes, ['.github/actions/']);
+  // The suite runner loads the selector by its repository path only for the agent workflow row, so that row's target
+  // must read the selector's paths itself (scripts/agents/** through agentSurface, the CI modules through
+  // repoPolicySurface).
+  const target = JSON.parse(readFileSync(join(REPO_ROOT, 'scripts/ci/agents/project.json'), 'utf8'))
+    .targets['ci:test'];
+  assert.equal(
+    target.options.command,
+    'node scripts/ci/lanes/run-repo-policy.mjs --suite agent-workflow',
+  );
+  const named = JSON.parse(readFileSync(join(REPO_ROOT, 'nx.json'), 'utf8')).namedInputs;
+  assert.ok(
+    target.inputs.includes('agentSurface'),
+    'P7③a R3: the agent workflow target reads agentSurface',
+  );
+  assert.ok(named.agentSurface.includes('{workspaceRoot}/scripts/agents/**/*'));
+  assert.ok(target.inputs.includes('repoPolicySurface'));
+  assert.ok(named.repoPolicySurface.includes('{workspaceRoot}/scripts/ci/**/*'));
+});
+
+// The suite runner hands the agent workflow suite to the selector's CI run only on that suite's CI row (KNU_AGENT_CI set
+// and exactly `--suite agent-workflow`). Every other run, the repository policy targets that share the runner and a local
+// `pnpm test:repo-policy` among them, runs its tests with node --test and does not load the selector.
+test('the suite runner hands only the agent workflow CI row to the selector (P7③a RED R3)', (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'suite-runner-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const directory of [
+    'artifacts',
+    'ci/agents',
+    'ci/lanes',
+    'git',
+    'infra',
+    'observability',
+    'ops',
+    'repo',
+  ])
+    mkdirSync(join(root, 'scripts', directory), { recursive: true });
+  for (const name of ['run-repo-policy.mjs', 'repo-policy-test-files.mjs'])
+    writeFileSync(
+      join(root, 'scripts/ci/lanes', name),
+      readFileSync(join(REPO_ROOT, 'scripts/ci/lanes', name)),
+    );
+  const passing = (name) => `import test from 'node:test';\ntest('${name}', () => {});\n`;
+  writeFileSync(join(root, 'scripts/ci/agents/a.test.mjs'), passing('a'));
+  writeFileSync(join(root, 'scripts/repo/r.test.mjs'), passing('r'));
+  mkdirSync(join(root, 'scripts/agents/common'), { recursive: true });
+  writeFileSync(
+    join(root, 'scripts/agents/common/evidence-selector.mjs'),
+    `import { writeFileSync } from 'node:fs';
+export async function ciRun({ root, tests, context }) {
+  writeFileSync(process.env.SELECTOR_CALL, JSON.stringify({ root, tests, context }));
+  return 7;
+}
+`,
+  );
+  const call = join(root, 'call.json');
+  const runner = (args, extra) => {
+    rmSync(call, { force: true });
+    const env = { ...process.env, SELECTOR_CALL: call };
+    delete env.KNU_AGENT_CI;
+    const result = spawnSync(process.execPath, ['scripts/ci/lanes/run-repo-policy.mjs', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...env, ...extra },
+    });
+    return {
+      status: result.status,
+      call: existsSync(call) ? JSON.parse(readFileSync(call, 'utf8')) : null,
+    };
+  };
+  const context = JSON.stringify({ schema: 'knu-agent-ci/v1', mode: 'pr' });
+  assert.deepEqual(
+    runner(['--suite', 'agent-workflow'], { KNU_AGENT_CI: context }),
+    { status: 7, call: { root, tests: ['scripts/ci/agents/a.test.mjs'], context } },
+    'P7③a R3: the agent workflow CI row runs the selector with its suite tests and the CI context',
+  );
+  for (const [args, extra] of [
+    [['--suite', 'agent-workflow'], {}],
+    [['--suite', 'repo-policy', '--directory', 'scripts/repo'], { KNU_AGENT_CI: context }],
+    [['--suite', 'repo-policy'], { KNU_AGENT_CI: context }],
+    [[], { KNU_AGENT_CI: context }],
+  ])
+    assert.deepEqual(
+      runner(args, extra),
+      { status: 0, call: null },
+      `P7③a R3: ${args.join(' ') || 'no arguments'} ${extra.KNU_AGENT_CI ? 'with' : 'without'} KNU_AGENT_CI runs node --test`,
+    );
+});
+
+// The CI selection run under the read trace reads no repository path outside the selection device paths but the test
+// listing of the suite runner: a setting it read would be a path whose change the selection does not see.
+test('the CI selection reads only selection device paths under the read trace (P7③a RED R3)', async (t) => {
+  const { selectionDevicePaths } = await needCi('selectionDevicePaths', 'R3');
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'evidence-selector-device-')));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const head = git(REPO_ROOT, 'rev-parse', 'HEAD');
+  write(
+    dir,
+    'driver.mjs',
+    [
+      "import { writeFileSync } from 'node:fs';",
+      "import { pathToFileURL } from 'node:url';",
+      'const [root, head, result] = process.argv.slice(2);',
+      'const selector = await import(pathToFileURL(`${root}/scripts/agents/common/evidence-selector.mjs`).href);',
+      'const list = await import(pathToFileURL(`${root}/scripts/ci/lanes/repo-policy-test-files.mjs`).href);',
+      "const tests = list.selectTestFiles(root, ['--suite', 'agent-workflow']);",
+      'const index = Object.fromEntries(tests.map((test) => [test, { wall: 1, exit: 0, reads: {}, closed: true }]));',
+      'const ran = [];',
+      'const code = await selector.ciRun({',
+      '  root,',
+      '  tests,',
+      "  context: JSON.stringify({ schema: selector.CI_CONTEXT_SCHEMA, mode: 'pr', base: head, head, changes: [{ status: 'M', path: 'docs/p7-sample.md' }] }),",
+      '  environment: {},',
+      "  fetch: () => ({ state: 'fetched', runId: 1, value: { schema: 'evidence-selector-index/v1', commit: head, runtime: { node: process.version }, index } }),",
+      '  run: (command, args) => { ran.push(args); return { status: 0 }; },',
+      '  out: () => {},',
+      '});',
+      'writeFileSync(result, JSON.stringify({ code, ran }));',
+      '',
+    ].join('\n'),
+  );
+  const traceFile = join(dir, 'trace.json');
+  execFileSync(
+    process.execPath,
+    [
+      join(REPO_ROOT, 'scripts/agents/common/runner-read-trace.mjs'),
+      '--header',
+      `device paths sha256:${'0'.repeat(64)}`,
+      '--out',
+      traceFile,
+      '--log',
+      join(dir, 'trace.log'),
+      '--root',
+      REPO_ROOT,
+      '--',
+      process.execPath,
+      join(dir, 'driver.mjs'),
+      REPO_ROOT,
+      head,
+      join(dir, 'result.json'),
+    ],
+    { encoding: 'utf8' },
+  );
+  // Every test is closed and reads nothing: the docs change leaves the whole suite out and runs nothing.
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8')), {
+    code: 0,
+    ran: [],
+  });
+  const device = selectionDevicePaths(REPO_ROOT);
+  const trace = JSON.parse(readFileSync(traceFile, 'utf8'));
+  const outside = trace.reads.filter(
+    ({ path, kinds }) =>
+      path !== '' &&
+      path !== '.' &&
+      !device.files.includes(path) &&
+      !device.prefixes.some((prefix) => path.startsWith(prefix)) &&
+      !(kinds.every((kind) => kind === 'list') && path.startsWith('scripts')),
+  );
+  assert.deepEqual(outside, []);
+});
+
+// The index the dev push CI run built (`source.kind: 'ci'`, as `fetch` writes it).
+const writeCiIndex = (root, path, commit, index) => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(
+    path,
+    JSON.stringify({
+      schema: 'evidence-selector-index/v1',
+      commit,
+      runtime: { node: process.version },
+      source: { kind: 'ci', runId: '1' },
+      index,
+    }),
+  );
+};
+// The plan fixture's index with every test exit 0, and t/ag-w an agent workflow test without a closed trace.
+const CI_PLAN_INDEX = {
+  ...Object.fromEntries(
+    Object.entries(PLAN_REPO_INDEX).map(([test, entry]) => [test, { ...entry, exit: 0 }]),
+  ),
+  't/ag-w.test.mjs': { wall: 20, exit: 0, reads: { 'other/w.mjs': ['read'] }, closed: false },
+};
+function ciPlanRepo(t) {
+  const r = planRepo(t);
+  write(r.root, 't/ag-w.test.mjs', '\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'ag-w');
+  return { root: r.root, base: git(r.root, 'rev-parse', 'HEAD') };
+}
+
+test('the run plan lists the tests the CI leaves out as closed and unaffected, not as gap rows (P7③a RED R4)', async (t) => {
+  const { writeRunPlan, indexPath } = await load();
+  const { runnerGapIssues, GAP_RECEIVERS } =
+    await import('../../../agents/common/evidence-summary.mjs');
+  const r = ciPlanRepo(t);
+  writeCiIndex(r.root, indexPath(r.root, r.base), r.base, CI_PLAN_INDEX);
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  git(r.root, 'commit', '-qam', 'lib');
+  const out = join(r.root, '.artifacts/run/plan.json');
+  const { plan } = await writeRunPlan(r.root, { base: r.base, out, limitSeconds: 100 });
+  assert.equal(plan.mode, 'select');
+  assert.ok(
+    plan.ci && plan.closedUnaffected,
+    'P7③a R4: the run plan records the CI selection and its closed list',
+  );
+  assert.deepEqual(plan.ci, {
+    state: 'read',
+    suite: 'agent-workflow',
+    mode: 'select',
+    reason: 'closed-unaffected-excluded',
+    run: 1,
+    excluded: 1,
+  });
+  // t/ag-v is closed and unaffected: the CI leaves it out, so it is no gap. t/ag-w has no closed trace: the CI runs it.
+  assert.deepEqual(plan.closedUnaffected, {
+    list: '.artifacts/run/plan.closed.txt',
+    tests: ['t/ag-v.test.mjs'],
+  });
+  assert.equal(
+    readFileSync(join(r.root, '.artifacts/run/plan.closed.txt'), 'utf8'),
+    't/ag-v.test.mjs\n',
+  );
+  const list = '.artifacts/run/plan.unselected-ci.txt';
+  assert.deepEqual(plan.gaps, [
+    {
+      check: 't/b.test.mjs',
+      reason: 'selected (R2) but past the local limit of 100s (4-lane estimate)',
+      receiver: 'ci',
+    },
+    {
+      check: `2 target tests the selector did not select (list ${list})`,
+      reason: `no selection rule (R1-R4) took them from the read index of base ${r.base.slice(0, 12)}`,
+      receiver: 'ci',
+    },
+  ]);
+  assert.equal(readFileSync(join(r.root, list), 'utf8'), 't/ag-w.test.mjs\nt/u.test.mjs\n');
+  assert.deepEqual(plan.unselected, { [list]: 2 });
+  assert.ok(!plan.gaps.some((gap) => gap.check.includes('t/ag-v.test.mjs')));
+  // The gap rows carried into the runner evidence pass the evidence summary check with its three receivers unchanged.
+  assert.deepEqual(GAP_RECEIVERS, ['ci', 'post-run', 'none']);
+  assert.deepEqual(runnerGapIssues(plan.gaps), []);
+});
+
+test('a suite test has its CI lane on only when the CI selection runs it (P7③a RED R4)', async (t) => {
+  const { knuCiLanes } = await load();
+  const r = ciPlanRepo(t);
+  const lanes = (ciRun) => knuCiLanes(r.root, ['lib/a.mjs'], { ciRun });
+  const select = await lanes({ mode: 'select', run: new Set(['t/ag-w.test.mjs']) });
+  assert.equal(
+    select.laneOn('t/ag-v.test.mjs'),
+    false,
+    'P7③a R4: a test the CI leaves out has its lane off',
+  );
+  assert.equal(select.laneOn('t/ag-w.test.mjs'), true);
+  assert.equal(select.laneOn('t/u.test.mjs'), true);
+  const unknown = await lanes(null);
+  assert.equal(unknown.laneOn('t/ag-v.test.mjs'), false);
+  assert.equal(unknown.laneOn('t/u.test.mjs'), true);
+  assert.equal((await lanes({ mode: 'full' })).laneOn('t/ag-v.test.mjs'), true);
+});
+
+test('with an index the CI did not build the run plan runs every target test (P7③a RED R4)', async (t) => {
+  const { runPlan, indexPath } = await load();
+  const r = ciPlanRepo(t);
+  // `index` builds the index in a local clone. The CI selects from the index its dev push run built and the plan's times
+  // are that run's, so the plan reads no other index: the round runs every target test, as without an index.
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, CI_PLAN_INDEX, { kind: 'local' });
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  git(r.root, 'commit', '-qam', 'lib');
+  const { plan, lists } = await runPlan(r.root, {
+    base: r.base,
+    out: join(r.root, '.artifacts/p.json'),
+    limitSeconds: 100,
+  });
+  assert.equal(plan.mode, 'full', 'P7③a R4: a local index is not the base index of the run plan');
+  assert.equal(plan.reason, 'index-not-from-ci');
+  assert.equal(plan.index.matchesBase, false);
+  assert.equal(plan.local.length, plan.universe);
+  assert.deepEqual(plan.gaps, []);
+  assert.deepEqual(plan.closedUnaffected, { list: null, tests: [] });
+  assert.deepEqual(lists, {});
+  // With the index the CI built, a selection device path makes the CI run the whole suite: the suite's rows go to ci.
+  writeIndex(r.root, indexPath(r.root, r.base), r.base, CI_PLAN_INDEX);
+  write(
+    r.root,
+    'scripts/ci/lanes/classify-changes.mjs',
+    `${readFileSync(join(r.root, 'scripts/ci/lanes/classify-changes.mjs'), 'utf8')}// x\n`,
+  );
+  git(r.root, 'commit', '-qam', 'device');
+  const device = await runPlan(r.root, {
+    base: r.base,
+    out: join(r.root, '.artifacts/p.json'),
+    limitSeconds: 100,
+  });
+  assert.equal(device.plan.mode, 'select');
+  assert.equal(device.plan.ci.mode, 'full');
+  assert.equal(
+    device.plan.ci.reason,
+    'selection-device-changed: scripts/ci/lanes/classify-changes.mjs',
+  );
+  assert.deepEqual(device.plan.closedUnaffected, { list: null, tests: [] });
+});
+
+test('the run plan resolves --base to the merge-base with HEAD and writes its index and changed paths (P7③a RED R4)', async (t) => {
+  const { runPlan, indexPath } = await load();
+  const r = ciPlanRepo(t);
+  writeCiIndex(r.root, indexPath(r.root, r.base), r.base, CI_PLAN_INDEX);
+  const main = git(r.root, 'rev-parse', '--abbrev-ref', 'HEAD');
+  git(r.root, 'checkout', '-qb', 'side');
+  write(r.root, 'side/x.mjs', 'export const x = 1;\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'side');
+  const side = git(r.root, 'rev-parse', 'HEAD');
+  git(r.root, 'checkout', '-q', main);
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  git(r.root, 'commit', '-qam', 'lib');
+  const { plan } = await runPlan(r.root, { base: side, out: join(r.root, '.artifacts/p.json') });
+  assert.equal(plan.base, r.base, 'P7③a R4: the plan compares from the merge-base');
+  assert.equal(plan.requestedBase, side);
+  assert.equal(plan.index.matchesBase, true);
+  assert.equal(plan.mode, 'select');
+  assert.deepEqual(plan.changedPaths, ['lib/a.mjs']);
+});
+
+// A stub of `gh`: run list answers `runs`, run download writes `file` (a value or text) as <sha>.json.
+function ghStub({ runs = [{ databaseId: 7 }], listStatus = 0, download = 0, file }) {
+  const calls = [];
+  const run = (command, args) => {
+    calls.push([command, ...args]);
+    if (args[0] === 'run' && args[1] === 'list')
+      return { status: listStatus, stdout: listStatus ? '' : JSON.stringify(runs), stderr: '' };
+    if (args[0] === 'run' && args[1] === 'download') {
+      if (download !== 0) return { status: download, stdout: '', stderr: 'no artifact' };
+      const dir = args[args.indexOf('--dir') + 1];
+      const name = args[args.indexOf('--name') + 1];
+      const sha = name.slice('evidence-selector-index-'.length);
+      writeFileSync(
+        join(dir, `${sha}.json`),
+        typeof file === 'string' ? file : JSON.stringify(file),
+      );
+      return { status: 0, stdout: '', stderr: '' };
+    }
+    return { status: 1, stdout: '', stderr: 'unexpected' };
+  };
+  return { run, calls };
+}
+
+test('fetch takes the dev push run artifact of a commit and names why it has none (P7③a RED R5)', async () => {
+  const { fetchIndex } = await needCi('fetchIndex', 'R5');
+  const sha = 'b'.repeat(40);
+  const good = { schema: 'evidence-selector-index/v1', commit: sha, index: { 't/a.test.mjs': {} } };
+  const stub = ghStub({ file: good });
+  assert.deepEqual(fetchIndex('/repo', { sha, repository: 'o/r', run: stub.run }), {
+    state: 'fetched',
+    runId: 7,
+    value: good,
+  });
+  assert.deepEqual(stub.calls[0], [
+    'gh',
+    'run',
+    'list',
+    '--workflow',
+    'ci.yml',
+    '--branch',
+    'dev',
+    '--event',
+    'push',
+    '--commit',
+    sha,
+    '--json',
+    'databaseId',
+    '--limit',
+    '20',
+    '--repo',
+    'o/r',
+  ]);
+  assert.deepEqual(stub.calls[1].slice(0, 6), [
+    'gh',
+    'run',
+    'download',
+    '7',
+    '--name',
+    `evidence-selector-index-${sha}`,
+  ]);
+  const state = (options) => fetchIndex('/repo', { sha, run: ghStub(options).run }).state;
+  assert.equal(state({ listStatus: 1 }), 'gh-failed');
+  assert.equal(state({ runs: [] }), 'run-not-found');
+  assert.equal(state({ download: 1 }), 'artifact-missing');
+  assert.equal(state({ file: '{' }), 'index-unreadable');
+  assert.equal(state({ file: { ...good, schema: 'other/v1' } }), 'index-schema-mismatch');
+  assert.equal(state({ file: { ...good, commit: 'c'.repeat(40) } }), 'index-commit-mismatch');
+  assert.equal(
+    fetchIndex('/repo', {
+      sha,
+      run: () => ({ error: new Error('spawn gh ENOENT'), status: null }),
+    }).state,
+    'gh-failed',
+  );
+});
+
+test('the fetch command writes only a matching index of the merge-base and the plan without one is full (P7③a RED R5)', async (t) => {
+  const { main, indexPath, runPlan } = await needCi('fetchIndex', 'R5');
+  const r = ciPlanRepo(t);
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  git(r.root, 'commit', '-qam', 'lib');
+  const messages = [];
+  const io = (fetch) => ({
+    cwd: r.root,
+    out: (line) => messages.push(line),
+    error: (line) => messages.push(line),
+    fetch,
+  });
+  const asked = [];
+  const missing = (root, { sha }) => {
+    asked.push(sha);
+    return { state: 'index-commit-mismatch' };
+  };
+  assert.equal(await main(['fetch', '--base', 'HEAD~1'], io(missing)), 1);
+  assert.match(
+    messages.at(-1),
+    new RegExp(`evidence-selector fetch ${r.base} failed: index-commit-mismatch`, 'u'),
+  );
+  assert.equal(existsSync(indexPath(r.root, r.base)), false);
+  const full = await runPlan(r.root, { base: r.base, out: join(r.root, '.artifacts/p.json') });
+  assert.equal(full.plan.mode, 'full');
+  assert.equal(full.plan.reason, 'index-missing');
+  const value = {
+    schema: 'evidence-selector-index/v1',
+    commit: r.base,
+    source: { kind: 'ci', runId: '9' },
+    index: CI_PLAN_INDEX,
+  };
+  assert.equal(
+    await main(
+      ['fetch', '--base', r.base],
+      io(() => ({ state: 'fetched', runId: 9, value })),
+    ),
+    0,
+  );
+  assert.deepEqual(JSON.parse(readFileSync(indexPath(r.root, r.base), 'utf8')), value);
+  assert.equal(
+    (await runPlan(r.root, { base: r.base, out: join(r.root, '.artifacts/p.json') })).plan.mode,
+    'select',
+  );
+  // --base is resolved to the merge-base with HEAD before the download.
+  const main2 = git(r.root, 'rev-parse', '--abbrev-ref', 'HEAD');
+  git(r.root, 'checkout', '-qb', 'side', r.base);
+  write(r.root, 'side/x.mjs', 'export const x = 1;\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'side');
+  const side = git(r.root, 'rev-parse', 'HEAD');
+  git(r.root, 'checkout', '-q', main2);
+  asked.length = 0;
+  await main(['fetch', '--base', side], io(missing));
+  assert.deepEqual(asked, [r.base]);
+  assert.equal(await main(['fetch'], io(missing)), 2);
+  assert.equal(await main(['fetch', '--base', 'no-such-commit'], io(missing)), 2);
+});
+
+// The CI row fixture: two agent workflow suite tests (t/ag-*), one failing when FAIL is set in its file.
+function ciRowRepo(t, { failing = false } = {}) {
+  const r = planRepo(t);
+  write(r.root, 't/ag-v.test.mjs', "import test from 'node:test';\ntest('v', () => {});\n");
+  write(
+    r.root,
+    't/ag-x.test.mjs',
+    failing
+      ? "import test from 'node:test';\ntest('x', () => { throw new Error('x fails'); });\n"
+      : "import test from 'node:test';\ntest('x', () => {});\n",
+  );
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'row');
+  return { root: r.root, before: r.base, head: git(r.root, 'rev-parse', 'HEAD') };
+}
+const SUITE_FIXTURE = ['t/ag-v.test.mjs', 't/ag-x.test.mjs'];
+const ciEnvironment = (t) => {
+  const temp = realpathSync(mkdtempSync(join(tmpdir(), 'evidence-selector-runner-')));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  return {
+    RUNNER_TEMP: temp,
+    GITHUB_STEP_SUMMARY: join(temp, 'summary.md'),
+    GITHUB_RUN_ID: '42',
+  };
+};
+const fullContext = (before, head, changes) =>
+  JSON.stringify({
+    schema: 'knu-agent-ci/v1',
+    mode: 'full',
+    base: before,
+    head,
+    strategy: 'event-sha',
+    changes,
+  });
+
+test('the dev push row builds the commit index of every target test and fails on a failed suite test (P7③a RED R5)', async (t) => {
+  const { ciRun, ciIndexOutput } = await needCi('ciRun', 'R5');
+  for (const failing of [false, true]) {
+    const r = ciRowRepo(t, { failing });
+    const environment = ciEnvironment(t);
+    const lines = [];
+    const code = await ciRun({
+      root: r.root,
+      tests: SUITE_FIXTURE,
+      context: fullContext(null, r.head, null),
+      environment,
+      fetch: () => assert.fail('no pushed range: nothing to fetch'),
+      out: (line) => lines.push(line),
+      concurrency: 2,
+    });
+    assert.equal(code, failing ? 1 : 0, `failing ${failing}`);
+    const index = JSON.parse(readFileSync(ciIndexOutput(r.head, environment), 'utf8'));
+    assert.equal(index.schema, 'evidence-selector-index/v1');
+    assert.equal(index.commit, r.head);
+    assert.deepEqual(index.source, { kind: 'ci', runId: '42' });
+    assert.equal(index.runtime.node, process.version);
+    assert.deepEqual(Object.keys(index.index), [
+      't/a.test.mjs',
+      't/ag-v.test.mjs',
+      't/ag-x.test.mjs',
+      't/b.test.mjs',
+      't/u.test.mjs',
+    ]);
+    assert.equal(index.index['t/ag-x.test.mjs'].exit, failing ? 1 : 0);
+    assert.equal(index.index['t/ag-v.test.mjs'].closed, true);
+    const summary = readFileSync(environment.GITHUB_STEP_SUMMARY, 'utf8');
+    assert.match(summary, /^- mode: full \(dev push\)/mu);
+    assert.match(summary, new RegExp(`artifact evidence-selector-index-${r.head}`, 'u'));
+    assert.match(
+      summary,
+      failing ? /^- failed suite tests: `t\/ag-x\.test\.mjs`$/mu : /^- failed suite tests: none$/mu,
+    );
+    assert.match(
+      summary,
+      /^- missed by the pull request selection: not checked \(no-pushed-range\)$/mu,
+    );
+  }
+});
+
+// OSS-RL P7 ③a operator sweep: the input edges the CI selection reads (git name-status, the import walk, the CI context,
+// the index output path), the closing checks a fixture of the RED tests did not separate, fetch moving on to the next
+// run, and the dev push row's per-test lines and other-suite failures.
+test('the changed paths, the import walk, the CI context and the index path read their input edges (P7③a operator sweep)', async (t) => {
+  const { nameStatus, importClosure, readCiContext, ciIndexOutput } = await needCi(
+    'readCiContext',
+    'R3',
+  );
+  assert.deepEqual(nameStatus('A\0a\0D\0d\0T\0t\0M\0m\0'), [
+    { status: 'A', path: 'a' },
+    { status: 'D', path: 'd' },
+    { status: 'M', path: 't' },
+    { status: 'M', path: 'm' },
+  ]);
+  // A status without its path ends the list.
+  assert.deepEqual(nameStatus('M\0a\0D'), [{ status: 'M', path: 'a' }]);
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'evidence-selector-closure-')));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const root = join(parent, 'repo');
+  mkdirSync(join(root, 'dir'), { recursive: true });
+  writeFileSync(join(parent, 'outside.mjs'), '');
+  writeFileSync(
+    join(root, 'a.mjs'),
+    "import './b.mjs';\nimport './missing.mjs';\nimport '../outside.mjs';\n",
+  );
+  writeFileSync(join(root, 'b.mjs'), '');
+  // A directory entry cannot be read and is skipped; a missing module and one outside the root are not walked.
+  assert.deepEqual(importClosure(root, ['dir', 'a.mjs']), ['a.mjs', 'b.mjs', 'dir']);
+  const schema = 'knu-agent-ci/v1';
+  const sha = 'a'.repeat(40);
+  assert.equal(readCiContext(JSON.stringify({ schema, mode: 'push' })), null);
+  assert.equal(readCiContext(JSON.stringify({ schema: 'other/v1', mode: 'pr' })), null);
+  assert.deepEqual(
+    readCiContext(
+      JSON.stringify({
+        schema,
+        mode: 'pr',
+        base: 'main',
+        head: 'h',
+        changes: [{ path: 'b', status: 'M' }],
+      }),
+    ),
+    { mode: 'pr', base: null, head: 'h', changes: [{ path: 'b', status: 'M' }] },
+  );
+  // A change entry it does not know makes the changes unknown (the row runs the whole suite), not a shorter list.
+  for (const entry of [{ path: 'a', status: 'R' }, { path: 1, status: 'M' }, null])
+    assert.equal(
+      readCiContext(
+        JSON.stringify({ schema, mode: 'pr', changes: [entry, { path: 'b', status: 'M' }] }),
+      ).changes,
+      null,
+      `P7③a review r1: an unknown change entry makes the changes unknown (${JSON.stringify(entry)})`,
+    );
+  assert.deepEqual(readCiContext(JSON.stringify({ schema, mode: 'full', base: sha, head: 5 })), {
+    mode: 'full',
+    base: sha,
+    head: null,
+    changes: null,
+  });
+  assert.equal(
+    ciIndexOutput('s', { RUNNER_TEMP: '/runner' }),
+    '/runner/evidence-selector-index/s.json',
+  );
+  assert.equal(ciIndexOutput('s', {}), join(tmpdir(), 'evidence-selector-index', 's.json'));
+});
+
+test('the CI selection runs an entry without reads and a node_modules reader when any changed path is a dependency file (P7③a operator sweep)', async () => {
+  const { ciSelection } = await needCi('ciSelection', 'R3');
+  const entries = {
+    's/none.test.mjs': { reads: null, closed: true, exit: 0 },
+    's/nm.test.mjs': { reads: { 'node_modules/x/i.js': ['read'] }, closed: true, exit: 0 },
+    's/c.test.mjs': { reads: { 'lib/c.mjs': ['read'] }, closed: true, exit: 0 },
+  };
+  const selection = ciSelection({
+    entries,
+    indexCommit: 'b'.repeat(40),
+    changes: [
+      { status: 'M', path: 'pnpm-lock.yaml' },
+      { status: 'M', path: 'docs/x.md' },
+    ],
+    suiteTests: Object.keys(entries),
+    device: { files: [], prefixes: [] },
+  });
+  assert.deepEqual(selection.run, ['s/none.test.mjs', 's/nm.test.mjs']);
+  assert.deepEqual(
+    selection.excluded.map(({ test }) => test),
+    ['s/c.test.mjs'],
+  );
+});
+
+test('fetch fails on a failed list and tries the next run after a run without a usable index (P7③a operator sweep)', async () => {
+  const { fetchIndex } = await needCi('fetchIndex', 'R5');
+  const sha = 'b'.repeat(40);
+  const good = { schema: 'evidence-selector-index/v1', commit: sha, index: {} };
+  assert.equal(
+    fetchIndex('/repo', {
+      sha,
+      run: (command, args) =>
+        args[1] === 'list'
+          ? { status: 1, stdout: JSON.stringify([{ databaseId: 7 }]), stderr: 'failed' }
+          : assert.fail('no download after a failed list'),
+    }).state,
+    'gh-failed',
+  );
+  assert.equal(
+    fetchIndex('/repo', { sha, run: ghStub({ file: { ...good, index: 'x' } }).run }).state,
+    'index-schema-mismatch',
+  );
+  const twoRuns = (first) => (command, args) => {
+    if (args[1] === 'list')
+      return { status: 0, stdout: JSON.stringify([{ databaseId: 1 }, { databaseId: 2 }]) };
+    const value = args[2] === '1' ? first : good;
+    if (value === 'missing') return { status: 1, stdout: '', stderr: 'no artifact' };
+    writeFileSync(
+      join(args[args.indexOf('--dir') + 1], `${sha}.json`),
+      typeof value === 'string' ? value : JSON.stringify(value),
+    );
+    return { status: 0, stdout: '', stderr: '' };
+  };
+  for (const first of [
+    'missing',
+    '{',
+    { ...good, schema: 'other/v1' },
+    { ...good, commit: 'c'.repeat(40) },
+  ])
+    assert.deepEqual(
+      fetchIndex('/repo', { sha, run: twoRuns(first) }),
+      { state: 'fetched', runId: 2, value: good },
+      JSON.stringify(first),
+    );
+});
+
+test('the dev push row prints each test result and names failed tests of other suites without fetching an unknown range (P7③a operator sweep)', async (t) => {
+  const { ciRun } = await needCi('ciRun', 'R5');
+  const r = ciRowRepo(t);
+  write(
+    r.root,
+    't/u.test.mjs',
+    "import test from 'node:test';\ntest('u', () => { throw new Error('u fails'); });\n",
+  );
+  git(r.root, 'commit', '-qam', 'u fails');
+  const head = git(r.root, 'rev-parse', 'HEAD');
+  const environment = ciEnvironment(t);
+  const lines = [];
+  const code = await ciRun({
+    root: r.root,
+    tests: SUITE_FIXTURE,
+    // A known base without the changed paths (they were too long to hand over) is no range to check.
+    context: fullContext(r.before, head, null),
+    environment,
+    fetch: () => assert.fail('no changed paths: nothing to fetch'),
+    out: (line) => lines.push(line),
+    concurrency: 2,
+  });
+  assert.equal(code, 0);
+  assert.ok(
+    lines.some((line) => line.startsWith('ok t/ag-v.test.mjs ')),
+    'ok line',
+  );
+  assert.ok(
+    lines.some((line) => line.startsWith('not ok t/u.test.mjs ')),
+    'not ok line',
+  );
+  const summary = readFileSync(environment.GITHUB_STEP_SUMMARY, 'utf8');
+  assert.match(
+    summary,
+    /^- failed tests of other suites under the read trace \(this row does not fail on them; their own rows run them without the trace\): `t\/u\.test\.mjs`$/mu,
+    'P7③a review r1: the dev push row says it does not fail on other suites under the trace',
+  );
+  assert.match(summary, /^- failed suite tests: none$/mu);
+});
+
+test('the dev push row names a failed suite test the pull request selection of the pushed range left out (P7③a RED R6)', async (t) => {
+  const { ciRun, missReport } = await needCi('missReport', 'R6');
+  const before = 'd'.repeat(40);
+  const changes = [{ status: 'M', path: 'lib/a.mjs' }];
+  const device = { files: [], prefixes: [] };
+  const beforeIndex = {
+    't/ag-v.test.mjs': { wall: 1, exit: 0, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+    't/ag-x.test.mjs': { wall: 1, exit: 0, reads: { 'other/x.mjs': ['read'] }, closed: true },
+  };
+  const fetched = {
+    state: 'fetched',
+    runId: 3,
+    value: { index: beforeIndex, runtime: { node: process.version } },
+  };
+  const report = missReport({
+    failed: ['t/ag-v.test.mjs', 't/ag-x.test.mjs'],
+    before,
+    changes,
+    suiteTests: SUITE_FIXTURE,
+    device,
+    fetched,
+    runtime: process.version,
+  });
+  assert.deepEqual(report, {
+    state: 'checked',
+    selection: 'select',
+    reason: 'closed-unaffected-excluded',
+    missed: ['t/ag-x.test.mjs'],
+  });
+  assert.deepEqual(
+    missReport({
+      failed: ['t/ag-x.test.mjs'],
+      before,
+      changes,
+      suiteTests: SUITE_FIXTURE,
+      device,
+      fetched: { state: 'run-not-found' },
+    }),
+    { state: 'not-checked', reason: 'run-not-found', missed: [] },
+  );
+  assert.deepEqual(
+    missReport({ failed: [], before: null, changes, suiteTests: SUITE_FIXTURE, device, fetched }),
+    { state: 'not-checked', reason: 'no-pushed-range', missed: [] },
+  );
+  // Through the row: the before commit's index from its dev push run, the pushed range from the plan.
+  const r = ciRowRepo(t, { failing: true });
+  for (const [answer, line] of [
+    [
+      {
+        ...fetched,
+        value: {
+          schema: 'evidence-selector-index/v1',
+          commit: r.before,
+          runtime: { node: process.version },
+          index: beforeIndex,
+        },
+      },
+      new RegExp(
+        `^- missed by the pull request selection of ${r.before.slice(0, 12)}\\.\\.${r.head.slice(0, 12)} \\(select\\): \`t/ag-x\\.test\\.mjs\`$`,
+        'mu',
+      ),
+    ],
+    [
+      { state: 'artifact-missing' },
+      /^- missed by the pull request selection: not checked \(artifact-missing\)$/mu,
+    ],
+  ]) {
+    const environment = ciEnvironment(t);
+    const asked = [];
+    const code = await ciRun({
+      root: r.root,
+      tests: SUITE_FIXTURE,
+      context: fullContext(r.before, r.head, changes),
+      environment,
+      fetch: (root, { sha }) => {
+        asked.push(sha);
+        return answer;
+      },
+      out: () => {},
+      concurrency: 2,
+    });
+    assert.equal(code, 1);
+    assert.deepEqual(asked, [r.before]);
+    assert.match(readFileSync(environment.GITHUB_STEP_SUMMARY, 'utf8'), line);
+  }
+});
+
+test('the pull request row runs the CI selection from the base index and names the tests it left out (P7③a RED R5)', async (t) => {
+  const { ciRun } = await needCi('ciRun', 'R5');
+  const r = ciRowRepo(t);
+  const prContext = (changes) =>
+    JSON.stringify({
+      schema: 'knu-agent-ci/v1',
+      mode: 'pr',
+      base: r.before,
+      head: r.head,
+      strategy: 'merge-base',
+      changes,
+    });
+  const index = {
+    't/ag-v.test.mjs': { wall: 1, exit: 0, reads: { 'other/v.mjs': ['read'] }, closed: true },
+    't/ag-x.test.mjs': { wall: 1, exit: 0, reads: { 'lib/a.mjs': ['read'] }, closed: true },
+  };
+  const answer = (runtime = process.version) => ({
+    state: 'fetched',
+    runId: 5,
+    value: {
+      schema: 'evidence-selector-index/v1',
+      commit: r.before,
+      runtime: { node: runtime },
+      index,
+    },
+  });
+  const row = async ({ context, fetched = answer(), status = 0 }) => {
+    const environment = ciEnvironment(t);
+    const ran = [];
+    const asked = [];
+    const code = await ciRun({
+      root: r.root,
+      tests: SUITE_FIXTURE,
+      context,
+      environment: { ...environment, KNU_AGENT_CI: context, GH_TOKEN: 'token' },
+      fetch: (root, { sha }) => {
+        asked.push(sha);
+        return fetched;
+      },
+      run: (command, args, options) => {
+        ran.push({ args, env: options.env });
+        return { status };
+      },
+      out: () => {},
+    });
+    return { code, ran, asked, summary: readFileSync(environment.GITHUB_STEP_SUMMARY, 'utf8') };
+  };
+  const selected = await row({ context: prContext([{ status: 'M', path: 'lib/a.mjs' }]) });
+  assert.equal(selected.code, 0);
+  assert.deepEqual(selected.asked, [r.before]);
+  assert.deepEqual(
+    selected.ran.map((call) => call.args),
+    [['--test', 't/ag-x.test.mjs']],
+  );
+  // The tests get neither the comparison nor the token.
+  assert.equal(selected.ran[0].env.KNU_AGENT_CI, undefined);
+  assert.equal(selected.ran[0].env.GH_TOKEN, undefined);
+  assert.match(selected.summary, /^- mode: select$/mu);
+  assert.match(selected.summary, /^- ran: 1 of 2 tests$/mu);
+  assert.match(
+    selected.summary,
+    /^- excluded: 1 \(closed in the base index, exit 0, read no changed path\)$/mu,
+  );
+  assert.match(selected.summary, /^ {2}- `t\/ag-v\.test\.mjs`$/mu);
+  assert.match(
+    selected.summary,
+    new RegExp(`^- base index: evidence-selector-index-${r.before} \\(run 5\\)$`, 'mu'),
+  );
+  assert.equal(
+    (await row({ context: prContext([{ status: 'M', path: 'lib/a.mjs' }]), status: 1 })).code,
+    1,
+  );
+  // Whole suite, each with its reason.
+  const whole = async (options, reason, fetches = true) => {
+    const result = await row(options);
+    assert.deepEqual(
+      result.ran.map((call) => call.args),
+      [['--test', ...SUITE_FIXTURE]],
+      reason,
+    );
+    assert.match(
+      result.summary,
+      new RegExp(`^- mode: full \\(${reason.replace(/[.()]/gu, '\\$&')}\\)$`, 'mu'),
+    );
+    assert.equal(result.asked.length, fetches ? 1 : 0, reason);
+  };
+  await whole(
+    { context: prContext([{ status: 'M', path: 'scripts/ci/lanes/repo-policy-test-files.mjs' }]) },
+    'selection-device-changed: scripts/ci/lanes/repo-policy-test-files.mjs',
+    false,
+  );
+  await whole(
+    {
+      context: prContext([{ status: 'M', path: 'lib/a.mjs' }]),
+      fetched: { state: 'run-not-found' },
+    },
+    'run-not-found',
+  );
+  await whole(
+    { context: prContext([{ status: 'M', path: 'lib/a.mjs' }]), fetched: answer('v0.0.0') },
+    'runtime-changed',
+  );
+  await whole({ context: prContext(null) }, 'changes-unknown', false);
+  await whole({ context: '{' }, 'changes-unknown', false);
 });

@@ -94,12 +94,15 @@ Claude knu-review의 같은 절과 같습니다.
   최상위 `gaps[]`에 그대로 옮깁니다(그 runner 기록 JSON을 `review-run --runner-evidence`로 줌). 받는 곳이 `post-run`인 행의 test는
   리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지
   않습니다. 그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖 targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서
-  결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은 `--base` commit의 index
+  결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교
+  base와 같음. run plan `base`·`requestedBase`·`changedPaths`) 그 commit의 index
   (`.artifacts/tools/evidence-selector/index/<sha>.json`)로 고르고, index가 없거나 base와 다르면 `mode: full`(대상 전체, 상한·공백
-  행 없음)입니다. 1회차 runner 때 그 index가 없으면 1회차 리뷰를 기다리는 동안
-  `node scripts/htyc.mjs common:evidence-selector index --base <base sha>`를 한 판 돌립니다(독립 clone, 무거운 결정적 검사 한 판
-  규칙, 이 저장소에서 약 4.4분. 그 시간은 runner 시간과 따로 적음). 2회차부터 그 index로 고릅니다. 같은 base의 index가 이미 있으면
-  1회차부터 고르고, 리뷰 중 base가 바뀌면 그 회차는 `mode: full`이며 같은 규칙으로 새 base index를 만듭니다. 상위 집합 suite와 그
+  행 없음)입니다. 그 index는 1회차 runner 전에 `node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`로 그 commit의
+  `dev` push CI run artifact를 받고, 받지 못하면 그 회차는 `mode: full`입니다(`index` 하위 명령은 남지만 plan은 CI가 만든 index만
+  읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로 받습니다.
+  `plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일
+  (`<out-dir>/run-plan.closed.txt`)을 둡니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
+  test, run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다. 상위 집합 suite와 그
   부분 집합을 함께 돌지 않고(인자 없는 `pnpm test:repo-policy`는 `--suite repo-policy`·`--suite agent-workflow`를 모두 포함),
   포맷·lint는 CI와 같은 바뀐 경로 범위로 돌리며(basis 대비 바뀐 경로만. 저장소 전체 `prettier . -c`는 쓰지 않음), 무거운 suite끼리
   병렬로 돌리지 않습니다.

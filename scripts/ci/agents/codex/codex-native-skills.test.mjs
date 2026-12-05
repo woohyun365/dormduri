@@ -495,8 +495,6 @@ test('the Codex review and settle skills carry the run plan and the evidence sum
     '받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다',
     '두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지 않습니다',
     'index가 없거나 base와 다르면 `mode: full`',
-    '1회차 리뷰를 기다리는 동안',
-    '2회차부터 그 index로 고릅니다',
     '상위 집합 suite와 그 부분 집합을 함께 돌지 않고',
     '포맷·lint는 CI와 같은 바뀐 경로 범위로 돌리며',
     '무거운 suite끼리 병렬로 돌리지 않습니다',
@@ -537,4 +535,28 @@ test('the Codex review and settle skills carry the run plan and the evidence sum
   ])
     for (const id of ['OSS-CORE P1', '등록부 S40'])
       assert.ok(!text.includes(id), `P7② R6: ${name} names ${id}`);
+});
+
+// OSS-RL P7 ③a RED R7 (plan 3.8 "③a agent harness CI 하위 선택 PR contract" goals 3·4): the Codex runner takes the base
+// index with `fetch`, the run plan resolves the merge-base and lists the closed unaffected tests, which are no gap rows.
+test('the Codex review skill takes the CI index and lists the closed unaffected tests (P7③a RED R7)', () => {
+  const environment = dispatchSection(read(skillPath('knu-review')))
+    .bullets.find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`--base`를 HEAD와의 merge-base로 풀어',
+    '`node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`',
+    '받지 못하면 그 회차는 `mode: full`입니다',
+    '`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다',
+    '`plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일',
+    '`<out-dir>/run-plan.closed.txt`',
+    'run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다',
+  ])
+    assert.ok(environment.includes(phrase), `P7③a R7: Codex Runner 환경: ${phrase}`);
+  for (const old of [
+    '`node scripts/htyc.mjs common:evidence-selector index --base <base sha>`를 한 판 돌립니다',
+    '1회차 리뷰를 기다리는 동안',
+    '2회차부터 그 index로 고릅니다',
+  ])
+    assert.ok(!environment.includes(old), `P7③a R7: old Codex Runner 환경 sentence: ${old}`);
 });

@@ -313,6 +313,71 @@ export function planComparison({
   return { mode, rows, failOpen, uncovered };
 }
 
+// The agent workflow row's comparison (OSS-RL P7 ③a): the row checks out one commit, so the plan hands it the mode, the
+// comparison base and head and the changed paths with their status in KNU_AGENT_CI, and the suite runner gives the suite
+// to the agent harness's own sub-selection (scripts/agents/common/evidence-selector.mjs `ciRun`). A pull request selects
+// from the base index of the merge-base; a dev push runs the whole suite under the read trace as that commit's index,
+// which needs the installed workspace for the other suite's tests, so the full run's agent workflow row installs. The
+// changes are null (the row runs the whole suite) for an imprecise comparison or when their JSON passes
+// AGENT_CHANGES_BYTES: the row gets them in one environment string (Linux takes at most 128 KiB per string) and again,
+// escaped, inside CI_ROW.
+export const AGENT_ROW = 'agent-workflow';
+export const AGENT_CI_ENV = 'KNU_AGENT_CI';
+export const AGENT_CI_SCHEMA = 'knu-agent-ci/v1';
+export const AGENT_CHANGES_BYTES = 32 * 1024;
+
+export function changesForComparison(comparison, cwd = process.cwd()) {
+  const output = execFileSync(
+    'git',
+    [
+      'diff',
+      '--name-status',
+      '--no-renames',
+      '--diff-filter=ACDMRTUXB',
+      '-z',
+      comparison.base,
+      comparison.head,
+    ],
+    { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 },
+  );
+  const fields = output.split('\0');
+  const changes = [];
+  for (let index = 0; index + 1 < fields.length && fields[index]; index += 2)
+    changes.push({
+      status: ['A', 'D'].includes(fields[index][0]) ? fields[index][0] : 'M',
+      path: fields[index + 1].replaceAll('\\', '/').replace(/^\.\//u, ''),
+    });
+  return changes;
+}
+
+export function agentRowContext({ mode, comparison, precise, changes = null }) {
+  return {
+    schema: AGENT_CI_SCHEMA,
+    mode,
+    base: comparison?.base ?? null,
+    head: comparison?.head ?? null,
+    strategy: comparison?.strategy ?? 'fail-open',
+    changes:
+      precise &&
+      Array.isArray(changes) &&
+      Buffer.byteLength(JSON.stringify(changes)) <= AGENT_CHANGES_BYTES
+        ? changes
+        : null,
+  };
+}
+
+export function withAgentContext(rows, context) {
+  return rows.map((row) =>
+    row.id === AGENT_ROW
+      ? {
+          ...row,
+          ...(context.mode === 'full' ? { install: 'workspace' } : {}),
+          env: { ...row.env, [AGENT_CI_ENV]: JSON.stringify(context) },
+        }
+      : row,
+  );
+}
+
 // A push to dev runs every row (Owner CI-Q6); the other events run the pull request plan.
 export function planMode({ eventName, ref }) {
   return eventName === 'push' && ref === 'refs/heads/dev' ? 'full' : 'pr';
@@ -421,6 +486,18 @@ export function planGithubEvent({
   const precise = !comparisonError && ['event-sha', 'merge-base'].includes(comparison?.strategy);
   const formatting =
     precise && mode === 'pr' && !plan.failOpen ? formattingScope(changedPaths) : 'full';
+  if (plan.rows.some((row) => row.id === AGENT_ROW)) {
+    let changes = null;
+    try {
+      changes = precise ? changesForComparison(comparison, cwd) : null;
+    } catch {
+      changes = null;
+    }
+    plan.rows = withAgentContext(
+      plan.rows,
+      agentRowContext({ mode, comparison, precise, changes }),
+    );
+  }
   const byProfile = rowsByProfile(plan.rows);
   const outputs = {
     mode,

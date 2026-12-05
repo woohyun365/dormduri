@@ -62,7 +62,7 @@ plan               # root 설치 뒤 nx affected -t <CI target> --explain → pr
   ├─ db            # PostgreSQL: api, api-integration-1-of-2, api-integration-2-of-2, backoffice-api, shared(database)
   ├─ browser       # PostgreSQL + Playwright headless shell: web, backoffice-web, e2e
   ├─ container     # docker: infra-scripts(container config 검사)
-  └─ governance    # 도구 test·formatting: repo-policy, repo-tools, agent-workflow(pnpm·설치 없음)
+  └─ governance    # 도구 test·formatting: repo-policy, repo-tools, agent-workflow(PR은 pnpm·설치 없이 하위 선택, dev push는 설치·index)
 lifecycle-gate     # 모든 pull request(plan과 무관): PR 본문 Lifecycle 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사
 CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결과를 하나의 required check로 판정(dev push는 실패 행 분류)
 ```
@@ -86,6 +86,22 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
 - `dev` push 전체 실행은 실패한 행마다 그 push 범위의 PR plan이 그 행을 골랐는지 summary에 적고, 고르지 않았으면 누락, 골랐으면
   `dev` 실패(flake·merge 경합), 앞 `dev` 전체 실행에서 이미 실패한 행이면 이어진 실패로 나눈다. 셋 다 workflow 실패다. `dev` push
   run의 concurrency group은 commit마다 달라 연속 push의 어느 run도 취소·대체되지 않는다.
+- Agent workflow 행은 agent harness 자기 선택기로 suite 안 test를 다시 고른다(`scripts/agents/common/evidence-selector.mjs`
+  `ciRun`. plan이 행 env `KNU_AGENT_CI`로 mode, 비교 base·head, 바뀐 경로와 상태를 넘기고 `run-repo-policy.mjs`가 그 env가 있을 때
+  맡김). PR은 비교 base(merge-base) commit의 `dev` push run이 올린 index artifact(`evidence-selector-index-<sha>`)를 행의 job
+  token(governance job의 `actions: read`, `GH_TOKEN`은 이 행만)으로 받아, 읽기 trace가 닫혔고 base에서 exit 0이며 바뀐 경로가
+  R1~R3(바뀐 test, 바뀐 경로 읽기(복사한 디렉터리 아래 경로 포함),
+  경로가 더해지거나 빠진 디렉터리 나열)로 닿지 않는 test만 뺀다. `node_modules/` 아래를 읽은 test는 `pnpm-lock.yaml`·
+  `pnpm-workspace.yaml`·어느 위치의 `package.json`이 바뀐 PR에서 돈다. Index를 받지 못하거나, 행의 Node.js 판이 index와 다르거나,
+  선택 장치 경로(선택기·trace와 그 import, suite 실행기, CI plan·행 실행기와 그 import, agent target, `nx.json`, 이 workflow,
+  `.github/actions/**`, root `package.json`)가 바뀌면 suite 전체를 돈다. 뺀 test와 이유는 행 step summary에 적는다. 이 제외는 base
+  index의 닫힌 trace에 근거한 관측 닫힘이라 merge 전 전체 실행을 두지 않는다.
+- `dev` push의 agent workflow 행은 설치한 뒤 policy test 전체(두 suite)를 test 파일마다 읽기 trace 아래 4개씩 돌려 그 commit의
+  index를 만들어 artifact로 올리고(보존 30일, 같은 run의 재실행은 덮어씀), agent workflow test가 하나라도 실패하면 행 실패다.
+  Trace 아래 실패한 repository policy test는 summary에만 적고 이 행을 실패시키지 않는다(그 suite 행이 trace 없이 돌아 판정). 같은 행은 push 범위(`before`..`after`)에 PR 하위 선택을 `before` commit index로 적용해 실패한 agent workflow test
+  가운데 그 선택 밖인 것을 놓침으로 summary에 적고, `before` index가 없으면 대조하지 않았다고 적는다. 놓침이 나오면 선택 상수
+  `CI_SELECTION`을 `full`로 바꾸는 한 줄이 되돌림이다. Local 리뷰 runner도 같은 artifact를 `evidence-selector.mjs fetch`로 받아 run
+  plan에 쓴다([Claude same-host review](../../development/agent-workflows/adapters/claude-same-host-review.md)).
 - `Lifecycle gate`는 `pull_request` event 조건으로만 실행되고 `CI summary`도 같은 조건으로 선택 여부를 정한다. Job은 실행 시점의
   PR 본문을 REST API로 읽고(`pull-requests: read`는 이 job에만), event의 base·head merge-base부터 head까지의 diff에 정책 우선
   검사와 영역 기준 존재 검사, 경고만 내는 리뷰 snapshot 검사를 적용한다. 본문 API·경로 표 JSON·merge-base 오류와, 제품 경로를
@@ -155,7 +171,8 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   실행한다(browser smoke와 Sentry 검사 target이 build에 의존하고 같은 행에서 다시 돌리지 않음). Web unit 행은 독립적으로 실행되어
   static/build/browser와 wall time을 공유하지 않는다.
 - pnpm을 쓰는 job은 local composite action `.github/actions/setup-workspace`로 pnpm·Node를 설정하고, pnpm store를 복원한 뒤
-  `pnpm install --frozen-lockfile`을 한 step에서 실행한다. 설치가 필요 없는 agent workflow 행은 이 action 없이 Node.js만 설정한다.
+  `pnpm install --frozen-lockfile`을 한 step에서 실행한다. 설치가 필요 없는 PR의 agent workflow 행은 이 action 없이 Node.js만
+  설정한다(`dev` push 행은 index를 만들려고 설치함).
   Plan job은 `restore-store: 'false'`로 store를 복원하지 않고 root만 빈 store에 설치한다(아래 runner 경계 문단). Profile job은 행
   이름을 `install-timing-scope`로 넘겨 install stage 시간을 summary에 남긴다. `actions/setup-node`의 자동 cache는 끈다("To turn off automatic caching, set
   `package-manager-cache` to `false`."). setup-node의 저장은 post step이라 job에서 저장만 끌 수 없기 때문이다. Store key는

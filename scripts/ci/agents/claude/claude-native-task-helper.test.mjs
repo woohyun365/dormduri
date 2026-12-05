@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {
+  accessSync,
+  constants,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -12,7 +14,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import test from 'node:test';
@@ -3873,10 +3875,27 @@ test('prepare registers a deploy-worded researcher or explorer read below its re
 // `git ls-files --stage` call outlived its 5 s timeout in a saturated test run. That call fails closed:
 // registration names git-stage-unavailable and registers nothing, and the same spec registers once git
 // answers in time.
+// The first executable `git` of PATH, as `command -v git` finds it, read from the PATH directories in this process: a
+// shell would leave the read trace of this test file open (OSS-RL P7 ③a, Owner ③a readiness 1.2).
+function pathGit() {
+  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
+    if (!dir) continue;
+    const candidate = join(dir, 'git');
+    try {
+      if (!statSync(candidate).isFile()) continue;
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // Not here; the next PATH entry.
+    }
+  }
+  throw new Error('git is not on PATH');
+}
+
 test('a preflight stage call past its timeout fails registration closed with its name (D-RET-6)', (t) => {
   const r = settledExplorer(t, 'sample.txt holds the value 42.');
   const review = reviewOf(r);
-  const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const realGit = pathGit();
   const bin = join(r.root, '.artifacts/slow-git');
   const once = join(bin, 'slow-once');
   mkdirSync(bin, { recursive: true });
@@ -6927,7 +6946,8 @@ test('a denial record is used only when every line is an object with a tool use 
 test('a denial record that is not a regular file is not read (P6 ④ sweep)', (t) => {
   const run = reviewReadRun(t, { tools: packetAndPathlessGrep });
   // A FIFO: reading it would wait for a writer, so the completion hook and settle run as commands with a time limit.
-  const made = spawnSync('mkfifo', [run.denials]);
+  // mkfifo runs in the fixture's directory, so its place is outside the repository (OSS-RL P7 ③a).
+  const made = spawnSync('mkfifo', [run.denials], { cwd: dirname(run.denials) });
   if (made.status !== 0) {
     t.skip('mkfifo is not available');
     return;

@@ -1322,7 +1322,8 @@ test('the review documents carry the evidence summary, the budget check and the 
     '`gaps[]`',
     '`runner-gap-reason-missing`',
     '`coverageDir`',
-    '`node scripts/htyc.mjs common:evidence-selector index --base <base sha>`를 한 판 돌립니다',
+    // OSS-RL P7 ③a: the base index comes from `fetch`; the index round sentence is gone (RED R7 below).
+    '`node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`',
   ])
     assert.ok(environment.includes(phrase), `P7 RED 7: Runner 환경: ${phrase}`);
   const settle = flat('.claude/skills/knu-settle/SKILL.md');
@@ -1368,8 +1369,6 @@ test('the Claude review documents switch the target suites to the run plan (P7�
     '받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다',
     '두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지 않습니다',
     'index가 없거나 base와 다르면 `mode: full`',
-    '1회차 리뷰를 기다리는 동안',
-    '2회차부터 그 index로 고릅니다',
     '상위 집합 suite와 그 부분 집합을 함께 돌지 않고',
     'FORMATTING_SCOPE=changed',
     '무거운 suite끼리 병렬로 돌리지 않습니다',
@@ -1431,4 +1430,61 @@ test('the Claude review documents switch the target suites to the run plan (P7�
     'base부터 HEAD까지 commit된 이름',
   ])
     assert.ok(adapter.includes(phrase), `P7② R6: claude-same-host-review: ${phrase}`);
+});
+
+// OSS-RL P7 ③a RED R7 (plan 3.8 "③a agent harness CI 하위 선택 PR contract" goals 3·4·7): the runner takes the base index
+// the dev push CI run built with `fetch` (no index round during round 1 any more), the run plan resolves the merge-base
+// and lists the tests the CI sub-selection leaves out as closed and unaffected, and the review documents say those are
+// no gap rows.
+test('the Claude review documents take the CI index and list the closed unaffected tests (P7③a RED R7)', () => {
+  const flat = (path) => read(path).replace(/\s+/gu, ' ');
+  const environment = dispatchSection(skill('knu-review'))
+    .bullets.find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`--base`를 HEAD와의 merge-base로 풀어',
+    '`node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`',
+    '받지 못하면 그 회차는 `mode: full`입니다',
+    '`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다',
+    '`plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일',
+    '`<out-dir>/run-plan.closed.txt`',
+    'run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다',
+  ])
+    assert.ok(environment.includes(phrase), `P7③a R7: Runner 환경: ${phrase}`);
+  for (const old of [
+    '`node scripts/htyc.mjs common:evidence-selector index --base <base sha>`를 한 판 돌립니다',
+    '1회차 리뷰를 기다리는 동안',
+    '2회차부터 그 index로 고릅니다',
+  ])
+    assert.ok(!environment.includes(old), `P7③a R7: old Runner 환경 sentence: ${old}`);
+  const qa = flat('docs/development/agent-workflows/qa.md');
+  for (const phrase of [
+    'run plan `closedUnaffected`)는 공백 행이 아닙니다',
+    '닫힌 미영향 test는 공백 행이 아니어서 이 판정에 들지 않고 수락 전 확인도 없습니다',
+  ])
+    assert.ok(qa.includes(phrase), `P7③a R7: qa.md: ${phrase}`);
+  const strategy = flat('docs/development/github/branch-and-pr-strategy.md');
+  assert.equal(
+    strategy.split('닫힌 미영향 test는 공백 행이 아님').length - 1,
+    2,
+    'P7③a R7: branch-and-pr-strategy push budget 1 and preflight row',
+  );
+  const adapter = flat('docs/development/agent-workflows/adapters/claude-same-host-review.md');
+  for (const phrase of [
+    'artifact `evidence-selector-index-<sha>`',
+    '`evidence-selector.mjs fetch --base <commit>`은 HEAD와의 merge-base로 푼 commit의 그 artifact',
+    '`--base`를 HEAD와의 merge-base로 풀어',
+    '공백 행이 아니라 run plan `closedUnaffected` 목록과 목록 파일 (`<out stem>.closed.txt`)',
+    '같은 index·같은 바뀐 경로의 CI 하위 선택이 그 test를 돌 때만 켜집니다',
+    '`plan`은 CI가 만든 index(`source.kind: ci`)만 읽고',
+    '닫힌 미영향 test는 공백 행이 아니고 수락 전 확인이 없습니다',
+  ])
+    assert.ok(adapter.includes(phrase), `P7③a R7: claude-same-host-review: ${phrase}`);
+  const criteria = flat('docs/development/agent-workflows/review-criteria/README.md');
+  for (const phrase of [
+    '`closedSpawns`',
+    '`SPAWN_LOCATION_RULE`',
+    '`git`: spawn cwd에 차례로 푼 `-C`',
+  ])
+    assert.ok(criteria.includes(phrase), `P7③a R7: review-criteria README: ${phrase}`);
 });
