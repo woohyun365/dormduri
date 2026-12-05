@@ -190,7 +190,9 @@ test('a Vitest RED log is judged as a node --test log is (P6 ③ RED 3)', () => 
   ]);
 });
 
-test('a Vitest suite that fails to import and runs no test is not a RED (P6 ③ RED 3)', () => {
+// Registry S182 (#1091) changed this case: a suite that fails to import is a failure (`Test Files  1 failed`) even
+// though no test ran (`Tests  no tests`), so it is no longer `no-failure`; its reason still has to be expected.
+test('a Vitest suite that fails to import is a failure whose reason must be expected (P6 ③ RED 3, S182)', () => {
   const { code, out, err } = run([
     '--json',
     '--log',
@@ -202,8 +204,46 @@ test('a Vitest suite that fails to import and runs no test is not a RED (P6 ③ 
   assert.deepEqual(reasons(out), [
     'unexpected-reason:imports.test.js [ imports.test.js ]',
     'unexpected-signature:Cannot find module or package',
-    'no-failure:',
   ]);
+});
+
+// Registry S182 (#1091): the `Test Files` summary counts a suite-level failure the `Tests` summary does not, and the
+// suite's ` FAIL  <file> [ <file> ]` block (no ` > <test>`) is matched against --expect.
+test('a Vitest suite-level failure counts as a failure and its FAIL block is matched (S182)', () => {
+  const imported = run(['--json', '--log', 'vitest-import.log', '--expect', 'Cannot find module']);
+  assert.equal(imported.code, 0, imported.out || imported.err);
+  assert.deepEqual(json(imported.out).summary, { fail: 1, failures: 1, violations: 0 });
+  // A suite failure next to test failures: the larger count of the two summary lines.
+  const mixed = run([
+    '--json',
+    '--log',
+    logFile('mixed.log', [
+      ' FAIL  imports.test.js [ imports.test.js ]',
+      "Error: Cannot find module './missing-module.js' imported from /tmp/x/imports.test.js",
+      '⎯⎯⎯⎯⎯⎯⎯[1/2]⎯',
+      ' FAIL  a.test.js > first',
+      'AssertionError: expected 1 to be 2 // Object.is equality',
+      '⎯⎯⎯⎯⎯⎯⎯[2/2]⎯',
+      ' Test Files  2 failed (2)',
+      '      Tests  1 failed (1)',
+    ]),
+    '--expect',
+    '^AssertionError',
+    '--expect',
+    'Cannot find module',
+  ]);
+  assert.equal(mixed.code, 0, mixed.out || mixed.err);
+  assert.deepEqual(json(mixed.out).summary, { fail: 2, failures: 2, violations: 0 });
+  // Both summary lines passed: still no failure.
+  const passed = run([
+    '--json',
+    '--log',
+    logFile('passed.log', [' Test Files  1 passed (1)', '      Tests  2 passed (2)']),
+    '--expect',
+    'AssertionError',
+  ]);
+  assert.equal(passed.code, 1);
+  assert.deepEqual(reasons(passed.out), ['no-failure:']);
 });
 
 test('Vitest failures sharing one error, colored output and a missing summary (P6 ③ RED 3)', () => {
@@ -291,12 +331,20 @@ test('RED reason violations keep their lines and the isolation hint only for a p
     json(vitest.out).violations.map(({ line }) => line),
     lineOf('vitest-assertion.log', ' FAIL  '),
   );
-  const noTests = run(['--json', '--log', 'vitest-import.log', '--expect', 'AssertionError']);
+  // The no-failure line is the `Tests` summary line (S182: a suite failure is no longer a no-failure log, so a passed
+  // run stands in for the suite fixture this check read before).
+  const noTests = run([
+    '--json',
+    '--log',
+    logFile('passed-run.log', ['', ' Test Files  1 passed (1)', '      Tests  1 passed (1)']),
+    '--expect',
+    'AssertionError',
+  ]);
   assert.deepEqual(
     json(noTests.out)
       .violations.filter(({ kind }) => kind === 'no-failure')
       .map(({ line }) => line),
-    lineOf('vitest-import.log', '      Tests  '),
+    [3],
   );
   // A FAIL header on the last line of a log without a final newline.
   const last = logFile('last.log', []);
