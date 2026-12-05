@@ -768,3 +768,28 @@ test('an earlier run failure does not count when the last run passed (goal 8)', 
   assert.deepEqual(reasons(vitest.out), ['no-failure:']);
   assert.equal(json(vitest.out).summary.fail, 0);
 });
+
+// A count-shaped line a test prints during the last run is not that run's count: the count is its last summary line.
+test('a count-shaped line before the last Playwright summary is not the failure count (goal 8)', () => {
+  const result = run([
+    '--json',
+    '--log',
+    logFile('playwright-count-shaped-output.log', [
+      'Running 2 tests using 1 worker',
+      '  9 failed attempts were retried by the page',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › shows the page (1.0s)',
+      '  ✓  2 [chromium] › b.spec.ts:3:5 › lists the rows (120ms)',
+      '',
+      '  1) [chromium] › a.spec.ts:3:5 › shows the page ─────',
+      '    Error: expect(locator).toBeVisible() failed',
+      '',
+      '  1 failed',
+      '    [chromium] › a.spec.ts:3:5 › shows the page',
+      '  1 passed (2.1s)',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(result.code, 0, result.out || result.err);
+  assert.deepEqual(json(result.out).summary, { fail: 1, failures: 1, violations: 0 });
+});
