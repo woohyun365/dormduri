@@ -1,7 +1,7 @@
 -- Database-wide default privileges for objects that migration_owner creates.
 --
 -- Run by the object owner (dormduri_migrator logs in as migration_owner) or a
--- superuser, once per database run; infra/db/apply-role-grants.sh runs it before
+-- superuser, once per database run; infra/database/apply-role-grants.sh runs it before
 -- apply-role-grants.sql. The global form (no IN SCHEMA) is needed because a
 -- per-schema REVOKE cannot remove the global PUBLIC EXECUTE default on functions.
 -- Tables and sequences have no PUBLIC default; the two lines keep it that way if

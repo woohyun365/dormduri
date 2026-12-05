@@ -88,7 +88,7 @@ resource 이름은 "Owner console"로 적습니다. 비용은 [서버 비용](./
 지금 Legal 단계까지 정하지 않은 입력입니다. 각 단계의 준비 작업이 그 단계가 올리거나 바꾸는 구성요소의 입력을 정하고, 그 입력이
 정해지면 그 단계의 CD를 구성할 수 있습니다. DB change ownership은 DB를 들이는 단계의 준비 작업이 그 단계 CD 전에 정합니다.
 정해진 입력은 이 문서의 지금 구성 표로 옮깁니다. DB change ownership(migration principal과 실행 순서:
-[DB operator scripts](../../infra/db/README.md#release-order)), network와 principal(DB network·권한 행), secret 전달
+[DB operator scripts](../../infra/database/README.md#release-order)), network와 principal(DB network·권한 행), secret 전달
 ([Secrets Manager checklist](../../infra/aws/secrets-manager-checklist.md)), 관측 stack의 위치·접근 경로·경보 채널과 Web Sentry
 끔([Observability topology](../architecture/platform/observability-topology.md#지금-단계))은 API 단계 준비에서, BackOffice의 host·배포·권한
 경계([Production runtime topology](../architecture/platform/production-runtime-topology.md))는 백오피스 단계 준비에서 정했습니다. 단계 범위 원칙은

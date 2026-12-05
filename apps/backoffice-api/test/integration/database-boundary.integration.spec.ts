@@ -7,7 +7,7 @@ import {
 } from '../support/integration-database.js';
 
 /**
- * The two backoffice LOGIN users reach only the admin tables (infra/db/README.md grant 표). The RRPD tables stay out of
+ * The two backoffice LOGIN users reach only the admin tables (infra/database/README.md grant 표). The RRPD tables stay out of
  * reach of the backoffice API until an RRPD plan adds its own disclosure user (#236, OA-R11).
  */
 describe('backoffice database boundary', () => {

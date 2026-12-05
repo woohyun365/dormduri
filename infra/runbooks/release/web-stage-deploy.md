@@ -20,25 +20,25 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 | `record` | deploy 성공(tag 결과와 상관없이)                                                                  | `contents: write`                                                        | 단계 기록(실행 경로·runtime manifest 줄 포함)을 만들어 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-web-<UTC YYYYMMDD>-<run>`(build 경로는 `b<상위 workflow run>`, 실행 commit에 tag, build 경로 실행은 source commit) 본문에 쓴다                                 |
 
 - Workflow 최상위 권한은 `contents: read`이고 write는 위 job에만 있다(`scripts/ci/contracts/github-workflow-trust.test.mjs`).
-  Workflow 글의 신뢰 경계는 `scripts/infra/user-host/web-cd-contract.test.mjs`가 CD 공통 단계 composite action
+  Workflow 글의 신뢰 경계는 `infra/user-host/scripts/web-cd-contract.test.mjs`가 CD 공통 단계 composite action
   (`.github/actions/cd-*`)까지 펼친 글로 고정한다([API 단계 배포](./api-stage-deploy.md#workflow-구성)).
 - 모든 실행은 concurrency group `user-host-production` 하나에 줄 선다(`cancel-in-progress: false`). 직접 dispatch 실행은 이
   workflow가, 상위 배포 workflow가 부른 실행은 부르는 `web` job이 그 group을 잡는다([상위 배포 workflow](./production-release-readiness.md#상위-배포-workflow)).
   `api-cd.yml`도 같은 group을 쓰므로 대기 자리 하나를 두 workflow가 나눈다. 아래 [대기 실행](#대기-실행)과
   [API 단계 배포의 대기 실행](./api-stage-deploy.md#대기-실행)을 따른다. host의 두 document는 같은 host lock을 쓰므로 web 묶음과
   API 묶음 배포가 host에서 겹치지 않는다(겹치면 늦은 쪽이 `RESULT=locked`, exit 75).
-- Web 배포 입력 경로(배포 계획 `scripts/infra/deploy/deploy-plan.mjs`의 web 목록)는 두 Dockerfile이 복사하는 경로,
-  `.dockerignore`, `apps/web/docker/**`, `infra/deploy/user/**`(API 묶음 입력 `infra/deploy/user/api/**`는 뺀다)와 이
+- Web 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 web 목록)는 두 Dockerfile이 복사하는 경로,
+  `.dockerignore`, `apps/web/docker/**`, `infra/user-host/**`(API 묶음 입력 `infra/user-host/api/**`는 뺀다)와 이
   workflow·그것이 부르는 CD 공통 단계 action(`.github/actions/cd-*`)·상위 배포 workflow다. 그 밖의 merge는 Web CD를 부르지 않는다.
 - Image를 만드는 BuildKit과 SBOM scanner도 workflow `env`의 `BUILDKIT_IMAGE`·`SBOM_SCANNER_IMAGE`에 tag와 digest로 고정하고,
-  Renovate custom regex manager가 갱신한다([image inventory](../../image-inventory.json)).
+  Renovate custom regex manager가 갱신한다([image inventory](../../tooling/image-inventory.json)).
 - `web-tls-check.yml`이 매일 공개 인증서의 남은 기간과 apex·`www` 포함을 본다(아래 [경보 대응](#경보-대응)).
 - Run log와 run 요약은 저장소 설정의 보존 기간(7일) 뒤 지워진다. 남길 것(멈춘 실행의 멈춘 조건·복구 결과, 첫 실행의 공개 기록
   검사 결과)은 7일 안에 그 단계 이슈 댓글로 옮긴다. 단계 기록은 Release 본문이라 보존 기간과 상관없다.
 
 ## 첫 실행 전 Owner 확인
 
-1. AWS document `dormduri-web-deploy`가 `main`의 `infra/deploy/user/ssm/dormduri-web-deploy.json`과 같다. 다르면 deploy job의
+1. AWS document `dormduri-web-deploy`가 `main`의 `infra/user-host/ssm/dormduri-web-deploy.json`과 같다. 다르면 deploy job의
    해시 대조가 멈춘다. 고칠 때는 그 파일 내용으로 새 버전을 만들고 기본 버전으로 둔다(Systems Manager > Documents). 배포 입력
    PR이 `deploy.sh`나 `compose.yml`을 바꾸면 그 PR이 생성본도 바꾸므로, 그 PR의 실행을 승인하기 전에 document를 먼저 갱신한다.
 2. Deploy role 권한이 [`infra/aws/iam/deploy-role.permissions.json`](../../aws/iam/deploy-role.permissions.json)과 같다(provenance
@@ -65,11 +65,11 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
    `smoke_serving`. 경로와 기대 응답은 [경로와 응답](../../deploy/README.md#경로와-응답) 원본 표와 대조된다)를 통과하면
    Success다. 새 쌍을 올리는 `deploy`는 `/privacy`·`/terms`가 API 게시본 표지를 내야 통과한다(마지막 성공본·불러올 수
    없음이면 직전 쌍으로 되돌림, [Legal 단계 배포](./legal-stage-deploy.md)).
-5. 밖에서 같은 경로표로 외부 smoke(`scripts/infra/user-host/external-smoke.mjs`)를 돌린다. 인증서도 검증한다.
+5. 밖에서 같은 경로표로 외부 smoke(`infra/user-host/scripts/external-smoke.mjs`)를 돌린다. 인증서도 검증한다.
 6. 성공하면 tag·record job이 deploy image tag와 Release를 남긴다. Release의 `components`는 `미판정`으로 시작한다. Operator가
    evidence(이 run, ECR attestation manifest, 경보 확인)를 본 뒤 Release 본문을 고친다. 증거가 빠진 component는 `PASS`로 적지
    않는다.
-7. 첫 실행 뒤에는 그 run log·Release·attestation을 내려받아 `node scripts/infra/user-host/public-record-scan.mjs <파일>`
+7. 첫 실행 뒤에는 그 run log·Release·attestation을 내려받아 `node infra/release/scripts/public-record-scan.mjs <파일>`
    로 검사하고(exit 0이어야 한다) 그 실행의 workflow artifact가 0개인지 본다. Attestation API 응답의 `bundle_url`은 GitHub이
    요청자에게 주는 임시 다운로드 링크라 지우고 검사한다. 성공한 실행의 run 요약은 record job이 Release 본문과 같은 stage record를
    붙인 것이고 workflow 안에서 같은 scanner를 거친다(API로 내려받을 수 없다). 실패한 실행의 stop condition 요약은 run 화면에서
@@ -144,7 +144,7 @@ Host는 `rollback` 입력이 host의 직전 쌍과 같을 때만 받는다. 기�
   log를 본다. 갱신 뒤 deploy hook이 ingress를 reload한다. 공개 저장소의 예약 workflow는 60일 동안 저장소 활동이 없으면 꺼지므로
   Actions에서 꺼졌는지도 본다.
 - 외부 가용성 alarm(Route 53 health check → `us-east-1` CloudWatch alarm → SNS email): 로컬에서
-  `node scripts/infra/user-host/external-smoke.mjs --mode=serving`으로 경로별 응답을 본다. '일시적 오류' 503이면 Web이 응답하지
+  `node infra/user-host/scripts/external-smoke.mjs --mode=serving`으로 경로별 응답을 본다. '일시적 오류' 503이면 Web이 응답하지
   않는 것이므로 Session Manager로 container 상태를 보고, 고칠 수 없으면 `rollback`이나 `maintenance`를 dispatch한다.
 
 ## Break-glass

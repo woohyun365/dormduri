@@ -16,31 +16,31 @@ API는 migration을 실행하지 않는다. 운영 DB schema는 `api-cd`만 바�
 
 ## Workflow 구성
 
-| Job      | 실행 조건                                                                                              | 권한·principal                                                                    | 하는 일                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build`  | 상위 배포 workflow가 build 경로로 부름(`main` push에서 백오피스 배포 입력 경로가 바뀜, 또는 강제 배포) | `id-token: write`, 백오피스 publish role(repository secret)                       | API CD와 같은 격리 container에서 Prisma client·TypedSQL 생성, `apps/backoffice-api/docker/Dockerfile`·`apps/backoffice-web/docker/Dockerfile`의 `runtime` target, admin ingress(`infra/deploy/backoffice/ingress/Dockerfile`)와 백오피스 관측 설정 image(`infra/deploy/backoffice/alloy/Dockerfile`)를 SBOM과 함께 OCI layout으로 build, image filesystem secret scan, 배포 판정(runtime이 serving 기록과 같으면 publish role·push 없이 끝남), digest 그대로 ECR `dormduri/backoffice-api`·`dormduri/backoffice-web`·`dormduri/backoffice-ingress`·`dormduri/backoffice-observability-config`에 push |
-| `schema` | build 경로, build 성공과 배포 판정 배포                                                                | `contents: read`                                                                  | schema gate: 마지막 build 경로 API 배포 기록(`deploy-api-*` Release, 실행 경로 `build`)의 source commit의 `packages/database/prisma`가 이 commit과 같을 때만 지나고 다르면 멈춘다. 상위 배포 workflow가 api 뒤에 부르므로 기다리지 않는다. rollback·dispatch 기록은 schema를 바꾸지 않아 세지 않는다(`scripts/infra/backoffice-host/schema-gate.mjs`)                                                                                                                                                                                                                                                |
-| `deploy` | build 성공·배포 판정 배포·schema 통과, 또는 `main`의 dispatch. 승인                                    | `id-token: write`·`attestations: write`, 백오피스 deploy role(environment secret) | environment `production-backoffice` 승인 뒤 더 새 변경 확인, provenance 생성(build 경로만)·검증, SBOM 확인, 배포 기록으로 직전 묶음 계산, document 해시 대조, SendCommand. 외부 smoke는 없다(공개 주소 없음). host 안 smoke 결과가 command Success에 든다                                                                                                                                                                                                                                                                                                                                            |
-| `tag`    | deploy 성공, 동작이 `maintenance`가 아님                                                               | `id-token: write`, 백오피스 publish role                                          | 배포한 묶음에 `deploy-<UTC YYYYMMDD>T<HHmm>-<run>`(build 경로는 `b<상위 workflow run>`) image tag를 더한다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `record` | deploy 성공(tag 결과와 상관없이)                                                                       | `contents: write`                                                                 | 단계 기록(`stage: backoffice`, smoke 칸은 `host smoke (backoffice): SSM command Success`)을 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-backoffice-<UTC YYYYMMDD>-<run>`(build 경로는 `b<상위 workflow run>`, 실행 경로·runtime manifest 줄 포함) 본문에 쓴다                                                                                                                                                                                                                                                                                                                           |
+| Job      | 실행 조건                                                                                              | 권한·principal                                                                    | 하는 일                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `build`  | 상위 배포 workflow가 build 경로로 부름(`main` push에서 백오피스 배포 입력 경로가 바뀜, 또는 강제 배포) | `id-token: write`, 백오피스 publish role(repository secret)                       | API CD와 같은 격리 container에서 Prisma client·TypedSQL 생성, `apps/backoffice-api/docker/Dockerfile`·`apps/backoffice-web/docker/Dockerfile`의 `runtime` target, admin ingress(`infra/backoffice-host/ingress/Dockerfile`)와 백오피스 관측 설정 image(`infra/backoffice-host/alloy/Dockerfile`)를 SBOM과 함께 OCI layout으로 build, image filesystem secret scan, 배포 판정(runtime이 serving 기록과 같으면 publish role·push 없이 끝남), digest 그대로 ECR `dormduri/backoffice-api`·`dormduri/backoffice-web`·`dormduri/backoffice-ingress`·`dormduri/backoffice-observability-config`에 push |
+| `schema` | build 경로, build 성공과 배포 판정 배포                                                                | `contents: read`                                                                  | schema gate: 마지막 build 경로 API 배포 기록(`deploy-api-*` Release, 실행 경로 `build`)의 source commit의 `packages/database/prisma`가 이 commit과 같을 때만 지나고 다르면 멈춘다. 상위 배포 workflow가 api 뒤에 부르므로 기다리지 않는다. rollback·dispatch 기록은 schema를 바꾸지 않아 세지 않는다(`infra/backoffice-host/scripts/schema-gate.mjs`)                                                                                                                                                                                                                                            |
+| `deploy` | build 성공·배포 판정 배포·schema 통과, 또는 `main`의 dispatch. 승인                                    | `id-token: write`·`attestations: write`, 백오피스 deploy role(environment secret) | environment `production-backoffice` 승인 뒤 더 새 변경 확인, provenance 생성(build 경로만)·검증, SBOM 확인, 배포 기록으로 직전 묶음 계산, document 해시 대조, SendCommand. 외부 smoke는 없다(공개 주소 없음). host 안 smoke 결과가 command Success에 든다                                                                                                                                                                                                                                                                                                                                        |
+| `tag`    | deploy 성공, 동작이 `maintenance`가 아님                                                               | `id-token: write`, 백오피스 publish role                                          | 배포한 묶음에 `deploy-<UTC YYYYMMDD>T<HHmm>-<run>`(build 경로는 `b<상위 workflow run>`) image tag를 더한다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `record` | deploy 성공(tag 결과와 상관없이)                                                                       | `contents: write`                                                                 | 단계 기록(`stage: backoffice`, smoke 칸은 `host smoke (backoffice): SSM command Success`)을 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-backoffice-<UTC YYYYMMDD>-<run>`(build 경로는 `b<상위 workflow run>`, 실행 경로·runtime manifest 줄 포함) 본문에 쓴다                                                                                                                                                                                                                                                                                                                       |
 
 - Workflow 최상위 권한은 `contents: read`이고 write는 위 job에만 있다(`scripts/ci/contracts/github-workflow-trust.test.mjs`).
-  Workflow 글의 신뢰 경계는 `scripts/infra/backoffice-host/backoffice-cd-contract.test.mjs`가 CD 공통 단계 composite action
+  Workflow 글의 신뢰 경계는 `infra/backoffice-host/scripts/backoffice-cd-contract.test.mjs`가 CD 공통 단계 composite action
   (`.github/actions/cd-*`)까지 펼친 글로 고정한다([API 단계 배포](./api-stage-deploy.md#workflow-구성)).
 - 백오피스 role은 user host role과 나뉜다. Publish role은 네 백오피스 repository(앱 image 셋과 관측 설정 image)만 push·retag하고, deploy role은 environment
   `production-backoffice`에서만 `dormduri-backoffice-deploy` document를 배포 대상 tag `dormduri-deploy-target=backoffice-app`의
   node에 보낸다. 첫 owner 등록 code document는 어느 CD role도 보내지 못한다(Owner 관리 권한만). 정책 원본은
-  [`infra/aws/iam/backoffice-*`](../../aws/iam/)이고 `scripts/infra/aws/policy-templates.test.mjs`가 고정한다.
-- 배포 입력 경로(배포 계획 `scripts/infra/deploy/deploy-plan.mjs`의 backoffice 목록)는 두 Dockerfile이 복사하는 경로(`apps/backoffice-*/**`, `packages/{database,shared,tsconfig,
-eslint-config}/**`, `packages/legal/{contract,util}/**`, root manifest·lockfile, `.dockerignore`, `apps/api/docker/rds-ca-bundle.sha256`), `infra/deploy/backoffice/**`,
-  deploy document가 담는 `infra/deploy/user/api/ssm/secret_bundle.py`, 이 workflow·그것이 부르는 CD 공통 단계 action
+  [`infra/aws/iam/backoffice-*`](../../aws/iam/)이고 `infra/aws/scripts/policy-templates.test.mjs`가 고정한다.
+- 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 backoffice 목록)는 두 Dockerfile이 복사하는 경로(`apps/backoffice-*/**`, `packages/{database,shared,tsconfig,
+eslint-config}/**`, `packages/legal/{contract,util}/**`, root manifest·lockfile, `.dockerignore`, `apps/api/docker/rds-ca-bundle.sha256`), `infra/backoffice-host/**`,
+  deploy document가 담는 `infra/user-host/api/ssm/secret_bundle.py`, 이 workflow·그것이 부르는 CD 공통 단계 action
   (`.github/actions/cd-*`, 외부 smoke·되돌림 둘은 쓰지 않음)·상위 배포 workflow다. Concurrency group은 `backoffice-host-production`
   이라 user host 배포(`user-host-production`)와 서로 기다리지 않는다. 직접 dispatch 실행은 이 workflow가, 상위 배포 workflow가 부른
   실행은 부르는 `backoffice` job이 그 group을 잡는다.
 
 ## Host가 하는 일
 
-Document 원본은 [`infra/deploy/backoffice/ssm/deploy.sh`](../../deploy/backoffice/ssm/deploy.sh)다. 순서와 멈춤:
+Document 원본은 [`infra/backoffice-host/ssm/deploy.sh`](../../backoffice-host/ssm/deploy.sh)다. 순서와 멈춤:
 
 1. 입력 검사(action·digest 넷: 앱 image 셋과 백오피스 관측 설정 image, exit 2)와 host lock(`/opt/dormduri/state/lock`, 다른 실행이 잡았으면 exit 75). 첫 owner 등록 code
    document도 같은 lock을 쓴다.
@@ -56,8 +56,8 @@ Document 원본은 [`infra/deploy/backoffice/ssm/deploy.sh`](../../deploy/backof
    `/opt/dormduri/observability/config/<digest>/`에 펼쳐 그 판 조각(`compose.images.yml`)으로 Alloy를 다시 띄운다(fail-open, 실패는
    RESULT 줄 `observability=failed`로만 남는다). Alloy 설정과 Alloy image 판은 document가 아니라 관측 설정 image가 싣는다.
 
-실제 동작은 `scripts/infra/backoffice-host/ssm-document-runtime.mjs`가 일회용 container에서 가짜 docker·aws·curl로 32가지 경로를
-돌려 판정하고(`pnpm infra:check` runtime gate), admin ingress의 Host·header 경계는 `scripts/infra/backoffice-host/ingress-smoke.mjs`가
+실제 동작은 `infra/backoffice-host/scripts/ssm-document-runtime.mjs`가 일회용 container에서 가짜 docker·aws·curl로 32가지 경로를
+돌려 판정하고(`pnpm infra:check` runtime gate), admin ingress의 Host·header 경계는 `infra/backoffice-host/scripts/ingress-smoke.mjs`가
 실제 nginx로 본다.
 
 ## Docker Engine 하한
@@ -96,7 +96,7 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
    ([원격 저장소 설정](../../../docs/development/github/remote-repository-settings.md)). Environment는 `backoffice-cd.yml`이 든 `main`
    승격보다 먼저 만든다.
 4. AWS document `dormduri-backoffice-deploy`·`dormduri-backoffice-bootstrap-owner`를 `main`의
-   `infra/deploy/backoffice/ssm/*.json`으로 만든다. `secret_bundle.py`를 바꾼 PR은 API document와 백오피스 deploy document를 함께
+   `infra/backoffice-host/ssm/*.json`으로 만든다. `secret_bundle.py`를 바꾼 PR은 API document와 백오피스 deploy document를 함께
    바꾸므로 둘을 함께 갱신한다.
 5. Secrets Manager `/dormduri/production/backoffice`의 key 여섯이 [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와
    같다. 관측 secret 묶음 `/dormduri/production/observability`에 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` 둘을 더했고,
@@ -105,7 +105,7 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
 6. User host에 수신 gateway(`obs-gateway`)가 든 API 묶음이 배포돼 있다(`api-cd`가 먼저). User host Lightsail 방화벽은 9480을 열지
    않는다(백오피스 host가 사설 IP로 닿는다).
 7. Bootstrap SQL 재실행으로 `dormduri_backoffice`·`dormduri_backoffice_retention` LOGIN user가 있고 묶음의 두 URL이 그 user와
-   `sslmode=verify-full`을 쓴다([DB operator scripts](../../db/README.md)). master 사용은 #883에 댓글로 남긴다.
+   `sslmode=verify-full`을 쓴다([DB operator scripts](../../database/README.md)). master 사용은 #883에 댓글로 남긴다.
 8. 백오피스 host에 AWS CLI v2가 있다(user host 준비와 같은 snap `aws-cli --classic`, `/usr/local/bin/aws`). Document는 image를
    받기 전에 `aws sts get-caller-identity`로 host role credential을 보므로 CLI가 없으면 `reason=sts`로 멈춘다(host는 그대로).
 9. Identity Center에 운영자 permission set이 있고 Owner에게 할당돼 있다. 대상은 배포 대상 tag `dormduri-deploy-target=backoffice-app`
@@ -243,6 +243,6 @@ Alertmanager → Slack 고정 형식으로 온다(규칙 `infra/observability/pr
 - CD가 동작하지 않으면 Owner가 Run Command로 `dormduri-backoffice-deploy`를 대상 tag로 직접 보낼 수 있다. 묶음은 Release 기록에
   있는 것만 쓴다. 이 실행은 Release를 남기지 않으므로 이슈 댓글에 동작과 묶음을 적고, CD가 돌아오면 지금 묶음을 `deploy`로 다시
   올린다.
-- 앱 밖에서 계정·역할을 바꾸는 유일한 길은 RDS master다. master 사용은 [DB operator scripts](../../db/README.md#권한-내역과-break-glass)의
+- 앱 밖에서 계정·역할을 바꾸는 유일한 길은 RDS master다. master 사용은 [DB operator scripts](../../database/README.md#권한-내역과-break-glass)의
   기록 규칙을 따르고 #883에 댓글로 남긴다. 유일한 owner가 기기·TOTP·복구 code를 모두 잃으면 master로 그 계정 자격 증명을 지우는
   것 말고는 길이 없다(`bootstrap-owner`는 활성 계정이 있으면 거부한다). 그래서 복구 code를 오프라인에 두는 절차를 먼저 지킨다.

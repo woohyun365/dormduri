@@ -130,21 +130,21 @@ test('every tracked test file runs in exactly one CI target', () => {
   assert.deepEqual(unowned, [], 'tests that no CI target runs');
   assert.deepEqual(duplicated, [], 'tests that more than one CI target runs');
   assert.deepEqual(untracked, [], 'files a CI target runs that are not tracked');
-  // The infra and observability script tests run once, in their own projects' targets.
-  const infra = [...owners].filter(([file]) => /^scripts\/(?:infra|observability)\//u.test(file));
-  assert.equal(infra.length, 36);
-  assert.deepEqual([...new Set(infra.flatMap(([, ids]) => ids))].sort(), [
-    'infra-scripts:ci:test',
-    'observability-scripts:ci:test',
-  ]);
+  // The infra component tests (the script tests and the TypeScript contract specs) run once, each in the test target of
+  // the component that holds it.
+  const infra = [...owners].filter(([file]) => /^infra\/[^/]+\/(?:scripts|test)\//u.test(file));
+  assert.equal(infra.length, 46);
+  for (const [file, ids] of infra)
+    assert.deepEqual(ids, [`infra-${file.split('/')[1]}:ci:test`], file);
 });
 
 test('test commands resolve through pnpm scripts, sh -c, timed commands and the policy runners', () => {
   const context = { repoRoot };
+  // The local static check runs every infra component test (infra/vitest.config.ts).
   const infraStatic = commandTestFiles(context, '.', 'pnpm infra:check:static');
-  assert.equal(infraStatic.length, 36);
+  assert.equal(infraStatic.length, 46);
   assert.deepEqual(
-    commandTestFiles(context, '.', 'node scripts/infra/check/run.mjs --static-checks'),
+    commandTestFiles(context, '.', 'node infra/tooling/scripts/check/run.mjs --static-checks'),
     [],
   );
   const timed = commandTestFiles(

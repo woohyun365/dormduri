@@ -4,7 +4,7 @@
 
 - Repository state: `PENDING_TARGET`(최종 release 판정 전이라는 뜻이고 실패가 아니다). 2026-11-23에 운영 백오피스 host에 첫 배포했다
   (단계 기록 Release `deploy-backoffice-20261123-1`).
-- 구현: BackOffice Web(`apps/backoffice-web`)·API(`apps/backoffice-api`), 백오피스 host 묶음(`infra/deploy/backoffice/`)과 CD
+- 구현: BackOffice Web(`apps/backoffice-web`)·API(`apps/backoffice-api`), 백오피스 host 묶음(`infra/backoffice-host/`)과 CD
   (`.github/workflows/backoffice-cd.yml`)가 저장소에 있다.
 - 결정된 target topology: **User App 4GiB host + BackOffice 2GiB host + managed PostgreSQL**
 - 비용·resource source of truth:
@@ -61,7 +61,7 @@ BackOffice host는 public product ingress를 재사용하지 않는다. 운영�
 - BackOffice API는 browser가 아니라 별도 최소 권한 DB credential(`dormduri_backoffice`·`dormduri_backoffice_retention`)을 소유한다.
 - 관리자 조회·변경은 capability guard와 actor/action/target/outcome 감사 기록을 남긴다.
 - 백오피스 pool(runtime 5·정리 1)은 사용자 transaction pool과 따로이고 connection 예산 안에 있다
-  ([Connection budget](../../../../db/README.md#connection-budget)).
+  ([Connection budget](../../../../database/README.md#connection-budget)).
 
 ## Resource와 비용 입력
 

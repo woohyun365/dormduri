@@ -36,7 +36,7 @@
     "ci:storybook:visual": "playwright test -c playwright.storybook.config.ts",
     "ci:e2e": "PLAYWRIGHT_PREBUILT=1 playwright test",
     "ci:standalone:prepare": "node scripts/prepare-next-standalone.mjs --web-root=.",
-    "ci:sentry:verify": "node ../../scripts/observability/sentry/check-build.mjs",
+    "ci:sentry:verify": "node ../../infra/observability/scripts/sentry/check-build.mjs",
     "ci:test:contracts": "node --test test/contracts/*.test.mjs"
   },
   "dependencies": {
@@ -95,7 +95,7 @@
           "^production",
           "webTestSeeds",
           "{workspaceRoot}/apps/web/docker/Dockerfile",
-          "{workspaceRoot}/infra/deploy/user/compose.yml",
+          "{workspaceRoot}/infra/user-host/compose.yml",
           "{workspaceRoot}/infra/rehearsal/compose.web.yml",
           {
             "externalDependencies": [
@@ -123,7 +123,7 @@
         "inputs": [
           "production",
           "^production",
-          "{workspaceRoot}/scripts/observability/sentry/check-build.mjs",
+          "{workspaceRoot}/infra/observability/scripts/sentry/check-build.mjs",
           {
             "externalDependencies": [
               "nx"
@@ -193,7 +193,7 @@
       "ci:image": {
         "executor": "nx:run-commands",
         "options": {
-          "command": "node scripts/infra/check/docker-workspace-packages.mjs --check --dockerfile apps/web/docker/Dockerfile",
+          "command": "node infra/tooling/scripts/check/docker-workspace-packages.mjs --check --dockerfile apps/web/docker/Dockerfile",
           "cwd": "{workspaceRoot}"
         },
         "inputs": [
@@ -202,7 +202,7 @@
           "^production",
           "{workspaceRoot}/nx.json",
           "ciPipeline",
-          "{workspaceRoot}/scripts/infra/check/docker-workspace-packages.mjs",
+          "{workspaceRoot}/infra/tooling/scripts/check/docker-workspace-packages.mjs",
           "{workspaceRoot}/scripts/ci/lanes/affected-projects.mjs",
           {
             "externalDependencies": [

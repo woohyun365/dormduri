@@ -3,7 +3,7 @@ packages:
   - packages/*
   - packages/legal/*
   - e2e
-  - infra/contract-tests
+  - infra
 
 allowBuilds:
   '@prisma/engines': true

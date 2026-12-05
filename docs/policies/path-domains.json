@@ -415,20 +415,24 @@
       "globs": [
         "apps/*/docker/**",
         "infra/deploy/**",
-        "infra/db/**",
+        "infra/user-host/**",
+        "infra/backoffice-host/**",
+        "infra/database/**",
         "infra/aws/**",
         "infra/runbooks/**",
-        "infra/runtime-hardening.json",
-        "infra/compose-profiles.json"
+        "infra/tooling/runtime-hardening.json",
+        "infra/tooling/compose-profiles.json"
       ],
+      "except": ["infra/*/scripts/**", "infra/*/test/**", "infra/*/project.json"],
       "domains": ["production-runtime-safety"]
     },
     {
-      "globs": ["infra/image-inventory.json"],
+      "globs": ["infra/tooling/image-inventory.json"],
       "domains": ["production-runtime-safety", "dependency-security"]
     },
     {
       "globs": ["infra/observability/**"],
+      "except": ["infra/*/scripts/**", "infra/*/test/**", "infra/*/project.json"],
       "domains": ["operational-observability"]
     }
   ],
@@ -451,9 +455,13 @@
         "apps/web/src/app/*.test.ts",
         "apps/web/src/app/*.test.tsx",
         "e2e/**",
-        "infra/contract-tests/**"
+        "infra/*/test/**"
       ],
       "reason": "검증 코드. 도메인은 같은 변경의 제품 code가 정한다"
+    },
+    {
+      "globs": ["infra/*/scripts/**"],
+      "reason": "저장소에서 돌리는 infra 생성·검사·rehearsal 도구와 그 test. host·image에 싣지 않는다"
     },
     {
       "globs": [
@@ -476,7 +484,12 @@
         "apps/backoffice-api/nest-cli.json",
         "apps/web/.env.example",
         "apps/web/.storybook/**",
-        "apps/backoffice-web/.storybook/**"
+        "apps/backoffice-web/.storybook/**",
+        "infra/package.json",
+        "infra/tsconfig.json",
+        "infra/eslint.config.mjs",
+        "infra/vitest.config.ts",
+        "infra/*/project.json"
       ],
       "reason": "build·lint·test 설정"
     },
@@ -536,6 +549,46 @@
       "glob": "apps/*/docker/**",
       "policy": "docs/policies/production-runtime-safety.md",
       "reason": "app image의 Dockerfile·entrypoint·secret mount 계약. 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/user-host/compose.yml",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "user host compose(ingress·API·Web 실행 경계). 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/user-host/api/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "API host script·secret bundle·env 예시. 잘못 적용하면 secret 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/user-host/ingress/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "user host ingress·TLS. 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/user-host/ssm/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "user host 배포 document와 host script. 잘못 적용하면 운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/backoffice-host/compose.yml",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "백오피스 host compose. 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/backoffice-host/alloy/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "백오피스 host 관측 수집 설정 image. 잘못 적용하면 운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/backoffice-host/ingress/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "백오피스 ingress·TLS. 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/backoffice-host/ssm/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "백오피스 host 배포·bootstrap document. 잘못 적용하면 운영 중단이 생긴다"
     }
   ]
 }

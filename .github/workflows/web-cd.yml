@@ -7,7 +7,7 @@ name: Web CD
 # aws-actions 두 action은 저장소 Actions 허용 목록에 있어야 시작한다(docs/development/github/remote-repository-settings.md Actions 행).
 on:
   # 상위 배포 workflow(.github/workflows/deploy.yml)가 main push·강제 배포에서 build 경로로 부른다. 배포 입력 경로 목록과 배포
-  # 계획은 scripts/infra/deploy/deploy-plan.mjs가 원본이다. 호출된 workflow는 caller의 event를 물려받으므로 build·schema·기록
+  # 계획은 infra/release/scripts/deploy-plan.mjs가 원본이다. 호출된 workflow는 caller의 event를 물려받으므로 build·schema·기록
   # 분기는 github.event_name이 아니라 `build` input으로 고른다.
   workflow_call:
     inputs:
@@ -58,7 +58,7 @@ env:
   AWS_REGION: ap-northeast-2
   DEPLOY_DOCUMENT: dormduri-web-deploy
   # image를 만드는 도구도 tag와 digest로 고정한다. Renovate custom regex manager가 workflow의 `*_IMAGE` 값을 갱신하고
-  # infra/image-inventory.json이 owner를 적는다.
+  # infra/tooling/image-inventory.json이 owner를 적는다.
   BUILDKIT_IMAGE: moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
   SBOM_SCANNER_IMAGE: docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
 
@@ -108,10 +108,10 @@ jobs:
           builder: web-cd
           images: |
             web . --file apps/web/docker/Dockerfile --build-arg NEXT_PUBLIC_APP_URL=https://dormduri.com --build-arg NEXT_PUBLIC_SENTRY_ENABLED=0 --build-arg NEXT_PUBLIC_WEB_OBSERVABILITY_ENVIRONMENT=production --build-arg NEXT_PUBLIC_WEB_RELEASE=${{ github.sha }} --build-arg NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN
-            ingress infra/deploy/user/ingress
+            ingress infra/user-host/ingress
             web-comparison . --file apps/web/docker/Dockerfile --build-arg NEXT_PUBLIC_APP_URL=https://dormduri.com --build-arg NEXT_PUBLIC_SENTRY_ENABLED=0 --build-arg NEXT_PUBLIC_WEB_OBSERVABILITY_ENVIRONMENT=production --build-arg NEXT_PUBLIC_WEB_RELEASE=comparison --build-arg NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN
 
-      # 배포 판정(scripts/infra/deploy/deploy-plan.mjs): serving 기록 대비 lockfile 밖 배포 입력이 같고 runtime manifest도 같으면
+      # 배포 판정(infra/release/scripts/deploy-plan.mjs): serving 기록 대비 lockfile 밖 배포 입력이 같고 runtime manifest도 같으면
       # publish role·push와 deploy·tag·record job을 건너뛴다(승인 요청 없음, 같은 commit의 뒤 강제 배포가 `sha-<commit>` tag를
       # 처음 쓴다). 기준 기록이나 그 manifest 줄이 없으면 배포한다. 이유는 run 요약에 적는다.
       - name: Decide the deploy from the runtime manifests
@@ -120,7 +120,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
         run: |
-          node scripts/infra/deploy/deploy-plan.mjs decide --service=web --head="$GITHUB_SHA" --layouts="$RUNNER_TEMP" \
+          node infra/release/scripts/deploy-plan.mjs decide --service=web --head="$GITHUB_SHA" --layouts="$RUNNER_TEMP" \
             --force="$FORCE" >> "$GITHUB_OUTPUT"
 
       - name: Assume the publish role
@@ -210,7 +210,7 @@ jobs:
       - name: Reject a push run that a newer deploy input change superseded
         id: fresh
         if: ${{ inputs.build }}
-        run: bash scripts/infra/user-host/deploy-inputs-current.sh "$GITHUB_SHA" origin/main
+        run: bash infra/user-host/scripts/deploy-inputs-current.sh "$GITHUB_SHA" origin/main
 
       # 승인 뒤 첫 단계에서 build job 출력 digest에 provenance를 만든다. subject 이름에 registry host를 넣지 않고,
       # registry에 attestation을 올리지 않는다.
@@ -272,14 +272,14 @@ jobs:
           ACTION: ${{ steps.request.outputs.action }}
           WEB: ${{ steps.request.outputs.web_digest }}
           INGRESS: ${{ steps.request.outputs.ingress_digest }}
-        run: node scripts/infra/user-host/release-record.mjs plan --action="$ACTION" --web="$WEB" --ingress="$INGRESS" >> "$GITHUB_OUTPUT"
+        run: node infra/release/scripts/release-record.mjs plan --action="$ACTION" --web="$WEB" --ingress="$INGRESS" >> "$GITHUB_OUTPUT"
 
       # document는 Owner가 저장소 생성본으로 console에서 만든다. 다르면 host에 아무것도 보내지 않는다.
       - name: Check the deploy document hash
         id: document
         uses: ./.github/actions/cd-document-hash
         with:
-          document: infra/deploy/user/ssm/dormduri-web-deploy.json
+          document: infra/user-host/ssm/dormduri-web-deploy.json
 
       - name: Send the deploy command and wait for its command-level status
         id: send
@@ -319,7 +319,7 @@ jobs:
         id: tags
         env:
           EXECUTION_PATH: ${{ inputs.build && 'build' || 'dispatch' }}
-        run: node scripts/infra/user-host/release-record.mjs tags --run-number="$GITHUB_RUN_NUMBER" --path="$EXECUTION_PATH" >> "$GITHUB_OUTPUT"
+        run: node infra/release/scripts/release-record.mjs tags --run-number="$GITHUB_RUN_NUMBER" --path="$EXECUTION_PATH" >> "$GITHUB_OUTPUT"
 
       # 멈춘 실행은 단계 기록이 아니다. 멈춘 조건과 되돌림 결과를 run 요약에 남긴다(release evidence 단계 배포 기록).
       - name: Write the stop condition to the run summary

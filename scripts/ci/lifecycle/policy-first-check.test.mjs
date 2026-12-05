@@ -125,7 +125,10 @@ test('a fully grounded bugfix that changes a migration fails the irreversible pa
 });
 
 // The committed path table: the image and deploy settings that moved out of infra/deploy (Dockerfiles and image inputs to
-// apps/<app>/docker/) keep the irreversible path and the production-runtime-safety domain they had there.
+// apps/<app>/docker/, host settings to infra/user-host/ and infra/backoffice-host/) keep the irreversible path and the
+// production-runtime-safety domain they had there. The repository scripts, tests and Nx project files that moved into the
+// infra components (from scripts/infra, scripts/observability and infra/contract-tests) keep no domain and no
+// irreversible path, as before.
 test('the committed path table keeps the moved image and deploy settings irreversible', () => {
   const table = createPathTable(
     JSON.parse(readFileSync(resolve(import.meta.dirname, '../../..', PATH_TABLE), 'utf8')),
@@ -136,6 +139,16 @@ test('the committed path table keeps the moved image and deploy settings irrever
     'apps/backoffice-api/docker/entrypoint.sh',
     'apps/backoffice-web/docker/Dockerfile',
     'apps/web/docker/Dockerfile',
+    'infra/user-host/compose.yml',
+    'infra/user-host/api/.env.api.example',
+    'infra/user-host/api/verify-api-secret-bundle.sh',
+    'infra/user-host/api/ssm/secret_bundle.py',
+    'infra/user-host/ingress/conf.d/dormduri.conf',
+    'infra/user-host/ssm/deploy.sh',
+    'infra/backoffice-host/compose.yml',
+    'infra/backoffice-host/alloy/config.alloy',
+    'infra/backoffice-host/ingress/nginx.conf',
+    'infra/backoffice-host/ssm/bootstrap-owner.sh',
   ]) {
     assert.equal(
       table.irreversibleEntry(path)?.policy,
@@ -143,6 +156,22 @@ test('the committed path table keeps the moved image and deploy settings irrever
       path,
     );
     assert.ok(table.domainsOf(path).includes('production-runtime-safety'), path);
+  }
+  for (const path of [
+    'infra/user-host/scripts/ssm-document.mjs',
+    'infra/user-host/test/deployment-infra.spec.ts',
+    'infra/backoffice-host/scripts/compose-contract.mjs',
+    'infra/aws/scripts/policy-templates.test.mjs',
+    'infra/database/test/database-deploy.spec.ts',
+    'infra/observability/scripts/production/validate-stack.mjs',
+    'infra/observability/test/observability-stack.spec.ts',
+    'infra/tooling/scripts/check/run.mjs',
+    'infra/user-host/project.json',
+    'infra/vitest.config.ts',
+  ]) {
+    assert.equal(table.irreversibleEntry(path), null, path);
+    assert.deepEqual(table.domainsOf(path), [], path);
+    assert.ok(table.isProductPath(path) && table.isNoDomain(path), path);
   }
 });
 

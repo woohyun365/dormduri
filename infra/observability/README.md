@@ -25,7 +25,7 @@ incident 기록은 여기서 소유하지 않는다.
 [`Dockerfile`](./Dockerfile)은 운영 설정 파일만 담는 `FROM scratch` image `dormduri/observability-config`를 만든다. `api-cd`가
 API image와 같은 commit에서 build·검사·push하고, API 배포 document가 host의 `/opt/dormduri/observability/config/<digest>/`에
 펼친다. 각 관측 container는 그 경로를 읽기 전용으로 mount한다. Image에 드는 파일(Dockerfile `COPY` 원본)이 `api-cd`의 경로
-filter이고 `scripts/infra/user-host/api-cd-contract.test.mjs`가 둘을 대조한다.
+filter이고 `infra/user-host/scripts/api-cd-contract.test.mjs`가 둘을 대조한다.
 
 | 파일                                           | 운영에서의 역할                                                                                  |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |

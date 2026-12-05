@@ -1,4 +1,4 @@
-# promtool test rules(scripts/infra/check/validate-runtime-configs.mjs). 백오피스 경보(backoffice-foundation D-BF15)가 remote write로
+# promtool test rules(infra/tooling/scripts/check/validate-runtime-configs.mjs). 백오피스 경보(backoffice-foundation D-BF15)가 remote write로
 # 받은 지표(job backoffice-api·backoffice-probe·backoffice-host)에 따라 울리고 그친다.
 rule_files:
   - ../rules/backoffice-alerts.yml

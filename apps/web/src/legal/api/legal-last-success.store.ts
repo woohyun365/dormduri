@@ -5,7 +5,7 @@ import type { LegalDocumentKind, LegalVersionKey } from '@repo/legal-contract';
 import { getLegalLastSuccessDirectory, webEnvDefaults } from '@/config/env';
 
 // The last successful public reading response of each request, kept in one directory: the user host named volume
-// (infra/deploy/user/compose.yml). It outlives Web restarts, rollbacks and new images, so a new Web that starts
+// (infra/user-host/compose.yml). It outlives Web restarts, rollbacks and new images, so a new Web that starts
 // while the API is down still has the last text it read. Files hold public documents only.
 
 /** Which public reading response a file holds: the endpoint, the kind and the version key it was asked with. */

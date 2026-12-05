@@ -13,7 +13,7 @@ import {
 const repoRoot = resolve(process.cwd(), '../..');
 const dockerfile = readFileSync(resolve(repoRoot, 'apps/web/docker/Dockerfile'), 'utf8');
 const rehearsalCompose = readFileSync(resolve(repoRoot, 'infra/rehearsal/compose.web.yml'), 'utf8');
-const userHostCompose = readFileSync(resolve(repoRoot, 'infra/deploy/user/compose.yml'), 'utf8');
+const userHostCompose = readFileSync(resolve(repoRoot, 'infra/user-host/compose.yml'), 'utf8');
 
 describe('Web deployment env projection', () => {
   it('projects production browser inputs through explicit build args', () => {

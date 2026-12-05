@@ -7,12 +7,12 @@
   {
     "name": "web-route-selects-ingress-check",
     "paths": ["apps/web/src/app/login/page.tsx"],
-    "rows": ["web", "web-unit", "e2e", "infra-scripts", "repo-tools"]
+    "rows": ["web", "web-unit", "e2e", "infra-tests", "infra-checks"]
   },
   {
     "name": "static-page-web-source-selects-ingress-check",
     "paths": ["apps/web/src/screens/ui/brand/BrandLogo.tsx"],
-    "rows": ["web", "web-unit", "e2e", "infra-scripts", "repo-tools"]
+    "rows": ["web", "web-unit", "e2e", "infra-tests", "infra-checks"]
   },
   {
     "name": "web-public-placeholder-skips-ingress-check",
@@ -32,7 +32,7 @@
   {
     "name": "api-config-only",
     "paths": ["apps/api/src/config/environment/env.validation.ts"],
-    "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e", "infra-scripts"]
+    "rows": ["api", "api-integration-1-of-2", "api-integration-2-of-2", "e2e", "infra-checks"]
   },
   {
     "name": "api-health-only",
@@ -57,7 +57,7 @@
       "backoffice-web",
       "e2e",
       "shared",
-      "infra-scripts"
+      "infra-checks"
     ]
   },
   {
@@ -67,13 +67,13 @@
   },
   {
     "name": "api-database-infra",
-    "paths": ["infra/db/migrate-deploy.sh"],
+    "paths": ["infra/database/migrate-deploy.sh"],
     "rows": [
       "api",
       "api-integration-1-of-2",
       "api-integration-2-of-2",
-      "infra-contract-tests",
-      "infra-scripts",
+      "infra-tests",
+      "infra-checks",
       "repo-policy",
       "repo-tools",
       "agent-workflow"
@@ -87,7 +87,7 @@
   {
     "name": "local-git-gate-only",
     "paths": [".husky/commit-msg", "scripts/git/validate-commit-message.mjs"],
-    "rows": ["e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "format-policy-only",
@@ -107,7 +107,7 @@
   {
     "name": "github-documentation-only",
     "paths": [".github/PULL_REQUEST_TEMPLATE.md", ".github/SECURITY.md"],
-    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "github-account-evidence-only",
@@ -117,86 +117,37 @@
   {
     "name": "observability-infra-only",
     "paths": ["infra/observability/loki/loki.yml"],
-    "rows": [
-      "api",
-      "infra-contract-tests",
-      "infra-scripts",
-      "repo-policy",
-      "repo-tools",
-      "agent-workflow"
-    ]
+    "rows": ["api", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-container",
     "paths": ["apps/api/docker/Dockerfile"],
-    "rows": [
-      "api",
-      "infra-contract-tests",
-      "infra-scripts",
-      "repo-policy",
-      "repo-tools",
-      "agent-workflow"
-    ]
+    "rows": ["api", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "user-host-api-secret-installer",
-    "paths": ["infra/deploy/user/api/ssm/secret_bundle.py"],
-    "rows": [
-      "api",
-      "infra-contract-tests",
-      "infra-scripts",
-      "repo-policy",
-      "repo-tools",
-      "agent-workflow"
-    ]
+    "paths": ["infra/user-host/api/ssm/secret_bundle.py"],
+    "rows": ["api", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-env-example-pool",
-    "paths": ["infra/deploy/.env.api.example"],
-    "rows": [
-      "api",
-      "infra-contract-tests",
-      "infra-scripts",
-      "repo-policy",
-      "repo-tools",
-      "agent-workflow"
-    ]
+    "paths": ["infra/user-host/api/.env.api.example"],
+    "rows": ["api", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-lightsail-env-example-pool",
-    "paths": ["infra/deploy/.env.api.lightsail.example"],
-    "rows": [
-      "api",
-      "infra-contract-tests",
-      "infra-scripts",
-      "repo-policy",
-      "repo-tools",
-      "agent-workflow"
-    ]
+    "paths": ["infra/user-host/api/.env.api.lightsail.example"],
+    "rows": ["api", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-deploy-script",
-    "paths": ["infra/deploy/scripts/api-release-smoke.sh"],
-    "rows": [
-      "api",
-      "infra-contract-tests",
-      "infra-scripts",
-      "repo-policy",
-      "repo-tools",
-      "agent-workflow"
-    ]
+    "paths": ["infra/user-host/api/api-release-smoke.sh"],
+    "rows": ["api", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-compose",
     "paths": ["infra/rehearsal/compose.api.yml"],
-    "rows": [
-      "api",
-      "infra-contract-tests",
-      "infra-scripts",
-      "repo-policy",
-      "repo-tools",
-      "agent-workflow"
-    ]
+    "rows": ["api", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "web-container",
@@ -204,8 +155,8 @@
     "rows": [
       "web",
       "web-unit",
-      "infra-contract-tests",
-      "infra-scripts",
+      "infra-tests",
+      "infra-checks",
       "repo-policy",
       "repo-tools",
       "agent-workflow"
@@ -213,12 +164,11 @@
   },
   {
     "name": "user-host-compose-selects-web-env-test",
-    "paths": ["infra/deploy/user/compose.yml"],
+    "paths": ["infra/user-host/compose.yml"],
     "rows": [
       "web-unit",
-      "api",
-      "infra-contract-tests",
-      "infra-scripts",
+      "infra-tests",
+      "infra-checks",
       "repo-policy",
       "repo-tools",
       "agent-workflow"
@@ -229,8 +179,8 @@
     "paths": ["infra/rehearsal/compose.web.yml"],
     "rows": [
       "web-unit",
-      "infra-contract-tests",
-      "infra-scripts",
+      "infra-tests",
+      "infra-checks",
       "repo-policy",
       "repo-tools",
       "agent-workflow"
@@ -249,8 +199,8 @@
       "backoffice-web",
       "e2e",
       "shared",
-      "infra-contract-tests",
-      "infra-scripts",
+      "infra-tests",
+      "infra-checks",
       "repo-policy",
       "repo-tools",
       "agent-workflow"
@@ -285,7 +235,7 @@
   {
     "name": "repository-configuration-only",
     "paths": ["renovate.json", ".editorconfig", ".prettierrc", ".vscode/settings.json"],
-    "rows": ["infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "repository-root-documents-only",
@@ -295,22 +245,30 @@
   {
     "name": "github-issue-templates-only",
     "paths": [".github/ISSUE_TEMPLATE/work-item.yml", ".github/ISSUE_TEMPLATE/config.yml"],
-    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "local-record-placeholders-only",
     "paths": [".artifacts/README.md"],
-    "rows": ["infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "artifact-path-module",
     "paths": ["scripts/artifacts/paths.mjs"],
-    "rows": ["api", "e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": [
+      "api",
+      "e2e",
+      "infra-tests",
+      "infra-checks",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "infra-test-discovery",
     "paths": ["scripts/ci/lanes/repo-policy-test-files.mjs"],
-    "rows": ["e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["e2e", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "lane-command-wrapper",
@@ -325,8 +283,8 @@
       "backoffice-web",
       "e2e",
       "shared",
-      "infra-contract-tests",
-      "infra-scripts",
+      "infra-tests",
+      "infra-checks",
       "repo-policy",
       "repo-tools",
       "agent-workflow"
@@ -339,18 +297,43 @@
   },
   {
     "name": "web-sentry-build-check",
-    "paths": ["scripts/observability/sentry/check-build.mjs"],
-    "rows": ["web", "e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "paths": ["infra/observability/scripts/sentry/check-build.mjs"],
+    "rows": [
+      "web",
+      "api",
+      "e2e",
+      "infra-tests",
+      "infra-checks",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "api-compose-profile",
-    "paths": ["scripts/infra/compose/profile.mjs"],
-    "rows": ["api", "e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "paths": ["infra/tooling/scripts/compose/profile.mjs"],
+    "rows": [
+      "api",
+      "e2e",
+      "infra-tests",
+      "infra-checks",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "api-production-environment",
-    "paths": ["scripts/observability/production/environment.mjs"],
-    "rows": ["api", "e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "paths": ["infra/observability/scripts/production/environment.mjs"],
+    "rows": [
+      "api",
+      "e2e",
+      "infra-tests",
+      "infra-checks",
+      "repo-policy",
+      "repo-tools",
+      "agent-workflow"
+    ]
   },
   {
     "name": "unknown-fail-open",
@@ -360,7 +343,7 @@
   {
     "name": "api-test-read-policy-document",
     "paths": ["docs/policies/production-runtime-safety.md"],
-    "rows": ["api", "infra-contract-tests", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["api", "infra-tests", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-test-joined-policy-document",
@@ -370,19 +353,12 @@
   {
     "name": "api-test-read-infra-runbook",
     "paths": ["infra/runbooks/release/production-release-evidence.md"],
-    "rows": [
-      "api",
-      "infra-contract-tests",
-      "infra-scripts",
-      "repo-policy",
-      "repo-tools",
-      "agent-workflow"
-    ]
+    "rows": ["api", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "infra-contract-link-target-document",
     "paths": ["docs/deploy/README.md"],
-    "rows": ["infra-contract-tests", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["infra-tests", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "api-test-spec-selects-repo-policy",
@@ -416,7 +392,7 @@
   {
     "name": "unread-infra-runbook",
     "paths": ["infra/runbooks/incidents/auth-session.md"],
-    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "backoffice-api-only",
@@ -441,36 +417,22 @@
   {
     "name": "backoffice-cd-workflow-selects-infra-and-policy",
     "paths": [".github/workflows/backoffice-cd.yml"],
-    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "cd-common-step-action-selects-cd-lanes",
     "paths": [".github/actions/cd-assume-role/action.yml"],
-    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "deploy-workflow-and-plan-select-cd-lanes",
-    "paths": [".github/workflows/deploy.yml", "scripts/infra/deploy/deploy-plan.mjs"],
-    "rows": [
-      "e2e",
-      "infra-contract-tests",
-      "infra-scripts",
-      "repo-policy",
-      "repo-tools",
-      "agent-workflow"
-    ]
+    "paths": [".github/workflows/deploy.yml", "infra/release/scripts/deploy-plan.mjs"],
+    "rows": ["e2e", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "backoffice-host-bundle-selects-infra-and-policy",
-    "paths": ["infra/deploy/backoffice/compose.yml"],
-    "rows": [
-      "api",
-      "infra-contract-tests",
-      "infra-scripts",
-      "repo-policy",
-      "repo-tools",
-      "agent-workflow"
-    ]
+    "paths": ["infra/backoffice-host/compose.yml"],
+    "rows": ["infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "shared-setup-action-selects-every-row",
@@ -485,8 +447,8 @@
       "backoffice-web",
       "e2e",
       "shared",
-      "infra-contract-tests",
-      "infra-scripts",
+      "infra-tests",
+      "infra-checks",
       "repo-policy",
       "repo-tools",
       "agent-workflow"
@@ -495,7 +457,7 @@
   {
     "name": "cache-warm-workflow-selects-policy-and-infra",
     "paths": [".github/workflows/cache-warm.yml"],
-    "rows": ["infra-contract-tests", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "rows": ["infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "common-agent-workflow-scripts-select-policy-rows",

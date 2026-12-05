@@ -4,7 +4,7 @@ API 단계(user host에 API 묶음 `api`·`migrate` one-off·관측 service 다�
 Actions workflow [`api-cd.yml`](../../../.github/workflows/api-cd.yml)이 하고, host에서 할 일은 SSM Command document
 `dormduri-api-deploy`([API 배포 명령](../../deploy/README.md#api-배포-명령ssm-document))가 정한다. 신뢰 구조(승인 뒤 배포 전용
 job, OIDC 단기 role, provenance, mask, 단계 기록)는 [Web 단계 배포](./web-stage-deploy.md)와 같고, 이 문서는 다른 점과 API·DB
-고유 절차를 적는다. DB 단계 순서와 실패 처리는 [DB operator scripts](../../db/README.md#release-order)가, API·DB 되돌림 판단은
+고유 절차를 적는다. DB 단계 순서와 실패 처리는 [DB operator scripts](../../database/README.md#release-order)가, API·DB 되돌림 판단은
 [API incident rollback decision guide](../incidents/release-rollback.md)가, 단계 기록 형식은
 [단계 배포 기록](./production-release-evidence.md#단계-배포-기록)이 소유한다.
 
@@ -23,19 +23,19 @@ host의 one-off container가 한다.
 | `record` | deploy 성공(tag 결과와 상관없이)                                                                  | `contents: write`                                                            | 단계 기록(실행 경로·runtime manifest 줄 포함)을 만들어 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-api-<UTC YYYYMMDD>-<run>`(build 경로는 `b<상위 workflow run>`) 본문에 쓴다                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 - Workflow 최상위 권한은 `contents: read`이고 write는 위 job에만 있다(`scripts/ci/contracts/github-workflow-trust.test.mjs`).
-  Workflow 글의 신뢰 경계는 `scripts/infra/user-host/api-cd-contract.test.mjs`가 고정한다. CD 셋의 공통 단계(role assume·registry
+  Workflow 글의 신뢰 경계는 `infra/user-host/scripts/api-cd-contract.test.mjs`가 고정한다. CD 셋의 공통 단계(role assume·registry
   login, OCI build·scan·push, provenance·SBOM 확인, document hash, host 명령·외부 smoke·되돌림, deploy tag, 단계 기록)는
   composite action `.github/actions/cd-*`가 원본이고 deploy job 안에서 돌아 OIDC claim·attestation signer는 이 workflow 그대로다.
-  계약 test는 그 action까지 펼친 글(`scripts/infra/user-host/cd-workflow-text.mjs`)을 본다.
+  계약 test는 그 action까지 펼친 글(`infra/user-host/scripts/cd-workflow-text.mjs`)을 본다.
 - API role은 Web role과 나뉜다. Publish role은 세 API repository만 push·retag하고, deploy role은 environment `production-api`에서만
   `dormduri-api-deploy` document를 배포 대상 tag의 node에 보낸다. 어느 role도 secret을 읽지 않는다(정책 원본
   [`infra/aws/iam/`](../../aws/iam/)).
-- API 배포 입력 경로(배포 계획 `scripts/infra/deploy/deploy-plan.mjs`의 api 목록)는 API Dockerfile이 복사하는 경로(`apps/api/**`, `packages/database/**`,
+- API 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 api 목록)는 API Dockerfile이 복사하는 경로(`apps/api/**`, `packages/database/**`,
   `packages/legal/contract/**`, `packages/legal/util/**`, `packages/shared/**`, `packages/tsconfig/**`,
   `packages/eslint-config/package.json`, root lockfile·workspace 파일,
-  `apps/api/docker/**`, `infra/db/**`), `.dockerignore`, 관측 설정 image가 복사하는 운영 관측 설정(`infra/observability/Dockerfile`
-  `COPY` 원본, local compose·예시·README는 빠짐), API 묶음 조각·document 원본(`infra/deploy/user/api/**`), 두 document가 같이 담는
-  `infra/deploy/user/ssm/lib.sh`와 이 workflow·그것이 부르는 CD 공통 단계 action(`.github/actions/cd-*`)·상위 배포 workflow다. 공유
+  `apps/api/docker/**`, `infra/database/**`), `.dockerignore`, 관측 설정 image가 복사하는 운영 관측 설정(`infra/observability/Dockerfile`
+  `COPY` 원본, local compose·예시·README는 빠짐), API 묶음 조각·document 원본(`infra/user-host/api/**`), 두 document가 같이 담는
+  `infra/user-host/ssm/lib.sh`와 이 workflow·그것이 부르는 CD 공통 단계 action(`.github/actions/cd-*`)·상위 배포 workflow다. 공유
   package·lockfile·`.dockerignore`·`lib.sh`·CD 공통 단계 action을 바꾼 merge는 상위 배포 workflow가 `api-cd`와 `web-cd`를 둘 다
   부른다(lockfile만 바뀌었으면 runtime이 같은 쪽은 배포 판정이 건너뛴다,
   [상위 배포 workflow](./production-release-readiness.md#상위-배포-workflow)).
@@ -81,14 +81,14 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
    ([원격 저장소 설정](../../../docs/development/github/remote-repository-settings.md)). Environment는 `api-cd.yml`이 든 `main`
    승격보다 먼저 만든다. 없는 environment를 job이 참조하면 GitHub가 보호 규칙 없이 만든다([Manage environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments))(그때도 environment secret이 없어
    deploy job은 AWS 인증에서 멈춘다).
-4. AWS document `dormduri-api-deploy`가 `main`의 `infra/deploy/user/api/ssm/dormduri-api-deploy.json`과 같고,
-   `dormduri-web-deploy`가 `main`의 `infra/deploy/user/ssm/dormduri-web-deploy.json`과 같다. 다르면 deploy job의 해시 대조가
+4. AWS document `dormduri-api-deploy`가 `main`의 `infra/user-host/api/ssm/dormduri-api-deploy.json`과 같고,
+   `dormduri-web-deploy`가 `main`의 `infra/user-host/ssm/dormduri-web-deploy.json`과 같다. 다르면 deploy job의 해시 대조가
    멈춘다. 고칠 때는 그 파일 내용으로 새 버전을 만들고 기본 버전으로 둔다(Systems Manager > Documents). `lib.sh`를 바꾼 PR은 두
    생성본을 함께 바꾸므로 두 document를 함께 갱신한다.
 5. Web 묶음이 새 형식 document로 배포돼 있다(Web `current` 기록에 형식 표지가 있음). 아니면 API `deploy`·`rollback`이 exit 2로
    멈춘다. 아래 [대기 실행](#대기-실행)의 Web 먼저 규칙을 따른다.
 6. Secrets Manager의 API 묶음 둘과 DB role bootstrap이 저장소 기준과 같다([Secrets Manager checklist](../../aws/secrets-manager-checklist.md),
-   [DB operator scripts](../../db/README.md#release-order)). Bootstrap SQL이 바뀌었으면 master로 다시 실행하고 권한 내역
+   [DB operator scripts](../../database/README.md#release-order)). Bootstrap SQL이 바뀌었으면 master로 다시 실행하고 권한 내역
    이슈에 댓글을 남긴 뒤 master 비밀번호를 바꾼다.
 
 ## 배포
@@ -105,7 +105,7 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
    - document 해시가 저장소 생성본과 같은가
 4. SendCommand는 command 단위 상태만 기다린다(node별 결과는 조회하지 않는다). Host가 위 [Host가 하는 일](#host가-하는-일)을
    끝까지 통과하면 Success다.
-5. 밖에서 외부 smoke(`scripts/infra/user-host/external-smoke.mjs --mode=serving`)를 돌린다. 공개 API 주소가 없으므로 공개 경로의
+5. 밖에서 외부 smoke(`infra/user-host/scripts/external-smoke.mjs --mode=serving`)를 돌린다. 공개 API 주소가 없으므로 공개 경로의
    응답은 API가 있든 없든 같다([경로와 응답](../../deploy/README.md#경로와-응답) 원본 표의 HTTPS 행).
 6. 성공하면 tag·record job이 deploy image tag와 Release를 남긴다. Release의 `components`는 `미판정`으로 시작한다. Operator가
    evidence를 본 뒤 Release 본문을 고친다. `deploy` 기록의 DB migration 줄에는 host `RESULT=` 줄의 `migrateStarted`(UTC)를
@@ -167,11 +167,11 @@ host가 exit 2로 거부하고 아무것도 바꾸지 않는다. 그때는 원�
 
 - build의 image secret scan이 멈추면 아무것도 push하지 않았다. log의 종류·image 안 경로·줄 번호(값은 쓰지 않음)로 출처를 본다.
   진짜 값이면 rotate하고 build 입력에서 뺀다. 실행에 쓰지 않는 파일이면 Dockerfile에서 뺀다. 외부 package의 예시 값이면
-  `scripts/infra/user-host/image-secret-scan.mjs`의 허용 목록에 종류와 package 이름을 함께 좁혀 이유와 함께 더하는 PR을 낸다.
+  `infra/user-host/scripts/image-secret-scan.mjs`의 허용 목록에 종류와 package 이름을 함께 좁혀 이유와 함께 더하는 PR을 낸다.
 - 멈춘 run은 run 요약의 "API CD stopped" 절에 단계별 결과를 남긴다. 단계 기록(Release)은 만들지 않는다. Host가 바뀐 run(자동
   되돌림·API 내림 포함)은 그 절과 host `RESULT=` 줄을 7일 안에 단계 이슈 댓글로 옮긴다.
 - migrate 실패(`reason=migrate`): rollout하지 않아 이전 API가 계속 돈다. migration이 일부만 적용됐다고 가정하고, 다음 배포 전에
-  `_prisma_migrations`와 schema 상태를 읽어 forward-fix migration을 정한다([DB operator scripts](../../db/README.md#release-order)
+  `_prisma_migrations`와 schema 상태를 읽어 forward-fix migration을 정한다([DB operator scripts](../../database/README.md#release-order)
   실패 처리). 그 읽기 결과(실패한 migration 이름과 처분, 값이나 연결 문자열은 적지 않음)를 단계 이슈 댓글에 남기고, 고친 배포의
   Release DB migration 줄에도 적는다.
 - grant·smoke·outbox 실패: rollout하지 않는다. grant는 한 transaction이라 실패하면 권한이 바뀌지 않는다. outbox 실패는 auth mail
@@ -196,4 +196,4 @@ host가 exit 2로 거부하고 아무것도 바꾸지 않는다. 그때는 원�
 - Host 접근은 Session Manager가 기본이다. CD가 동작하지 않으면 Owner가 Systems Manager > Run Command에서 document
   `dormduri-api-deploy`를 배포 대상 tag로 직접 보낼 수 있다. 묶음은 Release 기록에 있는 것만 쓴다. 이 실행은 Release를 남기지
   않으므로, 끝나면 이슈 댓글에 동작과 묶음을 적고 CD가 돌아오면 지금 묶음을 `deploy`로 다시 올려 기록과 host를 맞춘다.
-- DB에 사람이 직접 접속해야 하면 [DB operator scripts](../../db/README.md#권한-내역과-break-glass)의 기록 규칙을 따른다.
+- DB에 사람이 직접 접속해야 하면 [DB operator scripts](../../database/README.md#권한-내역과-break-glass)의 기록 규칙을 따른다.

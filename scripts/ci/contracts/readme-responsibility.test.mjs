@@ -21,7 +21,7 @@ test('deploy assets own runtime candidates while local rehearsal remains a separ
 });
 
 test('database and observability READMEs link procedures to their lifecycle runbook owners', () => {
-  const database = read('infra/db/README.md');
+  const database = read('infra/database/README.md');
   const observability = read('infra/observability/README.md');
 
   assert.match(database, /operator script/u);

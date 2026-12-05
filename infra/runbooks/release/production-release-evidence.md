@@ -153,7 +153,7 @@ redaction_confirmed: false
 
 `해당 없음(<이유>)`은 component result가 아니다. 최종 판정에는 그 component의 실제 결과가 필요하다.
 
-단계마다 기록 helper(`scripts/infra/user-host/release-record.mjs`)가 `components`를 `미판정`으로 시작해 쓰고, operator가
+단계마다 기록 helper(`infra/release/scripts/release-record.mjs`)가 `components`를 `미판정`으로 시작해 쓰고, operator가
 evidence를 본 뒤 고친다.
 
 - `stage: web`(`web-cd.yml`, Release `deploy-web-*`): Infrastructure target(Web 부분), Rollback, TLS 만료 경보, 외부 가용성. DB

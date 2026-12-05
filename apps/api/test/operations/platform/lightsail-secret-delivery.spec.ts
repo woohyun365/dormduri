@@ -13,12 +13,12 @@ import { describe, expect, it } from 'vitest';
 import { createApiDeploymentEnvManifest } from '../../../src/config/manifest/deployment-env-manifest.js';
 
 const repoRoot = resolve(process.cwd(), '../..');
-const deployRoot = join(repoRoot, 'infra/deploy');
+const deployRoot = join(repoRoot, 'infra/user-host/api');
 const apiDockerRoot = join(repoRoot, 'apps/api/docker');
 const contractPath = join(apiDockerRoot, 'secret-mount.contract.json');
-const materializeScript = join(deployRoot, 'scripts/materialize-api-secret-bundle.sh');
-const verifyScript = join(deployRoot, 'scripts/verify-api-secret-bundle.sh');
-const installScript = join(deployRoot, 'scripts/install-api-secret-bundle.sh');
+const materializeScript = join(deployRoot, 'materialize-api-secret-bundle.sh');
+const verifyScript = join(deployRoot, 'verify-api-secret-bundle.sh');
+const installScript = join(deployRoot, 'install-api-secret-bundle.sh');
 const entrypointPath = join(apiDockerRoot, 'entrypoint.sh');
 
 interface SecretMountContract {
@@ -71,7 +71,7 @@ describe('Lightsail secret delivery contract', () => {
   });
 
   // The release-surface cases (access keys, artifact upload paths) read only workflows and deploy files and live in the
-  // infra contract project (infra/contract-tests/operations/platform/release-surface-secrets.spec.ts).
+  // infra contract project (infra/release/test/release-surface-secrets.spec.ts).
 
   it('materializes, verifies, installs, activates, and rolls back without exposing values', () => {
     const root = mkdtempSync(join(tmpdir(), 'secret-delivery-'));

@@ -16,7 +16,7 @@
 
 - local Docker API/nginx: `http://127.0.0.1:8080`
 - local Postgres dev container: root `docker-compose.dev.yml`
-- private API env: `infra/deploy/.env.api` (없으면 local rehearsal용 값으로 자동 생성, 커밋 금지)
+- private API env: `infra/user-host/api/.env.api` (없으면 local rehearsal용 값으로 자동 생성, 커밋 금지)
 - raw artifacts: `apps/api/test/stress/reports/.tmp-*` (실행 후 제거)
 - API image 로컬 label: runner가 모든 profile 뒤에 `compose.local-labels.yml`을 붙여 `dormduri.local.created-by`·
   `dormduri.local.run-id`(image tag가 고정이라 `local`)를 둔다. Project 이름이 고정이라 volume에는 label을 두지 않는다. 남은 image·volume 확인과

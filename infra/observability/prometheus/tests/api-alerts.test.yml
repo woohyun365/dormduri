@@ -1,4 +1,4 @@
-# promtool test rules(scripts/infra/check/validate-runtime-configs.mjs). 공개 법적 문서 읽기 출처 경보:
+# promtool test rules(infra/tooling/scripts/check/validate-runtime-configs.mjs). 공개 법적 문서 읽기 출처 경보:
 # 사용자 API가 DB 대신 memory 묶음으로 답했거나 답하지 못한 읽기가 10분 창에 하나라도 있으면 울리고, 창이 지나면 그친다.
 # DB로 답한 읽기와 없는 판(not_found)은 울리지 않는다.
 rule_files:

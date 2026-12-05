@@ -1,7 +1,7 @@
 name: Deploy
 
 # main 배포(저장소 구조 계획 Phase S5b, Owner S5-Q1·S5-Q5·S5-Q7·S5-Q9). main push를 하나로 받아 배포 계획
-# (scripts/infra/deploy/deploy-plan.mjs)이 서비스마다 지금 serving 중인 배포 기록 대비 배포 입력이 바뀐 CD만 api(migrate →
+# (infra/release/scripts/deploy-plan.mjs)이 서비스마다 지금 serving 중인 배포 기록 대비 배포 입력이 바뀐 CD만 api(migrate →
 # rollout) → backoffice → web 순서로 부른다. 부른 CD는 build 뒤 lockfile 밖 배포 입력과 image runtime manifest가 serving 기록과
 # 같으면 승인 요청 없이 배포를 건너뛴다. 서비스별 environment 승인, 배포 role, rollback 단계(CD 자체 workflow_dispatch의
 # deploy·rollback·maintenance, 외부 smoke 실패 뒤 되돌림)는 각 CD가 그대로 갖는다(docs/architecture/decisions/infra.md
@@ -10,7 +10,7 @@ name: Deploy
 on:
   push:
     branches: [main]
-    # 서비스별 배포 입력 경로의 합집합(원본 scripts/infra/deploy/deploy-plan.mjs SERVICES, deploy-plan.test.mjs가 대조).
+    # 서비스별 배포 입력 경로의 합집합(원본 infra/release/scripts/deploy-plan.mjs SERVICES, deploy-plan.test.mjs가 대조).
     paths:
       - apps/api/**
       - packages/database/**
@@ -24,9 +24,11 @@ on:
       - pnpm-workspace.yaml
       - .dockerignore
       - apps/api/docker/**
-      - infra/db/**
-      - infra/deploy/user/api/**
-      - infra/deploy/user/ssm/lib.sh
+      - infra/database/*.sh
+      - infra/database/README.md
+      - infra/user-host/api/compose.yml
+      - infra/user-host/api/ssm/**
+      - infra/user-host/ssm/lib.sh
       - infra/observability/Dockerfile
       - infra/observability/compose.images.yml
       - infra/observability/alloy/config.alloy
@@ -58,15 +60,20 @@ on:
       - apps/backoffice-web/**
       - packages/eslint-config/**
       - apps/api/docker/rds-ca-bundle.sha256
-      - infra/deploy/backoffice/**
+      - infra/backoffice-host/compose.yml
+      - infra/backoffice-host/alloy/**
+      - infra/backoffice-host/ingress/**
+      - infra/backoffice-host/ssm/**
       - apps/backoffice-api/docker/**
       - apps/backoffice-web/docker/**
-      - infra/deploy/user/api/ssm/secret_bundle.py
+      - infra/user-host/api/ssm/secret_bundle.py
       - .github/workflows/backoffice-cd.yml
       - apps/web/**
       - apps/web/scripts/prepare-next-standalone.mjs
       - apps/web/docker/**
-      - infra/deploy/user/**
+      - infra/user-host/compose.yml
+      - infra/user-host/ingress/**
+      - infra/user-host/ssm/**
       - .github/workflows/web-cd.yml
   workflow_dispatch:
     inputs:
@@ -133,7 +140,7 @@ jobs:
           MODE: ${{ inputs.mode }}
           SERVICES: ${{ inputs.services }}
         run: |
-          node scripts/infra/deploy/deploy-plan.mjs plan --head="$GITHUB_SHA" --event="$EVENT" --mode="${MODE:-deploy}" \
+          node infra/release/scripts/deploy-plan.mjs plan --head="$GITHUB_SHA" --event="$EVENT" --mode="${MODE:-deploy}" \
             --services="$SERVICES" >> "$GITHUB_OUTPUT"
 
   # 호출된 CD의 실행 전체(build·deploy·tag·record)가 host group에 줄 선다. environment는 호출된 CD의 deploy job에만 있다.

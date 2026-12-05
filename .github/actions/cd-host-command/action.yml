@@ -1,7 +1,7 @@
 name: CD host command
 description: >-
   Send the SSM document named by the job env DEPLOY_DOCUMENT with the action and the bundle digests, and wait for the
-  command-level status (scripts/infra/user-host/ssm-send.sh picks the target tag and parameter names by document).
+  command-level status (infra/user-host/scripts/ssm-send.sh picks the target tag and parameter names by document).
 
 inputs:
   action:
@@ -26,4 +26,4 @@ runs:
         HASH: ${{ inputs.hash }}
       run: |
         read -ra digests <<<"$DIGESTS"
-        bash scripts/infra/user-host/ssm-send.sh "$ACTION" "${digests[@]}" "$HASH"
+        bash infra/user-host/scripts/ssm-send.sh "$ACTION" "${digests[@]}" "$HASH"

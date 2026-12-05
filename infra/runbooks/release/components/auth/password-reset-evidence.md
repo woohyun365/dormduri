@@ -86,7 +86,7 @@ pnpm --dir apps/api stress:http:auth-recovery
 ```bash
 API_BASE_URL=https://staging.example.internal \
 METRICS_BEARER_TOKEN='private-value' \
-infra/deploy/scripts/api-release-smoke.sh
+infra/user-host/api/api-release-smoke.sh
 ```
 
 Smoke는 metrics endpoint의 anonymous 접근 거부와 함께 다음 metric definition을 확인한다.

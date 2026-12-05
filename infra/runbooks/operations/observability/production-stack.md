@@ -3,7 +3,7 @@
 ## 목적과 경계
 
 이 문서는 운영 관측 stack(Prometheus, Loki, Alloy, Alertmanager, Grafana)의 runtime 경계와 경보 대응을 소유한다. 운영 stack은
-user host의 API 묶음에 들어 있고([user host compose 조각](../../../deploy/user/api/compose.yml)), API 배포 document가 API와 함께
+user host의 API 묶음에 들어 있고([user host compose 조각](../../../user-host/api/compose.yml)), API 배포 document가 API와 함께
 배포·rollback한다. 실제 host에서 확인한 결과(관측 단계 결과, Grafana·Slack 시험, Docker socket 위험 수용)는 API 단계 배포 기록의
 관측 component 줄에 적는다([실제 값의 기록 위치](../../release/production-release-evidence.md#실제-값의-기록-위치)). 이 문서의 local 검증 결과를
 production 증거로 대체하지 않는다. Collector trust boundary의 준비와 결과 형식은 각각
@@ -12,14 +12,14 @@ production 증거로 대체하지 않는다. Collector trust boundary의 준비�
 [`collector incident`](../../incidents/observability-collector.md)를 따른다.
 
 Canonical machine-readable contract는 `infra/observability/production-operations.json`이다. 조각의 구조 규칙(mount·user·network·
-port·secret 파일)은 `scripts/infra/user-host/compose-contract.mjs`, 운영 계약과의 대조는 `pnpm observability:check:production`이
+port·secret 파일)은 `infra/user-host/scripts/compose-contract.mjs`, 운영 계약과의 대조는 `pnpm observability:check:production`이
 확인한다.
 
 ## User host 배치
 
 | 항목         | 값                                                                                                                                                                                                                                                                                  |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Image        | upstream 다섯은 `infra/observability/compose.base.yml`의 pin(`infra/image-inventory.json`)과 같은 digest. 수신 gateway는 inventory `user-host-obs-gateway`(nginx) pin                                                                                                               |
+| Image        | upstream 다섯은 `infra/observability/compose.base.yml`의 pin(`infra/tooling/image-inventory.json`)과 같은 digest. 수신 gateway는 inventory `user-host-obs-gateway`(nginx) pin                                                                                                       |
 | 설정         | ECR `dormduri/observability-config`(설정 파일만 담은 `FROM scratch` image, [Dockerfile](../../../observability/Dockerfile)). document가 `docker create`·`docker cp`로 `/opt/dormduri/observability/config/<digest>/`에 펼치고 각 container가 읽기 전용으로 mount                    |
 | Secret       | `/opt/dormduri/secrets/observability/`의 파일 셋. 각 파일은 그것을 읽는 container UID 소유 0400이고 그 container에만 파일 단위로 mount                                                                                                                                              |
 | Network      | 관측 network(고정 subnet, 묶음 안). 수신 gateway만 API transit에도 붙는다. Prometheus는 gateway의 관측 network 전용 listener(9482)로 API metrics를 긁고 API transit에 붙지 않는다                                                                                                   |
@@ -68,7 +68,7 @@ port forwarding을 연다. 이 permission set은 user host(tag `dormduri-deploy-
 포워딩(`AWS-StartPortForwardingSessionToRemoteHost`), 다른 port, 백오피스 host는 거부된다. 관리 permission set으로 열지
 않는다. 정책 원본은 [`infra/aws/ssm/`](../../../aws/ssm/)의 document 셋과
 [`infra/aws/iam/observability-forward.permissions.json`](../../../aws/iam/observability-forward.permissions.json)이고
-`scripts/infra/aws/policy-templates.test.mjs`가 고정한다. Prometheus와 Alertmanager에는 로그인이 없어 이 permission set이 곧
+`infra/aws/scripts/policy-templates.test.mjs`가 고정한다. Prometheus와 Alertmanager에는 로그인이 없어 이 permission set이 곧
 접근 권한이다(Prometheus는 remote write를 받고 Alertmanager는 silence를 만들 수 있다).
 
 ```bash

@@ -20,7 +20,7 @@ const secretMountContractPath = resolve(
   process.cwd(),
   '../../apps/api/docker/secret-mount.contract.json',
 );
-const envExamplePath = resolve(process.cwd(), '../../infra/deploy/.env.api.example');
+const envExamplePath = resolve(process.cwd(), '../../infra/user-host/api/.env.api.example');
 
 const KEY_PURPOSE_LITERAL = /\bkeyPurpose:\s*'([A-Z][A-Z0-9_]*)'/gu;
 const VAULT_ENCRYPTION_KEY = /^RETENTION_VAULT_([A-Z][A-Z0-9_]*)_ENCRYPTION_KEY_BASE64$/u;

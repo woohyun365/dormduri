@@ -31,11 +31,11 @@ runs:
         read -ra current <<<"$DIGESTS"
         read -ra previous <<<"$ROLLBACK_DIGESTS"
         if [ "${#previous[@]}" -eq "${#current[@]}" ]; then
-          if bash scripts/infra/user-host/ssm-send.sh rollback "${previous[@]}" "$HASH"; then
+          if bash infra/user-host/scripts/ssm-send.sh rollback "${previous[@]}" "$HASH"; then
             echo "recovered: rolled back to the previous bundle" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "the rollback was not applied; entering maintenance instead"
         fi
-        bash scripts/infra/user-host/ssm-send.sh maintenance "${current[@]}" "$HASH"
+        bash infra/user-host/scripts/ssm-send.sh maintenance "${current[@]}" "$HASH"
         echo "recovered: entered maintenance" >> "$GITHUB_STEP_SUMMARY"

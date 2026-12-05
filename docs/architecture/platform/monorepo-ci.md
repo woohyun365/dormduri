@@ -58,10 +58,10 @@ project 하나(작은 library·도구 project는 고정 묶음 둘)를 행으로
 
 ```text
 plan               # root 설치 뒤 nx affected -t <CI target> --explain → profile별 행 JSON(dev push는 모든 행)
-  ├─ static        # 서비스 없음: web-unit, infra-contract-tests, (선택된 target에 따라) shared·web 등
+  ├─ static        # 서비스 없음: web-unit, infra-tests, (선택된 target에 따라) shared·web 등
   ├─ db            # PostgreSQL: api, api-integration-1-of-2, api-integration-2-of-2, backoffice-api, shared(database)
   ├─ browser       # PostgreSQL + Playwright headless shell: web, backoffice-web, e2e
-  ├─ container     # docker: infra-scripts(container config 검사)
+  ├─ container     # docker: infra-checks(container config 검사)
   └─ governance    # 도구 test·formatting: repo-policy, repo-tools, agent-workflow(PR은 pnpm·설치 없이 하위 선택, dev push는 설치·index)
 lifecycle-gate     # 모든 pull request(plan과 무관): PR 본문 Lifecycle 절과 정책 우선·영역 기준 존재·리뷰 snapshot 검사
 CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결과를 하나의 required check로 판정(dev push는 실패 행 분류)
@@ -130,7 +130,7 @@ script의 import도 project 의존을 만들므로 이 target의 inputs는 proje
 값)와 graph의 모든 의존(static·implicit)에 tag 허용 표를 적용하고, `@repo/<domain>-contract`·`-util` 이름의 type tag와 contract·util
 type의 외부 runtime 의존(`zod`만)을 대조한다(표는 그 script의 상수, library type 표의 원본은
 [code 단위 결정 기록](../decisions/infra.md#infraarchcode-unit)). image Dockerfile의 workspace COPY·build 줄은
-`scripts/infra/check/docker-workspace-packages.mjs --check`가 같은 graph로 대조한다.
+`infra/tooling/scripts/check/docker-workspace-packages.mjs --check`가 같은 graph로 대조한다.
 
 ## Public command와 prepared command
 
@@ -305,7 +305,7 @@ Install 단계는 `.github/actions/setup-workspace`가 행 이름(`install-timin
 
 개선 전 비교 denominator는 [Monorepo CI baseline](../../evidence/ci/monorepo-ci-baseline.md)의 기준값 표와 Git 이력이
 보존하고 fixture로 두지 않는다. Actions collector는 current checkout이 아니라 각 workflow run head commit의 dependency
-input을 읽어 fingerprint를 생성한다. Image input은 `infra/image-inventory.json`과 그 inventory가 가리키는 owner 파일의 image
+input을 읽어 fingerprint를 생성한다. Image input은 `infra/tooling/image-inventory.json`과 그 inventory가 가리키는 owner 파일의 image
 reference이므로 tag나 digest만 바뀐 image update도 fingerprint를 바꾼다. Report는 이 fingerprint로 표본을 묶고, exact input
 hash, event, change surface가 다른 표본을 하나의 cohort로 합치지 않는다. 손으로 회전하는 측정 구간 fixture는 두지 않는다.
 

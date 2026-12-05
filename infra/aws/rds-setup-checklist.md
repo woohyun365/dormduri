@@ -9,7 +9,7 @@
 - [ ] Public access: public access를 비활성화한다.
 - [ ] Security group: DB port(5432)를 user host와 백오피스 host 주소 둘(/32)에만 연다. 백오피스 host에서는 백오피스 API만 붙는다.
       migrate one-off는 user host에서 돌고, 사람 조회는 운영자 permission set의 SSM 포트 포워딩으로 백오피스 host를 거친다.
-- [ ] Credentials: role과 LOGIN user는 master user가 `pnpm api:db:bootstrap-roles`로 만들고, 서비스마다 자기 LOGIN user URL을 쓴다(`infra/db/README.md` Credential boundary). master user는 bootstrap·break-glass에만 쓴다.
+- [ ] Credentials: role과 LOGIN user는 master user가 `pnpm api:db:bootstrap-roles`로 만들고, 서비스마다 자기 LOGIN user URL을 쓴다(`infra/database/README.md` Credential boundary). master user는 bootstrap·break-glass에만 쓴다.
 - [ ] Runtime credential: `DATABASE_URL`은 app runtime LOGIN user로 제한한다.
 - [ ] Migration credential: `MIGRATION_DATABASE_URL`은 one-off migration/admin 경로에서만 사용한다.
 - [ ] Retention credentials: `RETENTION_WORKER_DATABASE_URL`, `RETENTION_DISCLOSURE_DATABASE_URL`은 RRPD worker/disclosure 경계로 분리한다.
@@ -22,8 +22,8 @@
 - [ ] Storage autoscaling: 초기 storage와 max storage threshold를 정한다. 늘어난 storage는 줄일 수 없다.
 - [ ] SSL/TLS: parameter group의 `rds.force_ssl = 1`로 강제하고, 모든 client가 서버 인증서와 host 이름을 검증한다. runtime URL은
       `sslmode=verify-full&sslrootcert=/etc/dormduri/rds-ca/root.pem`, migration URL(Prisma CLI)은
-      `sslmode=require&sslcert=/etc/dormduri/rds-ca/root.pem&sslaccept=strict`, psql은 `infra/db/psql-tls.sh`의 `verify-full`이다.
-      CA 없는 `sslmode=require`는 쓰지 않는다(`infra/db/README.md` RDS SSL / CA bundle).
+      `sslmode=require&sslcert=/etc/dormduri/rds-ca/root.pem&sslaccept=strict`, psql은 `infra/database/psql-tls.sh`의 `verify-full`이다.
+      CA 없는 `sslmode=require`는 쓰지 않는다(`infra/database/README.md` RDS SSL / CA bundle).
 - [ ] Parameter group: 기본 group이 아닌 전용 parameter group에 아래 값을 둔다.
 - [ ] Database Insights: Standard mode를 켠다.
 - [ ] Monitoring: CloudWatch `DatabaseConnections`, `CPUUtilization`, `FreeableMemory`, `ReadIOPS`, `WriteIOPS`, `DiskQueueDepth`, `FreeStorageSpace`를 확인하고 경보를 둔다(아래).
@@ -46,20 +46,20 @@
 | `log_disconnections`          | `1`                                    | 종료와 session 시간                                                                                                    |
 | `rds.force_ssl`               | `1`                                    | TLS 강제                                                                                                               |
 | `rds.log_retention_period`    | 기본 4320분                            | instance log는 3일, 보존은 CloudWatch log group이 맡는다                                                               |
-| autovacuum                    | 켠 채 기본값                           | 조정 기준은 `infra/db/README.md` 유지보수 절                                                                           |
+| autovacuum                    | 켠 채 기본값                           | 조정 기준은 `infra/database/README.md` 유지보수 절                                                                     |
 
 ## Alarms
 
 RDS instance 지표는 CloudWatch alarm(서울) → SNS 주제(서울)의 email 구독으로 받는다. DB 안의 상태(정리 작업·table)는 API metric으로
 Prometheus → Alertmanager → Slack이 받는다. 두 경로는 겹치지 않는다.
 
-| CloudWatch 지표            | 경보 조건                    | 비고                                                                                           |
-| -------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------- |
-| `CPUUtilization`           | 80% 이상이 15분              |                                                                                                |
-| `CPUSurplusCreditsCharged` | 0 초과                       | T 계열의 CPU credit 초과 과금                                                                  |
-| `FreeStorageSpace`         | 할당 용량의 20% 미만         | storage autoscaling이 할당을 늘리면 기준 byte 값을 다시 본다(상한 50 GB 근처면 상한 조정 판단) |
-| `FreeableMemory`           | 128 MiB 미만                 |                                                                                                |
-| `DatabaseConnections`      | `max_connections` × 0.8 이상 | 계획 상한 × 0.6과의 관계는 [`infra/db/README.md`](../db/README.md) Connection budget           |
+| CloudWatch 지표            | 경보 조건                    | 비고                                                                                             |
+| -------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| `CPUUtilization`           | 80% 이상이 15분              |                                                                                                  |
+| `CPUSurplusCreditsCharged` | 0 초과                       | T 계열의 CPU credit 초과 과금                                                                    |
+| `FreeStorageSpace`         | 할당 용량의 20% 미만         | storage autoscaling이 할당을 늘리면 기준 byte 값을 다시 본다(상한 50 GB 근처면 상한 조정 판단)   |
+| `FreeableMemory`           | 128 MiB 미만                 |                                                                                                  |
+| `DatabaseConnections`      | `max_connections` × 0.8 이상 | 계획 상한 × 0.6과의 관계는 [`infra/database/README.md`](../database/README.md) Connection budget |
 
 - [ ] 다섯 alarm이 위 조건이고 action이 같은 SNS 주제(서울)다. 그 주제의 email 구독이 확인됨(Confirmed) 상태다. Alarm·주제 이름과
       받는 주소는 Owner console에만 둔다.

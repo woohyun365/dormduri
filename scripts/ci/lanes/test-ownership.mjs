@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { globSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, matchesGlob, relative, resolve, sep } from 'node:path';
 
-import { infraCheckTestFiles } from '../../infra/check/run.mjs';
+import { infraCheckTestCommand } from '../../../infra/tooling/scripts/check/run.mjs';
 import { selectTestFiles } from './repo-policy-test-files.mjs';
 
 // Tracked files that are tests by name. A runner may also run files of other names (a Playwright setup project); those
@@ -184,8 +184,10 @@ function segmentTestFiles(context, cwd, words, depth) {
     const script = toRepoPath(context.repoRoot, resolve(context.repoRoot, cwd, args[0] ?? ''));
     if (script === 'scripts/ci/lanes/run-repo-policy.mjs')
       return selectTestFiles(context.repoRoot, args.slice(1));
-    if (script === 'scripts/infra/check/run.mjs')
-      return infraCheckTestFiles(context.repoRoot, args[1]);
+    if (script === 'infra/tooling/scripts/check/run.mjs') {
+      const tests = infraCheckTestCommand(args[1]);
+      return tests ? commandTestFiles(context, tests.cwd, tests.command, depth + 1) : [];
+    }
     if (script === 'scripts/ci/lanes/run-timed-command.mjs') {
       const separator = args.indexOf('--');
       return commandTestFiles(context, cwd, args.slice(separator + 1).join(' '), depth + 1);

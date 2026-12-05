@@ -104,13 +104,21 @@ export const CI_TARGETS = Object.freeze({
   '@repo/database': Object.freeze({
     'ci:lint': target('db', { schema: true, prepare: 'database' }),
   }),
-  'infra-contract-tests': Object.freeze({
+  // The infra package lints and typechecks the TypeScript contract specs of the components; each component's Nx project
+  // runs its own Vitest project (infra/vitest.config.ts), and the tooling component also runs the infrastructure checks.
+  infra: Object.freeze({
     'ci:lint': libraryStatic,
     'ci:typecheck': libraryStatic,
-    'ci:test': libraryStatic,
   }),
-  'infra-scripts': Object.freeze({
-    'ci:test': governance,
+  'infra-user-host': Object.freeze({ 'ci:test': libraryStatic }),
+  'infra-backoffice-host': Object.freeze({ 'ci:test': libraryStatic }),
+  'infra-observability': Object.freeze({ 'ci:test': libraryStatic }),
+  'infra-aws': Object.freeze({ 'ci:test': libraryStatic }),
+  'infra-database': Object.freeze({ 'ci:test': libraryStatic }),
+  'infra-rehearsal': Object.freeze({ 'ci:test': libraryStatic }),
+  'infra-release': Object.freeze({ 'ci:test': libraryStatic }),
+  'infra-tooling': Object.freeze({
+    'ci:test': libraryStatic,
     'ci:check:static': target('static'),
     'ci:check:runtime': target('container', { install: 'none' }),
   }),
@@ -123,7 +131,6 @@ export const CI_TARGETS = Object.freeze({
   'ops-tooling': Object.freeze({ 'ci:test': governance }),
   'repo-artifacts': Object.freeze({ 'ci:test': governance }),
   'repo-git': Object.freeze({ 'ci:test': governance }),
-  'observability-scripts': Object.freeze({ 'ci:test': governance }),
   // The agent workflow tests import no installed package (scripts/ci/agents/project.json; the agent workflow lane owns its
   // inputs).
   'agent-workflow': Object.freeze({ 'ci:test': target('governance', { install: 'none' }) }),

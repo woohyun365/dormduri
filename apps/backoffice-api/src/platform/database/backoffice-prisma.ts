@@ -46,7 +46,7 @@ function isSerializationConflict(error: unknown): boolean {
 
 /**
  * One PrismaClient over its own pg pool. The backoffice API opens two: the runtime client as
- * `dormduri_backoffice` and the cleanup client as `dormduri_backoffice_retention` (infra/db/README.md grant 표). Each
+ * `dormduri_backoffice` and the cleanup client as `dormduri_backoffice_retention` (infra/database/README.md grant 표). Each
  * holds only its LOGIN user's grants, so a query outside the grant table fails at the database.
  */
 export class BackofficePrismaClient extends PrismaClient {

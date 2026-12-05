@@ -7,14 +7,14 @@ import {
   serializeApiDeploymentEnvManifest,
 } from '../../../src/config/manifest/deployment-env-manifest.js';
 
-const envExamplePath = resolve(process.cwd(), '../../infra/deploy/.env.api.example');
+const envExamplePath = resolve(process.cwd(), '../../infra/user-host/api/.env.api.example');
 const migrationEnvExamplePath = resolve(
   process.cwd(),
-  '../../infra/deploy/.env.api.migration.example',
+  '../../infra/user-host/api/.env.api.migration.example',
 );
 const lightsailEnvExamplePath = resolve(
   process.cwd(),
-  '../../infra/deploy/.env.api.lightsail.example',
+  '../../infra/user-host/api/.env.api.lightsail.example',
 );
 const secretMountContractPath = resolve(
   process.cwd(),

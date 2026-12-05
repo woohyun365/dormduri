@@ -217,7 +217,7 @@ public/API/Web/observer network를 연결하고 upstream source를 명시적으�
 collector peer의 token-protected metrics만 중계하며 API trust CIDR에 observer network를 포함하지 않는다.
 Public IPv6는 explicit dual-stack IPAM/listener로 지원하고 내부 transit은 IPv4를 유지할 수 있다.
 
-API 단계 첫 구성은 user host ingress(`infra/deploy/user/ingress/`)에 private listener와 Web·API transit만 둔다. 공개 API host와
+API 단계 첫 구성은 user host ingress(`infra/user-host/ingress/`)에 private listener와 Web·API transit만 둔다. 공개 API host와
 forwarding trust는 이용자 API를 여는 단계가 더한다([repository 구조](#repository와-deploy-구조-목표)).
 실제 hostname/TLS/peer 관찰·network isolation·distinct-client/transport 검증 및 rollout/rollback
 증거가 없으면 forwarding trust 활성화는 승인되지 않는다. Source/정적 검증은 release evidence를 대신하지 않는다.
@@ -312,8 +312,8 @@ infra/
 │   └── backoffice/          # 백오피스 host 한 대의 실행 묶음(compose·admin ingress·Alloy 설정·SSM document)
 ├── aws/                     # 계정 resource: IAM·ECR 정책 template과 설정 checklist
 └── rehearsal/               # local rehearsal 덮어쓰기와 API rehearsal 후보(compose.api.yml·nginx/)
-scripts/infra/user-host/     # user host 묶음의 구조 계약·ingress smoke·SSM document 생성
-scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingress smoke·SSM document 생성·schema gate
+infra/user-host/scripts/     # user host 묶음의 구조 계약·ingress smoke·SSM document 생성
+infra/backoffice-host/scripts/ # 백오피스 host 묶음의 구조 계약·ingress smoke·SSM document 생성·schema gate
 ```
 
 - 저장소는 하나이고 배포 단위는 app 넷이다([저장소 모양](../decisions/infra.md#infraarchrepository-shape)). App은 배포 shell이라
@@ -323,7 +323,7 @@ scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingr
   `packages/shared`에 둔다. library 이름·type·tag 표와 만들지 않은 type의 만들 조건은 [code 단위](../decisions/infra.md#infraarchcode-unit)
   결정 기록이 원본이다.
 - Image Dockerfile의 workspace package COPY·build 줄은 Nx project graph에서 image마다 고른 project로
-  `scripts/infra/check/docker-workspace-packages.mjs`가 만들고 `--check`로 검사한다. 외부 dependency는 API image가 `pnpm deploy`,
+  `infra/tooling/scripts/check/docker-workspace-packages.mjs`가 만들고 `--check`로 검사한다. 외부 dependency는 API image가 `pnpm deploy`,
   Web image가 Next.js standalone 출력으로 고른다.
 - 여러 app·DB를 잇는 흐름 test의 자리는 최상위 `e2e/` workspace(자기 package와 browser test 설정)다. Test 층 배치 값은 [binding의 고른 값](../../development/agent-workflows/domain/knu-binding.md#고른-값)
   `infra.arch.test-placement` 행이 소유한다.
@@ -333,7 +333,7 @@ scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingr
   둔다. 실제 값(account·repository ID)은 placeholder로 두고 console에서 채운다.
 - Local rehearsal은 운영 compose를 원본으로 쓰고 `infra/rehearsal/`의 덮어쓰기 파일로 image·host 경로·publish port만
   바꾼다(profile `user-host-rehearsal`). 운영 구성을 rehearsal용으로 따로 복제하지 않는다.
-- API 단계는 별도 host나 ingress를 두지 않는다. 같은 host 묶음 안에 API 조각(`infra/deploy/user/api/compose.yml`)과 그
+- API 단계는 별도 host나 ingress를 두지 않는다. 같은 host 묶음 안에 API 조각(`infra/user-host/api/compose.yml`)과 그
   document를 따로 두어 Web과 API를 따로 배포·되돌린다. 두 조각은 compose project 하나로 합치고 document마다 자기 service만
   바꾼다. `ingress/`에는 private BFF 경로를 더한다. API 개발 rehearsal(stress, full-stack)이 쓰는 API·nginx 후보
   (`infra/rehearsal/compose.api.yml`·`infra/rehearsal/nginx/`)는 배포 입력이 아니어서 `infra/deploy/` 밖에 둔다.

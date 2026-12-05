@@ -1,6 +1,6 @@
 # API incident rollback decision guide
 
-이 문서는 API release 직후 장애에서 **app artifact rollback**과 **DB restore escalation**을 구분하는 의사결정 기준이다. User host의 API 묶음 rollout과 되돌림은 SSM document `dormduri-api-deploy`(본문 `infra/deploy/user/api/ssm/deploy-api.sh`, `deploy`·`rollback`·`maintenance`)가 한다. 그 document를 부르는 workflow(`api-cd.yml`)와 승인·dispatch 절차는 [API 단계 배포](../release/api-stage-deploy.md)가 소유한다.
+이 문서는 API release 직후 장애에서 **app artifact rollback**과 **DB restore escalation**을 구분하는 의사결정 기준이다. User host의 API 묶음 rollout과 되돌림은 SSM document `dormduri-api-deploy`(본문 `infra/user-host/api/ssm/deploy-api.sh`, `deploy`·`rollback`·`maintenance`)가 한다. 그 document를 부르는 workflow(`api-cd.yml`)와 승인·dispatch 절차는 [API 단계 배포](../release/api-stage-deploy.md)가 소유한다.
 
 Web image(`dormduri/web`·`dormduri/ingress`)의 되돌림은 [Web 단계 배포](../release/web-stage-deploy.md)가 소유한다. 직전 digest 쌍으로 되돌리거나(자동·dispatch) 점검 mode로 둔다. Web·API·DB 사이의 경계는 아래 [User host의 Web·API·DB 경계](#user-host의-webapidb-경계)다.
 
@@ -62,7 +62,7 @@ User host의 API는 공개 host가 없고 ingress private listener 뒤에만 있
 ```bash
 API_BASE_URL='https://<canonical-api-host>' \
 METRICS_BEARER_TOKEN='<redacted>' \
-  infra/deploy/scripts/api-release-smoke.sh
+  infra/user-host/api/api-release-smoke.sh
 ```
 
 확인 항목:
@@ -101,7 +101,7 @@ DB schema/data 영향이 의심되면 자동 down migration을 기본 경로로 
 
 | Check             | Evidence                                    |
 | ----------------- | ------------------------------------------- |
-| API release smoke | `infra/deploy/scripts/api-release-smoke.sh` |
+| API release smoke | `infra/user-host/api/api-release-smoke.sh`  |
 | Prometheus target | target up / scrape timestamp                |
 | Loki logs         | release SHA와 requestId 검색 가능           |
 | Grafana dashboard | p95/p99, 5xx, event loop lag, memory 정상화 |

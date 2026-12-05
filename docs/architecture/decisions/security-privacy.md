@@ -9,7 +9,7 @@
 
 ## trust-authz-model
 
-DB 계정·grant는 [Database operator scripts](../../../infra/db/README.md#credential-boundary)가, 접속 기록 parameter는
+DB 계정·grant는 [Database operator scripts](../../../infra/database/README.md#credential-boundary)가, 접속 기록 parameter는
 [RDS setup and backup checklist](../../../infra/aws/rds-setup-checklist.md#parameter-group)가 소유합니다.
 
 #### sec.trust.db-privilege-audit
@@ -22,7 +22,7 @@ DB 계정·grant는 [Database operator scripts](../../../infra/db/README.md#cred
   사용자 API credential은 관리자 감사에 닿지 않는다). DB 쪽은 pgAudit가 DDL·role class를 기본으로 남기고, 사람 LOGIN user와 master user는 모든 문장을 남긴다
   (`pgaudit.log = 'all'`). bind 값은 pgAudit와 statement log 모두 남기지 않는다. 관리자 감사 시각은 DB 시계만 쓴다(`backoffice_runtime`은 `occurredAt`을 뺀 열에만 INSERT 권한이 있다). PostgreSQL log는 CloudWatch에 731일(2년)
   둔다. 사람 DB 계정의 권한 부여·변경·말소 내역(3년)과 break-glass 사용은 pgAudit log와 따로 전용 운영 이슈의 댓글로 남긴다
-  ([권한 내역과 break-glass](../../../infra/db/README.md#권한-내역과-break-glass)). RRPD SELECT 객체 감사는 하지 않는다
+  ([권한 내역과 break-glass](../../../infra/database/README.md#권한-내역과-break-glass)). RRPD SELECT 객체 감사는 하지 않는다
 - 근거: 앱이 쓰는 감사는 table 권한으로 고칠 수 없게 막고, 권한과 무관하게 감사 행을 지우거나 고치는 부모 삭제·id 변경의 FK
   경로도 `Restrict`로 막는다(#868, [db.integrity.audit-tables](./db.md#dbintegrityaudit-tables)). DB에 직접 들어온 사람의 열람·변경은
   pgAudit가 남긴다. 운영 worker의

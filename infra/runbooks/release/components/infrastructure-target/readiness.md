@@ -41,7 +41,7 @@ Prometheus에 더하는 series는 약 1,200개다(2026-11-22 local rehearsal). C
 
 ### BackOffice 2GiB resource 시작값
 
-Limit은 `infra/deploy/backoffice/compose.yml`의 값이고(compose 계약 test가 고정), 측정 peak는 2026-11-22~23 local rehearsal(arm64,
+Limit은 `infra/backoffice-host/compose.yml`의 값이고(compose 계약 test가 고정), 측정 peak는 2026-11-22~23 local rehearsal(arm64,
 wrong-password 로그인 동시 4개와 화면 요청 반복, 약 3분, cgroup `memory.peak`)의 세 번 값이다. 운영 peak는 x86_64 운영 host의 첫
 배포·smoke(첫 owner 등록, 로그인·권한 요청·경보 시험) 뒤 cgroup `memory.peak`와 회수되지 않는 `anon`이다(2026-11-23).
 

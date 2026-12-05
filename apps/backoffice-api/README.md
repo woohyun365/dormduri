@@ -11,7 +11,7 @@
 - DB에는 LOGIN user 둘로 접속한다. API 요청은 `dormduri_backoffice`(`backoffice_runtime`), 정리 작업은
   `dormduri_backoffice_retention`(`backoffice_retention`)이다. 둘 다 사용자 table과 RRPD table에는 권한이 없다. 관리자 table
   밖에서 `backoffice_runtime`이 닿는 것은 공개 법적 문서의 초안·판 table(판은 철회 시각만 고침)과 메일 받을 회원 수만 내는
-  view `LegalNoticeRecipientCount` 하나다([grant 표](../../infra/db/README.md#grant-표), §8).
+  view `LegalNoticeRecipientCount` 하나다([grant 표](../../infra/database/README.md#grant-표), §8).
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
 - 화면(`apps/backoffice-web`)은 이 API가 준 session token을 `dormduri_bo_session` cookie에 두고 `Authorization: Bearer`로

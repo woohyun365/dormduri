@@ -59,15 +59,15 @@ infra/deploy/
 migration과 role grant를 실행하지 않고([Runtime environment contract](#runtime-environment-contract)), 그 script는 다음 owner가
 가진다.
 
-- migration과 role grant: `infra/db/`
+- migration과 role grant: `infra/database/`
 
 ## User host 묶음
 
 ### 경로와 응답
 
 Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록만 Web으로 보내고 그 밖의 요청은 nginx가 직접
-끝낸다. 아래 표의 원본은 [`ingress-responses.json`](../../scripts/infra/user-host/ingress-responses.json)이다.
-`scripts/infra/user-host/ingress-responses.test.mjs`가 nginx 설정·이 표·ingress smoke case·Web document host smoke 경로를 원본과
+끝낸다. 아래 표의 원본은 [`ingress-responses.json`](../user-host/scripts/ingress-responses.json)이다.
+`infra/user-host/scripts/ingress-responses.test.mjs`가 nginx 설정·이 표·ingress smoke case·Web document host smoke 경로를 원본과
 대조하므로, 응답이나 조건을 바꿀 때는 원본 표를 먼저 고친다. nginx 설정 문자열은 `ingress-config.test.mjs`도 따로 고정하므로
 그 test도 함께 고친다.
 
@@ -98,9 +98,9 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   붙인다. private listener 응답에는 붙이지 않는다. Method와 상관없이 같은 화면을 낸다.
 - Web에는 nginx가 판정한 정규화 경로만 보낸다(`/notices/..%2F` 같은 부호화 slash·dot segment는 `/`로 간다). Decode 뒤
   제어·공백 문자나 `%`·`?`·`#`가 남는 경로는 Web 요청 줄을 바꿀 수 있으므로 Web에 보내지 않는다.
-- Web 허용 목록과 준비 중 경로는 `apps/web/src/app`의 route 파일에서 유도해 대조한다(`scripts/infra/user-host/web-routes.mjs`,
-  `ingress-config.test.mjs`). Web에 page를 더하면 이 test가 실패하므로 ingress 설정도 함께 고친다. Route 파일은 infra script test target의
-  input이라(`nx.json`의 `webIngressSources`) 바뀌면 CI `infra-scripts` 행도 돈다.
+- Web 허용 목록과 준비 중 경로는 `apps/web/src/app`의 route 파일에서 유도해 대조한다(`infra/user-host/scripts/web-routes.mjs`,
+  `ingress-config.test.mjs`). Web에 page를 더하면 이 test가 실패하므로 ingress 설정도 함께 고친다. Route 파일은 user host test target의
+  input이라(`nx.json`의 `webIngressSources`) 바뀌면 CI `infra-tests` 행도 돈다.
 - 공개 API 주소는 Web의 BFF 경로가 열리기 전이라 JSON 준비 중으로 끝난다(위 표). API는 공개 listener에 닿지 않는다.
 - Web의 `API_URL`은 ingress의 private listener `http://ingress:8081`이다. 받는 peer(`allow`·`deny all`)와 닫는 API 운영 경로는
   위 표의 private(8081) 행이고, 나머지를 API(`api:4000`)로 넘긴다. Forwarding header는 비워 보낸다.
@@ -121,7 +121,7 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   fail-open).
 - Web transit(`web-transit`, Web과 ingress에 고정 주소)은 Web 조각이 만들고, API transit(`dormduri-api-transit`, external)은
   두 document가 compose 전에 없을 때만 고정 subnet으로 만든다. 값은 `user/compose.yml`(Web)·`user/ssm/lib.sh`(API)에 있고
-  `scripts/infra/user-host/compose-contract.mjs`가 render 결과와 lib.sh 값을 계약과 대조하며, 두 대역이 서로·Docker 기본 주소
+  `infra/user-host/scripts/compose-contract.mjs`가 render 결과와 lib.sh 값을 계약과 대조하며, 두 대역이 서로·Docker 기본 주소
   pool·AWS 기본 VPC 대역과 겹치지 않는지 본다. 이름은 같은데 subnet이 다르면 아무것도 바꾸지 않고 exit 2다.
 - 관측 network(`observability`, 고정 subnet)는 API 조각이 정의하는 묶음 안 network다. 수신 gateway(`obs-gateway`)만 API transit에도
   붙고 Prometheus는 붙지 않는다(API container가 Prometheus의 remote write 수신에 닿지 않게, backoffice-foundation D-BF15). Prometheus는
@@ -137,7 +137,7 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
 
 ### 배포 명령(SSM document)
 
-- `user/ssm/deploy.sh`가 원본이다. `node scripts/infra/user-host/ssm-document.mjs`가 이 파일, 공통 `user/ssm/lib.sh`와
+- `user/ssm/deploy.sh`가 원본이다. `node infra/user-host/scripts/ssm-document.mjs`가 이 파일, 공통 `user/ssm/lib.sh`와
   `user/compose.yml`을 묶어 `user/ssm/dormduri-web-deploy.json`을 만든다. 생성본은 손으로 고치지 않고 prettier에서 제외한다(내용이 바뀌면 AWS
   document version이 바뀐다). `--check`는 다시 쓰지 않고 원본과 같은지만 본다.
 - 입력은 `action`(`deploy`·`rollback`·`maintenance`)과 `webDigest`·`ingressDigest`(`sha256:` 뒤 64자)뿐이다. 형식이 틀리면
@@ -167,7 +167,7 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   하나라도 다르면 지금 묶음을 `previous`로 남긴다(관측 설정만 바뀐
   배포 포함). 관측 단계는 fail-open이라 실패가 exit code와 API 기록을 바꾸지 않고 `RESULT` 줄의 `observability=failed`로만
   남는다. 관측 단계의 network 호출은 SSM step 상한(900초)보다 60초 이른 상한 안에서 끝나고 남은 시간이 없으면 건너뛴다.
-  실패 처리와 DB 경계는 `infra/db/README.md` Release order와 `infra/runbooks/incidents/release-rollback.md`가 소유한다.
+  실패 처리와 DB 경계는 `infra/database/README.md` Release order와 `infra/runbooks/incidents/release-rollback.md`가 소유한다.
 - `rollback`은 host의 `previous`와 세 digest가 모두 같을 때만, migrate 단계 없이 되돌리고 관측도 그 묶음의 설정으로 다시
   만든다(수신 gateway를 처음 들인 묶음의 앞 묶음으로 되돌릴 때는 관측이 그대로 남고 `observability=failed`다, 운영 관측 runbook.
   판 조각이 없는 옛 설정 image의 묶음으로 되돌리면 앱 image만 바뀌고 관측은 지금 것 그대로다, `observability=kept`).
@@ -180,7 +180,7 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   [`infra/rehearsal/compose.user-host.yml`](../rehearsal/compose.user-host.yml)을 덮어 local build image·시험 인증서·
   loopback port로 띄운다. `USER_HOST_REHEARSAL_ROOT`가 `acme-webroot`·`tls`·`mode` 폴더가 있는 local 경로를 가리켜야 한다.
 - `pnpm infra:check:static`: rehearsal render가 운영 render와 build·loopback port·host 경로 source에서만 다른지 비교,
-  compose 구조 계약(`scripts/infra/user-host/compose-contract.mjs`. Web publish 없음, read-only
+  compose 구조 계약(`infra/user-host/scripts/compose-contract.mjs`. Web publish 없음, read-only
   root, capability 모두 제거, memory Web 320MiB·ingress 96MiB, log 회전, Web의 mount는 법적 문서 마지막 성공본 named
   volume 하나이고 다른 service는 그 volume을 mount하지 않음), ingress 설정 test, document 생성본 일치.
 - `pnpm infra:check:runtime`: ingress image build와 `nginx -t`, stub Web 뒤에서 경로마다 status·title·header를 실제로
@@ -191,8 +191,8 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   실패의 되돌림, rollback, 단계 순서, 출력의 secret 값 없음과 두 묶음의 서로 건드리지 않음을 판정한다. 관측 단계는 설정
   digest 기록과 rollback의 설정 복원, 관측 설정만 바뀐 배포의 `previous`, 설정 펼침·관측 secret·image 받기·up 실패와 시간
   상한·남은 시간 없음에도 API 결과가 그대로인지, 다시 만든 관측 container의 설정 경로가 정리에서 남는지를 판정한다. 같은 document 실행은
-  `node scripts/infra/user-host/ssm-document-runtime.mjs`로 따로 돌릴 수 있다.
-- 실제 Web image로 같은 smoke를 돌릴 때: `node scripts/infra/user-host/ingress-smoke.mjs --web-image=<local image>`.
+  `node infra/user-host/scripts/ssm-document-runtime.mjs`로 따로 돌릴 수 있다.
+- 실제 Web image로 같은 smoke를 돌릴 때: `node infra/user-host/scripts/ingress-smoke.mjs --web-image=<local image>`.
 
 ## 백오피스 host 묶음
 
@@ -218,13 +218,13 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   `observability`), `/opt/dormduri/releases/backoffice/<release>`(compose·기록 사본. `recordFormat=2` 전 release는 옆 `alloy/`에 Alloy 설정),
   `/opt/dormduri/observability/config/<digest>/`(관측 설정 image를 펼친 Alloy 설정과 판 조각). 기록은 `recordFormat=2`부터 관측
   설정 digest 줄을 갖고, 그 줄이 없는 옛 기록도 읽는다(앱 image만 되돌리고 관측 설정은 지금 것).
-- Document 둘(`backoffice/ssm/`, 생성기 `scripts/infra/backoffice-host/ssm-document.mjs`, `--check`로 생성본 대조):
+- Document 둘(`backoffice/ssm/`, 생성기 `infra/backoffice-host/scripts/ssm-document.mjs`, `--check`로 생성본 대조):
   `dormduri-backoffice-deploy`(입력 `action`과 digest 넷 `backofficeApiDigest`·`backofficeWebDigest`·`backofficeIngressDigest`·
   `backofficeObservabilityConfigDigest`)와
   `dormduri-backoffice-bootstrap-owner`(입력 email·표시 이름, Owner만 보낸다). 두 document는 같은 host lock을 쓴다. Deploy document는
   Docker Engine 하한(28, iptables backend, loopback 보호를 끄는 설정 없음)을 먼저 보고, rollout 뒤 host 안 smoke가 실패하면 직전 묶음으로
   되돌린다.
-- 검사: compose 계약 `scripts/infra/backoffice-host/compose-contract.mjs`(publish 한 줄·hardening·network·secret mount, validate-compose가
+- 검사: compose 계약 `infra/backoffice-host/scripts/compose-contract.mjs`(publish 한 줄·hardening·network·secret mount, validate-compose가
   실제 render에 적용), document 실행 harness `ssm-document-runtime.mjs`, admin ingress runtime smoke `ingress-smoke.mjs`, workflow 계약
   `backoffice-cd-contract.test.mjs`.
 
@@ -243,14 +243,14 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
 
 - Web이 내려가도 떠야 하므로 각 파일은 한 파일로 끝난다. CSS는 파일 안 `<style>` 하나이고 네 파일이 같은
   `<style>`을 쓴다. JavaScript, 외부 CSS·글꼴·그림, 외부 주소가 없고 그림은 `data:` URI뿐이다.
-  `scripts/infra/user-host/static-pages.test.mjs`가 이 형식과 화면별 링크를 검사한다. 이 test는 쓸 수 있는 tag·속성·CSS
+  `infra/user-host/scripts/static-pages.test.mjs`가 이 형식과 화면별 링크를 검사한다. 이 test는 쓸 수 있는 tag·속성·CSS
   함수를 허용 목록으로 정하므로, 새 요소가 필요하면 그것이 아무것도 받아 오지 않는지 확인한 뒤 test 목록에 더한다.
 - 색과 로고는 Web 원본을 복사했다. Landing 어두운 palette(`apps/web/src/styles/tokens/tokens.generated.css`),
   곰 mark(`apps/web/src/screens/ui/brand/art/logo-mark.png`를 96px로 줄인 PNG), 손글씨 글자
   (`apps/web/src/screens/ui/brand/BrandLogo.tsx`의 SVG 그림: path·점·group 배치와 색 역할)다. 원본과 대응은
-  [`static-page-sources.json`](../../scripts/infra/user-host/static-page-sources.json)(화면 색 값마다 palette token, 곰 mark
+  [`static-page-sources.json`](../user-host/scripts/static-page-sources.json)(화면 색 값마다 palette token, 곰 mark
   원본과 사본의 sha256)에 있고, `static-pages.test.mjs`가 사본을 원본과 대조해 로고나 palette가 바뀌면 이 네 파일을 다시
-  만들 때까지 실패한다. 원본은 infra script test target의 input이라 바꾸면 CI `infra-scripts` 행도 돈다. 곰 mark는 macOS에서
+  만들 때까지 실패한다. 원본은 user host test target의 input이라 바꾸면 CI `infra-tests` 행도 돈다. 곰 mark는 macOS에서
   `sips -Z 96 apps/web/src/screens/ui/brand/art/logo-mark.png --out <임시 파일>`로 줄이고 `base64 -i <임시 파일>` 출력을
   `data:image/png;base64,` 뒤에 넣은 뒤, 원본과 사본(임시 파일)의 sha256을 기록 파일의 `mark`에 적는다. 네 파일의 그림은 이
   명령으로 만들었다.
@@ -315,11 +315,11 @@ Web image는 공개 가능한 `NEXT_PUBLIC_*`만 build arg로 고정한다. Serv
 
 App image Dockerfile 넷(`apps/<app>/docker/Dockerfile`: `api`·`backoffice-api`·`web`·`backoffice-web`)의 workspace package 줄(`deps` stage의 `package.json`
 COPY, build stage의 source COPY와 library tsc build)은 `# BEGIN workspace …`·`# END workspace …` 주석 사이에 있고, Nx project
-graph에서 image마다 고른 project로 `node scripts/infra/check/docker-workspace-packages.mjs --write`가 만든다. 손으로 고치지 않는다.
+graph에서 image마다 고른 project로 `node infra/tooling/scripts/check/docker-workspace-packages.mjs --write`가 만든다. 손으로 고치지 않는다.
 `--check`는 local `pnpm infra:check:static`(image 전부)과 CI의 app마다 `ci:image` target(그 app 행, 자기 Dockerfile만)이 돌리고, block 밖의 `COPY`·`ADD`가 build
 context에서 workspace project(그 root·`package.json`, 그 위 디렉터리, 그것에 맞는 pattern)를 가져와도 실패한다(원본 여럿·JSON 배열
-형식·이어진 줄 포함. `--from` stage 복사와 build 변수 원본은 판정하지 않는다). 새 library가 image에 들면 그 경로를 그 image를 배포하는 서비스의 배포 입력 경로 목록(`scripts/infra/deploy/deploy-plan.mjs`
-`SERVICES`, 승인 대기 중 더 새 변경 확인 `scripts/infra/user-host/deploy-inputs-current.sh`도 읽음)과 상위 배포 workflow의
+형식·이어진 줄 포함. `--from` stage 복사와 build 변수 원본은 판정하지 않는다). 새 library가 image에 들면 그 경로를 그 image를 배포하는 서비스의 배포 입력 경로 목록(`infra/release/scripts/deploy-plan.mjs`
+`SERVICES`, 승인 대기 중 더 새 변경 확인 `infra/user-host/scripts/deploy-inputs-current.sh`도 읽음)과 상위 배포 workflow의
 `on.push.paths`(그 합집합)에 더한다(CD 계약 test가 COPY 원본과 목록을, `deploy-plan.test.mjs`가 합집합을 대조한다).
 
 API Dockerfile의 `pnpm deploy --legacy --filter api --prod /workspace/runtime`은 dependency를 production runtime tree로
@@ -344,9 +344,9 @@ curl -fsS http://127.0.0.1:8080/health/ready
 
 API_BASE_URL='http://127.0.0.1:8080' \
 METRICS_BEARER_TOKEN='<local-secret>' \
-  infra/deploy/scripts/api-release-smoke.sh
+  infra/user-host/api/api-release-smoke.sh
 
-infra/deploy/scripts/api-release-smoke.sh --dry-run
+infra/user-host/api/api-release-smoke.sh --dry-run
 ```
 
 - `/health`, `/health/live`: process liveness
@@ -367,12 +367,12 @@ REST CORS와 realtime origin은 각 explicit allowlist를 사용한다. Base can
 certificate를 mount하지 않는다. API/Web image는 non-root user로 실행하며 `.env`, local
 stress·rehearsal secret surface를 포함하지 않는다. API runtime image는 `pnpm deploy` 결과의 `package.json`·`node_modules`와 build한
 `dist`·`prisma`만 담고 `apps/api`의 source·test·개발 설정은 담지 않는다. migrate image는 npm cache와 `ssl-cert`의 snakeoil key를
-지운다. 두 image는 push 전에 image secret scan(`scripts/infra/user-host/image-secret-scan.mjs`)을 통과한다.
+지운다. 두 image는 push 전에 image secret scan(`infra/user-host/scripts/image-secret-scan.mjs`)을 통과한다.
 
 ## Rehearsal과 release 경계
 
 - Compose 합성·local full-stack 검증: [`infra/rehearsal/README.md`](../rehearsal/README.md)
-- DB operator script: [`infra/db/README.md`](../db/README.md)
+- DB operator script: [`infra/database/README.md`](../database/README.md)
 - Observability configuration: [`infra/observability/README.md`](../observability/README.md)
 - 실제 release 준비: [`infra/runbooks/release/production-release-readiness.md`](../runbooks/release/production-release-readiness.md)
 - 실제 결과 집계: [`infra/runbooks/release/production-release-evidence.md`](../runbooks/release/production-release-evidence.md)

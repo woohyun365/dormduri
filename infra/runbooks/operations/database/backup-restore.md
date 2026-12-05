@@ -7,7 +7,7 @@
 판정을 소유하지 않는다.
 
 첫 production release 전에 한 번, 그 뒤 분기마다 한 번 실행한다. 목표는 RPO 10분·RTO 2시간이다
-(`infra/aws/rds-setup-checklist.md` Initial RPO / RTO target). 같은 날 `infra/db/README.md` 유지보수 절의
+(`infra/aws/rds-setup-checklist.md` Initial RPO / RTO target). 같은 날 `infra/database/README.md` 유지보수 절의
 분기 점검을 한다.
 
 ## 실행 경로
@@ -18,11 +18,11 @@ workflow는 두지 않는다.
 복원 instance의 생성·삭제는 Owner console에서 한다. Production migration·runtime credential은 host role만 꺼내 user host의
 임시 파일에 두고, 노트북에는 자기 사람 조회 user 비밀번호만 둔다.
 
-| 단계                         | 경로                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 사람 조회(3·9)               | operator 노트북 → SSM 포트 포워딩(`AWS-StartPortForwardingSessionToRemoteHost`, 운영자 permission set, 백오피스 host 경유) → DB. 관리 permission set은 이 문서를 Deny해 user host를 거치지 않는다([백오피스 단계 배포](../../release/backoffice-stage-deploy.md#첫-실행-전-owner-확인) 9). 자기 사람 조회 user(`dormduri_ro_<별칭>`)만 쓴다. URL host는 그 DB endpoint 이름이고 `hostaddr=127.0.0.1`과 터널 port로 붙으며 CA는 노트북의 RDS CA 파일이다(`infra/db/README.md` RDS SSL / CA bundle) |
-| Role grant와 DB smoke(10·11) | user host에서 배포한 migrate image의 one-off(`grant`·`restore-drill`, SSM Run Command). secret은 host role이 꺼내 파일 단위로 mount한다                                                                                                                                                                                                                                                                                                                                                           |
-| API readiness(12·13)         | user host의 임시 API container(compose 밖 `docker run`, SSM Run Command). 결과는 host 안 `http://127.0.0.1:<임시 port>`로 본다                                                                                                                                                                                                                                                                                                                                                                    |
+| 단계                         | 경로                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 사람 조회(3·9)               | operator 노트북 → SSM 포트 포워딩(`AWS-StartPortForwardingSessionToRemoteHost`, 운영자 permission set, 백오피스 host 경유) → DB. 관리 permission set은 이 문서를 Deny해 user host를 거치지 않는다([백오피스 단계 배포](../../release/backoffice-stage-deploy.md#첫-실행-전-owner-확인) 9). 자기 사람 조회 user(`dormduri_ro_<별칭>`)만 쓴다. URL host는 그 DB endpoint 이름이고 `hostaddr=127.0.0.1`과 터널 port로 붙으며 CA는 노트북의 RDS CA 파일이다(`infra/database/README.md` RDS SSL / CA bundle) |
+| Role grant와 DB smoke(10·11) | user host에서 배포한 migrate image의 one-off(`grant`·`restore-drill`, SSM Run Command). secret은 host role이 꺼내 파일 단위로 mount한다                                                                                                                                                                                                                                                                                                                                                                 |
+| API readiness(12·13)         | user host의 임시 API container(compose 밖 `docker run`, SSM Run Command). 결과는 host 안 `http://127.0.0.1:<임시 port>`로 본다                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## Required inputs
 
@@ -72,8 +72,8 @@ workflow는 두지 않는다.
    (`infra/aws/rds-setup-checklist.md`, `pgaudit` preload)을 쓰는지 확인한다. 복원 화면의 기본 parameter group이면
    `pgaudit`이 load되지 않아 11의 smoke가 실패한다. drill 때문에 inbound를 넓히지 않는다.
 8. Restored DB connection string이 서버 인증서와 host 이름을 검증하는지 확인한다(runtime `verify-full` + 단일 루트,
-   migration은 Prisma 형식 `sslmode=require&sslcert=<루트>&sslaccept=strict`, psql은 `infra/db/psql-tls.sh`. 복원 DB는
-   endpoint 이름이 다르므로 URL host를 그 endpoint로 바꾼다. `infra/db/README.md` RDS SSL / CA bundle). migrate entrypoint는
+   migration은 Prisma 형식 `sslmode=require&sslcert=<루트>&sslaccept=strict`, psql은 `infra/database/psql-tls.sh`. 복원 DB는
+   endpoint 이름이 다르므로 URL host를 그 endpoint로 바꾼다. `infra/database/README.md` RDS SSL / CA bundle). migrate entrypoint는
    검증하지 않는 형식이면 client를 부르기 전에 64로 끝난다.
 9. Restored DB에 3과 같은 사람 조회 user로 접속해(복원 DB는 원본의 role을 그대로 가진다) 같은 읽기 전용 query로
    마지막 migration 이름과 주요 table 행 수가 3의 값과 같은지, `pgaudit` extension이 있는지(`pg_extension`) 본다.
@@ -120,7 +120,7 @@ workflow는 두지 않는다.
     ```
 
 13. Host 안에서 API readiness와 metrics guard를 확인하고 smoke가 끝난 시각을 기록한다. 4의 요청 시각부터 이 시각까지가
-    RTO다. Host에는 저장소가 없으므로 `infra/deploy/scripts/api-release-smoke.sh` 내용을 Run Command로 보내 실행한다.
+    RTO다. Host에는 저장소가 없으므로 `infra/user-host/api/api-release-smoke.sh` 내용을 Run Command로 보내 실행한다.
 
     ```bash
     API_BASE_URL='http://127.0.0.1:<임시 port>' \
@@ -172,7 +172,7 @@ Repo-local static/dry-run 검증은 AWS 리소스를 만들지 않는다.
 
 ```bash
 pnpm api:db:restore-drill:smoke -- --dry-run
-infra/deploy/scripts/api-release-smoke.sh --dry-run
+infra/user-host/api/api-release-smoke.sh --dry-run
 ```
 
 Dry-run은 command shape와 secret boundary만 확인한다. Release evidence로 인정되는 restore drill은 실제 restored DB에서 실행한 결과여야 한다.
@@ -182,7 +182,7 @@ Dry-run은 command shape와 secret boundary만 확인한다. Release evidence로
 - Migration baseline 확인 실패: restore source timestamp/snapshot과 release commit의 migration compatibility를 확인하고 release를 중지한다.
 - 대상 확인 실패(11이 role smoke 전에 64로 끝남): role grant·임시 API로 넘어가지 않는다. 10의 host 치환과 두 endpoint
   parameter를 다시 보고 임시 파일을 지운 뒤 10부터 다시 한다. `restore_target_verified=fail`이면 drill을 통과로 적지 않는다.
-- Role grant smoke 실패: restored DB grant drift를 확인하고 11의 grant 절차(대상 확인을 통과한 파일)로 `infra/db/README.md`의
+- Role grant smoke 실패: restored DB grant drift를 확인하고 11의 grant 절차(대상 확인을 통과한 파일)로 `infra/database/README.md`의
   role grant apply 순서를 반복한다.
 - 마지막 migration 이름이나 행 수 불일치: 복원 시각과 3의 기록 시각이 같은지 확인하고 다시 복원한다. 같아도 다르면 drill을 실패로 기록한다.
 - `pgaudit` extension 없음: 원본 parameter group·extension 상태를 `infra/aws/rds-setup-checklist.md` 기준으로 확인한다.

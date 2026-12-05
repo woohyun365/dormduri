@@ -28,7 +28,7 @@ Pass 기준:
 - compose config command가 성공한다.
 - Docker engine이 2 CPU / 4096MiB(기본 허용 오차 ±256MiB)다.
 - `/tmp/*compose.yml`에는 실제 secret을 공유하지 않는다.
-- `infra/deploy/.env.api`와 `infra/observability/.env.observability`는 git ignored 상태다.
+- `infra/user-host/api/.env.api`와 `infra/observability/.env.observability`는 git ignored 상태다.
 
 ## 2. API/nginx up
 

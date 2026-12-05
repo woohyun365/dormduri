@@ -19,7 +19,7 @@ planning budget)은
 - [데이터 보유기간 정책](./data-retention.md)
 - [법적 근거](./legal-basis.md)
 - `infra/deploy/README.md`
-- `infra/db/README.md`
+- `infra/database/README.md`
 - `infra/runbooks/release/production-release-readiness.md`
 - `infra/runbooks/release/production-release-evidence.md`
 - `infra/runbooks/incidents/release-rollback.md`

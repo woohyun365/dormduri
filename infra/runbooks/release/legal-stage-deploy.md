@@ -56,15 +56,15 @@
 
 ## Document 갱신
 
-이 단계의 Web 배포 입력은 `infra/deploy/user/ssm/deploy.sh`와 `infra/deploy/user/compose.yml`을 바꾸므로 생성본
-`infra/deploy/user/ssm/dormduri-web-deploy.json`도 바뀐다. `web-cd` deploy job은 AWS document Hash와 그 파일의 sha256이 다르면
+이 단계의 Web 배포 입력은 `infra/user-host/ssm/deploy.sh`와 `infra/user-host/compose.yml`을 바꾸므로 생성본
+`infra/user-host/ssm/dormduri-web-deploy.json`도 바뀐다. `web-cd` deploy job은 AWS document Hash와 그 파일의 sha256이 다르면
 SendCommand 전에 멈춘다.
 
 1. `main`에서 생성본이 원본과 같은지 본다.
 
    ```sh
-   node scripts/infra/user-host/ssm-document.mjs --check
-   shasum -a 256 infra/deploy/user/ssm/dormduri-web-deploy.json
+   node infra/user-host/scripts/ssm-document.mjs --check
+   shasum -a 256 infra/user-host/ssm/dormduri-web-deploy.json
    ```
 
 2. Systems Manager > Documents > `dormduri-web-deploy`에서 그 파일 내용으로 새 버전을 만들고 기본 버전으로 둔다.

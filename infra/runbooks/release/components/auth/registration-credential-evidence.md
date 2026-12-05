@@ -107,7 +107,7 @@ Production 사용자 생성 이후에는 destructive DB recreation을 rollback�
 ```bash
 API_BASE_URL=https://staging.example.internal \
 METRICS_BEARER_TOKEN='private-value' \
-infra/deploy/scripts/api-release-smoke.sh
+infra/user-host/api/api-release-smoke.sh
 ```
 
 Smoke는 다음 credential lifecycle metric definition을 확인한다.

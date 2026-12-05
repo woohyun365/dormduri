@@ -17,7 +17,7 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: 한 저장소와 배포 단위 app. 배포 단위 app 넷(`apps/web`·`apps/api`·`apps/backoffice-web`·`apps/backoffice-api`)과
-  host 묶음 둘(`infra/deploy/user`·`infra/deploy/backoffice`)을 한 저장소의 workspace에 두고, 공유 code는 `packages/`에 둔다.
+  host 묶음 둘(`infra/user-host`·`infra/backoffice-host`)을 한 저장소의 workspace에 두고, 공유 code는 `packages/`에 둔다.
   디렉터리 목표는 [Repository와 deploy 구조 목표](../platform/production-runtime-topology.md#repository와-deploy-구조-목표)다
 - 근거: 팀 경계가 하나이고 여러 app에 걸친 변경(공유 계약, BFF와 API)을 한 PR로 검토한다. 배포 단위는 넷이고 service별 독립
   확장 요구가 없다. 저장소·build pipeline·권한·경계 계약을 모두 다시 나눠야 해서 되돌리기 어렵다(`one-way`)
@@ -104,8 +104,8 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 - 판정: Inspect
 - 상태: validated
 - 고른 선택지: 단일 host의 container compose(topology의 기존 결정). Web 단계에서 Owner가 provider와 크기를 서울 Lightsail
-  Linux 4 GB host 하나로 정했고, 그 host에서 ingress(nginx)와 Web을 compose(`infra/deploy/user/compose.yml`)로 띄운다. API
-  단계는 같은 host에 API 조각(`infra/deploy/user/api/compose.yml`)을 더한다. Managed PostgreSQL은 host 밖의 RDS for
+  Linux 4 GB host 하나로 정했고, 그 host에서 ingress(nginx)와 Web을 compose(`infra/user-host/compose.yml`)로 띄운다. API
+  단계는 같은 host에 API 조각(`infra/user-host/api/compose.yml`)을 더한다. Managed PostgreSQL은 host 밖의 RDS for
   PostgreSQL 18이고, 같은 Region default VPC에 public access 없이 두고 Lightsail VPC peering으로 붙인다(security group은 5432를 user host와 백오피스 host 주소 둘(/32)에서만 받음)
 - 근거: 출시 전이라 이용자가 적어 host 한 대로 충분하고 월 비용이 작다(실제 금액은 [서버 비용](../../deploy/server-costs.md)).
   Host가 멈추면 서비스 전체가 멈추지만 Web 단계는 공개 출시 전이라 점검 mode와 외부 가용성 경보로 받아들인다. 배포·network·
@@ -123,7 +123,7 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 
 - 판정: Ask
 - 상태: validated
-- 고른 선택지: 백오피스는 user host와 따로 둔 Lightsail Linux 2 GB host 하나의 container compose(`infra/deploy/backoffice/compose.yml`:
+- 고른 선택지: 백오피스는 user host와 따로 둔 Lightsail Linux 2 GB host 하나의 container compose(`infra/backoffice-host/compose.yml`:
   admin ingress·Web·API·Alloy)다. 공개 port·도메인을 두지 않고 운영자는 SSM 포트 포워딩으로 `http://localhost:4300`에만 닿는다. Host
   publish는 admin ingress의 `127.0.0.1:4300` 한 줄이고(compose 계약 test), Lightsail 방화벽 규칙은 없고 sshd는 mask했다. 같은 계정
   사설 IP traffic을 방화벽이 거르지 않으므로 loopback publish를 다른 host의 직접 route에서 막는 Docker Engine 28 이상을 배포 document가

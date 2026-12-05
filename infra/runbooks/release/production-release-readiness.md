@@ -41,7 +41,7 @@ smoke 실패 뒤 되돌림은 그대로다([결정 기록 `infra.ci.deploy-autho
 CD에서 빈 값이 되어 deploy job이 role assume 전에 멈추므로, CD 셋은 그 secret을 `workflow_call`에 `required: true`로 선언해 넘기지
 않는 호출을 시작 전에 막는다.
 
-- 계획(`plan` job, `scripts/infra/deploy/deploy-plan.mjs`): 서비스마다 지금 serving 중인 배포 기록(마지막 deploy·rollback
+- 계획(`plan` job, `infra/release/scripts/deploy-plan.mjs`): 서비스마다 지금 serving 중인 배포 기록(마지막 deploy·rollback
   Release의 source commit)부터 이 commit까지 그 서비스의 배포 입력 경로가 바뀌었으면 그 CD를 부른다. 기록이 없거나 비교할 수
   없으면 부른다. 가장 최근 기록이 `maintenance`(서비스가 내려가 있음)인 단계도 배포 입력이 바뀐 승격에서만 부르고(부르면 배포
   판정이 배포한다), 입력 변경 없이 다시 올리려면 그 CD의 dispatch `deploy`로 지금 묶음을 다시 올린다(build 없음, 각 단계
@@ -50,7 +50,7 @@ CD에서 빈 값이 되어 deploy job이 role assume 전에 멈추므로, CD 셋
   돈다. 백오피스는 schema gate가 이 commit의 `packages/database/prisma`를 마지막 build 경로 API 배포 기록과 대조해 다르면
   멈춘다([백오피스 단계 배포](./backoffice-stage-deploy.md#workflow-구성)).
 - 배포 판정(부른 CD의 build job): build·image secret scan 뒤, publish role·push 전에 lockfile 밖 배포 입력 파일의 serving 기록
-  대비 차이와 image runtime manifest(`scripts/infra/deploy/runtime-manifest.mjs`)를 본다. Runtime manifest는 API·migrate·백오피스
+  대비 차이와 image runtime manifest(`infra/release/scripts/runtime-manifest.mjs`)를 본다. Runtime manifest는 API·migrate·백오피스
   API가 외부 runtime package 목록이고, Web 둘은 build마다 새로 정해지는 값(BUILD_ID·preview key 셋·server action 암호 key)을
   자리표시로 바꾼 standalone 출력이며, 사용자 Web은 release build 인자만 고정한 비교용 build(`web-comparison`, push하지 않음)로
   잰다. 둘 다 같으면 push·deploy·tag·record를 건너뛰고 승인 요청이 없다. 기준 기록이나 그 manifest 줄이 없거나 가장 최근 기록이

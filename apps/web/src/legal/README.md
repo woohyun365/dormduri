@@ -42,7 +42,7 @@ Public reading:
   a dynamic path would make the build trace the whole project into the server output.
 - A shown document carries a hidden source mark (`data-dormduri-legal-source`, `published` or
   `last-success`). The Web deploy smoke keeps a new Web only when both routes are marked
-  `published` (`infra/deploy/user/ssm/deploy.sh`); the public screen (`src/screens/legal`) draws it.
+  `published` (`infra/user-host/ssm/deploy.sh`); the public screen (`src/screens/legal`) draws it.
 - Signup needs the active bundle from the API: without it the consent step blocks signup and offers
   to load again. There is no Web copy of the version ids.
 

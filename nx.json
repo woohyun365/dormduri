@@ -37,8 +37,6 @@
       "{workspaceRoot}/scripts/artifacts/**/*",
       "{workspaceRoot}/scripts/ci/**/*",
       "{workspaceRoot}/scripts/git/**/*",
-      "{workspaceRoot}/scripts/infra/**/*",
-      "{workspaceRoot}/scripts/observability/**/*",
       "{workspaceRoot}/scripts/ops/**/*",
       "{workspaceRoot}/scripts/repo/**/*",
       "{workspaceRoot}/scripts/README.md",
@@ -140,15 +138,16 @@
       "{workspaceRoot}/infra/runbooks/release/components/lightsail-runtime/evidence.md",
       "{workspaceRoot}/infra/runbooks/release/components/lightsail-runtime/readiness.md",
       "{workspaceRoot}/infra/runbooks/release/production-release-evidence.md",
-      "{workspaceRoot}/infra/deploy/**/*",
+      "{workspaceRoot}/infra/deploy/README.md",
+      "{workspaceRoot}/infra/user-host/api/**/*",
       "{workspaceRoot}/infra/observability/**/*"
     ],
     "apiLaneReads": [
-      "{workspaceRoot}/infra/db/**/*",
+      "{workspaceRoot}/infra/database/*.{sh,md}",
       "{workspaceRoot}/apps/api/docker/entrypoint.sh",
       "{workspaceRoot}/apps/api/docker/env.manifest.json",
       "{workspaceRoot}/apps/api/docker/secret-mount.contract.json",
-      "{workspaceRoot}/infra/deploy/scripts/**/*",
+      "{workspaceRoot}/infra/user-host/api/**/*",
       "{workspaceRoot}/infra/rehearsal/nginx/**/*",
       "{workspaceRoot}/infra/rehearsal/compose.api.yml",
       "{workspaceRoot}/docker-compose.dev.yml",
@@ -157,8 +156,8 @@
       "{workspaceRoot}/scripts/artifacts/workspace-layout.mjs",
       "{workspaceRoot}/scripts/artifacts/workspace-layout.core.json",
       "{workspaceRoot}/scripts/artifacts/workspace-layout.knu.json",
-      "{workspaceRoot}/scripts/infra/compose/profile.mjs",
-      "{workspaceRoot}/scripts/observability/production/environment.mjs"
+      "{workspaceRoot}/infra/tooling/scripts/compose/profile.mjs",
+      "{workspaceRoot}/infra/observability/scripts/production/environment.mjs"
     ],
     "webIngressSources": [
       "{workspaceRoot}/apps/web/src/app/**/{page,route}.{ts,tsx,js,jsx,md,mdx}",
@@ -196,6 +195,17 @@
       "{workspaceRoot}/.dockerignore",
       "lintConfig",
       "typescriptConfig"
+    ],
+    "infraTestSources": ["{workspaceRoot}/infra/*/test/**/*"],
+    "infraTestReads": [
+      "{workspaceRoot}/infra/package.json",
+      "{workspaceRoot}/infra/vitest.config.ts",
+      "{workspaceRoot}/infra/tsconfig.json",
+      "infraLaneReads",
+      "infraContractReads",
+      "infraScriptReads",
+      "{workspaceRoot}/pnpm-lock.yaml",
+      "projectGraph"
     ],
     "e2eImportedTestSupport": ["{workspaceRoot}/apps/backoffice-web/e2e/support/**/*"],
     "infraScriptReads": [

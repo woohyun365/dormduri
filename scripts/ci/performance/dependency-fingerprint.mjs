@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import {
   IMAGE_INVENTORY_PATH,
   resolveImageReferenceInSource,
-} from '../../infra/artifacts/image-inventory.mjs';
+} from '../../../infra/tooling/scripts/artifacts/image-inventory.mjs';
 
 // A CI performance sample belongs to the cohort of its run head dependency inputs. Samples are compared only when these
 // hashes are equal, so a sample never needs a hand-maintained measurement period.

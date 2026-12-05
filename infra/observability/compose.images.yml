@@ -1,9 +1,9 @@
 # user host 관측 service image 판 조각(production-api-baseline D-AB14). 관측 설정 image `dormduri/observability-config`
 # (./Dockerfile)가 이 파일을 /dormduri-observability/compose.images.yml로 싣는다. API 배포 document의 관측 단계는 펼친 설정
-# 디렉터리의 이 파일을 API 묶음 조각(infra/deploy/user/api/compose.yml) 뒤에 넘기고 `--profile observability`를 켠다. compose 여러
+# 디렉터리의 이 파일을 API 묶음 조각(infra/user-host/api/compose.yml) 뒤에 넘기고 `--profile observability`를 켠다. compose 여러
 # 파일 병합에서 image는 뒤 파일 값이라 관측 service image가 여기서 정해지고, 배포 document 본문에는 외부 image 판이 없다. 관측 단계
 # 밖 compose 호출은 이 파일 없이 관측 service를 profile 밖에 둔다. 판은 local 관측 compose(compose.base.yml)와 같고
-# scripts/infra/check/validate-compose.mjs가 대조한다. Renovate `observability-images` 묶음이 두 파일을 함께 고친다.
+# infra/tooling/scripts/check/validate-compose.mjs가 대조한다. Renovate `observability-images` 묶음이 두 파일을 함께 고친다.
 services:
   prometheus:
     image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06

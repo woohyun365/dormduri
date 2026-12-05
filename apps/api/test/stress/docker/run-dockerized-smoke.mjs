@@ -22,14 +22,14 @@ import {
 import {
   buildComposeArgs,
   loadComposeInventory,
-} from '../../../../../scripts/infra/compose/profile.mjs';
+} from '../../../../../infra/tooling/scripts/compose/profile.mjs';
 // nx-ignore-next-line
 import { resolveArtifactPath } from '../../../../../scripts/artifacts/paths.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const apiRoot = resolve(scriptDir, '../../..');
 const repoRoot = resolve(apiRoot, '../..');
-const deployDir = resolve(repoRoot, 'infra/deploy');
+const deployDir = resolve(repoRoot, 'infra/user-host/api');
 const observabilityDir = resolve(repoRoot, 'infra/observability');
 const composeInventory = loadComposeInventory(repoRoot);
 const observabilityEnvFile = resolve(observabilityDir, '.env.observability');

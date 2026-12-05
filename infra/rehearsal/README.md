@@ -1,7 +1,7 @@
 # Local rehearsal Compose profiles
 
 이 디렉터리는 local/constrained rehearsal 설정을 소유한다. Web 단계 host는 운영 compose
-`infra/deploy/user/compose.yml`을 그대로 쓰고 `compose.user-host.yml`로 local 값만 덮는다([User host rehearsal](#user-host-rehearsal)).
+`infra/user-host/compose.yml`을 그대로 쓰고 `compose.user-host.yml`로 local 값만 덮는다([User host rehearsal](#user-host-rehearsal)).
 `compose.web.yml`은 full-stack rehearsal의 Web service다([`compose.web.yml`](#composewebyml)).
 
 OrbStack과 독립 Linux VM의 선택, profile별 자원 및 증거 경계는
@@ -22,34 +22,34 @@ candidate다(profile `api-base`, 분류 `production-candidate`). 운영 배포 �
 - disposable PostgreSQL 18: `compose.postgres.yml`
 - stress-only throttle: `apps/api/test/stress/docker/compose.stress.yml`
 - observability topology: `infra/observability/`
-- migration과 role grant: `infra/db/`
+- migration과 role grant: `infra/database/`
 
 Compose의 상대 경로(build context `../..`, nginx mount `./nginx/`, overlay의 `../rehearsal/…`)는 첫 파일인 `compose.api.yml`의
 디렉터리 기준이다. 같은 이유로 `--env-file` 없이 부르는 Compose(`pnpm --dir apps/api stress:docker:smoke`의 API compose 등)는
-interpolation 값(`API_IMAGE_TAG`·`API_RUNTIME_ENV_FILE` 등, 예시 `infra/deploy/.env.compose.example`)을 이 디렉터리의
+interpolation 값(`API_IMAGE_TAG`·`API_RUNTIME_ENV_FILE` 등, 예시 `infra/rehearsal/.env.compose.example`)을 이 디렉터리의
 `.env`(git ignored)에서 읽고, 그 안의 상대 경로 값도 이 디렉터리 기준으로 푼다. 옮기기 전처럼 `infra/deploy/.env`에 두었다면
-이 디렉터리로 옮기고, dockerized smoke가 만드는 runtime env(`infra/deploy/.env.api`)를 `API_RUNTIME_ENV_FILE=.env.api`로
-가리켰다면 `../deploy/.env.api`로 바꾼다(이 값은 옮기기 전에도 같은 파일을 가리킨다). Candidate 검증 명령과 nginx route 불변 조건은
+이 디렉터리로 옮기고, dockerized smoke가 만드는 runtime env(`infra/user-host/api/.env.api`)를 `API_RUNTIME_ENV_FILE=.env.api`로
+가리켰다면 `../user-host/api/.env.api`로 바꾼다. Candidate 검증 명령과 nginx route 불변 조건은
 [`infra/deploy/README.md`](../deploy/README.md#candidate-검증)에 있다.
 
 ## Profile composition
 
-| Profile                    | 분류                 | Compose order                                                                                | Responsibility                                                                                                                                                                                                 |
-| -------------------------- | -------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api-base`                 | production-candidate | `compose.api.yml`                                                                            | API/nginx production-neutral runtime candidate                                                                                                                                                                 |
-| `api-rehearsal`            | rehearsal-only       | `api-base` → `compose.api.runtime.yml`                                                       | 제품 container resource budget와 observability network                                                                                                                                                         |
-| `api-stress`               | stress-only          | `api-rehearsal` → `apps/api/test/stress/docker/compose.stress.yml`                           | stress-only throttle와 proxy knobs                                                                                                                                                                             |
-| `api-stress-standalone`    | stress-only          | `api-base` → `apps/api/test/stress/docker/compose.stress.yml`                                | 관측 stack과 resource budget 없이 실행하는 production-like stress smoke                                                                                                                                        |
-| `observability-base`       | runtime-base         | `infra/observability/compose.base.yml` → shared resources                                    | private observability topology base                                                                                                                                                                            |
-| `observability-production` | production-candidate | `observability-base` → `infra/observability/compose.production.yml`                          | Production 관측 stack 후보([production stack runbook](../runbooks/operations/observability/production-stack.md))                                                                                               |
-| `observability-rehearsal`  | rehearsal-only       | `observability-base` → rehearsal network                                                     | constrained observability와 external local network                                                                                                                                                             |
-| `full-stack-api-rehearsal` | rehearsal-only       | `api-rehearsal` → `compose.postgres.yml`(disposable PostgreSQL 18)                           | Full-stack API/nginx/DB rehearsal only                                                                                                                                                                         |
-| `full-stack-web-rehearsal` | rehearsal-only       | `observability-rehearsal` → `compose.web.yml`                                                | 실제 API에 연결한 Web rehearsal                                                                                                                                                                                |
-| `user-host`                | production-candidate | `infra/deploy/user/compose.yml`                                                              | User App host의 Web 묶음 조각(ingress·Web) 운영 compose                                                                                                                                                        |
-| `user-host-bundle`         | production-candidate | `user-host` → `infra/deploy/user/api/compose.yml` → `infra/observability/compose.images.yml` | Web 묶음과 API 묶음(api·migrate one-off·관측) 조각에 관측 image 판 조각을 합친 운영 compose. 두 SSM document가 앞 둘을 이 순서로 넘기고, API document 관측 단계만 판 조각과 `--profile observability`를 더한다 |
-| `user-host-rehearsal`      | rehearsal-only       | `user-host` → `compose.user-host.yml`                                                        | 운영 compose에 local build image·시험 인증서·loopback port만 덮은 rehearsal                                                                                                                                    |
+| Profile                    | 분류                 | Compose order                                                                              | Responsibility                                                                                                                                                                                                 |
+| -------------------------- | -------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api-base`                 | production-candidate | `compose.api.yml`                                                                          | API/nginx production-neutral runtime candidate                                                                                                                                                                 |
+| `api-rehearsal`            | rehearsal-only       | `api-base` → `compose.api.runtime.yml`                                                     | 제품 container resource budget와 observability network                                                                                                                                                         |
+| `api-stress`               | stress-only          | `api-rehearsal` → `apps/api/test/stress/docker/compose.stress.yml`                         | stress-only throttle와 proxy knobs                                                                                                                                                                             |
+| `api-stress-standalone`    | stress-only          | `api-base` → `apps/api/test/stress/docker/compose.stress.yml`                              | 관측 stack과 resource budget 없이 실행하는 production-like stress smoke                                                                                                                                        |
+| `observability-base`       | runtime-base         | `infra/observability/compose.base.yml` → shared resources                                  | private observability topology base                                                                                                                                                                            |
+| `observability-production` | production-candidate | `observability-base` → `infra/observability/compose.production.yml`                        | Production 관측 stack 후보([production stack runbook](../runbooks/operations/observability/production-stack.md))                                                                                               |
+| `observability-rehearsal`  | rehearsal-only       | `observability-base` → rehearsal network                                                   | constrained observability와 external local network                                                                                                                                                             |
+| `full-stack-api-rehearsal` | rehearsal-only       | `api-rehearsal` → `compose.postgres.yml`(disposable PostgreSQL 18)                         | Full-stack API/nginx/DB rehearsal only                                                                                                                                                                         |
+| `full-stack-web-rehearsal` | rehearsal-only       | `observability-rehearsal` → `compose.web.yml`                                              | 실제 API에 연결한 Web rehearsal                                                                                                                                                                                |
+| `user-host`                | production-candidate | `infra/user-host/compose.yml`                                                              | User App host의 Web 묶음 조각(ingress·Web) 운영 compose                                                                                                                                                        |
+| `user-host-bundle`         | production-candidate | `user-host` → `infra/user-host/api/compose.yml` → `infra/observability/compose.images.yml` | Web 묶음과 API 묶음(api·migrate one-off·관측) 조각에 관측 image 판 조각을 합친 운영 compose. 두 SSM document가 앞 둘을 이 순서로 넘기고, API document 관측 단계만 판 조각과 `--profile observability`를 더한다 |
+| `user-host-rehearsal`      | rehearsal-only       | `user-host` → `compose.user-host.yml`                                                      | 운영 compose에 local build image·시험 인증서·loopback port만 덮은 rehearsal                                                                                                                                    |
 
-`infra/compose-profiles.json`이 파일 순서의 source of truth다. 직접 `-f` 순서를 재작성하지 않고 다음 entry를 사용한다.
+`infra/tooling/compose-profiles.json`이 파일 순서의 source of truth다. 직접 `-f` 순서를 재작성하지 않고 다음 entry를 사용한다.
 
 ```bash
 pnpm infra:compose -- api-base config
@@ -64,7 +64,7 @@ pnpm infra:compose -- observability-rehearsal config
 
 `compose.web.yml`은 Web service 하나를 정의하고 `full-stack-web-rehearsal`이 `observability-rehearsal` 뒤에 합성해 실제
 API에 연결한 local Web/BFF rehearsal을 돌린다. Local 가정(local image 이름, `web.local.invalid` origin, loopback publish, 관측
-network)은 rehearsal의 것이다. Web 단계 host의 운영 compose는 `infra/deploy/user/compose.yml`이고, 그 local rehearsal은
+network)은 rehearsal의 것이다. Web 단계 host의 운영 compose는 `infra/user-host/compose.yml`이고, 그 local rehearsal은
 이 파일이 아니라 `user-host-rehearsal`이다.
 
 ## User host rehearsal
@@ -89,7 +89,7 @@ rm "$root/mode/maintenance"
 pnpm infra:compose -- user-host-rehearsal down
 ```
 
-경로별 응답 전체는 `node scripts/infra/user-host/ingress-smoke.mjs --web-image=dormduri-web:user-host-rehearsal`이 실제
+경로별 응답 전체는 `node infra/user-host/scripts/ingress-smoke.mjs --web-image=dormduri-web:user-host-rehearsal`이 실제
 요청으로 확인한다(경로 표는 [User host 묶음](../deploy/README.md#user-host-묶음)).
 
 ## 4GiB product + RDS-like local allowance rehearsal

@@ -16,7 +16,7 @@ UTM의 Linux/network 검증도 infra 작업이다. 하나의 VM 안에 여러 co
 별도 peer VM은 테스트 상대이지 production 서버 추가 결정이 아니다. 지원되는 Linux runner가 Compose를 실행할 수도
 있지만, 각 실행기의 제약을 문서만으로 바꾸지 않는다.
 
-현재 [full-stack 실행기](../../../scripts/infra/rehearsal/full-stack/index.mjs)의 기본 constrained 경로는 Docker
+현재 [full-stack 실행기](../../rehearsal/scripts/full-stack/index.mjs)의 기본 constrained 경로는 Docker
 context `orbstack`을 요구한다. Context 이름 위장, 전역 context 전환, `FULL_STACK_REHEARSAL_ALLOW_UNCONSTRAINED`,
 검사 skip으로 다른 runner의 결과를 같은 constrained PASS로 만들지 않는다. 미지원 runner가 꼭 필요하면 해당
 실행기와 acceptance의 변경을 별도 범위로 정한다. Unconstrained 진단 결과는 그 한계를 그대로 표시한다.
@@ -59,7 +59,7 @@ CPU credit·IOPS·VPC/security group·RDS 성능의 재현을 의미하지 않�
 1. **Claim과 nonclaim:** 어떤 동작을 증명할지, local fixture가 대체하지 못하는 실제 배포 항목은 무엇인지 정한다.
 2. **현재 입력:** branch/HEAD, 소스·config hash, runner OS/kernel/architecture/version, 실제 Docker endpoint/daemon ID,
    현재 자원과 workload를 읽기 전용으로 확인한다. 설치된 UTM은 생성·구성된 Linux VM이 아니다.
-3. **Canonical profile:** [Compose profile registry](../../compose-profiles.json)와 기존 entrypoint, resource preflight,
+3. **Canonical profile:** [Compose profile registry](../../tooling/compose-profiles.json)와 기존 entrypoint, resource preflight,
    source manifest 검사를 따른다. 같은 조건을 비교하고 image tag/label만으로 source 일치를 주장하지 않는다.
 4. **허용 범위:** VM 생성·설치·다운로드·통신·저장 위치·resource cap·실행 시간·cleanup/retention을 작업별로 고정한다.
    이미 승인된 동일 범위를 매번 재질문하지 않되, 도구 설치 사실이나 문서 구현 요청을 VM 생성 승인으로 바꾸지 않는다.
@@ -110,7 +110,7 @@ label이 붙는다. Label은 남은 자원을 골라 지우기 위한 표시이�
 | `dormduri.local.run-id`     | 실행마다 새 tag로 build하는 full-stack image와 그 실행의 volume은 run ID. 고정 tag image(dockerized smoke)와 값을 넘기지 않는 실행은 `local` |
 
 - Full-stack rehearsal: rehearsal overlay의 API·Web build(`infra/rehearsal/compose.*.yml`)와, 그 runner만 붙이는
-  `scripts/infra/rehearsal/full-stack/compose.volume-labels.*.yml`·full-stack profile만 쓰는
+  `infra/rehearsal/scripts/full-stack/compose.volume-labels.*.yml`·full-stack profile만 쓰는
   `infra/rehearsal/compose.postgres.yml`의 volume. Keep-running이
   아니면 정리 단계가 compose down 뒤 그 실행의 두 image(`dormduri-api:full-stack-<run id>`,
   `dormduri-web:full-stack-<run id>`)만 지우고 결과를 evidence `cleanup.images`에 남긴다. Keep-running이면 지우지 않고
@@ -130,14 +130,14 @@ label이 붙는다. Label은 남은 자원을 골라 지우기 위한 표시이�
   `local`이다. `pnpm infra:check:runtime`의 ingress smoke는 만든 container·network·image에
   `dormduri.local.created-by=user-host-ingress-smoke`를 붙이고 끝날 때 지운다. 같은 검사의 document 실행은 Web build node
   image에 `python3`만 더한 일회용 harness image와 그 container에
-  `dormduri.local.created-by=scripts/infra/user-host/ssm-document-runtime.mjs`를 붙이고 끝날 때 지운다.
+  `dormduri.local.created-by=infra/user-host/scripts/ssm-document-runtime.mjs`를 붙이고 끝날 때 지운다.
 
 남은 자원 확인(읽기 전용):
 
 ```bash
 docker image ls -a --filter label=dormduri.local.created-by \
   --format 'table {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}\t{{.CreatedSince}}'
-docker image ls -a --filter label=dormduri.local.created-by=scripts/infra/rehearsal/full-stack/index.mjs
+docker image ls -a --filter label=dormduri.local.created-by=infra/rehearsal/scripts/full-stack/index.mjs
 docker image inspect --format '{{index .Config.Labels "dormduri.local.created-by"}} {{index .Config.Labels "dormduri.local.run-id"}}' <image>
 docker volume ls --filter label=dormduri.local.created-by \
   --format 'table {{.Name}}\t{{.Label "dormduri.local.created-by"}}\t{{.Label "dormduri.local.run-id"}}'

@@ -9,7 +9,7 @@ export const DEFAULT_DATABASE_URL =
   'postgresql://dormduri_dev:dormduri_dev_password@localhost:5432/dormduri?schema=public';
 export const DEFAULT_DATABASE_ADAPTER_CONNECT_TIMEOUT_MS = 5_000;
 export const DEFAULT_DATABASE_ADAPTER_IDLE_TIMEOUT_MS = 300_000;
-// Pool max per Prisma role (infra/db/README.md Connection budget, #238). Each LOGIN user's
+// Pool max per Prisma role (infra/database/README.md Connection budget, #238). Each LOGIN user's
 // CONNECTION LIMIT is pool x 2 + 2 so an old and a new container can overlap.
 export const DEFAULT_DATABASE_POOL_MAX = 7;
 export const DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX = 3;
