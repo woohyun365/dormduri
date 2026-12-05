@@ -173,11 +173,13 @@ Parent+child+QA+수정/복구 총 비용의 절감 실측이 아닙니다. Token
 묻는 형식은 [Discovery 질문 형식](../plan-authoring/discovery.md#질문-형식)과
 [decision packet](../owner-lead-collaboration.md#짧은-협의-decision-packet)이 정하고, 이 절은 Codex의 수단만 정합니다.
 
-- Default mode는 권장안과 되돌릴 수 있는지를 담은 평문 질문을 하나씩 묻고, 글로 쓴 객관식 선택지를 쓰지 않습니다.
-  codex-cli 0.169.0의 Default mode 지시는 `request_user_input`을 답이 결과를 크게 낫게 하는 선택적 질문에만 쓰고, 진행에 꼭
+- Default mode는 decision packet 칸(사실·반론·권장·되돌림)을 담은 평문 질문을 하나씩 묻고, 글로 쓴 객관식 선택지를 쓰지
+  않습니다. codex-cli 0.169.0의 Default mode 지시는 `request_user_input`을 답이 결과를 크게 낫게 하는 선택적 질문에만 쓰고, 진행에 꼭
   필요한 입력은 그 도구 대신 평문 질문 하나로 묻게 합니다. 함께 있는 `request_user_input_async`는 그 지시에 없고, 기본 지시가
   빠진 정보·선호를 물을 때 쓸 수 있다고 적습니다.
-- 선택지를 나란히 비교해야 하면 Plan mode(`request_user_input`, 질문 1~3개) 전환을 안내합니다.
+- 선택지를 나란히 비교해야 하면 Plan mode(`request_user_input`, 질문 1~3개) 전환을 안내합니다. 이 도구(codex-cli
+  0.172.0)는 글만 받으므로 비교 이미지는 묻기 전에 Owner 화면에 열고(macOS `open <경로>`) 질문·선택지에 같은 이름표와 경로를
+  적습니다.
 - Default mode template의 "가정으로 진행"은 discovery 판정이 Defer·Infer인 항목에만 적용합니다. Escalate·Ask 항목은
   가정하지 않고 묻습니다. codex-cli 0.169.0 관측에서는 사용자만 정할 선택이 든 분석 요청에 질문 도구도 평문 질문도 쓰지 않고
   비교만 낸 뒤 결정을 사용자에게 남겼고, Plan mode 전환도 안내하지 않았습니다. 이 관측은 위 규칙을 바꾸지 않습니다.
