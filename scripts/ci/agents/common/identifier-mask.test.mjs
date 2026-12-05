@@ -57,6 +57,18 @@ const MASKED = [
   ],
   ['SSM_ACTIVATION_CODE=Xb1EXAMPLEcode0123', 'SSM_ACTIVATION_CODE=[masked:activation]'],
   ['ssmActivationCode: Xb1EXAMPLEcode0123', 'ssmActivationCode: [masked:activation]'],
+  // A spaced key takes its second word after one space.
+  ['User ID: 111122223333', 'User ID: [masked:account-id]'],
+  ['Registry ID 111122223333', 'Registry ID [masked:account-id]'],
+  [
+    'Support Code: 111122223333/i-0123456789abcdef0',
+    'Support Code: [masked:account-id]/[masked:instance-id]',
+  ],
+  [
+    'Account IDs: 111122223333, 444455556666',
+    'Account IDs: [masked:account-id], [masked:account-id]',
+  ],
+  ['Activation Code: Xb1EXAMPLEcode0123', 'Activation Code: [masked:activation]'],
   ['"registryId": "111122223333"', '"registryId": "[masked:account-id]"'],
   // AWS CLI table rows put the key and the value in `|` cells.
   [
@@ -484,6 +496,25 @@ test('a key followed by a long whitespace run and no value is masked within a ti
     result.stdout,
     `"accountId"${blank}x ActivationCode${blank}! "accountId": "[masked:account-id]"\n`,
   );
+});
+
+test('a long key name is read once and the mask ends within a time limit (14② goal 1)', async () => {
+  await load();
+  // A key name starts where no name character comes before it, so a long name with or without a key word and no value
+  // after it costs its length, not its length squared.
+  const plain = 'a_'.repeat(131_072);
+  const keyWords = 'account_'.repeat(32_768);
+  const line = `${plain}=1 ${keyWords}=x PROD_AWS_ACCOUNT_ID=111122223333`;
+  const result = spawnSync(process.execPath, [MODULE], {
+    cwd: root,
+    input: `${line}\n`,
+    encoding: 'utf8',
+    timeout: 10_000,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  assert.equal(result.signal, null, 'the mask of a long key name ends within 10 s');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, `${plain}=1 ${keyWords}=x PROD_AWS_ACCOUNT_ID=[masked:account-id]\n`);
 });
 
 test('a reader that closes early ends the mask with exit 0 and no error (14② goal 1)', async () => {
