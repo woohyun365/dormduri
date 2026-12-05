@@ -2033,9 +2033,9 @@ test('prepare and settle --judgment read a file through a symlinked directory an
   );
 });
 
-// Registry S191: observing or settling a task id that was never registered ends with a named reason instead of the
-// ENOENT of resolving its missing directory. A registered task is still observed and a symlinked task directory is
-// still refused.
+// Registry S191: observing or settling a task id that was never registered ends with a named reason, and the root it
+// looked in, instead of the ENOENT of resolving its missing directory. A registered task is still observed and a
+// symlinked task directory is still refused.
 test('observe and settle name a task id that was never registered (S191)', (t) => {
   const f = setup(t);
   const unknown = randomUUID();
@@ -2043,7 +2043,7 @@ test('observe and settle name a task id that was never registered (S191)', (t) =
     () => observeClaudeNativeTask(unknown, { root: f.root }),
     (error) =>
       error.message ===
-      `task-not-registered: no native task ${unknown} in this checkout; prepare registers one`,
+      `task-not-registered: no native task ${unknown} in ${realpathSync(f.root)}; prepare registers one`,
   );
   const settle = spawnSync(
     process.execPath,
@@ -2062,7 +2062,7 @@ test('observe and settle name a task id that was never registered (S191)', (t) =
   assert.equal(settle.status, 1);
   assert.equal(
     settle.stderr,
-    `task-not-registered: no native task ${unknown} in this checkout; prepare registers one\n`,
+    `task-not-registered: no native task ${unknown} in ${realpathSync(f.root)}; prepare registers one\n`,
   );
 
   const observed = observeClaudeNativeTask(f.registered.taskId, { root: f.root });
