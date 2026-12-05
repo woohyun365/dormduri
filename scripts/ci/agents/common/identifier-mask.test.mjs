@@ -42,6 +42,21 @@ const MASKED = [
   ['Account ID: 1111-2222-3333', 'Account ID: [masked:account-id]'],
   ['--account-id 111122223333', '--account-id [masked:account-id]'],
   ['AccountId      111122223333', 'AccountId      [masked:account-id]'],
+  // A key counts by the words in its name, with any words before or after them and in any notation (Owner choice at the
+  // round 3 quality stop): `account`, `owner`, `registry id`, `user id`, `support code`, `activation code`, `activation id`.
+  ['PROD_AWS_ACCOUNT_ID=111122223333', 'PROD_AWS_ACCOUNT_ID=[masked:account-id]'],
+  ['CDK_DEFAULT_ACCOUNT=111122223333', 'CDK_DEFAULT_ACCOUNT=[masked:account-id]'],
+  ['TF_VAR_account_id=111122223333', 'TF_VAR_account_id=[masked:account-id]'],
+  ['"target_aws_account_id": "111122223333",', '"target_aws_account_id": "[masked:account-id]",'],
+  ['AWS_ACCOUNT_ID_PROD=111122223333', 'AWS_ACCOUNT_ID_PROD=[masked:account-id]'],
+  ['aws.account.id=111122223333', 'aws.account.id=[masked:account-id]'],
+  ['"aws:SourceAccount": "111122223333"', '"aws:SourceAccount": "[masked:account-id]"'],
+  [
+    'ORG_TARGET_ACCOUNT_IDS=111122223333,444455556666',
+    'ORG_TARGET_ACCOUNT_IDS=[masked:account-id],[masked:account-id]',
+  ],
+  ['SSM_ACTIVATION_CODE=Xb1EXAMPLEcode0123', 'SSM_ACTIVATION_CODE=[masked:activation]'],
+  ['ssmActivationCode: Xb1EXAMPLEcode0123', 'ssmActivationCode: [masked:activation]'],
   ['"registryId": "111122223333"', '"registryId": "[masked:account-id]"'],
   // AWS CLI table rows put the key and the value in `|` cells.
   [
@@ -216,6 +231,9 @@ const KEPT = [
   'id i-0123456789abcdef0123',
   'learn:aws:docs',
   'activation code: pending',
+  // A key whose name holds none of the key words is no context, whatever its value.
+  'run_id=123456789012 attempt 1',
+  'activation_state: Xb1EXAMPLEcode0123',
   '"user_id": 12345678',
   '"AccountIds": ["1111222233334"]',
   // A 13-digit run is no account ID in a log path or name, and a 12-digit run before a name without a region is no log name.
@@ -493,4 +511,32 @@ test('the execution contract mask bullet names the tool and keeps the fallback (
   assert.ok(bullet, 'mask bullet');
   assert.match(bullet, /node scripts\/htyc\.mjs common:identifier-mask/u);
   assert.match(bullet, /Python 등/u);
+});
+
+test('the mask bullet puts output selection first and names every key word the tool masks (14② goal 1)', async () => {
+  await load();
+  const bullet = readFileSync(
+    join(root, 'docs/development/agent-workflows/agent-execution-contract.md'),
+    'utf8',
+  )
+    .split('\n- ')
+    .find((item) => item.startsWith('Agent가 실행한 cloud·SaaS CLI의 출력은'));
+  assert.ok(bullet, 'mask bullet');
+  const selection = bullet.indexOf('1차 보장');
+  assert.ok(selection !== -1, 'the bullet names the first guarantee');
+  assert.ok(
+    selection < bullet.indexOf('common:identifier-mask'),
+    'output selection comes before the mask tool',
+  );
+  assert.match(bullet.slice(selection), /^1차 보장은[^.]*`--query`/u);
+  for (const word of [
+    '`account`',
+    '`owner`',
+    '`registry id`',
+    '`user id`',
+    '`support code`',
+    '`activation code`',
+    '`activation id`',
+  ])
+    assert.ok(bullet.includes(word), `the bullet names the key word ${word}`);
 });
