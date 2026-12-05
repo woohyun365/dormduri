@@ -125,8 +125,8 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 - `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native prepare --spec <absolute-spec-path>)`
 - 출력의 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`)을 **그대로** Agent 도구 입력으로 씁니다. 짧은
   `agentInput`(marker 한 줄, hook이 prompt를 주입)도 출력에 남지만 기본 경로가 아닙니다. 등록은 권한 승인이 아닙니다.
-- `prepare`는 결과 JSON 하나를 stdout에 씁니다. 거부한 spec(`invalid prepare spec: <사유>`)과 읽을 수 없는 spec은 결과를
-  만들지 못한 오류라 stdout 없이 stderr 한 줄과 exit 1입니다.
+- `prepare`는 결과 JSON 하나를 stdout에 씁니다. 결과를 만들지 못한 오류(거부한 spec `invalid prepare spec: <사유>`, 읽을 수
+  없는 spec, 등록 거부)는 거부 JSON 없이 stdout이 비고 stderr 한 줄과 exit 1입니다.
 - 완료 알림을 받으면 `/knu-settle`로 정산합니다. 독립 QA가 필요하면 `/knu-review`를 먼저 따릅니다.
 - 등록 재시도·분류 field 값·helper 사유 code는 사용자 보고에 쓰지 않고 결과·영향·다음 행동만 씁니다(사유 code는 evidence·노트에
   남깁니다). 정산이 invalid면 "그 결과를 쓰지 못함 + 영향 + 다음 행동"으로 보고합니다.
