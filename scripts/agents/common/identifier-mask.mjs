@@ -9,20 +9,25 @@
 // rewritten. Exit 0 = written, 2 = input error (unknown option, a second file, an unreadable file), which writes
 // nothing to stdout. A reader that closes early (`| head`) ends the mask with exit 0.
 //
-// A form whose shape is common (a 12-digit number, an activation code) is found only in one of these contexts on the
-// same line, never by a wide pattern alone: an account key and its value (JSON, YAML, env, a CLI flag, an AWS CLI table
-// cell, also inside a JSON-encoded string field with escaped quotes; the ECR `registry with id` sentence, `UserId`, an
-// `AccountIds` value or one-line list and a Lightsail `supportCode` too), an ECR registry or console sign-in host, an AWS
-// log delivery key (`AWSLogs/<account>/`) or log file or stream name (`<account>_<service>_<region>`), an ACME account
-// URI, an ARN, an IAM unique ID prefix or an activation key. A form with a shape of its own (an email, an instance ID, an
-// address, also an EC2 or SSM host name that spells an address with dashes) is found by that shape and an address must
-// be valid. A number, hash or UUID without context is not masked, so GitHub run and job IDs, times, git SHAs, UUIDs and
-// the Prisma baseline migration name (twelve zeros) stay readable, and so do the loopback and unspecified addresses. A
-// value outside these contexts is not masked either: one whose context is on another line or absent (an account ID taken
-// with `--output text`, a table value row under its header row, a list item on its own line as the default JSON and YAML
-// output write the items of `AccountIds`) and one in another context (an Organizations account `"Id"`, an account ID in
-// an S3 bucket name or an SQS queue URL path, a string encoded twice). Drop such values with `--query`, or keep them in
-// variables and do not print them. The exit status of
+// The first guarantee is the command's own output selection: an agent takes only the fields it needs with `--query` and
+// keeps a log whose fields it cannot select off the screen. This tool is the second means for the text that still comes
+// out. A form whose shape is common (a 12-digit number, an activation code) is found only in one of these contexts on the
+// same line, never by a wide pattern alone: a key and its value (JSON, YAML, env, a CLI flag, an AWS CLI table cell, also
+// inside a JSON-encoded string field with escaped quotes) whose name holds one of the key words `account`, `owner`,
+// `registry id`, `user id`, `support code` (an account ID; `account ids` takes the IDs of a one-line list, and ECR's
+// `registry with id` sentence counts as `registry id`), `activation code` or `activation id` (an activation code or ID),
+// in any case and notation and with any words before or after it (`PROD_AWS_ACCOUNT_ID`, `CDK_DEFAULT_ACCOUNT`,
+// `aws.account.id`, `ssmActivationCode`); an ECR registry or console sign-in host, an AWS log delivery key
+// (`AWSLogs/<account>/`) or log file or stream name (`<account>_<service>_<region>`), an ACME account URI, an ARN or an
+// IAM unique ID prefix. A form with a shape of its own (an email, an instance ID, an address, also an EC2 or SSM host
+// name that spells an address with dashes) is found by that shape and an address must be valid. A number, hash or UUID
+// without context is not masked, so GitHub run and job IDs, times, git SHAs, UUIDs and the Prisma baseline migration
+// name (twelve zeros) stay readable, and so do the loopback and unspecified addresses. A value outside these contexts is
+// not masked either: one whose context is on another line or absent (an account ID taken with `--output text`, a table
+// value row under its header row, a list item on its own line as the default JSON and YAML output write the items of
+// `AccountIds`) and one in another context (an Organizations account `"Id"`, a key name without a key word, an account
+// ID in an S3 bucket name or an SQS queue URL path, a string encoded twice). Output selection keeps such values off the
+// screen; do not print them. The exit status of
 // `<command> 2>&1 | …` is the mask's; read the command's own with `set -o pipefail` or `${PIPESTATUS[0]}`. The patterns
 // are this tool's own: the secret scan of scripts/git/tracked-scope.mjs and the infra record scanners judge other
 // records with other lists. Node built-in modules only.
@@ -44,6 +49,12 @@ const keyValue = (kind) => (_span, key, separator) => key + separator + placehol
 // write a key and its value; a quote may be escaped (`\"`) inside a JSON-encoded string field. The spaces are one run
 // tried once per key, so a long run with no value after it costs its length.
 const SEPARATOR = String.raw`(\\?["']?(?:\s*[:=|]\s*|\s+)\\?["']?)`;
+// A key: one name of letters, digits, `_`, `-` and `.` (`PROD_AWS_ACCOUNT_ID`, `recipientAccountId`, `aws.account.id`,
+// `--account-id`) that holds a key word in any case with any words before or after it, and the second word of a spaced
+// key (`Account ID`, `registry with id`, `Activation Code`). The name starts where no name character comes before it and
+// the lookahead looks for the word inside that name only, so each name is read once.
+const keyName = (words, spaced) =>
+  String.raw`(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-]*?(?:${words}))([A-Za-z0-9_.-]+(?:${spaced})?)`;
 // A region label (`us-east-1`, `us-gov-west-1`) names no account.
 const REGION = /^[a-z]{2}(?:-gov)?-[a-z]+-[0-9]+$/u;
 // The IPv6 unspecified address `::` has no digit, so the IPv6 rule keeps it without this list.
@@ -105,28 +116,33 @@ export const MASK_RULES = Object.freeze([
     replace: () => placeholder('account-id'),
   },
   {
-    // An account ID after an account, owner, registry, user or support code key (`Account`, `AccountId`,
-    // `AWS_ACCOUNT_ID`, `OwnerId`, `RegistryId`, ECR's `registry with id`, a root `UserId`, `--account-id`, Lightsail's
-    // `supportCode` `<account>/<resource>`), also in the console's `1111-2222-3333` form.
+    // The account IDs after a key with the words `account ids` up to the list end or the line end: a list on one line
+    // (`"AccountIds": ["111122223333", …]`), one value or a CLI flag (`--account-ids 111122223333 444455556666`). It
+    // comes before the one-value rule, which would take the first of several values.
     kind: 'account-id',
     pattern: new RegExp(
-      String.raw`\b((?:[a-z]+[_-]?)?(?:account(?:[_ -]?id)?|owner(?:[_-]?id)?|registry(?:[_-]?| with )id|user[_-]?id|support[_-]?code))` +
+      keyName(String.raw`account(?:[_.-]?| )ids`, ' ids') + SEPARATOR + String.raw`([^\]\n]*)`,
+      'giu',
+    ),
+    replace: (_span, key, separator, list) =>
+      key + separator + list.replace(/(?<![0-9])[0-9]{12}(?![0-9])/gu, placeholder('account-id')),
+  },
+  {
+    // An account ID after a key with the words `account`, `owner`, `registry id`, `user id` or `support code`
+    // (`Account`, `AWS_ACCOUNT_ID`, `CDK_DEFAULT_ACCOUNT`, `OwnerId`, `RegistryId`, ECR's `registry with id`, a root
+    // `UserId`, `--account-id`, Lightsail's `supportCode` `<account>/<resource>`), also in the console's `1111-2222-3333`
+    // form.
+    kind: 'account-id',
+    pattern: new RegExp(
+      keyName(
+        String.raw`account|owner|registry(?:[_.-]?| (?:with )?)id|user(?:[_.-]?| )id|support(?:[_.-]?| )code`,
+        ' id| code| with id',
+      ) +
         SEPARATOR +
         String.raw`(?:[0-9]{12}|[0-9]{4}-[0-9]{4}-[0-9]{4})(?![0-9])`,
       'giu',
     ),
     replace: keyValue('account-id'),
-  },
-  {
-    // The account IDs after an `AccountIds` key up to the list end or the line end: a list on one line
-    // (`"AccountIds": ["111122223333", …]`), one value or a CLI flag (`--account-ids 111122223333 444455556666`).
-    kind: 'account-id',
-    pattern: new RegExp(
-      String.raw`\b((?:[a-z]+[_-]?)?account[_-]?ids)` + SEPARATOR + String.raw`([^\]\n]*)`,
-      'giu',
-    ),
-    replace: (_span, key, separator, list) =>
-      key + separator + list.replace(/(?<![0-9])[0-9]{12}(?![0-9])/gu, placeholder('account-id')),
   },
   {
     // An IAM Identity Center role name and the user after it.
@@ -143,10 +159,13 @@ export const MASK_RULES = Object.freeze([
     replace: wholeSpan('aws-unique-id'),
   },
   {
-    // A hybrid activation code or ID after its key (`ActivationCode`, `activation-id`, `--activation-code`).
+    // A hybrid activation code or ID after a key with the words `activation code` or `activation id`
+    // (`ActivationCode`, `activation-id`, `--activation-code`, `SSM_ACTIVATION_CODE`).
     kind: 'activation',
     pattern: new RegExp(
-      String.raw`\b(activation[_ -]?(?:code|id))` + SEPARATOR + String.raw`[A-Za-z0-9+/=-]{8,}`,
+      keyName(String.raw`activation(?:[_.-]?| )(?:code|id)`, ' code| id') +
+        SEPARATOR +
+        String.raw`[A-Za-z0-9+/=-]{8,}`,
       'giu',
     ),
     replace: keyValue('activation'),
