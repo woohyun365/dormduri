@@ -9,17 +9,20 @@
 // rewritten. Exit 0 = written, 2 = input error (unknown option, a second file, an unreadable file), which writes
 // nothing to stdout. A reader that closes early (`| head`) ends the mask with exit 0.
 //
-// A form whose shape is common (a 12-digit number, an activation code) is found only in its own context on the same
-// line, never by a wide pattern alone: an account key (also in an AWS CLI table cell, the ECR `registry with id`
-// sentence, `UserId`, an `AccountIds` value or one-line list and a Lightsail `supportCode`), a registry or sign-in host,
-// a URL path, an ARN, an IAM unique ID prefix or an activation key. A form with a shape of its own (an email, an instance
-// ID, an address, also an EC2 or SSM host name that spells an address with dashes) is found by that shape and an address
-// must be valid. A number, hash or UUID without context is not masked, so GitHub run and job IDs, times, git SHAs, UUIDs
-// and the Prisma baseline migration name (twelve zeros) stay readable, and so do the loopback and unspecified addresses.
-// A value with its context on another line or none is not masked either: an account ID taken with `--output text`, a
-// table value row under its header row, a list item on its own line (the default JSON and YAML output put each item of
-// a list such as `AccountIds` on its own line) and the value of a key that does not name an account (an Organizations
-// account `"Id"`). Drop such values with `--query`, or keep them in variables and do not print them. The exit status of
+// A form whose shape is common (a 12-digit number, an activation code) is found only in one of these contexts on the
+// same line, never by a wide pattern alone: an account key and its value (JSON, YAML, env, a CLI flag, an AWS CLI table
+// cell, also inside a JSON-encoded string field with escaped quotes; the ECR `registry with id` sentence, `UserId`, an
+// `AccountIds` value or one-line list and a Lightsail `supportCode` too), an ECR registry or console sign-in host, an AWS
+// log delivery key (`AWSLogs/<account>/`) or log file or stream name (`<account>_<service>_<region>`), an ACME account
+// URI, an ARN, an IAM unique ID prefix or an activation key. A form with a shape of its own (an email, an instance ID, an
+// address, also an EC2 or SSM host name that spells an address with dashes) is found by that shape and an address must
+// be valid. A number, hash or UUID without context is not masked, so GitHub run and job IDs, times, git SHAs, UUIDs and
+// the Prisma baseline migration name (twelve zeros) stay readable, and so do the loopback and unspecified addresses. A
+// value outside these contexts is not masked either: one whose context is on another line or absent (an account ID taken
+// with `--output text`, a table value row under its header row, a list item on its own line as the default JSON and YAML
+// output write the items of `AccountIds`) and one in another context (an Organizations account `"Id"`, an account ID in
+// an S3 bucket name or an SQS queue URL path, a string encoded twice). Drop such values with `--query`, or keep them in
+// variables and do not print them. The exit status of
 // `<command> 2>&1 | …` is the mask's; read the command's own with `set -o pipefail` or `${PIPESTATUS[0]}`. The patterns
 // are this tool's own: the secret scan of scripts/git/tracked-scope.mjs and the infra record scanners judge other
 // records with other lists. Node built-in modules only.
@@ -37,9 +40,10 @@ const wholeSpan = (kind) => (span) => {
   return placeholder(kind) + tail;
 };
 const keyValue = (kind) => (_span, key, separator) => key + separator + placeholder(kind);
-// `<key><quote?><: or = or | or space><quote?>`, as JSON, YAML, env, CLI flags and AWS CLI table cells write a key and
-// its value.
-const SEPARATOR = String.raw`(["']?\s*(?:[:=|]|\s)\s*["']?)`;
+// `<key><quote?><: or = or | with spaces, or spaces><quote?>`, as JSON, YAML, env, CLI flags and AWS CLI table cells
+// write a key and its value; a quote may be escaped (`\"`) inside a JSON-encoded string field. The spaces are one run
+// tried once per key, so a long run with no value after it costs its length.
+const SEPARATOR = String.raw`(\\?["']?(?:\s*[:=|]\s*|\s+)\\?["']?)`;
 // A region label (`us-east-1`, `us-gov-west-1`) names no account.
 const REGION = /^[a-z]{2}(?:-gov)?-[a-z]+-[0-9]+$/u;
 // The IPv6 unspecified address `::` has no digit, so the IPv6 rule keeps it without this list.
@@ -90,6 +94,14 @@ export const MASK_RULES = Object.freeze([
     // The account ID of an ECR registry host (`<account>.dkr.ecr.<region>` and the dual-stack `dkr-ecr`).
     kind: 'account-id',
     pattern: /[0-9]{12}(?=\.dkr[.-]ecr[.-])/gu,
+    replace: () => placeholder('account-id'),
+  },
+  {
+    // The account ID of an AWS log delivery key (`AWSLogs/<account>/`, also after an organization ID) and of a log file
+    // or stream name (`<account>_CloudTrail_<region>…`, `<account>_vpcflowlogs_<region>_…`).
+    kind: 'account-id',
+    pattern:
+      /(?<=\bAWSLogs\/(?:o-[a-z0-9]{10,32}\/)?)[0-9]{12}(?![0-9])|(?<![A-Za-z0-9])[0-9]{12}(?=_[A-Za-z][A-Za-z-]*_[a-z]{2}(?:-gov)?-[a-z]+-[0-9]+(?![0-9]))/gu,
     replace: () => placeholder('account-id'),
   },
   {
