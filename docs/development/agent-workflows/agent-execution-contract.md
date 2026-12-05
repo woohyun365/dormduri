@@ -104,13 +104,16 @@ UI의 시각적 방향·reference·화면 비평을 다루면 Plan 여부와 무
 - Agent가 실행한 cloud·SaaS CLI의 출력은 stdout과 stderr를 합쳐(`2>&1`) 식별자 mask를 거친 뒤 화면에 둡니다. 권한 거부
   오류 문장도 식별자를 담습니다. Mask는 공용 도구 `<명령> 2>&1 | node scripts/htyc.mjs common:identifier-mask`(파일은
   인자로 받음)로 하고, 명령 자신의 exit는 `set -o pipefail`이나 `${PIPESTATUS[0]}`로 봅니다. 도구는 모양이 흔한 형태(12자리
-  숫자, activation code)를 같은 줄의 문맥(계정 key와 그 표 칸·ECR `registry with id` 문장·`UserId`·`AccountIds` 값·
-  `supportCode`, registry·sign-in host, URL 경로, ARN, IAM ID 접두, activation key)으로, 모양이 고유한 형태(email, instance ID,
-  유효한 주소와 그 주소를 dash로 적은 EC2·SSM host 이름)를 모양으로 찾아 `[masked:<종류>]`로 바꾸고 줄과 나머지 글자는 그대로
-  둡니다. 도구를 쓸 수 없는 환경에서는 platform 차이가 없는 도구(Python 등)로 같은 형태를 가립니다. 식별자는 변수로만 다루며
-  출력하지 않습니다. 문맥이 다른 줄에 있거나 없는 값(`--output text`로 뽑은 계정 ID, 표 header 행 아래 값 행, 기본 JSON·YAML
-  출력이 줄을 바꿔 적는 `AccountIds` 같은 목록 항목, Organizations 계정 `"Id"`처럼 계정을 뜻하지 않는 key의 값)은 도구도
-  가리지 않으니 `--query`로 빼거나 출력하지 않습니다. 가릴 형태는 계정 ID(AWS는 ARN 안·
+  숫자, activation code)를 같은 줄의 다음 문맥에서만 찾습니다: 계정 key와 그 값(JSON·YAML·env·CLI flag·AWS CLI 표 칸과
+  따옴표를 escape한 JSON 문자열 안, ECR `registry with id` 문장·`UserId`·`AccountIds` 값·`supportCode` 포함), ECR registry·
+  console sign-in host, AWS log 전달 경로(`AWSLogs/<계정>/`)와 log 파일·stream 이름(`<계정>_<서비스>_<region>`), ACME account
+  URI, ARN, IAM ID 접두, activation key. 모양이 고유한 형태(email, instance ID, 유효한 주소와 그 주소를 dash로 적은 EC2·SSM
+  host 이름)는 모양으로 찾습니다. 찾은 값은 `[masked:<종류>]`로 바꾸고 줄과 나머지 글자는 그대로 둡니다. 도구를 쓸 수 없는
+  환경에서는 platform 차이가 없는 도구(Python 등)로 같은 형태를 가립니다. 식별자는 변수로만 다루며 출력하지 않습니다. 위
+  문맥 밖의 값은 도구도 가리지 않으니 `--query`로 빼거나 출력하지 않습니다. 문맥이 다른 줄에 있거나 없는 값(`--output text`로
+  뽑은 계정 ID, 표 header 행 아래 값 행, 기본 JSON·YAML 출력이 줄을 바꿔 적는 `AccountIds` 같은 목록 항목)과 다른 문맥의
+  값(Organizations 계정 `"Id"`, S3 bucket 이름·SQS queue URL 경로 안 계정 ID, 두 번 encode한 문자열)이 그렇습니다. 가릴
+  형태는 계정 ID(AWS는 ARN 안·
   `Account` 필드 같은 계정 문맥의 12자리 숫자와 ECR registry host·console sign-in URL 안의 값), SSO 역할·사용자
   이름(`AWSReservedSSO_<set>_<suffix>/<user>`), IAM unique ID(`AROA`·`AIDA`·`AKIA`·`ASIA` 등 접두와 assumed role의
   `<ID>:<session>`), IPv4·IPv6 주소, resource 식별자(`arn:aws:` 등과 instance·managed node ID), activation code·ID, email
