@@ -5,14 +5,15 @@
 > [CI surface ownership](../../development/ci/ci-surface-ownership.md), setup 상한의 장애 기록은
 > [setup timeout 트러블슈팅](../../development/troubleshooting/ci/repository-policy-pnpm-setup-timeout.md)이 소유합니다.
 
-2026-11-30~12-05에 네 단계로 바꾼 CI 기록입니다. 첫째는 lane job의 pnpm·Node 설정, store 복원, 설치를 공통 composite
+2026-11-30~12-02에 세 단계로 바꾼 CI 기록입니다. 첫째는 lane job의 pnpm·Node 설정, store 복원, 설치를 공통 composite
 action(`.github/actions/setup-workspace`)으로 모으고 cache 저장을 `dev` push 전용 workflow(`cache-warm.yml`)로만 옮긴
 변경입니다(#1066, merge `faab707d`, 이슈 #795·#1065). 둘째는 product lane을 경로 접두 규칙 대신 Nx project graph의 affected
 project로 고르고, 최상위 `e2e/` workspace의 browser 실행을 PR CI의 `Cross-app e2e` job으로 둔 변경입니다(#1070, 이슈 #1068).
 셋째는 Nx affected 뒤 길어진 classify job의 pnpm store 복원을 빼고, browser 설치를 Chromium headless shell로 줄이고, API
-integration 두 shard를 CI 실행 시간 표로 나눈 변경입니다(#1089, 이슈 #1088). 넷째는 lane workflow 넷과 분류기의 lane 규칙을
+integration 두 shard를 CI 실행 시간 표로 나눈 변경입니다(#1089, 이슈 #1088). §6·§7은 그 뒤 lane workflow 넷과 분류기의 lane 규칙을
 지우고 plan job이 Nx task 단위 affected와 target inputs로 행을 골라 자원 profile matrix job 다섯에서 돌리며, `dev` push마다 전체
-실행이 선택 누락을 보고하게 한 변경입니다(#1114, 이슈 #1106).
+실행이 선택 누락을 보고하게 한 변경(#1114, 이슈 #1106) 전후의 job 분·wall도 적습니다. 그 변경의 설계 결정과 기각한 대안은
+[Monorepo CI architecture](../../architecture/platform/monorepo-ci.md)가 소유합니다.
 
 ## 1. 문제와 관측
 
@@ -42,6 +43,7 @@ integration 두 shard를 CI 실행 시간 표로 나눈 변경입니다(#1089, �
 | cache-warm 비용          | `gh run list --workflow cache-warm.yml`의 run마다 job 초                                                                                                                                                                                                                                |
 | Lane 전후                | 같은 commit 범위(`X^..X`)에 바꾸기 전 분류기(경로 규칙)와 바꾼 분류기(경로 규칙 + `nx show projects --affected`)를 적용합니다. dev first-parent 최근 40 commit과 lockfile만 바꾼 commit, 파일 하나만 바꾼 probe commit을 씁니다                                                         |
 | Run job 분·wall          | run(재실행은 attempt)마다 job 초 합과 job마다 분 올림한 합을 셉니다. Wall은 `Classify changed surfaces` 시작부터 마지막 job 끝까지입니다(lane job과 CI summary가 모두 classify 뒤에 돕니다)                                                                                             |
+| Run 생성 기준 wall·행    | §6 #1089 뒤 merge 표본·task 단위 행 표의 wall은 run(재실행은 그 attempt) `created_at`부터 마지막 job 끝까지이고, 옛 그래프 run에서는 위 행보다 3~6초 깁니다. 행은 `Plan CI rows`·`Lifecycle gate`·`CI summary` 밖에서 돈 job(plan이 고른 matrix 행)입니다                               |
 | Product lane job 분 전망 | Lane 전후와 같은 dev first-parent 40 commit(`dc8bbfbb`부터)마다 두 분류기가 고른 product lane의 lane별 job 분을 더한 추정입니다. Lane별 분은 공통 action 뒤 표본 가운데 product lane 넷이 모두 돈 5 run의 lane job 초 합 중앙값, e2e는 `Cross-app e2e` job 3회 중앙값입니다             |
 | Classify 구성            | classify job log 시각으로 `Setup workspace`를 pnpm 설치, Node 설정, store 복원(받기·풀기), root 설치로 나눕니다. root 설치는 pnpm supply-chain 검증 초(`entries in`), `Lockfile is up to date`부터 `Progress: ... done` 줄까지(받기·연결)와 그 줄의 `downloaded` 수, `Done in` 초입니다 |
 | Browser 설치             | `Install Playwright Chromium` step 초와 job log의 apt 구간(`Installing dependencies...`부터 첫 `Downloading` 줄까지)·browser 받기 구간(첫 `Downloading`부터 마지막 `downloaded to` 줄까지), 받은 browser 이름, 설치 뒤 Playwright 단계의 `passed`·`flaky` 줄                            |
@@ -233,49 +235,58 @@ after는 표본 3/5라 p50을 게시하지 않고 run별 값을 적습니다.
 
 ### #1089 뒤 merge 표본
 
-#1089 merge 뒤 옛 job 그래프(classify, lane job, Agent workflow gate)의 PR run입니다. 아래 두 표의 wall은 run 생성부터 마지막
-job 끝까지입니다.
+#1089 merge 뒤 옛 job 그래프(classify, lane job, Agent workflow gate)의 PR run입니다. 아래 두 표의 wall은 run 생성부터 마지막 job
+끝까지입니다(§2 run 생성 기준 wall).
 
 | 표본                 | run                                                     | job 시간 합           | 분 올림 합    | wall               |
 | -------------------- | ------------------------------------------------------- | --------------------- | ------------- | ------------------ |
 | 전 lane PR(16 job)   | `46929502397`·`47041444085`·`47049029404`·`47050603561` | 38.1·40.0·38.8·50.8분 | 47·49·47·59분 | 404·465·426·1,062s |
 | product lane 없는 PR | `47039725163`(#1099)·`47058833486`·`47068083511`(#1103) | 10.4·9.5·5.7분        | 14·14·8분     | 333·278·279s       |
 
-- 전 lane 넷의 분 올림 합 중앙값은 48분으로 #1089 전 8 run(47분)과 비슷합니다. 1,062s run은 Backoffice Web gate가 980s였습니다.
-- Product lane 없는 셋은 모두 Agent workflow 회귀 방지선(wall 4m, 분 올림 합 7분)을 넘었습니다. 가장 긴 job은 셋 다 Agent workflow
-  gate(262·204·217s)였고 classify가 59·62·49s였으며, #1099와 #1103 첫 run은 infra lane 둘도 돌았습니다. 이 초과는 받아들여졌고, 선은
-  새 job 그래프 표본으로 다시 씁니다(§7).
+- 전 lane 넷은 사람 PR 둘(#1095·#1101)과 `dev`→`main` 승격 PR 둘(#1100·#1102)의 run이고, Renovate PR run은 넣지 않았습니다. 분
+  올림 합 중앙값은 48분으로 #1089 전 8 run(47분)과 비슷합니다. 1,062s run은 Backoffice Web gate가 980s였습니다.
+- Product lane 없는 셋은 모두 Agent workflow 회귀 방지선(wall 4m, 분 올림 합 7분)을 넘었습니다. 옛 선은 첫 job 시작부터 잰 wall의
+  p95이고 이 표의 wall은 그보다 3초 길지만, 그 차이를 빼도 셋 모두 넘습니다. 가장 긴 job은 셋 다 Agent workflow
+  gate(262·204·217s)였고 classify가 59·62·49s였으며, #1099와 #1103 첫 run은 infra lane 둘도 돌았습니다. Owner가 2026-12-03에 이
+  초과를 받아들였고, 선은 새 job 그래프 표본으로 다시 썼습니다(아래 task 단위 행 표).
 
 ### Task 단위 행과 profile matrix
 
 #1114 뒤 새 job 그래프(plan, profile matrix 행, Lifecycle gate, CI summary)의 run입니다. 행은 plan이 고른 matrix 행이고 plan job과
 Lifecycle gate, CI summary는 세지 않습니다.
 
-| 표본                                  | run                                                     |    행 | plan job   | job 시간 합      | 분 올림 합 | wall         |
-| ------------------------------------- | ------------------------------------------------------- | ----: | ---------- | ---------------- | ---------- | ------------ |
-| 전 행 PR(#1114 같은 head 재실행)      | `47385927496` attempt 1·2·3                             |    14 | 56·264·51s | 44.7·47.7·44.2분 | 51·55·50분 | 576·738·502s |
-| `dev` push 전체 실행(merge 뒤 첫 run) | `47393439195`                                           |    14 | 72s        | 41.5분           | 49분       | 443s         |
-| product lane 없는 PR                  | `47523981292`·`47524582443`(#1128)·`47536625105`(#1132) | 4·4·3 | 65·48·49s  | 8.7·6.2·3.6분    | 13·9·6분   | 357·240·129s |
+| 표본                                  | run                                                     |    행 | plan job   | job 시간 합      | 분 올림 합             | wall                  |
+| ------------------------------------- | ------------------------------------------------------- | ----: | ---------- | ---------------- | ---------------------- | --------------------- |
+| 전 행 PR(#1114 같은 head 재실행)      | `47385927496` attempt 1·2·3                             |    14 | 56·264·51s | 44.7·47.7·44.2분 | 51·55·50분             | 576·738·502s          |
+| merge 뒤 전 행 PR(8 run, 아래)        | 아래 bullet                                             |    14 | 46~76s     | 39.9~43.8분      | 47~51분(중앙값 49.5분) | 406~565s(중앙값 466s) |
+| `dev` push 전체 실행(merge 뒤 첫 run) | `47393439195`                                           |    14 | 72s        | 41.5분           | 49분                   | 443s                  |
+| product lane 없는 PR                  | `47523981292`·`47524582443`(#1128)·`47536625105`(#1132) | 4·4·3 | 65·48·49s  | 8.7·6.2·3.6분    | 13·9·6분               | 357·240·129s          |
 
-- 전 행 PR run의 분 올림 합 중앙값 51분은 #1089 뒤 전 lane 표본 중앙값 48분보다 3분 크고, 행·profile 구조 상한 52분
-  ([Monorepo CI architecture](../../architecture/platform/monorepo-ci.md)) 안입니다. 세 run 모두 가장 긴 job은 Web browser 행
-  (475·443·416s)이었고, attempt 2는 plan job이 264s로 길어 wall이 738s였습니다.
-- `dev` push 전체 실행은 실패한 한 행(API integration 2/2, 간헐 실패)을 누락 0·`dev` 실패 1로 나눴고, 실패 job 재실행이 통과했습니다.
-  전체 실행의 분 올림 합 49분은 `dev` merge마다 더해집니다.
-- Product lane 없는 PR 가운데 agent code를 바꾼 #1128은 governance profile의 repository policy·repository tools·agent workflow 행과
-  project graph 경계 검사만 든 static `e2e` 행을 돌았고 가장 긴 job은 agent workflow 행(259·168s)입니다. 문서만 바꾼 #1132는
-  governance 세 행만 돌았고 가장 긴 job은 repository policy 행(58s)입니다. 세 run의 중앙값은 wall 240s·분 올림 합 9분으로 #1089
-  뒤 같은 모양 셋(279s·14분)보다 짧습니다. Agent workflow 회귀 방지선은 이 세 run의 최댓값을 올린 wall 6m·분 올림 합 13분으로
-  다시 썼습니다([Monorepo CI architecture](../../architecture/platform/monorepo-ci.md), 표본 10개가 모이면 p95로 다시 씀).
+- #1114 같은 head 재실행 셋의 분 올림 합 중앙값 51분과 merge 뒤 전 행 PR 8 run의 중앙값 49.5분은 #1089 뒤 전 lane 표본 중앙값
+  48분보다 3분·1.5분 크고, 행·profile 구조 상한 52분([Monorepo CI architecture](../../architecture/platform/monorepo-ci.md))
+  안입니다. 재실행 셋 모두 가장 긴 job은 Web browser 행(475·443·416s)이었고, attempt 2는 plan job이 264s로 길어 wall이
+  738s였습니다.
+- Merge 뒤 전 행 PR 8 run은 #1118 `47439580683`, #1121 `47499099993`·`47500692509`, #1127 `47518844264`, `dev`→`main` 승격 PR
+  #1124 `47511694072`·`47520451461`·`47525014084`·`47526319675`입니다. 2026-12-05(UTC)까지 14행을 모두 돈 성공 run이고, #1089 뒤
+  전 lane 표본처럼 Renovate PR run과 취소·실패 run은 넣지 않았습니다. 분 올림 합은 48·49·50·51·50·49·47·50분, wall은
+  427·435·406·565·505·552·496·419s이고 가장 긴 job은 모두 Web browser 행(319~480s)입니다.
+- `dev` push 전체 실행은 실패한 한 행(API integration 2/2, 간헐 실패)을 누락 0·`dev` 실패 1로 나눴고, 실패 job 재실행이
+  통과했습니다. 전체 실행의 분 올림 합 49분은 `dev` merge마다 더해집니다.
+- Product lane 없는 PR 가운데 agent code를 바꾼 #1128은 governance profile의 repository policy·repository tools·agent workflow
+  행과 project graph 경계 검사만 든 static `e2e` 행을 돌았고 가장 긴 job은 agent workflow 행(259·168s)입니다. 문서만 바꾼 #1132는
+  governance 세 행만 돌았고 가장 긴 job은 repository policy 행(58s)입니다. 세 run의 중앙값은 wall 240s·분 올림 합 9분으로 #1089 뒤
+  같은 모양 셋(279s·14분)보다 짧습니다. Agent workflow 회귀 방지선은 이 세 run의 최댓값을 올린 wall 6m·분 올림 합 13분으로 다시
+  썼습니다([Monorepo CI architecture](../../architecture/platform/monorepo-ci.md), 표본 10개가 모이면 p95로 다시 씀).
 
 ## 7. 한계와 재측정 조건
 
 - 표본이 작습니다. 공통 action after는 사람 PR 2 run·Renovate PR 5 run이고, Cross-app e2e는 같은 commit의 재실행 3회입니다.
   p50·p95는 게시하지 않습니다.
 - Classify store 복원 빼기·browser headless shell·shard 배정의 after는 한 PR의 같은 commit 재실행 3회(표본 3/5)입니다. product
-  lane 없는 PR(agent workflow·문서)의 wall·job 분은 merge 뒤 표본으로 보고, 회귀 방지선을 넘으면 classify 몫과 Agent workflow
-  gate 몫을 나눠 판정합니다. Agent workflow gate job은 2026-12-01~02 PR run 15개에서 138~261초였습니다. 전 lane PR run이 merge
-  뒤 5개 모이면 classify, 느린 shard의 step·job과 API lane 끝을 같은 방법으로 다시 잽니다.
+  lane 없는 PR(agent workflow·문서)의 wall·job 분은 merge 뒤 표본으로 보고, 회귀 방지선을 넘으면 classify 몫과 Agent workflow gate
+  몫을 나눠 판정합니다. #1089 뒤 셋은 선을 넘었고, 가장 긴 job은 Agent workflow gate(204~262s), classify는 49~62s였습니다(§6 #1089
+  뒤 merge 표본). Agent workflow gate job은 2026-12-01~02 PR run 15개에서 138~261초였습니다. 전 lane PR run이 merge 뒤 5개 모이면
+  classify, 느린 shard의 step·job과 API lane 끝을 같은 방법으로 다시 잽니다.
 - Browser 설치 전후는 `--only-shell`이 바꾸는 받기 구간과 통과 case 수로 판정합니다. Step 초는 apt 받기 편차가 받기 구간
   감소(약 4초)보다 커 기록만 합니다.
 - Shard 실행 시간 표는 CI shard log 12 run의 파일별 중앙값입니다. 새 spec은 기본 배정이라 빠지지 않지만, spec이 늘거나 바뀌어
@@ -295,15 +306,23 @@ Lifecycle gate, CI summary는 세지 않습니다.
   +1분이 넘길 수 있습니다. Owner는 classify 단축 후속까지 이 초과를 받아들였고, merge 뒤 agent-only PR 표본으로 실제 초과를
   잽니다. 그 단축 후속이 #1089(§6 classify store 복원 빼기)이고, 그 뒤 판정은 이 절의 둘째 bullet을 따릅니다.
 
-- 새 job 그래프의 전 행 PR run은 한 PR의 같은 head 재실행 셋이고 product lane 없는 PR 표본은 PR 둘의 세 run(agent code를 바꾼
-  #1128 둘, 문서만 바꾼 #1132 하나)입니다. 표본 10개 전이라
-  p50·p95를 게시하지 않습니다. 좁은 제품 PR(API만·Web만 바꾼 PR)의 행 수·분 올림 합·wall은 아직 표본이 없습니다. 그 모양의
-  PR이 생기면 같은 방법(§2, 행은 plan이 고른 matrix 행)으로 재고 이 문서에 적습니다. 전 행 PR run 분 올림 합 중앙값이 #1089 뒤
-  전 lane 중앙값보다 큰 것(51분 대 48분)도 그때 함께 판정합니다.
+- 새 job 그래프의 전 행 PR 표본은 #1114 같은 head 재실행 셋과 merge 뒤 PR 8 run이고, product lane 없는 PR 표본은 PR 둘의 세
+  run(agent code를 바꾼 #1128 둘, 문서만 바꾼 #1132 첫 run)입니다. 3 run 표본의 중앙값은 판정 규칙(3 run 이상 중앙값 비교)의
+  값이고 분포 p50이 아닙니다. 분포 p50·p95는 그 모양의 표본이 5개·10개 모이기 전에는 게시하지 않습니다. 좁은 제품 PR(API만·Web만
+  바꾼 PR)의 행 수·분 올림 합·wall은 아직 표본이 없습니다. 그 모양의 PR이 생기면 같은 방법(§2 run 생성 기준 wall·행)으로 재고 이
+  문서에 적습니다. 전 행 PR run 분 올림 합 중앙값이 #1089 뒤 전 lane 중앙값보다 큰 것(재실행 셋 51분, merge 뒤 8 run 49.5분 대
+  48분)도 그때 함께 판정합니다.
 
-- Remote cache 판단 입력: lane job은 Nx task가 아니라 각 job의 명령을 그대로 돌리므로 Nx local·remote cache가 줄일 task가
-  없습니다. 이번 이득은 affected로 lane을 고르는 데서만 나왔고 product lane job 분 전망은 −4.7%, classify 증가분을 더하면 40 commit에 +1.0분입니다.
-  Remote cache를 켜려면 lane 명령을 Nx task로 옮기는 변경이 먼저 필요하고, 이 측정은 그 이득을 재지 않습니다.
+- 문서만 바꾼 #1132 첫 run(wall 129s, 분 올림 합 6분)은 [Monorepo CI architecture](../../architecture/platform/monorepo-ci.md)의
+  Docs-only wall 목표(1m 30s)와 Docs/config/tooling 분 예산(5분)을 넘습니다. 새 job 그래프에서는 문서만 바꾼 PR도 plan, governance
+  세 행, Lifecycle gate, CI summary의 6 job을 돌고 job마다 1분 이상으로 올림되므로 분 올림 합이 6분보다 작아지지 않습니다. 이
+  문서는 두 값을 다시 쓰지 않았고, 표본이 1 run이라 판정하지 않습니다.
+
+- Remote cache 판단 입력(#1089까지의 lane 구조): lane job은 Nx task가 아니라 각 job의 명령을 그대로 돌리므로 Nx local·remote
+  cache가 줄일 task가 없습니다. 이번 이득은 affected로 lane을 고르는 데서만 나왔고 product lane job 분 전망은 −4.7%, classify
+  증가분을 더하면 40 commit에 +1.0분입니다. Remote cache를 켜려면 lane 명령을 Nx task로 옮기는 변경이 먼저 필요하고, 이 측정은 그
+  이득을 재지 않습니다. #1114 뒤 행은 Nx task로 돌지만 local·remote cache를 쓰지 않으며, 그 결정과 재검토 조건은
+  [Monorepo CI architecture](../../architecture/platform/monorepo-ci.md)가 소유합니다.
 
 ## 8. Interview evidence map
 
