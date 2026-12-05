@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { PassThrough, Readable } from 'node:stream';
+import { pathToFileURL } from 'node:url';
+import test from 'node:test';
+
+// The identifier mask for the output of cloud and SaaS CLIs an agent runs (agent-execution-contract.md "Untrusted input
+// and destructive boundaries"): each identifier form is found in its own context and replaced by `[masked:<kind>]`;
+// public values, times, hashes and UUIDs without such a context stay as they are.
+const root = resolve(import.meta.dirname, '../../../..');
+const MODULE = join(root, 'scripts/agents/common/identifier-mask.mjs');
+const DISPATCHER = join(root, 'scripts/htyc.mjs');
+const load = () => import(pathToFileURL(MODULE).href);
+
+// IAM unique IDs are put together here so that no tracked line holds a key-shaped literal.
+const uniqueId = (prefix) => `${prefix}EXAMPLE0ID12345`;
+
+// [input line, masked line] for each form the execution contract bullet lists.
+const MASKED = [
+  ['    "Account": "111122223333",', '    "Account": "[masked:account-id]",'],
+  ['AWS_ACCOUNT_ID=111122223333', 'AWS_ACCOUNT_ID=[masked:account-id]'],
+  ['"OwnerId": "111122223333"', '"OwnerId": "[masked:account-id]"'],
+  ['Account ID: 1111-2222-3333', 'Account ID: [masked:account-id]'],
+  [
+    '"repositoryUri": "111122223333.dkr.ecr.ap-northeast-2.amazonaws.com/web"',
+    '"repositoryUri": "[masked:account-id].dkr.ecr.ap-northeast-2.amazonaws.com/web"',
+  ],
+  [
+    'sign in at https://111122223333.signin.aws.amazon.com/console',
+    'sign in at https://[masked:account-id].signin.aws.amazon.com/console',
+  ],
+  [
+    '"Arn": "arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_ReadOnly_0123456789abcdef/user@example.com"',
+    '"Arn": "[masked:arn]"',
+  ],
+  ['on resource: arn:aws:s3:::example-bucket.', 'on resource: [masked:arn].'],
+  [
+    '"RoleName": "AWSReservedSSO_AdministratorAccess_0123456789abcdef"',
+    '"RoleName": "[masked:sso-role]"',
+  ],
+  ['role AWSReservedSSO_ReadOnly_0123456789abcdef/user, then', 'role [masked:sso-role], then'],
+  [`"UserId": "${uniqueId('AIDA')}"`, '"UserId": "[masked:aws-unique-id]"'],
+  [`"AccessKeyId": "${uniqueId('ASIA')}",`, '"AccessKeyId": "[masked:aws-unique-id]",'],
+  [
+    `"AssumedRoleId": "${uniqueId('AROA')}:user@example.com"`,
+    '"AssumedRoleId": "[masked:aws-unique-id]"',
+  ],
+  ['"InstanceId": "i-0123456789abcdef0"', '"InstanceId": "[masked:instance-id]"'],
+  ['managed node mi-0123456789abcdef0 is online', 'managed node [masked:instance-id] is online'],
+  ['"ActivationCode": "Xb1+EXAMPLEcode/0123"', '"ActivationCode": "[masked:activation]"'],
+  [
+    '"ActivationId": "4c1e2f3a-0b9d-4e8f-a7c6-5d4e3f2a1b0c"',
+    '"ActivationId": "[masked:activation]"',
+  ],
+  ['--activation-code Xb1EXAMPLEcode0123', '--activation-code [masked:activation]'],
+  ['contact: ops@example.com.', 'contact: [masked:email].'],
+  [
+    'account URI https://acme-v02.api.letsencrypt.org/acme/acct/123456789',
+    'account URI [masked:acme-account-uri]',
+  ],
+  ['portal https://d-1234567890.awsapps.com/start#/', 'portal [masked:access-portal-url]'],
+  [
+    'portal https://ssoins-0123456789abcdef.portal.ap-northeast-2.app.aws',
+    'portal [masked:access-portal-url]',
+  ],
+  ['endpoint 192.0.2.10 is healthy.', 'endpoint [masked:ipv4] is healthy.'],
+  ['cidr 10.0.0.0/16', 'cidr [masked:ipv4]/16'],
+  ['address [2001:db8::17]:443', 'address [[masked:ipv6]]:443'],
+  ['link-local fe80::1%en0 up', 'link-local [masked:ipv6] up'],
+  ['mapped ::ffff:198.51.100.7', 'mapped [masked:ipv6]'],
+  ['ends with 2001:db8:0:0:0:0:0:17:', 'ends with [masked:ipv6]:'],
+];
+
+// Lines with no identifier context: public values, times, hashes, UUIDs, versions and code.
+const KEPT = [
+  'https://github.com/o/r/actions/runs/123456789012/job/345678901234',
+  '345678901234',
+  'job 345678901234 finished in 12s',
+  'GHSA-2x7q-9m4v-wh8f',
+  '2026-12-05T20:10:54+09:00 started, 2026-12-05T11:10:54.123Z ended, 20:10:54 local',
+  'HEAD 49a46fd4bd67e5a951a8a7075a41cbd9774387eb',
+  'request 123e4567-e89b-42d3-a456-426614174000',
+  'packages/database/prisma/migrations/000000000000_initial_baseline',
+  'listening on 127.0.0.1:3000 and 0.0.0.0:3001 and [::1]:3002 and [::]:3003',
+  'aws-cli/2.15.30 Python/3.11.8 Darwin/25.0.0 Chrome/120.0.6099.109',
+  'std::vector<int> and crate::module::item and dead::beef',
+  'is not authorized to perform: route53:ListHostedZonesByName',
+  'signin.aws.amazon.com and https://us-east-1.signin.aws.amazon.com/oauth',
+  'the account was created; owner is the platform team',
+];
+
+test('each identifier form is masked in its context (14② goal 1)', async () => {
+  const { maskText } = await load();
+  for (const [input, expected] of MASKED) assert.equal(maskText(input), expected, input);
+});
+
+test('public values, times, hashes, UUIDs and the Prisma baseline name stay as they are (14② goal 1)', async () => {
+  const { maskText } = await load();
+  for (const line of KEPT) assert.equal(maskText(line), line, line);
+});
+
+// What `aws sts get-caller-identity` and a refused call print, between lines a tool run also prints.
+const SAMPLE_LOG = [
+  '$ aws sts get-caller-identity 2>&1',
+  '{',
+  `    "UserId": "${uniqueId('AROA')}:user@example.com",`,
+  '    "Account": "111122223333",',
+  '    "Arn": "arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_ReadOnly_0123456789abcdef/user@example.com"',
+  '}',
+  'An error occurred (AccessDenied) when calling the ListHostedZonesByName operation: User: arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_ReadOnly_0123456789abcdef/user@example.com is not authorized to perform: route53:ListHostedZonesByName',
+  '2026-12-05T20:10:54+09:00 health check 192.0.2.10 healthy (run https://github.com/o/r/actions/runs/123456789012)',
+  '한글 설명 줄 49a46fd4bd67e5a951a8a7075a41cbd9774387eb',
+  '',
+].join('\n');
+
+test('a CLI log keeps its line count and every character outside the masked spans (14② goal 1)', async () => {
+  const { maskText } = await load();
+  const masked = maskText(SAMPLE_LOG);
+  assert.equal(masked.split('\n').length, SAMPLE_LOG.split('\n').length);
+  assert.doesNotMatch(masked, /111122223333|example\.com|192\.0\.2\.10|AWSReservedSSO|AROA/u);
+  const before = SAMPLE_LOG.split('\n');
+  masked.split('\n').forEach((line, index) => {
+    // The parts between placeholders appear in the input line in the same order, so no character was changed.
+    let from = 0;
+    for (const part of line.split(/\[masked:[a-z0-9-]+\]/u)) {
+      const at = before[index].indexOf(part, from);
+      assert.ok(at >= from, `line ${index + 1} keeps ${JSON.stringify(part)}`);
+      from = at + part.length;
+    }
+    if (!line.includes('[masked:')) assert.equal(line, before[index]);
+  });
+  assert.equal(masked.split('\n')[8], before[8]);
+  assert.equal(maskText('a 192.0.2.1\r\nb'), 'a [masked:ipv4]\r\nb');
+});
+
+test('a stream split inside an identifier or a multibyte character masks as the whole text does (14② goal 1)', async () => {
+  const { maskStream, maskText } = await load();
+  const bytes = Buffer.from(SAMPLE_LOG, 'utf8');
+  const cuts = [3, 60, 61, 200, bytes.indexOf(Buffer.from('한')) + 1, bytes.length - 2];
+  const chunks = [];
+  let start = 0;
+  for (const cut of [...cuts.sort((a, b) => a - b), bytes.length]) {
+    chunks.push(bytes.subarray(start, cut));
+    start = cut;
+  }
+  const output = new PassThrough();
+  let text = '';
+  output.on('data', (chunk) => (text += chunk));
+  await maskStream(Readable.from(chunks), output);
+  assert.equal(text, maskText(SAMPLE_LOG));
+  assert.ok(text.endsWith('\n'));
+});
+
+function run(args, input = '') {
+  const result = spawnSync(process.execPath, args, { cwd: root, input, encoding: 'utf8' });
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+test('the CLI masks stdin or a file to stdout, directly and through the dispatcher (14② goal 1)', async () => {
+  const { maskText } = await load();
+  const expected = { status: 0, stdout: maskText(SAMPLE_LOG), stderr: '' };
+  assert.deepEqual(run([MODULE], SAMPLE_LOG), expected);
+  assert.deepEqual(run([MODULE, '-'], SAMPLE_LOG), expected);
+  assert.deepEqual(run([DISPATCHER, 'common:identifier-mask'], SAMPLE_LOG), expected);
+  const dir = mkdtempSync(join(tmpdir(), 'identifier-mask-'));
+  try {
+    const file = join(dir, 'cli.log');
+    writeFileSync(file, SAMPLE_LOG);
+    assert.deepEqual(run([MODULE, file]), expected);
+    assert.deepEqual(run([DISPATCHER, 'common:identifier-mask', file]), expected);
+    assert.equal(readFileSync(file, 'utf8'), SAMPLE_LOG, 'the input file is not rewritten');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an unknown option, a second file or an unreadable file is an input error with exit 2 (14② goal 1)', async () => {
+  await load();
+  for (const args of [['--zz'], ['a.log', 'b.log'], ['/nonexistent/identifier-mask-input.log']]) {
+    const result = run([MODULE, ...args], 'x');
+    assert.equal(result.status, 2, args.join(' '));
+    assert.equal(result.stdout, '', args.join(' '));
+    assert.match(result.stderr, /^identifier-mask: /u, args.join(' '));
+  }
+  const help = run([MODULE, '--help']);
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /^usage: node scripts\/htyc\.mjs common:identifier-mask/u);
+});
+
+test('the execution contract mask bullet names the tool and keeps the fallback (14② goal 1)', async () => {
+  await load();
+  const bullet = readFileSync(
+    join(root, 'docs/development/agent-workflows/agent-execution-contract.md'),
+    'utf8',
+  )
+    .split('\n- ')
+    .find((item) => item.startsWith('Agent가 실행한 cloud·SaaS CLI의 출력은'));
+  assert.ok(bullet, 'mask bullet');
+  assert.match(bullet, /node scripts\/htyc\.mjs common:identifier-mask/u);
+  assert.match(bullet, /Python 등/u);
+});
