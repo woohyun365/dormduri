@@ -182,6 +182,9 @@ test('the committed path table keeps the moved image and deploy settings irrever
     'infra/rehearsal/runbooks/full-stack.md',
     'infra/user-host/README.md',
     'infra/backoffice-host/README.md',
+    // The Web image build runs the standalone preparation script (apps/web/docker/Dockerfile), so it shapes the runtime
+    // image as the Dockerfile does; it moved here from scripts/ci/product, outside the product roots.
+    'apps/web/scripts/prepare-next-standalone.mjs',
   ]) {
     assert.deepEqual(table.domainsOf(path), ['production-runtime-safety'], path);
     assert.equal(table.irreversibleEntry(path), null, path);

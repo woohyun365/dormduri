@@ -414,6 +414,7 @@
     {
       "globs": [
         "apps/*/docker/**",
+        "apps/web/scripts/prepare-next-standalone.mjs",
         "infra/user-host/**",
         "infra/backoffice-host/**",
         "infra/database/**",
