@@ -82,7 +82,7 @@ API의 `cron`은 group에 넣지 않는다. `@nestjs/schedule`이 정확한 판�
 | `node-image`           | API·Web runtime과 fixture가 공유하는 Node image와 `.node-version`                                   |
 | `observability-images` | `infra/observability/**`와 백오피스 Alloy 판 조각 Compose image(배포 document 생성본은 바뀌지 않음) |
 
-Image tag와 digest는 owner 파일 하나가 소유한다. `infra/image-inventory.json`은 image 이름, owner 파일, repository만
+Image tag와 digest는 owner 파일 하나가 소유한다. `infra/tooling/image-inventory.json`은 image 이름, owner 파일, repository만
 기록하므로 image PR이 inventory를 바꾸지 않는다.
 
 ## PR review checklist

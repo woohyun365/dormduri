@@ -28,6 +28,7 @@ import { affectedTasks, tasksByFile } from './task-affected.mjs';
 // target. A shard row runs the sharded target with its shard environment; every other task is in exactly one row.
 const WEB_UNIT_TARGETS = ['ci:test', 'ci:test:contracts'];
 const API_SHARD_TARGET = 'ci:test:integration:shard';
+const INFRA_CHECK_TARGETS = ['ci:check:static', 'ci:check:runtime'];
 // The Web environment of CI for both Web rows: a placeholder public URL, Sentry off and no release evidence.
 const WEB_ENV = Object.freeze({
   NEXT_PUBLIC_APP_URL: 'https://ci.dormduri.invalid',
@@ -99,17 +100,31 @@ export const ROWS = Object.freeze([
     label: 'Shared libraries',
     projects: ['@repo/shared', '@repo/legal-contract', '@repo/legal-util', '@repo/database'],
   },
+  // The infra component tests run once in one row with the infra package's lint and typecheck; the infrastructure checks
+  // of the tooling component (static validators and the container runtime check) run in their own row.
   {
-    id: 'infra-contract-tests',
+    id: 'infra-tests',
     area: 'infra',
-    label: 'Infra contract tests',
-    projects: ['infra-contract-tests'],
+    label: 'Infra tests',
+    projects: [
+      'infra',
+      'infra-user-host',
+      'infra-backoffice-host',
+      'infra-observability',
+      'infra-aws',
+      'infra-database',
+      'infra-rehearsal',
+      'infra-release',
+      'infra-tooling',
+    ],
+    skip: INFRA_CHECK_TARGETS,
   },
   {
-    id: 'infra-scripts',
+    id: 'infra-checks',
     area: 'infra',
-    label: 'Infrastructure scripts',
-    projects: ['infra-scripts'],
+    label: 'Infrastructure checks',
+    projects: ['infra-tooling'],
+    only: INFRA_CHECK_TARGETS,
   },
   { id: 'repo-policy', area: 'repoPolicy', label: 'Repository policy', projects: ['ci-tooling'] },
   // Owner S6PR-Q2: the small repository tooling projects share one row.
@@ -117,13 +132,7 @@ export const ROWS = Object.freeze([
     id: 'repo-tools',
     area: 'repoPolicy',
     label: 'Repository tools',
-    projects: [
-      'repo-contracts',
-      'ops-tooling',
-      'repo-artifacts',
-      'repo-git',
-      'observability-scripts',
-    ],
+    projects: ['repo-contracts', 'ops-tooling', 'repo-artifacts', 'repo-git'],
   },
   {
     id: 'agent-workflow',

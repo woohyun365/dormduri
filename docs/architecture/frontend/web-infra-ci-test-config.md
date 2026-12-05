@@ -102,15 +102,15 @@ CI의 Web 행은 DB에 연결하지 않는다(browser profile job이 띄우는 P
 
 Web-only smoke는 닿지 않는 local `API_URL`로 standalone server를 실행한다(`apps/web/playwright.config.ts`). Landing은 개정 예고 밖의 API를 부르지 않고 FAQ도 정적 문구라 API 없이 그대로 렌더링된다(개정 예고를 읽지 못하면 띠 없이 그린다). 법적 문서 화면은 global setup이 seed로 쓴 마지막 성공본으로 그린다. 따라서 `pnpm web:e2e`는 공개 Landing·법적 고지·auth route shell과 browser runtime을 검증하지만, API success path나 로그인 사용자 journey를 검증하지 않는다.
 
-API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상위 `e2e/` workspace(`pnpm e2e:test`)로 다룬다. CI의 `e2e` 행은 plan이 고른 e2e target만 돈다. e2e workspace나 app 제품 code를 바꾼 PR은 정적 검사와 browser 실행을 함께 돌리고, e2e가 읽는 production input 밖의 project code(test 파일, 도구 script)만 바꾼 PR은 project graph 경계 검사만, project 설정을 바꾼 PR은 Dockerfile workspace 검사도 돌린다(`e2e/README.md` CI 실행). Web feature 계획에서 API-backed 흐름이 핵심 acceptance라면 `pnpm web:e2e` 통과만으로 완료 처리하지 말고 API test/e2e 또는 별도 full-stack gate를 명시한다.
+API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상위 `e2e/` workspace(`pnpm e2e:test`)로 다룬다. CI의 `e2e` 행은 plan이 고른 e2e target만 돈다. e2e workspace나 app 제품 code를 바꾼 PR은 정적 검사와 browser 실행을 함께 돌리고, e2e가 읽는 production input 밖의 project code(test 파일, 도구 script)만 바꾼 PR은 project graph 경계 검사만, project 설정을 바꾼 PR도 project graph 경계 검사를 돌리며, Dockerfile workspace 검사는 app마다 image target이 돈다(`e2e/README.md` CI 실행). Web feature 계획에서 API-backed 흐름이 핵심 acceptance라면 `pnpm web:e2e` 통과만으로 완료 처리하지 말고 API test/e2e 또는 별도 full-stack gate를 명시한다.
 
 ## Web CI/test/config와 production deploy 경계
 
 이 문서는 Web 개발/검증 기준을 고정하지만 production deploy 구현을 제공하지 않는다. `.github/workflows/ci.yml`의 plan job이 PR/push 변경으로 Web target을 고르고 `web`·`web-unit` 행이 lint, typecheck, Vitest, build, prebuilt Playwright smoke를 실행하지만(최상위 `e2e/` 정적 검사는 `e2e` 행) environment 승인, deployment identity, artifact publish, rollout, rollback을 수행하지 않는다.
 
-`apps/web/next.config.ts`의 `output: 'standalone'` artifact는 `infra/deploy/web/Dockerfile`이 Web runtime image로 묶는다. Image의 runtime 계약과 후보 검증은 [Runtime container candidates](../../../infra/deploy/README.md)가 소유한다. `.next/standalone`이 생성되고 Playwright smoke가 통과해도 Web이 production에 배포되었다는 뜻은 아니다.
+`apps/web/next.config.ts`의 `output: 'standalone'` artifact는 `apps/web/docker/Dockerfile`이 Web runtime image로 묶는다. Image의 runtime 계약과 후보 검증은 [Runtime container candidates](../../../infra/user-host/README.md)가 소유한다. `.next/standalone`이 생성되고 Playwright smoke가 통과해도 Web이 production에 배포되었다는 뜻은 아니다.
 
-지금 적용한 Web 단계 운영 환경(host, ingress, TLS, domain)은 [Production environment](../../deploy/production-environment.md)가 설명한다. Web 단계 배포 구성과 CD workflow(environment 승인, 단기 deployment identity, image publish, rollout·rollback, release smoke evidence)는 Web CD 작업이 소유하고, 이 문서에는 그 구현을 적지 않는다. Web observability(PII-safe Web Vitals/RUM 수집 경로, API 관측 stack 연결)는 API 단계의 관측 결정을 따른다.
+지금 적용한 Web 단계 운영 환경(host, ingress, TLS, domain)은 [Production environment](../../../infra/README.md#production-environment)가 설명한다. Web 단계 배포 구성과 CD workflow(environment 승인, 단기 deployment identity, image publish, rollout·rollback, release smoke evidence)는 Web CD 작업이 소유하고, 이 문서에는 그 구현을 적지 않는다. Web observability(PII-safe Web Vitals/RUM 수집 경로, API 관측 stack 연결)는 API 단계의 관측 결정을 따른다.
 
 ## Runtime env와 BFF 보안 경계
 

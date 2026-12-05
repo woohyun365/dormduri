@@ -3,7 +3,7 @@
 **상태**: owner-confirmed
 **확인일**: 2026-11-26
 **확인 근거**: [#1008의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1008#issuecomment-7180684316)(server-read-error-privacy-shaping의 `bff.read.server-read-path/legal`: 마지막 성공본 2026-11-17, 시간 상한 2026-11-26)
-**근거**: [Web legal](../../../apps/web/src/legal/README.md), [Legal 게시 runbook](../../runbooks/legal-publication.md#마지막-성공본-확인), [Legal 단계 배포](../../../infra/runbooks/release/legal-stage-deploy.md), [Domain/SWE/Web/BFF pack](../../development/agent-workflows/domain/swe-web/bff.md)
+**근거**: [Web legal](../../../apps/web/src/legal/README.md), [Legal 게시 runbook](../../runbooks/legal-publication.md#마지막-성공본-확인), [Legal 단계 배포](../../../infra/release/runbooks/legal-stage-deploy.md), [Domain/SWE/Web/BFF pack](../../development/agent-workflows/domain/swe-web/bff.md)
 
 `Domain/SWE/Web/BFF` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
 

@@ -11,10 +11,10 @@ node_modules
 .env
 .env.*
 # Git으로 배포 입력 형식만 공유하는 template allow-list
-!infra/deploy/.env.api.example
-!infra/deploy/.env.api.lightsail.example
-!infra/deploy/.env.api.migration.example
-!infra/deploy/.env.compose.example
+!infra/user-host/api/.env.api.example
+!infra/user-host/api/.env.api.lightsail.example
+!infra/user-host/api/.env.api.migration.example
+!infra/rehearsal/.env.compose.example
 !infra/observability/.env.observability.example
 
 ## 로그/디버그

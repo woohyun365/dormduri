@@ -5,7 +5,7 @@ import type { Client } from 'pg';
 
 /**
  * Reads the grant table and column classes from packages/database and loads them
- * into a pg session the same way infra/db/*.sh does with psql \copy, so tests run
+ * into a pg session the same way infra/database/*.sh does with psql \copy, so tests run
  * the production apply/smoke SQL unchanged.
  */
 const SUPPORT_DIR = path.dirname(fileURLToPath(import.meta.url));

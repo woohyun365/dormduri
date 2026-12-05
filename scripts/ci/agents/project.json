@@ -17,6 +17,7 @@
         "agentSurface",
         "productTestReads",
         "{workspaceRoot}/pnpm-lock.yaml",
+        "{workspaceRoot}/apps/api/docker/Dockerfile",
         "{workspaceRoot}/apps/api/prisma/seeds/reference/README.md",
         "{workspaceRoot}/apps/api/src/auth/README.md",
         "{workspaceRoot}/apps/api/src/auth/access/authenticated-user.guard.ts",

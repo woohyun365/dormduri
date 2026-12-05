@@ -75,7 +75,7 @@ const ADMIN_RETENTION_DELETE_TABLES = [
 const USER_API_ROLES = ['app_runtime', 'retention_worker', 'retention_disclosure'] as const;
 
 /**
- * role-grant-matrix.csv is the one grant table (infra/db/README.md, Grant 표).
+ * role-grant-matrix.csv is the one grant table (infra/database/README.md, Grant 표).
  * apply-role-grants.sql and smoke-role-grants.sql both read it; this guard fails when a
  * model is missing, a row is malformed, or a least-privilege or append-only invariant breaks.
  */
@@ -365,7 +365,7 @@ describe('DB role grant table', () => {
   it('worker·disclosure·backoffice는 정한 범위 밖 권한을 받지 않는다', () => {
     // Nothing reads AuthMailOutboxEvent with the worker credential (F7).
     expect(rowsFor('AuthMailOutboxEvent', 'retention_worker')).toEqual([]);
-    // Backoffice roles reach the admin tables; other tables arrive per feature (infra/db/README.md, new role
+    // Backoffice roles reach the admin tables; other tables arrive per feature (infra/database/README.md, new role
     // step). The legal feature adds the legal drafts and versions and the member count view, never "User".
     expect(
       matrix
@@ -421,7 +421,7 @@ describe('DB role grant SQL artifacts', () => {
     for (const role of ['migration_owner', ...MANAGED_DATABASE_ROLES]) {
       expect(bootstrap).toContain(`'${role}'`);
     }
-    // LOGIN user, group, CONNECTION LIMIT (infra/db/README.md, Role과 LOGIN user).
+    // LOGIN user, group, CONNECTION LIMIT (infra/database/README.md, Role과 LOGIN user).
     for (const user of [
       "ARRAY['dormduri_migrator', 'migration_owner', '3', 'set']",
       "ARRAY['dormduri_api', 'app_runtime', '16', 'noset']",
@@ -497,14 +497,14 @@ describe('DB role grant SQL artifacts', () => {
 });
 
 /**
- * Connection budget (infra/db/README.md, Connection budget, #238): a service LOGIN user's CONNECTION LIMIT is
+ * Connection budget (infra/database/README.md, Connection budget, #238): a service LOGIN user's CONNECTION LIMIT is
  * pool × 2 + 2 (old and new container overlap) and a one-off or human user's is pool + 1. The code default pool,
  * the two deploy env examples, the bootstrap SQL and the README Credential boundary table carry the same numbers.
  */
 describe('DB connection budget', () => {
   const bootstrap = readRoleGrantFile(ROLE_GRANT_FILES.bootstrap);
   const repoRoot = path.resolve(process.cwd(), '../..');
-  const readme = readFileSync(path.join(repoRoot, 'infra/db/README.md'), 'utf8');
+  const readme = readFileSync(path.join(repoRoot, 'infra/database/README.md'), 'utf8');
   const bootstrapLimit = (user: string): number => {
     const match = new RegExp(
       `ARRAY\\['${user}', '[a-z_]+', '(\\d+)', '(?:set|noset)'\\]`,
@@ -523,7 +523,7 @@ describe('DB connection budget', () => {
     return Number(value);
   };
   const envPool = (file: string, key: string): number => {
-    const line = readFileSync(path.join(repoRoot, 'infra/deploy', file), 'utf8')
+    const line = readFileSync(path.join(repoRoot, 'infra/user-host/api', file), 'utf8')
       .split('\n')
       .find((entry) => entry.startsWith(`${key}=`));
     if (!line) throw new Error(`${file} has no ${key}`);

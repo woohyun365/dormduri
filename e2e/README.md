@@ -65,9 +65,10 @@ pnpm e2e:test
   파일이나 app 넷의 production input을 바꾼 pull request에서 Nx task 단위 affected가 e2e target을 고르고, lockfile 변경은 project
   단위 affected가 이 project를 고르면 e2e target 전부를 더한다. e2e가 읽는 production input 밖의 project code(test 파일, 도구
   script)만 바꾼 PR은 project graph 방향 검사 `ci:graph-boundary`만 골라 `e2e` 행이 static profile job에서 그 검사만 돈다. project 설정
-  (`package.json`·`project.json`)을 바꾼 PR은 Dockerfile workspace 검사 `ci:docker-workspace`도 고른다. browser profile 행의 순서는 위 실행 절과 같다. Postgres service(loopback `5432`, admin
+  (`package.json`·`project.json`)을 바꾼 PR도 `ci:graph-boundary`를 고른다. Dockerfile workspace 검사는 app마다 image target `ci:image`(그 app 행)가
+  한다. browser profile 행의 순서는 위 실행 절과 같다. Postgres service(loopback `5432`, admin
   DB URL은 `DATABASE_URL`)에 public schema migration, `pnpm backoffice-api:prepare`, Chromium 설치 뒤 target(`ci:lint`·
-  `ci:typecheck`, project graph 방향 검사 `ci:graph-boundary`, Dockerfile workspace 검사 `ci:docker-workspace`, `ci:test`)을
+  `ci:typecheck`, project graph 방향 검사 `ci:graph-boundary`, `ci:test`)을
   Nx task로 돌린다. `ci:test`는 백오피스 API·Web production build(`ci:build`)에 의존해 Nx가 먼저 돌린다. 사용자 API·Web은
   local과 같이 dev server로 뜬다.
 - CI에서는 config의 `globalTimeout`이 run 전체 상한이다. 상한에 걸린 run도 실패로 끝나 job이 `playwright-report`와

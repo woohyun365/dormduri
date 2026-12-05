@@ -4,7 +4,7 @@
 
 > **현재 상태**: Landing 공개(Web 단계) · 관리형 PostgreSQL·API·관측 스택 배포(API 단계, 공개 API 주소 없음) · 운영자 BackOffice 배포(백오피스 단계, SSM 포트 포워딩으로만 접속) · 가입·로그인과 실제 사용자 검증은 아직 하지 않음
 
-[서비스 소개](./SERVICE.md) · [제품 정책](./docs/policies/README.md) · [아키텍처](./docs/architecture/README.md) · [개선 기록](./docs/evidence/README.md) · [AI 에이전트 하네스](#ai-에이전트-하네스) · [기여 안내](./CONTRIBUTING.md) · [처음 참여하기](./docs/development/onboarding.md) · [운영 환경](./docs/deploy/README.md) · [운영 Runbook](./infra/runbooks/README.md)
+[서비스 소개](./SERVICE.md) · [제품 정책](./docs/policies/README.md) · [아키텍처](./docs/architecture/README.md) · [개선 기록](./docs/evidence/README.md) · [AI 에이전트 하네스](#ai-에이전트-하네스) · [기여 안내](./CONTRIBUTING.md) · [처음 참여하기](./docs/development/onboarding.md) · [운영 환경](./infra/README.md#운영-환경과-비용) · [운영 Runbook](./infra/README.md#runbook)
 
 ## 한눈에 보기
 
@@ -44,13 +44,13 @@ flowchart LR
 - **API 도메인 owner**는 기능 가능 여부, 트랜잭션 전제 조건과 종료 사유를 계산합니다. 같은 DB schema를 써도 다른 도메인의 상태는 그 도메인이 연 service·port로만 바꿉니다([도메인 데이터 소유권](./docs/architecture/backend/domain-data-ownership.md)).
 - **PostgreSQL**은 UNIQUE 제약과 트랜잭션으로 최종 경쟁 상태를 판정합니다.
 
-지금 단계에는 AWS 서울 region의 Lightsail 사용자 앱 host 하나에 nginx ingress·Web·API·관측 스택을 두고, API는 공개 주소 없이 Web BFF에서만 받으며 private 관리형 PostgreSQL에 붙습니다. 운영자 BackOffice는 공개 port·도메인이 없는 2 GB host에 따로 두고 SSM 포트 포워딩으로만 엽니다. 가입·로그인은 아직 닫혀 있습니다([운영 환경](./docs/deploy/production-environment.md)). 브라우저 Sentry를 더한 이후 목표 구성은 아직 배포하지 않은 계획과 로컬 리허설의 기준입니다. 구성도와 설명은 [운영 runtime 구성](./docs/architecture/platform/production-runtime-topology.md)에 있습니다.
+지금 단계에는 AWS 서울 region의 Lightsail 사용자 앱 host 하나에 nginx ingress·Web·API·관측 스택을 두고, API는 공개 주소 없이 Web BFF에서만 받으며 private 관리형 PostgreSQL에 붙습니다. 운영자 BackOffice는 공개 port·도메인이 없는 2 GB host에 따로 두고 SSM 포트 포워딩으로만 엽니다. 가입·로그인은 아직 닫혀 있습니다([운영 환경](./infra/README.md#production-environment)). 브라우저 Sentry를 더한 이후 목표 구성은 아직 배포하지 않은 계획과 로컬 리허설의 기준입니다. 구성도와 설명은 [운영 runtime 구성](./docs/architecture/platform/production-runtime-topology.md)에 있습니다.
 
 ## 대표 설계 결정
 
 1. **화면 상태가 아니라 시즌 참여 aggregate를 기준으로 삼았습니다.** 탐색·상세·매칭·채팅은 화면별 boolean이 아니라 `SeasonParticipant`, 등록 확정 트랜잭션과 서버 capability로 판단합니다([시즌 참여 정책](./docs/policies/season-participation.md) · [룸메이트 탐색 정책](./docs/policies/roommate-searching.md) · [기능 가능 여부 설계](./docs/architecture/frontend/action-capability-source-of-truth.md)).
 2. **사전 확인 API와 최종 트랜잭션의 책임을 나눴습니다.** 닉네임 확인 성공을 예약으로 보지 않고 회원가입 트랜잭션과 DB 제약이 최종 판정하며, 인증은 1회용 grant, Argon2id, DB에 저장하는 opaque session과 rotation·revoke 경계를 씁니다([계정 인증 정책](./docs/policies/account-authentication.md) · [opaque session 결정](./docs/architecture/backend/auth/jwt-vs-opaque-session-transport-decision.md)).
-3. **서버 크기보다 자원 owner와 실패 경계를 먼저 정했습니다.** 2 vCPU / 4 GiB 사용자 앱 host 하나에 API·Web·관측을 함께 올리는 구성에서 full-stack 리허설의 container limit 합계를 2,976 MiB로 묶고(지금 운영 묶음은 백오피스 관측 수신 gateway를 더해 3,040 MiB), 관측 스택이 멈춰도 사용자 요청은 막히지 않게 했습니다. 실제 운영 성능 주장이 아니라 리허설 기준입니다([운영 runtime 구성](./docs/architecture/platform/production-runtime-topology.md) · [풀스택 리허설 자원 예산](./infra/runbooks/rehearsal/full-stack.md) · [출시 준비 상태](./infra/runbooks/release/components/infrastructure-target/readiness.md)).
+3. **서버 크기보다 자원 owner와 실패 경계를 먼저 정했습니다.** 2 vCPU / 4 GiB 사용자 앱 host 하나에 API·Web·관측을 함께 올리는 구성에서 full-stack 리허설의 container limit 합계를 2,976 MiB로 묶고(지금 운영 묶음은 백오피스 관측 수신 gateway를 더해 3,040 MiB), 관측 스택이 멈춰도 사용자 요청은 막히지 않게 했습니다. 실제 운영 성능 주장이 아니라 리허설 기준입니다([운영 runtime 구성](./docs/architecture/platform/production-runtime-topology.md) · [풀스택 리허설 자원 예산](./infra/rehearsal/runbooks/full-stack.md) · [출시 준비 상태](./infra/release/runbooks/components/infrastructure-target/readiness.md)).
 
 ## 측정으로 확인한 개선
 
@@ -160,8 +160,8 @@ Web은 `http://localhost:3000`, API는 `http://localhost:4000`에서 열립니�
 - 로컬 DB 이름이 `dormduri`가 되기 전에 만든 dev DB는 새로 만듭니다. 그 DB가 5432에 떠 있으면 `pnpm db:up`은 port를 이미 쓰고 있어 새 DB를 띄우지 못하고(`port is already allocated`), DB에 붙는 명령(`prisma:migrate`, TypedSQL을 만드는 `pnpm api:check`)은 옛 DB에 붙어 새 사용자 인증 실패(`P1000`)로 멈춥니다. 옛 데이터는 옮기지 않습니다(암호 결속 값과 baseline index 이름이 바뀌어 새 코드와 맞지 않습니다).
   1. 옛 dev DB를 멈춰 port 5432를 비웁니다: `docker stop knu-roommate-postgres-dev`(옛 이름). 되돌릴 때 쓰므로 지우지 않습니다.
   2. 위 순서대로 `pnpm db:up` → `pnpm --dir packages/database prisma:migrate` → `pnpm db:seed`로 새 DB(`dormduri-postgres-dev`)를 띄우고 채웁니다.
-  3. `apps/api/.env`나 dockerized stress smoke가 만든 `infra/deploy/.env.api`가 있으면 그 안 DB URL(`DATABASE_URL`·`DIRECT_URL`, `.env.api`는 `*_DATABASE_URL`도)의 사용자·암호·DB 이름을 위 기본값(`dormduri_dev`·`dormduri_dev_password`·`dormduri`)으로 고칩니다. 있는 파일은 다시 만들지 않고 그대로 씁니다.
-  4. 옛 데이터가 필요하면 새 DB를 멈춘 뒤(`docker stop dormduri-postgres-dev`, 두 DB가 같은 port를 씁니다) 옛 container를 다시 띄워 직접 읽습니다. 남은 옛 이름 자원은 [로컬 환경 runbook](./infra/runbooks/rehearsal/local-environments.md#옛-이름-자원)에서 골라 지웁니다.
+  3. `apps/api/.env`나 dockerized stress smoke가 만든 `infra/user-host/api/.env.api`가 있으면 그 안 DB URL(`DATABASE_URL`·`DIRECT_URL`, `.env.api`는 `*_DATABASE_URL`도)의 사용자·암호·DB 이름을 위 기본값(`dormduri_dev`·`dormduri_dev_password`·`dormduri`)으로 고칩니다. 있는 파일은 다시 만들지 않고 그대로 씁니다.
+  4. 옛 데이터가 필요하면 새 DB를 멈춘 뒤(`docker stop dormduri-postgres-dev`, 두 DB가 같은 port를 씁니다) 옛 container를 다시 띄워 직접 읽습니다. 남은 옛 이름 자원은 [로컬 환경 runbook](./infra/rehearsal/runbooks/local-environments.md#옛-이름-자원)에서 골라 지웁니다.
 - dev DB compose project 이름은 `dormduri-dev`로 고정이라 이 저장소의 checkout 여럿이 같은 DB를 씁니다. 한 번에 한 checkout에서만 띄웁니다. 다른 checkout으로 옮긴 뒤 `prisma:migrate`가 migration과 DB가 다르다고 알리면, 로컬 데이터를 지워도 될 때 `pnpm --dir packages/database exec prisma migrate reset` 뒤 `pnpm db:seed`로 맞춥니다.
 - `.env.example`은 개발용 입력 형식만 제공합니다. 운영 secret은 image나 Git에 넣지 않고 출시 runtime에서 주입하며, 불변 조건은 [운영 runtime 안전 정책](./docs/policies/production-runtime-safety.md)을 따릅니다.
 
@@ -176,7 +176,7 @@ pnpm web:check           # Web 정적 검사
 pnpm infra:check         # 인프라 검사
 ```
 
-API·Web 테스트와 CI lane별 명령은 [Monorepo CI 아키텍처의 명령 표](./docs/architecture/platform/monorepo-ci.md#public-command와-prepared-command)와 [API README](./apps/api/README.md) · [Web README](./apps/web/README.md)에 있습니다. 전체 부하 테스트와 풀스택 리허설은 일반 PR gate보다 무거워서 명시적인 리허설에서 실행합니다([인프라 리허설 runbook](./infra/runbooks/rehearsal/full-stack.md)).
+API·Web 테스트와 CI lane별 명령은 [Monorepo CI 아키텍처의 명령 표](./docs/architecture/platform/monorepo-ci.md#public-command와-prepared-command)와 [API README](./apps/api/README.md) · [Web README](./apps/web/README.md)에 있습니다. 전체 부하 테스트와 풀스택 리허설은 일반 PR gate보다 무거워서 명시적인 리허설에서 실행합니다([인프라 리허설 runbook](./infra/rehearsal/runbooks/full-stack.md)).
 
 ## 저장소 구조
 
@@ -194,9 +194,8 @@ dormduri/
 │   ├── architecture/        # 장기 기술 결정과 책임 경계
 │   ├── evidence/            # 개선의 측정값·설계 근거·문제 해결 기록
 │   ├── runbooks/            # 제품 도메인 반복 운영 절차
-│   ├── deploy/              # 지금 운영 환경과 서버 비용
 │   └── development/         # 개발·CI 기준, 에이전트 workflow, troubleshooting
-├── infra/                   # 배포, 리허설, 관측과 출시 준비
+├── infra/                   # 구성 요소별 배포·리허설·관측·출시 설정과 runbook, 지금 운영 환경과 서버 비용(README)
 ├── scripts/                 # CI, 검증, 리허설, 에이전트 workflow 실행기
 ├── .claude/ · .codex/       # host별 에이전트 역할 정의
 ├── AGENTS.md                # 모든 coding agent의 공통 저장소 계약
@@ -228,8 +227,8 @@ dormduri/
 | [아키텍처](./docs/architecture/README.md)         | FE·BE·데이터·플랫폼의 장기 결정과 근거                            |
 | [개선 기록](./docs/evidence/README.md)            | 개선의 측정값, 원인, 대안과 전후 비교                             |
 | [제품 Runbook](./docs/runbooks/README.md)         | 시즌 운영과 제품 도메인 절차                                      |
-| [인프라 Runbook](./infra/runbooks/README.md)      | 리허설, 장애 대응, 출시 준비와 근거                               |
-| [운영 환경](./docs/deploy/README.md)              | 지금 적용한 운영 환경과 서버·도메인·메일 비용                     |
+| [인프라 Runbook](./infra/README.md#runbook)       | 리허설, 장애 대응, 출시 준비와 근거                               |
+| [운영 환경](./infra/README.md#운영-환경과-비용)   | 지금 적용한 운영 환경과 서버·도메인·메일 비용                     |
 | [처음 참여하기](./docs/development/onboarding.md) | 저장소 구조·로컬 실행·검사 명령·문서 위치·협업 규칙의 입구        |
 | [개발 가이드](./docs/development/README.md)       | CI 기준, 에이전트 workflow와 재사용 가능한 troubleshooting        |
 | [기여 안내](./CONTRIBUTING.md)                    | 개발 환경, 변경 경계와 AI 보조 workflow 진입점                    |

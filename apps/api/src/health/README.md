@@ -33,5 +33,5 @@ fail-fast한다. 일시적인 mail delivery 장애는 Auth owner-local metric과
 - 사용자·이메일·IP·token 또는 raw provider/DB error 노출
 - readiness 요청마다 bootstrap schema나 secret inventory 재검증
 
-실제 secret origin과 Lightsail 전달 증거는 `infra/runbooks/release/components/api-secrets-manager/`와
-`infra/runbooks/release/components/lightsail-runtime/`가 소유한다.
+실제 secret origin과 Lightsail 전달 증거는 `infra/release/runbooks/components/api-secrets-manager/`와
+`infra/release/runbooks/components/lightsail-runtime/`가 소유한다.

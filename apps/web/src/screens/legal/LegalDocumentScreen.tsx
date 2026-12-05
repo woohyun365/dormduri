@@ -107,7 +107,7 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
   // fold under the introduction.
   return (
     <LegalFrame className="flex min-h-screen flex-col">
-      {/* Not user copy: the Web deploy smoke (infra/deploy/user/ssm/deploy.sh) keeps a new Web only when
+      {/* Not user copy: the Web deploy smoke (infra/user-host/ssm/deploy.sh) keeps a new Web only when
           both documents are marked published. The message screens carry no mark. */}
       <span hidden data-dormduri-legal-source={source.kind} />
       <LegalShellHeader current={kind} />

@@ -5,8 +5,6 @@ export const REPO_POLICY_SCRIPT_DIRECTORIES = [
   'scripts/artifacts',
   'scripts/ci',
   'scripts/git',
-  'scripts/infra',
-  'scripts/observability',
   'scripts/ops',
   'scripts/repo',
 ];

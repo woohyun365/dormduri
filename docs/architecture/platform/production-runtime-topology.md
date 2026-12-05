@@ -3,18 +3,18 @@
 ## 책임
 
 이 문서는 돔두리의 production runtime 배치 결정과 변경 근거를 소유한다. 지금 적용한 resource의 종류와 상태는
-[Production environment](../../deploy/production-environment.md), 지금 청구되는 단가와 월 금액은
-[서버 비용](../../deploy/server-costs.md)이 소유한다. Release gate가 쓰는 target 입력(container resource 값, 이후 단계
+[Production environment](../../../infra/README.md#production-environment), 지금 청구되는 단가와 월 금액은
+[서버 비용](../../../infra/README.md#server-costs)이 소유한다. Release gate가 쓰는 target 입력(container resource 값, 이후 단계
 planning budget)과 release 결과는 infrastructure-target readiness/evidence가 소유하고, secret·DB·ingress·rollback
 불변 조건은 [Production runtime safety](../../policies/production-runtime-safety.md)가 소유한다. 식별자는
-[식별자 규칙](../../deploy/README.md#식별자-규칙)을 따른다.
+[식별자 규칙](../../../infra/README.md#식별자-규칙)을 따른다.
 
 ## 지금 단계
 
 지금은 사용자 Web(Landing)을 공개하고 API를 같은 user host에 올린 API 단계와, 운영자 BackOffice를 따로 둔 2 GB host에 올린
 백오피스 단계다. API는 공개 주소 없이 ingress의 private listener로 Web BFF에서만 받고, 공개 `/api/**`는 JSON 503이다. 가입·로그인은
 닫혀 있다. BackOffice는 공개 주소 없이 운영자 SSM 포트 포워딩(`http://localhost:4300`)으로만 열린다.
-Resource 종류·상태와 확인하는 Owner console 위치는 [Production environment](../../deploy/production-environment.md)가
+Resource 종류·상태와 확인하는 Owner console 위치는 [Production environment](../../../infra/README.md#production-environment)가
 소유하고, 이 절은 배치만 적는다.
 
 ```text
@@ -63,10 +63,10 @@ GitHub Actions backoffice-cd (main, schema gate, production-backoffice 승인)
   host role로 Secrets Manager 묶음을 꺼내 rollout 전에 migrate one-off를 돌린다. 백오피스 host는 따로 된 CD(`backoffice-cd.yml`)·
   OIDC role·document `dormduri-backoffice-deploy`·host lock을 쓰고, schema gate가 마지막 build 경로 API 배포 기록의 schema가 이
   commit과 같을 때만 rollout한다. `main` push는 상위 배포 workflow(`deploy.yml`)가 받아 서비스 CD를 api → backoffice → web 순서로
-  부른다. SSH는 쓰지 않는다. 절차는 [Web 단계 배포](../../../infra/runbooks/release/web-stage-deploy.md),
-  [API 단계 배포](../../../infra/runbooks/release/api-stage-deploy.md),
-  [백오피스 단계 배포](../../../infra/runbooks/release/backoffice-stage-deploy.md)다.
-- 지금 상태: Landing을 공개하고 API와 BackOffice를 배포했다. 마지막 배포 기록은 [Production environment](../../deploy/production-environment.md#지금-상태)가 적는다.
+  부른다. SSH는 쓰지 않는다. 절차는 [Web 단계 배포](../../../infra/release/runbooks/web-stage-deploy.md),
+  [API 단계 배포](../../../infra/release/runbooks/api-stage-deploy.md),
+  [백오피스 단계 배포](../../../infra/release/runbooks/backoffice-stage-deploy.md)다.
+- 지금 상태: Landing을 공개하고 API와 BackOffice를 배포했다. 마지막 배포 기록은 [Production environment](../../../infra/README.md#지금-상태)가 적는다.
 - 관측: 관측 stack 다섯, Slack 경보, RDS 경보, 외부 가용성 경보의 흐름은
   [Observability topology](./observability-topology.md#지금-단계)가 적는다.
 - 메일: SES(서울) domain identity와 구성 세트가 있고 계정은 sandbox다. 가입·비밀번호 재설정이 닫혀 API는 메일을 보내지 않고,
@@ -78,8 +78,8 @@ GitHub Actions backoffice-cd (main, schema gate, production-backoffice 승인)
 ## 이후 목표
 
 API 단계부터 BackOffice 출시까지의 목표 배치다. 아래 결정은 2026-08-11에 정했고, 각 단계의 준비 작업이 실제 구성으로
-옮기며 그때 위 [지금 단계](#지금-단계) 절과 [Production environment](../../deploy/production-environment.md)를
-고친다. 아직 정하지 않은 입력은 [이후 단계에서 정할 입력](../../deploy/production-environment.md#이후-단계에서-정할-입력)에
+옮기며 그때 위 [지금 단계](#지금-단계) 절과 [Production environment](../../../infra/README.md#production-environment)를
+고친다. 아직 정하지 않은 입력은 [이후 단계에서 정할 입력](../../../infra/README.md#이후-단계에서-정할-입력)에
 있다.
 
 ### 결정
@@ -217,7 +217,7 @@ public/API/Web/observer network를 연결하고 upstream source를 명시적으�
 collector peer의 token-protected metrics만 중계하며 API trust CIDR에 observer network를 포함하지 않는다.
 Public IPv6는 explicit dual-stack IPAM/listener로 지원하고 내부 transit은 IPv4를 유지할 수 있다.
 
-API 단계 첫 구성은 user host ingress(`infra/deploy/user/ingress/`)에 private listener와 Web·API transit만 둔다. 공개 API host와
+API 단계 첫 구성은 user host ingress(`infra/user-host/ingress/`)에 private listener와 Web·API transit만 둔다. 공개 API host와
 forwarding trust는 이용자 API를 여는 단계가 더한다([repository 구조](#repository와-deploy-구조-목표)).
 실제 hostname/TLS/peer 관찰·network isolation·distinct-client/transport 검증 및 rollout/rollback
 증거가 없으면 forwarding trust 활성화는 승인되지 않는다. Source/정적 검증은 release evidence를 대신하지 않는다.
@@ -227,7 +227,7 @@ forwarding trust는 이용자 API를 여는 단계가 더한다([repository 구�
 - 운영자 Web/API와 제한된 admin ingress만 소유한다. 공개 port·도메인이 없다. 운영자는 SSM 포트 포워딩으로 `http://localhost:4300`에
   닿고, host publish는 admin ingress의 `127.0.0.1:4300` 하나다. Lightsail 방화벽은 같은 계정 사설 IP traffic을 거르지 않으므로
   loopback publish를 다른 host의 직접 route에서 막는 Docker Engine 28 이상을 배포마다 확인한다
-  ([백오피스 단계 배포](../../../infra/runbooks/release/backoffice-stage-deploy.md#docker-engine-하한)).
+  ([백오피스 단계 배포](../../../infra/release/runbooks/backoffice-stage-deploy.md#docker-engine-하한)).
 - 사용자 session/capability를 그대로 재사용하지 않고 별도 admin authorization과 audit을 적용한다.
 - 사용자 제품과 별도의 health, rollout과 previous-safe rollback 경로를 사용한다(`backoffice-cd`, environment
   `production-backoffice`, 직전 digest 묶음으로 되돌림).
@@ -284,10 +284,10 @@ flowchart LR
 
 ```text
 apps/                        # 배포 shell 넷: 진입점·설정·route·조립
-├── web/
-├── api/
-├── backoffice-web/
-└── backoffice-api/
+├── web/                     # docker/: app image(Dockerfile)
+├── api/                     # docker/: app image(Dockerfile·entrypoint·env manifest·secret mount 계약)
+├── backoffice-web/          # docker/: app image(Dockerfile)
+└── backoffice-api/          # docker/: app image(Dockerfile·entrypoint·secret mount 계약)
 
 packages/
 ├── <domain>/<type>/         # 목표: domain별 종류 library(feature·ui·data-access·util), 영역을 다시 만들 때 옮김
@@ -298,22 +298,21 @@ packages/
 
 e2e/                         # 목표: 여러 app·DB를 잇는 흐름 test의 workspace
 
-infra/
-├── deploy/
-│   ├── web/                 # app image: 사용자 Web(Dockerfile)
-│   ├── api/                 # app image: API(Dockerfile·entrypoint·env manifest)
-│   ├── user/                # User App host 한 대의 실행 묶음
-│   │   ├── compose.yml      # Web 묶음 조각(web·ingress)
-│   │   ├── ingress/         # host 전용 ingress image(nginx 설정·정적 화면)
-│   │   ├── ssm/             # Web 배포 명령 원본·공통 lib와 그것으로 만든 SSM Command document
-│   │   └── api/             # API 묶음 조각(api·migrate one-off)과 그 배포 명령·document
-│   ├── backoffice-web/      # app image: 백오피스 Web(Dockerfile)
-│   ├── backoffice-api/      # app image: 백오피스 API(Dockerfile·entrypoint·secret mount 계약)
-│   └── backoffice/          # 백오피스 host 한 대의 실행 묶음(compose·admin ingress·Alloy 설정·SSM document)
+infra/                       # 구성 요소마다 설정과 scripts/·test/·runbooks/, Nx project infra-<구성 요소>
+├── user-host/               # User App host 한 대의 실행 묶음
+│   ├── compose.yml          # Web 묶음 조각(web·ingress)
+│   ├── ingress/             # host 전용 ingress image(nginx 설정·정적 화면)
+│   ├── ssm/                 # Web 배포 명령 원본·공통 lib와 그것으로 만든 SSM Command document
+│   ├── api/                 # API 묶음 조각(api·migrate one-off)과 그 배포 명령·document
+│   └── scripts/             # 묶음의 구조 계약·ingress smoke·SSM document 생성
+├── backoffice-host/         # 백오피스 host 한 대의 실행 묶음(compose·admin ingress·Alloy 설정·SSM document)
+│   └── scripts/             # 묶음의 구조 계약·ingress smoke·SSM document 생성·schema gate
+├── observability/           # 관측 stack 설정(Prometheus·Loki·Grafana·Alloy·Alertmanager)과 관측 설정 image
+├── database/                # migration·role grant·credential smoke operator script
 ├── aws/                     # 계정 resource: IAM·ECR 정책 template과 설정 checklist
-└── rehearsal/               # local rehearsal 덮어쓰기와 API rehearsal 후보(compose.api.yml·nginx/)
-scripts/infra/user-host/     # user host 묶음의 구조 계약·ingress smoke·SSM document 생성
-scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingress smoke·SSM document 생성·schema gate
+├── rehearsal/               # local rehearsal 덮어쓰기와 API rehearsal 후보(compose.api.yml·nginx/)
+├── release/                 # 배포 계획·배포 기록·runtime manifest·공개 기록 scanner와 release runbook
+└── tooling/                 # infra 정적·runtime 검사, Compose 합성 순서, image inventory
 ```
 
 - 저장소는 하나이고 배포 단위는 app 넷이다([저장소 모양](../decisions/infra.md#infraarchrepository-shape)). App은 배포 shell이라
@@ -323,20 +322,20 @@ scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingr
   `packages/shared`에 둔다. library 이름·type·tag 표와 만들지 않은 type의 만들 조건은 [code 단위](../decisions/infra.md#infraarchcode-unit)
   결정 기록이 원본이다.
 - Image Dockerfile의 workspace package COPY·build 줄은 Nx project graph에서 image마다 고른 project로
-  `scripts/infra/check/docker-workspace-packages.mjs`가 만들고 `--check`로 검사한다. 외부 dependency는 API image가 `pnpm deploy`,
+  `infra/tooling/scripts/check/docker-workspace-packages.mjs`가 만들고 `--check`로 검사한다. 외부 dependency는 API image가 `pnpm deploy`,
   Web image가 Next.js standalone 출력으로 고른다.
 - 여러 app·DB를 잇는 흐름 test의 자리는 최상위 `e2e/` workspace(자기 package와 browser test 설정)다. Test 층 배치 값은 [binding의 고른 값](../../development/agent-workflows/domain/knu-binding.md#고른-값)
   `infra.arch.test-placement` 행이 소유한다.
-- App image 정의는 `infra/deploy/<app>/`에, 한 host에서 함께 도는 구성은 `infra/deploy/<host>/` 하나에 둔다. 그 host만
-  쓰는 image(ingress)는 host 묶음 안에 둔다.
+- App image 정의(Dockerfile과 image 입력)는 그 app의 `apps/<app>/docker/`에, 한 host에서 함께 도는 구성은 host 구성 요소
+  `infra/<host>-host/`(`user-host`·`backoffice-host`) 하나에 둔다. 그 host만 쓰는 image(ingress)는 host 묶음 안에 둔다.
 - 계정 단위 AWS resource(배포·publish·host role, OIDC 조건, ECR 수명 정책)의 정책 원본은 host 묶음이 아니라 `infra/aws/`에
   둔다. 실제 값(account·repository ID)은 placeholder로 두고 console에서 채운다.
 - Local rehearsal은 운영 compose를 원본으로 쓰고 `infra/rehearsal/`의 덮어쓰기 파일로 image·host 경로·publish port만
   바꾼다(profile `user-host-rehearsal`). 운영 구성을 rehearsal용으로 따로 복제하지 않는다.
-- API 단계는 별도 host나 ingress를 두지 않는다. 같은 host 묶음 안에 API 조각(`infra/deploy/user/api/compose.yml`)과 그
+- API 단계는 별도 host나 ingress를 두지 않는다. 같은 host 묶음 안에 API 조각(`infra/user-host/api/compose.yml`)과 그
   document를 따로 두어 Web과 API를 따로 배포·되돌린다. 두 조각은 compose project 하나로 합치고 document마다 자기 service만
   바꾼다. `ingress/`에는 private BFF 경로를 더한다. API 개발 rehearsal(stress, full-stack)이 쓰는 API·nginx 후보
-  (`infra/rehearsal/compose.api.yml`·`infra/rehearsal/nginx/`)는 배포 입력이 아니어서 `infra/deploy/` 밖에 둔다.
+  (`infra/rehearsal/compose.api.yml`·`infra/rehearsal/nginx/`)는 배포 입력이 아니어서 host 구성 요소 밖(`infra/rehearsal/`)에 둔다.
 - 백오피스 host 묶음은 user host 묶음과 같은 배치 규칙을 따르고 CD workflow·경로 filter·image inventory 항목·environment·
   role·rollback 기록을 따로 둔다. 백오피스 API는 migration을 돌리지 않는다. schema가 바뀐 승격은 상위 배포 workflow가 부른
   `api-cd`가 migrate한 뒤에만 `backoffice-cd`가 rollout한다.
@@ -344,9 +343,9 @@ scripts/infra/backoffice-host/ # 백오피스 host 묶음의 구조 계약·ingr
 ## Capacity 근거와 변경 trigger
 
 Release gate가 쓰는 container limit과 이후 단계 planning budget은
-[`infrastructure-target-release-readiness.md`](../../../infra/runbooks/release/components/infrastructure-target/readiness.md)가
-소유하고, 지금 청구되는 단가와 월 금액은 [서버 비용](../../deploy/server-costs.md)이 소유한다. Local 연결·resource 회귀 절차는
-[`full-stack-local-infrastructure.md`](../../../infra/runbooks/rehearsal/full-stack.md)가
+[`infrastructure-target-release-readiness.md`](../../../infra/release/runbooks/components/infrastructure-target/readiness.md)가
+소유하고, 지금 청구되는 단가와 월 금액은 [서버 비용](../../../infra/README.md#server-costs)이 소유한다. Local 연결·resource 회귀 절차는
+[`full-stack-local-infrastructure.md`](../../../infra/rehearsal/runbooks/full-stack.md)가
 소유한다.
 
 다음 조건 중 하나가 확인되면 topology를 새 decision으로 재검토한다.

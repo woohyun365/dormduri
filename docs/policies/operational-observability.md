@@ -5,17 +5,17 @@
 이 문서는 API, Web과 미래 BackOffice의 운영 관측 데이터 수집, 개인정보 보호, 접근, 보존과
 fail-open 불변 조건을 소유한다. 구체적인 도구 선택과 데이터 흐름은
 [Observability topology](../architecture/platform/observability-topology.md), 실행·복구 절차는
-`infra/runbooks/`와 `docs/runbooks/observability/`가 소유한다.
+`infra/observability/runbooks/`와 `docs/runbooks/observability/`가 소유한다.
 
 관련 기준:
 
 - [Production runtime safety](./production-runtime-safety.md)
 - [Web 운영 관측성 경계](../architecture/frontend/web-observability.md)
-- `infra/runbooks/operations/observability/production-stack.md`
-- `infra/runbooks/operations/observability/web-bff.md`
-- `infra/runbooks/release/components/web-sentry/readiness.md`
-- `infra/runbooks/release/production-release-readiness.md`
-- `infra/runbooks/release/production-release-evidence.md`
+- `infra/observability/runbooks/production-stack.md`
+- `infra/observability/runbooks/web-bff.md`
+- `infra/release/runbooks/components/web-sentry/readiness.md`
+- `infra/release/runbooks/production-release-readiness.md`
+- `infra/release/runbooks/production-release-evidence.md`
 
 ## 수집 목적 제한
 

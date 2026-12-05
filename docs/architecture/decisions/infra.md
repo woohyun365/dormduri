@@ -3,7 +3,7 @@
 **상태**: owner-confirmed
 **확인일**: 2026-12-02
 **확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(repository-structure의 `infra.arch.code-unit` Legal library 표·경계 수단, 2026-12-01), [#1084의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7317774374)(`infra.arch.code-unit` 재검토 조건 판정, 2026-12-02), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(`infra.arch.code-unit` 표에 없는 tag와 contract·util 이름·외부 의존 검사, 2026-12-02)
-**근거**: [Production runtime topology](../platform/production-runtime-topology.md), [Web 단계 배포](../../../infra/runbooks/release/web-stage-deploy.md), [API 단계 배포](../../../infra/runbooks/release/api-stage-deploy.md), [백오피스 단계 배포](../../../infra/runbooks/release/backoffice-stage-deploy.md), [Production environment](../../deploy/production-environment.md), [Domain/SWE/Web/infra pack](../../development/agent-workflows/domain/swe-web/infra.md)
+**근거**: [Production runtime topology](../platform/production-runtime-topology.md), [Web 단계 배포](../../../infra/release/runbooks/web-stage-deploy.md), [API 단계 배포](../../../infra/release/runbooks/api-stage-deploy.md), [백오피스 단계 배포](../../../infra/release/runbooks/backoffice-stage-deploy.md), [Production environment](../../../infra/README.md#production-environment), [Domain/SWE/Web/infra pack](../../development/agent-workflows/domain/swe-web/infra.md)
 
 `Domain/SWE/Web/infra` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
 
@@ -17,7 +17,7 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: 한 저장소와 배포 단위 app. 배포 단위 app 넷(`apps/web`·`apps/api`·`apps/backoffice-web`·`apps/backoffice-api`)과
-  host 묶음 둘(`infra/deploy/user`·`infra/deploy/backoffice`)을 한 저장소의 workspace에 두고, 공유 code는 `packages/`에 둔다.
+  host 묶음 둘(`infra/user-host`·`infra/backoffice-host`)을 한 저장소의 workspace에 두고, 공유 code는 `packages/`에 둔다.
   디렉터리 목표는 [Repository와 deploy 구조 목표](../platform/production-runtime-topology.md#repository와-deploy-구조-목표)다
 - 근거: 팀 경계가 하나이고 여러 app에 걸친 변경(공유 계약, BFF와 API)을 한 PR로 검토한다. 배포 단위는 넷이고 service별 독립
   확장 요구가 없다. 저장소·build pipeline·권한·경계 계약을 모두 다시 나눠야 해서 되돌리기 어렵다(`one-way`)
@@ -97,17 +97,17 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 ## topology-runtime-config
 
 배치와 이후 목표는 [Production runtime topology](../platform/production-runtime-topology.md)가, 지금 resource는
-[Production environment](../../deploy/production-environment.md)가 소유합니다.
+[Production environment](../../../infra/README.md#production-environment)가 소유합니다.
 
 #### infra.topo.runtime-platform
 
 - 판정: Inspect
 - 상태: validated
 - 고른 선택지: 단일 host의 container compose(topology의 기존 결정). Web 단계에서 Owner가 provider와 크기를 서울 Lightsail
-  Linux 4 GB host 하나로 정했고, 그 host에서 ingress(nginx)와 Web을 compose(`infra/deploy/user/compose.yml`)로 띄운다. API
-  단계는 같은 host에 API 조각(`infra/deploy/user/api/compose.yml`)을 더한다. Managed PostgreSQL은 host 밖의 RDS for
+  Linux 4 GB host 하나로 정했고, 그 host에서 ingress(nginx)와 Web을 compose(`infra/user-host/compose.yml`)로 띄운다. API
+  단계는 같은 host에 API 조각(`infra/user-host/api/compose.yml`)을 더한다. Managed PostgreSQL은 host 밖의 RDS for
   PostgreSQL 18이고, 같은 Region default VPC에 public access 없이 두고 Lightsail VPC peering으로 붙인다(security group은 5432를 user host와 백오피스 host 주소 둘(/32)에서만 받음)
-- 근거: 출시 전이라 이용자가 적어 host 한 대로 충분하고 월 비용이 작다(실제 금액은 [서버 비용](../../deploy/server-costs.md)).
+- 근거: 출시 전이라 이용자가 적어 host 한 대로 충분하고 월 비용이 작다(실제 금액은 [서버 비용](../../../infra/README.md#server-costs)).
   Host가 멈추면 서비스 전체가 멈추지만 Web 단계는 공개 출시 전이라 점검 mode와 외부 가용성 경보로 받아들인다. 배포·network·
   secret·관측 경로를 모두 다시 구성해야 해서 되돌리기 어렵다(`one-way`)
 - 기각한 대안: 관리형 container 서비스와 orchestration cluster(topology의 기존 결정), Lightsail 2 GB로 시작한 뒤 확장(snapshot으로
@@ -123,7 +123,7 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 
 - 판정: Ask
 - 상태: validated
-- 고른 선택지: 백오피스는 user host와 따로 둔 Lightsail Linux 2 GB host 하나의 container compose(`infra/deploy/backoffice/compose.yml`:
+- 고른 선택지: 백오피스는 user host와 따로 둔 Lightsail Linux 2 GB host 하나의 container compose(`infra/backoffice-host/compose.yml`:
   admin ingress·Web·API·Alloy)다. 공개 port·도메인을 두지 않고 운영자는 SSM 포트 포워딩으로 `http://localhost:4300`에만 닿는다. Host
   publish는 admin ingress의 `127.0.0.1:4300` 한 줄이고(compose 계약 test), Lightsail 방화벽 규칙은 없고 sshd는 mask했다. 같은 계정
   사설 IP traffic을 방화벽이 거르지 않으므로 loopback publish를 다른 host의 직접 route에서 막는 Docker Engine 28 이상을 배포 document가
@@ -139,7 +139,7 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   둠(공개 ingress 묶음이 관측 수신을 갖고 되돌림 단위가 갈림), Prometheus가 remote write를 받으면서 API network에 남음(API container가
   백오피스 지표를 위조하거나 버리게 할 수 있음)
 - 재검토 조건: 운영자가 둘 이상이 되거나 browser 직접 접속이 필요할 때(Cloudflare Access·VPN), Docker가 loopback publish 보호를 바꾸거나
-  nftables backend로 옮길 때, 백오피스 container 실측 memory가 [시작값](../../../infra/runbooks/release/components/infrastructure-target/readiness.md#backoffice-2gib-resource-시작값)을
+  nftables backend로 옮길 때, 백오피스 container 실측 memory가 [시작값](../../../infra/release/runbooks/components/infrastructure-target/readiness.md#backoffice-2gib-resource-시작값)을
   넘을 때
 - 출처: #974, Owner 확인 2026-11-04(공개 ingress 없이 SSM 포트 포워딩)·2026-11-22(수신 gateway를 API 묶음에 두고 API 지표를 대신 긁음)
 - pack 결정: [infra.topo.runtime-platform](../../development/agent-workflows/domain/swe-web/infra.md#infratoporuntime-platform)
@@ -148,7 +148,7 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 
 RPO·RTO 목표는 [DB 결정 기록](./db.md#dbintegrityrecovery-target)이, 설정 값과 restore drill 절차는
 [RDS setup checklist](../../../infra/aws/rds-setup-checklist.md)와
-[Backup and restore drill runbook](../../../infra/runbooks/operations/database/backup-restore.md)이 소유합니다.
+[Backup and restore drill runbook](../../../infra/database/runbooks/backup-restore.md)이 소유합니다.
 
 #### infra.dr.backup-mode
 
@@ -169,8 +169,8 @@ RPO·RTO 목표는 [DB 결정 기록](./db.md#dbintegrityrecovery-target)이, �
 ## ci-cd
 
 CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가, 실행 절차는
-[Web 단계 배포](../../../infra/runbooks/release/web-stage-deploy.md)와 [API 단계 배포](../../../infra/runbooks/release/api-stage-deploy.md)가
-소유합니다. 백오피스 CD 절차는 [백오피스 단계 배포](../../../infra/runbooks/release/backoffice-stage-deploy.md)가 소유합니다. CD는 서비스마다 workflow·경로 filter·environment·role·dispatch rollback을 따로 둡니다.
+[Web 단계 배포](../../../infra/release/runbooks/web-stage-deploy.md)와 [API 단계 배포](../../../infra/release/runbooks/api-stage-deploy.md)가
+소유합니다. 백오피스 CD 절차는 [백오피스 단계 배포](../../../infra/release/runbooks/backoffice-stage-deploy.md)가 소유합니다. CD는 서비스마다 workflow·경로 filter·environment·role·dispatch rollback을 따로 둡니다.
 
 #### infra.ci.deploy-authority
 
@@ -186,7 +186,10 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   API는 migration을 돌리지 않는다. `main` push는 상위 배포 workflow `deploy.yml`이 받아 배포 입력이 바뀐 서비스의 CD를 api(migrate
   → rollout) → backoffice → web 순서로 부른다. 부르는 job은 environment를 갖지 않고 그 CD의 repository secret(publish role,
   `web-cd`는 Web Analytics token도)과 deploy role secret만 이름으로 넘기며(deploy role secret은 environment secret이라 값은 부른
-  CD에서 그 environment를 가진 deploy job만 받고, 넘기지 않으면 빈 값이다), 부른 CD는 build 뒤 runtime이 지금 serving 기록과
+  CD에서 그 environment를 가진 deploy job만 받고, 넘기지 않으면 빈 값이다. GitHub 문서
+  [reusable workflow의 input과 secret](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow). CD의 `workflow_call` secret `required: true`는 넘김만 보고 값이 비었는지는 보지 않는다.
+  [`on.workflow_call.secrets.<secret_id>.required`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onworkflow_callsecretssecret_idrequired). 2026-12-03 재승격 run에서 둘 다 관측했다.
+  [#1094 관측 댓글](https://github.com/woohyun365/dormduri/issues/1094#issuecomment-7371023840)), 부른 CD는 build 뒤 runtime이 지금 serving 기록과
   같으면 승인 요청 없이 배포를 건너뛴다(가장 최근 기록이 `maintenance`면 배포). CD 자체 dispatch(기록된 묶음의 `deploy`·`rollback`·`maintenance`)는 그대로다. 같은 DB schema를 쓰므로 승인
   전에 schema gate job(`contents: read`)이 이 commit의 `packages/database/prisma`가 마지막 build 경로 API 배포 기록(상위 workflow가 부른 `api-cd`의 deploy Release)의 source commit과
   같은지 보고 다르면 멈춘다(rollback·dispatch 기록은 schema를 바꾸지 않아 세지 않는다)

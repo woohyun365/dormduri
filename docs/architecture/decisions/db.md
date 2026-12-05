@@ -3,7 +3,7 @@
 **상태**: owner-confirmed
 **확인일**: 2026-11-25
 **확인 근거**: [#862의 DB 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6708394110)(migration-seed-compatibility의 `db.migration.change-strategy`·`db.migration.rollback-path`, integrity-retention-lifecycle의 `db.integrity.role-separation`·`db.integrity.retention-execution`과 pack 밖 결정의 Owner 확인 날짜), [#862의 사람 조회 `RetentionCase.id` 결정 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6715462160)(`db.integrity.role-separation`, 2026-11-08), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`db.integrity.role-separation`의 pool 처분·readiness 열, `db.integrity.recovery-target`의 RPO 10분, 2026-11-09·10), [#949의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/949#issuecomment-7059715410)(`db.integrity.role-separation`의 `backoffice_retention`, `db.integrity.retention-execution`의 관리자 기록 정리 위치, `db.integrity.audit-tables`의 관리자 감사와 FK `Restrict`, 2026-11-21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(schema-modeling의 `db.schema.history-model/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(integrity-retention-lifecycle의 `db.integrity.role-separation`: 재동의 필요 판의 회원 수 검사, 2026-11-25)
-**근거**: [Database operator scripts](../../../infra/db/README.md), [RDS setup and backup checklist](../../../infra/aws/rds-setup-checklist.md), [Backup and restore drill runbook](../../../infra/runbooks/operations/database/backup-restore.md), [Data retention](../../policies/data-retention.md#rrpd-db-접근-통제와-운영-관측), [Domain/SWE/Web/DB pack](../../development/agent-workflows/domain/swe-web/db.md)
+**근거**: [Database operator scripts](../../../infra/database/README.md), [RDS setup and backup checklist](../../../infra/aws/rds-setup-checklist.md), [Backup and restore drill runbook](../../../infra/database/runbooks/backup-restore.md), [Data retention](../../policies/data-retention.md#rrpd-db-접근-통제와-운영-관측), [Domain/SWE/Web/DB pack](../../development/agent-workflows/domain/swe-web/db.md)
 
 `Domain/SWE/Web/DB` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
 
@@ -54,7 +54,7 @@
 
 ## migration-seed-compatibility
 
-Release 순서와 실패 처리는 [Database operator scripts](../../../infra/db/README.md#release-order)가 소유합니다.
+Release 순서와 실패 처리는 [Database operator scripts](../../../infra/database/README.md#release-order)가 소유합니다.
 
 #### db.migration.change-strategy
 
@@ -62,7 +62,7 @@ Release 순서와 실패 처리는 [Database operator scripts](../../../infra/db
 - 상태: validated
 - 고른 선택지: initial baseline을 유지하고 첫 배포부터 앞으로만 간다(baseline을 다시 만들지 않고 table 변경은 새 migration).
   Owner가 사용자 release를 선언하기 전에는 schema·data 변경을 한 번에 하고 이전 image가 새 schema에서 깨질 수 있음을 받아들인다.
-  선언 뒤에는 확장 뒤 축소(expand-contract)가 필수다. 규칙은 [Database operator scripts](../../../infra/db/README.md#release-order)다
+  선언 뒤에는 확장 뒤 축소(expand-contract)가 필수다. 규칙은 [Database operator scripts](../../../infra/database/README.md#release-order)다
 - 근거: 사용자 release 전에는 production DB에 실제 사용자 data가 없어 schema·data 변경 비용이 낮다. Baseline 조사에서 구조
   문제는 없었고 문제는 모두 grant SQL 쪽이었다. 선언 뒤에는 옛·새 container가 겹치는 rollout에서 무중단이 필요하다
 - 기각한 대안: 지금부터 expand-contract(사용자가 없는 단계에서 배포 수만 늘어남), baseline 재생성(이미 맞는 baseline을 다시
@@ -77,7 +77,7 @@ Release 순서와 실패 처리는 [Database operator scripts](../../../infra/db
 - 상태: validated
 - 고른 선택지: CD 단계는 migrate → grant 적용 → LOGIN user별 smoke → rollout이다. 어느 단계든 실패하면 rollout하지 않고 멈추며
   사람이 원인을 보고 다음 migration으로 고친다(forward-fix). 자동 복원은 없다. 데이터가 망가졌을 때만 migrate 시작 시각으로
-  PITR한다. 규칙은 [Database operator scripts](../../../infra/db/README.md#release-order) 실패 처리다
+  PITR한다. 규칙은 [Database operator scripts](../../../infra/database/README.md#release-order) 실패 처리다
 - 근거: 실패해도 이전 container가 계속 돌아 사용자 영향이 없다. RDS 복원은 새 instance·새 endpoint라 secret·security group을
   바꿔야 하고 CD에 RDS 생성 권한이 필요하다. 14일 PITR이 있어 release마다 snapshot을 따로 남기지 않는다
 - 기각한 대안: schema 변경 release마다 직전 manual snapshot(PITR과 겹치고 snapshot 비용·삭제 관리가 늚), 자동 복원
@@ -87,7 +87,7 @@ Release 순서와 실패 처리는 [Database operator scripts](../../../infra/db
 
 ## integrity-retention-lifecycle
 
-Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/db/README.md#credential-boundary)가, RRPD 접근 원칙은
+Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/database/README.md#credential-boundary)가, RRPD 접근 원칙은
 [Data retention](../../policies/data-retention.md#rrpd-db-접근-통제와-운영-관측)이 소유합니다.
 
 #### db.integrity.role-separation
@@ -98,7 +98,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/db/REA
   `app_readonly`, `backoffice_runtime`, `backoffice_retention`)이 권한을 갖고, 서비스·사람마다 LOGIN user가 group의 member로 접속한다. 객체는
   `migration_owner`가 소유하고, table마다 허용 권한은 grant 표 하나(`packages/database/prisma/role-grants/role-grant-matrix.csv`)가
   원본이다. Default privilege는 PUBLIC만 막고 앱 role에 자동 grant를 두지 않는다. 규칙은
-  [Database operator scripts](../../../infra/db/README.md#grant-표)다
+  [Database operator scripts](../../../infra/database/README.md#grant-표)다
 - 근거: RRPD payload·식별 복원 table은 worker·disclosure만, 감사 table은 append만, migration 기록은 사람 조회만(runtime은
   readiness가 쓰는 `finished_at`·`rolled_back_at` 두 열만) 닿게 해야 해서
   권한 경계가 실제로 다르다. 사람 조회를 운영자별로 나누고 credential 교체를 group 권한과 떼려면 LOGIN user가 따로 있어야 한다.
@@ -107,7 +107,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/db/REA
   `RetentionCase.id`만 읽어 복원 훈련이 행 수를 대조한다. 사람 조회는 secret·
   content 열을 뺀다. 새 table은 표에 넣고 같은 release의 grant 단계가 돌아야 열린다. Readiness는 실패하거나 되돌린
   migration이 없는지를 runtime 연결로 보므로 그 두 열만 읽는다(migration 이름·log·checksum은 닫힘). Connection 예산은 role별
-  pool과 `max_connections` × 0.6 규칙이다([Connection budget](../../../infra/db/README.md#connection-budget)). 관리자 table은 백오피스
+  pool과 `max_connections` × 0.6 규칙이다([Connection budget](../../../infra/database/README.md#connection-budget)). 관리자 table은 백오피스
   role 둘만 쓴다: `backoffice_runtime`은 감사를 append만 하고, 보존이 끝난 관리자 기록의 폐기·익명화는 백오피스 host에만 credential이
   있는 `backoffice_retention`이 한다. 사용자 API role 셋은 관리자 table 권한이 없어 공개 ingress 뒤 process가 뚫려도 관리자 기록에
   닿지 않는다. 공개 법적 문서 판은 사용자 table이 아니라 공개 기록이라 `backoffice_runtime`이 초안을 쓰고 판을 더하며 철회 시각만
@@ -184,7 +184,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/db/REA
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: RPO 10분·RTO 2시간. 값의 원본은 [RDS setup and backup checklist](../../../infra/aws/rds-setup-checklist.md#initial-rpo--rto-target)이고
-  restore drill은 첫 production 전 한 번, 그 뒤 분기마다 한 번이다([Backup and restore drill runbook](../../../infra/runbooks/operations/database/backup-restore.md))
+  restore drill은 첫 production 전 한 번, 그 뒤 분기마다 한 번이다([Backup and restore drill runbook](../../../infra/database/runbooks/backup-restore.md))
 - 근거: RDS가 transaction log를 5분마다 올리고 latest restorable time은 그보다 늦게 반영된다. target에서 잰 지연이
   3.6~7.6분(7회)이라 PITR로 잃을 수 있는 데이터는 10분 안이다. 첫 target drill의 DB 복원은 약 19~24분이었다. RTO는 복원 요청부터 복원 instance에 API를
   연결해 smoke를 통과할 때까지이고 single-AZ·작은 DB에서 사람이 진행하는 절차의 상한이다

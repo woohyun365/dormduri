@@ -19,7 +19,7 @@ const kind = LegalDocumentKind.TERMS_OF_SERVICE;
 // `?version=YYYY-MM-DD` opens that version; the loader answers a malformed value as an unknown version.
 // A version address with no such version answers 404 before anything is sent, and not-found.tsx draws
 // the page (D-LU18). With no document to show, the unavailable page; the source mark on a shown
-// document is the Web deploy smoke's (infra/deploy/user/ssm/deploy.sh), drawn by the screen.
+// document is the Web deploy smoke's (infra/user-host/ssm/deploy.sh), drawn by the screen.
 export default async function TermsPage({
   searchParams,
 }: {

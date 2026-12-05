@@ -18,7 +18,7 @@ curl -fsS -X POST "$ALERTMANAGER_URL/api/v2/alerts" \
     },
     "annotations": {
       "summary": "돔두리 Alertmanager Slack delivery smoke test",
-      "runbook": "infra/runbooks/operations/observability/slack-delivery.md"
+      "runbook": "infra/observability/runbooks/slack-delivery.md"
     },
     "startsAt": "$NOW"
   }

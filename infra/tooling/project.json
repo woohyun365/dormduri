@@ -1,0 +1,59 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "infra-tooling",
+  "projectType": "library",
+  "tags": ["scope:infra", "type:tooling"],
+  "targets": {
+    "ci:test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --project tooling",
+        "cwd": "infra"
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "infraTestReads",
+        {
+          "externalDependencies": ["nx", "next", "vitest"]
+        }
+      ]
+    },
+    "ci:check:static": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node infra/tooling/scripts/check/inspect.mjs --write && node infra/tooling/scripts/check/run.mjs --static-checks",
+        "cwd": "{workspaceRoot}"
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "infraLaneReads",
+        "{workspaceRoot}/pnpm-lock.yaml",
+        "projectGraph",
+        "infraScriptReads",
+        {
+          "externalDependencies": ["nx", "next"]
+        },
+        "{workspaceRoot}/apps/api/src/config/**/*",
+        "{workspaceRoot}/apps/api/package.json",
+        "{workspaceRoot}/packages/shared/src/**/*"
+      ]
+    },
+    "ci:check:runtime": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node infra/tooling/scripts/check/run.mjs --runtime",
+        "cwd": "{workspaceRoot}"
+      },
+      "inputs": [
+        "default",
+        "{workspaceRoot}/infra/**/*",
+        "{workspaceRoot}/.github/**/*",
+        {
+          "externalDependencies": ["nx"]
+        }
+      ]
+    }
+  }
+}

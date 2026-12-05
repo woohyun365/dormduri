@@ -43,7 +43,7 @@ limiter·Socket.IO gateway로 ticket 발급, BFF client 구분, IPv6 edge 보존
 metrics token 판정을 모두 통과했다. 실패한 것은 public·collector network에서 API·Web·private listener로 가는 금지 TCP 경로가 실제로
 막히는지의 검사뿐이다. 같은 runner에서 전환 전 source로 돌린 2026-10-30의 두 run도 같은 검사만 같은 방식으로 실패했다. PR 최종 API
 source로 image를 다시 build한 run(image source manifest가 PR의 API·Web·package 입력과 같음)도 같은 결과였다. TCP 격리는
-[로컬 환경 runbook](../../../infra/runbooks/rehearsal/local-environments.md)대로 독립 Linux VM에서 확인할 항목이고 adapter와 무관하다.
+[로컬 환경 runbook](../../../infra/rehearsal/runbooks/local-environments.md)대로 독립 Linux VM에서 확인할 항목이고 adapter와 무관하다.
 
 N-G2 측정(번갈아 띄운 순서대로, 오류 응답 0건):
 

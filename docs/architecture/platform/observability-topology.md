@@ -5,13 +5,13 @@
 이 문서는 API, Web과 미래 BackOffice의 운영 관측 도구 선택, 데이터 흐름과 시스템 경계를 소유한다.
 수집 허용 범위·개인정보·접근·보존·fail-open 불변 조건은
 [운영 관측 정책](../../policies/operational-observability.md)이 소유한다. 지금 적용한 resource의 종류와 상태는
-[Production environment](../../deploy/production-environment.md)가 소유한다.
+[Production environment](../../../infra/README.md#production-environment)가 소유한다.
 
 ## 지금 단계
 
 지금 운영 관측은 user host의 관측 stack 다섯(Alloy·Loki·Prometheus·Grafana·Alertmanager)과 Slack 경보, RDS CloudWatch 경보,
 외부 가용성 경보다. 백오피스 host Alloy가 백오피스 log·지표를 user host 수신 gateway로 보낸다. Web Sentry는 끄고 API에는 Sentry dependency가 없다. 배치·보존·접근·가림·경보 대응 절차는
-[Observability production operations](../../../infra/runbooks/operations/observability/production-stack.md)가 소유한다.
+[Observability production operations](../../../infra/observability/runbooks/production-stack.md)가 소유한다.
 
 ```text
 container stdout (compose service api·ingress·web만) → Alloy (가림) → Loki → Grafana
@@ -41,7 +41,7 @@ Route 53 HTTPS health check (apex /, SNI)
   동안 이 alarm은 ALARM 상태다.
 - SES 결과 알림(구성 세트 event destination → SNS email)은 메일 발송 결과 알림이고 runtime 관측이 아니다. 알림 본문에는
   받는 사람 주소가 담기므로 관측 stack으로 모으지 않는다. 기준은 [SES setup checklist](../../../infra/aws/ses-setup-checklist.md)다.
-- Health check·alarm·주제 이름, Slack workspace와 받는 주소는 Owner console에 있다([식별자 규칙](../../deploy/README.md#식별자-규칙)).
+- Health check·alarm·주제 이름, Slack workspace와 받는 주소는 Owner console에 있다([식별자 규칙](../../../infra/README.md#식별자-규칙)).
 
 ## 이후 목표
 

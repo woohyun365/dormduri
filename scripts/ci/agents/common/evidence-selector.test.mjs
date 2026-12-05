@@ -978,17 +978,20 @@ test('the KNU CI lane adapter reads the real classifier and test list (P7② RED
     assert.deepEqual(lanes.flags, { repoPolicy: false, agentWorkflow: false }, path);
     assert.equal(lanes.laneOn('scripts/ci/agents/common/evidence-selector.test.mjs'), false, path);
   }
-  for (const path of [
-    'scripts/agents/common/evidence-selector.mjs',
-    '.claude/skills/knu-review/SKILL.md',
-    'docs/development/agent-workflows/qa.md',
+  // A document under docs/** selects every policy task (each policy directory's target reads docs/**) since the infra and
+  // observability script tests moved from the policy suite to the infra component targets, so its policy lane is on too.
+  for (const [path, repoPolicy] of [
+    ['scripts/agents/common/evidence-selector.mjs', false],
+    ['.claude/skills/knu-review/SKILL.md', false],
+    ['docs/development/agent-workflows/qa.md', true],
   ]) {
     const lanes = await knuCiLanes(REPO_ROOT, [path]);
-    assert.deepEqual(lanes.flags, { repoPolicy: false, agentWorkflow: true }, path);
+    assert.deepEqual(lanes.flags, { repoPolicy, agentWorkflow: true }, path);
     assert.equal(lanes.laneOn('scripts/ci/agents/common/evidence-selector.test.mjs'), true, path);
     assert.equal(
       lanes.laneOn('scripts/ci/contracts/github-collaboration-contract.test.mjs'),
-      false,
+      repoPolicy,
+      path,
     );
   }
   {

@@ -3,13 +3,13 @@
 **상태**: owner-confirmed
 **확인일**: 2026-11-25
 **확인 근거**: [#289](https://github.com/woohyun365/dormduri/issues/289)의 2026-11-02 Web 단계 처리자 범위 결정 댓글(data-privacy-secret의 `sec.privacy.landing-visit-analytics`: Landing 방문 통계 도입, 처리방침 공개 근거, 코드 자리), [#862의 DB 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6708394110)(trust-authz-model의 `sec.trust.db-privilege-audit`: grant 표 하나와 앱 append-only 감사·pgAudit), [#869의 log 보존 결정 댓글](https://github.com/woohyun365/dormduri/issues/869#issuecomment-6718939243)(data-privacy-secret의 `sec.privacy.log-retention`: log 종류별 보존과 IP 가림, 통신비밀보호법 적용 시점), [#869의 접속 log 필드 결정 댓글](https://github.com/woohyun365/dormduri/issues/869#issuecomment-6719267639)(같은 항목의 `OO-R1`), [#949의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/949#issuecomment-7059715410)(trust-authz-model의 `sec.trust.db-privilege-audit`: 관리자 감사의 폐기 주체 `backoffice_retention`, data-privacy-secret의 `sec.privacy.log-retention`: 백오피스 앱 감사 3년과 pgAudit·SSM 기록 2년, 2026-11-12·21), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(trust-authz-model의 `sec.trust.authz-model/backoffice`·`sec.trust.admin-authentication`·`sec.trust.separation-of-duties`와 `sec.trust.db-privilege-audit`의 감사 시각, 2026-11-04·12·21), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(trust-authz-model의 `sec.trust.separation-of-duties`: 법적 문서 승인과 승인 종류마다의 비활성화 거부, 2026-11-25)
-**근거**: [공개 법적 문서 seed](../../../apps/api/prisma/seed-data/reference/legal-document-seed-data.js), [Web 운영 관측성 경계](../frontend/web-observability.md), [지금 운영 환경](../../deploy/production-environment.md), [Domain/SWE/Web/security-privacy pack](../../development/agent-workflows/domain/swe-web/security-privacy.md)
+**근거**: [공개 법적 문서 seed](../../../apps/api/prisma/seed-data/reference/legal-document-seed-data.js), [Web 운영 관측성 경계](../frontend/web-observability.md), [지금 운영 환경](../../../infra/README.md#production-environment), [Domain/SWE/Web/security-privacy pack](../../development/agent-workflows/domain/swe-web/security-privacy.md)
 
 `Domain/SWE/Web/security-privacy` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
 
 ## trust-authz-model
 
-DB 계정·grant는 [Database operator scripts](../../../infra/db/README.md#credential-boundary)가, 접속 기록 parameter는
+DB 계정·grant는 [Database operator scripts](../../../infra/database/README.md#credential-boundary)가, 접속 기록 parameter는
 [RDS setup and backup checklist](../../../infra/aws/rds-setup-checklist.md#parameter-group)가 소유합니다.
 
 #### sec.trust.db-privilege-audit
@@ -22,7 +22,7 @@ DB 계정·grant는 [Database operator scripts](../../../infra/db/README.md#cred
   사용자 API credential은 관리자 감사에 닿지 않는다). DB 쪽은 pgAudit가 DDL·role class를 기본으로 남기고, 사람 LOGIN user와 master user는 모든 문장을 남긴다
   (`pgaudit.log = 'all'`). bind 값은 pgAudit와 statement log 모두 남기지 않는다. 관리자 감사 시각은 DB 시계만 쓴다(`backoffice_runtime`은 `occurredAt`을 뺀 열에만 INSERT 권한이 있다). PostgreSQL log는 CloudWatch에 731일(2년)
   둔다. 사람 DB 계정의 권한 부여·변경·말소 내역(3년)과 break-glass 사용은 pgAudit log와 따로 전용 운영 이슈의 댓글로 남긴다
-  ([권한 내역과 break-glass](../../../infra/db/README.md#권한-내역과-break-glass)). RRPD SELECT 객체 감사는 하지 않는다
+  ([권한 내역과 break-glass](../../../infra/database/README.md#권한-내역과-break-glass)). RRPD SELECT 객체 감사는 하지 않는다
 - 근거: 앱이 쓰는 감사는 table 권한으로 고칠 수 없게 막고, 권한과 무관하게 감사 행을 지우거나 고치는 부모 삭제·id 변경의 FK
   경로도 `Restrict`로 막는다(#868, [db.integrity.audit-tables](./db.md#dbintegrityaudit-tables)). DB에 직접 들어온 사람의 열람·변경은
   pgAudit가 남긴다. 운영 worker의

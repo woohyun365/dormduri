@@ -86,6 +86,27 @@
             ]
           }
         ]
+      },
+      "ci:image": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "node infra/tooling/scripts/check/docker-workspace-packages.mjs --check --dockerfile apps/backoffice-api/docker/Dockerfile",
+          "cwd": "{workspaceRoot}"
+        },
+        "inputs": [
+          "{workspaceRoot}/apps/backoffice-api/docker/**/*",
+          "production",
+          "^production",
+          "{workspaceRoot}/nx.json",
+          "ciPipeline",
+          "{workspaceRoot}/infra/tooling/scripts/check/docker-workspace-packages.mjs",
+          "{workspaceRoot}/scripts/ci/lanes/affected-projects.mjs",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
       }
     }
   }

@@ -40,7 +40,7 @@ test('CI pnpm setup references match the exact root pnpm version', () => {
 
 test('the Docker images install pnpm from the root packageManager', () => {
   const installCommand = `npm install --global "$(node -p "require('./package.json').packageManager")"`;
-  for (const path of ['infra/deploy/api/Dockerfile', 'infra/deploy/web/Dockerfile']) {
+  for (const path of ['apps/api/docker/Dockerfile', 'apps/web/docker/Dockerfile']) {
     const source = readFileSync(resolve(path), 'utf8');
     assert.ok(source.includes(installCommand), `${path} must install the root packageManager`);
     assert.doesNotMatch(source, /pnpm@\d|corepack/iu, `${path} must not pin pnpm separately`);

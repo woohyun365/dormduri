@@ -54,11 +54,11 @@ runs:
           aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageDigest="$digest" \
             --accepted-media-types application/vnd.oci.image.index.v1+json \
             --query 'images[0].imageManifest' --output text > "$RUNNER_TEMP/$name.index.json"
-          attestation=$(node scripts/infra/user-host/release-record.mjs attestation-manifest "$RUNNER_TEMP/$name.index.json")
+          attestation=$(node infra/release/scripts/release-record.mjs attestation-manifest "$RUNNER_TEMP/$name.index.json")
           aws ecr batch-get-image --repository-name "dormduri/$name" --image-ids imageDigest="$attestation" \
             --accepted-media-types application/vnd.oci.image.manifest.v1+json \
             --query 'images[0].imageManifest' --output text > "$RUNNER_TEMP/$name.attestation.json"
-          node scripts/infra/user-host/release-record.mjs check-sbom "$RUNNER_TEMP/$name.attestation.json"
+          node infra/release/scripts/release-record.mjs check-sbom "$RUNNER_TEMP/$name.attestation.json"
           echo "${name//-/_}_sbom=$attestation" >> "$GITHUB_OUTPUT"
           echo "dormduri/$name SBOM attestation manifest $attestation"
         done

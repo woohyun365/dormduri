@@ -465,7 +465,6 @@ test('the e2e row runs the e2e workspace checks and the browser run on the built
   assert.deepEqual(row.prepare, ['pnpm backoffice-api:prepare']);
   assert.deepEqual(row.browsers, ['e2e']);
   assert.deepEqual([...row.tasks].sort(), [
-    'e2e:ci:docker-workspace',
     'e2e:ci:graph-boundary',
     'e2e:ci:lint',
     'e2e:ci:test',
@@ -526,11 +525,22 @@ test('the browser rows install only the Chromium headless shell that the Playwri
   }
 });
 
-test('the infra contract project and the project graph boundary run as their own targets', () => {
-  assert.equal(taskCommands['infra-contract-tests:ci:lint'], 'eslint');
-  assert.equal(taskCommands['infra-contract-tests:ci:typecheck'], 'tsc -p tsconfig.json --noEmit');
-  assert.equal(taskCommands['infra-contract-tests:ci:test'], 'vitest run');
-  const contractScripts = readPackage('infra/contract-tests/package.json');
+test('the infra package, the infra components and the project graph boundary run as their own targets', () => {
+  assert.equal(taskCommands['infra:ci:lint'], 'eslint');
+  assert.equal(taskCommands['infra:ci:typecheck'], 'tsc -p tsconfig.json --noEmit');
+  // Each infra component's test target runs its own Vitest project from the infra package directory.
+  for (const component of [
+    'user-host',
+    'backoffice-host',
+    'observability',
+    'aws',
+    'database',
+    'rehearsal',
+    'release',
+    'tooling',
+  ])
+    assert.equal(taskCommands[`infra-${component}:ci:test`], `vitest run --project ${component}`);
+  const contractScripts = readPackage('infra/package.json');
   assert.equal(scriptValue(contractScripts, 'lint'), 'eslint');
   assert.equal(scriptValue(contractScripts, 'test'), 'vitest run');
   assert.equal(scriptValue(contractScripts, 'typecheck'), 'tsc -p tsconfig.json --noEmit');
@@ -810,24 +820,27 @@ test('the CI summary fails closed for every job it waits for', () => {
 
 test('infrastructure checks separate static and container-backed validation', () => {
   const ci = read('.github/workflows/ci.yml');
-  assert.equal(CI_TARGETS['infra-scripts']['ci:check:static'].profile, 'static');
-  assert.equal(CI_TARGETS['infra-scripts']['ci:check:runtime'].profile, 'container');
+  assert.equal(CI_TARGETS['infra-tooling']['ci:check:static'].profile, 'static');
+  assert.equal(CI_TARGETS['infra-tooling']['ci:check:runtime'].profile, 'container');
   assert.equal(
-    taskCommands['infra-scripts:ci:check:runtime'],
-    'node scripts/infra/check/run.mjs --runtime',
+    taskCommands['infra-tooling:ci:check:runtime'],
+    'node infra/tooling/scripts/check/run.mjs --runtime',
   );
   assert.match(
-    taskCommands['infra-scripts:ci:check:static'],
-    /scripts\/infra\/check\/run\.mjs --static-checks$/u,
+    taskCommands['infra-tooling:ci:check:static'],
+    /infra\/tooling\/scripts\/check\/run\.mjs --static-checks$/u,
   );
-  assert.match(scriptValue(rootScripts, 'infra:check'), /scripts\/infra\/check\/run\.mjs$/u);
+  assert.match(
+    scriptValue(rootScripts, 'infra:check'),
+    /infra\/tooling\/scripts\/check\/run\.mjs$/u,
+  );
   assert.match(
     scriptValue(rootScripts, 'infra:check:static'),
-    /scripts\/infra\/check\/run\.mjs --static$/u,
+    /infra\/tooling\/scripts\/check\/run\.mjs --static$/u,
   );
   assert.match(
     scriptValue(rootScripts, 'infra:check:runtime'),
-    /scripts\/infra\/check\/run\.mjs --runtime$/u,
+    /infra\/tooling\/scripts\/check\/run\.mjs --runtime$/u,
   );
   assert.ok(!ci.includes('secrets.'));
   for (const profile of ['static', 'container']) {
@@ -843,8 +856,8 @@ test('infrastructure checks separate static and container-backed validation', ()
   // An infrastructure check that ran must leave its evidence: each upload runs when the row holds that check and fails
   // when the file is missing.
   const evidence = {
-    'infra-static-evidence': ['static', 'container', 'infra-scripts:ci:check:static'],
-    'infra-runtime-config-evidence': ['container', 'infra-scripts:ci:check:runtime'],
+    'infra-static-evidence': ['static', 'container', 'infra-tooling:ci:check:static'],
+    'infra-runtime-config-evidence': ['container', 'infra-tooling:ci:check:runtime'],
   };
   for (const [name, entries] of Object.entries(evidence)) {
     const task = entries.at(-1);
@@ -978,9 +991,9 @@ test('orchestration jobs use the one-core runner and every other job shares one 
 
 // Only the CD workflows assume AWS roles through OIDC (production-web-baseline D-WB4·D-WB5, production-api-baseline
 // D-AB12, backoffice-foundation D-BF16); every validation workflow stays without deployment authority.
-// web-cd-contract.test.mjs, api-cd-contract.test.mjs and scripts/infra/backoffice-host/backoffice-cd-contract.test.mjs own
+// web-cd-contract.test.mjs, api-cd-contract.test.mjs and infra/backoffice-host/scripts/backoffice-cd-contract.test.mjs own
 // which jobs of each CD workflow hold it. The deploy workflow only calls them: its calling jobs grant `id-token: write` to
-// the called CD and it assumes no role itself (scripts/infra/deploy/deploy-workflow-contract.test.mjs).
+// the called CD and it assumes no role itself (infra/release/scripts/deploy-workflow-contract.test.mjs).
 const DEPLOYMENT_WORKFLOWS = ['web-cd.yml', 'api-cd.yml', 'backoffice-cd.yml'];
 const CALLING_WORKFLOWS = ['deploy.yml'];
 
@@ -1047,7 +1060,7 @@ test('the Web row reuses one production build and preserves bounded browser evid
   );
   assert.equal(
     taskCommands['web:ci:sentry:verify'],
-    'node ../../scripts/observability/sentry/check-build.mjs',
+    'node ../../infra/observability/scripts/sentry/check-build.mjs',
   );
   assert.equal(
     fullRows.web.env.SENTRY_AUTH_TOKEN,

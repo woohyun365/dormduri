@@ -1,7 +1,7 @@
 -- Applies role-grant-matrix.csv to every relation in one schema.
 --
 -- Run as the object owner (dormduri_migrator logs in as migration_owner) after
--- role-grant-inputs.sql and the loader. infra/db/apply-role-grants.sh runs it in one
+-- role-grant-inputs.sql and the loader. infra/database/apply-role-grants.sh runs it in one
 -- transaction after database-defaults.sql.
 --
 -- Session setting:

@@ -1,0 +1,67 @@
+{
+  "name": "infra",
+  "version": "0.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "lint": "eslint",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "ci:lint": "eslint",
+    "ci:typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@repo/eslint-config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "scope:infra",
+      "type:tooling"
+    ],
+    "targets": {
+      "ci:lint": {
+        "inputs": [
+          "default",
+          "infraTestSources",
+          "^production",
+          "lintConfig",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "eslint",
+              "@eslint/js",
+              "typescript-eslint",
+              "eslint-config-prettier"
+            ]
+          }
+        ]
+      },
+      "ci:typecheck": {
+        "inputs": [
+          "default",
+          "infraTestSources",
+          "^production",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "typescript"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

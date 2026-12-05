@@ -58,8 +58,8 @@ test('a full run has every row in the job of its heaviest profile', () => {
     'backoffice-web': 'browser',
     e2e: 'browser',
     shared: 'db',
-    'infra-contract-tests': 'static',
-    'infra-scripts': 'container',
+    'infra-tests': 'static',
+    'infra-checks': 'container',
     'repo-policy': 'governance',
     'repo-tools': 'governance',
     'agent-workflow': 'governance',
@@ -206,14 +206,7 @@ test('a lockfile change adds every CI target of the type:e2e projects that proje
         graph,
       }),
     ].sort(),
-    [
-      'e2e:ci:docker-workspace',
-      'e2e:ci:graph-boundary',
-      'e2e:ci:lint',
-      'e2e:ci:test',
-      'e2e:ci:typecheck',
-      'web:ci:lint',
-    ],
+    ['e2e:ci:graph-boundary', 'e2e:ci:lint', 'e2e:ci:test', 'e2e:ci:typecheck', 'web:ci:lint'],
   );
   assert.deepEqual(
     [

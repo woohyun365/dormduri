@@ -187,9 +187,8 @@ test('every tracked project settings file selects the graph checks, the infra sc
   );
   const required = [
     'e2e:ci:graph-boundary',
-    'e2e:ci:docker-workspace',
-    'infra-scripts:ci:test',
-    'infra-scripts:ci:check:static',
+    'infra-tooling:ci:test',
+    'infra-tooling:ci:check:static',
     'ci-tooling:ci:test',
   ];
   assert.deepEqual(
@@ -198,6 +197,45 @@ test('every tracked project settings file selects the graph checks, the infra sc
     ),
     [],
   );
+});
+
+// An app image target (`<app>:ci:image`, the Dockerfile workspace package check) reads its own docker/ files and the
+// production files of its image workspace closure (the projects the app depends on), not every project setting: a
+// settings file inside the closure selects it, one outside does not.
+test('an app image target is selected by the settings of its image workspace closure and by no other project setting', () => {
+  for (const app of ['api', 'web', 'backoffice-api', 'backoffice-web']) {
+    const closure = new Set([app]);
+    const queue = [app];
+    while (queue.length > 0)
+      for (const edge of graph.dependencies[queue.pop()] ?? [])
+        if (!closure.has(edge.target)) {
+          closure.add(edge.target);
+          queue.push(edge.target);
+        }
+    const task = `${app}:ci:image`;
+    const settings = (project) =>
+      [...tracked].filter((path) =>
+        new RegExp(`^${graph.nodes[project].data.root}/(?:package|project)\\.json$`, 'u').test(
+          path,
+        ),
+      );
+    const inside = [...closure].flatMap(settings);
+    const outside = Object.keys(graph.nodes)
+      .filter((project) => !closure.has(project) && graph.nodes[project].data.root !== '.')
+      .flatMap(settings);
+    assert.ok(inside.length > 1 && outside.length > 0, task);
+    assert.deepEqual(
+      inside.filter((path) => !tasksOf(path).has(task)),
+      [],
+      `${task}: settings inside the closure`,
+    );
+    assert.deepEqual(
+      outside.filter((path) => tasksOf(path).has(task)),
+      [],
+      `${task}: settings outside the closure`,
+    );
+    assert.ok(tasksOf(`apps/${app}/docker/Dockerfile`).has(task), `${task}: its Dockerfile`);
+  }
 });
 
 // The e2e targets read the production files of the projects the e2e workspace depends on, the project settings and the
@@ -250,20 +288,25 @@ function namedInputPaths(name) {
   return { files, prefixes };
 }
 
-test('files that only the infra contracts read select the infra contract target, not the API targets', () => {
+// The infra components with contract specs share the infraContractReads input.
+const INFRA_CONTRACT_TASKS = ['user-host', 'observability', 'database', 'release'].map(
+  (component) => `infra-${component}:ci:test`,
+);
+
+test('files that only the infra contracts read select the infra contract targets, not the API targets', () => {
   for (const path of [
     '.github/workflows/web-tls-check.yml',
     '.github/PULL_REQUEST_TEMPLATE.md',
-    'docs/deploy/README.md',
+    'docs/README.md',
     'apps/api/package.json',
   ]) {
     assert.ok(tracked.has(path), `${path} is not tracked`);
-    assert.ok(tasksOf(path).has('infra-contract-tests:ci:test'), path);
+    for (const task of INFRA_CONTRACT_TASKS) assert.ok(tasksOf(path).has(task), `${path}: ${task}`);
   }
   for (const path of [
     '.github/workflows/web-tls-check.yml',
     '.github/PULL_REQUEST_TEMPLATE.md',
-    'infra/contract-tests/operations/platform/deployment-infra.spec.ts',
+    'infra/user-host/test/deployment-infra.spec.ts',
   ])
     assert.equal(selectsAny(path, 'api:'), false, path);
 });
@@ -321,13 +364,13 @@ test('every tracked Playwright config selects the repository policy target that 
   assert.equal(tasksOf('apps/web/e2e/smoke.spec.ts').has(REPO_POLICY_TASK), false);
 });
 
-// scripts/infra/user-host/static-pages.test.mjs checks the ingress static pages against the Web sources they copy, so a
+// infra/user-host/scripts/static-pages.test.mjs checks the ingress static pages against the Web sources they copy, so a
 // change to one of those sources selects the infra script target that runs it. The list is what that test and its record
 // read, and the literal Web source entries of the ingress input are exactly that list.
-test('every Web source the static pages copy selects the infra script target that checks the copies', () => {
+test('every Web source the static pages copy selects the user host target that checks the copies', () => {
   const read = [
-    readFileSync(resolve(repoRoot, 'scripts/infra/user-host/static-pages.test.mjs'), 'utf8'),
-    readFileSync(resolve(repoRoot, 'scripts/infra/user-host/static-page-sources.json'), 'utf8'),
+    readFileSync(resolve(repoRoot, 'infra/user-host/scripts/static-pages.test.mjs'), 'utf8'),
+    readFileSync(resolve(repoRoot, 'infra/user-host/scripts/static-page-sources.json'), 'utf8'),
   ].join('\n');
   const sources = [...new Set(read.match(/apps\/web\/[\w./-]+\.[a-z]+/gu))].sort();
   assert.ok(
@@ -337,10 +380,10 @@ test('every Web source the static pages copy selects the infra script target tha
   assert.deepEqual(namedInputPaths('webIngressSources').files.sort(), sources);
   for (const path of sources) {
     assert.ok(tracked.has(path), `${path} is tracked`);
-    assert.ok(tasksOf(path).has('infra-scripts:ci:test'), path);
+    assert.ok(tasksOf(path).has('infra-user-host:ci:test'), path);
   }
   assert.equal(
-    tasksOf('apps/web/src/screens/ui/brand/index.ts').has('infra-scripts:ci:test'),
+    tasksOf('apps/web/src/screens/ui/brand/index.ts').has('infra-user-host:ci:test'),
     false,
   );
 });
@@ -526,7 +569,10 @@ function packageScripts(directory) {
 }
 
 function repositoryScripts(command, directory = '.', depth = 0, found = new Set()) {
-  for (const match of command.matchAll(/\bnode\s+((?:\.\.\/)*scripts\/\S+?\.mjs)\b/gu))
+  // Repository scripts live under scripts/, an infra component's scripts/ and an app's scripts/.
+  for (const match of command.matchAll(
+    /\bnode\s+((?:\.\.\/)*(?:(?:apps|infra)\/[\w-]+\/)?scripts\/\S+?\.mjs)\b/gu,
+  ))
     found.add(repoPath(resolve(repoRoot, directory, match[1])));
   if (depth > 6) return found;
   for (const match of command.matchAll(
@@ -544,17 +590,25 @@ function repositoryScripts(command, directory = '.', depth = 0, found = new Set(
 
 // Repository scripts that files of a project import (followed through their imports) or name by repository path (read
 // as text, so only that file).
+const REPOSITORY_SCRIPT = /^(?:infra\/[\w-]+\/)?scripts\//u;
 function projectScriptReferences(root) {
+  // A project's own files: under its root and not under a project nested in it (the infra package holds the components).
+  const nested = Object.values(graph.nodes)
+    .map((node) => node.data.root)
+    .filter((other) => other !== root && other.startsWith(`${root}/`));
   const imported = new Set();
   const named = new Set();
   for (const path of tracked) {
     if (!path.startsWith(`${root}/`) || !/\.[cm]?[jt]sx?$/u.test(path)) continue;
+    if (nested.some((other) => path.startsWith(`${other}/`))) continue;
     const source = readFileSync(resolve(repoRoot, path), 'utf8');
     for (const match of source.matchAll(RELATIVE_IMPORT)) {
       const target = repoPath(resolve(repoRoot, dirname(path), match[1]));
-      if (target.startsWith('scripts/')) imported.add(target);
+      if (REPOSITORY_SCRIPT.test(target)) imported.add(target);
     }
-    for (const match of source.matchAll(/['"`](scripts\/[^'"`\s]+\.(?:mjs|js|sh))['"`]/gu))
+    for (const match of source.matchAll(
+      /['"`]((?:infra\/[\w-]+\/)?scripts\/[^'"`\s]+\.(?:mjs|js|sh))['"`]/gu,
+    ))
       if (tracked.has(match[1])) named.add(match[1]);
   }
   return [...importClosure(imported), ...named];
@@ -577,17 +631,15 @@ test('scripts that CI tasks run or that project files reference select those tas
       if (!selectsAny(path, `${project}:`)) missing.push(`${project}: ${path}`);
   }
   // The Web image runs the standalone preparation that the Web browser target also runs before its smoke check.
-  const dockerfile = readFileSync(resolve(repoRoot, 'infra/deploy/web/Dockerfile'), 'utf8');
+  const dockerfile = readFileSync(resolve(repoRoot, 'apps/web/docker/Dockerfile'), 'utf8');
   for (const path of importClosure(repositoryScripts(dockerfile)))
     if (!selectsAny(path, 'web:')) missing.push(`web image: ${path}`);
-  // Every infra and observability script selects a task of its own project.
+  // Every infra component script selects a task of its own component project.
   for (const path of [...tracked].filter(
     (candidate) =>
-      /^scripts\/(?:infra|observability)\/.+\.mjs$/u.test(candidate) &&
-      !candidate.endsWith('.test.mjs'),
+      /^infra\/[^/]+\/scripts\/.+\.mjs$/u.test(candidate) && !candidate.endsWith('.test.mjs'),
   ))
-    if (!selectsAny(path, 'infra-scripts:') && !selectsAny(path, 'observability-scripts:'))
-      missing.push(`infra: ${path}`);
+    if (!selectsAny(path, `infra-${path.split('/')[1]}:`)) missing.push(`infra: ${path}`);
   assert.deepEqual(missing, []);
 });
 
@@ -595,8 +647,12 @@ test('scripts that CI tasks run or that project files reference select those tas
 // name outside the API project is listed (git ls-files, readdir) and must be a directory of the apiTestReads input.
 const JOINED_API_TEST_ROOTS = new Map([
   ['docs/policies', 'pair-only-policy-boundary.spec.ts joins the policy documents it reads'],
+  [
+    'apps/api/docker',
+    'lightsail-secret-delivery.spec.ts joins the image files it reads (Dockerfile, entrypoint, secret-mount contract)',
+  ],
 ]);
-// The same for the infra contract project (infra/contract-tests), against the infraContractReads input.
+// The same for the infra contract specs (infra/<component>/test/), against the infraContractReads input.
 const JOINED_INFRA_CONTRACT_ROOTS = new Map();
 // Directories an API test builds from path segments (`join(root, 'packages', 'database')`), so the scan sees only the
 // first segment: the named segment, the directory the test reads, and why. Every tracked file of that directory must
@@ -636,25 +692,30 @@ const isApiTestFile = (path) =>
   /\.[cm]?[jt]sx?$/u.test(path) &&
   (path.startsWith('apps/api/test/') || /\.(?:spec|test)\.[cm]?[jt]sx?$/u.test(path));
 
-// The two test suites that read repository files outside their own project: API test files and the infra contract
-// project's test files, each with its named input. A file a test reads selects the CI task that runs that test (a
+// The two test suites that read repository files outside their own project: API test files and the infra components'
+// contract specs, each with its named input. A file a test reads selects the CI task that runs that test (a
 // helper's reads: the suite's main task).
 const READ_SUITES = {
   api: {
     task: 'api:ci:test:unit',
     sources: () => [...tracked].filter(isApiTestFile),
-    ownPath: (path) => path === 'apps/api' || path.startsWith('apps/api/'),
+    // The API project's default input leaves its docker/ directory to the image target (nx.json `default`), so an API test
+    // that reads an image file must name it in an input like any file outside the project.
+    ownPath: (path) =>
+      (path === 'apps/api' || path.startsWith('apps/api/')) &&
+      path !== 'apps/api/docker' &&
+      !path.startsWith('apps/api/docker/'),
     input: 'apiTestReads',
     joinedRoots: JOINED_API_TEST_ROOTS,
     nonPathLiterals: API_TEST_NON_PATH_LITERALS,
     segmentDirectories: API_TEST_SEGMENT_DIRECTORIES,
   },
   infra: {
-    task: 'infra-contract-tests:ci:test',
+    // The contract specs and their support module under infra/<component>/test/; a spec's reads select its component's
+    // test target (test ownership), the support module's reads the observability target that imports it.
+    task: 'infra-observability:ci:test',
     sources: () =>
-      [...tracked].filter(
-        (path) => path.startsWith('infra/contract-tests/') && /\.[cm]?[jt]sx?$/u.test(path),
-      ),
+      [...tracked].filter((path) => /^infra\/[^/]+\/test\/.+\.[cm]?[jt]sx?$/u.test(path)),
     ownPath: (path) => path === 'infra' || path.startsWith('infra/'),
     input: 'infraContractReads',
     joinedRoots: JOINED_INFRA_CONTRACT_ROOTS,
@@ -714,7 +775,12 @@ function repositoryReads({
         .replace(/#.*$/u, '')
         .replace(/^(?:\.\.?\/)+/u, '')
         .replace(/\/$/u, '');
-      if (!path || ownPath(path) || (!path.includes('/') && !directories.has(path))) continue;
+      if (!path || (!path.includes('/') && !directories.has(path))) continue;
+      if (ownPath(path)) {
+        // An own document still sends a link-parsing test to its link targets outside the project.
+        if (path.endsWith('.md') && tracked.has(path)) documents.get(source).add(path);
+        continue;
+      }
       if (tracked.has(path)) read(source, path);
       else if (directories.has(path)) named.set(path, [...(named.get(path) ?? []), source]);
     }

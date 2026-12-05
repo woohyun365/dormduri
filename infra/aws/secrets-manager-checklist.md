@@ -9,7 +9,7 @@
 - **Secret origin**: 원본과 version을 소유하는 AWS Secrets Manager(아래 묶음 넷과 RDS가 관리하는 master secret).
 - **Secret reader**: user host의 host role. SSM이 hybrid managed node에 주는 1시간 임시 credential이며, release plane 안의
   API 배포 document(`dormduri-api-deploy`)와 관측 배포가 묶음을 꺼낼 때, 그리고 operator의 restore drill Run Command가 복원
-  DB용 secret을 user host 임시 파일로 쓸 때만 쓴다(`infra/runbooks/operations/database/backup-restore.md`). 백오피스 묶음은
+  DB용 secret을 user host 임시 파일로 쓸 때만 쓴다(`infra/database/runbooks/backup-restore.md`). 백오피스 묶음은
   백오피스 host의 host role이 백오피스 배포 document(`dormduri-backoffice-deploy`)에서만 꺼낸다(아래 IAM).
 - **Release principal**: GitHub protected environment가 OIDC로 받는 짧은 수명의 AWS IAM role. SSM document를 부를 뿐 secret을
   읽지 않는다.
@@ -32,10 +32,10 @@ Lightsail instance는 EC2 instance profile과 같은 workload service role을 �
 
 | Secret 이름                          | Key                                                                                                              | 읽는 주체                                   |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `/dormduri/production/api/runtime`   | `infra/deploy/api/secret-mount.contract.json`의 `requiredFiles` 17개                                             | host role(API 배포 document, restore drill) |
+| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 17개                                              | host role(API 배포 document, restore drill) |
 | `/dormduri/production/api/migration` | `MIGRATION_DATABASE_URL`                                                                                         | host role(migrate one-off, restore drill)   |
 | `/dormduri/production/observability` | `SLACK_ALERT_WEBHOOK_URL`, `GRAFANA_ADMIN_PASSWORD`, 선택 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` | host role(관측 배포)                        |
-| `/dormduri/production/backoffice`    | `infra/deploy/backoffice-api/secret-mount.contract.json`의 `requiredFiles` 6개                                   | 백오피스 host role(백오피스 배포 document)  |
+| `/dormduri/production/backoffice`    | `apps/backoffice-api/docker/secret-mount.contract.json`의 `requiredFiles` 6개                                    | 백오피스 host role(백오피스 배포 document)  |
 | RDS 관리 master secret(이름은 RDS)   | master user                                                                                                      | 사람(break-glass)만                         |
 
 - 각 묶음의 `SecretString`은 key를 이름으로 갖는 JSON object다. 값은 비어 있지 않은 문자열이다.
@@ -46,7 +46,7 @@ Lightsail instance는 EC2 instance profile과 같은 workload service role을 �
   Host 전달 2) 한쪽만 바뀐 동안의 deploy·rollback은 `secret-invalid`로 멈춘다(돌고 있는 API는 그대로). API는 자기 image가 요구하는
   파일만 읽으므로 새 document로 이전 image를 rollback해도 뜬다.
 - DB URL 형식: runtime 셋은 `sslmode=verify-full&sslrootcert=/etc/dormduri/rds-ca/root.pem`, migration은
-  `sslmode=require&sslcert=/etc/dormduri/rds-ca/root.pem&sslaccept=strict`(`infra/db/README.md` RDS SSL / CA bundle).
+  `sslmode=require&sslcert=/etc/dormduri/rds-ca/root.pem&sslaccept=strict`(`infra/database/README.md` RDS SSL / CA bundle).
 - Prometheus scrape token은 runtime 묶음의 `METRICS_BEARER_TOKEN` 값을 같이 쓴다.
 - 관측 묶음의 `BACKOFFICE_HOST_PRIVATE_IP`(백오피스 host 사설 IPv4)와 `BACKOFFICE_INGEST_TOKEN`(base64url 32~256자)은 둘 다 두거나
   둘 다 빼야 한다. 둘이 있으면 API 배포 document가 user host 수신 gateway의 접근 include(`gateway-access.conf`, 그 /32와 Bearer
@@ -63,13 +63,13 @@ Lightsail instance는 EC2 instance profile과 같은 workload service role을 �
 
 ## Host 전달
 
-API 배포 document(`infra/deploy/user/api/ssm/deploy-api.sh`)가 rollout 전에 다음을 한다.
+API 배포 document(`infra/user-host/api/ssm/deploy-api.sh`)가 rollout 전에 다음을 한다.
 
 1. Host role로 `get-secret-value`를 부르고 받은 JSON은 pipe로만 넘긴다. SSM 출력과 host log에 값이 남지 않는다.
 2. `secret_bundle.py`(host의 `python3`, contract를 읽음)가 `/opt/dormduri/secrets/api/releases/<release>`에 key별 파일을 쓴다.
    파일 0400, 디렉터리 0500, 소유 10001:10001이다. 이름·mode·크기·symlink·빠진 key·여분 key를 검사하고, 그 판정은 Node 구현
-   (`infra/deploy/scripts/*-api-secret-bundle.sh`, rehearsal·fixture 경로)과 같다
-   (`infra/contract-tests/operations/platform/secret-bundle-parity.spec.ts`).
+   (`infra/user-host/api/*-api-secret-bundle.sh`, rehearsal·fixture 경로)과 같다
+   (`infra/user-host/test/secret-bundle-parity.spec.ts`).
 3. 새 API container에 그 release를 read-only로 mount한다(`/run/secrets/dormduri-api`). Readiness와 host 안 smoke가 통과한 뒤에만
    `current` link를 그 release로 바꾼다.
 4. 남기는 release는 `current`와 그 직전 성공 release 둘이다(contract `minimumRetainedReleases`). Readiness까지 가지 못한 release는
@@ -87,7 +87,7 @@ API 배포 document(`infra/deploy/user/api/ssm/deploy-api.sh`)가 rollout 전에
   이름 뒤에 Secrets Manager가 붙이는 6자 suffix를 받는 `-??????`). RDS 관리 master secret과 다른 secret은 읽지 못한다.
 - 백오피스 host role: `infra/aws/iam/backoffice-host-role.secrets-read.json`. 백오피스 묶음 하나만 읽는다. User host 묶음은 읽지
   못하고, user host role도 백오피스 묶음을 읽지 못한다.
-- GitHub OIDC role(web·api·백오피스의 publish·deploy): secret 읽기 권한이 없다. `scripts/infra/aws/policy-templates.mjs`가 정책 원본을
+- GitHub OIDC role(web·api·백오피스의 publish·deploy): secret 읽기 권한이 없다. `infra/aws/scripts/policy-templates.mjs`가 정책 원본을
   대조한다.
 
 ## 만들기·값 바꾸기

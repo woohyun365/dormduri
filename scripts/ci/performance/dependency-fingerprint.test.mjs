@@ -8,7 +8,7 @@ import { buildDependencyFingerprint, dependencyInputPaths } from './dependency-f
 // checked with inline inputs. The fixed inventory lists no image, so its input text is the file text alone.
 const fixedDependencyInputs = {
   ...Object.fromEntries(dependencyInputPaths.map((path) => [path, `fixed ${path} contents\n`])),
-  'infra/image-inventory.json': '{"version":2,"images":[]}\n',
+  'infra/tooling/image-inventory.json': '{"version":2,"images":[]}\n',
 };
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 const runHeadSha = '1111111111111111111111111111111111111111';
@@ -64,7 +64,7 @@ test('an image tag or digest change in its owner file changes the inventory fing
       readText: (path) =>
         ({
           ...fixedDependencyInputs,
-          'infra/image-inventory.json': inventory,
+          'infra/tooling/image-inventory.json': inventory,
           'compose.yml': `services:\n  db:\n    image: ${image}\n`,
         })[path],
       sourceSha: runHeadSha,
@@ -78,7 +78,7 @@ test('an image tag or digest change in its owner file changes the inventory fing
     const after = fingerprintWith(image);
     assert.deepEqual(
       dependencyInputPaths.filter((path) => after.fileSha256[path] !== before.fileSha256[path]),
-      ['infra/image-inventory.json'],
+      ['infra/tooling/image-inventory.json'],
     );
   }
   assert.throws(() => fingerprintWith('postgres:18.6-alpine'), /without <tag>@sha256:<digest>/u);
@@ -123,9 +123,9 @@ test('rejects an image inventory that keeps references outside their owner files
     () =>
       buildDependencyFingerprint({
         readText: (path) =>
-          ({ ...fixedDependencyInputs, 'infra/image-inventory.json': versionOne })[path],
+          ({ ...fixedDependencyInputs, 'infra/tooling/image-inventory.json': versionOne })[path],
         sourceSha: runHeadSha,
       }),
-    /infra\/image-inventory\.json version 1 is not supported/u,
+    /infra\/tooling\/image-inventory\.json version 1 is not supported/u,
   );
 });

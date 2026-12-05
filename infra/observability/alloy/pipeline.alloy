@@ -1,5 +1,5 @@
 // 돔두리 log 처리 module(production-api-baseline D-AB15, docs/policies/operational-observability.md OO-R1). config.alloy와
-// fixture 시험 설정(scripts/observability/production/alloy-pipeline.mjs)이 같은 파일을 /etc/alloy/pipeline.alloy로 import한다.
+// fixture 시험 설정(infra/observability/scripts/production/alloy-pipeline.mjs)이 같은 파일을 /etc/alloy/pipeline.alloy로 import한다.
 // - ingress 접속 log 행(새 형식, 그리고 원본 IP·query string·referer가 남은 옛 형식)은 새 형식 한 줄로 다시 쓴다. IP는 IPv4 /24·
 //   IPv6 /48, 요청 경로는 query string을 떼고 경로 속 식별자(숫자뿐인 조각, 24자 이상 영숫자 token·UUID·cuid, `@`·`%`(percent
 //   부호화)·`\`(nginx의 `\xHH` byte 표기)가 든 조각, 점 둘로 이은 8자 이상 token 셋(JWT 형태))를 `:id`로 바꾸고, referer는 버린다.
