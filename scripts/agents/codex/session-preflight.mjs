@@ -211,10 +211,12 @@ function inspectPath(input, owner) {
   }
 }
 
+// Preflight only reads: no git call takes the optional index lock another session may need (registry S62).
 function git(commandArgs, { trim = true } = {}) {
   const result = spawnSync('git', commandArgs, {
     cwd: repoRoot,
     encoding: 'utf8',
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
   });
   if (result.status !== 0) fail(result.stderr.trim() || `git ${commandArgs.join(' ')} failed`);
   return trim ? result.stdout.trim() : result.stdout;
