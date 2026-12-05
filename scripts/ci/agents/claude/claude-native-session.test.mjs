@@ -2033,6 +2033,50 @@ test('prepare and settle --judgment read a file through a symlinked directory an
   );
 });
 
+// Registry S191: observing or settling a task id that was never registered ends with a named reason instead of the
+// ENOENT of resolving its missing directory. A registered task is still observed and a symlinked task directory is
+// still refused.
+test('observe and settle name a task id that was never registered (S191)', (t) => {
+  const f = setup(t);
+  const unknown = randomUUID();
+  assert.throws(
+    () => observeClaudeNativeTask(unknown, { root: f.root }),
+    (error) =>
+      error.message ===
+      `task-not-registered: no native task ${unknown} in this checkout; prepare registers one`,
+  );
+  const settle = spawnSync(
+    process.execPath,
+    [
+      new URL('../../../agents/claude/native-session.mjs', import.meta.url).pathname,
+      'settle',
+      '--task',
+      unknown,
+    ],
+    {
+      cwd: realpathSync(f.root),
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: f.root },
+    },
+  );
+  assert.equal(settle.status, 1);
+  assert.equal(
+    settle.stderr,
+    `task-not-registered: no native task ${unknown} in this checkout; prepare registers one\n`,
+  );
+
+  const observed = observeClaudeNativeTask(f.registered.taskId, { root: f.root });
+  assert.equal(observed.record.taskId, f.registered.taskId);
+  const real = `${observed.evidenceDirectory}-real`;
+  cpSync(observed.evidenceDirectory, real, { recursive: true });
+  rmSync(observed.evidenceDirectory, { recursive: true });
+  symlinkSync(real, observed.evidenceDirectory);
+  assert.throws(
+    () => observeClaudeNativeTask(f.registered.taskId, { root: f.root }),
+    /^TypeError: task path symlink$/u,
+  );
+});
+
 // Registry S176: the native-session.mjs git calls of the completion and snapshot paths share one timeout that stays
 // below the hook timeout .claude/settings.json gives every native-session hook command (a hook killed at its timeout
 // records nothing either). The session-preflight.mjs calls of the same paths keep their own 5 second limit.
