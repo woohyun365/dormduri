@@ -199,6 +199,45 @@ test('every tracked project settings file selects the graph checks, the infra sc
   );
 });
 
+// An app image target (`<app>:ci:image`, the Dockerfile workspace package check) reads its own docker/ files and the
+// production files of its image workspace closure (the projects the app depends on), not every project setting: a
+// settings file inside the closure selects it, one outside does not.
+test('an app image target is selected by the settings of its image workspace closure and by no other project setting', () => {
+  for (const app of ['api', 'web', 'backoffice-api', 'backoffice-web']) {
+    const closure = new Set([app]);
+    const queue = [app];
+    while (queue.length > 0)
+      for (const edge of graph.dependencies[queue.pop()] ?? [])
+        if (!closure.has(edge.target)) {
+          closure.add(edge.target);
+          queue.push(edge.target);
+        }
+    const task = `${app}:ci:image`;
+    const settings = (project) =>
+      [...tracked].filter((path) =>
+        new RegExp(`^${graph.nodes[project].data.root}/(?:package|project)\\.json$`, 'u').test(
+          path,
+        ),
+      );
+    const inside = [...closure].flatMap(settings);
+    const outside = Object.keys(graph.nodes)
+      .filter((project) => !closure.has(project) && graph.nodes[project].data.root !== '.')
+      .flatMap(settings);
+    assert.ok(inside.length > 1 && outside.length > 0, task);
+    assert.deepEqual(
+      inside.filter((path) => !tasksOf(path).has(task)),
+      [],
+      `${task}: settings inside the closure`,
+    );
+    assert.deepEqual(
+      outside.filter((path) => tasksOf(path).has(task)),
+      [],
+      `${task}: settings outside the closure`,
+    );
+    assert.ok(tasksOf(`apps/${app}/docker/Dockerfile`).has(task), `${task}: its Dockerfile`);
+  }
+});
+
 // The e2e targets read the production files of the projects the e2e workspace depends on, the project settings and the
 // code files of every project (the graph check). A file of any other project that is neither code nor a project setting
 // (a document, a fixture) therefore selects no e2e target unless the CI pipeline reads it (every row); the surface
