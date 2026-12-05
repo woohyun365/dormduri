@@ -266,10 +266,11 @@ Lifecycle gate, CI summary는 세지 않습니다.
   48분보다 3분·1.5분 크고, 행·profile 구조 상한 52분([Monorepo CI architecture](../../architecture/platform/monorepo-ci.md))
   안입니다. 재실행 셋 모두 가장 긴 job은 Web browser 행(475·443·416s)이었고, attempt 2는 plan job이 264s로 길어 wall이
   738s였습니다.
-- Merge 뒤 전 행 PR 8 run은 #1118 `47439580683`, #1121 `47499099993`·`47500692509`, #1127 `47518844264`, `dev`→`main` 승격 PR
-  #1124 `47511694072`·`47520451461`·`47525014084`·`47526319675`입니다. 2026-12-05(UTC)까지 14행을 모두 돈 성공 run이고, #1089 뒤
-  전 lane 표본처럼 Renovate PR run과 취소·실패 run은 넣지 않았습니다. 분 올림 합은 48·49·50·51·50·49·47·50분, wall은
-  427·435·406·565·505·552·496·419s이고 가장 긴 job은 모두 Web browser 행(319~480s)입니다.
+- Merge 뒤 전 행 PR 8 run(분 올림 합·wall)은 #1118 `47439580683`(48분·427s), #1121
+  `47499099993`(49분·435s)·`47500692509`(50분·406s), #1127 `47518844264`(50분·505s), `dev`→`main` 승격 PR #1124
+  `47511694072`(51분·565s)·`47520451461`(49분·552s)·`47525014084`(47분·496s)·`47526319675`(50분·419s)입니다. 2026-12-05(UTC)까지
+  14행을 모두 돈 성공 run이고, #1089 뒤 전 lane 표본처럼 Renovate PR run과 취소·실패 run은 넣지 않았습니다. 가장 긴 job은 모두 Web
+  browser 행(319~480s)입니다.
 - `dev` push 전체 실행은 실패한 한 행(API integration 2/2, 간헐 실패)을 누락 0·`dev` 실패 1로 나눴고, 실패 job 재실행이
   통과했습니다. 전체 실행의 분 올림 합 49분은 `dev` merge마다 더해집니다.
 - Product lane 없는 PR 가운데 agent code를 바꾼 #1128은 governance profile의 repository policy·repository tools·agent workflow
