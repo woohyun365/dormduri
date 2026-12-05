@@ -569,3 +569,153 @@ test('a Vitest non-TTY tree log keeps its judgment (goal 8 positive control)', (
     'unexpected-reason:sample.test.js > reports the missing citation',
   ]);
 });
+
+// KNU-CFG 14① mutation sweep: the block edges the fixtures above do not reach. A log of two Vitest runs (the unhandled
+// error run, then a run with a failed test, as one runner log holds two commands) ends the unhandled section at the
+// first run's summary, so the second run's `Failed Tests` heading is not an error banner; the code frame and location
+// of an unhandled error are not its reason.
+test('a Vitest unhandled section ends at its summary and its code frame is not a reason (goal 8)', () => {
+  const unhandled = readFileSync(resolve(fixtures, 'vitest-unhandled-error.log'), 'utf8').trimEnd();
+  const twoRuns = logFile('two-runs.log', [
+    unhandled,
+    '',
+    ' RUN  v5.1.2 /tmp/red-fixture/vitest',
+    '',
+    ' ❯ order.test.js (1 test | 1 failed) 24ms',
+    '   × reports the missing citation 2ms',
+    '',
+    '⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯',
+    '',
+    ' FAIL  order.test.js > reports the missing citation',
+    'AssertionError: expected 1 to be 2 // Object.is equality',
+    '',
+    ' ❯ order.test.js:8:13',
+    '      8|   expect(1).toBe(2);',
+    '       |             ^',
+    '',
+    '⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯',
+    '',
+    ' Test Files  1 failed (1)',
+    '      Tests  1 failed (1)',
+  ]);
+  const both = run([
+    '--json',
+    '--log',
+    twoRuns,
+    '--expect',
+    "TypeError: Cannot read properties of null \\(reading 'citation'\\)",
+    '--expect',
+    '^AssertionError',
+  ]);
+  assert.equal(both.code, 0, both.out || both.err);
+  assert.deepEqual(
+    json(both.out).summary,
+    { fail: 2, failures: 2, violations: 0 },
+    'one unhandled block and one FAIL block',
+  );
+  // `null.citation` is only in the code frame (`2|   setTimeout(() => { null.citation; }, 0);`).
+  const frame = run([
+    '--json',
+    '--log',
+    'vitest-unhandled-error.log',
+    '--expect',
+    'null\\.citation',
+  ]);
+  assert.equal(frame.code, 1, frame.err);
+  assert.deepEqual(reasons(frame.out), ['unexpected-reason:Uncaught Exception']);
+});
+
+// A Playwright block body after an attachment section (the retry's error), a code frame and stack that alone name the
+// expected matcher, an indented numbered list in an error (a strict mode violation lists its elements as `1) …`) and
+// the summary of the last of two runs.
+test('a Playwright block reads the retry error after an attachment, not its source, and only 2-space headers (goal 8)', () => {
+  const header = '  1) [chromium] › a.spec.ts:3:5 › shows the page ─────';
+  const summary = ['', '  1 failed', '    [chromium] › a.spec.ts:3:5 › shows the page ─────'];
+  const retried = run([
+    '--json',
+    '--log',
+    logFile('retried.log', [
+      'Running 1 test using 1 worker',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › shows the page (1.0s)',
+      '  ✘  2 [chromium] › a.spec.ts:3:5 › shows the page (retry #1) (1.0s)',
+      '',
+      header,
+      '    Error: expect(locator).toBeVisible() failed',
+      '    attachment #1: screenshot (image/png) ──────────',
+      '    test-results/a-shows-the-page-chromium/test-failed-1.png',
+      '    ────────────────────────────────────────────────',
+      '    Retry #1 ───────────────────────────────────────',
+      "    Error: ENOENT: no such file or directory, open 'fixture.json'",
+      ...summary,
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(retried.code, 1, retried.err);
+  assert.deepEqual(reasons(retried.out), ['unexpected-signature:ENOENT']);
+  const sourceOnly = run([
+    '--json',
+    '--log',
+    logFile('source-only.log', [
+      'Running 1 test using 1 worker',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › shows the page (1.0s)',
+      '',
+      header,
+      '    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3000/',
+      "    > 4 |   await expect(page.getByRole('heading')).toBeVisible();",
+      '        |                                            ^',
+      '      at /tmp/red-fixture/e2e/a.spec.ts:4:43',
+      ...summary,
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(sourceOnly.code, 1, sourceOnly.err);
+  assert.deepEqual(reasons(sourceOnly.out), [
+    'unexpected-reason:[chromium] › a.spec.ts:3:5 › shows the page',
+  ]);
+  const strict = run([
+    '--json',
+    '--log',
+    logFile('strict.log', [
+      'Running 1 test using 1 worker',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › shows the page (1.0s)',
+      '',
+      header,
+      "    Error: locator.click: Error: strict mode violation: getByRole('button') resolved to 2 elements:",
+      "        1) <button type=\"submit\">Save</button> aka getByRole('button', { name: 'Save' })",
+      "        2) <button type=\"button\">Cancel</button> aka getByRole('button', { name: 'Cancel' })",
+      '',
+      '    Call log:',
+      "      - waiting for getByRole('button')",
+      ...summary,
+    ]),
+    '--expect',
+    'strict mode violation',
+  ]);
+  assert.equal(strict.code, 0, strict.out || strict.err);
+  assert.deepEqual(json(strict.out).summary, { fail: 1, failures: 1, violations: 0 });
+  // The count is the last run's summary, as a node --test or Vitest log is read.
+  const twoRuns = run([
+    '--json',
+    '--log',
+    logFile('two-runs.log', [
+      'Running 1 test using 1 worker',
+      header,
+      '    Error: expect(locator).toBeVisible() failed',
+      '',
+      '  1 failed',
+      'Running 2 tests using 1 worker',
+      header,
+      '    Error: expect(locator).toBeVisible() failed',
+      '  2) [chromium] › a.spec.ts:9:5 › shows the menu ─────',
+      '    Error: expect(locator).toBeVisible() failed',
+      '',
+      '  2 failed',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(twoRuns.code, 0, twoRuns.out || twoRuns.err);
+  assert.equal(json(twoRuns.out).summary.fail, 2);
+});

@@ -13,7 +13,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { runClaudePreflight } from '../../../agents/claude/session-preflight.mjs';
+import {
+  runClaudePreflight,
+  withClaudeHookDeadline,
+} from '../../../agents/claude/session-preflight.mjs';
 
 const cli = new URL('../../../agents/claude/session-preflight.mjs', import.meta.url).pathname;
 function fixture(t) {
@@ -432,4 +435,69 @@ test('under a deadline each git call takes the time left; without one the 5 seco
   assert.deepEqual(withDeadline.diagnostics, []);
   assert.equal(withDeadline.clean, true);
   assert.deepEqual(without.diagnostics, ['git-status-unavailable']);
+});
+// The edges the real clock does not reach (14① mutation sweep). With the clock held still in the child, a call its own
+// timeout killed ends the preflight as the deadline passing does: its diagnostic is git-deadline-exceeded, not
+// git-status-unavailable, and no git call runs after it; a deadline of now has already passed, so no git call runs.
+// The shim logs each call's arguments before `status` sleeps.
+function loggingGit(t, seconds) {
+  const dir = mkdtempSync(join(tmpdir(), 'claude-preflight-logging-git-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const log = join(dir, 'calls.log');
+  writeFileSync(
+    join(dir, 'git'),
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> "${log}"\nfor arg in "$@"; do\n  if [ "$arg" = status ]; then sleep ${seconds} </dev/null >/dev/null 2>&1; break; fi\ndone\nexec "${real}" "$@"\n`,
+    { mode: 0o755 },
+  );
+  const calls = () =>
+    existsSync(log)
+      ? readFileSync(log, 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => line.split(' '))
+      : [];
+  return { dir, calls };
+}
+function heldClockPreflight(root, shim, deadlineIn) {
+  const module = new URL('../../../agents/claude/session-preflight.mjs', import.meta.url).href;
+  const script = `import { runClaudePreflight } from ${JSON.stringify(module)};
+const [root, deadlineIn] = process.argv.slice(1);
+const start = Date.now();
+Date.now = () => start;
+const { diagnostics } = runClaudePreflight({ root, mode: 'fresh', deadline: start + Number(deadlineIn) });
+process.stdout.write(JSON.stringify(diagnostics));`;
+  return new Promise((done, failed) =>
+    execFile(
+      process.execPath,
+      ['--input-type=module', '-e', script, root, String(deadlineIn)],
+      { encoding: 'utf8', env: { ...process.env, PATH: `${shim}:${process.env.PATH}` } },
+      (error, stdout, stderr) =>
+        error ? failed(new Error(stderr || error.message)) : done(JSON.parse(stdout)),
+    ),
+  );
+}
+test('with the clock held, a call its timeout killed or a deadline of now ends the preflight with no later git call (S176)', async (t) => {
+  const { root } = fixture(t);
+  const killed = loggingGit(t, 3);
+  assert.deepEqual(await heldClockPreflight(root, killed.dir, 500), ['git-deadline-exceeded']);
+  const calls = killed.calls();
+  const status = calls.findIndex((args) => args.includes('status'));
+  assert.ok(status >= 0, calls.map((args) => args.join(' ')).join('\n'));
+  assert.deepEqual(calls.slice(status + 1), [], 'S176: a git call ran after the killed one');
+  const now = loggingGit(t, 0);
+  assert.deepEqual(await heldClockPreflight(root, now.dir, 0), ['git-deadline-exceeded']);
+  assert.deepEqual(now.calls(), [], 'S176: a git call ran at a deadline of now');
+});
+test('a hook deadline ends with its scope (S176)', (t) => {
+  const { root } = fixture(t);
+  assert.deepEqual(
+    withClaudeHookDeadline(Date.now() - 1, () => runClaudePreflight({ root }).diagnostics),
+    ['git-deadline-exceeded'],
+  );
+  assert.deepEqual(
+    runClaudePreflight({ root }).diagnostics,
+    [],
+    'S176: the deadline outlived its scope',
+  );
 });

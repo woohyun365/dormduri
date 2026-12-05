@@ -333,3 +333,39 @@ test('without the binding an app docker path keeps its app domain (#1120)', (t) 
   });
   assert.deepEqual(sources['scripts/infra/legacy.mjs'].domains, []);
 });
+
+// All four infrastructure keys are read with their excludes: a binding whose rows name app paths makes each one
+// infrastructure, and an excluded path keeps its app domain (14① mutation sweep: the repository binding keeps these
+// rows under `infra/`, where the prefix rule already says infrastructure).
+test('each infrastructure key of a binding is read with its excludes (#1120)', (t) => {
+  const root = bindingRepository(
+    t,
+    [
+      '| 키 | 값 |',
+      '| --- | --- |',
+      '| `repo-structure.infra-runtime` | `apps/*/docker/**`. 제외: `!apps/*/docker/README.md` |',
+      '| `repo-structure.infra-scripts` | `apps/*/infra-scripts/**` |',
+      '| `repo-structure.db-ops` | `apps/*/db-ops/**` |',
+      '| `repo-structure.obs-config` | `apps/*/otel/**` |',
+      '',
+    ].join('\n'),
+  );
+  const paths = [
+    'apps/web/docker/Dockerfile',
+    'apps/web/infra-scripts/build.sh',
+    'apps/api/db-ops/restore.sh',
+    'apps/web/otel/collector.yml',
+  ];
+  const sources = classify([...paths, 'apps/web/docker/README.md'], { root });
+  for (const path of paths)
+    assert.deepEqual(
+      sources[path],
+      { kind: 'changed-file', owner: 'infrastructure', domains: ['infrastructure'] },
+      path,
+    );
+  assert.deepEqual(sources['apps/web/docker/README.md'], {
+    kind: 'owner-readme',
+    owner: 'frontend',
+    domains: ['frontend'],
+  });
+});

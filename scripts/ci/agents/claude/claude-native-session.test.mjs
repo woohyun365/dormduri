@@ -2220,21 +2220,35 @@ const readDecision = (output) => output?.hookSpecificOutput?.permissionDecision 
 
 test('a read role Glob whose pattern reaches outside the read scope is denied and recorded (S189)', (t) => {
   const run = globReadRun(t);
+  // Each case with the directory it reaches: the first branch that leaves decides, and the reach stops at the first
+  // wildcard segment. A brace without a comma and an unclosed one stay literal, and the braces inside them are read.
   const outside = [
-    ['an absolute pattern', `${run.root}/docs/other/*.md`],
-    ['an absolute pattern outside the repository', '/etc/*'],
-    ['a pattern that steps out with ..', '../other/*.md'],
-    ['a pattern that steps out after a wildcard', '*/../../other/*.md'],
-    ['a brace with one branch outside', '{*.md,../other/*.md}'],
-    ['a nested brace with one branch outside', 'sub/{*.md,{x,../../other}/*.md}'],
+    ['an absolute pattern', `${run.root}/docs/other/*.md`, 'docs/other'],
+    ['an absolute pattern outside the repository', '/etc/*', '/etc'],
+    ['a pattern that steps out with ..', '../other/*.md', 'docs/other'],
+    ['a pattern that steps out after a wildcard', '*/../../other/*.md', 'docs/other'],
+    ['a brace with one branch outside', '{*.md,../other/*.md}', 'docs/other'],
+    ['a nested brace with one branch outside', 'sub/{*.md,{x,../../other}/*.md}', 'docs/other'],
+    ['a wildcard segment before a literal one', '../*/inside/*.md', 'docs'],
+    [
+      'a brace without a comma before one with a branch outside',
+      '{a}/{*.md,../../other/*.md}',
+      'docs/other',
+    ],
+    [
+      'an unclosed brace before one with a branch outside',
+      '{x/{*.md,../../other/*.md}',
+      'docs/other',
+    ],
+    ['a branch outside before one reaching the root', '{../other/*.md,../../**}', 'docs/other'],
   ];
-  for (const [kind, pattern] of outside) {
+  for (const [kind, pattern, reach] of outside) {
     const out = run.guard({ pattern, path: 'docs/inside' });
     assert.equal(readDecision(out), 'deny', `S189: ${kind} passed`);
     assert.match(
       out.hookSpecificOutput.permissionDecisionReason,
       new RegExp(
-        `^KNU read: Glob pattern ${pattern.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')} with path docs/inside reaches `,
+        `^KNU read: Glob pattern ${pattern.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')} with path docs/inside reaches ${reach}, outside `,
         'u',
       ),
       kind,
@@ -2260,6 +2274,32 @@ test('a read role Glob whose pattern reaches outside the read scope is denied an
   assert.equal(run.denials().at(-1).reason, 'pattern-whole-repository');
 });
 
+// The brace branches are counted up to 256: a pattern with more cannot be checked branch by branch, so with its task it
+// is denied as a pattern outside the read scope, and without it (no read scope to keep) it passes as before.
+test('a read role Glob past 256 brace branches is denied with its task only (S189)', (t) => {
+  const run = globReadRun(t);
+  const braces = (count) =>
+    `{../inside/a,${Array.from({ length: count - 1 }, (_, index) => `b${index}`).join(',')}}/*.md`;
+  assert.deepEqual(
+    run.guard({ pattern: braces(256), path: 'docs/inside' }),
+    {},
+    'S189: 256 branches',
+  );
+  const over = braces(257);
+  const out = run.guard({ pattern: over, path: 'docs/inside' });
+  assert.equal(readDecision(out), 'deny', 'S189: 257 branches passed');
+  assert.match(out.hookSpecificOutput.permissionDecisionReason, /more than 256 brace branches/u);
+  assert.deepEqual(
+    run.guard({ pattern: over, path: 'docs/inside' }, { agent: 'unbound-agent' }),
+    {},
+    'S189: 257 branches without the task',
+  );
+  assert.deepEqual(
+    run.denials().map(({ pattern, reason }) => [pattern, reason]),
+    [[over, 'pattern-outside-read-paths']],
+  );
+});
+
 test('a read role Glob whose pattern stays inside passes and the path rules are unchanged (S189)', (t) => {
   const run = globReadRun(t);
   for (const [kind, pattern] of [
@@ -2269,6 +2309,7 @@ test('a read role Glob whose pattern stays inside passes and the path rules are 
     ['a brace whose branches all stay inside', '{*.md,sub/*.md,../inside/*.md}'],
     ['an absolute pattern inside', `${run.root}/docs/inside/**/*.md`],
     ['a numeric range', 'sub/b{1..3}.md'],
+    ['an escaped comma that keeps the brace one branch', '{a\\,../../other}/*.md'],
   ])
     assert.deepEqual(run.guard({ pattern, path: 'docs/inside' }), {}, `S189: ${kind}`);
   // Grep's pattern is a regular expression and its glob a file name filter: neither is read as a path.

@@ -480,9 +480,51 @@ test('a search exit the command line shows as its own, found, a file or past the
     'git grep of an ignored root': ['$ git grep -n x -- .plans', 'git grep exit=1'],
     'a search exit of another tool': ['$ git grep -n x | cut -c1-9', 'rg exit=0'],
     'a step exit between': ['$ rg -n x src | cut -c1-80', 'exit=0', 'rg exit=0'],
+    'a step exit between an ignored-root search and its exit': [
+      '$ rg -n x .plans',
+      'exit=0',
+      'rg exit=1',
+    ],
     'no command line': ['15:19개', 'rg exit=0 label=F2-owner-19', 'rg exit=1 label=gone'],
+    // Mutation sweep edges: a quote left open after a command word, a note after a command, a long option value that
+    // would otherwise shift the pattern, and a last segment that is a shell variable.
+    'a quote left open in a later stage': ['$ rg -n x src | grep -v "a b', 'rg exit=0'],
+    'a note after a command stage': ['$ rg -n x src | cut -c1-80 | 6~15줄 제외', 'rg exit=0'],
+    'an ignored root as the pattern after a long option value': [
+      "$ rg --glob '*.md' .plans docs",
+      'rg exit=1',
+    ],
+    'a last segment that is a shell variable': ['$ rg -n x .artifacts/plans/$LOG', 'rg exit=1'],
   };
   for (const [name, lines] of Object.entries(cases)) assert.deepEqual(quiet(lines), [], name);
+});
+
+// The same mutation sweep edges in the warning direction: each command line below is a piped search whose exit is
+// the pipe end's, or an rg search of a directory under an ignored root, and gives its one warning at the exit line.
+test('a redirection, a later pipeline, an assignment, git -C, an option form or -- keeps the warning (KNU-CFG 14① goal 9)', () => {
+  const pipe = 'pipe-exit-without-results';
+  const ignored = 'ignored-root-search';
+  const cases = {
+    'stderr joined to the pipe': ['$ rg -n x src 2>&1 | cut -c1-80', 'rg exit=0', pipe],
+    'stderr of the last stage to a file': [
+      '$ rg -n x src | cut -c1-80 2>/dev/null',
+      'rg exit=0',
+      pipe,
+    ],
+    'a pipeline after ||': ['$ rg -n x src | cut -c1-80 || true', 'rg exit=0', pipe],
+    'an assignment before a later command': ['$ rg -n x src | LC_ALL=C sort', 'rg exit=0', pipe],
+    'git grep': ['$ git grep -n x | cut -c1-80', 'git grep exit=0', pipe],
+    'git -C before grep': ['$ git -C ../repo grep -n x | cut -c1-80', 'git grep exit=0', pipe],
+    'a long option with its value after =': ['$ rg --glob=*.md x .plans', 'rg exit=1', ignored],
+    'a -e pattern': ['$ rg -n -e x .plans', 'rg exit=1', ignored],
+    'operands after --': ['$ rg -n -- -x .plans', 'rg exit=1', ignored],
+  };
+  for (const [name, [command, exit, kind]] of Object.entries(cases))
+    assert.deepEqual(
+      json(logCheck([command, exit, 'exit=0']).out).warnings.map(({ kind, line }) => [kind, line]),
+      [[kind, 3]],
+      name,
+    );
 });
 
 // P6 ③ review round 1 (m1-F3·m2-F4, m2-F3): a suggestion copies the token the fragment is a token of, not the first
