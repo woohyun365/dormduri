@@ -647,6 +647,10 @@ test('scripts that CI tasks run or that project files reference select those tas
 // name outside the API project is listed (git ls-files, readdir) and must be a directory of the apiTestReads input.
 const JOINED_API_TEST_ROOTS = new Map([
   ['docs/policies', 'pair-only-policy-boundary.spec.ts joins the policy documents it reads'],
+  [
+    'apps/api/docker',
+    'lightsail-secret-delivery.spec.ts joins the image files it reads (Dockerfile, entrypoint, secret-mount contract)',
+  ],
 ]);
 // The same for the infra contract specs (infra/<component>/test/), against the infraContractReads input.
 const JOINED_INFRA_CONTRACT_ROOTS = new Map();
@@ -695,7 +699,12 @@ const READ_SUITES = {
   api: {
     task: 'api:ci:test:unit',
     sources: () => [...tracked].filter(isApiTestFile),
-    ownPath: (path) => path === 'apps/api' || path.startsWith('apps/api/'),
+    // The API project's default input leaves its docker/ directory to the image target (nx.json `default`), so an API test
+    // that reads an image file must name it in an input like any file outside the project.
+    ownPath: (path) =>
+      (path === 'apps/api' || path.startsWith('apps/api/')) &&
+      path !== 'apps/api/docker' &&
+      !path.startsWith('apps/api/docker/'),
     input: 'apiTestReads',
     joinedRoots: JOINED_API_TEST_ROOTS,
     nonPathLiterals: API_TEST_NON_PATH_LITERALS,

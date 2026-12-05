@@ -124,6 +124,7 @@
       "{workspaceRoot}/packages/database/prisma/role-grants/**/*"
     ],
     "apiTestReads": [
+      "{workspaceRoot}/apps/api/docker/Dockerfile",
       "{workspaceRoot}/docs/architecture/backend/runtime-composition-and-process-state.md",
       "{workspaceRoot}/docs/architecture/platform/production-runtime-topology.md",
       "{workspaceRoot}/docs/policies/README.md",
