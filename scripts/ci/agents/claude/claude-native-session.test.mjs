@@ -2274,29 +2274,92 @@ test('a read role Glob whose pattern reaches outside the read scope is denied an
   assert.equal(run.denials().at(-1).reason, 'pattern-whole-repository');
 });
 
-// The brace branches are counted up to 256: a pattern with more cannot be checked branch by branch, so with its task it
-// is denied as a pattern outside the read scope, and without it (no read scope to keep) it passes as before.
-test('a read role Glob past 256 brace branches is denied with its task only (S189)', (t) => {
+// The brace branches and the braces are counted up to 256: a pattern with more cannot be checked branch by branch, so it
+// is denied, with its task as a pattern outside the read scope and without it as a whole-repository search (review
+// round 1 m1-F7·m2-F4: an unchecked branch may reach the root).
+test('a read role Glob past 256 brace branches or braces is denied, without its task as well (S189)', (t) => {
   const run = globReadRun(t);
   const braces = (count) =>
     `{../inside/a,${Array.from({ length: count - 1 }, (_, index) => `b${index}`).join(',')}}/*.md`;
-  assert.deepEqual(
-    run.guard({ pattern: braces(256), path: 'docs/inside' }),
-    {},
-    'S189: 256 branches',
-  );
-  const over = braces(257);
-  const out = run.guard({ pattern: over, path: 'docs/inside' });
-  assert.equal(readDecision(out), 'deny', 'S189: 257 branches passed');
-  assert.match(out.hookSpecificOutput.permissionDecisionReason, /more than 256 brace branches/u);
-  assert.deepEqual(
-    run.guard({ pattern: over, path: 'docs/inside' }, { agent: 'unbound-agent' }),
-    {},
-    'S189: 257 branches without the task',
-  );
+  for (const [kind, pattern] of [
+    ['256 branches', braces(256)],
+    ['256 braces', `${'{a}'.repeat(256)}/*.md`],
+  ])
+    for (const agent of ['unbound-agent', 'glob-agent'])
+      assert.deepEqual(
+        run.guard({ pattern, path: 'docs/inside' }, { agent }),
+        {},
+        `S189: ${kind} (${agent})`,
+      );
+  const over = [
+    ['257 branches', braces(257)],
+    ['257 braces', `${'{a}'.repeat(257)}/*.md`],
+  ];
+  for (const [kind, pattern] of over)
+    for (const agent of ['unbound-agent', 'glob-agent']) {
+      const out = run.guard({ pattern, path: 'docs/inside' }, { agent });
+      assert.equal(readDecision(out), 'deny', `S189: ${kind} passed (${agent})`);
+      assert.match(
+        out.hookSpecificOutput.permissionDecisionReason,
+        /has more than 256 brace branches or braces to check/u,
+        kind,
+      );
+    }
   assert.deepEqual(
     run.denials().map(({ pattern, reason }) => [pattern, reason]),
-    [[over, 'pattern-outside-read-paths']],
+    over.map(([, pattern]) => [pattern, 'pattern-outside-read-paths']),
+  );
+});
+
+// Review round 1 (m1-F3): the expansion takes a step a brace, so a pattern of thousands of braces is denied by the brace
+// count before it is expanded (expanding it overflowed the stack, and the hook ended without a decision).
+test('a read role Glob of 20000 braces is denied without expanding them (S189)', (t) => {
+  const run = globReadRun(t);
+  const pattern = `{../other/*.md,${'{a}'.repeat(20000)}}`;
+  for (const agent of ['glob-agent', 'unbound-agent']) {
+    const out = run.guard({ pattern, path: 'docs/inside' }, { agent });
+    assert.equal(readDecision(out), 'deny', `S189: 20000 braces passed (${agent})`);
+    assert.match(
+      out.hookSpecificOutput.permissionDecisionReason,
+      /has more than 256 brace branches or braces to check/u,
+    );
+  }
+  assert.deepEqual(
+    run.denials().map(({ pattern: denied, reason }) => [denied, reason]),
+    [[pattern, 'pattern-outside-read-paths']],
+  );
+});
+
+// Review round 1 (m1-F1·m2-F1): a `..` segment or an absolute start can form across a brace edge (a dot before a brace
+// of dots, an empty branch) or from escaped dots, so each expanded branch is judged, not the pattern text.
+test('a read role Glob whose outside branch forms across a brace edge or from escapes is denied (S189)', (t) => {
+  const run = globReadRun(t);
+  const outside = [
+    ['a dot before a brace of dots', '.{.,x}/other/*.md', 'docs/other'],
+    ['an empty branch before a dot', '{,.}./other/*.md', 'docs/other'],
+    ['an empty branch before a slash', '{x,}/etc/*', '/etc'],
+    ['escaped dots', '\\.\\./other/*.md', 'docs/other'],
+  ];
+  for (const [kind, pattern, reach] of outside) {
+    const out = run.guard({ pattern, path: 'docs/inside' });
+    assert.equal(readDecision(out), 'deny', `S189: ${kind} passed`);
+    assert.match(
+      out.hookSpecificOutput.permissionDecisionReason,
+      new RegExp(`reaches ${reach}, outside `, 'u'),
+      kind,
+    );
+  }
+  assert.deepEqual(
+    run.denials().map(({ pattern, reason }) => [pattern, reason]),
+    outside.map(([, pattern]) => [pattern, 'pattern-outside-read-paths']),
+  );
+  // Without the task, a branch reaching the root through a brace edge is still a whole-repository search.
+  assert.equal(
+    readDecision(
+      run.guard({ pattern: '.{.,x}/.{.,x}/**', path: 'docs/inside' }, { agent: 'unbound-agent' }),
+    ),
+    'deny',
+    'S189: a root branch across brace edges without the task',
   );
 });
 

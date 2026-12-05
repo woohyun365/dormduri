@@ -527,6 +527,19 @@ test('a redirection, a later pipeline, an assignment, git -C, an option form or 
     );
 });
 
+// KNU-CFG 14① review round 1 (m2-F3): a blank line between a search command line and its exit line is not a result
+// line (an `echo` before the exit line prints one), so a piped search with only a blank line keeps the warning; a
+// result line still answers it.
+test('a blank line before a piped search exit is not a result line (KNU-CFG 14① goal 9)', () => {
+  const warnings = (lines) =>
+    json(logCheck(lines).out).warnings.map(({ kind, line }) => [kind, line]);
+  const command = '$ rg -n x src | cut -c1-80; echo; echo "rg exit=$?"';
+  assert.deepEqual(warnings([command, '', 'rg exit=0', 'exit=0']), [
+    ['pipe-exit-without-results', 4],
+  ]);
+  assert.deepEqual(warnings([command, 'src/a.md:1:x', '', 'rg exit=0', 'exit=0']), []);
+});
+
 // P6 ③ review round 1 (m1-F3·m2-F4, m2-F3): a suggestion copies the token the fragment is a token of, not the first
 // token holding it as a substring, and a backtick of the log line is not part of a suggestion.
 test('a suggestion copies the token that holds the fragment as a token and leaves out backticks', () => {

@@ -208,13 +208,19 @@ const classify = (paths, options = {}) => {
     ]),
   );
 };
-function bindingRepository(t, binding) {
+function bindingRepository(t, binding, files = {}) {
   const root = mkdtempSync(join(tmpdir(), 'domain-guide-binding-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  if (binding !== undefined) {
-    const path = join(root, 'docs/development/agent-workflows/domain/knu-binding.md');
+  const documents = {
+    ...(binding === undefined
+      ? {}
+      : { 'docs/development/agent-workflows/domain/knu-binding.md': binding }),
+    ...files,
+  };
+  for (const [relativePath, text] of Object.entries(documents)) {
+    const path = join(root, relativePath);
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, binding);
+    writeFileSync(path, text);
   }
   return root;
 }
@@ -367,5 +373,33 @@ test('each infrastructure key of a binding is read with its excludes (#1120)', (
     kind: 'owner-readme',
     owner: 'frontend',
     domains: ['frontend'],
+  });
+});
+
+// Review round 1 (m1-F6·m2-F2): the registry reads the binding rows it classifies by, not the whole review criteria
+// catalog, so a catalog part the criteria loader refuses (a pack section without a path key, another row without a
+// path) does not drop the shared-contract row. A row without a path is no row: its class keeps the fallback.
+test('a binding row is read when another part of the review criteria catalog is refused (#1085)', (t) => {
+  const table = (rows) => ['| 키 | 값 |', '| --- | --- |', ...rows, ''].join('\n');
+  const legal = '| `repo-structure.shared-contract` | `packages/legal/contract/` |';
+  const roots = [
+    bindingRepository(t, table([legal, '| `repo-structure.be-src` | 없음 |'])),
+    bindingRepository(t, table([legal]), {
+      'docs/development/agent-workflows/domain/swe-web/fe.md': '## components\n\n본문\n',
+    }),
+  ];
+  for (const root of roots)
+    assert.deepEqual(
+      classify(['packages/legal/contract/src/x.ts'], { root })['packages/legal/contract/src/x.ts'],
+      { kind: 'contract', owner: 'shared-contract', domains: ['legal-policy', 'shared-contract'] },
+      root,
+    );
+  const pathless = classify(['packages/shared/src/sample/index.ts'], {
+    root: bindingRepository(t, table(['| `repo-structure.shared-contract` | 없음 |'])),
+  });
+  assert.deepEqual(pathless['packages/shared/src/sample/index.ts'], {
+    kind: 'contract',
+    owner: 'shared-contract',
+    domains: ['shared-contract'],
   });
 });

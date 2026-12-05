@@ -608,10 +608,11 @@ test('a Vitest unhandled section ends at its summary and its code frame is not a
     '^AssertionError',
   ]);
   assert.equal(both.code, 0, both.out || both.err);
+  // The count is the last run's summary (review round 1 m1-F4); the blocks are every run's.
   assert.deepEqual(
     json(both.out).summary,
-    { fail: 2, failures: 2, violations: 0 },
-    'one unhandled block and one FAIL block',
+    { fail: 1, failures: 2, violations: 0 },
+    'the second run fails one test; one unhandled block and one FAIL block',
   );
   // `null.citation` is only in the code frame (`2|   setTimeout(() => { null.citation; }, 0);`).
   const frame = run([
@@ -718,4 +719,52 @@ test('a Playwright block reads the retry error after an attachment, not its sour
   ]);
   assert.equal(twoRuns.code, 0, twoRuns.out || twoRuns.err);
   assert.equal(json(twoRuns.out).summary.fail, 2);
+});
+
+// Review round 1 (m1-F4): the Playwright `<n> failed` count and the Vitest `Errors` and `Test Files` counts are the last
+// run's, as the node --test `ℹ fail` and Vitest `Tests` counts are, so an earlier run's failure does not make a log
+// whose last run passed a RED.
+test('an earlier run failure does not count when the last run passed (goal 8)', () => {
+  const playwright = run([
+    '--json',
+    '--log',
+    logFile('passed-after-failed.log', [
+      'Running 1 test using 1 worker',
+      '  1) [chromium] › a.spec.ts:3:5 › shows the page ─────',
+      '    Error: expect(locator).toBeVisible() failed',
+      '',
+      '  1 failed',
+      'Running 1 test using 1 worker',
+      '  ✓  1 [chromium] › a.spec.ts:3:5 › shows the page (120ms)',
+      '',
+      '  1 passed (1.2s)',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(playwright.code, 1, playwright.out || playwright.err);
+  assert.deepEqual(reasons(playwright.out), ['no-failure:']);
+  assert.equal(json(playwright.out).summary.fail, 0);
+  const unhandled = readFileSync(resolve(fixtures, 'vitest-unhandled-error.log'), 'utf8').trimEnd();
+  const vitest = run([
+    '--json',
+    '--log',
+    logFile('vitest-passed-after-error.log', [
+      unhandled,
+      '',
+      ' RUN  v5.1.2 /tmp/red-fixture/vitest',
+      '',
+      ' ✓ order.test.js (1 test) 2ms',
+      '',
+      ' Test Files  1 passed (1)',
+      '      Tests  1 passed (1)',
+      '   Start at  20:40:00',
+      '   Duration  100ms',
+    ]),
+    '--expect',
+    "TypeError: Cannot read properties of null \\(reading 'citation'\\)",
+  ]);
+  assert.equal(vitest.code, 1, vitest.out || vitest.err);
+  assert.deepEqual(reasons(vitest.out), ['no-failure:']);
+  assert.equal(json(vitest.out).summary.fail, 0);
 });
