@@ -103,10 +103,13 @@ UI의 시각적 방향·reference·화면 비평을 다루면 Plan 여부와 무
   문서·PR·artifact에 복사하지 않습니다. 실제 비밀을 읽어 권한을 시험하지 않습니다.
 - Agent가 실행한 cloud·SaaS CLI의 출력은 stdout과 stderr를 합쳐(`2>&1`) 식별자 mask를 거친 뒤 화면에 둡니다. 권한 거부
   오류 문장도 식별자를 담습니다. Mask는 공용 도구 `<명령> 2>&1 | node scripts/htyc.mjs common:identifier-mask`(파일은
-  인자로 받음)로 합니다. 도구는 형태마다 문맥(계정 key, registry·sign-in host, URL 경로, ARN, IAM ID 접두, activation key,
-  유효한 주소)으로 찾아 `[masked:<종류>]`로 바꾸고 줄과 나머지 글자는 그대로 둡니다. 도구를 쓸 수 없는 환경에서는 platform
-  차이가 없는 도구(Python 등)로 같은 형태를 가립니다. 식별자는 변수로만 다루며 출력하지 않습니다. 문맥 없이 혼자 찍힌
-  값(`--output text`로 뽑은 계정 ID 등)은 도구도 가리지 않으니 출력하지 않습니다. 가릴 형태는 계정 ID(AWS는 ARN 안·
+  인자로 받음)로 하고, 명령 자신의 exit는 `set -o pipefail`이나 `${PIPESTATUS[0]}`로 봅니다. 도구는 모양이 흔한 형태(12자리
+  숫자, activation code)를 문맥(계정 key와 그 표 칸·ECR `registry with id` 문장·`UserId`·`AccountIds` 목록·`supportCode`,
+  registry·sign-in host, URL 경로, ARN, IAM ID 접두, activation key)으로, 모양이 고유한 형태(email, instance ID, 유효한 주소와
+  그 주소를 dash로 적은 EC2·SSM host 이름)를 모양으로 찾아 `[masked:<종류>]`로 바꾸고 줄과 나머지 글자는 그대로 둡니다.
+  도구를 쓸 수 없는 환경에서는 platform 차이가 없는 도구(Python 등)로 같은 형태를 가립니다. 식별자는 변수로만 다루며
+  출력하지 않습니다. 문맥 없이 혼자 찍힌 값(`--output text`로 뽑은 계정 ID, 표 header 행 아래 값 행, 줄을 바꾼 YAML 목록 값
+  등)은 도구도 가리지 않으니 `--output json`으로 뽑거나 출력하지 않습니다. 가릴 형태는 계정 ID(AWS는 ARN 안·
   `Account` 필드 같은 계정 문맥의 12자리 숫자와 ECR registry host·console sign-in URL 안의 값), SSO 역할·사용자
   이름(`AWSReservedSSO_<set>_<suffix>/<user>`), IAM unique ID(`AROA`·`AIDA`·`AKIA`·`ASIA` 등 접두와 assumed role의
   `<ID>:<session>`), IPv4·IPv6 주소, resource 식별자(`arn:aws:` 등과 instance·managed node ID), activation code·ID, email
@@ -116,7 +119,8 @@ UI의 시각적 방향·reference·화면 비평을 다루면 Plan 여부와 무
   다른 활성 session/Team, 사용자 보호 파일·공통 설정을 보존하고 runtime 상태는 지원되는 exact-scope lifecycle로 다룹니다.
   증거가 없으면 보존하며 전체 state 삭제나 수동 JSON 재작성으로 복구를 가장하지 않습니다.
 - 비가역 로컬 작업(DB reset·volume 삭제·전역 `docker system prune`·백업 삭제)은 agent가 실행하지 않고 사람이 실행합니다.
-  필요하면 멈추고 명령·영향·되돌림 방법을 적어 묻습니다.
+  필요하면 멈추고 명령·영향·되돌림 방법을 적어 묻습니다. test·검증 명령이 스스로 만들고 지우는 임시 schema·container는 이
+  항목 밖입니다.
 - 전역 설정이나 기존 허용 규칙의 변경이 필요하면 정확한 파일·diff·명령·영향·백업/복구를 먼저 제시하고 별도 권한을 받습니다.
   Repository 구현 요청을 홈 전체 변경 권한으로 확대하지 않습니다.
 - 읽기 전용 점검에서도 package wrapper·lifecycle hook이 설치·purge를 선행할 수 있습니다. 실제 entrypoint를 확인하고,
