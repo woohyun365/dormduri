@@ -1,0 +1,259 @@
+[WebServer] $ node ../../scripts/ci/product/prepare-next-standalone.mjs --web-root=.
+
+Running 6 tests using 4 workers
+
+  ✘  1 [desktop-chromium] › e2e/not-found.spec.ts:36:3 › 없는 주소 › 사이트 안 link로 온 없는 주소에서 이전 화면으로는 그 화면으로 돌아간다 (11.0s)
+  ✘  3 [mobile-chromium] › e2e/not-found.spec.ts:10:3 › 없는 주소 › HTTP 404와 한국어 제목, 홈으로 link를 보이고 검색 색인에서 뺀다 (11.3s)
+  ✘  2 [desktop-chromium] › e2e/not-found.spec.ts:10:3 › 없는 주소 › HTTP 404와 한국어 제목, 홈으로 link를 보이고 검색 색인에서 뺀다 (11.4s)
+  ✘  6 [mobile-chromium] › e2e/not-found.spec.ts:36:3 › 없는 주소 › 사이트 안 link로 온 없는 주소에서 이전 화면으로는 그 화면으로 돌아간다 (10.5s)
+  ✘  4 [desktop-chromium] › e2e/not-found.spec.ts:26:3 › 없는 주소 › 직접 연 없는 주소에서 이전 화면으로는 홈으로 간다 (31.2s)
+  ✘  5 [mobile-chromium] › e2e/not-found.spec.ts:26:3 › 없는 주소 › 직접 연 없는 주소에서 이전 화면으로는 홈으로 간다 (30.9s)
+
+
+  1) [desktop-chromium] › e2e/not-found.spec.ts:10:3 › 없는 주소 › HTTP 404와 한국어 제목, 홈으로 link를 보이고 검색 색인에서 뺀다 
+
+    Error: expect(page).toHaveTitle(expected) failed
+
+    Expected: "돔두리 | 페이지를 찾을 수 없어요"
+    Received: "돔두리"
+    Timeout:  10000ms
+
+    Call log:
+      - Expect "toHaveTitle" with timeout 10000ms
+        24 × locator resolved to <html lang="ko" class="rUaGEa_variable">…</html>
+           - unexpected value "돔두리"
+
+
+      12 |
+      13 |     expect(response?.status()).toBe(404);
+    > 14 |     await expect(page).toHaveTitle(`${brandName} | ${notFoundCopy.title}`);
+         |                        ^
+      15 |     await expect(page.getByRole('heading', { level: 1, name: notFoundCopy.title })).toBeVisible();
+      16 |     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+      17 |     await expect(
+        at /tmp/red-fixture/playwright/apps/web/e2e/not-found.spec.ts:14:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-HTTP-404와-한국어-제목-홈으로-link를-보이고-검색-색인에서-뺀다-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-HTTP-404와-한국어-제목-홈으로-link를-보이고-검색-색인에서-뺀다-desktop-chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/not-found-없는-주소-HTTP-404와-한국어-제목-홈으로-link를-보이고-검색-색인에서-뺀다-desktop-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-HTTP-404와-한국어-제목-홈으로-link를-보이고-검색-색인에서-뺀다-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/not-found-없는-주소-HTTP-404와-한국어-제목-홈으로-link를-보이고-검색-색인에서-뺀다-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [desktop-chromium] › e2e/not-found.spec.ts:26:3 › 없는 주소 › 직접 연 없는 주소에서 이전 화면으로는 홈으로 간다 ────────
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: '이전 화면으로' })
+
+
+      29 |     await page.waitForLoadState('networkidle');
+      30 |
+    > 31 |     await page.getByRole('button', { name: notFoundCopy.backLabel }).click();
+         |                                                                      ^
+      32 |
+      33 |     await expect(page).toHaveURL('/');
+      34 |   });
+        at /tmp/red-fixture/playwright/apps/web/e2e/not-found.spec.ts:31:70
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-직접-연-없는-주소에서-이전-화면으로는-홈으로-간다-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-직접-연-없는-주소에서-이전-화면으로는-홈으로-간다-desktop-chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/not-found-없는-주소-직접-연-없는-주소에서-이전-화면으로는-홈으로-간다-desktop-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-직접-연-없는-주소에서-이전-화면으로는-홈으로-간다-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/not-found-없는-주소-직접-연-없는-주소에서-이전-화면으로는-홈으로-간다-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [desktop-chromium] › e2e/not-found.spec.ts:36:3 › 없는 주소 › 사이트 안 link로 온 없는 주소에서 이전 화면으로는 그 화면으로 돌아간다 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: '페이지를 찾을 수 없어요', level: 1 })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: '페이지를 찾을 수 없어요', level: 1 }) with timeout 10000ms
+      - waiting for getByRole('heading', { name: '페이지를 찾을 수 없어요', level: 1 })
+        - waiting for navigation to finish...
+        - navigated to "http://127.0.0.1:3000/no-such-page"
+
+
+      40 |     // A full load with this site's page as the referrer, as a broken link on that page would make.
+      41 |     await page.evaluate((path) => window.location.assign(path), missingPath);
+    > 42 |     await expect(page.getByRole('heading', { level: 1, name: notFoundCopy.title })).toBeVisible();
+         |                                                                                     ^
+      43 |     await page.waitForLoadState('networkidle');
+      44 |
+      45 |     await page.getByRole('button', { name: notFoundCopy.backLabel }).click();
+        at /tmp/red-fixture/playwright/apps/web/e2e/not-found.spec.ts:42:85
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-사이트-안-link로-온-없는-주소에서-이전-화면으로는-그-화면으로-돌아간다-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-사이트-안-link로-온-없는-주소에서-이전-화면으로는-그-화면으로-돌아간다-desktop-chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/not-found-없는-주소-사이트-안-link로-온-없는-주소에서-이전-화면으로는-그-화면으로-돌아간다-desktop-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-사이트-안-link로-온-없는-주소에서-이전-화면으로는-그-화면으로-돌아간다-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/not-found-없는-주소-사이트-안-link로-온-없는-주소에서-이전-화면으로는-그-화면으로-돌아간다-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [mobile-chromium] › e2e/not-found.spec.ts:10:3 › 없는 주소 › HTTP 404와 한국어 제목, 홈으로 link를 보이고 검색 색인에서 뺀다 
+
+    Error: expect(page).toHaveTitle(expected) failed
+
+    Expected: "돔두리 | 페이지를 찾을 수 없어요"
+    Received: "돔두리"
+    Timeout:  10000ms
+
+    Call log:
+      - Expect "toHaveTitle" with timeout 10000ms
+        24 × locator resolved to <html lang="ko" class="rUaGEa_variable">…</html>
+           - unexpected value "돔두리"
+
+
+      12 |
+      13 |     expect(response?.status()).toBe(404);
+    > 14 |     await expect(page).toHaveTitle(`${brandName} | ${notFoundCopy.title}`);
+         |                        ^
+      15 |     await expect(page.getByRole('heading', { level: 1, name: notFoundCopy.title })).toBeVisible();
+      16 |     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+      17 |     await expect(
+        at /tmp/red-fixture/playwright/apps/web/e2e/not-found.spec.ts:14:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-HTTP-404와-한국어-제목-홈으로-link를-보이고-검색-색인에서-뺀다-mobile-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-HTTP-404와-한국어-제목-홈으로-link를-보이고-검색-색인에서-뺀다-mobile-chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/not-found-없는-주소-HTTP-404와-한국어-제목-홈으로-link를-보이고-검색-색인에서-뺀다-mobile-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-HTTP-404와-한국어-제목-홈으로-link를-보이고-검색-색인에서-뺀다-mobile-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/not-found-없는-주소-HTTP-404와-한국어-제목-홈으로-link를-보이고-검색-색인에서-뺀다-mobile-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [mobile-chromium] › e2e/not-found.spec.ts:26:3 › 없는 주소 › 직접 연 없는 주소에서 이전 화면으로는 홈으로 간다 ─────────
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: '이전 화면으로' })
+
+
+      29 |     await page.waitForLoadState('networkidle');
+      30 |
+    > 31 |     await page.getByRole('button', { name: notFoundCopy.backLabel }).click();
+         |                                                                      ^
+      32 |
+      33 |     await expect(page).toHaveURL('/');
+      34 |   });
+        at /tmp/red-fixture/playwright/apps/web/e2e/not-found.spec.ts:31:70
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-직접-연-없는-주소에서-이전-화면으로는-홈으로-간다-mobile-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-직접-연-없는-주소에서-이전-화면으로는-홈으로-간다-mobile-chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/not-found-없는-주소-직접-연-없는-주소에서-이전-화면으로는-홈으로-간다-mobile-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-직접-연-없는-주소에서-이전-화면으로는-홈으로-간다-mobile-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/not-found-없는-주소-직접-연-없는-주소에서-이전-화면으로는-홈으로-간다-mobile-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [mobile-chromium] › e2e/not-found.spec.ts:36:3 › 없는 주소 › 사이트 안 link로 온 없는 주소에서 이전 화면으로는 그 화면으로 돌아간다 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: '페이지를 찾을 수 없어요', level: 1 })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: '페이지를 찾을 수 없어요', level: 1 }) with timeout 10000ms
+      - waiting for getByRole('heading', { name: '페이지를 찾을 수 없어요', level: 1 })
+        - waiting for "http://127.0.0.1:3000/no-such-page" navigation to finish...
+        - navigated to "http://127.0.0.1:3000/no-such-page"
+
+
+      40 |     // A full load with this site's page as the referrer, as a broken link on that page would make.
+      41 |     await page.evaluate((path) => window.location.assign(path), missingPath);
+    > 42 |     await expect(page.getByRole('heading', { level: 1, name: notFoundCopy.title })).toBeVisible();
+         |                                                                                     ^
+      43 |     await page.waitForLoadState('networkidle');
+      44 |
+      45 |     await page.getByRole('button', { name: notFoundCopy.backLabel }).click();
+        at /tmp/red-fixture/playwright/apps/web/e2e/not-found.spec.ts:42:85
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-사이트-안-link로-온-없는-주소에서-이전-화면으로는-그-화면으로-돌아간다-mobile-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-사이트-안-link로-온-없는-주소에서-이전-화면으로는-그-화면으로-돌아간다-mobile-chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/not-found-없는-주소-사이트-안-link로-온-없는-주소에서-이전-화면으로는-그-화면으로-돌아간다-mobile-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/not-found-없는-주소-사이트-안-link로-온-없는-주소에서-이전-화면으로는-그-화면으로-돌아간다-mobile-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/not-found-없는-주소-사이트-안-link로-온-없는-주소에서-이전-화면으로는-그-화면으로-돌아간다-mobile-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6 failed
+    [desktop-chromium] › e2e/not-found.spec.ts:10:3 › 없는 주소 › HTTP 404와 한국어 제목, 홈으로 link를 보이고 검색 색인에서 뺀다 
+    [desktop-chromium] › e2e/not-found.spec.ts:26:3 › 없는 주소 › 직접 연 없는 주소에서 이전 화면으로는 홈으로 간다 ─────────
+    [desktop-chromium] › e2e/not-found.spec.ts:36:3 › 없는 주소 › 사이트 안 link로 온 없는 주소에서 이전 화면으로는 그 화면으로 돌아간다 
+    [mobile-chromium] › e2e/not-found.spec.ts:10:3 › 없는 주소 › HTTP 404와 한국어 제목, 홈으로 link를 보이고 검색 색인에서 뺀다 
+    [mobile-chromium] › e2e/not-found.spec.ts:26:3 › 없는 주소 › 직접 연 없는 주소에서 이전 화면으로는 홈으로 간다 ──────────
+    [mobile-chromium] › e2e/not-found.spec.ts:36:3 › 없는 주소 › 사이트 안 link로 온 없는 주소에서 이전 화면으로는 그 화면으로 돌아간다 

@@ -404,3 +404,168 @@ test('RED reason violations keep their lines and the isolation hint only for a p
     assert.doesNotMatch(list[0], hint, label);
   }
 });
+
+// KNU-CFG 14① goal 8: RED log formats beyond the node spec and Vitest TTY fixtures. `playwright-soft-assertions.log`
+// (product LU1a-1: two soft assertion errors in each block) and `playwright-timeouts.log` (product LUE-3: title,
+// timeout and visibility failures) are Playwright 1.x list reporter output; `vitest-unhandled-error.log` (an error
+// thrown in a timer after its test passed) and `vitest-non-tty-tree.log` (failed tests in the non-TTY tree) are
+// Vitest 5.1.2 output with the stdout piped. Local paths in them are replaced by /tmp/red-fixture/.
+const headerLines = (name) =>
+  readFileSync(resolve(fixtures, name), 'utf8')
+    .split('\n')
+    .flatMap((line, index) => (/^ {2}\d+\) /u.test(line) ? [index + 1] : []));
+
+test('a Playwright list reporter RED log is judged by its numbered failure blocks (goal 8)', () => {
+  const soft = run([
+    '--json',
+    '--log',
+    'playwright-soft-assertions.log',
+    '--expect',
+    'toHaveAccessibleName',
+    '--expect',
+    'toBeGreaterThan',
+  ]);
+  assert.equal(soft.code, 0, soft.out || soft.err);
+  assert.equal(json(soft.out).format, 'playwright');
+  assert.deepEqual(json(soft.out).summary, { fail: 2, failures: 2, violations: 0 });
+  const timeouts = run([
+    '--json',
+    '--log',
+    'playwright-timeouts.log',
+    '--expect',
+    'toHaveTitle',
+    '--expect',
+    'Test timeout of \\d+ms exceeded',
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(timeouts.code, 0, timeouts.out || timeouts.err);
+  assert.deepEqual(json(timeouts.out).summary, { fail: 6, failures: 6, violations: 0 });
+  // Only the title failure is expected: the timeout and visibility blocks are unexpected, at their headers.
+  const titleOnly = run(['--json', '--log', 'playwright-timeouts.log', '--expect', 'toHaveTitle']);
+  assert.equal(titleOnly.code, 1, titleOnly.err);
+  const headers = headerLines('playwright-timeouts.log');
+  assert.deepEqual(
+    json(titleOnly.out).violations.map(({ line, kind }) => [line, kind]),
+    [1, 2, 4, 5].map((index) => [headers[index], 'unexpected-reason']),
+  );
+  assert.equal(
+    json(titleOnly.out).violations[0].test,
+    '[desktop-chromium] › e2e/not-found.spec.ts:26:3 › 없는 주소 › 직접 연 없는 주소에서 이전 화면으로는 홈으로 간다',
+  );
+});
+
+test('a Playwright log keeps the summary rules and reads signatures only in error bodies (goal 8)', () => {
+  const passed = run([
+    '--json',
+    '--log',
+    logFile('passed.log', [
+      'Running 1 test using 1 worker',
+      '',
+      '  ✓  1 [chromium] › a.spec.ts:3:5 › shows the page (120ms)',
+      '',
+      '  1 passed (1.2s)',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(passed.code, 1, passed.err);
+  assert.deepEqual(reasons(passed.out), ['no-failure:']);
+  const countOnly = run([
+    '--json',
+    '--log',
+    logFile('count-only.log', [
+      'Running 1 test using 1 worker',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › shows the page (1.0s)',
+      '  1 failed',
+      '    [chromium] › a.spec.ts:3:5 › shows the page ─────',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(countOnly.code, 1, countOnly.err);
+  assert.deepEqual(reasons(countOnly.out), ['no-failure-blocks:']);
+  const unsummarized = run([
+    '--json',
+    '--log',
+    logFile('unsummarized.log', [
+      'Running 1 test using 1 worker',
+      '  1) [chromium] › a.spec.ts:3:5 › shows the page ─────',
+      '    Error: expect(locator).toBeVisible() failed',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(unsummarized.code, 1, unsummarized.err);
+  assert.deepEqual(reasons(unsummarized.out), ['missing-summary:']);
+  // A signature word in a title, a code frame or an attachment path is not a reason; one in the error body is.
+  const titled = run([
+    '--json',
+    '--log',
+    logFile('titled.log', [
+      'Running 2 tests using 1 worker',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › reports ENOENT (1.0s)',
+      '  ✘  2 [chromium] › a.spec.ts:9:5 › reads the file (1.0s)',
+      '',
+      '  1) [chromium] › a.spec.ts:3:5 › reports ENOENT ─────',
+      '    Error: expect(locator).toBeVisible() failed',
+      '    > 4 |     await expect(page.getByText("ReferenceError")).toBeVisible();',
+      '    attachment #1: screenshot (image/png) ─────',
+      '    test-results/a-reports-ENOENT-chromium/test-failed-1.png',
+      '',
+      '  2) [chromium] › a.spec.ts:9:5 › reads the file ─────',
+      "    Error: ENOENT: no such file or directory, open 'fixture.json'",
+      '',
+      '  2 failed',
+      '    [chromium] › a.spec.ts:3:5 › reports ENOENT ─────',
+      '    [chromium] › a.spec.ts:9:5 › reads the file ─────',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(titled.code, 1, titled.err);
+  assert.deepEqual(reasons(titled.out), [
+    'unexpected-reason:[chromium] › a.spec.ts:9:5 › reads the file',
+    'unexpected-signature:ENOENT',
+  ]);
+});
+
+test('a Vitest unhandled error is a failure block matched against --expect (goal 8)', () => {
+  const caught = run([
+    '--json',
+    '--log',
+    'vitest-unhandled-error.log',
+    '--expect',
+    "TypeError: Cannot read properties of null \\(reading 'citation'\\)",
+  ]);
+  assert.equal(caught.code, 0, caught.out || caught.err);
+  assert.deepEqual(json(caught.out).summary, { fail: 1, failures: 1, violations: 0 });
+  const other = run([
+    '--json',
+    '--log',
+    'vitest-unhandled-error.log',
+    '--expect',
+    '^AssertionError',
+  ]);
+  assert.equal(other.code, 1, other.err);
+  assert.deepEqual(reasons(other.out), ['unexpected-reason:Uncaught Exception']);
+  assert.equal(json(other.out).violations[0].line, 9);
+});
+
+test('a Vitest non-TTY tree log keeps its judgment (goal 8 positive control)', () => {
+  const expected = run([
+    '--json',
+    '--log',
+    'vitest-non-tty-tree.log',
+    '--expect',
+    '^AssertionError',
+  ]);
+  assert.equal(expected.code, 0, expected.out || expected.err);
+  assert.deepEqual(json(expected.out).summary, { fail: 2, failures: 2, violations: 0 });
+  const other = run(['--json', '--log', 'vitest-non-tty-tree.log', '--expect', 'ENOENT']);
+  assert.equal(other.code, 1, other.err);
+  assert.deepEqual(reasons(other.out), [
+    'unexpected-reason:sample.test.js > group > rejects the unknown value',
+    'unexpected-reason:sample.test.js > reports the missing citation',
+  ]);
+});
