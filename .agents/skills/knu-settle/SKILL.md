@@ -33,6 +33,11 @@ description: 이 저장소에서 Codex Parent가 위임한 child나 reviewer가 
    [리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)대로 다음 회차 `--stop-analysis`로 줍니다.
 3. 수락 전에 QA trigger에 따라 독립 QA를 `$knu-review`로 받습니다.
    대조나 QA가 찾은 결함은 아직 수락·해제하지 않은 같은 child에 `followup_task`로 돌려줍니다.
+   PASS 회차의 runner evidence `gaps[]`에 행이 있으면(run plan의 상한 밖·선택 밖 test 등) 판정을
+   [QA Verification strategy](../../../docs/development/agent-workflows/qa.md#verification-strategy)대로 나눕니다. 남은 행이 모두
+   받는 곳 `ci`·`post-run`이면 `범위 PASS + CI 대기`, `none` 행이 있으면 `범위 PASS + 공백`입니다. 그 판정과 수락 전 확인(`ci` 행은
+   같은 commit sha의 CI green, `post-run` 행은 그 test의 background local 결과)을 그 회차 처분 근거 log와 PR Review evidence 칸에
+   적습니다(처분 기록 schema는 그대로). 확인이 실패하면 다음 회차 입력입니다.
 4. 대조와 QA를 통과해 완료로 받을 child와, 끝난 reviewer는 `(cd "$(git rev-parse --show-toplevel)" && node scripts/htyc.mjs codex:accept -- --task <task_name> --role <agent_type> --model <계약 model>)`로
    수락하고, 출력의 `registrationDigest`가 등록 때의 `digest`와 같은지 확인합니다. 수락한 child에는 후속 작업을 주지 않으며
    보완은 새 dispatch입니다.
