@@ -224,10 +224,13 @@ function installPreload(rootDir) {
       loading -= 1;
     }
   };
+  // The trace's own file is no read of the command, also as the preload URL a child turns into a path by text (a stack or
+  // source map reader keeps the query after `file://`).
+  const self = relative(rootDir, selfPath);
   const record = (kind, value, base) => {
     if (loading > 0 && kind !== 'module') return;
     const path = repositoryPath(value, base);
-    if (path === null || path === relative(rootDir, selfPath)) return;
+    if (path === null || path === self || path === `${self}${PRELOAD_QUERY}`) return;
     if (!reads.has(path)) reads.set(path, new Set());
     reads.get(path).add(kind);
   };

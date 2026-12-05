@@ -532,6 +532,52 @@ await import(pathToFileURL(module).href);
   );
 });
 
+// #1123: the trace leaves its own file out of the reads. A child that turns the preload URL into a path by text (as a
+// stack or source map reader does with `file://`) keeps the URL query: that path is the trace's own file too. The tool
+// copy is in the repository and runs with an env that passes no outer preload, so this preload is the one installed.
+test('the reads leave out the trace file, also under its preload URL taken as text (#1123)', () => {
+  const f = fixture(`
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const url = process.env.NODE_OPTIONS.split(' ')
+  .find((option) => option.startsWith('--import='))
+  .slice('--import='.length);
+for (const path of [fileURLToPath(url), url.slice('file://'.length)]) {
+  existsSync(path);
+  try {
+    readFileSync(path);
+  } catch {}
+}
+readFileSync('data/a.txt');
+`);
+  mkdirSync(join(f.root, 'tools'));
+  writeFileSync(join(f.root, 'tools/runner-read-trace.mjs'), readFileSync(tool));
+  const result = spawnSync(
+    process.execPath,
+    [
+      'tools/runner-read-trace.mjs',
+      '--header',
+      HEADER,
+      '--out',
+      'out/trace.json',
+      '--log',
+      'out/run.log',
+      '--',
+      process.execPath,
+      'probe.mjs',
+    ],
+    { cwd: f.root, encoding: 'utf8', env: { PATH: process.env.PATH } },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const trace = JSON.parse(readFileSync(join(f.root, 'out/trace.json'), 'utf8'));
+  assert.deepEqual(kindsOf(trace, 'data/a.txt'), ['read']);
+  assert.deepEqual(
+    trace.reads.map((entry) => entry.path).filter((path) => path.startsWith('tools/')),
+    [],
+    '#1123: the trace leaves out its own file under the preload URL taken as text',
+  );
+});
+
 test('globSync on a repository path and a worker thread are unobserved calls', () => {
   const trace = traced(
     run(
