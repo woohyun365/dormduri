@@ -387,10 +387,9 @@ function inferOwner(path, kind, classes) {
   return 'repository';
 }
 
-// The binding rows of the path classes, read through the review criteria path globs. A missing document or row (a
-// fixture repository) leaves that class to its fallback.
-// The binding is read through the review criteria catalog, its one reader, so this module does no I/O itself. A catalog
-// the loader refuses leaves the current path rules (the review path reports that refusal), and each root is read once.
+// The binding rows of the path classes, read through the review criteria catalog (its one reader), so this module does
+// no I/O itself. A missing document or row (a fixture repository) leaves that class to its fallback, a catalog the
+// loader refuses leaves the current path rules (the review path reports that refusal), and each root is read once.
 const bindingClassCache = new Map();
 function bindingClasses(root) {
   const key = resolve(root);
