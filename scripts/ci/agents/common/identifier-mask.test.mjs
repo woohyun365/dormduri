@@ -146,10 +146,16 @@ test('a stream split inside an identifier or a multibyte character masks as the 
     chunks.push(bytes.subarray(start, cut));
     start = cut;
   }
+  assert.ok(chunks.length > 6 && chunks.every((chunk) => chunk.length > 0));
   const output = new PassThrough();
-  let text = '';
-  output.on('data', (chunk) => (text += chunk));
+  const collected = (async () => {
+    let text = '';
+    for await (const chunk of output) text += chunk;
+    return text;
+  })();
   await maskStream(Readable.from(chunks), output);
+  output.end();
+  const text = await collected;
   assert.equal(text, maskText(SAMPLE_LOG));
   assert.ok(text.endsWith('\n'));
 });

@@ -1,0 +1,234 @@
+#!/usr/bin/env node
+// Identifier mask for the output of cloud and SaaS CLIs an agent runs. Rule owner:
+// docs/development/agent-workflows/agent-execution-contract.md "Untrusted input and destructive boundaries".
+//
+// Usage: <command> 2>&1 | node scripts/htyc.mjs common:identifier-mask
+//        node scripts/htyc.mjs common:identifier-mask <file>
+// Reads stdin (or `-`) or the file and writes the same text to stdout with each identifier replaced by
+// `[masked:<kind>]`. Lines, line endings and every character outside a masked span stay as they are; the file is not
+// rewritten. Exit 0 = written, 2 = input error (unknown option, a second file, an unreadable file), which writes
+// nothing to stdout.
+//
+// Each form is found in its own context, never by a wide pattern alone: an account key, a registry or sign-in host, a
+// URL path, an ARN, an IAM unique ID prefix, an activation key or a valid address. A number, hash or UUID without such a
+// context is not masked, so GitHub run and job IDs, times, git SHAs, UUIDs and the Prisma baseline migration name
+// (twelve zeros) stay readable, and so do the loopback and unspecified addresses. A value printed alone (an account ID
+// taken with `--output text`) has no context either: keep such values in variables and do not print them. The patterns
+// are this tool's own: the secret scan of scripts/git/tracked-scope.mjs and the infra record scanners judge other
+// records with other lists. Node built-in modules only.
+import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { isIPv6 } from 'node:net';
+import { StringDecoder } from 'node:string_decoder';
+import { pathToFileURL } from 'node:url';
+
+const placeholder = (kind) => `[masked:${kind}]`;
+// Sentence punctuation that a greedy span may take from the text after it; it is given back after the placeholder.
+const TRAILING = /[.,:;]+$/u;
+const wholeSpan = (kind) => (span) => {
+  const tail = TRAILING.exec(span)?.[0] ?? '';
+  return placeholder(kind) + tail;
+};
+const keyValue = (kind) => (_span, key, separator) => key + separator + placeholder(kind);
+// `<key><quote?><: or = or space><quote?>`, as JSON, YAML, env and CLI flags write a key and its value.
+const SEPARATOR = String.raw`(["']?\s*(?:[:=]|\s)\s*["']?)`;
+// A region label (`us-east-1`, `us-gov-west-1`) names no account.
+const REGION = /^[a-z]{2}(?:-gov)?-[a-z]+-[0-9]+$/u;
+const LOCAL_ADDRESSES = new Set(['127.0.0.1', '0.0.0.0', '::', '::1']);
+
+function maskIpv6(span) {
+  const zone = span.indexOf('%');
+  let address = zone === -1 ? span : span.slice(0, zone);
+  let tail = '';
+  if (!isIPv6(address) && zone === -1 && address.endsWith(':') && !address.endsWith('::')) {
+    address = address.slice(0, -1);
+    tail = ':';
+  }
+  // Code paths such as `dead::beef` are valid addresses without a digit; an address an agent meets has one.
+  if (!isIPv6(address) || !/[0-9]/u.test(address) || LOCAL_ADDRESSES.has(address)) return span;
+  return placeholder('ipv6') + tail;
+}
+
+// In order: whole identifiers that hold other forms (ARN, URLs) before the forms inside them.
+export const MASK_RULES = Object.freeze([
+  {
+    kind: 'arn',
+    pattern: /(?<![A-Za-z0-9])arn:aws(?:-[a-z]+)*:[^\s"'`<>()[\]{};]*/gu,
+    replace: wholeSpan('arn'),
+  },
+  {
+    kind: 'access-portal-url',
+    pattern:
+      /(?<![A-Za-z0-9.-])(?:https?:\/\/)?(?:[A-Za-z0-9-]+\.awsapps\.com|(?:[A-Za-z0-9-]+\.)+portal\.[a-z0-9-]+\.app\.aws)\b(?:[/?#][^\s"'`<>]*)?/gu,
+    replace: wholeSpan('access-portal-url'),
+  },
+  {
+    kind: 'acme-account-uri',
+    pattern: /(?:https?:\/\/[^\s"'`<>/]+)?\/acme\/acct\/[^\s"'`<>]*/gu,
+    replace: wholeSpan('acme-account-uri'),
+  },
+  {
+    // The account ID or alias label of a console sign-in URL.
+    kind: 'account-id',
+    pattern: /(?<![A-Za-z0-9.-])[A-Za-z0-9-]+(?=\.signin\.aws\.amazon\.com\b)/gu,
+    replace: (label) => (REGION.test(label) ? label : placeholder('account-id')),
+  },
+  {
+    // The account ID of an ECR registry host (`<account>.dkr.ecr.<region>` and the dual-stack `dkr-ecr`).
+    kind: 'account-id',
+    pattern: /(?<![0-9])[0-9]{12}(?=\.dkr[.-]ecr[.-])/gu,
+    replace: () => placeholder('account-id'),
+  },
+  {
+    // An account ID after an account, owner or registry key (`Account`, `AccountId`, `AWS_ACCOUNT_ID`, `OwnerId`,
+    // `RegistryId`, `--account-id`), also in the console's `1111-2222-3333` form.
+    kind: 'account-id',
+    pattern: new RegExp(
+      String.raw`\b((?:[a-z]+[_-]?)?(?:account(?:[_ -]?id)?|owner(?:[_-]?id)?|registry[_-]?id))` +
+        SEPARATOR +
+        String.raw`(?:[0-9]{12}|[0-9]{4}-[0-9]{4}-[0-9]{4})(?![0-9])`,
+      'giu',
+    ),
+    replace: keyValue('account-id'),
+  },
+  {
+    // An IAM Identity Center role name and the user after it.
+    kind: 'sso-role',
+    pattern: /(?<![A-Za-z0-9])AWSReservedSSO_[A-Za-z0-9+=,.@_-]+(?:\/[A-Za-z0-9+=,.@_-]+)?/gu,
+    replace: wholeSpan('sso-role'),
+  },
+  {
+    // An IAM unique ID (role, user, group, policy, key, certificate prefixes) and an assumed role's `<ID>:<session>`.
+    kind: 'aws-unique-id',
+    pattern:
+      /(?<![A-Za-z0-9])(?:ABIA|ACCA|AGPA|AIDA|AIPA|AKIA|ANPA|ANVA|APKA|AROA|ASCA|ASIA)[A-Z0-9]{12,}(?![A-Za-z0-9])(?::[A-Za-z0-9_+=,.@-]+)?/gu,
+    replace: wholeSpan('aws-unique-id'),
+  },
+  {
+    // A hybrid activation code or ID after its key (`ActivationCode`, `activation-id`, `--activation-code`).
+    kind: 'activation',
+    pattern: new RegExp(
+      String.raw`\b(activation[_ -]?(?:code|id))` + SEPARATOR + String.raw`[A-Za-z0-9+/=-]{8,}`,
+      'giu',
+    ),
+    replace: keyValue('activation'),
+  },
+  {
+    kind: 'instance-id',
+    pattern: /(?<![A-Za-z0-9-])(?:mi-[0-9a-f]{17}|i-[0-9a-f]{17}|i-[0-9a-f]{8})(?![A-Za-z0-9-])/gu,
+    replace: () => placeholder('instance-id'),
+  },
+  {
+    kind: 'email',
+    pattern:
+      /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9-])/gu,
+    replace: () => placeholder('email'),
+  },
+  {
+    // Candidates are hex groups with colons (an IPv4 tail first); node:net decides which are addresses.
+    kind: 'ipv6',
+    pattern:
+      /(?<![0-9A-Za-z:.])(?:[0-9A-Fa-f]{0,4}:){2,8}(?:(?:[0-9]{1,3}\.){3}[0-9]{1,3}|[0-9A-Fa-f]{1,4})?(?:%[0-9A-Za-z._-]+)?(?![0-9A-Za-z:]|\.[0-9])/gu,
+    replace: maskIpv6,
+  },
+  {
+    kind: 'ipv4',
+    pattern:
+      /(?<![0-9])(?<![0-9]\.)(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?![0-9])(?!\.[0-9])/gu,
+    replace: (address) => (LOCAL_ADDRESSES.has(address) ? address : placeholder('ipv4')),
+  },
+]);
+
+export function maskLine(line) {
+  return MASK_RULES.reduce((text, { pattern, replace }) => text.replace(pattern, replace), line);
+}
+
+// Masks line by line, so no pattern reaches across a line end and `\r\n` stays.
+export function maskText(text) {
+  return text.split('\n').map(maskLine).join('\n');
+}
+
+// Masks a byte or text stream into a writable one line at a time: a chunk that ends inside a line or inside a UTF-8
+// character waits for the rest. The writable is not ended.
+export async function maskStream(input, output) {
+  const decoder = new StringDecoder('utf8');
+  const write = async (text) => {
+    if (!output.write(text)) await once(output, 'drain');
+  };
+  let pending = '';
+  for await (const chunk of input) {
+    pending += typeof chunk === 'string' ? chunk : decoder.write(chunk);
+    const end = pending.lastIndexOf('\n');
+    if (end === -1) continue;
+    await write(maskText(pending.slice(0, end + 1)));
+    pending = pending.slice(end + 1);
+  }
+  pending += decoder.end();
+  if (pending) await write(maskText(pending));
+}
+
+const USAGE = [
+  'usage: node scripts/htyc.mjs common:identifier-mask [<file> | -]',
+  '  reads the file or stdin and writes it to stdout with each identifier replaced by [masked:<kind>]',
+  '',
+].join('\n');
+
+class InputError extends Error {}
+
+function parse(args) {
+  const files = [];
+  let optionsEnd = false;
+  for (const arg of args) {
+    if (!optionsEnd && arg === '--') optionsEnd = true;
+    else if (!optionsEnd && (arg === '-h' || arg === '--help')) return { help: true };
+    else if (!optionsEnd && arg.startsWith('-') && arg !== '-')
+      throw new InputError(`unknown option: ${arg}`);
+    else files.push(arg);
+  }
+  if (files.length > 1)
+    throw new InputError(`expected one file or stdin, got ${files.length} files`);
+  return { file: files[0] ?? '-' };
+}
+
+async function main(args) {
+  let options;
+  let text = null;
+  try {
+    options = parse(args);
+    if (options.file && options.file !== '-') {
+      try {
+        text = readFileSync(options.file, 'utf8');
+      } catch (error) {
+        throw new InputError(`cannot read ${options.file}: ${error.code ?? error.message}`);
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof InputError)) throw error;
+    process.stderr.write(`identifier-mask: ${error.message}\n${USAGE}`);
+    return 2;
+  }
+  if (options.help) {
+    process.stdout.write(USAGE);
+    return 0;
+  }
+  if (text !== null) process.stdout.write(maskText(text));
+  else await maskStream(process.stdin, process.stdout);
+  return 0;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  // A reader that stops early (`| head`) ends the output, not the mask with an error.
+  process.stdout.on('error', (error) => {
+    if (error.code !== 'EPIPE') throw error;
+    process.exit(0);
+  });
+  main(process.argv.slice(2)).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error) => {
+      process.stderr.write(`identifier-mask: ${error.stack ?? error.message}\n`);
+      process.exitCode = 2;
+    },
+  );
+}
