@@ -112,6 +112,13 @@ const MASKED = [
   ['--activation-code Ab12Cd34', '--activation-code [masked:activation]'],
   ['contact: ops@example.com.', 'contact: [masked:email].'],
   ['owner: dev@example.kr', 'owner: [masked:email]'],
+  // The longest local part (64) and host label (63) are masked whole.
+  [`mail ${'a'.repeat(64)}@example.com`, 'mail [masked:email]'],
+  [
+    `https://team-${'a'.repeat(58)}.signin.aws.amazon.com/console`,
+    'https://[masked:account-id].signin.aws.amazon.com/console',
+  ],
+  [`portal https://${'d'.repeat(63)}.awsapps.com/start`, 'portal [masked:access-portal-url]'],
   [
     'account URI https://acme-v02.api.letsencrypt.org/acme/acct/123456789',
     'account URI [masked:acme-account-uri]',
