@@ -6,7 +6,7 @@ import {
   loadLegalDocumentPage,
   loadLegalVersionComparison,
 } from '@/legal/api/legal-document.server';
-import { LEGAL_VERSION_NOT_FOUND_HEADER } from '@/legal/api/legal-version-address.server';
+import { LEGAL_VERSION_CHECK_HEADER } from '@/legal/api/legal-version-address.server';
 import {
   LegalDocumentScreen,
   LegalUnavailableScreen,
@@ -24,27 +24,31 @@ const kind = LegalDocumentKind.TERMS_OF_SERVICE;
 
 // `?version=YYYY-MM-DD` opens that version; the loader answers a malformed value as an unknown version.
 // A version address with no such version answers 404 with the version-not-found page (D-LU18): Proxy finds it
-// first and the page draws it in the server HTML (#1018); else the page's notFound() answers and not-found.tsx
-// draws it. With no document to show, the unavailable page; the source mark on a shown
-// document is the Web deploy smoke's (infra/user-host/ssm/deploy.sh), drawn by the screen.
+// first and the page draws it in the server HTML (#1018); for a client navigation, which Proxy does not check,
+// the page's notFound() answers and not-found.tsx draws it. With no document to show, the unavailable page; the
+// source mark on a shown document is the Web deploy smoke's (infra/user-host/ssm/deploy.sh), drawn by the screen.
 export default async function TermsPage({
   searchParams,
 }: {
   searchParams: Promise<{ version?: string | string[] }>;
 }) {
   const { version } = await searchParams;
-  // Proxy found this version address missing and answered 404: draw the page here, in the server HTML (#1018).
-  if (version !== undefined && (await headers()).get(LEGAL_VERSION_NOT_FOUND_HEADER) === '1') {
-    return <LegalVersionNotFoundScreen kind={kind} />;
-  }
-  const result = await loadLegalDocumentPage(kind, version);
+  // Proxy checked this version address (#1018): a missing version answered 404, so draw that page here, in the server
+  // HTML; when the API did not answer the check, answer from the kept copy without waiting for the API again.
+  const check = version === undefined ? null : (await headers()).get(LEGAL_VERSION_CHECK_HEADER);
+  if (check === 'missing') return <LegalVersionNotFoundScreen kind={kind} />;
+  const result = await loadLegalDocumentPage(
+    kind,
+    version,
+    ...(check === 'unanswered' ? [{ lastSuccess: 'only' as const }] : []),
+  );
   if (result.status === 'version-not-found' && version !== undefined) notFound();
   if (result.status !== 'published' && result.status !== 'last-success') {
     return <LegalUnavailableScreen kind={kind} />;
   }
 
   // A page from the kept copy means the API did not answer: the comparison comes from the kept copy
-  // too, so the first response waits for the API once, not twice.
+  // too, so the first response waits for the API at most once, not twice.
   const comparison = await loadLegalVersionComparison(
     kind,
     result.data.viewing.versionKey,

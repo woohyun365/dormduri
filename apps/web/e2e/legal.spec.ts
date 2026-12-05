@@ -226,14 +226,27 @@ test.describe('Public legal documents without the API', () => {
   test.describe('자바스크립트 없이', () => {
     test.use({ javaScriptEnabled: false });
 
-    for (const { path, kind, tabTitle } of [
-      { path: '/terms', kind: 'TERMS_OF_SERVICE', tabTitle: '돔두리 | 이용약관' },
-      { path: '/privacy', kind: 'PRIVACY_POLICY', tabTitle: `돔두리 | ${PRIVACY_NAME}` },
+    // An empty value is malformed too; a query condition in the Proxy matcher would not match it.
+    for (const { path, kind, tabTitle, version } of [
+      { path: '/terms', kind: 'TERMS_OF_SERVICE', tabTitle: '돔두리 | 이용약관', version: 'next' },
+      {
+        path: '/privacy',
+        kind: 'PRIVACY_POLICY',
+        tabTitle: `돔두리 | ${PRIVACY_NAME}`,
+        version: 'next',
+      },
+      { path: '/terms', kind: 'TERMS_OF_SERVICE', tabTitle: '돔두리 | 이용약관', version: '' },
+      {
+        path: '/privacy',
+        kind: 'PRIVACY_POLICY',
+        tabTitle: `돔두리 | ${PRIVACY_NAME}`,
+        version: '',
+      },
     ] as const) {
-      test(`형식이 틀린 판 주소 ${path}?version=next는 서버 HTML에 없는 판 화면을 담은 404다`, async ({
+      test(`형식이 틀린 판 주소 ${path}?version=${version}는 서버 HTML에 없는 판 화면을 담은 404다`, async ({
         page,
       }) => {
-        const response = await page.goto(`${path}?version=next`);
+        const response = await page.goto(`${path}?version=${version}`);
 
         expect(response?.status()).toBe(404);
         await expect(page).toHaveTitle(tabTitle);

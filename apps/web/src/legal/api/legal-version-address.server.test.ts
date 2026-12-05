@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LegalDocumentKind } from '@repo/legal-contract';
 import { LEGAL_DOCUMENT_REQUEST_TIMEOUT_MS } from './legal-document.server';
+import { legalLastSuccessFileName, writeLegalLastSuccess } from './legal-last-success.store';
 import {
   LEGAL_VERSION_CHECK_TIMEOUT_MS,
-  isMissingLegalVersion,
+  checkLegalVersion,
   legalVersionAddressKind,
 } from './legal-version-address.server';
 import { seedLegalDocumentPage } from '../test-support/legal-seed-documents';
@@ -46,27 +47,43 @@ describe('legal version address check (Proxy, #1018)', () => {
     async (version) => {
       const fetcher = vi.fn<typeof fetch>(async () => json(historicalPrivacy));
 
-      expect(await isMissingLegalVersion(PRIVACY, version, { fetcher, directory })).toBe(true);
+      expect(await checkLegalVersion(PRIVACY, version, { fetcher, directory })).toBe('missing');
       expect(fetcher).not.toHaveBeenCalled();
     },
   );
 
-  it('answers missing for the API 404 of a version key, and keeps nothing', async () => {
+  // The page draws the version-not-found page without reading, so this check is what deletes the kept copy of a
+  // version the API no longer has (a withdrawn version must not come back as the last version checked).
+  it("answers missing for the API 404 of a version key and deletes that version's kept copy", async () => {
+    const key = { endpoint: 'page', kind: TERMS, versionKey: '2026-01-01' } as const;
+    await writeLegalLastSuccess(key, historicalPrivacy, new Date('2026-11-25T09:30:00.000Z'), {
+      directory,
+    });
+    expect(readdirSync(directory)).toEqual([legalLastSuccessFileName(key)]);
     const fetcher = vi.fn<typeof fetch>(async () =>
       json({ code: 'LEGAL_DOCUMENT_VERSION_NOT_FOUND', message: 'x' }, 404),
     );
 
-    expect(await isMissingLegalVersion(TERMS, '2026-01-01', { fetcher, directory })).toBe(true);
+    expect(await checkLegalVersion(TERMS, '2026-01-01', { fetcher, directory })).toBe('missing');
     expect(String(fetcher.mock.calls[0]?.[0])).toMatch(
       /\/api\/legal\/documents\/TERMS_OF_SERVICE\/page\?version=2026-01-01$/u,
     );
     expect(readdirSync(directory)).toEqual([]);
   });
 
-  // Anything but that 404 leaves the answer to the page: the published version, an API error, another 404, no
-  // connection. The published answer is not kept here; the page keeps its own.
+  it('answers published for the published version, and keeps no copy (the page keeps its own)', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => json(historicalPrivacy));
+
+    expect(await checkLegalVersion(PRIVACY, '2026-06-22', { fetcher, directory })).toBe(
+      'published',
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(readdirSync(directory)).toEqual([]);
+  });
+
+  // Anything but the published version or that 404 is a check the API did not answer: the page answers from its
+  // kept copy without asking the API again (Owner 2026-12-05).
   it.each([
-    ['the published version', async () => json(historicalPrivacy)],
     ['an API error', async () => json({ code: 'INTERNAL', message: 'x' }, 500)],
     ['another 404', async () => json({ code: 'NOT_FOUND', message: 'x' }, 404)],
     [
@@ -75,15 +92,17 @@ describe('legal version address check (Proxy, #1018)', () => {
         throw new TypeError('fetch failed');
       },
     ],
-  ])('does not answer missing for %s', async (_case, answer) => {
+  ])('answers unanswered for %s, and keeps no copy', async (_case, answer) => {
     const fetcher = vi.fn<typeof fetch>(answer);
 
-    expect(await isMissingLegalVersion(PRIVACY, '2026-06-22', { fetcher, directory })).toBe(false);
+    expect(await checkLegalVersion(PRIVACY, '2026-06-22', { fetcher, directory })).toBe(
+      'unanswered',
+    );
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(readdirSync(directory)).toEqual([]);
   });
 
-  it('waits for the API less than the page does, then leaves the answer to the page', async () => {
+  it('waits for the API less than the page does, then answers unanswered', async () => {
     expect(LEGAL_VERSION_CHECK_TIMEOUT_MS).toBeLessThan(LEGAL_DOCUMENT_REQUEST_TIMEOUT_MS);
     vi.useFakeTimers();
     const fetcher = vi.fn<typeof fetch>(
@@ -93,9 +112,9 @@ describe('legal version address check (Proxy, #1018)', () => {
         }),
     );
 
-    const answer = isMissingLegalVersion(TERMS, '2026-01-01', { fetcher, directory });
+    const answer = checkLegalVersion(TERMS, '2026-01-01', { fetcher, directory });
     await vi.advanceTimersByTimeAsync(LEGAL_VERSION_CHECK_TIMEOUT_MS);
 
-    expect(await answer).toBe(false);
+    expect(await answer).toBe('unanswered');
   });
 });

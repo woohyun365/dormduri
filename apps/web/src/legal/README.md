@@ -22,7 +22,8 @@ Public reading:
   3 s timeout), then for the comparison table of the version on screen
   (`/versions/:versionKey/comparison`). When the page came from the kept file the API did not answer,
   so the comparison is read from its kept file only (`lastSuccess: 'only'`) and a stalled API holds
-  the first response about 3 s, not 6 s (Owner 2026-11-27).
+  the first response about 3 s, not 6 s (Owner 2026-11-27). Proxy checks a version address first (below), and a
+  stalled API holds it about 2 s.
 - The landing (`/`) reads the revision notices (`/api/legal/revision-notices`) with 500 ms
   (`timeoutMs`) so a stalled API does not hold its first response, and keeps no copy and serves none
   (`lastSuccess: 'none'`): a kept copy can name a version already in force (Owner 2026-11-26).
@@ -35,11 +36,14 @@ Public reading:
 - "No such version" answers HTTP 404 with that page in its server HTML (#1018). Next draws a page's
   `notFound()` as an empty error shell whose page arrives only after hydration, so Proxy (`src/proxy.ts`) checks a
   version address before the page renders: the same page read with 2 s (`LEGAL_VERSION_CHECK_TIMEOUT_MS`), no copy
-  kept or served (`lastSuccess: 'none'`). For "no such version" it answers 404 and marks the request
-  (`x-dormduri-legal-version-not-found`, a request's own copy is dropped), and the page draws the page without asking
-  again. Any other answer leaves the request to the page, so an existing version address reads the API twice (Owner 2026-12-05), and a
-  check that does not finish still ends in the page's `notFound()` (404, page after hydration). A client
-  navigation's RSC request is not checked.
+  kept or served (`lastSuccess: 'none'`), and like that read the API 404 deletes the version's file. It marks the
+  request (`x-dormduri-legal-version-check`; Proxy takes every `/terms`·`/privacy` request and drops a request's own
+  mark). `missing` answers 404 and the page draws the page without reading. `unanswered` (no answer within 2 s, no
+  connection, an error status, another 404, a body outside the contract) sends the page to its kept file only
+  (`lastSuccess: 'only'`), so a version the API did not answer shows its file or "cannot be loaded", not 404
+  (Owner 2026-12-05). A version the API answered is read again by the page, so an existing version address reads
+  the API twice (Owner 2026-12-05); an API that stalls between the two reads holds it up to 2 s and then 3 s. A
+  client navigation's RSC request is not checked; the page's own read and `notFound()` answer it.
 - Any other failure (no connection, timeout, error status, a body outside the contract) shows the
   kept file again after checking it with the shared schema, with the time it was checked; without
   a valid file the page says the document cannot be loaded. Each answer from a kept file, and each

@@ -1,23 +1,23 @@
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LegalDocumentKind } from '@repo/legal-contract';
-import { LEGAL_VERSION_NOT_FOUND_HEADER } from '@/legal/api/legal-version-address.server';
+import { LEGAL_VERSION_CHECK_HEADER } from '@/legal/api/legal-version-address.server';
 import { config, proxy } from './proxy';
 
 // The API check itself has its own tests (src/legal/api/legal-version-address.server.test.ts).
-const versionCheck = vi.hoisted(() => ({ isMissingLegalVersion: vi.fn() }));
+const versionCheck = vi.hoisted(() => ({ checkLegalVersion: vi.fn() }));
 vi.mock('@/legal/api/legal-version-address.server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/legal/api/legal-version-address.server')>()),
-  isMissingLegalVersion: versionCheck.isMissingLegalVersion,
+  checkLegalVersion: versionCheck.checkLegalVersion,
 }));
 
 // NextResponse.next({ request: { headers } }) hands the page these request headers.
 function forwardedMarker(response: Response): string | null {
-  return response.headers.get(`x-middleware-request-${LEGAL_VERSION_NOT_FOUND_HEADER}`);
+  return response.headers.get(`x-middleware-request-${LEGAL_VERSION_CHECK_HEADER}`);
 }
 
 beforeEach(() => {
-  versionCheck.isMissingLegalVersion.mockReset();
+  versionCheck.checkLegalVersion.mockReset();
 });
 
 describe('proxy route/session boundary', () => {
@@ -61,70 +61,85 @@ describe('proxy route/session boundary', () => {
   it.each([
     ['/terms?version=2026-01-01', LegalDocumentKind.TERMS_OF_SERVICE, '2026-01-01'],
     ['/privacy?version=next', LegalDocumentKind.PRIVACY_POLICY, 'next'],
+    ['/terms?version=', LegalDocumentKind.TERMS_OF_SERVICE, ''],
   ])(
     '없는 판 주소 %s는 page가 그리기 전에 404로 정하고 page에 없는 판이라고 넘긴다 (#1018)',
     async (address, kind, version) => {
-      versionCheck.isMissingLegalVersion.mockResolvedValue(true);
+      versionCheck.checkLegalVersion.mockResolvedValue('missing');
 
       const response = await proxy(new NextRequest(`http://localhost${address}`));
 
-      expect(versionCheck.isMissingLegalVersion).toHaveBeenCalledWith(kind, version);
+      expect(versionCheck.checkLegalVersion).toHaveBeenCalledWith(kind, version);
       expect(response.status).toBe(404);
-      expect(forwardedMarker(response)).toBe('1');
+      expect(forwardedMarker(response)).toBe('missing');
       expect(response.headers.get('location')).toBeNull();
     },
   );
 
   it('같은 이름의 query가 여럿이면 page처럼 목록으로 넘긴다', async () => {
-    versionCheck.isMissingLegalVersion.mockResolvedValue(true);
+    versionCheck.checkLegalVersion.mockResolvedValue('missing');
 
     await proxy(new NextRequest('http://localhost/terms?version=2026-06-22&version=2026-11-20'));
 
-    expect(versionCheck.isMissingLegalVersion).toHaveBeenCalledWith(
+    expect(versionCheck.checkLegalVersion).toHaveBeenCalledWith(
       LegalDocumentKind.TERMS_OF_SERVICE,
       ['2026-06-22', '2026-11-20'],
     );
   });
 
-  it('있는 판이거나 확인하지 못한 판 주소는 그대로 page에 맡기고, 요청이 보낸 같은 header는 지운다', async () => {
-    for (const answer of [Promise.resolve(false), Promise.reject(new Error('env'))]) {
-      versionCheck.isMissingLegalVersion.mockReturnValueOnce(answer);
+  it('API가 답하지 않은 판 주소는 status를 정하지 않고 page에 보관본으로 답하라고 넘긴다', async () => {
+    for (const answer of [Promise.resolve('unanswered'), Promise.reject(new Error('env'))]) {
+      versionCheck.checkLegalVersion.mockReturnValueOnce(answer);
 
-      const response = await proxy(
-        new NextRequest('http://localhost/privacy?version=2026-06-22', {
-          headers: { [LEGAL_VERSION_NOT_FOUND_HEADER]: '1' },
-        }),
-      );
+      const response = await proxy(new NextRequest('http://localhost/privacy?version=2026-06-22'));
 
       expect(response.status).toBe(200);
-      expect(forwardedMarker(response)).toBeNull();
-      expect(response.headers.get('x-middleware-override-headers') ?? '').not.toContain(
-        LEGAL_VERSION_NOT_FOUND_HEADER,
-      );
+      expect(forwardedMarker(response)).toBe('unanswered');
     }
   });
 
-  it('client 이동의 RSC 요청과 판 주소가 아닌 요청은 API에 묻지 않는다', async () => {
+  it('있는 판 주소는 그대로 page에 맡기고, 요청이 보낸 같은 header는 지운다', async () => {
+    versionCheck.checkLegalVersion.mockResolvedValue('published');
+
+    const response = await proxy(
+      new NextRequest('http://localhost/privacy?version=2026-06-22', {
+        headers: { [LEGAL_VERSION_CHECK_HEADER]: 'missing' },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(forwardedMarker(response)).toBeNull();
+    expect(response.headers.get('x-middleware-override-headers') ?? '').not.toContain(
+      LEGAL_VERSION_CHECK_HEADER,
+    );
+  });
+
+  it('client 이동의 RSC 요청과 판 주소가 아닌 법적 문서 요청은 API에 묻지 않고, 요청이 보낸 header는 지운다', async () => {
     for (const request of [
       new NextRequest('http://localhost/terms?version=2026-01-01', {
-        headers: { rsc: '1', [LEGAL_VERSION_NOT_FOUND_HEADER]: '1' },
+        headers: { rsc: '1', [LEGAL_VERSION_CHECK_HEADER]: 'missing' },
       }),
       new NextRequest('http://localhost/terms', {
-        headers: { [LEGAL_VERSION_NOT_FOUND_HEADER]: '1' },
+        headers: { [LEGAL_VERSION_CHECK_HEADER]: 'missing' },
       }),
     ]) {
       const response = await proxy(request);
 
       expect(response.status).toBe(200);
       expect(forwardedMarker(response)).toBeNull();
+      expect(response.headers.get('x-middleware-override-headers') ?? '').not.toContain(
+        LEGAL_VERSION_CHECK_HEADER,
+      );
     }
-    expect(versionCheck.isMissingLegalVersion).not.toHaveBeenCalled();
+    expect(versionCheck.checkLegalVersion).not.toHaveBeenCalled();
   });
 
-  it('법적 문서는 판 주소일 때만 proxy를 거친다', () => {
+  // A query condition does not match an empty value (`?version=`), so the legal routes take every request: the
+  // request's own mark is dropped wherever the page reads one.
+  it('법적 문서는 query 조건 없이 모든 요청이 proxy를 거친다', () => {
     for (const source of ['/terms', '/privacy']) {
-      expect(config.matcher).toContainEqual({ source, has: [{ type: 'query', key: 'version' }] });
-      expect(config.matcher).not.toContain(source);
+      expect(config.matcher).toContain(source);
     }
+    expect(config.matcher.filter((entry) => typeof entry !== 'string')).toEqual([]);
   });
 });
