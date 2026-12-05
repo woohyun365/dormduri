@@ -2,8 +2,8 @@
 // 공개 기록(workflow log·run 요약·Release 본문·attestation 내용을 내려받은 text)에 D-WB7 기록 금지 값이 있는지 본다.
 // 종류마다 pattern 하나를 두고, 걸린 값은 출력하지 않고 종류·파일·줄만 적는다.
 // 허용 값(image digest, document 해시 같은 접두 없는 sha256 hex, commit SHA, workflow run·job URL, image·git 배포 tag(web·api·backoffice),
-// timestamp, GitHub runner 임시 경로(regexp escape 형태 포함)·worker UUID, script 원문의 registry host template, 열두 자리 0 접두의
-// Prisma 기준 migration 이름)은 먼저 지운 뒤 검사한다. 그래서
+// timestamp, GitHub runner 임시 경로(regexp escape 형태 포함)·worker UUID·service container network·container 이름의 runner hex,
+// script 원문의 registry host template, 열두 자리 0 접두의 Prisma 기준 migration 이름)은 먼저 지운 뒤 검사한다. 그래서
 // run·job URL의 긴 숫자 ID와 digest 안의 숫자열은 account ID로 걸리지 않는다. GitHub 소유자·저장소 숫자 ID는 종류가 아니다
 // (숫자만으로는 다른 값과 구분할 수 없어 template placeholder test와 리뷰가 지킨다).
 import { readFileSync } from 'node:fs';
@@ -26,7 +26,7 @@ export const FORBIDDEN_KINDS = Object.freeze([
   ['activation ID', /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/iu],
 ]);
 
-// 지우고 검사하는 허용 값. 순서대로 지운다(긴 것 먼저).
+// 지우고 검사하는 허용 값. 순서대로 지운다(긴 것 먼저). 셋째 칸이 있으면 지운 자리에 그 치환 값을 남긴다.
 export const ALLOWED_VALUES = Object.freeze([
   [
     'GitHub run or job URL',
@@ -58,6 +58,15 @@ export const ALLOWED_VALUES = Object.freeze([
     'GitHub runner worker ID',
     /\bWorker ID: \{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}/gu,
   ],
+  // GitHub runner가 job마다 만드는 service container network(`github_network_<hex 32>`)와 service container 이름
+  // (`<hex 32>_<영문·숫자만 남긴 image 이름(digest 포함)>_<hex 6>`). hex 안 숫자 12개가 account ID로 걸리므로 runner hex와 image
+  // digest만 지우고 image 이름은 남겨 검사한다(private registry image 이름 안의 account ID는 그대로 걸린다).
+  ['GitHub runner network name', /\bgithub_network_[0-9a-f]{32}\b/gu],
+  [
+    'GitHub runner service container name',
+    /\b[0-9a-f]{32}_([A-Za-z0-9]+?)(?:sha256[0-9a-f]{64})?_[0-9a-f]{6}\b/gu,
+    ' $1 ',
+  ],
   // workflow script 원문의 registry host template(account와 Region이 shell 변수). 값이 든 host는 그대로 걸린다.
   [
     'registry host template',
@@ -69,7 +78,8 @@ export function scanText(text, source = 'input') {
   const findings = [];
   text.split('\n').forEach((line, index) => {
     let cleaned = line;
-    for (const [, pattern] of ALLOWED_VALUES) cleaned = cleaned.replace(pattern, ' ');
+    for (const [, pattern, replacement = ' '] of ALLOWED_VALUES)
+      cleaned = cleaned.replace(pattern, replacement);
     for (const [kind, pattern] of FORBIDDEN_KINDS) {
       if (pattern.test(cleaned)) findings.push({ kind, source, line: index + 1 });
     }

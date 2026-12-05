@@ -147,6 +147,48 @@ test('a baseline migration name passes, and only the all-zero prefix does', () =
   );
 });
 
+// The runner prints the per-job service container network `github_network_<32 hex>` and the service container name
+// `<32 hex>_<image name with letters and digits only, digest included>_<6 hex>`. Their hex can hold a 12-digit run: the
+// 2026-12-03 re-promotion run log had five such lines and no account ID. The image name inside the container name stays
+// scanned, so a private registry image keeps its account ID finding.
+const RUNNER_HEX = `a${'210987654321'}b3c4d5e6f7a8b9c0d1e`;
+const DIGEST_WITH_RUN = `ab${'210987654321'}${'c'.repeat(50)}`;
+const RUNNER_NETWORK = `github_network_${RUNNER_HEX}`;
+const RUNNER_CONTAINER = `${RUNNER_HEX}_postgres18alpinesha256${DIGEST_WITH_RUN}_4f2a9c`;
+
+test('runner service container network and container names pass, and do not hide an account ID', () => {
+  assert.equal(RUNNER_HEX.length, 32);
+  assert.equal(DIGEST_WITH_RUN.length, 64);
+  for (const line of [
+    `##[command]/usr/bin/docker network create --label 4f2a9c ${RUNNER_NETWORK}`,
+    `##[command]/usr/bin/docker create --name ${RUNNER_CONTAINER} --label 4f2a9c --network ${RUNNER_NETWORK} --network-alias postgres -p 5432:5432 postgres:18-alpine@sha256:${DIGEST_WITH_RUN}`,
+    `${RUNNER_CONTAINER.replace(/sha256[0-9a-f]{64}/u, '')} started`,
+    `UNKNOWN STEP\tRemove container network: ${RUNNER_NETWORK}`,
+    `##[command]/usr/bin/docker network rm ${RUNNER_NETWORK}`,
+  ]) {
+    assert.deepEqual(scanText(line), [], line);
+  }
+  for (const line of [
+    // Not the runner shape: digits only, or a hex part of another length.
+    'docker network rm github_network_210987654321',
+    `docker network rm github_network_${RUNNER_HEX.slice(1)}`,
+    'docker create --name 210987654321_postgres18alpine_4f2a9c',
+    `docker create --name ${RUNNER_HEX.slice(1)}_postgres18alpine_4f2a9c`,
+    // A value next to or stuck to a runner name stays a value.
+    `--label 210987654321 --network ${RUNNER_NETWORK}`,
+    `--name ${RUNNER_CONTAINER} in account 210987654321`,
+    `docker network rm ${RUNNER_NETWORK}210987654321`,
+    // A private registry image keeps its account ID inside the container name.
+    `docker create --name ${RUNNER_HEX}_210987654321dkrecrapnortheast2amazonawscomdormduriapi_4f2a9c`,
+  ]) {
+    assert.deepEqual(
+      scanText(line).map((f) => f.kind),
+      ['AWS account ID'],
+      line,
+    );
+  }
+});
+
 test('findings carry the source and the line number', () => {
   const findings = scanText(['ok', POSITIVE['IPv4 address']].join('\n'), 'release.md');
   assert.deepEqual(findings, [{ kind: 'IPv4 address', source: 'release.md', line: 2 }]);

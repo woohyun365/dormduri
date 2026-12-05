@@ -37,9 +37,14 @@
 environment 승인·deploy role·job 구조, CD 자체 `workflow_dispatch`(기록된 묶음의 `deploy`·`rollback`·`maintenance`)와 외부
 smoke 실패 뒤 되돌림은 그대로다([결정 기록 `infra.ci.deploy-authority`](../../../docs/architecture/decisions/infra.md#infracideploy-authority)).
 부르는 job은 environment를 갖지 않고 CD마다 그 CD의 publish role secret(`web-cd`는 Web Analytics token도)과 deploy role secret을
-이름으로 넘긴다. Deploy role secret은 environment secret이라 값은 부른 CD의 deploy job이 승인 뒤 받는다. 넘기지 않으면 호출된
-CD에서 빈 값이 되어 deploy job이 role assume 전에 멈추므로, CD 셋은 그 secret을 `workflow_call`에 `required: true`로 선언해 넘기지
-않는 호출을 시작 전에 막는다.
+이름으로 넘긴다. Deploy role secret은 environment secret이라 값은 부른 CD에서 그 environment를 가진 deploy job만 승인 뒤 받고,
+넘기지 않으면 호출된 CD에서 빈 값이 되어 deploy job이 role assume 전에 멈춘다(GitHub 문서
+[reusable workflow의 input과 secret](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow),
+[environment secret](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#environment-secrets)).
+CD 셋은 그 secret을 `workflow_call`에 `required: true`로 선언한다. 이 선언은 호출이 그 secret을 넘겨야 한다는 것만 정하고 넘긴 값이
+비었는지는 보지 않는다([`on.workflow_call.secrets.<secret_id>.required`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onworkflow_callsecretssecret_idrequired)).
+2026-12-03 재승격 run에서 environment 없는 부르는 job이 이름으로 넘긴 deploy role secret을 세 CD의 deploy job이 승인 뒤 받아 role을
+assume했고, 부르는 job에서 값이 빈 secret을 넘긴 호출도 `required: true`가 시작을 막지 않았다([#1094 관측 댓글](https://github.com/woohyun365/dormduri/issues/1094#issuecomment-7371023840)).
 
 - 계획(`plan` job, `infra/release/scripts/deploy-plan.mjs`): 서비스마다 지금 serving 중인 배포 기록(마지막 deploy·rollback
   Release의 source commit)부터 이 commit까지 그 서비스의 배포 입력 경로가 바뀌었으면 그 CD를 부른다. 기록이 없거나 비교할 수

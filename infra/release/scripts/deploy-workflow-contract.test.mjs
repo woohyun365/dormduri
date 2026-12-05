@@ -87,8 +87,9 @@ test('the upper workflow takes main pushes on the deploy input union and a main-
 // web-cd는 Web Analytics token도)과 그 CD의 배포 role secret만 이름으로 넘긴다. 배포 role secret은 environment secret이라 호출
 // job(environment 없음)에서는 값이 없지만, 이름으로 넘긴 secret은 호출된 workflow에서 environment를 가진 job이 그 environment의
 // 값으로 받는다. 넘기지 않으면 호출된 workflow에서 빈 문자열이 되고 run은 오류를 내지 않는다(GitHub Reuse workflows). 그래서 CD는
-// 그 secret을 `required: true`로 선언해 넘기지 않는 호출이 시작 전에 실패하게 한다(2026-12-03 첫 상위 배포 run의 deploy job이 빈
-// role ARN으로 멈춤, #1094).
+// 그 secret을 `required: true`로 선언해 호출이 그 secret을 넘겨야 한다고 정한다(2026-12-03 첫 상위 배포 run의 deploy job이 빈
+// role ARN으로 멈춤, #1094). 이 선언은 넘김만 보고 값이 비었는지는 보지 않으므로(workflow syntax의
+// on.workflow_call.secrets.<secret_id>.required, 같은 날 재승격 run 관측) 이 test가 이름으로 넘기는지를 직접 본다.
 test('approval and deploy roles stay in each CD and the upper workflow passes each CD only its own publish secrets and deploy role secret', () => {
   assert.doesNotMatch(upper, /environment:/u, 'the upper workflow holds no environment');
   assert.doesNotMatch(upper, /secrets: inherit/u);
