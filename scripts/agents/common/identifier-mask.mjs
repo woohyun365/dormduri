@@ -9,15 +9,17 @@
 // rewritten. Exit 0 = written, 2 = input error (unknown option, a second file, an unreadable file), which writes
 // nothing to stdout. A reader that closes early (`| head`) ends the mask with exit 0.
 //
-// A form whose shape is common (a 12-digit number, an activation code) is found only in its own context, never by a wide
-// pattern alone: an account key (also in an AWS CLI table cell, the ECR `registry with id` sentence, `UserId`, an
-// `AccountIds` list and a Lightsail `supportCode`), a registry or sign-in host, a URL path, an ARN, an IAM unique ID
-// prefix or an activation key. A form with a shape of its own (an email, an instance ID, an address, also an EC2 or SSM
-// host name that spells an address with dashes) is found by that shape and an address must be valid. A number, hash or
-// UUID without context is not masked, so GitHub run and job IDs, times, git SHAs, UUIDs and the Prisma baseline
-// migration name (twelve zeros) stay readable, and so do the loopback and unspecified addresses. A value printed alone
-// (an account ID taken with `--output text`, a table value row under its header row, a YAML list item on its own line)
-// has no context either: take JSON output, or keep such values in variables and do not print them. The exit status of
+// A form whose shape is common (a 12-digit number, an activation code) is found only in its own context on the same
+// line, never by a wide pattern alone: an account key (also in an AWS CLI table cell, the ECR `registry with id`
+// sentence, `UserId`, an `AccountIds` value or one-line list and a Lightsail `supportCode`), a registry or sign-in host,
+// a URL path, an ARN, an IAM unique ID prefix or an activation key. A form with a shape of its own (an email, an instance
+// ID, an address, also an EC2 or SSM host name that spells an address with dashes) is found by that shape and an address
+// must be valid. A number, hash or UUID without context is not masked, so GitHub run and job IDs, times, git SHAs, UUIDs
+// and the Prisma baseline migration name (twelve zeros) stay readable, and so do the loopback and unspecified addresses.
+// A value with its context on another line or none is not masked either: an account ID taken with `--output text`, a
+// table value row under its header row, a list item on its own line (the default JSON and YAML output put each item of
+// a list such as `AccountIds` on its own line) and the value of a key that does not name an account (an Organizations
+// account `"Id"`). Drop such values with `--query`, or keep them in variables and do not print them. The exit status of
 // `<command> 2>&1 | …` is the mask's; read the command's own with `set -o pipefail` or `${PIPESTATUS[0]}`. The patterns
 // are this tool's own: the secret scan of scripts/git/tracked-scope.mjs and the infra record scanners judge other
 // records with other lists. Node built-in modules only.
@@ -104,11 +106,15 @@ export const MASK_RULES = Object.freeze([
     replace: keyValue('account-id'),
   },
   {
-    // The account IDs of an `AccountIds` list written on one line (`"AccountIds": ["111122223333", …]`).
+    // The account IDs after an `AccountIds` key up to the list end or the line end: a list on one line
+    // (`"AccountIds": ["111122223333", …]`), one value or a CLI flag (`--account-ids 111122223333 444455556666`).
     kind: 'account-id',
-    pattern: /\b((?:[a-z]+[_-]?)?account[_-]?ids["']?\s*[:=]\s*\[)([^\]\n]*)/giu,
-    replace: (_span, head, list) =>
-      head + list.replace(/(?<![0-9])[0-9]{12}(?![0-9])/gu, placeholder('account-id')),
+    pattern: new RegExp(
+      String.raw`\b((?:[a-z]+[_-]?)?account[_-]?ids)` + SEPARATOR + String.raw`([^\]\n]*)`,
+      'giu',
+    ),
+    replace: (_span, key, separator, list) =>
+      key + separator + list.replace(/(?<![0-9])[0-9]{12}(?![0-9])/gu, placeholder('account-id')),
   },
   {
     // An IAM Identity Center role name and the user after it.
