@@ -12,7 +12,7 @@ groups:
           service: api
         annotations:
           summary: API 5xx 비율이 5분 동안 2%를 초과했습니다.
-          runbook: infra/observability/README.md#alert-rule
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: ApiP95LatencyHigh
         expr: |
@@ -26,7 +26,7 @@ groups:
           service: api
         annotations:
           summary: API p95 latency가 5분 동안 1초를 초과했습니다.
-          runbook: infra/observability/README.md#alert-rule
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: RealtimeOutboxLagHigh
         expr: max(api_realtime_dispatch_oldest_claimed_outbox_lag_seconds) > 30
@@ -36,7 +36,7 @@ groups:
           service: api
         annotations:
           summary: Realtime outbox oldest claimed lag가 30초를 초과했습니다.
-          runbook: infra/observability/README.md#alert-rule
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: PrismaPoolWaitingHigh
         expr: max(api_prisma_pool_connections{state="waiting"}) > 0
@@ -46,7 +46,7 @@ groups:
           service: api
         annotations:
           summary: Prisma pg pool waiting connection이 관측되었습니다.
-          runbook: infra/observability/README.md#alert-rule
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: RetentionReviewBacklogHigh
         expr: |
@@ -57,7 +57,7 @@ groups:
           service: api
         annotations:
           summary: Retention review backlog가 남아 있습니다.
-          runbook: infra/observability/README.md#alert-rule
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: AuthCleanupFailed
         expr: increase(api_auth_cleanup_failures_total[10m]) > 0
@@ -67,7 +67,7 @@ groups:
           service: api
         annotations:
           summary: Auth operational cleanup 실행이 실패했습니다.
-          runbook: infra/observability/README.md#alert-rule
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: AuthCleanupBatchSaturated
         expr: max by (target) (api_auth_cleanup_batch_saturated) > 0
@@ -77,7 +77,7 @@ groups:
           service: api
         annotations:
           summary: Auth operational cleanup batch가 target 한도에 계속 도달했습니다.
-          runbook: infra/observability/README.md#alert-rule
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: AuthMailFailureSpike
         expr: sum(increase(api_auth_mail_dispatch_total{outcome=~"failed|unknown"}[10m])) >= 3
