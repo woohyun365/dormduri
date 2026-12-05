@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -6,7 +6,30 @@ import {
   observabilityRoot,
   readDashboardFiles,
   readInfraFile,
+  repoRoot,
 } from './observability-test.support.js';
+
+// 경보 rule 파일 전부(Prometheus·Loki). 경로는 infra/observability 기준이다.
+function alertRuleFileNames(): string[] {
+  return ['prometheus/rules', 'loki/rules'].flatMap((directory) =>
+    readdirSync(join(observabilityRoot, directory))
+      .filter((name) => name.endsWith('.yml'))
+      .sort()
+      .map((name) => `${directory}/${name}`),
+  );
+}
+
+// GitHub heading anchor(소문자, `-`·`_` 밖 문장 부호 제거, 공백은 `-`)와 명시 `id` anchor.
+function markdownAnchors(content: string): string[] {
+  const headings = Array.from(content.matchAll(/^#{1,6} (.+)$/gmu), ([, heading = '']) =>
+    heading
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N} _-]/gu, '')
+      .replace(/ /gu, '-'),
+  );
+  const ids = Array.from(content.matchAll(/\bid="([^"]+)"/gu), ([, id = '']) => id);
+  return [...headings, ...ids];
+}
 
 // Prometheus rule 파일 전부(api·retention·background job·database·host·observability·smoke). 운영 설정 image도 이 디렉터리를
 // 통째로 담는다(infra/observability/Dockerfile).
@@ -114,12 +137,7 @@ describe('observability alert contract', () => {
   // 그래서 Prometheus·Loki rule 파일은 alert마다 한 줄 고정 문구 summary와 저장소 경로 runbook을 두고, template 치환
   // ($labels·$value·{{ }})을 어디에도 쓰지 않는다(infra/observability/slack/slack-alert-payload.md).
   it('keeps every alert summary and runbook annotation as fixed text', () => {
-    const ruleFiles = ['prometheus/rules', 'loki/rules'].flatMap((directory) =>
-      readdirSync(join(observabilityRoot, directory))
-        .filter((name) => name.endsWith('.yml'))
-        .sort()
-        .map((name) => `${directory}/${name}`),
-    );
+    const ruleFiles = alertRuleFileNames();
     expect(ruleFiles).toContain('loki/rules/web-bff-alerts.yml');
     for (const file of ruleFiles) {
       const source = readInfraFile(file);
@@ -137,6 +155,25 @@ describe('observability alert contract', () => {
         );
       }
     }
+  });
+
+  // Slack 경보 본문은 runbook annotation을 그대로 싣고 운영자는 그 경로로 대응 절을 연다. 그래서 annotation은 저장소에 있는 파일을
+  // 가리키고, `#` 조각이 있으면 그 파일 heading의 GitHub anchor나 명시 `id`와 맞는다(#1122).
+  it('points every alert runbook annotation at a repository file and an existing anchor', () => {
+    const missing: string[] = [];
+    for (const file of alertRuleFileNames()) {
+      for (const [, runbook = ''] of readInfraFile(file).matchAll(/^\s+runbook:\s*(.*)$/gmu)) {
+        const [path = '', anchor] = runbook.split('#');
+        const target = join(repoRoot, path);
+        if (!existsSync(target)) missing.push(`${file}: ${runbook} (file)`);
+        else if (
+          anchor !== undefined &&
+          !markdownAnchors(readFileSync(target, 'utf8')).includes(anchor)
+        )
+          missing.push(`${file}: ${runbook} (anchor)`);
+      }
+    }
+    expect(missing).toEqual([]);
   });
 
   it('locks the metric families referenced by Prometheus rules and Grafana queries', () => {
