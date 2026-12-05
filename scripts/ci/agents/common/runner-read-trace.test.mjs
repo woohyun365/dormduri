@@ -465,6 +465,73 @@ spawnSync('python3', ['-c', 'pass']);
   );
 });
 
+// #1123 (OSS-RL P7 ③a goal 3): a trace passes its preload to every node child through NODE_OPTIONS, and the dev push run
+// traces each test of its own checkout, so a test that starts this tool runs it under a preload of the same file. A trace
+// started there runs its CLI after that preload is in place: the outer trace sees the inner trace's child write to
+// another sink, as it does for another copy (RED R5 above).
+test('a trace started under a trace of the same file runs after the outer preload, which sees its child write elsewhere (#1123)', () => {
+  const f = fixture(`
+import { spawnSync } from 'node:child_process';
+spawnSync('bash', ['-c', 'true']);
+spawnSync('python3', ['-c', 'pass']);
+`);
+  const result = spawnSync(
+    process.execPath,
+    [
+      tool,
+      '--header',
+      HEADER,
+      '--out',
+      'out/outer.json',
+      '--log',
+      'out/outer.log',
+      '--',
+      process.execPath,
+      tool,
+      '--header',
+      HEADER,
+      '--out',
+      'out/trace.json',
+      '--log',
+      'out/run.log',
+      '--',
+      process.execPath,
+      'probe.mjs',
+    ],
+    { cwd: f.root, encoding: 'utf8', env: { ...process.env, OUTSIDE: f.outside } },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const inner = JSON.parse(readFileSync(join(f.root, 'out/trace.json'), 'utf8'));
+  assert.equal(inner.nonNodeSpawns, 2, '#1123: the inner trace counts each spawn once');
+  const outer = JSON.parse(readFileSync(join(f.root, 'out/outer.json'), 'utf8'));
+  assert.deepEqual(
+    outer.unobserved,
+    [{ call: 'node-with-another-sink' }],
+    '#1123: an outer trace of the same file counts the inner trace child that writes to another sink as unobserved',
+  );
+});
+
+// #1123: a dispatcher (scripts/htyc.mjs) runs a module by setting process.argv and importing it. Under a trace of the
+// same file that import loads the trace CLI as its own module and runs it, as a direct run does.
+test('a dispatcher that imports this tool under a trace of the same file runs its CLI (#1123)', () => {
+  const f = fixture(`
+import { pathToFileURL } from 'node:url';
+const [module, ...given] = process.argv.slice(2);
+process.argv = [process.argv[0], module, ...given];
+await import(pathToFileURL(module).href);
+`);
+  const { result, log } = run(f, [process.execPath, 'probe.mjs', tool, '--zz-1123']);
+  assert.equal(
+    result.status,
+    2,
+    `#1123: the dispatched trace CLI exits 2 for an unknown option; log: ${log}`,
+  );
+  assert.ok(
+    String(log).split('\n').includes("Unknown option '--zz-1123'"),
+    `#1123: the dispatched trace CLI names the option; log: ${log}`,
+  );
+});
+
 test('globSync on a repository path and a worker thread are unobserved calls', () => {
   const trace = traced(
     run(
