@@ -2033,9 +2033,53 @@ test('prepare and settle --judgment read a file through a symlinked directory an
   );
 });
 
+// Registry S191: observing or settling a task id that was never registered ends with a named reason, and the root it
+// looked in, instead of the ENOENT of resolving its missing directory. A registered task is still observed and a
+// symlinked task directory is still refused.
+test('observe and settle name a task id that was never registered (S191)', (t) => {
+  const f = setup(t);
+  const unknown = randomUUID();
+  assert.throws(
+    () => observeClaudeNativeTask(unknown, { root: f.root }),
+    (error) =>
+      error.message ===
+      `task-not-registered: no native task ${unknown} in ${realpathSync(f.root)}; prepare registers one`,
+  );
+  const settle = spawnSync(
+    process.execPath,
+    [
+      new URL('../../../agents/claude/native-session.mjs', import.meta.url).pathname,
+      'settle',
+      '--task',
+      unknown,
+    ],
+    {
+      cwd: realpathSync(f.root),
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: f.root },
+    },
+  );
+  assert.equal(settle.status, 1);
+  assert.equal(
+    settle.stderr,
+    `task-not-registered: no native task ${unknown} in ${realpathSync(f.root)}; prepare registers one\n`,
+  );
+
+  const observed = observeClaudeNativeTask(f.registered.taskId, { root: f.root });
+  assert.equal(observed.record.taskId, f.registered.taskId);
+  const real = `${observed.evidenceDirectory}-real`;
+  cpSync(observed.evidenceDirectory, real, { recursive: true });
+  rmSync(observed.evidenceDirectory, { recursive: true });
+  symlinkSync(real, observed.evidenceDirectory);
+  assert.throws(
+    () => observeClaudeNativeTask(f.registered.taskId, { root: f.root }),
+    /^TypeError: task path symlink$/u,
+  );
+});
+
 // Registry S176: the native-session.mjs git calls of the completion and snapshot paths share one timeout that stays
 // below the hook timeout .claude/settings.json gives every native-session hook command (a hook killed at its timeout
-// records nothing either). The session-preflight.mjs calls of the same paths keep their own 5 second limit.
+// records nothing either). The session-preflight.mjs calls a hook event makes share one deadline below it as well.
 test('the hook git calls share one timeout below every native-session hook timeout (S176)', () => {
   const repository = resolve(import.meta.dirname, '../../../..');
   assert.equal(sessionModule.CLAUDE_HOOK_GIT_TIMEOUT_MS, 8000, 'S176: the hook git timeout');
@@ -2047,15 +2091,318 @@ test('the hook git calls share one timeout below every native-session hook timeo
     .filter((hook) => hook.command.includes('scripts/htyc.mjs" claude:native-session '));
   assert.ok(hooks.length >= 5, 'native-session hooks read from settings');
   for (const hook of hooks)
-    assert.ok(
-      sessionModule.CLAUDE_HOOK_GIT_TIMEOUT_MS < hook.timeout * 1000,
-      `S176: ${hook.command} timeout ${hook.timeout}s`,
-    );
+    for (const limit of ['CLAUDE_HOOK_GIT_TIMEOUT_MS', 'CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS'])
+      assert.ok(
+        sessionModule[limit] < hook.timeout * 1000,
+        `S176: ${limit} ${sessionModule[limit]} < ${hook.command} timeout ${hook.timeout}s`,
+      );
   const source = readFileSync(join(repository, 'scripts/agents/claude/native-session.mjs'), 'utf8');
   assert.deepEqual(
     source.match(/timeout: 5000/gu) ?? [],
     [],
     'S176: no native-session.mjs git call keeps the 5 second timeout',
+  );
+});
+
+// Registry S176: a completion whose snapshot git stalls ends at the hook preflight deadline, before the hook timeout,
+// as not verified with the named git-deadline-exceeded reason. A git shim first on PATH stalls `git status` only.
+test('a completion snapshot stalled past the hook preflight deadline ends with git-deadline-exceeded (S176)', (t) => {
+  const f = setup(t);
+  assert.deepEqual(handle(f), {});
+  const shim = mkdtempSync(join(tmpdir(), 'native-session-slow-git-'));
+  t.after(() => rmSync(shim, { recursive: true, force: true }));
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  writeFileSync(
+    join(shim, 'git'),
+    `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = status ]; then sleep 12 </dev/null >/dev/null 2>&1; break; fi\ndone\nexec "${real}" "$@"\n`,
+    { mode: 0o755 },
+  );
+  const path = process.env.PATH;
+  process.env.PATH = `${shim}:${path}`;
+  const start = Date.now();
+  let out;
+  try {
+    out = finish(f);
+  } finally {
+    process.env.PATH = path;
+  }
+  const ms = Date.now() - start;
+  assert.match(
+    out.hookSpecificOutput.additionalContext,
+    /NOT VERIFIED: unobservable source: git-deadline-exceeded\./u,
+  );
+  assert.ok(ms < 10000, `S176: the completion hook took ${ms} ms`);
+});
+
+// Registry S189: the read boundary hook of the four read roles reads a Glob `pattern` as well as its `path`. A read
+// role's Glob whose path is inside the read scope (docs/inside) but whose pattern is absolute, steps out with `..`, or
+// has such a brace branch reaches the directory that pattern names from the path, branch by branch; outside the read
+// scope it is denied with its own code and recorded like a denied path. The task is found as the role's frontmatter
+// hook finds it: the child transcript of the dispatched task.
+function globReadRun(t) {
+  const f = fixture(t);
+  for (const path of ['docs/inside/a.md', 'docs/inside/sub/b.md', 'docs/other/c.md']) {
+    mkdirSync(dirname(join(f.root, path)), { recursive: true });
+    writeFileSync(join(f.root, path), `${path}\n`);
+  }
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', ...args], {
+      cwd: f.root,
+      encoding: 'utf8',
+    }).trim();
+  git('add', '.');
+  git('commit', '-qm', 'read scope directories');
+  const head = git('rev-parse', 'HEAD');
+  f.input.currentSnapshot = { ...f.input.currentSnapshot, baseSHA: head, headSHA: head };
+  f.input.nativeRequest.task.readScope = ['docs/inside'];
+  writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
+  const sessionId = randomUUID();
+  const registered = registerClaudeNativeTask({ ...f.options, workflowInput: f.input, sessionId });
+  assert.deepEqual(
+    handleClaudeNativeSessionEvent(
+      {
+        hook_event_name: 'PreToolUse',
+        session_id: sessionId,
+        cwd: f.root,
+        permission_mode: 'auto',
+        tool_name: 'Agent',
+        tool_use_id: 'tool-1',
+        tool_input: registered.invocation,
+      },
+      { root: f.root },
+    ),
+    {},
+  );
+  const agentId = 'glob-agent';
+  const transcriptPath = writeChildTranscript(f.root, {
+    sessionId,
+    agentId,
+    prompt: registered.invocation.prompt,
+    model: f.options.expectedResolvedModel,
+    effort: ROLE_EFFORT.knu_explorer_xhigh,
+  });
+  let call = 0;
+  const guard = (input, { tool = 'Glob', agent = agentId } = {}) =>
+    sessionModule.guardClaudeReviewRead(
+      {
+        hook_event_name: 'PreToolUse',
+        session_id: sessionId,
+        transcript_path: transcriptPath,
+        cwd: f.root,
+        permission_mode: 'auto',
+        tool_name: tool,
+        tool_input: input,
+        tool_use_id: `toolu_glob_${call++}`,
+        agent_id: agent,
+        agent_type: 'knu_explorer_xhigh',
+      },
+      { root: f.root },
+    );
+  const denials = () => {
+    const path = join(registered.evidenceDirectory, 'review-read-denials.jsonl');
+    return existsSync(path)
+      ? readFileSync(path, 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line))
+          .map(({ toolUseId, tool, path, pattern, reason }) => ({
+            toolUseId,
+            tool,
+            path,
+            pattern,
+            reason,
+          }))
+      : [];
+  };
+  return { root: realpathSync(f.root), guard, denials };
+}
+const readDecision = (output) => output?.hookSpecificOutput?.permissionDecision ?? 'pass';
+
+test('a read role Glob whose pattern reaches outside the read scope is denied and recorded (S189)', (t) => {
+  const run = globReadRun(t);
+  // Each case with the directory it reaches: the first branch that leaves decides, and the reach stops at the first
+  // wildcard segment. A brace without a comma and an unclosed one stay literal, and the braces inside them are read.
+  const outside = [
+    ['an absolute pattern', `${run.root}/docs/other/*.md`, 'docs/other'],
+    ['an absolute pattern outside the repository', '/etc/*', '/etc'],
+    ['a pattern that steps out with ..', '../other/*.md', 'docs/other'],
+    ['a pattern that steps out after a wildcard', '*/../../other/*.md', 'docs/other'],
+    ['a brace with one branch outside', '{*.md,../other/*.md}', 'docs/other'],
+    ['a nested brace with one branch outside', 'sub/{*.md,{x,../../other}/*.md}', 'docs/other'],
+    ['a wildcard segment before a literal one', '../*/inside/*.md', 'docs'],
+    [
+      'a brace without a comma before one with a branch outside',
+      '{a}/{*.md,../../other/*.md}',
+      'docs/other',
+    ],
+    [
+      'an unclosed brace before one with a branch outside',
+      '{x/{*.md,../../other/*.md}',
+      'docs/other',
+    ],
+    ['a branch outside before one reaching the root', '{../other/*.md,../../**}', 'docs/other'],
+  ];
+  for (const [kind, pattern, reach] of outside) {
+    const out = run.guard({ pattern, path: 'docs/inside' });
+    assert.equal(readDecision(out), 'deny', `S189: ${kind} passed`);
+    assert.match(
+      out.hookSpecificOutput.permissionDecisionReason,
+      new RegExp(
+        `^KNU read: Glob pattern ${pattern.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')} with path docs/inside reaches ${reach}, outside `,
+        'u',
+      ),
+      kind,
+    );
+  }
+  assert.deepEqual(
+    run.denials(),
+    outside.map(([, pattern], index) => ({
+      toolUseId: `toolu_glob_${index}`,
+      tool: 'Glob',
+      path: 'docs/inside',
+      pattern,
+      reason: 'pattern-outside-read-paths',
+    })),
+  );
+  // A pattern reaching the repository root is denied as a whole-repository search, with its task or without it.
+  for (const agent of ['glob-agent', 'unbound-agent'])
+    assert.equal(
+      readDecision(run.guard({ pattern: '../../**/*', path: 'docs/inside' }, { agent })),
+      'deny',
+      `S189: a pattern reaching the root (${agent})`,
+    );
+  assert.equal(run.denials().at(-1).reason, 'pattern-whole-repository');
+});
+
+// The brace branches and the braces are counted up to 256 and an expansion scans up to 4194304 characters: a pattern
+// past them cannot be checked branch by branch, so it is denied, with its task as a pattern outside the read scope and without it as a whole-repository search (review
+// round 1 m1-F7·m2-F4: an unchecked branch may reach the root).
+test('a read role Glob past 256 brace branches or braces is denied, without its task as well (S189)', (t) => {
+  const run = globReadRun(t);
+  const braces = (count) =>
+    `{../inside/a,${Array.from({ length: count - 1 }, (_, index) => `b${index}`).join(',')}}/*.md`;
+  for (const [kind, pattern] of [
+    ['256 branches', braces(256)],
+    ['256 braces', `${'{a}'.repeat(256)}/*.md`],
+  ])
+    for (const agent of ['unbound-agent', 'glob-agent'])
+      assert.deepEqual(
+        run.guard({ pattern, path: 'docs/inside' }, { agent }),
+        {},
+        `S189: ${kind} (${agent})`,
+      );
+  // 200 braces each rescan the 30000 characters after them, past the 4194304 characters one expansion may scan.
+  const over = [
+    ['257 branches', braces(257)],
+    ['257 braces', `${'{a}'.repeat(257)}/*.md`],
+    ['a long pattern past the scan limit', `${'{a}'.repeat(200)}${'x'.repeat(30000)}/*.md`],
+  ];
+  for (const [kind, pattern] of over)
+    for (const agent of ['unbound-agent', 'glob-agent']) {
+      const out = run.guard({ pattern, path: 'docs/inside' }, { agent });
+      assert.equal(readDecision(out), 'deny', `S189: ${kind} passed (${agent})`);
+      assert.match(
+        out.hookSpecificOutput.permissionDecisionReason,
+        /is past the brace check limit \(256 braces or branches, 4194304 scanned characters\)/u,
+        kind,
+      );
+    }
+  assert.deepEqual(
+    run.denials().map(({ pattern, reason }) => [pattern, reason]),
+    over.map(([, pattern]) => [pattern, 'pattern-outside-read-paths']),
+  );
+});
+
+// Review round 1 (m1-F3): the expansion takes a step a brace, so a pattern of thousands of braces is denied by the brace
+// count before it is expanded (expanding it overflowed the stack, and the hook ended without a decision).
+test('a read role Glob of 20000 braces is denied without expanding them (S189)', (t) => {
+  const run = globReadRun(t);
+  const pattern = `{../other/*.md,${'{a}'.repeat(20000)}}`;
+  for (const agent of ['glob-agent', 'unbound-agent']) {
+    const out = run.guard({ pattern, path: 'docs/inside' }, { agent });
+    assert.equal(readDecision(out), 'deny', `S189: 20000 braces passed (${agent})`);
+    assert.match(
+      out.hookSpecificOutput.permissionDecisionReason,
+      /is past the brace check limit \(256 braces or branches, 4194304 scanned characters\)/u,
+    );
+  }
+  assert.deepEqual(
+    run.denials().map(({ pattern: denied, reason }) => [denied, reason]),
+    [[pattern, 'pattern-outside-read-paths']],
+  );
+});
+
+// Review round 1 (m1-F1·m2-F1): a `..` segment or an absolute start can form across a brace edge (a dot before a brace
+// of dots, an empty branch) or from escaped dots, so each expanded branch is judged, not the pattern text.
+test('a read role Glob whose outside branch forms across a brace edge or from escapes is denied (S189)', (t) => {
+  const run = globReadRun(t);
+  const outside = [
+    ['a dot before a brace of dots', '.{.,x}/other/*.md', 'docs/other'],
+    ['an empty branch before a dot', '{,.}./other/*.md', 'docs/other'],
+    ['an empty branch before a slash', '{x,}/etc/*', '/etc'],
+    ['escaped dots', '\\.\\./other/*.md', 'docs/other'],
+  ];
+  for (const [kind, pattern, reach] of outside) {
+    const out = run.guard({ pattern, path: 'docs/inside' });
+    assert.equal(readDecision(out), 'deny', `S189: ${kind} passed`);
+    assert.match(
+      out.hookSpecificOutput.permissionDecisionReason,
+      new RegExp(`reaches ${reach}, outside `, 'u'),
+      kind,
+    );
+  }
+  assert.deepEqual(
+    run.denials().map(({ pattern, reason }) => [pattern, reason]),
+    outside.map(([, pattern]) => [pattern, 'pattern-outside-read-paths']),
+  );
+  // Without the task, a branch reaching the root through a brace edge is still a whole-repository search.
+  assert.equal(
+    readDecision(
+      run.guard({ pattern: '.{.,x}/.{.,x}/**', path: 'docs/inside' }, { agent: 'unbound-agent' }),
+    ),
+    'deny',
+    'S189: a root branch across brace edges without the task',
+  );
+});
+
+test('a read role Glob whose pattern stays inside passes and the path rules are unchanged (S189)', (t) => {
+  const run = globReadRun(t);
+  for (const [kind, pattern] of [
+    ['a relative pattern', '**/*.md'],
+    ['a pattern whose .. points inside', 'sub/../*.md'],
+    ['a pattern that steps out and back in', '../inside/**/*.md'],
+    ['a brace whose branches all stay inside', '{*.md,sub/*.md,../inside/*.md}'],
+    ['an absolute pattern inside', `${run.root}/docs/inside/**/*.md`],
+    ['a numeric range', 'sub/b{1..3}.md'],
+    ['an escaped comma that keeps the brace one branch', '{a\\,../../other}/*.md'],
+  ])
+    assert.deepEqual(run.guard({ pattern, path: 'docs/inside' }), {}, `S189: ${kind}`);
+  // Grep's pattern is a regular expression and its glob a file name filter: neither is read as a path.
+  assert.deepEqual(
+    run.guard({ pattern: '../other', path: 'docs/inside', glob: '../../**' }, { tool: 'Grep' }),
+    {},
+    'S189: Grep pattern and glob',
+  );
+  // Without the task, a pattern outside the read scope but inside the repository passes as a path there does.
+  assert.deepEqual(
+    run.guard({ pattern: '../other/*.md', path: 'docs/inside' }, { agent: 'unbound-agent' }),
+    {},
+    'S189: no task',
+  );
+  assert.deepEqual(run.denials(), []);
+  for (const [input, reason] of [
+    [{ pattern: '*.md' }, 'without-path'],
+    [{ pattern: '*.md', path: '.' }, 'whole-repository'],
+    [{ pattern: '*.md', path: 'docs/other' }, 'outside-read-paths'],
+  ])
+    assert.equal(readDecision(run.guard(input)), 'deny', reason);
+  assert.deepEqual(
+    run.denials().map(({ reason, pattern }) => [reason, pattern]),
+    [
+      ['without-path', undefined],
+      ['whole-repository', undefined],
+      ['outside-read-paths', undefined],
+    ],
   );
 });
 
@@ -3004,7 +3351,7 @@ for (const [name, reason, full, short] of [
   ],
   [
     'an unknown task id',
-    /no such file or directory/u,
+    /task-not-registered: no native task /u,
     (p, id) => `x\n\nKNU_NATIVE_TASK:${id}:sha256:${'0'.repeat(64)}`,
     (p, id) => `KNU_NATIVE_TASK:${id}:sha256:${'0'.repeat(64)}`,
   ],

@@ -174,6 +174,42 @@ test('a check over its limit records timeout and gives no feedback; a missing pr
   );
 });
 
+// #1085 (KNU-CFG 14① goal 7): the Legal libraries are workspaces of their own, and a workspace whose package.json
+// depends on a workspace library waits for that library's dist before its lint and typecheck run.
+const LIBRARIES = {
+  '@repo/shared': 'packages/shared',
+  '@repo/legal-contract': 'packages/legal/contract',
+  '@repo/legal-util': 'packages/legal/util',
+  '@repo/database': 'packages/database',
+};
+test('the Legal libraries are sensor workspaces and every dependent waits for their dist (#1085)', async (t) => {
+  const module = await sensors();
+  const dirs = module.EDIT_SENSOR_WORKSPACES.map(({ dir }) => dir);
+  for (const dir of ['packages/legal/contract', 'packages/legal/util'])
+    assert.ok(dirs.includes(dir), `#1085: ${dir} is a sensor workspace (${dirs.join(', ')})`);
+  for (const workspace of module.EDIT_SENSOR_WORKSPACES) {
+    const pkg = JSON.parse(readFileSync(resolve(repoRoot, workspace.dir, 'package.json'), 'utf8'));
+    const dists = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })
+      .filter((name) => Object.hasOwn(LIBRARIES, name))
+      .map((name) => `${LIBRARIES[name]}/dist`);
+    for (const dist of dists)
+      assert.ok(
+        workspace.prerequisites.includes(dist),
+        `#1085: ${workspace.dir} depends on ${dist} (${workspace.prerequisites.join(', ')})`,
+      );
+  }
+  const r = await repo(t);
+  r.write('packages/legal/util/src/edition.ts', `export const unused = 1; // ${LINT_ERROR}\n`);
+  const { records } = r.module.afterEdit(
+    base(r, { agent: 'parent', files: ['packages/legal/util/src/edition.ts'] }),
+  );
+  assert.deepEqual(results(records), ['sensor.lint:fail']);
+  assert.ok(
+    r.stubCalls().some((call) => /^eslint (?:-\S+ )*src\/edition\.ts$/u.test(call)),
+    r.stubCalls().join('\n'),
+  );
+});
+
 // RED 3: the end check gives feedback once; stop_hook_active records only; a child's edits are not the Parent's.
 test('the Stop check returns its failure once and records only when the stop hook already continued', async (t) => {
   const r = await repo(t);

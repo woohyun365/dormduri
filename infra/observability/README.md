@@ -176,7 +176,8 @@ Web BFF event의 Loki ingest와 장애 중 BFF 경로 응답은 지금 자동 �
 
 Prometheus rule은 Alertmanager로 route된다. Local Alertmanager는 기본적으로 no-op receiver로 기동하며, Slack delivery는 ignored local env에 webhook을 넣고 명시적으로 켠 경우에만 활성화된다. 운영 Alertmanager는 늘 Slack receiver이고 webhook은 관측 secret 파일에서 읽는다.
 
-운영 rule(`prometheus/rules/`의 `retention-`·`background-job-`·`database-`·`host-`·`observability-alerts.yml`)의 기준과 대응은
+운영 rule(`prometheus/rules/`의 `retention-`·`background-job-`·`database-`·`host-`·`observability-alerts.yml`과 아래 API rule의 일반 경보
+`ApiHigh5xxRate`~`AuthCleanupBatchSaturated` 일곱)의 기준과 대응은
 [운영 관측 runbook의 경보 대응](./runbooks/production-stack.md#경보-대응)이 소유한다. 기준을 바꾸면 같은
 이름의 promtool 시험(`prometheus/tests/*.test.yml`)도 고친다.
 
@@ -189,12 +190,19 @@ API rule(`api-alerts.yml`):
 - `RetentionReviewBacklogHigh`
 - `AuthCleanupFailed`
 - `AuthCleanupBatchSaturated`
+- `AuthMailFailureSpike`
+- `AuthMailOutboxLagHigh`
 - `AuthPasswordVerifyInFlightHigh`
 - `AuthSessionRenewalReuseDetected`
+- `AuthCredentialDurabilityFailure`
+- `AuthSensitiveMutationThrottleSpike`
+- `AuthSignupFinalizationAbuse`
 - `ApiLegalReadDegraded` — 공개 법적 문서 읽기가 10분 창에서 DB 대신 memory 묶음으로 답했거나 답하지 못했다. 대응은
   [legal 게시 runbook의 마지막 성공본 확인](../../docs/runbooks/legal-publication.md#마지막-성공본-확인), promtool 시험은
   `prometheus/tests/api-alerts.test.yml`
-- `SlackAlertSmokeNonFiring` — non-firing guard. 실제 발송은 `infra/observability/slack/send-alertmanager-smoke.sh`로 수행
+
+Slack smoke rule(`slack-alert-smoke.yml`): `SlackAlertSmokeNonFiring` — non-firing guard. 실제 발송은
+`infra/observability/slack/send-alertmanager-smoke.sh`로 수행
 
 Login/session alert의 metric query, 개인정보 금지 경계, 복구 순서는 `docs/runbooks/auth-session.md`를 따른다.
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -179,4 +180,246 @@ test('registry is advisory, exposes only tracked guides, and imports no executio
   );
   assert.doesNotMatch(source, /node:child_process|spawn_agent|exec_command|fetch\s*\(/u);
   assert.doesNotMatch(source, /routing-policy|orchestration-policy/u);
+});
+
+// #1085 and #1120 (KNU-CFG 14① goal 7): the registry reads the repository binding document. The paths of
+// `repo-structure.shared-contract` are the shared contract (domain, evidence kind `contract`, owner); the paths of the
+// infrastructure keys (`infra-runtime`, `infra-scripts`, `db-ops`, `obs-config`) are infrastructure only, so an app's
+// `docker/` directory is not that app's frontend or backend. A repository without the binding document or the row keeps
+// the prefix rules (`packages/shared/`), and no `scripts/infra/` prefix is read.
+const classify = (paths, options = {}) => {
+  const envelope = buildTaskEnvelope({ request: '변경 경로의 소유자를 알려줘.' });
+  const context = discoverContextPack({
+    envelope,
+    repositoryEvidence: paths.map((path) => ({ path })),
+    ...options,
+  });
+  return Object.fromEntries(
+    context.sources.map(({ path, kind, owner }) => [
+      path,
+      {
+        kind,
+        owner,
+        domains: context.domainCandidates
+          .filter(({ evidence }) => evidence.includes(`${kind}: ${path}`))
+          .map(({ domain }) => domain)
+          .sort(),
+      },
+    ]),
+  );
+};
+function bindingRepository(t, binding, files = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'domain-guide-binding-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const documents = {
+    ...(binding === undefined
+      ? {}
+      : { 'docs/development/agent-workflows/domain/knu-binding.md': binding }),
+    ...files,
+  };
+  for (const [relativePath, text] of Object.entries(documents)) {
+    const path = join(root, relativePath);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text);
+  }
+  return root;
+}
+
+test('the binding shared-contract paths are the shared contract (#1085)', () => {
+  const sources = classify([
+    'packages/legal/contract/src/legal-document.ts',
+    'packages/legal/util/src/edition.ts',
+    'packages/shared/src/sample/index.ts',
+    'packages/database/src/index.ts',
+  ]);
+  // A Legal path also names the legal-policy domain by its word, as before.
+  for (const [path, domains] of [
+    ['packages/legal/contract/src/legal-document.ts', ['legal-policy', 'shared-contract']],
+    ['packages/legal/util/src/edition.ts', ['legal-policy', 'shared-contract']],
+    ['packages/shared/src/sample/index.ts', ['shared-contract']],
+  ])
+    assert.deepEqual(sources[path], { kind: 'contract', owner: 'shared-contract', domains }, path);
+  assert.deepEqual(sources['packages/database/src/index.ts'], {
+    kind: 'changed-file',
+    owner: 'repository',
+    domains: [],
+  });
+});
+
+test('a repository without the binding document or its row keeps the prefix rules (#1085)', (t) => {
+  const paths = [
+    'packages/legal/contract/src/legal-document.ts',
+    'packages/shared/src/sample/index.ts',
+  ];
+  for (const root of [
+    bindingRepository(t),
+    bindingRepository(
+      t,
+      '| 키 | 값 |\n| --- | --- |\n| `repo-structure.be-src` | `apps/api/src/**` |\n',
+    ),
+  ]) {
+    const sources = classify(paths, { root });
+    assert.deepEqual(sources[paths[0]], {
+      kind: 'changed-file',
+      owner: 'repository',
+      domains: ['legal-policy'],
+    });
+    assert.deepEqual(sources[paths[1]], {
+      kind: 'contract',
+      owner: 'shared-contract',
+      domains: ['shared-contract'],
+    });
+  }
+});
+
+test('the binding infrastructure paths are infrastructure only, and scripts/infra is not a prefix (#1120)', () => {
+  const sources = classify([
+    'apps/web/docker/Dockerfile',
+    'apps/api/docker/entrypoint.sh',
+    'apps/backoffice-api/docker/Dockerfile',
+    'docker-compose.dev.yml',
+    'infra/user-host/compose.yml',
+    'infra/database/scripts/apply-grants.sh',
+    'infra/observability/alloy/config.alloy',
+    'infra/user-host/test/compose.test.mjs',
+    '.github/workflows/ci.yml',
+    'apps/web/src/main/page.tsx',
+    'apps/api/src/sample/sample.controller.ts',
+    'scripts/infra/legacy.mjs',
+  ]);
+  for (const path of [
+    'apps/web/docker/Dockerfile',
+    'apps/api/docker/entrypoint.sh',
+    'apps/backoffice-api/docker/Dockerfile',
+    'docker-compose.dev.yml',
+    'infra/user-host/compose.yml',
+    'infra/database/scripts/apply-grants.sh',
+  ])
+    assert.deepEqual(
+      sources[path],
+      { kind: 'changed-file', owner: 'infrastructure', domains: ['infrastructure'] },
+      path,
+    );
+  // An observability path also names the operations domain by its word, as before.
+  assert.deepEqual(sources['infra/observability/alloy/config.alloy'], {
+    kind: 'changed-file',
+    owner: 'infrastructure',
+    domains: ['infrastructure', 'operations'],
+  });
+  assert.deepEqual(sources['infra/user-host/test/compose.test.mjs'], {
+    kind: 'test',
+    owner: 'infrastructure',
+    domains: ['infrastructure', 'test'],
+  });
+  assert.deepEqual(sources['.github/workflows/ci.yml'].domains, ['infrastructure']);
+  assert.deepEqual(sources['apps/web/src/main/page.tsx'].domains, ['frontend']);
+  assert.deepEqual(sources['apps/api/src/sample/sample.controller.ts'].domains, ['backend']);
+  assert.deepEqual(sources['scripts/infra/legacy.mjs'], {
+    kind: 'changed-file',
+    owner: 'repository',
+    domains: [],
+  });
+  // An app image change plans with the infrastructure guide, not as a frontend change.
+  const envelope = buildTaskEnvelope({ request: '이미지 구성 개선 계획을 작성해줘.' });
+  const plan = discoverContextPack({
+    envelope,
+    repositoryEvidence: [{ path: 'apps/web/docker/Dockerfile' }],
+  });
+  assert.equal(plan.selectedGuides[1]?.owner, 'infrastructure', JSON.stringify(plan.gaps));
+});
+
+test('without the binding an app docker path keeps its app domain (#1120)', (t) => {
+  const sources = classify(['apps/web/docker/Dockerfile', 'scripts/infra/legacy.mjs'], {
+    root: bindingRepository(t),
+  });
+  assert.deepEqual(sources['apps/web/docker/Dockerfile'], {
+    kind: 'changed-file',
+    owner: 'frontend',
+    domains: ['frontend'],
+  });
+  assert.deepEqual(sources['scripts/infra/legacy.mjs'].domains, []);
+});
+
+// All four infrastructure keys are read with their excludes: a binding whose rows name app paths makes each one
+// infrastructure, and an excluded path keeps its app domain (14① mutation sweep: the repository binding keeps these
+// rows under `infra/`, where the prefix rule already says infrastructure).
+test('each infrastructure key of a binding is read with its excludes (#1120)', (t) => {
+  const root = bindingRepository(
+    t,
+    [
+      '| 키 | 값 |',
+      '| --- | --- |',
+      '| `repo-structure.infra-runtime` | `apps/*/docker/**`. 제외: `!apps/*/docker/README.md` |',
+      '| `repo-structure.infra-scripts` | `apps/*/infra-scripts/**` |',
+      '| `repo-structure.db-ops` | `apps/*/db-ops/**` |',
+      '| `repo-structure.obs-config` | `apps/*/otel/**` |',
+      '',
+    ].join('\n'),
+  );
+  const paths = [
+    'apps/web/docker/Dockerfile',
+    'apps/web/infra-scripts/build.sh',
+    'apps/api/db-ops/restore.sh',
+    'apps/web/otel/collector.yml',
+  ];
+  const sources = classify([...paths, 'apps/web/docker/README.md'], { root });
+  for (const path of paths)
+    assert.deepEqual(
+      sources[path],
+      { kind: 'changed-file', owner: 'infrastructure', domains: ['infrastructure'] },
+      path,
+    );
+  assert.deepEqual(sources['apps/web/docker/README.md'], {
+    kind: 'owner-readme',
+    owner: 'frontend',
+    domains: ['frontend'],
+  });
+});
+
+// Review round 1 (m1-F6·m2-F2) and round 2 (u2): the registry reads the binding through the review criteria catalog, its
+// one reader, so it does no I/O itself (the advisory intake contract). A catalog the loader refuses or cannot read
+// (another row without a path, a pack section without a path key, the shared-contract row without a path, a directory in
+// the document's place) keeps the prefix rules and names the refusal as a ContextPack gap: the advisory classification
+// neither blocks a workflow nor changes without a trace. A repository without the document has no gap.
+test('a review criteria catalog the loader refuses keeps the prefix rules and names the refusal as a gap (#1085)', (t) => {
+  const table = (rows) => ['| 키 | 값 |', '| --- | --- |', ...rows, ''].join('\n');
+  const legal = '| `repo-structure.shared-contract` | `packages/legal/contract/` |';
+  const paths = ['packages/legal/contract/src/x.ts', 'packages/shared/src/sample/index.ts'];
+  const gapsOf = (root) =>
+    discoverContextPack({
+      envelope: buildTaskEnvelope({ request: '변경 경로의 소유자를 알려줘.' }),
+      repositoryEvidence: paths.map((path) => ({ path })),
+      root,
+    }).gaps;
+  const withoutBinding = bindingRepository(t, undefined);
+  const prefixRules = classify(paths, { root: withoutBinding });
+  assert.deepEqual(gapsOf(withoutBinding), []);
+  const refusals = [
+    [
+      bindingRepository(t, table([legal, '| `repo-structure.be-src` | 없음 |'])),
+      /^binding-unavailable: binding-path-glob-missing: repo-structure\.be-src$/u,
+    ],
+    [
+      bindingRepository(t, table([legal]), {
+        'docs/development/agent-workflows/domain/swe-web/fe.md': '## components\n\n본문\n',
+      }),
+      /^binding-unavailable: criteria-path-key-missing: docs\/development\/agent-workflows\/domain\/swe-web\/fe\.md components$/u,
+    ],
+    [
+      bindingRepository(t, table(['| `repo-structure.shared-contract` | 없음 |'])),
+      /^binding-unavailable: binding-path-glob-missing: repo-structure\.shared-contract$/u,
+    ],
+    [
+      bindingRepository(t, undefined, {
+        'docs/development/agent-workflows/domain/knu-binding.md/row.md': 'not a table\n',
+      }),
+      /^binding-unavailable: EISDIR: /u,
+    ],
+  ];
+  for (const [root, gap] of refusals) {
+    assert.deepEqual(classify(paths, { root }), prefixRules, root);
+    const gaps = gapsOf(root);
+    assert.equal(gaps.length, 1, root);
+    assert.match(gaps[0], gap, root);
+  }
 });

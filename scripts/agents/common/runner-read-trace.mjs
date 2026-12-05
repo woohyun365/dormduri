@@ -1,6 +1,6 @@
 // Runner read trace: runs one runner record command, writes the record log itself and keeps beside it the repository
-// paths the command's node processes read. A preload (this module, loaded with `--import` through NODE_OPTIONS so every
-// node child inherits it) wraps the read, list, exists and copy-source functions of `fs` and `fs/promises` and a module
+// paths the command's node processes read. A preload (this module under its own URL, loaded with `--import` through
+// NODE_OPTIONS so every node child inherits it) wraps the read, list, exists and copy-source functions of `fs` and `fs/promises` and a module
 // load hook. Spawns that are not node and calls it cannot observe (worker threads, `glob`, `watch`) are counted and
 // listed, not followed. A spawn that is not node but whose reads its place and arguments fix outside the repository (the
 // spawn location rule below) is counted apart as closed. The trace is input of an advisory warning
@@ -224,10 +224,13 @@ function installPreload(rootDir) {
       loading -= 1;
     }
   };
+  // The trace's own file is no read of the command, also as the preload URL a child turns into a path by text (a stack or
+  // source map reader keeps the query after `file://`).
+  const self = relative(rootDir, selfPath);
   const record = (kind, value, base) => {
     if (loading > 0 && kind !== 'module') return;
     const path = repositoryPath(value, base);
-    if (path === null || path === relative(rootDir, selfPath)) return;
+    if (path === null || path === self || path === `${self}${PRELOAD_QUERY}`) return;
     if (!reads.has(path)) reads.set(path, new Set());
     reads.get(path).add(kind);
   };
@@ -316,6 +319,12 @@ function installPreload(rootDir) {
 // One preload per process: a second copy of this module at another path (an outer trace around a test that starts its
 // own trace) would wrap the same functions again and count every spawn twice.
 const PRELOAD_MARK = Symbol.for('knu.runner-read-trace.preload');
+
+// The preload is this file under its own URL. The module map keys a module by its URL, so the preload instance never
+// passes the CLI check below, and the CLI of a trace started under a trace of the same file (a dev push run traces each
+// test of its own checkout, OSS-RL P7 ③a goal 3) or imported by a dispatcher (scripts/htyc.mjs) is another instance that
+// runs after every preload is in place (#1123).
+const PRELOAD_QUERY = '?preload';
 
 async function preload() {
   const sinkDir = process.env[SINK];
@@ -491,7 +500,7 @@ export function main(argv, { cwd = process.cwd(), error = console.error } = {}) 
   const fd = fs.openSync(logPath, 'a');
   let exit;
   try {
-    const preloadOption = `--import=${pathToFileURL(selfPath).href}`;
+    const preloadOption = `--import=${pathToFileURL(selfPath).href}${PRELOAD_QUERY}`;
     const run = spawnSync(file, args, {
       cwd,
       stdio: ['ignore', fd, fd],

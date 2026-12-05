@@ -33,10 +33,12 @@ function normalizePath(path) {
   return path.replaceAll('\\', '/').replace(/^\.\//u, '');
 }
 
+// Readiness only reads: no git call takes the optional index lock another session may need (registry S62).
 function runGit(args, cwd, { trim = true } = {}) {
   const output = execFileSync('git', args, {
     cwd,
     encoding: 'utf8',
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   return trim ? output.trim() : output;

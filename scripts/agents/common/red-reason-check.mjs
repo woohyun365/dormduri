@@ -3,10 +3,11 @@
 // Rules and usage: docs/development/agent-workflows/review-criteria/README.md
 //
 // Usage: node scripts/agents/common/red-reason-check.mjs --log <file> --expect <regex> [--expect <regex>...] [--json]
-// Supported formats: `node --test` spec reporter output and Vitest default reporter output (read after removing ANSI
-// color codes; the JSON result names the format it read). Exit 0 = no violation, 1 = violations, 2 = input error
-// (missing option or file, empty log, invalid regex or one matching the empty string, log with neither format's
-// markers, unknown option). Input errors never count as a pass.
+// Supported formats: `node --test` spec reporter output, Vitest default reporter output (TTY or piped, with its
+// `Unhandled Errors` section) and Playwright list reporter output (read after removing ANSI color codes; the JSON
+// result names the format it read). Exit 0 = no violation, 1 = violations, 2 = input error (missing option or file,
+// empty log, invalid regex or one matching the empty string, log with no format's markers, unknown option). Input
+// errors never count as a pass.
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -31,15 +32,40 @@ const ISOLATION_HINT =
 const PLACEHOLDER_BODY = /^'test failed'$/u;
 
 // Vitest default reporter: `Test Files`/`Tests` summary, ` FAIL  <file> > <title>` failure headers inside the
-// `⎯ Failed Tests n ⎯`/`⎯ Failed Suites n ⎯` sections, and `⎯⎯[i/n]⎯` separators between error bodies.
+// `⎯ Failed Tests n ⎯`/`⎯ Failed Suites n ⎯` sections, and `⎯⎯[i/n]⎯` separators between error bodies. A suite that
+// fails to load (an import error) has a ` FAIL  <file> [ <file> ]` header and counts in `Test Files` only, as
+// `Tests  no tests` when no other test ran (registry S182). An error thrown outside a test (in a timer, a rejected
+// promise) has a `⎯ <type> ⎯` banner (`Uncaught Exception`, `Unhandled Rejection`) inside the `⎯ Unhandled Errors ⎯`
+// section and counts in the `Errors  <n> error(s)` summary line only.
 const VITEST_SUMMARY = /^Tests {2}(?<result>.+)$/u;
+const VITEST_FILES_SUMMARY = /^Test Files {2}(?<result>.+)$/u;
+const VITEST_ERRORS_SUMMARY = /^Errors {2}(?<count>\d+) errors?\b/u;
 const VITEST_FAILED = /^FAIL {2}(?<title>.+)$/u;
 const VITEST_MARKER = /^(?:Test Files {2}|Tests {2}|FAIL {2})/u;
 const VITEST_BLOCK_END = /^(?:⎯|FAIL {2}|Test Files {2}|Tests {2})/u;
+const VITEST_UNHANDLED_SECTION = /^⎯+ Unhandled Errors ⎯+$/u;
+const VITEST_SECTION_END = /^(?:⎯+ Failed (?:Tests|Suites) \d+ ⎯+$|Test Files {2}|Tests {2})/u;
+const VITEST_ERROR_BANNER = /^⎯+ (?<title>[^⎯]+?) ⎯+$/u;
 // Tree lines (`❯ file`, `× title`, `✓ title`, `↓ title`), the error location and code frame (`❯ file:line`,
 // `1| source`, `| ^`), separators and summary lines are titles, source or counts, not failure reasons.
 const VITEST_RESULT_LINE =
-  /^(?:[❯×✓↓→] |⎯|\d+\||\||FAIL {2}|PASS {2}|RUN {2}|Test Files {2}|Tests {2}|Start at {2}|Duration {2})/u;
+  /^(?:[❯×✓↓→] |⎯|\d+\||\||FAIL {2}|PASS {2}|RUN {2}|Test Files {2}|Tests {2}|Errors {2}|Start at {2}|Duration {2})/u;
+
+// Playwright list reporter: `Running <n> tests using <m> workers`, a progress line per test (`  ✘  1 [project] ›
+// file:line:col › title (1.0s)`), a numbered failure block per failed or flaky test (`  1) [project] › file:line:col ›
+// title ───`) and the `  <n> failed` summary followed by the failed titles. A block body holds the error and its call
+// log; its code frame (`> 14 |`, `   |  ^`), stack (`at file:line:col`), `Retry #n` and separator lines, attachment
+// sections (`attachment #1: …` to the closing separator) and `Error Context:` path are source, locations or titles.
+const PLAYWRIGHT_MARKER = /^Running \d+ tests? using \d+ workers?\b/u;
+const PLAYWRIGHT_FAILED = /^ {2}\d+\) (?<title>.+?)(?: ─+)?$/u;
+const PLAYWRIGHT_COUNT =
+  /^ {2}(?<count>\d+) (?<kind>failed|flaky|interrupted|passed|skipped|did not run)\b/u;
+const PLAYWRIGHT_PROGRESS = /^ {2}\S {2}\d+ /u;
+const PLAYWRIGHT_TITLE = /^ {4}(?:\[[^\]]*\] › )?\S+:\d+:\d+ › /u;
+const PLAYWRIGHT_ATTACHMENT = /^attachment #\d+: /u;
+const PLAYWRIGHT_SEPARATOR = /^─+$/u;
+const PLAYWRIGHT_SOURCE_LINE =
+  /^(?:(?:> )?\d+ \||\||at .*:\d+:\d+\)?$|Retry #\d+ ─|─+$|Error Context: )/u;
 
 export const UNEXPECTED_SIGNATURES = [
   ['SyntaxError', /SyntaxError/u],
@@ -89,8 +115,74 @@ function vitestBlocks(lines) {
     for (const header of headers) blocks.push({ ...header, body });
     index -= 1;
   }
+  return [...blocks, ...vitestUnhandledBlocks(lines)].sort((left, right) => left.line - right.line);
+}
+
+// Vitest unhandled errors: each `⎯ <type> ⎯` banner of the `Unhandled Errors` section with the error body after it.
+function vitestUnhandledBlocks(lines) {
+  const blocks = [];
+  let section = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index].trim();
+    if (VITEST_UNHANDLED_SECTION.test(line)) {
+      section = true;
+      continue;
+    }
+    if (VITEST_SECTION_END.test(line)) section = false;
+    const banner = section && VITEST_ERROR_BANNER.exec(line);
+    if (!banner) continue;
+    const body = [];
+    let next = index + 1;
+    for (; next < lines.length && !VITEST_BLOCK_END.test(lines[next].trim()); next += 1)
+      if (!VITEST_RESULT_LINE.test(lines[next].trim())) body.push(lines[next]);
+    blocks.push({ line: index + 1, title: banner.groups.title, body });
+    index = next - 1;
+  }
   return blocks;
 }
+
+// Playwright failure blocks and the lines that are not failure reasons (progress, headers, counts, failed titles and
+// the source, location and attachment lines inside blocks). Lines outside both (web server output) are scanned.
+function playwrightLog(lines) {
+  const blocks = [];
+  const resultLines = new Set();
+  let block = null;
+  let attachment = false;
+  lines.forEach((raw, index) => {
+    const line = raw.trimEnd();
+    const header = PLAYWRIGHT_FAILED.exec(line);
+    if (header) {
+      block = { line: index + 1, title: header.groups.title.trim(), body: [] };
+      blocks.push(block);
+      attachment = false;
+      resultLines.add(index);
+      return;
+    }
+    if (PLAYWRIGHT_COUNT.test(line)) block = null;
+    if (!block) {
+      if (
+        PLAYWRIGHT_MARKER.test(line.trim()) ||
+        PLAYWRIGHT_PROGRESS.test(line) ||
+        PLAYWRIGHT_COUNT.test(line) ||
+        PLAYWRIGHT_TITLE.test(line)
+      )
+        resultLines.add(index);
+      return;
+    }
+    const said = line.trim();
+    if (PLAYWRIGHT_ATTACHMENT.test(said)) attachment = true;
+    if (attachment || PLAYWRIGHT_SOURCE_LINE.test(said)) {
+      resultLines.add(index);
+      if (PLAYWRIGHT_SEPARATOR.test(said)) attachment = false;
+      return;
+    }
+    block.body.push(raw);
+  });
+  return { blocks, resultLines };
+}
+
+const patternLines = (pattern) => (lines) =>
+  new Set(lines.flatMap((line, index) => (pattern.test(line.trim()) ? [index] : [])));
 
 const FORMATS = {
   'node-test': {
@@ -102,21 +194,54 @@ const FORMATS = {
     missing: 'no `ℹ fail <n>` summary line',
     noBlocks: (fail) => `ℹ fail ${fail} without ✖ blocks; ${ISOLATION_HINT}`,
     blocks: nodeBlocks,
-    resultLine: RESULT_LINE,
+    resultLines: patternLines(RESULT_LINE),
   },
   vitest: {
+    // The failure count is the larger of the `Tests` and `Test Files` failure counts (a failed test also fails its
+    // file, and a suite that fails to load fails its file without a failed test) plus the unhandled error count, all
+    // of the last run's summary (`Test Files`, `Tests`, `Errors` in that order): an earlier run's `Errors` line does
+    // not count.
     summary(lines) {
       const at = lines.findLastIndex((line) => VITEST_SUMMARY.test(line.trim()));
       if (at < 0) return { at, fail: null };
-      const failed = /(?<count>\d+) failed/u.exec(
-        VITEST_SUMMARY.exec(lines[at].trim()).groups.result,
+      const failedOf = (pattern, line) => {
+        const failed = /(?<count>\d+) failed/u.exec(pattern.exec(line.trim()).groups.result);
+        return failed ? Number(failed.groups.count) : 0;
+      };
+      const files = lines.findLastIndex((line) => VITEST_FILES_SUMMARY.test(line.trim()));
+      const fileFail = files < 0 ? 0 : failedOf(VITEST_FILES_SUMMARY, lines[files]);
+      const errors = lines.find(
+        (line, index) => index > at && VITEST_ERRORS_SUMMARY.test(line.trim()),
       );
-      return { at, fail: failed ? Number(failed.groups.count) : 0 };
+      const errorCount = errors
+        ? Number(VITEST_ERRORS_SUMMARY.exec(errors.trim()).groups.count)
+        : 0;
+      return { at, fail: Math.max(failedOf(VITEST_SUMMARY, lines[at]), fileFail) + errorCount };
     },
     missing: 'no `Tests` summary line',
     noBlocks: (fail) => `Tests ${fail} failed without FAIL blocks`,
     blocks: vitestBlocks,
-    resultLine: VITEST_RESULT_LINE,
+    resultLines: patternLines(VITEST_RESULT_LINE),
+  },
+  playwright: {
+    // The failure count is the last run's `<n> failed` summary count (after its `Running …` line); a run with only
+    // passed, skipped or flaky counts has none.
+    summary(lines) {
+      const run = lines.findLastIndex((line) => PLAYWRIGHT_MARKER.test(line.trim()));
+      const counts = lines.flatMap((line, index) => {
+        const count = index > run && PLAYWRIGHT_COUNT.exec(line.trimEnd());
+        return count ? [{ index, ...count.groups }] : [];
+      });
+      if (counts.length === 0) return { at: -1, fail: null };
+      const failed = counts.findLast(({ kind }) => kind === 'failed');
+      return failed
+        ? { at: failed.index, fail: Number(failed.count) }
+        : { at: counts.at(-1).index, fail: 0 };
+    },
+    missing: 'no `<n> failed` or `<n> passed` summary line',
+    noBlocks: (fail) => `${fail} failed without numbered failure blocks`,
+    blocks: (lines) => playwrightLog(lines).blocks,
+    resultLines: (lines) => playwrightLog(lines).resultLines,
   },
 };
 
@@ -124,8 +249,9 @@ function detectFormat(lines) {
   if (lines.some((line) => FAIL_SUMMARY.test(line.trim()) || line.trim().startsWith('✖ ')))
     return 'node-test';
   if (lines.some((line) => VITEST_MARKER.test(line.trim()))) return 'vitest';
+  if (lines.some((line) => PLAYWRIGHT_MARKER.test(line.trim()))) return 'playwright';
   throw new InputError(
-    'unsupported log: neither node --test spec reporter markers (`✖`, `ℹ fail`) nor Vitest default reporter markers (`FAIL `, `Tests `, `Test Files `)',
+    'unsupported log: none of the node --test spec reporter markers (`✖`, `ℹ fail`), the Vitest default reporter markers (`FAIL `, `Tests `, `Test Files `) or the Playwright list reporter marker (`Running <n> tests using <m> workers`)',
   );
 }
 
@@ -160,8 +286,9 @@ export function checkRedReason({ text, expect }) {
       });
     }
 
+  const resultLines = reporter.resultLines(lines);
   lines.forEach((line, index) => {
-    if (reporter.resultLine.test(line.trim()) || expected(line)) return;
+    if (resultLines.has(index) || expected(line)) return;
     const signature = UNEXPECTED_SIGNATURES.find(([, pattern]) => pattern.test(line));
     if (signature)
       violations.push({
