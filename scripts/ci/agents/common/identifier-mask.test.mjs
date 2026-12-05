@@ -374,6 +374,28 @@ test('a direct run through a symlinked checkout path masks as the real path does
   }
 });
 
+test('a long unbroken line is masked within a time limit (14② goal 1)', async () => {
+  await load();
+  // 256 KiB runs of host label, dotted, underscore and mixed-case characters, then identifiers at the end of the line.
+  // The run must be scanned once, not again from every position in it.
+  const runs = ['ab12-cd3', 'ab12.cd3', 'ab12_cd3', 'A1b2C3d4'].map((unit) => unit.repeat(32_768));
+  const tail =
+    'contact owner@example.com at https://d-1234567890.awsapps.com/start via 111122223333.signin.aws.amazon.com';
+  const result = spawnSync(process.execPath, [MODULE], {
+    cwd: root,
+    input: `${runs.join(' ')} ${tail}\n`,
+    encoding: 'utf8',
+    timeout: 10_000,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  assert.equal(result.signal, null, 'the mask ends within 10 s');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    result.stdout,
+    `${runs.join(' ')} contact [masked:email] at [masked:access-portal-url] via [masked:account-id].signin.aws.amazon.com\n`,
+  );
+});
+
 test('a reader that closes early ends the mask with exit 0 and no error (14② goal 1)', async () => {
   await load();
   const child = spawn(process.execPath, [MODULE], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] });
