@@ -54,7 +54,7 @@ overrides:
   # --only; nest build hands ignore to tinyglobby. The regression is the watch ignore
   # verdicts for both API sources under the old and new minimatch. Remove it when
   # @swc/cli declares minimatch 11.0.1 or newer.
-  '@swc/cli>minimatch': 11.0.9
+  '@swc/cli>minimatch': 11.0.10
 
 catalog:
   '@types/node': 26.6.11
