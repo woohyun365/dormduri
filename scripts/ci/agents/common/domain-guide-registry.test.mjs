@@ -376,42 +376,50 @@ test('each infrastructure key of a binding is read with its excludes (#1120)', (
   });
 });
 
-// Review round 1 (m1-F6·m2-F2): the registry reads the binding through the review criteria catalog, its one reader, so
-// it does no I/O itself (the advisory intake contract). A catalog the loader refuses (another row without a path, a pack
-// section without a path key, the shared-contract row without a path) is that refusal, not the prefix rules.
-test('a review criteria catalog refusal is an error, not the prefix rules (#1085)', (t) => {
+// Review round 1 (m1-F6·m2-F2) and round 2 (u2): the registry reads the binding through the review criteria catalog, its
+// one reader, so it does no I/O itself (the advisory intake contract). A catalog the loader refuses or cannot read
+// (another row without a path, a pack section without a path key, the shared-contract row without a path, a directory in
+// the document's place) keeps the prefix rules and names the refusal as a ContextPack gap: the advisory classification
+// neither blocks a workflow nor changes without a trace. A repository without the document has no gap.
+test('a review criteria catalog the loader refuses keeps the prefix rules and names the refusal as a gap (#1085)', (t) => {
   const table = (rows) => ['| 키 | 값 |', '| --- | --- |', ...rows, ''].join('\n');
   const legal = '| `repo-structure.shared-contract` | `packages/legal/contract/` |';
+  const paths = ['packages/legal/contract/src/x.ts', 'packages/shared/src/sample/index.ts'];
+  const gapsOf = (root) =>
+    discoverContextPack({
+      envelope: buildTaskEnvelope({ request: '변경 경로의 소유자를 알려줘.' }),
+      repositoryEvidence: paths.map((path) => ({ path })),
+      root,
+    }).gaps;
+  const withoutBinding = bindingRepository(t, undefined);
+  const prefixRules = classify(paths, { root: withoutBinding });
+  assert.deepEqual(gapsOf(withoutBinding), []);
   const refusals = [
     [
       bindingRepository(t, table([legal, '| `repo-structure.be-src` | 없음 |'])),
-      /^binding-path-glob-missing: repo-structure\.be-src$/u,
+      /^binding-unavailable: binding-path-glob-missing: repo-structure\.be-src$/u,
     ],
     [
       bindingRepository(t, table([legal]), {
         'docs/development/agent-workflows/domain/swe-web/fe.md': '## components\n\n본문\n',
       }),
-      /^criteria-path-key-missing: docs\/development\/agent-workflows\/domain\/swe-web\/fe\.md components$/u,
+      /^binding-unavailable: criteria-path-key-missing: docs\/development\/agent-workflows\/domain\/swe-web\/fe\.md components$/u,
     ],
     [
       bindingRepository(t, table(['| `repo-structure.shared-contract` | 없음 |'])),
-      /^binding-path-glob-missing: repo-structure\.shared-contract$/u,
+      /^binding-unavailable: binding-path-glob-missing: repo-structure\.shared-contract$/u,
+    ],
+    [
+      bindingRepository(t, undefined, {
+        'docs/development/agent-workflows/domain/knu-binding.md/row.md': 'not a table\n',
+      }),
+      /^binding-unavailable: EISDIR: /u,
     ],
   ];
-  for (const [root, message] of refusals)
-    assert.throws(
-      () => classify(['packages/legal/contract/src/x.ts'], { root }),
-      { name: 'TypeError', message },
-      root,
-    );
-});
-
-// A binding document that exists but cannot be read is an error, not a repository without the binding.
-test('a binding document the registry cannot read is an error (#1085)', (t) => {
-  const root = bindingRepository(t, undefined, {
-    'docs/development/agent-workflows/domain/knu-binding.md/row.md': 'not a table\n',
-  });
-  assert.throws(() => classify(['packages/shared/src/sample/index.ts'], { root }), {
-    code: 'EISDIR',
-  });
+  for (const [root, gap] of refusals) {
+    assert.deepEqual(classify(paths, { root }), prefixRules, root);
+    const gaps = gapsOf(root);
+    assert.equal(gaps.length, 1, root);
+    assert.match(gaps[0], gap, root);
+  }
 });
