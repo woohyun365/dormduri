@@ -504,7 +504,7 @@ test('a long key name is read once and the mask ends within a time limit (14② 
   // after it costs its length, not its length squared.
   const plain = 'a_'.repeat(131_072);
   const keyWords = 'account_'.repeat(32_768);
-  const line = `${plain}=1 ${keyWords}=x PROD_AWS_ACCOUNT_ID=111122223333`;
+  const line = `${plain}=1 ${keyWords}=x AWS_ACCOUNT_ID=111122223333`;
   const result = spawnSync(process.execPath, [MODULE], {
     cwd: root,
     input: `${line}\n`,
@@ -514,7 +514,11 @@ test('a long key name is read once and the mask ends within a time limit (14② 
   });
   assert.equal(result.signal, null, 'the mask of a long key name ends within 10 s');
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, `${plain}=1 ${keyWords}=x PROD_AWS_ACCOUNT_ID=[masked:account-id]\n`);
+  assert.equal(
+    result.stdout,
+    `${plain}=1 ${keyWords}=x AWS_ACCOUNT_ID=[masked:account-id]\n`,
+    'the long names stay as they are and the key after them is masked',
+  );
 });
 
 test('a reader that closes early ends the mask with exit 0 and no error (14② goal 1)', async () => {
