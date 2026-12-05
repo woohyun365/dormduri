@@ -28,7 +28,8 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
   [API 단계 배포의 대기 실행](./api-stage-deploy.md#대기-실행)을 따른다. host의 두 document는 같은 host lock을 쓰므로 web 묶음과
   API 묶음 배포가 host에서 겹치지 않는다(겹치면 늦은 쪽이 `RESULT=locked`, exit 75).
 - Web 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 web 목록)는 두 Dockerfile이 복사하는 경로,
-  `.dockerignore`, `apps/web/docker/**`, `infra/user-host/**`(API 묶음 입력 `infra/user-host/api/**`는 뺀다)와 이
+  `.dockerignore`, `apps/web/docker/**`, user host 묶음의 Web 조각(`infra/user-host/compose.yml`·`ingress/**`·`ssm/**`. 같은 구성 요소의
+  `scripts/`·`test/`·`runbooks/`·README와 API 묶음 `api/**`는 빠진다)과 이
   workflow·그것이 부르는 CD 공통 단계 action(`.github/actions/cd-*`)·상위 배포 workflow다. 그 밖의 merge는 Web CD를 부르지 않는다.
 - Image를 만드는 BuildKit과 SBOM scanner도 workflow `env`의 `BUILDKIT_IMAGE`·`SBOM_SCANNER_IMAGE`에 tag와 digest로 고정하고,
   Renovate custom regex manager가 갱신한다([image inventory](../../tooling/image-inventory.json)).

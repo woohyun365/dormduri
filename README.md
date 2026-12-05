@@ -194,9 +194,8 @@ dormduri/
 │   ├── architecture/        # 장기 기술 결정과 책임 경계
 │   ├── evidence/            # 개선의 측정값·설계 근거·문제 해결 기록
 │   ├── runbooks/            # 제품 도메인 반복 운영 절차
-│   ├── deploy/              # 지금 운영 환경과 서버 비용
 │   └── development/         # 개발·CI 기준, 에이전트 workflow, troubleshooting
-├── infra/                   # 배포, 리허설, 관측과 출시 준비
+├── infra/                   # 구성 요소별 배포·리허설·관측·출시 설정과 runbook, 지금 운영 환경과 서버 비용(README)
 ├── scripts/                 # CI, 검증, 리허설, 에이전트 workflow 실행기
 ├── .claude/ · .codex/       # host별 에이전트 역할 정의
 ├── AGENTS.md                # 모든 coding agent의 공통 저장소 계약

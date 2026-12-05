@@ -284,10 +284,10 @@ flowchart LR
 
 ```text
 apps/                        # 배포 shell 넷: 진입점·설정·route·조립
-├── web/
-├── api/
-├── backoffice-web/
-└── backoffice-api/
+├── web/                     # docker/: app image(Dockerfile)
+├── api/                     # docker/: app image(Dockerfile·entrypoint·env manifest·secret mount 계약)
+├── backoffice-web/          # docker/: app image(Dockerfile)
+└── backoffice-api/          # docker/: app image(Dockerfile·entrypoint·secret mount 계약)
 
 packages/
 ├── <domain>/<type>/         # 목표: domain별 종류 library(feature·ui·data-access·util), 영역을 다시 만들 때 옮김
@@ -298,22 +298,21 @@ packages/
 
 e2e/                         # 목표: 여러 app·DB를 잇는 흐름 test의 workspace
 
-infra/
-├── deploy/
-│   ├── web/                 # app image: 사용자 Web(Dockerfile)
-│   ├── api/                 # app image: API(Dockerfile·entrypoint·env manifest)
-│   ├── user/                # User App host 한 대의 실행 묶음
-│   │   ├── compose.yml      # Web 묶음 조각(web·ingress)
-│   │   ├── ingress/         # host 전용 ingress image(nginx 설정·정적 화면)
-│   │   ├── ssm/             # Web 배포 명령 원본·공통 lib와 그것으로 만든 SSM Command document
-│   │   └── api/             # API 묶음 조각(api·migrate one-off)과 그 배포 명령·document
-│   ├── backoffice-web/      # app image: 백오피스 Web(Dockerfile)
-│   ├── backoffice-api/      # app image: 백오피스 API(Dockerfile·entrypoint·secret mount 계약)
-│   └── backoffice/          # 백오피스 host 한 대의 실행 묶음(compose·admin ingress·Alloy 설정·SSM document)
+infra/                       # 구성 요소마다 설정과 scripts/·test/·runbooks/, Nx project infra-<구성 요소>
+├── user-host/               # User App host 한 대의 실행 묶음
+│   ├── compose.yml          # Web 묶음 조각(web·ingress)
+│   ├── ingress/             # host 전용 ingress image(nginx 설정·정적 화면)
+│   ├── ssm/                 # Web 배포 명령 원본·공통 lib와 그것으로 만든 SSM Command document
+│   ├── api/                 # API 묶음 조각(api·migrate one-off)과 그 배포 명령·document
+│   └── scripts/             # 묶음의 구조 계약·ingress smoke·SSM document 생성
+├── backoffice-host/         # 백오피스 host 한 대의 실행 묶음(compose·admin ingress·Alloy 설정·SSM document)
+│   └── scripts/             # 묶음의 구조 계약·ingress smoke·SSM document 생성·schema gate
+├── observability/           # 관측 stack 설정(Prometheus·Loki·Grafana·Alloy·Alertmanager)과 관측 설정 image
+├── database/                # migration·role grant·credential smoke operator script
 ├── aws/                     # 계정 resource: IAM·ECR 정책 template과 설정 checklist
-└── rehearsal/               # local rehearsal 덮어쓰기와 API rehearsal 후보(compose.api.yml·nginx/)
-infra/user-host/scripts/     # user host 묶음의 구조 계약·ingress smoke·SSM document 생성
-infra/backoffice-host/scripts/ # 백오피스 host 묶음의 구조 계약·ingress smoke·SSM document 생성·schema gate
+├── rehearsal/               # local rehearsal 덮어쓰기와 API rehearsal 후보(compose.api.yml·nginx/)
+├── release/                 # 배포 계획·배포 기록·runtime manifest·공개 기록 scanner와 release runbook
+└── tooling/                 # infra 정적·runtime 검사, Compose 합성 순서, image inventory
 ```
 
 - 저장소는 하나이고 배포 단위는 app 넷이다([저장소 모양](../decisions/infra.md#infraarchrepository-shape)). App은 배포 shell이라

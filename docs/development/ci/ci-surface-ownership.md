@@ -84,8 +84,8 @@ test, helper, fixture)이 이름으로 적거나 `docs/development` 문서가 �
 
 ### API test 입력
 
-API test 파일(`apps/api/test/**`의 JS·TS 파일과 `apps/api`의 `*.spec.*`·`*.test.*`)이 읽는 API project 밖 저장소 파일은
-`nx.json`의 `apiTestReads` named input이고, API test target(`ci:test:unit`·`ci:test:e2e`·`ci:test:stress`)이 그 input을 둡니다.
+API test 파일(`apps/api/test/**`의 JS·TS 파일과 `apps/api`의 `*.spec.*`·`*.test.*`)이 읽는 API project 밖 저장소 파일과 API
+project의 `docker/` 파일(project `default` input이 image target 몫으로 뺌)은 `nx.json`의 `apiTestReads` named input이고, API test target(`ci:test:unit`·`ci:test:e2e`·`ci:test:stress`)이 그 input을 둡니다.
 목록은 다음 넷입니다.
 
 - test가 저장소 경로로 적은 파일
@@ -158,9 +158,9 @@ fail-open 줄이 없습니다. 대표 경로는 그 줄의 행을 모두 고르�
 안에서도 파일 종류에 따라 아래 규칙대로 행이 더해지거나 빠지므로, 한 파일의 정확한 행은 local plan(`pnpm git:branch-readiness`,
 [Branch readiness](../github/branch-readiness.md))으로 봅니다.
 
-- project 설정(`nx.json`, 모든 `package.json`·`project.json`, named input `projectGraph`)은 Cross-app e2e의 graph·Dockerfile
-  workspace 검사(`e2e`), project graph를 읽는 infra test·검사(`infra-tests`·`infra-checks`), 저장소 정책 target(`repo-policy`)도
-  고릅니다.
+- project 설정(`nx.json`, 모든 `package.json`·`project.json`, named input `projectGraph`)은 Cross-app e2e의 graph 검사(`e2e`),
+  project graph를 읽는 infra test·검사(`infra-tests`·`infra-checks`), 저장소 정책 target(`repo-policy`)도 고릅니다. 그 project를 image
+  workspace closure에 둔 app의 Dockerfile workspace 검사(`<app>:ci:image`, 그 app 행)도 고릅니다.
 - `e2e`가 의존하지 않는 project(도구 script, infra 계약)의 code 밖 파일(문서, fixture)은 `e2e` 행을 고르지 않습니다. graph 검사가
   읽는 project 파일은 code 파일과 project 설정이고, 다른 e2e target이 읽는 project 파일은 `e2e`가 의존하는 project의 production
   파일입니다.

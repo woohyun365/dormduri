@@ -33,8 +33,8 @@ host의 one-off container가 한다.
 - API 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 api 목록)는 API Dockerfile이 복사하는 경로(`apps/api/**`, `packages/database/**`,
   `packages/legal/contract/**`, `packages/legal/util/**`, `packages/shared/**`, `packages/tsconfig/**`,
   `packages/eslint-config/package.json`, root lockfile·workspace 파일,
-  `apps/api/docker/**`, `infra/database/**`), `.dockerignore`, 관측 설정 image가 복사하는 운영 관측 설정(`infra/observability/Dockerfile`
-  `COPY` 원본, local compose·예시·README는 빠짐), API 묶음 조각·document 원본(`infra/user-host/api/**`), 두 document가 같이 담는
+  `apps/api/docker/**`, `infra/database/*.sh`·`infra/database/README.md`), `.dockerignore`, 관측 설정 image가 복사하는 운영 관측 설정(`infra/observability/Dockerfile`
+  `COPY` 원본, local compose·예시·README는 빠짐), API 묶음 조각·document 원본(`infra/user-host/api/compose.yml`·`infra/user-host/api/ssm/**`), 두 document가 같이 담는
   `infra/user-host/ssm/lib.sh`와 이 workflow·그것이 부르는 CD 공통 단계 action(`.github/actions/cd-*`)·상위 배포 workflow다. 공유
   package·lockfile·`.dockerignore`·`lib.sh`·CD 공통 단계 action을 바꾼 merge는 상위 배포 workflow가 `api-cd`와 `web-cd`를 둘 다
   부른다(lockfile만 바뀌었으면 runtime이 같은 쪽은 배포 판정이 건너뛴다,
