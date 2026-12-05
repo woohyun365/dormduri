@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -19,8 +19,10 @@ function alertRuleFileNames(): string[] {
   );
 }
 
-// GitHub heading anchor(소문자, `-`·`_` 밖 문장 부호 제거, 공백은 `-`)와 명시 `id` anchor.
-function markdownAnchors(content: string): string[] {
+// GitHub heading anchor(소문자, `-`·`_` 밖 문장 부호 제거, 공백은 `-`)와 명시 `id` anchor. Fenced code(```) 안의 `#` 줄과
+// `id="…"`는 GitHub가 anchor로 만들지 않으므로 뺀다.
+function markdownAnchors(markdown: string): string[] {
+  const content = markdown.replace(/^```.*$[\s\S]*?^```[ \t]*$/gmu, '');
   const headings = Array.from(content.matchAll(/^#{1,6} (.+)$/gmu), ([, heading = '']) =>
     heading
       .toLowerCase()
@@ -165,7 +167,8 @@ describe('observability alert contract', () => {
       for (const [, runbook = ''] of readInfraFile(file).matchAll(/^\s+runbook:\s*(.*)$/gmu)) {
         const [path = '', anchor] = runbook.split('#');
         const target = join(repoRoot, path);
-        if (!existsSync(target)) missing.push(`${file}: ${runbook} (file)`);
+        if (!existsSync(target) || !statSync(target).isFile())
+          missing.push(`${file}: ${runbook} (file)`);
         else if (
           anchor !== undefined &&
           !markdownAnchors(readFileSync(target, 'utf8')).includes(anchor)
