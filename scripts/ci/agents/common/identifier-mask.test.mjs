@@ -105,6 +105,7 @@ const MASKED = [
   ],
   ['endpoint 192.0.2.10 is healthy.', 'endpoint [masked:ipv4] is healthy.'],
   ['gateway 203.0.113.254', 'gateway [masked:ipv4]'],
+  ['peer 10.251.0.7 up', 'peer [masked:ipv4] up'],
   ['cidr 10.0.0.0/16', 'cidr [masked:ipv4]/16'],
   ['address [2001:db8::17]:443', 'address [[masked:ipv6]]:443'],
   ['link-local fe80::1%en0 up', 'link-local [masked:ipv6] up'],
@@ -243,21 +244,26 @@ test('a stream writes the last line without a newline and ends a cut UTF-8 chara
   assert.equal(await streamOf([Buffer.from([0x61, 0x0a, 0x62, 0xe2, 0x82])]), 'a\nb�');
 });
 
-test('a stream writes every complete line before the input ends (14② goal 1)', async () => {
-  const { maskStream } = await load();
-  const input = new PassThrough();
-  const output = new PassThrough();
-  const chunks = [];
-  output.on('data', (chunk) => chunks.push(String(chunk)));
-  const done = maskStream(input, output);
-  const first = once(output, 'data');
-  input.write('a 192.0.2.1\nb 192.0.2.2\nc');
-  await first;
-  assert.equal(chunks.join(''), 'a [masked:ipv4]\nb [masked:ipv4]\n');
-  input.end();
-  await done;
-  assert.equal(chunks.join(''), 'a [masked:ipv4]\nb [masked:ipv4]\nc');
-});
+// A stream that holds complete lines back never writes the first chunk, so the wait is bounded.
+test(
+  'a stream writes every complete line before the input ends (14② goal 1)',
+  { timeout: 10_000 },
+  async () => {
+    const { maskStream } = await load();
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const chunks = [];
+    output.on('data', (chunk) => chunks.push(String(chunk)));
+    const done = maskStream(input, output);
+    const first = once(output, 'data');
+    input.write('a 192.0.2.1\nb 192.0.2.2\nc');
+    await first;
+    assert.equal(chunks.join(''), 'a [masked:ipv4]\nb [masked:ipv4]\n');
+    input.end();
+    await done;
+    assert.equal(chunks.join(''), 'a [masked:ipv4]\nb [masked:ipv4]\nc');
+  },
+);
 
 function run(args, input = '') {
   const result = spawnSync(process.execPath, args, { cwd: root, input, encoding: 'utf8' });
