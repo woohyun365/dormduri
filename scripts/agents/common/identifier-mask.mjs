@@ -53,8 +53,8 @@ const SEPARATOR = String.raw`(\\?["']?(?:\s*[:=|]\s*|\s+)\\?["']?)`;
 // `--account-id`) that holds a key word in any case with any words before or after it, and the second word of a spaced
 // key (`Account ID`, `registry with id`, `Activation Code`). The name starts where no name character comes before it and
 // the lookahead looks for the word inside that name only, so each name is read once.
-const keyName = (words, spaced) =>
-  String.raw`(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-]*?(?:${words}))([A-Za-z0-9_.-]+(?:${spaced})?)`;
+const keyName = (words, spaced = '') =>
+  String.raw`(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-]*?(?:${words}))([A-Za-z0-9_.-]+${spaced && `(?:${spaced})?`})`;
 // A region label (`us-east-1`, `us-gov-west-1`) names no account.
 const REGION = /^[a-z]{2}(?:-gov)?-[a-z]+-[0-9]+$/u;
 // The IPv6 unspecified address `::` has no digit, so the IPv6 rule keeps it without this list.
@@ -118,10 +118,11 @@ export const MASK_RULES = Object.freeze([
   {
     // The account IDs after a key with the words `account ids` up to the list end or the line end: a list on one line
     // (`"AccountIds": ["111122223333", …]`), one value or a CLI flag (`--account-ids 111122223333 444455556666`). It
-    // comes before the one-value rule, which would take the first of several values.
+    // comes before the one-value rule, which would take the first of several values. The second word of a spaced key
+    // (`Account IDs`) needs no rule of its own: the list after `Account` takes it with the values.
     kind: 'account-id',
     pattern: new RegExp(
-      keyName(String.raw`account(?:[_.-]?| )ids`, ' ids') + SEPARATOR + String.raw`([^\]\n]*)`,
+      keyName(String.raw`account(?:[_.-]?| )ids`) + SEPARATOR + String.raw`([^\]\n]*)`,
       'giu',
     ),
     replace: (_span, key, separator, list) =>
