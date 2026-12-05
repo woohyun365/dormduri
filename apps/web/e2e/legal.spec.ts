@@ -221,6 +221,37 @@ test.describe('Public legal documents without the API', () => {
     await expect(page.locator('[data-dormduri-legal-source="last-success"]')).toHaveCount(1);
   });
 
+  // The 404 answer carries the version-not-found page in its server HTML, so it reads the same without
+  // JavaScript (#1018). Proxy answers the 404 before the page renders (src/legal/api/legal-version-address.server.ts).
+  test.describe('자바스크립트 없이', () => {
+    test.use({ javaScriptEnabled: false });
+
+    for (const { path, kind, tabTitle } of [
+      { path: '/terms', kind: 'TERMS_OF_SERVICE', tabTitle: '돔두리 | 이용약관' },
+      { path: '/privacy', kind: 'PRIVACY_POLICY', tabTitle: `돔두리 | ${PRIVACY_NAME}` },
+    ] as const) {
+      test(`형식이 틀린 판 주소 ${path}?version=next는 서버 HTML에 없는 판 화면을 담은 404다`, async ({
+        page,
+      }) => {
+        const response = await page.goto(`${path}?version=next`);
+
+        expect(response?.status()).toBe(404);
+        await expect(page).toHaveTitle(tabTitle);
+        await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+        await expect(
+          page.getByRole('heading', {
+            level: 1,
+            name: `${legalDocumentNames[kind]}${legalScreenCopy.versionNotFoundTitleSuffix}`,
+          }),
+        ).toBeVisible();
+        await expect(page.getByText(legalScreenCopy.versionNotFoundDescription)).toBeVisible();
+        await expect(
+          page.getByRole('link', { name: legalScreenCopy.viewCurrentVersionLabel }),
+        ).toHaveAttribute('href', path);
+      });
+    }
+  });
+
   // The load state cases the last success fixture brought (legal content operations D-LC11).
   test('비로그인 사용자는 /terms에서 마지막으로 확인한 판과 확인 시각을 본다', async ({ page }) => {
     await page.goto('/terms');

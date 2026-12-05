@@ -1,11 +1,17 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { LegalDocumentKind } from '@repo/legal-contract';
 import {
   loadLegalDocumentPage,
   loadLegalVersionComparison,
 } from '@/legal/api/legal-document.server';
-import { LegalDocumentScreen, LegalUnavailableScreen } from '@/screens/legal';
+import { LEGAL_VERSION_NOT_FOUND_HEADER } from '@/legal/api/legal-version-address.server';
+import {
+  LegalDocumentScreen,
+  LegalUnavailableScreen,
+  LegalVersionNotFoundScreen,
+} from '@/screens/legal';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,8 +23,9 @@ export const metadata: Metadata = {
 const kind = LegalDocumentKind.PRIVACY_POLICY;
 
 // `?version=YYYY-MM-DD` opens that version; the loader answers a malformed value as an unknown version.
-// A version address with no such version answers 404 before anything is sent, and not-found.tsx draws
-// the page (D-LU18). With no document to show, the unavailable page; the source mark on a shown
+// A version address with no such version answers 404 with the version-not-found page (D-LU18): Proxy finds it
+// first and the page draws it in the server HTML (#1018); else the page's notFound() answers and not-found.tsx
+// draws it. With no document to show, the unavailable page; the source mark on a shown
 // document is the Web deploy smoke's (infra/user-host/ssm/deploy.sh), drawn by the screen.
 export default async function PrivacyPage({
   searchParams,
@@ -26,6 +33,10 @@ export default async function PrivacyPage({
   searchParams: Promise<{ version?: string | string[] }>;
 }) {
   const { version } = await searchParams;
+  // Proxy found this version address missing and answered 404: draw the page here, in the server HTML (#1018).
+  if (version !== undefined && (await headers()).get(LEGAL_VERSION_NOT_FOUND_HEADER) === '1') {
+    return <LegalVersionNotFoundScreen kind={kind} />;
+  }
   const result = await loadLegalDocumentPage(kind, version);
   if (result.status === 'version-not-found' && version !== undefined) notFound();
   if (result.status !== 'published' && result.status !== 'last-success') {

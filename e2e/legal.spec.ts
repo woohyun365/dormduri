@@ -91,4 +91,30 @@ test.describe('Public legal documents from the API', () => {
       page.getByRole('link', { name: legalScreenCopy.viewCurrentVersionLabel }),
     ).toHaveAttribute('href', '/terms');
   });
+
+  // The 404 answer carries that page in its server HTML, so it reads the same without JavaScript (#1018):
+  // the Web's Proxy asks the API before the page renders.
+  test.describe('자바스크립트 없이', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('API에 없는 판 주소의 404 서버 HTML이 그 판이 없다는 화면과 탭 제목을 담는다', async ({
+      page,
+    }) => {
+      const response = await page.goto('/terms?version=2026-01-01');
+
+      expect(response?.status()).toBe(404);
+      await expect(page).toHaveTitle('돔두리 | 이용약관');
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+      await expect(
+        page.getByRole('heading', {
+          level: 1,
+          name: `${legalDocumentNames.TERMS_OF_SERVICE}${legalScreenCopy.versionNotFoundTitleSuffix}`,
+        }),
+      ).toBeVisible();
+      await expect(page.getByText(legalScreenCopy.versionNotFoundDescription)).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: legalScreenCopy.viewCurrentVersionLabel }),
+      ).toHaveAttribute('href', '/terms');
+    });
+  });
 });

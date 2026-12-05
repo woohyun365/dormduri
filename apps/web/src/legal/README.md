@@ -4,8 +4,9 @@
 legal consent surfaces. The public `/terms`·`/privacy` screens are the new screen layer's
 [`src/screens/legal`](../screens/legal/README.md); their routes call the loaders here and pass each load state to it.
 
-- `api/`: public reading loaders (`legal-document.server.ts`), the last success store
-  (`legal-last-success.store.ts`), response validation, and UI mapping helpers.
+- `api/`: public reading loaders (`legal-document.server.ts`), the version address check Proxy runs
+  (`legal-version-address.server.ts`), the last success store (`legal-last-success.store.ts`), response validation,
+  and UI mapping helpers.
 - `components/`: the signup consent summary, the document dialog and its section renderer. The Web keeps no copy of a
   legal document body.
 - `model/`: Web-only view models and load states derived from `@repo/legal-contract` contracts. Add
@@ -31,6 +32,14 @@ Public reading:
   in-memory versions; the Web does not tell them apart.
 - An API `404 LEGAL_DOCUMENT_VERSION_NOT_FOUND` for a version address shows "no such version" and
   deletes that version's file. A malformed `?version=` shows the same without calling the API.
+- "No such version" answers HTTP 404 with that page in its server HTML (#1018). Next draws a page's
+  `notFound()` as an empty error shell whose page arrives only after hydration, so Proxy (`src/proxy.ts`) checks a
+  version address before the page renders: the same page read with 2 s (`LEGAL_VERSION_CHECK_TIMEOUT_MS`), no copy
+  kept or served (`lastSuccess: 'none'`). For "no such version" it answers 404 and marks the request
+  (`x-dormduri-legal-version-not-found`, a request's own copy is dropped), and the page draws the page without asking
+  again. Any other answer leaves the request to the page, so an existing version address reads the API twice (Owner 2026-12-05), and a
+  check that does not finish still ends in the page's `notFound()` (404, page after hydration). A client
+  navigation's RSC request is not checked.
 - Any other failure (no connection, timeout, error status, a body outside the contract) shows the
   kept file again after checking it with the shared schema, with the time it was checked; without
   a valid file the page says the document cannot be loaded. Each answer from a kept file, and each

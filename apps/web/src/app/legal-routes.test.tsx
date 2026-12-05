@@ -13,10 +13,11 @@ import {
   termsComparison,
   termsPage,
 } from '@/screens/legal/__stories__/storyDocuments';
-import PrivacyNotFound from '@/app/privacy/not-found';
+import PrivacyNotFound, { metadata as privacyNotFoundMetadata } from '@/app/privacy/not-found';
 import PrivacyPage, { metadata as privacyMetadata } from '@/app/privacy/page';
-import TermsNotFound from '@/app/terms/not-found';
+import TermsNotFound, { metadata as termsNotFoundMetadata } from '@/app/terms/not-found';
 import TermsPage, { metadata as termsMetadata } from '@/app/terms/page';
+import { LEGAL_VERSION_NOT_FOUND_HEADER } from '@/legal/api/legal-version-address.server';
 import { formatLegalCheckedAt } from '@/screens/legal/model/legalDocumentModel';
 import { legalDocumentNames, legalScreenCopy } from '@/screens/legal/model/legalScreenCopy';
 
@@ -29,6 +30,9 @@ const loaders = vi.hoisted(() => ({
   loadLegalVersionComparison: vi.fn(),
 }));
 vi.mock('@/legal/api/legal-document.server', () => loaders);
+// The request headers the page reads: Proxy marks a version address it found missing (#1018).
+const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
+vi.mock('next/headers', () => ({ headers: async () => requestHeaders.current }));
 
 const PRIVACY = LegalDocumentKind.PRIVACY_POLICY;
 const TERMS = LegalDocumentKind.TERMS_OF_SERVICE;
@@ -83,6 +87,7 @@ function answer(
 beforeEach(() => {
   loaders.loadLegalDocumentPage.mockReset();
   loaders.loadLegalVersionComparison.mockReset();
+  requestHeaders.current = new Headers();
 });
 
 describe('legal routes', () => {
@@ -184,6 +189,34 @@ describe('legal routes', () => {
     },
   );
 
+  // Proxy already asked the API and answered 404, so the page draws the version-not-found page in its server
+  // HTML without asking again (#1018).
+  it.each(routes)(
+    'draws the version-not-found page for a version address Proxy marked missing at $path',
+    async (route) => {
+      requestHeaders.current = new Headers({ [LEGAL_VERSION_NOT_FOUND_HEADER]: '1' });
+
+      render(await route.Page(request('2026-01-01')));
+
+      expect(loaders.loadLegalDocumentPage).not.toHaveBeenCalled();
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        `${legalDocumentNames[route.kind]}${legalScreenCopy.versionNotFoundTitleSuffix}`,
+      );
+      expect(
+        screen.getByRole('link', { name: legalScreenCopy.viewCurrentVersionLabel }),
+      ).toHaveAttribute('href', route.path);
+    },
+  );
+
+  it.each(routes)('reads the mark only at a version address at $path', async (route) => {
+    requestHeaders.current = new Headers({ [LEGAL_VERSION_NOT_FOUND_HEADER]: '1' });
+    answer(route.page, route.comparison);
+    render(await route.Page(request()));
+
+    expect(loaders.loadLegalDocumentPage).toHaveBeenCalledWith(route.kind, undefined);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(route.page.viewing.title);
+  });
+
   it('shows the unavailable page, not version-not-found, at the current address (G-LU7)', async () => {
     loaders.loadLegalDocumentPage.mockResolvedValue({ status: 'version-not-found' });
     render(await TermsPage(request()));
@@ -200,5 +233,8 @@ describe('legal routes', () => {
     // The name the law gives the privacy policy (LB-R1), pinned as written (fe.ds.copy-authority).
     expect(privacyMetadata.title).toBe('개인정보 처리방침');
     expect(termsMetadata.title).toBe(legalDocumentNames[TERMS]);
+    // A 404 answer takes its metadata from the segment's not-found file, so the tab keeps the page's title.
+    expect(privacyNotFoundMetadata.title).toBe(privacyMetadata.title);
+    expect(termsNotFoundMetadata.title).toBe(termsMetadata.title);
   });
 });
