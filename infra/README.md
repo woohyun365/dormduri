@@ -73,7 +73,7 @@ architecture 결정은 `docs/`에 두며 runbook은 실행 순서와 secret-free
 2. 실제 결과와 최종 판정은 [`release/runbooks/production-release-evidence.md`](./release/runbooks/production-release-evidence.md)의 형식으로 그 문서의 [실제 값의 기록 위치](./release/runbooks/production-release-evidence.md#실제-값의-기록-위치)에 남긴다.
 3. 일상 운영 절차는 그 구성 요소의 runbook(`database/runbooks/`, `observability/runbooks/`)에서 찾는다.
 4. 장애 대응은 alert annotation이 가리키는 runbook을 따른다. 관측·배포 장애는 구성 요소 runbook(`observability/runbooks/`,
-   `release/runbooks/release-rollback.md`), 제품 기능(로그인·session) 경보는 `docs/runbooks/`다.
+   `release/runbooks/release-rollback.md`), 제품 기능 경보(로그인·session, 공개 법적 문서 읽기)는 `docs/runbooks/`다.
 5. Local evidence는 [`rehearsal/runbooks/`](./rehearsal/runbooks/full-stack.md)의 절차로 만들며 실제 target evidence로 대체하지 않는다.
 
 ### 책임 구조

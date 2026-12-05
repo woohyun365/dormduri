@@ -9,8 +9,8 @@
 - [`auth-session.md`](./auth-session.md): 로그인 비밀번호 검증 포화와 renewal token 재사용 경보의 조사·대응
 
 Infrastructure 배포, DB, 관측 stack과 그 incident·rollback 절차는 그 infra 구성 요소의 `runbooks/`(`infra/release/runbooks/`,
-`infra/database/runbooks/`, `infra/observability/runbooks/`, `infra/rehearsal/runbooks/`)가 소유한다. 제품 기능(로그인·session)의
-incident 대응은 이 디렉터리가 소유한다.
+`infra/database/runbooks/`, `infra/observability/runbooks/`, `infra/rehearsal/runbooks/`)가 소유한다. 제품 기능(로그인·session, 공개 법적 문서
+읽기)의 incident 대응은 이 디렉터리가 소유한다.
 Production release는 `infra/release/runbooks/production-release-readiness.md`에서 시작하고 실제
 component 결과의 집계와 최종 판정은
 `infra/release/runbooks/production-release-evidence.md`의 형식으로
