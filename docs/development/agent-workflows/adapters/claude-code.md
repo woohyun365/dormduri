@@ -182,7 +182,7 @@ Claude Parent 기본값은 **Opus 5.5 high**입니다. Framing·통합 추론 �
 
 - 질문 도구 `AskUserQuestion`으로 묻고 권장안을 첫 선택지로 둡니다.
 - `AskUserQuestion`의 선택지와 미리보기(`preview`)는 글만 보이고 이미지를 그리지 않습니다(관측: 제품 Legal 탐색 1회차).
-  [시각 탐색 회차](../owner-lead-collaboration.md#짧은-협의-decision-packet)의 비교 이미지는 묻기 전에 Owner 화면에
+  [시각 탐색 회차](../visual-design/design-task-orchestration.md#탐색-회차-루프)의 비교 이미지는 묻기 전에 Owner 화면에
   열고(macOS `open <경로>`) 선택지에 같은 이름표와 그 경로를 적습니다.
 
 ## Plan continuity
