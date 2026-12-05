@@ -2079,7 +2079,7 @@ test('observe and settle name a task id that was never registered (S191)', (t) =
 
 // Registry S176: the native-session.mjs git calls of the completion and snapshot paths share one timeout that stays
 // below the hook timeout .claude/settings.json gives every native-session hook command (a hook killed at its timeout
-// records nothing either). The session-preflight.mjs calls of the same paths keep their own 5 second limit.
+// records nothing either). The session-preflight.mjs calls a hook event makes share one deadline below it as well.
 test('the hook git calls share one timeout below every native-session hook timeout (S176)', () => {
   const repository = resolve(import.meta.dirname, '../../../..');
   assert.equal(sessionModule.CLAUDE_HOOK_GIT_TIMEOUT_MS, 8000, 'S176: the hook git timeout');
@@ -2091,16 +2091,47 @@ test('the hook git calls share one timeout below every native-session hook timeo
     .filter((hook) => hook.command.includes('scripts/htyc.mjs" claude:native-session '));
   assert.ok(hooks.length >= 5, 'native-session hooks read from settings');
   for (const hook of hooks)
-    assert.ok(
-      sessionModule.CLAUDE_HOOK_GIT_TIMEOUT_MS < hook.timeout * 1000,
-      `S176: ${hook.command} timeout ${hook.timeout}s`,
-    );
+    for (const limit of ['CLAUDE_HOOK_GIT_TIMEOUT_MS', 'CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS'])
+      assert.ok(
+        sessionModule[limit] < hook.timeout * 1000,
+        `S176: ${limit} ${sessionModule[limit]} < ${hook.command} timeout ${hook.timeout}s`,
+      );
   const source = readFileSync(join(repository, 'scripts/agents/claude/native-session.mjs'), 'utf8');
   assert.deepEqual(
     source.match(/timeout: 5000/gu) ?? [],
     [],
     'S176: no native-session.mjs git call keeps the 5 second timeout',
   );
+});
+
+// Registry S176: a completion whose snapshot git stalls ends at the hook preflight deadline, before the hook timeout,
+// as not verified with the named git-deadline-exceeded reason. A git shim first on PATH stalls `git status` only.
+test('a completion snapshot stalled past the hook preflight deadline ends with git-deadline-exceeded (S176)', (t) => {
+  const f = setup(t);
+  assert.deepEqual(handle(f), {});
+  const shim = mkdtempSync(join(tmpdir(), 'native-session-slow-git-'));
+  t.after(() => rmSync(shim, { recursive: true, force: true }));
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  writeFileSync(
+    join(shim, 'git'),
+    `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = status ]; then sleep 12 </dev/null >/dev/null 2>&1; break; fi\ndone\nexec "${real}" "$@"\n`,
+    { mode: 0o755 },
+  );
+  const path = process.env.PATH;
+  process.env.PATH = `${shim}:${path}`;
+  const start = Date.now();
+  let out;
+  try {
+    out = finish(f);
+  } finally {
+    process.env.PATH = path;
+  }
+  const ms = Date.now() - start;
+  assert.match(
+    out.hookSpecificOutput.additionalContext,
+    /NOT VERIFIED: unobservable source: git-deadline-exceeded\./u,
+  );
+  assert.ok(ms < 10000, `S176: the completion hook took ${ms} ms`);
 });
 
 // Every profile is read-only, so a task with a write scope or a write owner never reaches the checks

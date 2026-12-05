@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -375,4 +375,61 @@ test('gitlinks stop before worktree traversal into uninspected submodule configu
   assert.ok(result.diagnostics.includes('submodule-content-not-supported'));
   assert.equal(result.baseline.rawStatus, null);
   assert.equal(result.snapshot, null);
+});
+
+// Registry S176: a hook caller gives the preflight one deadline (epoch milliseconds) for all its git calls. Each call's
+// timeout is the time left, so a call slower than the 5 second call limit finishes inside a longer deadline, and the
+// preflight ends with the named `git-deadline-exceeded` diagnostic once the deadline passes. Without a deadline (the
+// direct CLI) every call keeps its 5 second limit. A git shim first on PATH makes `git status` slow; its sleep does not
+// hold the output pipes, so a killed call returns at once.
+function slowStatusGit(t, seconds) {
+  const dir = mkdtempSync(join(tmpdir(), 'claude-preflight-slow-git-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  writeFileSync(
+    join(dir, 'git'),
+    `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = status ]; then sleep ${seconds} </dev/null >/dev/null 2>&1; break; fi\ndone\nexec "${real}" "$@"\n`,
+    { mode: 0o755 },
+  );
+  return dir;
+}
+// The preflight of a child process with the shim first on PATH; `deadlineIn` counts from the child's start.
+function slowPreflight(root, shim, deadlineIn) {
+  const module = new URL('../../../agents/claude/session-preflight.mjs', import.meta.url).href;
+  const script = `import { runClaudePreflight } from ${JSON.stringify(module)};
+const [root, deadlineIn] = process.argv.slice(1);
+const start = Date.now();
+const deadline = deadlineIn === 'none' ? undefined : start + Number(deadlineIn);
+const { diagnostics, baseline } = runClaudePreflight({ root, mode: 'fresh', deadline });
+process.stdout.write(JSON.stringify({ diagnostics, clean: baseline.clean, ms: Date.now() - start }));`;
+  return new Promise((done, failed) =>
+    execFile(
+      process.execPath,
+      ['--input-type=module', '-e', script, root, String(deadlineIn)],
+      { encoding: 'utf8', env: { ...process.env, PATH: `${shim}:${process.env.PATH}` } },
+      (error, stdout, stderr) =>
+        error ? failed(new Error(stderr || error.message)) : done(JSON.parse(stdout)),
+    ),
+  );
+}
+test('a preflight deadline that passes ends with git-deadline-exceeded (S176)', async (t) => {
+  const { root } = fixture(t);
+  const result = await slowPreflight(root, slowStatusGit(t, 3), 1000);
+  assert.deepEqual(result.diagnostics, ['git-deadline-exceeded']);
+  assert.equal(result.clean, null);
+  assert.ok(result.ms < 2500, `S176: the preflight ended after ${result.ms} ms`);
+  const passed = await slowPreflight(root, slowStatusGit(t, 0), -1);
+  assert.deepEqual(passed.diagnostics, ['git-deadline-exceeded']);
+  assert.throws(() => runClaudePreflight({ root, deadline: 'soon' }), /deadline/u);
+});
+test('under a deadline each git call takes the time left; without one the 5 second limit stays (S176)', async (t) => {
+  const { root } = fixture(t);
+  const shim = slowStatusGit(t, 6);
+  const [withDeadline, without] = await Promise.all([
+    slowPreflight(root, shim, 9000),
+    slowPreflight(root, shim, 'none'),
+  ]);
+  assert.deepEqual(withDeadline.diagnostics, []);
+  assert.equal(withDeadline.clean, true);
+  assert.deepEqual(without.diagnostics, ['git-status-unavailable']);
 });
