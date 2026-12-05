@@ -251,19 +251,22 @@ job 끝까지입니다.
 #1114 뒤 새 job 그래프(plan, profile matrix 행, Lifecycle gate, CI summary)의 run입니다. 행은 plan이 고른 matrix 행이고 plan job과
 Lifecycle gate, CI summary는 세지 않습니다.
 
-| 표본                                  | run                                |  행 | plan job   | job 시간 합      | 분 올림 합 | wall         |
-| ------------------------------------- | ---------------------------------- | --: | ---------- | ---------------- | ---------- | ------------ |
-| 전 행 PR(#1114 같은 head 재실행)      | `47385927496` attempt 1·2·3        |  14 | 56·264·51s | 44.7·47.7·44.2분 | 51·55·50분 | 576·738·502s |
-| `dev` push 전체 실행(merge 뒤 첫 run) | `47393439195`                      |  14 | 72s        | 41.5분           | 49분       | 443s         |
-| product lane 없는 PR                  | `47523981292`·`47524582443`(#1128) |   4 | 65·48s     | 8.7·6.2분        | 13·9분     | 357·240s     |
+| 표본                                  | run                                                     |    행 | plan job   | job 시간 합      | 분 올림 합 | wall         |
+| ------------------------------------- | ------------------------------------------------------- | ----: | ---------- | ---------------- | ---------- | ------------ |
+| 전 행 PR(#1114 같은 head 재실행)      | `47385927496` attempt 1·2·3                             |    14 | 56·264·51s | 44.7·47.7·44.2분 | 51·55·50분 | 576·738·502s |
+| `dev` push 전체 실행(merge 뒤 첫 run) | `47393439195`                                           |    14 | 72s        | 41.5분           | 49분       | 443s         |
+| product lane 없는 PR                  | `47523981292`·`47524582443`(#1128)·`47536625105`(#1132) | 4·4·3 | 65·48·49s  | 8.7·6.2·3.6분    | 13·9·6분   | 357·240·129s |
 
 - 전 행 PR run의 분 올림 합 중앙값 51분은 #1089 뒤 전 lane 표본 중앙값 48분보다 3분 크고, 행·profile 구조 상한 52분
   ([Monorepo CI architecture](../../architecture/platform/monorepo-ci.md)) 안입니다. 세 run 모두 가장 긴 job은 Web browser 행
   (475·443·416s)이었고, attempt 2는 plan job이 264s로 길어 wall이 738s였습니다.
 - `dev` push 전체 실행은 실패한 한 행(API integration 2/2, 간헐 실패)을 누락 0·`dev` 실패 1로 나눴고, 실패 job 재실행이 통과했습니다.
   전체 실행의 분 올림 합 49분은 `dev` merge마다 더해집니다.
-- Product lane 없는 PR은 governance profile의 repository policy·repository tools·agent workflow 행과 project graph 경계 검사만 든 static
-  `e2e` 행을 돌았습니다. 가장 긴 job은 agent workflow 행(259·168s)입니다.
+- Product lane 없는 PR 가운데 agent code를 바꾼 #1128은 governance profile의 repository policy·repository tools·agent workflow 행과
+  project graph 경계 검사만 든 static `e2e` 행을 돌았고 가장 긴 job은 agent workflow 행(259·168s)입니다. 문서만 바꾼 #1132는
+  governance 세 행만 돌았고 가장 긴 job은 repository policy 행(58s)입니다. 세 run의 중앙값은 wall 240s·분 올림 합 9분으로 #1089
+  뒤 같은 모양 셋(279s·14분)보다 짧습니다. Agent workflow 회귀 방지선은 이 세 run의 최댓값을 올린 wall 6m·분 올림 합 13분으로
+  다시 썼습니다([Monorepo CI architecture](../../architecture/platform/monorepo-ci.md), 표본 10개가 모이면 p95로 다시 씀).
 
 ## 7. 한계와 재측정 조건
 
@@ -292,7 +295,8 @@ Lifecycle gate, CI summary는 세지 않습니다.
   +1분이 넘길 수 있습니다. Owner는 classify 단축 후속까지 이 초과를 받아들였고, merge 뒤 agent-only PR 표본으로 실제 초과를
   잽니다. 그 단축 후속이 #1089(§6 classify store 복원 빼기)이고, 그 뒤 판정은 이 절의 둘째 bullet을 따릅니다.
 
-- 새 job 그래프의 전 행 PR run은 한 PR의 같은 head 재실행 셋이고 product lane 없는 PR 표본은 PR 하나의 두 run입니다. 표본 10개 전이라
+- 새 job 그래프의 전 행 PR run은 한 PR의 같은 head 재실행 셋이고 product lane 없는 PR 표본은 PR 둘의 세 run(agent code를 바꾼
+  #1128 둘, 문서만 바꾼 #1132 하나)입니다. 표본 10개 전이라
   p50·p95를 게시하지 않습니다. 좁은 제품 PR(API만·Web만 바꾼 PR)의 행 수·분 올림 합·wall은 아직 표본이 없습니다. 그 모양의
   PR이 생기면 같은 방법(§2, 행은 plan이 고른 matrix 행)으로 재고 이 문서에 적습니다. 전 행 PR run 분 올림 합 중앙값이 #1089 뒤
   전 lane 중앙값보다 큰 것(51분 대 48분)도 그때 함께 판정합니다.
