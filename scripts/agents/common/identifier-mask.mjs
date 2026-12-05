@@ -101,7 +101,7 @@ export const MASK_RULES = Object.freeze([
     // or stream name (`<account>_CloudTrail_<region>…`, `<account>_vpcflowlogs_<region>_…`).
     kind: 'account-id',
     pattern:
-      /(?<=\bAWSLogs\/(?:o-[a-z0-9]{10,32}\/)?)[0-9]{12}(?![0-9])|(?<![A-Za-z0-9])[0-9]{12}(?=_[A-Za-z][A-Za-z-]*_[a-z]{2}(?:-gov)?-[a-z]+-[0-9]+(?![0-9]))/gu,
+      /(?<=AWSLogs\/(?:o-[a-z0-9]{10,32}\/)?)[0-9]{12}(?![0-9])|(?<![A-Za-z0-9])[0-9]{12}(?=_[A-Za-z-]+_[a-z]{2}(?:-gov)?-[a-z]+-[0-9])/gu,
     replace: () => placeholder('account-id'),
   },
   {

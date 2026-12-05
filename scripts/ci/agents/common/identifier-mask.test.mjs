@@ -41,6 +41,7 @@ const MASKED = [
   ['"OwnerId": "111122223333"', '"OwnerId": "[masked:account-id]"'],
   ['Account ID: 1111-2222-3333', 'Account ID: [masked:account-id]'],
   ['--account-id 111122223333', '--account-id [masked:account-id]'],
+  ['AccountId      111122223333', 'AccountId      [masked:account-id]'],
   ['"registryId": "111122223333"', '"registryId": "[masked:account-id]"'],
   // AWS CLI table rows put the key and the value in `|` cells.
   [
@@ -84,8 +85,8 @@ const MASKED = [
     'AWSLogs/[masked:account-id]/CloudTrail/ap-northeast-2/2026/12/05/[masked:account-id]_CloudTrail_ap-northeast-2_20261205T1000Z_AbCd.json.gz',
   ],
   [
-    's3://trail-bucket/AWSLogs/o-exampleorg1/111122223333/CloudTrail-Digest/us-east-1/',
-    's3://trail-bucket/AWSLogs/o-exampleorg1/[masked:account-id]/CloudTrail-Digest/us-east-1/',
+    's3://trail-bucket/AWSLogs/o-exampleorg/111122223333/CloudTrail-Digest/us-east-1/2026/12/05/111122223333_CloudTrail-Digest_us-east-1_trail_us-east-1_20261205T100000Z.json.gz',
+    's3://trail-bucket/AWSLogs/o-exampleorg/[masked:account-id]/CloudTrail-Digest/us-east-1/2026/12/05/[masked:account-id]_CloudTrail-Digest_us-east-1_trail_us-east-1_20261205T100000Z.json.gz',
   ],
   [
     '"logStreamName": "111122223333_CloudTrail_ap-northeast-2",',
@@ -221,6 +222,7 @@ const KEPT = [
   'AWSLogs/1111222233334/CloudTrail/',
   '1111222233334_CloudTrail_ap-northeast-2',
   'backup 202612051000_nightly_full',
+  'snapshot 202612051000_db_us-east-copy',
   '| Account | Arn |',
   'host ip-10-0-1 and ip-10-0-1-23-extra and zip-10-0-1-23',
   'host ip-999-0-0-1 and ip-127-0-0-1',
