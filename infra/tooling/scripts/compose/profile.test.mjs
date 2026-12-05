@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { test } from 'vitest';
 
 import {
@@ -145,6 +145,52 @@ test('Web 단계 rehearsal은 운영 host compose를 그대로 쓰고 local 덮�
     assert.ok(!profile.files.includes('infra/rehearsal/compose.web.yml'));
   }
   assert.deepEqual(resolveManagedNetworks(rehearsal), []);
+});
+
+// Compose resolves the relative paths of every merged file from the folder of the first file (no --project-directory), so a
+// build context in an overlay is relative to the profile's first file, not to the overlay. Moving the first file to another
+// depth must move the overlay's contexts with it.
+test('every profile build context resolves from its first file to a directory that holds the Dockerfile', () => {
+  const inventory = loadComposeInventory(repoRoot);
+  const checked = [];
+  for (const [name, profile] of Object.entries(inventory.profiles)) {
+    const base = dirname(resolve(repoRoot, profile.files[0]));
+    for (const file of profile.files) {
+      const lines = readFileSync(resolve(repoRoot, file), 'utf8').split('\n');
+      lines.forEach((line, index) => {
+        const context = /^(\s+)context:\s*(\S+)\s*$/u.exec(line);
+        if (!context || context[2].includes('$')) return;
+        const indent = context[1];
+        const sibling = lines
+          .slice(index + 1)
+          .find((next) => !next.startsWith(`${indent}`) || /^\s+dockerfile:/u.test(next));
+        const dockerfile = sibling?.startsWith(indent)
+          ? /^\s+dockerfile:\s*(\S+)/u.exec(sibling)?.[1]
+          : undefined;
+        const directory = resolve(base, context[2]);
+        const where = `${name}: ${file}:${index + 1} context ${context[2]}`;
+        assert.ok(
+          directory === repoRoot || directory.startsWith(`${repoRoot}/`),
+          `${where} leaves the repository`,
+        );
+        assert.ok(
+          existsSync(directory) && statSync(directory).isDirectory(),
+          `${where} is not a directory`,
+        );
+        assert.ok(
+          existsSync(join(directory, dockerfile ?? 'Dockerfile')),
+          `${where} has no ${dockerfile ?? 'Dockerfile'}`,
+        );
+        checked.push(where);
+      });
+    }
+  }
+  assert.ok(
+    checked.some((where) =>
+      where.startsWith('user-host-rehearsal: infra/rehearsal/compose.user-host.yml'),
+    ),
+    'the user host rehearsal overlay builds the Web image',
+  );
 });
 
 test('runner overlay는 profile file 뒤에 붙고 profile 이름과 project는 그대로다', () => {

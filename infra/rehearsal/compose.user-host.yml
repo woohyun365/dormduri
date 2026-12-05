@@ -9,7 +9,7 @@
 services:
   web:
     build:
-      context: ../../..
+      context: ../..
       dockerfile: apps/web/docker/Dockerfile
       args:
         NEXT_PUBLIC_APP_URL: https://dormduri.com
