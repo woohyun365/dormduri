@@ -44,11 +44,12 @@ function fixture(t, options = {}) {
   put('README.md', 'public fixture file');
   const settings = { head, branch: 'fix/example', status: '', ...options };
   const stub = `#!${process.execPath}
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 const config = JSON.parse(readFileSync(new URL('../settings.json', import.meta.url), 'utf8'));
 const args = process.argv.slice(2);
 const kind = process.argv[1].split('/').pop();
 const key = JSON.stringify(args);
+appendFileSync(new URL('../git-calls.jsonl', import.meta.url), JSON.stringify({ args, optionalLocks: process.env.GIT_OPTIONAL_LOCKS ?? null }) + '\\n');
 if (kind === 'git') {
  const known = new Map([
   [JSON.stringify(['branch','--show-current']), config.branch],
@@ -60,14 +61,14 @@ if (kind === 'git') {
 if (kind === 'git') { process.stderr.write('UNEXPECTED COMMAND'); process.exit(92); }
 `;
   for (const bin of ['git']) chmodSync(put(`bin/${bin}`, stub), 0o755);
-  const run = (args = ['--fresh', '--json']) => {
+  const run = (args = ['--fresh', '--json'], ambient = process.env) => {
     put('settings.json', JSON.stringify(settings));
     const result = spawnSync(
       process.execPath,
       [resolve(root, 'scripts/agents/codex/session-preflight.mjs'), ...args],
       {
         cwd: root,
-        env: { ...process.env, PATH: resolve(root, 'bin'), HOME: root, NODE_OPTIONS: '' },
+        env: { ...ambient, PATH: resolve(root, 'bin'), HOME: root, NODE_OPTIONS: '' },
         encoding: 'utf8',
         timeout: 20000,
       },
@@ -106,6 +107,24 @@ test('fresh mode preserves JSON/text/CLI shape', (t) => {
     ['--resume', '--plan', 'README.md'],
   ])
     assert.notEqual(f.run(args).status, 0);
+});
+
+// Registry S62 (#601): the preflight git calls only read, so each one runs with GIT_OPTIONAL_LOCKS=0 and never takes the
+// optional index lock another session's git command may need. The ambient environment does not set it here.
+test('every preflight git call runs with GIT_OPTIONAL_LOCKS=0 (S62)', (t) => {
+  const f = fixture(t);
+  const { GIT_OPTIONAL_LOCKS: _ambient, ...ambient } = process.env;
+  const r = f.run(['--fresh', '--json'], ambient);
+  assert.equal(r.status, 0, r.stderr);
+  const calls = readFileSync(resolve(f.root, 'git-calls.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  assert.ok(calls.length >= 3, JSON.stringify(calls));
+  assert.deepEqual(
+    calls.filter(({ optionalLocks }) => optionalLocks !== '0'),
+    [],
+  );
 });
 
 test('missing selection, missing plan and ambiguous Plan ID do not infer authority from memory', (t) => {

@@ -178,7 +178,7 @@ function logCheck(lines, recordFields = {}) {
     ],
   });
   writeFileSync(resolve(root, 'logs/steps.log'), `${[HEADER, ...lines].join('\n')}\n`);
-  return run(['--json', '--evidence', 'evidence.json', '--header', HEADER], root);
+  return { ...run(['--json', '--evidence', 'evidence.json', '--header', HEADER], root), root };
 }
 
 test('an earlier whole-line exit that failed behind a final exit=0 is repeated-step-exit-hidden (RL-P2 RED 7)', () => {
@@ -382,6 +382,162 @@ test('a zero-hit search fragment without a positive control is a warning that ke
     ['summary-mismatch'],
   );
   assert.equal(json(failing.out).warnings?.length, 1);
+});
+
+// KNU-CFG 14① goal 9: a logged search command line (`$ rg …`) shows two zero-hit claims false. A piped search whose
+// exit line says 0 with no result line before it took the pipe end's exit (product backoffice-design readiness:
+// `rg … | sed | cut; echo "rg exit=$?"`), and an rg search of a directory under an ignored root without --no-ignore
+// skips the ignored files (product OD4 observation 2; rg 15.2.0 measured: a directory it is given keeps the ignore
+// rules, a file it is given is searched). The lines are the shapes of the readiness reproduction
+// (config-guidance readiness `review/r1-repro/false-zero.log`) and the product pre-launch-major-upgrade consistency
+// log, whose arguments were printed without their quotes.
+const FALSE_ZERO_LINES = [
+  `$ rg -n -F 'useSessionNotice' apps/backoffice-web/src | sed 's/x/y/' | cut -c1-80; echo "rg exit=$?"`,
+  'rg exit=0',
+  "$ rg -c -F 'NoticeBanner' .artifacts/plans/x/tree",
+  'rg exit=1',
+  '$ rg -n D2\\.5a → D2\\.5b .artifacts/plans/p/plan-drafts/.plans',
+  'rg exit=1',
+  "$ LC_ALL=C rg -c '](./plan.md' .plans",
+  'baseline rg exit=1 label=old-link',
+  'exit=0',
+];
+
+test('a piped search exit without results and an rg search of an ignored root are warnings that keep the exit (KNU-CFG 14① goal 9)', () => {
+  const checked = logCheck(FALSE_ZERO_LINES);
+  assert.equal(checked.code, 0, checked.out);
+  const result = json(checked.out);
+  assert.deepEqual(result.violations, []);
+  // Line numbers count the header as line 1.
+  assert.deepEqual(
+    result.warnings.map(({ record: index, kind, path, line }) => [index, kind, path, line]),
+    [
+      [0, 'pipe-exit-without-results', 'logs/steps.log', 3],
+      [0, 'ignored-root-search', 'logs/steps.log', 5],
+      [0, 'ignored-root-search', 'logs/steps.log', 7],
+      [0, 'ignored-root-search', 'logs/steps.log', 9],
+    ],
+  );
+  const [pipe, ignored] = result.warnings;
+  assert.match(pipe.detail, /command line 2\b/u, 'the warning names the command line');
+  assert.match(pipe.detail, /PIPESTATUS\[0\]/u, 'the warning names the search exit to write');
+  assert.match(ignored.detail, /\.artifacts\/plans\/x\/tree under the ignored root \.artifacts/u);
+  assert.match(ignored.detail, /--no-ignore/u);
+  const text = run(['--evidence', 'evidence.json', '--header', HEADER], checked.root);
+  assert.equal(text.code, 0);
+  assert.ok(
+    text.out.includes('record 0\twarning pipe-exit-without-results\tlogs/steps.log:3\t'),
+    text.out,
+  );
+  // A violation in the same record still decides the exit.
+  const failing = logCheck(FALSE_ZERO_LINES, { exit: 1 });
+  assert.equal(failing.code, 1);
+  assert.deepEqual(
+    json(failing.out).violations.map(({ kind }) => kind),
+    ['exit-mismatch'],
+  );
+  assert.equal(json(failing.out).warnings.length, 4);
+});
+
+test('a search exit the command line shows as its own, found, a file or past the ignore rules is no warning (KNU-CFG 14① goal 9)', () => {
+  const quiet = (lines) => json(logCheck([...lines, 'exit=0']).out).warnings;
+  const cases = {
+    'the search exit through PIPESTATUS': [
+      `$ rg -n x src | cut -c1-80; echo "rg exit=\${PIPESTATUS[0]}"`,
+      'rg exit=0',
+    ],
+    'set -o pipefail': ['$ set -o pipefail; rg -n x src | cut -c1-80', 'rg exit=0'],
+    'a piped exit 0 with a result line': [
+      '$ rg -n x src | cut -c1-80',
+      'src/a.ts:1:x',
+      'rg exit=0',
+    ],
+    'a piped exit 1': ['$ rg -n x src | cut -c1-80', 'rg exit=1'],
+    'a quiet search': ['$ rg -q x src | head -1', 'rg exit=0'],
+    'a pipe whose last stage writes a file': [
+      '$ rg -n x src | cut -d: -f1 > hits.txt',
+      'rg exit=0',
+    ],
+    'a note after the pipe, not a command': ['$ rg -n "a|b" <memo> | 6~15줄 제외', 'rg exit=0'],
+    'a pattern pipe printed without its quotes leaves a quote open': [
+      `$ git grep -n -P "a['"\`]b|c|d" HEAD -- scripts`,
+      'git grep exit=0',
+    ],
+    'a pipe into the search': ['$ cat list.txt | rg -n x', 'rg exit=0'],
+    '--no-ignore': ['$ rg --no-ignore -n x .artifacts/plans/x', 'rg exit=1'],
+    '--no-ignore-vcs': ['$ rg --no-ignore-vcs -n x .plans', 'rg exit=1'],
+    '-u in a flag cluster': ['$ rg -nu x .local-docs', 'rg exit=1'],
+    'a file under an ignored root': ['$ rg -n x .local-docs/product-handoff.md', 'rg exit=1'],
+    'a hit under an ignored root': [
+      '$ rg -n x .artifacts/plans/x',
+      '.artifacts/plans/x/a.md:1:x',
+      'rg exit=0',
+    ],
+    'an ignored root as the pattern': ['$ rg -n .artifacts/x docs', 'rg exit=1'],
+    'an ignored root as an option value': ['$ rg -g .artifacts/x -n y docs', 'rg exit=1'],
+    'an ignored root as a -e pattern': ['$ rg -n -e .artifacts docs', 'rg exit=1'],
+    'a path with a shell variable': ['$ rg -n x $E/red', 'rg exit=1'],
+    'git grep of an ignored root': ['$ git grep -n x -- .plans', 'git grep exit=1'],
+    'a search exit of another tool': ['$ git grep -n x | cut -c1-9', 'rg exit=0'],
+    'a step exit between': ['$ rg -n x src | cut -c1-80', 'exit=0', 'rg exit=0'],
+    'a step exit between an ignored-root search and its exit': [
+      '$ rg -n x .plans',
+      'exit=0',
+      'rg exit=1',
+    ],
+    'no command line': ['15:19개', 'rg exit=0 label=F2-owner-19', 'rg exit=1 label=gone'],
+    // Mutation sweep edges: a quote left open after a command word, a note after a command, a long option value that
+    // would otherwise shift the pattern, and a last segment that is a shell variable.
+    'a quote left open in a later stage': ['$ rg -n x src | grep -v "a b', 'rg exit=0'],
+    'a note after a command stage': ['$ rg -n x src | cut -c1-80 | 6~15줄 제외', 'rg exit=0'],
+    'an ignored root as the pattern after a long option value': [
+      "$ rg --glob '*.md' .plans docs",
+      'rg exit=1',
+    ],
+    'a last segment that is a shell variable': ['$ rg -n x .artifacts/plans/$LOG', 'rg exit=1'],
+  };
+  for (const [name, lines] of Object.entries(cases)) assert.deepEqual(quiet(lines), [], name);
+});
+
+// The same mutation sweep edges in the warning direction: each command line below is a piped search whose exit is
+// the pipe end's, or an rg search of a directory under an ignored root, and gives its one warning at the exit line.
+test('a redirection, a later pipeline, an assignment, git -C, an option form or -- keeps the warning (KNU-CFG 14① goal 9)', () => {
+  const pipe = 'pipe-exit-without-results';
+  const ignored = 'ignored-root-search';
+  const cases = {
+    'stderr joined to the pipe': ['$ rg -n x src 2>&1 | cut -c1-80', 'rg exit=0', pipe],
+    'stderr of the last stage to a file': [
+      '$ rg -n x src | cut -c1-80 2>/dev/null',
+      'rg exit=0',
+      pipe,
+    ],
+    'a pipeline after ||': ['$ rg -n x src | cut -c1-80 || true', 'rg exit=0', pipe],
+    'an assignment before a later command': ['$ rg -n x src | LC_ALL=C sort', 'rg exit=0', pipe],
+    'git grep': ['$ git grep -n x | cut -c1-80', 'git grep exit=0', pipe],
+    'git -C before grep': ['$ git -C ../repo grep -n x | cut -c1-80', 'git grep exit=0', pipe],
+    'a long option with its value after =': ['$ rg --glob=*.md x .plans', 'rg exit=1', ignored],
+    'a -e pattern': ['$ rg -n -e x .plans', 'rg exit=1', ignored],
+    'operands after --': ['$ rg -n -- -x .plans', 'rg exit=1', ignored],
+  };
+  for (const [name, [command, exit, kind]] of Object.entries(cases))
+    assert.deepEqual(
+      json(logCheck([command, exit, 'exit=0']).out).warnings.map(({ kind, line }) => [kind, line]),
+      [[kind, 3]],
+      name,
+    );
+});
+
+// KNU-CFG 14① review round 1 (m2-F3): a blank line between a search command line and its exit line is not a result
+// line (an `echo` before the exit line prints one), so a piped search with only a blank line keeps the warning; a
+// result line still answers it.
+test('a blank line before a piped search exit is not a result line (KNU-CFG 14① goal 9)', () => {
+  const warnings = (lines) =>
+    json(logCheck(lines).out).warnings.map(({ kind, line }) => [kind, line]);
+  const command = '$ rg -n x src | cut -c1-80; echo; echo "rg exit=$?"';
+  assert.deepEqual(warnings([command, '', 'rg exit=0', 'exit=0']), [
+    ['pipe-exit-without-results', 4],
+  ]);
+  assert.deepEqual(warnings([command, 'src/a.md:1:x', '', 'rg exit=0', 'exit=0']), []);
 });
 
 // P6 ③ review round 1 (m1-F3·m2-F4, m2-F3): a suggestion copies the token the fragment is a token of, not the first

@@ -5,7 +5,14 @@
 // exit would hide a failed run of a repeated step. A search exit carries its command name (`rg exit=1`) and is not
 // such a line. A rejected fragment's message says why and, when the log holds one, the fragment shape that would match
 // (`suggestion`). A zero-hit search fragment (`rg exit=1`) without a positive control fragment (`control rg exit=0`)
-// in the same record is the warning `absence-without-control`; warnings never change the exit.
+// in the same record is the warning `absence-without-control`. A search command line the log keeps (`$ rg …`) and the
+// search exit line after it (`rg exit=0`, `control rg exit=1 label=…`) give two more warnings: a pipe from the search
+// into commands whose output stays in the log, an exit 0 and no result line between them is `pipe-exit-without-results`
+// (without pipefail the exit is the pipe end's; `${PIPESTATUS[0]}` or `pipefail` on the line is the search's own), and
+// an `rg` exit 1 whose paths name a directory under `.artifacts`, `.plans` or `.local-docs` without `--no-ignore`,
+// `--no-ignore-vcs` or `-u` is `ignored-root-search` (rg keeps the ignore rules under a directory it is given; it
+// searches a file it is given). A log without command lines, or a command line with a quote left open, gets neither.
+// Warnings never change the exit.
 // A carried record (`carriedFrom`, the review id of the round that made its log) is taken only with a carry basis
 // (`--carry-basis`, written by Claude review-run) that names that round (C1 `carry-basis-missing`), when that round's
 // runner file holds the same record and its outputs are unchanged since (C2 `carried-record-mismatch`), its log starts
@@ -32,6 +39,7 @@ import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 
+import { loadWorkspaceLayout } from '../../artifacts/workspace-layout.mjs';
 import { splitLines } from './plan-impact-blocks.mjs';
 
 class InputError extends Error {}
@@ -70,6 +78,35 @@ const SUMMARY_LINE = /^ℹ (?:tests|suites|pass|fail|cancelled|skipped|todo) \d+
 // with `control` in front of its exit line.
 const ABSENCE = /^(?:rg|grep|git grep) exit=1$/u;
 const CONTROL = /^control (?:rg|grep|git grep) exit=0$/u;
+// A search command line the runner logged (`$ rg …`) and the search exit line that ends its output (`rg exit=0`, with
+// an optional word in front such as `control` and anything after). The lines between are its result lines.
+const COMMAND_LINE = /^\$ (?<command>.*\S)\s*$/u;
+const SEARCH_EXIT_LINE =
+  /^(?:[a-z][\w-]* )??(?<tool>git grep|rg|grep) exit=(?<exit>-?\d+)(?:\s.*)?$/u;
+// The search's own exit through a pipe: bash `${PIPESTATUS[0]}`, zsh `$pipestatus[1]` or `set -o pipefail`.
+const OWN_PIPE_EXIT = /PIPESTATUS|pipestatus|pipefail/u;
+const QUIET = new Set(['-q', '--quiet', '--silent']);
+// The ignored workspace roots whose local records a runner searches: the layout manifest's review input roots (rg keeps
+// the ignore rules under a directory it is given).
+const IGNORED_ROOTS = new Set(
+  loadWorkspaceLayout()
+    .roots.filter((root) => root.reviewInput && root.tracking === 'ignored')
+    .map((root) => root.path),
+);
+// ripgrep 15 options: those that take the next token as their value, the pattern options, and those that stop the
+// ignore rules (`-u` once is `--no-ignore`).
+const RG_VALUE_SHORT = new Set('efEmjgdtTABCMr');
+const RG_VALUE_LONG = new Set(
+  (
+    'regexp file encoding max-count threads glob max-depth type type-not after-context before-context ' +
+    'context max-columns replace pre pre-glob dfa-size-limit engine regex-size-limit iglob ignore-file ' +
+    'max-filesize type-add type-clear color colors context-separator field-context-separator ' +
+    'field-match-separator hostname-bin hyperlink-format path-separator sort sortr generate'
+  )
+    .split(' ')
+    .map((name) => `--${name}`),
+);
+const RG_NO_IGNORE = new Set(['--no-ignore', '--no-ignore-vcs', '--unrestricted']);
 const EMPHASIS = /^(\*\*|\*|__|_)(?<inner>.+)\1$/u;
 
 function isFile(path) {
@@ -330,6 +367,8 @@ function checkRecord(root, header, digest, record, index, basis) {
         if (at > 0 && !DIGEST_LINE.some((pattern) => pattern.test(line))) resultLines.push(line);
         else otherLines.push(line);
       }
+      for (const found of searchExitWarnings(lines))
+        warnings.push({ record: index, path, ...found });
     }
 
   const summary = typeof record.observedResult === 'string' ? record.observedResult : '';
@@ -377,6 +416,173 @@ function checkRecord(root, header, digest, record, index, basis) {
         'a zero-hit search exit claims an absence: run the same search where it must hit (the revision before the change) in this record and quote its exit line as `control rg exit=0`',
     });
   return { violations, warnings, counts, round };
+}
+
+// The pipelines of a logged command line: each is a list of stages, each a list of words with quotes and backslashes
+// taken off. `|` (and `|&`) splits stages; `;`, `&&`, `||` and `&` split pipelines; `>&` and `&>` stay redirections.
+// A quote left open means the line is not shell text as run (a runner printed its arguments raw): null.
+function shellPipelines(command) {
+  const pipelines = [[[]]];
+  let word = null;
+  let quote = null;
+  const end = () => {
+    if (word !== null) pipelines.at(-1).at(-1).push(word);
+    word = null;
+  };
+  for (let at = 0; at < command.length; at += 1) {
+    const char = command[at];
+    if (quote) {
+      if (char === quote) quote = null;
+      else if (char === '\\' && quote === '"' && at + 1 < command.length) word += command[++at];
+      else word += char;
+    } else if (char === "'" || char === '"') {
+      quote = char;
+      word ??= '';
+    } else if (char === '\\' && at + 1 < command.length) word = `${word ?? ''}${command[++at]}`;
+    else if (/\s/u.test(char)) end();
+    else if (
+      char === '|' ||
+      char === ';' ||
+      (char === '&' && !/[<>]$/u.test(word ?? '') && command[at + 1] !== '>')
+    ) {
+      end();
+      const next = command[at + 1];
+      if (char === '|' && next !== '|') {
+        if (next === '&') at += 1;
+        pipelines.at(-1).push([]);
+      } else {
+        if (next === char) at += 1;
+        pipelines.push([[]]);
+      }
+    } else word = `${word ?? ''}${char}`;
+  }
+  end();
+  return quote ? null : pipelines;
+}
+
+// The command word of a stage: its first word after leading variable assignments (`LC_ALL=C rg`).
+const ASSIGNMENT = /^[A-Za-z_]\w*=/u;
+const commandWord = (stage) => stage.find((word) => !ASSIGNMENT.test(word));
+
+// The search tool a stage runs (`rg`, `grep`, `git grep`) and its arguments.
+function searchStage(stage) {
+  let at = stage.findIndex((word) => !ASSIGNMENT.test(word));
+  const name = at < 0 ? undefined : stage[at].split('/').at(-1);
+  if (name === 'rg' || name === 'grep') return { tool: name, args: stage.slice(at + 1) };
+  if (name !== 'git') return null;
+  at += 1;
+  while (at < stage.length && stage[at].startsWith('-'))
+    at += ['-C', '-c'].includes(stage[at]) ? 2 : 1;
+  return stage[at] === 'grep' ? { tool: 'git grep', args: stage.slice(at + 1) } : null;
+}
+
+// The paths an `rg` call searches and whether it keeps the ignore rules. Without `-e`/`-f` the first operand is the
+// pattern.
+function rgOperands(args) {
+  const operands = [];
+  let patternOption = false;
+  let noIgnore = false;
+  for (let at = 0; at < args.length; at += 1) {
+    const arg = args[at];
+    if (arg === '--') {
+      operands.push(...args.slice(at + 1));
+      break;
+    }
+    if (arg.startsWith('--')) {
+      const name = arg.split('=')[0];
+      if (name === '--regexp' || name === '--file') patternOption = true;
+      if (RG_NO_IGNORE.has(name)) noIgnore = true;
+      if (!arg.includes('=') && RG_VALUE_LONG.has(name)) at += 1;
+    } else if (arg.length > 1 && arg.startsWith('-')) {
+      for (let flag = 1; flag < arg.length; flag += 1) {
+        if (arg[flag] === 'u') noIgnore = true;
+        if (!RG_VALUE_SHORT.has(arg[flag])) continue;
+        if (arg[flag] === 'e' || arg[flag] === 'f') patternOption = true;
+        if (flag === arg.length - 1) at += 1;
+        break;
+      }
+    } else operands.push(arg);
+  }
+  return { paths: patternOption ? operands : operands.slice(1), noIgnore };
+}
+
+// The ignored root a searched path is a directory under, or null. A path with a shell variable left in it cannot be
+// read, and a last segment with an extension is a file: rg searches a file it is given even when it is ignored.
+function ignoredRootOf(path) {
+  if (path.includes('$')) return null;
+  const segments = path.split('/').filter((segment) => segment && segment !== '.');
+  const root = segments.find((segment) => IGNORED_ROOTS.has(segment));
+  const last = segments.at(-1);
+  if (!root || (!IGNORED_ROOTS.has(last) && /^[^.].*\.[A-Za-z0-9]+$/u.test(last))) return null;
+  return root;
+}
+
+// A pipe the search's output went through to the log: every later stage starts with a command word (a stage such as
+// `| 6~15줄 제외` is a note, not a command), and the last stage does not send its output to a file.
+const COMMAND_WORD = /^[\w./+-]+$/u;
+const STDOUT_REDIRECT = /^(?:1|&)?>/u;
+function loggedPipe(pipeline) {
+  return (
+    pipeline.length > 1 &&
+    pipeline.slice(1).every((stage) => COMMAND_WORD.test(commandWord(stage) ?? '')) &&
+    !pipeline.at(-1).some((word) => STDOUT_REDIRECT.test(word))
+  );
+}
+
+// Zero-hit claims a logged search command line shows false (warnings, KNU-CFG 14① goal 9): a piped search whose exit
+// line says 0 with no result line (a line that is not blank) before it (the exit is the pipe end's), and an `rg` search of a directory under an
+// ignored root without `--no-ignore` whose exit line says 1 (rg skips the ignored files under a directory it is given).
+// A search exit line with no command line of the same tool since the last exit line is not judged.
+export function searchExitWarnings(lines) {
+  const warnings = [];
+  let command = null;
+  for (const [at, line] of lines.entries()) {
+    const commandLine = COMMAND_LINE.exec(line);
+    if (commandLine) {
+      command = { line: at + 1, text: commandLine.groups.command, results: 0 };
+      continue;
+    }
+    const exitLine = SEARCH_EXIT_LINE.exec(line);
+    if (!exitLine && !EXIT_LINE.test(line.trim())) {
+      // A blank line (an `echo` before the exit line) is not a result line.
+      if (command && line.trim()) command.results += 1;
+      continue;
+    }
+    const pending = command;
+    command = null;
+    if (!exitLine || !pending) continue;
+    const { tool } = exitLine.groups;
+    const exit = Number(exitLine.groups.exit);
+    for (const pipeline of shellPipelines(pending.text) ?? []) {
+      const search = searchStage(pipeline[0]);
+      if (search?.tool !== tool) continue;
+      const where = `line ${at + 1} \`${line}\` (command line ${pending.line})`;
+      if (
+        exit === 0 &&
+        pending.results === 0 &&
+        loggedPipe(pipeline) &&
+        !OWN_PIPE_EXIT.test(pending.text) &&
+        !search.args.some((arg) => QUIET.has(arg))
+      )
+        warnings.push({
+          kind: 'pipe-exit-without-results',
+          line: at + 1,
+          detail: `${where} ends a piped ${tool} with no result line: without pipefail the exit is the pipe end's, not the search's; write the search's own exit (bash \`\${PIPESTATUS[0]}\`) and run it again`,
+        });
+      if (tool === 'rg' && exit === 1) {
+        const { paths, noIgnore } = rgOperands(search.args);
+        const ignored = noIgnore ? undefined : paths.find((path) => ignoredRootOf(path));
+        if (ignored !== undefined)
+          warnings.push({
+            kind: 'ignored-root-search',
+            line: at + 1,
+            detail: `${where} searched ${ignored} under the ignored root ${ignoredRootOf(ignored)} without --no-ignore: rg skips ignored files under a directory it is given, so the zero hit is not a search; add --no-ignore and run it again`,
+          });
+      }
+      break;
+    }
+  }
+  return warnings;
 }
 
 export function checkRunnerLog({ root, header, evidence, basis }) {
@@ -551,8 +757,10 @@ function format(result) {
     ({ record, kind, path, fragment, detail, suggestion }) =>
       `record ${record}\t${kind}\t${path ?? (fragment === undefined ? '' : `\`${fragment}\``)}\t${detail}${suggestion === undefined ? '' : `; use \`${suggestion}\``}`,
   );
-  for (const { record, kind, fragment, detail } of result.warnings)
-    lines.push(`record ${record}\twarning ${kind}\t\`${fragment}\`\t${detail}`);
+  for (const { record, kind, path, line, fragment, detail } of result.warnings)
+    lines.push(
+      `record ${record}\twarning ${kind}\t${path === undefined ? `\`${fragment}\`` : `${path}:${line}`}\t${detail}`,
+    );
   for (const reason of result.reasons ?? []) lines.push(`reason\t${reason}`);
   lines.push(
     Object.entries(result.summary)

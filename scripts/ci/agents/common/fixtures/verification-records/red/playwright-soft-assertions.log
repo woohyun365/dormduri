@@ -1,0 +1,125 @@
+[WebServer] $ node ../../scripts/ci/product/prepare-next-standalone.mjs --web-root=.
+
+Running 2 tests using 2 workers
+
+  ✘  1 [desktop-chromium] › e2e/landing.spec.ts:287:3 › Landing public experience › footer의 처리방침 링크는 "개인정보 처리방침"이라는 이름이고 이용약관 링크보다 굵다 (11.5s)
+  ✘  2 [mobile-chromium] › e2e/landing.spec.ts:287:3 › Landing public experience › footer의 처리방침 링크는 "개인정보 처리방침"이라는 이름이고 이용약관 링크보다 굵다 (11.6s)
+
+
+  1) [desktop-chromium] › e2e/landing.spec.ts:287:3 › Landing public experience › footer의 처리방침 링크는 "개인정보 처리방침"이라는 이름이고 이용약관 링크보다 굵다 
+
+    Error: expect(locator).toHaveAccessibleName(expected) failed
+
+    Locator:  getByRole('contentinfo').locator('a[href="/privacy"]')
+    Expected: "개인정보 처리방침"
+    Received: "개인정보처리방침"
+    Timeout:  10000ms
+
+    Call log:
+      - Expect "soft toHaveAccessibleName" getByRole('contentinfo').locator('a[href="/privacy"]') with timeout 10000ms
+      - waiting for getByRole('contentinfo').locator('a[href="/privacy"]')
+        24 × locator resolved to <a href="/privacy" class="underline underline-offset-4 focus-visible:focus-ring">개인정보처리방침</a>
+           - unexpected value "개인정보처리방침"
+
+
+      296 |     const privacy = footer.locator('a[href="/privacy"]');
+      297 |     const terms = footer.locator('a[href="/terms"]');
+    > 298 |     await expect.soft(privacy).toHaveAccessibleName('개인정보 처리방침');
+          |                                ^
+      299 |     const weightOf = (link: typeof privacy) =>
+      300 |       link.evaluate((element) => Number(getComputedStyle(element).fontWeight));
+      301 |     expect(await weightOf(privacy)).toBeGreaterThan(await weightOf(terms));
+        at /tmp/red-fixture/playwright/apps/web/e2e/landing.spec.ts:298:32
+
+    Error: expect(received).toBeGreaterThan(expected)
+
+    Expected: > 400
+    Received:   400
+
+      299 |     const weightOf = (link: typeof privacy) =>
+      300 |       link.evaluate((element) => Number(getComputedStyle(element).fontWeight));
+    > 301 |     expect(await weightOf(privacy)).toBeGreaterThan(await weightOf(terms));
+          |                                     ^
+      302 |   });
+      303 |
+      304 |   test('Landing에서 법적 문서로 가면 새 문서를 읽고 viewport·배경이 앱 기본값이다', async ({
+        at /tmp/red-fixture/playwright/apps/web/e2e/landing.spec.ts:301:37
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/landing-Landing-public-exp-0c59c--처리방침-이라는-이름이고-이용약관-링크보다-굵다-desktop-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    test-results/landing-Landing-public-exp-0c59c--처리방침-이라는-이름이고-이용약관-링크보다-굵다-desktop-chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/landing-Landing-public-exp-0c59c--처리방침-이라는-이름이고-이용약관-링크보다-굵다-desktop-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/landing-Landing-public-exp-0c59c--처리방침-이라는-이름이고-이용약관-링크보다-굵다-desktop-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/landing-Landing-public-exp-0c59c--처리방침-이라는-이름이고-이용약관-링크보다-굵다-desktop-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [mobile-chromium] › e2e/landing.spec.ts:287:3 › Landing public experience › footer의 처리방침 링크는 "개인정보 처리방침"이라는 이름이고 이용약관 링크보다 굵다 
+
+    Error: expect(locator).toHaveAccessibleName(expected) failed
+
+    Locator:  getByRole('contentinfo').locator('a[href="/privacy"]')
+    Expected: "개인정보 처리방침"
+    Received: "개인정보처리방침"
+    Timeout:  10000ms
+
+    Call log:
+      - Expect "soft toHaveAccessibleName" getByRole('contentinfo').locator('a[href="/privacy"]') with timeout 10000ms
+      - waiting for getByRole('contentinfo').locator('a[href="/privacy"]')
+        24 × locator resolved to <a href="/privacy" class="underline underline-offset-4 focus-visible:focus-ring">개인정보처리방침</a>
+           - unexpected value "개인정보처리방침"
+
+
+      296 |     const privacy = footer.locator('a[href="/privacy"]');
+      297 |     const terms = footer.locator('a[href="/terms"]');
+    > 298 |     await expect.soft(privacy).toHaveAccessibleName('개인정보 처리방침');
+          |                                ^
+      299 |     const weightOf = (link: typeof privacy) =>
+      300 |       link.evaluate((element) => Number(getComputedStyle(element).fontWeight));
+      301 |     expect(await weightOf(privacy)).toBeGreaterThan(await weightOf(terms));
+        at /tmp/red-fixture/playwright/apps/web/e2e/landing.spec.ts:298:32
+
+    Error: expect(received).toBeGreaterThan(expected)
+
+    Expected: > 400
+    Received:   400
+
+      299 |     const weightOf = (link: typeof privacy) =>
+      300 |       link.evaluate((element) => Number(getComputedStyle(element).fontWeight));
+    > 301 |     expect(await weightOf(privacy)).toBeGreaterThan(await weightOf(terms));
+          |                                     ^
+      302 |   });
+      303 |
+      304 |   test('Landing에서 법적 문서로 가면 새 문서를 읽고 viewport·배경이 앱 기본값이다', async ({
+        at /tmp/red-fixture/playwright/apps/web/e2e/landing.spec.ts:301:37
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/landing-Landing-public-exp-0c59c--처리방침-이라는-이름이고-이용약관-링크보다-굵다-mobile-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: video (video/webm) ──────────────────────────────────────────────────────────────
+    test-results/landing-Landing-public-exp-0c59c--처리방침-이라는-이름이고-이용약관-링크보다-굵다-mobile-chromium/video.webm
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/landing-Landing-public-exp-0c59c--처리방침-이라는-이름이고-이용약관-링크보다-굵다-mobile-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/landing-Landing-public-exp-0c59c--처리방침-이라는-이름이고-이용약관-링크보다-굵다-mobile-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/landing-Landing-public-exp-0c59c--처리방침-이라는-이름이고-이용약관-링크보다-굵다-mobile-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [desktop-chromium] › e2e/landing.spec.ts:287:3 › Landing public experience › footer의 처리방침 링크는 "개인정보 처리방침"이라는 이름이고 이용약관 링크보다 굵다 
+    [mobile-chromium] › e2e/landing.spec.ts:287:3 › Landing public experience › footer의 처리방침 링크는 "개인정보 처리방침"이라는 이름이고 이용약관 링크보다 굵다 
