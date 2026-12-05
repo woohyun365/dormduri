@@ -332,6 +332,8 @@ const eslintConfig = defineConfig([
             'vitest.config.ts',
             'src/styles/tokens/build-tokens.mjs',
             'src/legal/test-support/legal-seed-source.mjs',
+            // Node test runner contracts of the Web package (ci:test:contracts).
+            'test/contracts/*.test.mjs',
           ],
         },
         tsconfigRootDir: import.meta.dirname,
@@ -487,6 +489,10 @@ const eslintConfig = defineConfig([
     'next-env.d.ts',
     // Test fixtures are dev-only data; exclude from lint
     'src/__fixtures__/**',
+    // The image build runs this Node script on the Next.js standalone output (web Dockerfile). It stays outside the
+    // type-aware lint as it was under scripts/ci (the default project holds at most eight files); prettier and its
+    // contract test (test/contracts/prepare-next-standalone.test.mjs) check it.
+    'scripts/prepare-next-standalone.mjs',
     // Playwright runtime artifacts are regenerated locally/CI.
     'playwright-report/**',
     'test-results/**',

@@ -26,7 +26,7 @@ const policyPath = resolve(repoRoot, '.codex/hooks/knu-hook-policy.json');
 const SESSION = '01a10cfc-ad92-7063-894c-5da2be8c9650';
 const CHILD = '01a10cfd-0302-7160-bff3-21e68e480903';
 const ASTRA = 'gpt-6-astra';
-const SOL = 'gpt-6.1-sol';
+const SOL = 'gpt-6.2-sol';
 const LUNA = 'gpt-6-luna';
 const GRANDCHILD = '01a10cfd-5d1e-7a40-9c0b-0f3b8e2a1c77';
 const REVIEWER = '01a10cfd-7e2b-7c31-8d4a-2f6b9e0c4d11';
@@ -38,6 +38,7 @@ const POLICY = {
     ...Object.fromEntries(Object.keys(ROLE_EFFORTS).map((role) => [role, [ASTRA]])),
     knu_explorer: [ASTRA, SOL],
     knu_explorer_xhigh: [ASTRA, LUNA, SOL],
+    knu_reviewer: [SOL],
   },
   roleEfforts: ROLE_EFFORTS,
 };
@@ -113,7 +114,7 @@ test('guard allows a repo roster spawn with an allowed explicit model and a fres
   const { decideToolUse } = await hooks();
   for (const [input, toolName] of [
     [{}, 'collaborationspawn_agent'],
-    [{ agent_type: 'knu_reviewer' }, 'teamspawn_agent'],
+    [{ agent_type: 'knu_reviewer', model: SOL }, 'teamspawn_agent'],
   ]) {
     const call = spawnCall(input, { toolName });
     const { registration, ...decision } = decideToolUse(call, POLICY, registryFor(call));
@@ -151,7 +152,7 @@ test('guard denies an allowed model that the role has no profile pair for', asyn
   const { decideToolUse } = await hooks();
   const deny = { action: 'deny', tool: 'spawn_agent', caller: 'root', reason: 'pair-not-allowed' };
   for (const input of [
-    { agent_type: 'knu_reviewer', model: SOL },
+    { agent_type: 'knu_reviewer', model: ASTRA },
     { agent_type: 'knu_explorer', model: LUNA },
     { agent_type: 'knu_researcher_medium', model: SOL },
     // The pair check runs before the fork check, so a bad pair names its own reason.
@@ -321,7 +322,7 @@ test('subagent records read agent path and own-turn model and effort from the ch
     {
       session_id: SESSION,
       hook_event_name: 'SubagentStart',
-      model: 'gpt-6.1-sol',
+      model: SOL,
       transcript_path: rollout,
       agent_id: CHILD,
       agent_type: 'knu_explorer_medium',
@@ -330,12 +331,12 @@ test('subagent records read agent path and own-turn model and effort from the ch
   );
   assert.equal(start.agentPath, '/root/lane_one');
   assert.equal(start.parentThreadId, SESSION);
-  assert.equal(start.model, 'gpt-6.1-sol');
+  assert.equal(start.model, SOL);
   const stop = buildHookRecord(
     {
       session_id: SESSION,
       hook_event_name: 'SubagentStop',
-      model: 'gpt-6.1-sol',
+      model: SOL,
       transcript_path: '/elsewhere/parent.jsonl',
       agent_transcript_path: rollout,
       agent_id: CHILD,
@@ -345,7 +346,7 @@ test('subagent records read agent path and own-turn model and effort from the ch
     { policy: POLICY },
   );
   assert.equal(stop.agentPath, '/root/lane_one');
-  assert.deepEqual(stop.ownTurn, { model: 'gpt-6.1-sol', effort: 'medium' });
+  assert.deepEqual(stop.ownTurn, { model: SOL, effort: 'medium' });
   assert.equal(stop.lastMessageBytes, Buffer.byteLength('final answer text'));
   assert.doesNotMatch(JSON.stringify(stop), /final answer text/u);
   const unreadable = buildHookRecord(
@@ -360,6 +361,54 @@ test('subagent records read agent path and own-turn model and effort from the ch
   );
   assert.equal(unreadable.agentPath, null);
   assert.equal(unreadable.ownTurn, null);
+});
+
+// The installed copy, not the synthetic POLICY above: the routine read lane runs on 6.2 Sol and 6.1 Sol, which no profile
+// names any more, fails as an unlisted model before any pair check (DA-026).
+test('the installed policy copy admits the 6.2 Sol read lane and refuses 6.1 Sol as an unlisted model', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'knu-hook-sol-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, '.codex/hooks'), { recursive: true });
+  copyFileSync(hookPath, join(root, '.codex/hooks/knu-subagent-hooks.mjs'));
+  copyFileSync(policyPath, join(root, '.codex/hooks/knu-hook-policy.json'));
+  const run = (payload) =>
+    spawnSync(process.execPath, [join(root, '.codex/hooks/knu-subagent-hooks.mjs')], {
+      cwd: root,
+      input: JSON.stringify(payload),
+      encoding: 'utf8',
+    });
+  for (const agent_type of ['knu_explorer', 'knu_researcher_xhigh']) {
+    const denied = run(spawnCall({ agent_type, model: 'gpt-6.1-sol' }));
+    assert.equal(denied.status, 0, denied.stderr);
+    assert.notEqual(denied.stdout, '', `${agent_type}: 6.1 Sol must be denied`);
+    assert.match(
+      JSON.parse(denied.stdout).hookSpecificOutput.permissionDecisionReason,
+      /model-not-allowed/u,
+      agent_type,
+    );
+  }
+  const solLane = spawnCall({ agent_type: 'knu_explorer', model: SOL, fork_turns: 'none' });
+  const registrations = join(root, '.artifacts/tools/codex-native', SESSION);
+  mkdirSync(registrations, { recursive: true });
+  writeFileSync(
+    join(registrations, 'lane_one_k3x9.json'),
+    JSON.stringify(registrationFor(solLane)),
+  );
+  const allowed = run(solLane);
+  assert.equal(allowed.status, 0, allowed.stderr);
+  assert.equal(allowed.stdout, '', 'the installed copy must allow (knu_explorer, gpt-6.2-sol)');
+  const [bind] = readFileSync(
+    join(root, '.codex/state/knu-subagent-hooks', `${SESSION}.jsonl`),
+    'utf8',
+  )
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+    .filter((record) => record.decision === 'allow');
+  assert.deepEqual(
+    [bind.input.agent_type, bind.input.model, bind.input.fork_turns],
+    ['knu_explorer', SOL, 'none'],
+  );
 });
 
 test('the installed hook writes session records under .codex/state and prints the decision', (t) => {
@@ -385,14 +434,11 @@ test('the installed hook writes session records under .codex/state and prints th
   assert.match(output.hookSpecificOutput.permissionDecisionReason, /fork_turns "none";/u);
   assert.doesNotMatch(output.hookSpecificOutput.permissionDecisionReason, /positive integer/u);
 
-  // The installed copy carries the profile pairs: the reviewer runs only on its review profile model.
-  const unpaired = run(spawnCall({ agent_type: 'knu_reviewer', model: SOL }));
+  // The installed copy carries the profile pairs: the reviewer runs only on its review profile model (6.2 Sol, DA-026),
+  // so Astra, still allowed for the fallback read roles, is no reviewer pair.
+  const unpaired = run(spawnCall({ agent_type: 'knu_reviewer', model: ASTRA }));
   assert.equal(unpaired.status, 0, unpaired.stderr);
-  assert.notEqual(
-    unpaired.stdout,
-    '',
-    'the installed pair guard must deny the reviewer on 6.1 Sol',
-  );
+  assert.notEqual(unpaired.stdout, '', 'the installed pair guard must deny the reviewer on Astra');
   assert.match(
     JSON.parse(unpaired.stdout).hookSpecificOutput.permissionDecisionReason,
     /pair-not-allowed/u,
@@ -654,7 +700,7 @@ test('completion compares the observed model and own-turn effort with the lane c
       expectedRole,
       expectedModel,
     });
-  // The contract asked for 6.1 Sol; an allowed Astra child of the same role does not complete it.
+  // The contract asked for 6.2 Sol; an allowed Astra child of the same role does not complete it.
   assert.equal(check(observation(), { expectedModel: SOL }).reason, 'model-mismatch');
   assert.equal(check(observation({ model: SOL }), { expectedModel: SOL }).accepted, true);
   // An allowed model the role has no pair for is refused even when the bind and contract agree.
@@ -759,7 +805,7 @@ test('completion reads only the parent session record file and refuses a session
   assert.throws(() => readHookRecords({ root, sessionId: '../escape' }), /session id/u);
 });
 
-function childRollout({ effort = 'high', model = 'gpt-6.1-sol' } = {}) {
+function childRollout({ effort = 'high', model = SOL } = {}) {
   return [
     JSON.stringify({
       type: 'session_meta',
@@ -1207,6 +1253,7 @@ test('the installed hook reads the review seal from its own records, not from th
   const reviewer = spawnCall({
     task_name: 'review_k3x9_1',
     agent_type: 'knu_reviewer',
+    model: SOL,
     reasoning_effort: 'xhigh',
   });
   writeFileSync(
@@ -1262,7 +1309,7 @@ test('the installed hook reads the review seal from its own records, not from th
     run({
       session_id: SESSION,
       hook_event_name: event,
-      model: ASTRA,
+      model: SOL,
       agent_id: REVIEWER,
       agent_type: 'knu_reviewer',
       ...(event === 'SubagentStart'
@@ -1389,7 +1436,7 @@ test('an apply_patch PostToolUse runs the sensor CLI inside codex sandbox and re
   assert.deepEqual(more, []);
   assert.ok(
     call.startsWith(
-      `sandbox -P :workspace -C ${root} -- node ${root}/scripts/agents/common/edit-sensors.mjs codex `,
+      `sandbox -P :workspace -C ${root} -- node ${root}/scripts/htyc.mjs common:edit-sensors codex `,
     ),
     call,
   );

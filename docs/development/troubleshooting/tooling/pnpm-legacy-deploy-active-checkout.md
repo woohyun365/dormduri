@@ -3,7 +3,7 @@
 ## 책임
 
 이 문서는 production-only pnpm deploy 결과를 검사할 때 developer checkout의 dependency state를 변경하지 않는 실행 경계와
-오실행 복구를 소유한다. API runtime image의 canonical deploy 명령은 `infra/deploy/api/Dockerfile`이 소유한다.
+오실행 복구를 소유한다. API runtime image의 canonical deploy 명령은 `apps/api/docker/Dockerfile`이 소유한다.
 
 ## 증상
 

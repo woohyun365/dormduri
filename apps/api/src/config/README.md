@@ -9,7 +9,7 @@
 
 - NestJS `ConfigModule`이 load하는 config factory
 - bootstrap에서 사용하는 Joi validation schema
-- `infra/deploy/api/env.manifest.json`을 만드는 env metadata
+- `apps/api/docker/env.manifest.json`을 만드는 env metadata
 
 각 slice는 `environment/config-slice.ts`의 `ApiConfigSlice` contract를 사용한다. Registry는 시작 시
 factory key와 env key 중복을 거부하고 schema key와 metadata key가 정확히 일치하는지 확인한다.

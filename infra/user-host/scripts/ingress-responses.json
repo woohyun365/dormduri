@@ -1,0 +1,212 @@
+{
+  "$comment": [
+    "User host ingress(infra/user-host/ingress/)가 Web·API를 거치지 않고 내는 응답과 Web·API로 넘기는 조건의 원본 표다(#820 구조 부분).",
+    "nginx 설정은 손으로 쓰고 이 표를 읽지 않는다. ingress-responses.test.mjs가 nginx 설정, infra/user-host/README.md '경로와 응답' 표,",
+    "ingress-smoke.mjs의 smoke case(INGRESS_SMOKE_CASES·PRIVATE_LISTENER_SMOKE_CASES), Web document host smoke 경로(infra/user-host/ssm/deploy.sh)를",
+    "이 표와 대조한다. paths의 webRoutes는 web-routes.mjs expectedIngressRoutes()의 목록 이름이다(준비 중 경로의 원본은 Web route 파일).",
+    "이 파일은 ingress image 입력과 CD trigger 경로 밖에 둔다."
+  ],
+  "host": "dormduri.com",
+  "headers": {
+    "public": ["X-Robots-Tag: noindex"],
+    "https": [
+      "Strict-Transport-Security: max-age=604800",
+      "X-Content-Type-Options: nosniff",
+      "X-Frame-Options: DENY",
+      "Referrer-Policy: strict-origin-when-cross-origin"
+    ]
+  },
+  "rows": [
+    {
+      "id": "web-exact",
+      "listener": "https",
+      "when": "exact-path",
+      "paths": { "webRoutes": "exact" },
+      "request": "{paths}",
+      "status": null,
+      "form": "web",
+      "retryAfter": null
+    },
+    {
+      "id": "web-prefix",
+      "listener": "https",
+      "when": "prefix-path",
+      "paths": { "webRoutes": "prefix" },
+      "request": "{paths} 아래",
+      "status": null,
+      "form": "web",
+      "retryAfter": null
+    },
+    {
+      "id": "coming-soon",
+      "listener": "https",
+      "when": "segment-path",
+      "paths": { "webRoutes": "comingSoon" },
+      "request": "{paths}와 그 아래",
+      "status": 503,
+      "form": "page",
+      "page": "coming-soon.html",
+      "retryAfter": "3600"
+    },
+    {
+      "id": "api-coming-soon",
+      "listener": "https",
+      "when": "segment-path",
+      "paths": { "webRoutes": "jsonComingSoon" },
+      "request": "{paths}와 그 아래(공개 API 주소 없음)",
+      "status": 503,
+      "form": "json",
+      "body": "{\"status\":\"coming-soon\"}",
+      "retryAfter": "3600"
+    },
+    {
+      "id": "not-found",
+      "listener": "https",
+      "when": "other-path",
+      "request": "그 밖의 경로(정적 화면 내부 경로 `/__pages/` 포함)",
+      "status": 404,
+      "form": "page",
+      "page": "not-found.html",
+      "retryAfter": null
+    },
+    {
+      "id": "web-down",
+      "listener": "https",
+      "when": "web-no-response",
+      "request": "Web으로 보낸 요청에 Web이 응답하지 못함(502·504)",
+      "status": 503,
+      "form": "page",
+      "page": "unavailable.html",
+      "retryAfter": "60"
+    },
+    {
+      "id": "nginx-error",
+      "listener": "https",
+      "when": "nginx-error",
+      "request": "nginx 자체 오류",
+      "status": 500,
+      "form": "page",
+      "page": "unavailable.html",
+      "retryAfter": null,
+      "noSmoke": "nginx 설정을 바꾸지 않고는 요청으로 만들 수 없다"
+    },
+    {
+      "id": "maintenance",
+      "listener": "https",
+      "when": "maintenance-flag",
+      "request": "점검 flag(host `/opt/dormduri/mode/maintenance`)가 있을 때 모든 경로",
+      "status": 503,
+      "form": "page",
+      "page": "maintenance.html",
+      "retryAfter": "3600"
+    },
+    {
+      "id": "encoded-path",
+      "listener": "https",
+      "when": "encoded-path",
+      "request": "Web으로 보낼 경로가 decode 뒤 제어·공백 문자나 `%`·`?`·`#`를 담음",
+      "status": 400,
+      "form": "nginx",
+      "retryAfter": null
+    },
+    {
+      "id": "www-redirect",
+      "listener": "https",
+      "when": "any-path",
+      "host": "www.dormduri.com",
+      "request": "`www.dormduri.com`의 모든 경로",
+      "status": 301,
+      "form": "redirect",
+      "location": "https://dormduri.com$request_uri",
+      "retryAfter": null
+    },
+    {
+      "id": "https-unknown-host",
+      "listener": "https",
+      "when": "unknown-host",
+      "request": "모르는 host",
+      "status": null,
+      "form": "close",
+      "retryAfter": null
+    },
+    {
+      "id": "acme",
+      "listener": "http",
+      "when": "prefix-path",
+      "paths": ["/.well-known/acme-challenge/"],
+      "request": "{paths} 아래(HTTP-01 ACME)",
+      "status": 200,
+      "form": "file",
+      "retryAfter": null
+    },
+    {
+      "id": "http-redirect",
+      "listener": "http",
+      "when": "other-path",
+      "request": "그 밖의 경로",
+      "status": 301,
+      "form": "redirect",
+      "location": "https://dormduri.com$request_uri",
+      "retryAfter": null
+    },
+    {
+      "id": "http-unknown-host",
+      "listener": "http",
+      "when": "unknown-host",
+      "request": "모르는 host",
+      "status": 444,
+      "form": "close",
+      "retryAfter": null
+    },
+    {
+      "id": "private-peer",
+      "listener": "private",
+      "when": "peer-not-allowed",
+      "request": "Web container 주소(Web transit 고정 주소)와 loopback 밖 peer",
+      "status": 403,
+      "form": "nginx",
+      "retryAfter": null
+    },
+    {
+      "id": "private-health",
+      "listener": "private",
+      "when": "exact-path",
+      "paths": ["/__ingress/health"],
+      "request": "{paths}(container healthcheck)",
+      "status": 204,
+      "form": "empty",
+      "retryAfter": null
+    },
+    {
+      "id": "private-internal",
+      "listener": "private",
+      "when": "segment-path",
+      "paths": ["/internal"],
+      "caseInsensitive": true,
+      "request": "{paths}과 그 아래(대소문자 무관, API 운영 경로)",
+      "status": 404,
+      "form": "json",
+      "body": "{\"status\":\"not-found\"}",
+      "retryAfter": null
+    },
+    {
+      "id": "private-api",
+      "listener": "private",
+      "when": "other-path",
+      "request": "그 밖의 경로",
+      "status": null,
+      "form": "api",
+      "retryAfter": null
+    },
+    {
+      "id": "private-api-down",
+      "listener": "private",
+      "when": "api-no-response",
+      "request": "API로 보낸 요청에 API가 없거나 응답하지 못함(502·503·504)",
+      "status": 503,
+      "form": "json",
+      "body": "{\"status\":\"unavailable\"}",
+      "retryAfter": null
+    }
+  ]
+}

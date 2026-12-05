@@ -1124,3 +1124,198 @@ test('a read scope path must be in NFC like native-session safePath (P6 ④ 1회
   assert.deepEqual(withScope(['문서/설명.md']), []);
   assert.deepEqual(withScope(['문서/설명.md'.normalize('NFD')]), ['invalid-input']);
 });
+
+// KNU-FRICTION R8 (D-KRF-7): the classification constant and the B1 table change no decision. The sweep is the
+// readiness `equivalence/sweep.mjs` set: every profile × role × kind·impactRisk·complexity·uncertainty value with one
+// value outside each (write, critical, open, open) × childValue (a value, none, empty), 5184 rows. Its JSON lines
+// digest is the 1b66bf99 value; a later change that moves a decision raises POLICY_REVISION and this digest together.
+const SWEEP_BASE_DIGEST = 'd7974910c304ba129780db39deadb242c1337b0c57c5d2dda4e80364dcff06ed';
+const SWEEP_FACTS = {
+  extract: [
+    'source-bound',
+    'fixed-input',
+    'single-step',
+    'output-schema',
+    'acceptance',
+    'independent-check',
+  ],
+  read: ['source-bound', 'bounded-scope', 'acceptance', 'oracle', 'independent-qa'],
+  review: [
+    'source-bound',
+    'bounded-scope',
+    'acceptance',
+    'oracle',
+    'independent-qa',
+    'fresh-context',
+  ],
+};
+const SWEEP_REQUEST = {
+  extract: 'sample.txt 내용을 분석해줘.',
+  read: 'sample.txt 내용을 분석해줘.',
+  review: 'sample.txt 변경을 리뷰해줘.',
+};
+function sweepRow(profileId, role, kind, impactRisk, complexity, uncertainty, childValue) {
+  const issuedAt = new Date('2026-12-01T00:00:00.000Z');
+  return evaluateClaudeProfileEligibility({
+    envelope: buildTaskEnvelope({ request: SWEEP_REQUEST[kind] ?? SWEEP_REQUEST.read }),
+    profileId,
+    selectedBy: 'lead',
+    selectionBasisRef: 'plan:sweep/equivalence',
+    task: {
+      taskId: 'sweep',
+      kind,
+      impactRisk,
+      complexity,
+      uncertainty,
+      role,
+      allowedTools: [...roles[role]],
+      readScope: ['sample.txt'],
+      writeScope: [],
+      writeOwner: null,
+      childValue,
+      independent: true,
+      knownGaps: [],
+      facts: (SWEEP_FACTS[kind] ?? SWEEP_FACTS.read).map((key) => ({
+        key,
+        sourceRef: 'plan:sweep',
+        confidence: 'high',
+      })),
+    },
+    sourceDigest: `sha256:${'1'.repeat(64)}`,
+    configDigest: `sha256:${'2'.repeat(64)}`,
+    issuedAt: issuedAt.toISOString(),
+    expiresAt: new Date(issuedAt.getTime() + 15 * 60 * 1000).toISOString(),
+  });
+}
+
+test('the classification sweep decides as at 1b66bf99 (KNU-FRICTION R8 (가))', () => {
+  const lines = [];
+  for (const profileId of ['bounded-extraction', 'bounded-standard', 'complex-critical'])
+    for (const role of Object.keys(roles))
+      for (const kind of ['extract', 'read', 'review', 'write'])
+        for (const impactRisk of ['low', 'medium', 'high', 'critical'])
+          for (const complexity of ['bounded', 'complex', 'open'])
+            for (const uncertainty of ['resolved', 'uncertain', 'open'])
+              for (const childValue of ['independent-check', 'none', '']) {
+                const out = sweepRow(
+                  profileId,
+                  role,
+                  kind,
+                  impactRisk,
+                  complexity,
+                  uncertainty,
+                  childValue,
+                );
+                lines.push(
+                  JSON.stringify({
+                    profileId,
+                    role,
+                    kind,
+                    impactRisk,
+                    complexity,
+                    uncertainty,
+                    childValue,
+                    eligible: out.eligible,
+                    reasons: out.reasons,
+                  }),
+                );
+              }
+  assert.equal(lines.length, 5184);
+  assert.equal(
+    createHash('sha256')
+      .update(`${lines.join('\n')}\n`)
+      .digest('hex'),
+    SWEEP_BASE_DIGEST,
+    'R8 (가): the sweep digest',
+  );
+});
+
+test('the exported classification values are the values validateTask admitted at 1b66bf99 (KNU-FRICTION R8 (나))', () => {
+  assert.deepEqual(
+    policy.CLAUDE_TASK_CLASSIFICATION,
+    {
+      kind: ['extract', 'read', 'review'],
+      impactRisk: ['low', 'medium', 'high'],
+      complexity: ['bounded', 'complex'],
+      uncertainty: ['resolved', 'uncertain'],
+    },
+    'R8 (나): CLAUDE_TASK_CLASSIFICATION',
+  );
+  assert.ok(Object.isFrozen(policy.CLAUDE_TASK_CLASSIFICATION.kind), 'R8 (나): frozen');
+});
+
+// R8 (다): the profile table of claude-model-profiles.md "분류 field 값과 profile 입장 조건" predicts the kind,
+// impact-risk, complexity, uncertainty and critical-signal reasons of every allowed classification.
+test('the classification table predicts the profile reasons of every allowed classification (KNU-FRICTION R8 (다))', () => {
+  const doc = readFileSync(
+    resolve(root, 'docs/development/agent-workflows/adapters/claude-model-profiles.md'),
+    'utf8',
+  );
+  const section = doc.split('### 분류 field 값과 profile 입장 조건')[1]?.split('\n#')[0] ?? '';
+  const ticks = (cell) => [...cell.matchAll(/`([^`]+)`/gu)].map((match) => match[1]);
+  const rows = section
+    .split('\n')
+    .filter((line) => /^\| `[a-z]+-[a-z-]+`/u.test(line))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split('|')
+        .map((cell) => cell.trim()),
+    );
+  assert.equal(rows.length, 3, 'R8 (다): the profile rows of the table');
+  const table = Object.fromEntries(
+    rows.map(([id, kinds, impactRisks, complexities, uncertainties, , signal]) => {
+      // The signal cell names field-value pairs: the classification ones are the signals (one suffices), and the
+      // kind and role pair is the independent review that needs none.
+      const pairs = [...signal.matchAll(/`([A-Za-z]+)` `([a-z_]+)`/gu)].map(([, f, v]) => [f, v]);
+      return [
+        ticks(id)[0],
+        {
+          kind: ticks(kinds),
+          impactRisk: ticks(impactRisks),
+          complexity: ticks(complexities),
+          uncertainty: ticks(uncertainties),
+          signals: pairs.filter(([f]) => !['kind', 'role'].includes(f)),
+          exempt: pairs.filter(([f]) => ['kind', 'role'].includes(f)),
+        },
+      ];
+    }),
+  );
+  const values = policy.CLAUDE_TASK_CLASSIFICATION;
+  let compared = 0;
+  for (const [profileId, row] of Object.entries(table))
+    for (const role of Object.keys(roles))
+      for (const kind of values.kind)
+        for (const impactRisk of values.impactRisk)
+          for (const complexity of values.complexity)
+            for (const uncertainty of values.uncertainty) {
+              const task = { kind, impactRisk, complexity, uncertainty, role };
+              const expected = [
+                ...(row.kind.includes(kind) ? [] : ['kind']),
+                ...(row.impactRisk.includes(impactRisk) ? [] : ['impact-risk']),
+                ...(row.complexity.includes(complexity) ? [] : ['complexity']),
+                ...(row.uncertainty.includes(uncertainty) ? [] : ['uncertainty']),
+                ...(row.signals.length &&
+                !row.signals.some(([f, v]) => task[f] === v) &&
+                !(row.exempt.length && row.exempt.every(([f, v]) => task[f] === v))
+                  ? ['critical-signal']
+                  : []),
+              ];
+              const actual = sweepRow(
+                profileId,
+                role,
+                kind,
+                impactRisk,
+                complexity,
+                uncertainty,
+                'independent-check',
+              ).reasons.filter((reason) =>
+                ['kind', 'impact-risk', 'complexity', 'uncertainty', 'critical-signal'].includes(
+                  reason,
+                ),
+              );
+              assert.deepEqual(actual, expected, `R8 (다): ${profileId} ${JSON.stringify(task)}`);
+              compared += 1;
+            }
+  assert.equal(compared, 3 * 4 * 3 * 3 * 2 * 2);
+});

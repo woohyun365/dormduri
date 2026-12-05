@@ -14,18 +14,18 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
   계산하지 않습니다.
 - 비로그인으로 엽니다. route는 요청마다 읽고(`force-dynamic`), load 상태 넷을 화면으로 바꿉니다.
 
-  | load 상태                                            | 화면                                                                                  |
-  | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
-  | 게시본(`published`)                                  | 문서 화면                                                                             |
-  | 마지막으로 확인한 판(`last-success`)                 | 문서 화면과 맨 위 status 안내(보관한 판이라는 한 문장, 그 아래 확인 시각 줄, KST)     |
-  | 없는 판(`version-not-found`, 판 주소)                | HTTP 404와 없는 판 화면. route가 `notFound()`를 부르고 segment `not-found.tsx`가 그림 |
-  | 불러올 수 없음(그 밖, 지금 판 주소의 '없는 판' 포함) | 문서 없음 화면                                                                        |
+  | load 상태                                            | 화면                                                                                                                                                               |
+  | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | 게시본(`published`)                                  | 문서 화면                                                                                                                                                          |
+  | 마지막으로 확인한 판(`last-success`)                 | 문서 화면과 맨 위 status 안내(보관한 판이라는 한 문장, 그 아래 확인 시각 줄, KST)                                                                                  |
+  | 없는 판(`version-not-found`, 판 주소)                | HTTP 404와 없는 판 화면. 문서 요청은 Proxy가 먼저 찾아 route가 서버 HTML로 그리고, client 이동(RSC)은 route가 `notFound()`를 부르고 segment `not-found.tsx`가 그림 |
+  | 불러올 수 없음(그 밖, 지금 판 주소의 '없는 판' 포함) | 문서 없음 화면                                                                                                                                                     |
 
   빈 화면은 내지 않습니다(처리방침 지속 게재). 판 주소가 아닌 지금 판 주소에서 '없는 판'이 오면 '지금 판 보기'가 자기 주소로 돌지
   않게 문서 없음 화면을 냅니다.
 
 - 보인 문서에는 사용자 문구가 아닌 출처 표시 `<span hidden data-dormduri-legal-source="published|last-success">`가 있습니다. Web
-  배포 smoke(`infra/deploy/user/ssm/deploy.sh`)는 두 문서가 `published`일 때만 새 Web을 남깁니다. 메시지 화면(없는 판·문서 없음)에는
+  배포 smoke(`infra/user-host/ssm/deploy.sh`)는 두 문서가 `published`일 때만 새 Web을 남깁니다. 메시지 화면(없는 판·문서 없음)에는
   출처 표시가 없습니다.
 
 ## 화면
@@ -101,13 +101,13 @@ story 안 link는 `__stories__/storyLinks.tsx`가 그 주소를 보이는 story�
 
 ## 검사
 
-| 무엇                                                                                                                                       | 어디                                                                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| 입력 → 화면 model(본문 보존, 목차, 판 목록, 안내, 대조표, 문구)                                                                            | `model/legalDocumentModel.test.ts`                                                                            |
-| 화면(본문·대조표 글자, h1, 읽는 순서, 목차, label, 날짜, 판 목록, 안내, 대조표 상태, 인쇄·링크 복사, 메시지 화면, header, 로고, 출처 표시) | `LegalDocumentScreen.test.tsx`                                                                                |
-| route(공개 entry import, load 상태별 화면, `notFound()`, 탭 제목)                                                                          | `src/app/legal-routes.test.tsx`                                                                               |
-| 화면 계층 밖 `@/` import 없음(옛 화면 부품·data 읽기 포함)                                                                                 | `apps/web/eslint.config.mjs` 화면 계층 제품 파일 블록, `apps/web/test/architecture/presentation-lint.spec.ts` |
-| '이전 화면으로' 판단, 판 주소·날짜                                                                                                         | `src/screens/ui/model/backTarget.test.ts`·`legalAddress.test.ts`                                              |
-| 흐름: 문서 전환과 돌아가기, 목차 이동, 좁은 화면·320px·인쇄, 없는 판 404, load 상태(요청마다 읽어 API를 못 읽을 때 확인 시각 표시)         | `apps/web/e2e/legal.spec.ts`(Web-only, 마지막 성공본 fixture)                                                 |
-| API 게시본, 판 목록·대조표                                                                                                                 | `e2e/legal.spec.ts`(최상위 e2e, local·Docker)                                                                 |
-| 렌더·axe, heading·callout label 계산 style                                                                                                 | `apps/web/e2e/storybook/stories.storybook.ts`·`legal.storybook.ts`                                            |
+| 무엇                                                                                                                                                       | 어디                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 입력 → 화면 model(본문 보존, 목차, 판 목록, 안내, 대조표, 문구)                                                                                            | `model/legalDocumentModel.test.ts`                                                                            |
+| 화면(본문·대조표 글자, h1, 읽는 순서, 목차, label, 날짜, 판 목록, 안내, 대조표 상태, 인쇄·링크 복사, 메시지 화면, header, 로고, 출처 표시)                 | `LegalDocumentScreen.test.tsx`                                                                                |
+| route(공개 entry import, load 상태별 화면, Proxy 표시(없는 판 화면, API가 답하지 않은 판의 보관본만 읽기), `notFound()`, 탭 제목)                          | `src/app/legal-routes.test.tsx`                                                                               |
+| 화면 계층 밖 `@/` import 없음(옛 화면 부품·data 읽기 포함)                                                                                                 | `apps/web/eslint.config.mjs` 화면 계층 제품 파일 블록, `apps/web/test/architecture/presentation-lint.spec.ts` |
+| '이전 화면으로' 판단, 판 주소·날짜                                                                                                                         | `src/screens/ui/model/backTarget.test.ts`·`legalAddress.test.ts`                                              |
+| 흐름: 문서 전환과 돌아가기, 목차 이동, 좁은 화면·320px·인쇄, 없는 판 404(JS 없이 서버 HTML 포함), load 상태(요청마다 읽어 API를 못 읽을 때 확인 시각 표시) | `apps/web/e2e/legal.spec.ts`(Web-only, 마지막 성공본 fixture)                                                 |
+| API 게시본, 판 목록·대조표                                                                                                                                 | `e2e/legal.spec.ts`(최상위 e2e, local·Docker)                                                                 |
+| 렌더·axe, heading·callout label 계산 style                                                                                                                 | `apps/web/e2e/storybook/stories.storybook.ts`·`legal.storybook.ts`                                            |

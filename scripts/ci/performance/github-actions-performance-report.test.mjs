@@ -32,7 +32,7 @@ function sample(id, surface, value, overrides = {}) {
       fileSha256: {
         'pnpm-lock.yaml': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
         'pnpm-workspace.yaml': 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        'infra/image-inventory.json':
+        'infra/tooling/image-inventory.json':
           'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
       },
       sourceSha,
@@ -154,7 +154,7 @@ test('deduplicates run ids and rejects mixed dependency fingerprints', () => {
                       'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
                     'pnpm-workspace.yaml':
                       'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-                    'infra/image-inventory.json':
+                    'infra/tooling/image-inventory.json':
                       'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
                   },
                   sourceSha: '0000000000000000000000000000000000000002',
@@ -199,7 +199,7 @@ test('rejects evidence when the fingerprint was not read from the run head', () 
                       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
                     'pnpm-workspace.yaml':
                       'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-                    'infra/image-inventory.json':
+                    'infra/tooling/image-inventory.json':
                       'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
                   },
                   sourceSha: 'ffffffffffffffffffffffffffffffffffffffff',

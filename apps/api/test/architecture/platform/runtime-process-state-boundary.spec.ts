@@ -51,10 +51,9 @@ describe('combined runtime documentation boundary', () => {
     const main = readApi('src/main.ts');
     const appModule = readApi('src/app.module.ts');
     // The API rehearsal candidate and the deployed user host API fragment both run one API service and no worker.
-    const compositions = [
-      'infra/rehearsal/compose.api.yml',
-      'infra/deploy/user/api/compose.yml',
-    ].map((path) => readFileSync(join(workspaceRoot, path), 'utf8'));
+    const compositions = ['infra/rehearsal/compose.api.yml', 'infra/user-host/api/compose.yml'].map(
+      (path) => readFileSync(join(workspaceRoot, path), 'utf8'),
+    );
 
     expect(main.match(/NestFactory\.create\s*\(/g)).toHaveLength(1);
     expect(main).toMatch(/NestFactory\.create\(AppModule\b/);

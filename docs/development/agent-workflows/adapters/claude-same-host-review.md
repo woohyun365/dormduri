@@ -4,7 +4,7 @@
 
 ## Same-host independent review
 
-Reviewer 입력은 `pnpm claude:native review`로 만듭니다. `--subject <taskId>`만 주면 관측이 정산된 subject의 이번 회차
+Reviewer 입력은 `node scripts/htyc.mjs claude:native review`로 만듭니다. `--subject <taskId>`만 주면 관측이 정산된 subject의 이번 회차
 `snapshotDigest`와 `logHeader`를 출력하고, 완료 관측이 없으면 거부합니다. Runner는 `logHeader`를 검증 로그 첫 줄에 두고
 각 실행을 `{command, exit, environment, observedResult, outputPaths, sourceDigest}` 기록으로 남깁니다. Parent subject
 `review-run` 2회차부터는 앞 회차 record를 그 log 그대로 이어 쓸 수 있고 선택 필드 `carriedFrom`(그 log를 만든 회차 reviewId)을
@@ -64,7 +64,7 @@ review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인�
 `reviewerRole`과 prompt 기록에 남깁니다. `--parent-subject`는 등록할 세션을
 알 수 없으므로 `--session`이 필요합니다. Helper는 complete를 호출하지 않으며 정산은 아래 규칙을 따릅니다.
 
-`pnpm claude:native review-run`은 한 회차의 dispatch를 한 명령으로 묶습니다. `review`의 인자와 `--out <dir>`(저장소 안 ignored
+`node scripts/htyc.mjs claude:native review-run`은 한 회차의 dispatch를 한 명령으로 묶습니다. `review`의 인자와 `--out <dir>`(저장소 안 ignored
 디렉터리. Packet 디렉터리·native task 기록·subject `paths` 안이면 `out-directory-required`로 거부)을 받아 결정적 검사, `review`, 역할 선택, 구성원마다 `prepare`를 이어 실행합니다.
 등록이 끝나면 선택기 그림자 기록 `.artifacts/tools/evidence-selector/shadow/<reviewId>.json`을 씁니다
 ([`evidence-selector.mjs`](../../../../scripts/agents/common/evidence-selector.mjs)). `--basis` commit의 test 읽기 index로 고른 test(R1
@@ -72,10 +72,19 @@ review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인�
 exit 0이 아닌 test는 그 읽기와 상위 두 단계 디렉터리가 같은 변경, trace가 없는 test는 모든 변경. Trace는 저장소 root 나열을 기록하지
 않으므로 최상위에 더한 경로는 index가 읽지 않는 경로로 남음), index가 읽지 않는 바뀐 경로, 4개씩 돌린 추정 시간과 local 상한 8분
 대조, 이번 회차 record log의 실패 test(요약의 출력당 50개 목록이 아니라 전체) 가운데 선택 밖인 것(놓침)이 듭니다. Index가 없거나 그
-commit의 것이 아니면 선택은 전체이고 confidence가 낮으며 합격 셈 대상이 아닙니다. 실패 test 가운데 저장소 안 파일을 알 수 없는 것이
-있으면 그 수(`failedWithoutFile`)를 적고, 놓침 0을 보일 수 없으므로 그 회차도 합격 셈 대상이 아닙니다. 그림자 기록은 reviewer prompt·read path·packet에 들지 않고 등록 판정을 바꾸지 않으며, 쓰지 못하면 결과에
+commit의 것이 아니면 선택은 전체이고 confidence가 낮으며 합격 셈 대상이 아닙니다. 실패 가운데 저장소 안 파일을 알 수 없는 것이
+있으면 그 수(`failedWithoutFile`)를 적고, 놓침 0을 보일 수 없으므로 그 회차도 합격 셈 대상이 아닙니다. 그 수에는 파일 없는 실패
+항목과 함께 (가) exit 0이 아닌 record의 출력이 모두 형식 모름이거나 읽을 수 없음, (나) 한 출력의 실패 수가 파일 있는 실패 항목보다
+많음(`×` 줄만 남긴 Vitest 출력 등. node test는 subtest가 실패한 부모 test도 실패 수에 세므로 그런 회차도 여기 듦), (다) 한 출력에
+node test 결과와 Vitest 요약이 함께 있음이 듭니다. 파일이 보이는 실패 test가 선택 밖이면 그 회차가 셈에서 빠져도 놓침(`missed`)에
+남습니다. 그림자 기록은 reviewer prompt·read path·packet에 들지 않고 등록 판정을 바꾸지 않으며, 쓰지 못하면 결과에
 `shadowError`만 남습니다. Index는 `evidence-selector.mjs index --base <commit>`이 그 commit의 독립 clone에서 test 파일마다
-`runner-read-trace.mjs`로 감싸 4개씩 돌려 만듭니다. 검사는 runner evidence의
+`runner-read-trace.mjs`로 감싸 4개씩 돌려 만듭니다. `dev` push CI run의 agent workflow 행은 같은 schema·대상의 그 commit index를
+artifact `evidence-selector-index-<sha>`로 올리고([Monorepo CI](../../../architecture/platform/monorepo-ci.md#job-graph)),
+`evidence-selector.mjs fetch --base <commit>`은 HEAD와의 merge-base로 푼 commit의 그 artifact를 같은 자리에 받습니다(`gh`. schema나
+`commit`이 다르거나 받지 못하면 쓰지 않고 이름 붙은 사유로 exit 1). Runner가 쓰는 index 공급은 `fetch`이고, 받지 못한 회차는
+`mode: full`입니다. CI 하위 선택과 기록 시간이 그 CI run의 index에서 오므로 `plan`은 CI가 만든 index(`source.kind: ci`)만 읽고,
+`index`로 만든 index는 없는 것으로 봅니다(`index-not-from-ci`). 검사는 runner evidence의
 `runner-log-check.mjs`이고(이어 쓴 record가 있으면 그 회차 packet·runner 파일·입력 manifest·범위 기록으로 쓴
 `<out-dir>/checks/carry-basis.json`을 `--carry-basis`로 넘겨 `carry-basis-missing`·`carried-record-mismatch`·`carried-header-mismatch`·
 `carry-round-diff-not-docs`·`carry-doc-referenced`를 봄), 계획 subject(`--plan-grade <P2|P3> --plan-drafts <dir> --plan-view <dir> --plan-baseline <dir>`를 함께 줌)면
@@ -95,6 +104,32 @@ diff, subject `paths`에 더함)에 둡니다. Stdout은 `review-run ok …` 또
 `review-run failed error=…`입니다. Agent 호출과 조율 기록 쓰기는 Parent가 하고, Agent는 `invocationFile`의 invocation 전체로
 호출합니다. 검사 도구는 child process로 실행하므로 아래 adapter identity 닫힘에 들지 않습니다. `review`와 `prepare`를 따로 실행하는
 경로는 그대로이고, Parent subject의 2회차 이상만 `review-run`이 필요합니다.
+
+Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 runner는 선택기 대상 test(KNU는
+`pnpm test:repo-policy` 두 suite)를 전체로 돌리지 않고 run plan을 따릅니다. 두 행이 모두 꺼진 PR은 대상 test도 run plan도 돌지
+않습니다(Claude·Codex knu-review skill "Dispatch 전 단계" Runner 환경). `evidence-selector.mjs plan --base <commit> --out <file> [--limit <초>]
+[--ci-source <값>] [--add <test>]`은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교 base. run plan `base`·`requestedBase`·
+`changedPaths`) 그 commit index의 선택을 예산 scheduler로 나눕니다. 강제 test(R1 바뀐 test와 `--add`)가 경로 순으로
+먼저 local 목록에 들고 상한을 넘어도 남습니다. 나머지는 (위험 × 관련도) / max(기록 시간, 1초)가 큰 순(관련도 R1 4·R2 3·R3 2·R4 1 가운데
+큰 값, 위험은 index 읽기에 `.claude/`·`.codex/`·`.agents/`·`scripts/agents/`·`docs/policies/` 경로가 있으면 2, 없으면 1)으로, 4개씩
+돌린 추정이 local 상한 480초(`--limit`) 안이면 local 목록에, 아니면 상한 밖입니다. 상한 밖 선택 test는 행마다, 선택되지 않은 test는
+받는 곳마다 목록 파일(`<out stem>.unselected-<받는 곳>.txt`)을 가리키는 한 행으로 runner evidence `gaps[]` 꼴 공백 행이 되고, runner가
+그 행을 evidence에 그대로 옮깁니다. 선택되지 않은 test 가운데 CI 하위 선택이 빼는 닫힌 미영향 test(agent workflow suite에서 base
+index가 닫힘·exit 0으로 적고 바뀐 경로가 R1~R3로 닿지 않는 test)는 공백 행이 아니라 run plan `closedUnaffected` 목록과 목록 파일
+(`<out stem>.closed.txt`)에 들고, runner는 그 파일을 `plan` 실행 record의 출력 경로에 둡니다. 받는 곳은 CI 결과
+출처(`--ci-source`: `after-push` 기본값·KNU 값, `draft-before-review`, `none`)가
+`none`이 아니고 CI lane adapter가 그 PR의 바뀐 경로로 그 test의 lane이 켜진다고 말할 때 `ci`, 그 밖(출처 `none`, lane 꺼짐, adapter를
+읽지 못함)은 `post-run`(리뷰 중 background local 실행, merge 전 확인)입니다. KNU adapter는 `scripts/ci/lanes/repo-policy-test-files.mjs`
+`testSuite`로 suite를 정하고 `scripts/ci/lanes/classify-changes.mjs` `classifyChanges`의 `repoPolicy`·`agentWorkflow` flag를 읽기만
+합니다(Nx 넓힘은 보지 않아 보수적). Agent workflow suite test의 lane은 같은 index·같은 바뀐 경로의 CI 하위 선택이 그 test를 돌
+때만 켜집니다(선택 장치 경로가 바뀐 PR은 CI가 suite 전체를 돎). Lane 판정 입력은 PR CI처럼 base부터 HEAD까지 commit된 이름(rename은 두
+이름)이고, 작업
+트리·untracked 경로는 선택에만 들고 lane을 켜지 않습니다. Index가 없거나 base와 다르거나 CI가 만든 것이 아니면, 또는 KNU 기본값 상수 `SELECTION_DEFAULT`(`select`)를 `full`로
+바꾸면(되돌림 한 줄) plan은 `mode: full`이고 대상 전체를 상한·공백 행 없이 local 목록으로 냅니다. 선택은 관측 공간이 열린
+최적화(`advisory-policy`)이고 정확성은 받는 곳의 merge 전 확인이 지킵니다([QA Verification strategy](../qa.md#verification-strategy)).
+닫힌 미영향 test는 공백 행이 아니고 수락 전 확인이 없습니다. 그 제외는 base index의 닫힌 읽기 trace에 근거한 관측
+닫힘(`deterministic-static`)이고, trace가 보지 못하는 임시 디렉터리 실행 파일과 `PATH` wrapper의 읽기는 Owner가 받아들인 남은
+위험이며 안전망은 `dev` push 전체 실행의 놓침 보고입니다.
 
 독립 리뷰의 근거는 이 절차로 등록한 `knu_reviewer` task의 관측뿐입니다. Host 자체 리뷰(built-in `/code-review`, Ultracode·Workflow
 리뷰, fork 자식, Codex Ultra 자식)의 결과는 third-party 리뷰 도구와 같은 보조 의견이며 PASS·builder 완료·finding 처분의 근거가
@@ -260,8 +295,8 @@ Reviewer는 write 범위가 비어 있으므로 정산 drift를 의존 집합으
 mismatch` 대조는 그대로입니다. 저장소 전체로 판정하는 조건은 [registry 8단계](./claude-native-registry.md)를 따릅니다.
 
 Adapter identity drift(`adapter/role/settings drift`)는 등록 때의 identity와 hook·정산 시점의 identity가 다르면 거부합니다. Identity의
-source digest는 `native-session.mjs`와 그것이 동적 import하는 등록·정산 진입 `native-task-helper.mjs`에서 시작하는 정적 import
-닫힘의 파일들로 계산합니다. 경로는 제한하지 않으므로 `scripts/agents/common`의 contract·policy module과 `scripts/artifacts`·
+source digest는 `native-session.mjs`, 그것이 동적 import하는 등록·정산 진입 `native-task-helper.mjs`, project hook이 이 registry를
+부르는 진입 dispatcher `scripts/htyc.mjs`에서 시작하는 정적 import 닫힘의 파일들로 계산합니다. 경로는 제한하지 않으므로 `scripts/agents/common`의 contract·policy module과 `scripts/artifacts`·
 `scripts/ci/lifecycle`의 import된 module이 들고, 목록은 test가 고정합니다. 역할 파일과 `.claude/settings.json`·
 `.claude/settings.local.json`의 digest는 그대로 identity에 듭니다. `scripts/agents/claude`·`scripts/agents/common`의 `*.mjs` 가운데
 닫힘 밖 파일(dispatch 전 검사 도구, ledger 도구 등)은 등록·정산 판정에 쓰이지 않으므로, 등록 뒤 바뀌거나 생기거나 사라져도
@@ -350,7 +385,7 @@ reviewer task(Parent reviewer는 prompt의 `KNU_REVIEW_PACKET_FILE:` 줄, native
 열림 기록을 쓰기 전 helper가 등록한 것이라 닫힘 기록이 생기지 않을 수 있으므로, 닫힘 기록의 `taskId`가 기준 task이거나 기준
 task에 완료 관측(`completion.json`)이 있으면 닫힌 것으로 봅니다. 정산하지 않을 task는 release해 기준 task에서 뺍니다. `.plans`
 promote·상태 정정 전 결속 확인은 이 규칙으로 열린 packet의 `.inputs.json`을 봅니다
-(`node scripts/agents/claude/review-packet-open.mjs --paths <경로>[,<경로>…]`가 그 경로를 결속한 packet마다 상태를 내고 열린 packet이
+(`node scripts/htyc.mjs claude:review-packet-open --paths <경로>[,<경로>…]`가 그 경로를 결속한 packet마다 상태를 내고 열린 packet이
 있거나 읽을 수 없는 task 기록(어느 packet의 기준 task인지 알 수 없음)이 있으면 exit 1이며, 다른 checkout root로 등록된 task(저장소 경로가 바뀌기 전 등록 등, registry가 `foreign task`로 읽지 않음)는 기준 task에서 빼고, launch 없이 만료된 기준 task의 packet은 `open-expired-unlaunched`로 따로 세고 막지 않습니다).
 
 ### 리뷰 입력 사본
@@ -421,5 +456,5 @@ non-PASS 구성원을 처분 기록으로 마감할 때는 결과를 전달한 �
 못합니다.
 
 세션 종료·취소·권한 거부로 Post 이벤트가 없으면 실제 child 종료를 먼저 확인한 뒤
-`pnpm claude:native release --task <taskId> --ended`로 그 task만 닫습니다. Timeout/만료를 종료 증거로 추측하지
+`node scripts/htyc.mjs claude:native release --task <taskId> --ended`로 그 task만 닫습니다. Timeout/만료를 종료 증거로 추측하지
 않습니다. Release는 작업 완료가 아닙니다.

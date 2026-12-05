@@ -5,10 +5,10 @@
 manifest의 `ruleOwner`가 가리키는 문서(`.artifacts/README.md`, [Session continuity](./session-continuity.md), `.gitignore` 등)가
 그대로 소유한다.
 
-- [core 기본 manifest](../../../scripts/artifacts/workspace-layout.core.json)(`htc-workspace-layout-core/v1`): consumer
+- [core 기본 manifest](../../../scripts/artifacts/workspace-layout.core.json)(`htyc-workspace-layout-core/v1`): consumer
   저장소의 logical root와 기본 경로, 보존 어휘, 생성 주체 어휘, 작업 종류 layout, 저장소 모드와 추적 범위 guard 상한,
   추적 plan의 checkpoint 규칙. 이 저장소 이름은 넣지 않는다.
-- [KNU binding](../../../scripts/artifacts/workspace-layout.knu.json)(`htc-workspace-layout-binding/v1`): core logical
+- [KNU binding](../../../scripts/artifacts/workspace-layout.knu.json)(`htyc-workspace-layout-binding/v1`): core logical
   root를 이 저장소의 지금 이름에 대응시키고, 이 저장소에만 있는 root, tools kind, guard 입력을 더한다.
 
 [`scripts/artifacts/workspace-layout.mjs`](../../../scripts/artifacts/workspace-layout.mjs)가 두 파일을 읽고 검증한다. module을
@@ -79,22 +79,22 @@ template의 `{name}`은 `workNames`의 입력이다. `workNames`는 입력 이�
 
 ## Consumer workspace
 
-core `trackedScope.workspace` root(`.htc`)는 consumer 저장소의 workflow 상태 단일 root다. 추적은 default-deny이고 그 아래
+core `trackedScope.workspace` root(`.htyc`)는 consumer 저장소의 workflow 상태 단일 root다. 추적은 default-deny이고 그 아래
 tracked root(`.gitignore`, `config.json`, `baselines/`, `plans/`, vendored 모드의 `vendor/`)와 ignored root의 `trackedFiles`
-(`.htc/artifacts/README.md`)만 추적한다. `plans`는 기본 추적이고 setup이 ignore로 바꿀 수 있다(`ignorable`). 이 저장소는 binding이
-지금 이름을 대응시키고 `.htc`를 쓰지 않는다.
+(`.htyc/artifacts/README.md`)만 추적한다. `plans`는 기본 추적이고 setup이 ignore로 바꿀 수 있다(`ignorable`). 이 저장소는 binding이
+지금 이름을 대응시키고 `.htyc`를 쓰지 않는다.
 
 `pnpm scaffold -- consumer --mode <managed|vendored> [--plans tracked|ignored] --root <저장소>`가 core 값으로 consumer 저장소에
 다음을 만든다. 이 저장소의 checkout(root에 binding 파일이 있는 clone·linked worktree 포함)이나 그 안 경로를 가리키면 대소문자가
 달라도 거부한다.
 
-- `.htc/.gitignore`: `/*` 뒤에 manifest 순서로 그 모드의 tracked root와 ignored root의 `trackedFiles`를 다시 연다. managed에는
+- `.htyc/.gitignore`: `/*` 뒤에 manifest 순서로 그 모드의 tracked root와 ignored root의 `trackedFiles`를 다시 연다. managed에는
   `!/vendor/`가 없고 `--plans ignored`는 `!/plans/`를 뺀다. 파일이 있고 규칙이 다르면 덮지 않고 거부한다(줄 끝 CRLF·LF 차이는
   같은 규칙이다).
 - `indexReadme` 디렉터리(`docs/product/`, `docs/policies/`, `docs/architecture/`)의 `README.md`: 없을 때만 목적 제목, 같은
   규칙은 한 문서만 소유한다는 문장, 문서·상태·소유 규칙 색인 표를 만든다. 있으면 그대로 둔다.
 - 경로가 symlink를 지나면 거부하고, 모든 검사가 끝난 뒤에 쓴다. 같은 입력이면 같은 결과이고 출력은 `created`·`kept`만 첫
-  실행과 다르다. `config.json`(필드 schema `htc-config/v1`)과 `.htc/artifacts/README.md`는 만들지 않는다.
+  실행과 다르다. `config.json`(필드 schema `htyc-config/v1`)과 `.htyc/artifacts/README.md`는 만들지 않는다.
 
 ## Override
 
@@ -148,7 +148,7 @@ guard를 돌리는 것이다(새 workflow 단계 없음).
 
 ### Checkpoint
 
-core `checkpoint`는 consumer 추적 plan(`.htc/plans`)의 `## Checkpoint` 절 규칙이다. 이 저장소의 계획 root는 ignored라 대상이
+core `checkpoint`는 consumer 추적 plan(`.htyc/plans`)의 `## Checkpoint` 절 규칙이다. 이 저장소의 계획 root는 ignored라 대상이
 아니다. [Plan authoring core](./plan-authoring/core.md#12-checkpoint-and-final-report) 12절의 세션 인계 checkpoint와 다른, plan
 문서의 절 규칙이다.
 

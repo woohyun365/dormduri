@@ -44,8 +44,8 @@ jobs:
     if: ${{ github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    # The Web gate's build environment (.github/workflows/web-ci.yml web-core; the workflow contract test compares the two
-    # env blocks), so the saved caches come from the same build inputs as the gate that restores them.
+    # The Web row's build environment (WEB_ENV in scripts/ci/lanes/ci-plan.mjs; the workflow contract test compares the
+    # two), so the saved caches come from the same build inputs as the row that restores them.
     env:
       NEXT_PUBLIC_APP_URL: https://ci.dormduri.invalid
       NEXT_PUBLIC_SENTRY_ENABLED: '0'

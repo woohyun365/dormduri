@@ -2,7 +2,7 @@ name: CD OCI push
 description: >-
   Push the scanned OCI layouts to the registry without changing their digests, tagged `sha-<commit>`. Run it after
   cd-oci-build, cd-assume-role and cd-registry-login. A composite action declares its outputs, so the outputs list every
-  CD image (`scripts/infra/user-host/cd-workflow-text.test.mjs` checks them against the release-record stages).
+  CD image (`infra/user-host/scripts/cd-workflow-text.test.mjs` checks them against the release-record stages).
 
 inputs:
   registry:

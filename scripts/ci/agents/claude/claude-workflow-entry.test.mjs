@@ -510,12 +510,14 @@ test('exports and package scripts point to real Claude entries without host poli
   assert.equal(entry.prepareClaudeWorkflow, prepareClaudeWorkflow);
   assert.equal(entry.validateClaudeWorkflowResults, validateClaudeWorkflowResults);
   const manifest = JSON.parse(readFileSync(new URL('../../../../package.json', import.meta.url)));
+  // The aliases call the dispatcher by name; its table holds each alias's module and fixed arguments.
+  assert.equal(manifest.scripts['claude:workflow'], 'node scripts/htyc.mjs claude:workflow');
+  assert.equal(manifest.scripts['claude:preflight'], 'node scripts/htyc.mjs claude:preflight');
+  const { SUBCOMMANDS } = await import('../../../htyc.mjs');
+  const command = (name) => ['node', SUBCOMMANDS[name].module, ...SUBCOMMANDS[name].args].join(' ');
+  assert.equal(command('claude:workflow'), 'node scripts/agents/claude/workflow-entry.mjs');
   assert.equal(
-    manifest.scripts['claude:workflow'],
-    'node scripts/agents/claude/workflow-entry.mjs',
-  );
-  assert.equal(
-    manifest.scripts['claude:preflight'],
+    command('claude:preflight'),
     'node scripts/agents/claude/session-preflight.mjs --json',
   );
   for (const path of ['workflow-entry.mjs', 'session-preflight.mjs']) {

@@ -95,7 +95,7 @@ Severity 정의, gate, 리뷰 회차와 PASS 뒤 처분 같은 공통 규칙은 
 
 리뷰를 만들 때 자동 선택과 같은 리뷰 대상 경로로 reviewer가 subject 옆에서 읽을 기록을 고릅니다. 공통 module은
 [`review-context-inputs.mjs`](../../../../scripts/agents/common/review-context-inputs.mjs)이고 host 정책을 import하지 않으며 CLI로도
-씁니다(`node scripts/agents/common/review-context-inputs.mjs [--binding-out <경로>] [--lifecycle-draft <경로> --lifecycle-out <경로>] -- <리뷰 대상 경로…>`).
+씁니다(`node scripts/htyc.mjs common:review-context-inputs [--binding-out <경로>] [--lifecycle-draft <경로> --lifecycle-out <경로>] -- <리뷰 대상 경로…>`).
 두 `-out` 경로는 저장소 안 상대 경로이고 아래 두 추출 파일을 씁니다(없는 상위 디렉터리는 만들고, 같은 경로의 일반 파일은
 덮어씀). 추출이 있는데 그 경로가 없으면 `context-output-missing`, 절대·저장소 밖 경로이거나 리뷰 대상 경로·binding·다른 입력·원본
 초안·다른 출력과 같은 경로(대소문자 무시)이거나, 그 경로나 저장소 안 상위 디렉터리가 symlink이거나 그 경로가 일반 파일이 아니면
@@ -178,14 +178,14 @@ Severity 정의, gate, 리뷰 회차와 PASS 뒤 처분 같은 공통 규칙은 
 test가 보호하지만, ignored 입력(계획·증거·runner 기록)에 대한 적용은 runner가 실행하고 그 출력을 기록할 때만 효력이
 있습니다. CI는 ignored 입력을 보지 못합니다.
 
-| 검사        | 명령                                                                                                                                                                | 위반 종류                                                                                                                                                                                                                                                                                                                                                                                                |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 인용        | `node scripts/agents/common/citation-check.mjs [--root <repo>] [--json] <md file...>`                                                                               | `unresolved`·`ambiguous`·`invalid-range`·`out-of-range`·`unreadable`·`invalid-expectation`·`content-mismatch`                                                                                                                                                                                                                                                                                            |
-| Runner 기록 | `node scripts/agents/common/runner-log-check.mjs --evidence <JSON> --header "<logHeader>" [--carry-basis <JSON>] [--confirm <carry JSON>] [--root <repo>] [--json]` | `invalid-record`·`missing-output`·`output-missing`·`digest-mismatch`·`header-mismatch`·`exit-mismatch`·`repeated-step-exit-hidden`·`invalid-fragment`·`summary-mismatch`·`carry-basis-missing`·`carried-record-mismatch`·`carried-header-mismatch`·`carry-round-diff-not-docs`·`carry-doc-referenced`(경고 `absence-without-control`, `--confirm` 사유 `carry-confirm-missing`·`carry-confirm-mismatch`) |
-| RED 사유    | `node scripts/agents/common/red-reason-check.mjs --log <file> --expect <regex> [--expect <regex>...] [--json]`                                                      | `missing-summary`·`no-failure`·`no-failure-blocks`·`unexpected-reason`·`unexpected-signature`                                                                                                                                                                                                                                                                                                            |
-| Mutation    | `node scripts/agents/common/mutation-harness.mjs --spec <JSON> [--link-node-modules] [--root <repo>] [--json]`                                                      | `baseline-failed`·`survived`·`target-missing`·`ambiguous`·`wrong-reason`·`timeout`                                                                                                                                                                                                                                                                                                                       |
-| 계획 참조   | `node scripts/agents/common/plan-reference-check.mjs [--root <repo>] [--report-only] [--json] <plan md...>`                                                         | `unresolved`·`unresolved-target`·`duplicate-definition`·`broken-link`                                                                                                                                                                                                                                                                                                                                    |
-| 처분 기록   | `node scripts/agents/common/review-adjudication.mjs [--root <repo>] [--json] <adjudication.json...>`                                                                | `invalid-field`·`unknown-key`·`result-unreadable`·`missing-finding`·`duplicate-finding`·`unknown-finding`·`missing-reason`·`missing-origin`·`invalid-duplicate`·`duplicate-result-id`·`missing-unjudged`·`duplicate-unjudged`·`unknown-unjudged`                                                                                                                                                         |
+| 검사        | 명령                                                                                                                                                              | 위반 종류                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 인용        | `node scripts/htyc.mjs common:citation-check [--root <repo>] [--json] <md file...>`                                                                               | `unresolved`·`ambiguous`·`invalid-range`·`out-of-range`·`unreadable`·`invalid-expectation`·`content-mismatch`                                                                                                                                                                                                                                                                                            |
+| Runner 기록 | `node scripts/htyc.mjs common:runner-log-check --evidence <JSON> --header "<logHeader>" [--carry-basis <JSON>] [--confirm <carry JSON>] [--root <repo>] [--json]` | `invalid-record`·`missing-output`·`output-missing`·`digest-mismatch`·`header-mismatch`·`exit-mismatch`·`repeated-step-exit-hidden`·`invalid-fragment`·`summary-mismatch`·`carry-basis-missing`·`carried-record-mismatch`·`carried-header-mismatch`·`carry-round-diff-not-docs`·`carry-doc-referenced`(경고 `absence-without-control`, `--confirm` 사유 `carry-confirm-missing`·`carry-confirm-mismatch`) |
+| RED 사유    | `node scripts/htyc.mjs common:red-reason-check --log <file> --expect <regex> [--expect <regex>...] [--json]`                                                      | `missing-summary`·`no-failure`·`no-failure-blocks`·`unexpected-reason`·`unexpected-signature`                                                                                                                                                                                                                                                                                                            |
+| Mutation    | `node scripts/htyc.mjs common:mutation-harness --spec <JSON> [--link-node-modules] [--root <repo>] [--json]`                                                      | `baseline-failed`·`survived`·`target-missing`·`ambiguous`·`wrong-reason`·`timeout`                                                                                                                                                                                                                                                                                                                       |
+| 계획 참조   | `node scripts/htyc.mjs common:plan-reference-check [--root <repo>] [--report-only] [--json] <plan md...>`                                                         | `unresolved`·`unresolved-target`·`duplicate-definition`·`broken-link`                                                                                                                                                                                                                                                                                                                                    |
+| 처분 기록   | `node scripts/htyc.mjs common:review-adjudication [--root <repo>] [--json] <adjudication.json...>`                                                                | `invalid-field`·`unknown-key`·`result-unreadable`·`missing-finding`·`duplicate-finding`·`unknown-finding`·`missing-reason`·`missing-origin`·`invalid-duplicate`·`duplicate-result-id`·`missing-unjudged`·`duplicate-unjudged`·`unknown-unjudged`                                                                                                                                                         |
 
 - Exit 0은 위반 없음, 1은 위반, 2는 입력 오류(option·파일·root 없음, 읽기 실패, 빈 입력, 형식이 틀린 header·regex·spec·JSON,
   git 저장소 밖의 root, 알 수 없는 option·spec key·위치 인자, 지원하지 않는 형식, 만들 수 없는 mutation 사본)입니다. 입력 오류를 통과로 세지 않습니다. `--json`은 summary와 위반 목록을 JSON으로 냅니다(runner 기록은 경고 목록 `warnings`, RED 사유는 읽은 형식 `format`도).
@@ -259,14 +259,27 @@ backtick 조각·test 결과 줄이 다르면 `carry-confirm-mismatch: <record>`
 exit(신호면 128+번호)를 그대로 돌려줍니다.
 
 ```text
-node scripts/agents/common/runner-read-trace.mjs --header "<logHeader>" --out <trace.json> --log <log> [--root <repo>] -- <명령…>
+node scripts/htyc.mjs common:runner-read-trace --header "<logHeader>" --out <trace.json> --log <log> [--root <repo>] -- <명령…>
 ```
 
 Log는 wrapper가 쓰며 첫 줄은 header, 둘째 줄은 `node --version` 값, 그 뒤 명령 출력, 끝 줄은 `exit=<n>`입니다. Trace
 (`runner-read-trace/v1`)에는 header, 감싼 argv, log 경로와 sha256, node process가 읽은 저장소 안 경로(realpath로 풀어 경로마다 한 번,
-종류 `read`·`list`·`exists`·`copy`·`module`), node가 아닌 spawn 수, 보지 못한 호출 목록(`unobserved`: `Worker`, `glob(Sync)`·`watch`의
-저장소 안 호출, trace preload 없이 연 자식 node)을 둡니다. 입력 오류는 명령을 실행하지 않고 exit 2입니다. Trace는 경고
-`evidence-source-outside-read-paths`의 입력이라 빈틈이 판정을 통과시키지 않습니다.
+종류 `read`·`list`·`exists`·`copy`·`module`), node가 아닌 spawn 수(`nonNodeSpawns`)와 저장소를 읽지 않는다고 보인 node가 아닌 spawn
+수(`closedSpawns`), 보지 못한 호출 목록(`unobserved`: `Worker`, `glob(Sync)`·`watch`의 저장소 안 호출, trace preload 없이 연 자식
+node, 다른 sink·root env로 연 자식 node)을 둡니다. `copy`는 복사 원본 경로 하나로 남고(디렉터리를 통째 복사하면 그 아래 파일은 Node
+안에서 읽혀 남지 않음), 증거 선택기는 그 아래 경로가 바뀐 것도 그 읽기가 바뀐 것으로 봅니다. 입력 오류는 명령을 실행하지 않고
+exit 2입니다. Trace는 경고 `evidence-source-outside-read-paths`와 증거 선택기 닫힘의 입력입니다. 보지 못한다고 아는 호출은 test를
+열어 두지만, 닫힌 spawn이 스스로 읽는 곳은 보지 못한 채 그 test가 PR CI에서 빠질 수 있습니다(아래 남은 위험).
+
+node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉니다: shell이 아님(`shell` 옵션, `exec`·`execSync`, 이름이
+`sh`·`bash`·`zsh`·`dash`인 실행 파일은 셈), 실행 파일(spawn env `PATH`로 푼 경로)의 realpath가 저장소 root(realpath) 밖, 읽기 자리
+표에 있는 이름(`git`: spawn cwd에 차례로 푼 `-C`, `--git-dir`·`--work-tree` 인자. `diff`·`mkfifo`: cwd)이거나 실행 파일 realpath가
+시스템 임시 디렉터리 아래(test fixture가 만든 stub·wrapper, cwd가 자리), 자리가 root 밖, `-`로 시작하지 않는 인자와 `=` 뒤 option
+값을 자리 기준으로 푼 경로가 root 밖, 어느 인자에도 root 문자열이 없음, 이름이 `GIT_`로 시작하는 env 값이 root를 가리키지 않음. 표 밖 시스템 binary는 셉니다.
+규칙 상수 `SPAWN_LOCATION_RULE`을 끄면 모두 `nonNodeSpawns`이고, 규칙 안에서 오류가 나면 그 spawn은 `nonNodeSpawns`입니다. 임시 디렉터리 실행 파일과 `PATH` wrapper가 스스로 읽는 곳은 보지
+않습니다(Owner가 받아들인 남은 위험, 안전망은 `dev` push 전체 실행의 놓침 보고). 같은 process에 trace preload는 한 번만 설치되어
+바깥 trace 아래에서 연 trace도 spawn을 두 번 세지 않습니다. 증거 선택기 index는 `nonNodeSpawns`가 0이고 `unobserved`가 빈 test만
+닫힘(`closed`)으로 봅니다.
 
 ### RED 사유
 
@@ -364,7 +377,7 @@ Log는 wrapper가 쓰며 첫 줄은 header, 둘째 줄은 `node --version` 값, 
   없으면 `missing-reason`입니다. 줄마다 정확히 한 번 나와야 하며 처분이 빠진 줄(`missing-unjudged`), 같은 줄의 두 번째
   처분(`duplicate-unjudged`), result에 없는 id(`unknown-unjudged`)는 위반입니다.
 - `fixRef`와 `parent-checked` 경로 검사는 작성 때 검사와 ledger reader가 합니다. 작성 때 검사는
-  `node scripts/agents/common/review-adjudication.mjs [--root <repo>] <파일>`입니다. 2회차 리뷰 입력과 builder 완료 그룹처럼
+  `node scripts/htyc.mjs common:review-adjudication [--root <repo>] <파일>`입니다. 2회차 리뷰 입력과 builder 완료 그룹처럼
   저장소 root 없이 기록을 읽는 검사는 앞 규칙만 봅니다.
 
 ### 리뷰 측정
@@ -372,12 +385,12 @@ Log는 wrapper가 쓰며 첫 줄은 header, 둘째 줄은 `node --version` 값, 
 [공통 ledger](../../../../scripts/agents/common/review-ledger.mjs)는 host reader가 준 행에서 host·상태·verdict·severity·기준
 항목·회차·처분·기원 건수를 셉니다. 측정이며 판정이 아닙니다. 형식이 틀린 행은 이유와 함께 건수에서 뺍니다.
 
-- Claude: `node scripts/agents/claude/review-ledger-source.mjs [--root <repo>] [--adjudications <dir>]... [--until <ISO 시각>] [--json]`.
+- Claude: `node scripts/htyc.mjs claude:review-ledger-source [--root <repo>] [--adjudications <dir>]... [--until <ISO 시각>] [--json]`.
   Native registry의 `knu_reviewer` task를 읽고, `--adjudications` 아래 `*-adjudication.json`과 task id로 연결합니다. 아래
   legacy 셈 밖의 처분 기록 위반(JSON이 아닌 기록 포함)이나 형식이 틀린 행이 있으면 exit 1입니다. 한 task를 두 기록이
   처분하면 뒤 기록에 `duplicate-review`가 나고 그 task는 앞 기록으로만 셉니다. `--until`은 발행 시각이 그 시각 이전인 task만
   세고, 발행 시각을 읽지 못한 task는 빼고 그 수를 `excludedWithoutIssuedAt`으로 냅니다.
-- Codex: `node scripts/agents/codex/review-ledger-source.mjs`(같은 옵션). 행은 `host: 'codex'`이고 입력과 행 상태는
+- Codex: `node scripts/htyc.mjs codex:review-ledger-source`(같은 옵션). 행은 `host: 'codex'`이고 입력과 행 상태는
   [Codex same-host review](../adapters/codex-same-host-review.md#처분-기록과-ledger)가 소유합니다.
 - 두 reader는 위반이 모두 옛 기록 종류(`unknown-key`·`invalid-field`·`unknown-finding`·`unknown-unjudged`·
   `result-unreadable`·`duplicate-review`와 `missing-fix-ref`·`invalid-fix-ref`)인 기록을 `legacyAdjudications`(기록 수와
@@ -413,14 +426,14 @@ Log는 wrapper가 쓰며 첫 줄은 header, 둘째 줄은 `node --version` 값, 
   `systemMessage`(사용자 표시)입니다. 메시지는 센서 키, 도구 출력 요약, 그 센서를 `- 센서:`로 가리키는 항목의 `- 지침:`과
   문서 경로·id입니다. 같은 test 파일 표시는 세션당 한 번입니다.
 - Codex hook은 sandbox 밖에서 돌므로 센서를 직접 실행하지 않고 `codex sandbox -P :workspace -C <repo>` 안에서
-  `node scripts/agents/common/edit-sensors.mjs codex …`로 부릅니다. `codex`가 없거나 sandbox가 실패하면 `skipped`입니다.
+  `node scripts/htyc.mjs common:edit-sensors codex …`로 부릅니다. `codex`가 없거나 sandbox가 실패하면 `skipped`입니다.
 - 스위치: `KNU_EDIT_SENSORS=0`이 두 host의 센서를 끄고(기본 켬), `KNU_EDIT_REMINDERS=1`이 리마인더를 켭니다(기본 끔).
   리마인더는 편집 직후 그 파일을 고르는 기준 문서 항목의 `- 질문:`이고(`- trigger:`가 있는 항목은 그 경로에 맞을 때만),
   한 지점에 세 항목까지이고 같은 항목은 세션당 한 번입니다.
 - 발동 기록: 통과가 아닌 결과마다 `edit-sensor-activation/v1` 한 줄을 도구 출력 kind `edit-sensors`의 `<session>.jsonl`에
   씁니다(Codex hook 자신의 결과는 hook 상태 디렉터리, [Codex native registry](../adapters/codex-native-registry.md)). 결과는 `fail`·`timeout`·`skipped`·
   `error`·`reminder`·`warning`이고, 편집 직후 `fail` 뒤 끝내기 직전까지 파일이 그대로면 `unchangedSince`가 붙은 줄이
-  더해집니다(오탐 후보). `node scripts/agents/common/edit-sensors.mjs --summary`가 두 위치를 센서·기준 항목별로 셉니다.
+  더해집니다(오탐 후보). `node scripts/htyc.mjs common:edit-sensors --summary`가 두 위치를 센서·기준 항목별로 셉니다.
   기록은 평가 입력이며 완료 근거가 아닙니다.
 - Hook 오류는 판정을 바꾸지 않습니다. Claude `--hook --sensor`는 모든 오류를 exit 0과 `error` 기록(기록할 수 없으면 stderr 한
   줄)으로 끝내고, SessionStart의 기준선은 그 분기의 판정·출력 뒤에 5초 안에서 남깁니다.
@@ -432,8 +445,8 @@ Parent 작성 변경의 리뷰 subject에서 요구(`request`)·acceptance·요�
 ([`review-prejudgment-phrases.mjs`](../../../../scripts/agents/common/review-prejudgment-phrases.mjs)의 문구 묶음)은
 경고(`review-prejudgment-phrase: N …`)와 packet `environment`의 `review-prejudgment-phrase=N`으로 남고, 기록 지점 `리뷰`의
 `warning` 한 줄이 됩니다. 막거나 subject를 바꾸지 않으며 reviewer는 항목마다 source로 판정합니다. 일반적인 "무시"·범위를
-좁히는 문장은 해당하지 않습니다. Claude는 `pnpm claude:native review`가, Codex는 knu-review skill의
-`node scripts/agents/common/review-prejudgment-phrases.mjs --input <subject JSON> --session <id> --host codex`가 셉니다.
+좁히는 문장은 해당하지 않습니다. Claude는 `node scripts/htyc.mjs claude:native review`가, Codex는 knu-review skill의
+`node scripts/htyc.mjs common:review-prejudgment-phrases --input <subject JSON> --session <id> --host codex`가 셉니다.
 
 ## 누적 이탈 점검
 

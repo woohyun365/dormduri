@@ -13,12 +13,13 @@ import { describe, expect, it } from 'vitest';
 import { createApiDeploymentEnvManifest } from '../../../src/config/manifest/deployment-env-manifest.js';
 
 const repoRoot = resolve(process.cwd(), '../..');
-const deployRoot = join(repoRoot, 'infra/deploy');
-const contractPath = join(deployRoot, 'api/secret-mount.contract.json');
-const materializeScript = join(deployRoot, 'scripts/materialize-api-secret-bundle.sh');
-const verifyScript = join(deployRoot, 'scripts/verify-api-secret-bundle.sh');
-const installScript = join(deployRoot, 'scripts/install-api-secret-bundle.sh');
-const entrypointPath = join(deployRoot, 'api/entrypoint.sh');
+const deployRoot = join(repoRoot, 'infra/user-host/api');
+const apiDockerRoot = join(repoRoot, 'apps/api/docker');
+const contractPath = join(apiDockerRoot, 'secret-mount.contract.json');
+const materializeScript = join(deployRoot, 'materialize-api-secret-bundle.sh');
+const verifyScript = join(deployRoot, 'verify-api-secret-bundle.sh');
+const installScript = join(deployRoot, 'install-api-secret-bundle.sh');
+const entrypointPath = join(apiDockerRoot, 'entrypoint.sh');
 
 interface SecretMountContract {
   readonly requiredFiles: string[];
@@ -70,7 +71,7 @@ describe('Lightsail secret delivery contract', () => {
   });
 
   // The release-surface cases (access keys, artifact upload paths) read only workflows and deploy files and live in the
-  // infra contract project (infra/contract-tests/operations/platform/release-surface-secrets.spec.ts).
+  // infra contract project (infra/release/test/release-surface-secrets.spec.ts).
 
   it('materializes, verifies, installs, activates, and rolls back without exposing values', () => {
     const root = mkdtempSync(join(tmpdir(), 'secret-delivery-'));
@@ -147,7 +148,7 @@ describe('Lightsail secret delivery contract', () => {
       ...process.env,
       ...publicRuntimeEnv,
       SECRET_SOURCE: 'mounted-files',
-      API_ENV_MANIFEST_PATH: join(deployRoot, 'api/env.manifest.json'),
+      API_ENV_MANIFEST_PATH: join(apiDockerRoot, 'env.manifest.json'),
     };
 
     const success = spawnSync('sh', [entrypointPath, 'sh', '-c', 'exit 0'], {
@@ -166,7 +167,7 @@ describe('Lightsail secret delivery contract', () => {
 
   it('mounts the Lightsail secret pointer read-only without baking values into the image', () => {
     const compose = readFileSync(join(repoRoot, 'infra/rehearsal/compose.api.yml'), 'utf8');
-    const dockerfile = readFileSync(join(deployRoot, 'api/Dockerfile'), 'utf8');
+    const dockerfile = readFileSync(join(apiDockerRoot, 'Dockerfile'), 'utf8');
     const contract = readContract();
 
     expect(compose).toContain('${API_SECRET_HOST_CURRENT:-api-secrets}');
@@ -179,10 +180,10 @@ describe('Lightsail secret delivery contract', () => {
 
   it('keeps release readiness and evidence componentized and secret-free', () => {
     const componentPaths = [
-      'infra/runbooks/release/components/api-secrets-manager/readiness.md',
-      'infra/runbooks/release/components/api-secrets-manager/evidence.md',
-      'infra/runbooks/release/components/lightsail-runtime/readiness.md',
-      'infra/runbooks/release/components/lightsail-runtime/evidence.md',
+      'infra/release/runbooks/components/api-secrets-manager/readiness.md',
+      'infra/release/runbooks/components/api-secrets-manager/evidence.md',
+      'infra/release/runbooks/components/lightsail-runtime/readiness.md',
+      'infra/release/runbooks/components/lightsail-runtime/evidence.md',
     ];
     for (const path of componentPaths) {
       const content = readFileSync(join(repoRoot, path), 'utf8');
@@ -192,7 +193,7 @@ describe('Lightsail secret delivery contract', () => {
     }
 
     const aggregate = readFileSync(
-      join(repoRoot, 'infra/runbooks/release/production-release-evidence.md'),
+      join(repoRoot, 'infra/release/runbooks/production-release-evidence.md'),
       'utf8',
     );
     expect(aggregate).toContain('components/api-secrets-manager/evidence.md');

@@ -1,4 +1,4 @@
-# KNU Roommate repository guidance
+# dormduri repository guidance
 
 이 파일은 이 저장소에서 작업하는 모든 coding agent가 공유하는 **추적 가능한 repository instruction**이다.
 현재 사용자 요청과 working tree가 가장 우선하며, 이 문서는 장기간 유지할 저장소 불변 조건만 다룬다.
@@ -32,11 +32,13 @@
 - `docs/architecture`: 현재 책임 경계와 설계 결정
 - `docs/development`: 개발·CI 기준과 troubleshooting
 - `docs/runbooks`: 제품·서비스 운영 절차
-- `docs/deploy`: 지금 적용한 운영 환경과 서버·도메인·메일 비용(식별자 없음); 배포·복구 절차는 `infra/runbooks/`
 - `docs/evidence`: 개선의 측정값·설계 근거·문제 해결 기록(사람 대상, 규칙 owner 아님)
-- `infra`: 배포 후보, rehearsal, observability, release runbook, 계약 test project(`infra/contract-tests`)
-- 로컬 infra 환경 선택: `infra/runbooks/rehearsal/local-environments.md`에서 OrbStack·독립 Linux VM의 용도와 증거 경계를 확인한다.
-- `scripts`: CI·검증·artifact·infra 자동화
+- `infra`: 구성 요소(`user-host`·`backoffice-host`·`observability`·`aws`·`database`·`rehearsal`·`release`·`tooling`)마다 설정·
+  script·계약 test·기술 절차 runbook과 Nx project; 지금 적용한 운영 환경과 서버·도메인·메일 비용(식별자 없음)은 `infra/README.md`
+- 로컬 infra 환경 선택: `infra/rehearsal/runbooks/local-environments.md`에서 OrbStack·독립 Linux VM의 용도와 증거 경계를 확인한다.
+- `scripts`: CI·검증·artifact·infra 자동화. `agents`를 뺀 하위 디렉터리마다 Nx 도구 project(`project.json`)이고, `ci`는 CI 파이프라인
+  code(plan·lanes·contracts·lifecycle·performance, agent test는 `ci/agents`), `repo`는 의존성 상태 계약, `ops`는 손으로 돌리는
+  측정·운영 도구다
 - `.local-docs`: Git에서 제외하는 legacy·개인 분석·과거 기록
 - `.artifacts`: Git에서 제외하는 실행 증거·script 출력; 구조와 보존 규칙은 `.artifacts/README.md`
 - `.plans`: host 공통 local 계획; lifecycle은 tracked session-continuity가 소유
@@ -62,7 +64,7 @@
 - 새 작업은 과거 memory를 기본 입력으로 읽지 않는다. `이어서`, plan/phase가 명시되거나 현재 요청이 같은 task의 active
   runtime/checkpoint를 명확히 이어갈 때만 `session-continuity.md`의 resume 경로를 사용한다.
 - multi-step/resume 작업의 Git 기준점은 branch·HEAD·raw working tree로 확인한다. 공통 문서/계획 진단은
-  `session-continuity.md`의 명시적 host 진입 명령을 사용한다. `pnpm codex:preflight`는 Codex 전용 명령이다.
+  `session-continuity.md`의 명시적 host 진입 명령을 사용한다. `node scripts/htyc.mjs codex:preflight`는 Codex 전용 명령이다.
 - 분석·구현·검증 공통 계약은 `agent-execution-contract.md`, orchestration 선택은 `orchestration.md`를 따른다.
 - Host별 모델·역할·권한 실행은 `docs/development/agent-workflows/adapters/README.md`에서 현재 host adapter를 선택한다.
 - 명확한 기술 작업은 승인 범위에서 진행하고 중요한 제품·비용·위험 선택은 근거를 갖춰 사용자와 협의한다.

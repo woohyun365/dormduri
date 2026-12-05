@@ -47,7 +47,7 @@ tests:
               }
             exp_annotations:
               summary: host 디스크 사용률이 80%를 넘었습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 25m
         alertname: HostDiskUsageCritical
         exp_alerts: []
@@ -67,7 +67,7 @@ tests:
               }
             exp_annotations:
               summary: host 디스크 사용률이 80%를 넘었습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 44m
         alertname: HostDiskUsageCritical
         exp_alerts: []
@@ -93,7 +93,7 @@ tests:
               }
             exp_annotations:
               summary: host 디스크 사용률이 90%를 넘었습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 50m
         alertname: HostDiskUsageHigh
         exp_alerts: []
@@ -122,7 +122,7 @@ tests:
               }
             exp_annotations:
               summary: host inode 사용률이 80%를 넘었습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 25m
         alertname: HostInodeUsageCritical
         exp_alerts: []
@@ -142,7 +142,7 @@ tests:
               }
             exp_annotations:
               summary: host inode 사용률이 80%를 넘었습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 44m
         alertname: HostInodeUsageCritical
         exp_alerts: []
@@ -168,7 +168,7 @@ tests:
               }
             exp_annotations:
               summary: host inode 사용률이 90%를 넘었습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 50m
         alertname: HostInodeUsageHigh
         exp_alerts: []
@@ -191,7 +191,7 @@ tests:
               }
             exp_annotations:
               summary: host 사용 가능 memory가 10% 미만입니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 50m
         alertname: HostRootFilesystemMetricsMissing
         exp_alerts: []
@@ -210,4 +210,4 @@ tests:
           - exp_labels: { severity: warning, service: host, job: host, mountpoint: / }
             exp_annotations:
               summary: host root filesystem 지표가 없어 disk·inode 경보가 동작하지 않습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응

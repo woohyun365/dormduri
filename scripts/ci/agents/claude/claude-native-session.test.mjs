@@ -45,6 +45,7 @@ import {
 } from '../../../agents/claude/native-session.mjs';
 import { CHILD_TRANSCRIPT_BYTE_LIMIT } from '../../../agents/claude/native-session-evidence.mjs';
 import {
+  prepareClaudeNativeTask,
   settleClaudeNativeTask,
   writeClaudeReviewPacket,
 } from '../../../agents/claude/native-task-helper.mjs';
@@ -198,7 +199,7 @@ test('settings connect real project hooks without overriding auto/Home/plugins/t
   // A separate entry keeps the file guard's exit rules apart from the task hook's.
   assert.equal(settings.hooks.PreToolUse.length, 2);
   assert.equal(settings.hooks.PreToolUse[1].matcher, 'Edit|Write|NotebookEdit');
-  const hook = 'node "$CLAUDE_PROJECT_DIR/scripts/agents/claude/native-session.mjs" --hook';
+  const hook = 'node "$CLAUDE_PROJECT_DIR/scripts/htyc.mjs" claude:native-session --hook';
   assert.deepEqual(settings.hooks.PreToolUse[0].hooks, [
     { type: 'command', command: hook, timeout: 10 },
   ]);
@@ -1694,6 +1695,370 @@ test('registration names the concrete policy reason instead of only the generic 
   }
 });
 
+// KNU-FRICTION D-KRF-4: a refusal names the classification field, the given and allowed values, the profiles that take
+// the value and, for uncertainty, its meaning. The reason codes, their order and the decision stay as they were.
+const registrationRefusal = (f) => {
+  try {
+    registerClaudeNativeTask({ ...f.options, workflowInput: f.input, sessionId: randomUUID() });
+  } catch (error) {
+    return error.message;
+  }
+  return null;
+};
+const UNCERTAINTY_MEANING = 'task 정의(범위·acceptance·oracle)';
+const CLASSIFICATION_TABLE =
+  'docs/development/agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건';
+// A bounded-standard read by knu_researcher (the routine research row) with its task patched.
+function researchFixture(t, patch = {}, profileId = 'bounded-standard') {
+  const f = fixture(t);
+  writeRole(f.root, 'knu_researcher', 'Read, Grep, Glob, WebSearch, WebFetch', 'Official sources.');
+  const git = (...a) => execFileSync('git', a, { cwd: f.root, encoding: 'utf8' });
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'research');
+  const head = git('rev-parse', 'HEAD').trim();
+  f.input.currentSnapshot = { ...f.input.currentSnapshot, baseSHA: head, headSHA: head };
+  f.input.nativeRequest.profileId = profileId;
+  Object.assign(f.input.nativeRequest.task, {
+    kind: 'read',
+    role: 'knu_researcher',
+    allowedTools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'],
+    childValue: 'independent-research',
+    facts: ['source-bound', 'bounded-scope', 'acceptance', 'oracle', 'independent-qa'].map(
+      (key) => ({
+        key,
+        sourceRef: 'test-case',
+        confidence: 'high',
+      }),
+    ),
+    ...patch,
+  });
+  return f;
+}
+
+test('a classification value outside the allowed values names the field, the value and the allowed values (KNU-FRICTION RED 2 (가)(나))', (t) => {
+  for (const [field, value, allowed] of [
+    ['kind', 'write', 'extract|read|review'],
+    ['impactRisk', 'critical', 'low|medium|high'],
+    ['complexity', 'open', 'bounded|complex'],
+    ['uncertainty', 'open', 'resolved|uncertain'],
+  ]) {
+    const f = fixture(t);
+    f.input.nativeRequest.task[field] = value;
+    const message = registrationRefusal(f);
+    assert.ok(message, `${field}: registered`);
+    assert.ok(
+      message.includes(
+        `input: invalid-value:nativeRequest.task.${field} "${value}" (allowed ${allowed}`,
+      ),
+      `RED 2 (가): ${field} refusal names the field, value and allowed values: ${message}`,
+    );
+    assert.equal(
+      message.includes(UNCERTAINTY_MEANING),
+      field === 'uncertainty',
+      `RED 2 (가): only the uncertainty refusal carries its meaning: ${message}`,
+    );
+    if (field === 'uncertainty') assert.ok(message.includes(CLASSIFICATION_TABLE), message);
+  }
+  const f = fixture(t);
+  f.input.nativeRequest.task.childValue = '';
+  const message = registrationRefusal(f);
+  assert.ok(
+    message?.includes('input: invalid-value:nativeRequest.task.childValue'),
+    `RED 2 (나): an empty childValue names the field: ${message}`,
+  );
+});
+
+// The issue sentences of the prepare spec check: a given value is cut to its first sixty characters, and childValue
+// takes a text of one to three hundred characters, the bounds its sentence names (model-policy `text`).
+test('a classification value is shown to sixty characters and childValue takes one to three hundred (KNU-FRICTION RED 2 boundaries)', (t) => {
+  const { nativeRequest } = fixture(t).input;
+  const issuesWith = (patch) =>
+    sessionModule.nativeRequestIssues({
+      ...nativeRequest,
+      task: { ...nativeRequest.task, ...patch },
+    });
+  assert.deepEqual(issuesWith({ kind: 'w'.repeat(100) }), [
+    `invalid-value:nativeRequest.task.kind "${'w'.repeat(59)} (allowed extract|read|review)`,
+  ]);
+  const childIssue =
+    'invalid-value:nativeRequest.task.childValue (a text of 1 to 300 characters naming what the child adds)';
+  for (const [childValue, issues] of [
+    ['', [childIssue]],
+    ['x', []],
+    ['x'.repeat(300), []],
+    ['x'.repeat(301), [childIssue]],
+    [42, [childIssue]],
+  ])
+    assert.deepEqual(
+      issuesWith({ childValue }),
+      issues,
+      `childValue of ${String(childValue).length}`,
+    );
+});
+
+test('prepare names the classification value before registration (KNU-FRICTION RED 2 (가))', (t) => {
+  const f = fixture(t);
+  writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
+  const spec = {
+    sessionId: randomUUID(),
+    request: 'sample.txt 내용을 분석해줘.',
+    role: 'knu_explorer_xhigh',
+    profileId: 'bounded-extraction',
+    selectionBasisRef: 'plan:session-test/extract',
+    expectedResolvedModel: 'claude-haiku-4-5-20251001',
+    kind: 'extract',
+    impactRisk: 'low',
+    complexity: 'bounded',
+    uncertainty: 'open',
+    childValue: 'independent-extraction',
+    owner: 'explorer',
+    readScope: ['sample.txt'],
+    writeScope: [],
+    acceptance: ['oracle returned'],
+    reviewDisposition: { required: false, reason: 'bounded extraction checked by oracle' },
+    facts: f.input.nativeRequest.task.facts,
+    prompt: 'Read sample.txt only.',
+  };
+  let message = null;
+  try {
+    prepareClaudeNativeTask(spec, { root: f.root });
+  } catch (error) {
+    message = error.message;
+  }
+  assert.ok(
+    message?.startsWith(
+      'invalid prepare spec: invalid-value:nativeRequest.task.uncertainty "open" (allowed resolved|uncertain',
+    ) && message.includes(UNCERTAINTY_MEANING),
+    `RED 2 (가): prepare refusal: ${message}`,
+  );
+});
+
+test('a profile reason names what the chosen profile admits and which profile takes the value (KNU-FRICTION RED 2 (다)(라))', (t) => {
+  const xhigh = (patch, profileId) => {
+    const f = fixture(t);
+    if (profileId) f.input.nativeRequest.profileId = profileId;
+    Object.assign(f.input.nativeRequest.task, patch);
+    return f;
+  };
+  for (const [label, f, lines] of [
+    [
+      '(다) uncertainty',
+      researchFixture(t, { uncertainty: 'uncertain' }),
+      [
+        'profile uncertainty: bounded-standard admits uncertainty resolved; uncertainty uncertain is admitted by complex-critical',
+        `uncertainty는 결과 사실의 불확실성이 아니라 ${UNCERTAINTY_MEANING}가 정해졌는가입니다(값과 profile 조건: ${CLASSIFICATION_TABLE})`,
+      ],
+    ],
+    [
+      '(라) impact risk and complexity',
+      researchFixture(t, { impactRisk: 'high', complexity: 'complex' }),
+      [
+        'profile impact-risk: bounded-standard admits impactRisk low, medium; impactRisk high is admitted by complex-critical',
+        'profile complexity: bounded-standard admits complexity bounded; complexity complex is admitted by complex-critical',
+      ],
+    ],
+    [
+      '(라) kind',
+      xhigh({ kind: 'read' }),
+      [
+        'profile kind: bounded-extraction admits kind extract; kind read is admitted by bounded-standard, complex-critical',
+      ],
+    ],
+    [
+      '(라) role',
+      xhigh({ role: 'knu_explorer' }),
+      [
+        'profile role: bounded-extraction admits role knu_explorer_xhigh; role knu_explorer is admitted by bounded-standard, complex-critical',
+      ],
+    ],
+    [
+      '(라) effort tier',
+      xhigh({}, 'bounded-standard'),
+      [
+        'profile effort-tier: bounded-standard admits role knu_explorer, knu_researcher (knu_explorer_xhigh only as the bound one-step retry of an extraction); role knu_explorer_xhigh is admitted by bounded-extraction',
+      ],
+    ],
+    [
+      '(라) child value',
+      xhigh({ childValue: 'none' }),
+      [
+        'profile child-value: bounded-extraction admits any childValue but none; childValue none is admitted by no other profile',
+      ],
+    ],
+    [
+      '(라) critical signal',
+      researchFixture(t, {}, 'complex-critical'),
+      [
+        "profile critical-signal: complex-critical admits impactRisk high, complexity complex or uncertainty uncertain; this task's classification is admitted by bounded-standard",
+      ],
+    ],
+  ]) {
+    const message = registrationRefusal(f);
+    assert.ok(message, `${label}: registered`);
+    const [first, ...rest] = message.split('\n');
+    assert.match(first, /^workflow not ready: [^;]+; profile: [a-z,-]+$/u, `${label}: ${first}`);
+    for (const line of lines)
+      assert.ok(
+        rest.includes(line),
+        `RED 2 ${label}: missing guidance line "${line}" in: ${message}`,
+      );
+  }
+});
+
+// Review round 1 (m1-F1·m2-F3): only a profile that lists the role admits it as the bound retry, so the effort-tier
+// line names the retry only there; complex-critical does not list knu_explorer_xhigh at all.
+test('the effort-tier guidance names the bound retry only for a profile that lists the role (KNU-FRICTION RED 2 (라) effort tier)', (t) => {
+  const f = fixture(t);
+  f.input.nativeRequest.profileId = 'complex-critical';
+  const message = registrationRefusal(f);
+  assert.ok(message, 'registered');
+  const tier = message.split('\n').filter((line) => line.startsWith('profile effort-tier: '));
+  assert.deepEqual(
+    tier,
+    [
+      'profile effort-tier: complex-critical admits role knu_explorer, knu_researcher, knu_reviewer; role knu_explorer_xhigh is admitted by bounded-extraction',
+    ],
+    `RED 2 (라) effort tier: complex-critical does not admit knu_explorer_xhigh as a retry: ${message}`,
+  );
+});
+
+test('the input refusal of an allowed classification keeps its sentence (KNU-FRICTION R7)', (t) => {
+  for (const [mutate, expected] of [
+    [
+      (f) => {
+        f.input.nativeRequest.expiresAt = new Date(Date.now() + 31 * 60000).toISOString();
+      },
+      'workflow not ready: strict-native-dispatch-not-qualified; profile: invalid-input; input: binding-lifetime-exceeds-30m',
+    ],
+    [
+      (f) => {
+        f.input.nativeRequest.task.facts[0].sourceRef = '.hidden/x.md';
+      },
+      'workflow not ready: strict-native-dispatch-not-qualified; profile: invalid-input; input: unsafe-reference:nativeRequest.task.facts[0].sourceRef',
+    ],
+    [
+      (f) => {
+        f.input.nativeRequest.task.readScope = ['../x'];
+      },
+      'workflow not ready: strict-native-dispatch-not-qualified; profile: invalid-input; input: unsafe-path:nativeRequest.task.readScope:../x',
+    ],
+  ]) {
+    const f = fixture(t);
+    mutate(f);
+    assert.equal(registrationRefusal(f), expected);
+  }
+});
+
+// Registry S175 ②: a spec or judgment file named through a symlinked directory (macOS /var → /private/var) is read;
+// the file itself may still not be a symlink.
+test('prepare and settle --judgment read a file through a symlinked directory and refuse a symlinked file (S175 ②)', (t) => {
+  const f = fixture(t);
+  writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
+  const outside = mkdtempSync(join(tmpdir(), 'native-spec-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const real = join(outside, 'real');
+  mkdirSync(real);
+  symlinkSync(real, join(outside, 'link'));
+  writeFileSync(
+    join(real, 'spec.json'),
+    JSON.stringify({
+      sessionId: randomUUID(),
+      request: 'sample.txt 내용을 분석해줘.',
+      role: 'knu_explorer_xhigh',
+      profileId: 'bounded-extraction',
+      selectionBasisRef: 'plan:session-test/extract',
+      expectedResolvedModel: 'claude-haiku-4-5-20251001',
+      kind: 'extract',
+      impactRisk: 'low',
+      complexity: 'bounded',
+      uncertainty: 'resolved',
+      childValue: 'independent-extraction',
+      owner: 'explorer',
+      readScope: ['sample.txt'],
+      writeScope: [],
+      acceptance: ['oracle returned'],
+      reviewDisposition: { required: false, reason: 'bounded extraction checked by oracle' },
+      facts: f.input.nativeRequest.task.facts,
+      prompt: 'Read sample.txt only.',
+    }),
+  );
+  symlinkSync(join(real, 'spec.json'), join(real, 'spec-link.json'));
+  const cli = (...args) =>
+    spawnSync(
+      process.execPath,
+      [new URL('../../../agents/claude/native-session.mjs', import.meta.url).pathname, ...args],
+      {
+        cwd: realpathSync(f.root),
+        encoding: 'utf8',
+        env: { ...process.env, CLAUDE_PROJECT_DIR: f.root },
+      },
+    );
+  const viaLink = cli('prepare', '--spec', join(outside, 'link', 'spec.json'));
+  assert.equal(
+    viaLink.status,
+    0,
+    `S175 ②: prepare through a symlinked directory: ${viaLink.stderr}`,
+  );
+  assert.ok(JSON.parse(viaLink.stdout).taskId);
+  const fileLink = cli('prepare', '--spec', join(real, 'spec-link.json'));
+  assert.notEqual(fileLink.status, 0);
+  assert.match(fileLink.stderr, /artifact symlink/u, 'S175 ②: a symlinked spec file stays refused');
+  const judgment = cli(
+    'settle',
+    '--task',
+    randomUUID(),
+    '--judgment',
+    join(outside, 'link', 'spec.json'),
+  );
+  assert.notEqual(judgment.status, 0);
+  assert.doesNotMatch(
+    judgment.stderr,
+    /artifact symlink/u,
+    `S175 ②: settle --judgment: ${judgment.stderr}`,
+  );
+  // The judgment file is read before the task is looked up: a file that is not JSON fails as JSON.
+  writeFileSync(join(real, 'judgment.txt'), 'not json\n');
+  const unread = cli(
+    'settle',
+    '--task',
+    randomUUID(),
+    '--judgment',
+    join(outside, 'link', 'judgment.txt'),
+  );
+  assert.notEqual(unread.status, 0);
+  assert.match(
+    unread.stderr,
+    /is not valid JSON/u,
+    `S175 ②: settle --judgment reads the file: ${unread.stderr}`,
+  );
+});
+
+// Registry S176: the native-session.mjs git calls of the completion and snapshot paths share one timeout that stays
+// below the hook timeout .claude/settings.json gives every native-session hook command (a hook killed at its timeout
+// records nothing either). The session-preflight.mjs calls of the same paths keep their own 5 second limit.
+test('the hook git calls share one timeout below every native-session hook timeout (S176)', () => {
+  const repository = resolve(import.meta.dirname, '../../../..');
+  assert.equal(sessionModule.CLAUDE_HOOK_GIT_TIMEOUT_MS, 8000, 'S176: the hook git timeout');
+  const hooks = Object.values(
+    JSON.parse(readFileSync(join(repository, '.claude/settings.json'), 'utf8')).hooks,
+  )
+    .flat()
+    .flatMap((matcher) => matcher.hooks)
+    .filter((hook) => hook.command.includes('scripts/htyc.mjs" claude:native-session '));
+  assert.ok(hooks.length >= 5, 'native-session hooks read from settings');
+  for (const hook of hooks)
+    assert.ok(
+      sessionModule.CLAUDE_HOOK_GIT_TIMEOUT_MS < hook.timeout * 1000,
+      `S176: ${hook.command} timeout ${hook.timeout}s`,
+    );
+  const source = readFileSync(join(repository, 'scripts/agents/claude/native-session.mjs'), 'utf8');
+  assert.deepEqual(
+    source.match(/timeout: 5000/gu) ?? [],
+    [],
+    'S176: no native-session.mjs git call keeps the 5 second timeout',
+  );
+});
+
 // Every profile is read-only, so a task with a write scope or a write owner never reaches the checks
 // behind the profile decision: registration refuses it with the `read-only` profile reason and writes
 // no task state. The dependency judgment of a registered task therefore never has a writer to judge.
@@ -2494,7 +2859,7 @@ test('SessionStart points the Lead at prepare and the full invocation', (t) => {
     session_id: f.event.session_id,
     cwd: f.root,
   }).hookSpecificOutput.additionalContext;
-  assert.match(context, /pnpm claude:native prepare --spec <JSON file>/u);
+  assert.match(context, /node scripts\/htyc\.mjs claude:native prepare --spec <JSON file>/u);
   // The routine call is the whole returned invocation; the short input stays a helper output, not the guidance.
   assert.match(context, /call Agent with the full invocation/u);
   assert.doesNotMatch(context, /agentInput/u);
@@ -4390,8 +4755,8 @@ test('a quote-check output is refused for a task that is not a researcher settle
 
 // ---- Adapter identity follows the modules the registry loads (OSS-RL P2 RED 4). ----
 // The source digest covers the static import closure of the registry and the task helper, wherever
-// those modules live. A change to another script in the two agent directories is recorded at
-// settlement and refused nowhere.
+// those modules live, and the dispatcher the hooks run them through (13 R7). A change to another
+// script in the two agent directories is recorded at settlement and refused nowhere.
 const SCRIPTS_ROOT = resolve(import.meta.dirname, '../../../..');
 const IDENTITY_CLOSURE = [
   'scripts/agents/claude/model-policy.mjs',
@@ -4422,14 +4787,21 @@ const IDENTITY_CLOSURE = [
   'scripts/ci/lifecycle/document-header.mjs',
   'scripts/ci/lifecycle/lifecycle-section.mjs',
   'scripts/ci/lifecycle/policy-first-check.mjs',
+  'scripts/htyc.mjs',
 ];
 // A private copy of the scripts the registry loads, so a case can change a module without touching
 // this checkout. The copy computes its identity from its own files.
+// The entry scripts at the top of scripts/: the dispatcher the hooks run is in the identity closure (13 R7).
+function copyEntryScripts(target) {
+  for (const name of readdirSync(join(SCRIPTS_ROOT, 'scripts')).filter((n) => n.endsWith('.mjs')))
+    cpSync(join(SCRIPTS_ROOT, 'scripts', name), join(target, 'scripts', name));
+}
 async function scriptsCopy(t) {
   const copy = realpathSync(mkdtempSync(join(tmpdir(), 'native-scripts-')));
   t.after(() => rmSync(copy, { recursive: true, force: true }));
   for (const dir of ['agents', 'artifacts', 'ci/lifecycle'])
     cpSync(join(SCRIPTS_ROOT, 'scripts', dir), join(copy, 'scripts', dir), { recursive: true });
+  copyEntryScripts(copy);
   const module = await import(
     pathToFileURL(join(copy, 'scripts/agents/claude/native-session.mjs')).href
   );
@@ -4485,7 +4857,7 @@ function copiedTask(t, module) {
   return { ...g, call, complete };
 }
 
-test('the identity closure is the static imports of the registry and the task helper (RL-P2 RED 4)', () => {
+test('the identity closure is the static imports of the registry and the task helper and the dispatcher (RL-P2 RED 4, 13 R7)', () => {
   assert.equal(
     typeof sessionModule.claudeIdentityClosure,
     'function',
@@ -4521,6 +4893,7 @@ async function taskInScriptsCheckout(t) {
   writeFileSync(join(root, '.git/info/exclude'), '.artifacts/\n');
   for (const dir of ['agents', 'artifacts', 'ci/lifecycle'])
     cpSync(join(SCRIPTS_ROOT, 'scripts', dir), join(root, 'scripts', dir), { recursive: true });
+  copyEntryScripts(root);
   execFileSync('git', ['add', 'scripts'], { cwd: root });
   execFileSync(
     'git',
@@ -4611,6 +4984,11 @@ for (const [kind, change] of [
   [
     'a closure module outside the agent directories',
     (copy) => appendFileSync(join(copy, 'scripts/artifacts/paths.mjs'), '\n// edited\n'),
+  ],
+  [
+    // 13 R7: the dispatcher the hooks run is in the identity closure.
+    'the dispatcher the hooks run',
+    (copy) => appendFileSync(join(copy, 'scripts/htyc.mjs'), '\n// edited\n'),
   ],
   [
     'the role file',

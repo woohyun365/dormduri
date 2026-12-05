@@ -11,7 +11,7 @@
 - DB에는 LOGIN user 둘로 접속한다. API 요청은 `dormduri_backoffice`(`backoffice_runtime`), 정리 작업은
   `dormduri_backoffice_retention`(`backoffice_retention`)이다. 둘 다 사용자 table과 RRPD table에는 권한이 없다. 관리자 table
   밖에서 `backoffice_runtime`이 닿는 것은 공개 법적 문서의 초안·판 table(판은 철회 시각만 고침)과 메일 받을 회원 수만 내는
-  view `LegalNoticeRecipientCount` 하나다([grant 표](../../infra/db/README.md#grant-표), §8).
+  view `LegalNoticeRecipientCount` 하나다([grant 표](../../infra/database/README.md#grant-표), §8).
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
 - 화면(`apps/backoffice-web`)은 이 API가 준 session token을 `dormduri_bo_session` cookie에 두고 `Authorization: Bearer`로
@@ -125,7 +125,7 @@ Integration은 global setup이 운영과 같은 `bootstrap-roles.sql`로 group r
 migration과 grant 표를 적용한 뒤 앱을 두 LOGIN user로 띄운다. 그래서 모든 query가 운영 권한 아래에서 돈다. Admin URL은
 `DORMDURI_BACKOFFICE_INTEGRATION_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`이고 loopback이 아니면
 `DORMDURI_BACKOFFICE_INTEGRATION_DISPOSABLE_DATABASE=yes`가 있어야 돈다. Passkey는 `test/support/software-authenticator.ts`의
-software authenticator(ES256, `none` attestation)가 응답한다. CI는 `.github/workflows/backoffice-ci.yml`이 이 순서로 돌린다.
+software authenticator(ES256, `none` attestation)가 응답한다. CI는 `.github/workflows/ci.yml`의 db profile job이 `backoffice-api` 행으로 이 순서를 돌린다(schema migrate와 준비 뒤 각 target을 Nx task로).
 
 ```sh
 pnpm db:up

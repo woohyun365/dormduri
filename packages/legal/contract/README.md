@@ -29,5 +29,5 @@ Web·API와 백오피스 Web·API가 함께 씁니다. library 이름·type·tag
 - test: `pnpm --dir packages/legal/contract test`(build 뒤 Vitest). spec은 source 옆 `src/*.spec.ts`와 `test/architecture/`에
   있습니다.
 - lint·typecheck: `pnpm --dir packages/legal/contract lint`, `pnpm --dir packages/legal/contract typecheck:test`. root
-  `pnpm shared:lint`·`pnpm shared:typecheck`·`pnpm shared:typecheck:test`가 공유 package와 함께 돌리고, CI는 Shared contract gate가
+  `pnpm shared:lint`·`pnpm shared:typecheck`·`pnpm shared:typecheck:test`가 공유 package와 함께 돌리고, CI는 `shared` 행이
   돌립니다.

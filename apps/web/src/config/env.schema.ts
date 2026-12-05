@@ -1,7 +1,7 @@
 const DEFAULT_APP_URL = 'http://localhost:3000';
 const DEFAULT_API_UPSTREAM_URL = 'http://localhost:4000';
 const DEFAULT_PUBLIC_API_BASE = '/api';
-// The user host named volume target (infra/deploy/user/compose.yml) the legal reading keeps its last successes in.
+// The user host named volume target (infra/user-host/compose.yml) the legal reading keeps its last successes in.
 const DEFAULT_LEGAL_LAST_SUCCESS_DIR = '/var/lib/dormduri/legal';
 
 const LOCAL_API_HOSTNAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]']);

@@ -11,7 +11,7 @@ groups:
           service: api
         annotations:
           summary: 보존 처리 암호화 key를 쓸 수 없습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: RetentionRetryExhausted
         expr: max(api_retention_backlog_total{target=~"archive_jobs|review_jobs",state="retry_exhausted"}) > 0
@@ -21,7 +21,7 @@ groups:
           service: api
         annotations:
           summary: 보존 처리 job이 재시도 한도를 다 썼습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: RetentionSweepFailed
         expr: max(api_retention_backlog_total{target="sweep",state="failed"}) > 0
@@ -31,7 +31,7 @@ groups:
           service: api
         annotations:
           summary: 보존 처리 sweep이 실패했습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       # review job의 수동 검토는 api-alerts.yml RetentionReviewBacklogHigh가 본다.
       - alert: RetentionArchiveManualReviewPending
@@ -42,7 +42,7 @@ groups:
           service: api
         annotations:
           summary: 보존 archive job이 수동 검토를 기다립니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       # 기준 100은 앱 RETENTION_BACKLOG_ALERT_THRESHOLD와 같다(apps/api/src/retention/observability/retention-alerts.ts).
       - alert: RetentionBacklogAboveThreshold
@@ -53,4 +53,4 @@ groups:
           service: api
         annotations:
           summary: 보존 처리 대기 건수가 운영 기준 100을 넘었습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응

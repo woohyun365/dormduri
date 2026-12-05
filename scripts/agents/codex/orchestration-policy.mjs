@@ -1155,9 +1155,7 @@ function assertDelegationRecommendation(delegation) {
       contract.routeRecommendation.modelRecommendation?.status !== 'candidate' &&
       routeProfile.kind !== 'assignment'
     )
-      throw new TypeError(
-        'A route without an admitted candidate must name an Astra assignment profile.',
-      );
+      throw new TypeError('A route without an admitted candidate must name an assignment profile.');
     if (contract.routeRecommendation?.execution !== 'bounded-child') {
       throw new TypeError('child route recommendation must use bounded-child execution.');
     }

@@ -16,13 +16,35 @@ const TAGS = {
   'backoffice-web': ['scope:backoffice', 'type:app-web'],
   'backoffice-api': ['scope:backoffice', 'type:app-api'],
   e2e: ['scope:e2e', 'type:e2e'],
-  'infra-contract-tests': ['scope:infra', 'type:test'],
+  ...Object.fromEntries(
+    [
+      'infra',
+      'infra-user-host',
+      'infra-backoffice-host',
+      'infra-observability',
+      'infra-aws',
+      'infra-database',
+      'infra-rehearsal',
+      'infra-release',
+      'infra-tooling',
+    ].map((name) => [name, ['scope:infra', 'type:tooling']]),
+  ),
   '@repo/legal-contract': ['scope:legal', 'type:contract'],
   '@repo/legal-util': ['scope:legal', 'type:util'],
   '@repo/shared': ['scope:shared', 'type:contract'],
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
   '@repo/eslint-config': ['scope:tooling', 'type:config'],
+  ...Object.fromEntries(
+    [
+      'agent-workflow',
+      'ci-tooling',
+      'repo-contracts',
+      'ops-tooling',
+      'repo-artifacts',
+      'repo-git',
+    ].map((name) => [name, ['scope:tooling', 'type:tooling']]),
+  ),
 };
 const tooling = ['@repo/eslint-config', '@repo/tsconfig'];
 // The dependencies of the workspace graph (static unless marked), as `nx graph` reports them.
@@ -51,7 +73,40 @@ const WORKSPACE_EDGES = [
   ['e2e', '@repo/shared'],
   ...tooling.map((target) => ['e2e', target]),
   ...['api', 'backoffice-api', 'web', 'backoffice-web'].map((app) => ['e2e', app, 'implicit']),
-  ['infra-contract-tests', '@repo/eslint-config'],
+  ['infra', '@repo/eslint-config'],
+  // The scripts/* tooling projects and the infra component projects import each other's modules.
+  ['ci-tooling', 'repo-artifacts'],
+  ['ci-tooling', 'infra-tooling'],
+  ['infra-tooling', 'ci-tooling'],
+  ['infra-tooling', 'repo-artifacts'],
+  ['infra-tooling', 'infra-user-host'],
+  ['infra-tooling', 'infra-backoffice-host'],
+  ['infra-tooling', 'infra-observability'],
+  ['infra-user-host', 'infra-tooling'],
+  ['infra-user-host', 'infra-tooling', 'dynamic'],
+  ['infra-user-host', 'infra-release'],
+  ['infra-user-host', 'repo-artifacts'],
+  ['infra-backoffice-host', 'infra-tooling'],
+  ['infra-backoffice-host', 'infra-tooling', 'dynamic'],
+  ['infra-backoffice-host', 'infra-user-host'],
+  ['infra-backoffice-host', 'infra-release'],
+  ['infra-observability', 'repo-artifacts'],
+  ['infra-observability', 'infra-tooling'],
+  ['infra-observability', 'infra-user-host'],
+  ['infra-aws', 'infra-user-host'],
+  ['infra-aws', 'infra-backoffice-host'],
+  ['infra-rehearsal', 'repo-artifacts'],
+  ['infra-rehearsal', 'infra-tooling'],
+  ['infra-release', 'infra-user-host'],
+  ['ops-tooling', 'repo-artifacts'],
+  ['ops-tooling', 'ci-tooling'],
+  ['ops-tooling', 'repo-contracts'],
+  ['repo-artifacts', 'repo-git'],
+  ['repo-artifacts', 'ci-tooling', 'dynamic'],
+  ['repo-git', 'ci-tooling'],
+  ['repo-git', 'repo-artifacts'],
+  ['agent-workflow', 'ci-tooling'],
+  ['agent-workflow', 'repo-artifacts'],
 ];
 
 // The runtime dependency fields of the package.json files, by project root (the fixture root is the project name).
@@ -128,6 +183,13 @@ test('a Legal library that depends on the shared package fails the scope constra
     [
       '@repo/legal-contract [scope:legal] may not depend on @repo/shared [scope:shared,type:contract] (static)',
     ],
+  );
+});
+
+test('an app that depends on a repository tooling project fails the type constraint', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(graph({ edges: [...WORKSPACE_EDGES, ['api', 'repo-artifacts']] })),
+    ['api [type:app-api] may not depend on repo-artifacts [scope:tooling,type:tooling] (static)'],
   );
 });
 

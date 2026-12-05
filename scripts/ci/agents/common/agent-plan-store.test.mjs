@@ -392,7 +392,7 @@ async function storeWithPlansRoot(t, plansRoot) {
 }
 
 test('the plans root comes from the workspace layout manifest', async (t) => {
-  for (const plansRoot of ['.work-plans', '.htc/plans']) {
+  for (const plansRoot of ['.work-plans', '.htyc/plans']) {
     const store = await storeWithPlansRoot(t, plansRoot);
     const { root, put } = fixture(t);
     put(`${plansRoot}/current.md`);

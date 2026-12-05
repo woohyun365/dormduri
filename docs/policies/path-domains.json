@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-02",
-    "basis": "#1084"
+    "date": "2026-12-05",
+    "basis": "#1119"
   },
   "productRoots": [
     "apps/**",
@@ -413,21 +413,31 @@
     },
     {
       "globs": [
-        "infra/deploy/**",
-        "infra/db/**",
+        "apps/*/docker/**",
+        "apps/web/scripts/prepare-next-standalone.mjs",
+        "infra/user-host/**",
+        "infra/backoffice-host/**",
+        "infra/database/**",
         "infra/aws/**",
-        "infra/runbooks/**",
-        "infra/runtime-hardening.json",
-        "infra/compose-profiles.json"
+        "infra/*/runbooks/**",
+        "infra/tooling/runtime-hardening.json",
+        "infra/tooling/compose-profiles.json"
       ],
+      "except": ["infra/*/scripts/**", "infra/*/test/**", "infra/*/project.json"],
       "domains": ["production-runtime-safety"]
     },
     {
-      "globs": ["infra/image-inventory.json"],
+      "globs": ["infra/tooling/image-inventory.json"],
       "domains": ["production-runtime-safety", "dependency-security"]
     },
     {
       "globs": ["infra/observability/**"],
+      "except": [
+        "infra/*/scripts/**",
+        "infra/*/test/**",
+        "infra/*/runbooks/**",
+        "infra/*/project.json"
+      ],
       "domains": ["operational-observability"]
     }
   ],
@@ -450,9 +460,13 @@
         "apps/web/src/app/*.test.ts",
         "apps/web/src/app/*.test.tsx",
         "e2e/**",
-        "infra/contract-tests/**"
+        "infra/*/test/**"
       ],
       "reason": "검증 코드. 도메인은 같은 변경의 제품 code가 정한다"
+    },
+    {
+      "globs": ["infra/*/scripts/**"],
+      "reason": "저장소에서 돌리는 infra 생성·검사·rehearsal 도구와 그 test. host·image에 싣지 않는다"
     },
     {
       "globs": [
@@ -475,7 +489,12 @@
         "apps/backoffice-api/nest-cli.json",
         "apps/web/.env.example",
         "apps/web/.storybook/**",
-        "apps/backoffice-web/.storybook/**"
+        "apps/backoffice-web/.storybook/**",
+        "infra/package.json",
+        "infra/tsconfig.json",
+        "infra/eslint.config.mjs",
+        "infra/vitest.config.ts",
+        "infra/*/project.json"
       ],
       "reason": "build·lint·test 설정"
     },
@@ -527,9 +546,49 @@
       "reason": "적용된 migration은 자동 down migration 없이 backup/PITR restore로만 되돌린다"
     },
     {
-      "glob": "infra/deploy/**",
+      "glob": "apps/*/docker/**",
       "policy": "docs/policies/production-runtime-safety.md",
-      "reason": "ingress·TLS·secret mount·image 실행 경계. 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+      "reason": "app image의 Dockerfile·entrypoint·secret mount 계약. 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/user-host/compose.yml",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "user host compose(ingress·API·Web 실행 경계). 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/user-host/api/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "API host script·secret bundle·env 예시. 잘못 적용하면 secret 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/user-host/ingress/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "user host ingress·TLS. 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/user-host/ssm/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "user host 배포 document와 host script. 잘못 적용하면 운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/backoffice-host/compose.yml",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "백오피스 host compose. 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/backoffice-host/alloy/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "백오피스 host 관측 수집 설정 image. 잘못 적용하면 운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/backoffice-host/ingress/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "백오피스 ingress·TLS. 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "infra/backoffice-host/ssm/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "백오피스 host 배포·bootstrap document. 잘못 적용하면 운영 중단이 생긴다"
     }
   ]
 }

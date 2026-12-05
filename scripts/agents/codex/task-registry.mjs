@@ -435,9 +435,9 @@ function digest(text) {
   return `sha256:${createHash('sha256').update(text).digest('hex')}`;
 }
 
-// pnpm codex:register -- --dispatch <descriptor or {dispatches} JSON file> [--session <parent thread id>]
-// pnpm codex:accept -- --task <task name> --role <agent_type> --model <contract model> [--session <parent thread id>]
-// pnpm codex:release -- --task <task name> --ended [--session <parent thread id>]
+// node scripts/htyc.mjs codex:register -- --dispatch <descriptor or {dispatches} JSON file> [--session <parent thread id>]
+// node scripts/htyc.mjs codex:accept -- --task <task name> --role <agent_type> --model <contract model> [--session <parent thread id>]
+// node scripts/htyc.mjs codex:release -- --task <task name> --ended [--session <parent thread id>]
 // The session defaults to CODEX_THREAD_ID, which Codex sets for the Parent's shell commands.
 export function runRegistryCommand(argv, { root, env = process.env }) {
   const [command, ...rest] = argv.filter((arg, index) => !(arg === '--' && index <= 1));

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Project graph boundaries, read from the Nx project graph of the working tree (`nx graph --file`). The Cross-app e2e job
-// and the Infrastructure static gate run it; its decision logic is tested in the repo-policy lane
-// (project-graph-boundary.test.mjs).
+// Project graph boundaries, read from the Nx project graph of the working tree (`nx graph --file`). The e2e project's
+// `ci:graph-boundary` target and the infrastructure static check run it; its decision logic is tested by the repository
+// policy target (project-graph-boundary.test.mjs).
 //
 // 1. The cross-app e2e workspace (e2e/README.md) depends on the apps; no project may depend on it. An app's own e2e that
 //    imports the workspace would make the app's lane run the workspace and turn the dependency direction around. Any
@@ -55,6 +55,9 @@ export const TAG_CONSTRAINTS = Object.freeze([
     ),
   },
   { sourceTag: 'type:test', allowed: only(['type:config']) },
+  // Repository tooling (the scripts/* Nx projects) builds on other tooling and configuration only; no app or library
+  // depends on it.
+  { sourceTag: 'type:tooling', allowed: only(['type:tooling'], ['type:config']) },
   { sourceTag: 'type:config', allowed: only(['type:config']) },
   // Scopes: a domain library builds on its own domain and tooling only.
   { sourceTag: 'scope:legal', allowed: only(['scope:legal'], ['scope:tooling']) },

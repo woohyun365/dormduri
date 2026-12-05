@@ -10,6 +10,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildTaskEnvelope } from '../common/intake-policy.mjs';
 import { discoverContextPack } from '../common/domain-guide-registry.mjs';
+import { evidenceSummary, runnerGapIssues } from '../common/evidence-summary.mjs';
 import {
   collectReviewContext,
   placeReviewContext,
@@ -235,9 +236,76 @@ const COMMAND_OPTIONS = {
   review: { required: ['--lanes', '--token', '--out'], optional: ['--round', '--stop-analysis'] },
   'review-run': {
     required: ['--lanes', '--token', '--out', '--paths'],
-    optional: ['--round', '--session', '--criteria', '--lifecycle-draft', '--stop-analysis'],
+    optional: [
+      '--round',
+      '--session',
+      '--criteria',
+      '--lifecycle-draft',
+      '--stop-analysis',
+      '--runner-evidence',
+    ],
   },
 };
+
+// The runner evidence of a Codex review round (OSS-RL P7): the records the Parent ran ({ command, exit, outputPaths,
+// … }) and the optional evidence gaps. review-run writes the shared evidence summary of it under --out; evidence it
+// cannot read or that names no record registers nothing.
+const EVIDENCE_SUMMARY_FILE = 'evidence-summary.json';
+const RUNNER_EVIDENCE_INVALID = 'runner-evidence-invalid';
+const relativeOutput = (path) =>
+  typeof path === 'string' &&
+  path !== '' &&
+  !isAbsolute(path) &&
+  !path.split('/').some((part) => part === '..' || part === '');
+function readRunnerEvidence(file) {
+  let evidence;
+  try {
+    evidence = JSON.parse(readFileSync(resolve(file), 'utf8'));
+  } catch {
+    throw new TypeError(`${RUNNER_EVIDENCE_INVALID}: ${file} is not a readable JSON file`);
+  }
+  const issues = [];
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence))
+    issues.push('an object of records and optional runner and gaps is required');
+  else {
+    if (
+      evidence.runner !== undefined &&
+      (typeof evidence.runner !== 'string' || !evidence.runner.trim())
+    )
+      issues.push('runner text');
+    const records = Array.isArray(evidence.records) ? evidence.records : [];
+    if (!records.length) issues.push('at least one record');
+    for (const [index, record] of records.entries()) {
+      if (!record || typeof record !== 'object' || Array.isArray(record)) {
+        issues.push(`records[${index}] must be an object`);
+        continue;
+      }
+      if (typeof record.command !== 'string' || !record.command.trim())
+        issues.push(`records[${index}].command text`);
+      if (!Number.isSafeInteger(record.exit)) issues.push(`records[${index}].exit integer`);
+      if (!Array.isArray(record.outputPaths) || !record.outputPaths.every(relativeOutput))
+        issues.push(`records[${index}].outputPaths are repository-relative paths`);
+    }
+    issues.push(...runnerGapIssues(evidence.gaps));
+  }
+  if (issues.length) throw new TypeError(`${RUNNER_EVIDENCE_INVALID}: ${issues.join('; ')}`);
+  return evidence;
+}
+const recordName = (record) =>
+  record.label === undefined ? record.command : `${record.command} (${record.label})`;
+// The summary bytes, as the Claude helper writes them: the schema and review id first, then the summary body.
+function summaryBytes(root, evidence, reviewId) {
+  const body = evidenceSummary(root, { evidence, basis: undefined, name: recordName });
+  return Buffer.from(`${JSON.stringify({ schema: body.schema, reviewId, ...body })}\n`);
+}
+// A path as the reviewer reads it: repository-relative inside the repository, else absolute.
+function readablePath(root, path) {
+  const target = resolve(path);
+  const inside = [root, realpathSync(root)]
+    .map((base) => relative(base, target))
+    .find((candidate) => !candidate.startsWith('..') && !isAbsolute(candidate));
+  return inside ?? target;
+}
 // From round 4 the table file a review dispatch carries by path and digest (rounds 1 to 3 never read it).
 function stopAnalysisInput(options, round) {
   if (round < STOP_ANALYSIS_ROUND || options['stop-analysis'] === undefined) return undefined;
@@ -300,9 +368,14 @@ function runReview(options, round, { root, registryRoot, env }) {
   let collected;
   let context;
   let registration;
-  // The quality stop gate, the choice and the inputs come first and the registration last, so a refusal of any of
-  // them leaves nothing registered.
+  let summary = null;
+  // The quality stop gate, the runner evidence, the choice and the inputs come first and the registration last, so a
+  // refusal of any of them leaves nothing registered.
   try {
+    const runnerEvidence =
+      options['runner-evidence'] === undefined
+        ? null
+        : readRunnerEvidence(options['runner-evidence']);
     const stopAnalysis = stopAnalysisInput(options, round);
     judgeReviewStop({ root, dispatchToken: options.token, round, stopAnalysis });
     if (stopAnalysis)
@@ -322,6 +395,21 @@ function runReview(options, round, { root, registryRoot, env }) {
       'binding-values': record('.binding.md'),
       'lifecycle-draft': record('.lifecycle.md'),
     });
+    if (runnerEvidence) {
+      const bytes = summaryBytes(root, runnerEvidence, review.reviewId);
+      const file = join(options.out, EVIDENCE_SUMMARY_FILE);
+      summary = {
+        file,
+        bytes,
+        record: {
+          path: readablePath(root, file),
+          digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}`,
+          records: runnerEvidence.records.length,
+          exitNotZero: runnerEvidence.records.filter((entry) => entry.exit !== 0).length,
+          gaps: (runnerEvidence.gaps ?? []).length,
+        },
+      };
+    }
     registration = registerDispatch({ root: registryRoot, sessionId, dispatch: review });
   } catch (error) {
     writeJson(outFile, { schema: REVIEW_RUN_SCHEMA, ok: false, error: error.message });
@@ -338,7 +426,10 @@ function runReview(options, round, { root, registryRoot, env }) {
     if (Object.hasOwn(collected.extracts, input.kind))
       writeReviewContextExtract(registryRoot, input.path, collected.extracts[input.kind]);
   writeJson(join(options.out, 'review.json'), review);
+  // The spawn tool takes these as they are: the five keys the registration seals, nothing more. The evidence summary's
+  // path and digest go to review-run.json and the stdout line.
   writeJson(join(options.out, 'spawn-arguments.json'), spawnArguments);
+  if (summary) writeFileSync(summary.file, summary.bytes);
   writeJson(outFile, {
     schema: REVIEW_RUN_SCHEMA,
     ok: true,
@@ -359,10 +450,12 @@ function runReview(options, round, { root, registryRoot, env }) {
     criteriaFile: record('.criteria.json'),
     contextInputs: context.inputs.map((input) => input.path),
     contextFile: record('.context.json'),
+    ...(summary ? { evidenceSummary: summary.record } : {}),
   });
+  const evidence = summary ? ` evidence=${summary.record.path} ${summary.record.digest}` : '';
   return {
     exitCode: 0,
-    stdout: `review-run ok task=${taskName} review=${review.reviewId} criteria=${criteria.documentCount} out=${outFile}\n`,
+    stdout: `review-run ok task=${taskName} review=${review.reviewId} criteria=${criteria.documentCount}${evidence} out=${outFile}\n`,
   };
 }
 

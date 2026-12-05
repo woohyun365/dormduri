@@ -14,7 +14,7 @@ const PACK_DIR = 'docs/development/agent-workflows/domain/swe-web';
 export const KEYS = {
   'repo-structure.fe-routes': '`apps/web/src/app/**`',
   'repo-structure.bff-routes': '`apps/web/src/app/api/**`',
-  'repo-structure.secret-delivery': '`infra/deploy/**`',
+  'repo-structure.secret-delivery': '`apps/*/docker/**`, `infra/deploy/**`',
   'repo-structure.mobile-app': '`apps/mobile/**`',
   'repo-structure.review-swe': '`apps/**`, `infra/**`, `*`(root 파일). 제외: `!**/*.md`',
 };

@@ -272,8 +272,8 @@ test('developer and agent workflow entry points stay connected without duplicati
 
 test('production-only pnpm deploy inspection stays isolated from the active checkout', () => {
   const agents = readFileSync(rootAgentsPath, 'utf8');
-  const deployReadme = readFileSync(resolve(repoRoot, 'infra/deploy/README.md'), 'utf8');
-  const apiDockerfile = readFileSync(resolve(repoRoot, 'infra/deploy/api/Dockerfile'), 'utf8');
+  const deployReadme = readFileSync(resolve(repoRoot, 'infra/user-host/README.md'), 'utf8');
+  const apiDockerfile = readFileSync(resolve(repoRoot, 'apps/api/docker/Dockerfile'), 'utf8');
   const troubleshooting = readFileSync(
     resolve(
       repoRoot,

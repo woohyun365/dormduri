@@ -9,7 +9,7 @@
 ## 역할과 승인
 
 - 백오피스는 운영자 컴퓨터의 `http://localhost:4300`으로 연다(접속은
-  [백오피스 배포 runbook](../../infra/runbooks/release/backoffice-stage-deploy.md#운영자-접속)).
+  [백오피스 배포 runbook](../../infra/release/runbooks/backoffice-stage-deploy.md#운영자-접속)).
 - 초안 편집·가져오기·게시 요청·철회 요청은 `LEGAL_EDITOR`, 승인·거절은 `LEGAL_APPROVER`가 한다. `OWNER`는 둘 다 한다.
 - 승인자는 요청자와 다른 사람이다. 승인 권한 계정(`LEGAL_APPROVER`·`OWNER`인 활성 계정)이 요청자 하나뿐일 때만 요청자가 사유를
   적고 자기 승인한다. 자기 승인은 감사 행에 표시되고 `BackofficeSelfApproval` 경보가 울린다(`OA-R9`). 경보는 최근 10분 안에
@@ -81,10 +81,11 @@
 - `api_legal_document_reads_total`에서 `source="memory"`나 `outcome="unavailable"`이 늘면 DB 읽기가 실패하고 있다(DB 읽기가
   1.5초 안에 끝나지 않은 것도 실패, 오류 종류 `LegalDatabaseReadTimeout`). 10분 창에 하나라도 있으면 경보 `ApiLegalReadDegraded`
   (warning)가 Slack으로 온다. 같은 때의 API warn log 한 줄(실패 단계·kind·오류 code)로 원인을 보고, DB 쪽은
-  [`infra/runbooks/`](../../infra/runbooks/)의 절차를 따른다.
+  [infra 구성 요소 runbook](../../infra/README.md#runbook)의 절차를 따른다.
 - 사용자 Web은 `/privacy`·`/terms`가 API에서 받은 문서 응답과 조항 대조표 응답을 user host의 named volume
   (`dormduri-web_legal-last-success`)에 요청마다 파일로 남긴다. API가 문서에 답하지 못하면(연결·3초 timeout·오류 상태) 그 파일을
-  '마지막으로 확인한 판'(확인 시각 줄)으로 보이고, 대조표는 API에 다시 묻지 않고 그 파일로만 보인다. 문서 파일이 없으면
+  '마지막으로 확인한 판'(확인 시각 줄)으로 보이고, 대조표는 API에 다시 묻지 않고 그 파일로만 보인다. 판 주소(`?version=`)는 Web
+  Proxy가 먼저 2초 상한으로 묻고, 답이 없으면 page는 API를 다시 기다리지 않고 그 파일로만 답한다(API가 멈추면 첫 응답 약 2초). 문서 파일이 없으면
   '<문서 이름>을 지금 표시할 수 없습니다' 화면이다. 파일로 답할 때마다 Web log 한 줄이 남는다. Landing(`/`)의 개정 예고는 API
   답만 보이므로 파일을 남기지도 읽지도 않는다.
 
@@ -95,7 +96,7 @@
   `action="served"`는 파일로 답한 요청(`documentKind`·`versionKey`·`checkedAt`), `action="write_failed"`는 응답을 파일로 남기지
   못한 요청이다. `errorCode`가 원인이다(`EACCES`·`EPERM` 권한, `ENOSPC`·`EDQUOT` 공간, `EROFS` 읽기 전용, `ENOENT`·`ENOTDIR`
   디렉터리 없음, 그 밖은 `OTHER`). Web 배포는 두 화면이 API 게시본일 때만 새 Web을 남긴다
-  ([Legal 단계 배포](../../infra/runbooks/release/legal-stage-deploy.md)).
+  ([Legal 단계 배포](../../infra/release/runbooks/legal-stage-deploy.md)).
 
 - 결정은 `backoffice_legal_decisions_total{kind, notice_class, decision}`과 감사 기록(대상 `법적 문서 초안`·`법적 문서 판`)에 남는다.
   월 점검에서 자기 승인 행과 사유를 본다.

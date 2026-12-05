@@ -1,0 +1,24 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "repo-artifacts",
+  "projectType": "library",
+  "tags": ["scope:tooling", "type:tooling"],
+  "targets": {
+    "ci:test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node scripts/ci/lanes/run-repo-policy.mjs --suite repo-policy --directory scripts/artifacts",
+        "cwd": "{workspaceRoot}"
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "repoPolicySurface",
+        "agentSurface",
+        {
+          "externalDependencies": ["nx"]
+        }
+      ]
+    }
+  }
+}

@@ -10,7 +10,7 @@
 
 ## 질문 공간
 
-- `node scripts/agents/common/discovery-questions.mjs --sublayer <하위 layer id>`가
+- `node scripts/htyc.mjs common:discovery-questions --sublayer <하위 layer id>`가
   [Domain/SWE/Web pack](../domain/swe-web/README.md)의 결정 목록을 working tree에서 읽어 JSON으로 냅니다. 하위 layer id는
   `Domain/SWE/Web/FE/rendering-boundary` 형식이고, 생략하면 모든 하위 layer를 냅니다.
   - 결정마다 수준·질문·선택지·먼저 정할 결정·되돌림·기본값·확인 단서·기준 항목과 pack 규칙으로 계산한 `irreversible`
@@ -68,7 +68,7 @@
 | 결정                        | `docs/architecture/decisions/<layer>.md`                                                  | [Decision records](../../../architecture/decisions/README.md)              |
 | 프로젝트 intent             | `docs/product/intent.md`                                                                  | [Product documents의 intent 기록](../../../product/README.md#intent-기록)  |
 | 질문·답 원문과 판정 표      | 작업 계획 증거의 `discovery/`(`.artifacts/plans/<umbrella>/<bounded>/<phase>/discovery/`) | 원문 그대로. 추적하지 않습니다                                             |
-| 운영 환경·서버 비용         | `docs/deploy/`                                                                            | 식별자 없이 적습니다. 비용은 항목·월 금액·확인 주기                        |
+| 운영 환경·서버 비용         | `infra/README.md`의 운영 환경과 비용 절                                                   | 식별자 없이 적습니다. 비용은 항목·월 금액·확인 주기                        |
 | 처음 참여자 onboarding      | `docs/development/onboarding.md`                                                          | owner 문서 링크만 둡니다                                                   |
 | 외부 bot·provider 설정 확인 | 작업 계획 증거의 `discovery/`                                                             | 읽는 branch·위치·효력 시점·되돌림 경로와 공식 문서 사본. 추적하지 않습니다 |
 

@@ -2,12 +2,12 @@
 
 이 문서는 돔두리 API의 인증/비밀번호 재설정 메일을 AWS SES로 발송하기 전에 운영자가 확인해야 하는 체크리스트다. App code는 `EMAIL_PROVIDER=ses`와 SESv2 `SendEmail` adapter를 사용하고, 실제 AWS resource 생성/도메인 DNS 변경/production access 요청은 운영자가 명시적으로 수행한다.
 
-지금 적용한 SES 구성(identity, 구성 세트, event destination, sandbox 상태, 요금 plan)은 [Production environment](../../docs/deploy/production-environment.md)의 메일 행이 소유하고, 이 문서는 준비·시험 절차와 release 조건을 소유한다. 이 문서와 그 실행 기록은 [식별자 규칙](../../docs/deploy/README.md#식별자-규칙)을 따른다. 아래 주소·account·ARN은 placeholder이고 실제 값은 private env와 Owner console에만 둔다.
+지금 적용한 SES 구성(identity, 구성 세트, event destination, sandbox 상태, 요금 plan)은 [Production environment](../README.md#production-environment)의 메일 행이 소유하고, 이 문서는 준비·시험 절차와 release 조건을 소유한다. 이 문서와 그 실행 기록은 [식별자 규칙](../README.md#식별자-규칙)을 따른다. 아래 주소·account·ARN은 placeholder이고 실제 값은 private env와 Owner console에만 둔다.
 
 ## Required env
 
 API env에는 아래 값이 있어야 한다. 비밀이 아니므로 secret 묶음에 넣지 않는다. Local은 private `.env.api`, user host는 API compose
-조각(`infra/deploy/user/api/compose.yml`, 값은 `infra/deploy/.env.api.lightsail.example`과 같음)이 준다.
+조각(`infra/user-host/api/compose.yml`, 값은 `infra/user-host/api/.env.api.lightsail.example`과 같음)이 준다.
 
 ```bash
 EMAIL_PROVIDER=ses
@@ -28,7 +28,7 @@ SES_CONFIGURATION_SET=dormduri-production
 - Mailbox simulator로 보낸 메일도 일반 수신자에게 보낸 메일과 같은 단가로 청구된다.
 - SNS event destination의 알림은 SNS 요금이 따로 붙는다.
 - 구성 세트의 CloudWatch event destination은 지표마다 CloudWatch 요금이 붙는다. SES 기본 계정 지표는 무료다.
-- 단가와 실제 월 금액은 [서버 비용](../../docs/deploy/server-costs.md)이 소유한다. 근거: [SES pricing](https://aws.amazon.com/ses/pricing/)(2026-10-31 확인).
+- 단가와 실제 월 금액은 [서버 비용](../README.md#server-costs)이 소유한다. 근거: [SES pricing](https://aws.amazon.com/ses/pricing/)(2026-10-31 확인).
 
 ## Identity / DKIM / sandbox
 
@@ -77,7 +77,7 @@ SES_CONFIGURATION_SET=dormduri-production
 
 ## Delivery 지표: CloudWatch event destination
 
-Delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고, 같은 구성 세트의 CloudWatch event destination으로 받는 사람 주소가 없는 지표만 남긴다. 지금 구성에는 없고 API 단계 auth release 준비 때 더한다. 지금 상태는 [Production environment](../../docs/deploy/production-environment.md) 메일 행이 소유한다.
+Delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고, 같은 구성 세트의 CloudWatch event destination으로 받는 사람 주소가 없는 지표만 남긴다. 지금 구성에는 없고 API 단계 auth release 준비 때 더한다. 지금 상태는 [Production environment](../README.md#production-environment) 메일 행이 소유한다.
 
 1. 구성 세트에 CloudWatch event destination을 더하고 event 종류로 Delivery만 고른다.
 2. Dimension은 하나만 둔다. Value source는 Message Tag, dimension 이름은 SES auto-tag `ses:configuration-set`, 기본값은 `dormduri-production`이다. CloudWatch에는 dimension 값과 count만 가고 받는 사람 주소는 가지 않는다.
@@ -95,7 +95,7 @@ Delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고, �
   - forwarding을 끌지, 아니면 받는 메일함이 있는 feedback 주소를 둘지
   - custom MAIL FROM domain을 둘지. SES 기본 MAIL FROM은 `amazonses.com` 아래 domain이라 SPF가 From domain과 정렬되지 않는다
   - From domain의 DMARC 정책. DMARC는 SPF와 DKIM 중 하나만 From domain과 정렬돼도 통과한다. From 주소가 `dormduri.com`이면 Easy DKIM 서명 domain과 정렬된다
-- 값은 그 단계의 준비 작업이 정하고, 정해지면 이 절과 [Production environment](../../docs/deploy/production-environment.md) 메일 행을 함께 고친다.
+- 값은 그 단계의 준비 작업이 정하고, 정해지면 이 절과 [Production environment](../README.md#production-environment) 메일 행을 함께 고친다.
 
 근거: [Email feedback forwarding](https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity-using-notifications-email.html), [SendEmail API v2](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html), [DMARC](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dmarc.html)(2026-10-31 확인).
 
@@ -165,4 +165,4 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts \
 - `SES_FROM_EMAIL`은 verified identity여야 한다.
 - Production access 해제 전에는 실제 사용자 발송을 release complete로 보지 않는다.
 - Production release에는 bounce·complaint·reject·delivery delay·rendering failure event destination과 Delivery CloudWatch event destination이 연결된 구성 세트를 둔다. 이 구성 세트가 없으면 release complete로 보지 않는다. delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고 받는 사람 주소가 없는 CloudWatch 지표로 본다.
-- 상세 command와 secret-free evidence 형식은 `infra/runbooks/release/components/auth/password-reset-evidence.md`를 따른다.
+- 상세 command와 secret-free evidence 형식은 `infra/release/runbooks/components/auth/password-reset-evidence.md`를 따른다.

@@ -10,7 +10,7 @@
 - 법적 근거: [legal-basis.md LB-R7](./legal-basis.md)(접속기록), [legal-basis.md LB-R9](./legal-basis.md)(권한 내역)
 - 사용자 서비스의 계정·로그인: [account-authentication.md](./account-authentication.md). 관리자 계정은 사용자 계정과
   분리하므로 그 문서의 규칙이 관리자 계정에 적용되지 않는다.
-- 관리자 table의 DB 권한(grant 표)과 접속 credential: [Database operator scripts](../../infra/db/README.md#grant-표)
+- 관리자 table의 DB 권한(grant 표)과 접속 credential: [Database operator scripts](../../infra/database/README.md#grant-표)
 - 이 규칙을 지키는 code와 test 위치: [백오피스 API README](../../apps/backoffice-api/README.md)
 
 근거는 개인정보의 안전성 확보조치 기준(제2026-9호) 제2조제3호(접속기록의 뜻), 제5조(접근 권한의 관리), 제6조(접근통제),

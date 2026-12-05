@@ -14,6 +14,7 @@ import {
 const { buildDelegation } = await import('../../../agents/codex/delegate-spec.mjs').catch(
   () => ({}),
 );
+const { SUBCOMMANDS = {} } = await import('../../../htyc.mjs').catch(() => ({}));
 
 const root = resolve(import.meta.dirname, '../../../..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
@@ -62,7 +63,11 @@ const flagsOf = (text) => [...text.matchAll(FLAG)].map(([flag]) => flag);
 // The flags a command accepts: a CLI with subcommands lists each one's flags in its own `<subcommand>: [` or `{` entry,
 // on one line or, for a longer entry, down to the line that closes it at the same indent.
 function acceptedFlags(script, rest) {
-  const [, file, fixed] = /node (\S+\.mjs)(?: ([a-z]+))?/u.exec(scripts[script]);
+  // The package alias is the dispatcher subcommand of the same name: its module and fixed argument.
+  assert.equal(scripts[script], `node scripts/htyc.mjs ${script}`, `${script}: package alias`);
+  const { module: file, args } = SUBCOMMANDS[script];
+  // A fixed argument that is a word (`register`, `accept`) is the CLI subcommand; `--json` is not.
+  const fixed = /^[a-z]+$/u.test(args[0] ?? '') ? args[0] : undefined;
   const source = read(file);
   const subcommand = fixed ?? /^ -- ([a-z]+(?:-[a-z]+)*)(?= |$)/u.exec(rest)?.[1];
   if (subcommand === undefined) return source;
@@ -88,7 +93,12 @@ test('skills call only package scripts and the CLIs codex.md names, with flags t
   assert.ok(callRule, 'codex.md skill call rule');
   for (const name of SKILLS) {
     const text = read(skillPath(name));
-    const commands = [...text.matchAll(/pnpm -s ([a-z]+:[a-z]+)([^`\n]*)/gu)];
+    // Package aliases run as the dispatcher subcommand of the same name, from the repository root.
+    const commands = [
+      ...text.matchAll(
+        /\(cd "\$\(git rev-parse --show-toplevel\)" && node scripts\/htyc\.mjs ([a-z]+:[a-z]+)([^`\n]*)\)/gu,
+      ),
+    ];
     assert.ok(commands.length > 0, `${name}: commands`);
     for (const [command, script, rest] of commands) {
       assert.ok(scripts[script], `${name}: ${script} is a package script`);
@@ -96,11 +106,16 @@ test('skills call only package scripts and the CLIs codex.md names, with flags t
       for (const flag of flagsOf(rest))
         assert.ok(accepted.includes(`'${flag}'`), `${name}: ${command} flag ${flag}`);
     }
-    for (const [, file] of text.matchAll(/`node (scripts\/[^\s`]+\.mjs)/gu))
+    // Any other dispatcher subcommand runs a repository CLI the codex.md call rule names.
+    for (const [, subcommand] of text.matchAll(/`node scripts\/htyc\.mjs ([a-z]+:[a-z-]+)/gu)) {
+      if (scripts[subcommand]) continue;
+      const file = SUBCOMMANDS[subcommand]?.module;
       assert.ok(
-        callRule.includes(`\`${file}\``),
-        `${name}: ${file} is not in the codex.md call rule`,
+        file && callRule.includes(`\`${file}\``),
+        `${name}: ${subcommand} is not in the codex.md call rule`,
       );
+    }
+    assert.doesNotMatch(text, /`node scripts\/agents\//u, `${name}: direct module call`);
   }
 });
 
@@ -112,7 +127,11 @@ test('settling compares the result and runs independent QA before it accepts', (
   for (const before of [/codex:completion/u, /oracle/u, /\$knu-review/u])
     assert.ok(at(before) >= 0 && at(before) < accept, `knu-settle: ${before} before codex:accept`);
   const entry = read('docs/development/agent-workflows/adapters/codex.md');
-  assert.ok(entry.indexOf('oracle/회귀·독립 결과를 대조') < entry.indexOf('pnpm codex:accept'));
+  assert.ok(
+    entry.indexOf('oracle/회귀·독립 결과를 대조') <
+      entry.indexOf('node scripts/htyc.mjs codex:accept'),
+    'codex.md: the comparison comes before node scripts/htyc.mjs codex:accept',
+  );
 });
 
 // The review entry takes code review requests and picks criteria from the changed paths with the shared selection CLI
@@ -136,7 +155,11 @@ test('knu-review is the code review entry with automatic criteria and advisory h
   assert.ok(flat.includes('--criteria'), 'names the override');
   assert.ok(flat.includes('`review-child`'), 'a reviewer takes no follow-up');
   // One command selects the criteria, collects the context inputs and registers; its flags are the delegate CLI's.
-  const [run] = [...review.matchAll(/`pnpm -s codex:delegate( -- review-run [^`]*)`/gu)];
+  const [run] = [
+    ...review.matchAll(
+      /`\(cd "\$\(git rev-parse --show-toplevel\)" && node scripts\/htyc\.mjs codex:delegate( -- review-run [^`]*)\)`/gu,
+    ),
+  ];
   assert.ok(run, 'the review-run command');
   for (const flag of ['--lanes', '--token', '--round', '--paths', '--out'])
     assert.ok(flagsOf(run[1]).includes(flag), `review-run command gives ${flag}`);
@@ -439,13 +462,13 @@ test('the Codex skills and registry document carry the round 4 table file (OSS-R
   const step3 = (steps.find((step) => step.startsWith('3. ')) ?? '').replace(/\s+/gu, ' ');
   for (const phrase of [
     '4회차부터 `review-run`과 `review`에 `--stop-analysis <표 파일>`',
-    'node scripts/agents/common/review-stop-analysis.mjs build',
+    'node scripts/htyc.mjs common:review-stop-analysis build',
     '`stop-analysis-required`',
   ])
     assert.ok(step3.includes(phrase), `Codex knu-review step 3: ${phrase}`);
   const settle = flat(skillPath('knu-settle'));
   assert.ok(
-    settle.includes('node scripts/agents/common/review-stop-analysis.mjs build'),
+    settle.includes('node scripts/htyc.mjs common:review-stop-analysis build'),
     'Codex knu-settle builds the table',
   );
   assert.ok(settle.includes('`r<N-1>-stop-analysis.json`'), 'Codex knu-settle names the file');
@@ -457,4 +480,83 @@ test('the Codex skills and registry document carry the round 4 table file (OSS-R
   const rounds = sameHost.slice(sameHost.indexOf('### 회차와 후속 질문'));
   assert.ok(rounds.includes('4회차부터'), 'codex-same-host-review.md 회차');
   assert.ok(rounds.includes('`--stop-analysis`'), 'codex-same-host-review.md --stop-analysis');
+});
+
+// OSS-RL P7 ② RED R6 (plan 3.8 "② 기본값 전환 PR contract" goals 5·8·9): the Codex runner
+// follows the same run plan and runner rules, review-run takes the runner evidence and the QA packet names the summary
+// file the settle step measures again.
+test('the Codex review and settle skills carry the run plan and the evidence summary (P7② RED R6)', () => {
+  const environment = dispatchSection(read(skillPath('knu-review')))
+    .bullets.find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`node scripts/htyc.mjs common:evidence-selector plan --base <base sha> --out <out-dir>/run-plan.json`',
+    'plan의 `gaps`를 runner evidence 최상위 `gaps[]`에 그대로 옮깁니다',
+    '받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다',
+    '두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지 않습니다',
+    'index가 없거나 base와 다르면 `mode: full`',
+    '상위 집합 suite와 그 부분 집합을 함께 돌지 않고',
+    '포맷·lint는 CI와 같은 바뀐 경로 범위로 돌리며',
+    '무거운 suite끼리 병렬로 돌리지 않습니다',
+    '은 매 회차 돌고 local 상한에 들지 않습니다',
+    'local 목록이 비면 그 실행을 건너뜁니다',
+  ])
+    assert.ok(environment.includes(phrase), `P7② R6: Codex Runner 환경: ${phrase}`);
+  // The skill names only the CLIs the codex.md call rule names (review r1 m2-F2): the formatting module is not one.
+  assert.ok(
+    !environment.includes('scripts/ci/lanes/check-formatting.mjs'),
+    'P7② R6: Codex Runner 환경 calls the formatting module',
+  );
+  const review = read(skillPath('knu-review')).replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`--runner-evidence <runner 기록 JSON>`',
+    '`review-run.json`의 `evidenceSummary`',
+    '`KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<path> sha256:<digest>`',
+    '요약을 먼저 읽',
+  ])
+    assert.ok(review.includes(phrase), `P7② R6: Codex knu-review: ${phrase}`);
+  const settle = read(skillPath('knu-settle')).replace(/\s+/gu, ' ');
+  for (const phrase of ['`evidenceSummary`', 'sha256을 다시 재', '결과를 쓰지 않'])
+    assert.ok(settle.includes(phrase), `P7② R6: Codex knu-settle: ${phrase}`);
+  const reference = read(
+    'docs/development/agent-workflows/adapters/codex-same-host-review.md',
+  ).replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`--runner-evidence <runner 기록 JSON>`',
+    '`evidence-summary.json`',
+    '`evidenceSummary`',
+    '`spawn-arguments.json`은 spawn 도구 입력 다섯 key 그대로',
+  ])
+    assert.ok(reference.includes(phrase), `P7② R6: codex-same-host-review: ${phrase}`);
+  // Tracked documents state the present boundary, not plan phases or registry rows (review r1 m1-F2·m2-F3).
+  for (const [name, text] of [
+    ['codex-same-host-review', reference],
+    ['Codex knu-settle', settle],
+  ])
+    for (const id of ['OSS-CORE P1', '등록부 S40'])
+      assert.ok(!text.includes(id), `P7② R6: ${name} names ${id}`);
+});
+
+// OSS-RL P7 ③a RED R7 (plan 3.8 "③a agent harness CI 하위 선택 PR contract" goals 3·4): the Codex runner takes the base
+// index with `fetch`, the run plan resolves the merge-base and lists the closed unaffected tests, which are no gap rows.
+test('the Codex review skill takes the CI index and lists the closed unaffected tests (P7③a RED R7)', () => {
+  const environment = dispatchSection(read(skillPath('knu-review')))
+    .bullets.find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`--base`를 HEAD와의 merge-base로 풀어',
+    '`node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`',
+    '받지 못하면 그 회차는 `mode: full`입니다',
+    '`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다',
+    '`plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일',
+    '`<out-dir>/run-plan.closed.txt`',
+    'run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다',
+  ])
+    assert.ok(environment.includes(phrase), `P7③a R7: Codex Runner 환경: ${phrase}`);
+  for (const old of [
+    '`node scripts/htyc.mjs common:evidence-selector index --base <base sha>`를 한 판 돌립니다',
+    '1회차 리뷰를 기다리는 동안',
+    '2회차부터 그 index로 고릅니다',
+  ])
+    assert.ok(!environment.includes(old), `P7③a R7: old Codex Runner 환경 sentence: ${old}`);
 });

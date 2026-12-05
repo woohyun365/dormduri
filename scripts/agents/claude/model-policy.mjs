@@ -26,6 +26,15 @@ const ROLE_TOOLS = deepFreeze({
   knu_researcher: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'],
   knu_reviewer: ['Read', 'Grep', 'Glob'],
 });
+// The classification values a task names (KNU-FRICTION D-KRF-2): validateTask admits these and nothing else, the
+// registry names a value outside them with its field, and the table "분류 field 값과 profile 입장 조건" of
+// docs/development/agent-workflows/adapters/claude-model-profiles.md is checked against them. childValue is free text.
+export const CLAUDE_TASK_CLASSIFICATION = deepFreeze({
+  kind: ['extract', 'read', 'review'],
+  impactRisk: ['low', 'medium', 'high'],
+  complexity: ['bounded', 'complex'],
+  uncertainty: ['resolved', 'uncertain'],
+});
 // Implementation is the Parent's own work (D-OSS-35): every child role is read-only, and a task of the
 // retired build kind is refused with this reason instead of a generic gap.
 export const IMPLEMENTATION_RETIRED =
@@ -475,10 +484,10 @@ export function assessClaudeStaticExchange({
 }
 
 function validateTask(task) {
-  require(['extract', 'read', 'review'].includes(task.kind));
-  require(['low', 'medium', 'high'].includes(task.impactRisk));
-  require(['bounded', 'complex'].includes(task.complexity));
-  require(['resolved', 'uncertain'].includes(task.uncertainty));
+  require(CLAUDE_TASK_CLASSIFICATION.kind.includes(task.kind));
+  require(CLAUDE_TASK_CLASSIFICATION.impactRisk.includes(task.impactRisk));
+  require(CLAUDE_TASK_CLASSIFICATION.complexity.includes(task.complexity));
+  require(CLAUDE_TASK_CLASSIFICATION.uncertainty.includes(task.uncertainty));
   require(Object.hasOwn(ROLE_TOOLS, task.role));
   exactStringArray(task.allowedTools);
   require(equalArrays(task.allowedTools, ROLE_TOOLS[task.role]));

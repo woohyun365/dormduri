@@ -15,12 +15,12 @@ import {
 // `keyPurpose: '<NAME>'` literals; it checks that production code retains payloads with exactly the listed purposes.
 
 const sourceRoot = resolve(process.cwd(), 'src');
-const manifestPath = resolve(process.cwd(), '../../infra/deploy/api/env.manifest.json');
+const manifestPath = resolve(process.cwd(), '../../apps/api/docker/env.manifest.json');
 const secretMountContractPath = resolve(
   process.cwd(),
-  '../../infra/deploy/api/secret-mount.contract.json',
+  '../../apps/api/docker/secret-mount.contract.json',
 );
-const envExamplePath = resolve(process.cwd(), '../../infra/deploy/.env.api.example');
+const envExamplePath = resolve(process.cwd(), '../../infra/user-host/api/.env.api.example');
 
 const KEY_PURPOSE_LITERAL = /\bkeyPurpose:\s*'([A-Z][A-Z0-9_]*)'/gu;
 const VAULT_ENCRYPTION_KEY = /^RETENTION_VAULT_([A-Z][A-Z0-9_]*)_ENCRYPTION_KEY_BASE64$/u;

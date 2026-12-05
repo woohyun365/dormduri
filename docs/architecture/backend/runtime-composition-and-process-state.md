@@ -2,7 +2,7 @@
 
 이 문서는 현재 API process의 serving/background 구성과 process-local state의 책임·한계를 설명한다. Host 배치와 ingress
 정책은 [Production runtime topology](../platform/production-runtime-topology.md), 배포 후보는
-[Deploy owner](../../../infra/deploy/README.md)가 소유한다. 코드 구성은 실제 배포·capacity·multi-instance 안전성의 증거가 아니다.
+[Deploy owner](../../../infra/user-host/README.md)가 소유한다. 코드 구성은 실제 배포·capacity·multi-instance 안전성의 증거가 아니다.
 
 ## Current combined runtime
 
@@ -21,7 +21,7 @@ one API process / AppModule
   └── purpose-specific local admission/state
 ```
 
-운영 API 묶음 조각([`infra/deploy/user/api/compose.yml`](../../../infra/deploy/user/api/compose.yml))과 API rehearsal
+운영 API 묶음 조각([`infra/user-host/api/compose.yml`](../../../infra/user-host/api/compose.yml))과 API rehearsal
 후보([`infra/rehearsal/compose.api.yml`](../../../infra/rehearsal/compose.api.yml))는 별도 worker가 아닌 하나의 API service를 둔다.
 현재 headless worker capability는 **NO-GO**다. WorkerModule, 별도 worker entrypoint/binary, runtime-role selector는 없다.
 Combined는 설명 용어이며 새 enum·환경변수·Boolean role matrix를 추가하는 설계가 아니다.

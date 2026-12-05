@@ -83,7 +83,7 @@ updates:
   - package-ecosystem: 'npm'
     directory: '/'
   - package-ecosystem: 'docker-compose'
-    directory: '/infra/deploy'
+    directory: '/infra/user-host'
 `,
     renovateConfig,
   });
@@ -340,7 +340,7 @@ test('lets only Docker Hub digest updates pass the stability check without a rel
   // repository. The pinned inventory images are compared with that test rather than asserted to be Docker Hub, so an
   // infra change that adds another registry's image keeps this repo-policy test green and that image keeps waiting.
   const { images } = JSON.parse(
-    readFileSync(resolve(process.cwd(), 'infra/image-inventory.json'), 'utf8'),
+    readFileSync(resolve(process.cwd(), 'infra/tooling/image-inventory.json'), 'utf8'),
   );
   const hasRegistryHost = (name) => {
     const [first, ...rest] = name.split('/');
@@ -736,7 +736,7 @@ test('groups non-npm updates so shared pins move in one PR', () => {
   // documents hold no image pin, so the PR changes no generated document.
   assert.deepEqual(groups['observability-images'].matchFileNames, [
     'infra/observability/**',
-    'infra/deploy/backoffice/alloy/compose.images.yml',
+    'infra/backoffice-host/alloy/compose.images.yml',
   ]);
   for (const name of [
     'actions-minor-patch',
@@ -751,8 +751,8 @@ test('groups non-npm updates so shared pins move in one PR', () => {
 test('the API and Web images share one trixie-slim digest pin on the .node-version major', () => {
   const read = (path) => readFileSync(resolve(process.cwd(), path), 'utf8');
   const references = [
-    read('infra/deploy/api/Dockerfile').match(/^ARG NODE_IMAGE=(\S+)$/mu)?.[1],
-    read('infra/deploy/web/Dockerfile').match(/^ARG NODE_IMAGE=(\S+)$/mu)?.[1],
+    read('apps/api/docker/Dockerfile').match(/^ARG NODE_IMAGE=(\S+)$/mu)?.[1],
+    read('apps/web/docker/Dockerfile').match(/^ARG NODE_IMAGE=(\S+)$/mu)?.[1],
   ];
   const nodeMajor = read('.node-version').trim().split('.')[0];
 

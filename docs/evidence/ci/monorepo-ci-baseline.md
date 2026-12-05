@@ -53,7 +53,7 @@ remain separate release/owner evidence.
 
 ## Run-head dependency fingerprint cohort
 
-Collector는 workflow run의 head commit에서 `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `infra/image-inventory.json`을 GitHub로
+Collector는 workflow run의 head commit에서 `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `infra/tooling/image-inventory.json`을 GitHub로
 읽어 그 내용의 SHA-256을 기록합니다. Image inventory hash에는 inventory가 가리키는 owner 파일의 image reference도 들어가므로
 tag나 digest만 바뀐 image update도 fingerprint를 바꿉니다. Report는 세 hash가 같은 run만 한 cohort로 묶고, 다른 hash가
 섞이거나 fingerprint source SHA가 run head SHA와 다르면 report를 만들지 않습니다. 나중의 local checkout이 옛 run에 새

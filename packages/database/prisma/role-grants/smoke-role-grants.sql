@@ -1,7 +1,7 @@
 -- Read-only smoke for the grant table on the migration connection.
 --
 -- Run after role-grant-inputs.sql and the loader, with
--- default_transaction_read_only = on (infra/db/smoke-role-grants.sh). It reads the
+-- default_transaction_read_only = on (infra/database/smoke-role-grants.sh). It reads the
 -- same expansion as apply-role-grants.sql.
 --
 -- Session settings:

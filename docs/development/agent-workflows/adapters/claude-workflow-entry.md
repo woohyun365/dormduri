@@ -9,10 +9,10 @@
 공통 instructions를 역할 파일마다 복제하거나 전체 docs를 startup context에 넣지 않습니다.
 
 ```sh
-pnpm claude:preflight -- --mode fresh
-pnpm claude:workflow -- --mode fresh --request '변경 내용을 설명해줘.'
-pnpm claude:preflight -- --mode resume --plan .plans/example-plan.md
-pnpm claude:workflow -- --mode resume --plan .plans/example-plan.md --request '이 계획을 분석해줘.'
+node scripts/htyc.mjs claude:preflight -- --mode fresh
+node scripts/htyc.mjs claude:workflow -- --mode fresh --request '변경 내용을 설명해줘.'
+node scripts/htyc.mjs claude:preflight -- --mode resume --plan .plans/example-plan.md
+node scripts/htyc.mjs claude:workflow -- --mode resume --plan .plans/example-plan.md --request '이 계획을 분석해줘.'
 ```
 
 `claude/session-preflight.mjs`는 raw Git 상태와 명시적으로 선택한 공통 `.plans` reader를 소비합니다. Fresh는 계획

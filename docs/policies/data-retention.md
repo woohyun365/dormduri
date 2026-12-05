@@ -258,7 +258,7 @@ RRPD retained vault는 application owner guard만으로 보호하지 않고 DB c
 | `migration_owner`      | schema/grant 관리                          | 모든 객체를 소유하고 DDL, grant/revoke만 한다. 접속은 migration LOGIN user가 이 role로 한다                                                                                                                                                                      |
 
 role별 table 권한의 원본은 grant 표(`packages/database/prisma/role-grants/role-grant-matrix.csv`)이고, 접속은 서비스·사람마다
-따로 둔 LOGIN user가 group role의 member로 한다([Database operator scripts](../../infra/db/README.md#credential-boundary)).
+따로 둔 LOGIN user가 group role의 member로 한다([Database operator scripts](../../infra/database/README.md#credential-boundary)).
 
 PostgreSQL 일반 trigger는 SELECT를 감사할 수 없으므로 retained payload 조회 감사는 application disclosure path의 `RetentionAccessLog`와 DB role 차단을 기준으로 한다. RRPD SELECT 객체 감사는 하지 않는다. DB에 직접 들어온 사람의 열람·변경은 사람 LOGIN user의 pgAudit 모든 문장 기록이 남긴다([Security and privacy 결정 기록](../architecture/decisions/security-privacy.md#sectrustdb-privilege-audit)).
 

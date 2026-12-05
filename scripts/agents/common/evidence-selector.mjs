@@ -1,22 +1,51 @@
-// Evidence selector (OSS-RL P7, KNU adapter, shadow mode): which policy test files a change needs, from a read index
-// of the base commit. Each test file was run alone under runner-read-trace in an independent clone of the base commit
-// (`index`); a test is selected when it is a changed test (R1), its index reads a changed path (R2), it lists a
-// directory that gained or lost a path (R3), or its trace is not closed (or the test did not exit 0 at the base) and a
-// changed path shares the first two path segments of one of its reads, or it has no trace at all and any path changed
-// (R4). The trace does not record the repository root, so a listing of the root selects nothing; a path added at the
-// top level stays a gap candidate. Changed paths no indexed test reads are gap candidates. Without an index of the
-// round's base commit the selection is every test (low confidence). In the shadow period review-run only records the
-// selection beside the round (`shadow/<reviewId>.json`): it is no reviewer input, decides nothing and the runner scope
-// stays as it is (advisory-policy). Index and shadow records live in the checkout under `.artifacts/tools/evidence-selector/`.
-// Rules and usage: docs/development/agent-workflows/adapters/claude-same-host-review.md
+// Evidence selector (OSS-RL P7, KNU adapter): which policy test files a change needs, from a read index of the base
+// commit. Each test file was run alone under runner-read-trace in an independent clone of the base commit (`index`); a
+// test is selected when it is a changed test (R1), its index reads a changed path (R2), it lists a directory that gained
+// or lost a path (R3), or its trace is not closed (or the test did not exit 0 at the base) and a changed path shares the
+// first two path segments of one of its reads, or it has no trace at all and any path changed (R4). The trace does not
+// record the repository root, so a listing of the root selects nothing; a path added at the top level stays a gap
+// candidate. Changed paths no indexed test reads are gap candidates. Without an index of the round's base commit the
+// selection is every test (low confidence).
+// The run plan (`plan`) is what the review runner runs of the selector's target tests: the forced tests (changed tests
+// and --add) first, then the selection by (risk × relevance) / max(recorded time, 1s), as many as the four-lane estimate
+// keeps within the local limit; every selected test past the limit and every unselected list becomes an evidence gap row
+// of the runner evidence (`gaps[]`) with the receiver that checks it before merge (`ci` when the PR's CI runs that test's
+// lane, else `post-run`). Without the base index, or with the default `full`, the plan is every target test with no limit
+// and no gap. Choosing tests is an optimization over an open observation space (advisory-policy): the receivers' check
+// before merge, not the choice, keeps the result right. review-run still records the selection beside each round
+// (`shadow/<reviewId>.json`), which is no reviewer input and decides nothing. Index, shadow records and plans of the
+// checkout live under `.artifacts/tools/evidence-selector/` (plans at the runner's --out).
+// CI sub-selection (OSS-RL P7 ③a): the agent harness's own CI suite (KNU: agent workflow) runs every test but the closed
+// ones the change does not reach. A test leaves the CI run only when the base index has it closed (the trace saw every
+// read; runner-read-trace.mjs spawn location rule), exit 0, and no changed path takes it by R1, R2 or R3 (not R4), and
+// it reads nothing under node_modules/ when a dependency file changed. That exclusion is an observation-closed decision
+// (deterministic-static), not an advisory choice, so it needs no check before merge. The CI runs everything on a dev push
+// (full: it builds that commit's index as artifact `evidence-selector-index-<sha>` and reports a failed test the pull
+// request selection of the pushed range would have left out), without the base index, on another Node.js version, and
+// when a selection device path changed (the selector, the trace and the modules they load, the suite runner, the CI plan
+// and workflow). The local run plan resolves --base to the merge-base with HEAD as the CI plan does, and lists the tests
+// the CI leaves out as closed and unaffected (`<out stem>.closed.txt`) instead of as gap rows.
+// Rules and usage: docs/development/agent-workflows/adapters/claude-same-host-review.md, CI part
+// docs/architecture/platform/monorepo-ci.md
 //
 // Usage: node scripts/agents/common/evidence-selector.mjs index --base <commit-ish> [--root <repo>] [--concurrency <n>]
 // Builds `.artifacts/tools/evidence-selector/index/<sha>.json` in a clone under the system temporary directory and removes
 // the clone. Exit 0 = index written, 1 = install or test discovery failed, 2 = input error.
+//        node scripts/agents/common/evidence-selector.mjs fetch --base <commit-ish> [--root <repo>]
+// Downloads the index the dev push CI run built for the merge-base of --base and HEAD into the same place (`gh`). Exit 0
+// = index written, 1 = no index (the reason is named: gh-failed, run-not-found, artifact-missing, index-unreadable,
+// index-schema-mismatch, index-commit-mismatch), 2 = input error.
+//        node scripts/agents/common/evidence-selector.mjs plan --base <commit-ish> --out <file> [--limit <seconds>]
+//          [--ci-source after-push|draft-before-review|none] [--add <test>]... [--root <repo>]
+// Writes the run plan to --out, each unselected list beside it (`<out stem>.unselected-<receiver>.txt`) and the closed
+// unaffected list (`<out stem>.closed.txt`). Exit 0 = plan written, 1 = the plan could not be made, 2 = input error.
+// The CI row runs `ciRun` through scripts/ci/lanes/run-repo-policy.mjs when the CI plan hands it a comparison
+// (KNU_AGENT_CI).
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -35,14 +64,77 @@ import { basisCommit, logResults } from './evidence-summary.mjs';
 
 export const INDEX_SCHEMA = 'evidence-selector-index/v1';
 export const SHADOW_SCHEMA = 'evidence-selector-shadow/v1';
-// The local runner limit the shadow record compares the selection with (plugin default and KNU value, 8 minutes).
+export const RUN_PLAN_SCHEMA = 'evidence-selector-run-plan/v1';
+// The local runner limit of the run plan and the shadow record (plugin default and KNU value, 8 minutes).
 export const LOCAL_LIMIT_SECONDS = 480;
 export const PARALLEL = 4;
+// The KNU default of the run plan. Reverting to the full runner is this one value set to 'full'.
+export const SELECTION_DEFAULT = 'select';
+export const SELECTION_MODES = ['select', 'full'];
+// Where a review's CI result comes from: the CI of the pushed commit (core default and KNU value), a draft PR's CI
+// before the review, or none (no CI result; every gap is checked by a run before merge).
+export const CI_SOURCES = ['after-push', 'draft-before-review', 'none'];
+export const CI_SOURCE = 'after-push';
+// Relevance of a selection rule; a test takes the largest of its rules.
+export const RELEVANCE = { R1: 4, R2: 3, R3: 2, R4: 1 };
+// A test whose index reads a setting path or a policy document carries risk 2, any other risk 1.
+export const RISK_PREFIXES = [
+  '.claude/',
+  '.codex/',
+  '.agents/',
+  'scripts/agents/',
+  'docs/policies/',
+];
 const TEST_TIMEOUT_SECONDS = 1200;
 const INSTALL_TIMEOUT_SECONDS = 900;
 const TRACE_TOOL = join(dirname(fileURLToPath(import.meta.url)), 'runner-read-trace.mjs');
 // The KNU binding's policy test files; another repository without it falls back to tracked *.test.mjs files.
 const KNU_TEST_LIST = 'scripts/ci/lanes/repo-policy-test-files.mjs';
+// The KNU binding's CI lane classifier: the run plan reads which policy suite lanes a PR's changed paths turn on.
+const KNU_CI_CLASSIFIER = 'scripts/ci/lanes/classify-changes.mjs';
+const KNU_SUITE_LANES = { 'repo-policy': 'repoPolicy', 'agent-workflow': 'agentWorkflow' };
+// The suite the CI sub-selects (KNU: the agent workflow suite, the agent harness's own CI row).
+export const KNU_CI_SUITE = 'agent-workflow';
+
+// CI sub-selection (OSS-RL P7 ③a). Reverting it is this one value set to 'full': the CI row runs the whole suite again.
+export const CI_SELECTION = 'select';
+// The CI plan hands the row its comparison in this environment variable (scripts/ci/lanes/ci-plan.mjs).
+export const CI_CONTEXT_ENV = 'KNU_AGENT_CI';
+export const CI_CONTEXT_SCHEMA = 'knu-agent-ci/v1';
+// Where the index of a dev push comes from: the artifact of its run of this workflow.
+export const INDEX_ARTIFACT_PREFIX = 'evidence-selector-index-';
+export const CI_INDEX_WORKFLOW = 'ci.yml';
+export const CI_INDEX_BRANCH = 'dev';
+// Paths whose change makes the CI run the whole suite (`selectionDevicePaths`): the selector, the trace, the modules
+// the selector loads by a string constant (the KNU test list and CI lane classifier), the suite runner, the CI plan and
+// row runner, each with its static import closure (computed); the agent target and its Nx configuration, the workflow
+// and its actions (they set the Node.js and pnpm versions), and the root package.json (packageManager and engines).
+// A test traces the CI selection and checks that every module it loads is one of them.
+const CI_DEVICE_ENTRIES = [
+  'scripts/agents/common/evidence-selector.mjs',
+  'scripts/agents/common/runner-read-trace.mjs',
+  KNU_TEST_LIST,
+  KNU_CI_CLASSIFIER,
+  'scripts/ci/lanes/run-repo-policy.mjs',
+  'scripts/ci/lanes/ci-plan.mjs',
+  'scripts/ci/lanes/run-ci-row.mjs',
+];
+const CI_DEVICE_FILES = [
+  'scripts/ci/agents/project.json',
+  'nx.json',
+  '.github/workflows/ci.yml',
+  'package.json',
+];
+const CI_DEVICE_PREFIXES = ['.github/actions/'];
+const isDependencyFile = (path) =>
+  path === 'pnpm-lock.yaml' ||
+  path === 'pnpm-workspace.yaml' ||
+  path === 'package.json' ||
+  path.endsWith('/package.json');
+const readsNodeModules = (entry) =>
+  Object.keys(entry?.reads ?? {}).some(
+    (path) => path.startsWith('node_modules/') || path.includes('/node_modules/'),
+  );
 
 class InputError extends Error {}
 
@@ -82,6 +174,245 @@ export function changesSince(root, base) {
   for (const path of untracked.stdout.split('\0').filter(Boolean))
     changes.push({ status: 'A', path });
   return changes;
+}
+
+// The changed paths of the PR as its CI reads them: the committed names from the base to HEAD, a rename as both names
+// (`--no-renames`, as the CI comparison of scripts/ci/lanes/classify-changes.mjs lists them). Working tree and untracked
+// paths are not in the PR CI, so they choose tests (changesSince) but turn no CI lane on.
+export function committedPaths(root, base) {
+  const diff = git(root, [
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '--diff-filter=ACDMRTUXB',
+    base,
+    'HEAD',
+    '--',
+  ]);
+  if (diff.status !== 0) throw new TypeError(`git diff failed: ${diff.stderr.trim()}`);
+  return diff.stdout.split('\n').filter(Boolean);
+}
+
+// The committed changes from the base to HEAD with their status, as the CI plan hands them to the CI row: a rename is a
+// deletion and an addition (`--no-renames`).
+export function committedChanges(root, base) {
+  const diff = git(root, [
+    'diff',
+    '--name-status',
+    '--no-renames',
+    '--diff-filter=ACDMRTUXB',
+    '-z',
+    base,
+    'HEAD',
+    '--',
+  ]);
+  if (diff.status !== 0) throw new TypeError(`git diff failed: ${diff.stderr.trim()}`);
+  return nameStatus(diff.stdout);
+}
+
+// `git diff --name-status -z` output as changes: A and D keep their letter, every other status is M.
+export function nameStatus(output) {
+  const fields = output.split('\0');
+  const changes = [];
+  for (let index = 0; index + 1 < fields.length; index += 2) {
+    const status = fields[index];
+    if (!status) break;
+    changes.push({
+      status: status[0] === 'A' || status[0] === 'D' ? status[0] : 'M',
+      path: fields[index + 1],
+    });
+  }
+  return changes;
+}
+
+// The merge-base of a commit and HEAD, the base the CI plan compares a pull request from; the commit itself when it is
+// an ancestor of HEAD or when Git names none.
+export function mergeBase(root, sha) {
+  const found = git(root, ['merge-base', sha, 'HEAD']);
+  const value = found.stdout.trim();
+  return found.status === 0 && /^[0-9a-f]{40}$/u.test(value) ? value : sha;
+}
+
+// The repository modules a set of entry modules loads by relative static imports, re-exports and literal dynamic
+// imports. Missing files end the walk.
+export function importClosure(root, entries) {
+  const seen = new Set();
+  const queue = entries.filter((path) => existsSync(join(root, path)));
+  const SPECIFIERS = [
+    /\b(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/gu,
+    /\bimport\s*['"]([^'"]+)['"]/gu,
+    /\bimport\(\s*['"]([^'"]+)['"]\s*\)/gu,
+  ];
+  while (queue.length) {
+    const path = queue.shift();
+    if (seen.has(path)) continue;
+    seen.add(path);
+    let source;
+    try {
+      source = readFileSync(join(root, path), 'utf8');
+    } catch {
+      continue;
+    }
+    const next = [];
+    for (const pattern of SPECIFIERS)
+      for (const [, specifier] of source.matchAll(pattern))
+        if (specifier.startsWith('./') || specifier.startsWith('../'))
+          next.push(relative(root, resolve(root, dirname(path), specifier)));
+    for (const candidate of next)
+      if (!candidate.startsWith('..') && !seen.has(candidate) && existsSync(join(root, candidate)))
+        queue.push(candidate);
+  }
+  return [...seen].sort();
+}
+
+// The selection device paths of a checkout: a change to one of them makes the CI run the whole sub-selected suite.
+export function selectionDevicePaths(root) {
+  return {
+    files: [...new Set([...importClosure(root, CI_DEVICE_ENTRIES), ...CI_DEVICE_FILES])].sort(),
+    prefixes: [...CI_DEVICE_PREFIXES],
+  };
+}
+
+const isDevicePath = (device, path) =>
+  device.files.includes(path) || device.prefixes.some((prefix) => path.startsWith(prefix));
+// The first changed selection device path, or null.
+export const deviceChange = (device, changes) =>
+  changes.find((change) => isDevicePath(device, change.path))?.path ?? null;
+
+// The CI sub-selection of a suite: which of its tests the CI runs for the changes from the base index's commit. `full`
+// runs every test with the reason; `select` runs every test the base index does not show closed and unaffected and
+// names the excluded ones with their reason. Pure: the caller reads the index entries, the changes and the device
+// paths. `runtime` is the Node.js version of the run when the caller checks it against the index's (the CI row).
+export function ciSelection({
+  entries,
+  indexState = entries ? 'index-current' : 'index-missing',
+  indexCommit = null,
+  indexRuntime = null,
+  changes,
+  suiteTests,
+  device,
+  mode = 'pr',
+  defaultMode = CI_SELECTION,
+  runtime = null,
+}) {
+  const all = (reason) => ({ mode: 'full', reason, run: [...suiteTests], excluded: [] });
+  if (defaultMode === 'full') return all('default-full');
+  if (mode !== 'pr') return all(`${mode}-run`);
+  if (!Array.isArray(changes)) return all('changes-unknown');
+  const changed = deviceChange(device, changes);
+  if (changed) return all(`selection-device-changed: ${changed}`);
+  if (!entries) return all(indexState);
+  if (runtime !== null && runtime !== indexRuntime) return all('runtime-changed');
+  const dependencyChange = changes.some((change) => isDependencyFile(change.path));
+  const reached = new Set(
+    selectTests(entries, changes, suiteTests)
+      .tests.filter(({ rules }) => rules.some((rule) => rule !== 'R4'))
+      .map(({ test }) => test),
+  );
+  const opens = (test) => {
+    const entry = entries[test];
+    return (
+      !entry ||
+      entry.reads === null ||
+      entry.reads === undefined ||
+      entry.closed !== true ||
+      entry.exit !== 0 ||
+      reached.has(test) ||
+      (dependencyChange && readsNodeModules(entry))
+    );
+  };
+  const short = String(indexCommit ?? '').slice(0, 12);
+  return {
+    mode: 'select',
+    reason: 'closed-unaffected-excluded',
+    run: suiteTests.filter(opens),
+    excluded: suiteTests
+      .filter((test) => !opens(test))
+      .map((test) => ({
+        test,
+        reason: `closed in the index of ${short}, exit 0, reads no changed path`,
+      })),
+  };
+}
+
+// The index the dev push CI run of a commit built (artifact `evidence-selector-index-<sha>`), through `gh`. Returns
+// { state: 'fetched', runId, value } or { state: <reason> } with a named reason; it never throws on a missing index.
+export function fetchIndex(
+  root,
+  { sha, repository = process.env.GITHUB_REPOSITORY, run = spawnSync } = {},
+) {
+  const gh = (args) =>
+    run('gh', [...args, ...(repository ? ['--repo', repository] : [])], {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 120000,
+    });
+  const listed = gh([
+    'run',
+    'list',
+    '--workflow',
+    CI_INDEX_WORKFLOW,
+    '--branch',
+    CI_INDEX_BRANCH,
+    '--event',
+    'push',
+    '--commit',
+    sha,
+    '--json',
+    'databaseId',
+    '--limit',
+    '20',
+  ]);
+  if (listed.error || listed.status !== 0) return { state: 'gh-failed' };
+  let ids;
+  try {
+    ids = JSON.parse(listed.stdout).map((entry) => entry.databaseId);
+  } catch {
+    return { state: 'gh-failed' };
+  }
+  if (!ids.length) return { state: 'run-not-found' };
+  let state = 'artifact-missing';
+  for (const id of ids) {
+    const dir = mkdtempSync(join(tmpdir(), 'evidence-selector-fetch-'));
+    try {
+      const got = gh([
+        'run',
+        'download',
+        String(id),
+        '--name',
+        `${INDEX_ARTIFACT_PREFIX}${sha}`,
+        '--dir',
+        dir,
+      ]);
+      if (got.error || got.status !== 0) {
+        state = 'artifact-missing';
+        continue;
+      }
+      let value;
+      try {
+        value = JSON.parse(readFileSync(join(dir, `${sha}.json`), 'utf8'));
+      } catch {
+        state = 'index-unreadable';
+        continue;
+      }
+      if (
+        value?.schema !== INDEX_SCHEMA ||
+        typeof value.index !== 'object' ||
+        value.index === null
+      ) {
+        state = 'index-schema-mismatch';
+        continue;
+      }
+      if (value.commit !== sha) {
+        state = 'index-commit-mismatch';
+        continue;
+      }
+      return { state: 'fetched', runId: id, value };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  return { state };
 }
 
 // The policy test files of a checkout (KNU binding: REPO_POLICY_SCRIPT_DIRECTORIES).
@@ -126,9 +457,14 @@ export function selectTests(index, changes, headTests) {
     }
     const reads = entry.reads;
     for (const [path, kinds] of Object.entries(reads)) {
-      if (changed.has(path) && kinds.some((kind) => kind !== 'list')) {
+      // A copy of a directory (`cp`·`cpSync`) reads every file under it inside Node, where the trace keeps only the
+      // source: a changed path under a copied path is a read of it.
+      const hits = changed.has(path) && kinds.some((kind) => kind !== 'list') ? [path] : [];
+      if (kinds.includes('copy'))
+        hits.push(...[...changed].filter((one) => one.startsWith(`${path}/`)));
+      if (hits.length) {
         add(test, 'R2');
-        read.add(path);
+        for (const one of hits) read.add(one);
       }
       if (kinds.includes('list') && shape.has(path)) add(test, 'R3');
     }
@@ -167,7 +503,14 @@ function readIndex(root, sha) {
     if (value?.schema !== INDEX_SCHEMA || typeof value.index !== 'object' || value.index === null)
       return { state: 'index-unreadable', path };
     if (value.commit !== sha) return { state: 'index-stale', path, commit: value.commit };
-    return { state: 'index-current', path, commit: value.commit, index: value.index };
+    return {
+      state: 'index-current',
+      path,
+      commit: value.commit,
+      index: value.index,
+      runtime: value.runtime?.node ?? null,
+      source: value.source?.kind ?? null,
+    };
   } catch {
     return { state: 'index-unreadable', path };
   }
@@ -179,13 +522,29 @@ const repositoryPath = (root, file) => {
   return path.startsWith('..') ? null : path;
 };
 
+// A Vitest summary line in an output that reads as node --test: the Vitest part is not read.
+const ANSI = /\u001b\[[0-9;]*[A-Za-z]/gu;
+const VITEST_SUMMARY = /^Tests {2}\S/u;
+const hasVitestSummary = (content) =>
+  content
+    .replace(ANSI, '')
+    .split(/\r?\n/u)
+    .some((line) => VITEST_SUMMARY.test(line.trim()));
+
 // The failed test files of the round's record outputs (node --test and Vitest results), from every failed test of each
-// output, not the summary's shortened list. A failed test whose file the output does not name inside the repository is
-// counted in withoutFile: the selection cannot be checked against it.
+// output, not the summary's shortened list. withoutFile counts the failures whose file inside the repository the outputs
+// do not show, so the selection cannot be checked against them: a listed failed test without its file; an output whose
+// failed count is larger than its failed tests with a file (a filtered Vitest output that keeps only the `×` lines);
+// an output with a node test result and a Vitest summary (only the node test part is read); and a record that did not
+// exit 0 whose outputs are all of unknown format or unreadable (another reporter, a prefixed recursive run).
+// node --test also counts a test whose subtest failed, and lists only the subtest, so a failed subtest under a test()
+// counts here too: that round shows no "no miss" (the safe side; the policy tests of this repository have no subtests).
+// A miss stays a miss: a failed test whose file is shown is in files whatever else the round hides.
 export function failedTestFiles(root, evidence) {
   const files = new Set();
   let withoutFile = 0;
-  for (const record of evidence?.records ?? [])
+  for (const record of evidence?.records ?? []) {
+    let read = 0;
     for (const path of record.outputPaths ?? []) {
       let content;
       try {
@@ -193,12 +552,26 @@ export function failedTestFiles(root, evidence) {
       } catch {
         continue;
       }
-      for (const failed of logResults(content, { failedLimit: Infinity }).failed ?? []) {
+      const results = logResults(content, { failedLimit: Infinity });
+      if (results.format === 'unknown') continue;
+      read += 1;
+      let withFile = 0;
+      let listedWithout = 0;
+      for (const failed of results.failed ?? []) {
         const file = repositoryPath(root, failed.file);
-        if (file) files.add(file);
-        else withoutFile += 1;
+        if (file) {
+          files.add(file);
+          withFile += 1;
+        } else listedWithout += 1;
       }
+      withoutFile += Math.max(
+        listedWithout,
+        typeof results.fail === 'number' ? results.fail - withFile : 0,
+      );
+      if (results.format === 'node-test' && hasVitestSummary(content)) withoutFile += 1;
     }
+    if (Number.isInteger(record.exit) && record.exit !== 0 && read === 0) withoutFile += 1;
+  }
   return { files: [...files].sort(), withoutFile };
 }
 
@@ -278,6 +651,350 @@ export async function writeShadowRecord(root, options) {
   return { path: relative(realpathSync(root), path), record };
 }
 
+// --- Run plan ---------------------------------------------------------------------------------------------------
+const isRiskPath = (path) =>
+  RISK_PREFIXES.some((prefix) => path === prefix.slice(0, -1) || path.startsWith(prefix));
+
+// A test's risk: 2 when its index reads a setting path or a policy document, else 1 (also without reads).
+export function testRisk(entry) {
+  const reads = entry?.reads;
+  return reads && Object.keys(reads).some(isRiskPath) ? 2 : 1;
+}
+
+// A test's relevance: the largest of its selection rules (R1 4, R2 3, R3 2, R4 1), 0 without one (an --add test).
+export const testRelevance = (rules) => Math.max(0, ...rules.map((rule) => RELEVANCE[rule] ?? 0));
+
+const byTest = (a, b) => (a.test < b.test ? -1 : a.test > b.test ? 1 : 0);
+
+// The local list of the run plan from the selection. Forced tests (the changed tests of R1 and --add tests) come first by
+// path and stay local even past the limit. The rest come by (risk × relevance) / max(recorded time, 1s), larger first
+// (path breaks a tie), and each goes local when the four-lane estimate with it stays within the limit (an estimate of
+// exactly the limit is within it); otherwise it is past the limit and the next one is tried.
+export function scheduleTests({
+  index,
+  selected,
+  forced = [],
+  limitSeconds = LOCAL_LIMIT_SECONDS,
+}) {
+  const rulesOf = new Map(selected.map(({ test, rules }) => [test, rules]));
+  const forcedTests = new Set([
+    ...forced,
+    ...selected.filter(({ rules }) => rules.includes('R1')).map(({ test }) => test),
+  ]);
+  const row = (test) => {
+    const rules = rulesOf.get(test) ?? [];
+    const time = index[test]?.wall;
+    return {
+      test,
+      rules,
+      relevance: testRelevance(rules),
+      risk: testRisk(index[test]),
+      seconds: typeof time === 'number' ? time : null,
+      forced: forcedTests.has(test),
+    };
+  };
+  const score = (entry) => (entry.risk * entry.relevance) / Math.max(entry.seconds ?? 0, 1);
+  const local = [...forcedTests].map(row).sort(byTest);
+  const over = [];
+  const rest = selected
+    .filter(({ test }) => !forcedTests.has(test))
+    .map(({ test }) => row(test))
+    .sort((a, b) => score(b) - score(a) || byTest(a, b));
+  for (const candidate of rest) {
+    const next = estimate(
+      index,
+      [...local, candidate].map((entry) => entry.test),
+    );
+    if (next.parallelSeconds <= limitSeconds) local.push(candidate);
+    else over.push(candidate);
+  }
+  return {
+    local,
+    over,
+    estimate: estimate(
+      index,
+      local.map((entry) => entry.test),
+    ),
+  };
+}
+
+// Who checks a test the run plan leaves out, before merge: the PR's CI when the CI result source exists and the CI lane
+// adapter says the PR's changed paths turn that test's lane on; otherwise a run of that test after the review starts
+// (post-run, before merge). No adapter, or one that cannot answer, is post-run.
+export function gapReceiver({ ciSource, lanes, test }) {
+  if (!(ciSource === 'after-push' || ciSource === 'draft-before-review') || !lanes)
+    return 'post-run';
+  try {
+    return lanes.laneOn(test) === true ? 'ci' : 'post-run';
+  } catch {
+    return 'post-run';
+  }
+}
+
+// The CI lane adapter of the KNU binding: the suite of a target test (`testSuite`) and the policy suite lanes a PR's
+// changed paths turn on (`classifyChanges`, flags repoPolicy and agentWorkflow). It imports the CI's own modules as the
+// selector imports the test list, and only reads them. The Nx widening of the CI is not seen, so a lane it would add is
+// off here (post-run): the safe side. A test of the sub-selected suite (KNU_CI_SUITE) has its lane on only when the CI
+// sub-selection of the same index and changes (`ciRun`: { mode: 'full' } or { mode: 'select', run: Set }) runs it;
+// without that selection (`ciRun` null) the adapter cannot say, so it is off.
+export async function knuCiLanes(root, paths, { ciRun = { mode: 'full' } } = {}) {
+  const load = (path) => import(pathToFileURL(join(root, path)).href);
+  const classifier = await load(KNU_CI_CLASSIFIER);
+  const list = await load(KNU_TEST_LIST);
+  if (typeof classifier.classifyChanges !== 'function' || typeof list.testSuite !== 'function')
+    throw new TypeError(
+      `${KNU_CI_CLASSIFIER} classifyChanges or ${KNU_TEST_LIST} testSuite is not a function`,
+    );
+  const classified = classifier.classifyChanges(paths);
+  const flags = Object.fromEntries(
+    Object.values(KNU_SUITE_LANES).map((flag) => [flag, classified?.[flag] === true]),
+  );
+  const suiteOf = (test) => list.testSuite(test);
+  const ciRuns = (test) =>
+    ciRun?.mode === 'full' || (ciRun?.mode === 'select' && ciRun.run.has(test));
+  return {
+    adapter: 'knu',
+    flags,
+    suiteOf,
+    laneOn: (test) =>
+      flags[KNU_SUITE_LANES[suiteOf(test)]] === true &&
+      (suiteOf(test) !== KNU_CI_SUITE || ciRuns(test)),
+  };
+}
+
+// The KNU binding's CI sub-selection for a run plan: the sub-selected suite's tests among the head tests
+// (KNU_TEST_LIST testSuite) and the selection the CI row makes for them from the same index (the run plan takes only an
+// index the CI built) and the committed changes.
+export async function knuCiSelection(root, { entries, indexCommit, changes, headTests }) {
+  const list = await import(pathToFileURL(join(root, KNU_TEST_LIST)).href);
+  if (typeof list.testSuite !== 'function')
+    throw new TypeError(`${KNU_TEST_LIST} testSuite is not a function`);
+  const suiteTests = headTests.filter((test) => list.testSuite(test) === KNU_CI_SUITE);
+  return {
+    suite: KNU_CI_SUITE,
+    ...ciSelection({
+      entries,
+      indexCommit,
+      changes,
+      suiteTests,
+      device: selectionDevicePaths(root),
+    }),
+  };
+}
+
+const RECEIVER_ORDER = ['ci', 'post-run'];
+
+// The repository path of a file the plan writes, or the absolute path when it is outside the repository.
+function planPath(roots, out) {
+  const target = resolve(roots[0], out);
+  const inside = roots
+    .map((root) => relative(root, target))
+    .find((path) => path !== '' && !path.startsWith('..') && !isAbsolute(path));
+  return inside ?? target;
+}
+
+// The run plan of a review round: the base index's selection split into the local list and gap rows, or every target
+// test (`mode: full`) without the base index or with the default full. Returns the plan and the unselected lists
+// ({ <path>: [tests] }) the gap rows name; writeRunPlan writes them.
+export async function runPlan(
+  root,
+  {
+    base,
+    out,
+    limitSeconds = LOCAL_LIMIT_SECONDS,
+    ciSource = CI_SOURCE,
+    add = [],
+    defaultMode = SELECTION_DEFAULT,
+    lanes = knuCiLanes,
+    ciSelect = knuCiSelection,
+  },
+) {
+  const roots = [resolve(root), realpathSync(root)];
+  root = roots[1];
+  if (!SELECTION_MODES.includes(defaultMode))
+    throw new InputError(`the default is one of ${SELECTION_MODES.join(', ')}`);
+  if (!CI_SOURCES.includes(ciSource))
+    throw new InputError(`--ci-source is one of ${CI_SOURCES.join(', ')}`);
+  if (!(Number.isFinite(limitSeconds) && limitSeconds > 0))
+    throw new InputError('--limit is a positive number of seconds');
+  const requested = basisCommit(root, base);
+  if (requested === null) throw new InputError(`--base ${base} names no commit`);
+  // The CI plan compares a pull request from the merge-base of its base and head, and so does the run plan.
+  const sha = mergeBase(root, requested);
+  const headTests = await testFiles(root);
+  const heads = new Set(headTests);
+  for (const test of add)
+    if (!heads.has(test))
+      throw new InputError(`--add ${test} is not a target test of the selector`);
+  // The base index is the one the dev push CI run of the base built (`fetch` writes it with `source.kind: 'ci'`): the CI
+  // sub-selection of the agent workflow suite and its recorded times come from that index, so the plan reads no other. An
+  // index `index` built here reads as none (`index-not-from-ci`) and the round runs every target test.
+  const read = readIndex(root, sha);
+  const known =
+    read.state === 'index-current' && read.source !== 'ci'
+      ? { ...read, state: 'index-not-from-ci' }
+      : read;
+  const stem = planPath(roots, out).replace(/\.json$/u, '');
+  const plan = {
+    schema: RUN_PLAN_SCHEMA,
+    base: sha,
+    requestedBase: requested,
+    head: git(root, ['rev-parse', 'HEAD']).stdout.trim() || null,
+    defaultMode,
+    index: {
+      path: relative(root, known.path),
+      state: known.state,
+      ...(known.commit ? { commit: known.commit } : {}),
+      matchesBase: known.state === 'index-current',
+    },
+    universe: headTests.length,
+    limitSeconds,
+    ciSource,
+  };
+  if (defaultMode === 'full' || known.state !== 'index-current') {
+    const index = known.index ?? {};
+    return {
+      plan: {
+        ...plan,
+        mode: 'full',
+        reason: defaultMode === 'full' ? 'default-full' : known.state,
+        lanes: { state: 'not-used' },
+        local: headTests.map((test) => ({
+          test,
+          seconds: typeof index[test]?.wall === 'number' ? index[test].wall : null,
+        })),
+        estimate: { ...estimate(index, headTests), known: known.state === 'index-current' },
+        withinLimit: null,
+        gaps: [],
+        unselected: {},
+        closedUnaffected: { list: null, tests: [] },
+        unread: [],
+      },
+      lists: {},
+    };
+  }
+  const changes = changesSince(root, sha);
+  const selection = selectTests(known.index, changes, headTests);
+  const scheduled = scheduleTests({
+    index: known.index,
+    selected: selection.tests,
+    forced: add,
+    limitSeconds,
+  });
+  let adapter = null;
+  let laneState;
+  let lanePaths = null;
+  // The CI row's sub-selection from the same index and the committed changes: the tests it leaves out are closed and
+  // unaffected, no gap; a selection that cannot be made leaves that suite's lane off.
+  let ci = null;
+  let ciState;
+  try {
+    lanePaths = committedPaths(root, sha);
+    ci = await ciSelect(root, {
+      entries: known.index,
+      indexCommit: known.commit,
+      changes: committedChanges(root, sha),
+      headTests,
+    });
+    ciState = {
+      state: 'read',
+      suite: ci.suite,
+      mode: ci.mode,
+      reason: ci.reason,
+      run: ci.run.length,
+      excluded: ci.excluded.length,
+    };
+  } catch (error) {
+    ciState = { state: 'unreadable', error: String(error?.message ?? error).slice(0, 240) };
+  }
+  try {
+    lanePaths ??= committedPaths(root, sha);
+    adapter = await lanes(root, lanePaths, {
+      ciRun:
+        ci?.mode === 'full'
+          ? { mode: 'full' }
+          : ci?.mode === 'select'
+            ? { mode: 'select', run: new Set(ci.run) }
+            : null,
+    });
+    laneState = {
+      state: 'read',
+      ...(adapter?.flags ? { flags: adapter.flags } : {}),
+      paths: lanePaths.length,
+    };
+  } catch (error) {
+    laneState = { state: 'unreadable', error: String(error?.message ?? error).slice(0, 240) };
+  }
+  const receiverOf = (test) => gapReceiver({ ciSource, lanes: adapter, test });
+  const gaps = scheduled.over.map((entry) => ({
+    check: entry.test,
+    reason: `selected (${entry.rules.join(', ')}) but past the local limit of ${limitSeconds}s (4-lane estimate)`,
+    receiver: receiverOf(entry.test),
+  }));
+  const chosen = new Set([...scheduled.local, ...scheduled.over].map((entry) => entry.test));
+  const closedUnaffected =
+    ci?.mode === 'select'
+      ? ci.excluded.map((entry) => entry.test).filter((test) => !chosen.has(test))
+      : [];
+  const closedSet = new Set(closedUnaffected);
+  const lists = {};
+  const closedList = closedUnaffected.length ? `${stem}.closed.txt` : null;
+  if (closedList) lists[closedList] = closedUnaffected;
+  for (const receiver of RECEIVER_ORDER) {
+    const tests = headTests.filter(
+      (test) => !chosen.has(test) && !closedSet.has(test) && receiverOf(test) === receiver,
+    );
+    if (!tests.length) continue;
+    const path = `${stem}.unselected-${receiver}.txt`;
+    lists[path] = tests;
+    gaps.push({
+      check: `${tests.length} target tests the selector did not select (list ${path})`,
+      reason: `no selection rule (R1-R4) took them from the read index of base ${sha.slice(0, 12)}`,
+      receiver,
+    });
+  }
+  return {
+    plan: {
+      ...plan,
+      mode: 'select',
+      confidence: selection.unread.length ? 'medium' : 'high',
+      changes: changes.length,
+      changedPaths: lanePaths ?? [],
+      lanes: laneState,
+      ci: ciState,
+      local: scheduled.local,
+      estimate: {
+        ...scheduled.estimate,
+        known: true,
+        unknownTimes: scheduled.local
+          .filter((entry) => entry.seconds === null)
+          .map((entry) => entry.test),
+      },
+      withinLimit: scheduled.estimate.parallelSeconds <= limitSeconds,
+      gaps,
+      unselected: Object.fromEntries(
+        Object.entries(lists)
+          .filter(([path]) => path !== closedList)
+          .map(([path, tests]) => [path, tests.length]),
+      ),
+      closedUnaffected: { list: closedList, tests: closedUnaffected },
+      unread: selection.unread,
+    },
+    lists,
+  };
+}
+
+export async function writeRunPlan(root, options) {
+  const { plan, lists } = await runPlan(root, options);
+  const roots = [resolve(root), realpathSync(root)];
+  const target = resolve(roots[0], options.out);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, `${JSON.stringify(plan, null, 2)}\n`);
+  for (const [path, tests] of Object.entries(lists))
+    writeFileSync(resolve(roots[1], path), `${tests.join('\n')}\n`);
+  return { path: planPath(roots, options.out), plan, lists };
+}
+
 // --- Index ------------------------------------------------------------------------------------------------------
 // One index entry from a trace and its log: wall seconds and exit, node --test counts, reads with their kinds, the
 // calls the trace could not observe and the non-node spawns. A test is closed when the trace saw every read.
@@ -287,6 +1004,7 @@ export function indexEntry({ wall, exit, trace, log }) {
     entry.reads = Object.fromEntries(trace.reads.map((read) => [read.path, read.kinds]));
     entry.unobserved = trace.unobserved ?? [];
     entry.nonNodeSpawns = trace.nonNodeSpawns ?? 0;
+    entry.closedSpawns = trace.closedSpawns ?? 0;
   } else entry.reads = null;
   const results = log === null ? { format: 'unknown' } : logResults(log);
   entry.tests = results.tests ?? null;
@@ -296,10 +1014,13 @@ export function indexEntry({ wall, exit, trace, log }) {
 }
 
 // Each test runs on its own, as the top-level run it is in the runner, even when the index is built under a test
-// runner (whose context would make the child report to it).
-const testEnvironment = () => {
-  const environment = { ...process.env };
+// runner (whose context would make the child report to it). The CI row's comparison and its token for the index
+// download are the selector's, not the tests'.
+const testEnvironment = (base = process.env) => {
+  const environment = { ...base };
   delete environment.NODE_TEST_CONTEXT;
+  delete environment[CI_CONTEXT_ENV];
+  delete environment.GH_TOKEN;
   return environment;
 };
 
@@ -372,6 +1093,29 @@ async function pool(items, size, work) {
   return results;
 }
 
+// The index of a commit from its checkout: each test file run alone under the read trace, `concurrency` at a time, its
+// trace and log under `raw`. The Node.js version of the run is part of the index: the CI row runs the whole suite when
+// its own version differs.
+async function traceTests({ root, sha, tests, concurrency, raw, source }) {
+  mkdirSync(join(raw, 'trace'), { recursive: true });
+  mkdirSync(join(raw, 'log'), { recursive: true });
+  const header = `evidence-selector index ${sha} sha256:${createHash('sha256').update(sha).digest('hex')}`;
+  const entries = await pool(tests, concurrency, (file) => runTraced(root, raw, header, file));
+  const index = Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : 1)));
+  return {
+    schema: INDEX_SCHEMA,
+    commit: sha,
+    generatedAt: new Date().toISOString(),
+    parallel: concurrency,
+    files: tests.length,
+    closed: Object.values(index).filter((entry) => entry.closed).length,
+    wallSum: Math.round(Object.values(index).reduce((sum, entry) => sum + entry.wall, 0) * 10) / 10,
+    runtime: { node: process.version },
+    source,
+    index,
+  };
+}
+
 export async function buildIndex({ root, base, concurrency = PARALLEL, log = () => {} }) {
   root = realpathSync(root);
   const sha = basisCommit(root, base);
@@ -402,22 +1146,14 @@ export async function buildIndex({ root, base, concurrency = PARALLEL, log = () 
     const tests = await testFiles(clone);
     if (!tests.length) throw new Error('no test files');
     log(`clone ${sha} tests ${tests.length}`);
-    mkdirSync(join(raw, 'trace'), { recursive: true });
-    mkdirSync(join(raw, 'log'), { recursive: true });
-    const header = `evidence-selector index ${sha} sha256:${createHash('sha256').update(sha).digest('hex')}`;
-    const entries = await pool(tests, concurrency, (file) => runTraced(clone, raw, header, file));
-    const index = Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : 1)));
-    const value = {
-      schema: INDEX_SCHEMA,
-      commit: sha,
-      generatedAt: new Date().toISOString(),
-      parallel: concurrency,
-      files: tests.length,
-      closed: Object.values(index).filter((entry) => entry.closed).length,
-      wallSum:
-        Math.round(Object.values(index).reduce((sum, entry) => sum + entry.wall, 0) * 10) / 10,
-      index,
-    };
+    const value = await traceTests({
+      root: clone,
+      sha,
+      tests,
+      concurrency,
+      raw,
+      source: { kind: 'local' },
+    });
     const path = indexPath(root, sha);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, `${JSON.stringify(value)}\n`);
@@ -433,16 +1169,271 @@ export async function buildIndex({ root, base, concurrency = PARALLEL, log = () 
   }
 }
 
-export async function main(
-  argv,
-  { cwd = process.cwd(), out = console.log, error = console.error } = {},
-) {
+// --- CI row -----------------------------------------------------------------------------------------------------
+// The index file the dev push run of the CI row writes; .github/workflows/ci.yml uploads it as
+// `evidence-selector-index-<sha>`.
+export const ciIndexOutput = (sha, environment = process.env) =>
+  join(environment.RUNNER_TEMP || tmpdir(), 'evidence-selector-index', `${sha}.json`);
+
+// The comparison the CI plan hands the CI row (KNU_AGENT_CI): { schema, mode: 'pr' | 'full', base, head, strategy,
+// changes: [{ status, path }] | null }. Anything else reads as no comparison.
+export function readCiContext(text) {
+  try {
+    const value = JSON.parse(text);
+    if (value?.schema !== CI_CONTEXT_SCHEMA || !['pr', 'full'].includes(value.mode)) return null;
+    return {
+      mode: value.mode,
+      base:
+        typeof value.base === 'string' && /^[0-9a-f]{40}$/u.test(value.base) ? value.base : null,
+      head: typeof value.head === 'string' ? value.head : null,
+      // An entry it does not know makes the changes unknown (the whole suite runs), never a shorter list.
+      changes:
+        Array.isArray(value.changes) &&
+        value.changes.every(
+          (change) => typeof change?.path === 'string' && ['A', 'D', 'M'].includes(change?.status),
+        )
+          ? value.changes
+          : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// The dev push report: a failed test of the sub-selected suite that the pull request selection of the pushed range
+// (the same rule over the index of the push's `before` commit) would have left out is missed. Without that index or a
+// known range nothing is checked.
+export function missReport({
+  failed,
+  before,
+  changes,
+  suiteTests,
+  device,
+  fetched,
+  runtime = null,
+}) {
+  if (!before || !Array.isArray(changes))
+    return { state: 'not-checked', reason: 'no-pushed-range', missed: [] };
+  if (fetched?.state !== 'fetched')
+    return { state: 'not-checked', reason: fetched?.state ?? 'index-not-fetched', missed: [] };
+  const selection = ciSelection({
+    entries: fetched.value.index,
+    indexCommit: before,
+    indexRuntime: fetched.value.runtime?.node ?? null,
+    changes,
+    suiteTests,
+    device,
+    runtime,
+  });
+  const run = new Set(selection.run);
+  return {
+    state: 'checked',
+    selection: selection.mode,
+    reason: selection.reason,
+    missed: failed.filter((test) => !run.has(test)),
+  };
+}
+
+// The CI row of the sub-selected suite (scripts/ci/lanes/run-repo-policy.mjs calls it with the suite's test files and
+// the KNU_AGENT_CI text). A pull request run takes the base index of the dev push run and runs the CI sub-selection; a
+// dev push run (full) runs every target test under the read trace as that commit's index, fails on a failed suite test
+// and reports the missed ones. Both write the step summary. Returns the exit of the row.
+export async function ciRun({
+  root,
+  tests,
+  context: text,
+  environment = process.env,
+  fetch = fetchIndex,
+  run = spawnSync,
+  out = console.log,
+  concurrency = PARALLEL,
+}) {
+  root = realpathSync(root);
+  const context = readCiContext(text);
+  const head = git(root, ['rev-parse', 'HEAD']).stdout.trim();
+  const device = selectionDevicePaths(root);
+  const lines = ['### Agent workflow test selection'];
+  const summary = () => {
+    out(lines.join('\n'));
+    if (environment.GITHUB_STEP_SUMMARY)
+      appendFileSync(environment.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
+  };
+  const fetchFor = (sha) => fetch(root, { sha, repository: environment.GITHUB_REPOSITORY });
+  if (context?.mode === 'full') {
+    const all = await testFiles(root);
+    const raw = mkdtempSync(join(tmpdir(), 'evidence-selector-ci-'));
+    try {
+      const value = await traceTests({
+        root,
+        sha: head,
+        tests: all,
+        concurrency,
+        raw,
+        source: { kind: 'ci', runId: environment.GITHUB_RUN_ID ?? null },
+      });
+      const output = ciIndexOutput(head, environment);
+      mkdirSync(dirname(output), { recursive: true });
+      writeFileSync(output, `${JSON.stringify(value)}\n`);
+      for (const test of all) {
+        const entry = value.index[test];
+        out(`${entry.exit === 0 ? 'ok' : 'not ok'} ${test} ${entry.wall}s exit=${entry.exit}`);
+      }
+      const failed = tests.filter((test) => (value.index[test]?.exit ?? 1) !== 0);
+      for (const test of failed) {
+        out(`--- ${test}`);
+        try {
+          out(readFileSync(join(raw, 'log', `${test.replaceAll('/', '__')}.log`), 'utf8'));
+        } catch {
+          out('(no log)');
+        }
+      }
+      const others = all.filter((test) => !tests.includes(test) && value.index[test].exit !== 0);
+      const before = context.base;
+      const report = missReport({
+        failed,
+        before,
+        changes: context.changes,
+        suiteTests: tests,
+        device,
+        fetched: before && Array.isArray(context.changes) ? fetchFor(before) : null,
+        runtime: process.version,
+      });
+      lines.push(
+        `- mode: full (dev push): every target test ran alone under the read trace for the index of ${head.slice(0, 12)}`,
+        `- index: ${value.files} files, ${value.closed} closed, artifact ${INDEX_ARTIFACT_PREFIX}${head}`,
+        `- failed suite tests: ${failed.length ? failed.map((test) => `\`${test}\``).join(', ') : 'none'}`,
+        `- failed tests of other suites under the read trace (this row does not fail on them; their own rows run them without the trace): ${others.length ? others.map((test) => `\`${test}\``).join(', ') : 'none'}`,
+        report.state === 'checked'
+          ? `- missed by the pull request selection of ${before.slice(0, 12)}..${head.slice(0, 12)} (${report.selection}${report.selection === 'full' ? `, ${report.reason}` : ''}): ${report.missed.length ? report.missed.map((test) => `\`${test}\``).join(', ') : 'none'}`
+          : `- missed by the pull request selection: not checked (${report.reason})`,
+      );
+      summary();
+      return failed.length ? 1 : 0;
+    } finally {
+      rmSync(raw, { recursive: true, force: true });
+    }
+  }
+  const changes = context?.changes ?? null;
+  const fetched =
+    CI_SELECTION === 'select' && changes && context.base && !deviceChange(device, changes)
+      ? fetchFor(context.base)
+      : null;
+  const selection = ciSelection({
+    entries: fetched?.state === 'fetched' ? fetched.value.index : null,
+    indexState: fetched?.state ?? 'index-not-fetched',
+    indexCommit: context?.base ?? null,
+    indexRuntime: fetched?.state === 'fetched' ? (fetched.value.runtime?.node ?? null) : null,
+    changes,
+    suiteTests: tests,
+    device,
+    runtime: process.version,
+  });
+  lines.push(
+    `- mode: ${selection.mode === 'full' ? `full (${selection.reason})` : 'select'}`,
+    `- comparison: ${context?.base ?? 'unknown'}..${context?.head ?? head} (${changes ? `${changes.length} changed paths` : 'changes unknown'})`,
+    `- base index: ${fetched?.state === 'fetched' ? `${INDEX_ARTIFACT_PREFIX}${context.base} (run ${fetched.runId})` : (fetched?.state ?? 'not fetched')}`,
+    `- ran: ${selection.run.length} of ${tests.length} tests`,
+    `- excluded: ${selection.excluded.length} (closed in the base index, exit 0, read no changed path)`,
+    ...selection.excluded.map((entry) => `  - \`${entry.test}\``),
+  );
+  summary();
+  if (!selection.run.length) return 0;
+  const result = run(process.execPath, ['--test', ...selection.run], {
+    cwd: root,
+    stdio: 'inherit',
+    env: testEnvironment(environment),
+  });
+  return result.status ?? 1;
+}
+
+async function fetchCommand(argv, { cwd, out, error, fetch = fetchIndex }) {
   let values;
   try {
-    if (argv[0] !== 'index')
-      throw new InputError(
-        'usage: evidence-selector.mjs index --base <commit-ish> [--root <repo>] [--concurrency <n>]',
-      );
+    ({ values } = parseArgs({
+      args: argv,
+      options: { base: { type: 'string' }, root: { type: 'string' } },
+    }));
+    if (!values.base) throw new InputError('--base is required');
+  } catch (caught) {
+    error(caught.message);
+    return 2;
+  }
+  const root = realpathSync(resolve(cwd, values.root ?? '.'));
+  const requested = basisCommit(root, values.base);
+  if (requested === null) {
+    error(`--base ${values.base} names no commit`);
+    return 2;
+  }
+  const sha = mergeBase(root, requested);
+  const fetched = fetch(root, { sha });
+  if (fetched.state !== 'fetched') {
+    error(`evidence-selector fetch ${sha} failed: ${fetched.state}`);
+    return 1;
+  }
+  const path = indexPath(root, sha);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(fetched.value)}\n`);
+  out(`evidence-selector fetch ${sha} run=${fetched.runId} out=${relative(root, path)}`);
+  return 0;
+}
+
+const USAGE = [
+  'usage: evidence-selector.mjs index --base <commit-ish> [--root <repo>] [--concurrency <n>]',
+  '       evidence-selector.mjs fetch --base <commit-ish> [--root <repo>]',
+  '       evidence-selector.mjs plan --base <commit-ish> --out <file> [--limit <seconds>] [--ci-source after-push|draft-before-review|none] [--add <test>]... [--root <repo>]',
+].join('\n');
+
+async function planCommand(argv, { cwd, out, error }) {
+  let values;
+  try {
+    ({ values } = parseArgs({
+      args: argv,
+      options: {
+        base: { type: 'string' },
+        out: { type: 'string' },
+        limit: { type: 'string' },
+        'ci-source': { type: 'string' },
+        add: { type: 'string', multiple: true },
+        root: { type: 'string' },
+      },
+    }));
+    if (!values.base) throw new InputError('--base is required');
+    if (!values.out) throw new InputError('--out is required');
+    if (values.limit !== undefined && !/^[1-9]\d{0,4}$/u.test(values.limit))
+      throw new InputError('--limit is a whole number of seconds from 1 to 99999');
+  } catch (caught) {
+    error(caught.message);
+    return 2;
+  }
+  const root = resolve(cwd, values.root ?? '.');
+  try {
+    const written = await writeRunPlan(root, {
+      base: values.base,
+      out: resolve(cwd, values.out),
+      ...(values.limit === undefined ? {} : { limitSeconds: Number(values.limit) }),
+      ...(values['ci-source'] === undefined ? {} : { ciSource: values['ci-source'] }),
+      add: values.add ?? [],
+    });
+    const { plan } = written;
+    out(
+      `evidence-selector plan mode=${plan.mode} local=${plan.local.length} gaps=${plan.gaps.length} estimate=${plan.estimate.parallelSeconds}s limit=${plan.limitSeconds}s out=${written.path}`,
+    );
+    return 0;
+  } catch (caught) {
+    error(caught.message);
+    return caught instanceof InputError ? 2 : 1;
+  }
+}
+
+export async function main(
+  argv,
+  { cwd = process.cwd(), out = console.log, error = console.error, fetch = fetchIndex } = {},
+) {
+  if (argv[0] === 'plan') return planCommand(argv.slice(1), { cwd, out, error });
+  if (argv[0] === 'fetch') return fetchCommand(argv.slice(1), { cwd, out, error, fetch });
+  let values;
+  try {
+    if (argv[0] !== 'index') throw new InputError(USAGE);
     ({ values } = parseArgs({
       args: argv.slice(1),
       options: {

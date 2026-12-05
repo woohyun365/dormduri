@@ -26,11 +26,14 @@ import { quoteCheckSettlement } from '../common/quote-check.mjs';
 import { resultFindingIds, validateAdjudication } from '../common/review-adjudication.mjs';
 import { prepareClaudeWorkflow, validateClaudeWorkflowResults } from './workflow-entry.mjs';
 import {
+  CLAUDE_TASK_CLASSIFICATION,
   IMPLEMENTATION_RETIRED,
   claudeModelSupportsEffort,
   claudeRecoveryStep,
   claudeRequestRisk,
+  evaluateClaudeProfileEligibility,
   isRetiredClaudeTask,
+  listClaudeSubagentProfiles,
 } from './model-policy.mjs';
 import {
   CHILD_TRANSCRIPT_BYTE_LIMIT,
@@ -158,11 +161,18 @@ function ensureLocalDirectory(root, target) {
     );
   }
 }
+// The git calls of the completion and snapshot paths a hook runs (inventory, gitIgnored, headTree). The native-session
+// hook commands have timeouts of 10 seconds and more in .claude/settings.json and a hook stopped there records nothing,
+// so each call ends before the shortest. Under load a 5 second limit left a foreground completion unrecorded
+// (`no-completion-observation`, registry S176). This limit alone does not keep a slow completion recorded: the same
+// completion takes its final snapshot through session-preflight.mjs, whose git calls keep their own 5 second limit,
+// and the hook timeout bounds the sum of all these calls.
+export const CLAUDE_HOOK_GIT_TIMEOUT_MS = 8000;
 function inventory(root, readScope = []) {
   const names = execFileSync(
     'git',
     ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-    { cwd: root, maxBuffer: 4 * 1024 * 1024, timeout: 5000 },
+    { cwd: root, maxBuffer: 4 * 1024 * 1024, timeout: CLAUDE_HOOK_GIT_TIMEOUT_MS },
   )
     .toString()
     .split('\0')
@@ -210,7 +220,9 @@ export const REVIEW_INPUT_RECORD_DIRS = ['.plans/', '.artifacts/', '.local-docs/
 export const REVIEW_INPUTS_LINE = 'KNU_REVIEW_INPUTS_FILE:';
 const REVIEW_INPUT_LIMITS = { file: 8 * 1024 * 1024, total: 32 * 1024 * 1024, count: 2000 };
 export const gitIgnored = (root, path) => {
-  const r = spawnSync('git', ['-C', root, 'check-ignore', '-q', '--', path], { timeout: 5000 });
+  const r = spawnSync('git', ['-C', root, 'check-ignore', '-q', '--', path], {
+    timeout: CLAUDE_HOOK_GIT_TIMEOUT_MS,
+  });
   check(r.status === 0 || r.status === 1, 'git check-ignore failed');
   return r.status === 0;
 };
@@ -504,10 +516,12 @@ function responseErrors(record, r) {
 }
 // Adapter identity source. The digest covers the static import closure of this registry and of the
 // task helper it loads on demand, wherever those modules live: the code that registers, observes
-// and settles a task. A script in the two agent directories outside that closure (a check the
+// and settles a task. The entry dispatcher the project hooks run this registry through
+// (scripts/htyc.mjs, imports none of them statically) is in it too: a change there can change
+// what a hook runs. A script in the two agent directories outside that closure (a check the
 // Parent runs, a ledger tool) cannot change a settlement, so its change is reported by
 // identityOutsideChanges and refused nowhere.
-const IDENTITY_ENTRIES = ['native-session.mjs', 'native-task-helper.mjs'];
+const IDENTITY_ENTRIES = ['native-session.mjs', 'native-task-helper.mjs', '../../htyc.mjs'];
 const IDENTITY_OUTSIDE_DIRECTORIES = ['claude', 'common'];
 const STATIC_IMPORT =
   /(?:^|\n)[ \t]*(?:import|export)\s(?:[^'"]*?\sfrom\s*)?['"](\.{1,2}\/[^'"]+)['"]/gu;
@@ -622,7 +636,9 @@ function boundRunnerRecords(root, prompt) {
   }
 }
 // model-policy owns the decision and reports malformed input only as `invalid-input`. These checks
-// mirror its input rules so a refusal names the field; they never admit what the policy refuses.
+// mirror its input rules so a refusal names the field; they never admit what the policy refuses. A
+// classification value outside the policy's own values (CLAUDE_TASK_CLASSIFICATION) is named with the
+// value given and the values allowed, and uncertainty with its meaning (KNU-FRICTION D-KRF-4).
 const SAFE_REF = /^[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,299}$/u;
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
 export const safeRef = (value) =>
@@ -663,16 +679,120 @@ export function nativeRequestIssues(nativeRequest) {
   for (const field of ['readScope', 'writeScope'])
     for (const path of Array.isArray(task?.[field]) ? task[field] : [])
       if (!safePath(path)) issues.push(`unsafe-path:nativeRequest.task.${field}:${path}`);
+  for (const [field, allowed] of Object.entries(CLAUDE_TASK_CLASSIFICATION))
+    if (!allowed.includes(task?.[field]))
+      issues.push(
+        `invalid-value:nativeRequest.task.${field} ${String(JSON.stringify(task?.[field])).slice(0, 60)} (allowed ${allowed.join('|')}${field === 'uncertainty' ? `. ${UNCERTAINTY_MEANING}` : ''})`,
+      );
+  const child = task?.childValue;
+  if (!(typeof child === 'string' && child.length > 0 && child.length <= 300))
+    issues.push(
+      'invalid-value:nativeRequest.task.childValue (a text of 1 to 300 characters naming what the child adds)',
+    );
   return issues;
 }
-function notReadyReasons(workflow, nativeRequest) {
+// Profile refusal guidance (KNU-FRICTION D-KRF-4): one line per classification reason of the profile decision names
+// what the chosen profile admits and which other profile takes the task's value, and an uncertainty refusal adds its
+// meaning. model-policy stays the only judge: the lines read its decision on the same selection with one field or the
+// profile changed, so they never state a rule of their own. They only add words; the reasons, their order and the
+// decision stay as they were.
+const CLASSIFICATION_TABLE =
+  'docs/development/agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건';
+const UNCERTAINTY_MEANING = `uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: ${CLASSIFICATION_TABLE})`;
+const PROFILE_REASON_FIELDS = {
+  kind: 'kind',
+  'impact-risk': 'impactRisk',
+  complexity: 'complexity',
+  uncertainty: 'uncertainty',
+};
+const CLASSIFICATION_REASONS = new Set([
+  ...Object.keys(PROFILE_REASON_FIELDS),
+  'critical-signal',
+  'role',
+  'kind-role',
+  'effort-tier',
+  'child-value',
+]);
+const either = (values) =>
+  values.length > 1 ? `${values.slice(0, -1).join(', ')} or ${values.at(-1)}` : values.join('');
+function profileGuidance(selection, reasons) {
+  const profiles = listClaudeSubagentProfiles();
+  const profile = profiles.find(({ id }) => id === selection.profileId);
+  const reasonsOf = (input) => evaluateClaudeProfileEligibility(input).reasons;
+  // Only the selection the policy judged: a reconstruction that decides otherwise gives no guidance.
+  if (!profile || !isDeepStrictEqual(reasonsOf(selection), reasons)) return [];
+  const task = selection.task;
+  const withTask = (patch) => reasonsOf({ ...selection, task: { ...task, ...patch } });
+  const takenBy = (admits) => {
+    const ids = profiles
+      .filter(({ id }) => id !== profile.id && admits(reasonsOf({ ...selection, profileId: id })))
+      .map(({ id }) => id);
+    return ids.length ? ids.join(', ') : 'no other profile';
+  };
+  const without = (reason) => (found) => !found.includes(reason);
+  const lines = [];
+  for (const reason of reasons) {
+    const field = PROFILE_REASON_FIELDS[reason];
+    if (field) {
+      const admitted = CLAUDE_TASK_CLASSIFICATION[field].filter(
+        (value) => !withTask({ [field]: value }).includes(reason),
+      );
+      lines.push(
+        `profile ${reason}: ${profile.id} admits ${field} ${admitted.join(', ')}; ${field} ${task[field]} is admitted by ${takenBy(without(reason))}`,
+      );
+    } else if (reason === 'critical-signal') {
+      const signals = ['impactRisk', 'complexity', 'uncertainty'].flatMap((name) =>
+        CLAUDE_TASK_CLASSIFICATION[name]
+          .filter((value) => !withTask({ [name]: value }).includes(reason))
+          .map((value) => `${name} ${value}`),
+      );
+      lines.push(
+        `profile critical-signal: ${profile.id} admits ${either(signals)}; this task's classification is admitted by ${takenBy((found) => !found.some((code) => CLASSIFICATION_REASONS.has(code)))}`,
+      );
+    } else if (reason === 'role')
+      lines.push(
+        `profile role: ${profile.id} admits role ${profile.roles.join(', ')}; role ${task.role} is admitted by ${takenBy(without(reason))}`,
+      );
+    else if (reason === 'effort-tier')
+      // A profile that lists the role admits it only as the bound retry; one that does not list it never admits it.
+      lines.push(
+        `profile effort-tier: ${profile.id} admits role ${profile.roles.filter((role) => role !== task.role).join(', ')}${profile.roles.includes(task.role) ? ` (${task.role} only as the bound one-step retry of an extraction)` : ''}; role ${task.role} is admitted by ${takenBy(without(reason))}`,
+      );
+    else if (reason === 'child-value')
+      lines.push(
+        `profile child-value: ${profile.id} admits any childValue but none; childValue none is admitted by ${takenBy(without(reason))}`,
+      );
+  }
+  if (reasons.includes('uncertainty')) lines.push(UNCERTAINTY_MEANING);
+  return lines;
+}
+// The first line is the refusal as before; guidance lines follow it.
+function notReadyReasons(workflow, nativeRequest, adapterIdentity) {
   const profile = workflow.native.profileAssessment?.reasons ?? [];
   const issues = profile.includes('invalid-input') ? nativeRequestIssues(nativeRequest) : [];
+  let guidance = [];
+  if (profile.some((reason) => CLASSIFICATION_REASONS.has(reason)))
+    try {
+      guidance = profileGuidance(
+        {
+          ...nativeRequest,
+          envelope: workflow.envelope,
+          sourceDigest: adapterIdentity?.sourceDigest,
+          configDigest: adapterIdentity?.configDigest,
+        },
+        profile,
+      );
+    } catch {
+      guidance = [];
+    }
   return [
-    workflow.gaps.join(','),
-    ...(profile.length ? [`profile: ${profile.join(',')}`] : []),
-    ...(issues.length ? [`input: ${issues.join(',')}`] : []),
-  ].join('; ');
+    [
+      workflow.gaps.join(','),
+      ...(profile.length ? [`profile: ${profile.join(',')}`] : []),
+      ...(issues.length ? [`input: ${issues.join(',')}`] : []),
+    ].join('; '),
+    ...guidance,
+  ].join('\n');
 }
 function baseline(root) {
   const p = runClaudePreflight({ root, mode: 'fresh' });
@@ -838,7 +958,7 @@ export function registerClaudeNativeTask({
     binding = workflow.native.binding;
   check(
     workflow.native.requestStatus === 'eligible' && workflow.gaps.length === 0,
-    `workflow not ready: ${notReadyReasons(workflow, input.nativeRequest)}`,
+    `workflow not ready: ${notReadyReasons(workflow, input.nativeRequest, input.adapterIdentity)}`,
   );
   check(
     Date.now() >= Date.parse(binding.issuedAt) && Date.now() <= Date.parse(binding.expiresAt),
@@ -1684,18 +1804,33 @@ function repositoryPath(root, absolute) {
   const path = relative(root, join(realpathSync(existing), ...rest));
   return !path || path === '..' || path.startsWith('../') || isAbsolute(path) ? null : path;
 }
-// Review-read guard (`--hook --review-read`, the knu_reviewer frontmatter PreToolUse hook for Grep and Glob). A search
-// without a path, of the repository root or a directory above it, or outside the reviewer's read paths (its read scope
-// and a native subject packet's allowedReadPaths) is denied with the reason, and the denied call's tool use id is
-// appended to review-read-denials.jsonl in the reviewer's task directory: the call does not run, so settlement leaves
-// it out of the dependency judgment. The task is the one whose marker ends the child's first transcript row; without it
-// (no transcript, no marker, another session or role) only a search without a path, of the root or above is denied and
-// nothing is recorded. Other roles and tools pass. It never allows.
-const denyRead = (reason) => ({
+// Read boundary guard (`--hook --review-read`, the frontmatter PreToolUse hook for Grep and Glob of the four read roles:
+// knu_reviewer since OSS-REVIEW P6 PR ④, knu_researcher, knu_explorer and knu_explorer_xhigh since KNU-FRICTION
+// D-KRF-1). A search without a path, of the repository root or a directory above it, or outside the task's read paths
+// (its read scope and a native subject packet's allowedReadPaths) is denied with the reason, and the denied call's tool
+// use id is appended to review-read-denials.jsonl in the task directory: the call does not run, so settlement, which
+// reads that record for every role, leaves it out of the dependency judgment. The task is the one of the same role
+// whose marker ends the child's first transcript row; without it (no transcript, no marker, another session or role)
+// only a search without a path, of the root or above is denied and nothing is recorded. The reviewer's reason names
+// the packet's allowedReadPaths and the other roles' names the task readScope; with their task found it ends with the
+// paths of that read scope, the first READ_SCOPE_SHOWN and a count of the rest, since nothing else shows a child its
+// readScope (KNU-FRICTION Owner 2.1). The main thread, other roles and other tools pass. It never allows.
+const READ_BOUNDARY_ROLES = new Set([
+  'knu_reviewer',
+  'knu_researcher',
+  'knu_explorer',
+  'knu_explorer_xhigh',
+]);
+const READ_SCOPE_SHOWN = 8;
+const readScopeShown = (paths) =>
+  ` (task readScope: ${paths.slice(0, READ_SCOPE_SHOWN).join(', ')}${
+    paths.length > READ_SCOPE_SHOWN ? ` and ${paths.length - READ_SCOPE_SHOWN} more` : ''
+  })`;
+const denyRead = (role, reason) => ({
   hookSpecificOutput: {
     hookEventName: 'PreToolUse',
     permissionDecision: 'deny',
-    permissionDecisionReason: `KNU review read: ${reason}`,
+    permissionDecisionReason: `${role === 'knu_reviewer' ? 'KNU review read' : 'KNU read'}: ${reason}`,
   },
 });
 const FIRST_ROW_LIMIT = 4 * 1024 * 1024;
@@ -1731,9 +1866,11 @@ function reviewReadTask(root, event) {
     const [, taskId, digest] = marker.exec(prompt) ?? [];
     check(taskId !== undefined, 'review read marker');
     const task = loadTask(root, taskId);
+    const role = task.record.input.nativeRequest.task.role;
     check(
       task.record.sessionId === sessionId &&
-        task.record.input.nativeRequest.task.role === 'knu_reviewer' &&
+        READ_BOUNDARY_ROLES.has(role) &&
+        role === event.agent_type &&
         marker.exec(task.invocation.prompt)?.[2] === digest &&
         jsonFile(join(task.dir, 'attempt.json')).sessionId === sessionId,
       'review read task',
@@ -1746,9 +1883,11 @@ function reviewReadTask(root, event) {
 export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
   if (event?.hook_event_name !== 'PreToolUse' || !['Grep', 'Glob'].includes(event.tool_name))
     return {};
-  if (event.agent_type !== 'knu_reviewer') return {};
+  if (!READ_BOUNDARY_ROLES.has(event.agent_type)) return {};
   root = realpathSync(root);
   const tool = event.tool_name;
+  const reviewer = event.agent_type === 'knu_reviewer';
+  const inside = reviewer ? 'packet.boundaries.allowedReadPaths' : 'the task readScope';
   const given = event.tool_input?.path;
   const repository =
     typeof given === 'string' && given
@@ -1759,13 +1898,13 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
   let code;
   if (repository === undefined) {
     code = 'without-path';
-    reason = `a ${tool} without a path searches the whole repository; give a path inside packet.boundaries.allowedReadPaths`;
+    reason = `a ${tool} without a path searches the whole repository; give a path inside ${inside}`;
   } else if (repository === '') {
     code = 'whole-repository';
-    reason = `${tool} path ${given} is the repository root or a directory above it; give a path inside packet.boundaries.allowedReadPaths`;
+    reason = `${tool} path ${given} is the repository root or a directory above it; give a path inside ${inside}`;
   } else if (task && (repository === null || !covered(repository, givenReadScope(task.record)))) {
     code = 'outside-read-paths';
-    reason = `${tool} path ${given} is outside packet.boundaries.allowedReadPaths; give a path inside them`;
+    reason = `${tool} path ${given} is outside ${inside}; give a path inside ${reviewer ? 'them' : 'it'}`;
   } else return {};
   if (task)
     appendFileSync(
@@ -1779,7 +1918,10 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
       })}\n`,
       { mode: 0o600 },
     );
-  return denyRead(reason);
+  return denyRead(
+    event.agent_type,
+    task && !reviewer ? `${reason}${readScopeShown(givenReadScope(task.record))}` : reason,
+  );
 }
 // Edit, Write and NotebookEdit guard. It denies only a subagent writing native evidence; no child
 // writes the repository (D-OSS-35), so the main thread is never held back. It never allows. Bash and
@@ -1826,7 +1968,7 @@ export function handleClaudeNativeSessionEvent(event, { root = process.cwd() } =
     return {
       hookSpecificOutput: {
         hookEventName: 'SessionStart',
-        additionalContext: `KNU native session_id=${event.session_id}. Start with claude --permission-mode auto. For repository knu_* delegation use /knu-delegate, /knu-review and /knu-settle, and read docs/development/agent-workflows/adapters/claude-code.md; the skills register a bounded task with pnpm claude:native prepare --spec <JSON file>, then call Agent with the full invocation it returns (subagent_type, model, description, prompt). Registration is not permission approval. Third-party plugins: see docs/development/agent-workflows/adapters/README.md#third-party-plugin-호환; do not substitute them for a required KNU role. Missing/error hook is not fail-closed; verify completion receipts and semantic QA.`,
+        additionalContext: `KNU native session_id=${event.session_id}. Start with claude --permission-mode auto. For repository knu_* delegation use /knu-delegate, /knu-review and /knu-settle, and read docs/development/agent-workflows/adapters/claude-code.md; the skills register a bounded task with node scripts/htyc.mjs claude:native prepare --spec <JSON file>, then call Agent with the full invocation it returns (subagent_type, model, description, prompt). Registration is not permission approval. Third-party plugins: see docs/development/agent-workflows/adapters/README.md#third-party-plugin-호환; do not substitute them for a required KNU role. Missing/error hook is not fail-closed; verify completion receipts and semantic QA.`,
       },
     };
   }
@@ -1970,7 +2112,7 @@ export function handleClaudeNativeSessionEvent(event, { root = process.cwd() } =
     return {
       hookSpecificOutput: {
         hookEventName: event.hook_event_name,
-        additionalContext: `KNU task ${record.taskId}: ${observation.valid ? 'child completed; effort, semantic acceptance and QA are judged at settle' : 'NOT COMPLETE: ' + errors.join(',')}. Evidence ${dir}/completion.json. Complete with pnpm claude:native complete --task ${record.taskId} --input <result JSON>.`,
+        additionalContext: `KNU task ${record.taskId}: ${observation.valid ? 'child completed; effort, semantic acceptance and QA are judged at settle' : 'NOT COMPLETE: ' + errors.join(',')}. Evidence ${dir}/completion.json. Complete with node scripts/htyc.mjs claude:native complete --task ${record.taskId} --input <result JSON>.`,
       },
     };
   } catch (error) {
@@ -2705,7 +2847,7 @@ export function claudeNativeSnapshotDigest(snapshot) {
 const headTree = (root, sha) => {
   const r = spawnSync('git', ['-C', root, 'rev-parse', '--verify', '-q', `${sha}^{tree}`], {
     encoding: 'utf8',
-    timeout: 5000,
+    timeout: CLAUDE_HOOK_GIT_TIMEOUT_MS,
   });
   return r.status === 0 ? r.stdout.trim() : null;
 };
@@ -2780,12 +2922,18 @@ const REVIEW_RUN_OPTIONS = {
 };
 // review-run flags without a value: --budget-check measures the prompt before the runner runs (OSS-RL P7).
 const REVIEW_RUN_FLAGS = { '--budget-check': 'budgetCheck' };
+// A JSON file the CLI is given for prepare and settle may sit under a symlinked directory, such as macOS /var for
+// /private/var (registry S175 ②): its directory is resolved first, and the file itself may still not be a symlink.
+function cliJsonFile(path) {
+  const absolute = resolve(path);
+  return jsonFile(join(realpathSync(dirname(absolute)), basename(absolute)));
+}
 async function helperCommand(action, args) {
   // Loaded on demand: the helper consumes this module, and hooks never need it.
   const helper = await import('./native-task-helper.mjs');
   if (action === 'prepare') {
     check(args.length === 2 && args[0] === '--spec', 'expected prepare --spec FILE');
-    return helper.prepareClaudeNativeTask(jsonFile(resolve(args[1])));
+    return helper.prepareClaudeNativeTask(cliJsonFile(args[1]));
   }
   if (action === 'settle') {
     check(
@@ -2795,7 +2943,7 @@ async function helperCommand(action, args) {
     );
     return helper.settleClaudeNativeTask(
       args[1],
-      args.length === 4 ? jsonFile(resolve(args[3])) : undefined,
+      args.length === 4 ? cliJsonFile(args[3]) : undefined,
     );
   }
   const options = {};
@@ -2918,6 +3066,8 @@ async function main(args) {
     }
     return;
   }
+  // The read boundary hook of the four read roles' frontmatter (guardClaudeReviewRead). The branch keeps the name the
+  // reviewer hook was given first; the role files name it.
   if (args[0] === '--hook' && args[1] === '--review-read' && args.length === 2) {
     try {
       const raw = readFileSync(0);

@@ -11,7 +11,7 @@ groups:
           service: api
         annotations:
           summary: Prometheus가 API metrics를 5분 동안 읽지 못했습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       # 백오피스 job(backoffice-*)은 backoffice-alerts.yml이 본다(BackofficeNotReady·BackofficeApiMetricsDown).
       - alert: ObservabilityTargetDown
@@ -22,7 +22,7 @@ groups:
           service: observability
         annotations:
           summary: 관측 구성요소 또는 host 지표 target을 5분 동안 읽지 못했습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: AlertmanagerNotificationsFailing
         expr: sum(increase(alertmanager_notifications_failed_total[15m])) > 0
@@ -32,7 +32,7 @@ groups:
           service: observability
         annotations:
           summary: Alertmanager가 경보를 Slack에 보내지 못했습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: PrometheusAlertmanagerUnreachable
         expr: |
@@ -45,4 +45,4 @@ groups:
           service: observability
         annotations:
           summary: Prometheus가 Alertmanager에 경보를 보내지 못합니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응

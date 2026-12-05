@@ -438,7 +438,7 @@ const MANAGED_GITIGNORE =
   '/*\n!/.gitignore\n!/config.json\n!/baselines/\n!/artifacts/\n/artifacts/*\n!/artifacts/README.md\n!/plans/\n';
 
 function consumerRoot(t) {
-  const root = realpathSync(mkdtempSync(resolve(tmpdir(), 'htc-consumer-')));
+  const root = realpathSync(mkdtempSync(resolve(tmpdir(), 'htyc-consumer-')));
   t.after(() => rmSync(root, { force: true, recursive: true }));
   spawnSync('git', ['init', '-q'], { cwd: root });
   return root;
@@ -463,44 +463,44 @@ test('managed and vendored workspaces get different .gitignore rules from the ma
   );
 });
 
-test('git applies the generated rules: only the allowlist stays visible below .htc', async (t) => {
+test('git applies the generated rules: only the allowlist stays visible below .htyc', async (t) => {
   const { workspaceGitignore } = await scaffoldModule();
   const { core } = loadWorkspaceLayout();
   for (const mode of ['managed', 'vendored']) {
     const root = consumerRoot(t);
-    write(root, '.htc/.gitignore', workspaceGitignore(core, { mode }));
+    write(root, '.htyc/.gitignore', workspaceGitignore(core, { mode }));
     for (const path of [
-      '.htc/.gitignore',
-      '.htc/config.json',
-      '.htc/baselines/lint.json',
-      '.htc/artifacts/README.md',
-      '.htc/plans/alpha-plan.md',
+      '.htyc/.gitignore',
+      '.htyc/config.json',
+      '.htyc/baselines/lint.json',
+      '.htyc/artifacts/README.md',
+      '.htyc/plans/alpha-plan.md',
     ])
       assert.equal(ignoredBy(root, path), false, `${mode} ${path}`);
     for (const path of [
-      '.htc/config.yaml',
-      '.htc/state/session.json',
-      '.htc/artifacts/p1/red.log',
-      '.htc/notes.md',
+      '.htyc/config.yaml',
+      '.htyc/state/session.json',
+      '.htyc/artifacts/p1/red.log',
+      '.htyc/notes.md',
     ])
       assert.equal(ignoredBy(root, path), true, `${mode} ${path}`);
-    assert.equal(ignoredBy(root, '.htc/vendor/plugin.json'), mode === 'managed', mode);
+    assert.equal(ignoredBy(root, '.htyc/vendor/plugin.json'), mode === 'managed', mode);
   }
 });
 
-test('consumer scaffold writes .htc/.gitignore and the missing product READMEs and keeps existing files', async (t) => {
+test('consumer scaffold writes .htyc/.gitignore and the missing product READMEs and keeps existing files', async (t) => {
   const { scaffoldConsumer } = await scaffoldModule();
   const root = consumerRoot(t);
   write(root, 'docs/product/README.md', '# Our PRD\n');
   const first = scaffoldConsumer(root, { mode: 'vendored' });
   assert.deepEqual(first.created, [
-    '.htc/.gitignore',
+    '.htyc/.gitignore',
     'docs/policies/README.md',
     'docs/architecture/README.md',
   ]);
   assert.deepEqual(first.kept, ['docs/product/README.md']);
   assert.equal(
-    readFileSync(resolve(root, '.htc/.gitignore'), 'utf8'),
+    readFileSync(resolve(root, '.htyc/.gitignore'), 'utf8'),
     `${MANAGED_GITIGNORE}!/vendor/\n`,
   );
   assert.equal(readFileSync(resolve(root, 'docs/product/README.md'), 'utf8'), '# Our PRD\n');
@@ -512,7 +512,7 @@ test('consumer scaffold writes .htc/.gitignore and the missing product READMEs a
   const second = scaffoldConsumer(root, { mode: 'vendored' });
   assert.deepEqual(second.created, []);
   assert.deepEqual(second.kept, [
-    '.htc/.gitignore',
+    '.htyc/.gitignore',
     'docs/product/README.md',
     'docs/policies/README.md',
     'docs/architecture/README.md',
@@ -527,20 +527,20 @@ test('consumer scaffold writes .htc/.gitignore and the missing product READMEs a
 test('other .gitignore rules, a symlink on the way and this repository are refused before anything is written', async (t) => {
   const { scaffoldConsumer } = await scaffoldModule();
   const changed = consumerRoot(t);
-  write(changed, '.htc/.gitignore', '/*\n!/notes/\n');
+  write(changed, '.htyc/.gitignore', '/*\n!/notes/\n');
   assert.throws(
     () => scaffoldConsumer(changed, { mode: 'managed' }),
-    /\.htc\/\.gitignore exists with other rules/u,
+    /\.htyc\/\.gitignore exists with other rules/u,
   );
-  assert.equal(readFileSync(resolve(changed, '.htc/.gitignore'), 'utf8'), '/*\n!/notes/\n');
-  assert.deepEqual(readdirSync(changed).sort(), ['.git', '.htc']);
+  assert.equal(readFileSync(resolve(changed, '.htyc/.gitignore'), 'utf8'), '/*\n!/notes/\n');
+  assert.deepEqual(readdirSync(changed).sort(), ['.git', '.htyc']);
   // The managed rules in a vendored run are other rules too.
-  write(changed, '.htc/.gitignore', MANAGED_GITIGNORE);
+  write(changed, '.htyc/.gitignore', MANAGED_GITIGNORE);
   assert.throws(() => scaffoldConsumer(changed, { mode: 'vendored' }), /exists with other rules/u);
-  const outside = realpathSync(mkdtempSync(resolve(tmpdir(), 'htc-consumer-outside-')));
+  const outside = realpathSync(mkdtempSync(resolve(tmpdir(), 'htyc-consumer-outside-')));
   t.after(() => rmSync(outside, { force: true, recursive: true }));
   const linkedWorkspace = consumerRoot(t);
-  symlinkSync(outside, resolve(linkedWorkspace, '.htc'));
+  symlinkSync(outside, resolve(linkedWorkspace, '.htyc'));
   assert.throws(
     () => scaffoldConsumer(linkedWorkspace, { mode: 'managed' }),
     /resolves through a symlink/u,
@@ -554,12 +554,12 @@ test('other .gitignore rules, a symlink on the way and this repository are refus
   );
   assert.deepEqual(readdirSync(outside), []);
   assert.deepEqual(readdirSync(linkedDocs).sort(), ['.git', 'docs']);
-  // This repository maps the core roots through its binding and has no .htc.
+  // This repository maps the core roots through its binding and has no .htyc.
   assert.throws(
     () => scaffoldConsumer(repoRoot, { mode: 'managed' }),
     /maps the core roots through/u,
   );
-  assert.equal(readdirSync(repoRoot).includes('.htc'), false);
+  assert.equal(readdirSync(repoRoot).includes('.htyc'), false);
 });
 
 test('another checkout of this repository, a directory inside one and another letter case of its path are refused', async (t) => {
@@ -579,7 +579,7 @@ test('another checkout of this repository, a directory inside one and another le
       target,
     );
   assert.deepEqual(readdirSync(resolve(checkout, 'apps/web')), []);
-  assert.equal(existsSync(resolve(checkout, '.htc')), false);
+  assert.equal(existsSync(resolve(checkout, '.htyc')), false);
 });
 
 test('a .gitignore that holds the same rules with CRLF line endings is kept', async (t) => {
@@ -587,10 +587,10 @@ test('a .gitignore that holds the same rules with CRLF line endings is kept', as
   const root = consumerRoot(t);
   scaffoldConsumer(root, { mode: 'managed' });
   const crlf = MANAGED_GITIGNORE.replaceAll('\n', '\r\n');
-  write(root, '.htc/.gitignore', crlf);
+  write(root, '.htyc/.gitignore', crlf);
   const again = scaffoldConsumer(root, { mode: 'managed' });
   assert.deepEqual(again.created, []);
-  assert.equal(readFileSync(resolve(root, '.htc/.gitignore'), 'utf8'), crlf);
+  assert.equal(readFileSync(resolve(root, '.htyc/.gitignore'), 'utf8'), crlf);
 });
 
 test('the consumer command prints the same JSON for the same input and needs a mode and a root', async (t) => {
@@ -600,13 +600,13 @@ test('the consumer command prints the same JSON for the same input and needs a m
   const first = cli('--', ...args);
   assert.equal(first.status, 0, first.stderr);
   assert.deepEqual(JSON.parse(first.stdout).created, [
-    '.htc/.gitignore',
+    '.htyc/.gitignore',
     'docs/product/README.md',
     'docs/policies/README.md',
     'docs/architecture/README.md',
   ]);
   assert.equal(
-    readFileSync(resolve(root, '.htc/.gitignore'), 'utf8'),
+    readFileSync(resolve(root, '.htyc/.gitignore'), 'utf8'),
     MANAGED_GITIGNORE.replace('!/plans/\n', ''),
   );
   const second = cli(...args);

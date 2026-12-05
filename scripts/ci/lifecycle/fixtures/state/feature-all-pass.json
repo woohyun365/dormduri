@@ -2,7 +2,7 @@
   "schema": "lifecycle-state-input/v1",
   "grade": "feature",
   "artifacts": {
-    "config": { "id": "config", "path": ".htc/config.json" },
+    "config": { "id": "config", "path": ".htyc/config.json" },
     "prdOverview": {
       "id": "prd-overview",
       "path": "docs/product/overview.md",

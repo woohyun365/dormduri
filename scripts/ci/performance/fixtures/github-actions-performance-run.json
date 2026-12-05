@@ -40,7 +40,7 @@
   "jobs": [
     {
       "id": 2001,
-      "name": "Classify changed surfaces",
+      "name": "Plan CI rows",
       "conclusion": "success",
       "started_at": "2026-08-26T00:00:02Z",
       "completed_at": "2026-08-26T00:00:12Z",
@@ -57,7 +57,7 @@
     },
     {
       "id": 2002,
-      "name": "Web validation / Web build/test gate",
+      "name": "Browser · Web",
       "conclusion": "success",
       "started_at": "2026-08-26T00:00:15Z",
       "completed_at": "2026-08-26T00:02:00Z",
@@ -74,7 +74,7 @@
     },
     {
       "id": 2003,
-      "name": "API validation",
+      "name": "Database · API",
       "conclusion": "skipped",
       "started_at": null,
       "completed_at": null,
@@ -90,5 +90,5 @@
       "expired": false
     }
   ],
-  "log": "nx affected projects: [\"e2e\",\"web\"]\nCache hit for: node-cache-Linux-x64-pnpm-fixture\nCache Size: ~310 MB (325058560 B)\n- next_build_cache_hit: true\nTest Files 221 passed (221)\nTests 1232 passed (1232)\n26 passed (19.2s)\n"
+  "log": "ci plan rows: {\"mode\":\"pr\",\"failOpen\":null,\"rows\":[\"web\"]}\nCache hit for: node-cache-Linux-x64-pnpm-fixture\nCache Size: ~310 MB (325058560 B)\n- next_build_cache_hit: true\nTest Files 221 passed (221)\nTests 1232 passed (1232)\n26 passed (19.2s)\n"
 }

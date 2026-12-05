@@ -28,7 +28,7 @@ pnpm web:check
 - `e2e:test`: 최상위 [`e2e/`](../../e2e/README.md) workspace가 local Postgres의 일회용 schema와 API·Web dev server, 백오피스를 띄워 로그인 사용자 `/main`과 법적 문서 게시·열람 흐름을 실행합니다. 기본 PR gate는 아니지만 `/main`/Home/Auth handoff를 마감할 때는 final-readiness evidence로 실행합니다.
 - `web:storybook`: 로그인/DB 없이 HomeTab의 주요 시즌·매칭 UI 상태를 비교하는 visual workshop을 실행합니다.
 - `web:storybook:build`: HomeTab Storybook surface가 정적으로 빌드되는지 확인합니다. API/BFF/auth/DB 통합 정합성 근거는 아닙니다.
-- `web:check`: Web PR 기본 gate와 같은 순서로 lint, typecheck, test, build를 실행합니다. 최상위 `e2e/` 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 root `pnpm lint`·`pnpm typecheck`·`pnpm check`에 들고, CI에서는 `ci.yml`의 Cross-app e2e job이 prepared 판과 browser 실행을 함께 돌립니다([`e2e/README.md`](../../e2e/README.md#ci-실행)).
+- `web:check`: Web PR 기본 gate와 같은 순서로 lint, typecheck, test, build를 실행합니다. 최상위 `e2e/` 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 root `pnpm lint`·`pnpm typecheck`·`pnpm check`에 들고, CI에서는 `ci.yml`의 `e2e` 행이 plan이 고른 e2e target(정적 검사, browser 실행)을 돌립니다([`e2e/README.md`](../../e2e/README.md#ci-실행)).
 
 각 public 명령은 fresh checkout에서 단독 실행할 수 있도록 Shared build를 포함합니다. GitHub Actions는 `pnpm web:prepare`를 한 번 실행한 뒤 prepared command를 단계별로 실행해 준비 작업을 반복하지 않고 구간별 시간을 남깁니다.
 
@@ -45,7 +45,7 @@ pnpm web:check
 | Storybook static     | `pnpm web:storybook:build`                                | 관련 변경에서 `ci:storybook:build`  |
 | Storybook story 검사 | static build 뒤 `pnpm --dir apps/web ci:storybook:visual` | 관련 변경에서 `ci:storybook:visual` |
 
-Prepared command는 CI 내부 capability다. Web CI는 Next production build를 한 번만 만들고 같은 standalone artifact로 desktop/mobile Chromium smoke를 실행합니다. Storybook static build는 Storybook-owned 변경에서만 추가합니다.
+Prepared command는 CI 내부 capability다. CI의 `web` 행은 Next production build를 한 번만 만들고 같은 standalone artifact로 desktop/mobile Chromium smoke를 실행합니다. Storybook static build는 Storybook target을 고르는 변경에서만 추가합니다.
 
 Playwright browser가 로컬에 없으면 먼저 아래 명령을 실행합니다.
 
@@ -77,12 +77,12 @@ Playwright는 desktop/mobile Chromium smoke를 제공하고, trace/screenshot/vi
 
 - Figma에서 받은 TS/TSX 참조 소스는 app root가 아닌 `.artifacts/references/<source>/`에 둡니다.
 - 이 참조 소스는 generated reference로 취급해 Git 추적과 Web lint/type 대상에서 제외합니다([Artifact 보존 규칙](../../.artifacts/README.md)).
-- Monorepo CI의 Web validation은 DB service 없이 실행되므로 API 통합 검증은 별도 API validation이 담당합니다.
+- Monorepo CI의 Web 행은 DB를 쓰지 않으므로 API 통합 검증은 별도 API 행(`api`, API integration shard 행)이 담당합니다.
 - Web Playwright smoke도 기본은 Web-only 경계입니다. Landing E2E webServer는 support API 부재를 fallback으로 검증하기 위해 local invalid `API_URL`로 실행합니다.
-- 로그인 사용자 `/main` journey는 최상위 `e2e/` workspace가 API 서버와 일회용 DB schema를 함께 띄워 검증합니다. Docker/API 의존성이 있어 상시 PR gate가 아닌 local 실행이고, CI Web gate는 그 workspace의 정적 검사만 돌립니다.
+- 로그인 사용자 `/main` journey는 최상위 `e2e/` workspace가 API 서버와 일회용 DB schema를 함께 띄워 검증합니다. CI에서는 그 workspace 파일이나 app의 production input이 바뀐 PR에서 `e2e` 행이 정적 검사와 browser 실행을 돌립니다([`e2e/README.md`](../../e2e/README.md#ci-실행)).
 - HomeTab Storybook은 visual state workshop입니다. Story data는 `src/main/test-support` typed builder를 재사용할 수 있지만, production Home runtime source가 `__stories__`, `test-support`, 삭제된 `src/main/dev-only/fixtures` mock surface를 import하면 안 됩니다.
 - `web:storybook:build`가 생성하는 `apps/web/storybook-static/`은 검증 산출물이므로 버전 관리하지 않습니다.
-- Web-only smoke의 후속 후보는 Safari/Firefox matrix, Lighthouse hard gate, strict visual diff입니다. 이 항목들은 현재 Web gate 실패가 아니라 별도 제품/인프라 backlog로 봅니다.
+- Web-only smoke의 후속 후보는 Safari/Firefox matrix, Lighthouse hard gate, strict visual diff입니다. 이 항목들은 현재 CI `web` 행 실패가 아니라 별도 제품/인프라 backlog로 봅니다.
 
 ## Runtime and test references
 

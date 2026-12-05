@@ -8,7 +8,7 @@ const expectedVersion = manifest.packageManager?.match(/^pnpm@(\d+\.\d+\.\d+)$/u
 
 // Renovate's pnpm-package-manager group moves the root packageManager and these setup inputs on one branch.
 // The Docker images install the root packageManager themselves, so they carry no version to compare.
-// Every workflow or local action that uses pnpm/action-setup carries the input; the lane workflows set up pnpm through
+// Every workflow or local action that uses pnpm/action-setup carries the input; the CI profile jobs set up pnpm through
 // the shared workspace action.
 function pnpmSetupPaths() {
   const workflows = readdirSync(resolve('.github/workflows'))
@@ -40,7 +40,7 @@ test('CI pnpm setup references match the exact root pnpm version', () => {
 
 test('the Docker images install pnpm from the root packageManager', () => {
   const installCommand = `npm install --global "$(node -p "require('./package.json').packageManager")"`;
-  for (const path of ['infra/deploy/api/Dockerfile', 'infra/deploy/web/Dockerfile']) {
+  for (const path of ['apps/api/docker/Dockerfile', 'apps/web/docker/Dockerfile']) {
     const source = readFileSync(resolve(path), 'utf8');
     assert.ok(source.includes(installCommand), `${path} must install the root packageManager`);
     assert.doesNotMatch(source, /pnpm@\d|corepack/iu, `${path} must not pin pnpm separately`);

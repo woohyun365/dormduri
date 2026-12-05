@@ -7,7 +7,7 @@
 - [`architecture/`](./architecture/): 장기 유지하는 기술 결정과 설계 근거
 - [`runbooks/`](./runbooks/): 반복 가능한 운영·복구 절차
 - [`development/`](./development/): 개발·CI·협업 기준과 재사용 가능한 개발·테스트 troubleshooting. 처음 참여하면 [Onboarding](./development/onboarding.md)부터 봅니다
-- [`deploy/`](./deploy/README.md): 지금 적용한 운영 환경과 서버·도메인·메일 비용(식별자 없음). 배포·복구 절차는 `infra/runbooks/`가 소유합니다
+- 지금 적용한 운영 환경과 서버·도메인·메일 비용(식별자 없음): [`infra/README.md` 운영 환경과 비용](../infra/README.md#운영-환경과-비용). 배포·복구 절차는 infra 구성 요소의 `runbooks/`가 소유합니다
 - [`evidence/`](./evidence/README.md): 개선 작업의 측정값·설계 근거·문제 해결 이유를 재현 가능한 형태로 남긴 사람 대상 기록(규칙의 owner 아님)
 - [`portfolio/`](./portfolio/evidence-instruction.md): 개선 작업의 evidence를 기록·승격하는 작업 지침(초안 저장소 아님). public portfolio 추출에서 디렉터리째 제외
 
@@ -23,12 +23,12 @@ Canonical 문서와 production code의 현재 동작·결정·다음 작업을 �
 - 마지막 확인일: 저장소 밖 값을 마지막으로 다시 본 날짜. 행마다 확인일이 다르면 그 행에 적습니다.
 - 다시 볼 때: 그 설정을 바꿀 때, token·인증서 만료일, 저장소 공개 상태를 바꾸기 전, 그 문서가 정한 trigger.
 
-이미 있는 월 1회 점검([청구서 확인](./deploy/server-costs.md#청구서-확인),
+이미 있는 월 1회 점검([청구서 확인](../infra/README.md#청구서-확인),
 [Alert inventory 점검](./development/github/dependency-updates.md#alert-inventory-점검)) 때 아래 문서의 마지막 확인일을 보고 지난
 점검 뒤로 다시 보지 않은 문서를 함께 확인합니다. 다시 본 값이 같으면 확인일만 고칩니다. Read-only로 볼 수 없는 값(Owner UI,
 provider portal)은 Owner가 확인한 값만 고치고, 확인하지 못한 행은 이전 확인일을 그대로 둡니다.
 
 대상: [Remote repository settings](./development/github/remote-repository-settings.md),
 [GitHub authentication and operator access](./development/github/authentication-and-operator-access.md),
-[Hosted Renovate provider boundary](./development/github/renovate-provider-readiness.md), [서버 비용](./deploy/server-costs.md),
-[운영 환경](./deploy/production-environment.md).
+[Hosted Renovate provider boundary](./development/github/renovate-provider-readiness.md), [서버 비용](../infra/README.md#server-costs),
+[운영 환경](../infra/README.md#production-environment).

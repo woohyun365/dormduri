@@ -8,7 +8,7 @@ hooks:
     - matcher: 'Grep|Glob'
       hooks:
         - type: command
-          command: 'node "$CLAUDE_PROJECT_DIR/scripts/agents/claude/native-session.mjs" --hook --review-read'
+          command: 'node "$CLAUDE_PROJECT_DIR/scripts/htyc.mjs" claude:native-session --hook --review-read'
 ---
 
 현재 요구와 frozen source를 먼저 읽고 builder 설명 전에 독립적으로 acceptance와 negative case를 도출합니다.

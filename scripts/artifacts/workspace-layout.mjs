@@ -6,8 +6,8 @@
 // broken manifest may only fail a caller that asks for a value.
 import { readFileSync } from 'node:fs';
 
-export const WORKSPACE_LAYOUT_CORE_SCHEMA = 'htc-workspace-layout-core/v1';
-export const WORKSPACE_LAYOUT_BINDING_SCHEMA = 'htc-workspace-layout-binding/v1';
+export const WORKSPACE_LAYOUT_CORE_SCHEMA = 'htyc-workspace-layout-core/v1';
+export const WORKSPACE_LAYOUT_BINDING_SCHEMA = 'htyc-workspace-layout-binding/v1';
 
 // Repository path of the binding, for messages that ask to add a root.
 export const BINDING_FILE = 'scripts/artifacts/workspace-layout.knu.json';

@@ -31,7 +31,7 @@ tests:
               { severity: critical, service: api, job: api, instance: 'api:4000', env: production }
             exp_annotations:
               summary: Prometheus가 API metrics를 5분 동안 읽지 못했습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 4m
         alertname: ObservabilityTargetDown
         exp_alerts: []
@@ -48,7 +48,7 @@ tests:
               }
             exp_annotations:
               summary: 관측 구성요소 또는 host 지표 target을 5분 동안 읽지 못했습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 2m
         alertname: AlertmanagerNotificationsFailing
         exp_alerts: []
@@ -58,7 +58,7 @@ tests:
           - exp_labels: { severity: warning, service: observability }
             exp_annotations:
               summary: Alertmanager가 경보를 Slack에 보내지 못했습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 19m
         alertname: AlertmanagerNotificationsFailing
         exp_alerts: []
@@ -82,7 +82,7 @@ tests:
           - exp_labels: { severity: warning, service: observability }
             exp_annotations:
               summary: Prometheus가 Alertmanager에 경보를 보내지 못합니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
   # 발견한 Alertmanager가 2분부터 없어 7분에 울린다(전송 오류는 없음).
   - interval: 1m
     input_series:
@@ -100,4 +100,4 @@ tests:
           - exp_labels: { severity: warning, service: observability }
             exp_annotations:
               summary: Prometheus가 Alertmanager에 경보를 보내지 못합니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응

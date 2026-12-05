@@ -4,7 +4,7 @@ services:
   api:
     build:
       context: ../..
-      dockerfile: infra/deploy/api/Dockerfile
+      dockerfile: apps/api/docker/Dockerfile
     image: dormduri-api:${API_IMAGE_TAG:?API_IMAGE_TAG must identify the source commit}
     env_file:
       - path: ${API_RUNTIME_ENV_FILE:?API_RUNTIME_ENV_FILE must reference a runtime env file}

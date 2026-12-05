@@ -45,4 +45,4 @@ runs:
         while read -r name _; do
           [ -n "$name" ] && layouts+=("$RUNNER_TEMP/$name.oci")
         done <<<"$IMAGES"
-        node scripts/infra/user-host/image-secret-scan.mjs "${layouts[@]}"
+        node infra/user-host/scripts/image-secret-scan.mjs "${layouts[@]}"

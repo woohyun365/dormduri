@@ -190,7 +190,7 @@ GitHub-managed Actions와 installed App이 사용하는 `ghs_` installation toke
 stateless rollout은 기존 짧은 opaque token과 함께 `ghs_APPID_JWT` 형태의 약 520자 가변 token을 발급할 수 있으며 `.`,
 `_`, `-`가 포함될 수 있습니다. Token 내부 JWT claim을 해석하거나 권한 판단에 사용하지 않습니다.
 
-이 repository는 installation token을 직접 mint·저장하지 않습니다. `scripts/github/account-evidence.mjs`의 credential
+이 repository는 installation token을 직접 mint·저장하지 않습니다. `scripts/ops/account-evidence.mjs`의 credential
 detector는 evidence persistence를 차단하기 위한 reject-only guard이며, classic token과 신규 stateless token 전체 형식을
 모두 탐지합니다. 실제 token, match substring 또는 authorization header는 오류와 artifact에 포함하지 않습니다.
 
@@ -211,7 +211,7 @@ repository access와 repository permission이 없고 Apple Passwords에 보관�
 추가하지 않습니다.
 
 마지막 billing token은 2026-09-25에 만료됐고 지금 유효한 billing token은 없습니다. `pnpm github:account:evidence`를 쓸 때 새로
-만들고, 그 만료일을 이 문서와 policy fixture(`scripts/github/fixtures/account-evidence-policy.json`)의 `expiresOn`에 같은 PR로
+만들고, 그 만료일을 이 문서와 policy fixture(`scripts/ops/fixtures/account-evidence-policy.json`)의 `expiresOn`에 같은 PR로
 적습니다. Fixture의 만료일이 지난 날에는 수집기가 token을 읽기 전에 실패하고 evidence를 만들지 않습니다.
 
 사용 형태:

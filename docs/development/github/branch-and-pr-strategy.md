@@ -166,8 +166,9 @@ Agent orchestration은 Git mutation authority를 자동으로 만들지 않습�
 Local iteration은 빠른 feedback 경계이고 remote push는 GitHub Actions 사용량을 발생시키는 검증 이벤트입니다. Bounded PR
 원칙은 유지하되, 같은 결과를 얻기 위한 불필요한 remote synchronization을 줄입니다.
 
-1. 첫 push 전에 작업 범위의 targeted test, repository policy, lint/format과 diff check를 가능한 범위까지 local-green으로
-   만듭니다.
+1. 첫 push 전에 작업 범위의 targeted test, repository policy(선택기 run plan의 local 목록. 나머지 대상 test는 증거 공백 행으로
+   같은 sha CI나 merge 전 background local 실행이 받고, 닫힌 미영향 test는 공백 행이 아님, [PR과 merge](#pr과-merge) 7),
+   lint/format과 diff check를 가능한 범위까지 local-green으로 만듭니다.
 2. 기본 remote budget은 reviewable branch의 최초 full validation push 1회와, 실제 remote evidence에 근거한 corrective push
    1회입니다. 세 번째 source push가 필요하면 이전 결과에서 일괄 수정하지 못한 이유를 checkpoint/PR에 남깁니다.
 3. 동일한 active run 중 cosmetic text, PR body, local evidence만 변경하는 source push를 하지 않습니다. 같은 outcome의 변경을
@@ -183,7 +184,7 @@ Local iteration은 빠른 feedback 경계이고 remote push는 GitHub Actions �
 8. Draft PR도 현재 `pull_request` workflow를 실행합니다. Remote test runner 용도로만 draft를 일찍 열지 않고, hosted-only
    evidence나 PR에서만 할 수 있는 review(사람 reviewer 등)가 필요할 때 생성합니다.
 9. Agent 독립 검토는 hosted CI 없이 local commit의 diff와 검증 기록으로 할 수 있으므로 첫 push 전에 받습니다. PR을 먼저
-   열면 검토 지적을 고칠 때마다 선택된 lane 전체가 다시 실행됩니다. 검토 입력에 hosted-only evidence가 꼭 필요하면 그 이유를
+   열면 검토 지적을 고칠 때마다 선택된 행 전체가 다시 실행됩니다. 검토 입력에 hosted-only evidence가 꼭 필요하면 그 이유를
    PR에 남기고 먼저 push합니다.
 10. `[skip ci]`, direct `dev`/`main` push, red fail-closed summary merge는 정상적인 비용 절감 수단이 아닙니다.
 11. Review 시작 후 단순 history 미화를 위한 force-push를 피합니다. 추가 bounded commit으로 evidence를 보존하고 `dev`
@@ -197,9 +198,9 @@ change selection, local-green 검증, 같은 목적의 batch와 failed-job rerun
 ## Pre-PR CI lane preflight
 
 Feature branch push 자체는 현재 Monorepo CI를 시작하지 않지만 draft를 포함한 PR 생성은 `pull_request` workflow를 즉시
-시작합니다. 따라서 최초 PR 생성 전에 GitHub와 동일한 changed-path classifier로 예상 lane을 확인하고, 선택된 lane의 가장
-가까운 local gate를 실행합니다. 문서나 설정 변경처럼 보여도 root toolchain 또는 미분류 경로가 포함되면 fail-open으로 모든
-lane이 선택될 수 있으므로 파일 종류만 보고 CI 범위를 추측하지 않습니다.
+시작합니다. 따라서 최초 PR 생성 전에 GitHub와 동일한 CI plan으로 예상 행을 확인하고, 그 행이 속한 영역의 가장 가까운 local
+gate를 실행합니다. 문서나 설정 변경처럼 보여도 CI pipeline 입력이나 어느 CI target input에도 없는 경로가 포함되면 모든 행이
+선택될 수 있으므로 파일 종류만 보고 CI 범위를 추측하지 않습니다.
 
 1. `git fetch origin dev` 후 [Branch readiness evidence](./branch-readiness.md)를 실행합니다. 간단한 변경은 outcome,
    acceptance, non-scope를 command line에 선언하고, owner/boundary 판단이 필요하면 task-local JSON을 사용합니다.
@@ -218,14 +219,14 @@ pnpm git:branch-readiness -- \
    count는 context이며 그 자체로 pass/fail gate가 아닙니다.
 3. 현재 branch의 merge-base, `origin/dev...HEAD` changed path, dirty working tree와 `doNotTouch` 제외가 의도와 맞는지
    확인합니다. Raw evidence를 직접 대조할 때는 `git diff --name-only origin/dev...HEAD`를 사용합니다.
-4. Branch readiness command가 CI가 import하는 동일한 `classifyComparison()`(분류기 경로 규칙과 Nx affected project lane)으로
-   출력한 예상 lane을 확인합니다. 필요한 경우 다음 raw classifier 확인으로 evidence를 교차 검증할 수 있습니다.
-   Nx affected는 설치된 workspace에서 돌고, 실패하면 CI처럼 전체 lane을 냅니다.
+4. Branch readiness command가 CI가 import하는 동일한 `planComparison()`(Nx task 단위 affected와 target inputs)으로 출력한 예상
+   행과 그 영역(`selectedLanes`)을 확인합니다. 필요한 경우 다음 raw plan 확인으로 evidence를 교차 검증할 수 있습니다. Nx
+   affected는 설치된 workspace에서 돌고, 실패하면 CI처럼 모든 행을 냅니다.
 
 ```bash
 node --input-type=module <<'NODE'
 import { execFileSync } from 'node:child_process';
-import { classifyComparison } from './scripts/ci/lanes/classify-changes.mjs';
+import { planComparison } from './scripts/ci/lanes/ci-plan.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const base = git('merge-base', 'origin/dev', 'HEAD');
@@ -234,19 +235,20 @@ const paths = git('diff', '--name-only', '--diff-filter=ACDMRTUXB', base, head)
   .split(/\n/u)
   .filter(Boolean);
 
-console.log(JSON.stringify({ paths, ...classifyComparison({ base, head, changedPaths: paths }) }, null, 2));
+const plan = planComparison({ comparison: { base, head }, changedPaths: paths });
+console.log(JSON.stringify({ paths, rows: plan.rows.map((row) => row.id), failOpen: plan.failOpen }, null, 2));
 NODE
 ```
 
-5. 항상 task-targeted regression을 먼저 실행하고, classifier 결과에 따라 다음 경계를 확장합니다.
+5. 항상 task-targeted regression을 먼저 실행하고, plan 결과의 영역에 따라 다음 경계를 확장합니다.
 
-| Selected lane                  | Pre-PR local gate                                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `repoPolicy`, `agentWorkflow`  | `pnpm test:repo-policy`(두 suite 모두 실행)                                                       |
-| `shared`, `api`, `web`         | local PostgreSQL 준비 후 `pnpm check`; API runtime 변경은 관련 API test lane을 추가               |
-| `storybook`                    | `pnpm --dir apps/web ci:storybook:build`                                                          |
-| `infra`                        | `pnpm infra:check:static`; runtime/Compose 변경일 때만 `pnpm infra:check`까지 확장                |
-| 여러 product lane 또는 unknown | 위 gate를 합치되 같은 build·prepare를 불필요하게 반복하지 않고 가장 강한 aggregate command를 우선 |
+| 선택된 영역(`selectedLanes`)                | Pre-PR local gate                                                                                                                                                                               |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repoPolicy`, `agentWorkflow`               | 선택기 run plan의 local 목록(`evidence-selector plan`, 대상은 `pnpm test:repo-policy` 두 suite. 나머지는 증거 공백 행이고 닫힌 미영향 test는 공백 행이 아님, base index가 없으면 두 suite 전체) |
+| `shared`, `api`, `web`, `backoffice`, `e2e` | local PostgreSQL 준비 후 `pnpm check`; API runtime 변경은 관련 API test target을 추가                                                                                                           |
+| `web` 행에 Storybook target이 있음          | `pnpm --dir apps/web ci:storybook:build`                                                                                                                                                        |
+| `infra`                                     | `pnpm infra:check:static`; runtime/Compose 변경일 때만 `pnpm infra:check`까지 확장                                                                                                              |
+| 여러 product 영역 또는 fail-open            | 위 gate를 합치되 같은 build·prepare를 불필요하게 반복하지 않고 가장 강한 aggregate command를 우선                                                                                               |
 
 6. 실제 assertion·type·format·build 실패는 첫 push 전에 해결합니다. Agent sandbox의 port binding 차단, provider credential,
    Docker authority처럼 source 변경으로 해결할 수 없는 **environment gap**은 같은 명령을 적절한 local authority에서 한 번만
@@ -270,7 +272,13 @@ NODE
    [Remote push budget](#remote-push-budget) 9를 따릅니다.
 6. [Pre-PR CI lane preflight](#pre-pr-ci-lane-preflight)를 거쳐 branch를 한 번 push하고 PR을 만듭니다. PR은 `dev`를
    target으로 하며 실제 검증 결과, 검증 공백과 독립 검토 결과를 기록합니다.
-7. Required CI가 green이 된 뒤 target branch가 허용하는 merge method로 merge합니다.
+7. Required CI가 green이 된 뒤 target branch가 허용하는 merge method로 merge합니다. merge는 `gh pr merge --match-head-commit <sha>`로
+   하고, 그 sha의 CI run이 완료·green인지 확인합니다. 리뷰한 sha와 다르면 Lifecycle gate W-REVIEW 행(PASS head와 PR head, base
+   쪽을 뺀 바뀐 파일 수, `scripts/ci/lifecycle/review-snapshot-check.mjs`)이 base 쪽 변경만임을 보이는지 확인합니다. PASS 뒤 기계적
+   수정 commit이 있으면 W-REVIEW의 PR 쪽 파일이 그 PASS 뒤 처분 기록(`fixed-mechanical`)의 파일뿐인지 확인합니다
+   ([QA PASS 뒤 처분](../agent-workflows/qa.md#pass-뒤-처분)). 리뷰 증거 공백에 받는 곳 `post-run` 행이 있으면 그 background
+   결과(통과)를 merge 전에 PR Review evidence 칸에 적습니다. Run plan으로 리뷰한 PR에서 run plan이 고르지 않은 대상 test가 그 sha의
+   CI에서 실패하면 놓친 회귀로 PR Review evidence와 작업 노트에 한 줄로 적습니다. 새 강제 수단은 두지 않고 이 확인으로 대신합니다.
 8. merge 후 local `dev`를 fast-forward하고 [local branch disposition](#local-branch-cleanup)을 기록합니다.
    다음 dependent work는 그 상태에서 새 branch를 만듭니다.
 

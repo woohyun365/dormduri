@@ -111,7 +111,7 @@ test('fixture 1 추상 fresh 요청은 discovery·planned이고 만든 블록의
   const result = compute({
     schema: 'lifecycle-state-input/v1',
     grade: 'feature',
-    artifacts: { config: { id: 'config', path: '.htc/config.json' } },
+    artifacts: { config: { id: 'config', path: '.htyc/config.json' } },
   });
   assert.equal(result.schema, 'lifecycle-state/v1');
   assert.equal(result.project.state, 'discovery');
@@ -138,7 +138,7 @@ test('fixture 1 추상 fresh 요청은 discovery·planned이고 만든 블록의
       },
     ],
     resume: ['PRD 개요 owner-confirmed'],
-    inspected: ['.htc/config.json'],
+    inspected: ['.htyc/config.json'],
   };
   const block = buildBlockedReport(fields);
   assert.equal(block.schema, 'lifecycle-blocked/v1');
@@ -885,7 +885,7 @@ test('층마다 첫 실패 상태에서 멈추고 같은 상태를 나가는 gua
   const { compute } = await calculator();
   const fresh = compute({
     schema: 'lifecycle-state-input/v1',
-    artifacts: { config: { id: 'config', path: '.htc/config.json' } },
+    artifacts: { config: { id: 'config', path: '.htyc/config.json' } },
   });
   assert.deepEqual(ids(fresh.project.failed), ['P-DIRECTION']);
   assert.deepEqual([...new Set(ids(fresh.work.failed))], ['W-SCOPE']);
@@ -1192,12 +1192,12 @@ test('collectProjectInputs: config root, 대응 기록 없는 저장소, 정책 
     });
   const configLayout = {
     ...layout,
-    roots: [...layout.roots, { id: 'config', path: '.htc/config.json' }],
+    roots: [...layout.roots, { id: 'config', path: '.htyc/config.json' }],
   };
   assert.equal(collect({}, configLayout).config, null);
-  assert.deepEqual(collect({ '.htc/config.json': '{}' }, configLayout).config, {
+  assert.deepEqual(collect({ '.htyc/config.json': '{}' }, configLayout).config, {
     id: 'config',
-    path: '.htc/config.json',
+    path: '.htyc/config.json',
   });
 
   const mapless = collect({ [MAP_PATH]: null, 'docs/policies/sub/nested.md': '# 하위 문서\n' });

@@ -19,14 +19,17 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
 재현해 다음 회차 입력으로 씁니다.
 
 1. 등록 전에 아래 [Dispatch 전 단계](#dispatch-전-단계)를 실행합니다. 그 검사가 실패하거나 자체 정합 점검이 파일을 고치면 그
-   뒤에 등록합니다. `pnpm -s codex:delegate -- review-run --lanes <laneId[,laneId…]> --token <dispatch token> --round <N> --paths <리뷰 대상 경로[,경로…]> --out <출력 디렉터리>`가
+   뒤에 등록합니다. `(cd "$(git rev-parse --show-toplevel)" && node scripts/htyc.mjs codex:delegate -- review-run --lanes <laneId[,laneId…]> --token <dispatch token> --round <N> --paths <리뷰 대상 경로[,경로…]> --out <출력 디렉터리>)`가
    기준 문서 선택, 리뷰어 입력 수집, reviewer dispatch 등록을 한 번에 합니다. Reviewer는 계층과 무관하게 `knu_reviewer`(effort pin
-   xhigh)와 Astra입니다. 리뷰 대상 경로는 lane이나 Parent가 바꾼 파일과 그 소비자·실행 경로입니다(Dispatch 전 단계의
+   xhigh)와 `review` profile model(GPT-6.2 Sol)입니다. 리뷰 대상 경로는 lane이나 Parent가 바꾼 파일과 그 소비자·실행 경로입니다(Dispatch 전 단계의
    Subject 경로). 다른 기준 문서가 필요하면
    `--criteria documents,agent-workflow-tooling`처럼 id를 더해 override하고, PR `## Lifecycle` 초안 파일이 있으면
-   `--lifecycle-draft <경로>`를 더합니다. Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이고 결과는
-   `<출력 디렉터리>/review-run.json`(`sessionId`·`taskName`·`reviewId`·등록 `digest`·`spawnArguments`·`criteria`·`contextInputs`)과
-   `<출력 디렉터리>/spawn-arguments.json`입니다. 기준 선택, 입력 추출, 등록 가운데 하나라도 거부되면 exit 1이고 등록하지 않으며
+   `--lifecycle-draft <경로>`를 더합니다. Runner를 돌린 회차는 `--runner-evidence <runner 기록 JSON>`을 더해 그 기록의 증거 요약을
+   `<출력 디렉터리>/evidence-summary.json`에 씁니다(Claude 증거 요약과 같은 형식. 읽을 수 없거나 record가 없거나 `gaps[]` 행의 이유가
+   비면 `runner-evidence-invalid`로 등록하지 않음). Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이고 결과는
+   `<출력 디렉터리>/review-run.json`(`sessionId`·`taskName`·`reviewId`·등록 `digest`·`spawnArguments`·`criteria`·`contextInputs`, 증거
+   요약을 쓴 회차는 `evidenceSummary`의 `path`·`digest`)과 `<출력 디렉터리>/spawn-arguments.json`(spawn 도구 입력 다섯 key)입니다. 기준
+   선택, 입력 추출, 등록 가운데 하나라도 거부되면 exit 1이고 등록하지 않으며
    `review-run.json`의 `error`에 사유가 남습니다. 출력 디렉터리가 저장소 안이면 Git이 ignore하는 경로여야 하고, 아니면
    `out-directory-not-ignored`로 파일을 쓰지 않고 실패합니다(저장소 밖 디렉터리는 그대로 받음). `binding-values-invalid`·`context-output-*`는
    [등록·리뷰 거부 해소](../../../docs/development/troubleshooting/tooling/claude-native-registration-and-review-rejections.md#해결)를 따릅니다.
@@ -40,13 +43,16 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
    고른 기준 문서에 걸린 binding `## 고른 값`·`## 저장소 규약` 행은
    `.artifacts/tools/codex-native/<sessionId>/<reviewId>.binding.md`에(걸린 행이 없으면 파일을 만들지 않음), 초안의 `## Lifecycle`
    절만 `.artifacts/tools/codex-native/<sessionId>/<reviewId>.lifecycle.md`에 남습니다.
-3. 1단계 전에 실행한 [Dispatch 전 단계](#dispatch-전-단계)의 기록을 QA packet `commands`에 넣습니다. `spawn-arguments.json`의 내용(`review-run.json`의
-   `spawnArguments`)을 그대로 spawn 도구에 넘깁니다. 메시지는 QA packet입니다. Frozen source 기준(HEAD·변경 파일),
+3. 1단계 전에 실행한 [Dispatch 전 단계](#dispatch-전-단계)의 기록을 QA packet `commands`에 넣습니다. 증거 요약을 쓴 회차는
+   `review-run.json`의 `evidenceSummary` 값으로 `commands` 첫 줄에 `KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<path> sha256:<digest>`를 두고
+   (`<path>`는 `path`, `sha256:<digest>`는 `digest` 그대로), 판정 지시에 "record 원출력보다 요약을 먼저 읽고, 원출력은 exit 0이 아니거나 실패한 record의
+   상세, 요약과 다르다는 의심, finding 재현일 때만 연다"를 넣어 reviewer가 요약을 먼저 읽게 합니다. 요약 파일은 읽기 범위에 둡니다.
+   `spawn-arguments.json`의 내용(`review-run.json`의 `spawnArguments`)을 그대로 spawn 도구에 넘깁니다. 메시지는 QA packet입니다. Frozen source 기준(HEAD·변경 파일),
    lane acceptance, 2단계 기록의 기준 문서, 읽기 범위를 담고, 2회차부터는 직전 회차의 finding과 처분, 그 뒤의 수정 diff, 수정이
    닿은 절·함수를 delta로 줍니다. 계획 리뷰의 등급별 리뷰 여부·입력은 [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)이,
    2회차부터 delta만 읽는 범위와 전 범위로 돌아가는 조건은 [리뷰 회차](../../../docs/development/agent-workflows/qa.md#리뷰-회차)가
    정합니다. 4회차부터 `review-run`과 `review`에 `--stop-analysis <표 파일>`(그 dispatch token의 처분 기록으로
-   `node scripts/agents/common/review-stop-analysis.mjs build`가 만든 `review-stop-analysis/v1`)을 줍니다. 없으면
+   `node scripts/htyc.mjs common:review-stop-analysis build`가 만든 `review-stop-analysis/v1`)을 줍니다. 없으면
    `stop-analysis-required`이고, 표가 quality stop이면 세 칸이 있어야 하며 `codex:register`도 같은 판정을 다시 합니다
    ([회차와 후속 질문](../../../docs/development/agent-workflows/adapters/codex-same-host-review.md#회차와-후속-질문)). 2단계 리뷰어 입력의
    `inputs[].path`를 읽기 범위에 넣고 입력 줄에는 경로와 포함 이유만 적습니다(원본 초안과 binding 문서는 넣지 않음. 입력이 없으면
@@ -57,7 +63,7 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
    `path:line`으로 적는다"를 넣습니다([Portable QA packet](../../../docs/development/agent-workflows/qa.md#portable-qa-packet)). 실행 중이거나 멈춘
    reviewer에 대한 `followup_task`·`send_message`는 hook이 `review-child`로 deny하므로 더할 질문은 새 회차로 보냅니다. Spawn 전에 그
    메시지의 요청·acceptance·요구 절 문장을 `{"request": …, "acceptance": […], "requirements": …}` JSON 파일로 출력 디렉터리에 두고
-   `node scripts/agents/common/review-prejudgment-phrases.mjs --input <파일> --session <sessionId> --host codex`로 사전 판단 문구를
+   `node scripts/htyc.mjs common:review-prejudgment-phrases --input <파일> --session <sessionId> --host codex`로 사전 판단 문구를
    셉니다. 출력 `count`가 0보다 크면 `matches`의 문장(지적하지 말 것, severity 상한, 계획이 이미 골랐다는 문장)을 위 규칙대로
    고칠지 판단하고, 고치지 않고 보내면 QA packet의 `environment`에 `review-prejudgment-phrase=<count>`를 적습니다(0이면 packet은
    그대로). 이 검사는 막지 않고 경고마다 발동 기록 한 줄을 남깁니다
@@ -68,7 +74,7 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
 ## Dispatch 전 단계
 
 해당하는 단계만 실행하고, 각 실행은 QA packet `commands`와 runner 기록 JSON(`{"records": [{command, exit, observedResult,
-outputPaths}]}`, 출력 디렉터리)에 남깁니다. 도구의 위반 종류와 규칙은
+outputPaths}]}`와 선택 `gaps[]`, 출력 디렉터리)에 남깁니다. 도구의 위반 종류와 규칙은
 [결정적 검사](../../../docs/development/agent-workflows/review-criteria/README.md#결정적-검사)입니다. 아래 항목 이름과 순서는
 Claude knu-review의 같은 절과 같습니다.
 
@@ -78,7 +84,28 @@ Claude knu-review의 같은 절과 같습니다.
   비어 있습니다). Codex는 helper가 logHeader를 주지 않으므로 runner가 로그 첫 줄 header(`<문구> sha256:<64 hex>`)를 정합니다.
   Digest는 그 회차 HEAD와 변경 파일(새 파일 포함) 내용으로 계산하고, 모든 log·`--header`·QA packet snapshot에 같은 값을 씁니다.
   Header 다음 줄에 `node --version` 출력을 남깁니다. 오래 도는 단계에는 시간 상한을 두고, 회차 log는 회차마다 새 경로에 써서
-  이미 있는 log를 덮지 않으며, script 안에서 앞 출력을 지우는 대신 새 디렉터리를 씁니다.
+  이미 있는 log를 덮지 않으며, script 안에서 앞 출력을 지우는 대신 새 디렉터리를 씁니다. Runner의 선택기 대상 suite 몫(이 저장소는
+  `pnpm test:repo-policy`의 두 suite)은
+  [Pre-PR CI lane preflight](../../../docs/development/github/branch-and-pr-strategy.md#pre-pr-ci-lane-preflight) 표가
+  `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 전체 실행 대신 run plan을 따릅니다. Runner 전에
+  `node scripts/htyc.mjs common:evidence-selector plan --base <base sha> --out <out-dir>/run-plan.json`(RED test는 `--add <test>`
+  반복)을 실행해 plan `local` 목록의 test를 4개씩 돌리고(`node --test --test-concurrency=4 <목록>`. local 목록이 비면 그 실행을 건너뜁니다. 인자 없는 `node --test`는
+  저장소의 test를 모두 찾음), plan의 `gaps`를 runner evidence
+  최상위 `gaps[]`에 그대로 옮깁니다(그 runner 기록 JSON을 `review-run --runner-evidence`로 줌). 받는 곳이 `post-run`인 행의 test는
+  리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지
+  않습니다. 그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖 targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서
+  결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교
+  base와 같음. run plan `base`·`requestedBase`·`changedPaths`) 그 commit의 index
+  (`.artifacts/tools/evidence-selector/index/<sha>.json`)로 고르고, index가 없거나 base와 다르면 `mode: full`(대상 전체, 상한·공백
+  행 없음)입니다. 그 index는 1회차 runner 전에 `node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`로 그 commit의
+  `dev` push CI run artifact를 받고, 받지 못하면 그 회차는 `mode: full`입니다(`index` 하위 명령은 남지만 plan은 CI가 만든 index만
+  읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로 받습니다.
+  `plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일
+  (`<out-dir>/run-plan.closed.txt`)을 둡니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
+  test, run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다. 상위 집합 suite와 그
+  부분 집합을 함께 돌지 않고(인자 없는 `pnpm test:repo-policy`는 `--suite repo-policy`·`--suite agent-workflow`를 모두 포함),
+  포맷·lint는 CI와 같은 바뀐 경로 범위로 돌리며(basis 대비 바뀐 경로만. 저장소 전체 `prettier . -c`는 쓰지 않음), 무거운 suite끼리
+  병렬로 돌리지 않습니다.
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지
   않습니다.
 
@@ -100,22 +127,22 @@ Claude knu-review의 같은 절과 같습니다.
 2. 새 파일: frozen source는 HEAD와 변경 파일이고 새 파일도 `--paths`에 경로로 넣으므로 stage하지 않습니다. Tracked 파일만 보는
    검사(`pnpm test:repo-policy`)가 새 파일을 보게 하려면 commit한 snapshot에서 실행하고, commit 전이면 저장소 밖 독립 clone에서
    새 파일을 add한 뒤 실행해 record로 남깁니다. 메인 checkout의 stage를 바꾸지 않습니다.
-3. RED 사유: RED 기록이 있으면 `node scripts/agents/common/red-reason-check.mjs --log <file> --expect <regex>`로 실패 사유를
+3. RED 사유: RED 기록이 있으면 `node scripts/htyc.mjs common:red-reason-check --log <file> --expect <regex>`로 실패 사유를
    대조합니다. 입력은 `node --test` spec reporter나 Vitest 기본 reporter의 자르지 않은 출력입니다. `no-failure-blocks`이거나
    block이 `'test failed'`뿐이면 module 수준 오류가 block 밖에 찍힌 것이므로 `--test-isolation=none`으로 다시 실행합니다.
-4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `node scripts/agents/common/citation-check.mjs <md file...>`을
+4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `node scripts/htyc.mjs common:citation-check <md file...>`을
    실행합니다.
 5. 계획 리뷰 등급: 계획 리뷰면 등급을 선언하고
-   `node scripts/agents/common/plan-shape-check.mjs --revision <before.md> <after.md> --declared <P0|P1|P2|P3>`을 실행합니다(P0는
+   `node scripts/htyc.mjs common:plan-shape-check --revision <before.md> <after.md> --declared <P0|P1|P2|P3>`을 실행합니다(P0는
    리뷰 없음, P1은 reviewer 없음.
    [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)). P2·P3면
-   `node scripts/agents/common/plan-reference-check.mjs <plan md...>`도 그 절 3번의 기준 대비 판정(기준과 promote view에 함께
+   `node scripts/htyc.mjs common:plan-reference-check <plan md...>`도 그 절 3번의 기준 대비 판정(기준과 promote view에 함께
    돌려 기준에 없던 위반이 0)으로 실행합니다.
-6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `node scripts/agents/common/mutation-harness.mjs --spec <JSON>`을
+6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `node scripts/htyc.mjs common:mutation-harness --spec <JSON>`을
    실행합니다(spec은 계획 증거 위치의 리뷰 디렉터리). 판정 분기의 test 보호를 주장하는 변경은 저장소 밖 독립 clone에서 바뀐 판정
    module의 연산자 mutation sweep(비교·논리 연산자, 경계값, 조건 반전)을 돌려 survivor 목록을 runner 기록에 두고, survivor를 동등으로
    처분할 때마다 동등을 보이는 재현 입력과 출력(결과가 달라질 수 있는 입력을 찾아본 범위 포함)을 붙입니다.
-7. Runner 기록 검사: 1단계 등록 전에 `node scripts/agents/common/runner-log-check.mjs --evidence <JSON> --header "<logHeader>"`를
+7. Runner 기록 검사: 1단계 등록 전에 `node scripts/htyc.mjs common:runner-log-check --evidence <JSON> --header "<logHeader>"`를
    runner 기록 JSON과 위 header로 실행하고 exit 0이 아니면 등록하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다.
    이 실행은 같은 기록의 record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다. 경고
    `absence-without-control`은 exit를 바꾸지 않으니 양성 대조를 더하거나, 대조할 수 없으면 그 이유를 그 record의 log에 적습니다.
