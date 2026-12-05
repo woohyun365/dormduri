@@ -113,8 +113,10 @@ function removeFragment(link: string): string {
   return fragmentIndex === -1 ? link : link.slice(0, fragmentIndex);
 }
 
-// GitHub heading anchor: lowercase, drop punctuation other than `-`·`_`, spaces become `-`.
-function headingAnchors(content: string): Set<string> {
+// GitHub heading anchor: lowercase, drop punctuation other than `-`·`_`, spaces become `-`. A `#` line inside fenced code
+// (```) is not a heading, so fenced blocks are dropped first.
+function headingAnchors(markdown: string): Set<string> {
+  const content = markdown.replace(/^```.*$[\s\S]*?^```[ \t]*$/gmu, '');
   const anchors = new Set<string>();
   for (const match of content.matchAll(/^#{1,6} (.+)$/gm)) {
     const heading = match[1];
