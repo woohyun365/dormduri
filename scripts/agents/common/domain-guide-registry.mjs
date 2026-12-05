@@ -1,4 +1,21 @@
+import { resolve } from 'node:path';
+
 import { assertValidTaskEnvelope } from './intake-policy.mjs';
+import { loadReviewCriteriaCatalog, matchPathGlob } from './review-criteria-selection.mjs';
+
+const REPOSITORY_ROOT = resolve(import.meta.dirname, '../../..');
+// Path classes the repository binding document owns (#1085, #1120). The `repo-structure.shared-contract` paths are the
+// shared contract; without the document or that row it is `packages/shared/`. The infrastructure keys' paths are
+// infrastructure only, so an app's `docker/` directory is not that app's frontend or backend; without them only the
+// `infra/` and `.github/` prefixes are infrastructure.
+const SHARED_CONTRACT_KEY = 'repo-structure.shared-contract';
+const SHARED_CONTRACT_FALLBACK = { include: ['packages/shared/**'], exclude: [] };
+const INFRASTRUCTURE_KEYS = [
+  'repo-structure.infra-runtime',
+  'repo-structure.infra-scripts',
+  'repo-structure.db-ops',
+  'repo-structure.obs-config',
+];
 
 const GUIDE_REGISTRY = Object.freeze({
   core: guide('docs/development/agent-workflows/plan-authoring/core.md', 'plan-authoring-core'),
@@ -43,12 +60,14 @@ export function discoverContextPack({
   envelope,
   repositoryEvidence = [],
   crossCuttingLimit = 2,
+  root = REPOSITORY_ROOT,
 } = {}) {
   assertValidTaskEnvelope(envelope);
   validateCrossCuttingLimit(crossCuttingLimit);
 
-  const sources = normalizeSources(repositoryEvidence);
-  const domainCandidates = mergeDomainCandidates(envelope, sources);
+  const classes = bindingClasses(root);
+  const sources = normalizeSources(repositoryEvidence, classes);
+  const domainCandidates = mergeDomainCandidates(envelope, sources, classes);
   const gaps = collectEvidenceGaps(sources);
   const selectedGuides = selectGuides({
     envelope,
@@ -170,7 +189,7 @@ function selectedGuide(id, selectionReason) {
   };
 }
 
-function mergeDomainCandidates(envelope, sources) {
+function mergeDomainCandidates(envelope, sources, classes) {
   const candidateMap = new Map();
 
   for (const candidate of envelope.domainCandidates) {
@@ -182,7 +201,7 @@ function mergeDomainCandidates(envelope, sources) {
   }
 
   for (const source of sources) {
-    for (const domain of domainsForSource(source)) {
+    for (const domain of domainsForSource(source, classes)) {
       addCandidate(candidateMap, {
         domain,
         confidence: confidenceForSource(source),
@@ -219,28 +238,27 @@ function addCandidate(candidateMap, candidate) {
   current.evidence.push(...candidate.evidence);
 }
 
-function domainsForSource(source) {
+function domainsForSource(source, classes) {
   const domains = new Set();
   const path = source.path.toLowerCase();
+  const infrastructure = inClass(source.path, classes.infrastructure);
 
   if (path.startsWith('docs/policies/')) domains.add('policy');
   if (/(legal|privacy|consent|terms|개인정보)/u.test(path)) domains.add('legal-policy');
   if (/(auth|login|signup|password|session)/u.test(path)) domains.add('auth');
   if (/(moderation|report|block|abuse|incident)/u.test(path)) domains.add('moderation');
-  if (path.startsWith('apps/web/src/app/api/')) {
+  if (infrastructure) {
+    // An infrastructure path is not its app's frontend or backend (#1120).
+  } else if (path.startsWith('apps/web/src/app/api/')) {
     domains.add('frontend');
     domains.add('bff');
   } else if (path.startsWith('apps/web/')) {
     domains.add('frontend');
   }
-  if (path.startsWith('apps/api/')) domains.add('backend');
-  if (path.startsWith('packages/shared/')) domains.add('shared-contract');
+  if (!infrastructure && path.startsWith('apps/api/')) domains.add('backend');
+  if (inClass(source.path, classes.sharedContract)) domains.add('shared-contract');
   if (isTestPath(path) || source.kind === 'test') domains.add('test');
-  if (
-    path.startsWith('infra/') ||
-    path.startsWith('.github/workflows/') ||
-    path.startsWith('scripts/infra/')
-  ) {
+  if (infrastructure || path.startsWith('infra/') || path.startsWith('.github/workflows/')) {
     domains.add('infrastructure');
   }
   if (/(migration|prisma\/migrations|schema\.prisma)/u.test(path)) domains.add('migration');
@@ -265,7 +283,7 @@ function domainsForRequest(summary) {
   return domains;
 }
 
-function normalizeSources(repositoryEvidence) {
+function normalizeSources(repositoryEvidence, classes) {
   if (!Array.isArray(repositoryEvidence)) {
     throw new TypeError('repositoryEvidence must be an array.');
   }
@@ -275,7 +293,7 @@ function normalizeSources(repositoryEvidence) {
       throw new TypeError('repository evidence must be an object.');
     }
     const path = normalizeEvidencePath(source.path);
-    const kind = source.kind ?? inferEvidenceKind(path);
+    const kind = source.kind ?? inferEvidenceKind(path, classes);
     if (!EVIDENCE_KINDS.has(kind)) throw new TypeError(`Unsupported evidence kind: ${kind}`);
     const verifiedAt = normalizeVerifiedAt(source.verifiedAt ?? null);
     const evidenceRole = normalizeEnum(
@@ -293,7 +311,7 @@ function normalizeSources(repositoryEvidence) {
     return {
       path,
       kind,
-      owner: inferOwner(path, kind),
+      owner: inferOwner(path, kind, classes),
       authorityLevel: authorityForKind(kind),
       selectionReason,
       freshness: verifiedAt ? 'verified-at' : freshnessForPath(path),
@@ -343,12 +361,12 @@ function normalizeEvidencePath(path) {
   return normalized.replace(/^\.\//u, '');
 }
 
-function inferEvidenceKind(path) {
+function inferEvidenceKind(path, classes) {
   const lower = path.toLowerCase();
   if (lower.startsWith('https://')) return 'external-source';
   if (isTestPath(lower)) return 'test';
   if (lower.startsWith('docs/policies/')) return 'policy';
-  if (lower.includes('/contracts/') || lower.startsWith('packages/shared/')) return 'contract';
+  if (lower.includes('/contracts/') || inClass(path, classes.sharedContract)) return 'contract';
   if (lower.endsWith('/readme.md')) return 'owner-readme';
   if (lower.startsWith('docs/architecture/')) return 'architecture';
   if (lower.startsWith('apps/web/src/app/api/')) return 'bff';
@@ -357,22 +375,47 @@ function inferEvidenceKind(path) {
   return 'changed-file';
 }
 
-function inferOwner(path, kind) {
+function inferOwner(path, kind, classes) {
   if (kind === 'external-source') return 'external-owner';
   if (path.startsWith('docs/policies/')) return 'policy-owner';
+  if (inClass(path, classes.infrastructure)) return 'infrastructure';
   if (path.startsWith('apps/web/src/app/api/')) return 'bff';
   if (path.startsWith('apps/web/')) return 'frontend';
   if (path.startsWith('apps/api/')) return 'backend';
-  if (path.startsWith('packages/shared/')) return 'shared-contract';
-  if (
-    path.startsWith('infra/') ||
-    path.startsWith('.github/') ||
-    path.startsWith('scripts/infra/')
-  ) {
-    return 'infrastructure';
-  }
+  if (inClass(path, classes.sharedContract)) return 'shared-contract';
+  if (path.startsWith('infra/') || path.startsWith('.github/')) return 'infrastructure';
   return 'repository';
 }
+
+// The binding rows of the path classes, read through the review criteria path globs. A missing document or row (a
+// fixture repository) leaves that class to its fallback.
+// The binding is read through the review criteria catalog, its one reader, so this module does no I/O itself. A catalog
+// the loader refuses leaves the current path rules (the review path reports that refusal), and each root is read once.
+const bindingClassCache = new Map();
+function bindingClasses(root) {
+  const key = resolve(root);
+  if (!bindingClassCache.has(key)) {
+    let rows;
+    try {
+      rows = loadReviewCriteriaCatalog(key).keys;
+    } catch {
+      rows = {};
+    }
+    const of = (names) => names.map((name) => rows[name]).filter(Boolean);
+    const sharedContract = of([SHARED_CONTRACT_KEY]);
+    bindingClassCache.set(key, {
+      sharedContract: sharedContract.length ? sharedContract : [SHARED_CONTRACT_FALLBACK],
+      infrastructure: of(INFRASTRUCTURE_KEYS),
+    });
+  }
+  return bindingClassCache.get(key);
+}
+const inClass = (path, globsList) =>
+  globsList.some(
+    ({ include, exclude }) =>
+      include.some((glob) => matchPathGlob(path, glob)) &&
+      !exclude.some((glob) => matchPathGlob(path, glob)),
+  );
 
 function authorityForKind(kind) {
   if (kind === 'policy') return 'tracked-policy';

@@ -288,13 +288,18 @@ test('the binding infrastructure paths are infrastructure only, and scripts/infr
     'docker-compose.dev.yml',
     'infra/user-host/compose.yml',
     'infra/database/scripts/apply-grants.sh',
-    'infra/observability/alloy/config.alloy',
   ])
     assert.deepEqual(
       sources[path],
       { kind: 'changed-file', owner: 'infrastructure', domains: ['infrastructure'] },
       path,
     );
+  // An observability path also names the operations domain by its word, as before.
+  assert.deepEqual(sources['infra/observability/alloy/config.alloy'], {
+    kind: 'changed-file',
+    owner: 'infrastructure',
+    domains: ['infrastructure', 'operations'],
+  });
   assert.deepEqual(sources['infra/user-host/test/compose.test.mjs'], {
     kind: 'test',
     owner: 'infrastructure',
