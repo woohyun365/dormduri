@@ -250,6 +250,9 @@ test('changed paths compare the serving commit with the head inside the service 
     git('init', '-q', '-b', 'main');
     git('config', 'user.email', 'fixture@example.invalid');
     git('config', 'user.name', 'fixture');
+    // git starts a detached `git maintenance run --auto` after commit and merge (seen with git 2.55); one still writing in
+    // the fixture repository races the cleanup (ENOTEMPTY).
+    git('config', 'maintenance.auto', 'false');
     for (const path of [
       LOCKFILE,
       'apps/web/page.tsx',

@@ -19,6 +19,9 @@ function fixture() {
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 'fixture@example.invalid');
   git('config', 'user.name', 'fixture');
+  // git starts a detached `git maintenance run --auto` after commit and merge (seen with git 2.55); one still writing in the
+  // fixture repository races the cleanup (ENOTEMPTY).
+  git('config', 'maintenance.auto', 'false');
   write('apps/web/page.tsx', 'a\n');
   write('docs/readme.md', 'a\n');
   git('add', '-A');
