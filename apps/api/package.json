@@ -220,7 +220,7 @@
           "{workspaceRoot}/infra/compose-profiles.json",
           "{workspaceRoot}/infra/rehearsal/compose.api.yml",
           "{workspaceRoot}/infra/rehearsal/fixtures/empty.runtime-env",
-          "{workspaceRoot}/infra/deploy/api/**/*",
+          "{workspaceRoot}/apps/api/docker/**/*",
           "{workspaceRoot}/infra/rehearsal/nginx/**/*",
           "{workspaceRoot}/scripts/infra/compose/profile.mjs",
           "{workspaceRoot}/scripts/observability/production/environment.mjs",
@@ -245,6 +245,27 @@
               "typescript-eslint",
               "eslint-config-prettier",
               "globals"
+            ]
+          }
+        ]
+      },
+      "ci:image": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "node scripts/infra/check/docker-workspace-packages.mjs --check --dockerfile apps/api/docker/Dockerfile",
+          "cwd": "{workspaceRoot}"
+        },
+        "inputs": [
+          "{workspaceRoot}/apps/api/docker/**/*",
+          "production",
+          "^production",
+          "{workspaceRoot}/nx.json",
+          "ciPipeline",
+          "{workspaceRoot}/scripts/infra/check/docker-workspace-packages.mjs",
+          "{workspaceRoot}/scripts/ci/lanes/affected-projects.mjs",
+          {
+            "externalDependencies": [
+              "nx"
             ]
           }
         ]

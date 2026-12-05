@@ -185,7 +185,7 @@ function runEntrypoint(
   mkdirSync(secretDirectory);
   for (const [key, value] of Object.entries(secrets))
     writeFileSync(join(secretDirectory, key), value);
-  const result = spawnSync('sh', [join(repoRoot, 'infra/deploy/api/migrate-entrypoint.sh'), step], {
+  const result = spawnSync('sh', [join(repoRoot, 'apps/api/docker/migrate-entrypoint.sh'), step], {
     cwd: repoRoot,
     encoding: 'utf8',
     env: {

@@ -413,6 +413,7 @@
     },
     {
       "globs": [
+        "apps/*/docker/**",
         "infra/deploy/**",
         "infra/db/**",
         "infra/aws/**",
@@ -530,6 +531,11 @@
       "glob": "infra/deploy/**",
       "policy": "docs/policies/production-runtime-safety.md",
       "reason": "ingress·TLS·secret mount·image 실행 경계. 잘못 적용하면 공개 노출·운영 중단이 생긴다"
+    },
+    {
+      "glob": "apps/*/docker/**",
+      "policy": "docs/policies/production-runtime-safety.md",
+      "reason": "app image의 Dockerfile·entrypoint·secret mount 계약. 잘못 적용하면 공개 노출·운영 중단이 생긴다"
     }
   ]
 }

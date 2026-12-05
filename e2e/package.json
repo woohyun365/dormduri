@@ -83,26 +83,6 @@
           }
         ]
       },
-      "ci:docker-workspace": {
-        "executor": "nx:run-commands",
-        "options": {
-          "command": "node scripts/infra/check/docker-workspace-packages.mjs --check",
-          "cwd": "{workspaceRoot}"
-        },
-        "inputs": [
-          "ciPipeline",
-          "projectGraph",
-          "^production",
-          "{workspaceRoot}/infra/deploy/**/Dockerfile",
-          "{workspaceRoot}/scripts/infra/check/docker-workspace-packages.mjs",
-          "{workspaceRoot}/scripts/ci/lanes/affected-projects.mjs",
-          {
-            "externalDependencies": [
-              "nx"
-            ]
-          }
-        ]
-      },
       "ci:lint": {
         "inputs": [
           "default",

@@ -82,7 +82,7 @@ test('image pin checks reject unlisted, digest-less and inconsistent references'
 
   assert.deepEqual(
     extractImageReferences(
-      'infra/deploy/api/Dockerfile',
+      'apps/api/docker/Dockerfile',
       [
         `# syntax=docker/dockerfile:1.7@${digest('c')}`,
         `ARG NODE_IMAGE=node:24.19.0-bookworm-slim@${digest('d')}`,

@@ -232,7 +232,7 @@ test('binary and oversized content is not read as text, but a local env file nam
 // URL(`scheme://user:password@host` 모양)도 scan이 credential로 잡아 api-cd가 push 전에 멈춘다(#934).
 test('repository files the API image stages copy directly pass the scan rules', () => {
   const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
-  const dockerfile = readFileSync(join(repoRoot, 'infra/deploy/api/Dockerfile'), 'utf8');
+  const dockerfile = readFileSync(join(repoRoot, 'apps/api/docker/Dockerfile'), 'utf8');
   const copied = [];
   const findings = [];
   for (const stage of dockerfile.split(/^FROM /mu).slice(1)) {

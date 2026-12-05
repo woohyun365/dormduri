@@ -106,7 +106,7 @@ export function inspectRepository(root = repoRoot) {
 
 function inspectApiEnvDrift(root) {
   const manifest = JSON.parse(
-    readFileSync(resolve(root, 'infra/deploy/api/env.manifest.json'), 'utf8'),
+    readFileSync(resolve(root, 'apps/api/docker/env.manifest.json'), 'utf8'),
   );
   const registryKeys = new Set(manifest.entries.map((entry) => entry.key));
   const runtimeKeys = new Set(

@@ -11,7 +11,8 @@
 // install-only project left its closure, or a COPY or ADD outside a block takes a workspace project from the build context
 // (its root, its package.json, a directory above it or a pattern that matches one of those, from any source of the
 // instruction, JSON array form and continued lines included). The infrastructure static check
-// (scripts/infra/check/run.mjs --static) and the e2e project's `ci:docker-workspace` target run `--check`. The CD workflows trigger on the
+// (scripts/infra/check/run.mjs --static) runs `--check` on every image, and each app's `ci:image` target runs it on the app's own
+// Dockerfile (`--dockerfile apps/<app>/docker/Dockerfile`, inputs `{projectRoot}/docker/**`). The CD workflows trigger on the
 // COPY sources (scripts/infra/user-host/api-cd-contract.test.mjs and the other CD contract tests), so a library that
 // enters an image needs its path in those workflows' on.push.paths as well.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -30,7 +31,7 @@ const LIBRARY_BUILD_SCRIPT = 'rm -rf ./dist && tsc -p tsconfig.json';
 // Image stages and their blocks. `installOnly` names the closure projects whose sources the stage does not copy.
 export const IMAGES = Object.freeze([
   {
-    dockerfile: 'infra/deploy/api/Dockerfile',
+    dockerfile: 'apps/api/docker/Dockerfile',
     stages: [
       { stage: 'deps', entry: 'api', blocks: ['manifests'] },
       {
@@ -50,7 +51,7 @@ export const IMAGES = Object.freeze([
     ],
   },
   {
-    dockerfile: 'infra/deploy/backoffice-api/Dockerfile',
+    dockerfile: 'apps/backoffice-api/docker/Dockerfile',
     stages: [
       { stage: 'deps', entry: 'backoffice-api', blocks: ['manifests'] },
       {
@@ -62,7 +63,7 @@ export const IMAGES = Object.freeze([
     ],
   },
   {
-    dockerfile: 'infra/deploy/web/Dockerfile',
+    dockerfile: 'apps/web/docker/Dockerfile',
     stages: [
       { stage: 'deps', entry: 'web', blocks: ['manifests'] },
       // next build lints with the shared ESLint config, so the Web images copy its sources.
@@ -70,7 +71,7 @@ export const IMAGES = Object.freeze([
     ],
   },
   {
-    dockerfile: 'infra/deploy/backoffice-web/Dockerfile',
+    dockerfile: 'apps/backoffice-web/docker/Dockerfile',
     stages: [
       { stage: 'deps', entry: 'backoffice-web', blocks: ['manifests'] },
       { stage: 'build', entry: 'backoffice-web', blocks: ['sources', 'compile'], installOnly: [] },
@@ -314,14 +315,34 @@ export function dockerWorkspaceCheck({
 const isDirectExecution =
   process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
 
+// The images a run checks: every image, or the one `--dockerfile <path>` names (an app's `ci:image` target).
+export function selectImages(argv, images = IMAGES) {
+  if (argv.length === 0) return images;
+  const path = argv[0] === '--dockerfile' && argv.length === 2 ? argv[1] : null;
+  const selected = images.filter((image) => image.dockerfile === path);
+  if (selected.length === 0) throw new TypeError(`unknown image Dockerfile: ${argv.join(' ')}`);
+  return selected;
+}
+
 if (isDirectExecution) {
   const mode = process.argv[2];
-  if (!['--check', '--write'].includes(mode)) {
-    console.error('usage: node scripts/infra/check/docker-workspace-packages.mjs --check|--write');
+  let images;
+  try {
+    if (!['--check', '--write'].includes(mode)) throw new TypeError(`unsupported mode: ${mode}`);
+    images = selectImages(process.argv.slice(3));
+  } catch (error) {
+    console.error(error.message);
+    console.error(
+      'usage: node scripts/infra/check/docker-workspace-packages.mjs --check|--write [--dockerfile <path>]',
+    );
     process.exit(2);
   }
   const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
-  const results = dockerWorkspaceCheck({ repoRoot, graph: loadProjectGraph({ cwd: repoRoot }) });
+  const results = dockerWorkspaceCheck({
+    repoRoot,
+    graph: loadProjectGraph({ cwd: repoRoot }),
+    images,
+  });
   const problems = results.flatMap((result) => result.problems);
   if (mode === '--write') {
     for (const result of results)

@@ -132,8 +132,8 @@ test('the build job builds the four images with the api-cd tool pins and scans t
       context,
     ]),
     [
-      ['backoffice-api', 'infra/deploy/backoffice-api/Dockerfile', 'runtime', '.'],
-      ['backoffice-web', 'infra/deploy/backoffice-web/Dockerfile', 'runtime', '.'],
+      ['backoffice-api', 'apps/backoffice-api/docker/Dockerfile', 'runtime', '.'],
+      ['backoffice-web', 'apps/backoffice-web/docker/Dockerfile', 'runtime', '.'],
       [
         'backoffice-ingress',
         'infra/deploy/backoffice/ingress/Dockerfile',
@@ -172,7 +172,7 @@ test('the build job builds the four images with the api-cd tool pins and scans t
   assert.equal(
     generate(JOBS.build),
     generate(API_JOBS.build)
-      .replace('infra/deploy/api/Dockerfile', 'infra/deploy/backoffice-api/Dockerfile')
+      .replace('apps/api/docker/Dockerfile', 'apps/backoffice-api/docker/Dockerfile')
       .replace('The API Dockerfile', 'The backoffice API Dockerfile'),
   );
 });
@@ -360,13 +360,13 @@ const expand = (sources) =>
     );
 const INPUTS = new Set([
   ...expand([
-    ...copySources(repoRoot, 'infra/deploy/backoffice-api/Dockerfile', ''),
-    ...copySources(repoRoot, 'infra/deploy/backoffice-web/Dockerfile', ''),
+    ...copySources(repoRoot, 'apps/backoffice-api/docker/Dockerfile', ''),
+    ...copySources(repoRoot, 'apps/backoffice-web/docker/Dockerfile', ''),
     'infra/deploy/backoffice/ingress',
     'infra/deploy/backoffice/alloy',
   ]),
-  'infra/deploy/backoffice-api/Dockerfile',
-  'infra/deploy/backoffice-web/Dockerfile',
+  'apps/backoffice-api/docker/Dockerfile',
+  'apps/backoffice-web/docker/Dockerfile',
   '.dockerignore',
   DEPLOY_SCRIPT_PATH,
   BOOTSTRAP_SCRIPT_PATH,
@@ -395,10 +395,10 @@ test('every backoffice deploy input triggers backoffice-cd and the filter takes 
     ['apps/backoffice-api/src/main.ts', true],
     ['packages/database/prisma/schema.prisma', true],
     ['packages/legal/util/src/timeline.ts', true],
-    ['infra/deploy/api/rds-ca-bundle.sha256', true],
+    ['apps/api/docker/rds-ca-bundle.sha256', true],
     [SECRET_BUNDLE_PATH, true],
     ['infra/deploy/user/api/ssm/deploy-api.sh', false],
-    ['infra/deploy/api/Dockerfile', false],
+    ['apps/api/docker/Dockerfile', false],
     ['apps/api/src/main.ts', false],
     ['scripts/infra/backoffice-host/ssm-document.mjs', false],
     ['infra/observability/prometheus/rules/backoffice-alerts.yml', false],

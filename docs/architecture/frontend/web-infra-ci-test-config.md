@@ -108,7 +108,7 @@ API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상
 
 이 문서는 Web 개발/검증 기준을 고정하지만 production deploy 구현을 제공하지 않는다. `.github/workflows/ci.yml`의 plan job이 PR/push 변경으로 Web target을 고르고 `web`·`web-unit` 행이 lint, typecheck, Vitest, build, prebuilt Playwright smoke를 실행하지만(최상위 `e2e/` 정적 검사는 `e2e` 행) environment 승인, deployment identity, artifact publish, rollout, rollback을 수행하지 않는다.
 
-`apps/web/next.config.ts`의 `output: 'standalone'` artifact는 `infra/deploy/web/Dockerfile`이 Web runtime image로 묶는다. Image의 runtime 계약과 후보 검증은 [Runtime container candidates](../../../infra/deploy/README.md)가 소유한다. `.next/standalone`이 생성되고 Playwright smoke가 통과해도 Web이 production에 배포되었다는 뜻은 아니다.
+`apps/web/next.config.ts`의 `output: 'standalone'` artifact는 `apps/web/docker/Dockerfile`이 Web runtime image로 묶는다. Image의 runtime 계약과 후보 검증은 [Runtime container candidates](../../../infra/deploy/README.md)가 소유한다. `.next/standalone`이 생성되고 Playwright smoke가 통과해도 Web이 production에 배포되었다는 뜻은 아니다.
 
 지금 적용한 Web 단계 운영 환경(host, ingress, TLS, domain)은 [Production environment](../../deploy/production-environment.md)가 설명한다. Web 단계 배포 구성과 CD workflow(environment 승인, 단기 deployment identity, image publish, rollout·rollback, release smoke evidence)는 Web CD 작업이 소유하고, 이 문서에는 그 구현을 적지 않는다. Web observability(PII-safe Web Vitals/RUM 수집 경로, API 관측 stack 연결)는 API 단계의 관측 결정을 따른다.
 

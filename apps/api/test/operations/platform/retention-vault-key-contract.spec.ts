@@ -15,10 +15,10 @@ import {
 // `keyPurpose: '<NAME>'` literals; it checks that production code retains payloads with exactly the listed purposes.
 
 const sourceRoot = resolve(process.cwd(), 'src');
-const manifestPath = resolve(process.cwd(), '../../infra/deploy/api/env.manifest.json');
+const manifestPath = resolve(process.cwd(), '../../apps/api/docker/env.manifest.json');
 const secretMountContractPath = resolve(
   process.cwd(),
-  '../../infra/deploy/api/secret-mount.contract.json',
+  '../../apps/api/docker/secret-mount.contract.json',
 );
 const envExamplePath = resolve(process.cwd(), '../../infra/deploy/.env.api.example');
 

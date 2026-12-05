@@ -326,7 +326,7 @@ test('the push path filter covers every Dockerfile input and matches the stale-r
   // 배포 입력 경로 목록(상위 배포 workflow가 main push를 받는 합집합의 web 몫).
   const paths = SERVICES.web.paths;
   for (const source of [
-    ...copySources('infra/deploy/web/Dockerfile', ''),
+    ...copySources('apps/web/docker/Dockerfile', ''),
     ...copySources('infra/deploy/user/ingress/Dockerfile', 'infra/deploy/user/ingress'),
   ]) {
     assert.ok(
@@ -336,7 +336,7 @@ test('the push path filter covers every Dockerfile input and matches the stale-r
   }
   for (const required of [
     '.dockerignore',
-    'infra/deploy/web/**',
+    'apps/web/docker/**',
     'infra/deploy/user/**',
     '.github/workflows/web-cd.yml',
   ]) {

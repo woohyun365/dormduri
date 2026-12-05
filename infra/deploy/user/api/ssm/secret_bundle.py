@@ -7,7 +7,7 @@
                                                    include(GATEWAY_FILES)로 쓴다(그 파일을 읽는 container UID 소유 0400,
                                                    compose 조각의 관측 secret mount와 같은 이름)
 
-판정 규칙은 secret-mount contract(infra/deploy/api/secret-mount.contract.json)가 소유한다: 파일 이름 = requiredFiles,
+판정 규칙은 secret-mount contract(apps/api/docker/secret-mount.contract.json)가 소유한다: 파일 이름 = requiredFiles,
 일반 파일(symlink 아님), 크기 1..maximumFileBytes, mode는 allowedFileModes, 빈 값 아님. 설치 모양은 파일 0400, 디렉터리
 0500, 소유는 contract의 runtimeUid:runtimeGid(root로 돌 때만 바꾼다). 값은 출력하지 않는다. 오류 문구는 고정이다.
 """

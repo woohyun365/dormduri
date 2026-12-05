@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 백오피스 host SSM Command document 둘(schema 2.2, backoffice-foundation D-BF13·D-BF16)을 만든다.
 // - `dormduri-backoffice-deploy`: infra/deploy/backoffice/ssm/deploy.sh + lib.sh + infra/deploy/backoffice/compose.yml + secret 묶음
-//   script(infra/deploy/user/api/ssm/secret_bundle.py의 install·verify) + infra/deploy/backoffice-api/secret-mount.contract.json.
+//   script(infra/deploy/user/api/ssm/secret_bundle.py의 install·verify) + apps/backoffice-api/docker/secret-mount.contract.json.
 //   Alloy 설정과 Alloy image 판은 담지 않는다(백오피스 관측 설정 image infra/deploy/backoffice/alloy/Dockerfile이 싣고 digest
 //   parameter로 받는다). 그래서 Renovate 관측 image PR이 이 생성본을 바꾸지 않는다.
 // - `dormduri-backoffice-bootstrap-owner`: infra/deploy/backoffice/ssm/bootstrap-owner.sh + lib.sh
@@ -40,7 +40,7 @@ export const ALLOY_CONFIG_PATH = 'infra/deploy/backoffice/alloy/config.alloy';
 export const OBSERVABILITY_CONFIG_DOCKERFILE_PATH = 'infra/deploy/backoffice/alloy/Dockerfile';
 export const OBSERVABILITY_IMAGE_PINS_PATH = 'infra/deploy/backoffice/alloy/compose.images.yml';
 export const SECRET_BUNDLE_PATH = 'infra/deploy/user/api/ssm/secret_bundle.py';
-export const SECRET_CONTRACT_PATH = 'infra/deploy/backoffice-api/secret-mount.contract.json';
+export const SECRET_CONTRACT_PATH = 'apps/backoffice-api/docker/secret-mount.contract.json';
 // bootstrap 입력. SSM allowedPattern(Java 정규식)이 먼저 거르고 script와 앱(zod)이 다시 본다. 이름은 제어 문자 없이 60자까지다.
 export const EMAIL_PATTERN = '^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\\.[A-Za-z]{2,63}$';
 export const DISPLAY_NAME_PATTERN = '^[^\\x00-\\x1f\\x7f]{1,60}$';

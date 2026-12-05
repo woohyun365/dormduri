@@ -8,19 +8,19 @@ const deployRoot = join(repoRoot, 'infra/deploy');
 const rehearsalRoot = join(repoRoot, 'infra/rehearsal');
 
 const requiredFiles = [
-  'README.md',
-  '.env.api.example',
-  '.env.api.lightsail.example',
-  '.env.api.migration.example',
-  '.env.compose.example',
-  'api/Dockerfile',
-  'api/env.manifest.json',
-  'api/secret-mount.contract.json',
-  'api/entrypoint.sh',
-  'api/healthcheck.sh',
-  'scripts/materialize-api-secret-bundle.sh',
-  'scripts/verify-api-secret-bundle.sh',
-  'scripts/install-api-secret-bundle.sh',
+  'infra/deploy/README.md',
+  'infra/deploy/.env.api.example',
+  'infra/deploy/.env.api.lightsail.example',
+  'infra/deploy/.env.api.migration.example',
+  'infra/deploy/.env.compose.example',
+  'apps/api/docker/Dockerfile',
+  'apps/api/docker/env.manifest.json',
+  'apps/api/docker/secret-mount.contract.json',
+  'apps/api/docker/entrypoint.sh',
+  'apps/api/docker/healthcheck.sh',
+  'infra/deploy/scripts/materialize-api-secret-bundle.sh',
+  'infra/deploy/scripts/verify-api-secret-bundle.sh',
+  'infra/deploy/scripts/install-api-secret-bundle.sh',
 ];
 
 const requiredRehearsalFiles = [
@@ -74,7 +74,7 @@ function proxyNginxLocations(source: string): string[] {
 describe('deployment infra', () => {
   it('keeps BE deploy files in infra/deploy and the API rehearsal candidate in infra/rehearsal', () => {
     const missingFiles = [
-      ...requiredFiles.filter((relativePath) => !existsSync(join(deployRoot, relativePath))),
+      ...requiredFiles.filter((path) => !existsSync(join(repoRoot, path))),
       ...requiredRehearsalFiles
         .filter((relativePath) => !existsSync(join(rehearsalRoot, relativePath)))
         .map((relativePath) => `infra/rehearsal/${relativePath}`),
@@ -88,7 +88,7 @@ describe('deployment infra', () => {
 
     expect(compose).toContain('api:');
     expect(compose).toContain('nginx:');
-    expect(compose).toContain('dockerfile: infra/deploy/api/Dockerfile');
+    expect(compose).toContain('dockerfile: apps/api/docker/Dockerfile');
     expect(compose).toContain('context: ../..');
     expect(compose).toContain('expose:');
     expect(compose).toContain("- '4000'");
@@ -118,7 +118,7 @@ describe('deployment infra', () => {
   });
 
   it('builds the API image from the workspace root without copying local secret surfaces', () => {
-    const dockerfile = readDeployFile('api/Dockerfile');
+    const dockerfile = readRepoFile('apps/api/docker/Dockerfile');
     const dockerignore = readRepoFile('.dockerignore');
 
     expect(dockerfile).toContain('ARG NODE_IMAGE=node:');
@@ -148,15 +148,15 @@ describe('deployment infra', () => {
   });
 
   it('checks generated runtime requirements without echoing secret values', () => {
-    const entrypoint = readDeployFile('api/entrypoint.sh');
-    const dockerfile = readDeployFile('api/Dockerfile');
+    const entrypoint = readRepoFile('apps/api/docker/entrypoint.sh');
+    const dockerfile = readRepoFile('apps/api/docker/Dockerfile');
 
     expect(entrypoint).toContain('env.manifest.json');
     expect(entrypoint).toContain('containerStartupRequired');
     expect(entrypoint).toContain('missing required env: $name');
     expect(entrypoint).not.toContain('echo "$value"');
     expect(entrypoint).not.toContain('required_env="DATABASE_URL');
-    expect(dockerfile).toContain('infra/deploy/api/env.manifest.json');
+    expect(dockerfile).toContain('apps/api/docker/env.manifest.json');
   });
 
   it('keeps release smoke aligned with the bounded public health schema', () => {
@@ -205,7 +205,7 @@ describe('deployment infra', () => {
     const apiConf = readRehearsalFile('nginx/conf.d/api.conf');
     const allowlist = readRehearsalFile('nginx/snippets/internal-metrics-allowlist.conf');
     const proxyCommon = readRehearsalFile('nginx/snippets/proxy-common.conf');
-    const healthcheck = readDeployFile('api/healthcheck.sh');
+    const healthcheck = readRepoFile('apps/api/docker/healthcheck.sh');
 
     expect(apiConf).toContain('location /api/');
     expect(apiConf).toContain('location /auth/');

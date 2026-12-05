@@ -126,7 +126,7 @@ jobs:
       # URL만 받아 만들고, 생성본은 그 사본 안의 일반 파일·디렉터리일 때만 workspace로 복사한다.
       - name: Generate the Prisma client and TypedSQL in an isolated container
         run: |
-          node_image=$(sed -n 's/^ARG NODE_IMAGE=//p' infra/deploy/backoffice-api/Dockerfile)
+          node_image=$(sed -n 's/^ARG NODE_IMAGE=//p' apps/backoffice-api/docker/Dockerfile)
           [[ $node_image =~ ^node:[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]] || { echo 'The backoffice API Dockerfile has no pinned NODE_IMAGE.' >&2; exit 1; }
           work="$RUNNER_TEMP/prisma-generate"
           mkdir "$work"
@@ -154,8 +154,8 @@ jobs:
         with:
           builder: backoffice-cd
           images: |
-            backoffice-api . --file infra/deploy/backoffice-api/Dockerfile --target runtime
-            backoffice-web . --file infra/deploy/backoffice-web/Dockerfile --target runtime
+            backoffice-api . --file apps/backoffice-api/docker/Dockerfile --target runtime
+            backoffice-web . --file apps/backoffice-web/docker/Dockerfile --target runtime
             backoffice-ingress infra/deploy/backoffice/ingress --file infra/deploy/backoffice/ingress/Dockerfile
             backoffice-observability-config infra/deploy/backoffice/alloy --file infra/deploy/backoffice/alloy/Dockerfile
 

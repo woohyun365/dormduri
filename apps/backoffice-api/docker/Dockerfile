@@ -4,14 +4,14 @@
 # migrate image), runtime과 one-off `bootstrap-owner`(dist/cli)를 같은 image로 띄운다. build context는 저장소 root다.
 ARG NODE_IMAGE=node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
 # RDS 서버 인증서를 검증하는 CA(D-AB5). 사용자 API image와 같은 서울 regional bundle과 같은 sha256 원본
-# (infra/deploy/api/rds-ca-bundle.sha256)으로 대조해 단일 루트만 넣는다. 원본이 바뀌면 두 image가 함께 바뀐다.
+# (apps/api/docker/rds-ca-bundle.sha256)으로 대조해 단일 루트만 넣는다. 원본이 바뀌면 두 image가 함께 바뀐다.
 ARG RDS_CA_BUNDLE_URL=https://truststore.pki.rds.amazonaws.com/ap-northeast-2/ap-northeast-2-bundle.pem
 
 FROM ${NODE_IMAGE} AS rds-ca
 ARG RDS_CA_BUNDLE_URL
 WORKDIR /rds-ca
 ADD ${RDS_CA_BUNDLE_URL} ap-northeast-2-bundle.pem
-COPY infra/deploy/api/rds-ca-bundle.sha256 rds-ca-bundle.sha256
+COPY apps/api/docker/rds-ca-bundle.sha256 rds-ca-bundle.sha256
 RUN awk '/-----BEGIN CERTIFICATE-----/ { n++; file = "cert-" n ".pem" } n { print > file } /-----END CERTIFICATE-----/ { close(file) }' ap-northeast-2-bundle.pem \
   && root_sha=$(awk '$2 == "root.pem" { print $1 }' rds-ca-bundle.sha256) \
   && for cert in cert-*.pem; do \
@@ -75,8 +75,8 @@ RUN apt-get update \
 COPY --from=build --chown=root:root /workspace/runtime/package.json ./package.json
 COPY --from=build --chown=root:root /workspace/runtime/node_modules ./node_modules
 COPY --from=build --chown=root:root /workspace/apps/backoffice-api/dist ./dist
-COPY --chown=root:root --chmod=0755 infra/deploy/backoffice-api/entrypoint.sh ./entrypoint.sh
-COPY --chown=root:root --chmod=0444 infra/deploy/backoffice-api/secret-mount.contract.json ./secret-mount.contract.json
+COPY --chown=root:root --chmod=0755 apps/backoffice-api/docker/entrypoint.sh ./entrypoint.sh
+COPY --chown=root:root --chmod=0444 apps/backoffice-api/docker/secret-mount.contract.json ./secret-mount.contract.json
 COPY --from=rds-ca --chmod=0444 /rds-ca/root.pem /etc/dormduri/rds-ca/root.pem
 USER dormduri
 EXPOSE 4310

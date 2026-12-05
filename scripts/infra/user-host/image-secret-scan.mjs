@@ -68,7 +68,7 @@ const API_IMAGE_PACKAGE_EXAMPLES = [
   ['credential in a URL', 'zod', 'URL 검사 test가 예시 URL을 적는다'],
 ];
 // 알려진 오탐. 종류와 image 안 경로를 함께 좁힌다(경로만으로 넓게 빼지 않는다). API image에서 실행에 쓰지 않는 저장소
-// source·test·npm cache·snakeoil key는 허용하지 않고 image에서 뺀다(infra/deploy/api/Dockerfile).
+// source·test·npm cache·snakeoil key는 허용하지 않고 image에서 뺀다(apps/api/docker/Dockerfile).
 export const ALLOWED_FINDINGS = Object.freeze([
   {
     kind: 'private key',

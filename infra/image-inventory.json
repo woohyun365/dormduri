@@ -5,49 +5,49 @@
   "images": [
     {
       "name": "api-build-node",
-      "ownerPath": "infra/deploy/api/Dockerfile",
+      "ownerPath": "apps/api/docker/Dockerfile",
       "repository": "node",
       "updateOwner": "renovate"
     },
     {
       "name": "api-dockerfile-syntax",
-      "ownerPath": "infra/deploy/api/Dockerfile",
+      "ownerPath": "apps/api/docker/Dockerfile",
       "repository": "docker/dockerfile",
       "updateOwner": "renovate"
     },
     {
       "name": "web-build-node",
-      "ownerPath": "infra/deploy/web/Dockerfile",
+      "ownerPath": "apps/web/docker/Dockerfile",
       "repository": "node",
       "updateOwner": "renovate"
     },
     {
       "name": "web-dockerfile-syntax",
-      "ownerPath": "infra/deploy/web/Dockerfile",
+      "ownerPath": "apps/web/docker/Dockerfile",
       "repository": "docker/dockerfile",
       "updateOwner": "renovate"
     },
     {
       "name": "backoffice-api-build-node",
-      "ownerPath": "infra/deploy/backoffice-api/Dockerfile",
+      "ownerPath": "apps/backoffice-api/docker/Dockerfile",
       "repository": "node",
       "updateOwner": "renovate"
     },
     {
       "name": "backoffice-api-dockerfile-syntax",
-      "ownerPath": "infra/deploy/backoffice-api/Dockerfile",
+      "ownerPath": "apps/backoffice-api/docker/Dockerfile",
       "repository": "docker/dockerfile",
       "updateOwner": "renovate"
     },
     {
       "name": "backoffice-web-build-node",
-      "ownerPath": "infra/deploy/backoffice-web/Dockerfile",
+      "ownerPath": "apps/backoffice-web/docker/Dockerfile",
       "repository": "node",
       "updateOwner": "renovate"
     },
     {
       "name": "backoffice-web-dockerfile-syntax",
-      "ownerPath": "infra/deploy/backoffice-web/Dockerfile",
+      "ownerPath": "apps/backoffice-web/docker/Dockerfile",
       "repository": "docker/dockerfile",
       "updateOwner": "renovate"
     },

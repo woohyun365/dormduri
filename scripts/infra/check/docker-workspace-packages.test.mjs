@@ -10,6 +10,7 @@ import {
   GENERATOR_COMMAND,
   IMAGES,
   renderDockerfile,
+  selectImages,
   workspaceClosure,
 } from './docker-workspace-packages.mjs';
 
@@ -255,7 +256,7 @@ test('the image Dockerfiles match the project graph of this tree', () => {
   }
 });
 
-test('the infrastructure static check and the cross-app e2e row run the check', () => {
+test('the infrastructure static check and each app image target run the check', () => {
   const check = 'scripts/infra/check/docker-workspace-packages.mjs';
   // scripts/infra/check/run.mjs --static (pnpm infra:check:static).
   const runner = read('scripts/infra/check/run.mjs');
@@ -267,11 +268,29 @@ test('the infrastructure static check and the cross-app e2e row run the check', 
     staticPart.includes(`run(process.execPath, ['${check}', '--check']);`),
     'run.mjs --static',
   );
-  // The e2e project's CI targets, which the cross-app e2e row runs next to the project graph boundary.
-  const { targets } = loadProjectGraph({ cwd: repoRoot }).nodes.e2e.data;
-  assert.equal(targets['ci:docker-workspace'].options.command, `node ${check} --check`);
+  // Each app's image target checks its own Dockerfile (apps/<app>/docker/), and the e2e project still runs the project
+  // graph boundary.
+  const { nodes } = loadProjectGraph({ cwd: repoRoot });
+  for (const image of IMAGES) {
+    const app = image.dockerfile.split('/')[1];
+    assert.equal(image.dockerfile, `apps/${app}/docker/Dockerfile`);
+    assert.equal(
+      nodes[app].data.targets['ci:image'].options.command,
+      `node ${check} --check --dockerfile ${image.dockerfile}`,
+    );
+  }
   assert.equal(
-    targets['ci:graph-boundary'].options.command,
+    nodes.e2e.data.targets['ci:graph-boundary'].options.command,
     'node scripts/ci/lanes/project-graph-boundary.mjs',
   );
+});
+
+test('a run checks every image or the one Dockerfile it names', () => {
+  assert.deepEqual(selectImages([]), IMAGES);
+  assert.deepEqual(
+    selectImages(['--dockerfile', 'apps/web/docker/Dockerfile']).map((image) => image.dockerfile),
+    ['apps/web/docker/Dockerfile'],
+  );
+  assert.throws(() => selectImages(['--dockerfile', 'infra/deploy/web/Dockerfile']), TypeError);
+  assert.throws(() => selectImages(['--dockerfile']), TypeError);
 });

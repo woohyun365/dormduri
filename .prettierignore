@@ -10,7 +10,7 @@ pnpm-lock.yaml
 !.artifacts/README.md
 
 # Generated from the API config registry; preserve generator-owned serialization.
-infra/deploy/api/env.manifest.json
+apps/api/docker/env.manifest.json
 
 # Generated SSM documents; their bytes are the AWS document hashes that the CD workflows compare.
 infra/deploy/user/ssm/dormduri-web-deploy.json

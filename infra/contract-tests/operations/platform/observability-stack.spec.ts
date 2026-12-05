@@ -100,9 +100,9 @@ describe('observability stack', () => {
 
   it('keeps the Web local rehearsal on a production standalone image and private ports', () => {
     const compose = readFileSync(join(repoRoot, 'infra/rehearsal/compose.web.yml'), 'utf8');
-    const dockerfile = readFileSync(join(repoRoot, 'infra/deploy/web/Dockerfile'), 'utf8');
+    const dockerfile = readFileSync(join(repoRoot, 'apps/web/docker/Dockerfile'), 'utf8');
 
-    expect(compose).toContain('dockerfile: infra/deploy/web/Dockerfile');
+    expect(compose).toContain('dockerfile: apps/web/docker/Dockerfile');
     expect(compose).toContain('127.0.0.1:${WEB_REHEARSAL_PORT:-3300}:3000');
     expect(compose).toContain("WEB_BFF_OPERATIONAL_LOGGING_ENABLED: '1'");
     expect(dockerfile).toContain('.next/standalone');

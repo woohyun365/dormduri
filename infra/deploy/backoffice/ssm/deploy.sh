@@ -2,7 +2,7 @@
 # dormduri-backoffice-deploy 본문(백오피스 host 묶음: admin ingress·backoffice-web·backoffice-api·Alloy, backoffice-foundation
 # D-BF16). scripts/infra/backoffice-host/ssm-document.mjs가 이 파일, ./lib.sh, ../compose.yml, secret 묶음 script
 # (infra/deploy/user/api/ssm/secret_bundle.py의 install·verify)와 secret contract
-# (infra/deploy/backoffice-api/secret-mount.contract.json)로 SSM Command document(dormduri-backoffice-deploy.json)를 만든다.
+# (apps/backoffice-api/docker/secret-mount.contract.json)로 SSM Command document(dormduri-backoffice-deploy.json)를 만든다.
 # 파라미터는 interpolationType ENV_VAR로 SSM_action·SSM_backofficeApiDigest·SSM_backofficeWebDigest·SSM_backofficeIngressDigest·
 # SSM_backofficeObservabilityConfigDigest 환경 변수로만 받는다. 임의 명령을 받지 않는다. Alloy 설정과 Alloy image 판은 document가
 # 아니라 백오피스 관측 설정 image(infra/deploy/backoffice/alloy/Dockerfile)가 싣는다. 표준 출력은 SSM 결과로 deploy role에 보이므로

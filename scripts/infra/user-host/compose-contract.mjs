@@ -633,7 +633,7 @@ function envEntries(path) {
 export function apiEnvironmentFromExamples(repoRoot) {
   const secrets = new Set(
     JSON.parse(
-      readFileSync(resolve(repoRoot, 'infra/deploy/api/secret-mount.contract.json'), 'utf8'),
+      readFileSync(resolve(repoRoot, 'apps/api/docker/secret-mount.contract.json'), 'utf8'),
     ).requiredFiles,
   );
   const excluded = new Set(['API_SECRET_HOST_CURRENT', 'SECRET_NAME_PREFIX']);

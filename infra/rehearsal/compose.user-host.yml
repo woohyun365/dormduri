@@ -10,7 +10,7 @@ services:
   web:
     build:
       context: ../../..
-      dockerfile: infra/deploy/web/Dockerfile
+      dockerfile: apps/web/docker/Dockerfile
       args:
         NEXT_PUBLIC_APP_URL: https://dormduri.com
         NEXT_PUBLIC_SENTRY_ENABLED: '0'

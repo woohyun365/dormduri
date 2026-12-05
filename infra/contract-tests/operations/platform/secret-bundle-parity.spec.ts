@@ -21,7 +21,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 // (infra/deploy/user/api/ssm/secret_bundle.py). The Node scripts stay as the rehearsal and fixture path. Both must give the
 // same pass or fail judgment on the same fixtures; the contract file owns the rules (D-AB7).
 const repoRoot = resolve(process.cwd(), '../..');
-const contractPath = join(repoRoot, 'infra/deploy/api/secret-mount.contract.json');
+const contractPath = join(repoRoot, 'apps/api/docker/secret-mount.contract.json');
 const nodeVerify = join(repoRoot, 'infra/deploy/scripts/verify-api-secret-bundle.sh');
 const pythonBundle = join(repoRoot, 'infra/deploy/user/api/ssm/secret_bundle.py');
 

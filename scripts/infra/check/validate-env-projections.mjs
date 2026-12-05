@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const readRepoFile = (path) => readFileSync(resolve(repoRoot, path), 'utf8');
-const manifest = JSON.parse(readRepoFile('infra/deploy/api/env.manifest.json'));
-const secretMountContract = JSON.parse(readRepoFile('infra/deploy/api/secret-mount.contract.json'));
+const manifest = JSON.parse(readRepoFile('apps/api/docker/env.manifest.json'));
+const secretMountContract = JSON.parse(readRepoFile('apps/api/docker/secret-mount.contract.json'));
 const failures = [];
 
 function parseEnvKeys(path) {
@@ -125,20 +125,20 @@ reportMissing(
   missing(migrationExampleKeys, migrationKeys),
 );
 
-const entrypoint = readRepoFile('infra/deploy/api/entrypoint.sh');
-const apiDockerfile = readRepoFile('infra/deploy/api/Dockerfile');
+const entrypoint = readRepoFile('apps/api/docker/entrypoint.sh');
+const apiDockerfile = readRepoFile('apps/api/docker/Dockerfile');
 const apiCompose = readRepoFile('infra/rehearsal/compose.api.yml');
 if (!entrypoint.includes('containerStartupRequired') || !entrypoint.includes('env.manifest.json')) {
   failures.push('API entrypoint does not consume the generated runtime projection');
 }
-if (!apiDockerfile.includes('infra/deploy/api/env.manifest.json')) {
+if (!apiDockerfile.includes('apps/api/docker/env.manifest.json')) {
   failures.push('API image does not copy the generated env manifest');
 }
 if (!apiCompose.includes('API_RUNTIME_ENV_FILE')) {
   failures.push('API compose does not expose an explicit runtime env file projection');
 }
 
-const webDockerfile = readRepoFile('infra/deploy/web/Dockerfile');
+const webDockerfile = readRepoFile('apps/web/docker/Dockerfile');
 if (!webDockerfile.includes('type=secret,id=sentry_auth_token')) {
   failures.push('Web build secret is not injected through BuildKit secret mount');
 }

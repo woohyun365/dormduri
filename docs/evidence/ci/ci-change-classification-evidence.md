@@ -368,16 +368,16 @@ import하는 저장소 script가 그 lane을 켜지 않는 경로를 찾았습�
 package script, Web image build, lane package 파일의 import와 경로 참조에서 출발해 import closure를 따라가는 test를 두었습니다.
 규칙은 [CI surface ownership](../../development/ci/ci-surface-ownership.md)이 소유합니다.
 
-| 발견 회차 | Script                                                                                           | 실행·참조 경로                                         | 구분                                        |
-| --------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------- |
-| 1차       | `scripts/artifacts/paths.mjs`                                                                    | `pnpm infra:check` import                              | #537이 만든 공백                            |
-| 1차       | `scripts/ci/lanes/run-timed-command.mjs`                                                         | Web·API step wrapper                                   | 기존 공백                                   |
-| 1차       | `scripts/ci/lanes/repo-policy-test-files.mjs`                                                    | `pnpm infra:check` import                              | 기존 공백                                   |
-| 2차       | `scripts/observability/sentry/check-build.mjs`, `scripts/ci/product/prepare-next-standalone.mjs` | Web job의 pnpm script, Playwright smoke·Web Dockerfile | 기존 공백                                   |
-| 2차       | `scripts/infra/compose/profile.mjs`, `scripts/observability/production/environment.mjs`          | API job의 `pnpm infra:compose`와 그 import             | 기존 공백                                   |
-| 3차       | `scripts/artifacts/paths.mjs`                                                                    | API stress harness import                              | #537이 만든 공백(전에는 fail-open으로 실행) |
-| 3차       | `scripts/observability/rehearsal/web-bff.mjs`                                                    | API operations test가 경로로 읽음                      | 기존 공백                                   |
-| 3차       | `scripts/ci/lanes/run-timed-command.mjs`                                                         | Storybook step wrapper                                 | 기존 공백                                   |
+| 발견 회차 | Script                                                                                         | 실행·참조 경로                                         | 구분                                        |
+| --------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------- |
+| 1차       | `scripts/artifacts/paths.mjs`                                                                  | `pnpm infra:check` import                              | #537이 만든 공백                            |
+| 1차       | `scripts/ci/lanes/run-timed-command.mjs`                                                       | Web·API step wrapper                                   | 기존 공백                                   |
+| 1차       | `scripts/ci/lanes/repo-policy-test-files.mjs`                                                  | `pnpm infra:check` import                              | 기존 공백                                   |
+| 2차       | `scripts/observability/sentry/check-build.mjs`, `apps/web/scripts/prepare-next-standalone.mjs` | Web job의 pnpm script, Playwright smoke·Web Dockerfile | 기존 공백                                   |
+| 2차       | `scripts/infra/compose/profile.mjs`, `scripts/observability/production/environment.mjs`        | API job의 `pnpm infra:compose`와 그 import             | 기존 공백                                   |
+| 3차       | `scripts/artifacts/paths.mjs`                                                                  | API stress harness import                              | #537이 만든 공백(전에는 fail-open으로 실행) |
+| 3차       | `scripts/observability/rehearsal/web-bff.mjs`                                                  | API operations test가 경로로 읽음                      | 기존 공백                                   |
+| 3차       | `scripts/ci/lanes/run-timed-command.mjs`                                                       | Storybook step wrapper                                 | 기존 공백                                   |
 
 - 회차마다 test를 먼저 실패시킨 뒤(1차 4건, 2차 4건, 3차 3건) 규칙을 추가했습니다.
 - 3차 회차의 mutation 9건은 모두 test 실패로 잡혔습니다.

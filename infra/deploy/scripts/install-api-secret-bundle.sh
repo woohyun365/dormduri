@@ -19,7 +19,7 @@ case "$command" in
     trap 'rm -rf "$incoming"' EXIT HUP INT TERM
     cp -R "$candidate_directory" "$incoming"
     if [ "$(id -u)" -eq 0 ]; then
-      runtime_gid=$(node -p "require('${API_SECRET_MOUNT_CONTRACT:-$script_directory/../api/secret-mount.contract.json}').runtimeGid")
+      runtime_gid=$(node -p "require('${API_SECRET_MOUNT_CONTRACT:-$script_directory/../../../apps/api/docker/secret-mount.contract.json}').runtimeGid")
       chown -R "root:$runtime_gid" "$incoming"
       find "$incoming" -type d -exec chmod 0750 {} +
       find "$incoming" -type f -exec chmod 0440 {} +

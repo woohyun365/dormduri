@@ -23,7 +23,7 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - .dockerignore
-      - infra/deploy/api/**
+      - apps/api/docker/**
       - infra/db/**
       - infra/deploy/user/api/**
       - infra/deploy/user/ssm/lib.sh
@@ -57,15 +57,15 @@ on:
       - apps/backoffice-api/**
       - apps/backoffice-web/**
       - packages/eslint-config/**
-      - infra/deploy/api/rds-ca-bundle.sha256
+      - apps/api/docker/rds-ca-bundle.sha256
       - infra/deploy/backoffice/**
-      - infra/deploy/backoffice-api/**
-      - infra/deploy/backoffice-web/**
+      - apps/backoffice-api/docker/**
+      - apps/backoffice-web/docker/**
       - infra/deploy/user/api/ssm/secret_bundle.py
       - .github/workflows/backoffice-cd.yml
       - apps/web/**
-      - scripts/ci/product/prepare-next-standalone.mjs
-      - infra/deploy/web/**
+      - apps/web/scripts/prepare-next-standalone.mjs
+      - apps/web/docker/**
       - infra/deploy/user/**
       - .github/workflows/web-cd.yml
   workflow_dispatch:

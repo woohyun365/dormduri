@@ -10,7 +10,7 @@ const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 // No mode runs everything (local `pnpm infra:check`). `--static` runs the infra and observability script tests and the
 // static validators (local `pnpm infra:check:static`). `--static-checks` runs the validators but not the script tests
 // and the Dockerfile workspace check: in CI those belong to their own Nx targets (the scripts/infra and
-// scripts/observability projects' `ci:test`, the e2e project's `ci:docker-workspace`), so each runs once per CI run.
+// scripts/observability projects' `ci:test`, each app's `ci:image`), so each runs once per CI run.
 export const INFRA_CHECK_MODES = Object.freeze(['--static', '--static-checks', '--runtime']);
 
 // The script tests a mode runs (scripts/ci/lanes/test-ownership.mjs reads it to find which CI target runs a test).

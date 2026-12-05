@@ -124,7 +124,7 @@ jobs:
       # workspace로 복사한다(data로만 build context에 들어감).
       - name: Generate the Prisma client and TypedSQL in an isolated container
         run: |
-          node_image=$(sed -n 's/^ARG NODE_IMAGE=//p' infra/deploy/api/Dockerfile)
+          node_image=$(sed -n 's/^ARG NODE_IMAGE=//p' apps/api/docker/Dockerfile)
           [[ $node_image =~ ^node:[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]] || { echo 'The API Dockerfile has no pinned NODE_IMAGE.' >&2; exit 1; }
           work="$RUNNER_TEMP/prisma-generate"
           mkdir "$work"
@@ -152,8 +152,8 @@ jobs:
         with:
           builder: api-cd
           images: |
-            api . --file infra/deploy/api/Dockerfile --target runtime
-            api-migrate . --file infra/deploy/api/Dockerfile --target migrate
+            api . --file apps/api/docker/Dockerfile --target runtime
+            api-migrate . --file apps/api/docker/Dockerfile --target migrate
             observability-config infra/observability --file infra/observability/Dockerfile
 
       # 배포 판정(scripts/infra/deploy/deploy-plan.mjs): serving 기록 대비 lockfile 밖 배포 입력이 같고 runtime manifest도 같으면

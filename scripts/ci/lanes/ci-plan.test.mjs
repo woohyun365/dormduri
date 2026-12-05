@@ -206,14 +206,7 @@ test('a lockfile change adds every CI target of the type:e2e projects that proje
         graph,
       }),
     ].sort(),
-    [
-      'e2e:ci:docker-workspace',
-      'e2e:ci:graph-boundary',
-      'e2e:ci:lint',
-      'e2e:ci:test',
-      'e2e:ci:typecheck',
-      'web:ci:lint',
-    ],
+    ['e2e:ci:graph-boundary', 'e2e:ci:lint', 'e2e:ci:test', 'e2e:ci:typecheck', 'web:ci:lint'],
   );
   assert.deepEqual(
     [

@@ -2,7 +2,7 @@
 // user host 배포 SSM Command document 둘(schema 2.2)을 만든다(D-AB11).
 // - `dormduri-web-deploy`: infra/deploy/user/ssm/deploy.sh + lib.sh + infra/deploy/user/compose.yml(web 묶음 조각)
 // - `dormduri-api-deploy`: infra/deploy/user/api/ssm/deploy-api.sh + 같은 lib.sh + infra/deploy/user/api/compose.yml(API 묶음
-//   조각) + secret_bundle.py + infra/deploy/api/secret-mount.contract.json
+//   조각) + secret_bundle.py + apps/api/docker/secret-mount.contract.json
 // 결과 JSON은 tracked 파일이고 그 바이트의 sha256이 AWS document Hash와 같다. CD는 배포 전에 AWS document Hash와 이 파일의
 // sha256을 대조한다. document 생성·갱신은 Owner가 한다(CD role에는 갱신 권한이 없다). 본문의 `documentSource`는 원본 파일들의
 // sha256이라 host release 기록이 어느 원본으로 띄웠는지 남긴다. Systems Manager document 크기 한도는 64 KB다(AWS General
@@ -27,7 +27,7 @@ export const API_DOCUMENT_PATH = 'infra/deploy/user/api/ssm/dormduri-api-deploy.
 export const API_SCRIPT_PATH = 'infra/deploy/user/api/ssm/deploy-api.sh';
 export const API_COMPOSE_PATH = 'infra/deploy/user/api/compose.yml';
 export const SECRET_BUNDLE_PATH = 'infra/deploy/user/api/ssm/secret_bundle.py';
-export const SECRET_CONTRACT_PATH = 'infra/deploy/api/secret-mount.contract.json';
+export const SECRET_CONTRACT_PATH = 'apps/api/docker/secret-mount.contract.json';
 export const DIGEST_PATTERN = '^sha256:[a-f0-9]{64}$';
 export const ACTIONS = Object.freeze(['deploy', 'rollback', 'maintenance']);
 export const DOCUMENT_SIZE_LIMIT = 64 * 1024;

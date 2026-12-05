@@ -27,7 +27,7 @@ const E2E = 'apps/web/e2e/smoke.spec.ts';
 const VITEST_CONFIG = 'apps/web/vitest.config.ts';
 const FE_PAGE = 'apps/web/src/app/page.tsx';
 const BFF_ROUTE = 'apps/web/src/app/api/chat/route.ts';
-const DEPLOY = 'infra/deploy/api/Dockerfile';
+const DEPLOY = 'apps/api/docker/Dockerfile';
 
 const AREA_CHECKS = LIFECYCLE_CHECKS.filter((check) => check.name === 'area-criteria');
 

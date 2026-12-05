@@ -145,7 +145,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 
 운영 user host에서는 2~6을 API 배포 SSM document(`dormduri-api-deploy`, 본문 `infra/deploy/user/api/ssm/deploy-api.sh`)가
 한 번에 실행한다. migrate image의 one-off 넷(`migrate` → `grant` → `smoke` → `outbox`,
-`infra/deploy/api/migrate-entrypoint.sh`)이 모두 통과해야 옛 API container를 멈추고 새 container를 시작한다. 새
+`apps/api/docker/migrate-entrypoint.sh`)이 모두 통과해야 옛 API container를 멈추고 새 container를 시작한다. 새
 container가 readiness나 host 안 smoke(ingress private listener를 거친 공개 열람 응답)를 통과하지 못하면 직전 release로
 되돌리고, 직전 release가 없으면 API를 내린 채 끝낸다. 2의 시작 시각은 root 전용 host log
 (`/opt/dormduri/state/deploy-api.log`)에 남는다. 위 `pnpm api:db:*` 명령은 같은 script의 local·CI 진입점이다.
@@ -234,7 +234,7 @@ Restore drill smoke는 migration 연결로 PostgreSQL major(기본 18), 마지�
 실행하며 production source DB를 수정하지 않는다. 실제 실행 전에는 `infra/runbooks/operations/database/backup-restore.md`에
 따라 restore source와 cleanup evidence를 준비한다. Production drill은 user host에서 배포한 migrate image의 `restore-drill`
 명령으로 부른다. 그 명령이 host role이 쓴 secret 파일 넷을 읽고, URL 넷의 host가 `RESTORE_DRILL_EXPECTED_HOST`(복원 endpoint)이며
-`RESTORE_DRILL_SOURCE_HOST`(원본 endpoint)와 다른지 본 뒤 아래 이름으로 넘긴다(`infra/deploy/api/migrate-entrypoint.sh`).
+`RESTORE_DRILL_SOURCE_HOST`(원본 endpoint)와 다른지 본 뒤 아래 이름으로 넘긴다(`apps/api/docker/migrate-entrypoint.sh`).
 
 Required env for real smoke:
 
@@ -285,8 +285,8 @@ Dry-run output도 secret value를 출력하지 않는다.
 
 RDS parameter group의 `rds.force_ssl = 1`이 평문 연결을 거부하고, 모든 client가 서버 인증서와 host 이름을 검증한다.
 
-- CA: API·migrate image와 백오피스 API image(`infra/deploy/backoffice-api/Dockerfile`의 같은 `rds-ca` stage)가 AWS RDS 서울 regional CA 묶음(`ap-northeast-2-bundle.pem`)에서 꺼낸 단일 루트를 `/etc/dormduri/rds-ca/root.pem`(0444)에 둔다.
-  `infra/deploy/api/Dockerfile`의 `rds-ca` stage가 묶음을 받아 `infra/deploy/api/rds-ca-bundle.sha256`(묶음과 꺼낸
+- CA: API·migrate image와 백오피스 API image(`apps/backoffice-api/docker/Dockerfile`의 같은 `rds-ca` stage)가 AWS RDS 서울 regional CA 묶음(`ap-northeast-2-bundle.pem`)에서 꺼낸 단일 루트를 `/etc/dormduri/rds-ca/root.pem`(0444)에 둔다.
+  `apps/api/docker/Dockerfile`의 `rds-ca` stage가 묶음을 받아 `apps/api/docker/rds-ca-bundle.sha256`(묶음과 꺼낸
   루트)으로 대조하므로 묶음이 바뀌면 build가 멈춘다. CA 파일은 repo에 넣지 않는다. 여러 인증서 묶음은 Prisma CLI가
   읽지 못해 단일 루트를 쓴다.
 - Secret에 저장하는 URL 형식:

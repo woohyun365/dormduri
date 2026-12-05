@@ -11,7 +11,7 @@ import {
 } from './env.schema';
 
 const repoRoot = resolve(process.cwd(), '../..');
-const dockerfile = readFileSync(resolve(repoRoot, 'infra/deploy/web/Dockerfile'), 'utf8');
+const dockerfile = readFileSync(resolve(repoRoot, 'apps/web/docker/Dockerfile'), 'utf8');
 const rehearsalCompose = readFileSync(resolve(repoRoot, 'infra/rehearsal/compose.web.yml'), 'utf8');
 const userHostCompose = readFileSync(resolve(repoRoot, 'infra/deploy/user/compose.yml'), 'utf8');
 

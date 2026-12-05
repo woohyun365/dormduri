@@ -15,7 +15,7 @@ Lightsail secret delivery의 AWS-account-free candidate/activation/rollback faul
 
 `compose.api.yml`과 `nginx/`는 API 개발 rehearsal(stress, full-stack)이 base로 쓰는 API·nginx production-neutral runtime
 candidate다(profile `api-base`, 분류 `production-candidate`). 운영 배포 입력이 아니어서 `infra/deploy/`가 아니라 이 디렉터리에
-두고, API image는 운영과 같은 `infra/deploy/api/Dockerfile`로 build한다. `compose.api.yml`은 API와 nginx의 공통 runtime shape만
+두고, API image는 운영과 같은 `apps/api/docker/Dockerfile`로 build한다. `compose.api.yml`은 API와 nginx의 공통 runtime shape만
 정의하고 다음 항목은 다른 owner가 합성한다.
 
 - product container resource budget, network overlay: `compose.api.runtime.yml`

@@ -18,10 +18,10 @@ const lightsailEnvExamplePath = resolve(
 );
 const secretMountContractPath = resolve(
   process.cwd(),
-  '../../infra/deploy/api/secret-mount.contract.json',
+  '../../apps/api/docker/secret-mount.contract.json',
 );
-const manifestPath = resolve(process.cwd(), '../../infra/deploy/api/env.manifest.json');
-const entrypointPath = resolve(process.cwd(), '../../infra/deploy/api/entrypoint.sh');
+const manifestPath = resolve(process.cwd(), '../../apps/api/docker/env.manifest.json');
+const entrypointPath = resolve(process.cwd(), '../../apps/api/docker/entrypoint.sh');
 
 function envKeys(path: string): Set<string> {
   return new Set(

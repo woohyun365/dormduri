@@ -213,7 +213,7 @@ function secretMountProblems(name, service, { sourceRoot, target, files }) {
   return problems;
 }
 
-// pins: { alloy: <image reference> }. contract는 infra/deploy/backoffice-api/secret-mount.contract.json이다.
+// pins: { alloy: <image reference> }. contract는 apps/backoffice-api/docker/secret-mount.contract.json이다.
 export function checkBackofficeCompose(config, { contract, pins = {}, environment }) {
   const services = config.services ?? {};
   const problems = [];
@@ -308,7 +308,7 @@ export function checkBackofficeCompose(config, { contract, pins = {}, environmen
 export function readSecretContract(repoRoot) {
   return JSON.parse(
     readFileSync(
-      resolve(repoRoot, 'infra/deploy/backoffice-api/secret-mount.contract.json'),
+      resolve(repoRoot, 'apps/backoffice-api/docker/secret-mount.contract.json'),
       'utf8',
     ),
   );

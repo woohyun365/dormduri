@@ -723,7 +723,7 @@ test('the fragments use host absolute paths only and only the web fragment names
 test('the API environment is the Lightsail example and the runtime example keys it follows, without secrets', () => {
   const environment = apiEnvironmentFromExamples(repoRoot);
   const contract = JSON.parse(
-    readFileSync(resolve(repoRoot, 'infra/deploy/api/secret-mount.contract.json'), 'utf8'),
+    readFileSync(resolve(repoRoot, 'apps/api/docker/secret-mount.contract.json'), 'utf8'),
   );
   for (const key of contract.requiredFiles) assert.equal(key in environment, false, key);
   assert.equal(environment.SECRET_SOURCE, 'mounted-files');
@@ -745,7 +745,7 @@ function rehearsalOf(production) {
     name: `dormduri-user-host-rehearsal_${API_TRANSIT.key}`,
     ipam: {},
   };
-  rehearsal.services.web.build = { context: '/repo', dockerfile: 'infra/deploy/web/Dockerfile' };
+  rehearsal.services.web.build = { context: '/repo', dockerfile: 'apps/web/docker/Dockerfile' };
   rehearsal.services.ingress.build = { context: '/repo/infra/deploy/user/ingress' };
   rehearsal.services.ingress.ports = [
     { target: 8080, published: '8180', host_ip: '127.0.0.1', protocol: 'tcp' },

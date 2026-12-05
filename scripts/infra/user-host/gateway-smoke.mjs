@@ -236,7 +236,7 @@ function renderAccess(repoRoot, directory, bundle) {
       '-I',
       resolve(repoRoot, 'infra/deploy/user/api/ssm/secret_bundle.py'),
       'observability',
-      resolve(repoRoot, 'infra/deploy/api/secret-mount.contract.json'),
+      resolve(repoRoot, 'apps/api/docker/secret-mount.contract.json'),
       directory,
     ],
     { input: JSON.stringify(bundle), encoding: 'utf8' },

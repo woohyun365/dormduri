@@ -190,7 +190,7 @@ test('the area judgment of one path is exported for the area-criteria check', (t
     'be',
     'security-privacy',
   ]);
-  const none = matchReviewCriteriaPath('infra/deploy/api/Dockerfile', catalog);
+  const none = matchReviewCriteriaPath('infra/observability/compose.base.yml', catalog);
   assert.deepEqual(none.areas, []);
   assert.deepEqual(none.documents, []);
 });

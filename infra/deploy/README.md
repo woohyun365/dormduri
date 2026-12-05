@@ -155,7 +155,7 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
 ### API 배포 명령(SSM document)
 
 - `user/api/ssm/deploy-api.sh`가 원본이다. 같은 생성 script가 이 파일, 공통 `user/ssm/lib.sh`, `user/api/compose.yml`,
-  `secret_bundle.py`와 `api/secret-mount.contract.json`을 묶어 `user/api/ssm/dormduri-api-deploy.json`을 만든다. 두
+  `secret_bundle.py`와 `apps/api/docker/secret-mount.contract.json`을 묶어 `user/api/ssm/dormduri-api-deploy.json`을 만든다. 두
   document는 64 KB 한도 안이어야 하고, 생성 script가 넘으면 멈춘다.
 - 입력은 `action`(`deploy`·`rollback`·`maintenance`)과 digest 셋 `apiDigest`·`apiMigrateDigest`·`observabilityConfigDigest`다.
   셋 중 하나라도 없거나 형식이 틀리면 `RESULT=rejected reason=digest`(exit 2)다. Web document와 같은 host lock을 쓴다.
@@ -200,7 +200,7 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
 절차·운영자 접속·경보 대응은 [백오피스 단계 배포](../runbooks/release/backoffice-stage-deploy.md)가 소유한다.
 
 - Compose project `dormduri-backoffice`(`backoffice/compose.yml`): admin ingress(`backoffice/ingress`, nginx), `backoffice-web`
-  (Next.js standalone, `backoffice-web/Dockerfile`), `backoffice-api`(`backoffice-api/Dockerfile`, migration 없음), one-off
+  (Next.js standalone, `apps/backoffice-web/docker/Dockerfile`), `backoffice-api`(`apps/backoffice-api/docker/Dockerfile`, migration 없음), one-off
   `bootstrap-owner`(profile `bootstrap`, 같은 API image, log driver none), Alloy(profile `observability`, Docker socket·host 경로
   읽기 전용). Alloy 설정과 Alloy image 판은 백오피스 관측 설정 image(`backoffice/alloy/Dockerfile`, FROM scratch, build context
   `backoffice/alloy/`: `config.alloy`와 판 조각 `compose.images.yml`)가 싣고, 배포 document의 관측 단계만 펼친 판 조각을 compose 뒤에
@@ -213,7 +213,7 @@ Ingress(`user/ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 �
   Alloy의 RDS·AWS·user host 수신 경로). User host 대역(10.217.10~12.0/28)·Docker 기본 pool·AWS 기본 VPC와 겹치지 않는다.
 - Secret은 Secrets Manager `/dormduri/production/backoffice` 하나를 host role이 꺼내 release마다 파일로 둔다: key 여섯
   (`/opt/dormduri/secrets/backoffice/releases/<release>`, UID 10001 소유 0400, 디렉터리 0500, API container는 그 가운데 넷만 파일 단위로
-  mount)과 Alloy가 읽는 셋의 사본(metrics token, 수신 주소·token, `.../observability/<release>`, root 소유 0400). contract는 `backoffice-api/secret-mount.contract.json`이다.
+  mount)과 Alloy가 읽는 셋의 사본(metrics token, 수신 주소·token, `.../observability/<release>`, root 소유 0400). contract는 `apps/backoffice-api/docker/secret-mount.contract.json`이다.
 - Host 경로: `/opt/dormduri/state`(root 0700, 기록 `current`·`previous`·lock·host log, Alloy가 mount하는 설정 디렉터리 목록
   `observability`), `/opt/dormduri/releases/backoffice/<release>`(compose·기록 사본. `recordFormat=2` 전 release는 옆 `alloy/`에 Alloy 설정),
   `/opt/dormduri/observability/config/<digest>/`(관측 설정 image를 펼친 Alloy 설정과 판 조각). 기록은 `recordFormat=2`부터 관측
@@ -288,7 +288,7 @@ pnpm infra:env:check
 - `.env.api.migration.example`: one-off migration/admin credential 이름
 - `.env.compose.example`: image tag, nginx bind와 같은 Compose interpolation(local 복사본 자리는 API rehearsal 후보의 project
   디렉터리 `infra/rehearsal/.env`, [API runtime candidate](../rehearsal/README.md#api-runtime-candidate))
-- `api/env.manifest.json`: 값이 없는 machine-readable required/secret/target projection
+- `apps/api/docker/env.manifest.json`: 값이 없는 machine-readable required/secret/target projection
 
 `SECRET_SOURCE=env`에서는 entrypoint가 required runtime secret의 존재를 먼저 확인한다.
 `SECRET_SOURCE=mounted-files`에서는 non-secret runtime key와 read-only mount contract만 entrypoint가
@@ -313,10 +313,10 @@ Web image는 공개 가능한 `NEXT_PUBLIC_*`만 build arg로 고정한다. Serv
 
 ## Candidate 검증
 
-App image Dockerfile 넷(`api/`·`backoffice-api/`·`web/`·`backoffice-web/`)의 workspace package 줄(`deps` stage의 `package.json`
+App image Dockerfile 넷(`apps/<app>/docker/Dockerfile`: `api`·`backoffice-api`·`web`·`backoffice-web`)의 workspace package 줄(`deps` stage의 `package.json`
 COPY, build stage의 source COPY와 library tsc build)은 `# BEGIN workspace …`·`# END workspace …` 주석 사이에 있고, Nx project
 graph에서 image마다 고른 project로 `node scripts/infra/check/docker-workspace-packages.mjs --write`가 만든다. 손으로 고치지 않는다.
-`--check`는 local `pnpm infra:check:static`과 CI e2e project의 `ci:docker-workspace` target(`e2e` 행)이 돌리고, block 밖의 `COPY`·`ADD`가 build
+`--check`는 local `pnpm infra:check:static`(image 전부)과 CI의 app마다 `ci:image` target(그 app 행, 자기 Dockerfile만)이 돌리고, block 밖의 `COPY`·`ADD`가 build
 context에서 workspace project(그 root·`package.json`, 그 위 디렉터리, 그것에 맞는 pattern)를 가져와도 실패한다(원본 여럿·JSON 배열
 형식·이어진 줄 포함. `--from` stage 복사와 build 변수 원본은 판정하지 않는다). 새 library가 image에 들면 그 경로를 그 image를 배포하는 서비스의 배포 입력 경로 목록(`scripts/infra/deploy/deploy-plan.mjs`
 `SERVICES`, 승인 대기 중 더 새 변경 확인 `scripts/infra/user-host/deploy-inputs-current.sh`도 읽음)과 상위 배포 workflow의

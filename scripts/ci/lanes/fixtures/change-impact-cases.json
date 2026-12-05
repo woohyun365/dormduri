@@ -128,10 +128,9 @@
   },
   {
     "name": "api-container",
-    "paths": ["infra/deploy/api/Dockerfile"],
+    "paths": ["apps/api/docker/Dockerfile"],
     "rows": [
       "api",
-      "e2e",
       "infra-contract-tests",
       "infra-scripts",
       "repo-policy",
@@ -201,11 +200,10 @@
   },
   {
     "name": "web-container",
-    "paths": ["infra/deploy/web/Dockerfile"],
+    "paths": ["apps/web/docker/Dockerfile"],
     "rows": [
+      "web",
       "web-unit",
-      "api",
-      "e2e",
       "infra-contract-tests",
       "infra-scripts",
       "repo-policy",
@@ -336,8 +334,8 @@
   },
   {
     "name": "web-standalone-prepare",
-    "paths": ["scripts/ci/product/prepare-next-standalone.mjs"],
-    "rows": ["web", "e2e", "infra-scripts", "repo-policy", "repo-tools", "agent-workflow"]
+    "paths": ["apps/web/scripts/prepare-next-standalone.mjs"],
+    "rows": ["web", "web-unit", "e2e"]
   },
   {
     "name": "web-sentry-build-check",

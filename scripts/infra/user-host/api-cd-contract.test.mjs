@@ -176,8 +176,8 @@ test('every assumed role ID is masked by the web-cd mask script before the actio
 
 // image마다 build 명령(Dockerfile·target·build context)과 OCI layout 이름. 관측 설정 image는 FROM scratch 한 stage다(D-AB14).
 const BUILDS = [
-  { name: 'api', file: 'infra/deploy/api/Dockerfile', target: 'runtime', context: '.' },
-  { name: 'api-migrate', file: 'infra/deploy/api/Dockerfile', target: 'migrate', context: '.' },
+  { name: 'api', file: 'apps/api/docker/Dockerfile', target: 'runtime', context: '.' },
+  { name: 'api-migrate', file: 'apps/api/docker/Dockerfile', target: 'migrate', context: '.' },
   {
     name: 'observability-config',
     file: 'infra/observability/Dockerfile',
@@ -332,7 +332,7 @@ function generateStepProblems(job) {
       cwd: repoRoot,
       encoding: 'utf8',
     });
-    const expected = /^ARG NODE_IMAGE=(\S+)$/mu.exec(read('infra/deploy/api/Dockerfile'))?.[1];
+    const expected = /^ARG NODE_IMAGE=(\S+)$/mu.exec(read('apps/api/docker/Dockerfile'))?.[1];
     if (!expected || value !== expected)
       problems.push('node_image is not the API Dockerfile NODE_IMAGE');
   }
@@ -428,7 +428,7 @@ test('the generate step check rejects variants that reach the runner or skip a g
     ),
     'no file type guard': swap(/\n {10}\[ -z "\$\(find .*\n/u.exec(JOBS.build)[0], '\n'),
     'node_image from elsewhere': swap(
-      "node_image=$(sed -n 's/^ARG NODE_IMAGE=//p' infra/deploy/api/Dockerfile)",
+      "node_image=$(sed -n 's/^ARG NODE_IMAGE=//p' apps/api/docker/Dockerfile)",
       'node_image=node:26@sha256:' + '0'.repeat(64),
     ),
     'step env': swap(
@@ -777,11 +777,11 @@ const expand = (sources) =>
 const INPUTS = {
   'web-cd': new Set([
     ...expand([
-      ...copySources(repoRoot, 'infra/deploy/web/Dockerfile', ''),
+      ...copySources(repoRoot, 'apps/web/docker/Dockerfile', ''),
       ...copySources(repoRoot, 'infra/deploy/user/ingress/Dockerfile', 'infra/deploy/user/ingress'),
       'infra/deploy/user/ingress',
     ]),
-    'infra/deploy/web/Dockerfile',
+    'apps/web/docker/Dockerfile',
     '.dockerignore',
     SCRIPT_PATH,
     LIB_PATH,
@@ -792,9 +792,9 @@ const INPUTS = {
     ...expand(localActions(read('.github/workflows/web-cd.yml'))),
   ]),
   'api-cd': new Set([
-    ...expand(copySources(repoRoot, 'infra/deploy/api/Dockerfile', '')),
+    ...expand(copySources(repoRoot, 'apps/api/docker/Dockerfile', '')),
     ...expand(copySources(repoRoot, 'infra/observability/Dockerfile', 'infra/observability')),
-    'infra/deploy/api/Dockerfile',
+    'apps/api/docker/Dockerfile',
     'infra/observability/Dockerfile',
     '.dockerignore',
     API_SCRIPT_PATH,

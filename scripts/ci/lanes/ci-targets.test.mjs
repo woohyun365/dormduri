@@ -154,6 +154,7 @@ test('test commands resolve through pnpm scripts, sh -c, timed commands and the 
   );
   assert.deepEqual(timed.sort(), [
     'apps/web/test/contracts/home-dashboard-e2e-fixture.test.mjs',
+    'apps/web/test/contracts/prepare-next-standalone.test.mjs',
     'apps/web/test/contracts/web-vitest-project-ownership.test.mjs',
   ]);
   assert.deepEqual(commandTestFiles(context, 'apps/web', 'eslint && next build'), []);

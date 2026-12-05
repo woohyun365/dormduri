@@ -2,7 +2,7 @@
 set -eu
 umask 077
 
-contract_path="${API_SECRET_MOUNT_CONTRACT:-$(dirname "$0")/../api/secret-mount.contract.json}"
+contract_path="${API_SECRET_MOUNT_CONTRACT:-$(dirname "$0")/../../../apps/api/docker/secret-mount.contract.json}"
 source_directory="${1:?source fixture directory is required}"
 output_directory="${2:?candidate output directory is required}"
 

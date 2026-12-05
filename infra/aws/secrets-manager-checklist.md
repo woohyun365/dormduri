@@ -32,10 +32,10 @@ Lightsail instance는 EC2 instance profile과 같은 workload service role을 �
 
 | Secret 이름                          | Key                                                                                                              | 읽는 주체                                   |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `/dormduri/production/api/runtime`   | `infra/deploy/api/secret-mount.contract.json`의 `requiredFiles` 17개                                             | host role(API 배포 document, restore drill) |
+| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 17개                                              | host role(API 배포 document, restore drill) |
 | `/dormduri/production/api/migration` | `MIGRATION_DATABASE_URL`                                                                                         | host role(migrate one-off, restore drill)   |
 | `/dormduri/production/observability` | `SLACK_ALERT_WEBHOOK_URL`, `GRAFANA_ADMIN_PASSWORD`, 선택 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` | host role(관측 배포)                        |
-| `/dormduri/production/backoffice`    | `infra/deploy/backoffice-api/secret-mount.contract.json`의 `requiredFiles` 6개                                   | 백오피스 host role(백오피스 배포 document)  |
+| `/dormduri/production/backoffice`    | `apps/backoffice-api/docker/secret-mount.contract.json`의 `requiredFiles` 6개                                    | 백오피스 host role(백오피스 배포 document)  |
 | RDS 관리 master secret(이름은 RDS)   | master user                                                                                                      | 사람(break-glass)만                         |
 
 - 각 묶음의 `SecretString`은 key를 이름으로 갖는 JSON object다. 값은 비어 있지 않은 문자열이다.

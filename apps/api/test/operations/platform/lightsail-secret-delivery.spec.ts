@@ -14,11 +14,12 @@ import { createApiDeploymentEnvManifest } from '../../../src/config/manifest/dep
 
 const repoRoot = resolve(process.cwd(), '../..');
 const deployRoot = join(repoRoot, 'infra/deploy');
-const contractPath = join(deployRoot, 'api/secret-mount.contract.json');
+const apiDockerRoot = join(repoRoot, 'apps/api/docker');
+const contractPath = join(apiDockerRoot, 'secret-mount.contract.json');
 const materializeScript = join(deployRoot, 'scripts/materialize-api-secret-bundle.sh');
 const verifyScript = join(deployRoot, 'scripts/verify-api-secret-bundle.sh');
 const installScript = join(deployRoot, 'scripts/install-api-secret-bundle.sh');
-const entrypointPath = join(deployRoot, 'api/entrypoint.sh');
+const entrypointPath = join(apiDockerRoot, 'entrypoint.sh');
 
 interface SecretMountContract {
   readonly requiredFiles: string[];
@@ -147,7 +148,7 @@ describe('Lightsail secret delivery contract', () => {
       ...process.env,
       ...publicRuntimeEnv,
       SECRET_SOURCE: 'mounted-files',
-      API_ENV_MANIFEST_PATH: join(deployRoot, 'api/env.manifest.json'),
+      API_ENV_MANIFEST_PATH: join(apiDockerRoot, 'env.manifest.json'),
     };
 
     const success = spawnSync('sh', [entrypointPath, 'sh', '-c', 'exit 0'], {
@@ -166,7 +167,7 @@ describe('Lightsail secret delivery contract', () => {
 
   it('mounts the Lightsail secret pointer read-only without baking values into the image', () => {
     const compose = readFileSync(join(repoRoot, 'infra/rehearsal/compose.api.yml'), 'utf8');
-    const dockerfile = readFileSync(join(deployRoot, 'api/Dockerfile'), 'utf8');
+    const dockerfile = readFileSync(join(apiDockerRoot, 'Dockerfile'), 'utf8');
     const contract = readContract();
 
     expect(compose).toContain('${API_SECRET_HOST_CURRENT:-api-secrets}');

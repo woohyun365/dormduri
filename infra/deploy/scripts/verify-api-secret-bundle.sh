@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-contract_path="${API_SECRET_MOUNT_CONTRACT:-$(dirname "$0")/../api/secret-mount.contract.json}"
+contract_path="${API_SECRET_MOUNT_CONTRACT:-$(dirname "$0")/../../../apps/api/docker/secret-mount.contract.json}"
 bundle_directory="${1:?bundle directory is required}"
 
 node - "$contract_path" "$bundle_directory" <<'NODE'

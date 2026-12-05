@@ -121,7 +121,7 @@ test('an API run is stale only after a newer API deploy input change', () => {
     for (const path of [
       'apps/web/page.tsx',
       'infra/deploy/user/compose.yml',
-      'infra/deploy/web/Dockerfile',
+      'apps/web/docker/Dockerfile',
       // 관측 설정 image에 들지 않는 local 관측 파일은 API 배포 입력이 아니다.
       'infra/observability/compose.base.yml',
       'infra/observability/README.md',
@@ -132,7 +132,7 @@ test('an API run is stale only after a newer API deploy input change', () => {
       'apps/api/src/main.ts',
       'packages/database/prisma/schema.prisma',
       'infra/db/migrate-deploy.sh',
-      'infra/deploy/api/Dockerfile',
+      'apps/api/docker/Dockerfile',
       'infra/deploy/user/api/compose.yml',
       'infra/deploy/user/ssm/lib.sh',
       'infra/observability/Dockerfile',
@@ -176,7 +176,7 @@ test('a backoffice run is stale only after a newer backoffice deploy input chang
       'infra/deploy/user/compose.yml',
       'infra/deploy/user/api/compose.yml',
       'infra/deploy/user/api/ssm/deploy-api.sh',
-      'infra/deploy/api/Dockerfile',
+      'apps/api/docker/Dockerfile',
       'infra/observability/prometheus/rules/backoffice-alerts.yml',
       'scripts/infra/backoffice-host/ssm-document.mjs',
     ])
@@ -189,11 +189,11 @@ test('a backoffice run is stale only after a newer backoffice deploy input chang
       'packages/eslint-config/base.mjs',
       'pnpm-lock.yaml',
       '.dockerignore',
-      'infra/deploy/api/rds-ca-bundle.sha256',
+      'apps/api/docker/rds-ca-bundle.sha256',
       'infra/deploy/backoffice/compose.yml',
       'infra/deploy/backoffice/ssm/deploy.sh',
-      'infra/deploy/backoffice-api/Dockerfile',
-      'infra/deploy/backoffice-web/Dockerfile',
+      'apps/backoffice-api/docker/Dockerfile',
+      'apps/backoffice-web/docker/Dockerfile',
       'infra/deploy/user/api/ssm/secret_bundle.py',
       '.github/workflows/backoffice-cd.yml',
     ]) {

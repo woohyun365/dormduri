@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const script = resolve(repoRoot, 'infra/deploy/user/api/ssm/secret_bundle.py');
-const contract = resolve(repoRoot, 'infra/deploy/api/secret-mount.contract.json');
+const contract = resolve(repoRoot, 'apps/api/docker/secret-mount.contract.json');
 const TOKEN = 'abcdefghijklmnopqrstuvwxyzABCDEF0123456789_-';
 const base = {
   GRAFANA_ADMIN_PASSWORD: 'fixture-grafana',

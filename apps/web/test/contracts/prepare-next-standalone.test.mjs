@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { prepareNextStandalone } from './prepare-next-standalone.mjs';
+import { prepareNextStandalone } from '../../scripts/prepare-next-standalone.mjs';
 
 function createWebFixture() {
   const root = mkdtempSync(join(tmpdir(), 'knu-next-standalone-'));

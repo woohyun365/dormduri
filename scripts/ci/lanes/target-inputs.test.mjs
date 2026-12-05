@@ -187,7 +187,6 @@ test('every tracked project settings file selects the graph checks, the infra sc
   );
   const required = [
     'e2e:ci:graph-boundary',
-    'e2e:ci:docker-workspace',
     'infra-scripts:ci:test',
     'infra-scripts:ci:check:static',
     'ci-tooling:ci:test',
@@ -577,7 +576,7 @@ test('scripts that CI tasks run or that project files reference select those tas
       if (!selectsAny(path, `${project}:`)) missing.push(`${project}: ${path}`);
   }
   // The Web image runs the standalone preparation that the Web browser target also runs before its smoke check.
-  const dockerfile = readFileSync(resolve(repoRoot, 'infra/deploy/web/Dockerfile'), 'utf8');
+  const dockerfile = readFileSync(resolve(repoRoot, 'apps/web/docker/Dockerfile'), 'utf8');
   for (const path of importClosure(repositoryScripts(dockerfile)))
     if (!selectsAny(path, 'web:')) missing.push(`web image: ${path}`);
   // Every infra and observability script selects a task of its own project.

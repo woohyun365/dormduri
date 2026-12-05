@@ -111,8 +111,8 @@ describe('production database deploy boundary', () => {
   });
 
   it('keeps migration and role grant execution outside API container startup', () => {
-    const dockerfile = readDeployFile('api/Dockerfile');
-    const entrypoint = readDeployFile('api/entrypoint.sh');
+    const dockerfile = readRepoFile('apps/api/docker/Dockerfile');
+    const entrypoint = readRepoFile('apps/api/docker/entrypoint.sh');
     const deployReadme = readDeployFile('README.md');
     const dbReadme = readDbFile('README.md');
 

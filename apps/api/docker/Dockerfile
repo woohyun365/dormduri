@@ -9,7 +9,7 @@ FROM ${NODE_IMAGE} AS rds-ca
 ARG RDS_CA_BUNDLE_URL
 WORKDIR /rds-ca
 ADD ${RDS_CA_BUNDLE_URL} ap-northeast-2-bundle.pem
-COPY infra/deploy/api/rds-ca-bundle.sha256 rds-ca-bundle.sha256
+COPY apps/api/docker/rds-ca-bundle.sha256 rds-ca-bundle.sha256
 # bundle의 인증서를 하나씩 나눠 sha가 `root.pem` 줄과 같은 것을 고르고, bundle과 root를 함께 검증한다.
 RUN awk '/-----BEGIN CERTIFICATE-----/ { n++; file = "cert-" n ".pem" } n { print > file } /-----END CERTIFICATE-----/ { close(file) }' ap-northeast-2-bundle.pem \
   && root_sha=$(awk '$2 == "root.pem" { print $1 }' rds-ca-bundle.sha256) \
@@ -88,7 +88,7 @@ COPY --from=migrate-build --chown=root:root /workspace/migrate-runtime /app/pack
 COPY --chown=root:root packages/database/prisma /app/packages/database/prisma
 COPY --chown=root:root packages/database/prisma.config.ts /app/packages/database/prisma.config.ts
 COPY --chown=root:root infra/db/ /app/infra/db/
-COPY --chown=root:root --chmod=0755 infra/deploy/api/migrate-entrypoint.sh /app/migrate-entrypoint.sh
+COPY --chown=root:root --chmod=0755 apps/api/docker/migrate-entrypoint.sh /app/migrate-entrypoint.sh
 COPY --from=rds-ca --chmod=0444 /rds-ca/root.pem /etc/dormduri/rds-ca/root.pem
 USER dormduri
 ENTRYPOINT ["/app/migrate-entrypoint.sh"]
@@ -110,9 +110,9 @@ COPY --from=build --chown=dormduri:dormduri /workspace/runtime/node_modules ./no
 COPY --from=build --chown=dormduri:dormduri /workspace/apps/api/dist ./dist
 COPY --from=build --chown=dormduri:dormduri /workspace/packages/database/prisma ./prisma
 COPY --from=build --chown=dormduri:dormduri /workspace/apps/api/prisma ./prisma
-COPY --chown=dormduri:dormduri infra/deploy/api/entrypoint.sh ./entrypoint.sh
-COPY --chown=dormduri:dormduri infra/deploy/api/healthcheck.sh ./healthcheck.sh
-COPY --chown=dormduri:dormduri infra/deploy/api/env.manifest.json ./env.manifest.json
+COPY --chown=dormduri:dormduri apps/api/docker/entrypoint.sh ./entrypoint.sh
+COPY --chown=dormduri:dormduri apps/api/docker/healthcheck.sh ./healthcheck.sh
+COPY --chown=dormduri:dormduri apps/api/docker/env.manifest.json ./env.manifest.json
 COPY --from=rds-ca --chmod=0444 /rds-ca/root.pem /etc/dormduri/rds-ca/root.pem
 RUN chmod +x ./entrypoint.sh ./healthcheck.sh
 USER dormduri

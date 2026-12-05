@@ -465,7 +465,6 @@ test('the e2e row runs the e2e workspace checks and the browser run on the built
   assert.deepEqual(row.prepare, ['pnpm backoffice-api:prepare']);
   assert.deepEqual(row.browsers, ['e2e']);
   assert.deepEqual([...row.tasks].sort(), [
-    'e2e:ci:docker-workspace',
     'e2e:ci:graph-boundary',
     'e2e:ci:lint',
     'e2e:ci:test',
