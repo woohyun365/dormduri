@@ -31,8 +31,11 @@ const ISOLATION_HINT =
 const PLACEHOLDER_BODY = /^'test failed'$/u;
 
 // Vitest default reporter: `Test Files`/`Tests` summary, ` FAIL  <file> > <title>` failure headers inside the
-// `⎯ Failed Tests n ⎯`/`⎯ Failed Suites n ⎯` sections, and `⎯⎯[i/n]⎯` separators between error bodies.
+// `⎯ Failed Tests n ⎯`/`⎯ Failed Suites n ⎯` sections, and `⎯⎯[i/n]⎯` separators between error bodies. A suite that
+// fails to load (an import error) has a ` FAIL  <file> [ <file> ]` header and counts in `Test Files` only, as
+// `Tests  no tests` when no other test ran (registry S182).
 const VITEST_SUMMARY = /^Tests {2}(?<result>.+)$/u;
+const VITEST_FILES_SUMMARY = /^Test Files {2}(?<result>.+)$/u;
 const VITEST_FAILED = /^FAIL {2}(?<title>.+)$/u;
 const VITEST_MARKER = /^(?:Test Files {2}|Tests {2}|FAIL {2})/u;
 const VITEST_BLOCK_END = /^(?:⎯|FAIL {2}|Test Files {2}|Tests {2})/u;
@@ -105,13 +108,18 @@ const FORMATS = {
     resultLine: RESULT_LINE,
   },
   vitest: {
+    // The failure count is the larger of the `Tests` and `Test Files` failure counts: a failed test also fails its
+    // file, and a suite that fails to load fails its file without a failed test.
     summary(lines) {
       const at = lines.findLastIndex((line) => VITEST_SUMMARY.test(line.trim()));
       if (at < 0) return { at, fail: null };
-      const failed = /(?<count>\d+) failed/u.exec(
-        VITEST_SUMMARY.exec(lines[at].trim()).groups.result,
-      );
-      return { at, fail: failed ? Number(failed.groups.count) : 0 };
+      const failedOf = (pattern, line) => {
+        const failed = /(?<count>\d+) failed/u.exec(pattern.exec(line.trim()).groups.result);
+        return failed ? Number(failed.groups.count) : 0;
+      };
+      const files = lines.findLastIndex((line) => VITEST_FILES_SUMMARY.test(line.trim()));
+      const fileFail = files < 0 ? 0 : failedOf(VITEST_FILES_SUMMARY, lines[files]);
+      return { at, fail: Math.max(failedOf(VITEST_SUMMARY, lines[at]), fileFail) };
     },
     missing: 'no `Tests` summary line',
     noBlocks: (fail) => `Tests ${fail} failed without FAIL blocks`,
