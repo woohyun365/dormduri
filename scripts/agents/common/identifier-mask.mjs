@@ -9,16 +9,21 @@
 // rewritten. Exit 0 = written, 2 = input error (unknown option, a second file, an unreadable file), which writes
 // nothing to stdout. A reader that closes early (`| head`) ends the mask with exit 0.
 //
-// Each form is found in its own context, never by a wide pattern alone: an account key, a registry or sign-in host, a
-// URL path, an ARN, an IAM unique ID prefix, an activation key or a valid address. A number, hash or UUID without such a
-// context is not masked, so GitHub run and job IDs, times, git SHAs, UUIDs and the Prisma baseline migration name
-// (twelve zeros) stay readable, and so do the loopback and unspecified addresses. A value printed alone (an account ID
-// taken with `--output text`) has no context either: keep such values in variables and do not print them. The patterns
+// A form whose shape is common (a 12-digit number, an activation code) is found only in its own context, never by a wide
+// pattern alone: an account key (also in an AWS CLI table cell, the ECR `registry with id` sentence, `UserId`, an
+// `AccountIds` list and a Lightsail `supportCode`), a registry or sign-in host, a URL path, an ARN, an IAM unique ID
+// prefix or an activation key. A form with a shape of its own (an email, an instance ID, an address, also an EC2 or SSM
+// host name that spells an address with dashes) is found by that shape and an address must be valid. A number, hash or
+// UUID without context is not masked, so GitHub run and job IDs, times, git SHAs, UUIDs and the Prisma baseline
+// migration name (twelve zeros) stay readable, and so do the loopback and unspecified addresses. A value printed alone
+// (an account ID taken with `--output text`, a table value row under its header row, a YAML list item on its own line)
+// has no context either: take JSON output, or keep such values in variables and do not print them. The exit status of
+// `<command> 2>&1 | …` is the mask's; read the command's own with `set -o pipefail` or `${PIPESTATUS[0]}`. The patterns
 // are this tool's own: the secret scan of scripts/git/tracked-scope.mjs and the infra record scanners judge other
 // records with other lists. Node built-in modules only.
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
-import { isIPv6 } from 'node:net';
+import { readFileSync, realpathSync } from 'node:fs';
+import { isIPv4, isIPv6 } from 'node:net';
 import { StringDecoder } from 'node:string_decoder';
 import { pathToFileURL } from 'node:url';
 
@@ -30,8 +35,9 @@ const wholeSpan = (kind) => (span) => {
   return placeholder(kind) + tail;
 };
 const keyValue = (kind) => (_span, key, separator) => key + separator + placeholder(kind);
-// `<key><quote?><: or = or space><quote?>`, as JSON, YAML, env and CLI flags write a key and its value.
-const SEPARATOR = String.raw`(["']?\s*(?:[:=]|\s)\s*["']?)`;
+// `<key><quote?><: or = or | or space><quote?>`, as JSON, YAML, env, CLI flags and AWS CLI table cells write a key and
+// its value.
+const SEPARATOR = String.raw`(["']?\s*(?:[:=|]|\s)\s*["']?)`;
 // A region label (`us-east-1`, `us-gov-west-1`) names no account.
 const REGION = /^[a-z]{2}(?:-gov)?-[a-z]+-[0-9]+$/u;
 // The IPv6 unspecified address `::` has no digit, so the IPv6 rule keeps it without this list.
@@ -83,16 +89,24 @@ export const MASK_RULES = Object.freeze([
     replace: () => placeholder('account-id'),
   },
   {
-    // An account ID after an account, owner or registry key (`Account`, `AccountId`, `AWS_ACCOUNT_ID`, `OwnerId`,
-    // `RegistryId`, `--account-id`), also in the console's `1111-2222-3333` form.
+    // An account ID after an account, owner, registry, user or support code key (`Account`, `AccountId`,
+    // `AWS_ACCOUNT_ID`, `OwnerId`, `RegistryId`, ECR's `registry with id`, a root `UserId`, `--account-id`, Lightsail's
+    // `supportCode` `<account>/<resource>`), also in the console's `1111-2222-3333` form.
     kind: 'account-id',
     pattern: new RegExp(
-      String.raw`\b((?:[a-z]+[_-]?)?(?:account(?:[_ -]?id)?|owner(?:[_-]?id)?|registry[_-]?id))` +
+      String.raw`\b((?:[a-z]+[_-]?)?(?:account(?:[_ -]?id)?|owner(?:[_-]?id)?|registry(?:[_-]?| with )id|user[_-]?id|support[_-]?code))` +
         SEPARATOR +
         String.raw`(?:[0-9]{12}|[0-9]{4}-[0-9]{4}-[0-9]{4})(?![0-9])`,
       'giu',
     ),
     replace: keyValue('account-id'),
+  },
+  {
+    // The account IDs of an `AccountIds` list written on one line (`"AccountIds": ["111122223333", …]`).
+    kind: 'account-id',
+    pattern: /\b((?:[a-z]+[_-]?)?account[_-]?ids["']?\s*[:=]\s*\[)([^\]\n]*)/giu,
+    replace: (_span, head, list) =>
+      head + list.replace(/(?<![0-9])[0-9]{12}(?![0-9])/gu, placeholder('account-id')),
   },
   {
     // An IAM Identity Center role name and the user after it.
@@ -133,6 +147,17 @@ export const MASK_RULES = Object.freeze([
     pattern:
       /(?<![0-9A-Za-z:.])(?:[0-9A-Fa-f]{0,4}:){2,8}(?:(?:[0-9]{1,3}\.){3}[0-9]{1,3}|[0-9A-Fa-f]{1,4})?(?:%[0-9A-Za-z._-]+)?(?![0-9A-Za-z:]|\.[0-9])/gu,
     replace: maskIpv6,
+  },
+  {
+    // An EC2 or SSM host name that spells a valid address with dashes (`ip-10-0-1-23`, `ec2-203-0-113-25`).
+    kind: 'ipv4',
+    pattern: /(?<![A-Za-z0-9-])(ip|ec2)-([0-9]{1,3}(?:-[0-9]{1,3}){3})(?![0-9A-Za-z-])/gu,
+    replace: (span, prefix, dashed) => {
+      const address = dashed.replaceAll('-', '.');
+      return isIPv4(address) && !LOCAL_ADDRESSES.has(address)
+        ? `${prefix}-${placeholder('ipv4')}`
+        : span;
+    },
   },
   {
     kind: 'ipv4',
@@ -219,7 +244,8 @@ async function main(args) {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// A checkout reached through a symlink runs too: the module URL is a real path, so argv[1] is compared as one.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   // A reader that stops early (`| head`) ends the output, not the mask with an error.
   process.stdout.on('error', (error) => {
     if (error.code !== 'EPIPE') throw error;
