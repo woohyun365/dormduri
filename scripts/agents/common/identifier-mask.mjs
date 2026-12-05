@@ -7,7 +7,7 @@
 // Reads stdin (or `-`) or the file and writes the same text to stdout with each identifier replaced by
 // `[masked:<kind>]`. Lines, line endings and every character outside a masked span stay as they are; the file is not
 // rewritten. Exit 0 = written, 2 = input error (unknown option, a second file, an unreadable file), which writes
-// nothing to stdout.
+// nothing to stdout. A reader that closes early (`| head`) ends the mask with exit 0.
 //
 // Each form is found in its own context, never by a wide pattern alone: an account key, a registry or sign-in host, a
 // URL path, an ARN, an IAM unique ID prefix, an activation key or a valid address. A number, hash or UUID without such a
@@ -34,13 +34,16 @@ const keyValue = (kind) => (_span, key, separator) => key + separator + placehol
 const SEPARATOR = String.raw`(["']?\s*(?:[:=]|\s)\s*["']?)`;
 // A region label (`us-east-1`, `us-gov-west-1`) names no account.
 const REGION = /^[a-z]{2}(?:-gov)?-[a-z]+-[0-9]+$/u;
-const LOCAL_ADDRESSES = new Set(['127.0.0.1', '0.0.0.0', '::', '::1']);
+// The IPv6 unspecified address `::` has no digit, so the IPv6 rule keeps it without this list.
+const LOCAL_ADDRESSES = new Set(['127.0.0.1', '0.0.0.0', '::1']);
 
 function maskIpv6(span) {
   const zone = span.indexOf('%');
   let address = zone === -1 ? span : span.slice(0, zone);
   let tail = '';
-  if (!isIPv6(address) && zone === -1 && address.endsWith(':') && !address.endsWith('::')) {
+  // A sentence colon after an address (`… 2001:db8::17:`) is not part of it and is given back. A valid address that ends
+  // with `::` keeps its colons.
+  if (zone === -1 && address.endsWith(':') && !isIPv6(address)) {
     address = address.slice(0, -1);
     tail = ':';
   }
@@ -59,7 +62,7 @@ export const MASK_RULES = Object.freeze([
   {
     kind: 'access-portal-url',
     pattern:
-      /(?<![A-Za-z0-9.-])(?:https?:\/\/)?(?:[A-Za-z0-9-]+\.awsapps\.com|(?:[A-Za-z0-9-]+\.)+portal\.[a-z0-9-]+\.app\.aws)\b(?:[/?#][^\s"'`<>]*)?/gu,
+      /(?:https?:\/\/)?(?:[A-Za-z0-9-]+\.awsapps\.com|(?:[A-Za-z0-9-]+\.)+portal\.[a-z0-9-]+\.app\.aws)\b(?:[/?#][^\s"'`<>]*)?/gu,
     replace: wholeSpan('access-portal-url'),
   },
   {
@@ -70,13 +73,13 @@ export const MASK_RULES = Object.freeze([
   {
     // The account ID or alias label of a console sign-in URL.
     kind: 'account-id',
-    pattern: /(?<![A-Za-z0-9.-])[A-Za-z0-9-]+(?=\.signin\.aws\.amazon\.com\b)/gu,
+    pattern: /[A-Za-z0-9-]+(?=\.signin\.aws\.amazon\.com\b)/gu,
     replace: (label) => (REGION.test(label) ? label : placeholder('account-id')),
   },
   {
     // The account ID of an ECR registry host (`<account>.dkr.ecr.<region>` and the dual-stack `dkr-ecr`).
     kind: 'account-id',
-    pattern: /(?<![0-9])[0-9]{12}(?=\.dkr[.-]ecr[.-])/gu,
+    pattern: /[0-9]{12}(?=\.dkr[.-]ecr[.-])/gu,
     replace: () => placeholder('account-id'),
   },
   {
@@ -94,14 +97,15 @@ export const MASK_RULES = Object.freeze([
   {
     // An IAM Identity Center role name and the user after it.
     kind: 'sso-role',
-    pattern: /(?<![A-Za-z0-9])AWSReservedSSO_[A-Za-z0-9+=,.@_-]+(?:\/[A-Za-z0-9+=,.@_-]+)?/gu,
+    pattern: /AWSReservedSSO_[A-Za-z0-9+=,.@_-]+(?:\/[A-Za-z0-9+=,.@_-]+)?/gu,
     replace: wholeSpan('sso-role'),
   },
   {
-    // An IAM unique ID (role, user, group, policy, key, certificate prefixes) and an assumed role's `<ID>:<session>`.
+    // An IAM unique ID (role, user, group, policy, key, certificate prefixes) and an assumed role's `<ID>:<session>`. An
+    // access key ID is its prefix and 16 characters and the other IDs are longer, so a shorter run is a word, not an ID.
     kind: 'aws-unique-id',
     pattern:
-      /(?<![A-Za-z0-9])(?:ABIA|ACCA|AGPA|AIDA|AIPA|AKIA|ANPA|ANVA|APKA|AROA|ASCA|ASIA)[A-Z0-9]{12,}(?![A-Za-z0-9])(?::[A-Za-z0-9_+=,.@-]+)?/gu,
+      /(?<![A-Za-z0-9])(?:ABIA|ACCA|AGPA|AIDA|AIPA|AKIA|ANPA|ANVA|APKA|AROA|ASCA|ASIA)[A-Z0-9]{16,}(?![A-Za-z0-9])(?::[A-Za-z0-9_+=,.@-]+)?/gu,
     replace: wholeSpan('aws-unique-id'),
   },
   {
@@ -120,8 +124,7 @@ export const MASK_RULES = Object.freeze([
   },
   {
     kind: 'email',
-    pattern:
-      /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9-])/gu,
+    pattern: /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gu,
     replace: () => placeholder('email'),
   },
   {
@@ -195,7 +198,7 @@ async function main(args) {
   let text = null;
   try {
     options = parse(args);
-    if (options.file && options.file !== '-') {
+    if (!options.help && options.file !== '-') {
       try {
         text = readFileSync(options.file, 'utf8');
       } catch (error) {
@@ -222,13 +225,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (error.code !== 'EPIPE') throw error;
     process.exit(0);
   });
-  main(process.argv.slice(2)).then(
-    (code) => {
-      process.exitCode = code;
-    },
-    (error) => {
-      process.stderr.write(`identifier-mask: ${error.stack ?? error.message}\n`);
-      process.exitCode = 2;
-    },
-  );
+  main(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
 }
