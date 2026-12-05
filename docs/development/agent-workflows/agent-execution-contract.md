@@ -115,6 +115,8 @@ UI의 시각적 방향·reference·화면 비평을 다루면 Plan 여부와 무
 - 삭제·이동은 정확한 대상·소유권·보호 경계를 확인합니다. 오래됐거나 현재 세션이 아니라는 이유만으로 삭제하지 않습니다.
   다른 활성 session/Team, 사용자 보호 파일·공통 설정을 보존하고 runtime 상태는 지원되는 exact-scope lifecycle로 다룹니다.
   증거가 없으면 보존하며 전체 state 삭제나 수동 JSON 재작성으로 복구를 가장하지 않습니다.
+- 비가역 로컬 작업(DB reset·volume 삭제·전역 `docker system prune`·백업 삭제)은 agent가 실행하지 않고 사람이 실행합니다.
+  필요하면 멈추고 명령·영향·되돌림 방법을 적어 묻습니다.
 - 전역 설정이나 기존 허용 규칙의 변경이 필요하면 정확한 파일·diff·명령·영향·백업/복구를 먼저 제시하고 별도 권한을 받습니다.
   Repository 구현 요청을 홈 전체 변경 권한으로 확대하지 않습니다.
 - 읽기 전용 점검에서도 package wrapper·lifecycle hook이 설치·purge를 선행할 수 있습니다. 실제 entrypoint를 확인하고,
