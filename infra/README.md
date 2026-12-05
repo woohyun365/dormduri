@@ -10,7 +10,7 @@ image의 Dockerfile과 image 입력은 그 app의 `apps/<app>/docker/`가 소유
 | ------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `user-host/`       | user host 묶음(Web·API compose 조각, ingress, SSM document 둘, API host script·env 예시), CD·배포 계약 도구 | app image(`apps/<app>/docker/`), provider host, registry                               |
 | `backoffice-host/` | 백오피스 host 묶음(compose, ingress, Alloy 관측 설정 image, SSM document), 그 계약 도구                     | 백오피스 app image, 백오피스 화면·API                                                  |
-| `observability/`   | Prometheus·Loki·Grafana·Alloy·Alertmanager configuration asset, 관측 검사 도구와 계약 test                  | incident 절차, release 판정, managed Sentry 저장소                                     |
+| `observability/`   | Prometheus·Loki·Grafana·Alloy·Alertmanager configuration asset, 관측 검사 도구와 계약 test                  | 제품 기능 incident 대응(`docs/runbooks/`), release 판정, managed Sentry 저장소         |
 | `aws/`             | AWS setup checklist, release-gated 입력, CD의 IAM·ECR 정책 template과 그 검사                               | IaC, 지금 적용한 구성의 설명([운영 환경과 비용](#운영-환경과-비용)), release 완료 증거 |
 | `database/`        | migration·role grant·credential smoke operator script와 그 계약 test                                        | DB 생성, credential 발급, backup 승인                                                  |
 | `rehearsal/`       | API rehearsal 후보(`compose.api.yml`·`nginx/`)와 그 위에만 합성하는 local overlay, full-stack rehearsal     | 실제 release evidence, production DB 성능                                              |
@@ -72,7 +72,8 @@ architecture 결정은 `docs/`에 두며 runbook은 실행 순서와 secret-free
 1. Production release는 [`release/runbooks/production-release-readiness.md`](./release/runbooks/production-release-readiness.md)에서 시작한다.
 2. 실제 결과와 최종 판정은 [`release/runbooks/production-release-evidence.md`](./release/runbooks/production-release-evidence.md)의 형식으로 그 문서의 [실제 값의 기록 위치](./release/runbooks/production-release-evidence.md#실제-값의-기록-위치)에 남긴다.
 3. 일상 운영 절차는 그 구성 요소의 runbook(`database/runbooks/`, `observability/runbooks/`)에서 찾는다.
-4. 장애 대응은 alert annotation이 가리키는 구성 요소 runbook(`observability/runbooks/`, `release/runbooks/release-rollback.md`)을 따른다.
+4. 장애 대응은 alert annotation이 가리키는 runbook을 따른다. 관측·배포 장애는 구성 요소 runbook(`observability/runbooks/`,
+   `release/runbooks/release-rollback.md`), 제품 기능(로그인·session) 경보는 `docs/runbooks/`다.
 5. Local evidence는 [`rehearsal/runbooks/`](./rehearsal/runbooks/full-stack.md)의 절차로 만들며 실제 target evidence로 대체하지 않는다.
 
 ### 책임 구조
@@ -101,7 +102,8 @@ architecture 결정은 `docs/`에 두며 runbook은 실행 순서와 secret-free
 ### 파일 배치 원칙
 
 - readiness와 evidence는 같은 component owner 디렉터리에 둔다.
-- alert annotation은 그 경보를 다루는 구성 요소 runbook의 실제 대응 문서를 가리킨다.
+- alert annotation은 그 경보를 다루는 실제 대응 문서를 가리킨다. 구성 요소 경보는 그 구성 요소 `runbooks/`, 제품 기능 경보는
+  `docs/runbooks/`의 문서다.
 - provider 계정이나 secret 값을 Markdown에 기록하지 않는다.
 - 단순 설명 문서는 `docs/architecture` 또는 `docs/policies`가 소유한다.
 - 새 runbook은 `infra/` 바로 아래가 아니라 그 절차의 구성 요소 `runbooks/`(구성 요소에 속하지 않는 제품·서비스 운영 절차는
