@@ -1,4 +1,4 @@
-# User host API 묶음 compose 조각(api·migrate one-off·관측 다섯·수신 gateway, 동작 설명: infra/deploy/README.md 'User host 묶음'). API 배포
+# User host API 묶음 compose 조각(api·migrate one-off·관측 다섯·수신 gateway, 동작 설명: infra/user-host/README.md 'User host 묶음'). API 배포
 # document(ssm/deploy-api.sh)가 이 조각을 document 안에 담아 `/opt/dormduri/releases/api/<release>/compose.yml`에 쓰고,
 # 그 release의 기록이 이 조각을 가리킨다. web 묶음 조각(../compose.yml)과 같은 project(`dormduri-web`)로 함께 넘기므로
 # 이 조각은 top-level `name:`을 두지 않는다. 경로는 host 절대 경로만 쓴다.

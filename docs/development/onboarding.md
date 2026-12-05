@@ -12,7 +12,7 @@
 ## 2. 로컬 실행
 
 - 필요 환경, 로컬 실행 명령, 기본 검증: root README의 [시작하기](../../README.md#시작하기)
-- 로컬 Docker 환경 선택과 자원·검증 경계: [Local environments](../../infra/runbooks/rehearsal/local-environments.md)
+- 로컬 Docker 환경 선택과 자원·검증 경계: [Local environments](../../infra/rehearsal/runbooks/local-environments.md)
 - 개발 환경에서 반복되는 문제: [Troubleshooting index](./troubleshooting/README.md)
 
 ## 3. 검사 명령
@@ -24,8 +24,8 @@
 
 - 전체 문서 색인: [`docs/README.md`](../README.md)
 - 제품 정책: [`docs/policies/`](../policies/README.md), 기술 결정: [`docs/architecture/`](../architecture/README.md)
-- 지금 운영 환경과 서버 비용: [`docs/deploy/`](../deploy/README.md)
-- 배포·운영 절차: [`infra/runbooks/`](../../infra/runbooks/README.md)
+- 지금 운영 환경과 서버 비용: [`infra/README.md` 운영 환경과 비용](../../infra/README.md#운영-환경과-비용)
+- 배포·운영 절차: [infra 구성 요소 runbook](../../infra/README.md#runbook)
 
 ## 5. 협업 규칙
 

@@ -1,5 +1,5 @@
 # 백오피스 host 묶음 compose(admin ingress·backoffice-web·backoffice-api·Alloy와 one-off bootstrap-owner, 동작 설명:
-# infra/deploy/README.md "백오피스 host 묶음", backoffice-foundation D-BF2·D-BF13·D-BF15·D-BF16).
+# infra/backoffice-host/README.md "백오피스 host 묶음", backoffice-foundation D-BF2·D-BF13·D-BF15·D-BF16).
 # 배포 document(ssm/deploy.sh)가 이 파일을 document 안에 담아 `/opt/dormduri/releases/backoffice/<release>/compose.yml`에 쓰고,
 # 그 release의 기록이 이 파일을 가리킨다. rollback은 기록된 파일로 띄운다. 경로는 host 절대 경로만 쓴다.
 # - host publish는 admin ingress의 `127.0.0.1:4300` 하나다(SSM 포트 포워딩만 닿는다. Lightsail 방화벽은 같은 계정 사설 IP

@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 const repoRoot = resolve(import.meta.dirname, '../../..');
 
 // The two release-surface cases of the API Lightsail secret delivery contract
-// (apps/api/test/operations/platform/lightsail-secret-delivery.spec.ts). They read only workflows and deploy files, and the
-// API runtime candidate (compose and nginx) that moved from infra/deploy to infra/rehearsal stays in the scan.
+// (apps/api/test/operations/platform/lightsail-secret-delivery.spec.ts). They read only workflows and deploy files: the app
+// image inputs, the host bundles and the API runtime candidate (compose and nginx) of infra/rehearsal.
 describe('Lightsail secret delivery contract', () => {
   it('keeps long-lived AWS access key assignments out of committed release surfaces', () => {
     const releaseSurfaces = [
@@ -16,7 +16,6 @@ describe('Lightsail secret delivery contract', () => {
       'apps/backoffice-api/docker',
       'apps/backoffice-web/docker',
       'apps/web/docker',
-      'infra/deploy',
       'infra/user-host/compose.yml',
       'infra/user-host/api',
       'infra/user-host/ingress',

@@ -1,6 +1,6 @@
 name: API CD
 
-# API 단계 배포(infra/runbooks/release/api-stage-deploy.md). 상위 배포 workflow가 build 경로로 부르면 API·migrate image 둘을 같은
+# API 단계 배포(infra/release/runbooks/api-stage-deploy.md). 상위 배포 workflow가 build 경로로 부르면 API·migrate image 둘을 같은
 # Dockerfile에서, 관측 설정 image를 infra/observability/Dockerfile에서 build·검사·push하고 배포 판정(runtime이 serving 기록과
 # 같으면 건너뜀)을 거쳐 production-api 승인 뒤 provenance를
 # 만들어 검증한 다음 SSM document로 host에 배포한다(host가 secret을 꺼내고 migrate·grant·role smoke·outbox 확인 뒤 rollout하고,
@@ -486,7 +486,7 @@ jobs:
         with:
           node-version: '26'
 
-      # 단계 기록(infra/runbooks/release/production-release-evidence.md)을 만들고 공개 기록 scanner를 통과한 것만 run 요약과
+      # 단계 기록(infra/release/runbooks/production-release-evidence.md)을 만들고 공개 기록 scanner를 통과한 것만 run 요약과
       # Release 본문에 쓴다.
       - name: Create the deploy tag and Release with the stage record
         uses: ./.github/actions/cd-stage-record

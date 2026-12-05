@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const dbRoot = join(repoRoot, 'infra/database');
-const deployRoot = join(repoRoot, 'infra/deploy');
 
 const requiredDbFiles = [
   'README.md',
@@ -20,10 +19,6 @@ function readRepoFile(relativePath: string): string {
 
 function readDbFile(relativePath: string): string {
   return readFileSync(join(dbRoot, relativePath), 'utf8');
-}
-
-function readDeployFile(relativePath: string): string {
-  return readFileSync(join(deployRoot, relativePath), 'utf8');
 }
 
 function readJson(relativePath: string): { scripts?: Record<string, string> } {
@@ -113,7 +108,7 @@ describe('production database deploy boundary', () => {
   it('keeps migration and role grant execution outside API container startup', () => {
     const dockerfile = readRepoFile('apps/api/docker/Dockerfile');
     const entrypoint = readRepoFile('apps/api/docker/entrypoint.sh');
-    const deployReadme = readDeployFile('README.md');
+    const deployReadme = readRepoFile('infra/user-host/README.md');
     const dbReadme = readDbFile('README.md');
 
     expect(dockerfile).not.toContain('prisma migrate deploy');

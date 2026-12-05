@@ -22,7 +22,7 @@ tests:
           - exp_labels: { severity: warning, service: api, exported_job: lifecycle_sweep }
             exp_annotations:
               summary: 정리 작업의 마지막 성공이 작업 주기의 3배보다 오래됐습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 14m45s
         alertname: BackgroundJobRepeatedFailures
         exp_alerts: []
@@ -32,7 +32,7 @@ tests:
           - exp_labels: { severity: warning, service: api, exported_job: lifecycle_sweep }
             exp_annotations:
               summary: 정리 작업 실행이 작업 주기 3배 안에서 세 번 이상 실패했습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 30m
         alertname: BackgroundJobRepeatedFailures
         exp_alerts: []
@@ -54,7 +54,7 @@ tests:
           - exp_labels: { severity: warning, service: api, exported_job: database_table_stats }
             exp_annotations:
               summary: 정리 작업의 마지막 성공이 작업 주기의 3배보다 오래됐습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 44m45s
         alertname: BackgroundJobRepeatedFailures
         exp_alerts: []
@@ -64,7 +64,7 @@ tests:
           - exp_labels: { severity: warning, service: api, exported_job: database_table_stats }
             exp_annotations:
               summary: 정리 작업 실행이 작업 주기 3배 안에서 세 번 이상 실패했습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 66m
         alertname: BackgroundJobRepeatedFailures
         exp_alerts: []
@@ -95,15 +95,15 @@ tests:
           - exp_labels: { severity: warning, service: api, exported_job: auth_mail_dispatcher }
             exp_annotations:
               summary: 정리 작업의 마지막 성공이 작업 주기의 3배보다 오래됐습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
           - exp_labels: { severity: warning, service: api, exported_job: notification_dispatcher }
             exp_annotations:
               summary: 정리 작업의 마지막 성공이 작업 주기의 3배보다 오래됐습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
           - exp_labels: { severity: warning, service: api, exported_job: chat_realtime_dispatcher }
             exp_annotations:
               summary: 정리 작업의 마지막 성공이 작업 주기의 3배보다 오래됐습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 75s
         alertname: BackgroundJobRepeatedFailures
         exp_alerts: []
@@ -113,7 +113,7 @@ tests:
           - exp_labels: { severity: warning, service: api, exported_job: notification_dispatcher }
             exp_annotations:
               summary: 정리 작업 실행이 작업 주기 3배 안에서 세 번 이상 실패했습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 3m
         alertname: BackgroundJobRepeatedFailures
         exp_alerts: []

@@ -352,12 +352,12 @@
   },
   {
     "name": "api-test-read-infra-runbook",
-    "paths": ["infra/runbooks/release/production-release-evidence.md"],
+    "paths": ["infra/release/runbooks/production-release-evidence.md"],
     "rows": ["api", "infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
     "name": "infra-contract-link-target-document",
-    "paths": ["docs/deploy/README.md"],
+    "paths": ["docs/runbooks/README.md"],
     "rows": ["infra-tests", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {
@@ -391,7 +391,7 @@
   },
   {
     "name": "unread-infra-runbook",
-    "paths": ["infra/runbooks/incidents/auth-session.md"],
+    "paths": ["infra/release/runbooks/backoffice-stage-deploy.md"],
     "rows": ["infra-tests", "infra-checks", "repo-policy", "repo-tools", "agent-workflow"]
   },
   {

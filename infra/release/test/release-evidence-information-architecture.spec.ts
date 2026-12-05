@@ -5,14 +5,14 @@ import { describe, expect, it } from 'vitest';
 const repoRoot = resolve(import.meta.dirname, '../../..');
 
 const releaseFiles = {
-  readiness: 'infra/runbooks/release/production-release-readiness.md',
-  evidence: 'infra/runbooks/release/production-release-evidence.md',
-  targetReadiness: 'infra/runbooks/release/components/infrastructure-target/readiness.md',
-  targetEvidence: 'infra/runbooks/release/components/infrastructure-target/evidence.md',
-  collectorReadiness: 'infra/runbooks/release/components/observability-collector/readiness.md',
-  collectorEvidence: 'infra/runbooks/release/components/observability-collector/evidence.md',
-  collectorTroubleshooting: 'infra/runbooks/incidents/observability-collector.md',
-  backofficeReadiness: 'infra/runbooks/release/components/backoffice/readiness.md',
+  readiness: 'infra/release/runbooks/production-release-readiness.md',
+  evidence: 'infra/release/runbooks/production-release-evidence.md',
+  targetReadiness: 'infra/release/runbooks/components/infrastructure-target/readiness.md',
+  targetEvidence: 'infra/release/runbooks/components/infrastructure-target/evidence.md',
+  collectorReadiness: 'infra/release/runbooks/components/observability-collector/readiness.md',
+  collectorEvidence: 'infra/release/runbooks/components/observability-collector/evidence.md',
+  collectorTroubleshooting: 'infra/observability/runbooks/observability-collector.md',
+  backofficeReadiness: 'infra/release/runbooks/components/backoffice/readiness.md',
 } as const;
 
 const stageRuleFiles = {
@@ -20,20 +20,20 @@ const stageRuleFiles = {
   evidence: releaseFiles.evidence,
   targetReadiness: releaseFiles.targetReadiness,
   targetEvidence: releaseFiles.targetEvidence,
-  sentryReadiness: 'infra/runbooks/release/components/web-sentry/readiness.md',
+  sentryReadiness: 'infra/release/runbooks/components/web-sentry/readiness.md',
   policy: 'docs/policies/production-runtime-safety.md',
-  environment: 'docs/deploy/production-environment.md',
+  environment: 'infra/README.md',
 } as const;
 
 const recordLocationFiles = {
-  sentryEvidence: 'infra/runbooks/release/components/web-sentry/evidence.md',
+  sentryEvidence: 'infra/release/runbooks/components/web-sentry/evidence.md',
   collectorEvidence: releaseFiles.collectorEvidence,
-  observabilityStack: 'infra/runbooks/operations/observability/production-stack.md',
+  observabilityStack: 'infra/observability/runbooks/production-stack.md',
   backofficeReadiness: releaseFiles.backofficeReadiness,
-  runbooksIndex: 'infra/runbooks/README.md',
+  runbooksIndex: 'infra/README.md',
   collectorReadiness: releaseFiles.collectorReadiness,
   collectorIncident: releaseFiles.collectorTroubleshooting,
-  releaseRollback: 'infra/runbooks/incidents/release-rollback.md',
+  releaseRollback: 'infra/release/runbooks/release-rollback.md',
   awsIndex: 'infra/aws/README.md',
   docsRunbooksIndex: 'docs/runbooks/README.md',
   webObservability: 'docs/architecture/frontend/web-observability.md',
@@ -68,14 +68,14 @@ const componentOwners = [
   './components/observability-collector/evidence.md',
   './components/web-sentry/readiness.md',
   './components/web-sentry/evidence.md',
-  '../operations/database/backup-restore.md',
-  '../operations/observability/production-stack.md',
+  '../../database/runbooks/backup-restore.md',
+  '../../observability/runbooks/production-stack.md',
   './components/auth/password-reset-evidence.md',
   './components/auth/registration-credential-evidence.md',
-  '../incidents/release-rollback.md',
+  './release-rollback.md',
   '../../../docs/runbooks/observability/api-stress-release-runbook.md',
-  '../operations/observability/slack-delivery.md',
-  '../incidents/observability-alert-delivery.md',
+  '../../observability/runbooks/slack-delivery.md',
+  '../../observability/runbooks/observability-alert-delivery.md',
   './components/backoffice/readiness.md',
 ];
 
@@ -290,7 +290,11 @@ describe('production release evidence information architecture', () => {
     const evidence = readRepoFile(stageRuleFiles.evidence);
     const targetReadiness = readRepoFile(stageRuleFiles.targetReadiness);
     const policy = readRepoFile(stageRuleFiles.policy);
-    const environment = readRepoFile(stageRuleFiles.environment);
+    // The production environment description is the infra README's operating environment and cost section.
+    const environment = markdownSection(
+      readRepoFile(stageRuleFiles.environment),
+      '## 운영 환경과 비용',
+    );
 
     for (const [name, content] of Object.entries({
       readiness,
@@ -377,7 +381,7 @@ describe('production release evidence information architecture', () => {
       '배포 tag에 붙은 GitHub Release 본문과 그 배포 workflow run의 요약',
       '배포 tag와 Release는 배포가 성공한 실행에만 만든다',
       '단계 기록으로 세지 않고 멈춘 조건과 되돌림 결과를 그 run 요약에 남긴다',
-      '../../../docs/deploy/README.md#식별자-규칙',
+      '../../README.md#식별자-규칙',
       '최종 판정을 선언하지 않는다',
     ]);
     expect(prose(evidence)).toContain(
@@ -407,7 +411,7 @@ describe('production release evidence information architecture', () => {
     }
     expect(targetEvidence).not.toContain('provider / region / instance');
     expect(targetEvidence).not.toContain('Private network / firewall identifiers');
-    expect(targetEvidence).toContain('../../../../../docs/deploy/README.md#식별자-규칙');
+    expect(targetEvidence).toContain('../../../../README.md#식별자-규칙');
     expect(sentryReadiness).toContain('../../production-release-evidence.md#단계-배포-기록');
     expect(sentryReadiness).not.toContain('복사하거나 채운다');
   });

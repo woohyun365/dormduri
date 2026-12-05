@@ -6,16 +6,16 @@ auth/session semantics는 이 stack을 켜도 바뀌지 않는다.
 
 운영 stack은 user host API 묶음의 관측 service 다섯과 백오피스 관측 수신 gateway이고, 운영 설정은 아래 [운영 설정 image](#운영-설정-image)에 담겨 API와 함께
 배포된다. Retention, volume, operator access, 경보 대응, Docker socket 위험은
-`infra/runbooks/operations/observability/production-stack.md`를 기준으로 한다. Local example을 복사한 설정은 production profile에서
+`infra/observability/runbooks/production-stack.md`를 기준으로 한다. Local example을 복사한 설정은 production profile에서
 거부된다.
 
 ## 책임 경계
 
 - Compose, rule, dashboard, provisioning, renderer: 이 디렉터리
 - Local/constrained rehearsal 합성: `infra/rehearsal/README.md`
-- Production stack 운영: `infra/runbooks/operations/observability/production-stack.md`
-- Alert delivery 설정: `infra/runbooks/operations/observability/slack-delivery.md`
-- 장애 대응: `infra/runbooks/incidents/`
+- Production stack 운영: `infra/observability/runbooks/production-stack.md`
+- Alert delivery 설정: `infra/observability/runbooks/slack-delivery.md`
+- 장애 대응: `infra/observability/runbooks/`(관측 경보·수집 장애), `infra/release/runbooks/release-rollback.md`
 
 이 README의 명령은 configuration smoke를 위한 빠른 진입점이다. 실제 target 승인, release 판정,
 incident 기록은 여기서 소유하지 않는다.
@@ -138,7 +138,7 @@ Alloy는 Docker stdout log 중 `api`, `ingress`, `web` service만 수집하고 D
 
 ## Rehearsal 진입점
 
-BE API/nginx와 observability 연결은 `infra/runbooks/rehearsal/api-observability.md`, Web을 포함한
+BE API/nginx와 observability 연결은 `infra/rehearsal/runbooks/api-observability.md`, Web을 포함한
 전체 local 합성은 `infra/rehearsal/README.md`에서 시작한다. 이 디렉터리의 Compose 파일을 직접
 조합해 release evidence로 승격하지 않는다.
 
@@ -165,19 +165,19 @@ Loki label은 low-cardinality 값만 허용한다.
 
 requestId 같은 추적 필드는 JSON field로 남을 수 있지만 Loki label로 승격하지 않는다. Prometheus label도 API code의 metric label policy를 따른다.
 
-Web BFF는 `web_bff_request_completed` structured event를 같은 Docker stdout 경로로 전달한다. Grafana dashboard UID는 `dormduri-web-bff-reliability`이며 browser runtime error와 Web Vitals는 승인된 managed provider에서 조회한다. 설정·smoke·kill switch 절차는 `infra/runbooks/operations/observability/web-bff.md`를 따른다.
+Web BFF는 `web_bff_request_completed` structured event를 같은 Docker stdout 경로로 전달한다. Grafana dashboard UID는 `dormduri-web-bff-reliability`이며 browser runtime error와 Web Vitals는 승인된 managed provider에서 조회한다. 설정·smoke·kill switch 절차는 `infra/observability/runbooks/web-bff.md`를 따른다.
 
 ### Web local 확인
 
 관측 component 장애 중 API `/health`와 Web root 응답 유지는 full-stack rehearsal(`pnpm infra:rehearsal:full-stack`)이 확인한다.
-Web BFF event의 Loki ingest와 장애 중 BFF 경로 응답은 지금 자동 검사가 없다([Web 운영 관측 runbook의 Local 확인](../runbooks/operations/observability/web-bff.md#local-확인)).
+Web BFF event의 Loki ingest와 장애 중 BFF 경로 응답은 지금 자동 검사가 없다([Web 운영 관측 runbook의 Local 확인](./runbooks/web-bff.md#local-확인)).
 
 ## Alert rule / Slack delivery
 
 Prometheus rule은 Alertmanager로 route된다. Local Alertmanager는 기본적으로 no-op receiver로 기동하며, Slack delivery는 ignored local env에 webhook을 넣고 명시적으로 켠 경우에만 활성화된다. 운영 Alertmanager는 늘 Slack receiver이고 webhook은 관측 secret 파일에서 읽는다.
 
 운영 rule(`prometheus/rules/`의 `retention-`·`background-job-`·`database-`·`host-`·`observability-alerts.yml`)의 기준과 대응은
-[운영 관측 runbook의 경보 대응](../runbooks/operations/observability/production-stack.md#경보-대응)이 소유한다. 기준을 바꾸면 같은
+[운영 관측 runbook의 경보 대응](./runbooks/production-stack.md#경보-대응)이 소유한다. 기준을 바꾸면 같은
 이름의 promtool 시험(`prometheus/tests/*.test.yml`)도 고친다.
 
 API rule(`api-alerts.yml`):
@@ -196,7 +196,7 @@ API rule(`api-alerts.yml`):
   `prometheus/tests/api-alerts.test.yml`
 - `SlackAlertSmokeNonFiring` — non-firing guard. 실제 발송은 `infra/observability/slack/send-alertmanager-smoke.sh`로 수행
 
-Login/session alert의 metric query, 개인정보 금지 경계, 복구 순서는 `infra/runbooks/incidents/auth-session.md`를 따른다.
+Login/session alert의 metric query, 개인정보 금지 경계, 복구 순서는 `docs/runbooks/auth-session.md`를 따른다.
 
 Slack delivery 활성화:
 
@@ -206,7 +206,7 @@ SLACK_ALERT_WEBHOOK_URL=<SLACK_INCOMING_WEBHOOK_URL>
 SLACK_ALERT_CHANNEL=#dormduri-alerts-test
 ```
 
-실제 webhook URL은 `infra/observability/.env.observability`에만 둔다. `infra/observability/.env.observability.example`, Alertmanager example, 문서, PR/이슈에는 secret 값을 남기지 않는다. 자세한 절차는 `infra/runbooks/operations/observability/slack-delivery.md`와 `infra/runbooks/incidents/observability-alert-delivery.md`를 따른다.
+실제 webhook URL은 `infra/observability/.env.observability`에만 둔다. `infra/observability/.env.observability.example`, Alertmanager example, 문서, PR/이슈에는 secret 값을 남기지 않는다. 자세한 절차는 `infra/observability/runbooks/slack-delivery.md`와 `infra/observability/runbooks/observability-alert-delivery.md`를 따른다.
 
 Slack payload는 `alertname`, `service`, `env`, `severity`, bounded summary, runbook만 포함한다. userId/email/threadId/raw body/RRPD payload는 금지한다. 금지 항목 전체(token·cookie·raw path·stack trace 포함)는 [Slack alert payload](./slack/slack-alert-payload.md)가 소유한다.
 

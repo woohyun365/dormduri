@@ -1,4 +1,4 @@
-# User host web 묶음 compose 조각(web·ingress, 동작 설명: infra/deploy/README.md 'User host 묶음'). web 배포 document
+# User host web 묶음 compose 조각(web·ingress, 동작 설명: infra/user-host/README.md 'User host 묶음'). web 배포 document
 # (ssm/deploy.sh)가 이 조각을 document 안에 담아 release 기록 디렉터리(`/opt/dormduri/releases/web/<release>/compose.yml`)에
 # 쓰고, 그 release의 기록이 이 조각을 가리킨다. rollback은 기록된 조각으로 띄운다. 그래서 document 해시가 실행 구성을
 # 고정하고, document가 바뀐 뒤에도 옛 release는 옛 조각으로 뜬다.

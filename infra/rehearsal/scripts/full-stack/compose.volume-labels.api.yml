@@ -3,7 +3,7 @@
 # volumes. Fixed-name projects (dockerized smoke, `pnpm infra:compose`) must not label their volumes: Compose keeps
 # volume labels in the volume config hash and asks to recreate the volume (data loss) when a later run's labels differ.
 # The PostgreSQL volume label is in infra/rehearsal/compose.postgres.yml, which only the full-stack profile uses.
-# Listing and cleanup: infra/runbooks/rehearsal/local-environments.md.
+# Listing and cleanup: infra/rehearsal/runbooks/local-environments.md.
 volumes:
   api-secrets:
     labels:

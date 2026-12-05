@@ -53,7 +53,7 @@ export function buildFixtures(columns) {
     annotations: {
       ...extraAnnotations,
       summary: 'fixture critical summary',
-      runbook: 'infra/runbooks/operations/observability/production-stack.md#경보-대응',
+      runbook: 'infra/observability/runbooks/production-stack.md#경보-대응',
     },
   };
   const warning = {
@@ -103,11 +103,7 @@ export function judgeSlackPayloads(payloads, sentinels) {
     if (!text.startsWith('<!channel> ')) problems.push('critical payload lacks <!channel>');
     if (!text.includes('• *summary*: fixture critical summary'))
       problems.push('critical summary is missing');
-    if (
-      !text.includes(
-        '• *runbook*: infra/runbooks/operations/observability/production-stack.md#경보-대응',
-      )
-    )
+    if (!text.includes('• *runbook*: infra/observability/runbooks/production-stack.md#경보-대응'))
       problems.push('critical runbook is missing');
     if (!text.includes('• *env*: production')) problems.push('critical env is missing');
   }

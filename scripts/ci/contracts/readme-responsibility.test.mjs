@@ -13,7 +13,7 @@ test('docs, infrastructure and repository scripts expose one root responsibility
 });
 
 test('deploy assets own runtime candidates while local rehearsal remains a separate owner', () => {
-  const deploy = read('infra/deploy/README.md');
+  const deploy = read('infra/user-host/README.md');
 
   assert.match(deploy, /runtime candidate/u);
   assert.match(deploy, /infra\/rehearsal\/README\.md/u);
@@ -25,9 +25,9 @@ test('database and observability READMEs link procedures to their lifecycle runb
   const observability = read('infra/observability/README.md');
 
   assert.match(database, /operator script/u);
-  assert.match(database, /infra\/runbooks\/operations\/database\/backup-restore\.md/u);
+  assert.match(database, /infra\/database\/runbooks\/backup-restore\.md/u);
   assert.match(observability, /configuration asset/u);
-  assert.match(observability, /infra\/runbooks\/operations\/observability\/production-stack\.md/u);
+  assert.match(observability, /infra\/observability\/runbooks\/production-stack\.md/u);
   assert.match(observability, /infra\/rehearsal\/README\.md/u);
 });
 
@@ -36,9 +36,9 @@ test('documentation and provider checklist indexes explain their non-overlapping
   const observabilityRunbooks = read('docs/runbooks/observability/README.md');
   const aws = read('infra/aws/README.md');
 
-  assert.match(docsRunbooks, /infra\/runbooks/u);
+  assert.match(docsRunbooks, /infra\/release\/runbooks/u);
   assert.match(observabilityRunbooks, /제품·서비스/u);
-  assert.match(observabilityRunbooks, /infra\/runbooks\/operations\/observability/u);
+  assert.match(observabilityRunbooks, /infra\/observability\/runbooks/u);
   assert.match(aws, /release-gated/u);
   assert.match(aws, /실제 target evidence/u);
 });
@@ -70,12 +70,22 @@ test('human-facing agentic engineering methodology is discoverable without becom
 });
 
 test('server cost documentation is indexed and keeps billing identifiers out of the repository', () => {
+  // The operating environment and server cost documents are sections of the infra README.
   const docs = read('docs/README.md');
-  const deploy = read('docs/deploy/README.md');
-  const serverCosts = read('docs/deploy/server-costs.md');
+  const infra = read('infra/README.md');
+  const section = (heading) => {
+    const start = infra.indexOf(`\n${heading}\n`);
+    assert.ok(start >= 0, `infra/README.md has ${heading}`);
+    const rest = infra.slice(start + heading.length + 2);
+    const level = heading.indexOf(' ');
+    const next = rest.search(new RegExp(`^#{1,${level}} `, 'mu'));
+    return next === -1 ? rest : rest.slice(0, next);
+  };
+  const deploy = section('## 운영 환경과 비용');
+  const serverCosts = section('### Server costs');
 
-  assert.match(docs, /\]\(\.\/deploy\/README\.md\)/u);
-  assert.match(deploy, /\]\(\.\/server-costs\.md\)/u);
+  assert.match(docs, /\]\(\.\.\/infra\/README\.md#운영-환경과-비용\)/u);
+  assert.match(deploy, /\]\(#server-costs\)/u);
   assert.match(serverCosts, /Card number.*commit하지 않습니다/su);
   assert.doesNotMatch(
     serverCosts,

@@ -15,7 +15,7 @@ groups:
           service: host
         annotations:
           summary: host 디스크 사용률이 80%를 넘었습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: HostDiskUsageCritical
         expr: |
@@ -26,7 +26,7 @@ groups:
           service: host
         annotations:
           summary: host 디스크 사용률이 90%를 넘었습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: HostInodeUsageHigh
         expr: |
@@ -38,7 +38,7 @@ groups:
           service: host
         annotations:
           summary: host inode 사용률이 80%를 넘었습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: HostInodeUsageCritical
         expr: |
@@ -49,7 +49,7 @@ groups:
           service: host
         annotations:
           summary: host inode 사용률이 90%를 넘었습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: HostMemoryAvailableLow
         expr: node_memory_MemAvailable_bytes{job="host"} / node_memory_MemTotal_bytes{job="host"} < 0.10
@@ -59,7 +59,7 @@ groups:
           service: host
         annotations:
           summary: host 사용 가능 memory가 10% 미만입니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: HostRootFilesystemMetricsMissing
         expr: absent(node_filesystem_avail_bytes{job="host",mountpoint="/"})
@@ -69,4 +69,4 @@ groups:
           service: host
         annotations:
           summary: host root filesystem 지표가 없어 disk·inode 경보가 동작하지 않습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응

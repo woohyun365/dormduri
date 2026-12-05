@@ -4,7 +4,7 @@
 // (`api-publish-role.*`·`api-deploy-role.*`, api·api-migrate·observability-config 세 repository와 `dormduri-api-deploy`,
 // D-AB12). publish는 자기 repository push만, deploy는 tag 붙은 managed node와 자기 document 하나에만 SendCommand(document
 // 갱신 권한 없음)와 provenance 검증용 manifest 읽기. host role은 다섯 repository pull과 user host 묶음 secret 셋의
-// GetSecretValue만(D-AB7, 이름 뒤 Secrets Manager suffix 6자만 wildcard). 식별자는 placeholder(docs/deploy/README.md 식별자 규칙).
+// GetSecretValue만(D-AB7, 이름 뒤 Secrets Manager suffix 6자만 wildcard). 식별자는 placeholder(infra/README.md#운영-환경과-비용 식별자 규칙).
 // 백오피스(backoffice-foundation D-BF16): backoffice-cd(`backoffice-publish-role.*`·`backoffice-deploy-role.*`, 백오피스 세
 // repository와 `dormduri-backoffice-deploy`, 대상 tag `backoffice-app`)와 백오피스 host role(`backoffice-host-role.*`, 세
 // repository pull과 `/dormduri/production/backoffice` 하나). 백오피스 host role의 신뢰 정책은 host-role.trust.json과 같다.

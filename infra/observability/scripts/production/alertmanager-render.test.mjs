@@ -22,7 +22,7 @@ const payload = (title, text) => ({
 const good = () => [
   payload(
     '[FIRING] critical api/DormduriFixtureCritical',
-    '<!channel> • *env*: production\n• *summary*: fixture critical summary\n• *runbook*: infra/runbooks/operations/observability/production-stack.md#경보-대응\n',
+    '<!channel> • *env*: production\n• *summary*: fixture critical summary\n• *runbook*: infra/observability/runbooks/production-stack.md#경보-대응\n',
   ),
   payload(
     '[FIRING] warning redacted/redacted',

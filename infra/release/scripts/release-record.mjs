@@ -5,7 +5,7 @@
 // workflow 것)가 `b<run number>`, CD 자체 dispatch가 `<run number>`라 두 진입점이 같은 날 같은 번호여도 겹치지 않는다(옛 build
 // 경로 기록은 접두 없음). 배포한 source commit은 본문 release_commit_sha이고, 실행 경로(build·dispatch)와 build 경로의 image
 // runtime manifest(infra/release/scripts/runtime-manifest.mjs)를 함께 적는다. 형식은
-// infra/runbooks/release/production-release-evidence.md "단계 배포 기록"의 YAML template이다.
+// infra/release/runbooks/production-release-evidence.md "단계 배포 기록"의 YAML template이다.
 // stage는 web(web-cd: web·ingress), api(api-cd: api·api-migrate·observability-config), backoffice(backoffice-cd:
 // backoffice-api·backoffice-web·backoffice-ingress·backoffice-observability-config)다. CLI는 `--stage=<stage>`로 고르고 기본은 web이다.
 // deploy job은 이 기록으로 host의 지금 쌍과 직전 안전 쌍을 알고(외부 smoke 실패 때 되돌릴 쌍), dispatch 입력 쌍이 그
@@ -28,7 +28,7 @@ export const BACKOFFICE_SMOKE = 'host smoke (backoffice): SSM command Success';
 const OPERATOR = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/u;
 const TIMESTAMP = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/u;
 export const SBOM_PREDICATE = 'https://spdx.dev/Document';
-export const RECORD_FORMAT = 'infra/runbooks/release/production-release-evidence.md#단계-배포-기록';
+export const RECORD_FORMAT = 'infra/release/runbooks/production-release-evidence.md#단계-배포-기록';
 
 // record job은 판정하지 않는다. operator가 evidence를 확인한 뒤 Release를 고친다(증거가 빠진 component는 PASS로 적지 않는다).
 const NOT_JUDGED = '미판정(operator가 이 run과 evidence를 확인한 뒤 고친다)';

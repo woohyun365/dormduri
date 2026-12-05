@@ -82,7 +82,7 @@ test('external DB use is explicit, disposable and guarded from production-lookin
 
 test('rehearsal documentation separates local evidence from release evidence', () => {
   const readme = readRepoFile('infra/rehearsal/README.md');
-  const runbook = readRepoFile('infra/runbooks/rehearsal/full-stack.md');
+  const runbook = readRepoFile('infra/rehearsal/runbooks/full-stack.md');
 
   assert.match(readme, /pnpm infra:rehearsal:full-stack/u);
   assert.match(readme, /\.artifacts\/tools\/infra\/full-stack-rehearsal/u);

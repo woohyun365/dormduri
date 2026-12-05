@@ -1,5 +1,5 @@
 // Web 단계 ingress가 Web route(apps/web/src/app)와 맞는지 보는 데 쓰는 route 목록.
-// - opened: Web 단계에서 Web으로 보내는 page(infra/deploy/README.md 'User host 묶음'의 경로 표).
+// - opened: Web 단계에서 Web으로 보내는 page(infra/user-host/README.md 'User host 묶음'의 경로 표).
 // - comingSoon: 뒤 단계에서 열 page의 첫 경로 조각. ingress는 이 조각 아래 전부를 '준비 중' 503 화면으로 끝낸다.
 // - jsonComingSoon: BFF(`api`) 조각. 브라우저 fetch가 읽으므로 같은 503을 화면 대신 JSON으로 끝낸다(공개 API 주소 없음).
 // - metadata: Next.js metadata 파일 규칙으로 app 루트에서 만들어지는 경로. 모르는 metadata 파일은 오류로 알려 허용

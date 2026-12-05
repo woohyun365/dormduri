@@ -11,7 +11,7 @@
 | 근거와 설계      | code/policy/contract → Decision/OQ, 검증 가능한 acceptance               | [Plan authoring](./plan-authoring/core.md), 해당 policy/architecture                            | readiness reviewer·구현자     |
 | 구현과 검증      | 승인된 acceptance → usable change, regression, 실행 결과                 | code/test, [Execution contract](./agent-execution-contract.md)                                  | QA reviewer·통합 담당자       |
 | 리뷰와 통합      | 정확한 diff·검증 결과 → disposition, CI, merge                           | [QA](./qa.md), [Branch/PR strategy](../github/branch-and-pr-strategy.md), PR                    | 다음 구현자·release 담당자    |
-| 배포 준비와 관측 | 통합 결과·실제 target → readiness/운영 evidence                          | [Production release evidence](../../../infra/runbooks/release/production-release-evidence.md)   | 승인 권한을 가진 owner·운영자 |
+| 배포 준비와 관측 | 통합 결과·실제 target → readiness/운영 evidence                          | [Production release evidence](../../../infra/release/runbooks/production-release-evidence.md)   | 승인 권한을 가진 owner·운영자 |
 | 학습과 후속 작업 | 사용자 관찰·incident·실패 → keep/change/stop, regression 또는 후속 Issue | [Issues and work tracking](../github/issues-and-work-tracking.md), 해당 troubleshooting/runbook | 다음 bounded outcome의 담당자 |
 
 위 순서는 모든 작업에 모든 단계를 강제하지 않습니다. 오탈자는 직접 수정·검사할 수 있고, 불확실한 설계는 작은 실험으로

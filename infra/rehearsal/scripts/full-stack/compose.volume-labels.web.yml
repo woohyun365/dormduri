@@ -1,6 +1,6 @@
 # Local resource labels for the named volumes of a full-stack Web/observability project.
 # Only the full-stack runner appends this file; why fixed-name projects stay unlabeled: compose.volume-labels.api.yml.
-# Listing and cleanup: infra/runbooks/rehearsal/local-environments.md.
+# Listing and cleanup: infra/rehearsal/runbooks/local-environments.md.
 volumes:
   prometheus-data:
     labels: &local-resource-labels

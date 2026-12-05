@@ -7,7 +7,7 @@ const repoRoot = resolve(import.meta.dirname, '../../..');
 const rehearsalRoot = join(repoRoot, 'infra/rehearsal');
 
 const requiredFiles = [
-  'infra/deploy/README.md',
+  'infra/user-host/README.md',
   'infra/user-host/api/.env.api.example',
   'infra/user-host/api/.env.api.lightsail.example',
   'infra/user-host/api/.env.api.migration.example',
@@ -67,7 +67,7 @@ function proxyNginxLocations(source: string): string[] {
 }
 
 describe('deployment infra', () => {
-  it('keeps BE deploy files in infra/deploy and the API rehearsal candidate in infra/rehearsal', () => {
+  it('keeps the user host deploy files in infra/user-host and the API rehearsal candidate in infra/rehearsal', () => {
     const missingFiles = [
       ...requiredFiles.filter((path) => !existsSync(join(repoRoot, path))),
       ...requiredRehearsalFiles

@@ -1,6 +1,6 @@
 name: CD stage record
 description: >-
-  Write the stage deploy record (infra/runbooks/release/production-release-evidence.md), pass it through the public
+  Write the stage deploy record (infra/release/runbooks/production-release-evidence.md), pass it through the public
   record scanner, and only then put it in the run summary and a Release with the deploy tag on the run commit. A re-run
   keeps the Release it already made; a Release of another run on the same tag stops the step. Needs `contents: write`.
 

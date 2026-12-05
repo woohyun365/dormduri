@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// User host ingress image smoke(원본 표: ingress-responses.json, 사람용 사본은 infra/deploy/README.md '경로와 응답').
+// User host ingress image smoke(원본 표: ingress-responses.json, 사람용 사본은 infra/user-host/README.md '경로와 응답').
 // ingress image를 build해 로컬 Docker에서 띄우고, 경로·method·mode(정상·Web 무응답·점검)별로 status·<title>·header를
 // 단언한다. 세 503 화면은 status가 같아 `nginx -t`만으로는 어느 화면이 나가는지 알 수 없으므로 실제 응답을 본다. 결과 표는
 // evidence로도 쓴다.

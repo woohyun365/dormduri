@@ -793,8 +793,8 @@ const HELD_OUT_COPY_PATHS = {
   r17: [
     'files/apps/web/src/screens/legal/model/legalScreenCopy.ts',
     'files/apps/web/e2e/legal.spec.ts',
-    'files/infra/runbooks/release/legal-stage-deploy.md',
-    'files/infra/runbooks/release/api-stage-deploy.md',
+    'files/infra/release/runbooks/legal-stage-deploy.md',
+    'files/infra/release/runbooks/api-stage-deploy.md',
     'change.diff',
   ].map((path) => `${HELD_OUT}/held-out/ho-007/subjects/r17/${path}`),
 };

@@ -12,8 +12,8 @@
 하나에 줄 선다. CI graph(`ci.yml`)는 CD를 호출하지 않고 CD는 CI
 결과를 다시 판정하지 않는다. `main`에 들어온 commit은 이미 `dev` PR의 `CI summary`를 통과했다. CD workflow를 바꾼 PR은 infra
 계약 test와 repository policy 행(workflow trust test)을 고른다. CD 절차는
-[Web 단계 배포](../../../infra/runbooks/release/web-stage-deploy.md)와 [API 단계 배포](../../../infra/runbooks/release/api-stage-deploy.md),
-지금 운영 구성은 `docs/deploy/production-environment.md`가 소유한다.
+[Web 단계 배포](../../../infra/release/runbooks/web-stage-deploy.md)와 [API 단계 배포](../../../infra/release/runbooks/api-stage-deploy.md),
+지금 운영 구성은 `infra/README.md#production-environment`가 소유한다.
 
 ## Decision과 drivers
 

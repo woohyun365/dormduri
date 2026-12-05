@@ -173,6 +173,19 @@ test('the committed path table keeps the moved image and deploy settings irrever
     assert.deepEqual(table.domainsOf(path), [], path);
     assert.ok(table.isProductPath(path) && table.isNoDomain(path), path);
   }
+  // The runbooks that moved from infra/runbooks into their components and the host READMEs that took infra/deploy/README.md
+  // keep the production-runtime-safety domain and no other; documents are not irreversible paths.
+  for (const path of [
+    'infra/release/runbooks/web-stage-deploy.md',
+    'infra/observability/runbooks/production-stack.md',
+    'infra/database/runbooks/backup-restore.md',
+    'infra/rehearsal/runbooks/full-stack.md',
+    'infra/user-host/README.md',
+    'infra/backoffice-host/README.md',
+  ]) {
+    assert.deepEqual(table.domainsOf(path), ['production-runtime-safety'], path);
+    assert.equal(table.irreversibleEntry(path), null, path);
+  }
 });
 
 test('a trivial grade does not escape the irreversible path check', () => {

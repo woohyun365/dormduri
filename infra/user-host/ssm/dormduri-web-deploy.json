@@ -54,7 +54,7 @@
           "project=dormduri-web",
           "host=dormduri.com",
           "document_name=dormduri-web-deploy",
-          "document_source=0c0d94fc79650f7c3054933dc5e70af4f3b47a3f377fb90ba77e88041e20965d",
+          "document_source=d10c158d43e97976907d0a32d6ebc48630e353b87e3ee66cdc5ac11d02ea114e",
           "digest_re='^sha256:[a-f0-9]{64}$'",
           "",
           "action=${SSM_action:-}",

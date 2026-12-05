@@ -4,12 +4,12 @@
 
 이 문서는 돔두리 production runtime이 provider나 instance 종류와 무관하게 지켜야 하는
 배포 안전 불변 조건을 소유한다. 지금 적용한 운영 환경(hosting target, instance)의 설명과 실제 청구 비용은
-[`docs/deploy/`](../deploy/README.md), release gate가 판정에 쓰는 target 입력(container resource 값, 이후 단계
+[`infra/README.md` 운영 환경과 비용](../../infra/README.md#운영-환경과-비용), release gate가 판정에 쓰는 target 입력(container resource 값, 이후 단계
 planning budget)은
-[`infrastructure-target-release-readiness.md`](../../infra/runbooks/release/components/infrastructure-target/readiness.md),
+[`infrastructure-target-release-readiness.md`](../../infra/release/runbooks/components/infrastructure-target/readiness.md),
 실제 검증 결과의 형식과 기록 위치는
-[`infrastructure-target-release-evidence.md`](../../infra/runbooks/release/components/infrastructure-target/evidence.md)와
-[`production-release-evidence.md`](../../infra/runbooks/release/production-release-evidence.md)가 소유한다.
+[`infrastructure-target-release-evidence.md`](../../infra/release/runbooks/components/infrastructure-target/evidence.md)와
+[`production-release-evidence.md`](../../infra/release/runbooks/production-release-evidence.md)가 소유한다.
 
 관련 기준:
 
@@ -18,11 +18,11 @@ planning budget)은
 - [계정·인증 정책](./account-authentication.md)
 - [데이터 보유기간 정책](./data-retention.md)
 - [법적 근거](./legal-basis.md)
-- `infra/deploy/README.md`
+- `infra/user-host/README.md`
 - `infra/database/README.md`
-- `infra/runbooks/release/production-release-readiness.md`
-- `infra/runbooks/release/production-release-evidence.md`
-- `infra/runbooks/incidents/release-rollback.md`
+- `infra/release/runbooks/production-release-readiness.md`
+- `infra/release/runbooks/production-release-evidence.md`
+- `infra/release/runbooks/release-rollback.md`
 
 ## Production release 불변 조건
 
@@ -103,8 +103,8 @@ planning budget)은
 - **PRS-R48** CD는 실제 provider, registry, network, canonical host와 approval owner가 결정된 뒤 target-specific하게 구성한다.
   단계 배포의 CD는 그 단계가 올리거나 바꾸는 구성요소의 이 입력이 정해지면 그 단계 범위로 구성할 수 있다. DB change
   ownership은 DB를 들이는 단계가 그 단계 CD 전에 정한다.
-- **PRS-R49** Release 준비는 `infra/runbooks/release/production-release-readiness.md`에서 시작한다.
-- **PRS-R50** 최종 `GO`, `NO_GO`, `GO_WITH_FOLLOW_UP` 판정은 `infra/runbooks/release/production-release-evidence.md`만 소유한다.
+- **PRS-R49** Release 준비는 `infra/release/runbooks/production-release-readiness.md`에서 시작한다.
+- **PRS-R50** 최종 `GO`, `NO_GO`, `GO_WITH_FOLLOW_UP` 판정은 `infra/release/runbooks/production-release-evidence.md`만 소유한다.
 - **PRS-R51** 최종 판정 입력이 아직 다 모이지 않았으면(실제 target 입력이 없거나 단계 배포가 진행 중이면) 실패로 바꾸지 않고
   `PENDING_TARGET`로 유지한다. 단계 배포는 최종 판정을 선언하지 않는다.
 - **PRS-R52** Rollback은 previous safe image와 traffic recovery를 우선하며 DB 영향은 자동 down migration이 아니라 backup/PITR restore escalation으로 판단한다.

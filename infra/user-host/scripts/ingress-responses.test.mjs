@@ -1,4 +1,4 @@
-// User host ingress 직접 응답 원본 표(ingress-responses.json)와 그 사본·사실의 대조. nginx 설정, infra/deploy/README.md
+// User host ingress 직접 응답 원본 표(ingress-responses.json)와 그 사본·사실의 대조. nginx 설정, infra/user-host/README.md
 // '경로와 응답' 표, ingress smoke case(INGRESS_SMOKE_CASES·PRIVATE_LISTENER_SMOKE_CASES), Web document host smoke 경로
 // (infra/user-host/ssm/deploy.sh)가 표 행과 다르면 실패한다. nginx 설정의 location·return·error_page·Retry-After 가운데
 // 어느 행도 읽지 않은 것이 있어도 실패한다(표에 없는 직접 응답).
@@ -642,7 +642,7 @@ test('the Web document host smoke paths expect what their table rows say', () =>
 });
 
 test('the README path and response table is the table rendered, and its prose repeats no status, Retry-After or row path', () => {
-  const readme = readFileSync(resolve(repoRoot, 'infra/deploy/README.md'), 'utf8');
+  const readme = readFileSync(resolve(repoRoot, 'infra/user-host/README.md'), 'utf8');
   const start = readme.indexOf('\n### 경로와 응답\n');
   assert.ok(start >= 0, 'README has the 경로와 응답 section');
   const end = readme.indexOf('\n### ', start + 1);

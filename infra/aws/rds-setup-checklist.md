@@ -83,7 +83,7 @@ Prometheus → Alertmanager → Slack이 받는다. 두 경로는 겹치지 않�
 
 ## Restore drill acceptance
 
-Restore drill은 단순 snapshot 존재 확인이 아니라 아래 smoke까지 완료해야 통과다. 세부 절차와 evidence 양식은 `infra/runbooks/operations/database/backup-restore.md`가 소유한다.
+Restore drill은 단순 snapshot 존재 확인이 아니라 아래 smoke까지 완료해야 통과다. 세부 절차와 evidence 양식은 `infra/database/runbooks/backup-restore.md`가 소유한다.
 
 1. 원본 production DB가 아닌 temporary restored DB가 생성되어 있다.
 2. restored DB endpoint/security group 접근이 제한되어 있다.

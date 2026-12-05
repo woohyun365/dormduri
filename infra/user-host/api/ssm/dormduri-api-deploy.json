@@ -58,7 +58,7 @@
           "log=${state}/deploy-api.log",
           "project=dormduri-web",
           "document_name=dormduri-api-deploy",
-          "document_source=7515cd3d84185fd6138179d525638191885f4917a92f3ebe9a92556724aa7e82",
+          "document_source=376ad0b3cf84df139ccc83f5bae16fef46696eb2972290f53cc1386ba4c82f2b",
           "digest_re='^sha256:[a-f0-9]{64}$'",
           "",
           "action=${SSM_action:-}",

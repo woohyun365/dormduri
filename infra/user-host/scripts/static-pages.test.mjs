@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { test } from 'vitest';
 
 // The pages nginx serves without the Web: they must render with the Web down, so each is one file that asks the
-// browser for nothing else. infra/deploy/README.md ("정적 안내 화면") owns the rules; the wording is checked by a
+// browser for nothing else. infra/user-host/README.md ("정적 안내 화면") owns the rules; the wording is checked by a
 // person against local nginx screenshots, so this test does not copy it.
 const htmlDir = resolve(import.meta.dirname, '../ingress/html');
 const pages = {
@@ -170,7 +170,7 @@ test('not-found.html has the tab title of the Web 404 screen', () => {
   assert.match(read('not-found.html'), new RegExp(`<title>돔두리 \\| ${title}</title>`, 'u'));
 });
 
-// 색·손글씨 글자·곰 mark는 Web 원본의 사본이다(infra/deploy/README.md "정적 안내 화면"). 원본과 대응은
+// 색·손글씨 글자·곰 mark는 Web 원본의 사본이다(infra/user-host/README.md "정적 안내 화면"). 원본과 대응은
 // static-page-sources.json(ingress image 입력 밖)에 있고, 원본이 바뀌면 사본을 다시 만들 때까지 아래 test가 실패한다.
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const sources = JSON.parse(
@@ -335,7 +335,7 @@ test('the page bear mark is the recorded copy of the Web logo mark', () => {
   assert.equal(
     sha256(readFileSync(resolve(repoRoot, sources.mark.source))),
     sources.mark.sourceSha256,
-    'the Web logo mark changed: make the copy again (infra/deploy/README.md 정적 안내 화면) and record both digests',
+    'the Web logo mark changed: make the copy again (infra/user-host/README.md 정적 안내 화면) and record both digests',
   );
   for (const name of Object.keys(pages)) {
     const marks = [...read(name).matchAll(/src="data:image\/png;base64,([^"]+)"/gu)].map(

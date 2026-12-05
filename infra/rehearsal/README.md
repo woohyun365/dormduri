@@ -5,16 +5,16 @@
 `compose.web.yml`은 full-stack rehearsal의 Web service다([`compose.web.yml`](#composewebyml)).
 
 OrbStack과 독립 Linux VM의 선택, profile별 자원 및 증거 경계는
-[Local environment selector](../runbooks/rehearsal/local-environments.md)를 먼저 확인한다.
+[Local environment selector](./runbooks/local-environments.md)를 먼저 확인한다.
 
 Lightsail secret delivery의 AWS-account-free candidate/activation/rollback fault matrix는
-[`lightsail-secret-delivery.md`](../runbooks/rehearsal/lightsail-secret-delivery.md)와
+[`lightsail-secret-delivery.md`](./runbooks/lightsail-secret-delivery.md)와
 `pnpm infra:rehearsal:lightsail-secrets`가 소유한다. Raw bundle은 rehearsal artifact로 보존하지 않는다.
 
 ## API runtime candidate
 
 `compose.api.yml`과 `nginx/`는 API 개발 rehearsal(stress, full-stack)이 base로 쓰는 API·nginx production-neutral runtime
-candidate다(profile `api-base`, 분류 `production-candidate`). 운영 배포 입력이 아니어서 `infra/deploy/`가 아니라 이 디렉터리에
+candidate다(profile `api-base`, 분류 `production-candidate`). 운영 배포 입력이 아니어서 host 구성 요소(`infra/user-host/`)가 아니라 이 디렉터리에
 두고, API image는 운영과 같은 `apps/api/docker/Dockerfile`로 build한다. `compose.api.yml`은 API와 nginx의 공통 runtime shape만
 정의하고 다음 항목은 다른 owner가 합성한다.
 
@@ -30,7 +30,7 @@ interpolation 값(`API_IMAGE_TAG`·`API_RUNTIME_ENV_FILE` 등, 예시 `infra/reh
 `.env`(git ignored)에서 읽고, 그 안의 상대 경로 값도 이 디렉터리 기준으로 푼다. 옮기기 전처럼 `infra/deploy/.env`에 두었다면
 이 디렉터리로 옮기고, dockerized smoke가 만드는 runtime env(`infra/user-host/api/.env.api`)를 `API_RUNTIME_ENV_FILE=.env.api`로
 가리켰다면 `../user-host/api/.env.api`로 바꾼다. Candidate 검증 명령과 nginx route 불변 조건은
-[`infra/deploy/README.md`](../deploy/README.md#candidate-검증)에 있다.
+[`infra/user-host/README.md`](../user-host/README.md#candidate-검증)에 있다.
 
 ## Profile composition
 
@@ -41,7 +41,7 @@ interpolation 값(`API_IMAGE_TAG`·`API_RUNTIME_ENV_FILE` 등, 예시 `infra/reh
 | `api-stress`               | stress-only          | `api-rehearsal` → `apps/api/test/stress/docker/compose.stress.yml`                         | stress-only throttle와 proxy knobs                                                                                                                                                                             |
 | `api-stress-standalone`    | stress-only          | `api-base` → `apps/api/test/stress/docker/compose.stress.yml`                              | 관측 stack과 resource budget 없이 실행하는 production-like stress smoke                                                                                                                                        |
 | `observability-base`       | runtime-base         | `infra/observability/compose.base.yml` → shared resources                                  | private observability topology base                                                                                                                                                                            |
-| `observability-production` | production-candidate | `observability-base` → `infra/observability/compose.production.yml`                        | Production 관측 stack 후보([production stack runbook](../runbooks/operations/observability/production-stack.md))                                                                                               |
+| `observability-production` | production-candidate | `observability-base` → `infra/observability/compose.production.yml`                        | Production 관측 stack 후보([production stack runbook](../observability/runbooks/production-stack.md))                                                                                                          |
 | `observability-rehearsal`  | rehearsal-only       | `observability-base` → rehearsal network                                                   | constrained observability와 external local network                                                                                                                                                             |
 | `full-stack-api-rehearsal` | rehearsal-only       | `api-rehearsal` → `compose.postgres.yml`(disposable PostgreSQL 18)                         | Full-stack API/nginx/DB rehearsal only                                                                                                                                                                         |
 | `full-stack-web-rehearsal` | rehearsal-only       | `observability-rehearsal` → `compose.web.yml`                                              | 실제 API에 연결한 Web rehearsal                                                                                                                                                                                |
@@ -90,7 +90,7 @@ pnpm infra:compose -- user-host-rehearsal down
 ```
 
 경로별 응답 전체는 `node infra/user-host/scripts/ingress-smoke.mjs --web-image=dormduri-web:user-host-rehearsal`이 실제
-요청으로 확인한다(경로 표는 [User host 묶음](../deploy/README.md#user-host-묶음)).
+요청으로 확인한다(경로 표는 [User host 묶음](../user-host/README.md#user-host-묶음)).
 
 ## 4GiB product + RDS-like local allowance rehearsal
 
@@ -128,7 +128,7 @@ Full-stack Web은 실제 nginx/API를 사용하며, evidence의 제품 container
 Secret-free JSON/Markdown 결과는 기본적으로 `.artifacts/tools/infra/full-stack-rehearsal/`에 생성된다.
 실행 중 생성한 DB password, HMAC key, metrics token은 OS 임시 디렉터리에만 두고 종료 시 삭제한다.
 실행·실패 해석·cleanup 절차는
-[`infra/runbooks/rehearsal/full-stack.md`](../runbooks/rehearsal/full-stack.md)를 따른다.
+[`infra/rehearsal/runbooks/full-stack.md`](./runbooks/full-stack.md)를 따른다.
 
 ### External disposable DB opt-in
 

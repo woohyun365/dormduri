@@ -2,7 +2,7 @@
 
 이 문서는 현재 API process의 serving/background 구성과 process-local state의 책임·한계를 설명한다. Host 배치와 ingress
 정책은 [Production runtime topology](../platform/production-runtime-topology.md), 배포 후보는
-[Deploy owner](../../../infra/deploy/README.md)가 소유한다. 코드 구성은 실제 배포·capacity·multi-instance 안전성의 증거가 아니다.
+[Deploy owner](../../../infra/user-host/README.md)가 소유한다. 코드 구성은 실제 배포·capacity·multi-instance 안전성의 증거가 아니다.
 
 ## Current combined runtime
 

@@ -1,6 +1,6 @@
 name: Backoffice CD
 
-# 백오피스 단계 배포(infra/runbooks/release/backoffice-stage-deploy.md, backoffice-foundation D-BF16). 상위 배포 workflow가 build
+# 백오피스 단계 배포(infra/release/runbooks/backoffice-stage-deploy.md, backoffice-foundation D-BF16). 상위 배포 workflow가 build
 # 경로로 부르면 backoffice-api·backoffice-web·admin ingress image와 백오피스 관측 설정 image(Alloy 설정과 Alloy image 판 조각)를
 # build·검사·push하고, 배포 판정(runtime이 serving 기록과 같으면 건너뜀)과 schema gate(마지막 build 경로 API 배포가 이 commit의
 # `packages/database/prisma`를 운영 DB에 적용했는지) 뒤 production-backoffice 승인을 받아 provenance를 만들고 검증한 다음 SSM
@@ -508,7 +508,7 @@ jobs:
         with:
           node-version: '26'
 
-      # 단계 기록(infra/runbooks/release/production-release-evidence.md)을 만들고 공개 기록 scanner를 통과한 것만 run 요약과
+      # 단계 기록(infra/release/runbooks/production-release-evidence.md)을 만들고 공개 기록 scanner를 통과한 것만 run 요약과
       # Release 본문에 쓴다.
       - name: Create the deploy tag and Release with the stage record
         uses: ./.github/actions/cd-stage-record

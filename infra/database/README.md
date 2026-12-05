@@ -2,15 +2,15 @@
 
 `infra/database`는 API container startup 밖에서 실행하는 role bootstrap, migration, role grant, credential smoke
 **operator script**와 그 입력 계약을 소유한다. 실제 release 순서, 승인, backup·restore evidence는
-`infra/runbooks/`가 소유하며 API image와 `infra/deploy` Compose는 migration이나 role grant를 자동
+`infra/release/runbooks/`·`infra/database/runbooks/`가 소유하며 API image와 user host Compose(`infra/user-host/`)는 migration이나 role grant를 자동
 실행하지 않는다.
 
 ## 책임 경계
 
 - Script interface와 fail-fast 규칙: 이 문서와 `infra/database/*.sh`
 - Grant 표·열 분류·bootstrap·grant·smoke SQL: [`packages/database/prisma/role-grants/`](../../packages/database/prisma/role-grants/)
-- 반복 가능한 backup·restore 절차: `infra/runbooks/operations/database/backup-restore.md`
-- 실제 release 준비와 최종 판정: `infra/runbooks/release/`
+- 반복 가능한 backup·restore 절차: `infra/database/runbooks/backup-restore.md`
+- 실제 release 준비와 최종 판정: `infra/release/runbooks/`
 - AWS RDS target 입력: `infra/aws/rds-setup-checklist.md`
 
 아래 release order는 script 호출 순서를 빠르게 찾기 위한 요약이며 승인·증거 owner를 대체하지 않는다.
@@ -110,7 +110,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
    Manager에 넣은 뒤 권한 내역을 기록한다(아래 "권한 내역과 break-glass").
 
 1. `infra/aws/rds-setup-checklist.md` 기준으로 RDS automated backup/PITR 설정을 확인하고
-   `infra/runbooks/operations/database/backup-restore.md` 기준의 최근 restore drill evidence를 확인한다.
+   `infra/database/runbooks/backup-restore.md` 기준의 최근 restore drill evidence를 확인한다.
 2. App rollout 전에 migration credential로 Prisma migration을 적용한다. 시작 시각(UTC)을 단계 기록에 남긴다.
    데이터가 망가졌을 때 PITR 기준 시각이다.
 
@@ -231,7 +231,7 @@ Restore drill smoke는 migration 연결로 PostgreSQL major(기본 18), 마지�
 `packages/database/prisma/migrations`의 마지막 디렉터리와 같아야 함), `pgaudit` extension과 preload를 먼저 본 뒤
 `RESTORE_DRILL_*` credential을 기존 role grant smoke의 `MIGRATION_DATABASE_URL`, `DATABASE_URL`,
 `RETENTION_WORKER_DATABASE_URL`, `RETENTION_DISCLOSURE_DATABASE_URL`로 매핑해 재사용한다. 이 smoke는 temporary restored DB에서
-실행하며 production source DB를 수정하지 않는다. 실제 실행 전에는 `infra/runbooks/operations/database/backup-restore.md`에
+실행하며 production source DB를 수정하지 않는다. 실제 실행 전에는 `infra/database/runbooks/backup-restore.md`에
 따라 restore source와 cleanup evidence를 준비한다. Production drill은 user host에서 배포한 migrate image의 `restore-drill`
 명령으로 부른다. 그 명령이 host role이 쓴 secret 파일 넷을 읽고, URL 넷의 host가 `RESTORE_DRILL_EXPECTED_HOST`(복원 endpoint)이며
 `RESTORE_DRILL_SOURCE_HOST`(원본 endpoint)와 다른지 본 뒤 아래 이름으로 넘긴다(`apps/api/docker/migrate-entrypoint.sh`).
@@ -360,7 +360,7 @@ Prisma migration은 production에서 자동 down migration으로 되돌리지 �
 3. 데이터가 망가졌을 때만 migration 시작 시각으로 RDS PITR restore한다.
 4. restored DB에서 migration baseline, role grant smoke, `/health/ready` smoke를 재검증한다.
 
-Backup/restore drill은 `infra/runbooks/operations/database/backup-restore.md` 기준으로 수행하고, RDS setup baseline은
+Backup/restore drill은 `infra/database/runbooks/backup-restore.md` 기준으로 수행하고, RDS setup baseline은
 `infra/aws/rds-setup-checklist.md` 기준으로 확인한다. Restore drill evidence 없이 production ready로 표시하지 않는다.
 
 ## Verification

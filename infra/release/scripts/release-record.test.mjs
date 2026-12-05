@@ -133,7 +133,7 @@ test('the stage record carries the execution path and runtime manifests and old 
 
 test('the stage record has the template fields in order and passes the public record scan', () => {
   const evidence = readFileSync(
-    resolve(repoRoot, 'infra/runbooks/release/production-release-evidence.md'),
+    resolve(repoRoot, 'infra/release/runbooks/production-release-evidence.md'),
     'utf8',
   );
   const template = /## 단계 배포 기록[\s\S]*?```yaml\n([\s\S]*?)```/u.exec(evidence)[1];
@@ -365,7 +365,7 @@ test('a stage is in maintenance only while its latest record is maintenance', ()
 
 test('the API stage record keeps the template fields, names the API pair and passes the public record scan', () => {
   const evidence = readFileSync(
-    resolve(repoRoot, 'infra/runbooks/release/production-release-evidence.md'),
+    resolve(repoRoot, 'infra/release/runbooks/production-release-evidence.md'),
     'utf8',
   );
   const template = /## 단계 배포 기록[\s\S]*?```yaml\n([\s\S]*?)```/u.exec(evidence)[1];
@@ -695,7 +695,7 @@ const boInput = (overrides = {}) =>
 
 test('the backoffice stage record keeps the template fields, names its bundle and passes the public record scan', () => {
   const evidence = readFileSync(
-    resolve(repoRoot, 'infra/runbooks/release/production-release-evidence.md'),
+    resolve(repoRoot, 'infra/release/runbooks/production-release-evidence.md'),
     'utf8',
   );
   const template = /## 단계 배포 기록[\s\S]*?```yaml\n([\s\S]*?)```/u.exec(evidence)[1];

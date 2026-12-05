@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vitest';
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const dbRoot = join(repoRoot, 'infra/database');
 const awsRoot = join(repoRoot, 'infra/aws');
-const runbooksRoot = join(repoRoot, 'infra/runbooks/operations/database');
+const runbooksRoot = join(repoRoot, 'infra/database/runbooks');
 const workflowsRoot = join(repoRoot, '.github/workflows');
 
 const requiredFiles = [
   'infra/aws/rds-setup-checklist.md',
-  'infra/runbooks/operations/database/backup-restore.md',
+  'infra/database/runbooks/backup-restore.md',
   'infra/database/restore-drill-smoke.sh',
 ];
 
@@ -159,7 +159,7 @@ describe('backup and restore drill readiness boundary', () => {
 
   it('connects restore drill evidence to its DB runbook and official readiness owner', () => {
     const dbReadme = readRepoFile('infra/database/README.md');
-    const deployReadme = readRepoFile('infra/deploy/README.md');
+    const deployReadme = readRepoFile('infra/user-host/README.md');
     const policy = readRepoFile('docs/policies/production-runtime-safety.md');
 
     for (const doc of [dbReadme, policy]) {
@@ -169,7 +169,7 @@ describe('backup and restore drill readiness boundary', () => {
     }
 
     expect(dbReadme).toContain('pnpm api:db:restore-drill:smoke');
-    expect(dbReadme).toContain('infra/runbooks/operations/database/backup-restore.md');
+    expect(dbReadme).toContain('infra/database/runbooks/backup-restore.md');
     expect(deployReadme).toContain('infra/database/README.md');
     expect(deployReadme).not.toContain('.github/workflows/api-restore-drill-manual.yml');
     expect(policy).toMatch(/PRS-R32\*\*[^\n]*user host/u);

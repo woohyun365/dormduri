@@ -1,7 +1,7 @@
 {
   "$comment": [
     "User host ingress(infra/user-host/ingress/)가 Web·API를 거치지 않고 내는 응답과 Web·API로 넘기는 조건의 원본 표다(#820 구조 부분).",
-    "nginx 설정은 손으로 쓰고 이 표를 읽지 않는다. ingress-responses.test.mjs가 nginx 설정, infra/deploy/README.md '경로와 응답' 표,",
+    "nginx 설정은 손으로 쓰고 이 표를 읽지 않는다. ingress-responses.test.mjs가 nginx 설정, infra/user-host/README.md '경로와 응답' 표,",
     "ingress-smoke.mjs의 smoke case(INGRESS_SMOKE_CASES·PRIVATE_LISTENER_SMOKE_CASES), Web document host smoke 경로(infra/user-host/ssm/deploy.sh)를",
     "이 표와 대조한다. paths의 webRoutes는 web-routes.mjs expectedIngressRoutes()의 목록 이름이다(준비 중 경로의 원본은 Web route 파일).",
     "이 파일은 ingress image 입력과 CD trigger 경로 밖에 둔다."

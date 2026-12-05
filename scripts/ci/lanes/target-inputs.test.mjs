@@ -258,7 +258,7 @@ test('files that only the infra contracts read select the infra contract targets
   for (const path of [
     '.github/workflows/web-tls-check.yml',
     '.github/PULL_REQUEST_TEMPLATE.md',
-    'docs/deploy/README.md',
+    'docs/README.md',
     'apps/api/package.json',
   ]) {
     assert.ok(tracked.has(path), `${path} is not tracked`);
@@ -727,7 +727,12 @@ function repositoryReads({
         .replace(/#.*$/u, '')
         .replace(/^(?:\.\.?\/)+/u, '')
         .replace(/\/$/u, '');
-      if (!path || ownPath(path) || (!path.includes('/') && !directories.has(path))) continue;
+      if (!path || (!path.includes('/') && !directories.has(path))) continue;
+      if (ownPath(path)) {
+        // An own document still sends a link-parsing test to its link targets outside the project.
+        if (path.endsWith('.md') && tracked.has(path)) documents.get(source).add(path);
+        continue;
+      }
       if (tracked.has(path)) read(source, path);
       else if (directories.has(path)) named.set(path, [...(named.get(path) ?? []), source]);
     }

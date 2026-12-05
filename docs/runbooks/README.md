@@ -7,8 +7,9 @@
 - [`legal-publication.md`](./legal-publication.md): 법적 문서 첫 게시·이전 판 기록·개정·철회와 공개 열람 확인
 - [`observability/`](./observability/): API/Auth workload와 제품 metric 검증
 
-Infrastructure 배포, DB, 관측 stack, incident와 rollback 절차는 `infra/runbooks/`가 소유한다.
-Production release는 `infra/runbooks/release/production-release-readiness.md`에서 시작하고 실제
+Infrastructure 배포, DB, 관측 stack, incident와 rollback 절차는 그 infra 구성 요소의 `runbooks/`(`infra/release/runbooks/`,
+`infra/database/runbooks/`, `infra/observability/runbooks/`, `infra/rehearsal/runbooks/`)가 소유한다.
+Production release는 `infra/release/runbooks/production-release-readiness.md`에서 시작하고 실제
 component 결과의 집계와 최종 판정은
-`infra/runbooks/release/production-release-evidence.md`의 형식으로
-[실제 값의 기록 위치](../../infra/runbooks/release/production-release-evidence.md#실제-값의-기록-위치)에 남긴다.
+`infra/release/runbooks/production-release-evidence.md`의 형식으로
+[실제 값의 기록 위치](../../infra/release/runbooks/production-release-evidence.md#실제-값의-기록-위치)에 남긴다.

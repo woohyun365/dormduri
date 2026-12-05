@@ -21,7 +21,7 @@ tests:
           - exp_labels: { severity: critical, service: api }
             exp_annotations:
               summary: 보존 처리 암호화 key를 쓸 수 없습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 6m
         alertname: RetentionKeyUnavailable
         exp_alerts: []
@@ -31,14 +31,14 @@ tests:
           - exp_labels: { severity: critical, service: api }
             exp_annotations:
               summary: 보존 처리 job이 재시도 한도를 다 썼습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 2m
         alertname: RetentionSweepFailed
         exp_alerts:
           - exp_labels: { severity: critical, service: api }
             exp_annotations:
               summary: 보존 처리 sweep이 실패했습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 4m
         alertname: RetentionSweepFailed
         exp_alerts: []
@@ -61,11 +61,11 @@ tests:
           - exp_labels: { severity: warning, service: api }
             exp_annotations:
               summary: 보존 archive job이 수동 검토를 기다립니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
       - eval_time: 11m
         alertname: RetentionBacklogAboveThreshold
         exp_alerts:
           - exp_labels: { severity: warning, service: api, target: review_jobs }
             exp_annotations:
               summary: 보존 처리 대기 건수가 운영 기준 100을 넘었습니다.
-              runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응

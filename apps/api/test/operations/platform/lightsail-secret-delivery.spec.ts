@@ -180,10 +180,10 @@ describe('Lightsail secret delivery contract', () => {
 
   it('keeps release readiness and evidence componentized and secret-free', () => {
     const componentPaths = [
-      'infra/runbooks/release/components/api-secrets-manager/readiness.md',
-      'infra/runbooks/release/components/api-secrets-manager/evidence.md',
-      'infra/runbooks/release/components/lightsail-runtime/readiness.md',
-      'infra/runbooks/release/components/lightsail-runtime/evidence.md',
+      'infra/release/runbooks/components/api-secrets-manager/readiness.md',
+      'infra/release/runbooks/components/api-secrets-manager/evidence.md',
+      'infra/release/runbooks/components/lightsail-runtime/readiness.md',
+      'infra/release/runbooks/components/lightsail-runtime/evidence.md',
     ];
     for (const path of componentPaths) {
       const content = readFileSync(join(repoRoot, path), 'utf8');
@@ -193,7 +193,7 @@ describe('Lightsail secret delivery contract', () => {
     }
 
     const aggregate = readFileSync(
-      join(repoRoot, 'infra/runbooks/release/production-release-evidence.md'),
+      join(repoRoot, 'infra/release/runbooks/production-release-evidence.md'),
       'utf8',
     );
     expect(aggregate).toContain('components/api-secrets-manager/evidence.md');
