@@ -63,6 +63,10 @@ const MASKED = [
     '--account-ids [masked:account-id] [masked:account-id]',
   ],
   [
+    'AWS_ACCOUNT_IDS=111122223333,444455556666',
+    'AWS_ACCOUNT_IDS=[masked:account-id],[masked:account-id]',
+  ],
+  [
     '"supportCode": "111122223333/i-0123456789abcdef0"',
     '"supportCode": "[masked:account-id]/[masked:instance-id]"',
   ],
