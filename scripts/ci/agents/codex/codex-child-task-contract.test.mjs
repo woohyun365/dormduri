@@ -436,6 +436,92 @@ test('keeps ambiguous, dependent, low-benefit, and missing-Pass-2 work child-fre
   assert.match(missingPass2.gaps.join(' '), /pass2-semantic-evidence-required/u);
 });
 
+// S187: a base gate (the direct path, unresolved ambiguity) defers every lane; a lane without reasons of its own is
+// deferred for the gate reason, never for its position in the candidate list.
+test('a base gate defers a lane without its own reasons for the gate reason (S187)', () => {
+  const envelope = buildTaskEnvelope({ request: 'AGENTS.md의 줄 수를 알려줘.' });
+  const contextPack = discoverContextPack({
+    envelope,
+    repositoryEvidence: [{ path: 'AGENTS.md', kind: 'changed-file' }],
+  });
+  const lane = repositoryLane(contextPack);
+  const direct = recommendDelegation({
+    envelope,
+    contextPack,
+    laneCandidates: [lane, { ...lane, id: 'second-lane', readScope: ['apps/api/src/legal'] }],
+  });
+  assert.equal(direct.execution, 'direct');
+  assert.equal(
+    direct.reason,
+    'The request is answerable on the direct path without child coordination.',
+  );
+  assert.deepEqual(direct.deferredLanes, [
+    { laneId: lane.id, reasons: [direct.reason] },
+    { laneId: 'second-lane', reasons: [direct.reason] },
+  ]);
+
+  const ambiguousEnvelope = buildTaskEnvelope({ request: 'Legal을 개선해줘.' });
+  const ambiguousContext = discoverContextPack({
+    envelope: ambiguousEnvelope,
+    repositoryEvidence: legalEvidence,
+  });
+  const ambiguous = recommendDelegation({
+    envelope: ambiguousEnvelope,
+    contextPack: ambiguousContext,
+    laneCandidates: [repositoryLane(ambiguousContext)],
+  });
+  assert.deepEqual(ambiguous.deferredLanes, [
+    {
+      laneId: 'legal-repository-map',
+      reasons: ['Unresolved authority or ambiguity must be handled before delegation.'],
+    },
+  ]);
+});
+
+test('a lane keeps its own reasons under a base gate and the gate-free path is unchanged (S187)', () => {
+  const dependentLane = (contextPack) =>
+    repositoryLane(contextPack, { dependencies: ['prior-result'] });
+  const directEnvelope = buildTaskEnvelope({ request: 'AGENTS.md의 줄 수를 알려줘.' });
+  const directContext = discoverContextPack({
+    envelope: directEnvelope,
+    repositoryEvidence: [{ path: 'AGENTS.md', kind: 'changed-file' }],
+  });
+  const ambiguousEnvelope = buildTaskEnvelope({ request: 'Legal을 개선해줘.' });
+  const ambiguousContext = discoverContextPack({
+    envelope: ambiguousEnvelope,
+    repositoryEvidence: legalEvidence,
+  });
+  for (const [envelope, contextPack] of [
+    [directEnvelope, directContext],
+    [ambiguousEnvelope, ambiguousContext],
+  ])
+    assert.deepEqual(
+      recommendDelegation({ envelope, contextPack, laneCandidates: [dependentLane(contextPack)] })
+        .deferredLanes,
+      [{ laneId: 'legal-repository-map', reasons: ['lane-has-result-dependencies'] }],
+    );
+
+  const { envelope, contextPack } = legalFlow('Legal 구현을 수정해줘.');
+  assert.deepEqual(
+    recommendDelegation({ envelope, contextPack, laneCandidates: [dependentLane(contextPack)] })
+      .deferredLanes,
+    [{ laneId: 'legal-repository-map', reasons: ['lane-has-result-dependencies'] }],
+  );
+  assert.deepEqual(
+    recommendDelegation({
+      envelope,
+      contextPack,
+      laneCandidates: [{ ...repositoryLane(contextPack), pass2Evidence: undefined }],
+    }).deferredLanes,
+    [
+      {
+        laneId: 'legal-repository-map',
+        reasons: ['Repository child routing requires bounded post-inspection semantic evidence.'],
+      },
+    ],
+  );
+});
+
 // Every child role is read-only (D-OSS-35): only a Lead task kind may own writes, so a child-kind lane that asks to
 // write fails closed instead of becoming a write-capable child on a read role.
 test('a child-kind lane that owns writes fails closed', () => {
