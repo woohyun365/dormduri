@@ -66,9 +66,11 @@ export const MASK_RULES = Object.freeze([
     replace: wholeSpan('arn'),
   },
   {
+    // A host label is at most 63 characters (RFC 1035) and a dotted portal host starts where no label or `<label>.`
+    // comes before it, so a long unbroken run is scanned once and not again from every position in it.
     kind: 'access-portal-url',
     pattern:
-      /(?:https?:\/\/)?(?:[A-Za-z0-9-]+\.awsapps\.com|(?:[A-Za-z0-9-]+\.)+portal\.[a-z0-9-]+\.app\.aws)\b(?:[/?#][^\s"'`<>]*)?/gu,
+      /(?:https?:\/\/)?(?:[A-Za-z0-9-]{1,63}\.awsapps\.com|(?<![A-Za-z0-9-]|[A-Za-z0-9-]\.)(?:[A-Za-z0-9-]+\.)+portal\.[a-z0-9-]+\.app\.aws)\b(?:[/?#][^\s"'`<>]*)?/gu,
     replace: wholeSpan('access-portal-url'),
   },
   {
@@ -77,9 +79,9 @@ export const MASK_RULES = Object.freeze([
     replace: wholeSpan('acme-account-uri'),
   },
   {
-    // The account ID or alias label of a console sign-in URL.
+    // The account ID or alias label (at most 63 characters) of a console sign-in URL.
     kind: 'account-id',
-    pattern: /[A-Za-z0-9-]+(?=\.signin\.aws\.amazon\.com\b)/gu,
+    pattern: /[A-Za-z0-9-]{1,63}(?=\.signin\.aws\.amazon\.com\b)/gu,
     replace: (label) => (REGION.test(label) ? label : placeholder('account-id')),
   },
   {
@@ -137,8 +139,9 @@ export const MASK_RULES = Object.freeze([
     replace: () => placeholder('instance-id'),
   },
   {
+    // A local part is at most 64 characters (RFC 5321).
     kind: 'email',
-    pattern: /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gu,
+    pattern: /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/gu,
     replace: () => placeholder('email'),
   },
   {
