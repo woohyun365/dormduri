@@ -42,7 +42,7 @@ import {
   readClaudeTranscriptEfforts,
   isClaudeCompletedNotification,
 } from './native-session-evidence.mjs';
-import { runClaudePreflight } from './session-preflight.mjs';
+import { runClaudePreflight, withClaudeHookDeadline } from './session-preflight.mjs';
 
 const ownDirectory = dirname(fileURLToPath(import.meta.url));
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
@@ -164,10 +164,11 @@ function ensureLocalDirectory(root, target) {
 // The git calls of the completion and snapshot paths a hook runs (inventory, gitIgnored, headTree). The native-session
 // hook commands have timeouts of 10 seconds and more in .claude/settings.json and a hook stopped there records nothing,
 // so each call ends before the shortest. Under load a 5 second limit left a foreground completion unrecorded
-// (`no-completion-observation`, registry S176). This limit alone does not keep a slow completion recorded: the same
-// completion takes its final snapshot through session-preflight.mjs, whose git calls keep their own 5 second limit,
-// and the hook timeout bounds the sum of all these calls.
+// (`no-completion-observation`, registry S176). The same completion takes its final snapshot through
+// session-preflight.mjs, whose git calls in a hook event share CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS from the event's start:
+// a slow snapshot then ends with the named `git-deadline-exceeded` reason before the hook timeout.
 export const CLAUDE_HOOK_GIT_TIMEOUT_MS = 8000;
+export const CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS = 8000;
 function inventory(root, readScope = []) {
   const names = execFileSync(
     'git',
@@ -1944,7 +1945,12 @@ export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {})
     return deny('native evidence is written by the hook and helper only');
   return {};
 }
-export function handleClaudeNativeSessionEvent(event, { root = process.cwd() } = {}) {
+export function handleClaudeNativeSessionEvent(event, options) {
+  return withClaudeHookDeadline(Date.now() + CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS, () =>
+    handleSessionEvent(event, options),
+  );
+}
+function handleSessionEvent(event, { root = process.cwd() } = {}) {
   root = realpathSync(root);
   if (event?.hook_event_name === 'SubagentStop') return stopped(event, root);
   if (event?.hook_event_name === 'PreToolUse' && event.tool_name === 'SendMessage') {

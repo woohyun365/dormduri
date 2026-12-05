@@ -15,15 +15,36 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readPlan, assessPlanContinuation } from '../common/plan-store.mjs';
 
+// Without a deadline every git call has its own 5 second limit (the direct CLI). A hook gives one deadline (epoch
+// milliseconds) for all of them: each call's timeout is the time left, so a call slower than 5 seconds under load still
+// finishes before the hook timeout, and once the deadline passes the preflight ends with the named
+// `git-deadline-exceeded` diagnostic instead of the diagnostics of the calls it skipped (registry S176).
+const GIT_CALL_TIMEOUT_MS = 5000;
+let hookDeadline;
+// Runs `run` with `deadline` as the default deadline of every preflight it makes, including those other modules make
+// for it (the workflow entry of a hook event).
+export function withClaudeHookDeadline(deadline, run) {
+  const outer = hookDeadline;
+  hookDeadline = deadline;
+  try {
+    return run();
+  } finally {
+    hookDeadline = outer;
+  }
+}
+
 // Repository diagnostics only: no Claude Home/settings discovery, model process or host grant.
 export function runClaudePreflight({
   root = process.cwd(),
   mode = 'fresh',
   planPath,
   continuation,
+  deadline = hookDeadline,
 } = {}) {
   if (!['fresh', 'resume'].includes(mode))
     throw new TypeError('explicit fresh/resume mode required');
+  if (deadline !== undefined && !Number.isFinite(deadline))
+    throw new TypeError('deadline must be epoch milliseconds');
   if (planPath !== undefined && (mode !== 'resume' || typeof planPath !== 'string' || !planPath))
     throw new TypeError('explicit plan selection requires resume');
   if (
@@ -47,15 +68,24 @@ export function runClaudePreflight({
   // GIT_INDEX_FILE (a hook environment) is not inherited.
   const { GIT_INDEX_FILE: _ambientIndex, ...ambient } = process.env;
   let headIndex = null;
+  // The diagnostics count when the deadline passed; the later ones only follow from the calls it skipped.
+  let expiredAt = null;
+  const expire = () => {
+    if (expiredAt === null) diagnostics.push('git-deadline-exceeded');
+    expiredAt ??= diagnostics.length;
+    return null;
+  };
   const git = (
     label,
     args,
     { noMatch = false, maxBuffer = 1024 * 1024, index = headIndex, quiet = false } = {},
   ) => {
+    const timeout = deadline === undefined ? GIT_CALL_TIMEOUT_MS : deadline - Date.now();
+    if (expiredAt !== null || timeout <= 0) return expire();
     try {
       return execFileSync('git', [...overrides, ...args], {
         cwd: root,
-        timeout: 5000,
+        timeout,
         maxBuffer,
         env: {
           ...ambient,
@@ -75,6 +105,8 @@ export function runClaudePreflight({
         !error.stderr?.length
       )
         return Buffer.alloc(0);
+      if (deadline !== undefined && (error.code === 'ETIMEDOUT' || Date.now() >= deadline))
+        return expire();
       if (!quiet) diagnostics.push(`git-${label}-unavailable`);
       return null;
     }
@@ -218,6 +250,7 @@ export function runClaudePreflight({
   } catch {
     diagnostics.push('untracked-content-unobservable');
   }
+  if (expiredAt !== null) diagnostics.splice(expiredAt);
   const gitComplete = diagnostics.length === 0;
   // Length-framed raw status/HEAD index/diff plus bounded new-file digests, all read against the
   // HEAD index. Ignored inputs remain outside Git.
