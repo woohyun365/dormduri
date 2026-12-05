@@ -116,6 +116,7 @@
       "{workspaceRoot}/docs/policies/operational-observability.md",
       "{workspaceRoot}/docs/policies/production-runtime-safety.md",
       "{workspaceRoot}/docs/runbooks/README.md",
+      "{workspaceRoot}/docs/runbooks/auth-session.md",
       "{workspaceRoot}/docs/runbooks/legal-publication.md",
       "{workspaceRoot}/docs/runbooks/observability/api-stress-release-runbook.md",
       "{workspaceRoot}/docs/runbooks/season-operation.md",
