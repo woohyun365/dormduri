@@ -2134,6 +2134,172 @@ test('a completion snapshot stalled past the hook preflight deadline ends with g
   assert.ok(ms < 10000, `S176: the completion hook took ${ms} ms`);
 });
 
+// Registry S189: the read boundary hook of the four read roles reads a Glob `pattern` as well as its `path`. A read
+// role's Glob whose path is inside the read scope (docs/inside) but whose pattern is absolute, steps out with `..`, or
+// has such a brace branch reaches the directory that pattern names from the path, branch by branch; outside the read
+// scope it is denied with its own code and recorded like a denied path. The task is found as the role's frontmatter
+// hook finds it: the child transcript of the dispatched task.
+function globReadRun(t) {
+  const f = fixture(t);
+  for (const path of ['docs/inside/a.md', 'docs/inside/sub/b.md', 'docs/other/c.md']) {
+    mkdirSync(dirname(join(f.root, path)), { recursive: true });
+    writeFileSync(join(f.root, path), `${path}\n`);
+  }
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', ...args], {
+      cwd: f.root,
+      encoding: 'utf8',
+    }).trim();
+  git('add', '.');
+  git('commit', '-qm', 'read scope directories');
+  const head = git('rev-parse', 'HEAD');
+  f.input.currentSnapshot = { ...f.input.currentSnapshot, baseSHA: head, headSHA: head };
+  f.input.nativeRequest.task.readScope = ['docs/inside'];
+  writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
+  const sessionId = randomUUID();
+  const registered = registerClaudeNativeTask({ ...f.options, workflowInput: f.input, sessionId });
+  assert.deepEqual(
+    handleClaudeNativeSessionEvent(
+      {
+        hook_event_name: 'PreToolUse',
+        session_id: sessionId,
+        cwd: f.root,
+        permission_mode: 'auto',
+        tool_name: 'Agent',
+        tool_use_id: 'tool-1',
+        tool_input: registered.invocation,
+      },
+      { root: f.root },
+    ),
+    {},
+  );
+  const agentId = 'glob-agent';
+  const transcriptPath = writeChildTranscript(f.root, {
+    sessionId,
+    agentId,
+    prompt: registered.invocation.prompt,
+    model: f.options.expectedResolvedModel,
+    effort: ROLE_EFFORT.knu_explorer_xhigh,
+  });
+  let call = 0;
+  const guard = (input, { tool = 'Glob', agent = agentId } = {}) =>
+    sessionModule.guardClaudeReviewRead(
+      {
+        hook_event_name: 'PreToolUse',
+        session_id: sessionId,
+        transcript_path: transcriptPath,
+        cwd: f.root,
+        permission_mode: 'auto',
+        tool_name: tool,
+        tool_input: input,
+        tool_use_id: `toolu_glob_${call++}`,
+        agent_id: agent,
+        agent_type: 'knu_explorer_xhigh',
+      },
+      { root: f.root },
+    );
+  const denials = () => {
+    const path = join(registered.evidenceDirectory, 'review-read-denials.jsonl');
+    return existsSync(path)
+      ? readFileSync(path, 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line))
+          .map(({ toolUseId, tool, path, pattern, reason }) => ({
+            toolUseId,
+            tool,
+            path,
+            pattern,
+            reason,
+          }))
+      : [];
+  };
+  return { root: realpathSync(f.root), guard, denials };
+}
+const readDecision = (output) => output?.hookSpecificOutput?.permissionDecision ?? 'pass';
+
+test('a read role Glob whose pattern reaches outside the read scope is denied and recorded (S189)', (t) => {
+  const run = globReadRun(t);
+  const outside = [
+    ['an absolute pattern', `${run.root}/docs/other/*.md`],
+    ['an absolute pattern outside the repository', '/etc/*'],
+    ['a pattern that steps out with ..', '../other/*.md'],
+    ['a pattern that steps out after a wildcard', '*/../../other/*.md'],
+    ['a brace with one branch outside', '{*.md,../other/*.md}'],
+    ['a nested brace with one branch outside', 'sub/{*.md,{x,../../other}/*.md}'],
+  ];
+  for (const [kind, pattern] of outside) {
+    const out = run.guard({ pattern, path: 'docs/inside' });
+    assert.equal(readDecision(out), 'deny', `S189: ${kind} passed`);
+    assert.match(
+      out.hookSpecificOutput.permissionDecisionReason,
+      new RegExp(
+        `^KNU read: Glob pattern ${pattern.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')} with path docs/inside reaches `,
+        'u',
+      ),
+      kind,
+    );
+  }
+  assert.deepEqual(
+    run.denials(),
+    outside.map(([, pattern], index) => ({
+      toolUseId: `toolu_glob_${index}`,
+      tool: 'Glob',
+      path: 'docs/inside',
+      pattern,
+      reason: 'pattern-outside-read-paths',
+    })),
+  );
+  // A pattern reaching the repository root is denied as a whole-repository search, with its task or without it.
+  for (const agent of ['glob-agent', 'unbound-agent'])
+    assert.equal(
+      readDecision(run.guard({ pattern: '../../**/*', path: 'docs/inside' }, { agent })),
+      'deny',
+      `S189: a pattern reaching the root (${agent})`,
+    );
+  assert.equal(run.denials().at(-1).reason, 'pattern-whole-repository');
+});
+
+test('a read role Glob whose pattern stays inside passes and the path rules are unchanged (S189)', (t) => {
+  const run = globReadRun(t);
+  for (const [kind, pattern] of [
+    ['a relative pattern', '**/*.md'],
+    ['a pattern whose .. points inside', 'sub/../*.md'],
+    ['a pattern that steps out and back in', '../inside/**/*.md'],
+    ['a brace whose branches all stay inside', '{*.md,sub/*.md,../inside/*.md}'],
+    ['an absolute pattern inside', `${run.root}/docs/inside/**/*.md`],
+    ['a numeric range', 'sub/b{1..3}.md'],
+  ])
+    assert.deepEqual(run.guard({ pattern, path: 'docs/inside' }), {}, `S189: ${kind}`);
+  // Grep's pattern is a regular expression and its glob a file name filter: neither is read as a path.
+  assert.deepEqual(
+    run.guard({ pattern: '../other', path: 'docs/inside', glob: '../../**' }, { tool: 'Grep' }),
+    {},
+    'S189: Grep pattern and glob',
+  );
+  // Without the task, a pattern outside the read scope but inside the repository passes as a path there does.
+  assert.deepEqual(
+    run.guard({ pattern: '../other/*.md', path: 'docs/inside' }, { agent: 'unbound-agent' }),
+    {},
+    'S189: no task',
+  );
+  assert.deepEqual(run.denials(), []);
+  for (const [input, reason] of [
+    [{ pattern: '*.md' }, 'without-path'],
+    [{ pattern: '*.md', path: '.' }, 'whole-repository'],
+    [{ pattern: '*.md', path: 'docs/other' }, 'outside-read-paths'],
+  ])
+    assert.equal(readDecision(run.guard(input)), 'deny', reason);
+  assert.deepEqual(
+    run.denials().map(({ reason, pattern }) => [reason, pattern]),
+    [
+      ['without-path', undefined],
+      ['whole-repository', undefined],
+      ['outside-read-paths', undefined],
+    ],
+  );
+});
+
 // Every profile is read-only, so a task with a write scope or a write owner never reaches the checks
 // behind the profile decision: registration refuses it with the `read-only` profile reason and writes
 // no task state. The dependency judgment of a registered task therefore never has a writer to judge.
