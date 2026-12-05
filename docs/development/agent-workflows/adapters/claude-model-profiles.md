@@ -123,8 +123,12 @@ Claude에서만 쓰는 해석은 다음과 같습니다.
 ### Frontmatter 필드 처분
 
 KNU 역할 파일은 `name`·`description`·`tools`·`effort`를 쓰고, 읽기 역할 넷(`knu_reviewer`·`knu_researcher`·`knu_explorer`·
-`knu_explorer_xhigh`)은 Grep·Glob read 경계 `hooks`를 더 씁니다. 공식 필드 목록(2026-10-01 기준)의 처분은 다음과 같고,
+`knu_explorer_xhigh`)은 Grep·Glob read 경계 `hooks`를 더 씁니다. 공식 필드 목록(확인일은 아래 줄)의 처분은 다음과 같고,
 `scripts/ci/agents/common/agent-native-adapter-contract.test.mjs`가 이 목록을 복사본으로 고정합니다. 공식 필드가 늘면 이 표를 갱신합니다.
+
+- 마지막 확인일: 2026-10-01(Claude Code 공식 subagent 필드 목록).
+- 다시 볼 때: Claude Code 버전을 올릴 때, 공식 subagent 필드 문서가 바뀔 때, 그리고
+  [날짜 snapshot 재확인](../../../README.md#날짜-snapshot-재확인)의 월 1회 점검 때.
 
 | 필드              | 처분 | 근거                                                       |
 | ----------------- | ---- | ---------------------------------------------------------- |
