@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
@@ -42,6 +42,25 @@ const MASKED = [
   ['Account ID: 1111-2222-3333', 'Account ID: [masked:account-id]'],
   ['--account-id 111122223333', '--account-id [masked:account-id]'],
   ['"registryId": "111122223333"', '"registryId": "[masked:account-id]"'],
+  // AWS CLI table rows put the key and the value in `|` cells.
+  [
+    '|  OwnerId              |  111122223333   |',
+    '|  OwnerId              |  [masked:account-id]   |',
+  ],
+  ['|  ActivationCode  |  Xb1EXAMPLEcode0123  |', '|  ActivationCode  |  [masked:activation]  |'],
+  [
+    "The repository with name 'web' does not exist in the registry with id '111122223333'",
+    "The repository with name 'web' does not exist in the registry with id '[masked:account-id]'",
+  ],
+  ['    "UserId": "111122223333",', '    "UserId": "[masked:account-id]",'],
+  [
+    '"AccountIds": ["111122223333", "444455556666"]',
+    '"AccountIds": ["[masked:account-id]", "[masked:account-id]"]',
+  ],
+  [
+    '"supportCode": "111122223333/i-0123456789abcdef0"',
+    '"supportCode": "[masked:account-id]/[masked:instance-id]"',
+  ],
   [
     '"repositoryUri": "111122223333.dkr.ecr.ap-northeast-2.amazonaws.com/web"',
     '"repositoryUri": "[masked:account-id].dkr.ecr.ap-northeast-2.amazonaws.com/web"',
@@ -106,6 +125,16 @@ const MASKED = [
   ['endpoint 192.0.2.10 is healthy.', 'endpoint [masked:ipv4] is healthy.'],
   ['gateway 203.0.113.254', 'gateway [masked:ipv4]'],
   ['peer 10.251.0.7 up', 'peer [masked:ipv4] up'],
+  // EC2 and SSM host names that spell the address with dashes.
+  [
+    '"PrivateDnsName": "ip-10-0-1-23.ap-northeast-2.compute.internal",',
+    '"PrivateDnsName": "ip-[masked:ipv4].ap-northeast-2.compute.internal",',
+  ],
+  [
+    '"PublicDnsName": "ec2-203-0-113-25.ap-northeast-2.compute.amazonaws.com",',
+    '"PublicDnsName": "ec2-[masked:ipv4].ap-northeast-2.compute.amazonaws.com",',
+  ],
+  ['"ComputerName": "ip-172-26-1-23",', '"ComputerName": "ip-[masked:ipv4]",'],
   ['cidr 10.0.0.0/16', 'cidr [masked:ipv4]/16'],
   ['address [2001:db8::17]:443', 'address [[masked:ipv6]]:443'],
   ['link-local fe80::1%en0 up', 'link-local [masked:ipv6] up'],
@@ -141,6 +170,10 @@ const KEPT = [
   'id i-0123456789abcdef0123',
   'learn:aws:docs',
   'activation code: pending',
+  '"user_id": 12345678',
+  '| Account | Arn |',
+  'host ip-10-0-1 and ip-10-0-1-23-extra and zip-10-0-1-23',
+  'host ip-999-0-0-1 and ip-127-0-0-1',
   'https://acme-v02.api.letsencrypt.org/acme/new-order',
   'call foo2::ab1 now',
   'bad ::1.2.3.256 address',
@@ -323,6 +356,22 @@ test('an unknown option, a second file or an unreadable file is an input error w
   const help = run([MODULE, '--help']);
   assert.equal(help.status, 0);
   assert.match(help.stdout, /^usage: node scripts\/htyc\.mjs common:identifier-mask/u);
+});
+
+test('a direct run through a symlinked checkout path masks as the real path does (14② goal 1)', async () => {
+  const { maskText } = await load();
+  const dir = mkdtempSync(join(tmpdir(), 'identifier-mask-'));
+  try {
+    const link = join(dir, 'checkout');
+    symlinkSync(root, link, 'dir');
+    assert.deepEqual(run([join(link, 'scripts/agents/common/identifier-mask.mjs')], SAMPLE_LOG), {
+      status: 0,
+      stdout: maskText(SAMPLE_LOG),
+      stderr: '',
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('a reader that closes early ends the mask with exit 0 and no error (14② goal 1)', async () => {
