@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -179,4 +180,151 @@ test('registry is advisory, exposes only tracked guides, and imports no executio
   );
   assert.doesNotMatch(source, /node:child_process|spawn_agent|exec_command|fetch\s*\(/u);
   assert.doesNotMatch(source, /routing-policy|orchestration-policy/u);
+});
+
+// #1085 and #1120 (KNU-CFG 14① goal 7): the registry reads the repository binding document. The paths of
+// `repo-structure.shared-contract` are the shared contract (domain, evidence kind `contract`, owner); the paths of the
+// infrastructure keys (`infra-runtime`, `infra-scripts`, `db-ops`, `obs-config`) are infrastructure only, so an app's
+// `docker/` directory is not that app's frontend or backend. A repository without the binding document or the row keeps
+// the prefix rules (`packages/shared/`), and no `scripts/infra/` prefix is read.
+const classify = (paths, options = {}) => {
+  const envelope = buildTaskEnvelope({ request: '변경 경로의 소유자를 알려줘.' });
+  const context = discoverContextPack({
+    envelope,
+    repositoryEvidence: paths.map((path) => ({ path })),
+    ...options,
+  });
+  return Object.fromEntries(
+    context.sources.map(({ path, kind, owner }) => [
+      path,
+      {
+        kind,
+        owner,
+        domains: context.domainCandidates
+          .filter(({ evidence }) => evidence.includes(`${kind}: ${path}`))
+          .map(({ domain }) => domain)
+          .sort(),
+      },
+    ]),
+  );
+};
+function bindingRepository(t, binding) {
+  const root = mkdtempSync(join(tmpdir(), 'domain-guide-binding-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  if (binding !== undefined) {
+    const path = join(root, 'docs/development/agent-workflows/domain/knu-binding.md');
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, binding);
+  }
+  return root;
+}
+
+test('the binding shared-contract paths are the shared contract (#1085)', () => {
+  const sources = classify([
+    'packages/legal/contract/src/legal-document.ts',
+    'packages/legal/util/src/edition.ts',
+    'packages/shared/src/user/index.ts',
+    'packages/database/src/index.ts',
+  ]);
+  // A Legal path also names the legal-policy domain by its word, as before.
+  for (const [path, domains] of [
+    ['packages/legal/contract/src/legal-document.ts', ['legal-policy', 'shared-contract']],
+    ['packages/legal/util/src/edition.ts', ['legal-policy', 'shared-contract']],
+    ['packages/shared/src/user/index.ts', ['shared-contract']],
+  ])
+    assert.deepEqual(sources[path], { kind: 'contract', owner: 'shared-contract', domains }, path);
+  assert.deepEqual(sources['packages/database/src/index.ts'], {
+    kind: 'changed-file',
+    owner: 'repository',
+    domains: [],
+  });
+});
+
+test('a repository without the binding document or its row keeps the prefix rules (#1085)', (t) => {
+  const paths = [
+    'packages/legal/contract/src/legal-document.ts',
+    'packages/shared/src/user/index.ts',
+  ];
+  for (const root of [
+    bindingRepository(t),
+    bindingRepository(
+      t,
+      '| 키 | 값 |\n| --- | --- |\n| `repo-structure.be-src` | `apps/api/src/**` |\n',
+    ),
+  ]) {
+    const sources = classify(paths, { root });
+    assert.deepEqual(sources[paths[0]], {
+      kind: 'changed-file',
+      owner: 'repository',
+      domains: ['legal-policy'],
+    });
+    assert.deepEqual(sources[paths[1]], {
+      kind: 'contract',
+      owner: 'shared-contract',
+      domains: ['shared-contract'],
+    });
+  }
+});
+
+test('the binding infrastructure paths are infrastructure only, and scripts/infra is not a prefix (#1120)', () => {
+  const sources = classify([
+    'apps/web/docker/Dockerfile',
+    'apps/api/docker/entrypoint.sh',
+    'apps/backoffice-api/docker/Dockerfile',
+    'docker-compose.dev.yml',
+    'infra/user-host/compose.yml',
+    'infra/database/scripts/apply-grants.sh',
+    'infra/observability/alloy/config.alloy',
+    'infra/user-host/test/compose.test.mjs',
+    '.github/workflows/ci.yml',
+    'apps/web/src/main/page.tsx',
+    'apps/api/src/health/health.controller.ts',
+    'scripts/infra/legacy.mjs',
+  ]);
+  for (const path of [
+    'apps/web/docker/Dockerfile',
+    'apps/api/docker/entrypoint.sh',
+    'apps/backoffice-api/docker/Dockerfile',
+    'docker-compose.dev.yml',
+    'infra/user-host/compose.yml',
+    'infra/database/scripts/apply-grants.sh',
+    'infra/observability/alloy/config.alloy',
+  ])
+    assert.deepEqual(
+      sources[path],
+      { kind: 'changed-file', owner: 'infrastructure', domains: ['infrastructure'] },
+      path,
+    );
+  assert.deepEqual(sources['infra/user-host/test/compose.test.mjs'], {
+    kind: 'test',
+    owner: 'infrastructure',
+    domains: ['infrastructure', 'test'],
+  });
+  assert.deepEqual(sources['.github/workflows/ci.yml'].domains, ['infrastructure']);
+  assert.deepEqual(sources['apps/web/src/main/page.tsx'].domains, ['frontend']);
+  assert.deepEqual(sources['apps/api/src/health/health.controller.ts'].domains, ['backend']);
+  assert.deepEqual(sources['scripts/infra/legacy.mjs'], {
+    kind: 'changed-file',
+    owner: 'repository',
+    domains: [],
+  });
+  // An app image change plans with the infrastructure guide, not as a frontend change.
+  const envelope = buildTaskEnvelope({ request: '이미지 구성 개선 계획을 작성해줘.' });
+  const plan = discoverContextPack({
+    envelope,
+    repositoryEvidence: [{ path: 'apps/web/docker/Dockerfile' }],
+  });
+  assert.equal(plan.selectedGuides[1]?.owner, 'infrastructure', JSON.stringify(plan.gaps));
+});
+
+test('without the binding an app docker path keeps its app domain (#1120)', (t) => {
+  const sources = classify(['apps/web/docker/Dockerfile', 'scripts/infra/legacy.mjs'], {
+    root: bindingRepository(t),
+  });
+  assert.deepEqual(sources['apps/web/docker/Dockerfile'], {
+    kind: 'changed-file',
+    owner: 'frontend',
+    domains: ['frontend'],
+  });
+  assert.deepEqual(sources['scripts/infra/legacy.mjs'].domains, []);
 });
