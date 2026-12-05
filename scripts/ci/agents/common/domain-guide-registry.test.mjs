@@ -376,32 +376,34 @@ test('each infrastructure key of a binding is read with its excludes (#1120)', (
   });
 });
 
-// Review round 1 (m1-F6·m2-F2): the registry reads the binding rows it classifies by, not the whole review criteria
-// catalog, so a catalog part the criteria loader refuses (a pack section without a path key, another row without a
-// path) does not drop the shared-contract row. A row without a path is no row: its class keeps the fallback.
-test('a binding row is read when another part of the review criteria catalog is refused (#1085)', (t) => {
+// Review round 1 (m1-F6·m2-F2): the registry reads the binding through the review criteria catalog, its one reader, so
+// it does no I/O itself (the advisory intake contract). A catalog the loader refuses (another row without a path, a pack
+// section without a path key, the shared-contract row without a path) is that refusal, not the prefix rules.
+test('a review criteria catalog refusal is an error, not the prefix rules (#1085)', (t) => {
   const table = (rows) => ['| 키 | 값 |', '| --- | --- |', ...rows, ''].join('\n');
   const legal = '| `repo-structure.shared-contract` | `packages/legal/contract/` |';
-  const roots = [
-    bindingRepository(t, table([legal, '| `repo-structure.be-src` | 없음 |'])),
-    bindingRepository(t, table([legal]), {
-      'docs/development/agent-workflows/domain/swe-web/fe.md': '## components\n\n본문\n',
-    }),
+  const refusals = [
+    [
+      bindingRepository(t, table([legal, '| `repo-structure.be-src` | 없음 |'])),
+      /^binding-path-glob-missing: repo-structure\.be-src$/u,
+    ],
+    [
+      bindingRepository(t, table([legal]), {
+        'docs/development/agent-workflows/domain/swe-web/fe.md': '## components\n\n본문\n',
+      }),
+      /^criteria-path-key-missing: docs\/development\/agent-workflows\/domain\/swe-web\/fe\.md components$/u,
+    ],
+    [
+      bindingRepository(t, table(['| `repo-structure.shared-contract` | 없음 |'])),
+      /^binding-path-glob-missing: repo-structure\.shared-contract$/u,
+    ],
   ];
-  for (const root of roots)
-    assert.deepEqual(
-      classify(['packages/legal/contract/src/x.ts'], { root })['packages/legal/contract/src/x.ts'],
-      { kind: 'contract', owner: 'shared-contract', domains: ['legal-policy', 'shared-contract'] },
+  for (const [root, message] of refusals)
+    assert.throws(
+      () => classify(['packages/legal/contract/src/x.ts'], { root }),
+      { name: 'TypeError', message },
       root,
     );
-  const pathless = classify(['packages/shared/src/sample/index.ts'], {
-    root: bindingRepository(t, table(['| `repo-structure.shared-contract` | 없음 |'])),
-  });
-  assert.deepEqual(pathless['packages/shared/src/sample/index.ts'], {
-    kind: 'contract',
-    owner: 'shared-contract',
-    domains: ['shared-contract'],
-  });
 });
 
 // A binding document that exists but cannot be read is an error, not a repository without the binding.
