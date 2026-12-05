@@ -68,7 +68,7 @@ export function discoverContextPack({
   const classes = bindingClasses(root);
   const sources = normalizeSources(repositoryEvidence, classes);
   const domainCandidates = mergeDomainCandidates(envelope, sources, classes);
-  const gaps = collectEvidenceGaps(sources);
+  const gaps = [...(classes.gap === null ? [] : [classes.gap]), ...collectEvidenceGaps(sources)];
   const selectedGuides = selectGuides({
     envelope,
     domainCandidates,
@@ -389,17 +389,26 @@ function inferOwner(path, kind, classes) {
 
 // The binding rows of the path classes, read through the review criteria catalog (its one reader), so this module does
 // no I/O itself (the advisory intake contract). A missing document or row (a fixture repository) leaves that class to its
-// fallback; a catalog the loader refuses is that refusal, not the current path rules. Each root is read once.
+// fallback. A catalog the loader refuses or cannot read keeps the current path rules and names that refusal as a
+// ContextPack gap (`binding-unavailable: <reason>`): the advisory classification neither blocks a workflow nor changes
+// without a trace, and the review path still stops on the same refusal. Each root is read once.
 const bindingClassCache = new Map();
 function bindingClasses(root) {
   const key = resolve(root);
   if (!bindingClassCache.has(key)) {
-    const rows = loadReviewCriteriaCatalog(key).keys;
+    let rows = {};
+    let gap = null;
+    try {
+      rows = loadReviewCriteriaCatalog(key).keys;
+    } catch (error) {
+      gap = `binding-unavailable: ${error.message}`;
+    }
     const of = (names) => names.map((name) => rows[name]).filter(Boolean);
     const sharedContract = of([SHARED_CONTRACT_KEY]);
     bindingClassCache.set(key, {
       sharedContract: sharedContract.length ? sharedContract : [SHARED_CONTRACT_FALLBACK],
       infrastructure: of(INFRASTRUCTURE_KEYS),
+      gap,
     });
   }
   return bindingClassCache.get(key);
