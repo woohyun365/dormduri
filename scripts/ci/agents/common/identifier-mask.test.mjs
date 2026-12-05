@@ -71,6 +71,30 @@ const MASKED = [
     '{"AccountIds": ["111122223333"], "NextToken": "123456789012"}',
     '{"AccountIds": ["[masked:account-id]"], "NextToken": "123456789012"}',
   ],
+  // A JSON-encoded string field (CloudTrail `lookup-events` `CloudTrailEvent`, a CloudWatch Logs message) escapes the
+  // quotes around its keys and values.
+  [
+    '"CloudTrailEvent": "{\\"accountId\\":\\"111122223333\\",\\"recipientAccountId\\":\\"111122223333\\"}",',
+    '"CloudTrailEvent": "{\\"accountId\\":\\"[masked:account-id]\\",\\"recipientAccountId\\":\\"[masked:account-id]\\"}",',
+  ],
+  ['{\\"AccountIds\\":[\\"111122223333\\"]}', '{\\"AccountIds\\":[\\"[masked:account-id]\\"]}'],
+  // An AWS log delivery key (also under an organization ID) and a log file or stream name hold the account ID.
+  [
+    'AWSLogs/111122223333/CloudTrail/ap-northeast-2/2026/12/05/111122223333_CloudTrail_ap-northeast-2_20261205T1000Z_AbCd.json.gz',
+    'AWSLogs/[masked:account-id]/CloudTrail/ap-northeast-2/2026/12/05/[masked:account-id]_CloudTrail_ap-northeast-2_20261205T1000Z_AbCd.json.gz',
+  ],
+  [
+    's3://trail-bucket/AWSLogs/o-exampleorg1/111122223333/CloudTrail-Digest/us-east-1/',
+    's3://trail-bucket/AWSLogs/o-exampleorg1/[masked:account-id]/CloudTrail-Digest/us-east-1/',
+  ],
+  [
+    '"logStreamName": "111122223333_CloudTrail_ap-northeast-2",',
+    '"logStreamName": "[masked:account-id]_CloudTrail_ap-northeast-2",',
+  ],
+  [
+    'flow 111122223333_vpcflowlogs_ap-northeast-2_fl-0123456789abcdef0_20261205T1000Z_hash.log.gz',
+    'flow [masked:account-id]_vpcflowlogs_ap-northeast-2_fl-0123456789abcdef0_20261205T1000Z_hash.log.gz',
+  ],
   [
     '"supportCode": "111122223333/i-0123456789abcdef0"',
     '"supportCode": "[masked:account-id]/[masked:instance-id]"',
@@ -193,6 +217,10 @@ const KEPT = [
   'activation code: pending',
   '"user_id": 12345678',
   '"AccountIds": ["1111222233334"]',
+  // A 13-digit run is no account ID in a log path or name, and a 12-digit run before a name without a region is no log name.
+  'AWSLogs/1111222233334/CloudTrail/',
+  '1111222233334_CloudTrail_ap-northeast-2',
+  'backup 202612051000_nightly_full',
   '| Account | Arn |',
   'host ip-10-0-1 and ip-10-0-1-23-extra and zip-10-0-1-23',
   'host ip-999-0-0-1 and ip-127-0-0-1',
@@ -415,6 +443,26 @@ test('a long unbroken line is masked within a time limit (14② goal 1)', async 
   assert.equal(
     result.stdout,
     `${runs.join(' ')} contact [masked:email] at [masked:access-portal-url] via [masked:account-id].signin.aws.amazon.com\n`,
+  );
+});
+
+test('a key followed by a long whitespace run and no value is masked within a time limit (14② goal 1)', async () => {
+  await load();
+  // The separator after an account or activation key is tried once per key, not again from every split of the run.
+  const blank = ' '.repeat(262_144);
+  const line = `"accountId"${blank}x ActivationCode${blank}! "accountId": "111122223333"`;
+  const result = spawnSync(process.execPath, [MODULE], {
+    cwd: root,
+    input: `${line}\n`,
+    encoding: 'utf8',
+    timeout: 10_000,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  assert.equal(result.signal, null, 'the mask ends within 10 s');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    result.stdout,
+    `"accountId"${blank}x ActivationCode${blank}! "accountId": "[masked:account-id]"\n`,
   );
 });
 
