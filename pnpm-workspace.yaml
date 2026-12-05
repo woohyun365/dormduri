@@ -36,7 +36,7 @@ overrides:
   # so this keeps the same major's first patched release; Prisma validate,
   # migrate and generate --sql are the regression. Remove it when a stable
   # @prisma/config declares effect 3.22.1 or newer.
-  '@prisma/config>effect': 3.22.5
+  '@prisma/config>effect': 3.22.6
   # GHSA-qxr8-q827-836c is fixed only in glob 14.0.6, but the last @sentry/bundler-plugins
   # 10.x (^13.0.6, Web source maps) and the docgen plugin 0.7 that Storybook 10.6 declares
   # (^13.0.1, react-docgen-typescript only) admit only glob 13. Both call glob() or
