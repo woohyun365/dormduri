@@ -10,7 +10,7 @@ const repoRoot = resolve(import.meta.dirname, '../../../..');
 
 test('the sh syntax check reads the infra configuration scripts and the app image scripts, not the bash component tools', () => {
   const targets = shellSyntaxTargets(repoRoot);
-  // The app image scripts the image runs with sh moved from infra/deploy/<app>/ to apps/<app>/docker/.
+  // The app image scripts (apps/<app>/docker/) are run by sh in the image, like the infra configuration scripts.
   for (const path of [
     'apps/api/docker/entrypoint.sh',
     'apps/api/docker/healthcheck.sh',
