@@ -57,6 +57,11 @@ const MASKED = [
     '"AccountIds": ["111122223333", "444455556666"]',
     '"AccountIds": ["[masked:account-id]", "[masked:account-id]"]',
   ],
+  ['"AccountIds": "111122223333"', '"AccountIds": "[masked:account-id]"'],
+  [
+    '--account-ids 111122223333 444455556666',
+    '--account-ids [masked:account-id] [masked:account-id]',
+  ],
   [
     '"supportCode": "111122223333/i-0123456789abcdef0"',
     '"supportCode": "[masked:account-id]/[masked:instance-id]"',
@@ -178,6 +183,7 @@ const KEPT = [
   'learn:aws:docs',
   'activation code: pending',
   '"user_id": 12345678',
+  '"AccountIds": ["1111222233334"]',
   '| Account | Arn |',
   'host ip-10-0-1 and ip-10-0-1-23-extra and zip-10-0-1-23',
   'host ip-999-0-0-1 and ip-127-0-0-1',
