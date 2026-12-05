@@ -530,7 +530,7 @@ function loggedPipe(pipeline) {
 }
 
 // Zero-hit claims a logged search command line shows false (warnings, KNU-CFG 14① goal 9): a piped search whose exit
-// line says 0 with no result line before it (the exit is the pipe end's), and an `rg` search of a directory under an
+// line says 0 with no result line (a line that is not blank) before it (the exit is the pipe end's), and an `rg` search of a directory under an
 // ignored root without `--no-ignore` whose exit line says 1 (rg skips the ignored files under a directory it is given).
 // A search exit line with no command line of the same tool since the last exit line is not judged.
 export function searchExitWarnings(lines) {
@@ -544,7 +544,8 @@ export function searchExitWarnings(lines) {
     }
     const exitLine = SEARCH_EXIT_LINE.exec(line);
     if (!exitLine && !EXIT_LINE.test(line.trim())) {
-      if (command) command.results += 1;
+      // A blank line (an `echo` before the exit line) is not a result line.
+      if (command && line.trim()) command.results += 1;
       continue;
     }
     const pending = command;

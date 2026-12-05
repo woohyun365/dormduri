@@ -2274,8 +2274,8 @@ test('a read role Glob whose pattern reaches outside the read scope is denied an
   assert.equal(run.denials().at(-1).reason, 'pattern-whole-repository');
 });
 
-// The brace branches and the braces are counted up to 256: a pattern with more cannot be checked branch by branch, so it
-// is denied, with its task as a pattern outside the read scope and without it as a whole-repository search (review
+// The brace branches and the braces are counted up to 256 and an expansion scans up to 4194304 characters: a pattern
+// past them cannot be checked branch by branch, so it is denied, with its task as a pattern outside the read scope and without it as a whole-repository search (review
 // round 1 m1-F7·m2-F4: an unchecked branch may reach the root).
 test('a read role Glob past 256 brace branches or braces is denied, without its task as well (S189)', (t) => {
   const run = globReadRun(t);
@@ -2291,9 +2291,11 @@ test('a read role Glob past 256 brace branches or braces is denied, without its 
         {},
         `S189: ${kind} (${agent})`,
       );
+  // 200 braces each rescan the 30000 characters after them, past the 4194304 characters one expansion may scan.
   const over = [
     ['257 branches', braces(257)],
     ['257 braces', `${'{a}'.repeat(257)}/*.md`],
+    ['a long pattern past the scan limit', `${'{a}'.repeat(200)}${'x'.repeat(30000)}/*.md`],
   ];
   for (const [kind, pattern] of over)
     for (const agent of ['unbound-agent', 'glob-agent']) {
@@ -2301,7 +2303,7 @@ test('a read role Glob past 256 brace branches or braces is denied, without its 
       assert.equal(readDecision(out), 'deny', `S189: ${kind} passed (${agent})`);
       assert.match(
         out.hookSpecificOutput.permissionDecisionReason,
-        /has more than 256 brace branches or braces to check/u,
+        /is past the brace check limit \(256 braces or branches, 4194304 scanned characters\)/u,
         kind,
       );
     }
@@ -2321,7 +2323,7 @@ test('a read role Glob of 20000 braces is denied without expanding them (S189)',
     assert.equal(readDecision(out), 'deny', `S189: 20000 braces passed (${agent})`);
     assert.match(
       out.hookSpecificOutput.permissionDecisionReason,
-      /has more than 256 brace branches or braces to check/u,
+      /is past the brace check limit \(256 braces or branches, 4194304 scanned characters\)/u,
     );
   }
   assert.deepEqual(

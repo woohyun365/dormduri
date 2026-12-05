@@ -403,3 +403,13 @@ test('a binding row is read when another part of the review criteria catalog is 
     domains: ['shared-contract'],
   });
 });
+
+// A binding document that exists but cannot be read is an error, not a repository without the binding.
+test('a binding document the registry cannot read is an error (#1085)', (t) => {
+  const root = bindingRepository(t, undefined, {
+    'docs/development/agent-workflows/domain/knu-binding.md/row.md': 'not a table\n',
+  });
+  assert.throws(() => classify(['packages/shared/src/sample/index.ts'], { root }), {
+    code: 'EISDIR',
+  });
+});

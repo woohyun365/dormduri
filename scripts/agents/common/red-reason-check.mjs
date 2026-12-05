@@ -198,7 +198,9 @@ const FORMATS = {
   },
   vitest: {
     // The failure count is the larger of the `Tests` and `Test Files` failure counts (a failed test also fails its
-    // file, and a suite that fails to load fails its file without a failed test) plus the unhandled error count.
+    // file, and a suite that fails to load fails its file without a failed test) plus the unhandled error count, all
+    // of the last run's summary (`Test Files`, `Tests`, `Errors` in that order): an earlier run's `Errors` line does
+    // not count.
     summary(lines) {
       const at = lines.findLastIndex((line) => VITEST_SUMMARY.test(line.trim()));
       if (at < 0) return { at, fail: null };
@@ -208,7 +210,9 @@ const FORMATS = {
       };
       const files = lines.findLastIndex((line) => VITEST_FILES_SUMMARY.test(line.trim()));
       const fileFail = files < 0 ? 0 : failedOf(VITEST_FILES_SUMMARY, lines[files]);
-      const errors = lines.findLast((line) => VITEST_ERRORS_SUMMARY.test(line.trim()));
+      const errors = lines.find(
+        (line, index) => index > at && VITEST_ERRORS_SUMMARY.test(line.trim()),
+      );
       const errorCount = errors
         ? Number(VITEST_ERRORS_SUMMARY.exec(errors.trim()).groups.count)
         : 0;
@@ -220,10 +224,12 @@ const FORMATS = {
     resultLines: patternLines(VITEST_RESULT_LINE),
   },
   playwright: {
-    // The failure count is the `<n> failed` summary count; a log with only passed, skipped or flaky counts has none.
+    // The failure count is the last run's `<n> failed` summary count (after its `Running …` line); a run with only
+    // passed, skipped or flaky counts has none.
     summary(lines) {
+      const run = lines.findLastIndex((line) => PLAYWRIGHT_MARKER.test(line.trim()));
       const counts = lines.flatMap((line, index) => {
-        const count = PLAYWRIGHT_COUNT.exec(line.trimEnd());
+        const count = index > run && PLAYWRIGHT_COUNT.exec(line.trimEnd());
         return count ? [{ index, ...count.groups }] : [];
       });
       if (counts.length === 0) return { at: -1, fail: null };

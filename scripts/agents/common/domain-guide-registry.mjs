@@ -1,7 +1,12 @@
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 import { assertValidTaskEnvelope } from './intake-policy.mjs';
-import { loadReviewCriteriaCatalog, matchPathGlob } from './review-criteria-selection.mjs';
+import {
+  bindingPathGlobs,
+  matchPathGlob,
+  REVIEW_BINDING_PATH,
+} from './review-criteria-selection.mjs';
 
 const REPOSITORY_ROOT = resolve(import.meta.dirname, '../../..');
 // Path classes the repository binding document owns (#1085, #1120). The `repo-structure.shared-contract` paths are the
@@ -387,19 +392,33 @@ function inferOwner(path, kind, classes) {
   return 'repository';
 }
 
-// The binding rows of the path classes, read through the review criteria catalog (its one reader), so this module does
-// no I/O itself. A missing document or row (a fixture repository) leaves that class to its fallback, a catalog the
-// loader refuses leaves the current path rules (the review path reports that refusal), and each root is read once.
+// The binding rows of the path classes: only those rows of the binding document, each value read by the review criteria
+// binding path reader (`bindingPathGlobs`), so a part of the review criteria catalog its loader refuses does not change
+// them. A missing document, a missing row or a row without a path (a fixture repository) leaves that class to its
+// fallback, and each root is read once.
+const BINDING_ROW = /^\|\s*`([^`]+)`\s*\|\s*(.*?)\s*\|\s*$/u;
 const bindingClassCache = new Map();
+function bindingRows(root, names) {
+  let text;
+  try {
+    text = readFileSync(join(root, REVIEW_BINDING_PATH), 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return {};
+    throw error;
+  }
+  const rows = {};
+  for (const line of text.split('\n')) {
+    const row = BINDING_ROW.exec(line);
+    if (!row || !names.includes(row[1])) continue;
+    const globs = bindingPathGlobs(row[2]);
+    if (globs.include.length) rows[row[1]] = globs;
+  }
+  return rows;
+}
 function bindingClasses(root) {
   const key = resolve(root);
   if (!bindingClassCache.has(key)) {
-    let rows;
-    try {
-      rows = loadReviewCriteriaCatalog(key).keys;
-    } catch {
-      rows = {};
-    }
+    const rows = bindingRows(key, [SHARED_CONTRACT_KEY, ...INFRASTRUCTURE_KEYS]);
     const of = (names) => names.map((name) => rows[name]).filter(Boolean);
     const sharedContract = of([SHARED_CONTRACT_KEY]);
     bindingClassCache.set(key, {
