@@ -66,6 +66,11 @@ const MASKED = [
     'AWS_ACCOUNT_IDS=111122223333,444455556666',
     'AWS_ACCOUNT_IDS=[masked:account-id],[masked:account-id]',
   ],
+  // The list ends the AccountIds context; a value after it keeps its own rules.
+  [
+    '{"AccountIds": ["111122223333"], "NextToken": "123456789012"}',
+    '{"AccountIds": ["[masked:account-id]"], "NextToken": "123456789012"}',
+  ],
   [
     '"supportCode": "111122223333/i-0123456789abcdef0"',
     '"supportCode": "[masked:account-id]/[masked:instance-id]"',
