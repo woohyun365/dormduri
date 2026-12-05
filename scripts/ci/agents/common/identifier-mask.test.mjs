@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -15,8 +16,23 @@ const MODULE = join(root, 'scripts/agents/common/identifier-mask.mjs');
 const DISPATCHER = join(root, 'scripts/htyc.mjs');
 const load = () => import(pathToFileURL(MODULE).href);
 
-// IAM unique IDs are put together here so that no tracked line holds a key-shaped literal.
-const uniqueId = (prefix) => `${prefix}EXAMPLE0ID12345`;
+// IAM unique IDs are put together here so that no tracked line holds a key-shaped literal. An access key ID is its prefix
+// and 16 characters and other unique IDs are longer, so 16 is the shortest that is masked.
+const uniqueId = (prefix, length = 16) => prefix + 'EXAMPLE0ID123456789XYZ'.slice(0, length);
+const UNIQUE_ID_PREFIXES = [
+  'ABIA',
+  'ACCA',
+  'AGPA',
+  'AIDA',
+  'AIPA',
+  'AKIA',
+  'ANPA',
+  'ANVA',
+  'APKA',
+  'AROA',
+  'ASCA',
+  'ASIA',
+];
 
 // [input line, masked line] for each form the execution contract bullet lists.
 const MASKED = [
@@ -24,19 +40,36 @@ const MASKED = [
   ['AWS_ACCOUNT_ID=111122223333', 'AWS_ACCOUNT_ID=[masked:account-id]'],
   ['"OwnerId": "111122223333"', '"OwnerId": "[masked:account-id]"'],
   ['Account ID: 1111-2222-3333', 'Account ID: [masked:account-id]'],
+  ['--account-id 111122223333', '--account-id [masked:account-id]'],
+  ['"registryId": "111122223333"', '"registryId": "[masked:account-id]"'],
   [
     '"repositoryUri": "111122223333.dkr.ecr.ap-northeast-2.amazonaws.com/web"',
     '"repositoryUri": "[masked:account-id].dkr.ecr.ap-northeast-2.amazonaws.com/web"',
   ],
   [
+    'dual-stack 111122223333.dkr-ecr.ap-northeast-2.on.aws/web',
+    'dual-stack [masked:account-id].dkr-ecr.ap-northeast-2.on.aws/web',
+  ],
+  [
     'sign in at https://111122223333.signin.aws.amazon.com/console',
     'sign in at https://[masked:account-id].signin.aws.amazon.com/console',
+  ],
+  // An account alias label is masked even when it holds a region name.
+  [
+    'https://team-ap-northeast-2.signin.aws.amazon.com/console',
+    'https://[masked:account-id].signin.aws.amazon.com/console',
+  ],
+  [
+    'https://eu-west-1-prod.signin.aws.amazon.com/console',
+    'https://[masked:account-id].signin.aws.amazon.com/console',
   ],
   [
     '"Arn": "arn:aws:sts::111122223333:assumed-role/AWSReservedSSO_ReadOnly_0123456789abcdef/user@example.com"',
     '"Arn": "[masked:arn]"',
   ],
   ['on resource: arn:aws:s3:::example-bucket.', 'on resource: [masked:arn].'],
+  ['see arn:aws:s3:::example-bucket...', 'see [masked:arn]...'],
+  ['(arn:aws:iam::111122223333:role/deploy)', '([masked:arn])'],
   [
     '"RoleName": "AWSReservedSSO_AdministratorAccess_0123456789abcdef"',
     '"RoleName": "[masked:sso-role]"',
@@ -49,6 +82,7 @@ const MASKED = [
     '"AssumedRoleId": "[masked:aws-unique-id]"',
   ],
   ['"InstanceId": "i-0123456789abcdef0"', '"InstanceId": "[masked:instance-id]"'],
+  ['"InstanceId": "i-0a1b2c3d"', '"InstanceId": "[masked:instance-id]"'],
   ['managed node mi-0123456789abcdef0 is online', 'managed node [masked:instance-id] is online'],
   ['"ActivationCode": "Xb1+EXAMPLEcode/0123"', '"ActivationCode": "[masked:activation]"'],
   [
@@ -56,22 +90,32 @@ const MASKED = [
     '"ActivationId": "[masked:activation]"',
   ],
   ['--activation-code Xb1EXAMPLEcode0123', '--activation-code [masked:activation]'],
+  ['--activation-code Ab12Cd34', '--activation-code [masked:activation]'],
   ['contact: ops@example.com.', 'contact: [masked:email].'],
+  ['owner: dev@example.kr', 'owner: [masked:email]'],
   [
     'account URI https://acme-v02.api.letsencrypt.org/acme/acct/123456789',
     'account URI [masked:acme-account-uri]',
   ],
+  ['Location: /acme/acct/123456789', 'Location: [masked:acme-account-uri]'],
   ['portal https://d-1234567890.awsapps.com/start#/', 'portal [masked:access-portal-url]'],
   [
     'portal https://ssoins-0123456789abcdef.portal.ap-northeast-2.app.aws',
     'portal [masked:access-portal-url]',
   ],
   ['endpoint 192.0.2.10 is healthy.', 'endpoint [masked:ipv4] is healthy.'],
+  ['gateway 203.0.113.254', 'gateway [masked:ipv4]'],
   ['cidr 10.0.0.0/16', 'cidr [masked:ipv4]/16'],
   ['address [2001:db8::17]:443', 'address [[masked:ipv6]]:443'],
   ['link-local fe80::1%en0 up', 'link-local [masked:ipv6] up'],
   ['mapped ::ffff:198.51.100.7', 'mapped [masked:ipv6]'],
-  ['ends with 2001:db8:0:0:0:0:0:17:', 'ends with [masked:ipv6]:'],
+  ['prefix 2001:db8:: route', 'prefix [masked:ipv6] route'],
+  // A sentence colon after an address is given back; the address without it is still a valid one.
+  ['ends with 2001:db8:0:0:0:0:2:1:', 'ends with [masked:ipv6]:'],
+  ...UNIQUE_ID_PREFIXES.map((prefix) => [
+    `id ${uniqueId(prefix)} found`,
+    'id [masked:aws-unique-id] found',
+  ]),
 ];
 
 // Lines with no identifier context: public values, times, hashes, UUIDs, versions and code.
@@ -90,6 +134,22 @@ const KEPT = [
   'is not authorized to perform: route53:ListHostedZonesByName',
   'signin.aws.amazon.com and https://us-east-1.signin.aws.amazon.com/oauth',
   'the account was created; owner is the platform team',
+  // Near misses: a longer number or hex run, an ID inside a word, an invalid address, a version with more parts.
+  'account 1234567890123 rows',
+  'image ami-0123456789abcdef0',
+  'id i-0123456789abcdef0123',
+  'learn:aws:docs',
+  'activation code: pending',
+  'https://acme-v02.api.letsencrypt.org/acme/new-order',
+  'call foo2::ab1 now',
+  'bad ::1.2.3.256 address',
+  'bad fe80::1:%en0 address',
+  'value 2001:db8::1.5 is not an address',
+  'version 1.2.3.4.5',
+  'id 3192.0.2.10',
+  `short ${uniqueId('AKIA', 15)} kept`,
+  `word EUR${uniqueId('ASIA')} kept`,
+  `mixed ${uniqueId('AIDA')}abc kept`,
 ];
 
 test('each identifier form is masked in its context (14② goal 1)', async () => {
@@ -134,6 +194,8 @@ test('a CLI log keeps its line count and every character outside the masked span
   });
   assert.equal(masked.split('\n')[8], before[8]);
   assert.equal(maskText('a 192.0.2.1\r\nb'), 'a [masked:ipv4]\r\nb');
+  // No pattern reaches across a line end: a key at the end of one line does not mask a number on the next.
+  assert.equal(maskText('Account\n111122223333'), 'Account\n111122223333');
 });
 
 test('a stream split inside an identifier or a multibyte character masks as the whole text does (14② goal 1)', async () => {
@@ -158,6 +220,43 @@ test('a stream split inside an identifier or a multibyte character masks as the 
   const text = await collected;
   assert.equal(text, maskText(SAMPLE_LOG));
   assert.ok(text.endsWith('\n'));
+});
+
+async function streamOf(chunks) {
+  const { maskStream } = await load();
+  const output = new PassThrough();
+  const collected = (async () => {
+    let text = '';
+    for await (const chunk of output) text += chunk;
+    return text;
+  })();
+  await maskStream(Readable.from(chunks), output);
+  output.end();
+  return collected;
+}
+
+test('a stream writes the last line without a newline and ends a cut UTF-8 character as U+FFFD (14② goal 1)', async () => {
+  assert.equal(
+    await streamOf([Buffer.from('a 192.0.2.1\nb 192.0.2.2')]),
+    'a [masked:ipv4]\nb [masked:ipv4]',
+  );
+  assert.equal(await streamOf([Buffer.from([0x61, 0x0a, 0x62, 0xe2, 0x82])]), 'a\nb�');
+});
+
+test('a stream writes every complete line before the input ends (14② goal 1)', async () => {
+  const { maskStream } = await load();
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const chunks = [];
+  output.on('data', (chunk) => chunks.push(String(chunk)));
+  const done = maskStream(input, output);
+  const first = once(output, 'data');
+  input.write('a 192.0.2.1\nb 192.0.2.2\nc');
+  await first;
+  assert.equal(chunks.join(''), 'a [masked:ipv4]\nb [masked:ipv4]\n');
+  input.end();
+  await done;
+  assert.equal(chunks.join(''), 'a [masked:ipv4]\nb [masked:ipv4]\nc');
 });
 
 function run(args, input = '') {
@@ -185,15 +284,53 @@ test('the CLI masks stdin or a file to stdout, directly and through the dispatch
 
 test('an unknown option, a second file or an unreadable file is an input error with exit 2 (14② goal 1)', async () => {
   await load();
-  for (const args of [['--zz'], ['a.log', 'b.log'], ['/nonexistent/identifier-mask-input.log']]) {
-    const result = run([MODULE, ...args], 'x');
-    assert.equal(result.status, 2, args.join(' '));
-    assert.equal(result.stdout, '', args.join(' '));
-    assert.match(result.stderr, /^identifier-mask: /u, args.join(' '));
+  const dir = mkdtempSync(join(tmpdir(), 'identifier-mask-'));
+  try {
+    const file = join(dir, 'cli.log');
+    writeFileSync(file, SAMPLE_LOG);
+    for (const [args, reason] of [
+      [['--zz'], 'unknown option: --zz'],
+      [[file, file], 'expected one file or stdin, got 2 files'],
+      [
+        ['/nonexistent/identifier-mask-input.log'],
+        'cannot read /nonexistent/identifier-mask-input.log',
+      ],
+    ]) {
+      const result = run([MODULE, ...args], 'x');
+      assert.equal(result.status, 2, args.join(' '));
+      assert.equal(result.stdout, '', args.join(' '));
+      assert.ok(result.stderr.startsWith(`identifier-mask: ${reason}`), result.stderr);
+      assert.match(result.stderr, /\nusage: node scripts\/htyc\.mjs common:identifier-mask/u);
+    }
+    // `--` ends the options, so a file name that starts with `-` is read.
+    const dashed = join(dir, '-dashed.log');
+    writeFileSync(dashed, SAMPLE_LOG);
+    const { maskText } = await load();
+    assert.deepEqual(run([MODULE, '--', dashed]), {
+      status: 0,
+      stdout: maskText(SAMPLE_LOG),
+      stderr: '',
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
   const help = run([MODULE, '--help']);
   assert.equal(help.status, 0);
   assert.match(help.stdout, /^usage: node scripts\/htyc\.mjs common:identifier-mask/u);
+});
+
+test('a reader that closes early ends the mask with exit 0 and no error (14② goal 1)', async () => {
+  await load();
+  const child = spawn(process.execPath, [MODULE], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] });
+  let stderr = '';
+  child.stderr.on('data', (chunk) => (stderr += chunk));
+  child.stdout.destroy();
+  child.stdin.on('error', () => {});
+  const line = 'endpoint 192.0.2.10 is healthy\n';
+  child.stdin.end(line.repeat(200_000));
+  const [status] = await once(child, 'close');
+  assert.equal(status, 0, stderr);
+  assert.equal(stderr, '');
 });
 
 test('the execution contract mask bullet names the tool and keeps the fallback (14② goal 1)', async () => {
