@@ -1,51 +1,72 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readdirSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
-const infraRoot = resolve(repoRoot, 'infra');
-const shellScripts = collectShellScripts(infraRoot).sort();
 
-for (const script of shellScripts) {
-  run('sh', ['-n', script]);
+// The scripts `sh` runs, as paths from the repository root: the shell files of the infra configuration (deploy documents,
+// host bundles, DB and observability scripts) and the app image scripts (`apps/<app>/docker/`, entrypoint and healthcheck).
+// The component tool scripts under `infra/<component>/scripts/` are bash tools that their own tests and document harnesses
+// run with bash, so `sh -n` (dash on Ubuntu runners) is not their syntax check.
+export function shellSyntaxTargets(root = repoRoot) {
+  const toolScripts = /^infra\/[^/]+\/scripts\//u;
+  const infraScripts = collectShellScripts(resolve(root, 'infra'))
+    .map((path) => relative(root, path))
+    .filter((path) => !toolScripts.test(path));
+  const imageScripts = readdirSync(resolve(root, 'apps'), { withFileTypes: true })
+    .filter(
+      (entry) => entry.isDirectory() && existsSync(resolve(root, 'apps', entry.name, 'docker')),
+    )
+    .flatMap((entry) => collectShellScripts(resolve(root, 'apps', entry.name, 'docker')))
+    .map((path) => relative(root, path));
+  return [...infraScripts, ...imageScripts].sort();
 }
 
-const sentinel = 'infra-ci-secret-sentinel';
-const migrationUrl = `postgresql://infra_ci:${sentinel}@db.invalid:5432/dormduri`;
-const dryRuns = [
-  {
-    path: 'infra/database/bootstrap-roles.sh',
-    env: { BOOTSTRAP_DATABASE_URL: migrationUrl },
-  },
-  {
-    path: 'infra/database/migrate-deploy.sh',
-    env: { MIGRATION_DATABASE_URL: migrationUrl },
-  },
-  {
-    path: 'infra/database/apply-role-grants.sh',
-    env: { MIGRATION_DATABASE_URL: migrationUrl },
-  },
-  { path: 'infra/database/smoke-role-grants.sh', env: {} },
-  { path: 'infra/database/restore-drill-smoke.sh', env: {} },
-  {
-    path: 'infra/database/check-auth-mail-outbox-empty.sh',
-    env: { MIGRATION_DATABASE_URL: migrationUrl },
-  },
-];
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
 
-for (const dryRun of dryRuns) {
-  const result = run('sh', [resolve(repoRoot, dryRun.path), '--dry-run'], dryRun.env, true);
-  const output = `${result.stdout}${result.stderr}`;
-  if (output.includes(sentinel) || output.includes(migrationUrl)) {
-    fail(`${dryRun.path}: dry-run output exposed credential material`);
+function main() {
+  const shellScripts = shellSyntaxTargets();
+  for (const script of shellScripts) {
+    run('sh', ['-n', resolve(repoRoot, script)]);
   }
-}
 
-console.log(
-  `Validated ${shellScripts.length} infrastructure shell scripts and ${dryRuns.length} DB dry-runs.`,
-);
+  const sentinel = 'infra-ci-secret-sentinel';
+  const migrationUrl = `postgresql://infra_ci:${sentinel}@db.invalid:5432/dormduri`;
+  const dryRuns = [
+    {
+      path: 'infra/database/bootstrap-roles.sh',
+      env: { BOOTSTRAP_DATABASE_URL: migrationUrl },
+    },
+    {
+      path: 'infra/database/migrate-deploy.sh',
+      env: { MIGRATION_DATABASE_URL: migrationUrl },
+    },
+    {
+      path: 'infra/database/apply-role-grants.sh',
+      env: { MIGRATION_DATABASE_URL: migrationUrl },
+    },
+    { path: 'infra/database/smoke-role-grants.sh', env: {} },
+    { path: 'infra/database/restore-drill-smoke.sh', env: {} },
+    {
+      path: 'infra/database/check-auth-mail-outbox-empty.sh',
+      env: { MIGRATION_DATABASE_URL: migrationUrl },
+    },
+  ];
+
+  for (const dryRun of dryRuns) {
+    const result = run('sh', [resolve(repoRoot, dryRun.path), '--dry-run'], dryRun.env, true);
+    const output = `${result.stdout}${result.stderr}`;
+    if (output.includes(sentinel) || output.includes(migrationUrl)) {
+      fail(`${dryRun.path}: dry-run output exposed credential material`);
+    }
+  }
+
+  console.log(
+    `Validated ${shellScripts.length} infrastructure shell scripts and ${dryRuns.length} DB dry-runs.`,
+  );
+}
 
 function collectShellScripts(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
