@@ -39,6 +39,7 @@ import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 
+import { loadWorkspaceLayout } from '../../artifacts/workspace-layout.mjs';
 import { splitLines } from './plan-impact-blocks.mjs';
 
 class InputError extends Error {}
@@ -85,7 +86,13 @@ const SEARCH_EXIT_LINE =
 // The search's own exit through a pipe: bash `${PIPESTATUS[0]}`, zsh `$pipestatus[1]` or `set -o pipefail`.
 const OWN_PIPE_EXIT = /PIPESTATUS|pipestatus|pipefail/u;
 const QUIET = new Set(['-q', '--quiet', '--silent']);
-const IGNORED_ROOTS = new Set(['.artifacts', '.plans', '.local-docs']);
+// The ignored workspace roots whose local records a runner searches: the layout manifest's review input roots (rg keeps
+// the ignore rules under a directory it is given).
+const IGNORED_ROOTS = new Set(
+  loadWorkspaceLayout()
+    .roots.filter((root) => root.reviewInput && root.tracking === 'ignored')
+    .map((root) => root.path),
+);
 // ripgrep 15 options: those that take the next token as their value, the pattern options, and those that stop the
 // ignore rules (`-u` once is `--no-ignore`).
 const RG_VALUE_SHORT = new Set('efEmjgdtTABCMr');

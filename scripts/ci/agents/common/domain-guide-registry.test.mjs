@@ -223,14 +223,14 @@ test('the binding shared-contract paths are the shared contract (#1085)', () => 
   const sources = classify([
     'packages/legal/contract/src/legal-document.ts',
     'packages/legal/util/src/edition.ts',
-    'packages/shared/src/user/index.ts',
+    'packages/shared/src/sample/index.ts',
     'packages/database/src/index.ts',
   ]);
   // A Legal path also names the legal-policy domain by its word, as before.
   for (const [path, domains] of [
     ['packages/legal/contract/src/legal-document.ts', ['legal-policy', 'shared-contract']],
     ['packages/legal/util/src/edition.ts', ['legal-policy', 'shared-contract']],
-    ['packages/shared/src/user/index.ts', ['shared-contract']],
+    ['packages/shared/src/sample/index.ts', ['shared-contract']],
   ])
     assert.deepEqual(sources[path], { kind: 'contract', owner: 'shared-contract', domains }, path);
   assert.deepEqual(sources['packages/database/src/index.ts'], {
@@ -243,7 +243,7 @@ test('the binding shared-contract paths are the shared contract (#1085)', () => 
 test('a repository without the binding document or its row keeps the prefix rules (#1085)', (t) => {
   const paths = [
     'packages/legal/contract/src/legal-document.ts',
-    'packages/shared/src/user/index.ts',
+    'packages/shared/src/sample/index.ts',
   ];
   for (const root of [
     bindingRepository(t),
@@ -278,7 +278,7 @@ test('the binding infrastructure paths are infrastructure only, and scripts/infr
     'infra/user-host/test/compose.test.mjs',
     '.github/workflows/ci.yml',
     'apps/web/src/main/page.tsx',
-    'apps/api/src/health/health.controller.ts',
+    'apps/api/src/sample/sample.controller.ts',
     'scripts/infra/legacy.mjs',
   ]);
   for (const path of [
@@ -307,7 +307,7 @@ test('the binding infrastructure paths are infrastructure only, and scripts/infr
   });
   assert.deepEqual(sources['.github/workflows/ci.yml'].domains, ['infrastructure']);
   assert.deepEqual(sources['apps/web/src/main/page.tsx'].domains, ['frontend']);
-  assert.deepEqual(sources['apps/api/src/health/health.controller.ts'].domains, ['backend']);
+  assert.deepEqual(sources['apps/api/src/sample/sample.controller.ts'].domains, ['backend']);
   assert.deepEqual(sources['scripts/infra/legacy.mjs'], {
     kind: 'changed-file',
     owner: 'repository',
