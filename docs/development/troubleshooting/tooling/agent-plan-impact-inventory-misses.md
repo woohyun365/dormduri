@@ -1,7 +1,7 @@
 # 트러블슈팅: Plan 영향 목록을 리뷰할 때마다 새 누락이 나옴
 
 **상태**: Current
-**마지막 검증 환경**: Node 24, `pnpm plan:impact`(`scripts/agents/common/plan-impact.mjs`)
+**마지막 검증 환경**: Node 24, `node scripts/htyc.mjs plan:impact`(`scripts/agents/common/plan-impact.mjs`)
 **현재 owner**: [Plan authoring core](../../agent-workflows/plan-authoring/core.md#structural-change-impact-inventory)
 
 ## 증상
@@ -49,14 +49,14 @@
 
 ### 보완 도구
 
-| 사각지대                          | 도구                                                               | 재현 명령                          |
-| --------------------------------- | ------------------------------------------------------------------ | ---------------------------------- |
-| 이름·식별자                       | 패턴 regex(`patterns.tsv`, Unicode 단어 경계)                      | `pnpm plan:impact -- --spec <dir>` |
-| 구조 패턴·식별자 없는 대상        | 계약 대상(`contract-targets.tsv`)과 블록 map                       | 같은 명령                          |
-| import·문서 링크                  | import 대상 모듈과 anchor 링크 그래프(`impact.json`)               | 같은 명령                          |
-| 처분 모듈의 이름·경로·export 참조 | consumer 전파(`consumers.tsv`, `@exports:<class>[:<경로 prefix>]`) | 같은 명령                          |
-| 기존 동작                         | 해당 module의 기존 test                                            | `node --test <test file>`          |
-| 같은 의미의 다른 표현             | 사람의 의미 검토(표시된 블록과 그 밖의 블록 리뷰)                  | 블록 리뷰 기록                     |
+| 사각지대                          | 도구                                                               | 재현 명령                                           |
+| --------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------- |
+| 이름·식별자                       | 패턴 regex(`patterns.tsv`, Unicode 단어 경계)                      | `node scripts/htyc.mjs plan:impact -- --spec <dir>` |
+| 구조 패턴·식별자 없는 대상        | 계약 대상(`contract-targets.tsv`)과 블록 map                       | 같은 명령                                           |
+| import·문서 링크                  | import 대상 모듈과 anchor 링크 그래프(`impact.json`)               | 같은 명령                                           |
+| 처분 모듈의 이름·경로·export 참조 | consumer 전파(`consumers.tsv`, `@exports:<class>[:<경로 prefix>]`) | 같은 명령                                           |
+| 기존 동작                         | 해당 module의 기존 test                                            | `node --test <test file>`                           |
+| 같은 의미의 다른 표현             | 사람의 의미 검토(표시된 블록과 그 밖의 블록 리뷰)                  | 블록 리뷰 기록                                      |
 
 `rg`, ast-grep, LSP 같은 로컬 도구는 대화 중 후보를 찾는 보조 수단입니다. 절차의 근거 명령은 Node script 하나입니다. 이
 script는 셸 pipe나 `rg`를 쓰지 않고, `git ls-files`와 Node regex만 사용합니다.
@@ -79,7 +79,7 @@ script는 셸 pipe나 `rg`를 쓰지 않고, `git ls-files`와 Node regex만 사
 ### Script 사용
 
 ```sh
-pnpm plan:impact -- --spec <spec directory> [--root <repository>] [--out <output directory>]
+node scripts/htyc.mjs plan:impact -- --spec <spec directory> [--root <repository>] [--out <output directory>]
 ```
 
 Spec 디렉터리 형식은 `scripts/agents/common/plan-impact.mjs`의 `readSpec()` 주석이 정의합니다. 출력 기본 위치는

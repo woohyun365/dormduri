@@ -7,7 +7,7 @@ import {
 } from './deployment-env-manifest.js';
 
 const repoRoot = resolve(import.meta.dirname, '../../../../..');
-const outputPath = resolve(repoRoot, 'infra/deploy/api/env.manifest.json');
+const outputPath = resolve(repoRoot, 'apps/api/docker/env.manifest.json');
 const expected = serializeApiDeploymentEnvManifest(createApiDeploymentEnvManifest());
 const checkOnly = process.argv.includes('--check');
 
@@ -20,5 +20,5 @@ if (checkOnly) {
   console.log('API deployment env manifest is fresh.');
 } else {
   writeFileSync(outputPath, expected);
-  console.log('Generated infra/deploy/api/env.manifest.json.');
+  console.log('Generated apps/api/docker/env.manifest.json.');
 }

@@ -98,19 +98,19 @@ pnpm --dir apps/web exec playwright install chromium
 
 ## Web-only smoke와 full-stack E2E 경계
 
-Web CI는 DB service 없이 실행된다. `pnpm web:e2e`도 Web standalone artifact가 browser에서 정상 동작하는지 확인하는 smoke이며, 실제 로그인 사용자/API-backed journey를 보장하지 않는다.
+CI의 Web 행은 DB에 연결하지 않는다(browser profile job이 띄우는 PostgreSQL service는 같은 profile의 백오피스·e2e 행이 쓴다). `pnpm web:e2e`도 Web standalone artifact가 browser에서 정상 동작하는지 확인하는 smoke이며, 실제 로그인 사용자/API-backed journey를 보장하지 않는다.
 
 Web-only smoke는 닿지 않는 local `API_URL`로 standalone server를 실행한다(`apps/web/playwright.config.ts`). Landing은 개정 예고 밖의 API를 부르지 않고 FAQ도 정적 문구라 API 없이 그대로 렌더링된다(개정 예고를 읽지 못하면 띠 없이 그린다). 법적 문서 화면은 global setup이 seed로 쓴 마지막 성공본으로 그린다. 따라서 `pnpm web:e2e`는 공개 Landing·법적 고지·auth route shell과 browser runtime을 검증하지만, API success path나 로그인 사용자 journey를 검증하지 않는다.
 
-API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상위 `e2e/` workspace(`pnpm e2e:test`)로 다룬다. CI는 Nx project `e2e`가 affected인 PR에서 Cross-app e2e job이 정적 검사와 browser 실행을 함께 돌린다(`e2e/README.md` CI 실행). Web feature 계획에서 API-backed 흐름이 핵심 acceptance라면 `pnpm web:e2e` 통과만으로 완료 처리하지 말고 API test/e2e 또는 별도 full-stack gate를 명시한다.
+API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상위 `e2e/` workspace(`pnpm e2e:test`)로 다룬다. CI의 `e2e` 행은 plan이 고른 e2e target만 돈다. e2e workspace나 app 제품 code를 바꾼 PR은 정적 검사와 browser 실행을 함께 돌리고, e2e가 읽는 production input 밖의 project code(test 파일, 도구 script)만 바꾼 PR은 project graph 경계 검사만, project 설정을 바꾼 PR도 project graph 경계 검사를 돌리며, Dockerfile workspace 검사는 app마다 image target이 돈다(`e2e/README.md` CI 실행). Web feature 계획에서 API-backed 흐름이 핵심 acceptance라면 `pnpm web:e2e` 통과만으로 완료 처리하지 말고 API test/e2e 또는 별도 full-stack gate를 명시한다.
 
 ## Web CI/test/config와 production deploy 경계
 
-이 문서는 Web 개발/검증 기준을 고정하지만 production deploy 구현을 제공하지 않는다. `.github/workflows/ci.yml`이 PR/push 변경을 분류하고 `.github/workflows/web-ci.yml` reusable workflow를 호출한다. Web lane은 lint, typecheck, 최상위 `e2e/` 정적 검사, Vitest, build, prebuilt Playwright smoke를 실행하지만 environment 승인, deployment identity, artifact publish, rollout, rollback을 수행하지 않는다.
+이 문서는 Web 개발/검증 기준을 고정하지만 production deploy 구현을 제공하지 않는다. `.github/workflows/ci.yml`의 plan job이 PR/push 변경으로 Web target을 고르고 `web`·`web-unit` 행이 lint, typecheck, Vitest, build, prebuilt Playwright smoke를 실행하지만(최상위 `e2e/` 정적 검사는 `e2e` 행) environment 승인, deployment identity, artifact publish, rollout, rollback을 수행하지 않는다.
 
-`apps/web/next.config.ts`의 `output: 'standalone'` artifact는 `infra/deploy/web/Dockerfile`이 Web runtime image로 묶는다. Image의 runtime 계약과 후보 검증은 [Runtime container candidates](../../../infra/deploy/README.md)가 소유한다. `.next/standalone`이 생성되고 Playwright smoke가 통과해도 Web이 production에 배포되었다는 뜻은 아니다.
+`apps/web/next.config.ts`의 `output: 'standalone'` artifact는 `apps/web/docker/Dockerfile`이 Web runtime image로 묶는다. Image의 runtime 계약과 후보 검증은 [Runtime container candidates](../../../infra/user-host/README.md)가 소유한다. `.next/standalone`이 생성되고 Playwright smoke가 통과해도 Web이 production에 배포되었다는 뜻은 아니다.
 
-지금 적용한 Web 단계 운영 환경(host, ingress, TLS, domain)은 [Production environment](../../deploy/production-environment.md)가 설명한다. Web 단계 배포 구성과 CD workflow(environment 승인, 단기 deployment identity, image publish, rollout·rollback, release smoke evidence)는 Web CD 작업이 소유하고, 이 문서에는 그 구현을 적지 않는다. Web observability(PII-safe Web Vitals/RUM 수집 경로, API 관측 stack 연결)는 API 단계의 관측 결정을 따른다.
+지금 적용한 Web 단계 운영 환경(host, ingress, TLS, domain)은 [Production environment](../../../infra/README.md#production-environment)가 설명한다. Web 단계 배포 구성과 CD workflow(environment 승인, 단기 deployment identity, image publish, rollout·rollback, release smoke evidence)는 Web CD 작업이 소유하고, 이 문서에는 그 구현을 적지 않는다. Web observability(PII-safe Web Vitals/RUM 수집 경로, API 관측 stack 연결)는 API 단계의 관측 결정을 따른다.
 
 ## Runtime env와 BFF 보안 경계
 
@@ -137,7 +137,7 @@ API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상
 - Web Vitals reporter는 metric 이름/값과 attribution key 목록만 남긴다. DOM selector, URL, element text 같은 attribution value는 전송하지 않는다.
 - 로컬 디버그 로그가 필요할 때만 `NEXT_PUBLIC_WEB_VITALS_DEBUG=1`을 설정한다. 기본값은 no-op이다.
 - React Compiler를 `infer` mode로 켠다. option 원본은 `apps/web/react-compiler.config.ts`이고 Next·Vitest·Storybook이 같은 값을 쓴다. 기존 memoization은 그대로 둔다. 결정과 측정은 [FE 결정 기록](../decisions/fe.md#ferenderreact-compiler)과 [React Compiler evidence](../../evidence/frontend/react-compiler-evidence.md)다.
-  - Next는 browser bundle에만 compiler를 적용한다. Vitest(`vitest.config.ts`)와 Storybook(`.storybook/main.ts`)은 `@vitejs/plugin-react`의 `reactCompilerPreset`을 `@rolldown/plugin-babel`로 등록하고, 같은 파일의 `sources` 범위로 Next가 compile하지 않는 파일(`'use client'`가 없는 App Router module, test·story·fixture 코드, `.storybook` 설정)을 뺀다. 이 범위는 module graph가 아닌 경로 근사라 `src/app` 밖에서 server component만 쓰는 파일(server page가 그리는 Landing section 등)은 test·story에서만 compile된다. 반대로 `'use client'` module이 `'use client'` 없는 `src/app` module을 import하면 그 파일은 Next만 compile하므로, 그런 module에는 `'use client'`를 둔다. Storybook은 framework SWC transform보다 앞에 plugin을 둔다. `react-compiler.config.ts`만 바뀐 변경도 CI Storybook lane을 실행한다.
+  - Next는 browser bundle에만 compiler를 적용한다. Vitest(`vitest.config.ts`)와 Storybook(`.storybook/main.ts`)은 `@vitejs/plugin-react`의 `reactCompilerPreset`을 `@rolldown/plugin-babel`로 등록하고, 같은 파일의 `sources` 범위로 Next가 compile하지 않는 파일(`'use client'`가 없는 App Router module, test·story·fixture 코드, `.storybook` 설정)을 뺀다. 이 범위는 module graph가 아닌 경로 근사라 `src/app` 밖에서 server component만 쓰는 파일(server page가 그리는 Landing section 등)은 test·story에서만 compile된다. 반대로 `'use client'` module이 `'use client'` 없는 `src/app` module을 import하면 그 파일은 Next만 compile하므로, 그런 module에는 `'use client'`를 둔다. Storybook은 framework SWC transform보다 앞에 plugin을 둔다. `react-compiler.config.ts`만 바뀐 변경도 CI `web` 행의 Storybook target(`ci:storybook:build`·`ci:storybook:visual`)을 고른다.
   - `panicThreshold: 'none'`이라 compiler가 처리하지 못하는 component·Hook은 build를 깨지 않고 compile 없이 남는다. compiler lint(`eslint-config-next`)는 이런 미지원 구문(`try … finally`, `try` 안의 optional chaining·`??` 등)을 보고하지 않는다. 상태가 자주 바뀌는 화면을 고칠 때는 그 파일이 compile되는지 evidence의 파일별 compile 결과 방법(compiler `logger` event)으로 확인한다.
   - compile된 뒤 동작이 깨지면 먼저 코드를 Rules of React에 맞게 고친다. 그럴 수 없을 때만 그 component에 `"use no memo"`와 같은 줄 이유 주석, 그 동작을 지키는 test를 둔다.
 

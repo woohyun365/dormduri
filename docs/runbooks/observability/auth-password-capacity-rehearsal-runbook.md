@@ -4,7 +4,7 @@
 
 ## 실행 경계
 
-- [Local environment selector](../../../infra/runbooks/rehearsal/local-environments.md)의 full-stack 4608MiB와 이 문서의 strict 4096MiB는 별도 profile이다. 기존 결과·workload를 바꾸거나 전역 engine을 자동 재설정하지 않는다.
+- [Local environment selector](../../../infra/rehearsal/runbooks/local-environments.md)의 full-stack 4608MiB와 이 문서의 strict 4096MiB는 별도 profile이다. 기존 결과·workload를 바꾸거나 전역 engine을 자동 재설정하지 않는다.
 - Docker engine 전체를 2 CPU / 4096MiB로 제한한다. 더 큰 개발 머신에서 container limit만 설정한 결과는 이 분류로 기록하지 않는다.
 - API/nginx는 `infra/rehearsal/compose.api.runtime.yml`의 resource budget을 사용한다.
 - 관측 stack은 production과 rehearsal이 공유하는 `infra/observability/compose.resources.yml`의 resource budget을 사용한다.
@@ -106,7 +106,7 @@ pnpm infra:compose -- observability-rehearsal down
 
 ## 선택적 외부 재검증으로 넘길 정보
 
-별도 AWS/managed PostgreSQL reference 환경은 현재 최초 배포 gate에 포함하지 않는다. 운영 지표 악화나 인프라 변경으로 외부 재검증이 필요해질 때만 이 runbook과 `docs/architecture/platform/production-runtime-topology.md`, `infra/runbooks/release/components/infrastructure-target/readiness.md`를 입력으로 새 계획을 작성한다. 후속 계획은 특정 cloud vendor를 전제하지 않고 다음을 새로 결정해야 한다.
+별도 AWS/managed PostgreSQL reference 환경은 현재 최초 배포 gate에 포함하지 않는다. 운영 지표 악화나 인프라 변경으로 외부 재검증이 필요해질 때만 이 runbook과 `docs/architecture/platform/production-runtime-topology.md`, `infra/release/runbooks/components/infrastructure-target/readiness.md`를 입력으로 새 계획을 작성한다. 후속 계획은 특정 cloud vendor를 전제하지 않고 다음을 새로 결정해야 한다.
 
 - 실제 app host의 CPU/memory 및 CPU credit 또는 throttling 특성
 - managed PostgreSQL 연결 방식과 fixture 격리·정리 전략

@@ -86,7 +86,7 @@ runs:
         if [ "$BUILD_PATH" != true ]; then
           match=()
           for pair in "${pairs[@]}"; do match+=("--$pair"); done
-          node scripts/infra/user-host/release-record.mjs match --stage="$STAGE" --source="$source" "${match[@]}"
+          node infra/release/scripts/release-record.mjs match --stage="$STAGE" --source="$source" "${match[@]}"
         fi
         echo "source_commit=$source" >> "$GITHUB_OUTPUT"
         echo "provenance verified: source $source"

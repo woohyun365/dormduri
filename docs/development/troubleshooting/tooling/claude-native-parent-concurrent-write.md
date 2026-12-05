@@ -1,12 +1,12 @@
 # 트러블슈팅: Claude native task 정산이 `unattributable-change`로 거부됨
 
 **상태**: Current
-**마지막 검증 환경**: Claude Code CLI 2.1.283, 일반 `claude --permission-mode auto`, `pnpm claude:native`
+**마지막 검증 환경**: Claude Code CLI 2.1.283, 일반 `claude --permission-mode auto`, `node scripts/htyc.mjs claude:native`
 **현재 owner**: [Claude Code adapter](../../agent-workflows/adapters/claude-code.md)
 
 ## 증상
 
-Child가 끝난 뒤 `completion.json`이 invalid이고, `pnpm claude:native complete --task <taskId> --input <JSON file>`도 같은
+Child가 끝난 뒤 `completion.json`이 invalid이고, `node scripts/htyc.mjs claude:native complete --task <taskId> --input <JSON file>`도 같은
 사유로 거부됩니다. 오류에는 바뀐 경로가 함께 표시됩니다.
 
 ```text

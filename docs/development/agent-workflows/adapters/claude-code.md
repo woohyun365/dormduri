@@ -50,9 +50,9 @@ Routine 순서는 이 문서에 있습니다. Preflight·workflow entry 진단 �
 spec의 `sessionId`와 `review --session`에 현재 session ID(`${CLAUDE_SESSION_ID}`)를 넣고 기존 helper만 호출하며, 권한을 부여하지
 않습니다(`allowed-tools` 없음). 규칙의 원본은 이 문서·reference 문서와 등록 거부 troubleshooting 문서입니다.
 
-1. `pnpm claude:preflight -- --mode fresh`로 branch·HEAD·working tree와 계획 상태를 확인합니다.
-2. `pnpm claude:workflow -- --mode fresh --request '<요청>'`으로 공통 intake 분류와 읽을 문서를 확인합니다.
-3. 위임할 때만 Lead가 역할·profile·선택 근거·범위·acceptance를 정해 `pnpm claude:native prepare --spec <JSON file>`로 등록합니다.
+1. `node scripts/htyc.mjs claude:preflight -- --mode fresh`로 branch·HEAD·working tree와 계획 상태를 확인합니다.
+2. `node scripts/htyc.mjs claude:workflow -- --mode fresh --request '<요청>'`으로 공통 intake 분류와 읽을 문서를 확인합니다.
+3. 위임할 때만 Lead가 역할·profile·선택 근거·범위·acceptance를 정해 `node scripts/htyc.mjs claude:native prepare --spec <JSON file>`로 등록합니다.
 4. 반환된 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`) 그대로 Agent를 호출하는 것이 기본 경로입니다. 짧은 `agentInput`도 출력에 남지만 기본 경로가 아닙니다([registry 4단계](./claude-native-registry.md#일반-interactive-auto-세션)). 정산 전에는 [Parent도 tracked·비ignored 파일을 수정하지 않습니다](./claude-native-registry.md#일반-interactive-auto-세션). Reviewer는 `review` 생성부터 연결 builder 완료까지 리뷰 입력인 ignored 경로도 수정하지 않습니다.
 5. Background child는 완료 알림(`task-notification completed`)을 받은 **다음** `settle --task <taskId>`로 관측을 정산합니다.
    Foreground 호출은 PostToolUse가 완료를 기록하므로 알림을 기다리지 않습니다. 알림 전 정산은
@@ -61,7 +61,7 @@ spec의 `sessionId`와 `review --session`에 현재 session ID(`${CLAUDE_SESSION
    Background child의 hand-back 메시지가 알림보다 먼저 와도 완료 관측이 아니므로 알림 뒤에 정산합니다. hand-back을 받은 turn은 text로
    끝내지 않고 finding 재현 같은 tool 작업으로 이어 가며, 알림이 그 turn에 오면 바로 정산합니다
    ([hand-back 뒤 알림](../../troubleshooting/tooling/claude-native-completion-observation-missing.md#hand-back-뒤-완료-알림이-오지-않음)). 알림 도착에 맞춰 발화하는 hook이 공식 문서에 없어 이 순서는 자동화하지 않습니다(추론).
-6. 독립 QA가 필요하면 `pnpm claude:native review`로 packet을 만들고 reviewer를 같은 방식으로 등록·호출·정산합니다.
+6. 독립 QA가 필요하면 `node scripts/htyc.mjs claude:native review`로 packet을 만들고 reviewer를 같은 방식으로 등록·호출·정산합니다.
    Parent가 직접 작성한 변경은 `parent-adjudication`으로 판정합니다([Same-host independent review](./claude-same-host-review.md#same-host-independent-review)).
 
 Auto mode 판정이 누락되면 [classifier no verdict 대응](../../troubleshooting/tooling/claude-auto-classifier-no-verdict.md)의
@@ -98,7 +98,7 @@ Effort 열은 역할 파일의 설정값이고(모델 능력표가 effort 미지
 공식 근거 조사는 쓰기 범위가 빈 `knu_researcher`가 kind `read`·`extract`로 맡고 짝 reviewer 없이(`reviewDisposition.required:false`)
 등록할 수 있습니다. Lead가 정한 URL은 prompt에 적고, fact `sourceRef`는 그 선택을 정한 plan(`plan:<Plan ID>/<절>`)을 가리킵니다.
 Child는 주장을 `{url, quote, checkedAt}` 목록으로 답합니다. Parent는 evidence로 옮길 주장만 골라 원문(raw, WebFetch 요약이 아님)을 직접 받은 뒤
-`node scripts/agents/common/quote-check.mjs --task <taskId> --response <정산이 만든 response.json> --select <선택 JSON> --out <출력>`으로
+`node scripts/htyc.mjs common:quote-check --task <taskId> --response <정산이 만든 response.json> --select <선택 JSON> --out <출력>`으로
 대조하고, 그 출력 경로를 판정의 `quoteCheck`에 적습니다. 출력 파일은 저장소 안이면서 native task evidence(`.artifacts/tools/claude-native/`) 밖인 ignored 경로(예: 그 작업의 계획 증거 경로 `.artifacts/plans/<umbrella Plan ID>/<bounded Plan ID>/`. `.artifacts` 바로 아래 새 디렉터리는 layout guard가 `artifacts-unknown-child`로 막습니다)에 둡니다. 저장소 밖(scratchpad 포함)이나 task evidence 안 파일은 정산이 `quote-check-output-unreadable`로 거부합니다. 정산은 출력이 이 task와 이 응답을 가리키고 대조한 주장이 모두 응답에
 있을 때만 받으며, `found`만 evidence 후보로 남기고 나머지는 사유와 함께 제외로 기록합니다. 인용이 질문의 답인지와 acceptance는
 Parent가 판단해 판정에 남깁니다. 쓰기 범위가 빈 researcher와 explorer의 `read`·`extract`(읽기 위임)는 선언 `impactRisk`가

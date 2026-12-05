@@ -26,7 +26,7 @@ export const DATABASE_TABLE_STATS_INTERVAL_MS = 15 * 60 * 1_000;
 const SHUTDOWN_READ_DRAIN_TIMEOUT_MS = 5_000;
 
 /**
- * Delete-heavy tables from the maintenance baseline in `infra/db/README.md`. The Prometheus
+ * Delete-heavy tables from the maintenance baseline in `infra/database/README.md`. The Prometheus
  * adapter lowercases label values, so a rule matches `table="archivejob"`.
  */
 export const DATABASE_MAINTENANCE_TABLES = [

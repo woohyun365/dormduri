@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -10,7 +12,7 @@ import {
   REVISIONS,
   repository,
 } from './fixtures/policy-repo.mjs';
-import { POLICY_FIRST_CHECK_IDS } from './policy-first-check.mjs';
+import { createPathTable, POLICY_FIRST_CHECK_IDS } from './policy-first-check.mjs';
 import { buildLifecycleContext, evaluateLifecycle, LIFECYCLE_CHECKS } from './run.mjs';
 
 const MATCHES = 'apps/api/src/matches/matches.service.ts';
@@ -122,6 +124,73 @@ test('a fully grounded bugfix that changes a migration fails the irreversible pa
   assert.equal(result.failed, true);
 });
 
+// The committed path table: the image and deploy settings that moved out of infra/deploy (Dockerfiles and image inputs to
+// apps/<app>/docker/, host settings to infra/user-host/ and infra/backoffice-host/) keep the irreversible path and the
+// production-runtime-safety domain they had there. The repository scripts, tests and Nx project files that moved into the
+// infra components (from scripts/infra, scripts/observability and infra/contract-tests) keep no domain and no
+// irreversible path, as before.
+test('the committed path table keeps the moved image and deploy settings irreversible', () => {
+  const table = createPathTable(
+    JSON.parse(readFileSync(resolve(import.meta.dirname, '../../..', PATH_TABLE), 'utf8')),
+  );
+  for (const path of [
+    'apps/api/docker/Dockerfile',
+    'apps/api/docker/secret-mount.contract.json',
+    'apps/backoffice-api/docker/entrypoint.sh',
+    'apps/backoffice-web/docker/Dockerfile',
+    'apps/web/docker/Dockerfile',
+    'infra/user-host/compose.yml',
+    'infra/user-host/api/.env.api.example',
+    'infra/user-host/api/verify-api-secret-bundle.sh',
+    'infra/user-host/api/ssm/secret_bundle.py',
+    'infra/user-host/ingress/conf.d/dormduri.conf',
+    'infra/user-host/ssm/deploy.sh',
+    'infra/backoffice-host/compose.yml',
+    'infra/backoffice-host/alloy/config.alloy',
+    'infra/backoffice-host/ingress/nginx.conf',
+    'infra/backoffice-host/ssm/bootstrap-owner.sh',
+  ]) {
+    assert.equal(
+      table.irreversibleEntry(path)?.policy,
+      'docs/policies/production-runtime-safety.md',
+      path,
+    );
+    assert.ok(table.domainsOf(path).includes('production-runtime-safety'), path);
+  }
+  for (const path of [
+    'infra/user-host/scripts/ssm-document.mjs',
+    'infra/user-host/test/deployment-infra.spec.ts',
+    'infra/backoffice-host/scripts/compose-contract.mjs',
+    'infra/aws/scripts/policy-templates.test.mjs',
+    'infra/database/test/database-deploy.spec.ts',
+    'infra/observability/scripts/production/validate-stack.mjs',
+    'infra/observability/test/observability-stack.spec.ts',
+    'infra/tooling/scripts/check/run.mjs',
+    'infra/user-host/project.json',
+    'infra/vitest.config.ts',
+  ]) {
+    assert.equal(table.irreversibleEntry(path), null, path);
+    assert.deepEqual(table.domainsOf(path), [], path);
+    assert.ok(table.isProductPath(path) && table.isNoDomain(path), path);
+  }
+  // The runbooks that moved from infra/runbooks into their components and the host READMEs that took infra/deploy/README.md
+  // keep the production-runtime-safety domain and no other; documents are not irreversible paths.
+  for (const path of [
+    'infra/release/runbooks/web-stage-deploy.md',
+    'infra/observability/runbooks/production-stack.md',
+    'infra/database/runbooks/backup-restore.md',
+    'infra/rehearsal/runbooks/full-stack.md',
+    'infra/user-host/README.md',
+    'infra/backoffice-host/README.md',
+    // The Web image build runs the standalone preparation script (apps/web/docker/Dockerfile), so it shapes the runtime
+    // image as the Dockerfile does; it moved here from scripts/ci/product, outside the product roots.
+    'apps/web/scripts/prepare-next-standalone.mjs',
+  ]) {
+    assert.deepEqual(table.domainsOf(path), ['production-runtime-safety'], path);
+    assert.equal(table.irreversibleEntry(path), null, path);
+  }
+});
+
 test('a trivial grade does not escape the irreversible path check', () => {
   const lifecycle = declaredBugfix().map(([name, value]) => [
     name,
@@ -129,10 +198,10 @@ test('a trivial grade does not escape the irreversible path check', () => {
   ]);
   const result = evaluate({
     body: prBody({ lifecycle }),
-    changedPaths: ['infra/deploy/api/Dockerfile'],
+    changedPaths: ['apps/api/docker/Dockerfile'],
   });
 
-  assertFinding(result, 'W-IRREV', 'fail', /비가역 경로 변경: infra\/deploy\/api\/Dockerfile/u);
+  assertFinding(result, 'W-IRREV', 'fail', /비가역 경로 변경: apps\/api\/docker\/Dockerfile/u);
   assert.equal(result.failed, true);
 });
 

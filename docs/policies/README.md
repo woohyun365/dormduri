@@ -78,7 +78,7 @@ PR diff에 적용하며, 기술 layer 영역(FE·BFF·BE) 판정과는 다른 �
 13. **알림함, notification writer/outbox payload privacy, Push 제외 경계는 `notification-inbox.md`가 단독 소유한다.**
 14. **운영 관측 수집 목적, 로그·메트릭 개인정보, 접근, 보존과 fail-open 규칙은 `operational-observability.md`가 단독 소유한다.**
 15. **Production secret, DB, migration, ingress, health, rollback과 release blocker 불변 조건은 `production-runtime-safety.md`가 단독 소유한다.**
-16. **Runtime topology와 관측 도구 선택은 `docs/architecture/platform/`, 지금 적용한 운영 환경의 설명과 실제 청구 비용은 `docs/deploy/`, release gate가 판정에 쓰는 target 입력과 실행 결과는 `infra/runbooks/`가 소유한다.**
+16. **Runtime topology와 관측 도구 선택은 `docs/architecture/platform/`, 지금 적용한 운영 환경의 설명과 실제 청구 비용은 `infra/README.md`의 운영 환경과 비용 절, release gate가 판정에 쓰는 target 입력과 실행 결과는 `infra/release/runbooks/`가 소유한다.**
 17. **Dependency vulnerability triage, exception, dismissal과 release blocker는 `dependency-security.md`가 단독 소유한다.**
 18. **백오피스 운영자 계정·인증·session·권한 부여와 회수(직무 분리), RRPD 열람 승인, 접속기록의 내용·점검은 `operator-access.md`가 단독 소유한다. 그 기록의 보존 기간과 RRPD 자체의 보존·분리는 `data-retention.md`가 소유한다.**
 

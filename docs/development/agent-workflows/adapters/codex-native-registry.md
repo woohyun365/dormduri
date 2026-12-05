@@ -79,7 +79,7 @@ Project hook(`.codex/hooks.json` → `.codex/hooks/knu-subagent-hooks.mjs`)은 �
   읽고 호출자가 넘긴 값은 쓰지 않습니다. Token이 없으면 `dispatch-token-missing`, 같은 task path에 child가 둘 이상이면 `observation-ambiguous`로
   거부합니다. Token은 dispatch마다 새로 정하는 소문자·숫자 4~12자(`retry` 제외)이고, 같은 session에서 lane id를 다시 써도 이전 child 기록이
   새 dispatch를 완료시키지 않게 합니다. Token을 일부러 재사용하는 것은 막지 못합니다. Shell에서는
-  `pnpm codex:completion -- --lane <laneId> --token <token> --role <agent_type> --model <계약 model>`(session은
+  `node scripts/htyc.mjs codex:completion -- --lane <laneId> --token <token> --role <agent_type> --model <계약 model>`(session은
   `CODEX_THREAD_ID`)로 수락 전 대조를 확인합니다. 출력의 `unboundStarts`는 어느 allow 기록과도 짝이 없는 session의 Start 수입니다.
   Recovery 재시도 child는 task path `/root/<lane>_<token>_retry`에서 decision의 `retryRoute` model을 계약 model로 삼아 같은 조건으로
   대조합니다(synthesis·`validateCodexWorkflowResults()`의 `recoveryDecisions`, shell은 `--retry`, [Recovery ceiling](../request-intake/orchestration-recovery.md#recovery-ceiling)).
@@ -106,7 +106,7 @@ Project hook(`.codex/hooks.json` → `.codex/hooks/knu-subagent-hooks.mjs`)은 �
   dispatch task path의 기록과 allow 기록을 요구합니다.
 - **편집 시점 센서**: PostToolUse `^apply_patch$`와 Stop은 patch file header(`Add File`·`Update File`·`Move to`는 편집,
   `Move to`의 원래 경로와 `Delete File`은 삭제)를 넘겨 `codex sandbox -P :workspace -C <repo>` 안에서
-  `node scripts/agents/common/edit-sensors.mjs codex …`를 부릅니다. Hook은 센서 module을 직접 실행하지 않고, sandbox에 넘기는 env에서
+  `node scripts/htyc.mjs common:edit-sensors codex …`를 부릅니다. Hook은 센서 module을 직접 실행하지 않고, sandbox에 넘기는 env에서
   이름에 `KEY`·`SECRET`·`TOKEN`이 든 변수(대소문자 무시, Codex agent shell의 기본 제외와 같은 규칙)를 뺍니다. 실패는 PostToolUse
   `hookSpecificOutput.additionalContext`, Stop은 `systemMessage`(사용자 표시)로만 돌아오고 막지 않습니다. `codex`가 없거나
   sandbox가 실패하면 `skipped`, 상한(8초·30초)을 넘으면 `timeout`을 Parent session별

@@ -17,7 +17,7 @@ groups:
           service: api
         annotations:
           summary: 정리 작업의 마지막 성공이 작업 주기의 3배보다 오래됐습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: BackgroundJobRepeatedFailures
         expr: |
@@ -32,4 +32,4 @@ groups:
           service: api
         annotations:
           summary: 정리 작업 실행이 작업 주기 3배 안에서 세 번 이상 실패했습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응

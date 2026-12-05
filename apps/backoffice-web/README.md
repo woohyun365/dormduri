@@ -133,7 +133,7 @@ header, 가짜 시계로 16분을 보낸 page의 요청 0과 idle 안내, 비활
 보내고 403을 받는지 본다(§5). Admin DB URL은
 `DORMDURI_BACKOFFICE_E2E_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`이고 loopback이 아니면
 `DORMDURI_BACKOFFICE_E2E_DISPOSABLE_DATABASE=yes`가 있어야 돈다. API port는 `BACKOFFICE_E2E_API_PORT`(기본 4311)다. CI는
-`.github/workflows/backoffice-ci.yml`의 Web job이 이 순서로 돌린다.
+`.github/workflows/ci.yml`의 browser profile job이 `backoffice-web` 행으로 이 순서를 돌린다.
 
 ```sh
 pnpm db:up

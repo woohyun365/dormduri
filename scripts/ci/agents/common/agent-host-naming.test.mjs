@@ -31,25 +31,50 @@ function files(directory) {
     return entry.isDirectory() ? files(path) : [path];
   });
 }
-test('package commands identify their host and do not preserve obsolete aliases', () => {
+// A package alias calls the dispatcher with its own name (`node scripts/htyc.mjs <name>`); the dispatcher table holds
+// the module and fixed arguments it runs, so the alias's command is that direct run.
+async function packageCommands() {
+  const aliases = Object.entries(manifest.scripts).filter(([, command]) =>
+    command.startsWith('node scripts/htyc.mjs '),
+  );
+  for (const [name, command] of aliases)
+    assert.equal(command, `node scripts/htyc.mjs ${name}`, `${name} calls the dispatcher by name`);
+  const { SUBCOMMANDS } = await import('../../../htyc.mjs');
+  return Object.fromEntries(
+    Object.entries(manifest.scripts).map(([name, command]) => {
+      const sub = SUBCOMMANDS[/^node scripts\/htyc\.mjs (\S+)$/u.exec(command)?.[1]];
+      return [name, sub ? ['node', sub.module, ...sub.args].join(' ') : command];
+    }),
+  );
+}
+test('package commands identify their host and do not preserve obsolete aliases', async () => {
+  assert.equal(manifest.scripts['codex:preflight'], 'node scripts/htyc.mjs codex:preflight');
+  assert.equal(manifest.scripts['codex:workflow'], 'node scripts/htyc.mjs codex:workflow');
+  const commands = await packageCommands();
   assert.equal(
-    manifest.scripts['codex:preflight'],
+    commands['codex:preflight'],
     'node scripts/agents/codex/session-preflight.mjs --json',
   );
-  assert.equal(manifest.scripts['codex:workflow'], 'node scripts/agents/codex/workflow-entry.mjs');
+  assert.equal(commands['codex:workflow'], 'node scripts/agents/codex/workflow-entry.mjs');
   assert.equal(manifest.scripts[['agent', 'preflight'].join(':')], undefined);
   assert.equal(manifest.scripts[['agent', 'codex', 'workflow'].join(':')], undefined);
-  for (const [name, command] of Object.entries(manifest.scripts)) {
+  for (const [name, command] of Object.entries(commands)) {
     const host = command.match(/scripts\/agents\/(codex|claude)\//)?.[1];
     if (host) assert.ok(name.startsWith(`${host}:`), name);
   }
-  for (const [name, command] of Object.entries(manifest.scripts)) {
+  for (const [name, command] of Object.entries(commands)) {
     if (!name.startsWith('claude:')) continue;
     const entry = command.match(/scripts\/agents\/claude\/[^ ]+\.mjs/)?.[0];
     assert.ok(
       entry && existsSync(resolve(root, entry)),
       'do not advertise an unimplemented host entry',
     );
+  }
+  // The dispatcher's own host-named subcommands run a module of that host.
+  const { SUBCOMMANDS } = await import('../../../htyc.mjs');
+  for (const [name, { module }] of Object.entries(SUBCOMMANDS)) {
+    const host = module.match(/^scripts\/agents\/(codex|claude)\//)?.[1];
+    if (host) assert.ok(name.startsWith(`${host}:`), name);
   }
 });
 test('neutral modules have one common owner and no root compatibility re-export', async () => {

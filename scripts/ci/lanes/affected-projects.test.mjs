@@ -4,56 +4,14 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  affectedLogLine,
   affectedProjects,
-  LIBRARY_PROJECTS,
-  lanesForProjects,
   loadProjectGraph,
   NX_ENV,
   NX_TIMEOUT_MS,
-  parseAffectedLogLine,
-  PROJECT_LANES,
   projectsDependingOn,
-  projectsForFiles,
 } from './affected-projects.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
-
-test('every project of this tree maps to a CI lane or is a library', () => {
-  const graph = loadProjectGraph({ cwd: repoRoot });
-  const projects = Object.keys(graph.nodes).sort();
-  assert.deepEqual(projects, [...Object.keys(PROJECT_LANES), ...LIBRARY_PROJECTS].sort());
-  assert.doesNotThrow(() => lanesForProjects(projects));
-});
-
-test('projects map to their lanes and libraries map to none', () => {
-  assert.deepEqual(lanesForProjects(['backoffice-web', 'infra-contract-tests', '@repo/database']), {
-    web: false,
-    api: false,
-    backoffice: true,
-    shared: false,
-    e2e: false,
-    infra: true,
-  });
-  assert.deepEqual(Object.values(lanesForProjects(LIBRARY_PROJECTS)), [
-    false,
-    false,
-    false,
-    false,
-    false,
-    false,
-  ]);
-  // The Legal domain libraries run in the Shared contract gate.
-  assert.deepEqual(lanesForProjects(['@repo/legal-contract', '@repo/legal-util']), {
-    web: false,
-    api: false,
-    backoffice: false,
-    shared: true,
-    e2e: false,
-    infra: false,
-  });
-  assert.throws(() => lanesForProjects(['web', 'future-app']), /future-app has no CI lane/u);
-});
 
 test('Nx affected runs once per call between two commits, or a base and the working tree', () => {
   const calls = [];
@@ -74,14 +32,16 @@ test('Nx affected runs once per call between two commits, or a base and the work
   ]);
   assert.deepEqual(calls[1].args, ['show', 'projects', '--affected', '--base=b', '--json']);
   for (const [key, value] of Object.entries(NX_ENV)) assert.equal(calls[0].env[key], value);
-  // A hung run is killed and throws (fail-open) well before the classify job's own limit ends the job without outputs.
+  // A hung run is killed and throws (fail-open) well before the plan job's own limit ends the job without outputs. A
+  // plan runs Nx at most three times (the project graph, task-level affected and, for a lockfile change, project-level
+  // affected).
   assert.equal(calls[0].timeout, NX_TIMEOUT_MS);
-  const classifyMinutes = Number(
+  const planMinutes = Number(
     readFileSync(`${repoRoot}.github/workflows/ci.yml`, 'utf8').match(
-      /\n {2}classify:\n(?: {4}.*\n)*? {4}timeout-minutes: (\d+)\n/u,
+      /\n {2}plan:\n(?: {4}.*\n)*? {4}timeout-minutes: (\d+)\n/u,
     )?.[1],
   );
-  assert.ok(NX_TIMEOUT_MS <= (classifyMinutes * 60_000) / 2, `classify job ${classifyMinutes} min`);
+  assert.ok(3 * NX_TIMEOUT_MS <= (planMinutes * 60_000) / 2, `plan job ${planMinutes} min`);
   assert.throws(() => affectedProjects({ cwd: '/repo', run }), /needs a base commit/u);
   assert.throws(
     () => affectedProjects({ base: 'b', head: 'h', run: () => '{"web":true}' }),
@@ -112,32 +72,7 @@ const fixtureGraph = {
   },
 };
 
-test('files select their owning project and every project that depends on it', () => {
-  assert.deepEqual(projectsForFiles(fixtureGraph, ['apps/web/src/page.tsx']), ['e2e', 'web']);
-  assert.deepEqual(projectsForFiles(fixtureGraph, ['apps/backoffice-web/e2e/support/totp.ts']), [
-    'backoffice-web',
-    'e2e',
-  ]);
-  assert.deepEqual(projectsForFiles(fixtureGraph, ['packages/tsconfig/base.json']), [
-    '@repo/shared',
-    '@repo/tsconfig',
-    'backoffice-web',
-    'e2e',
-    'web',
-  ]);
-  // A sibling directory with the same prefix is not inside the project root.
-  assert.deepEqual(
-    projectsForFiles(fixtureGraph, ['apps/web-next/page.tsx', 'docs/README.md']),
-    [],
-  );
+test('projects that depend on a project, directly or through others', () => {
   assert.deepEqual(projectsDependingOn(fixtureGraph, 'web'), ['e2e']);
   assert.deepEqual(projectsDependingOn(fixtureGraph, 'e2e'), []);
-});
-
-test('the classify log line carries the affected projects or the failure', () => {
-  const line = affectedLogLine(['e2e', 'web']);
-  assert.equal(line, 'nx affected projects: ["e2e","web"]');
-  assert.deepEqual(parseAffectedLogLine(`2026-11-30T00:00:00Z ${line}\nnext`), ['e2e', 'web']);
-  assert.equal(parseAffectedLogLine(affectedLogLine(null)), null);
-  assert.equal(parseAffectedLogLine('no classify line'), undefined);
 });

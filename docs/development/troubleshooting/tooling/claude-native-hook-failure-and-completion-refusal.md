@@ -35,7 +35,7 @@ exit 1로 끝나 편집을 막지 않습니다.
 ## 해결
 
 - 실행 자체를 막는다고 주장하지 않습니다. 이 adapter가 보장하는 것은 **완료 판정 거부**입니다. hook 기록이 없는 task는
-  `pnpm claude:native complete`에서 `no-completion-observation` 또는 `missing-pretool`로 거부됩니다.
+  `node scripts/htyc.mjs claude:native complete`에서 `no-completion-observation` 또는 `missing-pretool`로 거부됩니다.
 - Hook 상태는 Lead의 서술이 아니라 task 기록과 transcript의 hook 오류 행으로 판단합니다. Live 재현에서 화면에는 hook 오류가
   표시됐는데도 Lead가 "hook 오류 없음"이라고 보고한 사례가 있었습니다.
 - 거부된 task의 child 출력은 참고 자료일 뿐입니다. Hook을 복구한 새 세션에서 새로 등록하고 다시 dispatch합니다.

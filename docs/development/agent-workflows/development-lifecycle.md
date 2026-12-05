@@ -11,7 +11,7 @@
 | 근거와 설계      | code/policy/contract → Decision/OQ, 검증 가능한 acceptance               | [Plan authoring](./plan-authoring/core.md), 해당 policy/architecture                            | readiness reviewer·구현자     |
 | 구현과 검증      | 승인된 acceptance → usable change, regression, 실행 결과                 | code/test, [Execution contract](./agent-execution-contract.md)                                  | QA reviewer·통합 담당자       |
 | 리뷰와 통합      | 정확한 diff·검증 결과 → disposition, CI, merge                           | [QA](./qa.md), [Branch/PR strategy](../github/branch-and-pr-strategy.md), PR                    | 다음 구현자·release 담당자    |
-| 배포 준비와 관측 | 통합 결과·실제 target → readiness/운영 evidence                          | [Production release evidence](../../../infra/runbooks/release/production-release-evidence.md)   | 승인 권한을 가진 owner·운영자 |
+| 배포 준비와 관측 | 통합 결과·실제 target → readiness/운영 evidence                          | [Production release evidence](../../../infra/release/runbooks/production-release-evidence.md)   | 승인 권한을 가진 owner·운영자 |
 | 학습과 후속 작업 | 사용자 관찰·incident·실패 → keep/change/stop, regression 또는 후속 Issue | [Issues and work tracking](../github/issues-and-work-tracking.md), 해당 troubleshooting/runbook | 다음 bounded outcome의 담당자 |
 
 위 순서는 모든 작업에 모든 단계를 강제하지 않습니다. 오탈자는 직접 수정·검사할 수 있고, 불확실한 설계는 작은 실험으로
@@ -51,7 +51,7 @@ release handoff에 남깁니다. 현재 scoped acceptance는 완료할 수 있�
 
 운영/개발 도구의 acceptance는 사용자 analytics 없이도 기술적으로 검증할 수 있습니다.
 선택한 작업과 무관하거나 만료된 context를 추천하지 않는지 synthetic fixture로 확인하고, 기존 CLI 소비자와 실패 경로를
-보호합니다. 실제 [재개 진단 변경 PR #444](https://github.com/woohyun365/knu_roommate/pull/444)와
+보호합니다. 실제 [재개 진단 변경 PR #444](https://github.com/woohyun365/dormduri/pull/444)와
 [session-preflight 회귀 테스트](../../../scripts/ci/agents/codex/codex-session-preflight.test.mjs)는 그 증거입니다.
 이는 모든 fresh session의 성능, native compaction 동등성 또는 개발 시간 단축을 증명하지 않습니다.
 

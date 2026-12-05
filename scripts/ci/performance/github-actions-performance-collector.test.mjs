@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
+import { ROWS } from '../lanes/ci-plan.mjs';
 import {
   buildRunEvidence,
   parseArgs,
@@ -33,23 +34,24 @@ test('summarizes GitHub run wall, raw compute, billed rounding, queue, cache, te
     sourcePullRequestHeadSha: '0123456789abcdef0123456789abcdef01234567',
   });
   assert.deepEqual(evidence.change, {
-    affectedProjects: ['e2e', 'web'],
-    affectedResult: 'nx',
     changedPaths: ['apps/web/src/example.tsx'],
     classification: {
       agentWorkflow: false,
       api: false,
       backoffice: false,
-      e2e: true,
+      e2e: false,
       infra: false,
       repoPolicy: false,
       shared: false,
-      storybook: false,
       web: true,
     },
     expectedSurface: 'web-only',
+    failOpen: null,
+    observedRows: ['web'],
+    observedSelectedLanes: ['plan', 'web'],
     observedSurface: 'web-only',
-    observedSelectedLanes: ['classify', 'web'],
+    planMode: 'pr',
+    plannedRows: ['web'],
     selectionMatchesObservedJobs: true,
     surface: 'web-only',
   });
@@ -201,7 +203,7 @@ test('separates expected change surface from the jobs the historical workflow ac
   const evidence = buildRunEvidence({
     ...fixture,
     changedPaths: ['docs/product/intent.md'],
-    log: `nx affected projects: []\n${fixture.log}`,
+    log: `ci plan rows: {"mode":"pr","failOpen":null,"rows":["repo-policy"]}\n${fixture.log}`,
   });
 
   assert.equal(evidence.change.expectedSurface, 'docs-config-tooling-only');
@@ -210,7 +212,7 @@ test('separates expected change surface from the jobs the historical workflow ac
   assert.equal(evidence.change.surface, 'web-only');
 });
 
-test('counts the agent workflow gate as the agent lane an agent-only change selects', () => {
+test('counts the agent workflow row as the agent area an agent-only change selects', () => {
   const job = (name, startedAt, completedAt) => ({
     ...fixture.jobs[0],
     name,
@@ -220,44 +222,56 @@ test('counts the agent workflow gate as the agent lane an agent-only change sele
   const evidence = buildRunEvidence({
     ...fixture,
     changedPaths: ['.claude/skills/knu-review/SKILL.md'],
-    log: 'nx affected projects: []\n',
+    log: 'ci plan rows: {"mode":"pr","failOpen":null,"rows":["repo-policy","agent-workflow"]}\n',
     jobs: [
-      job('Classify changed surfaces', '2026-08-26T00:00:02Z', '2026-08-26T00:00:12Z'),
-      job('Repository policy gate', '2026-08-26T00:00:15Z', '2026-08-26T00:01:10Z'),
-      job('Agent workflow gate', '2026-08-26T00:00:15Z', '2026-08-26T00:01:45Z'),
+      job('Plan CI rows', '2026-08-26T00:00:02Z', '2026-08-26T00:00:12Z'),
+      job('Governance · Repository policy', '2026-08-26T00:00:15Z', '2026-08-26T00:01:10Z'),
+      job('Governance · Agent workflow', '2026-08-26T00:00:15Z', '2026-08-26T00:01:45Z'),
       job('CI summary', '2026-08-26T00:01:50Z', '2026-08-26T00:01:54Z'),
     ],
   });
 
   assert.deepEqual(evidence.change.observedSelectedLanes, [
-    'classify',
+    'plan',
     'repoPolicy',
     'agentWorkflow',
     'summary',
   ]);
+  assert.deepEqual(evidence.change.observedRows, ['repo-policy', 'agent-workflow']);
   assert.equal(evidence.change.selectionMatchesObservedJobs, true);
   assert.equal(evidence.change.surface, 'docs-config-tooling-only');
+  // A run from before the profile jobs keeps its lane jobs readable.
+  const older = buildRunEvidence({
+    ...fixture,
+    log: '',
+    jobs: [
+      job('Classify changed surfaces', '2026-08-26T00:00:02Z', '2026-08-26T00:00:12Z'),
+      job('Repository policy gate', '2026-08-26T00:00:15Z', '2026-08-26T00:01:10Z'),
+      job('Agent workflow gate', '2026-08-26T00:00:15Z', '2026-08-26T00:01:45Z'),
+    ],
+  });
+  assert.deepEqual(older.change.observedSelectedLanes, ['classify', 'repoPolicy', 'agentWorkflow']);
+  assert.deepEqual(older.change.observedRows, []);
 });
 
-test('reads the classify job Nx result from the run log: a failed run keeps every lane, an older run has none', () => {
+test('reads the plan line from the run log: a fail-open plan keeps every row, an older run has none', () => {
   const failed = buildRunEvidence({
     ...fixture,
-    changedPaths: ['docs/product/intent.md'],
-    log: 'nx affected projects: failed\n',
+    changedPaths: ['future-surface/unknown.file'],
+    log: `ci plan rows: ${JSON.stringify({ mode: 'pr', failOpen: 'uncovered-paths', rows: ROWS.map((row) => row.id) })}\n`,
   });
-  assert.equal(failed.change.affectedProjects, null);
-  assert.equal(failed.change.affectedResult, 'failed');
+  assert.equal(failed.change.failOpen, 'uncovered-paths');
   assert.ok(Object.values(failed.change.classification).every(Boolean));
   assert.equal(failed.change.expectedSurface, 'full');
-  // A run from before Nx selected the product lanes has no line: its expected lanes stay unknown and the cohort
-  // surface comes from the jobs it ran.
+  // A run from before the plan job has no line: its expected rows stay unknown and the cohort surface comes from the
+  // jobs it ran.
   const older = buildRunEvidence({
     ...fixture,
     changedPaths: ['apps/web/src/example.tsx'],
-    log: 'Cache not found for input keys:\n',
+    log: 'nx affected projects: ["e2e","web"]\n',
   });
-  assert.equal(older.change.affectedProjects, null);
-  assert.equal(older.change.affectedResult, 'not-in-log');
+  assert.equal(older.change.plannedRows, null);
+  assert.equal(older.change.planMode, null);
   assert.equal(older.change.classification, null);
   assert.equal(older.change.expectedSurface, null);
   assert.equal(older.change.selectionMatchesObservedJobs, null);
@@ -265,10 +279,11 @@ test('reads the classify job Nx result from the run log: a failed run keeps ever
   const lockfile = buildRunEvidence({
     ...fixture,
     changedPaths: ['pnpm-lock.yaml'],
-    log: 'nx affected projects: ["api","e2e"]\n',
+    log: 'ci plan rows: {"mode":"pr","failOpen":null,"rows":["web","web-unit","e2e","repo-policy"]}\n',
   });
-  assert.equal(lockfile.change.classification.api, true);
-  assert.equal(lockfile.change.classification.web, false);
+  assert.equal(lockfile.change.classification.web, true);
+  assert.equal(lockfile.change.classification.api, false);
+  assert.equal(lockfile.change.classification.e2e, true);
   assert.equal(lockfile.change.classification.repoPolicy, true);
 });
 

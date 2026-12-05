@@ -7,5 +7,5 @@
 - `auth-password-capacity-rehearsal-runbook.md`: 비밀번호 hash workload의 local capacity 검증
 
 Prometheus·Loki·Grafana·Alloy·Alertmanager 자체의 설치, 운영, Slack delivery, 장애 복구는
-`infra/runbooks/operations/observability/`와 `infra/runbooks/incidents/`가 소유한다. 이 문서는
+`infra/observability/runbooks/`가 소유한다. 이 문서는
 infrastructure target을 생성하거나 실제 release aggregate decision을 기록하지 않는다.

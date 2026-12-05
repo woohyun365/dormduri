@@ -43,7 +43,7 @@ verificationFacts:
   extract: acceptance / fixedInput / outputSchema / singleStep / independentCheck
 ```
 
-Assignment profile(`review`·`astra-fallback`)은 routing이 정하는 Astra 배정이라 `modelRequest`로 요청할 수 없습니다.
+Assignment profile(`review`·`astra-fallback`)은 routing이 정하는 배정(`review`는 6.2 Sol, `astra-fallback`은 Astra)이라 `modelRequest`로 요청할 수 없습니다.
 
 각 verification 값은 current Pass 2의 high-confidence `factId`입니다. Acceptance와 실행 가능한 검사/독립 확인을
 실제 source에 근거해 작성합니다. Policy가 자연어 사실의 진실이나 앞으로
@@ -51,24 +51,24 @@ Assignment profile(`review`·`astra-fallback`)은 routing이 정하는 Astra 배
 
 [채택 범위와 cold-start 순서](./codex.md#routine-task-model-operation)를 확인한 일반 Parent는 매 bounded delegation에서 task/위험/검증 방법을 판정하고 적합한 `modelRequest`를 채웁니다.
 `codex:delegate`는 spec에서 `modelRequest`를 생략한 lane에 Parent가 태그한 검증 fact와 Pass 2 결과로 맞는 profile을
-`purpose=routine`으로 채우고(`defaultModelRequest()`), 맞는 profile이 없으면 생략합니다. `false`는 Astra를 고정합니다.
+`purpose=routine`으로 채우고(`defaultModelRequest()`), 맞는 profile이 없으면 생략합니다. `false`는 후보 없는 배정(읽기 lane은 Astra)을 고정합니다.
 사용자에게 모델명을 매번 다시 선택하게 하지 않습니다. 단, cohort 채택과 이번 task의 실제 작업 권한은 별개입니다.
-GPT-6.1 Sol은 `standard-read`·`elevated-read`의 lookup/analysis/research
+GPT-6.2 Sol은 `standard-read`·`elevated-read`의 lookup/analysis/research
 후보이며 routine과 pilot 모두 받습니다. GPT-6 Luna는 `extract`의 low-impact
 lookup/analysis 고정 입력·단일 semantic extraction만 후보입니다. Luna에는 무제한 조사·공식 웹 탐색·쓰기 권한을 부여하지 않습니다. 단순 grep/list/format이면 child 없이 도구를 씁니다.
 
-API(`selectAgentRoute()`·`prepareCodexWorkflow()`)의 입력 누락은 기존 default Astra 동작을 유지합니다. [Orchestration의 보수적 후보 조건](./codex-model-profiles.md#quality-gated-model-advice)을
+API(`selectAgentRoute()`·`prepareCodexWorkflow()`)의 입력 누락은 기존 후보 없는 배정(읽기 lane은 Astra, review·verification·architecture lane은 `review` profile)을 유지합니다. [Orchestration의 보수적 후보 조건](./codex-model-profiles.md#quality-gated-model-advice)을
 충족하면 `routeRecommendation.modelRecommendation`에 request/taskKind/role, recommendedModel, candidate/baseline,
 reason, `applied=false`, `profileBinding`을 붙이고 route의 `role`·`effort`·`profileId`를 후보 역할 변형으로 정합니다.
-부적합 task·위험·품질 gap이나 routine 미채택 profile은 Astra baseline이며 route는 [Astra 배정](./codex.md#reasoning-effort-routing)입니다.
+부적합 task·위험·품질 gap이나 routine 미채택 profile은 baseline이며 route와 `recommendedModel`은 [후보 없는 배정](./codex.md#reasoning-effort-routing)의 profile model입니다(읽기는 Astra, review·verification·architecture는 `review` profile의 6.2 Sol).
 
 중앙 owner는 `scripts/agents/codex/model-profiles.mjs`입니다. `profileBinding`은 profileId/policyRevision/profileDigest/model/
 resolvedEffort/cohort이며, digest는 role/task/risk/검증 fact/tool 범위를 포함한 전체 profile data의 canonical hash입니다.
 `routeRecommendation.tier`는 semantic 계층(Medium/High/XHigh)이고, `routeRecommendation.effort`는 선택된 역할 파일의
 pin effort입니다. Candidate의 `resolvedEffort`는 그 역할의 effort와 같습니다(standard high, elevated·extract xhigh).
 Context 전달·native descriptor·hook 완료 대조는 같은 effort를 사용합니다. Caller가 raw model/cohort를 주입하거나 허용 목록 밖 model을 쓰는 입력,
-unknown profile/field/불완전 verification schema는 거부합니다. API 입력의 `modelRequest` 생략은 Astra default이고,
-`codex:delegate`에서 Astra를 고정하려면 `false`를 씁니다.
+unknown profile/field/불완전 verification schema는 거부합니다. API 입력의 `modelRequest` 생략은 후보 없는 배정(읽기 lane은 Astra)이고,
+`codex:delegate`에서 그 배정을 고정하려면 `false`를 씁니다.
 
 Child contract는 original task identity인 `modelTaskId`와 `modelScopeDigest`를 함께 전달합니다. Digest는 source digest에
 연결된 semantic facts, 전체 profileBinding, 목적·role/effort/cohort, read/tool/write 범위, output/verification/stop/handoff, context delivery를 포함한
@@ -119,13 +119,13 @@ Runtime 지원 관측 필드와 effort 필드는 없습니다. Effort는 역할 
   전달합니다. 이 전달 요청은 self-attestation이며 새 권한이나 접근 허용 목록을 만들지 않습니다.
 
 `createDispatchRecommendation()`은 **공급된** `contextDelivery`의 `compatible=true`, `applied=false`, 빈 `gaps`, `scoped`·`reuse`
-mode를 확인하고 불일치/unknown이면 ordinary Astra에서도 dispatch 없이 `context-delivery-incompatible:<laneId>`를 반환합니다. 호환되는
+mode를 확인하고 불일치/unknown이면 후보 없는 ordinary contract에서도 dispatch 없이 `context-delivery-incompatible:<laneId>`를 반환합니다. 호환되는
 `reuse`는 새 spawn이 아니므로 `context-reuse-not-a-spawn:<laneId>`입니다. 선택 입력을 **생략**하면 fresh scoped spawn이지만,
 이 생략은 실제 호출의 context 확인을 면제하지 않습니다. 필수 독립 QA가 막힌 경우 sequential disposition을 Parent self-review
 PASS로 바꾸지 않습니다.
 
 Descriptor는 contract에서 `spawnArguments={task_name, agent_type, model, reasoning_effort, fork_turns: none}`를 정합니다.
-`agent_type`은 route 역할, `model`은 route profile의 model(ordinary는 `gpt-6-astra`), `reasoning_effort`는 역할 pin입니다. `task_name`은 lane id의 `-`를 `_`로 바꾼 값이고, Parent가 dispatch마다 준 `dispatchToken`이 있으면 `_<token>`을
+`agent_type`은 route 역할, `model`은 route profile의 model(ordinary 읽기는 `gpt-6-astra`, reviewer는 `gpt-6.2-sol`), `reasoning_effort`는 역할 pin입니다. `task_name`은 lane id의 `-`를 `_`로 바꾼 값이고, Parent가 dispatch마다 준 `dispatchToken`이 있으면 `_<token>`을
 붙입니다. 이 이름이 hook 완료 기록과 그 dispatch의 lane을 잇습니다. `fork_turns`는 V2 인자입니다. Parent는 이 descriptor를
 spawn 전에 `codex:register`로 등록하고, hook은 평문 인자가 그 등록과 같고 task name이 정하는 등록 필드(lane id·token·재시도
 표시)가 그 이름과 맞을 때만 spawn을 허용합니다

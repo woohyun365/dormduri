@@ -43,7 +43,7 @@ Slack alert는 운영자가 바로 triage할 수 있는 최소 정보만 담는�
   `api|web|ingress|host|observability|backoffice`, `env`는 `production|local|ci|test`이고 그 밖의 값은 `redacted`(env는 `unknown`)다.
 - annotation은 `summary`와 `runbook`만 출력하고 `summary`는 거르지 않는다. 그래서 Prometheus·Loki rule 파일은 alert마다 한 줄
   고정 문구 `summary`와 저장소 경로 `runbook`을 두고 template 치환(`$labels`·`$value`·`{{ }}`)을 쓰지 않는다. 경보 infra 계약
-  test(`infra/contract-tests/operations/platform/observability-alert-contract.spec.ts`)가 두 디렉터리의 rule 파일 전부에서 이를
+  test(`infra/observability/test/observability-alert-contract.spec.ts`)가 두 디렉터리의 rule 파일 전부에서 이를
   고정한다.
 - `runbook`이 저장소 경로(`infra/`·`docs/`)와 한글·영숫자·`_`·`-` anchor 형식이 아니면 `infra/observability/README.md`로 바꾼다.
 - Slack `fallback`(알림 미리보기)은 title과 같고 `title_link`는 비운다. Alertmanager 기본값은 공통 label 값을 모두 출력하기 때문이다.
@@ -51,7 +51,7 @@ Slack alert는 운영자가 바로 triage할 수 있는 최소 정보만 담는�
 ## 검증
 
 `pnpm infra:check:runtime`이 관측 설정 image에서 꺼낸 운영 설정으로 실제 Alertmanager를 띄워 capture server가 받은 Slack body를
-판정한다(`scripts/observability/production/alertmanager-render.mjs`). 입력 alert의 label·annotation 이름은 DB 열 분류
+판정한다(`infra/observability/scripts/production/alertmanager-render.mjs`). 입력 alert의 label·annotation 이름은 DB 열 분류
 (`packages/database/prisma/role-grants/column-classes.csv`)의 secret·content·identifier 열 이름이고 값은 표지 문자열이다. 닫힌
 label 자리에는 email·IP·token 모양의 값을 넣는다. 그 값들이 body 어디에도 없고, critical firing에만 `<!channel>`이 있어야 통과한다.
 

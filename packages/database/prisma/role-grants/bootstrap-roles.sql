@@ -1,6 +1,6 @@
 -- Group role and LOGIN user bootstrap. The RDS master user runs this file once
 -- per database before the first migration, and again whenever a role or LOGIN
--- user is added (infra/db/README.md "새 role 추가").
+-- user is added (infra/database/README.md "새 role 추가").
 --
 -- Re-runnable: existing roles, LOGIN users and memberships are kept. Role
 -- attributes (NOLOGIN/LOGIN, CONNECTION LIMIT) and per-user settings converge
@@ -33,13 +33,13 @@ DECLARE
   ];
   -- LOGIN user, group role, CONNECTION LIMIT, SET option(migrator only).
   -- CONNECTION LIMIT: service user = pool x 2 + 2 (old and new container overlap),
-  -- one-off and human user = pool + 1 (infra/db/README.md, Connection budget).
+  -- one-off and human user = pool + 1 (infra/database/README.md, Connection budget).
   service_users text[][] := ARRAY[
     ARRAY['dormduri_migrator', 'migration_owner', '3', 'set'],
     ARRAY['dormduri_api', 'app_runtime', '16', 'noset'],
     ARRAY['dormduri_retention_worker', 'retention_worker', '8', 'noset'],
     ARRAY['dormduri_api_disclosure', 'retention_disclosure', '4', 'noset'],
-    -- Backoffice host only: the backoffice API and its admin-record cleanup job (infra/db/README.md Credential boundary).
+    -- Backoffice host only: the backoffice API and its admin-record cleanup job (infra/database/README.md Credential boundary).
     ARRAY['dormduri_backoffice', 'backoffice_runtime', '12', 'noset'],
     ARRAY['dormduri_backoffice_retention', 'backoffice_retention', '4', 'noset']
   ];
@@ -119,7 +119,7 @@ BEGIN
 
   -- The master user is a human LOGIN user (break-glass). A session can turn this
   -- off, so connection logs and the break-glass record back it up
-  -- (infra/db/README.md, 권한 내역과 break-glass).
+  -- (infra/database/README.md, 권한 내역과 break-glass).
   IF pgaudit_mode = 'on' THEN
     EXECUTE format('ALTER ROLE %I SET pgaudit.log = %L', session_user, 'all');
   END IF;

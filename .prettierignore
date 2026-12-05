@@ -10,13 +10,13 @@ pnpm-lock.yaml
 !.artifacts/README.md
 
 # Generated from the API config registry; preserve generator-owned serialization.
-infra/deploy/api/env.manifest.json
+apps/api/docker/env.manifest.json
 
 # Generated SSM documents; their bytes are the AWS document hashes that the CD workflows compare.
-infra/deploy/user/ssm/dormduri-web-deploy.json
-infra/deploy/user/api/ssm/dormduri-api-deploy.json
-infra/deploy/backoffice/ssm/dormduri-backoffice-deploy.json
-infra/deploy/backoffice/ssm/dormduri-backoffice-bootstrap-owner.json
+infra/user-host/ssm/dormduri-web-deploy.json
+infra/user-host/api/ssm/dormduri-api-deploy.json
+infra/backoffice-host/ssm/dormduri-backoffice-deploy.json
+infra/backoffice-host/ssm/dormduri-backoffice-bootstrap-owner.json
 
 # Next.js generated typing artifact; Next rewrites quote style during build.
 **/next-env.d.ts

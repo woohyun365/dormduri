@@ -134,7 +134,7 @@ src/screens/
   `packages/shared/src/**/*.ts`는 package 안 상대 경로, `zod`, 공유 package가 쓰는 Legal contract(`@repo/legal-contract`),
   `packages/legal/contract/src/**/*.ts`는 package 안 상대 경로와 `zod`, `packages/legal/util/src/**/*.ts`는 package 안 상대 경로,
   `@repo/legal-contract`, `zod`입니다. 규칙 test는 package마다 `test/architecture/renderer-neutral-boundary.spec.ts`이고, 그 spec이
-  실제 src 전체를 lint해 `pnpm shared:test`·CI Shared contract gate에서 위반을 막습니다. `pnpm shared:lint`(`pnpm lint`·`pnpm check`가
+  실제 src 전체를 lint해 `pnpm shared:test`·CI `shared` 행에서 위반을 막습니다. `pnpm shared:lint`(`pnpm lint`·`pnpm check`가
   부름)도 세 package의 src·test 전체를 lint합니다. package 밖 상대 경로는 lint가 아니라 `tsc`의 `rootDir`(TS6059)가 `.ts` 파일에서
   막고, package 밖 `.d.ts`를 가리키는 `import type`은 둘 다 통과합니다.
 - 경로 소속:

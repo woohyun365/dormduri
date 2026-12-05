@@ -1,0 +1,25 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "ops-tooling",
+  "projectType": "library",
+  "tags": ["scope:tooling", "type:tooling"],
+  "targets": {
+    "ci:test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node scripts/ci/lanes/run-repo-policy.mjs --suite repo-policy --directory scripts/ops",
+        "cwd": "{workspaceRoot}"
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "repoPolicySurface",
+        "{workspaceRoot}/pnpm-lock.yaml",
+        "{workspaceRoot}/**/package.json",
+        {
+          "externalDependencies": ["nx"]
+        }
+      ]
+    }
+  }
+}

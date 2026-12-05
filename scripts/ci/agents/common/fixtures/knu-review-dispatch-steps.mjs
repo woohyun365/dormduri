@@ -95,11 +95,17 @@ export function dispatchSection(text) {
   };
 }
 
-// Missing sentences per bullet or step of a parsed section, as `<name>: <sentence>`.
+// Missing sentences per bullet or step of a parsed section, as `<name>: <sentence>`. A dispatcher call
+// (`node scripts/htyc.mjs <host>:<module> …`) names the module it runs, so it reads as `<module>.mjs …`.
 export function missingDispatchPhrases(section) {
   const missing = [];
-  for (const entry of [...section.bullets, ...section.steps])
+  for (const entry of [...section.bullets, ...section.steps]) {
+    const text = entry.text.replace(
+      /node scripts\/htyc\.mjs (?:claude|codex|common):([a-z-]+)/gu,
+      '$1.mjs',
+    );
     for (const phrase of DISPATCH_PHRASES[entry.name] ?? [])
-      if (!entry.text.includes(phrase)) missing.push(`${entry.name}: ${phrase}`);
+      if (!text.includes(phrase)) missing.push(`${entry.name}: ${phrase}`);
+  }
   return missing;
 }

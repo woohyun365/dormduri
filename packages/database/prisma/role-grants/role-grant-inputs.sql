@@ -1,7 +1,7 @@
 -- Session-local inputs shared by apply-role-grants.sql and smoke-role-grants.sql.
 --
 -- After this file, the loader fills the two tables from role-grant-matrix.csv and
--- column-classes.csv (psql \copy in infra/db/*.sh, parameterized INSERT in the API
+-- column-classes.csv (psql \copy in infra/database/*.sh, parameterized INSERT in the API
 -- integration harness). Both files then read the same expansion, so apply and smoke
 -- can never disagree about what the grant table means.
 --
@@ -179,7 +179,7 @@ AS $fn$
     AND NOT EXISTS (SELECT 1 FROM pg_temp.role_grant_columns k WHERE k.table_name = t.table_name)
   UNION ALL
   -- No sequence or routine exists today (ids are app-generated strings). A new one
-  -- needs a rule in this pipeline before it can ship (infra/db/README.md, Grant 표).
+  -- needs a rule in this pipeline before it can ship (infra/database/README.md, Grant 표).
   SELECT format('sequence %s needs a grant rule', c.relname)
   FROM pg_class c
   JOIN pg_namespace n ON n.oid = c.relnamespace

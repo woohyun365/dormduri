@@ -45,7 +45,7 @@ const ADMIN_TABLES = [
 ];
 
 /**
- * The production order once on a fresh schema (infra/db/README.md, Release order):
+ * The production order once on a fresh schema (infra/database/README.md, Release order):
  * master bootstrap → dormduri_migrator `migrate deploy` → database defaults and grant
  * table → read-only smoke for every LOGIN user, then real queries as each LOGIN user.
  */

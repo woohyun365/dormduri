@@ -14,4 +14,4 @@ groups:
           service: api
         annotations:
           summary: table dead tuple 비율이 24시간 넘게 20%를 넘었습니다.
-          runbook: infra/runbooks/operations/observability/production-stack.md#경보-대응
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응

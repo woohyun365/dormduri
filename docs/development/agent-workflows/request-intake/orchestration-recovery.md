@@ -38,7 +38,7 @@ Descriptor는 `spawn_agent`, tmux, tool command를 실행하지 않습니다. Pa
 ```
 
 `spawnArguments`는 contract에서 결정됩니다. `task_name`은 lane id와 dispatch token, `agent_type`은 route 역할, `model`은 route
-profile의 model(후보가 없으면 `gpt-6-astra`), `reasoning_effort`는 그 역할 파일의 pin effort, `fork_turns`는 `none`입니다.
+profile의 model(후보가 없는 읽기는 `gpt-6-astra`, reviewer는 `gpt-6.2-sol`), `reasoning_effort`는 그 역할 파일의 pin effort, `fork_turns`는 `none`입니다.
 `dispatch.effort`도 같은 pin이고 semantic 계층은 contract의 `routeRecommendation.tier`에 남습니다. 같은 role의 다른 model
 lane(2026-10-06 native 관측)도 candidate를 포함해 일반 동시 한도 안에서 함께 나가며, 한도를 넘는 lane은
 `runtime-concurrency-limit` gap으로 미룹니다.
@@ -51,17 +51,17 @@ Parent가 보고하는 사후 실행 대조는 두지 않습니다. 그 확인�
   name이 정하는 등록 필드 포함)를
   검사하고, child가 연 spawn과 수락·해제된 child를 대상으로 한 후속·메시지를 막습니다. Context delivery의
   full-history 요청은 이 거절을 반영해 `full-history-fork-denied`로 호환되지 않습니다.
-- **완료**: Parent는 `pnpm codex:completion -- --lane <lane> --token <token> --role <agent_type> --model <model>`로 hook 기록을
-  lane 계약과 대조하고, 받을 child는 `pnpm codex:accept`로 수락합니다. 기록이 없거나 bind·등록 봉인·계약 model·역할 effort와
+- **완료**: Parent는 `node scripts/htyc.mjs codex:completion -- --lane <lane> --token <token> --role <agent_type> --model <model>`로 hook 기록을
+  lane 계약과 대조하고, 받을 child는 `node scripts/htyc.mjs codex:accept`로 수락합니다. 기록이 없거나 bind·등록 봉인·계약 model·역할 effort와
   맞지 않거나 수락 기록이 없으면 완료로 받지 않습니다
   ([hook guardrail과 완료 관측](../adapters/codex-native-registry.md#subagent-hook-guardrail과-완료-관측)). Recovery 재시도 child는 `--retry`와
   decision의 `retryRoute` model로 대조합니다([Recovery ceiling](#recovery-ceiling)).
 
-Project child 기본값은 `.codex/config.toml`의 Astra입니다. 일곱 역할 모두 model pin 없이 profile이 정한 명시적 task 모델을
-받고(`knu_reviewer`는 `review` profile의 Astra), effort는 각 역할 파일의 pin이 정합니다. 호출할 수 있는 (역할, model) 쌍은
+`.codex/config.toml`은 child 기본 model·effort를 두지 않습니다(model 없는 spawn은 hook이 `model-missing`으로 거부). 일곱 역할 모두 model pin 없이 profile이 정한 명시적 task 모델을
+받고(`knu_reviewer`는 `review` profile의 GPT-6.2 Sol), effort는 각 역할 파일의 pin이 정합니다. 호출할 수 있는 (역할, model) 쌍은
 각 profile의 역할과 그 profile model입니다. Parent model 변경이나 Codex의 기본값 업데이트를 project 역할·설정의 실제 로드
-증거로 사용하지 않습니다. Runtime policy의 child 기본값은 허용 목록 owner의 `BASELINE_CHILD_MODEL`이고, `.codex/config.toml`
-기본값은 test로 이 값에 결속되며 역할 파일의 `model` 필드는 test가 금지합니다. 허용 목록 밖 model 거절은 합성 ID 하나로
+증거로 사용하지 않습니다. Runtime policy의 child 기본값은 허용 목록 owner의 `BASELINE_CHILD_MODEL`이고, `.codex/config.toml`에
+기본값이 없음은 test가 지키며 역할 파일의 `model` 필드는 test가 금지합니다. 허용 목록 밖 model 거절은 합성 ID 하나로
 검증합니다. 이 모델 선택은 parent의 session model/effort나 child의 기존 sandbox·count 경계를 바꾸지 않습니다.
 
 후보 자격은 routing의 Pass 2 계층·profile 판정이 정합니다([quality-gated model advice](../adapters/codex-model-profiles.md#quality-gated-model-advice)).
@@ -77,8 +77,8 @@ pin을 수정하거나 서버/CLI를 시작하지 않습니다. 후보 판정은
 기록 원칙은 [Execution evidence](../qa.md#execution-evidence)가 소유하며 이 절은 Codex에서 그 원칙을 채우는 관측과 기록을 정합니다.
 
 - **관측**: child가 실제로 받은 model·effort와 시작·종료는 project hook이 Parent session별
-  `.codex/state/knu-subagent-hooks/<session>.jsonl`에 남깁니다. Parent는 `pnpm codex:completion -- --lane <lane> --token <token>
---role <agent_type> --model <model>`로 그 기록을 lane 계약과 대조하고 `pnpm codex:accept`로 수락합니다. 기록이 없거나 spawn
+  `.codex/state/knu-subagent-hooks/<session>.jsonl`에 남깁니다. Parent는 `node scripts/htyc.mjs codex:completion -- --lane <lane> --token <token>
+--role <agent_type> --model <model>`로 그 기록을 lane 계약과 대조하고 `node scripts/htyc.mjs codex:accept`로 수락합니다. 기록이 없거나 spawn
   bind·등록 봉인·계약 model·역할 effort와 맞지 않거나 수락 기록이 없으면 완료로 받지 않습니다([hook guardrail과 완료 관측](../adapters/codex-native-registry.md#subagent-hook-guardrail과-완료-관측)).
   재시도 child의 계약 model은 decision의 `retryRoute` model입니다. 허용 목록 밖 관측 값(예: Home pin)도 실패 사실로 남고 성공으로 바뀌지 않습니다.
 - **원인과 조치**: Hook 기록은 원인을 담지 않습니다. Parent는 확인된 사실과 원인 가설을 나눠 남기며 확정되지 않은 원인은
@@ -107,12 +107,12 @@ primary attempt
 - 재시도 attempt는 primary와 다른 `approachId`를 사용하고 `alternateOf`를 명시합니다.
 - 세 번째 attempt, 같은 approach 반복, success 이후 retry, non-retryable failure 뒤 retry는 invalid입니다.
 - 재시도 route는 보고받지 않고 lane 계약에서 계산합니다. 결과 품질 실패(`verification-failed`·`unknown`)는 같은 역할로 사다리 한 단 위
-  profile에서 한 번 실행합니다(`retryRoute.kind` `ladder`): Luna `extract` → 6.1 Sol `elevated-read`, 6.1 Sol 읽기
+  profile에서 한 번 실행합니다(`retryRoute.kind` `ladder`): Luna `extract` → 6.2 Sol `elevated-read`, 6.2 Sol 읽기
   (`standard-read`·`elevated-read`) → Astra `astra-fallback`.
-  근거·도구 실패(`tool-unavailable`·`official-source-unavailable`·`repository-evidence-missing`)와 위 단이 없는 Astra lane
-  (`review`·`astra-fallback`)은 같은 contract에서 approach만 바꿉니다(`same-contract`). 사다리 데이터는
+  근거·도구 실패(`tool-unavailable`·`official-source-unavailable`·`repository-evidence-missing`)와 위 단이 없는 assignment lane
+  (`review`의 6.2 Sol reviewer, `astra-fallback`의 Astra)은 같은 contract에서 approach만 바꿉니다(`same-contract`). 사다리 데이터는
   `model-profiles.mjs`의 `RECOVERY_LADDER`가 소유하고 모든 단은 기존 (역할, model) 허용 쌍 안입니다.
-- 재시도는 lane당 한 번이며 재시도의 재시도·연쇄 상향은 없습니다. Luna lane의 6.1 Sol 재시도가 실패하면 Astra로 다시 오르지 않고
+- 재시도는 lane당 한 번이며 재시도의 재시도·연쇄 상향은 없습니다. Luna lane의 6.2 Sol 재시도가 실패하면 Astra로 다시 오르지 않고
   terminal handoff입니다. 이 상한은 Claude 결속 재시도의 상한(세션·사실 묶음마다 한 번)과 같습니다.
 - `evaluateRecovery`는 `laneId`·`route`·`attempts`만 받습니다. `route`는 lane 계약의 `role`·`profileId`이고, attempt는
   `approachId`·`alternateOf`·`outcome`·`failureCategory`·`evidence`만 담습니다(출력은 순번 `number`를 더하며 그 밖 field는

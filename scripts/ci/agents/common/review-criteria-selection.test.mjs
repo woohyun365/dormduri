@@ -190,7 +190,7 @@ test('the area judgment of one path is exported for the area-criteria check', (t
     'be',
     'security-privacy',
   ]);
-  const none = matchReviewCriteriaPath('infra/deploy/api/Dockerfile', catalog);
+  const none = matchReviewCriteriaPath('infra/observability/compose.base.yml', catalog);
   assert.deepEqual(none.areas, []);
   assert.deepEqual(none.documents, []);
 });
@@ -402,8 +402,8 @@ test('the repository catalog loads and picks documents by the Owner overlap rule
   // select the same documents. These are the real files.
   for (const path of [
     'nx.json',
-    'infra/contract-tests/package.json',
-    'infra/contract-tests/operations/platform/deployment-infra.spec.ts',
+    'infra/package.json',
+    'infra/user-host/test/deployment-infra.spec.ts',
   ]) {
     const picked = pick(path);
     assert.ok(
@@ -434,7 +434,7 @@ test('the repository catalog reads items by heading and keeps the release artifa
     assert.deepEqual(document.items, headings, document.path);
   }
   for (const key of Object.keys(catalog.keys)) assert.match(key, /^repo-structure\./u);
-  const artifact = pick('scripts/infra/artifacts/example.mjs');
+  const artifact = pick('infra/tooling/scripts/artifacts/example.mjs');
   assert.ok(artifact.includes('web-operations-release-release-gate'), artifact.join());
   assert.ok(artifact.includes('swe'), artifact.join());
 });

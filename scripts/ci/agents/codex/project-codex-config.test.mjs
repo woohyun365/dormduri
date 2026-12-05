@@ -32,10 +32,10 @@ const expectedPortablePaths = [
   '.codex/hooks/knu-hook-policy.json',
 ];
 const hookCommand = 'node "$(git rev-parse --show-toplevel)/.codex/hooks/knu-subagent-hooks.mjs"';
+// No child model or effort default: every spawn names its model (the hook denies `model-missing`) and the role file
+// pins the effort, so a default would only reach a spawn the hook refuses (DA-026).
 const expectedProjectConfig = `[agents]
 enabled = true
-default_subagent_model = "${BASELINE_CHILD_MODEL}"
-default_subagent_reasoning_effort = "high"
 max_concurrent_threads_per_session = 6
 `;
 const readOnlyBoundary = /파일 수정, [^.]*하지 않습니다\./u;
@@ -195,7 +195,7 @@ test('portable project Codex configuration is present', () => {
   );
 });
 
-test('project config owns child defaults without pinning parent or provider settings', () => {
+test('project config enables agents without child defaults or parent and provider settings', () => {
   const source = readFileSync(resolve(repoRoot, '.codex/config.toml'), 'utf8');
 
   assert.equal(source, expectedProjectConfig);
@@ -203,6 +203,7 @@ test('project config owns child defaults without pinning parent or provider sett
     source,
     /^(?:model|model_reasoning_effort|provider|auth|approval|profile|notify|mcp_servers)\s*=/mu,
   );
+  assert.doesNotMatch(source, /^default_subagent_(?:model|reasoning_effort)\s*=/mu);
 });
 
 // Official subagents docs: a role file's sandbox_mode does not override the parent configuration and role instructions
@@ -436,12 +437,14 @@ test('role contract rejects dropped or weakened boundaries, tool-name procedures
 });
 
 test('project Codex model values are bound to the runtime allowlist owner', () => {
-  // Codex loads these files directly, so a test, not the runtime, keeps them inside the allowlist.
+  // Codex loads these files directly, so a test, not the runtime, keeps them inside the allowlist. The project config
+  // names no child default, so the hook policy copy (below) is the only model list Codex reads from the project.
   const config = readFileSync(resolve(repoRoot, '.codex/config.toml'), 'utf8');
-  assert.equal(readQuotedField(config, 'default_subagent_model'), BASELINE_CHILD_MODEL);
+  for (const field of ['default_subagent_model', 'default_subagent_reasoning_effort'])
+    assert.equal(readQuotedField(config, field), undefined, field);
   for (const path of expectedPortablePaths) {
     const source = readFileSync(resolve(repoRoot, path), 'utf8');
-    for (const [, value] of source.matchAll(/^(?:model|default_subagent_model) = "([^"\n]*)"$/gmu))
+    for (const [, value] of source.matchAll(/^model = "([^"\n]*)"$/gmu))
       assert.ok(ALLOWED_CHILD_MODELS.includes(value), `${path}: ${value}`);
   }
 });

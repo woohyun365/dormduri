@@ -42,7 +42,7 @@ Public reading:
   a dynamic path would make the build trace the whole project into the server output.
 - A shown document carries a hidden source mark (`data-dormduri-legal-source`, `published` or
   `last-success`). The Web deploy smoke keeps a new Web only when both routes are marked
-  `published` (`infra/deploy/user/ssm/deploy.sh`); the public screen (`src/screens/legal`) draws it.
+  `published` (`infra/user-host/ssm/deploy.sh`); the public screen (`src/screens/legal`) draws it.
 - Signup needs the active bundle from the API: without it the consent step blocks signup and offers
   to load again. There is no Web copy of the version ids.
 
@@ -65,9 +65,8 @@ Release handoff:
   [legal-basis.md LB-R6](../../../../docs/policies/legal-basis.md).
 - `test-support/legal-seed-documents.test.ts` checks the seed versions in effect and the first
   revision drafts: the inquiry email equals the footer address the Landing and Legal screens share
-  (`src/screens/ui/model/serviceNotices.ts`), the overseas transfer and retention tables. It runs in the Web CI lane; the change classifier also runs that lane when
-  only an API legal seed file changes (`WEB_TEST_API_SEED_FILES` in
-  `scripts/ci/lanes/classify-changes.mjs`).
+  (`src/screens/ui/model/serviceNotices.ts`), the overseas transfer and retention tables. It runs in the Web unit test target (`web:ci:test`), whose inputs include the API
+  legal seed files (`webTestSeeds` in `nx.json`), so a change to only those files selects it.
 
 Verification surface:
 

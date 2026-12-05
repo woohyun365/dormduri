@@ -189,7 +189,7 @@ function composeCodexWorkflow({
     liveChecks: [
       'current-source-and-user-authority',
       'host-role-model-permission-and-lifecycle',
-      'required-codex-astra-qa',
+      'required-codex-independent-qa',
     ],
   };
 }

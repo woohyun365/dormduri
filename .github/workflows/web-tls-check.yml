@@ -27,4 +27,4 @@ jobs:
           node-version: '26'
 
       - name: Check the remaining validity
-        run: node scripts/infra/user-host/tls-check.mjs
+        run: node infra/user-host/scripts/tls-check.mjs

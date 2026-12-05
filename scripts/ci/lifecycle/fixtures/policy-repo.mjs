@@ -22,7 +22,10 @@ export function pathDomains({ confirmedBy, ...overrides } = {}) {
         except: ['apps/web/src/landing/README.md'],
         domains: ['season-lifecycle'],
       },
-      { globs: ['apps/api/prisma/**', 'infra/deploy/**'], domains: ['production-runtime-safety'] },
+      {
+        globs: ['apps/api/prisma/**', 'apps/*/docker/**', 'infra/deploy/**'],
+        domains: ['production-runtime-safety'],
+      },
     ],
     noDomain: [
       { globs: ['apps/api/test/**', 'apps/*/README.md'], reason: '검증 코드와 안내 문서' },
@@ -34,6 +37,11 @@ export function pathDomains({ confirmedBy, ...overrides } = {}) {
         reason: 'down migration 없이 PITR로만 되돌린다',
       },
       { glob: 'infra/deploy/**', policy: IRREVERSIBLE_POLICY, reason: 'ingress·TLS·secret mount' },
+      {
+        glob: 'apps/*/docker/**',
+        policy: IRREVERSIBLE_POLICY,
+        reason: 'image 실행 경계·secret mount',
+      },
     ],
     ...overrides,
   };
@@ -93,7 +101,8 @@ export const PRODUCT_FILES = [
   'apps/api/README.md',
   'apps/api/prisma/schema.prisma',
   'apps/api/prisma/migrations/20261001000000_init/migration.sql',
-  'infra/deploy/api/Dockerfile',
+  'apps/api/docker/Dockerfile',
+  'infra/deploy/user/compose.yml',
 ];
 
 export function defaultFiles() {

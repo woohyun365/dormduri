@@ -13,7 +13,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Build tool images that a workflow uses inside run scripts, pinned as a workflow env value `<NAME>_IMAGE: <repository>:<tag>@sha256:<digest>` (infra/image-inventory.json lists them).",
+      "description": "Build tool images that a workflow uses inside run scripts, pinned as a workflow env value `<NAME>_IMAGE: <repository>:<tag>@sha256:<digest>` (infra/tooling/image-inventory.json lists them).",
       "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
       "matchStrings": [
         "\\n\\s+[A-Z][A-Z0-9_]*_IMAGE: (?<depName>[a-z0-9][a-z0-9._/-]*):(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
@@ -258,11 +258,11 @@
       "groupSlug": "node-image"
     },
     {
-      "description": "Group observability stack image minor/patch and digest updates. The local observability compose and the image pin fragments the two observability config images carry (user host infra/observability/compose.images.yml, backoffice host Alloy) pin the same images (scripts/infra/check/validate-compose.mjs checks they match), so the files move in one PR. The deploy documents hold no image pin, so this PR changes no generated document.",
+      "description": "Group observability stack image minor/patch and digest updates. The local observability compose and the image pin fragments the two observability config images carry (user host infra/observability/compose.images.yml, backoffice host Alloy) pin the same images (infra/tooling/scripts/check/validate-compose.mjs checks they match), so the files move in one PR. The deploy documents hold no image pin, so this PR changes no generated document.",
       "matchManagers": ["docker-compose"],
       "matchFileNames": [
         "infra/observability/**",
-        "infra/deploy/backoffice/alloy/compose.images.yml"
+        "infra/backoffice-host/alloy/compose.images.yml"
       ],
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "observability-images",

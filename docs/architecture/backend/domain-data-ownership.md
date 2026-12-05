@@ -144,7 +144,7 @@ Owner-public 서비스로 얻는 DTO와 위 direct read를 혼동하지 않는�
   Runtime command의 authority가 아니며 fixture-only 접근을 production owner 규칙의 예외로 재사용하지 않는다.
 - `apps/api/test/`의 integration/stress fixture, `src/**/test-support/`, specs는 재현 환경의 setup/teardown이다.
   Production import를 허용하지 않는다. Generated Prisma/TypedSQL은 schema/SQL 산출물이지 업무 owner가 아니다.
-- `packages/database/prisma/migrations/`, `infra/db/`의 migration/role-grant/restore 작업은 별도 운영 권한과 변경 절차를 따른다.
+- `packages/database/prisma/migrations/`, `infra/database/`의 migration/role-grant/restore 작업은 별도 운영 권한과 변경 절차를 따른다.
   API caller inventory만으로 운영 script의 실행 권한이나 실제 배포 role 상태를 증명하지 않는다.
 
 ## Enforcement와 변경 절차

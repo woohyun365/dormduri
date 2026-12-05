@@ -6,7 +6,10 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import { buildTaskEnvelope } from '../../../agents/common/index.mjs';
-import { evaluateClaudeProfileEligibility } from '../../../agents/claude/model-policy.mjs';
+import {
+  evaluateClaudeProfileEligibility,
+  listClaudeSubagentProfiles,
+} from '../../../agents/claude/model-policy.mjs';
 import { prepareClaudeNativeTask } from '../../../agents/claude/native-task-helper.mjs';
 import { handleClaudeNativeSessionEvent } from '../../../agents/claude/native-session.mjs';
 import {
@@ -35,7 +38,8 @@ const FILE_FLAGS = new Set([
   '--stop-analysis',
   '--judgment',
 ]);
-const COMMAND_PREFIX = /^pnpm -C "\$\{CLAUDE_PROJECT_DIR\}" -s claude:native (\S+)(.*)$/u;
+const COMMAND_PREFIX =
+  /^\(cd "\$\{CLAUDE_PROJECT_DIR\}" && node scripts\/htyc\.mjs claude:native (\S+)(.*)\)$/u;
 
 // The helper owns spec keys and CLI flags; read them from source so the skills cannot drift.
 function sourceArray(source, name) {
@@ -79,7 +83,9 @@ function skillIssues(text, directory) {
 
 function commandsIn(text) {
   return [
-    ...text.matchAll(/(?:pnpm|node)\b[^\n`]*(?:claude:native|native-session\.mjs)[^\n`]*/gu),
+    ...text.matchAll(
+      /(?:\(cd "[^"\n`]*" && )?(?:pnpm|node)\b[^\n`]*(?:claude:native|native-session\.mjs)[^\n`]*/gu,
+    ),
   ].map((match) => match[0].trim());
 }
 function commandIssues(command, flags) {
@@ -164,16 +170,18 @@ test('skill and command checks reject bad synthetic input before reading real sk
 
   const flags = helperFlags();
   assert.ok(flags.size >= 5, 'helper flags must be read from source');
-  const ok = 'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native prepare --spec <spec.json>';
+  const ok =
+    '(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native prepare --spec <spec.json>)';
   assert.deepEqual(commandIssues(ok, flags), []);
   for (const bad of [
-    'pnpm claude:native register --input x',
-    'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native register --input /x.json',
-    'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native complete --task x',
-    'pnpm -s claude:native prepare --spec /a.json',
+    'node scripts/htyc.mjs claude:native register --input x',
+    '(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native register --input /x.json)',
+    '(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native complete --task x)',
+    'node "${CLAUDE_PROJECT_DIR}/scripts/htyc.mjs" claude:native prepare --spec /a.json',
+    'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native prepare --spec /a.json',
     'node scripts/agents/claude/native-session.mjs prepare --spec spec.json',
-    'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native prepare --spec spec.json',
-    'pnpm -C "${CLAUDE_PROJECT_DIR}" -s claude:native settle --task x --unknown y',
+    '(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native prepare --spec spec.json)',
+    '(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native settle --task x --unknown y)',
   ])
     assert.notDeepEqual(commandIssues(bad, flags), [], bad);
   assert.equal(
@@ -245,6 +253,203 @@ test('the delegate template passes prepare and the rejection document binds fact
   }
 });
 
+// KNU-FRICTION D-KRF-2·3: the classification value table (B1) in claude-model-profiles.md and the knu-delegate
+// routine presets. Cells name values in backticks; `·` separates the fields of a preset and `/` its alternatives.
+const PROFILES_DOC = 'docs/development/agent-workflows/adapters/claude-model-profiles.md';
+const B1_HEADING = '### 분류 field 값과 profile 입장 조건';
+const ticks = (cell) => [...cell.matchAll(/`([^`]+)`/gu)].map((match) => match[1]);
+const tableRows = (text) =>
+  text
+    .split('\n')
+    .filter((line) => /^\| `/u.test(line))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split('|')
+        .map((cell) => cell.trim()),
+    );
+const ROLE_TOOLS = {
+  ...TOOLS,
+  knu_researcher: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'],
+};
+const FACTS_BY_KIND = {
+  extract: [
+    'source-bound',
+    'fixed-input',
+    'single-step',
+    'output-schema',
+    'acceptance',
+    'independent-check',
+  ],
+  read: ['source-bound', 'bounded-scope', 'acceptance', 'oracle', 'independent-qa'],
+  review: [
+    'source-bound',
+    'bounded-scope',
+    'acceptance',
+    'oracle',
+    'independent-qa',
+    'fresh-context',
+  ],
+};
+function classified(profileId, role, task) {
+  const envelope = buildTaskEnvelope({
+    request: task.kind === 'review' ? 'sample.txt 변경을 리뷰해줘.' : 'sample.txt 내용을 분석해줘.',
+  });
+  const issuedAt = new Date();
+  return evaluateClaudeProfileEligibility({
+    envelope,
+    profileId,
+    selectedBy: 'lead',
+    selectionBasisRef: 'plan:skills-test/classification',
+    task: {
+      taskId: 'skills-test',
+      role,
+      allowedTools: [...ROLE_TOOLS[role]],
+      readScope: ['sample.txt'],
+      writeScope: [],
+      writeOwner: null,
+      independent: true,
+      knownGaps: [],
+      facts: FACTS_BY_KIND[task.kind].map((key) => ({
+        key,
+        sourceRef: 'plan:skills-test',
+        confidence: 'high',
+      })),
+      ...task,
+    },
+    sourceDigest: `sha256:${'1'.repeat(64)}`,
+    configDigest: `sha256:${'2'.repeat(64)}`,
+    issuedAt: issuedAt.toISOString(),
+    expiresAt: new Date(issuedAt.getTime() + 15 * 60 * 1000).toISOString(),
+  });
+}
+
+test('the classification table matches the policy values and profile conditions (KNU-FRICTION RED 3)', async () => {
+  const policy = await import('../../../agents/claude/model-policy.mjs');
+  const values = policy.CLAUDE_TASK_CLASSIFICATION;
+  assert.ok(values, 'RED 3: model-policy exports CLAUDE_TASK_CLASSIFICATION');
+  const section = read(PROFILES_DOC).split(B1_HEADING)[1]?.split('\n#')[0];
+  assert.ok(section, `RED 3: ${PROFILES_DOC} has the section ${B1_HEADING}`);
+  const rows = tableRows(section);
+  const fieldRows = rows.filter(([first]) => !first.includes('-'));
+  assert.deepEqual(
+    fieldRows.map(([first]) => ticks(first)[0]),
+    [...Object.keys(values), 'childValue'],
+    'RED 3: field rows',
+  );
+  for (const [first, allowed] of fieldRows.slice(0, -1))
+    assert.deepEqual(ticks(allowed), values[ticks(first)[0]], `RED 3: ${first} values`);
+  const uncertainty = fieldRows.find(([first]) => first === '`uncertainty`')?.join(' ') ?? '';
+  assert.ok(
+    uncertainty.includes(
+      '결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가',
+    ),
+    `RED 3: the uncertainty meaning: ${uncertainty}`,
+  );
+  const profiles = listClaudeSubagentProfiles();
+  const profileRows = rows.filter(([first]) => first.includes('-'));
+  assert.deepEqual(
+    profileRows.map(([first]) => ticks(first)[0]),
+    profiles.map(({ id }) => id),
+    'RED 3: profile rows',
+  );
+  for (const [first, kinds, impactRisks, complexities, uncertainties, roles] of profileRows) {
+    const profile = profiles.find(({ id }) => id === ticks(first)[0]);
+    assert.deepEqual(ticks(kinds), profile.kinds, `RED 3: ${profile.id} kinds`);
+    assert.deepEqual(ticks(impactRisks), profile.impactRisks, `RED 3: ${profile.id} impactRisks`);
+    assert.deepEqual(
+      ticks(complexities),
+      profile.complexities,
+      `RED 3: ${profile.id} complexities`,
+    );
+    assert.deepEqual(ticks(roles), profile.roles, `RED 3: ${profile.id} roles`);
+    // The uncertainty rule is the policy's decision, not a profile field: read it from the decision.
+    const probe = {
+      kind: profile.kinds[0],
+      impactRisk: 'high',
+      complexity: 'complex',
+      childValue: 'x',
+    };
+    assert.deepEqual(
+      ticks(uncertainties),
+      values.uncertainty.filter(
+        (value) =>
+          !classified(profile.id, profile.roles[0], {
+            ...probe,
+            uncertainty: value,
+          }).reasons.includes('uncertainty'),
+      ),
+      `RED 3: ${profile.id} uncertainty`,
+    );
+  }
+});
+
+test('every observed knu-delegate routine row has a classification preset its profile and role admit (KNU-FRICTION RED 4)', () => {
+  const delegate = skill('knu-delegate');
+  assert.ok(
+    delegate.includes('claude-model-profiles.md#분류-field-값과-profile-입장-조건'),
+    'RED 4: knu-delegate links the classification table',
+  );
+  const table = delegate.slice(delegate.indexOf('| 작업'), delegate.indexOf('상태는 adapter'));
+  // The table is indented under its bullet: rows are read after trimming.
+  const lines = table.split('\n').map((line) => line.trim());
+  const header = lines[0]
+    .slice(1, -1)
+    .split('|')
+    .map((cell) => cell.trim());
+  const at = (name) => header.findIndex((cell) => cell.startsWith(name));
+  const presetAt = at('분류 preset');
+  assert.ok(presetAt > 0, `RED 4: the routine table has a preset column: ${header.join(' | ')}`);
+  const rows = lines
+    .slice(2)
+    .filter((line) => line.startsWith('|'))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split('|')
+        .map((cell) => cell.trim()),
+    );
+  const observed = rows.filter((row) => row[at('상태')] === '관측');
+  assert.ok(observed.length >= 4, 'RED 4: observed rows');
+  for (const row of observed) {
+    const [role] = ticks(row[at('역할')]);
+    const [profileId] = ticks(row[at('Profile')]);
+    const fields = row[presetAt].split('·').map(ticks);
+    assert.equal(fields.length, 5, `RED 4: ${row.join(' | ')}: five preset fields`);
+    const combinations = fields.reduce(
+      (all, choices) => all.flatMap((prefix) => choices.map((choice) => [...prefix, choice])),
+      [[]],
+    );
+    for (const [kind, impactRisk, complexity, uncertainty, childValue] of combinations)
+      assert.deepEqual(
+        classified(profileId, role, { kind, impactRisk, complexity, uncertainty, childValue })
+          .reasons,
+        [],
+        `RED 4: ${role} ${profileId} ${kind}·${impactRisk}·${complexity}·${uncertainty}·${childValue}`,
+      );
+  }
+});
+
+// Registry S175 ①: the request verbs knu-delegate names are the ones intake reads as a child-ready analysis, and the
+// verbs it warns about are the ones intake does not read.
+test('knu-delegate names the request verbs intake reads and the ones it refuses (S175 ①)', () => {
+  const delegate = skill('knu-delegate').replace(/\s+/gu, ' ');
+  for (const [verb, intent] of [
+    ['분석해줘', 'analyze'],
+    ['조사해줘', 'analyze'],
+    ['나열해줘', 'unknown'],
+    ['추출해줘', 'unknown'],
+  ]) {
+    assert.ok(delegate.includes(`\`${verb}\``), `S175 ①: knu-delegate names ${verb}`);
+    assert.equal(
+      buildTaskEnvelope({ request: `sample.txt의 항목을 ${verb}.` }).intent,
+      intent,
+      `S175 ①: intake reads ${verb} as ${intent}`,
+    );
+  }
+  assert.ok(delegate.includes('`intake-not-child-ready`'), 'S175 ①: the refusal reason');
+});
+
 test('skills guide only helper actions in the project-rooted form', () => {
   const flags = helperFlags();
   for (const name of SKILLS) {
@@ -287,8 +492,11 @@ test('the review skill names real composition flags and dispatch-step tools', ()
   for (const tool of tools)
     assert.ok(existsSync(resolve(root, 'scripts/agents/common', tool)), tool);
   const settle = skill('knu-settle');
-  for (const [, path] of settle.matchAll(/`node (scripts\/agents\/[a-z/-]+\.mjs)/gu))
-    assert.ok(existsSync(resolve(root, path)), path);
+  // A tool the settle skill runs is a <host>:<module name> dispatcher subcommand of an existing module.
+  for (const [, host, name] of settle.matchAll(
+    /`node scripts\/htyc\.mjs (claude|common):([a-z-]+)/gu,
+  ))
+    assert.ok(existsSync(resolve(root, `scripts/agents/${host}/${name}.mjs`)), `${host}:${name}`);
   assert.match(settle, /reviewAdjudication/u);
 });
 
@@ -638,7 +846,12 @@ test('the researcher rule is the same in the routine, the delegate skill and the
     ['knu-delegate', skill('knu-delegate')],
     ['codex-delegation.md', codex],
   ]) {
-    assert.ok(text.includes('scripts/agents/common/quote-check.mjs'), `${name}: quote-check CLI`);
+    // The CLI by its module path or as the dispatcher subcommand that runs it.
+    assert.match(
+      text,
+      /scripts\/agents\/common\/quote-check\.mjs|node scripts\/htyc\.mjs common:quote-check /u,
+      `${name}: quote-check CLI`,
+    );
     assert.match(text, /\{url, quote, checkedAt\}/u, `${name}: claim fields`);
   }
   for (const [name, text] of [
@@ -689,7 +902,9 @@ test('knu-review tells how to write exit lines and to install after a lockfile c
     assert.ok(step.includes(phrase), `runner log friction: step 1 ${phrase}`);
   const flat = skill('knu-review').replace(/\s+/gu, ' ');
   assert.ok(
-    flat.includes('lockfile이 바뀐 직후에는 helper 전에 `pnpm install --frozen-lockfile`'),
+    flat.includes(
+      'lockfile이 바뀐 직후에는 helper 전에 저장소의 frozen install 명령(이 저장소: `pnpm install --frozen-lockfile`)',
+    ),
     'runner log friction: install after a lockfile change',
   );
 });
@@ -1051,7 +1266,7 @@ test('the P6 layers are written where their owners keep them (OSS-RL P6 RED 11)'
   const review = skill('knu-review').replace(/\s+/gu, ' ');
   for (const phrase of [
     '4회차부터 `--stop-analysis <absolute-table-path>`',
-    'node scripts/agents/common/review-stop-analysis.mjs build',
+    'node scripts/htyc.mjs common:review-stop-analysis build',
     '`stop-analysis-required`',
     '`previous-result-round-mismatch`',
   ])
@@ -1059,7 +1274,7 @@ test('the P6 layers are written where their owners keep them (OSS-RL P6 RED 11)'
   const settle = skill('knu-settle').replace(/\s+/gu, ' ');
   const records = settle.slice(settle.indexOf('## 회차 처분 기록'));
   for (const phrase of [
-    'node scripts/agents/common/review-stop-analysis.mjs build',
+    'node scripts/htyc.mjs common:review-stop-analysis build',
     '`r<N-1>-stop-analysis.json`',
     '`root`·`guarantee`·`options`',
   ])
@@ -1107,7 +1322,8 @@ test('the review documents carry the evidence summary, the budget check and the 
     '`gaps[]`',
     '`runner-gap-reason-missing`',
     '`coverageDir`',
-    '`node scripts/agents/common/evidence-selector.mjs index --base <base sha>`를 한 판 돌립니다',
+    // OSS-RL P7 ③a: the base index comes from `fetch`; the index round sentence is gone (RED R7 below).
+    '`node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`',
   ])
     assert.ok(environment.includes(phrase), `P7 RED 7: Runner 환경: ${phrase}`);
   const settle = flat('.claude/skills/knu-settle/SKILL.md');
@@ -1137,4 +1353,138 @@ test('the review documents carry the evidence summary, the budget check and the 
     '관측이 닫혀 있음을 보이거나 수락 전 확인이 있다',
   ])
     assert.ok(w6.includes(phrase), `P7 RED 7: W6: ${phrase}`);
+});
+
+// OSS-RL P7 ② RED R6 (plan 3.8 "② 기본값 전환 PR contract" goals 5~9): the runner follows the run plan for the selector's
+// target suites, keeps the runner rules, supplies the base index in round 1, and the review documents
+// carry the scoped verdict, the same-sha merge check and the run plan rules; the shadow-period sentence is gone.
+test('the Claude review documents switch the target suites to the run plan (P7② RED R6)', () => {
+  const flat = (path) => read(path).replace(/\s+/gu, ' ');
+  const environment = dispatchSection(skill('knu-review'))
+    .bullets.find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`node scripts/htyc.mjs common:evidence-selector plan --base <base sha> --out <out-dir>/run-plan.json`',
+    'plan의 `gaps`를 runner evidence 최상위 `gaps[]`에 그대로 옮깁니다',
+    '받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다',
+    '두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지 않습니다',
+    'index가 없거나 base와 다르면 `mode: full`',
+    '상위 집합 suite와 그 부분 집합을 함께 돌지 않고',
+    'FORMATTING_SCOPE=changed',
+    '무거운 suite끼리 병렬로 돌리지 않습니다',
+    '`--out`은 등록 `--out`과 같은 경로 key root 아래 다른 디렉터리',
+    // The safety bounds (review r1 m2-F1·m2-F4): the other runner checks run every round, an empty local list runs nothing.
+    '은 매 회차 돌고 local 상한에 들지 않습니다',
+    'local 목록이 비면 그 실행을 건너뜁니다',
+  ])
+    assert.ok(environment.includes(phrase), `P7② R6: Runner 환경: ${phrase}`);
+  for (const old of ['그림자 기간에는 PR 첫 회차 runner', '(`--out`은 등록과 다른 디렉터리.'])
+    assert.ok(!environment.includes(old), `P7② R6: old Runner 환경 sentence: ${old}`);
+  const settle = flat('.claude/skills/knu-settle/SKILL.md');
+  for (const phrase of [
+    '`범위 PASS + CI 대기`',
+    '`범위 PASS + 공백`',
+    '처분 근거 log',
+    'PR Review evidence 칸',
+  ])
+    assert.ok(settle.includes(phrase), `P7② R6: knu-settle: ${phrase}`);
+  const qa = flat('docs/development/agent-workflows/qa.md');
+  for (const phrase of [
+    '선택기 대상 suite는 매 회차 run plan의 local 목록만 돌리고',
+    '`범위 PASS + CI 대기`',
+    '`범위 PASS + 공백`',
+    '같은 commit sha의 CI green',
+    'background local 결과',
+    // The condition of the switch and the order of the check (review r1 m1-F3·m2-F1).
+    'preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서',
+    'merge는 그 확인 뒤이고',
+  ])
+    assert.ok(qa.includes(phrase), `P7② R6: qa.md: ${phrase}`);
+  const strategy = flat('docs/development/github/branch-and-pr-strategy.md');
+  for (const phrase of [
+    'repository policy(선택기 run plan의 local 목록',
+    '선택기 run plan의 local 목록(`evidence-selector plan`',
+    '`gh pr merge --match-head-commit <sha>`',
+    'W-REVIEW',
+    '`scripts/ci/lifecycle/review-snapshot-check.mjs`',
+    // The merge-time checks (review r1 m2-F1) and the missed regression in the document's own words (m1-F2).
+    '그 sha의 CI run이 완료·green인지 확인',
+    'background 결과(통과)를 merge 전에 PR Review evidence 칸에 적습니다',
+    '새 강제 수단은 두지 않고',
+    // A mechanical fix after PASS closes without a new round (QA PASS 뒤 처분), so the same-sha check names its files.
+    'PASS 뒤 기계적 수정 commit이 있으면 W-REVIEW의 PR 쪽 파일이 그 PASS 뒤 처분 기록(`fixed-mechanical`)의 파일뿐인지',
+    '놓친 회귀로 PR Review evidence와 작업 노트에 한 줄로 적습니다',
+  ])
+    assert.ok(strategy.includes(phrase), `P7② R6: branch-and-pr-strategy: ${phrase}`);
+  for (const old of ['`pnpm test:repo-policy`(두 suite 모두 실행)', '놓친 회귀(R2)'])
+    assert.ok(!strategy.includes(old), `P7② R6: old branch-and-pr-strategy sentence: ${old}`);
+  const adapter = flat('docs/development/agent-workflows/adapters/claude-same-host-review.md');
+  for (const phrase of [
+    '`evidence-selector.mjs plan',
+    '`SELECTION_DEFAULT`',
+    'local 상한 480초',
+    '`after-push`',
+    '`post-run`',
+    '`failedWithoutFile`',
+    'preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서',
+    'base부터 HEAD까지 commit된 이름',
+  ])
+    assert.ok(adapter.includes(phrase), `P7② R6: claude-same-host-review: ${phrase}`);
+});
+
+// OSS-RL P7 ③a RED R7 (plan 3.8 "③a agent harness CI 하위 선택 PR contract" goals 3·4·7): the runner takes the base index
+// the dev push CI run built with `fetch` (no index round during round 1 any more), the run plan resolves the merge-base
+// and lists the tests the CI sub-selection leaves out as closed and unaffected, and the review documents say those are
+// no gap rows.
+test('the Claude review documents take the CI index and list the closed unaffected tests (P7③a RED R7)', () => {
+  const flat = (path) => read(path).replace(/\s+/gu, ' ');
+  const environment = dispatchSection(skill('knu-review'))
+    .bullets.find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`--base`를 HEAD와의 merge-base로 풀어',
+    '`node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`',
+    '받지 못하면 그 회차는 `mode: full`입니다',
+    '`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다',
+    '`plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일',
+    '`<out-dir>/run-plan.closed.txt`',
+    'run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다',
+  ])
+    assert.ok(environment.includes(phrase), `P7③a R7: Runner 환경: ${phrase}`);
+  for (const old of [
+    '`node scripts/htyc.mjs common:evidence-selector index --base <base sha>`를 한 판 돌립니다',
+    '1회차 리뷰를 기다리는 동안',
+    '2회차부터 그 index로 고릅니다',
+  ])
+    assert.ok(!environment.includes(old), `P7③a R7: old Runner 환경 sentence: ${old}`);
+  const qa = flat('docs/development/agent-workflows/qa.md');
+  for (const phrase of [
+    'run plan `closedUnaffected`)는 공백 행이 아닙니다',
+    '닫힌 미영향 test는 공백 행이 아니어서 이 판정에 들지 않고 수락 전 확인도 없습니다',
+  ])
+    assert.ok(qa.includes(phrase), `P7③a R7: qa.md: ${phrase}`);
+  const strategy = flat('docs/development/github/branch-and-pr-strategy.md');
+  assert.equal(
+    strategy.split('닫힌 미영향 test는 공백 행이 아님').length - 1,
+    2,
+    'P7③a R7: branch-and-pr-strategy push budget 1 and preflight row',
+  );
+  const adapter = flat('docs/development/agent-workflows/adapters/claude-same-host-review.md');
+  for (const phrase of [
+    'artifact `evidence-selector-index-<sha>`',
+    '`evidence-selector.mjs fetch --base <commit>`은 HEAD와의 merge-base로 푼 commit의 그 artifact',
+    '`--base`를 HEAD와의 merge-base로 풀어',
+    '공백 행이 아니라 run plan `closedUnaffected` 목록과 목록 파일 (`<out stem>.closed.txt`)',
+    '같은 index·같은 바뀐 경로의 CI 하위 선택이 그 test를 돌 때만 켜집니다',
+    '`plan`은 CI가 만든 index(`source.kind: ci`)만 읽고',
+    '닫힌 미영향 test는 공백 행이 아니고 수락 전 확인이 없습니다',
+  ])
+    assert.ok(adapter.includes(phrase), `P7③a R7: claude-same-host-review: ${phrase}`);
+  const criteria = flat('docs/development/agent-workflows/review-criteria/README.md');
+  for (const phrase of [
+    '`closedSpawns`',
+    '`SPAWN_LOCATION_RULE`',
+    '`git`: spawn cwd에 차례로 푼 `-C`',
+  ])
+    assert.ok(criteria.includes(phrase), `P7③a R7: review-criteria README: ${phrase}`);
 });

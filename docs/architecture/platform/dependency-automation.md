@@ -33,7 +33,7 @@ GitHub Dependabot
 두지 않고 저장소 Settings의 Dependabot security updates는 끈다. Repository policy는 ecosystem마다 owner가 0개이거나
 2개인 상태를 모두 거부한다. `nodenv`(`.node-version`)는 대응하는 Dependabot ecosystem이 없어 Renovate가 유일한 owner다. `custom.regex`도 같다.
 이 manager는 workflow run script 안에서 쓰는 build 도구 image(workflow `env`의 `<NAME>_IMAGE: <repository>:<tag>@sha256:<digest>`)만
-갱신하고, 그 image는 다른 image처럼 `infra/image-inventory.json`에 owner 파일을 둔다(지금은 Web CD의 BuildKit·SBOM scanner).
+갱신하고, 그 image는 다른 image처럼 `infra/tooling/image-inventory.json`에 owner 파일을 둔다(지금은 Web CD의 BuildKit·SBOM scanner).
 
 Renovate와 Dependabot은 기본 branch(`main`)의 설정을 읽는다. Renovate는 `useBaseBranchConfig: "merge"`로 `dev` base
 branch를 처리할 때 `main` 설정 위에 `dev`의 `renovate.json`을 합친다. 합치는 방식은 option마다 다르다.
@@ -132,10 +132,10 @@ Image와 workflow update는 다음 group으로 나눈다.
   major(`26`)만 적고 `github-releases` datasource로 추출되어 이 group에 들지 않는다. Node 27 major는 일반 major 승인
   규칙이 받는다.
 - `observability-images`: `infra/observability/**`(local 관측 compose와 user host 관측 설정 image의 판 조각)와 백오피스 Alloy 판
-  조각(`infra/deploy/backoffice/alloy/compose.images.yml`) Compose image의 minor/patch/digest. 배포 document는 image 판을 담지 않아
+  조각(`infra/backoffice-host/alloy/compose.images.yml`) Compose image의 minor/patch/digest. 배포 document는 image 판을 담지 않아
   이 PR이 document 생성본을 바꾸지 않는다
 
-Image tag와 digest는 owner 파일(Dockerfile·Compose·workflow) 하나가 소유하고 `infra/image-inventory.json`은 image 이름,
+Image tag와 digest는 owner 파일(Dockerfile·Compose·workflow) 하나가 소유하고 `infra/tooling/image-inventory.json`은 image 이름,
 owner 파일, repository만 소유한다. CI는 bot이 갱신하는 version·digest 값을 복제하지 않고 pin 형식과 owner 일치만
 검사한다([CI README](../../development/ci/README.md)).
 
@@ -220,7 +220,7 @@ PR로 되돌린다.
 Dashboard 승인 줄로 보인다.
 
 원본 hosted job log는 Git으로 추적하지 않는 `.artifacts/tools/dependency-automation/`에 둔다. 재현 가능한 account-free
-lookup과 canonical lockfile rehearsal은 `pnpm dependency:renovate:dry-run`과 `scripts/dependencies/`가 소유한다.
+lookup과 canonical lockfile rehearsal은 `pnpm dependency:renovate:dry-run`과 `scripts/ops/`가 소유한다.
 
 ## Provider-independent 검증
 

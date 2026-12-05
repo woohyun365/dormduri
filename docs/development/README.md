@@ -3,7 +3,7 @@
 현재 지원하는 개발·테스트 환경에서 다시 발생할 수 있는 문제의 재현 조건, 원인, 해결과 검증을
 기록합니다. Production 정책은 `docs/policies/`, 운영·복구 절차는 `docs/runbooks/`, 장기 설계 결정은
 `docs/architecture/`, 개선의 측정값과 근거 기록은 `docs/evidence/`, 지금 운영 환경과 서버 비용은
-[`docs/deploy/`](../deploy/README.md)가 소유합니다.
+[`infra/README.md` 운영 환경과 비용](../../infra/README.md#운영-환경과-비용)이 소유합니다.
 
 - [Onboarding](./onboarding.md): 처음 참여하는 개발자의 입구(저장소 구조, 로컬 실행, 검사 명령, 문서 위치, 협업 규칙)
 - [Troubleshooting index](./troubleshooting/README.md)

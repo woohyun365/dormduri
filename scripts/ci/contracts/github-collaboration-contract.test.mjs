@@ -88,7 +88,7 @@ test('developer documentation separates local feedback, CI, and remote settings'
     '[skip ci]',
     'failed job',
     'Pre-PR CI lane preflight',
-    'classifyComparison',
+    'planComparison',
     'git diff --name-only',
     'repoPolicy',
     'environment gap',
@@ -349,7 +349,7 @@ test('GitHub operator authentication stays layered, least-privilege, and secret-
 
   assert.match(authentication, /Billing.*Plan: Read.*repository access 없음/su);
   // The billing policy fixture owns the token expiry; every expiry date in the document must match it.
-  const billingPolicy = JSON.parse(read('scripts/github/fixtures/account-evidence-policy.json'));
+  const billingPolicy = JSON.parse(read('scripts/ops/fixtures/account-evidence-policy.json'));
   const documentedExpiries = [...authentication.matchAll(/(\d{4}-\d{2}-\d{2})에 만료/gu)].map(
     ([, date]) => date,
   );
@@ -548,7 +548,7 @@ test('branch readiness stays advisory, semantic, and discoverable before pre-PR 
     assert.match(readiness, new RegExp(contract, 'iu'));
   }
 
-  assert.match(readiness, /classifyComparison\(\)/u);
+  assert.match(readiness, /planComparison\(\)/u);
   assert.match(readiness, /advisory/u);
   assert.doesNotMatch(readiness, /Phase\s+\d/iu);
 });

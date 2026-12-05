@@ -52,8 +52,8 @@ const CODE_KINDS = [
 test('the core manifest and the KNU binding validate with the retention vocabulary', async () => {
   const { loadWorkspaceLayout } = await layoutModule();
   const layout = loadWorkspaceLayout();
-  assert.equal(layout.core.schema, 'htc-workspace-layout-core/v1');
-  assert.equal(layout.binding.schema, 'htc-workspace-layout-binding/v1');
+  assert.equal(layout.core.schema, 'htyc-workspace-layout-core/v1');
+  assert.equal(layout.binding.schema, 'htyc-workspace-layout-binding/v1');
   // The core default names no KNU root.
   assert.doesNotMatch(
     readFileSync(resolve(repoRoot, MANIFEST_FILES[0]), 'utf8'),
@@ -155,7 +155,7 @@ test('manifest validation rejects unknown fields, values outside the vocabulary 
       ({ binding }) => (binding.roots.find((root) => root.overridable).overridable = 'yes'),
     ],
     ['path escape', ({ binding }) => (binding.roots[0].path = '../outside')],
-    ['schema', ({ core }) => (core.schema = 'htc-workspace-layout-core/v0')],
+    ['schema', ({ core }) => (core.schema = 'unknown-layout/v1')],
     // The guard matches these values against one path segment.
     ['retired root name with a slash', ({ binding }) => (binding.retiredRoots[0].name = 'a/b')],
     ['guard exclusion with a slash', ({ binding }) => binding.guardExclusions.push('apps/web/out')],
@@ -172,13 +172,13 @@ test('manifest validation rejects unknown fields, values outside the vocabulary 
   assert.doesNotThrow(() => validateWorkspaceLayout(readManifests()));
 });
 
-test('the core manifest holds the .htc workspace, its tracked allowlist, size limits and the checkpoint rule', async () => {
+test('the core manifest holds the .htyc workspace, its tracked allowlist, size limits and the checkpoint rule', async () => {
   const { loadWorkspaceLayout } = await layoutModule();
   const { core } = loadWorkspaceLayout();
   const workspace = core.roots.filter(
-    (root) => root.path === '.htc' || root.path.startsWith('.htc/'),
+    (root) => root.path === '.htyc' || root.path.startsWith('.htyc/'),
   );
-  // Plan 1절 `.htc` table: default-deny, tracked config·.gitignore·baselines·artifacts README·plans, vendored vendor.
+  // Plan 1절 `.htyc` table: default-deny, tracked config·.gitignore·baselines·artifacts README·plans, vendored vendor.
   assert.deepEqual(
     workspace.map((root) => [
       root.id,
@@ -190,14 +190,14 @@ test('the core manifest holds the .htc workspace, its tracked allowlist, size li
       root.ignorable ?? false,
     ]),
     [
-      ['workspace', '.htc', 'directory', 'ignored', null, null, false],
-      ['gitignore', '.htc/.gitignore', 'file', 'tracked', null, null, false],
-      ['config', '.htc/config.json', 'file', 'tracked', null, null, false],
-      ['baselines', '.htc/baselines', 'directory', 'tracked', null, null, false],
-      ['artifacts', '.htc/artifacts', 'directory', 'ignored', ['README.md'], null, false],
-      ['state', '.htc/state', 'directory', 'ignored', null, null, false],
-      ['plans', '.htc/plans', 'directory', 'tracked', null, null, true],
-      ['vendor', '.htc/vendor', 'directory', 'tracked', null, ['vendored'], false],
+      ['workspace', '.htyc', 'directory', 'ignored', null, null, false],
+      ['gitignore', '.htyc/.gitignore', 'file', 'tracked', null, null, false],
+      ['config', '.htyc/config.json', 'file', 'tracked', null, null, false],
+      ['baselines', '.htyc/baselines', 'directory', 'tracked', null, null, false],
+      ['artifacts', '.htyc/artifacts', 'directory', 'ignored', ['README.md'], null, false],
+      ['state', '.htyc/state', 'directory', 'ignored', null, null, false],
+      ['plans', '.htyc/plans', 'directory', 'tracked', null, null, true],
+      ['vendor', '.htyc/vendor', 'directory', 'tracked', null, ['vendored'], false],
     ],
   );
   assert.deepEqual(core.repositoryModes, ['managed', 'vendored']);
@@ -307,7 +307,13 @@ async function namedConstants() {
   const codexHook = await import('../../.codex/hooks/knu-subagent-hooks.mjs');
   const { HOOK_RECORD_DIRECTORY } = await import('../agents/codex/subagent-hook-records.mjs');
   const { REVIEW_INPUT_RECORD_DIRS } = await import('../agents/claude/native-session.mjs');
-  const lanes = await import('../ci/lanes/classify-changes.mjs');
+  // The CI target inputs (nx.json named inputs) that name an ignored root as a workspace directory.
+  const { namedInputs } = JSON.parse(readFileSync(resolve(repoRoot, 'nx.json'), 'utf8'));
+  const inputRoots = Object.values(namedInputs)
+    .flat()
+    .map((entry) => /^\{workspaceRoot\}\/([^*{}/]+(?:\/[^*{}/]+)*)\/\*\*\/\*$/u.exec(entry)?.[1])
+    .filter(Boolean)
+    .map((path) => `${path}/`);
   const source = (path) => readFileSync(resolve(repoRoot, path), 'utf8');
   return {
     PLAN_ROOT,
@@ -316,19 +322,21 @@ async function namedConstants() {
     REGISTRY_DIRECTORY: codexHook.REGISTRY_DIRECTORY,
     HOOK_RECORD_DIRECTORY,
     REVIEW_INPUT_RECORD_DIRS,
-    CLASSIFIER_ENTRIES: [...lanes.REPO_POLICY_PREFIXES, ...lanes.REPO_POLICY_PATHS],
+    CI_INPUT_ROOTS: [...new Set(inputRoots)],
   };
 }
 
 function namedConstantMismatches(layout, actual) {
   const path = (id) => rootPath(layout, id);
   const ignored = layout.roots.filter((root) => root.tracking === 'ignored');
-  // Ignored roots whose tracked files change in a PR route to repo-policy.
-  const classifierExpected = ignored
-    .filter((root) => root.trackedFiles || root.trackedFilesOwner)
+  // Ignored roots whose tracked files change in a PR are CI target inputs (the repository policy and agent workflow
+  // targets read them), except the plans root: no CI target reads `.plans/`, so a change there keeps every row
+  // (fail-open, Owner S6PR-Q5).
+  const inputRootsExpected = ignored
+    .filter((root) => (root.trackedFiles || root.trackedFilesOwner) && root.id !== 'plans')
     .map((root) => `${root.path}/`)
     .sort();
-  const classifierNamed = new Set(ignored.map((root) => `${root.path}/`));
+  const ignoredNamed = new Set(ignored.map((root) => `${root.path}/`));
   const expected = {
     PLAN_ROOT: path('plans'),
     DEFAULT_ARTIFACTS_DIRECTORY: path('tools'),
@@ -339,14 +347,12 @@ function namedConstantMismatches(layout, actual) {
       .filter((root) => root.reviewInput)
       .map((root) => `${root.path}/`)
       .sort(),
-    CLASSIFIER_ENTRIES: classifierExpected,
+    CI_INPUT_ROOTS: inputRootsExpected,
   };
   const observed = {
     ...actual,
     REVIEW_INPUT_RECORD_DIRS: [...actual.REVIEW_INPUT_RECORD_DIRS].sort(),
-    CLASSIFIER_ENTRIES: actual.CLASSIFIER_ENTRIES.filter((entry) =>
-      classifierNamed.has(entry),
-    ).sort(),
+    CI_INPUT_ROOTS: actual.CI_INPUT_ROOTS.filter((entry) => ignoredNamed.has(entry)).sort(),
   };
   return Object.keys(expected)
     .filter((name) => JSON.stringify(observed[name]) !== JSON.stringify(expected[name]))
@@ -359,12 +365,17 @@ test('root constants held by host wiring match the manifest', async () => {
   assert.ok(layout.toolKinds.has('codex-native'));
   const actual = await namedConstants();
   assert.deepEqual(namedConstantMismatches(layout, actual), []);
-  // Control: a single changed constant or classifier entry is reported by name.
+  assert.ok(
+    !actual.CI_INPUT_ROOTS.includes(`${rootPath(layout, 'plans')}/`),
+    'no CI input reads the plans root',
+  );
+  // Control: a single changed constant or CI input root is reported by name.
   for (const [name, value] of [
     ['PLAN_ROOT', '.plan'],
     ['DEFAULT_ARTIFACTS_DIRECTORY', '.artifacts/tool'],
     ['REVIEW_INPUT_RECORD_DIRS', actual.REVIEW_INPUT_RECORD_DIRS.slice(1)],
-    ['CLASSIFIER_ENTRIES', actual.CLASSIFIER_ENTRIES.filter((entry) => entry !== '.artifacts/')],
+    ['CI_INPUT_ROOTS', actual.CI_INPUT_ROOTS.filter((entry) => entry !== '.artifacts/')],
+    ['CI_INPUT_ROOTS', [...actual.CI_INPUT_ROOTS, '.plans/']],
   ])
     assert.deepEqual(
       namedConstantMismatches(layout, { ...actual, [name]: value }).map((m) => m.name),
@@ -411,9 +422,9 @@ test('the guard exclusion list is the non-agent .gitignore rules that can create
   );
 });
 
-// Root literal scan. Universe: tracked scripts and configuration outside the app packages and the infra contract test
-// project (its specs lived under apps/api before they moved there), without tests, fixtures (their test guards them) and
-// the manifests themselves. A literal is a root name that is neither in a whole-line comment nor a property access
+// Root literal scan. Universe: tracked scripts and configuration outside the app packages, without tests (the infra
+// contract specs under infra/<component>/test/ lived under apps/api before they moved there), fixtures (their test guards
+// them) and the manifests themselves. A literal is a root name that is neither in a whole-line comment nor a property access
 // (`value.artifacts`, `value?.artifacts`) or a spread identifier (`...artifacts`); an escaped regex root is a literal.
 const ROOT_NAME = /\.plans\b|\.codex.{0,2}state|\.local-docs|\.artifacts/gu;
 const COMMENT_LINE = /^(?:\/\/|\/\*|\*|#)/u;
@@ -422,7 +433,7 @@ function scanUniverse(paths) {
   return paths.filter(
     (path) =>
       /\.(?:mjs|js|ts|cjs|sh|py|json|toml)$/u.test(path) &&
-      !/^(?:apps|packages|infra\/contract-tests)\//u.test(path) &&
+      !/^(?:apps|packages)\//u.test(path) &&
       !/\.test\.|\/test\/|__tests__|\/fixtures\//u.test(path) &&
       !MANIFEST_FILES.includes(path),
   );
@@ -513,14 +524,14 @@ test('the root literal scan reports new literals and renamed roots and skips fix
   assert.deepEqual(rootLiteralViolations(layout, [['scripts/git/probe.mjs', probe]]).unlisted, [
     'scripts/git/probe.mjs: const z = /^\\.codex\\/state/u;',
   ]);
-  // Fixtures, tests, app packages, the infra contract test project and the manifests stay outside the universe; a
-  // top-level cross-app e2e spec stays inside.
+  // Fixtures, tests (the infra components' contract specs under test/ included), app packages and the manifests stay
+  // outside the universe; a top-level cross-app e2e spec stays inside.
   assert.deepEqual(
     scanUniverse([
       'scripts/ci/agents/common/fixtures/workflow-document-owners.json',
       'scripts/git/workspace-layout-check.test.mjs',
       'apps/api/test/stress/docker/run-dockerized-smoke.mjs',
-      'infra/contract-tests/operations/platform/deployment-infra.spec.ts',
+      'infra/user-host/test/deployment-infra.spec.ts',
       ...MANIFEST_FILES,
       'e2e/legal.spec.ts',
       'scripts/git/workspace-layout-check.mjs',

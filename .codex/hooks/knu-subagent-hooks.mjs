@@ -9,8 +9,9 @@
 // that completion checks compare with that bind. Records go to `.codex/state/knu-subagent-hooks/<parent session>.jsonl`,
 // which read-only children cannot write; a child can edit a registration, but the fields the task name spells
 // must spell it and the seal keeps what the guard compared. PostToolUse `apply_patch` and Stop run the edit-time
-// sensors (scripts/agents/common/edit-sensors.mjs) inside `codex sandbox -P :workspace`, never in this process: the
-// sensors run child-editable workspace code, and the sandbox cannot write `.codex` or `.git`. This hook writes only
+// sensors (scripts/agents/common/edit-sensors.mjs, through the scripts/htyc.mjs dispatcher) inside
+// `codex sandbox -P :workspace`, never in this process: the sensors run child-editable workspace code, and the
+// sandbox cannot write `.codex` or `.git`. This hook writes only
 // its own sensor results (codex missing, sandbox failure, limit) to `.codex/state/knu-edit-sensors/`. Imports stay
 // inside `node:` so no child-editable module decides a result.
 import { spawnSync } from 'node:child_process';
@@ -475,7 +476,8 @@ function runSensors({ payload, root, now, env, limits }) {
       root,
       '--',
       'node',
-      `${root}/scripts/agents/common/edit-sensors.mjs`,
+      `${root}/scripts/htyc.mjs`,
+      'common:edit-sensors',
       'codex',
       '--root',
       root,

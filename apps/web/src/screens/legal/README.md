@@ -25,7 +25,7 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
   않게 문서 없음 화면을 냅니다.
 
 - 보인 문서에는 사용자 문구가 아닌 출처 표시 `<span hidden data-dormduri-legal-source="published|last-success">`가 있습니다. Web
-  배포 smoke(`infra/deploy/user/ssm/deploy.sh`)는 두 문서가 `published`일 때만 새 Web을 남깁니다. 메시지 화면(없는 판·문서 없음)에는
+  배포 smoke(`infra/user-host/ssm/deploy.sh`)는 두 문서가 `published`일 때만 새 Web을 남깁니다. 메시지 화면(없는 판·문서 없음)에는
   출처 표시가 없습니다.
 
 ## 화면
