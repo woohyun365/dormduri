@@ -1170,6 +1170,11 @@ export function registerClaudeNativeTask({
 
 function loadTask(root, id) {
   const dir = taskDirectory(root, id);
+  // A task id with no directory was never registered here: name it instead of the realpath ENOENT (registry S191).
+  check(
+    lstatSync(dir, { throwIfNoEntry: false }) !== undefined,
+    `task-not-registered: no native task ${id} in this checkout; prepare registers one`,
+  );
   check(realpathSync(dir) === dir, 'task path symlink');
   const { record, invocation } = jsonFile(join(dir, 'task.json'));
   check(record.version === 1 && record.taskId === id && record.root === root, 'foreign task');

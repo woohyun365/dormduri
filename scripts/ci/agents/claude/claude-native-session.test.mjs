@@ -3048,7 +3048,7 @@ for (const [name, reason, full, short] of [
   ],
   [
     'an unknown task id',
-    /no such file or directory/u,
+    /task-not-registered: no native task /u,
     (p, id) => `x\n\nKNU_NATIVE_TASK:${id}:sha256:${'0'.repeat(64)}`,
     (p, id) => `KNU_NATIVE_TASK:${id}:sha256:${'0'.repeat(64)}`,
   ],
