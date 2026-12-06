@@ -4974,6 +4974,40 @@ test('review-run writes the changed sections of a P2 plan as its scope diff (RL-
   assert.ok(existsSync(join(r.root, copies, diff)), spec.readScope.join(','));
 });
 
+// KNU-CFG 목표 14 (D-KC-17): the deterministic plan checks review-run ran are review inputs of a plan subject.
+const PLAN_CHECK_NAMES = [
+  'plan-shape-check',
+  'plan-reference-check:baseline',
+  'plan-reference-check:view',
+  'plan-reference-check',
+  'citation-check',
+];
+test('review-run hands a plan reviewer its plan check outputs as read paths and one prompt line (KNU-CFG 목표 14)', (t) => {
+  const { r, run } = planFixture(t, 'A sentence added to the scope.');
+  const { result, record } = run(1, PLAN_ARGS);
+  assert.equal(result.status, 0, result.stderr);
+  const outputs = PLAN_CHECK_NAMES.map(
+    (name) => record.checks.find((check) => check.name === name)?.outputPath,
+  );
+  assert.ok(outputs.every(Boolean), JSON.stringify(record.checks));
+  const spec = JSON.parse(readFileSync(join(r.root, record.reviewers[0].specFile), 'utf8'));
+  const copies = spec.readScope.find((path) => path.endsWith('.inputs'));
+  const missing = outputs.filter((path) => !existsSync(join(r.root, copies ?? '', path)));
+  assert.deepEqual(missing, [], `plan check outputs not in the read paths: ${missing.join(', ')}`);
+  const lines = spec.prompt.split('\n').filter((line) => line.startsWith('- Plan checks '));
+  assert.equal(lines.length, 1, 'one plan checks prompt line');
+  for (const path of outputs) assert.ok(lines[0].includes(`${copies}/${path}`), lines[0]);
+  // A review-run without --plan-* has neither.
+  const plain = runFixture(t);
+  const without = plain.run(1);
+  assert.equal(without.result.status, 0, without.result.stderr);
+  const plainSpec = JSON.parse(
+    readFileSync(join(plain.r.root, without.record.reviewers[0].specFile), 'utf8'),
+  );
+  assert.ok(!plainSpec.prompt.includes('Plan checks'), 'no plan checks line without --plan-*');
+  assert.ok(!existsSync(join(plain.r.root, without.out, 'checks/plan-shape-check.log')));
+});
+
 // A later round: review-run compares the tree with the previous round's record and names the scope.
 function roundTwo(t, change, args = []) {
   const { r, run, write } = runFixture(t);
