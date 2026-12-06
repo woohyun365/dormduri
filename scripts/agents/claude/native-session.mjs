@@ -24,6 +24,7 @@ import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { validateAdapterReview, validateCrossModelPacket } from '../common/index.mjs';
 import { quoteCheckSettlement } from '../common/quote-check.mjs';
 import { resultFindingIds, validateAdjudication } from '../common/review-adjudication.mjs';
+import { checkOpenPackets } from './review-packet-open.mjs';
 import { prepareClaudeWorkflow, validateClaudeWorkflowResults } from './workflow-entry.mjs';
 import {
   CLAUDE_TASK_CLASSIFICATION,
@@ -2038,10 +2039,14 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
     task && !reviewer ? `${reason}${readScopeShown(givenReadScope(task.record))}` : reason,
   );
 }
-// Edit, Write and NotebookEdit guard. It denies only a subagent writing native evidence; no child
-// writes the repository (D-OSS-35), so the main thread is never held back. It never allows. Bash and
-// other tools do not reach it, and a missing or failed hook lets the write through, so the collector
-// still refuses unattributable changes at settlement.
+// Edit, Write and NotebookEdit guard. It denies a subagent writing native evidence (no child writes the repository,
+// D-OSS-35) and asks (`ask`, the permission prompt) before a main-thread write the Parent would have to answer for
+// at settlement: a path an open review packet of this checkout binds (review-packet-open.mjs `open` and
+// `open-unreadable-inputs`), or a path a launched (`launch.json`), uncompleted and unreleased native task of this
+// checkout compares at settlement as `unattributable-change` (outside its write ownership, and tracked, not ignored
+// or a file its read scope names). Every other write is left alone. It never allows. Bash and other tools do not
+// reach it, and a missing or failed hook lets the write through, so the collector still refuses unattributable
+// changes at settlement.
 export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {}) {
   const input = event?.tool_input ?? {};
   const target = event?.tool_name === 'NotebookEdit' ? input.notebook_path : input.file_path;
@@ -2050,9 +2055,56 @@ export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {})
   const base = typeof event.cwd === 'string' && isAbsolute(event.cwd) ? event.cwd : root;
   const path = repositoryPath(root, resolve(base, target));
   if (path === null) return {};
-  if (event.agent_id && isClaudeNativeEvidencePath(root, path))
-    return deny('native evidence is written by the hook and helper only');
-  return {};
+  if (event.agent_id)
+    return isClaudeNativeEvidencePath(root, path)
+      ? deny('native evidence is written by the hook and helper only')
+      : {};
+  const binding = writeBinding(root, path);
+  return binding === null
+    ? {}
+    : {
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'ask',
+          permissionDecisionReason: `KNU file guard: ${binding}`,
+        },
+      };
+}
+// What binds a main-thread write target, or null: an open review packet first, then a running task.
+function writeBinding(root, path) {
+  const packet = checkOpenPackets({ root, paths: [path] }).packets.find(({ state }) =>
+    ['open', 'open-unreadable-inputs'].includes(state),
+  );
+  if (packet)
+    return `${path} is bound by open review packet ${packet.reviewId} (reviewer task ${packet.basisTask?.taskId ?? 'unknown'}${packet.state === 'open' ? '' : ', inputs manifest unreadable'}); next: settle that review result and then write, or discard that result and write`;
+  const base = resolveArtifactPath(root, ['claude-native'], {});
+  if (!existsSync(base)) return null;
+  let inventoried;
+  for (const { dir, record } of readableTasks(root, base)) {
+    if (
+      record.root !== root ||
+      !existsSync(join(dir, 'launch.json')) ||
+      existsSync(join(dir, 'completion.json')) ||
+      existsSync(join(dir, 'observation-error.json')) ||
+      covered(path, record.input.directAssignment.writeOwnership)
+    )
+      continue;
+    inventoried ??= !ignoredUntracked(root, path);
+    if (inventoried || (record.input.nativeRequest.task.readScope ?? []).includes(path))
+      return `${path} is compared at settlement by launched native task ${record.taskId} (unattributable-change until it completes); next: settle that result and then write, or discard that result and write (a child that has ended without completing: node scripts/htyc.mjs claude:native release --task ${record.taskId} --ended)`;
+  }
+  return null;
+}
+// A path git ignores and does not track is outside the settlement inventory (ls-files --cached --others
+// --exclude-standard). check-ignore reports a tracked path as not ignored.
+function ignoredUntracked(root, path) {
+  const run = spawnSync('git', ['-c', 'core.fsmonitor=false', 'check-ignore', '-q', '--', path], {
+    cwd: root,
+    timeout: CLAUDE_HOOK_GIT_TIMEOUT_MS,
+  });
+  if (run.status === 0) return true;
+  if (run.status === 1) return false;
+  throw new Error(`git check-ignore exit ${run.status ?? run.signal}`);
 }
 // The auto classifier denied an Agent call (PermissionDenied) after PreToolUse recorded its attempt, so the child
 // never ran. The task whose latest attempt is that tool_use_id in this session gets a denial record, and PreToolUse
