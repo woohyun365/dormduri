@@ -2,7 +2,7 @@
 
 Profile domain의 순수 규칙 library(`type:util`, `scope:profile`)입니다. 생활 습관 두 사람의 방향별 점수, 공개 프로필 궁합 결과 계산,
 점수 계산 가능 여부(`compatibility-scoring.ts`)를 담고, 사용자 API의 매칭 점수 projection과 사용자 Web이 같은 규칙을 씁니다. library
-이름·type·tag와 만들지 않은 type의 만들 조건은 결정 기록
+이름·type·tag는 결정 기록
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유합니다.
 
 ## 공개 surface

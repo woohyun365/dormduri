@@ -1,7 +1,7 @@
 # Infra 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-02
+**확인일**: 2026-12-06
 **확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(repository-structure의 `infra.arch.code-unit` Legal library 표·경계 수단, 2026-12-01), [#1084의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7317774374)(`infra.arch.code-unit` 재검토 조건 판정, 2026-12-02), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(`infra.arch.code-unit` 표에 없는 tag와 contract·util 이름·외부 의존 검사, 2026-12-02), [#1161의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7459407473)(`infra.arch.code-unit` 계정·프로필 library 재검토 판정, 2026-12-06)
 **근거**: [Production runtime topology](../platform/production-runtime-topology.md), [Web 단계 배포](../../../infra/release/runbooks/web-stage-deploy.md), [API 단계 배포](../../../infra/release/runbooks/api-stage-deploy.md), [백오피스 단계 배포](../../../infra/release/runbooks/backoffice-stage-deploy.md), [Production environment](../../../infra/README.md#production-environment), [Domain/SWE/Web/infra pack](../../development/agent-workflows/domain/swe-web/infra.md)
 
@@ -56,7 +56,7 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   contract·util·data-access-api·config, e2e → app·contract·util·config, test·config → config, tooling(`scripts/*` 도구
   project) → tooling·config를 의존할 수 있다. scope는 legal → legal·tooling, profile → profile·tooling, account → account·tooling과
   profile·Legal contract, shared → shared·tooling과 Legal·account·profile contract(전환 예외: 공유 package의 백오피스 Legal API
-  contract가 Legal contract를, 현재 사용자·home·season·roommate search contract가 account·profile contract를 쓴다. 그 갈래가 자기 domain
+  contract가 Legal contract를, 현재 사용자·home·season·roommate search·campus·dormitory contract가 account·profile contract를 쓴다. 그 갈래가 자기 domain
   library로 옮겨지면 지운다), user·backoffice → 자기 scope·legal·account·profile·shared·tooling이다. tooling·e2e·infra scope는 scope 제약
   없이 type 제약만 받는다. project마다 scope·type tag가 하나씩이고 이 표가 이름 붙인 값이어야 해서, 표에 없는 tag나 오타는 실패한다.
   같은 검사가 `@repo/<domain>-contract`·`@repo/<domain>-util` 이름에 그 type tag를 요구하고, contract·util type의 외부 runtime 의존
@@ -66,7 +66,7 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 
 - 근거: domain 경계를 project graph의 tag 허용 표 검사가 CI에서 막고(graph의 모든 의존, tag가 없거나 표에 없는 project는 실패), image의
   workspace COPY·build 줄을 같은 graph에서 만들고 검사한다. 바뀐 library만 검사해 lane이 주는 것은 그 library에 app 일부만 기댈 때다
-  (Legal library 둘과 account·profile contract는 app 넷이 모두 기대어 그것만 바꿔도 product lane이 그대로이고, app 셋만 기대는 profile util만
+  (Legal library 둘과 account·profile contract는 app 넷이 모두 기대어 그것만 바꿔도 product lane이 그대로이고, app 둘(사용자 API·Web)만 기대는 profile util만
   바꾼 변경은 CI 행이 10 → 7이다. 2026-12-02·2026-12-06 측정). library마다 설정 파일이 늘어나므로 Legal
   시범 뒤 나머지 영역의 type 표를 정한다. Legal 기능 code는 모두 app 내부 module을 import해 그 module이 library가 되기 전에는 옮기지
   않는다. code·import 경로·build 입력을 다시 써야 해서 되돌리는 비용이 크다(`costly`)

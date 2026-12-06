@@ -6,9 +6,8 @@ import {
   resetPasswordRequestSchema,
   signupNicknameValidationRequestSchema,
   signupRequestSchema,
-  loginRequestSchema as granularLoginRequestSchema,
-  signupNicknameValidationRequestSchema as granularSignupNicknameValidationRequestSchema,
-  validateKnuEmailFormat as granularValidateKnuEmailFormat,
+  loginRequestSchema,
+  validateKnuEmailFormat,
   authSessionRenewalFailureCodeSchema,
   changePasswordFailureResponseSchema,
   changePasswordResponseSchema,
@@ -20,7 +19,6 @@ import {
   verifySignupCodeTransportResponseSchema,
   signupResponseSchema,
   signupFailureResponseSchema,
-  loginResponseSchema as granularLoginResponseSchema,
   apiSessionResponseSchema,
   browserSessionResolutionSchema,
 } from '@repo/account-contract';
@@ -191,7 +189,7 @@ describe('auth shared contract guards', () => {
     }
   });
 
-  it('canonical granular auth subpath는 request/response/session schema surface를 제공한다', () => {
+  it('account contract 한 entry가 auth request/response/session schema surface를 함께 제공한다', () => {
     const loginInput = {
       email: 'student@kangwon.ac.kr',
       password: 'pass1234',
@@ -200,15 +198,15 @@ describe('auth shared contract guards', () => {
     const sessionResponse = { authenticated: false, reason: 'MISSING_TOKEN' } as const;
     const opaqueAccessToken = `v1.session-1.${'a'.repeat(43)}`;
 
-    expect(granularLoginRequestSchema.parse(loginInput)).toEqual(loginInput);
+    expect(loginRequestSchema.parse(loginInput)).toEqual(loginInput);
     expect(
-      granularSignupNicknameValidationRequestSchema.parse({
+      signupNicknameValidationRequestSchema.parse({
         nickname: '테스터',
       }),
     ).toMatchObject({ nickname: '테스터' });
-    expect(granularValidateKnuEmailFormat('student@kangwon.ac.kr')).toBe('');
+    expect(validateKnuEmailFormat('student@kangwon.ac.kr')).toBe('');
     expect(
-      granularLoginResponseSchema.safeParse({
+      loginResponseSchema.safeParse({
         success: true,
         accessToken: opaqueAccessToken,
       }).success,

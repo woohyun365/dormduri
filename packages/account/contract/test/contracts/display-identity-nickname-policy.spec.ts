@@ -5,7 +5,7 @@ import {
   signupNicknameValidationRequestSchema,
 } from '@repo/account-contract';
 
-describe('shared display identity nickname policy', () => {
+describe('account display identity nickname policy', () => {
   it.each([
     ['너무더운날씨', 'HANGUL', '너무더운날씨'],
     ['niceguy', 'LATIN', 'niceguy'],

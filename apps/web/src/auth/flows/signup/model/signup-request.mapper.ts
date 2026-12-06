@@ -1,11 +1,6 @@
-import {
-  signupRequestSchema,
-  type Campus,
-  type Gender,
-  type SignupRequest,
-} from '@repo/account-contract';
+import { signupRequestSchema, type SignupRequest } from '@repo/account-contract';
 import type { SignupLegalAcceptances } from '@repo/legal-contract';
-import type { CollegeCode } from '@repo/profile-contract';
+import type { Campus, CollegeCode, Gender } from '@repo/profile-contract';
 
 export interface SignupRequestMapperInput {
   readonly email: string;

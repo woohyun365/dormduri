@@ -2,7 +2,7 @@
 
 Account domain의 contract library(`type:contract`, `scope:account`)입니다. 인증 요청·응답·정책 상수·session contract(`auth/`)와 회원의
 계정·표시 identity·학업 identity, 정보 수정·탈퇴 요청 contract(`user/`)를 담고, 사용자 API·사용자 Web과 공유 package가 씁니다. library
-이름·type·tag와 만들지 않은 type의 만들 조건은 결정 기록
+이름·type·tag는 결정 기록
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 규칙의 원본은
 [계정 정책](../../../docs/policies/account.md)·[인증 정책](../../../docs/policies/authentication.md)·
 [프로필 모델 정책](../../../docs/policies/profile-model.md)입니다.
@@ -11,8 +11,8 @@ Account domain의 contract library(`type:contract`, `scope:account`)입니다. �
 
 - `@repo/account-contract` 하나(`src/index.ts`)만 export합니다. 하위 경로 export는 없습니다.
 - season·match·기숙사 상태를 합친 현재 사용자 응답과 그것을 담는 정보 수정 응답·onboarding 알림 닫기 요청은 공유 package
-  `@repo/shared/current-user`에 있습니다. 그 contract가 season·match contract를 import하므로 여기에 두면 package 순환이 됩니다(계정
-  domain 경계 계획 Phase A3, Owner A3-Q1).
+  `@repo/shared/current-user`에 있습니다. 그 contract가 season·match contract를 import하므로 여기에 두면 package 순환이 됩니다
+  ([#1161](https://github.com/woohyun365/dormduri/issues/1161)).
 
 ## 의존 규칙
 

@@ -74,8 +74,8 @@ export const TAG_CONSTRAINTS = Object.freeze([
     ),
   },
   // Transitional exceptions: the backoffice Legal API contract of @repo/shared uses the Legal contract, and its current
-  // user, home, season and roommate search contracts use the account and profile contracts. Remove a set when the
-  // branches that use it move to their own domain libraries.
+  // user, home, season, roommate search, campus and dormitory contracts use the account and profile contracts. Remove a
+  // set when the branches that use it move to their own domain libraries.
   {
     sourceTag: 'scope:shared',
     allowed: only(

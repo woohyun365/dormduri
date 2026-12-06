@@ -36,7 +36,7 @@ The product boundary is:
 - Full detail unavailability after a valid summary entry can degrade to a tombstone shell. Direct/probing access without valid context fails closed.
 - Do not restore retained vault payload for user-facing profile detail. Restricted recovery belongs to the retention/disclosure boundary.
 - Do not expose `drinkingFrequency`, `drinkingTolerance`, target roommate condition fields, raw lifestyle values, scoring matrix keys, or debug fields through profile detail or compatibility payloads. Public compatibility axes must come from `packages/profile/contract/src/compatibility.ts`.
-- Do not introduce root compatibility re-export paths for shared profile or roommate-search contracts.
+- Do not introduce compatibility re-export paths for the profile contract or the shared roommate-search contract.
 - Do not add Web/BFF/rendering/hook/page/component behavior here.
 - Do not add Redis/cache/materialized search projection from this module without operational evidence and the owning follow-up decision.
 
@@ -47,7 +47,7 @@ Architecture specs own cross-cutting fitness rules:
 - root production files allow only `profiles.module.ts` and `profiles.controller.ts`;
 - root legacy responsibility-suffix production files are not part of the final product layout;
 - external production code consumes profile public ports/surfaces instead of `details/`, `targets/`, or `mappers/` internals;
-- shared profile and roommate-search contract source-of-truth layout is guarded by architecture specs.
+- the profile contract and score rule libraries (`packages/profile/contract`, `packages/profile/util`) keep one `.` entry each, guarded by their package manifests, renderer-neutral boundary specs and the project graph boundary check; the shared roommate-search contract stays under the shared package's renderer-neutral boundary spec.
 
 ## Where to change profile behavior
 
@@ -63,7 +63,7 @@ Architecture specs own cross-cutting fitness rules:
 - Match score authority is split deliberately: `packages/profile/util/src/compatibility-scoring.ts` (`@repo/profile-util`) owns the pure scoring matrices/normalization used by API and Storybook fixtures, while `apps/api/src/matches/scoring` owns visibility, projection, and ports. Web runtime must render API payloads and must not reimplement scoring matrices.
 - Bookmark/block relation authority: `apps/api/src/social-safety`.
 - Policy source of truth: `docs/policies/profile-model.md`, `docs/policies/roommate-searching.md`, and `docs/policies/season-participation.md`.
-- Shared API contract source of truth: `packages/shared` profile and roommate-search contract surfaces.
+- Shared API contract source of truth: `packages/profile/contract` (`@repo/profile-contract`) for profile contracts, `packages/shared` for the roommate-search contract surface.
 
 ## Useful verification
 

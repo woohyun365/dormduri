@@ -10,8 +10,8 @@ const prettier = require('eslint-config-prettier/flat');
 // Renderer-neutral source (portable-now, like apps/web src/screens/*/model/**): src/**/*.ts, tests
 // excluded. Imports are an allowlist (relative paths in the package, zod, and the domain contracts the remaining
 // branches use: @repo/legal-contract for the backoffice Legal contract, @repo/account-contract and
-// @repo/profile-contract for the current user, home, season and roommate search contracts); browser and Node globals,
-// dynamic import(), import('…') types and require() are errors. There is no depth rule: tsc rootDir ./src rejects relative .ts imports
+// @repo/profile-contract for the current user, home, season, roommate search, campus and dormitory contracts); browser
+// and Node globals, dynamic import(), import('…') types and require() are errors. There is no depth rule: tsc rootDir ./src rejects relative .ts imports
 // that leave src (TS6059), but an import type of a .d.ts outside the package passes both. The
 // renderer-neutral spec lints all of src (pnpm shared:test, CI), and pnpm shared:lint lints all of
 // src and test.

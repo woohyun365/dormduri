@@ -274,7 +274,7 @@ test('the shared package may use the Legal contract and nothing else of the Lega
 });
 
 // The account and profile libraries sit between the shared package and its base: account builds on profile, the
-// shared package builds on both, so the reverse edges would close a package cycle (A3-Q1).
+// shared package builds on both, so the reverse edges would close a package cycle (#1161).
 test('a profile library that depends on the account contract or the shared package fails the scope constraint', () => {
   assert.deepEqual(
     tagBoundaryViolations(
