@@ -17,7 +17,7 @@
 | [access-eligibility.md](./access-eligibility.md)               | 이용 자격        | 제품 | AE             | 누가 가입/매칭 참여 가능한지, 건물 배정 입력 의미, 건물/캠퍼스 변경 원칙                                 |
 | [season-lifecycle.md](./season-lifecycle.md)                   | 시즌 운영        | 제품 | SL             | 시즌 기간, 지원 건물, 시즌별 기능 on/off, 시즌 전환 데이터 처리                                          |
 | [season-participation.md](./season-participation.md)           | 시즌 참여        | 제품 | SP             | 시즌 참여자 등록의 의미, `SeasonParticipantProfile` draft/final, registration 완료 조건, capability 용어 |
-| [profile-model.md](./profile-model.md)                         | 프로필 구조      | 제품 | PM             | 표시·학업 identity, 캠퍼스·성별, `SeasonParticipantProfile`, profile history, 필드 레벨 노출             |
+| [profile-model.md](./profile-model.md)                         | 프로필 구조      | 제품 | PM             | 표시·학업 identity, 캠퍼스 값·수집·성별, `SeasonParticipantProfile`, profile history, 필드 레벨 노출     |
 | [matching-lifecycle.md](./matching-lifecycle.md)               | 매칭 상태        | 제품 | ML             | 2인(pair) 매칭 호환도, 신청/대화/확정 상태 전이, 북마크, 리스트 표현, group matching 비지원 경계         |
 | [matching-algorithm.md](./matching-algorithm.md)               | 매칭 알고리즘    | 제품 | MA             | 호환도 점수 행렬, 정규화 공식, 관점별 점수와 예외 처리                                                   |
 | [chat-lifecycle.md](./chat-lifecycle.md)                       | 채팅 상태        | 제품 | CH             | 1:1 chat thread 생성/쓰기/read-only/archive, block/report/realtime/retention 경계                        |
