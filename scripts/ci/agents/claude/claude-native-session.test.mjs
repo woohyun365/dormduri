@@ -192,6 +192,7 @@ test('settings connect real project hooks without overriding auto/Home/plugins/t
     'PreToolUse',
     'PostToolUse',
     'PostToolUseFailure',
+    'PermissionDenied',
     'SubagentStop',
     'Stop',
   ]);
@@ -217,6 +218,10 @@ test('settings connect real project hooks without overriding auto/Home/plugins/t
   ]);
   assert.deepEqual(settings.hooks.Stop, [
     { hooks: [{ type: 'command', command: `${hook} --sensor`, timeout: 35 }] },
+  ]);
+  // KNU-CFG 14③ goal 4: an auto classifier denial of an Agent call leaves a denial record on its attempt.
+  assert.deepEqual(settings.hooks.PermissionDenied, [
+    { matcher: 'Agent', hooks: [{ type: 'command', command: hook, timeout: 10 }] },
   ]);
   // Every knu_* child is read-only (D-OSS-35), so SubagentStop keeps only the completion record entry.
   assert.deepEqual(settings.hooks.SubagentStop, [
@@ -5501,4 +5506,93 @@ test('the SessionStart baseline runs after the session check and keeps its outpu
   );
   assert.equal(thrown.status, 0, thrown.stderr);
   assert.equal(thrown.stdout, copiedExpected);
+});
+
+// KNU-CFG 14③ goal 4 (S141 K2): PermissionDenied (the auto classifier denied a call PreToolUse recorded) leaves a
+// denial record on the task whose latest attempt is that tool_use_id, and PreToolUse then takes the same input once
+// more under a new tool_use_id. Any other call of an attempted task stays `task already attempted`.
+const NO_VERDICT = 'Auto mode could not evaluate this action and is blocking it for safety';
+const deniedEvent = (f, patch = {}) => ({
+  hook_event_name: 'PermissionDenied',
+  session_id: f.event.session_id,
+  cwd: f.root,
+  permission_mode: 'auto',
+  tool_name: 'Agent',
+  tool_input: f.registered.invocation,
+  tool_use_id: 'tool-1',
+  reason: NO_VERDICT,
+  ...patch,
+});
+const attemptOf = (f) =>
+  JSON.parse(readFileSync(join(f.registered.evidenceDirectory, 'attempt.json'), 'utf8'));
+
+test('a call the auto classifier denied is taken once more with the same input (KNU-CFG 14③ goal 4)', (t) => {
+  const f = setup(t);
+  assert.deepEqual(handle(f), {});
+  // The hook never asks for a retry: Claude Code ignores it for a no-verdict denial.
+  assert.deepEqual(handle(f, deniedEvent(f)), {});
+  const retried = handle(f, { ...f.event, tool_use_id: 'tool-2' });
+  assert.equal(denial(retried), undefined, denial(retried));
+  assert.equal(attemptOf(f).toolUseId, 'tool-2');
+  // The retry is the latest attempt now and has no denial record.
+  assert.match(
+    denial(handle(f, { ...f.event, tool_use_id: 'tool-3' })) ?? '',
+    /task already attempted/u,
+  );
+  finish(f, {}, {});
+  const status = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
+  assert.equal(
+    status.observation.valid,
+    false,
+    'PostToolUse of the first call id is not the attempt',
+  );
+});
+
+test('a retried call that completes under its new tool_use_id settles (KNU-CFG 14③ goal 4)', (t) => {
+  const f = setup(t);
+  handle(f);
+  handle(f, deniedEvent(f));
+  const retry = { ...f.event, tool_use_id: 'tool-2' };
+  assert.equal(denial(handle(f, retry)), undefined);
+  f.event = retry;
+  finish(f);
+  const status = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
+  assert.equal(status.observation.valid, true, status.errors.join(','));
+});
+
+test('an attempted task without a denial record of its latest attempt stays task already attempted (KNU-CFG 14③ goal 4 control)', (t) => {
+  for (const [label, act] of [
+    ['no denial', () => {}],
+    ['a denial of another tool_use_id', (f) => handle(f, deniedEvent(f, { tool_use_id: 'other' }))],
+    [
+      'a denial from another session',
+      (f) => handle(f, deniedEvent(f, { session_id: randomUUID() })),
+    ],
+    ['a denial of another tool', (f) => handle(f, deniedEvent(f, { tool_name: 'Bash' }))],
+  ]) {
+    const f = setup(t);
+    handle(f);
+    act(f);
+    assert.match(
+      denial(handle(f, { ...f.event, tool_use_id: 'tool-2' })) ?? '',
+      /task already attempted/u,
+      label,
+    );
+    assert.equal(attemptOf(f).toolUseId, 'tool-1', label);
+  }
+});
+
+test('a denied attempt retried with the other input form stays task already attempted (KNU-CFG 14③ goal 4 control)', (t) => {
+  for (const [first, second] of [
+    [(f) => f.registered.invocation, (f) => shortInput(f.registered.invocation)],
+    [(f) => shortInput(f.registered.invocation), (f) => f.registered.invocation],
+  ]) {
+    const f = setup(t);
+    handle(f, { ...f.event, tool_input: first(f) });
+    handle(f, deniedEvent(f, { tool_input: first(f) }));
+    assert.match(
+      denial(handle(f, { ...f.event, tool_use_id: 'tool-2', tool_input: second(f) })) ?? '',
+      /task already attempted/u,
+    );
+  }
 });
