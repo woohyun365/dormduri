@@ -104,7 +104,7 @@ Child는 주장을 `{url, quote, checkedAt}` 목록으로 답합니다. Parent�
 Parent가 판단해 판정에 남깁니다. 쓰기 범위가 빈 researcher와 explorer의 `read`·`extract`(읽기 위임)는 선언 `impactRisk`가
 요청 문장의 intake 위험보다 낮아도 등록되고, prepare 결과와 task 기록의 `requestRisk`(`intake`·`declared`·`belowIntake`)에 두 위험이
 남습니다([DA-025](../agentic-architecture-decisions.md#read-delegation-risk-record)). Profile·모델과 독립 QA는 선언 위험·kind로 정합니다.
-`high`를 적고 `complex-critical`을 고르는 것은 Lead의 선택입니다. Reviewer와 쓰기 범위가 있는 task는 intake 위험 그대로이고,
+`high`를 적고 `complex-critical`을 고르는 것은 Lead의 선택입니다. 쓰기 범위가 빈 reviewer도 같고(DA-027), 쓰기 범위가 있는 task는 intake 위험 그대로이고,
 reviewer를 짝지은 researcher(`required:true`)는 reviewer 연결 정산을 그대로 따릅니다.
 
 ## Recovery

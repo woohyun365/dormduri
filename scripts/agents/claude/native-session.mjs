@@ -24,13 +24,17 @@ import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { validateAdapterReview, validateCrossModelPacket } from '../common/index.mjs';
 import { quoteCheckSettlement } from '../common/quote-check.mjs';
 import { resultFindingIds, validateAdjudication } from '../common/review-adjudication.mjs';
+import { checkOpenPackets } from './review-packet-open.mjs';
 import { prepareClaudeWorkflow, validateClaudeWorkflowResults } from './workflow-entry.mjs';
 import {
+  CLAUDE_ENVELOPE_ADMISSION,
   CLAUDE_TASK_CLASSIFICATION,
   IMPLEMENTATION_RETIRED,
   claudeModelSupportsEffort,
   claudeRecoveryStep,
   claudeRequestRisk,
+  claudeRequiredFacts,
+  claudeRolesForKind,
   evaluateClaudeProfileEligibility,
   isRetiredClaudeTask,
   listClaudeSubagentProfiles,
@@ -51,6 +55,8 @@ const ROLE_EFFORTS = ['medium', 'high', 'xhigh'];
 const marker = /\n\nKNU_NATIVE_TASK:([a-f0-9-]{36}):(sha256:[a-f0-9]{64})$/u;
 // The short Agent input carries only the marker line; PreToolUse injects the registered invocation.
 const shortMarker = /^KNU_NATIVE_TASK:([a-f0-9-]{36}):(sha256:[a-f0-9]{64})$/u;
+// Denial records of a task's attempts: PermissionDenied of the auto classifier names the denied call's tool_use_id.
+const ATTEMPT_DENIALS = 'attempt-denials.jsonl';
 const registeredPrompt = ({ prompt, independentReview, taskId }, digest) =>
   `${prompt}${independentReview ? `\n\nKNU_INDEPENDENT_REVIEW_PACKET:${JSON.stringify(independentReview.packet)}` : ''}\n\nKNU_NATIVE_TASK:${taskId}:${digest}`;
 const agentInputOf = ({ description, subagent_type, model, prompt }) => ({
@@ -696,7 +702,8 @@ export function nativeRequestIssues(nativeRequest) {
 // what the chosen profile admits and which other profile takes the task's value, and an uncertainty refusal adds its
 // meaning. model-policy stays the only judge: the lines read its decision on the same selection with one field or the
 // profile changed, so they never state a rule of their own. They only add words; the reasons, their order and the
-// decision stay as they were.
+// decision stay as they were. Every other reason the decision can give gets one line naming the field it comes from,
+// the values the decision takes and the next step (KNU-CFG 14③ goal 7, reasonGuidance below).
 const CLASSIFICATION_TABLE =
   'docs/development/agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건';
 const UNCERTAINTY_MEANING = `uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: ${CLASSIFICATION_TABLE})`;
@@ -716,13 +723,13 @@ const CLASSIFICATION_REASONS = new Set([
 ]);
 const either = (values) =>
   values.length > 1 ? `${values.slice(0, -1).join(', ')} or ${values.at(-1)}` : values.join('');
-function profileGuidance(selection, reasons) {
+export function claudeProfileGuidance(selection, reasons) {
   const profiles = listClaudeSubagentProfiles();
   const profile = profiles.find(({ id }) => id === selection.profileId);
   const reasonsOf = (input) => evaluateClaudeProfileEligibility(input).reasons;
   // Only the selection the policy judged: a reconstruction that decides otherwise gives no guidance.
-  if (!profile || !isDeepStrictEqual(reasonsOf(selection), reasons)) return [];
-  const task = selection.task;
+  if (!isDeepStrictEqual(reasonsOf(selection), reasons)) return [];
+  const task = selection.task ?? {};
   const withTask = (patch) => reasonsOf({ ...selection, task: { ...task, ...patch } });
   const takenBy = (admits) => {
     const ids = profiles
@@ -763,18 +770,77 @@ function profileGuidance(selection, reasons) {
       lines.push(
         `profile child-value: ${profile.id} admits any childValue but none; childValue none is admitted by ${takenBy(without(reason))}`,
       );
+    else {
+      const line = reasonGuidance(reason, {
+        selection,
+        profiles,
+        profile,
+        task,
+        withTask,
+        takenBy,
+      });
+      if (line) lines.push(`profile ${reason}: ${line}`);
+    }
   }
   if (reasons.includes('uncertainty')) lines.push(UNCERTAINTY_MEANING);
   return lines;
+}
+// The line of a reason outside the classification fields (KNU-CFG 14③ goal 7): `field <the value that caused it>;
+// takes <what the decision takes>; next: <the next step>`. The values come from model-policy: its envelope table,
+// kind-role table and required facts, or its decision with one value changed. A value the policy validated before
+// giving the reason is named as it is; any other given value is quoted and cut to sixty characters.
+const quoted = (value) => String(JSON.stringify(value)).slice(0, 60);
+const listed = (values) => (values.length ? values.join(', ') : 'none');
+const counted = (values, one, many) =>
+  Array.isArray(values) ? `${values.length} ${values.length === 1 ? one : many}` : quoted(values);
+function reasonGuidance(reason, { selection, profiles, profile, task, withTask, takenBy }) {
+  const envelope = selection.envelope ?? {};
+  const admission = CLAUDE_ENVELOPE_ADMISSION;
+  const intents = Object.keys(admission.actionForIntent);
+  switch (reason) {
+    case 'implementation-retired':
+      return `field kind ${quoted(task.kind)}, role ${quoted(task.role)}; takes kind ${CLAUDE_TASK_CLASSIFICATION.kind.join(', ')} with a read-only KNU role; next: the Parent implements and has its diff reviewed with /knu-review --parent-subject`;
+    case 'invalid-input':
+      return 'field each nativeRequest field the input issues name (none named: the times, digests or envelope the registration fills); takes the value each issue states; next: correct those prepare spec fields and prepare again';
+    case 'unknown-profile':
+      return `field profileId ${quoted(selection.profileId)}; takes ${profiles.map(({ id }) => id).join(', ')}; next: choose the profile that takes the task classification (${CLASSIFICATION_TABLE}) and prepare again`;
+    case 'kind-role':
+      return `field kind ${task.kind} with role ${task.role}; takes role ${listed(claudeRolesForKind(task.kind))} for kind ${task.kind} and kind ${listed(CLAUDE_TASK_CLASSIFICATION.kind.filter((kind) => claudeRolesForKind(kind).includes(task.role)))} for role ${task.role}; next: change the role or the kind to a pair the value table takes and prepare again`;
+    case 'tools':
+      return `field allowedTools ${listed(task.allowedTools)} (the role file tools); takes tools within ${profile.allowedTools.join(', ')} under ${profile.id}, and these tools under ${takenBy((found) => !found.includes(reason))}; next: choose that profile, or restore the role file tools to the role contract in a new session`;
+    case 'required-facts': {
+      const required = claudeRequiredFacts(profile.id, task.kind);
+      const keys = new Set(task.facts.map(({ key }) => key));
+      return `field facts misses ${listed(required.filter((key) => !keys.has(key)))}; takes facts ${required.join(', ')} for kind ${task.kind} under ${profile.id}; next: add each missing fact with the source that shows it and prepare again`;
+    }
+    case 'independence':
+      return `field independent ${quoted(task.independent)}; takes true; next: prepare the task with the helper, which sets independent true`;
+    case 'known-gaps':
+      return `field knownGaps (${counted(task.knownGaps, 'entry', 'entries')}); takes []; next: resolve the gaps that block acceptance before delegating, then prepare again (the helper sets knownGaps [])`;
+    case 'read-only':
+      return `field writeScope (${counted(task.writeScope, 'path', 'paths')}), writeOwner ${quoted(task.writeOwner)}; takes writeScope [] and writeOwner null; next: every KNU role is read-only, so the Parent writes and prepares only the reading with writeScope []`;
+    case 'invalid-intake':
+      return `field envelope intent ${envelope.intent}, authorizedAction ${envelope.authorizedAction}, recommendedPath ${envelope.recommendedPath}; takes authorizedAction ${Object.hasOwn(admission.actionForIntent, envelope.intent) ? admission.actionForIntent[envelope.intent] : `for an intent ${intents.join(', ')}`} and recommendedPath ${admission.recommendedPaths.join(', ')}; next: register through prepare, which builds the envelope from the request by the intake`;
+    case 'intake-not-child-ready':
+      return `field request (intake intent ${envelope.intent}, recommendedPath ${envelope.recommendedPath}); takes intent ${intents.filter((intent) => !admission.notChildReadyIntents.includes(intent)).join(', ')} with recommendedPath ${admission.recommendedPaths.filter((path) => !admission.notChildReadyPaths.includes(path)).join(', ')}; next: write the request as a request the intake reads as analyze (분석해줘, 조사해줘) and prepare again`;
+    case 'review-not-authorized':
+      return `field request (intake intent ${envelope.intent}) of a review task; takes intent ${admission.reviewIntents.join(', ')}; next: register the reviewer with claude:native review (/knu-review), or write the request as a review`;
+    case 'risk-downgrade':
+      if (!admission.risks.includes(envelope.risk))
+        return `field envelope risk ${quoted(envelope.risk)}; takes ${admission.risks.join(', ')}; next: register through prepare, which takes the risk from the intake of the request`;
+      return `field impactRisk ${task.impactRisk} below the request risk ${envelope.risk}; takes impactRisk ${listed(CLAUDE_TASK_CLASSIFICATION.impactRisk.filter((value) => !withTask({ impactRisk: value }).includes(reason)))}; next: raise impactRisk to the request risk or split the request; a read delegation or a reviewer review without a write scope keeps its declared risk (DA-025, DA-027)`;
+    default:
+      return null;
+  }
 }
 // The first line is the refusal as before; guidance lines follow it.
 function notReadyReasons(workflow, nativeRequest, adapterIdentity) {
   const profile = workflow.native.profileAssessment?.reasons ?? [];
   const issues = profile.includes('invalid-input') ? nativeRequestIssues(nativeRequest) : [];
   let guidance = [];
-  if (profile.some((reason) => CLASSIFICATION_REASONS.has(reason)))
+  if (profile.length > 0)
     try {
-      guidance = profileGuidance(
+      guidance = claudeProfileGuidance(
         {
           ...nativeRequest,
           envelope: workflow.envelope,
@@ -1255,6 +1321,12 @@ function transcriptDependencies(root, dir, record, observation) {
   const reads = [];
   // A Grep or Glob the review-read hook denied did not run, so it names no dependency.
   const denied = reviewReadDenials(dir);
+  const results = new Map();
+  for (const row of rows)
+    if (row?.type === 'user' && Array.isArray(row.message?.content))
+      for (const part of row.message.content)
+        if (part?.type === 'tool_result' && typeof part.tool_use_id === 'string')
+          results.set(part.tool_use_id, part);
   // The first cause in transcript order is the reason; `untold` marks a cause that hides the reads.
   let reason = null;
   let untold = false;
@@ -1267,7 +1339,12 @@ function transcriptDependencies(root, dir, record, observation) {
         untold = true;
         continue;
       }
-      if (use.name !== 'Read' && typeof use.id === 'string' && denied.has(use.id)) continue;
+      if (use.name !== 'Read' && typeof use.id === 'string' && denied.has(use.id)) {
+        if (readDenialResult(results.get(use.id))) continue;
+        // The hook wrote its line and ended before its answer, so the search ran (KNU-CFG 14③ goal 18).
+        reason ??= `read-denial-unconfirmed:${use.name}`;
+        continue;
+      }
       const target = use.name === 'Read' ? use.input?.file_path : use.input?.path;
       if (use.name === 'Read' && typeof target === 'string' && target)
         reads.push(dependencyPath(root, target) || resolve(root, target));
@@ -1294,8 +1371,20 @@ function transcriptDependencies(root, dir, record, observation) {
 }
 // The review-read hook record (review-read-denials.jsonl in the task directory): one JSON line per denied Grep or Glob,
 // appended by the hook. A record with any line that is not such an object is not used at all, so its searches stay
-// under the repository-wide judgment.
+// under the repository-wide judgment. A line counts only when the transcript result of its tool use is that denial: an
+// error result that carries the hook's deny reason (READ_DENIAL_LABELS, KNU-CFG 14③ goal 18).
 const REVIEW_READ_DENIALS = 'review-read-denials.jsonl';
+const READ_DENIAL_LABELS = ['KNU review read: ', 'KNU read: '];
+function readDenialResult(result) {
+  if (result?.is_error !== true) return false;
+  const text =
+    typeof result.content === 'string'
+      ? result.content
+      : Array.isArray(result.content)
+        ? result.content.map((part) => (part?.type === 'text' ? part.text : '')).join('')
+        : '';
+  return READ_DENIAL_LABELS.some((label) => text.includes(label));
+}
 function reviewReadDenials(dir) {
   const path = join(dir, REVIEW_READ_DENIALS);
   if (!existsSync(path)) return new Set();
@@ -1566,11 +1655,134 @@ function effortObservation({ dir, record, invocation }, observation) {
     return { errors: ['effort-mismatch'], observedEfforts };
   return { errors: [], observedEfforts };
 }
+// Where a text stops being JSON (KNU-CFG 14③ goal 19): null for JSON, else the JSON.parse message and the line,
+// column and offset it stopped at. JSON.parse names the offset for most errors but not for an unexpected token or the
+// end of the input, so the grammar is walked here to find it; the walk stops where JSON.parse names its offset.
+export function claudeJsonFailure(text) {
+  let message;
+  try {
+    JSON.parse(text);
+    return null;
+  } catch (error) {
+    message = error.message;
+  }
+  const offset = jsonStopOffset(text);
+  const line = text.slice(0, offset).split('\n').length;
+  const column = offset - text.lastIndexOf('\n', offset - 1);
+  return `${message}; at line ${line} column ${column} (offset ${offset})`;
+}
+const JSON_SPACE = new Set([' ', '\t', '\n', '\r']);
+const DIGIT = /^[0-9]$/u;
+const HEX = /^[0-9a-fA-F]$/u;
+function jsonStopOffset(text) {
+  let at = 0;
+  const stop = new Error('stop');
+  const fail = (offset = at) => {
+    at = offset;
+    throw stop;
+  };
+  const space = () => {
+    while (JSON_SPACE.has(text[at])) at += 1;
+  };
+  const digits = () => {
+    if (!DIGIT.test(text[at] ?? '')) fail();
+    while (DIGIT.test(text[at] ?? '')) at += 1;
+  };
+  const string = () => {
+    at += 1;
+    for (;;) {
+      const char = text[at];
+      if (char === undefined || char < ' ') fail();
+      if (char === '"') return void (at += 1);
+      if (char !== '\\') {
+        at += 1;
+        continue;
+      }
+      const escape = text[at + 1];
+      if (escape !== undefined && '"\\/bfnrt'.includes(escape)) at += 2;
+      else if (escape === 'u') {
+        for (let index = 2; index < 6; index += 1)
+          if (!HEX.test(text[at + index] ?? '')) fail(at + index);
+        at += 6;
+      } else fail(at + 1);
+    }
+  };
+  const number = () => {
+    if (text[at] === '-') at += 1;
+    if (text[at] === '0') at += 1;
+    else digits();
+    if (text[at] === '.') {
+      at += 1;
+      digits();
+    }
+    if (text[at] === 'e' || text[at] === 'E') {
+      at += 1;
+      if (text[at] === '+' || text[at] === '-') at += 1;
+      digits();
+    }
+  };
+  const value = () => {
+    space();
+    const char = text[at];
+    if (char === '{') {
+      at += 1;
+      space();
+      if (text[at] === '}') return void (at += 1);
+      for (;;) {
+        space();
+        if (text[at] !== '"') fail();
+        string();
+        space();
+        if (text[at] !== ':') fail();
+        at += 1;
+        value();
+        space();
+        if (text[at] === '}') return void (at += 1);
+        if (text[at] !== ',') fail();
+        at += 1;
+      }
+    }
+    if (char === '[') {
+      at += 1;
+      space();
+      if (text[at] === ']') return void (at += 1);
+      for (;;) {
+        value();
+        space();
+        if (text[at] === ']') return void (at += 1);
+        if (text[at] !== ',') fail();
+        at += 1;
+      }
+    }
+    if (char === '"') return string();
+    if (char === '-' || DIGIT.test(char ?? '')) return number();
+    for (const word of ['true', 'false', 'null'])
+      if (char === word[0]) {
+        for (const letter of word) {
+          if (text[at] !== letter) fail();
+          at += 1;
+        }
+        return;
+      }
+    fail();
+  };
+  try {
+    value();
+    space();
+    if (at < text.length) fail();
+  } catch (error) {
+    if (error !== stop) throw error;
+  }
+  return at;
+}
+// A foreign call names the event cwd and the task root, and both session ids when the sessions differ (KNU-CFG 14③
+// goal 11): an Agent call from a subdirectory is refused here.
 function associated(event, task, expectedInput = task.invocation) {
   const { record, invocation } = task;
+  const sameSession = event.session_id === record.sessionId;
   check(
-    event.session_id === record.sessionId && realpathSync(event.cwd) === record.root,
-    'foreign session/root',
+    sameSession && realpathSync(event.cwd) === record.root,
+    `foreign session/root: cwd ${event.cwd} (task root ${record.root})${sameSession ? '' : `, session ${String(event.session_id).slice(0, 80)} (task session ${record.sessionId})`}`,
   );
   check(event.permission_mode === 'auto', 'expected auto permission mode');
   check(typeof event.tool_use_id === 'string' && event.tool_use_id.length > 0, 'missing tool id');
@@ -1816,7 +2028,8 @@ function repositoryPath(root, absolute) {
 // D-KRF-1). A search without a path, of the repository root or a directory above it, or outside the task's read paths
 // (its read scope and a native subject packet's allowedReadPaths) is denied with the reason, and the denied call's tool
 // use id is appended to review-read-denials.jsonl in the task directory: the call does not run, so settlement, which
-// reads that record for every role, leaves it out of the dependency judgment. The task is the one of the same role
+// reads that record for every role, leaves it out of the dependency judgment when the transcript result of that call is
+// this denial (KNU-CFG 14③ goal 18: the line is written before the answer). The task is the one of the same role
 // whose marker ends the child's first transcript row; without it (no transcript, no marker, another session or role)
 // only a search without a path, of the root or above is denied and nothing is recorded. The reviewer's reason names
 // the packet's allowedReadPaths and the other roles' names the task readScope; with their task found it ends with the
@@ -1844,7 +2057,7 @@ const denyRead = (role, reason) => ({
   hookSpecificOutput: {
     hookEventName: 'PreToolUse',
     permissionDecision: 'deny',
-    permissionDecisionReason: `${role === 'knu_reviewer' ? 'KNU review read' : 'KNU read'}: ${reason}`,
+    permissionDecisionReason: `${role === 'knu_reviewer' ? READ_DENIAL_LABELS[0] : READ_DENIAL_LABELS[1]}${reason}`,
   },
 });
 // A brace branch leaves its path only through an absolute start or a `..` segment, read after its escapes (`\.` is a
@@ -2036,10 +2249,14 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
     task && !reviewer ? `${reason}${readScopeShown(givenReadScope(task.record))}` : reason,
   );
 }
-// Edit, Write and NotebookEdit guard. It denies only a subagent writing native evidence; no child
-// writes the repository (D-OSS-35), so the main thread is never held back. It never allows. Bash and
-// other tools do not reach it, and a missing or failed hook lets the write through, so the collector
-// still refuses unattributable changes at settlement.
+// Edit, Write and NotebookEdit guard. It denies a subagent writing native evidence (no child writes the repository,
+// D-OSS-35) and asks (`ask`, the permission prompt) before a main-thread write the Parent would have to answer for
+// at settlement: a path an open review packet of this checkout binds (review-packet-open.mjs `open` and
+// `open-unreadable-inputs`), or a path a launched (`launch.json`), uncompleted and unreleased native task of this
+// checkout compares at settlement as `unattributable-change` (outside its write ownership, and tracked, not ignored
+// or a file its read scope names). Every other write is left alone. It never allows. Bash and other tools do not
+// reach it, and a missing or failed hook lets the write through, so the collector still refuses unattributable
+// changes at settlement.
 export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {}) {
   const input = event?.tool_input ?? {};
   const target = event?.tool_name === 'NotebookEdit' ? input.notebook_path : input.file_path;
@@ -2048,9 +2265,103 @@ export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {})
   const base = typeof event.cwd === 'string' && isAbsolute(event.cwd) ? event.cwd : root;
   const path = repositoryPath(root, resolve(base, target));
   if (path === null) return {};
-  if (event.agent_id && isClaudeNativeEvidencePath(root, path))
-    return deny('native evidence is written by the hook and helper only');
+  if (event.agent_id)
+    return isClaudeNativeEvidencePath(root, path)
+      ? deny('native evidence is written by the hook and helper only')
+      : {};
+  const binding = writeBinding(root, path);
+  return binding === null
+    ? {}
+    : {
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'ask',
+          permissionDecisionReason: `KNU file guard: ${binding}`,
+        },
+      };
+}
+// What binds a main-thread write target, or null: an open review packet first, then a running task.
+function writeBinding(root, path) {
+  const packet = checkOpenPackets({ root, paths: [path] }).packets.find(({ state }) =>
+    ['open', 'open-unreadable-inputs'].includes(state),
+  );
+  if (packet)
+    return `${path} is bound by open review packet ${packet.reviewId} (reviewer task ${packet.basisTask?.taskId ?? 'unknown'}${packet.state === 'open' ? '' : ', inputs manifest unreadable'}); next: settle that review result and then write, or discard that result and write`;
+  const base = resolveArtifactPath(root, ['claude-native'], {});
+  if (!existsSync(base)) return null;
+  let inventoried;
+  for (const { dir, record } of readableTasks(root, base)) {
+    // readableTasks keeps only this checkout's tasks (loadTask refuses another root).
+    if (
+      !existsSync(join(dir, 'launch.json')) ||
+      existsSync(join(dir, 'completion.json')) ||
+      existsSync(join(dir, 'observation-error.json')) ||
+      covered(path, record.input.directAssignment.writeOwnership)
+    )
+      continue;
+    inventoried ??= !ignoredUntracked(root, path);
+    if (inventoried || (record.input.nativeRequest.task.readScope ?? []).includes(path))
+      return `${path} is compared at settlement by launched native task ${record.taskId} (unattributable-change until it completes); next: settle that result and then write, or discard that result and write (a child that has ended without completing: node scripts/htyc.mjs claude:native release --task ${record.taskId} --ended)`;
+  }
+  return null;
+}
+// A path git ignores and does not track is outside the settlement inventory (ls-files --cached --others
+// --exclude-standard). check-ignore reports a tracked path as not ignored.
+function ignoredUntracked(root, path) {
+  const run = spawnSync('git', ['-c', 'core.fsmonitor=false', 'check-ignore', '-q', '--', path], {
+    cwd: root,
+    timeout: CLAUDE_HOOK_GIT_TIMEOUT_MS,
+  });
+  if (run.status === 0) return true;
+  if (run.status === 1) return false;
+  throw new Error(`git check-ignore exit ${run.status ?? run.signal}`);
+}
+// The auto classifier denied an Agent call (PermissionDenied) after PreToolUse recorded its attempt, so the child
+// never ran. The task whose latest attempt is that tool_use_id in this session gets a denial record, and PreToolUse
+// takes the same input once more. The hook returns no `retry`: Claude Code ignores it for a no-verdict denial, and a
+// verdict is the classifier's to give again. Its exit and stderr are ignored, so a failure leaves no record and the
+// task stays `task already attempted`.
+function recordDeniedAttempt(event, root) {
+  if (event.tool_name !== 'Agent' || typeof event.tool_use_id !== 'string') return {};
+  const prompt = typeof event.tool_input?.prompt === 'string' ? event.tool_input.prompt : '';
+  const match = marker.exec(prompt) ?? shortMarker.exec(prompt);
+  if (!match) return {};
+  const { dir } = loadTask(root, match[1]);
+  const path = join(dir, 'attempt.json');
+  if (!existsSync(path)) return {};
+  const attempt = jsonFile(path);
+  if (attempt.sessionId !== event.session_id || attempt.toolUseId !== event.tool_use_id) return {};
+  appendFileSync(
+    join(dir, ATTEMPT_DENIALS),
+    `${JSON.stringify({
+      toolUseId: attempt.toolUseId,
+      reason: typeof event.reason === 'string' ? event.reason.slice(0, 500) : null,
+      at: new Date().toISOString(),
+    })}\n`,
+    { mode: 0o600 },
+  );
   return {};
+}
+// A call of an attempted task is taken only when the latest attempt has a denial record and the call sends the same
+// input as that attempt (full or short). `associated` has already held the call to the task's session.
+function deniedAttempt(dir, event) {
+  try {
+    const attempt = jsonFile(join(dir, 'attempt.json'));
+    return (
+      attempt.callDigest === inputHash(event.tool_input) &&
+      readFileSync(join(dir, ATTEMPT_DENIALS), 'utf8')
+        .split('\n')
+        .some((line) => {
+          try {
+            return JSON.parse(line).toolUseId === attempt.toolUseId;
+          } catch {
+            return false;
+          }
+        })
+    );
+  } catch {
+    return false;
+  }
 }
 export function handleClaudeNativeSessionEvent(event, options) {
   return withClaudeHookDeadline(Date.now() + CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS, () =>
@@ -2060,6 +2371,7 @@ export function handleClaudeNativeSessionEvent(event, options) {
 function handleSessionEvent(event, { root = process.cwd() } = {}) {
   root = realpathSync(root);
   if (event?.hook_event_name === 'SubagentStop') return stopped(event, root);
+  if (event?.hook_event_name === 'PermissionDenied') return recordDeniedAttempt(event, root);
   if (event?.hook_event_name === 'PreToolUse' && event.tool_name === 'SendMessage') {
     const base = resolveArtifactPath(root, ['claude-native'], {});
     if (existsSync(base))
@@ -2149,7 +2461,8 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
         isDeepStrictEqual(inventory(root, b.readScope), record.initialFiles),
         'input file drift',
       );
-      check(!existsSync(join(dir, 'attempt.json')), 'task already attempted');
+      const retry = existsSync(join(dir, 'attempt.json'));
+      check(!retry || deniedAttempt(dir, event), 'task already attempted');
       check(!existsSync(join(dir, 'observation-error.json')), 'task released before dispatch');
       const bound = record.input.nativeRequest.task.recovery;
       if (bound !== undefined) {
@@ -2168,10 +2481,13 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
           toolUseId: event.tool_use_id,
           // PostToolUse reports the invocation, whether it was sent in full or injected.
           inputDigest: inputHash(task.invocation),
+          // The input as sent (full or short): a retry after a denial must send the same.
+          callDigest: inputHash(event.tool_input),
           // Lets review closure check this session's transcript for calls the hooks missed.
           transcriptPath: typeof event.transcript_path === 'string' ? event.transcript_path : null,
         }),
-        { flag: 'wx', mode: 0o600 },
+        // Only a denied attempt is replaced; a retry writes over it.
+        { flag: retry ? 'w' : 'wx', mode: 0o600 },
       );
       // No allow: auto classifier/other permissions still decide.
       return short
@@ -2581,7 +2897,10 @@ export function completeClaudeNativeTask(
           observation.response.content[0]?.type === 'text',
         'review response must contain one JSON text result',
       );
-      delivered = JSON.parse(observation.response.content[0].text);
+      const text = observation.response.content[0].text;
+      const failure = typeof text === 'string' ? claudeJsonFailure(text) : null;
+      check(failure === null, `review-result-unparsed: ${failure}`);
+      delivered = JSON.parse(text);
       check(
         delivered !== null && typeof delivered === 'object' && !Array.isArray(delivered),
         'review result must be a delivered JSON object',

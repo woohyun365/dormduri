@@ -13,6 +13,11 @@
 // `--no-ignore-vcs` or `-u` is `ignored-root-search` (rg keeps the ignore rules under a directory it is given; it
 // searches a file it is given). A log without command lines, or a command line with a quote left open, gets neither.
 // Warnings never change the exit.
+// A record output that is an evidence-selector run plan (a JSON file whose top-level `schema` is
+// `evidence-selector-run-plan/v1`) has each of its `gaps` rows compared with the runner evidence top-level `gaps[]`: a
+// row without an evidence row of the same `check`, `reason` and `receiver` is `run-plan-gap-missing`. A row only the
+// evidence has is a check the runner left out on its own, and evidence without a record pointing at a run plan is
+// checked as before.
 // A carried record (`carriedFrom`, the review id of the round that made its log) is taken only with a carry basis
 // (`--carry-basis`, written by Claude review-run) that names that round (C1 `carry-basis-missing`), when that round's
 // runner file holds the same record and its outputs are unchanged since (C2 `carried-record-mismatch`), its log starts
@@ -40,6 +45,7 @@ import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 
 import { loadWorkspaceLayout } from '../../artifacts/workspace-layout.mjs';
+import { RUN_PLAN_SCHEMA } from './evidence-selector.mjs';
 import { splitLines } from './plan-impact-blocks.mjs';
 
 class InputError extends Error {}
@@ -47,6 +53,9 @@ class InputError extends Error {}
 const HEADER = /^\S.* (?<digest>sha256:[0-9a-f]{64})$/u;
 const EXIT_LINE = /^exit=(?<exit>-?\d+)$/u;
 const TEXT_OUTPUT = /\.(?:log|txt)$/iu;
+const JSON_OUTPUT = /\.json$/iu;
+// The fields a run plan gaps row and its runner evidence row share.
+const GAP_FIELDS = ['check', 'reason', 'receiver'];
 // `shasum -a 256` output lines and any line carrying a `sha256:` digest are not result lines.
 const DIGEST_LINE = [/^[0-9a-f]{64} {2}\S/u, /sha256:[0-9a-f]{64}/u];
 // Fragments must carry a label: digits, hex letters, punctuation and symbols alone (`41`, `208`, `57e3babd`) match
@@ -585,6 +594,46 @@ export function searchExitWarnings(lines) {
   return warnings;
 }
 
+// The run plan gaps rows the runner evidence top-level `gaps[]` lacks, once per run plan file.
+function runPlanGapChecks(root, evidence) {
+  const found = [];
+  const read = new Set();
+  const rows = Array.isArray(evidence.gaps) ? evidence.gaps : [];
+  const copied = (gap) =>
+    rows.some(
+      (row) =>
+        row !== null &&
+        typeof row === 'object' &&
+        GAP_FIELDS.every((field) => row[field] === gap[field]),
+    );
+  evidence.records.forEach((record, index) => {
+    for (const path of Array.isArray(record?.outputPaths) ? record.outputPaths : []) {
+      if (typeof path !== 'string' || !JSON_OUTPUT.test(path)) continue;
+      const file = resolve(root, path);
+      if (read.has(file)) continue;
+      let plan;
+      try {
+        plan = JSON.parse(readFileSync(file, 'utf8'));
+      } catch {
+        continue;
+      }
+      if (plan?.schema !== RUN_PLAN_SCHEMA) continue;
+      read.add(file);
+      for (const gap of Array.isArray(plan.gaps) ? plan.gaps : []) {
+        if (gap === null || typeof gap !== 'object' || copied(gap)) continue;
+        found.push({
+          record: index,
+          kind: 'run-plan-gap-missing',
+          path,
+          check: gap.check,
+          detail: `${gap.check} (receiver ${gap.receiver}) is a gaps row of the run plan but not of the runner evidence top-level gaps[]: copy the run plan gaps rows as they are`,
+        });
+      }
+    }
+  });
+  return found;
+}
+
 export function checkRunnerLog({ root, header, evidence, basis }) {
   const digest = HEADER.exec(header).groups.digest;
   const summary = {
@@ -609,6 +658,7 @@ export function checkRunnerLog({ root, header, evidence, basis }) {
         violations.push({ record: index, ...found });
     }
   });
+  violations.push(...runPlanGapChecks(root, evidence));
   summary.violations = violations.length;
   return { summary, violations, warnings };
 }

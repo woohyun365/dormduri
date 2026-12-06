@@ -50,12 +50,15 @@ import {
   writeClaudeReviewPacket,
 } from '../../../agents/claude/native-task-helper.mjs';
 import * as policy from '../../../agents/claude/model-policy.mjs';
+import { buildTaskEnvelope } from '../../../agents/common/intake-policy.mjs';
 // New exports are read through the namespace, so a missing one fails its own test and not the file.
 import * as sessionModule from '../../../agents/claude/native-session.mjs';
 
-function setup(t) {
+// `adjust(f)` changes the fixture before registration.
+function setup(t, adjust) {
   const f = fixture(t);
   writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
+  adjust?.(f);
   const sessionId = randomUUID();
   const registered = registerClaudeNativeTask({ ...f.options, workflowInput: f.input, sessionId });
   const event = {
@@ -130,6 +133,25 @@ for (const [name, mutate] of [
     mutate(f.event);
     assert.equal(handle(f).hookSpecificOutput.permissionDecision, 'deny');
   });
+// KNU-CFG 14③ goal 11: the foreign session/root refusal names the event cwd and the task root, and both session ids
+// when the sessions differ; the call from the task root in its session is admitted as before.
+test('the foreign session/root refusal names the cwd, the task root and a differing session (KNU-CFG 14③ goal 11)', (t) => {
+  const f = setup(t);
+  const root = realpathSync(f.root);
+  const sub = join(f.root, 'sub');
+  mkdirSync(sub);
+  const reasonOf = (event) => handle(f, event).hookSpecificOutput?.permissionDecisionReason;
+  const other = randomUUID();
+  assert.deepEqual(
+    [reasonOf({ ...f.event, cwd: sub }), reasonOf({ ...f.event, session_id: other })],
+    [
+      `KNU native task: foreign session/root: cwd ${sub} (task root ${root})`,
+      `KNU native task: foreign session/root: cwd ${f.root} (task root ${root}), session ${other} (task session ${f.event.session_id})`,
+    ],
+    'goal 11: a subdirectory cwd and another session',
+  );
+  assert.deepEqual(handle(f), {}, 'the task root in its session is admitted');
+});
 test('stale source denied before dispatch without requiring a clean checkout', (t) => {
   const f = setup(t);
   writeFileSync(join(f.root, 'sample.txt'), 'different');
@@ -192,6 +214,7 @@ test('settings connect real project hooks without overriding auto/Home/plugins/t
     'PreToolUse',
     'PostToolUse',
     'PostToolUseFailure',
+    'PermissionDenied',
     'SubagentStop',
     'Stop',
   ]);
@@ -217,6 +240,10 @@ test('settings connect real project hooks without overriding auto/Home/plugins/t
   ]);
   assert.deepEqual(settings.hooks.Stop, [
     { hooks: [{ type: 'command', command: `${hook} --sensor`, timeout: 35 }] },
+  ]);
+  // KNU-CFG 14③ goal 4: an auto classifier denial of an Agent call leaves a denial record on its attempt.
+  assert.deepEqual(settings.hooks.PermissionDenied, [
+    { matcher: 'Agent', hooks: [{ type: 'command', command: hook, timeout: 10 }] },
   ]);
   // Every knu_* child is read-only (D-OSS-35), so SubagentStop keeps only the completion record entry.
   assert.deepEqual(settings.hooks.SubagentStop, [
@@ -1418,6 +1445,95 @@ test('reviewer completion requires a delivered JSON object, not a falsy JSON val
   assert.equal(completion.valid, false);
   assert.ok(completion.errors.some((error) => /JSON object/.test(error)));
 });
+// KNU-CFG 14③ goal 19: a native subject reviewer result that is not JSON is review-result-unparsed with where JSON.parse
+// stopped, and that place is found for every JSON.parse error: the one JSON.parse names, or the one it leaves out.
+const lineColumn = (text, offset) =>
+  `line ${text.slice(0, offset).split('\n').length} column ${offset - text.lastIndexOf('\n', offset - 1)} (offset ${offset})`;
+const parseMessage = (text) => {
+  try {
+    JSON.parse(text);
+  } catch (error) {
+    return error.message;
+  }
+  return null;
+};
+test('a native subject reviewer result that is not JSON names where it stops being JSON (KNU-CFG 14③ goal 19)', (t) => {
+  const subject = subjectTask(t);
+  handle(subject);
+  finish(subject);
+  const observation = JSON.parse(
+    readFileSync(join(subject.registered.evidenceDirectory, 'completion.json')),
+  );
+  const qa = reviewer(t, subject, reviewPacket(subject, observation.finalSnapshot));
+  handle(qa);
+  const text = '{\n  "verdict": "PA\\qSS"\n}';
+  finish(qa, { content: [{ type: 'text', text }] });
+  const completion = completeClaudeNativeTask(qa.registered.taskId, semanticResult(qa), {
+    root: qa.root,
+  });
+  assert.equal(completion.valid, false);
+  const unparsed = `review-result-unparsed: ${parseMessage(text)}; at ${lineColumn(text, text.indexOf('\\q') + 1)}`;
+  assert.ok(
+    completion.errors.includes(unparsed),
+    `goal 19: no parse position in ${completion.errors.join(' | ')}`,
+  );
+});
+test('the place a text stops being JSON is the one JSON.parse names, or found where it names none (KNU-CFG 14③ goal 19)', () => {
+  assert.equal(
+    typeof sessionModule.claudeJsonFailure,
+    'function',
+    'goal 19: no JSON failure place',
+  );
+  assert.equal(sessionModule.claudeJsonFailure('{"a":[1,{"b":null}]}'), null);
+  const named = /at position (\d+) \(line \d+ column \d+\)$/u;
+  for (const text of [
+    '{"a":"\\x"}',
+    '{"a":1,}',
+    '{"a":1',
+    '{"a":1}\ntrailing',
+    '{\n  "a": "line\nbreak"\n}',
+    '[1,2',
+    '[1 2]',
+    '{"a" 1}',
+    '{"a":-}',
+    '{"a":01}',
+    '{"a":1.}',
+    '{"a":1e}',
+    '"\\u12zz"',
+    '{"a":"x',
+    '{',
+    '{"a":1}}',
+    '{1:2}',
+  ]) {
+    const message = parseMessage(text);
+    const offset = Number(named.exec(message)?.[1]);
+    assert.ok(Number.isInteger(offset), `JSON.parse names a position for ${text}: ${message}`);
+    assert.equal(
+      sessionModule.claudeJsonFailure(text),
+      `${message}; at ${lineColumn(text, offset)}`,
+      text,
+    );
+  }
+  for (const [text, offset] of [
+    ['{"a":1,"b":}', 11],
+    ['[', 1],
+    ['nul', 3],
+    ['{"a":nulx}', 8],
+    ['[1,]', 3],
+    ['  \n x', 4],
+    ['Overall verdict: PASS', 0],
+    ['', 0],
+    ['```json\n{}\n```', 0],
+  ]) {
+    const message = parseMessage(text);
+    assert.doesNotMatch(message, named, text);
+    assert.equal(
+      sessionModule.claudeJsonFailure(text),
+      `${message}; at ${lineColumn(text, offset)}`,
+      text,
+    );
+  }
+});
 test('reviewer registration rejects the reviewer as runner and unbound packet scope', (t) => {
   const subject = subjectTask(t);
   handle(subject);
@@ -1922,6 +2038,158 @@ test('the effort-tier guidance names the bound retry only for a profile that lis
   );
 });
 
+// KNU-CFG 14③ goal 7 (S141 K5): a profile reason outside the classification fields names the field it comes from,
+// the values the decision takes and the next step, one line after the refusal line, which stays as it was.
+test('a profile reason outside the classification fields names its field, the values taken and the next step (KNU-CFG 14③ goal 7)', (t) => {
+  const writing = (f) => {
+    Object.assign(f.input.nativeRequest.task, {
+      writeScope: ['sample.txt'],
+      writeOwner: 'explorer',
+    });
+    f.input.directAssignment.writeOwnership = ['sample.txt'];
+  };
+  const missing = [];
+  for (const [label, mutate, lines] of [
+    [
+      'unknown-profile',
+      (f) => {
+        f.input.nativeRequest.profileId = 'bounded-unknown';
+      },
+      [
+        `profile unknown-profile: field profileId "bounded-unknown"; takes bounded-extraction, bounded-standard, complex-critical; next: choose the profile that takes the task classification (${CLASSIFICATION_TABLE}) and prepare again`,
+      ],
+    ],
+    [
+      'required-facts',
+      (f) => {
+        f.input.nativeRequest.task.facts = f.input.nativeRequest.task.facts.slice(1);
+      },
+      [
+        'profile required-facts: field facts misses source-bound; takes facts source-bound, fixed-input, single-step, output-schema, acceptance, independent-check for kind extract under bounded-extraction; next: add each missing fact with the source that shows it and prepare again',
+      ],
+    ],
+    [
+      'known-gaps',
+      (f) => {
+        f.input.nativeRequest.task.knownGaps = ['open question'];
+      },
+      [
+        'profile known-gaps: field knownGaps (1 entry); takes []; next: resolve the gaps that block acceptance before delegating, then prepare again (the helper sets knownGaps [])',
+      ],
+    ],
+    [
+      'read-only and risk-downgrade',
+      (f) => {
+        writing(f);
+        f.input.request = 'sample.txt 배포 설정을 수정해줘.';
+      },
+      [
+        'profile read-only: field writeScope (1 path), writeOwner "explorer"; takes writeScope [] and writeOwner null; next: every KNU role is read-only, so the Parent writes and prepares only the reading with writeScope []',
+        'profile risk-downgrade: field impactRisk low below the request risk high; takes impactRisk high; next: raise impactRisk to the request risk or split the request; a read delegation or a reviewer review without a write scope keeps its declared risk (DA-025, DA-027)',
+      ],
+    ],
+  ]) {
+    const f = fixture(t);
+    mutate(f);
+    const message = registrationRefusal(f);
+    assert.ok(message, `${label}: registered`);
+    const [first, ...rest] = message.split('\n');
+    assert.match(first, /^workflow not ready: [^;]+; profile: [a-z,-]+$/u, `${label}: ${first}`);
+    missing.push(
+      ...lines.filter((line) => !rest.includes(line)).map((line) => `${label}: ${line}`),
+    );
+  }
+  assert.deepEqual(missing, [], 'goal 7: missing guidance lines');
+});
+
+// The selection the registration hands to the policy (workflow-entry nativeAssessment), from a fixture request.
+function policySelection(t, request = 'sample.txt 내용을 분석해줘.') {
+  return {
+    ...structuredClone(fixture(t).input.nativeRequest),
+    envelope: buildTaskEnvelope({ request }),
+    sourceDigest: `sha256:${'a'.repeat(64)}`,
+    configDigest: `sha256:${'b'.repeat(64)}`,
+  };
+}
+// One selection per reason model-policy can give, each changing the eligible bounded-extraction fixture.
+const PROFILE_REASON_SAMPLES = {
+  'implementation-retired': (s) => Object.assign(s.task, { kind: 'build' }),
+  'invalid-input': (s) => Object.assign(s.task, { readScope: [] }),
+  'unknown-profile': (s) => Object.assign(s, { profileId: 'bounded-unknown' }),
+  kind: (s) => Object.assign(s.task, { kind: 'read' }),
+  'impact-risk': (s) => Object.assign(s.task, { impactRisk: 'medium' }),
+  complexity: (s) => Object.assign(s.task, { complexity: 'complex' }),
+  uncertainty: (s) => Object.assign(s.task, { uncertainty: 'uncertain' }),
+  'critical-signal': (s) => {
+    s.profileId = 'complex-critical';
+    s.task.role = 'knu_explorer';
+  },
+  role: (s) => Object.assign(s.task, { role: 'knu_explorer' }),
+  'kind-role': (s) => Object.assign(s.task, { kind: 'review' }),
+  tools: (s) =>
+    Object.assign(s.task, {
+      role: 'knu_researcher',
+      allowedTools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'],
+    }),
+  'required-facts': (s) => Object.assign(s.task, { facts: s.task.facts.slice(1) }),
+  'child-value': (s) => Object.assign(s.task, { childValue: 'none' }),
+  independence: (s) => Object.assign(s.task, { independent: false }),
+  'known-gaps': (s) => Object.assign(s.task, { knownGaps: ['open question'] }),
+  'effort-tier': (s) => Object.assign(s, { profileId: 'bounded-standard' }),
+  'read-only': (s) => Object.assign(s.task, { writeScope: ['sample.txt'], writeOwner: 'explorer' }),
+  'invalid-intake': (s) =>
+    Object.assign(s, {
+      envelope: { ...s.envelope, intent: 'implement', authorizedAction: 'produce-analysis' },
+    }),
+  'intake-not-child-ready': (s) =>
+    Object.assign(s, { envelope: buildTaskEnvelope({ request: 'sample.txt 내용을 나열해줘.' }) }),
+  'review-not-authorized': (s) => Object.assign(s.task, { kind: 'review' }),
+  'risk-downgrade': (s) => {
+    s.envelope = buildTaskEnvelope({ request: 'sample.txt 배포 설정을 분석해줘.' });
+    Object.assign(s.task, { writeScope: ['sample.txt'], writeOwner: 'explorer' });
+  },
+};
+
+test('every reason the profile policy can give has a guidance line (KNU-CFG 14③ goal 7)', (t) => {
+  const source = readFileSync(
+    new URL('../../../agents/claude/model-policy.mjs', import.meta.url),
+    'utf8',
+  );
+  const given = new Set(
+    [...source.matchAll(/reasons(?:\.push\(|: \[)'([a-z-]+)'/gu)].map(([, reason]) => reason),
+  );
+  assert.deepEqual(
+    [...given].sort(),
+    Object.keys(PROFILE_REASON_SAMPLES).sort(),
+    'goal 7: a reason model-policy gives needs a sample here and a guidance line',
+  );
+  assert.equal(
+    typeof sessionModule.claudeProfileGuidance,
+    'function',
+    'goal 7: the profile guidance is not exported for this check',
+  );
+  const classification = new Set(['kind', 'impact-risk', 'complexity', 'uncertainty']);
+  for (const [reason, change] of Object.entries(PROFILE_REASON_SAMPLES)) {
+    const selection = policySelection(t);
+    change(selection);
+    const { reasons } = policy.evaluateClaudeProfileEligibility(selection);
+    assert.ok(reasons.includes(reason), `${reason}: the sample gives ${reasons.join(',')}`);
+    const line = sessionModule
+      .claudeProfileGuidance(selection, reasons)
+      .find((text) => text.startsWith(`profile ${reason}: `));
+    assert.ok(line, `goal 7: no guidance line for ${reason} (${reasons.join(',')})`);
+    if (
+      !classification.has(reason) &&
+      !['critical-signal', 'role', 'effort-tier', 'child-value'].includes(reason)
+    )
+      assert.match(
+        line,
+        /^profile [a-z-]+: field .+; takes .+; next: .+$/u,
+        `goal 7 ${reason}: ${line}`,
+      );
+  }
+});
+
 test('the input refusal of an allowed classification keeps its sentence (KNU-FRICTION R7)', (t) => {
   for (const [mutate, expected] of [
     [
@@ -1945,7 +2213,11 @@ test('the input refusal of an allowed classification keeps its sentence (KNU-FRI
   ]) {
     const f = fixture(t);
     mutate(f);
-    assert.equal(registrationRefusal(f), expected);
+    // The refusal line keeps its sentence; the invalid-input guidance line follows it (KNU-CFG 14③ goal 7).
+    assert.deepEqual(registrationRefusal(f).split('\n'), [
+      expected,
+      'profile invalid-input: field each nativeRequest field the input issues name (none named: the times, digests or envelope the registration fills); takes the value each issue states; next: correct those prepare spec fields and prepare again',
+    ]);
   }
 });
 
@@ -3293,7 +3565,12 @@ for (const [name, reason, mutate] of gates)
       });
       const restore = mutate(event, f, t);
       try {
-        return denial(handle(f, event));
+        // The foreign session/root refusal names this case's root and session ids (KNU-CFG 14③ goal 11).
+        return denial(handle(f, event))
+          ?.replaceAll(realpathSync(f.root), '<root>')
+          .replaceAll(f.root, '<root>')
+          .replaceAll(event.session_id, '<session>')
+          .replaceAll(f.event.session_id, '<task-session>');
       } finally {
         if (typeof restore === 'function') restore();
         t.mock.timers.reset();
@@ -3476,8 +3753,9 @@ function guarded(run) {
 }
 const denied = (run) => guarded(run).hookSpecificOutput?.permissionDecision === 'deny';
 
-// Implementation is the Parent's own work (D-OSS-35): no child writes, so the guard never holds the
-// main thread back, whatever a leftover lease file names; it still keeps subagents off native evidence.
+// Implementation is the Parent's own work (D-OSS-35): no child writes, so a leftover lease file holds nothing back and
+// a dispatched task without a launch record binds nothing (KNU-CFG 14③ goal 6 asks only for open packets and launched
+// tasks); the guard still keeps subagents off native evidence.
 test('executor retirement: file guard allows main-thread edits whatever the lease file says', (t) => {
   const f = setup(t);
   handle(f);
@@ -5102,7 +5380,8 @@ test('a quote-check output is refused for a task that is not a researcher settle
 
 // ---- Adapter identity follows the modules the registry loads (OSS-RL P2 RED 4). ----
 // The source digest covers the static import closure of the registry and the task helper, wherever
-// those modules live, and the dispatcher the hooks run them through (13 R7). A change to another
+// those modules live, and the dispatcher the hooks run them through (13 R7). The file guard reads the open review
+// packets, so review-packet-open is in it (KNU-CFG 14③ goal 6). A change to another
 // script in the two agent directories is recorded at settlement and refused nowhere.
 const SCRIPTS_ROOT = resolve(import.meta.dirname, '../../../..');
 const IDENTITY_CLOSURE = [
@@ -5110,6 +5389,7 @@ const IDENTITY_CLOSURE = [
   'scripts/agents/claude/native-session-evidence.mjs',
   'scripts/agents/claude/native-session.mjs',
   'scripts/agents/claude/native-task-helper.mjs',
+  'scripts/agents/claude/review-packet-open.mjs',
   'scripts/agents/claude/session-preflight.mjs',
   'scripts/agents/claude/workflow-entry.mjs',
   'scripts/agents/common/adapter-contract.mjs',
@@ -5501,4 +5781,266 @@ test('the SessionStart baseline runs after the session check and keeps its outpu
   );
   assert.equal(thrown.status, 0, thrown.stderr);
   assert.equal(thrown.stdout, copiedExpected);
+});
+
+// KNU-CFG 14③ goal 4 (S141 K2): PermissionDenied (the auto classifier denied a call PreToolUse recorded) leaves a
+// denial record on the task whose latest attempt is that tool_use_id, and PreToolUse then takes the same input once
+// more under a new tool_use_id. Any other call of an attempted task stays `task already attempted`.
+const NO_VERDICT = 'Auto mode could not evaluate this action and is blocking it for safety';
+const deniedEvent = (f, patch = {}) => ({
+  hook_event_name: 'PermissionDenied',
+  session_id: f.event.session_id,
+  cwd: f.root,
+  permission_mode: 'auto',
+  tool_name: 'Agent',
+  tool_input: f.registered.invocation,
+  tool_use_id: 'tool-1',
+  reason: NO_VERDICT,
+  ...patch,
+});
+const attemptOf = (f) =>
+  JSON.parse(readFileSync(join(f.registered.evidenceDirectory, 'attempt.json'), 'utf8'));
+
+test('a call the auto classifier denied is taken once more with the same input (KNU-CFG 14③ goal 4)', (t) => {
+  const f = setup(t);
+  assert.deepEqual(handle(f), {});
+  // The hook never asks for a retry: Claude Code ignores it for a no-verdict denial.
+  assert.deepEqual(handle(f, deniedEvent(f)), {});
+  const retried = handle(f, { ...f.event, tool_use_id: 'tool-2' });
+  assert.equal(denial(retried), undefined, denial(retried));
+  assert.equal(attemptOf(f).toolUseId, 'tool-2');
+  // The retry is the latest attempt now and has no denial record.
+  assert.match(
+    denial(handle(f, { ...f.event, tool_use_id: 'tool-3' })) ?? '',
+    /task already attempted/u,
+  );
+  finish(f, {}, {});
+  const status = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
+  assert.equal(
+    status.observation.valid,
+    false,
+    'PostToolUse of the first call id is not the attempt',
+  );
+});
+
+test('a retried call the auto classifier denies again is taken once more again (KNU-CFG 14③ goal 4)', (t) => {
+  const f = setup(t);
+  handle(f);
+  handle(f, deniedEvent(f));
+  assert.equal(denial(handle(f, { ...f.event, tool_use_id: 'tool-2' })), undefined);
+  handle(f, deniedEvent(f, { tool_use_id: 'tool-2' }));
+  const third = handle(f, { ...f.event, tool_use_id: 'tool-3' });
+  assert.equal(denial(third), undefined, denial(third));
+  assert.equal(attemptOf(f).toolUseId, 'tool-3');
+  assert.match(
+    denial(handle(f, { ...f.event, tool_use_id: 'tool-4' })) ?? '',
+    /task already attempted/u,
+  );
+});
+
+test('a retried call that completes under its new tool_use_id settles (KNU-CFG 14③ goal 4)', (t) => {
+  const f = setup(t);
+  handle(f);
+  handle(f, deniedEvent(f));
+  const retry = { ...f.event, tool_use_id: 'tool-2' };
+  assert.equal(denial(handle(f, retry)), undefined);
+  f.event = retry;
+  finish(f);
+  const status = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
+  assert.equal(status.observation.valid, true, status.errors.join(','));
+});
+
+test('an attempted task without a denial record of its latest attempt stays task already attempted (KNU-CFG 14③ goal 4 control)', (t) => {
+  for (const [label, act] of [
+    ['no denial', () => {}],
+    ['a denial of another tool_use_id', (f) => handle(f, deniedEvent(f, { tool_use_id: 'other' }))],
+    [
+      'a denial from another session',
+      (f) => handle(f, deniedEvent(f, { session_id: randomUUID() })),
+    ],
+    ['a denial of another tool', (f) => handle(f, deniedEvent(f, { tool_name: 'Bash' }))],
+  ]) {
+    const f = setup(t);
+    handle(f);
+    act(f);
+    assert.match(
+      denial(handle(f, { ...f.event, tool_use_id: 'tool-2' })) ?? '',
+      /task already attempted/u,
+      label,
+    );
+    assert.equal(attemptOf(f).toolUseId, 'tool-1', label);
+  }
+});
+
+test('a denied attempt retried with the other input form stays task already attempted (KNU-CFG 14③ goal 4 control)', (t) => {
+  for (const [first, second] of [
+    [(f) => f.registered.invocation, (f) => shortInput(f.registered.invocation)],
+    [(f) => shortInput(f.registered.invocation), (f) => f.registered.invocation],
+  ]) {
+    const f = setup(t);
+    handle(f, { ...f.event, tool_input: first(f) });
+    handle(f, deniedEvent(f, { tool_input: first(f) }));
+    assert.match(
+      denial(handle(f, { ...f.event, tool_use_id: 'tool-2', tool_input: second(f) })) ?? '',
+      /task already attempted/u,
+    );
+  }
+});
+
+// KNU-CFG 14③ goal 6 (S141 K4, D-KC-18): the file guard asks (`ask`, never allow) before a main-thread Edit, Write or
+// NotebookEdit of a path an open review packet of this checkout binds, or a path a launched, uncompleted native task of
+// this checkout compares at settlement (`unattributable-change`). Every other write is left alone.
+const PACKET_DIR = '.artifacts/tools/claude-review-packets';
+function plantPacket(
+  root,
+  { reviewId = 'a0000001-00000001', files, settled = false, launched = true, expiresAt } = {},
+) {
+  root = realpathSync(root);
+  mkdirSync(join(root, PACKET_DIR), { recursive: true });
+  writeFileSync(
+    join(root, PACKET_DIR, `${reviewId}.inputs.json`),
+    JSON.stringify({
+      schema: 'claude-review-inputs/v1',
+      reviewId,
+      files: files ?? { 'sample.txt': `sha256:${'1'.repeat(64)}` },
+    }),
+  );
+  writeFileSync(join(root, PACKET_DIR, `${reviewId}.open.json`), JSON.stringify({ reviewId }));
+  const taskId = randomUUID();
+  const dir = join(root, '.artifacts/tools/claude-native', taskId);
+  mkdirSync(dir, { recursive: true });
+  const prompt = `Review.\nKNU_REVIEW_PACKET_FILE:${PACKET_DIR}/${reviewId}.json sha256:${'0'.repeat(64)}\nRead it first.`;
+  writeFileSync(
+    join(dir, 'task.json'),
+    JSON.stringify({
+      record: {
+        version: 1,
+        taskId,
+        root,
+        sessionId: randomUUID(),
+        prompt,
+        input: {
+          nativeRequest: {
+            issuedAt: new Date(Date.now() - 60_000).toISOString(),
+            expiresAt: expiresAt ?? new Date(Date.now() + 15 * 60_000).toISOString(),
+            task: { role: 'knu_reviewer' },
+          },
+        },
+      },
+      invocation: { subagent_type: 'knu_reviewer', prompt },
+    }),
+  );
+  if (launched) writeFileSync(join(dir, 'launch.json'), '{}');
+  if (settled)
+    writeFileSync(join(root, PACKET_DIR, `${reviewId}.settled.json`), JSON.stringify({ taskId }));
+  return { reviewId, taskId };
+}
+const asked = (run) => {
+  const out = guarded(run).hookSpecificOutput;
+  return out?.permissionDecision === 'ask' ? out.permissionDecisionReason : null;
+};
+
+test('file guard asks before a main-thread write to a path an open review packet binds (KNU-CFG 14③ goal 6)', (t) => {
+  const f = setup(t);
+  const { reviewId, taskId } = plantPacket(f.root);
+  for (const tool of ['Edit', 'Write', 'NotebookEdit']) {
+    const reason = asked(runGuard(f.root, fileEvent(f, tool, join(f.root, 'sample.txt'))));
+    assert.ok(reason, `${tool}: ask`);
+    for (const part of [reviewId, taskId, 'sample.txt', 'open review packet', 'settle', 'discard'])
+      assert.ok(reason.includes(part), `${tool}: ${part} in ${reason}`);
+  }
+  assert.deepEqual(guarded(runGuard(f.root, fileEvent(f, 'Write', join(f.root, 'other.txt')))), {});
+});
+
+test('file guard asks before a main-thread write a launched, uncompleted native task compares at settlement (KNU-CFG 14③ goal 6)', (t) => {
+  const f = launchedChild(t);
+  for (const path of ['sample.txt', 'new.md']) {
+    const reason = asked(runGuard(f.root, fileEvent(f, 'Write', join(f.root, path))));
+    assert.ok(reason, `${path}: ask`);
+    for (const part of [f.registered.taskId, path, 'unattributable-change', 'settle', 'discard'])
+      assert.ok(reason.includes(part), `${path}: ${part} in ${reason}`);
+  }
+  // An ignored path is outside the settlement inventory.
+  assert.deepEqual(
+    guarded(runGuard(f.root, fileEvent(f, 'Write', join(f.root, '.artifacts/notes.md')))),
+    {},
+  );
+});
+
+test('file guard asks before any main-thread write while an open review packet has an unreadable inputs manifest (KNU-CFG 14③ goal 6)', (t) => {
+  const f = setup(t);
+  const { reviewId, taskId } = plantPacket(f.root);
+  writeFileSync(join(realpathSync(f.root), PACKET_DIR, `${reviewId}.inputs.json`), '{');
+  for (const path of ['sample.txt', 'other.txt']) {
+    const reason = asked(runGuard(f.root, fileEvent(f, 'Write', join(f.root, path))));
+    assert.ok(reason, `${path}: ask`);
+    for (const part of [reviewId, taskId, 'inputs manifest unreadable'])
+      assert.ok(reason.includes(part), `${path}: ${part} in ${reason}`);
+  }
+});
+
+test('file guard asks before a main-thread write to an ignored file a launched task reads (KNU-CFG 14③ goal 6)', (t) => {
+  const f = setup(t, (g) => {
+    writeFileSync(join(g.root, '.git/info/exclude'), '.artifacts/\nnotes.local\n');
+    writeFileSync(join(g.root, 'notes.local'), 'before');
+    g.input.nativeRequest.task.readScope = ['sample.txt', 'notes.local'];
+  });
+  handle(f);
+  handle(f, {
+    ...f.event,
+    hook_event_name: 'PostToolUse',
+    tool_response: {
+      status: 'async_launched',
+      agentId: 'scope-child',
+      resolvedModel: f.options.expectedResolvedModel,
+      prompt: f.registered.invocation.prompt,
+    },
+  });
+  assert.ok(existsSync(join(f.registered.evidenceDirectory, 'launch.json')));
+  const reason = asked(runGuard(f.root, fileEvent(f, 'Write', join(f.root, 'notes.local'))));
+  assert.ok(reason, 'notes.local: ask');
+  for (const part of [f.registered.taskId, 'notes.local', 'unattributable-change'])
+    assert.ok(reason.includes(part), `${part} in ${reason}`);
+  // An ignored path the read scope does not name stays outside the settlement inventory.
+  assert.deepEqual(
+    guarded(runGuard(f.root, fileEvent(f, 'Write', join(f.root, '.artifacts/notes.md')))),
+    {},
+  );
+});
+
+test('file guard leaves writes alone once the task completed or was released (KNU-CFG 14③ goal 6 control)', (t) => {
+  const done = launchedChild(t, 'done-child');
+  handle(done, done.stop);
+  done.notify();
+  completeClaudeNativeTask(done.registered.taskId, {}, { root: done.root });
+  assert.ok(existsSync(join(done.registered.evidenceDirectory, 'completion.json')));
+  assert.deepEqual(
+    guarded(runGuard(done.root, fileEvent(done, 'Write', join(done.root, 'sample.txt')))),
+    {},
+  );
+  const released = launchedChild(t, 'released-child');
+  releaseClaudeNativeTask(released.registered.taskId, { root: released.root, ended: true });
+  assert.deepEqual(
+    guarded(
+      runGuard(released.root, fileEvent(released, 'Write', join(released.root, 'sample.txt'))),
+    ),
+    {},
+  );
+});
+
+test('file guard leaves writes alone for a closed or expired unlaunched packet and keeps the subagent deny (KNU-CFG 14③ goal 6 control)', (t) => {
+  const f = setup(t);
+  plantPacket(f.root, { reviewId: 'a0000002-00000002', settled: true });
+  plantPacket(f.root, {
+    reviewId: 'a0000003-00000003',
+    launched: false,
+    expiresAt: new Date(Date.now() - 60_000).toISOString(),
+  });
+  assert.deepEqual(
+    guarded(runGuard(f.root, fileEvent(f, 'Write', join(f.root, 'sample.txt')))),
+    {},
+  );
+  const child = { agent_id: 'child-1', agent_type: 'knu_explorer' };
+  const evidence = join(f.registered.evidenceDirectory, 'completion.json');
+  assert.ok(denied(runGuard(f.root, fileEvent(f, 'Write', evidence, child))));
 });
