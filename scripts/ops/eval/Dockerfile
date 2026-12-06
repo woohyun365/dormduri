@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-# Eval trial image (OSS-EVAL plan 3.1, E1 runner goal 5). Build context: `repo/` (the repository copy at the base
-# commit, goal 3) and `runner/` (the runner files). The Node pin is the app Dockerfile pin (a test binds them).
+# Eval trial image. Build context: `repo/` (the repository copy at the base commit, repo-copy.mjs) and `runner/` (the
+# runner files). The Node pin is the app Dockerfile pin (a test binds them).
 ARG NODE_IMAGE=node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
 
 FROM ${NODE_IMAGE}

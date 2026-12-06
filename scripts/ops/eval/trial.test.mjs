@@ -99,7 +99,7 @@ test("a --concurrency other than the record's is refused before any trial", asyn
   assert.deepEqual(backend.calls, []);
 });
 
-// Goal 1 RED: each input breaks exactly one of `run` checks 1 to 4. The trial is invalid(condition-drift), compose is
+// Each input breaks exactly one of `run` checks 1 to 4. The trial is invalid(condition-drift), compose is
 // not started and the executor is not called.
 const driftCases = [
   {

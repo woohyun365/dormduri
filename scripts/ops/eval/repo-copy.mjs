@@ -1,6 +1,6 @@
-// The repository copy that goes into the eval image (E1 runner goal 3): a clone of the checkout at the base commit
-// that keeps no other ref, no reflog and no remote, so a commit after the base (an E3 task's merge commit) is not in
-// the copy. The copy keeps one local branch at the base (COPY_BRANCH, Owner 2026-12-06 answer 1).
+// The repository copy that goes into the eval image: a clone of the checkout at the base commit that keeps no other ref,
+// no reflog and no remote, so a commit after the base (a task's merge commit) is not in the copy. The copy keeps one
+// local branch at the base (COPY_BRANCH).
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, sep } from 'node:path';

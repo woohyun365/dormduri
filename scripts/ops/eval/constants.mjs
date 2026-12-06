@@ -1,5 +1,5 @@
 // Runner-version constants of the eval runner. Every value the executor receives comes from a trial spec field or from
-// this file (input channel table, OSS-EVAL plan 3.1). This file is part of the runner digest, so a spec built for one
+// this file (README `Executor 입력` table). This file is part of the runner digest, so a spec built for one
 // runner version refuses another (`run` check 3).
 export const CONTAINER = Object.freeze({
   repo: '/work/repo',
@@ -16,7 +16,7 @@ export const TIMEOUT_EXIT = 124;
 export const HIDDEN_TEST_SECONDS = 600;
 
 // The repository copy keeps one local branch at the base commit: the repository's Claude native harness refuses a
-// detached HEAD (Owner 2026-12-06 answer 1).
+// detached HEAD.
 export const COPY_BRANCH = 'eval-base';
 
 export const KEY_VARIABLE = 'ANTHROPIC_API_KEY';
@@ -28,8 +28,7 @@ export const CONSTANT_ENV = Object.freeze({
   HOME: CONTAINER.home,
 });
 
-// Output format (stream JSON lines) and the question answer path: an MCP permission prompt tool baked into the image
-// (Owner 2026-12-06 answers 2 and 3 add these to the `claude -p` argument row).
+// Output format (stream JSON lines) and the question answer path: an MCP permission prompt tool baked into the image.
 export const OUTPUT_FORMAT_ARGS = Object.freeze(['--output-format', 'stream-json', '--verbose']);
 export const ANSWER_SERVER = 'eval';
 export const ANSWER_TOOL = 'answer';
@@ -57,7 +56,7 @@ export const LABELS = Object.freeze({
 
 export const COMPOSE_TOKEN = /^[a-z0-9]{1,24}$/u;
 
-// The `API secret key` pattern of scripts/git/tracked-scope.mjs (not exported there, D-KC-9). A test binds the two
+// The `API secret key` pattern of scripts/git/tracked-scope.mjs (not exported there). A test binds the two
 // sources.
 export const API_SECRET_KEY_PATTERN = /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{32,}/u;
 

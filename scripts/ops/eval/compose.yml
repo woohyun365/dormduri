@@ -1,4 +1,4 @@
-# Compose project of one eval trial (OSS-EVAL plan 3.1, E1 runner goal 4). The runner sets the EVAL_* values and
+# Compose project of one eval trial. The runner sets the EVAL_* values and
 # names the project eval-<run>-<trial>; cleanup is only `docker compose -p <project> down -v`. The trial service gets
 # its env per call (the key and the runner constants), not here. The db pin is the docker-compose.dev.yml pin.
 services:

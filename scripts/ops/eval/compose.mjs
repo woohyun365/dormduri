@@ -1,4 +1,4 @@
-// The compose project of one trial (E1 runner goal 4): its name and a reader for the runner's compose.yml. The reader
+// The compose project of one trial: its name and a reader for the runner's compose.yml. The reader
 // accepts only the YAML the file uses (block maps and lists, flow lists of scalars, quoted or plain scalars,
 // comments), so a static check of the file reads what Docker Compose reads.
 import { COMPOSE_TOKEN } from './constants.mjs';

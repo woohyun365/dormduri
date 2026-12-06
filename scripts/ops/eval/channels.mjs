@@ -1,4 +1,4 @@
-// The executor's input channels (OSS-EVAL plan 3.1 input channel table, Owner 9): every value of the `claude -p` call
+// The executor's input channels (README `Executor 입력` table): every value of the `claude -p` call
 // comes from a spec field (through the verified contents of `run` check 4) or a runner-version constant. The host side
 // of the answer path also lives here: it answers the questions the in-container answer server writes to the exchange
 // directory from the verified Owner answer table.

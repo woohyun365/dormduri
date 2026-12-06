@@ -1,4 +1,4 @@
-// Host-side boundaries of the eval runner: the key env file (E1 runner goal 2) and the --output directory (goal 11).
+// Host-side boundaries of the eval runner: the key env file and the --output directory.
 // An error names the rule, never the file content, so the key value cannot reach a screen or a log.
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';

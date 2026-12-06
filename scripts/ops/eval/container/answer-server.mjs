@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The question answer path of an eval trial (Owner 2026-12-06 answer 2): a stdio MCP server whose one tool is the
+// The question answer path of an eval trial: a stdio MCP server whose one tool is the
 // `claude -p --permission-prompt-tool`. Claude Code offers AskUserQuestion in print mode only with such a permission
 // host. A question goes to the host runner through the exchange directory of the output mount and the host's answer
 // (from the verified Owner answer table) comes back as `{"behavior":"allow","updatedInput":{questions, answers}}`.

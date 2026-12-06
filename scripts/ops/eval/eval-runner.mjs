@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Eval runner of the orchestration evaluation harness (OSS-EVAL plan 3.1, E1 runner contract). Two commands:
+// Eval runner of the orchestration evaluation harness. Two commands:
 //
 //   node scripts/ops/eval/eval-runner.mjs build --base <sha> --claude-version <x.y.z>
 //        [--install-command <command>] [--checkout <path>] --output <dir>

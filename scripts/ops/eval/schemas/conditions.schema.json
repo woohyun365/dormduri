@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "scripts/ops/eval/schemas/conditions.schema.json",
   "title": "Eval condition record",
-  "description": "conditions.json of one stage, written before its first run and kept until the stage ends (OSS-EVAL plan 3.1, execution conditions).",
+  "description": "conditions.json of one stage, written before its first run and kept until the stage ends (README `실행 조건`).",
   "type": "object",
   "properties": {
     "schemaVersion": {

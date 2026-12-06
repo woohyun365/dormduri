@@ -1,7 +1,7 @@
-// `run` checks 1 to 4 of the eval runner (OSS-EVAL plan 3.1, execution conditions), before any trial work. A trial
+// `run` checks 1 to 4 of the eval runner (README `실행 조건`), before any trial work. A trial
 // that fails one is invalid(condition-drift): compose does not start and the executor is not called. A trial that
 // passes gets the verified contents of its content-address fields, and the runner uses only those bytes afterwards
-// (Owner 10), so a file changed after the check cannot reach the container, the executor or the judgment.
+// so a file changed after the check cannot reach the container, the executor or the judgment.
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
@@ -52,7 +52,7 @@ function readSpec(path, name) {
   return { bytes, spec };
 }
 
-// Sameness groups (plan 3.1): within each scope the specs agree on the listed fields.
+// Sameness groups: within each scope the specs agree on the listed fields.
 function samenessViolation(stage, entries) {
   const groups = new Map();
   const add = (key, fields, entry) => {

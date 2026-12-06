@@ -1,7 +1,7 @@
-// Trial orchestration of the eval runner `run` command (OSS-EVAL plan 3.1, E1 runner goals 1 and 6 to 10). One trial:
-// `run` checks 1 to 4 → compose up → trial inputs → preflight → `claude -p` (answers, 429 backoff, caps) → checks
-// (answer leak, hidden test, scope) → key scan → identifier mask → export → `down -v`. The backend owns docker (or
-// the test stand-in); this file owns the order and the judgments.
+// Trial orchestration of the eval runner `run` command. One trial: `run` checks 1 to 4, then per attempt compose up →
+// trial inputs → preflight → `claude -p` (answers, caps) → checks (answer leak, collect, hidden test) → `down -v`, with
+// 429 backoff between attempts; after the last attempt: output mount entries → key scan → identifier mask → records →
+// key scan → export. The backend owns docker (or the test stand-in); this file owns the order and the judgments.
 import { spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -77,7 +77,7 @@ async function execJson(backend, project, command, env, stdin) {
   return { exitCode: run.exitCode, value };
 }
 
-// The identifier mask of 14② through its CLI; the transcript stays one JSON object per line.
+// The repository identifier mask (common:identifier-mask) through its CLI; the transcript stays one JSON object per line.
 export function maskText(text, { repoRoot = REPO_ROOT } = {}) {
   const run = spawnSync(process.execPath, MASK_COMMAND, {
     cwd: repoRoot,
