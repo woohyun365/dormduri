@@ -189,15 +189,17 @@ function validateMajorGroups(config) {
   }
 }
 
-// Renovate merges a non-major update itself once CI summary passes and the branch is up to date with dev. GitHub
-// auto-merge (platformAutomerge) is off because it can merge a branch that is behind dev.
+// Renovate turns on GitHub auto-merge (platformAutomerge) for a non-major update PR, and GitHub merges it as soon as CI
+// summary passes and the branch is up to date with dev: the dev ruleset requires an up-to-date branch, so GitHub does not
+// merge a branch that is behind dev. rebaseWhen is behind-base-branch because with platformAutomerge the auto value no
+// longer guarantees that Renovate rebases a branch that falls behind dev.
 function validateAutomerge(config) {
   if (config.automerge !== false) throw new TypeError('top-level automerge must stay false');
   if (config.automergeType !== 'pr') throw new TypeError('automergeType must be pr');
   if (config.automergeStrategy !== 'squash')
     throw new TypeError('automergeStrategy must be squash');
-  if (config.platformAutomerge !== false) throw new TypeError('platformAutomerge must be false');
-  if (['conflicted', 'never'].includes(config.rebaseWhen)) {
+  if (config.platformAutomerge !== true) throw new TypeError('platformAutomerge must be true');
+  if (config.rebaseWhen !== 'behind-base-branch') {
     throw new TypeError('rebaseWhen must keep automerge branches up to date with dev');
   }
   if (config.vulnerabilityAlerts?.automerge !== undefined) {
@@ -363,7 +365,9 @@ function validateMinimumReleaseAgeBehaviour(config) {
 // Renovate opens update branches and merges them only in the nightly KST window, so a daytime human PR does not have to
 // catch up with dev and rerun CI after each Renovate merge. A row a person ticks in the Dependency Dashboard still opens
 // outside the window, because a Dashboard check forces the PR past the schedule. updateNotScheduled false keeps open branches still outside the
-// window. automergeSchedule binds the merge time only because platformAutomerge is false (Renovate merges in its own run).
+// window. With platformAutomerge Renovate enables the GitHub auto-merge when it creates the PR, so automergeSchedule does
+// not bind the merge time: the merge follows the in-window rebase and CI, and may land just after the window closes.
+// automergeSchedule still applies when Renovate falls back to its own merge.
 // Vulnerability alerts keep Renovate's default empty schedule (they skip the schedule) and set automergeSchedule to at any
 // time (without it they would inherit the nightly window), so security fixes open and merge whenever a run finds them. stopUpdatingLabel names the label that a person adds to a Renovate PR that
 // needs a human fix, so Renovate stops rebasing and updating it.

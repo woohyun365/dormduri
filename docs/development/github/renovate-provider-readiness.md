@@ -21,7 +21,8 @@ Settings의 목표와 마지막 확인 값은 [Remote repository settings](./rem
 - Repository scope: `woohyun365/dormduri` 하나
 - Product: Renovate Only; IaC 비활성
 - Repository config: `renovate.json.enabled=true`, npm·`github-actions`·`dockerfile`·`docker-compose`·`nodenv`·`custom.regex`(workflow build 도구 image) manager, base `dev`,
-  security·patch·minor·Docker digest PR의 Renovate 자체 merge(`automergeType: "pr"`, `platformAutomerge: false`)
+  security·patch·minor·Docker digest PR의 GitHub 자동 merge(`automergeType: "pr"`, `platformAutomerge: true`,
+  `rebaseWhen: "behind-base-branch"`)
 - Portal: Dependency Updates ON, Silent mode OFF, Automated PRs ON, Require config file ON, onboarding PR OFF
 - Dashboard: [Issue #353](https://github.com/woohyun365/dormduri/issues/353)
 - Verified PR: #354, `renovate/web-test-storybook` → `dev`, full CI green 후 squash merge
@@ -131,7 +132,8 @@ Suspend, repository access 변경을 수행하지 않는다.
 - Job log를 operator가 열람할 수 없거나 Suspend·Uninstall owner가 없다.
 - Catalog·manifest·lockfile과 image·workflow owner 파일 밖의 source 변경이 dependency PR에 포함된다.
 - PR base가 `dev`가 아니다.
-- Major·GitHub Actions digest PR에 자동 merge가 걸리거나 `platformAutomerge`가 켜진다.
+- Major·GitHub Actions digest PR에 자동 merge가 걸리거나, `dev` ruleset의 최신 branch 요구(strict)가 꺼진다. 그러면 GitHub
+  자동 merge가 뒤처진 branch를 merge할 수 있다.
 
 ## Suspend, uninstall, rollback
 
@@ -146,5 +148,5 @@ Suspend, repository access 변경을 수행하지 않는다.
 6. 열린 Renovate branch·PR은 provenance를 확인한 뒤 close한다.
 
 Rollback 전후에 어느 ecosystem도 updater owner가 0개 또는 2개인 상태를 기본 branch에 merge하지 않는다. 자동 merge만 즉시
-멈출 때도 1번 Suspend 또는 Portal Dependency Updates OFF를 쓴다(GitHub Allow auto-merge OFF로는 Renovate 자체 merge가
-멈추지 않는다).
+멈출 때도 1번 Suspend 또는 Portal Dependency Updates OFF를 쓰고, 열린 Renovate PR에 걸린 GitHub 자동 merge를 끈다
+([자동 merge 멈춤](./dependency-updates.md#자동-merge-멈춤)).

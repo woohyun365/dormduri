@@ -28,14 +28,16 @@
 ## Routine Renovate flow
 
 1. Renovate가 non-major update(npm owner group, GitHub Actions, image)와 security update PR을 직접 연다. Renovate가 스스로 하는
-   branch 생성·갱신과 자동 merge는 매일 밤 22~07시 KST에만 하고, security update는 시간대와 상관없이 열고 merge한다. Dashboard에서 체크한 줄(3단계)은
+   branch 생성·갱신(rebase)은 매일 밤 22~07시 KST에만 하고, merge는 그 뒤 CI가 끝나면 GitHub 자동 merge로 된다(07시를 조금
+   넘길 수 있다). Security update는 시간대와 상관없이 열고 merge한다. Dashboard에서 체크한 줄(3단계)은
    시간대 밖에서도 다음 run에서 열린다. Patch·minor는 release 뒤 3일을 기다린다. Docker image digest update는 그 tag가
    Docker Hub에 push된 뒤 3일을 기다린다. Dashboard에 lookup 경고
    ("Some release(s) did not have a releaseTimestamp …")가 보이면 tag의 release timestamp를 받지 못한 run(Docker Hub tags API
    실패 등)에서 digest update가 대기 없이 올라왔을 수 있다
    ([자동 merge 경계](../../architecture/platform/dependency-automation.md#자동-merge-경계)).
-2. Security·patch·minor PR과 Docker image digest PR은 `CI summary`가 통과하고 `dev`에 최신이면 Renovate가 squash merge한다.
-   `dev`가 움직이면 Renovate가 시간대 안 run에서 branch를 rebase하고 CI가 다시 돈다. 사람은 이 PR을 merge하지 않는다.
+2. Security·patch·minor PR과 Docker image digest PR은 Renovate가 PR에 건 GitHub 자동 merge로 `CI summary`가 통과하고 `dev`에
+   최신이면 바로 squash merge된다. `dev`가 움직이면 Renovate가 시간대 안 run에서 branch를 rebase하고 CI가 다시 돈다. 사람은 이
+   PR을 merge하지 않는다.
 3. Major와 pnpm 승인 줄은 [Dependency Dashboard #353](https://github.com/woohyun365/dormduri/issues/353)에서 한 후보만 체크해
    PR을 연다. pnpm은 아래 [pnpm package-manager 변경](#pnpm-package-manager-변경)의 비교를 먼저 한다.
    `Create all pending approval PRs at once`는 체크하지 않는다. 취약점을 고치는 version이 major뿐인 security update PR은
@@ -122,11 +124,13 @@ bounded resource retry와 exact-candidate fallback을 따른다.
 
 ## 자동 merge 멈춤
 
-merge를 하는 것은 Renovate뿐이므로 Renovate를 멈춘다.
+자동 merge를 거는 것은 Renovate이고 merge하는 것은 GitHub 자동 merge다. Renovate를 멈춰도 열린 PR에 걸린 자동 merge는
+남으므로 둘 다 멈춘다.
 
 1. Mend Portal Dependency Updates를 OFF로 하거나 GitHub App을 Suspend한다.
-2. `gh api repos/woohyun365/dormduri --jq .allow_auto_merge`가 `false`인지 확인한다. GitHub에 걸린 자동 merge가 없다는
-   뜻이다. Allow auto-merge OFF만으로는 Renovate 자체 merge가 멈추지 않는다.
+2. 자동 merge가 걸린 열린 Renovate PR을 찾아
+   (`gh pr list --author app/renovate --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest) | .number'`) PR마다
+   `gh pr merge <번호> --disable-auto`로 끄고, 같은 목록이 비었는지 다시 확인한다.
 3. 계속 멈출 group은 `renovate.json`에서 그 group의 `automerge`를 `false`로 바꾸는 사람 PR을 `dev`에 merge한 뒤 Renovate를
    다시 켠다. 이미 merge된 PR은 revert PR로 되돌린다.
 

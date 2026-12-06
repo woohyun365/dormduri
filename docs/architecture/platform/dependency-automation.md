@@ -150,10 +150,16 @@ pair 하나다. `eslint-major` group이 `eslint`·`@eslint/js` major를 한 승�
 
 ## 자동 merge 경계
 
-Security·patch·minor update와 Docker image digest update는 Renovate가 직접 `dev`에 squash merge한다(`automergeType:
-"pr"`, `platformAutomerge: false`). Renovate는 required check `CI summary`가 통과하고 `dev`에 최신인 branch만 merge하고,
-`dev`가 움직이면 branch를 rebase해 CI를 다시 돈다. GitHub 자동 merge는 뒤처진 branch를 다시 검사하지 않고 merge할 수
-있어 쓰지 않는다. GitHub Actions digest update(같은 tag가 다른 commit을 가리킴)와 major update는 사람이 검토한다.
+Security·patch·minor update와 Docker image digest update는 GitHub 자동 merge로 `dev`에 squash merge된다(`automergeType:
+"pr"`, `automergeStrategy: "squash"`, `platformAutomerge: true`). Renovate가 PR을 만들거나 rebase할 때 그 PR에 GitHub 자동
+merge를 걸고, GitHub는 required check `CI summary`가 통과하고 branch가 `dev`에 최신이면 Renovate run을 기다리지 않고 바로
+merge한다. Renovate 자체 merge는 run마다 대상 branch당 PR 하나만 merge하고 rebase 다음 run을 기다려야 해서 밤 시간대에
+PR이 쌓였다(#1141). Renovate 공식 문서는 GitHub가 base보다 뒤처진 branch를 merge할 수 있다고 적지만, `dev` ruleset
+`dev-integration-gate`가 최신 branch를 요구하므로(strict required status checks) 뒤처진 branch는 merge되지 않는다. 이 ruleset
+값은 자동 merge의 전제다([Remote repository settings](../../development/github/remote-repository-settings.md)). `dev`가
+움직이면 Renovate가 시간대 안 run에서 branch를 rebase하고 CI가 다시 돈다. `rebaseWhen`은 `behind-base-branch`로 둔다.
+공식 문서가 `platformAutomerge`에서는 기본값 `auto`의 뒤처진 branch rebase를 보장하지 않는다고 적기 때문이다. 저장소 설정
+Allow auto-merge는 켜 둔다(GitHub 자동 merge를 쓰려면 저장소에서 켜야 한다). GitHub Actions digest update(같은 tag가 다른 commit을 가리킴)와 major update는 사람이 검토한다.
 자동 merge 규칙은 `packageRules` 맨 앞에 둔다. Renovate는 일치하는 규칙을 순서대로 모두 적용하고 뒤 규칙이 이기므로 한
 group 규칙에 `automerge: false`를 두면 그 group만 멈춘다. Policy test가 이 순서를 단언한다.
 
@@ -161,12 +167,15 @@ Patch·minor는 `minimumReleaseAge` 3일을 기다린다. Security update는 Ren
 `vulnerabilityAlerts.prConcurrentLimit`이 동시 PR 수를 제한한다. `dev` → `main` 승격과 production 배포는 사람이 하고, 승격
 PR은 Owner가 확인한 head SHA로만 merge한다.
 
-Renovate는 갱신 branch를 만들고 자동 merge하는 시점을 매일 밤 22~07시 KST로 모은다(`timezone: "Asia/Seoul"`,
+Renovate는 갱신 branch를 만들고 rebase하는 시점을 매일 밤 22~07시 KST로 모은다(`timezone: "Asia/Seoul"`,
 `schedule`·`automergeSchedule` `* 22-23,0-6 * * *`). `updateNotScheduled: false`라 이미 열린 branch도 시간대 밖에서는 갱신하지
 않는다. 낮에 여는 사람 PR이 Renovate merge 때문에 `dev` 최신화와 CI를 다시 돌리는 일을 줄이려는 것이다. Renovate는 주기
 실행과 webhook으로 run을 돌리고, 시간대 밖 run은 사람 요청 없이 branch를 만들거나 갱신·merge하지 않는다. 사람이 Dependency
 Dashboard에서 체크한 줄(major·pnpm 승인 등)은 예외로, Dashboard 체크가 schedule을 넘어 PR 생성을 강제하므로 시간대 밖에서도 다음 run에서
-열린다. `automergeSchedule`은 `platformAutomerge: false`라 Renovate가 자기 run에서 merge할 때만 지켜진다. 보안 갱신은
+열린다. `platformAutomerge: true`에서는 Renovate가 PR을 만들 때 GitHub 자동 merge를 걸므로 `automergeSchedule`이 merge
+시각을 묶지 못한다(Renovate 공식 문서). merge는 시간대 안 rebase 뒤 CI가 끝날 때 일어나므로 시간대에 모이지만, 07시 직전에
+rebase한 PR은 07시를 조금 넘겨 merge될 수 있다(Owner 2026-12-06, #1142). 낮에 사람 PR이 merge되면 Renovate branch는 뒤처져
+다음 시간대까지 merge되지 않는다. `automergeSchedule`은 Renovate가 자체 merge로 돌아갈 때를 위해 남긴다. 보안 갱신은
 Renovate 기본값(`vulnerabilityAlerts`의 `schedule: []`)대로 `schedule`을 건너뛰고, `vulnerabilityAlerts.automergeSchedule`이
 `at any time`이라(두지 않으면 위 시간대를 물려받음) 시간대와 상관없이 열리고 merge된다.
 사람이 고쳐야 하는 Renovate PR에는 `stop-updating` 라벨(`stopUpdatingLabel`)을 붙여 Renovate가 그 branch를 rebase·갱신하지
@@ -192,12 +201,13 @@ info로 낮춘다. Renovate는 `logLevelRemap`을 기본 branch(`main`) 설정�
 renovatebot/renovate#46645 같은 수정을 내면 규칙과 remap을 함께 지운다.
 
 Mend Portal은 Dependency Updates ON, Silent mode OFF, Automated PRs ON, Require config file ON, Create onboarding PRs OFF를
-운영값으로 사용한다. 저장소 Settings의 Allow auto-merge는 OFF로 둔다. Renovate는
+운영값으로 사용한다. 저장소 Settings의 Allow auto-merge는 ON으로 둔다(`platformAutomerge`가 쓴다). Renovate는
 [Dependency Dashboard](https://github.com/woohyun365/dormduri/issues/353)를 갱신하고 major 후보는 owner가 체크한 것만 PR로
 만든다. `create all`은 사용하지 않는다.
 
-자동 merge를 멈출 때는 merge를 하는 Renovate를 멈춘다. Mend Portal Dependency Updates를 OFF로 하거나 GitHub App을
-Suspend하고, 계속 멈출 group은 `renovate.json`에서 그 group의 `automerge`를 끄는 사람 PR로 바꾼다. 이미 merge된 PR은 revert
+자동 merge를 멈출 때는 merge를 거는 Renovate를 멈추고, 열린 Renovate PR에 이미 걸린 GitHub 자동 merge를 끈다. Renovate를
+멈춰도 PR에 걸린 자동 merge는 남기 때문이다. Mend Portal Dependency Updates를 OFF로 하거나 GitHub App을 Suspend하고, 열린
+Renovate PR마다 자동 merge를 끈 뒤([자동 merge 멈춤](../../development/github/dependency-updates.md#자동-merge-멈춤)), 계속 멈출 group은 `renovate.json`에서 그 group의 `automerge`를 끄는 사람 PR로 바꾼다. 이미 merge된 PR은 revert
 PR로 되돌린다.
 
 ## 검증된 provider 경계
