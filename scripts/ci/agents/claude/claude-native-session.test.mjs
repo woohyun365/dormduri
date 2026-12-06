@@ -50,6 +50,7 @@ import {
   writeClaudeReviewPacket,
 } from '../../../agents/claude/native-task-helper.mjs';
 import * as policy from '../../../agents/claude/model-policy.mjs';
+import { buildTaskEnvelope } from '../../../agents/common/intake-policy.mjs';
 // New exports are read through the namespace, so a missing one fails its own test and not the file.
 import * as sessionModule from '../../../agents/claude/native-session.mjs';
 
@@ -1925,6 +1926,156 @@ test('the effort-tier guidance names the bound retry only for a profile that lis
     ],
     `RED 2 (라) effort tier: complex-critical does not admit knu_explorer_xhigh as a retry: ${message}`,
   );
+});
+
+// KNU-CFG 14③ goal 7 (S141 K5): a profile reason outside the classification fields names the field it comes from,
+// the values the decision takes and the next step, one line after the refusal line, which stays as it was.
+test('a profile reason outside the classification fields names its field, the values taken and the next step (KNU-CFG 14③ goal 7)', (t) => {
+  const writing = (f) => {
+    Object.assign(f.input.nativeRequest.task, {
+      writeScope: ['sample.txt'],
+      writeOwner: 'explorer',
+    });
+    f.input.directAssignment.writeOwnership = ['sample.txt'];
+  };
+  const missing = [];
+  for (const [label, mutate, lines] of [
+    [
+      'unknown-profile',
+      (f) => {
+        f.input.nativeRequest.profileId = 'bounded-unknown';
+      },
+      [
+        `profile unknown-profile: field profileId "bounded-unknown"; takes bounded-extraction, bounded-standard, complex-critical; next: choose the profile that takes the task classification (${CLASSIFICATION_TABLE}) and prepare again`,
+      ],
+    ],
+    [
+      'required-facts',
+      (f) => {
+        f.input.nativeRequest.task.facts = f.input.nativeRequest.task.facts.slice(1);
+      },
+      [
+        'profile required-facts: field facts misses source-bound; bounded-extraction takes kind extract with facts source-bound, fixed-input, single-step, output-schema, acceptance, independent-check; next: add each missing fact with the source that shows it and prepare again',
+      ],
+    ],
+    [
+      'known-gaps',
+      (f) => {
+        f.input.nativeRequest.task.knownGaps = ['open question'];
+      },
+      [
+        'profile known-gaps: field knownGaps (1 entry); takes []; next: resolve the gaps that block acceptance before delegating, then prepare again (the helper sets knownGaps [])',
+      ],
+    ],
+    [
+      'read-only and risk-downgrade',
+      (f) => {
+        writing(f);
+        f.input.request = 'sample.txt 배포 설정을 수정해줘.';
+      },
+      [
+        'profile read-only: field writeScope (1 path), writeOwner "explorer"; takes writeScope [] and writeOwner null; next: every KNU role is read-only, so the Parent writes and prepares only the reading with writeScope []',
+        'profile risk-downgrade: field impactRisk low below the request risk high; takes impactRisk high; next: raise impactRisk to the request risk or split the request; a read delegation or a reviewer review without a write scope keeps its declared risk (DA-025, DA-027)',
+      ],
+    ],
+  ]) {
+    const f = fixture(t);
+    mutate(f);
+    const message = registrationRefusal(f);
+    assert.ok(message, `${label}: registered`);
+    const [first, ...rest] = message.split('\n');
+    assert.match(first, /^workflow not ready: [^;]+; profile: [a-z,-]+$/u, `${label}: ${first}`);
+    missing.push(
+      ...lines.filter((line) => !rest.includes(line)).map((line) => `${label}: ${line}`),
+    );
+  }
+  assert.deepEqual(missing, [], 'goal 7: missing guidance lines');
+});
+
+// The selection the registration hands to the policy (workflow-entry nativeAssessment), from a fixture request.
+function policySelection(t, request = 'sample.txt 내용을 분석해줘.') {
+  return {
+    ...structuredClone(fixture(t).input.nativeRequest),
+    envelope: buildTaskEnvelope({ request }),
+    sourceDigest: `sha256:${'a'.repeat(64)}`,
+    configDigest: `sha256:${'b'.repeat(64)}`,
+  };
+}
+// One selection per reason model-policy can give, each changing the eligible bounded-extraction fixture.
+const PROFILE_REASON_SAMPLES = {
+  'implementation-retired': (s) => Object.assign(s.task, { kind: 'build' }),
+  'invalid-input': (s) => Object.assign(s.task, { readScope: [] }),
+  'unknown-profile': (s) => Object.assign(s, { profileId: 'bounded-unknown' }),
+  kind: (s) => Object.assign(s.task, { kind: 'read' }),
+  'impact-risk': (s) => Object.assign(s.task, { impactRisk: 'medium' }),
+  complexity: (s) => Object.assign(s.task, { complexity: 'complex' }),
+  uncertainty: (s) => Object.assign(s.task, { uncertainty: 'uncertain' }),
+  'critical-signal': (s) => {
+    s.profileId = 'complex-critical';
+    s.task.role = 'knu_explorer';
+  },
+  role: (s) => Object.assign(s.task, { role: 'knu_explorer' }),
+  'kind-role': (s) => Object.assign(s.task, { kind: 'review' }),
+  tools: (s) =>
+    Object.assign(s.task, {
+      role: 'knu_researcher',
+      allowedTools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'],
+    }),
+  'required-facts': (s) => Object.assign(s.task, { facts: s.task.facts.slice(1) }),
+  'child-value': (s) => Object.assign(s.task, { childValue: 'none' }),
+  independence: (s) => Object.assign(s.task, { independent: false }),
+  'known-gaps': (s) => Object.assign(s.task, { knownGaps: ['open question'] }),
+  'effort-tier': (s) => Object.assign(s, { profileId: 'bounded-standard' }),
+  'read-only': (s) => Object.assign(s.task, { writeScope: ['sample.txt'], writeOwner: 'explorer' }),
+  'invalid-intake': (s) =>
+    Object.assign(s.envelope, { intent: 'implement', authorizedAction: 'produce-analysis' }),
+  'intake-not-child-ready': (s) =>
+    Object.assign(s, { envelope: buildTaskEnvelope({ request: 'sample.txt 내용을 나열해줘.' }) }),
+  'review-not-authorized': (s) => Object.assign(s.task, { kind: 'review' }),
+  'risk-downgrade': (s) => {
+    s.envelope = buildTaskEnvelope({ request: 'sample.txt 배포 설정을 분석해줘.' });
+    Object.assign(s.task, { writeScope: ['sample.txt'], writeOwner: 'explorer' });
+  },
+};
+
+test('every reason the profile policy can give has a guidance line (KNU-CFG 14③ goal 7)', (t) => {
+  const source = readFileSync(
+    new URL('../../../agents/claude/model-policy.mjs', import.meta.url),
+    'utf8',
+  );
+  const given = new Set(
+    [...source.matchAll(/reasons(?:\.push\(|: \[)'([a-z-]+)'/gu)].map(([, reason]) => reason),
+  );
+  assert.deepEqual(
+    [...given].sort(),
+    Object.keys(PROFILE_REASON_SAMPLES).sort(),
+    'goal 7: a reason model-policy gives needs a sample here and a guidance line',
+  );
+  assert.equal(
+    typeof sessionModule.claudeProfileGuidance,
+    'function',
+    'goal 7: the profile guidance is not exported for this check',
+  );
+  const classification = new Set(['kind', 'impact-risk', 'complexity', 'uncertainty']);
+  for (const [reason, change] of Object.entries(PROFILE_REASON_SAMPLES)) {
+    const selection = policySelection(t);
+    change(selection);
+    const { reasons } = policy.evaluateClaudeProfileEligibility(selection);
+    assert.ok(reasons.includes(reason), `${reason}: the sample gives ${reasons.join(',')}`);
+    const line = sessionModule
+      .claudeProfileGuidance(selection, reasons)
+      .find((text) => text.startsWith(`profile ${reason}: `));
+    assert.ok(line, `goal 7: no guidance line for ${reason} (${reasons.join(',')})`);
+    if (
+      !classification.has(reason) &&
+      !['critical-signal', 'role', 'effort-tier', 'child-value'].includes(reason)
+    )
+      assert.match(
+        line,
+        /^profile [a-z-]+: field .+; takes .+; next: .+$/u,
+        `goal 7 ${reason}: ${line}`,
+      );
+  }
 });
 
 test('the input refusal of an allowed classification keeps its sentence (KNU-FRICTION R7)', (t) => {
