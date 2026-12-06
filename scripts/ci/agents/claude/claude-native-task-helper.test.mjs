@@ -5425,6 +5425,25 @@ test('settle --task writes a Parent reviewer result file or names an unparsed re
   }
 });
 
+// KNU-CFG 14③ goal 19: a Parent reviewer response that is not JSON is review-result-unparsed with where JSON.parse
+// stopped (line, column and offset); a parsed result names no parse error.
+test('settle --task names where an unparsed Parent reviewer response stops being JSON (KNU-CFG 14③ goal 19)', (t) => {
+  const parsed = settledParentReview(t);
+  assert.equal(Object.hasOwn(parsed.status, 'resultParseError'), false, 'a parsed result');
+  const pretty = (template) => JSON.stringify(template, null, 2).replace('"PASS"', '"PA\\qSS"');
+  const unparsed = settledParentReview(t, { response: pretty });
+  const text = unparsed.status.response;
+  const offset = text.indexOf('\\q') + 1;
+  const line = text.slice(0, offset).split('\n').length;
+  const column = offset - text.lastIndexOf('\n', offset - 1);
+  assert.ok(unparsed.status.observationErrors.includes('review-result-unparsed'));
+  assert.equal(
+    unparsed.status.resultParseError,
+    `Bad escaped character in JSON at position ${offset} (line ${line} column ${column}); at line ${line} column ${column} (offset ${offset})`,
+    'goal 19: the settle output names no parse position',
+  );
+});
+
 // P6 ② RED 4: a finished reviewer settlement closes its packet: settle --task of a Parent reviewer and the judgment
 // settle of a native subject reviewer write <reviewId>.settled.json (task id, settle time, valid, observation errors)
 // once. Before the settlement, including a settle refused for a missing completion, there is no such file.

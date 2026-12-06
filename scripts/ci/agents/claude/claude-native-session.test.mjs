@@ -1443,6 +1443,95 @@ test('reviewer completion requires a delivered JSON object, not a falsy JSON val
   assert.equal(completion.valid, false);
   assert.ok(completion.errors.some((error) => /JSON object/.test(error)));
 });
+// KNU-CFG 14③ goal 19: a native subject reviewer result that is not JSON is review-result-unparsed with where JSON.parse
+// stopped, and that place is found for every JSON.parse error: the one JSON.parse names, or the one it leaves out.
+const lineColumn = (text, offset) =>
+  `line ${text.slice(0, offset).split('\n').length} column ${offset - text.lastIndexOf('\n', offset - 1)} (offset ${offset})`;
+const parseMessage = (text) => {
+  try {
+    JSON.parse(text);
+  } catch (error) {
+    return error.message;
+  }
+  return null;
+};
+test('a native subject reviewer result that is not JSON names where it stops being JSON (KNU-CFG 14③ goal 19)', (t) => {
+  const subject = subjectTask(t);
+  handle(subject);
+  finish(subject);
+  const observation = JSON.parse(
+    readFileSync(join(subject.registered.evidenceDirectory, 'completion.json')),
+  );
+  const qa = reviewer(t, subject, reviewPacket(subject, observation.finalSnapshot));
+  handle(qa);
+  const text = '{\n  "verdict": "PA\\qSS"\n}';
+  finish(qa, { content: [{ type: 'text', text }] });
+  const completion = completeClaudeNativeTask(qa.registered.taskId, semanticResult(qa), {
+    root: qa.root,
+  });
+  assert.equal(completion.valid, false);
+  const unparsed = `review-result-unparsed: ${parseMessage(text)}; at ${lineColumn(text, text.indexOf('\\q') + 1)}`;
+  assert.ok(
+    completion.errors.includes(unparsed),
+    `goal 19: no parse position in ${completion.errors.join(' | ')}`,
+  );
+});
+test('the place a text stops being JSON is the one JSON.parse names, or found where it names none (KNU-CFG 14③ goal 19)', () => {
+  assert.equal(
+    typeof sessionModule.claudeJsonFailure,
+    'function',
+    'goal 19: no JSON failure place',
+  );
+  assert.equal(sessionModule.claudeJsonFailure('{"a":[1,{"b":null}]}'), null);
+  const named = /at position (\d+) \(line \d+ column \d+\)$/u;
+  for (const text of [
+    '{"a":"\\x"}',
+    '{"a":1,}',
+    '{"a":1',
+    '{"a":1}\ntrailing',
+    '{\n  "a": "line\nbreak"\n}',
+    '[1,2',
+    '[1 2]',
+    '{"a" 1}',
+    '{"a":-}',
+    '{"a":01}',
+    '{"a":1.}',
+    '{"a":1e}',
+    '"\\u12zz"',
+    '{"a":"x',
+    '{',
+    '{"a":1}}',
+    '{1:2}',
+  ]) {
+    const message = parseMessage(text);
+    const offset = Number(named.exec(message)?.[1]);
+    assert.ok(Number.isInteger(offset), `JSON.parse names a position for ${text}: ${message}`);
+    assert.equal(
+      sessionModule.claudeJsonFailure(text),
+      `${message}; at ${lineColumn(text, offset)}`,
+      text,
+    );
+  }
+  for (const [text, offset] of [
+    ['{"a":1,"b":}', 11],
+    ['[', 1],
+    ['nul', 3],
+    ['{"a":nulx}', 9],
+    ['[1,]', 3],
+    ['  \n x', 4],
+    ['Overall verdict: PASS', 0],
+    ['', 0],
+    ['```json\n{}\n```', 0],
+  ]) {
+    const message = parseMessage(text);
+    assert.doesNotMatch(message, named, text);
+    assert.equal(
+      sessionModule.claudeJsonFailure(text),
+      `${message}; at ${lineColumn(text, offset)}`,
+      text,
+    );
+  }
+});
 test('reviewer registration rejects the reviewer as runner and unbound packet scope', (t) => {
   const subject = subjectTask(t);
   handle(subject);
