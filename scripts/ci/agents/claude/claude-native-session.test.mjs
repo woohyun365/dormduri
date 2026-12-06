@@ -5259,7 +5259,8 @@ test('a quote-check output is refused for a task that is not a researcher settle
 
 // ---- Adapter identity follows the modules the registry loads (OSS-RL P2 RED 4). ----
 // The source digest covers the static import closure of the registry and the task helper, wherever
-// those modules live, and the dispatcher the hooks run them through (13 R7). A change to another
+// those modules live, and the dispatcher the hooks run them through (13 R7). The file guard reads the open review
+// packets, so review-packet-open is in it (KNU-CFG 14③ goal 6). A change to another
 // script in the two agent directories is recorded at settlement and refused nowhere.
 const SCRIPTS_ROOT = resolve(import.meta.dirname, '../../../..');
 const IDENTITY_CLOSURE = [
@@ -5267,6 +5268,7 @@ const IDENTITY_CLOSURE = [
   'scripts/agents/claude/native-session-evidence.mjs',
   'scripts/agents/claude/native-session.mjs',
   'scripts/agents/claude/native-task-helper.mjs',
+  'scripts/agents/claude/review-packet-open.mjs',
   'scripts/agents/claude/session-preflight.mjs',
   'scripts/agents/claude/workflow-entry.mjs',
   'scripts/agents/common/adapter-contract.mjs',
