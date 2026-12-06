@@ -12,11 +12,12 @@
 
 | 문서                                                           | 도메인           | 종류 | 규칙 id 접두어 | 최종 소유 규칙                                                                                           |
 | -------------------------------------------------------------- | ---------------- | ---- | -------------- | -------------------------------------------------------------------------------------------------------- |
-| [account-authentication.md](./account-authentication.md)       | 계정/인증        | 혼합 | AU             | id 체계, 이메일 인증, 로그인, 세션, 비밀번호, 회원가입 기본 단계                                         |
+| [account.md](./account.md)                                     | 계정             | 제품 | AC             | id 체계, 회원가입 기본 단계                                                                              |
+| [authentication.md](./authentication.md)                       | 인증             | 혼합 | AU             | 이메일 인증, 로그인, 세션, 비밀번호                                                                      |
 | [access-eligibility.md](./access-eligibility.md)               | 이용 자격        | 제품 | AE             | 누가 가입/매칭 참여 가능한지, 건물 배정 입력 의미, 건물/캠퍼스 변경 원칙                                 |
 | [season-lifecycle.md](./season-lifecycle.md)                   | 시즌 운영        | 제품 | SL             | 시즌 기간, 지원 건물, 시즌별 기능 on/off, 시즌 전환 데이터 처리                                          |
 | [season-participation.md](./season-participation.md)           | 시즌 참여        | 제품 | SP             | 시즌 참여자 등록의 의미, `SeasonParticipantProfile` draft/final, registration 완료 조건, capability 용어 |
-| [profile-model.md](./profile-model.md)                         | 프로필 구조      | 제품 | PM             | `UserDisplayIdentity`, `SeasonParticipantProfile`, profile history, 필드 레벨 노출                       |
+| [profile-model.md](./profile-model.md)                         | 프로필 구조      | 제품 | PM             | 표시·학업 identity, 캠퍼스·성별, `SeasonParticipantProfile`, profile history, 필드 레벨 노출             |
 | [matching-lifecycle.md](./matching-lifecycle.md)               | 매칭 상태        | 제품 | ML             | 2인(pair) 매칭 호환도, 신청/대화/확정 상태 전이, 북마크, 리스트 표현, group matching 비지원 경계         |
 | [matching-algorithm.md](./matching-algorithm.md)               | 매칭 알고리즘    | 제품 | MA             | 호환도 점수 행렬, 정규화 공식, 관점별 점수와 예외 처리                                                   |
 | [chat-lifecycle.md](./chat-lifecycle.md)                       | 채팅 상태        | 제품 | CH             | 1:1 chat thread 생성/쓰기/read-only/archive, block/report/realtime/retention 경계                        |
@@ -126,28 +127,30 @@ PR diff에 적용하며, 기술 layer 영역(FE·BFF·BE) 판정과는 다른 �
 | 2026-10-31 | 문서 구성 표에 종류 칸(제품·운영·혼합)을 더하고, 정리 원칙 16에 지금 운영 환경·실제 비용(`docs/deploy/`)과 release target 입력(`infra/runbooks/`)의 소유를 나눴다 | #723                                    |
 | 2026-11-21 | `operator-access.md`(운영자 접근, 접두어 `OA`)를 문서 구성 표·정리 원칙 18·사용 순서에 더했다                                                                     | #949                                    |
 | 2026-11-21 | `operator-access.md` 행과 정리 원칙 18에 권한 부여의 직무 분리·첫 계정·RRPD 열람 승인을 더했다                                                                    | #958                                    |
+| 2026-12-06 | `account-authentication.md`를 `account.md`(`AC`)·`authentication.md`(`AU`)로 나누고 캠퍼스·성별·학업 identity 규칙을 `profile-model.md`로 옮겼다(정책 문서 21개)  | #1154                                   |
 
 ## 사용 순서
 
 구현 이슈를 만들 때는 아래 순서로 읽는 것이 안전하다.
 
-1. `account-authentication.md`
-2. `access-eligibility.md`
-3. `season-lifecycle.md`
-4. `season-participation.md`
-5. `profile-model.md`
-6. `matching-lifecycle.md`
-7. `matching-algorithm.md`
-8. `roommate-searching.md`
-9. `chat-lifecycle.md`
-10. `service-boundary.md`
-11. `community-safety.md`
-12. `incident-enforcement.md`
-13. `support-communication.md`
-14. `notification-inbox.md`
-15. `operational-observability.md`
-16. `production-runtime-safety.md`
-17. `data-retention.md`
-18. `legal-basis.md`
-19. `dependency-security.md`
-20. `operator-access.md`
+1. `account.md`
+2. `authentication.md`
+3. `access-eligibility.md`
+4. `season-lifecycle.md`
+5. `season-participation.md`
+6. `profile-model.md`
+7. `matching-lifecycle.md`
+8. `matching-algorithm.md`
+9. `roommate-searching.md`
+10. `chat-lifecycle.md`
+11. `service-boundary.md`
+12. `community-safety.md`
+13. `incident-enforcement.md`
+14. `support-communication.md`
+15. `notification-inbox.md`
+16. `operational-observability.md`
+17. `production-runtime-safety.md`
+18. `data-retention.md`
+19. `legal-basis.md`
+20. `dependency-security.md`
+21. `operator-access.md`

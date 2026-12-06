@@ -160,7 +160,7 @@ pnpm --dir e2e exec playwright test main-home.spec.ts --project=desktop-chromium
 
 | 주제                                            | Source                                                                            |
 | ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| Auth/session policy                             | `docs/policies/account-authentication.md`                                         |
+| Auth/session policy                             | `docs/policies/authentication.md`                                                 |
 | Production deployment/session transport wording | `docs/policies/production-runtime-safety.md`                                      |
 | Session transport architecture                  | `docs/architecture/backend/auth/jwt-vs-opaque-session-transport-decision.md`      |
 | Auth failure response/observability             | `docs/architecture/backend/business/auth-business-failure-monitoring-strategy.md` |
