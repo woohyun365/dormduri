@@ -303,8 +303,10 @@
   runner 기록 줄(`runner records`)이나 기준 문서 줄이 큽니다.
 - Read 경계 hook: 읽기 역할 넷(`knu_reviewer`·`knu_researcher`·`knu_explorer`·`knu_explorer_xhigh`) frontmatter의 PreToolUse
   hook이 path 없는·빈 path·저장소 root와 그 상위·read 범위(reviewer는 `readScope`와 packet `allowedReadPaths`, 나머지는
-  `readScope`) 밖 Grep·Glob을 거부하고 task 디렉터리 `review-read-denials.jsonl`에 줄로 남깁니다. 정산은 그 기록에 있는 호출만 의존 판정에서 빼므로
-  저장소 전체 판정(`basis: repository`)이 되지 않습니다. 기록에 읽지 못하는 줄이 있으면 기록 전체를 쓰지 않습니다. Read는 거부하지
+  `readScope`) 밖 Grep·Glob을 거부하고 task 디렉터리 `review-read-denials.jsonl`에 줄로 남깁니다. 정산은 그 기록에 있고 child
+  transcript의 결과가 그 거부인 호출만 의존 판정에서 빼므로 저장소 전체 판정(`basis: repository`)이 되지 않습니다. 기록에 읽지 못하는
+  줄이 있으면 기록 전체를 쓰지 않습니다. 기록은 있는데 transcript 결과가 성공이거나 없으면(hook이 기록 뒤 답을 내기 전에 끝남) 그
+  검색은 실행된 것이고 `dependencyJudgment.reason`이 `read-denial-unconfirmed:<Tool>`인 저장소 전체 판정입니다. Read는 거부하지
   않습니다. Reviewer의 read 범위 밖 Read 대상은 `readOutsidePaths`에 기록만 하고, 나머지 역할의 Read는 의존 판정에 들며
   `readOutsidePaths`는 비어 있습니다. Child task를 찾지 못하면(transcript·marker·task 기록이 맞지 않을 때)
   path 없음·root·상위만 거부하고 기록을 남기지 않습니다. 신뢰하지 않은 폴더 세션처럼 hook이 돌지 않으면 거부도 기록도 없습니다.

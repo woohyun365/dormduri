@@ -583,7 +583,8 @@ README에 숫자 상한 문장('N개 이하'·'최대 N' 등)이 없음, guide·
   고친 commit이 바꾼 경로와 그 commit·PR·issue를 인용하는 추적 파일, 계획 디렉터리, run 입력 밖 ignored 증거(교정·재채점 원자료와
   정답표 포함), [교정 evidence](../../../evidence/agent-workflows/review-criteria-calibration.md), auto-memory 디렉터리의 파일을 읽거나 그
   범위를 덮게 검색한 run은 오염이고 같은 조건으로 한 번 다시 돌립니다. 다시 돈 run도 오염이면 멈추고 Owner에게 묻습니다. Reviewer
-  task 기록 `review-read-denials.jsonl`에 있는 호출은 review-read hook이 거부해 실행되지 않았으므로 감사에서 세지 않습니다. 재채점
+  task 기록 `review-read-denials.jsonl`에 있고 child transcript의 그 호출 결과가 hook 거부인 호출은 실행되지 않았으므로 감사에서 세지
+  않습니다. 기록만 있고 결과가 성공이거나 없는 호출은 실행된 것으로 셉니다. 재채점
   세션은 정답표·결함 내용을 memory에 쓰지 않습니다.
 - test 사본 경로: `scripts/ci/agents/common/review-context-inputs.test.mjs`의 held-out 사본 경로는 저장소 binding이 사본 run
   prompt에 추출 줄을 더하지 않는지 지금 set의 경로(subject 기록의 `paths`)로 봅니다. 그 경로는 다음에 재채점을 도는 PR의 착수가 그때

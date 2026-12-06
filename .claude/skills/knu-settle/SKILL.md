@@ -35,7 +35,8 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
   `dependencyJudgment`에 기록만 남습니다. 저장소 전체 판정(`basis: repository`)이면 HEAD tree·dirty diff·untracked 입력 digest로
   대조해, 같은 tree의 fast-forward·squash merge처럼 commit만 바뀌었으면 mismatch를 넣지 않고 `headChanged: true`만 남습니다.
   읽기 역할 넷(`knu_reviewer`·`knu_researcher`·`knu_explorer`·`knu_explorer_xhigh`)의 read 경계 hook이 거부한 Grep·Glob(task 디렉터리
-  `review-read-denials.jsonl`)은 의존 판정에서 빠지고, reviewer의 read 범위 밖 Read 대상은 `readOutsidePaths`에 기록만 남습니다. Packet 파일 review는 settle 결과의 `reviewPacket`을 함께 봅니다. Reviewer가 packet 파일을 성공적으로 읽지 않았으면
+  `review-read-denials.jsonl`)은 child transcript의 그 호출 결과가 거부일 때 의존 판정에서 빠지고(결과가 성공이거나 없으면
+  `read-denial-unconfirmed:<Tool>`인 저장소 전체 판정), reviewer의 read 범위 밖 Read 대상은 `readOutsidePaths`에 기록만 남습니다. Packet 파일 review는 settle 결과의 `reviewPacket`을 함께 봅니다. Reviewer가 packet 파일을 성공적으로 읽지 않았으면
   `review-packet-unread`, 파일이 prompt의 digest와 다르면 `review-packet-changed`, prompt에서 packet 파일 줄이 빠졌으면
   `review-packet-missing`이 `observationErrors`에 들어가므로 재리뷰합니다. 리뷰 입력 사본이나 그 manifest가 바뀌었거나
   빠졌으면 `review-input-*`가, runner 파일이 등록 뒤 바뀌었으면 `review-runner-file-changed`가, 증거 요약 파일

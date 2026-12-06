@@ -109,7 +109,10 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    경로로 읽지 않습니다. Researcher·explorer 거부 이유는 끝에 그 task `readScope` 경로(정렬한 앞 8개와 나머지 수)를 붙입니다.
    Child task를 찾지 못하면 path 없음·root·상위, root·상위에 닿는 Glob `pattern`과 갈래마다 볼 수 없는 Glob `pattern`만 거부하고
    기록하지 않습니다. 정산은 역할과 무관하게 그 기록(읽지 못하는 줄이 있으면 기록 전체를
-   쓰지 않음)에 있는 Grep·Glob만 이 판정에서 빼고, reviewer의 Read 대상 중 read 범위 밖 경로는 `readOutsidePaths`에 기록만 합니다.
+   쓰지 않음)에 있는 Grep·Glob 가운데 child transcript의 그 `tool_use_id` 결과가 hook 거부(`is_error`이고 거부 이유 접두
+   `KNU review read: `·`KNU read: `를 담음)인 호출만 이 판정에서 빼고, reviewer의 Read 대상 중 read 범위 밖 경로는 `readOutsidePaths`에 기록만 합니다.
+   Hook이 기록을 쓴 뒤 거부 답을 내기 전에 끝나 결과가 성공이거나 없는 호출은 실행된 검색으로 보아
+   `read-denial-unconfirmed:<Tool>` 사유의 저장소 전체 판정입니다.
    기록에 없는 경로 없는 검색(hook이 건너뛰어진 신뢰하지 않은 폴더 세션 포함)은 지금처럼 저장소 전체 판정입니다. 저장된 `completion.json`과 아래 recovery 결속은 저장소 전체 판정 그대로이고, recovery 결속은 저장소 전체 판정 reviewer의 tree 비교 없이 commit까지 대조합니다.
    File guard(PreToolUse `Edit|Write|NotebookEdit`)는 Parent 쓰기를 막지 않고, 대상이 이 checkout의 열린 review packet이 결속한
    경로이거나 launch 뒤 완료·release 전 native task가 정산에서 `unattributable-change`로 대조하는 경로일 때만 `ask`(사유에 review·task

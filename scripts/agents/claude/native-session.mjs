@@ -2028,7 +2028,8 @@ function repositoryPath(root, absolute) {
 // D-KRF-1). A search without a path, of the repository root or a directory above it, or outside the task's read paths
 // (its read scope and a native subject packet's allowedReadPaths) is denied with the reason, and the denied call's tool
 // use id is appended to review-read-denials.jsonl in the task directory: the call does not run, so settlement, which
-// reads that record for every role, leaves it out of the dependency judgment. The task is the one of the same role
+// reads that record for every role, leaves it out of the dependency judgment when the transcript result of that call is
+// this denial (KNU-CFG 14③ goal 18: the line is written before the answer). The task is the one of the same role
 // whose marker ends the child's first transcript row; without it (no transcript, no marker, another session or role)
 // only a search without a path, of the root or above is denied and nothing is recorded. The reviewer's reason names
 // the packet's allowedReadPaths and the other roles' names the task readScope; with their task found it ends with the
