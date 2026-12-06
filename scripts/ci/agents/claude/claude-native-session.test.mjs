@@ -54,9 +54,11 @@ import { buildTaskEnvelope } from '../../../agents/common/intake-policy.mjs';
 // New exports are read through the namespace, so a missing one fails its own test and not the file.
 import * as sessionModule from '../../../agents/claude/native-session.mjs';
 
-function setup(t) {
+// `adjust(f)` changes the fixture before registration.
+function setup(t, adjust) {
   const f = fixture(t);
   writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
+  adjust?.(f);
   const sessionId = randomUUID();
   const registered = registerClaudeNativeTask({ ...f.options, workflowInput: f.input, sessionId });
   const event = {
@@ -5821,6 +5823,21 @@ test('a call the auto classifier denied is taken once more with the same input (
   );
 });
 
+test('a retried call the auto classifier denies again is taken once more again (KNU-CFG 14③ goal 4)', (t) => {
+  const f = setup(t);
+  handle(f);
+  handle(f, deniedEvent(f));
+  assert.equal(denial(handle(f, { ...f.event, tool_use_id: 'tool-2' })), undefined);
+  handle(f, deniedEvent(f, { tool_use_id: 'tool-2' }));
+  const third = handle(f, { ...f.event, tool_use_id: 'tool-3' });
+  assert.equal(denial(third), undefined, denial(third));
+  assert.equal(attemptOf(f).toolUseId, 'tool-3');
+  assert.match(
+    denial(handle(f, { ...f.event, tool_use_id: 'tool-4' })) ?? '',
+    /task already attempted/u,
+  );
+});
+
 test('a retried call that completes under its new tool_use_id settles (KNU-CFG 14③ goal 4)', (t) => {
   const f = setup(t);
   handle(f);
@@ -5944,6 +5961,47 @@ test('file guard asks before a main-thread write a launched, uncompleted native 
       assert.ok(reason.includes(part), `${path}: ${part} in ${reason}`);
   }
   // An ignored path is outside the settlement inventory.
+  assert.deepEqual(
+    guarded(runGuard(f.root, fileEvent(f, 'Write', join(f.root, '.artifacts/notes.md')))),
+    {},
+  );
+});
+
+test('file guard asks before any main-thread write while an open review packet has an unreadable inputs manifest (KNU-CFG 14③ goal 6)', (t) => {
+  const f = setup(t);
+  const { reviewId, taskId } = plantPacket(f.root);
+  writeFileSync(join(realpathSync(f.root), PACKET_DIR, `${reviewId}.inputs.json`), '{');
+  for (const path of ['sample.txt', 'other.txt']) {
+    const reason = asked(runGuard(f.root, fileEvent(f, 'Write', join(f.root, path))));
+    assert.ok(reason, `${path}: ask`);
+    for (const part of [reviewId, taskId, 'inputs manifest unreadable'])
+      assert.ok(reason.includes(part), `${path}: ${part} in ${reason}`);
+  }
+});
+
+test('file guard asks before a main-thread write to an ignored file a launched task reads (KNU-CFG 14③ goal 6)', (t) => {
+  const f = setup(t, (g) => {
+    writeFileSync(join(g.root, '.git/info/exclude'), '.artifacts/\nnotes.local\n');
+    writeFileSync(join(g.root, 'notes.local'), 'before');
+    g.input.nativeRequest.task.readScope = ['sample.txt', 'notes.local'];
+  });
+  handle(f);
+  handle(f, {
+    ...f.event,
+    hook_event_name: 'PostToolUse',
+    tool_response: {
+      status: 'async_launched',
+      agentId: 'scope-child',
+      resolvedModel: f.options.expectedResolvedModel,
+      prompt: f.registered.invocation.prompt,
+    },
+  });
+  assert.ok(existsSync(join(f.registered.evidenceDirectory, 'launch.json')));
+  const reason = asked(runGuard(f.root, fileEvent(f, 'Write', join(f.root, 'notes.local'))));
+  assert.ok(reason, 'notes.local: ask');
+  for (const part of [f.registered.taskId, 'notes.local', 'unattributable-change'])
+    assert.ok(reason.includes(part), `${part} in ${reason}`);
+  // An ignored path the read scope does not name stays outside the settlement inventory.
   assert.deepEqual(
     guarded(runGuard(f.root, fileEvent(f, 'Write', join(f.root, '.artifacts/notes.md')))),
     {},
