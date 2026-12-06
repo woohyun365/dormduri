@@ -245,6 +245,11 @@ test가 보호하지만, ignored 입력(계획·증거·runner 기록)에 대한
 - 한 로그에는 한 실행만 둡니다. 같은 라벨이 echo된 명령 문구나 같은 로그의 이전 실행 출력에 있으면 우연히 일치할 수
   있습니다(known limit).
 
+측정값을 다시 재지 않은 회차: runner가 앞 회차 측정값(memory·시간처럼 잴 때마다 달라지는 값)을 다시 재지 않고 그대로 쓰면, 그
+측정의 재측정 조건을 record로 남깁니다. 그 record는 측정값을 바꿀 수 있는 조건 파일 목록과, 그 파일들의 앞 회차 대비 diff가 0임을
+보이는 출력(예: `git diff --stat <앞 회차 기준> -- <조건 파일…>`의 빈 출력과 exit)을 `outputPaths`에 둡니다. 조건 파일이 바뀌었으면
+다시 잽니다. 이 기록은 도구가 검사하지 않고 reviewer가 읽습니다(아래 이어 쓴 record의 대조와 다름).
+
 이어 쓴 record(`carriedFrom`, 그 log를 만든 회차 reviewId)는 Claude `review-run`이 쓴 carry basis(`--carry-basis`,
 `claude-review-carry-basis/v1`)가 있을 때만 받습니다. 그 record의 log 첫 줄은 이번 회차가 아니라 만든 회차 header와 대조하고,
 `sourceDigest`는 이번 회차 digest입니다. Codex 경로의 실행에는 basis가 없어 이어 쓴 record는 늘 `carry-basis-missing`입니다.
