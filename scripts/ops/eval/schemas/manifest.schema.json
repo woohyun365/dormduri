@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scripts/ops/eval/schemas/manifest.schema.json",
+  "title": "Eval trial manifest",
+  "description": "What one trial ran with: the spec (checked by the spec schema), its sha256, the image and the executor call shape. Env values are never recorded, only their names.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]{1,24}$"
+    },
+    "trial": {
+      "type": "string",
+      "pattern": "^[a-z0-9]{1,24}$"
+    },
+    "composeProject": {
+      "type": "string",
+      "pattern": "^eval-[a-z0-9]{1,24}-[a-z0-9]{1,24}$"
+    },
+    "specFile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "specSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "conditionsSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "spec": {
+      "type": "object"
+    },
+    "imageDigest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "imageLabels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "platform": {
+      "const": "linux/arm64"
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "cpus": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "memLimit": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*[mg]$"
+        }
+      },
+      "required": ["cpus", "memLimit"],
+      "additionalProperties": false
+    },
+    "allowedTools": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "observedModel": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "observedPermissionMode": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "executorArgs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "executorEnvNames": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "startedAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "endedAt": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "runId",
+    "trial",
+    "composeProject",
+    "specFile",
+    "specSha256",
+    "conditionsSha256",
+    "spec",
+    "imageDigest",
+    "imageLabels",
+    "platform",
+    "resources",
+    "allowedTools",
+    "observedModel",
+    "observedPermissionMode",
+    "executorArgs",
+    "executorEnvNames",
+    "startedAt",
+    "endedAt"
+  ],
+  "additionalProperties": false
+}

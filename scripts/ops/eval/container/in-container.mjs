@@ -1,0 +1,349 @@
+#!/usr/bin/env node
+// Commands the eval runner runs inside the trial container (runner files under /opt/eval). Each prints one JSON object
+// on stdout. Exit 0 = done, 1 = a check failed (preflight), 2 = input error.
+//
+// Usage: node in-container.mjs preflight --repo <copy> --arm <arm>
+//        node in-container.mjs apply-inputs --repo <copy>      (stdin: {"inputs":[{kind, target, contentBase64}]})
+//        node in-container.mjs collect --repo <copy> --tree <input tree> --plans <run plan root>
+//        node in-container.mjs hidden-test --repo <copy>       (stdin: {target, contentBase64, command, seconds})
+//        node in-container.mjs executor --seconds <cap> -- <command…>
+// apply-inputs copies the trial inputs into the copy (kind copy) or applies them with `git apply` (kind apply), then
+// prints the tree of that state and leaves the index as it was; collect diffs the copy against that tree, so the
+// produced diff holds only the executor's changes, and lists the run plans under the root the runner passes (the
+// workspace layout's artifacts root, read on the host). hidden-test and executor run their command under a cap (see
+// runCapped); executor passes its stdin and stdout through and exits with the command's exit, or TIMEOUT_EXIT at the
+// cap. Node built-in modules only.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import {
+  KEY_VARIABLE,
+  KILL_GRACE_SECONDS,
+  RUN_PLAN_SCHEMA,
+  SIDECAR_DATABASE_URL,
+  TIMEOUT_EXIT,
+} from '../constants.mjs';
+
+const HOST_DB = /(?:host\.docker\.internal|localhost|127\.0\.0\.1):5432\b/u;
+const SIDECAR_HOST = new URL(SIDECAR_DATABASE_URL).host;
+
+// The preflight rules over observed facts. The key value is only tested for presence.
+export function preflightFailures({
+  nodeVersion,
+  expectedNode,
+  pnpmVersion,
+  expectedPnpm,
+  env,
+  arm,
+  claudePreflight,
+}) {
+  const failures = [];
+  if (!expectedNode || nodeVersion !== expectedNode) failures.push('preflight-node');
+  if (!expectedPnpm || pnpmVersion !== expectedPnpm) failures.push('preflight-pnpm');
+  if (!env[KEY_VARIABLE]) failures.push('preflight-key');
+  if (Object.values(env).some((value) => HOST_DB.test(String(value))))
+    failures.push('preflight-host-db');
+  let databaseHost = null;
+  try {
+    databaseHost = new URL(env.DATABASE_URL).host;
+  } catch {
+    databaseHost = null;
+  }
+  if (databaseHost !== SIDECAR_HOST && !failures.includes('preflight-host-db'))
+    failures.push('preflight-db-url');
+  if (arm === 'workflow') {
+    const report = claudePreflight?.report;
+    if (
+      claudePreflight?.exitCode !== 0 ||
+      !Array.isArray(report?.diagnostics) ||
+      report.diagnostics.length > 0 ||
+      !report.baseline?.branch
+    )
+      failures.push('preflight-claude');
+  }
+  return failures;
+}
+
+const run = (command, args, options) =>
+  spawnSync(command, args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...options });
+
+// Runs a command in a process group of its own under a cap of `seconds`: at the cap the group gets SIGTERM and, after
+// the grace, SIGKILL; once the command exits, what is left of its group gets SIGKILL. Resolves { status, timedOut,
+// stdout, stderr } (the output buffers are empty unless `stdio` pipes them); a command that cannot start has status
+// null.
+export function runCapped(command, args, { seconds, cwd, env, stdio }) {
+  return new Promise((resolvePromise) => {
+    const child = spawn(command, args, { cwd, env, stdio, detached: true });
+    const output = { stdout: [], stderr: [] };
+    child.stdout?.on('data', (chunk) => output.stdout.push(chunk));
+    child.stderr?.on('data', (chunk) => output.stderr.push(chunk));
+    const signalGroup = (signal) => {
+      try {
+        process.kill(-child.pid, signal);
+      } catch {
+        // The group has ended (or never started).
+      }
+    };
+    let timedOut = false;
+    let started = true;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      signalGroup('SIGTERM');
+      setTimeout(() => signalGroup('SIGKILL'), KILL_GRACE_SECONDS * 1000).unref();
+    }, seconds * 1000);
+    child.on('error', () => {
+      started = false;
+    });
+    child.on('exit', () => signalGroup('SIGKILL'));
+    child.on('close', (status) => {
+      clearTimeout(timer);
+      resolvePromise({
+        status: started ? status : null,
+        timedOut,
+        stdout: Buffer.concat(output.stdout),
+        stderr: Buffer.concat(output.stderr),
+      });
+    });
+  });
+}
+
+const capSeconds = (value) => {
+  if (!Number.isInteger(value) || value < 1)
+    throw new InputError('the cap must be a whole number of seconds above 0');
+  return value;
+};
+
+function preflight({ repo, arm }, env) {
+  const read = (path) => {
+    try {
+      return readFileSync(join(repo, path), 'utf8');
+    } catch {
+      return null;
+    }
+  };
+  const packageManager = JSON.parse(read('package.json') ?? '{}').packageManager ?? '';
+  const pnpm = run('pnpm', ['--version'], { cwd: repo, env });
+  let claudePreflight = null;
+  if (arm === 'workflow') {
+    const check = run(
+      process.execPath,
+      ['scripts/htyc.mjs', 'claude:preflight', '--', '--mode', 'fresh'],
+      { cwd: repo, env },
+    );
+    let report = null;
+    try {
+      report = JSON.parse(check.stdout);
+    } catch {
+      report = null;
+    }
+    claudePreflight = { exitCode: check.status, report };
+  }
+  const failures = preflightFailures({
+    nodeVersion: process.versions.node,
+    expectedNode: read('.node-version')?.trim(),
+    pnpmVersion: pnpm.status === 0 ? pnpm.stdout.trim() : null,
+    expectedPnpm: /^pnpm@([^+]+)/u.exec(packageManager)?.[1] ?? null,
+    env,
+    arm,
+    claudePreflight,
+  });
+  return { exitCode: failures.length ? 1 : 0, value: { failures } };
+}
+
+class InputError extends Error {}
+
+const insideCopy = (repo, target) => {
+  const path = resolve(repo, target);
+  const from = relative(repo, path);
+  if (isAbsolute(target) || from === '' || from.startsWith('..') || isAbsolute(from))
+    throw new InputError(`target outside the copy: ${target}`);
+  return path;
+};
+
+const git = (repo, args, input) => {
+  const result = run('git', args, { cwd: repo, input });
+  if (result.status !== 0)
+    throw new InputError(`git ${args[0]} failed: ${(result.stderr ?? '').trim()}`);
+  return result.stdout.trim();
+};
+
+// The tree of the copy's working state (tracked and untracked files under .gitignore), leaving the index unchanged.
+const workingTree = (repo) => {
+  git(repo, ['add', '-A']);
+  const tree = git(repo, ['write-tree']);
+  git(repo, ['reset', '--quiet']);
+  return tree;
+};
+
+function applyInputs({ repo }, stdin) {
+  const { inputs } = JSON.parse(stdin);
+  if (!Array.isArray(inputs)) throw new InputError('inputs must be a list');
+  const paths = inputs.map((input) => {
+    if (input.kind === 'copy') return insideCopy(repo, input.target);
+    if (input.kind === 'apply' && input.target === null) return null;
+    throw new InputError(`unknown input kind ${input.kind}`);
+  });
+  inputs.forEach((input, index) => {
+    const content = Buffer.from(input.contentBase64, 'base64');
+    if (input.kind === 'copy') {
+      mkdirSync(dirname(paths[index]), { recursive: true });
+      writeFileSync(paths[index], content);
+    } else git(repo, ['apply', '--whitespace=nowarn', '-'], content);
+  });
+  return { exitCode: 0, value: { tree: workingTree(repo) } };
+}
+
+// The Nx project of a changed file: the name in the nearest project.json between the file and the copy root.
+function nxProject(repo, file) {
+  for (let directory = dirname(join(repo, file)); ; directory = dirname(directory)) {
+    const project = join(directory, 'project.json');
+    if (existsSync(project)) {
+      try {
+        return JSON.parse(readFileSync(project, 'utf8')).name ?? null;
+      } catch {
+        return null;
+      }
+    }
+    if (directory === repo || relative(repo, directory).startsWith('..')) return null;
+  }
+}
+
+function runPlans(repo, root) {
+  const plans = [];
+  const walk = (directory) => {
+    let entries;
+    try {
+      entries = readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isFile() && entry.name.endsWith('.json')) {
+        let value;
+        try {
+          value = JSON.parse(readFileSync(path, 'utf8'));
+        } catch {
+          continue;
+        }
+        if (value?.schema === RUN_PLAN_SCHEMA)
+          plans.push({
+            path: relative(repo, path).split('\\').join('/'),
+            mode: typeof value.mode === 'string' ? value.mode : null,
+            reason: typeof value.reason === 'string' ? value.reason : null,
+          });
+      }
+    }
+  };
+  walk(root);
+  return plans.sort((a, b) => (a.path < b.path ? -1 : 1));
+}
+
+function collect({ repo, tree, plans }) {
+  if (!/^[0-9a-f]{40,64}$/u.test(tree ?? '')) throw new InputError('--tree must be a tree id');
+  if (!plans) throw new InputError('--plans is required');
+  const planRoot = insideCopy(repo, plans);
+  const after = workingTree(repo);
+  const diff = run('git', ['diff', '--binary', tree, after], { cwd: repo, encoding: 'buffer' });
+  if (diff.status !== 0) throw new InputError('git diff failed');
+  const names = git(repo, ['diff', '--name-only', '-z', tree, after]).split('\0').filter(Boolean);
+  return {
+    exitCode: 0,
+    value: {
+      diffBase64: diff.stdout.toString('base64'),
+      changedFiles: names.sort().map((path) => ({ path, project: nxProject(repo, path) })),
+      runPlans: runPlans(repo, planRoot),
+    },
+  };
+}
+
+async function hiddenTest({ repo }, stdin, env) {
+  const { target, contentBase64, command, seconds } = JSON.parse(stdin);
+  if (!Array.isArray(command) || command.length === 0)
+    throw new InputError('command must be a list');
+  capSeconds(seconds);
+  const path = insideCopy(repo, target);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, Buffer.from(contentBase64, 'base64'));
+  const result = await runCapped(command[0], command.slice(1), {
+    seconds,
+    cwd: repo,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const log = Buffer.concat([result.stdout, result.stderr]);
+  return {
+    exitCode: 0,
+    value: {
+      exitCode: result.timedOut ? null : result.status,
+      timedOut: result.timedOut,
+      logBase64: log.toString('base64'),
+    },
+  };
+}
+
+// `executor --seconds <cap> -- <command…>`: the exit of the command, or TIMEOUT_EXIT at the cap.
+export async function executor(args) {
+  if (args[0] !== '--seconds' || args[2] !== '--' || args.length < 4)
+    throw new InputError('usage: executor --seconds <cap> -- <command…>');
+  const seconds = capSeconds(Number(args[1]));
+  const result = await runCapped(args[3], args.slice(4), { seconds, stdio: 'inherit' });
+  if (result.timedOut) return TIMEOUT_EXIT;
+  return result.status ?? 1;
+}
+
+const COMMANDS = {
+  preflight: { options: ['repo', 'arm'], run: (options, _stdin, env) => preflight(options, env) },
+  'apply-inputs': { options: ['repo'], run: (options, stdin) => applyInputs(options, stdin) },
+  collect: { options: ['repo', 'tree', 'plans'], run: (options) => collect(options) },
+  'hidden-test': {
+    options: ['repo'],
+    run: (options, stdin, env) => hiddenTest(options, stdin, env),
+  },
+};
+
+// Runs one command in this process: { exitCode, stdout }.
+export async function inContainer(name, args, { stdin = '', env = process.env } = {}) {
+  const command = COMMANDS[name];
+  try {
+    if (!command) throw new InputError(`unknown command ${name}`);
+    const options = {};
+    for (let index = 0; index < args.length; index += 2) {
+      const key = args[index]?.replace(/^--/u, '');
+      if (!command.options.includes(key) || args[index + 1] === undefined)
+        throw new InputError(`unknown option ${args[index]}`);
+      options[key] = args[index + 1];
+    }
+    if (!options.repo) throw new InputError('--repo is required');
+    options.repo = resolve(options.repo);
+    const { exitCode, value } = await command.run(options, stdin, env);
+    return { exitCode, stdout: `${JSON.stringify(value)}\n` };
+  } catch (error) {
+    if (!(error instanceof InputError) && !(error instanceof SyntaxError)) throw error;
+    return { exitCode: 2, stdout: `${JSON.stringify({ error: error.message })}\n` };
+  }
+}
+
+async function main() {
+  const [name, ...args] = process.argv.slice(2);
+  if (name === 'executor') {
+    try {
+      process.exitCode = await executor(args);
+    } catch (error) {
+      if (!(error instanceof InputError)) throw error;
+      process.stderr.write(`${error.message}\n`);
+      process.exitCode = 2;
+    }
+    return;
+  }
+  const stdin = ['apply-inputs', 'hidden-test'].includes(name) ? readFileSync(0, 'utf8') : '';
+  const { exitCode, stdout } = await inContainer(name, args, { stdin });
+  process.stdout.write(stdout);
+  process.exitCode = exitCode;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
+  await main();

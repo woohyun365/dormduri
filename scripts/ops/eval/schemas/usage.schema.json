@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scripts/ops/eval/schemas/usage.schema.json",
+  "title": "Eval trial usage",
+  "description": "The usage and cost fields the Claude Code result message reported, as reported, for each attempt of one trial (field names: Claude Code headless documentation).",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "attempts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "exitCode": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timedOut": {
+            "type": "boolean"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "subtype": {},
+                  "is_error": {},
+                  "api_error_status": {},
+                  "duration_ms": {},
+                  "duration_api_ms": {},
+                  "num_turns": {},
+                  "total_cost_usd": {},
+                  "usage": {},
+                  "modelUsage": {},
+                  "permission_denials": {}
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["exitCode", "timedOut", "result"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schemaVersion", "attempts"],
+  "additionalProperties": false
+}

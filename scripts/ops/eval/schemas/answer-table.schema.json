@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scripts/ops/eval/schemas/answer-table.schema.json",
+  "title": "Owner answer table",
+  "description": "The fixed answers of one task. A question gets the answer of the first entry whose match strings all occur in the question text (case ignored); any other question gets the runner default answer.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "match": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["match", "answer"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schemaVersion", "answers"],
+  "additionalProperties": false
+}
