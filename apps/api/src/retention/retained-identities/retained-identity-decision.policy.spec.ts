@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { resolveRetainedIdentityDecision } from './retained-identity-decision.policy.js';
+import {
+  resolveEnforcementRecordWindowStart,
+  resolveRetainedIdentityDecision,
+} from './retained-identity-decision.policy.js';
 
 describe('retained-identity-decision.policy', () => {
   it('legal hold가 report/enforcement보다 우선한다', () => {
@@ -56,5 +59,28 @@ describe('retained-identity-decision.policy', () => {
       retentionCaseReason: 'ACCOUNT_DELETION',
       holdUntil: new Date('2026-05-17T00:00:00.000Z'),
     });
+  });
+
+  it('여러 보존 사유가 함께면 분쟁 > 신고 > 제재 순서로 하나를 고르고 3년 보존한다', () => {
+    const deletedAt = new Date('2026-05-12T00:00:00.000Z');
+    const holdUntil = new Date('2029-05-11T00:00:00.000Z');
+
+    expect(
+      resolveRetainedIdentityDecision({
+        deletedAt,
+        disputeOpen: true,
+        reportOpen: true,
+        enforcementRecord: true,
+      }),
+    ).toEqual({ retentionCaseReason: 'DISPUTE_RESPONSE', legalHoldReason: null, holdUntil });
+    expect(
+      resolveRetainedIdentityDecision({ deletedAt, reportOpen: true, enforcementRecord: true }),
+    ).toEqual({ retentionCaseReason: 'REPORT_REVIEW', legalHoldReason: null, holdUntil });
+  });
+
+  it('제재 기록 조회 창은 탈퇴 시각 전 3년(보존 기간과 같은 1,095일)에서 시작한다', () => {
+    expect(resolveEnforcementRecordWindowStart(new Date('2029-05-11T00:00:00.000Z'))).toEqual(
+      new Date('2026-05-12T00:00:00.000Z'),
+    );
   });
 });

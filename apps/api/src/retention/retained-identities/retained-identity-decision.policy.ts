@@ -48,6 +48,12 @@ export function resolveRetainedIdentityDecision(
   };
 }
 
+// `enforcementRecord` counts records from this time on: the same 3 years an enforcement record is kept
+// (data-retention.md DR-R5) and a REPORT_REVIEW·DISPUTE_RESPONSE·ENFORCEMENT_RECORD hold lasts.
+export function resolveEnforcementRecordWindowStart(deletedAt: Date) {
+  return addDays(deletedAt, -THREE_YEARS_DAYS);
+}
+
 function addDays(date: Date, days: number) {
   return new Date(date.getTime() + days * 24 * 60 * 60 * 1_000);
 }

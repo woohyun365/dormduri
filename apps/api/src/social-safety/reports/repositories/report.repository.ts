@@ -3,6 +3,7 @@ import type { ReportOptionalActionResult } from '@repo/shared/social-safety/repo
 import type { Prisma } from '@repo/database/client';
 import type { ReportCaseEventType } from '@repo/database/enums';
 import type { ReportListCursor } from '../queries/report-list.cursor.js';
+import { OPEN_REPORT_STATUSES } from '../policies/report-open-status.policy.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 
 export const reportCaseRecordSelect = {
@@ -74,7 +75,7 @@ export class ReportRepository {
         targetType: input.targetType,
         targetId: input.targetId,
         reason: input.reason,
-        status: { in: ['SUBMITTED', 'EVIDENCE_ONLY'] },
+        status: { in: [...OPEN_REPORT_STATUSES] },
       },
       select: reportCaseRecordSelect,
     });

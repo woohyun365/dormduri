@@ -138,7 +138,7 @@ require_env RETENTION_WORKER_DATABASE_URL
 require_env RETENTION_DISCLOSURE_DATABASE_URL
 
 check_login DATABASE_URL app_runtime User RetainedIdentity
-check_login RETENTION_WORKER_DATABASE_URL retention_worker RetainedIdentity SupportTicket
+check_login RETENTION_WORKER_DATABASE_URL retention_worker RetainedIdentity AuthMailOutboxEvent
 check_login RETENTION_DISCLOSURE_DATABASE_URL retention_disclosure RetentionAccessLog User
 
 migration_role="$(psql_value "$MIGRATION_DATABASE_URL" 'SELECT current_user')" ||
