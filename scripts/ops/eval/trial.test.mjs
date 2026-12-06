@@ -89,6 +89,16 @@ test('concurrency above 2 is refused before any trial', async (t) => {
   assert.deepEqual(backend.calls, []);
 });
 
+test("a --concurrency other than the record's is refused before any trial", async (t) => {
+  const { run, backend, stage } = await setup(t);
+  assert.equal(readJson(stage.conditionsPath).concurrency, 1);
+  await assert.rejects(run({ concurrency: 2 }), {
+    code: 'concurrency',
+    message: /--concurrency 2 differs from the record's 1/u,
+  });
+  assert.deepEqual(backend.calls, []);
+});
+
 // Goal 1 RED: each input breaks exactly one of `run` checks 1 to 4. The trial is invalid(condition-drift), compose is
 // not started and the executor is not called.
 const driftCases = [
@@ -185,6 +195,12 @@ const driftCases = [
     },
     relabel: true,
   },
+  {
+    name: 'the instruction file is not readable',
+    check: 4,
+    after: ({ stage }) => rmSync(join(stage.stageDir, 'instruction.md')),
+    detail: /instruction instruction\.md is not readable \(ENOENT\)$/u,
+  },
   ...['instruction.md', 'arm.diff', 'answer-table.json', 'hidden-check.mjs', 'subject.txt'].map(
     (file) => ({
       name: `only ${file} differs from its sha256 in the spec`,
@@ -208,6 +224,7 @@ for (const drift of driftCases)
     assert.equal(summary.trials[0].reason, 'condition-drift');
     const result = resultOf(context.output, summary);
     assert.match(result.detail, new RegExp(`^check ${drift.check}:`, 'u'));
+    if (drift.detail) assert.match(result.detail, drift.detail);
     assert.deepEqual(
       kinds(context.backend).filter((kind) => kind !== 'inspect'),
       [],
@@ -699,6 +716,20 @@ test('a key in a container-made record field stops the run and exports nothing',
   });
   const summary = await run();
   assert.equal(summary.stopped, 'key-leak');
+  assert.deepEqual(summary.notStarted, [stage.specPaths[1]]);
+  assert.equal(summary.trials[0].exported, false);
+  assert.deepEqual(
+    readdirSync(output).filter((name) => name !== 'ledger.tsv'),
+    [],
+  );
+});
+
+test('a failed identifier mask stops the run and exports nothing', async (t) => {
+  const { run, output, stage } = await setup(t, {
+    stage: { stage: 'e3', variants: [(spec) => spec, (spec) => ({ ...spec, repetition: 2 })] },
+  });
+  const summary = await run({ mask: () => ({ exitCode: 1, text: '' }) });
+  assert.equal(summary.stopped, 'mask-failed');
   assert.deepEqual(summary.notStarted, [stage.specPaths[1]]);
   assert.equal(summary.trials[0].exported, false);
   assert.deepEqual(

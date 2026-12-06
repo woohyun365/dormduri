@@ -476,7 +476,7 @@ async function runTrial(context, { specPath, imageDigest }) {
     for (const relativePath of textFiles.toSorted()) {
       const path = join(exportDir, relativePath);
       const input = readFileSync(path, 'utf8');
-      const result = maskText(input);
+      const result = context.mask(input);
       masked.push({
         path: relativePath,
         exitCode: result.exitCode,
@@ -629,6 +629,7 @@ export async function runTrials({
   now = Date.now,
   tempRoot = tmpdir(),
   runnerDigest = currentRunnerDigest(),
+  mask = maskText,
 }) {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_CONCURRENCY)
     throw new EvalError('concurrency', `--concurrency must be 1 to ${MAX_CONCURRENCY}`);
@@ -655,6 +656,7 @@ export async function runTrials({
     now,
     tempRoot,
     runnerDigest,
+    mask,
   };
   const ledgerPath = join(output, LEDGER);
   let spent = ledgerTotal(ledgerPath);

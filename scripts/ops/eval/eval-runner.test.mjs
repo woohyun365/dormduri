@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -9,7 +18,7 @@ import { LABELS } from './constants.mjs';
 import { buildImage, parseRunnerArgs } from './eval-runner.mjs';
 import { canonicalJson, checkJson, runnerDigest } from './files.mjs';
 import { createFakeDocker } from './fixtures/fake-docker.mjs';
-import { createBaseRepository } from './fixtures/local-backend.mjs';
+import { TEST_KEY, createBaseRepository } from './fixtures/local-backend.mjs';
 
 const digest = `sha256:${'a'.repeat(64)}`;
 const run = (...extra) => [
@@ -197,4 +206,52 @@ test('the CLI build command builds and prints the record, and a failed build exi
   const failed = cli();
   assert.equal(failed.status, 1);
   assert.equal(JSON.parse(failed.stderr).status, 'failed');
+});
+
+test('the CLI run command prints a stopped run and exits 1', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'eval-runner-run-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const fake = createFakeDocker(root);
+  const output = join(root, 'out');
+  mkdirSync(output);
+  // A ledger already at the spend guard (9 of 10): the run stops before any trial and calls no docker command.
+  writeFileSync(
+    join(output, 'ledger.tsv'),
+    'run_id\ttrial\tspec_sha256\tstatus\treason\tcost_usd\tcost_basis\nr0\tt\ts\tsuccess\t\t9\treported\n',
+  );
+  const envFile = join(root, 'eval.env');
+  writeFileSync(envFile, `ANTHROPIC_API_KEY=${TEST_KEY}\n`);
+  chmodSync(envFile, 0o600);
+  const spec = join(root, 'spec-1.json');
+  writeFileSync(spec, '{}\n');
+  const cli = spawnSync(
+    process.execPath,
+    [
+      join(import.meta.dirname, 'eval-runner.mjs'),
+      'run',
+      '--conditions',
+      join(root, 'conditions.json'),
+      '--spec',
+      spec,
+      '--image',
+      digest,
+      '--run-id',
+      'r1',
+      '--env-file',
+      envFile,
+      '--spend-limit-usd',
+      '10',
+      '--output',
+      output,
+    ],
+    { encoding: 'utf8', env: { ...process.env, PATH: `${fake.bin}:${process.env.PATH}` } },
+  );
+  assert.equal(cli.status, 1, cli.stderr);
+  const printed = JSON.parse(cli.stdout);
+  assert.deepEqual(
+    [printed.status, printed.stopped, printed.notStarted],
+    ['stopped', 'spend-guard', [spec]],
+  );
+  assert.equal(`${cli.stdout}${cli.stderr}`.includes(TEST_KEY), false);
+  assert.deepEqual(fake.calls(), []);
 });
