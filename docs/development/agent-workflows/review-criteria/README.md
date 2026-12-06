@@ -213,7 +213,11 @@ test가 보호하지만, ignored 입력(계획·증거·runner 기록)에 대한
 - `.log`·`.txt` 출력마다 첫 줄이 header와 같아야 하고, 그 출력의 마지막 줄 전체 `exit=<n>` 줄이 있으면 record의 `exit`와
   같아야 합니다(`exit-mismatch`). 그 앞의 줄 전체 `exit=` 줄이 0이 아닌데 record `exit`가 0이면 반복한 단계의 실패를 끝 exit가
   가린 것이므로 `repeated-step-exit-hidden`입니다. 검색 exit는 명령 이름을 붙여 적으면(`rg exit=1`) 줄 전체 `exit=` 줄이 아닙니다.
-  다른 형식 출력은 존재만 확인합니다.
+  다른 형식 출력은 존재만 확인합니다(아래 run plan JSON 밖).
+- 출력 가운데 최상위 `schema`가 `evidence-selector-run-plan/v1`인 JSON(증거 선택기 run plan)은 그 `gaps` 행마다
+  `check`·`reason`·`receiver`가 같은 행이 runner evidence 최상위 `gaps[]`에 있어야 합니다. 없으면 `run-plan-gap-missing`입니다.
+  Evidence에만 있는 행은 runner가 따로 뺀 검사라 위반이 아니고, run plan을 가리키는 record가 없는 evidence는 이 대조를 하지
+  않습니다.
 
 요약 조각 작성 규칙: `observedResult`의 backtick 조각은 그 record의 `.log`·`.txt` 출력과 대조합니다.
 

@@ -91,7 +91,9 @@ Claude knu-review의 같은 절과 같습니다.
   `node scripts/htyc.mjs common:evidence-selector plan --base <base sha> --out <out-dir>/run-plan.json`(RED test는 `--add <test>`
   반복)을 실행해 plan `local` 목록의 test를 4개씩 돌리고(`node --test --test-concurrency=4 <목록>`. local 목록이 비면 그 실행을 건너뜁니다. 인자 없는 `node --test`는
   저장소의 test를 모두 찾음), plan의 `gaps`를 runner evidence
-  최상위 `gaps[]`에 그대로 옮깁니다(그 runner 기록 JSON을 `review-run --runner-evidence`로 줌). 받는 곳이 `post-run`인 행의 test는
+  최상위 `gaps[]`에 그대로 옮깁니다(그 runner 기록 JSON을 `review-run --runner-evidence`로 줌. `runner-log-check`는 run plan
+  파일을 `outputPaths`에 둔 record를 보고 `check`·`reason`·`receiver`가 같은 evidence 행이 없는 plan 행을 `run-plan-gap-missing`으로
+  거부합니다). 받는 곳이 `post-run`인 행의 test는
   리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지
   않습니다. 그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖 targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서
   결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교
