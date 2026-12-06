@@ -1066,15 +1066,81 @@ test('a writing explorer extraction keeps read-only and the intake comparison (K
   assert.ok(reasons.includes('risk-downgrade'), reasons.join());
 });
 
-test('a reviewer below a review-intent deploy request keeps risk-downgrade alone (KNU-RISK 회귀 4)', () => {
+// KNU-CFG 14③ goal 5 (S141 K3): a reviewer (kind review, no write scope) is registered on its declared risk with the
+// request risk recorded beside it, as a read delegation is (DA-025 widened to reviewers).
+const DEPLOY_REVIEW = '배포 설정 변경을 리뷰해줘.';
+function deployReview(impactRisk) {
   const review = inputFor('complex-critical');
-  review.envelope = buildTaskEnvelope({ request: '배포 설정 변경을 리뷰해줘.' });
-  assert.equal(review.envelope.intent, 'review');
-  assert.equal(review.envelope.risk, 'high');
-  review.task.impactRisk = 'medium';
-  assert.deepEqual(evaluateClaudeProfileEligibility(review).reasons, ['risk-downgrade']);
+  review.envelope = buildTaskEnvelope({ request: DEPLOY_REVIEW });
+  review.task.impactRisk = impactRisk;
+  return review;
+}
+
+test('a reviewer below a review-intent deploy request registers on its declared risk (KNU-CFG 14③ goal 5)', () => {
+  const low = deployReview('low');
+  assert.equal(low.envelope.intent, 'review');
+  assert.equal(low.envelope.risk, 'high');
+  for (const impactRisk of ['low', 'medium'])
+    assert.deepEqual(
+      evaluateClaudeProfileEligibility(deployReview(impactRisk)).reasons,
+      [],
+      impactRisk,
+    );
+  const registered = candidate(low);
+  assert.equal(registered.result.decision, 'candidate', JSON.stringify(registered.result));
+  assert.deepEqual(policy.claudeRequestRisk(registered.binding), {
+    intake: 'high',
+    declared: 'low',
+    belowIntake: true,
+  });
+  // An envelope risk outside the ranks is refused for this reviewer too.
+  for (const envelopeRisk of ['critical', 'none', 'toString'])
+    assert.deepEqual(
+      admissionOf(
+        withEnvelopeRisk(registered.binding, envelopeRisk),
+        registered.admission,
+        registered.runtime,
+      ),
+      { decision: 'refuse', reason: 'invalid-input', descriptor: null },
+      envelopeRisk,
+    );
+});
+
+test('a reviewer at or above the request risk is unchanged (KNU-CFG 14③ goal 5 control)', () => {
+  const review = inputFor('complex-critical');
+  review.envelope = buildTaskEnvelope({ request: DEPLOY_REVIEW });
   review.task.impactRisk = 'high';
   assert.deepEqual(evaluateClaudeProfileEligibility(review).reasons, []);
+  assert.deepEqual(policy.claudeRequestRisk(candidate(review).binding), {
+    intake: 'high',
+    declared: 'high',
+    belowIntake: false,
+  });
+});
+
+test('a reviewer binding whose envelope risk is no rank is still refused at admission (KNU-CFG 14③ goal 5 control)', () => {
+  const review = inputFor('complex-critical');
+  review.envelope = buildTaskEnvelope({ request: DEPLOY_REVIEW });
+  const registered = candidate(review);
+  assert.equal(registered.result.decision, 'candidate', JSON.stringify(registered.result));
+  for (const envelopeRisk of ['critical', 'none', 'toString'])
+    assert.deepEqual(
+      admissionOf(
+        withEnvelopeRisk(registered.binding, envelopeRisk),
+        registered.admission,
+        registered.runtime,
+      ),
+      { decision: 'refuse', reason: 'invalid-input', descriptor: null },
+      envelopeRisk,
+    );
+});
+
+test('a reviewer with a write scope below its request risk keeps risk-downgrade (KNU-CFG 14③ goal 5 control)', () => {
+  const writing = deployReview('low');
+  writing.task.writeScope = ['scripts/agents/claude'];
+  const reasons = evaluateClaudeProfileEligibility(writing).reasons;
+  assert.ok(reasons.includes('read-only'), reasons.join());
+  assert.ok(reasons.includes('risk-downgrade'), reasons.join());
 });
 
 test('a read binding whose envelope risk is no rank is refused at admission (KNU-RISK 회귀 6)', () => {
