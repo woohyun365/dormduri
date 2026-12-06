@@ -51,6 +51,8 @@ const ROLE_EFFORTS = ['medium', 'high', 'xhigh'];
 const marker = /\n\nKNU_NATIVE_TASK:([a-f0-9-]{36}):(sha256:[a-f0-9]{64})$/u;
 // The short Agent input carries only the marker line; PreToolUse injects the registered invocation.
 const shortMarker = /^KNU_NATIVE_TASK:([a-f0-9-]{36}):(sha256:[a-f0-9]{64})$/u;
+// Denial records of a task's attempts: PermissionDenied of the auto classifier names the denied call's tool_use_id.
+const ATTEMPT_DENIALS = 'attempt-denials.jsonl';
 const registeredPrompt = ({ prompt, independentReview, taskId }, digest) =>
   `${prompt}${independentReview ? `\n\nKNU_INDEPENDENT_REVIEW_PACKET:${JSON.stringify(independentReview.packet)}` : ''}\n\nKNU_NATIVE_TASK:${taskId}:${digest}`;
 const agentInputOf = ({ description, subagent_type, model, prompt }) => ({
@@ -2052,6 +2054,54 @@ export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {})
     return deny('native evidence is written by the hook and helper only');
   return {};
 }
+// The auto classifier denied an Agent call (PermissionDenied) after PreToolUse recorded its attempt, so the child
+// never ran. The task whose latest attempt is that tool_use_id in this session gets a denial record, and PreToolUse
+// takes the same input once more. The hook returns no `retry`: Claude Code ignores it for a no-verdict denial, and a
+// verdict is the classifier's to give again. Its exit and stderr are ignored, so a failure leaves no record and the
+// task stays `task already attempted`.
+function recordDeniedAttempt(event, root) {
+  if (event.tool_name !== 'Agent' || typeof event.tool_use_id !== 'string') return {};
+  const prompt = typeof event.tool_input?.prompt === 'string' ? event.tool_input.prompt : '';
+  const match = marker.exec(prompt) ?? shortMarker.exec(prompt);
+  if (!match) return {};
+  const { dir } = loadTask(root, match[1]);
+  const path = join(dir, 'attempt.json');
+  if (!existsSync(path)) return {};
+  const attempt = jsonFile(path);
+  if (attempt.sessionId !== event.session_id || attempt.toolUseId !== event.tool_use_id) return {};
+  appendFileSync(
+    join(dir, ATTEMPT_DENIALS),
+    `${JSON.stringify({
+      toolUseId: attempt.toolUseId,
+      reason: typeof event.reason === 'string' ? event.reason.slice(0, 500) : null,
+      at: new Date().toISOString(),
+    })}\n`,
+    { mode: 0o600 },
+  );
+  return {};
+}
+// A call of an attempted task is taken only when the latest attempt has a denial record, in the same session and
+// with the same input as sent (full or short).
+function deniedAttempt(dir, event) {
+  try {
+    const attempt = jsonFile(join(dir, 'attempt.json'));
+    return (
+      attempt.sessionId === event.session_id &&
+      attempt.callDigest === inputHash(event.tool_input) &&
+      readFileSync(join(dir, ATTEMPT_DENIALS), 'utf8')
+        .split('\n')
+        .some((line) => {
+          try {
+            return JSON.parse(line).toolUseId === attempt.toolUseId;
+          } catch {
+            return false;
+          }
+        })
+    );
+  } catch {
+    return false;
+  }
+}
 export function handleClaudeNativeSessionEvent(event, options) {
   return withClaudeHookDeadline(Date.now() + CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS, () =>
     handleSessionEvent(event, options),
@@ -2060,6 +2110,7 @@ export function handleClaudeNativeSessionEvent(event, options) {
 function handleSessionEvent(event, { root = process.cwd() } = {}) {
   root = realpathSync(root);
   if (event?.hook_event_name === 'SubagentStop') return stopped(event, root);
+  if (event?.hook_event_name === 'PermissionDenied') return recordDeniedAttempt(event, root);
   if (event?.hook_event_name === 'PreToolUse' && event.tool_name === 'SendMessage') {
     const base = resolveArtifactPath(root, ['claude-native'], {});
     if (existsSync(base))
@@ -2149,7 +2200,8 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
         isDeepStrictEqual(inventory(root, b.readScope), record.initialFiles),
         'input file drift',
       );
-      check(!existsSync(join(dir, 'attempt.json')), 'task already attempted');
+      const retry = existsSync(join(dir, 'attempt.json'));
+      check(!retry || deniedAttempt(dir, event), 'task already attempted');
       check(!existsSync(join(dir, 'observation-error.json')), 'task released before dispatch');
       const bound = record.input.nativeRequest.task.recovery;
       if (bound !== undefined) {
@@ -2168,10 +2220,13 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
           toolUseId: event.tool_use_id,
           // PostToolUse reports the invocation, whether it was sent in full or injected.
           inputDigest: inputHash(task.invocation),
+          // The input as sent (full or short): a retry after a denial must send the same.
+          callDigest: inputHash(event.tool_input),
           // Lets review closure check this session's transcript for calls the hooks missed.
           transcriptPath: typeof event.transcript_path === 'string' ? event.transcript_path : null,
         }),
-        { flag: 'wx', mode: 0o600 },
+        // Only a denied attempt is replaced; a retry writes over it.
+        { flag: retry ? 'w' : 'wx', mode: 0o600 },
       );
       // No allow: auto classifier/other permissions still decide.
       return short
