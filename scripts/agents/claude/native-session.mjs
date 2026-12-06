@@ -1632,6 +1632,126 @@ function effortObservation({ dir, record, invocation }, observation) {
     return { errors: ['effort-mismatch'], observedEfforts };
   return { errors: [], observedEfforts };
 }
+// Where a text stops being JSON (KNU-CFG 14③ goal 19): null for JSON, else the JSON.parse message and the line,
+// column and offset it stopped at. JSON.parse names the offset for most errors but not for an unexpected token or the
+// end of the input, so the grammar is walked here to find it; the walk stops where JSON.parse names its offset.
+export function claudeJsonFailure(text) {
+  let message;
+  try {
+    JSON.parse(text);
+    return null;
+  } catch (error) {
+    message = error.message;
+  }
+  const offset = jsonStopOffset(text);
+  const line = text.slice(0, offset).split('\n').length;
+  const column = offset - text.lastIndexOf('\n', offset - 1);
+  return `${message}; at line ${line} column ${column} (offset ${offset})`;
+}
+const JSON_SPACE = new Set([' ', '\t', '\n', '\r']);
+const DIGIT = /^[0-9]$/u;
+const HEX = /^[0-9a-fA-F]$/u;
+function jsonStopOffset(text) {
+  let at = 0;
+  const stop = new Error('stop');
+  const fail = (offset = at) => {
+    at = offset;
+    throw stop;
+  };
+  const space = () => {
+    while (JSON_SPACE.has(text[at])) at += 1;
+  };
+  const digits = () => {
+    if (!DIGIT.test(text[at] ?? '')) fail();
+    while (DIGIT.test(text[at] ?? '')) at += 1;
+  };
+  const string = () => {
+    at += 1;
+    for (;;) {
+      const char = text[at];
+      if (char === undefined || char < ' ') fail();
+      if (char === '"') return void (at += 1);
+      if (char !== '\\') {
+        at += 1;
+        continue;
+      }
+      const escape = text[at + 1];
+      if (escape !== undefined && '"\\/bfnrt'.includes(escape)) at += 2;
+      else if (escape === 'u') {
+        for (let index = 2; index < 6; index += 1)
+          if (!HEX.test(text[at + index] ?? '')) fail(at + index);
+        at += 6;
+      } else fail(at + 1);
+    }
+  };
+  const number = () => {
+    if (text[at] === '-') at += 1;
+    if (text[at] === '0') at += 1;
+    else digits();
+    if (text[at] === '.') {
+      at += 1;
+      digits();
+    }
+    if (text[at] === 'e' || text[at] === 'E') {
+      at += 1;
+      if (text[at] === '+' || text[at] === '-') at += 1;
+      digits();
+    }
+  };
+  const value = () => {
+    space();
+    const char = text[at];
+    if (char === '{') {
+      at += 1;
+      space();
+      if (text[at] === '}') return void (at += 1);
+      for (;;) {
+        space();
+        if (text[at] !== '"') fail();
+        string();
+        space();
+        if (text[at] !== ':') fail();
+        at += 1;
+        value();
+        space();
+        if (text[at] === '}') return void (at += 1);
+        if (text[at] !== ',') fail();
+        at += 1;
+      }
+    }
+    if (char === '[') {
+      at += 1;
+      space();
+      if (text[at] === ']') return void (at += 1);
+      for (;;) {
+        value();
+        space();
+        if (text[at] === ']') return void (at += 1);
+        if (text[at] !== ',') fail();
+        at += 1;
+      }
+    }
+    if (char === '"') return string();
+    if (char === '-' || DIGIT.test(char ?? '')) return number();
+    for (const word of ['true', 'false', 'null'])
+      if (char === word[0]) {
+        for (const letter of word) {
+          if (text[at] !== letter) fail();
+          at += 1;
+        }
+        return;
+      }
+    fail();
+  };
+  try {
+    value();
+    space();
+    if (at < text.length) fail();
+  } catch (error) {
+    if (error !== stop) throw error;
+  }
+  return at;
+}
 // A foreign call names the event cwd and the task root, and both session ids when the sessions differ (KNU-CFG 14③
 // goal 11): an Agent call from a subdirectory is refused here.
 function associated(event, task, expectedInput = task.invocation) {
@@ -2754,7 +2874,10 @@ export function completeClaudeNativeTask(
           observation.response.content[0]?.type === 'text',
         'review response must contain one JSON text result',
       );
-      delivered = JSON.parse(observation.response.content[0].text);
+      const text = observation.response.content[0].text;
+      const failure = typeof text === 'string' ? claudeJsonFailure(text) : null;
+      check(failure === null, `review-result-unparsed: ${failure}`);
+      delivered = JSON.parse(text);
       check(
         delivered !== null && typeof delivered === 'object' && !Array.isArray(delivered),
         'review result must be a delivered JSON object',

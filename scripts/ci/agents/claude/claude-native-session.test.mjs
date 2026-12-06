@@ -1516,7 +1516,7 @@ test('the place a text stops being JSON is the one JSON.parse names, or found wh
     ['{"a":1,"b":}', 11],
     ['[', 1],
     ['nul', 3],
-    ['{"a":nulx}', 9],
+    ['{"a":nulx}', 8],
     ['[1,]', 3],
     ['  \n x', 4],
     ['Overall verdict: PASS', 0],

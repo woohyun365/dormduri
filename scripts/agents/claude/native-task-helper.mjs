@@ -62,6 +62,7 @@ import {
   safePath,
   literalPathspec,
   gitIgnored,
+  claudeJsonFailure,
   claudeReviewInputs,
   claudeReviewInputCopiesDirectory,
   claudeReviewInputErrors,
@@ -4005,6 +4006,7 @@ function settlementStatus(taskId, root) {
   // A Parent reviewer is settled here: its response is read as the result JSON and written beside the packet,
   // and the packet is closed. A native subject reviewer is settled by its judgment.
   let resultPath;
+  let resultParseError = null;
   let settledPath;
   const parentReviewer =
     record.input.nativeRequest.task.role === 'knu_reviewer' && !record.independentReview;
@@ -4034,7 +4036,12 @@ function settlementStatus(taskId, root) {
           RESULT_SUFFIX,
         ).path
       : null;
-    if (!result && !carryErrors.length) state.errors.push('review-result-unparsed');
+    if (!result && !carryErrors.length) {
+      state.errors.push('review-result-unparsed');
+      // A response that is not JSON names where JSON.parse stopped (KNU-CFG 14③ goal 19).
+      const text = content?.length === 1 && content[0]?.type === 'text' ? content[0].text : null;
+      if (typeof text === 'string') resultParseError = claudeJsonFailure(text);
+    }
   }
   let judgmentTemplatePath = null;
   let quoteCheckResponsePath = null;
@@ -4102,6 +4109,7 @@ function settlementStatus(taskId, root) {
     judgmentTemplatePath,
     ...(quoteCheckResponsePath ? { quoteCheckResponsePath } : {}),
     ...(parentReviewer ? { resultPath } : {}),
+    ...(resultParseError ? { resultParseError } : {}),
     ...(settledPath ? { settledPath } : {}),
     dispatchAuthorized: false,
   };
