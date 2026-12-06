@@ -6202,9 +6202,14 @@ test('the --hook --review-read command prints the hook decision (P6 ④ RED 4)',
 });
 
 test('settlement leaves out the searches the review-read hook denied and only those (P6 ④ RED 4)', (t) => {
+  // The path-less Grep (toolu_1) has the deny result in the transcript (KNU-CFG 14③ goal 18).
   const tools = (review, root) => [
     { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
-    { name: 'Grep', input: { pattern: 'x' } },
+    {
+      name: 'Grep',
+      input: { pattern: 'x' },
+      denial: 'KNU review read: a Grep without a path searches the whole repository',
+    },
     { name: 'Grep', input: { pattern: 'x', path: join(root, 'sample.txt') } },
   ];
   // The path-less Grep (toolu_1) was denied and recorded: the judgment stays over the dependencies.
@@ -6333,20 +6338,23 @@ function readRoleSpec(r, role, readScope) {
 }
 // Dispatches the task, calls the read boundary hook as the role's frontmatter hook would for the child's first call
 // (tool use id toolu_0 of writeChildTranscript), lets the Parent edit `edit` during the run, records the completion
-// whose child transcript holds `tools` and settles it.
+// whose child transcript holds `tools` and settles it. A first call the hook denied has the deny result in the
+// transcript, as Claude Code writes it (KNU-CFG 14③ goal 18).
 function readRoleRun(t, role, tools, { edit = 'other.txt', hookAgent, readScope } = {}) {
   const r = readRoleRepo(t, readScope ?? []);
   const prepared = prepareClaudeNativeTask(readRoleSpec(r, role, readScope), { root: r.root });
   dispatch(r, prepared, 'read-1');
   const agentId = 'read-1-agent';
-  const transcriptPath = writeChildTranscript(r.root, {
-    sessionId: r.sessionId,
-    agentId,
-    prompt: prepared.invocation.prompt,
-    model: prepared.registerInput.expectedResolvedModel,
-    effort: ROLE_EFFORT[role],
-    tools,
-  });
+  const transcript = (calls) =>
+    writeChildTranscript(r.root, {
+      sessionId: r.sessionId,
+      agentId,
+      prompt: prepared.invocation.prompt,
+      model: prepared.registerInput.expectedResolvedModel,
+      effort: ROLE_EFFORT[role],
+      tools: calls,
+    });
+  const transcriptPath = transcript(tools);
   const hook = sessionModule.guardClaudeReviewRead(
     {
       hook_event_name: 'PreToolUse',
@@ -6362,6 +6370,11 @@ function readRoleRun(t, role, tools, { edit = 'other.txt', hookAgent, readScope 
     },
     { root: r.root },
   );
+  if (decision(hook) === 'deny')
+    transcript([
+      { ...tools[0], denial: hook.hookSpecificOutput.permissionDecisionReason },
+      ...tools.slice(1),
+    ]);
   writeFileSync(join(r.root, edit), 'parent edit during the run\n');
   handleClaudeNativeSessionEvent(
     {
@@ -6992,9 +7005,11 @@ const denialRow = (toolUseId) =>
     reason: 'without-path',
     at: '2026-11-23T00:00:00Z',
   });
+// The path-less Grep (toolu_1) has the deny result the review-read hook gives it (KNU-CFG 14③ goal 18).
+const PATHLESS_DENIAL = 'KNU review read: a Grep without a path searches the whole repository';
 const packetAndPathlessGrep = (review, root) => [
   { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
-  { name: 'Grep', input: { pattern: 'x' } },
+  { name: 'Grep', input: { pattern: 'x' }, denial: PATHLESS_DENIAL },
 ];
 test('a denial record is used only when every line is an object with a tool use id, and a blank line is skipped (P6 ④ sweep)', (t) => {
   const basisWith = (text) => {

@@ -1321,6 +1321,12 @@ function transcriptDependencies(root, dir, record, observation) {
   const reads = [];
   // A Grep or Glob the review-read hook denied did not run, so it names no dependency.
   const denied = reviewReadDenials(dir);
+  const results = new Map();
+  for (const row of rows)
+    if (row?.type === 'user' && Array.isArray(row.message?.content))
+      for (const part of row.message.content)
+        if (part?.type === 'tool_result' && typeof part.tool_use_id === 'string')
+          results.set(part.tool_use_id, part);
   // The first cause in transcript order is the reason; `untold` marks a cause that hides the reads.
   let reason = null;
   let untold = false;
@@ -1333,7 +1339,12 @@ function transcriptDependencies(root, dir, record, observation) {
         untold = true;
         continue;
       }
-      if (use.name !== 'Read' && typeof use.id === 'string' && denied.has(use.id)) continue;
+      if (use.name !== 'Read' && typeof use.id === 'string' && denied.has(use.id)) {
+        if (readDenialResult(results.get(use.id))) continue;
+        // The hook wrote its line and ended before its answer, so the search ran (KNU-CFG 14③ goal 18).
+        reason ??= `read-denial-unconfirmed:${use.name}`;
+        continue;
+      }
       const target = use.name === 'Read' ? use.input?.file_path : use.input?.path;
       if (use.name === 'Read' && typeof target === 'string' && target)
         reads.push(dependencyPath(root, target) || resolve(root, target));
@@ -1360,8 +1371,20 @@ function transcriptDependencies(root, dir, record, observation) {
 }
 // The review-read hook record (review-read-denials.jsonl in the task directory): one JSON line per denied Grep or Glob,
 // appended by the hook. A record with any line that is not such an object is not used at all, so its searches stay
-// under the repository-wide judgment.
+// under the repository-wide judgment. A line counts only when the transcript result of its tool use is that denial: an
+// error result that carries the hook's deny reason (READ_DENIAL_LABELS, KNU-CFG 14③ goal 18).
 const REVIEW_READ_DENIALS = 'review-read-denials.jsonl';
+const READ_DENIAL_LABELS = ['KNU review read: ', 'KNU read: '];
+function readDenialResult(result) {
+  if (result?.is_error !== true) return false;
+  const text =
+    typeof result.content === 'string'
+      ? result.content
+      : Array.isArray(result.content)
+        ? result.content.map((part) => (part?.type === 'text' ? part.text : '')).join('')
+        : '';
+  return READ_DENIAL_LABELS.some((label) => text.includes(label));
+}
 function reviewReadDenials(dir) {
   const path = join(dir, REVIEW_READ_DENIALS);
   if (!existsSync(path)) return new Set();
@@ -2033,7 +2056,7 @@ const denyRead = (role, reason) => ({
   hookSpecificOutput: {
     hookEventName: 'PreToolUse',
     permissionDecision: 'deny',
-    permissionDecisionReason: `${role === 'knu_reviewer' ? 'KNU review read' : 'KNU read'}: ${reason}`,
+    permissionDecisionReason: `${role === 'knu_reviewer' ? READ_DENIAL_LABELS[0] : READ_DENIAL_LABELS[1]}${reason}`,
   },
 });
 // A brace branch leaves its path only through an absolute start or a `..` segment, read after its escapes (`\.` is a
