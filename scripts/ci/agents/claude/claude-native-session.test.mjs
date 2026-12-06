@@ -131,6 +131,25 @@ for (const [name, mutate] of [
     mutate(f.event);
     assert.equal(handle(f).hookSpecificOutput.permissionDecision, 'deny');
   });
+// KNU-CFG 14③ goal 11: the foreign session/root refusal names the event cwd and the task root, and both session ids
+// when the sessions differ; the call from the task root in its session is admitted as before.
+test('the foreign session/root refusal names the cwd, the task root and a differing session (KNU-CFG 14③ goal 11)', (t) => {
+  const f = setup(t);
+  const root = realpathSync(f.root);
+  const sub = join(f.root, 'sub');
+  mkdirSync(sub);
+  const reasonOf = (event) => handle(f, event).hookSpecificOutput?.permissionDecisionReason;
+  const other = randomUUID();
+  assert.deepEqual(
+    [reasonOf({ ...f.event, cwd: sub }), reasonOf({ ...f.event, session_id: other })],
+    [
+      `KNU native task: foreign session/root: cwd ${sub} (task root ${root})`,
+      `KNU native task: foreign session/root: cwd ${f.root} (task root ${root}), session ${other} (task session ${f.event.session_id})`,
+    ],
+    'goal 11: a subdirectory cwd and another session',
+  );
+  assert.deepEqual(handle(f), {}, 'the task root in its session is admitted');
+});
 test('stale source denied before dispatch without requiring a clean checkout', (t) => {
   const f = setup(t);
   writeFileSync(join(f.root, 'sample.txt'), 'different');
