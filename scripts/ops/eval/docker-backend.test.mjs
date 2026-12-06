@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { CONTAINER, IN_CONTAINER, KEY_VARIABLE, TIMEOUT_EXIT } from './constants.mjs';
+import { CONTAINER, IN_CONTAINER, KEY_VARIABLE } from './constants.mjs';
 import { dockerBackend } from './docker-backend.mjs';
 import { createFakeDocker } from './fixtures/fake-docker.mjs';
 import { TEST_KEY } from './fixtures/local-backend.mjs';
@@ -124,9 +124,9 @@ test('the executor runs under the in-container cap wrapper, gets the prompt on s
     '-p',
   ]);
   assert.equal(recorded.stdin, 'do the task');
-  // The wrapper's exit at the in-container cap is a timed-out run.
-  fake.set({ executor: { exit: TIMEOUT_EXIT } });
-  assert.deepEqual(await backend.runExecutor(call), { exitCode: TIMEOUT_EXIT, timedOut: true });
+  // The wrapper's exit at the in-container cap (124, README) is a timed-out run.
+  fake.set({ executor: { exit: 124 } });
+  assert.deepEqual(await backend.runExecutor(call), { exitCode: 124, timedOut: true });
   // A client still running past the cap and the margin is killed by the host backstop.
   fake.set({ executor: { exit: 0, sleepMs: 30_000 } });
   const started = Date.now();

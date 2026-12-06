@@ -28,7 +28,6 @@ import {
   DENY_MESSAGE,
   QUESTION_TOOL,
   SIDECAR_DATABASE_URL,
-  TIMEOUT_EXIT,
 } from './constants.mjs';
 import { git } from './fixtures/local-backend.mjs';
 
@@ -554,7 +553,7 @@ test('the executor wrapper passes stdin, stdout and the exit through and ends th
     'the prompt',
   );
   assert.ok(Date.now() - started < 8000);
-  assert.equal(capped.status, TIMEOUT_EXIT);
+  assert.equal(capped.status, 124, 'the wrapper exit at the cap (README)');
   assert.equal(capped.stdout, 'got the prompt\n');
   assert.ok(await ended(pidFile), 'the child of the executor outlived the cap');
 

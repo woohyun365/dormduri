@@ -20,7 +20,6 @@ import {
   CONTAINER,
   DEFAULT_ANSWER,
   EXCHANGE_DIRECTORY,
-  HIDDEN_TEST_SECONDS,
   KEY_VARIABLE,
   LABELS,
   RATE_LIMIT_BACKOFF_SECONDS,
@@ -893,7 +892,7 @@ test('a hidden test past its cap is failure(hidden-test) with the time cap detai
   const call = backend.calls.find(
     (entry) => entry.kind === 'exec' && entry.command[2] === 'hidden-test',
   );
-  assert.equal(JSON.parse(call.stdin).seconds, HIDDEN_TEST_SECONDS);
+  assert.equal(JSON.parse(call.stdin).seconds, 600, 'the hidden test cap (README)');
 });
 
 test('a failed down -v gives invalid(cleanup-error), stops the run and is not retried', async (t) => {
