@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { COPY_BRANCH } from './constants.mjs';
+import { createBaseRepository, git } from './fixtures/local-backend.mjs';
+import { cloneAtBase, prepareRepositoryCopy } from './repo-copy.mjs';
+
+function setup(t) {
+  const root = mkdtempSync(join(tmpdir(), 'eval-copy-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return { root, repository: createBaseRepository(root) };
+}
+
+const visible = (repo, sha) =>
+  spawnSync('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd: repo }).status === 0;
+
+test('the copy hides every commit after the base and keeps no remote', (t) => {
+  const { root, repository } = setup(t);
+  const copy = join(root, 'copy');
+  prepareRepositoryCopy({
+    checkout: repository.checkout,
+    baseSha: repository.baseSha,
+    destination: copy,
+  });
+  assert.equal(visible(copy, repository.baseSha), true);
+  assert.equal(visible(copy, repository.mergeSha), false, 'the task merge commit is gone');
+  assert.equal(git(copy, 'remote'), '');
+  assert.equal(
+    git(copy, 'for-each-ref', '--format=%(refname) %(objectname)'),
+    `refs/heads/${COPY_BRANCH} ${repository.baseSha}`,
+  );
+  assert.equal(git(copy, 'symbolic-ref', 'HEAD'), `refs/heads/${COPY_BRANCH}`);
+  assert.equal(git(copy, 'log', '--all', '--reflog', '--format=%H'), repository.baseSha);
+});
+
+test('a copy without the removal steps still shows the later commit and the remote', (t) => {
+  const { root, repository } = setup(t);
+  const copy = join(root, 'copy');
+  cloneAtBase({ checkout: repository.checkout, baseSha: repository.baseSha, destination: copy });
+  assert.equal(visible(copy, repository.mergeSha), true);
+  assert.equal(git(copy, 'remote'), 'origin');
+});
+
+test('a copy inside the checkout is refused', (t) => {
+  const { repository } = setup(t);
+  assert.throws(
+    () =>
+      prepareRepositoryCopy({
+        checkout: repository.checkout,
+        baseSha: repository.baseSha,
+        destination: join(repository.checkout, 'copy'),
+      }),
+    { code: 'copy-location' },
+  );
+});

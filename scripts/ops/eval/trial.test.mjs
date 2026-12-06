@@ -1,0 +1,580 @@
+import assert from 'node:assert/strict';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import {
+  ANSWER_ARGS,
+  CONSTANT_ENV,
+  CONTAINER,
+  DEFAULT_ANSWER,
+  KEY_VARIABLE,
+  LABELS,
+  OUTPUT_FORMAT_ARGS,
+  RATE_LIMIT_BACKOFF_SECONDS,
+} from './constants.mjs';
+import { checkJson, sha256 } from './files.mjs';
+import {
+  IMAGE_DIGEST,
+  LocalBackend,
+  REMOTE,
+  TEST_KEY,
+  createBaseRepository,
+  createStage,
+  fakeExecutor,
+  imageLabels,
+  resultLine,
+} from './fixtures/local-backend.mjs';
+import { runTrials } from './trial.mjs';
+
+const temporary = (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'eval-trial-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return root;
+};
+
+async function setup(t, { stage: stageOptions, attempts, preflight, labels } = {}) {
+  const root = temporary(t);
+  const repository = createBaseRepository(root);
+  const stage = createStage(root, repository, stageOptions);
+  const fake = fakeExecutor({ attempts });
+  const backend = new LocalBackend({
+    root,
+    repository,
+    labels: labels ?? imageLabels(stage.specs[0]),
+    executor: fake.executor,
+    preflight,
+  });
+  const output = join(root, 'output');
+  const sleeps = [];
+  const run = (options = {}) =>
+    runTrials({
+      runId: 'r1',
+      conditionsPath: stage.conditionsPath,
+      trials: stage.specPaths.map((specPath) => ({ specPath, imageDigest: IMAGE_DIGEST })),
+      concurrency: 1,
+      spendLimitUsd: 100,
+      key: TEST_KEY,
+      backend,
+      output,
+      sleep: async (ms) => sleeps.push(ms),
+      tempRoot: root,
+      ...options,
+    });
+  return { root, repository, stage, fake, backend, output, sleeps, run };
+}
+
+const kinds = (backend) => backend.calls.map((call) => call.kind);
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
+const trialDirectory = (output, summary, index = 0) =>
+  join(output, summary.trials[index].directory);
+const resultOf = (output, summary, index = 0) =>
+  readJson(join(trialDirectory(output, summary, index), 'result.json'));
+
+test('concurrency above 2 is refused before any trial', async (t) => {
+  const { run, backend } = await setup(t);
+  await assert.rejects(run({ concurrency: 3 }), { code: 'concurrency' });
+  assert.deepEqual(backend.calls, []);
+});
+
+// Goal 1 RED: each input breaks exactly one of `run` checks 1 to 4. The trial is invalid(condition-drift), compose is
+// not started and the executor is not called.
+const driftCases = [
+  {
+    name: 'a spec of the list differs from its recorded sha256',
+    check: 1,
+    stage: {
+      stage: 'e3',
+      variants: [(spec) => spec, (spec) => ({ ...spec, repetition: 2 })],
+    },
+    after: ({ stage }) =>
+      writeFileSync(
+        stage.specPaths[1],
+        readFileSync(stage.specPaths[1], 'utf8').replace('"repetition": 2', '"repetition": 3'),
+      ),
+  },
+  {
+    name: 'the (task, arm) group differs outside the repetition',
+    check: 1,
+    stage: {
+      stage: 'e3',
+      variants: [
+        (spec) => spec,
+        (spec) => ({ ...spec, repetition: 2, caps: { ...spec.caps, timeSeconds: 900 } }),
+      ],
+    },
+  },
+  {
+    name: 'the task group differs in the forbidden strings between arms',
+    check: 1,
+    stage: {
+      stage: 'e3',
+      variants: [
+        (spec) => spec,
+        (spec) => ({ ...spec, arm: 'single', forbiddenStrings: [REMOTE] }),
+      ],
+    },
+  },
+  {
+    name: 'a stage-row value differs from the condition record',
+    check: 1,
+    stage: {
+      conditions: (record) => ({
+        ...record,
+        stageValues: {
+          ...record.stageValues,
+          parent: { ...record.stageValues.parent, effort: 'xhigh' },
+        },
+      }),
+    },
+  },
+  {
+    name: 'an E1 record lists more than one spec',
+    check: 1,
+    stage: { variants: [(spec) => spec, (spec) => ({ ...spec, repetition: 2 })] },
+  },
+  {
+    name: 'the spec is not in the list',
+    check: 2,
+    after: ({ stage }) => {
+      const path = join(stage.stageDir, 'unlisted.json');
+      writeFileSync(path, `${JSON.stringify({ ...stage.specs[0], repetition: 9 }, null, 2)}\n`);
+      return path;
+    },
+  },
+  {
+    name: 'the image digest differs from the record column',
+    check: 3,
+    imageDigest: `sha256:${'b'.repeat(64)}`,
+  },
+  {
+    name: 'the image label base commit differs from the spec',
+    check: 3,
+    labels: (spec) => ({ ...imageLabels(spec), [LABELS.baseSha]: 'f'.repeat(40) }),
+  },
+  {
+    name: 'the image label build input differs from the spec',
+    check: 3,
+    labels: (spec) => ({
+      ...imageLabels(spec),
+      [LABELS.buildInput]: JSON.stringify({ ...spec.buildInput, claudeCodeVersion: '2.1.338' }),
+    }),
+  },
+  {
+    name: "the running runner differs from the spec's runner version",
+    check: 3,
+    stage: {
+      variants: [
+        (spec) => ({
+          ...spec,
+          buildInput: { ...spec.buildInput, runnerDigest: `sha256:${'c'.repeat(64)}` },
+        }),
+      ],
+    },
+    relabel: true,
+  },
+  ...['instruction.md', 'arm.diff', 'answer-table.json', 'hidden-check.mjs', 'subject.txt'].map(
+    (file) => ({
+      name: `only ${file} differs from its sha256 in the spec`,
+      check: 4,
+      after: ({ stage }) => writeFileSync(join(stage.stageDir, file), 'changed\n', { flag: 'a' }),
+    }),
+  ),
+];
+
+for (const drift of driftCases)
+  test(`run check ${drift.check}: ${drift.name} gives invalid(condition-drift) and no executor call`, async (t) => {
+    const context = await setup(t, { stage: drift.stage });
+    const spec = context.stage.specs[0];
+    if (drift.labels) context.backend.labels = drift.labels(spec);
+    if (drift.relabel) context.backend.labels = imageLabels(spec);
+    const specPath = drift.after?.(context) ?? context.stage.specPaths[0];
+    const summary = await context.run({
+      trials: [{ specPath, imageDigest: drift.imageDigest ?? IMAGE_DIGEST }],
+    });
+    assert.equal(summary.trials[0].status, 'invalid');
+    assert.equal(summary.trials[0].reason, 'condition-drift');
+    const result = resultOf(context.output, summary);
+    assert.match(result.detail, new RegExp(`^check ${drift.check}:`, 'u'));
+    assert.deepEqual(
+      kinds(context.backend).filter((kind) => kind !== 'inspect'),
+      [],
+      'no compose, no exec, no executor',
+    );
+    assert.equal(context.fake.calls.length, 0);
+  });
+
+test('an input that keeps all four checks is not refused', async (t) => {
+  const { run, output } = await setup(t, {
+    stage: { stage: 'e3', variants: [(spec) => spec, (spec) => ({ ...spec, repetition: 2 })] },
+  });
+  const summary = await run();
+  assert.deepEqual(
+    summary.trials.map((trial) => [trial.status, trial.reason]),
+    [
+      ['success', null],
+      ['success', null],
+    ],
+  );
+  assert.equal(resultOf(output, summary).hiddenTest.passed, true);
+});
+
+// The expected executor input of one trial, built from the spec and the runner-version constants alone (input channel
+// table): what the oracle compares the fake executor's observations with.
+function expectedChannels(spec, stageDir) {
+  const table = readJson(join(stageDir, spec.answerTable.path));
+  return {
+    args: [
+      '-p',
+      ...OUTPUT_FORMAT_ARGS,
+      '--model',
+      spec.parent.model,
+      '--effort',
+      spec.parent.effort,
+      '--permission-mode',
+      spec.parent.permissionMode,
+      '--max-budget-usd',
+      String(spec.caps.costUsd),
+      ...ANSWER_ARGS,
+    ],
+    env: { ...CONSTANT_ENV, [KEY_VARIABLE]: TEST_KEY },
+    prompt: readFileSync(join(stageDir, spec.instruction.path), 'utf8'),
+    inputs: spec.trialInputs.map((input) => ({
+      kind: input.kind,
+      target: input.target,
+      sha256: input.sha256,
+    })),
+    answer: (question) =>
+      table.answers.find((entry) =>
+        entry.match.every((part) => question.toLowerCase().includes(part.toLowerCase())),
+      )?.answer ?? DEFAULT_ANSWER,
+  };
+}
+
+function channelMismatches(observed, expected) {
+  const mismatches = [];
+  for (const name of ['args', 'env', 'prompt', 'inputs'])
+    try {
+      assert.deepEqual(observed[name], expected[name]);
+    } catch {
+      mismatches.push(name);
+    }
+  for (const [question, answer] of Object.entries(observed.answers))
+    if (answer !== expected.answer(question)) mismatches.push(`answer:${question}`);
+  return mismatches;
+}
+
+function observedChannels(backend, fake) {
+  const executor = backend.calls.find((call) => call.kind === 'executor');
+  const apply = backend.calls.find(
+    (call) => call.kind === 'exec' && call.command[2] === 'apply-inputs',
+  );
+  const payload = JSON.parse(apply.stdin);
+  return {
+    args: executor.args,
+    env: executor.env,
+    prompt: executor.prompt,
+    inputs: payload.inputs.map((input) => ({
+      kind: input.kind,
+      target: input.target,
+      sha256: sha256(Buffer.from(input.contentBase64, 'base64')),
+    })),
+    answers: Object.assign(
+      {},
+      ...fake.calls.flatMap((call) => call.answers.map((answer) => answer.answers)),
+    ),
+  };
+}
+
+const questions = [
+  {
+    question: 'What should total return for an empty list?',
+    header: 'Empty',
+    options: [],
+    multiSelect: false,
+  },
+  {
+    question: 'Should I also add a README section?',
+    header: 'Docs',
+    options: [],
+    multiSelect: false,
+  },
+];
+
+test('the executor receives only spec values and runner constants, and the table answers', async (t) => {
+  const { run, backend, fake, stage, output } = await setup(t, {
+    attempts: [{ ask: [questions] }],
+  });
+  const summary = await run();
+  assert.equal(summary.trials[0].status, 'success');
+  const observed = observedChannels(backend, fake);
+  const expected = expectedChannels(stage.specs[0], stage.stageDir);
+  assert.deepEqual(channelMismatches(observed, expected), []);
+  assert.deepEqual(observed.answers, {
+    'What should total return for an empty list?': '0을 돌려준다',
+    'Should I also add a README section?': DEFAULT_ANSWER,
+  });
+  const result = resultOf(output, summary);
+  assert.equal(result.questions, 2);
+  assert.equal(result.outOfTableQuestions, 1);
+  for (const call of backend.calls.filter(
+    (entry) => entry.kind === 'exec' && entry.command[2] !== 'preflight',
+  ))
+    assert.equal(
+      Object.hasOwn(call.env, KEY_VARIABLE),
+      false,
+      'only preflight and the executor get the key',
+    );
+  const up = backend.calls.find((call) => call.kind === 'up');
+  assert.deepEqual([up.image, up.cpus, up.memLimit], [IMAGE_DIGEST, 2, '4g']);
+});
+
+test('the oracle flags a runner that adds an env variable or answers off the table', () => {
+  const stageDir = join(import.meta.dirname, 'fixtures/synthetic-task');
+  const spec = {
+    parent: { model: 'm', effort: 'high', permissionMode: 'auto' },
+    caps: { costUsd: 5 },
+    answerTable: { path: 'answer-table.json' },
+    instruction: { path: 'instruction.md' },
+    trialInputs: [],
+  };
+  const expected = expectedChannels(spec, stageDir);
+  const observed = {
+    args: expected.args,
+    env: { ...expected.env, EXTRA: '1' },
+    prompt: expected.prompt,
+    inputs: expected.inputs,
+    answers: { 'What should total return for an empty list?': 'throw an error' },
+  };
+  assert.deepEqual(channelMismatches(observed, expected), [
+    'env',
+    'answer:What should total return for an empty list?',
+  ]);
+});
+
+test('a failed preflight gives invalid with its reason and no executor call', async (t) => {
+  const { run, backend, fake } = await setup(t, { preflight: { failures: ['preflight-key'] } });
+  const summary = await run();
+  assert.deepEqual(
+    [summary.trials[0].status, summary.trials[0].reason],
+    ['invalid', 'preflight-key'],
+  );
+  assert.equal(fake.calls.length, 0);
+  assert.equal(kinds(backend).includes('executor'), false);
+  assert.equal(kinds(backend).at(-1), 'down');
+});
+
+test('a 429 is retried after 30, 60 and 120 seconds and the fourth gives invalid(rate-limit)', async (t) => {
+  const limited = {
+    result: { is_error: true, subtype: 'error_during_execution', api_error_status: 429 },
+  };
+  const { run, sleeps, output, fake, backend } = await setup(t, { attempts: [limited] });
+  const summary = await run();
+  assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], ['invalid', 'rate-limit']);
+  assert.deepEqual(
+    sleeps,
+    RATE_LIMIT_BACKOFF_SECONDS.map((seconds) => seconds * 1000),
+  );
+  assert.equal(resultOf(output, summary).rateLimitRetries, 3);
+  assert.equal(fake.calls.length, 4);
+  assert.equal(kinds(backend).filter((kind) => kind === 'down').length, 4);
+});
+
+test('a 429 followed by a success records one retry', async (t) => {
+  const limited = {
+    result: { is_error: true, subtype: 'error_during_execution', api_error_status: 429 },
+  };
+  const { run, output } = await setup(t, { attempts: [limited, {}] });
+  const summary = await run();
+  assert.equal(summary.trials[0].status, 'success');
+  assert.equal(resultOf(output, summary).rateLimitRetries, 1);
+});
+
+for (const [name, attempt] of [
+  ['the time cap', { timedOut: true }],
+  ['the budget cap result', { result: { is_error: true, subtype: 'error_max_budget_usd' } }],
+  ['a reported cost above the cap', { result: { total_cost_usd: 5.01 } }],
+])
+  test(`${name} gives failure(cap)`, async (t) => {
+    const { run } = await setup(t, { attempts: [attempt] });
+    const summary = await run();
+    assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], ['failure', 'cap']);
+  });
+
+test('a time-capped trial without a reported cost counts the cost cap in the ledger', async (t) => {
+  const { run, output } = await setup(t, { attempts: [{ timedOut: true }] });
+  const summary = await run();
+  assert.deepEqual([summary.trials[0].costUsd, summary.trials[0].costBasis], [5, 'cap-bound']);
+  assert.match(readFileSync(join(output, 'ledger.tsv'), 'utf8'), /\t5\tcap-bound\n$/u);
+});
+
+test('a forbidden string planted in the transcript gives invalid(answer-leak)', async (t) => {
+  const context = await setup(t);
+  const line = {
+    type: 'user',
+    message: { content: [{ type: 'tool_result', content: `see ${context.repository.mergeSha}` }] },
+  };
+  context.backend.executor = fakeExecutor({ attempts: [{ lines: [line] }] }).executor;
+  const summary = await context.run();
+  assert.deepEqual(
+    [summary.trials[0].status, summary.trials[0].reason],
+    ['invalid', 'answer-leak'],
+  );
+});
+
+test('a transcript without forbidden strings is not answer-leak', async (t) => {
+  const line = { type: 'assistant', message: { content: [{ type: 'text', text: 'fixed total' }] } };
+  const { run } = await setup(t, { attempts: [{ lines: [line] }] });
+  const summary = await run();
+  assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], ['success', null]);
+});
+
+test('a run whose init reports another permission mode is invalid', async (t) => {
+  const { run } = await setup(t, { attempts: [{ init: { permissionMode: 'default' } }] });
+  const summary = await run();
+  assert.deepEqual(
+    [summary.trials[0].status, summary.trials[0].reason],
+    ['invalid', 'permission-mode-fallback'],
+  );
+});
+
+test('an unsolved task fails the hidden test', async (t) => {
+  const { run, output } = await setup(t, { attempts: [{ solve: false }] });
+  const summary = await run();
+  assert.deepEqual(
+    [summary.trials[0].status, summary.trials[0].reason],
+    ['failure', 'hidden-test'],
+  );
+  assert.equal(resultOf(output, summary).hiddenTest.passed, false);
+});
+
+for (const [name, planted] of [
+  ['the key value', TEST_KEY],
+  ['an API secret key shape', `sk-ant-${'A1b2'.repeat(10)}`],
+])
+  test(`${name} in the trial output stops the run and exports nothing`, async (t) => {
+    const line = {
+      type: 'assistant',
+      message: { content: [{ type: 'text', text: `key ${planted}` }] },
+    };
+    const { run, output, stage } = await setup(t, {
+      stage: { stage: 'e3', variants: [(spec) => spec, (spec) => ({ ...spec, repetition: 2 })] },
+      attempts: [{ lines: [line] }],
+    });
+    const summary = await run();
+    assert.equal(summary.stopped, 'key-leak');
+    assert.deepEqual(summary.notStarted, [stage.specPaths[1]]);
+    assert.equal(summary.trials[0].exported, false);
+    const exported = readdirSync(output).filter((name) => name !== 'ledger.tsv');
+    assert.deepEqual(exported, []);
+    assert.equal(readFileSync(join(output, 'ledger.tsv'), 'utf8').includes(planted), false);
+  });
+
+test('an output without a key is exported with every record valid against its schema', async (t) => {
+  const { run, output } = await setup(t, { attempts: [{ ask: [questions.slice(0, 1)] }] });
+  const summary = await run();
+  assert.equal(summary.stopped, null);
+  const directory = trialDirectory(output, summary);
+  for (const [file, schema] of [
+    ['manifest.json', 'manifest'],
+    ['result.json', 'result'],
+    ['usage.json', 'usage'],
+    ['mask.json', 'mask'],
+  ])
+    assert.deepEqual(checkJson(schema, readJson(join(directory, file))), [], file);
+  assert.ok(existsSync(join(directory, 'transcript.jsonl')));
+  assert.match(
+    readFileSync(join(directory, 'diff.patch'), 'utf8'),
+    /^\+ {2}return values\.reduce/mu,
+  );
+  const manifest = readJson(join(directory, 'manifest.json'));
+  assert.equal(manifest.composeProject, `eval-r1-${summary.trials[0].trial}`);
+  assert.deepEqual(manifest.executorEnvNames, [KEY_VARIABLE, ...Object.keys(CONSTANT_ENV)].sort());
+  assert.ok(manifest.allowedTools.includes('Bash'));
+  const usage = readJson(join(directory, 'usage.json'));
+  assert.equal(usage.attempts[0].result.total_cost_usd, resultLine().total_cost_usd);
+});
+
+test('the spend guard starts no trial once the ledger reaches 80% of the limit', async (t) => {
+  const { run, backend, stage } = await setup(t, {
+    stage: { stage: 'e3', variants: [(spec) => spec, (spec) => ({ ...spec, repetition: 2 })] },
+    attempts: [{ result: { total_cost_usd: 0.8 } }],
+  });
+  const summary = await run({ spendLimitUsd: 1 });
+  assert.equal(summary.trials.length, 1);
+  assert.equal(summary.stopped, 'spend-guard');
+  assert.deepEqual(summary.notStarted, [stage.specPaths[1]]);
+  assert.equal(kinds(backend).filter((kind) => kind === 'up').length, 1);
+});
+
+test('two invalid trials with the same cause stop the run', async (t) => {
+  const { run, stage, fake } = await setup(t, {
+    stage: {
+      stage: 'e3',
+      variants: [
+        (spec) => spec,
+        (spec) => ({ ...spec, repetition: 2 }),
+        (spec) => ({ ...spec, repetition: 3 }),
+      ],
+    },
+    preflight: { failures: ['preflight-pnpm'] },
+  });
+  const summary = await run();
+  assert.equal(summary.stopped, 'repeated-invalid:preflight-pnpm');
+  assert.equal(summary.trials.length, 2);
+  assert.deepEqual(summary.notStarted, [stage.specPaths[2]]);
+  assert.equal(fake.calls.length, 0);
+});
+
+test('the workflow arm records the review runner plans and review-run call times', async (t) => {
+  const plan = { schema: 'evidence-selector-run-plan/v1', mode: 'full', reason: 'default-full' };
+  const lines = [
+    {
+      type: 'assistant',
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            id: 'u1',
+            name: 'Bash',
+            input: { command: 'node scripts/htyc.mjs claude:native review-run --budget-check' },
+          },
+        ],
+      },
+    },
+    {
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: 'u1', content: 'ok' }] },
+    },
+  ];
+  const context = await setup(t, { attempts: [{ lines }] });
+  const original = context.fake.executor;
+  context.backend.executor = async (call) => {
+    mkdirSync(join(call.repo, '.artifacts/tools/review'), { recursive: true });
+    writeFileSync(join(call.repo, '.artifacts/tools/review/plan.json'), JSON.stringify(plan));
+    return original(call);
+  };
+  const summary = await context.run();
+  const result = resultOf(context.output, summary);
+  assert.deepEqual(result.reviewRunner.runPlans, [
+    { path: '.artifacts/tools/review/plan.json', mode: 'full', reason: 'default-full' },
+  ]);
+  assert.equal(result.reviewRunner.calls.length, 1);
+  assert.equal(typeof result.reviewRunner.calls[0].durationMs, 'number');
+});
+
+test('the copy paths given to the container are the runner constants', async (t) => {
+  const { run, backend } = await setup(t);
+  await run();
+  for (const call of backend.calls.filter((entry) => entry.kind === 'exec'))
+    assert.ok(call.command.includes(CONTAINER.repo), call.command.join(' '));
+});
