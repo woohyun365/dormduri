@@ -46,7 +46,9 @@ Profile별 입장 조건입니다. 열 값의 원본은 model policy의 profile 
   짝(`extract`는 explorer 둘·researcher, `read`는 `knu_explorer`·`knu_researcher`, `review`는 `knu_reviewer`)이 어긋나면 `kind-role`,
   `childValue`가 `none`이면 `child-value`입니다.
 - 등록이 이 사유로 거부되면 `kind-role` 밖의 사유마다 한 줄로 고른 profile이 받는 값과 그 값을 받는 다른 profile을 안내하고,
-  `uncertainty` 안내는 위 뜻 한 줄을 함께 냅니다. `kind-role`은 profile이 아니라 위 kind와 역할의 짝이 정하므로 안내 줄이 없습니다. 안내 문장은 model policy 판정에서 계산하며 사유 code와 판정은 바꾸지 않습니다.
+  `uncertainty` 안내는 위 뜻 한 줄을 함께 냅니다. `kind-role`과 분류 field 밖 사유(`invalid-input`·`unknown-profile`·`tools`·
+  `required-facts`·`independence`·`known-gaps`·`read-only`와 envelope 사유)는 사유마다 원인 field, 받는 값, 다음 행동을 한 줄
+  (`profile <사유>: field …; takes …; next: …`)로 안내합니다. 안내 문장은 model policy 판정과 그 조건표에서 계산하며 사유 code와 판정은 바꾸지 않습니다.
 - Task 정의가 정해지지 않았거나(`uncertain`) `high`·`complex`면 `complex-critical`(Opus)이고, routine 위임의 값 preset은
   [knu-delegate skill](../../../../.claude/skills/knu-delegate/SKILL.md) routine 표가 둡니다.
 

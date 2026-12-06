@@ -16,12 +16,15 @@
   workflow not ready: strict-native-dispatch-not-qualified; profile: invalid-input; input: invalid-value:nativeRequest.task.uncertainty "open" (allowed resolved|uncertain. uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: …))
   ```
 
-- 분류 field 값으로 profile이 거부하면 첫 줄 뒤에 사유마다(`kind-role` 밖) 안내 줄이 붙습니다.
+- Profile이 거부하면 첫 줄 뒤에 사유마다 안내 줄이 붙습니다. 분류 field 사유는 고른 profile이 받는 값과 그 값을 받는 다른
+  profile을, `kind-role`과 그 밖의 사유는 원인 field·받는 값·다음 행동을 적습니다. 첫 줄은 그대로입니다.
 
   ```text
   workflow not ready: strict-native-dispatch-not-qualified; profile: uncertainty
   profile uncertainty: bounded-standard admits uncertainty resolved; uncertainty uncertain is admitted by complex-critical
   uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: …)
+  workflow not ready: strict-native-dispatch-not-qualified; profile: required-facts
+  profile required-facts: field facts misses source-bound; takes facts source-bound, fixed-input, single-step, output-schema, acceptance, independent-check for kind extract under bounded-extraction; next: add each missing fact with the source that shows it and prepare again
   ```
 
 - `node scripts/htyc.mjs claude:native prepare --spec <JSON file>`는 같은 입력 필드 사유를 register 전에 `invalid prepare spec:`으로 보여 줍니다.
@@ -200,8 +203,8 @@
   글이 아닌 값은 그 규칙을 말하는 입력 사유로 거부합니다. `uncertainty`는 결과 사실의 불확실성이 아니라 task 정의
   (범위·acceptance·oracle)가 정해졌는가이고 `complex-critical` 밖 profile은 `resolved`만 받습니다(`uncertainty`). Profile 사유
   `kind`·`impact-risk`·`complexity`·`uncertainty`·`critical-signal`·`role`·`effort-tier`·`child-value`는 사유마다 고른 profile이
-  받는 값과 그 값을 받는 다른 profile을 한 줄로 안내합니다. `kind-role`은 profile이 아니라 kind와 역할의 짝이 정하므로 안내 줄 없이
-  값 표의 짝을 봅니다.
+  받는 값과 그 값을 받는 다른 profile을 한 줄로 안내합니다. `kind-role`은 profile이 아니라 kind와 역할의 짝이 정하므로 안내 줄이
+  그 kind가 받는 역할과 그 역할이 받는 kind를 적습니다.
 - Kind `build` spec은 `prepare`와 등록 모두 `implementation-retired`로 거부합니다. 구현 child 경로(build kind와 executor 역할)는
   철회됐습니다. Parent가 직접 구현하고 그 diff를 `/knu-review --parent-subject`로 리뷰받습니다.
 - Task `facts`에는 kind별 필수 fact가 모두 있어야 하며, 빠지면 `required-facts`입니다. 필수 fact는 model policy 기준으로 다음과
@@ -405,7 +408,7 @@
   분류를 우회하려고 intent를 직접 조작하지 않습니다.
 - `invalid-value:<field>`와 분류 profile 사유는 [분류 field 값 표](../../agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건)의 뜻대로 값을 고르고, 그 값을 고른 profile이 받지
   않으면 안내 줄의 다른 profile로 다시 prepare합니다. 거부를 피하려고 뜻과 다른 값을 넣지 않습니다. Task 정의가 정해지지 않았으면
-  `uncertain`과 `complex-critical`입니다.
+  `uncertain`과 `complex-critical`입니다. 그 밖의 profile 사유는 안내 줄의 `next:` 행동을 따릅니다.
 - Researcher·explorer의 read 경계 거부는 거부 기록으로 정산 의존 판정에서 빠지므로 결과는 쓸 수 있습니다. 거부 뒤 답에 gap이
   남으면 prompt에 Grep·Glob을 `readScope` 안 path로 부르라고 적거나, 넓은 질문이면 `readScope`에 찾을 top-level 디렉터리를
   나열해 새로 위임합니다.
