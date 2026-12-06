@@ -8,8 +8,8 @@
 - 접속기록·권한 내역의 보존 기간과 파기: [data-retention.md DR-R5](./data-retention.md)(관리자 감사 3년),
   [data-retention.md DR-R6](./data-retention.md)(끝난 인증 상태 7일), [data-retention.md DR-R4](./data-retention.md)(접속 로그)
 - 법적 근거: [legal-basis.md LB-R7](./legal-basis.md)(접속기록), [legal-basis.md LB-R9](./legal-basis.md)(권한 내역)
-- 사용자 서비스의 계정·로그인: [account-authentication.md](./account-authentication.md). 관리자 계정은 사용자 계정과
-  분리하므로 그 문서의 규칙이 관리자 계정에 적용되지 않는다.
+- 사용자 서비스의 계정·로그인: [account.md](./account.md), [authentication.md](./authentication.md). 관리자 계정은
+  사용자 계정과 분리하므로 두 문서의 규칙이 관리자 계정에 적용되지 않는다.
 - 관리자 table의 DB 권한(grant 표)과 접속 credential: [Database operator scripts](../../infra/database/README.md#grant-표)
 - 이 규칙을 지키는 code와 test 위치: [백오피스 API README](../../apps/backoffice-api/README.md)
 

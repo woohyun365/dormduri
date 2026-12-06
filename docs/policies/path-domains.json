@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-05",
-    "basis": "#1119"
+    "date": "2026-12-06",
+    "basis": "#1154"
   },
   "productRoots": [
     "apps/**",
@@ -19,7 +19,7 @@
   "entries": [
     {
       "globs": ["apps/api/src/auth/**", "apps/api/src/identity/**", "apps/api/src/users/**"],
-      "domains": ["account-authentication", "access-eligibility"]
+      "domains": ["account", "authentication", "profile-model", "access-eligibility"]
     },
     {
       "globs": [
@@ -117,7 +117,7 @@
         "packages/database/prisma/sql/*Verification*.sql"
       ],
       "except": ["packages/database/prisma/sql/*Admin*.sql"],
-      "domains": ["account-authentication"]
+      "domains": ["authentication"]
     },
     {
       "globs": [
@@ -201,7 +201,7 @@
         "apps/web/src/proxy.ts",
         "apps/web/src/config/auth-cookie.config.ts"
       ],
-      "domains": ["account-authentication"]
+      "domains": ["account", "authentication", "profile-model"]
     },
     {
       "globs": [
@@ -301,11 +301,11 @@
     },
     {
       "globs": ["apps/web/src/app/api/auth/**", "apps/web/src/app/api/users/**"],
-      "domains": ["account-authentication", "access-eligibility"]
+      "domains": ["account", "authentication", "access-eligibility"]
     },
     {
       "globs": ["apps/web/src/app/api/_bff/**"],
-      "domains": ["account-authentication", "production-runtime-safety"]
+      "domains": ["authentication", "production-runtime-safety"]
     },
     {
       "globs": [
@@ -361,7 +361,7 @@
         "packages/shared/src/identity/**",
         "packages/shared/src/user/**"
       ],
-      "domains": ["account-authentication", "access-eligibility"]
+      "domains": ["account", "authentication", "profile-model", "access-eligibility"]
     },
     {
       "globs": ["packages/shared/src/campus/**", "packages/shared/src/college/**"],

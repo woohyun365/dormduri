@@ -254,7 +254,9 @@ Remaining follow-up candidates are explicitly outside this boundary cleanup:
 - `apps/web/src/auth/flows/login/README.md`
 - `apps/web/src/auth/flows/signup/README.md`
 - `apps/web/src/auth/flows/password-reset/README.md`
-- `docs/policies/account-authentication.md`
+- `docs/policies/account.md`
+- `docs/policies/authentication.md`
+- `docs/policies/profile-model.md`
 - `docs/policies/access-eligibility.md`
 - `docs/policies/legal-basis.md`
 - `docs/architecture/backend/auth/jwt-vs-opaque-session-transport-decision.md`

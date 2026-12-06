@@ -131,7 +131,7 @@ API 실패는 사용자 문구 비교가 아니라 error code를 `retryable`, `v
 
 | 주제                         | Source                                                                            |
 | ---------------------------- | --------------------------------------------------------------------------------- |
-| Signup/auth responsibility   | `docs/policies/account-authentication.md`                                         |
+| Signup/auth responsibility   | `docs/policies/account.md`, `docs/policies/authentication.md`                     |
 | Season profile/registration  | `docs/policies/season-participation.md`                                           |
 | Profile model and intro rule | `docs/policies/profile-model.md`                                                  |
 | Legal consent contract       | `packages/legal/contract/src/contract.ts`                                         |
