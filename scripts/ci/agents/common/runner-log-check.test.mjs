@@ -1166,6 +1166,7 @@ test('evidence that copies every run plan gaps row, or adds its own, passes (KNU
       ],
     ],
     ['extra fields', PLAN_GAPS.map((gap) => ({ ...gap, note: 'copied' }))],
+    ['rows that are not objects beside them', [null, 'ci', ...PLAN_GAPS]],
   ]) {
     const { code, out } = planCheck({ gaps });
     assert.deepEqual(json(out).violations, [], label);
