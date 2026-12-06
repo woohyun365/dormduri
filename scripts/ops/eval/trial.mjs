@@ -374,12 +374,14 @@ async function runTrial(context, { specPath, imageDigest }) {
       reason: final.reason,
     });
 
-    // Everything that may leave the trial goes to `export/` first; nothing leaves before the key scan passes.
+    // Everything that may leave the trial goes to `export/` first; nothing leaves before the key scan passes. The
+    // final attempt sits at the top of the export and each 429-retried one under retried/<n>/.
     const exportDir = join(staging, 'export');
     mkdirSync(exportDir);
+    const placeOf = (index) =>
+      index === attempts.length - 1 ? '' : join('retried', String(index + 1));
     attempts.forEach((attempt, index) => {
-      const target =
-        index === attempts.length - 1 ? exportDir : join(exportDir, 'retried', String(index + 1));
+      const target = join(exportDir, placeOf(index));
       mkdirSync(target, { recursive: true });
       cpSync(join(attempt.attemptDir, 'mount'), join(target, 'mount'), { recursive: true });
       if (existsSync(join(attempt.attemptDir, 'transcript.jsonl')))
@@ -396,11 +398,8 @@ async function runTrial(context, { specPath, imageDigest }) {
       return { ...outcome, status: 'invalid', reason: 'key-leak', stop: 'key-leak' };
 
     const masked = [];
-    for (let index = 0; index < attempts.length; index += 1) {
-      const relativePath =
-        index === attempts.length - 1
-          ? 'transcript.jsonl'
-          : `retried/${index + 1}/transcript.jsonl`;
+    for (const index of attempts.keys()) {
+      const relativePath = join(placeOf(index), 'transcript.jsonl');
       const path = join(exportDir, relativePath);
       if (!existsSync(path)) continue;
       const input = readFileSync(path, 'utf8');
@@ -505,6 +504,15 @@ function appendLedger(path, runId, outcome) {
   appendFileSync(path, `${row.join('\t')}\n`);
 }
 
+const specKey = (specPath) => {
+  try {
+    return sha256(readFileSync(specPath));
+  } catch {
+    return resolve(specPath);
+  }
+};
+
+// A trial's place in the record's run order is the place of the record entry with its spec sha256.
 function checkRunOrder(conditionsPath, trials, concurrency) {
   let conditions;
   try {
@@ -517,11 +525,15 @@ function checkRunOrder(conditionsPath, trials, concurrency) {
       'concurrency',
       `--concurrency ${concurrency} differs from the record's ${conditions.concurrency}`,
     );
-  if (!Array.isArray(conditions?.runOrder)) return;
+  if (!Array.isArray(conditions?.runOrder) || !Array.isArray(conditions.specs)) return;
   const positions = trials
-    .map(({ specPath }) => conditions.runOrder.indexOf(basename(specPath)))
+    .map(({ specPath }) => {
+      const key = specKey(specPath);
+      const entry = conditions.specs.find((listed) => listed?.sha256 === key);
+      return conditions.runOrder.indexOf(entry?.file);
+    })
     .filter((position) => position >= 0);
-  if (positions.some((position, index) => index > 0 && position < positions[index - 1]))
+  if (positions.slice(1).some((position, index) => position < positions[index]))
     throw new EvalError('run-order', 'the trials do not follow the run order of the record');
 }
 
@@ -546,8 +558,9 @@ export async function runTrials({
   if (!(typeof spendLimitUsd === 'number' && spendLimitUsd > 0))
     throw new EvalError('spend-limit', '--spend-limit-usd must be above 0');
   if (typeof key !== 'string') throw new EvalError('env-file-shape', 'no key from the env file');
-  const paths = trials.map(({ specPath }) => resolve(specPath));
-  if (new Set(paths).size !== paths.length)
+  // The same spec content under two paths is the same trial (one output directory), so it counts twice too.
+  const keys = trials.map(({ specPath }) => specKey(specPath));
+  if (new Set(keys).size !== keys.length)
     throw new EvalError('trial-duplicate', 'a spec is given twice');
   checkRunOrder(conditionsPath, trials, concurrency);
   mkdirSync(output, { recursive: true });

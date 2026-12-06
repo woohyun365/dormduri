@@ -202,10 +202,19 @@ export function fakeExecutor({ attempts = [{}] } = {}) {
 }
 
 // The container stand-in. `preflight` is the in-container preflight result to report (the real checks need the image's
-// Node, pnpm and repository; their rules have their own test).
+// Node, pnpm and repository; their rules have their own test). `responses` replaces the reply of an in-container
+// command by name ({ exitCode, stdout }) and `upError` is thrown by `up`, for the runner's failure paths.
 export class LocalBackend {
-  constructor({ root, repository, labels, executor, preflight = { failures: [] } }) {
-    Object.assign(this, { root, repository, labels, executor, preflight });
+  constructor({
+    root,
+    repository,
+    labels,
+    executor,
+    preflight = { failures: [] },
+    responses = {},
+    upError = null,
+  }) {
+    Object.assign(this, { root, repository, labels, executor, preflight, responses, upError });
     this.calls = [];
     this.containers = 0;
   }
@@ -217,6 +226,7 @@ export class LocalBackend {
 
   async up({ project, image, cpus, memLimit, outputDir }) {
     this.calls.push({ kind: 'up', project, image, cpus, memLimit, outputDir });
+    if (this.upError) throw this.upError;
     this.containers += 1;
     const repo = join(this.root, `container-${this.containers}`, 'repo');
     git(this.root, 'clone', '--quiet', '--no-hardlinks', this.repository.checkout, repo);
@@ -235,6 +245,7 @@ export class LocalBackend {
     const [, script, name, ...rest] = command;
     if (script !== `${CONTAINER.runner}/container/in-container.mjs`)
       throw new Error(`unexpected command ${command.join(' ')}`);
+    if (Object.hasOwn(this.responses, name)) return this.responses[name];
     if (name === 'preflight')
       return {
         exitCode: this.preflight.failures.length ? 1 : 0,

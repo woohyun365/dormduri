@@ -66,8 +66,7 @@ export function reviewRunCalls(messages) {
   const ended = new Map();
   for (const { message, receivedAt } of messages)
     for (const block of blocks(message))
-      if (block.type === 'tool_result' && started.has(block.tool_use_id))
-        ended.set(block.tool_use_id, receivedAt);
+      if (block.type === 'tool_result') ended.set(block.tool_use_id, receivedAt);
   return [...started].map(([id, at]) => ({
     durationMs: ended.has(id) ? ended.get(id) - at : null,
   }));

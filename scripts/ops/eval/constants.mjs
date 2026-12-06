@@ -49,7 +49,6 @@ export const LABELS = Object.freeze({
 });
 
 export const COMPOSE_TOKEN = /^[a-z0-9]{1,24}$/u;
-export const COMPOSE_PROJECT = /^eval-[a-z0-9]{1,24}-[a-z0-9]{1,24}$/u;
 
 // The `API secret key` pattern of scripts/git/tracked-scope.mjs (not exported there, D-KC-9). A test binds the two
 // sources.

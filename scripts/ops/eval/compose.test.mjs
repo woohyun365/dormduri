@@ -84,6 +84,51 @@ test('the image pins match the app Dockerfile Node pin and the dev compose postg
 });
 
 test('the compose reader refuses YAML outside its subset', () => {
-  for (const text of ['a: &x 1\n', 'a: |\n  b\n', 'a:\n\tb: 1\n', '- a\nb: 1\n'])
+  for (const text of [
+    'a: &x 1\n',
+    'a: *x\n',
+    'a: !t x\n',
+    'a: |\n  b\n',
+    'a: >\n  b\n',
+    'a: {b: 1}\n',
+    'a: b: c\n',
+    'a: b #c\n',
+    'a:\n\tb: 1\n',
+    'a: b\tc\n',
+    '- a\nb: 1\n',
+  ])
     assert.throws(() => readComposeSubset(text), /unsupported compose YAML/u, text);
+});
+
+// What the static checks above rely on: the reader keeps empty and quoted flow lists, plain scalars, sibling keys
+// at one indentation and a key without a value at the end.
+test('the compose reader reads the subset as Docker Compose does', () => {
+  assert.deepEqual(
+    readComposeSubset(
+      [
+        'a:',
+        '  list: []',
+        '  quoted: [\'x, y\', "z"]',
+        '  plain: =b',
+        '  items:',
+        '    - name: one',
+        '      value: 1',
+        'b:',
+        'c: d',
+        'e:',
+      ].join('\n'),
+    ),
+    {
+      a: {
+        list: [],
+        quoted: ['x, y', 'z'],
+        plain: '=b',
+        items: [{ name: 'one', value: '1' }],
+      },
+      b: null,
+      c: 'd',
+      e: null,
+    },
+  );
+  assert.deepEqual(compose.services.trial.command, ['sleep', 'infinity']);
 });

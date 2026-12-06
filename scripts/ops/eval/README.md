@@ -51,7 +51,8 @@ node scripts/ops/eval/eval-runner.mjs run --conditions <conditions.json> \
      내용만 씁니다.
 - 같음 묶음: (task, arm)은 반복 밖 field 전부, `e2`·`codex`는 base commit 전부와 subject마다 arm `a`·`b`·`c`의
   `criteria`, `e3`·`e4`는 task마다 base commit·답 고정표·금지 문자열·숨긴 test·scope 기준·지시문이 같아야 합니다.
-- `--concurrency`는 1 또는 2이고 기록의 동시 수와 같아야 하며, trial 순서는 기록의 run 순서를 따라야 합니다.
+- `--concurrency`는 1 또는 2이고 기록의 동시 수와 같아야 하며, trial 순서는 기록의 run 순서(spec sha256으로 찾은 목록
+  항목의 자리)를 따라야 합니다. 같은 내용의 spec은 경로가 달라도 한 run에 두 번 줄 수 없습니다(`trial-duplicate`).
 
 ## Executor 입력
 

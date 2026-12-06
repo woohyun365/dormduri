@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -22,7 +23,7 @@ import {
   OUTPUT_FORMAT_ARGS,
   RATE_LIMIT_BACKOFF_SECONDS,
 } from './constants.mjs';
-import { checkJson, sha256 } from './files.mjs';
+import { EvalError, checkJson, sha256 } from './files.mjs';
 import {
   IMAGE_DIGEST,
   LocalBackend,
@@ -319,6 +320,8 @@ test('the executor receives only spec values and runner constants, and the table
   const observed = observedChannels(backend, fake);
   const expected = expectedChannels(stage.specs[0], stage.stageDir);
   assert.deepEqual(channelMismatches(observed, expected), []);
+  // The default answer is a fixed sentence of the input channel table, not a value the runner may pick.
+  assert.equal(DEFAULT_ANSWER, '표에 없음: 합리적 기본값으로 진행하고 기록');
   assert.deepEqual(observed.answers, {
     'What should total return for an empty list?': '0을 돌려준다',
     'Should I also add a README section?': DEFAULT_ANSWER,
@@ -577,4 +580,197 @@ test('the copy paths given to the container are the runner constants', async (t)
   await run();
   for (const call of backend.calls.filter((entry) => entry.kind === 'exec'))
     assert.ok(call.command.includes(CONTAINER.repo), call.command.join(' '));
+});
+
+// Failure paths of the container steps: a reply the runner cannot use gives the step's own reason, and a failed step
+// before the executor leaves the executor uncalled.
+for (const [name, responses, expected] of [
+  [
+    'an applied input without a tree',
+    { 'apply-inputs': { exitCode: 0, stdout: '{}' } },
+    ['invalid', 'input-apply'],
+  ],
+  [
+    'a failed input apply that reports a tree',
+    { 'apply-inputs': { exitCode: 1, stdout: '{"tree":"abc"}' } },
+    ['invalid', 'input-apply'],
+  ],
+  [
+    'a preflight failure reported with exit 0',
+    { preflight: { exitCode: 0, stdout: '{"failures":["preflight-key"]}' } },
+    ['invalid', 'preflight-key'],
+  ],
+  [
+    'a preflight exit 1 without failures',
+    { preflight: { exitCode: 1, stdout: '{"failures":[]}' } },
+    ['invalid', 'preflight-error'],
+  ],
+  [
+    'a preflight report without a failure list',
+    { preflight: { exitCode: 0, stdout: '{}' } },
+    ['invalid', 'preflight-error'],
+  ],
+])
+  test(`${name} gives ${expected.join('(')}) and no executor call`, async (t) => {
+    const { run, backend, fake } = await setup(t);
+    backend.responses = responses;
+    const summary = await run();
+    assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], expected);
+    assert.equal(fake.calls.length, 0);
+    assert.equal(kinds(backend).at(-1), 'down');
+  });
+
+test('a failed collect turns a success into failure(collect-error) without the hidden test', async (t) => {
+  const { run, backend, output } = await setup(t);
+  backend.responses = { collect: { exitCode: 2, stdout: '{"error":"git diff failed"}' } };
+  const summary = await run();
+  assert.deepEqual(
+    [summary.trials[0].status, summary.trials[0].reason],
+    ['failure', 'collect-error'],
+  );
+  const result = resultOf(output, summary);
+  assert.equal(result.detail, 'git diff failed');
+  assert.equal(result.hiddenTest, null);
+  assert.equal(existsSync(join(trialDirectory(output, summary), 'diff.patch')), false);
+});
+
+test('a time-capped trial stays failure(cap) and runs no hidden test', async (t) => {
+  const { run, backend, output } = await setup(t, { attempts: [{ timedOut: true, solve: false }] });
+  const summary = await run();
+  assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], ['failure', 'cap']);
+  assert.equal(resultOf(output, summary).hiddenTest, null);
+  assert.equal(
+    backend.calls.some((call) => call.kind === 'exec' && call.command[2] === 'hidden-test'),
+    false,
+  );
+});
+
+test('a reported cost equal to the cap is not over the cap', async (t) => {
+  const { run, stage } = await setup(t, { attempts: [{ result: { total_cost_usd: 5 } }] });
+  assert.equal(stage.specs[0].caps.costUsd, 5);
+  const summary = await run();
+  assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], ['success', null]);
+});
+
+test('a backend error gives invalid with its code and the project is still taken down', async (t) => {
+  const { run, backend, fake } = await setup(t);
+  backend.upError = new EvalError('backend-error', 'compose up failed');
+  const summary = await run();
+  assert.deepEqual(
+    [summary.trials[0].status, summary.trials[0].reason],
+    ['invalid', 'backend-error'],
+  );
+  assert.equal(fake.calls.length, 0);
+  assert.deepEqual(kinds(backend).slice(-2), ['up', 'down']);
+});
+
+test('an error that is not an EvalError is not turned into a trial result', async (t) => {
+  const { run, backend } = await setup(t);
+  backend.upError = new TypeError('runner bug');
+  await assert.rejects(run(), TypeError);
+  assert.equal(kinds(backend).at(-1), 'down');
+});
+
+const LEDGER_HEADER = 'run_id\ttrial\tspec_sha256\tstatus\treason\tcost_usd\tcost_basis';
+
+test('the ledger starts with its header and records the reported cost basis', async (t) => {
+  const { run, output } = await setup(t);
+  const summary = await run();
+  assert.equal(summary.trials[0].costBasis, 'reported');
+  const [header, row, ...rest] = readFileSync(join(output, 'ledger.tsv'), 'utf8').split('\n');
+  assert.equal(header, LEDGER_HEADER);
+  assert.deepEqual(row.split('\t').slice(3), ['success', '', '0.5', 'reported']);
+  assert.deepEqual(rest, ['']);
+});
+
+test('a later run on the same output adds to the ledger its spend guard reads', async (t) => {
+  const { run, output, backend } = await setup(t);
+  await run();
+  const summary = await run({ runId: 'r2', spendLimitUsd: 0.6 });
+  assert.equal(summary.stopped, 'spend-guard');
+  assert.deepEqual(summary.trials, []);
+  assert.equal(kinds(backend).filter((kind) => kind === 'up').length, 1);
+  assert.equal(readFileSync(join(output, 'ledger.tsv'), 'utf8').split('\n')[0], LEDGER_HEADER);
+});
+
+test('a ledger with another header is refused before any trial', async (t) => {
+  const { run, output, backend } = await setup(t);
+  mkdirSync(output);
+  writeFileSync(join(output, 'ledger.tsv'), 'run\tcost\n');
+  await assert.rejects(run(), { code: 'ledger' });
+  assert.equal(kinds(backend).includes('up'), false);
+});
+
+test('mask records count only the spans the mask added', async (t) => {
+  const line = {
+    type: 'assistant',
+    message: { content: [{ type: 'text', text: 'already [masked:example] here' }] },
+  };
+  const { run, output } = await setup(t, { attempts: [{ lines: [line] }] });
+  const summary = await run();
+  const { files } = readJson(join(trialDirectory(output, summary), 'mask.json'));
+  assert.equal(files.length, 1);
+  assert.equal(Object.hasOwn(files[0].maskedSpans, 'example'), false);
+  for (const count of Object.values(files[0].maskedSpans)) assert.ok(count > 0);
+});
+
+for (const [scopeProjects, expected] of [
+  [[], []],
+  [['x'], [{ path: 'src/total.mjs', project: null }]],
+])
+  test(`scope projects ${JSON.stringify(scopeProjects)} give ${expected.length} scope violation(s)`, async (t) => {
+    const { run, output } = await setup(t, {
+      stage: { variants: [(spec) => ({ ...spec, scopeProjects })] },
+    });
+    const summary = await run();
+    assert.equal(summary.trials[0].status, 'success');
+    assert.deepEqual(resultOf(output, summary).scopeViolations, expected);
+  });
+
+test('trials out of the record run order are refused before any trial', async (t) => {
+  const { run, stage, backend } = await setup(t, {
+    stage: { stage: 'e3', variants: [(spec) => spec, (spec) => ({ ...spec, repetition: 2 })] },
+  });
+  const reversed = [...stage.specPaths]
+    .reverse()
+    .map((specPath) => ({ specPath, imageDigest: IMAGE_DIGEST }));
+  await assert.rejects(run({ trials: reversed }), { code: 'run-order' });
+  assert.deepEqual(backend.calls, []);
+});
+
+test('the same spec under another path is a duplicate trial', async (t) => {
+  const { run, stage, backend } = await setup(t);
+  const copy = join(stage.stageDir, 'copy.json');
+  copyFileSync(stage.specPaths[0], copy);
+  await assert.rejects(
+    run({
+      trials: [stage.specPaths[0], copy].map((specPath) => ({
+        specPath,
+        imageDigest: IMAGE_DIGEST,
+      })),
+    }),
+    { code: 'trial-duplicate' },
+  );
+  assert.deepEqual(backend.calls, []);
+});
+
+// With an unreadable record the record's own concurrency is not compared, so only the 1-2 rule decides.
+test('concurrency is an integer from 1 to 2', async (t) => {
+  const { run, root } = await setup(t);
+  const conditionsPath = join(root, 'missing.json');
+  for (const concurrency of [0, 3, 1.5])
+    await assert.rejects(
+      run({ conditionsPath, concurrency }),
+      { code: 'concurrency' },
+      `${concurrency}`,
+    );
+  const summary = await run({ conditionsPath, concurrency: 2 });
+  assert.equal(summary.trials[0].reason, 'condition-drift');
+});
+
+test('the spend limit is a number above 0', async (t) => {
+  const { run, backend } = await setup(t);
+  for (const spendLimitUsd of [0, -1, Number.NaN, '5'])
+    await assert.rejects(run({ spendLimitUsd }), { code: 'spend-limit' }, `${spendLimitUsd}`);
+  assert.deepEqual(backend.calls, []);
 });

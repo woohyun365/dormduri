@@ -37,6 +37,13 @@ test('the copy hides every commit after the base and keeps no remote', (t) => {
   assert.equal(git(copy, 'log', '--all', '--reflog', '--format=%H'), repository.baseSha);
 });
 
+// The repository guidance forbids implementing on an integration branch, so a copy branch named main or dev would
+// send a workflow arm to branch off first and change the trial.
+test('the copy branch is not an integration branch', () => {
+  assert.equal(COPY_BRANCH, 'eval-base');
+  assert.ok(!['main', 'dev'].includes(COPY_BRANCH));
+});
+
 test('a copy without the removal steps still shows the later commit and the remote', (t) => {
   const { root, repository } = setup(t);
   const copy = join(root, 'copy');

@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { createInterface } from 'node:readline';
 import test from 'node:test';
 
 import { answerPending } from './channels.mjs';
@@ -114,13 +124,23 @@ test('the in-container preflight names each failed check', () => {
       'preflight-db-url',
     ],
     [{ claudePreflight: { exitCode: 1, report: null } }, 'preflight-claude'],
+    // Each claude:preflight condition alone: exit, diagnostics shape, a diagnostic, the branch.
+    [{ claudePreflight: { ...facts().claudePreflight, exitCode: 1 } }, 'preflight-claude'],
+    [
+      { claudePreflight: { exitCode: 0, report: { baseline: { branch: 'eval-base' } } } },
+      'preflight-claude',
+    ],
     [
       {
         claudePreflight: {
           exitCode: 0,
-          report: { diagnostics: ['git-branch-unavailable'], baseline: { branch: null } },
+          report: { diagnostics: ['git-baseline-invalid'], baseline: { branch: 'eval-base' } },
         },
       },
+      'preflight-claude',
+    ],
+    [
+      { claudePreflight: { exitCode: 0, report: { diagnostics: [], baseline: { branch: null } } } },
       'preflight-claude',
     ],
   ];
@@ -214,4 +234,187 @@ test('the host closes a question file that is not the answer server JSON without
     answers: { 'Which?': 'A' },
   });
   assert.deepEqual(answerPending(root, table), { questions: 0, outOfTable: 0 }, 'answered once');
+});
+
+// The preflight command over a stand-in copy: `pnpm` is a script on PATH and `scripts/htyc.mjs` writes the
+// claude:preflight report and a marker that it ran.
+function preflightCopy(t, report) {
+  const { root, repo } = repository(t);
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'pnpm'), '#!/bin/sh\necho 12.16.1\n');
+  chmodSync(join(bin, 'pnpm'), 0o755);
+  writeFileSync(join(repo, '.node-version'), `${process.versions.node}\n`);
+  writeFileSync(join(repo, 'package.json'), '{"packageManager":"pnpm@12.16.1"}\n');
+  mkdirSync(join(repo, 'scripts'));
+  writeFileSync(
+    join(repo, 'scripts/htyc.mjs'),
+    `import { writeFileSync } from 'node:fs';\nwriteFileSync('ran.txt', process.argv.slice(2).join(' '));\nconsole.log(${JSON.stringify(JSON.stringify(report))});\n`,
+  );
+  const env = {
+    PATH: `${bin}:${process.env.PATH}`,
+    ANTHROPIC_API_KEY: 'k',
+    DATABASE_URL: SIDECAR_DATABASE_URL,
+    HOME: '/eval-home',
+  };
+  const preflight = (arm) => inContainer('preflight', ['--repo', repo, '--arm', arm], { env });
+  return { repo, preflight };
+}
+
+test('the preflight command runs claude:preflight for the workflow arm only', async (t) => {
+  const ok = { diagnostics: [], baseline: { branch: 'eval-base' } };
+  const { repo, preflight } = preflightCopy(t, ok);
+  const single = await preflight('single');
+  assert.deepEqual([single.exitCode, JSON.parse(single.stdout)], [0, { failures: [] }]);
+  assert.equal(existsSync(join(repo, 'ran.txt')), false, 'no claude:preflight for the single arm');
+  const workflow = await preflight('workflow');
+  assert.deepEqual([workflow.exitCode, JSON.parse(workflow.stdout)], [0, { failures: [] }]);
+  assert.equal(readFileSync(join(repo, 'ran.txt'), 'utf8'), 'claude:preflight -- --mode fresh');
+});
+
+test('the preflight command reports the failed claude:preflight and a missing pnpm', async (t) => {
+  const { preflight } = preflightCopy(t, {
+    diagnostics: ['git-branch-unavailable'],
+    baseline: { branch: null },
+  });
+  const run = await preflight('workflow');
+  assert.deepEqual([run.exitCode, JSON.parse(run.stdout)], [1, { failures: ['preflight-claude'] }]);
+  const bare = await inContainer(
+    'preflight',
+    ['--repo', join(tmpdir(), 'eval-no-copy'), '--arm', 'single'],
+    {
+      env: { PATH: '/nonexistent', ANTHROPIC_API_KEY: 'k', DATABASE_URL: SIDECAR_DATABASE_URL },
+    },
+  );
+  assert.deepEqual(JSON.parse(bare.stdout).failures, ['preflight-node', 'preflight-pnpm']);
+});
+
+const encoded = (text) => Buffer.from(text).toString('base64');
+
+test('apply-inputs refuses targets that are not a file path inside the copy and unknown kinds', async (t) => {
+  const { repo } = repository(t);
+  const refused = [
+    { kind: 'copy', target: join(repo, 'inside.txt') },
+    { kind: 'copy', target: '.' },
+    { kind: 'apply', target: 'x.diff' },
+    { kind: 'other', target: null },
+  ];
+  for (const input of refused) {
+    const run = await inContainer('apply-inputs', ['--repo', repo], {
+      stdin: JSON.stringify({ inputs: [{ ...input, contentBase64: encoded('x') }] }),
+    });
+    assert.equal(run.exitCode, 2, JSON.stringify(input));
+  }
+  assert.equal(existsSync(join(repo, 'inside.txt')), false);
+  const notJson = await inContainer('apply-inputs', ['--repo', repo], { stdin: 'not json' });
+  assert.equal(notJson.exitCode, 2);
+  const unknownOption = await inContainer('collect', ['--repo', repo, '--other', 'x'], {});
+  assert.equal(unknownOption.exitCode, 2);
+});
+
+test('collect finds the nearest project.json and the run plans under .artifacts', async (t) => {
+  const { repo } = repository(t);
+  writeFileSync(join(repo, '.gitignore'), '.artifacts/\n');
+  const applied = await inContainer('apply-inputs', ['--repo', repo], {
+    stdin: JSON.stringify({ inputs: [] }),
+  });
+  const { tree } = JSON.parse(applied.stdout);
+  mkdirSync(join(repo, 'apps/x/src/deep'), { recursive: true });
+  writeFileSync(join(repo, 'apps/x/src/deep/a.txt'), 'a\n');
+  const plan = { schema: 'evidence-selector-run-plan/v1', mode: 'select', reason: 'index' };
+  for (const path of ['.artifacts/b/run-plan.json', '.artifacts/a/run-plan.json'])
+    mkdirSync(dirname(join(repo, path)), { recursive: true });
+  writeFileSync(join(repo, '.artifacts/b/run-plan.json'), JSON.stringify(plan));
+  writeFileSync(
+    join(repo, '.artifacts/a/run-plan.json'),
+    JSON.stringify({ ...plan, mode: 'full' }),
+  );
+  writeFileSync(join(repo, '.artifacts/a/notes.txt'), JSON.stringify(plan));
+  writeFileSync(join(repo, '.artifacts/a/other.json'), '{"schema":"other"}');
+  const report = JSON.parse(
+    (await inContainer('collect', ['--repo', repo, '--tree', tree], {})).stdout,
+  );
+  assert.deepEqual(report.changedFiles, [{ path: 'apps/x/src/deep/a.txt', project: 'x' }]);
+  assert.deepEqual(report.runPlans, [
+    { path: '.artifacts/a/run-plan.json', mode: 'full', reason: 'index' },
+    { path: '.artifacts/b/run-plan.json', mode: 'select', reason: 'index' },
+  ]);
+});
+
+test('hidden-test refuses a command that is not a non-empty list', async (t) => {
+  const { repo } = repository(t);
+  for (const command of [[], 'node check.mjs'])
+    assert.equal(
+      (
+        await inContainer('hidden-test', ['--repo', repo], {
+          stdin: JSON.stringify({ target: 'check.mjs', contentBase64: encoded('x'), command }),
+        })
+      ).exitCode,
+      2,
+      JSON.stringify(command),
+    );
+});
+
+test('the answer server denies a call of another tool or a request without a question list', async () => {
+  const asked = [];
+  const denied = [];
+  const host = {
+    ask: async (input) => {
+      asked.push(input);
+      return { answers: {} };
+    },
+    deny: (name) => denied.push(name),
+  };
+  const call = (name, args) =>
+    handleMessage(
+      { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } },
+      host,
+    );
+  const other = await call('other', { tool_name: QUESTION_TOOL, input: { questions } });
+  assert.equal(other.result.isError, true);
+  const nameless = await call(ANSWER_TOOL, { input: { questions } });
+  assert.equal(nameless.result.isError, true);
+  for (const args of [
+    { tool_name: 'Bash', input: { command: 'ls', questions } },
+    { tool_name: QUESTION_TOOL, input: {} },
+  ])
+    assert.equal(
+      JSON.parse((await call(ANSWER_TOOL, args)).result.content[0].text).behavior,
+      'deny',
+    );
+  assert.deepEqual(asked, []);
+  assert.deepEqual(denied, ['Bash', QUESTION_TOOL]);
+});
+
+test('the answer server answers MCP messages when Claude Code starts it as a process', async () => {
+  const child = spawn(
+    process.execPath,
+    [join(import.meta.dirname, 'container/answer-server.mjs')],
+    {
+      stdio: ['pipe', 'pipe', 'inherit'],
+    },
+  );
+  const lines = [];
+  const done = new Promise((resolveDone) => {
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      lines.push(JSON.parse(line));
+      if (lines.length === 2) {
+        child.stdin.end();
+        resolveDone();
+      }
+    });
+  });
+  child.stdin.write(
+    `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })}\n`,
+  );
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' })}\n`);
+  await done;
+  assert.deepEqual(
+    lines.map((line) => line.id),
+    [1, 2],
+  );
+  assert.deepEqual(
+    lines[1].result.tools.map((tool) => tool.name),
+    [ANSWER_TOOL],
+  );
 });

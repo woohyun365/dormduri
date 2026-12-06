@@ -1,16 +1,13 @@
 // The compose project of one trial (E1 runner goal 4): its name and a reader for the runner's compose.yml. The reader
 // accepts only the YAML the file uses (block maps and lists, flow lists of scalars, quoted or plain scalars,
 // comments), so a static check of the file reads what Docker Compose reads.
-import { COMPOSE_PROJECT, COMPOSE_TOKEN } from './constants.mjs';
+import { COMPOSE_TOKEN } from './constants.mjs';
 import { EvalError } from './files.mjs';
 
 export function composeProject(runId, trial) {
   if (!COMPOSE_TOKEN.test(runId) || !COMPOSE_TOKEN.test(trial))
     throw new EvalError('compose-name', 'run id and trial must be 1-24 of [a-z0-9]');
-  const name = `eval-${runId}-${trial}`;
-  if (!COMPOSE_PROJECT.test(name))
-    throw new EvalError('compose-name', `not eval-<run>-<trial>: ${name}`);
-  return name;
+  return `eval-${runId}-${trial}`;
 }
 
 const unsupported = (line, why) => new Error(`unsupported compose YAML at line ${line}: ${why}`);
@@ -38,8 +35,7 @@ export function readComposeSubset(text) {
     .split('\n')
     .map((raw, index) => ({ raw, number: index + 1 }))
     .filter(({ raw }) => raw.trim() !== '' && !raw.trimStart().startsWith('#'));
-  for (const { raw, number } of lines)
-    if (/^ *\t/u.test(raw) || raw.includes('\t')) throw unsupported(number, 'tab');
+  for (const { raw, number } of lines) if (raw.includes('\t')) throw unsupported(number, 'tab');
   let position = 0;
   const indentOf = (raw) => raw.length - raw.trimStart().length;
 
