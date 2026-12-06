@@ -109,7 +109,9 @@ acceptance가 포함된 Issue만 `Closes #N`으로 종료합니다.
 - 모든 version update와 보안 update PR은 Renovate가 `dev`를 대상으로 생성하고(npm/pnpm, GitHub Actions, Dockerfile,
   Docker Compose, `.node-version`), 제품 변경과 같은 integration gate를 거친 뒤 `main`으로 승격합니다. Dependabot은 alert만 맡습니다.
   Dependabot security update는 `target-branch`와 상관없이 default branch를 대상으로 하므로 저장소 Settings에서 끕니다.
-- security·patch·minor PR과 Docker image digest PR은 `CI summary`가 통과하고 `dev`에 최신이면 Renovate가 squash merge합니다.
+- security·patch·minor PR과 Docker image digest PR은 `CI summary`가 통과하고 `dev`에 최신이면 Renovate가 PR에 건 GitHub 자동 merge로
+  squash merge됩니다. GitHub 자동 merge는 Renovate PR에만 씁니다. 사람·agent PR과 `dev` → `main` 승격 PR은 확인한 head SHA로
+  merge합니다([Branch와 PR 전략](./branch-and-pr-strategy.md) 7단계).
   major와 GitHub Actions digest PR은 사람이 검토합니다. 자세한 절차는
   [Dependency update operations](./dependency-updates.md)를 따릅니다.
 - minor/patch update는 Renovate의 bounded owner group 안에서만 묶습니다. major update와 서로 다른 runtime stack은 원인
