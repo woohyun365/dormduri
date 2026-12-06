@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { validateCrossModelExchange, validateTaskEnvelope } from '../common/index.mjs';
 
-const POLICY_REVISION = '2026-11-18.1';
+const POLICY_REVISION = '2026-12-06.1';
 const DIGEST = /^sha256:[a-f0-9]{64}$/u;
 const ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$/u;
 const SAFE_REF = /^[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,299}$/u;
@@ -630,12 +630,12 @@ function envelopeReasons(envelope, task) {
   if (task.kind === 'review' && !['review', 'implement', 'debug'].includes(envelope.intent)) {
     reasons.push('review-not-authorized');
   }
-  // A read delegation is registered on its declared risk and the request risk is recorded beside it
-  // (claudeRequestRisk) instead of refusing the task. A reviewer and a writing task keep the intake risk, and
-  // an envelope risk outside the ranks is refused for every task (DA-025).
+  // A read delegation and a reviewer are registered on their declared risk and the request risk is recorded
+  // beside it (claudeRequestRisk) instead of refusing the task. A task with a write scope keeps the intake risk,
+  // and an envelope risk outside the ranks is refused for every task (DA-025, DA-027).
   if (
     !Object.hasOwn(RISK_RANK, envelope.risk) ||
-    (!isReadDelegation(task) && RISK_RANK[task.impactRisk] < RISK_RANK[envelope.risk])
+    (!declaredRiskTask(task) && RISK_RANK[task.impactRisk] < RISK_RANK[envelope.risk])
   ) {
     reasons.push('risk-downgrade');
   }
@@ -644,13 +644,13 @@ function envelopeReasons(envelope, task) {
 
 const RISK_RANK = deepFreeze({ low: 0, medium: 1, high: 2 });
 const READ_DELEGATION_ROLES = new Set(['knu_explorer', 'knu_explorer_xhigh', 'knu_researcher']);
-// An explorer or researcher extract or read task with no write scope.
-function isReadDelegation(task) {
+// A task with no write scope that is an explorer or researcher extract or read task, or a reviewer review.
+function declaredRiskTask(task) {
   return (
-    READ_DELEGATION_ROLES.has(task.role) &&
-    ['extract', 'read'].includes(task.kind) &&
     Array.isArray(task.writeScope) &&
-    task.writeScope.length === 0
+    task.writeScope.length === 0 &&
+    ((READ_DELEGATION_ROLES.has(task.role) && ['extract', 'read'].includes(task.kind)) ||
+      (task.role === 'knu_reviewer' && task.kind === 'review'))
   );
 }
 

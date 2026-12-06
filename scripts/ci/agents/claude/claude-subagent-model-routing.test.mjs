@@ -256,16 +256,13 @@ test('neutral intake authority and risk cannot be expanded or downgraded', () =>
   analysis.envelope = buildTaskEnvelope({ request: '현재 코드를 분석해줘.' });
   assert.equal(analysis.envelope.authorizedAction, 'produce-analysis');
   assert.deepEqual(evaluateClaudeProfileEligibility(analysis).reasons, ['review-not-authorized']);
-  // A reviewer keeps the intake risk; a read delegation is registered on its declared risk (DA-025).
+  // A reviewer and a read delegation are registered on their declared risk (DA-025, DA-027).
   const risky = inputFor('complex-critical');
   risky.envelope = buildTaskEnvelope({ request: '보안 설정 변경을 리뷰해줘.' });
   risky.task.impactRisk = 'medium';
   assert.equal(risky.envelope.intent, 'review');
   assert.equal(risky.envelope.risk, 'high');
-  assert.deepEqual(evaluateClaudeProfileEligibility(risky), {
-    eligible: false,
-    reasons: ['risk-downgrade'],
-  });
+  assert.deepEqual(evaluateClaudeProfileEligibility(risky), { eligible: true, reasons: [] });
   const riskyExtraction = inputFor('bounded-extraction');
   riskyExtraction.envelope = buildTaskEnvelope({ request: '보안 로그를 분석해줘.' });
   assert.equal(riskyExtraction.envelope.risk, 'high');
@@ -1194,8 +1191,11 @@ test('a read scope path must be in NFC like native-session safePath (P6 ④ 1회
 // KNU-FRICTION R8 (D-KRF-7): the classification constant and the B1 table change no decision. The sweep is the
 // readiness `equivalence/sweep.mjs` set: every profile × role × kind·impactRisk·complexity·uncertainty value with one
 // value outside each (write, critical, open, open) × childValue (a value, none, empty), 5184 rows. Its JSON lines
-// digest is the 1b66bf99 value; a later change that moves a decision raises POLICY_REVISION and this digest together.
-const SWEEP_BASE_DIGEST = 'd7974910c304ba129780db39deadb242c1337b0c57c5d2dda4e80364dcff06ed';
+// digest was the 1b66bf99 value (d7974910…); a later change that moves a decision raises POLICY_REVISION and this digest
+// together. KNU-CFG 14③ goal 5 (POLICY_REVISION 2026-12-06.1) moved the 24 knu_reviewer review rows at impactRisk low
+// under the medium review request: each lost only risk-downgrade, and the four complex-critical rows with no other
+// reason became eligible.
+const SWEEP_BASE_DIGEST = 'e61410dcbff24c101a53746fef57c0c20f718e51779243717d3d3778dc17d606';
 const SWEEP_FACTS = {
   extract: [
     'source-bound',
@@ -1254,7 +1254,7 @@ function sweepRow(profileId, role, kind, impactRisk, complexity, uncertainty, ch
   });
 }
 
-test('the classification sweep decides as at 1b66bf99 (KNU-FRICTION R8 (가))', () => {
+test('the classification sweep decides as at 1b66bf99 but for the reviewer risk rows (KNU-FRICTION R8 (가), KNU-CFG 14③ goal 5)', () => {
   const lines = [];
   for (const profileId of ['bounded-extraction', 'bounded-standard', 'complex-critical'])
     for (const role of Object.keys(roles))
