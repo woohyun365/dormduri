@@ -1,15 +1,16 @@
 // Host-side boundaries of the eval runner: the key env file (E1 runner goal 2) and the --output directory (goal 11).
 // An error names the rule, never the file content, so the key value cannot reach a screen or a log.
 import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 import { resolveArtifactsDirectory } from '../../artifacts/paths.mjs';
 import { KEY_VARIABLE } from './constants.mjs';
 import { EvalError } from './files.mjs';
 
+// A relative path that is '..' or starts with '../' leaves the parent; a name such as '..env' does not.
 const inside = (parent, child) => {
   const path = relative(parent, child);
-  return path === '' || (!path.startsWith('..') && !isAbsolute(path));
+  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
 };
 
 // The env file lies outside the checkout, has mode 600 and holds one line `ANTHROPIC_API_KEY=<value>`.

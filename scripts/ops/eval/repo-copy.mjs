@@ -3,7 +3,7 @@
 // the copy. The copy keeps one local branch at the base (COPY_BRANCH, Owner 2026-12-06 answer 1).
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
-import { dirname, isAbsolute, relative } from 'node:path';
+import { dirname, isAbsolute, relative, sep } from 'node:path';
 
 import { COPY_BRANCH } from './constants.mjs';
 import { EvalError } from './files.mjs';
@@ -16,7 +16,7 @@ export function cloneAtBase({ checkout, baseSha, destination }) {
     throw new EvalError('base-sha', 'the base must be a 40-hex commit');
   const parent = realpathSync(dirname(destination));
   const fromCheckout = relative(realpathSync(checkout), parent);
-  if (fromCheckout === '' || (!fromCheckout.startsWith('..') && !isAbsolute(fromCheckout)))
+  if (fromCheckout !== '..' && !fromCheckout.startsWith(`..${sep}`) && !isAbsolute(fromCheckout))
     throw new EvalError('copy-location', 'the copy must lie outside the checkout');
   execFileSync(
     'git',

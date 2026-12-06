@@ -74,4 +74,15 @@ test('a copy inside the checkout is refused', (t) => {
       }),
     { code: 'copy-location' },
   );
+  // A directory whose name starts with '..' is still inside the checkout.
+  mkdirSync(join(repository.checkout, '..x'));
+  assert.throws(
+    () =>
+      prepareRepositoryCopy({
+        checkout: repository.checkout,
+        baseSha: repository.baseSha,
+        destination: join(repository.checkout, '..x', 'copy'),
+      }),
+    { code: 'copy-location' },
+  );
 });

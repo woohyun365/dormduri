@@ -31,8 +31,11 @@ const refusal = (code) => (error) => {
 
 test('an env file inside the checkout is refused', (t) => {
   const { checkout, write } = setup(t);
-  const path = write(join(checkout, 'eval.env'), `ANTHROPIC_API_KEY=${KEY}\n`);
-  assert.throws(() => readEnvFile(path, { checkout }), refusal('env-file-location'));
+  // A name that starts with '..' is still inside the checkout.
+  for (const name of ['eval.env', '..env']) {
+    const path = write(join(checkout, name), `ANTHROPIC_API_KEY=${KEY}\n`);
+    assert.throws(() => readEnvFile(path, { checkout }), refusal('env-file-location'), name);
+  }
 });
 
 test('an env file readable by others is refused', (t) => {
