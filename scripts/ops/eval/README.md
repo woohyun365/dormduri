@@ -97,8 +97,8 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 - `manifest.json`: spec 전부, spec·기록 sha256, image digest와 label, 허용 도구 목록(init `tools`), 관측 model·권한 모드,
   executor 인자, env 이름(값 없음), compose project.
 - `result.json`: 상태·사유, 숨긴 test, scope 위반(scope 기준 밖 Nx project의 변경 파일), 질문 수·표 밖 질문 수·거부한
-  permission 요청 수, 429 재시도 수, 시간, workflow arm의 리뷰 runner 관측(사본 `.artifacts` 아래 run plan의 mode·사유,
-  transcript의 `review-run` 호출 시간).
+  permission 요청 수, 429 재시도 수, 시간, workflow arm의 리뷰 runner 관측(사본의 artifacts root 아래 run plan의
+  mode·사유, transcript의 `review-run` 호출 시간).
 - `usage.json`: 시도마다 결과 메시지의 usage·비용 field 원문.
 - `transcript.jsonl`(가린 뒤), `mount/`(질문 교환 파일), `diff.patch`(입력 적용 뒤 상태 대비 산출), `hidden-test.log`,
   429로 다시 돈 시도는 `retried/<n>/`.
@@ -116,6 +116,9 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 - 출력 mount는 컨테이너에서 쓸 수 있습니다. host는 답 서버 JSON 모양의 질문 파일만 세고 그 밖의 파일은 빈 답으로 닫습니다.
 - 시간 상한은 시도마다 적용합니다. 429 재시도는 앞 시도의 `down -v` 뒤 새로 띄운
   compose에서 입력 적용부터 다시 합니다.
+- run plan을 찾는 artifacts root는 runner가 host에서 workspace layout manifest(`scripts/artifacts/workspace-layout.knu.json`의
+  root `artifacts`)로 읽어 `collect`에 넘깁니다. 그 manifest는 runner digest 밖이라, root 이름이 바뀌면 runner digest는
+  그대로인 채 찾는 위치만 바뀝니다.
 - 실제 `claude -p` 호출은 이 디렉터리의 test가 다루지 않습니다. 첫 실제 trial에서 인자·답 경로·결과 field를 확인합니다.
 
 ## 검증

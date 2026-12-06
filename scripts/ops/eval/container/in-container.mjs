@@ -4,11 +4,12 @@
 //
 // Usage: node in-container.mjs preflight --repo <copy> --arm <arm>
 //        node in-container.mjs apply-inputs --repo <copy>      (stdin: {"inputs":[{kind, target, contentBase64}]})
-//        node in-container.mjs collect --repo <copy> --tree <input tree>
+//        node in-container.mjs collect --repo <copy> --tree <input tree> --plans <run plan root>
 //        node in-container.mjs hidden-test --repo <copy>       (stdin: {target, contentBase64, command})
 // apply-inputs copies the trial inputs into the copy (kind copy) or applies them with `git apply` (kind apply), then
 // prints the tree of that state and leaves the index as it was; collect diffs the copy against that tree, so the
-// produced diff holds only the executor's changes. Node built-in modules only.
+// produced diff holds only the executor's changes, and lists the run plans under the root the runner passes (the
+// workspace layout's artifacts root, read on the host). Node built-in modules only.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -154,7 +155,7 @@ function nxProject(repo, file) {
   }
 }
 
-function runPlans(repo) {
+function runPlans(repo, root) {
   const plans = [];
   const walk = (directory) => {
     let entries;
@@ -182,12 +183,14 @@ function runPlans(repo) {
       }
     }
   };
-  walk(join(repo, '.artifacts'));
+  walk(root);
   return plans.sort((a, b) => (a.path < b.path ? -1 : 1));
 }
 
-function collect({ repo, tree }) {
+function collect({ repo, tree, plans }) {
   if (!/^[0-9a-f]{40,64}$/u.test(tree ?? '')) throw new InputError('--tree must be a tree id');
+  if (!plans) throw new InputError('--plans is required');
+  const planRoot = insideCopy(repo, plans);
   const after = workingTree(repo);
   const diff = run('git', ['diff', '--binary', tree, after], { cwd: repo, encoding: 'buffer' });
   if (diff.status !== 0) throw new InputError('git diff failed');
@@ -197,7 +200,7 @@ function collect({ repo, tree }) {
     value: {
       diffBase64: diff.stdout.toString('base64'),
       changedFiles: names.sort().map((path) => ({ path, project: nxProject(repo, path) })),
-      runPlans: runPlans(repo),
+      runPlans: runPlans(repo, planRoot),
     },
   };
 }
@@ -217,7 +220,7 @@ function hiddenTest({ repo }, stdin, env) {
 const COMMANDS = {
   preflight: { options: ['repo', 'arm'], run: (options, _stdin, env) => preflight(options, env) },
   'apply-inputs': { options: ['repo'], run: (options, stdin) => applyInputs(options, stdin) },
-  collect: { options: ['repo', 'tree'], run: (options) => collect(options) },
+  collect: { options: ['repo', 'tree', 'plans'], run: (options) => collect(options) },
   'hidden-test': {
     options: ['repo'],
     run: (options, stdin, env) => hiddenTest(options, stdin, env),

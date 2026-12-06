@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
+import { workspaceRoot } from '../../artifacts/workspace-layout.mjs';
 import { answerPending, countDenials, executorCall } from './channels.mjs';
 import { composeProject } from './compose.mjs';
 import { checkTrial } from './conditions.mjs';
@@ -236,7 +237,13 @@ async function runAttempt(context, { spec, verified, call, project, imageDigest,
     const collected = await execJson(
       backend,
       project,
-      inContainer('collect', '--tree', applied.value.tree),
+      inContainer(
+        'collect',
+        '--tree',
+        applied.value.tree,
+        '--plans',
+        workspaceRoot('artifacts').path,
+      ),
       CONSTANT_ENV,
     );
     if (collected.exitCode === 0 && collected.value) attempt.collected = collected.value;

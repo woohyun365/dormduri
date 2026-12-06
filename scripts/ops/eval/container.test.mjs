@@ -191,7 +191,11 @@ test('collect reports the changes after the input tree with their Nx projects', 
   assert.equal(git(repo, 'status', '--porcelain'), '?? inputs/', 'the index is left as it was');
   writeFileSync(join(repo, 'apps/x/a.txt'), 'b\n');
   writeFileSync(join(repo, 'root.txt'), 'c\n');
-  const collected = await inContainer('collect', ['--repo', repo, '--tree', tree], {});
+  const collected = await inContainer(
+    'collect',
+    ['--repo', repo, '--tree', tree, '--plans', '.artifacts'],
+    {},
+  );
   assert.equal(collected.exitCode, 0, collected.stdout);
   const report = JSON.parse(collected.stdout);
   assert.deepEqual(report.changedFiles, [
@@ -315,7 +319,7 @@ test('apply-inputs refuses targets that are not a file path inside the copy and 
   assert.equal(JSON.parse(unknownOption.stdout).error, 'unknown option --other');
 });
 
-test('collect finds the nearest project.json and the run plans under .artifacts', async (t) => {
+test('collect finds the nearest project.json and the run plans under the given root', async (t) => {
   const { repo } = repository(t);
   writeFileSync(join(repo, '.gitignore'), '.artifacts/\n');
   const applied = await inContainer('apply-inputs', ['--repo', repo], {
@@ -334,14 +338,28 @@ test('collect finds the nearest project.json and the run plans under .artifacts'
   );
   writeFileSync(join(repo, '.artifacts/a/notes.txt'), JSON.stringify(plan));
   writeFileSync(join(repo, '.artifacts/a/other.json'), '{"schema":"other"}');
-  const report = JSON.parse(
-    (await inContainer('collect', ['--repo', repo, '--tree', tree], {})).stdout,
-  );
-  assert.deepEqual(report.changedFiles, [{ path: 'apps/x/src/deep/a.txt', project: 'x' }]);
+  mkdirSync(join(repo, 'outside'));
+  writeFileSync(join(repo, 'outside/run-plan.json'), JSON.stringify(plan));
+  const collect = (...extra) =>
+    inContainer('collect', ['--repo', repo, '--tree', tree, ...extra], {});
+  const report = JSON.parse((await collect('--plans', '.artifacts')).stdout);
+  assert.deepEqual(report.changedFiles, [
+    { path: 'apps/x/src/deep/a.txt', project: 'x' },
+    { path: 'outside/run-plan.json', project: null },
+  ]);
   assert.deepEqual(report.runPlans, [
     { path: '.artifacts/a/run-plan.json', mode: 'full', reason: 'index' },
     { path: '.artifacts/b/run-plan.json', mode: 'select', reason: 'index' },
   ]);
+  for (const [extra, reason] of [
+    [[], '--plans is required'],
+    [['--plans', '../x'], 'target outside the copy: ../x'],
+    [['--plans', '.'], 'target outside the copy: .'],
+  ]) {
+    const refused = await collect(...extra);
+    assert.equal(refused.exitCode, 2, JSON.stringify(extra));
+    assert.equal(JSON.parse(refused.stdout).error, reason);
+  }
 });
 
 test('hidden-test refuses a command that is not a non-empty list', async (t) => {
