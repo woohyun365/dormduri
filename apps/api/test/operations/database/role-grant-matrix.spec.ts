@@ -365,6 +365,15 @@ describe('DB role grant table', () => {
   it('worker·disclosure·backoffice는 정한 범위 밖 권한을 받지 않는다', () => {
     // Nothing reads AuthMailOutboxEvent with the worker credential (F7).
     expect(rowsFor('AuthMailOutboxEvent', 'retention_worker')).toEqual([]);
+    // Account deletion reads open reports and appeals by their meta columns only (data-retention.md DR-R7).
+    expect(
+      ['ReportCase', 'SupportTicket'].flatMap((table) =>
+        rowsFor(table, 'retention_worker').map(describeRow),
+      ),
+    ).toEqual([
+      'ReportCase,retention_worker,SELECT,id targetUserId status',
+      'SupportTicket,retention_worker,SELECT,id requesterUserId category status',
+    ]);
     // Backoffice roles reach the admin tables; other tables arrive per feature (infra/database/README.md, new role
     // step). The legal feature adds the legal drafts and versions and the member count view, never "User".
     expect(

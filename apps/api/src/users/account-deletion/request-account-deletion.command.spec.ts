@@ -1,12 +1,30 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   PrismaService,
   RetentionWorkerPrismaService,
 } from '../../platform/database/prisma.service.js';
+import { resolveRetainedIdentityDecision } from '../../retention/retained-identities/retained-identity-decision.policy.js';
 import type { SeasonContextPort } from '../../seasons/ports/season-context.port.js';
 import { createRequestAccountDeletionCommand } from './request-account-deletion.command.js';
 
+// Spy on the real decision policy to see the whole input the deletion passes to it.
+vi.mock(
+  '../../retention/retained-identities/retained-identity-decision.policy.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../retention/retained-identities/retained-identity-decision.policy.js')
+      >();
+    return {
+      ...actual,
+      resolveRetainedIdentityDecision: vi.fn(actual.resolveRetainedIdentityDecision),
+    };
+  },
+);
+
 const NOW = new Date('2026-05-24T00:00:00.000Z');
+const DAY_MS = 24 * 60 * 60 * 1_000;
+const ENFORCEMENT_WINDOW_START = new Date(NOW.getTime() - 365 * 3 * DAY_MS);
 
 function makeSeasonContext() {
   return {
@@ -94,7 +112,110 @@ function makeDeps(
   };
 }
 
+function makeAcceptedPathTx(
+  holdSources: {
+    appeal?: { id: string };
+    report?: { id: string };
+    participant?: { id: string };
+    nicknameEvent?: { id: string };
+    message?: { id: string };
+  } = {},
+) {
+  const tx = {
+    user: {
+      findUnique: vi
+        .fn()
+        .mockResolvedValueOnce({
+          id: 'user-1',
+          deletedAt: null,
+          displayIdentity: {
+            nickname: '기존닉네임',
+            nicknameNormalized: '기존닉네임',
+          },
+        })
+        .mockResolvedValueOnce({
+          id: 'user-1',
+          email: 'student@kangwon.ac.kr',
+          emailNormalized: 'student@kangwon.ac.kr',
+          deletedAt: null,
+        }),
+      update: vi.fn().mockResolvedValue({ id: 'user-1' }),
+    },
+    retainedIdentity: {
+      upsert: vi.fn().mockResolvedValue({
+        id: 'retained-1',
+        originalUserId: 'user-1',
+        anonymizedActorKey: 'anon-key',
+        displayLabel: '탈퇴한 사용자',
+        deletedAt: NOW,
+      }),
+    },
+    retentionCase: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue({ id: 'case-1' }),
+    },
+    retainedIdentityHold: {
+      upsert: vi.fn().mockResolvedValue({ id: 'hold-1' }),
+    },
+    seasonParticipantProfileHistory: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    seasonMatchHistoryEntry: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    conversationThread: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    userAcademicIdentityChangeEvent: {
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    archiveJob: {
+      createMany: vi.fn().mockResolvedValue({ count: 2 }),
+    },
+    authSession: {
+      updateMany: vi.fn().mockResolvedValue({ count: 2 }),
+    },
+    userDisplayIdentity: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    userAcademicIdentity: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    userAcademicIdentityChangeAllowance: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    seasonParticipantProfile: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    // Account deletion hold sources (data-retention.md DR-R7) find nothing unless a test passes a row.
+    supportTicket: {
+      findFirst: vi.fn().mockResolvedValue(holdSources.appeal ?? null),
+    },
+    reportCase: {
+      findFirst: vi.fn().mockResolvedValue(holdSources.report ?? null),
+    },
+    seasonParticipant: {
+      findUnique: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(holdSources.participant ?? null),
+    },
+    userDisplayIdentityNicknameChangeEvent: {
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      create: vi.fn().mockResolvedValue({ id: 'audit-1' }),
+      findFirst: vi.fn().mockResolvedValue(holdSources.nicknameEvent ?? null),
+    },
+    conversationMessage: {
+      findFirst: vi.fn().mockResolvedValue(holdSources.message ?? null),
+    },
+  };
+  return tx;
+}
+
 describe('createRequestAccountDeletionCommand', () => {
+  beforeEach(() => {
+    vi.mocked(resolveRetainedIdentityDecision).mockClear();
+  });
+
   it('password mismatch는 transaction/write 없이 ACCOUNT_DELETION_PASSWORD_MISMATCH로 거부한다', async () => {
     const { command, retentionWorkerPrisma } = makeDeps({ password: 'Pass1234' });
 
@@ -208,92 +329,7 @@ describe('createRequestAccountDeletionCommand', () => {
 
   it('accepted path는 retained snapshot/archive/session revoke/de-identification writes를 같은 tx에서 수행한다', async () => {
     const retentionHoldUntil = new Date('2026-05-29T00:00:00.000Z');
-    const tx = {
-      user: {
-        findUnique: vi
-          .fn()
-          .mockResolvedValueOnce({
-            id: 'user-1',
-            deletedAt: null,
-            displayIdentity: {
-              nickname: '기존닉네임',
-              nicknameNormalized: '기존닉네임',
-            },
-          })
-          .mockResolvedValueOnce({
-            id: 'user-1',
-            email: 'student@kangwon.ac.kr',
-            emailNormalized: 'student@kangwon.ac.kr',
-            deletedAt: null,
-          }),
-        update: vi.fn().mockResolvedValue({ id: 'user-1' }),
-      },
-      seasonParticipant: {
-        findUnique: vi.fn(),
-        findMany: vi.fn().mockResolvedValue([]),
-      },
-      retainedIdentity: {
-        upsert: vi.fn().mockResolvedValue({
-          id: 'retained-1',
-          originalUserId: 'user-1',
-          anonymizedActorKey: 'anon-key',
-          displayLabel: '탈퇴한 사용자',
-          deletedAt: NOW,
-        }),
-      },
-      retentionCase: {
-        findFirst: vi.fn().mockResolvedValue(null),
-        create: vi.fn().mockResolvedValue({ id: 'case-1' }),
-      },
-      retainedIdentityHold: {
-        upsert: vi.fn().mockResolvedValue({ id: 'hold-1' }),
-      },
-      seasonParticipantProfileHistory: {
-        findMany: vi.fn().mockResolvedValue([]),
-      },
-      seasonMatchHistoryEntry: {
-        findMany: vi.fn().mockResolvedValue([]),
-      },
-      conversationThread: {
-        findMany: vi.fn().mockResolvedValue([]),
-      },
-      userDisplayIdentityNicknameChangeEvent: {
-        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-        create: vi.fn().mockResolvedValue({ id: 'audit-1' }),
-      },
-      userAcademicIdentityChangeEvent: {
-        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-      },
-      archiveJob: {
-        createMany: vi.fn().mockResolvedValue({ count: 2 }),
-      },
-      authSession: {
-        updateMany: vi.fn().mockResolvedValue({ count: 2 }),
-      },
-      userDisplayIdentity: {
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-      userAcademicIdentity: {
-        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-      userAcademicIdentityChangeAllowance: {
-        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-      seasonParticipantProfile: {
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-    };
-    tx.retainedIdentity.upsert.mockImplementation(
-      (args: { create: { retentionHoldUntil?: Date } }) =>
-        Promise.resolve({
-          id: 'retained-1',
-          originalUserId: 'user-1',
-          anonymizedActorKey: 'anon-key',
-          displayLabel: '탈퇴한 사용자',
-          deletedAt: NOW,
-          retentionHoldUntil: args.create.retentionHoldUntil ?? retentionHoldUntil,
-        }),
-    );
+    const tx = makeAcceptedPathTx();
     const { command } = makeDeps({ tx });
 
     await expect(
@@ -393,5 +429,83 @@ describe('createRequestAccountDeletionCommand', () => {
         deletedAt: NOW,
       },
     });
+    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledWith({
+      userId: 'user-1',
+      deletedAt: NOW,
+      disputeOpen: false,
+      reportOpen: false,
+      enforcementRecord: false,
+      legalHoldReason: null,
+      manualRetentionUntil: null,
+      metadata: retainedUpsertArgs.create.metadata,
+    });
+    const [[accountDeletionCaseArgs]] = tx.retentionCase.create.mock.calls as [
+      [{ data: { reason: string } }],
+    ];
+    expect(accountDeletionCaseArgs.data.reason).toBe('ACCOUNT_DELETION');
+  });
+
+  it('열린 이의 신청·열린 신고·3년 안 제재 기록을 같은 tx에서 읽어 판정 함수에 입력 전체로 넘긴다', async () => {
+    const tx = makeAcceptedPathTx({
+      appeal: { id: 'ticket-1' },
+      report: { id: 'report-1' },
+      message: { id: 'message-1' },
+    });
+    const { command } = makeDeps({ tx });
+
+    await expect(
+      command.requestAccountDeletion('user-1', { password: 'Pass1234' }),
+    ).resolves.toEqual({
+      state: 'DEIDENTIFIED_RETAINED',
+      deletedAt: NOW.toISOString(),
+      retentionHoldUntil: new Date(NOW.getTime() + 365 * 3 * DAY_MS).toISOString(),
+    });
+    // The queries follow data-retention.md DR-R7; enforcement sources share one window that
+    // starts 3 years before deletion.
+    const since = { gte: ENFORCEMENT_WINDOW_START };
+    const queriedWhere = (source: { mock: { calls: unknown[][] } }) =>
+      (source.mock.calls[0]?.[0] as { where: unknown } | undefined)?.where;
+    expect(queriedWhere(tx.supportTicket.findFirst)).toEqual({
+      requesterUserId: 'user-1',
+      category: 'APPEAL',
+      status: { in: ['OPEN', 'WAITING_USER', 'WAITING_OPERATOR'] },
+    });
+    expect(queriedWhere(tx.reportCase.findFirst)).toEqual({
+      targetUserId: 'user-1',
+      status: { in: ['SUBMITTED', 'EVIDENCE_ONLY'] },
+    });
+    expect(queriedWhere(tx.seasonParticipant.findFirst)).toEqual({
+      userId: 'user-1',
+      OR: [{ hiddenByAdminAt: since }, { deactivatedAt: since }],
+    });
+    expect(queriedWhere(tx.userDisplayIdentityNicknameChangeEvent.findFirst)).toEqual({
+      userId: 'user-1',
+      source: 'POLICY_ENFORCEMENT',
+      changedAt: since,
+    });
+    expect(queriedWhere(tx.conversationMessage.findFirst)).toEqual({
+      senderParticipant: { userId: 'user-1' },
+      tombstoneReason: { in: ['MODERATION_POLICY_VIOLATION', 'ADMIN_ACTION'] },
+      tombstonedAt: since,
+    });
+    const [[retainedUpsertArgs]] = tx.retainedIdentity.upsert.mock.calls as [
+      [{ create: { metadata?: unknown } }],
+    ];
+    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledWith({
+      userId: 'user-1',
+      deletedAt: NOW,
+      disputeOpen: true,
+      reportOpen: true,
+      enforcementRecord: true,
+      legalHoldReason: null,
+      manualRetentionUntil: null,
+      metadata: retainedUpsertArgs.create.metadata,
+    });
+    const [[disputeCaseArgs]] = tx.retentionCase.create.mock.calls as [
+      [{ data: { reason: string } }],
+    ];
+    expect(disputeCaseArgs.data.reason).toBe('DISPUTE_RESPONSE');
   });
 });

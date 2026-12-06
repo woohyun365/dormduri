@@ -1,9 +1,349 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
+import type {
+  ConversationMessageTombstoneReason,
+  DisplayIdentityNicknameChangeSource,
+  ReportStatus,
+  RetentionCaseReason,
+  SupportTicketCategory,
+  SupportTicketStatus,
+} from '@repo/database/enums';
 import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+
+const DAY_MS = 24 * 60 * 60 * 1_000;
+const THREE_YEARS_MS = 365 * 3 * DAY_MS;
+const FIVE_DAYS_MS = 5 * DAY_MS;
+
+type DeletionResponse = { state: string; deletedAt: string; retentionHoldUntil: string };
 
 describe('account deletion retention integration', () => {
   const fixture = useAccountLifecycleIntegrationFixture('delete_retention');
+
+  async function seedDeletionCandidate(userId: string) {
+    await fixture.seedVerifiedUser({
+      userId,
+      email: `${userId}@kangwon.ac.kr`,
+      nickname: userId,
+    });
+  }
+
+  async function requestAccountDeletion(userId: string): Promise<DeletionResponse> {
+    const accessToken = await fixture.issueAccessToken(userId, `${userId}@kangwon.ac.kr`);
+    const response = await request(fixture.httpServer)
+      .post('/api/users/me/delete')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ password: 'Pass1234' })
+      .expect(201);
+    return response.body as DeletionResponse;
+  }
+
+  // The deletion transaction leaves exactly one hold whose reason and end follow the decision policy.
+  async function expectDeletionHold(
+    userId: string,
+    deletion: DeletionResponse,
+    reason: RetentionCaseReason,
+  ) {
+    const deletedAt = new Date(deletion.deletedAt).getTime();
+    const holdUntil = new Date(
+      deletedAt + (reason === 'ACCOUNT_DELETION' ? FIVE_DAYS_MS : THREE_YEARS_MS),
+    ).toISOString();
+    const retainedIdentity = await fixture.adminPrisma.retainedIdentity.findUniqueOrThrow({
+      where: { originalUserId: userId },
+    });
+    const holds = await fixture.adminPrisma.retainedIdentityHold.findMany({
+      where: { retainedIdentityId: retainedIdentity.id },
+      include: { retentionCase: true },
+    });
+
+    expect(
+      holds.map((hold) => ({
+        holdReason: hold.holdReason,
+        caseReason: hold.retentionCase.reason,
+        legalHoldReason: hold.retentionCase.legalHoldReason,
+        holdUntil: hold.holdUntil?.toISOString(),
+      })),
+    ).toEqual([{ holdReason: reason, caseReason: reason, legalHoldReason: null, holdUntil }]);
+    expect(deletion.retentionHoldUntil).toBe(holdUntil);
+    return retainedIdentity;
+  }
+
+  async function seedReportAgainst(
+    targetUserId: string,
+    input: { status: ReportStatus; reporterUserId?: string },
+  ) {
+    await fixture.prisma.reportCase.create({
+      data: {
+        reporterUserId: input.reporterUserId ?? 'reporter-user',
+        targetType: 'PROFILE',
+        targetId: targetUserId,
+        targetUserId,
+        reason: 'THREAT',
+        riskTier: 'HIGH',
+        status: input.status,
+        falseReportDisclaimerAcceptedAt: await fixture.prisma.getDatabaseNow(),
+        targetSnapshot: { schemaVersion: 1 },
+      },
+    });
+  }
+
+  async function seedSupportTicket(
+    requesterUserId: string,
+    input: { category: SupportTicketCategory; status: SupportTicketStatus },
+  ) {
+    const now = await fixture.prisma.getDatabaseNow();
+    await fixture.prisma.supportTicket.create({
+      data: {
+        requesterUserId,
+        category: input.category,
+        appealCategory: input.category === 'APPEAL' ? 'SANCTION' : null,
+        subject: '탈퇴 보존 판정 입력',
+        status: input.status,
+        closedAt: input.status === 'RESOLVED' || input.status === 'CLOSED' ? now : null,
+      },
+    });
+  }
+
+  async function daysBeforeDatabaseNow(days: number) {
+    return new Date((await fixture.prisma.getDatabaseNow()).getTime() - days * DAY_MS);
+  }
+
+  // A draft participant in the current season does not block deletion (not registered).
+  async function seedDraftParticipant(
+    userId: string,
+    data: { hiddenByAdminAt?: Date; deactivatedAt?: Date } = {},
+  ) {
+    await fixture.prisma.seasonParticipant.create({
+      data: {
+        id: `${userId}-participant`,
+        seasonId: 'season-integration',
+        userId,
+        campusCodeSnapshot: 'CHUNCHEON',
+        genderSnapshot: 'M',
+        ...data,
+      },
+    });
+  }
+
+  async function seedNicknameChange(
+    userId: string,
+    input: { source: DisplayIdentityNicknameChangeSource; changedAt: Date },
+  ) {
+    const enforced = input.source === 'POLICY_ENFORCEMENT';
+    await fixture.prisma.userDisplayIdentityNicknameChangeEvent.create({
+      data: {
+        userId,
+        source: input.source,
+        reason: enforced ? 'ENFORCEMENT_ACTION' : 'USER_REQUEST',
+        actorType: enforced ? 'ADMIN' : 'USER',
+        actorId: enforced ? 'operator-1' : userId,
+        previousNickname: `${userId}-before`,
+        previousNicknameNormalized: `${userId}-before`,
+        nextNickname: userId,
+        nextNicknameNormalized: userId,
+        changedAt: input.changedAt,
+      },
+    });
+  }
+
+  async function seedSentMessage(
+    userId: string,
+    input: {
+      tombstoneReason: ConversationMessageTombstoneReason;
+      tombstonedAt: Date;
+      sender?: { hiddenByAdminAt?: Date; deactivatedAt?: Date };
+    },
+  ) {
+    const peerUserId = `${userId}-peer`;
+    await seedDeletionCandidate(peerUserId);
+    await seedDraftParticipant(userId, input.sender);
+    await seedDraftParticipant(peerUserId);
+    const senderParticipantId = `${userId}-participant`;
+    const [participantAId, participantBId] = [
+      senderParticipantId,
+      `${peerUserId}-participant`,
+    ].sort();
+    const threadId = `${userId}-thread`;
+    await fixture.prisma.conversationThread.create({
+      data: {
+        id: threadId,
+        seasonId: 'season-integration',
+        pairKey: `${participantAId}:${participantBId}`,
+        participantAId: participantAId!,
+        participantBId: participantBId!,
+        openedByParticipantId: senderParticipantId,
+        threadKind: 'DIRECT',
+      },
+    });
+    await fixture.prisma.conversationThreadMember.createMany({
+      data: [
+        { threadId, participantId: participantAId! },
+        { threadId, participantId: participantBId! },
+      ],
+    });
+    await fixture.prisma.conversationMessage.create({
+      data: {
+        threadId,
+        senderParticipantId,
+        body: '탈퇴 보존 판정 입력 메시지',
+        bodyState: 'TOMBSTONED',
+        tombstoneReason: input.tombstoneReason,
+        tombstonedAt: input.tombstonedAt,
+      },
+    });
+  }
+
+  it.each<ReportStatus>(['SUBMITTED', 'EVIDENCE_ONLY'])(
+    '열린 신고(%s) 대상자가 탈퇴하면 REPORT_REVIEW hold가 deletedAt + 3년이고 5일 sweep이 anchor를 폐기하지 않는다',
+    async (status) => {
+      await seedDeletionCandidate('user-reported');
+      await seedReportAgainst('user-reported', { status });
+
+      const deletion = await requestAccountDeletion('user-reported');
+      const retainedIdentity = await expectDeletionHold('user-reported', deletion, 'REPORT_REVIEW');
+
+      const sixDaysLater = new Date(new Date(deletion.deletedAt).getTime() + 6 * DAY_MS);
+      const sweepResult = await fixture.lifecycleSweepService.runSweep(sixDaysLater);
+      expect(sweepResult.retainedIdentityDisposalSweep.processedCount).toBe(0);
+      await expect(
+        fixture.adminPrisma.retainedIdentity.findUniqueOrThrow({
+          where: { id: retainedIdentity.id },
+        }),
+      ).resolves.toMatchObject({
+        originalUserId: 'user-reported',
+        retentionDisposedAt: null,
+      });
+    },
+  );
+
+  it.each<SupportTicketStatus>(['OPEN', 'WAITING_USER', 'WAITING_OPERATOR'])(
+    '열린 이의 신청(%s)을 낸 사용자가 탈퇴하면 DISPUTE_RESPONSE hold가 deletedAt + 3년이다',
+    async (status) => {
+      await seedDeletionCandidate('user-appealing');
+      await seedSupportTicket('user-appealing', { category: 'APPEAL', status });
+
+      const deletion = await requestAccountDeletion('user-appealing');
+      await expectDeletionHold('user-appealing', deletion, 'DISPUTE_RESPONSE');
+    },
+  );
+
+  it('열린 이의 신청과 열린 신고가 함께 있으면 우선순위대로 DISPUTE_RESPONSE hold 하나다', async () => {
+    await seedDeletionCandidate('user-appeal-and-report');
+    await seedSupportTicket('user-appeal-and-report', {
+      category: 'APPEAL',
+      status: 'WAITING_OPERATOR',
+    });
+    await seedReportAgainst('user-appeal-and-report', { status: 'SUBMITTED' });
+
+    const deletion = await requestAccountDeletion('user-appeal-and-report');
+    await expectDeletionHold('user-appeal-and-report', deletion, 'DISPUTE_RESPONSE');
+  });
+
+  it.each<{ name: string; seed: (userId: string) => Promise<void> }>([
+    {
+      name: '시즌 참여 운영자 숨김',
+      seed: async (userId) =>
+        seedDraftParticipant(userId, { hiddenByAdminAt: await daysBeforeDatabaseNow(1_094) }),
+    },
+    {
+      name: '시즌 참여 비활성',
+      seed: async (userId) =>
+        seedDraftParticipant(userId, { deactivatedAt: await daysBeforeDatabaseNow(1_094) }),
+    },
+    {
+      name: '정책 집행 닉네임 강제 변경',
+      seed: async (userId) =>
+        seedNicknameChange(userId, {
+          source: 'POLICY_ENFORCEMENT',
+          changedAt: await daysBeforeDatabaseNow(1_094),
+        }),
+    },
+    {
+      name: '보낸 메시지의 정책 위반 운영 삭제',
+      seed: async (userId) =>
+        seedSentMessage(userId, {
+          tombstoneReason: 'MODERATION_POLICY_VIOLATION',
+          tombstonedAt: await daysBeforeDatabaseNow(1_094),
+        }),
+    },
+    {
+      name: '보낸 메시지의 운영자 조치 삭제',
+      seed: async (userId) =>
+        seedSentMessage(userId, {
+          tombstoneReason: 'ADMIN_ACTION',
+          tombstonedAt: await daysBeforeDatabaseNow(1_094),
+        }),
+    },
+  ])(
+    '탈퇴 전 3년 안 제재 기록($name)이 있으면 ENFORCEMENT_RECORD hold가 deletedAt + 3년이다',
+    async ({ seed }) => {
+      await seedDeletionCandidate('user-enforced');
+      await seed('user-enforced');
+
+      const deletion = await requestAccountDeletion('user-enforced');
+      await expectDeletionHold('user-enforced', deletion, 'ENFORCEMENT_RECORD');
+    },
+  );
+
+  it.each<{ name: string; seed: (userId: string) => Promise<void> }>([
+    {
+      name: '닫힌 이의 신청',
+      seed: async (userId) => {
+        await seedSupportTicket(userId, { category: 'APPEAL', status: 'RESOLVED' });
+        await seedSupportTicket(userId, { category: 'APPEAL', status: 'CLOSED' });
+      },
+    },
+    {
+      name: '이의 신청이 아닌 열린 문의',
+      seed: async (userId) => seedSupportTicket(userId, { category: 'ACCOUNT', status: 'OPEN' }),
+    },
+    {
+      name: '본인이 낸 신고',
+      seed: async (userId) => {
+        await seedDeletionCandidate('user-reported-peer');
+        await seedReportAgainst('user-reported-peer', {
+          status: 'SUBMITTED',
+          reporterUserId: userId,
+        });
+      },
+    },
+    {
+      name: '3년이 지난 제재 기록',
+      seed: async (userId) => {
+        const outsideWindow = await daysBeforeDatabaseNow(1_096);
+        await seedNicknameChange(userId, {
+          source: 'POLICY_ENFORCEMENT',
+          changedAt: outsideWindow,
+        });
+        await seedSentMessage(userId, {
+          tombstoneReason: 'MODERATION_POLICY_VIOLATION',
+          tombstonedAt: outsideWindow,
+          sender: { hiddenByAdminAt: outsideWindow, deactivatedAt: outsideWindow },
+        });
+      },
+    },
+    {
+      name: '제재가 아닌 닉네임 변경과 메시지 삭제',
+      seed: async (userId) => {
+        await seedNicknameChange(userId, {
+          source: 'USER_SELF',
+          changedAt: await daysBeforeDatabaseNow(1),
+        });
+        await seedSentMessage(userId, {
+          tombstoneReason: 'USER_MESSAGE_DELETED',
+          tombstonedAt: await daysBeforeDatabaseNow(1),
+        });
+      },
+    },
+  ])(
+    '판정 입력이 아닌 기록($name)만 있으면 ACCOUNT_DELETION hold가 deletedAt + 5일이다',
+    async ({ seed }) => {
+      await seedDeletionCandidate('user-plain');
+      await seed('user-plain');
+
+      const deletion = await requestAccountDeletion('user-plain');
+      await expectDeletionHold('user-plain', deletion, 'ACCOUNT_DELETION');
+    },
+  );
 
   it('비참여 사용자의 삭제 요청은 즉시 비식별화하고 5일 후 retained identity anchor를 폐기한다', async () => {
     await fixture.seedVerifiedUser({

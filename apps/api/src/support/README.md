@@ -14,7 +14,7 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 
 - `application/`: `SupportService` controller-facing facade. Ticket command/query/FAQ query에만 위임한다.
 - `commands/`: ticket 생성, user message append, operator reply, resolve/close write use case. Ticket/message/status/notification 변경은 transaction 안에서 처리한다.
-- `queries/`: own/operations ticket list/detail, FAQ published read model, cursor encode/decode owner.
+- `queries/`: own/operations ticket list/detail, FAQ published read model, cursor encode/decode owner, and the open appeal read that account deletion uses as a hold source.
 - `policies/`: status transition, support payload privacy, ownership helper. Notification internals나 Prisma mutation을 넣지 않는다.
 - `repositories/`: `SupportTicket`, `SupportTicketMessage`, `SupportFaqArticle`, `SupportFaqPlacement` persistence owner. Notification/report/enforcement 판단을 하지 않는다.
 - `presenters/`: ticket/message/FAQ response allowlist projection. Ticket list/detail root에 email/raw support body/RRPD payload를 노출하지 않는다.

@@ -3,6 +3,14 @@ import { supportErrors } from '../errors/support.errors.js';
 
 const CLOSED_STATUSES = new Set<SupportTicketStatus>(['CLOSED']);
 
+// Statuses before RESOLVED or CLOSED. An open APPEAL ticket keeps a deleting account's identity
+// (data-retention.md DR-R7).
+export const OPEN_SUPPORT_TICKET_STATUSES = [
+  'OPEN',
+  'WAITING_USER',
+  'WAITING_OPERATOR',
+] as const satisfies readonly SupportTicketStatus[];
+
 export function assertUserCanAppendSupportMessage(
   status: SupportTicketStatus,
 ): SupportTicketStatus {

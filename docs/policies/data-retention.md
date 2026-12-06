@@ -196,7 +196,9 @@ Retention core는 queue, retention case, retained vault, access log, review/disc
 
 ### 신고 접수 계정 예외
 
-신고가 접수된 계정은 탈퇴 시 정상 탈퇴 5일 anchor 폐기 대상에서 분리하고, 별도 보관한다.
+신고가 접수된 계정은 탈퇴 시 정상 탈퇴 5일 anchor 폐기 대상에서 분리하고, 별도 보관한다. "신고가 접수된 계정"은 탈퇴
+시각에 그 계정을 신고 대상(`targetUserId`)으로 하는 열린 신고가 있는 계정이다. 열린 신고는 status가 `SUBMITTED`·`EVIDENCE_ONLY`인
+신고이고 신고 중복 판정과 같은 정의다. 신고 종결 상태가 아직 없으므로 지금은 받은 모든 신고가 열린 신고다. 탈퇴 판정은 `DR-R7`이다.
 
 | 항목           | 정책                                                   |
 | -------------- | ------------------------------------------------------ |
@@ -210,6 +212,15 @@ Retention core는 queue, retention case, retained vault, access log, review/disc
 - 신고 접수, 제재, 분쟁 대응, 법적 보존 필요가 발생하면 **일반 삭제보다 보존이 우선**할 수 있다.
 - 이 경우 current season profile, 과거 시즌 결과, 관련 채팅/로그는 분리 보관 또는 비식별화된 상태로 유지될 수 있다.
 - 다만 이런 예외 보존도 무기한 자유 보존을 뜻하지 않으며, 적용 근거와 보유 기간은 별도 법적 근거와 처리방침에 따라 제한된다.
+- **DR-R7** 탈퇴 요청을 수락하는 transaction은 탈퇴 시각에 아래 입력을 조회해 식별 anchor의 보존 사유 하나를 정한다. 우선순위는
+  법적 보존 > 분쟁 대응 > 신고 > 제재 기록 > 일반 탈퇴이고, 분쟁 대응(`DISPUTE_RESPONSE`)·신고(`REPORT_REVIEW`)·제재 기록
+  (`ENFORCEMENT_RECORD`)은 탈퇴 시각부터 3년, 일반 탈퇴(`ACCOUNT_DELETION`)는 5일 보존한다.
+  - 분쟁 대응: 탈퇴자가 낸 이의 신청(지원 문의 category `APPEAL`)이 해결·종료 전 상태(`OPEN`·`WAITING_USER`·`WAITING_OPERATOR`)다.
+  - 신고: 위 "신고 접수 계정 예외"의 열린 신고가 있다.
+  - 제재 기록: 탈퇴 시각 전 3년(#3 `DR-R5`의 제재 기록 보관 기간) 안에 시즌 참여의 운영자 숨김·비활성, 정책 집행 닉네임 강제 변경,
+    탈퇴자가 보낸 메시지의 운영 삭제 표시(정책 위반·운영자 조치) 가운데 하나가 있다. 아직 쓰는 경로가 없는 기록도 조회한다.
+  - 법적 보존: 탈퇴 전에 법적 보존 기록을 남기는 경로가 없어 탈퇴 판정 입력이 아니다. 그런 경로나 새 제재 기록 종류가 생기면 그
+    기능이 같은 transaction의 판정 입력에 더한다.
 
 ### 5일 anchor 폐기 후 늦은 신고
 
@@ -250,7 +261,7 @@ RRPD retained vault는 application owner guard만으로 보호하지 않고 DB c
 | DB 역할                | 책임                                       | RRPD 접근 원칙                                                                                                                                                                                                                                                   |
 | ---------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app_runtime`          | 일반 API/user-facing runtime               | 일반 서비스 테이블만 사용. retained vault/identifier payload 직접 SELECT/WRITE 금지. 신고 접수가 보존 anchor `RetentionCase`를 INSERT하고 `id` 열만 읽는다                                                                                                       |
-| `retention_worker`     | archive, disposal, review, lifecycle sweep | payload 이동·폐기·review job 처리에 필요한 RRPD read/write 허용. 일반 table은 계정 삭제·archive·대화 보존과 auth 정리(만료 session·인증 기록 삭제)가 실제로 쓰는 연산만 더 받는다                                                                                |
+| `retention_worker`     | archive, disposal, review, lifecycle sweep | payload 이동·폐기·review job 처리에 필요한 RRPD read/write 허용. 일반 table은 계정 삭제·archive·대화 보존과 auth 정리(만료 session·인증 기록 삭제)가 실제로 쓰는 연산만 더 받는다. 계정 삭제의 보존 판정(`DR-R7`)은 신고·지원 문의의 대상·상태 열만 읽는다       |
 | `retention_disclosure` | 승인된 disclosure owner                    | 승인 근거가 있는 retained payload/identifier read, `RetentionAccessLog` 기록(INSERT), 검토 job `RetentionReviewJob` 생성·갱신만 허용. 일반 서비스 table 권한 없음                                                                                                |
 | `app_readonly`         | 운영자별 사람 조회                         | RRPD는 `RetentionCase`의 `id` 열 읽기만(복원 훈련의 행 수 대조). 일반 table도 secret·content 열은 읽지 않는다                                                                                                                                                    |
 | `backoffice_runtime`   | 백오피스 API                               | 관리자 table과 공개 법적 문서 table만 쓴다(감사는 SELECT·INSERT, 게시 판은 SELECT·INSERT와 철회 시각만). 사용자 table은 기능마다 필요한 값만 더하고(지금은 회원 수 view `LegalNoticeRecipientCount`의 수 하나), RRPD 열람은 `retention_disclosure` 경계를 거친다 |
@@ -336,3 +347,4 @@ PostgreSQL 일반 trigger는 SELECT를 감사할 수 없으므로 retained paylo
 | 2026-11-08 | `DR-R3`에 운영 관측 저장소(Loki) 30일·가린 IP와 host json-file 크기 rotation의 구분을 적고, #7 접속 로그를 2년으로 바꿔 `DR-R4` id를 붙였다. 적용되지 않는 법령 표에서 통신비밀보호법을 뺐다. #3 운영 로그·관리자 조치 3년은 바꾸지 않았다                                                                                                                                                  | #759 / #869              |
 | 2026-11-21 | #3 운영 로그 행에 `DR-R5` id를 붙이고 백오피스 관리자 감사·끝난 승인 요청·회수된 역할 부여의 3년 폐기와 비활성 관리자 계정 익명화(주체: 백오피스 API 정리 작업)를 적었다. #13 백오피스 인증 운영 기록 7일 정리(`DR-R6`)를 더하고, `DR-R4`에 pgAudit·CloudTrail 2년과 백오피스 앱 감사 3년의 구분을 적었다. RRPD DB 역할 표에 `backoffice_retention`을 더했다                                | #949                     |
 | 2026-11-25 | RRPD DB 역할 표의 `backoffice_runtime` 행에 공개 법적 문서 table(초안, 게시 판 추가·철회 시각)과 사용자 table에서 읽는 회원 수 view 하나를 적었다. 사용자 table 자체의 권한은 그대로 없다                                                                                                                                                                                                   | #996                     |
+| 2026-12-06 | 탈퇴 보존 판정 입력(`DR-R7`)을 더했다: 열린 이의 신청·열린 신고·탈퇴 전 3년 안 제재 기록을 탈퇴 transaction이 조회하고 법적 보존은 탈퇴 전 기록 경로가 없어 입력이 아니다. "신고 접수 계정 예외"에 열린 신고 정의(`SUBMITTED`·`EVIDENCE_ONLY`, 신고 중복 판정과 같음)를 적고, RRPD DB 역할 표의 `retention_worker` 행에 신고·지원 문의의 대상·상태 열 읽기를 적었다                         | #585                     |

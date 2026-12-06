@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { supportTicketStatusSchema } from '@repo/shared/support';
 import {
   assertOperatorCanReplySupportTicket,
   assertUserCanAppendSupportMessage,
   isTerminalSupportTicketStatus,
+  OPEN_SUPPORT_TICKET_STATUSES,
 } from './support-ticket-status.policy.js';
 
 describe('support ticket status policy', () => {
@@ -37,5 +39,13 @@ describe('support ticket status policy', () => {
     expect(isTerminalSupportTicketStatus('RESOLVED')).toBe(true);
     expect(isTerminalSupportTicketStatus('CLOSED')).toBe(true);
     expect(isTerminalSupportTicketStatus('WAITING_OPERATOR')).toBe(false);
+  });
+
+  it('열린 status는 terminal이 아닌 status 전부다', () => {
+    expect([...OPEN_SUPPORT_TICKET_STATUSES].sort()).toEqual(
+      supportTicketStatusSchema.options
+        .filter((status) => !isTerminalSupportTicketStatus(status))
+        .sort(),
+    );
   });
 });

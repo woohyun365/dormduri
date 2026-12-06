@@ -23,9 +23,9 @@
 - `identity/display/`: live display identity, nickname format/moderation/cooldown, registration snapshot lock, display nickname update.
 - `identity/academic/`: account academic identity correction, birth-year registration snapshot guard, college correction allowance.
 - `identity/audit/`: display/academic identity change audit append/query helper.
-- `identity/retention/`: nickname/academic identity audit archive handlers that transform users-owned source rows for retention archive jobs. Sweep scheduling and execution stay in `retention/application/ports/retention-sweep.port.ts`.
+- `identity/retention/`: nickname/academic identity audit archive handlers that transform users-owned source rows for retention archive jobs, and the policy-enforced nickname change read that account deletion uses as a hold source. Sweep scheduling and execution stay in `retention/application/ports/retention-sweep.port.ts`.
 - `onboarding/`: dismissed notice command/query behavior.
-- `account-deletion/`: account deletion request, auth public password verifier use, immediate de-identification, retained identity/archive job delegation.
+- `account-deletion/`: account deletion request, auth public password verifier use, hold source reads for the retained identity decision (`docs/policies/data-retention.md` DR-R7), immediate de-identification, retained identity/archive job delegation.
 - `operations/`: admin/support/enforcement-facing nickname override command와 display nickname audit list query seam. Public controller는 노출하지 않는다.
 - `errors/`: users route and account self-service user-facing error contract.
 - `contracts/`: shared user contract behavior regression specs.
@@ -71,7 +71,7 @@ Users architecture fitness belongs under `apps/api/src/architecture/users/` and 
 - Identity audit retained payload archive handlers: `identity/retention/nickname-audit-archive.handler.ts`, `identity/retention/academic-identity-audit-archive.handler.ts`.
 - Onboarding notice dismiss/readback: `onboarding/dismiss-onboarding-notice.command.ts`, `onboarding/onboarding-notice.repository.ts`, `onboarding/onboarding-notice.policy.ts`.
 - Account deletion and immediate de-identification: `account-deletion/request-account-deletion.command.ts`, `account-deletion/account-deletion-precondition.policy.ts`, `account-deletion/account-deletion.repository.ts`, `account-deletion/account-deletion-deidentification.mapper.ts`.
-- Account deletion retained identity/archive job creation: `account-deletion/request-account-deletion.command.ts` and retention nested command/port imports. Lifecycle sweep execution is owned by `retention/application/ports/retention-sweep.port.ts`.
+- Account deletion retained identity/archive job creation: `account-deletion/request-account-deletion.command.ts` and retention nested command/port imports. Hold sources (open appeal, open report, enforcement records within 3 years) are read in the same transaction by `account-deletion/account-deletion-hold-sources.query.ts` through each source owner's query. Lifecycle sweep execution is owned by `retention/application/ports/retention-sweep.port.ts`.
 - Operations nickname override/audit query seam: `operations/override-display-identity-nickname.command.ts`, `operations/list-display-identity-nickname-audit.query.ts`. No public operations controller is exposed here.
 - Users-specific error contract: `errors/users.errors.ts`.
 

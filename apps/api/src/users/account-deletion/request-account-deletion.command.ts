@@ -8,6 +8,7 @@ import { createDeletionArchiveJobsTx } from '../../retention/archive-jobs/create
 import { createRetainedIdentitySnapshotTx } from '../../retention/retained-identities/create-retained-identity-snapshot.command.js';
 import type { SeasonContextPort } from '../../seasons/ports/season-context.port.js';
 import { recordDisplayIdentityNicknameChangeAuditTx } from '../identity/audit/display-identity-nickname-audit.repository.js';
+import { findAccountDeletionHoldSourcesTx } from './account-deletion-hold-sources.query.js';
 import {
   buildAccountDeletionDisplayAuditMetadata,
   buildAccountDeletionRetainedIdentityMetadata,
@@ -85,9 +86,17 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
             throw new Error('[UserDeletionOwner] user display identity row is required');
           }
 
+          const holdSources = await findAccountDeletionHoldSourcesTx(tx, {
+            userId: txUser.id,
+            deletedAt: now,
+          });
           const retained = await createRetainedIdentitySnapshotTx(tx, {
             userId: txUser.id,
             deletedAt: now,
+            ...holdSources,
+            // No path records a legal hold before deletion (data-retention.md DR-R7).
+            legalHoldReason: null,
+            manualRetentionUntil: null,
             metadata: buildAccountDeletionRetainedIdentityMetadata(),
           });
 

@@ -266,8 +266,25 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         await expect(
           client.query(`SELECT "payload" FROM ${table('ChatRealtimeOutboxEvent')} LIMIT 1`),
         ).rejects.toThrow(/permission denied/u);
+        // Account deletion reads open reports and appeals by their meta columns only
+        // (data-retention.md DR-R7); report detail and ticket subject stay closed.
         await expect(
-          client.query(`SELECT 1 FROM ${table('SupportTicket')} LIMIT 1`),
+          client.query(`SELECT "id", "targetUserId", "status" FROM ${table('ReportCase')} LIMIT 1`),
+        ).resolves.toBeDefined();
+        await expect(
+          client.query(
+            `SELECT "id", "requesterUserId", "category", "status" FROM ${table('SupportTicket')} LIMIT 1`,
+          ),
+        ).resolves.toBeDefined();
+        await expect(
+          client.query(`SELECT "detail" FROM ${table('ReportCase')} LIMIT 1`),
+        ).rejects.toThrow(/permission denied/u);
+        await expect(
+          client.query(`SELECT "subject" FROM ${table('SupportTicket')} LIMIT 1`),
+        ).rejects.toThrow(/permission denied/u);
+        // The denied read infra/database/smoke-role-grants.sh probes for this login.
+        await expect(
+          client.query(`SELECT 1 FROM ${table('AuthMailOutboxEvent')} LIMIT 0`),
         ).rejects.toThrow(/permission denied/u);
       });
       await withLogin(INTEGRATION_LOGIN_USERS.retentionDisclosure, async (client) => {
