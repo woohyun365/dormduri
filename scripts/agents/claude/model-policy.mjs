@@ -601,9 +601,11 @@ function eligibilityReasons(profile, task) {
   return reasons;
 }
 
-function envelopeReasons(envelope, task) {
-  const reasons = [];
-  const actionForIntent = {
+// The envelope conditions of a child task (envelopeReasons): the action each intake intent authorizes, the
+// recommended paths, the intents and paths that are not child-ready and the intents that authorize a review.
+// Exported so the refusal guidance names these values from here (KNU-CFG 14③ goal 7).
+export const CLAUDE_ENVELOPE_ADMISSION = deepFreeze({
+  actionForIntent: {
     answer: 'answer',
     analyze: 'produce-analysis',
     plan: 'produce-plan',
@@ -611,23 +613,31 @@ function envelopeReasons(envelope, task) {
     review: 'produce-analysis',
     debug: 'mutate',
     unknown: 'inspect',
-  };
+  },
+  recommendedPaths: ['direct', 'sequential', 'clarify', 'oq-handoff', 'bounded-lanes'],
+  notChildReadyIntents: ['unknown', 'answer'],
+  notChildReadyPaths: ['clarify', 'oq-handoff', 'direct'],
+  reviewIntents: ['review', 'implement', 'debug'],
+  risks: ['low', 'medium', 'high'],
+});
+
+function envelopeReasons(envelope, task) {
+  const reasons = [];
+  const admission = CLAUDE_ENVELOPE_ADMISSION;
   if (
-    !Object.hasOwn(actionForIntent, envelope.intent) ||
-    envelope.authorizedAction !== actionForIntent[envelope.intent] ||
-    !['direct', 'sequential', 'clarify', 'oq-handoff', 'bounded-lanes'].includes(
-      envelope.recommendedPath,
-    )
+    !Object.hasOwn(admission.actionForIntent, envelope.intent) ||
+    envelope.authorizedAction !== admission.actionForIntent[envelope.intent] ||
+    !admission.recommendedPaths.includes(envelope.recommendedPath)
   ) {
     reasons.push('invalid-intake');
   }
   if (
-    ['unknown', 'answer'].includes(envelope.intent) ||
-    ['clarify', 'oq-handoff', 'direct'].includes(envelope.recommendedPath)
+    admission.notChildReadyIntents.includes(envelope.intent) ||
+    admission.notChildReadyPaths.includes(envelope.recommendedPath)
   ) {
     reasons.push('intake-not-child-ready');
   }
-  if (task.kind === 'review' && !['review', 'implement', 'debug'].includes(envelope.intent)) {
+  if (task.kind === 'review' && !admission.reviewIntents.includes(envelope.intent)) {
     reasons.push('review-not-authorized');
   }
   // A read delegation and a reviewer are registered on their declared risk and the request risk is recorded
@@ -642,7 +652,9 @@ function envelopeReasons(envelope, task) {
   return reasons;
 }
 
-const RISK_RANK = deepFreeze({ low: 0, medium: 1, high: 2 });
+const RISK_RANK = deepFreeze(
+  Object.fromEntries(CLAUDE_ENVELOPE_ADMISSION.risks.map((risk, rank) => [risk, rank])),
+);
 const READ_DELEGATION_ROLES = new Set(['knu_explorer', 'knu_explorer_xhigh', 'knu_researcher']);
 // A task with no write scope that is an explorer or researcher extract or read task, or a reviewer review.
 function declaredRiskTask(task) {
@@ -662,6 +674,15 @@ export function claudeRequestRisk({ envelopeRisk, impactRisk }) {
     declared: impactRisk,
     belowIntake: RISK_RANK[impactRisk] < RISK_RANK[envelopeRisk],
   };
+}
+
+// The kind-role table and the required facts, read by the refusal guidance (KNU-CFG 14③ goal 7).
+export function claudeRolesForKind(kind) {
+  return rolesForKind(kind);
+}
+export function claudeRequiredFacts(profileId, kind) {
+  const profile = PROFILE_BY_ID.get(profileId);
+  return profile ? requiredFactsFor(profile, kind) : [];
 }
 
 function rolesForKind(kind) {

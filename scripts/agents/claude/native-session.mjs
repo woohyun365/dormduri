@@ -27,11 +27,14 @@ import { resultFindingIds, validateAdjudication } from '../common/review-adjudic
 import { checkOpenPackets } from './review-packet-open.mjs';
 import { prepareClaudeWorkflow, validateClaudeWorkflowResults } from './workflow-entry.mjs';
 import {
+  CLAUDE_ENVELOPE_ADMISSION,
   CLAUDE_TASK_CLASSIFICATION,
   IMPLEMENTATION_RETIRED,
   claudeModelSupportsEffort,
   claudeRecoveryStep,
   claudeRequestRisk,
+  claudeRequiredFacts,
+  claudeRolesForKind,
   evaluateClaudeProfileEligibility,
   isRetiredClaudeTask,
   listClaudeSubagentProfiles,
@@ -699,7 +702,8 @@ export function nativeRequestIssues(nativeRequest) {
 // what the chosen profile admits and which other profile takes the task's value, and an uncertainty refusal adds its
 // meaning. model-policy stays the only judge: the lines read its decision on the same selection with one field or the
 // profile changed, so they never state a rule of their own. They only add words; the reasons, their order and the
-// decision stay as they were.
+// decision stay as they were. Every other reason the decision can give gets one line naming the field it comes from,
+// the values the decision takes and the next step (KNU-CFG 14③ goal 7, reasonGuidance below).
 const CLASSIFICATION_TABLE =
   'docs/development/agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건';
 const UNCERTAINTY_MEANING = `uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: ${CLASSIFICATION_TABLE})`;
@@ -719,13 +723,13 @@ const CLASSIFICATION_REASONS = new Set([
 ]);
 const either = (values) =>
   values.length > 1 ? `${values.slice(0, -1).join(', ')} or ${values.at(-1)}` : values.join('');
-function profileGuidance(selection, reasons) {
+export function claudeProfileGuidance(selection, reasons) {
   const profiles = listClaudeSubagentProfiles();
   const profile = profiles.find(({ id }) => id === selection.profileId);
   const reasonsOf = (input) => evaluateClaudeProfileEligibility(input).reasons;
   // Only the selection the policy judged: a reconstruction that decides otherwise gives no guidance.
-  if (!profile || !isDeepStrictEqual(reasonsOf(selection), reasons)) return [];
-  const task = selection.task;
+  if (!isDeepStrictEqual(reasonsOf(selection), reasons)) return [];
+  const task = selection.task ?? {};
   const withTask = (patch) => reasonsOf({ ...selection, task: { ...task, ...patch } });
   const takenBy = (admits) => {
     const ids = profiles
@@ -766,18 +770,77 @@ function profileGuidance(selection, reasons) {
       lines.push(
         `profile child-value: ${profile.id} admits any childValue but none; childValue none is admitted by ${takenBy(without(reason))}`,
       );
+    else {
+      const line = reasonGuidance(reason, {
+        selection,
+        profiles,
+        profile,
+        task,
+        withTask,
+        takenBy,
+      });
+      if (line) lines.push(`profile ${reason}: ${line}`);
+    }
   }
   if (reasons.includes('uncertainty')) lines.push(UNCERTAINTY_MEANING);
   return lines;
+}
+// The line of a reason outside the classification fields (KNU-CFG 14③ goal 7): `field <the value that caused it>;
+// takes <what the decision takes>; next: <the next step>`. The values come from model-policy: its envelope table,
+// kind-role table and required facts, or its decision with one value changed. A value the policy validated before
+// giving the reason is named as it is; any other given value is quoted and cut to sixty characters.
+const quoted = (value) => String(JSON.stringify(value)).slice(0, 60);
+const listed = (values) => (values.length ? values.join(', ') : 'none');
+const counted = (values, one, many) =>
+  Array.isArray(values) ? `${values.length} ${values.length === 1 ? one : many}` : quoted(values);
+function reasonGuidance(reason, { selection, profiles, profile, task, withTask, takenBy }) {
+  const envelope = selection.envelope ?? {};
+  const admission = CLAUDE_ENVELOPE_ADMISSION;
+  const intents = Object.keys(admission.actionForIntent);
+  switch (reason) {
+    case 'implementation-retired':
+      return `field kind ${quoted(task.kind)}, role ${quoted(task.role)}; takes kind ${CLAUDE_TASK_CLASSIFICATION.kind.join(', ')} with a read-only KNU role; next: the Parent implements and has its diff reviewed with /knu-review --parent-subject`;
+    case 'invalid-input':
+      return 'field each nativeRequest field the input issues name (none named: the times, digests or envelope the registration fills); takes the value each issue states; next: correct those prepare spec fields and prepare again';
+    case 'unknown-profile':
+      return `field profileId ${quoted(selection.profileId)}; takes ${profiles.map(({ id }) => id).join(', ')}; next: choose the profile that takes the task classification (${CLASSIFICATION_TABLE}) and prepare again`;
+    case 'kind-role':
+      return `field kind ${task.kind} with role ${task.role}; takes role ${listed(claudeRolesForKind(task.kind))} for kind ${task.kind} and kind ${listed(CLAUDE_TASK_CLASSIFICATION.kind.filter((kind) => claudeRolesForKind(kind).includes(task.role)))} for role ${task.role}; next: change the role or the kind to a pair the value table takes and prepare again`;
+    case 'tools':
+      return `field allowedTools ${listed(task.allowedTools)} (the role file tools); takes tools within ${profile.allowedTools.join(', ')} under ${profile.id}, and these tools under ${takenBy((found) => !found.includes(reason))}; next: choose that profile, or restore the role file tools to the role contract in a new session`;
+    case 'required-facts': {
+      const required = claudeRequiredFacts(profile.id, task.kind);
+      const keys = new Set(task.facts.map(({ key }) => key));
+      return `field facts misses ${listed(required.filter((key) => !keys.has(key)))}; takes facts ${required.join(', ')} for kind ${task.kind} under ${profile.id}; next: add each missing fact with the source that shows it and prepare again`;
+    }
+    case 'independence':
+      return `field independent ${quoted(task.independent)}; takes true; next: prepare the task with the helper, which sets independent true`;
+    case 'known-gaps':
+      return `field knownGaps (${counted(task.knownGaps, 'entry', 'entries')}); takes []; next: resolve the gaps that block acceptance before delegating, then prepare again (the helper sets knownGaps [])`;
+    case 'read-only':
+      return `field writeScope (${counted(task.writeScope, 'path', 'paths')}), writeOwner ${quoted(task.writeOwner)}; takes writeScope [] and writeOwner null; next: every KNU role is read-only, so the Parent writes and prepares only the reading with writeScope []`;
+    case 'invalid-intake':
+      return `field envelope intent ${envelope.intent}, authorizedAction ${envelope.authorizedAction}, recommendedPath ${envelope.recommendedPath}; takes authorizedAction ${Object.hasOwn(admission.actionForIntent, envelope.intent) ? admission.actionForIntent[envelope.intent] : `for an intent ${intents.join(', ')}`} and recommendedPath ${admission.recommendedPaths.join(', ')}; next: register through prepare, which builds the envelope from the request by the intake`;
+    case 'intake-not-child-ready':
+      return `field request (intake intent ${envelope.intent}, recommendedPath ${envelope.recommendedPath}); takes intent ${intents.filter((intent) => !admission.notChildReadyIntents.includes(intent)).join(', ')} with recommendedPath ${admission.recommendedPaths.filter((path) => !admission.notChildReadyPaths.includes(path)).join(', ')}; next: write the request as a request the intake reads as analyze (분석해줘, 조사해줘) and prepare again`;
+    case 'review-not-authorized':
+      return `field request (intake intent ${envelope.intent}) of a review task; takes intent ${admission.reviewIntents.join(', ')}; next: register the reviewer with claude:native review (/knu-review), or write the request as a review`;
+    case 'risk-downgrade':
+      if (!admission.risks.includes(envelope.risk))
+        return `field envelope risk ${quoted(envelope.risk)}; takes ${admission.risks.join(', ')}; next: register through prepare, which takes the risk from the intake of the request`;
+      return `field impactRisk ${task.impactRisk} below the request risk ${envelope.risk}; takes impactRisk ${listed(CLAUDE_TASK_CLASSIFICATION.impactRisk.filter((value) => !withTask({ impactRisk: value }).includes(reason)))}; next: raise impactRisk to the request risk or split the request; a read delegation or a reviewer review without a write scope keeps its declared risk (DA-025, DA-027)`;
+    default:
+      return null;
+  }
 }
 // The first line is the refusal as before; guidance lines follow it.
 function notReadyReasons(workflow, nativeRequest, adapterIdentity) {
   const profile = workflow.native.profileAssessment?.reasons ?? [];
   const issues = profile.includes('invalid-input') ? nativeRequestIssues(nativeRequest) : [];
   let guidance = [];
-  if (profile.some((reason) => CLASSIFICATION_REASONS.has(reason)))
+  if (profile.length > 0)
     try {
-      guidance = profileGuidance(
+      guidance = claudeProfileGuidance(
         {
           ...nativeRequest,
           envelope: workflow.envelope,

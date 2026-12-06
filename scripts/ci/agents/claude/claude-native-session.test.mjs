@@ -1955,7 +1955,7 @@ test('a profile reason outside the classification fields names its field, the va
         f.input.nativeRequest.task.facts = f.input.nativeRequest.task.facts.slice(1);
       },
       [
-        'profile required-facts: field facts misses source-bound; bounded-extraction takes kind extract with facts source-bound, fixed-input, single-step, output-schema, acceptance, independent-check; next: add each missing fact with the source that shows it and prepare again',
+        'profile required-facts: field facts misses source-bound; takes facts source-bound, fixed-input, single-step, output-schema, acceptance, independent-check for kind extract under bounded-extraction; next: add each missing fact with the source that shows it and prepare again',
       ],
     ],
     [
@@ -2028,7 +2028,9 @@ const PROFILE_REASON_SAMPLES = {
   'effort-tier': (s) => Object.assign(s, { profileId: 'bounded-standard' }),
   'read-only': (s) => Object.assign(s.task, { writeScope: ['sample.txt'], writeOwner: 'explorer' }),
   'invalid-intake': (s) =>
-    Object.assign(s.envelope, { intent: 'implement', authorizedAction: 'produce-analysis' }),
+    Object.assign(s, {
+      envelope: { ...s.envelope, intent: 'implement', authorizedAction: 'produce-analysis' },
+    }),
   'intake-not-child-ready': (s) =>
     Object.assign(s, { envelope: buildTaskEnvelope({ request: 'sample.txt 내용을 나열해줘.' }) }),
   'review-not-authorized': (s) => Object.assign(s.task, { kind: 'review' }),
@@ -2101,7 +2103,11 @@ test('the input refusal of an allowed classification keeps its sentence (KNU-FRI
   ]) {
     const f = fixture(t);
     mutate(f);
-    assert.equal(registrationRefusal(f), expected);
+    // The refusal line keeps its sentence; the invalid-input guidance line follows it (KNU-CFG 14③ goal 7).
+    assert.deepEqual(registrationRefusal(f).split('\n'), [
+      expected,
+      'profile invalid-input: field each nativeRequest field the input issues name (none named: the times, digests or envelope the registration fills); takes the value each issue states; next: correct those prepare spec fields and prepare again',
+    ]);
   }
 });
 
