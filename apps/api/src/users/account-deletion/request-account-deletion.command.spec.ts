@@ -328,7 +328,6 @@ describe('createRequestAccountDeletionCommand', () => {
   });
 
   it('accepted path는 retained snapshot/archive/session revoke/de-identification writes를 같은 tx에서 수행한다', async () => {
-    const retentionHoldUntil = new Date('2026-05-29T00:00:00.000Z');
     const tx = makeAcceptedPathTx();
     const { command } = makeDeps({ tx });
 
@@ -337,7 +336,6 @@ describe('createRequestAccountDeletionCommand', () => {
     ).resolves.toEqual({
       state: 'DEIDENTIFIED_RETAINED',
       deletedAt: NOW.toISOString(),
-      retentionHoldUntil: retentionHoldUntil.toISOString(),
     });
     type RetainedIdentityUpsertArgs = {
       create: { metadata?: { schemaVersion?: number; request?: { requestedBy?: string } } };
@@ -459,7 +457,6 @@ describe('createRequestAccountDeletionCommand', () => {
     ).resolves.toEqual({
       state: 'DEIDENTIFIED_RETAINED',
       deletedAt: NOW.toISOString(),
-      retentionHoldUntil: new Date(NOW.getTime() + 365 * 3 * DAY_MS).toISOString(),
     });
     // The queries follow data-retention.md DR-R7; enforcement sources share one window that
     // starts 3 years before deletion.

@@ -14,7 +14,7 @@ const DAY_MS = 24 * 60 * 60 * 1_000;
 const THREE_YEARS_MS = 365 * 3 * DAY_MS;
 const FIVE_DAYS_MS = 5 * DAY_MS;
 
-type DeletionResponse = { state: string; deletedAt: string; retentionHoldUntil: string };
+type DeletionResponse = { state: string; deletedAt: string };
 
 describe('account deletion retention integration', () => {
   const fixture = useAccountLifecycleIntegrationFixture('delete_retention');
@@ -63,7 +63,8 @@ describe('account deletion retention integration', () => {
         holdUntil: hold.holdUntil?.toISOString(),
       })),
     ).toEqual([{ holdReason: reason, caseReason: reason, legalHoldReason: null, holdUntil }]);
-    expect(deletion.retentionHoldUntil).toBe(holdUntil);
+    // The response leaves the hold end out, so it does not tell a reported user about the report.
+    expect(deletion).toEqual({ state: 'DEIDENTIFIED_RETAINED', deletedAt: deletion.deletedAt });
     return retainedIdentity;
   }
 
@@ -358,14 +359,12 @@ describe('account deletion retention integration', () => {
       .set('Authorization', `Bearer ${accessToken}`)
       .send({ password: 'Pass1234' })
       .expect(201);
-    const requestDeleteBody = requestDelete.body as {
-      state: string;
-      deletedAt: string;
-      retentionHoldUntil: string;
-    };
-    expect(requestDeleteBody.state).toBe('DEIDENTIFIED_RETAINED');
+    const requestDeleteBody = requestDelete.body as DeletionResponse;
+    expect(requestDeleteBody).toEqual({
+      state: 'DEIDENTIFIED_RETAINED',
+      deletedAt: requestDeleteBody.deletedAt,
+    });
     expect(requestDeleteBody.deletedAt).toBeTruthy();
-    expect(requestDeleteBody.retentionHoldUntil).toBeTruthy();
 
     const user = await fixture.prisma.user.findUniqueOrThrow({ where: { id: 'user-c' } });
     expect(user.deletedAt).not.toBeNull();
@@ -396,7 +395,7 @@ describe('account deletion retention integration', () => {
     });
     expect(retainedIdentityHold.retentionCase.reason).toBe('ACCOUNT_DELETION');
     expect(retainedIdentityHold.holdUntil?.toISOString()).toBe(
-      requestDeleteBody.retentionHoldUntil,
+      new Date(new Date(requestDeleteBody.deletedAt).getTime() + FIVE_DAYS_MS).toISOString(),
     );
 
     const nicknameEvent =

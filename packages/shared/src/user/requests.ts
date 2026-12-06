@@ -45,10 +45,11 @@ export const requestAccountDeletionSchema = z.strictObject({
   password: z.string().min(1),
 });
 
+// The retention end is left out: a hold longer than the normal 5 days would tell a reported user that
+// an undecided report exists (incident-enforcement.md 피신고인 고지).
 export const accountDeletionRequestAcceptedSchema = z.strictObject({
   state: z.literal('DEIDENTIFIED_RETAINED'),
   deletedAt: z.string(),
-  retentionHoldUntil: z.string().nullable(),
 });
 
 export type UpdateCurrentUserDisplayIdentityRequest = z.infer<

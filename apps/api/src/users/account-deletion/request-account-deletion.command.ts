@@ -66,90 +66,85 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
         assertAccountDeletionAllowedForCurrentSeasonParticipant(currentParticipant, seasonContext);
       }
 
-      const retainedIdentity = await deps.retentionWorkerPrisma.runSerializableTransaction(
-        async (tx) => {
-          const txUser = await findAccountDeletionTransactionUser(tx, user.id);
+      await deps.retentionWorkerPrisma.runSerializableTransaction(async (tx) => {
+        const txUser = await findAccountDeletionTransactionUser(tx, user.id);
 
-          assertAccountDeletionUserExists(txUser);
-          assertAccountIsNotDeleted(txUser);
+        assertAccountDeletionUserExists(txUser);
+        assertAccountIsNotDeleted(txUser);
 
-          if (seasonContext) {
-            const txParticipant = await findAccountDeletionCurrentParticipant(tx, {
-              seasonId: seasonContext.season.id,
-              userId: txUser.id,
-            });
-
-            assertAccountDeletionAllowedForCurrentSeasonParticipant(txParticipant, seasonContext);
-          }
-
-          if (!txUser.displayIdentity) {
-            throw new Error('[UserDeletionOwner] user display identity row is required');
-          }
-
-          const holdSources = await findAccountDeletionHoldSourcesTx(tx, {
+        if (seasonContext) {
+          const txParticipant = await findAccountDeletionCurrentParticipant(tx, {
+            seasonId: seasonContext.season.id,
             userId: txUser.id,
-            deletedAt: now,
-          });
-          const retained = await createRetainedIdentitySnapshotTx(tx, {
-            userId: txUser.id,
-            deletedAt: now,
-            ...holdSources,
-            // No path records a legal hold before deletion (data-retention.md DR-R7).
-            legalHoldReason: null,
-            manualRetentionUntil: null,
-            metadata: buildAccountDeletionRetainedIdentityMetadata(),
           });
 
-          await createDeletionArchiveJobsTx(tx, {
-            retainedIdentityId: retained.id,
-            userId: txUser.id,
-            deletedAt: now,
-          });
+          assertAccountDeletionAllowedForCurrentSeasonParticipant(txParticipant, seasonContext);
+        }
 
-          await revokeActiveAuthSessionsForDeletedUserTx(tx, {
-            userId: txUser.id,
-            revokedAt: now,
-          });
+        if (!txUser.displayIdentity) {
+          throw new Error('[UserDeletionOwner] user display identity row is required');
+        }
 
-          await recordDisplayIdentityNicknameChangeAuditTx(tx, {
-            userId: txUser.id,
-            retainedIdentityId: retained.id,
-            source: 'ACCOUNT_DELETION_DEIDENTIFICATION',
-            reason: 'ACCOUNT_DELETION',
-            actorType: 'SYSTEM',
-            actorId: 'account-deletion',
-            previousNickname: txUser.displayIdentity.nickname,
-            previousNicknameNormalized: txUser.displayIdentity.nicknameNormalized,
-            nextNickname: retained.displayLabel,
-            nextNicknameNormalized: buildDeletedDisplayIdentityNormalized(retained),
-            changedAt: now,
-            metadata: buildAccountDeletionDisplayAuditMetadata(),
-          });
+        const holdSources = await findAccountDeletionHoldSourcesTx(tx, {
+          userId: txUser.id,
+          deletedAt: now,
+        });
+        const retained = await createRetainedIdentitySnapshotTx(tx, {
+          userId: txUser.id,
+          deletedAt: now,
+          ...holdSources,
+          // No path records a legal hold before deletion (data-retention.md DR-R7).
+          legalHoldReason: null,
+          manualRetentionUntil: null,
+          metadata: buildAccountDeletionRetainedIdentityMetadata(),
+        });
 
-          await applyDisplayIdentityDeletionTombstoneTx(tx, {
-            userId: txUser.id,
-            retained,
-            changedAt: now,
-          });
-          await deleteAcademicIdentityForDeletedUserTx(tx, txUser.id);
-          await minimizeSeasonParticipantProfilesForDeletedUserTx(tx, {
-            userId: txUser.id,
-            retained,
-          });
-          await markAccountDeletedTx(tx, {
-            userId: txUser.id,
-            retained,
-            deletedAt: now,
-          });
+        await createDeletionArchiveJobsTx(tx, {
+          retainedIdentityId: retained.id,
+          userId: txUser.id,
+          deletedAt: now,
+        });
 
-          return retained;
-        },
-      );
+        await revokeActiveAuthSessionsForDeletedUserTx(tx, {
+          userId: txUser.id,
+          revokedAt: now,
+        });
+
+        await recordDisplayIdentityNicknameChangeAuditTx(tx, {
+          userId: txUser.id,
+          retainedIdentityId: retained.id,
+          source: 'ACCOUNT_DELETION_DEIDENTIFICATION',
+          reason: 'ACCOUNT_DELETION',
+          actorType: 'SYSTEM',
+          actorId: 'account-deletion',
+          previousNickname: txUser.displayIdentity.nickname,
+          previousNicknameNormalized: txUser.displayIdentity.nicknameNormalized,
+          nextNickname: retained.displayLabel,
+          nextNicknameNormalized: buildDeletedDisplayIdentityNormalized(retained),
+          changedAt: now,
+          metadata: buildAccountDeletionDisplayAuditMetadata(),
+        });
+
+        await applyDisplayIdentityDeletionTombstoneTx(tx, {
+          userId: txUser.id,
+          retained,
+          changedAt: now,
+        });
+        await deleteAcademicIdentityForDeletedUserTx(tx, txUser.id);
+        await minimizeSeasonParticipantProfilesForDeletedUserTx(tx, {
+          userId: txUser.id,
+          retained,
+        });
+        await markAccountDeletedTx(tx, {
+          userId: txUser.id,
+          retained,
+          deletedAt: now,
+        });
+      });
 
       return {
         state: 'DEIDENTIFIED_RETAINED',
         deletedAt: now.toISOString(),
-        retentionHoldUntil: retainedIdentity.retentionHoldUntil?.toISOString() ?? null,
       };
     },
   };
