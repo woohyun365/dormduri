@@ -408,13 +408,16 @@ check로 사용한다.
   차단.
 - Strict up-to-date는 `dev`에서만 켠다. `dev`는 Renovate 자동 merge와 사람 PR로 자주 움직이고(Renovate 자동 merge 설정을 `main`에
   올린 뒤 약 2.1일 동안 34번), PR CI가 검사한 base와 merge 시점의 `dev`가 달라지는 일이 잦다. Strict는 그런 PR의 merge를 막고 Update branch 뒤
-  `CI summary`를 다시 요구한다. 사람 PR의 추가 CI 수는 이전의 수동 확인 절차와 같다. `dev` push 전체 실행은 merge 전 판정을
+  `CI summary`를 다시 요구한다. Renovate PR의 GitHub 자동 merge(`platformAutomerge`)가 뒤처진 branch를 merge하지 않는 것도
+  이 strict에 기댄다([자동 merge 경계](./dependency-automation.md#자동-merge-경계)). 사람 PR의 추가 CI 수는 이전의 수동 확인 절차와 같다. `dev` push 전체 실행은 merge 전 판정을
   대신하지 않는다: merge 뒤에야 깨진 조합을 알기 때문이다. 그 실행은 task 단위 선택의 누락을 찾는 안전망이고,
   strict up-to-date가 merge 전 판정을 맡는다. 근거와 수치는
   [`dev` up-to-date gate evidence](../../evidence/ci/dev-up-to-date-gate-evidence.md)가 소유한다. `main`은 `dev`→`main` 승격
   PR만 받으므로 끈다.
 
-Check 이름이나 workflow/job 이름을 변경할 때 ruleset과 이 문서를 함께 갱신한다. Repository setting mutation은 tracked
+Check 이름이나 workflow/job 이름을 변경할 때 ruleset과 이 문서를 함께 갱신한다. Ruleset의 required check를 빼거나 바꾸는
+동안에는 열린 Renovate PR에 걸린 GitHub 자동 merge를 먼저 끈다. GitHub 자동 merge는 required check만 기다리기 때문이다
+([자동 merge 멈춤](../../development/github/dependency-updates.md#자동-merge-멈춤)). Repository setting mutation은 tracked
 source merge로 완료됐다고 주장하지 않고 `remote-repository-settings.md`의 read-only evidence로 확인한다.
 
 ## 변경 시 검증

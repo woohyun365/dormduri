@@ -179,8 +179,11 @@ test('retained security overrides and resolved lock entries keep the known vulne
         // @prisma/config pins effect exactly; 3.22.1 carries the GHSA-7589-6fvf-x4pw fix.
         '@prisma/config>effect': '3.22.1',
         '@sentry/bundler-plugins>glob': '14.0.6',
-        // @swc/cli 0.8.2 declares ^9.0.3; 11.0.1 carries the GHSA-g3hv-75wg-m249 fix.
-        '@swc/cli>minimatch': '11.0.1',
+        // @swc/cli 0.8.2 declares ^9.0.3, below the GHSA-g3hv-75wg-m249 fix (11.0.1); the Nest CLI and Nx
+        // pin 11.0.9 and 11.0.8 exactly. 11.0.10 carries the GHSA-3924-r96c-gp9w fix (11.0.6 to 11.0.9).
+        '@nestjs/cli>minimatch': '11.0.10',
+        '@swc/cli>minimatch': '11.0.10',
+        'nx>minimatch': '11.0.10',
         // 8.5.28 is the repository floor, not an advisory fix: the newest PostCSS advisory
         // (GHSA-fxqj-rqcc-2cmp) is fixed in 8.5.23, the version Next pins.
         postcss: '8.5.28',
@@ -237,12 +240,15 @@ test('retained security overrides and resolved lock entries keep the known vulne
   );
 
   // minimatch keeps two lines: the ESLint plugins declare ^3.1.x, below GHSA-g3hv-75wg-m249 (>= 7.0.0),
-  // and every other parent resolves 11.x. A resolution inside the advisory range fails.
+  // and every other parent resolves 11.x at 11.0.10 or newer, past GHSA-3924-r96c-gp9w (11.0.6 to 11.0.9).
+  // A resolution inside either advisory range fails.
   const minimatchVersions = lockResolutionVersions(lockfile, 'minimatch');
   assert.ok(minimatchVersions.length > 0, 'missing lock resolution: minimatch');
   assert.deepEqual(
     minimatchVersions.filter(
-      (version) => compareVersions(version, '7.0.0') >= 0 && compareVersions(version, '11.0.1') < 0,
+      (version) =>
+        (compareVersions(version, '7.0.0') >= 0 && compareVersions(version, '11.0.1') < 0) ||
+        (compareVersions(version, '11.0.6') >= 0 && compareVersions(version, '11.0.10') < 0),
     ),
     [],
   );
@@ -314,6 +320,8 @@ test('retained security overrides and resolved lock entries keep the known vulne
     'lodash@4.17.23',
     'minimatch@9.0.9',
     'minimatch@10.2.6',
+    'minimatch@11.0.8',
+    'minimatch@11.0.9',
     'multer@2.1.1',
     'multer@2.2.0',
     'mysql2@3.15.3',

@@ -185,15 +185,15 @@ test('keeps the hosted Renovate policy active on dev with base branch config mer
   }
 });
 
-test('lets Renovate itself squash-merge non-major updates only when green and up to date', () => {
+test('lets GitHub auto-merge squash non-major updates only when green and up to date', () => {
   const policy = validateHostedRenovateConfig(renovateConfig);
   const automergeRules = policy.packageRules.filter((rule) => rule.automerge === true);
 
   assert.equal(policy.automerge, false);
   assert.equal(policy.automergeType, 'pr');
   assert.equal(policy.automergeStrategy, 'squash');
-  assert.equal(policy.platformAutomerge, false);
-  assert.ok(!['conflicted', 'never'].includes(policy.rebaseWhen));
+  assert.equal(policy.platformAutomerge, true);
+  assert.equal(policy.rebaseWhen, 'behind-base-branch');
   assert.ok(automergeRules.length > 0);
   assert.ok(automergeRules.every((rule) => !rule.matchUpdateTypes.includes('major')));
   assert.deepEqual(
@@ -204,7 +204,15 @@ test('lets Renovate itself squash-merge non-major updates only when green and up
   );
 
   for (const [mutate, message] of [
-    [(config) => (config.platformAutomerge = true), /platformAutomerge must be false/u],
+    [(config) => (config.platformAutomerge = false), /platformAutomerge must be true/u],
+    [(config) => delete config.rebaseWhen, /rebaseWhen must keep/u],
+    [(config) => (config.rebaseWhen = 'auto'), /rebaseWhen must keep/u],
+    [(config) => (config.digest = { automerge: true }), /digest must not override automerge/u],
+    [(config) => (config.patch = { rebaseWhen: 'never' }), /patch must not override rebaseWhen/u],
+    [
+      (config) => (config.lockFileMaintenance = { platformAutomerge: false }),
+      /lockFileMaintenance must not override platformAutomerge/u,
+    ],
     [(config) => (config.automergeStrategy = 'merge-commit'), /automergeStrategy must be squash/u],
     [(config) => (config.rebaseWhen = 'conflicted'), /rebaseWhen must keep/u],
     [(config) => (config.rebaseWhen = 'never'), /rebaseWhen must keep/u],
@@ -226,12 +234,12 @@ test('lets Renovate itself squash-merge non-major updates only when green and up
         config.packageRules.push({
           matchUpdateTypes: ['patch'],
           automerge: true,
-          platformAutomerge: true,
+          platformAutomerge: false,
         }),
       /packageRules must not override platformAutomerge/u,
     ],
     [
-      (config) => (config.vulnerabilityAlerts.platformAutomerge = true),
+      (config) => (config.vulnerabilityAlerts.platformAutomerge = false),
       /vulnerabilityAlerts must not override platformAutomerge/u,
     ],
     [
@@ -907,7 +915,7 @@ test('puts the root and CI pnpm pins on one dashboard approval line for every up
   );
 });
 
-test('gathers Renovate updates and automerge into the nightly KST window while security fixes merge at any time', () => {
+test('gathers Renovate branch creation and rebase into the nightly KST window while security fixes merge at any time', () => {
   const policy = validateHostedRenovateConfig(renovateConfig);
   const nightly = ['* 22-23,0-6 * * *'];
 

@@ -196,7 +196,7 @@ test('remote-setting handoff exposes expected values, evidence states, and mutat
   assert.match(remoteSettings, /CI summary.*GitHub Actions/su);
   assert.match(remoteSettings, /enabled=false.*paused=false/su);
   assert.match(remoteSettings, /\| Dependabot security updates\s+\| disabled/u);
-  assert.match(remoteSettings, /\| Allow auto-merge\s+\| disabled/u);
+  assert.match(remoteSettings, /\| Allow auto-merge\s+\| enabled/u);
   assert.doesNotMatch(remoteSettings, /gh api[^\n]*--method\s+(?:PATCH|PUT|POST|DELETE)/u);
 });
 
@@ -412,7 +412,7 @@ test('Renovate owns every version update while Dependabot keeps alerts only', ()
   ]);
   assert.deepEqual(renovate.baseBranchPatterns, ['dev']);
   assert.equal(renovate.automerge, false);
-  assert.equal(renovate.platformAutomerge, false);
+  assert.equal(renovate.platformAutomerge, true);
   assert.match(workspace, /^\s{2}typescript: 6\./mu);
   assert.doesNotMatch(workspace, /^\s{2}typescript: 7\./mu);
   assert.doesNotMatch(lockfile, /typescript@7(?:\.|:)/u);

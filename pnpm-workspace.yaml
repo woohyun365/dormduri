@@ -36,7 +36,7 @@ overrides:
   # so this keeps the same major's first patched release; Prisma validate,
   # migrate and generate --sql are the regression. Remove it when a stable
   # @prisma/config declares effect 3.22.1 or newer.
-  '@prisma/config>effect': 3.22.5
+  '@prisma/config>effect': 3.22.6
   # GHSA-qxr8-q827-836c is fixed only in glob 14.0.6, but the last @sentry/bundler-plugins
   # 10.x (^13.0.6, Web source maps) and the docgen plugin 0.7 that Storybook 10.6 declares
   # (^13.0.1, react-docgen-typescript only) admit only glob 13. Both call glob() or
@@ -54,7 +54,15 @@ overrides:
   # --only; nest build hands ignore to tinyglobby. The regression is the watch ignore
   # verdicts for both API sources under the old and new minimatch. Remove it when
   # @swc/cli declares minimatch 11.0.1 or newer.
-  '@swc/cli>minimatch': 11.0.9
+  '@swc/cli>minimatch': 11.0.10
+  # Nx 24.1 and the Nest CLI 12.0.15 pin minimatch exactly (11.0.8 and 11.0.9), inside the
+  # GHSA-3924-r96c-gp9w range that 11.0.10 fixes, and their latest releases keep those pins.
+  # Both run only in development (Nx task graph and affected, nest build and start), never in
+  # a production image. The regression is the Nx project graph and affected set and both API
+  # builds under the old and new minimatch. Remove each line when that parent declares
+  # minimatch 11.0.10 or newer.
+  '@nestjs/cli>minimatch': 11.0.10
+  'nx>minimatch': 11.0.10
 
 catalog:
   '@types/node': 26.6.11
@@ -69,9 +77,9 @@ catalog:
   '@vitejs/plugin-react': 6.3.1
   '@vitest/coverage-v8': 5.1.2
   eslint: 10.16.0
-  eslint-config-next: 16.4.6
+  eslint-config-next: 16.5.0
   eslint-config-prettier: 10.1.9
-  next: 16.4.6
+  next: 16.5.0
   prettier: 3.10.1
   react: 19.3.1
   react-dom: 19.3.1
