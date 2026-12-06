@@ -33,7 +33,10 @@ Collector는 등록 시점과 정산 시점의 파일 목록을 비교합니다.
 
 PreToolUse `Edit|Write|NotebookEdit` hook(`native-session.mjs --hook --file-guard`)은 Subagent(`agent_id` 있음)가 native
 evidence(`.artifacts/tools/claude-native/**`)를 쓰는 경우만 deny합니다. 대소문자 변형과 link도 같은 경로로 봅니다. Parent(main
-thread)의 쓰기는 막지 않습니다.
+thread)의 쓰기는 대상이 이 checkout의 열린 review packet이 결속한 경로이거나 launch 뒤 완료·release 전 native task가 정산에서
+`unattributable-change`로 대조하는 경로(쓰기 소유 밖이고 tracked·비ignored이거나 그 task `readScope`가 이름 붙인 파일)일 때만
+`ask`(확인 창, 사유에 review·task id, 결속 종류, 다음 행동)로 묻고 그 밖은 막지 않습니다. Child가 끝났는데 완료가 기록되지 않은
+task는 `node scripts/htyc.mjs claude:native release --task <taskId> --ended`로 닫아야 그 확인이 멈춥니다.
 
 Hook은 `allow`를 반환하지 않고, 오류가 나면 exit 1로 끝나 편집을 막지 않습니다. Bash·기타 도구의 쓰기, hook 부재·오류, 1 MB를
 넘는 payload, 대상이 아직 없는 파일을 가리키는 끊어진 link(link 위치로 판정)는 막지 못합니다.

@@ -21,8 +21,9 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
    `quoteCheck.candidates`(`found`)만 evidence 후보로, `excluded`는 사유와 함께 제외로 남깁니다.
 4. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native settle --task <taskId> --judgment <absolute-template-path>)`로 판정합니다.
 
-`settle`은 결과 JSON 하나를 stdout에 쓰고, 거부도 그 JSON(`valid: false`·`errors`·`observationErrors`)과 exit 1로
-냅니다. 결과를 만들지 못한 오류(읽을 수 없는 task·입력)만 stdout 없이 stderr 한 줄과 exit 1입니다.
+`settle`은 결과를 만들면 결과 JSON 하나를 stdout에 쓰고, 판정 거부(`valid: false`·`errors`)와 관측 오류
+(`observationErrors`)는 그 JSON과 exit 1입니다. Judgment 입력 검사 거부(`invalid settle judgment: <사유>`)와 결과를 만들지 못한
+오류(읽을 수 없는 task·입력)는 결과 JSON 없이 stdout이 비고 stderr 한 줄과 exit 1입니다.
 
 ## Reviewer 종류
 
@@ -35,7 +36,8 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
   `dependencyJudgment`에 기록만 남습니다. 저장소 전체 판정(`basis: repository`)이면 HEAD tree·dirty diff·untracked 입력 digest로
   대조해, 같은 tree의 fast-forward·squash merge처럼 commit만 바뀌었으면 mismatch를 넣지 않고 `headChanged: true`만 남습니다.
   읽기 역할 넷(`knu_reviewer`·`knu_researcher`·`knu_explorer`·`knu_explorer_xhigh`)의 read 경계 hook이 거부한 Grep·Glob(task 디렉터리
-  `review-read-denials.jsonl`)은 의존 판정에서 빠지고, reviewer의 read 범위 밖 Read 대상은 `readOutsidePaths`에 기록만 남습니다. Packet 파일 review는 settle 결과의 `reviewPacket`을 함께 봅니다. Reviewer가 packet 파일을 성공적으로 읽지 않았으면
+  `review-read-denials.jsonl`)은 child transcript의 그 호출 결과가 거부일 때 의존 판정에서 빠지고(결과가 성공이거나 없으면
+  `read-denial-unconfirmed:<Tool>`인 저장소 전체 판정), reviewer의 read 범위 밖 Read 대상은 `readOutsidePaths`에 기록만 남습니다. Packet 파일 review는 settle 결과의 `reviewPacket`을 함께 봅니다. Reviewer가 packet 파일을 성공적으로 읽지 않았으면
   `review-packet-unread`, 파일이 prompt의 digest와 다르면 `review-packet-changed`, prompt에서 packet 파일 줄이 빠졌으면
   `review-packet-missing`이 `observationErrors`에 들어가므로 재리뷰합니다. 리뷰 입력 사본이나 그 manifest가 바뀌었거나
   빠졌으면 `review-input-*`가, runner 파일이 등록 뒤 바뀌었으면 `review-runner-file-changed`가, 증거 요약 파일
@@ -64,7 +66,8 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
 ## 회차 처분 기록
 
 - 회차마다 `r<N>-adjudication.json`(`review-adjudication/v1`)을 계획 증거 위치에 써서
-  `node scripts/htyc.mjs common:review-adjudication <파일>`이 exit 0인지 확인합니다. Parent reviewer의 result는 `settle --task`
+  `node scripts/htyc.mjs common:review-adjudication <파일>`이 exit 0인지 확인합니다. PR 본문 처분 집계는 모든 회차 기록을 함께
+  준 출력의 summary 줄(처분별·심각도별 finding 수)에서 옮깁니다. Parent reviewer의 result는 `settle --task`
   출력 `resultPath`의 결과 파일이고 처분 기록 `reviews[].resultPath`에 그 경로를 적습니다. 출력 `response` 문자열을 그대로
   저장하지 않습니다(`review-result-unparsed`면 결과 없는 회차입니다). Native subject reviewer는 전달한 result를 그대로
   `r<N>-result.json`(그룹은 `r<N>-result-<i>.json`)으로 저장합니다. 처분 기록 `subject`는 회차와 무관한 변경 이름이고 같은 변경의

@@ -279,6 +279,52 @@ test('a miss past the summary list counts and a failed test without its file kee
   assert.equal((await shadowRecord(r.root, options)).failedWithoutFile, 2);
 });
 
+// KNU-CFG 목표 8 (S199): node --test counts a test whose subtest failed and lists only the subtest, so a failed nested
+// subtest names its file and leaves one failure without a file: that round shows no "no miss" (the safe side).
+test('a failed nested subtest of a node spec log names its file and counts a failure without a file (KNU-CFG 목표 8)', async (t) => {
+  const { failedTestFiles } = await load();
+  const r = repo(t);
+  // The spec reporter output of one test() whose second subtest fails, beside a passing test.
+  const log = [
+    '▶ outer',
+    '  ✔ inner passes (0.247208ms)',
+    '  ✖ inner fails (0.411083ms)',
+    '✖ outer (1.072875ms)',
+    '✔ sibling passes (0.349875ms)',
+    'ℹ tests 4',
+    'ℹ suites 0',
+    'ℹ pass 2',
+    'ℹ fail 2',
+    'ℹ cancelled 0',
+    'ℹ skipped 0',
+    'ℹ todo 0',
+    'ℹ duration_ms 39.73775',
+    '',
+    '✖ failing tests:',
+    '',
+    'test at t/nested.test.mjs:5:11',
+    '✖ inner fails (0.411083ms)',
+    '  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:',
+    '  ',
+    '  1 !== 2',
+    '  ',
+    `      at TestContext.<anonymous> (file://${r.root}/t/nested.test.mjs:5:44)`,
+    '      at Test.runInAsyncScope (node:async_hooks:226:14)',
+    `      at TestContext.<anonymous> (file://${r.root}/t/nested.test.mjs:5:11)`,
+    '      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {',
+    "    code: 'ERR_ASSERTION',",
+    '  }',
+  ];
+  write(r.root, '.artifacts/run/nested.log', `${log.join('\n')}\n`);
+  const evidence = {
+    runner: 'lead-runner',
+    records: [{ exit: 1, outputPaths: ['.artifacts/run/nested.log'] }],
+  };
+  const { files, withoutFile } = failedTestFiles(r.root, evidence);
+  assert.deepEqual(files, ['t/nested.test.mjs']);
+  assert.ok(withoutFile >= 1, `withoutFile ${withoutFile}`);
+});
+
 test('index and shadow records stay in the checkout under a KNU_ARTIFACTS_DIR override (OSS-RL P7 RED 6)', async (t) => {
   const { indexPath, shadowPath } = await load();
   const r = repo(t);

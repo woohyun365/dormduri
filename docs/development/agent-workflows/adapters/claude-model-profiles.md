@@ -46,7 +46,9 @@ Profile별 입장 조건입니다. 열 값의 원본은 model policy의 profile 
   짝(`extract`는 explorer 둘·researcher, `read`는 `knu_explorer`·`knu_researcher`, `review`는 `knu_reviewer`)이 어긋나면 `kind-role`,
   `childValue`가 `none`이면 `child-value`입니다.
 - 등록이 이 사유로 거부되면 `kind-role` 밖의 사유마다 한 줄로 고른 profile이 받는 값과 그 값을 받는 다른 profile을 안내하고,
-  `uncertainty` 안내는 위 뜻 한 줄을 함께 냅니다. `kind-role`은 profile이 아니라 위 kind와 역할의 짝이 정하므로 안내 줄이 없습니다. 안내 문장은 model policy 판정에서 계산하며 사유 code와 판정은 바꾸지 않습니다.
+  `uncertainty` 안내는 위 뜻 한 줄을 함께 냅니다. `kind-role`과 분류 field 밖 사유(`invalid-input`·`unknown-profile`·`tools`·
+  `required-facts`·`independence`·`known-gaps`·`read-only`와 envelope 사유)는 사유마다 원인 field, 받는 값, 다음 행동을 한 줄
+  (`profile <사유>: field …; takes …; next: …`)로 안내합니다. 안내 문장은 model policy 판정과 그 조건표에서 계산하며 사유 code와 판정은 바꾸지 않습니다.
 - Task 정의가 정해지지 않았거나(`uncertain`) `high`·`complex`면 `complex-critical`(Opus)이고, routine 위임의 값 preset은
   [knu-delegate skill](../../../../.claude/skills/knu-delegate/SKILL.md) routine 표가 둡니다.
 
@@ -78,7 +80,8 @@ Effort 대조에서 빠지는 모델은 [model policy](../../../../scripts/agent
   `read`·`extract`는 Lead가 선언한 impact로 profile·모델·독립 QA가 정해지고, 요청 risk는 prepare 결과와 task 기록의 `requestRisk`에만
   남습니다([DA-025](../agentic-architecture-decisions.md#read-delegation-risk-record)). 선언 `low` 추출은 독립 QA도 면제되므로 그 결과를
   plan·PR evidence로 옮기는 산출물은 지금처럼 독립 리뷰를 받습니다. `high`를 적어 `complex-critical`(Opus)을 고르는 것은 Lead의
-  선택이고 역할 effort는 그대로입니다([공식 근거 조사](./claude-code.md#routine-operation)). `knu_reviewer`(kind `review`)와 쓰기 범위가
+  선택이고 역할 effort는 그대로입니다([공식 근거 조사](./claude-code.md#routine-operation)). 쓰기 범위가 빈 `knu_reviewer`(kind `review`)도
+  선언 impact로 등록되고 요청 risk는 `requestRisk`에 남습니다([DA-027](../agentic-architecture-decisions.md#reviewer-risk-record)). 쓰기 범위가
   있는 task는 impact를 요청 risk 아래로 둘 수 없습니다(`risk-downgrade`). Codex는 위험 비교 없이 lane `impactRisk`가 없을 때만 envelope
   위험을 씁니다. 이 차이는 Owner의 성능 우선 결정(2026-10-01)으로 받아들입니다.
 - 공식 권장은 xhigh를 측정된 향상이 있을 때 쓰는 것입니다. Reviewer의 xhigh는 같은 결정으로 측정 전에 채택했고 high 대비

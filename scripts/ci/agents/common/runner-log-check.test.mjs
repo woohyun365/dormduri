@@ -1076,3 +1076,133 @@ test('a carry basis or carry record of the wrong shape is an input error (exit 2
     assert.match(err, /a carry record is/u, label);
   }
 });
+
+// KNU-CFG 14③ goal 1 (S195): a record output that is an evidence-selector run plan has its `gaps` rows compared with
+// the runner evidence top-level `gaps[]` (same `check`, `reason` and `receiver`).
+const PLAN_GAPS = [
+  {
+    check: 'scripts/ci/agents/common/slow.test.mjs',
+    reason: 'selected (R1) but past the local limit of 480s (4-lane estimate)',
+    receiver: 'ci',
+  },
+  {
+    check:
+      '2 target tests the selector did not select (list plan/run-plan.unselected-post-run.txt)',
+    reason: 'no selection rule (R1-R4) took them from the read index of base 0123456789ab',
+    receiver: 'post-run',
+  },
+];
+const planRecord = (outputPaths = ['plan/run-plan.json']) =>
+  record({
+    command:
+      'node scripts/htyc.mjs common:evidence-selector plan --base 0123456 --out plan/run-plan.json',
+    outputPaths,
+    observedResult: undefined,
+  });
+
+function planCheck({
+  gaps,
+  plan = { schema: 'evidence-selector-run-plan/v1', mode: 'select', gaps: PLAN_GAPS },
+  records,
+}) {
+  const root = fixture({
+    runner: 'parent',
+    records: records ?? [record(), planRecord()],
+    ...(gaps === undefined ? {} : { gaps }),
+  });
+  mkdirSync(resolve(root, 'plan'));
+  writeFileSync(
+    resolve(root, 'plan/run-plan.json'),
+    typeof plan === 'string' ? plan : JSON.stringify(plan),
+  );
+  return run(['--json', '--evidence', 'evidence.json', '--header', HEADER], root);
+}
+
+test('a run plan gaps row missing from the evidence gaps[] is run-plan-gap-missing (KNU-CFG 14③ goal 1)', () => {
+  const one = planCheck({ gaps: [PLAN_GAPS[0]] });
+  assert.deepEqual(
+    json(one.out).violations.map(({ record: index, kind, path, check }) => [
+      index,
+      kind,
+      path,
+      check,
+    ]),
+    [[1, 'run-plan-gap-missing', 'plan/run-plan.json', PLAN_GAPS[1].check]],
+  );
+  assert.equal(one.code, 1);
+  const none = planCheck({});
+  assert.deepEqual(
+    json(none.out).violations.map(({ kind, check }) => [kind, check]),
+    PLAN_GAPS.map(({ check }) => ['run-plan-gap-missing', check]),
+  );
+  assert.equal(none.code, 1);
+});
+
+test('a run plan gaps row whose receiver or reason differs in the evidence is run-plan-gap-missing (KNU-CFG 14③ goal 1)', () => {
+  for (const [label, changed] of [
+    ['receiver', { ...PLAN_GAPS[1], receiver: 'ci' }],
+    ['reason', { ...PLAN_GAPS[1], reason: 'past the limit' }],
+    ['check', { ...PLAN_GAPS[1], check: 'other.test.mjs' }],
+  ]) {
+    const { code, out } = planCheck({ gaps: [PLAN_GAPS[0], changed] });
+    assert.deepEqual(
+      json(out).violations.map(({ kind, check }) => [kind, check]),
+      [['run-plan-gap-missing', PLAN_GAPS[1].check]],
+      label,
+    );
+    assert.equal(code, 1, label);
+  }
+});
+
+test('evidence that copies every run plan gaps row, or adds its own, passes (KNU-CFG 14③ goal 1 control)', () => {
+  for (const [label, gaps] of [
+    ['same rows', PLAN_GAPS],
+    ['other order', [...PLAN_GAPS].reverse()],
+    [
+      'an evidence-only row',
+      [
+        ...PLAN_GAPS,
+        { check: 'mutation sweep', reason: 'runs after review', receiver: 'post-run' },
+      ],
+    ],
+    ['extra fields', PLAN_GAPS.map((gap) => ({ ...gap, note: 'copied' }))],
+    ['rows that are not objects beside them', [null, 'ci', ...PLAN_GAPS]],
+  ]) {
+    const { code, out } = planCheck({ gaps });
+    assert.deepEqual(json(out).violations, [], label);
+    assert.equal(code, 0, label);
+  }
+});
+
+test('a run plan that two records point at reports each missing gaps row once (KNU-CFG 14③ goal 1)', () => {
+  for (const [label, second] of [
+    ['same path', 'plan/run-plan.json'],
+    ['same file by another path', './plan/run-plan.json'],
+  ]) {
+    const { code, out } = planCheck({
+      gaps: [PLAN_GAPS[0]],
+      records: [record(), planRecord(), planRecord([second])],
+    });
+    assert.deepEqual(
+      json(out).violations.map(({ record: index, kind, check }) => [index, kind, check]),
+      [[1, 'run-plan-gap-missing', PLAN_GAPS[1].check]],
+      label,
+    );
+    assert.equal(code, 1, label);
+  }
+});
+
+test('evidence without a record pointing at a run plan keeps its judgment (KNU-CFG 14③ goal 1 control)', () => {
+  for (const [label, options] of [
+    ['no run plan record', { records: [record()] }],
+    ['another schema', { plan: { schema: 'evidence-selector-shadow/v1', gaps: PLAN_GAPS } }],
+    ['no schema', { plan: { gaps: PLAN_GAPS } }],
+    ['not JSON', { plan: '{"schema": "evidence-selector-run-plan/v1", "gaps": [' }],
+    ['a full plan', { plan: { schema: 'evidence-selector-run-plan/v1', mode: 'full', gaps: [] } }],
+    ['a text output of the plan path', { records: [record(), planRecord(['logs/run.log'])] }],
+  ]) {
+    const { code, out } = planCheck(options);
+    assert.deepEqual(json(out).violations, [], label);
+    assert.equal(code, 0, label);
+  }
+});

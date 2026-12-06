@@ -84,14 +84,26 @@ Claude knu-review의 같은 절과 같습니다.
   비어 있습니다). Codex는 helper가 logHeader를 주지 않으므로 runner가 로그 첫 줄 header(`<문구> sha256:<64 hex>`)를 정합니다.
   Digest는 그 회차 HEAD와 변경 파일(새 파일 포함) 내용으로 계산하고, 모든 log·`--header`·QA packet snapshot에 같은 값을 씁니다.
   Header 다음 줄에 `node --version` 출력을 남깁니다. 오래 도는 단계에는 시간 상한을 두고, 회차 log는 회차마다 새 경로에 써서
-  이미 있는 log를 덮지 않으며, script 안에서 앞 출력을 지우는 대신 새 디렉터리를 씁니다. Runner의 선택기 대상 suite 몫(이 저장소는
+  이미 있는 log를 덮지 않으며, script 안에서 앞 출력을 지우는 대신 새 디렉터리를 씁니다.
+  Runner를 중단했으면 다음 runner를 시작할 때 앞 회차가 만든 저장소 밖 독립 clone·container를 찾아 정리합니다. macOS의 시간 상한은
+  `perl -e 'alarm N; exec @ARGV' <명령>`으로 둡니다. 독립 clone에 원본 `node_modules`를 symlink하지 않습니다. 그 clone에서 pnpm
+  script를 돌리면 pnpm의 실행 전 의존성 확인이 install을 돌려 원본 `node_modules/.pnpm-workspace-state-v1.json`을 clone 경로로
+  덮어쓰고 `npm_config_verify_deps_before_run=false`로도 막히지 않습니다. 덮였으면 원본에서
+  `pnpm install --frozen-lockfile --offline`으로 되돌립니다. 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에
+  build하지 않습니다(그 server가 읽는 산출물이 덮임). 같은 checkout에서 server와 build를 함께 돌리면 build 산출물을 scratch
+  경로로 복사해 그 사본으로 server를 띄웁니다.
+  `sort`·`uniq -c` 집계는 `LC_ALL=C`로 돌리고, `rg`에는 늘 검색 경로를 주며(경로가 없으면 stdin을 기다림) `--glob` 같은 option은
+  `--` 앞에 둡니다.
+  Runner의 선택기 대상 suite 몫(이 저장소는
   `pnpm test:repo-policy`의 두 suite)은
   [Pre-PR CI lane preflight](../../../docs/development/github/branch-and-pr-strategy.md#pre-pr-ci-lane-preflight) 표가
   `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 전체 실행 대신 run plan을 따릅니다. Runner 전에
   `node scripts/htyc.mjs common:evidence-selector plan --base <base sha> --out <out-dir>/run-plan.json`(RED test는 `--add <test>`
   반복)을 실행해 plan `local` 목록의 test를 4개씩 돌리고(`node --test --test-concurrency=4 <목록>`. local 목록이 비면 그 실행을 건너뜁니다. 인자 없는 `node --test`는
   저장소의 test를 모두 찾음), plan의 `gaps`를 runner evidence
-  최상위 `gaps[]`에 그대로 옮깁니다(그 runner 기록 JSON을 `review-run --runner-evidence`로 줌). 받는 곳이 `post-run`인 행의 test는
+  최상위 `gaps[]`에 그대로 옮깁니다(그 runner 기록 JSON을 `review-run --runner-evidence`로 줌. `runner-log-check`는 run plan
+  파일을 `outputPaths`에 둔 record를 보고 `check`·`reason`·`receiver`가 같은 evidence 행이 없는 plan 행을 `run-plan-gap-missing`으로
+  거부합니다). 받는 곳이 `post-run`인 행의 test는
   리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지
   않습니다. 그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖 targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서
   결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교
@@ -121,14 +133,17 @@ Claude knu-review의 같은 절과 같습니다.
    log마다 마지막 줄 전체 `exit=` 줄을 record `exit`와 대조하고(`exit-mismatch`), 그 앞의 줄 전체 `exit=` 줄이 0이 아닌데 record가
    0이면 `repeated-step-exit-hidden`으로 실패합니다. 한 묶음을 여러 번 실행했으면 실행마다 record를 나눕니다.
    0건으로 부재를 주장하는 검색은 같은 검색을 수정 전 판처럼 결과가 있어야 하는 대상에 돌린 양성 대조를 같은 record에 두고 그 exit
-   줄을 `control rg exit=0`처럼 적습니다(없으면 `runner-log-check`가 `absence-without-control` 경고). Ignored·hidden 경로의 부재
-   검색은 `rg --no-ignore --hidden`으로 합니다. macOS `git grep -E`의 `\b`는 조용히 0건이므로 낱말 경계 검색은 `rg`나
+   줄을 `control rg exit=0`처럼 적습니다(없으면 `runner-log-check`가 `absence-without-control` 경고). 검색을 pipe로 넘기면 검색
+   자신의 exit(`${PIPESTATUS[0]}`)를 적습니다(pipe 끝 명령의 exit 0에 결과 줄이 없으면 `pipe-exit-without-results` 경고).
+   Ignored·hidden 경로의 부재 검색은 `rg --no-ignore --hidden`으로 합니다(ignored root 아래 디렉터리를 `--no-ignore` 없이 검색한
+   `rg exit=1`은 `ignored-root-search` 경고). macOS `git grep -E`의 `\b`는 조용히 0건이므로 낱말 경계 검색은 `rg`나
    `git grep -P`로 합니다.
 2. 새 파일: frozen source는 HEAD와 변경 파일이고 새 파일도 `--paths`에 경로로 넣으므로 stage하지 않습니다. Tracked 파일만 보는
    검사(`pnpm test:repo-policy`)가 새 파일을 보게 하려면 commit한 snapshot에서 실행하고, commit 전이면 저장소 밖 독립 clone에서
    새 파일을 add한 뒤 실행해 record로 남깁니다. 메인 checkout의 stage를 바꾸지 않습니다.
 3. RED 사유: RED 기록이 있으면 `node scripts/htyc.mjs common:red-reason-check --log <file> --expect <regex>`로 실패 사유를
-   대조합니다. 입력은 `node --test` spec reporter나 Vitest 기본 reporter의 자르지 않은 출력입니다. `no-failure-blocks`이거나
+   대조합니다. 입력은 `node --test` spec reporter, Vitest 기본 reporter(TTY·pipe로 받은 non-TTY tree, `Unhandled Errors` 절
+   포함)나 Playwright list reporter의 자르지 않은 출력입니다. `no-failure-blocks`이거나
    block이 `'test failed'`뿐이면 module 수준 오류가 block 밖에 찍힌 것이므로 `--test-isolation=none`으로 다시 실행합니다.
 4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `node scripts/htyc.mjs common:citation-check <md file...>`을
    실행합니다.
@@ -144,7 +159,8 @@ Claude knu-review의 같은 절과 같습니다.
    처분할 때마다 동등을 보이는 재현 입력과 출력(결과가 달라질 수 있는 입력을 찾아본 범위 포함)을 붙입니다.
 7. Runner 기록 검사: 1단계 등록 전에 `node scripts/htyc.mjs common:runner-log-check --evidence <JSON> --header "<logHeader>"`를
    runner 기록 JSON과 위 header로 실행하고 exit 0이 아니면 등록하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다.
-   이 실행은 같은 기록의 record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다. 경고
-   `absence-without-control`은 exit를 바꾸지 않으니 양성 대조를 더하거나, 대조할 수 없으면 그 이유를 그 record의 log에 적습니다.
+   이 실행은 같은 기록의 record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다.
+   경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`)는 exit를 바꾸지 않으니 양성 대조를 더하거나
+   검색을 고쳐 다시 돌리고, 그럴 수 없으면 그 이유를 그 record의 log에 적습니다.
    Codex는 이어 쓰지 않습니다. 이 실행에는 carry basis가 없으므로 앞 회차 log를 이어 쓴 record(Claude `review-run` 필드
    `carriedFrom`)는 `carry-basis-missing`으로 실패합니다.
