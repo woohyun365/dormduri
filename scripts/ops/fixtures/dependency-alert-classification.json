@@ -152,11 +152,11 @@
     {
       "name": "minimatch",
       "owner": "api-build-and-web-build",
-      "parent": "@swc/cli via Nest CLI, and glob via the Sentry bundler and Storybook docgen plugins",
+      "parent": "@swc/cli via Nest SWC builds, the Nest CLI, Nx, ESLint 10 with @eslint/config-array and typescript-estree, and glob 14",
       "classification": "build-only",
       "action": "toolchain-remediation",
-      "mitigation": "@swc/cli 0.8.2, the latest, declares minimatch ^9.0.3, below the GHSA-g3hv-75wg-m249 fix (11.0.1), so a bounded override (@swc/cli>minimatch) resolves 11.0.9, and the glob 14 overrides bring minimatch ^11.0.5. @swc/cli calls only the named minimatch(filename, pattern) export, which minimatch 11 keeps, and only in watch mode (nest start --watch applies the nest-cli.json ignore list through chokidar) and for --only, which neither API uses; nest build hands ignore to tinyglobby and calls minimatch 0 times. The watch ignore verdicts for every API and backoffice API source file are the same under 9.0.9 and 11.0.9. The other parents already resolve versions outside the advisory range: the Nest CLI (API builds), ESLint 10 with @eslint/config-array and typescript-estree resolve 11.0.9, Nx 11.0.8, and the ESLint plugins 3.1.5. minimatch is absent from every production artifact.",
-      "revisit": "Remove the override when @swc/cli declares minimatch 11.0.1 or newer, and compare the watch ignore verdicts of both API sources again; recheck if a build or watch input accepts untrusted glob patterns."
+      "mitigation": "Two advisories cover the 11.x line: GHSA-g3hv-75wg-m249 (below 11.0.1) and GHSA-3924-r96c-gp9w (11.0.6 to 11.0.9, fixed in 11.0.10). @swc/cli 0.8.2, the latest, declares minimatch ^9.0.3, so a bounded override (@swc/cli>minimatch) resolves 11.0.10. @swc/cli calls only the named minimatch(filename, pattern) export, which minimatch 11 keeps, and only in watch mode (nest start --watch applies the nest-cli.json ignore list through chokidar) and for --only, which neither API uses; nest build hands ignore to tinyglobby and calls minimatch 0 times. The Nest CLI 12.0.15 and Nx 24.1 pin 11.0.9 and 11.0.8 exactly, and their latest releases keep those pins, so bounded overrides (@nestjs/cli>minimatch, nx>minimatch) resolve 11.0.10, a patch release inside the same 11.0 line. ESLint 10, @eslint/config-array, typescript-estree and glob 14 declare ^11.0.1 to ^11.0.5 and resolve 11.0.10 after a lockfile re-resolution, and the ESLint plugins resolve 3.1.5. minimatch is absent from every production artifact.",
+      "revisit": "Remove @swc/cli>minimatch when @swc/cli declares minimatch 11.0.1 or newer, and compare the watch ignore verdicts of both API sources again; remove @nestjs/cli>minimatch and nx>minimatch when those parents declare minimatch 11.0.10 or newer; recheck if a build or watch input accepts untrusted glob patterns."
     },
     {
       "name": "multer",

@@ -92,10 +92,12 @@
     ],
     "overrideSelectors": [
       "@joshwooding/vite-plugin-react-docgen-typescript>glob",
+      "@nestjs/cli>minimatch",
       "@prisma/config>effect",
       "@sentry/bundler-plugins>glob",
       "@swc/cli>minimatch",
       "esbuild",
+      "nx>minimatch",
       "postcss"
     ],
     "lockfile": "pnpm-lock.yaml"

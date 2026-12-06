@@ -55,6 +55,14 @@ overrides:
   # verdicts for both API sources under the old and new minimatch. Remove it when
   # @swc/cli declares minimatch 11.0.1 or newer.
   '@swc/cli>minimatch': 11.0.10
+  # Nx 24.1 and the Nest CLI 12.0.15 pin minimatch exactly (11.0.8 and 11.0.9), inside the
+  # GHSA-3924-r96c-gp9w range that 11.0.10 fixes, and their latest releases keep those pins.
+  # Both run only in development (Nx task graph and affected, nest build and start), never in
+  # a production image. The regression is the Nx project graph and affected set and both API
+  # builds under the old and new minimatch. Remove each line when that parent declares
+  # minimatch 11.0.10 or newer.
+  '@nestjs/cli>minimatch': 11.0.10
+  'nx>minimatch': 11.0.10
 
 catalog:
   '@types/node': 26.6.11
