@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -150,6 +150,57 @@ test('collects dirty-branch evidence without changing the index or working tree'
     assert.equal(evidence.stats.additions, 3);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Registry S62 (#601): the readiness git calls only read, so each one runs with GIT_OPTIONAL_LOCKS=0. A git shim in
+// front of PATH records the value every call sees; the ambient environment does not set it.
+test('runs every git call with GIT_OPTIONAL_LOCKS=0 and keeps the evidence (S62)', () => {
+  const root = mkdtempSync(join(tmpdir(), 'knu-branch-readiness-locks-'));
+  const shim = mkdtempSync(join(tmpdir(), 'knu-branch-readiness-shim-'));
+  try {
+    git(root, ['init', '-b', 'dev']);
+    git(root, ['config', 'user.name', 'Branch Readiness Test']);
+    git(root, ['config', 'user.email', 'branch-readiness@example.com']);
+    writeFileSync(join(root, 'README.md'), '# baseline\n');
+    git(root, ['add', 'README.md']);
+    git(root, ['commit', '-m', 'test: baseline']);
+    git(root, ['switch', '-c', 'feat/test']);
+    writeFileSync(join(root, 'README.md'), '# changed\n');
+    const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    writeFileSync(
+      join(shim, 'git'),
+      `#!/bin/sh\nprintf '%s\\n' "\${GIT_OPTIONAL_LOCKS-unset}" >> "$GIT_SHIM_LOG"\nexec "${realGit}" "$@"\n`,
+    );
+    chmodSync(join(shim, 'git'), 0o755);
+    const log = join(shim, 'calls.log');
+    const { GIT_OPTIONAL_LOCKS: _ambient, ...ambient } = process.env;
+    const module = new URL('./branch-readiness.mjs', import.meta.url).href;
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { collectBranchEvidence } from ${JSON.stringify(module)};
+const evidence = collectBranchEvidence({ base: 'dev', cwd: ${JSON.stringify(root)}, declaration: { doNotTouch: [] } });
+process.stdout.write(JSON.stringify(evidence.changedPaths));`,
+      ],
+      {
+        encoding: 'utf8',
+        env: { ...ambient, PATH: `${shim}:${process.env.PATH}`, GIT_SHIM_LOG: log },
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), ['README.md']);
+    const seen = readFileSync(log, 'utf8').trim().split('\n');
+    assert.ok(seen.length >= 3, seen.join(','));
+    assert.deepEqual(
+      seen.filter((value) => value !== '0'),
+      [],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(shim, { recursive: true, force: true });
   }
 });
 

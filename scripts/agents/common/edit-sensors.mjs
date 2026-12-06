@@ -46,20 +46,32 @@ const REMINDERS_PER_POINT = 3;
 const POINTS = ['직후', '끝'];
 
 // Product workspaces: lint runs with the workspace's own config, the end check type-checks the product tsconfig. A
-// prerequisite the repository builds in its own commands (shared build, prisma generate, Next typegen) is never built
-// here; without it the check is skipped.
+// prerequisite the repository builds in its own commands (library builds, prisma generate, Next typegen) is never built
+// here; without it the check is skipped. A workspace waits for the dist of every workspace library its package.json
+// depends on (the Legal libraries since #1085).
+const LEGAL_DISTS = ['packages/legal/contract/dist', 'packages/legal/util/dist'];
 export const EDIT_SENSOR_WORKSPACES = [
   {
     dir: 'apps/web',
     tsconfig: 'tsconfig.product.json',
-    prerequisites: ['packages/shared/dist', 'apps/web/.next/types'],
+    prerequisites: ['packages/shared/dist', ...LEGAL_DISTS, 'apps/web/.next/types'],
   },
   {
     dir: 'apps/api',
     tsconfig: 'tsconfig.json',
-    prerequisites: ['packages/shared/dist', 'packages/database/dist'],
+    prerequisites: ['packages/shared/dist', ...LEGAL_DISTS, 'packages/database/dist'],
   },
-  { dir: 'packages/shared', tsconfig: 'tsconfig.json', prerequisites: [] },
+  {
+    dir: 'packages/shared',
+    tsconfig: 'tsconfig.json',
+    prerequisites: ['packages/legal/contract/dist'],
+  },
+  { dir: 'packages/legal/contract', tsconfig: 'tsconfig.json', prerequisites: [] },
+  {
+    dir: 'packages/legal/util',
+    tsconfig: 'tsconfig.json',
+    prerequisites: ['packages/legal/contract/dist'],
+  },
   {
     dir: 'packages/database',
     tsconfig: 'tsconfig.json',

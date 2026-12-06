@@ -45,6 +45,7 @@ const MODULES = [
   'common:discovery-questions',
   'common:edit-sensors',
   'common:evidence-selector',
+  'common:identifier-mask',
   'common:mutation-harness',
   'common:plan-reference-check',
   'common:plan-shape-check',

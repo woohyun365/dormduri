@@ -50,6 +50,8 @@ canonical owner/generator를 확인합니다.
 - `confidence`: low | medium | high; source 개수가 아니라 직접성·freshness 기준
 
 외부 source는 repo version과 적용 범위를 함께 기록합니다. Benchmark는 선택 근거이지 제품 요구사항이 아닙니다.
+Researcher [인용 대조](../agentic-architecture-decisions.md#researcher-quote-check)가 `found`로 정산한 주장은 계획의 공식 근거
+요약 표가 모두 반영하거나 제외 사유와 함께 두고, 그 표는 정산 기록(인용 대조 출력 경로)을 가리킵니다.
 
 ## 5. Decision, OQ, and future evidence
 

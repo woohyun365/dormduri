@@ -42,7 +42,7 @@ import {
   readClaudeTranscriptEfforts,
   isClaudeCompletedNotification,
 } from './native-session-evidence.mjs';
-import { runClaudePreflight } from './session-preflight.mjs';
+import { runClaudePreflight, withClaudeHookDeadline } from './session-preflight.mjs';
 
 const ownDirectory = dirname(fileURLToPath(import.meta.url));
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
@@ -164,10 +164,11 @@ function ensureLocalDirectory(root, target) {
 // The git calls of the completion and snapshot paths a hook runs (inventory, gitIgnored, headTree). The native-session
 // hook commands have timeouts of 10 seconds and more in .claude/settings.json and a hook stopped there records nothing,
 // so each call ends before the shortest. Under load a 5 second limit left a foreground completion unrecorded
-// (`no-completion-observation`, registry S176). This limit alone does not keep a slow completion recorded: the same
-// completion takes its final snapshot through session-preflight.mjs, whose git calls keep their own 5 second limit,
-// and the hook timeout bounds the sum of all these calls.
+// (`no-completion-observation`, registry S176). The same completion takes its final snapshot through
+// session-preflight.mjs, whose git calls in a hook event share CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS from the event's start:
+// a slow snapshot then ends with the named `git-deadline-exceeded` reason before the hook timeout.
 export const CLAUDE_HOOK_GIT_TIMEOUT_MS = 8000;
+export const CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS = 8000;
 function inventory(root, readScope = []) {
   const names = execFileSync(
     'git',
@@ -1170,6 +1171,12 @@ export function registerClaudeNativeTask({
 
 function loadTask(root, id) {
   const dir = taskDirectory(root, id);
+  // A task id with no directory was never registered here: name it instead of the realpath ENOENT (registry S191).
+  // The root is named because a call from another directory looks for the task there.
+  check(
+    lstatSync(dir, { throwIfNoEntry: false }) !== undefined,
+    `task-not-registered: no native task ${id} in ${root}; prepare registers one`,
+  );
   check(realpathSync(dir) === dir, 'task path symlink');
   const { record, invocation } = jsonFile(join(dir, 'task.json'));
   check(record.version === 1 && record.taskId === id && record.root === root, 'foreign task');
@@ -1815,6 +1822,13 @@ function repositoryPath(root, absolute) {
 // the packet's allowedReadPaths and the other roles' names the task readScope; with their task found it ends with the
 // paths of that read scope, the first READ_SCOPE_SHOWN and a count of the rest, since nothing else shows a child its
 // readScope (KNU-FRICTION Owner 2.1). The main thread, other roles and other tools pass. It never allows.
+// A Glob whose path passes is also judged by its `pattern` (registry S189): each brace branch of the pattern, read
+// after its escapes, that is absolute or has a `..` segment reaches the directory it names from the path. One reaching
+// the repository root or above is denied as `pattern-whole-repository` (with or without the task), and with the task one
+// outside the read paths as `pattern-outside-read-paths`. A pattern past GLOB_BRANCH_LIMIT braces or branches or past
+// GLOB_SCAN_LIMIT is not checked branch by branch, so it is denied as the first without the task and as the second with
+// it. The record also keeps the pattern.
+// Grep's `pattern` (a regular expression) and `glob` (a file name filter) are not paths.
 const READ_BOUNDARY_ROLES = new Set([
   'knu_reviewer',
   'knu_researcher',
@@ -1833,6 +1847,81 @@ const denyRead = (role, reason) => ({
     permissionDecisionReason: `${role === 'knu_reviewer' ? 'KNU review read' : 'KNU read'}: ${reason}`,
   },
 });
+// A brace branch leaves its path only through an absolute start or a `..` segment, read after its escapes (`\.` is a
+// dot); a `..` or `/` can form across a brace edge (`.{.,x}`, `{x,}/`), so the branches are judged, not the pattern.
+const GLOB_ESCAPE = /\\(.)/gsu;
+const leavesPath = (branch) => branch.startsWith('/') || /(?:^|\/)\.\.(?:\/|$)/u.test(branch);
+const GLOB_MAGIC = /[*?[\]{}()!+@]/u;
+const GLOB_BRANCH_LIMIT = 256;
+// The characters one pattern's expansion may scan over all its steps: the brace limit keeps the recursion shallow and
+// this one bounds the rescans of a long pattern.
+const GLOB_SCAN_LIMIT = 1 << 22;
+const GLOB_PATTERN_SHOWN = 200;
+const shownPattern = (pattern) =>
+  pattern.length > GLOB_PATTERN_SHOWN ? `${pattern.slice(0, GLOB_PATTERN_SHOWN)}…` : pattern;
+// The brace branches of a pattern (`a{b,c{d,e}}f` is abf, acdf and acef), or null past GLOB_BRANCH_LIMIT braces or
+// branches or past GLOB_SCAN_LIMIT.
+function globBranches(pattern) {
+  let braces = 0;
+  for (const char of pattern) if (char === '{' && (braces += 1) > GLOB_BRANCH_LIMIT) return null;
+  return expandBraces(pattern, 0, { left: GLOB_SCAN_LIMIT });
+}
+// One expansion step: a brace without a top-level comma and an unclosed one stay literal, and the braces inside them
+// are read from `from` on.
+function expandBraces(pattern, from, budget) {
+  budget.left -= pattern.length - from;
+  if (budget.left < 0) return null;
+  let open = -1;
+  let depth = 0;
+  const commas = [];
+  for (let index = from; index < pattern.length; index += 1) {
+    const char = pattern[index];
+    if (char === '\\') index += 1;
+    else if (char === '{') {
+      if (depth === 0) {
+        open = index;
+        commas.length = 0;
+      }
+      depth += 1;
+    } else if (char === ',' && depth === 1) commas.push(index);
+    else if (char === '}' && depth > 0 && (depth -= 1) === 0) {
+      if (commas.length === 0) return expandBraces(pattern, open + 1, budget);
+      const edges = [open, ...commas, index];
+      const branches = [];
+      for (let part = 0; part < edges.length - 1; part += 1)
+        for (const rest of expandBraces(
+          pattern.slice(0, open) +
+            pattern.slice(edges[part] + 1, edges[part + 1]) +
+            pattern.slice(index + 1),
+          0,
+          budget,
+        ) ?? [null]) {
+          if (rest === null || branches.length === GLOB_BRANCH_LIMIT) return null;
+          branches.push(rest);
+        }
+      return branches;
+    }
+  }
+  return depth > 0 ? expandBraces(pattern, open + 1, budget) : [pattern];
+}
+// The highest directory a branch can reach from `base`: its leading literal segments, where `..` steps back over a
+// literal or a one-segment wildcard and `**` is taken to match no directory.
+function globReach(base, branch) {
+  const segments = [];
+  let up = 0;
+  for (const segment of branch.split('/')) {
+    if (segment === '' || segment === '.' || segment === '**') continue;
+    if (segment !== '..') segments.push(GLOB_MAGIC.test(segment) ? null : segment);
+    else if (segments.length) segments.pop();
+    else up += 1;
+  }
+  const wild = segments.indexOf(null);
+  return resolve(
+    isAbsolute(branch) ? '/' : base,
+    ...Array(up).fill('..'),
+    ...segments.slice(0, wild === -1 ? segments.length : wild),
+  );
+}
 const FIRST_ROW_LIMIT = 4 * 1024 * 1024;
 function firstTranscriptRow(path) {
   const fd = openSync(path, 'r');
@@ -1894,6 +1983,7 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
       ? dependencyPath(root, resolve(typeof event.cwd === 'string' ? event.cwd : root, given))
       : undefined;
   const task = reviewReadTask(root, event);
+  const pattern = tool === 'Glob' ? event.tool_input?.pattern : undefined;
   let reason;
   let code;
   if (repository === undefined) {
@@ -1905,6 +1995,28 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
   } else if (task && (repository === null || !covered(repository, givenReadScope(task.record)))) {
     code = 'outside-read-paths';
     reason = `${tool} path ${given} is outside ${inside}; give a path inside ${reviewer ? 'them' : 'it'}`;
+  } else if (typeof pattern === 'string') {
+    const base = resolve(typeof event.cwd === 'string' ? event.cwd : root, given);
+    const branches = globBranches(pattern);
+    if (branches === null) {
+      code = task ? 'pattern-outside-read-paths' : 'pattern-whole-repository';
+      reason = `Glob pattern ${shownPattern(pattern)} is past the brace check limit (${GLOB_BRANCH_LIMIT} braces or branches, ${GLOB_SCAN_LIMIT} scanned characters); give a narrower pattern inside ${inside}`;
+    }
+    for (const branch of (branches ?? [])
+      .map((expanded) => expanded.replace(GLOB_ESCAPE, '$1'))
+      .filter(leavesPath)) {
+      const reach = globReach(base, branch);
+      const target = dependencyPath(root, reach);
+      if (target === '') {
+        code = 'pattern-whole-repository';
+        reason = `Glob pattern ${shownPattern(pattern)} with path ${given} reaches the repository root or a directory above it; give a pattern that stays inside the path`;
+      } else if (task && (target === null || !covered(target, givenReadScope(task.record)))) {
+        code = 'pattern-outside-read-paths';
+        reason = `Glob pattern ${shownPattern(pattern)} with path ${given} reaches ${target ?? reach}, outside ${inside}; give a pattern that stays inside ${reviewer ? 'them' : 'it'}`;
+      } else continue;
+      break;
+    }
+    if (code === undefined) return {};
   } else return {};
   if (task)
     appendFileSync(
@@ -1913,6 +2025,7 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
         toolUseId: typeof event.tool_use_id === 'string' ? event.tool_use_id : null,
         tool,
         path: typeof given === 'string' ? given : null,
+        ...(code.startsWith('pattern-') ? { pattern } : {}),
         reason: code,
         at: new Date().toISOString(),
       })}\n`,
@@ -1939,7 +2052,12 @@ export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {})
     return deny('native evidence is written by the hook and helper only');
   return {};
 }
-export function handleClaudeNativeSessionEvent(event, { root = process.cwd() } = {}) {
+export function handleClaudeNativeSessionEvent(event, options) {
+  return withClaudeHookDeadline(Date.now() + CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS, () =>
+    handleSessionEvent(event, options),
+  );
+}
+function handleSessionEvent(event, { root = process.cwd() } = {}) {
   root = realpathSync(root);
   if (event?.hook_event_name === 'SubagentStop') return stopped(event, root);
   if (event?.hook_event_name === 'PreToolUse' && event.tool_name === 'SendMessage') {

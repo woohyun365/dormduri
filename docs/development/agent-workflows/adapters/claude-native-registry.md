@@ -97,9 +97,14 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    다른 대상, 그 밖 도구가 보이면 저장소 전체로 판정합니다(`dependencyJudgment.reason`). 읽기 역할 넷(`knu_reviewer`·
    `knu_researcher`·`knu_explorer`·`knu_explorer_xhigh`)은 역할 frontmatter PreToolUse hook(`--hook --review-read`)이 path 없는·빈
    path·저장소 root와 그 상위·read 범위(reviewer는 `readScope`와 packet `allowedReadPaths`, 나머지는 `readScope`) 밖 Grep·Glob을
-   이유와 함께 거부하고 거부한 호출의 `tool_use_id`를 task 디렉터리 `review-read-denials.jsonl`에 줄로 남깁니다. Researcher·explorer
-   거부 이유는 끝에 그 task `readScope` 경로(정렬한 앞 8개와 나머지 수)를 붙입니다. Child task를 찾지
-   못하면 path 없음·root·상위만 거부하고 기록하지 않습니다. 정산은 역할과 무관하게 그 기록(읽지 못하는 줄이 있으면 기록 전체를
+   이유와 함께 거부하고 거부한 호출의 `tool_use_id`를 task 디렉터리 `review-read-denials.jsonl`에 줄로 남깁니다. path가 통과한
+   Glob도 `pattern`을 brace(`{…}`) 갈래로 펼쳐 escape를 푼 갈래가 절대 경로이거나 `..` 조각을 가지면 갈래마다 path에서 닿는
+   디렉터리를 보고, 저장소 root와 그 상위면 `pattern-whole-repository`, read 범위 밖이면 `pattern-outside-read-paths`로 거부하며 기록
+   줄에 `pattern`을 더합니다. Brace나 갈래가 256개를 넘거나 펼치며 읽는 글자가 4,194,304자를 넘는 `pattern`은 갈래마다 볼 수 없어 task가 있으면
+   `pattern-outside-read-paths`, 없으면 `pattern-whole-repository`로 거부합니다. Grep의 `pattern`(정규식)과 `glob`(이름 filter)은
+   경로로 읽지 않습니다. Researcher·explorer 거부 이유는 끝에 그 task `readScope` 경로(정렬한 앞 8개와 나머지 수)를 붙입니다.
+   Child task를 찾지 못하면 path 없음·root·상위, root·상위에 닿는 Glob `pattern`과 갈래마다 볼 수 없는 Glob `pattern`만 거부하고
+   기록하지 않습니다. 정산은 역할과 무관하게 그 기록(읽지 못하는 줄이 있으면 기록 전체를
    쓰지 않음)에 있는 Grep·Glob만 이 판정에서 빼고, reviewer의 Read 대상 중 read 범위 밖 경로는 `readOutsidePaths`에 기록만 합니다.
    기록에 없는 경로 없는 검색(hook이 건너뛰어진 신뢰하지 않은 폴더 세션 포함)은 지금처럼 저장소 전체 판정입니다. 저장된 `completion.json`과 아래 recovery 결속은 저장소 전체 판정 그대로이고, recovery 결속은 저장소 전체 판정 reviewer의 tree 비교 없이 commit까지 대조합니다.
    File guard(PreToolUse `Edit|Write|NotebookEdit`)는 Parent 쓰기를 막지 않으므로 Parent 쓰기는 이 운영 규칙과 정산의

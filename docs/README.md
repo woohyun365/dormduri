@@ -31,4 +31,5 @@ provider portal)은 Owner가 확인한 값만 고치고, 확인하지 못한 행
 대상: [Remote repository settings](./development/github/remote-repository-settings.md),
 [GitHub authentication and operator access](./development/github/authentication-and-operator-access.md),
 [Hosted Renovate provider boundary](./development/github/renovate-provider-readiness.md), [서버 비용](../infra/README.md#server-costs),
-[운영 환경](../infra/README.md#production-environment).
+[운영 환경](../infra/README.md#production-environment),
+[Claude subagent frontmatter 필드 처분](./development/agent-workflows/adapters/claude-model-profiles.md#frontmatter-필드-처분).

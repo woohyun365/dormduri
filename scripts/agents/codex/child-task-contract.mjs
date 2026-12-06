@@ -80,7 +80,9 @@ export function recommendDelegation({
       reason: baseGate.reason,
       ownerDirectedChildLimit,
       recommendedChildren: [],
-      deferredLanes: assessments.map(deferredAssessment),
+      deferredLanes: assessments.map((assessment) =>
+        deferredAssessment(assessment, baseGate.reason),
+      ),
       gaps: baseGate.gaps,
     });
   }

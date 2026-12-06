@@ -1,0 +1,53 @@
+
+ RUN  v5.1.2 /tmp/red-fixture/vitest
+
+ ❯ sample.test.js (3 tests | 2 failed) 15ms
+   ❯ group (2)
+     × rejects the unknown value 7ms
+   × reports the missing citation 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  sample.test.js > group > rejects the unknown value
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ sample.test.js:2:55
+      1| describe('group', () => {
+      2|   test('rejects the unknown value', () => { expect(1).toBe(2); });
+       |                                                       ^
+      3|   test('keeps the known value', () => { expect(1).toBe(1); });
+      4| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  sample.test.js > reports the missing citation
+AssertionError: expected { a: 1 } to deeply equal { a: 2 }
+
+- Expected
++ Received
+
+  {
+-   "a": 2,
++   "a": 1,
+  }
+
+ ❯ sample.test.js:5:63
+      3|   test('keeps the known value', () => { expect(1).toBe(1); });
+      4| });
+      5| test('reports the missing citation', () => { expect({ a: 1 }).toEqual(…
+       |                                                               ^
+      6|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  20:37:07
+   Duration  334ms (transform 59%, tests 18%, import 16%, worker 7%)

@@ -190,7 +190,9 @@ test('a Vitest RED log is judged as a node --test log is (P6 ③ RED 3)', () => 
   ]);
 });
 
-test('a Vitest suite that fails to import and runs no test is not a RED (P6 ③ RED 3)', () => {
+// Registry S182 (#1091) changed this case: a suite that fails to import is a failure (`Test Files  1 failed`) even
+// though no test ran (`Tests  no tests`), so it is no longer `no-failure`; its reason still has to be expected.
+test('a Vitest suite that fails to import is a failure whose reason must be expected (P6 ③ RED 3, S182)', () => {
   const { code, out, err } = run([
     '--json',
     '--log',
@@ -202,8 +204,46 @@ test('a Vitest suite that fails to import and runs no test is not a RED (P6 ③ 
   assert.deepEqual(reasons(out), [
     'unexpected-reason:imports.test.js [ imports.test.js ]',
     'unexpected-signature:Cannot find module or package',
-    'no-failure:',
   ]);
+});
+
+// Registry S182 (#1091): the `Test Files` summary counts a suite-level failure the `Tests` summary does not, and the
+// suite's ` FAIL  <file> [ <file> ]` block (no ` > <test>`) is matched against --expect.
+test('a Vitest suite-level failure counts as a failure and its FAIL block is matched (S182)', () => {
+  const imported = run(['--json', '--log', 'vitest-import.log', '--expect', 'Cannot find module']);
+  assert.equal(imported.code, 0, imported.out || imported.err);
+  assert.deepEqual(json(imported.out).summary, { fail: 1, failures: 1, violations: 0 });
+  // A suite failure next to test failures: the larger count of the two summary lines.
+  const mixed = run([
+    '--json',
+    '--log',
+    logFile('mixed.log', [
+      ' FAIL  imports.test.js [ imports.test.js ]',
+      "Error: Cannot find module './missing-module.js' imported from /tmp/x/imports.test.js",
+      '⎯⎯⎯⎯⎯⎯⎯[1/2]⎯',
+      ' FAIL  a.test.js > first',
+      'AssertionError: expected 1 to be 2 // Object.is equality',
+      '⎯⎯⎯⎯⎯⎯⎯[2/2]⎯',
+      ' Test Files  2 failed (2)',
+      '      Tests  1 failed (1)',
+    ]),
+    '--expect',
+    '^AssertionError',
+    '--expect',
+    'Cannot find module',
+  ]);
+  assert.equal(mixed.code, 0, mixed.out || mixed.err);
+  assert.deepEqual(json(mixed.out).summary, { fail: 2, failures: 2, violations: 0 });
+  // Both summary lines passed: still no failure.
+  const passed = run([
+    '--json',
+    '--log',
+    logFile('passed.log', [' Test Files  1 passed (1)', '      Tests  2 passed (2)']),
+    '--expect',
+    'AssertionError',
+  ]);
+  assert.equal(passed.code, 1);
+  assert.deepEqual(reasons(passed.out), ['no-failure:']);
 });
 
 test('Vitest failures sharing one error, colored output and a missing summary (P6 ③ RED 3)', () => {
@@ -291,12 +331,20 @@ test('RED reason violations keep their lines and the isolation hint only for a p
     json(vitest.out).violations.map(({ line }) => line),
     lineOf('vitest-assertion.log', ' FAIL  '),
   );
-  const noTests = run(['--json', '--log', 'vitest-import.log', '--expect', 'AssertionError']);
+  // The no-failure line is the `Tests` summary line (S182: a suite failure is no longer a no-failure log, so a passed
+  // run stands in for the suite fixture this check read before).
+  const noTests = run([
+    '--json',
+    '--log',
+    logFile('passed-run.log', ['', ' Test Files  1 passed (1)', '      Tests  1 passed (1)']),
+    '--expect',
+    'AssertionError',
+  ]);
   assert.deepEqual(
     json(noTests.out)
       .violations.filter(({ kind }) => kind === 'no-failure')
       .map(({ line }) => line),
-    lineOf('vitest-import.log', '      Tests  '),
+    [3],
   );
   // A FAIL header on the last line of a log without a final newline.
   const last = logFile('last.log', []);
@@ -355,4 +403,393 @@ test('RED reason violations keep their lines and the isolation hint only for a p
     assert.equal(list.length, 1, label);
     assert.doesNotMatch(list[0], hint, label);
   }
+});
+
+// KNU-CFG 14① goal 8: RED log formats beyond the node spec and Vitest TTY fixtures. `playwright-soft-assertions.log`
+// (product LU1a-1: two soft assertion errors in each block) and `playwright-timeouts.log` (product LUE-3: title,
+// timeout and visibility failures) are Playwright 1.x list reporter output; `vitest-unhandled-error.log` (an error
+// thrown in a timer after its test passed) and `vitest-non-tty-tree.log` (failed tests in the non-TTY tree) are
+// Vitest 5.1.2 output with the stdout piped. Local paths in them are replaced by /tmp/red-fixture/.
+const headerLines = (name) =>
+  readFileSync(resolve(fixtures, name), 'utf8')
+    .split('\n')
+    .flatMap((line, index) => (/^ {2}\d+\) /u.test(line) ? [index + 1] : []));
+
+test('a Playwright list reporter RED log is judged by its numbered failure blocks (goal 8)', () => {
+  const soft = run([
+    '--json',
+    '--log',
+    'playwright-soft-assertions.log',
+    '--expect',
+    'toHaveAccessibleName',
+    '--expect',
+    'toBeGreaterThan',
+  ]);
+  assert.equal(soft.code, 0, soft.out || soft.err);
+  assert.equal(json(soft.out).format, 'playwright');
+  assert.deepEqual(json(soft.out).summary, { fail: 2, failures: 2, violations: 0 });
+  const timeouts = run([
+    '--json',
+    '--log',
+    'playwright-timeouts.log',
+    '--expect',
+    'toHaveTitle',
+    '--expect',
+    'Test timeout of \\d+ms exceeded',
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(timeouts.code, 0, timeouts.out || timeouts.err);
+  assert.deepEqual(json(timeouts.out).summary, { fail: 6, failures: 6, violations: 0 });
+  // Only the title failure is expected: the timeout and visibility blocks are unexpected, at their headers.
+  const titleOnly = run(['--json', '--log', 'playwright-timeouts.log', '--expect', 'toHaveTitle']);
+  assert.equal(titleOnly.code, 1, titleOnly.err);
+  const headers = headerLines('playwright-timeouts.log');
+  assert.deepEqual(
+    json(titleOnly.out).violations.map(({ line, kind }) => [line, kind]),
+    [1, 2, 4, 5].map((index) => [headers[index], 'unexpected-reason']),
+  );
+  assert.equal(
+    json(titleOnly.out).violations[0].test,
+    '[desktop-chromium] › e2e/not-found.spec.ts:26:3 › 없는 주소 › 직접 연 없는 주소에서 이전 화면으로는 홈으로 간다',
+  );
+});
+
+test('a Playwright log keeps the summary rules and reads signatures only in error bodies (goal 8)', () => {
+  const passed = run([
+    '--json',
+    '--log',
+    logFile('passed.log', [
+      'Running 1 test using 1 worker',
+      '',
+      '  ✓  1 [chromium] › a.spec.ts:3:5 › shows the page (120ms)',
+      '',
+      '  1 passed (1.2s)',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(passed.code, 1, passed.err);
+  assert.deepEqual(reasons(passed.out), ['no-failure:']);
+  const countOnly = run([
+    '--json',
+    '--log',
+    logFile('count-only.log', [
+      'Running 1 test using 1 worker',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › shows the page (1.0s)',
+      '  1 failed',
+      '    [chromium] › a.spec.ts:3:5 › shows the page ─────',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(countOnly.code, 1, countOnly.err);
+  assert.deepEqual(reasons(countOnly.out), ['no-failure-blocks:']);
+  const unsummarized = run([
+    '--json',
+    '--log',
+    logFile('unsummarized.log', [
+      'Running 1 test using 1 worker',
+      '  1) [chromium] › a.spec.ts:3:5 › shows the page ─────',
+      '    Error: expect(locator).toBeVisible() failed',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(unsummarized.code, 1, unsummarized.err);
+  assert.deepEqual(reasons(unsummarized.out), ['missing-summary:']);
+  // A signature word in a title, a code frame or an attachment path is not a reason; one in the error body is.
+  const titled = run([
+    '--json',
+    '--log',
+    logFile('titled.log', [
+      'Running 2 tests using 1 worker',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › reports ENOENT (1.0s)',
+      '  ✘  2 [chromium] › a.spec.ts:9:5 › reads the file (1.0s)',
+      '',
+      '  1) [chromium] › a.spec.ts:3:5 › reports ENOENT ─────',
+      '    Error: expect(locator).toBeVisible() failed',
+      '    > 4 |     await expect(page.getByText("ReferenceError")).toBeVisible();',
+      '    attachment #1: screenshot (image/png) ─────',
+      '    test-results/a-reports-ENOENT-chromium/test-failed-1.png',
+      '',
+      '  2) [chromium] › a.spec.ts:9:5 › reads the file ─────',
+      "    Error: ENOENT: no such file or directory, open 'fixture.json'",
+      '',
+      '  2 failed',
+      '    [chromium] › a.spec.ts:3:5 › reports ENOENT ─────',
+      '    [chromium] › a.spec.ts:9:5 › reads the file ─────',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(titled.code, 1, titled.err);
+  assert.deepEqual(reasons(titled.out), [
+    'unexpected-reason:[chromium] › a.spec.ts:9:5 › reads the file',
+    'unexpected-signature:ENOENT',
+  ]);
+});
+
+test('a Vitest unhandled error is a failure block matched against --expect (goal 8)', () => {
+  const caught = run([
+    '--json',
+    '--log',
+    'vitest-unhandled-error.log',
+    '--expect',
+    "TypeError: Cannot read properties of null \\(reading 'citation'\\)",
+  ]);
+  assert.equal(caught.code, 0, caught.out || caught.err);
+  assert.deepEqual(json(caught.out).summary, { fail: 1, failures: 1, violations: 0 });
+  const other = run([
+    '--json',
+    '--log',
+    'vitest-unhandled-error.log',
+    '--expect',
+    '^AssertionError',
+  ]);
+  assert.equal(other.code, 1, other.err);
+  assert.deepEqual(reasons(other.out), ['unexpected-reason:Uncaught Exception']);
+  assert.equal(json(other.out).violations[0].line, 9);
+});
+
+test('a Vitest non-TTY tree log keeps its judgment (goal 8 positive control)', () => {
+  const expected = run([
+    '--json',
+    '--log',
+    'vitest-non-tty-tree.log',
+    '--expect',
+    '^AssertionError',
+  ]);
+  assert.equal(expected.code, 0, expected.out || expected.err);
+  assert.deepEqual(json(expected.out).summary, { fail: 2, failures: 2, violations: 0 });
+  const other = run(['--json', '--log', 'vitest-non-tty-tree.log', '--expect', 'ENOENT']);
+  assert.equal(other.code, 1, other.err);
+  assert.deepEqual(reasons(other.out), [
+    'unexpected-reason:sample.test.js > group > rejects the unknown value',
+    'unexpected-reason:sample.test.js > reports the missing citation',
+  ]);
+});
+
+// KNU-CFG 14① mutation sweep: the block edges the fixtures above do not reach. A log of two Vitest runs (the unhandled
+// error run, then a run with a failed test, as one runner log holds two commands) ends the unhandled section at the
+// first run's summary, so the second run's `Failed Tests` heading is not an error banner; the code frame and location
+// of an unhandled error are not its reason.
+test('a Vitest unhandled section ends at its summary and its code frame is not a reason (goal 8)', () => {
+  const unhandled = readFileSync(resolve(fixtures, 'vitest-unhandled-error.log'), 'utf8').trimEnd();
+  const twoRuns = logFile('two-runs.log', [
+    unhandled,
+    '',
+    ' RUN  v5.1.2 /tmp/red-fixture/vitest',
+    '',
+    ' ❯ order.test.js (1 test | 1 failed) 24ms',
+    '   × reports the missing citation 2ms',
+    '',
+    '⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯',
+    '',
+    ' FAIL  order.test.js > reports the missing citation',
+    'AssertionError: expected 1 to be 2 // Object.is equality',
+    '',
+    ' ❯ order.test.js:8:13',
+    '      8|   expect(1).toBe(2);',
+    '       |             ^',
+    '',
+    '⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯',
+    '',
+    ' Test Files  1 failed (1)',
+    '      Tests  1 failed (1)',
+  ]);
+  const both = run([
+    '--json',
+    '--log',
+    twoRuns,
+    '--expect',
+    "TypeError: Cannot read properties of null \\(reading 'citation'\\)",
+    '--expect',
+    '^AssertionError',
+  ]);
+  assert.equal(both.code, 0, both.out || both.err);
+  // The count is the last run's summary (review round 1 m1-F4); the blocks are every run's.
+  assert.deepEqual(
+    json(both.out).summary,
+    { fail: 1, failures: 2, violations: 0 },
+    'the second run fails one test; one unhandled block and one FAIL block',
+  );
+  // `null.citation` is only in the code frame (`2|   setTimeout(() => { null.citation; }, 0);`).
+  const frame = run([
+    '--json',
+    '--log',
+    'vitest-unhandled-error.log',
+    '--expect',
+    'null\\.citation',
+  ]);
+  assert.equal(frame.code, 1, frame.err);
+  assert.deepEqual(reasons(frame.out), ['unexpected-reason:Uncaught Exception']);
+});
+
+// A Playwright block body after an attachment section (the retry's error), a code frame and stack that alone name the
+// expected matcher, an indented numbered list in an error (a strict mode violation lists its elements as `1) …`) and
+// the summary of the last of two runs.
+test('a Playwright block reads the retry error after an attachment, not its source, and only 2-space headers (goal 8)', () => {
+  const header = '  1) [chromium] › a.spec.ts:3:5 › shows the page ─────';
+  const summary = ['', '  1 failed', '    [chromium] › a.spec.ts:3:5 › shows the page ─────'];
+  const retried = run([
+    '--json',
+    '--log',
+    logFile('retried.log', [
+      'Running 1 test using 1 worker',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › shows the page (1.0s)',
+      '  ✘  2 [chromium] › a.spec.ts:3:5 › shows the page (retry #1) (1.0s)',
+      '',
+      header,
+      '    Error: expect(locator).toBeVisible() failed',
+      '    attachment #1: screenshot (image/png) ──────────',
+      '    test-results/a-shows-the-page-chromium/test-failed-1.png',
+      '    ────────────────────────────────────────────────',
+      '    Retry #1 ───────────────────────────────────────',
+      "    Error: ENOENT: no such file or directory, open 'fixture.json'",
+      ...summary,
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(retried.code, 1, retried.err);
+  assert.deepEqual(reasons(retried.out), ['unexpected-signature:ENOENT']);
+  const sourceOnly = run([
+    '--json',
+    '--log',
+    logFile('source-only.log', [
+      'Running 1 test using 1 worker',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › shows the page (1.0s)',
+      '',
+      header,
+      '    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3000/',
+      "    > 4 |   await expect(page.getByRole('heading')).toBeVisible();",
+      '        |                                            ^',
+      '      at /tmp/red-fixture/e2e/a.spec.ts:4:43',
+      ...summary,
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(sourceOnly.code, 1, sourceOnly.err);
+  assert.deepEqual(reasons(sourceOnly.out), [
+    'unexpected-reason:[chromium] › a.spec.ts:3:5 › shows the page',
+  ]);
+  const strict = run([
+    '--json',
+    '--log',
+    logFile('strict.log', [
+      'Running 1 test using 1 worker',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › shows the page (1.0s)',
+      '',
+      header,
+      "    Error: locator.click: Error: strict mode violation: getByRole('button') resolved to 2 elements:",
+      "        1) <button type=\"submit\">Save</button> aka getByRole('button', { name: 'Save' })",
+      "        2) <button type=\"button\">Cancel</button> aka getByRole('button', { name: 'Cancel' })",
+      '',
+      '    Call log:',
+      "      - waiting for getByRole('button')",
+      ...summary,
+    ]),
+    '--expect',
+    'strict mode violation',
+  ]);
+  assert.equal(strict.code, 0, strict.out || strict.err);
+  assert.deepEqual(json(strict.out).summary, { fail: 1, failures: 1, violations: 0 });
+  // The count is the last run's summary, as a node --test or Vitest log is read.
+  const twoRuns = run([
+    '--json',
+    '--log',
+    logFile('two-runs.log', [
+      'Running 1 test using 1 worker',
+      header,
+      '    Error: expect(locator).toBeVisible() failed',
+      '',
+      '  1 failed',
+      'Running 2 tests using 1 worker',
+      header,
+      '    Error: expect(locator).toBeVisible() failed',
+      '  2) [chromium] › a.spec.ts:9:5 › shows the menu ─────',
+      '    Error: expect(locator).toBeVisible() failed',
+      '',
+      '  2 failed',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(twoRuns.code, 0, twoRuns.out || twoRuns.err);
+  assert.equal(json(twoRuns.out).summary.fail, 2);
+});
+
+// Review round 1 (m1-F4): the Playwright `<n> failed` count and the Vitest `Errors` and `Test Files` counts are the last
+// run's, as the node --test `ℹ fail` and Vitest `Tests` counts are, so an earlier run's failure does not make a log
+// whose last run passed a RED.
+test('an earlier run failure does not count when the last run passed (goal 8)', () => {
+  const playwright = run([
+    '--json',
+    '--log',
+    logFile('passed-after-failed.log', [
+      'Running 1 test using 1 worker',
+      '  1) [chromium] › a.spec.ts:3:5 › shows the page ─────',
+      '    Error: expect(locator).toBeVisible() failed',
+      '',
+      '  1 failed',
+      'Running 1 test using 1 worker',
+      '  ✓  1 [chromium] › a.spec.ts:3:5 › shows the page (120ms)',
+      '',
+      '  1 passed (1.2s)',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(playwright.code, 1, playwright.out || playwright.err);
+  assert.deepEqual(reasons(playwright.out), ['no-failure:']);
+  assert.equal(json(playwright.out).summary.fail, 0);
+  const unhandled = readFileSync(resolve(fixtures, 'vitest-unhandled-error.log'), 'utf8').trimEnd();
+  const vitest = run([
+    '--json',
+    '--log',
+    logFile('vitest-passed-after-error.log', [
+      unhandled,
+      '',
+      ' RUN  v5.1.2 /tmp/red-fixture/vitest',
+      '',
+      ' ✓ order.test.js (1 test) 2ms',
+      '',
+      ' Test Files  1 passed (1)',
+      '      Tests  1 passed (1)',
+      '   Start at  20:40:00',
+      '   Duration  100ms',
+    ]),
+    '--expect',
+    "TypeError: Cannot read properties of null \\(reading 'citation'\\)",
+  ]);
+  assert.equal(vitest.code, 1, vitest.out || vitest.err);
+  assert.deepEqual(reasons(vitest.out), ['no-failure:']);
+  assert.equal(json(vitest.out).summary.fail, 0);
+});
+
+// A count-shaped line a test prints during the last run is not that run's count: the count is its last summary line.
+test('a count-shaped line before the last Playwright summary is not the failure count (goal 8)', () => {
+  const result = run([
+    '--json',
+    '--log',
+    logFile('playwright-count-shaped-output.log', [
+      'Running 2 tests using 1 worker',
+      '  9 failed attempts were retried by the page',
+      '  ✘  1 [chromium] › a.spec.ts:3:5 › shows the page (1.0s)',
+      '  ✓  2 [chromium] › b.spec.ts:3:5 › lists the rows (120ms)',
+      '',
+      '  1) [chromium] › a.spec.ts:3:5 › shows the page ─────',
+      '    Error: expect(locator).toBeVisible() failed',
+      '',
+      '  1 failed',
+      '    [chromium] › a.spec.ts:3:5 › shows the page',
+      '  1 passed (2.1s)',
+    ]),
+    '--expect',
+    'toBeVisible',
+  ]);
+  assert.equal(result.code, 0, result.out || result.err);
+  assert.deepEqual(json(result.out).summary, { fail: 1, failures: 1, violations: 0 });
 });
