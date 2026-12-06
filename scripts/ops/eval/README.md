@@ -1,0 +1,125 @@
+# Eval runner
+
+agent orchestration 평가 trial을 같은 조건에서 다시 돌리는 수동 도구입니다. 명령은 `build`(trial image)와 `run`(trial
+실행) 둘입니다. CI는 이 도구를 실행하지 않고, `*.test.mjs`만 `ops-tooling` project의 repo-policy suite가 실행합니다. test는
+docker와 API 없이 fake executor와 합성 task 하나(`fixtures/synthetic-task/`)를 씁니다.
+
+## 명령
+
+```bash
+node scripts/ops/eval/eval-runner.mjs build --base <40-hex sha> --claude-version <x.y.z> \
+  [--install-command '<command>'] [--checkout <path>] --output <dir>
+
+node scripts/ops/eval/eval-runner.mjs run --conditions <conditions.json> \
+  --spec <spec.json> --image <sha256:digest> [--spec ... --image ...] \
+  --run-id <[a-z0-9]{1,24}> --env-file <file> --spend-limit-usd <usd> --output <dir> [--concurrency 1|2]
+```
+
+- `--output`은 필수이고 기본 위치가 없습니다. 저장소 밖이거나 workspace layout manifest의 ignored root 아래여야 하며 추적
+  경로는 거부합니다(`scripts/artifacts/paths.mjs`의 override 규칙).
+- `--env-file`은 checkout 밖, 권한 600, `ANTHROPIC_API_KEY=<값>` 한 줄이어야 합니다. 오류 문장과 출력에 key 값을 쓰지
+  않고, docker client에는 key를 이름(`--env ANTHROPIC_API_KEY`)으로만 넘겨 값이 인자 목록에 남지 않습니다.
+- stdout은 JSON 하나입니다. exit 0은 끝남, 1은 run 멈춤(key 유출·mask 실패·지출 guard·같은 원인 invalid 둘) 또는 build
+  실패, 2는 입력 거부(stderr JSON)입니다.
+
+## Image(`build`)
+
+- 저장소 사본: checkout을 `git clone --no-hardlinks`로 복사하고 base commit을 checkout한 뒤 remote·다른 ref·reflog를
+  지우고 `gc --prune=now`로 base 뒤 object를 없앱니다. 사본에는 base를 가리키는 branch `eval-base` 하나만 남습니다(이
+  저장소의 Claude native 등록·preflight는 detached HEAD를 거부합니다). 사본 경로는 checkout 밖 임시 디렉터리이고 build 뒤
+  지웁니다.
+- image: `Dockerfile`의 `NODE_IMAGE` pin(앱 Dockerfile과 같은 값, test가 묶음), git, 사본의 `packageManager` pnpm, 빌드
+  인자 판의 Claude Code CLI(저장소 dependency가 아님), 빌드 단계 install 명령(기본 `pnpm install --frozen-lockfile`).
+  runner 파일은 `/opt/eval`, 사본은 `/work/repo`이고 실행 사용자는 `node`, HOME은 빈 `/eval-home`입니다.
+- label: `dormduri.eval.base-sha`와 `dormduri.eval.build-input`(runner digest·CLI 판·install 명령의 정렬 JSON).
+  runner digest는 이 디렉터리의 test·fixture·문서·dot 파일을 뺀 파일 전부의 digest입니다.
+- 출력: `--output` 아래 `build-<base 12>-<image 12>.json`(`schemas/build.schema.json`).
+
+## 실행 조건(`run`)
+
+- `conditions.json`(`schemas/conditions.schema.json`)은 단계(`e1`·`e2`·`e3`·`e4`·`codex`)의 spec 목록과 sha256, 단계
+  행 값(빌드 입력·platform·자원 상한·Parent model·effort·권한 모드), base commit별 image digest 칸, 동시 수, run 순서를
+  담습니다. trial spec은 `schemas/spec.schema.json`이고 내용 주소 field의 경로는 spec 파일 기준 상대 경로입니다.
+- trial마다 compose를 띄우기 전에 다음을 검사하고, 하나라도 어긋나면 `invalid`(`condition-drift`)로 적고 compose와
+  executor를 부르지 않습니다.
+  1. 목록의 spec 파일이 모두 기록한 sha256과 같고 schema를 지키며, 같음 묶음과 단계 행 값이 맞습니다. `e1` 기록은 spec
+     하나이고 같음 묶음이 없습니다.
+  2. 받은 spec의 sha256이 목록에 있습니다.
+  3. 받은 image digest가 그 base commit 칸과 같고, image label이 spec과 같으며, 실행 중인 runner digest가 spec의 runner
+     digest와 같습니다.
+  4. 지시문·arm 정의 diff·Owner 답 고정표·숨긴 test·trial 입력 파일의 sha256이 spec과 같습니다. 이후 단계는 이때 읽은
+     내용만 씁니다.
+- 같음 묶음: (task, arm)은 반복 밖 field 전부, `e2`·`codex`는 base commit 전부와 subject마다 arm `a`·`b`·`c`의
+  `criteria`, `e3`·`e4`는 task마다 base commit·답 고정표·금지 문자열·숨긴 test·scope 기준·지시문이 같아야 합니다.
+- `--concurrency`는 1 또는 2이고 기록의 동시 수와 같아야 하며, trial 순서는 기록의 run 순서를 따라야 합니다.
+
+## Executor 입력
+
+executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constants.mjs`)에서만 옵니다.
+
+| 경로           | 값                                                                                                                                                                                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 인자           | `-p --output-format stream-json --verbose`, spec의 `--model`·`--effort`·`--permission-mode`, spec 비용 상한의 `--max-budget-usd`, 답 경로 `--mcp-config /opt/eval/container/mcp.json --permission-prompt-tool mcp__eval__answer` |
+| prompt         | spec 지시문 파일 내용(stdin)                                                                                                                                                                                                     |
+| env            | key, `DATABASE_URL`(sidecar), `HOME=/eval-home`. 컨테이너 process는 image env에 이 셋을 더해 봅니다                                                                                                                              |
+| 복사·적용 파일 | spec `trialInputs`(kind `copy`는 `target`에 쓰고, `apply`는 `git apply`)를 model 호출 전에 사본에 넣습니다                                                                                                                       |
+| compose        | `compose.yml`: trial과 DB sidecar(dev compose와 같은 postgres pin, data는 tmpfs, port 없음), 출력 bind mount 하나(`/eval-out`), spec `cpus`·`mem_limit`, `linux/arm64`                                                           |
+| 질문 답        | `container/answer-server.mjs`(MCP permission prompt tool)가 질문을 `/eval-out/exchange/`에 쓰면 host runner가 답 고정표로 답합니다. 표에 없는 질문은 기본 답을 받고 따로 셉니다. 질문이 아닌 permission 요청은 거부합니다        |
+
+## Trial 흐름과 판정
+
+시도마다 compose 기동 → 입력 적용 → preflight → `claude -p` → 판정 → 산출 diff 수집 → 숨긴 test →
+`docker compose -p eval-<run>-<trial> down -v` 순이고, 시도가 끝나면 key 검사 → mask → 반출입니다. 정리는 그 `down -v`
+하나이고 전역 정리 명령은 없습니다.
+
+| 상태      | 사유                                                                                                                                                                                                |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid` | `condition-drift`, preflight 실패(`preflight-node`·`-pnpm`·`-key`·`-host-db`·`-db-url`·`-claude`·`-error`), `rate-limit`, `answer-leak`, `permission-mode-fallback`, `input-apply`, `backend-error` |
+| `failure` | `cap`(시간 상한 kill, 결과 subtype `error_max_budget_usd`, 보고 비용이 상한 초과), `hidden-test`, `executor-error`, `collect-error`                                                                 |
+| `success` | 숨긴 test 통과(숨긴 test가 없는 spec은 오류 없는 결과)                                                                                                                                              |
+
+- preflight(컨테이너 안): Node 판이 사본 `.node-version`, pnpm 판이 `packageManager`와 같고, key 변수가 비지 않았고, env에
+  host DB(`host.docker.internal`·`localhost`·`127.0.0.1`의 5432) URL이 없으며 `DATABASE_URL`이 sidecar를 가리키고,
+  workflow arm이면 `claude:preflight`가 exit 0·diagnostic 0·branch 있음입니다. 실패하면 model을 부르지 않습니다.
+- 429: 결과의 `api_error_status`가 429이면 30·60·120초 뒤 같은 이름의 compose project를 다시 띄워
+  처음부터 부르고 재시도 수를 적습니다. 네 번째 429는 `invalid`(`rate-limit`)입니다.
+- 권한 모드: 결과 init의 `permissionMode`가 spec과 다르면(쓸 수 없는 auto가 Manual로 시작한 경우 등) `invalid`입니다.
+- 답 유출: transcript 전체에서 spec 금지 문자열을 찾으면 `invalid`(`answer-leak`)입니다.
+- 지출 guard: ledger 합이 `--spend-limit-usd`의 80%에 이르면 새 trial을 띄우지 않습니다. 비용을 보고하지 못한 실행(시간
+  상한 kill 등)은 그 trial 비용 상한을 비용으로 적습니다(`cost_basis` `cap-bound`). 같은 사유의 `invalid` 둘이면 멈춥니다.
+
+## 출력
+
+`--output/<run-id>-<trial>/`(trial은 spec sha256 앞 12자)에 다음을 씁니다. JSON은 쓰기 전에 `schemas/`로 검증합니다.
+
+- `manifest.json`: spec 전부, spec·기록 sha256, image digest와 label, 허용 도구 목록(init `tools`), 관측 model·권한 모드,
+  executor 인자, env 이름(값 없음), compose project.
+- `result.json`: 상태·사유, 숨긴 test, scope 위반(scope 기준 밖 Nx project의 변경 파일), 질문 수·표 밖 질문 수·거부한
+  permission 요청 수, 429 재시도 수, 시간, workflow arm의 리뷰 runner 관측(사본 `.artifacts` 아래 run plan의 mode·사유,
+  transcript의 `review-run` 호출 시간).
+- `usage.json`: 시도마다 결과 메시지의 usage·비용 field 원문.
+- `transcript.jsonl`(가린 뒤), `mount/`(질문 교환 파일), `diff.patch`(입력 적용 뒤 상태 대비 산출), `hidden-test.log`,
+  429로 다시 돈 시도는 `retried/<n>/`.
+- `mask.json`: transcript마다 `node scripts/htyc.mjs common:identifier-mask` 결과(exit, 전후 sha256, 가린 종류별 수).
+- `--output/ledger.tsv`: trial마다 비용 한 줄.
+
+반출 전에 반출할 파일 전부에서 key 값과 API secret key 꼴(`scripts/git/tracked-scope.mjs`와 같은 정규식, test가 묶음)을
+찾습니다. 찾으면 그 trial 출력을 지우고 반출하지 않으며 run을 `key-leak`으로 멈춥니다. mask가 실패해도 반출하지 않고
+멈춥니다.
+
+## 경계와 한계
+
+- 질문 답 도구는 MCP tool이라 model의 도구 목록에도 `mcp__eval__answer`로 보입니다. 모든 arm이 같은 답 도구를 받고,
+  manifest의 허용 도구 목록에 남습니다.
+- 출력 mount는 컨테이너에서 쓸 수 있습니다. host는 답 서버 JSON 모양의 질문 파일만 세고 그 밖의 파일은 빈 답으로 닫습니다.
+- 시간 상한은 시도마다 적용합니다. 429 재시도는 앞 시도의 `down -v` 뒤 새로 띄운
+  compose에서 입력 적용부터 다시 합니다.
+- 실제 `claude -p` 호출은 이 디렉터리의 test가 다루지 않습니다. 첫 실제 trial에서 인자·답 경로·결과 field를 확인합니다.
+
+## 검증
+
+```bash
+node --test scripts/ops/eval/*.test.mjs
+EVAL_IMAGE=sha256:<digest> EVAL_CPUS=2 EVAL_MEM_LIMIT=4g EVAL_OUTPUT_DIR=/tmp/eval-out \
+  docker compose -p eval-check-config -f scripts/ops/eval/compose.yml config
+```
