@@ -2,7 +2,7 @@
 
 # Eval trial image (OSS-EVAL plan 3.1, E1 runner goal 5). Build context: `repo/` (the repository copy at the base
 # commit, goal 3) and `runner/` (the runner files). The Node pin is the app Dockerfile pin (a test binds them).
-ARG NODE_IMAGE=node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
+ARG NODE_IMAGE=node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
 
 FROM ${NODE_IMAGE}
 ARG CLAUDE_CODE_VERSION
