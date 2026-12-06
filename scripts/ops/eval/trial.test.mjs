@@ -407,6 +407,49 @@ test('a 429 followed by a success records one retry', async (t) => {
   assert.equal(resultOf(output, summary).rateLimitRetries, 1);
 });
 
+test('429 retries stop once the attempts together reach the cost cap', async (t) => {
+  const limited = {
+    result: {
+      is_error: true,
+      subtype: 'error_during_execution',
+      api_error_status: 429,
+      total_cost_usd: 3,
+    },
+  };
+  const { run, sleeps, fake, output, stage } = await setup(t, { attempts: [limited] });
+  assert.equal(stage.specs[0].caps.costUsd, 5);
+  const summary = await run();
+  const result = resultOf(output, summary);
+  assert.deepEqual(
+    [result.status, result.reason, result.detail],
+    ['failure', 'cap', 'cost cap over attempts'],
+  );
+  assert.deepEqual(sleeps, [RATE_LIMIT_BACKOFF_SECONDS[0] * 1000]);
+  assert.equal(fake.calls.length, 2);
+  assert.equal(summary.trials[0].costUsd, 6);
+});
+
+test('a success after a 429 is failure(cap) when the attempts together pass the cost cap', async (t) => {
+  const limited = {
+    result: {
+      is_error: true,
+      subtype: 'error_during_execution',
+      api_error_status: 429,
+      total_cost_usd: 3,
+    },
+  };
+  const { run, output } = await setup(t, {
+    attempts: [limited, { result: { total_cost_usd: 2.5 } }],
+  });
+  const summary = await run();
+  const result = resultOf(output, summary);
+  assert.deepEqual(
+    [result.status, result.reason, result.detail],
+    ['failure', 'cap', 'cost cap over attempts'],
+  );
+  assert.equal(result.rateLimitRetries, 1);
+});
+
 for (const [name, attempt] of [
   ['the time cap', { timedOut: true }],
   ['the budget cap result', { result: { is_error: true, subtype: 'error_max_budget_usd' } }],

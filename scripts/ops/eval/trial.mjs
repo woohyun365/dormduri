@@ -55,6 +55,7 @@ const REPO_ROOT = resolve(import.meta.dirname, '../../..');
 const LEDGER = 'ledger.tsv';
 const LEDGER_HEADER = 'run_id\ttrial\tspec_sha256\tstatus\treason\tcost_usd\tcost_basis';
 const ANSWER_POLL_MS = 100;
+const OVER_ATTEMPTS = 'cost cap over attempts';
 
 const inContainer = (name, ...args) => [
   'node',
@@ -396,6 +397,12 @@ async function runTrial(context, { specPath, imageDigest }) {
         final = attempt;
         break;
       }
+      // The cost cap is the trial's: the attempts so far count together (an attempt without a reported cost as the
+      // cap), so no retry starts once they reach it.
+      if (spend(attempts, spec).costUsd >= spec.caps.costUsd) {
+        final = { ...attempt, status: 'failure', reason: 'cap', detail: OVER_ATTEMPTS };
+        break;
+      }
       const retries = attempts.length - 1;
       if (retries === RATE_LIMIT_BACKOFF_SECONDS.length) {
         final = {
@@ -421,6 +428,8 @@ async function runTrial(context, { specPath, imageDigest }) {
         detail: `${foreign} link or special file(s) in the output mount`,
       };
     const { costUsd, basis } = spend(attempts, spec);
+    if (final.status !== 'invalid' && costUsd > spec.caps.costUsd)
+      final = { ...final, status: 'failure', reason: 'cap', detail: OVER_ATTEMPTS };
     Object.assign(outcome, {
       costUsd,
       costBasis: basis,

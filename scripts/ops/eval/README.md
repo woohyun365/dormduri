@@ -87,6 +87,10 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   workflow arm이면 `claude:preflight`가 exit 0·diagnostic 0·branch 있음입니다. 실패하면 model을 부르지 않습니다.
 - 429: 결과의 `api_error_status`가 429이면 30·60·120초 뒤 같은 이름의 compose project를 다시 띄워
   처음부터 부르고 재시도 수를 적습니다. 네 번째 429는 `invalid`(`rate-limit`)입니다.
+- 비용 상한은 trial 단위입니다. 429로 다시 돈 시도까지 합한 비용(보고하지 못한 시도는 상한)이 상한에 이르면 재시도하지
+  않고, 마지막 시도 뒤 합이 상한을 넘으면 `invalid`가 아닌 결과를 `failure`(`cap`, detail `cost cap over attempts`)로
+  바꿉니다. 시도마다 `--max-budget-usd`는 spec 상한 그대로라, 재시도한 trial의 합은 상한을 넘을 수 있고 ledger에는 그 합이
+  남습니다.
 - 권한 모드: 결과 init의 `permissionMode`가 spec과 다르면(쓸 수 없는 auto가 Manual로 시작한 경우 등) `invalid`입니다.
 - 답 유출: transcript 전체에서 spec 금지 문자열을 찾으면 `invalid`(`answer-leak`)입니다.
 - 시간 상한: `claude -p`는 컨테이너 안 `in-container.mjs executor --seconds <spec 시간 상한> -- claude …`로 돌고, 그 wrapper가
