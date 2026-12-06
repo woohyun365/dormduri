@@ -210,7 +210,7 @@ export class LocalBackend {
     this.containers = 0;
   }
 
-  async inspectImage(digest) {
+  inspectImage(digest) {
     this.calls.push({ kind: 'inspect', digest });
     return digest === IMAGE_DIGEST ? { labels: this.labels } : null;
   }
@@ -243,7 +243,8 @@ export class LocalBackend {
     return inContainer(
       name,
       rest.map((value) => this.#local(value)),
-      { stdin, env },
+      // A container process sees the image env plus the variables the runner passes.
+      { stdin, env: { ...process.env, ...env } },
     );
   }
 

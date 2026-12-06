@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scripts/ops/eval/schemas/build.schema.json",
+  "title": "Eval image build record",
+  "description": "The output of `build`: the image digest and the labels that `run` check 3 compares with a spec.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "imageDigest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "baseSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "buildInput": {
+      "type": "object",
+      "properties": {
+        "runnerDigest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "claudeCodeVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "installCommand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": ["runnerDigest", "claudeCodeVersion", "installCommand"],
+      "additionalProperties": false
+    },
+    "platform": {
+      "const": "linux/arm64"
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "builtAt": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "imageDigest",
+    "baseSha",
+    "buildInput",
+    "platform",
+    "labels",
+    "builtAt"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "eval": {
+      "command": "node",
+      "args": ["/opt/eval/container/answer-server.mjs"]
+    }
+  }
+}

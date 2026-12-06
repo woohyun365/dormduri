@@ -75,7 +75,11 @@ test('--output is required and has no default', () => {
 
 test('an output on a tracked path or outside the ignored manifest roots is refused', () => {
   for (const output of ['scripts/ops/eval/out', 'docs/eval', '.artifacts/README.md'])
-    assert.throws(() => resolveOutput(output, { repoRoot }), { code: 'output-location' }, output);
+    assert.throws(
+      () => resolveOutput(join(repoRoot, output), { repoRoot }),
+      { code: 'output-location' },
+      output,
+    );
 });
 
 test('an output outside the repository is accepted', (t) => {

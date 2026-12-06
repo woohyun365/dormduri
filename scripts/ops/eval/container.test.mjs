@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { answerPending } from './channels.mjs';
 import { handleMessage } from './container/answer-server.mjs';
 import { inContainer, preflightFailures } from './container/in-container.mjs';
-import { ANSWER_TOOL, DENY_MESSAGE, QUESTION_TOOL, SIDECAR_DATABASE_URL } from './constants.mjs';
+import {
+  ANSWER_ARGS,
+  ANSWER_SERVER,
+  ANSWER_TOOL,
+  CONTAINER,
+  DENY_MESSAGE,
+  QUESTION_TOOL,
+  SIDECAR_DATABASE_URL,
+} from './constants.mjs';
 import { git } from './fixtures/local-backend.mjs';
 
 const questions = [{ question: 'Which?', header: 'Pick', options: [], multiSelect: false }];
@@ -171,4 +180,38 @@ test('collect reports the changes after the input tree with their Nx projects', 
   ]);
   assert.match(Buffer.from(report.diffBase64, 'base64').toString('utf8'), /^\+c$/mu);
   assert.deepEqual(report.runPlans, []);
+});
+
+test('the MCP config starts the answer server the prompt tool names', () => {
+  const config = JSON.parse(readFileSync(join(import.meta.dirname, 'container/mcp.json'), 'utf8'));
+  assert.deepEqual(Object.keys(config.mcpServers), [ANSWER_SERVER]);
+  assert.deepEqual(config.mcpServers[ANSWER_SERVER], {
+    command: 'node',
+    args: [`${CONTAINER.runner}/container/answer-server.mjs`],
+  });
+  assert.deepEqual(ANSWER_ARGS, [
+    '--mcp-config',
+    `${CONTAINER.runner}/container/mcp.json`,
+    '--permission-prompt-tool',
+    `mcp__${ANSWER_SERVER}__${ANSWER_TOOL}`,
+  ]);
+});
+
+test('the host closes a question file that is not the answer server JSON without counting it', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'eval-exchange-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, '1-0001.question.json'), 'not json');
+  writeFileSync(
+    join(root, '1-0002.question.json'),
+    JSON.stringify({ tool_name: QUESTION_TOOL, input: { questions } }),
+  );
+  const table = { schemaVersion: 1, answers: [{ match: ['WHICH'], answer: 'A' }] };
+  assert.deepEqual(answerPending(root, table), { questions: 1, outOfTable: 0 });
+  assert.deepEqual(JSON.parse(readFileSync(join(root, '1-0001.answer.json'), 'utf8')), {
+    answers: {},
+  });
+  assert.deepEqual(JSON.parse(readFileSync(join(root, '1-0002.answer.json'), 'utf8')), {
+    answers: { 'Which?': 'A' },
+  });
+  assert.deepEqual(answerPending(root, table), { questions: 0, outOfTable: 0 }, 'answered once');
 });

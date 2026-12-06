@@ -1,0 +1,258 @@
+#!/usr/bin/env node
+// Commands the eval runner runs inside the trial container (runner files under /opt/eval). Each prints one JSON object
+// on stdout. Exit 0 = done, 1 = a check failed (preflight), 2 = input error.
+//
+// Usage: node in-container.mjs preflight --repo <copy> --arm <arm>
+//        node in-container.mjs apply-inputs --repo <copy>      (stdin: {"inputs":[{kind, target, contentBase64}]})
+//        node in-container.mjs collect --repo <copy> --tree <input tree>
+//        node in-container.mjs hidden-test --repo <copy>       (stdin: {target, contentBase64, command})
+// apply-inputs copies the trial inputs into the copy (kind copy) or applies them with `git apply` (kind apply), then
+// prints the tree of that state and leaves the index as it was; collect diffs the copy against that tree, so the
+// produced diff holds only the executor's changes. Node built-in modules only.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { KEY_VARIABLE, RUN_PLAN_SCHEMA, SIDECAR_DATABASE_URL } from '../constants.mjs';
+
+const HOST_DB = /(?:host\.docker\.internal|localhost|127\.0\.0\.1):5432\b/u;
+const SIDECAR_HOST = new URL(SIDECAR_DATABASE_URL).host;
+
+// The preflight rules over observed facts. The key value is only tested for presence.
+export function preflightFailures({
+  nodeVersion,
+  expectedNode,
+  pnpmVersion,
+  expectedPnpm,
+  env,
+  arm,
+  claudePreflight,
+}) {
+  const failures = [];
+  if (!expectedNode || nodeVersion !== expectedNode) failures.push('preflight-node');
+  if (!expectedPnpm || pnpmVersion !== expectedPnpm) failures.push('preflight-pnpm');
+  if (!env[KEY_VARIABLE]) failures.push('preflight-key');
+  if (Object.values(env).some((value) => HOST_DB.test(String(value))))
+    failures.push('preflight-host-db');
+  let databaseHost = null;
+  try {
+    databaseHost = new URL(env.DATABASE_URL).host;
+  } catch {
+    databaseHost = null;
+  }
+  if (databaseHost !== SIDECAR_HOST && !failures.includes('preflight-host-db'))
+    failures.push('preflight-db-url');
+  if (arm === 'workflow') {
+    const report = claudePreflight?.report;
+    if (
+      claudePreflight?.exitCode !== 0 ||
+      !Array.isArray(report?.diagnostics) ||
+      report.diagnostics.length > 0 ||
+      !report.baseline?.branch
+    )
+      failures.push('preflight-claude');
+  }
+  return failures;
+}
+
+const run = (command, args, options) =>
+  spawnSync(command, args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...options });
+
+function preflight({ repo, arm }, env) {
+  const read = (path) => {
+    try {
+      return readFileSync(join(repo, path), 'utf8');
+    } catch {
+      return null;
+    }
+  };
+  const packageManager = JSON.parse(read('package.json') ?? '{}').packageManager ?? '';
+  const pnpm = run('pnpm', ['--version'], { cwd: repo, env });
+  let claudePreflight = null;
+  if (arm === 'workflow') {
+    const check = run(
+      process.execPath,
+      ['scripts/htyc.mjs', 'claude:preflight', '--', '--mode', 'fresh'],
+      { cwd: repo, env },
+    );
+    let report = null;
+    try {
+      report = JSON.parse(check.stdout);
+    } catch {
+      report = null;
+    }
+    claudePreflight = { exitCode: check.status, report };
+  }
+  const failures = preflightFailures({
+    nodeVersion: process.versions.node,
+    expectedNode: read('.node-version')?.trim(),
+    pnpmVersion: pnpm.status === 0 ? pnpm.stdout.trim() : null,
+    expectedPnpm: /^pnpm@([^+]+)/u.exec(packageManager)?.[1] ?? null,
+    env,
+    arm,
+    claudePreflight,
+  });
+  return { exitCode: failures.length ? 1 : 0, value: { failures } };
+}
+
+class InputError extends Error {}
+
+const insideCopy = (repo, target) => {
+  const path = resolve(repo, target);
+  const from = relative(repo, path);
+  if (isAbsolute(target) || from === '' || from.startsWith('..') || isAbsolute(from))
+    throw new InputError(`target outside the copy: ${target}`);
+  return path;
+};
+
+const git = (repo, args, input) => {
+  const result = run('git', args, { cwd: repo, input });
+  if (result.status !== 0)
+    throw new InputError(`git ${args[0]} failed: ${(result.stderr ?? '').trim()}`);
+  return result.stdout.trim();
+};
+
+// The tree of the copy's working state (tracked and untracked files under .gitignore), leaving the index unchanged.
+const workingTree = (repo) => {
+  git(repo, ['add', '-A']);
+  const tree = git(repo, ['write-tree']);
+  git(repo, ['reset', '--quiet']);
+  return tree;
+};
+
+function applyInputs({ repo }, stdin) {
+  const { inputs } = JSON.parse(stdin);
+  if (!Array.isArray(inputs)) throw new InputError('inputs must be a list');
+  const paths = inputs.map((input) => {
+    if (input.kind === 'copy') return insideCopy(repo, input.target);
+    if (input.kind === 'apply' && input.target === null) return null;
+    throw new InputError(`unknown input kind ${input.kind}`);
+  });
+  inputs.forEach((input, index) => {
+    const content = Buffer.from(input.contentBase64, 'base64');
+    if (input.kind === 'copy') {
+      mkdirSync(dirname(paths[index]), { recursive: true });
+      writeFileSync(paths[index], content);
+    } else git(repo, ['apply', '--whitespace=nowarn', '-'], content);
+  });
+  return { exitCode: 0, value: { tree: workingTree(repo) } };
+}
+
+// The Nx project of a changed file: the name in the nearest project.json between the file and the copy root.
+function nxProject(repo, file) {
+  for (let directory = dirname(join(repo, file)); ; directory = dirname(directory)) {
+    const project = join(directory, 'project.json');
+    if (existsSync(project)) {
+      try {
+        return JSON.parse(readFileSync(project, 'utf8')).name ?? null;
+      } catch {
+        return null;
+      }
+    }
+    if (directory === repo || relative(repo, directory).startsWith('..')) return null;
+  }
+}
+
+function runPlans(repo) {
+  const plans = [];
+  const walk = (directory) => {
+    let entries;
+    try {
+      entries = readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isFile() && entry.name.endsWith('.json')) {
+        let value;
+        try {
+          value = JSON.parse(readFileSync(path, 'utf8'));
+        } catch {
+          continue;
+        }
+        if (value?.schema === RUN_PLAN_SCHEMA)
+          plans.push({
+            path: relative(repo, path).split('\\').join('/'),
+            mode: typeof value.mode === 'string' ? value.mode : null,
+            reason: typeof value.reason === 'string' ? value.reason : null,
+          });
+      }
+    }
+  };
+  walk(join(repo, '.artifacts'));
+  return plans.sort((a, b) => (a.path < b.path ? -1 : 1));
+}
+
+function collect({ repo, tree }) {
+  if (!/^[0-9a-f]{40,64}$/u.test(tree ?? '')) throw new InputError('--tree must be a tree id');
+  const after = workingTree(repo);
+  const diff = run('git', ['diff', '--binary', tree, after], { cwd: repo, encoding: 'buffer' });
+  if (diff.status !== 0) throw new InputError('git diff failed');
+  const names = git(repo, ['diff', '--name-only', '-z', tree, after]).split('\0').filter(Boolean);
+  return {
+    exitCode: 0,
+    value: {
+      diffBase64: diff.stdout.toString('base64'),
+      changedFiles: names.sort().map((path) => ({ path, project: nxProject(repo, path) })),
+      runPlans: runPlans(repo),
+    },
+  };
+}
+
+function hiddenTest({ repo }, stdin, env) {
+  const { target, contentBase64, command } = JSON.parse(stdin);
+  if (!Array.isArray(command) || command.length === 0)
+    throw new InputError('command must be a list');
+  const path = insideCopy(repo, target);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, Buffer.from(contentBase64, 'base64'));
+  const result = run(command[0], command.slice(1), { cwd: repo, env, encoding: 'buffer' });
+  const log = Buffer.concat([result.stdout ?? Buffer.alloc(0), result.stderr ?? Buffer.alloc(0)]);
+  return { exitCode: 0, value: { exitCode: result.status, logBase64: log.toString('base64') } };
+}
+
+const COMMANDS = {
+  preflight: { options: ['repo', 'arm'], run: (options, _stdin, env) => preflight(options, env) },
+  'apply-inputs': { options: ['repo'], run: (options, stdin) => applyInputs(options, stdin) },
+  collect: { options: ['repo', 'tree'], run: (options) => collect(options) },
+  'hidden-test': {
+    options: ['repo'],
+    run: (options, stdin, env) => hiddenTest(options, stdin, env),
+  },
+};
+
+// Runs one command in this process: { exitCode, stdout }.
+export async function inContainer(name, args, { stdin = '', env = process.env } = {}) {
+  const command = COMMANDS[name];
+  try {
+    if (!command) throw new InputError(`unknown command ${name}`);
+    const options = {};
+    for (let index = 0; index < args.length; index += 2) {
+      const key = args[index]?.replace(/^--/u, '');
+      if (!command.options.includes(key) || args[index + 1] === undefined)
+        throw new InputError(`unknown option ${args[index]}`);
+      options[key] = args[index + 1];
+    }
+    if (!options.repo) throw new InputError('--repo is required');
+    options.repo = resolve(options.repo);
+    const { exitCode, value } = command.run(options, stdin, env);
+    return { exitCode, stdout: `${JSON.stringify(value)}\n` };
+  } catch (error) {
+    if (!(error instanceof InputError) && !(error instanceof SyntaxError)) throw error;
+    return { exitCode: 2, stdout: `${JSON.stringify({ error: error.message })}\n` };
+  }
+}
+
+async function main() {
+  const [name, ...args] = process.argv.slice(2);
+  const stdin = ['apply-inputs', 'hidden-test'].includes(name) ? readFileSync(0, 'utf8') : '';
+  const { exitCode, stdout } = await inContainer(name, args, { stdin });
+  process.stdout.write(stdout);
+  process.exitCode = exitCode;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
+  await main();

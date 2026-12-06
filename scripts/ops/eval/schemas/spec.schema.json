@@ -1,0 +1,288 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scripts/ops/eval/schemas/spec.schema.json",
+  "title": "Eval trial spec",
+  "description": "One trial: the spec field table of OSS-EVAL plan 3.1 (execution conditions). A value field is covered by the spec sha256 (run check 2); a content-address field names a file relative to the spec file and its sha256 (run checks 3 and 4).",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "taskId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$"
+    },
+    "arm": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,32}$"
+    },
+    "repetition": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "baseSha": {
+      "$ref": "#/$defs/gitSha"
+    },
+    "buildInput": {
+      "$ref": "#/$defs/buildInput"
+    },
+    "platform": {
+      "const": "linux/arm64"
+    },
+    "resources": {
+      "$ref": "#/$defs/resources"
+    },
+    "caps": {
+      "type": "object",
+      "properties": {
+        "timeSeconds": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "costUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": ["timeSeconds", "costUsd"],
+      "additionalProperties": false
+    },
+    "parent": {
+      "$ref": "#/$defs/parent"
+    },
+    "instruction": {
+      "$ref": "#/$defs/fileRef"
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "compositionFlags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "armDiff": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/fileRef"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "answerTable": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/fileRef"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "forbiddenStrings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "hiddenTest": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "$ref": "#/$defs/relativePath"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "mergeSha": {
+              "$ref": "#/$defs/gitSha"
+            },
+            "target": {
+              "$ref": "#/$defs/relativePath"
+            },
+            "command": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            }
+          },
+          "required": ["path", "sha256", "mergeSha", "target", "command"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "scopeProjects": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "trialInputs": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "path": {
+                "$ref": "#/$defs/relativePath"
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "kind": {
+                "const": "copy"
+              },
+              "target": {
+                "$ref": "#/$defs/relativePath"
+              }
+            },
+            "required": ["path", "sha256", "kind", "target"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "path": {
+                "$ref": "#/$defs/relativePath"
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "kind": {
+                "const": "apply"
+              },
+              "target": {
+                "type": "null"
+              }
+            },
+            "required": ["path", "sha256", "kind", "target"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "taskId",
+    "arm",
+    "repetition",
+    "baseSha",
+    "buildInput",
+    "platform",
+    "resources",
+    "caps",
+    "parent",
+    "instruction",
+    "criteria",
+    "compositionFlags",
+    "armDiff",
+    "answerTable",
+    "forbiddenStrings",
+    "hiddenTest",
+    "scopeProjects",
+    "trialInputs"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "gitSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "relativePath": {
+      "type": "string",
+      "pattern": "^(?![/\\\\])(?!(?:.*/)?\\.\\.?(?:/|$))[A-Za-z0-9._@+-]+(?:/[A-Za-z0-9._@+-]+)*$"
+    },
+    "fileRef": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relativePath"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": ["path", "sha256"],
+      "additionalProperties": false
+    },
+    "buildInput": {
+      "type": "object",
+      "properties": {
+        "runnerDigest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "claudeCodeVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "installCommand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": ["runnerDigest", "claudeCodeVersion", "installCommand"],
+      "additionalProperties": false
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "cpus": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "memLimit": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*[mg]$"
+        }
+      },
+      "required": ["cpus", "memLimit"],
+      "additionalProperties": false
+    },
+    "parent": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._\\[\\]-]{1,64}$"
+        },
+        "effort": {
+          "enum": ["low", "medium", "high", "xhigh", "max", "ultracode"]
+        },
+        "permissionMode": {
+          "enum": ["default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions"]
+        }
+      },
+      "required": ["model", "effort", "permissionMode"],
+      "additionalProperties": false
+    }
+  }
+}

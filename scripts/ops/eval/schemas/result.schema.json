@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scripts/ops/eval/schemas/result.schema.json",
+  "title": "Eval trial result",
+  "description": "The status of one trial and the observations the stage tables count.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "status": {
+      "enum": ["success", "failure", "invalid"]
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "detail": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "hiddenTest": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "exitCode": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "passed": {
+              "type": "boolean"
+            }
+          },
+          "required": ["exitCode", "passed"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "scopeViolations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["path", "project"],
+        "additionalProperties": false
+      }
+    },
+    "questions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "outOfTableQuestions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "deniedPermissionRequests": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rateLimitRetries": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "durationMs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reviewRunner": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "runPlans": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["path", "mode", "reason"],
+                "additionalProperties": false
+              }
+            },
+            "calls": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "durationMs": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["durationMs"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["runPlans", "calls"],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "status",
+    "reason",
+    "detail",
+    "hiddenTest",
+    "scopeViolations",
+    "questions",
+    "outOfTableQuestions",
+    "deniedPermissionRequests",
+    "rateLimitRetries",
+    "durationMs",
+    "reviewRunner"
+  ],
+  "additionalProperties": false
+}
