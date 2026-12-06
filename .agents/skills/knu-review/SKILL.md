@@ -84,7 +84,17 @@ Claude knu-review의 같은 절과 같습니다.
   비어 있습니다). Codex는 helper가 logHeader를 주지 않으므로 runner가 로그 첫 줄 header(`<문구> sha256:<64 hex>`)를 정합니다.
   Digest는 그 회차 HEAD와 변경 파일(새 파일 포함) 내용으로 계산하고, 모든 log·`--header`·QA packet snapshot에 같은 값을 씁니다.
   Header 다음 줄에 `node --version` 출력을 남깁니다. 오래 도는 단계에는 시간 상한을 두고, 회차 log는 회차마다 새 경로에 써서
-  이미 있는 log를 덮지 않으며, script 안에서 앞 출력을 지우는 대신 새 디렉터리를 씁니다. Runner의 선택기 대상 suite 몫(이 저장소는
+  이미 있는 log를 덮지 않으며, script 안에서 앞 출력을 지우는 대신 새 디렉터리를 씁니다.
+  Runner를 중단했으면 다음 runner를 시작할 때 앞 회차가 만든 저장소 밖 독립 clone·container를 찾아 정리합니다. macOS의 시간 상한은
+  `perl -e 'alarm N; exec @ARGV' <명령>`으로 둡니다. 독립 clone에 원본 `node_modules`를 symlink하지 않습니다. 그 clone에서 pnpm
+  script를 돌리면 pnpm의 실행 전 의존성 확인이 install을 돌려 원본 `node_modules/.pnpm-workspace-state-v1.json`을 clone 경로로
+  덮어쓰고 `npm_config_verify_deps_before_run=false`로도 막히지 않습니다. 덮였으면 원본에서
+  `pnpm install --frozen-lockfile --offline`으로 되돌립니다. 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에
+  build하지 않습니다(그 server가 읽는 산출물이 덮임). 같은 checkout에서 server와 build를 함께 돌리면 build 산출물을 scratch
+  경로로 복사해 그 사본으로 server를 띄웁니다.
+  `sort`·`uniq -c` 집계는 `LC_ALL=C`로 돌리고, `rg`에는 늘 검색 경로를 주며(경로가 없으면 stdin을 기다림) `--glob` 같은 option은
+  `--` 앞에 둡니다.
+  Runner의 선택기 대상 suite 몫(이 저장소는
   `pnpm test:repo-policy`의 두 suite)은
   [Pre-PR CI lane preflight](../../../docs/development/github/branch-and-pr-strategy.md#pre-pr-ci-lane-preflight) 표가
   `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 전체 실행 대신 run plan을 따릅니다. Runner 전에

@@ -125,7 +125,17 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
 - Runner 환경: runner·재현 로그 script는 `bash`로 실행합니다(Bash tool shell이 zsh면 파이프 앞 명령의 exit
   `${PIPESTATUS[0]}`가 비어 있습니다). 로그 첫 줄 `logHeader` 다음 줄에 `node --version` 출력을 남깁니다. 오래 도는 단계에는
   시간 상한을 두고, 회차 log는 회차마다 새 경로에 써서 이미 있는 log를 덮지 않으며, script 안에서 앞 출력을 지우는 대신 새
-  디렉터리를 씁니다. Runner 식별자(`runner`)는 ASCII 이름(글자·숫자로 시작, `_`·`-`)이라 한글 세션 이름은 ASCII 별칭(예:
+  디렉터리를 씁니다.
+  Runner를 중단했으면 다음 runner를 시작할 때 앞 회차가 만든 저장소 밖 독립 clone·container를 찾아 정리합니다. macOS의 시간 상한은
+  `perl -e 'alarm N; exec @ARGV' <명령>`으로 둡니다. 독립 clone에 원본 `node_modules`를 symlink하지 않습니다. 그 clone에서 pnpm
+  script를 돌리면 pnpm의 실행 전 의존성 확인이 install을 돌려 원본 `node_modules/.pnpm-workspace-state-v1.json`을 clone 경로로
+  덮어쓰고 `npm_config_verify_deps_before_run=false`로도 막히지 않습니다. 덮였으면 원본에서
+  `pnpm install --frozen-lockfile --offline`으로 되돌립니다. 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에
+  build하지 않습니다(그 server가 읽는 산출물이 덮임). 같은 checkout에서 server와 build를 함께 돌리면 build 산출물을 scratch
+  경로로 복사해 그 사본으로 server를 띄웁니다.
+  `sort`·`uniq -c` 집계는 `LC_ALL=C`로 돌리고, `rg`에는 늘 검색 경로를 주며(경로가 없으면 stdin을 기다림) `--glob` 같은 option은
+  `--` 앞에 둡니다. Agent를 부르기 전에 cwd를 저장소 root로 돌립니다(하위 디렉터리면 hook이 `foreign session/root`로 거부).
+  Runner 식별자(`runner`)는 ASCII 이름(글자·숫자로 시작, `_`·`-`)이라 한글 세션 이름은 ASCII 별칭(예:
   `oss-review-p6-pr4`)을 씁니다. 회차 diff가 바뀐 문서(`.md`)뿐이고 새로 만들거나 지운 `.md`가 없고 바뀐 `.md`의 경로나 파일 이름을
   가진 tracked `scripts/` 파일이 없는 Parent subject 2회차부터는 앞 회차 실행 시간이 60초 이상인 code 검사 record(test·검사 도구
   실행)를 그 회차 log 그대로 `carriedFrom`으로 이어 써 리뷰를 먼저 보내고, runner 시작 때 그 record의 확인 실행을 1~2갈래로 시작합니다. 확인 실행은 같은 `command`로 첫 줄이 이번 회차 `logHeader`인 새 log를 쓰고, 모두 끝나면 그 record들을
