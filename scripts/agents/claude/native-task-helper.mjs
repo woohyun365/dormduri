@@ -2100,11 +2100,13 @@ function reviewerPrompt(
 // The working tree a round was reviewed at, small enough to keep per review: HEAD and the content
 // digest of every file that differs from it (tracked changes and untracked files, never ignored ones).
 const SCOPE_SCHEMA = 'claude-review-scope/v1';
-const gitOutput = (root, args) =>
+// A lookup that may fail on purpose passes quiet, so git's stderr stays in the thrown error instead of the terminal.
+const gitOutput = (root, args, { quiet = false } = {}) =>
   execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], {
     cwd: root,
     maxBuffer: 64 * 1024 * 1024,
     timeout: 10000,
+    ...(quiet ? { stdio: ['ignore', 'pipe', 'pipe'] } : {}),
   });
 const contentDigest = (bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 // A file's content as Git stores it: a symlink by its link text. Null when it is not there.
@@ -2117,9 +2119,10 @@ function workingFileDigest(root, path) {
     return null;
   }
 }
+// A file new since that commit has none: the git lookup fails quietly (KNU-CFG 14③ goal 16).
 function committedFileDigest(root, commit, path) {
   try {
-    return contentDigest(gitOutput(root, ['show', `${commit}:${path}`]));
+    return contentDigest(gitOutput(root, ['show', `${commit}:${path}`], { quiet: true }));
   } catch {
     return null;
   }
