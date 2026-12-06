@@ -134,7 +134,8 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   않음)으로만 씁니다. 남는 경계: 교환 디렉터리 확인과 그 안 파일 open 사이에 컨테이너가 디렉터리를 link로 바꾸면 host가
   link 너머의 `*.question.json`을 읽거나 새 `*.answer.json`을 만들 수 있습니다. 그 link가 남으면 trial은 `output-entry`입니다.
 - 시간 상한은 시도마다 적용합니다. 429 재시도는 앞 시도의 `down -v` 뒤 새로 띄운
-  compose에서 입력 적용부터 다시 합니다.
+  compose에서 입력 적용부터 다시 하는 trial 실행이라, 시간은 그 실행마다 잽니다. 비용은 돈이 시도마다 쌓이므로 trial 단위로
+  합합니다(위 비용 상한).
 - 시간 상한의 group 종료는 claude가 새 session(`setsid`)으로 떼어 낸 process에 닿지 않습니다. 그런 process는 `down -v`의
   컨테이너 정지로 끝납니다.
 - run plan을 찾는 artifacts root는 runner가 host에서 workspace layout manifest(`scripts/artifacts/workspace-layout.knu.json`의
