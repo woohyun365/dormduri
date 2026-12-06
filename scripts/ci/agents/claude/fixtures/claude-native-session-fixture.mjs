@@ -18,7 +18,8 @@ export function writeRole(root, role, tools, body = 'Bounded fixture role.') {
 // Writes a finished child transcript where Claude Code keeps it: beside the parent session
 // transcript, under <session>/subagents/. Returns the parent transcript path a hook event names.
 // Each `tools` entry ({ name, input }) adds a tool call and its successful result before the answer; `denial` (a hook
-// deny reason) makes the result the error Claude Code writes for a PreToolUse deny, and `result: null` leaves it out.
+// deny reason) makes the result the error Claude Code writes for a PreToolUse deny (`parts: true` writes that error as
+// text parts), and `result: null` leaves it out.
 export function writeChildTranscript(
   root,
   { sessionId, agentId, prompt, model, effort, text = 'done', tools = [] },
@@ -30,7 +31,7 @@ export function writeChildTranscript(
   const row = (type, message, extra = {}) =>
     JSON.stringify({ type, sessionId, agentId, ...extra, message });
   const efforts = effort === undefined ? {} : { effort };
-  const calls = tools.flatMap(({ name, input, denial, result = 'ok' }, index) => [
+  const calls = tools.flatMap(({ name, input, denial, parts, result = 'ok' }, index) => [
     row(
       'assistant',
       { model, content: [{ type: 'tool_use', id: `toolu_${index}`, name, input }] },
@@ -47,7 +48,9 @@ export function writeChildTranscript(
                     type: 'tool_result',
                     tool_use_id: `toolu_${index}`,
                     is_error: true,
-                    content: `PreToolUse:${name} hook error: ${denial}`,
+                    content: parts
+                      ? [{ type: 'text', text: `PreToolUse:${name} hook error: ${denial}` }]
+                      : `PreToolUse:${name} hook error: ${denial}`,
                   },
             ],
           }),

@@ -6337,6 +6337,57 @@ test('a recorded denial whose transcript result is not that denial counts as a s
   );
 });
 
+test('a recorded denial counts only for an error result that carries the hook deny reason, as text or text parts (KNU-CFG 14③ goal 18)', (t) => {
+  const settled = (grep) => {
+    const run = reviewReadRun(t, {
+      tools: (review, root) => [
+        { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
+        { name: 'Grep', input: { pattern: 'x' }, ...grep },
+      ],
+    });
+    const denial = run.guard(run.event('Grep', { pattern: 'x' }, { tool_use_id: 'toolu_1' }));
+    return {
+      denial: denial.hookSpecificOutput.permissionDecisionReason,
+      judgment: run.complete().dependencyJudgment,
+    };
+  };
+  const { denial } = settled({});
+  const judged = (grep) => {
+    const { judgment } = settled(grep);
+    return [judgment.basis, judgment.reason];
+  };
+  assert.equal(judged({ denial, parts: true })[0], 'dependency', 'the denial as text parts');
+  for (const [label, grep] of [
+    ['a successful result that quotes the deny reason', { result: denial }],
+    ['an error result without the deny reason', { denial: 'Grep is not allowed here' }],
+  ])
+    assert.deepEqual(judged(grep), ['repository', 'read-denial-unconfirmed:Grep'], label);
+});
+
+test('of two recorded denials whose searches ran, the first in the transcript is the reason (KNU-CFG 14③ goal 18)', (t) => {
+  const run = reviewReadRun(t, {
+    tools: (review, root) => [
+      { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
+      { name: 'Grep', input: { pattern: 'x' } },
+      { name: 'Glob', input: { pattern: '*' } },
+    ],
+  });
+  for (const [tool, input, id] of [
+    ['Grep', { pattern: 'x' }, 'toolu_1'],
+    ['Glob', { pattern: '*' }, 'toolu_2'],
+  ])
+    assert.equal(
+      run.guard(run.event(tool, input, { tool_use_id: id })).hookSpecificOutput?.permissionDecision,
+      'deny',
+      tool,
+    );
+  const judgment = run.complete().dependencyJudgment;
+  assert.deepEqual(
+    [judgment.basis, judgment.reason],
+    ['repository', 'read-denial-unconfirmed:Grep'],
+  );
+});
+
 test('settlement records the reads outside allowedReadPaths and keeps its judgment (P6 ④ RED 5)', (t) => {
   const packetAndTemplate = (review, root) => [
     { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
