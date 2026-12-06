@@ -90,10 +90,11 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --not-dispatched)`로 닫습니다.
 - 통과하면 `reviewers[]`에 구성원마다 `taskId`, 등록한 호출 전체인 `invocationFile`, `specFile`, `packetFile`·`promptFile`·
   `runnerFile`·`evidenceSummaryFile`·`inputsFile`이 있습니다. Agent는 `invocationFile`의 JSON(`subagent_type`·`model`·`description`·`prompt`)을 그대로
-  입력으로 호출합니다. 짧은 `agentInput`(marker 한 줄, hook이 prompt를 주입)도 결과에 남지만 기본 경로가 아닙니다. Hook 뒤
-  거부(auto classifier 판정 누락 등)로 `task already attempted`가 된 task는 같은 호출을 다시 보내지 않고
-  [registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)대로 그 `specFile`을 새로
-  `prepare`해 전체 `invocation`으로 한 번 보냅니다(native subject 경로는 새 review).
+  입력으로 호출합니다. 짧은 `agentInput`(marker 한 줄, hook이 prompt를 주입)도 결과에 남지만 기본 경로가 아닙니다. Hook 뒤에
+  auto classifier가 거부한 호출(판정 없는 거부 포함)은 `PermissionDenied` hook이 그 attempt에 거부 기록을 남기므로 같은 task를
+  같은 `invocationFile` 입력으로 한 번 더 보냅니다. 그 재호출이 `task already attempted`인 task(거부 기록이 없는 hook 뒤 거부)는
+  같은 호출을 다시 보내지 않고 [registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)대로
+  그 `specFile`을 새로 `prepare`해 전체 `invocation`으로 한 번 보냅니다(native subject 경로는 새 review).
 - `evidenceSummaryFile`(`.artifacts/tools/claude-review-packets/<reviewId>.evidence.json`)은 reviewer가 record 원출력보다 먼저
   읽는 증거 요약입니다. Record마다 이름·`command`·exit·log 결과 조각(test·통과·실패 수, 실패 test 이름과 첫 실패 줄, 형식 모름),
   runner evidence `gaps[]`의 증거 공백표, `--basis` 대비 바뀐 code 줄 coverage가 듭니다. 결과의 `shadowRecord`는 선택기 그림자
@@ -218,7 +219,8 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   기준 문서(자동 선택이나 `--criteria`)가 필요하고 기준 항목을 구성원에게 연속 구간으로 나눕니다. 2회차부터는 단일 reviewer입니다.
 - `review-run`이 구성원을 모두 등록하고 `review-run.json`의 `reviewers[]`(구성원마다 `taskId`·`invocationFile`·`specFile`)와
   `group`을 냅니다. Agent 호출 N개를 한 메시지에서 background로 보냅니다. 같은 구성원 spec을 다시 `prepare`해 보내지 않습니다.
-  예외는 Parent 작성 diff 경로에서 hook 뒤 거부(auto classifier 판정 누락 등)로 결과 없이 실행되지 못해 `task already attempted`가 된
+  Auto classifier가 hook 뒤에 거부한 구성원은 같은 task를 같은 `invocationFile` 입력으로 한 번 더 보냅니다(`PermissionDenied` 거부
+  기록). 예외는 Parent 작성 diff 경로에서 hook 뒤 거부로 결과 없이 실행되지 못하고 같은 task 재호출도 `task already attempted`가 된
   구성원입니다. 그 `specFile`을 새로 `prepare`해 전체 `invocation`으로 한 번 보내고
   ([registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)), 다시 실행되지 못하면 더 보내지 않고
   Owner와 다음 행동을 정합니다. Native subject 경로는 재등록하지 않고 새 review를 만듭니다. 거부된 호출은 completion이 없어 builder

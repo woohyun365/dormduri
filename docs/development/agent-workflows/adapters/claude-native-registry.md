@@ -36,8 +36,12 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    Hook이 실행되지 않아 PostToolUse 관측이 없으면 `complete`가
    `no-completion-observation`으로 거부합니다([완료 관측 누락](../../troubleshooting/tooling/claude-native-completion-observation-missing.md)).
    다른 hook이 같은 입력을 다시 바꾸면(마지막 hook이 이김) PostToolUse 입력이 invocation과 달라 검증되지 않고 완료도 같은 사유로 거부됩니다.
-   Hook이 attempt를 먼저 기록하므로 hook 뒤에 호출이 거부된 task(auto classifier 판정 누락 등)는 다시 호출할 수 없습니다
-   (`task already attempted`). Child 종료를 확인한 뒤 새로 `prepare`한 task를 전체 `invocation`으로 호출합니다.
+   Hook이 attempt를 먼저 기록합니다. Hook 뒤에 auto classifier가 호출을 거부하면(판정 없는 거부 포함) `PermissionDenied`
+   hook(matcher `Agent`)이 그 `tool_use_id`가 가장 최근 attempt인 task에 거부 기록(`attempt-denials.jsonl`)을 남기고, 같은
+   session에서 그 attempt와 같은 입력(전체 `invocation`이나 짧은 입력 가운데 보낸 쪽)으로 다시 부르면 PreToolUse가 받아 새
+   `tool_use_id`로 attempt를 다시 씁니다. Hook 출력에 `retry`는 없습니다. 거부 기록이 없는 재호출(다른 hook·permission rule의 거부,
+   거부 기록을 남기지 못한 hook)과 다른 입력은 `task already attempted`이고, 그때는 child 종료를 확인한 뒤 새로 `prepare`한 task를
+   전체 `invocation`으로 호출합니다.
    짧은 `agentInput`도 출력에 남지만 기본 경로가 아닙니다. 짧은 입력은 hook이 `updatedInput`으로 입력을 바꾸므로 auto mode가 그 호출을 거부할 수 있습니다([공식 hooks 문서](https://code.claude.com/docs/en/hooks#pretooluse-updatedinput-in-auto-mode)).
    짧은 입력을 쓰면 다음이 더해집니다. `agentInput`은 등록 invocation과 같은 역할·model·description에
    prompt로 task marker 한 줄(`KNU_NATIVE_TASK:<taskId>:<digest>`)만 가집니다. 정상 PreToolUse는 전체 invocation과 같은 검사를 거친 뒤
@@ -132,7 +136,8 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
   진단과 복구는 [hook 장애와 완료 거부](../../troubleshooting/tooling/claude-native-hook-failure-and-completion-refusal.md)를 따릅니다.
 - KNU hook이 실행된 뒤 오류로 끝나면 결과는 이벤트마다 다릅니다. PreToolUse는 exit 2로 그 호출을 막고, PostToolUse 계열은
   exit 2로 stderr를 Claude에게 보여 주되 막지 않습니다. SubagentStop·SessionStart는 exit 1(transcript의 non-blocking hook 오류)로
-  끝나 child 정지를 막지 않습니다. 이 hook들은 다른 checkout에서 복사됐거나 손상된 task 기록을 건너뛰고, 그런 task는 완료
+  끝나 child 정지를 막지 않습니다. PermissionDenied는 host가 exit와 stderr를 무시하므로 오류로 끝나면 거부 기록이 남지 않고 그 task는
+  `task already attempted`로 남습니다(4단계). 이 hook들은 다른 checkout에서 복사됐거나 손상된 task 기록을 건너뛰고, 그런 task는 완료
   판정에서 거부됩니다. 남는 한계: payload를 해석할 수 없거나(1 MB 초과·JSON 오류) 관리 대상 확인 전에 오류가 나면 exit 2가
   남아 비KNU 호출이나 정지를 막을 수 있습니다. 보장은 여전히 완료 판정 거부뿐입니다. File guard(`--hook --file-guard`)는
   별도 hook 항목이라 payload 오류를 포함한 모든 오류가 exit 1로 끝나며 편집을 막지 않습니다. 편집 시점 센서
@@ -233,6 +238,7 @@ Registry는 workflow를 준비하기 전에 아래 순서로 판정합니다. �
   Lead 운영 규칙입니다.
 - 등록한 재시도가 실행되지 못해도 재시도 기회는 쓴 것입니다. 결속 만료(`expired binding`), 입력 파일 drift(`input file drift`),
   오래된 workflow(`stale workflow`), 주입 실패 뒤 `task already attempted`가 여기에 속합니다. 1차 task는 이미 superseded입니다.
-  다른 재시도를 등록하지 않고 Owner에게 넘깁니다.
+  다른 재시도를 등록하지 않고 Owner에게 넘깁니다. Auto classifier가 거부한 재시도 호출을 같은 task로 다시 부르는 것(4단계 거부
+  기록)은 새 등록이 아니라 그 재시도의 같은 호출입니다.
 - 실패한 Agent 호출(PostToolUseFailure)은 해석된 모델이 없어 결속할 수 없습니다(`effective-model-mismatch`). Lead와 Owner가
   원인을 보고 다음 행동을 정합니다.
