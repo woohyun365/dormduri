@@ -1649,12 +1649,19 @@ function evidenceSourceWarnings(root, subject, runnerEvidence, selectionBasisRef
 function completenessWarnings(root, subject, verification, evidence = {}) {
   const warnings = [];
   if (subject.requirements) {
+    // The named section extract and each requirement source file are the texts an acceptance sentence comes from.
+    const texts = [
+      subject.requirements,
+      ...subject.requirementSources.map((path) => readSourceText(root, path)),
+    ];
     const missing = subject.acceptance
-      .map((sentence, index) => (subject.requirements.includes(sentence.trim()) ? null : index))
+      .map((sentence, index) =>
+        texts.some((text) => text.includes(sentence.trim())) ? null : index,
+      )
       .filter((index) => index !== null);
     if (missing.length)
       warnings.push(
-        `acceptance-not-in-requirement-sections: ${missing.map((index) => `acceptance[${index}]`).join(', ')} not found in the named sections as written; copy the plan sentences unchanged`,
+        `acceptance-not-in-requirement-sections: ${missing.map((index) => `acceptance[${index}]`).join(', ')} not found in the named sections or requirement sources as written; copy the plan sentences unchanged`,
       );
   }
   if (subject.lifecycleDraft !== undefined && !/Not tested/u.test(verification ?? ''))
