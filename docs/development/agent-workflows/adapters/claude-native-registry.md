@@ -111,7 +111,9 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    기록하지 않습니다. 정산은 역할과 무관하게 그 기록(읽지 못하는 줄이 있으면 기록 전체를
    쓰지 않음)에 있는 Grep·Glob만 이 판정에서 빼고, reviewer의 Read 대상 중 read 범위 밖 경로는 `readOutsidePaths`에 기록만 합니다.
    기록에 없는 경로 없는 검색(hook이 건너뛰어진 신뢰하지 않은 폴더 세션 포함)은 지금처럼 저장소 전체 판정입니다. 저장된 `completion.json`과 아래 recovery 결속은 저장소 전체 판정 그대로이고, recovery 결속은 저장소 전체 판정 reviewer의 tree 비교 없이 commit까지 대조합니다.
-   File guard(PreToolUse `Edit|Write|NotebookEdit`)는 Parent 쓰기를 막지 않으므로 Parent 쓰기는 이 운영 규칙과 정산의
+   File guard(PreToolUse `Edit|Write|NotebookEdit`)는 Parent 쓰기를 막지 않고, 대상이 이 checkout의 열린 review packet이 결속한
+   경로이거나 launch 뒤 완료·release 전 native task가 정산에서 `unattributable-change`로 대조하는 경로일 때만 `ask`(사유에 review·task
+   id, 결속 종류, 다음 행동)로 묻습니다. Bash 쓰기는 이 hook에 오지 않으므로 Parent 쓰기는 이 운영 규칙과 정산의
    `unattributable-change` 거부로 다룹니다([Parent 동시 쓰기](../../troubleshooting/tooling/claude-native-parent-concurrent-write.md)).
    같은 guard는 subagent가 native evidence(`.artifacts/tools/claude-native/**`)를 쓰는 것을 deny합니다. 완료 알림이 오면 편집 전에 먼저
    정산합니다. `--resume`한 세션의 완료 알림은 행 `sessionId`가 등록 세션이면 새 process `session_id`와 관계없이 대조합니다.

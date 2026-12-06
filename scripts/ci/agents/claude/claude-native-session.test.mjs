@@ -3481,8 +3481,9 @@ function guarded(run) {
 }
 const denied = (run) => guarded(run).hookSpecificOutput?.permissionDecision === 'deny';
 
-// Implementation is the Parent's own work (D-OSS-35): no child writes, so the guard never holds the
-// main thread back, whatever a leftover lease file names; it still keeps subagents off native evidence.
+// Implementation is the Parent's own work (D-OSS-35): no child writes, so a leftover lease file holds nothing back and
+// a dispatched task without a launch record binds nothing (KNU-CFG 14③ goal 6 asks only for open packets and launched
+// tasks); the guard still keeps subagents off native evidence.
 test('executor retirement: file guard allows main-thread edits whatever the lease file says', (t) => {
   const f = setup(t);
   handle(f);
