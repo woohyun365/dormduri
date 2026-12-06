@@ -4,18 +4,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { CONTAINER, KEY_VARIABLE } from './constants.mjs';
+import { CONTAINER, IN_CONTAINER, KEY_VARIABLE, TIMEOUT_EXIT } from './constants.mjs';
 import { dockerBackend } from './docker-backend.mjs';
 import { createFakeDocker } from './fixtures/fake-docker.mjs';
 import { TEST_KEY } from './fixtures/local-backend.mjs';
 
 const IMAGE = `sha256:${'a'.repeat(64)}`;
 
-function setup(t) {
+function setup(t, options = {}) {
   const root = mkdtempSync(join(tmpdir(), 'eval-docker-backend-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const fake = createFakeDocker(root);
-  const backend = dockerBackend({ composeFile: '/runner/compose.yml', docker: fake.docker });
+  const backend = dockerBackend({
+    composeFile: '/runner/compose.yml',
+    docker: fake.docker,
+    ...options,
+  });
   const up = (project = 'eval-r1-a') =>
     backend.up({ project, image: IMAGE, cpus: 2, memLimit: '4g', outputDir: join(root, 'out') });
   return { root, fake, backend, up };
@@ -90,8 +94,8 @@ test('exec passes the key by name only and needs the project to be up', async (t
   await assert.rejects(exec(), { code: 'backend-error' });
 });
 
-test('the executor gets the prompt on stdin, streams its lines and is killed at the time cap', async (t) => {
-  const { fake, backend, up } = setup(t);
+test('the executor runs under the in-container cap wrapper, gets the prompt on stdin and streams its lines', async (t) => {
+  const { fake, backend, up } = setup(t, { executorMarginMs: 100 });
   await up();
   fake.set({ executor: { exit: 0, lines: ['{"type":"system"}', '{"type":"result"}'] } });
   const lines = [];
@@ -106,9 +110,55 @@ test('the executor gets the prompt on stdin, streams its lines and is killed at 
   assert.deepEqual(await backend.runExecutor(call), { exitCode: 0, timedOut: false });
   assert.deepEqual(lines, ['{"type":"system"}', '{"type":"result"}']);
   const recorded = fake.calls().at(-1);
-  assert.deepEqual(recorded.argv.slice(-5), ['--env', KEY_VARIABLE, 'trial', 'claude', '-p']);
+  assert.deepEqual(recorded.argv.slice(-11), [
+    '--env',
+    KEY_VARIABLE,
+    'trial',
+    'node',
+    IN_CONTAINER,
+    'executor',
+    '--seconds',
+    '60',
+    '--',
+    'claude',
+    '-p',
+  ]);
   assert.equal(recorded.stdin, 'do the task');
+  // The wrapper's exit at the in-container cap is a timed-out run.
+  fake.set({ executor: { exit: TIMEOUT_EXIT } });
+  assert.deepEqual(await backend.runExecutor(call), { exitCode: TIMEOUT_EXIT, timedOut: true });
+  // A client still running past the cap and the margin is killed by the host backstop.
   fake.set({ executor: { exit: 0, sleepMs: 30_000 } });
+  const started = Date.now();
   const capped = await backend.runExecutor({ ...call, timeoutMs: 200 });
   assert.equal(capped.timedOut, true);
+  assert.ok(Date.now() - started < 10_000);
+});
+
+test('an in-container command past the exec backstop is a backend error', async (t) => {
+  const { fake, backend, up } = setup(t, { execBackstopMs: 200 });
+  await up();
+  fake.set({ exec: { exit: 0, sleepMs: 30_000, stdout: '{}' } });
+  const started = Date.now();
+  await assert.rejects(
+    backend.exec({
+      project: 'eval-r1-a',
+      command: ['node', IN_CONTAINER, 'hidden-test'],
+      env: {},
+      stdin: '{}',
+    }),
+    { code: 'backend-error', message: /hidden-test passed its 0\.2 s backstop/u },
+  );
+  assert.ok(Date.now() - started < 10_000);
+});
+
+test('down reports the exit and the end of stderr of compose down -v', async (t) => {
+  const { fake, backend, up } = setup(t);
+  await up();
+  assert.deepEqual(await backend.down({ project: 'eval-r1-a' }), { exitCode: 0, detail: null });
+  fake.set({ down: { exit: 1, stderr: 'volume in use' } });
+  assert.deepEqual(await backend.down({ project: 'eval-r1-a' }), {
+    exitCode: 1,
+    detail: 'volume in use',
+  });
 });

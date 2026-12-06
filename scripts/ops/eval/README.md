@@ -20,8 +20,8 @@ node scripts/ops/eval/eval-runner.mjs run --conditions <conditions.json> \
   경로는 거부합니다(`scripts/artifacts/paths.mjs`의 override 규칙).
 - `--env-file`은 checkout 밖, 권한 600, `ANTHROPIC_API_KEY=<값>` 한 줄이어야 합니다. 오류 문장과 출력에 key 값을 쓰지
   않고, docker client에는 key를 이름(`--env ANTHROPIC_API_KEY`)으로만 넘겨 값이 인자 목록에 남지 않습니다.
-- stdout은 JSON 하나입니다. exit 0은 끝남, 1은 run 멈춤(key 유출·mask 실패·지출 guard·같은 원인 invalid 둘) 또는 build
-  실패, 2는 입력 거부(stderr JSON)입니다.
+- stdout은 JSON 하나입니다. exit 0은 끝남, 1은 run 멈춤(key 유출·mask 실패·지출 guard·같은 원인 invalid 둘·`down -v`
+  실패) 또는 build 실패, 2는 입력 거부(stderr JSON)입니다.
 
 ## Image(`build`)
 
@@ -73,13 +73,14 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 
 시도마다 compose 기동 → 입력 적용 → preflight → `claude -p` → 판정 → 산출 diff 수집 → 숨긴 test →
 `docker compose -p eval-<run>-<trial> down -v` 순이고, 시도가 끝나면 key 검사 → mask → 반출입니다. 정리는 그 `down -v`
-하나이고 전역 정리 명령은 없습니다.
+하나이고 전역 정리 명령은 없습니다. `down -v`는 시도 중 오류가 나도 돌고, 실패하면 그 시도는 `invalid`(`cleanup-error`)이며
+재시도하지 않고 run을 멈춥니다(같은 이름의 compose project가 남아 있을 수 있음).
 
-| 상태      | 사유                                                                                                                                                                                                                |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalid` | `condition-drift`, preflight 실패(`preflight-node`·`-pnpm`·`-key`·`-host-db`·`-db-url`·`-claude`·`-error`), `rate-limit`, `answer-leak`, `permission-mode-fallback`, `input-apply`, `backend-error`, `output-entry` |
-| `failure` | `cap`(시간 상한 kill, 결과 subtype `error_max_budget_usd`, 보고 비용이 상한 초과), `hidden-test`, `executor-error`, `collect-error`                                                                                 |
-| `success` | 숨긴 test 통과(숨긴 test가 없는 spec은 오류 없는 결과)                                                                                                                                                              |
+| 상태      | 사유                                                                                                                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `invalid` | `condition-drift`, preflight 실패(`preflight-node`·`-pnpm`·`-key`·`-host-db`·`-db-url`·`-claude`·`-error`), `rate-limit`, `answer-leak`, `permission-mode-fallback`, `input-apply`, `backend-error`, `output-entry`, `cleanup-error` |
+| `failure` | `cap`(시간 상한 kill, 결과 subtype `error_max_budget_usd`, 보고 비용이 상한 초과), `hidden-test`(상한을 넘긴 숨긴 test는 detail `time cap`), `executor-error`, `collect-error`                                                       |
+| `success` | 숨긴 test 통과(숨긴 test가 없는 spec은 오류 없는 결과)                                                                                                                                                                               |
 
 - preflight(컨테이너 안): Node 판이 사본 `.node-version`, pnpm 판이 `packageManager`와 같고, key 변수가 비지 않았고, env에
   host DB(`host.docker.internal`·`localhost`·`127.0.0.1`의 5432) URL이 없으며 `DATABASE_URL`이 sidecar를 가리키고,
@@ -88,6 +89,11 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   처음부터 부르고 재시도 수를 적습니다. 네 번째 429는 `invalid`(`rate-limit`)입니다.
 - 권한 모드: 결과 init의 `permissionMode`가 spec과 다르면(쓸 수 없는 auto가 Manual로 시작한 경우 등) `invalid`입니다.
 - 답 유출: transcript 전체에서 spec 금지 문자열을 찾으면 `invalid`(`answer-leak`)입니다.
+- 시간 상한: `claude -p`는 컨테이너 안 `in-container.mjs executor --seconds <spec 시간 상한> -- claude …`로 돌고, 그 wrapper가
+  상한에 process group 전체에 SIGTERM, 10초 뒤 SIGKILL을 보내고 exit 124로 끝납니다(docker client에 보낸 신호는 컨테이너 안
+  process에 닿지 않음). claude가 먼저 끝나도 남은 group process는 SIGKILL로 끝냅니다. 숨긴 test도 같은 방식의 runner 상한
+  600초를 받습니다. host는 각 상한에 여유를 더한 backstop으로 docker client를 끝내고, 그 밖의 컨테이너 안 명령이 backstop을
+  넘기면 `invalid`(`backend-error`)입니다.
 - 출력 mount 항목: 어느 시도든 출력 mount에 일반 파일·디렉터리가 아닌 항목(link·FIFO·socket·device)이 남아 있으면
   `invalid`(`output-entry`)입니다.
 - 지출 guard: ledger 합이 `--spend-limit-usd`의 80%에 이르면 새 trial을 띄우지 않습니다. 비용을 보고하지 못한 실행(시간
@@ -125,6 +131,8 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   link 너머의 `*.question.json`을 읽거나 새 `*.answer.json`을 만들 수 있습니다. 그 link가 남으면 trial은 `output-entry`입니다.
 - 시간 상한은 시도마다 적용합니다. 429 재시도는 앞 시도의 `down -v` 뒤 새로 띄운
   compose에서 입력 적용부터 다시 합니다.
+- 시간 상한의 group 종료는 claude가 새 session(`setsid`)으로 떼어 낸 process에 닿지 않습니다. 그런 process는 `down -v`의
+  컨테이너 정지로 끝납니다.
 - run plan을 찾는 artifacts root는 runner가 host에서 workspace layout manifest(`scripts/artifacts/workspace-layout.knu.json`의
   root `artifacts`)로 읽어 `collect`에 넘깁니다. 그 manifest는 runner digest 밖이라, root 이름이 바뀌면 runner digest는
   그대로인 채 찾는 위치만 바뀝니다.

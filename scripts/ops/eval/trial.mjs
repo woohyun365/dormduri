@@ -34,6 +34,8 @@ import {
   CONSTANT_ENV,
   CONTAINER,
   EXCHANGE_DIRECTORY,
+  HIDDEN_TEST_SECONDS,
+  IN_CONTAINER,
   MASK_COMMAND,
   MAX_CONCURRENCY,
   RATE_LIMIT_BACKOFF_SECONDS,
@@ -50,7 +52,6 @@ import {
 } from './transcript.mjs';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../..');
-const IN_CONTAINER = `${CONTAINER.runner}/container/in-container.mjs`;
 const LEDGER = 'ledger.tsv';
 const LEDGER_HEADER = 'run_id\ttrial\tspec_sha256\tstatus\treason\tcost_usd\tcost_basis';
 const ANSWER_POLL_MS = 100;
@@ -110,8 +111,32 @@ function emptyResult(status, reason, detail, durationMs) {
   };
 }
 
-// One container attempt. Returns the judgment of the attempt and what it left in `attemptDir`.
-async function runAttempt(context, { spec, verified, call, project, imageDigest, attemptDir }) {
+// One container attempt and its `down -v`, which runs after a thrown error too. A failed `down -v` makes the attempt
+// invalid(cleanup-error) and stops the run: the compose project may still be up under the name a retry would reuse.
+async function runAttempt(context, options) {
+  let attempt;
+  let down;
+  try {
+    attempt = await attemptInCompose(context, options);
+  } finally {
+    down = await context.backend.down({ project: options.project });
+  }
+  if (down?.exitCode === 0) return attempt;
+  return {
+    ...attempt,
+    rateLimited: false,
+    status: 'invalid',
+    reason: 'cleanup-error',
+    detail: `compose down -v exit ${down?.exitCode ?? 'none'}`,
+    stop: 'cleanup-error',
+  };
+}
+
+// The attempt inside its compose project. Returns the judgment of the attempt and what it left in `attemptDir`.
+async function attemptInCompose(
+  context,
+  { spec, verified, call, project, imageDigest, attemptDir },
+) {
   const { backend, now } = context;
   const mount = join(attemptDir, 'mount');
   const exchange = join(mount, EXCHANGE_DIRECTORY);
@@ -270,18 +295,22 @@ async function runAttempt(context, { spec, verified, call, project, imageDigest,
           target: verified.hiddenTest.target,
           contentBase64: verified.hiddenTest.content.toString('base64'),
           command: verified.hiddenTest.command,
+          seconds: HIDDEN_TEST_SECONDS,
         }),
       );
       const exitCode = Number.isInteger(hidden.value?.exitCode) ? hidden.value.exitCode : null;
       attempt.hidden = { exitCode, passed: exitCode === 0, log: hidden.value?.logBase64 ?? '' };
-      if (exitCode !== 0) judged = { status: 'failure', reason: 'hidden-test', detail: null };
+      if (exitCode !== 0)
+        judged = {
+          status: 'failure',
+          reason: 'hidden-test',
+          detail: hidden.value?.timedOut === true ? 'time cap' : null,
+        };
     }
     return { ...attempt, ...judged };
   } catch (error) {
     if (!(error instanceof EvalError)) throw error;
     return { ...attempt, status: 'invalid', reason: error.code, detail: error.message };
-  } finally {
-    await backend.down({ project });
   }
 }
 
@@ -397,6 +426,7 @@ async function runTrial(context, { specPath, imageDigest }) {
       costBasis: basis,
       status: final.status,
       reason: final.reason,
+      stop: final.stop ?? null,
     });
 
     // Everything that may leave the trial goes to `export/` first; nothing leaves before the key scans pass. The

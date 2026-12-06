@@ -5,17 +5,26 @@
 // Usage: node in-container.mjs preflight --repo <copy> --arm <arm>
 //        node in-container.mjs apply-inputs --repo <copy>      (stdin: {"inputs":[{kind, target, contentBase64}]})
 //        node in-container.mjs collect --repo <copy> --tree <input tree> --plans <run plan root>
-//        node in-container.mjs hidden-test --repo <copy>       (stdin: {target, contentBase64, command})
+//        node in-container.mjs hidden-test --repo <copy>       (stdin: {target, contentBase64, command, seconds})
+//        node in-container.mjs executor --seconds <cap> -- <command…>
 // apply-inputs copies the trial inputs into the copy (kind copy) or applies them with `git apply` (kind apply), then
 // prints the tree of that state and leaves the index as it was; collect diffs the copy against that tree, so the
 // produced diff holds only the executor's changes, and lists the run plans under the root the runner passes (the
-// workspace layout's artifacts root, read on the host). Node built-in modules only.
-import { spawnSync } from 'node:child_process';
+// workspace layout's artifacts root, read on the host). hidden-test and executor run their command under a cap (see
+// runCapped); executor passes its stdin and stdout through and exits with the command's exit, or TIMEOUT_EXIT at the
+// cap. Node built-in modules only.
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { KEY_VARIABLE, RUN_PLAN_SCHEMA, SIDECAR_DATABASE_URL } from '../constants.mjs';
+import {
+  KEY_VARIABLE,
+  KILL_GRACE_SECONDS,
+  RUN_PLAN_SCHEMA,
+  SIDECAR_DATABASE_URL,
+  TIMEOUT_EXIT,
+} from '../constants.mjs';
 
 const HOST_DB = /(?:host\.docker\.internal|localhost|127\.0\.0\.1):5432\b/u;
 const SIDECAR_HOST = new URL(SIDECAR_DATABASE_URL).host;
@@ -59,6 +68,52 @@ export function preflightFailures({
 
 const run = (command, args, options) =>
   spawnSync(command, args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...options });
+
+// Runs a command in a process group of its own under a cap of `seconds`: at the cap the group gets SIGTERM and, after
+// the grace, SIGKILL; once the command exits, what is left of its group gets SIGKILL. Resolves { status, timedOut,
+// stdout, stderr } (the output buffers are empty unless `stdio` pipes them); a command that cannot start has status
+// null.
+export function runCapped(command, args, { seconds, cwd, env, stdio }) {
+  return new Promise((resolvePromise) => {
+    const child = spawn(command, args, { cwd, env, stdio, detached: true });
+    const output = { stdout: [], stderr: [] };
+    child.stdout?.on('data', (chunk) => output.stdout.push(chunk));
+    child.stderr?.on('data', (chunk) => output.stderr.push(chunk));
+    const signalGroup = (signal) => {
+      try {
+        process.kill(-child.pid, signal);
+      } catch {
+        // The group has ended (or never started).
+      }
+    };
+    let timedOut = false;
+    let started = true;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      signalGroup('SIGTERM');
+      setTimeout(() => signalGroup('SIGKILL'), KILL_GRACE_SECONDS * 1000).unref();
+    }, seconds * 1000);
+    child.on('error', () => {
+      started = false;
+    });
+    child.on('exit', () => signalGroup('SIGKILL'));
+    child.on('close', (status) => {
+      clearTimeout(timer);
+      resolvePromise({
+        status: started ? status : null,
+        timedOut,
+        stdout: Buffer.concat(output.stdout),
+        stderr: Buffer.concat(output.stderr),
+      });
+    });
+  });
+}
+
+const capSeconds = (value) => {
+  if (!Number.isInteger(value) || value < 1)
+    throw new InputError('the cap must be a whole number of seconds above 0');
+  return value;
+};
 
 function preflight({ repo, arm }, env) {
   const read = (path) => {
@@ -205,16 +260,39 @@ function collect({ repo, tree, plans }) {
   };
 }
 
-function hiddenTest({ repo }, stdin, env) {
-  const { target, contentBase64, command } = JSON.parse(stdin);
+async function hiddenTest({ repo }, stdin, env) {
+  const { target, contentBase64, command, seconds } = JSON.parse(stdin);
   if (!Array.isArray(command) || command.length === 0)
     throw new InputError('command must be a list');
+  capSeconds(seconds);
   const path = insideCopy(repo, target);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, Buffer.from(contentBase64, 'base64'));
-  const result = run(command[0], command.slice(1), { cwd: repo, env, encoding: 'buffer' });
-  const log = Buffer.concat([result.stdout ?? Buffer.alloc(0), result.stderr ?? Buffer.alloc(0)]);
-  return { exitCode: 0, value: { exitCode: result.status, logBase64: log.toString('base64') } };
+  const result = await runCapped(command[0], command.slice(1), {
+    seconds,
+    cwd: repo,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const log = Buffer.concat([result.stdout, result.stderr]);
+  return {
+    exitCode: 0,
+    value: {
+      exitCode: result.timedOut ? null : result.status,
+      timedOut: result.timedOut,
+      logBase64: log.toString('base64'),
+    },
+  };
+}
+
+// `executor --seconds <cap> -- <command…>`: the exit of the command, or TIMEOUT_EXIT at the cap.
+export async function executor(args) {
+  if (args[0] !== '--seconds' || args[2] !== '--' || args.length < 4)
+    throw new InputError('usage: executor --seconds <cap> -- <command…>');
+  const seconds = capSeconds(Number(args[1]));
+  const result = await runCapped(args[3], args.slice(4), { seconds, stdio: 'inherit' });
+  if (result.timedOut) return TIMEOUT_EXIT;
+  return result.status ?? 1;
 }
 
 const COMMANDS = {
@@ -241,7 +319,7 @@ export async function inContainer(name, args, { stdin = '', env = process.env } 
     }
     if (!options.repo) throw new InputError('--repo is required');
     options.repo = resolve(options.repo);
-    const { exitCode, value } = command.run(options, stdin, env);
+    const { exitCode, value } = await command.run(options, stdin, env);
     return { exitCode, stdout: `${JSON.stringify(value)}\n` };
   } catch (error) {
     if (!(error instanceof InputError) && !(error instanceof SyntaxError)) throw error;
@@ -251,6 +329,16 @@ export async function inContainer(name, args, { stdin = '', env = process.env } 
 
 async function main() {
   const [name, ...args] = process.argv.slice(2);
+  if (name === 'executor') {
+    try {
+      process.exitCode = await executor(args);
+    } catch (error) {
+      if (!(error instanceof InputError)) throw error;
+      process.stderr.write(`${error.message}\n`);
+      process.exitCode = 2;
+    }
+    return;
+  }
   const stdin = ['apply-inputs', 'hidden-test'].includes(name) ? readFileSync(0, 'utf8') : '';
   const { exitCode, stdout } = await inContainer(name, args, { stdin });
   process.stdout.write(stdout);

@@ -28,6 +28,7 @@ import {
   DENY_MESSAGE,
   QUESTION_TOOL,
   SIDECAR_DATABASE_URL,
+  TIMEOUT_EXIT,
 } from './constants.mjs';
 import { git } from './fixtures/local-backend.mjs';
 
@@ -450,6 +451,125 @@ test('hidden-test refuses a command that is not a non-empty list', async (t) => 
       2,
       JSON.stringify(command),
     );
+});
+
+// A process that leaves a child of its own running: the child writes its pid to `pidFile` (and keeps `stdio`), then
+// the parent stays (`stay`) or exits with `exit`.
+const familyScript = (pidFile, { stay, exit = 0, stdio = 'ignore' }) => `
+const { spawn } = require('node:child_process');
+const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: '${stdio}' });
+require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));
+let input = '';
+process.stdin.on('data', (chunk) => (input += chunk));
+process.stdin.on('end', () => process.stdout.write('got ' + input + '\\n'));
+${stay ? 'setInterval(() => {}, 1000);' : `setTimeout(() => process.exit(${exit}), 200);`}
+`;
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+async function ended(pidFile) {
+  const pid = Number(readFileSync(pidFile, 'utf8'));
+  for (let waited = 0; waited < 5000 && alive(pid); waited += 100)
+    await new Promise((done) => setTimeout(done, 100));
+  return !alive(pid);
+}
+
+test('hidden-test needs a cap and ends the whole process group at it', async (t) => {
+  const { repo } = repository(t);
+  const pidFile = join(repo, 'child.pid');
+  const stdin = (extra) =>
+    JSON.stringify({
+      target: 'check.cjs',
+      contentBase64: encoded(familyScript(pidFile, { stay: true })),
+      command: ['node', 'check.cjs'],
+      ...extra,
+    });
+  for (const seconds of [undefined, 0, 1.5, '1'])
+    assert.equal(
+      (await inContainer('hidden-test', ['--repo', repo], { stdin: stdin({ seconds }) })).exitCode,
+      2,
+      String(seconds),
+    );
+  const started = Date.now();
+  const capped = await inContainer('hidden-test', ['--repo', repo], {
+    stdin: stdin({ seconds: 1 }),
+  });
+  assert.ok(Date.now() - started < 8000);
+  assert.equal(capped.exitCode, 0);
+  const value = JSON.parse(capped.stdout);
+  assert.deepEqual([value.exitCode, value.timedOut], [null, true]);
+  assert.ok(await ended(pidFile), 'the child of the hidden test outlived the cap');
+});
+
+test('hidden-test reports the exit and log of a test within its cap and ends what it left', async (t) => {
+  const { repo } = repository(t);
+  const pidFile = join(repo, 'child.pid');
+  const done = await inContainer('hidden-test', ['--repo', repo], {
+    stdin: JSON.stringify({
+      target: 'check.cjs',
+      contentBase64: encoded(familyScript(pidFile, { stay: false, exit: 3, stdio: 'inherit' })),
+      command: ['node', 'check.cjs'],
+      seconds: 60,
+    }),
+  });
+  const value = JSON.parse(done.stdout);
+  assert.deepEqual([value.exitCode, value.timedOut], [3, false]);
+  assert.equal(Buffer.from(value.logBase64, 'base64').toString('utf8'), 'got \n');
+  assert.ok(await ended(pidFile), 'a process the hidden test left kept running');
+});
+
+const IN_CONTAINER_SCRIPT = join(import.meta.dirname, 'container/in-container.mjs');
+const wrapper = (args, input = '') =>
+  spawnSync(process.execPath, [IN_CONTAINER_SCRIPT, 'executor', ...args], {
+    input,
+    encoding: 'utf8',
+    timeout: 20_000,
+  });
+
+test('the executor wrapper passes stdin, stdout and the exit through and ends the group at the cap', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'eval-executor-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const args of [
+    ['--', 'node'],
+    ['--seconds', '0', '--', 'node'],
+    ['--seconds', '1', 'node'],
+    ['--seconds', '1', '--'],
+  ])
+    assert.equal(wrapper(args).status, 2, JSON.stringify(args));
+
+  const exited = wrapper(['--seconds', '60', '--', process.execPath, '-e', 'process.exit(3)']);
+  assert.equal(exited.status, 3);
+
+  const pidFile = join(root, 'capped.pid');
+  const started = Date.now();
+  const capped = wrapper(
+    ['--seconds', '1', '--', process.execPath, '-e', familyScript(pidFile, { stay: true })],
+    'the prompt',
+  );
+  assert.ok(Date.now() - started < 8000);
+  assert.equal(capped.status, TIMEOUT_EXIT);
+  assert.equal(capped.stdout, 'got the prompt\n');
+  assert.ok(await ended(pidFile), 'the child of the executor outlived the cap');
+
+  // A process the executor leaves holding stdout is ended when the executor exits, so the stream closes.
+  const leftFile = join(root, 'left.pid');
+  const left = wrapper([
+    '--seconds',
+    '60',
+    '--',
+    process.execPath,
+    '-e',
+    familyScript(leftFile, { stay: false, stdio: 'inherit' }),
+  ]);
+  assert.equal(left.status, 0);
+  assert.ok(await ended(leftFile), 'a process the executor left kept running');
 });
 
 test('the answer server denies a call of another tool or a request without a question list', async () => {

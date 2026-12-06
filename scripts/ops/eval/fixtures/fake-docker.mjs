@@ -13,7 +13,8 @@ let kind = argv[0];
 if (argv[0] === 'image') kind = 'inspect';
 if (argv[0] === 'compose') {
   kind = argv.find((word) => ['up', 'exec', 'down'].includes(word));
-  if (kind === 'exec' && argv[argv.indexOf('trial') + 1] === 'claude') kind = 'executor';
+  // The executor goes through the in-container wrapper: node <in-container.mjs> executor --seconds <cap> -- claude …
+  if (kind === 'exec' && argv[argv.indexOf('trial') + 3] === 'executor') kind = 'executor';
 }
 let stdin = '';
 try {
@@ -28,11 +29,12 @@ if (kind === 'build' && (answer.exit ?? 0) === 0)
   fs.writeFileSync(argv[argv.indexOf('--iidfile') + 1], answer.iid ?? 'sha256:' + 'b'.repeat(64));
 for (const line of answer.lines ?? []) process.stdout.write(line + '\\n');
 if (answer.stdout) process.stdout.write(answer.stdout);
+if (answer.stderr) process.stderr.write(answer.stderr);
 setTimeout(() => process.exit(answer.exit ?? 0), answer.sleepMs ?? 0);
 `;
 
 // Creates the fake client under <root>/bin/docker. `set(behavior)` replaces the answers by call kind (inspect, build,
-// up, exec, executor, down: { exit, stdout, lines, sleepMs, iid }); `calls()` reads the recorded calls.
+// up, exec, executor, down: { exit, stdout, stderr, lines, sleepMs, iid }); `calls()` reads the recorded calls.
 export function createFakeDocker(root) {
   const bin = join(root, 'bin');
   mkdirSync(bin, { recursive: true });

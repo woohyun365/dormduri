@@ -205,7 +205,8 @@ export function fakeExecutor({ attempts = [{}] } = {}) {
 
 // The container stand-in. `preflight` is the in-container preflight result to report (the real checks need the image's
 // Node, pnpm and repository; their rules have their own test). `responses` replaces the reply of an in-container
-// command by name ({ exitCode, stdout }) and `upError` is thrown by `up`, for the runner's failure paths.
+// command by name ({ exitCode, stdout }), `upError` is thrown by `up` and `downExit` is the exit `down` reports, for the
+// runner's failure paths.
 export class LocalBackend {
   constructor({
     root,
@@ -215,8 +216,18 @@ export class LocalBackend {
     preflight = { failures: [] },
     responses = {},
     upError = null,
+    downExit = 0,
   }) {
-    Object.assign(this, { root, repository, labels, executor, preflight, responses, upError });
+    Object.assign(this, {
+      root,
+      repository,
+      labels,
+      executor,
+      preflight,
+      responses,
+      upError,
+      downExit,
+    });
     this.calls = [];
     this.containers = 0;
   }
@@ -268,5 +279,6 @@ export class LocalBackend {
 
   async down({ project }) {
     this.calls.push({ kind: 'down', project });
+    return { exitCode: this.downExit, detail: this.downExit === 0 ? null : 'down failed' };
   }
 }

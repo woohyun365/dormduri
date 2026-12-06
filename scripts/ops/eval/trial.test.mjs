@@ -22,6 +22,7 @@ import {
   CONTAINER,
   DEFAULT_ANSWER,
   EXCHANGE_DIRECTORY,
+  HIDDEN_TEST_SECONDS,
   KEY_VARIABLE,
   LABELS,
   OUTPUT_FORMAT_ARGS,
@@ -786,6 +787,48 @@ test('a time-capped trial stays failure(cap) and runs no hidden test', async (t)
     backend.calls.some((call) => call.kind === 'exec' && call.command[2] === 'hidden-test'),
     false,
   );
+});
+
+test('a hidden test past its cap is failure(hidden-test) with the time cap detail', async (t) => {
+  const { run, backend, output } = await setup(t);
+  backend.responses = {
+    'hidden-test': {
+      exitCode: 0,
+      stdout: JSON.stringify({ exitCode: null, timedOut: true, logBase64: '' }),
+    },
+  };
+  const summary = await run();
+  const result = resultOf(output, summary);
+  assert.deepEqual(
+    [result.status, result.reason, result.detail],
+    ['failure', 'hidden-test', 'time cap'],
+  );
+  const call = backend.calls.find(
+    (entry) => entry.kind === 'exec' && entry.command[2] === 'hidden-test',
+  );
+  assert.equal(JSON.parse(call.stdin).seconds, HIDDEN_TEST_SECONDS);
+});
+
+test('a failed down -v gives invalid(cleanup-error), stops the run and is not retried', async (t) => {
+  const limited = {
+    result: { is_error: true, subtype: 'error_during_execution', api_error_status: 429 },
+  };
+  const { run, backend, stage, sleeps, output } = await setup(t, {
+    stage: { stage: 'e3', variants: [(spec) => spec, (spec) => ({ ...spec, repetition: 2 })] },
+    attempts: [limited],
+  });
+  backend.downExit = 1;
+  const summary = await run();
+  assert.equal(summary.stopped, 'cleanup-error');
+  assert.deepEqual(summary.notStarted, [stage.specPaths[1]]);
+  assert.equal(summary.trials[0].exported, true);
+  const result = resultOf(output, summary);
+  assert.deepEqual(
+    [result.status, result.reason, result.detail],
+    ['invalid', 'cleanup-error', 'compose down -v exit 1'],
+  );
+  assert.deepEqual(sleeps, []);
+  assert.equal(kinds(backend).filter((kind) => kind === 'up').length, 1);
 });
 
 test('a reported cost equal to the cap is not over the cap', async (t) => {

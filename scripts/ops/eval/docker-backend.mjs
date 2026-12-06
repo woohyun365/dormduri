@@ -1,15 +1,38 @@
 // The docker backend of the eval runner: every docker command the runner runs, built by `dockerCommands`. Cleanup is
-// only `docker compose -p <project> down -v`; no command removes anything else.
+// only `docker compose -p <project> down -v`; no command removes anything else. The executor runs through the
+// in-container `executor` wrapper, which ends its whole process group at the time cap (a signal to the docker client
+// does not reach a process in the container); the host timers are backstops past the in-container caps.
 import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
-import { CONTAINER, KEY_VARIABLE } from './constants.mjs';
+import {
+  CONTAINER,
+  HIDDEN_TEST_SECONDS,
+  IN_CONTAINER,
+  KEY_VARIABLE,
+  KILL_GRACE_SECONDS,
+  TIMEOUT_EXIT,
+} from './constants.mjs';
 import { EvalError, RUNNER_DIRECTORY } from './files.mjs';
 
 export const COMPOSE_FILE = join(RUNNER_DIRECTORY, 'compose.yml');
 const SERVICE = 'trial';
-const KILL_GRACE_MS = 10_000;
+const KILL_GRACE_MS = KILL_GRACE_SECONDS * 1000;
+const BACKSTOP_MARGIN_MS = 60_000;
+// Every in-container command but the executor ends within the hidden test cap.
+const EXEC_BACKSTOP_MS = HIDDEN_TEST_SECONDS * 1000 + KILL_GRACE_MS + BACKSTOP_MARGIN_MS;
+
+export const executorCommand = (seconds, args) => [
+  'node',
+  IN_CONTAINER,
+  'executor',
+  '--seconds',
+  String(seconds),
+  '--',
+  'claude',
+  ...args,
+];
 
 export const dockerCommands = {
   inspect: (digest) => ['image', 'inspect', '--format', '{{json .Config.Labels}}', digest],
@@ -62,7 +85,20 @@ const clientEnv = (env, composeEnv) => ({
   ...(Object.hasOwn(env, KEY_VARIABLE) ? { [KEY_VARIABLE]: env[KEY_VARIABLE] } : {}),
 });
 
-export function dockerBackend({ composeFile = COMPOSE_FILE, docker = 'docker' } = {}) {
+// Ends a docker client at its backstop: SIGTERM, then SIGKILL after the grace.
+const backstop = (child, ms, onFire) =>
+  setTimeout(() => {
+    onFire();
+    child.kill('SIGTERM');
+    setTimeout(() => child.kill('SIGKILL'), KILL_GRACE_MS).unref();
+  }, ms);
+
+export function dockerBackend({
+  composeFile = COMPOSE_FILE,
+  docker = 'docker',
+  execBackstopMs = EXEC_BACKSTOP_MS,
+  executorMarginMs = KILL_GRACE_MS + BACKSTOP_MARGIN_MS,
+} = {}) {
   const projects = new Map();
   const composeEnvOf = (project) => {
     const composeEnv = projects.get(project);
@@ -99,33 +135,58 @@ export function dockerBackend({ composeFile = COMPOSE_FILE, docker = 'docker' } 
         );
     },
 
+    // An in-container command that outlives the backstop is a backend error (its compose project still goes down).
     async exec({ project, command, env, stdin }) {
-      const run = spawnSync(
-        docker,
-        dockerCommands.exec(project, composeFile, envArgs(env), command),
-        {
-          env: clientEnv(env, composeEnvOf(project)),
-          input: stdin ?? '',
-          encoding: 'utf8',
-          maxBuffer: 1024 * 1024 * 1024,
-        },
-      );
-      return { exitCode: run.status, stdout: run.stdout ?? '' };
-    },
-
-    runExecutor({ project, args, env, prompt, onLine, timeoutMs }) {
-      return new Promise((resolvePromise) => {
+      const composeEnv = composeEnvOf(project);
+      return new Promise((resolvePromise, rejectPromise) => {
         const child = spawn(
           docker,
-          dockerCommands.exec(project, composeFile, envArgs(env), ['claude', ...args]),
-          { env: clientEnv(env, composeEnvOf(project)), stdio: ['pipe', 'pipe', 'ignore'] },
+          dockerCommands.exec(project, composeFile, envArgs(env), command),
+          {
+            env: clientEnv(env, composeEnv),
+            stdio: ['pipe', 'pipe', 'ignore'],
+          },
+        );
+        const chunks = [];
+        child.stdout.on('data', (chunk) => chunks.push(chunk));
+        let expired = false;
+        const timer = backstop(child, execBackstopMs, () => {
+          expired = true;
+        });
+        child.on('error', (error) => {
+          clearTimeout(timer);
+          rejectPromise(new EvalError('backend-error', `exec: ${error.message}`));
+        });
+        child.on('close', (code) => {
+          clearTimeout(timer);
+          if (expired)
+            rejectPromise(
+              new EvalError(
+                'backend-error',
+                `exec ${command[2] ?? command[0]} passed its ${execBackstopMs / 1000} s backstop`,
+              ),
+            );
+          else resolvePromise({ exitCode: code, stdout: Buffer.concat(chunks).toString('utf8') });
+        });
+        child.stdin.on('error', () => {});
+        child.stdin.end(stdin ?? '');
+      });
+    },
+
+    // The in-container wrapper caps the executor at the time cap; the host timer is a backstop past it.
+    async runExecutor({ project, args, env, prompt, onLine, timeoutMs }) {
+      const composeEnv = composeEnvOf(project);
+      return new Promise((resolvePromise) => {
+        const seconds = Math.ceil(timeoutMs / 1000);
+        const child = spawn(
+          docker,
+          dockerCommands.exec(project, composeFile, envArgs(env), executorCommand(seconds, args)),
+          { env: clientEnv(env, composeEnv), stdio: ['pipe', 'pipe', 'ignore'] },
         );
         let timedOut = false;
-        const timer = setTimeout(() => {
+        const timer = backstop(child, seconds * 1000 + executorMarginMs, () => {
           timedOut = true;
-          child.kill('SIGTERM');
-          setTimeout(() => child.kill('SIGKILL'), KILL_GRACE_MS).unref();
-        }, timeoutMs);
+        });
         // Both ends: the process exit and the last stdout line.
         const lines = createInterface({ input: child.stdout });
         lines.on('line', onLine);
@@ -133,15 +194,21 @@ export function dockerBackend({ composeFile = COMPOSE_FILE, docker = 'docker' } 
         child.on('close', async (code) => {
           clearTimeout(timer);
           await linesClosed;
-          resolvePromise({ exitCode: code, timedOut });
+          resolvePromise({ exitCode: code, timedOut: timedOut || code === TIMEOUT_EXIT });
         });
+        child.stdin.on('error', () => {});
         child.stdin.end(prompt);
       });
     },
 
+    // { exitCode, detail }: a failed `down -v` is the caller's to report.
     async down({ project }) {
       projects.delete(project);
-      spawnSync(docker, dockerCommands.down(project), { encoding: 'utf8' });
+      const run = spawnSync(docker, dockerCommands.down(project), { encoding: 'utf8' });
+      return {
+        exitCode: run.status,
+        detail: run.status === 0 ? null : (run.stderr ?? '').slice(-400),
+      };
     },
   };
 }

@@ -7,6 +7,13 @@ export const CONTAINER = Object.freeze({
   out: '/eval-out',
   runner: '/opt/eval',
 });
+export const IN_CONTAINER = `${CONTAINER.runner}/container/in-container.mjs`;
+
+// Time bounds. Inside the container a capped command runs in a process group of its own, which gets SIGTERM at its cap
+// and SIGKILL after the grace; the executor wrapper then exits TIMEOUT_EXIT. The hidden test has a cap of its own.
+export const KILL_GRACE_SECONDS = 10;
+export const TIMEOUT_EXIT = 124;
+export const HIDDEN_TEST_SECONDS = 600;
 
 // The repository copy keeps one local branch at the base commit: the repository's Claude native harness refuses a
 // detached HEAD (Owner 2026-12-06 answer 1).
