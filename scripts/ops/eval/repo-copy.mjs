@@ -9,7 +9,12 @@ import { COPY_BRANCH } from './constants.mjs';
 import { EvalError } from './files.mjs';
 
 const git = (cwd, ...args) =>
-  execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 1024 * 1024 * 1024,
+  }).trim();
 
 export function cloneAtBase({ checkout, baseSha, destination }) {
   if (!/^[0-9a-f]{40}$/u.test(baseSha))
@@ -18,13 +23,11 @@ export function cloneAtBase({ checkout, baseSha, destination }) {
   const fromCheckout = relative(realpathSync(checkout), parent);
   if (fromCheckout !== '..' && !fromCheckout.startsWith(`..${sep}`) && !isAbsolute(fromCheckout))
     throw new EvalError('copy-location', 'the copy must lie outside the checkout');
-  execFileSync(
-    'git',
-    ['clone', '--quiet', '--no-hardlinks', '--no-checkout', checkout, destination],
-    {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    },
-  );
+  // Through the git transport, not a file copy: a file copy would bring the checkout's kept packs and alternates,
+  // whose objects gc does not prune.
+  execFileSync('git', ['clone', '--quiet', '--no-local', '--no-checkout', checkout, destination], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   git(destination, 'checkout', '--quiet', '--detach', baseSha);
 }
 
@@ -41,6 +44,27 @@ export function stripHistory({ destination, baseSha }) {
   git(destination, 'gc', '--quiet', '--prune=now');
   git(destination, 'checkout', '--quiet', '-b', COPY_BRANCH, baseSha);
   git(destination, 'reflog', 'expire', '--expire=now', '--all');
+  checkCopyHistory({ destination, baseSha });
+}
+
+// Every commit object in the copy must be the base or one of its ancestors.
+export function checkCopyHistory({ destination, baseSha }) {
+  const ancestry = new Set(git(destination, 'rev-list', baseSha).split('\n'));
+  const later = git(
+    destination,
+    'cat-file',
+    '--batch-all-objects',
+    '--batch-check=%(objecttype) %(objectname)',
+  )
+    .split('\n')
+    .filter((line) => line.startsWith('commit '))
+    .map((line) => line.slice('commit '.length))
+    .filter((sha) => !ancestry.has(sha));
+  if (later.length)
+    throw new EvalError(
+      'copy-history',
+      `the copy still holds ${later.length} commit(s) after the base`,
+    );
 }
 
 export function prepareRepositoryCopy({ checkout, baseSha, destination }) {

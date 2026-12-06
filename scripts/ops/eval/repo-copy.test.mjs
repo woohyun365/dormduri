@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { COPY_BRANCH } from './constants.mjs';
 import { createBaseRepository, git } from './fixtures/local-backend.mjs';
-import { cloneAtBase, prepareRepositoryCopy } from './repo-copy.mjs';
+import { checkCopyHistory, cloneAtBase, prepareRepositoryCopy } from './repo-copy.mjs';
 
 function setup(t) {
   const root = mkdtempSync(join(tmpdir(), 'eval-copy-test-'));
@@ -37,6 +37,24 @@ test('the copy hides every commit after the base and keeps no remote', (t) => {
   assert.equal(git(copy, 'log', '--all', '--reflog', '--format=%H'), repository.baseSha);
 });
 
+// A pack the checkout keeps (`.keep`) survives gc; the copy must still not hold the later commit's objects.
+test('the copy holds no object of a later commit even when the checkout keeps its pack', (t) => {
+  const { root, repository } = setup(t);
+  git(repository.checkout, 'repack', '-a', '-d', '-q');
+  const packs = join(repository.checkout, '.git', 'objects', 'pack');
+  for (const name of readdirSync(packs).filter((file) => file.endsWith('.pack')))
+    writeFileSync(join(packs, name.replace(/\.pack$/u, '.keep')), '');
+  const copy = join(root, 'copy');
+  prepareRepositoryCopy({
+    checkout: repository.checkout,
+    baseSha: repository.baseSha,
+    destination: copy,
+  });
+  assert.equal(visible(copy, repository.mergeSha), false);
+  const objects = git(copy, 'cat-file', '--batch-all-objects', '--batch-check=%(objectname)');
+  assert.equal(objects.split('\n').includes(repository.mergeSha), false);
+});
+
 // The repository guidance forbids implementing on an integration branch, so a copy branch named main or dev would
 // send a workflow arm to branch off first and change the trial.
 test('the copy branch is not an integration branch', () => {
@@ -50,6 +68,10 @@ test('a copy without the removal steps still shows the later commit and the remo
   cloneAtBase({ checkout: repository.checkout, baseSha: repository.baseSha, destination: copy });
   assert.equal(visible(copy, repository.mergeSha), true);
   assert.equal(git(copy, 'remote'), 'origin');
+  // The history check refuses that copy.
+  assert.throws(() => checkCopyHistory({ destination: copy, baseSha: repository.baseSha }), {
+    code: 'copy-history',
+  });
 });
 
 test('a copy inside the checkout is refused', (t) => {
