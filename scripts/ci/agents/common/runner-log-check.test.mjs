@@ -1173,6 +1173,24 @@ test('evidence that copies every run plan gaps row, or adds its own, passes (KNU
   }
 });
 
+test('a run plan that two records point at reports each missing gaps row once (KNU-CFG 14③ goal 1)', () => {
+  for (const [label, second] of [
+    ['same path', 'plan/run-plan.json'],
+    ['same file by another path', './plan/run-plan.json'],
+  ]) {
+    const { code, out } = planCheck({
+      gaps: [PLAN_GAPS[0]],
+      records: [record(), planRecord(), planRecord([second])],
+    });
+    assert.deepEqual(
+      json(out).violations.map(({ record: index, kind, check }) => [index, kind, check]),
+      [[1, 'run-plan-gap-missing', PLAN_GAPS[1].check]],
+      label,
+    );
+    assert.equal(code, 1, label);
+  }
+});
+
 test('evidence without a record pointing at a run plan keeps its judgment (KNU-CFG 14③ goal 1 control)', () => {
   for (const [label, options] of [
     ['no run plan record', { records: [record()] }],
