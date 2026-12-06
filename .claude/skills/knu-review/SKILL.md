@@ -95,6 +95,12 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   같은 `invocationFile` 입력으로 한 번 더 보냅니다. 그 재호출이 `task already attempted`인 task(거부 기록이 없는 hook 뒤 거부)는
   같은 호출을 다시 보내지 않고 [registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)대로
   그 `specFile`을 새로 `prepare`해 전체 `invocation`으로 한 번 보냅니다(native subject 경로는 새 review).
+- 등록한 reviewer를 부르기 전에 결속이 만료되면(PreToolUse `expired binding`) 그 task를
+  `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --not-dispatched)`로 닫고, 같은
+  snapshot·runner evidence로 새 `--out`의 `review-run`을 합니다. Agent 호출이 API 연결 오류로 결과 없이 끝나면 그 task를
+  release한 뒤(`attempt.json`이 없으면 `--not-dispatched`, 있으면 child 종료를 확인한 뒤 `--ended`,
+  [registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)) 같은 방법으로 다시 등록합니다. 같은
+  packet을 다시 보내는 기능은 없습니다.
 - `evidenceSummaryFile`(`.artifacts/tools/claude-review-packets/<reviewId>.evidence.json`)은 reviewer가 record 원출력보다 먼저
   읽는 증거 요약입니다. Record마다 이름·`command`·exit·log 결과 조각(test·통과·실패 수, 실패 test 이름과 첫 실패 줄, 형식 모름),
   runner evidence `gaps[]`의 증거 공백표, `--basis` 대비 바뀐 code 줄 coverage가 듭니다. 결과의 `shadowRecord`는 선택기 그림자
