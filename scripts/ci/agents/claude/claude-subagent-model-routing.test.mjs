@@ -1140,6 +1140,16 @@ test('a reviewer with a write scope below its request risk keeps risk-downgrade 
   assert.ok(reasons.includes('risk-downgrade'), reasons.join());
 });
 
+test('a reviewer on a kind other than review below its request risk keeps risk-downgrade (KNU-CFG 14③ goal 5 control)', () => {
+  for (const kind of ['read', 'extract']) {
+    const other = deployReview('low');
+    other.task.kind = kind;
+    const reasons = evaluateClaudeProfileEligibility(other).reasons;
+    assert.ok(reasons.includes('kind-role'), `${kind}: ${reasons.join()}`);
+    assert.ok(reasons.includes('risk-downgrade'), `${kind}: ${reasons.join()}`);
+  }
+});
+
 test('a read binding whose envelope risk is no rank is refused at admission (KNU-RISK 회귀 6)', () => {
   assert.equal(buildTaskEnvelope({ request: CHANGE_READ }).risk, 'medium');
   const read = candidate(
