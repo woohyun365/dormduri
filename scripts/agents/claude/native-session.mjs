@@ -2291,8 +2291,8 @@ function writeBinding(root, path) {
   if (!existsSync(base)) return null;
   let inventoried;
   for (const { dir, record } of readableTasks(root, base)) {
+    // readableTasks keeps only this checkout's tasks (loadTask refuses another root).
     if (
-      record.root !== root ||
       !existsSync(join(dir, 'launch.json')) ||
       existsSync(join(dir, 'completion.json')) ||
       existsSync(join(dir, 'observation-error.json')) ||
@@ -2342,13 +2342,12 @@ function recordDeniedAttempt(event, root) {
   );
   return {};
 }
-// A call of an attempted task is taken only when the latest attempt has a denial record, in the same session and
-// with the same input as sent (full or short).
+// A call of an attempted task is taken only when the latest attempt has a denial record and the call sends the same
+// input as that attempt (full or short). `associated` has already held the call to the task's session.
 function deniedAttempt(dir, event) {
   try {
     const attempt = jsonFile(join(dir, 'attempt.json'));
     return (
-      attempt.sessionId === event.session_id &&
       attempt.callDigest === inputHash(event.tool_input) &&
       readFileSync(join(dir, ATTEMPT_DENIALS), 'utf8')
         .split('\n')
