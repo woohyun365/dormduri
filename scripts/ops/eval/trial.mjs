@@ -20,7 +20,13 @@ import { basename, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { workspaceRoot } from '../../artifacts/workspace-layout.mjs';
-import { answerPending, countDenials, executorCall } from './channels.mjs';
+import {
+  answerPending,
+  countDenials,
+  exchangeFiles,
+  executorCall,
+  foreignEntries,
+} from './channels.mjs';
 import { composeProject } from './compose.mjs';
 import { checkTrial } from './conditions.mjs';
 import {
@@ -373,6 +379,18 @@ async function runTrial(context, { specPath, imageDigest }) {
       }
       await sleep(RATE_LIMIT_BACKOFF_SECONDS[retries] * 1000);
     }
+    // A link or special file the container left in the output mount is tampering with the one host path it shares.
+    const foreign = attempts.reduce(
+      (sum, attempt) => sum + foreignEntries(join(attempt.attemptDir, 'mount')),
+      0,
+    );
+    if (foreign)
+      final = {
+        ...final,
+        status: 'invalid',
+        reason: 'output-entry',
+        detail: `${foreign} link or special file(s) in the output mount`,
+      };
     const { costUsd, basis } = spend(attempts, spec);
     Object.assign(outcome, {
       costUsd,
@@ -381,18 +399,28 @@ async function runTrial(context, { specPath, imageDigest }) {
       reason: final.reason,
     });
 
-    // Everything that may leave the trial goes to `export/` first; nothing leaves before the key scan passes. The
-    // final attempt sits at the top of the export and each 429-retried one under retried/<n>/.
+    // Everything that may leave the trial goes to `export/` first; nothing leaves before the key scans pass. The
+    // final attempt sits at the top of the export and each 429-retried one under retried/<n>/. Of the output mount only
+    // the regular question, answer and denial files of the exchange directory are exported.
     const exportDir = join(staging, 'export');
     mkdirSync(exportDir);
     const placeOf = (index) =>
       index === attempts.length - 1 ? '' : join('retried', String(index + 1));
+    const textFiles = [];
     attempts.forEach((attempt, index) => {
       const target = join(exportDir, placeOf(index));
-      mkdirSync(target, { recursive: true });
-      cpSync(join(attempt.attemptDir, 'mount'), join(target, 'mount'), { recursive: true });
-      if (existsSync(join(attempt.attemptDir, 'transcript.jsonl')))
+      const exchangeTarget = join(target, 'mount', EXCHANGE_DIRECTORY);
+      mkdirSync(exchangeTarget, { recursive: true });
+      for (const { name, content } of exchangeFiles(
+        join(attempt.attemptDir, 'mount', EXCHANGE_DIRECTORY),
+      )) {
+        writeFileSync(join(exchangeTarget, name), content);
+        textFiles.push(join(placeOf(index), 'mount', EXCHANGE_DIRECTORY, name));
+      }
+      if (existsSync(join(attempt.attemptDir, 'transcript.jsonl'))) {
         cpSync(join(attempt.attemptDir, 'transcript.jsonl'), join(target, 'transcript.jsonl'));
+        textFiles.push(join(placeOf(index), 'transcript.jsonl'));
+      }
     });
     if (final.collected)
       writeFileSync(
@@ -404,11 +432,10 @@ async function runTrial(context, { specPath, imageDigest }) {
     if (directoryHasKey(exportDir, key))
       return { ...outcome, status: 'invalid', reason: 'key-leak', stop: 'key-leak' };
 
+    // The identifier mask runs over the transcripts and the exchange files, which repeat the question text.
     const masked = [];
-    for (const index of attempts.keys()) {
-      const relativePath = join(placeOf(index), 'transcript.jsonl');
+    for (const relativePath of textFiles.toSorted()) {
       const path = join(exportDir, relativePath);
-      if (!existsSync(path)) continue;
       const input = readFileSync(path, 'utf8');
       const result = maskText(input);
       masked.push({
@@ -478,6 +505,10 @@ async function runTrial(context, { specPath, imageDigest }) {
       tool: 'common:identifier-mask',
       files: masked,
     });
+    // The records carry container-made strings too (run plan fields, error text), so the scan runs again over the whole
+    // export just before it leaves.
+    if (directoryHasKey(exportDir, key))
+      return { ...outcome, status: 'invalid', reason: 'key-leak', stop: 'key-leak' };
     cpSync(exportDir, join(output, directory), {
       recursive: true,
       errorOnExist: true,

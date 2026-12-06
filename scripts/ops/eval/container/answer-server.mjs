@@ -27,7 +27,8 @@ const writeAtomic = (path, value) => {
   renameSync(`${path}.tmp`, path);
 };
 
-// Writes `<n>.question.json` and waits for the host's `<n>.answer.json` ({ answers }).
+// Writes `<n>.question.json` and waits for the host's `<n>.answer.json` ({ answers }). The host creates the answer file
+// and then writes it, so a read that finds it empty or partly written waits for the next poll.
 export async function askThroughExchange(directory, request) {
   mkdirSync(directory, { recursive: true });
   sequence += 1;
@@ -38,7 +39,7 @@ export async function askThroughExchange(directory, request) {
     try {
       return JSON.parse(readFileSync(answerPath, 'utf8'));
     } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
+      if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
     }
     await delay(POLL_MS);
   }

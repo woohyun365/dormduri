@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,8 +17,8 @@ import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 
-import { answerPending } from './channels.mjs';
-import { handleMessage } from './container/answer-server.mjs';
+import { answerPending, exchangeFiles, foreignEntries } from './channels.mjs';
+import { askThroughExchange, handleMessage } from './container/answer-server.mjs';
 import { inContainer, preflightFailures } from './container/in-container.mjs';
 import {
   ANSWER_ARGS,
@@ -239,6 +242,79 @@ test('the host closes a question file that is not the answer server JSON without
   });
   assert.deepEqual(answerPending(root, table), { questions: 0, outOfTable: 0 }, 'answered once');
 });
+
+test('the host never follows a name the container planted in the exchange directory', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'eval-exchange-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const exchange = join(root, 'exchange');
+  mkdirSync(exchange);
+  const victim = join(root, 'victim.txt');
+  writeFileSync(victim, 'host file\n');
+  const asking = JSON.stringify({ tool_name: QUESTION_TOOL, input: { questions } });
+  const hostQuestion = join(root, 'host.question.json');
+  writeFileSync(hostQuestion, asking);
+  // 1: the answer name is a link to a host file, so the question counts as answered and nothing is written.
+  writeFileSync(join(exchange, '1-0001.question.json'), asking);
+  symlinkSync(victim, join(exchange, '1-0001.answer.json'));
+  // 2: the question is a link to a host file; 3: the question is a FIFO. Both are closed with no answer.
+  symlinkSync(hostQuestion, join(exchange, '1-0002.question.json'));
+  assert.equal(spawnSync('mkfifo', [join(exchange, '1-0003.question.json')]).status, 0);
+  // 4: a link at the old temporary answer name does not take the host's write.
+  writeFileSync(join(exchange, '1-0004.question.json'), asking);
+  symlinkSync(victim, join(exchange, '1-0004.answer.json.tmp'));
+  const table = { schemaVersion: 1, answers: [{ match: ['WHICH'], answer: 'A' }] };
+  assert.deepEqual(answerPending(exchange, table), { questions: 1, outOfTable: 0 });
+  assert.equal(readFileSync(victim, 'utf8'), 'host file\n');
+  assert.equal(lstatSync(join(exchange, '1-0001.answer.json')).isSymbolicLink(), true);
+  for (const id of ['1-0002', '1-0003'])
+    assert.deepEqual(JSON.parse(readFileSync(join(exchange, `${id}.answer.json`), 'utf8')), {
+      answers: {},
+    });
+  assert.deepEqual(JSON.parse(readFileSync(join(exchange, '1-0004.answer.json'), 'utf8')), {
+    answers: { 'Which?': 'A' },
+  });
+  // Only regular exchange files are exported; the links and the FIFO are the foreign entries.
+  assert.deepEqual(
+    exchangeFiles(exchange).map(({ name }) => name),
+    [
+      '1-0001.question.json',
+      '1-0002.answer.json',
+      '1-0003.answer.json',
+      '1-0004.answer.json',
+      '1-0004.question.json',
+    ],
+  );
+  assert.equal(foreignEntries(root), 4);
+  // An exchange directory replaced by a link to a host directory is not read or written.
+  const hostDirectory = join(root, 'host');
+  mkdirSync(hostDirectory);
+  writeFileSync(join(hostDirectory, '2-0001.question.json'), asking);
+  const linked = join(root, 'linked');
+  symlinkSync(hostDirectory, linked);
+  assert.deepEqual(answerPending(linked, table), { questions: 0, outOfTable: 0 });
+  assert.deepEqual(readdirSync(hostDirectory), ['2-0001.question.json']);
+  assert.deepEqual(exchangeFiles(linked), []);
+});
+
+test(
+  'the answer server waits while the answer file is empty or partly written',
+  { timeout: 10_000 },
+  async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'eval-exchange-test-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const asked = askThroughExchange(root, { tool_name: QUESTION_TOOL, input: { questions } });
+    let question;
+    while (!(question = readdirSync(root).find((name) => name.endsWith('.question.json'))))
+      await new Promise((done) => setTimeout(done, 20));
+    const answerPath = join(root, question.replace('.question.json', '.answer.json'));
+    writeFileSync(answerPath, '');
+    await new Promise((done) => setTimeout(done, 250));
+    writeFileSync(answerPath, '{"answers":');
+    await new Promise((done) => setTimeout(done, 250));
+    writeFileSync(answerPath, '{"answers":{"Which?":"A"}}\n');
+    assert.deepEqual(await asked, { answers: { 'Which?': 'A' } });
+  },
+);
 
 // The preflight command over a stand-in copy: `pnpm` is a script on PATH and `scripts/htyc.mjs` writes the
 // claude:preflight report and a marker that it ran.

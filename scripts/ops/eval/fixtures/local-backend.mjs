@@ -177,6 +177,8 @@ export function fakeExecutor({ attempts = [{}] } = {}) {
     const call = { args, env, prompt, answers: [] };
     calls.push(call);
     onLine(JSON.stringify(initLine(plan.init)));
+    // What a container process may leave in its writable paths (links, FIFOs, files) before it asks.
+    await plan.plant?.({ repo, out });
     for (const questions of plan.ask ?? []) {
       const answer = await askThroughExchange(join(out, EXCHANGE_DIRECTORY), {
         tool_name: QUESTION_TOOL,

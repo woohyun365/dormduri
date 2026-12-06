@@ -2,7 +2,16 @@
 // comes from a spec field (through the verified contents of `run` check 4) or a runner-version constant. The host side
 // of the answer path also lives here: it answers the questions the in-container answer server writes to the exchange
 // directory from the verified Owner answer table.
-import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  writeSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -58,17 +67,67 @@ export function answerQuestions(table, questions) {
   return { answers, outOfTable };
 }
 
-const pending = (directory) => {
-  let names;
+// The output mount is writable from the container, so the host never follows a name the container may have planted:
+// it acts on the exchange directory only while that is a real directory (not a link), reads a question only from a
+// regular file opened without following a link or waiting on a FIFO, and writes an answer only by creating a new file.
+const EXCHANGE_FILE = /^[\w.-]+\.(?:question|answer|denied)\.json$/u;
+const EXCHANGE_FILE_BYTES = 1024 * 1024;
+
+const realDirectory = (directory) => {
   try {
-    names = readdirSync(directory);
+    return lstatSync(directory).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+const names = (directory) => {
+  if (!realDirectory(directory)) return [];
+  try {
+    return readdirSync(directory);
   } catch {
     return [];
   }
+};
+
+// The content of a regular file of at most EXCHANGE_FILE_BYTES, else null. The open does not follow a link and does
+// not wait on a FIFO.
+export function readRegularFile(path) {
+  let fd;
+  try {
+    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const stat = fstatSync(fd);
+    return stat.isFile() && stat.size <= EXCHANGE_FILE_BYTES ? readFileSync(fd) : null;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+// Creates `path` with the text; an existing name of any kind (a file, a link, a directory) is left as it is.
+function createFile(path, text) {
+  let fd;
+  try {
+    fd = openSync(
+      path,
+      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
+      0o644,
+    );
+    writeSync(fd, text);
+  } catch {
+    // The container made that name first; its question stays unanswered.
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+const pending = (directory) => {
+  const listed = names(directory);
   const answered = new Set(
-    names.filter((name) => name.endsWith('.answer.json')).map((name) => name.slice(0, -12)),
+    listed.filter((name) => name.endsWith('.answer.json')).map((name) => name.slice(0, -12)),
   );
-  return names
+  return listed
     .filter((name) => name.endsWith('.question.json'))
     .map((name) => name.slice(0, -14))
     .filter((id) => !answered.has(id))
@@ -80,11 +139,11 @@ export function answerPending(directory, table) {
   let questions = 0;
   let outOfTable = 0;
   for (const id of pending(directory)) {
-    // The output mount is writable from the container, so a question file that is not the answer server's JSON is
-    // closed with no answer and not counted.
+    // A question file that is not a regular file holding the answer server's JSON is closed with no answer and not
+    // counted.
     let request = null;
     try {
-      request = JSON.parse(readFileSync(join(directory, `${id}.question.json`), 'utf8'));
+      request = JSON.parse(String(readRegularFile(join(directory, `${id}.question.json`))));
     } catch {
       request = null;
     }
@@ -94,17 +153,42 @@ export function answerPending(directory, table) {
     const answered = answerQuestions(table, asked);
     questions += asked.length;
     outOfTable += answered.outOfTable;
-    const path = join(directory, `${id}.answer.json`);
-    writeFileSync(`${path}.tmp`, `${JSON.stringify({ answers: answered.answers })}\n`);
-    renameSync(`${path}.tmp`, path);
+    createFile(
+      join(directory, `${id}.answer.json`),
+      `${JSON.stringify({ answers: answered.answers })}\n`,
+    );
   }
   return { questions, outOfTable };
 }
 
+// The exchange files to export: regular question, answer and denial JSON files, read without following links.
+export function exchangeFiles(directory) {
+  return names(directory)
+    .filter((name) => EXCHANGE_FILE.test(name))
+    .sort()
+    .map((name) => ({ name, content: readRegularFile(join(directory, name)) }))
+    .filter(({ content }) => content !== null);
+}
+
+// Entries under the mount that are neither a regular file nor a directory (links, FIFOs, sockets, devices).
+export function foreignEntries(mount) {
+  let count = 0;
+  const walk = (directory) => {
+    let entries;
+    try {
+      entries = readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) walk(join(directory, entry.name));
+      else if (!entry.isFile()) count += 1;
+    }
+  };
+  walk(mount);
+  return count;
+}
+
 export function countDenials(directory) {
-  try {
-    return readdirSync(directory).filter((name) => name.endsWith('.denied.json')).length;
-  } catch {
-    return 0;
-  }
+  return names(directory).filter((name) => name.endsWith('.denied.json')).length;
 }

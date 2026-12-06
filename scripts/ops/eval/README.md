@@ -75,11 +75,11 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 `docker compose -p eval-<run>-<trial> down -v` 순이고, 시도가 끝나면 key 검사 → mask → 반출입니다. 정리는 그 `down -v`
 하나이고 전역 정리 명령은 없습니다.
 
-| 상태      | 사유                                                                                                                                                                                                |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalid` | `condition-drift`, preflight 실패(`preflight-node`·`-pnpm`·`-key`·`-host-db`·`-db-url`·`-claude`·`-error`), `rate-limit`, `answer-leak`, `permission-mode-fallback`, `input-apply`, `backend-error` |
-| `failure` | `cap`(시간 상한 kill, 결과 subtype `error_max_budget_usd`, 보고 비용이 상한 초과), `hidden-test`, `executor-error`, `collect-error`                                                                 |
-| `success` | 숨긴 test 통과(숨긴 test가 없는 spec은 오류 없는 결과)                                                                                                                                              |
+| 상태      | 사유                                                                                                                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid` | `condition-drift`, preflight 실패(`preflight-node`·`-pnpm`·`-key`·`-host-db`·`-db-url`·`-claude`·`-error`), `rate-limit`, `answer-leak`, `permission-mode-fallback`, `input-apply`, `backend-error`, `output-entry` |
+| `failure` | `cap`(시간 상한 kill, 결과 subtype `error_max_budget_usd`, 보고 비용이 상한 초과), `hidden-test`, `executor-error`, `collect-error`                                                                                 |
+| `success` | 숨긴 test 통과(숨긴 test가 없는 spec은 오류 없는 결과)                                                                                                                                                              |
 
 - preflight(컨테이너 안): Node 판이 사본 `.node-version`, pnpm 판이 `packageManager`와 같고, key 변수가 비지 않았고, env에
   host DB(`host.docker.internal`·`localhost`·`127.0.0.1`의 5432) URL이 없으며 `DATABASE_URL`이 sidecar를 가리키고,
@@ -88,6 +88,8 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   처음부터 부르고 재시도 수를 적습니다. 네 번째 429는 `invalid`(`rate-limit`)입니다.
 - 권한 모드: 결과 init의 `permissionMode`가 spec과 다르면(쓸 수 없는 auto가 Manual로 시작한 경우 등) `invalid`입니다.
 - 답 유출: transcript 전체에서 spec 금지 문자열을 찾으면 `invalid`(`answer-leak`)입니다.
+- 출력 mount 항목: 어느 시도든 출력 mount에 일반 파일·디렉터리가 아닌 항목(link·FIFO·socket·device)이 남아 있으면
+  `invalid`(`output-entry`)입니다.
 - 지출 guard: ledger 합이 `--spend-limit-usd`의 80%에 이르면 새 trial을 띄우지 않습니다. 비용을 보고하지 못한 실행(시간
   상한 kill 등)은 그 trial 비용 상한을 비용으로 적습니다(`cost_basis` `cap-bound`). 같은 사유의 `invalid` 둘이면 멈춥니다.
 
@@ -101,20 +103,26 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   permission 요청 수, 429 재시도 수, 시간, workflow arm의 리뷰 runner 관측(사본의 artifacts root 아래 run plan의
   mode·사유, transcript의 `review-run` 호출 시간).
 - `usage.json`: 시도마다 결과 메시지의 usage·비용 field 원문.
-- `transcript.jsonl`(가린 뒤), `mount/`(질문 교환 파일), `diff.patch`(입력 적용 뒤 상태 대비 산출), `hidden-test.log`,
-  429로 다시 돈 시도는 `retried/<n>/`.
-- `mask.json`: transcript마다 `node scripts/htyc.mjs common:identifier-mask` 결과(exit, 전후 sha256, 가린 종류별 수).
+- `transcript.jsonl`(가린 뒤), `mount/exchange/`(질문·답·거부 교환 파일 가운데 일반 파일만, 가린 뒤), `diff.patch`(입력
+  적용 뒤 상태 대비 산출), `hidden-test.log`, 429로 다시 돈 시도는 `retried/<n>/`. 출력 mount의 다른 항목은 반출하지 않습니다.
+- `mask.json`: transcript와 교환 파일마다 `node scripts/htyc.mjs common:identifier-mask` 결과(exit, 전후 sha256, 가린
+  종류별 수).
 - `--output/ledger.tsv`: trial마다 비용 한 줄.
 
-반출 전에 반출할 파일 전부에서 key 값과 API secret key 꼴(`scripts/git/tracked-scope.mjs`와 같은 정규식, test가 묶음)을
-찾습니다. 찾으면 그 trial 출력을 지우고 반출하지 않으며 run을 `key-leak`으로 멈춥니다. mask가 실패해도 반출하지 않고
-멈춥니다.
+반출할 파일 전부에서 key 값과 API secret key 꼴(`scripts/git/tracked-scope.mjs`와 같은 정규식, test가 묶음)을 두 번
+찾습니다. mask 전에 한 번, 컨테이너가 만든 문자열(run plan 사유·오류 문장)을 옮겨 적은 manifest·result·usage·mask 기록을
+쓴 뒤 반출 직전에 한 번입니다. 찾으면 그 trial 출력을 지우고 반출하지 않으며 run을 `key-leak`으로 멈춥니다. mask가
+실패해도 반출하지 않고 멈춥니다.
 
 ## 경계와 한계
 
 - 질문 답 도구는 MCP tool이라 model의 도구 목록에도 `mcp__eval__answer`로 보입니다. 모든 arm이 같은 답 도구를 받고,
   manifest의 허용 도구 목록에 남습니다.
 - 출력 mount는 컨테이너에서 쓸 수 있습니다. host는 답 서버 JSON 모양의 질문 파일만 세고 그 밖의 파일은 빈 답으로 닫습니다.
+  host는 그 안의 이름을 따라가지 않습니다. 교환 디렉터리는 link가 아닌 디렉터리일 때만 다루고, 질문·교환 파일은 link를
+  따르지 않고 FIFO를 기다리지 않는 open으로 1 MiB 이하 일반 파일만 읽으며, 답은 새 파일 생성(이미 있는 이름이면 답하지
+  않음)으로만 씁니다. 남는 경계: 교환 디렉터리 확인과 그 안 파일 open 사이에 컨테이너가 디렉터리를 link로 바꾸면 host가
+  link 너머의 `*.question.json`을 읽거나 새 `*.answer.json`을 만들 수 있습니다. 그 link가 남으면 trial은 `output-entry`입니다.
 - 시간 상한은 시도마다 적용합니다. 429 재시도는 앞 시도의 `down -v` 뒤 새로 띄운
   compose에서 입력 적용부터 다시 합니다.
 - run plan을 찾는 artifacts root는 runner가 host에서 workspace layout manifest(`scripts/artifacts/workspace-layout.knu.json`의

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -7,17 +8,20 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import {
   ANSWER_ARGS,
   CONSTANT_ENV,
   CONTAINER,
   DEFAULT_ANSWER,
+  EXCHANGE_DIRECTORY,
   KEY_VARIABLE,
   LABELS,
   OUTPUT_FORMAT_ARGS,
@@ -505,6 +509,145 @@ test('an output without a key is exported with every record valid against its sc
   assert.ok(manifest.allowedTools.includes('Bash'));
   const usage = readJson(join(directory, 'usage.json'));
   assert.equal(usage.attempts[0].result.total_cost_usd, resultLine().total_cost_usd);
+});
+
+// Entries a container process can leave in the output mount, the one host path it may write.
+const victimText = 'host file\n';
+const plantedEntries = {
+  'a link at the answer temp name of a question': ({ exchange, victim }) => {
+    writeFileSync(join(exchange, 'z.question.json'), JSON.stringify({ input: { questions } }));
+    symlinkSync(victim, join(exchange, 'z.answer.json.tmp'));
+  },
+  'a link at an answer name': ({ exchange, victim }) => {
+    writeFileSync(join(exchange, 'y.question.json'), JSON.stringify({ input: { questions } }));
+    symlinkSync(victim, join(exchange, 'y.answer.json'));
+  },
+  'a question that is a link to a host file': ({ exchange, victim }) =>
+    symlinkSync(victim, join(exchange, 'x.question.json')),
+  'a question that is a FIFO': ({ exchange }) =>
+    assert.equal(spawnSync('mkfifo', [join(exchange, 'w.question.json')]).status, 0),
+  'an exchange directory replaced by a link to a host directory': ({
+    exchange,
+    victimDirectory,
+  }) => {
+    rmSync(exchange, { recursive: true });
+    symlinkSync(victimDirectory, exchange);
+  },
+  'a link elsewhere in the mount': ({ mount, victim }) => symlinkSync(victim, join(mount, 'note')),
+};
+
+// A directory is not a foreign entry: the trial goes on and the question next to it is answered.
+const plantedDirectory = ({ exchange }) => {
+  writeFileSync(join(exchange, 'v.question.json'), JSON.stringify({ input: { questions } }));
+  mkdirSync(join(exchange, 'v.answer.json.tmp'));
+};
+
+for (const [name, plant, expected] of [
+  ...Object.entries(plantedEntries).map(([name, plant]) => [
+    name,
+    plant,
+    ['invalid', 'output-entry'],
+  ]),
+  ['a directory at the answer temp name of a question', plantedDirectory, ['success', null]],
+])
+  test(`${name}: the host follows no planted name and the trial is ${expected.filter(Boolean).join(' ')}`, async (t) => {
+    const root = temporary(t);
+    const victimDirectory = join(root, 'victim');
+    mkdirSync(victimDirectory);
+    const victim = join(victimDirectory, 'host.txt');
+    writeFileSync(victim, victimText);
+    writeFileSync(
+      join(victimDirectory, 'u.question.json'),
+      JSON.stringify({ input: { questions } }),
+    );
+    const { run, output } = await setup(t, {
+      attempts: [
+        {
+          // The container keeps running for several host answer polls (100 ms each) after it plants the entry.
+          plant: async ({ out }) => {
+            plant({
+              mount: out,
+              exchange: join(out, EXCHANGE_DIRECTORY),
+              victim,
+              victimDirectory,
+            });
+            await delay(500);
+          },
+        },
+      ],
+    });
+    const summary = await run();
+    assert.equal(summary.stopped, null);
+    assert.equal(summary.trials[0].exported, true);
+    const result = resultOf(output, summary);
+    assert.deepEqual([result.status, result.reason], expected);
+    assert.equal(readFileSync(victim, 'utf8'), victimText);
+    assert.deepEqual(readdirSync(victimDirectory).sort(), ['host.txt', 'u.question.json']);
+    const exported = join(trialDirectory(output, summary), 'mount', EXCHANGE_DIRECTORY);
+    for (const file of readdirSync(exported)) {
+      assert.match(file, /\.(?:question|answer|denied)\.json$/u);
+      assert.notEqual(readFileSync(join(exported, file), 'utf8'), victimText);
+    }
+  });
+
+test('the only exported mount entries are the regular exchange files, masked', async (t) => {
+  const asked = [
+    { ...questions[0], question: `${questions[0].question} Mail person@dormduri.dev` },
+  ];
+  const { run, output } = await setup(t, {
+    attempts: [
+      {
+        plant: ({ out }) => writeFileSync(join(out, 'note.txt'), 'container note\n'),
+        ask: [asked],
+      },
+    ],
+  });
+  const summary = await run();
+  assert.equal(summary.trials[0].status, 'success');
+  const directory = trialDirectory(output, summary);
+  assert.deepEqual(readdirSync(join(directory, 'mount')), [EXCHANGE_DIRECTORY]);
+  const exchange = readdirSync(join(directory, 'mount', EXCHANGE_DIRECTORY)).sort();
+  assert.deepEqual(
+    exchange.map((name) => name.replace(/^.*?\./u, '')),
+    ['answer.json', 'question.json'],
+  );
+  for (const name of exchange) {
+    const text = readFileSync(join(directory, 'mount', EXCHANGE_DIRECTORY, name), 'utf8');
+    assert.equal(text.includes('person@dormduri.dev'), false, name);
+    assert.ok(text.includes('[masked:email]'), name);
+  }
+  const { files } = readJson(join(directory, 'mask.json'));
+  assert.deepEqual(
+    files.map((file) => file.path),
+    [...exchange.map((name) => join('mount', EXCHANGE_DIRECTORY, name)), 'transcript.jsonl'],
+  );
+  for (const file of files.filter((entry) => entry.path.startsWith('mount')))
+    assert.equal(file.maskedSpans.email, 1, file.path);
+});
+
+test('a key in a container-made record field stops the run and exports nothing', async (t) => {
+  const plan = { schema: 'evidence-selector-run-plan/v1', mode: 'full', reason: `x ${TEST_KEY}` };
+  const { run, output, stage } = await setup(t, {
+    stage: { stage: 'e3', variants: [(spec) => spec, (spec) => ({ ...spec, repetition: 2 })] },
+    attempts: [
+      {
+        // Ignored as in the repository, the plan reaches no diff or transcript, only the result record.
+        plant: ({ repo }) => {
+          writeFileSync(join(repo, '.gitignore'), '.artifacts/\n');
+          mkdirSync(join(repo, '.artifacts/tools/review'), { recursive: true });
+          writeFileSync(join(repo, '.artifacts/tools/review/plan.json'), JSON.stringify(plan));
+        },
+      },
+    ],
+  });
+  const summary = await run();
+  assert.equal(summary.stopped, 'key-leak');
+  assert.deepEqual(summary.notStarted, [stage.specPaths[1]]);
+  assert.equal(summary.trials[0].exported, false);
+  assert.deepEqual(
+    readdirSync(output).filter((name) => name !== 'ledger.tsv'),
+    [],
+  );
 });
 
 test('the spend guard starts no trial once the ledger reaches 80% of the limit', async (t) => {
