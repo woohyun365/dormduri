@@ -1632,11 +1632,14 @@ function effortObservation({ dir, record, invocation }, observation) {
     return { errors: ['effort-mismatch'], observedEfforts };
   return { errors: [], observedEfforts };
 }
+// A foreign call names the event cwd and the task root, and both session ids when the sessions differ (KNU-CFG 14③
+// goal 11): an Agent call from a subdirectory is refused here.
 function associated(event, task, expectedInput = task.invocation) {
   const { record, invocation } = task;
+  const sameSession = event.session_id === record.sessionId;
   check(
-    event.session_id === record.sessionId && realpathSync(event.cwd) === record.root,
-    'foreign session/root',
+    sameSession && realpathSync(event.cwd) === record.root,
+    `foreign session/root: cwd ${event.cwd} (task root ${record.root})${sameSession ? '' : `, session ${String(event.session_id).slice(0, 80)} (task session ${record.sessionId})`}`,
   );
   check(event.permission_mode === 'auto', 'expected auto permission mode');
   check(typeof event.tool_use_id === 'string' && event.tool_use_id.length > 0, 'missing tool id');

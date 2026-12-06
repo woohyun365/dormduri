@@ -3474,7 +3474,12 @@ for (const [name, reason, mutate] of gates)
       });
       const restore = mutate(event, f, t);
       try {
-        return denial(handle(f, event));
+        // The foreign session/root refusal names this case's root and session ids (KNU-CFG 14③ goal 11).
+        return denial(handle(f, event))
+          ?.replaceAll(realpathSync(f.root), '<root>')
+          .replaceAll(f.root, '<root>')
+          .replaceAll(event.session_id, '<session>')
+          .replaceAll(f.event.session_id, '<task-session>');
       } finally {
         if (typeof restore === 'function') restore();
         t.mock.timers.reset();
