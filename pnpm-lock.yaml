@@ -210,8 +210,8 @@ catalogs:
       specifier: 16.5.0
       version: 16.5.0
     prettier:
-      specifier: 3.10.1
-      version: 3.10.1
+      specifier: 3.10.2
+      version: 3.10.2
     react:
       specifier: 19.3.1
       version: 19.3.1
@@ -283,7 +283,7 @@ importers:
         version: 24.1.0(@swc/core@1.16.22(@swc/helpers@0.5.24))(typescript@6.0.3)
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
 
   apps/api:
     dependencies:
@@ -371,10 +371,10 @@ importers:
         version: 10.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))
       '@nestjs/cli':
         specifier: ^12.0.11
-        version: 12.0.15(@swc/cli@0.8.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.22(@swc/helpers@0.5.24))(@types/node@26.6.11)(prettier@3.10.1)(webpack@5.106.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
+        version: 12.0.15(@swc/cli@0.8.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.22(@swc/helpers@0.5.24))(@types/node@26.6.11)(prettier@3.10.2)(webpack@5.106.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
       '@nestjs/schematics':
         specifier: ^12.0.12
-        version: 12.0.17(chokidar@5.0.0)(prettier@3.10.1)(typescript@6.0.3)
+        version: 12.0.17(chokidar@5.0.0)(prettier@3.10.2)(typescript@6.0.3)
       '@nestjs/testing':
         specifier: ^12.3.2
         version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.6.3)
@@ -413,7 +413,7 @@ importers:
         version: 17.15.0
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
       source-map-support:
         specifier: ^0.5.21
         version: 0.5.21
@@ -495,7 +495,7 @@ importers:
         version: 10.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@8.1.1))
       '@nestjs/cli':
         specifier: ^12.0.11
-        version: 12.0.15(@swc/cli@0.8.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.22(@swc/helpers@0.5.24))(@types/node@26.6.11)(prettier@3.10.1)(webpack@5.106.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
+        version: 12.0.15(@swc/cli@0.8.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.22(@swc/helpers@0.5.24))(@types/node@26.6.11)(prettier@3.10.2)(webpack@5.106.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
       '@nestjs/testing':
         specifier: ^12.3.2
         version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.6.3)
@@ -531,7 +531,7 @@ importers:
         version: 17.15.0
       prettier:
         specifier: 'catalog:'
-        version: 3.10.1
+        version: 3.10.2
       supertest:
         specifier: ^7.3.1
         version: 7.3.2(supports-color@8.1.1)
@@ -592,7 +592,7 @@ importers:
         version: link:../../packages/tsconfig
       '@storybook/nextjs-vite':
         specifier: 'catalog:'
-        version: 10.6.10(@babel/core@7.29.16(supports-color@8.1.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(next@16.5.0(@babel/core@7.29.16(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 10.6.10(@babel/core@7.29.16(supports-color@8.1.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(next@16.5.0(@babel/core@7.29.16(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@tailwindcss/postcss':
         specifier: 'catalog:'
         version: 4.3.5
@@ -634,7 +634,7 @@ importers:
         version: 8.23.1
       storybook:
         specifier: 'catalog:'
-        version: 10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -704,10 +704,10 @@ importers:
         version: 0.2.4(@babel/core@7.29.16(supports-color@8.1.1))(@babel/runtime@7.29.7)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@storybook/addon-docs':
         specifier: 'catalog:'
-        version: 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+        version: 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       '@storybook/nextjs-vite':
         specifier: 'catalog:'
-        version: 10.6.10(@babel/core@7.29.16(supports-color@8.1.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(next@16.5.0(@babel/core@7.29.16(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+        version: 10.6.10(@babel/core@7.29.16(supports-color@8.1.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(next@16.5.0(@babel/core@7.29.16(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@tailwindcss/postcss':
         specifier: 'catalog:'
         version: 4.3.5
@@ -749,7 +749,7 @@ importers:
         version: 31.0.1(@noble/hashes@1.8.0)
       storybook:
         specifier: 'catalog:'
-        version: 10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -6447,8 +6447,8 @@ packages:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
 
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -8623,13 +8623,13 @@ snapshots:
       '@tybys/wasm-util': 0.10.4
     optional: true
 
-  '@nestjs/cli@12.0.15(@swc/cli@0.8.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.22(@swc/helpers@0.5.24))(@types/node@26.6.11)(prettier@3.10.1)(webpack@5.106.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))':
+  '@nestjs/cli@12.0.15(@swc/cli@0.8.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.22(@swc/helpers@0.5.24))(@types/node@26.6.11)(prettier@3.10.2)(webpack@5.106.2(@swc/core@1.16.22(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))':
     dependencies:
       '@angular-devkit/core': 22.2.7(chokidar@5.0.0)
       '@angular-devkit/schematics': 22.2.7(chokidar@5.0.0)
       '@angular-devkit/schematics-cli': 22.2.7(@types/node@26.6.11)(chokidar@5.0.0)
       '@inquirer/prompts': 8.7.5(@types/node@26.6.11)
-      '@nestjs/schematics': 12.0.17(chokidar@5.0.0)(prettier@3.10.1)(typescript@6.0.3)
+      '@nestjs/schematics': 12.0.17(chokidar@5.0.0)(prettier@3.10.2)(typescript@6.0.3)
       ansis: 4.5.0
       chokidar: 5.0.0
       cli-table3: 0.6.5
@@ -8728,7 +8728,7 @@ snapshots:
       '@nestjs/core': 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/websockets@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       cron: 4.4.0
 
-  '@nestjs/schematics@12.0.17(chokidar@5.0.0)(prettier@3.10.1)(typescript@6.0.3)':
+  '@nestjs/schematics@12.0.17(chokidar@5.0.0)(prettier@3.10.2)(typescript@6.0.3)':
     dependencies:
       '@angular-devkit/core': 22.2.7(chokidar@5.0.0)
       '@angular-devkit/schematics': 22.2.7(chokidar@5.0.0)
@@ -8737,7 +8737,7 @@ snapshots:
       pluralize: 8.0.0
       typescript: 6.0.3
     optionalDependencies:
-      prettier: 3.10.1
+      prettier: 3.10.2
     transitivePeerDependencies:
       - chokidar
 
@@ -9815,14 +9815,14 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@storybook/addon-docs@10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
+  '@storybook/addon-docs@10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
     dependencies:
       '@mdx-js/react': 3.1.1(@types/react@19.3.3)(react@19.3.1)
       '@storybook/icons': 2.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@storybook/react-dom-shim': 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+      '@storybook/react-dom-shim': 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       ts-dedent: 2.3.0
       unplugin: 2.3.11
     optionalDependencies:
@@ -9830,9 +9830,9 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react-dom'
 
-  '@storybook/builder-vite@10.6.10(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
+  '@storybook/builder-vite@10.6.10(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
-      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       ts-dedent: 2.3.0
       vite: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
 
@@ -9843,18 +9843,18 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@storybook/nextjs-vite@10.6.10(@babel/core@7.29.16(supports-color@8.1.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(next@16.5.0(@babel/core@7.29.16(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
+  '@storybook/nextjs-vite@10.6.10(@babel/core@7.29.16(supports-color@8.1.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(next@16.5.0(@babel/core@7.29.16(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
-      '@storybook/builder-vite': 10.6.10(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      '@storybook/react': 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)
-      '@storybook/react-vite': 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      '@storybook/builder-vite': 10.6.10(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      '@storybook/react': 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)
+      '@storybook/react-vite': 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       next: 16.5.0(@babel/core@7.29.16(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       styled-jsx: 5.1.6(@babel/core@7.29.16(supports-color@8.1.1))(react@19.3.1)
       vite: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-      vite-plugin-storybook-nextjs: 10.6.10(next@16.5.0(@babel/core@7.29.16(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      vite-plugin-storybook-nextjs: 10.6.10(next@16.5.0(@babel/core@7.29.16(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
     optionalDependencies:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
@@ -9865,28 +9865,28 @@ snapshots:
       - rollup
       - supports-color
 
-  '@storybook/react-dom-shim@10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
+  '@storybook/react-dom-shim@10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
 
-  '@storybook/react-vite@10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
+  '@storybook/react-vite@10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@joshwooding/vite-plugin-react-docgen-typescript': 0.7.0(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@rollup/pluginutils': 5.4.0(rollup@4.62.4)
-      '@storybook/builder-vite': 10.6.10(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      '@storybook/react': 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)
+      '@storybook/builder-vite': 10.6.10(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      '@storybook/react': 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)
       empathic: 2.0.0
       magic-string: 1.4.5
       react: 19.3.1
       react-docgen: 8.0.3(supports-color@8.1.1)
       react-dom: 19.3.1(react@19.3.1)
       resolve: 1.22.11
-      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tsconfig-paths: 4.2.0
       vite: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
     optionalDependencies:
@@ -9897,15 +9897,15 @@ snapshots:
       - rollup
       - supports-color
 
-  '@storybook/react@10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)':
+  '@storybook/react@10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)':
     dependencies:
       '@storybook/global': 5.0.0
-      '@storybook/react-dom-shim': 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+      '@storybook/react-dom-shim': 10.6.10(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       react: 19.3.1
       react-docgen: 8.0.3(supports-color@8.1.1)
       react-docgen-typescript: 2.4.0(typescript@6.0.3)
       react-dom: 19.3.1(react@19.3.1)
-      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
@@ -13244,7 +13244,7 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier@3.10.1: {}
+  prettier@3.10.2: {}
 
   pretty-format@27.5.1:
     dependencies:
@@ -13806,7 +13806,7 @@ snapshots:
       es-errors: 1.3.0
       internal-slot: 1.1.0
 
-  storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@storybook/global': 5.0.0
       '@storybook/icons': 2.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -13827,7 +13827,7 @@ snapshots:
       ws: 8.23.1
     optionalDependencies:
       '@types/react': 19.3.3
-      prettier: 3.10.1
+      prettier: 3.10.2
     transitivePeerDependencies:
       - bufferutil
       - react
@@ -14313,7 +14313,7 @@ snapshots:
 
   vary@1.1.2: {}
 
-  vite-plugin-storybook-nextjs@10.6.10(next@16.5.0(@babel/core@7.29.16(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
+  vite-plugin-storybook-nextjs@10.6.10(next@16.5.0(@babel/core@7.29.16(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(rollup@4.62.4)(storybook@10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
       '@next/env': 16.4.6
       '@rollup/pluginutils': 5.4.0(rollup@4.62.4)
@@ -14323,7 +14323,7 @@ snapshots:
       pathe: 2.0.3
       probe-image-size: 7.4.0(supports-color@8.1.1)
       semver: 7.8.5
-      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 10.6.10(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       ts-dedent: 2.3.0
       vite: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       vite-tsconfig-paths: 5.1.4(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
