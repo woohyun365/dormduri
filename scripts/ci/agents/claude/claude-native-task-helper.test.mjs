@@ -6235,6 +6235,42 @@ test('settlement leaves out the searches the review-read hook denied and only th
   }
 });
 
+// KNU-CFG 14③ goal 18: a denial line counts only when the transcript result of that tool use is the hook's denial. When
+// the hook appended its line and ended before its answer, the search ran: it stays under the repository-wide judgment
+// with a named reason, as does a recorded search whose result is missing.
+test('a recorded denial whose transcript result is not that denial counts as a search that ran (KNU-CFG 14③ goal 18)', (t) => {
+  const tools = (grep) => (review, root) => [
+    { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
+    { name: 'Grep', input: { pattern: 'x' }, ...grep },
+    { name: 'Grep', input: { pattern: 'x', path: join(root, 'sample.txt') } },
+  ];
+  const settled = (grep) => {
+    const run = reviewReadRun(t, { tools: tools(grep) });
+    const denial = run.guard(run.event('Grep', { pattern: 'x' }, { tool_use_id: 'toolu_1' }));
+    return {
+      denial: denial.hookSpecificOutput.permissionDecisionReason,
+      judgment: run.complete().dependencyJudgment,
+    };
+  };
+  const ran = (judgment) => ({ basis: judgment.basis, reason: judgment.reason });
+  // A successful result (the call ran) and no result at all.
+  const succeeded = settled({});
+  // The denial result in the transcript: left out, the judgment stays over the dependencies.
+  assert.equal(
+    settled({ denial: succeeded.denial }).judgment.basis,
+    'dependency',
+    'the denial result',
+  );
+  assert.deepEqual(
+    [ran(succeeded.judgment), ran(settled({ result: null }).judgment)],
+    [
+      { basis: 'repository', reason: 'read-denial-unconfirmed:Grep' },
+      { basis: 'repository', reason: 'read-denial-unconfirmed:Grep' },
+    ],
+    'goal 18: a recorded denial whose search ran is left out of the judgment',
+  );
+});
+
 test('settlement records the reads outside allowedReadPaths and keeps its judgment (P6 ④ RED 5)', (t) => {
   const packetAndTemplate = (review, root) => [
     { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },

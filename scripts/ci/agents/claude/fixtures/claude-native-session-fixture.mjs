@@ -17,7 +17,8 @@ export function writeRole(root, role, tools, body = 'Bounded fixture role.') {
 }
 // Writes a finished child transcript where Claude Code keeps it: beside the parent session
 // transcript, under <session>/subagents/. Returns the parent transcript path a hook event names.
-// Each `tools` entry ({ name, input }) adds a tool call and its successful result before the answer.
+// Each `tools` entry ({ name, input }) adds a tool call and its successful result before the answer; `denial` (a hook
+// deny reason) makes the result the error Claude Code writes for a PreToolUse deny, and `result: null` leaves it out.
 export function writeChildTranscript(
   root,
   { sessionId, agentId, prompt, model, effort, text = 'done', tools = [] },
@@ -29,15 +30,28 @@ export function writeChildTranscript(
   const row = (type, message, extra = {}) =>
     JSON.stringify({ type, sessionId, agentId, ...extra, message });
   const efforts = effort === undefined ? {} : { effort };
-  const calls = tools.flatMap(({ name, input }, index) => [
+  const calls = tools.flatMap(({ name, input, denial, result = 'ok' }, index) => [
     row(
       'assistant',
       { model, content: [{ type: 'tool_use', id: `toolu_${index}`, name, input }] },
       efforts,
     ),
-    row('user', {
-      content: [{ type: 'tool_result', tool_use_id: `toolu_${index}`, content: 'ok' }],
-    }),
+    ...(result === null
+      ? []
+      : [
+          row('user', {
+            content: [
+              denial === undefined
+                ? { type: 'tool_result', tool_use_id: `toolu_${index}`, content: result }
+                : {
+                    type: 'tool_result',
+                    tool_use_id: `toolu_${index}`,
+                    is_error: true,
+                    content: `PreToolUse:${name} hook error: ${denial}`,
+                  },
+            ],
+          }),
+        ]),
   ]);
   writeFileSync(
     join(base, sessionId, 'subagents', `agent-${agentId}.jsonl`),
