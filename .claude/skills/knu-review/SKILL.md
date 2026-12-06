@@ -192,7 +192,8 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    (`plan-view-binding`: view는 staged 파일을 그대로 담고 나머지 계획은 기준과 같으며 기준의 manifest 원본은 그 sha256), 등급 검사를 선언 등급으로 돌리고, 참조 검사는
    기준과 view에 함께 돌려 기준에 없던 위반이 0이고 새 unavailable 대상이 checkout에 있으면 통과로 판정하며(둘 다 exit 1인
    기존 위반은 실패가 아님. 새 unavailable 목록은 `checks/plan-reference-check.json`에 남으니 항목마다 확인), staged 계획에
-   인용 검사를 돌립니다. P2의 바뀐 절 입력 `<plan>.scope.diff`(바뀐 절의 앞뒤)도 이 명령이 SOURCE-MANIFEST 원본과 staged
+   인용 검사를 돌립니다. 등급·참조·인용 검사 출력은 reviewer read path와 prompt `Plan checks` 한 줄로 reviewer에게 갑니다.
+   P2의 바뀐 절 입력 `<plan>.scope.diff`(바뀐 절의 앞뒤)도 이 명령이 SOURCE-MANIFEST 원본과 staged
    파일로 만들어 `paths`에 더하고(`planScopeDiffs`), 인용한 결정 행은 Parent가 `paths`로 줍니다.
 6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `mutation-harness.mjs`를 실행합니다(spec은 계획 증거 위치의 리뷰
    디렉터리). 판정 분기의 test 보호를 주장하는 변경은 저장소 밖 독립 clone에서 바뀐 판정 module의 연산자 mutation sweep(비교·논리

@@ -98,7 +98,10 @@ SOURCE-MANIFEST 원본의 sha256 대조, view·기준 결속 대조(`plan-view-b
 `reviewerRole`, `warnings`, `criteriaSelection`, 2회차부터 `deltaScope`, checkout 조율 기록에 쓸 한 줄 `boardLine`, 구성원마다
 `reviewers[]`(`taskId`, 등록한 호출 전체 `invocationFile`, 짧은 `agentInput`, `specFile`, `packetFile`·`promptFile`·`runnerFile`·
 `inputsFile`)를 담고, 검사 출력은 `checks/`에, P2 계획의 바뀐 절 입력은 `<plan>.scope.diff`(SOURCE-MANIFEST 원본과 staged 파일의
-diff, subject `paths`에 더함)에 둡니다. Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이라 다른 출력이 섞여도 결과를
+diff, subject `paths`에 더함)에 둡니다. 계획 subject의 등급·참조·인용 검사 출력(`plan-shape-check.log`,
+`plan-reference-check-baseline.json`·`-view.json`·`plan-reference-check.json`, `citation-check.log`)은 모든 구성원의 read path(입력
+사본)이고 prompt에 그 경로를 적은 `Plan checks` 한 줄이 붙습니다. `--budget-check`도 같은 경로를 입력으로 세고, `--plan-*` 없는
+review의 prompt에는 그 줄이 없습니다. Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이라 다른 출력이 섞여도 결과를
 파일로 읽습니다. `review`나 `prepare`가 거부한 요청도 exit 1이고 `review-run.json`의 `error`에 사유가, 먼저 등록된 구성원이 있으면
 `registered`에 그 task id가 남습니다. 예상하지 못한 오류(Git·파일 쓰기 실패)도 같은 기록에 `unexpected: true`로 남고 stdout은
 `review-run failed error=…`입니다. Agent 호출과 조율 기록 쓰기는 Parent가 하고, Agent는 `invocationFile`의 invocation 전체로
