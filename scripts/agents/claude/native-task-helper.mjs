@@ -2046,6 +2046,11 @@ function reviewerPrompt(
             `- Reference paths ${subject.referencePaths.join(', ')}: unchanged background the change relies on. Read them as context; they are not the change under review.`,
           ]
         : []),
+      ...(subject.planChecks?.length
+        ? [
+            `- Plan checks ${subject.planChecks.map(shown).join(', ')}: the outputs of the deterministic checks review-run ran on the staged plans (shape, references against the baseline, citations); registration came only after each passed. They show what was checked, not whether the plan meets its requirements.`,
+          ]
+        : []),
     ]),
     ...tag('files', [
       ...(subject.responsePath
@@ -2365,6 +2370,8 @@ export function buildClaudeNativeReview(
     planFiles,
     // review-run only: the run's out directory when a runner record is carried (carriedFrom).
     carry,
+    // review-run --plan-* only: the outputs of the plan checks it ran (PLAN_CHECK_OUTPUTS), read paths of every member.
+    planChecks = [],
     // From round 4: the quality stop table file (review-stop-analysis/v1), a registration input only.
     stopAnalysis,
     // review-run --budget-check only: { syntheticPath } of an ignored path. Every prompt is built as registration builds
@@ -2482,6 +2489,7 @@ export function buildClaudeNativeReview(
       : []),
   ]);
   subject.deltaScope = laterParentRound ? deltaScope : null;
+  subject.planChecks = planChecks;
   const reviewerRole = selectReviewerRole({
     planGrade,
     round: subject.round,
@@ -2528,6 +2536,7 @@ export function buildClaudeNativeReview(
       ...(subject.responsePath ? [subject.responsePath] : []),
       ...subject.readPaths,
       ...runnerEvidence.records.flatMap((record) => record.outputPaths),
+      ...planChecks,
       ...subject.criteriaPaths,
       ...subject.context.inputs.filter((input) => input.path !== null).map((input) => input.path),
       ...(subject.previous ? [subject.previous.path] : []),
@@ -2615,8 +2624,14 @@ export function buildClaudeNativeReview(
             ...(packetPath ? [packetPath] : []),
           ]),
         ],
-        // The synthetic RED record's output does not exist yet; it is copied as an ignored input would be.
-        budgetCheck ? { [budgetCheck.syntheticPath]: BUDGET_DIGEST } : {},
+        // The synthetic RED record's output and the plan check outputs (the budget check runs no check) do not exist
+        // yet; they are copied as an ignored input would be.
+        budgetCheck
+          ? {
+              [budgetCheck.syntheticPath]: BUDGET_DIGEST,
+              ...Object.fromEntries(planChecks.map((path) => [path, BUDGET_DIGEST])),
+            }
+          : {},
       );
     } catch (error) {
       fail('invalid review request', [error.message]);
@@ -3084,6 +3099,20 @@ function writePlanScopeDiffs(root, plans, outPath) {
   }
   return planScopeDiffs;
 }
+// The deterministic checks review-run runs on staged plans (KNU-CFG D-KC-17): their outputs under <out>/checks/ are read
+// paths of the plan reviewer with one prompt line (registration and the budget check alike); a review without --plan-*
+// has neither.
+const PLAN_CHECK_OUTPUTS = [
+  'plan-shape-check.log',
+  'plan-reference-check-baseline.json',
+  'plan-reference-check-view.json',
+  'plan-reference-check.json',
+  'citation-check.log',
+];
+const planCheckPaths = (root, outPath, plans) =>
+  plans?.staged.length
+    ? PLAN_CHECK_OUTPUTS.map((name) => relative(root, join(root, outPath, 'checks', name)))
+    : [];
 const withScopeDiffs = (review, planScopeDiffs) =>
   planScopeDiffs.length
     ? {
@@ -3147,6 +3176,7 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
         planGrade,
         riskTrigger,
         planFiles,
+        planChecks: planCheckPaths(root, outPath, plans),
         budgetCheck: { syntheticPath: budgetSyntheticOutput(root) },
       },
       { root },
@@ -3563,6 +3593,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
         planGrade,
         riskTrigger,
         planFiles,
+        planChecks: planCheckPaths(root, outPath, plans),
       },
       { root },
     );
