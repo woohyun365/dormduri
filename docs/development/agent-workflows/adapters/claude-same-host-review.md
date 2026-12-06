@@ -155,8 +155,8 @@ readiness 리뷰는 이 필드를 쓰지 않습니다. Subject의 `request`·`ac
 거부합니다.
 
 `review`는 빠졌을 가능성이 큰 입력을 출력 `warnings`의 입력 완전성 경고로 알리고 등록은 막지 않습니다(advisory).
-`acceptance-not-in-requirement-sections`는 `requirementSections`를 준 subject의 acceptance 문장이 그 절 추출에 글자 그대로 없을 때,
-`lifecycle-draft-verification-missing`은 초안에 `Not tested` 줄이 있는 `## Verification` 절이 없을 때 나옵니다.
+`acceptance-not-in-requirement-sections`는 `requirementSections`를 준 subject의 acceptance 문장이 그 절 추출에도
+`requirementSources` 파일에도 글자 그대로 없을 때, `lifecycle-draft-verification-missing`은 초안에 `Not tested` 줄이 있는 `## Verification` 절이 없을 때 나옵니다.
 `layout-owner-not-in-read-paths`는 subject `paths` 아래 tracked·비ignored 파일이
 [workspace layout](../../../../scripts/artifacts/workspace-layout.knu.json) root 아래에 있는데 그 root의 규칙 owner 문서가 read path에
 없을 때, `policy-history-rule-not-in-read-paths`는 그 파일이 정책 문서 root 아래에 있는데 변경 이력 규칙을 가진 그 root의 규칙 owner
