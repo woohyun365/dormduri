@@ -296,6 +296,32 @@ test('the host never follows a name the container planted in the exchange direct
   assert.deepEqual(exchangeFiles(linked), []);
 });
 
+test('the host reads a question file of at most 1 MiB and goes on when it cannot create the answer', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'eval-exchange-test-'));
+  t.after(() => {
+    chmodSync(root, 0o755);
+    rmSync(root, { recursive: true, force: true });
+  });
+  const asking = JSON.stringify({ tool_name: QUESTION_TOOL, input: { questions } });
+  const padded = (bytes) => asking.padEnd(bytes, ' ');
+  writeFileSync(join(root, '1-0001.question.json'), padded(1024 * 1024));
+  writeFileSync(join(root, '1-0002.question.json'), padded(1024 * 1024 + 1));
+  const table = { schemaVersion: 1, answers: [{ match: ['WHICH'], answer: 'A' }] };
+  assert.deepEqual(answerPending(root, table), { questions: 1, outOfTable: 0 });
+  assert.deepEqual(JSON.parse(readFileSync(join(root, '1-0001.answer.json'), 'utf8')), {
+    answers: { 'Which?': 'A' },
+  });
+  assert.deepEqual(JSON.parse(readFileSync(join(root, '1-0002.answer.json'), 'utf8')), {
+    answers: {},
+  });
+  // A directory the host cannot write: the question is read and counted, the answer is not made, nothing throws.
+  writeFileSync(join(root, '1-0003.question.json'), asking);
+  chmodSync(root, 0o555);
+  assert.deepEqual(answerPending(root, table), { questions: 1, outOfTable: 0 });
+  // root ignores the mode, so the missing answer is only asserted for another user.
+  if (process.getuid?.() !== 0) assert.equal(existsSync(join(root, '1-0003.answer.json')), false);
+});
+
 test(
   'the answer server waits while the answer file is empty or partly written',
   { timeout: 10_000 },
@@ -440,16 +466,22 @@ test('collect finds the nearest project.json and the run plans under the given r
 
 test('hidden-test refuses a command that is not a non-empty list', async (t) => {
   const { repo } = repository(t);
-  for (const command of [[], 'node check.mjs'])
-    assert.equal(
-      (
-        await inContainer('hidden-test', ['--repo', repo], {
-          stdin: JSON.stringify({ target: 'check.mjs', contentBase64: encoded('x'), command }),
-        })
-      ).exitCode,
-      2,
+  // A valid cap, so the command is the only refused field.
+  for (const command of [[], 'node check.mjs']) {
+    const refused = await inContainer('hidden-test', ['--repo', repo], {
+      stdin: JSON.stringify({
+        target: 'check.mjs',
+        contentBase64: encoded('x'),
+        command,
+        seconds: 5,
+      }),
+    });
+    assert.deepEqual(
+      [refused.exitCode, JSON.parse(refused.stdout).error],
+      [2, 'command must be a list'],
       JSON.stringify(command),
     );
+  }
 });
 
 // A process that leaves a child of its own running: the child writes its pid to `pidFile` (and keeps `stdio`), then
@@ -535,13 +567,20 @@ const wrapper = (args, input = '') =>
 test('the executor wrapper passes stdin, stdout and the exit through and ends the group at the cap', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'eval-executor-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  const usage = 'usage: executor --seconds <cap> -- <command…>\n';
   for (const args of [
     ['--', 'node'],
-    ['--seconds', '0', '--', 'node'],
     ['--seconds', '1', 'node'],
     ['--seconds', '1', '--'],
-  ])
-    assert.equal(wrapper(args).status, 2, JSON.stringify(args));
+    ['--cap', '1', '--', process.execPath, '-e', ''],
+    ['--seconds', '1', 'x', process.execPath, '-e', ''],
+  ]) {
+    const refused = wrapper(args);
+    assert.deepEqual([refused.status, refused.stderr], [2, usage], JSON.stringify(args));
+  }
+  assert.equal(wrapper(['--seconds', '0', '--', 'node']).status, 2, 'a cap below 1 second');
+  // The shortest call: one command word and no arguments.
+  assert.equal(wrapper(['--seconds', '60', '--', 'true']).status, 0);
 
   const exited = wrapper(['--seconds', '60', '--', process.execPath, '-e', 'process.exit(3)']);
   assert.equal(exited.status, 3);

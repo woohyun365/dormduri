@@ -479,15 +479,46 @@ test('a success after a 429 is failure(cap) when the attempts together pass the 
   assert.equal(result.rateLimitRetries, 1);
 });
 
-for (const [name, attempt] of [
-  ['the time cap', { timedOut: true }],
-  ['the budget cap result', { result: { is_error: true, subtype: 'error_max_budget_usd' } }],
-  ['a reported cost above the cap', { result: { total_cost_usd: 5.01 } }],
+test('a 429 attempt that alone reports the cost cap starts no retry', async (t) => {
+  const limited = {
+    result: {
+      is_error: true,
+      subtype: 'error_during_execution',
+      api_error_status: 429,
+      total_cost_usd: 5,
+    },
+  };
+  const { run, sleeps, fake, output } = await setup(t, { attempts: [limited] });
+  const summary = await run();
+  const result = resultOf(output, summary);
+  assert.deepEqual(
+    [result.status, result.reason, result.detail],
+    ['failure', 'cap', 'cost cap over attempts'],
+  );
+  assert.deepEqual(sleeps, []);
+  assert.equal(fake.calls.length, 1);
+});
+
+for (const [name, attempt, detail] of [
+  ['the time cap', { timedOut: true }, 'time cap'],
+  [
+    'the budget cap result',
+    { result: { is_error: true, subtype: 'error_max_budget_usd' } },
+    'cost cap',
+  ],
+  // One attempt's cost above the cap is also the sum past the cap after the last attempt.
+  ['a reported cost above the cap', { result: { total_cost_usd: 5.01 } }, 'cost cap over attempts'],
 ])
-  test(`${name} gives failure(cap)`, async (t) => {
-    const { run } = await setup(t, { attempts: [attempt] });
+  test(`${name} gives failure(cap) and runs no hidden test`, async (t) => {
+    const { run, backend, output } = await setup(t, { attempts: [attempt] });
     const summary = await run();
-    assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], ['failure', 'cap']);
+    const result = resultOf(output, summary);
+    assert.deepEqual([result.status, result.reason, result.detail], ['failure', 'cap', detail]);
+    assert.equal(result.hiddenTest, null);
+    assert.equal(
+      backend.calls.some((call) => call.kind === 'exec' && call.command[2] === 'hidden-test'),
+      false,
+    );
   });
 
 test('a time-capped trial without a reported cost counts the cost cap in the ledger', async (t) => {
@@ -862,17 +893,6 @@ test('a failed collect turns a success into failure(collect-error) without the h
   assert.equal(result.detail, 'git diff failed');
   assert.equal(result.hiddenTest, null);
   assert.equal(existsSync(join(trialDirectory(output, summary), 'diff.patch')), false);
-});
-
-test('a time-capped trial stays failure(cap) and runs no hidden test', async (t) => {
-  const { run, backend, output } = await setup(t, { attempts: [{ timedOut: true, solve: false }] });
-  const summary = await run();
-  assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], ['failure', 'cap']);
-  assert.equal(resultOf(output, summary).hiddenTest, null);
-  assert.equal(
-    backend.calls.some((call) => call.kind === 'exec' && call.command[2] === 'hidden-test'),
-    false,
-  );
 });
 
 test('a hidden test past its cap is failure(hidden-test) with the time cap detail', async (t) => {
