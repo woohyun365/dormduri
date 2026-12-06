@@ -21,8 +21,9 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
    `quoteCheck.candidates`(`found`)만 evidence 후보로, `excluded`는 사유와 함께 제외로 남깁니다.
 4. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native settle --task <taskId> --judgment <absolute-template-path>)`로 판정합니다.
 
-`settle`은 결과 JSON 하나를 stdout에 쓰고, 거부도 그 JSON(`valid: false`·`errors`·`observationErrors`)과 exit 1로
-냅니다. 결과를 만들지 못한 오류(읽을 수 없는 task·입력)만 stdout 없이 stderr 한 줄과 exit 1입니다.
+`settle`은 결과를 만들면 결과 JSON 하나를 stdout에 쓰고, 판정 거부(`valid: false`·`errors`)와 관측 오류
+(`observationErrors`)는 그 JSON과 exit 1입니다. Judgment 입력 검사 거부(`invalid settle judgment: <사유>`)와 결과를 만들지 못한
+오류(읽을 수 없는 task·입력)는 결과 JSON 없이 stdout이 비고 stderr 한 줄과 exit 1입니다.
 
 ## Reviewer 종류
 
