@@ -64,7 +64,8 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
 ## 회차 처분 기록
 
 - 회차마다 `r<N>-adjudication.json`(`review-adjudication/v1`)을 계획 증거 위치에 써서
-  `node scripts/htyc.mjs common:review-adjudication <파일>`이 exit 0인지 확인합니다. Parent reviewer의 result는 `settle --task`
+  `node scripts/htyc.mjs common:review-adjudication <파일>`이 exit 0인지 확인합니다. PR 본문 처분 집계는 모든 회차 기록을 함께
+  준 출력의 summary 줄(처분별·심각도별 finding 수)에서 옮깁니다. Parent reviewer의 result는 `settle --task`
   출력 `resultPath`의 결과 파일이고 처분 기록 `reviews[].resultPath`에 그 경로를 적습니다. 출력 `response` 문자열을 그대로
   저장하지 않습니다(`review-result-unparsed`면 결과 없는 회차입니다). Native subject reviewer는 전달한 result를 그대로
   `r<N>-result.json`(그룹은 `r<N>-result-<i>.json`)으로 저장합니다. 처분 기록 `subject`는 회차와 무관한 변경 이름이고 같은 변경의

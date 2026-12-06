@@ -383,6 +383,9 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
 - `fixRef`와 `parent-checked` 경로 검사는 작성 때 검사와 ledger reader가 합니다. 작성 때 검사는
   `node scripts/htyc.mjs common:review-adjudication [--root <repo>] <파일>`입니다. 2회차 리뷰 입력과 builder 완료 그룹처럼
   저장소 root 없이 기록을 읽는 검사는 앞 규칙만 봅니다.
+- 작성 때 검사의 마지막 줄(`--json`이면 `summary`)은 기록·finding·위반 수와 처분별·심각도별 finding 수(`dispositions`·
+  `severities`, 나온 값만 계약 순서로)입니다. PR 본문 `Finding disposition` 줄의 처분 집계는 그 변경의 모든 회차 기록을 함께 준
+  출력에서 옮깁니다.
 
 ### 리뷰 측정
 
