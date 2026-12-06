@@ -110,7 +110,8 @@ test('a multi-reviewer round 1 record and a round 2 record with origins pass', (
     root,
   );
   assert.equal(code, 0);
-  assert.deepEqual(json(out).summary, { files: 2, findings: 4, violations: 0 });
+  const { files, findings, violations } = json(out).summary;
+  assert.deepEqual({ files, findings, violations }, { files: 2, findings: 4, violations: 0 });
 });
 
 // KNU-CFG 14③ goal 17: the summary counts the findings by disposition and by severity (the values found, in contract
