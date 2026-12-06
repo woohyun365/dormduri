@@ -29,7 +29,7 @@ GitHub repository setting은 tracked file과 별도의 control plane입니다. �
 | Required reviewer           | 0                                                                                                    | 1인 저장소에서 자기승인/bypass 의식을 만들지 않음                                                                                                                                                                   |
 | Vulnerability alerts        | enabled                                                                                              | dependency 취약점 발견 owner                                                                                                                                                                                        |
 | Dependabot security updates | disabled                                                                                             | 보안 PR은 Renovate가 `dev`로 연다                                                                                                                                                                                   |
-| Allow auto-merge            | enabled                                                                                              | Renovate가 non-major PR에 GitHub 자동 merge를 건다(`platformAutomerge`, #1142). `dev` 최신 branch 요구가 뒤처진 branch merge를 막음                                                                                 |
+| Allow auto-merge            | enabled                                                                                              | Renovate가 security·patch·minor·Docker digest PR에 GitHub 자동 merge를 건다(`platformAutomerge`, #1142). `dev` 최신 branch 요구가 뒤처진 branch merge를 막음                                                        |
 | Mend Portal Automated PRs   | ON                                                                                                   | Dashboard 승인 없이 non-major Renovate PR을 연다                                                                                                                                                                    |
 | Actions artifact retention  | 7일 기본, consumer별 더 짧게 검토                                                                    | 필요한 실패/재사용 evidence만 effective allowance 안에 유지                                                                                                                                                         |
 | Actions cache               | 10GB 이내; `refs/heads/dev`에 family(pnpm store·Next·Web TypeScript)마다 entry 하나, PR ref entry 0  | 저장은 `dev` push 전용 `cache-warm.yml`만 하고 PR run은 복원만 함([Monorepo CI architecture](../../architecture/platform/monorepo-ci.md#build와-cache-경계)); build 속도 surface; artifact/Packages와 별도 측정     |
@@ -143,7 +143,7 @@ reference를 보존하되, account allowance를 1GB로 축소하지 않습니다
 REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 
 gh api "repos/$REPO" \
-  --jq '{visibility,default_branch,allow_merge_commit,allow_squash_merge,allow_rebase_merge,allow_update_branch,delete_branch_on_merge,security_and_analysis}'
+  --jq '{visibility,default_branch,allow_merge_commit,allow_squash_merge,allow_rebase_merge,allow_auto_merge,allow_update_branch,delete_branch_on_merge,security_and_analysis}'
 gh api "repos/$REPO/actions/permissions"
 gh api "repos/$REPO/actions/permissions/workflow"
 gh api "repos/$REPO/actions/permissions/artifact-and-log-retention"

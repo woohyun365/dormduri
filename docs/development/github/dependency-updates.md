@@ -129,7 +129,7 @@ bounded resource retry와 exact-candidate fallback을 따른다.
 
 1. Mend Portal Dependency Updates를 OFF로 하거나 GitHub App을 Suspend한다.
 2. 자동 merge가 걸린 열린 Renovate PR을 찾아
-   (`gh pr list --author app/renovate --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest) | .number'`) PR마다
+   (`gh pr list --author app/renovate --limit 100 --json number,autoMergeRequest --jq '.[] | select(.autoMergeRequest) | .number'`) PR마다
    `gh pr merge <번호> --disable-auto`로 끄고, 같은 목록이 비었는지 다시 확인한다.
 3. 계속 멈출 group은 `renovate.json`에서 그 group의 `automerge`를 `false`로 바꾸는 사람 PR을 `dev`에 merge한 뒤 Renovate를
    다시 켠다. 이미 merge된 PR은 revert PR로 되돌린다.
@@ -188,7 +188,7 @@ manual branch에서 owner 파일(catalog·manifest·lockfile 또는 image·workf
 
 지속적인 provider 중단 또는 permission 변경으로 Renovate를 철회할 때만 다음 atomic rollback을 사용한다.
 
-1. Portal Dependency Updates를 중단한다.
+1. Portal Dependency Updates를 중단하고 열린 Renovate PR에 걸린 GitHub 자동 merge를 끈다([자동 merge 멈춤](#자동-merge-멈춤)).
 2. App을 Suspend 또는 repository access에서 제거한다.
 3. 하나의 `dev` PR에서 Renovate kill switch(또는 그 manager 끄기)와 그 ecosystem의 Dependabot owner 복원을 함께 수행한다.
    Renovate 전체를 철회하면 저장소 Settings의 Dependabot security updates도 다시 켠다.

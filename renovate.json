@@ -53,7 +53,7 @@
   "commitMessagePrefix": "chore(deps): 의존성",
   "packageRules": [
     {
-      "description": "Let Renovate squash-merge minor and patch updates, including vulnerability fixes, into dev once CI summary passes and the branch is up to date with dev. The automerge rules come first so a later group rule can set automerge to false for its group.",
+      "description": "Automerge minor and patch updates, including vulnerability fixes: Renovate sets GitHub auto-merge on the PR, which squash-merges it into dev once CI summary passes and the branch is up to date with dev. The automerge rules come first so a later group rule can set automerge to false for its group.",
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true
     },

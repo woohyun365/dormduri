@@ -21,7 +21,7 @@ Mend-hosted Renovate (base branch: dev)
 ├── nodenv manager (.node-version, node-image group with the Docker Node image)
 ├── custom.regex manager (workflow build tool images: `<NAME>_IMAGE` env value, tag@sha256 digest)
 ├── security updates from GitHub vulnerability alerts
-├── security·patch·minor·Docker digest: Renovate self-merge after CI summary
+├── security·patch·minor·Docker digest: GitHub auto-merge that Renovate sets (platformAutomerge), after CI summary on an up-to-date branch
 └── major: Dependency Dashboard approval (a security fix opens at once), human review
 
 GitHub Dependabot
@@ -264,7 +264,8 @@ Renovate와 같은 조합이다. Hosted Renovate는 Mend runtime의 Node로 실�
 Hosted provider나 한 manager를 중단할 때 기본 branch 설정에 owner가 없는 ecosystem이나 두 updater가 겹치는 ecosystem을
 만들지 않는다.
 
-1. Mend Portal에서 Automated PRs와 Dependency Updates를 중단해 Renovate 실행과 자동 merge를 먼저 멈춘다. Renovate 전체를
+1. Mend Portal에서 Automated PRs와 Dependency Updates를 중단해 Renovate 실행을 먼저 멈추고, 열린 Renovate PR에 걸린 GitHub
+   자동 merge를 끈다([자동 merge 멈춤](../../development/github/dependency-updates.md#자동-merge-멈춤)). Renovate 전체를
    철회하면 같은 날 저장소 Settings의 Dependabot security updates를 다시 켜 보안 PR owner를 복원한다.
 2. 필요하면 GitHub App repository access를 Suspend 또는 제거한다.
 3. 하나의 `dev` PR에서 그 manager 끄기(전체면 `renovate.json.enabled=false`)와 그 ecosystem의 `.github/dependabot.yml`
@@ -279,7 +280,7 @@ Hosted provider나 한 manager를 중단할 때 기본 branch 설정에 owner가
 - Dashboard 수동 승인 비용이 반복적으로 실제 update 가치보다 커진다.
 - Renovate가 한 ecosystem의 PR을 두 주기 넘게 만들지 못한다.
 - 같은 package의 security PR이 일주일에 두 번 넘게 merge되거나, 자동 merge된 PR이 `dev`를 깬다. 그 group의 자동 merge를
-  끈다.
+  끄고, 열린 그 group PR에 걸린 GitHub 자동 merge도 끈다.
 - Bot PR 하나가 merge까지 rebase로 CI를 세 번 넘게 다시 돌거나 생성부터 merge까지 일주일을 넘긴다.
 - pnpm catalog 또는 lockfile update semantics가 변경된다.
 - Renovate가 root `packageManager`와 CI `pnpm/action-setup` `version` 입력을 한 `pnpm-package-manager` branch로 묶지

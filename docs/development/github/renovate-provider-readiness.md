@@ -7,8 +7,8 @@
 [Dependency automation architecture](../../architecture/platform/dependency-automation.md), 일상 운영은
 [Dependency update operations](./dependency-updates.md)를 따른다.
 
-지금 상태: selected repository 하나에 설치되어 `dev` 대상 PR을 열고, security·patch·minor·Docker digest PR을 Renovate가
-스스로 merge한다. 아래는 운영 기준(목표 설정)이다. Repository config는 [base branch 설정 합치기](../../architecture/platform/dependency-automation.md#현재-구조)에 따라
+지금 상태: selected repository 하나에 설치되어 `dev` 대상 PR을 열고, security·patch·minor·Docker digest PR에 GitHub 자동
+merge를 걸어 CI 통과 뒤 merge되게 한다. 아래는 운영 기준(목표 설정)이다. Repository config는 [base branch 설정 합치기](../../architecture/platform/dependency-automation.md#현재-구조)에 따라
 `dev` merge 또는 기본 branch 승격 뒤, Portal 값은 Owner가 바꾼 뒤 효력을 가지며, Portal과 저장소
 Settings의 목표와 마지막 확인 값은 [Remote repository settings](./remote-repository-settings.md)가 기록한다.
 
@@ -123,7 +123,8 @@ Suspend, repository access 변경을 수행하지 않는다.
 
 ## NO-GO conditions
 
-다음 중 하나라도 발생하면 새 approval과 PR merge를 중단한다.
+다음 중 하나라도 발생하면 새 approval을 멈추고, 열린 Renovate PR에 걸린 GitHub 자동 merge를 끈다
+([자동 merge 멈춤](./dependency-updates.md#자동-merge-멈춤)).
 
 - App owner/slug가 `mend/renovate`가 아니다.
 - Repository access가 예상 외 저장소 또는 전체 계정으로 확장됐다.
@@ -134,11 +135,13 @@ Suspend, repository access 변경을 수행하지 않는다.
 - PR base가 `dev`가 아니다.
 - Major·GitHub Actions digest PR에 자동 merge가 걸리거나, `dev` ruleset의 최신 branch 요구(strict)가 꺼진다. 그러면 GitHub
   자동 merge가 뒤처진 branch를 merge할 수 있다.
+- `dev` ruleset의 required check `CI summary`가 빠지거나 이름이 바뀐다. GitHub 자동 merge는 required check만 기다리므로
+  CI를 거치지 않은 Renovate PR이 merge될 수 있다.
 
 ## Suspend, uninstall, rollback
 
 1. GitHub **Settings → Applications → Installed GitHub Apps → Renovate → Configure**에서 repository access를 제거하거나
-   Suspend한다.
+   Suspend하고, 열린 Renovate PR에 걸린 GitHub 자동 merge를 끈다([자동 merge 멈춤](./dependency-updates.md#자동-merge-멈춤)).
 2. 필요하면 App을 Uninstall한다.
 3. Authorized GitHub Apps에 별도 dashboard authorization이 있으면 함께 철회한다.
 4. `renovate.json.enabled=false`와 Dependabot ecosystem block 복원을 하나의 reviewed `dev` PR로 수행하고, 저장소 Settings의

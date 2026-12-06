@@ -415,7 +415,9 @@ check로 사용한다.
   [`dev` up-to-date gate evidence](../../evidence/ci/dev-up-to-date-gate-evidence.md)가 소유한다. `main`은 `dev`→`main` 승격
   PR만 받으므로 끈다.
 
-Check 이름이나 workflow/job 이름을 변경할 때 ruleset과 이 문서를 함께 갱신한다. Repository setting mutation은 tracked
+Check 이름이나 workflow/job 이름을 변경할 때 ruleset과 이 문서를 함께 갱신한다. Ruleset의 required check를 빼거나 바꾸는
+동안에는 열린 Renovate PR에 걸린 GitHub 자동 merge를 먼저 끈다. GitHub 자동 merge는 required check만 기다리기 때문이다
+([자동 merge 멈춤](../../development/github/dependency-updates.md#자동-merge-멈춤)). Repository setting mutation은 tracked
 source merge로 완료됐다고 주장하지 않고 `remote-repository-settings.md`의 read-only evidence로 확인한다.
 
 ## 변경 시 검증

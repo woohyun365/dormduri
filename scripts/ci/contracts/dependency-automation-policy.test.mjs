@@ -207,6 +207,12 @@ test('lets GitHub auto-merge squash non-major updates only when green and up to 
     [(config) => (config.platformAutomerge = false), /platformAutomerge must be true/u],
     [(config) => delete config.rebaseWhen, /rebaseWhen must keep/u],
     [(config) => (config.rebaseWhen = 'auto'), /rebaseWhen must keep/u],
+    [(config) => (config.digest = { automerge: true }), /digest must not override automerge/u],
+    [(config) => (config.patch = { rebaseWhen: 'never' }), /patch must not override rebaseWhen/u],
+    [
+      (config) => (config.lockFileMaintenance = { platformAutomerge: false }),
+      /lockFileMaintenance must not override platformAutomerge/u,
+    ],
     [(config) => (config.automergeStrategy = 'merge-commit'), /automergeStrategy must be squash/u],
     [(config) => (config.rebaseWhen = 'conflicted'), /rebaseWhen must keep/u],
     [(config) => (config.rebaseWhen = 'never'), /rebaseWhen must keep/u],
@@ -909,7 +915,7 @@ test('puts the root and CI pnpm pins on one dashboard approval line for every up
   );
 });
 
-test('gathers Renovate updates and automerge into the nightly KST window while security fixes merge at any time', () => {
+test('gathers Renovate branch creation and rebase into the nightly KST window while security fixes merge at any time', () => {
   const policy = validateHostedRenovateConfig(renovateConfig);
   const nightly = ['* 22-23,0-6 * * *'];
 
