@@ -189,15 +189,18 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    log마다 마지막 줄 전체 `exit=` 줄을 record `exit`와 대조하고(`exit-mismatch`), 그 앞의 줄 전체 `exit=` 줄이 0이 아닌데 record가
    0이면 `repeated-step-exit-hidden`으로 실패합니다. 한 묶음을 여러 번 실행했으면 실행마다 record를 나눕니다.
    0건으로 부재를 주장하는 검색은 같은 검색을 수정 전 판처럼 결과가 있어야 하는 대상에 돌린 양성 대조를 같은 record에 두고 그 exit
-   줄을 `control rg exit=0`처럼 적습니다(없으면 `runner-log-check`가 `absence-without-control` 경고). Ignored·hidden 경로의 부재
-   검색은 `rg --no-ignore --hidden`으로 합니다. macOS `git grep -E`의 `\b`는 조용히 0건이므로 낱말 경계 검색은 `rg`나
+   줄을 `control rg exit=0`처럼 적습니다(없으면 `runner-log-check`가 `absence-without-control` 경고). 검색을 pipe로 넘기면 검색
+   자신의 exit(`${PIPESTATUS[0]}`)를 적습니다(pipe 끝 명령의 exit 0에 결과 줄이 없으면 `pipe-exit-without-results` 경고).
+   Ignored·hidden 경로의 부재 검색은 `rg --no-ignore --hidden`으로 합니다(ignored root 아래 디렉터리를 `--no-ignore` 없이 검색한
+   `rg exit=1`은 `ignored-root-search` 경고). macOS `git grep -E`의 `\b`는 조용히 0건이므로 낱말 경계 검색은 `rg`나
    `git grep -P`로 합니다.
 2. 새 파일: snapshot은 HEAD 기준이라 stage와 무관하고 새 파일은 내용 digest로 들어가므로 stage하지 않습니다. Tracked 파일만
    보는 검사(`pnpm test:repo-policy`)가 새 파일을 보게 하려면 commit한 snapshot에서 실행하고, commit 전이면 저장소 밖 독립
    clone에서 새 파일을 add한 뒤 실행해 record로 남깁니다. 메인 checkout의 stage를 바꾸지 않습니다.
-3. RED 사유: RED 기록이 있으면 `red-reason-check.mjs`로 실패 사유를 대조합니다. 입력은 `node --test` spec reporter나 Vitest
-   기본 reporter의 자르지 않은 출력입니다. `no-failure-blocks`이거나 block이 `'test failed'`뿐이면 module 수준 오류가 block 밖에
-   찍힌 것이므로 `--test-isolation=none`으로 다시 실행합니다.
+3. RED 사유: RED 기록이 있으면 `red-reason-check.mjs`로 실패 사유를 대조합니다. 입력은 `node --test` spec reporter, Vitest
+   기본 reporter(TTY·pipe로 받은 non-TTY tree, `Unhandled Errors` 절 포함)나 Playwright list reporter의 자르지 않은 출력입니다.
+   `no-failure-blocks`이거나 block이 `'test failed'`뿐이면 module 수준 오류가 block 밖에 찍힌 것이므로
+   `--test-isolation=none`으로 다시 실행합니다.
 4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `citation-check.mjs`를 실행합니다(staged 계획 파일은 5단계의
    `review-run`이 실행합니다).
 5. 계획 리뷰 등급: 계획 리뷰면 등급을 선언하고 `plan-shape-check.mjs --revision`을 실행합니다(P0는 리뷰 없음, P1은 reviewer 없음.
@@ -219,8 +222,9 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    exit 0이 아니면 등록하지 않습니다. 출력은 `<out-dir>/checks/`에 남습니다. 경고는 `<out-dir>/checks/runner-log-check.json`의
    `warnings`에만 남고 등록은 이어지므로, 경고에 대응하려면 `review-run` 전에 같은 option으로 직접 실행해 `warning` 줄을 봅니다. `review`를 따로 실행할 때는 그 직전에 같은 option으로
    직접 실행하고 exit 0이 아니면 dispatch하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다. 이 실행은 같은 evidence의
-   record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다. 경고 `absence-without-control`은
-   exit를 바꾸지 않으니 양성 대조를 더하거나, 대조할 수 없으면 그 이유를 그 record의 log에 적습니다. 이어 쓴 record(`carriedFrom`)가
+   record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다. 경고(`absence-without-control`·
+   `pipe-exit-without-results`·`ignored-root-search`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색을 고쳐 다시 돌리고, 그럴 수
+   없으면 그 이유를 그 record의 log에 적습니다. 이어 쓴 record(`carriedFrom`)가
    있으면 `review-run`이 그 회차의 packet·runner 파일·입력 manifest·범위 기록으로 `<out-dir>/checks/carry-basis.json`을 써서
    `--carry-basis`로 넘깁니다. Basis에 그 회차가 없으면 `carry-basis-missing`, 그 회차 runner 파일 record와 다르거나 출력이 바뀌었으면
    `carried-record-mismatch`, log 첫 줄이 그 회차 header가 아니면 `carried-header-mismatch`, 그 회차 뒤 diff에 `.md`가 아닌 경로·새
