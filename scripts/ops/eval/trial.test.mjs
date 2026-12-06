@@ -17,15 +17,12 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import {
-  ANSWER_ARGS,
-  CONSTANT_ENV,
   CONTAINER,
   DEFAULT_ANSWER,
   EXCHANGE_DIRECTORY,
   HIDDEN_TEST_SECONDS,
   KEY_VARIABLE,
   LABELS,
-  OUTPUT_FORMAT_ARGS,
   RATE_LIMIT_BACKOFF_SECONDS,
 } from './constants.mjs';
 import { EvalError, checkJson, sha256 } from './files.mjs';
@@ -234,14 +231,30 @@ test('an input that keeps all four checks is not refused', async (t) => {
   assert.equal(resultOf(output, summary).hiddenTest.passed, true);
 });
 
-// The expected executor input of one trial, built from the spec and the runner-version constants alone (input channel
-// table): what the oracle compares the fake executor's observations with.
+// The input channel table's fixed values, written out here rather than read from the runner's constants, so a runner
+// that changes or adds one fails the oracle: the env row (the key, the sidecar DATABASE_URL, an empty HOME), the
+// output format and the question answer path.
+const TABLE_ENV = Object.freeze({
+  ANTHROPIC_API_KEY: TEST_KEY,
+  DATABASE_URL: 'postgresql://dormduri_dev:dormduri_dev_password@db:5432/dormduri',
+  HOME: '/eval-home',
+});
+const TABLE_OUTPUT_FORMAT_ARGS = Object.freeze(['--output-format', 'stream-json', '--verbose']);
+const TABLE_ANSWER_ARGS = Object.freeze([
+  '--mcp-config',
+  '/opt/eval/container/mcp.json',
+  '--permission-prompt-tool',
+  'mcp__eval__answer',
+]);
+
+// The expected executor input of one trial, built from the spec and the table values above alone: what the oracle
+// compares the fake executor's observations with.
 function expectedChannels(spec, stageDir) {
   const table = readJson(join(stageDir, spec.answerTable.path));
   return {
     args: [
       '-p',
-      ...OUTPUT_FORMAT_ARGS,
+      ...TABLE_OUTPUT_FORMAT_ARGS,
       '--model',
       spec.parent.model,
       '--effort',
@@ -250,9 +263,9 @@ function expectedChannels(spec, stageDir) {
       spec.parent.permissionMode,
       '--max-budget-usd',
       String(spec.caps.costUsd),
-      ...ANSWER_ARGS,
+      ...TABLE_ANSWER_ARGS,
     ],
-    env: { ...CONSTANT_ENV, [KEY_VARIABLE]: TEST_KEY },
+    env: { ...TABLE_ENV },
     prompt: readFileSync(join(stageDir, spec.instruction.path), 'utf8'),
     inputs: spec.trialInputs.map((input) => ({
       kind: input.kind,
@@ -316,7 +329,7 @@ const questions = [
   },
 ];
 
-test('the executor receives only spec values and runner constants, and the table answers', async (t) => {
+test('the executor receives only spec values and the channel table values, and the table answers', async (t) => {
   const { run, backend, fake, stage, output } = await setup(t, {
     attempts: [{ ask: [questions] }],
   });
@@ -358,7 +371,7 @@ test('the oracle flags a runner that adds an env variable or answers off the tab
   const expected = expectedChannels(spec, stageDir);
   const observed = {
     args: expected.args,
-    env: { ...expected.env, EXTRA: '1' },
+    env: { ...expected.env, FOO: '1' },
     prompt: expected.prompt,
     inputs: expected.inputs,
     answers: { 'What should total return for an empty list?': 'throw an error' },
@@ -549,7 +562,7 @@ test('an output without a key is exported with every record valid against its sc
   );
   const manifest = readJson(join(directory, 'manifest.json'));
   assert.equal(manifest.composeProject, `eval-r1-${summary.trials[0].trial}`);
-  assert.deepEqual(manifest.executorEnvNames, [KEY_VARIABLE, ...Object.keys(CONSTANT_ENV)].sort());
+  assert.deepEqual(manifest.executorEnvNames, Object.keys(TABLE_ENV).sort());
   assert.ok(manifest.allowedTools.includes('Bash'));
   const usage = readJson(join(directory, 'usage.json'));
   assert.equal(usage.attempts[0].result.total_cost_usd, resultLine().total_cost_usd);
