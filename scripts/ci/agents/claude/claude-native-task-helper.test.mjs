@@ -5004,6 +5004,19 @@ test('a later round of a Parent subject gets its scope from review-run (RL-P2 RE
   }
 });
 
+// KNU-CFG 14③ goal 16: a file new since the previous round has no committed digest; looking it up writes no git fatal
+// line to stderr, and the file still counts as new.
+test('a file new since the previous round leaves no git fatal line on stderr (KNU-CFG 14③ goal 16)', (t) => {
+  const full = roundTwo(t, (r) => writeFileSync(join(r.root, 'added.txt'), 'new'));
+  assert.equal(full.second.result.status, 0, full.second.result.stderr);
+  assert.equal(full.second.record.deltaScope.reason, 'new-file: added.txt');
+  assert.doesNotMatch(
+    full.second.result.stderr,
+    /^fatal: /mu,
+    'goal 16: the committed digest of a new file writes git stderr',
+  );
+});
+
 test('a delta names the files of the previous blocking findings beside the changed files', (t) => {
   const { r, run, write } = runFixture(t);
   const subject = { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', 'other.txt'] };
