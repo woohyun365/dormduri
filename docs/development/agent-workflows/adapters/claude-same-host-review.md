@@ -364,6 +364,9 @@ Parent reviewer의 `settle --task`는 응답을 결과 JSON으로 읽습니다. 
 모양의 JSON 객체(`schemaVersion` `cross-model-handoff/v1`, 같은 `packetId`, `verdict` 문자열, `findings` 배열)이면
 `.artifacts/tools/claude-review-packets/<reviewId>.result.json`에 한 번 쓰고 출력 `resultPath`에 그 경로를 둡니다. 읽지 못하면
 `resultPath`는 null이고 `observationErrors`에 `review-result-unparsed`(native subject 경로의 결과 없음과 같은 뜻)를 넣습니다.
+응답이 JSON이 아니면 출력 `resultParseError`에 JSON.parse 오류와 멈춘 자리(`at line <L> column <C> (offset <N>)`)를 둡니다. Native
+subject reviewer의 완료는 전달한 결과가 JSON이 아니면 같은 자리를 `review-result-unparsed: <오류>; at line …` 오류로 냅니다.
+JSON이지만 결과 template 모양이 아닌 응답은 자리 없이 `review-result-unparsed`입니다.
 처분 기록 `reviews[].resultPath`는 그 결과 파일이고, 출력 `response` 문자열을 그대로 저장하지 않습니다. 결과 파일과 닫힘 기록은
 packet을 처음 정산한 Parent reviewer task의 것입니다. 같은 packet을 가리키는 다른 Parent reviewer task(같은 reviewerSpec을 다시
 등록한 task)의 `settle --task`는 둘 다 쓰지 않고 `resultPath` null과 `review-packet-settled`를 냅니다. 다시 리뷰할 때는

@@ -165,7 +165,7 @@
   `(task readScope: <경로>, …)`(정렬한 앞 8개, 나머지는 `and <수> more`)가 붙습니다.
   또는 reviewer settle 출력 `readOutsidePaths`(read 범위 밖 Read 대상)에 경로가 있습니다.
 - Parent reviewer의 `settle --task` `observationErrors`에 `review-result-unparsed`나 `review-packet-settled`가 있고 출력
-  `resultPath`가 null입니다.
+  `resultPath`가 null입니다. 응답이 JSON이 아니면 출력 `resultParseError`가 멈춘 줄·열·offset을 적습니다.
 - 정산·완료가 `adapter/role/settings drift`로 거부됩니다. 또는 거부 없이 settle 결과의 `identityOutsideChanges`·
   `reviewInputOriginalsChanged`에 경로가 있습니다(기록만 남는 관측이고 결과는 유효).
 - Read-only subject(쓰기 범위 없음)를 review하려는데 다음 중 하나로 거부됩니다.
@@ -439,7 +439,8 @@
   사라짐, native subject reviewer 포함), `review-previous-result-changed`(prompt 기록이 결속한 helper 디렉터리의 직전 결과 파일이
   바뀌거나 사라짐)도 같습니다.
 - `review-result-unparsed`는 Parent reviewer 응답이 text 한 조각 전체가 이 review 결과 template 모양의 JSON 객체(같은
-  `packetId`, `verdict` 문자열, `findings` 배열)가 아닌 것입니다(code fence·앞뒤 문장·다른 packet id 포함). 응답에서 JSON을 손으로
+  `packetId`, `verdict` 문자열, `findings` 배열)가 아닌 것입니다(code fence·앞뒤 문장·다른 packet id 포함). JSON 문법 오류(잘못된
+  escape 등)는 `resultParseError`의 자리에서 확인합니다. 응답에서 JSON을 손으로
   잘라 결과로 쓰지 않고, 처분 기록 `reviews[].resultPath`에 응답 문자열을 저장하지 않습니다. 결과 없는 회차로 기록하고 `review-run`으로
   새 review를 만들어 재리뷰합니다(같은 reviewerSpec을 다시 등록하면 그 정산은 아래 `review-packet-settled`). 규칙은
   [정산 결과 파일과 packet 닫힘](../../agent-workflows/adapters/claude-same-host-review.md#정산-결과-파일과-packet-닫힘)이
