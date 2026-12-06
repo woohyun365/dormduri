@@ -293,23 +293,26 @@ const encoded = (text) => Buffer.from(text).toString('base64');
 
 test('apply-inputs refuses targets that are not a file path inside the copy and unknown kinds', async (t) => {
   const { repo } = repository(t);
+  // Each is refused for its own reason before anything is written or applied.
   const refused = [
-    { kind: 'copy', target: join(repo, 'inside.txt') },
-    { kind: 'copy', target: '.' },
-    { kind: 'apply', target: 'x.diff' },
-    { kind: 'other', target: null },
+    [{ kind: 'copy', target: join(repo, 'inside.txt') }, /^target outside the copy/u],
+    [{ kind: 'copy', target: '.' }, /^target outside the copy/u],
+    [{ kind: 'apply', target: 'x.diff' }, /^unknown input kind apply$/u],
+    [{ kind: 'other', target: null }, /^unknown input kind other$/u],
   ];
-  for (const input of refused) {
+  for (const [input, reason] of refused) {
     const run = await inContainer('apply-inputs', ['--repo', repo], {
       stdin: JSON.stringify({ inputs: [{ ...input, contentBase64: encoded('x') }] }),
     });
     assert.equal(run.exitCode, 2, JSON.stringify(input));
+    assert.match(JSON.parse(run.stdout).error, reason, JSON.stringify(input));
   }
   assert.equal(existsSync(join(repo, 'inside.txt')), false);
   const notJson = await inContainer('apply-inputs', ['--repo', repo], { stdin: 'not json' });
   assert.equal(notJson.exitCode, 2);
   const unknownOption = await inContainer('collect', ['--repo', repo, '--other', 'x'], {});
   assert.equal(unknownOption.exitCode, 2);
+  assert.equal(JSON.parse(unknownOption.stdout).error, 'unknown option --other');
 });
 
 test('collect finds the nearest project.json and the run plans under .artifacts', async (t) => {
@@ -386,35 +389,41 @@ test('the answer server denies a call of another tool or a request without a que
   assert.deepEqual(denied, ['Bash', QUESTION_TOOL]);
 });
 
-test('the answer server answers MCP messages when Claude Code starts it as a process', async () => {
-  const child = spawn(
-    process.execPath,
-    [join(import.meta.dirname, 'container/answer-server.mjs')],
-    {
-      stdio: ['pipe', 'pipe', 'inherit'],
-    },
-  );
-  const lines = [];
-  const done = new Promise((resolveDone) => {
-    createInterface({ input: child.stdout }).on('line', (line) => {
-      lines.push(JSON.parse(line));
-      if (lines.length === 2) {
-        child.stdin.end();
-        resolveDone();
-      }
+// A server that does not answer fails the test at its time limit instead of holding the test process open.
+test(
+  'the answer server answers MCP messages when Claude Code starts it as a process',
+  { timeout: 20_000 },
+  async (t) => {
+    const child = spawn(
+      process.execPath,
+      [join(import.meta.dirname, 'container/answer-server.mjs')],
+      {
+        stdio: ['pipe', 'pipe', 'inherit'],
+      },
+    );
+    t.after(() => child.kill());
+    const lines = [];
+    const done = new Promise((resolveDone) => {
+      createInterface({ input: child.stdout }).on('line', (line) => {
+        lines.push(JSON.parse(line));
+        if (lines.length === 2) {
+          child.stdin.end();
+          resolveDone();
+        }
+      });
     });
-  });
-  child.stdin.write(
-    `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })}\n`,
-  );
-  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' })}\n`);
-  await done;
-  assert.deepEqual(
-    lines.map((line) => line.id),
-    [1, 2],
-  );
-  assert.deepEqual(
-    lines[1].result.tools.map((tool) => tool.name),
-    [ANSWER_TOOL],
-  );
-});
+    child.stdin.write(
+      `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })}\n`,
+    );
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' })}\n`);
+    await done;
+    assert.deepEqual(
+      lines.map((line) => line.id),
+      [1, 2],
+    );
+    assert.deepEqual(
+      lines[1].result.tools.map((tool) => tool.name),
+      [ANSWER_TOOL],
+    );
+  },
+);

@@ -112,7 +112,7 @@ function check(schema, value, path, root, errors) {
       if (property) check(property, item, `${path}.${name}`, root, errors);
       else if (schema.additionalProperties === false)
         errors.push(`${path}: field ${name} is not in the schema`);
-      else if (schema.additionalProperties && typeof schema.additionalProperties === 'object')
+      else if (typeof schema.additionalProperties === 'object')
         check(schema.additionalProperties, item, `${path}.${name}`, root, errors);
     }
   }

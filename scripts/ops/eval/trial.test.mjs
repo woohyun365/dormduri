@@ -738,6 +738,22 @@ test('trials out of the record run order are refused before any trial', async (t
   assert.deepEqual(backend.calls, []);
 });
 
+// A record without its run order or spec list is not refused as a whole run: each trial's check 1 reports it.
+for (const field of ['runOrder', 'specs'])
+  test(`a record without ${field} leaves the run order to check 1 of each trial`, async (t) => {
+    const { run } = await setup(t, {
+      stage: {
+        conditions: (record) =>
+          Object.fromEntries(Object.entries(record).filter(([key]) => key !== field)),
+      },
+    });
+    const summary = await run();
+    assert.deepEqual(
+      [summary.trials[0].status, summary.trials[0].reason],
+      ['invalid', 'condition-drift'],
+    );
+  });
+
 test('the same spec under another path is a duplicate trial', async (t) => {
   const { run, stage, backend } = await setup(t);
   const copy = join(stage.stageDir, 'copy.json');

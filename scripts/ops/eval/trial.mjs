@@ -533,7 +533,8 @@ function checkRunOrder(conditionsPath, trials, concurrency) {
       return conditions.runOrder.indexOf(entry?.file);
     })
     .filter((position) => position >= 0);
-  if (positions.slice(1).some((position, index) => position < positions[index]))
+  const ordered = positions.toSorted((a, b) => a - b);
+  if (positions.some((position, index) => position !== ordered[index]))
     throw new EvalError('run-order', 'the trials do not follow the run order of the record');
 }
 
