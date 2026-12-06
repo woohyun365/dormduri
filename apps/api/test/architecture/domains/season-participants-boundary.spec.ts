@@ -77,6 +77,10 @@ const participantPublicSurfaces = {
 };
 const participantArchiveCaller = 'retention/archive-jobs/targets/archive-target-handlers.ts';
 const participantArchiveTarget = 'retention/season-profile-history-archive.handler';
+// Account deletion hold source (data-retention.md DR-R7), read only by the deletion transaction.
+const participantDeletionHoldCaller =
+  'users/account-deletion/account-deletion-hold-sources.query.ts';
+const participantDeletionHoldTarget = 'retention/participant-enforcement-record.query';
 
 function participantImportViolations(caller: string, source: string): string[] {
   if (caller.startsWith('season-participants/')) return [];
@@ -95,6 +99,8 @@ function participantImportViolations(caller: string, source: string): string[] {
     if (Object.hasOwn(participantPublicSurfaces, target)) return;
     // Source-owned archive handler is only consumed by this worker registry.
     if (caller === participantArchiveCaller && target === participantArchiveTarget) return;
+    if (caller === participantDeletionHoldCaller && target === participantDeletionHoldTarget)
+      return;
     violations.add(path);
   }
   function visit(node: ts.Node) {
@@ -262,6 +268,13 @@ describe('season-participants product architecture boundary', () => {
     expect(
       participantImportViolations('retention/archive-jobs/targets/other-handler.ts', registry),
     ).toContain(`season-participants/${participantArchiveTarget}`);
+    expect(existsSync(join(seasonParticipantsRoot, `${participantDeletionHoldTarget}.ts`))).toBe(
+      true,
+    );
+    const deletionHoldSources = readSource(join(apiSourceRoot, participantDeletionHoldCaller));
+    expect(
+      participantImportViolations('users/account-deletion/other.ts', deletionHoldSources),
+    ).toContain(`season-participants/${participantDeletionHoldTarget}`);
   });
 
   it('normalizes TS and extensionless paths without confusing a similarly named owner', () => {
@@ -292,6 +305,18 @@ describe('season-participants product architecture boundary', () => {
     expect(
       participantImportViolations('retention/archive-jobs/targets/other-handler.ts', source),
     ).toHaveLength(1);
+  });
+
+  it('limits the deletion hold source to the exact account deletion query', () => {
+    const source = `import { hasParticipantEnforcementRecordSinceTx } from '../../season-participants/retention/participant-enforcement-record.query.js';`;
+    expect(participantImportViolations(participantDeletionHoldCaller, source)).toEqual([]);
+    expect(
+      participantImportViolations(
+        'users/account-deletion/request-account-deletion.command.ts',
+        source,
+      ),
+    ).toHaveLength(1);
+    expect(participantImportViolations('matches/requests/consumer.ts', source)).toHaveLength(1);
   });
 
   it('preserves owner-internal imports and ignores comments or ordinary strings', () => {

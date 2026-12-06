@@ -98,7 +98,10 @@ SOURCE-MANIFEST 원본의 sha256 대조, view·기준 결속 대조(`plan-view-b
 `reviewerRole`, `warnings`, `criteriaSelection`, 2회차부터 `deltaScope`, checkout 조율 기록에 쓸 한 줄 `boardLine`, 구성원마다
 `reviewers[]`(`taskId`, 등록한 호출 전체 `invocationFile`, 짧은 `agentInput`, `specFile`, `packetFile`·`promptFile`·`runnerFile`·
 `inputsFile`)를 담고, 검사 출력은 `checks/`에, P2 계획의 바뀐 절 입력은 `<plan>.scope.diff`(SOURCE-MANIFEST 원본과 staged 파일의
-diff, subject `paths`에 더함)에 둡니다. Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이라 다른 출력이 섞여도 결과를
+diff, subject `paths`에 더함)에 둡니다. 계획 subject의 등급·참조·인용 검사 출력(`plan-shape-check.log`,
+`plan-reference-check-baseline.json`·`-view.json`·`plan-reference-check.json`, `citation-check.log`)은 모든 구성원의 read path(입력
+사본)이고 prompt에 그 경로를 적은 `Plan checks` 한 줄이 붙습니다. `--budget-check`도 같은 경로를 입력으로 세고, `--plan-*` 없는
+review의 prompt에는 그 줄이 없습니다. Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이라 다른 출력이 섞여도 결과를
 파일로 읽습니다. `review`나 `prepare`가 거부한 요청도 exit 1이고 `review-run.json`의 `error`에 사유가, 먼저 등록된 구성원이 있으면
 `registered`에 그 task id가 남습니다. 예상하지 못한 오류(Git·파일 쓰기 실패)도 같은 기록에 `unexpected: true`로 남고 stdout은
 `review-run failed error=…`입니다. Agent 호출과 조율 기록 쓰기는 Parent가 하고, Agent는 `invocationFile`의 invocation 전체로
@@ -155,8 +158,8 @@ readiness 리뷰는 이 필드를 쓰지 않습니다. Subject의 `request`·`ac
 거부합니다.
 
 `review`는 빠졌을 가능성이 큰 입력을 출력 `warnings`의 입력 완전성 경고로 알리고 등록은 막지 않습니다(advisory).
-`acceptance-not-in-requirement-sections`는 `requirementSections`를 준 subject의 acceptance 문장이 그 절 추출에 글자 그대로 없을 때,
-`lifecycle-draft-verification-missing`은 초안에 `Not tested` 줄이 있는 `## Verification` 절이 없을 때 나옵니다.
+`acceptance-not-in-requirement-sections`는 `requirementSections`를 준 subject의 acceptance 문장이 그 절 추출에도
+`requirementSources` 파일에도 글자 그대로 없을 때, `lifecycle-draft-verification-missing`은 초안에 `Not tested` 줄이 있는 `## Verification` 절이 없을 때 나옵니다.
 `layout-owner-not-in-read-paths`는 subject `paths` 아래 tracked·비ignored 파일이
 [workspace layout](../../../../scripts/artifacts/workspace-layout.knu.json) root 아래에 있는데 그 root의 규칙 owner 문서가 read path에
 없을 때, `policy-history-rule-not-in-read-paths`는 그 파일이 정책 문서 root 아래에 있는데 변경 이력 규칙을 가진 그 root의 규칙 owner
@@ -364,6 +367,9 @@ Parent reviewer의 `settle --task`는 응답을 결과 JSON으로 읽습니다. 
 모양의 JSON 객체(`schemaVersion` `cross-model-handoff/v1`, 같은 `packetId`, `verdict` 문자열, `findings` 배열)이면
 `.artifacts/tools/claude-review-packets/<reviewId>.result.json`에 한 번 쓰고 출력 `resultPath`에 그 경로를 둡니다. 읽지 못하면
 `resultPath`는 null이고 `observationErrors`에 `review-result-unparsed`(native subject 경로의 결과 없음과 같은 뜻)를 넣습니다.
+응답이 JSON이 아니면 출력 `resultParseError`에 JSON.parse 오류와 멈춘 자리(`at line <L> column <C> (offset <N>)`)를 둡니다. Native
+subject reviewer의 완료는 전달한 결과가 JSON이 아니면 같은 자리를 `review-result-unparsed: <오류>; at line …` 오류로 냅니다.
+JSON이지만 결과 template 모양이 아닌 응답은 자리 없이 `review-result-unparsed`입니다.
 처분 기록 `reviews[].resultPath`는 그 결과 파일이고, 출력 `response` 문자열을 그대로 저장하지 않습니다. 결과 파일과 닫힘 기록은
 packet을 처음 정산한 Parent reviewer task의 것입니다. 같은 packet을 가리키는 다른 Parent reviewer task(같은 reviewerSpec을 다시
 등록한 task)의 `settle --task`는 둘 다 쓰지 않고 `resultPath` null과 `review-packet-settled`를 냅니다. 다시 리뷰할 때는

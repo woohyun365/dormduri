@@ -4451,6 +4451,33 @@ test('review gives no completeness warning when the inputs are complete (RL-P2 R
   assert.ok(review.reviewerPrompt.includes(review.verificationFile.path));
 });
 
+test('an acceptance sentence found as written in a requirement source is not warned (KNU-CFG 목표 15)', (t) => {
+  const sections = [{ path: 'docs/plan.md', headings: ['Acceptance'] }];
+  const source = '.artifacts/plans/helper-test/request/acceptance-source.md';
+  const r = warningRepo(t);
+  mkdirSync(join(r.root, dirname(source)), { recursive: true });
+  writeFileSync(join(r.root, source), '# 사용자 요구\n\n- the user asked for this sentence\n');
+  const warned = (acceptance) =>
+    (
+      parentReview(r, {
+        ...SMALL_PARENT_SUBJECT,
+        acceptance,
+        requirementSections: sections,
+        requirementSources: [source],
+      }).warnings ?? []
+    ).filter((warning) => warning.startsWith('acceptance-not-in-requirement-sections:'));
+  // A sentence in the named sections or in a requirement source is found as written.
+  assert.deepEqual(warned(['sample.txt updated', 'the user asked for this sentence']), []);
+  // A sentence in neither still warns, by its own index alone.
+  const missing = warned([
+    'sample.txt updated',
+    'the user asked for this sentence',
+    'a sentence written nowhere',
+  ]);
+  assert.equal(missing.length, 1, missing.join(' | '));
+  assert.match(missing[0], /^acceptance-not-in-requirement-sections: acceptance\[2\] not found/u);
+});
+
 test('a Verification extract changed after registration fails the settlement', (t) => {
   const r = warningRepo(t);
   const review = parentReview(r, { ...SMALL_PARENT_SUBJECT, lifecycleDraft: 'docs/pr-full.md' });
@@ -4947,6 +4974,40 @@ test('review-run writes the changed sections of a P2 plan as its scope diff (RL-
   assert.ok(existsSync(join(r.root, copies, diff)), spec.readScope.join(','));
 });
 
+// KNU-CFG 목표 14 (D-KC-17): the deterministic plan checks review-run ran are review inputs of a plan subject.
+const PLAN_CHECK_NAMES = [
+  'plan-shape-check',
+  'plan-reference-check:baseline',
+  'plan-reference-check:view',
+  'plan-reference-check',
+  'citation-check',
+];
+test('review-run hands a plan reviewer its plan check outputs as read paths and one prompt line (KNU-CFG 목표 14)', (t) => {
+  const { r, run } = planFixture(t, 'A sentence added to the scope.');
+  const { result, record } = run(1, PLAN_ARGS);
+  assert.equal(result.status, 0, result.stderr);
+  const outputs = PLAN_CHECK_NAMES.map(
+    (name) => record.checks.find((check) => check.name === name)?.outputPath,
+  );
+  assert.ok(outputs.every(Boolean), JSON.stringify(record.checks));
+  const spec = JSON.parse(readFileSync(join(r.root, record.reviewers[0].specFile), 'utf8'));
+  const copies = spec.readScope.find((path) => path.endsWith('.inputs'));
+  const missing = outputs.filter((path) => !existsSync(join(r.root, copies ?? '', path)));
+  assert.deepEqual(missing, [], `plan check outputs not in the read paths: ${missing.join(', ')}`);
+  const lines = spec.prompt.split('\n').filter((line) => line.startsWith('- Plan checks '));
+  assert.equal(lines.length, 1, 'one plan checks prompt line');
+  for (const path of outputs) assert.ok(lines[0].includes(`${copies}/${path}`), lines[0]);
+  // A review-run without --plan-* has neither.
+  const plain = runFixture(t);
+  const without = plain.run(1);
+  assert.equal(without.result.status, 0, without.result.stderr);
+  const plainSpec = JSON.parse(
+    readFileSync(join(plain.r.root, without.record.reviewers[0].specFile), 'utf8'),
+  );
+  assert.ok(!plainSpec.prompt.includes('Plan checks'), 'no plan checks line without --plan-*');
+  assert.ok(!existsSync(join(plain.r.root, without.out, 'checks/plan-shape-check.log')));
+});
+
 // A later round: review-run compares the tree with the previous round's record and names the scope.
 function roundTwo(t, change, args = []) {
   const { r, run, write } = runFixture(t);
@@ -5002,6 +5063,19 @@ test('a later round of a Parent subject gets its scope from review-run (RL-P2 RE
     ).prompt;
     assert.match(prompt, /^- Review round 2: read the full scope again \(/mu);
   }
+});
+
+// KNU-CFG 14③ goal 16: a file new since the previous round has no committed digest; looking it up writes no git fatal
+// line to stderr, and the file still counts as new.
+test('a file new since the previous round leaves no git fatal line on stderr (KNU-CFG 14③ goal 16)', (t) => {
+  const full = roundTwo(t, (r) => writeFileSync(join(r.root, 'added.txt'), 'new'));
+  assert.equal(full.second.result.status, 0, full.second.result.stderr);
+  assert.equal(full.second.record.deltaScope.reason, 'new-file: added.txt');
+  assert.doesNotMatch(
+    full.second.result.stderr,
+    /^fatal: /mu,
+    'goal 16: the committed digest of a new file writes git stderr',
+  );
 });
 
 test('a delta names the files of the previous blocking findings beside the changed files', (t) => {
@@ -5410,6 +5484,25 @@ test('settle --task writes a Parent reviewer result file or names an unparsed re
       false,
     );
   }
+});
+
+// KNU-CFG 14③ goal 19: a Parent reviewer response that is not JSON is review-result-unparsed with where JSON.parse
+// stopped (line, column and offset); a parsed result names no parse error.
+test('settle --task names where an unparsed Parent reviewer response stops being JSON (KNU-CFG 14③ goal 19)', (t) => {
+  const parsed = settledParentReview(t);
+  assert.equal(Object.hasOwn(parsed.status, 'resultParseError'), false, 'a parsed result');
+  const pretty = (template) => JSON.stringify(template, null, 2).replace('"PASS"', '"PA\\qSS"');
+  const unparsed = settledParentReview(t, { response: pretty });
+  const text = unparsed.status.response;
+  const offset = text.indexOf('\\q') + 1;
+  const line = text.slice(0, offset).split('\n').length;
+  const column = offset - text.lastIndexOf('\n', offset - 1);
+  assert.ok(unparsed.status.observationErrors.includes('review-result-unparsed'));
+  assert.equal(
+    unparsed.status.resultParseError,
+    `Bad escaped character in JSON at position ${offset} (line ${line} column ${column}); at line ${line} column ${column} (offset ${offset})`,
+    'goal 19: the settle output names no parse position',
+  );
 });
 
 // P6 ② RED 4: a finished reviewer settlement closes its packet: settle --task of a Parent reviewer and the judgment
@@ -6170,9 +6263,14 @@ test('the --hook --review-read command prints the hook decision (P6 ④ RED 4)',
 });
 
 test('settlement leaves out the searches the review-read hook denied and only those (P6 ④ RED 4)', (t) => {
+  // The path-less Grep (toolu_1) has the deny result in the transcript (KNU-CFG 14③ goal 18).
   const tools = (review, root) => [
     { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
-    { name: 'Grep', input: { pattern: 'x' } },
+    {
+      name: 'Grep',
+      input: { pattern: 'x' },
+      denial: 'KNU review read: a Grep without a path searches the whole repository',
+    },
     { name: 'Grep', input: { pattern: 'x', path: join(root, 'sample.txt') } },
   ];
   // The path-less Grep (toolu_1) was denied and recorded: the judgment stays over the dependencies.
@@ -6201,6 +6299,93 @@ test('settlement leaves out the searches the review-read hook denied and only th
     const status = run.complete();
     assert.equal(status.dependencyJudgment.basis, 'repository');
   }
+});
+
+// KNU-CFG 14③ goal 18: a denial line counts only when the transcript result of that tool use is the hook's denial. When
+// the hook appended its line and ended before its answer, the search ran: it stays under the repository-wide judgment
+// with a named reason, as does a recorded search whose result is missing.
+test('a recorded denial whose transcript result is not that denial counts as a search that ran (KNU-CFG 14③ goal 18)', (t) => {
+  const tools = (grep) => (review, root) => [
+    { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
+    { name: 'Grep', input: { pattern: 'x' }, ...grep },
+    { name: 'Grep', input: { pattern: 'x', path: join(root, 'sample.txt') } },
+  ];
+  const settled = (grep) => {
+    const run = reviewReadRun(t, { tools: tools(grep) });
+    const denial = run.guard(run.event('Grep', { pattern: 'x' }, { tool_use_id: 'toolu_1' }));
+    return {
+      denial: denial.hookSpecificOutput.permissionDecisionReason,
+      judgment: run.complete().dependencyJudgment,
+    };
+  };
+  const ran = (judgment) => ({ basis: judgment.basis, reason: judgment.reason });
+  // A successful result (the call ran) and no result at all.
+  const succeeded = settled({});
+  // The denial result in the transcript: left out, the judgment stays over the dependencies.
+  assert.equal(
+    settled({ denial: succeeded.denial }).judgment.basis,
+    'dependency',
+    'the denial result',
+  );
+  assert.deepEqual(
+    [ran(succeeded.judgment), ran(settled({ result: null }).judgment)],
+    [
+      { basis: 'repository', reason: 'read-denial-unconfirmed:Grep' },
+      { basis: 'repository', reason: 'read-denial-unconfirmed:Grep' },
+    ],
+    'goal 18: a recorded denial whose search ran is left out of the judgment',
+  );
+});
+
+test('a recorded denial counts only for an error result that carries the hook deny reason, as text or text parts (KNU-CFG 14③ goal 18)', (t) => {
+  const settled = (grep) => {
+    const run = reviewReadRun(t, {
+      tools: (review, root) => [
+        { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
+        { name: 'Grep', input: { pattern: 'x' }, ...grep },
+      ],
+    });
+    const denial = run.guard(run.event('Grep', { pattern: 'x' }, { tool_use_id: 'toolu_1' }));
+    return {
+      denial: denial.hookSpecificOutput.permissionDecisionReason,
+      judgment: run.complete().dependencyJudgment,
+    };
+  };
+  const { denial } = settled({});
+  const judged = (grep) => {
+    const { judgment } = settled(grep);
+    return [judgment.basis, judgment.reason];
+  };
+  assert.equal(judged({ denial, parts: true })[0], 'dependency', 'the denial as text parts');
+  for (const [label, grep] of [
+    ['a successful result that quotes the deny reason', { result: denial }],
+    ['an error result without the deny reason', { denial: 'Grep is not allowed here' }],
+  ])
+    assert.deepEqual(judged(grep), ['repository', 'read-denial-unconfirmed:Grep'], label);
+});
+
+test('of two recorded denials whose searches ran, the first in the transcript is the reason (KNU-CFG 14③ goal 18)', (t) => {
+  const run = reviewReadRun(t, {
+    tools: (review, root) => [
+      { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
+      { name: 'Grep', input: { pattern: 'x' } },
+      { name: 'Glob', input: { pattern: '*' } },
+    ],
+  });
+  for (const [tool, input, id] of [
+    ['Grep', { pattern: 'x' }, 'toolu_1'],
+    ['Glob', { pattern: '*' }, 'toolu_2'],
+  ])
+    assert.equal(
+      run.guard(run.event(tool, input, { tool_use_id: id })).hookSpecificOutput?.permissionDecision,
+      'deny',
+      tool,
+    );
+  const judgment = run.complete().dependencyJudgment;
+  assert.deepEqual(
+    [judgment.basis, judgment.reason],
+    ['repository', 'read-denial-unconfirmed:Grep'],
+  );
 });
 
 test('settlement records the reads outside allowedReadPaths and keeps its judgment (P6 ④ RED 5)', (t) => {
@@ -6265,20 +6450,23 @@ function readRoleSpec(r, role, readScope) {
 }
 // Dispatches the task, calls the read boundary hook as the role's frontmatter hook would for the child's first call
 // (tool use id toolu_0 of writeChildTranscript), lets the Parent edit `edit` during the run, records the completion
-// whose child transcript holds `tools` and settles it.
+// whose child transcript holds `tools` and settles it. A first call the hook denied has the deny result in the
+// transcript, as Claude Code writes it (KNU-CFG 14③ goal 18).
 function readRoleRun(t, role, tools, { edit = 'other.txt', hookAgent, readScope } = {}) {
   const r = readRoleRepo(t, readScope ?? []);
   const prepared = prepareClaudeNativeTask(readRoleSpec(r, role, readScope), { root: r.root });
   dispatch(r, prepared, 'read-1');
   const agentId = 'read-1-agent';
-  const transcriptPath = writeChildTranscript(r.root, {
-    sessionId: r.sessionId,
-    agentId,
-    prompt: prepared.invocation.prompt,
-    model: prepared.registerInput.expectedResolvedModel,
-    effort: ROLE_EFFORT[role],
-    tools,
-  });
+  const transcript = (calls) =>
+    writeChildTranscript(r.root, {
+      sessionId: r.sessionId,
+      agentId,
+      prompt: prepared.invocation.prompt,
+      model: prepared.registerInput.expectedResolvedModel,
+      effort: ROLE_EFFORT[role],
+      tools: calls,
+    });
+  const transcriptPath = transcript(tools);
   const hook = sessionModule.guardClaudeReviewRead(
     {
       hook_event_name: 'PreToolUse',
@@ -6294,6 +6482,11 @@ function readRoleRun(t, role, tools, { edit = 'other.txt', hookAgent, readScope 
     },
     { root: r.root },
   );
+  if (decision(hook) === 'deny')
+    transcript([
+      { ...tools[0], denial: hook.hookSpecificOutput.permissionDecisionReason },
+      ...tools.slice(1),
+    ]);
   writeFileSync(join(r.root, edit), 'parent edit during the run\n');
   handleClaudeNativeSessionEvent(
     {
@@ -6924,9 +7117,11 @@ const denialRow = (toolUseId) =>
     reason: 'without-path',
     at: '2026-11-23T00:00:00Z',
   });
+// The path-less Grep (toolu_1) has the deny result the review-read hook gives it (KNU-CFG 14③ goal 18).
+const PATHLESS_DENIAL = 'KNU review read: a Grep without a path searches the whole repository';
 const packetAndPathlessGrep = (review, root) => [
   { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
-  { name: 'Grep', input: { pattern: 'x' } },
+  { name: 'Grep', input: { pattern: 'x' }, denial: PATHLESS_DENIAL },
 ];
 test('a denial record is used only when every line is an object with a tool use id, and a blank line is skipped (P6 ④ sweep)', (t) => {
   const basisWith = (text) => {

@@ -62,6 +62,7 @@ import {
   safePath,
   literalPathspec,
   gitIgnored,
+  claudeJsonFailure,
   claudeReviewInputs,
   claudeReviewInputCopiesDirectory,
   claudeReviewInputErrors,
@@ -1648,12 +1649,19 @@ function evidenceSourceWarnings(root, subject, runnerEvidence, selectionBasisRef
 function completenessWarnings(root, subject, verification, evidence = {}) {
   const warnings = [];
   if (subject.requirements) {
+    // The named section extract and each requirement source file are the texts an acceptance sentence comes from.
+    const texts = [
+      subject.requirements,
+      ...subject.requirementSources.map((path) => readSourceText(root, path)),
+    ];
     const missing = subject.acceptance
-      .map((sentence, index) => (subject.requirements.includes(sentence.trim()) ? null : index))
+      .map((sentence, index) =>
+        texts.some((text) => text.includes(sentence.trim())) ? null : index,
+      )
       .filter((index) => index !== null);
     if (missing.length)
       warnings.push(
-        `acceptance-not-in-requirement-sections: ${missing.map((index) => `acceptance[${index}]`).join(', ')} not found in the named sections as written; copy the plan sentences unchanged`,
+        `acceptance-not-in-requirement-sections: ${missing.map((index) => `acceptance[${index}]`).join(', ')} not found in the named sections or requirement sources as written; copy the plan sentences unchanged`,
       );
   }
   if (subject.lifecycleDraft !== undefined && !/Not tested/u.test(verification ?? ''))
@@ -2038,6 +2046,11 @@ function reviewerPrompt(
             `- Reference paths ${subject.referencePaths.join(', ')}: unchanged background the change relies on. Read them as context; they are not the change under review.`,
           ]
         : []),
+      ...(subject.planChecks?.length
+        ? [
+            `- Plan checks ${subject.planChecks.map(shown).join(', ')}: the outputs of the deterministic checks review-run ran on the staged plans (shape, references against the baseline, citations); registration came only after each passed. They show what was checked, not whether the plan meets its requirements.`,
+          ]
+        : []),
     ]),
     ...tag('files', [
       ...(subject.responsePath
@@ -2100,11 +2113,13 @@ function reviewerPrompt(
 // The working tree a round was reviewed at, small enough to keep per review: HEAD and the content
 // digest of every file that differs from it (tracked changes and untracked files, never ignored ones).
 const SCOPE_SCHEMA = 'claude-review-scope/v1';
-const gitOutput = (root, args) =>
+// A lookup that may fail on purpose passes quiet, so git's stderr stays in the thrown error instead of the terminal.
+const gitOutput = (root, args, { quiet = false } = {}) =>
   execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], {
     cwd: root,
     maxBuffer: 64 * 1024 * 1024,
     timeout: 10000,
+    ...(quiet ? { stdio: ['ignore', 'pipe', 'pipe'] } : {}),
   });
 const contentDigest = (bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 // A file's content as Git stores it: a symlink by its link text. Null when it is not there.
@@ -2117,9 +2132,10 @@ function workingFileDigest(root, path) {
     return null;
   }
 }
+// A file new since that commit has none: the git lookup fails quietly (KNU-CFG 14③ goal 16).
 function committedFileDigest(root, commit, path) {
   try {
-    return contentDigest(gitOutput(root, ['show', `${commit}:${path}`]));
+    return contentDigest(gitOutput(root, ['show', `${commit}:${path}`], { quiet: true }));
   } catch {
     return null;
   }
@@ -2354,6 +2370,8 @@ export function buildClaudeNativeReview(
     planFiles,
     // review-run only: the run's out directory when a runner record is carried (carriedFrom).
     carry,
+    // review-run --plan-* only: the outputs of the plan checks it ran (PLAN_CHECK_OUTPUTS), read paths of every member.
+    planChecks = [],
     // From round 4: the quality stop table file (review-stop-analysis/v1), a registration input only.
     stopAnalysis,
     // review-run --budget-check only: { syntheticPath } of an ignored path. Every prompt is built as registration builds
@@ -2471,6 +2489,7 @@ export function buildClaudeNativeReview(
       : []),
   ]);
   subject.deltaScope = laterParentRound ? deltaScope : null;
+  subject.planChecks = planChecks;
   const reviewerRole = selectReviewerRole({
     planGrade,
     round: subject.round,
@@ -2517,6 +2536,7 @@ export function buildClaudeNativeReview(
       ...(subject.responsePath ? [subject.responsePath] : []),
       ...subject.readPaths,
       ...runnerEvidence.records.flatMap((record) => record.outputPaths),
+      ...planChecks,
       ...subject.criteriaPaths,
       ...subject.context.inputs.filter((input) => input.path !== null).map((input) => input.path),
       ...(subject.previous ? [subject.previous.path] : []),
@@ -2604,8 +2624,14 @@ export function buildClaudeNativeReview(
             ...(packetPath ? [packetPath] : []),
           ]),
         ],
-        // The synthetic RED record's output does not exist yet; it is copied as an ignored input would be.
-        budgetCheck ? { [budgetCheck.syntheticPath]: BUDGET_DIGEST } : {},
+        // The synthetic RED record's output and the plan check outputs (the budget check runs no check) do not exist
+        // yet; they are copied as an ignored input would be.
+        budgetCheck
+          ? {
+              [budgetCheck.syntheticPath]: BUDGET_DIGEST,
+              ...Object.fromEntries(planChecks.map((path) => [path, BUDGET_DIGEST])),
+            }
+          : {},
       );
     } catch (error) {
       fail('invalid review request', [error.message]);
@@ -3073,6 +3099,20 @@ function writePlanScopeDiffs(root, plans, outPath) {
   }
   return planScopeDiffs;
 }
+// The deterministic checks review-run runs on staged plans (KNU-CFG D-KC-17): their outputs under <out>/checks/ are read
+// paths of the plan reviewer with one prompt line (registration and the budget check alike); a review without --plan-*
+// has neither.
+const PLAN_CHECK_OUTPUTS = [
+  'plan-shape-check.log',
+  'plan-reference-check-baseline.json',
+  'plan-reference-check-view.json',
+  'plan-reference-check.json',
+  'citation-check.log',
+];
+const planCheckPaths = (root, outPath, plans) =>
+  plans?.staged.length
+    ? PLAN_CHECK_OUTPUTS.map((name) => relative(root, join(root, outPath, 'checks', name)))
+    : [];
 const withScopeDiffs = (review, planScopeDiffs) =>
   planScopeDiffs.length
     ? {
@@ -3136,6 +3176,7 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
         planGrade,
         riskTrigger,
         planFiles,
+        planChecks: planCheckPaths(root, outPath, plans),
         budgetCheck: { syntheticPath: budgetSyntheticOutput(root) },
       },
       { root },
@@ -3552,6 +3593,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
         planGrade,
         riskTrigger,
         planFiles,
+        planChecks: planCheckPaths(root, outPath, plans),
       },
       { root },
     );
@@ -4002,6 +4044,7 @@ function settlementStatus(taskId, root) {
   // A Parent reviewer is settled here: its response is read as the result JSON and written beside the packet,
   // and the packet is closed. A native subject reviewer is settled by its judgment.
   let resultPath;
+  let resultParseError = null;
   let settledPath;
   const parentReviewer =
     record.input.nativeRequest.task.role === 'knu_reviewer' && !record.independentReview;
@@ -4031,7 +4074,12 @@ function settlementStatus(taskId, root) {
           RESULT_SUFFIX,
         ).path
       : null;
-    if (!result && !carryErrors.length) state.errors.push('review-result-unparsed');
+    if (!result && !carryErrors.length) {
+      state.errors.push('review-result-unparsed');
+      // A response that is not JSON names where JSON.parse stopped (KNU-CFG 14③ goal 19).
+      const text = content?.length === 1 && content[0]?.type === 'text' ? content[0].text : null;
+      if (typeof text === 'string') resultParseError = claudeJsonFailure(text);
+    }
   }
   let judgmentTemplatePath = null;
   let quoteCheckResponsePath = null;
@@ -4099,6 +4147,7 @@ function settlementStatus(taskId, root) {
     judgmentTemplatePath,
     ...(quoteCheckResponsePath ? { quoteCheckResponsePath } : {}),
     ...(parentReviewer ? { resultPath } : {}),
+    ...(resultParseError ? { resultParseError } : {}),
     ...(settledPath ? { settledPath } : {}),
     dispatchAuthorized: false,
   };

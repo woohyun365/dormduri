@@ -110,7 +110,35 @@ test('a multi-reviewer round 1 record and a round 2 record with origins pass', (
     root,
   );
   assert.equal(code, 0);
-  assert.deepEqual(json(out).summary, { files: 2, findings: 4, violations: 0 });
+  const { files, findings, violations } = json(out).summary;
+  assert.deepEqual({ files, findings, violations }, { files: 2, findings: 4, violations: 0 });
+});
+
+// KNU-CFG 14③ goal 17: the summary counts the findings by disposition and by severity (the values found, in contract
+// order), so the disposition line of a PR body is copied from the output.
+test('the summary counts the findings by disposition and by severity (KNU-CFG 14③ goal 17)', () => {
+  const root = fixture({
+    'review/r1-adjudication.json': ROUND1,
+    'review/r2-adjudication.json': ROUND2,
+  });
+  const files = ['review/r1-adjudication.json', 'review/r2-adjudication.json'];
+  assert.deepEqual(
+    {
+      summary: json(run(['--json', '--root', root, ...files], root).out).summary,
+      text: run(['--root', root, ...files], root).out,
+    },
+    {
+      summary: {
+        files: 2,
+        findings: 4,
+        violations: 0,
+        dispositions: { fixed: 3, rejected: 1 },
+        severities: { medium: 3, low: 1 },
+      },
+      text: 'files 2 findings 4 violations 0 dispositions fixed 3, rejected 1 severities medium 3, low 1',
+    },
+    'goal 17: no disposition and severity counts in the summary',
+  );
 });
 
 test('missing, repeated and unknown finding ids are violations', () => {

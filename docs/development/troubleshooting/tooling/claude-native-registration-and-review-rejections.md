@@ -16,12 +16,15 @@
   workflow not ready: strict-native-dispatch-not-qualified; profile: invalid-input; input: invalid-value:nativeRequest.task.uncertainty "open" (allowed resolved|uncertain. uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: …))
   ```
 
-- 분류 field 값으로 profile이 거부하면 첫 줄 뒤에 사유마다(`kind-role` 밖) 안내 줄이 붙습니다.
+- Profile이 거부하면 첫 줄 뒤에 사유마다 안내 줄이 붙습니다. 분류 field 사유는 고른 profile이 받는 값과 그 값을 받는 다른
+  profile을, `kind-role`과 그 밖의 사유는 원인 field·받는 값·다음 행동을 적습니다. 첫 줄은 그대로입니다.
 
   ```text
   workflow not ready: strict-native-dispatch-not-qualified; profile: uncertainty
   profile uncertainty: bounded-standard admits uncertainty resolved; uncertainty uncertain is admitted by complex-critical
   uncertainty는 결과 사실의 불확실성이 아니라 task 정의(범위·acceptance·oracle)가 정해졌는가입니다(값과 profile 조건: …)
+  workflow not ready: strict-native-dispatch-not-qualified; profile: required-facts
+  profile required-facts: field facts misses source-bound; takes facts source-bound, fixed-input, single-step, output-schema, acceptance, independent-check for kind extract under bounded-extraction; next: add each missing fact with the source that shows it and prepare again
   ```
 
 - `node scripts/htyc.mjs claude:native prepare --spec <JSON file>`는 같은 입력 필드 사유를 register 전에 `invalid prepare spec:`으로 보여 줍니다.
@@ -162,7 +165,7 @@
   `(task readScope: <경로>, …)`(정렬한 앞 8개, 나머지는 `and <수> more`)가 붙습니다.
   또는 reviewer settle 출력 `readOutsidePaths`(read 범위 밖 Read 대상)에 경로가 있습니다.
 - Parent reviewer의 `settle --task` `observationErrors`에 `review-result-unparsed`나 `review-packet-settled`가 있고 출력
-  `resultPath`가 null입니다.
+  `resultPath`가 null입니다. 응답이 JSON이 아니면 출력 `resultParseError`가 멈춘 줄·열·offset을 적습니다.
 - 정산·완료가 `adapter/role/settings drift`로 거부됩니다. 또는 거부 없이 settle 결과의 `identityOutsideChanges`·
   `reviewInputOriginalsChanged`에 경로가 있습니다(기록만 남는 관측이고 결과는 유효).
 - Read-only subject(쓰기 범위 없음)를 review하려는데 다음 중 하나로 거부됩니다.
@@ -190,8 +193,9 @@
   입력 필드 사유는 `binding-lifetime-exceeds-30m`입니다.
 - 선택 근거(`selectionBasisRef`)와 fact `sourceRef`는 영문자·숫자로 시작하고 `#`·`//`·`.`·`..` 경로 조각을 쓸 수 없습니다.
   숨김 디렉터리 경로처럼 `.`으로 시작하는 참조는 `unsafe-reference:<field>`입니다.
-- `knu_reviewer`(kind `review`)와 쓰기 범위가 있는 task의 `impactRisk`가 intake가 판정한 요청 risk보다 낮으면 `risk-downgrade`입니다.
-  쓰기 범위가 빈 explorer·researcher의 `read`·`extract`는 비교하지 않고 등록하며, prepare 결과와 task 기록의 `requestRisk`에 두 위험을 남깁니다.
+- 쓰기 범위가 있는 task의 `impactRisk`가 intake가 판정한 요청 risk보다 낮으면 `risk-downgrade`입니다. 쓰기 범위가 빈 explorer·researcher의
+  `read`·`extract`와 `knu_reviewer`(kind `review`)는 비교하지 않고 등록하며, prepare 결과와 task 기록의 `requestRisk`에 두 위험을 남깁니다.
+  Envelope 위험 값이 `low`·`medium`·`high` 밖이면 모든 task가 `risk-downgrade`입니다.
 - Task `readScope`가 빈 배열이면 model policy가 `invalid-input`으로 거부합니다.
 - Task 분류 field(`kind`·`impactRisk`·`complexity`·`uncertainty`·`childValue`)의 허용 값·뜻·profile 조건은
   [분류 field 값 표](../../agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건)입니다. 허용 밖 값은 `invalid-input`이고 입력 사유는
@@ -199,8 +203,8 @@
   글이 아닌 값은 그 규칙을 말하는 입력 사유로 거부합니다. `uncertainty`는 결과 사실의 불확실성이 아니라 task 정의
   (범위·acceptance·oracle)가 정해졌는가이고 `complex-critical` 밖 profile은 `resolved`만 받습니다(`uncertainty`). Profile 사유
   `kind`·`impact-risk`·`complexity`·`uncertainty`·`critical-signal`·`role`·`effort-tier`·`child-value`는 사유마다 고른 profile이
-  받는 값과 그 값을 받는 다른 profile을 한 줄로 안내합니다. `kind-role`은 profile이 아니라 kind와 역할의 짝이 정하므로 안내 줄 없이
-  값 표의 짝을 봅니다.
+  받는 값과 그 값을 받는 다른 profile을 한 줄로 안내합니다. `kind-role`은 profile이 아니라 kind와 역할의 짝이 정하므로 안내 줄이
+  그 kind가 받는 역할과 그 역할이 받는 kind를 적습니다.
 - Kind `build` spec은 `prepare`와 등록 모두 `implementation-retired`로 거부합니다. 구현 child 경로(build kind와 executor 역할)는
   철회됐습니다. Parent가 직접 구현하고 그 diff를 `/knu-review --parent-subject`로 리뷰받습니다.
 - Task `facts`에는 kind별 필수 fact가 모두 있어야 하며, 빠지면 `required-facts`입니다. 필수 fact는 model policy 기준으로 다음과
@@ -299,8 +303,10 @@
   runner 기록 줄(`runner records`)이나 기준 문서 줄이 큽니다.
 - Read 경계 hook: 읽기 역할 넷(`knu_reviewer`·`knu_researcher`·`knu_explorer`·`knu_explorer_xhigh`) frontmatter의 PreToolUse
   hook이 path 없는·빈 path·저장소 root와 그 상위·read 범위(reviewer는 `readScope`와 packet `allowedReadPaths`, 나머지는
-  `readScope`) 밖 Grep·Glob을 거부하고 task 디렉터리 `review-read-denials.jsonl`에 줄로 남깁니다. 정산은 그 기록에 있는 호출만 의존 판정에서 빼므로
-  저장소 전체 판정(`basis: repository`)이 되지 않습니다. 기록에 읽지 못하는 줄이 있으면 기록 전체를 쓰지 않습니다. Read는 거부하지
+  `readScope`) 밖 Grep·Glob을 거부하고 task 디렉터리 `review-read-denials.jsonl`에 줄로 남깁니다. 정산은 그 기록에 있고 child
+  transcript의 결과가 그 거부인 호출만 의존 판정에서 빼므로 저장소 전체 판정(`basis: repository`)이 되지 않습니다. 기록에 읽지 못하는
+  줄이 있으면 기록 전체를 쓰지 않습니다. 기록은 있는데 transcript 결과가 성공이거나 없으면(hook이 기록 뒤 답을 내기 전에 끝남) 그
+  검색은 실행된 것이고 `dependencyJudgment.reason`이 `read-denial-unconfirmed:<Tool>`인 저장소 전체 판정입니다. Read는 거부하지
   않습니다. Reviewer의 read 범위 밖 Read 대상은 `readOutsidePaths`에 기록만 하고, 나머지 역할의 Read는 의존 판정에 들며
   `readOutsidePaths`는 비어 있습니다. Child task를 찾지 못하면(transcript·marker·task 기록이 맞지 않을 때)
   path 없음·root·상위만 거부하고 기록을 남기지 않습니다. 신뢰하지 않은 폴더 세션처럼 hook이 돌지 않으면 거부도 기록도 없습니다.
@@ -386,8 +392,8 @@
   scope·acceptance·QA disposition·facts만 담고, helper는 수명(기본 15분, 최대 30분)·도구 목록·ID를 채워 register합니다.
   출력의 `dispatchAuthorized:false`는 host 권한이 아니라는 뜻입니다. 만료되면 새로 prepare합니다.
 - 참조는 `plan:<Plan ID>/<절>`·`owner-request:<ID>`처럼 영문자로 시작하는 형식을 씁니다.
-- `risk-downgrade`(reviewer·쓰기 범위 task)는 요청 risk를 낮추지 말고 task `impactRisk`를 요청 risk 이상으로 올리거나 요청을 나눕니다.
-  읽기 위임은 요청 문장을 바꿔 다시 등록하지 않습니다. 선언 위험으로 등록되고 `requestRisk`(`belowIntake:true`)가 남습니다.
+- `risk-downgrade`(쓰기 범위 task)는 요청 risk를 낮추지 말고 task `impactRisk`를 요청 risk 이상으로 올리거나 요청을 나눕니다.
+  읽기 위임과 reviewer는 요청 문장을 바꿔 다시 등록하지 않습니다. 선언 위험으로 등록되고 `requestRisk`(`belowIntake:true`)가 남습니다.
 - `required-facts`·빈 `readScope`의 `invalid-input`은 원인 절의 kind별 필수 fact와 `readScope` 규칙대로 spec을 고칩니다.
 - `knu_explorer_xhigh`의 `effort-tier`는 Haiku 추출이면 `bounded-extraction`으로, Sonnet 추출·읽기면 `knu_explorer`로 다시
   prepare합니다. Effort 변형은 추출(`knu_explorer_xhigh`)에만 있습니다. `invalid-role-effort`는 역할 파일을 고치고 새 세션에서 관측한 뒤 위임합니다.
@@ -404,7 +410,7 @@
   분류를 우회하려고 intent를 직접 조작하지 않습니다.
 - `invalid-value:<field>`와 분류 profile 사유는 [분류 field 값 표](../../agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건)의 뜻대로 값을 고르고, 그 값을 고른 profile이 받지
   않으면 안내 줄의 다른 profile로 다시 prepare합니다. 거부를 피하려고 뜻과 다른 값을 넣지 않습니다. Task 정의가 정해지지 않았으면
-  `uncertain`과 `complex-critical`입니다.
+  `uncertain`과 `complex-critical`입니다. 그 밖의 profile 사유는 안내 줄의 `next:` 행동을 따릅니다.
 - Researcher·explorer의 read 경계 거부는 거부 기록으로 정산 의존 판정에서 빠지므로 결과는 쓸 수 있습니다. 거부 뒤 답에 gap이
   남으면 prompt에 Grep·Glob을 `readScope` 안 path로 부르라고 적거나, 넓은 질문이면 `readScope`에 찾을 top-level 디렉터리를
   나열해 새로 위임합니다.
@@ -435,7 +441,8 @@
   사라짐, native subject reviewer 포함), `review-previous-result-changed`(prompt 기록이 결속한 helper 디렉터리의 직전 결과 파일이
   바뀌거나 사라짐)도 같습니다.
 - `review-result-unparsed`는 Parent reviewer 응답이 text 한 조각 전체가 이 review 결과 template 모양의 JSON 객체(같은
-  `packetId`, `verdict` 문자열, `findings` 배열)가 아닌 것입니다(code fence·앞뒤 문장·다른 packet id 포함). 응답에서 JSON을 손으로
+  `packetId`, `verdict` 문자열, `findings` 배열)가 아닌 것입니다(code fence·앞뒤 문장·다른 packet id 포함). JSON 문법 오류(잘못된
+  escape 등)는 `resultParseError`의 자리에서 확인합니다. 응답에서 JSON을 손으로
   잘라 결과로 쓰지 않고, 처분 기록 `reviews[].resultPath`에 응답 문자열을 저장하지 않습니다. 결과 없는 회차로 기록하고 `review-run`으로
   새 review를 만들어 재리뷰합니다(같은 reviewerSpec을 다시 등록하면 그 정산은 아래 `review-packet-settled`). 규칙은
   [정산 결과 파일과 packet 닫힘](../../agent-workflows/adapters/claude-same-host-review.md#정산-결과-파일과-packet-닫힘)이

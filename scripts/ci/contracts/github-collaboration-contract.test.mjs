@@ -649,6 +649,27 @@ function branchStrategySection(guide, heading) {
   return guide.split(marker)[1].split('\n## ')[0];
 }
 
+// KNU-CFG 목표 3 (S126): the exploration cleanup fixes its refs, removes a worktree only when asked, deletes one exact
+// ref at a time and confirms the refs and the worktree are gone. Bounded document assertions, not a Git deletion gate.
+test('visual exploration cleanup deletes exact refs one at a time and confirms them gone (KNU-CFG 목표 3)', () => {
+  const section = localBranchCleanupSection();
+  const start = section.indexOf('시각 탐색의 local `explore/<surface>`');
+  assert.ok(start >= 0, 'Local branch cleanup: visual exploration paragraph');
+  const explore = section.slice(start);
+  for (const [step, contract] of [
+    ['refs fixed', /지울 ref 이름과 OID.*구현 PR tip.*확정 기록.*고정/su],
+    ['worktree only when asked', /worktree 제거를 포함할 때만[^\n]*`git worktree remove <경로>`/u],
+    ['branch deletion', /`git branch -D -- explore\/<surface>`/u],
+    ['tag deletion', /`git tag -d <tag>`/u],
+    ['one ref at a time', /정확한 ref 하나씩/u],
+    ['refs confirmed gone', /`git for-each-ref[^`]*`[^\n]*내지 않/u],
+    ['worktree confirmed gone', /`git worktree list --porcelain`[^\n]*경로가 없/u],
+    ['no bundle preservation', /bundle 보존[^\n]*(적용하지 않|요구하지 않)/u],
+  ])
+    assert.match(explore, contract, `visual exploration cleanup: ${step}`);
+  assert.doesNotMatch(explore, /git worktree remove (--force|-f)\b/u);
+});
+
 // Structure only (table row, section mention, link), not the wording of the exploration branch rule.
 test('visual exploration branches stay local and hand the visual side to the design owner', () => {
   const path = 'docs/development/github/branch-and-pr-strategy.md';

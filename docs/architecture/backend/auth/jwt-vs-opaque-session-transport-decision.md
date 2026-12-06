@@ -23,7 +23,7 @@
 | route guard와 token 추출   | `apps/api/src/auth/access/`                  |
 | actor context projection   | `apps/api/src/auth/application/`             |
 | cookie/BFF transport       | `apps/web/src/auth/bff/`                     |
-| TTL·공개 정책              | `docs/policies/account-authentication.md`    |
+| TTL·공개 정책              | `docs/policies/authentication.md`            |
 
 ## 불변식
 

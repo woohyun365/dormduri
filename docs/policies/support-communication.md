@@ -25,7 +25,7 @@
 
 | 카테고리    | 예시                                     | 연결 policy                                     |
 | ----------- | ---------------------------------------- | ----------------------------------------------- |
-| 계정/인증   | 로그인, 이메일 인증, 비밀번호, 탈퇴      | account-authentication.md / data-retention.md   |
+| 계정/인증   | 로그인, 이메일 인증, 비밀번호, 탈퇴      | authentication.md / data-retention.md           |
 | 시즌/기숙사 | 시즌 등록, 기숙사 선택, 참여 철회        | season-lifecycle.md / season-participation.md   |
 | 매칭/채팅   | 요청, 확정, 대화, read-only 전환         | matching-lifecycle.md / chat-lifecycle.md       |
 | 신고/차단   | 신고 접수 상태, 차단 관리                | incident-enforcement.md / matching-lifecycle.md |

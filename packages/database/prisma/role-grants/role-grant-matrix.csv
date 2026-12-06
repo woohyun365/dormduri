@@ -18,10 +18,12 @@ UserBlock,app_readonly,SELECT,-secret -content
 UserBlockEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 UserBlockEvent,app_readonly,SELECT,-secret -content
 ReportCase,app_runtime,SELECT INSERT UPDATE DELETE,
+ReportCase,retention_worker,SELECT,id targetUserId status
 ReportCase,app_readonly,SELECT,-secret -content
 ReportCaseEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 ReportCaseEvent,app_readonly,SELECT,-secret -content
 SupportTicket,app_runtime,SELECT INSERT UPDATE DELETE,
+SupportTicket,retention_worker,SELECT,id requesterUserId category status
 SupportTicket,app_readonly,SELECT,-secret -content
 SupportTicketMessage,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicketMessage,app_readonly,SELECT,-secret -content

@@ -113,7 +113,7 @@
       "{workspaceRoot}/docs/architecture/platform/observability-topology.md",
       "{workspaceRoot}/docs/architecture/platform/production-runtime-topology.md",
       "{workspaceRoot}/docs/development/ci/ci-surface-ownership.md",
-      "{workspaceRoot}/docs/policies/account-authentication.md",
+      "{workspaceRoot}/docs/policies/authentication.md",
       "{workspaceRoot}/docs/policies/data-retention.md",
       "{workspaceRoot}/docs/policies/legal-basis.md",
       "{workspaceRoot}/docs/policies/operational-observability.md",
