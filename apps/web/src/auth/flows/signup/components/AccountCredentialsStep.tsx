@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { validatePasswordConfirm } from '@/auth/model/authFormValidation';
-import { validatePasswordStructure as validatePassword } from '@repo/shared/auth/policy';
-import { parseDisplayIdentityNickname } from '@repo/shared/user/identity';
+import {
+  validatePasswordStructure as validatePassword,
+  parseDisplayIdentityNickname,
+} from '@repo/account-contract';
 import { StepHeader } from '@/auth/components/StepHeader';
 import { VerifiedSchoolEmailCard } from '@/auth/components/VerifiedSchoolEmailCard';
 import { AuthActionFeedback } from '@/auth/components/feedback/AuthActionFeedback';

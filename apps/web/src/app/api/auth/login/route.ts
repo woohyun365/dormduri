@@ -1,6 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { loginRequestSchema } from '@repo/shared/auth/contract';
-import { loginResponseSchema } from '@repo/shared/auth/response';
+import { loginRequestSchema, loginResponseSchema } from '@repo/account-contract';
 import {
   buildJsonResponse,
   forwardAuthRequest,

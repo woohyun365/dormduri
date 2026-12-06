@@ -10,6 +10,6 @@ describe('Matches scoring boundary', () => {
 
     expect(existsSync(projectionPath)).toBe(true);
     expect(existsSync(portPath)).toBe(true);
-    expect(readSource(projectionPath)).toContain('@repo/shared/profile/compatibility-scoring');
+    expect(readSource(projectionPath)).toContain('@repo/profile-util');
   });
 });

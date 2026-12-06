@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { IconEar } from '@tabler/icons-react';
-import type { PublicProfileCompatibilityAxisId } from '@repo/shared/profile/contract';
+import type { PublicProfileCompatibilityAxisId } from '@repo/profile-contract';
 import type { AxisVisualConfig } from './types';
 
 export const AXIS_VISUAL_CONFIG: Record<PublicProfileCompatibilityAxisId, AxisVisualConfig> = {

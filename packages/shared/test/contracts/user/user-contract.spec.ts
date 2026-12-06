@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   SERVICE_INTRO_NOTICE_KEY,
   currentUserResponseSchema,
-  updateCurrentUserRequestSchema,
   updateCurrentUserResponseSchema,
-} from '@repo/shared/user';
+} from '@repo/shared/current-user';
+import { updateCurrentUserRequestSchema } from '@repo/account-contract';
 
 describe('users shared contract smoke', () => {
   it('current-user response는 account self-service read model shape를 보존한다', () => {

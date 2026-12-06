@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { GenericErrorResponse, RenewSessionResponse } from '@repo/shared/auth/response';
-import type { ApiSessionResponse } from '@repo/shared/auth/session';
+import type {
+  GenericErrorResponse,
+  RenewSessionResponse,
+  ApiSessionResponse,
+} from '@repo/account-contract';
 import { hasAuthRequestContext, type AuthRequestContext } from '../domain/auth-request-context.js';
 import { AuthSessionService } from './auth-session.service.js';
 

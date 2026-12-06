@@ -107,7 +107,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - AuthOperationsModule cleanup metric definition: `operations/cleanup/auth-cleanup-metric.definitions.ts`.
 - Auth route access matrix, domain context matrix, root-only/no-JWT/no-forwardRef architecture guard: `architecture/security/auth-access-route-matrix.spec.ts`, `architecture/domain-context/domain-context-route-matrix.spec.ts`, `architecture/domains/auth-boundary.spec.ts`.
 - Password policy source/import boundary: `architecture/domains/auth-password-policy-boundary.spec.ts`.
-- Shared auth request/response/policy/session contracts: `packages/shared/src/auth/**`; public imports use `@repo/shared/auth` and granular `@repo/shared/auth/*` only.
+- Shared auth request/response/policy/session contracts: `packages/account/contract/src/auth/**`; public imports use the single `@repo/account-contract` entry only.
 
 ## Useful verification
 

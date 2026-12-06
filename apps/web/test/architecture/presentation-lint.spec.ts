@@ -590,7 +590,7 @@ describe('screens model renderer-neutral rules', { timeout: 60_000 }, () => {
   it('allows model-relative paths, @repo/shared subpaths, contract and util domain libraries, zod and local names', async () => {
     const root = await lint(modelFile, [
       "import { z } from 'zod';",
-      "import type { CollegeCode } from '@repo/shared/college';",
+      "import type { CampusMeta } from '@repo/shared/campus';",
       "import { isoDateSchema } from '@repo/shared/date';",
       "import type { LegalDocumentKind } from '@repo/legal-contract';",
       "import { compareLegalSections } from '@repo/legal-util';",
@@ -600,7 +600,7 @@ describe('screens model renderer-neutral rules', { timeout: 60_000 }, () => {
       'export const titleOf = (document: { title: string }) => document.title;',
       "export const query = new URLSearchParams('page=1');",
       'export const used = [z, isoDateSchema, rules, compareLegalSections] as const;',
-      'export type Used = [CollegeCode, RuleSet, LegalDocumentKind, ReportReason];',
+      'export type Used = [CampusMeta, RuleSet, LegalDocumentKind, ReportReason];',
     ]);
     const nested = await lint('src/screens/landing/model/rules/Case.ts', [
       "import { base } from '../base';",

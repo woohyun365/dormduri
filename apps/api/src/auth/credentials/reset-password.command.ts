@@ -1,4 +1,4 @@
-import type { ResetPasswordResponse } from '@repo/shared/auth/response';
+import type { ResetPasswordResponse } from '@repo/account-contract';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type { AuthVerificationService } from '../verification/auth-verification.service.js';
 import { authFailures } from '../errors/auth-failures.js';

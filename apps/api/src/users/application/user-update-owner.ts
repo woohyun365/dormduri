@@ -1,10 +1,9 @@
+import type { CurrentUserResponse, UpdateCurrentUserResponse } from '@repo/shared/current-user';
 import type {
-  CurrentUserResponse,
   UpdateCurrentUserAcademicIdentityRequest,
   UpdateCurrentUserAcademicIdentityMutationResult,
   UpdateCurrentUserDisplayIdentityMutationResult,
-  UpdateCurrentUserResponse,
-} from '@repo/shared/user';
+} from '@repo/account-contract';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import type { SeasonContextPort } from '../../seasons/ports/season-context.port.js';

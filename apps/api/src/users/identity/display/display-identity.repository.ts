@@ -6,7 +6,7 @@ import {
 } from '../../../platform/database/prisma-error.js';
 import type { UserDisplayIdentityRecord } from '../../current-user/current-user.select.js';
 import { usersErrors } from '../../errors/users.errors.js';
-import type { ParsedDisplayIdentityNickname as SharedParsedDisplayIdentityNickname } from '@repo/shared/user/identity/display';
+import type { ParsedDisplayIdentityNickname as SharedParsedDisplayIdentityNickname } from '@repo/account-contract';
 import { Injectable } from '@nestjs/common';
 
 export type ParsedDisplayIdentityNickname = Extract<

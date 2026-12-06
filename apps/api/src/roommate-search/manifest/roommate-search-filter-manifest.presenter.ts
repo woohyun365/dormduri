@@ -1,5 +1,4 @@
-import { LIFESTYLE_FIELD_OPTIONS } from '@repo/shared/lifestyle';
-import { PROFILE_GRADE_VALUES } from '@repo/shared/profile/contract';
+import { LIFESTYLE_FIELD_OPTIONS, PROFILE_GRADE_VALUES } from '@repo/profile-contract';
 import type {
   RoommateSearchManifest,
   RoommateSearchPurpose,

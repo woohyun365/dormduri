@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import { createSupportTicketRequestSchema, listSupportFaqQuerySchema } from '@repo/shared/support';
-import { campusSchema, genderSchema } from '@repo/shared/identity/primitives';
+import { campusSchema, genderSchema } from '@repo/profile-contract';
 import { ZodRequestPipe } from './zod-request.pipe.js';
 import {
   parseOptionalQueryValue,

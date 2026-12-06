@@ -1,12 +1,14 @@
 import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
 import {
   dismissCurrentUserOnboardingNoticeRequestSchema,
+  type DismissCurrentUserOnboardingNoticeRequest,
+} from '@repo/shared/current-user';
+import {
   requestAccountDeletionSchema,
   updateCurrentUserRequestSchema,
   type UpdateCurrentUserRequest,
-  type DismissCurrentUserOnboardingNoticeRequest,
   type RequestAccountDeletion,
-} from '@repo/shared/user';
+} from '@repo/account-contract';
 import { RequireCapability } from '../auth/access/auth-access.decorator.js';
 import { AUTH_CAPABILITIES } from '../auth/access/auth-capability.js';
 import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';

@@ -76,8 +76,9 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
   `FORCE_COLOR=0`으로 돌아 Nx 없이 script를 돌리던 옛 lane step과 같은 출력을 낸다.
 - Web-only 변경은 API 행을 돌리지 않는다. 최상위 `e2e` project가 app의 production input을 읽으므로 app 제품 code 변경은 e2e 행에서
   cross-app e2e target도 돌리고, app test 파일만 바꾼 변경은 e2e 행에서 project graph 경계 검사만 돌린다(아래 graph 검사 문단).
-- 두 API가 함께 쓰는 `packages/database`·`packages/shared`·`packages/legal/*` 변경은 그 production input을 `^production`으로 읽는
-  app target을 함께 고른다.
+- 두 API가 함께 쓰는 `packages/database`·`packages/shared`·`packages/legal/*`·`packages/account/*`·`packages/profile/contract` 변경은 그
+  production input을 `^production`으로 읽는 app target을 함께 고른다. 사용자 app만 쓰는 `packages/profile/util` 변경은 백오피스 행을
+  고르지 않는다.
 - Docs-only 변경은 product 행을 돌리지 않고 governance profile의 저장소 정책·저장소 도구·agent workflow 행을 돌린다. API test가 읽는
   문서(`apiTestReads`)를 바꾸면 API test target도, infra 계약·infra script가 읽는 문서(`infraContractReads`·`infraScriptReads`, 예:
   `docs/README.md`)를 바꾸면 그 infra target도 고른다.
@@ -161,7 +162,7 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
 ## Build와 cache 경계
 
 - API 행은 Shared build와 Prisma generation을 각각 한 번 수행한다(API 준비가 Shared build를 포함하므로 행은 Shared build를 따로 돌리지 않는다).
-- Shared library(`@repo/shared`·`@repo/legal-*`)의 CI target은 행 준비로 Shared build를 한 번 수행한 뒤 돈다. source와 test가 package 이름으로
+- Shared library(`@repo/shared`·`@repo/legal-*`·`@repo/profile-*`·`@repo/account-contract`)의 CI target은 행 준비로 Shared build를 한 번 수행한 뒤 돈다. source와 test가 package 이름으로
   import하고 그 진입점이 build된 `dist`인데 CI checkout에는 build 산출물이 없다(옛 Shared contract gate도 build를 먼저 했다).
 - API runtime emit은 ESM-configured Nest SWC를 사용하고 TypeScript noEmit typecheck는 `ci:typecheck` target이 별도로 소유한다. API는
   private runtime app이므로 declaration emit을 build artifact로 사용하지 않는다.

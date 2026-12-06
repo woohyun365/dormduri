@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { changePasswordResponseSchema } from '@repo/shared/auth/response';
+import { changePasswordResponseSchema } from '@repo/account-contract';
 import { createAuthenticatedForwardPostHandler } from '@/auth/bff';
 
 const CURRENT_ACCESS_TOKEN = `v1.session-current-access.${'c'.repeat(43)}`;

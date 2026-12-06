@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AUTH_VERIFICATION_GRANT_TTL_SECONDS } from '@repo/shared/auth/policy';
+import { AUTH_VERIFICATION_GRANT_TTL_SECONDS } from '@repo/account-contract';
 import { useSignupFlow } from '../useSignupFlow';
 
 describe('useSignupFlow', () => {

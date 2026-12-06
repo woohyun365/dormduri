@@ -36,6 +36,9 @@ COPY packages/tsconfig/package.json packages/tsconfig/package.json
 COPY packages/database/package.json packages/database/package.json
 COPY packages/legal/contract/package.json packages/legal/contract/package.json
 COPY packages/legal/util/package.json packages/legal/util/package.json
+COPY packages/profile/contract/package.json packages/profile/contract/package.json
+COPY packages/account/contract/package.json packages/account/contract/package.json
+COPY packages/profile/util/package.json packages/profile/util/package.json
 COPY packages/shared/package.json packages/shared/package.json
 # END workspace manifests (api)
 RUN pnpm install --frozen-lockfile
@@ -47,6 +50,9 @@ COPY packages/tsconfig packages/tsconfig
 COPY packages/database packages/database
 COPY packages/legal/contract packages/legal/contract
 COPY packages/legal/util packages/legal/util
+COPY packages/profile/contract packages/profile/contract
+COPY packages/account/contract packages/account/contract
+COPY packages/profile/util packages/profile/util
 COPY packages/shared packages/shared
 # END workspace sources (api)
 RUN test -f packages/database/src/generated/prisma/client.ts && test -f packages/database/src/generated/prisma/sql.ts
@@ -54,6 +60,9 @@ RUN test -f packages/database/src/generated/prisma/client.ts && test -f packages
 RUN pnpm --dir apps/api exec tsc -p ../../packages/database/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/legal/contract/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/legal/util/tsconfig.json
+RUN pnpm --dir apps/api exec tsc -p ../../packages/profile/contract/tsconfig.json
+RUN pnpm --dir apps/api exec tsc -p ../../packages/account/contract/tsconfig.json
+RUN pnpm --dir apps/api exec tsc -p ../../packages/profile/util/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/shared/tsconfig.json
 # END workspace compile (api)
 RUN pnpm --dir apps/api exec nest build

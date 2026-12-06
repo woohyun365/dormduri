@@ -3,9 +3,9 @@ import {
   type Campus,
   type Gender,
   type SignupRequest,
-} from '@repo/shared/auth';
+} from '@repo/account-contract';
 import type { SignupLegalAcceptances } from '@repo/legal-contract';
-import type { CollegeCode } from '@repo/shared/college';
+import type { CollegeCode } from '@repo/profile-contract';
 
 export interface SignupRequestMapperInput {
   readonly email: string;

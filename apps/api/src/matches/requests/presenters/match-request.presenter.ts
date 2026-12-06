@@ -1,7 +1,7 @@
 import type { MatchRequestActions, MatchRequestWithActions } from '@repo/shared/match/contract';
 import type { RoommateSearchSummary } from '@repo/shared/roommate-search/contract';
 import type { SeasonState } from '@repo/shared/season/runtime';
-import { isSeasonProfileComplete } from '@repo/shared/lifestyle';
+import { isSeasonProfileComplete } from '@repo/profile-contract';
 import type { ChatThreadSearchMetadata } from '../../../chat/application/ports/chat-thread-search-metadata-reader.port.js';
 import { resolvePublicCounterpartNickname } from '../../../privacy/deidentification/deidentified-display.policy.js';
 import { parseLifestyleOrNull } from '../../../profiles/contracts/public-profile.presenter.js';

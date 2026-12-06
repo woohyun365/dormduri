@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { InternalServerErrorException } from '@nestjs/common';
-import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/user';
+import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/current-user';
 import { CurrentUserQuery } from './current-user.query.js';
 import { CurrentUserViewService } from './current-user-view.service.js';
 

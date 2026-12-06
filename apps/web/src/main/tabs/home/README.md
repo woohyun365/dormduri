@@ -39,16 +39,16 @@ Home CTA는 각 owner tab으로 이동하거나 해당 owner가 제공한 callba
 
 ## Source of truth
 
-| 주제                                 | Source                                                                                                                                                                                                                       |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home dashboard read model            | `packages/shared/src/home/dashboard.ts`, `apps/web/src/main/server/readMainLayoutBootstrap.ts`, browser mutation consumers용 `apps/web/src/app/api/home/dashboard/route.ts`                                                  |
-| Account dismissed notice contract    | `packages/shared/src/user/current-user.ts`, `apps/web/src/app/api/users/me/onboarding/route.ts`                                                                                                                              |
-| Home profile/detail modal read model | `packages/shared/src/season/participation/profile-draft.ts`, `packages/shared/src/profile/contract/public.ts`, `packages/shared/src/match/contract/history.ts`, `apps/web/src/main/tabs/home/api/home-profile-detail.api.ts` |
-| Home dashboard fetch state           | `apps/web/src/main/hooks/useMainHomeDashboard.ts`                                                                                                                                                                            |
-| Dashboard → Home view model          | `apps/web/src/main/tabs/home/model/homeDashboardViewModel.ts`                                                                                                                                                                |
-| Home quick action policy             | `apps/web/src/main/tabs/home/model/homeActionPolicy.ts`                                                                                                                                                                      |
-| Season policy                        | `docs/policies/season-lifecycle.md`, `docs/policies/season-participation.md`                                                                                                                                                 |
-| Search/matching/chat policy          | `docs/policies/roommate-searching.md`, `docs/policies/matching-lifecycle.md`, `docs/policies/chat-lifecycle.md`                                                                                                              |
+| 주제                                 | Source                                                                                                                                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home dashboard read model            | `packages/shared/src/home/dashboard.ts`, `apps/web/src/main/server/readMainLayoutBootstrap.ts`, browser mutation consumers용 `apps/web/src/app/api/home/dashboard/route.ts`                                           |
+| Account dismissed notice contract    | `packages/shared/src/current-user/current-user.ts`, `apps/web/src/app/api/users/me/onboarding/route.ts`                                                                                                               |
+| Home profile/detail modal read model | `packages/shared/src/season/participation/profile-draft.ts`, `packages/profile/contract/src/public.ts`, `packages/shared/src/match/contract/history.ts`, `apps/web/src/main/tabs/home/api/home-profile-detail.api.ts` |
+| Home dashboard fetch state           | `apps/web/src/main/hooks/useMainHomeDashboard.ts`                                                                                                                                                                     |
+| Dashboard → Home view model          | `apps/web/src/main/tabs/home/model/homeDashboardViewModel.ts`                                                                                                                                                         |
+| Home quick action policy             | `apps/web/src/main/tabs/home/model/homeActionPolicy.ts`                                                                                                                                                               |
+| Season policy                        | `docs/policies/season-lifecycle.md`, `docs/policies/season-participation.md`                                                                                                                                          |
+| Search/matching/chat policy          | `docs/policies/roommate-searching.md`, `docs/policies/matching-lifecycle.md`, `docs/policies/chat-lifecycle.md`                                                                                                       |
 
 정책 문서와 Home 문구가 충돌하면 정책 문서를 우선하고 Home copy/test를 갱신한다.
 

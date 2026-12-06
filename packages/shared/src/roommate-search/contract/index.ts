@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { collegeCodeSchema } from '../../college/index.js';
-import { LIFESTYLE_FIELD_OPTIONS } from '../../lifestyle/index.js';
 import {
+  collegeCodeSchema,
+  LIFESTYLE_FIELD_OPTIONS,
   profileGradeSchema,
   profileSourceSchema,
   publicProfileActionCapabilitiesSchema,
@@ -9,7 +9,7 @@ import {
   publicTargetExposureSchema,
   publicTargetRelationSchema,
   publicTargetResultReadSchema,
-} from '../../profile/contract/index.js';
+} from '@repo/profile-contract';
 
 const nullableEnum = <const T extends readonly [string, ...string[]]>(values: T) =>
   z.enum(values).optional();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDisplayIdentityNickname } from '@repo/shared/user/identity/display';
+import { parseDisplayIdentityNickname } from '@repo/account-contract';
 // @ts-expect-error -- seed reference data is plain JS and intentionally imported for regression coverage
 import * as moderationReferenceModule from '../../../prisma/seeds/reference/moderation/moderation-reference-data.js';
 // @ts-expect-error -- fixture seed data is plain JS and intentionally imported for regression coverage

@@ -3,12 +3,14 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2026-12-06",
-    "basis": "#1154"
+    "basis": "#1161"
   },
   "productRoots": [
     "apps/**",
     "packages/database/**",
+    "packages/account/**",
     "packages/legal/**",
+    "packages/profile/**",
     "packages/shared/**",
     "infra/**",
     "package.json",
@@ -357,14 +359,14 @@
     },
     {
       "globs": [
-        "packages/shared/src/auth/**",
-        "packages/shared/src/identity/**",
-        "packages/shared/src/user/**"
+        "packages/account/**",
+        "packages/profile/contract/src/primitives.ts",
+        "packages/shared/src/current-user/**"
       ],
       "domains": ["account", "authentication", "profile-model", "access-eligibility"]
     },
     {
-      "globs": ["packages/shared/src/campus/**", "packages/shared/src/college/**"],
+      "globs": ["packages/shared/src/campus/**", "packages/profile/contract/src/college/**"],
       "domains": ["access-eligibility"]
     },
     {
@@ -388,7 +390,11 @@
       "domains": ["legal-basis", "service-boundary"]
     },
     {
-      "globs": ["packages/shared/src/lifestyle/**", "packages/shared/src/profile/**"],
+      "globs": ["packages/profile/**"],
+      "except": [
+        "packages/profile/contract/src/primitives.ts",
+        "packages/profile/contract/src/college/**"
+      ],
       "domains": ["profile-model"]
     },
     {

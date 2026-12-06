@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { homeProfileDetailApi } from '../api/home-profile-detail.api';
-import type { PublicProfile } from '@repo/shared/profile/contract';
+import type { PublicProfile } from '@repo/profile-contract';
 import type {
   PreviousSeasonProfileResponse,
   SeasonProfileDraftResponse,

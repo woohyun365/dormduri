@@ -1,7 +1,4 @@
-import {
-  parseNewPasswordStructure,
-  type PasswordStructureErrorCode,
-} from '@repo/shared/auth/policy';
+import { parseNewPasswordStructure, type PasswordStructureErrorCode } from '@repo/account-contract';
 
 export type AuthPasswordPolicyRejectionReason =
   | 'required'

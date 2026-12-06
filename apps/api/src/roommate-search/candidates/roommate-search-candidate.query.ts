@@ -1,4 +1,4 @@
-import { PROFILE_MBTI_VALUES } from '@repo/shared/profile/contract';
+import { PROFILE_MBTI_VALUES } from '@repo/profile-contract';
 import type {
   RoommateSearchQuery,
   RoommateSearchScope,

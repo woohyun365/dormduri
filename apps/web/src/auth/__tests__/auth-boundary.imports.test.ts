@@ -59,9 +59,18 @@ const blockedRootBarrelRules = [
   },
 ] as const;
 
+// The lifestyle contract sits in @repo/profile-contract with the campus and college contracts auth uses, so its
+// identifiers stand in for the module path.
 const authOwnedProfileForbiddenPatterns = [
   '@/main/model/profile',
-  '@repo/shared/lifestyle',
+  'Lifestyle',
+  'LIFESTYLE',
+  'lifestyleSchema',
+  'lifestyleCoreSchema',
+  'RoommateCondition',
+  'roommateCondition',
+  'ROOMMATE_CONDITION',
+  'isSeasonProfileComplete',
   'UserProfile',
   'toUserProfile',
   'to-user-profile',

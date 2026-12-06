@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/user';
+import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/current-user';
 import { UsersService } from './users.service.js';
 
 type DismissedNoticeUpsertArgs = {

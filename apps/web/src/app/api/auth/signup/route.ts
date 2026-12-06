@@ -1,6 +1,9 @@
 import type { NextRequest } from 'next/server';
-import { AUTH_VERIFICATION_GRANT_HEADER, signupRequestSchema } from '@repo/shared/auth/contract';
-import { signupResponseSchema } from '@repo/shared/auth/response';
+import {
+  AUTH_VERIFICATION_GRANT_HEADER,
+  signupRequestSchema,
+  signupResponseSchema,
+} from '@repo/account-contract';
 import {
   buildJsonResponse,
   clearVerificationGrantCookie,

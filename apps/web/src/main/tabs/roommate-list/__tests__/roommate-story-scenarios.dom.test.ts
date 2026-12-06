@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { matchRequestActionResponseSchema } from '@repo/shared/match/contract';
-import { publicProfileSchema } from '@repo/shared/profile/contract';
+import { publicProfileSchema } from '@repo/profile-contract';
 import {
   roommateSearchManifestResponseSchema,
   roommateSearchResponseSchema,

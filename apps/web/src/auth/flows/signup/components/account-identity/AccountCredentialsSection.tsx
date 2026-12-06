@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { PASSWORD_MIN_LENGTH } from '@repo/shared/auth/policy';
+import { PASSWORD_MIN_LENGTH } from '@repo/account-contract';
 import { InputField } from '@/auth/components/form/InputField';
 import { PasswordRequirementList } from '@/auth/components';
 import type { SignupAccountData } from '../../model/signup-account.types';

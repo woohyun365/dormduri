@@ -11,7 +11,7 @@ import type {
   ProfileDetailMatchScoreType,
 } from './model/profileDetailMatchAction';
 import type { RoommateProfile } from '@/main/model/profile';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
 import type { ReportReason } from '@repo/shared/social-safety/report';
 
 interface ProfileDetailSheetProps {

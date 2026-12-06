@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { SignupRequest } from '@repo/shared/auth/contract';
-import type { LoginResponse, SignupNicknameValidationResponse } from '@repo/shared/auth/response';
+import type {
+  SignupRequest,
+  LoginResponse,
+  SignupNicknameValidationResponse,
+} from '@repo/account-contract';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { DisplayIdentityNicknamePolicyService } from '../../users/identity/display/display-identity-nickname-policy.service.js';
 import { AuthSessionService } from '../sessions/auth-session.service.js';

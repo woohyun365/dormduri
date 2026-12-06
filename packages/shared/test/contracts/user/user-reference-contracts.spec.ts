@@ -3,18 +3,16 @@ import {
   SERVICE_INTRO_NOTICE_KEY,
   currentUserResponseSchema,
   dismissCurrentUserOnboardingNoticeRequestSchema,
-  updateCurrentUserRequestSchema,
   updateCurrentUserResponseSchema,
-} from '@repo/shared/user';
+} from '@repo/shared/current-user';
 import {
+  updateCurrentUserRequestSchema,
   displayIdentityEditUnavailableReasonSchema,
   userDisplayIdentitySchema,
-} from '@repo/shared/user/identity/display';
-import { userAcademicIdentitySchema } from '@repo/shared/user/identity/academic';
-import {
+  userAcademicIdentitySchema,
   accountIdentityIncompleteErrorSchema,
   accountIdentitySchema,
-} from '@repo/shared/user/identity/account';
+} from '@repo/account-contract';
 
 const COMPLETION_READY = {
   profileCompletionRequired: false,

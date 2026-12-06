@@ -1,6 +1,5 @@
-import type { SignupRequest } from '@repo/shared/auth/contract';
-import type { LoginResponse } from '@repo/shared/auth/response';
-import { isCollegeAvailableForCampus } from '@repo/shared/college';
+import type { SignupRequest, LoginResponse } from '@repo/account-contract';
+import { isCollegeAvailableForCampus } from '@repo/profile-contract';
 import { randomUUID } from 'node:crypto';
 import { isKnuAuthEmail, normalizeAuthEmail } from '../domain/auth-email-identity.policy.js';
 import type { AuthVerificationService } from '../verification/auth-verification.service.js';

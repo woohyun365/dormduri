@@ -83,10 +83,13 @@
       "zod"
     ],
     "workspacePackages": [
+      "@repo/account-contract",
       "@repo/database",
       "@repo/eslint-config",
       "@repo/legal-contract",
       "@repo/legal-util",
+      "@repo/profile-contract",
+      "@repo/profile-util",
       "@repo/shared",
       "@repo/tsconfig"
     ],
@@ -187,10 +190,13 @@
   },
   "parentPinnedPackages": ["cron"],
   "ignoredPackages": [
+    "@repo/account-contract",
     "@repo/database",
     "@repo/eslint-config",
     "@repo/legal-contract",
     "@repo/legal-util",
+    "@repo/profile-contract",
+    "@repo/profile-util",
     "@repo/shared",
     "@repo/tsconfig"
   ]

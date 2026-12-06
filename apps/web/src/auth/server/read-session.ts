@@ -1,8 +1,8 @@
 import 'server-only';
 
 import { cookies, headers } from 'next/headers';
-import { apiSessionResponseSchema } from '@repo/shared/auth/session';
-import type { AuthenticatedSessionUser } from '@repo/shared/auth/response';
+import { apiSessionResponseSchema } from '@repo/account-contract';
+import type { AuthenticatedSessionUser } from '@repo/account-contract';
 import { resolveAuthCookieNames } from '@/config/auth-cookie.config';
 import { readConfiguredUpstreamJson } from '@/app/api/_bff/server-read';
 

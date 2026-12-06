@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { parseDisplayIdentityNickname } from '@repo/shared/user/identity';
-import type { SignupNicknameValidationRequest } from '@repo/shared/auth/contract';
-import type { SignupNicknameValidationResponse } from '@repo/shared/auth/response';
+import { parseDisplayIdentityNickname } from '@repo/account-contract';
+import type {
+  SignupNicknameValidationRequest,
+  SignupNicknameValidationResponse,
+} from '@repo/account-contract';
 import {
   INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE,
   type SignupNicknameValidationState,

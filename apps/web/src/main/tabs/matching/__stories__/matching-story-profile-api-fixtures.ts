@@ -1,4 +1,4 @@
-import type { PublicProfile } from '@repo/shared/profile/contract';
+import type { PublicProfile } from '@repo/profile-contract';
 import { useEffect, useLayoutEffect } from 'react';
 
 const MATCHING_STORY_PROFILE_FETCH_KEY = '__knuMatchingStoryProfileFetch__';

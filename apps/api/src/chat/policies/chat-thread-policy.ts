@@ -1,4 +1,4 @@
-import { isSeasonProfileComplete } from '@repo/shared/lifestyle';
+import { isSeasonProfileComplete } from '@repo/profile-contract';
 import type { Prisma } from '@repo/database/client';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import { buildCurrentUserCapabilities } from '../../season-participants/capabilities/index.js';

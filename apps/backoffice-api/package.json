@@ -15,7 +15,7 @@
     "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck",
     "test": "pnpm run ci:prepare && pnpm run ci:test:unit",
     "test:integration": "pnpm run ci:prepare && pnpm run ci:test:integration",
-    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared build && pnpm --filter @repo/database prisma:generate && pnpm --filter @repo/database build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/account-*\" --filter @repo/shared build && pnpm --filter @repo/database prisma:generate && pnpm --filter @repo/database build",
     "ci:build": "nest build",
     "ci:lint": "eslint",
     "ci:typecheck": "tsc --noEmit && tsc -p test/tsconfig.json --noEmit",

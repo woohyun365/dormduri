@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { authApi } from '@/auth/api';
-import { AUTH_VERIFICATION_GRANT_TTL_SECONDS } from '@repo/shared/auth/policy';
+import { AUTH_VERIFICATION_GRANT_TTL_SECONDS } from '@repo/account-contract';
 import type { LegalConsentData } from '../components/LegalConsentStep';
 import { createNetworkSignupFailure, mapSignupFailure } from '../model/signup-failure-recovery';
 import { initialSignupFlowState, signupFlowReducer } from '../model/signup-flow.reducer';

@@ -6,7 +6,7 @@ import {
   normalizeForwardedClientIp,
   readBffJsonResponse,
 } from '@/app/api/_bff/security';
-import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/shared/auth/response';
+import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
 import {
   startBffReliabilityMeasurement,
   type BffReliabilityOutcome,

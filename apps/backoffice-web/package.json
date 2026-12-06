@@ -14,7 +14,7 @@
     "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck",
     "test": "pnpm run ci:prepare && pnpm run ci:test",
     "e2e": "pnpm run ci:prepare && pnpm run ci:build && pnpm run ci:e2e",
-    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/account-*\" --filter @repo/shared build",
     "ci:build": "next build",
     "ci:lint": "eslint",
     "ci:test": "vitest run",

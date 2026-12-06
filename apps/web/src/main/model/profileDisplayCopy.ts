@@ -1,6 +1,6 @@
-import { getCollegeLabel, type CollegeCode } from '@repo/shared/college';
-import type { Campus, Gender } from '@repo/shared/auth';
-import type { SeasonAdditionalProfileDraft } from '@repo/shared/profile/contract';
+import { getCollegeLabel, type CollegeCode } from '@repo/profile-contract';
+import type { Campus, Gender } from '@repo/account-contract';
+import type { SeasonAdditionalProfileDraft } from '@repo/profile-contract';
 
 const CAMPUS_DISPLAY_NAMES: Record<Campus, string> = {
   CHUNCHEON: '춘천캠퍼스',

@@ -9,7 +9,7 @@ import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { dormitoriesApi } from '@/main/api/dormitories.api';
 import { ConfirmDialog } from '@/main/components/overlays/ConfirmDialog';
-import type { Campus } from '@repo/shared/identity/primitives';
+import type { Campus } from '@repo/profile-contract';
 
 interface BuildingSelectModalProps {
   campus: Campus;

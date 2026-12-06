@@ -2,4 +2,4 @@ export {
   formatLifestyleFieldName,
   formatLifestyleOptionLabel,
   type LifestyleDisplayField,
-} from '@repo/shared/lifestyle';
+} from '@repo/profile-contract';

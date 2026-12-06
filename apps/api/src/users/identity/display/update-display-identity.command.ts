@@ -1,4 +1,4 @@
-import type { UpdateCurrentUserDisplayIdentityMutationResult } from '@repo/shared/user';
+import type { UpdateCurrentUserDisplayIdentityMutationResult } from '@repo/account-contract';
 import type { Prisma } from '@repo/database/client';
 import type { PrismaService } from '../../../platform/database/prisma.service.js';
 import type { SeasonContextPort } from '../../../seasons/ports/season-context.port.js';

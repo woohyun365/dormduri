@@ -6,7 +6,7 @@ import {
   reportOptionalActionResultCopy,
   reportReasonLabel,
 } from '../roommateActionReasonCopy';
-import type { PublicTargetActionUnavailableReason } from '@repo/shared/profile/contract';
+import type { PublicTargetActionUnavailableReason } from '@repo/profile-contract';
 import type { ReportReason } from '@repo/shared/social-safety/report';
 
 const unavailableReasons: readonly PublicTargetActionUnavailableReason[] = [

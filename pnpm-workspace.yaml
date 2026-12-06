@@ -1,7 +1,9 @@
 packages:
   - apps/*
   - packages/*
+  - packages/account/*
   - packages/legal/*
+  - packages/profile/*
   - e2e
   - infra
 

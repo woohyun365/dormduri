@@ -1,4 +1,4 @@
-import { publicProfileSchema } from '@repo/shared/profile/contract';
+import { publicProfileSchema } from '@repo/profile-contract';
 import type { NextRequest } from 'next/server';
 import {
   encodeBffPathSegment,

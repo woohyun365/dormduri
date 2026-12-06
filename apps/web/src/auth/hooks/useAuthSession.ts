@@ -1,8 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { BrowserSessionResolution } from '@repo/shared/auth/session';
-import type { AuthenticatedSessionUser } from '@repo/shared/auth/response';
+import type { BrowserSessionResolution, AuthenticatedSessionUser } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 
 export const AUTH_SESSION_CHECK_TIMEOUT_MS = 3_000;

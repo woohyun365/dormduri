@@ -129,15 +129,15 @@ API 실패는 사용자 문구 비교가 아니라 error code를 `retryable`, `v
 
 ## Source of truth
 
-| 주제                         | Source                                                                            |
-| ---------------------------- | --------------------------------------------------------------------------------- |
-| Signup/auth responsibility   | `docs/policies/account.md`, `docs/policies/authentication.md`                     |
-| Season profile/registration  | `docs/policies/season-participation.md`                                           |
-| Profile model and intro rule | `docs/policies/profile-model.md`                                                  |
-| Legal consent contract       | `packages/legal/contract/src/contract.ts`                                         |
-| Signup request contract      | `packages/shared/src/auth/contract/requests.ts`                                   |
-| College code catalog/schema  | `packages/shared/src/college/catalog.ts`, `packages/shared/src/college/schema.ts` |
-| Campus matching copy         | `model/signup-academic-copy.ts`                                                   |
+| 주제                         | Source                                                                                                |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Signup/auth responsibility   | `docs/policies/account.md`, `docs/policies/authentication.md`                                         |
+| Season profile/registration  | `docs/policies/season-participation.md`                                                               |
+| Profile model and intro rule | `docs/policies/profile-model.md`                                                                      |
+| Legal consent contract       | `packages/legal/contract/src/contract.ts`                                                             |
+| Signup request contract      | `packages/account/contract/src/auth/contract/requests.ts`                                             |
+| College code catalog/schema  | `packages/profile/contract/src/college/catalog.ts`, `packages/profile/contract/src/college/schema.ts` |
+| Campus matching copy         | `model/signup-academic-copy.ts`                                                                       |
 
 정책 문서와 화면 문구가 충돌하면 정책 문서를 우선하고 signup copy/test를 갱신한다.
 

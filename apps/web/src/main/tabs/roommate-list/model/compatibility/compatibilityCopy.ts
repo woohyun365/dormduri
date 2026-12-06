@@ -2,7 +2,7 @@ import type {
   PublicProfileCompatibilityAxisId,
   PublicProfileCompatibilityBucket,
   PublicProfileCompatibilityDimensionId,
-} from '@repo/shared/profile/contract';
+} from '@repo/profile-contract';
 
 export type CompatibilityBucketTone = 'high' | 'medium' | 'low' | 'unknown';
 

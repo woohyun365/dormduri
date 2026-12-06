@@ -5,8 +5,9 @@ import {
   type ApiSessionRejectionReason,
   type ApiSessionResponse,
   type BrowserSessionResolution,
-} from '@repo/shared/auth/session';
-import { renewSessionResponseSchema, type RenewSessionResponse } from '@repo/shared/auth/response';
+  renewSessionResponseSchema,
+  type RenewSessionResponse,
+} from '@repo/account-contract';
 import { AUTH_SESSION_STALE_RETRY_HEADER } from '@/auth/model/session-resolution.constants';
 import {
   clearAuthCookie,

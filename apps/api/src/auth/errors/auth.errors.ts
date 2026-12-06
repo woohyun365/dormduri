@@ -1,5 +1,5 @@
 import { serviceUnavailableError, tooManyRequestsError } from '../../platform/http/api-error.js';
-import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/shared/auth/response';
+import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
 
 export const authErrors = {
   passwordHashCapacityUnavailable(retryAfterSeconds: number) {

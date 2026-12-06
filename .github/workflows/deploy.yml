@@ -16,6 +16,9 @@ on:
       - packages/database/**
       - packages/legal/contract/**
       - packages/legal/util/**
+      - packages/profile/contract/**
+      - packages/profile/util/**
+      - packages/account/contract/**
       - packages/shared/**
       - packages/tsconfig/**
       - packages/eslint-config/package.json

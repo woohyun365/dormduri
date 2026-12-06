@@ -7,8 +7,7 @@ import type {
   ParticipantStatus,
   SeasonParticipationIntent,
 } from '@repo/database/enums';
-import type { LifestyleData } from '@repo/shared/lifestyle';
-import type { SeasonAdditionalProfileDraft } from '@repo/shared/profile/contract';
+import type { LifestyleData, SeasonAdditionalProfileDraft } from '@repo/profile-contract';
 import type { ParticipantPolicyRecord } from '../policies/index.js';
 import {
   lifestyleColumnSelect,

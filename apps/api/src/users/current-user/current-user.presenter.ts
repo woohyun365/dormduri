@@ -1,4 +1,4 @@
-import { SERVICE_INTRO_NOTICE_KEY, type CurrentUserResponse } from '@repo/shared/user';
+import { SERVICE_INTRO_NOTICE_KEY, type CurrentUserResponse } from '@repo/shared/current-user';
 import type {
   UserAcademicIdentityRecord,
   UserDismissedNoticeRecord,

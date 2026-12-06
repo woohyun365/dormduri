@@ -6,12 +6,12 @@
     "node": ">=26 <27"
   },
   "scripts": {
-    "shared:build": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared build",
-    "shared:lint": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared lint",
-    "shared:test": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared test",
-    "shared:test:prepared": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared test:prepared",
-    "shared:typecheck": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared exec tsc --noEmit",
-    "shared:typecheck:test": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared typecheck:test",
+    "shared:build": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/account-*\" --filter @repo/shared build",
+    "shared:lint": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/account-*\" --filter @repo/shared lint",
+    "shared:test": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/account-*\" --filter @repo/shared test",
+    "shared:test:prepared": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/account-*\" --filter @repo/shared test:prepared",
+    "shared:typecheck": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/account-*\" --filter @repo/shared exec tsc --noEmit",
+    "shared:typecheck:test": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/account-*\" --filter @repo/shared typecheck:test",
     "database:lint": "pnpm --dir packages/database lint",
     "api:prisma:generate": "pnpm --dir apps/api prisma:generate",
     "api:lint": "pnpm --dir apps/api lint",

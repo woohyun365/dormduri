@@ -1,4 +1,7 @@
-import type { AccountDeletionRequestAccepted, RequestAccountDeletion } from '@repo/shared/user';
+import type {
+  AccountDeletionRequestAccepted,
+  RequestAccountDeletion,
+} from '@repo/account-contract';
 import type { AuthPasswordVerifier } from '../../auth/application/auth-password-verifier.service.js';
 import type {
   PrismaService,

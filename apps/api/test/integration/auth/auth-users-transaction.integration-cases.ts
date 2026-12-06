@@ -13,8 +13,7 @@ import {
   hashPassword,
   verifyPasswordHash,
 } from '../../../src/auth/credentials/password-hashing/password-hash.js';
-import { normalizeEmail } from '@repo/shared/auth/policy';
-import { normalizeDisplayIdentityNickname } from '@repo/shared/user/identity/display';
+import { normalizeEmail, normalizeDisplayIdentityNickname } from '@repo/account-contract';
 import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
 import { hashAuthPersistenceDimension } from '../../../src/auth/persistence/auth-persistence-dimension.js';
 import {
@@ -29,7 +28,7 @@ import { DisplayIdentityNicknamePolicyService } from '../../../src/users/identit
 import { DisplayIdentityRepository } from '../../../src/users/identity/display/display-identity.repository.js';
 import { UsersService } from '../../../src/users/application/users.service.js';
 import { SeasonsService } from '../../../src/seasons/application/seasons.service.js';
-import { SERVICE_INTRO_NOTICE_KEY, type CurrentUserResponse } from '@repo/shared/user';
+import { SERVICE_INTRO_NOTICE_KEY, type CurrentUserResponse } from '@repo/shared/current-user';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,

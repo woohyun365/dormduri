@@ -1,5 +1,5 @@
 import { dormitoryListResponseSchema, type DormitoryListResponse } from '@repo/shared/dormitory';
-import type { Campus, Gender } from '@repo/shared/identity/primitives';
+import type { Campus, Gender } from '@repo/profile-contract';
 
 export class DormitoriesApiError extends Error {
   constructor(

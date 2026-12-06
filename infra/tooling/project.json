@@ -37,7 +37,9 @@
         },
         "{workspaceRoot}/apps/api/src/config/**/*",
         "{workspaceRoot}/apps/api/package.json",
-        "{workspaceRoot}/packages/shared/src/**/*"
+        "{workspaceRoot}/packages/shared/src/**/*",
+        "{workspaceRoot}/packages/account/contract/src/**/*",
+        "{workspaceRoot}/packages/profile/contract/src/**/*"
       ]
     },
     "ci:check:runtime": {

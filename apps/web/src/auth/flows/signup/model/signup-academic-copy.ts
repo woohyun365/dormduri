@@ -1,4 +1,4 @@
-import type { Campus } from '@repo/shared/auth';
+import type { Campus } from '@repo/account-contract';
 
 const CAMPUS_MATCHING_COPY: Record<Campus, string> = {
   CHUNCHEON: '춘천캠퍼스 생활관 기준으로 매칭해요.',

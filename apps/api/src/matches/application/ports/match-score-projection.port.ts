@@ -1,8 +1,8 @@
 import type {
   PublicProfileCompatibility,
   PublicTargetResultReadContext,
-} from '@repo/shared/profile/contract';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+  LifestyleData,
+} from '@repo/profile-contract';
 import type { SeasonState } from '@repo/shared/season/runtime';
 
 export const MATCH_SCORE_PROJECTION_PORT = Symbol('MATCH_SCORE_PROJECTION_PORT');

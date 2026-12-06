@@ -2,14 +2,14 @@
 
 API spec 책임 분리 전 기준선은 총 439개였다. 파일 수 자체보다 아래 invariant가 이동 후에도 유지되는지를 migration 기준으로 사용한다.
 
-| 기존 혼합 책임                    | canonical owner                                                                                                        | 보존 invariant                                               |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| API domain의 Shared schema spec   | `packages/shared/test/contracts`, Legal은 `packages/legal/*/src/*.spec.ts`                                             | parse/reject, optional/null, enum과 compatibility behavior   |
-| Shared package export 검사        | `packages/shared/test/architecture`, Legal은 `packages/legal/util/src/legal-version-model.spec.ts`(두 library surface) | `package.json#exports`의 type/runtime artifact 존재          |
-| product source 문자열 검사        | product behavior + `test/architecture`                                                                                 | 실제 호출 결과와 dependency/import invariant                 |
-| broad domain Prisma baseline      | `test/operations/database`                                                                                             | domain별 critical index, partial unique, enum/table contract |
-| observability 단일 infra spec     | platform + release operations                                                                                          | stack, alert/query, release evidence를 독립 진단             |
-| account deletion 대형 integration | user/participant/race/retention journey                                                                                | 삭제, 철회, 경합, 보존·폐기 transaction behavior             |
+| 기존 혼합 책임                    | canonical owner                                                                                                                                    | 보존 invariant                                               |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| API domain의 Shared schema spec   | `packages/shared/test/contracts`, account·profile은 `packages/{account,profile}/contract/test/contracts`, Legal은 `packages/legal/*/src/*.spec.ts` | parse/reject, optional/null, enum과 compatibility behavior   |
+| Shared package export 검사        | `packages/shared/test/architecture`, Legal은 `packages/legal/util/src/legal-version-model.spec.ts`(두 library surface)                             | `package.json#exports`의 type/runtime artifact 존재          |
+| product source 문자열 검사        | product behavior + `test/architecture`                                                                                                             | 실제 호출 결과와 dependency/import invariant                 |
+| broad domain Prisma baseline      | `test/operations/database`                                                                                                                         | domain별 critical index, partial unique, enum/table contract |
+| observability 단일 infra spec     | platform + release operations                                                                                                                      | stack, alert/query, release evidence를 독립 진단             |
+| account deletion 대형 integration | user/participant/race/retention journey                                                                                                            | 삭제, 철회, 경합, 보존·폐기 transaction behavior             |
 
 ## 금지 경계
 

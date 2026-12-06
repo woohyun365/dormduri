@@ -7,7 +7,7 @@ import {
   DOGYE_COLLEGE_CATALOG,
   SAMCHEOK_COLLEGE_CATALOG,
   type CollegeCatalogItem,
-} from '@repo/shared/college';
+} from '@repo/profile-contract';
 
 const collegeMasterData = COLLEGE_REFERENCE_DATA as CollegeCatalogItem[];
 

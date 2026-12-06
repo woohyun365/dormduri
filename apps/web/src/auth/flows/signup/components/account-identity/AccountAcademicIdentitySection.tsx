@@ -4,7 +4,7 @@ import {
   getCollegeCatalog,
   isCollegeAvailableForCampus,
   type CollegeCode,
-} from '@repo/shared/college';
+} from '@repo/profile-contract';
 import { Field, FieldDescription, FieldLabel, FieldMessage } from '@/auth/components/form/Field';
 import { Chip } from '@/components/ui/Chip';
 import { CAMPUS_OPTIONS } from '../../model/campus-options';

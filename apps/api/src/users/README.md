@@ -56,7 +56,7 @@ Users architecture fitness belongs under `apps/api/src/architecture/users/` and 
 - Module provider/export list는 `composition/users.providers.ts`와 `composition/users.exports.ts`로 읽을 수 있어야 한다.
 - Lifecycle adapter는 users의 broad controller-facing service behavior나 users-owned retention sweep port에 의존하지 않는다. Retention sweep 실행은 `retention/application/ports/retention-sweep.port.ts`가 소유한다.
 - `season-participants` production code는 account identity invariant failure를 위해 users route error를 import하지 않아야 한다.
-- Shared user contract는 `packages/shared/src/user/**`와 `@repo/shared/user/**` canonical nested package layout을 사용한다.
+- Shared user contract는 `packages/account/contract/src/user/**`이고 `@repo/account-contract` 한 entry로 import한다. season·match·기숙사 상태를 합친 현재 사용자 응답은 `packages/shared/src/current-user/**`(`@repo/shared/current-user`)다.
 
 ## Where to change users behavior
 

@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authApi } from '@/auth/api';
-import { RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS } from '@repo/shared/auth/policy';
+import { RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS } from '@repo/account-contract';
 import PasswordResetPageClient from '../PasswordResetPageClient';
 
 const mockRouterPush = vi.fn();

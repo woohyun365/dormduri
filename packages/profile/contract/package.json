@@ -1,0 +1,90 @@
+{
+  "name": "@repo/profile-contract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf ./dist && tsc -p tsconfig.json",
+    "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" vitest.config.ts",
+    "test": "pnpm build && pnpm test:prepared",
+    "test:prepared": "vitest run --config ./vitest.config.ts",
+    "typecheck:test": "tsc -p test/tsconfig.json --noEmit",
+    "ci:lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" vitest.config.ts",
+    "ci:typecheck": "tsc --noEmit && tsc -p test/tsconfig.json --noEmit",
+    "ci:test": "vitest run --config ./vitest.config.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "nx": {
+    "tags": [
+      "scope:profile",
+      "type:contract"
+    ],
+    "implicitDependencies": [
+      "@repo/tsconfig"
+    ],
+    "targets": {
+      "ci:lint": {
+        "dependsOn": [
+          "^build"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          "lintConfig",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "eslint",
+              "@eslint/js",
+              "typescript-eslint",
+              "eslint-config-prettier"
+            ]
+          }
+        ]
+      },
+      "ci:typecheck": {
+        "dependsOn": [
+          "^build"
+        ]
+      },
+      "ci:test": {
+        "dependsOn": [
+          "build",
+          "^build"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/apps/api/package.json",
+          "{workspaceRoot}/apps/web/src/screens/README.md",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { SignupNicknameValidationResponse } from '@repo/shared/auth/response';
+import type { SignupNicknameValidationResponse } from '@repo/account-contract';
 import { SignupFlowView } from '@/auth/flows/signup/SignupFlowView';
 import { AccountCredentialsStep } from '@/auth/flows/signup/components/AccountCredentialsStep';
 import type { SignupAccountData } from '@/auth/flows/signup/model/signup-account.types';

@@ -1,5 +1,5 @@
-import { LOGIN_FAILURE_LIMIT, LOGIN_LOCKOUT_SECONDS } from '@repo/shared/auth/policy';
-import type { LoginResponse } from '@repo/shared/auth/response';
+import { LOGIN_FAILURE_LIMIT, LOGIN_LOCKOUT_SECONDS } from '@repo/account-contract';
+import type { LoginResponse } from '@repo/account-contract';
 import { authFailures } from '../../errors/auth-failures.js';
 
 export function isLoginLockoutThresholdReached(failureCount: number) {

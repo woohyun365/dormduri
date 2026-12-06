@@ -14,7 +14,7 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   validatePasswordStructure as validatePassword,
-} from '@repo/shared/auth/policy';
+} from '@repo/account-contract';
 import type { PasswordResetActionResult } from '../model/password-reset-flow.types';
 import { PASSWORD_RESET_COPY } from '../model/password-reset-copy';
 

@@ -1,4 +1,4 @@
-import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/user';
+import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/current-user';
 
 const userDisplayIdentitySelect = {
   userId: true,

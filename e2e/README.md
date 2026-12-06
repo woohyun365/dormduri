@@ -53,8 +53,8 @@ pnpm e2e:test
 - 한 spec만: `pnpm --dir e2e exec playwright test main-home.spec.ts --project=desktop-chromium`.
 - 게시 journey만: `pnpm --dir e2e exec playwright test --project=cross-app-chromium --no-deps`. Run마다 schema를 새로 seed하므로
   앞 spec 없이 돈다. 전체 실행에서는 앞 project의 test 하나가 실패하면 journey가 돌지 않는다(`dependencies`).
-- 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 Legal library(`@repo/legal-contract`·`@repo/legal-util`)와 `@repo/shared`
-  build를 먼저 하고(type이 build 결과에서 옴), root `pnpm lint`·
+- 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 Legal·profile·account library(`@repo/legal-*`·`@repo/profile-*`·
+  `@repo/account-contract`)와 `@repo/shared` build를 먼저 하고(type이 build 결과에서 옴), root `pnpm lint`·
   `pnpm typecheck`·`pnpm check`에도 든다.
 - Web dev server를 띄운 뒤 `apps/web/next-env.d.ts`가 `.next/dev/types`로 바뀔 수 있다. 이 generated drift는 commit하지 않고
   원복한다.

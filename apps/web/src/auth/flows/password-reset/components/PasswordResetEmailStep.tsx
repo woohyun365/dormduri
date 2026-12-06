@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { StepHeader } from '@/auth/components/StepHeader';
 import { InputField } from '@/auth/components/form/InputField';
 import { focusAndScroll } from '@/auth/components/form/focusAndScroll';
-import { validateKnuEmailFormat as validateKnuEmail } from '@repo/shared/auth/policy';
+import { validateKnuEmailFormat as validateKnuEmail } from '@repo/account-contract';
 import { PASSWORD_RESET_COPY } from '../model/password-reset-copy';
 
 interface PasswordResetEmailStepProps {

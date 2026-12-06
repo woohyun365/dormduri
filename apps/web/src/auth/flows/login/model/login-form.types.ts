@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react';
-import type { LoginResponse } from '@repo/shared/auth/response';
+import type { LoginResponse } from '@repo/account-contract';
 
 export interface LoginFormValues {
   email: string;

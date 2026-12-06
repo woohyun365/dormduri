@@ -35,7 +35,7 @@ The product boundary is:
 - Profile detail entry token is context proof, not authorization by itself. Detail reads must re-check latest public target policy at request time.
 - Full detail unavailability after a valid summary entry can degrade to a tombstone shell. Direct/probing access without valid context fails closed.
 - Do not restore retained vault payload for user-facing profile detail. Restricted recovery belongs to the retention/disclosure boundary.
-- Do not expose `drinkingFrequency`, `drinkingTolerance`, target roommate condition fields, raw lifestyle values, scoring matrix keys, or debug fields through profile detail or compatibility payloads. Public compatibility axes must come from `packages/shared/src/profile/contract/compatibility.ts`.
+- Do not expose `drinkingFrequency`, `drinkingTolerance`, target roommate condition fields, raw lifestyle values, scoring matrix keys, or debug fields through profile detail or compatibility payloads. Public compatibility axes must come from `packages/profile/contract/src/compatibility.ts`.
 - Do not introduce root compatibility re-export paths for shared profile or roommate-search contracts.
 - Do not add Web/BFF/rendering/hook/page/component behavior here.
 - Do not add Redis/cache/materialized search projection from this module without operational evidence and the owning follow-up decision.
@@ -60,7 +60,7 @@ Architecture specs own cross-cutting fitness rules:
 - Roommate-search summary/search behavior: `apps/api/src/roommate-search`.
 - Season profile draft/write/registration completeness: `apps/api/src/season-participants`.
 - Account display/academic identity: `apps/api/src/users`.
-- Match score authority is split deliberately: `packages/shared/src/profile/compatibility-scoring.ts` owns the pure scoring matrices/normalization used by API and Storybook fixtures, while `apps/api/src/matches/scoring` owns visibility, projection, and ports. Web runtime must render API payloads and must not reimplement scoring matrices.
+- Match score authority is split deliberately: `packages/profile/util/src/compatibility-scoring.ts` (`@repo/profile-util`) owns the pure scoring matrices/normalization used by API and Storybook fixtures, while `apps/api/src/matches/scoring` owns visibility, projection, and ports. Web runtime must render API payloads and must not reimplement scoring matrices.
 - Bookmark/block relation authority: `apps/api/src/social-safety`.
 - Policy source of truth: `docs/policies/profile-model.md`, `docs/policies/roommate-searching.md`, and `docs/policies/season-participation.md`.
 - Shared API contract source of truth: `packages/shared` profile and roommate-search contract surfaces.
