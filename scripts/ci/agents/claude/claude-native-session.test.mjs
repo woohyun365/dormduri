@@ -5596,3 +5596,120 @@ test('a denied attempt retried with the other input form stays task already atte
     );
   }
 });
+
+// KNU-CFG 14③ goal 6 (S141 K4, D-KC-18): the file guard asks (`ask`, never allow) before a main-thread Edit, Write or
+// NotebookEdit of a path an open review packet of this checkout binds, or a path a launched, uncompleted native task of
+// this checkout compares at settlement (`unattributable-change`). Every other write is left alone.
+const PACKET_DIR = '.artifacts/tools/claude-review-packets';
+function plantPacket(
+  root,
+  { reviewId = 'a0000001-00000001', files, settled = false, launched = true, expiresAt } = {},
+) {
+  root = realpathSync(root);
+  mkdirSync(join(root, PACKET_DIR), { recursive: true });
+  writeFileSync(
+    join(root, PACKET_DIR, `${reviewId}.inputs.json`),
+    JSON.stringify({
+      schema: 'claude-review-inputs/v1',
+      reviewId,
+      files: files ?? { 'sample.txt': `sha256:${'1'.repeat(64)}` },
+    }),
+  );
+  writeFileSync(join(root, PACKET_DIR, `${reviewId}.open.json`), JSON.stringify({ reviewId }));
+  const taskId = randomUUID();
+  const dir = join(root, '.artifacts/tools/claude-native', taskId);
+  mkdirSync(dir, { recursive: true });
+  const prompt = `Review.\nKNU_REVIEW_PACKET_FILE:${PACKET_DIR}/${reviewId}.json sha256:${'0'.repeat(64)}\nRead it first.`;
+  writeFileSync(
+    join(dir, 'task.json'),
+    JSON.stringify({
+      record: {
+        version: 1,
+        taskId,
+        root,
+        sessionId: randomUUID(),
+        prompt,
+        input: {
+          nativeRequest: {
+            issuedAt: new Date(Date.now() - 60_000).toISOString(),
+            expiresAt: expiresAt ?? new Date(Date.now() + 15 * 60_000).toISOString(),
+            task: { role: 'knu_reviewer' },
+          },
+        },
+      },
+      invocation: { subagent_type: 'knu_reviewer', prompt },
+    }),
+  );
+  if (launched) writeFileSync(join(dir, 'launch.json'), '{}');
+  if (settled)
+    writeFileSync(join(root, PACKET_DIR, `${reviewId}.settled.json`), JSON.stringify({ taskId }));
+  return { reviewId, taskId };
+}
+const asked = (run) => {
+  const out = guarded(run).hookSpecificOutput;
+  return out?.permissionDecision === 'ask' ? out.permissionDecisionReason : null;
+};
+
+test('file guard asks before a main-thread write to a path an open review packet binds (KNU-CFG 14③ goal 6)', (t) => {
+  const f = setup(t);
+  const { reviewId, taskId } = plantPacket(f.root);
+  for (const tool of ['Edit', 'Write', 'NotebookEdit']) {
+    const reason = asked(runGuard(f.root, fileEvent(f, tool, join(f.root, 'sample.txt'))));
+    assert.ok(reason, `${tool}: ask`);
+    for (const part of [reviewId, taskId, 'sample.txt', 'open review packet', 'settle', 'discard'])
+      assert.ok(reason.includes(part), `${tool}: ${part} in ${reason}`);
+  }
+  assert.deepEqual(guarded(runGuard(f.root, fileEvent(f, 'Write', join(f.root, 'other.txt')))), {});
+});
+
+test('file guard asks before a main-thread write a launched, uncompleted native task compares at settlement (KNU-CFG 14③ goal 6)', (t) => {
+  const f = launchedChild(t);
+  for (const path of ['sample.txt', 'new.md']) {
+    const reason = asked(runGuard(f.root, fileEvent(f, 'Write', join(f.root, path))));
+    assert.ok(reason, `${path}: ask`);
+    for (const part of [f.registered.taskId, path, 'unattributable-change', 'settle', 'discard'])
+      assert.ok(reason.includes(part), `${path}: ${part} in ${reason}`);
+  }
+  // An ignored path is outside the settlement inventory.
+  assert.deepEqual(
+    guarded(runGuard(f.root, fileEvent(f, 'Write', join(f.root, '.artifacts/notes.md')))),
+    {},
+  );
+});
+
+test('file guard leaves writes alone once the task completed or was released (KNU-CFG 14③ goal 6 control)', (t) => {
+  const done = launchedChild(t, 'done-child');
+  handle(done, done.stop);
+  done.notify();
+  completeClaudeNativeTask(done.registered.taskId, {}, { root: done.root });
+  assert.ok(existsSync(join(done.registered.evidenceDirectory, 'completion.json')));
+  assert.deepEqual(
+    guarded(runGuard(done.root, fileEvent(done, 'Write', join(done.root, 'sample.txt')))),
+    {},
+  );
+  const released = launchedChild(t, 'released-child');
+  releaseClaudeNativeTask(released.registered.taskId, { root: released.root, ended: true });
+  assert.deepEqual(
+    guarded(
+      runGuard(released.root, fileEvent(released, 'Write', join(released.root, 'sample.txt'))),
+    ),
+    {},
+  );
+});
+
+test('file guard leaves writes alone for a closed or expired unlaunched packet and keeps the subagent deny (KNU-CFG 14③ goal 6 control)', (t) => {
+  const f = setup(t);
+  plantPacket(f.root, { reviewId: 'a0000002-00000002', settled: true });
+  plantPacket(f.root, {
+    reviewId: 'a0000003-00000003',
+    launched: false,
+    expiresAt: new Date(Date.now() - 60_000).toISOString(),
+  });
+  assert.deepEqual(
+    guarded(runGuard(f.root, fileEvent(f, 'Write', join(f.root, 'sample.txt')))),
+    {},
+  );
+  const child = { agent_id: 'child-1', agent_type: 'knu_explorer' };
+  const evidence = join(f.registered.evidenceDirectory, 'completion.json');
+  assert.ok(denied(runGuard(f.root, fileEvent(f, 'Write', evidence, child))));
+});
