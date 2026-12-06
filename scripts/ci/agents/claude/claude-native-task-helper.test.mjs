@@ -4451,6 +4451,33 @@ test('review gives no completeness warning when the inputs are complete (RL-P2 R
   assert.ok(review.reviewerPrompt.includes(review.verificationFile.path));
 });
 
+test('an acceptance sentence found as written in a requirement source is not warned (KNU-CFG 목표 15)', (t) => {
+  const sections = [{ path: 'docs/plan.md', headings: ['Acceptance'] }];
+  const source = '.artifacts/plans/helper-test/request/acceptance-source.md';
+  const r = warningRepo(t);
+  mkdirSync(join(r.root, dirname(source)), { recursive: true });
+  writeFileSync(join(r.root, source), '# 사용자 요구\n\n- the user asked for this sentence\n');
+  const warned = (acceptance) =>
+    (
+      parentReview(r, {
+        ...SMALL_PARENT_SUBJECT,
+        acceptance,
+        requirementSections: sections,
+        requirementSources: [source],
+      }).warnings ?? []
+    ).filter((warning) => warning.startsWith('acceptance-not-in-requirement-sections:'));
+  // A sentence in the named sections or in a requirement source is found as written.
+  assert.deepEqual(warned(['sample.txt updated', 'the user asked for this sentence']), []);
+  // A sentence in neither still warns, by its own index alone.
+  const missing = warned([
+    'sample.txt updated',
+    'the user asked for this sentence',
+    'a sentence written nowhere',
+  ]);
+  assert.equal(missing.length, 1, missing.join(' | '));
+  assert.match(missing[0], /^acceptance-not-in-requirement-sections: acceptance\[2\] not found/u);
+});
+
 test('a Verification extract changed after registration fails the settlement', (t) => {
   const r = warningRepo(t);
   const review = parentReview(r, { ...SMALL_PARENT_SUBJECT, lifecycleDraft: 'docs/pr-full.md' });
