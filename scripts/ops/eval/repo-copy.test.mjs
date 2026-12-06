@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -60,6 +60,17 @@ test('a copy inside the checkout is refused', (t) => {
         checkout: repository.checkout,
         baseSha: repository.baseSha,
         destination: join(repository.checkout, 'copy'),
+      }),
+    { code: 'copy-location' },
+  );
+  // A copy deeper inside the checkout, whose parent is not the checkout root itself.
+  mkdirSync(join(repository.checkout, 'nested'));
+  assert.throws(
+    () =>
+      prepareRepositoryCopy({
+        checkout: repository.checkout,
+        baseSha: repository.baseSha,
+        destination: join(repository.checkout, 'nested', 'copy'),
       }),
     { code: 'copy-location' },
   );

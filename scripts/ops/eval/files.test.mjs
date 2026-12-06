@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import { API_SECRET_KEY_PATTERN } from './constants.mjs';
-import { checkJson, runnerDigest, runnerFiles, writeJson } from './files.mjs';
+import { canonicalJson, checkJson, runnerDigest, runnerFiles, writeJson } from './files.mjs';
 import { validateJson } from './json-schema.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
@@ -83,4 +83,12 @@ test('the API secret key pattern is the tracked-scope pattern', () => {
   const literal = /\['API secret key', (\/.+\/u)\]/u.exec(source)?.[1];
   assert.ok(literal, 'tracked-scope.mjs names the API secret key pattern');
   assert.equal(String(API_SECRET_KEY_PATTERN), literal);
+});
+
+// The image label and sameness form: object keys sorted at every level, arrays kept in their order.
+test('canonical JSON sorts object keys at every level and keeps array order', () => {
+  assert.equal(
+    canonicalJson({ b: 1, a: [{ d: 1, c: [2, 1] }, 'x'], c: null }),
+    '{"a":[{"c":[2,1],"d":1},"x"],"b":1,"c":null}',
+  );
 });

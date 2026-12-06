@@ -88,14 +88,14 @@ export function dockerBackend({ composeFile = COMPOSE_FILE, docker = 'docker' } 
         EVAL_OUTPUT_DIR: outputDir,
       };
       projects.set(project, composeEnv);
-      const run = spawnSync(docker, dockerCommands.up(project, composeFile), {
+      const started = spawnSync(docker, dockerCommands.up(project, composeFile), {
         env: clientEnv({}, composeEnv),
         encoding: 'utf8',
       });
-      if (run.status !== 0)
+      if (started.status !== 0)
         throw new EvalError(
           'backend-error',
-          `compose up exit ${run.status}: ${(run.stderr ?? '').slice(-400)}`,
+          `compose up exit ${started.status}: ${(started.stderr ?? '').slice(-400)}`,
         );
     },
 

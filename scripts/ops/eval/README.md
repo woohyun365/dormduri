@@ -2,7 +2,8 @@
 
 agent orchestration 평가 trial을 같은 조건에서 다시 돌리는 수동 도구입니다. 명령은 `build`(trial image)와 `run`(trial
 실행) 둘입니다. CI는 이 도구를 실행하지 않고, `*.test.mjs`만 `ops-tooling` project의 repo-policy suite가 실행합니다. test는
-docker와 API 없이 fake executor와 합성 task 하나(`fixtures/synthetic-task/`)를 씁니다.
+docker와 API 없이 fake executor, 호출을 기록하는 fake `docker` client(`fixtures/fake-docker.mjs`), 합성 task
+하나(`fixtures/synthetic-task/`)를 씁니다.
 
 ## 명령
 
