@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
@@ -119,4 +121,33 @@ test('host runtime kinds resolve below the state root and repository tools below
       resolve(repoRoot, '.artifacts/tools', kind, 'x.json'),
       kind,
     );
+});
+
+// A recorded evidence path as a reader opens it (P1d mutation sweep: readableEvidencePath guards). A value that is no
+// path comes back unchanged for the reader to refuse as before; the new place is read only when the old file is gone.
+test('a recorded evidence path is read at the location model place only when its file is gone and that place holds it', async (t) => {
+  const { readableEvidencePath } = await import('./paths.mjs');
+  const root = mkdtempSync(resolve(tmpdir(), 'knu-readable-evidence-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const put = (path) => {
+    mkdirSync(resolve(root, path, '..'), { recursive: true });
+    writeFileSync(resolve(root, path), '{}');
+  };
+  for (const value of [42, { path: 'x' }, null, undefined, ''])
+    assert.equal(readableEvidencePath(root, value), value, String(value));
+  // Root paths come from the manifest, so no old-shape literal is written here.
+  const layout = loadWorkspaceLayout();
+  const rootOf = (id) => layout.roots.find((entry) => entry.id === id).path;
+  const old = `${rootOf('tools')}/claude-native/a/result.json`;
+  const moved = `${rootOf('state')}/claude-native/a/result.json`;
+  assert.equal(readableEvidencePath(root, old), old, 'neither place holds it');
+  put(moved);
+  assert.equal(
+    readableEvidencePath(root, old),
+    moved,
+    'the old file is gone and the new place holds it',
+  );
+  put(old);
+  assert.equal(readableEvidencePath(root, old), old, 'the old file is there');
+  assert.equal(readableEvidencePath(root, `../outside/${old}`), `../outside/${old}`);
 });

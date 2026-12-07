@@ -421,6 +421,35 @@ test('work directory entries do not count toward the inventory limit', (t) => {
   );
 });
 
+// Discovery takes the plan file of a unit only; the declared Plan ID list reads Markdown outside work directories and
+// invalid unit places (P1d mutation sweep: plan-store discoverable and declaredPlanIds conditions).
+test('discovery takes only the plan file of a unit; declared ids skip work, invalid places and non-Markdown', (t) => {
+  const { root, put } = fixture(t);
+  put('.plans/umbrella-one/plan.md', unitPlan('umbrella-one'));
+  // An active document beside the plan file and an old-shape document named like a plan file are not unit plans.
+  put('.plans/umbrella-one/notes.md', unitPlan('notes-one'));
+  put('.plans/supporting/umbrella-one/plan.md', unitPlan('support-one'));
+  put('.plans/umbrella-one/work/p1/plan-drafts/draft.md', unitPlan('draft-one'));
+  put('.plans/umbrella-one/ids.txt', unitPlan('text-one'));
+  const inventory = discoverPlans(root);
+  assert.equal(inventory.identityComplete, true);
+  assert.deepEqual(
+    inventory.plans.map((plan) => plan.path),
+    ['.plans/umbrella-one/plan.md'],
+  );
+  assert.deepEqual([...declaredPlanIds(root).ids].sort(), [
+    'notes-one',
+    'support-one',
+    'umbrella-one',
+  ]);
+  // Invalid unit places are not read for declared ids either.
+  const invalid = fixture(t);
+  invalid.put('.plans/umbrella-one/plan.md', unitPlan('umbrella-one'));
+  invalid.put('.plans/work/plan.md', unitPlan('invalid-one'));
+  invalid.put('.plans/umbrella-one/bounded-one/deeper/plan.md', unitPlan('deep-one'));
+  assert.deepEqual([...declaredPlanIds(invalid.root).ids], ['umbrella-one']);
+});
+
 test('a unit directory named other than its Plan ID or named work is an identity issue', (t) => {
   for (const [path, issue] of [
     ['.plans/umbrella-one/plan.md', 'unit-name-mismatch'],

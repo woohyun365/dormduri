@@ -776,3 +776,224 @@ test('the command line applies and reverts with a receipt and refuses usage erro
     assert.match(run.stderr, /usage: workspace-move plan/u);
   }
 });
+
+// P1d mutation sweep: a spec path is a plain repository-relative path, checked before anything is read.
+test('a spec path of another type, with a NUL or a backslash, or with an empty or dot segment is a usage error (P1d sweep)', async (t) => {
+  const { planMove } = await load();
+  const f = fixture(t);
+  for (const from of [
+    42,
+    '',
+    `${BOUNDED}\0x`,
+    `${EVIDENCE}\\umbrella-one`,
+    `${EVIDENCE}//umbrella-one`,
+    `./${BOUNDED}`,
+    `${EVIDENCE}/./umbrella-one`,
+  ])
+    assert.throws(
+      () =>
+        planMove(f.root, {
+          ...f.spec,
+          exclude: [],
+          moves: [{ from, to: `${NEW_UNIT}/${WORK}` }],
+        }),
+      /is not a repository-relative path/u,
+      JSON.stringify(from),
+    );
+});
+
+// P1d mutation sweep: apply and revert name what they miss before they read or change anything.
+test('apply and revert name a missing or empty approval, digest or receipt as a usage error (P1d sweep)', async (t) => {
+  const { applyMove, planMove, revertMove } = await load();
+  const f = fixture(t);
+  const { digest } = planMove(f.root, f.spec);
+  const options = { approval: f.approval, digest, receipt: f.receipt };
+  for (const name of ['approval', 'digest', 'receipt'])
+    for (const value of [undefined, ''])
+      assert.throws(
+        () => applyMove(f.root, f.spec, { ...options, [name]: value }),
+        new RegExp(`apply needs --${name}`, 'u'),
+        `${name} ${JSON.stringify(value)}`,
+      );
+  for (const receipt of [undefined, ''])
+    assert.throws(() => revertMove(f.root, { receipt }), /revert needs --receipt/u);
+  assert.ok(existsSync(resolve(f.root, BOUNDED)));
+  assert.ok(!existsSync(f.receipt));
+});
+
+// P1d mutation sweep: the window conditions of a moved path.
+test('a released task holds nothing; a parent scope, an unreadable reviewer task and a moved part of the packet directory hold the window (P1d sweep)', async (t) => {
+  const { applyMove, planMove } = await load();
+  const f = fixture(t);
+  const registry = `${STATE}/claude-native`;
+  const packets = `${STATE}/claude-review-packets`;
+  const options = (spec) => ({
+    approval: f.approval,
+    digest: planMove(f.root, spec).digest,
+    receipt: f.receipt,
+  });
+  const evidence = {
+    ...f.spec,
+    moves: [{ from: BOUNDED, to: `${NEW_UNIT}/${WORK}` }],
+    exclude: [],
+  };
+  // A task released by its completion or by an observation error does not hold a path it reads.
+  const completed = nativeTask(f.root, registry, { readScope: [BOUNDED] });
+  write(f.root, `${registry}/${completed}/completion.json`, '{}');
+  const released = nativeTask(f.root, registry, { readScope: [BOUNDED] });
+  write(f.root, `${registry}/${released}/observation-error.json`, '{}');
+  // An open task whose scope is a parent of a moved path holds it.
+  const parent = nativeTask(f.root, registry, { readScope: [`${EVIDENCE}/umbrella-one`] });
+  assert.throws(
+    () => applyMove(f.root, evidence, options(evidence)),
+    new RegExp(`open native task ${parent} in ${registry} holds`, 'u'),
+  );
+  write(f.root, `${registry}/${parent}/completion.json`, '{}');
+  // A record that cannot be read is one unreadable reviewer task, even beside a completion marker.
+  const unreadable = randomUUID();
+  write(f.root, `${registry}/${unreadable}/task.json`, '{');
+  write(f.root, `${registry}/${unreadable}/completion.json`, '{}');
+  assert.throws(
+    () => applyMove(f.root, evidence, options(evidence)),
+    new RegExp(`1 unreadable reviewer task in ${registry}`, 'u'),
+  );
+  nativeTask(f.root, registry, { id: unreadable });
+  // An open packet holds a bundle that moves part of its packet directory, beside another move.
+  const reviewId = 'b0000003-00000003';
+  write(
+    f.root,
+    `${packets}/${reviewId}.inputs.json`,
+    JSON.stringify({ reviewId, files: { 'docs/x.md': 'sha256:1' } }),
+  );
+  write(f.root, `${packets}/${reviewId}.open.json`, '{}');
+  nativeTask(f.root, registry, {
+    prompt: `KNU_REVIEW_PACKET_FILE:${packets}/${reviewId}.json sha256:${'0'.repeat(64)}\n`,
+  });
+  write(f.root, `${packets}/archive/old.json`, '{}');
+  const partial = {
+    ...evidence,
+    moves: [...evidence.moves, { from: `${packets}/archive`, to: `${STATE}/packet-archive` }],
+  };
+  assert.throws(
+    () => applyMove(f.root, partial, options(partial)),
+    new RegExp(`open review packet ${reviewId} in ${packets} holds its inputs`, 'u'),
+  );
+  // The released tasks and the packet bound elsewhere hold nothing for the evidence move alone.
+  assert.equal(applyMove(f.root, evidence, options(evidence)).status, 'applied');
+});
+
+// P1d mutation sweep: the file system check reads the nearest existing directory on the target's path.
+test('a target whose nearest existing directory is a first-level root on another file system is refused (P1d sweep)', async (t) => {
+  const { applyMove, planMove } = await load();
+  const f = fixture(t);
+  const evidence = {
+    ...f.spec,
+    moves: [{ from: BOUNDED, to: `${NEW_UNIT}/${WORK}` }],
+    exclude: [],
+  };
+  const { digest } = planMove(f.root, evidence);
+  assert.ok(!existsSync(resolve(f.root, `${PLANS}/umbrella-one`)));
+  assert.throws(
+    () =>
+      applyMove(f.root, evidence, {
+        approval: f.approval,
+        digest,
+        receipt: f.receipt,
+        device: (path) => (path === resolve(f.root, PLANS) ? 2 : 1),
+      }),
+    /crosses to another file system/u,
+  );
+  assert.ok(existsSync(resolve(f.root, BOUNDED)));
+});
+
+// P1d mutation sweep: the receipt's new findings and new guard issues.
+test('new findings count each occurrence, an unavailable one in a rewritten document is only listed, and only guard issues the move makes are new (P1d sweep)', async (t) => {
+  const { applyMove, planMove } = await load();
+  const f = fixture(t);
+  const two = `${EVIDENCE}/umbrella-one/bounded-two`;
+  const renamed = `umbrella-one/renamed-two/${WORK}`;
+  // Line 8 names the same missing evidence twice. Line 10 names the place it moves to, missing before and after, and
+  // the old place, which the rewrite turns into the same link.
+  write(
+    f.root,
+    `${PLANS}/umbrella-one-plan.md`,
+    plan(
+      'umbrella-one',
+      `[a](../${two}/gone.md) [b](../${two}/gone.md)\n\n[c](${renamed}/gone.md) [d](../${two}/gone.md)\n`,
+    ),
+  );
+  // A guard issue that is there before the move.
+  write(f.root, `${PLANS}/stray.txt`, 'stray\n');
+  const spec = { ...f.spec, moves: [{ from: two, to: `${PLANS}/${renamed}` }], exclude: [] };
+  const { digest } = planMove(f.root, spec);
+  const result = applyMove(f.root, spec, { approval: f.approval, digest, receipt: f.receipt });
+  assert.equal(result.status, 'applied');
+  assert.match(
+    read(f.root, `${PLANS}/umbrella-one-plan.md`),
+    new RegExp(`\\[d\\]\\(${renamed}/gone\\.md\\)`, 'u'),
+  );
+  const receipt = JSON.parse(read(f.receipt, 'receipt.json'));
+  assert.deepEqual(receipt.references.rewritten, []);
+  assert.deepEqual(
+    receipt.references.other
+      .filter(({ file }) => file === `${PLANS}/umbrella-one-plan.md`)
+      .map(({ line, finding }) => [line, finding]),
+    [
+      [8, 'unavailable'],
+      [8, 'unavailable'],
+      [10, 'unavailable'],
+    ],
+    JSON.stringify(receipt.references.other),
+  );
+  assert.ok(receipt.guard.before > 0, JSON.stringify(receipt.guard));
+  // The unit directory the move makes is new; the stray file was there before.
+  assert.deepEqual(
+    receipt.guard.new.map(({ kind, path }) => [kind, path]),
+    [['undeclared-plan-id', `${PLANS}/umbrella-one/renamed-two`]],
+  );
+  assert.equal(result.guard.new, 1);
+});
+
+// P1d decision table: an error during the renames undoes the renames before it and the receipt records the failure.
+test('a rename that fails during apply undoes the renames before it and the receipt records the failure (P1d sweep)', async (t) => {
+  const { applyMove, planMove } = await load();
+  const f = fixture(t);
+  const two = {
+    from: `${EVIDENCE}/umbrella-one/bounded-two`,
+    to: `${PLANS}/umbrella-one/renamed-two/${WORK}`,
+  };
+  const spec = {
+    ...f.spec,
+    moves: [{ from: BOUNDED, to: `${NEW_UNIT}/${WORK}` }, two],
+    exclude: [],
+  };
+  const before = tree(f.root);
+  const { digest } = planMove(f.root, spec);
+  // The file system check runs for every rename before the first one: at the second source a file takes its target.
+  const seen = new Set();
+  let taken;
+  const device = (path) => {
+    const move = spec.moves.find(({ from }) => resolve(f.root, from) === path);
+    if (move && !seen.has(move.from)) {
+      seen.add(move.from);
+      if (seen.size === 2) {
+        taken = move.to;
+        write(f.root, taken, 'taken after the check\n');
+      }
+    }
+    return 1;
+  };
+  assert.throws(
+    () => applyMove(f.root, spec, { approval: f.approval, digest, receipt: f.receipt, device }),
+    { code: 'ENOTDIR' },
+  );
+  const receipt = JSON.parse(read(f.receipt, 'receipt.json'));
+  assert.equal(receipt.status, 'undone');
+  assert.match(receipt.failure, /ENOTDIR/u);
+  // One rename ran before the failure, and it is the one that ran backwards.
+  assert.equal(receipt.renames.length, 1);
+  const after = tree(f.root).files;
+  assert.ok(taken && after[taken]);
+  delete after[taken];
+  assert.deepEqual(after, before.files, 'the rename before the failure runs backwards');
+});

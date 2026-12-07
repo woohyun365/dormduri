@@ -447,6 +447,61 @@ test('manifest validation rejects a layout without the plan unit shape, the stat
   assert.doesNotThrow(() => validateWorkspaceLayout(readManifests()));
 });
 
+// Each rule names its own error, so a broken rule does not hide behind another error the same layout raises (P1d
+// mutation sweep: the name list, transition, protected runtime and mapped child rules).
+test('manifest validation names the rule a layout breaks', async () => {
+  const { validateWorkspaceLayout } = await layoutModule();
+  const root = (roots, id) => roots.find((entry) => entry.id === id);
+  const lifecycle = 'lifecycleDirectories lists directory names of the plan unit root';
+  const protectedPlace = 'a protected runtime place is an ignored, uncopied root without core';
+  const rows = [
+    [
+      'lifecycle directory that is no name',
+      ({ binding }) => root(binding.roots, 'plans').lifecycleDirectories.push('old/2026'),
+      lifecycle,
+    ],
+    [
+      'lifecycle directory listed twice',
+      ({ binding }) => root(binding.roots, 'plans').lifecycleDirectories.push('finished'),
+      lifecycle,
+    ],
+    [
+      'transition plan directory naming a lifecycle directory',
+      ({ binding }) => binding.transition.planDirectories.push('finished'),
+      'transition planDirectories lists directory names other than',
+    ],
+    [
+      'tracked protected runtime place',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').tracking = 'tracked'),
+      protectedPlace,
+    ],
+    [
+      'copyable protected runtime place',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').copy = 'allowed'),
+      protectedPlace,
+    ],
+    [
+      'protected runtime place with a core root',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').core = 'artifacts'),
+      protectedPlace,
+    ],
+    [
+      'root without core taking a mapped child rule',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').children = 'plan-units'),
+      'children must match core root',
+    ],
+  ];
+  for (const [name, mutate, message] of rows) {
+    const manifests = readManifests();
+    mutate(manifests);
+    assert.throws(
+      () => validateWorkspaceLayout(manifests),
+      (error) => error.message.includes(message),
+      name,
+    );
+  }
+});
+
 test('a directory below the plans root is a unit, its work directory, a fixed or transition directory, or invalid', async () => {
   const { loadWorkspaceLayout, planUnitRule, planDirectoryPlace } = await layoutModule();
   const rule = planUnitRule(loadWorkspaceLayout());
@@ -483,6 +538,65 @@ test('a directory below the plans root is a unit, its work directory, a fixed or
   // `work` is never a unit name, and a unit is at most two levels deep.
   for (const path of ['work', 'work/a', 'a/b/c', 'a/b/c/work'])
     assert.equal(place(path).place, 'invalid', path);
+});
+
+// The place the location model gives an old-shape path, and none for a path outside its rules or with an empty or dot
+// segment (P1d mutation sweep: locationModelPath segment guard). Root paths come from the manifest.
+test('the location model place of an old-shape path, and none outside its rules or with an empty or dot segment', async () => {
+  const { loadWorkspaceLayout, locationModelPath, planUnitRule } = await layoutModule();
+  const layout = loadWorkspaceLayout();
+  const tools = rootPath(layout, 'tools');
+  const state = rootPath(layout, 'state');
+  const evidence = rootPath(layout, 'artifact-plans');
+  const { root: plans, workDirectory: work } = planUnitRule(layout);
+  const cases = [
+    [`${tools}/claude-native/t/task.json`, `${state}/claude-native/t/task.json`],
+    [`${tools}/evidence-selector/x.json`, null],
+    [`${evidence}/u/b/p1/r.md`, `${plans}/u/b/${work}/p1/r.md`],
+    [`${evidence}/u/u/2026-12-07/n.md`, `${plans}/u/${work}/2026-12-07/n.md`],
+    [`${evidence}/u/b`, null],
+    ['docs/x.md', null],
+    [42, null],
+  ];
+  for (const [path, expected] of cases)
+    assert.equal(locationModelPath(path, layout), expected, String(path));
+  for (const path of [
+    `${tools}/claude-native//t`,
+    `${tools}/claude-native/./t`,
+    `${tools}/claude-native/../t`,
+    `${evidence}/u//b/r.md`,
+    `${evidence}/u/b/./r.md`,
+    `${evidence}/u/b/../r.md`,
+  ])
+    assert.equal(locationModelPath(path, layout), null, path);
+});
+
+// The work directory is given only for a clean path below the plans root (P1d mutation sweep: unitWorkDirectory guards).
+test('the unit work directory is given only for a clean repository-relative path below the plans root', async () => {
+  const { loadWorkspaceLayout, planUnitRule, unitWorkDirectory } = await layoutModule();
+  const rule = planUnitRule(loadWorkspaceLayout());
+  const work = (path) => unitWorkDirectory(path, rule);
+  assert.equal(
+    work(`${rule.root}/umbrella/bounded/work/p1/r.json`),
+    `${rule.root}/umbrella/bounded/work`,
+  );
+  assert.equal(work(`${rule.root}/umbrella/work/`), `${rule.root}/umbrella/work`);
+  // Outside the plans root, also when what follows a prefix of the root's length reads as a unit work path.
+  for (const path of [
+    `${'x'.repeat(rule.root.length)}/umbrella/work/r.json`,
+    'umbrella/work/r.json',
+    42,
+    undefined,
+  ])
+    assert.equal(work(path), null, String(path));
+  for (const path of [
+    `${rule.root}/umbrella//work/r.json`,
+    `${rule.root}/umbrella/./work/r.json`,
+    `${rule.root}/umbrella/../umbrella/work/r.json`,
+    `${rule.root}/umbrella/r.json`,
+    `${rule.root}/finished/umbrella/work/r.json`,
+  ])
+    assert.equal(work(path), null, path);
 });
 
 // Root constants that host wiring still holds as literals. Each one is compared with the manifest until the wiring

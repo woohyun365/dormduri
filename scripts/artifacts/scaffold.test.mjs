@@ -259,6 +259,13 @@ test('a plan file inside a work directory or behind a symlink does not make a un
     assert.deepEqual(scaffold(root, 'research', { ...inputs, plan: 'linked' }).directories, [
       `${EVIDENCE}/unit-umbrella/linked/p1/research`,
     ]);
+    // A plan file that cannot be looked up for another reason than its absence stops the run before it creates
+    // anything (P1d decision table: lstat error other than ENOENT).
+    write(root, `${PLANS}/unit-umbrella/filed`, 'a file where a unit directory would be\n');
+    assert.throws(() => scaffold(root, 'research', { ...inputs, plan: 'filed' }), {
+      code: 'ENOTDIR',
+    });
+    assert.ok(!existsSync(resolve(root, EVIDENCE, 'unit-umbrella/filed')));
   } finally {
     rmSync(root, { force: true, recursive: true });
   }
@@ -413,6 +420,34 @@ test('an ignored root that .gitignore does not ignore fails --check and stops sc
   } finally {
     rmSync(ignoredRoot, { force: true, recursive: true });
     rmSync(exposed, { force: true, recursive: true });
+  }
+});
+
+// Only the ignored roots that contain the work directory must agree with .gitignore: a root elsewhere that .gitignore
+// does not ignore stops neither an old-shape nor a unit-shaped plan (P1d mutation sweep, scaffold.mjs containing roots).
+test('an ignored root that does not contain the work directory does not stop scaffold (P1d sweep)', async () => {
+  const { checkIgnore, scaffold } = await scaffoldModule();
+  const plansExposed = fixture();
+  const artifactsExposed = fixture({ ignored: false });
+  try {
+    const ignore = readFileSync(resolve(plansExposed, '.gitignore'), 'utf8');
+    assert.ok(ignore.includes(`${PLANS}/*\n`));
+    write(plansExposed, '.gitignore', ignore.replace(`${PLANS}/*\n`, ''));
+    assert.ok(checkIgnore(plansExposed).some((issue) => issue.path === PLANS));
+    assert.deepEqual(scaffold(plansExposed, 'research', BASE).directories, [`${PHASE}/research`]);
+
+    const plan = (id) => `# ${id}\n\n- Plan ID: ${id}\n- Status: active\n\n## Work\n`;
+    write(artifactsExposed, `${PLANS}/unit-umbrella/plan.md`, plan('unit-umbrella'));
+    assert.ok(checkIgnore(artifactsExposed).some((issue) => issue.path === ARTIFACTS));
+    const unit = { umbrella: 'unit-umbrella', plan: 'unit-umbrella', phase: 'p1' };
+    assert.deepEqual(scaffold(artifactsExposed, 'research', unit).directories, [
+      `${PLANS}/unit-umbrella/work/p1/research`,
+    ]);
+    // The containing root still decides: the old-shape plan in the same checkout is refused.
+    assert.throws(() => scaffold(artifactsExposed, 'research', BASE), /is not ignored/u);
+  } finally {
+    rmSync(plansExposed, { force: true, recursive: true });
+    rmSync(artifactsExposed, { force: true, recursive: true });
   }
 });
 
