@@ -183,6 +183,8 @@ test('.plans holds Markdown only and .artifacts children follow the manifest', (
         ['.artifacts/scratch', 'artifacts-unknown-child'],
         ['.plans/.DS_Store', 'plans-non-markdown'],
         ['.plans/.env', 'plans-non-markdown'],
+        // A directory directly under the plans root is a plan unit named after a declared Plan ID.
+        ['.plans/build', 'undeclared-plan-id'],
         ['.plans/build/run.sh', 'plans-non-markdown'],
         ['.plans/run.sh', 'plans-non-markdown'],
         ['.plans/supporting/notes.log', 'plans-non-markdown'],
