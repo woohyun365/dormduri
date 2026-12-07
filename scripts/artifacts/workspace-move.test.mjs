@@ -1051,6 +1051,73 @@ test('revert refuses while an open packet or native task holds a path it moves b
   assert.ok(existsSync(resolve(g.root, `${tools}/claude-native/${opened}/task.json`)));
 });
 
+// Move tool follow-up 5: the review input digests are the layer behind the window. Once the review's reviewer is
+// released the window lets a bundle move the files the review bound; the same judgment a later settlement
+// (`review-input-changed`) and a registration again (`review-input-stale`) run then refuses the review, and after the
+// revert the bound bytes are back.
+test('a review whose bound inputs a bundle moved is refused by its input digests, and clean again after the revert (move follow-up 5)', async (t) => {
+  const { applyMove, planMove, revertMove } = await load();
+  const {
+    REVIEW_INPUTS_LINE,
+    claudeReviewInputErrors,
+    claudeReviewInputs,
+    claudeReviewInputsDirectory,
+  } = await import(resolve(import.meta.dirname, '../agents/claude/native-session.mjs'));
+  const f = fixture(t);
+  // A review with the plans root as read path binds the ignored plan files below it by their digests.
+  const readScope = [PLANS];
+  const files = claudeReviewInputs(f.root, readScope);
+  const [bounded, umbrella] = f.spec.moves.map(({ from }) => from);
+  for (const path of [bounded, umbrella, `${PLANS}/README.md`])
+    assert.ok(Object.hasOwn(files, path), path);
+  const packets = claudeReviewInputsDirectory(f.root);
+  const reviewId = 'b0000005-00000005';
+  const manifest = `${packets}/${reviewId}.inputs.json`;
+  const bytes = `${JSON.stringify({ schema: 'claude-review-inputs/v2', reviewId, files })}\n`;
+  write(f.root, manifest, bytes);
+  write(f.root, `${packets}/${reviewId}.open.json`, '{}');
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  const prompt = `Review.\n${REVIEW_INPUTS_LINE}${manifest} sha256:${digest}`;
+  const judged = () => claudeReviewInputErrors(f.root, prompt, readScope);
+  assert.deepEqual(judged(), [], 'the review binds its inputs as they are');
+  const registry = `${STATE}/claude-native`;
+  const reviewer = nativeTask(f.root, registry, {
+    readScope,
+    prompt: `KNU_REVIEW_PACKET_FILE:${packets}/${reviewId}.json sha256:${'0'.repeat(64)}\n${prompt}`,
+  });
+  const options = {
+    approval: f.approval,
+    digest: planMove(f.root, f.spec).digest,
+    receipt: f.receipt,
+  };
+  // While the reviewer is open the window holds the bundle.
+  assert.throws(
+    () => applyMove(f.root, f.spec, options),
+    new RegExp(`open review packet ${reviewId} in ${packets} holds`, 'u'),
+  );
+  // Released, it holds nothing; the bundle moves the bound plan files and rewrites the plans README.
+  write(f.root, `${registry}/${reviewer}/observation-error.json`, '{}');
+  assert.equal(applyMove(f.root, f.spec, options).status, 'applied');
+  const stale = judged();
+  for (const path of [
+    bounded,
+    umbrella,
+    `${NEW_UNIT}/${PLAN_FILE}`,
+    `${PLANS}/umbrella-one/${PLAN_FILE}`,
+    `${PLANS}/README.md`,
+  ])
+    assert.ok(
+      stale.includes(`review-input-changed:${path}`),
+      `move follow-up 5: ${path} in ${JSON.stringify(stale)}`,
+    );
+  assert.ok(
+    stale.every((issue) => issue.startsWith('review-input-changed:')),
+    JSON.stringify(stale),
+  );
+  assert.equal(revertMove(f.root, { receipt: f.receipt }).status, 'reverted');
+  assert.deepEqual(judged(), [], 'move follow-up 5: the revert gives the bound bytes back');
+});
+
 // P1d mutation sweep: the file system check reads the nearest existing directory on the target's path.
 test('a target whose nearest existing directory is a first-level root on another file system is refused (P1d sweep)', async (t) => {
   const { applyMove, planMove } = await load();
