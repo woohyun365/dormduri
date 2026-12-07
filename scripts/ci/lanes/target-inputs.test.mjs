@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 import { loadProjectGraph } from './affected-projects.mjs';
 import { NO_CHECK_PATHS, ROWS, rowsForTasks } from './ci-plan.mjs';
+import {
+  isImageSurface,
+  listImageSurfaces,
+} from '../../../infra/tooling/scripts/artifacts/image-inventory.mjs';
 import { CI_TARGETS, ciTasks } from './ci-targets.mjs';
 import { discoverSuiteTests, TREE_WIDE_AGENT_TESTS } from './repo-policy-test-files.mjs';
 import { affectedTasks, tasksByFile, tasksForFiles } from './task-affected.mjs';
@@ -311,6 +315,50 @@ test('files that only the infra contracts read select the infra contract targets
     assert.equal(selectsAny(path, 'api:'), false, path);
 });
 
+// The image inventory check (the supply chain test of the infra tooling tests and the production candidate validation of
+// the static infra checks) reads every tracked file in the shape of a Renovate image manager file, anywhere in the
+// repository, so a change to any of them must select both tasks (#1164: an eval runner Dockerfile and Compose file under
+// scripts/ops selected neither).
+const IMAGE_INVENTORY_TASKS = ['infra-tooling:ci:test', 'infra-tooling:ci:check:static'];
+
+test('every tracked image surface selects the infra tasks that check the image inventory', () => {
+  const surfaces = listImageSurfaces(repoRoot);
+  assert.ok(surfaces.includes('apps/api/docker/Dockerfile'), 'image surfaces are listed');
+  const missing = surfaces.flatMap((path) =>
+    IMAGE_INVENTORY_TASKS.filter((task) => !tasksOf(path).has(task)).map(
+      (task) => `${path}: ${task}`,
+    ),
+  );
+  assert.deepEqual(missing, []);
+});
+
+// Tracked files cover only the shapes the repository uses today, so one path of each Renovate image manager shape the
+// inventory check reads must select both tasks too. The paths sit in project roots, where no input fails open, and avoid
+// ignored directory names such as build/.
+test('every image surface shape selects the infra tasks that check the image inventory', () => {
+  const shapes = [
+    'apps/web/tools/Dockerfile',
+    'apps/web/tools/api.Dockerfile',
+    'apps/web/tools/Containerfile',
+    'apps/web/tools/compose.yaml',
+    'apps/web/tools/docker-compose.local.yml',
+    'apps/web/tools/action.yml',
+    'apps/web/workflow-templates/check.yml',
+    'apps/web/.github/workflows/check.yml',
+    'apps/web/.gitea/actions/check/action.yaml',
+    'packages/shared/.forgejo/workflows/check.yaml',
+    'apps/web/.devcontainer/Dockerfile',
+  ];
+  for (const path of shapes) assert.ok(isImageSurface(path), `${path} is an image surface`);
+  const selection = tasksForFiles({ files: shapes, cwd: repoRoot });
+  const missing = shapes.flatMap((path) =>
+    IMAGE_INVENTORY_TASKS.filter((task) => !(selection.get(path) ?? new Set()).has(task)).map(
+      (task) => `${path}: ${task}`,
+    ),
+  );
+  assert.deepEqual(missing, []);
+});
+
 const WEB_STORYBOOK_TASKS = ['web:ci:storybook:build', 'web:ci:storybook:visual'];
 
 test('token, screen and Storybook check paths select the Web Storybook targets', () => {
@@ -511,6 +559,8 @@ const INPUTS_FOR_NEW_FILES = {
     'Git applies checkout attributes such as line endings to every file',
   '{workspaceRoot}/apps/web/public/**/*':
     'the ingress check serves the files added to the Web public directory',
+  '{workspaceRoot}/**/action.{yml,yaml}':
+    'the image inventory check reads an action file anywhere; the tracked ones sit under .github, which infraLaneReads holds',
 };
 
 test('every workspace path in the CI target inputs matches a tracked path', () => {
