@@ -490,6 +490,9 @@ test('a claude:preflight value of the called shape gives its words and -- --mode
     // The script word too holds no shell special character.
     'node $X/a.mjs',
     'node a;b.mjs',
+    // A word that starts with `-` is a Node option, not the script path, even when it ends in .mjs.
+    'node --import=./a.mjs',
+    'node -a.mjs',
   ])
     assert.equal(claudePreflightArgs(value, repo), null, String(value));
 });
@@ -520,6 +523,7 @@ for (const [name, script] of [
   ['a script that is not .mjs', 'node scripts/htyc.js claude:preflight'],
   ['a script outside the copy', 'node ../scripts/htyc.mjs claude:preflight'],
   ['an absolute script', 'node /scripts/htyc.mjs claude:preflight'],
+  ['a Node option as the script', 'node --import=./scripts/htyc.mjs claude:preflight'],
   ['node alone', 'node'],
 ])
   test(`a claude:preflight value with ${name} is preflight-claude without a call`, async (t) => {

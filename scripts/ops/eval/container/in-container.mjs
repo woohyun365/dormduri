@@ -121,12 +121,19 @@ const capSeconds = (value) => {
 const SHELL_SPECIAL = /['"$;&|<>`]/u;
 
 // The Node arguments for the copy's `claude:preflight` package script, or null when the value is not one this runner
-// calls: whitespace-separated words, the first `node`, the second a relative .mjs path inside the copy and none from the
-// second on with a shell special character. `-- --mode fresh` follows the value's own arguments.
+// calls: whitespace-separated words, the first `node`, the second a relative .mjs path inside the copy (a word that
+// starts with `-` is a Node option, not a path) and none from the second on with a shell special character.
+// `-- --mode fresh` follows the value's own arguments.
 export function claudePreflightArgs(value, repo) {
   if (typeof value !== 'string') return null;
   const [command, script, ...rest] = value.trim().split(/\s+/u);
-  if (command !== 'node' || !script?.endsWith('.mjs') || isAbsolute(script)) return null;
+  if (
+    command !== 'node' ||
+    !script?.endsWith('.mjs') ||
+    script.startsWith('-') ||
+    isAbsolute(script)
+  )
+    return null;
   if ([script, ...rest].some((word) => SHELL_SPECIAL.test(word))) return null;
   try {
     insideCopy(repo, script);

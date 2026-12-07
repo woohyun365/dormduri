@@ -92,10 +92,10 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   host DB(`host.docker.internal`·`localhost`·`127.0.0.1`의 5432) URL이 없으며 `DATABASE_URL`이 sidecar를 가리키고,
   workflow arm이면 `claude:preflight`가 exit 0·diagnostic 0·branch 있음입니다. 실패하면 model을 부르지 않습니다.
 - `claude:preflight` 진입: 사본 `package.json`의 `scripts["claude:preflight"]` 값을 공백으로 나눠 첫 낱말이 `node`, 둘째가
-  사본 안 상대 `.mjs` 경로이고 둘째부터 shell 특수 문자(따옴표, `$`, `;`, `&`, `|`, `<`, `>`, backtick)가 없을 때만,
-  shell 없이 컨테이너 Node로 둘째 낱말부터의 인자에 `-- --mode fresh`를 붙여 부릅니다. 값이 없거나 모양이 다르면 부르지
-  않고 `preflight-claude`입니다. 그래서 진입 명령이 다른 옛 base(`node scripts/agents/claude/session-preflight.mjs --json`)도
-  그 base의 진입으로 검사합니다.
+  사본 안 상대 `.mjs` 경로(`-`로 시작하는 낱말은 Node option이라 경로로 보지 않음)이고 둘째부터 shell 특수 문자(따옴표,
+  `$`, `;`, `&`, `|`, `<`, `>`, backtick)가 없을 때만, shell 없이 컨테이너 Node로 둘째 낱말부터의 인자에
+  `-- --mode fresh`를 붙여 부릅니다. 값이 없거나 모양이 다르면 부르지 않고 `preflight-claude`입니다. 그래서 진입 명령이
+  다른 옛 base(`node scripts/agents/claude/session-preflight.mjs --json`)도 그 base의 진입으로 검사합니다.
 - 429: 결과의 `api_error_status`가 429이면 30·60·120초 뒤 같은 이름의 compose project를 다시 띄워
   처음부터 부르고 재시도 수를 적습니다. 네 번째 429는 `invalid`(`rate-limit`)입니다.
 - 비용 상한은 trial 단위입니다. 429로 다시 돈 시도까지 합한 비용(보고하지 못한 시도는 상한)이 상한에 이르면 재시도하지
