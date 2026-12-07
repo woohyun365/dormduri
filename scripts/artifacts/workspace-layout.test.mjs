@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   cpSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -637,10 +638,14 @@ function literalTokens(line) {
     .map((match) => match[0].replaceAll('\\', ''));
 }
 
+// Allowlist entries of one scan: old-shape entries belong to the old-shape scan, every other entry to the root scan.
+const entriesOf = (layout, oldShape) =>
+  layout.rootLiteralAllowlist.filter((entry) => (entry.category === 'old-shape') === oldShape);
+
 function rootLiteralViolations(layout, files) {
   const roots = new Set(layout.roots.map((root) => root.path));
   const allowed = new Map(
-    layout.rootLiteralAllowlist.map((entry) => [`${entry.file}\0${entry.text}`, entry.count ?? 1]),
+    entriesOf(layout, false).map((entry) => [`${entry.file}\0${entry.text}`, entry.count ?? 1]),
   );
   const seen = new Map();
   const notManifestRoot = new Set();
@@ -652,7 +657,7 @@ function rootLiteralViolations(layout, files) {
       seen.set(key, (seen.get(key) ?? 0) + 1);
       for (const token of tokens) if (!roots.has(token)) notManifestRoot.add(`${file}: ${token}`);
     }
-  for (const entry of layout.rootLiteralAllowlist)
+  for (const entry of entriesOf(layout, false))
     for (const token of literalTokens(entry.text))
       if (!roots.has(token)) notManifestRoot.add(`allowlist ${entry.file}: ${token}`);
   const show = (key) => key.replace('\0', ': ');
@@ -678,7 +683,7 @@ test('root literals in tracked scripts are manifest roots on the per-file allowl
     notManifestRoot: [],
     stale: [],
   });
-  for (const entry of layout.rootLiteralAllowlist) assert.equal(entry.transition, 'P4', entry.file);
+  for (const entry of entriesOf(layout, false)) assert.equal(entry.transition, 'P4', entry.file);
 });
 
 test('the root literal scan reports new literals and renamed roots and skips fixtures, comments and properties', async () => {
@@ -779,6 +784,100 @@ function hookRuns(t, scripts) {
     }),
   ];
 }
+
+// Old-shape literal scan (OSS-SCAFFOLD P1d). Surface: the agent workflow documents and code (docs/development, scripts,
+// .claude, .agents, .codex, AGENTS.md, CLAUDE.md, the artifact README and the tracked plan READMEs), the manifests
+// excepted. An old-shape literal is a runtime kind below the tools root, an old plan transition directory or the old
+// plan evidence root written as a template (`<…>`); `.codex/state` is a protected runtime place, not an old shape. Each
+// line holding one needs an old-shape allowlist entry, which the transition removal takes away. The literals are built
+// from the manifest so this file holds none.
+const OLD_SHAPE_SURFACE =
+  /^(?:docs\/development\/|scripts\/|\.claude\/|\.agents\/|\.codex\/)|^(?:AGENTS|CLAUDE)\.md$|^\.artifacts\/README\.md$|^\.plans\/(?:[^/]+\/)*README\.md$/u;
+const OLD_SHAPE_TEXT = /\.(?:md|mjs|js|cjs|ts|json|toml|sh|py|ya?ml|txt)$/u;
+
+function oldShapeLiterals(layout) {
+  const path = (id) => rootPath(layout, id);
+  const runtime = [...layout.toolKinds]
+    .filter(([, kind]) => kind.root === 'state')
+    .map(([name]) => name);
+  return [
+    ...runtime.map((kind) => `${path('tools')}/${kind}`),
+    ...(layout.binding.transition?.planDirectories ?? []).map(
+      (name) => `${path('plans')}/${name}/<`,
+    ),
+    ...(layout.binding.transition?.roots ?? []).map((id) => `${path(id)}/<`),
+  ];
+}
+
+function oldShapeViolations(layout, files) {
+  const literals = oldShapeLiterals(layout);
+  const allowed = new Map(
+    entriesOf(layout, true).map((entry) => [`${entry.file}\0${entry.text}`, entry.count ?? 1]),
+  );
+  const seen = new Map();
+  for (const [file, text] of files) {
+    if (!OLD_SHAPE_SURFACE.test(file) || MANIFEST_FILES.includes(file)) continue;
+    for (const line of text.split('\n')) {
+      const plain = line.replaceAll('\\', '');
+      if (!literals.some((literal) => plain.includes(literal))) continue;
+      const key = `${file}\0${line.trim()}`;
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
+  }
+  const show = (key) => key.replace('\0', ': ');
+  return {
+    unlisted: [...seen]
+      .filter(([key, count]) => count > (allowed.get(key) ?? 0))
+      .map(([key]) => show(key)),
+    stale: [...allowed]
+      .filter(([key, count]) => (seen.get(key) ?? 0) < count)
+      .map(([key]) => show(key)),
+  };
+}
+
+const surfaceFiles = () =>
+  tracked()
+    .filter((path) => OLD_SHAPE_SURFACE.test(path) && OLD_SHAPE_TEXT.test(path))
+    .filter((path) => existsSync(resolve(repoRoot, path)))
+    .map((path) => [path, readFileSync(resolve(repoRoot, path), 'utf8')]);
+
+test('old-shape literals on the agent workflow surface are on the allowlist until the transition removal (P1d 8 RED)', async () => {
+  const { loadWorkspaceLayout } = await layoutModule();
+  const layout = loadWorkspaceLayout();
+  assert.deepEqual(
+    oldShapeViolations(layout, surfaceFiles()),
+    { unlisted: [], stale: [] },
+    'P1d 8 RED',
+  );
+  for (const entry of entriesOf(layout, true))
+    assert.equal(entry.transition, layout.binding.transition.removedBy, entry.file);
+});
+
+test('an old-shape line on the surface outside the allowlist fails and the same line outside the surface passes (P1d 8 control)', async () => {
+  const { loadWorkspaceLayout } = await layoutModule();
+  const layout = loadWorkspaceLayout();
+  const literals = oldShapeLiterals(layout);
+  assert.equal(literals.length, 6, literals.join(', '));
+  for (const literal of literals) {
+    const line = `put it below ${literal}umbrella>/`;
+    assert.deepEqual(oldShapeViolations(layout, [['docs/development/x.md', line]]).unlisted, [
+      `docs/development/x.md: ${line}`,
+    ]);
+    assert.deepEqual(
+      oldShapeViolations(layout, [['apps/backoffice-web/README.md', line]]).unlisted,
+      [],
+    );
+  }
+  // An escaped regex holds the literal too; the protected Codex runtime place and the new places are no old shape.
+  const escaped = `const x = /${literals[0].replaceAll('/', '\\/').replaceAll('.', '\\.')}/u;`;
+  assert.equal(oldShapeViolations(layout, [['scripts/x.mjs', escaped]]).unlisted.length, 1);
+  for (const line of [
+    `${rootPath(layout, 'codex-hook-state')}/knu-subagent-hooks`,
+    `${rootPath(layout, 'state')}/claude-native`,
+    `${rootPath(layout, 'plans')}/<umbrella>/<bounded>/work/`,
+  ])
+    assert.deepEqual(oldShapeViolations(layout, [['AGENTS.md', line]]).unlisted, [], line);
+});
 
 test('hook handlers behave the same with a missing or broken manifest', async (t) => {
   const manifestPaths = (root) => MANIFEST_FILES.map((path) => resolve(root, path));
