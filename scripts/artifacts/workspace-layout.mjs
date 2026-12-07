@@ -100,6 +100,8 @@ const ALLOWLIST_CATEGORIES = [
   'codex-context',
   'path-check',
   'message',
+  // Old-shape sentences on the agent workflow surface; the transition removal deletes them with the old reads.
+  'old-shape',
 ];
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);

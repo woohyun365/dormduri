@@ -1,9 +1,11 @@
 # Workspace layout manifest
 
 작업 공간 root(계획 문서, 계획 진행 증거, script 출력, host runtime state, 제품 문서)의 위치와 성격은 manifest
-두 파일이 값으로 가진다. 이 문서는 필드 의미와 그 값을 쓰는 검사·생성만 설명한다. 각 root의 배치·lifecycle 규칙 원본은
-manifest의 `ruleOwner`가 가리키는 문서(`.artifacts/README.md`, [Session continuity](./session-continuity.md), `.gitignore` 등)가
-그대로 소유한다.
+두 파일이 값으로 가진다. 이 문서는 필드 의미, 그 값을 쓰는 검사·생성과 위치 모델(계획 단위·runtime root·자가개선 증거 자리·
+세 층 도구)·보존 분류·이행·이동 절차를 소유한다. `plans`·`artifacts`·`artifact-plans`·`tools`·`state` root의 `ruleOwner`가 이
+문서다. 그 밖 root의 배치 규칙은 그 root의 `ruleOwner`(`.gitignore`, 제품 문서 README 등)가 소유하고, 계획 lifecycle·staging
+절차는 [Session continuity](./session-continuity.md)가 소유한다. `session-continuity.md`·`.artifacts/README.md`·`.plans`
+아래 추적 `README.md`·`AGENTS.md`는 위치 문장 대신 이 문서를 가리킨다.
 
 - [core 기본 manifest](../../../scripts/artifacts/workspace-layout.core.json)(`htyc-workspace-layout-core/v1`): consumer
   저장소의 logical root와 기본 경로, 보존 어휘, 생성 주체 어휘, 작업 종류 layout, 저장소 모드와 추적 범위 guard 상한,
@@ -14,6 +16,39 @@ manifest의 `ruleOwner`가 가리키는 문서(`.artifacts/README.md`, [Session 
 [`scripts/artifacts/workspace-layout.mjs`](../../../scripts/artifacts/workspace-layout.mjs)가 두 파일을 읽고 검증한다. module을
 import할 때는 읽지 않고 값을 쓰는 함수 안에서 읽는다. hook 처리기가 이 module을 간접 import하므로, manifest가 없거나
 깨져도 hook 경로에 JSON 읽기 실패가 생기지 않게 하려는 것이다.
+
+## 위치 모델
+
+- 계획 단위 디렉터리: umbrella와 umbrella 없는 계획은 `<plans root>/<Plan ID>/`, 하위 계획은 `<plans root>/<umbrella>/<bounded>/`다
+  (깊이 둘). 단위마다 계획 파일 `plan.md`와 작업 디렉터리 `work/`를 둔다. 디렉터리 이름은 그 `plan.md`가 선언한 Plan ID이고
+  `work`는 Plan ID로 쓰지 않는다. 부모에 딸린 상세·reference 문서(Markdown)는 그 단위 디렉터리에 둘 수 있다. 이 저장소 plans
+  root는 `.plans`, consumer는 `.htyc/plans`다.
+- `work/` 아래: `<phase|YYYY-MM-DD>/[<topic>/]`와 그 아래 작업 종류 디렉터리(아래 작업 종류)를 둔다. 계획 진행용
+  script·log·JSON·diff·screenshot·리뷰 입력과 결과가 여기 있다. 작업 종류 이름은 `research/`(근거 snapshot. 사실마다 출처를
+  달고 확인하지 못한 것은 미검증으로 표시), `plan-drafts/`(계획 초안 staging, `SOURCE-MANIFEST.tsv`, `promote-receipt.json`),
+  `review/`(리뷰 입력: subject, runner script·로그, runner evidence), `review-results/`(회차별 `r<N>-result.json`,
+  `r<N>-adjudication.json`, 재현 로그. 정산 뒤에 쓰므로 리뷰 read path 밖)다. umbrella 자신의 조율 기록은
+  `<plans root>/<umbrella>/work/<YYYY-MM-DD>/<topic>/`이다. 이 저장소는 plans root 전체를, consumer는 `.htyc/.gitignore`의
+  `plans/**/work/`로 `work/`를 Git에서 뺀다.
+- staging: `work/<phase|YYYY-MM-DD>/[<topic>/]plan-drafts/` 아래에 plans root와 같은 상대 경로로 둔다(예:
+  `plan-drafts/.plans/<umbrella>/<bounded>/plan.md`). 승격 절차와 등급은
+  [Session continuity](./session-continuity.md#계획-초안-staging과-promote)가 소유한다.
+- lifecycle: 끝나거나 취소·보류돼도 단위 디렉터리를 옮기지 않고 Status로만 나타낸다. 옛 lifecycle 디렉터리
+  (`lifecycleDirectories`)는 역사로 고정하고 새 문서를 쓰지 않는다.
+- `.artifacts`: repo-only 도구 출력(`tools/<kind>/`), 외부 참조(`references/<source>/`), runtime root(`state/<kind>/`)다. 계획
+  증거는 두지 않는다(이행 중 옛 모양 계획은 아래 이행).
+- runtime root: host runtime 기록은 `state` root(이 저장소 `.artifacts/state/<kind>/`, consumer `.htyc/state/<kind>/`)에 둔다.
+  kind는 manifest가 `root: state`로 표시한 `claude-native`·`claude-review-packets`(packet 옆 `<reviewId>.evidence.json` 포함)·
+  `codex-native`·`edit-sensors`다. 생성 주체는 host adapter이고 그 checkout에 묶여 복사하지 않는다(`copy: forbidden`). Codex hook
+  기록(`.codex/state`)은 workspace-write child가 쓸 수 없는 host 보호 자리라 옮기지 않고 `protectedRuntime`으로 적는다.
+  `evidence-selector`의 index·그림자 기록은 repo-only 도구 출력이라 `tools/`에 남는다.
+- 자가개선 증거: 사건 표·집계는 `tools/<kind>/`(kind 이름과 보존은 manifest, consumer `.htyc/artifacts/tools/<kind>/`)에 두고,
+  고침 하나의 fixture·승인 기록은 그 고침을 한 계획의 `work/`(계획이 없으면 umbrella `work/<YYYY-MM-DD>/`)에 둔다.
+- 세 층 도구: 여러 저장소·세션에서 같은 단계는 일반화 도구(bundle 명령, Node, tracked)다. 이 저장소 값에 묶인 도구는
+  repo-only(`.artifacts/tools` 또는 tracked `scripts/`, 예: 아래 이동 도구)다. 한 세션의 일회 측정은 그 계획 `work/` 아래에
+  두고 기한 뒤 archive한다.
+- consumer: `.htyc/plans/<umbrella>/<bounded>/{plan.md,work/}`, `.htyc/artifacts/`(repo-only 도구 출력·참조와 README),
+  `.htyc/state/`(runtime root)다.
 
 ## root 필드
 
@@ -43,9 +78,16 @@ import할 때는 읽지 않고 값을 쓰는 함수 안에서 읽는다. hook �
 
 ## 보존
 
-- `retention.class`는 `.artifacts/README.md` "보존과 정리" 표의 네 분류다: `current-input`(현재 입력),
-  `regenerable-output`(재생성 가능한 출력), `historical-observation`(역사적 관측 원본),
-  `sensitive-or-undetermined`(민감하거나 판단 불가한 자료).
+- `retention.class`는 아래 네 분류다. 분류에 따른 기록·외부 보관 절차는
+  [`.artifacts/README.md`](../../../.artifacts/README.md#보존과-정리)가 소유한다.
+
+  | 분류                                                     | 예시와 보존 조건                                                                                                                      |
+  | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+  | `current-input`(현재 입력)                               | 진행 중인 검증의 baseline, 승인된 결정의 유일한 근거. 현재 caller와 다음 작업의 인계가 해소되기 전 유지                               |
+  | `regenerable-output`(재생성 가능한 출력)                 | generator/version, source commit·입력과 실행 명령이 확인된 schema·report. 재생성 확인, 필요한 참조 인계와 정리 권한 확인 후 제거 가능 |
+  | `historical-observation`(역사적 관측 원본)               | provider job log, incident, 당시 CI 시간·메모리 측정, 시각적 비교 결과. 재실행은 새로운 관측이므로 필요한 원본을 별도 보존            |
+  | `sensitive-or-undetermined`(민감하거나 판단 불가한 자료) | 계정 캡처, credential 의심 파일, 소유권·재생성 방법이 불명확한 출력. 자동 열람·복사·압축·삭제를 보류하고 별도 disposition 확인        |
+
 - `retention.until`은 기계가 판정할 수 있는 종료 조건이다. `plan-closed`는 그 Plan ID의 계획이 terminal이나 archived로
   읽히는 것, `task-settled`는 host adapter가 그 task의 수락 표식을 남긴 것이다. 판정할 조건이 없는 root·kind에는 두지
   않는다. 파일 나이 조건은 없다.
@@ -71,15 +113,6 @@ binding `transition`은 이행 기간에만 함께 읽는 옛 모양이다: `rem
 아래 디렉터리를 root·고정(`lifecycleDirectories`)·이행(`planDirectories`)·단위·단위 `work/`·무효(`work`를 단위 이름으로 씀,
 `depth`보다 깊은 단위)로 나눈다.
 
-이행 중 옛 결과 경로 읽기: 처분 기록(`review-adjudication/v1`)은 쓸 때의 경로를 그대로 적으므로, 이동 묶음 뒤에도 그 기록과
-`reviews[].resultPath`를 읽는 곳(Claude helper의 앞 회차 입력, Claude native session의 그룹 처분, 공통 처분 기록 검사와 ledger
-reader, stop-analysis 표 만들기·검사, Codex ledger)은 [`paths.mjs`](../../../scripts/artifacts/paths.mjs)의
-`readableEvidencePath()`로 연다. 그 자리에 파일이 있으면 그 파일을, 없으면 `locationModelPath()`가 위치 모델 규칙으로 준 자리를
-읽는다. 규칙은 runtime kind의 `.artifacts/tools/<kind>/…` → `.artifacts/state/<kind>/…`(M0)와 이행 root
-`.artifacts/plans/<u>/<b>/…` → `.plans/<u>/<b>/work/…`(umbrella 자신의 `<u>/<u>/…`는 `.plans/<u>/work/…`, M1~M3)뿐이고,
-archive처럼 규칙 밖 이동은 풀지 않는다. 두 자리 모두 없으면 읽는 곳이 지금처럼 거부하고, stop-analysis 표 검사의 bytes digest
-대조는 새 자리 파일에도 그대로다. 이 읽기는 binding `transition`과 함께 지운다.
-
 [plan-store](../../../scripts/agents/common/plan-store.mjs)는 이 판정으로 계획을 읽는다.
 
 - 발견 후보는 plans root 바로 아래 Markdown(옛 모양)과 단위 디렉터리의 `planFile`이다. 단위 계획의 끝남·취소는 Status로
@@ -98,6 +131,26 @@ archive처럼 규칙 밖 이동은 풀지 않는다. 두 자리 모두 없으면
 `coverageDir`는 `.artifacts/` 아래나 그 record 출력이 든 단위 `work/` 아래여야 한다. native 증거 판정의 디렉터리 링크 scan과
 리뷰 입력 기록의 native 증거 제외도 두 root에 적용한다. manifest는 plans root 아래 경로에서만 읽고, hook이 막는 파일 쓰기는
 디렉터리가 아니라 읽지 않는다.
+
+## 이행
+
+binding `transition`이 있는 동안 이 저장소는 옛 모양과 단위 모양을 함께 읽는다. 모든 이동 묶음이 끝나면
+`transition.removedBy`가 그 항목과 이 절의 읽기를 지운다.
+
+- 옛 모양 계획(plans root 바로 아래 `<Plan ID>-plan.md`, 이행 디렉터리 `planDirectories` 아래 계획)은 이행 중 증거를 지금 자리에
+  쓴다: `.artifacts/plans/<umbrella>/<bounded>/<phase|YYYY-MM-DD>/[<topic>/]`(umbrella 자신은 `<umbrella>/<umbrella>/`, umbrella
+  없는 계획은 `<Plan ID>/<Plan ID>/`). 계획 파일이 아직 없는 새 계획의 staging도 같다. scaffold가 계획 모양을 보고 자리를 고른다
+  (아래 작업 종류). 새 계획은 단위 모양으로 만든다.
+- `artifact-plans` root의 첫 단은 선언된 Plan ID다(layout guard `undeclared-plan-id`).
+- 옛 결과 경로 읽기: 처분 기록(`review-adjudication/v1`)은 쓸 때의 경로를 그대로 적으므로, 이동 묶음 뒤에도 그 기록과
+  `reviews[].resultPath`를 읽는 곳(Claude helper의 앞 회차 입력, Claude native session의 그룹 처분, 공통 처분 기록 검사와 ledger
+  reader, stop-analysis 표 만들기·검사, Codex ledger)은 [`paths.mjs`](../../../scripts/artifacts/paths.mjs)의
+  `readableEvidencePath()`로 연다. 그 자리에 파일이 있으면 그 파일을, 없으면 `locationModelPath()`가 위치 모델 규칙으로 준 자리를
+  읽는다. 규칙은 runtime kind의 `.artifacts/tools/<kind>/…` → `.artifacts/state/<kind>/…`(M0)와 이행 root
+  `.artifacts/plans/<u>/<b>/…` → `.plans/<u>/<b>/work/…`(umbrella 자신의 `<u>/<u>/…`는 `.plans/<u>/work/…`, M1~M3)뿐이고,
+  archive처럼 규칙 밖 이동은 풀지 않는다. 두 자리 모두 없으면 읽는 곳이 지금처럼 거부하고, stop-analysis 표 검사의 bytes digest
+  대조는 새 자리 파일에도 그대로다. 이 읽기는 binding `transition`과 함께 지운다.
+- 옛 모양 literal은 이 절과 이행 test만 허용 목록(`category: old-shape`)에 두고 이행 항목과 함께 지운다(아래 일치 test).
 
 ## 작업 종류
 
@@ -122,6 +175,23 @@ template의 `{name}`은 `workNames`의 입력이다. `workNames`는 입력 이�
   디렉터리가 아닌 기존 항목, 그 root를 ignore하지 않는 `.gitignore`는 거부한다.
 - `--check`는 `.gitignore`와 맞지 않는 manifest ignored root를 layout guard와 같은 판정(`gitignore-mismatch`)으로
   보고하고 exit 1이다. `.gitignore`는 고치지 않는다.
+
+## 이동 절차
+
+옛 모양 경로는 묶음별로 위치 모델 자리로 옮긴다. 순서는 runtime 묶음(checkout마다, 그 checkout이 이 위치 모델을 받은 뒤 첫
+native task 전)을 먼저 하고, 계획 묶음(umbrella 단위, 그 밖 계획, archive 후보, 다른 clone)을 그 뒤에 한다.
+
+1. dry-run: 아래 이동 도구 `plan`으로 목록을 만들어 그 묶음 증거에 둔다. 위치 모델 규칙과 다른 이동(`offModel`)이 있으면, 그
+   단위에 앞 회차 정산 뒤 다음 회차 등록 전인 리뷰 묶음이 있는지 확인한다. 옛 결과 경로 읽기가 그 이동을 풀지 못한다.
+2. 승인: 묶음마다 Owner에게 묻고 답 원문을 그 묶음 증거의 `owner-decisions.md`에 둔다.
+3. 창 조건: 옮기는 경로를 묶은 열린 review packet·native task가 0이다(도구가 잰다). 같은 checkout을 쓰는 다른 writer가 없고
+   조율 잠금을 잡았는지는 writer가 적용 전에 확인한다. 공통 제약이 잠금 위치로 적은 디렉터리는 그 묶음에서 옮기지 않는다(spec
+   `exclude`). runtime 묶음은 그 checkout의 열린 task가 0이어야 한다.
+4. 적용: 도구 `apply`. 다시 쓰는 문서는 계획 파일, plans root `README.md`, 사람이 계속 쓰는 조율 문서(handoff·session-inputs·
+   공통 제약·보드·열린 inbox 노트, spec `documents`)뿐이다. 증거 안 파일·끝난 노트·archive·고정 lifecycle 문서는 그대로 두고,
+   receipt의 옛 경로 → 새 경로 표가 그 문서들이 읽는 길이다.
+5. 적용 뒤: layout guard·`plan-reference-check --root .`(도구가 전후를 잰다)와 `pnpm check:fast`(적용 전과 실행 시간 비교)를
+   다시 돌리고 receipt를 묶음 증거에 둔다. 원본은 rename이라 남지 않고 archive 삭제는 사람이 한다. 되돌림은 `revert`다.
 
 ## 이동 도구
 
@@ -260,3 +330,9 @@ manifest에 묶는다.
 - 허용 목록 항목은 `file`, `text`(앞뒤 공백을 뺀 줄), `count`(같은 줄이 여러 번일 때), `category`, `transition`(그 literal을
   manifest 읽기로 바꿀 단계, 단계를 소유한 계획은 `rootLiteralTransitionPlan`)이다. 새 literal, 바뀐 줄, root 이름 변경은
   목록을 함께 고치지 않으면 실패한다.
+- 옛 모양 literal scan: agent workflow 표면(`docs/development/**`, `scripts/**`, `.claude/**`, `.agents/**`, `.codex/**`,
+  `AGENTS.md`, `CLAUDE.md`, `.artifacts/README.md`, `.plans` 아래 추적 `README.md`. manifest 제외)의 줄에 옛 모양 literal이 있으면
+  허용 목록에 `category: old-shape` 항목이 (파일, 줄 내용) 그대로 있어야 한다. 옛 모양은 tools root 아래 runtime kind,
+  `<plans root>/<이행 디렉터리>/<`, `<artifact-plans root>/<`이고 test가 manifest 값으로 만든다. `.codex/state`는 보호 runtime
+  자리라 옛 모양이 아니다. 그 항목의 `transition`은 binding `transition.removedBy`이고 이 문서의 이행 절과 이행 test만 둔다. 표면
+  밖(`apps/**` 등)은 보지 않는다.

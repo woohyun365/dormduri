@@ -247,8 +247,9 @@ finding만 보고합니다. 무관한 metadata 수정으로
 [기존 bounded 반복 기준](./orchestration.md#pattern-selector)을 따르되 독립 리뷰의 회차 상한은 [리뷰 회차](#리뷰-회차)를 따르고,
 해결되지 않으면 무한 reviewer/retry 대신 gap을 보고합니다.
 
-계획 진행용 packet/result는 `.artifacts/plans/<umbrella Plan ID>/<bounded Plan ID>/`에 두고 script는 `resolveArtifactPath()`로
-`.artifacts/tools/`에 씁니다([배치 규칙](../../../.artifacts/README.md#배치-규칙)). 다른 clone에 필요한 최종 근거는
+계획 진행용 packet/result는 그 계획 단위의 `work/`(`.plans/<umbrella Plan ID>/<bounded Plan ID>/work/`)에 두고 script는
+`resolveArtifactPath()`로 `.artifacts/tools/`에 씁니다([위치 모델](./workspace-layout.md#위치-모델), 이행 중 옛 모양 계획은
+[이행](./workspace-layout.md#이행)). 다른 clone에 필요한 최종 근거는
 PR/test/CI와 기존 Issue/owner docs로 연결합니다. 제품 디자인의 취향·reference fidelity 판정은 이 공통 양식에 필요한 별도
 입력을 더하는 것이며, 기술 QA PASS가 사람의 시각적 방향 승인을 의미하지 않습니다.
 

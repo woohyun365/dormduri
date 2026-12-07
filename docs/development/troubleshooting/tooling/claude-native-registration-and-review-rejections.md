@@ -417,7 +417,7 @@
 - 검증 명령은 Parent(runner)가 실행하고 `node scripts/htyc.mjs claude:native review`로 packet을 만듭니다. `review --subject <taskId>`만 실행하면
   이번 회차의 `snapshotDigest`와 `logHeader`가 나옵니다. Runner는 `logHeader`를 검증 로그 첫 줄에 두고, 각 기록을
   `{command, exit, environment, observedResult, outputPaths, sourceDigest}`로 남깁니다(`sourceDigest`는 그 digest,
-  `outputPaths`는 `.artifacts/` 아래). 이어서 `--runner-evidence <file> --basis <ref> --reviewer-model <model ID>`를 더하면
+  `outputPaths`는 `.artifacts/` 아래나 계획 단위 `work/` 아래). 이어서 `--runner-evidence <file> --basis <ref> --reviewer-model <model ID>`를 더하면
   packet·reviewer prompt·결과 template·reviewer spec이 나옵니다. 결과 template의 `commandsActuallyRun`은 runner 기록에서만
   채워지고 builder의 응답·추론은 packet에 들어가지 않습니다. Reviewer는 자신이 실행했다고 주장하지 않으며, 실행하지 않은 검증을
   PASS로 바꾸지 않습니다. 다른 회차의 digest나 추가 필드가 있는 기록은 거부됩니다. 선택 필드 `carriedFrom`(앞 회차 log를 이어 쓴
@@ -487,8 +487,8 @@
 - `parent-adjudication` 거부는 정상입니다. `settle --task <reviewerTaskId>`로 관측만 정산하고 아래 Parent 판정 절차를 따릅니다.
 - `unsettled`는 해당 reviewer의 완료 알림을 기다려 정산한 뒤 다시 연결합니다. 결과 없이 release했다면 되돌릴 수 없습니다.
 - `unreadable native task`의 기록이 다른 checkout(지운 linked worktree 등)에서 복사된 것이면(task.json의 `root`가 이 checkout과 다른 경로) 그
-  디렉터리를 저장소 밖 보관 절차로 `<archive>/artifacts/` 아래에 옮깁니다. `.artifacts/plans/`는 리뷰 입력 위치이고 리뷰 입력 검사는 옮긴
-  native 기록을 알아보지 못하므로 그곳에 두지 않습니다. Worktree 증거를 가져올 때 runtime 기록을 가져오지 않는 규칙과 보관 절차는
+  디렉터리를 저장소 밖 보관 절차로 `<archive>/artifacts/` 아래에 옮깁니다. 계획 단위 `work/`(이행 중 옛 모양 계획은
+  `.artifacts/plans/`)는 리뷰 입력 위치이고 리뷰 입력 검사는 옮긴 native 기록을 알아보지 못하므로 그곳에 두지 않습니다. Worktree 증거를 가져올 때 runtime 기록을 가져오지 않는 규칙과 보관 절차는
   [Local artifacts](../../../../.artifacts/README.md#배치-규칙)입니다. 이 checkout의 기록이면 아래와 같습니다.
 - 나머지 builder 연결 거부는 기존 결과를 신뢰할 수 없다는 뜻입니다. 기록을 고치거나 지우지 말고, hook을 확인한 뒤 새 builder task와
   새 review로 해소합니다.
@@ -519,7 +519,7 @@
   것입니다. 기록이나 result를 고쳐 풀 수 없으므로 native 경로는 새 builder task와 새 review로 갑니다. Parent 경로는 구성원마다
   기록을 하나씩 쓰고(구성원 사이 `duplicateOf` 없음) 그 사실을 처분 요약에 적습니다.
 - `review-blocking-not-rejected`는 기각하지 않은 blocking finding이 남은 것이고, `review-rejection-unbound`는 기각 근거가 같은
-  snapshot의 재현 로그가 아닌 것입니다. 재현 실행을 첫 줄이 builder snapshot의 `logHeader`인 `.artifacts/` 로그로 남기고 `reason`에
+  snapshot의 재현 로그가 아닌 것입니다. 재현 실행을 첫 줄이 builder snapshot의 `logHeader`인 로그로 `.artifacts/` 아래나 계획 단위 `work/` 아래에 남기고 `reason`에
   backtick 경로로 적습니다. 리뷰 전 runner 출력은 다른 경로 표기나 같은 bytes의 사본으로도 근거가 되지 않습니다. 재현되면 기각하지 말고 수정한 뒤 새 builder task로 갑니다.
 - `review-gap-not-rejectable`·`review-not-run-not-rejectable`·`review-group-mismatch`·`review-group-duplicate-member`·
   `review-group-unreadable-member`(결과가 JSON result가 아니거나 receipt를 읽을 수 없는 non-PASS 구성원)는 처분으로 풀 수 없습니다. 새 builder task와 새 review로 해소합니다.

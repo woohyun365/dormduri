@@ -491,6 +491,42 @@
       "text": "'See .artifacts/README.md and the host adapter guide; move the content instead of deleting it.',",
       "category": "message",
       "transition": "P4"
+    },
+    {
+      "file": "docs/development/agent-workflows/workspace-layout.md",
+      "text": "쓴다: `.artifacts/plans/<umbrella>/<bounded>/<phase|YYYY-MM-DD>/[<topic>/]`(umbrella 자신은 `<umbrella>/<umbrella>/`, umbrella",
+      "category": "old-shape",
+      "transition": "P1d PR ②(옛 모양 읽기 제거)"
+    },
+    {
+      "file": "docs/development/agent-workflows/workspace-layout.md",
+      "text": "`.artifacts/plans/<u>/<b>/…` → `.plans/<u>/<b>/work/…`(umbrella 자신의 `<u>/<u>/…`는 `.plans/<u>/work/…`, M1~M3)뿐이고,",
+      "category": "old-shape",
+      "transition": "P1d PR ②(옛 모양 읽기 제거)"
+    },
+    {
+      "file": "scripts/ci/agents/claude/claude-native-session.test.mjs",
+      "text": "'.artifacts/tools/claude-review-packets/abcd1234-0123abcd.result.json',",
+      "category": "old-shape",
+      "transition": "P1d PR ②(옛 모양 읽기 제거)"
+    },
+    {
+      "file": "scripts/ci/agents/claude/claude-native-task-helper.test.mjs",
+      "text": "`.artifacts/tools/claude-review-packets/${runtimeResult}`,",
+      "category": "old-shape",
+      "transition": "P1d PR ②(옛 모양 읽기 제거)"
+    },
+    {
+      "file": "scripts/ci/agents/common/review-adjudication.test.mjs",
+      "text": "record('task-m0', '.artifacts/tools/claude-review-packets/abcd1234-0123abcd.result.json'),",
+      "category": "old-shape",
+      "transition": "P1d PR ②(옛 모양 읽기 제거)"
+    },
+    {
+      "file": "scripts/ci/agents/common/review-stop-analysis.test.mjs",
+      "text": "const runtime = '.artifacts/tools/claude-review-packets';",
+      "category": "old-shape",
+      "transition": "P1d PR ②(옛 모양 읽기 제거)"
     }
   ]
 }
