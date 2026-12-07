@@ -30,12 +30,18 @@ node scripts/ops/eval/eval-runner.mjs run --conditions <conditions.json> \
   없앱니다. 남은 commit object가 모두 base거나 그 조상인지 확인하고, 아니면 `copy-history`로 멈춥니다. 사본에는 base를 가리키는 branch `eval-base` 하나만 남습니다(이
   저장소의 Claude native 등록·preflight는 detached HEAD를 거부합니다). 사본 경로는 checkout 밖 임시 디렉터리이고 build 뒤
   지웁니다.
-- image: `Dockerfile`의 `NODE_IMAGE` pin(앱 Dockerfile과 같은 값, test가 묶음), git, 사본의 `packageManager` pnpm, 빌드
-  인자 판의 Claude Code CLI(저장소 dependency가 아님), 빌드 단계 install 명령(기본 `pnpm install --frozen-lockfile`).
-  runner 파일은 `/opt/eval`, 사본은 `/work/repo`이고 실행 사용자는 `node`, HOME은 빈 `/eval-home`입니다.
-- label: `dormduri.eval.base-sha`와 `dormduri.eval.build-input`(runner digest·CLI 판·install 명령의 정렬 JSON).
-  runner digest는 이 디렉터리의 test·fixture·문서·dot 파일을 뺀 파일 전부의 digest입니다.
-- 출력: `--output` 아래 `build-<base 12>-<image 12>.json`(`schemas/build.schema.json`).
+- Node pin: 사본에서 `apps/api/docker/Dockerfile`, `infra/deploy/api/Dockerfile` 순으로 처음 있는 일반 파일의
+  `ARG NODE_IMAGE=` 줄을 읽어 `--build-arg NODE_IMAGE=<값>`으로 넘깁니다. 파일이 없음(`node-pin-file`), 그 줄이 하나가
+  아님(`node-pin-lines`), 값이 `node:<판>-<변형>@sha256:<64 hex>` 꼴이 아님(`node-pin-form`), `<판>`이 사본
+  `.node-version`과 다름(`node-pin-version`)이면 docker build 전에 거부합니다(exit 2). 그래서 Node를 올리기 전 base도 그
+  base의 Node로 빌드합니다. `Dockerfile`의 `NODE_IMAGE` 기본값은 앱 Dockerfile pin과 같은 값이고 test가 묶습니다.
+- image: 위 Node pin, git, 사본의 `packageManager` pnpm, 빌드 인자 판의 Claude Code CLI(저장소 dependency가 아님), 빌드
+  단계 install 명령(기본 `pnpm install --frozen-lockfile`). runner 파일은 `/opt/eval`, 사본은 `/work/repo`이고 실행
+  사용자는 `node`, HOME은 빈 `/eval-home`입니다.
+- label: `dormduri.eval.base-sha`, `dormduri.eval.build-input`(runner digest·CLI 판·install 명령의 정렬 JSON),
+  `dormduri.eval.node-image`(쓴 Node pin). runner digest는 이 디렉터리의 test·fixture·문서·dot 파일을 뺀 파일 전부의
+  digest입니다. `run` 검사 3은 앞의 두 label을 spec과 대조합니다.
+- 출력: `--output` 아래 `build-<base 12>-<image 12>.json`(`schemas/build.schema.json`, 읽은 pin 파일 경로와 값 포함).
 
 ## 실행 조건(`run`)
 

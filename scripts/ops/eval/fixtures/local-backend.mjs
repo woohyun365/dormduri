@@ -4,7 +4,7 @@
 // no API. Not a runner file: fixtures/ is outside the runner digest.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { askThroughExchange } from '../container/answer-server.mjs';
 import { inContainer } from '../container/in-container.mjs';
@@ -32,11 +32,28 @@ export const git = (cwd, ...args) =>
     env: gitEnvironment,
   }).trim();
 
+// The Node pin of a base: `.node-version` and the `ARG NODE_IMAGE=` line of the app Dockerfile. Written when the base
+// is made, so fixtures/ tracks no Dockerfile with an image reference.
+export const NODE_VERSION = '26.14.0';
+export const NODE_PIN = `node:${NODE_VERSION}-trixie-slim@sha256:${'c'.repeat(64)}`;
+export const pinDockerfile = (...values) =>
+  `${values.map((value) => `ARG NODE_IMAGE=${value}\n`).join('')}FROM \${NODE_IMAGE}\n`;
+const BASE_FILES = {
+  '.node-version': `${NODE_VERSION}\n`,
+  'apps/api/docker/Dockerfile': pinDockerfile(NODE_PIN),
+};
+
 // A checkout whose `main` has the base commit and, after it, the task's merge commit (the reference solution) and a
-// second branch and a remote, so a copy that keeps history would see them.
-export function createBaseRepository(root) {
+// second branch and a remote, so a copy that keeps history would see them. `files` adds files to the base or, with
+// null, leaves a default one out.
+export function createBaseRepository(root, { files = {} } = {}) {
   const checkout = join(root, 'checkout');
   cpSync(join(FIXTURE, 'repo'), checkout, { recursive: true });
+  for (const [path, content] of Object.entries({ ...BASE_FILES, ...files }))
+    if (content !== null) {
+      mkdirSync(dirname(join(checkout, path)), { recursive: true });
+      writeFileSync(join(checkout, path), content);
+    }
   git(checkout, 'init', '--quiet', '--initial-branch', 'main');
   git(checkout, 'add', '-A');
   git(checkout, 'commit', '--quiet', '-m', 'base');

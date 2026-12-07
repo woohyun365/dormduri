@@ -18,7 +18,13 @@ import { LABELS } from './constants.mjs';
 import { buildImage, parseRunnerArgs } from './eval-runner.mjs';
 import { canonicalJson, checkJson, runnerDigest } from './files.mjs';
 import { createFakeDocker } from './fixtures/fake-docker.mjs';
-import { TEST_KEY, createBaseRepository } from './fixtures/local-backend.mjs';
+import {
+  NODE_PIN,
+  NODE_VERSION,
+  TEST_KEY,
+  createBaseRepository,
+  pinDockerfile,
+} from './fixtures/local-backend.mjs';
 
 const digest = `sha256:${'a'.repeat(64)}`;
 const run = (...extra) => [
@@ -120,10 +126,10 @@ test('the CLI reports an argument error as JSON on stderr with exit 2', () => {
   assert.equal(JSON.parse(cli.stderr).status, 'refused');
 });
 
-function buildSetup(t) {
+function buildSetup(t, { files } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'eval-runner-build-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const repository = createBaseRepository(root);
+  const repository = createBaseRepository(root, { files });
   const fake = createFakeDocker(root);
   const output = join(root, 'out');
   const args = [
@@ -159,6 +165,7 @@ test('a build records the image digest and the labels of the base commit and bui
   assert.deepEqual(record.labels, {
     [LABELS.baseSha]: repository.baseSha,
     [LABELS.buildInput]: canonicalJson(buildInput),
+    [LABELS.nodeImage]: NODE_PIN,
   });
   const written = JSON.parse(readFileSync(record.path, 'utf8'));
   assert.deepEqual(checkJson('build', written), []);
@@ -172,6 +179,70 @@ test('a build records the image digest and the labels of the base commit and bui
   assert.ok(call.argv.includes('CLAUDE_CODE_VERSION=2.1.337'));
   assert.equal(existsSync(call.argv.at(-1)), false, 'the build context is removed');
 });
+
+const buildOf = ({ repository, fake, output }) =>
+  buildImage({
+    checkout: repository.checkout,
+    baseSha: repository.baseSha,
+    claudeCodeVersion: '2.1.337',
+    installCommand: 'pnpm install --frozen-lockfile',
+    output,
+    docker: fake.docker,
+  });
+const CURRENT_PLACE = 'apps/api/docker/Dockerfile';
+const OLD_PLACE = 'infra/deploy/api/Dockerfile';
+const OLD_PIN = `node:${NODE_VERSION}-bookworm-slim@sha256:${'d'.repeat(64)}`;
+
+// The Node pin comes from the base: the first of the app Dockerfile places the copy has, checked against the copy's
+// .node-version before any docker build.
+for (const [name, files, code] of [
+  ['a pin version other than .node-version', { '.node-version': '26.13.0\n' }, 'node-pin-version'],
+  ['no .node-version', { '.node-version': null }, 'node-pin-version'],
+  ['no pin line', { [CURRENT_PLACE]: pinDockerfile() }, 'node-pin-lines'],
+  [
+    'no pin line at the current place and one at the old place',
+    { [CURRENT_PLACE]: pinDockerfile(), [OLD_PLACE]: pinDockerfile(OLD_PIN) },
+    'node-pin-lines',
+  ],
+  ['two pin lines', { [CURRENT_PLACE]: pinDockerfile(NODE_PIN, NODE_PIN) }, 'node-pin-lines'],
+  [
+    'a pin without a digest',
+    { [CURRENT_PLACE]: pinDockerfile(`node:${NODE_VERSION}-trixie-slim`) },
+    'node-pin-form',
+  ],
+  [
+    'a pin of another image',
+    { [CURRENT_PLACE]: pinDockerfile(NODE_PIN.replace('node:', 'nodejs:')) },
+    'node-pin-form',
+  ],
+  ['neither pin place', { [CURRENT_PLACE]: null }, 'node-pin-file'],
+])
+  test(`${name} refuses the build before docker build`, (t) => {
+    const setup = buildSetup(t, { files });
+    assert.throws(() => buildOf(setup), { code });
+    assert.deepEqual(setup.fake.calls(), []);
+    assert.equal(existsSync(setup.output), false);
+  });
+
+for (const [name, files, path, value] of [
+  ['the current place', {}, CURRENT_PLACE, NODE_PIN],
+  [
+    'the old place only',
+    { [CURRENT_PLACE]: null, [OLD_PLACE]: pinDockerfile(OLD_PIN) },
+    OLD_PLACE,
+    OLD_PIN,
+  ],
+  ['both places', { [OLD_PLACE]: pinDockerfile(OLD_PIN) }, CURRENT_PLACE, NODE_PIN],
+])
+  test(`the pin of a base with ${name} goes to the build argument, the image label and the record`, (t) => {
+    const setup = buildSetup(t, { files });
+    const record = buildOf(setup);
+    const [call] = setup.fake.calls();
+    assert.equal(call.argv[call.argv.indexOf(`NODE_IMAGE=${value}`) - 1], '--build-arg');
+    assert.equal(record.labels[LABELS.nodeImage], value);
+    assert.deepEqual(record.nodeImage, { path, value });
+    assert.deepEqual(JSON.parse(readFileSync(record.path, 'utf8')).nodeImage, { path, value });
+  });
 
 test('a failed docker build is a docker-build error and writes no record', (t) => {
   const { repository, fake, output } = buildSetup(t);
