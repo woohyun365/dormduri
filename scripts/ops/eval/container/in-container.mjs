@@ -117,6 +117,25 @@ const capSeconds = (value) => {
   return value;
 };
 
+// The shell special characters a claude:preflight value this runner calls may not hold (it calls Node without a shell).
+const SHELL_SPECIAL = /['"$;&|<>`]/u;
+
+// The Node arguments for the copy's `claude:preflight` package script, or null when the value is not one this runner
+// calls: whitespace-separated words, the first `node`, the second a relative .mjs path inside the copy and none from the
+// second on with a shell special character. `-- --mode fresh` follows the value's own arguments.
+export function claudePreflightArgs(value, repo) {
+  if (typeof value !== 'string') return null;
+  const [command, script, ...rest] = value.trim().split(/\s+/u);
+  if (command !== 'node' || !script?.endsWith('.mjs') || isAbsolute(script)) return null;
+  if ([script, ...rest].some((word) => SHELL_SPECIAL.test(word))) return null;
+  try {
+    insideCopy(repo, script);
+  } catch {
+    return null;
+  }
+  return [script, ...rest, '--', '--mode', 'fresh'];
+}
+
 function preflight({ repo, arm }, env) {
   const read = (path) => {
     try {
@@ -125,22 +144,24 @@ function preflight({ repo, arm }, env) {
       return null;
     }
   };
-  const packageManager = JSON.parse(read('package.json') ?? '{}').packageManager ?? '';
+  const manifest = JSON.parse(read('package.json') ?? '{}') ?? {};
+  const packageManager = manifest.packageManager ?? '';
   const pnpm = run('pnpm', ['--version'], { cwd: repo, env });
   let claudePreflight = null;
   if (arm === 'workflow') {
-    const check = run(
-      process.execPath,
-      ['scripts/htyc.mjs', 'claude:preflight', '--', '--mode', 'fresh'],
-      { cwd: repo, env },
-    );
-    let report = null;
-    try {
-      report = JSON.parse(check.stdout);
-    } catch {
-      report = null;
+    // A value of another shape is preflight-claude: no exit code and no report.
+    claudePreflight = { exitCode: null, report: null };
+    const args = claudePreflightArgs(manifest.scripts?.['claude:preflight'], repo);
+    if (args) {
+      const check = run(process.execPath, args, { cwd: repo, env });
+      let report = null;
+      try {
+        report = JSON.parse(check.stdout);
+      } catch {
+        report = null;
+      }
+      claudePreflight = { exitCode: check.status, report };
     }
-    claudePreflight = { exitCode: check.status, report };
   }
   const failures = preflightFailures({
     nodeVersion: process.versions.node,
