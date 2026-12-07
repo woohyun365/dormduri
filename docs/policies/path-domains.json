@@ -101,6 +101,8 @@
       "globs": [
         "apps/api/src/app.module.ts",
         "apps/api/src/main.ts",
+        "apps/api/src/*.spec.ts",
+        "apps/api/src/__snapshots__/**",
         "packages/database/prisma/schema.prisma",
         "packages/database/prisma/role-grants/**",
         "packages/database/prisma.config.ts",
