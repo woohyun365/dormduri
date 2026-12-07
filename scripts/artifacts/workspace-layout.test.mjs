@@ -299,6 +299,189 @@ test('manifest validation rejects consumer fields outside their rules', async ()
   assert.doesNotThrow(() => validateWorkspaceLayout(readManifests()));
 });
 
+// Plan unit directories (OSS-SCAFFOLD P1d): `<plans root>/<Plan ID>/` or `<plans root>/<umbrella>/<bounded>/`, each
+// with plan.md and work/. Host runtime records live in their own state root, below which each runtime kind has a
+// directory.
+const RUNTIME_KINDS = [...HOST_RUNTIME_KINDS, 'edit-sensors'].sort();
+const GUIDE = 'docs/development/agent-workflows/workspace-layout.md';
+
+test('the manifests hold the plan unit shape, the state root and the runtime kind marker', async () => {
+  const { loadWorkspaceLayout } = await layoutModule();
+  const layout = loadWorkspaceLayout();
+  const { core, binding } = layout;
+  const coreRoot = (id) => core.roots.find((root) => root.id === id);
+  const root = (id) => layout.roots.find((entry) => entry.id === id);
+  assert.deepEqual(core.planUnits, {
+    root: 'plans',
+    depth: 2,
+    planFile: 'plan.md',
+    workDirectory: 'work',
+  });
+  assert.equal(coreRoot('plans').children, 'plan-units');
+  assert.equal(coreRoot('state').children, 'state-kinds');
+  assert.equal(root('plans').children, 'plan-units');
+  assert.deepEqual(root('plans').lifecycleDirectories, ['cancelled', 'finished', 'pending']);
+  // What the legacy shape removal deletes: the old evidence root and the supporting plan directory.
+  assert.deepEqual(
+    { roots: binding.transition.roots, planDirectories: binding.transition.planDirectories },
+    { roots: ['artifact-plans'], planDirectories: ['supporting'] },
+  );
+  assert.ok(binding.transition.removedBy, 'the transition names what removes it');
+  assert.deepEqual(
+    [
+      root('state').core,
+      root('state').path,
+      root('state').children,
+      root('state').copy,
+      root('state').creator,
+    ],
+    ['state', '.artifacts/state', 'state-kinds', 'forbidden', ['host-adapter']],
+  );
+  assert.ok(root('artifacts').children.names.includes('state'));
+  // The Codex hook records stay in the protected runtime place a workspace-write child cannot write.
+  assert.equal(root('codex-hook-state').core, undefined);
+  assert.equal(root('codex-hook-state').protectedRuntime, true);
+  assert.deepEqual(
+    [...layout.toolKinds.values()]
+      .filter((kind) => kind.root === 'state')
+      .map((kind) => kind.name)
+      .sort(),
+    RUNTIME_KINDS,
+  );
+  assert.equal(
+    [...layout.toolKinds.values()].filter((kind) => 'root' in kind && kind.root !== 'state').length,
+    0,
+  );
+  for (const id of ['plans', 'artifacts', 'artifact-plans', 'tools', 'state'])
+    assert.equal(root(id).ruleOwner, GUIDE, id);
+});
+
+test('manifest validation rejects a layout without the plan unit shape, the state root or the runtime kind marker', async () => {
+  const { validateWorkspaceLayout } = await layoutModule();
+  const root = (roots, id) => roots.find((entry) => entry.id === id) ?? {};
+  const stateKinds = (binding) => binding.toolKinds.filter((kind) => kind.root === 'state');
+  const mutations = [
+    ['core without the plan unit rule', ({ core }) => delete core.planUnits],
+    [
+      'core plans root without the unit shape',
+      ({ core }) => (root(core.roots, 'plans').children = 'markdown-only'),
+    ],
+    [
+      'core state root without the kind list',
+      ({ core }) => delete root(core.roots, 'state').children,
+    ],
+    ['unit depth zero', ({ core }) => core.planUnits && (core.planUnits.depth = 0)],
+    [
+      'work directory with a slash',
+      ({ core }) => core.planUnits && (core.planUnits.workDirectory = 'work/evidence'),
+    ],
+    [
+      'plan file outside Markdown',
+      ({ core }) => core.planUnits && (core.planUnits.planFile = 'plan.txt'),
+    ],
+    [
+      'binding plans root without the unit shape',
+      ({ binding }) => (root(binding.roots, 'plans').children = 'markdown-only'),
+    ],
+    [
+      'binding without a state root',
+      ({ binding }) => (binding.roots = binding.roots.filter((entry) => entry.id !== 'state')),
+    ],
+    [
+      'state root with the tool kind rule',
+      ({ binding }) => (root(binding.roots, 'state').children = 'tool-kinds'),
+    ],
+    [
+      'no runtime kind marker',
+      ({ binding }) => binding.toolKinds.forEach((kind) => delete kind.root),
+    ],
+    [
+      'runtime kind marker naming the tools root',
+      ({ binding }) => stateKinds(binding).forEach((kind) => (kind.root = 'tools')),
+    ],
+    [
+      'overridable runtime kind',
+      ({ binding }) => stateKinds(binding).forEach((kind) => (kind.overridable = true)),
+    ],
+    [
+      'two binding roots for the core state root',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').core = 'state'),
+    ],
+    [
+      'protected runtime flag other than true',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').protectedRuntime = 'yes'),
+    ],
+    [
+      'work as a lifecycle directory',
+      ({ binding }) => root(binding.roots, 'plans').lifecycleDirectories?.push('work'),
+    ],
+    [
+      'lifecycle directories outside the unit root',
+      ({ binding }) => (root(binding.roots, 'tools').lifecycleDirectories = ['finished']),
+    ],
+    [
+      'work as a transition plan directory',
+      ({ binding }) => binding.transition?.planDirectories.push('work'),
+    ],
+    [
+      'transition root that is no binding root',
+      ({ binding }) => binding.transition?.roots.push('nowhere'),
+    ],
+    [
+      'transition without removedBy',
+      ({ binding }) => binding.transition && delete binding.transition.removedBy,
+    ],
+  ];
+  for (const [name, mutate] of mutations) {
+    const manifests = readManifests();
+    mutate(manifests);
+    assert.throws(
+      () => validateWorkspaceLayout(manifests),
+      /workspace layout manifest is invalid/u,
+      name,
+    );
+  }
+  assert.doesNotThrow(() => validateWorkspaceLayout(readManifests()));
+});
+
+test('a directory below the plans root is a unit, its work directory, a fixed or transition directory, or invalid', async () => {
+  const { loadWorkspaceLayout, planUnitRule, planDirectoryPlace } = await layoutModule();
+  const rule = planUnitRule(loadWorkspaceLayout());
+  assert.deepEqual(rule, {
+    root: '.plans',
+    depth: 2,
+    planFile: 'plan.md',
+    workDirectory: 'work',
+    lifecycleDirectories: ['cancelled', 'finished', 'pending'],
+    transitionDirectories: ['supporting'],
+  });
+  const place = (path) => planDirectoryPlace(path ? path.split('/') : [], rule);
+  // A staging copy keeps the plans root's relative path below plan-drafts/.
+  const staging = `umbrella/bounded/work/p1/plan-drafts/${rule.root}/umbrella/bounded`;
+  const cases = [
+    ['', 'root'],
+    ['finished', 'fixed'],
+    ['finished/a', 'fixed'],
+    ['supporting/umbrella', 'transition'],
+    ['umbrella', 'unit'],
+    ['umbrella/bounded', 'unit'],
+    ['umbrella/work', 'work'],
+    ['umbrella/work/2026-12-07/conductor', 'work'],
+    ['umbrella/bounded/work', 'work'],
+    [staging, 'work'],
+  ];
+  assert.deepEqual(
+    cases.map(([path]) => [path, place(path).place]),
+    cases,
+  );
+  // The unit a work directory belongs to.
+  assert.deepEqual(place('a/b/work/p1/review').unit, ['a', 'b']);
+  assert.deepEqual(place('a/work').unit, ['a']);
+  // `work` is never a unit name, and a unit is at most two levels deep.
+  for (const path of ['work', 'work/a', 'a/b/c', 'a/b/c/work'])
+    assert.equal(place(path).place, 'invalid', path);
+});
+
 // Root constants that host wiring still holds as literals. Each one is compared with the manifest until the wiring
 // reads the manifest itself.
 async function namedConstants() {
