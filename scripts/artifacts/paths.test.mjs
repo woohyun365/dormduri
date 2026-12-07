@@ -87,3 +87,36 @@ test('host runtime kinds keep their checkout location under an override', () => 
     '/runner/temp/dormduri-artifacts/stress/report.json',
   );
 });
+
+// Host runtime records live in the manifest state root, one directory per runtime kind; repository tool output stays
+// below tools/<kind>/. A hook passes `{}` and never reads the manifest, so paths.mjs holds the state root and its kinds
+// as constants that this test binds to the manifest.
+const RUNTIME_KINDS = ['claude-native', 'claude-review-packets', 'codex-native', 'edit-sensors'];
+
+test('host runtime kinds resolve below the state root and repository tools below tools/<kind>/', async () => {
+  const paths = await import('./paths.mjs');
+  const layout = loadWorkspaceLayout();
+  const state = layout.roots.find((root) => root.id === 'state').path;
+  assert.deepEqual(
+    { directory: paths.STATE_DIRECTORY, kinds: paths.STATE_KINDS },
+    {
+      directory: state,
+      kinds: [...layout.toolKinds.values()]
+        .filter((kind) => kind.root === 'state')
+        .map((kind) => kind.name),
+    },
+  );
+  for (const environment of [{}, { KNU_ARTIFACTS_DIR: '/runner/temp/dormduri-artifacts' }])
+    for (const kind of RUNTIME_KINDS)
+      assert.equal(
+        resolveArtifactPath(repoRoot, [kind, 'a', 'record.json'], environment),
+        resolve(repoRoot, '.artifacts/state', kind, 'a/record.json'),
+        `${kind} ${JSON.stringify(environment)}`,
+      );
+  for (const kind of ['evidence-selector', 'plan-impact'])
+    assert.equal(
+      resolveArtifactPath(repoRoot, [kind, 'x.json'], {}),
+      resolve(repoRoot, '.artifacts/tools', kind, 'x.json'),
+      kind,
+    );
+});

@@ -526,7 +526,8 @@ function namedConstantMismatches(layout, actual) {
     PLAN_ROOT: path('plans'),
     DEFAULT_ARTIFACTS_DIRECTORY: path('tools'),
     RECORD_DIRECTORY: `${path('codex-hook-state')}/knu-subagent-hooks`,
-    REGISTRY_DIRECTORY: `${path('tools')}/codex-native`,
+    // The Codex registry is a runtime kind below the state root; the hook records stay in the protected place.
+    REGISTRY_DIRECTORY: `${path('state')}/codex-native`,
     HOOK_RECORD_DIRECTORY: `${path('codex-hook-state')}/knu-subagent-hooks`,
     REVIEW_INPUT_RECORD_DIRS: layout.roots
       .filter((root) => root.reviewInput)
