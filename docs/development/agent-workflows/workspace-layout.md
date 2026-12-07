@@ -71,6 +71,15 @@ binding `transition`은 이행 기간에만 함께 읽는 옛 모양이다: `rem
 아래 디렉터리를 root·고정(`lifecycleDirectories`)·이행(`planDirectories`)·단위·단위 `work/`·무효(`work`를 단위 이름으로 씀,
 `depth`보다 깊은 단위)로 나눈다.
 
+[plan-store](../../../scripts/agents/common/plan-store.mjs)는 이 판정으로 계획을 읽는다.
+
+- 발견 후보는 plans root 바로 아래 Markdown(옛 모양)과 단위 디렉터리의 `planFile`이다. 단위 계획의 끝남·취소는 Status로
+  판정하고 디렉터리를 옮기지 않는다. 고정 lifecycle 디렉터리의 보관 판정과 이행 디렉터리 읽기는 단위 전과 같다.
+- 단위 `work/`는 읽지 않고 항목 수 상한(512)에도 세지 않는다. 그 안의 staging 사본·증거 Markdown은 계획이 아니고 Plan ID
+  선언(`declaredPlanIds()`)에도 들지 않는다.
+- identity issue: `unit-name-mismatch`(단위 `planFile`의 Plan ID가 디렉터리 이름과 다름), `unit-shape`(무효 자리). identity
+  issue가 있으면 발견 결과는 비고 resume은 막힌다.
+
 ## 작업 종류
 
 core의 `workKinds`는 계획 증거 phase 디렉터리(`<umbrella>/<bounded>/<phase|YYYY-MM-DD>/[<topic>/]`) 아래에 작업 종류마다

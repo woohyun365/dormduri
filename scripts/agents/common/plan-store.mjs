@@ -9,14 +9,14 @@ import {
 } from 'node:fs';
 import { resolve, join } from 'node:path';
 
-import { workspaceRoot } from '../../artifacts/workspace-layout.mjs';
+import { planDirectoryPlace, planUnitRule } from '../../artifacts/workspace-layout.mjs';
 
 // Wiring constant compared with the manifest by test; the functions below read the manifest when they run.
 export const PLAN_ROOT = '.plans';
 const MAX_HEADER_BYTES = 64 * 1024;
 const MAX_ENTRIES = 512;
 const TERMINAL = new Set(['completed', 'cancelled', 'superseded']);
-const plansRoot = () => workspaceRoot('plans').path;
+const plansRoot = () => planUnitRule().root;
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
 // Read-only authoring metadata. Neither this module nor a path grants runtime ownership.
@@ -190,7 +190,12 @@ function metadata(root, path) {
   }
 }
 
+// Plan unit directories (`<plans root>/<Plan ID>/`, `<plans root>/<umbrella>/<bounded>/`) hold the plan file and a work
+// directory. A work directory is neither read nor counted; a unit named other than its plan file's Plan ID, `work` as
+// a unit name and a unit below the unit depth are identity issues. Fixed lifecycle and transition directories keep the
+// rules they had before units.
 function inventory(root) {
+  const rule = planUnitRule();
   const plans = [],
     issues = [],
     identityIssues = [];
@@ -199,7 +204,7 @@ function inventory(root) {
     identityIssues.push(issue);
   };
   let count = 0;
-  function visit(path) {
+  function visit(path, segments) {
     let entries;
     try {
       const absolute = resolve(root, path),
@@ -215,7 +220,12 @@ function inventory(root) {
       scanIssue(error.code === 'ENOENT' ? 'missing-root' : 'unreadable-directory');
       return;
     }
+    const directoryPlace = planDirectoryPlace(segments, rule).place;
     for (const entry of entries) {
+      const place = entry.isDirectory()
+        ? planDirectoryPlace([...segments, entry.name], rule).place
+        : undefined;
+      if (place === 'work') continue;
       if (++count > MAX_ENTRIES) {
         scanIssue('candidate-limit');
         return;
@@ -225,16 +235,26 @@ function inventory(root) {
         scanIssue('unsafe-entry');
         continue;
       }
-      if (entry.isDirectory()) visit(child);
+      if (place === 'invalid') scanIssue('unit-shape');
+      else if (entry.isDirectory()) visit(child, [...segments, entry.name]);
       else if (entry.isFile() && entry.name.endsWith('.md')) {
         const plan = metadata(root, child);
         plans.push(plan);
         if (plan.reasons.length) issues.push('metadata-unknown');
         for (const issue of plan.identityIssues) scanIssue(issue);
+        if (
+          directoryPlace === 'unit' &&
+          entry.name === rule.planFile &&
+          plan.id !== segments.at(-1)
+        ) {
+          plan.state = 'unknown';
+          plan.reasons.push('unit-name-mismatch');
+          scanIssue('unit-name-mismatch');
+        }
       }
     }
   }
-  visit(plansRoot());
+  visit(rule.root, []);
   const ids = new Map();
   for (const plan of plans)
     for (const id of plan.declaredIds ?? []) ids.set(id, (ids.get(id) ?? 0) + 1);
@@ -255,23 +275,32 @@ function inventory(root) {
 
 export function discoverPlans(root) {
   const result = inventory(root);
-  // Only plans directly under the plans root, whose path may have more than one segment.
-  const depth = plansRoot().split('/').length + 1;
+  const rule = planUnitRule();
+  // Plans directly under the plans root, whose path may have more than one segment, and the plan file of a unit.
+  const discoverable = (path) => {
+    const segments = path.slice(rule.root.length + 1).split('/');
+    return (
+      segments.length === 1 ||
+      (segments.at(-1) === rule.planFile &&
+        planDirectoryPlace(segments.slice(0, -1), rule).place === 'unit')
+    );
+  };
   return {
     ...result,
     plans: result.plans.filter(
-      (plan) =>
-        result.identityComplete && plan.path.split('/').length === depth && plan.state === 'active',
+      (plan) => result.identityComplete && discoverable(plan.path) && plan.state === 'active',
     ),
   };
 }
 
-// Every Plan ID a plan header declares, archived plans included and without the discovery entry limit. The layout
-// guard checks `.artifacts/plans` first-level names against it.
+// Every Plan ID a plan header declares, archived plans included and without the discovery entry limit; work
+// directories and invalid unit places are not read. The layout guard checks unit directory names and the old evidence
+// root's first-level names against it.
 export function declaredPlanIds(root) {
+  const rule = planUnitRule();
   const ids = new Set(),
     issues = [];
-  function visit(path) {
+  function visit(path, segments) {
     let entries;
     try {
       entries = readdirSync(resolve(root, path), { withFileTypes: true });
@@ -282,12 +311,14 @@ export function declaredPlanIds(root) {
     for (const entry of entries) {
       const child = `${path}/${entry.name}`;
       if (entry.isSymbolicLink()) issues.push('unsafe-entry');
-      else if (entry.isDirectory()) visit(child);
-      else if (entry.isFile() && entry.name.endsWith('.md'))
+      else if (entry.isDirectory()) {
+        const place = planDirectoryPlace([...segments, entry.name], rule).place;
+        if (place !== 'work' && place !== 'invalid') visit(child, [...segments, entry.name]);
+      } else if (entry.isFile() && entry.name.endsWith('.md'))
         for (const id of metadata(root, child).declaredIds ?? []) ids.add(id);
     }
   }
-  visit(plansRoot());
+  visit(rule.root, []);
   return { ids, issues: [...new Set(issues)] };
 }
 
