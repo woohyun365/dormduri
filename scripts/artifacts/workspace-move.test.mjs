@@ -777,6 +777,25 @@ test('the command line applies and reverts with a receipt and refuses usage erro
   }
 });
 
+// Move tool follow-up 1: a scan entry that is a file is read for links only when it is Markdown, like the files below a
+// scanned directory.
+test('a scanned file is read for links only when it is Markdown (move follow-up 1)', async (t) => {
+  const { planMove } = await load();
+  const f = fixture(t);
+  const link = `[result](../${BOUNDED}/p1/result.md)\n`;
+  write(f.root, `${LOCAL}/extra.md`, link);
+  write(f.root, `${LOCAL}/run.log`, link);
+  const base = planMove(f.root, f.spec);
+  const scanned = planMove(f.root, {
+    ...f.spec,
+    scan: [...f.spec.scan, `${LOCAL}/extra.md`, `${LOCAL}/run.log`],
+  });
+  // The Markdown file adds one scanned document and its link; the log file adds neither.
+  assert.equal(scanned.documents.scanned, base.documents.scanned + 1, 'move follow-up 1');
+  assert.equal(scanned.moves[2].incomingLinks, base.moves[2].incomingLinks + 1);
+  assert.equal(scanned.summary.incomingLinks, base.summary.incomingLinks + 1);
+});
+
 // P1d mutation sweep: a spec path is a plain repository-relative path, checked before anything is read.
 test('a spec path of another type, with a NUL or a backslash, or with an empty or dot segment is a usage error (P1d sweep)', async (t) => {
   const { planMove } = await load();

@@ -190,7 +190,10 @@ function moveKind(move, rule, layout) {
   return { kind: 'off-model', expected };
 }
 
-// Markdown files below a directory, symlinks not followed; `skip` leaves out a directory and everything below it.
+const isMarkdown = (path) => path.endsWith('.md');
+
+// Markdown files below a directory, or the path itself when it is a Markdown file; symlinks not followed. `skip` leaves
+// out a directory and everything below it.
 function markdownBelow(root, path, skip = () => false) {
   const found = [];
   const visit = (directory) => {
@@ -199,12 +202,12 @@ function markdownBelow(root, path, skip = () => false) {
       const entry = entryOf(root, child);
       if (entry.isDirectory()) {
         if (!skip(child)) visit(child);
-      } else if (entry.isFile() && name.endsWith('.md')) found.push(child);
+      } else if (entry.isFile() && isMarkdown(name)) found.push(child);
     }
   };
   const entry = entryOf(root, path);
   if (entry?.isDirectory()) visit(path);
-  else if (entry?.isFile()) found.push(path);
+  else if (entry?.isFile() && isMarkdown(path)) found.push(path);
   return found;
 }
 

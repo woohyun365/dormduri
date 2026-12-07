@@ -200,7 +200,7 @@ native task 전)을 먼저 하고, 계획 묶음(umbrella 단위, 그 밖 계획
 
 - spec: `bundle`(묶음 이름), `moves`(`from`·`to` 저장소 상대 경로. 서로 겹치거나 `to`가 `from` 안이면 거부), `exclude`(옮기는
   경로 안에서 옮기지 않을 경로, 예: 지금 잠금 디렉터리), `documents`(다시 쓸 조율 문서: handoff·session-inputs·공통 제약·보드·열린
-  inbox 노트), `scan`(링크만 읽는 디렉터리·파일).
+  inbox 노트), `scan`(링크만 읽는 디렉터리·파일. 디렉터리는 그 아래 Markdown을, 파일은 Markdown일 때만 읽는다).
 - `plan --spec <spec> [--format json|tsv]`: 같은 입력이면 같은 dry-run(`workspace-move-plan/v1`, `digest`는 그 본문의 sha256)이고
   아무것도 바꾸지 않는다. 이동마다 종류(`model`은 `locationModelPath()` 자리, `plan-file`은 단위 자리의 계획 파일, 그 밖은
   `off-model`이고 `offModel`에 따로 보인다)·파일 수·크기·들어오는 링크 수·rename 목록(제외 경로를 둘러 나눈다)과 충돌
