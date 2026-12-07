@@ -6,7 +6,9 @@ import { AuthService } from '../../../src/auth/application/auth.service.js';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
 import { AuthSecurityEventService } from '../../../src/auth/security-events/auth-security-event.service.js';
 import { AuthMailOutboxWriter } from '../../../src/auth/mail/auth-mail-outbox-writer.service.js';
-import { signup as signupWithOwner } from '../../../src/auth/registration/signup.command.js';
+import { AuthRegistrationUseCases } from '../../../src/account-lifecycle/registration/auth-registration-use-cases.service.js';
+import { signup as signupWithOwner } from '../../../src/account-lifecycle/registration/signup.command.js';
+import { AuthPasswordHasher } from '../../../src/auth/application/auth-password-hasher.service.js';
 import { resetPassword as resetPasswordWithOwner } from '../../../src/auth/credentials/reset-password.command.js';
 import { changePassword as changePasswordWithOwner } from '../../../src/auth/credentials/change-password.command.js';
 import {
@@ -22,11 +24,11 @@ import {
 } from '../../../src/auth/config/auth.config.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import type { Prisma } from '@repo/database/client';
-import type { CurrentUserViewService } from '../../../src/users/current-user/current-user-view.service.js';
-import { createUserUpdateOwner } from '../../../src/users/application/user-update-owner.js';
-import { DisplayIdentityNicknamePolicyService } from '../../../src/users/identity/display/display-identity-nickname-policy.service.js';
-import { DisplayIdentityRepository } from '../../../src/users/identity/display/display-identity.repository.js';
-import { UsersService } from '../../../src/users/application/users.service.js';
+import type { CurrentUserViewService } from '../../../src/profiles/current-user/current-user-view.service.js';
+import { createUserUpdateOwner } from '../../../src/profiles/current-user/user-update-owner.js';
+import { DisplayIdentityNicknamePolicyService } from '../../../src/profiles/identity/display/display-identity-nickname-policy.service.js';
+import { DisplayIdentityRepository } from '../../../src/profiles/identity/display/display-identity.repository.js';
+import { CurrentUserService } from '../../../src/profiles/current-user/current-user.service.js';
 import { SeasonsService } from '../../../src/seasons/application/seasons.service.js';
 import { SERVICE_INTRO_NOTICE_KEY, type CurrentUserResponse } from '@repo/shared/current-user';
 import { createIntegrationApp } from '../_support/integration-app.js';
@@ -71,10 +73,11 @@ export function registerAuthUserTransactionCases(
   describe(`Auth/users transaction rollback and race integration — ${label}`, () => {
     let prisma: PrismaService;
     let authService: AuthService;
+    let registrationUseCases: AuthRegistrationUseCases;
     let authSessionService: AuthSessionService;
     let authSecurityEventService: AuthSecurityEventService;
     let authMailOutboxWriter: AuthMailOutboxWriter;
-    let usersService: UsersService;
+    let currentUserService: CurrentUserService;
     let seasonsService: SeasonsService;
     let closeApp: (() => Promise<void>) | null = null;
     let cleanupDb: (() => Promise<void>) | null = null;
@@ -88,10 +91,11 @@ export function registerAuthUserTransactionCases(
       closeApp = () => app.close();
       prisma = prismaService;
       authService = app.get(AuthService);
+      registrationUseCases = app.get(AuthRegistrationUseCases);
       authSessionService = app.get(AuthSessionService);
       authSecurityEventService = app.get(AuthSecurityEventService);
       authMailOutboxWriter = app.get(AuthMailOutboxWriter);
-      usersService = app.get(UsersService);
+      currentUserService = app.get(CurrentUserService);
       seasonsService = app.get(SeasonsService);
     });
 
@@ -124,7 +128,7 @@ export function registerAuthUserTransactionCases(
 
           let invariantError: unknown = null;
           try {
-            await usersService.getCurrentUser(authContext('academic-missing-user'));
+            await currentUserService.getCurrentUser(authContext('academic-missing-user'));
           } catch (error) {
             invariantError = error;
           }
@@ -156,7 +160,7 @@ export function registerAuthUserTransactionCases(
 
           let invariantError: unknown = null;
           try {
-            await usersService.getCurrentUser(authContext('display-missing-user'));
+            await currentUserService.getCurrentUser(authContext('display-missing-user'));
           } catch (error) {
             invariantError = error;
           }
@@ -187,7 +191,7 @@ export function registerAuthUserTransactionCases(
             });
 
             await expect(
-              authService.signup(
+              registrationUseCases.signup(
                 {
                   email,
                   password: 'Pass123456',
@@ -303,6 +307,7 @@ export function registerAuthUserTransactionCases(
                 signupWithOwner(
                   {
                     passwordPolicy: allowPasswordPolicy,
+                    passwordHasher: new AuthPasswordHasher(),
                     prisma,
                     verificationService: {
                       resolveVerificationGrant: () =>
@@ -380,6 +385,7 @@ export function registerAuthUserTransactionCases(
             const signupPromise = signupWithOwner(
               {
                 passwordPolicy: allowPasswordPolicy,
+                passwordHasher: new AuthPasswordHasher(),
                 prisma,
                 verificationService: {
                   async resolveVerificationGrant() {
@@ -460,7 +466,7 @@ export function registerAuthUserTransactionCases(
             });
 
             const settled = await Promise.allSettled([
-              authService.signup(
+              registrationUseCases.signup(
                 {
                   email,
                   password: 'Pass123456',
@@ -473,7 +479,7 @@ export function registerAuthUserTransactionCases(
                 } as never,
                 verificationGrant,
               ),
-              authService.signup(
+              registrationUseCases.signup(
                 {
                   email,
                   password: 'Pass123456',
@@ -490,8 +496,11 @@ export function registerAuthUserTransactionCases(
 
             const fulfilled = settled.map((result) => {
               expect(result.status).toBe('fulfilled');
-              return (result as PromiseFulfilledResult<Awaited<ReturnType<AuthService['signup']>>>)
-                .value;
+              return (
+                result as PromiseFulfilledResult<
+                  Awaited<ReturnType<AuthRegistrationUseCases['signup']>>
+                >
+              ).value;
             });
             const successes = fulfilled.filter((result) => Boolean(result.accessToken));
             const failures = fulfilled.filter((result) => !result.accessToken);
@@ -1432,14 +1441,14 @@ export function registerAuthUserTransactionCases(
             });
 
             const authUser = authContext('onboarding-first-dismiss-user');
-            const before = await usersService.getCurrentUser(authUser);
+            const before = await currentUserService.getCurrentUser(authUser);
             expect(findServiceIntroNotice(before)).toMatchObject({
               noticeKey: SERVICE_INTRO_NOTICE_KEY,
               dismissed: false,
               dismissedAt: null,
             });
 
-            const after = await usersService.dismissCurrentUserOnboardingNotice(authUser, {
+            const after = await currentUserService.dismissCurrentUserOnboardingNotice(authUser, {
               noticeKey: SERVICE_INTRO_NOTICE_KEY,
             });
 
@@ -1471,10 +1480,10 @@ export function registerAuthUserTransactionCases(
 
             const authUser = authContext('onboarding-idempotent-user');
             const settled = await Promise.allSettled([
-              usersService.dismissCurrentUserOnboardingNotice(authUser, {
+              currentUserService.dismissCurrentUserOnboardingNotice(authUser, {
                 noticeKey: SERVICE_INTRO_NOTICE_KEY,
               }),
-              usersService.dismissCurrentUserOnboardingNotice(authUser, {
+              currentUserService.dismissCurrentUserOnboardingNotice(authUser, {
                 noticeKey: SERVICE_INTRO_NOTICE_KEY,
               }),
             ]);
@@ -1506,14 +1515,14 @@ export function registerAuthUserTransactionCases(
             );
 
             const authUser = authContext('onboarding-season-profile-user');
-            const before = await usersService.getCurrentUser(authUser);
+            const before = await currentUserService.getCurrentUser(authUser);
             expect(before.seasonProfile.profileExists).toBe(true);
             expect(findServiceIntroNotice(before)).toMatchObject({
               dismissed: false,
               dismissedAt: null,
             });
 
-            const after = await usersService.dismissCurrentUserOnboardingNotice(authUser, {
+            const after = await currentUserService.dismissCurrentUserOnboardingNotice(authUser, {
               noticeKey: SERVICE_INTRO_NOTICE_KEY,
             });
 
@@ -1535,7 +1544,7 @@ export function registerAuthUserTransactionCases(
 
             let unsupportedError: unknown = null;
             try {
-              await usersService.dismissCurrentUserOnboardingNotice(
+              await currentUserService.dismissCurrentUserOnboardingNotice(
                 authContext('onboarding-unsupported-user'),
                 {
                   noticeKey: 'unsupported-notice',

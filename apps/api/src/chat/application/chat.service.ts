@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { findMemberContext } from '../../members/context/member-context.reader.js';
 import type {
   ConversationThreadDetailResponse,
   ConversationThreadEntryResponse,
@@ -249,10 +250,7 @@ export class ChatService {
     authUser: AuthenticatedUserContext,
   ): Promise<ConversationStatsResponse> {
     const now = await this.prisma.getDatabaseNow();
-    const user = await this.prisma.user.findUnique({
-      where: { id: authUser.id },
-      select: { campus: true },
-    });
+    const user = await findMemberContext(this.prisma, authUser.id);
     if (!user) {
       return { current: null, past: [] };
     }

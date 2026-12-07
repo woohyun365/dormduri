@@ -7,6 +7,7 @@ const sourceRoot = join(apiRoot, 'src');
 const prismaModulePath = join(sourceRoot, 'platform/database/prisma.module.ts');
 
 const prismaModuleImportBaseline = [
+  'src/account-lifecycle/account-lifecycle.module.ts',
   'src/auth/auth.module.ts',
   'src/auth/operations/auth-operations.module.ts',
   'src/chat/chat.module.ts',
@@ -22,6 +23,8 @@ const prismaModuleImportBaseline = [
   'src/notifications/notifications.module.ts',
   'src/platform/database/database-table-stats.module.ts',
   'src/platform/database/prisma.module.ts',
+  'src/profiles/current-user/current-user-view.module.ts',
+  'src/profiles/identity/display/display-identity.module.ts',
   'src/profiles/profiles.module.ts',
   'src/retention/retention.module.ts',
   'src/roommate-search/roommate-search.module.ts',
@@ -32,9 +35,6 @@ const prismaModuleImportBaseline = [
   'src/social-safety/enforcements/enforcement-notice.module.ts',
   'src/social-safety/reports/report.module.ts',
   'src/support/support.module.ts',
-  'src/users/current-user/current-user-view.module.ts',
-  'src/users/identity/display/display-identity.module.ts',
-  'src/users/users.module.ts',
 ] as const;
 
 describe('Prisma module dependency boundary', () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveIntegrationCaseOwners } from '../_support/integration-case-owners.js';
 import { hash as argonHash } from '@node-rs/argon2';
 import { createHash } from 'node:crypto';
+import { AuthRegistrationUseCases } from '../../../src/account-lifecycle/registration/auth-registration-use-cases.service.js';
 import { AuthService } from '../../../src/auth/application/auth.service.js';
 import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
 import { hashAuthPersistenceDimension } from '../../../src/auth/persistence/auth-persistence-dimension.js';
@@ -32,6 +33,10 @@ export function registerAuthServiceCases(
 
     function authService() {
       return suite.app.get(AuthService);
+    }
+
+    function registrationUseCases() {
+      return suite.app.get(AuthRegistrationUseCases);
     }
 
     if (owners.has('sessions')) {
@@ -276,8 +281,8 @@ export function registerAuthServiceCases(
         } as never;
 
         const settled = await Promise.allSettled([
-          authService().signup(signupInput, verificationGrant),
-          authService().signup(signupInput, verificationGrant),
+          registrationUseCases().signup(signupInput, verificationGrant),
+          registrationUseCases().signup(signupInput, verificationGrant),
         ]);
 
         const fulfilled = settled.filter((result) => result.status === 'fulfilled');

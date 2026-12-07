@@ -47,11 +47,11 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     rationale: 'reset token consume과 credential update가 부분 적용 없이 함께 완료되어야 한다.',
   }),
   entry({
-    path: 'src/auth/registration/signup.command.ts',
-    owner: 'auth/registration',
+    path: 'src/account-lifecycle/registration/signup.command.ts',
+    owner: 'account-lifecycle/registration',
     coverageClass: 'transaction-atomicity',
     coverageRefs: [
-      'src/auth/registration/signup.command.spec.ts',
+      'src/account-lifecycle/registration/signup.command.spec.ts',
       'test/integration/auth/auth-lifecycle.integration.spec.ts',
     ],
     rationale: 'signup user/profile 초기 row는 동일 transaction에서 생성되어야 한다.',
@@ -169,6 +169,17 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'test/integration/seasons/season-transition.integration.spec.ts',
     ],
     rationale: 'season close/open lifecycle은 thread state transition을 중복 없이 적용해야 한다.',
+  }),
+  entry({
+    path: 'src/chat/retention/chat-retention-targets.ts',
+    owner: 'chat/retention',
+    coverageClass: 'retention-archive',
+    coverageRefs: [
+      'src/chat/retention/chat-retention-targets.spec.ts',
+      'test/integration/retention/retention-lifecycle.integration.spec.ts',
+    ],
+    rationale:
+      'chat identity link review job은 claimed work item별 retained body review를 transaction 단위로 처리한다.',
   }),
   entry({
     path: 'src/chat/retention/thread-retention-archive.handler.ts',
@@ -322,21 +333,10 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageClass: 'wrapper-contract',
     coverageRefs: [
       'src/retention/retained-identities/retained-identity-disposal.service.spec.ts',
-      'test/integration/users/account-deletion.integration.spec.ts',
+      'test/integration/account-lifecycle/account-deletion.integration.spec.ts',
     ],
     rationale:
       'retained identity owner는 snapshot creation transaction을 account deletion flow에 제공한다.',
-  }),
-  entry({
-    path: 'src/retention/review-jobs/retention-review-job-runner.service.ts',
-    owner: 'retention/review-jobs',
-    coverageClass: 'retention-archive',
-    coverageRefs: [
-      'src/retention/review-jobs/retention-review-job-runner.service.spec.ts',
-      'test/integration/retention/retention-lifecycle.integration.spec.ts',
-    ],
-    rationale:
-      'retention review job은 claimed work item별 retained body review를 transaction 단위로 처리한다.',
   }),
   entry({
     path: 'src/season-participants/deregistration/deregister-season-participant.command.ts',
@@ -499,53 +499,45 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     rationale: 'support resolve는 terminal status와 resolution metadata를 atomic하게 반영한다.',
   }),
   entry({
-    path: 'src/users/account-deletion/request-account-deletion.command.ts',
-    owner: 'users/account-deletion',
+    path: 'src/account-lifecycle/account-deletion/request-account-deletion.command.ts',
+    owner: 'account-lifecycle/account-deletion',
     coverageClass: 'side-effect-rollback',
     coverageRefs: [
-      'src/users/account-deletion/request-account-deletion.command.spec.ts',
-      'test/integration/users/account-deletion.integration.spec.ts',
+      'src/account-lifecycle/account-deletion/request-account-deletion.command.spec.ts',
+      'test/integration/account-lifecycle/account-deletion.integration.spec.ts',
     ],
     rationale:
       'account deletion은 retained identity snapshot과 user state transition을 ghost 없이 처리한다.',
   }),
   entry({
-    path: 'src/users/application/user-update-owner.ts',
-    owner: 'users/application',
+    path: 'src/profiles/current-user/user-update-owner.ts',
+    owner: 'profiles/current-user',
     coverageClass: 'wrapper-contract',
     coverageRefs: [
-      'src/users/application/user-update-owner.spec.ts',
-      'test/integration/users/users.integration.spec.ts',
+      'src/profiles/current-user/user-update-owner.spec.ts',
+      'test/integration/profiles/current-user.integration.spec.ts',
     ],
     rationale:
       'user update owner는 display/academic identity command에 transaction owner contract를 제공한다.',
   }),
   entry({
-    path: 'src/users/identity/retention/academic-identity-audit-archive.handler.ts',
-    owner: 'users/identity-retention',
+    path: 'src/profiles/identity/retention/academic-identity-audit-archive.handler.ts',
+    owner: 'profiles/identity-retention',
     coverageClass: 'retention-archive',
-    coverageRefs: ['test/integration/retention/retention-lifecycle.integration.spec.ts'],
+    coverageRefs: [
+      'src/profiles/identity/retention/identity-retention-targets.spec.ts',
+      'test/integration/retention/retention-lifecycle.integration.spec.ts',
+    ],
     rationale:
       'academic identity audit archive는 audit rows redaction과 retained vault write를 atomic하게 묶는다.',
   }),
   entry({
-    path: 'src/users/identity/retention/nickname-audit-archive.handler.ts',
-    owner: 'users/identity-retention',
+    path: 'src/profiles/identity/retention/nickname-audit-archive.handler.ts',
+    owner: 'profiles/identity-retention',
     coverageClass: 'retention-archive',
     coverageRefs: ['test/integration/retention/retention-lifecycle.integration.spec.ts'],
     rationale:
       'nickname audit archive는 audit rows redaction과 retained vault write를 atomic하게 묶는다.',
-  }),
-  entry({
-    path: 'src/users/operations/override-display-identity-nickname.command.ts',
-    owner: 'users/operations',
-    coverageClass: 'transaction-atomicity',
-    coverageRefs: [
-      'src/users/operations/override-display-identity-nickname.command.spec.ts',
-      'test/integration/users/users.integration.spec.ts',
-    ],
-    rationale:
-      'operator nickname override는 display identity update와 audit row append를 atomic하게 처리한다.',
   }),
 ];
 

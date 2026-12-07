@@ -4,19 +4,27 @@
 
 ## Public boundary
 
-외부 domain production code는 auth 내부 command/repository/domain 구현을 직접 import하지 않는다. 필요한 surface는 아래로 제한한다.
+auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙이 막는다. 계정 module 밖(기능·공용
+module)과 auth 아래·같은 줄 계정 module(`accounts`·`profiles`·`retention`)은 접근 port(`auth.module`·`access/**`·
+`application/auth-actor-context*`)만 import한다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 auth를 import할 수 있고 ESLint는
+이 둘의 auth import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
+mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `AuthPasswordVerifier`를 쓴다. 그래서 이 함수들을 바꾸면 `account-lifecycle`
+가입 test도 함께 돌린다.
 
 - `AuthModule`: auth guard/session/access provider wiring을 제공한다.
 - `access/` public surface: `@Public()`, `@OptionalAuth()`, `@RequireCapability()`, `@CurrentUser()`.
-- actor context public type/resolver surface: 외부 domain은 `AuthenticatedUserContext`와 `AuthActorContextResolver`만 사용한다. `AuthSessionService`는 auth 내부 session facade다.
-- `AuthPasswordVerifier`: 외부 domain이 credential/hash 구현을 알지 않고 account password 확인 capability만 사용하는 public application boundary다.
+- actor context public type/resolver surface: 외부 domain은 `AuthenticatedUserContext`와 `AuthActorContextResolver`만 사용한다. `AuthSessionService`는 auth의 session facade이고 auth
+  밖에서는 가입 export로 `account-lifecycle`만 쓴다.
+- `AuthPasswordVerifier`: 계정 탈퇴(`account-lifecycle`)가 credential/hash 구현을 알지 않고 account password 확인 capability만 사용하는 public application boundary다.
+- `AuthPasswordHasher`: 가입(`account-lifecycle`)이 hash 구현을 알지 않고 가입 비밀번호 hash와 hash 용량 거절 판정만 사용하는 public application boundary다. raw hash(`credentials/password-hashing/`)는 auth 밖에서 import하지 않는다.
+- 가입 지원 provider(`AuthPasswordHasher`, `AuthVerificationService`, `AuthSessionService`, `AuthPasswordPolicyService`, `AuthSecurityEventService`, `AuthCredentialMetricsService`)는 `composition/auth.exports.ts`의 가입 export로 내보내 `account-lifecycle` 가입이 한 transaction으로 조립한다.
 - `operations/`는 ops boundary다. `AuthOperationsModule`은 non-global module이며 필요한 module이 명시 import한다. 외부 export는 lifecycle sweep이 호출하는 cleanup 실행 capability로 제한한다.
 
 ## Directory responsibilities
 
 - `access/`: route-level auth access metadata, capability, current user decorator, authenticated user guard. Domain context guard와 합치지 않는다.
 - `access/auth-request-context.decorator.ts`: HTTP IP/UA 추출과 `@AuthRequestMetadata()`를 소유한다. Controller와 guard는 같은 추출 함수를 사용하며, application/domain에는 순수 `AuthRequestContext` 값만 전달한다. `AuthenticatedRequest`는 authorization/actor만 담는 구조적 carrier이며 native request를 상속하지 않는다.
-- `application/`: controller-facing facade와 public actor context resolver/type boundary. Workflow orchestration bucket을 두지 않는다.
+- `application/`: controller-facing facade, public actor context resolver/type boundary와 password verifier·가입 hash port. Workflow orchestration bucket을 두지 않는다.
 - `composition/`: `AuthModule` provider/export grouping. Slice provider 목록과 public module export surface를 모듈 decorator에서 분리해 읽기 쉽게 유지한다.
 - `contracts/`: shared auth contract behavior regression spec. Shared package layout fitness는 architecture가 소유한다.
 - `domain/`: request context와 auth email identity policy처럼 여러 auth flow가 공유하는 pure domain owner. Generic `utils.ts`·`types.ts` bucket은 두지 않고 request/response type은 shared contract, internal result는 owning slice에 둔다. Opaque session token primitive는 `sessions/opaque-token.ts`가 canonical owner다.
@@ -33,7 +41,6 @@
   - `login-attempts/account-lock/`: normalized email 기준 PostgreSQL 실패 횟수, 5회/5분 잠금, 조회·기록·해제를 소유한다.
   - `login-attempts/network-throttle/`: trusted request IP 기준 30회/1분 burst와 120회/10분 sustained guard/options/decorator를 소유한다.
 - `security-events/`: audit/security event service, repository, sanitizer, event types를 함께 둔다. raw email/IP/UA/token/password/code를 저장하지 않는다. Login 같은 운영 관측 event는 `recordSafely`로 fail-open할 수 있지만 Signup·Reset·Change Password의 필수 credential lifecycle event는 owning transaction 안에서 `recordInTransaction`으로 기록한다. 감사 이벤트를 주기적으로 다시 읽어 운영 metric을 만들지 않는다.
-- `registration/`: `auth-registration-use-cases.service.ts`, nickname-only signup admission query, signup command와 signup-specific metric recorder를 함께 둔다. Auth는 lifestyle/intro/profile parser나 display nickname 불변식 자체를 소유하지 않는다.
 - `adapters/email/`: `EmailSender` contract, local/test stub sender, SESv2 production sender, provider delegate selection, monitored send wrapper.
 - `mappers/`: shared response mapper and user/session presenter.
 - `errors/`: user-facing neutral/fail-closed error contract.
@@ -54,13 +61,12 @@
 - Login account lock은 Postgres `LoginAttempt`의 5회/5분 기준이고, network throttle은 trusted `request.ip` 기준 30회/1분 burst와 120회/10분 sustained bucket이다.
 - Password reset 성공은 grant consume, password update, session revoke와 함께 같은 serializable transaction에서 해당 subject의 `LoginAttempt`를 제거한다.
 - HMAC lookup dimension은 `AUTH_PERSISTENCE_HMAC_KEY_VERSION:digest` 형식이며 key version과 secret을 함께 rotation한다. raw email/IP/UA를 metric label이나 security event dimension에 저장하지 않는다.
-- Signup은 account/display identity/academic identity/legal acceptance/grant consume/initial session/필수 audit을 하나의 serializable transaction으로 commit한다.
+- Signup(가입 command는 `account-lifecycle/registration/`)은 account/display identity/academic identity/legal acceptance/grant consume/initial session/필수 audit을 하나의 serializable transaction으로 commit한다.
 - Change Password는 password CAS, 기존 session 전체 revoke, replacement session, mail outbox, 필수 audit을 하나의 serializable transaction으로 commit한다. 두 흐름 모두 credential만 반영되는 부분 성공 contract를 만들지 않는다.
-- Signup nickname 확인은 active `SIGNUP` grant를 요구하는 현재 사용 가능 여부 조회이며 예약이 아니다. 최종 소유권은 signup transaction의 `nicknameNormalized` unique constraint가 결정한다.
-- Final Signup은 grant 기준 5회/10분, Change Password는 actor/session 기준 10회/10분 admission을 expensive password hash/verify 전에 적용한다. Global trusted-IP throttle은 보조 경계이며 login account lock과 상태를 공유하지 않는다.
+- Change Password는 actor/session 기준 10회/10분 admission을 expensive password hash/verify 전에 적용한다(가입 admission은 `account-lifecycle` README). Global trusted-IP throttle은 보조 경계이며 login account lock과 상태를 공유하지 않는다.
 - Auth mail `ACCEPTED`는 provider 접수 상태다. 최종 delivery/bounce/complaint는 SES Configuration Set event publishing owner가 담당한다.
 - 새 `forwardRef()`로 boundary 문제를 봉합하지 않는다.
-- 외부 domain production code에서 `auth/commands`, `auth/repositories`, `auth/domain`, `auth/policies`, `auth/adapters`, `auth/sessions`, `auth/verification`, `auth/credentials`, `auth/registration`, `auth/login-attempts`, `auth/security-events`를 직접 import하지 않는다.
+- 계정 module 밖 production·spec code는 auth 접근 port만 import한다. raw password hash(`credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth 정책 export는 auth 밖에서 쓰지 않는다(ESLint, [API README 모듈 경계](../../README.md#9-모듈-경계)).
 - auth API module은 Web rendering/hook/page/component를 소유하지 않는다.
 
 ## Architecture guard
@@ -73,12 +79,12 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - `AuthModule` provider/export list는 `composition/auth.providers.ts`, `composition/auth.exports.ts`가 소유한다. `APP_GUARD` 등록 순서는 AuthLoginThrottlerGuard → AuthenticatedUserGuard로 유지한다.
 - Top-level `queries/`, `policies/`, `repositories` transition structure는 두지 않는다. Query/policy/repository는 각 owning slice 내부 파일명으로 둔다.
 - Opaque session token primitive는 `sessions/opaque-token.ts`, password hash helper는 `credentials/password-hashing/password-hash.ts`가 canonical owner다.
-- `application/auth-use-cases.service.ts` bucket은 두지 않는다. Workflow orchestration은 `verification/`, `registration/`, `credentials/`, `sessions/` slice-local use-case provider가 소유한다.
+- `application/auth-use-cases.service.ts` bucket은 두지 않는다. Workflow orchestration은 `verification/`, `credentials/`, `sessions/` slice-local use-case provider가 소유한다(가입은 `account-lifecycle/registration/`).
 - Session lifecycle은 `sessions/` slice가 소유한다.
-- Verification/credentials/registration use case는 각 slice가 소유한다.
+- Verification/credentials use case는 각 slice가 소유한다.
 - Auth-local lifestyle parser와 generic `commands/` directory는 두지 않는다.
 - Login-attempt/security-event use case는 각각 `login-attempts/`, `security-events/` slice가 소유한다.
-- 외부 domain은 `auth/access/*`, `auth/application/auth-actor-context*`, `auth/auth.module`과 명시적 operations boundary만 import한다.
+- 계정 module 밖은 `auth/access/*`, `auth/application/auth-actor-context*`, `auth/auth.module`만 import한다(ESLint). Operations boundary는 조립 root(`lifecycle`)가 쓴다.
 - policy/domain helper는 Nest provider와 `PrismaService`를 import하지 않는 pure boundary로 유지한다.
 
 ## Where to change auth behavior
@@ -87,13 +93,14 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Public route access mode, capability metadata, and current-user decorator behavior: `access/`.
 - Controller-facing use-case delegation only: `application/auth.service.ts`.
 - External-domain actor lookup/type surface: `application/auth-actor-context.*`.
-- External users-domain account password verification: `application/auth-password-verifier.service.ts`.
+- Account deletion password verification(`account-lifecycle`): `application/auth-password-verifier.service.ts`.
+- Signup password hash port(`account-lifecycle`): `application/auth-password-hasher.service.ts`.
 - Opaque session issue/renew/logout/revoke/current actor projection: `sessions/`.
 - Verification request cooldown/backstop, atomic code/outbox append: `verification/request/`.
 - Verification code lookup, failed attempt/consume, verified+grant issue transition: `verification/challenge/`.
 - Verification grant parse/resolve/consume helper: `verification/grant/`.
 - Login, reset password, change password, and password hashing: `credentials/`.
-- Signup nickname validation query, finalization admission, and signup orchestration: `registration/`. Nickname parse/moderation/availability invariant는 `users/identity/display/`의 `DisplayIdentityModule` public provider를 사용한다.
+- Signup nickname validation query, finalization admission, and signup orchestration: `apps/api/src/account-lifecycle/registration/`.
 - Login failure lockout and PostgreSQL failure counter state: `login-attempts/account-lock/`.
 - Login trusted-IP burst/sustained admission: `login-attempts/network-throttle/`.
 - Audit/security event sanitize and persistence: `security-events/`.
@@ -102,10 +109,10 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Shared response/user/session projection helpers: `mappers/`.
 - Operational retention cleanup: `operations/cleanup/`.
 - Cleanup execution/saturation metric: `operations/cleanup/auth-cleanup-metrics.service.ts`.
-- Verification/credential/registration/password-hash/mail flow metrics: 각 owning slice의 `*-metrics.service.ts`.
+- Verification/credential/password-hash/mail flow metrics: 각 owning slice의 `*-metrics.service.ts`(가입 metric은 `account-lifecycle`).
 - AuthModule metric definition catalog: `observability/auth-metric.definitions.ts`.
 - AuthOperationsModule cleanup metric definition: `operations/cleanup/auth-cleanup-metric.definitions.ts`.
-- Auth route access matrix, domain context matrix, root-only/no-JWT/no-forwardRef architecture guard: `architecture/security/auth-access-route-matrix.spec.ts`, `architecture/domain-context/domain-context-route-matrix.spec.ts`, `architecture/domains/auth-boundary.spec.ts`.
+- Auth route access matrix, domain context matrix, root-only/no-JWT architecture guard: `architecture/security/auth-access-route-matrix.spec.ts`, `architecture/domain-context/domain-context-route-matrix.spec.ts`, `architecture/domains/auth-*-boundary.spec.ts`. Import 경계와 `forwardRef` 금지는 `apps/api/eslint.config.mjs`.
 - Password policy source/import boundary: `architecture/domains/auth-password-policy-boundary.spec.ts`.
 - Shared auth request/response/policy/session contracts: `packages/account/contract/src/auth/**`; public imports use the single `@repo/account-contract` entry only.
 
@@ -113,27 +120,28 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  test/architecture/domains/auth-boundary.spec.ts \
+  test/architecture/domains/auth- \
   test/architecture/domains/auth-password-policy-boundary.spec.ts \
   test/architecture/security/auth-access-route-matrix.spec.ts \
   test/architecture/domain-context/domain-context-route-matrix.spec.ts \
   src/auth/application/auth.service.spec.ts \
   src/auth/verification/auth-verification-use-cases.service.spec.ts \
-  src/auth/registration/auth-registration-use-cases.service.spec.ts \
+  src/account-lifecycle/registration/auth-registration-use-cases.service.spec.ts \
   src/auth/credentials/auth-credential-use-cases.service.spec.ts \
   src/auth/sessions/auth-session-use-cases.service.spec.ts \
   src/auth/sessions/auth-session.service.spec.ts \
   src/auth/credentials/login.command.spec.ts \
   src/auth/credentials/reset-password.command.spec.ts \
   src/auth/credentials/change-password.command.spec.ts \
-  src/auth/registration/signup.command.spec.ts \
+  src/account-lifecycle/registration/signup.command.spec.ts \
+  src/auth/application/auth-password-hasher.service.spec.ts \
   src/auth/sessions/opaque-token.spec.ts \
   src/auth/verification/auth-verification.service.spec.ts \
   src/auth/verification/request/auth-verification-request.repository.spec.ts \
   src/auth/verification/challenge/auth-verification-challenge.repository.spec.ts \
   src/auth/verification/grant/auth-verification-grant.repository.spec.ts \
-  src/auth/registration/signup-nickname-validation.query.spec.ts \
-  src/auth/registration/signup-submission-admission.service.spec.ts \
+  src/account-lifecycle/registration/signup-nickname-validation.query.spec.ts \
+  src/account-lifecycle/registration/signup-submission-admission.service.spec.ts \
   src/auth/login-attempts/account-lock/auth-login-attempt.service.spec.ts \
   src/auth/login-attempts/network-throttle/auth-login-throttler.guard.spec.ts \
   src/auth/login-attempts/network-throttle/auth-throttle.options.spec.ts \

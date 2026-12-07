@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { RetentionModule } from '../retention/retention.module.js';
+import { SeasonParticipantRetentionTargetRegistration } from './retention/season-participant-retention-targets.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { ChatLifecycleModule } from '../chat/lifecycle/chat-lifecycle.module.js';
 import { DormitoriesModule } from '../dormitories/dormitories.module.js';
@@ -24,6 +26,7 @@ import {
     ChatLifecycleModule,
     MatchLifecycleModule,
     ModerationModule,
+    RetentionModule,
   ],
   controllers: [
     CurrentSeasonProfileController,
@@ -31,7 +34,7 @@ import {
     SeasonProfileHistoryController,
     CurrentSeasonParticipationController,
   ],
-  providers: SEASON_PARTICIPANTS_PROVIDERS,
+  providers: [...SEASON_PARTICIPANTS_PROVIDERS, SeasonParticipantRetentionTargetRegistration],
   exports: SEASON_PARTICIPANTS_EXPORTS,
 })
 export class SeasonParticipantsModule {}

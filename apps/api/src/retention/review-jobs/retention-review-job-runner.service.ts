@@ -2,10 +2,6 @@ import type { PrismaService } from '../../platform/database/prisma.service.js';
 import { claimRetentionReviewJobs } from '@repo/database/sql';
 import { disposeDueRetentionAccessLogs } from '../access-logs/retention-access-log-disposal.service.js';
 import {
-  createConversationRetainedBodyOwner,
-  type ConversationRetainedBodyOwnerOptions,
-} from '../../chat/retention/conversation-retained-body.service.js';
-import {
   calculateRetentionReviewRetryDueAt,
   failedManualReviewStatus,
   normalizeRetentionReviewErrorCode,
@@ -16,7 +12,8 @@ import {
   DEFAULT_RETENTION_REVIEW_JOB_CLAIM_LEASE_MS,
   MAX_RETENTION_REVIEW_JOB_CLAIM_BATCH_SIZE,
   type RetentionReviewJobClaimOptions,
-  type RetentionReviewJobOwnerOptions,
+  type RetentionReviewJobHandlerResult,
+  type RetentionReviewJobHandlers,
   type RetentionReviewJobSweepResult,
   type RetentionReviewJobWorkItem,
 } from './retention-review-job.types.js';
@@ -28,7 +25,7 @@ type TypedQueryable = {
 export async function retryDueRetentionReviewJobs(
   prisma: PrismaService,
   now: Date,
-  options: RetentionReviewJobOwnerOptions = {},
+  handlers: RetentionReviewJobHandlers,
   claimOptions: RetentionReviewJobClaimOptions = {},
 ): Promise<RetentionReviewJobSweepResult> {
   const dueJobs = await claimDueRetentionReviewJobs(prisma, now, claimOptions);
@@ -41,7 +38,6 @@ export async function retryDueRetentionReviewJobs(
     reviewedCount: 0,
     minimizedCount: 0,
   };
-  const conversationRetention = createConversationRetainedBodyOwner(options.conversationRetention);
 
   for (const job of dueJobs) {
     result.processedCount += 1;
@@ -51,7 +47,7 @@ export async function retryDueRetentionReviewJobs(
       continue;
     }
 
-    const reviewResult = await runRetentionReviewJob(prisma, job, now, conversationRetention);
+    const reviewResult = await runRetentionReviewJob(prisma, job, now, handlers);
     if (reviewResult.ok) {
       await prisma.retentionReviewJob.update({
         where: { id: job.id },
@@ -122,44 +118,29 @@ export async function claimDueRetentionReviewJobs(
   );
 }
 
+// Retention reviews its own access log disposal; source owners review the other targets through the
+// handlers they registered (chat reviews retained conversation identity links).
 async function runRetentionReviewJob(
   prisma: PrismaService,
   job: RetentionReviewJobWorkItem,
   now: Date,
-  conversationRetention: ReturnType<typeof createConversationRetainedBodyOwner>,
-) {
+  handlers: RetentionReviewJobHandlers,
+): Promise<RetentionReviewJobHandlerResult> {
   try {
-    switch (job.target) {
-      case 'CHAT_IDENTITY_LINK': {
-        const review = await prisma.runSerializableTransaction((tx) =>
-          conversationRetention.reviewRetainedConversationIdentityLinksTx(tx, {
-            threadId: job.sourceId,
-            now,
-            metadata: {
-              retentionReviewJobId: job.id,
-              retentionReviewJobTarget: job.target,
-            },
-          }),
-        );
-        return {
-          ok: true,
-          reviewedCount: review.scannedCount,
-          minimizedCount: review.minimizedCount,
-          rescheduleAt: review.nextReviewAt,
-        };
-      }
-      case 'ACCESS_LOG_DISPOSAL': {
-        const disposal = await disposeDueRetentionAccessLogs(prisma, now);
-        return {
-          ok: true,
-          reviewedCount: disposal.processedCount,
-          minimizedCount: disposal.processedCount,
-          rescheduleAt: disposal.nextDueAt,
-        };
-      }
-      default:
-        return { ok: false, errorCode: 'RETENTION_REVIEW_HANDLER_MISSING' };
+    if (job.target === 'ACCESS_LOG_DISPOSAL') {
+      const disposal = await disposeDueRetentionAccessLogs(prisma, now);
+      return {
+        ok: true,
+        reviewedCount: disposal.processedCount,
+        minimizedCount: disposal.processedCount,
+        rescheduleAt: disposal.nextDueAt,
+      };
     }
+    const handler = handlers[job.target];
+    if (!handler) {
+      return { ok: false, errorCode: 'RETENTION_REVIEW_HANDLER_MISSING' };
+    }
+    return await handler({ prisma, job, now });
   } catch (error) {
     return {
       ok: false,
@@ -189,5 +170,3 @@ async function markReviewJobForManualReview(
     },
   });
 }
-
-export type { ConversationRetainedBodyOwnerOptions };

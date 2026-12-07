@@ -1,5 +1,6 @@
 import type { Prisma } from '@repo/database/client';
-import type { ConversationRetainedBodyOwnerOptions } from '../../chat/retention/conversation-retained-body.service.js';
+import type { RetentionReviewJobTarget } from '@repo/database/enums';
+import type { PrismaService } from '../../platform/database/prisma.service.js';
 
 export const retentionReviewJobSelect = {
   id: true,
@@ -28,9 +29,29 @@ export interface RetentionReviewJobSweepResult {
   minimizedCount: number;
 }
 
-export interface RetentionReviewJobOwnerOptions {
-  conversationRetention?: ConversationRetainedBodyOwnerOptions;
+export interface RetentionReviewJobHandlerContext {
+  prisma: PrismaService;
+  job: RetentionReviewJobWorkItem;
+  now: Date;
 }
+
+export interface RetentionReviewJobHandlerResult {
+  ok: boolean;
+  errorCode?: string;
+  reviewedCount?: number;
+  minimizedCount?: number;
+  rescheduleAt?: Date | null;
+}
+
+// Retention participation port: the owner of a review target's source rows reviews them. Owner modules
+// register handlers (`RetentionTargetHandlerRegistry`); retention keeps only its own targets.
+export type RetentionReviewJobHandler = (
+  context: RetentionReviewJobHandlerContext,
+) => Promise<RetentionReviewJobHandlerResult>;
+
+export type RetentionReviewJobHandlers = Readonly<
+  Partial<Record<RetentionReviewJobTarget, RetentionReviewJobHandler>>
+>;
 
 export interface RetentionReviewJobClaimOptions {
   batchSize?: number;

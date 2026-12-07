@@ -19,27 +19,28 @@ pnpm web:lint
 
 Signup/Change Password failure schema에 제거된 부분 성공 code가 다시 포함되지 않는지, Browser response가 access/renewal token이나 internal normalized nickname을 노출하지 않는지 함께 확인한다.
 
-## 2. Auth·Users owner unit evidence
+## 2. Auth·가입·Profiles owner unit evidence
 
 ```bash
 pnpm --dir apps/api exec vitest run \
   --config ./vitest.config.unit.ts \
   --maxWorkers=50% \
   src/auth/contracts/auth-shared-contract.spec.ts \
-  src/auth/registration/auth-registration-use-cases.service.spec.ts \
-  src/auth/registration/signup-nickname-validation-admission.service.spec.ts \
-  src/auth/registration/signup-nickname-validation.query.spec.ts \
-  src/auth/registration/signup-submission-admission.service.spec.ts \
-  src/auth/registration/signup.command.spec.ts \
+  src/account-lifecycle/registration/auth-registration-use-cases.service.spec.ts \
+  src/account-lifecycle/registration/signup-nickname-validation-admission.service.spec.ts \
+  src/account-lifecycle/registration/signup-nickname-validation.query.spec.ts \
+  src/account-lifecycle/registration/signup-submission-admission.service.spec.ts \
+  src/account-lifecycle/registration/signup.command.spec.ts \
+  src/auth/application/auth-password-hasher.service.spec.ts \
   src/auth/credentials/change-password-admission.service.spec.ts \
   src/auth/credentials/change-password.command.spec.ts \
-  src/users/identity/display/display-identity-nickname-policy.service.spec.ts \
-  src/users/identity/display/display-identity.repository.spec.ts \
-  src/users/identity/display/update-display-identity.command.spec.ts \
+  src/profiles/identity/display/display-identity-nickname-policy.service.spec.ts \
+  src/profiles/identity/display/display-identity.repository.spec.ts \
+  src/profiles/identity/display/update-display-identity.command.spec.ts \
   test/operations/platform/observability-infra.spec.ts
 ```
 
-Nickname parse/moderation/current availability는 Users Display Identity owner를 사용하고, Auth는 signup admission과 finalization만 orchestration하는지 확인한다. 사전 확인은 reservation이 아니며 final unique conflict는 안정적인 field recovery로 수렴해야 한다.
+Nickname parse/moderation/current availability는 Profiles Display Identity owner를 사용하고, 가입(account-lifecycle)은 signup admission과 finalization만 orchestration하며 비밀번호 hash는 auth hash port(`AuthPasswordHasher`)로만 계산하는지 확인한다. 사전 확인은 reservation이 아니며 final unique conflict는 안정적인 field recovery로 수렴해야 한다.
 
 ## 3. PostgreSQL transaction evidence
 
@@ -48,7 +49,7 @@ pnpm --dir apps/api exec vitest run \
   --config ./vitest.config.integration.ts \
   --maxWorkers=1 \
   test/integration/auth/auth-lifecycle.integration.spec.ts \
-  test/integration/users/display-identity/user-identity-transaction.integration.spec.ts
+  test/integration/profiles/display-identity/user-identity-transaction.integration.spec.ts
 ```
 
 각 suite는 disposable PostgreSQL schema에 baseline migration을 적용한다. 필수 확인 항목은 다음과 같다.

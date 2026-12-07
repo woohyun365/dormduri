@@ -265,3 +265,36 @@ curl "http://localhost:4000/api/dormitories?campus=CHUNCHEON&gender=M"
 
 - season date-only 규칙:
   - `docs/architecture/data/date-only-normalization-rule.md`
+
+## 9. 모듈 경계
+
+`src/` 아래 module import 경계는 `eslint.config.mjs`의 `no-restricted-imports`가 production과 spec 파일 모두에 막는다(`pnpm --dir apps/api ci:lint`).
+구조 결정은 [BE 결정 기록 `be.domain.owner-unit/user-account`](../../docs/architecture/decisions/be.md#bedomainowner-unituser-account)이다.
+
+- 계정 module 순서: `accounts`(계정 식별·상태) ← `auth`(자격 증명·session·인증 code·로그인 시도·보안 사건·메일)·`profiles`(표시·학업
+  identity, 공개 프로필, 현재 사용자 화면)·`retention`(보존) ← `members`(기능 domain용 회원 문맥 읽기 창구), `account-lifecycle`(가입·탈퇴)이
+  맨 위다. 아래 module은 위 module을 import하지 않고 같은 줄(`auth`·`profiles`·`retention`)은 아래 두 공개 port로만 만난다. 위 module은
+  순서상 아래 module 내부를 import할 수 있고 lint는 순서를 본다. 예외로 `members`·`account-lifecycle`은 profiles 내부(`details`·
+  `targets`·`mappers`)와 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일, retention의 `disclose*` 함수)를 import하지
+  않는다.
+- 공개 port:
+  - auth 접근 port: `auth/auth.module.ts`, `auth/access/**`, `auth/application/auth-actor-context*`. 모든 module이 쓴다.
+  - retention 보존 참여 port: archive job 형식·전이 정책·payload, vault·keyring, 보존 case, hold 조회, cipher, review job 예약·형식, 처리기
+    registry(`retention/composition/retention-target-handler.registry.ts`), `retention.module.ts`. 보존 archive에 넘기는 module(`chat`·
+    `matches`·`season-participants`, 계정 module 안 `profiles`)이 쓰는 port다. 처리기는 각 owner module이 registry에 등록하고 retention은
+    기능 module을 import하지 않는다.
+  - 탈퇴 hold 원천 port: `account-lifecycle/ports/account-deletion-hold-source.port.ts`. hold 원천을 가진 기능(`chat`·`season-participants`·
+    `social-safety`·`support`)만 쓴다.
+  - `members/**`: 기능·공용 module이 쓴다.
+- 기능 module(계정 module·공용·조립 root 밖의 모든 `src/` 하위 폴더)과 공용 module(`platform`·`config`·`privacy`·`identity`·`legal`·
+  `background-jobs`·`realtime`)은 계정 module 가운데 위 port만 import한다.
+- 계정 module → 기능 module import는 `eslint.config.mjs`의 기준선 파일 목록(`profiles` 21개)만 허용하고 목록을 늘리지 않는다.
+  `account-lifecycle`은 맨 위라 목록 밖이다.
+- auth 밖에서는 비밀번호 hash(`auth/credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth
+  정책 export를 import하지 않는다. 가입은 auth hash port `AuthPasswordHasher`를 쓴다.
+- 조립 root(`app.module.ts`·`main.ts`·`config/composition/**`·`lifecycle/**`, 모든 module controller를 조립하는 `src/*.spec.ts` HTTP 계약
+  test)는 계정 경계 밖이다.
+- 모든 `src/` 파일은 `@nestjs/common`의 `forwardRef`를 import하지 않고, spec 파일은 `node:fs`·`node:fs/promises`를 import하지 않는다.
+- 상대 import는 파일 깊이에 맞는 `../` 수(`src/` 바로 아래 파일은 `./`)로 `src/`를 가리킬 때만 그 module로 본다. `chat/retention`처럼
+  module 이름과 같은 하위 폴더는 그 module이 아니고, 깊이보다 `../`가 많아 `src/` 밖(test support 등)으로 나가는 import는 기능 module이
+  아니다. 깊이별 설정 객체는 `src/` 파일의 가장 깊은 깊이까지 만든다.

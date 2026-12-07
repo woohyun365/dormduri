@@ -46,7 +46,7 @@
 - public target policy는 pure policy로 유지하고 Prisma/Nest provider를 import하지 않는다.
 - hidden/deactivated/withdrawn/expired/deleted/deidentified projection은 profile draft, dormitory selection, registration, public target/action에서 fail-closed다.
 - `SeasonParticipantLifecycleEvent`는 audit/debug trace이며 current-state timestamp columns가 user-facing source of truth다.
-- Account identity invariant failure는 users route error가 아니라 identity shared-kernel vocabulary와 platform HTTP adapter로 표현한다.
+- Account identity invariant failure는 profiles 현재 사용자 route error가 아니라 identity shared-kernel vocabulary와 platform HTTP adapter로 표현한다.
 
 ## Architecture guard
 

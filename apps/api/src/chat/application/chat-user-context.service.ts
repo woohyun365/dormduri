@@ -1,4 +1,5 @@
 import type { Prisma } from '@repo/database/client';
+import { findMemberContext } from '../../members/context/member-context.reader.js';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type { CurrentSeasonParticipantRecord } from '../../season-participants/application/season-participants.service.js';
 import type { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
@@ -27,16 +28,7 @@ export function createChatUserContextService(deps: ChatUserContextServiceDeps) {
       userId: string,
       client: ChatContextDbClient = deps.prisma,
     ): Promise<ChatParticipantUserProjection | null> {
-      const user = await client.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          emailVerifiedAt: true,
-          gender: true,
-          campus: true,
-          deletedAt: true,
-        },
-      });
+      const user = await findMemberContext(client, userId);
       if (!user || user.deletedAt) {
         return null;
       }

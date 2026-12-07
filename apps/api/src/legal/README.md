@@ -76,7 +76,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 - User-facing error contract: `errors/legal.errors.ts` and auth stale acceptance failure in `auth/errors/auth-failures.ts`.
 - Legal document seed: 네 문서 배열 `apps/api/prisma/seed-data/reference/legal-document-seed-data.js`, 판 seed 목록·이전 판 본문·첫 개정 초안 JSON `apps/api/prisma/seed-data/reference/legal/`, 읽고 쓰는 code `seed-legal-documents.js`.
 - Persistence schema/migration SQL과 grant: `packages/database/prisma/schema.prisma`, `packages/database/prisma/migrations/`, `packages/database/prisma/role-grants/`.
-- Signup acceptance transaction hook: `apps/api/src/auth/registration/signup.command.ts`.
+- Signup acceptance transaction hook: `apps/api/src/account-lifecycle/registration/signup.command.ts`.
 
 ## Route matrix
 
@@ -98,7 +98,7 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   test/operations/database/migration-legal-version-model.spec.ts \
   test/operations/database/role-grant-matrix.spec.ts \
   src/legal \
-  src/auth/registration/signup.command.spec.ts \
+  src/account-lifecycle/registration/signup.command.spec.ts \
   test/architecture/security/auth-access-route-matrix.spec.ts \
   test/operations/database/migration-baseline.spec.ts
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts \

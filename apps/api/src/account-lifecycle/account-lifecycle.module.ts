@@ -1,0 +1,40 @@
+import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module.js';
+import { PrismaModule } from '../platform/database/prisma.module.js';
+import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
+import { DisplayIdentityModule } from '../profiles/identity/display/display-identity.module.js';
+import { SeasonsModule } from '../seasons/seasons.module.js';
+import { AccountDeletionController } from './account-deletion/account-deletion.controller.js';
+import { AccountDeletionService } from './account-deletion/account-deletion.service.js';
+import { ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS } from './observability/account-lifecycle-metric.definitions.js';
+import { AuthRegistrationMetricsService } from './registration/auth-registration-metrics.service.js';
+import { AuthRegistrationUseCases } from './registration/auth-registration-use-cases.service.js';
+import { RegistrationController } from './registration/registration.controller.js';
+import { SignupNicknameValidationAdmissionService } from './registration/signup-nickname-validation-admission.service.js';
+import { SignupNicknameValidationQuery } from './registration/signup-nickname-validation.query.js';
+import { SignupSubmissionAdmissionService } from './registration/signup-submission-admission.service.js';
+
+// Top account module: signup and account deletion orchestrate the owner modules below it (accounts,
+// auth, profiles, retention) in one transaction. Nothing below imports this module.
+@Module({
+  imports: [
+    PrismaModule,
+    SeasonsModule,
+    AuthModule,
+    DisplayIdentityModule,
+    DomainMetricDefinitionsModule.register(
+      'account-lifecycle',
+      ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS,
+    ),
+  ],
+  controllers: [RegistrationController, AccountDeletionController],
+  providers: [
+    AccountDeletionService,
+    AuthRegistrationUseCases,
+    AuthRegistrationMetricsService,
+    SignupNicknameValidationAdmissionService,
+    SignupNicknameValidationQuery,
+    SignupSubmissionAdmissionService,
+  ],
+})
+export class AccountLifecycleModule {}

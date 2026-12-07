@@ -8,20 +8,15 @@ import {
   logoutRequestSchema,
   renewSessionRequestSchema,
   resetPasswordRequestSchema,
-  signupNicknameValidationRequestSchema,
-  signupRequestSchema,
   verificationCodeRequestSchema,
   AUTH_VERIFICATION_GRANT_HEADER,
   type EmailRequest,
   type VerificationCodeRequest,
-  type SignupNicknameValidationRequest,
-  type SignupRequest,
   type LoginRequest,
   type ResetPasswordRequest,
   type ChangePasswordRequest,
   type RenewSessionRequest,
   type LogoutRequest,
-  AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
 } from '@repo/account-contract';
 import { parseRequestBody } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
@@ -33,16 +28,7 @@ import type { AuthRequestContext } from './domain/auth-request-context.js';
 import { AuthRequestMetadata } from './access/auth-request-context.decorator.js';
 import { EnableAuthLoginThrottle } from './login-attempts/network-throttle/auth-login-throttle.decorator.js';
 import { authErrors } from './errors/auth.errors.js';
-
-function throwIfPasswordHashCapacityUnavailable(result: {
-  success: boolean;
-  code?: string;
-  retryAfterSeconds?: number;
-}): void {
-  if (!result.success && result.code === AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE) {
-    throw authErrors.passwordHashCapacityUnavailable(result.retryAfterSeconds ?? 1);
-  }
-}
+import { throwIfPasswordHashCapacityUnavailable } from './errors/password-hash-capacity.errors.js';
 
 @Controller('auth')
 export class AuthController {
@@ -102,37 +88,6 @@ export class AuthController {
     @AuthRequestMetadata() requestContext: AuthRequestContext,
   ) {
     return this.authService.getSession(token, requestContext);
-  }
-
-  @Post('signup/validate-nickname')
-  @Public()
-  @HttpCode(200)
-  async validateSignupNickname(
-    @Body(
-      new ZodRequestPipe((body: unknown) =>
-        parseRequestBody(signupNicknameValidationRequestSchema, body),
-      ),
-    )
-    parsed: SignupNicknameValidationRequest,
-    @Headers(AUTH_VERIFICATION_GRANT_HEADER) verificationGrant?: string,
-  ) {
-    return this.authService.validateSignupNickname(parsed.nickname, verificationGrant ?? null);
-  }
-
-  @Post('signup')
-  @Public()
-  async signup(
-    @Body(new ZodRequestPipe((body: unknown) => parseRequestBody(signupRequestSchema, body)))
-    parsed: SignupRequest,
-    @Headers(AUTH_VERIFICATION_GRANT_HEADER) verificationGrant: string | undefined,
-    @AuthRequestMetadata() requestContext: AuthRequestContext,
-  ) {
-    const result = await this.authService.signup(parsed, verificationGrant ?? null, requestContext);
-    if (!result.success && result.code === 'AUTH_SIGNUP_SUBMISSION_THROTTLED') {
-      throw authErrors.signupSubmissionThrottled(result.retryAfterSeconds ?? 1);
-    }
-    throwIfPasswordHashCapacityUnavailable(result);
-    return result;
   }
 
   @Post('login')

@@ -13,6 +13,7 @@ import { MonitoredEmailSenderService } from '../adapters/email/monitored-email-s
 import { SesEmailSenderService } from '../adapters/email/ses-email-sender.service.js';
 import { StubEmailSenderService } from '../adapters/email/stub-email-sender.service.js';
 import { AuthActorContextResolver } from '../application/auth-actor-context.resolver.js';
+import { AuthPasswordHasher } from '../application/auth-password-hasher.service.js';
 import { AuthPasswordVerifier } from '../application/auth-password-verifier.service.js';
 import { AuthService } from '../application/auth.service.js';
 import { AuthCredentialUseCases } from '../credentials/auth-credential-use-cases.service.js';
@@ -29,11 +30,6 @@ import { ClearLoginFailuresCommand } from '../login-attempts/account-lock/clear-
 import { GetActiveLoginLockQuery } from '../login-attempts/account-lock/get-active-login-lock.query.js';
 import { LoginAttemptRepository } from '../login-attempts/account-lock/login-attempt.repository.js';
 import { RecordLoginFailureCommand } from '../login-attempts/account-lock/record-login-failure.command.js';
-import { AuthRegistrationUseCases } from '../registration/auth-registration-use-cases.service.js';
-import { AuthRegistrationMetricsService } from '../registration/auth-registration-metrics.service.js';
-import { SignupNicknameValidationAdmissionService } from '../registration/signup-nickname-validation-admission.service.js';
-import { SignupNicknameValidationQuery } from '../registration/signup-nickname-validation.query.js';
-import { SignupSubmissionAdmissionService } from '../registration/signup-submission-admission.service.js';
 import { AuthSecurityEventRepository } from '../security-events/auth-security-event.repository.js';
 import { AuthSecurityEventService } from '../security-events/auth-security-event.service.js';
 import { AuthSessionRepository } from '../sessions/auth-session.repository.js';
@@ -63,6 +59,7 @@ export const AUTH_APPLICATION_PROVIDERS: Provider[] = [
   AuthService,
   AuthActorContextResolver,
   AuthPasswordVerifier,
+  AuthPasswordHasher,
 ];
 
 export const AUTH_VERIFICATION_PROVIDERS: Provider[] = [
@@ -95,14 +92,6 @@ export const AUTH_CREDENTIAL_PROVIDERS: Provider[] = [
   AuthPasswordPolicyService,
   PasswordHashAdmissionService,
   ChangePasswordAdmissionService,
-];
-
-export const AUTH_REGISTRATION_PROVIDERS: Provider[] = [
-  AuthRegistrationUseCases,
-  AuthRegistrationMetricsService,
-  SignupNicknameValidationAdmissionService,
-  SignupNicknameValidationQuery,
-  SignupSubmissionAdmissionService,
 ];
 
 export const AUTH_LOGIN_ATTEMPT_PROVIDERS: Provider[] = [
@@ -161,7 +150,6 @@ export const AUTH_PROVIDERS: Provider[] = [
   ...AUTH_VERIFICATION_PROVIDERS,
   ...AUTH_SESSION_PROVIDERS,
   ...AUTH_CREDENTIAL_PROVIDERS,
-  ...AUTH_REGISTRATION_PROVIDERS,
   ...AUTH_LOGIN_ATTEMPT_PROVIDERS,
   ...AUTH_SECURITY_EVENT_PROVIDERS,
   ...AUTH_EMAIL_ADAPTER_PROVIDERS,

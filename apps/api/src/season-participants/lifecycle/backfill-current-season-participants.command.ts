@@ -1,4 +1,5 @@
 import type { SeasonParticipantUseCaseDeps } from '../application/season-participant-use-case.deps.js';
+import { listVerifiedMembersOnCampus } from '../../members/context/member-context.reader.js';
 import { buildSeasonParticipantCreateData } from '../participants/season-participant-container.command.js';
 import type { SeasonParticipantBackfillResult } from '../participants/season-participant-records.js';
 import type { SeasonParticipantLifecycleEventWriter } from './season-participant-lifecycle-event.writer.js';
@@ -24,20 +25,7 @@ export function createBackfillCurrentSeasonParticipantsCommand(
         continue;
       }
 
-      const eligibleUsers = await deps.prisma.user.findMany({
-        where: {
-          campus: campus.code,
-          emailVerifiedAt: { not: null },
-          deletedAt: null,
-        },
-        select: {
-          id: true,
-          emailVerifiedAt: true,
-          gender: true,
-          campus: true,
-        },
-        orderBy: { id: 'asc' },
-      });
+      const eligibleUsers = await listVerifiedMembersOnCampus(deps.prisma, campus.code);
 
       const existingParticipants = await deps.prisma.seasonParticipant.findMany({
         where: { seasonId: seasonContext.season.id },

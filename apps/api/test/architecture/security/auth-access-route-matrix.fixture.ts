@@ -27,7 +27,9 @@ import {
   CurrentSeasonParticipationController,
   CurrentSeasonProfileController,
 } from '../../../src/season-participants/current-season-participation.controller.js';
-import { UsersController } from '../../../src/users/users.controller.js';
+import { AccountDeletionController } from '../../../src/account-lifecycle/account-deletion/account-deletion.controller.js';
+import { RegistrationController } from '../../../src/account-lifecycle/registration/registration.controller.js';
+import { CurrentUserController } from '../../../src/profiles/current-user/current-user.controller.js';
 
 export type AccessMode = 'public' | 'optional' | 'protected';
 
@@ -77,14 +79,14 @@ export const expectedRoutes: ExpectedRoute[] = [
     access: 'optional',
   },
   {
-    controller: AuthController,
+    controller: RegistrationController,
     handler: 'validateSignupNickname',
     method: RequestMethod.POST,
     path: 'auth/signup/validate-nickname',
     access: 'public',
   },
   {
-    controller: AuthController,
+    controller: RegistrationController,
     handler: 'signup',
     method: RequestMethod.POST,
     path: 'auth/signup',
@@ -127,7 +129,7 @@ export const expectedRoutes: ExpectedRoute[] = [
     access: 'optional',
   },
   {
-    controller: UsersController,
+    controller: CurrentUserController,
     handler: 'getCurrentUser',
     method: RequestMethod.GET,
     path: 'api/users/me',
@@ -135,7 +137,7 @@ export const expectedRoutes: ExpectedRoute[] = [
     capabilities: [AUTH_CAPABILITIES.USER_READ_SELF],
   },
   {
-    controller: UsersController,
+    controller: CurrentUserController,
     handler: 'updateCurrentUser',
     method: RequestMethod.PATCH,
     path: 'api/users/me',
@@ -143,7 +145,7 @@ export const expectedRoutes: ExpectedRoute[] = [
     capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
   },
   {
-    controller: UsersController,
+    controller: CurrentUserController,
     handler: 'dismissCurrentUserOnboardingNotice',
     method: RequestMethod.PATCH,
     path: 'api/users/me/onboarding',
@@ -151,7 +153,7 @@ export const expectedRoutes: ExpectedRoute[] = [
     capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
   },
   {
-    controller: UsersController,
+    controller: AccountDeletionController,
     handler: 'requestAccountDeletion',
     method: RequestMethod.POST,
     path: 'api/users/me/delete',

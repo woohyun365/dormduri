@@ -30,7 +30,7 @@
 ## Hard rules
 
 - Lifecycle은 product policy를 직접 구현하지 않는다. match transition, chat cutoff, participant backfill, auth cleanup, retention disposal/retry 정책은 owning domain service/repository가 소유한다.
-- Lifecycle runner/service는 `MatchesService`, `UsersService`, `SeasonParticipantsService`, `AuthOperationalCleanupService`, `ChatService` 같은 concrete domain service를 직접 import하지 않는다. Concrete wiring은 adapter/module composition에 둔다.
+- Lifecycle runner/service는 `MatchesService`, `SeasonParticipantsService`, `AuthOperationalCleanupService`, `ChatService` 같은 concrete domain service를 직접 import하지 않는다. Concrete wiring은 adapter/module composition에 둔다.
 - 한 task 실패/observability 실패가 전체 app lifecycle을 불필요하게 깨지 않도록 fail-safe boundary를 유지한다. 단, 각 task의 product consistency 책임은 owning domain이 검증한다.
 - `RetentionWorkerPrismaService`는 retention/auth cleanup 실행 credential boundary로 유지한다. 새 DB role을 추가할 때는 RDS connection budget과 grant spec을 먼저 갱신한다.
 - 새 `forwardRef()`나 business `@Global()` module로 cycle을 숨기지 않는다.
@@ -98,7 +98,7 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   test/architecture/platform/runtime-process-state-boundary.spec.ts \
   test/architecture/cross-domain/chat-boundary.spec.ts
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
-  test/integration/users/account-deletion.integration.spec.ts \
+  test/integration/account-lifecycle/account-deletion.integration.spec.ts \
   test/integration/matches/match-history.integration.spec.ts \
   test/integration/seasons/season-transition.integration.spec.ts \
   test/integration/matches/unmatch.integration.spec.ts
