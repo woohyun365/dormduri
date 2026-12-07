@@ -11,8 +11,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // the policy test list module and the CI classifier module by path at run time and calls their functions below (the CI
 // lane adapter of its run plan, Owner S6PR-Q16).
 const AGENT_IMPORTED_PRODUCT_MODULES = {
-  'scripts/artifacts/paths.mjs': ['resolveArtifactPath'],
-  'scripts/artifacts/workspace-layout.mjs': ['loadWorkspaceLayout', 'workspaceRoot'],
+  'scripts/artifacts/paths.mjs': ['readableEvidencePath', 'resolveArtifactPath'],
+  'scripts/artifacts/workspace-layout.mjs': [
+    'loadWorkspaceLayout',
+    'planDirectoryPlace',
+    'planUnitRule',
+    'unitWorkDirectory',
+    'workspaceRoot',
+  ],
   'scripts/ci/lanes/repo-policy-test-files.mjs': ['discoverScriptTests'],
   'scripts/ci/lifecycle/area-criteria-check.mjs': ['parseExemptionTable'],
   'scripts/ci/lifecycle/policy-first-check.mjs': [
