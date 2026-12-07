@@ -216,6 +216,17 @@ for (const [name, files, code] of [
     'node-pin-form',
   ],
   ['neither pin place', { [CURRENT_PLACE]: null }, 'node-pin-file'],
+  // A link is not followed (its target may lie outside the copy), even to a file of the copy.
+  [
+    'a link at the pin place',
+    { [CURRENT_PLACE]: { link: '../../../pin' }, pin: pinDockerfile(NODE_PIN) },
+    'node-pin-file',
+  ],
+  [
+    'a link as .node-version',
+    { '.node-version': { link: 'version' }, version: `${NODE_VERSION}\n` },
+    'node-pin-version',
+  ],
 ])
   test(`${name} refuses the build before docker build`, (t) => {
     const setup = buildSetup(t, { files });
@@ -233,6 +244,16 @@ for (const [name, files, path, value] of [
     OLD_PIN,
   ],
   ['both places', { [OLD_PLACE]: pinDockerfile(OLD_PIN) }, CURRENT_PLACE, NODE_PIN],
+  [
+    'a link at the current place and a file at the old place',
+    {
+      [CURRENT_PLACE]: { link: '../../../pin' },
+      pin: pinDockerfile(NODE_PIN),
+      [OLD_PLACE]: pinDockerfile(OLD_PIN),
+    },
+    OLD_PLACE,
+    OLD_PIN,
+  ],
 ])
   test(`the pin of a base with ${name} goes to the build argument, the image label and the record`, (t) => {
     const setup = buildSetup(t, { files });

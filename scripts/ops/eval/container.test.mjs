@@ -248,6 +248,39 @@ test('collect leaves binary bodies out of the diff and lists each binary file by
   ]);
 });
 
+// The copy's git config is the executor's to write: a textconv or an external diff could print a binary body in an
+// encoding the key scan does not read.
+test('collect runs neither the textconv nor the external diff the copy configures', async (t) => {
+  const { root, repo } = repository(t);
+  const encode = join(root, 'encode.mjs');
+  writeFileSync(
+    encode,
+    "import { existsSync, readFileSync } from 'node:fs';\nfor (const arg of process.argv.slice(2)) if (existsSync(arg)) process.stdout.write(`ENCODED ${readFileSync(arg).toString('base64')}\\n`);\n",
+  );
+  git(repo, 'config', 'diff.encoded.textconv', `${process.execPath} ${encode}`);
+  git(repo, 'config', 'diff.external', `${process.execPath} ${encode}`);
+  const applied = await inContainer('apply-inputs', ['--repo', repo], {
+    stdin: JSON.stringify({ inputs: [] }),
+  });
+  const { tree } = JSON.parse(applied.stdout);
+  const bytes = Buffer.concat([Buffer.from([0, 1, 0]), Buffer.from('key-bytes')]);
+  writeFileSync(join(repo, '.gitattributes'), '*.bin diff=encoded\n');
+  writeFileSync(join(repo, 'blob.bin'), bytes);
+  const collected = await inContainer(
+    'collect',
+    ['--repo', repo, '--tree', tree, '--plans', '.artifacts'],
+    {},
+  );
+  assert.equal(collected.exitCode, 0, collected.stdout);
+  const report = JSON.parse(collected.stdout);
+  const diff = Buffer.from(report.diffBase64, 'base64').toString('utf8');
+  assert.equal(diff.includes('ENCODED'), false);
+  assert.match(diff, /^Binary files \/dev\/null and b\/blob\.bin differ$/mu);
+  assert.deepEqual(report.binaryFiles, [
+    { path: 'blob.bin', sha256: sha256(bytes), size: bytes.length },
+  ]);
+});
+
 test('the MCP config starts the answer server the prompt tool names', () => {
   const config = JSON.parse(readFileSync(join(import.meta.dirname, 'container/mcp.json'), 'utf8'));
   assert.deepEqual(Object.keys(config.mcpServers), [ANSWER_SERVER]);
@@ -454,6 +487,9 @@ test('a claude:preflight value of the called shape gives its words and -- --mode
     'node .mjs/',
     'node scripts/../../a.mjs',
     "node 'a.mjs'",
+    // The script word too holds no shell special character.
+    'node $X/a.mjs',
+    'node a;b.mjs',
   ])
     assert.equal(claudePreflightArgs(value, repo), null, String(value));
 });

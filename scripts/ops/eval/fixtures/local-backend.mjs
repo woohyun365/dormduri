@@ -3,7 +3,7 @@
 // (container paths mapped to temporary directories) and hands the `claude -p` call to a fake executor. No docker and
 // no API. Not a runner file: fixtures/ is outside the runner digest.
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 import { askThroughExchange } from '../container/answer-server.mjs';
@@ -44,16 +44,17 @@ const BASE_FILES = {
 };
 
 // A checkout whose `main` has the base commit and, after it, the task's merge commit (the reference solution) and a
-// second branch and a remote, so a copy that keeps history would see them. `files` adds files to the base or, with
-// null, leaves a default one out.
+// second branch and a remote, so a copy that keeps history would see them. `files` adds files to the base, a link for
+// `{ link: <target> }`, or, with null, leaves a default one out.
 export function createBaseRepository(root, { files = {} } = {}) {
   const checkout = join(root, 'checkout');
   cpSync(join(FIXTURE, 'repo'), checkout, { recursive: true });
-  for (const [path, content] of Object.entries({ ...BASE_FILES, ...files }))
-    if (content !== null) {
-      mkdirSync(dirname(join(checkout, path)), { recursive: true });
-      writeFileSync(join(checkout, path), content);
-    }
+  for (const [path, content] of Object.entries({ ...BASE_FILES, ...files })) {
+    if (content === null) continue;
+    mkdirSync(dirname(join(checkout, path)), { recursive: true });
+    if (typeof content === 'object') symlinkSync(content.link, join(checkout, path));
+    else writeFileSync(join(checkout, path), content);
+  }
   git(checkout, 'init', '--quiet', '--initial-branch', 'main');
   git(checkout, 'add', '-A');
   git(checkout, 'commit', '--quiet', '-m', 'base');
