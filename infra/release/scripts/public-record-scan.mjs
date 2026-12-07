@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 공개 기록(workflow log·run 요약·Release 본문·attestation 내용을 내려받은 text)에 D-WB7 기록 금지 값이 있는지 본다.
+// 공개 기록(workflow log·run 요약·Release 본문·attestation 내용을 내려받은 text)과 계획 증거에 D-WB7 기록 금지 값이 있는지 본다.
 // 종류마다 pattern 하나를 두고, 걸린 값은 출력하지 않고 종류·파일·줄만 적는다.
 // 허용 값(image digest, document 해시 같은 접두 없는 sha256 hex, commit SHA, workflow run·job URL, image·git 배포 tag(web·api·backoffice),
 // timestamp, GitHub runner 임시 경로(regexp escape 형태 포함)·worker UUID·service container network·container 이름의 runner hex,
-// script 원문의 registry host template, 열두 자리 0 접두의 Prisma 기준 migration 이름)은 먼저 지운 뒤 검사한다. 그래서
+// Claude native helper가 찍는 문맥의 native task id, script 원문의 registry host template, 열두 자리 0 접두의 Prisma 기준
+// migration 이름)은 먼저 지운 뒤 검사한다. 그래서
 // run·job URL의 긴 숫자 ID와 digest 안의 숫자열은 account ID로 걸리지 않는다. GitHub 소유자·저장소 숫자 ID는 종류가 아니다
 // (숫자만으로는 다른 값과 구분할 수 없어 template placeholder test와 리뷰가 지킨다).
 import { readFileSync } from 'node:fs';
@@ -58,6 +59,22 @@ export const ALLOWED_VALUES = Object.freeze([
     'GitHub runner worker ID',
     /\bWorker ID: \{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}/gu,
   ],
+  // Claude native helper(scripts/agents/claude/native-session.mjs)가 crypto.randomUUID()로 만드는 native task id. activation ID와
+  // 형식이 같아 helper가 찍는 문맥(소문자 UUID)에 든 것만 지운다(#1136): quote-check·settle 출력과 리뷰 처분 기록·review-run의
+  // `"taskId"` field, 처분 기록 finding·미판정 id `<id>#<n>`·`<id>#u<n>`, reviewer prompt 끝 표지 `KNU_NATIVE_TASK:<id>:`, review-run
+  // 보드 줄 `| review-open | <id>[,<id>] |`, task 디렉터리 `claude-native/<id>`, helper 인자 `--task <id>`. 문맥 밖 같은 UUID는 그대로 걸린다.
+  ['native task id field', /"taskId"\s*:\s*"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"/gu],
+  [
+    'native task finding or unjudged id',
+    /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}#u?(?:0|[1-9][0-9]{0,3})(?![0-9])/gu,
+  ],
+  ['native task prompt marker', /KNU_NATIVE_TASK:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:/gu],
+  [
+    'native task review board line',
+    /\| review-open \| [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:,[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})* \|/gu,
+  ],
+  ['native task directory', /\bclaude-native\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gu],
+  ['native task argument', /(?<![\w-])--task [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gu],
   // GitHub runner가 job마다 만드는 service container network(`github_network_<hex 32>`)와 service container 이름
   // (`<hex 32>_<영문·숫자만 남긴 image 이름(digest 포함)>_<hex 6>`). hex 안 숫자 12개가 account ID로 걸리므로 runner hex와 image
   // digest만 지우고 image 이름은 남겨 검사한다(private registry image 이름 안의 account ID는 그대로 걸린다).
