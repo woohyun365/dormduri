@@ -219,6 +219,12 @@
       "{workspaceRoot}/README.md",
       "{workspaceRoot}/docs/README.md",
       "{workspaceRoot}/.artifacts/README.md"
+    ],
+    "imageSurfaces": [
+      "{workspaceRoot}/**/*{Docker,docker,Container,container}file*",
+      "{workspaceRoot}/**/{compose,docker-compose}*.{yml,yaml}",
+      "{workspaceRoot}/**/action.{yml,yaml}",
+      "{workspaceRoot}/**/{workflow-templates,.github/workflows,.github/actions,.gitea/workflows,.gitea/actions,.forgejo/workflows,.forgejo/actions}/**/*.{yml,yaml}"
     ]
   },
   "targetDefaults": {

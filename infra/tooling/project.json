@@ -14,6 +14,7 @@
         "default",
         "^production",
         "infraTestReads",
+        "imageSurfaces",
         {
           "externalDependencies": ["nx", "next", "vitest"]
         }
@@ -32,6 +33,7 @@
         "{workspaceRoot}/pnpm-lock.yaml",
         "projectGraph",
         "infraScriptReads",
+        "imageSurfaces",
         {
           "externalDependencies": ["nx", "next"]
         },
