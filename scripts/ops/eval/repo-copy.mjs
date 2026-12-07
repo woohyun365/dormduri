@@ -73,7 +73,8 @@ export function prepareRepositoryCopy({ checkout, baseSha, destination }) {
 }
 
 const PIN_LINE = /^\s*ARG\s+NODE_IMAGE=(.*)$/u;
-const PIN_VALUE = /^node:([0-9]+\.[0-9]+\.[0-9]+)-[a-z0-9][a-z0-9.-]*@sha256:[0-9a-f]{64}$/u;
+// The pin value form; schemas/build.schema.json repeats it (without the version group) and a test binds the two.
+export const PIN_VALUE = /^node:([0-9]+\.[0-9]+\.[0-9]+)-[a-z0-9][a-z0-9.-]*@sha256:[0-9a-f]{64}$/u;
 
 // A regular file of the copy (a link is not followed: its target may lie outside the copy), or null.
 const copyFile = (copy, path) => {
