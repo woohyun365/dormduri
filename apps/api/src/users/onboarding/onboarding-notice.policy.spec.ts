@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/user';
+import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/current-user';
 import { assertSupportedOnboardingNoticeKey } from './onboarding-notice.policy.js';
 
 type HttpErrorLike = {

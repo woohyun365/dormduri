@@ -31,6 +31,9 @@ const TAGS = {
   ),
   '@repo/legal-contract': ['scope:legal', 'type:contract'],
   '@repo/legal-util': ['scope:legal', 'type:util'],
+  '@repo/profile-contract': ['scope:profile', 'type:contract'],
+  '@repo/profile-util': ['scope:profile', 'type:util'],
+  '@repo/account-contract': ['scope:account', 'type:contract'],
   '@repo/shared': ['scope:shared', 'type:contract'],
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
@@ -56,8 +59,19 @@ const WORKSPACE_EDGES = [
   ['@repo/legal-util', '@repo/eslint-config'],
   ['@repo/legal-util', '@repo/legal-contract'],
   ['@repo/legal-util', '@repo/tsconfig', 'implicit'],
+  ['@repo/profile-contract', '@repo/eslint-config'],
+  ['@repo/profile-contract', '@repo/tsconfig', 'implicit'],
+  ['@repo/profile-util', '@repo/eslint-config'],
+  ['@repo/profile-util', '@repo/profile-contract'],
+  ['@repo/profile-util', '@repo/tsconfig', 'implicit'],
+  ['@repo/account-contract', '@repo/eslint-config'],
+  ['@repo/account-contract', '@repo/legal-contract'],
+  ['@repo/account-contract', '@repo/profile-contract'],
+  ['@repo/account-contract', '@repo/tsconfig', 'implicit'],
   ['@repo/shared', '@repo/eslint-config'],
+  ['@repo/shared', '@repo/account-contract'],
   ['@repo/shared', '@repo/legal-contract'],
+  ['@repo/shared', '@repo/profile-contract'],
   ['@repo/shared', '@repo/tsconfig', 'implicit'],
   ...['api', 'backoffice-api'].flatMap((app) =>
     ['@repo/database', '@repo/legal-contract', '@repo/legal-util', '@repo/shared', ...tooling].map(
@@ -66,6 +80,12 @@ const WORKSPACE_EDGES = [
   ),
   ...['web', 'backoffice-web'].flatMap((app) =>
     ['@repo/legal-contract', '@repo/legal-util', '@repo/shared', ...tooling].map((target) => [
+      app,
+      target,
+    ]),
+  ),
+  ...['api', 'web'].flatMap((app) =>
+    ['@repo/account-contract', '@repo/profile-contract', '@repo/profile-util'].map((target) => [
       app,
       target,
     ]),
@@ -113,7 +133,23 @@ const WORKSPACE_EDGES = [
 const MANIFESTS = {
   '@repo/legal-contract': { dependencies: { zod: '^4' } },
   '@repo/legal-util': { dependencies: { '@repo/legal-contract': 'workspace:*' } },
-  '@repo/shared': { dependencies: { '@repo/legal-contract': 'workspace:*', zod: '^4' } },
+  '@repo/profile-contract': { dependencies: { zod: '^4' } },
+  '@repo/profile-util': { dependencies: { '@repo/profile-contract': 'workspace:*' } },
+  '@repo/account-contract': {
+    dependencies: {
+      '@repo/legal-contract': 'workspace:*',
+      '@repo/profile-contract': 'workspace:*',
+      zod: '^4',
+    },
+  },
+  '@repo/shared': {
+    dependencies: {
+      '@repo/account-contract': 'workspace:*',
+      '@repo/legal-contract': 'workspace:*',
+      '@repo/profile-contract': 'workspace:*',
+      zod: '^4',
+    },
+  },
   web: { dependencies: { next: '^16', react: '^19', '@repo/shared': 'workspace:*' } },
 };
 const readManifests =
@@ -233,6 +269,60 @@ test('the shared package may use the Legal contract and nothing else of the Lega
     [
       '@repo/shared [scope:shared] may not depend on @repo/legal-util [scope:legal,type:util] (static)',
       '@repo/shared [type:contract] may not depend on @repo/legal-util [scope:legal,type:util] (static)',
+    ],
+  );
+});
+
+// The account and profile libraries sit between the shared package and its base: account builds on profile, the
+// shared package builds on both, so the reverse edges would close a package cycle (#1161).
+test('a profile library that depends on the account contract or the shared package fails the scope constraint', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['@repo/profile-contract', '@repo/account-contract'],
+          ['@repo/profile-util', '@repo/shared'],
+        ],
+      }),
+    ),
+    [
+      '@repo/profile-contract [scope:profile] may not depend on @repo/account-contract [scope:account,type:contract] (static)',
+      '@repo/profile-util [scope:profile] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+    ],
+  );
+});
+
+test('the account contract may use the profile and Legal contracts and nothing else outside its scope', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['@repo/account-contract', '@repo/shared'],
+          ['@repo/account-contract', '@repo/profile-util'],
+          ['@repo/account-contract', '@repo/legal-util'],
+        ],
+      }),
+    ),
+    [
+      '@repo/account-contract [scope:account] may not depend on @repo/legal-util [scope:legal,type:util] (static)',
+      '@repo/account-contract [scope:account] may not depend on @repo/profile-util [scope:profile,type:util] (static)',
+      '@repo/account-contract [scope:account] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+      '@repo/account-contract [type:contract] may not depend on @repo/legal-util [scope:legal,type:util] (static)',
+      '@repo/account-contract [type:contract] may not depend on @repo/profile-util [scope:profile,type:util] (static)',
+    ],
+  );
+});
+
+test('the shared package may use the account and profile contracts and nothing else of those scopes', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({ edges: [...WORKSPACE_EDGES, ['@repo/shared', '@repo/profile-util']] }),
+    ),
+    [
+      '@repo/shared [scope:shared] may not depend on @repo/profile-util [scope:profile,type:util] (static)',
+      '@repo/shared [type:contract] may not depend on @repo/profile-util [scope:profile,type:util] (static)',
     ],
   );
 });

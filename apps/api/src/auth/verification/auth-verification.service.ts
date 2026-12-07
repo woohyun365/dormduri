@@ -7,7 +7,7 @@ import {
   AUTH_VERIFICATION_GRANT_TTL_SECONDS,
   RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
   SIGNUP_VERIFICATION_CODE_TTL_SECONDS,
-} from '@repo/shared/auth/policy';
+} from '@repo/account-contract';
 import {
   AUTH_CODE_REQUEST_MIN_RESPONSE_MILLISECONDS,
   ensureMinVerificationResponseDuration,
@@ -16,7 +16,7 @@ import type {
   GenericErrorResponse,
   VerifyResetCodeTransportResponse,
   VerifySignupCodeTransportResponse,
-} from '@repo/shared/auth/response';
+} from '@repo/account-contract';
 import { normalizeAuthEmail } from '../domain/auth-email-identity.policy.js';
 import {
   generateVerificationCode,

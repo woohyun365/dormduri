@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/user';
+import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/current-user';
 import { UsersController } from './users.controller.js';
 
 describe('UsersController', () => {

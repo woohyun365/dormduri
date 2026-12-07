@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   AccountDeletionRequestAccepted,
+  RequestAccountDeletion,
+} from '@repo/account-contract';
+import type {
   CurrentUserResponse,
   DismissCurrentUserOnboardingNoticeRequest,
-  RequestAccountDeletion,
   UpdateCurrentUserResponse,
-} from '@repo/shared/user';
+} from '@repo/shared/current-user';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import { AuthPasswordVerifier } from '../../auth/application/auth-password-verifier.service.js';
 import {

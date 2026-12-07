@@ -1,7 +1,7 @@
 import {
   SERVICE_INTRO_NOTICE_KEY,
   type DismissCurrentUserOnboardingNoticeRequest,
-} from '@repo/shared/user';
+} from '@repo/shared/current-user';
 import { usersErrors } from '../errors/users.errors.js';
 
 export type SupportedOnboardingNoticeKey = typeof SERVICE_INTRO_NOTICE_KEY;

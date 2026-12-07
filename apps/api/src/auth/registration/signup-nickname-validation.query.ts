@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { SignupNicknameValidationResponse } from '@repo/shared/auth/response';
+import type { SignupNicknameValidationResponse } from '@repo/account-contract';
 import {
   DisplayIdentityNicknamePolicyError,
   DisplayIdentityNicknamePolicyService,

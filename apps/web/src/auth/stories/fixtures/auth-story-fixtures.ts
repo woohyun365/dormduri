@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { getCollegeCatalog } from '@repo/shared/college';
+import { getCollegeCatalog } from '@repo/profile-contract';
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
 import type { LoginFlowView } from '@/auth/flows/login/LoginFlowView';
 import {

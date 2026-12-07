@@ -2,8 +2,8 @@ import type { NextRequest } from 'next/server';
 import {
   AUTH_VERIFICATION_GRANT_HEADER,
   resetPasswordRequestSchema,
-} from '@repo/shared/auth/contract';
-import { AUTH_RESET_RESTART_REQUIRED_CODE } from '@repo/shared/auth/response';
+  AUTH_RESET_RESTART_REQUIRED_CODE,
+} from '@repo/account-contract';
 import {
   buildJsonResponse,
   clearAuthCookie,

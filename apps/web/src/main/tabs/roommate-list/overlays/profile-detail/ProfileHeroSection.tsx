@@ -8,7 +8,7 @@ import {
   formatKoreanAgeLabel,
 } from '@/main/model/profileDisplayCopy';
 import { ProfileIntroBlock } from './ProfileIntroBlock';
-import type { PublicProfileFullDetail } from '@repo/shared/profile/contract';
+import type { PublicProfileFullDetail } from '@repo/profile-contract';
 
 export function ProfileHeroSection({
   profile,

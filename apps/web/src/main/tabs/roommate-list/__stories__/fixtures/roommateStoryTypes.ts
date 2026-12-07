@@ -1,5 +1,5 @@
 import type { MatchRequestActionResponse } from '@repo/shared/match/contract';
-import type { PublicProfile } from '@repo/shared/profile/contract';
+import type { PublicProfile } from '@repo/profile-contract';
 import type {
   RoommateSearchManifestResponse,
   RoommateSearchResponse,

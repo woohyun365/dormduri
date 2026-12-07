@@ -5,7 +5,7 @@ import {
   formatLifestyleFieldName,
   formatLifestyleOptionLabel,
   type LifestyleData,
-} from '@repo/shared/lifestyle';
+} from '@repo/profile-contract';
 
 export const SLEEP_LIFESTYLE_FIELDS = [
   'bedtime',

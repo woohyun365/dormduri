@@ -1,5 +1,8 @@
-import type { AuthenticatedSessionUser, LoginResponse } from '@repo/shared/auth/response';
-import type { ApiSessionResponse } from '@repo/shared/auth/session';
+import type {
+  AuthenticatedSessionUser,
+  LoginResponse,
+  ApiSessionResponse,
+} from '@repo/account-contract';
 
 export function toLoginSuccessResult(
   accessToken: string,

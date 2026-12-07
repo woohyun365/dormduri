@@ -318,7 +318,8 @@ infra/                       # 구성 요소마다 설정과 scripts/·test/·ru
 - 저장소는 하나이고 배포 단위는 app 넷이다([저장소 모양](../decisions/infra.md#infraarchrepository-shape)). App은 배포 shell이라
   진입점·설정·route·조립만 둔다. 기능 code는 domain별 종류 library(`packages/<domain>/<type>`)로 옮기는 중이고, 영역을 다시 만들
   때 옮긴다(Legal이 첫 영역). Legal은 contract와 순수 규칙 library 둘(`packages/legal/contract`·`packages/legal/util`)이 있고 app 안
-  Legal 기능 code는 app에 있다. 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. 두 domain 이상이 쓰는 것만
+  Legal 기능 code는 app에 있다. 계정·프로필은 contract library 둘(`packages/account/contract`·`packages/profile/contract`)과 순수 규칙
+  library 하나(`packages/profile/util`)가 있다. 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. 두 domain 이상이 쓰는 것만
   `packages/shared`에 둔다. library 이름·type·tag 표와 만들지 않은 type의 만들 조건은 [code 단위](../decisions/infra.md#infraarchcode-unit)
   결정 기록이 원본이다.
 - Image Dockerfile의 workspace package COPY·build 줄은 Nx project graph에서 image마다 고른 project로

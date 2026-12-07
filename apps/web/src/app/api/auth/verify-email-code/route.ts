@@ -1,6 +1,8 @@
 import type { NextRequest } from 'next/server';
-import { verificationCodeRequestSchema } from '@repo/shared/auth/contract';
-import { verifySignupCodeTransportResponseSchema } from '@repo/shared/auth/response';
+import {
+  verificationCodeRequestSchema,
+  verifySignupCodeTransportResponseSchema,
+} from '@repo/account-contract';
 import {
   buildJsonResponse,
   forwardAuthRequest,

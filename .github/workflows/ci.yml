@@ -125,7 +125,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.next/cache
-          key: ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/package.json', 'apps/web/next.config.*', 'apps/web/tsconfig*.json', 'packages/shared/package.json', 'packages/legal/*/package.json', 'packages/tsconfig/**') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/package.json', 'apps/web/next.config.*', 'apps/web/tsconfig*.json', 'packages/shared/package.json', 'packages/legal/*/package.json', 'packages/profile/*/package.json', 'packages/account/*/package.json', 'packages/tsconfig/**') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-${{ runner.arch }}-next-
@@ -135,7 +135,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/*.tsbuildinfo
-          key: ${{ runner.os }}-${{ runner.arch }}-web-tsc-${{ hashFiles('pnpm-lock.yaml', 'packages/tsconfig/**', 'apps/web/tsconfig*.json') }}-${{ hashFiles('apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx', 'apps/web/e2e/**/*.ts', 'apps/web/.storybook/**/*.ts', 'apps/web/.storybook/**/*.tsx', 'apps/web/*.ts', 'packages/shared/src/**/*.ts', 'packages/legal/*/src/**/*.ts') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-web-tsc-${{ hashFiles('pnpm-lock.yaml', 'packages/tsconfig/**', 'apps/web/tsconfig*.json') }}-${{ hashFiles('apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx', 'apps/web/e2e/**/*.ts', 'apps/web/.storybook/**/*.ts', 'apps/web/.storybook/**/*.tsx', 'apps/web/*.ts', 'packages/shared/src/**/*.ts', 'packages/legal/*/src/**/*.ts', 'packages/profile/*/src/**/*.ts', 'packages/account/*/src/**/*.ts') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-web-tsc-${{ hashFiles('pnpm-lock.yaml', 'packages/tsconfig/**', 'apps/web/tsconfig*.json') }}-
 
@@ -289,7 +289,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.next/cache
-          key: ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/package.json', 'apps/web/next.config.*', 'apps/web/tsconfig*.json', 'packages/shared/package.json', 'packages/legal/*/package.json', 'packages/tsconfig/**') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/package.json', 'apps/web/next.config.*', 'apps/web/tsconfig*.json', 'packages/shared/package.json', 'packages/legal/*/package.json', 'packages/profile/*/package.json', 'packages/account/*/package.json', 'packages/tsconfig/**') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-next-${{ hashFiles('pnpm-lock.yaml') }}-
             ${{ runner.os }}-${{ runner.arch }}-next-
@@ -299,7 +299,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/*.tsbuildinfo
-          key: ${{ runner.os }}-${{ runner.arch }}-web-tsc-${{ hashFiles('pnpm-lock.yaml', 'packages/tsconfig/**', 'apps/web/tsconfig*.json') }}-${{ hashFiles('apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx', 'apps/web/e2e/**/*.ts', 'apps/web/.storybook/**/*.ts', 'apps/web/.storybook/**/*.tsx', 'apps/web/*.ts', 'packages/shared/src/**/*.ts', 'packages/legal/*/src/**/*.ts') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-web-tsc-${{ hashFiles('pnpm-lock.yaml', 'packages/tsconfig/**', 'apps/web/tsconfig*.json') }}-${{ hashFiles('apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx', 'apps/web/e2e/**/*.ts', 'apps/web/.storybook/**/*.ts', 'apps/web/.storybook/**/*.tsx', 'apps/web/*.ts', 'packages/shared/src/**/*.ts', 'packages/legal/*/src/**/*.ts', 'packages/profile/*/src/**/*.ts', 'packages/account/*/src/**/*.ts') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-web-tsc-${{ hashFiles('pnpm-lock.yaml', 'packages/tsconfig/**', 'apps/web/tsconfig*.json') }}-
 

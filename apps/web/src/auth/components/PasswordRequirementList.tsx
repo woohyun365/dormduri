@@ -3,7 +3,7 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PASSWORD_PRINTABLE_ASCII_REGEX,
-} from '@repo/shared/auth/policy';
+} from '@repo/account-contract';
 import { Circle, CircleCheck, CircleX, type LucideIcon } from 'lucide-react';
 
 interface PasswordRequirementListProps {

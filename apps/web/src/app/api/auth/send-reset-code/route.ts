@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { emailRequestSchema } from '@repo/shared/auth/contract';
+import { emailRequestSchema } from '@repo/account-contract';
 import {
   buildJsonResponse,
   clearVerificationGrantCookie,

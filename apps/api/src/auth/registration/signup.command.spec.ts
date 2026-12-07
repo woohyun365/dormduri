@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LegalDocumentKind } from '@repo/legal-contract';
-import { parseDisplayIdentityNickname } from '@repo/shared/user/identity/display';
+import { parseDisplayIdentityNickname } from '@repo/account-contract';
 import { DisplayIdentityNicknamePolicyError } from '../../users/identity/display/display-identity-nickname-policy.service.js';
 import { signup } from './signup.command.js';
 import { PasswordHashCapacityUnavailableError } from '../credentials/password-hashing/password-hash-admission.service.js';

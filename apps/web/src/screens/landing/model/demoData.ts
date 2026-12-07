@@ -1,5 +1,8 @@
-import type { LifestyleData, LifestyleDisplayField } from '@repo/shared/lifestyle';
-import type { PublicProfileCompatibilityAxisId } from '@repo/shared/profile';
+import type {
+  LifestyleData,
+  LifestyleDisplayField,
+  PublicProfileCompatibilityAxisId,
+} from '@repo/profile-contract';
 
 // Example data: the example visitor the community post fills in, and the comparison pairs the
 // statement's answer sheets lay together. Everyone here is an example, not a real user.

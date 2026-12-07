@@ -28,7 +28,7 @@ import { ProfilePreviewSection } from './ProfilePreviewSection';
 import { ProfileLifestyleSection } from './ProfileLifestyleSection';
 import { ProfileAdditionalSection } from './ProfileAdditionalSection';
 import type { ProfileAdditional } from '@/main/tabs/profile/model/profileFieldOptions';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
 import { useSeasonContext } from '@/main/contexts/SeasonContext';
 import type { UserProfile, RoommateProfile } from '@/main/model/profile';
 import type { BlockedUser } from '@/social-safety/model/socialSafety.types';

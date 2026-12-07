@@ -1,5 +1,9 @@
-import { getCollegeCatalog, getCollegeLabel } from '@repo/shared/college';
-import { PROFILE_GRADE_VALUES, type PublicProfileAdditional } from '@repo/shared/profile/contract';
+import {
+  getCollegeCatalog,
+  getCollegeLabel,
+  PROFILE_GRADE_VALUES,
+  type PublicProfileAdditional,
+} from '@repo/profile-contract';
 
 const PROFILE_BIRTH_YEAR_MIN = 1998;
 const PROFILE_BIRTH_YEAR_MAX = 2008;

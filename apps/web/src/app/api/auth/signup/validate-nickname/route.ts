@@ -1,5 +1,7 @@
-import { AUTH_VERIFICATION_GRANT_HEADER } from '@repo/shared/auth/contract';
-import { signupNicknameValidationRequestSchema } from '@repo/shared/auth/contract';
+import {
+  AUTH_VERIFICATION_GRANT_HEADER,
+  signupNicknameValidationRequestSchema,
+} from '@repo/account-contract';
 import {
   clearVerificationGrantCookie,
   createStrictForwardPostHandler,

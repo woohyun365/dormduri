@@ -11,10 +11,13 @@ import {
 import {
   currentUserSeasonProfileStateSchema,
   dismissedNoticeStateSchema,
-} from '../user/current-user.js';
-import { authenticatedSessionUserSchema, selectionSourceSchema } from '../user/primitives.js';
-import { userDisplayIdentitySchema } from '../user/identity/display.js';
-import { userAcademicIdentitySchema } from '../user/identity/academic.js';
+} from '../current-user/current-user.js';
+import {
+  authenticatedSessionUserSchema,
+  selectionSourceSchema,
+  userDisplayIdentitySchema,
+  userAcademicIdentitySchema,
+} from '@repo/account-contract';
 
 export const homeDashboardSeasonSchema = z.strictObject({
   hasCurrentSeason: z.boolean(),

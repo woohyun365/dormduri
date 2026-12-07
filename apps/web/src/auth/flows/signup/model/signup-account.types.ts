@@ -1,5 +1,4 @@
-import type { Campus } from '@repo/shared/auth';
-import type { CollegeCode } from '@repo/shared/college';
+import type { Campus, CollegeCode } from '@repo/profile-contract';
 
 export interface SignupAccountData {
   nickname: string;

@@ -1,8 +1,5 @@
 import type { MatchHistoryResponse } from '@repo/shared/match/contract';
-import type {
-  PublicProfileFullDetail,
-  PublicProfileTombstone,
-} from '@repo/shared/profile/contract';
+import type { PublicProfileFullDetail, PublicProfileTombstone } from '@repo/profile-contract';
 import type {
   PreviousSeasonProfileResponse,
   SeasonProfileDraftResponse,

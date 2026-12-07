@@ -1,4 +1,4 @@
-import { AUTH_RESET_RESTART_REQUIRED_CODE } from '@repo/shared/auth/response';
+import { AUTH_RESET_RESTART_REQUIRED_CODE } from '@repo/account-contract';
 
 export function normalizeRetryAfterSeconds(seconds: number | undefined): number | undefined {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) {

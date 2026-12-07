@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isoDateTimeStringSchema, localDateStringSchema } from '../../date/primitives.js';
-import { campusSchema } from '../../identity/primitives.js';
+import { campusSchema } from '@repo/profile-contract';
 import {
   seasonRuntimeOverrideSchema,
   seasonStateSchema,

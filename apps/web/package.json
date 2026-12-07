@@ -18,7 +18,7 @@
     "storybook": "pnpm run ci:prepare && pnpm run ci:storybook",
     "storybook:build": "pnpm run ci:prepare && pnpm run ci:storybook:build",
     "typecheck:storybook": "pnpm run ci:prepare && pnpm run ci:typecheck:storybook",
-    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/account-*\" --filter @repo/shared build",
     "ci:check": "pnpm run ci:lint && pnpm run ci:typecheck && pnpm run ci:test && pnpm run ci:build",
     "ci:build": "next build",
     "ci:lint": "eslint",
@@ -40,8 +40,11 @@
     "ci:test:contracts": "node --test test/contracts/*.test.mjs"
   },
   "dependencies": {
+    "@repo/account-contract": "workspace:*",
     "@repo/legal-contract": "workspace:*",
     "@repo/legal-util": "workspace:*",
+    "@repo/profile-contract": "workspace:*",
+    "@repo/profile-util": "workspace:*",
     "@repo/shared": "workspace:*",
     "@sentry/nextjs": "catalog:",
     "@tabler/icons-react": "^3.49.0",

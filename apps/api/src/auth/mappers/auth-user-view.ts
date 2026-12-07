@@ -1,5 +1,5 @@
 import type { Campus, Gender } from '@repo/database/enums';
-import type { AuthenticatedSessionUser } from '@repo/shared/auth/response';
+import type { AuthenticatedSessionUser } from '@repo/account-contract';
 
 export interface AuthSessionUserRecord {
   id: string;

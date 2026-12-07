@@ -1,4 +1,4 @@
-import type { Campus } from '@repo/shared/auth';
+import type { Campus } from '@repo/profile-contract';
 
 export const CAMPUS_OPTIONS: { value: Campus; label: string }[] = [
   { value: 'CHUNCHEON', label: '춘천캠퍼스' },

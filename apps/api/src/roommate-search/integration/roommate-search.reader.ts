@@ -17,7 +17,7 @@ import type {
 import type {
   PublicProfileActionCapabilities,
   PublicTargetActionUnavailableReason,
-} from '@repo/shared/profile/contract';
+} from '@repo/profile-contract';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   recordDomainMetricSafely,

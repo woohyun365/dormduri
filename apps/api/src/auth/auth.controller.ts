@@ -21,7 +21,8 @@ import {
   type ChangePasswordRequest,
   type RenewSessionRequest,
   type LogoutRequest,
-} from '@repo/shared/auth/contract';
+  AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
+} from '@repo/account-contract';
 import { parseRequestBody } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
 import { OptionalAuth, Public, RequireCapability } from './access/auth-access.decorator.js';
@@ -32,7 +33,6 @@ import type { AuthRequestContext } from './domain/auth-request-context.js';
 import { AuthRequestMetadata } from './access/auth-request-context.decorator.js';
 import { EnableAuthLoginThrottle } from './login-attempts/network-throttle/auth-login-throttle.decorator.js';
 import { authErrors } from './errors/auth.errors.js';
-import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/shared/auth/response';
 
 function throwIfPasswordHashCapacityUnavailable(result: {
   success: boolean;

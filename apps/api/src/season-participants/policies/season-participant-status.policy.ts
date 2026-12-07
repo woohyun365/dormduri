@@ -1,5 +1,5 @@
 import type { DormitorySelectionState } from '@repo/shared/dormitory';
-import type { ParticipationIntent } from '@repo/shared/user';
+import type { ParticipationIntent } from '@repo/account-contract';
 import type { SeasonState } from '@repo/shared/season/runtime';
 
 export interface ParticipantPolicyRecord {

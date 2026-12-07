@@ -1,4 +1,4 @@
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
 import type { MatchActiveViewPort } from '../../matches/application/ports/match-active-view.port.js';
 import type {
   CurrentSeasonParticipantRecord,

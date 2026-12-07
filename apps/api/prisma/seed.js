@@ -12,7 +12,7 @@ import {
 } from './seed-data/fixtures/auth-fixture-users.js';
 import { seedHomeDashboardE2eFixtures } from './seed-data/fixtures/home-dashboard-e2e-fixtures.js';
 import { SEASON_FIXTURES } from './seed-data/fixtures/season-fixtures.js';
-import { getCollegeLabel } from '@repo/shared/college';
+import { getCollegeLabel } from '@repo/profile-contract';
 import pg from 'pg';
 
 const { Client } = pg;

@@ -9,7 +9,7 @@ import {
   WAKE_TIME_ORDER,
   TEMPERATURE_SENSITIVITY_ORDER,
 } from '@/main/tabs/profile/model/lifestyleFormFields';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
 
 interface CompatibilityReportProps {
   userLifestyle: LifestyleData;

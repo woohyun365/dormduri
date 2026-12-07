@@ -1,5 +1,5 @@
 import type { NextRequest, NextResponse } from 'next/server';
-import { AUTH_VERIFICATION_GRANT_TTL_SECONDS } from '@repo/shared/auth/policy';
+import { AUTH_VERIFICATION_GRANT_TTL_SECONDS } from '@repo/account-contract';
 import { normalizeWebRuntimeMode, type WebRuntimeMode } from '@/config/env';
 
 export type AuthVerificationGrantPurpose = 'signup' | 'password-reset';

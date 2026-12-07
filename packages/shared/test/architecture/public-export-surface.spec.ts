@@ -30,11 +30,9 @@ describe('shared public export surface', () => {
   it('domain contract는 canonical granular public path를 제공한다', () => {
     expect(Object.keys(manifest.exports)).toEqual(
       expect.arrayContaining([
-        './auth/contract',
+        './current-user',
         './dormitory/catalog',
         './match/contract',
-        './profile/compatibility-scoring',
-        './profile/contract',
         './season/participation',
         './social-safety/block',
         './social-safety/bookmark',

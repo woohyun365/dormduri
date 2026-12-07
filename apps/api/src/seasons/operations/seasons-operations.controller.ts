@@ -6,7 +6,7 @@ import {
   Patch,
   type ExecutionContext,
 } from '@nestjs/common';
-import { campusSchema, type Campus } from '@repo/shared/identity/primitives';
+import { campusSchema, type Campus } from '@repo/profile-contract';
 import {
   clearSeasonOverrideRequestSchema,
   updateSeasonOverrideRequestSchema,

@@ -1,7 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
 import type { Campus, Gender } from '@repo/database/enums';
-import type { AuthenticatedSessionUser } from '@repo/shared/auth/response';
-import type { ApiSessionRejectionReason, ApiSessionResponse } from '@repo/shared/auth/session';
+import type {
+  AuthenticatedSessionUser,
+  ApiSessionRejectionReason,
+  ApiSessionResponse,
+} from '@repo/account-contract';
 import { hasUserDisplayIdentity } from '../../identity/account-identity-invariant.js';
 import { toAuthenticatedSessionResult } from '../mappers/auth-response.builder.js';
 import { toAuthenticatedSessionUser } from '../mappers/auth-user-view.js';

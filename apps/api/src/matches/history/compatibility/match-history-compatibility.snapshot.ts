@@ -2,7 +2,7 @@ import type { Prisma } from '@repo/database/client';
 import {
   publicProfileCompatibilitySchema,
   type PublicProfileCompatibility,
-} from '@repo/shared/profile/contract';
+} from '@repo/profile-contract';
 import { toLifestyleFromColumns } from '../../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
 import { buildPublicProfileCompatibility } from '../../scoring/match-score-projection.js';
 import type { SeasonHistoryParticipant } from '../materialization/ended-season-history.loader.js';

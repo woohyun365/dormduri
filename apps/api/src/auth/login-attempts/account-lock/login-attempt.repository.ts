@@ -6,7 +6,7 @@ import {
   getActiveLoginLock,
   recordLoginFailure as recordLoginFailureSql,
 } from '@repo/database/sql';
-import { LOGIN_FAILURE_LIMIT, LOGIN_LOCKOUT_SECONDS } from '@repo/shared/auth/policy';
+import { LOGIN_FAILURE_LIMIT, LOGIN_LOCKOUT_SECONDS } from '@repo/account-contract';
 
 export interface ActiveLoginLockRecord {
   remainingSeconds: number | null;

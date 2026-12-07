@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { GraduationCap, Info } from 'lucide-react';
-import { getCollegeCatalog } from '@repo/shared/college';
-import { profileBirthYearSchema } from '@repo/shared/profile/contract';
+import { getCollegeCatalog, profileBirthYearSchema } from '@repo/profile-contract';
 import { StepHeader } from '@/auth/components/StepHeader';
 import { AuthActionFeedback } from '@/auth/components/feedback/AuthActionFeedback';
 import { focusAndScroll } from '@/auth/components/form/focusAndScroll';

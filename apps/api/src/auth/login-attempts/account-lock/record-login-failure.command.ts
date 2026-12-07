@@ -1,5 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
-import type { LoginResponse } from '@repo/shared/auth/response';
+import type { LoginResponse } from '@repo/account-contract';
 import type { AuthRequestContext } from '../../domain/auth-request-context.js';
 import {
   AuthSecurityEventService,

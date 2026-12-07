@@ -4,14 +4,14 @@ import {
   loginRequestSchema,
   opaqueAuthTokenSchema,
   passwordSchema,
-} from '@repo/shared/auth/contract';
+} from '@repo/account-contract';
 import { BadRequestException } from '@nestjs/common';
 import {
   createSupportTicketRequestSchema,
   listSupportFaqQuerySchema,
   listSupportTicketsQuerySchema,
 } from '@repo/shared/support';
-import { genderSchema } from '@repo/shared/identity/primitives';
+import { genderSchema } from '@repo/profile-contract';
 import type { SchemaParser } from './zod-request-types.js';
 import {
   parseOptionalQueryValue,

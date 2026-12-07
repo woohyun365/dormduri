@@ -3,18 +3,9 @@ import {
   SERVICE_INTRO_NOTICE_KEY,
   currentUserResponseSchema,
   dismissCurrentUserOnboardingNoticeRequestSchema,
-  updateCurrentUserRequestSchema,
   updateCurrentUserResponseSchema,
-} from '@repo/shared/user';
-import {
-  displayIdentityEditUnavailableReasonSchema,
-  userDisplayIdentitySchema,
-} from '@repo/shared/user/identity/display';
-import { userAcademicIdentitySchema } from '@repo/shared/user/identity/academic';
-import {
-  accountIdentityIncompleteErrorSchema,
-  accountIdentitySchema,
-} from '@repo/shared/user/identity/account';
+} from '@repo/shared/current-user';
+import { updateCurrentUserRequestSchema } from '@repo/account-contract';
 
 const COMPLETION_READY = {
   profileCompletionRequired: false,
@@ -24,53 +15,6 @@ const COMPLETION_READY = {
 } as const;
 
 describe('user reference contract', () => {
-  it('account identity contract는 display identity와 academic identity를 전용 contract에서 소유한다', () => {
-    expect(
-      userDisplayIdentitySchema.parse({
-        userId: 'user-1',
-        nickname: '테스터',
-        nicknameSource: 'USER_DISPLAY_IDENTITY',
-        nicknameChangedAt: null,
-      }),
-    ).toMatchObject({ nicknameSource: 'USER_DISPLAY_IDENTITY' });
-    expect(displayIdentityEditUnavailableReasonSchema.parse('NICKNAME_COOLDOWN_ACTIVE')).toBe(
-      'NICKNAME_COOLDOWN_ACTIVE',
-    );
-
-    expect(
-      userAcademicIdentitySchema.parse({
-        collegeCode: 'CHUNCHEON_IT',
-        birthYear: 2002,
-      }),
-    ).toEqual({ collegeCode: 'CHUNCHEON_IT', birthYear: 2002 });
-
-    expect(
-      accountIdentitySchema.parse({
-        displayIdentity: {
-          userId: 'user-1',
-          nickname: '테스터',
-          nicknameSource: 'USER_DISPLAY_IDENTITY',
-          nicknameChangedAt: null,
-        },
-        academicIdentity: {
-          collegeCode: 'CHUNCHEON_IT',
-          birthYear: 2002,
-        },
-      }),
-    ).toMatchObject({
-      displayIdentity: { nickname: '테스터' },
-      academicIdentity: { collegeCode: 'CHUNCHEON_IT' },
-    });
-    expect(
-      accountIdentityIncompleteErrorSchema.parse({
-        code: 'ACCOUNT_IDENTITY_INCOMPLETE',
-        error: '계정 identity가 완성되지 않았습니다.',
-        invariant: 'USER_DISPLAY_IDENTITY_REQUIRED',
-        context: 'current-user',
-      }),
-    ).toMatchObject({ invariant: 'USER_DISPLAY_IDENTITY_REQUIRED' });
-  });
-
   it('current-user contract는 registration 준비 UI의 display/academic identity 표시 source를 표현한다', () => {
     expect(
       currentUserResponseSchema.parse({

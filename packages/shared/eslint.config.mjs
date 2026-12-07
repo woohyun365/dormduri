@@ -8,9 +8,10 @@ const tseslint = require('typescript-eslint');
 const prettier = require('eslint-config-prettier/flat');
 
 // Renderer-neutral source (portable-now, like apps/web src/screens/*/model/**): src/**/*.ts, tests
-// excluded. Imports are an allowlist (relative paths in the package, zod, and @repo/legal-contract that the signup and
-// backoffice Legal contracts use); browser and Node globals, dynamic import(), import('…') types
-// and require() are errors. There is no depth rule: tsc rootDir ./src rejects relative .ts imports
+// excluded. Imports are an allowlist (relative paths in the package, zod, and the domain contracts the remaining
+// branches use: @repo/legal-contract for the backoffice Legal contract, @repo/account-contract and
+// @repo/profile-contract for the current user, home, season, roommate search, campus and dormitory contracts); browser
+// and Node globals, dynamic import(), import('…') types and require() are errors. There is no depth rule: tsc rootDir ./src rejects relative .ts imports
 // that leave src (TS6059), but an import type of a .d.ts outside the package passes both. The
 // renderer-neutral spec lints all of src (pnpm shared:test, CI), and pnpm shared:lint lints all of
 // src and test.
@@ -18,7 +19,7 @@ const prettier = require('eslint-config-prettier/flat');
 // typeof window), paths built from strings, import.meta, /// <reference> directives, aliased
 // require and require.resolve.
 const screensReadme = 'apps/web/src/screens/README.md';
-const allowlist = `package 안 상대 경로, zod, 공유 package가 쓰는 Legal contract(@repo/legal-contract)만 import합니다. ${screensReadme}`;
+const allowlist = `package 안 상대 경로, zod, 공유 package가 쓰는 domain contract(@repo/legal-contract·@repo/account-contract·@repo/profile-contract)만 import합니다. ${screensReadme}`;
 const rendererGlobals = [
   'window',
   'document',
@@ -60,7 +61,7 @@ export default defineConfig([
         {
           patterns: [
             {
-              regex: String.raw`^(?!\.{1,2}/|zod$|@repo/legal-contract$)`,
+              regex: String.raw`^(?!\.{1,2}/|zod$|@repo/legal-contract$|@repo/account-contract$|@repo/profile-contract$)`,
               message: `packages/shared/src는 Next.js·React·React Native·Expo·Node builtin·Web alias·그 밖 package를 import하지 않고 ${allowlist}`,
             },
           ],

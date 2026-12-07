@@ -1,4 +1,4 @@
-import type { DisplayIdentityEditUnavailableReason } from '@repo/shared/user/identity/display';
+import type { DisplayIdentityEditUnavailableReason } from '@repo/account-contract';
 import type { Campus } from '@repo/database/enums';
 import type { Prisma } from '@repo/database/client';
 import { PrismaService } from '../../../platform/database/prisma.service.js';

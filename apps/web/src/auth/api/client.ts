@@ -5,20 +5,19 @@ import type {
   SignupNicknameValidationRequest,
   SignupRequest,
   VerificationCodeRequest,
-} from '@repo/shared/auth/contract';
-import { validateKnuEmailFormat, validatePasswordStructure } from '@repo/shared/auth/policy';
-import type {
   DevAuthUsersResponse,
   LoginResponse,
   ResetPasswordResponse,
   SignupNicknameValidationResponse,
   SignupResponse,
   VerifyCodeResponse,
-} from '@repo/shared/auth/response';
+} from '@repo/account-contract';
 import {
+  validateKnuEmailFormat,
+  validatePasswordStructure,
   browserSessionResolutionSchema,
   type BrowserSessionResolution,
-} from '@repo/shared/auth/session';
+} from '@repo/account-contract';
 import {
   AUTH_SESSION_STALE_RETRY_HEADER,
   AUTH_SESSION_STALE_RETRY_MAX_MILLISECONDS,

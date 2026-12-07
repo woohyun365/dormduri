@@ -1,4 +1,4 @@
-import type { LoginResponse } from '@repo/shared/auth/response';
+import type { LoginResponse } from '@repo/account-contract';
 import { LOGIN_FEEDBACK_COPY } from './login-feedback.copy';
 import type { LoginUiErrorState } from './login-form.types';
 

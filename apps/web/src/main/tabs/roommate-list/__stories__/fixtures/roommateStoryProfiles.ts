@@ -1,8 +1,5 @@
 import type { MatchRequestActionResponse, MatchRequestSummary } from '@repo/shared/match/contract';
-import {
-  buildPublicProfileCompatibility,
-  calcViewerMatchScore,
-} from '@repo/shared/profile/compatibility-scoring';
+import { buildPublicProfileCompatibility, calcViewerMatchScore } from '@repo/profile-util';
 import type {
   PublicProfile,
   PublicProfileActionCapabilities,
@@ -15,8 +12,8 @@ import type {
   PublicProfileTombstone,
   PublicTargetRelation,
   PublicTargetResultRead,
-} from '@repo/shared/profile/contract';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+  LifestyleData,
+} from '@repo/profile-contract';
 import type { RoommateSearchSummary } from '@repo/shared/roommate-search/contract';
 import type { BookmarkListResponse } from '@repo/shared/social-safety/bookmark';
 import type { CreateBlockResponse } from '@repo/shared/social-safety/block';

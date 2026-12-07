@@ -1,4 +1,4 @@
-import { CHUNCHEON_COLLEGE_CATALOG } from '@repo/shared/college';
+import { CHUNCHEON_COLLEGE_CATALOG } from '@repo/profile-contract';
 import {
   ROOMMATE_SEARCH_MIN_SCORE_PRESETS,
   type RoommateSearchAvailabilityNotice,
@@ -14,8 +14,8 @@ import type {
   PublicTargetExposure,
   PublicTargetRelation,
   PublicTargetResultRead,
-} from '@repo/shared/profile/contract';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+  LifestyleData,
+} from '@repo/profile-contract';
 import type { SeasonContextValue } from '@/main/contexts/SeasonContext';
 import type { UserProfile } from '@/main/model/profile';
 import { ROOMMATE_STORY_AGE_BAND_CODES } from './roommateStoryTypes';

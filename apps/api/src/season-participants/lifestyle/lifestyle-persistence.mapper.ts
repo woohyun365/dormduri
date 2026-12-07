@@ -1,5 +1,5 @@
-import type { LifestyleData } from '@repo/shared/lifestyle';
-import { lifestyleSchema } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
+import { lifestyleSchema } from '@repo/profile-contract';
 
 export const lifestyleFieldNames = [
   'bedtime',

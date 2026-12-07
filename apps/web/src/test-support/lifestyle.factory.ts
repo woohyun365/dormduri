@@ -1,4 +1,4 @@
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
 
 const DEFAULT_LIFESTYLE: LifestyleData = {
   bedtime: '22_24',

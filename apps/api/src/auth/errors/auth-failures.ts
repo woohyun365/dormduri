@@ -3,7 +3,7 @@ import {
   AUTH_RESET_RESTART_REQUIRED_CODE,
   type GenericErrorResponse,
   type LoginResponse,
-} from '@repo/shared/auth/response';
+} from '@repo/account-contract';
 
 interface AuthFailureOptions {
   userActionable?: boolean;

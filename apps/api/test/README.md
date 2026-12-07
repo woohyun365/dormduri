@@ -28,7 +28,7 @@ API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:pre
 - Vitest API는 `vitest`에서 명시적으로 import한다.
 - 제품 behavior spec은 production source와 함께 두고 실제 함수·서비스·repository의 관찰 가능한 결과를 검증한다. 자기 구현 파일을 `node:fs`로 다시 읽어 문자열을 비교하지 않는다.
 - import 방향·public surface·purity 같은 정적 invariant는 `test/architecture`, SQL·migration과 API code를 쓰는 운영·release 계약은 `test/operations`가 소유한다. API code 없이 저장소 파일만 읽는 배포·관측·release evidence 계약은 그 infra 구성 요소의 `test/`(`infra/<구성 요소>/test/`)가 소유한다.
-- `@repo/shared` schema behavior와 package export surface는 `packages/shared/test`가, Legal contract·순수 규칙(`@repo/legal-contract`·`@repo/legal-util`)의 schema behavior와 export surface는 그 library의 source 옆 spec(`packages/legal/*/src/*.spec.ts`)이 소유한다. API는 transport/presenter 또는 API-local orchestration만 검증한다.
+- `@repo/shared` schema behavior와 package export surface는 `packages/shared/test`가, Legal contract·순수 규칙(`@repo/legal-contract`·`@repo/legal-util`)의 schema behavior와 export surface는 그 library의 source 옆 spec(`packages/legal/*/src/*.spec.ts`)이, account·profile contract와 점수 규칙(`@repo/account-contract`·`@repo/profile-contract`·`@repo/profile-util`)은 그 library의 `test/`(`packages/{account,profile}/*/test/**`)가 소유한다. API는 transport/presenter 또는 API-local orchestration만 검증한다.
 - Integration spec 하나는 하나의 user journey 또는 transaction invariant를 소유하고, 공통 DB seed와 app lifecycle은 `test/integration/_support`에서 재사용한다.
 - Integration의 local/full command는 suite별 UUID schema ownership을 전제로 `pool: 'forks'`, `fileParallelism: true`,
   `--maxWorkers=2`를 사용한다. Hosted CI는 두 runner가 각각 독립 PostgreSQL service와 Vitest `1/2`, `2/2` shard를

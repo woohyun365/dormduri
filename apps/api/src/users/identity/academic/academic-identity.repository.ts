@@ -1,4 +1,4 @@
-import type { UpdateCurrentUserAcademicIdentityRequest } from '@repo/shared/user';
+import type { UpdateCurrentUserAcademicIdentityRequest } from '@repo/account-contract';
 import type { Prisma } from '@repo/database/client';
 import type { PrismaService } from '../../../platform/database/prisma.service.js';
 import type {

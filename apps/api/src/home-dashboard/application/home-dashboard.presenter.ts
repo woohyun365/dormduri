@@ -7,7 +7,7 @@ import {
   type HomeDashboardSeasonHistorySummary,
   type HomeDashboardStats,
 } from '@repo/shared/home';
-import type { CurrentUserResponse } from '@repo/shared/user';
+import type { CurrentUserResponse } from '@repo/shared/current-user';
 import type { CurrentSeasonContext } from '../../seasons/ports/season-context.port.js';
 
 interface BuildHomeDashboardResponseInput {

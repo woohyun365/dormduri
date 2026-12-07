@@ -1,4 +1,4 @@
-import type { SignupResponse } from '@repo/shared/auth/response';
+import type { SignupResponse } from '@repo/account-contract';
 import type { SignupFailure, SignupRecoveryField } from './signup-recovery.types';
 import type { SignupStepId } from './signup-flow.types';
 import { SIGNUP_FEEDBACK_COPY } from './signup-feedback.copy';

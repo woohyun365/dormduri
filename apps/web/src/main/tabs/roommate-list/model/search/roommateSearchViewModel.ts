@@ -7,7 +7,7 @@ import type {
 import type {
   PublicProfileActionCapabilities,
   PublicTargetActionUnavailableReason,
-} from '@repo/shared/profile/contract';
+} from '@repo/profile-contract';
 import {
   buildProfileSummaryFacts,
   type ProfileSummaryFact,

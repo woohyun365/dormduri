@@ -61,11 +61,23 @@ const blockedRootBarrelRules = [
 
 const authOwnedProfileForbiddenPatterns = [
   '@/main/model/profile',
-  '@repo/shared/lifestyle',
   'UserProfile',
   'toUserProfile',
   'to-user-profile',
 ] as const;
+
+// The lifestyle contract sits in @repo/profile-contract with the campus and college contracts auth uses, so the module
+// path no longer marks it: every name the lifestyle module exports stands in for that path.
+const lifestyleContractDirectory = join(
+  process.cwd(),
+  '..',
+  '..',
+  'packages',
+  'profile',
+  'contract',
+  'src',
+  'lifestyle',
+);
 
 const appRouterEntrypoints = [
   'app/api/auth/change-password/route.ts',
@@ -128,6 +140,20 @@ function listSourceFiles(directory: string): string[] {
 
     return [absolutePath];
   });
+}
+
+function readLifestyleContractExportNames(): string[] {
+  return readdirSync(lifestyleContractDirectory)
+    .filter((fileName) => fileName.endsWith('.ts'))
+    .flatMap((fileName) =>
+      Array.from(
+        readFileSync(join(lifestyleContractDirectory, fileName), 'utf8').matchAll(
+          /^export (?:const|function|type|interface|enum|class) (\w+)/gmu,
+        ),
+        (match) => match[1],
+      ),
+    )
+    .filter((name): name is string => name !== undefined);
 }
 
 function toRelativeSourcePath(sourcePath: string): string {
@@ -289,12 +315,25 @@ describe('web auth final boundary guard', () => {
 
   it('keeps auth session identity separated from profile/main view models', () => {
     expect(pathExists('auth/hooks/useAuthSession.ts')).toBe(true);
+    const lifestyleNames = readLifestyleContractExportNames();
+    expect(lifestyleNames).toEqual(
+      expect.arrayContaining([
+        'lifestyleSchema',
+        'roommateConditionSchema',
+        'Bedtime',
+        'isSeasonProfileComplete',
+      ]),
+    );
+    const lifestyleNamePattern = new RegExp(`\\b(?:${lifestyleNames.join('|')})\\b`, 'u');
 
     const filesWithProfileOwnedSource = listSourceFiles(join(webSrc, 'auth'))
       .filter((sourcePath) => sourcePath !== boundaryTestPath)
       .filter((sourcePath) => {
         const source = readFileSync(sourcePath, 'utf8');
-        return authOwnedProfileForbiddenPatterns.some((pattern) => source.includes(pattern));
+        return (
+          authOwnedProfileForbiddenPatterns.some((pattern) => source.includes(pattern)) ||
+          lifestyleNamePattern.test(source)
+        );
       })
       .map(toRelativeSourcePath);
 

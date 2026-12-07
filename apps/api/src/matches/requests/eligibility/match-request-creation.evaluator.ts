@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ActiveMatchSummary, CreateMatchRequestRequest } from '@repo/shared/match/contract';
-import { isSeasonProfileComplete } from '@repo/shared/lifestyle';
+import { isSeasonProfileComplete } from '@repo/profile-contract';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { buildCurrentUserCapabilities } from '../../../season-participants/capabilities/index.js';
 import { buildCurrentUserCapabilityInput } from '../../../season-participants/capabilities/index.js';

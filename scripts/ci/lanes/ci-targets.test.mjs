@@ -66,7 +66,14 @@ test('the CI targets of the libraries the shared build builds run after that bui
       ).test(project),
     );
   const libraries = Object.keys(CI_TARGETS).filter(built);
-  assert.deepEqual(libraries.sort(), ['@repo/legal-contract', '@repo/legal-util', '@repo/shared']);
+  assert.deepEqual(libraries.sort(), [
+    '@repo/account-contract',
+    '@repo/legal-contract',
+    '@repo/legal-util',
+    '@repo/profile-contract',
+    '@repo/profile-util',
+    '@repo/shared',
+  ]);
   for (const project of libraries)
     for (const [name, target] of Object.entries(CI_TARGETS[project])) {
       const prepares = target.prepare

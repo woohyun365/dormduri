@@ -2,8 +2,8 @@ import {
   LIFESTYLE_FIELD_OPTIONS,
   formatLifestyleOptionLabel,
   type LifestyleData,
-} from '@repo/shared/lifestyle';
-import { buildPublicProfileCompatibility } from '@repo/shared/profile';
+} from '@repo/profile-contract';
+import { buildPublicProfileCompatibility } from '@repo/profile-util';
 import { describe, expect, it } from 'vitest';
 import { comparePairs } from './demoData';
 

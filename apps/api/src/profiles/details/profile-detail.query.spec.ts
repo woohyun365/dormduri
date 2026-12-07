@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
 import { ProfilesService } from '../application/profiles.service.js';
 import { profilesErrors } from '../errors/profile.errors.js';
 import { createProfileDetailEntryTokenCodec } from '../contracts/profile-detail-entry-token.codec.js';

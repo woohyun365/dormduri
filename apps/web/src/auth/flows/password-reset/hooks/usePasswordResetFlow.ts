@@ -5,7 +5,7 @@ import {
   AUTH_VERIFICATION_CODE_MAX_ATTEMPTS,
   AUTH_VERIFICATION_GRANT_TTL_SECONDS,
   RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
-} from '@repo/shared/auth/policy';
+} from '@repo/account-contract';
 import {
   initialPasswordResetFlowState,
   passwordResetFlowReducer,

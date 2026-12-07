@@ -5,7 +5,7 @@ import {
   mapCompatibilityToChartViewModel,
   type CompatibilityChartViewModel,
 } from '../../model/compatibility/compatibilityChart.mapper';
-import type { PublicProfileFullDetail } from '@repo/shared/profile/contract';
+import type { PublicProfileFullDetail } from '@repo/profile-contract';
 
 const INSIGHT_TONE_CLASS: Record<
   CompatibilityChartViewModel['dimensions'][number]['bucketTone'],

@@ -6,7 +6,7 @@ import {
   AUTH_VERIFICATION_CODE_MAX_ATTEMPTS,
   SIGNUP_VERIFICATION_CODE_TTL_SECONDS,
   validateKnuEmailFormat as validateKnuEmail,
-} from '@repo/shared/auth/policy';
+} from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 import type { AuthActionFeedbackState } from '@/auth/components/feedback/auth-action-feedback.types';
 import { SIGNUP_FEEDBACK_COPY } from '../../model/signup-feedback.copy';

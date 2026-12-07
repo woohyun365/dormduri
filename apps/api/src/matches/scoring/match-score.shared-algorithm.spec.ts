@@ -3,13 +3,13 @@ import {
   buildPublicProfileCompatibility,
   calcViewerMatchScore,
   canComputeMatchScore,
-} from '@repo/shared/profile/compatibility-scoring';
+} from '@repo/profile-util';
 import {
   isLifestyleCoreComplete,
   isRoommateConditionComplete,
   isSeasonProfileComplete,
   type LifestyleData,
-} from '@repo/shared/lifestyle';
+} from '@repo/profile-contract';
 
 const COMPLETE_LIFESTYLE = {
   bedtime: '22_24',

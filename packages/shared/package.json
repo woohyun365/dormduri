@@ -11,77 +11,13 @@
     "node": ">=26 <27"
   },
   "exports": {
-    "./auth": {
-      "types": "./dist/auth/index.d.ts",
-      "default": "./dist/auth/index.js"
-    },
-    "./auth/contract": {
-      "types": "./dist/auth/contract/index.d.ts",
-      "default": "./dist/auth/contract/index.js"
-    },
-    "./auth/policy": {
-      "types": "./dist/auth/policy/index.d.ts",
-      "default": "./dist/auth/policy/index.js"
-    },
-    "./auth/response": {
-      "types": "./dist/auth/response/index.d.ts",
-      "default": "./dist/auth/response/index.js"
-    },
-    "./auth/session": {
-      "types": "./dist/auth/session/index.d.ts",
-      "default": "./dist/auth/session/index.js"
-    },
-    "./user": {
-      "types": "./dist/user/index.d.ts",
-      "default": "./dist/user/index.js"
-    },
-    "./user/primitives": {
-      "types": "./dist/user/primitives.d.ts",
-      "default": "./dist/user/primitives.js"
-    },
-    "./user/current-user": {
-      "types": "./dist/user/current-user.d.ts",
-      "default": "./dist/user/current-user.js"
-    },
-    "./user/requests": {
-      "types": "./dist/user/requests.d.ts",
-      "default": "./dist/user/requests.js"
-    },
-    "./user/identity": {
-      "types": "./dist/user/identity/index.d.ts",
-      "default": "./dist/user/identity/index.js"
-    },
-    "./user/identity/display": {
-      "types": "./dist/user/identity/display.d.ts",
-      "default": "./dist/user/identity/display.js"
-    },
-    "./user/identity/academic": {
-      "types": "./dist/user/identity/academic.d.ts",
-      "default": "./dist/user/identity/academic.js"
-    },
-    "./user/identity/account": {
-      "types": "./dist/user/identity/account.d.ts",
-      "default": "./dist/user/identity/account.js"
-    },
-    "./profile": {
-      "types": "./dist/profile/index.d.ts",
-      "default": "./dist/profile/index.js"
-    },
-    "./profile/contract": {
-      "types": "./dist/profile/contract/index.d.ts",
-      "default": "./dist/profile/contract/index.js"
-    },
-    "./profile/compatibility-scoring": {
-      "types": "./dist/profile/compatibility-scoring.d.ts",
-      "default": "./dist/profile/compatibility-scoring.js"
-    },
-    "./lifestyle": {
-      "types": "./dist/lifestyle/index.d.ts",
-      "default": "./dist/lifestyle/index.js"
-    },
     "./home": {
       "types": "./dist/home/index.d.ts",
       "default": "./dist/home/index.js"
+    },
+    "./current-user": {
+      "types": "./dist/current-user/index.d.ts",
+      "default": "./dist/current-user/index.js"
     },
     "./match": {
       "types": "./dist/match/index.d.ts",
@@ -191,18 +127,6 @@
       "types": "./dist/campus/index.d.ts",
       "default": "./dist/campus/index.js"
     },
-    "./college": {
-      "types": "./dist/college/index.d.ts",
-      "default": "./dist/college/index.js"
-    },
-    "./identity": {
-      "types": "./dist/identity/index.d.ts",
-      "default": "./dist/identity/index.js"
-    },
-    "./identity/primitives": {
-      "types": "./dist/identity/primitives.d.ts",
-      "default": "./dist/identity/primitives.js"
-    },
     "./date": {
       "types": "./dist/date/index.d.ts",
       "default": "./dist/date/index.js"
@@ -227,7 +151,9 @@
     "ci:test": "vitest run --config ./vitest.config.ts"
   },
   "dependencies": {
+    "@repo/account-contract": "workspace:*",
     "@repo/legal-contract": "workspace:*",
+    "@repo/profile-contract": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

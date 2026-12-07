@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { dormitoryGenderPolicySchema, dormitoryRoomTypeSchema } from '../../dormitory/enums.js';
-import { campusSchema } from '../../identity/primitives.js';
+import { campusSchema } from '@repo/profile-contract';
 import { localDateStringSchema } from '../../date/primitives.js';
 import { seasonStateSchema } from '../runtime/primitives.js';
 import { seasonParticipationCompletionStateSchema, seasonProfileStateSchema } from './state.js';

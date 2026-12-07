@@ -1,4 +1,4 @@
-import type { PublicProfileCompatibilityAxisId } from '@repo/shared/profile/contract';
+import type { PublicProfileCompatibilityAxisId } from '@repo/profile-contract';
 import type { CompatibilityAxis } from '../types';
 
 export function SleepRhythmTimeSlotComparison({

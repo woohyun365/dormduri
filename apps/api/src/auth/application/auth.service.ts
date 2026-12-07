@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { SignupRequest } from '@repo/shared/auth/contract';
 import type {
+  SignupRequest,
   ChangePasswordResponse,
   GenericErrorResponse,
   LoginResponse,
@@ -8,8 +8,8 @@ import type {
   SignupNicknameValidationResponse,
   VerifyResetCodeTransportResponse,
   VerifySignupCodeTransportResponse,
-} from '@repo/shared/auth/response';
-import type { ApiSessionResponse } from '@repo/shared/auth/session';
+  ApiSessionResponse,
+} from '@repo/account-contract';
 import { AuthCredentialUseCases } from '../credentials/auth-credential-use-cases.service.js';
 import type { AuthRequestContext } from '../domain/auth-request-context.js';
 import { AuthRegistrationUseCases } from '../registration/auth-registration-use-cases.service.js';

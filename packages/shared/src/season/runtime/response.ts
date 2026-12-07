@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { campusSchema } from '../../identity/primitives.js';
+import { campusSchema } from '@repo/profile-contract';
 import {
   dormitorySeasonOperationSchema,
   seasonRuntimeOverrideSchema,
