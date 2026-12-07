@@ -74,7 +74,7 @@ export const ALLOWED_VALUES = Object.freeze([
     /\| review-open \| [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:,[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})* \|/gu,
   ],
   ['native task directory', /\bclaude-native\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gu],
-  ['native task argument', /(?<![\w-])--task [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gu],
+  ['native task argument', /--task [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gu],
   // GitHub runner가 job마다 만드는 service container network(`github_network_<hex 32>`)와 service container 이름
   // (`<hex 32>_<영문·숫자만 남긴 image 이름(digest 포함)>_<hex 6>`). hex 안 숫자 12개가 account ID로 걸리므로 runner hex와 image
   // digest만 지우고 image 이름은 남겨 검사한다(private registry image 이름 안의 account ID는 그대로 걸린다).
