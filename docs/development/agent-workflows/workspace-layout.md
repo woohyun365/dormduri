@@ -80,6 +80,9 @@ binding `transition`은 이행 기간에만 함께 읽는 옛 모양이다: `rem
 - identity issue: `unit-name-mismatch`(단위 `planFile`의 Plan ID가 디렉터리 이름과 다름), `unit-shape`(무효 자리). identity
   issue가 있으면 발견 결과는 비고 resume은 막힌다.
 
+[`plan-reference-check`](../../../scripts/agents/common/plan-reference-check.mjs)의 Plan ID 색인도 단위 `work/`와 무효 자리를
+읽지 않는다. 단위 디렉터리 사이 상대 링크와 Plan ID 참조는 다른 계획 문서처럼 푼다.
+
 ## 작업 종류
 
 core의 `workKinds`는 계획 증거 phase 디렉터리(`<umbrella>/<bounded>/<phase|YYYY-MM-DD>/[<topic>/]`) 아래에 작업 종류마다
