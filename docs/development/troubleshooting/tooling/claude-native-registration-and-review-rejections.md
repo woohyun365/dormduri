@@ -36,7 +36,7 @@
   invalid prepare spec: fact-confidence-not-high:source-bound
   invalid prepare spec: invalid-value:nativeRequest.task.childValue (a text of 1 to 300 characters naming what the child adds)
   invalid prepare spec: review-snapshot-stale: rebuild the review for the current source
-  invalid prepare spec: review-input-stale: .artifacts/tools/claude-review-packets/<reviewId>.inputs/.plans/<plan>.md
+  invalid prepare spec: review-input-stale: .artifacts/state/claude-review-packets/<reviewId>.inputs/.plans/<plan>.md
   invalid prepare spec: review-input-manifest-missing
   ```
 
@@ -149,7 +149,7 @@
 - Reviewer의 `settle --task` `observationErrors`나 그 reviewer를 연결한 builder 완료에 `review-input-changed:<path>`,
   `review-input-manifest-changed`, `review-input-manifest-missing`, `review-input-manifest-invalid` 중 하나가 있습니다. 그룹
   구성원이면 사유 뒤에 구성원 task id가 괄호로 붙습니다. `<path>`는 사본 경로
-  (`.artifacts/tools/claude-review-packets/<reviewId>.inputs/…`)이거나, reviewer가 path로 지목해 읽은 것으로 관측됐거나 읽기를 가릴
+  (`.artifacts/state/claude-review-packets/<reviewId>.inputs/…`)이거나, reviewer가 path로 지목해 읽은 것으로 관측됐거나 읽기를 가릴
   수 없는 정산의 바뀐 원본 경로입니다.
 - Parent reviewer의 `settle --task` `observationErrors`에 `review-requirements-changed`·`review-binding-changed`·
   `review-lifecycle-changed`·`review-verification-changed`·`review-scope-changed`·`review-runner-file-changed`·
@@ -227,7 +227,7 @@
 - Reviewer 없는 researcher 정산은 인용 대조 출력이 없으면 `researcher without a linked reviewer requires a quote-check output`,
   출력의 task id·응답 digest가 다르면 `quote-check-task-mismatch`·`quote-check-response-mismatch`, 응답에 없는 주장을 대조했으면
   `quote-check-claim-not-in-response:<url>`, 출력을 읽지 못하면 `quote-check-output-unreadable`·`quote-check-output-invalid`로
-  거부합니다. 출력 파일이 저장소 밖(scratchpad 포함)이거나 native task evidence(`.artifacts/tools/claude-native/`) 안이어도
+  거부합니다. 출력 파일이 저장소 밖(scratchpad 포함)이거나 native task evidence(`.artifacts/state/claude-native/`) 안이어도
   `quote-check-output-unreadable`입니다. 판정 파일의 `quoteCheck`가 template 그대로 `null`이면 `quote-check-unfilled`입니다. `missing`·`raw-missing`·`no-quote`는
   거부 사유가 아니라 evidence 후보 제외입니다.
 - Effort 판정은 `completion.json`에 고정하지 않고 `settle`·`complete`가 관측할 때마다 child transcript의 assistant 행 `effort`로
@@ -267,7 +267,7 @@
   `none` 하나입니다. `none`은 기준 문서 없이 리뷰하는 비교 측정(교정·baseline) 전용 값이고 필수 리뷰에는 쓰지 않습니다.
 - Ignored 리뷰 입력: review snapshot은 tracked·비ignored 파일만 결속합니다. 그래서 helper는 reviewer read path 중 ignored read path
   아래 파일과 기록 위치(`.plans/`·`.artifacts/`·`.local-docs/`) 아래 ignored 파일(runner 출력, 2회차 직전 결과 포함)을 따로
-  고정합니다. Ignored read path 아래 파일은 `.artifacts/tools/claude-review-packets/<reviewId>.inputs/`에 원래 경로 그대로 복사해
+  고정합니다. Ignored read path 아래 파일은 `.artifacts/state/claude-review-packets/<reviewId>.inputs/`에 원래 경로 그대로 복사해
   reviewer가 사본을 읽고, ignored가 아닌 read path 아래 파일은 원본을 그대로 결속합니다. 두 경우 모두 digest를
   `<reviewId>.inputs.json`에 쓰고(사본은 `copies`에 원본 경로와 함께) prompt 마지막 줄 `KNU_REVIEW_INPUTS_FILE:<path> <sha256>`로
   결속합니다. `prepare`·`settle`·builder 완료가 reviewer의 read 범위에서 대상을 다시 계산해 대조합니다.
@@ -337,7 +337,7 @@
 - `review-run`의 참조 검사: `plan-reference-check`는 exit code가 아니라 기준 대비로 판정합니다. 기준(`--plan-baseline`)과 view
   (`--plan-view`)에 함께 돌려, 옮긴 계획은 목적지 경로로 맞춘 뒤 기준에 없던 위반이 있거나 새 unavailable 대상이 checkout에 없으면
   실패입니다.
-- Reviewer prompt 기록: `review`는 reviewer마다 prompt의 sha256을 `.artifacts/tools/claude-review-packets/<reviewId>.prompt.json`에
+- Reviewer prompt 기록: `review`는 reviewer마다 prompt의 sha256을 `.artifacts/state/claude-review-packets/<reviewId>.prompt.json`에
   한 번 쓰고, registry는 모든 `knu_reviewer` 등록에서 그 기록과 prompt를 대조합니다. Review id는 native subject면 packet id
   `review-<reviewId>`, Parent subject면 prompt의 `KNU_REVIEW_PACKET_FILE:` 경로에서 얻습니다.
   - `review-prompt-changed`: 등록한 prompt가 `review`가 만든 prompt와 한 글자라도 다릅니다. Spec의 prompt를 손으로 고쳤거나 다른
@@ -417,7 +417,7 @@
 - 검증 명령은 Parent(runner)가 실행하고 `node scripts/htyc.mjs claude:native review`로 packet을 만듭니다. `review --subject <taskId>`만 실행하면
   이번 회차의 `snapshotDigest`와 `logHeader`가 나옵니다. Runner는 `logHeader`를 검증 로그 첫 줄에 두고, 각 기록을
   `{command, exit, environment, observedResult, outputPaths, sourceDigest}`로 남깁니다(`sourceDigest`는 그 digest,
-  `outputPaths`는 `.artifacts/` 아래). 이어서 `--runner-evidence <file> --basis <ref> --reviewer-model <model ID>`를 더하면
+  `outputPaths`는 `.artifacts/` 아래나 계획 단위 `work/` 아래). 이어서 `--runner-evidence <file> --basis <ref> --reviewer-model <model ID>`를 더하면
   packet·reviewer prompt·결과 template·reviewer spec이 나옵니다. 결과 template의 `commandsActuallyRun`은 runner 기록에서만
   채워지고 builder의 응답·추론은 packet에 들어가지 않습니다. Reviewer는 자신이 실행했다고 주장하지 않으며, 실행하지 않은 검증을
   PASS로 바꾸지 않습니다. 다른 회차의 digest나 추가 필드가 있는 기록은 거부됩니다. 선택 필드 `carriedFrom`(앞 회차 log를 이어 쓴
@@ -462,7 +462,7 @@
   고치는 변경이면 그 수정도 리뷰 대상에 넣음). 관련 없는 리뷰가 멈췄으면 그 행을 고친 commit을 먼저 두고(또는 그 행을 고치는 PR이
   merge된 뒤) 리뷰를 다시 만듭니다. 검사를 건너뛰는 option은 없습니다. `context-output-missing`은 추출 kind의 `-out` flag를 더하고,
   `context-output-invalid`는 리뷰 대상·원본과 겹치지 않는 저장소 안 새 상대 경로(Codex는
-  `.artifacts/tools/codex-native/<sessionId>/<reviewId>.binding.md`·`<reviewId>.lifecycle.md`)를 줍니다.
+  `.artifacts/state/codex-native/<sessionId>/<reviewId>.binding.md`·`<reviewId>.lifecycle.md`)를 줍니다.
 - `commandsActuallyRun` 불일치는 reviewer가 runner 기록을 바꾼 것입니다. 결과를 고치지 말고 `review-run`으로 새 review를 만들어 다시
   review합니다.
   `review-runner-file-changed`·`review-scope-changed`·`review-verification-changed`·`review-template-changed`도 파일을 되돌려 맞추지
@@ -487,8 +487,8 @@
 - `parent-adjudication` 거부는 정상입니다. `settle --task <reviewerTaskId>`로 관측만 정산하고 아래 Parent 판정 절차를 따릅니다.
 - `unsettled`는 해당 reviewer의 완료 알림을 기다려 정산한 뒤 다시 연결합니다. 결과 없이 release했다면 되돌릴 수 없습니다.
 - `unreadable native task`의 기록이 다른 checkout(지운 linked worktree 등)에서 복사된 것이면(task.json의 `root`가 이 checkout과 다른 경로) 그
-  디렉터리를 저장소 밖 보관 절차로 `<archive>/artifacts/` 아래에 옮깁니다. `.artifacts/plans/`는 리뷰 입력 위치이고 리뷰 입력 검사는 옮긴
-  native 기록을 알아보지 못하므로 그곳에 두지 않습니다. Worktree 증거를 가져올 때 runtime 기록을 가져오지 않는 규칙과 보관 절차는
+  디렉터리를 저장소 밖 보관 절차로 `<archive>/artifacts/` 아래에 옮깁니다. 계획 단위 `work/`(이행 중 옛 모양 계획은
+  `.artifacts/plans/`)는 리뷰 입력 위치이고 리뷰 입력 검사는 옮긴 native 기록을 알아보지 못하므로 그곳에 두지 않습니다. Worktree 증거를 가져올 때 runtime 기록을 가져오지 않는 규칙과 보관 절차는
   [Local artifacts](../../../../.artifacts/README.md#배치-규칙)입니다. 이 checkout의 기록이면 아래와 같습니다.
 - 나머지 builder 연결 거부는 기존 결과를 신뢰할 수 없다는 뜻입니다. 기록을 고치거나 지우지 말고, hook을 확인한 뒤 새 builder task와
   새 review로 해소합니다.
@@ -519,7 +519,7 @@
   것입니다. 기록이나 result를 고쳐 풀 수 없으므로 native 경로는 새 builder task와 새 review로 갑니다. Parent 경로는 구성원마다
   기록을 하나씩 쓰고(구성원 사이 `duplicateOf` 없음) 그 사실을 처분 요약에 적습니다.
 - `review-blocking-not-rejected`는 기각하지 않은 blocking finding이 남은 것이고, `review-rejection-unbound`는 기각 근거가 같은
-  snapshot의 재현 로그가 아닌 것입니다. 재현 실행을 첫 줄이 builder snapshot의 `logHeader`인 `.artifacts/` 로그로 남기고 `reason`에
+  snapshot의 재현 로그가 아닌 것입니다. 재현 실행을 첫 줄이 builder snapshot의 `logHeader`인 로그로 `.artifacts/` 아래나 계획 단위 `work/` 아래에 남기고 `reason`에
   backtick 경로로 적습니다. 리뷰 전 runner 출력은 다른 경로 표기나 같은 bytes의 사본으로도 근거가 되지 않습니다. 재현되면 기각하지 말고 수정한 뒤 새 builder task로 갑니다.
 - `review-gap-not-rejectable`·`review-not-run-not-rejectable`·`review-group-mismatch`·`review-group-duplicate-member`·
   `review-group-unreadable-member`(결과가 JSON result가 아니거나 receipt를 읽을 수 없는 non-PASS 구성원)는 처분으로 풀 수 없습니다. 새 builder task와 새 review로 해소합니다.
@@ -608,7 +608,7 @@ task가 이미 시도된 상태가 이에 해당합니다. 첫 task는 이미 �
 ### 기록과 상한
 
 - 유효한 `complete`는 `accepted.json`을 씁니다.
-- Bound retry는 다른 등록 검사가 모두 통과한 뒤에만 다음 순서로 씁니다. 먼저 `.artifacts/tools/claude-native/recovery/<sessionId>/<fact digest>.json`
+- Bound retry는 다른 등록 검사가 모두 통과한 뒤에만 다음 순서로 씁니다. 먼저 `.artifacts/state/claude-native/recovery/<sessionId>/<fact digest>.json`
   marker를, 그다음 첫 task의 `recovery.json`을, 그다음 retry의 `task.json`을 쓰고 마지막으로 첫 task를 대체됨으로
   표시합니다(`observation-error.json`의 `superseded-by-recovery`).
 - Registry는 bound retry의 상한만 강제합니다. `recovery` 없이 같은 사실로 다시 등록하면 일반 admission을 받고 면제는 없습니다.

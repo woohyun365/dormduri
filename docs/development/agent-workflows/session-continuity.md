@@ -160,6 +160,9 @@ Checkpoint는 다음 경우에만 만듭니다.
 
 - 공통 authoring root는 `.plans/`입니다. lifecycle 디렉터리 README 네 개를 빼고 Git/formatter에서 제외하며 runtime memory나
   제품 source of truth가 아닙니다.
+- 계획은 계획 단위 디렉터리의 `plan.md`입니다(umbrella와 umbrella 없는 계획 `.plans/<Plan ID>/`, 하위 계획
+  `.plans/<umbrella>/<bounded>/`). 단위 디렉터리와 `work/`의 위치 모델은
+  [Workspace layout manifest](./workspace-layout.md#위치-모델)가 소유합니다.
 - top-level `Plan ID`·`Status`·owner·AC·source snapshot을 명시하고 task당 canonical path/writer 하나를 유지합니다.
 - root `README.md`는 navigation이며 active plan이 아닙니다. supporting 상세와 독립 bounded plan을 구분합니다.
 - 새 계획 생성은 승인된 planning 행동입니다. Analyze만 요청받고 계획 파일을 자동 생성하지 않습니다.
@@ -167,32 +170,35 @@ Checkpoint는 다음 경우에만 만듭니다.
   root·symlink·전체 archive 검색으로 missing pointer를 숨기지 않습니다. 공통 reader는 legacy root로 fallback하지 않습니다.
 - 완료 상태는 changed files, verification, commit/stage state와 blocker를 가리켜야 합니다.
 - 현재 결정할 수 없는 provider/account/domain/instance 값은 tracked readiness/evidence handoff로 옮깁니다.
-- 실제 AC를 충족한 완료 plan만 `.plans/finished/YYYY/MM/<domain>/`으로 이동합니다. current priority 해제는 위 소유권/lifecycle 경계를 따릅니다.
+- 실제 AC를 충족한 완료 plan만 `Status: finished`로 표시합니다. 계획 단위 디렉터리는 옮기지 않습니다. current priority 해제는 위
+  소유권/lifecycle 경계를 따릅니다.
 - `.plans` 문서 끝 `## 개정 이력` 절에 개정과 상태 정정마다 한 줄(날짜·바꾼 범위·근거 링크)을 둡니다. 마지막 개정은 이
   절에서 찾습니다. Header·Status·결정 칸 형식은 [Plan authoring core](./plan-authoring/core.md#6-required-plan-structure)를
   따릅니다.
 
 ### Lifecycle 디렉터리와 이동
 
-`.plans`는 계획 문서(Markdown)만 둡니다. 계획 진행용 script·log·JSON·diff·screenshot·review 입력은
-[Artifact 배치 규칙](../../../.artifacts/README.md#배치-규칙)에 따라 `.artifacts/plans/<umbrella Plan ID>/<bounded Plan ID>/`에 둡니다.
+계획 단위 디렉터리는 계획 문서(Markdown)와 그 계획의 작업 디렉터리 `work/`를 둡니다. 계획 진행용 script·log·JSON·diff·
+screenshot·review 입력은 그 단위의 `work/`에 둡니다. 위치 모델과 `work/` 하위 구조는
+[Workspace layout manifest](./workspace-layout.md#위치-모델)가, 이행 중 옛 모양 계획(root 바로 아래 계획 파일, `supporting/`
+아래 계획)과 그 증거 자리는 [이행](./workspace-layout.md#이행)이 소유합니다.
 
-| 위치                           | 용도                                                   | 날짜 기준         |
-| ------------------------------ | ------------------------------------------------------ | ----------------- |
-| root                           | active·implementation-ready 진입점과 navigation README | 없음              |
-| `supporting/<parent Plan ID>/` | 부모에 딸린 상세·reference·하위 bounded plan 문서      | 없음(부모를 따름) |
-| `pending/YYYY/MM/<domain>/`    | 보류한 계획                                            | 작성일            |
-| `finished/YYYY/MM/<domain>/`   | AC를 충족한 완료 계획                                  | 완료일            |
-| `cancelled/YYYY/MM/<domain>/`  | 취소·대체로 종료한 계획                                | 취소·대체 결정일  |
+| 위치                                                      | 용도                                                                                     | 날짜 기준                   |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------- |
+| root                                                      | navigation README(이행 중 옛 모양 계획 파일)                                             | 없음                        |
+| `<Plan ID>/`, `<umbrella>/<bounded>/`                     | 계획 단위: `plan.md`, 부모에 딸린 상세·reference 문서, `work/`                           | 없음                        |
+| `supporting/<parent Plan ID>/`                            | 이행 중 옛 모양: 부모에 딸린 상세·reference·하위 bounded plan 문서                       | 없음(부모를 따름)           |
+| `pending/`·`finished/`·`cancelled/`의 `YYYY/MM/<domain>/` | 역사로 고정한 옛 lifecycle 디렉터리: 그때 보류·완료·취소한 계획. 새 문서를 쓰지 않습니다 | 그때의 작성일·완료일·결정일 |
 
-- 완료 계획에 딸린 supporting은 `finished/YYYY/MM/<domain>/supporting/<plan>/`로 함께 옮깁니다. 독립 미완료 자식은 옮기지 않습니다.
-- 이동은 agent가 **제안**하고 사용자(Owner)가 확인한 뒤 수행합니다. 파일명과 Plan ID는 유지하고, 옮긴 문서의 상대 링크와
-  inbound 링크를 새 위치 기준으로 보정합니다. Ignored `.plans`·`.local-docs` 아래 inbound 링크는 `rg --no-ignore`로
-  찾습니다. root에 중복 실행 계획이나 자동 redirect를 만들지 않습니다.
+- 계획이 끝나거나 취소·보류돼도 단위 디렉터리를 옮기지 않고 Status로 나타냅니다. 하위 계획은 부모 단위 아래에 그대로 둡니다.
+- 옛 모양 계획을 단위 자리로 옮기는 일은 [이동 절차](./workspace-layout.md#이동-절차)를 따릅니다. 그 밖의 이동도 agent가
+  **제안**하고 사용자(Owner)가 확인한 뒤 수행합니다. Plan ID는 유지하고, 옮긴 문서의 상대 링크와 inbound 링크를 새 위치
+  기준으로 보정합니다. Ignored `.plans`·`.local-docs` 아래 inbound 링크는 `rg --no-ignore`로 찾습니다. root에 중복 실행 계획이나
+  자동 redirect를 만들지 않습니다.
 - 취소·대체 계획은 `Status: cancelled` 또는 `superseded`로 기록하고, 파일 상단에 결정일·종료 사유·후속 계획 링크(있을 때)·
   남은 미완료/NO-GO 경계를 적습니다. 과거 Authority·lease·next action을 현재 실행 승인으로 재사용하지 않습니다.
-- 추적하는 파일은 `supporting`·`pending`·`finished`·`cancelled`의 `README.md` 네 개뿐입니다. 이 README는 용도 요약과 이
-  절로 가는 링크만 담고, 로컬 목록과 링크는 비추적 root `README.md`가 소유합니다.
+- 추적하는 파일은 `supporting`·`pending`·`finished`·`cancelled`의 `README.md` 네 개뿐입니다. 이 README는 용도 요약과 위치
+  모델·이 절로 가는 링크만 담고, 로컬 목록과 링크는 비추적 root `README.md`가 소유합니다.
 
 ### 계획 초안 staging과 promote
 
@@ -231,19 +237,20 @@ P3입니다. 검사는 고치기 전 판과 고친 판의 줄을 비교해 바�
 
 **P0 경로**: `.plans`는 Git이 추적하지 않아 고치기 전 판을 나중에 얻을 수 없습니다. 그래서 고치기 전 사본과 고친 판을 그 작업의
 evidence 위치에 먼저 만들고 `--revision <사본> <고친 판> --declared P0`이 exit 0일 때만 고친 판을 `.plans`에 쓴 뒤 3의 검사를
-합니다. 3의 기준 둘은 쓰기 전에 남깁니다. 하나는 그때의 `.plans` 전체 사본이고, 하나는 고치거나 옮길 파일과 그 파일을 가리키는
+합니다. 3의 기준 둘은 쓰기 전에 남깁니다. 하나는 그때의 `.plans` 전체 사본(계획 단위 `work/`는 뺌)이고, 하나는 고치거나 옮길 파일과 그 파일을 가리키는
 계획에 실행한 `--root .` 결과입니다. view는 그 사본에 고친 판을 덮고 옮기는 문서의 원본을 지운 것입니다. 3의 검사가 실패하면
 `.plans`를 쓰기 전 상태로 되돌리고 다시 시작합니다. exit 1이면 `.plans`는 그대로 두고 그 사본을 원본으로 삼아 올린 등급의
 staging을 시작합니다.
 
-1. **Staging**: `.artifacts/plans/<umbrella>/<bounded>/<phase|YYYY-MM-DD>/` 아래에 둡니다. 주제가 여럿이면 `<topic>/`을
+1. **Staging**: 그 계획 단위의 `work/<phase|YYYY-MM-DD>/` 아래에 둡니다(이행 중 옛 모양 계획과 계획 파일이 아직 없는 새
+   계획은 [이행](./workspace-layout.md#이행)의 옛 자리이고, `pnpm scaffold`가 자리를 고릅니다). 주제가 여럿이면 `<topic>/`을
    한 단 더 둡니다. 그 아래 `plan-drafts/.plans/`에 `.plans`와 같은 상대 경로로 초안을 둡니다. 기존 문서는 원본을
    복사해서 시작합니다.
 2. **원본 manifest**: `plan-drafts/SOURCE-MANIFEST.tsv`의 첫 줄은 `sha256	source	destination` header입니다. 그 아래에
    고치거나 옮기는 원본마다 복사 시점의 sha256, 원본 경로, 승격 경로를 한 줄씩 적습니다. 새 문서는 줄이 없습니다.
    옮기는 문서는 source와 destination이 다르고, 이동은 리뷰 PASS와 별개로 위 이동 규칙의 Owner 확인을 받습니다.
 3. **검사**: staged 파일마다 manifest의 원본(새 문서는 `-`)과 함께 `plan-shape-check.mjs --revision`을 선언 등급으로
-   실행해 exit 0을 확인합니다. 승격 view를 만듭니다. 현재 `.plans` 전체 사본에 staged 파일을 덮고, 옮기는 문서의 원본을 지운
+   실행해 exit 0을 확인합니다. 승격 view를 만듭니다. 현재 `.plans` 전체 사본(계획 단위 `work/`는 뺌)에 staged 파일을 덮고, 옮기는 문서의 원본을 지운
    것입니다. 같은 staging 디렉터리 아래(예: `review/promote-view/`)에 두고, view의 모든 계획 파일에
    `plan-reference-check.mjs --root <view>`를 실행합니다. 다른 계획에서 들어오는 링크도 함께 검사하기 위해서입니다. 같은 검사를
    view를 만든 `.plans` 사본(기준)에도 실행해, 기준에 없던 위반이 0이면 통과입니다. 기존 위반 때문에 둘 다 exit 1인 것은
@@ -281,12 +288,13 @@ staging을 시작합니다.
 ### Supporting 문서 재개와 인계
 
 문서 유형과 분할 기준은 [Plan authoring core](./plan-authoring/core.md#supporting-detail-and-bounded-plans)가 소유합니다.
-작업별 상세 문서는 `.plans/supporting/<parent-plan-id>/`에 둘 수 있으며 이 로컬 배치는 문서 유형이나 승인 상태를
-결정하지 않습니다.
+작업별 상세 문서는 부모 계획 단위 디렉터리(이행 중 옛 모양 계획은 `supporting/<parent-plan-id>/`)에 둘 수 있으며 이
+로컬 배치는 문서 유형이나 승인 상태를 결정하지 않습니다. 하위 bounded plan은 부모 umbrella 단위 아래 단위 디렉터리입니다.
 
 - 재개 시 부모의 이유·영향 Phase·dependency·disposition을 읽고 현재 작업에 필요한 supporting만 따라갑니다. 전체 하위
   트리를 재귀적으로 로드하지 않습니다. 자식 경로로 시작했으면 backlink의 부모 연결과 실제 상태를 먼저 확인합니다.
-- 공통 `discoverPlans`는 root의 active/implementation-ready metadata 문서만 발견합니다. 중첩 supporting은 부모 링크 또는 명시적 경로로
+- 공통 `discoverPlans`는 계획 단위의 `plan.md`와 root 바로 아래(옛 모양) 문서 가운데 active/implementation-ready metadata
+  문서만 발견합니다. 단위 `work/`는 읽지 않습니다. 중첩 supporting과 단위의 상세 문서는 부모 링크 또는 명시적 경로로
   `readPlan`에 전달합니다. `README.md`·finished/cancelled·terminal·reference 문서는 명시적으로 선택해도 재개 후보가 아닙니다.
   비실행 상세는 header에 `- Document Type: reference`를 선언합니다. supporting/pending 위치나 status 한 줄만으로
   참고 자료라고 추측하지 않으며, 유형 선언 중복/미지원 값 또는 실행 metadata 누락은 해당 문서를 unknown으로 남깁니다.
@@ -310,7 +318,7 @@ staging을 시작합니다.
 
 ### 취소·대체 종료와 host 교체
 
-- AC 미충족 작업의 취소/대체는 `cancelled` 또는 `superseded`로 기록하고 `.plans/cancelled/YYYY/MM/<domain>/`에 보관합니다.
+- AC 미충족 작업의 취소/대체는 Status `cancelled` 또는 `superseded`로 기록하고 계획 단위 디렉터리는 옮기지 않습니다.
   실패·미입증·대체 plan 연결을 보존하고 `finished`로 표시하지 않습니다.
 - 인계 시 Plan ID/path, branch/HEAD/diff, 변경·검증·blocker·다음 행동, 이전 writer 해제와 새 writer를 명시합니다.
   두 host가 동시에 같은 파일을 쓰지 않습니다. 이전 reasoning 대신 source/AC·재현 가능한 evidence를 독립 QA에 줍니다.

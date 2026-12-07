@@ -15,6 +15,7 @@ import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import {
   discoverPlans,
+  declaredPlanIds,
   readPlan,
   assessPlanContinuation,
 } from '../../../agents/common/plan-store.mjs';
@@ -366,6 +367,121 @@ test('only a complete boundary line within the header byte budget admits a large
   put('.plans/detail.md', prefix + padding + 'x' + boundary + 'body'.repeat(30000));
   assert.equal(discoverPlans(root).identityComplete, false);
   assert.equal(readPlan(root, '.plans/current.md').state, 'unknown');
+});
+
+// Plan unit directories: `.plans/<Plan ID>/plan.md` and `.plans/<umbrella>/<bounded>/plan.md`, each with its work
+// directory, whose entries are neither plans nor counted toward the inventory limit.
+const unitPlan = (id, status = 'active') => `- Plan ID: ${id}\n- Status: ${status}\n`;
+
+test('plan unit directories are discovered up to two levels and their work directories are not plans', (t) => {
+  const { root, put } = fixture(t);
+  put('.plans/README.md', '# Navigation\n');
+  put('.plans/umbrella-one/plan.md', unitPlan('umbrella-one'));
+  put('.plans/umbrella-one/bounded-one/plan.md', unitPlan('bounded-one'));
+  put('.plans/umbrella-one/bounded-two/plan.md', unitPlan('bounded-two', 'finished'));
+  put('.plans/solo-one/plan.md', unitPlan('solo-one', '진행 중'));
+  // A staging copy keeps the plans root's relative path below plan-drafts/, and evidence holds Markdown too.
+  put(
+    '.plans/umbrella-one/bounded-one/work/p1/plan-drafts/.plans/umbrella-one/bounded-one/plan.md',
+    unitPlan('bounded-one'),
+  );
+  put('.plans/umbrella-one/work/2026-12-07/conductor/notes.md', unitPlan('umbrella-one'));
+  put('.plans/umbrella-one/bounded-one/work/p1/run.log', 'not a plan\n');
+  const inventory = discoverPlans(root);
+  assert.deepEqual(inventory.issues, []);
+  assert.equal(inventory.identityComplete, true);
+  // Status decides the terminal state of a unit plan; the directory never moves.
+  assert.deepEqual(
+    inventory.plans.map((plan) => plan.path),
+    [
+      '.plans/solo-one/plan.md',
+      '.plans/umbrella-one/bounded-one/plan.md',
+      '.plans/umbrella-one/plan.md',
+    ],
+  );
+  assert.equal(readPlan(root, '.plans/umbrella-one/bounded-two/plan.md').state, 'terminal');
+  assert.deepEqual([...declaredPlanIds(root).ids].sort(), [
+    'bounded-one',
+    'bounded-two',
+    'solo-one',
+    'umbrella-one',
+  ]);
+});
+
+test('work directory entries do not count toward the inventory limit', (t) => {
+  const { root, put } = fixture(t);
+  put('.plans/umbrella-one/plan.md', unitPlan('umbrella-one'));
+  // 513 entries below .plans in all, 511 of them below the unit's work directory.
+  for (let i = 0; i < 509; i++) put(`.plans/umbrella-one/work/p1/log-${i}.md`, '# evidence\n');
+  const inventory = discoverPlans(root);
+  assert.deepEqual(inventory.issues, []);
+  assert.deepEqual(
+    inventory.plans.map((plan) => plan.path),
+    ['.plans/umbrella-one/plan.md'],
+  );
+});
+
+// Discovery takes the plan file of a unit only; the declared Plan ID list reads Markdown outside work directories and
+// invalid unit places (P1d mutation sweep: plan-store discoverable and declaredPlanIds conditions).
+test('discovery takes only the plan file of a unit; declared ids skip work, invalid places and non-Markdown', (t) => {
+  const { root, put } = fixture(t);
+  put('.plans/umbrella-one/plan.md', unitPlan('umbrella-one'));
+  // An active document beside the plan file and an old-shape document named like a plan file are not unit plans.
+  put('.plans/umbrella-one/notes.md', unitPlan('notes-one'));
+  put('.plans/supporting/umbrella-one/plan.md', unitPlan('support-one'));
+  put('.plans/umbrella-one/work/p1/plan-drafts/draft.md', unitPlan('draft-one'));
+  put('.plans/umbrella-one/ids.txt', unitPlan('text-one'));
+  const inventory = discoverPlans(root);
+  assert.equal(inventory.identityComplete, true);
+  assert.deepEqual(
+    inventory.plans.map((plan) => plan.path),
+    ['.plans/umbrella-one/plan.md'],
+  );
+  assert.deepEqual([...declaredPlanIds(root).ids].sort(), [
+    'notes-one',
+    'support-one',
+    'umbrella-one',
+  ]);
+  // Invalid unit places are not read for declared ids either.
+  const invalid = fixture(t);
+  invalid.put('.plans/umbrella-one/plan.md', unitPlan('umbrella-one'));
+  invalid.put('.plans/work/plan.md', unitPlan('invalid-one'));
+  invalid.put('.plans/umbrella-one/bounded-one/deeper/plan.md', unitPlan('deep-one'));
+  assert.deepEqual([...declaredPlanIds(invalid.root).ids], ['umbrella-one']);
+});
+
+test('a unit directory named other than its Plan ID or named work is an identity issue', (t) => {
+  for (const [path, issue] of [
+    ['.plans/umbrella-one/plan.md', 'unit-name-mismatch'],
+    ['.plans/umbrella-one/bounded-one/plan.md', 'unit-name-mismatch'],
+    ['.plans/work/plan.md', 'unit-shape'],
+    ['.plans/umbrella-one/bounded-one/deeper/plan.md', 'unit-shape'],
+  ]) {
+    const { root, put } = fixture(t);
+    put('.plans/current.md');
+    put(path, unitPlan('other-one'));
+    const inventory = discoverPlans(root);
+    assert.ok(inventory.identityIssues.includes(issue), `${path}: ${inventory.identityIssues}`);
+    assert.deepEqual(inventory.plans, [], path);
+  }
+});
+
+// Regression control: holds before and after plan unit directories.
+test('fixed lifecycle and transition directories keep their rules', (t) => {
+  const { root, put } = fixture(t);
+  put('.plans/current.md');
+  put('.plans/finished/2026/old.md', unitPlan('old-one'));
+  put('.plans/cancelled/dropped.md', unitPlan('dropped-one', 'cancelled'));
+  put('.plans/supporting/umbrella-one/child-plan.md', unitPlan('child-one'));
+  put('.plans/supporting/umbrella-one/tool.sh', 'echo\n');
+  assert.equal(readPlan(root, '.plans/finished/2026/old.md').state, 'archived');
+  assert.equal(readPlan(root, '.plans/cancelled/dropped.md').state, 'archived');
+  assert.equal(readPlan(root, '.plans/supporting/umbrella-one/child-plan.md').state, 'active');
+  assert.ok(declaredPlanIds(root).ids.has('child-one'));
+  assert.deepEqual(
+    discoverPlans(root).plans.map((plan) => plan.path),
+    ['.plans/current.md'],
+  );
 });
 
 // plan-store reads the plans root from the workspace layout manifest when a function runs. A copy whose KNU binding

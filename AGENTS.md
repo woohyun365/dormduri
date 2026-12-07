@@ -43,8 +43,10 @@
   code(plan·lanes·contracts·lifecycle·performance, agent test는 `ci/agents`), `repo`는 의존성 상태 계약, `ops`는 손으로 돌리는
   측정·운영 도구다
 - `.local-docs`: Git에서 제외하는 legacy·개인 분석·과거 기록
-- `.artifacts`: Git에서 제외하는 실행 증거·script 출력; 구조와 보존 규칙은 `.artifacts/README.md`
-- `.plans`: host 공통 local 계획; lifecycle은 tracked session-continuity가 소유
+- `.artifacts`: Git에서 제외하는 script 출력·host runtime 기록·외부 참조; 자리는 `docs/development/agent-workflows/workspace-layout.md`,
+  보존 절차는 `.artifacts/README.md`
+- `.plans`: host 공통 local 계획 단위(`plan.md`와 증거 `work/`); 자리는 `workspace-layout.md`, lifecycle은 tracked
+  session-continuity가 소유
 
 ## 3. Canonical commands
 
@@ -133,7 +135,8 @@
 
 ## 9. Artifact responsibility
 
-- 로컬 검증 결과: `.artifacts/`(계획 증거 `plans/<umbrella Plan ID>/<bounded Plan ID>/`, script 기본 출력 `tools/<kind>/`)
+- 로컬 검증 결과: 계획 증거는 그 계획 단위 `work/`(`.plans/<umbrella Plan ID>/<bounded Plan ID>/work/`), script 기본 출력은
+  `.artifacts/tools/<kind>/`; 자리와 이행 중 옛 모양 계획의 자리는 `docs/development/agent-workflows/workspace-layout.md`
 - 장기 정책·아키텍처·운영 문서: `docs/`
 - CI 생성물: `${{ runner.temp }}` 아래 생성 후 `upload-artifact`
 - repository script는 `scripts/artifacts/paths.mjs`의 `resolveArtifactPath()`를 사용한다.

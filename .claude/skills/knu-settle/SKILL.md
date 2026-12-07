@@ -17,7 +17,7 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
 3. 독립 QA가 필요한 builder(template에 `reviewerTaskId: null`)는 판정 전에 `/knu-review`의 native subject 경로로 reviewer를
    정산하고 그 task id를 채웁니다. Reviewer 없는 researcher(template에 `quoteCheck: null`)는 첫 `settle` 결과의
    `quoteCheckResponsePath`(정산된 응답)를 `--response`로 `/knu-delegate`의 인용 대조를 실행하고, 그 출력 경로를 `quoteCheck`에
-   채웁니다. 출력은 저장소 안·native task evidence 밖 ignored 경로(예: 그 작업의 계획 증거 경로 `.artifacts/plans/<umbrella Plan ID>/<bounded Plan ID>/`. `.artifacts` 바로 아래 새 디렉터리는 layout guard가 `artifacts-unknown-child`로 막습니다)에 둡니다. 정산은 출력이 없거나 다른 task·응답을 가리키거나 응답에 없는 주장을 대조했으면 거부하고, 통과하면 결과의
+   채웁니다. 출력은 저장소 안·native task evidence 밖 ignored 경로(예: 그 작업의 계획 단위 `work/`인 `.plans/<umbrella Plan ID>/<bounded Plan ID>/work/`, 이행 중 옛 모양 계획은 [Workspace layout 이행](../../../docs/development/agent-workflows/workspace-layout.md#이행)의 옛 자리. `.artifacts` 바로 아래 새 디렉터리는 layout guard가 `artifacts-unknown-child`로 막습니다)에 둡니다. 정산은 출력이 없거나 다른 task·응답을 가리키거나 응답에 없는 주장을 대조했으면 거부하고, 통과하면 결과의
    `quoteCheck.candidates`(`found`)만 evidence 후보로, `excluded`는 사유와 함께 제외로 남깁니다.
 4. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native settle --task <taskId> --judgment <absolute-template-path>)`로 판정합니다.
 
@@ -28,7 +28,7 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
 ## Reviewer 종류
 
 - Native subject reviewer: 위와 같이 template을 채워 `--judgment`로 정산합니다. 결과 JSON은
-  `.artifacts/tools/claude-native/<taskId>/completion.json`의 응답에서 읽습니다.
+  `.artifacts/state/claude-native/<taskId>/completion.json`의 응답에서 읽습니다.
 - `parent-adjudication` reviewer: template이 없고 `--judgment`는 거부됩니다. Parent가 settle 결과의 `observationErrors`가
   비었는지(모델·변경 경로 포함)와 finding 재현으로 판정합니다. Helper가 reviewer prompt 첫 줄 `logHeader`의 snapshot을 대조해
   다르면 `review-snapshot-mismatch`를 넣습니다. 읽기 전용 reviewer는 의존 집합(read path·결속 입력·transcript가 보인 읽기)
@@ -52,7 +52,7 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
   digest와 다름, `snapshot`은 확인 실행 중 checkout이 바뀜입니다.
 - 기록만 남는 관측(이 기록만으로는 거부하지 않음): settle 결과의 `reviewInputOriginalsChanged`는 사본을 만든 뒤 바뀐 ignored 입력
   원본 경로입니다. Reviewer는 사본을 읽었으므로 거부하지 않습니다. 그 회차가 읽은 판은
-  `.artifacts/tools/claude-review-packets/<reviewId>.inputs/<원본 경로>`에 있으니 finding을 재현하거나 다음 회차 입력을 만들 때
+  `.artifacts/state/claude-review-packets/<reviewId>.inputs/<원본 경로>`에 있으니 finding을 재현하거나 다음 회차 입력을 만들 때
   지금 원본과 대조합니다. Reviewer의 Read·Grep·Glob이 바뀐 원본이나 그 상위 디렉터리를 path로 지목한 것이 관측되거나
   reviewer의 읽기를 가릴 수 없으면 기록이 아니라 `review-input-changed:<원본 경로>` 거부입니다(path 없는 검색과 저장소 root
   검색은 지목이 아님). `identityOutsideChanges`는 등록 뒤 바뀐 `scripts/agents/claude`·`scripts/agents/common` script 가운데 등록·정산
@@ -88,7 +88,7 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
   출력·같은 기록)을 쓰는 주장과 같은 문단의 주장을 한 번에 대조합니다. `raised`가 하나라도 있으면 그 문단 전체를 다시 대조한 뒤
   다음 회차를 요청합니다. 대조한 주장과 결과는 처분 근거 log에 남깁니다.
 - 1회차 그룹의 non-PASS 구성원은 그 구성원의 blocking finding(critical·high·medium)을 Parent가 재현해 볼 때만 기각할 수 있습니다.
-  재현 실행을 첫 줄이 그 회차 `logHeader`인 `.artifacts/` 로그로 남기고 `reason`에 그 경로를 backtick으로 적은 뒤 `rejected`로
+  재현 실행을 첫 줄이 그 회차 `logHeader`인 로그로 `.artifacts/` 아래나 계획 단위 `work/` 아래에 남기고 `reason`에 그 경로를 backtick으로 적은 뒤 `rejected`로
   둡니다. 재현되면 고친 뒤 `fixed`와 `fixRef`를 적고 같은 변경의 다음 회차로 갑니다. 리뷰 전 runner 출력은 재현 근거가
   아닙니다.
 - `notRun`이 있거나 blocking finding 없이 gap·`knownGaps`·low만 있는 구성원, gap·`knownGaps` 항목이 기각한 finding id를 적지 않은

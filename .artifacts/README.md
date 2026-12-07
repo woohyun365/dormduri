@@ -1,42 +1,35 @@
 # Local artifacts
 
-이 디렉터리는 계획 진행 증거와 저장소 script 출력의 공통 위치다. 특정 개발 도구·host의 설치 여부와 무관하며
-production runtime에서는 사용하지 않는다. 내용은 Git에서 제외하고 이 README와 `.gitignore`만 추적한다.
+이 디렉터리는 저장소 script 출력, host runtime 기록, 외부 참조의 위치다. 특정 개발 도구·host의 설치 여부와 무관하며
+production runtime에서는 사용하지 않는다. 내용은 Git에서 제외하고 이 README와 `.gitignore`만 추적한다. 계획 진행 증거는 그
+계획 단위의 `work/`에 둔다. 자리와 성격은 [Workspace layout manifest](../docs/development/agent-workflows/workspace-layout.md#위치-모델)가
+소유한다.
 
 ```text
 .artifacts/
-├── plans/<umbrella Plan ID>/<bounded Plan ID>/<phase|YYYY-MM-DD>/  # 계획 진행용 script·log·json·diff·screenshot·review 입력
-├── tools/<kind>/                                              # 저장소 script 기본 출력(build, infra, stress, ci-performance, claude-native …)
-└── references/<source>/                                       # 디자인 등 외부에서 받은 참조 자료
+├── tools/<kind>/        # 저장소 script 기본 출력(build, infra, stress, ci-performance, evidence-selector …)
+├── state/<kind>/        # host runtime 기록(claude-native, claude-review-packets, codex-native, edit-sensors)
+├── references/<source>/ # 디자인 등 외부에서 받은 참조 자료
+└── plans/               # 이행 중 옛 모양 계획의 증거(이동 묶음 뒤 없어짐)
 ```
 
 ## 배치 규칙
 
-- **계획 문서와 증거를 나눈다.** `.plans/`에는 계획 문서(Markdown)만 둔다. `.plans/supporting/`도 부모 계획에 딸린
-  상세·reference·하위 계획 문서만 소유한다. 계획을 진행하며 만든 script, log, JSON, diff, screenshot, review 입력은
-  `plans/…` 아래에 둔다. `.plans` lifecycle은
-  [Session continuity](../docs/development/agent-workflows/session-continuity.md)가 소유한다.
-- **Plan ID 두 단.** 첫 단은 가장 위 active index(umbrella)의 Plan ID, 둘째 단은 증거를 소유한 bounded plan의
-  Plan ID다. umbrella 자신의 증거는 `plans/<umbrella>/<umbrella>/`, umbrella가 없는 단독 계획은
-  `plans/<Plan ID>/<Plan ID>/`에 둔다. 더 깊은 계획 계층은 bounded 단으로 평탄화하고 그 아래는 phase나 날짜로 나눈다.
-- **계획 작업 하위 구조.** `<phase|YYYY-MM-DD>/` 아래 주제가 여럿이면 `<topic>/`을 한 단 더 둡니다. 그 아래는 다음 이름을 씁니다.
-  - `research/`: 근거 snapshot. 사실마다 출처를 달고, 확인하지 못한 것은 미검증으로 표시합니다.
-  - `plan-drafts/`: 계획 초안 staging, `SOURCE-MANIFEST.tsv`, promote 때 쓰는 `promote-receipt.json`입니다. 절차는
-    [Session continuity](../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)가 소유합니다.
-  - `review/`: 리뷰 입력이 들어갑니다. subject, runner script·로그, runner evidence입니다.
-  - `review-results/`: 회차별 `r<N>-result.json`, `r<N>-adjudication.json`, 재현 로그입니다. 정산 뒤에 쓰는 파일이므로
-    리뷰 read path 밖에 둡니다.
+- **계획 증거.** 계획을 진행하며 만든 script, log, JSON, diff, screenshot, review 입력·결과는 그 계획 단위의 `work/` 아래에
+  둔다. 위치 모델, `work/` 하위 구조와 작업 종류 이름, 이행 중 옛 모양 계획의 자리(`plans/…`)는
+  [Workspace layout manifest](../docs/development/agent-workflows/workspace-layout.md#위치-모델)가 소유한다. `.plans` lifecycle과
+  staging 절차는 [Session continuity](../docs/development/agent-workflows/session-continuity.md)가 소유한다.
 - **script 출력.** repository script는 `scripts/artifacts/paths.mjs`의 `resolveArtifactPath()`로 `tools/<kind>/`에
-  쓴다. `KNU_ARTIFACTS_DIR`은 이 `tools` 기본 위치를 대체하되, host runtime 기록(`claude-native/`,
-  `claude-review-packets/`, `codex-native/`)은 대체하지 않고 checkout 안 기본 위치에 남긴다. 저장소 밖 경로는 허용하고,
+  쓴다. `KNU_ARTIFACTS_DIR`은 이 `tools` 기본 위치를 대체하되, host runtime 기록(`state/<kind>/`)은 대체하지 않고
+  checkout 안 기본 위치에 남긴다. 저장소 밖 경로는 허용하고,
   저장소 안 경로는 작업 공간 manifest의 ignored root 아래만 허용하며 추적 경로는 거부한다. 경계와 manifest는
   [Workspace layout manifest](../docs/development/agent-workflows/workspace-layout.md#override)가 설명한다. 각 command의
   명시적 `--output`·전용 환경변수도 사용할 수 있다.
-- **Worktree 증거 회수.** Linked worktree를 지우기 전에는 그 checkout의 `plans/…` 증거만 가져온다. `tools/` 아래 runtime
-  기록(`claude-native/`, `claude-review-packets/` 등)은 그 checkout 경로에 묶여 다른 checkout에서 쓸 수 없고, 다른 checkout의
+- **Worktree 증거 회수.** Linked worktree를 지우기 전에는 그 checkout의 계획 증거(계획 단위 `work/`, 이행 중 `plans/…`)만
+  가져온다. `state/` 아래 runtime 기록은 그 checkout 경로에 묶여 다른 checkout에서 쓸 수 없고, 다른 checkout의
   `claude-native/`에 섞이면 그 checkout의 리뷰 연결 판정을 막을 수 있다. `.artifacts/` 전체를 복사하지 않는다. 보존이 필요하면
-  아래 저장소 밖 보관 절차로 `<archive>/artifacts/`에 옮긴다. `plans/…`는 review 입력 위치이고 review 입력 검사는 옮긴 native
-  기록(prompt·builder 응답·다른 reviewer 결과)을 알아보지 못하므로 그곳에 두지 않는다.
+  아래 저장소 밖 보관 절차로 `<archive>/artifacts/`에 옮긴다. 계획 증거 자리는 review 입력 위치이고 review 입력 검사는 옮긴
+  native 기록(prompt·builder 응답·다른 reviewer 결과)을 알아보지 못하므로 그곳에 두지 않는다.
 - **CI.** GitHub Actions는 checkout 내부가 아니라 `${{ runner.temp }}`에 evidence를 생성한 뒤 Actions artifact로
   업로드한다.
 - **secret 금지.** token, cookie, password, DB URL, webhook 등 secret 원문을 기록하지 않는다.
@@ -49,12 +42,8 @@ production runtime에서는 사용하지 않는다. 내용은 Git에서 제외�
 **명령을 다시 실행할 수 있다는 것과 당시 관측값을 다시 얻을 수 있다는 것은 다르다.** 확장자,
 파일 나이, 완료된 작업의 디렉터리라는 이유만으로 삭제 가능 여부를 결정하지 않는다.
 
-| 분류                        | 예시와 보존 조건                                                                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 현재 입력                   | 진행 중인 검증의 baseline, 승인된 결정의 유일한 근거. 현재 caller와 다음 작업의 인계가 해소되기 전 유지                               |
-| 재생성 가능한 출력          | generator/version, source commit·입력과 실행 명령이 확인된 schema·report. 재생성 확인, 필요한 참조 인계와 정리 권한 확인 후 제거 가능 |
-| 역사적 관측 원본            | provider job log, incident, 당시 CI 시간·메모리 측정, 시각적 비교 결과. 재실행은 새로운 관측이므로 필요한 원본을 별도 보존            |
-| 민감하거나 판단 불가한 자료 | 계정 캡처, credential 의심 파일, 소유권·재생성 방법이 불명확한 출력. 자동 열람·복사·압축·삭제를 보류하고 별도 disposition 확인        |
+분류 넷(현재 입력, 재생성 가능한 출력, 역사적 관측 원본, 민감하거나 판단 불가한 자료)과 그 예시·보존 조건은
+[Workspace layout manifest](../docs/development/agent-workflows/workspace-layout.md#보존)가 소유한다.
 
 작업별 manifest 또는 기존 evidence summary에 owner/용도, source commit·수집 시점·도구 버전, 분류,
 현재 참조, 보존 종료 조건과 다음 조치를 기록한다. 재생성 가능 분류에는 실행 명령과 필요한 비밀값 없는 입력

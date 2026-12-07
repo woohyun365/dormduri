@@ -23,7 +23,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { resolveArtifactPath } from '../../artifacts/paths.mjs';
+import { readableEvidencePath, resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { readAdjudicationRecords, resultFindingIds } from '../common/review-adjudication.mjs';
 import { buildLedger } from '../common/review-ledger.mjs';
 import { REGISTRATION_SCHEMA } from './task-registry.mjs';
@@ -74,7 +74,8 @@ function subjectSize(directory, reviewId) {
 function readResult(root, adjudication, taskId) {
   const review = adjudication.record.reviews.find((entry) => entry?.taskId === taskId);
   try {
-    const result = readJson(resolve(root, review.resultPath));
+    // A result a move bundle relocated is read at its new place (readableEvidencePath, during the transition).
+    const result = readJson(resolve(root, readableEvidencePath(root, review.resultPath)));
     return typeof result?.verdict === 'string' && Array.isArray(result.findings) ? result : null;
   } catch {
     return null;

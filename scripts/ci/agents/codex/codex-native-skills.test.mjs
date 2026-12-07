@@ -190,7 +190,7 @@ test('knu-review is the code review entry with automatic criteria and advisory h
 // F5: review-run saves the context input record and its two extracts under the session directory (step 2 names them),
 // step 3 puts every `inputs[].path` in the reviewer read scope, and each input kind the module emits is named by both
 // host documents (this skill's step 2 and the Claude same-host-review input paragraph).
-const SESSION_DIR = '.artifacts/tools/codex-native/<sessionId>/';
+const SESSION_DIR = '.artifacts/state/codex-native/<sessionId>/';
 // What each host document names for an input kind; a kind the module adds without a row here fails the test.
 const KIND_TEXT = {
   intent: 'intent',

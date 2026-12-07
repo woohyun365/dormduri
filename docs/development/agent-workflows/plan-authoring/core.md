@@ -162,7 +162,8 @@ classification으로 범위와 권한을 확인하며, 문서 길이만으로 �
 | Readiness 발견사항에 독립 수정 owner·검증·rollback 경계가 필요 | 위 plan-graph 규칙에 따라 별도 bounded plan으로 연결 |
 
 Supporting은 계획 문서(Markdown)만 소유합니다. 계획을 진행하며 만든 script·log·JSON·diff·screenshot·review 입력은 실행
-증거이므로 [Artifact 배치 규칙](../../../../.artifacts/README.md#배치-규칙)에 따라 `.artifacts/plans/` 아래 Plan ID 경로에 둡니다.
+증거이므로 [위치 모델](../workspace-layout.md#위치-모델)에 따라 그 계획 단위의 `work/`에 둡니다(이행 중 옛 모양 계획은
+[이행](../workspace-layout.md#이행)).
 작업별 상세 문서의 로컬 배치는 아래 Session continuity를 따릅니다. 디렉터리 위치는 문서 유형이나 승인 상태를
 결정하지 않습니다. 단순 상세 문서는 별도 completion clock을 만들지 않고, 독립 plan은 자신의 Plan ID·status·
 readiness·acceptance·rollback을 소유합니다. 독립 작업의 실행 순서는 실제 dependency로 정하며 모두 successor로 간주하지

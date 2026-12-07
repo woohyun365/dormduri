@@ -20,8 +20,10 @@ import {
 import { join, resolve, dirname, relative, basename, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { resolveArtifactPath } from '../../artifacts/paths.mjs';
+import { readableEvidencePath, resolveArtifactPath } from '../../artifacts/paths.mjs';
+import { unitWorkDirectory } from '../../artifacts/workspace-layout.mjs';
 import { validateAdapterReview, validateCrossModelPacket } from '../common/index.mjs';
+import { PLAN_ROOT } from '../common/plan-store.mjs';
 import { quoteCheckSettlement } from '../common/quote-check.mjs';
 import { resultFindingIds, validateAdjudication } from '../common/review-adjudication.mjs';
 import { checkOpenPackets } from './review-packet-open.mjs';
@@ -121,9 +123,18 @@ function sameSubjectResponse(root, path, text) {
     readFileSync(absolute, 'utf8') === text
   );
 }
+// The roots review evidence stays under: runner outputs and their coverage, a reproduction log and a result's output
+// boundary (OSS-SCAFFOLD P1d, Owner 4.1). Returns `.artifacts` for a path under .artifacts/, the work directory of the
+// plan unit a path stays under, or null. Only a path under the plans root reads the plan unit rule (the manifest).
+export const REVIEW_EVIDENCE_ROOT = '.artifacts';
+export function reviewEvidenceRoot(path) {
+  if (typeof path !== 'string') return null;
+  if (path.startsWith(`${REVIEW_EVIDENCE_ROOT}/`)) return REVIEW_EVIDENCE_ROOT;
+  return path.startsWith(`${PLAN_ROOT}/`) ? unitWorkDirectory(path) : null;
+}
 // Task records, completions and transcripts hold prompts and builder responses. A review path must
 // not reach them under another case (case-insensitive filesystems), through a symlink, or through a
-// directory under .artifacts that links into them, however deep or through linked directories.
+// directory under a review evidence root that links into them, however deep or through linked directories.
 export function isClaudeNativeEvidencePath(root, path) {
   const base = relative(root, resolveArtifactPath(root, ['claude-native'], {})).toLowerCase();
   const inside = (candidate) => {
@@ -136,7 +147,8 @@ export function isClaudeNativeEvidencePath(root, path) {
   const realRoot = realpathSync(root);
   const target = realpathSync(absolute);
   if (inside(relative(realRoot, target))) return true;
-  if (!path.toLowerCase().startsWith('.artifacts/') || !statSync(target).isDirectory())
+  // A file write a hook guards is no directory, so it never reaches the plan unit rule.
+  if (!statSync(target).isDirectory() || reviewEvidenceRoot(path.toLowerCase()) === null)
     return false;
   // Each real directory is scanned once, so a link cycle ends.
   const seen = new Set();
@@ -294,7 +306,7 @@ export function claudeReviewInputs(root, readPaths) {
       if (
         (ignoredReadPath || REVIEW_INPUT_RECORD_DIRS.some((dir) => path.startsWith(dir))) &&
         !path.startsWith(helperDir) &&
-        !(path.startsWith('.artifacts/') && isClaudeNativeEvidencePath(root, path))
+        !(reviewEvidenceRoot(path) !== null && isClaudeNativeEvidencePath(root, path))
       )
         paths.add(path);
   }
@@ -2666,11 +2678,11 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 // An id counts only as a whole token: m2-F1 does not name m2-F10.
 const namesId = (text, id) =>
   new RegExp(`(?:^|[^A-Za-z0-9-])${escapeRegExp(id)}(?![A-Za-z0-9-])`, 'u').test(text);
-// A rejection is bound when its reason cites, in backticks, a reproduction log under .artifacts/ whose
-// first line is this builder's snapshot header. A native record or a packet runner output (the
-// evidence the review already saw) is not a reproduction, under another spelling of its path or as
-// a byte-identical copy either (any spelling of the same file has the same bytes); an edited copy is
-// the Parent's responsibility.
+// A rejection is bound when its reason cites, in backticks, a reproduction log under a review evidence root
+// (.artifacts/ or a plan unit's work directory) whose first line is this builder's snapshot header. A
+// native record or a packet runner output (the evidence the review already saw) is not a reproduction,
+// under another spelling of its path or as a byte-identical copy either (any spelling of the same file
+// has the same bytes); an edited copy is the Parent's responsibility.
 function runnerOutputDigests(root, paths) {
   const digests = new Set();
   for (const path of paths)
@@ -2681,8 +2693,17 @@ function runnerOutputDigests(root, paths) {
     }
   return digests;
 }
+// Each root is matched on its own, so a path under the plans root never changes which .artifacts/ path is cited.
+const CITED_EVIDENCE = [
+  /`(\.artifacts\/[^`\s]+)`/gu,
+  new RegExp(`\`(${escapeRegExp(PLAN_ROOT)}/[^\`\\s]+)\``, 'gu'),
+];
+const citedEvidence = (reason) =>
+  CITED_EVIDENCE.flatMap((pattern) => [...String(reason ?? '').matchAll(pattern)])
+    .map(([, path]) => path)
+    .filter((path) => reviewEvidenceRoot(path) !== null);
 function boundRejection(root, reason, header, runnerOutputs) {
-  return [...String(reason ?? '').matchAll(/`(\.artifacts\/[^`\s]+)`/gu)].some(([, path]) => {
+  return citedEvidence(reason).some((path) => {
     try {
       const bytes = readFileSync(adjudicationFile(root, path));
       if (runnerOutputs.has(hash(bytes))) return false;
@@ -2734,14 +2755,19 @@ function reviewGroupErrors(root, { linked, siblings, reviewAdjudication, finalSn
   const delivered = counted.filter((member) => member.result);
   let record;
   const resultFiles = new Map();
+  // The record and the results it names are read at their new place when a move bundle relocated them.
   try {
-    record = JSON.parse(readFileSync(adjudicationFile(root, reviewAdjudication), 'utf8'));
+    record = JSON.parse(
+      readFileSync(adjudicationFile(root, readableEvidencePath(root, reviewAdjudication)), 'utf8'),
+    );
     check(record && typeof record === 'object' && !Array.isArray(record), 'not a JSON object');
   } catch (error) {
     return [`review-adjudication-invalid: ${error.message}`];
   }
   const violations = validateAdjudication(record, (resultPath) => {
-    const value = JSON.parse(readFileSync(adjudicationFile(root, resultPath), 'utf8'));
+    const value = JSON.parse(
+      readFileSync(adjudicationFile(root, readableEvidencePath(root, resultPath)), 'utf8'),
+    );
     resultFiles.set(resultPath, value);
     return value;
   });

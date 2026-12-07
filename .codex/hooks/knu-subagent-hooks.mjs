@@ -23,8 +23,8 @@ import { fileURLToPath } from 'node:url';
 export const HOOK_RECORD_SCHEMA = 'knu-codex-subagent-hook/v1';
 export const RECORD_DIRECTORY = '.codex/state/knu-subagent-hooks';
 // task-registry.mjs writes `<task name>.json`, `<task name>.accepted.json` and `<task name>.released.json` per Parent
-// session here.
-export const REGISTRY_DIRECTORY = '.artifacts/tools/codex-native';
+// session here, in the runtime state root that children can write; the hook records above stay in the protected place.
+export const REGISTRY_DIRECTORY = '.artifacts/state/codex-native';
 const REGISTRATION_SCHEMA = 'knu-codex-task-registration/v1';
 const ACCEPTANCE_SCHEMA = 'knu-codex-task-acceptance/v1';
 const RELEASE_SCHEMA = 'knu-codex-task-release/v1';

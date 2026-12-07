@@ -34,15 +34,15 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
    `out-directory-not-ignored`로 파일을 쓰지 않고 실패합니다(저장소 밖 디렉터리는 그대로 받음). `binding-values-invalid`·`context-output-*`는
    [등록·리뷰 거부 해소](../../../docs/development/troubleshooting/tooling/claude-native-registration-and-review-rejections.md#해결)를 따릅니다.
    `review`와 등록, 기준 선택·리뷰어 입력 CLI를 따로 실행하는 경로도 그대로 동작합니다.
-2. 기록을 확인합니다. 기준 문서 선택은 `.artifacts/tools/codex-native/<sessionId>/<reviewId>.criteria.json`에 남고, 선택 규칙은
+2. 기록을 확인합니다. 기준 문서 선택은 `.artifacts/state/codex-native/<sessionId>/<reviewId>.criteria.json`에 남고, 선택 규칙은
    Claude 진입점과 같은 [자동 선택](../../../docs/development/agent-workflows/review-criteria/README.md#자동-선택)입니다. 기록의
    `documents`(문서·항목과 선택 이유), `documentCount`·`itemCount`가 그 리뷰의 기록입니다. `unmatchedPaths`의 경로는 기준 없이
    리뷰되므로 spawn 전에 확인하고, override한 기록에는 자동 선택 결과(`automatic`)도 남습니다. 리뷰어 입력은
-   `.artifacts/tools/codex-native/<sessionId>/<reviewId>.context.json`의 `inputs`(intent·결정 기록·정책 문서·binding 행 추출·초안 절
+   `.artifacts/state/codex-native/<sessionId>/<reviewId>.context.json`의 `inputs`(intent·결정 기록·정책 문서·binding 행 추출·초안 절
    추출과 포함 이유)이고 [리뷰어 입력](../../../docs/development/agent-workflows/review-criteria/README.md#리뷰어-입력)을 따릅니다.
    고른 기준 문서에 걸린 binding `## 고른 값`·`## 저장소 규약` 행은
-   `.artifacts/tools/codex-native/<sessionId>/<reviewId>.binding.md`에(걸린 행이 없으면 파일을 만들지 않음), 초안의 `## Lifecycle`
-   절만 `.artifacts/tools/codex-native/<sessionId>/<reviewId>.lifecycle.md`에 남습니다.
+   `.artifacts/state/codex-native/<sessionId>/<reviewId>.binding.md`에(걸린 행이 없으면 파일을 만들지 않음), 초안의 `## Lifecycle`
+   절만 `.artifacts/state/codex-native/<sessionId>/<reviewId>.lifecycle.md`에 남습니다.
 3. 1단계 전에 실행한 [Dispatch 전 단계](#dispatch-전-단계)의 기록을 QA packet `commands`에 넣습니다. 증거 요약을 쓴 회차는
    `review-run.json`의 `evidenceSummary` 값으로 `commands` 첫 줄에 `KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<path> sha256:<digest>`를 두고
    (`<path>`는 `path`, `sha256:<digest>`는 `digest` 그대로), 판정 지시에 "record 원출력보다 요약을 먼저 읽고, 원출력은 exit 0이 아니거나 실패한 record의

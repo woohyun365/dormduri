@@ -57,7 +57,7 @@ export function codexReviewRegistry(temporary) {
     mkdirSync(dirname(resolve(root, path)), { recursive: true });
     writeFileSync(resolve(root, path), typeof value === 'string' ? value : JSON.stringify(value));
   };
-  const registry = `.artifacts/tools/codex-native/${SESSION}`;
+  const registry = `.artifacts/state/codex-native/${SESSION}`;
   for (const round of [1, 2, 3]) {
     const { accepted, ...record } = registration(round, round < 3);
     write(`${registry}/review_tok1_${round}.json`, record);

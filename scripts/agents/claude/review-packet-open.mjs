@@ -143,9 +143,15 @@ function boundKeys(manifest) {
 
 const binds = (key, path) => path === '' || key === path || key.startsWith(`${path}/`);
 
-export function checkOpenPackets({ root, paths, now = Date.now() }) {
-  const packets = resolveArtifactPath(root, ['claude-review-packets'], {});
-  const registry = resolveArtifactPath(root, ['claude-native'], {});
+// `packets` and `registry` name other directories of the same kinds: the move tool reads them at their place before
+// a move bundle (scripts/artifacts/workspace-move.mjs).
+export function checkOpenPackets({
+  root,
+  paths,
+  now = Date.now(),
+  packets = resolveArtifactPath(root, ['claude-review-packets'], {}),
+  registry = resolveArtifactPath(root, ['claude-native'], {}),
+}) {
   const { byReview, counts } = reviewerTasks(root, registry, now);
   const listed = [];
   let unreadableInputs = 0;

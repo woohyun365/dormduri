@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-import { main } from '../../../agents/common/review-adjudication.mjs';
+import { main, readAdjudicationRecords } from '../../../agents/common/review-adjudication.mjs';
+import { PLAN_ROOT } from '../../../agents/common/plan-store.mjs';
 
 const tool = resolve(import.meta.dirname, '../../../agents/common/review-adjudication.mjs');
 const temporary = [];
@@ -464,4 +465,57 @@ test('the repository root is neither a fixRef path nor a parent-checked log path
       { code: 1, kinds: ['missing-reason:task-u#u0'] },
       `parent-checked missing-reason: ${span}`,
     );
+});
+
+// A record keeps the result paths it was written with when a move bundle relocates the results (OSS-SCAFFOLD P1d, Owner
+// 4.4·4.5): M0 moves the runtime kinds below the state root, M1 moves plan evidence into its plan unit's work directory.
+test('result paths written before M0 or M1 are read at their new place by the check and the ledger reader (P1d 5d RED 2)', () => {
+  const root = fixture({});
+  const write = (path, value) => {
+    mkdirSync(resolve(root, path, '..'), { recursive: true });
+    writeFileSync(resolve(root, path), typeof value === 'string' ? value : JSON.stringify(value));
+  };
+  const work = `${PLAN_ROOT}/umbrella-one/bounded-one/work`;
+  const record = (taskId, resultPath) => ({
+    schema: 'review-adjudication/v1',
+    subject: `moved-${taskId}`,
+    round: 1,
+    reviews: [{ taskId, resultPath }],
+    findings: [{ id: `${taskId}#0`, severity: 'medium', disposition: 'fixed', fixRef: DIGEST }],
+  });
+  const result = { verdict: 'FAIL', findings: [finding('medium')] };
+  // M1 moved the unit evidence; M0 moved the runtime packet directory.
+  write(`${work}/r1-result.json`, result);
+  write(
+    `${work}/r1-m1-adjudication.json`,
+    record('task-m1', '.artifacts/plans/umbrella-one/bounded-one/r1-result.json'),
+  );
+  write('.artifacts/state/claude-review-packets/abcd1234-0123abcd.result.json', result);
+  write(
+    `${work}/r1-m0-adjudication.json`,
+    record('task-m0', '.artifacts/tools/claude-review-packets/abcd1234-0123abcd.result.json'),
+  );
+  // Regression: a result still at its old place is read there, not from a copy at the new place.
+  write('.artifacts/plans/umbrella-one/bounded-two/r1-result.json', result);
+  write(`${PLAN_ROOT}/umbrella-one/bounded-two/work/r1-result.json`, '{');
+  write(
+    `${work}/r1-kept-adjudication.json`,
+    record('task-kept', '.artifacts/plans/umbrella-one/bounded-two/r1-result.json'),
+  );
+  const files = ['m1', 'm0', 'kept'].map((name) => `${work}/r1-${name}-adjudication.json`);
+  const cli = run(['--json', '--root', root, ...files], root);
+  assert.equal(cli.code, 0, `P1d 5d RED 2: ${cli.out}`);
+  const read = readAdjudicationRecords(root, [resolve(root, work)]);
+  assert.deepEqual([read.violations, read.legacy.records], [[], 0], 'P1d 5d RED 2: ledger reader');
+  // Regression: a result at neither place stays unreadable.
+  write(
+    `${work}/r1-none-adjudication.json`,
+    record('task-none', '.artifacts/plans/umbrella-one/bounded-three/r1-result.json'),
+  );
+  const none = run(['--json', '--root', root, `${work}/r1-none-adjudication.json`], root);
+  assert.equal(none.code, 1);
+  assert.ok(
+    json(none.out).violations.some(({ kind }) => kind === 'result-unreadable'),
+    none.out,
+  );
 });

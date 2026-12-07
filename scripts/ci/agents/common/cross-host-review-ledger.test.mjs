@@ -17,12 +17,12 @@ test('the common summary counts Claude and Codex rows together (P6 ② RED 5)', 
   const claudeRoot = resolve(import.meta.dirname, '../claude/fixtures/review-ledger');
   const claude = readClaudeReviewRows({
     root: claudeRoot,
-    registry: resolve(claudeRoot, '.artifacts/tools/claude-native'),
+    registry: resolve(claudeRoot, '.artifacts/state/claude-native'),
     adjudicationDirectories: [resolve(claudeRoot, 'evidence')],
   });
   const codex = readCodexReviewRows({
     root,
-    registry: resolve(root, '.artifacts/tools/codex-native'),
+    registry: resolve(root, '.artifacts/state/codex-native'),
     adjudicationDirectories: [resolve(root, 'evidence')],
   });
   const ledger = buildLedger([...claude.rows, ...codex.rows]);

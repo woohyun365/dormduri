@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -391,7 +392,7 @@ test('the installed hook reads registrations and acceptances from the session re
       ? null
       : JSON.parse(result.stdout).hookSpecificOutput.permissionDecisionReason;
   };
-  const directory = join(root, '.artifacts/tools/codex-native', SESSION);
+  const directory = join(root, '.artifacts/state/codex-native', SESSION);
 
   assert.match(reason(run(spawnCall())), /registration-missing/u);
   mkdirSync(directory, { recursive: true });
@@ -401,7 +402,7 @@ test('the installed hook reads registrations and acceptances from the session re
   assert.match(reason(run(spawnCall({ task_name: 'lane_bad_disp1' }))), /registration-invalid/u);
   // A task name that is not a V2 name never reaches the file system, even where a matching file sits.
   writeFileSync(
-    join(root, '.artifacts/tools/codex-native/lane_one_disp1.json'),
+    join(root, '.artifacts/state/codex-native/lane_one_disp1.json'),
     JSON.stringify(laneRegistration({ taskName: '../lane_one_disp1' })),
   );
   assert.match(reason(run(spawnCall({ task_name: '../lane_one_disp1' }))), /registration-missing/u);
@@ -813,7 +814,7 @@ test('acceptance writes a record for a completed task once and refuses a retry a
     () => registerDispatch({ root, sessionId: SESSION, dispatch: laneDispatch({ retry: true }) }),
     /lane-accepted/u,
   );
-  const retryDirectory = join(root, '.artifacts/tools/codex-native', SESSION);
+  const retryDirectory = join(root, '.artifacts/state/codex-native', SESSION);
   writeFileSync(
     join(retryDirectory, 'lane_one_disp1_retry.json'),
     JSON.stringify(
@@ -902,7 +903,7 @@ test('a reviewer child is accepted on the review role and model of its registrat
   assert.equal(accepted.accepted, true, JSON.stringify(accepted));
   assert.equal(accepted.acceptance.kind, 'review');
   // A review registration file whose fields do not spell its task name is not that reviewer's registration.
-  const directory = join(root, '.artifacts/tools/codex-native', SESSION);
+  const directory = join(root, '.artifacts/state/codex-native', SESSION);
   for (const [taskName, registration] of [
     ['review_disp1_2', { ...reviewRegistration({ round: 2 }), reviewId: 'review-disp1-1' }],
     ['review_disp1_3', { ...reviewRegistration({ round: 3 }), round: 1 }],
@@ -934,7 +935,7 @@ test('the registry command registers a dispatch file and accepts a task against 
   assert.equal(registered.exitCode, 0, registered.stdout);
   // The digest lets the Parent compare the seal and the acceptance with what it registered.
   const registeredText = readFileSync(
-    join(root, '.artifacts/tools/codex-native', SESSION, 'lane_one_disp1.json'),
+    join(root, '.artifacts/state/codex-native', SESSION, 'lane_one_disp1.json'),
     'utf8',
   );
   assert.deepEqual(JSON.parse(registered.stdout), {
@@ -1123,7 +1124,7 @@ test('the registry command releases an ended task against the session hook recor
   assert.equal(JSON.parse(released.stdout).released, true);
   assert.ok(
     existsSync(
-      join(root, '.artifacts/tools/codex-native', SESSION, 'lane_one_disp1.released.json'),
+      join(root, '.artifacts/state/codex-native', SESSION, 'lane_one_disp1.released.json'),
     ),
   );
   for (const bad of [
@@ -1241,4 +1242,37 @@ test('G24·G26: codex:register gates a round 4 review dispatch on its table fiel
   register(lower, 'lower')();
   assert.throws(register(lower, 'lower-again'), /task already registered/u);
   assert.throws(register(withField, 'field-again'), /task already registered/u);
+});
+
+// A table built before M1 moved the token's records into the plan unit's work directory still registers round 4: the
+// check reads each listed record at its new place with the same digest (OSS-SCAFFOLD P1d, Owner 4.6).
+test('codex:register takes a round 4 table built before M1 moved its records (P1d 5d RED 4)', async (t) => {
+  const { createReviewDispatch, runRegistryCommand } = await registry();
+  const { buildStopAnalysis } = await stopModule();
+  const { PLAN_ROOT } = await import('../../../agents/common/plan-store.mjs');
+  const root = mkdtempSync(join(tmpdir(), 'knu-stop-moved-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const token = 'stopmov4';
+  const old = join(root, '.artifacts/plans/umbrella-one/bounded-one');
+  const built = buildStopAnalysis(stopRecords(old, token, ['PASS', 'FAIL', 'FAIL']), { root });
+  assert.deepEqual(built.issues, []);
+  writeFileSync(join(old, 'r3-stop-analysis.json'), JSON.stringify(built.table));
+  const work = join(root, PLAN_ROOT, 'umbrella-one/bounded-one/work');
+  mkdirSync(join(work, '..'), { recursive: true });
+  renameSync(old, work);
+  const table = join(work, 'r3-stop-analysis.json');
+  const file = join(root, 'dispatch.json');
+  writeFileSync(
+    file,
+    JSON.stringify(
+      createReviewDispatch({
+        laneIds: ['lane-one'],
+        dispatchToken: token,
+        round: 4,
+        stopAnalysis: { path: table, digest: sha256(readFileSync(table, 'utf8')) },
+      }),
+    ),
+  );
+  const run = runRegistryCommand(['register', '--dispatch', file, '--session', SESSION], { root });
+  assert.equal(run.exitCode, 0, `P1d 5d RED 4: ${run.stdout}`);
 });

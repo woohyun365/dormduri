@@ -76,7 +76,7 @@ test('the CLI prints the count, records a review-point warning for a session and
   const run = (...args) =>
     spawnSync(process.execPath, [MODULE, '--root', root, ...args], { encoding: 'utf8' });
   const records = () => {
-    const file = join(root, '.artifacts/tools/edit-sensors', `${SESSION}.jsonl`);
+    const file = join(root, '.artifacts/state/edit-sensors', `${SESSION}.jsonl`);
     return existsSync(file)
       ? readFileSync(file, 'utf8')
           .trim()
