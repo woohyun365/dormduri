@@ -237,6 +237,33 @@ test('a unit-shaped plan gets its work below the unit work directory and an old-
   }
 });
 
+// Only a regular plan file in a unit place makes a unit: a file in a work directory and a symlinked plan file are no
+// plan file, so the plan keeps the evidence root (OSS-SCAFFOLD P1d).
+test('a plan file inside a work directory or behind a symlink does not make a unit (P1d 6 regression)', async () => {
+  const { scaffold } = await scaffoldModule();
+  const root = fixture();
+  try {
+    const plan = (id) => `# ${id}\n\n- Plan ID: ${id}\n- Status: active\n\n## Work\n`;
+    write(root, `${PLANS}/unit-umbrella/plan.md`, plan('unit-umbrella'));
+    write(root, `${PLANS}/unit-umbrella/work/plan.md`, 'work evidence\n');
+    write(root, `${ARTIFACTS}/linked-plan.md`, plan('linked'));
+    mkdirSync(resolve(root, PLANS, 'unit-umbrella/linked'));
+    symlinkSync(
+      resolve(root, ARTIFACTS, 'linked-plan.md'),
+      resolve(root, PLANS, 'unit-umbrella/linked/plan.md'),
+    );
+    const inputs = { umbrella: 'unit-umbrella', phase: 'p1' };
+    assert.deepEqual(scaffold(root, 'research', { ...inputs, plan: 'work' }).directories, [
+      `${EVIDENCE}/unit-umbrella/work/p1/research`,
+    ]);
+    assert.deepEqual(scaffold(root, 'research', { ...inputs, plan: 'linked' }).directories, [
+      `${EVIDENCE}/unit-umbrella/linked/p1/research`,
+    ]);
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
 test('a second run creates nothing; only created differs from the first output and later runs repeat it', async () => {
   const { scaffold } = await scaffoldModule();
   const root = fixture();

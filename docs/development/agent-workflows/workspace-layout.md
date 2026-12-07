@@ -101,15 +101,18 @@ archive처럼 규칙 밖 이동은 풀지 않는다. 두 자리 모두 없으면
 
 ## 작업 종류
 
-core의 `workKinds`는 계획 증거 phase 디렉터리(`<umbrella>/<bounded>/<phase|YYYY-MM-DD>/[<topic>/]`) 아래에 작업 종류마다
-만들 디렉터리를 정한다. `id`, `purpose`, `directories`(phase 디렉터리 상대 template, 비면 phase 디렉터리 자체)이고,
+core의 `workKinds`는 계획의 phase 디렉터리(`<phase|YYYY-MM-DD>/[<topic>/]`) 아래에 작업 종류마다 만들 디렉터리를
+정한다. `id`, `purpose`, `directories`(phase 디렉터리 상대 template, 비면 phase 디렉터리 자체)이고,
 template의 `{name}`은 `workNames`의 입력이다. `workNames`는 입력 이름마다 한 디렉터리 이름의 문법(앞뒤를 고정한
 정규식)을 두며 `phase`·`topic`은 반드시 있다.
 
 [`scaffold.mjs`](../../../scripts/artifacts/scaffold.mjs)(`pnpm scaffold -- <kind> --umbrella <Plan ID> --plan <Plan ID>
---phase <phase> [--topic <topic>] [--<입력> <값>…]`)가 binding root `artifact-plans` 아래에 이 디렉터리를 만든다. 계획
-증거의 위치는 이 manifest root가 정한다. `resolveArtifactPath()`는 script 출력 위치(`tools/<kind>/`)만 계산하므로 scaffold는
-그것을 쓰지 않는다.
+--phase <phase> [--topic <topic>] [--<입력> <값>…]`)가 phase 디렉터리와 이 디렉터리를 만든다. 단위 모양 계획은 그 단위의
+작업 디렉터리(`<plans root>/<umbrella>[/<bounded>]/work/`) 아래, 이행 중 옛 모양 계획은 binding root `artifact-plans`의
+`<umbrella>/<bounded>/` 아래다. 단위 모양은 단위 자리(고정 lifecycle·이행·`work` 디렉터리가 아닌 곳)에 일반 파일인 계획 파일
+(`planUnits.planFile`)이 있는 경우이고, bounded가 umbrella와 같으면 umbrella 단위다. symlink 계획 파일과 `work` 안의 파일은
+계획 파일이 아니다. 계획 증거의 위치는 이 manifest 값이 정한다. `resolveArtifactPath()`는 script 출력 위치(`tools/<kind>/`)만
+계산하므로 scaffold는 그것을 쓰지 않는다.
 
 - 디렉터리만 만들고 파일은 쓰지 않는다. 있으면 누락분만 만든다. 같은 입력이면 같은 경로를 만들고, 출력은 이번 실행에서
   만든 디렉터리 목록(`created`)만 첫 실행과 다르다. 그 뒤 실행의 출력은 같다.
@@ -132,8 +135,9 @@ tracked root(`.gitignore`, `config.json`, `baselines/`, `plans/`, vendored 모�
 달라도 거부한다.
 
 - `.htyc/.gitignore`: `/*` 뒤에 manifest 순서로 그 모드의 tracked root와 ignored root의 `trackedFiles`를 다시 연다. managed에는
-  `!/vendor/`가 없고 `--plans ignored`는 `!/plans/`를 뺀다. 파일이 있고 규칙이 다르면 덮지 않고 거부한다(줄 끝 CRLF·LF 차이는
-  같은 규칙이다).
+  `!/vendor/`가 없고 `--plans ignored`는 `!/plans/`를 뺀다. 맨 끝 `plans/**/work/`는 `plans` 추적 여부와 상관없이 모든 계획
+  단위의 작업 디렉터리를 Git에서 뺀다. 파일이 있고 규칙이 다르면 덮지 않고 거부한다(줄 끝 CRLF·LF 차이는 같은 규칙이다). 이
+  마지막 규칙이 없는 기존 파일도 거부되므로 그 줄을 손으로 더한다.
 - `indexReadme` 디렉터리(`docs/product/`, `docs/policies/`, `docs/architecture/`)의 `README.md`: 없을 때만 목적 제목, 같은
   규칙은 한 문서만 소유한다는 문장, 문서·상태·소유 규칙 색인 표를 만든다. 있으면 그대로 둔다.
 - 경로가 symlink를 지나면 거부하고, 모든 검사가 끝난 뒤에 쓴다. 같은 입력이면 같은 결과이고 출력은 `created`·`kept`만 첫

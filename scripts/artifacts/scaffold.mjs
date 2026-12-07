@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 
 // Core scaffold: creates the directories of one work kind below a plan's phase directory, from the workspace layout
-// manifest (core `workKinds` and `workNames`, binding root `artifact-plans`). Directories only, never a file.
-// `consumer` writes the files of a consumer repository's workspace from the core default instead: the workspace
-// .gitignore and the missing index READMEs of the product document directories. Field meanings:
+// manifest (core `workKinds`, `workNames` and `planUnits`). A unit-shaped plan gets its phase directory below its unit's
+// work directory; during the transition a plan in the old shape keeps it below the binding root `artifact-plans`.
+// Directories only, never a file. `consumer` writes the files of a consumer repository's workspace from the core default
+// instead: the workspace .gitignore and the missing index READMEs of the product document directories. Field meanings:
 // docs/development/agent-workflows/workspace-layout.md
 //
 // Usage: pnpm scaffold -- <kind> --umbrella <Plan ID> --plan <Plan ID> --phase <phase|YYYY-MM-DD> [--topic <topic>]
@@ -28,6 +29,8 @@ import {
   BINDING_FILE,
   CONSUMER_COMMAND,
   loadWorkspaceLayout,
+  planDirectoryPlace,
+  planUnitRule,
   WORK_NAME_PLACEHOLDER,
   workspaceRoot,
 } from './workspace-layout.mjs';
@@ -69,9 +72,10 @@ export function checkIgnore(root, layout = loadWorkspaceLayout()) {
   });
 }
 
-// Creates `<artifact-plans>/<umbrella>/<plan>/<phase>/[<topic>/]` and the kind's directories below it, only what is
-// missing. Every check runs before the first directory is made. A work name rule applies to a directory scaffold
-// creates; an existing directory keeps its historical name.
+// Creates `<phase>/[<topic>/]` and the kind's directories below it, only what is missing: below
+// `<plans root>/<umbrella>[/<plan>]/work/` when that unit holds its plan file (the umbrella's own plan when plan and
+// umbrella are the same), else below `<artifact-plans>/<umbrella>/<plan>/`. Every check runs before the first directory
+// is made. A work name rule applies to a directory scaffold creates; an existing directory keeps its historical name.
 export function scaffold(root, kind, inputs, { layout = loadWorkspaceLayout() } = {}) {
   const entry = layout.core.workKinds.find((candidate) => candidate.id === kind);
   if (!entry)
@@ -92,11 +96,22 @@ export function scaffold(root, kind, inputs, { layout = loadWorkspaceLayout() } 
       `umbrella ${inputs.umbrella} is not a Plan ID declared under ${workspaceRoot('plans', layout).path}/`,
     );
 
-  const evidence = workspaceRoot('artifact-plans', layout).path;
+  const repository = realpathSync(root);
+  const at = (path) => resolve(repository, ...path.split('/'));
+  const rule = planUnitRule(layout);
+  const unit = inputs.plan === inputs.umbrella ? [inputs.umbrella] : [inputs.umbrella, inputs.plan];
+  let planFile;
+  try {
+    planFile = lstatSync(at([rule.root, ...unit, rule.planFile].join('/')));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const work =
+    planDirectoryPlace(unit, rule).place === 'unit' && planFile?.isFile()
+      ? [rule.root, ...unit, rule.workDirectory].join('/')
+      : [workspaceRoot('artifact-plans', layout).path, inputs.umbrella, inputs.plan].join('/');
   const base = [
-    ...evidence.split('/').map((value) => ({ value, names: [] })),
-    { value: inputs.umbrella, names: [] },
-    { value: inputs.plan, names: [] },
+    ...work.split('/').map((value) => ({ value, names: [] })),
     { value: inputs.phase, names: ['phase'] },
     ...(inputs.topic === undefined ? [] : [{ value: inputs.topic, names: ['topic'] }]),
   ];
@@ -121,8 +136,6 @@ export function scaffold(root, kind, inputs, { layout = loadWorkspaceLayout() } 
     return path;
   });
 
-  const repository = realpathSync(root);
-  const at = (path) => resolve(repository, ...path.split('/'));
   const missing = [];
   for (const [path, names] of wanted) {
     let stat;
@@ -142,12 +155,12 @@ export function scaffold(root, kind, inputs, { layout = loadWorkspaceLayout() } 
   const containing = layout.roots.filter(
     (candidate) =>
       candidate.tracking === 'ignored' &&
-      (candidate.path === evidence || evidence.startsWith(`${candidate.path}/`)),
+      (candidate.path === work || work.startsWith(`${candidate.path}/`)),
   );
   const issues = findGitignoreIssues(repository, { ...layout, roots: containing });
   if (issues.length)
     refuse(
-      `${evidence} is not ignored as the manifest says (${issues.map((issue) => issue.path).join(', ')}); ` +
+      `${work} is not ignored as the manifest says (${issues.map((issue) => issue.path).join(', ')}); ` +
         '.gitignore must agree',
     );
   for (const path of missing) mkdirSync(at(path));
@@ -156,7 +169,8 @@ export function scaffold(root, kind, inputs, { layout = loadWorkspaceLayout() } 
 
 // .gitignore of the consumer workspace, from the core default: everything is ignored, then each tracked root below the
 // workspace (in manifest order, when the mode has it and setup did not ignore it) and each trackedFiles entry of an
-// ignored root is let back in. A nested path opens its parent directories one level at a time.
+// ignored root is let back in. A nested path opens its parent directories one level at a time. The last rule ignores
+// every plan unit's work directory, tracked plans or not.
 export function workspaceGitignore(core, { mode, ignore = [] }) {
   if (!core.repositoryModes.includes(mode))
     throw new UsageError(`mode ${mode} is not one of ${core.repositoryModes.join(', ')}`);
@@ -187,6 +201,8 @@ export function workspaceGitignore(core, { mode, ignore = [] }) {
     else if (!ignore.includes(root.id) && (root.modes ?? [mode]).includes(mode))
       allow(path, root.kind === 'directory');
   }
+  const plans = core.roots.find((root) => root.id === core.planUnits.root);
+  rules.push(`${plans.path.slice(workspace.path.length + 1)}/**/${core.planUnits.workDirectory}/`);
   return `${rules.join('\n')}\n`;
 }
 
