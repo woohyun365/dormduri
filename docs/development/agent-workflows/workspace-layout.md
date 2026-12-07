@@ -123,6 +123,38 @@ template의 `{name}`은 `workNames`의 입력이다. `workNames`는 입력 이�
 - `--check`는 `.gitignore`와 맞지 않는 manifest ignored root를 layout guard와 같은 판정(`gitignore-mismatch`)으로
   보고하고 exit 1이다. `.gitignore`는 고치지 않는다.
 
+## 이동 도구
+
+이행 중 옛 모양 경로를 위치 모델 자리로 옮기는 repo-only 도구는
+[`workspace-move.mjs`](../../../scripts/artifacts/workspace-move.mjs)다. 묶음 하나를 spec(`workspace-move-spec/v1`)으로 받는다.
+
+- spec: `bundle`(묶음 이름), `moves`(`from`·`to` 저장소 상대 경로. 서로 겹치거나 `to`가 `from` 안이면 거부), `exclude`(옮기는
+  경로 안에서 옮기지 않을 경로, 예: 지금 잠금 디렉터리), `documents`(다시 쓸 조율 문서: handoff·session-inputs·공통 제약·보드·열린
+  inbox 노트), `scan`(링크만 읽는 디렉터리·파일).
+- `plan --spec <spec> [--format json|tsv]`: 같은 입력이면 같은 dry-run(`workspace-move-plan/v1`, `digest`는 그 본문의 sha256)이고
+  아무것도 바꾸지 않는다. 이동마다 종류(`model`은 `locationModelPath()` 자리, `plan-file`은 단위 자리의 계획 파일, 그 밖은
+  `off-model`이고 `offModel`에 따로 보인다)·파일 수·크기·들어오는 링크 수·rename 목록(제외 경로를 둘러 나눈다)과 충돌
+  (`source-missing`·`target-exists`·`target-parent`)·제외 경로·다시 쓸 링크(문서·줄·옛 대상·새 대상)를 보인다.
+- 현재 문서(다시 쓰는 문서)는 plans root 아래 고정 lifecycle·`work/` 밖의 Markdown(계획 파일, `README.md`, 이행 중 계획)과 spec
+  `documents`다. 고정 lifecycle 문서와 `scan` 아래 Markdown은 링크를 읽기만 한다. 옮기는 증거 안 파일은 읽지도 다시 쓰지도 않아
+  byte 그대로 옮겨진다. 링크는 code 밖의 inline 링크(그림 포함)와 참조 정의이고, 옮기는 현재 문서는 그 안 상대 링크를 새 자리
+  기준으로 다시 쓴다.
+- `apply --spec <spec> --approval <승인 기록> --digest <dry-run digest> --receipt <새 디렉터리>`: digest가 지금 dry-run과 같고
+  승인 기록을 읽을 수 있고 충돌이 없을 때만 적용한다. 옮기는 경로를 입력으로 묶은 열린 review packet(`checkOpenPackets()`)과 그
+  경로를 읽거나 쓰는 열린 Claude native task(완료·release 기록이 없는 task. 기록을 읽을 수 없으면 모든 경로를 묶는다)가 있으면
+  거부한다. 묶음이 packet·registry 디렉터리 자체를 옮기면 그 안의 열린 packet·task가 모두 막는다. 두 디렉터리는 지금 자리와 runtime
+  이동 전 자리(`tools/<kind>/`)를 함께 읽는다. 원본과 대상의 가장 가까운 기존 디렉터리가 다른 filesystem이면 멈춘다. receipt는
+  옮기는 경로 밖의 새 디렉터리여야 한다.
+- 적용 순서는 다시 쓸 문서 백업 → rename(대상의 부모 디렉터리만 만든다) → 링크 재작성이다. plan reference check
+  (`checkPlanReferences()`, 현재 문서와 읽기만 하는 문서)와 layout guard(`checkWorkspaceLayout()`)를 전후로 돌린다. 현재 문서에 새
+  위반이 생기면 적용을 되돌리고(receipt `status: undone`) 거부한다. 다른 문서의 새 위반·unavailable 링크와 guard의 새 issue는
+  receipt에 목록으로만 남긴다.
+- receipt(`receipt.json`, `workspace-move-receipt/v1`): 옛 경로 → 새 경로 표(`table`), 실제 rename, 다시 쓴 문서의 전후 sha256과
+  백업(`backup/`), 승인 기록 sha256, 참조·guard 전후 수와 새 항목.
+- `revert --receipt <디렉터리>`: 다시 쓴 문서가 적용 뒤 그대로이고 rename 대상이 있고 원본 자리가 비어 있을 때만, 문서를 백업으로
+  되돌린 뒤 rename을 거꾸로 돌리고 `revert.json`을 쓴다. 도구는 아무것도 지우지 않는다. 대상용으로 만든 디렉터리와 백업은 남고,
+  원본·archive 삭제는 사람이 한다.
+
 ## Consumer workspace
 
 core `trackedScope.workspace` root(`.htyc`)는 consumer 저장소의 workflow 상태 단일 root다. 추적은 default-deny이고 그 아래
