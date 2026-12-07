@@ -975,6 +975,82 @@ test('a released task holds nothing; a parent scope, an unreadable reviewer task
   assert.equal(applyMove(f.root, evidence, options(evidence)).status, 'applied');
 });
 
+// Move tool follow-up 4: revert moves the renamed paths back, so it measures the window apply measures on them first.
+test('revert refuses while an open packet or native task holds a path it moves back, or the runtime directory it moves back (move follow-up 4)', async (t) => {
+  const { applyMove, planMove, revertMove } = await load();
+  const apply = (f, spec) =>
+    applyMove(f.root, spec, {
+      approval: f.approval,
+      digest: planMove(f.root, spec).digest,
+      receipt: f.receipt,
+    });
+  const registry = `${STATE}/claude-native`;
+  const packets = `${STATE}/claude-review-packets`;
+  const f = fixture(t);
+  const moved = `${NEW_UNIT}/${WORK}`;
+  const evidence = { ...f.spec, moves: [{ from: BOUNDED, to: moved }], exclude: [] };
+  assert.equal(apply(f, evidence).status, 'applied');
+  const kept = (label) => {
+    assert.ok(existsSync(resolve(f.root, moved)), label);
+    assert.ok(!existsSync(resolve(f.root, BOUNDED)), label);
+    assert.ok(!existsSync(resolve(f.receipt, 'revert.json')), label);
+  };
+  // A review opened after the apply on the moved evidence at its new place.
+  const reviewId = 'b0000004-00000004';
+  write(
+    f.root,
+    `${packets}/${reviewId}.inputs.json`,
+    JSON.stringify({ reviewId, files: { [`${moved}/p1/result.md`]: 'sha256:1' } }),
+  );
+  write(f.root, `${packets}/${reviewId}.open.json`, '{}');
+  const reviewer = nativeTask(f.root, registry, {
+    prompt: `KNU_REVIEW_PACKET_FILE:${packets}/${reviewId}.json sha256:${'0'.repeat(64)}\n`,
+  });
+  assert.throws(
+    () => revertMove(f.root, { receipt: f.receipt }),
+    new RegExp(`open review packet ${reviewId} in ${packets} holds ${moved}`, 'u'),
+    'move follow-up 4: packet',
+  );
+  kept('packet');
+  write(f.root, `${registry}/${reviewer}/completion.json`, '{}');
+  write(f.root, `${packets}/${reviewId}.settled.json`, JSON.stringify({ taskId: reviewer }));
+  // A native task opened after the apply that reads the new place.
+  const reader = nativeTask(f.root, registry, { readScope: [moved] });
+  assert.throws(
+    () => revertMove(f.root, { receipt: f.receipt }),
+    new RegExp(`open native task ${reader} in ${registry} holds`, 'u'),
+    'move follow-up 4: task',
+  );
+  kept('task');
+  write(f.root, `${registry}/${reader}/completion.json`, '{}');
+  assert.equal(revertMove(f.root, { receipt: f.receipt }).status, 'reverted');
+
+  // A runtime bundle: moving the registry back would hide every task opened in it since the apply.
+  const g = fixture(t);
+  const tools = workspaceRoot('tools').path;
+  write(
+    g.root,
+    `${tools}/claude-native/${nativeTask(g.root, `${tools}/claude-native`)}/completion.json`,
+    '{}',
+  );
+  const runtime = {
+    ...g.spec,
+    moves: [{ from: `${tools}/claude-native`, to: registry }],
+    exclude: [],
+  };
+  assert.equal(apply(g, runtime).status, 'applied');
+  const opened = nativeTask(g.root, registry);
+  assert.throws(
+    () => revertMove(g.root, { receipt: g.receipt }),
+    new RegExp(`open native task ${opened} in ${registry} holds`, 'u'),
+    'move follow-up 4: runtime directory',
+  );
+  assert.ok(existsSync(resolve(g.root, registry)));
+  write(g.root, `${registry}/${opened}/completion.json`, '{}');
+  assert.equal(revertMove(g.root, { receipt: g.receipt }).status, 'reverted');
+  assert.ok(existsSync(resolve(g.root, `${tools}/claude-native/${opened}/task.json`)));
+});
+
 // P1d mutation sweep: the file system check reads the nearest existing directory on the target's path.
 test('a target whose nearest existing directory is a first-level root on another file system is refused (P1d sweep)', async (t) => {
   const { applyMove, planMove } = await load();

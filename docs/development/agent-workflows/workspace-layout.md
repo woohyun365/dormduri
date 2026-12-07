@@ -221,9 +221,10 @@ native task 전)을 먼저 하고, 계획 묶음(umbrella 단위, 그 밖 계획
   receipt에 목록으로만 남긴다.
 - receipt(`receipt.json`, `workspace-move-receipt/v1`): 옛 경로 → 새 경로 표(`table`), 실제 rename, 다시 쓴 문서의 전후 sha256과
   백업(`backup/`), 승인 기록 sha256, 참조·guard 전후 수와 새 항목.
-- `revert --receipt <디렉터리>`: 다시 쓴 문서가 적용 뒤 그대로이고 rename 대상이 있고 원본 자리가 비어 있을 때만, 문서를 백업으로
-  되돌린 뒤 rename을 거꾸로 돌리고 `revert.json`을 쓴다. 도구는 아무것도 지우지 않는다. 대상용으로 만든 디렉터리와 백업은 남고,
-  원본·archive 삭제는 사람이 한다.
+- `revert --receipt <디렉터리>`: 다시 쓴 문서가 적용 뒤 그대로이고 rename 대상이 있고 원본 자리가 비어 있으며, apply와 같은 창
+  조건을 되돌려 옮기는 경로(rename 대상)에 재어 열린 review packet·native task가 묶지 않을 때만(packet·registry 디렉터리 자체를
+  되돌리면 그 안의 열린 것이 모두 막는다), 문서를 백업으로 되돌린 뒤 rename을 거꾸로 돌리고 `revert.json`을 쓴다. 도구는
+  아무것도 지우지 않는다. 대상용으로 만든 디렉터리와 백업은 남고, 원본·archive 삭제는 사람이 한다.
 
 ## Consumer workspace
 

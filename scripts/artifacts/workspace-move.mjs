@@ -670,7 +670,12 @@ export function applyMove(
   };
 }
 
-export function revertMove(root, { receipt, now = Date.now() } = {}) {
+// Undoes an apply from its receipt. It moves each renamed path back, so it first measures the window apply measured, on
+// the places the renames gave: an open packet or native task opened since the apply holds a path it would move back.
+export function revertMove(
+  root,
+  { receipt, now = Date.now(), layout = loadWorkspaceLayout() } = {},
+) {
   root = realpathSync(root);
   if (typeof receipt !== 'string' || receipt === '') throw new UsageError('revert needs --receipt');
   const receiptDirectory = resolve(receipt);
@@ -698,6 +703,13 @@ export function revertMove(root, { receipt, now = Date.now() } = {}) {
       refuse(
         `${rename.to} -> ${rename.from} cannot run backwards: the target is missing or the source is taken`,
       );
+  const holders = windowHolders(
+    root,
+    record.renames.map((rename) => rename.to),
+    now,
+    layout,
+  );
+  if (holders.length) refuse(holders.join('; '));
   undo(root, record, receiptDirectory);
   const result = {
     schema: RECEIPT_SCHEMA,
