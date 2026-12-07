@@ -16,7 +16,18 @@ const BINDING_URL = new URL('./workspace-layout.knu.json', import.meta.url);
 
 const TRACKING = ['tracked', 'ignored'];
 const COPY = ['allowed', 'forbidden', 'unspecified'];
-const CHILD_RULES = ['markdown-only', 'declared-plan-id', 'tool-kinds'];
+const CHILD_RULES = [
+  'markdown-only',
+  'declared-plan-id',
+  'tool-kinds',
+  'plan-units',
+  'state-kinds',
+];
+// Child rules whose first level is a kind of the binding toolKinds: the tools root and the state root.
+const KIND_RULES = ['tool-kinds', 'state-kinds'];
+// Child rules of a core root that a binding must map with the same rule: the guard, the plan store and the path
+// resolver read the binding root.
+const MAPPED_RULES = ['plan-units', 'state-kinds'];
 const CORE_KEYS = [
   'schema',
   'guide',
@@ -29,7 +40,9 @@ const CORE_KEYS = [
   'repositoryModes',
   'trackedScope',
   'checkpoint',
+  'planUnits',
 ];
+const PLAN_UNIT_KEYS = ['root', 'depth', 'planFile', 'workDirectory'];
 // Names of the phase directory below the Plan ID levels; a work kind template may use any work name.
 const PHASE_NAMES = ['phase', 'topic'];
 const WORK_KIND_KEYS = ['id', 'purpose', 'directories'];
@@ -62,9 +75,11 @@ const BINDING_KEYS = [
   'archive',
   'retiredRoots',
   'guardExclusions',
+  'transition',
   'rootLiteralTransitionPlan',
   'rootLiteralAllowlist',
 ];
+const TRANSITION_KEYS = ['removedBy', 'roots', 'planDirectories'];
 const BINDING_ROOT_KEYS = [
   ...CORE_ROOT_KEYS,
   'core',
@@ -73,6 +88,8 @@ const BINDING_ROOT_KEYS = [
   'archive',
   'reviewInput',
   'overridable',
+  'lifecycleDirectories',
+  'protectedRuntime',
 ];
 const ALLOWLIST_KEYS = ['file', 'text', 'count', 'category', 'transition'];
 const ALLOWLIST_CATEGORIES = [
@@ -96,6 +113,10 @@ const isRelativePath = (value) =>
   !value.endsWith('/') &&
   !value.includes('\\') &&
   value.split('/').every((segment) => segment && segment !== '.' && segment !== '..');
+// One directory or file name.
+const isName = (value) => isRelativePath(value) && !value.includes('/');
+const isNameList = (value) =>
+  Array.isArray(value) && value.every(isName) && new Set(value).size === value.length;
 
 function unknownKeys(errors, where, value, keys) {
   for (const key of Object.keys(value))
@@ -165,7 +186,7 @@ function checkRoots(errors, label, roots, core, keys) {
       isObject(root) &&
       root.tracking === 'ignored' &&
       !('retention' in root) &&
-      root.children !== 'tool-kinds' &&
+      !KIND_RULES.includes(root.children) &&
       !roots.some((other) => other !== root && other.path?.startsWith(`${root.path}/`))
     )
       errors.push(`${label} root ${root.id}: an ignored root needs retention`);
@@ -305,6 +326,25 @@ function checkCheckpoint(errors, core) {
     if (!isCount(rule[key])) errors.push(`core: checkpoint ${key} must be a positive integer`);
 }
 
+// Plan unit directories: `<plans root>/<Plan ID>/` and, below an umbrella, `<plans root>/<umbrella>/<bounded>/` up to
+// `depth` levels, each holding the plan file and the work directory. The work kinds sit below
+// `<work directory>/<phase>/[<topic>/]` of a unit. One core root holds the units and one the runtime kinds.
+function checkPlanUnits(errors, core) {
+  for (const rule of MAPPED_RULES)
+    if (core.roots.filter((root) => root.children === rule).length !== 1)
+      errors.push(`core: one root holds the ${rule} children`);
+  const units = core.planUnits;
+  if (!isObject(units)) return errors.push('core: planUnits must be an object');
+  unknownKeys(errors, 'core planUnits', units, PLAN_UNIT_KEYS);
+  if (core.roots.find((root) => root.id === units.root)?.children !== 'plan-units')
+    errors.push('core: planUnits root must be the root whose children are plan-units');
+  if (!isCount(units.depth)) errors.push('core: planUnits depth must be a positive integer');
+  if (!isName(units.planFile) || !units.planFile.endsWith('.md'))
+    errors.push('core: planUnits planFile must be one Markdown file name');
+  if (!isName(units.workDirectory))
+    errors.push('core: planUnits workDirectory must be one directory name');
+}
+
 function checkCore(errors, core) {
   if (!isObject(core)) return errors.push('core: must be an object');
   unknownKeys(errors, 'core', core, CORE_KEYS);
@@ -320,9 +360,32 @@ function checkCore(errors, core) {
   ]);
   if (!(ids instanceof Set)) return;
   checkConsumerRoots(errors, core);
+  checkPlanUnits(errors, core);
   checkTrackedScope(errors, core);
   checkCheckpoint(errors, core);
   return ids;
+}
+
+// What the legacy shape removal deletes: binding roots and plan directories that are read until then.
+function checkTransition(errors, binding, core, ids) {
+  if (!('transition' in binding)) return;
+  const transition = binding.transition;
+  if (!isObject(transition)) return errors.push('binding: transition must be an object');
+  unknownKeys(errors, 'binding transition', transition, TRANSITION_KEYS);
+  if (!isText(transition.removedBy)) errors.push('binding: transition removedBy is required');
+  if (!Array.isArray(transition.roots) || !transition.roots.every((id) => ids.has(id)))
+    errors.push('binding: transition roots must list binding root ids');
+  const lifecycle =
+    binding.roots.find((root) => root.children === 'plan-units')?.lifecycleDirectories ?? [];
+  if (
+    !isNameList(transition.planDirectories) ||
+    transition.planDirectories.some(
+      (name) => name === core.planUnits.workDirectory || lifecycle.includes(name),
+    )
+  )
+    errors.push(
+      'binding: transition planDirectories lists directory names other than the work directory and the lifecycle directories',
+    );
 }
 
 function checkBinding(errors, binding, core, coreIds) {
@@ -354,9 +417,43 @@ function checkBinding(errors, binding, core, coreIds) {
       errors.push(`${where}: archive folder ${root.archive} is unknown`);
     if ('trackedFilesOwner' in root && !isRelativePath(root.trackedFilesOwner))
       errors.push(`${where}: trackedFilesOwner must be a repository path`);
-    for (const key of ['reviewInput', 'overridable'])
+    for (const key of ['reviewInput', 'overridable', 'protectedRuntime'])
       if (key in root && root[key] !== true) errors.push(`${where}: ${key} is a true flag`);
+    // A protected runtime place holds host records a child cannot write; it stays outside the state root.
+    if (
+      root.protectedRuntime &&
+      (root.tracking !== 'ignored' || root.copy !== 'forbidden' || 'core' in root)
+    )
+      errors.push(`${where}: a protected runtime place is an ignored, uncopied root without core`);
+    const coreRule = core.roots.find((candidate) => candidate.id === root.core)?.children;
+    if (
+      (MAPPED_RULES.includes(root.children) || MAPPED_RULES.includes(coreRule)) &&
+      root.children !== coreRule
+    )
+      errors.push(
+        `${where}: children must match core root ${root.core} for ${MAPPED_RULES.join(', ')}`,
+      );
+    if (
+      'lifecycleDirectories' in root &&
+      (root.children !== 'plan-units' ||
+        !isNameList(root.lifecycleDirectories) ||
+        root.lifecycleDirectories.includes(core.planUnits.workDirectory))
+    )
+      errors.push(
+        `${where}: lifecycleDirectories lists directory names of the plan unit root other than ${core.planUnits.workDirectory}`,
+      );
   }
+  const mapped = new Set();
+  for (const root of binding.roots.filter((entry) => 'core' in entry)) {
+    if (mapped.has(root.core)) errors.push(`binding: core root ${root.core} is mapped twice`);
+    mapped.add(root.core);
+  }
+  for (const root of core.roots.filter((entry) => MAPPED_RULES.includes(entry.children)))
+    if (!mapped.has(root.id))
+      errors.push(
+        `binding: core root ${root.id} needs a binding root with children ${root.children}`,
+      );
+  checkTransition(errors, binding, core, ids);
   if (!Array.isArray(binding.toolKinds) || binding.toolKinds.length === 0)
     errors.push('binding: toolKinds must be a list');
   const kinds = new Set();
@@ -366,7 +463,7 @@ function checkBinding(errors, binding, core, coreIds) {
       errors.push(`${where}: must be an object`);
       continue;
     }
-    unknownKeys(errors, where, kind, ['name', 'retention', 'overridable']);
+    unknownKeys(errors, where, kind, ['name', 'root', 'retention', 'overridable']);
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(kind.name ?? ''))
       errors.push(`${where}: name must be kebab-case`);
     if (kinds.has(kind.name)) errors.push(`${where}: duplicate kind`);
@@ -375,7 +472,16 @@ function checkBinding(errors, binding, core, coreIds) {
     else checkRetention(errors, where, kind.retention, core);
     if (typeof kind.overridable !== 'boolean')
       errors.push(`${where}: overridable must be a boolean`);
+    // A runtime kind names the state root it lives under and stays in the checkout under an override.
+    if ('root' in kind) {
+      if (binding.roots.find((root) => root.id === kind.root)?.children !== 'state-kinds')
+        errors.push(`${where}: root must be a binding root whose children are state-kinds`);
+      if (kind.overridable !== false) errors.push(`${where}: a runtime kind is not overridable`);
+    }
   }
+  for (const root of binding.roots.filter((entry) => entry.children === 'state-kinds'))
+    if (!(binding.toolKinds ?? []).some((kind) => kind?.root === root.id))
+      errors.push(`binding root ${root.id}: no tool kind names it as root`);
   for (const [index, retired] of (Array.isArray(binding.retiredRoots)
     ? binding.retiredRoots
     : [null]
@@ -458,4 +564,36 @@ export function workspaceRoot(id, layout = loadWorkspaceLayout()) {
   const root = layout.roots.find((candidate) => candidate.id === id);
   if (!root) throw new Error(`workspace layout manifest has no root ${id}`);
   return root;
+}
+
+// The plan unit rule as the plan store, the reference check, the layout guard and scaffold read it: the binding root
+// whose children are plan units, the core unit shape, its fixed lifecycle directories and the transition directories.
+export function planUnitRule(layout = loadWorkspaceLayout()) {
+  const root = layout.roots.find((entry) => entry.children === 'plan-units');
+  const { depth, planFile, workDirectory } = layout.core.planUnits;
+  return {
+    root: root.path,
+    depth,
+    planFile,
+    workDirectory,
+    lifecycleDirectories: root.lifecycleDirectories ?? [],
+    transitionDirectories: layout.binding.transition?.planDirectories ?? [],
+  };
+}
+
+// Place of a directory below the plans root, given as its segments: the root itself, a fixed lifecycle or a transition
+// directory (with everything below it, which keeps the Markdown-only rule), a unit directory, a unit's work directory
+// (with everything below it, and the unit's segments), or invalid: `work` as a unit name or a unit below the depth.
+export function planDirectoryPlace(segments, rule) {
+  if (segments.length === 0) return { place: 'root' };
+  if (rule.lifecycleDirectories.includes(segments[0])) return { place: 'fixed' };
+  if (rule.transitionDirectories.includes(segments[0])) return { place: 'transition' };
+  for (const [index, segment] of segments.entries()) {
+    if (segment === rule.workDirectory)
+      return index === 0
+        ? { place: 'invalid', reason: 'work-unit-name' }
+        : { place: 'work', unit: segments.slice(0, index) };
+    if (index >= rule.depth) return { place: 'invalid', reason: 'unit-depth' };
+  }
+  return { place: 'unit', unit: segments };
 }

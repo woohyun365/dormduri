@@ -115,7 +115,7 @@ export function findWorkspaceStructureIssues(root, layout = loadWorkspaceLayout(
   for (const entry of layout.roots) {
     if (entry.tracking !== 'ignored' || entry.kind !== 'directory') continue;
     const children = readEntries(root, entry.path);
-    if (entry.children === 'markdown-only') {
+    if (entry.children === 'markdown-only' || entry.children === 'plan-units') {
       const visit = (path, list) => {
         for (const child of list) {
           const childPath = `${path}/${child.name}`;

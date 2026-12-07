@@ -57,13 +57,15 @@ test('an override inside the checkout must stay under an ignored workspace root'
       /KNU_ARTIFACTS_DIR must point outside the repository or under an ignored workspace root/u,
       directory,
     );
-  // Ignored roots that are not override targets: a Markdown-only root and a root whose tracked files only
-  // .gitignore lists.
+  // Ignored roots that are not override targets: the plan unit root, the runtime state root and a root whose tracked
+  // files only .gitignore lists.
   const excluded = loadWorkspaceLayout().roots.filter(
     (root) =>
-      root.tracking === 'ignored' && (root.children === 'markdown-only' || root.trackedFilesOwner),
+      root.tracking === 'ignored' &&
+      (['markdown-only', 'plan-units', 'state-kinds'].includes(root.children) ||
+        root.trackedFilesOwner),
   );
-  assert.deepEqual(excluded.map((root) => root.id).sort(), ['claude-local', 'plans']);
+  assert.deepEqual(excluded.map((root) => root.id).sort(), ['claude-local', 'plans', 'state']);
   for (const { path } of excluded)
     assert.throws(
       () => resolveArtifactPath(repoRoot, ['infra'], { KNU_ARTIFACTS_DIR: `${path}/out` }),

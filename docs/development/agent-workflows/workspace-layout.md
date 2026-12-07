@@ -17,27 +17,29 @@ import할 때는 읽지 않고 값을 쓰는 함수 안에서 읽는다. hook �
 
 ## root 필드
 
-| 필드                | 의미                                                                                                                           |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                | root 식별자. 다른 필드·검사는 경로 대신 이 값으로 root를 찾는다                                                                |
-| `core`              | binding에서, 대응하는 core logical root의 `id`                                                                                 |
-| `path`              | 저장소 상대 POSIX 경로(`directory` 또는 `file`)                                                                                |
-| `purpose`           | 그 root에 두는 것                                                                                                              |
-| `ruleOwner`         | 배치·lifecycle 규칙을 소유한 추적 문서나 파일                                                                                  |
-| `tracking`          | `tracked` 또는 `ignored`. `.gitignore`와 같아야 한다(guard가 대조)                                                             |
-| `trackedFiles`      | ignored root 안에서 추적하는 파일(root 상대 경로)                                                                              |
-| `trackedFilesOwner` | 추적 예외 목록을 `.gitignore`만 아는 root. override 대상에서 빠진다                                                            |
-| `creator`           | 만드는 주체: `core-scaffold`, `host-adapter`, `human`, `repository-script`                                                     |
-| `children`          | 허용 하위 구조: `markdown-only`, `declared-plan-id`(첫 단이 계획에 선언된 Plan ID), `tool-kinds`, `{ names }`(첫 단 이름 목록) |
-| `retention`         | 보존 분류(아래). 추적 root에는 두지 않는다(Git 이력이 보존한다)                                                                |
-| `copy`              | 다른 checkout·worktree로 복사: `allowed`, `forbidden`, `unspecified`                                                           |
-| `archive`           | 저장소 밖 보관 위치의 공통 폴더 이름(binding `archive.folders`)                                                                |
-| `reviewInput`       | 리뷰 입력 결속 대상 root                                                                                                       |
-| `overridable`       | `KNU_ARTIFACTS_DIR`이 대체하는 root                                                                                            |
-| `modes`             | core에서, 그 tracked root가 있는 저장소 모드(`repositoryModes`). 없으면 모든 모드                                              |
-| `ignorable`         | core에서, setup이 ignore로 바꿀 수 있는 tracked root                                                                           |
-| `limits`            | core에서, 그 root 아래 추적 파일의 크기 상한: `fileBytes`(파일당), `totalBytes`(합계)                                          |
-| `indexReadme`       | core에서, scaffold가 없을 때만 색인 README를 만드는 tracked 디렉터리                                                           |
+| 필드                   | 의미                                                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | root 식별자. 다른 필드·검사는 경로 대신 이 값으로 root를 찾는다                                                                                                                                                       |
+| `core`                 | binding에서, 대응하는 core logical root의 `id`                                                                                                                                                                        |
+| `path`                 | 저장소 상대 POSIX 경로(`directory` 또는 `file`)                                                                                                                                                                       |
+| `purpose`              | 그 root에 두는 것                                                                                                                                                                                                     |
+| `ruleOwner`            | 배치·lifecycle 규칙을 소유한 추적 문서나 파일                                                                                                                                                                         |
+| `tracking`             | `tracked` 또는 `ignored`. `.gitignore`와 같아야 한다(guard가 대조)                                                                                                                                                    |
+| `trackedFiles`         | ignored root 안에서 추적하는 파일(root 상대 경로)                                                                                                                                                                     |
+| `trackedFilesOwner`    | 추적 예외 목록을 `.gitignore`만 아는 root. override 대상에서 빠진다                                                                                                                                                   |
+| `creator`              | 만드는 주체: `core-scaffold`, `host-adapter`, `human`, `repository-script`                                                                                                                                            |
+| `children`             | 허용 하위 구조: `markdown-only`, `declared-plan-id`(첫 단이 계획에 선언된 Plan ID), `tool-kinds`, `plan-units`(계획 단위 디렉터리, 아래 계획 단위), `state-kinds`(첫 단이 runtime kind), `{ names }`(첫 단 이름 목록) |
+| `retention`            | 보존 분류(아래). 추적 root에는 두지 않는다(Git 이력이 보존한다)                                                                                                                                                       |
+| `copy`                 | 다른 checkout·worktree로 복사: `allowed`, `forbidden`, `unspecified`                                                                                                                                                  |
+| `archive`              | 저장소 밖 보관 위치의 공통 폴더 이름(binding `archive.folders`)                                                                                                                                                       |
+| `reviewInput`          | 리뷰 입력 결속 대상 root                                                                                                                                                                                              |
+| `overridable`          | `KNU_ARTIFACTS_DIR`이 대체하는 root                                                                                                                                                                                   |
+| `lifecycleDirectories` | binding `plan-units` root에서, 역사로 고정한 옛 lifecycle 디렉터리 이름(새 문서를 쓰지 않음)                                                                                                                          |
+| `protectedRuntime`     | binding에서, host가 보호해 child가 쓸 수 없어 state root로 옮기지 않는 runtime 기록 자리(core 대응 없음)                                                                                                              |
+| `modes`                | core에서, 그 tracked root가 있는 저장소 모드(`repositoryModes`). 없으면 모든 모드                                                                                                                                     |
+| `ignorable`            | core에서, setup이 ignore로 바꿀 수 있는 tracked root                                                                                                                                                                  |
+| `limits`               | core에서, 그 root 아래 추적 파일의 크기 상한: `fileBytes`(파일당), `totalBytes`(합계)                                                                                                                                 |
+| `indexReadme`          | core에서, scaffold가 없을 때만 색인 README를 만드는 tracked 디렉터리                                                                                                                                                  |
 
 ## 보존
 
@@ -54,7 +56,20 @@ import할 때는 읽지 않고 값을 쓰는 함수 안에서 읽는다. hook �
 ## tools kind
 
 `toolKinds`는 `resolveArtifactPath()`가 첫 segment로 받는 kind마다 `retention`과 `overridable`을 둔다. 목록은 닫지
-않는다. manifest에 없는 kind는 override를 따른다.
+않는다. manifest에 없는 kind는 override를 따른다. host runtime kind는 `root`로 `state-kinds` root의 `id`를 가리키고
+`overridable: false`다. 그 root마다 kind가 하나 이상 있어야 한다.
+
+## 계획 단위
+
+core `planUnits`는 `plan-units` root 아래 계획 단위 디렉터리 모양이다: `root`(그 core root `id`), `depth`(단위 디렉터리 깊이),
+`planFile`(단위의 계획 파일 이름), `workDirectory`(단위의 작업 디렉터리 이름). core에서 `plan-units` root와 `state-kinds`
+root는 하나씩이고, binding은 그 둘을 같은 `children` 값의 root로 대응시킨다. core root 하나는 binding root 하나만 대응한다.
+
+binding `transition`은 이행 기간에만 함께 읽는 옛 모양이다: `removedBy`(지우는 단계), `roots`(binding root `id`),
+`planDirectories`(plans root 첫 단의 옛 디렉터리 이름). `workDirectory`와 `lifecycleDirectories` 이름은 쓰지 않는다.
+[`workspace-layout.mjs`](../../../scripts/artifacts/workspace-layout.mjs)의 `planUnitRule()`·`planDirectoryPlace()`가 plans root
+아래 디렉터리를 root·고정(`lifecycleDirectories`)·이행(`planDirectories`)·단위·단위 `work/`·무효(`work`를 단위 이름으로 씀,
+`depth`보다 깊은 단위)로 나눈다.
 
 ## 작업 종류
 
@@ -105,7 +120,7 @@ caller는 env `{}`를 넘기므로 읽지 않는다.
   묶이고 리뷰 연결 판정이 그 위치를 읽는다.
 - 저장소 밖을 가리키는 override는 허용한다(CI의 `runner.temp` 등).
 - 저장소 안을 가리키는 override는 ignored root의 엄격한 하위만 허용한다. 그 root의 `trackedFiles`, `trackedFilesOwner`가
-  있는 root, `markdown-only` root, root 자신과 저장소 root는 거부한다. 거부 메시지는 허용 root를 manifest 값으로 보여 준다.
+  있는 root, `markdown-only`·`plan-units`·`state-kinds` root(override 허용 root 아래에 있어도 그 안), root 자신과 저장소 root는 거부한다. 거부 메시지는 허용 root를 manifest 값으로 보여 준다.
 
 ## Layout guard
 
@@ -116,7 +131,7 @@ caller는 env `{}`를 넘기므로 읽지 않는다.
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `retired-root`            | binding `retiredRoots`의 옛 top-level 이름(한 segment)                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `outside-manifest-root`   | top-level 이름이 manifest root, 추적 top-level 이름, `guardExclusions` 어디에도 없음. 추적 top-level 디렉터리 안의 중첩 항목은 보지 않는다. 그 clone의 `.git/info/exclude`(위치는 `git rev-parse --git-path info/exclude`, linked worktree는 공통 git dir) 규칙이 이름 자체를 제외하면(`git check-ignore`가 고른 규칙의 출처가 그 파일이고 `!` 패턴이 아님) 세지 않고, 추적 `.gitignore`·`core.excludesFile`이 정한 무시와 U+FFFD가 든 이름은 그대로 센다 |
-| `plans-non-markdown`      | `markdown-only` root 안의 Markdown 밖 파일                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `plans-non-markdown`      | `markdown-only`·`plan-units` root 안의 Markdown 밖 파일                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `artifacts-unknown-child` | `{ names }` root의 첫 단에 목록·`trackedFiles` 밖 이름                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `undeclared-plan-id`      | `declared-plan-id` root의 첫 단 이름이 계획 문서 header에 선언된 Plan ID가 아님                                                                                                                                                                                                                                                                                                                                                                           |
 | `gitignore-mismatch`      | root의 `tracking`, `trackedFiles`가 `git check-ignore --no-index` 결과와 다름                                                                                                                                                                                                                                                                                                                                                                             |

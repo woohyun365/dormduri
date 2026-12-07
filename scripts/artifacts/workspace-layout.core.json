@@ -22,6 +22,12 @@
     "lineWidth": 100,
     "maxLines": 2
   },
+  "planUnits": {
+    "root": "plans",
+    "depth": 2,
+    "planFile": "plan.md",
+    "workDirectory": "work"
+  },
   "roots": [
     {
       "id": "workspace",
@@ -63,20 +69,21 @@
       "id": "artifacts",
       "path": ".htyc/artifacts",
       "kind": "directory",
-      "purpose": "계획 진행 증거(실행 증거·staging·review 기록). Plan ID 디렉터리 아래 phase 단위로 두고 README만 추적한다",
+      "purpose": "repo-only 도구 출력(tools/<kind>/)과 외부 참조 자료. 계획 진행 증거는 plans 계획 단위의 작업 디렉터리에 두고, README만 추적한다",
       "tracking": "ignored",
       "trackedFiles": ["README.md"],
       "creator": ["core-scaffold", "human", "repository-script"],
-      "retention": { "class": "current-input", "until": "plan-closed" },
+      "retention": { "class": "sensitive-or-undetermined" },
       "copy": "unspecified"
     },
     {
       "id": "state",
       "path": ".htyc/state",
       "kind": "directory",
-      "purpose": "host adapter runtime 기록. 그 checkout에 묶인다",
+      "purpose": "host adapter runtime 기록. 첫 단은 runtime kind이고 그 checkout에 묶인다",
       "tracking": "ignored",
       "creator": ["host-adapter"],
+      "children": "state-kinds",
       "retention": { "class": "current-input", "until": "task-settled" },
       "copy": "forbidden"
     },
@@ -84,11 +91,11 @@
       "id": "plans",
       "path": ".htyc/plans",
       "kind": "directory",
-      "purpose": "계획 문서. 결정·상태·다음 행동만 담고 실행 기록은 artifacts에 두고 링크한다",
+      "purpose": "계획 단위 디렉터리(<Plan ID>/ 또는 <umbrella>/<bounded>/, planUnits). 단위마다 결정·상태·다음 행동만 담은 계획 파일과 실행 기록을 두는 작업 디렉터리를 둔다",
       "tracking": "tracked",
       "ignorable": true,
       "creator": ["human"],
-      "children": "markdown-only",
+      "children": "plan-units",
       "copy": "allowed"
     },
     {

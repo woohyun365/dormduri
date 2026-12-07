@@ -8,8 +8,8 @@
       "core": "plans",
       "path": ".plans",
       "kind": "directory",
-      "purpose": "계획 문서(Markdown)만. 계획 진행 증거는 artifact-plans에 둔다",
-      "ruleOwner": "docs/development/agent-workflows/session-continuity.md",
+      "purpose": "계획 단위 디렉터리(<Plan ID>/, <umbrella>/<bounded>/)마다 plan.md와 작업 증거 work/. 고정 lifecycle 디렉터리는 역사 문서만 둔다",
+      "ruleOwner": "docs/development/agent-workflows/workspace-layout.md",
       "tracking": "ignored",
       "trackedFiles": [
         "cancelled/README.md",
@@ -18,7 +18,8 @@
         "supporting/README.md"
       ],
       "creator": ["human"],
-      "children": "markdown-only",
+      "children": "plan-units",
+      "lifecycleDirectories": ["cancelled", "finished", "pending"],
       "retention": {
         "class": "current-input"
       },
@@ -31,13 +32,13 @@
       "core": "artifacts",
       "path": ".artifacts",
       "kind": "directory",
-      "purpose": "계획 진행 증거·저장소 script 출력·외부 참조 자료의 공통 위치. README와 .gitignore만 추적한다",
-      "ruleOwner": ".artifacts/README.md",
+      "purpose": "repo-only 저장소 script 출력·외부 참조 자료·host runtime 기록(state)과 이행 중 옛 계획 증거의 공통 위치. README와 .gitignore만 추적한다",
+      "ruleOwner": "docs/development/agent-workflows/workspace-layout.md",
       "tracking": "ignored",
       "trackedFiles": ["README.md", ".gitignore"],
       "creator": ["human", "repository-script", "host-adapter"],
       "children": {
-        "names": ["plans", "tools", "references"]
+        "names": ["plans", "tools", "references", "state"]
       },
       "copy": "forbidden",
       "archive": "artifacts",
@@ -47,8 +48,8 @@
       "id": "artifact-plans",
       "path": ".artifacts/plans",
       "kind": "directory",
-      "purpose": "계획 진행 증거. 첫 단은 umbrella Plan ID, 둘째 단은 bounded Plan ID",
-      "ruleOwner": ".artifacts/README.md",
+      "purpose": "이행 중 옛 계획 증거(첫 단 umbrella Plan ID, 둘째 단 bounded Plan ID). 새 증거는 계획 단위 work/에 쓴다",
+      "ruleOwner": "docs/development/agent-workflows/workspace-layout.md",
       "tracking": "ignored",
       "creator": ["human", "core-scaffold"],
       "children": "declared-plan-id",
@@ -63,14 +64,27 @@
       "id": "tools",
       "path": ".artifacts/tools",
       "kind": "directory",
-      "purpose": "저장소 script 기본 출력(tools/<kind>/). kind별 보존은 toolKinds",
-      "ruleOwner": ".artifacts/README.md",
+      "purpose": "repo-only 저장소 script 기본 출력(tools/<kind>/). kind별 보존은 toolKinds",
+      "ruleOwner": "docs/development/agent-workflows/workspace-layout.md",
       "tracking": "ignored",
       "creator": ["repository-script", "host-adapter"],
       "children": "tool-kinds",
       "copy": "forbidden",
       "archive": "artifacts",
       "overridable": true
+    },
+    {
+      "id": "state",
+      "core": "state",
+      "path": ".artifacts/state",
+      "kind": "directory",
+      "purpose": "host adapter runtime 기록(state/<kind>/). 그 checkout에 묶이고 kind별 보존은 toolKinds",
+      "ruleOwner": "docs/development/agent-workflows/workspace-layout.md",
+      "tracking": "ignored",
+      "creator": ["host-adapter"],
+      "children": "state-kinds",
+      "copy": "forbidden",
+      "archive": "artifacts"
     },
     {
       "id": "references",
@@ -103,17 +117,17 @@
     },
     {
       "id": "codex-hook-state",
-      "core": "state",
       "path": ".codex/state",
       "kind": "directory",
-      "purpose": "Codex subagent hook 기록. 그 checkout에 묶인다",
+      "purpose": "Codex hook 기록. workspace-write child가 쓸 수 없는 host 보호 자리라 state root로 옮기지 않고, 그 checkout에 묶인다",
       "ruleOwner": "docs/development/agent-workflows/adapters/codex-native-registry.md",
       "tracking": "ignored",
       "creator": ["host-adapter"],
       "retention": {
         "class": "current-input"
       },
-      "copy": "forbidden"
+      "copy": "forbidden",
+      "protectedRuntime": true
     },
     {
       "id": "claude-local",
@@ -213,6 +227,7 @@
     },
     {
       "name": "claude-native",
+      "root": "state",
       "retention": {
         "class": "current-input",
         "until": "task-settled"
@@ -221,6 +236,7 @@
     },
     {
       "name": "claude-review-packets",
+      "root": "state",
       "retention": {
         "class": "current-input",
         "until": "task-settled"
@@ -229,6 +245,7 @@
     },
     {
       "name": "codex-native",
+      "root": "state",
       "retention": {
         "class": "current-input",
         "until": "task-settled"
@@ -244,6 +261,7 @@
     },
     {
       "name": "edit-sensors",
+      "root": "state",
       "retention": {
         "class": "historical-observation"
       },
@@ -335,6 +353,11 @@
     "next-env.d.ts",
     ".DS_Store"
   ],
+  "transition": {
+    "removedBy": "P1d PR ②(옛 모양 읽기 제거)",
+    "roots": ["artifact-plans"],
+    "planDirectories": ["supporting"]
+  },
   "rootLiteralTransitionPlan": "workflow-workspace-scaffold",
   "rootLiteralAllowlist": [
     {
