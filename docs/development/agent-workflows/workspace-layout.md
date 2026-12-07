@@ -186,7 +186,11 @@ native task 전)을 먼저 하고, 계획 묶음(umbrella 단위, 그 밖 계획
 2. 승인: 묶음마다 Owner에게 묻고 답 원문을 그 묶음 증거의 `owner-decisions.md`에 둔다.
 3. 창 조건: 옮기는 경로를 묶은 열린 review packet·native task가 0이다(도구가 잰다). 같은 checkout을 쓰는 다른 writer가 없고
    조율 잠금을 잡았는지는 writer가 적용 전에 확인한다. 공통 제약이 잠금 위치로 적은 디렉터리는 그 묶음에서 옮기지 않는다(spec
-   `exclude`). runtime 묶음은 그 checkout의 열린 task가 0이어야 한다.
+   `exclude`). runtime 묶음은 그 checkout의 열린 task가 0이어야 한다. 그 checkout의 옛 자리(`tools/<kind>/`) 열린 native task는
+   이 위치 모델을 받기 전에 옛 code로 release한다(받은 뒤의 `release`는 state 자리만 찾아 그 task를 닫지 못하고, 도구는 옛 자리
+   task도 세어 runtime 묶음을 막는다). 받은 뒤 runtime 묶음 전에는 Edit·Write 뒤와 turn 끝 Stop hook의 편집 센서(새 세션이면
+   SessionStart의 편집 센서 baseline도)가 `.artifacts/state/edit-sensors/`를 먼저 만들어 그 묶음이 `target-exists`가 되니, 받기
+   (fast-forward)부터 `apply`까지 한 turn에서 Bash만 쓴다.
 4. 적용: 도구 `apply`. 다시 쓰는 문서는 계획 파일, plans root `README.md`, 사람이 계속 쓰는 조율 문서(handoff·session-inputs·
    공통 제약·보드·열린 inbox 노트, spec `documents`)뿐이다. 증거 안 파일·끝난 노트·archive·고정 lifecycle 문서는 그대로 두고,
    receipt의 옛 경로 → 새 경로 표가 그 문서들이 읽는 길이다.
