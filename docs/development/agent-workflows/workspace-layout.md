@@ -211,9 +211,11 @@ native task 전)을 먼저 하고, 계획 묶음(umbrella 단위, 그 밖 계획
   기준으로 다시 쓴다.
 - `apply --spec <spec> --approval <승인 기록> --digest <dry-run digest> --receipt <새 디렉터리>`: digest가 지금 dry-run과 같고
   승인 기록을 읽을 수 있고 충돌이 없을 때만 적용한다. 옮기는 경로를 입력으로 묶은 열린 review packet(`checkOpenPackets()`)과 그
-  경로를 읽거나 쓰는 열린 Claude native task(완료·release 기록이 없는 task. 기록을 읽을 수 없으면 모든 경로를 묶는다)가 있으면
-  거부한다. 묶음이 packet·registry 디렉터리 자체를 옮기면 그 안의 열린 packet·task가 모두 막는다. 두 디렉터리는 지금 자리와 runtime
-  이동 전 자리(`tools/<kind>/`)를 함께 읽는다. 원본과 대상의 가장 가까운 기존 디렉터리가 다른 filesystem이면 멈춘다. receipt는
+  경로를 읽거나 쓰는 열린 Claude native task(완료·release 기록이 없는 task. 기록을 읽을 수 없거나 없으면 모든 경로를 묶는다)가
+  있으면 거부한다. registry의 task는 registry가 주는 task id 모양(UUID) 이름의 디렉터리이고, 그 밖 항목(hook의 `pending-stops`·
+  `recovery` 기록)은 task가 아니라 세지 않으며 registry를 옮기는 묶음에서는 registry와 함께 옮겨진다. 묶음이 packet·registry
+  디렉터리 자체를 옮기면 그 안의 열린 packet·task가 모두 막는다. 두 디렉터리는 지금 자리와 runtime 이동 전 자리(`tools/<kind>/`)를
+  함께 읽는다. 원본과 대상의 가장 가까운 기존 디렉터리가 다른 filesystem이면 멈춘다. receipt는
   옮기는 경로 밖의 새 디렉터리여야 한다.
 - 적용 순서는 다시 쓸 문서 백업 → rename(대상의 부모 디렉터리만 만든다) → 링크 재작성이다. plan reference check
   (`checkPlanReferences()`, 현재 문서와 읽기만 하는 문서)와 layout guard(`checkWorkspaceLayout()`)를 전후로 돌린다. 현재 문서에 새

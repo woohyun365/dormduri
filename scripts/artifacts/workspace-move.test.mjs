@@ -1118,6 +1118,78 @@ test('a review whose bound inputs a bundle moved is refused by its input digests
   assert.deepEqual(judged(), [], 'move follow-up 5: the revert gives the bound bytes back');
 });
 
+// Move tool follow-up 6 (#1172): a registry holds task directories, named by task id, beside records that are not tasks
+// (the hook's pending stop records and recovery markers). Those hold no window and move with their registry.
+test('registry entries that are not task directories hold no window and move with their registry; a task directory without a record still holds (move follow-up 6)', async (t) => {
+  const { applyMove, planMove } = await load();
+  const tools = workspaceRoot('tools').path;
+  const registry = `${STATE}/claude-native`;
+  const nonTasks = (root, place) => {
+    const session = randomUUID();
+    write(root, `${place}/pending-stops/${session}-a1.json`, '{}');
+    write(root, `${place}/recovery/${session}/${'0'.repeat(64)}.json`, '{}');
+    return [`pending-stops/${session}-a1.json`, `recovery/${session}/${'0'.repeat(64)}.json`];
+  };
+  const run = (f, spec, receipt = f.receipt) =>
+    applyMove(f.root, spec, {
+      approval: f.approval,
+      digest: planMove(f.root, spec).digest,
+      receipt,
+    });
+  const only = (f, from, to) => ({ ...f.spec, moves: [{ from, to }], exclude: [] });
+  // A bundle elsewhere, with records that are not tasks at the registry's current place and its place before the runtime
+  // move.
+  const f = fixture(t);
+  nonTasks(f.root, registry);
+  nonTasks(f.root, `${tools}/claude-native`);
+  assert.equal(
+    run(f, only(f, BOUNDED, `${NEW_UNIT}/${WORK}`)).status,
+    'applied',
+    'move follow-up 6: a bundle elsewhere',
+  );
+  // A runtime bundle that moves the registry: they move with it.
+  const g = fixture(t);
+  write(
+    g.root,
+    `${tools}/claude-native/${nativeTask(g.root, `${tools}/claude-native`)}/completion.json`,
+    '{}',
+  );
+  const records = nonTasks(g.root, `${tools}/claude-native`);
+  assert.equal(
+    run(g, only(g, `${tools}/claude-native`, registry)).status,
+    'applied',
+    'move follow-up 6: the registry itself',
+  );
+  for (const record of records)
+    assert.ok(existsSync(resolve(g.root, `${registry}/${record}`)), record);
+  // A directory named by a task id is a task even without its record: it holds every path.
+  const unrecorded = randomUUID();
+  mkdirSync(resolve(f.root, `${registry}/${unrecorded}`));
+  assert.throws(
+    () =>
+      run(
+        f,
+        only(
+          f,
+          `${EVIDENCE}/umbrella-one/bounded-two`,
+          `${PLANS}/umbrella-one/bounded-two/${WORK}`,
+        ),
+        resolve(f.outside, 'second'),
+      ),
+    new RegExp(`open native task ${unrecorded} in ${registry} holds`, 'u'),
+  );
+});
+
+test('the move tool names a task directory by the task id shape of the native registry (move follow-up 6)', async () => {
+  const { TASK_ID } = await load();
+  const owner = readFileSync(resolve(repoRoot, 'scripts/agents/claude/native-session.mjs'), 'utf8');
+  const registryShape = /^const uuid = (\/.+\/u);$/mu.exec(owner)?.[1];
+  assert.ok(registryShape, 'the native registry declares its task id shape');
+  assert.equal(String(TASK_ID), registryShape, 'move follow-up 6: the same shape');
+  assert.ok(TASK_ID.test(randomUUID()));
+  for (const name of ['pending-stops', 'recovery']) assert.ok(!TASK_ID.test(name), name);
+});
+
 // P1d mutation sweep: the file system check reads the nearest existing directory on the target's path.
 test('a target whose nearest existing directory is a first-level root on another file system is refused (P1d sweep)', async (t) => {
   const { applyMove, planMove } = await load();
