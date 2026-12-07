@@ -153,6 +153,7 @@ export const initLine = (overrides = {}) => ({
   tools: ['AskUserQuestion', 'Bash', 'Edit', 'Read', `mcp__eval__answer`],
   model: 'claude-opus-5-5',
   permissionMode: 'auto',
+  session_id: 'session-1',
   ...overrides,
 });
 export const resultLine = (overrides = {}) => ({
@@ -165,11 +166,13 @@ export const resultLine = (overrides = {}) => ({
   total_cost_usd: 0.5,
   usage: { input_tokens: 100, output_tokens: 20 },
   modelUsage: { 'claude-opus-5-5': { costUSD: 0.5 } },
+  session_id: 'session-1',
   ...overrides,
 });
 
 // A fake executor. Each attempt takes the next entry of `attempts` (the last one repeats): it may ask questions
-// through the answer exchange, solve the task, and emit lines; `timedOut` ends it as the runner's time cap would.
+// through the answer exchange, solve the task, and emit lines; `timedOut` ends it as the runner's time cap would,
+// `noResult` ends it with exit 1 before the result line, and `after` lines follow the result line.
 export function fakeExecutor({ attempts = [{}] } = {}) {
   const calls = [];
   const executor = async ({ repo, out, args, env, prompt, onLine }) => {
@@ -197,7 +200,10 @@ export function fakeExecutor({ attempts = [{}] } = {}) {
     for (const line of plan.lines ?? [])
       onLine(typeof line === 'string' ? line : JSON.stringify(line));
     if (plan.timedOut) return { exitCode: null, timedOut: true };
+    if (plan.noResult) return { exitCode: 1, timedOut: false };
     onLine(JSON.stringify(resultLine(plan.result)));
+    for (const line of plan.after ?? [])
+      onLine(typeof line === 'string' ? line : JSON.stringify(line));
     return { exitCode: 0, timedOut: false };
   };
   return { executor, calls };

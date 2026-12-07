@@ -39,6 +39,37 @@ export function readTranscript(entries) {
   return { init, result, messages };
 }
 
+// The shape in which one `claude -p` run prints its result: exactly one `type: "result"` line, which is the last line
+// that parses as JSON, exactly one system init line, and the same non-empty session_id on both. A process in the
+// container can print lines of its own, so a transcript out of this shape is not judged by its result line.
+export function transcriptShape(entries) {
+  const values = [];
+  for (const entry of entries) {
+    try {
+      values.push(JSON.parse(entry.line));
+    } catch {
+      // Not a JSON line.
+    }
+  }
+  const isObject = (value) => value !== null && typeof value === 'object';
+  const results = values.filter((value) => isObject(value) && value.type === 'result');
+  const inits = values.filter(
+    (value) => isObject(value) && value.type === 'system' && value.subtype === 'init',
+  );
+  const sessionId = inits[0]?.session_id;
+  return {
+    resultLines: results.length,
+    initLines: inits.length,
+    ok:
+      results.length === 1 &&
+      values.at(-1) === results[0] &&
+      inits.length === 1 &&
+      typeof sessionId === 'string' &&
+      sessionId !== '' &&
+      results[0].session_id === sessionId,
+  };
+}
+
 export const usageOf = (result) =>
   result
     ? Object.fromEntries(

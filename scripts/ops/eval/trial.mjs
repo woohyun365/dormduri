@@ -48,6 +48,7 @@ import {
   forbiddenFound,
   readTranscript,
   reviewRunCalls,
+  transcriptShape,
   usageOf,
 } from './transcript.mjs';
 
@@ -224,11 +225,13 @@ async function attemptInCompose(
       entries.map(({ line }) => `${line}\n`).join(''),
     );
     const { init, result, messages } = readTranscript(entries);
+    const shape = transcriptShape(entries);
     Object.assign(attempt, { init, messages });
+    // A result line out of shape is not read, its cost field included: the attempt counts as one without a result.
     attempt.record = {
       exitCode: Number.isInteger(executed.exitCode) ? executed.exitCode : null,
       timedOut: Boolean(executed.timedOut),
-      result: usageOf(result),
+      result: shape.ok ? usageOf(result) : null,
     };
 
     let judged;
@@ -238,6 +241,12 @@ async function attemptInCompose(
         status: 'invalid',
         reason: 'answer-leak',
         detail: `${leaks.length} forbidden string(s)`,
+      };
+    else if (shape.resultLines > 0 && !shape.ok)
+      judged = {
+        status: 'invalid',
+        reason: 'transcript-shape',
+        detail: `result lines ${shape.resultLines}, init lines ${shape.initLines}`,
       };
     else if (executed.timedOut) judged = { status: 'failure', reason: 'cap', detail: 'time cap' };
     else if (!result)

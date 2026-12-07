@@ -76,11 +76,11 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 하나이고 전역 정리 명령은 없습니다. `down -v`는 시도 중 오류가 나도 돌고, 실패하면 그 시도는 `invalid`(`cleanup-error`)이며
 재시도하지 않고 run을 멈춥니다(같은 이름의 compose project가 남아 있을 수 있음).
 
-| 상태      | 사유                                                                                                                                                                                                                                 |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `invalid` | `condition-drift`, preflight 실패(`preflight-node`·`-pnpm`·`-key`·`-host-db`·`-db-url`·`-claude`·`-error`), `rate-limit`, `answer-leak`, `permission-mode-fallback`, `input-apply`, `backend-error`, `output-entry`, `cleanup-error` |
-| `failure` | `cap`(시간 상한 kill, 결과 subtype `error_max_budget_usd`, 보고 비용이 상한 초과), `hidden-test`(상한을 넘긴 숨긴 test는 detail `time cap`), `executor-error`, `collect-error`                                                       |
-| `success` | 숨긴 test 통과(숨긴 test가 없는 spec은 오류 없는 결과)                                                                                                                                                                               |
+| 상태      | 사유                                                                                                                                                                                                                                                     |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid` | `condition-drift`, preflight 실패(`preflight-node`·`-pnpm`·`-key`·`-host-db`·`-db-url`·`-claude`·`-error`), `rate-limit`, `answer-leak`, `transcript-shape`, `permission-mode-fallback`, `input-apply`, `backend-error`, `output-entry`, `cleanup-error` |
+| `failure` | `cap`(시간 상한 kill, 결과 subtype `error_max_budget_usd`, 보고 비용이 상한 초과), `hidden-test`(상한을 넘긴 숨긴 test는 detail `time cap`), `executor-error`, `collect-error`                                                                           |
+| `success` | 숨긴 test 통과(숨긴 test가 없는 spec은 오류 없는 결과)                                                                                                                                                                                                   |
 
 - preflight(컨테이너 안): Node 판이 사본 `.node-version`, pnpm 판이 `packageManager`와 같고, key 변수가 비지 않았고, env에
   host DB(`host.docker.internal`·`localhost`·`127.0.0.1`의 5432) URL이 없으며 `DATABASE_URL`이 sidecar를 가리키고,
@@ -91,6 +91,10 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   않고, 마지막 시도 뒤 합이 상한을 넘으면 `invalid`가 아닌 결과를 `failure`(`cap`, detail `cost cap over attempts`)로
   바꿉니다. 시도마다 `--max-budget-usd`는 spec 상한 그대로라, 재시도한 trial의 합은 상한을 넘을 수 있고 ledger에는 그 합이
   남습니다.
+- transcript 모양: result 줄이 있는 시도는 `type: "result"` 줄이 하나이고 JSON으로 읽히는 마지막 줄이며 system init 줄이
+  하나이고 두 줄의 `session_id`가 같을 때만 그 줄로 판정합니다. 아니면 `invalid`(`transcript-shape`, detail에 result·init
+  줄 수)이고, 그 result 줄은 읽지 않아 비용도 보고하지 못한 시도처럼 상한 금액으로 셉니다. result 줄이 없는 시도는 시간
+  상한이면 `failure`(`cap`), 그 밖은 `failure`(`executor-error`)입니다. 답 유출 검사와 key 검사는 모양과 상관없이 합니다.
 - 권한 모드: 결과 init의 `permissionMode`가 spec과 다르면(쓸 수 없는 auto가 Manual로 시작한 경우 등) `invalid`입니다.
 - 답 유출: transcript 전체에서 spec 금지 문자열을 찾으면 `invalid`(`answer-leak`)입니다.
 - 시간 상한: `claude -p`는 컨테이너 안 `in-container.mjs executor --seconds <spec 시간 상한> -- claude …`로 돌고, 그 wrapper가

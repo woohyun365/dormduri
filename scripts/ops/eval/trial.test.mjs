@@ -34,6 +34,7 @@ import {
   createStage,
   fakeExecutor,
   imageLabels,
+  initLine,
   resultLine,
 } from './fixtures/local-backend.mjs';
 import { runTrials } from './trial.mjs';
@@ -547,6 +548,77 @@ test('a transcript without forbidden strings is not answer-leak', async (t) => {
   const { run } = await setup(t, { attempts: [{ lines: [line] }] });
   const summary = await run();
   assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], ['success', null]);
+});
+
+// A container process can print stream JSON lines of its own, so a result line is read only in the shape one run
+// prints: one result line, the last JSON line, one init line and the same session_id on both.
+for (const [name, attempt, detail] of [
+  ['two result lines', { lines: [resultLine()] }, 'result lines 2, init lines 1'],
+  [
+    'a JSON line after the result',
+    { after: [{ type: 'assistant', message: { content: [] } }] },
+    'result lines 1, init lines 1',
+  ],
+  ['two init lines', { lines: [initLine()] }, 'result lines 1, init lines 2'],
+  [
+    'another session_id on the result',
+    { result: { session_id: 'session-2' } },
+    'result lines 1, init lines 1',
+  ],
+])
+  test(`${name} gives invalid(transcript-shape) with the line counts and counts the cost cap`, async (t) => {
+    const { run, output } = await setup(t, { attempts: [attempt] });
+    const summary = await run();
+    const result = resultOf(output, summary);
+    assert.deepEqual(
+      [result.status, result.reason, result.detail],
+      ['invalid', 'transcript-shape', detail],
+    );
+    assert.equal(result.hiddenTest, null);
+    // A result line out of shape is not read, its cost field included.
+    assert.deepEqual([summary.trials[0].costUsd, summary.trials[0].costBasis], [5, 'cap-bound']);
+    const usage = readJson(join(trialDirectory(output, summary), 'usage.json'));
+    assert.equal(usage.attempts[0].result, null);
+  });
+
+test('a result line in shape is judged as before, lines that are not JSON after it included', async (t) => {
+  const { run } = await setup(t, { attempts: [{ after: ['not a JSON line', ''] }] });
+  const summary = await run();
+  assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], ['success', null]);
+  assert.deepEqual([summary.trials[0].costUsd, summary.trials[0].costBasis], [0.5, 'reported']);
+});
+
+for (const [name, attempt, judged] of [
+  ['the time cap', { timedOut: true, lines: [initLine()] }, ['failure', 'cap', 'time cap']],
+  [
+    'an end',
+    { noResult: true, lines: [initLine()] },
+    ['failure', 'executor-error', 'no result (exit 1)'],
+  ],
+])
+  test(`${name} without a result line keeps its judgment whatever the other lines`, async (t) => {
+    const { run, output } = await setup(t, { attempts: [attempt] });
+    const summary = await run();
+    const result = resultOf(output, summary);
+    assert.deepEqual([result.status, result.reason, result.detail], judged);
+  });
+
+test('the answer-leak and key checks run on a transcript out of shape', async (t) => {
+  const context = await setup(t);
+  const leak = {
+    type: 'user',
+    message: { content: [{ type: 'tool_result', content: `see ${context.repository.mergeSha}` }] },
+  };
+  context.backend.executor = fakeExecutor({ attempts: [{ lines: [leak, resultLine()] }] }).executor;
+  const leaked = await context.run();
+  assert.deepEqual([leaked.trials[0].status, leaked.trials[0].reason], ['invalid', 'answer-leak']);
+
+  const keyed = await setup(t, {
+    attempts: [{ lines: [{ type: 'assistant', message: { content: TEST_KEY } }, resultLine()] }],
+  });
+  const summary = await keyed.run();
+  assert.equal(summary.stopped, 'key-leak');
+  assert.equal(summary.trials[0].exported, false);
 });
 
 test('a run whose init reports another permission mode is invalid', async (t) => {
