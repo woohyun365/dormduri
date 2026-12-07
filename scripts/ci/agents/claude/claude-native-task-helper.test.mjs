@@ -473,7 +473,7 @@ function passing(review) {
   delivered.confidence = 'high';
   return JSON.stringify(delivered);
 }
-const responsePathOf = (taskId) => `.artifacts/tools/claude-native/${taskId}/subject-response.txt`;
+const responsePathOf = (taskId) => `.artifacts/state/claude-native/${taskId}/subject-response.txt`;
 
 test('a read-only subject is reviewed from its bound response, its read scope and the runner outputs', (t) => {
   const claim = 'sample.txt holds the value 42. I checked it myself and it is correct.';
@@ -519,7 +519,7 @@ test('a changed response artifact is refused', (t) => {
 
 test('other native task evidence never enters a review read path', (t) => {
   const w = settledSubject(t);
-  const evidenceOf = (id, file) => `.artifacts/tools/claude-native/${id}/${file}`;
+  const evidenceOf = (id, file) => `.artifacts/state/claude-native/${id}/${file}`;
   const record = (outputPath) => ({
     command: 'node --test scripts/ci/sample.test.mjs',
     exit: 0,
@@ -562,7 +562,7 @@ test('native task evidence stays out of review paths under another case, a symli
     observedResult: '3/3 pass',
     outputPaths: [outputPath],
   });
-  const completion = `.artifacts/tools/claude-native/${w.subject.taskId}/completion.json`;
+  const completion = `.artifacts/state/claude-native/${w.subject.taskId}/completion.json`;
   // A case-insensitive filesystem opens the same file under another spelling.
   assert.throws(
     () => reviewOf(w, [record(completion.replace('claude-native', 'Claude-Native'))]),
@@ -1397,7 +1397,7 @@ const SMALL_PARENT_SUBJECT = {
   acceptance: ['sample.txt updated'],
   paths: ['sample.txt'],
 };
-const PACKET_DIR = '.artifacts/tools/claude-review-packets';
+const PACKET_DIR = '.artifacts/state/claude-review-packets';
 // Every file the helper wrote for reviews, and the packet files among them (<reviewId>.json).
 const reviewFiles = (r) =>
   existsSync(join(r.root, PACKET_DIR)) ? readdirSync(join(r.root, PACKET_DIR)) : [];
@@ -1474,7 +1474,7 @@ test('a Parent review prompt names a digest-bound packet file instead of the pac
   const review = parentReview(r, SMALL_PARENT_SUBJECT);
   assert.ok(!review.reviewerPrompt.includes('KNU_REVIEW_PACKET:{'));
   const { path, digest } = review.packetFile;
-  assert.match(path, /^\.artifacts\/tools\/claude-review-packets\/[a-z0-9]{8}-[a-f0-9]{8}\.json$/u);
+  assert.match(path, /^\.artifacts\/state\/claude-review-packets\/[a-z0-9]{8}-[a-f0-9]{8}\.json$/u);
   assert.ok(review.reviewerPrompt.split('\n').includes(`KNU_REVIEW_PACKET_FILE:${path} ${digest}`));
   assert.match(review.reviewerPrompt, /Read the packet file first/u);
   const bytes = readFileSync(join(r.root, path));
@@ -1553,8 +1553,8 @@ test('writeClaudeReviewPacket writes the same bytes once and refuses other bytes
       /invalid review packet id/u,
     );
   const other = repo(t);
-  mkdirSync(join(other.root, '.artifacts/tools/claude-native'), { recursive: true });
-  symlinkSync(join(other.root, '.artifacts/tools/claude-native'), join(other.root, PACKET_DIR));
+  mkdirSync(join(other.root, '.artifacts/state/claude-native'), { recursive: true });
+  symlinkSync(join(other.root, '.artifacts/state/claude-native'), join(other.root, PACKET_DIR));
   assert.throws(
     () => helper.writeClaudeReviewPacket(other.root, 'abcd1234-0123abcd', bytes),
     /artifact ancestor symlink/u,
@@ -1866,7 +1866,7 @@ test('a pre-judging phrase in the subject warns, counts in the packet and record
   assert.match(review.packet.evidence.environment, /; review-prejudgment-phrase=1$/u);
   assert.deepEqual(review.packet.evidence.knownGaps, []);
   prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
-  const file = join(r.root, '.artifacts/tools/edit-sensors', `${r.sessionId}.jsonl`);
+  const file = join(r.root, '.artifacts/state/edit-sensors', `${r.sessionId}.jsonl`);
   assert.ok(existsSync(file), 'the review point is recorded for the review session');
   const lines = readFileSync(file, 'utf8')
     .trim()
@@ -2131,7 +2131,7 @@ test('a review names its round; a later round needs the previous result and roun
     );
   // A native task record is never review input, even when it parses as a result; another case
   // spelling or a symlink to it is refused too.
-  const nativeResult = `.artifacts/tools/claude-native/${randomUUID()}/review-result.json`;
+  const nativeResult = `.artifacts/state/claude-native/${randomUUID()}/review-result.json`;
   mkdirSync(join(r.root, nativeResult, '..'), { recursive: true });
   writeFileSync(join(r.root, nativeResult), JSON.stringify({ verdict: 'FAIL', findings: [] }));
   assert.throws(
@@ -3241,7 +3241,7 @@ test('round 2 takes an adjudication record and binds every result it names', (t)
     () => roundReview(r, { reviewRound: 2, previousResult: noVerdict.path }),
     /previous-result-invalid: .*no-verdict\.json is not a review result/u,
   );
-  const nativeResult = `.artifacts/tools/claude-native/${randomUUID()}/review-result.json`;
+  const nativeResult = `.artifacts/state/claude-native/${randomUUID()}/review-result.json`;
   mkdirSync(join(r.root, nativeResult, '..'), { recursive: true });
   writeFileSync(join(r.root, nativeResult), JSON.stringify({ verdict: 'PASS', findings: [] }));
   const native = writeGroupRecord(r, { results: [nativeResult], record: { findings: [] } });
@@ -3909,7 +3909,7 @@ test('a preflight stage call past its timeout fails registration closed with its
   t.after(() => {
     process.env.PATH = path;
   });
-  const tasks = () => readdirSync(join(r.root, '.artifacts/tools/claude-native')).sort();
+  const tasks = () => readdirSync(join(r.root, '.artifacts/state/claude-native')).sort();
   const before = tasks();
   writeFileSync(once, '');
   assert.throws(
@@ -4063,7 +4063,7 @@ test('the Parent-subject reviewer spec keeps its request, role, profile, kind an
 const promptLine = (prompt, prefix) => prompt.split('\n').find((line) => line.startsWith(prefix));
 const RUNNER_FILE_LINE = 'KNU_REVIEW_RUNNER_FILE:';
 const nativeTaskCount = (r) => {
-  const dir = join(r.root, '.artifacts/tools/claude-native');
+  const dir = join(r.root, '.artifacts/state/claude-native');
   return existsSync(dir) ? readdirSync(dir).length : 0;
 };
 
@@ -4748,7 +4748,7 @@ test('review-run refuses an --out inside the packet directory, a native task rec
   const subject = { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', sub] };
   for (const out of [
     `${PACKET_DIR}/run-out`,
-    '.artifacts/tools/claude-native/run-out',
+    '.artifacts/state/claude-native/run-out',
     `${sub}/out`,
   ]) {
     const { result } = run(1, [], subject, out);
@@ -5375,8 +5375,8 @@ const COPY_SHAPE_KEPT = [
   '- An empty findings list is a valid result; do not add findings to fill it.',
   '- Context inputs: none.',
   NO_GRADE_LINE,
-  '- Read the packet file first with the Read tool: .artifacts/tools/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.',
-  '- Read the result template file with the Read tool before judging: .artifacts/tools/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.',
+  '- Read the packet file first with the Read tool: .artifacts/state/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.',
+  '- Read the result template file with the Read tool before judging: .artifacts/state/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.',
   '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL.',
 ];
 
@@ -7385,7 +7385,7 @@ test('requirement sources and reference paths refuse an empty, repeated or non-l
   for (const kind of ['native', 'parent']) {
     const r = kindRepo(t, kind);
     writeRequirementSource(r);
-    const evidence = `.artifacts/tools/claude-native/${randomUUID()}/note.md`;
+    const evidence = `.artifacts/state/claude-native/${randomUUID()}/note.md`;
     for (const [path, text] of [
       ['ref/a b.md', 'a name with a space\n'],
       ['.codex/state/note.md', 'local state\n'],
@@ -8345,7 +8345,7 @@ const COPY_SHAPED_PROMPT = [
   '- Judge behavior the requirements leave unstated against the intent and decision records and reasonable user expectations; list behavior you leave unjudged in unjudgedBehaviors, each with behavior and reason (it does not block PASS).',
   '- commandsActuallyRun: copy that array from the KNU_REVIEW_RUNNER_FILE file exactly; never add or claim a command yourself.',
   SUMMARY_READ_LINE,
-  'KNU_REVIEW_EVIDENCE_SUMMARY_FILE:.artifacts/tools/claude-review-packets/<reviewId>.evidence.json sha256:<digest>',
+  'KNU_REVIEW_EVIDENCE_SUMMARY_FILE:.artifacts/state/claude-review-packets/<reviewId>.evidence.json sha256:<digest>',
   '- Runner records: 1, exit not 0: 0.',
   '- notRun lists only required checks nobody ran; knownGaps lists unresolved gaps blocking acceptance.',
   '  Either one, a coverage gap or a critical/high/medium finding forbids PASS.',
@@ -8357,15 +8357,15 @@ const COPY_SHAPED_PROMPT = [
   '- An empty findings list is a valid result; do not add findings to fill it.',
   '- Context inputs: none.',
   '- No change-grade record: judge the change as a feature.',
-  '- Read the packet file first with the Read tool: .artifacts/tools/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.',
-  '- Read the result template file with the Read tool before judging: .artifacts/tools/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.',
-  '- Ignored inputs (plans, evidence, runner outputs) are frozen copies: for an ignored path named here or in a file named here, read .artifacts/tools/claude-review-packets/<reviewId>.inputs/<that path>. The originals are outside your read scope.',
+  '- Read the packet file first with the Read tool: .artifacts/state/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.',
+  '- Read the result template file with the Read tool before judging: .artifacts/state/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.',
+  '- Ignored inputs (plans, evidence, runner outputs) are frozen copies: for an ignored path named here or in a file named here, read .artifacts/state/claude-review-packets/<reviewId>.inputs/<that path>. The originals are outside your read scope.',
   '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL.',
-  'KNU_REVIEW_RESULT_TEMPLATE_FILE:.artifacts/tools/claude-review-packets/<reviewId>.template.json sha256:<digest>',
-  'KNU_REVIEW_PACKET_FILE:.artifacts/tools/claude-review-packets/<reviewId>.json sha256:<digest>',
-  'KNU_REVIEW_RUNNER_FILE:.artifacts/tools/claude-review-packets/<reviewId>.runner.json sha256:<digest>',
+  'KNU_REVIEW_RESULT_TEMPLATE_FILE:.artifacts/state/claude-review-packets/<reviewId>.template.json sha256:<digest>',
+  'KNU_REVIEW_PACKET_FILE:.artifacts/state/claude-review-packets/<reviewId>.json sha256:<digest>',
+  'KNU_REVIEW_RUNNER_FILE:.artifacts/state/claude-review-packets/<reviewId>.runner.json sha256:<digest>',
   '- The file digests in the KNU_REVIEW_INPUTS_FILE manifest are the values settlement computes (sha256 of the JSON {mode, bytes} with bytes the sha256 of the file), not the file sha256 a runner log shows.',
-  'KNU_REVIEW_INPUTS_FILE:.artifacts/tools/claude-review-packets/<reviewId>.inputs.json sha256:<digest>',
+  'KNU_REVIEW_INPUTS_FILE:.artifacts/state/claude-review-packets/<reviewId>.inputs.json sha256:<digest>',
 ].join('\n');
 test('the prompt of a rescore copy shaped subject is the one before the carry change (OSS-RL P5 RED 6)', (t) => {
   const r = repo(t);
@@ -8624,7 +8624,7 @@ test('evidence-source-outside-read-paths reads the bound trace of each record ho
   add('outside', {
     trace: (b) =>
       bound(b, {
-        reads: [{ path: '.artifacts/tools/claude-native/t1/task.json', kinds: ['read'] }],
+        reads: [{ path: '.artifacts/state/claude-native/t1/task.json', kinds: ['read'] }],
       }),
   });
   add('inside', {
@@ -8648,7 +8648,7 @@ test('evidence-source-outside-read-paths reads the bound trace of each record ho
   const warnings = evidenceWarnings(review, 'evidence-source-outside-read-paths');
   const of = (index) => warnings.filter((warning) => warning.includes(`record ${index + 1} (`));
   assert.ok(
-    of(0).some((w) => w.includes('.artifacts/tools/claude-native/t1/task.json')),
+    of(0).some((w) => w.includes('.artifacts/state/claude-native/t1/task.json')),
     JSON.stringify(warnings),
   );
   assert.deepEqual(of(1), [], 'a trace reading only read path files and tracked files');
@@ -8745,7 +8745,7 @@ test('evidence-source-outside-read-paths takes the trace among other JSON output
       header: 'KNU review snapshot sha256:0',
       argv: command.split(' '),
       log: { path: log, sha256: sha256(readFileSync(join(e.r.root, log))) },
-      reads: [{ path: '.artifacts/tools/claude-native/t1/task.json', kinds: ['read'] }],
+      reads: [{ path: '.artifacts/state/claude-native/t1/task.json', kinds: ['read'] }],
       nonNodeSpawns: 0,
       unobserved: [],
     }),
@@ -8756,7 +8756,7 @@ test('evidence-source-outside-read-paths takes the trace among other JSON output
   );
   assert.match(
     outside,
-    /read ignored files outside the reviewer read paths: \.artifacts\/tools\/claude-native\/t1\/task\.json/u,
+    /read ignored files outside the reviewer read paths: \.artifacts\/state\/claude-native\/t1\/task\.json/u,
   );
   // A record holding one of the two numbers and no trace is not observed.
   const half = e.file(`${RUN_DIR}/half.log`, 'rows 4321\n');
@@ -8848,7 +8848,7 @@ const STOP_CELLS = {
   closure: [],
 };
 function stopTask(r, taskId, lines) {
-  const dir = join(r.root, '.artifacts/tools/claude-native', taskId);
+  const dir = join(r.root, '.artifacts/state/claude-native', taskId);
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, 'task.json'),
@@ -9550,7 +9550,7 @@ test('CLI review and review-run take --stop-analysis once and name it in their u
 const groupLineOf = (r, taskId) =>
   /^KNU review group ([0-9a-f]{8}) (\d+)\/(\d+) /mu.exec(
     JSON.parse(
-      readFileSync(join(r.root, '.artifacts/tools/claude-native', taskId, 'task.json'), 'utf8'),
+      readFileSync(join(r.root, '.artifacts/state/claude-native', taskId, 'task.json'), 'utf8'),
     ).record.prompt,
   );
 // A round 1 record of one reviewer task whose prompt has the given group line.
@@ -9990,7 +9990,7 @@ test('a summary line binds only a review summary file of the packet directory by
     'P7 RED 2: native-session exports evidenceSummaryChanged',
   );
   const r = repo(t);
-  const dir = '.artifacts/tools/claude-review-packets';
+  const dir = '.artifacts/state/claude-review-packets';
   // The same bytes at the summary path, under a sibling directory of the same length and under a name that is no
   // review id: only the first is a summary file.
   const bytes = '{"schema":"review-evidence-summary/v1"}\n';

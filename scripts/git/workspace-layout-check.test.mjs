@@ -68,7 +68,7 @@ test('untracked listing collapses ignored trees and nested repositories', () => 
     ['docs/guide.md', true],
     ['docs/x/.tool-state/state.json', false],
     ['.artifacts/README.md', true],
-    ['.artifacts/tools/claude-native/.tool-state/state.json', false],
+    ['.artifacts/state/claude-native/.tool-state/state.json', false],
     ['node_modules/pkg/.tool-state/state.json', false],
     ['artifacts/local/result.json', false],
     ['.tool-state/state.json', false],
@@ -98,10 +98,10 @@ test('untracked listing collapses ignored trees and nested repositories', () => 
     mkdirSync(resolve(root, 'linked-worktree/node_modules/pkg'), { recursive: true });
     writeFileSync(resolve(root, 'linked-worktree/node_modules/pkg/state.json'), 'x\n');
 
-    // Ignored trees (node_modules, .artifacts/tools) and nested repositories are one entry each; nothing below them
+    // Ignored trees (node_modules, .artifacts/state) and nested repositories are one entry each; nothing below them
     // is listed.
     assert.deepEqual(listUntrackedEntries(root).sort(), [
-      '.artifacts/tools/',
+      '.artifacts/state/',
       '.tool-state/',
       'apps/web/.tool-state/',
       'artifacts/',

@@ -391,7 +391,7 @@ test('the installed hook reads registrations and acceptances from the session re
       ? null
       : JSON.parse(result.stdout).hookSpecificOutput.permissionDecisionReason;
   };
-  const directory = join(root, '.artifacts/tools/codex-native', SESSION);
+  const directory = join(root, '.artifacts/state/codex-native', SESSION);
 
   assert.match(reason(run(spawnCall())), /registration-missing/u);
   mkdirSync(directory, { recursive: true });
@@ -401,7 +401,7 @@ test('the installed hook reads registrations and acceptances from the session re
   assert.match(reason(run(spawnCall({ task_name: 'lane_bad_disp1' }))), /registration-invalid/u);
   // A task name that is not a V2 name never reaches the file system, even where a matching file sits.
   writeFileSync(
-    join(root, '.artifacts/tools/codex-native/lane_one_disp1.json'),
+    join(root, '.artifacts/state/codex-native/lane_one_disp1.json'),
     JSON.stringify(laneRegistration({ taskName: '../lane_one_disp1' })),
   );
   assert.match(reason(run(spawnCall({ task_name: '../lane_one_disp1' }))), /registration-missing/u);
@@ -813,7 +813,7 @@ test('acceptance writes a record for a completed task once and refuses a retry a
     () => registerDispatch({ root, sessionId: SESSION, dispatch: laneDispatch({ retry: true }) }),
     /lane-accepted/u,
   );
-  const retryDirectory = join(root, '.artifacts/tools/codex-native', SESSION);
+  const retryDirectory = join(root, '.artifacts/state/codex-native', SESSION);
   writeFileSync(
     join(retryDirectory, 'lane_one_disp1_retry.json'),
     JSON.stringify(
@@ -902,7 +902,7 @@ test('a reviewer child is accepted on the review role and model of its registrat
   assert.equal(accepted.accepted, true, JSON.stringify(accepted));
   assert.equal(accepted.acceptance.kind, 'review');
   // A review registration file whose fields do not spell its task name is not that reviewer's registration.
-  const directory = join(root, '.artifacts/tools/codex-native', SESSION);
+  const directory = join(root, '.artifacts/state/codex-native', SESSION);
   for (const [taskName, registration] of [
     ['review_disp1_2', { ...reviewRegistration({ round: 2 }), reviewId: 'review-disp1-1' }],
     ['review_disp1_3', { ...reviewRegistration({ round: 3 }), round: 1 }],
@@ -934,7 +934,7 @@ test('the registry command registers a dispatch file and accepts a task against 
   assert.equal(registered.exitCode, 0, registered.stdout);
   // The digest lets the Parent compare the seal and the acceptance with what it registered.
   const registeredText = readFileSync(
-    join(root, '.artifacts/tools/codex-native', SESSION, 'lane_one_disp1.json'),
+    join(root, '.artifacts/state/codex-native', SESSION, 'lane_one_disp1.json'),
     'utf8',
   );
   assert.deepEqual(JSON.parse(registered.stdout), {
@@ -1123,7 +1123,7 @@ test('the registry command releases an ended task against the session hook recor
   assert.equal(JSON.parse(released.stdout).released, true);
   assert.ok(
     existsSync(
-      join(root, '.artifacts/tools/codex-native', SESSION, 'lane_one_disp1.released.json'),
+      join(root, '.artifacts/state/codex-native', SESSION, 'lane_one_disp1.released.json'),
     ),
   );
   for (const bad of [

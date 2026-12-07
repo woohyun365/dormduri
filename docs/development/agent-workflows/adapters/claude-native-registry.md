@@ -32,7 +32,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    요청 문장의 intake 위험과 선언 위험을 함께 남깁니다([DA-025](../agentic-architecture-decisions.md#read-delegation-risk-record)).
 4. 반환한 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`) 그대로 **현재 세션의 Agent 도구**를 호출하는 것이 기본 경로입니다.
    model 누락·임의 변경·미지원 인자·prompt 변경·다른 session·만료·재사용·source drift는 아래 짧은 입력과 같은 사유로 거부됩니다.
-   이 등록은 업무/host 승인이나 악성 로컬 프로세스에 대한 인증 수단이 아닙니다. task artifact는 `.artifacts/tools/claude-native/`가 소유합니다.
+   이 등록은 업무/host 승인이나 악성 로컬 프로세스에 대한 인증 수단이 아닙니다. task artifact는 `.artifacts/state/claude-native/`가 소유합니다.
    Hook이 실행되지 않아 PostToolUse 관측이 없으면 `complete`가
    `no-completion-observation`으로 거부합니다([완료 관측 누락](../../troubleshooting/tooling/claude-native-completion-observation-missing.md)).
    다른 hook이 같은 입력을 다시 바꾸면(마지막 hook이 이김) PostToolUse 입력이 invocation과 달라 검증되지 않고 완료도 같은 사유로 거부됩니다.
@@ -118,10 +118,10 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    경로이거나 launch 뒤 완료·release 전 native task가 정산에서 `unattributable-change`로 대조하는 경로일 때만 `ask`(사유에 review·task
    id, 결속 종류, 다음 행동)로 묻습니다. Bash 쓰기는 이 hook에 오지 않으므로 Parent 쓰기는 이 운영 규칙과 정산의
    `unattributable-change` 거부로 다룹니다([Parent 동시 쓰기](../../troubleshooting/tooling/claude-native-parent-concurrent-write.md)).
-   같은 guard는 subagent가 native evidence(`.artifacts/tools/claude-native/**`)를 쓰는 것을 deny합니다. 완료 알림이 오면 편집 전에 먼저
+   같은 guard는 subagent가 native evidence(`.artifacts/state/claude-native/**`)를 쓰는 것을 deny합니다. 완료 알림이 오면 편집 전에 먼저
    정산합니다. `--resume`한 세션의 완료 알림은 행 `sessionId`가 등록 세션이면 새 process `session_id`와 관계없이 대조합니다.
    Reviewer는 범위가 더 넓습니다. Helper가 ignored 리뷰 입력(ignored read path 아래와 `.plans/`·`.artifacts/`·`.local-docs/` 아래 ignored
-   파일)을 manifest로 결속합니다. Ignored read path 아래 입력은 `.artifacts/tools/claude-review-packets/<reviewId>.inputs/`에 복사해
+   파일)을 manifest로 결속합니다. Ignored read path 아래 입력은 `.artifacts/state/claude-review-packets/<reviewId>.inputs/`에 복사해
    reviewer가 사본을 읽으므로, `review` 생성부터 그 reviewer 정산과 연결 builder 완료까지 사본이 바뀌면 `review-input-stale`·
    `review-input-changed`로 거부되고 원본이 바뀐 것은 정산 출력 `reviewInputOriginalsChanged`에 기록만 남습니다(reviewer의
    Read·Grep·Glob이 그 원본이나 상위 디렉터리를 path로 지목한 것이 관측되거나 읽기를 가릴 수 없으면 거부. Path 없는 검색과 저장소
@@ -227,7 +227,7 @@ Registry는 workflow를 준비하기 전에 아래 순서로 판정합니다. �
 
 - 유효한 `complete`는 task 디렉터리에 `accepted.json`을 씁니다. 그 뒤 이 task에 결속하는 재시도는 `recovery-accepted`입니다.
 - 결속한 재시도는 다른 등록 검사를 모두 통과한 뒤에만 기록합니다. 순서는 다음과 같습니다.
-  1. Marker `.artifacts/tools/claude-native/recovery/<sessionId>/<fact digest>.json`을 배타적으로 만듭니다.
+  1. Marker `.artifacts/state/claude-native/recovery/<sessionId>/<fact digest>.json`을 배타적으로 만듭니다.
   2. 1차 task의 `recovery.json`에 재시도 `taskId`를 씁니다.
   3. 재시도의 `task.json`을 씁니다.
   4. 1차 task를 superseded로 표시합니다(`observation-error.json`의 `superseded-by-recovery`).

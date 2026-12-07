@@ -79,7 +79,7 @@ test('host runtime kinds keep their checkout location under an override', () => 
   for (const kind of ['claude-native', 'claude-review-packets', 'codex-native'])
     assert.equal(
       resolveArtifactPath(repoRoot, [kind, 'record.json'], environment),
-      resolve(repoRoot, '.artifacts/tools', kind, 'record.json'),
+      resolve(repoRoot, '.artifacts/state', kind, 'record.json'),
       kind,
     );
   assert.equal(

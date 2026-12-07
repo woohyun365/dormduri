@@ -368,7 +368,7 @@
     },
     {
       "file": ".codex/hooks/knu-subagent-hooks.mjs",
-      "text": "export const REGISTRY_DIRECTORY = '.artifacts/tools/codex-native';",
+      "text": "export const REGISTRY_DIRECTORY = '.artifacts/state/codex-native';",
       "category": "host-constant",
       "transition": "P4"
     },
@@ -477,6 +477,12 @@
     {
       "file": "scripts/artifacts/paths.mjs",
       "text": "export const DEFAULT_ARTIFACTS_DIRECTORY = '.artifacts/tools';",
+      "category": "paths-default",
+      "transition": "P4"
+    },
+    {
+      "file": "scripts/artifacts/paths.mjs",
+      "text": "export const STATE_DIRECTORY = '.artifacts/state';",
       "category": "paths-default",
       "transition": "P4"
     },

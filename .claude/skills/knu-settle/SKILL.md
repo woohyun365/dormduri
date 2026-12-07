@@ -28,7 +28,7 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
 ## Reviewer 종류
 
 - Native subject reviewer: 위와 같이 template을 채워 `--judgment`로 정산합니다. 결과 JSON은
-  `.artifacts/tools/claude-native/<taskId>/completion.json`의 응답에서 읽습니다.
+  `.artifacts/state/claude-native/<taskId>/completion.json`의 응답에서 읽습니다.
 - `parent-adjudication` reviewer: template이 없고 `--judgment`는 거부됩니다. Parent가 settle 결과의 `observationErrors`가
   비었는지(모델·변경 경로 포함)와 finding 재현으로 판정합니다. Helper가 reviewer prompt 첫 줄 `logHeader`의 snapshot을 대조해
   다르면 `review-snapshot-mismatch`를 넣습니다. 읽기 전용 reviewer는 의존 집합(read path·결속 입력·transcript가 보인 읽기)
@@ -52,7 +52,7 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
   digest와 다름, `snapshot`은 확인 실행 중 checkout이 바뀜입니다.
 - 기록만 남는 관측(이 기록만으로는 거부하지 않음): settle 결과의 `reviewInputOriginalsChanged`는 사본을 만든 뒤 바뀐 ignored 입력
   원본 경로입니다. Reviewer는 사본을 읽었으므로 거부하지 않습니다. 그 회차가 읽은 판은
-  `.artifacts/tools/claude-review-packets/<reviewId>.inputs/<원본 경로>`에 있으니 finding을 재현하거나 다음 회차 입력을 만들 때
+  `.artifacts/state/claude-review-packets/<reviewId>.inputs/<원본 경로>`에 있으니 finding을 재현하거나 다음 회차 입력을 만들 때
   지금 원본과 대조합니다. Reviewer의 Read·Grep·Glob이 바뀐 원본이나 그 상위 디렉터리를 path로 지목한 것이 관측되거나
   reviewer의 읽기를 가릴 수 없으면 기록이 아니라 `review-input-changed:<원본 경로>` 거부입니다(path 없는 검색과 저장소 root
   검색은 지목이 아님). `identityOutsideChanges`는 등록 뒤 바뀐 `scripts/agents/claude`·`scripts/agents/common` script 가운데 등록·정산

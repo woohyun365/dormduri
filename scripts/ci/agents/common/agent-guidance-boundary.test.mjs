@@ -437,7 +437,7 @@ function checkIgnoredInCleanClone(paths) {
 test('local workspace roots ignore content and keep only guidance files for clean clones', () => {
   const ignored = [
     '.artifacts/plans/umbrella/bounded/result.json',
-    '.artifacts/tools/claude-native/task/task.json',
+    '.artifacts/state/claude-native/task/task.json',
     '.artifacts/references/source/page.png',
     '.local-docs/analysis.md',
     '.plans/root-plan.md',

@@ -74,7 +74,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    이 명령이 결정적 검사, `review`, `prepare`를 이어 실행합니다. 출력과 실패 처리는 아래 [review-run 결과](#review-run-결과)를
    따릅니다. 2회차부터는 이 명령만 Parent subject를 받습니다(공통 절의 회차 입력).
 4. `review-run.json`의 `reviewers[]`마다 `invocationFile`의 내용 그대로 Agent를 호출합니다. Packet은 prompt에 싣지 않고
-   `.artifacts/tools/claude-review-packets/<reviewId>.json`에 씁니다. Prompt에는 `KNU_REVIEW_PACKET_FILE:<경로> <digest>` 한 줄만
+   `.artifacts/state/claude-review-packets/<reviewId>.json`에 씁니다. Prompt에는 `KNU_REVIEW_PACKET_FILE:<경로> <digest>` 한 줄만
    남고 reviewer가 그 파일을 먼저 읽습니다. `reviewers[].packetFile`이 같은 경로와 digest입니다.
 5. 정산은 `parent-adjudication`입니다. `/knu-settle`의 reviewer 종류 구분을 따릅니다.
 
@@ -82,7 +82,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
 
 - Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이고 결과는 `<out-dir>/review-run.json`입니다. 다른 출력(설치
   안내 등)이 stdout에 섞여도 그 파일로 결과를 읽습니다. `--out`은 저장소 안 ignored 디렉터리이고 리뷰 read path 밖(예: 계획 증거
-  위치의 `review/r<N>-run/`)에 둡니다. Packet 디렉터리(`.artifacts/tools/claude-review-packets/`), native task 기록, subject
+  위치의 `review/r<N>-run/`)에 둡니다. Packet 디렉터리(`.artifacts/state/claude-review-packets/`), native task 기록, subject
   `paths` 안이면 `out-directory-required`로 거부됩니다. lockfile이 바뀐 직후에는 helper 전에 저장소의 frozen install 명령(이 저장소: `pnpm install --frozen-lockfile`)을 먼저 실행합니다.
 - 검사(`checks[]`의 이름·exit·`outputPath`)가 하나라도 실패하면 exit 1이고 등록하지 않습니다. `review`나 `prepare`가 요청을
   거부해도 exit 1이고 `error`에 사유가 남습니다. 예상하지 못한 오류(Git·파일 쓰기 실패)도 같은 기록에 `unexpected: true`로
@@ -101,7 +101,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   release한 뒤(`attempt.json`이 없으면 `--not-dispatched`, 있으면 child 종료를 확인한 뒤 `--ended`,
   [registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)) 같은 방법으로 다시 등록합니다. 같은
   packet을 다시 보내는 기능은 없습니다.
-- `evidenceSummaryFile`(`.artifacts/tools/claude-review-packets/<reviewId>.evidence.json`)은 reviewer가 record 원출력보다 먼저
+- `evidenceSummaryFile`(`.artifacts/state/claude-review-packets/<reviewId>.evidence.json`)은 reviewer가 record 원출력보다 먼저
   읽는 증거 요약입니다. Record마다 이름·`command`·exit·log 결과 조각(test·통과·실패 수, 실패 test 이름과 첫 실패 줄, 형식 모름),
   runner evidence `gaps[]`의 증거 공백표, `--basis` 대비 바뀐 code 줄 coverage가 듭니다. 결과의 `shadowRecord`는 선택기 그림자
   기록(`.artifacts/tools/evidence-selector/shadow/<reviewId>.json`)이고 reviewer 입력이 아닙니다. 쓰지 못하면 `shadowError`만
@@ -274,19 +274,19 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   다시 돌려 정산 전에 결과 단위로 대조합니다(Runner 환경, 7단계, [`/knu-settle`](../knu-settle/SKILL.md)).
 - 기준 문서: `review`가 리뷰 대상 경로(Parent subject `paths`, native subject의 관측 변경 경로)로 고르고
   ([자동 선택](../../../docs/development/agent-workflows/review-criteria/README.md#자동-선택)) 출력 `criteriaSelection`에 문서·
-  항목 수와 경로 키가 맞지 않은 경로(`unmatchedPaths`)를, `.artifacts/tools/claude-review-packets/<reviewId>.criteria.json`에
+  항목 수와 경로 키가 맞지 않은 경로(`unmatchedPaths`)를, `.artifacts/state/claude-review-packets/<reviewId>.criteria.json`에
   선택 이유를 남깁니다. `unmatchedPaths`의 경로는 기준 없이 리뷰되므로 dispatch 전에 확인합니다. 다른 문서가 필요하면
   `--criteria documents,agent-workflow-tooling`처럼 id를 줘 override하고, 기록에는 자동 선택 결과도 남습니다.
   `--criteria none`(기준 문서 없음)은 기준 효과를 재는 비교 측정(교정·baseline)용이고 필수 리뷰에는 쓰지 않으며, 기록에 override
   `none`이 남습니다.
 - 리뷰어 입력: `review`가 같은 리뷰 대상 경로로 intent·결정 기록·정책 문서, 고른 기준 문서에 걸린 binding 행과 `lifecycleDraft`의
   `## Lifecycle` 절을 고르고([리뷰어 입력](../../../docs/development/agent-workflows/review-criteria/README.md#리뷰어-입력)) read path와
-  prompt 입력 줄에 넣습니다. 두 추출은 reviewer마다 `.artifacts/tools/claude-review-packets/<reviewId>.binding.md`·
+  prompt 입력 줄에 넣습니다. 두 추출은 reviewer마다 `.artifacts/state/claude-review-packets/<reviewId>.binding.md`·
   `<reviewId>.lifecycle.md`에 쓰고 prompt 기록이 digest로 결속하므로, 리뷰 중 바뀌면 정산이 `review-binding-changed`·
   `review-lifecycle-changed`로 거부합니다. 출력 `contextInputs`에 경로를, `<reviewId>.context.json`에 포함 이유를 남깁니다.
   binding·pack이 추출 규칙과 맞지 않으면 `review`가 `binding-values-invalid`로 멈춥니다.
 
-- Reviewer prompt는 12,000자를 넘을 수 없습니다. 결과 template은 `.artifacts/tools/claude-review-packets/<reviewId>.template.json`으로
+- Reviewer prompt는 12,000자를 넘을 수 없습니다. 결과 template은 `.artifacts/state/claude-review-packets/<reviewId>.template.json`으로
   빠지고 prompt에는 `KNU_REVIEW_RESULT_TEMPLATE_FILE:<경로> <digest>` 한 줄과 먼저 읽으라는 지시만 남습니다(등록 뒤 바뀌면 정산이
   `review-template-changed`로 거부). Parent 경로는 packet이 파일로 빠진 뒤 크기입니다. Runner 기록은 `<reviewId>.runner.json`
   (`commandsActuallyRun`)과 증거 요약 `<reviewId>.evidence.json`으로 빠지고, prompt에는 `KNU_REVIEW_RUNNER_FILE:<경로> <digest>`
@@ -299,11 +299,11 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   둡니다. 긴 명령은 script 파일에 두고 record `command`에는 그 실행 한 줄을 적습니다(이어 쓴 record의 `command` 글자는 prompt에
   그대로 실립니다). Runner 전에 `--budget-check`(Runner 환경)로 미리 잽니다. `e3`에서 넘으면 구성원 배정 줄이 없는 `e2`를 고려합니다.
 - `reviewerSpec`의 prompt는 고치지 않고 등록합니다. `review`가 reviewer마다 prompt digest를
-  `.artifacts/tools/claude-review-packets/<reviewId>.prompt.json`에 남기고, 등록은 다른 prompt를 `review-prompt-changed`로, 기록이
+  `.artifacts/state/claude-review-packets/<reviewId>.prompt.json`에 남기고, 등록은 다른 prompt를 `review-prompt-changed`로, 기록이
   없거나 packet 파일 줄이 빠진 prompt를 `review-prompt-unbound`로 거부합니다(registry 직접 등록도 같음). 바꿀 것이 있으면 `review`를
   다시 만듭니다.
 - Ignored 리뷰 입력(계획 staging, 증거, runner 출력, 직전 결과)은 사본으로 고정됩니다. Helper가 ignored read path 아래 입력을
-  `.artifacts/tools/claude-review-packets/<reviewId>.inputs/`에 원래 경로 그대로 복사해 그 디렉터리를 read path로 주고,
+  `.artifacts/state/claude-review-packets/<reviewId>.inputs/`에 원래 경로 그대로 복사해 그 디렉터리를 read path로 주고,
   `KNU_REVIEW_INPUTS_FILE:` manifest가 사본마다 원본 경로와 digest를 결속합니다. `review` 생성부터 그 reviewer 정산과 연결
   builder 완료까지 사본이 바뀌면 `review-input-stale`·`review-input-changed`로 거부됩니다. 원본을 고친 것은 거부하지 않고 정산
   출력 `reviewInputOriginalsChanged`에 기록만 남습니다. 다만 reviewer의 Read·Grep·Glob이 바뀐 원본이나 그 상위 디렉터리를

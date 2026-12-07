@@ -8,7 +8,7 @@ import test from 'node:test';
 import { main } from '../../../agents/claude/review-ledger-source.mjs';
 
 const tool = resolve(import.meta.dirname, '../../../agents/claude/review-ledger-source.mjs');
-// `.artifacts/tools/claude-native/`: t1 parsed FAIL in round 1 with two findings (adjudicated in
+// `.artifacts/state/claude-native/`: t1 parsed FAIL in round 1 with two findings (adjudicated in
 // `evidence/r1-adjudication.json`), t2 unparseable completion, t3 no completion, t4 not a reviewer, t6 parsed PASS in
 // round 2 of native subject s1. The test adds t5 with an unreadable task.json to a temporary copy.
 const fixtures = resolve(import.meta.dirname, 'fixtures/review-ledger');
@@ -19,8 +19,8 @@ function fixture() {
   const root = mkdtempSync(resolve(tmpdir(), 'review-ledger-source-'));
   temporary.push(root);
   cpSync(fixtures, root, { recursive: true });
-  mkdirSync(resolve(root, '.artifacts/tools/claude-native/t5'), { recursive: true });
-  writeFileSync(resolve(root, '.artifacts/tools/claude-native/t5/task.json'), '{ "record": ');
+  mkdirSync(resolve(root, '.artifacts/state/claude-native/t5'), { recursive: true });
+  writeFileSync(resolve(root, '.artifacts/state/claude-native/t5/task.json'), '{ "record": ');
   return root;
 }
 
@@ -269,10 +269,10 @@ test('the command line prints the violation and legacy counts', () => {
 const DIGEST = (c) => `sha256:${c.repeat(64)}`;
 function sizedFixture() {
   const root = fixture();
-  const packets = resolve(root, '.artifacts/tools/claude-review-packets');
+  const packets = resolve(root, '.artifacts/state/claude-review-packets');
   mkdirSync(packets, { recursive: true });
   const task = (taskId, record) => {
-    const dir = resolve(root, '.artifacts/tools/claude-native', taskId);
+    const dir = resolve(root, '.artifacts/state/claude-native', taskId);
     mkdirSync(dir, { recursive: true });
     writeFileSync(resolve(dir, 'task.json'), JSON.stringify({ record: { taskId, ...record } }));
   };
@@ -285,7 +285,7 @@ function sizedFixture() {
     prompt: [
       `KNU review snapshot ${DIGEST('c')}`,
       '- Review round 1: report broadly.',
-      `KNU_REVIEW_PACKET_FILE:.artifacts/tools/claude-review-packets/aaaa1111-bbbb2222.json ${DIGEST('d')}`,
+      `KNU_REVIEW_PACKET_FILE:.artifacts/state/claude-review-packets/aaaa1111-bbbb2222.json ${DIGEST('d')}`,
     ].join('\n'),
     independentReview: null,
   });
@@ -350,10 +350,10 @@ test('a row carries the subject size of its review and the snapshot it reviewed 
 // would cut a JSON object out of the response. A packet without the closure record keeps the old parse.
 test('a settled Parent reviewer row reads the result file settle wrote, not the response', () => {
   const root = sizedFixture();
-  const packets = resolve(root, '.artifacts/tools/claude-review-packets');
+  const packets = resolve(root, '.artifacts/state/claude-review-packets');
   const completion = (verdict) =>
     writeFileSync(
-      resolve(root, '.artifacts/tools/claude-native/t7/completion.json'),
+      resolve(root, '.artifacts/state/claude-native/t7/completion.json'),
       JSON.stringify({
         response: {
           content: [
@@ -400,8 +400,8 @@ test('a settled Parent reviewer row reads the result file settle wrote, not the 
 // (its reviewerSpec registered again) is read from its own response, not from that settlement's result file.
 test('a task the closure does not name reads its own response', () => {
   const root = sizedFixture();
-  const packets = resolve(root, '.artifacts/tools/claude-review-packets');
-  const registry = resolve(root, '.artifacts/tools/claude-native');
+  const packets = resolve(root, '.artifacts/state/claude-review-packets');
+  const registry = resolve(root, '.artifacts/state/claude-native');
   const t7 = JSON.parse(readFileSync(resolve(registry, 't7/task.json'), 'utf8')).record;
   mkdirSync(resolve(registry, 't9'), { recursive: true });
   writeFileSync(

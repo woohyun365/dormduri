@@ -795,7 +795,7 @@ test('hook handlers behave the same with a missing or broken manifest', async (t
   const paths = await import(resolve(broken, 'scripts/artifacts/paths.mjs'));
   assert.equal(
     paths.resolveArtifactPath('/repo', ['claude-native', 'x'], {}),
-    '/repo/.artifacts/tools/claude-native/x',
+    '/repo/.artifacts/state/claude-native/x',
   );
   assert.throws(
     () => paths.resolveArtifactPath('/repo', ['infra'], { KNU_ARTIFACTS_DIR: '/runner/out' }),

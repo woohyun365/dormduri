@@ -25,7 +25,7 @@ Project hook(`.codex/hooks.json` → `.codex/hooks/knu-subagent-hooks.mjs`)은 �
   full-history fork로 해석되므로(`rust-v0.162.0` #51329) 생략·`"all"`과 같이 `full-history-fork`로 deny합니다. 등록도 `"none"`만
   받습니다. `apply_patch` 등 그 밖의 도구는 이 guard 대상이 아닙니다(`apply_patch`의 PostToolUse는 아래 편집 시점 센서).
 - **등록·수락**: Parent는 spawn 전에 dispatch가 계산한 spawn 인자를 `codex:register`(`task-registry.mjs`의 `registerDispatch()`)로
-  `.artifacts/tools/codex-native/<Parent session>/<task_name>.json`에 한 번만 씁니다(같은 이름의 두 번째 등록은 거절). 등록은
+  `.artifacts/state/codex-native/<Parent session>/<task_name>.json`에 한 번만 씁니다(같은 이름의 두 번째 등록은 거절). 등록은
   `task_name`이 lane id·token(재시도는 `_retry`)이나 reviewer round와 맞고, (역할, model)이 허용 쌍이고, effort가 역할 pin이고,
   `fork_turns`가 `"none"`일 때만 됩니다. 4회차 이상 review 등록은 dispatch의 표 파일(`stopAnalysis` 경로·digest)이 지금 파일과
   같고(아니면 `stop-analysis-stale`, field가 없으면 `stop-analysis-required`) 공통 표 검사와 회차마다 `review_<token>_<round>` 기록

@@ -128,8 +128,10 @@ tracked root(`.gitignore`, `config.json`, `baselines/`, `plans/`, vendored 모�
 `KNU_ARTIFACTS_DIR`이 설정된 호출에서만 [`paths.mjs`](../../../scripts/artifacts/paths.mjs)가 manifest를 읽는다. hook
 caller는 env `{}`를 넘기므로 읽지 않는다.
 
-- `overridable: false`인 host runtime kind는 override가 있어도 checkout 안 기본 위치에 쓴다. 그 기록은 그 checkout에
-  묶이고 리뷰 연결 판정이 그 위치를 읽는다.
+- host runtime kind(`root: state`)는 `resolveArtifactPath()`가 manifest를 읽지 않고 `paths.mjs`의 `STATE_DIRECTORY`·
+  `STATE_KINDS`(test가 manifest state root·kind와 대조)로 `.artifacts/state/<kind>/`에 푼다. override가 있어도 옮기지 않는다.
+  그 기록은 그 checkout에 묶이고 리뷰 연결 판정이 그 위치를 읽는다. 그 밖의 `overridable: false` kind는 override가 있어도
+  `.artifacts/tools/<kind>/`에 쓴다.
 - 저장소 밖을 가리키는 override는 허용한다(CI의 `runner.temp` 등).
 - 저장소 안을 가리키는 override는 ignored root의 엄격한 하위만 허용한다. 그 root의 `trackedFiles`, `trackedFilesOwner`가
   있는 root, `markdown-only`·`plan-units`·`state-kinds` root(override 허용 root 아래에 있어도 그 안), root 자신과 저장소 root는 거부한다. 거부 메시지는 허용 root를 manifest 값으로 보여 준다.

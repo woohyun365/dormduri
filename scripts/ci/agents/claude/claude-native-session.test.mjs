@@ -389,8 +389,8 @@ test('registration rejects artifact ancestor symlink before writing outside repo
   const outside = mkdtempSync(join(tmpdir(), 'native-outside-'));
   t.after(() => rmSync(outside, { recursive: true, force: true }));
   writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
-  mkdirSync(join(f.root, '.artifacts/tools'), { recursive: true });
-  symlinkSync(outside, join(f.root, '.artifacts/tools/claude-native'));
+  mkdirSync(join(f.root, '.artifacts/state'), { recursive: true });
+  symlinkSync(outside, join(f.root, '.artifacts/state/claude-native'));
   assert.throws(
     () =>
       registerClaudeNativeTask({ ...f.options, workflowInput: f.input, sessionId: randomUUID() }),
@@ -462,7 +462,7 @@ function reviewPacket(subject, snapshot) {
     boundaries: {
       ...basePacket.boundaries,
       allowedReadPaths: [...subjectResponse(subject), 'sample.txt'],
-      permittedOutputPaths: ['.artifacts/tools/claude-native'],
+      permittedOutputPaths: ['.artifacts/state/claude-native'],
     },
     lifecycle: {
       ...basePacket.lifecycle,
@@ -505,7 +505,7 @@ function reviewResult(packet, model, verdict = 'PASS') {
   };
 }
 
-const PROMPT_RECORD_DIR = '.artifacts/tools/claude-review-packets';
+const PROMPT_RECORD_DIR = '.artifacts/state/claude-review-packets';
 const sha256 = (value) => `sha256:${createHash('sha256').update(value).digest('hex')}`;
 function writePromptRecord(root, packet, prompt) {
   const reviewId = /^review-([a-z0-9]{8}-[a-f0-9]{8})$/u.exec(packet?.packetId ?? '')?.[1];
@@ -893,7 +893,7 @@ test('a delivered non-PASS or unsettled review of the subject blocks linking ano
   assert.equal(delivered.valid, false);
   assert.ok(delivered.errors.some((error) => /delivered non-PASS review/.test(error)));
 
-  const empty = join(subject.root, '.artifacts/tools/claude-native', randomUUID());
+  const empty = join(subject.root, '.artifacts/state/claude-native', randomUUID());
   mkdirSync(empty);
   const malformed = builderLinkedTo(passingReview());
   assert.equal(malformed.valid, false);
@@ -925,7 +925,7 @@ test('a task copied from another checkout blocks a linked builder only when it m
     completeClaudeNativeTask(qa.registered.taskId, semantic, { root: qa.root }).valid,
     true,
   );
-  const base = join(realpathSync(subject.root), '.artifacts/tools/claude-native');
+  const base = join(realpathSync(subject.root), '.artifacts/state/claude-native');
   const linkBuilder = () => {
     const builder = semanticResult(subject);
     builder.reviewerTaskId = qa.registered.taskId;
@@ -946,7 +946,7 @@ test('a task copied from another checkout blocks a linked builder only when it m
   const real = plantForeignTask(elsewhere);
   const linked = randomUUID();
   symlinkSync(
-    join(realpathSync(elsewhere), '.artifacts/tools/claude-native', real),
+    join(realpathSync(elsewhere), '.artifacts/state/claude-native', real),
     join(base, linked),
   );
   refusedFor(linked);
@@ -3263,7 +3263,7 @@ function runHook(root, event, env = {}) {
 }
 function plantForeignTask(root, subjectTaskId) {
   const id = randomUUID();
-  const dir = join(realpathSync(root), '.artifacts/tools/claude-native', id);
+  const dir = join(realpathSync(root), '.artifacts/state/claude-native', id);
   mkdirSync(dir, { recursive: true });
   const independentReview = subjectTaskId === undefined ? undefined : { subjectTaskId };
   writeFileSync(
@@ -3762,7 +3762,7 @@ test('executor retirement: file guard allows main-thread edits whatever the leas
   const edit = fileEvent(f, 'Edit', join(f.root, 'sample.txt'));
   assert.deepEqual(guarded(runGuard(f.root, edit)), {});
   writeFileSync(
-    join(f.root, '.artifacts/tools/claude-native/writer.json'),
+    join(f.root, '.artifacts/state/claude-native/writer.json'),
     JSON.stringify({ taskId: f.registered.taskId, sessionId: f.event.session_id }),
   );
   assert.deepEqual(guarded(runGuard(f.root, edit)), {});
@@ -3777,8 +3777,8 @@ test('file guard denies a subagent write to native evidence under any case', (t)
   const id = f.registered.taskId;
   const child = { agent_id: 'child-1', agent_type: 'knu_explorer' };
   for (const [tool, path] of [
-    ['Write', `.artifacts/tools/claude-native/${id}/judgment-template.json`],
-    ['Edit', `.artifacts/tools/Claude-Native/${id}/judgment-template.json`],
+    ['Write', `.artifacts/state/claude-native/${id}/judgment-template.json`],
+    ['Edit', `.artifacts/state/Claude-Native/${id}/judgment-template.json`],
   ])
     assert.ok(denied(runGuard(f.root, fileEvent(f, tool, join(f.root, path), child))), path);
 });
@@ -3830,7 +3830,7 @@ test('file guard leaves ordinary work alone', (t) => {
   const f = subjectTask(t);
   handle(f);
   const outside = join(tmpdir(), `file-guard-outside-${randomUUID()}.txt`);
-  const evidence = `.artifacts/tools/claude-native/${f.registered.taskId}/judgment-template.json`;
+  const evidence = `.artifacts/state/claude-native/${f.registered.taskId}/judgment-template.json`;
   for (const event of [
     fileEvent(f, 'Write', join(f.root, 'sample.txt'), { session_id: randomUUID() }),
     fileEvent(f, 'Write', join(f.root, 'sample.txt'), {
@@ -4128,7 +4128,7 @@ function ranUnaccepted(g, child = {}) {
 }
 const taskInputOf = (g) => recordOf(g).input.nativeRequest.task;
 const markerFiles = (f) => {
-  const dir = join(realpathSync(f.root), '.artifacts/tools/claude-native/recovery', f.sessionId);
+  const dir = join(realpathSync(f.root), '.artifacts/state/claude-native/recovery', f.sessionId);
   return existsSync(dir) ? readdirSync(dir) : [];
 };
 
@@ -4736,7 +4736,7 @@ test('every blocking finding of a group non-PASS is rejected with a log bound to
     rejectedWith(groupCase(t, { adjudication }).linked, /review-rejection-unbound: m2-F1/u);
   // A native task record is never a reproduction log, even with the right first line.
   const native = groupCase(t, { adjudication: false });
-  const nativeLog = `.artifacts/tools/claude-native/${native.fail.qa.registered.taskId}/repro.log`;
+  const nativeLog = `.artifacts/state/claude-native/${native.fail.qa.registered.taskId}/repro.log`;
   rejectedWith(
     linkGroup(
       native.subject,
@@ -5736,7 +5736,7 @@ test('the SessionStart baseline runs after the session check and keeps its outpu
   const expected = JSON.stringify(handleClaudeNativeSessionEvent(event, { root: r.root }));
   const baselineFile = join(
     r.root,
-    '.artifacts/tools/edit-sensors',
+    '.artifacts/state/edit-sensors',
     `${SENSOR_SESSION}.baseline.json`,
   );
   const started = runHook(r.root, event);
@@ -5890,7 +5890,7 @@ test('a denied attempt retried with the other input form stays task already atte
 // KNU-CFG 14③ goal 6 (S141 K4, D-KC-18): the file guard asks (`ask`, never allow) before a main-thread Edit, Write or
 // NotebookEdit of a path an open review packet of this checkout binds, or a path a launched, uncompleted native task of
 // this checkout compares at settlement (`unattributable-change`). Every other write is left alone.
-const PACKET_DIR = '.artifacts/tools/claude-review-packets';
+const PACKET_DIR = '.artifacts/state/claude-review-packets';
 function plantPacket(
   root,
   { reviewId = 'a0000001-00000001', files, settled = false, launched = true, expiresAt } = {},
@@ -5907,7 +5907,7 @@ function plantPacket(
   );
   writeFileSync(join(root, PACKET_DIR, `${reviewId}.open.json`), JSON.stringify({ reviewId }));
   const taskId = randomUUID();
-  const dir = join(root, '.artifacts/tools/claude-native', taskId);
+  const dir = join(root, '.artifacts/state/claude-native', taskId);
   mkdirSync(dir, { recursive: true });
   const prompt = `Review.\nKNU_REVIEW_PACKET_FILE:${PACKET_DIR}/${reviewId}.json sha256:${'0'.repeat(64)}\nRead it first.`;
   writeFileSync(

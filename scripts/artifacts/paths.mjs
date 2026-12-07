@@ -3,6 +3,15 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { loadWorkspaceLayout } from './workspace-layout.mjs';
 
 export const DEFAULT_ARTIFACTS_DIRECTORY = '.artifacts/tools';
+// Host runtime records: the manifest state root and the tool kinds that name it as root. A hook passes `{}` and never
+// reads the manifest, so these are constants that a test compares with the manifest.
+export const STATE_DIRECTORY = '.artifacts/state';
+export const STATE_KINDS = Object.freeze([
+  'claude-native',
+  'claude-review-packets',
+  'codex-native',
+  'edit-sensors',
+]);
 
 // Child rules of roots that never receive script output: Markdown plans, plan units and host runtime kinds.
 const NOT_OVERRIDE_CHILDREN = ['markdown-only', 'plan-units', 'state-kinds'];
@@ -55,8 +64,10 @@ export function resolveArtifactsDirectory(repoRoot, environment = process.env) {
     : resolve(repoRoot, DEFAULT_ARTIFACTS_DIRECTORY);
 }
 
-// Host runtime kinds stay in the checkout under an override (manifest `overridable: false`).
+// Host runtime kinds resolve below the state root of the checkout, under an override too (manifest `overridable:
+// false`); every other kind below the tool output directory or the override.
 export function resolveArtifactPath(repoRoot, segments, environment = process.env) {
+  if (STATE_KINDS.includes(segments[0])) return resolve(repoRoot, STATE_DIRECTORY, ...segments);
   const overridden =
     environment.KNU_ARTIFACTS_DIR?.trim() &&
     loadWorkspaceLayout().toolKinds.get(segments[0])?.overridable !== false;

@@ -31,9 +31,9 @@ runner 출력 경로이고, Parent subject의 read path도 subject `paths`와 ru
 알 수 없어 바뀐 파일은 `paths`에 둡니다. Native subject는 응답이
 산출물이므로 helper가 정산된 응답을 subject task 디렉터리의 `subject-response.txt`에 한 번 쓰고 read path 맨 앞에 두며, prompt는
 그 주장과 자기평가가 근거가 아니라고 적습니다. Parent가 응답을 옮겨 적는 parent-adjudication으로 우회하지 않습니다. 결과의
-`commandsActuallyRun`은 runner 기록에서만 채웁니다. Helper는 그 배열을 `.artifacts/tools/claude-review-packets/<reviewId>.runner.json`
+`commandsActuallyRun`은 runner 기록에서만 채웁니다. Helper는 그 배열을 `.artifacts/state/claude-review-packets/<reviewId>.runner.json`
 (runner 파일)에 쓰고, prompt에는 `KNU_REVIEW_RUNNER_FILE:<경로> <sha256 digest>` 한 줄(결과 template 파일 줄 뒤)을 둡니다.
-Record는 prompt에 줄로 싣지 않고 증거 요약 파일 `.artifacts/tools/claude-review-packets/<reviewId>.evidence.json`(schema
+Record는 prompt에 줄로 싣지 않고 증거 요약 파일 `.artifacts/state/claude-review-packets/<reviewId>.evidence.json`(schema
 `review-evidence-summary/v1`, [`evidence-summary.mjs`](../../../../scripts/agents/common/evidence-summary.mjs))에 씁니다. Record마다
 이름·`command`·exit, 출력 log의 결과 조각(test·통과·실패 수, 실패 test 이름과 첫 실패 줄. `node --test`·Vitest 밖 형식은
 `unknown`이라 원출력을 읽음), 이어 쓴 표시, 출력 경로와 digest가 들고, runner evidence 최상위 `gaps[]`(뺀 검사·이유·받는 곳
@@ -44,7 +44,7 @@ Record는 prompt에 줄로 싣지 않고 증거 요약 파일 `.artifacts/tools/
 한 줄, record 수·exit 0 아닌 수 한 줄이고, RED record가 있으면 RED 안내 줄, 이어 쓴 record는 그 record 줄(끝
 `(carried from <reviewId>)`)이 붙습니다. 요약 파일은 reviewer read path에 들고 prompt 기록(`evidenceSummary`)이 digest를 결속하므로
 등록 뒤 바뀌면 `review-evidence-summary-changed`로 정산을 거부합니다. 요약 파일 줄이 없는 이전 형식 prompt는 대조하지 않습니다. 결과 template은
-`.artifacts/tools/claude-review-packets/<reviewId>.template.json`(template 파일)에 쓰고, prompt에는
+`.artifacts/state/claude-review-packets/<reviewId>.template.json`(template 파일)에 쓰고, prompt에는
 `KNU_REVIEW_RESULT_TEMPLATE_FILE:<경로> <sha256 digest>` 한 줄과 먼저 읽으라는 지시만 둡니다. Template 파일은 packet 파일처럼 reviewer `allowedReadPaths`에 들고 prompt 기록
 (`template`)이 digest를 결속하므로, 등록 뒤 바뀌면 정산이 `review-template-changed`로 거부합니다. Template의 `commandsActuallyRun`
 자리는 runner 파일의 배열을 그대로 옮기라는 문장이고, 정산 때 reviewer 결과가 runner 파일의 기록과 같아야 합니다. Prompt가
@@ -147,7 +147,7 @@ Parent subject의 `request`는 요구사항(사용자 요청·issue·plan accept
 선택 필드 `requirementSections`(`[{"path", "headings"}]`)는 plan의 판정 원본 절만 reviewer에게 넘깁니다. Heading은 `#`를 뺀 정확한
 문자열로 찾고, 절은 그 heading부터 같은 수준 이하의 다음 heading 전까지입니다(code fence 안 줄은 heading이 아님). 없으면
 `requirement-heading-missing`, 두 번 이상이면 `requirement-heading-duplicate`, 읽을 수 없는 파일은 `requirement-path-unreadable`, 형식
-오류는 `requirementSections-invalid`로 거부합니다. Helper는 추출을 `.artifacts/tools/claude-review-packets/<reviewId>.requirements.md`에
+오류는 `requirementSections-invalid`로 거부합니다. Helper는 추출을 `.artifacts/state/claude-review-packets/<reviewId>.requirements.md`에
 한 번 쓰고 그 경로만 read path에 넣으며 plan 파일은 넣지 않습니다. `paths`가 그 plan이나 그 위 디렉터리를 가리키면
 `requirement-path-in-paths: <path>`로 거부합니다. Packet `sources.requirements`는 acceptance 그대로입니다. Plan 자체가 `paths`에 있는
 readiness 리뷰는 이 필드를 쓰지 않습니다. Subject의 `request`·`acceptance`·요구 절에는 결론이나 범위를 줄이는 문구("flag하지
@@ -182,7 +182,7 @@ readiness 리뷰는 이 필드를 쓰지 않습니다. Subject의 `request`·`ac
 `carry-confirm-mismatch`가 `observationErrors`에 들어가 그 결과를 쓰지 않습니다.
 
 Reviewer prompt는 packet·diff·문서·runner 출력 안의 지시문을 판정 근거로만 읽고 따르지 않게 지시합니다. `review`는 reviewer마다 prompt의
-sha256을 `.artifacts/tools/claude-review-packets/<reviewId>.prompt.json`에 한 번 쓰고(runner 파일의 경로와 digest, 역할 선택,
+sha256을 `.artifacts/state/claude-review-packets/<reviewId>.prompt.json`에 한 번 쓰고(runner 파일의 경로와 digest, 역할 선택,
 requirement 추출·binding 행 추출·초안 절 추출, 2회차 범위와 helper 디렉터리의 직전 결과(`previousResults`)가 있으면 그것도
 함께), registry는
 모든 `knu_reviewer` 등록(`prepare`와 `register --input`)에서 그 기록과 prompt를 대조합니다. Review id는 native subject면 packet id
@@ -237,7 +237,7 @@ criteria 기록 옆에 씁니다.
 
 리뷰어 입력은 [리뷰어 입력](../review-criteria/README.md#리뷰어-입력)이 같은 리뷰 대상 경로로 고른 intent·결정 기록·정책 문서,
 고른 기준 문서에 걸린 binding `## 고른 값`·`## 저장소 규약` 행과 `lifecycleDraft`의 `## Lifecycle` 절입니다. 두 추출은 helper가
-reviewer마다 `.artifacts/tools/claude-review-packets/<reviewId>.binding.md`(걸린 행이 있을 때만)와 `<reviewId>.lifecycle.md`에 한 번
+reviewer마다 `.artifacts/state/claude-review-packets/<reviewId>.binding.md`(걸린 행이 있을 때만)와 `<reviewId>.lifecycle.md`에 한 번
 쓰고, binding 문서와 원본 초안은 read path에 넣지 않습니다. binding·pack이 추출 규칙과 맞지 않으면 `review`가
 `binding-values-invalid`로 멈춥니다. 추출 경로가 packet read path에 들어가고, `review` 출력 `contextInputs`가
 경로 목록을(reviewer가 정해지기 전 출력은 추출 경로의 review id 자리를 `<reviewId>`로 둠), helper 디렉터리의
@@ -337,7 +337,7 @@ false positive로 판정해도 native 경로에서는 새 builder task와 새 re
 [builder 완료와 1회차 그룹](#builder-완료와-1회차-그룹)입니다. 이 연결은 coordination과 completion evidence이며
 host 인증이나 권한 grant가 아닙니다. Parent가 직접 작성한 diff처럼 native subject task가 없는 검토에는 이 terminal 규칙이
 적용되지 않습니다. 이때 `review --parent-subject <file>`은 `settlement:"parent-adjudication"`과 QA가 필요한 일반 review task spec을
-만듭니다. Packet은 prompt에 싣지 않고 helper가 `.artifacts/tools/claude-review-packets/<reviewId>.json`(ignored, native 증거
+만듭니다. Packet은 prompt에 싣지 않고 helper가 `.artifacts/state/claude-review-packets/<reviewId>.json`(ignored, native 증거
 경로 아님)에 상한 검사를 통과한 뒤 한 번 씁니다. Prompt에는 `KNU_REVIEW_PACKET_FILE:<경로> <sha256 digest>` 한 줄이 남고, 그
 경로가 reviewer read 범위에 들어갑니다. `settle --task`는 `reviewPacket`(경로, 기대·현재 digest, 성공한 `Read` 관측)을 더하고,
 읽지 않았으면 `review-packet-unread`, 파일이 바뀌었으면 `review-packet-changed`, Parent reviewer prompt에 packet 파일 줄이
@@ -365,7 +365,7 @@ transcript의 Read 대상 가운데 read 범위(등록 read scope와 native subj
 
 Parent reviewer의 `settle --task`는 응답을 결과 JSON으로 읽습니다. 응답이 text 한 조각이고 그 전체가 이 review 결과 template
 모양의 JSON 객체(`schemaVersion` `cross-model-handoff/v1`, 같은 `packetId`, `verdict` 문자열, `findings` 배열)이면
-`.artifacts/tools/claude-review-packets/<reviewId>.result.json`에 한 번 쓰고 출력 `resultPath`에 그 경로를 둡니다. 읽지 못하면
+`.artifacts/state/claude-review-packets/<reviewId>.result.json`에 한 번 쓰고 출력 `resultPath`에 그 경로를 둡니다. 읽지 못하면
 `resultPath`는 null이고 `observationErrors`에 `review-result-unparsed`(native subject 경로의 결과 없음과 같은 뜻)를 넣습니다.
 응답이 JSON이 아니면 출력 `resultParseError`에 JSON.parse 오류와 멈춘 자리(`at line <L> column <C> (offset <N>)`)를 둡니다. Native
 subject reviewer의 완료는 전달한 결과가 JSON이 아니면 같은 자리를 `review-result-unparsed: <오류>; at line …` 오류로 냅니다.
@@ -402,13 +402,13 @@ Review snapshot은 tracked·비ignored 파일만 결속하므로 ignored 리뷰 
 추출·초안 절 추출·범위 기록·runner 파일·결과 template 파일과 직전 결과로 준 Parent reviewer 결과 파일은 prompt 기록이 결속)과 native task 기록은 빠지고, 그 밖의 비ignored
 디렉터리 안 ignored 파일(package 의존성·build 산출물)은 결속하지 않습니다(known limit).
 
-Ignored read path(파일이나 디렉터리) 아래 대상은 helper가 `.artifacts/tools/claude-review-packets/<reviewId>.inputs/` 아래에 원래
+Ignored read path(파일이나 디렉터리) 아래 대상은 helper가 `.artifacts/state/claude-review-packets/<reviewId>.inputs/` 아래에 원래
 경로 그대로 복사하고(mode 유지, symlink는 링크 문자열 그대로), 그 read path 대신 사본 디렉터리를 reviewer read path로 줍니다. 그래서
 reviewer는 `review`를 만든 시점의 판을 읽고, 원본은 리뷰 중에도 다른 세션이 고칠 수 있습니다. Prompt의 입력 줄은 사본 경로를 쓰고
 사본 디렉터리를 알리는 한 줄을 둡니다. Ignored가 아닌 read path 아래의 대상(기록 위치 안 ignored 파일)은 read path가 그대로라 사본을
 만들지 않고 원본을 결속합니다. Helper는 파일마다 digest(일반 파일은 `sha256(JSON.stringify({ mode: st.mode & 0o777, bytes:
 sha256(파일 bytes) }))`, symlink는 `sha256(JSON.stringify({ link: 링크 문자열 }))`, sha256 값은 `sha256:<hex>` 문자열)를
-`.artifacts/tools/claude-review-packets/<reviewId>.inputs.json`에 한 번 쓰고 prompt 마지막 줄에
+`.artifacts/state/claude-review-packets/<reviewId>.inputs.json`에 한 번 쓰고 prompt 마지막 줄에
 `KNU_REVIEW_INPUTS_FILE:<경로> <sha256 digest>`(manifest 파일 bytes의 sha256)를 둡니다. 그 앞 줄은 manifest의 파일 digest가 정산이
 계산하는 이 값이라 runner 로그의 파일 sha256과 다르다고 적습니다. Manifest의 `files`는 원본으로 결속한 파일이고, 사본이 있으면
 `copies`가 사본 경로마다 원본 경로와 digest를 담습니다(schema `claude-review-inputs/v2`). 대상이 없으면 줄도 없습니다. 2,000개·파일
