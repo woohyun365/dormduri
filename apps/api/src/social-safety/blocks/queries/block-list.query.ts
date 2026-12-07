@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { findMemberContext } from '../../../members/member-context.reader.js';
 import type { BlockListResponse, ListBlocksQuery } from '@repo/shared/social-safety/block';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
@@ -62,10 +63,7 @@ export class BlockListQuery {
       return new Map();
     }
 
-    const viewer = await this.prisma.user.findUnique({
-      where: { id: input.viewerUserId },
-      select: { campus: true, gender: true, deletedAt: true },
-    });
+    const viewer = await findMemberContext(this.prisma, input.viewerUserId);
     if (!viewer || viewer.deletedAt) {
       return new Map();
     }

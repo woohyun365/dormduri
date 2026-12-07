@@ -17,6 +17,8 @@ import { createRetainedIdentityCipher } from '../../../src/retention/retained-id
 import { createRetainedIdentityOwner } from '../../../src/retention/retained-identities/retained-identity.service.js';
 import { claimDueRetentionReviewJobs } from '../../../src/retention/review-jobs/retention-review-job-runner.service.js';
 import { createConversationRetainedBodyCipher } from '../../../src/chat/retention/conversation-retained-body.service.js';
+import { createChatRetentionTargetHandlers } from '../../../src/chat/retention/chat-retention-targets.js';
+import { RetentionTargetHandlerRegistry } from '../../../src/retention/composition/retention-target-handler.registry.js';
 import {
   createRetentionVaultCipher,
   createStaticRetentionVaultKeyring,
@@ -51,6 +53,8 @@ export function registerRetentionCases(
     let prisma: PrismaService;
     let retentionPrisma: RetentionWorkerPrismaService;
     let retentionDisclosurePrisma: RetentionDisclosurePrismaService;
+    // Archive handlers that the owner modules registered in the app graph (production wiring).
+    let targetHandlers: RetentionTargetHandlerRegistry;
     let adminPrisma: PrismaClient;
     let closeApp: (() => Promise<void>) | null = null;
     let cleanupDb: (() => Promise<void>) | null = null;
@@ -95,6 +99,7 @@ export function registerRetentionCases(
       prisma = prismaService;
       retentionPrisma = app.get(RetentionWorkerPrismaService);
       retentionDisclosurePrisma = app.get(RetentionDisclosurePrismaService);
+      targetHandlers = app.get(RetentionTargetHandlerRegistry);
     });
 
     afterAll(async () => {
@@ -832,9 +837,19 @@ export function registerRetentionCases(
           }),
         );
 
-        const sweep = await retryDueArchiveJobs(retentionPrisma, archiveNow, undefined, {
-          keyring: retainedVaultKeyring,
-        });
+        expect(Object.keys(targetHandlers.archiveHandlers()).sort()).toEqual([
+          'ACADEMIC_IDENTITY_AUDIT',
+          'MATCH_HISTORY',
+          'NICKNAME_AUDIT',
+          'SEASON_PROFILE_HISTORY',
+          'THREAD_RETENTION',
+        ]);
+        const sweep = await retryDueArchiveJobs(
+          retentionPrisma,
+          archiveNow,
+          targetHandlers.archiveHandlers(),
+          { keyring: retainedVaultKeyring },
+        );
         expect(sweep.manualReviewCount).toBe(0);
         expect(sweep.succeededCount).toBe(5);
 
@@ -1044,9 +1059,12 @@ export function registerRetentionCases(
           }),
         );
 
-        const counterpartSweep = await retryDueArchiveJobs(retentionPrisma, archiveNow, undefined, {
-          keyring: retainedVaultKeyring,
-        });
+        const counterpartSweep = await retryDueArchiveJobs(
+          retentionPrisma,
+          archiveNow,
+          targetHandlers.archiveHandlers(),
+          { keyring: retainedVaultKeyring },
+        );
         expect(counterpartSweep.manualReviewCount).toBe(0);
         expect(counterpartSweep.succeededCount).toBe(5);
 
@@ -1231,7 +1249,8 @@ export function registerRetentionCases(
           retentionPrisma,
           new Date('2026-05-20T00:00:00.000Z'),
           {
-            bodyCipher: chatBodyCipher,
+            ...targetHandlers.archiveHandlers(),
+            ...createChatRetentionTargetHandlers({ bodyCipher: chatBodyCipher }).archive,
           },
           {
             keyring: retainedVaultKeyring,

@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-06",
-    "basis": "#1161"
+    "date": "2026-12-07",
+    "basis": "#1166"
   },
   "productRoots": [
     "apps/**",
@@ -20,7 +20,15 @@
   ],
   "entries": [
     {
-      "globs": ["apps/api/src/auth/**", "apps/api/src/identity/**", "apps/api/src/users/**"],
+      "globs": [
+        "apps/api/src/auth/**",
+        "apps/api/src/identity/**",
+        "apps/api/src/accounts/**",
+        "apps/api/src/members/**",
+        "apps/api/src/account-lifecycle/**",
+        "apps/api/src/profiles/identity/**",
+        "apps/api/src/profiles/current-user/**"
+      ],
       "domains": ["account", "authentication", "profile-model", "access-eligibility"]
     },
     {

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { listActiveMembers } from '../../members/member-context.reader.js';
 import {
   notificationKindSchema,
   notificationPayloadSchema,
@@ -44,27 +45,9 @@ export class NotificationCampaignFanoutService {
     const payload = notificationPayloadSchema.parse(campaign.payload);
     const chunkSize = normalizeNotificationCampaignChunkSize(campaign.chunkSize);
 
-    const recipients = await this.prisma.user.findMany({
-      where: {
-        deletedAt: null,
-        ...(campaign.cursorUserId ? { id: { gt: campaign.cursorUserId } } : {}),
-        ...(campaign.targetSeasonId
-          ? {
-              seasonParticipants: {
-                some: {
-                  seasonId: campaign.targetSeasonId,
-                  participantStatus: { in: ['ACTIVE', 'MATCHED'] },
-                  hiddenByAdminAt: null,
-                  deactivatedAt: null,
-                  withdrawnAt: null,
-                  expiredAt: null,
-                },
-              },
-            }
-          : {}),
-      },
-      select: { id: true },
-      orderBy: { id: 'asc' },
+    const recipients = await listActiveMembers(this.prisma, {
+      afterUserId: campaign.cursorUserId,
+      activeParticipantSeasonId: campaign.targetSeasonId,
       take: chunkSize,
     });
 

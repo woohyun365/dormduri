@@ -1,4 +1,4 @@
-import type { ResolvedVisibleProfileEntry } from '../../profiles/contracts/profile-public-target-reader.port.js';
+import type { ResolvedVisibleProfileEntry } from '../../members/profile-public-target-reader.port.js';
 
 export interface RoommateSearchDiscoveryFilterResult {
   entries: ResolvedVisibleProfileEntry[];

@@ -1,5 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import type { ConversationMessageTombstoneReason } from '@repo/database/enums';
+import type { AccountDeletionHoldSource } from '../../account-lifecycle/ports/account-deletion-hold-source.port.js';
 
 // Operator tombstones, as opposed to deletion retention, the sender's own removal and disposal.
 const ENFORCEMENT_TOMBSTONE_REASONS = [
@@ -22,3 +23,7 @@ export async function hasMessageEnforcementRecordSinceTx(
   });
   return message !== null;
 }
+
+export const messageEnforcementDeletionHoldSource: AccountDeletionHoldSource = {
+  hasHoldRecordTx: (tx, input) => hasMessageEnforcementRecordSinceTx(tx, input),
+};

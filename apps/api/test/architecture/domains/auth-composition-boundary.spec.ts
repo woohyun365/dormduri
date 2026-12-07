@@ -21,7 +21,6 @@ describe('Auth composition boundary', () => {
 
     expect(forbidden.filter((pattern) => pattern.test(source))).toEqual([]);
     expect(source).toContain('AuthVerificationUseCases');
-    expect(source).toContain('AuthRegistrationUseCases');
     expect(source).toContain('AuthCredentialUseCases');
     expect(source).toContain('AuthSessionUseCases');
   });

@@ -1,0 +1,49 @@
+# Account lifecycle API module architecture
+
+이 문서는 `apps/api/src/account-lifecycle`의 server-side boundary map이다. `account-lifecycle`은 계정 module 순서의 맨 위로, 여러 owner를
+걸치는 계정 생애 쓰기(가입·탈퇴)를 owner command로 묶는다. 계정 module 순서와 공개 port는
+[API README 모듈 경계](../../README.md#9-모듈-경계)가 소유한다.
+
+## Public boundary
+
+- `AccountLifecycleModule`: 가입·탈퇴 route와 provider wiring. app module이 import한다.
+- `RegistrationController`(`POST /auth/signup/validate-nickname`, `POST /auth/signup`)와 `AccountDeletionController`
+  (`POST /api/users/me/delete`): route 경로·응답·오류 code는 옮기기 전과 같다.
+- `ports/account-deletion-hold-source.port.ts`: 탈퇴 보존 판정의 hold 원천 interface(`docs/policies/data-retention.md` DR-R7). 계정 module
+  밖 원천 domain(신고 social-safety, 이의 신청 support, 제재 기록 season-participants·chat)이 구현하고, 계정 module 안 원천(닉네임 정책
+  집행 기록 profiles)은 탈퇴 조회가 profiles 공개 읽기로 직접 읽는다.
+
+## Directory responsibilities
+
+- `registration/`: 가입 nickname 사전 확인 query·admission, 가입 submission admission, 가입 command와 가입 metric recorder. 가입 transaction은
+  auth의 grant·session·password policy·hash port(`AuthPasswordHasher`)·보안 사건과 profiles의 `DisplayIdentityModule`, legal 동의 기록을
+  한 serializable transaction으로 묶는다.
+- `account-deletion/`: 탈퇴 요청 command·service·controller, 선행 조건 policy, hold 원천 조회, 즉시 비식별화, retained identity
+  snapshot·archive job 생성 위임. 비밀번호 확인은 auth `AuthPasswordVerifier`만 쓴다.
+- `ports/`: 계정 module 밖 원천 domain이 구현하는 interface.
+- `observability/`: 가입 metric definition(`DomainMetricDefinitionsModule.register('account-lifecycle', …)`).
+
+## Hard rules
+
+- 가입은 account/display identity/academic identity/legal acceptance/grant consume/initial session/필수 audit을 하나의 serializable
+  transaction으로 commit한다.
+- 가입 nickname 확인은 active `SIGNUP` grant를 요구하는 현재 사용 가능 여부 조회이며 예약이 아니다. 최종 소유권은 가입 transaction의
+  `nicknameNormalized` unique constraint가 결정한다.
+- Final signup은 grant 기준 5회/10분 admission을 비밀번호 hash 전에 적용한다.
+- 비밀번호 hash는 auth hash port로만 계산한다. raw hash(`auth/credentials/password-hashing/`)와 auth 정책 export를 import하지 않는다(ESLint).
+- 탈퇴는 현재 등록한 참여자면 fail closed한다. 받아들인 탈퇴는 active account identity를 즉시 비식별화하고 user-facing product path로
+  retained payload를 복원하지 않는다.
+- hold 원천을 더할 때 계정 module 밖 원천은 그 domain이 port를 구현하고, 탈퇴 조회(`account-deletion-hold-sources.query.ts`)가 기존과 같은
+  순서로 묶는다.
+- `account-lifecycle`은 profiles의 `details/`·`targets/`·`mappers/`를 import하지 않는다.
+
+## Useful verification
+
+```bash
+pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/account-lifecycle
+pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
+  test/integration/account-lifecycle/account-deletion.integration.spec.ts \
+  test/integration/auth/auth-lifecycle.integration.spec.ts
+pnpm --dir apps/api exec eslint src/account-lifecycle
+pnpm api:typecheck
+```

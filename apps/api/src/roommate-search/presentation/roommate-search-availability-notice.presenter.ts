@@ -3,7 +3,7 @@ import type {
   RoommateSearchSummary,
 } from '@repo/shared/roommate-search/contract';
 import { isParticipantRegistered } from '../../season-participants/policies/index.js';
-import type { VisibleProfileViewerContext } from '../../profiles/contracts/profile-public-target-reader.port.js';
+import type { VisibleProfileViewerContext } from '../../members/profile-public-target-reader.port.js';
 
 export function buildRoommateSearchAvailabilityNotices(input: {
   viewerContext: VisibleProfileViewerContext;

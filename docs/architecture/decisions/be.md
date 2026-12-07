@@ -1,15 +1,16 @@
 # BE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-11-30
-**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30)
-**근거**: [platform/http](../../../apps/api/src/platform/http/README.md), [백오피스 API](../../../apps/backoffice-api/README.md), [platform/observability](../../../apps/api/src/platform/observability/README.md), [Domain/SWE/Web/BE pack](../../development/agent-workflows/domain/swe-web/be.md)
+**확인일**: 2026-12-07
+**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07)
+**근거**: [API 모듈 경계](../../../apps/api/README.md#9-모듈-경계), [platform/http](../../../apps/api/src/platform/http/README.md), [백오피스 API](../../../apps/backoffice-api/README.md), [platform/observability](../../../apps/api/src/platform/observability/README.md), [Domain/SWE/Web/BE pack](../../development/agent-workflows/domain/swe-web/be.md)
 
 `Domain/SWE/Web/BE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
 
 ## domain-model-invariant
 
-백오피스 API의 module 구성과 의존 방향은 [백오피스 API README](../../../apps/backoffice-api/README.md#2-모듈)가 소유합니다.
+백오피스 API의 module 구성과 의존 방향은 [백오피스 API README](../../../apps/backoffice-api/README.md#2-모듈)가 소유합니다. 사용자 API 계정 영역의
+module 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/README.md#9-모듈-경계)가 소유합니다.
 
 #### be.domain.owner-unit/backoffice
 
@@ -31,6 +32,29 @@
   함께 씀(재검토 조건 "백오피스 기능이 legal·RRPD 열람으로 늘 때"). 출처 #1000, Owner 확인 2026-11-25
 - 재검토 조건: 두 API가 함께 쓸 server code가 생길 때(공유 server package), 백오피스 기능이 RRPD 열람으로 늘 때
 - 출처: #958, #1000, Owner 확인 2026-11-04·2026-11-12·2026-11-25
+- pack 결정: [be.domain.owner-unit](../../development/agent-workflows/domain/swe-web/be.md#bedomainowner-unit)
+
+#### be.domain.owner-unit/user-account
+
+- 판정: Escalate
+- 상태: validated
+- 고른 선택지: 업무 capability 단위. 사용자 API(`apps/api`) 계정 영역은 한 process 안 module로 나누고 data owner가 각자 쓴다:
+  `accounts`(계정 식별·상태, onboarding 알림 닫기), `auth`(자격 증명·session·인증 code·로그인 시도·보안 사건·메일, 접근 decorator·actor
+  context), `profiles`(표시·학업 identity, 공개 프로필, 현재 사용자 화면), `retention`(보존 snapshot·hold·archive). `members`는 기능
+  domain이 쓰는 회원 문맥 읽기 창구(쓰기 없음)이고 `account-lifecycle`은 가입·탈퇴를 묶는다. 계정 module 안 의존은 `accounts` ←
+  `auth`·`profiles`·`retention` ← `members`, `account-lifecycle`이 맨 위이고 같은 줄은 auth 접근 port·retention 보존 참여 port로만
+  만난다. 기능·공용 module은 `members`, auth 접근 port, (보존 archive에 넘기는 기능만) retention 보존 참여 port, (탈퇴 hold 원천 기능만)
+  탈퇴 hold 원천 port만 import하고, archive 처리기는 각 owner module이 retention registry에 등록한다. 조립 root(`app.module.ts`·
+  `main.ts`·설정 registry·`lifecycle`)는 규칙 밖이다. 계정 module이 기능 module을 import하는 파일은 기준선 목록으로 고정한다. 검사는
+  ESLint `no-restricted-imports`(production·spec 파일)
+- 근거: 가입·탈퇴처럼 여러 owner를 걸치는 쓰기가 한 orchestration에 모이고, 기능 domain이 계정 row를 읽는 곳이 창구 하나로 줄어
+  table 배치가 바뀌어도 창구 안만 고친다. module을 다시 배치하는 비용은 크지만 배포는 API 하나 그대로다
+- 기각한 대안: 업무별 따로 배포하는 서비스(서비스 간 통신·배포·분산 transaction 비용), 지금 폴더 유지와 읽기 창구만(가입·탈퇴의 섞인
+  책임이 남음), accounts가 가입·탈퇴·회원 문맥까지 소유(accounts ↔ auth 순환을 역전으로 풀어야 하고 accounts가 커짐), 한 방향 층까지
+  이번에(profiles를 기능 층으로 다시 나누고 identity 수정 잠금 port를 뒤집어야 함), 층 검사 없이 port만(계정 → 기능 import가 늘어도
+  막지 못함)
+- 재검토 조건: 계정 module → 기능 module 기준선 파일을 줄일 때(한 방향 층), 계정 영역을 따로 배포할 필요가 생길 때
+- 출처: #1166, Owner 확인 2026-12-06·2026-12-07
 - pack 결정: [be.domain.owner-unit](../../development/agent-workflows/domain/swe-web/be.md#bedomainowner-unit)
 
 ## api-design-contract

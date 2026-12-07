@@ -1,4 +1,5 @@
 import { isSeasonProfileComplete } from '@repo/profile-contract';
+import { findAccountContext } from '../../accounts/account-records.reader.js';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
@@ -17,23 +18,12 @@ interface PublicProfileViewerContextQueryDeps {
   seasonParticipantsService: SeasonParticipantsService;
 }
 
-const userForProfileVisibilitySelect = {
-  id: true,
-  emailVerifiedAt: true,
-  gender: true,
-  campus: true,
-  deletedAt: true,
-} as const;
-
 export function createPublicProfileViewerContextQuery(deps: PublicProfileViewerContextQueryDeps) {
   async function loadViewerContext(
     authUser: AuthenticatedUserContext,
     now: Date,
   ): Promise<PublicProfileViewerContext> {
-    const viewer = await deps.prisma.user.findUnique({
-      where: { id: authUser.id },
-      select: userForProfileVisibilitySelect,
-    });
+    const viewer = await findAccountContext(deps.prisma, authUser.id);
     if (!viewer || viewer.deletedAt) {
       throw new Error('[PublicProfileViewerContextQuery] authenticated viewer not found');
     }

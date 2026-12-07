@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { AuthModule } from '../../../src/auth/auth.module.js';
 import { DormitoriesModule } from '../../../src/dormitories/dormitories.module.js';
+import { ProfilesModule } from '../../../src/profiles/profiles.module.js';
 import { dirname, join, posix, relative, sep } from 'node:path';
 import ts from 'typescript';
 import { CurrentSeasonParticipantContextGuard } from '../../../src/season-participants/context/current-season-participant-context.guard.js';
@@ -12,7 +13,6 @@ import {
 import { CurrentSeasonParticipationViewQuery } from '../../../src/season-participants/application/current-season-participation-view.query.js';
 import { SeasonParticipantsModule } from '../../../src/season-participants/season-participants.module.js';
 import { SeasonParticipantsService } from '../../../src/season-participants/application/season-participants.service.js';
-import { UsersModule } from '../../../src/users/users.module.js';
 
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
@@ -75,11 +75,9 @@ const participantPublicSurfaces = {
   'lifestyle/lifestyle-persistence.mapper': 'existing pure lifestyle projection',
   'participants/season-participant-records': 'existing pure selectors, mappers and types',
 };
-const participantArchiveCaller = 'retention/archive-jobs/targets/archive-target-handlers.ts';
-const participantArchiveTarget = 'retention/season-profile-history-archive.handler';
 // Account deletion hold source (data-retention.md DR-R7), read only by the deletion transaction.
 const participantDeletionHoldCaller =
-  'users/account-deletion/account-deletion-hold-sources.query.ts';
+  'account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts';
 const participantDeletionHoldTarget = 'retention/participant-enforcement-record.query';
 
 function participantImportViolations(caller: string, source: string): string[] {
@@ -97,8 +95,6 @@ function participantImportViolations(caller: string, source: string): string[] {
     if (!path.startsWith('season-participants/')) return;
     const target = path.slice('season-participants/'.length);
     if (Object.hasOwn(participantPublicSurfaces, target)) return;
-    // Source-owned archive handler is only consumed by this worker registry.
-    if (caller === participantArchiveCaller && target === participantArchiveTarget) return;
     if (caller === participantDeletionHoldCaller && target === participantDeletionHoldTarget)
       return;
     violations.add(path);
@@ -125,7 +121,7 @@ describe('season-participants product architecture boundary', () => {
   it('keeps current season profile/participation controllers owned by SeasonParticipantsModule', () => {
     const controllers = moduleMetadata<unknown>(SeasonParticipantsModule, 'controllers');
     const imports = moduleMetadata<unknown>(SeasonParticipantsModule, 'imports');
-    const usersControllers = moduleMetadata<unknown>(UsersModule, 'controllers');
+    const profilesControllers = moduleMetadata<unknown>(ProfilesModule, 'controllers');
 
     expect(controllers).toEqual(
       expect.arrayContaining([
@@ -134,8 +130,8 @@ describe('season-participants product architecture boundary', () => {
       ]),
     );
     expect(imports).toEqual(expect.arrayContaining([DormitoriesModule, AuthModule]));
-    expect(usersControllers).not.toContain(CurrentSeasonProfileController);
-    expect(usersControllers).not.toContain(CurrentSeasonParticipationController);
+    expect(profilesControllers).not.toContain(CurrentSeasonProfileController);
+    expect(profilesControllers).not.toContain(CurrentSeasonParticipationController);
   });
 
   it('keeps profile draft command isolated from dormitory-selection owner internals', () => {
@@ -257,23 +253,20 @@ describe('season-participants product architecture boundary', () => {
     ).toEqual([]);
   });
 
-  it('keeps public surfaces and the exact archive collaboration tied to existing source', () => {
+  it('keeps public surfaces and the exact deletion hold collaboration tied to existing source', () => {
     for (const [target, reason] of Object.entries(participantPublicSurfaces)) {
       expect(reason.length).toBeGreaterThan(0);
       expect(existsSync(join(seasonParticipantsRoot, `${target}.ts`)), target).toBe(true);
     }
-    expect(existsSync(join(seasonParticipantsRoot, `${participantArchiveTarget}.ts`))).toBe(true);
-    const registry = readSource(join(apiSourceRoot, participantArchiveCaller));
-    // Removing the exception must expose the registry edge, rather than leave a stale allowance.
-    expect(
-      participantImportViolations('retention/archive-jobs/targets/other-handler.ts', registry),
-    ).toContain(`season-participants/${participantArchiveTarget}`);
     expect(existsSync(join(seasonParticipantsRoot, `${participantDeletionHoldTarget}.ts`))).toBe(
       true,
     );
     const deletionHoldSources = readSource(join(apiSourceRoot, participantDeletionHoldCaller));
     expect(
-      participantImportViolations('users/account-deletion/other.ts', deletionHoldSources),
+      participantImportViolations(
+        'account-lifecycle/account-deletion/other.ts',
+        deletionHoldSources,
+      ),
     ).toContain(`season-participants/${participantDeletionHoldTarget}`);
   });
 
@@ -294,17 +287,20 @@ describe('season-participants product architecture boundary', () => {
     ).toEqual([]);
   });
 
-  it('limits archive collaboration to the exact retention registry', () => {
+  it('keeps the archive handler with its owner, which registers it with retention', () => {
     const source = `import { archiveSeasonProfileHistoryJob } from '../../../season-participants/retention/season-profile-history-archive.handler.js';`;
     expect(
       participantImportViolations(
         'retention/archive-jobs/targets/archive-target-handlers.ts',
         source,
       ),
-    ).toEqual([]);
-    expect(
-      participantImportViolations('retention/archive-jobs/targets/other-handler.ts', source),
     ).toHaveLength(1);
+    expect(
+      participantImportViolations(
+        'season-participants/retention/season-participant-retention-targets.ts',
+        `import { archiveSeasonProfileHistoryJob } from './season-profile-history-archive.handler.js';`,
+      ),
+    ).toEqual([]);
   });
 
   it('limits the deletion hold source to the exact account deletion query', () => {
@@ -312,7 +308,7 @@ describe('season-participants product architecture boundary', () => {
     expect(participantImportViolations(participantDeletionHoldCaller, source)).toEqual([]);
     expect(
       participantImportViolations(
-        'users/account-deletion/request-account-deletion.command.ts',
+        'account-lifecycle/account-deletion/request-account-deletion.command.ts',
         source,
       ),
     ).toHaveLength(1);

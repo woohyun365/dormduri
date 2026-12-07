@@ -7,37 +7,38 @@
 일반 product/lifecycle caller는 exported module/port surface를 사용한다. Source archive handler와 계정 삭제 등은
 아래에 명시한 함수/registry로 협업한다. 이 협업을 임의 vault/disclosure 접근 권한으로 확대하지 않는다.
 
-- `RetentionModule`: retention sweep/observability provider wiring의 module surface다. 현재 Nest export는 아래 두 port다.
+- `RetentionModule`: retention sweep/observability provider wiring의 module surface다. 현재 Nest export는 아래 두 port와 처리기 registry다.
 - `RETENTION_OBSERVABILITY_PORT`: lifecycle sweep result를 metric/alert candidate signal로 변환하는 observability surface다.
 - `RETENTION_SWEEP_PORT`: lifecycle sweep이 archive/review/disposal job을 실행할 때 사용하는 narrow surface다.
-- Domain-owned archive handler는 `vault/retention-case.repository.ts`, `vault/retained-vault.service.ts` 등의 함수에 caller transaction을 전달한다. Archive dispatch는 `archive-jobs/targets/archive-target-handlers.ts`의 registry가 담당한다.
+- `RetentionTargetHandlerRegistry`(`composition/retention-target-handler.registry.ts`): 원천 owner module이 자기 archive·review 처리기를 bootstrap 때 등록하는 DI provider다. Archive dispatch(`archive-jobs/targets/archive-target-handlers.ts`)와 review runner는 등록된 처리기로 넘기기만 하고, retention은 기능 module을 import하지 않는다.
+- 보존 참여 port: 보존 archive에 넘기는 module(`chat`·`matches`·`season-participants`, 계정 module 안 `profiles`)만 retention에서 archive job 형식·전이 정책·payload(`archive-jobs/archive-job.types.ts`·`archive-job-transition.policy.ts`·`archive-job.payload.ts`), vault·keyring(`vault/retained-vault.service.ts`·`retained-vault-keyring.ts`), 보존 case(`vault/retention-case.repository.ts`), hold 조회(`retained-identities/retained-identity-hold.query.ts`), cipher(`crypto/retention-cipher.ts`), review job 예약·형식(`review-jobs/schedule-chat-identity-link-review-job.command.ts`·`retention-review-job.types.ts`), 처리기 registry와 `retention.module.ts`를 import한다. 나머지 module은 retention을 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙). Domain-owned archive handler는 이 함수들에 caller transaction을 전달한다.
 - 계정 삭제는 retained identity snapshot과 archive-job 생성 함수를 worker transaction에서 호출한다. Source-owner identity-link review와 report reference append의 제한은 [데이터 소유권 계약](../../../../docs/architecture/backend/domain-data-ownership.md)을 따른다.
-- Vault/disclosure/target-handler용 별도 DI port는 현재 없다. Disclosure 함수의 존재는 BackOffice API 연결이나 운영 release readiness를 뜻하지 않는다.
+- Vault/disclosure용 별도 DI port는 현재 없다. Disclosure 함수의 존재는 BackOffice API 연결이나 운영 release readiness를 뜻하지 않는다.
 - `RetentionWorkerPrismaService`와 `RetentionDisclosurePrismaService`: DB credential boundary다. 일반 API runtime credential은 RRPD raw payload/identifier payload를 직접 읽거나 쓰는 owner가 아니다.
 
 ## Directory responsibilities
 
 - `application/`: lifecycle/backoffice/domain composition이 사용하는 public use-case service와 port definition. Product read/write API facade bucket을 두지 않는다.
-- `archive-jobs/`: `ArchiveJob` queue claim, retry, manual-review transition, target handler registry. Target별 source row semantics는 handler owner domain에 둔다.
+- `archive-jobs/`: `ArchiveJob` queue claim, retry, manual-review transition, 등록된 처리기로 넘기는 dispatch. Target별 source row semantics는 handler owner domain에 둔다.
 - `retained-identities/`: 삭제 계정 identifier anchor decision, snapshot, disclosure, disposal, metadata validation. User-facing display identity owner가 아니다.
 - `vault/`: `RetentionCase`, `RetainedVaultObject`, hold, payload retain/disclose/dispose, payload codec, vault keyring owner.
 - `access-logs/`: retained identity/vault disclosure 접근 로그 생성과 disposal scheduling owner.
-- `review-jobs/`: identity-link review, due review retry, review handler registry owner.
+- `review-jobs/`: due review retry와 retention 자신의 access log disposal review. Chat identity-link review는 chat이 등록한 처리기가 한다.
 - `crypto/`: retention payload encryption helper와 payload envelope format. Production key custody adapter는 이 boundary의 adapter로 붙는다.
 - `observability/`: Prometheus definition, backlog snapshot, sweep emission mapping, metric recorder와 alert candidate signal을 함께 소유한다. Retained payload 원문을 로그/metric에 넣지 않는다.
-- `composition/`: RetentionModule provider/export/token source of truth. Module decorator에서 긴 provider list를 직접 소유하지 않는다.
+- `composition/`: RetentionModule provider/export/token과 처리기 registry의 source of truth. Module decorator에서 긴 provider list를 직접 소유하지 않는다.
 - Retention unit/integration specs는 owning slice 옆에 둔다. Cross-domain layout/import fitness는 `apps/api/test/architecture/`가 소유한다.
 
 ## Domain-owned archive handlers
 
-Retention core는 queue/case/vault/access-log/review/disclosure boundary를 소유한다. Source row의 의미와 redaction/tombstone/minimization 규칙은 원래 domain handler가 소유한다.
+Retention core는 queue/case/vault/access-log/review/disclosure boundary를 소유한다. Source row의 의미와 redaction/tombstone/minimization 규칙은 원래 domain handler가 소유하고, 각 owner module의 등록 provider가 `RetentionTargetHandlerRegistry`에 등록한다.
 
-- users identity: `users/identity/retention/nickname-audit-archive.handler.ts`, `users/identity/retention/academic-identity-audit-archive.handler.ts`.
-- season-participants: `season-participants/retention/season-profile-history-archive.handler.ts`.
-- matches: `matches/history/retention/match-history-archive.handler.ts`.
-- chat: `chat/retention/thread-retention-archive.handler.ts`, `chat/retention/conversation-retained-body.service.ts`.
+- profiles identity: `profiles/identity/retention/nickname-audit-archive.handler.ts`, `profiles/identity/retention/academic-identity-audit-archive.handler.ts`, 등록 `profiles/identity/retention/identity-retention-targets.ts`.
+- season-participants: `season-participants/retention/season-profile-history-archive.handler.ts`, 등록 `season-participants/retention/season-participant-retention-targets.ts`.
+- matches: `matches/history/retention/match-history-archive.handler.ts`, 등록 `matches/history/retention/match-retention-targets.ts`.
+- chat: `chat/retention/thread-retention-archive.handler.ts`, `chat/retention/conversation-retained-body.service.ts`, archive와 identity-link review 등록 `chat/retention/chat-retention-targets.ts`.
 
-이 구분은 같은 용어가 domain마다 다른 bounded context를 가질 수 있기 때문이다. Retention root가 chat/matches/users/season-participants의 policy와 write semantics를 흡수하지 않는다.
+이 구분은 같은 용어가 domain마다 다른 bounded context를 가질 수 있기 때문이다. Retention root가 chat/matches/profiles/season-participants의 policy와 write semantics를 흡수하지 않는다.
 
 ## Observability and operations runbook
 
@@ -108,10 +109,10 @@ Retention observability는 lifecycle sweep 결과와 DB backlog를 count/status/
 
 - Root production file은 module surface 중심으로 유지한다. Command/query/policy/repository/adapter/spec은 owning slice 내부에 둔다.
 - RetentionModule provider/export wiring은 `composition/retention.providers.ts`, `composition/retention.exports.ts`, `composition/retention.tokens.ts`가 소유한다.
-- Cross-domain import/layout guard는 `apps/api/test/architecture/**`가 소유한다.
-- Product domain은 retained payload parser/disclosure concrete implementation을 import하지 않는다.
+- Cross-domain import guard는 `apps/api/eslint.config.mjs`(보존 참여 port 밖 import와 retention → 기능 import 금지), layout guard는 `apps/api/test/architecture/**`가 소유한다.
+- Product domain은 보존 참여 port 밖(payload parser/codec, retained identity disclosure 등)을 import하지 않는다.
 - Lifecycle은 retention observability concrete provider를 직접 소유하지 않고 `RetentionModule`의 exported port를 주입받는다.
-- Lifecycle sweep task execution은 broad users service가 아니라 retention sweep port로 수렴한다.
+- Lifecycle sweep task execution은 retention sweep port로 수렴한다.
 - Retention root production file은 `retention.module.ts`만 둔다. Observability, archive/review/access-log/disclosure/vault 책임은 각 owning slice 내부에 둔다.
 
 ## Where to change retention behavior
@@ -119,7 +120,7 @@ Retention observability는 lifecycle sweep 결과와 DB backlog를 count/status/
 - Archive job claim/retry/manual-review transition: `archive-jobs/archive-job-runner.service.ts`, `archive-jobs/archive-job.repository.ts`, `archive-jobs/archive-job-transition.policy.ts`.
 - Archive job claim SQL: `packages/database/prisma/sql/claimRetentionArchiveJobs.sql`.
 - Archive job creation and payload shape: `archive-jobs/create-deletion-archive-jobs.command.ts`, `archive-jobs/archive-job.payload.ts`.
-- Archive target registry/dispatch only: `archive-jobs/targets/archive-target-handlers.ts`. Source row transformation은 각 owner domain handler에서 수정한다.
+- Archive target dispatch only: `archive-jobs/targets/archive-target-handlers.ts`; 처리기 등록 registry: `composition/retention-target-handler.registry.ts`. Source row transformation은 각 owner domain handler에서 수정한다.
 - Retained identity decision/hold priority: `retained-identities/retained-identity-decision.policy.ts`.
 - Retained identity snapshot transaction: `retained-identities/create-retained-identity-snapshot.command.ts`.
 - Retained identity metadata validation: `retained-identities/retained-identity-metadata.validator.ts`.
@@ -136,7 +137,7 @@ Retention observability는 lifecycle sweep 결과와 DB backlog를 count/status/
 - Identity-link review scheduling/retry transition: `review-jobs/schedule-chat-identity-link-review-job.command.ts`, `review-jobs/retention-review-job-runner.service.ts`, `review-jobs/retention-review-job-transition.policy.ts`.
 - Retention review job claim SQL: `packages/database/prisma/sql/claimRetentionReviewJobs.sql`.
 - Chat retained body tombstone/disclosure/identity-link minimization: `apps/api/src/chat/retention/conversation-retained-body.service.ts`.
-- Archive target source row transformations: users identity, season-participants, matches, chat `retention/` handlers listed above.
+- Archive target source row transformations: profiles identity, season-participants, matches, chat `retention/` handlers listed above.
 - Retention sweep facade used by lifecycle: `application/`.
 - Backlog snapshot, metric, alert candidate signal: `observability/`.
 - Encryption helper/keyring adapter: `crypto/` and `vault/` keyring boundary.

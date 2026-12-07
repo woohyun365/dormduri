@@ -25,12 +25,12 @@ Product read models may import this helper when they need a safe display label f
 
 - Display fallback string or resolver behavior: `deidentified-display.policy.ts`.
 - Visibility, block, report, profile exposure, or match/chat action policy: owning product domain.
-- Account deletion transaction and retained identity disposal: users account-deletion/retention and retention owner.
+- Account deletion transaction and retained identity disposal: account-lifecycle account-deletion and retention owner.
 
 ## Useful verification
 
 ```bash
-pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/profiles src/social-safety src/users/account-deletion
+pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/profiles src/social-safety src/account-lifecycle/account-deletion
 pnpm exec prettier --check apps/api/src/privacy/deidentification/README.md
 pnpm api:typecheck
 git diff --check

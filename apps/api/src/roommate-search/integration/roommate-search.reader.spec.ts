@@ -4,7 +4,7 @@ import type {
   PublicProfileTargetCandidate,
   TargetParticipantQueryRecord,
   VisibleProfileViewerContext,
-} from '../../profiles/contracts/profile-public-target-reader.port.js';
+} from '../../members/profile-public-target-reader.port.js';
 import {
   currentParticipant,
   currentProfile,

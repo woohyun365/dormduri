@@ -10,7 +10,7 @@ import {
   toStoredBedtime,
   toStoredWakeTime,
 } from '../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
-import type { VisibleProfileViewerContext } from '../../profiles/contracts/profile-public-target-reader.port.js';
+import type { VisibleProfileViewerContext } from '../../members/profile-public-target-reader.port.js';
 import {
   buildCompleteSeasonParticipantProfileWhere,
   isParticipantRegistered,

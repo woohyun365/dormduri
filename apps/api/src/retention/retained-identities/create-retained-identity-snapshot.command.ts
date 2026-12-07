@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { findAccountIdentifiers } from '../../accounts/account-records.reader.js';
 import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../privacy/deidentification/deidentified-display.policy.js';
 import { Prisma } from '@repo/database/client';
 import { ensureRetentionCaseTx } from '../vault/retention-case.repository.js';
@@ -22,15 +23,7 @@ export async function createRetainedIdentitySnapshotTx(
 ) {
   const metadata = validateRetainedIdentityMetadata(input.metadata);
   const decision = resolveRetainedIdentityDecision(input);
-  const user = await tx.user.findUnique({
-    where: { id: input.userId },
-    select: {
-      id: true,
-      email: true,
-      emailNormalized: true,
-      deletedAt: true,
-    },
-  });
+  const user = await findAccountIdentifiers(tx, input.userId);
 
   if (!user) {
     throw new Error('[retained-identity-owner] user not found');

@@ -34,7 +34,7 @@
 - Deleted/deidentified display label: `deidentification/deidentified-display.policy.ts`.
 - Profile read display fallback consumption: profile read model owner.
 - Match/chat/social-safety display fallback consumption: owning domain read model.
-- Account deletion and retained identity disposal: users account-deletion/retention and retention owner.
+- Account deletion and retained identity disposal: account-lifecycle account-deletion and retention owner.
 
 ## Useful verification
 
@@ -42,7 +42,7 @@
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   src/profiles \
   src/social-safety \
-  src/users/account-deletion
+  src/account-lifecycle/account-deletion
 pnpm exec prettier --check apps/api/src/privacy/README.md apps/api/src/privacy/deidentification/README.md
 pnpm api:typecheck
 git diff --check

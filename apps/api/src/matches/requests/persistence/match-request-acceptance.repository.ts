@@ -3,7 +3,7 @@ import { isSeasonProfileComplete } from '@repo/profile-contract';
 import { Prisma } from '@repo/database/client';
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
 import { formatKstDate } from '../../../platform/time/kst-date.js';
-import { parseLifestyleOrNull } from '../../../profiles/contracts/public-profile.presenter.js';
+import { parseLifestyleOrNull } from '../../../members/public-profile.presenter.js';
 import {
   activeMatchSummarySelect,
   type ActiveMatchRecord,

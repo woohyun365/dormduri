@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../platform/database/prisma.service.js';
+import { findMemberContext } from '../../members/member-context.reader.js';
 import type { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import type {
   CurrentSeasonParticipantRecord,
@@ -50,16 +51,7 @@ export function createMatchContextOwner(deps: MatchContextOwnerDeps) {
     },
 
     async getMatchUserProjection(userId: string): Promise<MatchParticipantUserProjection | null> {
-      const user = await deps.prisma.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          emailVerifiedAt: true,
-          gender: true,
-          campus: true,
-          deletedAt: true,
-        },
-      });
+      const user = await findMemberContext(deps.prisma, userId);
       if (!user || user.deletedAt) {
         return null;
       }

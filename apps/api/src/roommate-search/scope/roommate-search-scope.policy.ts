@@ -4,7 +4,7 @@ import type {
 } from '@repo/shared/roommate-search/contract';
 import type { CurrentSeasonParticipantRecord } from '../../season-participants/application/season-participants.service.js';
 import { isParticipantRegistered } from '../../season-participants/policies/index.js';
-import type { VisibleProfileViewerContext } from '../../profiles/contracts/profile-public-target-reader.port.js';
+import type { VisibleProfileViewerContext } from '../../members/profile-public-target-reader.port.js';
 import { roommateSearchErrors } from '../errors/roommate-search.errors.js';
 
 export interface RoommateSearchScopeAvailability {

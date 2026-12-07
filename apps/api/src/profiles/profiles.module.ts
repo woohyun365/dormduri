@@ -7,6 +7,11 @@ import { SeasonsModule } from '../seasons/seasons.module.js';
 import { BlockModule } from '../social-safety/blocks/block.module.js';
 import { PROFILES_EXPORTS } from './composition/profiles.exports.js';
 import { PROFILES_PROVIDERS } from './composition/profiles.providers.js';
+import { CurrentUserController } from './current-user/current-user.controller.js';
+import { CurrentUserViewModule } from './current-user/current-user-view.module.js';
+import { DisplayIdentityModule } from './identity/display/display-identity.module.js';
+import { IdentityRetentionTargetRegistration } from './identity/retention/identity-retention-targets.js';
+import { RetentionModule } from '../retention/retention.module.js';
 import { ProfilesController } from './profiles.controller.js';
 
 @Module({
@@ -17,9 +22,12 @@ import { ProfilesController } from './profiles.controller.js';
     MatchesModule,
     AuthModule,
     BlockModule,
+    CurrentUserViewModule,
+    DisplayIdentityModule,
+    RetentionModule,
   ],
-  controllers: [ProfilesController],
-  providers: PROFILES_PROVIDERS,
+  controllers: [ProfilesController, CurrentUserController],
+  providers: [...PROFILES_PROVIDERS, IdentityRetentionTargetRegistration],
   exports: PROFILES_EXPORTS,
 })
 export class ProfilesModule {}

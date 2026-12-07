@@ -49,9 +49,3 @@ export function importSpecifiers(source: string): string[] {
     match[1] ? [match[1]] : [],
   );
 }
-
-export function externalAuthSourceRoots() {
-  return readdirSync(apiSourceRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== 'auth' && entry.name !== 'generated')
-    .map((entry) => join(apiSourceRoot, entry.name));
-}

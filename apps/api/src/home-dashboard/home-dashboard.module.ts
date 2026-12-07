@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../platform/database/prisma.module.js';
 import { SeasonsModule } from '../seasons/seasons.module.js';
-import { CurrentUserViewModule } from '../users/current-user/current-user-view.module.js';
+import { CurrentUserViewModule } from '../members/current-user-view.module.js';
 import { MatchesModule } from '../matches/matches.module.js';
 import { HomeDashboardCountsQuery } from './application/home-dashboard-counts.query.js';
 import { HomeDashboardHistoryQuery } from './application/home-dashboard-history.query.js';

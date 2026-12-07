@@ -491,8 +491,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'support ticket cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/users/identity/academic/academic-college-change-allowance.repository.ts',
-    owner: 'users/identity/academic',
+    path: 'src/profiles/identity/academic/academic-college-change-allowance.repository.ts',
+    owner: 'profiles/identity/academic',
     category: 'date-arithmetic',
     rationale: 'college-change allowance derives a date-only cutoff from explicit now input.',
   }),

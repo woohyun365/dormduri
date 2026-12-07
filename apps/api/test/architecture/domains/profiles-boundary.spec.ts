@@ -5,6 +5,7 @@ import { join, relative, sep } from 'node:path';
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
 const profilesRoot = join(apiSourceRoot, 'profiles');
+const accountLifecycleRoot = join(apiSourceRoot, 'account-lifecycle');
 
 function walkTypeScriptFiles(root: string): string[] {
   if (!existsSync(root)) {
@@ -32,14 +33,36 @@ function apiRelativePath(path: string) {
   return relative(apiRoot, path).split(sep).join('/');
 }
 
+// Import boundaries of profiles (who may import profile internals) are apps/api ESLint
+// no-restricted-imports rules; this spec keeps the display identity policy ownership check.
 describe('profiles product architecture boundary', () => {
-  it('keeps external production code away from profile detail internals', () => {
-    const forbiddenImportOffenders = productionTypeScriptFiles(apiSourceRoot)
-      .filter((path) => !path.startsWith(profilesRoot))
-      .filter((path) => /from\s+['"].*profiles\/(details|targets|mappers)\//.test(readSource(path)))
-      .map(apiRelativePath)
-      .sort();
+  it('keeps signup and user nickname mutations on one display identity policy owner', () => {
+    const accountLifecycleModuleSource = readSource(
+      join(accountLifecycleRoot, 'account-lifecycle.module.ts'),
+    );
+    const profilesModuleSource = readSource(join(profilesRoot, 'profiles.module.ts'));
+    const policyPath = join(
+      profilesRoot,
+      'identity/display/display-identity-nickname-policy.service.ts',
+    );
+    const policySource = readSource(policyPath);
+    const registrationFiles = productionTypeScriptFiles(join(accountLifecycleRoot, 'registration'));
+    const profileMutationFiles = [
+      ...productionTypeScriptFiles(join(profilesRoot, 'current-user')),
+      ...productionTypeScriptFiles(join(profilesRoot, 'identity/display')),
+    ].filter((path) => path !== policyPath);
+    const independentPolicyComposition = /ModerationService|parseDisplayIdentityNickname\s*}/;
 
-    expect(forbiddenImportOffenders).toEqual([]);
+    expect(accountLifecycleModuleSource).toContain('DisplayIdentityModule');
+    expect(profilesModuleSource).toContain('DisplayIdentityModule');
+    expect(independentPolicyComposition.test(policySource)).toBe(true);
+    expect(registrationFiles.length).toBeGreaterThan(0);
+    expect(profileMutationFiles.length).toBeGreaterThan(0);
+    expect(
+      [...registrationFiles, ...profileMutationFiles]
+        .filter((path) => independentPolicyComposition.test(readSource(path)))
+        .map(apiRelativePath)
+        .sort(),
+    ).toEqual([]);
   });
 });

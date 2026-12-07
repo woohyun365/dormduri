@@ -1,4 +1,5 @@
 {
+  "test/integration/account-lifecycle/account-deletion.integration.spec.ts": 4800,
   "test/integration/auth/auth-lifecycle.integration.spec.ts": 13300,
   "test/integration/auth/verification/verification-lifecycle.integration.spec.ts": 5500,
   "test/integration/chat/chat-lifecycle.integration.spec.ts": 9800,
@@ -18,6 +19,8 @@
   "test/integration/platform/time-boundary.integration.spec.ts": 5900,
   "test/integration/platform/timestamps.integration.spec.ts": 4700,
   "test/integration/platform/transaction-advisory-lock.integration.spec.ts": 800,
+  "test/integration/profiles/current-user.integration.spec.ts": 6800,
+  "test/integration/profiles/display-identity/user-identity-transaction.integration.spec.ts": 5400,
   "test/integration/profiles/profile-match-score.integration.spec.ts": 5800,
   "test/integration/retention/account-deletion-retention.integration.spec.ts": 4100,
   "test/integration/retention/retention-lifecycle.integration.spec.ts": 6700,
@@ -28,8 +31,5 @@
   "test/integration/social-safety/social-safety-block.integration.spec.ts": 6800,
   "test/integration/social-safety/social-safety-bookmark.integration.spec.ts": 7200,
   "test/integration/social-safety/social-safety-report.integration.spec.ts": 6900,
-  "test/integration/support/support.integration.spec.ts": 5400,
-  "test/integration/users/account-deletion.integration.spec.ts": 4800,
-  "test/integration/users/display-identity/user-identity-transaction.integration.spec.ts": 5400,
-  "test/integration/users/users.integration.spec.ts": 6800
+  "test/integration/support/support.integration.spec.ts": 5400
 }

@@ -48,7 +48,7 @@ describe('retention review job runner', () => {
     const nextDueAt = new Date('2029-06-01T00:00:00.000Z');
     const store = createAccessLogDisposalStore({ nextDueAt });
 
-    const result = await retryDueRetentionReviewJobs(store.prisma as never, now);
+    const result = await retryDueRetentionReviewJobs(store.prisma as never, now, {});
 
     expect(result).toMatchObject({
       processedCount: 1,
@@ -71,7 +71,7 @@ describe('retention review job runner', () => {
     const now = new Date('2029-05-12T00:00:00.000Z');
     const store = createAccessLogDisposalStore({ nextDueAt: null });
 
-    await retryDueRetentionReviewJobs(store.prisma as never, now);
+    await retryDueRetentionReviewJobs(store.prisma as never, now, {});
 
     expect(store.updates[0]).toMatchObject({
       where: { id: 'review-access-log-disposal' },

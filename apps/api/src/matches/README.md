@@ -157,7 +157,7 @@ Architecture guards should enforce the final product shape as refactor phases la
 - `MatchesModule` exports narrow ports instead of concrete `MatchesService`.
 - ActiveMatch lifecycle event writer/repository remain matches-internal and are not exported or imported by external domains.
 - Pure policies do not import Nest providers, `PrismaService`, or mutable infrastructure.
-- `social-safety`, `profiles`, `users`, `lifecycle`, and `retention` do not mutate `matchRequest`/`activeMatch` tables directly outside match-owned ports.
+- `social-safety`, `profiles`, `accounts`, `account-lifecycle`, `lifecycle`, and `retention` do not mutate `matchRequest`/`activeMatch` tables directly outside match-owned ports.
 - `season-participants` does not mutate `matchRequest` directly; deregistration uses `MATCH_PARTICIPANT_WITHDRAWAL_PORT` with the active transaction client.
 - Shared match imports use nested `@repo/shared/match` surfaces, not root flat compatibility exports. Match score matrices come from the profile pure rule library `@repo/profile-util`.
 
