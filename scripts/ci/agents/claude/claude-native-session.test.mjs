@@ -51,6 +51,7 @@ import {
 } from '../../../agents/claude/native-task-helper.mjs';
 import * as policy from '../../../agents/claude/model-policy.mjs';
 import { buildTaskEnvelope } from '../../../agents/common/intake-policy.mjs';
+import { PLAN_ROOT } from '../../../agents/common/plan-store.mjs';
 // New exports are read through the namespace, so a missing one fails its own test and not the file.
 import * as sessionModule from '../../../agents/claude/native-session.mjs';
 
@@ -4745,6 +4746,30 @@ test('every blocking finding of a group non-PASS is rejected with a log bound to
     ),
     /review-rejection-unbound: m2-F1/u,
   );
+});
+
+// A reproduction log may sit under a plan unit's work/ directory beside .artifacts/ (OSS-SCAFFOLD P1d, Owner 4.1).
+test('a rejection bound to a reproduction log under a plan unit work/ directory closes the group (P1d 5c RED 3)', (t) => {
+  const unit = `${PLAN_ROOT}/umbrella-one/bounded-one`;
+  const linkWith = (log) => {
+    const group = groupCase(t, { adjudication: false });
+    appendFileSync(join(group.subject.root, '.git/info/exclude'), `${PLAN_ROOT}/\n`);
+    return linkGroup(
+      group.subject,
+      group.pass,
+      writeGroupAdjudication(group.subject, group.members, { log }),
+    );
+  };
+  const bound = linkWith(`${unit}/work/p1/repro.log`);
+  assert.equal(bound.valid, true, `P1d 5c RED 3: ${bound.errors.join(' | ')}`);
+  // Regression: the unit directory outside work/, `..` out of work/ and a fixed directory are no reproduction place.
+  for (const log of [
+    `${unit}/repro.log`,
+    `${unit}/work/../repro.log`,
+    `${PLAN_ROOT}/finished/umbrella-one/work/repro.log`,
+    'docs/repro.log',
+  ])
+    rejectedWith(linkWith(log), /review-rejection-unbound: m2-F1/u);
 });
 
 test('a group non-PASS without blocking findings, with notRun or with an unnamed gap stays open', (t) => {
