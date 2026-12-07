@@ -711,6 +711,14 @@ test('runner outputs outside .artifacts/ and plan unit work/ stay refused and a 
       /records\[0\]\.outputPaths must stay under/u,
       path,
     );
+  // Every output stays under a root: one under work/ beside one outside is refused (P1d mutation sweep).
+  assert.throws(
+    () =>
+      parentReview(r, SMALL_PARENT_SUBJECT, [
+        unitRecord([`${UNIT_WORK}/p1/runner.log`, 'docs/runner.log']),
+      ]),
+    /records\[0\]\.outputPaths must stay under/u,
+  );
   // A work/ directory that links into the native task records is native evidence like one under .artifacts/.
   const w = settledSubject(t, ignorePlans);
   const taskDir = `.artifacts/state/claude-native/${w.subject.taskId}`;
