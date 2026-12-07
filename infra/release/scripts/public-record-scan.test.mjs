@@ -217,8 +217,8 @@ const NATIVE_PASS_LINES = [
   `.artifacts/tools/claude-native/${NATIVE_TASK_ID}/completion.json`,
   `.artifacts/state/claude-native/${NUMERIC_TAIL_UUID}/launch.json`,
   `node scripts/htyc.mjs claude:native release --task ${NATIVE_TASK_ID} --ended`,
-  `3d2e5cb5-c347bdb8\tclosed\t.plans/README.md,.plans/a-plan.md\tbasis ${NATIVE_TASK_ID}`,
-  `3d2e5cb5-c347bdb8\topen\t.plans/README.md\tbasis ${NUMERIC_TAIL_UUID}`,
+  `3d2e5cb5-c347bdb8\tclosed\tdocs/a.md,docs/b.md\tbasis ${NATIVE_TASK_ID}`,
+  `3d2e5cb5-c347bdb8\topen\tdocs/a.md\tbasis ${NUMERIC_TAIL_UUID}`,
 ];
 
 test('native task ids in the helper contexts pass', () => {
@@ -256,7 +256,7 @@ test('a UUID outside the native task contexts stays an activation ID', () => {
     `xclaude-native/${NATIVE_TASK_ID}`,
     `--tasks ${NATIVE_TASK_ID}`,
     `--task-id ${NATIVE_TASK_ID}`,
-    `3d2e5cb5-c347bdb8\tclosed\t.plans/README.md\tbasis ${NATIVE_TASK_ID} more`,
+    `3d2e5cb5-c347bdb8\tclosed\tdocs/a.md\tbasis ${NATIVE_TASK_ID} more`,
     `review basis ${NATIVE_TASK_ID}`,
   ]) {
     assert.deepEqual(
@@ -282,7 +282,7 @@ test('a native task context does not hide a value next to it or stuck to it', ()
     // A value stuck right after an id number keeps the id out of the context, so neither is removed.
     [`${NATIVE_TASK_ID}#203.0.113.17`, ['IPv4 address', 'activation ID']],
     [`${NATIVE_TASK_ID}#1@example.org`, ['activation ID', 'email address']],
-    [`${ACTIVATION_ID}\tclosed\t.plans/README.md\tbasis ${NATIVE_TASK_ID}`, ['activation ID']],
+    [`${ACTIVATION_ID}\tclosed\tdocs/a.md\tbasis ${NATIVE_TASK_ID}`, ['activation ID']],
   ]) {
     assert.deepEqual(
       scanText(line)
