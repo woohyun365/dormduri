@@ -1,0 +1,43 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type {
+  AccountDeletionRequestAccepted,
+  RequestAccountDeletion,
+} from '@repo/account-contract';
+import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import { AuthPasswordVerifier } from '../../auth/application/auth-password-verifier.service.js';
+import {
+  PrismaService,
+  RetentionWorkerPrismaService,
+} from '../../platform/database/prisma.service.js';
+import {
+  SEASON_CONTEXT_PORT,
+  type SeasonContextPort,
+} from '../../seasons/ports/season-context.port.js';
+import { createRequestAccountDeletionCommand } from './request-account-deletion.command.js';
+
+@Injectable()
+export class AccountDeletionService {
+  private readonly deletionOwner;
+
+  constructor(
+    prisma: PrismaService,
+    retentionWorkerPrisma: RetentionWorkerPrismaService,
+    @Inject(SEASON_CONTEXT_PORT)
+    seasonsService: SeasonContextPort,
+    passwordVerifier: AuthPasswordVerifier,
+  ) {
+    this.deletionOwner = createRequestAccountDeletionCommand({
+      prisma,
+      retentionWorkerPrisma,
+      seasonsService,
+      passwordVerifier,
+    });
+  }
+
+  async requestAccountDeletion(
+    authUser: AuthenticatedUserContext,
+    input: RequestAccountDeletion,
+  ): Promise<AccountDeletionRequestAccepted> {
+    return this.deletionOwner.requestAccountDeletion(authUser.id, input);
+  }
+}

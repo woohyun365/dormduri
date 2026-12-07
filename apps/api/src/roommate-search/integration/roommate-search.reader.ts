@@ -29,7 +29,7 @@ import type {
   ProfilePublicTargetReaderPort,
   ResolvedVisibleProfileEntry,
   VisibleProfileViewerContext,
-} from '../../profiles/contracts/profile-public-target-reader.port.js';
+} from '../../members/profiles/profile-public-target-reader.port.js';
 import { createRoommateSearchCandidateQuery } from '../candidates/roommate-search-candidate.query.js';
 import { filterRoommateSearchDiscoveryEntries } from '../filters/roommate-search-discovery-filter.policy.js';
 import {

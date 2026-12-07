@@ -1,17 +1,28 @@
 # Profiles API module architecture
 
-This document is the server-side boundary map for `apps/api/src/profiles`. It explains the product responsibility, public surface, and canonical change locations for profile detail/read projection work.
+This document is the server-side boundary map for `apps/api/src/profiles`. It explains the product responsibility, public surface, and canonical change locations for profile detail/read projection, account display/academic identity, and the current-user screen.
 
 ## Public boundary
 
-External domain production code should not import profile detail internals directly. The stable surface is limited to:
+Imports into profiles follow the [API module boundary](../../README.md#9-모듈-경계) ESLint rules: feature and shared modules import
+nothing from profiles and read its public contracts through `members`; the account modules above profiles (`members`,
+`account-lifecycle`) use the public contracts and providers below, not `details/`, `targets/` or `mappers/`. The stable surface is:
 
-- `ProfilesModule`: profile detail route and provider wiring.
+- `ProfilesModule`: profile detail and current-user routes and provider wiring.
+- `CurrentUserController`: `GET`·`PATCH /api/users/me`, `PATCH /api/users/me/onboarding` delegation. `CurrentUserService` is its thin
+  controller-facing facade, not a cross-domain user data access point. Account deletion (`POST /api/users/me/delete`) is
+  `account-lifecycle`.
+- `CurrentUserViewModule` / `CurrentUserViewService`: the current authenticated user read model assembly (no mutation), re-exported to
+  feature read models by `members/current-user/current-user-view*.ts`.
+- `DisplayIdentityModule`: the canonical nickname parse/moderation/current availability provider. Signup (`account-lifecycle`) and the
+  current-user nickname update use the same provider without sharing workflow orchestration.
+- `IdentityRetentionTargetRegistration`: registers the nickname/academic identity audit archive handlers with the retention handler
+  registry.
 - `GET /api/profiles/:targetUserId`: public profile detail read. The route validates the viewer context and the search entry context before returning full detail or a tombstone shell.
 - Profile detail compatibility is a privacy-safe extension of FULL detail only. `profiles` may attach `compatibility` only when match scoring is visible and the shared compatibility-scoring algorithm can compute the same `overallScore` as `matchScore`; API scoring projection remains the visibility/policy owner.
 - Profile public target reader port: the narrow read surface used by result-read/search consumers when a domain needs profile target materialization without depending on profile internals.
 
-`profiles` owns profile detail/read projection. It does not own roommate-search summary/list orchestration, season profile draft writes, account identity writes, match scoring authority, social-safety relations, or Web rendering.
+`profiles` owns profile detail/read projection, account display/academic identity writes and audit, and the current-user screen. It does not own roommate-search summary/list orchestration, season profile draft writes, account state or credentials, match scoring authority, social-safety relations, or Web rendering.
 
 ## Directory responsibilities
 
@@ -22,7 +33,14 @@ The product boundary is:
 - `details/`: `GET /api/profiles/:targetUserId` use case, detail entry token verification wrapper, latest policy recheck, and tombstone fallback.
 - `targets/`: public profile viewer context, target materialization, and block visibility read seam.
 - `mappers/`: public profile presenter and lifestyle read projection mapper.
-- `errors/`: user-facing profile error contract.
+- `errors/`: user-facing profile and current-user error contracts.
+- `current-user/`: current-user route, facade, read model query/presenter (the account row read is `accounts/records/user-with-display-identity.*`), capability and campus service-state
+  composition, and the update-current-user orchestration (`user-update-owner.ts`).
+- `identity/display/`: live display identity, nickname format/moderation/cooldown, registration snapshot lock, display nickname update.
+- `identity/academic/`: account academic identity correction, birth-year registration snapshot guard, college correction allowance.
+- `identity/audit/`: display/academic identity change audit append/query helpers.
+- `identity/retention/`: nickname/academic identity audit archive handlers and their registration, and the policy-enforced nickname
+  change read that account deletion uses as a hold source.
 - `contracts/`: stable API-local public surfaces for profile readers, detail-entry token helpers, and presenter helpers. Shared package layout fitness is owned by architecture specs.
 
 `roommate-search` is a separate product boundary. Search summary list, manifest, scope, filters, sorting, cursor pagination, availability notice, bookmark metadata composition, and search response presentation belong in a top-level `roommate-search/` module rather than in `profiles/`.
@@ -30,7 +48,12 @@ The product boundary is:
 ## Hard rules
 
 - `profiles` does not handle `SeasonParticipantProfile` writes. Current season profile draft/write/registration completeness stays in `season-participants`.
-- `profiles` does not handle `UserDisplayIdentity` or `UserAcademicIdentity`. Account identity stays in `users`.
+- Current-user refactors must not change route paths, response shapes, error codes, or token/session policy.
+- Signup nickname pre-check is not a reservation. `DisplayIdentityRepository` current availability and the final signup
+  `nicknameNormalized` unique constraint own the query and the final ownership.
+- `ModerationModule` stays an explicit non-global dependency for public text validation such as nickname checks.
+- Campus service-state resolution is seasons/runtime vocabulary; the current-user projection consumes
+  `seasons/runtime/campus-service-state.query.ts` without owning campus/season runtime state.
 - `profiles` does not handle roommate-search summary/search. Search discovery and post-match cohort review belong to `roommate-search`.
 - Profile detail entry token is context proof, not authorization by itself. Detail reads must re-check latest public target policy at request time.
 - Full detail unavailability after a valid summary entry can degrade to a tombstone shell. Direct/probing access without valid context fails closed.
@@ -46,7 +69,8 @@ Architecture specs own cross-cutting fitness rules:
 
 - root production files allow only `profiles.module.ts` and `profiles.controller.ts`;
 - root legacy responsibility-suffix production files are not part of the final product layout;
-- external production code consumes profile public ports/surfaces instead of `details/`, `targets/`, or `mappers/` internals;
+- who may import profiles is an ESLint rule (`apps/api/eslint.config.mjs`), and `test/architecture/domains/profiles-boundary.spec.ts`
+  keeps signup and nickname mutations on the one display identity policy owner;
 - the profile contract and score rule libraries (`packages/profile/contract`, `packages/profile/util`) keep one `.` entry each, guarded by their package manifests, renderer-neutral boundary specs and the project graph boundary check; the shared roommate-search contract stays under the shared package's renderer-neutral boundary spec.
 
 ## Where to change profile behavior
@@ -59,10 +83,17 @@ Architecture specs own cross-cutting fitness rules:
 - User-facing profile errors: `errors/`.
 - Roommate-search summary/search behavior: `apps/api/src/roommate-search`.
 - Season profile draft/write/registration completeness: `apps/api/src/season-participants`.
-- Account display/academic identity: `apps/api/src/users`.
+- Current-user routes and facade: `current-user/current-user.controller.ts`, `current-user/current-user.service.ts`; read model:
+  `current-user/current-user-view.service.ts`, `current-user/current-user.query.ts`, `current-user/current-user.presenter.ts`.
+- Display nickname update: `identity/display/update-display-identity.command.ts`, `identity/display/display-identity.repository.ts`,
+  `identity/display/display-identity-edit.policy.ts`, `identity/display/nickname-cooldown.policy.ts`; shared nickname invariant
+  provider: `identity/display/display-identity-nickname-policy.service.ts`, `identity/display/display-identity.module.ts`.
+- Academic identity correction: `identity/academic/`.
+- Identity audit and its retained payload archive handlers: `identity/audit/`, `identity/retention/`.
+- Onboarding notice dismissal: `apps/api/src/accounts/onboarding`; account deletion: `apps/api/src/account-lifecycle/account-deletion`.
 - Match score authority is split deliberately: `packages/profile/util/src/compatibility-scoring.ts` (`@repo/profile-util`) owns the pure scoring matrices/normalization used by API and Storybook fixtures, while `apps/api/src/matches/scoring` owns visibility, projection, and ports. Web runtime must render API payloads and must not reimplement scoring matrices.
 - Bookmark/block relation authority: `apps/api/src/social-safety`.
-- Policy source of truth: `docs/policies/profile-model.md`, `docs/policies/roommate-searching.md`, and `docs/policies/season-participation.md`.
+- Policy source of truth: `docs/policies/profile-model.md`, `docs/policies/roommate-searching.md`, and `docs/policies/season-participation.md`; current-user route access `docs/policies/authentication.md`.
 - Shared API contract source of truth: `packages/profile/contract` (`@repo/profile-contract`) for profile contracts, `packages/shared` for the roommate-search contract surface.
 
 ## Useful verification
@@ -78,7 +109,7 @@ For profile/roommate-search refactors, add the relevant targeted checks:
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/architecture/profiles/profiles-boundary.spec.ts \
+  test/architecture/domains/profiles-boundary.spec.ts \
   src/architecture/roommate-search/roommate-search-boundary.spec.ts \
   src/architecture/module-boundary.spec.ts \
   src/architecture/contracts/layout/shared-contract-source-of-truth-layout.spec.ts \

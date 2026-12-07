@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { resolveIntegrationCaseOwners } from '../_support/integration-case-owners.js';
 import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
 import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/current-user';
-import { AuthService } from '../../../src/auth/application/auth.service.js';
+import { AuthRegistrationUseCases } from '../../../src/account-lifecycle/registration/auth-registration-use-cases.service.js';
 import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
 import { hashAuthPersistenceDimension } from '../../../src/auth/persistence/auth-persistence-dimension.js';
 import { DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET } from '../../../src/auth/config/auth.config.js';
@@ -12,7 +12,7 @@ import { normalizeEmail } from '@repo/account-contract';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import { SeasonParticipantsService } from '../../../src/season-participants/application/season-participants.service.js';
 import { seasonParticipantsErrors } from '../../../src/season-participants/errors/season-participants.errors.js';
-import { UsersService } from '../../../src/users/application/users.service.js';
+import { CurrentUserService } from '../../../src/profiles/current-user/current-user.service.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
@@ -48,9 +48,9 @@ export function registerSeasonRegistrationCases(
   const { owners, label } = resolveIntegrationCaseOwners(ownerInput);
   describe(`Season registration split-flow integration — ${label}`, () => {
     let prisma: PrismaService;
-    let authService: AuthService;
+    let registrationUseCases: AuthRegistrationUseCases;
     let seasonParticipantsService: SeasonParticipantsService;
-    let usersService: UsersService;
+    let currentUserService: CurrentUserService;
     let closeApp: (() => Promise<void>) | null = null;
     let cleanupDb: (() => Promise<void>) | null = null;
     let sandbox: IntegrationDatabaseSandbox;
@@ -62,9 +62,9 @@ export function registerSeasonRegistrationCases(
       const { app, prisma: prismaService } = await createIntegrationApp();
       closeApp = () => app.close();
       prisma = prismaService;
-      authService = app.get(AuthService);
+      registrationUseCases = app.get(AuthRegistrationUseCases);
       seasonParticipantsService = app.get(SeasonParticipantsService);
-      usersService = app.get(UsersService);
+      currentUserService = app.get(CurrentUserService);
     });
 
     afterAll(async () => {
@@ -101,11 +101,11 @@ export function registerSeasonRegistrationCases(
           });
           const authUser = await loadAuthContext(userId);
 
-          await usersService.dismissCurrentUserOnboardingNotice(authUser, {
+          await currentUserService.dismissCurrentUserOnboardingNotice(authUser, {
             noticeKey: SERVICE_INTRO_NOTICE_KEY,
           });
 
-          const initialCurrentUser = await usersService.getCurrentUser(authUser);
+          const initialCurrentUser = await currentUserService.getCurrentUser(authUser);
           expect(initialCurrentUser.seasonProfile).toMatchObject({
             hasParticipantRow: false,
             profileState: 'NONE',
@@ -196,7 +196,7 @@ export function registerSeasonRegistrationCases(
             profileState: 'REGISTRATION_FINALIZED',
           });
 
-          const currentUser = await usersService.getCurrentUser(authUser);
+          const currentUser = await currentUserService.getCurrentUser(authUser);
           expect(currentUser.seasonProfile).toMatchObject({
             hasParticipantRow: true,
             registered: true,
@@ -789,7 +789,7 @@ export function registerSeasonRegistrationCases(
             response: seasonParticipantsErrors.dormitorySelectionInvalid().getResponse(),
           });
 
-          const currentUser = await usersService.getCurrentUser(authUser);
+          const currentUser = await currentUserService.getCurrentUser(authUser);
           expect(currentUser.seasonProfile).toMatchObject({
             registered: false,
             profileState: 'COMPLETE',
@@ -810,7 +810,7 @@ export function registerSeasonRegistrationCases(
       await seedSignupLegalDocuments();
       const verificationGrant = await seedVerifiedSignupCode(input.email);
 
-      const signupResult = await authService.signup(
+      const signupResult = await registrationUseCases.signup(
         {
           email: input.email,
           password: 'Dormitory7!Pass',

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS } from '../../../src/account-lifecycle/observability/account-lifecycle-metric.definitions.js';
 import { AUTH_METRIC_DEFINITIONS } from '../../../src/auth/observability/auth-metric.definitions.js';
 import { AUTH_CLEANUP_METRIC_DEFINITIONS } from '../../../src/auth/operations/cleanup/auth-cleanup-metric.definitions.js';
 import { BACKGROUND_JOB_METRIC_DEFINITIONS } from '../../../src/background-jobs/background-job-metric.definitions.js';
@@ -13,6 +14,7 @@ import { SEASON_METRIC_DEFINITIONS } from '../../../src/seasons/operations/seaso
 
 const sourceRoot = join(process.cwd(), 'src');
 const ownerDefinitions = [
+  ...ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS,
   ...AUTH_METRIC_DEFINITIONS,
   ...AUTH_CLEANUP_METRIC_DEFINITIONS,
   ...BACKGROUND_JOB_METRIC_DEFINITIONS,

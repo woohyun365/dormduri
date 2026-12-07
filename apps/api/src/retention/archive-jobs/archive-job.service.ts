@@ -4,15 +4,20 @@ import {
   retryDueArchiveJobs,
 } from './archive-job-runner.service.js';
 import type {
+  ArchiveDeletionJobHandlers,
   ArchiveJobActivationResult,
   ArchiveJobOwnerOptions,
   ArchiveJobSweepResult,
 } from './archive-job.types.js';
 
-export function createArchiveJobOwner(prisma: PrismaService, options: ArchiveJobOwnerOptions = {}) {
+export function createArchiveJobOwner(
+  prisma: PrismaService,
+  handlers: ArchiveDeletionJobHandlers,
+  options: ArchiveJobOwnerOptions = {},
+) {
   return {
     async retryDueArchiveJobs(now: Date): Promise<ArchiveJobSweepResult> {
-      return retryDueArchiveJobs(prisma, now, options.conversationRetention, options.retainedVault);
+      return retryDueArchiveJobs(prisma, now, handlers, options.retainedVault);
     },
     async activateThreadRetentionJobsForArchivedThreads(
       now: Date,

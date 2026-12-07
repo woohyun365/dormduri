@@ -3,7 +3,7 @@ import {
   buildRoommateSearchCandidateWhere,
   createRoommateSearchCandidateQuery,
 } from './roommate-search-candidate.query.js';
-import type { VisibleProfileViewerContext } from '../../profiles/contracts/profile-public-target-reader.port.js';
+import type { VisibleProfileViewerContext } from '../../members/profiles/profile-public-target-reader.port.js';
 import { currentParticipant } from '../../season-participants/test-support/season-participants.spec-fixtures.js';
 
 const viewerContext = {

@@ -4,10 +4,10 @@ import { BackgroundJobsModule } from '../background-jobs/background-jobs.module.
 import { ChatModule } from '../chat/chat.module.js';
 import { MatchesModule } from '../matches/matches.module.js';
 import { PrismaModule } from '../platform/database/prisma.module.js';
+import { ProfilesModule } from '../profiles/profiles.module.js';
 import { RetentionModule } from '../retention/retention.module.js';
 import { SeasonParticipantsModule } from '../season-participants/season-participants.module.js';
 import { SocialSafetyModule } from '../social-safety/social-safety.module.js';
-import { UsersModule } from '../users/users.module.js';
 import {
   LIFECYCLE_SWEEP_TASK_PROVIDERS,
   MatchLifecycleTransitionSweepTask,
@@ -35,8 +35,8 @@ import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-
     MatchesModule,
     SeasonParticipantsModule,
     SocialSafetyModule,
+    ProfilesModule,
     RetentionModule,
-    UsersModule,
   ],
   providers: [
     SeasonBoundaryScheduleAdapter,

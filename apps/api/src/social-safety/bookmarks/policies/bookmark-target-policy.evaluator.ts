@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { findMemberContext } from '../../../members/context/member-context.reader.js';
 import {
   isSeasonProfileComplete,
   lifestyleSchema,
@@ -73,14 +74,6 @@ type TargetParticipantRecord = CurrentSeasonParticipantQueryRecord & {
 
 type BookmarkPolicyClient = Prisma.TransactionClient;
 
-const bookmarkViewerSelect = {
-  id: true,
-  emailVerifiedAt: true,
-  gender: true,
-  campus: true,
-  deletedAt: true,
-} as const;
-
 const targetParticipantSelect = {
   ...currentSeasonParticipantSelect,
   user: {
@@ -146,10 +139,7 @@ export class BookmarkTargetPolicyEvaluator {
     client?: BookmarkPolicyClient,
   ): Promise<BookmarkViewerContext> {
     const db = client ?? this.prisma;
-    const viewer = await db.user.findUnique({
-      where: { id: authUser.id },
-      select: bookmarkViewerSelect,
-    });
+    const viewer = await findMemberContext(db, authUser.id);
     if (!viewer || viewer.deletedAt) {
       throw bookmarkErrors.targetNotBookmarkable();
     }

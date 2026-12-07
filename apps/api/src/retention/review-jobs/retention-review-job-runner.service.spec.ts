@@ -42,13 +42,39 @@ function createAccessLogDisposalStore(input: { nextDueAt?: Date | null }) {
   };
 }
 
+function createOwnerReviewJobStore(jobId: string) {
+  const updates: RetentionReviewJobUpdateInput[] = [];
+  const claimedReviewJob = {
+    id: jobId,
+    target: 'CHAT_IDENTITY_LINK',
+    sourceId: 'thread-1',
+    attemptCount: 0,
+    maxAttempts: 5,
+    payload: null,
+    manualReviewRequired: false,
+  };
+
+  return {
+    prisma: {
+      $queryRawTyped: vi.fn().mockResolvedValueOnce([claimedReviewJob]),
+      retentionReviewJob: {
+        update: vi.fn().mockImplementation((update: RetentionReviewJobUpdateInput) => {
+          updates.push(update);
+          return Promise.resolve(undefined);
+        }),
+      },
+    },
+    updates,
+  };
+}
+
 describe('retention review job runner', () => {
   it('ACCESS_LOG_DISPOSAL job은 다음 due log가 있으면 같은 review job을 다시 예약한다', async () => {
     const now = new Date('2029-05-12T00:00:00.000Z');
     const nextDueAt = new Date('2029-06-01T00:00:00.000Z');
     const store = createAccessLogDisposalStore({ nextDueAt });
 
-    const result = await retryDueRetentionReviewJobs(store.prisma as never, now);
+    const result = await retryDueRetentionReviewJobs(store.prisma as never, now, {});
 
     expect(result).toMatchObject({
       processedCount: 1,
@@ -71,7 +97,7 @@ describe('retention review job runner', () => {
     const now = new Date('2029-05-12T00:00:00.000Z');
     const store = createAccessLogDisposalStore({ nextDueAt: null });
 
-    await retryDueRetentionReviewJobs(store.prisma as never, now);
+    await retryDueRetentionReviewJobs(store.prisma as never, now, {});
 
     expect(store.updates[0]).toMatchObject({
       where: { id: 'review-access-log-disposal' },
@@ -79,6 +105,53 @@ describe('retention review job runner', () => {
         status: 'SUCCEEDED',
         lastSucceededAt: now,
       },
+    });
+  });
+
+  it('ACCESS_LOG_DISPOSAL 밖 target은 원천 owner가 등록한 처리기로 넘기고 그 결과로 job을 닫는다', async () => {
+    const now = new Date('2029-05-12T00:00:00.000Z');
+    const store = createOwnerReviewJobStore('review-chat-1');
+    const handler = vi.fn().mockResolvedValue({
+      ok: true,
+      reviewedCount: 3,
+      minimizedCount: 1,
+      rescheduleAt: null,
+    });
+
+    const result = await retryDueRetentionReviewJobs(store.prisma as never, now, {
+      CHAT_IDENTITY_LINK: handler,
+    });
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    const [handlerInput] = handler.mock.calls[0] as [
+      { prisma: unknown; job: { id: string; target: string }; now: Date },
+    ];
+    expect(handlerInput.prisma).toBe(store.prisma);
+    expect(handlerInput.job).toMatchObject({ id: 'review-chat-1', target: 'CHAT_IDENTITY_LINK' });
+    expect(handlerInput.now).toBe(now);
+    expect(result).toMatchObject({
+      processedCount: 1,
+      succeededCount: 1,
+      retryScheduledCount: 0,
+      reviewedCount: 3,
+      minimizedCount: 1,
+    });
+    expect(store.updates[0]).toMatchObject({
+      where: { id: 'review-chat-1' },
+      data: { status: 'SUCCEEDED', lastSucceededAt: now, lastErrorCode: null },
+    });
+  });
+
+  it('처리기를 등록하지 않은 target은 RETENTION_REVIEW_HANDLER_MISSING으로 retry를 예약한다', async () => {
+    const now = new Date('2029-05-12T00:00:00.000Z');
+    const store = createOwnerReviewJobStore('review-chat-2');
+
+    const result = await retryDueRetentionReviewJobs(store.prisma as never, now, {});
+
+    expect(result).toMatchObject({ processedCount: 1, succeededCount: 0, retryScheduledCount: 1 });
+    expect(store.updates[0]).toMatchObject({
+      where: { id: 'review-chat-2' },
+      data: { status: 'RETRY_SCHEDULED', lastErrorCode: 'RETENTION_REVIEW_HANDLER_MISSING' },
     });
   });
 

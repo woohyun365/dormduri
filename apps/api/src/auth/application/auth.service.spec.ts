@@ -8,10 +8,6 @@ describe('AuthService facade', () => {
     verifyEmailCode: vi.fn(),
     verifyResetCode: vi.fn(),
   };
-  const registrationUseCases = {
-    validateSignupNickname: vi.fn(),
-    signup: vi.fn(),
-  };
   const credentialUseCases = {
     login: vi.fn(),
     resetPassword: vi.fn(),
@@ -24,7 +20,6 @@ describe('AuthService facade', () => {
   };
   const service = new AuthService(
     verificationUseCases as never,
-    registrationUseCases as never,
     credentialUseCases as never,
     sessionUseCases as never,
   );
@@ -82,23 +77,8 @@ describe('AuthService facade', () => {
     expect(sessionUseCases.getSession).toHaveBeenCalledWith('access-token', requestContext);
   });
 
-  it('delegates registration and credential mutation methods to their slice use-case providers', async () => {
+  it('delegates credential and session mutation methods to their slice use-case providers', async () => {
     const requestContext = { requestIp: '127.0.0.1', userAgent: 'jest' };
-    const signupInput = {
-      email: 'test@kangwon.ac.kr',
-      password: 'Pass1234',
-      nickname: '테스터',
-      gender: 'M',
-      campus: 'CHUNCHEON',
-      collegeCode: 'CHUNCHEON_IT',
-      birthYear: 2002,
-      legalAcceptances: {
-        termsVersionId: 'terms-of-service-2026-06-22',
-        personalDataConsentVersionId: 'personal-data-collection-use-consent-2026-06-22',
-        ageNoticeVersionId: 'age-14-or-above-notice-2026-06-22',
-        privacyPolicyVersionIdShown: 'privacy-policy-2026-06-22',
-      },
-    } as const;
     const authUser = {
       id: 'user-1',
       sessionId: 'session-1',
@@ -106,14 +86,6 @@ describe('AuthService facade', () => {
       campus: 'CHUNCHEON',
     } as const;
 
-    registrationUseCases.validateSignupNickname.mockResolvedValueOnce({
-      success: true,
-      nickname: '테스터',
-    });
-    registrationUseCases.signup.mockResolvedValueOnce({
-      success: true,
-      accessToken: 'signup-token',
-    });
     credentialUseCases.login.mockResolvedValueOnce({ success: true, accessToken: 'login-token' });
     credentialUseCases.resetPassword.mockResolvedValueOnce({ success: true });
     credentialUseCases.changePassword.mockResolvedValueOnce({
@@ -129,14 +101,6 @@ describe('AuthService facade', () => {
     });
     sessionUseCases.logout.mockResolvedValueOnce({ success: true });
 
-    await expect(service.validateSignupNickname('테스터', 'signup-grant')).resolves.toEqual({
-      success: true,
-      nickname: '테스터',
-    });
-    await expect(service.signup(signupInput as never, null, requestContext)).resolves.toEqual({
-      success: true,
-      accessToken: 'signup-token',
-    });
     await expect(
       service.login('test@kangwon.ac.kr', 'Pass1234', true, requestContext),
     ).resolves.toEqual({ success: true, accessToken: 'login-token' });
@@ -156,11 +120,6 @@ describe('AuthService facade', () => {
       success: true,
     });
 
-    expect(registrationUseCases.validateSignupNickname).toHaveBeenCalledWith(
-      '테스터',
-      'signup-grant',
-    );
-    expect(registrationUseCases.signup).toHaveBeenCalledWith(signupInput, null, requestContext);
     expect(credentialUseCases.login).toHaveBeenCalledWith(
       'test@kangwon.ac.kr',
       'Pass1234',

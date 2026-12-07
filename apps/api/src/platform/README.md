@@ -25,7 +25,7 @@
 
 ## Hard rules
 
-- Platform production code는 `auth`, `chat`, `matches`, `season-participants`, `users`, `profiles`, `notifications`, `moderation`, `lifecycle`, `retention` 등 제품 domain을 import하지 않는다.
+- Platform production code는 `auth`, `chat`, `matches`, `season-participants`, `accounts`, `members`, `account-lifecycle`, `profiles`, `notifications`, `moderation`, `lifecycle`, `retention` 등 제품 domain을 import하지 않는다.
 - Business capability module은 platform에 두지 않는다. Moderation은 `moderation/`, lifecycle sweep orchestration은 `lifecycle/`가 canonical owner다.
 - `@Global()` module을 두지 않는다. Prisma를 포함한 모든 dependency는 consumer module metadata에 명시한다.
 - 새 `forwardRef()`로 module graph 문제를 봉합하지 않는다.

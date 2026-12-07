@@ -1,7 +1,6 @@
 import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  apiSourceRoot,
   authRoot,
   offendingFiles,
   productionTypeScriptFiles,
@@ -34,11 +33,12 @@ describe('Auth policy purity boundary', () => {
     ).toEqual([]);
   });
 
-  it('JWT transport와 forwardRef boundary workaround를 사용하지 않는다', () => {
+  // forwardRef 금지는 apps/api ESLint no-restricted-imports(@nestjs/common forwardRef)로 옮겼다.
+  // JWT transport 부재는 보안 결정을 지키는 부재 단언이라 남긴다(docs/policies/authentication.md AU-R87).
+  it('JWT transport를 사용하지 않는다', () => {
     expect(
       offendingFiles(authRoot, /\bJwtModule\b|\bJwtService\b|from\s+['"]@nestjs\/jwt['"]/),
     ).toEqual([]);
-    expect(offendingFiles(apiSourceRoot, /\bforwardRef\s*\(/)).toEqual([]);
   });
 
   it('auth cleanup은 audit log 재조회 기반 alert aggregation을 소유하지 않는다', () => {

@@ -4,8 +4,10 @@ import type { DomainMetricsPort } from '../../platform/observability/metrics/dom
 import { buildRetentionOperationalAlerts } from './retention-alerts.js';
 import { buildRetentionSweepEmission } from './retention-metrics.js';
 import { RetentionObservabilityService } from './retention-observability.service.js';
-import type { RetentionBacklogSnapshot } from './retention-observability.types.js';
-import type { LifecycleSweepResult } from '../../lifecycle/lifecycle-sweep.service.js';
+import type {
+  RetentionBacklogSnapshot,
+  RetentionObservedSweepResult,
+} from './retention-observability.types.js';
 
 const sensitiveRetentionLogKeys = [
   'encryptedIdentifierPayload',
@@ -340,7 +342,7 @@ function makeBacklogPrisma(input: { archiveDueCount: number; keyUnavailableCount
   };
 }
 
-function makeSweepResult(input: { accessLogDisposedCount: number }): LifecycleSweepResult {
+function makeSweepResult(input: { accessLogDisposedCount: number }): RetentionObservedSweepResult {
   return {
     ranAt: '2026-05-26T00:00:00.000Z',
     matchTransitions: {},
@@ -368,7 +370,7 @@ function makeSweepResult(input: { accessLogDisposedCount: number }): LifecycleSw
       processedCount: input.accessLogDisposedCount,
       nextDueAt: null,
     },
-  } as LifecycleSweepResult;
+  } as RetentionObservedSweepResult;
 }
 
 function isRetentionLogPayload(value: unknown): value is RetentionLogPayload {

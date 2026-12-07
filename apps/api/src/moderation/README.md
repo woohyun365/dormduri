@@ -59,10 +59,10 @@ Moderation boundary는 `apps/api/src/architecture/common-boundary.spec.ts`와 `a
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   src/moderation \
-  src/auth/registration/signup-nickname-validation.query.spec.ts \
-  src/users/identity/display/display-identity-nickname-policy.service.spec.ts \
-  src/users/application/users.service.spec.ts \
-  src/users/account-deletion/request-account-deletion.command.spec.ts \
+  src/account-lifecycle/registration/signup-nickname-validation.query.spec.ts \
+  src/profiles/identity/display/display-identity-nickname-policy.service.spec.ts \
+  src/profiles/current-user/current-user.service.spec.ts \
+  src/account-lifecycle/account-deletion/request-account-deletion.command.spec.ts \
   src/matches/application/matches.service.spec.ts \
   test/architecture/api-contracts/display-identity-nickname-policy.spec.ts \
   test/architecture/platform/module-boundary.spec.ts

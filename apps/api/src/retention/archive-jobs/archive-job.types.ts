@@ -1,8 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import type { ArchiveJobTarget } from '@repo/database/enums';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
-import type { createConversationRetainedBodyOwner } from '../../chat/retention/conversation-retained-body.service.js';
-import type { ConversationRetainedBodyOwnerOptions } from '../../chat/retention/conversation-retained-body.service.js';
 import type { RetainedVaultOwnerOptions } from '../vault/retained-vault.service.js';
 
 export const DEFAULT_ARCHIVE_JOB_MAX_ATTEMPTS = 5;
@@ -48,7 +46,6 @@ export interface ArchiveStorageResult {
 }
 
 export interface ArchiveJobOwnerOptions {
-  conversationRetention?: ConversationRetainedBodyOwnerOptions;
   retainedVault?: RetainedVaultOwnerOptions;
 }
 
@@ -79,10 +76,16 @@ export interface ArchiveDeletionJobHandlerContext {
   prisma: PrismaService;
   job: ArchiveJobWorkItem;
   now: Date;
-  conversationRetention: ReturnType<typeof createConversationRetainedBodyOwner>;
   retainedVaultOptions: RetainedVaultOwnerOptions;
 }
 
+// Retention participation port: the owner of an archive target's source rows transforms them. Each
+// owner module registers its handler (`RetentionTargetHandlerRegistry`), so retention does not import
+// feature domains.
 export type ArchiveDeletionJobHandler = (
   context: ArchiveDeletionJobHandlerContext,
 ) => Promise<ArchiveStorageResult>;
+
+export type ArchiveDeletionJobHandlers = Readonly<
+  Partial<Record<ArchiveJobTarget, ArchiveDeletionJobHandler>>
+>;

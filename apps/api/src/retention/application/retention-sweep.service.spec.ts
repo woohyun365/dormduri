@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { RetentionTargetHandlerRegistry } from '../composition/retention-target-handler.registry.js';
 import { RetentionSweepService } from './retention-sweep.service.js';
 
 function makeRetentionWorkerPrisma() {
@@ -38,7 +39,10 @@ describe('RetentionSweepService', () => {
 
   it('retention owner functions를 RetentionWorkerPrismaService boundary로 위임한다', async () => {
     const retentionWorkerPrisma = makeRetentionWorkerPrisma();
-    const service = new RetentionSweepService(retentionWorkerPrisma as never);
+    const service = new RetentionSweepService(
+      retentionWorkerPrisma as never,
+      new RetentionTargetHandlerRegistry(),
+    );
 
     await expect(service.activateThreadRetentionJobsForArchivedThreads(now)).resolves.toEqual({
       activatedCount: 0,

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { findMemberContext } from '../../../members/context/member-context.reader.js';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender } from '@repo/database/enums';
@@ -40,13 +41,6 @@ type TargetParticipantRecord = CurrentSeasonParticipantQueryRecord & {
 };
 
 type BlockPolicyClient = Prisma.TransactionClient;
-
-const blockViewerSelect = {
-  id: true,
-  gender: true,
-  campus: true,
-  deletedAt: true,
-} as const;
 
 const targetParticipantSelect = {
   ...currentSeasonParticipantSelect,
@@ -114,10 +108,7 @@ export class BlockTargetPolicyEvaluator {
     client?: BlockPolicyClient,
   ): Promise<BlockViewerContext> {
     const db = client ?? this.prisma;
-    const viewer = await db.user.findUnique({
-      where: { id: authUser.id },
-      select: blockViewerSelect,
-    });
+    const viewer = await findMemberContext(db, authUser.id);
     if (!viewer || viewer.deletedAt) {
       throw blockErrors.targetNotBlockable();
     }

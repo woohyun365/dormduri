@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { findActiveMemberId } from '../../members/context/member-context.reader.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   NOTIFICATION_WRITER,
@@ -47,19 +48,16 @@ export class MaterializeProfileMismatchFeedbackCommand {
         continue;
       }
 
-      const targetUser = await this.prisma.user.findFirst({
-        where: { id: targetUserId, deletedAt: null },
-        select: { id: true },
-      });
-      if (!targetUser) {
+      const activeTargetUserId = await findActiveMemberId(this.prisma, targetUserId);
+      if (!activeTargetUserId) {
         skippedCount += 1;
         continue;
       }
 
       const result = await this.prisma.runSerializableTransaction((tx) =>
         this.notificationWriter.appendNotification(tx, {
-          recipientUserId: targetUser.id,
-          actorUserId: targetUser.id,
+          recipientUserId: activeTargetUserId,
+          actorUserId: activeTargetUserId,
           kind: 'PROFILE_MISMATCH_FEEDBACK',
           sourceType: 'REPORT_CASE',
           sourceId: candidate.reportCase.id,

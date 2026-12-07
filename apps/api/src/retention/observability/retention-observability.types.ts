@@ -1,4 +1,3 @@
-import type { LifecycleSweepResult } from '../../lifecycle/lifecycle-sweep.service.js';
 import type { ManagedPrismaClient } from '../../platform/database/prisma.service.js';
 
 export type RetentionMetricName =
@@ -55,6 +54,14 @@ export interface RetentionBacklogSnapshot {
   keyUnavailableCount: number;
 }
 
+// The part of a lifecycle sweep result that retention observability reads. The lifecycle runner (assembly
+// root) passes its whole sweep result, which satisfies this shape.
+export interface RetentionObservedSweepResult {
+  retentionAccessLogDisposalSweep: {
+    processedCount: number;
+  };
+}
+
 export interface RetentionObservabilitySweepInput {
   prisma: Pick<
     ManagedPrismaClient,
@@ -64,7 +71,7 @@ export interface RetentionObservabilitySweepInput {
     | 'retainedIdentity'
     | 'retentionAccessLog'
   >;
-  result: LifecycleSweepResult;
+  result: RetentionObservedSweepResult;
   now: Date;
   durationMs: number;
 }
