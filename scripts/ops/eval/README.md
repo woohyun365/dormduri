@@ -147,6 +147,12 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 
 - 산출 diff의 binary 판단은 git(내용과 사본의 `.gitattributes`)을 따르고, 외부 diff와 textconv는 쓰지 않습니다. 사본
   attribute로 text diff가 된 파일은 원래 바이트가 `diff.patch`에 그대로 남고, 반출 전 key 검사가 그 바이트를 봅니다.
+- transcript 모양 검사는 result·init 줄의 수·위치와 `session_id`만 봅니다. 컨테이너 안 process(평가 대상 CLI와 같은 사용자)가
+  CLI를 result 줄 전에 멈추고 init의 `session_id`를 담은 result 줄 하나를 마지막 JSON 줄로 쓰면 모양 안이라 그 줄의 비용·
+  subtype으로 판정합니다. result 줄이 있는 시도의 판정에는 wrapper exit를 쓰지 않습니다(exit는 `usage.json`에 남음). 숨긴
+  test가 있는 spec의 성공은 숨긴 test가 컨테이너 작업 tree에서 따로 판정하므로 result 줄로 꾸밀 수 없습니다. 낮춰 쓴 비용은
+  ledger·지출 guard가 그대로 믿으므로 workspace spend limit과 Console 사용량 대조가 받습니다. 실제 실행에서 result 줄과
+  wrapper exit가 늘 맞는지는 실제 trial의 `usage.json`·transcript로 확인합니다.
 - 질문 답 도구는 MCP tool이라 model의 도구 목록에도 `mcp__eval__answer`로 보입니다. 모든 arm이 같은 답 도구를 받고,
   manifest의 허용 도구 목록에 남습니다.
 - 출력 mount는 컨테이너에서 쓸 수 있습니다. host는 답 서버 JSON 모양의 질문 파일만 세고 그 밖의 파일은 빈 답으로 닫습니다.
