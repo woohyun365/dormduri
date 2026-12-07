@@ -27,7 +27,7 @@ image의 Dockerfile과 image 입력은 그 app의 `apps/<app>/docker/`가 소유
   `ci:check:runtime`)도 둔다.
 
 `tooling/image-inventory.json`은 외부 image와 그 pin을 소유한 owner 파일 목록이다. Tag와 digest는 owner 파일(Dockerfile·Compose·
-workflow)이 갖고 Renovate가 갱신한다. inventory 검사는 저장소 어디에 있든 Dockerfile·Compose·action 파일을 모두 읽으므로, `nx.json`의
+workflow)이 갖고 Renovate가 갱신한다. inventory 검사는 저장소 어디에 있든 Dockerfile·Compose·workflow·action 파일을 모두 읽으므로, `nx.json`의
 `imageSurfaces` input이 그 파일의 변경에 `infra-tooling`의 `ci:test`·`ci:check:static`을 고르게 한다. `tooling/runtime-hardening.json`,
 `tooling/compose-profiles.json`은 각각 runtime hardening, Compose 합성 순서의 machine-readable source of truth다.
 
