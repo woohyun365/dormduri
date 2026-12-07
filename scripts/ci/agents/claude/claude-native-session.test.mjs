@@ -4772,6 +4772,38 @@ test('a rejection bound to a reproduction log under a plan unit work/ directory 
     rejectedWith(linkWith(log), /review-rejection-unbound: m2-F1/u);
 });
 
+// The Parent's record keeps the result paths it was written with when a move bundle relocates the results
+// (OSS-SCAFFOLD P1d, Owner 4.4·4.5): M1 moves plan evidence into its plan unit's work directory, M0 moves the runtime
+// packet directory below the state root. The builder completion reads each result at its new place.
+test('a group record naming results at their place before M1 or M0 closes the group (P1d 5d RED 7)', (t) => {
+  const group = groupCase(t, { adjudication: false });
+  const root = realpathSync(group.subject.root);
+  appendFileSync(join(root, '.git/info/exclude'), `${PLAN_ROOT}/\n`);
+  const moves = [
+    [
+      '.artifacts/plans/umbrella-one/bounded-one/r1-result-1.json',
+      `${PLAN_ROOT}/umbrella-one/bounded-one/work/r1-result-1.json`,
+    ],
+    [
+      '.artifacts/tools/claude-review-packets/abcd1234-0123abcd.result.json',
+      '.artifacts/state/claude-review-packets/abcd1234-0123abcd.result.json',
+    ],
+  ];
+  const path = writeGroupAdjudication(group.subject, group.members, {
+    edit: (record) => ({
+      ...record,
+      reviews: record.reviews.map((review, index) => {
+        const [old, now] = moves[index];
+        mkdirSync(join(root, now, '..'), { recursive: true });
+        writeFileSync(join(root, now), readFileSync(join(root, review.resultPath)));
+        return { ...review, resultPath: old };
+      }),
+    }),
+  });
+  const linked = linkGroup(group.subject, group.pass, path);
+  assert.equal(linked.valid, true, `P1d 5d RED 7: ${linked.errors.join(' | ')}`);
+});
+
 test('a group non-PASS without blocking findings, with notRun or with an unnamed gap stays open', (t) => {
   rejectedWith(
     groupCase(t, {

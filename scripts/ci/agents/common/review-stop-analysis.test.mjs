@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+
+import { PLAN_ROOT } from '../../../agents/common/plan-store.mjs';
 
 // The quality stop table (OSS-RL P6 contract 4 (a)·(b)·(d)): rounds and signals from the Parent's adjudication records
 // of one subject, and the check a review registration runs on a table file. Loaded through a dynamic import so a
@@ -27,9 +29,15 @@ function scratch() {
 const digest = (bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 
 // One adjudication record of `round` with the results of its reviews. A review is { verdict, findings, unjudged,
-// taskId }; findings carry severity, origin and location; record findings copy severity and origin.
-function writeRecord(root, round, reviews, { subject = 'subject-a', name, raised = 0 } = {}) {
-  const dir = join(root, 'evidence');
+// taskId }; findings carry severity, origin and location; record findings copy severity and origin. `base` is the
+// root-relative directory of the record and its results.
+function writeRecord(
+  root,
+  round,
+  reviews,
+  { subject = 'subject-a', name, raised = 0, base = 'evidence' } = {},
+) {
+  const dir = join(root, base);
   mkdirSync(dir, { recursive: true });
   const file = name ?? `r${round}-adjudication.json`;
   const recordReviews = [];
@@ -37,7 +45,7 @@ function writeRecord(root, round, reviews, { subject = 'subject-a', name, raised
   const unjudged = [];
   reviews.forEach((review, index) => {
     const taskId = review.taskId ?? `task-${round}-${index + 1}`;
-    const resultPath = `evidence/${file.replace('.json', '')}-result-${index + 1}.json`;
+    const resultPath = `${base}/${file.replace('.json', '')}-result-${index + 1}.json`;
     const resultFindings = (review.findings ?? []).map((finding, at) => ({
       id: finding.id ?? `F${round}${index}${at}`,
       severity: finding.severity,
@@ -76,7 +84,7 @@ function writeRecord(root, round, reviews, { subject = 'subject-a', name, raised
     findings,
   };
   if (unjudged.length) record.unjudged = unjudged;
-  const path = `evidence/${file}`;
+  const path = `${base}/${file}`;
   writeFileSync(join(root, path), JSON.stringify(record));
   return path;
 }
@@ -97,6 +105,9 @@ function check(root, value, round) {
 function stopped(root) {
   return [1, 2, 3].map((round) => writeRecord(root, round, [FAIL()]));
 }
+// The same three rounds of `subject` under the root-relative directory `base`.
+const stoppedAt = (root, base, subject = 'subject-a') =>
+  [1, 2, 3].map((round) => writeRecord(root, round, [FAIL()], { base, subject }));
 const CELLS = {
   root: '같은 결속을 모양을 다 세지 않은 식별자의 같음으로 대조함',
   guarantee: '판정 값은 사슬 값, 표는 bytes digest로 결속',
@@ -471,4 +482,65 @@ test('G6: a check without an integer registration round of 2 or more is an input
       /checkStopAnalysis needs the registration round \(an integer of 2 or more\)/u,
       String(round),
     );
+});
+
+// Records and results keep the paths they were written with when a move bundle relocates them (OSS-SCAFFOLD P1d, Owner
+// 4.4~4.6): M0 moves the runtime kinds below the state root, M1 moves plan evidence into its plan unit's work directory.
+const OLD_UNIT = '.artifacts/plans/umbrella-one/bounded-one';
+const moveTree = (root, from, to) => {
+  mkdirSync(join(root, to, '..'), { recursive: true });
+  renameSync(join(root, from), join(root, to));
+};
+
+test('a table built before M1 checks after it and records moved by M0 or M1 build from their old paths (P1d 5d RED 1)', () => {
+  const root = scratch();
+  const paths = stoppedAt(root, OLD_UNIT);
+  const before = table(root, paths);
+  moveTree(root, OLD_UNIT, `${PLAN_ROOT}/umbrella-one/bounded-one/work`);
+  assert.equal(check(root, before, 4).issue ?? 'accepted', 'accepted', 'P1d 5d RED 1: M1 check');
+  assert.deepEqual(build(root, paths).issues, [], 'P1d 5d RED 1: M1 build');
+  // The umbrella's own evidence moves into the umbrella's work directory.
+  const own = '.artifacts/plans/umbrella-one/umbrella-one';
+  const ownPaths = stoppedAt(root, own, 'subject-b');
+  moveTree(root, own, `${PLAN_ROOT}/umbrella-one/work`);
+  assert.deepEqual(build(root, ownPaths).issues, [], 'P1d 5d RED 1: umbrella');
+  // M0: records and results left in a runtime kind directory move below the state root.
+  const runtime = '.artifacts/tools/claude-review-packets';
+  const runtimePaths = stoppedAt(root, runtime, 'subject-c');
+  moveTree(root, runtime, '.artifacts/state/claude-review-packets');
+  assert.deepEqual(build(root, runtimePaths).issues, [], 'P1d 5d RED 1: M0');
+  // The new place is read with the listed digest: other bytes there are a changed record.
+  const changed = '.artifacts/plans/umbrella-three/bounded-three';
+  const changedPaths = stoppedAt(root, changed, 'subject-d');
+  const listed = table(root, changedPaths);
+  moveTree(root, changed, `${PLAN_ROOT}/umbrella-three/bounded-three/work`);
+  writeFileSync(
+    join(root, PLAN_ROOT, 'umbrella-three/bounded-three/work/r1-adjudication.json'),
+    '{}',
+  );
+  assert.match(
+    check(root, listed, 4).issue ?? 'accepted',
+    /^stop-analysis-stale: record .* changed/u,
+    'P1d 5d RED 1: digest',
+  );
+});
+
+test('a record still at its old place is read there and one at neither place stays refused (P1d 5d regression)', () => {
+  const root = scratch();
+  const unit = '.artifacts/plans/umbrella-two/bounded-two';
+  const paths = stoppedAt(root, unit);
+  // A copy at the new place that cannot be read never replaces the old file.
+  const moved = `${PLAN_ROOT}/umbrella-two/bounded-two/work`;
+  mkdirSync(join(root, moved), { recursive: true });
+  for (const path of paths) writeFileSync(join(root, path.replace(unit, moved)), '{');
+  const before = table(root, paths);
+  assert.equal(check(root, before, 4).issue ?? 'accepted', 'accepted');
+  // Moved anywhere else with no file at the new place, a listed record is stale and an unlisted one is unreadable.
+  rmSync(join(root, PLAN_ROOT), { recursive: true, force: true });
+  moveTree(root, unit, 'elsewhere/bounded-two');
+  assert.match(
+    check(root, before, 4).issue ?? 'accepted',
+    /^stop-analysis-stale: record .* no longer/u,
+  );
+  assert.match(build(root, paths).issues.join(' '), /not a readable file/u);
 });

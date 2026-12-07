@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -3386,6 +3387,80 @@ test('round 2 takes an adjudication record and binds every result it names', (t)
   assert.throws(
     () => roundReview(r, { reviewRound: 2, previousResult: native.path }),
     /previous-result-invalid: native task evidence/u,
+  );
+});
+
+// A record keeps the result paths it was written with when a move bundle relocates the results (OSS-SCAFFOLD P1d, Owner
+// 4.4·4.5): M0 moves the runtime packet directory below the state root, M1 moves plan evidence into its plan unit's
+// work directory. The next round reads each result at its new place.
+test('round 2 reads the results a record names at their old place after M0 and M1 (P1d 5d RED 5)', (t) => {
+  const r = repo(t);
+  ignorePlans(r);
+  writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
+  const group = '.artifacts/plans/helper-test/group';
+  const work = `${PLAN_ROOT}/helper-test/group/work`;
+  // M0: the second result was left in the runtime packet directory before it moved below the state root.
+  const runtimeResult = 'abcd1234-0123abcd.result.json';
+  const { path, reviews } = writeGroupRecord(r, {
+    results: [
+      { verdict: 'PASS', findings: [] },
+      `.artifacts/tools/claude-review-packets/${runtimeResult}`,
+    ],
+  });
+  mkdirSync(join(r.root, PACKET_DIR), { recursive: true });
+  writeFileSync(
+    join(r.root, PACKET_DIR, runtimeResult),
+    JSON.stringify({ verdict: 'FAIL', findings: [{ id: 'm2-F1', severity: 'medium' }] }),
+  );
+  // M1: the plan evidence directory moves into the unit's work directory.
+  mkdirSync(join(r.root, PLAN_ROOT, 'helper-test/group'), { recursive: true });
+  renameSync(join(r.root, group), join(r.root, work));
+  const now = [reviews[0].resultPath.replace(group, work), `${PACKET_DIR}/${runtimeResult}`];
+  for (const previousResult of [path.replace(group, work), path]) {
+    let second;
+    try {
+      second = roundReview(r, { reviewRound: 2, previousResult });
+    } catch (error) {
+      assert.fail(`P1d 5d RED 5: ${previousResult}: ${error.message.slice(0, 200)}`);
+    }
+    // The reviewer reads each result at its new place, bound by the digest of its bytes.
+    const copies = copyDirOf(second);
+    for (const input of [path.replace(group, work), ...now])
+      assert.ok(
+        second.reviewerPrompt.includes(
+          `${copies}/${input} ${sha256(readFileSync(join(r.root, input)))}`,
+        ),
+        input,
+      );
+    prepareClaudeNativeTask(second.reviewerSpec, { root: r.root });
+  }
+});
+
+test('a result still at its old place is read there and one at neither place stays unreadable (P1d 5d regression)', (t) => {
+  const r = repo(t);
+  ignorePlans(r);
+  writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
+  const { path, reviews } = writeGroupRecord(r);
+  // A copy at the new place that cannot be read never replaces the file at the old place.
+  const work = `${PLAN_ROOT}/helper-test/group/work`;
+  mkdirSync(join(r.root, work), { recursive: true });
+  for (const { resultPath } of reviews)
+    writeFileSync(
+      join(r.root, resultPath.replace('.artifacts/plans/helper-test/group', work)),
+      '{',
+    );
+  const second = roundReview(r, { reviewRound: 2, previousResult: path });
+  for (const { resultPath } of reviews)
+    assert.ok(second.reviewerPrompt.includes(`${copyDirOf(second)}/${resultPath} `), resultPath);
+  const missing = writeGroupRecord(r, {
+    results: [
+      { verdict: 'PASS', findings: [] },
+      '.artifacts/plans/helper-test/none/r1-result.json',
+    ],
+  });
+  assert.throws(
+    () => roundReview(r, { reviewRound: 2, previousResult: missing.path }),
+    /previous-result-unreadable/u,
   );
 });
 
@@ -9378,6 +9453,33 @@ test('G7: a record changed after the table or an edited table value is stop-anal
   assert.match(
     refusalOf(() => stopReview(r, 4, history, { stopAnalysis: flipped })),
     /stop-analysis-stale/u,
+  );
+});
+
+// A table built before M1 moved the plan evidence still registers round 4: the chain and the table check read each
+// record at its new place with the same digest (OSS-SCAFFOLD P1d, Owner 4.6).
+test('round 4 registers with a table built before M1 moved its records (P1d 5d RED 6)', (t) => {
+  const r = repo(t);
+  ignorePlans(r);
+  const history = stopHistory(r, FAILS);
+  const table = stopTable(
+    r,
+    [1, 2, 3].map((round) => recordOf(history, round)),
+    STOP_CELLS,
+  );
+  const work = `${PLAN_ROOT}/helper-test/stop/work`;
+  mkdirSync(join(r.root, PLAN_ROOT, 'helper-test/stop'), { recursive: true });
+  renameSync(join(r.root, STOP_DIR), join(r.root, work));
+  const moved = (path) => path.replace(STOP_DIR, work);
+  assert.equal(
+    refusalOf(() =>
+      stopReview(r, 4, history, {
+        previousResult: moved(recordOf(history, 3)),
+        stopAnalysis: moved(table),
+      }),
+    ),
+    'registered',
+    'P1d 5d RED 6',
   );
 });
 
