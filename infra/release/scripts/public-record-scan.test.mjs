@@ -192,9 +192,9 @@ test('runner service container network and container names pass, and do not hide
 // Claude native task ids are crypto.randomUUID() values, so they have the activation ID shape. Plan evidence keeps them in
 // the contexts the native helper prints (#1136): a `"taskId"` field (quote-check and settle output, review adjudication
 // `reviews[]`, review-run `reviewers[]`), a finding or unjudged id `<id>#<n>`·`<id>#u<n>`, the prompt marker
-// `KNU_NATIVE_TASK:<id>:`, the review-run board line `| review-open | <id>[,<id>] |`, a task directory `claude-native/<id>`
-// and the helper argument `--task <id>`. Only those contexts pass: the same UUID anywhere else stays an activation ID, and a
-// context never hides a value next to it or stuck to it.
+// `KNU_NATIVE_TASK:<id>:`, the review-run board line `| review-open | <id>[,<id>] |`, a task directory `claude-native/<id>`,
+// the helper argument `--task <id>` and the review-packet-open text line ending `\tbasis <id>`. Only those contexts pass: the
+// same UUID anywhere else stays an activation ID, and a context never hides a value next to it or stuck to it.
 const NATIVE_TASK_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 const SECOND_TASK_ID = '9b2d4f6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e';
 const ACTIVATION_ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
@@ -208,6 +208,8 @@ const NATIVE_PASS_LINES = [
   `   "id": "${NATIVE_TASK_ID}#u0",`,
   `   "id": "${NATIVE_TASK_ID}#3",`,
   `코드 리뷰 1회차 처분 \`${NATIVE_TASK_ID}#u12\`는 고쳤다`,
+  // A sentence may end right after an id.
+  `처분 ${NATIVE_TASK_ID}#u3.`,
   `"prompt": "KNU_NATIVE_TASK:${NATIVE_TASK_ID}:${PROMPT_DIGEST}"`,
   `...packet\\n\\nKNU_NATIVE_TASK:${NATIVE_TASK_ID}:${PROMPT_DIGEST}"`,
   `"boardLine": "A4-account-modules | review-open | ${NATIVE_TASK_ID},${SECOND_TASK_ID} | 2026-12-07 15:38 | product-clone"`,
@@ -215,6 +217,8 @@ const NATIVE_PASS_LINES = [
   `.artifacts/tools/claude-native/${NATIVE_TASK_ID}/completion.json`,
   `.artifacts/state/claude-native/${NUMERIC_TAIL_UUID}/launch.json`,
   `node scripts/htyc.mjs claude:native release --task ${NATIVE_TASK_ID} --ended`,
+  `3d2e5cb5-c347bdb8\tclosed\t.plans/README.md,.plans/a-plan.md\tbasis ${NATIVE_TASK_ID}`,
+  `3d2e5cb5-c347bdb8\topen\t.plans/README.md\tbasis ${NUMERIC_TAIL_UUID}`,
 ];
 
 test('native task ids in the helper contexts pass', () => {
@@ -244,6 +248,7 @@ test('a UUID outside the native task contexts stays an activation ID', () => {
     `"taskId": ${NATIVE_TASK_ID}`,
     `${NATIVE_TASK_ID}#u`,
     `${NATIVE_TASK_ID}#u12345`,
+    `${NATIVE_TASK_ID}#1a`,
     `KNU_NATIVE_TASK:${NATIVE_TASK_ID}`,
     `| writer-active | ${NATIVE_TASK_ID} | 2026-12-07 15:38 |`,
     `| review-open | ${NATIVE_TASK_ID}`,
@@ -251,6 +256,8 @@ test('a UUID outside the native task contexts stays an activation ID', () => {
     `xclaude-native/${NATIVE_TASK_ID}`,
     `--tasks ${NATIVE_TASK_ID}`,
     `--task-id ${NATIVE_TASK_ID}`,
+    `3d2e5cb5-c347bdb8\tclosed\t.plans/README.md\tbasis ${NATIVE_TASK_ID} more`,
+    `review basis ${NATIVE_TASK_ID}`,
   ]) {
     assert.deepEqual(
       scanText(line).map((f) => f.kind),
@@ -272,6 +279,10 @@ test('a native task context does not hide a value next to it or stuck to it', ()
     ],
     [`${NATIVE_TASK_ID}#u210987654321`, ['AWS account ID', 'activation ID']],
     [`KNU_NATIVE_TASK:${NATIVE_TASK_ID}:203.0.113.17`, ['IPv4 address']],
+    // A value stuck right after an id number keeps the id out of the context, so neither is removed.
+    [`${NATIVE_TASK_ID}#203.0.113.17`, ['IPv4 address', 'activation ID']],
+    [`${NATIVE_TASK_ID}#1@example.org`, ['activation ID', 'email address']],
+    [`${ACTIVATION_ID}\tclosed\t.plans/README.md\tbasis ${NATIVE_TASK_ID}`, ['activation ID']],
   ]) {
     assert.deepEqual(
       scanText(line)
