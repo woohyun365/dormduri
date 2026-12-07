@@ -796,6 +796,55 @@ test('a scanned file is read for links only when it is Markdown (move follow-up 
   assert.equal(scanned.summary.incomingLinks, base.summary.incomingLinks + 1);
 });
 
+// Move tool follow-up 2: the TSV view of a dry-run with conflicts has one conflict row per conflict, after the renames.
+test('the TSV dry-run lists each conflict as a row with its source, target and reason (move follow-up 2)', async (t) => {
+  const { planMove } = await load();
+  const f = fixture(t);
+  write(f.root, `${NEW_UNIT}/${PLAN_FILE}`, 'taken\n');
+  write(f.root, `${PLANS}/blocked`, 'a file\n');
+  const spec = {
+    ...f.spec,
+    moves: [
+      ...f.spec.moves.slice(0, 2),
+      { from: BOUNDED, to: `${PLANS}/blocked/${WORK}` },
+      { from: `${EVIDENCE}/none`, to: `${PLANS}/none/${WORK}` },
+    ],
+    exclude: [],
+  };
+  write(f.outside, 'conflicts.json', JSON.stringify(spec));
+  const run = cli(
+    'plan',
+    '--spec',
+    resolve(f.outside, 'conflicts.json'),
+    '--root',
+    f.root,
+    '--format',
+    'tsv',
+  );
+  assert.equal(run.status, 0, run.stderr);
+  const rows = run.stdout.trimEnd().split('\n');
+  const conflicts = [
+    [f.spec.moves[0].from, `${NEW_UNIT}/${PLAN_FILE}`, 'target-exists'],
+    [BOUNDED, `${PLANS}/blocked/${WORK}`, 'target-parent'],
+    [`${EVIDENCE}/none`, `${PLANS}/none/${WORK}`, 'source-missing'],
+  ];
+  assert.deepEqual(
+    rows.filter((row) => row.startsWith('conflict\t')),
+    conflicts.map((row) => ['conflict', ...row].join('\t')),
+    'move follow-up 2',
+  );
+  // The same conflicts as the JSON dry-run, and the rows sit between the renames and the off-model rows.
+  assert.deepEqual(
+    planMove(f.root, spec).conflicts.map(({ from, to, reason }) => [from, to, reason]),
+    conflicts,
+  );
+  const kinds = rows.map((row) => row.split('\t')[0]);
+  assert.deepEqual(
+    [...new Set(kinds)],
+    ['digest', 'move', 'rename', 'conflict', 'off-model', 'rewrite'],
+  );
+});
+
 // P1d mutation sweep: a spec path is a plain repository-relative path, checked before anything is read.
 test('a spec path of another type, with a NUL or a backslash, or with an empty or dot segment is a usage error (P1d sweep)', async (t) => {
   const { planMove } = await load();
