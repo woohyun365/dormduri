@@ -500,6 +500,48 @@ test('a 429 attempt that alone reports the cost cap starts no retry', async (t) 
   assert.equal(fake.calls.length, 1);
 });
 
+// `undefined` leaves the field out of the result line.
+const unreported429 = {
+  result: {
+    is_error: true,
+    subtype: 'error_during_execution',
+    api_error_status: 429,
+    total_cost_usd: undefined,
+  },
+};
+
+test('a 429 without a reported cost that brings the attempts to the cost cap is invalid(rate-limit) with no retry', async (t) => {
+  const { run, sleeps, fake, output } = await setup(t, { attempts: [unreported429] });
+  const summary = await run();
+  const result = resultOf(output, summary);
+  assert.deepEqual(
+    [result.status, result.reason, result.detail],
+    ['invalid', 'rate-limit', 'no cost report'],
+  );
+  assert.deepEqual(sleeps, []);
+  assert.equal(fake.calls.length, 1);
+  assert.equal(result.rateLimitRetries, 0);
+  // The ledger still counts the attempt at the cost cap.
+  assert.deepEqual([summary.trials[0].costUsd, summary.trials[0].costBasis], [5, 'cap-bound']);
+  assert.match(readFileSync(join(output, 'ledger.tsv'), 'utf8'), /\t5\tcap-bound\n$/u);
+});
+
+test('a retried 429 without a reported cost that reaches the cost cap is invalid(rate-limit)', async (t) => {
+  const reported = {
+    result: { ...unreported429.result, total_cost_usd: 3 },
+  };
+  const { run, sleeps, fake, output } = await setup(t, { attempts: [reported, unreported429] });
+  const summary = await run();
+  const result = resultOf(output, summary);
+  assert.deepEqual(
+    [result.status, result.reason, result.detail],
+    ['invalid', 'rate-limit', 'no cost report'],
+  );
+  assert.deepEqual(sleeps, [RATE_LIMIT_BACKOFF_SECONDS[0] * 1000]);
+  assert.equal(fake.calls.length, 2);
+  assert.deepEqual([summary.trials[0].costUsd, summary.trials[0].costBasis], [8, 'cap-bound']);
+});
+
 for (const [name, attempt, detail] of [
   ['the time cap', { timedOut: true }, 'time cap'],
   [

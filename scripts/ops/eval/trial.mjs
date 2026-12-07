@@ -57,6 +57,7 @@ const LEDGER = 'ledger.tsv';
 const LEDGER_HEADER = 'run_id\ttrial\tspec_sha256\tstatus\treason\tcost_usd\tcost_basis';
 const ANSWER_POLL_MS = 100;
 const OVER_ATTEMPTS = 'cost cap over attempts';
+const NO_COST_REPORT = 'no cost report';
 
 const inContainer = (name, ...args) => [
   'node',
@@ -408,9 +409,13 @@ async function runTrial(context, { specPath, imageDigest }) {
         break;
       }
       // The cost cap is the trial's: the attempts so far count together (an attempt without a reported cost as the
-      // cap), so no retry starts once they reach it.
+      // cap), so no retry starts once they reach it. A 429 that reached it without reporting a cost spent an unknown
+      // amount, so the trial is invalid rather than a failure at the cap.
       if (spend(attempts, spec).costUsd >= spec.caps.costUsd) {
-        final = { ...attempt, status: 'failure', reason: 'cap', detail: OVER_ATTEMPTS };
+        final =
+          typeof attempt.record.result?.total_cost_usd === 'number'
+            ? { ...attempt, status: 'failure', reason: 'cap', detail: OVER_ATTEMPTS }
+            : { ...attempt, status: 'invalid', reason: 'rate-limit', detail: NO_COST_REPORT };
         break;
       }
       const retries = attempts.length - 1;

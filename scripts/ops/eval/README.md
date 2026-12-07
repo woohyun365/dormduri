@@ -89,7 +89,9 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
   처음부터 부르고 재시도 수를 적습니다. 네 번째 429는 `invalid`(`rate-limit`)입니다.
 - 비용 상한은 trial 단위입니다. 429로 다시 돈 시도까지 합한 비용(보고하지 못한 시도는 상한)이 상한에 이르면 재시도하지
   않고, 마지막 시도 뒤 합이 상한을 넘으면 `invalid`가 아닌 결과를 `failure`(`cap`, detail `cost cap over attempts`)로
-  바꿉니다. 시도마다 `--max-budget-usd`는 spec 상한 그대로라, 재시도한 trial의 합은 상한을 넘을 수 있고 ledger에는 그 합이
+  바꿉니다. 상한에 이르게 한 429 시도가 `total_cost_usd`를 보고하지 않았으면 쓴 돈을 알 수 없으므로 재시도 없이
+  `invalid`(`rate-limit`, detail `no cost report`)이고, ledger에는 그 시도를 상한 금액(`cap-bound`)으로 적습니다. 시도마다
+  `--max-budget-usd`는 spec 상한 그대로라, 재시도한 trial의 합은 상한을 넘을 수 있고 ledger에는 그 합이
   남습니다.
 - transcript 모양: result 줄이 있는 시도는 `type: "result"` 줄이 하나이고 JSON으로 읽히는 마지막 줄이며 system init 줄이
   하나이고 두 줄의 `session_id`가 같을 때만 그 줄로 판정합니다. 아니면 `invalid`(`transcript-shape`, detail에 result·init
