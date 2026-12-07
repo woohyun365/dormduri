@@ -109,12 +109,14 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 
 - `manifest.json`: spec 전부, spec·기록 sha256, image digest와 label, 허용 도구 목록(init `tools`), 관측 model·권한 모드,
   executor 인자, env 이름(값 없음), compose project.
-- `result.json`: 상태·사유, 숨긴 test, scope 위반(scope 기준 밖 Nx project의 변경 파일), 질문 수·표 밖 질문 수·거부한
+- `result.json`: 상태·사유, 숨긴 test, 산출 binary 파일 목록(경로·sha256·크기, 지운 파일은 둘 다 null), scope 위반(scope
+  기준 밖 Nx project의 변경 파일), 질문 수·표 밖 질문 수·거부한
   permission 요청 수, 429 재시도 수, 시간, workflow arm의 리뷰 runner 관측(사본의 artifacts root 아래 run plan의
   mode·사유, transcript의 `review-run` 호출 시간).
 - `usage.json`: 시도마다 결과 메시지의 usage·비용 field 원문.
 - `transcript.jsonl`(가린 뒤), `mount/exchange/`(질문·답·거부 교환 파일 가운데 일반 파일만, 가린 뒤), `diff.patch`(입력
-  적용 뒤 상태 대비 산출), `hidden-test.log`, 429로 다시 돈 시도는 `retried/<n>/`. 출력 mount의 다른 항목은 반출하지 않습니다.
+  적용 뒤 상태 대비 산출. `--binary` 없는 text diff라 binary 파일은 `Binary files … differ` 한 줄이고 본문은 반출하지
+  않음), `hidden-test.log`, 429로 다시 돈 시도는 `retried/<n>/`. 출력 mount의 다른 항목은 반출하지 않습니다.
 - `mask.json`: transcript와 교환 파일마다 `node scripts/htyc.mjs common:identifier-mask` 결과(exit, 전후 sha256, 가린
   종류별 수).
 - `--output/ledger.tsv`: trial마다 비용 한 줄.
@@ -126,6 +128,8 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 
 ## 경계와 한계
 
+- 산출 diff의 binary 판단은 git(내용과 사본의 `.gitattributes`)을 따르고, 외부 diff와 textconv는 쓰지 않습니다. 사본
+  attribute로 text diff가 된 파일은 원래 바이트가 `diff.patch`에 그대로 남고, 반출 전 key 검사가 그 바이트를 봅니다.
 - 질문 답 도구는 MCP tool이라 model의 도구 목록에도 `mcp__eval__answer`로 보입니다. 모든 arm이 같은 답 도구를 받고,
   manifest의 허용 도구 목록에 남습니다.
 - 출력 mount는 컨테이너에서 쓸 수 있습니다. host는 답 서버 JSON 모양의 질문 파일만 세고 그 밖의 파일은 빈 답으로 닫습니다.

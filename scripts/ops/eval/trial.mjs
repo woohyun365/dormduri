@@ -102,6 +102,7 @@ function emptyResult(status, reason, detail, durationMs) {
     reason,
     detail,
     hiddenTest: null,
+    binaryFiles: [],
     scopeViolations: [],
     questions: 0,
     outOfTableQuestions: 0,
@@ -522,6 +523,7 @@ async function runTrial(context, { specPath, imageDigest }) {
       hiddenTest: final.hidden
         ? { exitCode: final.hidden.exitCode, passed: final.hidden.passed }
         : null,
+      binaryFiles: final.collected?.binaryFiles ?? [],
       scopeViolations:
         scope.length && final.collected
           ? final.collected.changedFiles.filter((file) => !scope.includes(file.project))

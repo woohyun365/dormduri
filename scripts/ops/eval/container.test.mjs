@@ -29,6 +29,7 @@ import {
   QUESTION_TOOL,
   SIDECAR_DATABASE_URL,
 } from './constants.mjs';
+import { sha256 } from './files.mjs';
 import { git } from './fixtures/local-backend.mjs';
 
 const questions = [{ question: 'Which?', header: 'Pick', options: [], multiSelect: false }];
@@ -207,6 +208,44 @@ test('collect reports the changes after the input tree with their Nx projects', 
   ]);
   assert.match(Buffer.from(report.diffBase64, 'base64').toString('utf8'), /^\+c$/mu);
   assert.deepEqual(report.runPlans, []);
+});
+
+test('collect leaves binary bodies out of the diff and lists each binary file by path, sha256 and size', async (t) => {
+  const { repo } = repository(t);
+  writeFileSync(join(repo, 'old.bin'), Buffer.from([0, 9, 0]));
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '--quiet', '-m', 'binary');
+  const applied = await inContainer('apply-inputs', ['--repo', repo], {
+    stdin: JSON.stringify({ inputs: [] }),
+  });
+  const { tree } = JSON.parse(applied.stdout);
+  const bytes = Buffer.concat([
+    Buffer.from([0, 1, 2, 0]),
+    Buffer.from('key-bytes'),
+    Buffer.from([255]),
+  ]);
+  mkdirSync(join(repo, 'assets'));
+  writeFileSync(join(repo, 'assets/new.bin'), bytes);
+  rmSync(join(repo, 'old.bin'));
+  writeFileSync(join(repo, 'root.txt'), 'c\n');
+  const collected = await inContainer(
+    'collect',
+    ['--repo', repo, '--tree', tree, '--plans', '.artifacts'],
+    {},
+  );
+  assert.equal(collected.exitCode, 0, collected.stdout);
+  const report = JSON.parse(collected.stdout);
+  const diff = Buffer.from(report.diffBase64, 'base64').toString('utf8');
+  assert.equal(diff.includes('GIT binary patch'), false, 'no binary patch body');
+  assert.equal(diff.includes('key-bytes'), false);
+  assert.match(diff, /^Binary files \/dev\/null and b\/assets\/new\.bin differ$/mu);
+  assert.match(diff, /^Binary files a\/old\.bin and \/dev\/null differ$/mu);
+  // A text change keeps its body.
+  assert.match(diff, /^-a\n\+c$/mu);
+  assert.deepEqual(report.binaryFiles, [
+    { path: 'assets/new.bin', sha256: sha256(bytes), size: bytes.length },
+    { path: 'old.bin', sha256: null, size: null },
+  ]);
 });
 
 test('the MCP config starts the answer server the prompt tool names', () => {

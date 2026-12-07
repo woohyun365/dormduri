@@ -615,6 +615,42 @@ test('an output without a key is exported with every record valid against its sc
   assert.equal(usage.attempts[0].result.total_cost_usd, resultLine().total_cost_usd);
 });
 
+// Every regular file under an exported trial directory.
+const exportedFiles = (directory) =>
+  readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+
+test('a binary file with key bytes leaves no binary patch and no key bytes in the export, only its path, sha256 and size', async (t) => {
+  const bytes = Buffer.concat([
+    Buffer.from([0, 1, 2, 0]),
+    Buffer.from(TEST_KEY),
+    Buffer.from([0, 255]),
+  ]);
+  const plant = ({ repo }) => {
+    mkdirSync(join(repo, 'assets'));
+    writeFileSync(join(repo, 'assets/blob.bin'), bytes);
+  };
+  const { run, output } = await setup(t, { attempts: [{ plant }] });
+  const summary = await run();
+  assert.equal(summary.stopped, null);
+  const directory = trialDirectory(output, summary);
+  for (const path of exportedFiles(directory)) {
+    const content = readFileSync(path);
+    assert.equal(content.includes('GIT binary patch'), false, path);
+    assert.equal(content.includes(Buffer.from(TEST_KEY)), false, path);
+  }
+  assert.deepEqual(resultOf(output, summary).binaryFiles, [
+    { path: 'assets/blob.bin', sha256: sha256(bytes), size: bytes.length },
+  ]);
+  // The text change stays in the diff body.
+  assert.match(
+    readFileSync(join(directory, 'diff.patch'), 'utf8'),
+    /^\+ {2}return values\.reduce/mu,
+  );
+  assert.equal(summary.trials[0].status, 'success');
+});
+
 // Entries a container process can leave in the output mount, the one host path it may write.
 const victimText = 'host file\n';
 const plantedEntries = {
