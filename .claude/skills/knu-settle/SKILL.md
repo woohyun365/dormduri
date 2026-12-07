@@ -88,7 +88,7 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
   출력·같은 기록)을 쓰는 주장과 같은 문단의 주장을 한 번에 대조합니다. `raised`가 하나라도 있으면 그 문단 전체를 다시 대조한 뒤
   다음 회차를 요청합니다. 대조한 주장과 결과는 처분 근거 log에 남깁니다.
 - 1회차 그룹의 non-PASS 구성원은 그 구성원의 blocking finding(critical·high·medium)을 Parent가 재현해 볼 때만 기각할 수 있습니다.
-  재현 실행을 첫 줄이 그 회차 `logHeader`인 `.artifacts/` 로그로 남기고 `reason`에 그 경로를 backtick으로 적은 뒤 `rejected`로
+  재현 실행을 첫 줄이 그 회차 `logHeader`인 로그로 `.artifacts/` 아래나 계획 단위 `work/` 아래에 남기고 `reason`에 그 경로를 backtick으로 적은 뒤 `rejected`로
   둡니다. 재현되면 고친 뒤 `fixed`와 `fixRef`를 적고 같은 변경의 다음 회차로 갑니다. 리뷰 전 runner 출력은 재현 근거가
   아닙니다.
 - `notRun`이 있거나 blocking finding 없이 gap·`knownGaps`·low만 있는 구성원, gap·`knownGaps` 항목이 기각한 finding id를 적지 않은

@@ -491,7 +491,8 @@ async function namedConstants() {
   const { DEFAULT_ARTIFACTS_DIRECTORY } = await import('./paths.mjs');
   const codexHook = await import('../../.codex/hooks/knu-subagent-hooks.mjs');
   const { HOOK_RECORD_DIRECTORY } = await import('../agents/codex/subagent-hook-records.mjs');
-  const { REVIEW_INPUT_RECORD_DIRS } = await import('../agents/claude/native-session.mjs');
+  const { REVIEW_INPUT_RECORD_DIRS, REVIEW_EVIDENCE_ROOT } =
+    await import('../agents/claude/native-session.mjs');
   // The CI target inputs (nx.json named inputs) that name an ignored root as a workspace directory.
   const { namedInputs } = JSON.parse(readFileSync(resolve(repoRoot, 'nx.json'), 'utf8'));
   const inputRoots = Object.values(namedInputs)
@@ -507,6 +508,7 @@ async function namedConstants() {
     REGISTRY_DIRECTORY: codexHook.REGISTRY_DIRECTORY,
     HOOK_RECORD_DIRECTORY,
     REVIEW_INPUT_RECORD_DIRS,
+    REVIEW_EVIDENCE_ROOT,
     CI_INPUT_ROOTS: [...new Set(inputRoots)],
   };
 }
@@ -533,6 +535,8 @@ function namedConstantMismatches(layout, actual) {
       .filter((root) => root.reviewInput)
       .map((root) => `${root.path}/`)
       .sort(),
+    // Review evidence (runner outputs, reproduction logs) stays under the artifacts root or a plan unit work/.
+    REVIEW_EVIDENCE_ROOT: path('artifacts'),
     CI_INPUT_ROOTS: inputRootsExpected,
   };
   const observed = {
@@ -560,6 +564,7 @@ test('root constants held by host wiring match the manifest', async () => {
     ['PLAN_ROOT', '.plan'],
     ['DEFAULT_ARTIFACTS_DIRECTORY', '.artifacts/tool'],
     ['REVIEW_INPUT_RECORD_DIRS', actual.REVIEW_INPUT_RECORD_DIRS.slice(1)],
+    ['REVIEW_EVIDENCE_ROOT', '.artifacts/state'],
     ['CI_INPUT_ROOTS', actual.CI_INPUT_ROOTS.filter((entry) => entry !== '.artifacts/')],
     ['CI_INPUT_ROOTS', [...actual.CI_INPUT_ROOTS, '.plans/']],
   ])

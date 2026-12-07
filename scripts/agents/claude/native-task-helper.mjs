@@ -58,6 +58,8 @@ import {
   sameClaudeSourceTree,
   writeClaudeNativeSubjectResponse,
   isClaudeNativeEvidencePath,
+  REVIEW_EVIDENCE_ROOT,
+  reviewEvidenceRoot,
   safeRef,
   safePath,
   literalPathspec,
@@ -122,8 +124,8 @@ const RUNNER_RECORD_FIELDS = [
 // keeps it out of knownFailures, and any other exit, including 0, is a known failure.
 const RED_RECORD_FIELDS = ['purpose', 'expectedExit'];
 // Records that share a command (a check run before and after a fix) are told apart by a label. A record that ran with
-// Node's V8 coverage on names its output directory (coverageDir, under .artifacts/); the evidence summary counts the
-// changed lines it covers.
+// Node's V8 coverage on names its output directory (coverageDir, under .artifacts/ or the plan unit work/ directory of
+// its outputs); the evidence summary counts the changed lines it covers.
 const COVERAGE_DIR = 'coverageDir';
 const OPTIONAL_RECORD_FIELDS = [...RED_RECORD_FIELDS, 'label', COVERAGE_DIR];
 // Besides runner and records, runner evidence may list its evidence gaps: the checks it left out, why, and who runs them
@@ -793,29 +795,36 @@ function validateRunnerEvidence(
     for (const field of ['command', 'environment', 'observedResult'])
       if (typeof record[field] !== 'string' || !record[field].trim())
         issues.push(`records[${index}].${field} text`);
+    // Runner outputs stay under a review evidence root: .artifacts/ or a plan unit work/ directory.
     if (
       !textList(record.outputPaths) ||
-      !record.outputPaths.every((path) => path.startsWith('.artifacts/') && !path.includes('..'))
+      !record.outputPaths.every((path) => reviewEvidenceRoot(path) !== null && !path.includes('..'))
     )
-      issues.push(`records[${index}].outputPaths must stay under .artifacts/`);
+      issues.push(
+        `records[${index}].outputPaths must stay under .artifacts/ or a plan unit work/ directory`,
+      );
     else issues.push(...nativeEvidenceIssues(root, record.outputPaths));
-    // The record's V8 coverage output (OSS-RL P7) stays under the root its output paths stay under.
+    // The record's V8 coverage output (OSS-RL P7) stays under .artifacts/ or the plan unit work/ directory that holds
+    // one of its outputs, never elsewhere in a plan unit.
     if (record[COVERAGE_DIR] !== undefined) {
       const directory = record[COVERAGE_DIR];
-      const outputRoot = textList(record.outputPaths)
-        ? `${record.outputPaths[0].split('/')[0]}/`
+      const outputRoots = textList(record.outputPaths)
+        ? new Set([
+            REVIEW_EVIDENCE_ROOT,
+            ...record.outputPaths.map(reviewEvidenceRoot).filter((root) => root !== null),
+          ])
         : null;
       if (
         typeof directory !== 'string' ||
-        outputRoot === null ||
-        !directory.startsWith(outputRoot) ||
+        outputRoots === null ||
+        !outputRoots.has(reviewEvidenceRoot(directory)) ||
         directory
           .replace(/\/$/u, '')
           .split('/')
           .some((part) => part === '..' || part === '.' || part === '')
       )
         issues.push(
-          `records[${index}].${COVERAGE_DIR} must stay under the directory its outputPaths stay under`,
+          `records[${index}].${COVERAGE_DIR} must stay under .artifacts/ or the plan unit work/ directory its outputPaths stay under`,
         );
       else if (
         !existsSync(join(root, directory)) ||
@@ -1189,7 +1198,14 @@ function reviewPacket(subject, evidence, reviewId) {
       doNotTouch: [],
       permittedReadsAndTests: ['repository-read', 'test-result-read'],
       forbiddenMutations: ['workspace-write', 'provider-delegation', 'credential-read'],
-      permittedOutputPaths: ['.artifacts'],
+      // The result's output boundary: .artifacts and the plan unit work/ directories that hold runner outputs.
+      permittedOutputPaths: [
+        REVIEW_EVIDENCE_ROOT,
+        ...[...new Set(evidence.records.flatMap((record) => record.outputPaths))]
+          .map(reviewEvidenceRoot)
+          .filter((root, at, roots) => root !== REVIEW_EVIDENCE_ROOT && roots.indexOf(root) === at)
+          .sort(),
+      ],
       allowedTools: ['repository-read', 'test-result-read'],
       disclosure: 'sanitized-only',
     },

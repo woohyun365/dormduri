@@ -83,6 +83,13 @@ binding `transition`은 이행 기간에만 함께 읽는 옛 모양이다: `rem
 [`plan-reference-check`](../../../scripts/agents/common/plan-reference-check.mjs)의 Plan ID 색인도 단위 `work/`와 무효 자리를
 읽지 않는다. 단위 디렉터리 사이 상대 링크와 Plan ID 참조는 다른 계획 문서처럼 푼다.
 
+리뷰 증거(runner 기록 `outputPaths`·`coverageDir`, 처분 기각의 재현 log, review packet `permittedOutputPaths`)는 `.artifacts/`
+아래나 계획 단위 `work/` 아래에 둔다. `unitWorkDirectory()`가 경로가 든 단위 `work/` 디렉터리를 돌려주고(고정·이행 디렉터리,
+단위의 `work/` 밖, 빈·`.`·`..` segment면 `null`), Claude native session의 `reviewEvidenceRoot()`가 두 root 가운데 하나를 고른다.
+`coverageDir`는 `.artifacts/` 아래나 그 record 출력이 든 단위 `work/` 아래여야 한다. native 증거 판정의 디렉터리 링크 scan과
+리뷰 입력 기록의 native 증거 제외도 두 root에 적용한다. manifest는 plans root 아래 경로에서만 읽고, hook이 막는 파일 쓰기는
+디렉터리가 아니라 읽지 않는다.
+
 ## 작업 종류
 
 core의 `workKinds`는 계획 증거 phase 디렉터리(`<umbrella>/<bounded>/<phase|YYYY-MM-DD>/[<topic>/]`) 아래에 작업 종류마다

@@ -374,49 +374,37 @@
     },
     {
       "file": "scripts/agents/claude/native-session.mjs",
-      "text": "if (!path.toLowerCase().startsWith('.artifacts/') || !statSync(target).isDirectory())",
-      "category": "path-check",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/claude/native-session.mjs",
       "text": "export const REVIEW_INPUT_RECORD_DIRS = ['.plans/', '.artifacts/', '.local-docs/'];",
       "category": "review-input-roots",
       "transition": "P4"
     },
     {
       "file": "scripts/agents/claude/native-session.mjs",
-      "text": "!(path.startsWith('.artifacts/') && isClaudeNativeEvidencePath(root, path))",
-      "category": "path-check",
+      "text": "export const REVIEW_EVIDENCE_ROOT = '.artifacts';",
+      "category": "host-constant",
       "transition": "P4"
     },
     {
       "file": "scripts/agents/claude/native-session.mjs",
-      "text": "return [...String(reason ?? '').matchAll(/`(\\.artifacts\\/[^`\\s]+)`/gu)].some(([, path]) => {",
+      "text": "/`(\\.artifacts\\/[^`\\s]+)`/gu,",
       "category": "path-check",
       "transition": "P4"
     },
     {
       "file": "scripts/agents/claude/native-task-helper.mjs",
-      "text": "!record.outputPaths.every((path) => path.startsWith('.artifacts/') && !path.includes('..'))",
-      "category": "path-check",
+      "text": "`records[${index}].outputPaths must stay under .artifacts/ or a plan unit work/ directory`,",
+      "category": "message",
       "transition": "P4"
     },
     {
       "file": "scripts/agents/claude/native-task-helper.mjs",
-      "text": "issues.push(`records[${index}].outputPaths must stay under .artifacts/`);",
+      "text": "`records[${index}].${COVERAGE_DIR} must stay under .artifacts/ or the plan unit work/ directory its outputPaths stay under`,",
       "category": "message",
       "transition": "P4"
     },
     {
       "file": "scripts/agents/claude/native-task-helper.mjs",
       "text": "const LOCAL_STATE_DIRS = ['.codex/state', '.claude/projects'];",
-      "category": "path-check",
-      "transition": "P4"
-    },
-    {
-      "file": "scripts/agents/claude/native-task-helper.mjs",
-      "text": "permittedOutputPaths: ['.artifacts'],",
       "category": "path-check",
       "transition": "P4"
     },

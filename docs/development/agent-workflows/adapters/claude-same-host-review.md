@@ -6,7 +6,9 @@
 
 Reviewer 입력은 `node scripts/htyc.mjs claude:native review`로 만듭니다. `--subject <taskId>`만 주면 관측이 정산된 subject의 이번 회차
 `snapshotDigest`와 `logHeader`를 출력하고, 완료 관측이 없으면 거부합니다. Runner는 `logHeader`를 검증 로그 첫 줄에 두고
-각 실행을 `{command, exit, environment, observedResult, outputPaths, sourceDigest}` 기록으로 남깁니다. Parent subject
+각 실행을 `{command, exit, environment, observedResult, outputPaths, sourceDigest}` 기록으로 남깁니다. `outputPaths`는 `.artifacts/`
+아래나 계획 단위 `work/` 디렉터리 아래(`.plans/<Plan ID>/work/…`, `.plans/<umbrella>/<bounded>/work/…`)이고 그 밖·`..`·native task
+기록이면 거부합니다(`records[<i>].outputPaths must stay under …`). Parent subject
 `review-run` 2회차부터는 앞 회차 record를 그 log 그대로 이어 쓸 수 있고 선택 필드 `carriedFrom`(그 log를 만든 회차 reviewId)을
 더합니다. 그 밖의 경로에서는 `carry-path-unsupported`입니다. Review id 앞 8자는 native
 subject면 task id, Parent subject면 snapshot digest라 같은 snapshot(commit·dirty diff·untracked 입력)이면 세션 사이에도 같고 뒤 8자만 무작위입니다. 같은 snapshot을 다시
@@ -31,14 +33,16 @@ runner 출력 경로이고, Parent subject의 read path도 subject `paths`와 ru
 알 수 없어 바뀐 파일은 `paths`에 둡니다. Native subject는 응답이
 산출물이므로 helper가 정산된 응답을 subject task 디렉터리의 `subject-response.txt`에 한 번 쓰고 read path 맨 앞에 두며, prompt는
 그 주장과 자기평가가 근거가 아니라고 적습니다. Parent가 응답을 옮겨 적는 parent-adjudication으로 우회하지 않습니다. 결과의
-`commandsActuallyRun`은 runner 기록에서만 채웁니다. Helper는 그 배열을 `.artifacts/state/claude-review-packets/<reviewId>.runner.json`
+`commandsActuallyRun`은 runner 기록에서만 채우고, packet의 결과 출력 경계 `boundaries.permittedOutputPaths`는 `.artifacts`와 runner
+기록 출력이 든 계획 단위 `work/` 디렉터리입니다. Helper는 그 배열을 `.artifacts/state/claude-review-packets/<reviewId>.runner.json`
 (runner 파일)에 쓰고, prompt에는 `KNU_REVIEW_RUNNER_FILE:<경로> <sha256 digest>` 한 줄(결과 template 파일 줄 뒤)을 둡니다.
 Record는 prompt에 줄로 싣지 않고 증거 요약 파일 `.artifacts/state/claude-review-packets/<reviewId>.evidence.json`(schema
 `review-evidence-summary/v1`, [`evidence-summary.mjs`](../../../../scripts/agents/common/evidence-summary.mjs))에 씁니다. Record마다
 이름·`command`·exit, 출력 log의 결과 조각(test·통과·실패 수, 실패 test 이름과 첫 실패 줄. `node --test`·Vitest 밖 형식은
 `unknown`이라 원출력을 읽음), 이어 쓴 표시, 출력 경로와 digest가 들고, runner evidence 최상위 `gaps[]`(뺀 검사·이유·받는 곳
 `ci`·`post-run`·`none`. 이유가 빈 행은 `runner-gap-reason-missing`으로 거부)를 옮긴 증거 공백표와 `--basis`(commit일 때) 대비
-추가·수정된 code 줄의 coverage(record `coverageDir`의 Node V8 출력을 줄로 바꿈. 출력이나 그 언어 provider가 없으면 그 행이고 실패가
+추가·수정된 code 줄의 coverage(record `coverageDir`의 Node V8 출력을 줄로 바꿈. `coverageDir`는 `.artifacts/` 아래나 그 record 출력이 든
+계획 단위 `work/` 아래 디렉터리이고 단위의 `work/` 밖은 거부. 출력이나 그 언어 provider가 없으면 그 행이고 실패가
 아님. 같은 디렉터리에 남은 다른 판 파일의 run은 script 범위 길이가 지금 파일과 달라 빼고 `staleRuns`로 셈)가 듭니다. Prompt runner 부분은 요약을 먼저 읽고 record 원출력은 exit 0이 아니거나 실패했거나 출력 형식을 모르는 record의 상세, 요약과
 다르다는 의심, finding 재현, 안 덮인 바뀐 줄에 기대는 판정일 때만 열라는 지시 한 줄, `KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<경로> <sha256 digest>`
 한 줄, record 수·exit 0 아닌 수 한 줄이고, RED record가 있으면 RED 안내 줄, 이어 쓴 record는 그 record 줄(끝
@@ -451,7 +455,7 @@ non-PASS 구성원을 처분 기록으로 마감할 때는 결과를 전달한 �
    `m2-F1`은 `m2-F10`에 맞지 않음). Finding id는 result의 `id`, 없으면 `<taskId>#<index>`입니다. 다른 구성원의 PASS는 근거가 아닙니다.
 5. 전달된 severity나 기록 severity가 blocking인 finding은 직접 또는 `duplicateOf` 대상의 처분이 `rejected`입니다
    (`review-blocking-not-rejected`).
-6. 각 `rejected`의 `reason`이 backtick으로 `.artifacts/` 아래 재현 로그를 하나 이상 가리키고, 그 파일은 native task 기록도 구성원
+6. 각 `rejected`의 `reason`이 backtick으로 `.artifacts/` 아래나 계획 단위 `work/` 아래 재현 로그를 하나 이상 가리키고, 그 파일은 native task 기록도 구성원
    packet의 runner 출력(`evidence.sanitizedLinks`; 다른 경로 표기와 같은 bytes의 사본 포함)도 아니며 첫 줄이 `KNU review snapshot <builder 최종 snapshot digest>`입니다
    (`review-rejection-unbound`).
 

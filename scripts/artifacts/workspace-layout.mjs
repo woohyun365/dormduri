@@ -597,3 +597,16 @@ export function planDirectoryPlace(segments, rule) {
   }
   return { place: 'unit', unit: segments };
 }
+
+// The work directory of the plan unit a repository-relative path stays under (`<root>/<unit>/work`, the path itself
+// when it names that directory), or null: outside the plans root, under a fixed or a transition directory, in a unit
+// outside its work directory, or with an empty, `.` or `..` segment.
+export function unitWorkDirectory(path, rule = planUnitRule()) {
+  const prefix = `${rule.root}/`;
+  if (typeof path !== 'string' || !path.startsWith(prefix)) return null;
+  const segments = path.slice(prefix.length).replace(/\/$/u, '').split('/');
+  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..'))
+    return null;
+  const place = planDirectoryPlace(segments, rule);
+  return place.place === 'work' ? [rule.root, ...place.unit, rule.workDirectory].join('/') : null;
+}
