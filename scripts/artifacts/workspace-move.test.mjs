@@ -10,6 +10,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -843,6 +844,30 @@ test('the TSV dry-run lists each conflict as a row with its source, target and r
     [...new Set(kinds)],
     ['digest', 'move', 'rename', 'conflict', 'off-model', 'rewrite'],
   );
+});
+
+// Move tool follow-up 3: only a file standing in place of a parent directory (ENOTDIR) reads as no entry; any other
+// error of the path check stops the dry-run instead of reading as a missing source.
+test('a path check error other than ENOTDIR stops the dry-run; a file in place of a parent is a missing source (move follow-up 3)', async (t) => {
+  const { planMove } = await load();
+  const f = fixture(t);
+  const only = (from) => ({
+    ...f.spec,
+    moves: [{ from, to: `${NEW_UNIT}/${WORK}` }],
+    exclude: [],
+  });
+  // A symlink loop on the path (ELOOP) and a name longer than the file system takes (ENAMETOOLONG): neither depends on
+  // the user's permissions.
+  symlinkSync('loop', resolve(f.root, 'loop'));
+  for (const [from, code] of [
+    ['loop/inner', 'ELOOP'],
+    [`${EVIDENCE}/${'x'.repeat(300)}`, 'ENAMETOOLONG'],
+  ])
+    assert.throws(() => planMove(f.root, only(from)), { code }, `move follow-up 3: ${code}`);
+  write(f.root, `${PLANS}/blocked`, 'a file\n');
+  assert.deepEqual(planMove(f.root, only(`${PLANS}/blocked/inner`)).conflicts, [
+    { from: `${PLANS}/blocked/inner`, to: `${NEW_UNIT}/${WORK}`, reason: 'source-missing' },
+  ]);
 });
 
 // P1d mutation sweep: a spec path is a plain repository-relative path, checked before anything is read.
