@@ -193,6 +193,55 @@ test('.plans holds Markdown only and .artifacts children follow the manifest', (
   }
 });
 
+// Plan unit directories: a unit's work directory is not a Markdown-only place and is never opened, a unit directory
+// is named after a declared Plan ID, and the state root's first level holds runtime kinds only.
+const unit = (id) => `# Unit\n\n- Plan ID: ${id}\n- Status: active\n\n## Work\n`;
+
+test('plan unit work directories are not checked and unit names are declared Plan IDs', () => {
+  const files = [
+    ['.plans/umbrella-one/plan.md', unit('umbrella-one')],
+    ['.plans/umbrella-one/bounded-one/plan.md', unit('bounded-one')],
+    ['.plans/umbrella-one/bounded-one/work/p1/run.sh', 'echo\n'],
+    ['.plans/umbrella-one/work/2026-12-07/conductor/table.json', '{}\n'],
+    ['.plans/stray-one/plan.md', unit('other-one')],
+    ['.plans/work/plan.md', unit('work-one')],
+    ['.plans/umbrella-one/bounded-one/deeper/notes.md', '# notes\n'],
+    ['.plans/umbrella-one/notes.txt', 'x\n'],
+    ['.plans/supporting/x.sh', 'echo\n'],
+    ['.artifacts/state/claude-native/a/task.json', '{}\n'],
+    ['.artifacts/state/scratch/a.txt', 'x\n'],
+    ['.artifacts/state/loose.json', '{}\n'],
+  ];
+  for (let i = 0; i < 2000; i++)
+    files.push([`.plans/umbrella-one/bounded-one/work/p1/logs/log-${i}.txt`, 'x\n']);
+  const root = fixtureTree(files);
+  try {
+    const read = [];
+    const issues = layoutCheck.findWorkspaceStructureIssues(root, loadWorkspaceLayout(), {
+      read: (path) => read.push(path),
+    });
+    assert.deepEqual(issues.map((issue) => [issue.path, issue.kind]).sort(), [
+      ['.artifacts/state/loose.json', 'state-unknown-kind'],
+      ['.artifacts/state/scratch', 'state-unknown-kind'],
+      ['.plans/stray-one', 'undeclared-plan-id'],
+      ['.plans/supporting/x.sh', 'plans-non-markdown'],
+      ['.plans/umbrella-one/bounded-one/deeper', 'plans-unit-shape'],
+      ['.plans/umbrella-one/notes.txt', 'plans-non-markdown'],
+      ['.plans/work', 'plans-unit-shape'],
+    ]);
+    // The directories read below the plans root: units and the old shape, never a work directory.
+    assert.deepEqual(read.filter((path) => path.startsWith('.plans')).sort(), [
+      '.plans',
+      '.plans/stray-one',
+      '.plans/supporting',
+      '.plans/umbrella-one',
+      '.plans/umbrella-one/bounded-one',
+    ]);
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
 test('manifest roots and the tracked .gitignore files agree on what is ignored', () => {
   assert.deepEqual(layoutCheck.findGitignoreIssues(repoRoot), []);
   const { root } = fixtureRepository([]);
