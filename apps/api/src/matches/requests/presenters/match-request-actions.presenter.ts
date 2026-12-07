@@ -5,7 +5,7 @@ import type {
 } from '@repo/shared/match/contract';
 import { isSeasonProfileComplete } from '@repo/profile-contract';
 import { formatKstDate } from '../../../platform/time/kst-date.js';
-import { parseLifestyleOrNull } from '../../../members/public-profile.presenter.js';
+import { parseLifestyleOrNull } from '../../../members/profiles/public-profile.presenter.js';
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
 import {
   isRegistrationCompleteMatchRequestParticipant,

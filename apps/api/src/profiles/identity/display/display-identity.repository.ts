@@ -4,7 +4,7 @@ import {
   isPrismaKnownRequestError,
   prismaErrorTargetIncludes,
 } from '../../../platform/database/prisma-error.js';
-import type { UserDisplayIdentityRecord } from '../../../accounts/user-with-display-identity.select.js';
+import type { UserDisplayIdentityRecord } from '../../../accounts/records/user-with-display-identity.select.js';
 import { currentUserErrors } from '../../errors/current-user.errors.js';
 import type { ParsedDisplayIdentityNickname as SharedParsedDisplayIdentityNickname } from '@repo/account-contract';
 import { Injectable } from '@nestjs/common';

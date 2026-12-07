@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { findActiveMemberId } from '../../members/member-context.reader.js';
+import { findActiveMemberId } from '../../members/context/member-context.reader.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   NOTIFICATION_WRITER,

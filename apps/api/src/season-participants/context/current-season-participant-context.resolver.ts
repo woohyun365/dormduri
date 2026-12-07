@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { findMemberContext } from '../../members/member-context.reader.js';
+import { findMemberContext } from '../../members/context/member-context.reader.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { SeasonParticipantsService } from '../application/season-participants.service.js';
 import { seasonParticipantsErrors } from '../errors/season-participants.errors.js';

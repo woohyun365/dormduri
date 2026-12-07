@@ -1,5 +1,5 @@
 import { isSeasonProfileComplete } from '@repo/profile-contract';
-import { findAccountContext } from '../../accounts/account-records.reader.js';
+import { findAccountContext } from '../../accounts/records/account-records.reader.js';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';

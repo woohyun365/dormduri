@@ -26,7 +26,7 @@ Social-safety 도메인의 server-side boundary map이다. 이 문서는 bookmar
 - Report intake는 제재 outcome이 아니다. Intake command는 participant hidden/deactivated projection을 변경하지 않는다.
 - Retained vault/RRPD disclosure internals는 report/support product path에서 직접 import하지 않는다.
 - User-facing report/bookmark/block response에는 hidden reason detail, raw lifecycle timestamp, retained/vault payload, deleted identity를 노출하지 않는다.
-- Bookmark/block target policy는 계정 row를 `members`로 읽고 profiles helper를 import하지 않으며 seasons runtime service-state query와 owning target projection을 소비한다.
+- Bookmark/block target policy는 viewer 계정 문맥을 `members`로 읽고 profiles helper를 import하지 않으며 seasons runtime service-state query와 owning target projection을 소비한다. Target 참여자의 `user` 관계 select·filter(탈퇴 여부·캠퍼스·성별)는 아직 남아 있고 계정 schema를 나눌 때 소비 port로 옮긴다.
 
 ## Architecture guard
 

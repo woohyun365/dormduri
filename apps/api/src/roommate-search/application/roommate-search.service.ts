@@ -30,7 +30,7 @@ import {
 import {
   PROFILE_PUBLIC_TARGET_READER_PORT,
   type ProfilePublicTargetReaderPort,
-} from '../../members/profile-public-target-reader.port.js';
+} from '../../members/profiles/profile-public-target-reader.port.js';
 import { createRoommateSearchReader } from '../integration/roommate-search.reader.js';
 
 @Injectable()

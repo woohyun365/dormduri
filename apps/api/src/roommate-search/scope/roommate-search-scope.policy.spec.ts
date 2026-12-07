@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { VisibleProfileViewerContext } from '../../members/profile-public-target-reader.port.js';
+import type { VisibleProfileViewerContext } from '../../members/profiles/profile-public-target-reader.port.js';
 import {
   resolveRoommateSearchScopeAvailability,
   resolveRoommateSearchScopeContext,

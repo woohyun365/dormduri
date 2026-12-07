@@ -4,7 +4,7 @@ import type { PrismaService } from '../../../platform/database/prisma.service.js
 import type {
   UserAcademicIdentityRecord,
   UserWithDisplayIdentityRecord,
-} from '../../../accounts/user-with-display-identity.select.js';
+} from '../../../accounts/records/user-with-display-identity.select.js';
 import { currentUserErrors } from '../../errors/current-user.errors.js';
 
 export interface ParsedAcademicIdentity {

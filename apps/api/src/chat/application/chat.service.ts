@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { findMemberContext } from '../../members/member-context.reader.js';
+import { findMemberContext } from '../../members/context/member-context.reader.js';
 import type {
   ConversationThreadDetailResponse,
   ConversationThreadEntryResponse,

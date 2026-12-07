@@ -45,10 +45,10 @@ module 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/R
   `auth`·`profiles`·`retention` ← `members`, `account-lifecycle`이 맨 위이고 같은 줄은 auth 접근 port·retention 보존 참여 port로만
   만난다. 기능·공용 module은 `members`, auth 접근 port, (보존 archive에 넘기는 기능만) retention 보존 참여 port, (탈퇴 hold 원천 기능만)
   탈퇴 hold 원천 port만 import하고, archive 처리기는 각 owner module이 retention registry에 등록한다. 조립 root(`app.module.ts`·
-  `main.ts`·설정 registry·`lifecycle`)는 규칙 밖이다. 계정 module이 기능 module을 import하는 파일은 기준선 목록으로 고정한다. 검사는
-  ESLint `no-restricted-imports`(production·spec 파일)
-- 근거: 가입·탈퇴처럼 여러 owner를 걸치는 쓰기가 한 orchestration에 모이고, 기능 domain이 계정 row를 읽는 곳이 창구 하나로 줄어
-  table 배치가 바뀌어도 창구 안만 고친다. module을 다시 배치하는 비용은 크지만 배포는 API 하나 그대로다
+  `main.ts`·설정 registry·`lifecycle`)는 규칙 밖이다. 계정 module이 기능 module을 import하는 파일은 기준선 목록으로 고정한다(맨 위
+  `account-lifecycle`은 탈퇴 hold 원천을 모으므로 목록 밖). 검사는 ESLint `no-restricted-imports`(production·spec 파일)
+- 근거: 가입·탈퇴처럼 여러 owner를 걸치는 쓰기가 한 orchestration에 모이고, 기능 domain이 계정 row delegate를 직접 쓰는 곳이 창구
+  하나로 줄어 table 배치가 바뀌어도 창구 안과 기능 domain의 관계 select만 고친다. module을 다시 배치하는 비용은 크지만 배포는 API 하나 그대로다
 - 기각한 대안: 업무별 따로 배포하는 서비스(서비스 간 통신·배포·분산 transaction 비용), 지금 폴더 유지와 읽기 창구만(가입·탈퇴의 섞인
   책임이 남음), accounts가 가입·탈퇴·회원 문맥까지 소유(accounts ↔ auth 순환을 역전으로 풀어야 하고 accounts가 커짐), 한 방향 층까지
   이번에(profiles를 기능 층으로 다시 나누고 identity 수정 잠금 port를 뒤집어야 함), 층 검사 없이 port만(계정 → 기능 import가 늘어도

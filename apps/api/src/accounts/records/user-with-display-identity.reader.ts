@@ -1,5 +1,5 @@
 import type { Prisma } from '@repo/database/client';
-import type { PrismaService } from '../platform/database/prisma.service.js';
+import type { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   buildUserWithDisplayIdentitySelect,
   mapUserWithDisplayIdentityProjection,

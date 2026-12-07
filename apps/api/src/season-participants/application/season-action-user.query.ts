@@ -1,5 +1,5 @@
 import type { Campus, Gender } from '@repo/database/enums';
-import { findMemberWithIdentities } from '../../members/member-context.reader.js';
+import { findMemberWithIdentities } from '../../members/context/member-context.reader.js';
 import { seasonParticipantsErrors } from '../errors/season-participants.errors.js';
 import type { DbClient, SeasonParticipantUseCaseDeps } from './season-participant-use-case.deps.js';
 

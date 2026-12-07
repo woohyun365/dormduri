@@ -2,7 +2,7 @@ import type { UpdateCurrentUserDisplayIdentityMutationResult } from '@repo/accou
 import type { Prisma } from '@repo/database/client';
 import type { PrismaService } from '../../../platform/database/prisma.service.js';
 import type { SeasonContextPort } from '../../../seasons/ports/season-context.port.js';
-import type { UserWithDisplayIdentityRecord } from '../../../accounts/user-with-display-identity.select.js';
+import type { UserWithDisplayIdentityRecord } from '../../../accounts/records/user-with-display-identity.select.js';
 import { currentUserErrors } from '../../errors/current-user.errors.js';
 import { hasNicknameCooldown } from './nickname-cooldown.policy.js';
 import { resolveNicknameChangePolicy } from './display-identity-edit.policy.js';

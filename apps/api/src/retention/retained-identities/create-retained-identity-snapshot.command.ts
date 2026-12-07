@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { findAccountIdentifiers } from '../../accounts/account-records.reader.js';
+import { findAccountIdentifiers } from '../../accounts/records/account-records.reader.js';
 import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../privacy/deidentification/deidentified-display.policy.js';
 import { Prisma } from '@repo/database/client';
 import { ensureRetentionCaseTx } from '../vault/retention-case.repository.js';

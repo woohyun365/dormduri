@@ -13,7 +13,7 @@ nothing from profiles and read its public contracts through `members`; the accou
   controller-facing facade, not a cross-domain user data access point. Account deletion (`POST /api/users/me/delete`) is
   `account-lifecycle`.
 - `CurrentUserViewModule` / `CurrentUserViewService`: the current authenticated user read model assembly (no mutation), re-exported to
-  feature read models by `members/current-user-view*.ts`.
+  feature read models by `members/current-user/current-user-view*.ts`.
 - `DisplayIdentityModule`: the canonical nickname parse/moderation/current availability provider. Signup (`account-lifecycle`) and the
   current-user nickname update use the same provider without sharing workflow orchestration.
 - `IdentityRetentionTargetRegistration`: registers the nickname/academic identity audit archive handlers with the retention handler
@@ -34,7 +34,7 @@ The product boundary is:
 - `targets/`: public profile viewer context, target materialization, and block visibility read seam.
 - `mappers/`: public profile presenter and lifestyle read projection mapper.
 - `errors/`: user-facing profile and current-user error contracts.
-- `current-user/`: current-user route, facade, read model query/presenter (the account row read is `accounts/user-with-display-identity.*`), capability and campus service-state
+- `current-user/`: current-user route, facade, read model query/presenter (the account row read is `accounts/records/user-with-display-identity.*`), capability and campus service-state
   composition, and the update-current-user orchestration (`user-update-owner.ts`).
 - `identity/display/`: live display identity, nickname format/moderation/cooldown, registration snapshot lock, display nickname update.
 - `identity/academic/`: account academic identity correction, birth-year registration snapshot guard, college correction allowance.

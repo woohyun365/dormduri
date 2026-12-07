@@ -1,5 +1,5 @@
 import type { Prisma } from '@repo/database/client';
-import { findMemberContext } from '../../members/member-context.reader.js';
+import { findMemberContext } from '../../members/context/member-context.reader.js';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type { CurrentSeasonParticipantRecord } from '../../season-participants/application/season-participants.service.js';
 import type { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';

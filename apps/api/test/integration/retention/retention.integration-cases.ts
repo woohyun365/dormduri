@@ -234,6 +234,10 @@ export function registerRetentionCases(
     }
 
     if (owners.has('review-jobs')) {
+      it('앱 조립은 원천 owner가 등록한 review 처리기를 retention registry에 둔다', () => {
+        expect(Object.keys(targetHandlers.reviewHandlers()).sort()).toEqual(['CHAT_IDENTITY_LINK']);
+      });
+
       it('RetentionReviewJob due claim은 bounded batch와 lease로 중복 claim을 막는다', async () => {
         const now = new Date('2029-05-12T00:00:00.000Z');
         const leaseUntil = new Date('2029-05-12T00:01:00.000Z');

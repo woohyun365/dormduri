@@ -20,7 +20,8 @@
 `User`처럼 여러 capability가 사용하는 물리 row도 무제한 공동 소유가 아니다. 계정 row의 canonical owner는 accounts, 표시/학적
 identity는 profiles이고, 가입 초기화(account-lifecycle)·credential 변경(auth)은 아래 W1에 한정한다. Credential transition은 auth가
 책임지고 account-lifecycle의 계정 삭제 tombstone과 구분한다. 동일 필드의 일반 수정 권한으로 확대하지 않는다. 기능 domain은 계정
-row를 `members`로 읽는다(`prisma.user`·`tx.user` 직접 읽기 없음).
+row를 `members`로 읽는다(`prisma.user`·`tx.user` 직접 읽기 없음). 기능 domain이 자기 row의 관계 select·filter로 읽는 계정 column은
+계정 schema를 나눌 때 소비 port로 옮긴다.
 
 ## 모델/aggregate owner
 

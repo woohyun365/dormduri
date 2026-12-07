@@ -1,5 +1,5 @@
 import type { SeasonParticipantUseCaseDeps } from '../application/season-participant-use-case.deps.js';
-import { listVerifiedMembersOnCampus } from '../../members/member-context.reader.js';
+import { listVerifiedMembersOnCampus } from '../../members/context/member-context.reader.js';
 import { buildSeasonParticipantCreateData } from '../participants/season-participant-container.command.js';
 import type { SeasonParticipantBackfillResult } from '../participants/season-participant-records.js';
 import type { SeasonParticipantLifecycleEventWriter } from './season-participant-lifecycle-event.writer.js';

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { listActiveMembers } from '../../members/member-context.reader.js';
+import type { Prisma } from '@repo/database/client';
+import { listActiveMembers } from '../../members/context/member-context.reader.js';
 import {
   notificationKindSchema,
   notificationPayloadSchema,
@@ -11,6 +12,18 @@ import {
   type NotificationWriterPort,
 } from '../application/ports/notification-writer.port.js';
 import { normalizeNotificationCampaignChunkSize } from './notification-campaign-bounds.js';
+
+// A season campaign reaches members whose participation in that season is visible and live.
+function liveSeasonParticipantFilter(seasonId: string): Prisma.SeasonParticipantWhereInput {
+  return {
+    seasonId,
+    participantStatus: { in: ['ACTIVE', 'MATCHED'] },
+    hiddenByAdminAt: null,
+    deactivatedAt: null,
+    withdrawnAt: null,
+    expiredAt: null,
+  };
+}
 
 @Injectable()
 export class NotificationCampaignFanoutService {
@@ -47,7 +60,9 @@ export class NotificationCampaignFanoutService {
 
     const recipients = await listActiveMembers(this.prisma, {
       afterUserId: campaign.cursorUserId,
-      activeParticipantSeasonId: campaign.targetSeasonId,
+      participantFilter: campaign.targetSeasonId
+        ? liveSeasonParticipantFilter(campaign.targetSeasonId)
+        : null,
       take: chunkSize,
     });
 

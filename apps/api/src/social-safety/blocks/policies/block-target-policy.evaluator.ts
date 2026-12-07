@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { findMemberContext } from '../../../members/member-context.reader.js';
+import { findMemberContext } from '../../../members/context/member-context.reader.js';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender } from '@repo/database/enums';

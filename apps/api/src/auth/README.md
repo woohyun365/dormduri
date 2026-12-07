@@ -6,11 +6,15 @@
 
 auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙이 막는다. 계정 module 밖(기능·공용
 module)과 auth 아래·같은 줄 계정 module(`accounts`·`profiles`·`retention`)은 접근 port(`auth.module`·`access/**`·
-`application/auth-actor-context*`)만 import하고, 위 계정 module(`members`·`account-lifecycle`)은 아래 public application boundary를 쓴다.
+`application/auth-actor-context*`)만 import한다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 auth를 import할 수 있고 ESLint는
+이 둘의 auth import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
+mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `AuthPasswordVerifier`를 쓴다. 그래서 이 함수들을 바꾸면 `account-lifecycle`
+가입 test도 함께 돌린다.
 
 - `AuthModule`: auth guard/session/access provider wiring을 제공한다.
 - `access/` public surface: `@Public()`, `@OptionalAuth()`, `@RequireCapability()`, `@CurrentUser()`.
-- actor context public type/resolver surface: 외부 domain은 `AuthenticatedUserContext`와 `AuthActorContextResolver`만 사용한다. `AuthSessionService`는 auth 내부 session facade다.
+- actor context public type/resolver surface: 외부 domain은 `AuthenticatedUserContext`와 `AuthActorContextResolver`만 사용한다. `AuthSessionService`는 auth의 session facade이고 auth
+  밖에서는 가입 export로 `account-lifecycle`만 쓴다.
 - `AuthPasswordVerifier`: 계정 탈퇴(`account-lifecycle`)가 credential/hash 구현을 알지 않고 account password 확인 capability만 사용하는 public application boundary다.
 - `AuthPasswordHasher`: 가입(`account-lifecycle`)이 hash 구현을 알지 않고 가입 비밀번호 hash와 hash 용량 거절 판정만 사용하는 public application boundary다. raw hash(`credentials/password-hashing/`)는 auth 밖에서 import하지 않는다.
 - 가입 지원 provider(`AuthPasswordHasher`, `AuthVerificationService`, `AuthSessionService`, `AuthPasswordPolicyService`, `AuthSecurityEventService`, `AuthCredentialMetricsService`)는 `composition/auth.exports.ts`의 가입 export로 내보내 `account-lifecycle` 가입이 한 transaction으로 조립한다.

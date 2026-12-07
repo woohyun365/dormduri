@@ -4,7 +4,7 @@ import type {
   UserDismissedNoticeRecord,
   UserDisplayIdentityRecord,
   UserWithDisplayIdentityRecord,
-} from '../../accounts/user-with-display-identity.select.js';
+} from '../../accounts/records/user-with-display-identity.select.js';
 
 export type CurrentUserResponseUserRecord = Omit<
   UserWithDisplayIdentityRecord,

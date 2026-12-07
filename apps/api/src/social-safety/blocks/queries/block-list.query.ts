@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { findMemberContext } from '../../../members/member-context.reader.js';
+import { findMemberContext } from '../../../members/context/member-context.reader.js';
 import type { BlockListResponse, ListBlocksQuery } from '@repo/shared/social-safety/block';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';

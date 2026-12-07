@@ -1,7 +1,11 @@
 import { describe, expect, it, vi, type MockedFunction } from 'vitest';
 import type { ArchiveJobWorkItem } from '../../retention/archive-jobs/archive-job.types.js';
+import { RetentionTargetHandlerRegistry } from '../../retention/composition/retention-target-handler.registry.js';
 import type { RetentionReviewJobWorkItem } from '../../retention/review-jobs/retention-review-job.types.js';
-import { createChatRetentionTargetHandlers } from './chat-retention-targets.js';
+import {
+  ChatRetentionTargetRegistration,
+  createChatRetentionTargetHandlers,
+} from './chat-retention-targets.js';
 import { createConversationRetainedBodyCipher } from './conversation-retained-body.service.js';
 
 type ReviewJobUpsertInput = {
@@ -62,6 +66,15 @@ function createThreadStore(threadStatus: 'OPEN' | 'READ_ONLY' | 'ARCHIVED') {
 }
 
 describe('chat retention target handlers', () => {
+  it('ChatRetentionTargetRegistration은 THREAD_RETENTION archive 처리기와 CHAT_IDENTITY_LINK review 처리기를 registry에 등록한다', () => {
+    const registry = new RetentionTargetHandlerRegistry();
+
+    new ChatRetentionTargetRegistration(registry);
+
+    expect(Object.keys(registry.archiveHandlers())).toEqual(['THREAD_RETENTION']);
+    expect(Object.keys(registry.reviewHandlers())).toEqual(['CHAT_IDENTITY_LINK']);
+  });
+
   it('THREAD_RETENTION 처리기는 archive된 thread의 retained body를 처리하고 review job을 예약한다', async () => {
     const store = createThreadStore('ARCHIVED');
     const handlers = createChatRetentionTargetHandlers();

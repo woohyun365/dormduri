@@ -15,8 +15,8 @@ import type { DisplayIdentityNicknamePolicyService } from '../identity/display/d
 import {
   findUserWithDisplayIdentity,
   type UserDisplayIdentityReaderClient,
-} from '../../accounts/user-with-display-identity.reader.js';
-import type { UserWithDisplayIdentityRecord } from '../../accounts/user-with-display-identity.select.js';
+} from '../../accounts/records/user-with-display-identity.reader.js';
+import type { UserWithDisplayIdentityRecord } from '../../accounts/records/user-with-display-identity.select.js';
 
 async function getUserWithDisplayIdentity(
   client: UserDisplayIdentityReaderClient,

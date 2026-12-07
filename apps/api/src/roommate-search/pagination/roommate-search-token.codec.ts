@@ -13,15 +13,15 @@ import {
   createProfileDetailEntryTokenCodec,
   type ProfileDetailEntryTokenPayload,
   type VerifiedProfileDetailEntryToken,
-} from '../../members/profile-detail-entry-token.codec.js';
+} from '../../members/profiles/profile-detail-entry-token.codec.js';
 export {
   DEFAULT_PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET,
   PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET_ENV,
-} from '../../members/profile-detail-entry-token.codec.js';
+} from '../../members/profiles/profile-detail-entry-token.codec.js';
 export type {
   ProfileDetailEntryTokenPayload,
   VerifiedProfileDetailEntryToken,
-} from '../../members/profile-detail-entry-token.codec.js';
+} from '../../members/profiles/profile-detail-entry-token.codec.js';
 
 export const ROOMMATE_SEARCH_CURSOR_HMAC_SECRET_ENV = 'ROOMMATE_SEARCH_CURSOR_HMAC_SECRET';
 export const DEFAULT_ROOMMATE_SEARCH_CURSOR_HMAC_SECRET = 'local-roommate-search-cursor-secret';

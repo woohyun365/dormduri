@@ -4,7 +4,7 @@ import {
   findAccountContext,
   type AccountContext,
   type AccountRecordClient,
-} from '../accounts/account-records.reader.js';
+} from '../../accounts/records/account-records.reader.js';
 
 // Member context read port for feature domains: whether the member is active (email verified, not
 // deleted), gender and campus. The reads take the caller's client so they join the caller's transaction.
@@ -97,8 +97,8 @@ export function listVerifiedMembersOnCampus(
 export interface ActiveMemberPageInput {
   // Exclusive id cursor.
   afterUserId?: string | null;
-  // Only members with a visible, live participation in this season.
-  activeParticipantSeasonId?: string | null;
+  // Only members with a season participation matching this filter; the caller owns the condition.
+  participantFilter?: Prisma.SeasonParticipantWhereInput | null;
   take: number;
 }
 
@@ -111,20 +111,7 @@ export function listActiveMembers(
     where: {
       deletedAt: null,
       ...(input.afterUserId ? { id: { gt: input.afterUserId } } : {}),
-      ...(input.activeParticipantSeasonId
-        ? {
-            seasonParticipants: {
-              some: {
-                seasonId: input.activeParticipantSeasonId,
-                participantStatus: { in: ['ACTIVE', 'MATCHED'] },
-                hiddenByAdminAt: null,
-                deactivatedAt: null,
-                withdrawnAt: null,
-                expiredAt: null,
-              },
-            },
-          }
-        : {}),
+      ...(input.participantFilter ? { seasonParticipants: { some: input.participantFilter } } : {}),
     },
     select: { id: true },
     orderBy: { id: 'asc' },

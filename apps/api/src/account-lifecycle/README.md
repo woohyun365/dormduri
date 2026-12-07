@@ -35,7 +35,8 @@
   retained payload를 복원하지 않는다.
 - hold 원천을 더할 때 계정 module 밖 원천은 그 domain이 port를 구현하고, 탈퇴 조회(`account-deletion-hold-sources.query.ts`)가 기존과 같은
   순서로 묶는다.
-- `account-lifecycle`은 profiles의 `details/`·`targets/`·`mappers/`를 import하지 않는다.
+- `account-lifecycle`은 profiles의 `details/`·`targets/`·`mappers/`와 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일,
+  retention의 `disclose*` 함수)를 import하지 않는다(ESLint).
 
 ## Useful verification
 

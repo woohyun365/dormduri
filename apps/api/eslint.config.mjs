@@ -4,17 +4,21 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import prettier from 'eslint-config-prettier/flat';
 import shared from '@repo/eslint-config/base';
 
 // Module import boundaries for apps/api/src (no-restricted-imports).
 // - Account modules: accounts ← auth·profiles·retention ← members, account-lifecycle on top. A lower module
 //   does not import a higher one; modules on the same tier meet only through two public ports (auth access,
-//   retention participation).
+//   retention participation). A higher module may import a lower module's internals, except that members and
+//   account-lifecycle do not reach retained payload disclosure.
 // - Outside the account modules (feature and shared modules) code enters through members, the auth access
 //   port, the retention participation port (features whose rows go to the retained vault) and the account
 //   deletion hold source port (features that own a hold source).
 // - Account module files that import feature modules are fixed to a baseline list; the list must not grow.
+//   account-lifecycle, on top, is outside the list (it gathers the deletion hold sources).
 // - Assembly roots (app.module.ts, main.ts, the config registry and lifecycle) are outside these rules.
 // Flat config takes the options of the last matching object for a rule, so each object carries the complete
 // list for its files, including the spec-wide node:fs ban and the forwardRef ban. Relative specifiers are
@@ -40,7 +44,14 @@ const SHARED_MODULES = [
 const NON_FEATURE_TOPS = [...ACCOUNT_MODULES, ...SHARED_MODULES, 'lifecycle', 'generated'];
 const RETENTION_ARCHIVE_FEATURES = ['chat', 'matches', 'season-participants'];
 const DELETION_HOLD_SOURCE_FEATURES = ['chat', 'season-participants', 'social-safety', 'support'];
-const MAX_SOURCE_DEPTH = 8;
+// Deepest directory level of a src/ file, so a file at any depth gets the objects of its depth.
+const MAX_SOURCE_DEPTH = Math.max(
+  1,
+  ...readdirSync(join(import.meta.dirname, 'src'), { recursive: true })
+    .map(String)
+    .filter((path) => path.endsWith('.ts'))
+    .map((path) => path.split(/[\\/]/).length - 1),
+);
 // Account module files that imported feature modules before the module split (paths after the move).
 // Removing entries is follow-up work; adding one is a boundary change that needs a plan decision.
 const ACCOUNT_TO_FEATURE_BASELINE = [
@@ -93,7 +104,8 @@ const RETENTION_PARTICIPATION_PORT = String.raw`(?:archive-jobs/archive-job(?:\.
 const DELETION_HOLD_SOURCE_PORT = String.raw`ports/account-deletion-hold-source\.port(?:\.js)?$`;
 const BOUNDARY_DOC = 'apps/api/README.md 모듈 경계';
 
-const toSourceRoot = (depth) => String.raw`^(?:\.\./){${depth}}`;
+// A src/ root file (depth 0) reaches a module with `./`, a deeper file with `depth` times `../`.
+const toSourceRoot = (depth) => (depth === 0 ? String.raw`^\./` : String.raw`^(?:\.\./){${depth}}`);
 const ban = (depth, target, message, extra = {}) => ({
   regex: `${toSourceRoot(depth)}${target}`,
   message: `${message} (${BOUNDARY_DOC})`,
@@ -126,12 +138,22 @@ function noProfileInternals(depth) {
     'profiles 밖에서는 profiles 공개 contract만 읽습니다.',
   );
 }
+// A specifier with more `../` than the depth leaves src/ (test support and the like); it is not a feature.
 function noFeatures(depth) {
   return ban(
     depth,
-    `(?!(?:${NON_FEATURE_TOPS.join('|')})/)[^/]+/`,
+    `(?!(?:${NON_FEATURE_TOPS.join('|')}|\\.\\.)/)[^/]+/`,
     '계정 module은 기능 module을 import하지 않습니다(기준선 파일 목록만 예외).',
   );
+}
+// Retained payload disclosure stays with retention and the source owner whose payload it retained; the higher
+// account modules (members, account-lifecycle) import neither a disclosure file nor a disclose function.
+function noRetainedPayloadDisclosure(depth) {
+  const message = 'members·account-lifecycle은 보존 payload disclosure를 import하지 않습니다.';
+  return [
+    ban(depth, String.raw`retention/(?:[^/]+/)*[^/]*disclosure`, message),
+    ban(depth, 'retention/', message, { importNamePattern: '^disclose' }),
+  ];
 }
 
 // Patterns for a file at `depth` under src/ in `top` (a src/ child directory), without the feature ban
@@ -188,11 +210,12 @@ function boundaryPatterns(top, depth, { allowFeatures = false } = {}) {
     case 'members':
       return [
         noProfileInternals(depth),
+        ...noRetainedPayloadDisclosure(depth),
         noModule(depth, 'account-lifecycle', 'members는 account-lifecycle을 import하지 않습니다.'),
         noFeatures(depth),
       ];
     case 'account-lifecycle':
-      return [noProfileInternals(depth)];
+      return [noProfileInternals(depth), ...noRetainedPayloadDisclosure(depth)];
     default: {
       const patterns = [
         noModule(depth, 'accounts', `계정 정보는 ${outsideAccount}`),

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { findMemberContext } from '../../../members/member-context.reader.js';
+import { findMemberContext } from '../../../members/context/member-context.reader.js';
 import {
   isSeasonProfileComplete,
   lifestyleSchema,
