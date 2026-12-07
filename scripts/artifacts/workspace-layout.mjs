@@ -610,3 +610,31 @@ export function unitWorkDirectory(path, rule = planUnitRule()) {
   const place = planDirectoryPlace(segments, rule);
   return place.place === 'work' ? [rule.root, ...place.unit, rule.workDirectory].join('/') : null;
 }
+
+// Transition (the binding transition entry, removed with it): the place the location model gives a repository-relative
+// path written in an old shape, or null. A runtime kind below the tools root moves below its state root
+// (`.artifacts/tools/<kind>/…` → `.artifacts/state/<kind>/…`). Plan evidence below a transition root moves into its
+// plan unit's work directory (`<u>/<b>/…` → `<plans root>/<u>/<b>/work/…`; the umbrella's own `<u>/<u>/…` →
+// `<plans root>/<u>/work/…`). A move outside these rules (an archive) is not given here.
+export function locationModelPath(path, layout = loadWorkspaceLayout()) {
+  if (typeof path !== 'string') return null;
+  const segments = path.split('/');
+  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..'))
+    return null;
+  const below = (root) =>
+    path.startsWith(`${root.path}/`) ? path.slice(root.path.length + 1).split('/') : null;
+  const kind = below(layout.roots.find((root) => root.children === 'tool-kinds'));
+  if (kind) {
+    const state = layout.toolKinds.get(kind[0])?.root;
+    return state ? [workspaceRoot(state, layout).path, ...kind].join('/') : null;
+  }
+  const rule = planUnitRule(layout);
+  for (const id of layout.binding.transition?.roots ?? []) {
+    const evidence = below(workspaceRoot(id, layout));
+    if (!evidence || evidence.length < 3) continue;
+    const [umbrella, bounded, ...inside] = evidence;
+    const unit = bounded === umbrella ? [umbrella] : [umbrella, bounded];
+    return [rule.root, ...unit, rule.workDirectory, ...inside].join('/');
+  }
+  return null;
+}

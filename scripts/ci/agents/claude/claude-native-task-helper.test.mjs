@@ -3415,7 +3415,7 @@ test('round 2 reads the results a record names at their old place after M0 and M
   // M1: the plan evidence directory moves into the unit's work directory.
   mkdirSync(join(r.root, PLAN_ROOT, 'helper-test/group'), { recursive: true });
   renameSync(join(r.root, group), join(r.root, work));
-  const now = [reviews[0].resultPath.replace(group, work), `${PACKET_DIR}/${runtimeResult}`];
+  const runtimeNow = `${PACKET_DIR}/${runtimeResult}`;
   for (const previousResult of [path.replace(group, work), path]) {
     let second;
     try {
@@ -3423,15 +3423,22 @@ test('round 2 reads the results a record names at their old place after M0 and M
     } catch (error) {
       assert.fail(`P1d 5d RED 5: ${previousResult}: ${error.message.slice(0, 200)}`);
     }
-    // The reviewer reads each result at its new place, bound by the digest of its bytes.
+    // The reviewer reads the record and the unit result at their new place, bound by the digest of their bytes; the
+    // result in the packet directory is bound by the prompt record.
     const copies = copyDirOf(second);
-    for (const input of [path.replace(group, work), ...now])
+    for (const input of [path.replace(group, work), reviews[0].resultPath.replace(group, work)])
       assert.ok(
         second.reviewerPrompt.includes(
           `${copies}/${input} ${sha256(readFileSync(join(r.root, input)))}`,
         ),
         input,
       );
+    const promptRecord = JSON.parse(
+      readFileSync(join(r.root, PACKET_DIR, `${reviewIdOf(second)}.prompt.json`), 'utf8'),
+    );
+    assert.deepEqual(promptRecord.previousResults, [
+      { path: runtimeNow, digest: sha256(readFileSync(join(r.root, runtimeNow))) },
+    ]);
     prepareClaudeNativeTask(second.reviewerSpec, { root: r.root });
   }
 });

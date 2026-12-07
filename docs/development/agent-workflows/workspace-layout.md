@@ -71,6 +71,15 @@ binding `transition`은 이행 기간에만 함께 읽는 옛 모양이다: `rem
 아래 디렉터리를 root·고정(`lifecycleDirectories`)·이행(`planDirectories`)·단위·단위 `work/`·무효(`work`를 단위 이름으로 씀,
 `depth`보다 깊은 단위)로 나눈다.
 
+이행 중 옛 결과 경로 읽기: 처분 기록(`review-adjudication/v1`)은 쓸 때의 경로를 그대로 적으므로, 이동 묶음 뒤에도 그 기록과
+`reviews[].resultPath`를 읽는 곳(Claude helper의 앞 회차 입력, Claude native session의 그룹 처분, 공통 처분 기록 검사와 ledger
+reader, stop-analysis 표 만들기·검사, Codex ledger)은 [`paths.mjs`](../../../scripts/artifacts/paths.mjs)의
+`readableEvidencePath()`로 연다. 그 자리에 파일이 있으면 그 파일을, 없으면 `locationModelPath()`가 위치 모델 규칙으로 준 자리를
+읽는다. 규칙은 runtime kind의 `.artifacts/tools/<kind>/…` → `.artifacts/state/<kind>/…`(M0)와 이행 root
+`.artifacts/plans/<u>/<b>/…` → `.plans/<u>/<b>/work/…`(umbrella 자신의 `<u>/<u>/…`는 `.plans/<u>/work/…`, M1~M3)뿐이고,
+archive처럼 규칙 밖 이동은 풀지 않는다. 두 자리 모두 없으면 읽는 곳이 지금처럼 거부하고, stop-analysis 표 검사의 bytes digest
+대조는 새 자리 파일에도 그대로다. 이 읽기는 binding `transition`과 함께 지운다.
+
 [plan-store](../../../scripts/agents/common/plan-store.mjs)는 이 판정으로 계획을 읽는다.
 
 - 발견 후보는 plans root 바로 아래 Markdown(옛 모양)과 단위 디렉터리의 `planFile`이다. 단위 계획의 끝남·취소는 Status로

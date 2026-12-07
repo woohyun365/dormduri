@@ -43,7 +43,7 @@ import {
   prejudgmentWarning,
   recordPrejudgment,
 } from '../common/review-prejudgment-phrases.mjs';
-import { resolveArtifactPath } from '../../artifacts/paths.mjs';
+import { readableEvidencePath, resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { loadWorkspaceLayout } from '../../artifacts/workspace-layout.mjs';
 import { prepareClaudeWorkflow } from './workflow-entry.mjs';
 import { IMPLEMENTATION_RETIRED, claudeRequestRisk, isRetiredClaudeTask } from './model-policy.mjs';
@@ -320,9 +320,13 @@ const isReviewResult = (value) =>
   typeof value === 'object' &&
   ['PASS', 'FAIL', 'BLOCKED'].includes(value.verdict) &&
   Array.isArray(value.findings);
-// A previous input file: inside the root, a regular file, not native task evidence, JSON.
+// A previous input file: inside the root, a regular file, not native task evidence, JSON. A path a move bundle
+// relocated is read at its new place (readableEvidencePath, during the transition).
 function previousInput(root, input) {
-  const path = typeof input === 'string' ? relative(root, resolve(root, input)) : '';
+  const path =
+    typeof input === 'string'
+      ? readableEvidencePath(root, relative(root, resolve(root, input)))
+      : '';
   if (
     !path ||
     path.startsWith('..') ||

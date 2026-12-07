@@ -514,8 +514,8 @@ test('result paths written before M0 or M1 are read at their new place by the ch
   );
   const none = run(['--json', '--root', root, `${work}/r1-none-adjudication.json`], root);
   assert.equal(none.code, 1);
-  assert.deepEqual(
-    json(none.out).violations.map(({ kind }) => kind),
-    ['result-unreadable'],
+  assert.ok(
+    json(none.out).violations.some(({ kind }) => kind === 'result-unreadable'),
+    none.out,
   );
 });

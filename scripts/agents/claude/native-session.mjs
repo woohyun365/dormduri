@@ -20,7 +20,7 @@ import {
 import { join, resolve, dirname, relative, basename, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { resolveArtifactPath } from '../../artifacts/paths.mjs';
+import { readableEvidencePath, resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { unitWorkDirectory } from '../../artifacts/workspace-layout.mjs';
 import { validateAdapterReview, validateCrossModelPacket } from '../common/index.mjs';
 import { PLAN_ROOT } from '../common/plan-store.mjs';
@@ -2755,14 +2755,19 @@ function reviewGroupErrors(root, { linked, siblings, reviewAdjudication, finalSn
   const delivered = counted.filter((member) => member.result);
   let record;
   const resultFiles = new Map();
+  // The record and the results it names are read at their new place when a move bundle relocated them.
   try {
-    record = JSON.parse(readFileSync(adjudicationFile(root, reviewAdjudication), 'utf8'));
+    record = JSON.parse(
+      readFileSync(adjudicationFile(root, readableEvidencePath(root, reviewAdjudication)), 'utf8'),
+    );
     check(record && typeof record === 'object' && !Array.isArray(record), 'not a JSON object');
   } catch (error) {
     return [`review-adjudication-invalid: ${error.message}`];
   }
   const violations = validateAdjudication(record, (resultPath) => {
-    const value = JSON.parse(readFileSync(adjudicationFile(root, resultPath), 'utf8'));
+    const value = JSON.parse(
+      readFileSync(adjudicationFile(root, readableEvidencePath(root, resultPath)), 'utf8'),
+    );
     resultFiles.set(resultPath, value);
     return value;
   });

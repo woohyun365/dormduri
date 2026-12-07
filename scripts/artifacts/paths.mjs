@@ -1,6 +1,7 @@
+import { existsSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
-import { loadWorkspaceLayout } from './workspace-layout.mjs';
+import { loadWorkspaceLayout, locationModelPath } from './workspace-layout.mjs';
 
 export const DEFAULT_ARTIFACTS_DIRECTORY = '.artifacts/tools';
 // Host runtime records: the manifest state root and the tool kinds that name it as root. A hook passes `{}` and never
@@ -77,4 +78,17 @@ export function resolveArtifactPath(repoRoot, segments, environment = process.en
       : resolve(repoRoot, DEFAULT_ARTIFACTS_DIRECTORY),
     ...segments,
   );
+}
+
+// Transition (removed with the manifest transition entry): a recorded evidence path (an adjudication record or a result
+// it names) as a reader opens it. The path itself while its file is there; else the repository-relative place the
+// location model moved it to when a file is there; else the path itself, which the reader refuses as before. The
+// manifest is read only for a path whose file is gone.
+export function readableEvidencePath(root, path) {
+  if (typeof path !== 'string' || !path || existsSync(resolve(root, path))) return path;
+  const inside = relative(resolve(root), resolve(root, path));
+  if (!inside || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside))
+    return path;
+  const moved = locationModelPath(inside.split(sep).join('/'));
+  return moved !== null && existsSync(resolve(root, moved)) ? moved : path;
 }

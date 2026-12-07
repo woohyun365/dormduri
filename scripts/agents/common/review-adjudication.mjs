@@ -21,6 +21,12 @@ import { isAbsolute, normalize, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { readableEvidencePath } from '../../artifacts/paths.mjs';
+
+// How every reader of a record opens it and the results it names during the transition: at the written path while its
+// file is there, else where a move bundle relocated it (the stop analysis reads records through this module only).
+export { readableEvidencePath };
+
 class InputError extends Error {}
 
 export const SCHEMA = 'review-adjudication/v1';
@@ -286,7 +292,9 @@ export function readAdjudicationRecords(root, directories) {
       add(file, { kind: 'record-unreadable', detail: error.message });
       continue;
     }
-    const readResult = (resultPath) => JSON.parse(readFileSync(resolve(root, resultPath), 'utf8'));
+    // A result a move bundle relocated is read at its new place (readableEvidencePath, during the transition).
+    const readResult = (resultPath) =>
+      JSON.parse(readFileSync(resolve(root, readableEvidencePath(root, resultPath)), 'utf8'));
     const found = isObject(record)
       ? validateAdjudication(record, readResult, { root })
       : [{ kind: 'record-unreadable', detail: 'not a JSON object' }];
@@ -401,7 +409,7 @@ export function main(argv, { cwd = process.cwd(), log = console.log, error = con
       const file = relative(root, resolve(cwd, path)) || path;
       for (const violation of validateAdjudication(
         record,
-        (resultPath) => readJson(resolve(root, resultPath)),
+        (resultPath) => readJson(resolve(root, readableEvidencePath(root, resultPath))),
         { root },
       ))
         violations.push({ file, ...violation });
