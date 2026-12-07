@@ -783,17 +783,31 @@ test('the command line applies and reverts with a receipt and refuses usage erro
 test('a scanned file is read for links only when it is Markdown (move follow-up 1)', async (t) => {
   const { planMove } = await load();
   const f = fixture(t);
-  const link = `[result](../${BOUNDED}/p1/result.md)\n`;
-  write(f.root, `${LOCAL}/extra.md`, link);
-  write(f.root, `${LOCAL}/run.log`, link);
+  const link = (up) => `[result](${'../'.repeat(up)}${BOUNDED}/p1/result.md)\n`;
+  const clean = planMove(f.root, f.spec);
+  // A log file below the scanned directory is not read.
+  write(f.root, `${LOCAL}/done/run.log`, link(2));
   const base = planMove(f.root, f.spec);
+  assert.equal(
+    base.documents.scanned,
+    clean.documents.scanned,
+    'move follow-up 1: below a directory',
+  );
+  assert.equal(base.summary.incomingLinks, clean.summary.incomingLinks);
+  // The scanned Markdown file has one link and the scanned log file two, so reading the wrong one shows.
+  write(f.root, `${LOCAL}/extra.md`, link(1));
+  write(f.root, `${LOCAL}/run.log`, link(1).repeat(2));
   const scanned = planMove(f.root, {
     ...f.spec,
     scan: [...f.spec.scan, `${LOCAL}/extra.md`, `${LOCAL}/run.log`],
   });
   // The Markdown file adds one scanned document and its link; the log file adds neither.
   assert.equal(scanned.documents.scanned, base.documents.scanned + 1, 'move follow-up 1');
-  assert.equal(scanned.moves[2].incomingLinks, base.moves[2].incomingLinks + 1);
+  assert.equal(
+    scanned.moves[2].incomingLinks,
+    base.moves[2].incomingLinks + 1,
+    'move follow-up 1: links',
+  );
   assert.equal(scanned.summary.incomingLinks, base.summary.incomingLinks + 1);
 });
 
