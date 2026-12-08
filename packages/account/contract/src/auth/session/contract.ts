@@ -12,10 +12,18 @@ export const apiSessionRejectionReasonSchema = z.enum([
   'ACCOUNT_IDENTITY_INCOMPLETE',
 ]);
 
+/**
+ * The API refuses a request from a member who owes reconsent (legal-basis LB-R11) with HTTP 403 and this code,
+ * except the routes that sign out, renew, read the session, reconsent or delete the account.
+ */
+export const AUTH_RECONSENT_REQUIRED_CODE = 'AUTH_RECONSENT_REQUIRED' as const;
+
 export const apiSessionResponseSchema = z.discriminatedUnion('authenticated', [
   z.strictObject({
     authenticated: z.literal(true),
     user: authenticatedSessionUserSchema,
+    /** The member owes reconsent; the client sends them to the reconsent screen. Always sent by the API. */
+    reconsentRequired: z.boolean().optional(),
   }),
   z.strictObject({
     authenticated: z.literal(false),

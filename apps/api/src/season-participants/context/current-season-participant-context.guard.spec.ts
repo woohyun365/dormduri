@@ -106,6 +106,7 @@ describe('CurrentSeasonParticipantContextGuard', () => {
         gender: 'M',
         campus: 'CHUNCHEON',
         capabilities: [],
+        reconsentRequired: false,
       },
     };
 
@@ -147,6 +148,7 @@ describe('CurrentSeasonParticipantContextGuard', () => {
             actorType: 'USER',
             actorId: 'user-1',
             capabilities: [],
+            reconsentRequired: false,
           },
         }),
       ),
@@ -167,6 +169,7 @@ describe('CurrentSeasonParticipantContextGuard', () => {
             actorType: 'USER',
             actorId: 'user-1',
             capabilities: [],
+            reconsentRequired: false,
           },
         }),
       ),
@@ -189,6 +192,7 @@ describe('CurrentSeasonParticipantContextGuard', () => {
             actorType: 'USER',
             actorId: 'user-1',
             capabilities: [],
+            reconsentRequired: false,
           },
         }),
       ),

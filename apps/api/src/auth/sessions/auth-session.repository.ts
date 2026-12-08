@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
 import type { AuthClientKind } from '@repo/account-contract';
 import { PrismaService } from '../../platform/database/prisma.service.js';
+import { evaluateSessionReconsent, type SessionReconsentGate } from './session-reconsent.js';
 
 const authenticatedSessionSelect = {
   id: true,
@@ -9,6 +10,8 @@ const authenticatedSessionSelect = {
   sessionTokenExpiresAt: true,
   expiresAt: true,
   revokedAt: true,
+  reconsentRequired: true,
+  reconsentCheckAt: true,
   user: {
     select: {
       id: true,
@@ -56,7 +59,11 @@ export type RenewalSessionRecord = Prisma.AuthSessionGetPayload<{
 type AuthSessionClient =
   Pick<PrismaService, 'authSession'> | Pick<Prisma.TransactionClient, 'authSession'>;
 
-export type AuthSessionCreateClient = Pick<Prisma.TransactionClient, 'authSession'>;
+/** Session issue writes the session and reads the reconsent gate with one client (AU-R156). */
+export type AuthSessionIssueClient = Pick<
+  Prisma.TransactionClient,
+  'authSession' | 'legalDocumentVersion' | 'legalAcceptanceRecord'
+>;
 
 export interface AuthSessionCreateInput {
   sessionId: string;
@@ -104,11 +111,15 @@ export class AuthSessionRepository {
     return this.prisma.runSerializableTransaction(operation);
   }
 
-  createSession(input: AuthSessionCreateInput) {
-    return this.createSessionWithClient(this.prisma, input);
+  /** The client a session issue uses outside a caller's transaction. */
+  issueClient(): AuthSessionIssueClient {
+    return this.prisma;
   }
 
-  createSessionWithClient(client: AuthSessionCreateClient, input: AuthSessionCreateInput) {
+  createSessionWithClient(
+    client: Pick<Prisma.TransactionClient, 'authSession'>,
+    input: AuthSessionCreateInput & SessionReconsentGate,
+  ) {
     return client.authSession.create({
       data: {
         id: input.sessionId,
@@ -121,6 +132,8 @@ export class AuthSessionRepository {
         clientKind: input.clientKind,
         deviceName: input.deviceName,
         lastUsedAt: input.lastUsedAt,
+        reconsentRequired: input.reconsentRequired,
+        reconsentCheckAt: input.reconsentCheckAt,
       },
       select: { id: true },
     });
@@ -159,7 +172,7 @@ export class AuthSessionRepository {
 
   rotateRenewalToken(
     client: AuthSessionClient,
-    input: {
+    input: SessionReconsentGate & {
       sessionId: string;
       currentRefreshTokenHash: string;
       nextRenewalTokenHash: string;
@@ -187,6 +200,8 @@ export class AuthSessionRepository {
         sessionTokenHash: input.nextAccessTokenHash,
         sessionTokenExpiresAt: input.nextAccessTokenExpiresAt,
         lastUsedAt: input.databaseNow,
+        reconsentRequired: input.reconsentRequired,
+        reconsentCheckAt: input.reconsentCheckAt,
       },
     });
   }
@@ -203,6 +218,20 @@ export class AuthSessionRepository {
       where: { sessionTokenHash: tokenHash },
       select: { id: true },
     });
+  }
+
+  /**
+   * Reads the reconsent gate again for a session whose check time passed and stores the result on the session
+   * if it is not revoked (AU-R156).
+   */
+  async refreshReconsentGate(sessionId: string, userId: string): Promise<SessionReconsentGate> {
+    const databaseNow = await this.prisma.getDatabaseNow();
+    const gate = await evaluateSessionReconsent(this.prisma, userId, databaseNow);
+    await this.prisma.authSession.updateMany({
+      where: { id: sessionId, revokedAt: null },
+      data: gate,
+    });
+    return gate;
   }
 
   /** The member's active sessions, most recently used first. */

@@ -2,6 +2,7 @@ import { RequestMethod } from '@nestjs/common';
 import { AuthController } from '../../../src/auth/auth.controller.js';
 import { AUTH_CAPABILITIES } from '../../../src/auth/access/auth-capability.js';
 import {
+  AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
 } from '../../../src/auth/access/auth-access.decorator.js';
@@ -630,4 +631,22 @@ export const expectedRoutes: ExpectedRoute[] = [
   },
 ];
 
-export { AuthController, AUTH_ACCESS_METADATA_KEY, AUTH_REQUIRED_CAPABILITIES_METADATA_KEY };
+/**
+ * The routes a member who owes reconsent still reaches with a session (authentication AU-R156): reading the
+ * session, signing out, the reconsent routes and account deletion. Public routes resolve no session and are
+ * outside the gate.
+ */
+export const reconsentAllowedRoutes: readonly string[] = [
+  'GET auth/session',
+  'POST auth/logout',
+  'GET api/legal/consents/pending',
+  'POST api/legal/consents',
+  'POST api/users/me/delete',
+];
+
+export {
+  AuthController,
+  AUTH_ACCESS_METADATA_KEY,
+  AUTH_RECONSENT_ALLOWED_METADATA_KEY,
+  AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+};

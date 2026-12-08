@@ -156,6 +156,16 @@
   - `DELETE /auth/sessions/:sessionId`는 그 회원 자신의 끝나지 않은 다른 session만 끝낸다. 다른 회원의 session과 끝난 session은 404, 요청한 session은 409(로그아웃으로 끝냄)다. 끝난 기기는 다음 요청부터 다시 로그인해야 한다.
   - 한 회원의 모든 session을 끝내는 사용자 API command는 계정 상태를 바꾸지 않고 `SESSION_REVOKE_ALL` 보안 사건을 남긴다. 백오피스 사용자 운영이 그 command를 부르고, 운영자 조치의 감사는 백오피스가 남긴다.
 
+### 재동의 gate baseline
+
+- **AU-R156** 재동의 gate: 재동의를 빚진 회원([legal-basis.md LB-R11](./legal-basis.md)의 대기, 동의 기록이 없는 계정도 시행이 시작된 재동의 필요 판이 하나라도 있으면 대기)은 동의하기 전까지 사용자 API의 서비스 route를 쓰지 못한다.
+  - 로그인·가입·비밀번호 변경의 session 발급과 session 갱신이 Legal 대기 계산을 불러 session 행에 재동의 필요 여부와, 승인됐지만 아직 시행 전인 재동의 필요 판의 가장 이른 시행 시각을 적는다. 승인이 시행일 7일 이상 전이므로(LB-R10) 그 시각은 앞선 로그인·갱신 때 늘 알려져 있다.
+  - 요청 시각이 적힌 시행 시각을 지나면 그 요청의 인증 단계가 대기 계산을 다시 불러 표시와 다음 시각을 고친다. 그래서 시행 시각 직전에 갱신한 session도 access token 수명을 기다리지 않고 시행 뒤 첫 요청부터 걸린다.
+  - 전역 인증 guard는 표시된 session의 요청을 허용 목록 밖이면 403 `AUTH_RECONSENT_REQUIRED`로 거부한다. 허용 목록은 `GET /auth/session`, `POST /auth/logout`, `GET /api/legal/consents/pending`, `POST /api/legal/consents`, `POST /api/users/me/delete`이고, 인증 없이 도는 Public route(`POST /auth/renew-session` 포함)는 session을 읽지 않아 gate 밖이다.
+  - 로그인 성공 응답과 `GET /auth/session`의 인증된 응답은 `reconsentRequired`로 재동의 필요를 알려 BFF·화면이 재동의 화면으로 보낸다.
+  - 동의가 그 회원의 대기를 모두 비우면 같은 transaction에서 그 회원의 모든 session 표시를 지운다.
+  - 무인 합성 계정(배포 smoke·cron)의 gate 제외는 계정 종류가 생긴 뒤 더한다.
+
 ### Verification code/proof ACID baseline
 
 - **AU-R93** signup/reset verification code 발급은 `emailNormalized + purpose` 단위 advisory lock과 serializable transaction 안에서 기존 unconsumed code/proof를 consume 처리한 뒤 새 code를 생성한다. Reset code도 더 이상 insert-only path를 사용하지 않는다.
@@ -310,3 +320,4 @@
 | 2026-12-08 | 사용자 API session의 운영 capability(`admin:*`)와 그것으로만 열리던 운영 route를 지워 AU-R52·AU-R107을 사용자 API에 운영 capability가 없고 운영 기능·운영자 권한은 백오피스가 소유한다는 문장으로 고쳤다(Owner 확인)                                                                                                                                                                                                                                                    | #1151                           |
 | 2026-12-08 | `AU-R98`에 가입 재제출 예외를 더했다. 그 메일로 인증된 proof가 쓸 수 없게 됐고 그 메일 계정이 있으면(다른 탭이나 같은 proof의 동시 제출이 먼저 가입을 끝냄) 인증을 다시 요구하는 대신 `AUTH_EMAIL_ALREADY_REGISTERED`로 답한다(Owner 확인)                                                                                                                                                                                                                              | Auth 제품 완성                  |
 | 2026-12-08 | 세션 기기 목록 규칙 `AU-R155`(client 종류·기기 이름·마지막 사용 시각, 기기 목록과 다른 기기 종료, 한 회원의 모든 session 종료 command)를 더하고 `AU-R50` protected route 목록과 `AU-R106`의 `auth:session:revoke:self` 쓰임을 고쳤다(Owner 확인)                                                                                                                                                                                                                        |
+| 2026-12-08 | 재동의 gate 규칙 `AU-R156`(로그인·갱신 때 판정해 session에 표시, 시행 시각 뒤 첫 요청에서 다시 판정, 허용 목록 밖 403, 동의 뒤 표시 지움)을 더했다. 재동의 필요 판 승인의 회원 0명 검사는 이 gate로 거뒀다(Owner 확인)                                                                                                                                                                                                                                                  |

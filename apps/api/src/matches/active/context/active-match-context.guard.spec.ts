@@ -79,6 +79,7 @@ function makeActorRequest(
       gender: 'M',
       campus: 'CHUNCHEON',
       capabilities: [],
+      reconsentRequired: false,
     },
     params: { id: 'active-1' },
     ...overrides,

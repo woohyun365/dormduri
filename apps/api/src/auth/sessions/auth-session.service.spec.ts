@@ -38,6 +38,9 @@ describe('AuthSessionService', () => {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
     },
+    // The reconsent gate reads published legal versions and the member's consents (none here: not pending).
+    legalDocumentVersion: { findMany: vi.fn() },
+    legalAcceptanceRecord: { findMany: vi.fn() },
     getDatabaseNow: vi.fn(),
     runSerializableTransaction: vi.fn(),
   };
@@ -80,12 +83,16 @@ describe('AuthSessionService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.getDatabaseNow.mockResolvedValue(new Date('2026-04-23T00:00:00.000Z'));
+    prisma.legalDocumentVersion.findMany.mockResolvedValue([]);
+    prisma.legalAcceptanceRecord.findMany.mockResolvedValue([]);
     prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
         authSession: {
           findUnique: prisma.authSession.findUnique,
           updateMany: prisma.authSession.updateMany,
         },
+        legalDocumentVersion: prisma.legalDocumentVersion,
+        legalAcceptanceRecord: prisma.legalAcceptanceRecord,
       }),
     );
   });
@@ -175,7 +182,11 @@ describe('AuthSessionService', () => {
     expect(prepared.persistence).not.toHaveProperty('renewalToken');
 
     await service.appendPreparedSession(
-      { authSession: { create: transactionCreate } } as never,
+      {
+        authSession: { create: transactionCreate },
+        legalDocumentVersion: prisma.legalDocumentVersion,
+        legalAcceptanceRecord: prisma.legalAcceptanceRecord,
+      } as never,
       prepared,
     );
 
@@ -191,6 +202,8 @@ describe('AuthSessionService', () => {
         clientKind: 'WEB',
         deviceName: '알 수 없는 기기',
         lastUsedAt: new Date('2026-04-23T00:00:00.000Z'),
+        reconsentRequired: false,
+        reconsentCheckAt: null,
       },
       select: { id: true },
     });

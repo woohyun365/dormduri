@@ -24,6 +24,7 @@ import {
   apiSessionResponseSchema,
   browserSessionResolutionSchema,
   authSessionListResponseSchema,
+  AUTH_RECONSENT_REQUIRED_CODE,
 } from '@repo/account-contract';
 
 const UNSUPPORTED_SIGNUP_PROFILE_PAYLOAD = {
@@ -544,5 +545,45 @@ describe('auth shared contract guards', () => {
         sessions: [{ ...device, userAgent: 'Mozilla/5.0' }],
       }).success,
     ).toBe(false);
+  });
+
+  it('session·login 응답은 재동의 필요를 boolean으로 싣고 browser 결과에는 아직 싣지 않는다', () => {
+    const user = {
+      id: 'user-1',
+      email: 'student@kangwon.ac.kr',
+      nickname: '테스터',
+      gender: 'M',
+      campus: 'CHUNCHEON',
+    } as const;
+
+    expect(
+      apiSessionResponseSchema.parse({ authenticated: true, user, reconsentRequired: true }),
+    ).toEqual({ authenticated: true, user, reconsentRequired: true });
+    expect(
+      apiSessionResponseSchema.safeParse({ authenticated: true, user, reconsentRequired: 'yes' })
+        .success,
+    ).toBe(false);
+    expect(
+      apiSessionResponseSchema.safeParse({
+        authenticated: false,
+        reason: 'MISSING_TOKEN',
+        reconsentRequired: true,
+      }).success,
+    ).toBe(false);
+    expect(
+      loginResponseSchema.parse({
+        success: true,
+        accessToken: `v1.session-1.${'a'.repeat(43)}`,
+        reconsentRequired: false,
+      }),
+    ).toMatchObject({ reconsentRequired: false });
+    expect(
+      browserSessionResolutionSchema.safeParse({
+        status: 'authenticated',
+        user,
+        reconsentRequired: true,
+      }).success,
+    ).toBe(false);
+    expect(AUTH_RECONSENT_REQUIRED_CODE).toBe('AUTH_RECONSENT_REQUIRED');
   });
 });

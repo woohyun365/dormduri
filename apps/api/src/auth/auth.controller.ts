@@ -30,7 +30,12 @@ import {
 } from '@repo/account-contract';
 import { parseRequestBody } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
-import { OptionalAuth, Public, RequireCapability } from './access/auth-access.decorator.js';
+import {
+  AllowPendingReconsent,
+  OptionalAuth,
+  Public,
+  RequireCapability,
+} from './access/auth-access.decorator.js';
 import { AUTH_CAPABILITIES } from './access/auth-capability.js';
 import { CurrentAuthToken, CurrentUser } from './access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from './application/auth-actor-context.types.js';
@@ -92,6 +97,7 @@ export class AuthController {
 
   @Get('session')
   @OptionalAuth()
+  @AllowPendingReconsent()
   @HttpCode(200)
   async session(
     @CurrentAuthToken({ optional: true }) token: string | null,
@@ -190,6 +196,7 @@ export class AuthController {
 
   @Post('logout')
   @OptionalAuth()
+  @AllowPendingReconsent()
   @HttpCode(200)
   async logout(
     @CurrentAuthToken({ optional: true }) token: string | null,

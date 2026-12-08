@@ -36,8 +36,10 @@ vi.mock('@repo/database/sql', () => {
 import {
   AuthController,
   AUTH_ACCESS_METADATA_KEY,
+  AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
   expectedRoutes,
+  reconsentAllowedRoutes,
   type AccessMode,
   type ExpectedRoute,
 } from './auth-access-route-matrix.fixture.js';
@@ -108,6 +110,15 @@ function resolveCapabilities(controller: ExpectedRoute['controller'], handler: s
   ];
 }
 
+function allowsPendingReconsent(controller: ExpectedRoute['controller'], handler: string) {
+  const methodRef = getRouteHandler(controller, handler);
+  return (
+    ((Reflect.getMetadata(AUTH_RECONSENT_ALLOWED_METADATA_KEY, methodRef) as boolean | undefined) ??
+      (Reflect.getMetadata(AUTH_RECONSENT_ALLOWED_METADATA_KEY, controller) as
+        boolean | undefined)) === true
+  );
+}
+
 function getControllerPrototype(controller: ExpectedRoute['controller']) {
   return controller.prototype as unknown as Record<string, object | undefined>;
 }
@@ -147,5 +158,22 @@ describe('Auth access route matrix', () => {
       const handler = getRouteHandler(AuthController, route.handler);
       expect(Reflect.getOwnMetadata(AUTH_ACCESS_METADATA_KEY, handler)).toBeDefined();
     }
+  });
+
+  it('재동의를 빚진 회원이 session으로 닿는 route는 정한 허용 목록뿐이다', () => {
+    const methodName = (method: RequestMethod) => RequestMethod[method];
+    const allowed = expectedRoutes
+      .filter((route) => route.access !== 'public')
+      .filter((route) => allowsPendingReconsent(route.controller, route.handler))
+      .map((route) => `${methodName(route.method)} ${route.path}`)
+      .sort();
+
+    expect(allowed).toEqual([...reconsentAllowedRoutes].sort());
+    // The mark on a public route would mean nothing: those routes never resolve a session.
+    expect(
+      expectedRoutes
+        .filter((route) => route.access === 'public')
+        .filter((route) => allowsPendingReconsent(route.controller, route.handler)),
+    ).toEqual([]);
   });
 });

@@ -9,7 +9,7 @@ import type { AuthRequestContext } from '../domain/auth-request-context.js';
 import { CurrentSessionQuery } from './current-session.query.js';
 import { IssueSessionCommand } from './issue-session.command.js';
 import type { AuthSessionIssueResult, PreparedSessionIssue } from './issue-session.command.js';
-import type { AuthSessionCreateClient } from './auth-session.repository.js';
+import type { AuthSessionIssueClient } from './auth-session.repository.js';
 import { RenewSessionCommand } from './renew-session.command.js';
 import { LogoutSessionCommand } from './logout-session.command.js';
 import { ListSessionsQuery } from './list-sessions.query.js';
@@ -63,11 +63,11 @@ export class AuthSessionService {
     return this.issueSessionCommand.prepareSessionIssue(userId, rememberMe, requestContext);
   }
 
-  appendPreparedSession(
-    client: AuthSessionCreateClient,
+  async appendPreparedSession(
+    client: AuthSessionIssueClient,
     prepared: PreparedSessionIssue,
   ): Promise<void> {
-    return this.issueSessionCommand.appendPreparedSession(client, prepared);
+    await this.issueSessionCommand.appendPreparedSession(client, prepared);
   }
 
   renewSession(

@@ -421,7 +421,7 @@ describe('backoffice legal publication (OA-R9)', () => {
     );
   });
 
-  it('refuses significant and reconsent versions while a member can receive mail', async () => {
+  it('refuses significant versions but approves a reconsent version while a member can receive mail', async () => {
     expect(
       (
         await publish('PERSONAL_DATA_COLLECTION_USE_CONSENT', {
@@ -453,17 +453,13 @@ describe('backoffice legal publication (OA-R9)', () => {
       expect(significant.check).toEqual({ ok: false, reason: 'members_exist' });
       expect(significant.decision.status).toBe(409);
       await cancel(significant.request).expect(200);
+      // A general version that asks for reconsent is approved with members: the user API gate holds them back.
       const reconsent = await publish('PERSONAL_DATA_COLLECTION_USE_CONSENT', {
         consentRequired: true,
         proposedEffectiveDate: addDays(today, 7),
       });
-      expect(reconsent.check).toEqual({ ok: false, reason: 'members_exist' });
-      expect(reconsent.decision.status).toBe(409);
-      await cancel(reconsent.request).expect(200);
-      const general = await publish('PERSONAL_DATA_COLLECTION_USE_CONSENT', {
-        proposedEffectiveDate: addDays(today, 7),
-      });
-      expect(general.decision.status).toBe(200);
+      expect(reconsent.check).toEqual({ ok: true });
+      expect(reconsent.decision.status).toBe(200);
     } finally {
       await sandbox.admin.query(`DELETE FROM ${sandbox.table('User')} WHERE "id" = $1`, [userId]);
     }
