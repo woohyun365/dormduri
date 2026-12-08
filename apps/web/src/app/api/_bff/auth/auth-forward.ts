@@ -1,19 +1,17 @@
 import type { NextRequest } from 'next/server';
-import { getWebEnv } from '@/config/env';
-import {
-  buildBffUpstreamUrl,
-  filterForwardHeaderRecord,
-  normalizeForwardedClientIp,
-  readBffJsonResponse,
-} from '@/app/api/_bff/security';
 import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
+import { sendBffUpstreamRequest } from '@/app/api/_bff/forward';
 import {
   startBffReliabilityMeasurement,
   type BffReliabilityOutcome,
 } from '@/app/api/_bff/reliability';
+import {
+  buildUpstreamForwardHeaders,
+  filterForwardHeaderRecord,
+  readBffJsonResponse,
+} from '@/app/api/_bff/security';
 
 const ALLOWED_AUTH_METHODS = new Set(['GET', 'POST']);
-export const AUTH_BFF_DEFAULT_TIMEOUT_MS = 8_000;
 
 export type AuthUpstreamResponseSchema = {
   safeParse(
@@ -77,13 +75,6 @@ function buildSafeAuthForwardResult(
     json: { success: false, code },
     ...(failureKind ? { failureKind } : {}),
   };
-}
-
-function isAbortError(error: unknown) {
-  return (
-    (error instanceof DOMException && error.name === 'AbortError') ||
-    (error instanceof Error && error.name === 'AbortError')
-  );
 }
 
 function classifySafeJsonFailure(
@@ -152,7 +143,7 @@ export async function forwardAuthRequest(
   method: 'GET' | 'POST',
   path: string,
   body?: Record<string, unknown>,
-  init?: RequestInit,
+  init?: { headers?: HeadersInit; signal?: AbortSignal | null },
   options: AuthForwardOptions = {},
 ): Promise<AuthForwardResult> {
   const normalizedInitHeaders = normalizeHeaders(init?.headers);
@@ -187,65 +178,35 @@ export async function forwardAuthRequest(
     return complete(buildSafeAuthForwardResult('BFF_METHOD_NOT_ALLOWED', 405), 'client_error');
   }
 
-  let upstreamUrl: string;
-  try {
-    upstreamUrl = buildBffUpstreamUrl({
-      apiUpstreamUrl: getWebEnv().apiUpstreamUrl,
-      path,
-      allowedPathPrefix: '/auth',
-    });
-  } catch {
-    return complete(buildSafeAuthForwardResult('BFF_UPSTREAM_URL_INVALID'), 'invalid_config');
-  }
-
-  const { headers: initHeaders, ...restInit } = init ?? {};
-  const forwardedFor = normalizeForwardedClientIp(options.requestHeaders?.get('x-forwarded-for'));
-  const headers = filterForwardHeaderRecord(
-    {
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-      ...normalizeHeaders(initHeaders),
-      ...measurement.correlationHeaders,
-    },
-    { allowAuthorization: true },
-  );
-  if (forwardedFor) headers['x-forwarded-for'] = forwardedFor;
-
-  const abortController = new AbortController();
-  let timedOut = false;
-  const timeoutId = setTimeout(() => {
-    timedOut = true;
-    abortController.abort();
-  }, options.timeoutMs ?? AUTH_BFF_DEFAULT_TIMEOUT_MS);
-  const callerSignal = restInit.signal;
-  const abortFromCaller = () => abortController.abort(callerSignal?.reason);
-  if (callerSignal?.aborted) {
-    abortFromCaller();
-  } else {
-    callerSignal?.addEventListener('abort', abortFromCaller, { once: true });
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(upstreamUrl, {
-      ...restInit,
-      method,
-      headers,
-      ...(body ? { body: JSON.stringify(body) } : {}),
-      cache: 'no-store',
-      signal: abortController.signal,
-    });
-  } catch (error) {
-    if (timedOut) {
-      return complete(buildSafeAuthForwardResult('BFF_UPSTREAM_TIMEOUT', 504, 'timeout'));
+  const upstream = await sendBffUpstreamRequest({
+    method,
+    path,
+    allowedPathPrefix: '/auth',
+    headers: buildUpstreamForwardHeaders(
+      {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...normalizedInitHeaders,
+        ...measurement.correlationHeaders,
+      },
+      { requestHeaders: options.requestHeaders, allowAuthorization: true },
+    ),
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: init?.signal,
+    timeoutMs: options.timeoutMs,
+  });
+  if (!upstream.ok) {
+    switch (upstream.failure) {
+      case 'invalid-config':
+        return complete(buildSafeAuthForwardResult('BFF_UPSTREAM_URL_INVALID'), 'invalid_config');
+      case 'timeout':
+        return complete(buildSafeAuthForwardResult('BFF_UPSTREAM_TIMEOUT', 504, 'timeout'));
+      case 'aborted':
+        return complete(buildSafeAuthForwardResult('BFF_UPSTREAM_ABORTED', 503, 'aborted'));
+      case 'network':
+        return complete(buildSafeAuthForwardResult('BFF_UPSTREAM_NETWORK_ERROR', 503, 'network'));
     }
-    if (callerSignal?.aborted || isAbortError(error)) {
-      return complete(buildSafeAuthForwardResult('BFF_UPSTREAM_ABORTED', 503, 'aborted'));
-    }
-    return complete(buildSafeAuthForwardResult('BFF_UPSTREAM_NETWORK_ERROR', 503, 'network'));
-  } finally {
-    clearTimeout(timeoutId);
-    callerSignal?.removeEventListener('abort', abortFromCaller);
   }
+  const response = upstream.response;
 
   if (response.status >= 500) {
     const capacityResponse = await readPasswordHashCapacityResponse(response);
@@ -281,10 +242,6 @@ export async function forwardAuthRequest(
   }
 
   return complete(safeResult);
-}
-
-export function resolveTrustedForwardedFor(request: NextRequest): string | undefined {
-  return normalizeForwardedClientIp(request.headers.get('x-forwarded-for'));
 }
 
 export function getForwardHeaders(

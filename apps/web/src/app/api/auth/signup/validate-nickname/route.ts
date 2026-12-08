@@ -6,7 +6,7 @@ import {
   clearVerificationGrantCookie,
   createStrictForwardPostHandler,
   getVerificationGrantCookie,
-} from '@/auth/bff';
+} from '@/app/api/_bff/auth';
 
 export const POST = createStrictForwardPostHandler({
   path: '/auth/signup/validate-nickname',

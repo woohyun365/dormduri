@@ -2,20 +2,18 @@ import { NextRequest } from 'next/server';
 import { GET as getDevUsers } from '@/app/api/auth/dev-users/route';
 import { POST as postLogout } from '@/app/api/auth/logout/route';
 import { firstFetchInit, stubJsonFetch } from '@/test/bff-route';
+import { BFF_DEFAULT_TIMEOUT_MS } from '@/app/api/_bff/forward';
 import * as reliability from '@/app/api/_bff/reliability';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  AUTH_BFF_DEFAULT_TIMEOUT_MS,
   buildJsonResponse,
   forwardAuthRequest,
-  getAuthCookieNames,
   getForwardHeaders,
-  getVerificationGrantCookieName,
-  resolveTrustedForwardedFor,
-  setAuthCookie,
   setAuthTransportCookies,
   setVerificationGrantCookie,
-} from '@/auth/bff';
+} from '@/app/api/_bff/auth';
+import { getAuthCookieNames, setAuthCookie } from '@/app/api/_bff/auth/auth-cookies';
+import { getVerificationGrantCookieName } from '@/app/api/_bff/auth/auth-verification-grant-cookie';
 
 const ACCESS_TOKEN = `v1.session-access.${'c'.repeat(43)}`;
 const RENEWAL_TOKEN = `v1.session-renewal.${'d'.repeat(43)}`;
@@ -240,17 +238,6 @@ describe('auth BFF shared helpers', () => {
     });
   });
 
-  it('X-Forwarded-For chain은 마지막 IP도 신뢰하지 않고 생략한다', () => {
-    const request = new NextRequest('http://localhost/api/auth/session', {
-      headers: {
-        'x-forwarded-for': '198.51.100.99, 203.0.113.30',
-      },
-    });
-
-    expect(resolveTrustedForwardedFor(request)).toBeUndefined();
-    expect(getForwardHeaders(request)).toEqual({});
-  });
-
   it('buildJsonResponse는 token-like fields를 response body에서 제거한다', async () => {
     const response = buildJsonResponse(new Response('{}', { status: 400 }), {
       success: false,
@@ -407,7 +394,7 @@ describe('auth BFF shared helpers', () => {
       failureKind: 'timeout',
       json: { code: 'BFF_UPSTREAM_TIMEOUT' },
     });
-    expect(AUTH_BFF_DEFAULT_TIMEOUT_MS).toBe(8_000);
+    expect(BFF_DEFAULT_TIMEOUT_MS).toBe(8_000);
   });
 
   it('caller abort는 operation timeout과 구분한다', async () => {

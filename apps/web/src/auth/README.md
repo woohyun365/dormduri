@@ -1,7 +1,8 @@
 # Web Auth Boundary
 
 `apps/web/src/auth`는 Web 클라이언트의 auth feature boundary다.
-로그인, 회원가입, 비밀번호 재설정, auth API client, auth BFF helper, auth 전용 UI/hook/model을 소유한다.
+로그인, 회원가입, 비밀번호 재설정, auth API client, auth 전용 UI/hook/model을 소유한다.
+auth BFF helper는 BFF 공용 helper와 같은 층인 `apps/web/src/app/api/_bff/auth/`에 둔다.
 API/NestJS auth domain, DB/session/token/SES/Redis/BackOffice 구현은 이 경계의 소유 범위가 아니다.
 
 Migration history는 Git commit history에 남긴다.
@@ -13,7 +14,6 @@ Migration history는 Git commit history에 남긴다.
 apps/web/src/auth/
   README.md
   api/                 # browser-side auth API facade
-  bff/                 # App Router auth BFF helper facade
   server/              # RSC 전용 read-only session facade
   components/          # auth-only shared UI
     layout/             # state를 모르는 shared responsive frame/notice
@@ -31,7 +31,7 @@ apps/web/src/auth/
 ```
 
 내부 파일명은 리팩터링 과정에서 바뀔 수 있다.
-안정적으로 지켜야 하는 것은 `auth/api`, `auth/bff`, `auth/components`, `auth/hooks`, `auth/model`, `auth/flows/*`의 소유권과 import boundary다.
+안정적으로 지켜야 하는 것은 `auth/api`, `auth/components`, `auth/hooks`, `auth/model`, `auth/flows/*`의 소유권과 import boundary다.
 
 `CAMPUS_OPTIONS`는 signup/account identity UI data이므로 `src/auth/flows/signup/model/campus-options.ts`에 둔다.
 
@@ -57,7 +57,6 @@ External Web features should consume auth through a small public facade:
 
 Private implementation areas should not be deep-imported by non-auth features:
 
-- `@/auth/bff/*`
 - `@/auth/server/*` (the public `@/auth/server` facade is the only external server import)
 - `@/auth/flows/*/components/*`
 - `@/auth/flows/*/hooks/*`
@@ -65,9 +64,13 @@ Private implementation areas should not be deep-imported by non-auth features:
 - `@/auth/components/*` except through an auth-owned facade if one is added.
 
 External browser consumers use public facades instead of deep private paths.
-App Router auth route adapters are the only non-auth files allowed to import the private `@/auth/bff` facade.
+Only App Router auth route adapters (`app/api/auth/**/route.ts`) import the auth BFF, and only through the facade
+`@/app/api/_bff/auth`, never a file under it; auth UI code and other routes never import it.
+The shared upstream core `sendBffUpstreamRequest` (`app/api/_bff/forward.ts`) is called only by the generic forward
+helper and `forwardAuthRequest`, which check the method and filter headers before it; the boundary test pins those two callers.
 App Router page adapters may import their single route client entrypoint under `@/auth/flows/*/*PageClient`.
-`auth/bff/index.ts`는 route adapter가 실제 사용하는 helper만 명시적으로 export한다.
+`app/api/_bff/auth/index.ts`는 route adapter가 실제 사용하는 helper만 명시적으로 export하고, boundary test가 그 이름 목록을
+정확히 단언한다.
 wildcard export와 route 미사용 transport type export는 허용하지 않는다.
 
 ## App Router exception
@@ -87,7 +90,7 @@ Final shape should be:
 app/login/page.tsx -> auth/flows/login/LoginPageClient
 app/signup/page.tsx -> auth/flows/signup/SignupPageClient
 app/password-reset/page.tsx -> auth/flows/password-reset/PasswordResetPageClient
-app/api/auth/<route>/route.ts -> auth/bff helpers + route-local schema/policy
+app/api/auth/<route>/route.ts -> app/api/_bff/auth helpers + route-local schema/policy
 ```
 
 Route handlers must preserve upstream status, `Retry-After`, cookie mutation, and token-like response redaction.
@@ -100,17 +103,17 @@ set cookies, expose tokens, or turn transport/schema/timeout failures into logou
 material renders a token-free client recovery boundary; the existing response-capable auth BFF remains
 the sole renewal/cleanup owner. Requests with no auth material redirect before private content.
 
-## Blocked compatibility surfaces
+## Removed compatibility surfaces
 
 The final auth boundary does not keep compatibility re-export files only to preserve old import paths.
-Architecture guard keeps these paths/imports blocked:
+The removed surfaces and their owners (no test keeps them absent; Git history keeps the old files):
 
-| Blocked surface                           | Replacement / owner                                                 |
+| Removed surface                           | Replacement / owner                                                 |
 | ----------------------------------------- | ------------------------------------------------------------------- |
 | `src/api/auth.ts`, `@/api/auth`           | `src/auth/api/*`, `@/auth/api`                                      |
-| `src/app/api/auth/_shared.ts`             | `src/auth/bff/*`                                                    |
-| `src/app/api/auth/_post-route.ts`         | `src/auth/bff/*`                                                    |
-| `src/app/api/auth/_request-guard.ts`      | `src/auth/bff/*`                                                    |
+| `src/app/api/auth/_shared.ts`             | `src/app/api/_bff/auth/*`                                           |
+| `src/app/api/auth/_post-route.ts`         | `src/app/api/_bff/auth/*`                                           |
+| `src/app/api/auth/_request-guard.ts`      | `src/app/api/_bff/auth/*`                                           |
 | `src/components/AuthHeader.tsx`           | `src/auth/components/*`                                             |
 | `src/components/auth/*`                   | `src/auth/components/*`                                             |
 | `src/hooks/useCurrentUser.ts`             | `src/auth/hooks/useAuthSession.ts`                                  |
@@ -197,6 +200,7 @@ Auth regression suites:
 ```bash
 pnpm --dir apps/web exec vitest run \
   src/app/api/auth/__tests__ \
+  src/app/api/_bff/auth \
   src/auth/api \
   src/auth/hooks \
   src/auth/components \
@@ -224,10 +228,10 @@ Full API-backed signup/reset journeys belong to a separate full-stack E2E lane.
 Broader verification when auth boundary or route behavior changes:
 
 ```bash
-pnpm --dir apps/web exec eslint src/auth src/app/api/auth src/app/login/page.tsx src/app/signup/page.tsx src/app/password-reset/page.tsx src/app/main
+pnpm --dir apps/web exec eslint src/auth src/app/api/auth src/app/api/_bff/auth src/app/login/page.tsx src/app/signup/page.tsx src/app/password-reset/page.tsx src/app/main
 pnpm web:typecheck
 pnpm api:typecheck
-pnpm exec prettier --check --ignore-unknown apps/web/src/auth apps/web/src/app/api/auth
+pnpm exec prettier --check --ignore-unknown apps/web/src/auth apps/web/src/app/api/auth apps/web/src/app/api/_bff/auth
 git diff --check
 ```
 
@@ -235,8 +239,7 @@ git diff --check
 
 #260 can be considered close-ready when these final boundary checks pass:
 
-- root auth API/component/hook/constant/flow compatibility surfaces are absent.
-- non-auth code cannot deep-import private auth BFF or flow internals.
+- only auth route adapters import the auth BFF, through its facade, and non-auth code cannot deep-import flow internals.
 - App Router entries stay thin and are the only allowed framework exceptions.
 - auth session hook returns account identity only and does not synthesize Main/profile/season view models.
 - Web-only smoke proves public auth route shells and unauthenticated `/main` redirect.

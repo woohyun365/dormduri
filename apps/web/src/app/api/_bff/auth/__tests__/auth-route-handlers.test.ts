@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { changePasswordResponseSchema } from '@repo/account-contract';
-import { createAuthenticatedForwardPostHandler } from '@/auth/bff';
+import { createAuthenticatedForwardPostHandler } from '@/app/api/_bff/auth';
 
 const CURRENT_ACCESS_TOKEN = `v1.session-current-access.${'c'.repeat(43)}`;
 const ROTATED_ACCESS_TOKEN = `v1.session-rotated-access.${'a'.repeat(43)}`;
