@@ -16,6 +16,7 @@ import {
   expireDuePendingRequests,
   lockRequestRow,
 } from './match-request-locks.js';
+import { hasActiveBlockBetweenUsers } from './match-request-block-relation.js';
 import { matchRequestSummarySelect, type MatchRequestRecord } from './match-request.select.js';
 import {
   resolveMatchRequestAcceptancePrecondition,
@@ -239,6 +240,13 @@ export class MatchRequestAcceptanceRepository {
         redactedAt: null,
       },
     });
+    // A pending request can outlive a block (one created before this check existed). Accepting it would match two
+    // members the policy keeps apart, so the re-check closes it like the block side effect would have.
+    const activeBlockBetweenUsers = await hasActiveBlockBetweenUsers(
+      tx,
+      request.requesterParticipant.userId,
+      request.receiverParticipant.userId,
+    );
     const operation = request.requesterParticipant.dormitoryId
       ? seasonContext.operatedDormitories.find(
           (item) =>
@@ -255,6 +263,7 @@ export class MatchRequestAcceptanceRepository {
       seasonMatching: seasonContext.state === 'SEASON_MATCHING',
       roomSelectionOpen: operation ? formatKstDate(now) <= operation.roomSelectionDate : false,
       registrationSnapshotCount,
+      activeBlockBetweenUsers,
     });
   }
 

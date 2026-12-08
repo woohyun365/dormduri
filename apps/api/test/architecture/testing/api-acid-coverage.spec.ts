@@ -281,9 +281,10 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageRefs: [
       'src/matches/requests/commands/match-request-command-flow.spec.ts',
       'test/integration/matches/matches.integration.spec.ts',
+      'test/integration/matches/match-request-block.integration.spec.ts',
     ],
     rationale:
-      'request accept는 competing accept/terminal transition race를 transaction 안에서 닫는다.',
+      'request accept는 competing accept/terminal transition race를 transaction 안에서 닫고, lock 뒤 두 참가자 사이 활성 차단을 다시 확인한다.',
   }),
   entry({
     path: 'src/matches/requests/commands/create-match-request.command.ts',
@@ -292,9 +293,10 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageRefs: [
       'src/matches/requests/commands/match-request-command-flow.spec.ts',
       'test/integration/matches/matches.integration.spec.ts',
+      'test/integration/matches/match-request-block.integration.spec.ts',
     ],
     rationale:
-      'request create는 participant visibility/eligibility를 mutation 직전에 다시 확인한다.',
+      'request create는 participant visibility/eligibility와 두 사용자 사이 활성 차단을 mutation 직전에 다시 확인한다.',
   }),
   entry({
     path: 'src/matches/requests/commands/resolve-terminal-match-request.command.ts',

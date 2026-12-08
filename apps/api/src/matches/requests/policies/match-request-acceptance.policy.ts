@@ -19,6 +19,7 @@ export interface MatchRequestAcceptancePreconditionInput {
   seasonMatching: boolean;
   roomSelectionOpen: boolean;
   registrationSnapshotCount: number;
+  activeBlockBetweenUsers: boolean;
 }
 
 export type MatchRequestAcceptancePreconditionResult =
@@ -71,7 +72,8 @@ export function resolveMatchRequestAcceptancePrecondition(
     !input.sameDormitory ||
     !input.seasonMatching ||
     !input.roomSelectionOpen ||
-    input.registrationSnapshotCount !== 2
+    input.registrationSnapshotCount !== 2 ||
+    input.activeBlockBetweenUsers
   ) {
     return { kind: 'TERMINAL', terminalReason: 'MATCH_PRECONDITION_FAILED' };
   }

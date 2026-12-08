@@ -61,6 +61,7 @@ describe('match request creation policy', () => {
         operationOperated: true,
         roomSelectionOpen: true,
         registrationSnapshotCount: 2,
+        activeBlockBetweenUsers: false,
       }),
     ).toBe(true);
     expect(
@@ -72,6 +73,19 @@ describe('match request creation policy', () => {
         operationOperated: true,
         roomSelectionOpen: true,
         registrationSnapshotCount: 2,
+        activeBlockBetweenUsers: false,
+      }),
+    ).toBe(false);
+    expect(
+      canPersistPreparedMatchRequest({
+        requesterReady: true,
+        receiverReady: true,
+        requesterDormitoryId: 'dasan',
+        receiverDormitoryId: 'dasan',
+        operationOperated: true,
+        roomSelectionOpen: true,
+        registrationSnapshotCount: 2,
+        activeBlockBetweenUsers: true,
       }),
     ).toBe(false);
   });
