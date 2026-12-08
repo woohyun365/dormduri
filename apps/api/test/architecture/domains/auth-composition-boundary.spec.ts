@@ -52,7 +52,6 @@ describe('Auth composition boundary', () => {
 
     expect(source).not.toContain('@Global');
     expect(exportsBlock).toContain('AuthOperationalCleanupService');
-    expect(exportsBlock).not.toContain('AuthOperationsHealthService');
     expect(exportsBlock).not.toContain('AuthCleanupMetricsService');
   });
 });

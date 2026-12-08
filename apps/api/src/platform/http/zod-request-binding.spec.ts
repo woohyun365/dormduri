@@ -19,6 +19,7 @@ import { DormitoriesController } from '../../dormitories/dormitories.controller.
 import { DormitoriesService } from '../../dormitories/application/dormitories.service.js';
 import { AuthActorContextResolver } from '../../auth/application/auth-actor-context.resolver.js';
 import { AuthenticatedUserGuard } from '../../auth/access/authenticated-user.guard.js';
+import { AUTH_CAPABILITIES } from '../../auth/access/auth-capability.js';
 import { CurrentAuthToken, CurrentUser } from '../../auth/access/authenticated-user.decorator.js';
 import {
   OptionalAuth,
@@ -88,7 +89,7 @@ class DecoratorProbeController {
     return body;
   }
 
-  @RequireCapability('admin:support:reply')
+  @RequireCapability(AUTH_CAPABILITIES.USER_UPDATE_SELF)
   @Post('capability')
   capability(@Body(probeBodyPipe) body: unknown, @CurrentUser() user: unknown) {
     probeHandler(user, body);

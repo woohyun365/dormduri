@@ -22,7 +22,6 @@ import { SupportController } from '../../../src/support/support.controller.js';
 import { ProfilesController } from '../../../src/profiles/profiles.controller.js';
 import { RoommateSearchController } from '../../../src/roommate-search/roommate-search.controller.js';
 import { SeasonsController } from '../../../src/seasons/seasons.controller.js';
-import { SeasonsOperationsController } from '../../../src/seasons/operations/seasons-operations.controller.js';
 import {
   CurrentSeasonParticipationController,
   CurrentSeasonProfileController,
@@ -195,30 +194,6 @@ export const expectedRoutes: ExpectedRoute[] = [
     method: RequestMethod.GET,
     path: 'api/seasons/current',
     access: 'public',
-  },
-  {
-    controller: SeasonsOperationsController,
-    handler: 'updateSchedule',
-    method: RequestMethod.PATCH,
-    path: 'api/campuses/:campusCode/seasons/:seasonId/schedule',
-    access: 'protected',
-    capabilities: ['admin:season:operations:write'],
-  },
-  {
-    controller: SeasonsOperationsController,
-    handler: 'updateOverride',
-    method: RequestMethod.PATCH,
-    path: 'api/campuses/:campusCode/seasons/:seasonId/override',
-    access: 'protected',
-    capabilities: ['admin:season:operations:write'],
-  },
-  {
-    controller: SeasonsOperationsController,
-    handler: 'clearOverride',
-    method: RequestMethod.DELETE,
-    path: 'api/campuses/:campusCode/seasons/:seasonId/override',
-    access: 'protected',
-    capabilities: ['admin:season:operations:write'],
   },
   {
     controller: DormitoriesController,
@@ -530,38 +505,6 @@ export const expectedRoutes: ExpectedRoute[] = [
     method: RequestMethod.POST,
     path: 'api/support/tickets/:ticketId/messages',
     access: 'protected',
-  },
-  {
-    controller: SupportController,
-    handler: 'listOperationTickets',
-    method: RequestMethod.GET,
-    path: 'api/operations/support/tickets',
-    access: 'protected',
-    capabilities: ['admin:support:read'],
-  },
-  {
-    controller: SupportController,
-    handler: 'getOperationTicket',
-    method: RequestMethod.GET,
-    path: 'api/operations/support/tickets/:ticketId',
-    access: 'protected',
-    capabilities: ['admin:support:read'],
-  },
-  {
-    controller: SupportController,
-    handler: 'replyAsOperator',
-    method: RequestMethod.POST,
-    path: 'api/operations/support/tickets/:ticketId/replies',
-    access: 'protected',
-    capabilities: ['admin:support:reply'],
-  },
-  {
-    controller: SupportController,
-    handler: 'resolveAsOperator',
-    method: RequestMethod.POST,
-    path: 'api/operations/support/tickets/:ticketId/resolve',
-    access: 'protected',
-    capabilities: ['admin:support:resolve'],
   },
 
   {

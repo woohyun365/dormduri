@@ -6,11 +6,8 @@
 
 외부 domain production code는 seasons 내부 runtime/operations 구현을 직접 import하지 않는다. 현재 시즌 문맥이 필요한 도메인은 기본적으로 `SEASON_CONTEXT_PORT` / `SeasonContextPort`를 사용한다. 단, campus 운영 여부와 current season context를 함께 projection해야 하는 read-model/policy path는 stable helper `runtime/campus-service-state.query.ts`만 직접 사용할 수 있다.
 
-- `SeasonsModule`: public current season route, operations route, runtime/cache/operations provider wiring을 제공한다.
+- `SeasonsModule`: public current season route와 runtime/cache/operations provider wiring을 제공한다. 사용자 API에는 시즌 운영 route가 없다.
 - `GET /api/seasons/current?campus=...`: 운영 캠퍼스의 사용자용 current season snapshot을 반환한다.
-- `PATCH /api/campuses/:campusCode/seasons/:seasonId/schedule`: `admin:season:operations:write` capability가 있는 운영 actor만 특정 campus의 season schedule을 optimistic concurrency로 수정한다.
-- `PATCH /api/campuses/:campusCode/seasons/:seasonId/override`: 특정 campus의 운영 override state/window/reason을 optimistic concurrency로 설정한다.
-- `DELETE /api/campuses/:campusCode/seasons/:seasonId/override`: 특정 campus의 override를 해제하고 audit event를 남긴다.
 - `SEASON_CONTEXT_PORT`: 외부 도메인의 public season context port다. current season context/state와 dormitory match window read만 제공한다.
 - `SeasonsService`: `application/` 내부 controller-facing facade이자 `SeasonContextPort` 구현체다. 외부 도메인의 concrete dependency가 아니다.
 - shared season contract는 `packages/shared/src/season/{runtime,operations,participation}/**`가 canonical owner이며 public import는 `@repo/shared/season`과 granular `@repo/shared/season/*`만 사용한다.
@@ -31,7 +28,7 @@
 - `errors/`: user-facing seasons error contract. Controller/operations command가 같은 error mapper를 공유한다.
 - `ports/`: 외부 도메인-facing season context port와 current season context type/helper export surface. 외부 도메인은 `runtime/`을 직접 import하지 않는다.
 - `runtime/`: current season context query, campus service-state query, dormitory match window query, Prisma repository, season state policy, current season response mapper, normalized runtime row type. 대부분 Seasons module 내부 구현 상세이며, `campus-service-state.query.ts`만 users current-user projection과 profile/social-safety read-model policy의 stable cross-domain helper로 허용한다.
-- `operations/`: schedule/override admin API controller, command, repository, audit repository, mapper, validation policy와 `SeasonOperationalMetricsService`를 소유한다. `season-metric.definitions.ts`는 같은 SeasonsModule에서 기록하는 runtime current-query와 operations metric의 module-level catalog다. Mutation과 audit append는 같은 transaction 안에서 수행한다.
+- `operations/`: schedule/override command, repository, audit repository, mapper, validation policy와 `SeasonOperationalMetricsService`를 소유한다. 사용자 session은 운영 권한을 주지 않아 이 command를 부르는 HTTP route가 없고, 운영 경로는 백오피스가 운영자 신원·권한·감사와 함께 둔다. `season-metric.definitions.ts`는 같은 SeasonsModule에서 기록하는 runtime current-query와 operations metric의 module-level catalog다. Mutation과 audit append는 같은 transaction 안에서 수행한다.
 - `cache/`: request/method-level current season context memoization helper. Cache instance를 명시적으로 넘긴 logical operation 안에서만 재사용하며 process/Redis cache가 아니다.
 - `contracts/`: shared season contract behavior regression spec. Shared package layout fitness는 `apps/api/src/architecture/contracts/layout/season-shared-contract-layout.spec.ts`가 소유한다.
 - `platform/time/kst-date.ts`: season-neutral KST local-date helper. `season.utils.ts` root forwarding file은 두지 않는다.
@@ -42,11 +39,11 @@
 - Upcoming season row만 있는 경우 사용자용 current season은 `null`이다.
 - 비운영 캠퍼스는 사용자용 current season 리소스를 제공하지 않는다.
 - Override는 current state 계산에만 영향을 준다. Schedule, operated dormitory, history, audit source-of-truth를 대체하지 않는다.
-- Operations mutation은 route `campusCode + seasonId`를 모두 검증하며, `seasonId` 단독으로 다른 campus season을 수정하지 않는다.
+- Operations mutation은 `campusCode + seasonId`를 모두 검증하며, `seasonId` 단독으로 다른 campus season을 수정하지 않는다.
 - Operations audit payload는 operation 대상 `campusCode`, actor id/capability snapshot, changed field, before/after season snapshot만 저장하고 session/gender 같은 불필요한 actor metadata를 남기지 않는다.
 - Metric/log payload는 actor/session/reason/snapshot 원문을 포함하지 않는다. Structured payload는 `action`, `campusCode`, `outcome`, `recordedAt` allowlist만 허용한다.
 - Redis/process-wide cache는 현재 source-of-truth나 기본 cache strategy가 아니다. 관측된 병목이 제품 운영 조건으로 확정될 때 seasons cache owner가 다룬다.
-- `/health/seasons` 같은 상세 운영 endpoint는 public endpoint로 추가하지 않는다. 필요하면 protected capability route가 소유한다.
+- `/health/seasons` 같은 상세 운영 endpoint는 사용자 API에 추가하지 않는다. 필요하면 백오피스가 소유한다.
 - BackOffice UI는 seasons API module 범위가 아니다.
 - 새 `forwardRef()`로 boundary 문제를 봉합하지 않는다.
 - seasons API module은 Web rendering/hook/page/component를 소유하지 않는다.

@@ -46,15 +46,16 @@
 
 ## API/access baseline
 
-| API                                                              | access                  | 정책                                                                                                                                |
-| ---------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/support/faq`, `GET /api/support/faq/:articleId`        | public                  | `published=true` FAQ만 반환하고 unpublished article은 숨긴다. `surface` query가 있으면 해당 공개 노출 위치에 배치된 FAQ만 반환한다. |
-| `POST /api/support/tickets`                                      | protected               | 본인 ticket 생성 + 첫 사용자 메시지를 같은 transaction으로 기록한다.                                                                |
-| `GET /api/support/tickets`, `GET /api/support/tickets/:ticketId` | protected               | 본인 ticket만 list/detail 조회할 수 있다.                                                                                           |
-| `POST /api/support/tickets/:ticketId/messages`                   | protected               | `CLOSED`가 아니면 본인 follow-up을 append하고 `WAITING_OPERATOR`로 전환한다.                                                        |
-| `GET /api/operations/support/tickets*`                           | `admin:support:read`    | 운영 queue/detail read. BackOffice UI가 아니라 backend protected API다.                                                             |
-| `POST /api/operations/support/tickets/:ticketId/replies`         | `admin:support:reply`   | 운영자 답변 메시지를 append하고 `WAITING_USER`/`RESOLVED`/`CLOSED`로 전환한다.                                                      |
-| `POST /api/operations/support/tickets/:ticketId/resolve`         | `admin:support:resolve` | 메시지 추가 없이 `RESOLVED`/`CLOSED` 상태로 수렴한다.                                                                               |
+| API                                                              | access    | 정책                                                                                                                                |
+| ---------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/support/faq`, `GET /api/support/faq/:articleId`        | public    | `published=true` FAQ만 반환하고 unpublished article은 숨긴다. `surface` query가 있으면 해당 공개 노출 위치에 배치된 FAQ만 반환한다. |
+| `POST /api/support/tickets`                                      | protected | 본인 ticket 생성 + 첫 사용자 메시지를 같은 transaction으로 기록한다.                                                                |
+| `GET /api/support/tickets`, `GET /api/support/tickets/:ticketId` | protected | 본인 ticket만 list/detail 조회할 수 있다.                                                                                           |
+| `POST /api/support/tickets/:ticketId/messages`                   | protected | `CLOSED`가 아니면 본인 follow-up을 append하고 `WAITING_OPERATOR`로 전환한다.                                                        |
+
+**SC-R1** 운영 queue 조회·답변·해결은 사용자 API route가 없다. 사용자 session은 운영 권한을 주지 않고, 운영 경로는 백오피스가
+운영자 신원·권한·감사와 함께 둔다. 그 경로에서 운영자 답변은 답변 메시지를 append하고 ticket을 `WAITING_USER`·`RESOLVED`·`CLOSED`
+가운데 하나로 전환하며, 해결은 메시지 없이 `RESOLVED`·`CLOSED`로 수렴한다.
 
 ## Appeal policy
 
@@ -121,3 +122,4 @@ MVP의 사용자 통지는 in-app notification이 primary다. Push와 native ema
 | 2026-06-08 | support ticket/FAQ backend route, capability, self-only access, notification writer 구현 기준을 반영했다 | #79 / #220        |
 | 2026-06-22 | FAQ 공개 surface placement 기준을 추가해 Landing 노출과 support center 노출을 분리했다                   | Landing FAQ       |
 | 2026-07-08 | 신고 처리 결과 이의 경로를 `APPEAL` + `REPORT_RESULT`로 명시하고, 텍스트-only 이의 신청 범위를 추가했다  | #263 / #264       |
+| 2026-12-08 | 운영 문의 route 행을 API 표에서 빼고 SC-R1(운영 경로는 백오피스, 답변·해결 상태 전환)을 두었다           | #1151             |

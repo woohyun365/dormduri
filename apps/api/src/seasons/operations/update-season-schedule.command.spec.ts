@@ -5,7 +5,7 @@ const actor = {
   id: 'admin-user-1',
   email: 'admin@example.com',
   campus: 'CHUNCHEON',
-  capabilities: ['admin:season:operations:write'],
+  capabilities: ['user:update:self'],
 } as const;
 
 const beforeSeason = {

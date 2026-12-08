@@ -7,7 +7,8 @@ export const AUTH_CAPABILITIES = {
 
 export type AuthSelfServiceCapability = (typeof AUTH_CAPABILITIES)[keyof typeof AUTH_CAPABILITIES];
 
-export type AuthCapability = AuthSelfServiceCapability | `admin:${string}`;
+// User API sessions carry self-service capabilities only. Operator capabilities belong to the back office.
+export type AuthCapability = AuthSelfServiceCapability;
 
 export const SELF_SERVICE_AUTH_CAPABILITIES = Object.freeze([
   AUTH_CAPABILITIES.USER_READ_SELF,

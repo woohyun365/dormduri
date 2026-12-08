@@ -9,7 +9,6 @@ import { SeasonOperationalMetricsService } from './operations/season-operational
 import { SEASON_METRIC_DEFINITIONS } from './operations/season-metric.definitions.js';
 import { SeasonOperationsAuditRepository } from './operations/season-operations-audit.repository.js';
 import { SeasonOperationsRepository } from './operations/season-operations.repository.js';
-import { SeasonsOperationsController } from './operations/seasons-operations.controller.js';
 import { UpdateSeasonOverrideCommand } from './operations/update-season-override.command.js';
 import { UpdateSeasonScheduleCommand } from './operations/update-season-schedule.command.js';
 import { CurrentSeasonContextQuery } from './runtime/current-season-context.query.js';
@@ -21,7 +20,7 @@ import { SeasonRuntimeRepository } from './runtime/season-runtime.repository.js'
     PrismaModule,
     DomainMetricDefinitionsModule.register('seasons', SEASON_METRIC_DEFINITIONS),
   ],
-  controllers: [SeasonsController, SeasonsOperationsController],
+  controllers: [SeasonsController],
   providers: [
     SeasonsService,
     SeasonRuntimeRepository,
