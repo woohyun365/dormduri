@@ -1,10 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import {
-  BadRequestException,
-  type INestApplication,
-  type PipeTransform,
-  type Type,
-} from '@nestjs/common';
+import { type INestApplication, type PipeTransform, type Type } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
 import { HttpAdapterHost, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -45,10 +40,6 @@ import { CurrentUserController } from './profiles/current-user/current-user.cont
 import { CurrentUserService } from './profiles/current-user/current-user.service.js';
 import { SeasonsController } from './seasons/seasons.controller.js';
 import { SeasonsService } from './seasons/application/seasons.service.js';
-import { SeasonsOperationsController } from './seasons/operations/seasons-operations.controller.js';
-import { UpdateSeasonScheduleCommand } from './seasons/operations/update-season-schedule.command.js';
-import { UpdateSeasonOverrideCommand } from './seasons/operations/update-season-override.command.js';
-import { ClearSeasonOverrideCommand } from './seasons/operations/clear-season-override.command.js';
 import { BlockController } from './social-safety/blocks/block.controller.js';
 import { BlockService } from './social-safety/blocks/application/block.service.js';
 import { BookmarkController } from './social-safety/bookmarks/bookmark.controller.js';
@@ -67,15 +58,7 @@ const actor = {
   sessionId: 'session-1',
   campus: 'CHUNCHEON',
   gender: 'M',
-  capabilities: [
-    'user:read:self',
-    'user:update:self',
-    'auth:password:change:self',
-    'admin:support:read',
-    'admin:support:reply',
-    'admin:support:resolve',
-    'admin:season:operations:write',
-  ],
+  capabilities: ['user:read:self', 'user:update:self', 'auth:password:change:self'],
 };
 const authContext = { requestIp: '127.0.0.1', userAgent: 'rollout-test' };
 const signupBody = {
@@ -131,7 +114,6 @@ const profileBody = {
   },
   additional: { grade: '2', mbti: 'ISTJ' },
 };
-const expectedUpdatedAt = '2026-09-01T00:00:00.000Z';
 const providers = new Map<Type<unknown>, Record<string, Mock>>();
 function service(type: Type<unknown>, method: string) {
   let value = providers.get(type);
@@ -336,45 +318,6 @@ row(
   { invalidPath: '/api/support/tickets/%20' },
 );
 row(
-  SupportController,
-  'listOperationTickets',
-  'get',
-  '/api/operations/support/tickets',
-  SupportService,
-  [{ limit: 20 }],
-);
-row(
-  SupportController,
-  'getOperationTicket',
-  'get',
-  '/api/operations/support/tickets/%20ticket-1%20',
-  SupportService,
-  ['ticket-1'],
-  { invalidPath: '/api/operations/support/tickets/%20' },
-);
-row(
-  SupportController,
-  'replyAsOperator',
-  'post',
-  '/api/operations/support/tickets/%20ticket-1%20/replies',
-  SupportService,
-  [actor, 'ticket-1', { body: 'hello', status: 'WAITING_USER' }],
-  {
-    body: { body: ' hello ' },
-    invalidPath: '/api/operations/support/tickets/%20/replies',
-    coupled: true,
-  },
-);
-row(
-  SupportController,
-  'resolveAsOperator',
-  'post',
-  '/api/operations/support/tickets/%20ticket-1%20/resolve',
-  SupportService,
-  [actor, 'ticket-1', { status: 'RESOLVED' }],
-  { body: {}, invalidPath: '/api/operations/support/tickets/%20/resolve', coupled: true },
-);
-row(
   LegalController,
   'getActiveDocument',
   'get',
@@ -452,70 +395,6 @@ row(
   SeasonsService,
   ['CHUNCHEON'],
   { invalidPath: '/api/seasons/current' },
-);
-row(
-  SeasonsOperationsController,
-  'updateSchedule',
-  'patch',
-  '/api/campuses/CHUNCHEON/seasons/%20/schedule',
-  UpdateSeasonScheduleCommand,
-  [
-    'CHUNCHEON',
-    ' ',
-    {
-      expectedUpdatedAt,
-      preparationStartDate: '2026-09-01',
-      matchingStartDate: '2026-09-02',
-      seasonEndDate: '2026-12-31',
-      name: 'name',
-    },
-    actor,
-  ],
-  {
-    body: {
-      expectedUpdatedAt,
-      preparationStartDate: '2026-09-01',
-      matchingStartDate: '2026-09-02',
-      seasonEndDate: '2026-12-31',
-      name: ' name ',
-    },
-    invalidPath: '/api/campuses/WRONG/seasons/%20/schedule',
-    coupled: true,
-  },
-  'execute',
-);
-row(
-  SeasonsOperationsController,
-  'updateOverride',
-  'patch',
-  '/api/campuses/CHUNCHEON/seasons/%20/override',
-  UpdateSeasonOverrideCommand,
-  [
-    'CHUNCHEON',
-    ' ',
-    { expectedUpdatedAt, state: 'SEASON_OPEN', reason: 'reason', startsAt: null },
-    actor,
-  ],
-  {
-    body: { expectedUpdatedAt, state: 'SEASON_OPEN', reason: ' reason ', startsAt: null },
-    invalidPath: '/api/campuses/WRONG/seasons/%20/override',
-    coupled: true,
-  },
-  'execute',
-);
-row(
-  SeasonsOperationsController,
-  'clearOverride',
-  'delete',
-  '/api/campuses/CHUNCHEON/seasons/%20/override',
-  ClearSeasonOverrideCommand,
-  ['CHUNCHEON', ' ', { expectedUpdatedAt, reason: 'reason' }, actor],
-  {
-    body: { expectedUpdatedAt, reason: ' reason ' },
-    invalidPath: '/api/campuses/WRONG/seasons/%20/override',
-    coupled: true,
-  },
-  'execute',
 );
 row(BlockController, 'list', 'get', '/api/blocks', BlockService, [actor, { limit: 20 }]);
 row(
@@ -798,12 +677,6 @@ describe('rollout HTTP contract', () => {
         [AuthController, 'logout', body, {}],
         [CurrentSeasonParticipationController, 'finalizeSeasonRegistration', body, {}],
         [
-          SupportController,
-          'resolveAsOperator',
-          { ticketId: ' ticket-1 ', body },
-          { ticketId: 'ticket-1', body: { status: 'RESOLVED' } },
-        ],
-        [
           BlockController,
           'create',
           { targetUserId: ' target-1 ', body },
@@ -814,23 +687,6 @@ describe('rollout HTTP contract', () => {
         const route = cases.find((row) => row.controller === controller && row.method === method)!;
         expect(pipes(route)[0]!.transform(raw, { type: 'custom' })).toEqual(expected);
         expect(route.service).not.toHaveBeenCalled();
-      }
-      for (const [method, raw, field] of [
-        ['replyAsOperator', { ticketId: 'ticket-1', body }, 'body'],
-        ['clearOverride', { campusCode: 'CHUNCHEON', body }, 'expectedUpdatedAt'],
-      ] as const) {
-        const route = cases.find((row) => row.method === method)!;
-        let thrown: unknown;
-        try {
-          pipes(route)[0]!.transform(raw, { type: 'custom' });
-        } catch (error) {
-          thrown = error;
-        }
-        expect(thrown).toBeInstanceOf(BadRequestException);
-        if (!(thrown instanceof BadRequestException))
-          throw new Error('Expected request validation error');
-        const response = thrown.getResponse() as { fieldErrors: Record<string, string[]> };
-        expect(response.fieldErrors[field]).toEqual(expect.any(Array));
       }
     },
   );

@@ -27,11 +27,6 @@ class GuardFixtureController {
     return 'capability';
   }
 
-  @RequireCapability('admin:security-event:read')
-  futureAdminRoute(this: void) {
-    return 'future-admin';
-  }
-
   currentUserRoute(this: void, @CurrentUser() _authUser: unknown) {
     return 'current-user';
   }
@@ -43,9 +38,9 @@ class PublicByDefaultFixtureController {
     return 'class-public';
   }
 
-  @RequireCapability('admin:operations:health:read')
-  operationsHealthRoute(this: void) {
-    return 'ops-health';
+  @RequireCapability(AUTH_CAPABILITIES.USER_READ_SELF)
+  capabilityRoute(this: void) {
+    return 'capability';
   }
 }
 
@@ -186,36 +181,21 @@ describe('AuthenticatedUserGuard access metadata', () => {
     expect(request).toHaveProperty('authUser', actorContext);
   });
 
-  it('class-level @Public health controller에서도 method-level capability route는 protected로 override된다', async () => {
+  it('class-level @Public controller에서도 method-level capability route는 protected로 override된다', async () => {
     authSessionService.resolveCurrentUserContext.mockResolvedValue({
       ...actorContext,
-      capabilities: ['admin:operations:health:read'],
+      capabilities: [AUTH_CAPABILITIES.USER_READ_SELF],
     });
-    const request = { headers: { authorization: 'Bearer ops-token' } };
+    const request = { headers: { authorization: 'Bearer capability-token' } };
 
     await expect(
-      guard.canActivate(makePublicByDefaultExecutionContext('operationsHealthRoute', request)),
+      guard.canActivate(makePublicByDefaultExecutionContext('capabilityRoute', request)),
     ).resolves.toBe(true);
 
-    expect(authSessionService.resolveCurrentUserContext).toHaveBeenCalledWith('ops-token');
+    expect(authSessionService.resolveCurrentUserContext).toHaveBeenCalledWith('capability-token');
     expect(request).toHaveProperty(
       'authUser',
-      expect.objectContaining({ capabilities: ['admin:operations:health:read'] }),
+      expect.objectContaining({ capabilities: [AUTH_CAPABILITIES.USER_READ_SELF] }),
     );
-  });
-
-  it('future admin capability naming은 구현 없이 metadata로만 표현할 수 있다', () => {
-    const handler = Object.getOwnPropertyDescriptor(
-      GuardFixtureController.prototype,
-      'futureAdminRoute',
-    )?.value as object | undefined;
-    expect(handler).toBeDefined();
-    if (!handler) {
-      throw new Error('Expected futureAdminRoute handler');
-    }
-
-    expect(Reflect.getMetadata('auth:required-capabilities', handler)).toEqual([
-      'admin:security-event:read',
-    ]);
   });
 });

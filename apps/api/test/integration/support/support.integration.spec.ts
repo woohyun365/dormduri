@@ -176,15 +176,6 @@ describe('Support integration', () => {
     ).resolves.toBe(2);
   });
 
-  it('operations support API는 일반 self-service token으로 fail-closed 한다', async () => {
-    const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
-
-    await request(httpServer())
-      .get('/api/operations/support/tickets')
-      .set('Authorization', `Bearer ${userAToken}`)
-      .expect(403);
-  });
-
   it('FAQ API는 Support Center에 배치된 published article만 반환한다', async () => {
     await suite.prisma.supportFaqArticle.createMany({
       data: [

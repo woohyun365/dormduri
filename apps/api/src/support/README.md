@@ -30,7 +30,7 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 - Support notification payload에는 support body, reply body, email, raw appeal detail, RRPD payload를 넣지 않는다.
 - Email reply는 ticket별 optional consent field로만 저장한다. Email provider delivery는 mail delivery owner가 소유한다.
 - Appeal intake는 review 요청이지 제재 outcome mutation이 아니다.
-- Operations API는 BackOffice UI가 아니라 capability-protected backend endpoint다.
+- 사용자 API에는 운영 route가 없다. 사용자 session은 운영 권한을 주지 않으며, 운영자 답변·해결은 백오피스가 운영자 신원·권한·감사와 함께 둔다.
 - support API module은 Web rendering/hook/page/component를 소유하지 않는다.
 
 ## Architecture guard
@@ -66,11 +66,6 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
   - `GET /api/support/tickets`
   - `GET /api/support/tickets/:ticketId`
   - `POST /api/support/tickets/:ticketId/messages`
-- Operations API:
-  - `GET /api/operations/support/tickets` — `admin:support:read`
-  - `GET /api/operations/support/tickets/:ticketId` — `admin:support:read`
-  - `POST /api/operations/support/tickets/:ticketId/replies` — `admin:support:reply`
-  - `POST /api/operations/support/tickets/:ticketId/resolve` — `admin:support:resolve`
 
 ## Useful verification
 

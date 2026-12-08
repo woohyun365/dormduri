@@ -40,15 +40,4 @@ describe('Auth policy purity boundary', () => {
       offendingFiles(authRoot, /\bJwtModule\b|\bJwtService\b|from\s+['"]@nestjs\/jwt['"]/),
     ).toEqual([]);
   });
-
-  it('auth cleanup은 audit log 재조회 기반 alert aggregation을 소유하지 않는다', () => {
-    const cleanupSource = readSource(
-      `${authRoot}/operations/cleanup/auth-operational-cleanup.service.ts`,
-    );
-    const moduleSource = readSource(`${authRoot}/operations/auth-operations.module.ts`);
-
-    expect(cleanupSource).not.toContain('evaluateAuthSecurityEventAlerts');
-    expect(cleanupSource).not.toContain('AuthSecurityAlertRepository');
-    expect(moduleSource).not.toContain('AuthSecurityAlertRepository');
-  });
 });
