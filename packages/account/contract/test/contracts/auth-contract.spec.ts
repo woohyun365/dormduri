@@ -39,7 +39,7 @@ const SIGNUP_LEGAL_ACCEPTANCES = {
 } as const;
 
 describe('auth shared contract guards', () => {
-  // 가입·로그인·재설정 요청의 메일은 대문자와 앞뒤 공백을 지운 같은 주소로 처리한다(카탈로그 VP-29).
+  // 가입·로그인·재설정 요청의 메일은 대문자와 앞뒤 공백을 지운 같은 주소로 처리한다.
   it.each([
     ['send-signup-code·send-reset-code', emailRequestSchema, {}],
     ['verify-email-code·verify-reset-code', verificationCodeRequestSchema, { code: '123456' }],

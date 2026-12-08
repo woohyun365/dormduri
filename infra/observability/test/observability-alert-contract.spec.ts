@@ -42,7 +42,7 @@ function readPrometheusRuleFiles(): string[] {
     .map((name) => readInfraFile(`prometheus/rules/${name}`));
 }
 
-// Auth 경보 넷(카탈로그 VO-10·VL-13)은 rule이 있는지만이 아니라 promtool test(prometheus/tests/api-alerts.test.yml)의
+// Auth 경보 넷(메일 실패·outbox 지연·renewal 재사용·가입 제출 남용)은 rule이 있는지만이 아니라 promtool test(prometheus/tests/api-alerts.test.yml)의
 // 발화 case와 비발화 case로 지킨다. 표현식의 label 짝이 맞지 않아 울리지 않는 rule은 발화 case가 잡는다.
 const authAlertsWithRuleTests = [
   'AuthMailFailureSpike',

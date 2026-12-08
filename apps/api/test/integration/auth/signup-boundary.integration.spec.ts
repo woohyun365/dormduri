@@ -16,7 +16,6 @@ import {
   SIGNUP_LEGAL_IDS,
   SIGNUP_PASSWORD,
   signupBody,
-  subjectKeyOf,
   type CodeRequestDefaults,
 } from './auth-http-boundary.fixture.js';
 
@@ -386,6 +385,45 @@ describe('Signup and verification code HTTP boundaries', () => {
       expect(await userCount(email)).toBe(1);
     });
 
+    it('answers the later of two simultaneous submissions with one grant with the registered code', async () => {
+      const email = 'double-submit@kangwon.ac.kr';
+      const grant = await obtainSignupGrant(auth, email);
+      const hasher = suite.app.get(AuthPasswordHasher);
+      const hashSignupPassword = hasher.hashSignupPassword.bind(hasher);
+      // Both submissions pass the grant check before either opens its transaction.
+      let arrived = 0;
+      let releaseBoth = () => {};
+      const bothArrived = new Promise<void>((resolve) => {
+        releaseBoth = resolve;
+      });
+      const hash = vi.spyOn(hasher, 'hashSignupPassword').mockImplementation(async (password) => {
+        arrived += 1;
+        if (arrived === 2) releaseBoth();
+        await bothArrived;
+        return hashSignupPassword(password);
+      });
+
+      let bodies: unknown[];
+      try {
+        const responses = await Promise.all([
+          auth.signup(signupBody(email, { nickname: '먼저탭' }), grant).expect(201),
+          auth.signup(signupBody(email, { nickname: '나중탭' }), grant).expect(201),
+        ]);
+        bodies = responses.map((response): unknown => response.body);
+      } finally {
+        hash.mockRestore();
+      }
+
+      expect(arrived).toBe(2);
+      expect(bodies).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ success: true }),
+          expect.objectContaining({ success: false, code: 'AUTH_EMAIL_ALREADY_REGISTERED' }),
+        ]),
+      );
+      expect(await userCount(email)).toBe(1);
+    });
+
     it('requires verification again when the signup grant is older than 15 minutes', async () => {
       const email = 'grant-expired@kangwon.ac.kr';
       const grant = await obtainSignupGrant(auth, email);
@@ -569,8 +607,4 @@ describe('Signup and verification code HTTP boundaries', () => {
       await client.end();
     }
   }
-
-  it('keeps the subject key of a lower-case address stable', () => {
-    expect(subjectKeyOf('Mixed@Kangwon.ac.kr')).toBe(subjectKeyOf('mixed@kangwon.ac.kr'));
-  });
 });

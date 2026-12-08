@@ -61,7 +61,7 @@ const FIRST_REVISION_DRAFT_FILES = {
   TERMS_OF_SERVICE: 'terms-of-service-first-revision.draft.json',
 } as const;
 
-// The privacy policy revision that adds the SES delivery result notices (#289, node B Phase B9).
+// The privacy policy revision that adds the SES delivery result notices (#289).
 const PRIVACY_SECOND_REVISION_DRAFT_FILE = 'privacy-policy-second-revision.draft.json';
 
 function readDraftFile(file: string): Record<string, unknown> {
@@ -319,7 +319,7 @@ describe('legal document reference seed data', () => {
       expect(after[caption]!.headers, caption).toEqual(before[caption]!.headers);
     }
 
-    // Article 2: the notice items and their 30-day retention (Owner B-PR1-Q2, data-retention DR-R8).
+    // Article 2: the notice items and their 30-day retention (data-retention DR-R8).
     expect(added('처리하는 개인정보 항목')).toEqual([
       ['이메일 발송 결과 알림', expect.stringContaining('받는 사람 이메일 주소') as unknown],
     ]);

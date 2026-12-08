@@ -14,7 +14,7 @@ import { normalizeForModeration } from '../../../src/moderation/text-moderation.
 import type { IntegrationTestSuiteHandle } from '../_support/integration-suite.js';
 import { insertSignupLegalDocumentVersions } from '../_support/fixtures/legal-documents.fixture.js';
 
-// HTTP boundary harness for the auth integration specs that pin catalog rows at the API layer: requests go
+// HTTP boundary harness for the auth integration specs that pin the auth boundaries at the API layer: requests go
 // through the real routes, guards and throttles, codes come from the encrypted outbox envelope, and time
 // boundaries are made by moving rows back on the database clock with the suite admin connection.
 
@@ -84,7 +84,7 @@ export function applyCodeRequestEnv(defaults: CodeRequestDefaults): () => void {
   };
 }
 
-export function subjectKeyOf(email: string): string {
+function subjectKeyOf(email: string): string {
   return hashAuthPersistenceDimension(
     'subject',
     email.trim().toLowerCase(),

@@ -664,6 +664,25 @@ describe('signup command', () => {
     expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
   });
 
+  it('같은 grant의 동시 제출이 먼저 소모해 그 메일 계정을 만들었으면 늦은 제출은 가입됨으로 답한다', async () => {
+    prisma.verificationCode.updateMany.mockResolvedValueOnce({ count: 0 });
+    verificationService.wasVerificationGrantIssuedFor.mockResolvedValue(true);
+    prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+
+    await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
+      success: false,
+      code: 'AUTH_EMAIL_ALREADY_REGISTERED',
+    });
+
+    expect(verificationService.wasVerificationGrantIssuedFor).toHaveBeenCalledWith(
+      verificationGrant,
+      'SIGNUP',
+      'test@kangwon.ac.kr',
+    );
+    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
+  });
+
   it('signup transaction에서 display identity가 생성되지 않으면 verification consume과 acceptance 저장, 세션 발급을 중단한다', async () => {
     prisma.user.create.mockResolvedValue({
       id: 'user-1',

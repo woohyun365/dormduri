@@ -274,6 +274,10 @@ export async function signup(
     }
     if (error instanceof Error && error.message === SIGNUP_VERIFICATION_GRANT_UNAVAILABLE) {
       deps.credentialMetrics?.recordSensitiveMutation('signup', 'stale');
+      // A simultaneous submission with the same grant consumed it first and created the account.
+      if (await isRegisteredWithUsedGrant(deps, verificationGrant, emailNormalized)) {
+        return authFailures.emailAlreadyRegistered();
+      }
       return authFailures.signupVerificationRequired();
     }
     if (error instanceof Error && error.message === SIGNUP_LEGAL_ACCEPTANCE_STALE) {
@@ -291,7 +295,7 @@ export async function signup(
 
 // A resubmission after the signup finished in another tab carries a grant that the signup consumed or that a
 // newer code superseded. Its holder proved control of the address, so an existing account for it is reported
-// as registered rather than asking for verification again (catalog VS-30).
+// as registered rather than asking for verification again.
 async function isRegisteredWithUsedGrant(
   deps: Pick<AuthSignupOwnerDeps, 'prisma' | 'verificationService'>,
   verificationGrant: string | null,

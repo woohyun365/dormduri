@@ -52,7 +52,7 @@ tests:
             exp_annotations:
               summary: 공개 법적 문서 읽기가 10분 안에 DB 대신 memory 묶음으로 답했거나 답하지 못했습니다.
               runbook: docs/runbooks/legal-publication.md#마지막-성공본-확인
-  # Auth 경보 넷(카탈로그 VO-10·VL-13). 창 안 첫 표본이 0인 counter는 increase가 외삽 없이 표본 차이와 같아 기준값 경계를 그대로 본다.
+  # Auth 경보 넷(메일 실패·outbox 지연·renewal 재사용·가입 제출 남용). 창 안 첫 표본이 0인 counter는 increase가 외삽 없이 표본 차이와 같아 기준값 경계를 그대로 본다.
   # 인증 메일 실패 급증: 10분 창의 failed·unknown 합이 3 이상이면 울린다. accepted는 세지 않는다.
   - interval: 1m
     input_series:
