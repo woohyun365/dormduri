@@ -44,7 +44,7 @@ interface AuthSignupOwnerDeps {
   prisma: PrismaService;
   verificationService: Pick<
     AuthVerificationService,
-    'resolveVerificationGrant' | 'matchesVerificationGrantSubject'
+    'resolveVerificationGrant' | 'matchesVerificationGrantSubject' | 'wasVerificationGrantIssuedFor'
   >;
   sessionService: Pick<AuthSessionService, 'prepareSessionIssue' | 'appendPreparedSession'>;
   passwordPolicy: Pick<AuthPasswordPolicyService, 'evaluateNewPassword'>;
@@ -88,6 +88,12 @@ export async function signup(
     !deps.verificationService.matchesVerificationGrantSubject(resolvedGrant, emailNormalized)
   ) {
     deps.registrationMetrics?.recordFinalAdmission('grant_required');
+    if (
+      !resolvedGrant &&
+      (await isRegisteredWithUsedGrant(deps, verificationGrant, emailNormalized))
+    ) {
+      return authFailures.emailAlreadyRegistered();
+    }
     return authFailures.signupVerificationRequired();
   }
 
@@ -281,4 +287,29 @@ export async function signup(
     deps.credentialMetrics?.recordSensitiveMutation('signup', 'failed');
     throw error;
   }
+}
+
+// A resubmission after the signup finished in another tab carries a grant that the signup consumed or that a
+// newer code superseded. Its holder proved control of the address, so an existing account for it is reported
+// as registered rather than asking for verification again (catalog VS-30).
+async function isRegisteredWithUsedGrant(
+  deps: Pick<AuthSignupOwnerDeps, 'prisma' | 'verificationService'>,
+  verificationGrant: string | null,
+  emailNormalized: string,
+): Promise<boolean> {
+  if (
+    !(await deps.verificationService.wasVerificationGrantIssuedFor(
+      verificationGrant,
+      'SIGNUP',
+      emailNormalized,
+    ))
+  ) {
+    return false;
+  }
+
+  const user = await deps.prisma.user.findUnique({
+    where: { emailNormalized },
+    select: { id: true },
+  });
+  return user !== null;
 }

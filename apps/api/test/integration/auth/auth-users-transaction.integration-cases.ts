@@ -320,6 +320,8 @@ export function registerAuthUserTransactionCases(
                           }),
                         ),
                       matchesVerificationGrantSubject: verificationGrantSubjectMatches,
+                      // These doubles always resolve the grant, so the used-grant lookup is not reached.
+                      wasVerificationGrantIssuedFor: () => Promise.resolve(false),
                     },
                     sessionService,
                     submissionAdmission: { consume: () => Promise.resolve(null) },
@@ -398,6 +400,8 @@ export function registerAuthUserTransactionCases(
                     });
                   },
                   matchesVerificationGrantSubject: verificationGrantSubjectMatches,
+                  // These doubles always resolve the grant, so the used-grant lookup is not reached.
+                  wasVerificationGrantIssuedFor: () => Promise.resolve(false),
                 },
                 sessionService: authSessionService,
                 submissionAdmission: { consume: () => Promise.resolve(null) },

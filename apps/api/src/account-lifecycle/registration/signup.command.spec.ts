@@ -28,6 +28,7 @@ describe('signup command', () => {
     runSerializableTransaction: vi.fn(),
     user: {
       create: vi.fn(),
+      findUnique: vi.fn(),
     },
     collegeMaster: {
       findFirst: vi.fn(),
@@ -46,6 +47,7 @@ describe('signup command', () => {
   const verificationService = {
     resolveVerificationGrant: vi.fn(),
     matchesVerificationGrantSubject: vi.fn(),
+    wasVerificationGrantIssuedFor: vi.fn(),
   };
   const sessionService = {
     prepareSessionIssue: vi.fn(),
@@ -168,6 +170,58 @@ describe('signup command', () => {
 
     expect(nicknamePolicy.validate).not.toHaveBeenCalled();
     expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
+  });
+
+  it('그 메일로 인증됐지만 이미 쓰였거나 밀린 grant이고 계정이 있으면 가입됨으로 답한다', async () => {
+    verificationService.resolveVerificationGrant.mockResolvedValue(null);
+    verificationService.wasVerificationGrantIssuedFor.mockResolvedValue(true);
+    prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+
+    await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
+      success: false,
+      code: 'AUTH_EMAIL_ALREADY_REGISTERED',
+    });
+
+    expect(verificationService.wasVerificationGrantIssuedFor).toHaveBeenCalledWith(
+      verificationGrant,
+      'SIGNUP',
+      'test@kangwon.ac.kr',
+    );
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      where: { emailNormalized: 'test@kangwon.ac.kr' },
+      select: { id: true },
+    });
+    expect(submissionAdmission.consume).not.toHaveBeenCalled();
+    expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: '그 메일 계정이 없으면', issuedFor: true, user: null },
+    { name: '그 메일로 인증된 grant가 아니면', issuedFor: false, user: { id: 'user-1' } },
+  ])('쓸 수 없는 grant는 $name 인증을 다시 요구한다', async ({ issuedFor, user }) => {
+    verificationService.resolveVerificationGrant.mockResolvedValue(null);
+    verificationService.wasVerificationGrantIssuedFor.mockResolvedValue(issuedFor);
+    prisma.user.findUnique.mockResolvedValue(user);
+
+    await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
+      success: false,
+      code: 'AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED',
+    });
+    if (!issuedFor) {
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    }
+  });
+
+  it('쓸 수 있지만 다른 메일의 grant는 계정 존재를 보지 않고 인증을 다시 요구한다', async () => {
+    verificationService.resolveVerificationGrant.mockResolvedValue(resolvedGrant);
+    verificationService.matchesVerificationGrantSubject.mockReturnValue(false);
+    prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+
+    await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
+      code: 'AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED',
+    });
+    expect(verificationService.wasVerificationGrantIssuedFor).not.toHaveBeenCalled();
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
   });
 
   it('campus와 college code 조합이 catalog와 다르면 가입 검증 전에 거부한다', async () => {

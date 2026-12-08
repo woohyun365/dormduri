@@ -67,4 +67,34 @@ export class AuthVerificationGrantRepository {
       expiresAt: record.grantExpiresAt,
     };
   }
+
+  /**
+   * The subject a grant was issued for after its code was verified, even when the grant is no longer usable
+   * (consumed, superseded by a newer code, or expired). Its holder proved control of that address.
+   */
+  async findVerifiedSubject(
+    rawGrant: string | null,
+    purpose: VerificationCodePurpose,
+  ): Promise<string | null> {
+    const parsed = parseVerificationGrant(rawGrant);
+    if (!parsed) {
+      return null;
+    }
+
+    const record = await this.prisma.verificationCode.findUnique({
+      where: { id: parsed.verificationCodeId },
+      select: { subjectKey: true, purpose: true, verifiedAt: true, grantTokenHash: true },
+    });
+    if (
+      !record ||
+      record.purpose !== purpose ||
+      !record.verifiedAt ||
+      !record.grantTokenHash ||
+      !safeCompareVerificationGrantHash(record.grantTokenHash, parsed.tokenHash)
+    ) {
+      return null;
+    }
+
+    return record.subjectKey;
+  }
 }

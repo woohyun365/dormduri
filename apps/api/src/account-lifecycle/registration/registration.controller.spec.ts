@@ -134,6 +134,44 @@ describe('RegistrationController', () => {
     });
   });
 
+  it('signup nickname validation budget 초과는 Retry-After가 있는 429로 변환한다', async () => {
+    registrationUseCases.validateSignupNickname.mockResolvedValue({
+      success: false,
+      code: 'AUTH_SIGNUP_NICKNAME_VALIDATION_THROTTLED',
+      error: '닉네임 확인 요청이 잠시 제한됐어요.',
+      userActionable: false,
+      retryAfterSeconds: 42,
+    });
+
+    let failure: unknown;
+    try {
+      await controller.validateSignupNickname({ nickname: '테스터' }, 'signup-grant');
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toBeInstanceOf(HttpException);
+    expect((failure as HttpException).getStatus()).toBe(429);
+    expect((failure as HttpException).getResponse()).toMatchObject({
+      success: false,
+      code: 'AUTH_SIGNUP_NICKNAME_VALIDATION_THROTTLED',
+      retryAfterSeconds: 42,
+    });
+  });
+
+  it('signup nickname validation의 다른 실패는 200 응답 본문으로 돌려준다', async () => {
+    registrationUseCases.validateSignupNickname.mockResolvedValue({
+      success: false,
+      code: 'AUTH_NICKNAME_ALREADY_TAKEN',
+      error: '이미 사용 중인 닉네임입니다.',
+      userActionable: true,
+    });
+
+    await expect(
+      controller.validateSignupNickname({ nickname: '테스터' }, 'signup-grant'),
+    ).resolves.toMatchObject({ success: false, code: 'AUTH_NICKNAME_ALREADY_TAKEN' });
+  });
+
   it('validateSignupNickname은 nickname과 SIGNUP grant를 service로 위임한다', async () => {
     registrationUseCases.validateSignupNickname.mockResolvedValue({
       success: true,

@@ -33,10 +33,15 @@ export class RegistrationController {
     parsed: SignupNicknameValidationRequest,
     @Headers(AUTH_VERIFICATION_GRANT_HEADER) verificationGrant?: string,
   ) {
-    return this.registrationUseCases.validateSignupNickname(
+    const result = await this.registrationUseCases.validateSignupNickname(
       parsed.nickname,
       verificationGrant ?? null,
     );
+    // Same 429 conversion as the signup submission budget, so clients use the common rate limit path.
+    if (!result.success && result.code === 'AUTH_SIGNUP_NICKNAME_VALIDATION_THROTTLED') {
+      throw authErrors.signupNicknameValidationThrottled(result.retryAfterSeconds ?? 1);
+    }
+    return result;
   }
 
   @Post('signup')

@@ -206,6 +206,15 @@ export class AuthVerificationService {
     return this.verificationGrants.resolve(rawGrant, purpose);
   }
 
+  async wasVerificationGrantIssuedFor(
+    rawGrant: string | null,
+    purpose: VerificationCodePurpose,
+    emailNormalized: string,
+  ): Promise<boolean> {
+    const subjectKey = await this.verificationGrants.findVerifiedSubject(rawGrant, purpose);
+    return subjectKey !== null && subjectKey === this.toSubjectKey(emailNormalized);
+  }
+
   matchesVerificationGrantSubject(
     grant: Pick<ResolvedVerificationGrant, 'subjectKey'>,
     emailNormalized: string,
