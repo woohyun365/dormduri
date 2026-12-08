@@ -12,7 +12,8 @@ const DAY_MS = 24 * 60 * 60 * 1_000;
 const RECONSENT_ID = 'race-terms-reconsent';
 
 // The reconsent gate reads the member's consents and then writes a session. A consent from another device that
-// commits between the read and the write must not leave the session behind the gate (authentication AU-R156).
+// commits between the read and the write must not leave the session behind the gate, and parallel requests of one
+// session that all read the gate again must all be answered (authentication AU-R156).
 describe('Reconsent gate and a consent that commits in between', () => {
   const suite = useIntegrationTestSuite('auth_reconsent_gate_race');
   const auth = createAuthHttpBoundary(suite);
@@ -159,5 +160,32 @@ describe('Reconsent gate and a consent that commits in between', () => {
 
     expect(issued.reconsentRequired).toBe(false);
     expect(await storedMark(issued.sessionId)).toBe(false);
+  });
+
+  it('answers every parallel request of a session whose check time just passed', async () => {
+    await sessions.createAccount('race-parallel@kangwon.ac.kr');
+    const signedIn = await sessions.signIn('race-parallel@kangwon.ac.kr');
+    const failures: number[] = [];
+    // Each round makes the session due again and sends one page's worth of requests at once: they all read the
+    // gate again, and the ones that lose the write to the first must still answer.
+    for (let round = 0; round < 5; round += 1) {
+      await auth.adminQuery(
+        `UPDATE "AuthSession" SET "reconsentCheckAt" = now() - interval '1 minute' WHERE "id" = $1`,
+        [signedIn.sessionId],
+      );
+      const responses = await Promise.all(
+        Array.from({ length: 8 }, () =>
+          request(sessions.server())
+            .get('/api/notifications/unread-count')
+            .set('Authorization', `Bearer ${signedIn.accessToken}`),
+        ),
+      );
+      failures.push(
+        ...responses.map((response) => response.status).filter((status) => status !== 200),
+      );
+    }
+
+    expect(failures).toEqual([]);
+    expect(await storedMark(signedIn.sessionId)).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
 import type { AuthClientKind } from '@repo/account-contract';
 import { PrismaService } from '../../platform/database/prisma.service.js';
+import { isReconsentCheckDue } from './session-lifecycle.policy.js';
 import { evaluateSessionReconsent, type SessionReconsentGate } from './session-reconsent.js';
 
 const authenticatedSessionSelect = {
@@ -224,6 +225,18 @@ export class AuthSessionRepository {
   async refreshReconsentGate(sessionId: string, userId: string): Promise<SessionReconsentGate> {
     const databaseNow = await this.prisma.getDatabaseNow();
     return this.prisma.runSerializableTransaction(async (tx) => {
+      // Parallel requests of one session all find its check time passed. The first to commit stores the gate; the
+      // retry of each other one then finds a gate that is not due and keeps it instead of writing the row again.
+      const stored = await tx.authSession.findUnique({
+        where: { id: sessionId },
+        select: { reconsentRequired: true, reconsentCheckAt: true },
+      });
+      if (stored && !isReconsentCheckDue(stored.reconsentCheckAt, databaseNow)) {
+        return {
+          reconsentRequired: stored.reconsentRequired,
+          reconsentCheckAt: stored.reconsentCheckAt,
+        };
+      }
       const gate = await evaluateSessionReconsent(tx, userId, databaseNow);
       await tx.authSession.updateMany({
         where: { id: sessionId, revokedAt: null },
