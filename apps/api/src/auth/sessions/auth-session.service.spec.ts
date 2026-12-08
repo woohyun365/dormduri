@@ -7,6 +7,8 @@ import { IssueSessionCommand } from './issue-session.command.js';
 import { LogoutSessionCommand } from './logout-session.command.js';
 import { RenewSessionCommand } from './renew-session.command.js';
 import { RevokeSessionsCommand } from './revoke-sessions.command.js';
+import { ListSessionsQuery } from './list-sessions.query.js';
+import { RevokeOtherSessionCommand } from './revoke-other-session.command.js';
 import type { AuthSecurityEventInput } from '../security-events/auth-security-event.types.js';
 
 function hashTokenForTest(token: string) {
@@ -71,6 +73,8 @@ describe('AuthSessionService', () => {
     issueSessionCommand,
     renewSessionCommand,
     logoutSessionCommand,
+    new ListSessionsQuery(repository),
+    new RevokeOtherSessionCommand(repository, securityEvents as never),
   );
 
   beforeEach(() => {
@@ -184,6 +188,9 @@ describe('AuthSessionService', () => {
         sessionTokenExpiresAt: prepared.persistence.sessionTokenExpiresAt,
         refreshTokenHash: prepared.persistence.refreshTokenHash,
         expiresAt: prepared.persistence.expiresAt,
+        clientKind: 'WEB',
+        deviceName: '알 수 없는 기기',
+        lastUsedAt: new Date('2026-04-23T00:00:00.000Z'),
       },
       select: { id: true },
     });

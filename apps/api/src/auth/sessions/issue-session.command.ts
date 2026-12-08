@@ -5,7 +5,9 @@ import {
   AUTH_SESSION_REMEMBER_ME_TTL_SECONDS,
   AUTH_SESSION_TTL_SECONDS,
 } from './auth-session.policy.js';
+import type { AuthRequestContext } from '../domain/auth-request-context.js';
 import { createOpaqueToken, hashOpaqueToken } from './opaque-token.js';
+import { resolveSessionDevice } from './session-device.policy.js';
 import {
   AuthSessionRepository,
   type AuthSessionCreateClient,
@@ -31,13 +33,19 @@ export class IssueSessionCommand {
     userId: string,
     _email: string,
     rememberMe: boolean,
+    requestContext: AuthRequestContext = {},
   ): Promise<AuthSessionIssueResult> {
-    const prepared = await this.prepareSessionIssue(userId, rememberMe);
+    const prepared = await this.prepareSessionIssue(userId, rememberMe, requestContext);
     await this.repository.createSession(prepared.persistence);
     return prepared.result;
   }
 
-  async prepareSessionIssue(userId: string, rememberMe: boolean): Promise<PreparedSessionIssue> {
+  /** The device columns come from the sign-in request; its raw user agent and IP are not kept (AU-R155). */
+  async prepareSessionIssue(
+    userId: string,
+    rememberMe: boolean,
+    requestContext: AuthRequestContext = {},
+  ): Promise<PreparedSessionIssue> {
     const ttlSeconds = rememberMe ? AUTH_SESSION_REMEMBER_ME_TTL_SECONDS : AUTH_SESSION_TTL_SECONDS;
     const databaseNow = await this.repository.getDatabaseNow();
     const sessionId = randomUUID();
@@ -56,6 +64,8 @@ export class IssueSessionCommand {
         sessionTokenExpiresAt,
         refreshTokenHash: hashOpaqueToken(renewalToken),
         expiresAt: new Date(databaseNow.getTime() + ttlSeconds * 1000),
+        ...resolveSessionDevice(requestContext),
+        lastUsedAt: databaseNow,
       },
       result: {
         accessToken,

@@ -151,6 +151,7 @@ export async function signup(
     userId,
     input.email.trim(),
     false,
+    requestContext,
   );
 
   try {

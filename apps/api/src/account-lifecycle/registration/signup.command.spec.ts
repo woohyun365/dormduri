@@ -462,6 +462,7 @@ describe('signup command', () => {
       expect.any(String),
       'test@kangwon.ac.kr',
       false,
+      {},
     );
     expect(sessionService.appendPreparedSession).toHaveBeenCalledTimes(1);
     expect(securityEvents.recordInTransaction).toHaveBeenCalledWith(

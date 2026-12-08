@@ -1,5 +1,14 @@
-import { serviceUnavailableError, tooManyRequestsError } from '../../platform/http/api-error.js';
-import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
+import {
+  conflictError,
+  notFoundError,
+  serviceUnavailableError,
+  tooManyRequestsError,
+} from '../../platform/http/api-error.js';
+import {
+  AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
+  AUTH_SESSION_IS_CURRENT_CODE,
+  AUTH_SESSION_NOT_FOUND_CODE,
+} from '@repo/account-contract';
 
 export const authErrors = {
   passwordHashCapacityUnavailable(retryAfterSeconds: number) {
@@ -31,6 +40,17 @@ export const authErrors = {
       'AUTH_SIGNUP_SUBMISSION_THROTTLED',
       '가입 요청이 잠시 제한됐어요.',
       { retryAfterSeconds },
+    );
+  },
+
+  sessionNotFound() {
+    return notFoundError(AUTH_SESSION_NOT_FOUND_CODE, '이미 끝났거나 없는 기기 로그인이에요.');
+  },
+
+  sessionIsCurrent() {
+    return conflictError(
+      AUTH_SESSION_IS_CURRENT_CODE,
+      '지금 쓰는 기기는 로그아웃으로 끝내 주세요.',
     );
   },
 

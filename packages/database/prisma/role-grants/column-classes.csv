@@ -795,6 +795,9 @@ AuthSession,previousRefreshTokenHash,secret
 AuthSession,previousRefreshTokenValidUntil,operational
 AuthSession,expiresAt,operational
 AuthSession,revokedAt,operational
+AuthSession,clientKind,operational
+AuthSession,deviceName,quasi
+AuthSession,lastUsedAt,operational
 AuthSession,createdAt,operational
 AuthSession,updatedAt,operational
 AuthSecurityEvent,id,reference

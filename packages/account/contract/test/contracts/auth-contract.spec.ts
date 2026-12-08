@@ -23,6 +23,7 @@ import {
   signupFailureResponseSchema,
   apiSessionResponseSchema,
   browserSessionResolutionSchema,
+  authSessionListResponseSchema,
 } from '@repo/account-contract';
 
 const UNSUPPORTED_SIGNUP_PROFILE_PAYLOAD = {
@@ -517,6 +518,30 @@ describe('auth shared contract guards', () => {
       renewSessionStaleResponseSchema.safeParse({
         success: false,
         code: 'AUTH_SESSION_RENEWAL_STALE',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('device list는 client 종류 둘과 표시 필드만 받고 원문 사용자 에이전트를 싣지 않는다', () => {
+    const device = {
+      id: 'session-1',
+      clientKind: 'MOBILE',
+      deviceName: 'Safari · iOS',
+      createdAt: '2026-12-08T00:00:00.000Z',
+      lastUsedAt: '2026-12-08T00:15:00.000Z',
+      current: true,
+    } as const;
+
+    expect(authSessionListResponseSchema.parse({ sessions: [device] })).toEqual({
+      sessions: [device],
+    });
+    expect(
+      authSessionListResponseSchema.safeParse({ sessions: [{ ...device, clientKind: 'DESKTOP' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      authSessionListResponseSchema.safeParse({
+        sessions: [{ ...device, userAgent: 'Mozilla/5.0' }],
       }).success,
     ).toBe(false);
   });

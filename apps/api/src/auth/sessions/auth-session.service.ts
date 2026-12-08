@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AuthSessionListResponse,
   GenericErrorResponse,
   RenewSessionResponse,
   ApiSessionResponse,
@@ -11,6 +12,8 @@ import type { AuthSessionIssueResult, PreparedSessionIssue } from './issue-sessi
 import type { AuthSessionCreateClient } from './auth-session.repository.js';
 import { RenewSessionCommand } from './renew-session.command.js';
 import { LogoutSessionCommand } from './logout-session.command.js';
+import { ListSessionsQuery } from './list-sessions.query.js';
+import { RevokeOtherSessionCommand } from './revoke-other-session.command.js';
 import type { ResolvedAuthActorContext } from '../application/auth-actor-context.types.js';
 export type {
   AuthenticatedUserContext,
@@ -24,6 +27,8 @@ export class AuthSessionService {
     private readonly issueSessionCommand: IssueSessionCommand,
     private readonly renewSessionCommand: RenewSessionCommand,
     private readonly logoutSessionCommand: LogoutSessionCommand,
+    private readonly listSessionsQuery: ListSessionsQuery,
+    private readonly revokeOtherSessionCommand: RevokeOtherSessionCommand,
   ) {}
 
   getSession(
@@ -44,16 +49,18 @@ export class AuthSessionService {
     userId: string,
     email: string,
     rememberMe: boolean,
+    requestContext: AuthRequestContext = {},
   ): Promise<AuthSessionIssueResult> {
-    return this.issueSessionCommand.execute(userId, email, rememberMe);
+    return this.issueSessionCommand.execute(userId, email, rememberMe, requestContext);
   }
 
   prepareSessionIssue(
     userId: string,
     _email: string,
     rememberMe: boolean,
+    requestContext: AuthRequestContext = {},
   ): Promise<PreparedSessionIssue> {
-    return this.issueSessionCommand.prepareSessionIssue(userId, rememberMe);
+    return this.issueSessionCommand.prepareSessionIssue(userId, rememberMe, requestContext);
   }
 
   appendPreparedSession(
@@ -76,5 +83,17 @@ export class AuthSessionService {
     requestContext: AuthRequestContext = {},
   ): Promise<GenericErrorResponse> {
     return this.logoutSessionCommand.execute(token, renewalToken, requestContext);
+  }
+
+  listSessions(actor: { id: string; sessionId: string }): Promise<AuthSessionListResponse> {
+    return this.listSessionsQuery.execute(actor);
+  }
+
+  revokeOtherSession(
+    actor: { id: string; sessionId: string },
+    targetSessionId: string,
+    requestContext: AuthRequestContext = {},
+  ): Promise<GenericErrorResponse> {
+    return this.revokeOtherSessionCommand.execute(actor, targetSessionId, requestContext);
   }
 }

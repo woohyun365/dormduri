@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
+import type { AuthClientKind } from '@repo/account-contract';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 
 const authenticatedSessionSelect = {
@@ -65,6 +66,30 @@ export interface AuthSessionCreateInput {
   sessionTokenExpiresAt: Date;
   refreshTokenHash: string;
   expiresAt: Date;
+  clientKind: AuthClientKind;
+  deviceName: string;
+  lastUsedAt: Date;
+}
+
+const sessionDeviceSelect = {
+  id: true,
+  clientKind: true,
+  deviceName: true,
+  createdAt: true,
+  lastUsedAt: true,
+} satisfies Prisma.AuthSessionSelect;
+
+export type SessionDeviceRecord = Prisma.AuthSessionGetPayload<{
+  select: typeof sessionDeviceSelect;
+}>;
+
+/** A session that still lets its tokens in: not revoked and before its absolute expiry. */
+function activeSessionWhere(userId: string, databaseNow: Date) {
+  return {
+    userId,
+    revokedAt: null,
+    expiresAt: { gt: databaseNow },
+  } satisfies Prisma.AuthSessionWhereInput;
 }
 
 @Injectable()
@@ -93,6 +118,9 @@ export class AuthSessionRepository {
         sessionTokenExpiresAt: input.sessionTokenExpiresAt,
         refreshTokenHash: input.refreshTokenHash,
         expiresAt: input.expiresAt,
+        clientKind: input.clientKind,
+        deviceName: input.deviceName,
+        lastUsedAt: input.lastUsedAt,
       },
       select: { id: true },
     });
@@ -158,6 +186,7 @@ export class AuthSessionRepository {
         refreshTokenHash: input.nextRenewalTokenHash,
         sessionTokenHash: input.nextAccessTokenHash,
         sessionTokenExpiresAt: input.nextAccessTokenExpiresAt,
+        lastUsedAt: input.databaseNow,
       },
     });
   }
@@ -173,6 +202,31 @@ export class AuthSessionRepository {
     return this.prisma.authSession.findUnique({
       where: { sessionTokenHash: tokenHash },
       select: { id: true },
+    });
+  }
+
+  /** The member's active sessions, most recently used first. */
+  listActiveSessions(userId: string, databaseNow: Date): Promise<SessionDeviceRecord[]> {
+    return this.prisma.authSession.findMany({
+      where: activeSessionWhere(userId, databaseNow),
+      orderBy: [{ lastUsedAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
+      select: sessionDeviceSelect,
+    });
+  }
+
+  /** Ends one of the member's own active sessions; another member's or an ended session matches nothing. */
+  revokeActiveSessionOfUser(userId: string, sessionId: string, databaseNow: Date) {
+    return this.prisma.authSession.updateMany({
+      where: { id: sessionId, ...activeSessionWhere(userId, databaseNow) },
+      data: { revokedAt: databaseNow },
+    });
+  }
+
+  /** Ends every session of the member that is not ended yet. */
+  revokeAllSessionsOfUser(userId: string, revokedAt: Date) {
+    return this.prisma.authSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt },
     });
   }
 

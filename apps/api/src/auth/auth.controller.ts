@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Headers, HttpCode, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './application/auth.service.js';
 import {
@@ -159,6 +169,23 @@ export class AuthController {
     @AuthRequestMetadata() requestContext: AuthRequestContext,
   ) {
     return this.authService.renewSession(parsed.renewalToken, requestContext);
+  }
+
+  @Get('sessions')
+  @RequireCapability(AUTH_CAPABILITIES.USER_READ_SELF)
+  async listSessions(@CurrentUser() authUser: AuthenticatedUserContext) {
+    return this.authService.listSessions(authUser);
+  }
+
+  @Delete('sessions/:sessionId')
+  @RequireCapability(AUTH_CAPABILITIES.AUTH_SESSION_REVOKE_SELF)
+  @HttpCode(200)
+  async revokeOtherSession(
+    @Param('sessionId', new ParseUUIDPipe({ version: '4' })) sessionId: string,
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @AuthRequestMetadata() requestContext: AuthRequestContext,
+  ) {
+    return this.authService.revokeOtherSession(authUser, sessionId, requestContext);
   }
 
   @Post('logout')

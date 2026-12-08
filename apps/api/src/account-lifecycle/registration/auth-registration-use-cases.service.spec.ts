@@ -166,6 +166,7 @@ describe('AuthRegistrationUseCases', () => {
       expect.any(String),
       'test@kangwon.ac.kr',
       false,
+      requestContext,
     );
     expect(sessionService.appendPreparedSession).toHaveBeenCalledTimes(1);
     expect(securityEvents.recordInTransaction).toHaveBeenCalledWith(

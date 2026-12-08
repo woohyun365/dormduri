@@ -128,6 +128,22 @@ export const expectedRoutes: ExpectedRoute[] = [
     access: 'optional',
   },
   {
+    controller: AuthController,
+    handler: 'listSessions',
+    method: RequestMethod.GET,
+    path: 'auth/sessions',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_READ_SELF],
+  },
+  {
+    controller: AuthController,
+    handler: 'revokeOtherSession',
+    method: RequestMethod.DELETE,
+    path: 'auth/sessions/:sessionId',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.AUTH_SESSION_REVOKE_SELF],
+  },
+  {
     controller: CurrentUserController,
     handler: 'getCurrentUser',
     method: RequestMethod.GET,
