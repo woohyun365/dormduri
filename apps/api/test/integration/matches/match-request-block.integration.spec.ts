@@ -362,7 +362,7 @@ describe('Match requests between members with an active block', () => {
   // Matching policy "차단과 다른 시스템의 독립성": a block and its release change neither the per-direction count of 5
   // nor the 2-day cooldown.
   describe('after the block is released', () => {
-    it('the same direction can request again and the request the block cancelled still counts', async () => {
+    it('the same direction can request again and the request the block cancelled stays closed', async () => {
       await seedMembers();
       await createRequest('a', 'b', 201);
       await block('b', 'a');
