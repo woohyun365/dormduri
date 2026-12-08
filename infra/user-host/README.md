@@ -93,7 +93,11 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
   input이라(`nx.json`의 `webIngressSources`) 바뀌면 CI `infra-tests` 행도 돈다.
 - 공개 API 주소는 Web의 BFF 경로가 열리기 전이라 JSON 준비 중으로 끝난다(위 표). API는 공개 listener에 닿지 않는다.
 - Web의 `API_URL`은 ingress의 private listener `http://ingress:8081`이다. 받는 peer(`allow`·`deny all`)와 닫는 API 운영 경로는
-  위 표의 private(8081) 행이고, 나머지를 API(`api:4000`)로 넘긴다. Forwarding header는 비워 보낸다.
+  위 표의 private(8081) 행이고, 나머지를 API(`api:4000`)로 넘긴다. 공개 edge가 `X-Forwarded-For`를 접속 주소로 덮어쓰고 Web
+  BFF가 그 단일 IP만 실어 보내므로, private listener는 Web peer가 보낸 `X-Forwarded-For`를 덧붙이지 않고 그대로 넘기고 다른
+  forwarding header는 비운다. API는 아직 그 값을 믿지 않는다(`HTTP_TRUST_PROXY_CIDRS` 빈 값). 가입·로그인을 여는 승격이 실제
+  target 증거와 함께 API transit의 동적 주소 범위(ingress가 받는 주소) 하나만 믿게 켜고, compose 계약 검사가 그 밖의 값과 hop
+  수를 거부한다(#1137).
 - 접속 log는 client IP를 가린 값(IPv4 /24·IPv6 /48), query string을 뗀 경로, user agent, `X-Request-Id`만 남기고 referer를
   남기지 않는다(`ingress/nginx.conf`, 정책은 `docs/policies/operational-observability.md` OO-R1). Error log는 nginx가 줄마다
   원본 client 주소·요청 줄·referrer를 붙이므로 alert 이상만 쓴다. Web·API 실패 원인은 접속 log 상태와 각 service log로 본다.

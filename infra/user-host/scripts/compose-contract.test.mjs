@@ -7,6 +7,7 @@ import {
   ALLOY_HOST_READS,
   API_TRANSIT,
   apiEnvironmentFromExamples,
+  apiForwardingTrustProblems,
   checkUserHostBundleCompose,
   checkUserHostCompose,
   fragmentTextProblems,
@@ -735,6 +736,47 @@ test('the API environment is the Lightsail example and the runtime example keys 
   assert.equal('SECRET_NAME_PREFIX' in environment, false);
   // Keys only the runtime example has (the Lightsail example follows it for the rest).
   assert.equal(environment.AUTH_MAIL_DISPATCHER_ENABLED, 'true');
+});
+
+// HTTP forwarding trust (#1137): off until the promotion that opens signup and login turns it on with target evidence,
+// and then only the API transit dynamic range of the ingress private listener, never a hop count or a wider range.
+test('API forwarding trust is off now and can be turned on only for the ingress range of the API transit', () => {
+  const environment = apiEnvironmentFromExamples(repoRoot);
+  assert.equal(environment.HTTP_TRUST_PROXY_HOPS, '0');
+  assert.equal(environment.HTTP_TRUST_PROXY_CIDRS, '');
+  assert.deepEqual(apiForwardingTrustProblems(environment), []);
+  assert.deepEqual(
+    apiForwardingTrustProblems({ ...environment, HTTP_TRUST_PROXY_CIDRS: API_TRANSIT.ipRange }),
+    [],
+  );
+  for (const change of [
+    { HTTP_TRUST_PROXY_CIDRS: API_TRANSIT.subnet },
+    { HTTP_TRUST_PROXY_CIDRS: `${API_TRANSIT.ipRange},10.217.10.0/28` },
+    { HTTP_TRUST_PROXY_CIDRS: '0.0.0.0/0' },
+    { HTTP_TRUST_PROXY_CIDRS: 'uniquelocal' },
+    { HTTP_TRUST_PROXY_HOPS: '1' },
+  ])
+    assert.notDeepEqual(
+      apiForwardingTrustProblems({ ...environment, ...change }),
+      [],
+      JSON.stringify(change),
+    );
+  // The bundle check reports a wider range even when the examples carry the same value.
+  const wider = { ...API_ENVIRONMENT, HTTP_TRUST_PROXY_CIDRS: API_TRANSIT.subnet };
+  const bundle = validBundle();
+  bundle.services.api.environment = { ...wider };
+  assert.match(
+    checkUserHostBundleCompose(bundle, wider).join('\n'),
+    /HTTP_TRUST_PROXY_CIDRS trusts 10\.217\.11\.0\/28/u,
+  );
+  bundle.services.api.environment.HTTP_TRUST_PROXY_CIDRS = API_TRANSIT.ipRange;
+  assert.deepEqual(
+    checkUserHostBundleCompose(bundle, {
+      ...API_ENVIRONMENT,
+      HTTP_TRUST_PROXY_CIDRS: API_TRANSIT.ipRange,
+    }),
+    [],
+  );
 });
 
 function rehearsalOf(production) {
