@@ -262,8 +262,13 @@ describe('auth BFF transport guarantees', () => {
     expect(response.cookies.get('auth-renewal-token')).toMatchObject({ value: '', maxAge: 0 });
   });
 
-  it('재설정 성공은 재설정 grant와 auth cookie를 모두 지우고 새 token을 싣지 않는다(AU-R66·AU-R80·AU-R119)', async () => {
-    const fetchMock = stubJsonFetch({ success: true });
+  it('재설정 성공은 재설정 grant와 auth cookie를 모두 지우고 upstream이 token을 보내도 새 token을 싣지 않는다(AU-R66·AU-R80)', async () => {
+    const fetchMock = stubJsonFetch({
+      success: true,
+      accessToken: NEXT_ACCESS_TOKEN,
+      renewalToken: NEXT_RENEWAL_TOKEN,
+      rememberMe: true,
+    });
 
     const response = await postResetPassword(
       post('/api/auth/reset-password', {
@@ -279,6 +284,9 @@ describe('auth BFF transport guarantees', () => {
     expect(response.cookies.get('password-reset-grant')).toMatchObject({ value: '', maxAge: 0 });
     expect(response.cookies.get('auth-token')).toMatchObject({ value: '', maxAge: 0 });
     expect(response.cookies.get('auth-renewal-token')).toMatchObject({ value: '', maxAge: 0 });
+    const setCookieLines = response.headers.getSetCookie().join('\n');
+    expect(setCookieLines, 'reset Set-Cookie').not.toContain(NEXT_ACCESS_TOKEN);
+    expect(setCookieLines, 'reset Set-Cookie').not.toContain(NEXT_RENEWAL_TOKEN);
   });
 
   describe('session 확인 중 API 장애는 unavailable이고 cookie를 그대로 둔다(AU-R26·AU-R54·AU-R79)', () => {

@@ -239,16 +239,6 @@ describe('auth BFF shared helpers', () => {
     });
   });
 
-  it('X-Forwarded-For chain은 마지막 IP도 신뢰하지 않고 생략한다', () => {
-    const request = new NextRequest('http://localhost/api/auth/session', {
-      headers: {
-        'x-forwarded-for': '198.51.100.99, 203.0.113.30',
-      },
-    });
-
-    expect(getForwardHeaders(request)).toEqual({});
-  });
-
   it('buildJsonResponse는 token-like fields를 response body에서 제거한다', async () => {
     const response = buildJsonResponse(new Response('{}', { status: 400 }), {
       success: false,

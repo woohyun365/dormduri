@@ -40,6 +40,14 @@ const authBffFacadeExports = [
   'setVerificationGrantCookie',
 ] as const;
 
+// The shared upstream core forwards whatever method and headers it gets, so only the two forward helpers that check
+// the method and filter headers before it may call it.
+const bffUpstreamCoreName = 'sendBffUpstreamRequest';
+const bffUpstreamCoreCallers = [
+  'app/api/_bff/auth/auth-forward.ts',
+  'app/api/_bff/forward.ts',
+] as const;
+
 const authServerFacadeExports = [
   'readServerSession',
   'readServerSessionFromRequest',
@@ -204,10 +212,13 @@ function isAuthBffSource(relativePath: string): boolean {
   return relativePath.startsWith('app/api/_bff/auth/');
 }
 
-function isAuthBffImport(relativePath: string, importPath: string): boolean {
-  const target = importPath.startsWith('.')
+function resolveImportTarget(relativePath: string, importPath: string): string {
+  return importPath.startsWith('.')
     ? `@/${posix.join(posix.dirname(relativePath), importPath)}`
     : importPath;
+}
+
+function isAuthBffImport(target: string): boolean {
   return target === '@/app/api/_bff/auth' || target.startsWith('@/app/api/_bff/auth/');
 }
 
@@ -216,8 +227,12 @@ function isAuthServerPrivateImport(importPath: string): boolean {
 }
 
 function isForbiddenPrivateAuthImport(relativePath: string, importPath: string): boolean {
-  if (isAuthBffImport(relativePath, importPath)) {
-    return !isAppAuthRouteAdapter(relativePath) && !isAuthBffSource(relativePath);
+  const target = resolveImportTarget(relativePath, importPath);
+  if (isAuthBffImport(target)) {
+    if (isAuthBffSource(relativePath)) {
+      return false;
+    }
+    return !isAppAuthRouteAdapter(relativePath) || target !== '@/app/api/_bff/auth';
   }
 
   if (isAuthBoundarySource(relativePath)) {
@@ -250,7 +265,7 @@ describe('web auth final boundary guard', () => {
     expect(readme).toContain('Ownership');
     expect(readme).toContain('Public/private import rule');
     expect(readme).toContain('App Router exception');
-    expect(readme).toContain('Blocked compatibility surfaces');
+    expect(readme).toContain('Removed compatibility surfaces');
     expect(readme).toContain('Close readiness and follow-ups');
     expect(readme).toContain('@/auth/api');
     expect(readme).toContain('without requiring a live API/DB');
@@ -270,7 +285,7 @@ describe('web auth final boundary guard', () => {
     }
   });
 
-  it('lets only auth route adapters import the auth BFF and blocks non-auth deep imports of flow internals', () => {
+  it('lets only auth route adapters import the auth BFF facade and blocks non-auth deep imports of flow internals', () => {
     const filesWithForbiddenPrivateImports = listSourceFiles(webSrc)
       .filter((sourcePath) => sourcePath !== boundaryTestPath)
       .map((sourcePath) => {
@@ -286,6 +301,16 @@ describe('web auth final boundary guard', () => {
       .filter((sourceFile) => sourceFile.imports.length > 0);
 
     expect(filesWithForbiddenPrivateImports).toEqual([]);
+  });
+
+  it('lets only the two BFF forward helpers call the shared upstream core', () => {
+    const coreCallers = listSourceFiles(webSrc)
+      .filter((sourcePath) => sourcePath !== boundaryTestPath)
+      .filter((sourcePath) => readFileSync(sourcePath, 'utf8').includes(bffUpstreamCoreName))
+      .map(toRelativeSourcePath)
+      .sort();
+
+    expect(coreCallers).toEqual([...bffUpstreamCoreCallers]);
   });
 
   it('keeps auth facades explicit and excludes private transport result types', () => {

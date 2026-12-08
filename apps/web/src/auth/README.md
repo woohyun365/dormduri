@@ -64,8 +64,10 @@ Private implementation areas should not be deep-imported by non-auth features:
 - `@/auth/components/*` except through an auth-owned facade if one is added.
 
 External browser consumers use public facades instead of deep private paths.
-Only App Router auth route adapters (`app/api/auth/**/route.ts`) import the auth BFF facade `@/app/api/_bff/auth`;
-auth UI code and other routes never import it.
+Only App Router auth route adapters (`app/api/auth/**/route.ts`) import the auth BFF, and only through the facade
+`@/app/api/_bff/auth`, never a file under it; auth UI code and other routes never import it.
+The shared upstream core `sendBffUpstreamRequest` (`app/api/_bff/forward.ts`) is called only by the generic forward
+helper and `forwardAuthRequest`, which check the method and filter headers before it; the boundary test pins those two callers.
 App Router page adapters may import their single route client entrypoint under `@/auth/flows/*/*PageClient`.
 `app/api/_bff/auth/index.ts`는 route adapter가 실제 사용하는 helper만 명시적으로 export하고, boundary test가 그 이름 목록을
 정확히 단언한다.
@@ -101,12 +103,12 @@ set cookies, expose tokens, or turn transport/schema/timeout failures into logou
 material renders a token-free client recovery boundary; the existing response-capable auth BFF remains
 the sole renewal/cleanup owner. Requests with no auth material redirect before private content.
 
-## Blocked compatibility surfaces
+## Removed compatibility surfaces
 
 The final auth boundary does not keep compatibility re-export files only to preserve old import paths.
-The removed surfaces and their owners:
+The removed surfaces and their owners (no test keeps them absent; Git history keeps the old files):
 
-| Blocked surface                           | Replacement / owner                                                 |
+| Removed surface                           | Replacement / owner                                                 |
 | ----------------------------------------- | ------------------------------------------------------------------- |
 | `src/api/auth.ts`, `@/api/auth`           | `src/auth/api/*`, `@/auth/api`                                      |
 | `src/app/api/auth/_shared.ts`             | `src/app/api/_bff/auth/*`                                           |
@@ -237,8 +239,7 @@ git diff --check
 
 #260 can be considered close-ready when these final boundary checks pass:
 
-- root auth API/component/hook/constant/flow compatibility surfaces are absent.
-- only auth route adapters import the auth BFF, and non-auth code cannot deep-import flow internals.
+- only auth route adapters import the auth BFF, through its facade, and non-auth code cannot deep-import flow internals.
 - App Router entries stay thin and are the only allowed framework exceptions.
 - auth session hook returns account identity only and does not synthesize Main/profile/season view models.
 - Web-only smoke proves public auth route shells and unauthenticated `/main` redirect.
