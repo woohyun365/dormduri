@@ -123,6 +123,45 @@ describe('generic BFF forward helper hardening', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['timeout', 504, 'BFF_UPSTREAM_TIMEOUT'],
+    ['caller abort', 503, 'BFF_UPSTREAM_ABORTED'],
+    ['network', 502, 'BFF_UPSTREAM_UNAVAILABLE'],
+  ] as const)(
+    'upstream %s 실패는 %i와 고정 code로 답한다',
+    async (failure, expectedStatus, expectedCode) => {
+      const controller = new AbortController();
+      vi.useFakeTimers();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+          if (failure === 'network') {
+            return Promise.reject(new TypeError('fetch failed'));
+          }
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('aborted', 'AbortError'));
+            });
+          });
+        }),
+      );
+
+      const pending = forwardBffRequest({
+        request: createBffRequest('/api/bookmarks', { signal: controller.signal }),
+        method: 'GET',
+        path: '/api/bookmarks',
+        timeoutMs: 10,
+      });
+      if (failure === 'caller abort') controller.abort();
+      await vi.advanceTimersByTimeAsync(10);
+      const response = await pending;
+      vi.useRealTimers();
+
+      expect(response.status, `${failure} status`).toBe(expectedStatus);
+      await expect(response.json()).resolves.toEqual({ success: false, code: expectedCode });
+    },
+  );
+
   it('malformed upstream JSON은 safe error response로 변환한다', async () => {
     vi.stubGlobal(
       'fetch',

@@ -8,13 +8,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildJsonResponse,
   forwardAuthRequest,
-  getAuthCookieNames,
   getForwardHeaders,
-  getVerificationGrantCookieName,
-  setAuthCookie,
   setAuthTransportCookies,
   setVerificationGrantCookie,
 } from '@/app/api/_bff/auth';
+import { getAuthCookieNames, setAuthCookie } from '@/app/api/_bff/auth/auth-cookies';
+import { getVerificationGrantCookieName } from '@/app/api/_bff/auth/auth-verification-grant-cookie';
 
 const ACCESS_TOKEN = `v1.session-access.${'c'.repeat(43)}`;
 const RENEWAL_TOKEN = `v1.session-renewal.${'d'.repeat(43)}`;

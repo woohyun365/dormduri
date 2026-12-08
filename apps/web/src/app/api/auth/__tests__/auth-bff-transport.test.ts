@@ -303,6 +303,7 @@ describe('auth BFF transport guarantees', () => {
         code: 'AUTH_SESSION_UNAVAILABLE',
       });
       expect(response.headers.getSetCookie()).toEqual([]);
+      expect(response.headers.get('cache-control')).toBe('no-store');
     });
 
     it('upstream 지연이 timeout을 넘음', async () => {
@@ -319,6 +320,7 @@ describe('auth BFF transport guarantees', () => {
         code: 'AUTH_SESSION_UNAVAILABLE',
       });
       expect(response.headers.getSetCookie()).toEqual([]);
+      expect(response.headers.get('cache-control')).toBe('no-store');
     });
   });
 });
