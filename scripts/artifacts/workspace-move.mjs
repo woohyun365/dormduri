@@ -190,7 +190,10 @@ function moveKind(move, rule, layout) {
   return { kind: 'off-model', expected };
 }
 
-// Markdown files below a directory, symlinks not followed; `skip` leaves out a directory and everything below it.
+const isMarkdown = (path) => path.endsWith('.md');
+
+// Markdown files below a directory, or the path itself when it is a Markdown file; symlinks not followed. `skip` leaves
+// out a directory and everything below it.
 function markdownBelow(root, path, skip = () => false) {
   const found = [];
   const visit = (directory) => {
@@ -199,12 +202,12 @@ function markdownBelow(root, path, skip = () => false) {
       const entry = entryOf(root, child);
       if (entry.isDirectory()) {
         if (!skip(child)) visit(child);
-      } else if (entry.isFile() && name.endsWith('.md')) found.push(child);
+      } else if (entry.isFile() && isMarkdown(name)) found.push(child);
     }
   };
   const entry = entryOf(root, path);
   if (entry?.isDirectory()) visit(path);
-  else if (entry?.isFile()) found.push(path);
+  else if (entry?.isFile() && isMarkdown(path)) found.push(path);
   return found;
 }
 
@@ -397,12 +400,18 @@ export function formatPlanTsv(plan) {
   return `${rows.map((row) => row.join('\t')).join('\n')}\n`;
 }
 
+// A task directory of the native registry is named by its task id, the shape the registry owner gives it
+// (scripts/agents/claude/native-session.mjs taskDirectory). Other entries of the registry, such as the hook's pending
+// stop records and recovery markers, are not tasks.
+export const TASK_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
+
 // Open native tasks of a registry directory: registered, neither completed nor released, with the paths they read or
-// write. A task record that cannot be read holds every path.
+// write. A task directory whose record cannot be read, or has none, holds every path.
 function openTasks(root, registry) {
   const tasks = [];
   if (!lstatSync(registry, { throwIfNoEntry: false })?.isDirectory()) return tasks;
   for (const name of sortedNames(registry)) {
+    if (!TASK_ID.test(name)) continue;
     const dir = join(registry, name);
     if (!lstatSync(dir).isDirectory()) continue;
     if (existsSync(join(dir, 'completion.json')) || existsSync(join(dir, 'observation-error.json')))
@@ -667,7 +676,12 @@ export function applyMove(
   };
 }
 
-export function revertMove(root, { receipt, now = Date.now() } = {}) {
+// Undoes an apply from its receipt. It moves each renamed path back, so it first measures the window apply measured, on
+// the places the renames gave: an open packet or native task opened since the apply holds a path it would move back.
+export function revertMove(
+  root,
+  { receipt, now = Date.now(), layout = loadWorkspaceLayout() } = {},
+) {
   root = realpathSync(root);
   if (typeof receipt !== 'string' || receipt === '') throw new UsageError('revert needs --receipt');
   const receiptDirectory = resolve(receipt);
@@ -695,6 +709,13 @@ export function revertMove(root, { receipt, now = Date.now() } = {}) {
       refuse(
         `${rename.to} -> ${rename.from} cannot run backwards: the target is missing or the source is taken`,
       );
+  const holders = windowHolders(
+    root,
+    record.renames.map((rename) => rename.to),
+    now,
+    layout,
+  );
+  if (holders.length) refuse(holders.join('; '));
   undo(root, record, receiptDirectory);
   const result = {
     schema: RECEIPT_SCHEMA,

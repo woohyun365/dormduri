@@ -186,7 +186,11 @@ native task 전)을 먼저 하고, 계획 묶음(umbrella 단위, 그 밖 계획
 2. 승인: 묶음마다 Owner에게 묻고 답 원문을 그 묶음 증거의 `owner-decisions.md`에 둔다.
 3. 창 조건: 옮기는 경로를 묶은 열린 review packet·native task가 0이다(도구가 잰다). 같은 checkout을 쓰는 다른 writer가 없고
    조율 잠금을 잡았는지는 writer가 적용 전에 확인한다. 공통 제약이 잠금 위치로 적은 디렉터리는 그 묶음에서 옮기지 않는다(spec
-   `exclude`). runtime 묶음은 그 checkout의 열린 task가 0이어야 한다.
+   `exclude`). runtime 묶음은 그 checkout의 열린 task가 0이어야 한다. 그 checkout의 옛 자리(`tools/<kind>/`) 열린 native task는
+   이 위치 모델을 받기 전에 옛 code로 release한다(받은 뒤의 `release`는 state 자리만 찾아 그 task를 닫지 못하고, 도구는 옛 자리
+   task도 세어 runtime 묶음을 막는다). 받은 뒤 runtime 묶음 전에는 Edit·Write 뒤와 turn 끝 Stop hook의 편집 센서(새 세션이면
+   SessionStart의 편집 센서 baseline도)가 `.artifacts/state/edit-sensors/`를 먼저 만들어 그 묶음이 `target-exists`가 되니, 받기
+   (fast-forward)부터 `apply`까지 한 turn에서 Bash만 쓴다.
 4. 적용: 도구 `apply`. 다시 쓰는 문서는 계획 파일, plans root `README.md`, 사람이 계속 쓰는 조율 문서(handoff·session-inputs·
    공통 제약·보드·열린 inbox 노트, spec `documents`)뿐이다. 증거 안 파일·끝난 노트·archive·고정 lifecycle 문서는 그대로 두고,
    receipt의 옛 경로 → 새 경로 표가 그 문서들이 읽는 길이다.
@@ -200,7 +204,7 @@ native task 전)을 먼저 하고, 계획 묶음(umbrella 단위, 그 밖 계획
 
 - spec: `bundle`(묶음 이름), `moves`(`from`·`to` 저장소 상대 경로. 서로 겹치거나 `to`가 `from` 안이면 거부), `exclude`(옮기는
   경로 안에서 옮기지 않을 경로, 예: 지금 잠금 디렉터리), `documents`(다시 쓸 조율 문서: handoff·session-inputs·공통 제약·보드·열린
-  inbox 노트), `scan`(링크만 읽는 디렉터리·파일).
+  inbox 노트), `scan`(링크만 읽는 디렉터리·파일. 디렉터리는 그 아래 Markdown을, 파일은 Markdown일 때만 읽는다).
 - `plan --spec <spec> [--format json|tsv]`: 같은 입력이면 같은 dry-run(`workspace-move-plan/v1`, `digest`는 그 본문의 sha256)이고
   아무것도 바꾸지 않는다. 이동마다 종류(`model`은 `locationModelPath()` 자리, `plan-file`은 단위 자리의 계획 파일, 그 밖은
   `off-model`이고 `offModel`에 따로 보인다)·파일 수·크기·들어오는 링크 수·rename 목록(제외 경로를 둘러 나눈다)과 충돌
@@ -211,9 +215,11 @@ native task 전)을 먼저 하고, 계획 묶음(umbrella 단위, 그 밖 계획
   기준으로 다시 쓴다.
 - `apply --spec <spec> --approval <승인 기록> --digest <dry-run digest> --receipt <새 디렉터리>`: digest가 지금 dry-run과 같고
   승인 기록을 읽을 수 있고 충돌이 없을 때만 적용한다. 옮기는 경로를 입력으로 묶은 열린 review packet(`checkOpenPackets()`)과 그
-  경로를 읽거나 쓰는 열린 Claude native task(완료·release 기록이 없는 task. 기록을 읽을 수 없으면 모든 경로를 묶는다)가 있으면
-  거부한다. 묶음이 packet·registry 디렉터리 자체를 옮기면 그 안의 열린 packet·task가 모두 막는다. 두 디렉터리는 지금 자리와 runtime
-  이동 전 자리(`tools/<kind>/`)를 함께 읽는다. 원본과 대상의 가장 가까운 기존 디렉터리가 다른 filesystem이면 멈춘다. receipt는
+  경로를 읽거나 쓰는 열린 Claude native task(완료·release 기록이 없는 task. 기록을 읽을 수 없거나 없으면 모든 경로를 묶는다)가
+  있으면 거부한다. registry의 task는 registry가 주는 task id 모양(UUID) 이름의 디렉터리이고, 그 밖 항목(hook의 `pending-stops`·
+  `recovery` 기록)은 task가 아니라 세지 않으며 registry를 옮기는 묶음에서는 registry와 함께 옮겨진다. 묶음이 packet·registry
+  디렉터리 자체를 옮기면 그 안의 열린 packet·task가 모두 막는다. 두 디렉터리는 지금 자리와 runtime 이동 전 자리(`tools/<kind>/`)를
+  함께 읽는다. 원본과 대상의 가장 가까운 기존 디렉터리가 다른 filesystem이면 멈춘다. receipt는
   옮기는 경로 밖의 새 디렉터리여야 한다.
 - 적용 순서는 다시 쓸 문서 백업 → rename(대상의 부모 디렉터리만 만든다) → 링크 재작성이다. plan reference check
   (`checkPlanReferences()`, 현재 문서와 읽기만 하는 문서)와 layout guard(`checkWorkspaceLayout()`)를 전후로 돌린다. 현재 문서에 새
@@ -221,9 +227,10 @@ native task 전)을 먼저 하고, 계획 묶음(umbrella 단위, 그 밖 계획
   receipt에 목록으로만 남긴다.
 - receipt(`receipt.json`, `workspace-move-receipt/v1`): 옛 경로 → 새 경로 표(`table`), 실제 rename, 다시 쓴 문서의 전후 sha256과
   백업(`backup/`), 승인 기록 sha256, 참조·guard 전후 수와 새 항목.
-- `revert --receipt <디렉터리>`: 다시 쓴 문서가 적용 뒤 그대로이고 rename 대상이 있고 원본 자리가 비어 있을 때만, 문서를 백업으로
-  되돌린 뒤 rename을 거꾸로 돌리고 `revert.json`을 쓴다. 도구는 아무것도 지우지 않는다. 대상용으로 만든 디렉터리와 백업은 남고,
-  원본·archive 삭제는 사람이 한다.
+- `revert --receipt <디렉터리>`: 다시 쓴 문서가 적용 뒤 그대로이고 rename 대상이 있고 원본 자리가 비어 있으며, apply와 같은 창
+  조건을 되돌려 옮기는 경로(rename 대상)에 재어 열린 review packet·native task가 묶지 않을 때만(packet·registry 디렉터리 자체를
+  되돌리면 그 안의 열린 것이 모두 막는다), 문서를 백업으로 되돌린 뒤 rename을 거꾸로 돌리고 `revert.json`을 쓴다. 도구는
+  아무것도 지우지 않는다. 대상용으로 만든 디렉터리와 백업은 남고, 원본·archive 삭제는 사람이 한다.
 
 ## Consumer workspace
 
