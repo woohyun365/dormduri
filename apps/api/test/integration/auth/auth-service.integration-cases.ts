@@ -299,7 +299,8 @@ export function registerAuthServiceCases(
         expect(failureResults.length + rejected.length).toBe(1);
         expect(rejected).toHaveLength(0);
         if (failureResults[0]) {
-          expect(failureResults[0].code).toBe('AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED');
+          // The later submission finds the account the first one created for the address its grant verified.
+          expect(failureResults[0].code).toBe('AUTH_EMAIL_ALREADY_REGISTERED');
         }
 
         expect(

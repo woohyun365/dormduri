@@ -147,10 +147,11 @@ groups:
           runbook: docs/runbooks/auth-session.md#sensitive-mutation-admission
 
       - alert: AuthSignupFinalizationAbuse
+        # 두 counter는 outcome label이 달라 그대로 나누면 짝이 없어 울리지 않는다. 합으로 label을 지운 뒤 나눈다.
         expr: |
-          increase(api_auth_signup_final_admission_total{outcome="throttled"}[10m])
+          sum(increase(api_auth_signup_final_admission_total{outcome="throttled"}[10m]))
           /
-          clamp_min(increase(api_auth_signup_password_hash_total{outcome="started"}[10m]), 1)
+          clamp_min(sum(increase(api_auth_signup_password_hash_total{outcome="started"}[10m])), 1)
           >= 1
         for: 5m
         labels:

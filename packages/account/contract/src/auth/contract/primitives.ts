@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { PASSWORD_MAX_LENGTH } from '../policy/constants.js';
 
-export const emailSchema = z.email().trim().toLowerCase();
+// Trim and lower-case before the format check, so an address typed with capitals or surrounding spaces is
+// the same account (shared backoffice contract does the same).
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
 export const verificationCodeSchema = z
   .string()
   .trim()

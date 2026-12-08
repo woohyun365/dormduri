@@ -18,6 +18,14 @@ export const authErrors = {
     );
   },
 
+  signupNicknameValidationThrottled(retryAfterSeconds: number) {
+    return tooManyRequestsError(
+      'AUTH_SIGNUP_NICKNAME_VALIDATION_THROTTLED',
+      '닉네임 확인 요청이 잠시 제한됐어요.',
+      { retryAfterSeconds },
+    );
+  },
+
   signupSubmissionThrottled(retryAfterSeconds: number) {
     return tooManyRequestsError(
       'AUTH_SIGNUP_SUBMISSION_THROTTLED',

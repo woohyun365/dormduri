@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { Counter, Gauge, Histogram } from '@prometheus-io/client';
 import observabilityConfig from '../observability.config.js';
@@ -22,7 +22,7 @@ type DomainMetric = Counter<string> | Gauge<string> | Histogram<string>;
 type DomainMetricLabelSet = Record<string, string>;
 
 @Injectable()
-export class DomainPrometheusMetricsService implements DomainMetricsPort {
+export class DomainPrometheusMetricsService implements DomainMetricsPort, OnApplicationBootstrap {
   private readonly metrics = new Map<string, DomainMetric>();
 
   constructor(
@@ -31,6 +31,19 @@ export class DomainPrometheusMetricsService implements DomainMetricsPort {
     @Inject(observabilityConfig.KEY)
     private readonly settings: ConfigType<typeof observabilityConfig>,
   ) {}
+
+  // Domain modules register their definitions while providers are created, so every definition is
+  // known here. Creating the metrics now gives a new process its HELP and TYPE lines before the first
+  // recording, which the release smoke and the restore drill check (#942).
+  onApplicationBootstrap(): void {
+    if (!this.settings.metricsEnabled) {
+      return;
+    }
+
+    for (const { definition } of this.definitionRegistry.list()) {
+      this.getMetric(definition);
+    }
+  }
 
   incrementCounter(input: DomainCounterMetricInput): void {
     if (!this.settings.metricsEnabled) {

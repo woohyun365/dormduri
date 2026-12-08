@@ -320,6 +320,8 @@ export function registerAuthUserTransactionCases(
                           }),
                         ),
                       matchesVerificationGrantSubject: verificationGrantSubjectMatches,
+                      // These doubles always resolve the grant, so the used-grant lookup is not reached.
+                      wasVerificationGrantIssuedFor: () => Promise.resolve(false),
                     },
                     sessionService,
                     submissionAdmission: { consume: () => Promise.resolve(null) },
@@ -398,6 +400,8 @@ export function registerAuthUserTransactionCases(
                     });
                   },
                   matchesVerificationGrantSubject: verificationGrantSubjectMatches,
+                  // These doubles always resolve the grant, so the used-grant lookup is not reached.
+                  wasVerificationGrantIssuedFor: () => Promise.resolve(false),
                 },
                 sessionService: authSessionService,
                 submissionAdmission: { consume: () => Promise.resolve(null) },
@@ -507,7 +511,7 @@ export function registerAuthUserTransactionCases(
 
             expect(successes).toHaveLength(1);
             expect(failures).toHaveLength(1);
-            expect(failures[0]?.code).toBe('AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED');
+            expect(failures[0]?.code).toBe('AUTH_EMAIL_ALREADY_REGISTERED');
 
             await expect(expectUserAuthFootprint(emailNormalized)).resolves.toEqual({
               users: 1,

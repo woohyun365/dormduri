@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   changePasswordRequestSchema,
+  emailRequestSchema,
+  verificationCodeRequestSchema,
   logoutRequestSchema,
   renewSessionRequestSchema,
   resetPasswordRequestSchema,
@@ -37,6 +39,40 @@ const SIGNUP_LEGAL_ACCEPTANCES = {
 } as const;
 
 describe('auth shared contract guards', () => {
+  // 가입·로그인·재설정 요청의 메일은 대문자와 앞뒤 공백을 지운 같은 주소로 처리한다.
+  it.each([
+    ['send-signup-code·send-reset-code', emailRequestSchema, {}],
+    ['verify-email-code·verify-reset-code', verificationCodeRequestSchema, { code: '123456' }],
+    ['login', loginRequestSchema, { password: 'Pass123456' }],
+    [
+      'signup',
+      signupRequestSchema,
+      {
+        password: 'Pass123456',
+        nickname: '정규화',
+        gender: 'F',
+        campus: 'CHUNCHEON',
+        collegeCode: 'CHUNCHEON_IT',
+        birthYear: 2003,
+        legalAcceptances: SIGNUP_LEGAL_ACCEPTANCES,
+      },
+    ],
+  ] as const)('%s 요청은 메일의 대문자와 앞뒤 공백을 지운다', (_route, schema, rest) => {
+    for (const email of [
+      'Student@Kangwon.AC.KR',
+      '  student@kangwon.ac.kr',
+      'student@kangwon.ac.kr  ',
+      ' \tStudent@KANGWON.ac.kr\n',
+    ]) {
+      const parsed = schema.safeParse({ ...rest, email });
+      expect(parsed.success, email).toBe(true);
+      expect(parsed.data?.email, email).toBe('student@kangwon.ac.kr');
+    }
+    for (const email of ['', '   ', 'student@', 'stu dent@kangwon.ac.kr']) {
+      expect(schema.safeParse({ ...rest, email }).success, email).toBe(false);
+    }
+  });
+
   it('signup nickname 사전 검증은 email/password가 아닌 nickname만 받는다', () => {
     expect(
       signupNicknameValidationRequestSchema.safeParse({

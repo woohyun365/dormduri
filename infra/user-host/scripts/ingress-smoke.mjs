@@ -441,7 +441,8 @@ function probePrivate(container, target, path, extraHeaders = {}) {
     status: parsed.status,
     contentType: headers['content-type'] ?? null,
     stubUri: headers['x-stub-uri'] ?? null,
-    forwarded: [headers['x-stub-forwarded-for'], headers['x-stub-real-ip']].filter(Boolean),
+    forwardedFor: headers['x-stub-forwarded-for'] || null,
+    realIp: headers['x-stub-real-ip'] || null,
     body: parsed.body.trim(),
   };
 }
@@ -495,14 +496,23 @@ export const PRIVATE_LISTENER_SMOKE_CASES = Object.freeze([
     path: PRIVATE_LEGAL_PATH,
     expect: { status: 403 },
   })),
-  // API stub이 뜨면 그리로 보낸다. 앞 hop의 client 주소 header는 지우고, `/internal/`은 여전히 ingress가 닫는다.
+  // API stub이 뜨면 그리로 보낸다. Web이 보낸 X-Forwarded-For는 Web 주소를 덧붙이지 않고 그대로 넘기고(#1137, Web BFF가 단일
+  // IP만 보낸다), 보내지 않았으면 만들지 않으며, 다른 client 주소 header는 지운다. `/internal/`은 여전히 ingress가 닫는다.
   {
     from: 'web',
     api: 'stub',
     path: PRIVATE_LEGAL_PATH,
     headers: { 'X-Forwarded-For': '203.0.113.9', 'X-Real-IP': '203.0.113.9' },
-    expect: { status: 200, api: true },
+    expect: { status: 200, api: true, forwardedFor: '203.0.113.9' },
   },
+  {
+    from: 'web',
+    api: 'stub',
+    path: PRIVATE_LEGAL_PATH,
+    headers: { 'X-Forwarded-For': '2001:db8::9' },
+    expect: { status: 200, api: true, forwardedFor: '2001:db8::9' },
+  },
+  { from: 'web', api: 'stub', path: PRIVATE_LEGAL_PATH, expect: { status: 200, api: true } },
   ...['/internal/metrics', '/Internal/Metrics'].map((path) => ({
     from: 'web',
     api: 'stub',
@@ -531,8 +541,12 @@ export function checkPrivateResponse(testCase, response) {
   if (expect.api) {
     if (response.stubUri !== testCase.path || response.body !== '{"stub":"api"}')
       problems.push('request did not reach the API stub unchanged');
-    if (response.forwarded.length)
-      problems.push(`forwarding headers reached API: ${response.forwarded}`);
+    const forwardedFor = expect.forwardedFor ?? null;
+    if (response.forwardedFor !== forwardedFor)
+      problems.push(
+        `X-Forwarded-For at API ${JSON.stringify(response.forwardedFor)} != ${JSON.stringify(forwardedFor)}`,
+      );
+    if (response.realIp !== null) problems.push(`X-Real-IP reached API: ${response.realIp}`);
   } else if (response.stubUri !== null) {
     problems.push('request reached API');
   }

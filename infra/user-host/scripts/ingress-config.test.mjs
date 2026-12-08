@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'vitest';
 
 import { WEB_TRANSIT } from './compose-contract.mjs';
-import { checkErrorLog } from './ingress-smoke.mjs';
+import { checkErrorLog, checkPrivateResponse } from './ingress-smoke.mjs';
 import { expectedIngressRoutes, readWebRoutes } from './web-routes.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
@@ -359,17 +359,66 @@ test('the private listener accepts only the Web container and loopback and sends
   assert.match(proxyApi, /^set \$api_upstream http:\/\/api:4000;$/mu);
   assert.match(proxyApi, /^proxy_pass \$api_upstream;$/mu);
   assert.equal([...proxyApi.matchAll(/^proxy_pass /gmu)].length, 1);
-  // Forwarding trust is off (HTTP_TRUST_PROXY_HOPS=0): client address headers from the previous hop are cleared.
-  for (const header of [
-    'X-Forwarded-For',
-    'X-Real-IP',
-    'Forwarded',
-    'X-Forwarded-Host',
-    'X-Forwarded-Proto',
-  ])
+  // Forwarding trust (#1137): only the Web peer reaches this listener, and the Web BFF sends the single client IP the
+  // public edge wrote. The listener passes that value on as is, never appending the Web peer address, and clears the
+  // other client address headers. The API reads it only once the promotion that opens signup and login trusts the API
+  // transit dynamic range this listener gets its address from (compose-contract.mjs apiForwardingTrustProblems).
+  assert.deepEqual(
+    [...proxyApi.matchAll(/^proxy_set_header X-Forwarded-For ([^;]+);$/gmu)].map(
+      (match) => match[1],
+    ),
+    ['$http_x_forwarded_for'],
+  );
+  const directives = (source) => source.replace(/#[^\n]*/gu, '');
+  assert.doesNotMatch(
+    directives(proxyApi),
+    /\$proxy_add_x_forwarded_for|\$remote_addr|\$realip_remote_addr/u,
+  );
+  assert.doesNotMatch(
+    directives(read('nginx.conf') + conf),
+    /^\s*(?:real_ip_header|set_real_ip_from)\b/mu,
+  );
+  for (const header of ['X-Real-IP', 'Forwarded', 'X-Forwarded-Host', 'X-Forwarded-Proto'])
     assert.match(proxyApi, new RegExp(`^proxy_set_header ${header} "";$`, 'mu'), header);
   assert.match(proxyApi, /^error_page 502 503 504 = @api_unavailable;$/mu);
   assert.match(proxyApi, /^proxy_intercept_errors off;$/mu);
+});
+
+// The runtime smoke judges what reached the API stub: the X-Forwarded-For the Web peer sent, as is, and nothing else.
+test('the private listener smoke accepts only the Web X-Forwarded-For value as is at the API', () => {
+  const testCase = {
+    from: 'web',
+    api: 'stub',
+    path: '/api/legal/documents/active-bundle',
+    expect: { status: 200, api: true, forwardedFor: '203.0.113.9' },
+  };
+  const reached = (fields) => ({
+    raw: 'raw',
+    status: 200,
+    contentType: 'application/json',
+    stubUri: testCase.path,
+    body: '{"stub":"api"}',
+    forwardedFor: null,
+    realIp: null,
+    ...fields,
+  });
+  assert.deepEqual(checkPrivateResponse(testCase, reached({ forwardedFor: '203.0.113.9' })), []);
+  for (const fields of [
+    { forwardedFor: '203.0.113.9, 10.217.10.2' },
+    { forwardedFor: null },
+    { forwardedFor: '203.0.113.9', realIp: '203.0.113.9' },
+  ])
+    assert.notDeepEqual(
+      checkPrivateResponse(testCase, reached(fields)),
+      [],
+      JSON.stringify(fields),
+    );
+  const withoutHeader = { ...testCase, expect: { status: 200, api: true } };
+  assert.deepEqual(checkPrivateResponse(withoutHeader, reached({})), []);
+  assert.notDeepEqual(
+    checkPrivateResponse(withoutHeader, reached({ forwardedFor: '10.217.10.2' })),
+    [],
+  );
 });
 
 test('the ingress image pins its base by digest and runs as the unprivileged nginx user', () => {
