@@ -10,7 +10,7 @@ import {
   parseStrictJsonRequest,
   pickAuthMutationResponseBody,
   setVerificationGrantCookie,
-} from '@/auth/bff';
+} from '@/app/api/_bff/auth';
 
 export async function POST(request: NextRequest) {
   const parsed = await parseStrictJsonRequest(

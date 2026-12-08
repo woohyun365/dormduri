@@ -2,20 +2,19 @@ import { NextRequest } from 'next/server';
 import { GET as getDevUsers } from '@/app/api/auth/dev-users/route';
 import { POST as postLogout } from '@/app/api/auth/logout/route';
 import { firstFetchInit, stubJsonFetch } from '@/test/bff-route';
+import { BFF_DEFAULT_TIMEOUT_MS } from '@/app/api/_bff/forward';
 import * as reliability from '@/app/api/_bff/reliability';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  AUTH_BFF_DEFAULT_TIMEOUT_MS,
   buildJsonResponse,
   forwardAuthRequest,
   getAuthCookieNames,
   getForwardHeaders,
   getVerificationGrantCookieName,
-  resolveTrustedForwardedFor,
   setAuthCookie,
   setAuthTransportCookies,
   setVerificationGrantCookie,
-} from '@/auth/bff';
+} from '@/app/api/_bff/auth';
 
 const ACCESS_TOKEN = `v1.session-access.${'c'.repeat(43)}`;
 const RENEWAL_TOKEN = `v1.session-renewal.${'d'.repeat(43)}`;
@@ -247,7 +246,6 @@ describe('auth BFF shared helpers', () => {
       },
     });
 
-    expect(resolveTrustedForwardedFor(request)).toBeUndefined();
     expect(getForwardHeaders(request)).toEqual({});
   });
 
@@ -407,7 +405,7 @@ describe('auth BFF shared helpers', () => {
       failureKind: 'timeout',
       json: { code: 'BFF_UPSTREAM_TIMEOUT' },
     });
-    expect(AUTH_BFF_DEFAULT_TIMEOUT_MS).toBe(8_000);
+    expect(BFF_DEFAULT_TIMEOUT_MS).toBe(8_000);
   });
 
   it('caller abort는 operation timeout과 구분한다', async () => {

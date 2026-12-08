@@ -5,8 +5,7 @@ import { getWebEnv } from '@/config/env';
 import {
   buildBffUpstreamUrl,
   buildSafeBffErrorResponse,
-  filterForwardHeaderRecord,
-  normalizeForwardedClientIp,
+  buildUpstreamForwardHeaders,
   readBffJsonResponse,
 } from './security';
 import { startBffReliabilityMeasurement, type BffReliabilityOutcome } from './reliability';
@@ -17,6 +16,8 @@ export const BFF_DEFAULT_TIMEOUT_MS = 8_000;
 
 type BffMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 type BodyMode = 'none' | 'json';
+
+export type BffUpstreamFailure = 'invalid-config' | 'timeout' | 'aborted' | 'network';
 
 type SafeParseSchema<T> = {
   safeParse(value: unknown): { success: true; data: T } | { success: false };
@@ -48,13 +49,14 @@ export function getBffForwardHeaders(
     correlationHeaders?: Record<string, string>;
   } = {},
 ): Record<string, string> {
-  const forwardedFor = normalizeForwardedClientIp(request.headers.get('x-forwarded-for'));
-  const userAgent = request.headers.get('user-agent') ?? undefined;
-  const headers = filterForwardHeaderRecord({
-    'user-agent': userAgent,
-    ...(options.correlationHeaders ?? {}),
-    ...(options.contentType ? { 'Content-Type': options.contentType } : {}),
-  });
+  const headers = buildUpstreamForwardHeaders(
+    {
+      'user-agent': request.headers.get('user-agent') ?? undefined,
+      ...(options.correlationHeaders ?? {}),
+      ...(options.contentType ? { 'Content-Type': options.contentType } : {}),
+    },
+    { requestHeaders: request.headers },
+  );
 
   if (options.authenticated === true) {
     const token = getBffAuthTokenCookie(request);
@@ -63,8 +65,66 @@ export function getBffForwardHeaders(
     }
   }
 
-  if (forwardedFor) headers['x-forwarded-for'] = forwardedFor;
   return headers;
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (error instanceof Error && error.name === 'AbortError')
+  );
+}
+
+// The one upstream call every BFF forward makes: a path under the allowed prefix of the configured API, no-store,
+// bounded by the timeout and by the caller's abort. Each caller turns a failure into its own safe response.
+export async function sendBffUpstreamRequest(input: {
+  method: string;
+  path: string;
+  allowedPathPrefix: '/api' | '/auth';
+  headers: Record<string, string>;
+  body?: string;
+  signal?: AbortSignal | null;
+  timeoutMs?: number;
+}): Promise<{ ok: true; response: Response } | { ok: false; failure: BffUpstreamFailure }> {
+  let upstreamUrl: string;
+  try {
+    upstreamUrl = buildBffUpstreamUrl({
+      apiUpstreamUrl: getWebEnv().apiUpstreamUrl,
+      path: input.path,
+      allowedPathPrefix: input.allowedPathPrefix,
+    });
+  } catch {
+    return { ok: false, failure: 'invalid-config' };
+  }
+
+  const abortController = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    abortController.abort();
+  }, input.timeoutMs ?? BFF_DEFAULT_TIMEOUT_MS);
+  const callerSignal = input.signal ?? undefined;
+  const abortFromCaller = () => abortController.abort(callerSignal?.reason);
+  if (callerSignal?.aborted) abortFromCaller();
+  else callerSignal?.addEventListener('abort', abortFromCaller, { once: true });
+
+  try {
+    const response = await fetch(upstreamUrl, {
+      method: input.method,
+      headers: input.headers,
+      ...(input.body === undefined ? {} : { body: input.body }),
+      cache: 'no-store',
+      signal: abortController.signal,
+    });
+    return { ok: true, response };
+  } catch (error) {
+    if (timedOut) return { ok: false, failure: 'timeout' };
+    if (callerSignal?.aborted || isAbortError(error)) return { ok: false, failure: 'aborted' };
+    return { ok: false, failure: 'network' };
+  } finally {
+    clearTimeout(timeoutId);
+    callerSignal?.removeEventListener('abort', abortFromCaller);
+  }
 }
 
 function appendRequestSearch(path: string, request: NextRequest): string {
@@ -143,52 +203,32 @@ export async function forwardBffRequest<TResponse = unknown>(input: {
   const upstreamPath =
     input.includeQuery === true ? appendRequestSearch(input.path, input.request) : input.path;
 
-  let upstreamUrl: string;
-  try {
-    upstreamUrl = buildBffUpstreamUrl({
-      apiUpstreamUrl: getWebEnv().apiUpstreamUrl,
-      path: upstreamPath,
-      allowedPathPrefix: '/api',
-    });
-  } catch {
-    return complete(buildSafeBffErrorResponse('BFF_UPSTREAM_URL_INVALID'), 'invalid_config');
-  }
-
-  const abortController = new AbortController();
-  let timedOut = false;
-  const timeoutId = setTimeout(() => {
-    timedOut = true;
-    abortController.abort();
-  }, input.timeoutMs ?? BFF_DEFAULT_TIMEOUT_MS);
-  const abortFromCaller = () => abortController.abort(input.request.signal.reason);
-  if (input.request.signal.aborted) abortFromCaller();
-  else input.request.signal.addEventListener('abort', abortFromCaller, { once: true });
-
-  let response: Response;
-  try {
-    response = await fetch(upstreamUrl, {
-      method: input.method,
-      headers: getBffForwardHeaders(input.request, {
-        authenticated: input.authenticated,
-        contentType,
-        correlationHeaders: measurement.correlationHeaders,
-      }),
-      ...(body ? { body } : {}),
-      cache: 'no-store',
-      signal: abortController.signal,
-    });
-  } catch (error) {
-    if (timedOut) {
-      return complete(buildSafeBffErrorResponse('BFF_UPSTREAM_TIMEOUT', 504), 'timeout');
+  const upstream = await sendBffUpstreamRequest({
+    method: input.method,
+    path: upstreamPath,
+    allowedPathPrefix: '/api',
+    headers: getBffForwardHeaders(input.request, {
+      authenticated: input.authenticated,
+      contentType,
+      correlationHeaders: measurement.correlationHeaders,
+    }),
+    ...(body ? { body } : {}),
+    signal: input.request.signal,
+    timeoutMs: input.timeoutMs,
+  });
+  if (!upstream.ok) {
+    switch (upstream.failure) {
+      case 'invalid-config':
+        return complete(buildSafeBffErrorResponse('BFF_UPSTREAM_URL_INVALID'), 'invalid_config');
+      case 'timeout':
+        return complete(buildSafeBffErrorResponse('BFF_UPSTREAM_TIMEOUT', 504), 'timeout');
+      case 'aborted':
+        return complete(buildSafeBffErrorResponse('BFF_UPSTREAM_ABORTED', 503), 'aborted');
+      case 'network':
+        return complete(buildSafeBffErrorResponse('BFF_UPSTREAM_UNAVAILABLE'), 'network');
     }
-    if (input.request.signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
-      return complete(buildSafeBffErrorResponse('BFF_UPSTREAM_ABORTED', 503), 'aborted');
-    }
-    return complete(buildSafeBffErrorResponse('BFF_UPSTREAM_UNAVAILABLE'), 'network');
-  } finally {
-    clearTimeout(timeoutId);
-    input.request.signal.removeEventListener('abort', abortFromCaller);
   }
+  const response = upstream.response;
 
   if (response.status === 204 || response.status === 304) {
     return complete(new NextResponse(null, { status: response.status }));

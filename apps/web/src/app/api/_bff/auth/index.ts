@@ -6,12 +6,7 @@ export {
   setAuthCookie,
   setAuthTransportCookies,
 } from './auth-cookies';
-export {
-  AUTH_BFF_DEFAULT_TIMEOUT_MS,
-  forwardAuthRequest,
-  getForwardHeaders,
-  resolveTrustedForwardedFor,
-} from './auth-forward';
+export { forwardAuthRequest, getForwardHeaders } from './auth-forward';
 export {
   inspectAuthMutationRequest,
   parseStrictJsonRequest,

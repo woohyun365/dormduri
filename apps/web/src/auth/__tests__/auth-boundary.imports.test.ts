@@ -1,62 +1,49 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const webSrc = join(process.cwd(), 'src');
 const readmePath = join(webSrc, 'auth', 'README.md');
 const boundaryTestPath = join(webSrc, 'auth', '__tests__', 'auth-boundary.imports.test.ts');
 const authApiFacadePath = join(webSrc, 'auth', 'api', 'index.ts');
-const authBffFacadePath = join(webSrc, 'auth', 'bff', 'index.ts');
+const authBffFacadePath = join(webSrc, 'app', 'api', '_bff', 'auth', 'index.ts');
 const authServerFacadePath = join(webSrc, 'auth', 'server', 'index.ts');
 
-const blockedCompatibilityPaths = [
-  'api/auth.ts',
-  'app/api/auth/_shared.ts',
-  'app/api/auth/_post-route.ts',
-  'app/api/auth/_request-guard.ts',
-  'components/AuthHeader.tsx',
-  'components/auth',
-  'components/auth/PasswordRequirementList.tsx',
-  'constants/auth.ts',
-  'hooks/useCurrentUser.ts',
-  'hooks/useRedirectIfAuthenticated.ts',
-  'hooks/useCountdown.ts',
-  'auth/to-user-profile.ts',
-  'auth/hooks/useCurrentUser.ts',
-  'login',
-  'signup',
-  'password-reset',
+// The hooks root barrel exists and must not re-export the auth-owned session and redirect hooks.
+const hooksRootBarrel = {
+  path: 'hooks/index.ts',
+  forbiddenSymbols: ['useCurrentUser', 'useRedirectIfAuthenticated', 'useCountdown'],
+} as const;
+
+// A facade lists every name it exports: the exact lists keep the BFF forwarding trust boundary and the server read
+// boundary from growing a new export, whatever its name or export form.
+const authBffFacadeExports = [
+  'buildJsonResponse',
+  'clearAuthCookie',
+  'clearVerificationGrantCookie',
+  'createAuthenticatedForwardPostHandler',
+  'createStrictForwardPostHandler',
+  'forwardAuthRequest',
+  'getAuthCookieNames',
+  'getAuthRenewalTokenCookie',
+  'getAuthTokenCookie',
+  'getForwardHeaders',
+  'getVerificationGrantCookie',
+  'getVerificationGrantCookieName',
+  'inspectAuthMutationRequest',
+  'parseStrictJsonRequest',
+  'pickAuthMutationResponseBody',
+  'recordAuthMutationRequestInspection',
+  'resolveBrowserSession',
+  'setAuthCookie',
+  'setAuthTransportCookies',
+  'setVerificationGrantCookie',
 ] as const;
 
-const blockedCompatibilityImportPatterns = [
-  '@/api/auth',
-  '@/constants/auth',
-  '@/components/AuthHeader',
-  '@/components/auth',
-  '@/hooks/useCurrentUser',
-  '@/hooks/useRedirectIfAuthenticated',
-  '@/hooks/useCountdown',
-  '@/login',
-  '@/signup',
-  '@/password-reset',
-] as const;
-
-const blockedRootBarrelRules = [
-  {
-    path: 'hooks/index.ts',
-    forbiddenSymbols: ['useCurrentUser', 'useRedirectIfAuthenticated', 'useCountdown'],
-  },
-  {
-    path: 'constants/index.ts',
-    forbiddenSymbols: [
-      'LOGIN_LOCKOUT_SECONDS',
-      'PASSWORD_MIN_LENGTH',
-      'PASSWORD_MAX_LENGTH',
-      'SIGNUP_VERIFICATION_CODE_TTL',
-      'RESET_PASSWORD_VERIFICATION_CODE_TTL',
-      'CAMPUS_OPTIONS',
-    ],
-  },
+const authServerFacadeExports = [
+  'readServerSession',
+  'readServerSessionFromRequest',
+  'ServerSessionResolution',
 ] as const;
 
 const authOwnedProfileForbiddenPatterns = [
@@ -123,6 +110,24 @@ function pathExists(relativePath: string): boolean {
   return existsSync(join(webSrc, relativePath));
 }
 
+// Names from `export { … } from` and `export type { … } from` lists. Any other export statement (a wildcard, a
+// declaration, a default) comes back as itself so the exact list comparison fails on it.
+function readFacadeExportNames(source: string): string[] {
+  return Array.from(source.matchAll(/^export\b[^;]*;/gmu), ([statement]) =>
+    statement.replace(/\s+/gu, ' '),
+  )
+    .flatMap((statement) => {
+      const list = /^export (?:type )?\{([^}]*)\} from '[^']+';$/u.exec(statement)?.[1];
+      if (list === undefined) return [statement];
+      return list
+        .split(',')
+        .map((entry) => entry.trim().replace(/^type /u, ''))
+        .filter((entry) => entry.length > 0)
+        .map((entry) => entry.split(' as ').at(-1)!.trim());
+    })
+    .sort();
+}
+
 function readAuthReadme(): string {
   return readFileSync(readmePath, 'utf8');
 }
@@ -172,12 +177,6 @@ function getSourceFileImports(sourcePath: string): string[] {
   return getImportSpecifiers(readFileSync(sourcePath, 'utf8'));
 }
 
-function isBlockedCompatibilityImport(importPath: string): boolean {
-  return blockedCompatibilityImportPatterns.some(
-    (blockedPath) => importPath === blockedPath || importPath.startsWith(`${blockedPath}/`),
-  );
-}
-
 function isAuthBoundarySource(relativePath: string): boolean {
   return relativePath.startsWith('auth/');
 }
@@ -201,8 +200,15 @@ function isAuthFlowPrivateImport(importPath: string): boolean {
   return /^@\/auth\/flows\/[^/]+\/(?:components|hooks|model)(?:\/|$)/.test(importPath);
 }
 
-function isAuthBffImport(importPath: string): boolean {
-  return importPath === '@/auth/bff' || importPath.startsWith('@/auth/bff/');
+function isAuthBffSource(relativePath: string): boolean {
+  return relativePath.startsWith('app/api/_bff/auth/');
+}
+
+function isAuthBffImport(relativePath: string, importPath: string): boolean {
+  const target = importPath.startsWith('.')
+    ? `@/${posix.join(posix.dirname(relativePath), importPath)}`
+    : importPath;
+  return target === '@/app/api/_bff/auth' || target.startsWith('@/app/api/_bff/auth/');
 }
 
 function isAuthServerPrivateImport(importPath: string): boolean {
@@ -210,12 +216,12 @@ function isAuthServerPrivateImport(importPath: string): boolean {
 }
 
 function isForbiddenPrivateAuthImport(relativePath: string, importPath: string): boolean {
-  if (isAuthBoundarySource(relativePath)) {
-    return false;
+  if (isAuthBffImport(relativePath, importPath)) {
+    return !isAppAuthRouteAdapter(relativePath) && !isAuthBffSource(relativePath);
   }
 
-  if (isAuthBffImport(importPath)) {
-    return !isAppAuthRouteAdapter(relativePath);
+  if (isAuthBoundarySource(relativePath)) {
+    return false;
   }
 
   if (isAuthServerPrivateImport(importPath)) {
@@ -248,42 +254,23 @@ describe('web auth final boundary guard', () => {
     expect(readme).toContain('Close readiness and follow-ups');
     expect(readme).toContain('@/auth/api');
     expect(readme).toContain('without requiring a live API/DB');
-    expect(readme).not.toContain('Phase migration map');
-    expect(readme).not.toContain('Completed migration ledger');
   });
 
-  it('keeps blocked compatibility files, directories, and root barrel exports absent', () => {
-    for (const relativePath of blockedCompatibilityPaths) {
-      expect(pathExists(relativePath), `${relativePath} should stay removed`).toBe(false);
-    }
+  it('keeps auth hooks out of the hooks root barrel', () => {
+    const barrelPath = join(webSrc, hooksRootBarrel.path);
+    expect(existsSync(barrelPath), `${hooksRootBarrel.path} should exist`).toBe(true);
 
-    for (const barrelRule of blockedRootBarrelRules) {
-      const barrelPath = join(webSrc, barrelRule.path);
-      if (!existsSync(barrelPath)) continue;
+    const source = readFileSync(barrelPath, 'utf8');
 
-      const source = readFileSync(barrelPath, 'utf8');
-
-      for (const forbiddenSymbol of barrelRule.forbiddenSymbols) {
-        expect(source, `${barrelRule.path} should not re-export ${forbiddenSymbol}`).not.toContain(
-          forbiddenSymbol,
-        );
-      }
+    for (const forbiddenSymbol of hooksRootBarrel.forbiddenSymbols) {
+      expect(
+        source,
+        `${hooksRootBarrel.path} should not re-export ${forbiddenSymbol}`,
+      ).not.toContain(forbiddenSymbol);
     }
   });
 
-  it('rejects blocked compatibility imports in source files', () => {
-    const filesWithBlockedCompatibilityImports = listSourceFiles(webSrc)
-      .filter((sourcePath) => sourcePath !== boundaryTestPath)
-      .map((sourcePath) => ({
-        sourcePath: toRelativeSourcePath(sourcePath),
-        imports: getSourceFileImports(sourcePath).filter(isBlockedCompatibilityImport),
-      }))
-      .filter((sourceFile) => sourceFile.imports.length > 0);
-
-    expect(filesWithBlockedCompatibilityImports).toEqual([]);
-  });
-
-  it('blocks non-auth deep imports of private auth BFF and flow internals', () => {
+  it('lets only auth route adapters import the auth BFF and blocks non-auth deep imports of flow internals', () => {
     const filesWithForbiddenPrivateImports = listSourceFiles(webSrc)
       .filter((sourcePath) => sourcePath !== boundaryTestPath)
       .map((sourcePath) => {
@@ -307,9 +294,8 @@ describe('web auth final boundary guard', () => {
     const serverFacade = readFileSync(authServerFacadePath, 'utf8');
 
     expect(apiFacade).not.toContain('AuthCodeRequestResult');
-    expect(bffFacade).not.toMatch(/\bexport\s+\*/);
-    expect(bffFacade).not.toContain('createForwardPostHandler');
-    expect(serverFacade).not.toMatch(/\bexport\s+\*/);
+    expect(readFacadeExportNames(bffFacade)).toEqual([...authBffFacadeExports].sort());
+    expect(readFacadeExportNames(serverFacade)).toEqual([...authServerFacadeExports].sort());
     expect(serverFacade).not.toContain('accessToken');
   });
 

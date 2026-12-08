@@ -66,7 +66,7 @@ pnpm --dir apps/api exec vitest run \
 pnpm --dir apps/web exec vitest run \
   src/app/api/auth/__tests__/signup-nickname-route.test.ts \
   src/app/api/auth/__tests__/signup-route.test.ts \
-  src/auth/bff/__tests__/auth-route-handlers.test.ts \
+  src/app/api/_bff/auth/__tests__/auth-route-handlers.test.ts \
   src/auth/flows/signup/__tests__/Signup.test.tsx \
   src/auth/flows/signup/__tests__/SignupNicknameRaceStoryScenario.test.tsx
 ```

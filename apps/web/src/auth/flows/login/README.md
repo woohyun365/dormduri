@@ -39,7 +39,7 @@ Login 화면은 fail-closed 결과를 일반 사용자 문구로만 표시한다
 | `apps/web/src/auth/api/*`                  | Web auth client wrapper. 429 `Retry-After`/`retryAfterSeconds`, non-JSON, safe BFF error를 UI가 처리 가능한 shape로 보존 |
 | `app/api/auth/login/route.ts`              | login body schema parse, upstream `/auth/login` forward, token response allowlist, auth cookie set                       |
 | `app/api/auth/session/resolve/route.ts`    | 명시적 POST bootstrap에서 access 검증, 필요 시 renewal, browser tri-state 응답을 조합                                    |
-| `apps/web/src/auth/bff/*`                  | auth cookie serialize/delete, upstream token body redaction boundary                                                     |
+| `apps/web/src/app/api/_bff/auth/*`         | auth cookie serialize/delete, upstream token body redaction boundary                                                     |
 | `auth/hooks/useRedirectIfAuthenticated.ts` | browser session tri-state로 authenticated redirect와 unavailable nonblocking flow를 분리                                 |
 | `hooks/useLoginRedirectTarget.ts`          | `next` query를 `/main` allowlist로 normalize                                                                             |
 
@@ -164,7 +164,7 @@ pnpm --dir e2e exec playwright test main-home.spec.ts --project=desktop-chromium
 | Production deployment/session transport wording | `docs/policies/production-runtime-safety.md`                                      |
 | Session transport architecture                  | `docs/architecture/backend/auth/jwt-vs-opaque-session-transport-decision.md`      |
 | Auth failure response/observability             | `docs/architecture/backend/business/auth-business-failure-monitoring-strategy.md` |
-| Web auth client/BFF helper                      | `apps/web/src/auth/api/*`, `apps/web/src/auth/bff/*`                              |
+| Web auth client/BFF helper                      | `apps/web/src/auth/api/*`, `apps/web/src/app/api/_bff/auth/*`                     |
 | Signup structure benchmark                      | `apps/web/src/auth/flows/signup/README.md`                                        |
 
 정책 문서와 화면 문구가 충돌하면 정책 문서를 우선하고 login copy/test를 갱신한다.

@@ -6,7 +6,7 @@ import {
   getForwardHeaders,
   parseStrictJsonRequest,
   setAuthTransportCookies,
-} from '@/auth/bff';
+} from '@/app/api/_bff/auth';
 
 const loginUpstreamResponseSchema = loginResponseSchema.superRefine((value, context) => {
   if (value.success !== true) {

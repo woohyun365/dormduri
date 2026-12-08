@@ -12,7 +12,7 @@ import {
   getVerificationGrantCookie,
   parseStrictJsonRequest,
   setAuthTransportCookies,
-} from '@/auth/bff';
+} from '@/app/api/_bff/auth';
 
 const signupUpstreamResponseSchema = signupResponseSchema.superRefine((value, context) => {
   if (value.success !== true) {
