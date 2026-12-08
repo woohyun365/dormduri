@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './application/auth.service.js';
 import {
@@ -10,6 +10,8 @@ import {
   resetPasswordRequestSchema,
   verificationCodeRequestSchema,
   AUTH_VERIFICATION_GRANT_HEADER,
+  AUTH_SESSION_ID_INVALID_CODE,
+  authSessionIdSchema,
   type EmailRequest,
   type VerificationCodeRequest,
   type LoginRequest,
@@ -18,9 +20,14 @@ import {
   type RenewSessionRequest,
   type LogoutRequest,
 } from '@repo/account-contract';
-import { parseRequestBody } from '../platform/http/zod-request.js';
+import { parsePathParam, parseRequestBody } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
-import { OptionalAuth, Public, RequireCapability } from './access/auth-access.decorator.js';
+import {
+  AllowPendingReconsent,
+  OptionalAuth,
+  Public,
+  RequireCapability,
+} from './access/auth-access.decorator.js';
 import { AUTH_CAPABILITIES } from './access/auth-capability.js';
 import { CurrentAuthToken, CurrentUser } from './access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from './application/auth-actor-context.types.js';
@@ -82,6 +89,7 @@ export class AuthController {
 
   @Get('session')
   @OptionalAuth()
+  @AllowPendingReconsent()
   @HttpCode(200)
   async session(
     @CurrentAuthToken({ optional: true }) token: string | null,
@@ -161,8 +169,36 @@ export class AuthController {
     return this.authService.renewSession(parsed.renewalToken, requestContext);
   }
 
+  @Get('sessions')
+  @RequireCapability(AUTH_CAPABILITIES.USER_READ_SELF)
+  async listSessions(@CurrentUser() authUser: AuthenticatedUserContext) {
+    return this.authService.listSessions(authUser);
+  }
+
+  @Delete('sessions/:sessionId')
+  @RequireCapability(AUTH_CAPABILITIES.AUTH_SESSION_REVOKE_SELF)
+  @HttpCode(200)
+  async revokeOtherSession(
+    @Param(
+      'sessionId',
+      new ZodRequestPipe((sessionId: unknown) =>
+        parsePathParam(authSessionIdSchema, sessionId, {
+          code: AUTH_SESSION_ID_INVALID_CODE,
+          errorMessage: '기기 식별자가 올바르지 않습니다.',
+          fieldName: 'sessionId',
+        }),
+      ),
+    )
+    sessionId: string,
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @AuthRequestMetadata() requestContext: AuthRequestContext,
+  ) {
+    return this.authService.revokeOtherSession(authUser, sessionId, requestContext);
+  }
+
   @Post('logout')
   @OptionalAuth()
+  @AllowPendingReconsent()
   @HttpCode(200)
   async logout(
     @CurrentAuthToken({ optional: true }) token: string | null,

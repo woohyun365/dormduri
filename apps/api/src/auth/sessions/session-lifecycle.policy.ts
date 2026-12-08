@@ -78,6 +78,14 @@ export function resolveRenewalRejectionReason(
   return null;
 }
 
+/** The guard reads the reconsent gate again once the stored check time has passed (AU-R156). */
+export function isReconsentCheckDue(
+  reconsentCheckAt: Date | null,
+  now: Date = new Date(),
+): boolean {
+  return reconsentCheckAt !== null && reconsentCheckAt <= now;
+}
+
 export type RenewalTokenClassification = 'current' | 'previous' | 'unknown';
 
 export function classifyRenewalToken(

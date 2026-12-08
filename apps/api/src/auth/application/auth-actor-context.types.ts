@@ -16,6 +16,8 @@ export interface ResolvedAuthActorContext extends AuthenticatedUserContext {
   actorType: 'USER';
   actorId: string;
   capabilities: readonly AuthCapability[];
+  /** The member owes reconsent; the guard lets only reconsent-allowed routes through (AU-R156). */
+  reconsentRequired: boolean;
 }
 
 export interface AuthenticatedRequest {

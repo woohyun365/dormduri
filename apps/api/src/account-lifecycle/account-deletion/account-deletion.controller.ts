@@ -1,6 +1,9 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import { requestAccountDeletionSchema, type RequestAccountDeletion } from '@repo/account-contract';
-import { RequireCapability } from '../../auth/access/auth-access.decorator.js';
+import {
+  AllowPendingReconsent,
+  RequireCapability,
+} from '../../auth/access/auth-access.decorator.js';
 import { AUTH_CAPABILITIES } from '../../auth/access/auth-capability.js';
 import { CurrentUser } from '../../auth/access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
@@ -15,8 +18,10 @@ import { AccountDeletionService } from './account-deletion.service.js';
 export class AccountDeletionController {
   constructor(private readonly accountDeletionService: AccountDeletionService) {}
 
+  // A member who owes reconsent can still leave (authentication AU-R156).
   @Post('me/delete')
   @RequireCapability(AUTH_CAPABILITIES.USER_UPDATE_SELF)
+  @AllowPendingReconsent()
   async requestAccountDeletion(
     @CurrentUser() authUser: AuthenticatedUserContext,
     @Body(

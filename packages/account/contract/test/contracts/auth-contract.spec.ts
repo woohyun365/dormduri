@@ -23,6 +23,10 @@ import {
   signupFailureResponseSchema,
   apiSessionResponseSchema,
   browserSessionResolutionSchema,
+  authSessionListResponseSchema,
+  AUTH_RECONSENT_REQUIRED_CODE,
+  AUTH_SESSION_ID_INVALID_CODE,
+  authSessionIdSchema,
 } from '@repo/account-contract';
 
 const UNSUPPORTED_SIGNUP_PROFILE_PAYLOAD = {
@@ -519,5 +523,86 @@ describe('auth shared contract guards', () => {
         code: 'AUTH_SESSION_RENEWAL_STALE',
       }).success,
     ).toBe(false);
+  });
+
+  it('device list는 client 종류 둘과 표시 필드만 받고 원문 사용자 에이전트를 싣지 않는다', () => {
+    const device = {
+      id: 'session-1',
+      clientKind: 'MOBILE',
+      deviceName: 'Safari · iOS',
+      createdAt: '2026-12-08T00:00:00.000Z',
+      lastUsedAt: '2026-12-08T00:15:00.000Z',
+      current: true,
+    } as const;
+
+    expect(authSessionListResponseSchema.parse({ sessions: [device] })).toEqual({
+      sessions: [device],
+    });
+    expect(
+      authSessionListResponseSchema.safeParse({ sessions: [{ ...device, clientKind: 'DESKTOP' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      authSessionListResponseSchema.safeParse({
+        sessions: [{ ...device, userAgent: 'Mozilla/5.0' }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('다른 기기 종료의 session id는 uuid만 받는다', () => {
+    expect(authSessionIdSchema.safeParse('7d1d2f0e-3b8e-4c4a-9f0e-2a6b5c4d3e21').success).toBe(
+      true,
+    );
+    for (const id of ['not-a-session-id', '', 'v1.session-1.token']) {
+      expect(authSessionIdSchema.safeParse(id).success).toBe(false);
+    }
+    expect(AUTH_SESSION_ID_INVALID_CODE).toBe('AUTH_SESSION_ID_INVALID');
+  });
+
+  it('session·login 응답은 재동의가 필요할 때만 reconsentRequired: true를 싣고 browser 결과에는 아직 싣지 않는다', () => {
+    const user = {
+      id: 'user-1',
+      email: 'student@kangwon.ac.kr',
+      nickname: '테스터',
+      gender: 'M',
+      campus: 'CHUNCHEON',
+    } as const;
+
+    expect(
+      apiSessionResponseSchema.parse({ authenticated: true, user, reconsentRequired: true }),
+    ).toEqual({ authenticated: true, user, reconsentRequired: true });
+    expect(apiSessionResponseSchema.parse({ authenticated: true, user })).toEqual({
+      authenticated: true,
+      user,
+    });
+    for (const reconsentRequired of ['yes', false]) {
+      expect(
+        apiSessionResponseSchema.safeParse({ authenticated: true, user, reconsentRequired })
+          .success,
+      ).toBe(false);
+    }
+    expect(
+      apiSessionResponseSchema.safeParse({
+        authenticated: false,
+        reason: 'MISSING_TOKEN',
+        reconsentRequired: true,
+      }).success,
+    ).toBe(false);
+    const accessToken = `v1.session-1.${'a'.repeat(43)}`;
+    expect(
+      loginResponseSchema.parse({ success: true, accessToken, reconsentRequired: true }),
+    ).toMatchObject({ reconsentRequired: true });
+    expect(
+      loginResponseSchema.safeParse({ success: true, accessToken, reconsentRequired: false })
+        .success,
+    ).toBe(false);
+    expect(
+      browserSessionResolutionSchema.safeParse({
+        status: 'authenticated',
+        user,
+        reconsentRequired: true,
+      }).success,
+    ).toBe(false);
+    expect(AUTH_RECONSENT_REQUIRED_CODE).toBe('AUTH_RECONSENT_REQUIRED');
   });
 });

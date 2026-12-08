@@ -18,6 +18,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `AuthPasswordVerifier`: 계정 탈퇴(`account-lifecycle`)가 credential/hash 구현을 알지 않고 account password 확인 capability만 사용하는 public application boundary다.
 - `AuthPasswordHasher`: 가입(`account-lifecycle`)이 hash 구현을 알지 않고 가입 비밀번호 hash와 hash 용량 거절 판정만 사용하는 public application boundary다. raw hash(`credentials/password-hashing/`)는 auth 밖에서 import하지 않는다.
 - 가입 지원 provider(`AuthPasswordHasher`, `AuthVerificationService`, `AuthSessionService`, `AuthPasswordPolicyService`, `AuthSecurityEventService`, `AuthCredentialMetricsService`)는 `composition/auth.exports.ts`의 가입 export로 내보내 `account-lifecycle` 가입이 한 transaction으로 조립한다.
+- `RevokeUserSessionsCommand`(`sessions/revoke-user-sessions.command.ts`): 한 회원의 모든 session을 끝내고 계정 상태는 바꾸지 않는 사용자 API command다(AU-R155). 백오피스 사용자 운영이 부르는 port라 `AUTH_EXPORTS`로 내보낸다.
 - `operations/`는 ops boundary다. `AuthOperationsModule`은 non-global module이며 필요한 module이 명시 import한다. 외부 export는 lifecycle sweep이 호출하는 cleanup 실행 capability로 제한한다.
 
 ## Directory responsibilities
@@ -29,7 +30,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `contracts/`: shared auth contract behavior regression spec. Shared package layout fitness는 architecture가 소유한다.
 - `domain/`: request context와 auth email identity policy처럼 여러 auth flow가 공유하는 pure domain owner. Generic `utils.ts`·`types.ts` bucket은 두지 않고 request/response type은 shared contract, internal result는 owning slice에 둔다. Opaque session token primitive는 `sessions/opaque-token.ts`가 canonical owner다.
 - `observability/`: `AuthModule`이 한 번에 등록하는 Auth 일반 metric definition catalog다. Metric recorder는 각 owning slice에 두며 이 디렉토리에 recorder/service를 모으지 않는다.
-- `sessions/`: opaque DB-backed session lifecycle. `auth-session-use-cases.service.ts`, opaque token primitive, current actor/session query, issue/renew/logout/revoke command, repository, renewal/reuse/revoke policy와 low-cardinality renewal metric recorder를 함께 둔다.
+- `sessions/`: opaque DB-backed session lifecycle. `auth-session-use-cases.service.ts`, opaque token primitive, current actor/session query, issue/renew/logout/revoke command, 기기 목록 query와 다른 기기·전체 종료 command, 기기 이름 표(`session-device.policy.ts`), repository, renewal/reuse/revoke policy와 low-cardinality renewal metric recorder를 함께 둔다.
 - `verification/`: controller-facing use case/facade, eligibility와 verification metric recorder는 root에 둔다.
   - `verification/request/`: 요청 cooldown/backstop, request log, pending code와 encrypted mail outbox의 원자적 append를 소유한다.
   - `verification/challenge/`: active code 조회, 실패 횟수와 consume, code verified와 grant issue transition을 소유한다.
@@ -54,6 +55,10 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `AuthOperationsModule`은 `@Global()` module이 아니다.
 - JWT transport/JWT bridge를 재도입하지 않는다.
 - Renewal rotation은 current hash를 previous hash로 옮기고 DB clock 기준 8초 grace를 둔다. Grace 안의 previous token은 stale이며, grace 밖의 old/unknown token만 reuse로 session family를 revoke한다.
+- Session 행은 기기 목록용 client 종류·기기 이름·마지막 사용 시각만 더 갖고 원문 사용자 에이전트와 IP는 두지 않는다(AU-R155). 마지막 사용 시각은 발급과 renewal rotation이 DB 시각으로 쓴다.
+- Session 행의 재동의 표시와 확인 시각(AU-R156)은 발급·갱신과 확인 시각이 지난 요청이 Legal 판정 함수로 Serializable transaction 안에서
+  쓴다. 전역 guard는 표시된 session의 `@AllowPendingReconsent()` 밖 요청을 403 `AUTH_RECONSENT_REQUIRED`로 막고, 로그인·session
+  응답은 대기 중일 때만 `reconsentRequired: true`를 싣는다(직전 판 Web의 strict schema가 그대로 읽음).
 - Renewal metric은 `renewed|required|stale|reused` outcome만 기록하고 session/user/token 식별자를 label로 사용하지 않는다.
 - Missing/deleted/incomplete account login은 active hash와 같은 Argon2id profile의 canonical dummy hash를 검증한다. Active account lock은 cheap guard로 먼저 반환하는 명시적 예외다.
 - 신규·dummy password hash와 seed/fixture는 Argon2id 19MiB/t=2/p=1 단일 profile을 공유한다. 아직 배포된 사용자 데이터가 없으므로 old-hash migration 분기는 두지 않는다. 4GB/2CPU H1~H7/H9 local constrained evidence와 H8/AWS reference 미수행 risk acceptance를 근거로 최초 배포 baseline을 확정했으며, 운영 지표가 기준을 벗어나면 별도 capacity/credential migration decision으로 재평가한다.
@@ -95,7 +100,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - External-domain actor lookup/type surface: `application/auth-actor-context.*`.
 - Account deletion password verification(`account-lifecycle`): `application/auth-password-verifier.service.ts`.
 - Signup password hash port(`account-lifecycle`): `application/auth-password-hasher.service.ts`.
-- Opaque session issue/renew/logout/revoke/current actor projection: `sessions/`.
+- Opaque session issue/renew/logout/revoke/current actor projection, 기기 목록·다른 기기 종료·전체 종료: `sessions/`.
 - Verification request cooldown/backstop, atomic code/outbox append: `verification/request/`.
 - Verification code lookup, failed attempt/consume, verified+grant issue transition: `verification/challenge/`.
 - Verification grant parse/resolve/consume helper: `verification/grant/`.
@@ -136,6 +141,7 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   src/account-lifecycle/registration/signup.command.spec.ts \
   src/auth/application/auth-password-hasher.service.spec.ts \
   src/auth/sessions/opaque-token.spec.ts \
+  src/auth/sessions/session-device.policy.spec.ts \
   src/auth/verification/auth-verification.service.spec.ts \
   src/auth/verification/request/auth-verification-request.repository.spec.ts \
   src/auth/verification/challenge/auth-verification-challenge.repository.spec.ts \

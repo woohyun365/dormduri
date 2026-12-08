@@ -90,7 +90,7 @@
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **AU-R48** Public auth                      | `send-signup-code`, `send-reset-code`, `verify-email-code`, `verify-reset-code`, `signup/validate-nickname`, `signup`, `login`, `reset-password`, `renew-session` | 인증 없이 접근 가능하되 neutral response, throttling, security event 기준을 적용한다                                                                                                                             |
 | **AU-R49** Optional auth                    | `GET /auth/session`, `POST /auth/logout`                                                                                                                          | auth가 없거나 invalid/old JWT-like token이면 actor context 없이 통과하고, valid opaque token이면 actor context를 request에 싣는다. Logout revoke 여부는 service-level access/renewal token hash proof가 결정한다 |
-| **AU-R50** Protected self-service auth/user | `POST /auth/change-password`, `GET/PATCH /api/users/me`, `PATCH /api/users/me/onboarding`, `POST /api/users/me/delete`                                            | `@CurrentUser()` actor context와 self-service capability 기준을 적용한다. `logout`은 renewal-token-only revoke 보존을 위해 Optional auth로 분리한다                                                              |
+| **AU-R50** Protected self-service auth/user | `POST /auth/change-password`, `GET·DELETE /auth/sessions`, `GET/PATCH /api/users/me`, `PATCH /api/users/me/onboarding`, `POST /api/users/me/delete`               | `@CurrentUser()` actor context와 self-service capability 기준을 적용한다. `logout`은 renewal-token-only revoke 보존을 위해 Optional auth로 분리한다                                                              |
 | **AU-R51** Protected domain API             | chat/match/profile/notification/season-participation/roommate-search API                                                                                          | 우선 authenticated-only protected로 유지하고, route/action별 capability가 필요해질 때 `@RequireCapability()`에 추가한다                                                                                          |
 | **AU-R52** Operational/admin                | auth security event 조회, forced logout, audit disclosure                                                                                                         | 이번 milestone에서 BackOffice 구현은 제외한다. 사용자 API session은 운영 capability를 갖지 않고 DB role boundary만 남긴다. 운영 기능은 백오피스가 소유한다                                                       |
 
@@ -146,6 +146,26 @@
 - **AU-R91** BFF는 upstream access/renewal token과 login user summary를 browser JSON에 노출하지 않고 최소 결과 DTO와 httpOnly cookie만 반환한다. Auth response는 `Cache-Control: no-store`를 사용한다.
 - **AU-R92** #206 JWT key rotation은 JWT bridge 제거로 대체 충족한다. JWT가 auth transport path에 다시 남는 예외가 발견되면 release blocker로 올리고 `kid`/keyset/dual verification period를 별도 Decision으로 재검토한다.
 
+### 기기 목록과 전체 종료 baseline
+
+- **AU-R155** 세션 기기 목록: `AuthSession`은 기기 구분을 위해 client 종류(`WEB`·`MOBILE`), 기기 이름, 마지막 사용 시각만 더 둔다.
+  - client 종류는 로그인·가입·비밀번호 변경 요청의 `X-Auth-Client-Kind` header 값이고, 없거나 모르는 값이면 `WEB`이다. 표시에만 쓰고 권한 판단에 쓰지 않는다.
+  - 기기 이름은 사용자 에이전트에서 주요 브라우저·OS 고정 표로 고른 '브라우저 · OS'이고, 모르면 '알 수 없는 기기'다. 원문 사용자 에이전트와 IP는 session 행에 두지 않는다.
+  - 마지막 사용 시각은 로그인과 session 갱신 때 DB 시각으로 바뀐다.
+  - `GET /auth/sessions`는 그 회원의 끝나지 않은(철회되지 않고 절대 만료 전) session을 마지막 사용 순으로 보이고, 요청한 session을 현재 기기로 표시한다.
+  - `DELETE /auth/sessions/:sessionId`는 그 회원 자신의 끝나지 않은 다른 session만 끝낸다. 다른 회원의 session과 끝난 session은 404, 요청한 session은 409(로그아웃으로 끝냄)다. 끝난 기기는 다음 요청부터 다시 로그인해야 한다.
+  - 한 회원의 모든 session을 끝내는 사용자 API command는 계정 상태를 바꾸지 않고 `SESSION_REVOKE_ALL` 보안 사건을 남긴다. 백오피스 사용자 운영이 그 command를 부르고, 운영자 조치의 감사는 백오피스가 남긴다.
+
+### 재동의 gate baseline
+
+- **AU-R156** 재동의 gate: 재동의를 빚진 회원([legal-basis.md LB-R11](./legal-basis.md)의 대기, 동의 기록이 없는 계정도 시행이 시작된 재동의 필요 판이 하나라도 있으면 대기)은 동의하기 전까지 사용자 API의 서비스 route를 쓰지 못한다.
+  - 로그인·가입·비밀번호 변경의 session 발급과 session 갱신이 Legal 대기 계산을 불러 session 행에 재동의 필요 여부와, 승인됐지만 아직 시행 전인 재동의 필요 판의 가장 이른 시행 시각을 적는다. 승인이 시행일 7일 이상 전이므로(LB-R10) 그 시각은 앞선 로그인·갱신 때 늘 알려져 있다.
+  - 요청 시각이 적힌 시행 시각을 지나면 그 요청의 인증 단계가 대기 계산을 다시 불러 표시와 다음 시각을 고친다. 그래서 시행 시각 직전에 갱신한 session도 access token 수명을 기다리지 않고 시행 뒤 첫 요청부터 걸린다.
+  - 전역 인증 guard는 표시된 session의 요청을 허용 목록 밖이면 403 `AUTH_RECONSENT_REQUIRED`로 거부한다. 허용 목록은 `GET /auth/session`, `POST /auth/logout`, `GET /api/legal/consents/pending`, `POST /api/legal/consents`, `POST /api/users/me/delete`이고, 인증 없이 도는 Public route(`POST /auth/renew-session` 포함)는 session을 읽지 않아 gate 밖이다.
+  - 로그인 성공 응답과 `GET /auth/session`의 인증된 응답은 `reconsentRequired`로 재동의 필요를 알려 BFF·화면이 재동의 화면으로 보낸다.
+  - 동의가 그 회원의 대기를 모두 비우면 같은 transaction에서 그 회원의 모든 session 표시를 지운다.
+  - 무인 합성 계정(배포 smoke·cron)의 gate 제외는 계정 종류가 생긴 뒤 더한다.
+
 ### Verification code/proof ACID baseline
 
 - **AU-R93** signup/reset verification code 발급은 `emailNormalized + purpose` 단위 advisory lock과 serializable transaction 안에서 기존 unconsumed code/proof를 consume 처리한 뒤 새 code를 생성한다. Reset code도 더 이상 insert-only path를 사용하지 않는다.
@@ -175,7 +195,7 @@
   - `user:update:self`
   - `auth:session:revoke:self`
   - `auth:password:change:self`
-- **AU-R106** `POST /auth/logout`은 neutral/renewal-token-only logout을 보존하기 위해 Optional auth route로 둔다. Guard는 actor context를 준비만 하고, revoke 권한은 `AuthSessionService.logout()`의 access/renewal token hash proof가 결정한다. `auth:session:revoke:self`는 향후 authenticated revoke-self/logout-all/forced-revoke route에서 사용할 수 있는 seed로 남긴다.
+- **AU-R106** `POST /auth/logout`은 neutral/renewal-token-only logout을 보존하기 위해 Optional auth route로 둔다. Guard는 actor context를 준비만 하고, revoke 권한은 `AuthSessionService.logout()`의 access/renewal token hash proof가 결정한다. `auth:session:revoke:self`는 다른 기기 종료(`DELETE /auth/sessions/:sessionId`, AU-R155)가 쓴다.
 - **AU-R107** capability naming은 `domain:action:scope` 형식을 우선한다. 사용자 API session capability는 self-service만 두고 운영 capability(`admin:*`)를 두지 않는다. 운영자 권한은 백오피스가 `admin:<resource>:<action>` 형식으로 소유한다.
 - **AU-R108** Domain context guard는 auth actor/capability guard와 분리한다.
   - Domain guard는 route param/body/actor 기반 context 준비와 coarse fail-closed까지만 담당한다.
@@ -299,3 +319,5 @@
 | 2026-12-06 | `account-authentication.md`를 계정(`account.md`, AC)·인증(이 문서, AU)·프로필(`profile-model.md`, PM)로 나눴다. 이 문서는 본인 인증·로그인·세션·비밀번호와 그 baseline을 남기고 규칙 id(AU)를 붙였다. 규칙 뜻은 바꾸지 않았다                                                                                                                                                                                                                                           | #1154                           |
 | 2026-12-08 | 사용자 API session의 운영 capability(`admin:*`)와 그것으로만 열리던 운영 route를 지워 AU-R52·AU-R107을 사용자 API에 운영 capability가 없고 운영 기능·운영자 권한은 백오피스가 소유한다는 문장으로 고쳤다(Owner 확인)                                                                                                                                                                                                                                                    | #1151                           |
 | 2026-12-08 | `AU-R98`에 가입 재제출 예외를 더했다. 그 메일로 인증된 proof가 쓸 수 없게 됐고 그 메일 계정이 있으면(다른 탭이나 같은 proof의 동시 제출이 먼저 가입을 끝냄) 인증을 다시 요구하는 대신 `AUTH_EMAIL_ALREADY_REGISTERED`로 답한다(Owner 확인)                                                                                                                                                                                                                              | Auth 제품 완성                  |
+| 2026-12-08 | 세션 기기 목록 규칙 `AU-R155`(client 종류·기기 이름·마지막 사용 시각, 기기 목록과 다른 기기 종료, 한 회원의 모든 session 종료 command)를 더하고 `AU-R50` protected route 목록과 `AU-R106`의 `auth:session:revoke:self` 쓰임을 고쳤다(Owner 확인)                                                                                                                                                                                                                        |
+| 2026-12-08 | 재동의 gate 규칙 `AU-R156`(로그인·갱신 때 판정해 session에 표시, 시행 시각 뒤 첫 요청에서 다시 판정, 허용 목록 밖 403, 동의 뒤 표시 지움)을 더했다. 재동의 필요 판 승인의 회원 0명 검사는 이 gate로 거뒀다(Owner 확인)                                                                                                                                                                                                                                                  |

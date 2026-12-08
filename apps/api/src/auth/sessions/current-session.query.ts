@@ -17,11 +17,12 @@ import {
 } from '../security-events/auth-security-event.service.js';
 import { parseOpaqueToken } from './opaque-token.js';
 import { AuthSessionRepository } from './auth-session.repository.js';
-import { resolveSessionRejectionReason } from './session-lifecycle.policy.js';
+import { isReconsentCheckDue, resolveSessionRejectionReason } from './session-lifecycle.policy.js';
 
 interface AuthenticatedSessionRef {
   userId: string;
   sessionId: string;
+  reconsentRequired: boolean;
   user: {
     id: string;
     email: string;
@@ -65,7 +66,10 @@ export class CurrentSessionQuery {
       return resolution;
     }
 
-    return toAuthenticatedSessionResult(this.toSessionUserSummary(resolution.session));
+    return toAuthenticatedSessionResult(
+      this.toSessionUserSummary(resolution.session),
+      resolution.session.reconsentRequired,
+    );
   }
 
   async resolveCurrentUserContext(
@@ -86,6 +90,7 @@ export class CurrentSessionQuery {
       actorType: 'USER',
       actorId: session.user.id,
       capabilities: SELF_SERVICE_AUTH_CAPABILITIES,
+      reconsentRequired: session.reconsentRequired,
     };
   }
 
@@ -134,11 +139,18 @@ export class CurrentSessionQuery {
       return { authenticated: false, reason: 'ACCOUNT_IDENTITY_INCOMPLETE' };
     }
 
+    // Sign-in and renewal stored the gate; it is read again only after an approved version that asks again took
+    // effect, so the first request after that time already meets the gate (AU-R156).
+    const reconsentRequired = isReconsentCheckDue(session.reconsentCheckAt)
+      ? (await this.repository.refreshReconsentGate(session.id, session.userId)).reconsentRequired
+      : session.reconsentRequired;
+
     return {
       authenticated: true,
       session: {
         userId: session.userId,
         sessionId: session.id,
+        reconsentRequired,
         user: {
           ...session.user,
           displayIdentity,

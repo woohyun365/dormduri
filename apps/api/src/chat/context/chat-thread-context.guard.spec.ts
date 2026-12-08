@@ -64,6 +64,7 @@ function makeActorRequest(
       gender: 'M',
       campus: 'CHUNCHEON',
       capabilities: [],
+      reconsentRequired: false,
     },
     params: { threadId: 'thread-1' },
     ...overrides,

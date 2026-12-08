@@ -18,6 +18,7 @@ import { createOpaqueToken, hashOpaqueToken, parseOpaqueToken } from './opaque-t
 import { AuthSessionRepository } from './auth-session.repository.js';
 import { AuthSessionMetricsService } from './auth-session-metrics.service.js';
 import { classifyRenewalToken, resolveRenewalRejectionReason } from './session-lifecycle.policy.js';
+import { evaluateSessionReconsent } from './session-reconsent.js';
 
 @Injectable()
 export class RenewSessionCommand {
@@ -83,7 +84,10 @@ export class RenewSessionCommand {
         return { kind: 'reused' as const };
       }
 
+      // Renewal reads the gate again, so a version that took effect since sign-in applies now (AU-R156).
+      const reconsentGate = await evaluateSessionReconsent(tx, session.userId, databaseNow);
       const rotation = await this.repository.rotateRenewalToken(tx, {
+        ...reconsentGate,
         sessionId: session.id,
         currentRefreshTokenHash,
         nextRenewalTokenHash,

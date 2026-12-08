@@ -122,6 +122,7 @@ describe('structural actor and domain-context carriers', () => {
         campus: 'CHUNCHEON',
         gender: 'M',
         capabilities: [],
+        reconsentRequired: false,
       },
       params: { threadId: 'thread-1', id: 'match-1' },
     };

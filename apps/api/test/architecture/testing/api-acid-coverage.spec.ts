@@ -63,9 +63,21 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageRefs: [
       'src/auth/sessions/auth-session.service.spec.ts',
       'test/integration/auth/auth-lifecycle.integration.spec.ts',
+      'test/integration/auth/reconsent-gate-concurrency.integration.spec.ts',
     ],
     rationale:
-      'session repository는 Prisma transaction wrapper를 session command에 전달하는 경계다.',
+      'session repository는 Prisma transaction wrapper를 session command에 전달하고, 확인 시각이 지난 재동의 표시 재판정을 한 transaction에서 판정·쓴다.',
+  }),
+  entry({
+    path: 'src/auth/sessions/issue-session.command.ts',
+    owner: 'auth/sessions',
+    coverageClass: 'concurrency-race',
+    coverageRefs: [
+      'src/auth/sessions/auth-session.service.spec.ts',
+      'test/integration/auth/reconsent-gate-concurrency.integration.spec.ts',
+    ],
+    rationale:
+      '로그인 session 발급은 재동의 판정과 session insert를 한 transaction에 둬, 사이에 commit한 동의가 지운 표시를 다시 쓰지 않는다.',
   }),
   entry({
     path: 'src/auth/sessions/renew-session.command.ts',

@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, UnauthorizedException, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AUTH_CAPABILITIES } from './auth-capability.js';
-import { OptionalAuth, Public, RequireCapability } from './auth-access.decorator.js';
+import {
+  AllowPendingReconsent,
+  OptionalAuth,
+  Public,
+  RequireCapability,
+} from './auth-access.decorator.js';
 import { CurrentUser } from './authenticated-user.decorator.js';
 import type { AuthenticatedRequest } from '../application/auth-actor-context.types.js';
 import { AuthenticatedUserGuard } from './authenticated-user.guard.js';
@@ -29,6 +34,25 @@ class GuardFixtureController {
 
   currentUserRoute(this: void, @CurrentUser() _authUser: unknown) {
     return 'current-user';
+  }
+
+  @AllowPendingReconsent()
+  reconsentAllowedRoute(this: void) {
+    return 'reconsent-allowed';
+  }
+
+  @OptionalAuth()
+  @AllowPendingReconsent()
+  optionalReconsentAllowedRoute(this: void) {
+    return 'optional-reconsent-allowed';
+  }
+}
+
+@RequireCapability()
+@AllowPendingReconsent()
+class ReconsentAllowedFixtureController {
+  classAllowedRoute(this: void) {
+    return 'class-allowed';
   }
 }
 
@@ -205,5 +229,65 @@ describe('AuthenticatedUserGuard access metadata', () => {
       'authUser',
       expect.objectContaining({ capabilities: [AUTH_CAPABILITIES.USER_READ_SELF] }),
     );
+  });
+
+  describe('reconsent gate', () => {
+    const pending = { ...actorContext, reconsentRequired: true };
+    const withToken = () => ({ headers: { authorization: 'Bearer opaque-token' } });
+
+    async function refusal(promise: Promise<boolean>) {
+      const error: unknown = await promise.then(
+        () => null,
+        (rejected: unknown) => rejected,
+      );
+      expect(error).toBeInstanceOf(ForbiddenException);
+      return (error as ForbiddenException).getResponse();
+    }
+
+    it('refuses a member who owes reconsent on a route without the reconsent mark', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(pending);
+
+      for (const handler of ['protectedRoute', 'updateSelfRoute', 'optionalRoute'] as const) {
+        const request = withToken();
+        await expect(
+          refusal(guard.canActivate(makeExecutionContext(handler, request))),
+        ).resolves.toMatchObject({ code: 'AUTH_RECONSENT_REQUIRED' });
+        expect(request).not.toHaveProperty('authUser');
+      }
+    });
+
+    it('lets that member through the routes marked for reconsent, on the handler or the class', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(pending);
+
+      for (const handler of ['reconsentAllowedRoute', 'optionalReconsentAllowedRoute'] as const) {
+        const request = withToken();
+        await expect(guard.canActivate(makeExecutionContext(handler, request))).resolves.toBe(true);
+        expect(request).toHaveProperty('authUser', pending);
+      }
+      const classRequest = withToken() as AuthenticatedRequest;
+      await expect(
+        guard.canActivate({
+          getClass: () => ReconsentAllowedFixtureController,
+          getHandler: () => ReconsentAllowedFixtureController.prototype.classAllowedRoute,
+          switchToHttp: () => ({ getRequest: () => classRequest }),
+        } as unknown as ExecutionContext),
+      ).resolves.toBe(true);
+    });
+
+    it('lets a member who owes nothing through every route and leaves public routes outside the gate', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue({
+        ...actorContext,
+        reconsentRequired: false,
+      });
+      await expect(
+        guard.canActivate(makeExecutionContext('protectedRoute', withToken())),
+      ).resolves.toBe(true);
+
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(pending);
+      await expect(
+        guard.canActivate(makeExecutionContext('publicRoute', withToken())),
+      ).resolves.toBe(true);
+      expect(authSessionService.resolveCurrentUserContext).toHaveBeenCalledTimes(1);
+    });
   });
 });

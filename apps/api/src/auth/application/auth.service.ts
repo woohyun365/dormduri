@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AuthSessionListResponse,
   ChangePasswordResponse,
   GenericErrorResponse,
   LoginResponse,
@@ -103,5 +104,17 @@ export class AuthService {
     requestContext: AuthRequestContext = {},
   ): Promise<GenericErrorResponse> {
     return this.sessionUseCases.logout(token, renewalToken, requestContext);
+  }
+
+  listSessions(authUser: AuthenticatedUserContext): Promise<AuthSessionListResponse> {
+    return this.sessionUseCases.listSessions(authUser);
+  }
+
+  revokeOtherSession(
+    authUser: AuthenticatedUserContext,
+    targetSessionId: string,
+    requestContext: AuthRequestContext = {},
+  ): Promise<GenericErrorResponse> {
+    return this.sessionUseCases.revokeOtherSession(authUser, targetSessionId, requestContext);
   }
 }

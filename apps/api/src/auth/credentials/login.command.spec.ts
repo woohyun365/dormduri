@@ -225,6 +225,7 @@ describe('login command', () => {
       'user-1',
       'test@kangwon.ac.kr',
       true,
+      { requestIp: '127.0.0.1', userAgent: 'jest' },
     );
     expect(securityEvents.recordSafely).toHaveBeenCalledWith(
       expect.objectContaining({

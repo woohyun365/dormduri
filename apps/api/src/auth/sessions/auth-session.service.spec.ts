@@ -7,6 +7,8 @@ import { IssueSessionCommand } from './issue-session.command.js';
 import { LogoutSessionCommand } from './logout-session.command.js';
 import { RenewSessionCommand } from './renew-session.command.js';
 import { RevokeSessionsCommand } from './revoke-sessions.command.js';
+import { ListSessionsQuery } from './list-sessions.query.js';
+import { RevokeOtherSessionCommand } from './revoke-other-session.command.js';
 import type { AuthSecurityEventInput } from '../security-events/auth-security-event.types.js';
 
 function hashTokenForTest(token: string) {
@@ -36,6 +38,9 @@ describe('AuthSessionService', () => {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
     },
+    // The reconsent gate reads published legal versions and the member's consents (none here: not pending).
+    legalDocumentVersion: { findMany: vi.fn() },
+    legalAcceptanceRecord: { findMany: vi.fn() },
     getDatabaseNow: vi.fn(),
     runSerializableTransaction: vi.fn(),
   };
@@ -71,17 +76,24 @@ describe('AuthSessionService', () => {
     issueSessionCommand,
     renewSessionCommand,
     logoutSessionCommand,
+    new ListSessionsQuery(repository),
+    new RevokeOtherSessionCommand(repository, securityEvents as never),
   );
 
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.getDatabaseNow.mockResolvedValue(new Date('2026-04-23T00:00:00.000Z'));
+    prisma.legalDocumentVersion.findMany.mockResolvedValue([]);
+    prisma.legalAcceptanceRecord.findMany.mockResolvedValue([]);
     prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
         authSession: {
+          create: prisma.authSession.create,
           findUnique: prisma.authSession.findUnique,
           updateMany: prisma.authSession.updateMany,
         },
+        legalDocumentVersion: prisma.legalDocumentVersion,
+        legalAcceptanceRecord: prisma.legalAcceptanceRecord,
       }),
     );
   });
@@ -171,7 +183,11 @@ describe('AuthSessionService', () => {
     expect(prepared.persistence).not.toHaveProperty('renewalToken');
 
     await service.appendPreparedSession(
-      { authSession: { create: transactionCreate } } as never,
+      {
+        authSession: { create: transactionCreate },
+        legalDocumentVersion: prisma.legalDocumentVersion,
+        legalAcceptanceRecord: prisma.legalAcceptanceRecord,
+      } as never,
       prepared,
     );
 
@@ -184,6 +200,11 @@ describe('AuthSessionService', () => {
         sessionTokenExpiresAt: prepared.persistence.sessionTokenExpiresAt,
         refreshTokenHash: prepared.persistence.refreshTokenHash,
         expiresAt: prepared.persistence.expiresAt,
+        clientKind: 'WEB',
+        deviceName: '알 수 없는 기기',
+        lastUsedAt: new Date('2026-04-23T00:00:00.000Z'),
+        reconsentRequired: false,
+        reconsentCheckAt: null,
       },
       select: { id: true },
     });

@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AuthSessionListResponse,
   GenericErrorResponse,
   RenewSessionResponse,
   ApiSessionResponse,
 } from '@repo/account-contract';
 import { hasAuthRequestContext, type AuthRequestContext } from '../domain/auth-request-context.js';
+import type { AuthenticatedUserContext } from '../application/auth-actor-context.types.js';
 import { AuthSessionService } from './auth-session.service.js';
 
 @Injectable()
@@ -41,4 +43,28 @@ export class AuthSessionUseCases {
     }
     return this.sessionService.logout(token, renewalToken, requestContext);
   }
+
+  listSessions(authUser: AuthenticatedUserContext): Promise<AuthSessionListResponse> {
+    return this.sessionService.listSessions(requireSessionActor(authUser));
+  }
+
+  revokeOtherSession(
+    authUser: AuthenticatedUserContext,
+    targetSessionId: string,
+    requestContext: AuthRequestContext = {},
+  ): Promise<GenericErrorResponse> {
+    return this.sessionService.revokeOtherSession(
+      requireSessionActor(authUser),
+      targetSessionId,
+      requestContext,
+    );
+  }
+}
+
+// The guard resolves the actor from a session token, so a protected route always has the session id.
+function requireSessionActor(authUser: AuthenticatedUserContext) {
+  if (!authUser.sessionId) {
+    throw new Error('[AuthSessionUseCases] session routes need the guard-resolved session id');
+  }
+  return { id: authUser.id, sessionId: authUser.sessionId };
 }

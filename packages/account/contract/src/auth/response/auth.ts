@@ -20,6 +20,11 @@ const authSessionIssueResponseFields = {
 export const loginResponseSchema = genericErrorResponseSchema.extend({
   ...authSessionIssueResponseFields,
   user: authenticatedSessionUserSchema.optional(),
+  /**
+   * On success, present (always `true`) only while the member owes reconsent: the new session is limited until they
+   * consent. Left out otherwise, like the session response.
+   */
+  reconsentRequired: z.literal(true).optional(),
   locked: z.boolean().optional(),
   remainingSeconds: z.number().int().nonnegative().optional(),
 });

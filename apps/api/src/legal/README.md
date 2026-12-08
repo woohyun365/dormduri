@@ -5,15 +5,16 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 ## Public boundary
 
 - `LegalModule`: 공개 legal document HTTP API와 재동의 API provider wiring을 제공한다. 외부 도메인에 repository/concrete provider를 export하지 않는다.
+- 재동의 gate 판정(`queries/legal-reconsent-pending.query.ts`의 `readLegalReconsentGate`): Auth session이 로그인·갱신과 확인 시각 뒤 요청에서 부르는 plain 함수다. 회원이 지금 재동의를 빚졌는지와, 승인됐지만 아직 시행 전인 재동의 필요 판의 가장 이른 시행 시각을 낸다(`authentication.md` AU-R156).
 - 공개 열람(`LegalController`, class 단위 `@Public()`, 가입 전 사용자도 문서를 읽어야 함):
   - `GET /api/legal/documents/:kind/active`: 그 kind의 시행 중 판.
   - `GET /api/legal/documents/active-bundle`: 회원가입에 필요한 4종 문서(`이용약관`, `개인정보 처리방침`, `개인정보 수집·이용 동의`, `만 14세 이상 확인`)의 시행 중 판. 하나라도 없으면 partial success를 만들지 않는다.
   - `GET /api/legal/documents/:kind/page?version=YYYY-MM-DD`: 보고 있는 판(`version`이 없으면 시행 중 판), 판 목록(최신이 앞, 시행 예정 포함), 시행 예정 판 요약. 없는 판이나 형식이 틀린 값은 404 `LEGAL_DOCUMENT_VERSION_NOT_FOUND`다.
   - `GET /api/legal/documents/:kind/versions/:versionKey/comparison`: 그 판과 바로 앞 판의 조항 대조표. 조항은 level 2 heading이고 "제N조" 접두(없으면 heading 전체)로 짝짓는다. 첫 판은 `previousVersionKey: null`과 빈 `articles`다.
   - `GET /api/legal/revision-notices`: kind별 시행 예정 판 요약(초기화면 개정 예고).
-- 재동의(`LegalConsentController`, class 단위 `@RequireCapability()`, 로그인 필요):
+- 재동의(`LegalConsentController`, class 단위 `@RequireCapability()`·`@AllowPendingReconsent()`, 로그인 필요, 재동의를 빚진 회원도 들어옴):
   - `GET /api/legal/consents/pending`: 다시 동의해야 하는 kind와 그 시행 중 판.
-  - `POST /api/legal/consents`: 판 id 목록에 `AGREE` 기록(`source` `RECONSENT`)을 쓴다. 각 id가 그 회원이 빚진 kind의 시행 중 판이 아니면 아무것도 쓰지 않고 409 `LEGAL_CONSENT_STALE`이다.
+  - `POST /api/legal/consents`: 판 id 목록에 `AGREE` 기록(`source` `RECONSENT`)을 쓴다. 각 id가 그 회원이 빚진 kind의 시행 중 판이 아니면 아무것도 쓰지 않고 409 `LEGAL_CONSENT_STALE`이다. 남은 대기가 없으면 같은 transaction에서 그 회원의 모든 session 재동의 표시를 지운다(auth 접근 port `session-reconsent.port.ts`).
 - signup legal acceptance persistence: auth signup transaction 안에서 kind별 시행 중 판 id를 검증하고 `LegalAcceptanceRecord` 4건을 저장한다.
 
 ## 판과 시각
@@ -53,7 +54,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 - 사용자 API는 판을 쓰지 않는다(`app_runtime`은 `LegalDocumentVersion` SELECT만). 판은 백오피스 가져오기·승인으로만 생긴다.
 - Signup acceptance 저장은 auth signup transaction에서 원자적으로 처리한다. 공개 열람 API는 user acceptance evidence를 조회하거나 노출하지 않는다.
 - 공개 문안(seed와 백오피스 가져오기 본문)에는 raw version id, 내부 상태명, plan/file path를 쓰지 않는다. 응답의 판 `id`는 가입·재동의 기록이 가리키는 값이라 두고, 공개 주소와 화면은 시행일 key를 쓴다.
-- 재동의 화면, 로그인 때 안내, 받기 전 서비스 이용 제한은 이 module이 아니라 그 화면을 여는 Auth 축이 이 API로 만든다.
+- 재동의 화면과 로그인 때 안내는 이 module이 아니라 그 화면을 여는 Auth 축이 이 API로 만든다. 받기 전 서비스 이용 제한은 auth 접근 guard가 이 module의 판정 함수로 건다(AU-R156).
 
 ## Seed와 release handoff
 
@@ -72,7 +73,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 - 판 계산·대조·digest 입력: `packages/legal/util/`(`@repo/legal-util`). 공유 schema: `packages/legal/contract/`(`@repo/legal-contract`).
 - `LegalDocumentVersion` 읽기 shape: `repositories/legal-document.repository.ts`.
 - Public response allowlist: `presenters/legal-document.presenter.ts`.
-- 재동의: `commands/legal-reconsent.command.ts`.
+- 재동의: `commands/legal-reconsent.command.ts`, 대기 계산과 gate 판정 `queries/legal-reconsent-pending.query.ts`.
 - User-facing error contract: `errors/legal.errors.ts` and auth stale acceptance failure in `auth/errors/auth-failures.ts`.
 - Legal document seed: 네 문서 배열 `apps/api/prisma/seed-data/reference/legal-document-seed-data.js`, 판 seed 목록·이전 판 본문·첫 개정 초안 JSON `apps/api/prisma/seed-data/reference/legal/`, 읽고 쓰는 code `seed-legal-documents.js`.
 - Persistence schema/migration SQL과 grant: `packages/database/prisma/schema.prisma`, `packages/database/prisma/migrations/`, `packages/database/prisma/role-grants/`.

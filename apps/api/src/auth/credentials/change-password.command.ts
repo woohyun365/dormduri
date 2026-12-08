@@ -136,6 +136,7 @@ export async function changePassword(
     user.id,
     user.email,
     observedSession.rememberMe,
+    requestContext,
   );
 
   try {

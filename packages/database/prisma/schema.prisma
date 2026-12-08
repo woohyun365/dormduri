@@ -66,6 +66,11 @@ enum AuthSecurityEventType {
   MAIL_SEND_FAILURE
 }
 
+enum AuthSessionClientKind {
+  WEB
+  MOBILE
+}
+
 enum AuthSecurityEventSeverity {
   INFO
   WARNING
@@ -2172,19 +2177,30 @@ model AuthMailOutboxEvent {
 }
 
 model AuthSession {
-  id                             String    @id @default(uuid())
+  id                             String                @id @default(uuid())
   userId                         String
-  rememberMe                     Boolean   @default(false)
-  sessionTokenHash               String?   @unique
-  sessionTokenExpiresAt          DateTime? @db.Timestamptz(3)
+  rememberMe                     Boolean               @default(false)
+  sessionTokenHash               String?               @unique
+  sessionTokenExpiresAt          DateTime?             @db.Timestamptz(3)
   refreshTokenHash               String?
   previousRefreshTokenHash       String?
-  previousRefreshTokenValidUntil DateTime? @db.Timestamptz(3)
-  expiresAt                      DateTime  @db.Timestamptz(3)
-  revokedAt                      DateTime? @db.Timestamptz(3)
-  createdAt                      DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt                      DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
-  user                           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  previousRefreshTokenValidUntil DateTime?             @db.Timestamptz(3)
+  expiresAt                      DateTime              @db.Timestamptz(3)
+  revokedAt                      DateTime?             @db.Timestamptz(3)
+  // Device list columns (AU-R155): shown to the member, never used for access. The raw user agent and IP are not
+  // stored. Session issue writes all three: the sign-in header kind (`WEB` when absent) and '브라우저 · OS' from a fixed
+  // table. The defaults only fill rows that test fixtures write directly.
+  clientKind                     AuthSessionClientKind @default(WEB)
+  deviceName                     String                @default("알 수 없는 기기") @db.VarChar(64)
+  // Sign-in or the latest renewal, on the database clock.
+  lastUsedAt                     DateTime              @default(now()) @db.Timestamptz(3)
+  // Reconsent gate (AU-R156): sign-in and renewal store whether the member owes reconsent and the earliest effective
+  // time of an approved version that will ask again; the guard checks again only after that time passes.
+  reconsentRequired              Boolean               @default(false)
+  reconsentCheckAt               DateTime?             @db.Timestamptz(3)
+  createdAt                      DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt                      DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
+  user                           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([userId, revokedAt, expiresAt])

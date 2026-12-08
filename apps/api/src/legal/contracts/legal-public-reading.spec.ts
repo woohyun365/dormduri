@@ -191,6 +191,13 @@ function createFakeDatabase(versions: VersionRow[], acceptances: AcceptanceRow[]
       return Promise.resolve({ count: args.data.length });
     }),
   };
+  // Consent that leaves nothing pending clears the members' session reconsent marks in its transaction.
+  const authSession = {
+    updateMany: vi.fn(() => {
+      guard();
+      return Promise.resolve({ count: 1 });
+    }),
+  };
   const prisma = {
     getDatabaseNow: vi.fn(() => {
       guard();
@@ -198,6 +205,7 @@ function createFakeDatabase(versions: VersionRow[], acceptances: AcceptanceRow[]
     }),
     legalDocumentVersion,
     legalAcceptanceRecord,
+    authSession,
     runSerializableTransaction: vi.fn((work: (tx: unknown) => Promise<unknown>) => work(prisma)),
   };
   return { prisma, state, acceptances };
@@ -817,6 +825,12 @@ describe('legal reconsent API', () => {
       documentVersionId: 'terms_of_service-2026-12-01',
       action: 'AGREE',
       source: 'RECONSENT',
+    });
+    // The refused attempts wrote nothing; only the consent that emptied the pending set clears the marks.
+    expect(database.prisma.authSession.updateMany).toHaveBeenCalledTimes(1);
+    expect(database.prisma.authSession.updateMany).toHaveBeenCalledWith({
+      where: { userId: actor.id, reconsentRequired: true },
+      data: { reconsentRequired: false },
     });
   });
 

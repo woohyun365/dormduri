@@ -102,21 +102,24 @@ describe('legal publication checks at decision time', () => {
     ).toEqual({ ok: false, reason: 'notice_too_short' });
   });
 
-  it('refuses a significant version and a reconsent version while any member can receive mail', () => {
-    expect(
-      check(
-        candidate({
-          noticeClass: 'SIGNIFICANT',
-          consentRequired: true,
-          effectiveDate: '2026-12-31',
-        }),
-        [initial],
-        1,
-      ),
-    ).toEqual({ ok: false, reason: 'members_exist' });
+  it('refuses a significant version while any member can receive mail, with or without reconsent', () => {
+    const significantReconsent = candidate({
+      noticeClass: 'SIGNIFICANT',
+      consentRequired: true,
+      effectiveDate: '2026-12-31',
+    });
+    expect(check(significantReconsent, [initial], 1)).toEqual({
+      ok: false,
+      reason: 'members_exist',
+    });
+    expect(check(significantReconsent, [initial], 0)).toEqual({ ok: true });
+  });
+
+  it('approves a general version that asks for reconsent while members exist', () => {
+    // The user API reconsent gate holds those members back until they consent.
     expect(
       check(candidate({ noticeClass: 'GENERAL', consentRequired: true }), [initial], 1),
-    ).toEqual({ ok: false, reason: 'members_exist' });
+    ).toEqual({ ok: true });
     expect(check(candidate({ noticeClass: 'GENERAL' }), [initial], 1)).toEqual({ ok: true });
   });
 

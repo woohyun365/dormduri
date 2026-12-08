@@ -114,7 +114,12 @@ export async function login(
 
   await deps.loginAttemptService.clearFailures(emailNormalized);
 
-  const authResult = await deps.sessionService.issueAuthResult(user.id, user.email, rememberMe);
+  const authResult = await deps.sessionService.issueAuthResult(
+    user.id,
+    user.email,
+    rememberMe,
+    requestContext,
+  );
   await recordAuthSecurityEventSafely(deps.securityEvents, {
     type: 'LOGIN_SUCCESS',
     severity: 'INFO',
@@ -139,6 +144,10 @@ export async function login(
       gender: user.gender,
       campus: user.campus,
     }),
-    { renewalToken: authResult.renewalToken, rememberMe },
+    {
+      renewalToken: authResult.renewalToken,
+      rememberMe,
+      reconsentRequired: authResult.reconsentRequired,
+    },
   );
 }

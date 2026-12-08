@@ -115,8 +115,10 @@ export function checkLegalPublication(input: {
   if (live.some((version) => version.effectiveDate === candidate.effectiveDate)) {
     return refuse('effective_date_taken');
   }
-  const needsNoMembers = candidate.noticeClass === 'SIGNIFICANT' || candidate.consentRequired;
-  if (needsNoMembers && input.recipientCount > 0) {
+  // A significant version needs the notice mail (LB-R10), which does not exist yet, so it waits for zero members.
+  // A version that asks for reconsent no longer does: the user API holds back a member who owes reconsent until
+  // they consent (LB-R11, authentication AU-R156).
+  if (candidate.noticeClass === 'SIGNIFICANT' && input.recipientCount > 0) {
     return refuse('members_exist');
   }
   return OK;
