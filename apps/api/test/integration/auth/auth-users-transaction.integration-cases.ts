@@ -511,7 +511,7 @@ export function registerAuthUserTransactionCases(
 
             expect(successes).toHaveLength(1);
             expect(failures).toHaveLength(1);
-            expect(failures[0]?.code).toBe('AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED');
+            expect(failures[0]?.code).toBe('AUTH_EMAIL_ALREADY_REGISTERED');
 
             await expect(expectUserAuthFootprint(emailNormalized)).resolves.toEqual({
               users: 1,

@@ -643,7 +643,7 @@ describe('signup command', () => {
     expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
   });
 
-  it('signup verification proof가 동시 소모되면 계정 생성 대신 verification required를 반환한다', async () => {
+  it('signup verification proof가 동시 소모됐고 그 메일 계정이 없으면 계정 생성 대신 verification required를 반환한다', async () => {
     prisma.user.create.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
@@ -654,6 +654,8 @@ describe('signup command', () => {
       },
     });
     prisma.verificationCode.updateMany.mockResolvedValueOnce({ count: 0 });
+    verificationService.wasVerificationGrantIssuedFor.mockResolvedValue(true);
+    prisma.user.findUnique.mockResolvedValue(null);
 
     await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
       success: false,
