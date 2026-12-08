@@ -30,12 +30,18 @@ node scripts/ops/eval/eval-runner.mjs run --conditions <conditions.json> \
   없앱니다. 남은 commit object가 모두 base거나 그 조상인지 확인하고, 아니면 `copy-history`로 멈춥니다. 사본에는 base를 가리키는 branch `eval-base` 하나만 남습니다(이
   저장소의 Claude native 등록·preflight는 detached HEAD를 거부합니다). 사본 경로는 checkout 밖 임시 디렉터리이고 build 뒤
   지웁니다.
-- image: `Dockerfile`의 `NODE_IMAGE` pin(앱 Dockerfile과 같은 값, test가 묶음), git, 사본의 `packageManager` pnpm, 빌드
-  인자 판의 Claude Code CLI(저장소 dependency가 아님), 빌드 단계 install 명령(기본 `pnpm install --frozen-lockfile`).
-  runner 파일은 `/opt/eval`, 사본은 `/work/repo`이고 실행 사용자는 `node`, HOME은 빈 `/eval-home`입니다.
-- label: `dormduri.eval.base-sha`와 `dormduri.eval.build-input`(runner digest·CLI 판·install 명령의 정렬 JSON).
-  runner digest는 이 디렉터리의 test·fixture·문서·dot 파일을 뺀 파일 전부의 digest입니다.
-- 출력: `--output` 아래 `build-<base 12>-<image 12>.json`(`schemas/build.schema.json`).
+- Node pin: 사본에서 `apps/api/docker/Dockerfile`, `infra/deploy/api/Dockerfile` 순으로 처음 있는 일반 파일의
+  `ARG NODE_IMAGE=` 줄을 읽어 `--build-arg NODE_IMAGE=<값>`으로 넘깁니다. 파일이 없음(`node-pin-file`), 그 줄이 하나가
+  아님(`node-pin-lines`), 값이 `node:<판>-<변형>@sha256:<64 hex>` 꼴이 아님(`node-pin-form`), `<판>`이 사본
+  `.node-version`과 다름(`node-pin-version`)이면 docker build 전에 거부합니다(exit 2). 그래서 Node를 올리기 전 base도 그
+  base의 Node로 빌드합니다. `Dockerfile`의 `NODE_IMAGE` 기본값은 앱 Dockerfile pin과 같은 값이고 test가 묶습니다.
+- image: 위 Node pin, git, 사본의 `packageManager` pnpm, 빌드 인자 판의 Claude Code CLI(저장소 dependency가 아님), 빌드
+  단계 install 명령(기본 `pnpm install --frozen-lockfile`). runner 파일은 `/opt/eval`, 사본은 `/work/repo`이고 실행
+  사용자는 `node`, HOME은 빈 `/eval-home`입니다.
+- label: `dormduri.eval.base-sha`, `dormduri.eval.build-input`(runner digest·CLI 판·install 명령의 정렬 JSON),
+  `dormduri.eval.node-image`(쓴 Node pin). runner digest는 이 디렉터리의 test·fixture·문서·dot 파일을 뺀 파일 전부의
+  digest입니다. `run` 검사 3은 앞의 두 label을 spec과 대조합니다.
+- 출력: `--output` 아래 `build-<base 12>-<image 12>.json`(`schemas/build.schema.json`, 읽은 pin 파일 경로와 값 포함).
 
 ## 실행 조건(`run`)
 
@@ -76,21 +82,32 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 하나이고 전역 정리 명령은 없습니다. `down -v`는 시도 중 오류가 나도 돌고, 실패하면 그 시도는 `invalid`(`cleanup-error`)이며
 재시도하지 않고 run을 멈춥니다(같은 이름의 compose project가 남아 있을 수 있음).
 
-| 상태      | 사유                                                                                                                                                                                                                                 |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `invalid` | `condition-drift`, preflight 실패(`preflight-node`·`-pnpm`·`-key`·`-host-db`·`-db-url`·`-claude`·`-error`), `rate-limit`, `answer-leak`, `permission-mode-fallback`, `input-apply`, `backend-error`, `output-entry`, `cleanup-error` |
-| `failure` | `cap`(시간 상한 kill, 결과 subtype `error_max_budget_usd`, 보고 비용이 상한 초과), `hidden-test`(상한을 넘긴 숨긴 test는 detail `time cap`), `executor-error`, `collect-error`                                                       |
-| `success` | 숨긴 test 통과(숨긴 test가 없는 spec은 오류 없는 결과)                                                                                                                                                                               |
+| 상태      | 사유                                                                                                                                                                                                                                                     |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid` | `condition-drift`, preflight 실패(`preflight-node`·`-pnpm`·`-key`·`-host-db`·`-db-url`·`-claude`·`-error`), `rate-limit`, `answer-leak`, `transcript-shape`, `permission-mode-fallback`, `input-apply`, `backend-error`, `output-entry`, `cleanup-error` |
+| `failure` | `cap`(시간 상한 kill, 결과 subtype `error_max_budget_usd`, 보고 비용이 상한 초과), `hidden-test`(상한을 넘긴 숨긴 test는 detail `time cap`), `executor-error`, `collect-error`                                                                           |
+| `success` | 숨긴 test 통과(숨긴 test가 없는 spec은 오류 없는 결과)                                                                                                                                                                                                   |
 
 - preflight(컨테이너 안): Node 판이 사본 `.node-version`, pnpm 판이 `packageManager`와 같고, key 변수가 비지 않았고, env에
   host DB(`host.docker.internal`·`localhost`·`127.0.0.1`의 5432) URL이 없으며 `DATABASE_URL`이 sidecar를 가리키고,
   workflow arm이면 `claude:preflight`가 exit 0·diagnostic 0·branch 있음입니다. 실패하면 model을 부르지 않습니다.
+- `claude:preflight` 진입: 사본 `package.json`의 `scripts["claude:preflight"]` 값을 공백으로 나눠 첫 낱말이 `node`, 둘째가
+  사본 안 상대 `.mjs` 경로(`-`로 시작하는 낱말은 Node option이라 경로로 보지 않음)이고 둘째부터 shell 특수 문자(따옴표,
+  `$`, `;`, `&`, `|`, `<`, `>`, backtick)가 없을 때만, shell 없이 컨테이너 Node로 둘째 낱말부터의 인자에
+  `-- --mode fresh`를 붙여 부릅니다. 값이 없거나 모양이 다르면 부르지 않고 `preflight-claude`입니다. 그래서 진입 명령이
+  다른 옛 base(`node scripts/agents/claude/session-preflight.mjs --json`)도 그 base의 진입으로 검사합니다.
 - 429: 결과의 `api_error_status`가 429이면 30·60·120초 뒤 같은 이름의 compose project를 다시 띄워
   처음부터 부르고 재시도 수를 적습니다. 네 번째 429는 `invalid`(`rate-limit`)입니다.
 - 비용 상한은 trial 단위입니다. 429로 다시 돈 시도까지 합한 비용(보고하지 못한 시도는 상한)이 상한에 이르면 재시도하지
   않고, 마지막 시도 뒤 합이 상한을 넘으면 `invalid`가 아닌 결과를 `failure`(`cap`, detail `cost cap over attempts`)로
-  바꿉니다. 시도마다 `--max-budget-usd`는 spec 상한 그대로라, 재시도한 trial의 합은 상한을 넘을 수 있고 ledger에는 그 합이
+  바꿉니다. 상한에 이르게 한 429 시도가 `total_cost_usd`를 보고하지 않았으면 쓴 돈을 알 수 없으므로 재시도 없이
+  `invalid`(`rate-limit`, detail `no cost report`)이고, ledger에는 그 시도를 상한 금액(`cap-bound`)으로 적습니다. 시도마다
+  `--max-budget-usd`는 spec 상한 그대로라, 재시도한 trial의 합은 상한을 넘을 수 있고 ledger에는 그 합이
   남습니다.
+- transcript 모양: result 줄이 있는 시도는 `type: "result"` 줄이 하나이고 JSON으로 읽히는 마지막 줄이며 system init 줄이
+  하나이고 두 줄의 `session_id`가 같을 때만 그 줄로 판정합니다. 아니면 `invalid`(`transcript-shape`, detail에 result·init
+  줄 수)이고, 그 result 줄은 읽지 않아 비용도 보고하지 못한 시도처럼 상한 금액으로 셉니다. result 줄이 없는 시도는 시간
+  상한이면 `failure`(`cap`), 그 밖은 `failure`(`executor-error`)입니다. 답 유출 검사와 key 검사는 모양과 상관없이 합니다.
 - 권한 모드: 결과 init의 `permissionMode`가 spec과 다르면(쓸 수 없는 auto가 Manual로 시작한 경우 등) `invalid`입니다.
 - 답 유출: transcript 전체에서 spec 금지 문자열을 찾으면 `invalid`(`answer-leak`)입니다.
 - 시간 상한: `claude -p`는 컨테이너 안 `in-container.mjs executor --seconds <spec 시간 상한> -- claude …`로 돌고, 그 wrapper가
@@ -109,12 +126,14 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 
 - `manifest.json`: spec 전부, spec·기록 sha256, image digest와 label, 허용 도구 목록(init `tools`), 관측 model·권한 모드,
   executor 인자, env 이름(값 없음), compose project.
-- `result.json`: 상태·사유, 숨긴 test, scope 위반(scope 기준 밖 Nx project의 변경 파일), 질문 수·표 밖 질문 수·거부한
+- `result.json`: 상태·사유, 숨긴 test, 산출 binary 파일 목록(경로·sha256·크기, 지운 파일은 둘 다 null), scope 위반(scope
+  기준 밖 Nx project의 변경 파일), 질문 수·표 밖 질문 수·거부한
   permission 요청 수, 429 재시도 수, 시간, workflow arm의 리뷰 runner 관측(사본의 artifacts root 아래 run plan의
   mode·사유, transcript의 `review-run` 호출 시간).
 - `usage.json`: 시도마다 결과 메시지의 usage·비용 field 원문.
 - `transcript.jsonl`(가린 뒤), `mount/exchange/`(질문·답·거부 교환 파일 가운데 일반 파일만, 가린 뒤), `diff.patch`(입력
-  적용 뒤 상태 대비 산출), `hidden-test.log`, 429로 다시 돈 시도는 `retried/<n>/`. 출력 mount의 다른 항목은 반출하지 않습니다.
+  적용 뒤 상태 대비 산출. `--binary` 없는 text diff라 binary 파일은 `Binary files … differ` 한 줄이고 본문은 반출하지
+  않음), `hidden-test.log`, 429로 다시 돈 시도는 `retried/<n>/`. 출력 mount의 다른 항목은 반출하지 않습니다.
 - `mask.json`: transcript와 교환 파일마다 `node scripts/htyc.mjs common:identifier-mask` 결과(exit, 전후 sha256, 가린
   종류별 수).
 - `--output/ledger.tsv`: trial마다 비용 한 줄.
@@ -126,6 +145,14 @@ executor(`claude -p`)가 받는 값은 spec field와 runner 판 상수(`constant
 
 ## 경계와 한계
 
+- 산출 diff의 binary 판단은 git(내용과 사본의 `.gitattributes`)을 따르고, 외부 diff와 textconv는 쓰지 않습니다. 사본
+  attribute로 text diff가 된 파일은 원래 바이트가 `diff.patch`에 그대로 남고, 반출 전 key 검사가 그 바이트를 봅니다.
+- transcript 모양 검사는 result·init 줄의 수·위치와 `session_id`만 봅니다. 컨테이너 안 process(평가 대상 CLI와 같은 사용자)가
+  CLI를 result 줄 전에 멈추고 init의 `session_id`를 담은 result 줄 하나를 마지막 JSON 줄로 쓰면 모양 안이라 그 줄의 비용·
+  subtype으로 판정합니다. result 줄이 있는 시도의 판정에는 wrapper exit를 쓰지 않습니다(exit는 `usage.json`에 남음). 숨긴
+  test가 있는 spec의 성공은 숨긴 test가 컨테이너 작업 tree에서 따로 판정하므로 result 줄로 꾸밀 수 없습니다. 낮춰 쓴 비용은
+  ledger·지출 guard가 그대로 믿으므로 workspace spend limit과 Console 사용량 대조가 받습니다. 실제 실행에서 result 줄과
+  wrapper exit가 늘 맞는지는 실제 trial의 `usage.json`·transcript로 확인합니다.
 - 질문 답 도구는 MCP tool이라 model의 도구 목록에도 `mcp__eval__answer`로 보입니다. 모든 arm이 같은 답 도구를 받고,
   manifest의 허용 도구 목록에 남습니다.
 - 출력 mount는 컨테이너에서 쓸 수 있습니다. host는 답 서버 JSON 모양의 질문 파일만 세고 그 밖의 파일은 빈 답으로 닫습니다.

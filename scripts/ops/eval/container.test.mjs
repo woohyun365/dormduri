@@ -19,7 +19,7 @@ import test from 'node:test';
 
 import { answerPending, exchangeFiles, foreignEntries } from './channels.mjs';
 import { askThroughExchange, handleMessage } from './container/answer-server.mjs';
-import { inContainer, preflightFailures } from './container/in-container.mjs';
+import { claudePreflightArgs, inContainer, preflightFailures } from './container/in-container.mjs';
 import {
   ANSWER_ARGS,
   ANSWER_SERVER,
@@ -29,6 +29,7 @@ import {
   QUESTION_TOOL,
   SIDECAR_DATABASE_URL,
 } from './constants.mjs';
+import { sha256 } from './files.mjs';
 import { git } from './fixtures/local-backend.mjs';
 
 const questions = [{ question: 'Which?', header: 'Pick', options: [], multiSelect: false }];
@@ -209,6 +210,77 @@ test('collect reports the changes after the input tree with their Nx projects', 
   assert.deepEqual(report.runPlans, []);
 });
 
+test('collect leaves binary bodies out of the diff and lists each binary file by path, sha256 and size', async (t) => {
+  const { repo } = repository(t);
+  writeFileSync(join(repo, 'old.bin'), Buffer.from([0, 9, 0]));
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '--quiet', '-m', 'binary');
+  const applied = await inContainer('apply-inputs', ['--repo', repo], {
+    stdin: JSON.stringify({ inputs: [] }),
+  });
+  const { tree } = JSON.parse(applied.stdout);
+  const bytes = Buffer.concat([
+    Buffer.from([0, 1, 2, 0]),
+    Buffer.from('key-bytes'),
+    Buffer.from([255]),
+  ]);
+  mkdirSync(join(repo, 'assets'));
+  writeFileSync(join(repo, 'assets/new.bin'), bytes);
+  rmSync(join(repo, 'old.bin'));
+  writeFileSync(join(repo, 'root.txt'), 'c\n');
+  const collected = await inContainer(
+    'collect',
+    ['--repo', repo, '--tree', tree, '--plans', '.artifacts'],
+    {},
+  );
+  assert.equal(collected.exitCode, 0, collected.stdout);
+  const report = JSON.parse(collected.stdout);
+  const diff = Buffer.from(report.diffBase64, 'base64').toString('utf8');
+  assert.equal(diff.includes('GIT binary patch'), false, 'no binary patch body');
+  assert.equal(diff.includes('key-bytes'), false);
+  assert.match(diff, /^Binary files \/dev\/null and b\/assets\/new\.bin differ$/mu);
+  assert.match(diff, /^Binary files a\/old\.bin and \/dev\/null differ$/mu);
+  // A text change keeps its body.
+  assert.match(diff, /^-a\n\+c$/mu);
+  assert.deepEqual(report.binaryFiles, [
+    { path: 'assets/new.bin', sha256: sha256(bytes), size: bytes.length },
+    { path: 'old.bin', sha256: null, size: null },
+  ]);
+});
+
+// The copy's git config is the executor's to write: a textconv or an external diff could print a binary body in an
+// encoding the key scan does not read.
+test('collect runs neither the textconv nor the external diff the copy configures', async (t) => {
+  const { root, repo } = repository(t);
+  const encode = join(root, 'encode.mjs');
+  writeFileSync(
+    encode,
+    "import { existsSync, readFileSync } from 'node:fs';\nfor (const arg of process.argv.slice(2)) if (existsSync(arg)) process.stdout.write(`ENCODED ${readFileSync(arg).toString('base64')}\\n`);\n",
+  );
+  git(repo, 'config', 'diff.encoded.textconv', `${process.execPath} ${encode}`);
+  git(repo, 'config', 'diff.external', `${process.execPath} ${encode}`);
+  const applied = await inContainer('apply-inputs', ['--repo', repo], {
+    stdin: JSON.stringify({ inputs: [] }),
+  });
+  const { tree } = JSON.parse(applied.stdout);
+  const bytes = Buffer.concat([Buffer.from([0, 1, 0]), Buffer.from('key-bytes')]);
+  writeFileSync(join(repo, '.gitattributes'), '*.bin diff=encoded\n');
+  writeFileSync(join(repo, 'blob.bin'), bytes);
+  const collected = await inContainer(
+    'collect',
+    ['--repo', repo, '--tree', tree, '--plans', '.artifacts'],
+    {},
+  );
+  assert.equal(collected.exitCode, 0, collected.stdout);
+  const report = JSON.parse(collected.stdout);
+  const diff = Buffer.from(report.diffBase64, 'base64').toString('utf8');
+  assert.equal(diff.includes('ENCODED'), false);
+  assert.match(diff, /^Binary files \/dev\/null and b\/blob\.bin differ$/mu);
+  assert.deepEqual(report.binaryFiles, [
+    { path: 'blob.bin', sha256: sha256(bytes), size: bytes.length },
+  ]);
+});
+
 test('the MCP config starts the answer server the prompt tool names', () => {
   const config = JSON.parse(readFileSync(join(import.meta.dirname, 'container/mcp.json'), 'utf8'));
   assert.deepEqual(Object.keys(config.mcpServers), [ANSWER_SERVER]);
@@ -342,21 +414,35 @@ test(
   },
 );
 
-// The preflight command over a stand-in copy: `pnpm` is a script on PATH and `scripts/htyc.mjs` writes the
-// claude:preflight report and a marker that it ran.
-function preflightCopy(t, report) {
+const CURRENT_PREFLIGHT = 'node scripts/htyc.mjs claude:preflight';
+const OLD_PREFLIGHT = 'node scripts/agents/claude/session-preflight.mjs --json';
+
+// The preflight command over a stand-in copy: `pnpm` is a script on PATH, package.json has `script` as its
+// claude:preflight value (none when null), and each of `entries` writes the claude:preflight report and a marker with
+// its arguments.
+function preflightCopy(
+  t,
+  report,
+  { script = CURRENT_PREFLIGHT, entries = ['scripts/htyc.mjs'] } = {},
+) {
   const { root, repo } = repository(t);
   const bin = join(root, 'bin');
   mkdirSync(bin);
   writeFileSync(join(bin, 'pnpm'), '#!/bin/sh\necho 12.16.1\n');
   chmodSync(join(bin, 'pnpm'), 0o755);
   writeFileSync(join(repo, '.node-version'), `${process.versions.node}\n`);
-  writeFileSync(join(repo, 'package.json'), '{"packageManager":"pnpm@12.16.1"}\n');
-  mkdirSync(join(repo, 'scripts'));
+  const scripts = script === null ? {} : { 'claude:preflight': script };
   writeFileSync(
-    join(repo, 'scripts/htyc.mjs'),
-    `import { writeFileSync } from 'node:fs';\nwriteFileSync('ran.txt', process.argv.slice(2).join(' '));\nconsole.log(${JSON.stringify(JSON.stringify(report))});\n`,
+    join(repo, 'package.json'),
+    `${JSON.stringify({ packageManager: 'pnpm@12.16.1', scripts })}\n`,
   );
+  for (const entry of entries) {
+    mkdirSync(dirname(join(repo, entry)), { recursive: true });
+    writeFileSync(
+      join(repo, entry),
+      `import { writeFileSync } from 'node:fs';\nwriteFileSync('ran.txt', process.argv.slice(2).join(' '));\nconsole.log(${JSON.stringify(JSON.stringify(report))});\n`,
+    );
+  }
   const env = {
     PATH: `${bin}:${process.env.PATH}`,
     ANTHROPIC_API_KEY: 'k',
@@ -377,6 +463,79 @@ test('the preflight command runs claude:preflight for the workflow arm only', as
   assert.deepEqual([workflow.exitCode, JSON.parse(workflow.stdout)], [0, { failures: [] }]);
   assert.equal(readFileSync(join(repo, 'ran.txt'), 'utf8'), 'claude:preflight -- --mode fresh');
 });
+
+test('a claude:preflight value of the called shape gives its words and -- --mode fresh', () => {
+  const repo = join(tmpdir(), 'eval-copy');
+  // The current value gives the arguments the runner passed before it read the value.
+  assert.deepEqual(claudePreflightArgs(CURRENT_PREFLIGHT, repo), [
+    'scripts/htyc.mjs',
+    'claude:preflight',
+    '--',
+    '--mode',
+    'fresh',
+  ]);
+  assert.deepEqual(
+    claudePreflightArgs(` ${OLD_PREFLIGHT.replace(' --json', '\t --json')}\n`, repo),
+    ['scripts/agents/claude/session-preflight.mjs', '--json', '--', '--mode', 'fresh'],
+  );
+  assert.deepEqual(claudePreflightArgs('node ./a.mjs', repo), ['./a.mjs', '--', '--mode', 'fresh']);
+  for (const value of [
+    null,
+    42,
+    '',
+    'node',
+    'node .mjs/',
+    'node scripts/../../a.mjs',
+    "node 'a.mjs'",
+    // The script word too holds no shell special character.
+    'node $X/a.mjs',
+    'node a;b.mjs',
+    // A word that starts with `-` is a Node option, not the script path, even when it ends in .mjs.
+    'node --import=./a.mjs',
+    'node -a.mjs',
+  ])
+    assert.equal(claudePreflightArgs(value, repo), null, String(value));
+});
+
+// An old base names another entry in package.json: the runner calls the copy's own value, with `-- --mode fresh`.
+test('the preflight command calls the claude:preflight entry the copy names', async (t) => {
+  const ok = { diagnostics: [], baseline: { branch: 'eval-base' } };
+  const { repo, preflight } = preflightCopy(t, ok, {
+    script: OLD_PREFLIGHT,
+    entries: ['scripts/agents/claude/session-preflight.mjs'],
+  });
+  const workflow = await preflight('workflow');
+  assert.deepEqual([workflow.exitCode, JSON.parse(workflow.stdout)], [0, { failures: [] }]);
+  assert.equal(readFileSync(join(repo, 'ran.txt'), 'utf8'), '--json -- --mode fresh');
+});
+
+for (const [name, script] of [
+  ['no value', null],
+  ['a value that is not a string', 42],
+  ['a value that is not node', 'pnpm exec node scripts/htyc.mjs claude:preflight'],
+  ['a shell special character', `${CURRENT_PREFLIGHT} --x;touch x`],
+  ['a quote', `${CURRENT_PREFLIGHT} "fresh"`],
+  ['a substitution', `${CURRENT_PREFLIGHT} $HOME`],
+  ['a pipe', `${CURRENT_PREFLIGHT} |cat`],
+  ['a redirect', `${CURRENT_PREFLIGHT} >out`],
+  ['an and', `${CURRENT_PREFLIGHT} &&true`],
+  ['a backtick', `${CURRENT_PREFLIGHT} \`id\``],
+  ['a script that is not .mjs', 'node scripts/htyc.js claude:preflight'],
+  ['a script outside the copy', 'node ../scripts/htyc.mjs claude:preflight'],
+  ['an absolute script', 'node /scripts/htyc.mjs claude:preflight'],
+  ['a Node option as the script', 'node --import=./scripts/htyc.mjs claude:preflight'],
+  ['node alone', 'node'],
+])
+  test(`a claude:preflight value with ${name} is preflight-claude without a call`, async (t) => {
+    const ok = { diagnostics: [], baseline: { branch: 'eval-base' } };
+    const { repo, preflight } = preflightCopy(t, ok, { script });
+    const workflow = await preflight('workflow');
+    assert.deepEqual(
+      [workflow.exitCode, JSON.parse(workflow.stdout)],
+      [1, { failures: ['preflight-claude'] }],
+    );
+    assert.equal(existsSync(join(repo, 'ran.txt')), false);
+  });
 
 test('the preflight command reports the failed claude:preflight and a missing pnpm', async (t) => {
   const { preflight } = preflightCopy(t, {

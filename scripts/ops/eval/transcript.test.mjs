@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { readTranscript, reviewRunCalls } from './transcript.mjs';
+import { readTranscript, reviewRunCalls, transcriptShape } from './transcript.mjs';
 
 const entry = (value, receivedAt = 0) => ({
   line: typeof value === 'string' ? value : JSON.stringify(value),
@@ -20,6 +20,43 @@ test('the transcript reader skips lines that are not JSON objects', () => {
   assert.equal(messages.length, 2);
   assert.equal(init.permissionMode, 'auto');
   assert.equal(result.subtype, 'success');
+});
+
+const init = (sessionId = 'session-1') => ({
+  type: 'system',
+  subtype: 'init',
+  session_id: sessionId,
+});
+const result = (sessionId = 'session-1') => ({
+  type: 'result',
+  subtype: 'success',
+  session_id: sessionId,
+});
+
+test('a transcript is in shape with one init, one last result and the same session id on both', () => {
+  const shape = (lines) => transcriptShape(lines.map((line) => entry(line)));
+  assert.deepEqual(shape([init(), { type: 'system', subtype: 'api_retry' }, result()]), {
+    resultLines: 1,
+    initLines: 1,
+    ok: true,
+  });
+  // Lines that do not parse as JSON may follow the result; any JSON value may not.
+  assert.equal(shape([init(), result(), 'not json', '']).ok, true);
+  for (const value of ['null', '5', '"text"', '[]'])
+    assert.equal(shape([init(), result(), value]).ok, false, value);
+  for (const [name, lines] of [
+    ['no init', [result()]],
+    ['an init after the result', [result(), init()]],
+    ['an empty session id', [init(''), result('')]],
+    ['no session id', [{ type: 'system', subtype: 'init' }, { type: 'result' }]],
+    ['a session id that is not a string', [init(1), result(1)]],
+  ])
+    assert.equal(shape(lines).ok, false, name);
+  assert.deepEqual(shape([init(), init(), result(), result()]), {
+    resultLines: 2,
+    initLines: 2,
+    ok: false,
+  });
 });
 
 // Later system messages (retries, compaction) and other messages with an `init` subtype do not replace the init the

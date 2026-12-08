@@ -9,11 +9,13 @@
 //        node in-container.mjs executor --seconds <cap> -- <command…>
 // apply-inputs copies the trial inputs into the copy (kind copy) or applies them with `git apply` (kind apply), then
 // prints the tree of that state and leaves the index as it was; collect diffs the copy against that tree, so the
-// produced diff holds only the executor's changes, and lists the run plans under the root the runner passes (the
+// produced diff holds only the executor's changes, as a text diff whose binary files are listed by path, sha256 and
+// size instead of carried, and lists the run plans under the root the runner passes (the
 // workspace layout's artifacts root, read on the host). hidden-test and executor run their command under a cap (see
 // runCapped); executor passes its stdin and stdout through and exits with the command's exit, or TIMEOUT_EXIT at the
 // cap. Node built-in modules only.
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -115,6 +117,32 @@ const capSeconds = (value) => {
   return value;
 };
 
+// The shell special characters a claude:preflight value this runner calls may not hold (it calls Node without a shell).
+const SHELL_SPECIAL = /['"$;&|<>`]/u;
+
+// The Node arguments for the copy's `claude:preflight` package script, or null when the value is not one this runner
+// calls: whitespace-separated words, the first `node`, the second a relative .mjs path inside the copy (a word that
+// starts with `-` is a Node option, not a path) and none from the second on with a shell special character.
+// `-- --mode fresh` follows the value's own arguments.
+export function claudePreflightArgs(value, repo) {
+  if (typeof value !== 'string') return null;
+  const [command, script, ...rest] = value.trim().split(/\s+/u);
+  if (
+    command !== 'node' ||
+    !script?.endsWith('.mjs') ||
+    script.startsWith('-') ||
+    isAbsolute(script)
+  )
+    return null;
+  if ([script, ...rest].some((word) => SHELL_SPECIAL.test(word))) return null;
+  try {
+    insideCopy(repo, script);
+  } catch {
+    return null;
+  }
+  return [script, ...rest, '--', '--mode', 'fresh'];
+}
+
 function preflight({ repo, arm }, env) {
   const read = (path) => {
     try {
@@ -123,22 +151,24 @@ function preflight({ repo, arm }, env) {
       return null;
     }
   };
-  const packageManager = JSON.parse(read('package.json') ?? '{}').packageManager ?? '';
+  const manifest = JSON.parse(read('package.json') ?? '{}') ?? {};
+  const packageManager = manifest.packageManager ?? '';
   const pnpm = run('pnpm', ['--version'], { cwd: repo, env });
   let claudePreflight = null;
   if (arm === 'workflow') {
-    const check = run(
-      process.execPath,
-      ['scripts/htyc.mjs', 'claude:preflight', '--', '--mode', 'fresh'],
-      { cwd: repo, env },
-    );
-    let report = null;
-    try {
-      report = JSON.parse(check.stdout);
-    } catch {
-      report = null;
+    // A value of another shape is preflight-claude: no exit code and no report.
+    claudePreflight = { exitCode: null, report: null };
+    const args = claudePreflightArgs(manifest.scripts?.['claude:preflight'], repo);
+    if (args) {
+      const check = run(process.execPath, args, { cwd: repo, env });
+      let report = null;
+      try {
+        report = JSON.parse(check.stdout);
+      } catch {
+        report = null;
+      }
+      claudePreflight = { exitCode: check.status, report };
     }
-    claudePreflight = { exitCode: check.status, report };
   }
   const failures = preflightFailures({
     nodeVersion: process.versions.node,
@@ -242,18 +272,59 @@ function runPlans(repo, root) {
   return plans.sort((a, b) => (a.path < b.path ? -1 : 1));
 }
 
+// The diff options that keep the copy's git config out of the output: no external diff and no textconv.
+const PLAIN_DIFF = ['diff', '--no-ext-diff', '--no-textconv'];
+
+// The files of the produced diff that git judges binary (numstat `-`), each with the sha256 and size of its content in
+// the produced tree, or null for both when the file was removed. Listed without rename pairing, by path.
+function binaryFiles(repo, tree, after) {
+  const fields = (args) => {
+    const result = run('git', [...PLAIN_DIFF, '--no-renames', '-z', ...args, tree, after], {
+      cwd: repo,
+    });
+    if (result.status !== 0) throw new InputError(`git diff ${args[0]} failed`);
+    return result.stdout.split('\0');
+  };
+  const binary = new Set(
+    fields(['--numstat'])
+      .filter((entry) => entry.startsWith('-\t-\t'))
+      .map((entry) => entry.slice('-\t-\t'.length)),
+  );
+  const raw = fields(['--raw', '--no-abbrev']);
+  const files = [];
+  for (let index = 0; index + 1 < raw.length; index += 2) {
+    const path = raw[index + 1];
+    if (!binary.has(path)) continue;
+    const [, , , blob, status] = raw[index].split(' ');
+    if (status === 'D') {
+      files.push({ path, sha256: null, size: null });
+      continue;
+    }
+    const content = run('git', ['cat-file', 'blob', blob], { cwd: repo, encoding: 'buffer' });
+    if (content.status !== 0) throw new InputError(`git cat-file failed for ${path}`);
+    files.push({
+      path,
+      sha256: createHash('sha256').update(content.stdout).digest('hex'),
+      size: content.stdout.length,
+    });
+  }
+  return files.sort((a, b) => (a.path < b.path ? -1 : 1));
+}
+
 function collect({ repo, tree, plans }) {
   if (!/^[0-9a-f]{40,64}$/u.test(tree ?? '')) throw new InputError('--tree must be a tree id');
   if (!plans) throw new InputError('--plans is required');
   const planRoot = insideCopy(repo, plans);
   const after = workingTree(repo);
-  const diff = run('git', ['diff', '--binary', tree, after], { cwd: repo, encoding: 'buffer' });
+  // A text diff: a binary file shows as one `Binary files … differ` line and its body stays out of the output.
+  const diff = run('git', [...PLAIN_DIFF, tree, after], { cwd: repo, encoding: 'buffer' });
   if (diff.status !== 0) throw new InputError('git diff failed');
   const names = git(repo, ['diff', '--name-only', '-z', tree, after]).split('\0').filter(Boolean);
   return {
     exitCode: 0,
     value: {
       diffBase64: diff.stdout.toString('base64'),
+      binaryFiles: binaryFiles(repo, tree, after),
       changedFiles: names.sort().map((path) => ({ path, project: nxProject(repo, path) })),
       runPlans: runPlans(repo, planRoot),
     },

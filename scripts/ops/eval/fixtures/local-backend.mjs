@@ -3,8 +3,8 @@
 // (container paths mapped to temporary directories) and hands the `claude -p` call to a fake executor. No docker and
 // no API. Not a runner file: fixtures/ is outside the runner digest.
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 import { askThroughExchange } from '../container/answer-server.mjs';
 import { inContainer } from '../container/in-container.mjs';
@@ -32,11 +32,29 @@ export const git = (cwd, ...args) =>
     env: gitEnvironment,
   }).trim();
 
+// The Node pin of a base: `.node-version` and the `ARG NODE_IMAGE=` line of the app Dockerfile. Written when the base
+// is made, so fixtures/ tracks no Dockerfile with an image reference.
+export const NODE_VERSION = '26.14.0';
+export const NODE_PIN = `node:${NODE_VERSION}-trixie-slim@sha256:${'c'.repeat(64)}`;
+export const pinDockerfile = (...values) =>
+  `${values.map((value) => `ARG NODE_IMAGE=${value}\n`).join('')}FROM \${NODE_IMAGE}\n`;
+const BASE_FILES = {
+  '.node-version': `${NODE_VERSION}\n`,
+  'apps/api/docker/Dockerfile': pinDockerfile(NODE_PIN),
+};
+
 // A checkout whose `main` has the base commit and, after it, the task's merge commit (the reference solution) and a
-// second branch and a remote, so a copy that keeps history would see them.
-export function createBaseRepository(root) {
+// second branch and a remote, so a copy that keeps history would see them. `files` adds files to the base, a link for
+// `{ link: <target> }`, or, with null, leaves a default one out.
+export function createBaseRepository(root, { files = {} } = {}) {
   const checkout = join(root, 'checkout');
   cpSync(join(FIXTURE, 'repo'), checkout, { recursive: true });
+  for (const [path, content] of Object.entries({ ...BASE_FILES, ...files })) {
+    if (content === null) continue;
+    mkdirSync(dirname(join(checkout, path)), { recursive: true });
+    if (typeof content === 'object') symlinkSync(content.link, join(checkout, path));
+    else writeFileSync(join(checkout, path), content);
+  }
   git(checkout, 'init', '--quiet', '--initial-branch', 'main');
   git(checkout, 'add', '-A');
   git(checkout, 'commit', '--quiet', '-m', 'base');
@@ -153,6 +171,7 @@ export const initLine = (overrides = {}) => ({
   tools: ['AskUserQuestion', 'Bash', 'Edit', 'Read', `mcp__eval__answer`],
   model: 'claude-opus-5-5',
   permissionMode: 'auto',
+  session_id: 'session-1',
   ...overrides,
 });
 export const resultLine = (overrides = {}) => ({
@@ -165,11 +184,13 @@ export const resultLine = (overrides = {}) => ({
   total_cost_usd: 0.5,
   usage: { input_tokens: 100, output_tokens: 20 },
   modelUsage: { 'claude-opus-5-5': { costUSD: 0.5 } },
+  session_id: 'session-1',
   ...overrides,
 });
 
 // A fake executor. Each attempt takes the next entry of `attempts` (the last one repeats): it may ask questions
-// through the answer exchange, solve the task, and emit lines; `timedOut` ends it as the runner's time cap would.
+// through the answer exchange, solve the task, and emit lines; `timedOut` ends it as the runner's time cap would,
+// `noResult` ends it with exit 1 before the result line, and `after` lines follow the result line.
 export function fakeExecutor({ attempts = [{}] } = {}) {
   const calls = [];
   const executor = async ({ repo, out, args, env, prompt, onLine }) => {
@@ -197,7 +218,10 @@ export function fakeExecutor({ attempts = [{}] } = {}) {
     for (const line of plan.lines ?? [])
       onLine(typeof line === 'string' ? line : JSON.stringify(line));
     if (plan.timedOut) return { exitCode: null, timedOut: true };
+    if (plan.noResult) return { exitCode: 1, timedOut: false };
     onLine(JSON.stringify(resultLine(plan.result)));
+    for (const line of plan.after ?? [])
+      onLine(typeof line === 'string' ? line : JSON.stringify(line));
     return { exitCode: 0, timedOut: false };
   };
   return { executor, calls };

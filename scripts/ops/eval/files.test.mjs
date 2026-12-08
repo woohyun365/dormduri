@@ -16,6 +16,7 @@ const result = {
   reason: null,
   detail: null,
   hiddenTest: { exitCode: 0, passed: true },
+  binaryFiles: [],
   scopeViolations: [],
   questions: 0,
   outOfTableQuestions: 0,
