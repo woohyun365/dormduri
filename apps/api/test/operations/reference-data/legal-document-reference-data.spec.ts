@@ -45,6 +45,12 @@ type LegalVersionSeedRow = {
 const versionSeed = legalVersionSeed as Record<string, unknown>;
 const legalSeedDirectory = join(process.cwd(), 'prisma/seed-data/reference/legal');
 
+function addDaysToKey(key: string, days: number): string {
+  const date = new Date(`${key}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 function requireSeedExport<T>(name: string): T {
   expect(versionSeed[name], `legal version seed export ${name}`).toBeDefined();
   return versionSeed[name] as T;
@@ -55,13 +61,21 @@ const FIRST_REVISION_DRAFT_FILES = {
   TERMS_OF_SERVICE: 'terms-of-service-first-revision.draft.json',
 } as const;
 
+// The privacy policy revision that adds the SES delivery result notices (#289, node B Phase B9).
+const PRIVACY_SECOND_REVISION_DRAFT_FILE = 'privacy-policy-second-revision.draft.json';
+
+function readDraftFile(file: string): Record<string, unknown> {
+  // The backoffice import file itself: plain JSON, not a module export.
+  return JSON.parse(readFileSync(join(legalSeedDirectory, file), 'utf8')) as Record<
+    string,
+    unknown
+  >;
+}
+
 function readFirstRevisionDraft(
   kind: keyof typeof FIRST_REVISION_DRAFT_FILES,
 ): Record<string, unknown> {
-  // The backoffice import file itself: plain JSON, not a module export.
-  return JSON.parse(
-    readFileSync(join(legalSeedDirectory, FIRST_REVISION_DRAFT_FILES[kind]), 'utf8'),
-  ) as Record<string, unknown>;
+  return readDraftFile(FIRST_REVISION_DRAFT_FILES[kind]);
 }
 
 // The Legal schemas are read through the two Legal library surfaces together, so a missing export fails as an assertion.
@@ -189,11 +203,12 @@ describe('legal document reference seed data', () => {
     }
   });
 
-  it('판 seed 목록·이전 판 본문·첫 개정 초안은 code가 아닌 JSON data 파일이고 seed module이 모두 읽는다', () => {
+  it('판 seed 목록·이전 판 본문·개정 초안은 code가 아닌 JSON data 파일이고 seed module이 모두 읽는다', () => {
     const files = readdirSync(legalSeedDirectory).sort();
     expect(files).toEqual([
       'privacy-policy-first-revision.draft.json',
       'privacy-policy-historical-2026-06-22.json',
+      'privacy-policy-second-revision.draft.json',
       'terms-of-service-first-revision.draft.json',
       'version-seed-rows.json',
     ]);
@@ -208,6 +223,7 @@ describe('legal document reference seed data', () => {
       [
         ...contentFiles,
         ...Object.values(FIRST_REVISION_DRAFT_FILES),
+        PRIVACY_SECOND_REVISION_DRAFT_FILE,
         'version-seed-rows.json',
       ].sort(),
     ).toEqual(files);
@@ -250,6 +266,94 @@ describe('legal document reference seed data', () => {
     expect(draftText).toMatch(/3년/u);
     expect(draftText).not.toContain('정해지면 안내');
     expect(draftText).toContain('제11조(개인정보 처리방침의 변경)');
+  });
+
+  it('처리방침 둘째 개정 초안은 첫 개정에 SES 발송 결과 알림만 더한 중대 고지 초안이다', () => {
+    type Table = { type: 'table'; caption: string; headers: string[]; rows: string[][] };
+    const first = readFirstRevisionDraft('PRIVACY_POLICY');
+    const second = readDraftFile(PRIVACY_SECOND_REVISION_DRAFT_FILE);
+    const importSchema = requireSharedSchema('legalDocumentDraftImportSchema');
+
+    expect(importSchema.safeParse(second).success).toBe(true);
+    // A cross-border transfer added to the privacy policy is a significant change (LB-R10): 30 days of
+    // notice, and it can be approved only after the first revision is in effect.
+    expect(second).toMatchObject({
+      kind: LegalDocumentKind.PRIVACY_POLICY,
+      noticeClass: 'SIGNIFICANT',
+      consentRequired: false,
+    });
+    expect('id' in second).toBe(false);
+    expect(
+      String(second.proposedEffectiveDate) >= addDaysToKey(String(first.proposedEffectiveDate), 30),
+    ).toBe(true);
+    expect([second.title, second.summaryItems]).toEqual([first.title, first.summaryItems]);
+    expect(String(second.changeSummary)).toContain('국외 이전 표');
+
+    const firstSections = first.sections as Array<Record<string, unknown>>;
+    const secondSections = second.sections as Array<Record<string, unknown>>;
+    const changed = [
+      '처리하는 개인정보 항목',
+      '주요 보유기간과 파기 기준',
+      '개인정보 처리업무의 위탁',
+      '개인정보의 국외 이전',
+    ];
+    expect(secondSections).toHaveLength(firstSections.length);
+    secondSections.forEach((section, index) => {
+      if (!changed.includes(String(section.caption))) {
+        expect(section, `section ${index}`).toEqual(firstSections[index]);
+      }
+    });
+    const tables = (sections: Array<Record<string, unknown>>) =>
+      Object.fromEntries(
+        sections
+          .filter((section) => section.type === 'table')
+          .map((section) => [String(section.caption), section as unknown as Table]),
+      );
+    const before = tables(firstSections);
+    const after = tables(secondSections);
+    const added = (caption: string) =>
+      after[caption]!.rows.filter(
+        (row) => !before[caption]!.rows.some((old) => JSON.stringify(old) === JSON.stringify(row)),
+      );
+    for (const caption of changed) {
+      expect(after[caption]!.headers, caption).toEqual(before[caption]!.headers);
+    }
+
+    // Article 2: the notice items and their 30-day retention (Owner B-PR1-Q2, data-retention DR-R8).
+    expect(added('처리하는 개인정보 항목')).toEqual([
+      ['이메일 발송 결과 알림', expect.stringContaining('받는 사람 이메일 주소') as unknown],
+    ]);
+    expect(added('처리하는 개인정보 항목')[0]![1]).toMatch(/머리글.*실패 사유/u);
+    expect(added('주요 보유기간과 파기 기준')).toEqual([
+      ['이메일 발송 결과 알림', expect.stringContaining('30일 보관 후 삭제') as unknown],
+    ]);
+
+    // Article 4: only the Google LLC processing row changes, and one transfer row is added for it.
+    expect(added('개인정보 처리업무의 위탁')).toEqual([
+      [
+        'Google LLC',
+        '문의 이메일의 수신·회신·보관, 서비스 이메일 발송 결과 알림의 수신·보관',
+        '국외(아래 국외 이전 표)',
+        expect.stringContaining('메일 발송 실패 확인') as unknown,
+      ],
+    ]);
+    expect(after['개인정보 처리업무의 위탁']!.rows).toHaveLength(
+      before['개인정보 처리업무의 위탁']!.rows.length,
+    );
+    const transfer = added('개인정보의 국외 이전');
+    expect(transfer).toHaveLength(1);
+    expect(after['개인정보의 국외 이전']!.rows).toHaveLength(
+      before['개인정보의 국외 이전']!.rows.length + 1,
+    );
+    const [recipient, countryAndMethod, items, purposeAndPeriod, refusal] = transfer[0]!;
+    // Personal Information Protection Act Article 28-8(2): the five disclosed items, one per column.
+    expect(recipient).toBe(
+      before['개인정보의 국외 이전']!.rows.find((row) => row[0]!.startsWith('Google LLC('))![0],
+    );
+    expect(countryAndMethod).toMatch(/미국.*알림 서비스\(서울 리전\).*운영 메일함/u);
+    expect(items).toContain('받는 사람 이메일 주소');
+    expect(purposeAndPeriod).toContain('30일');
+    expect(refusal).toMatch(/거부.*처리 정지/u);
   });
 
   it('약관 첫 개정 초안은 시행 중 약관에서 제11조만 LB-R10·LB-R11 기준으로 바꾼 일반 고지 초안이다', () => {

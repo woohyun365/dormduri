@@ -71,7 +71,7 @@ SES_CONFIGURATION_SET=dormduri-production
 5. 주제에 email 구독을 만들면 확인 메일이 온다. 구독을 확인해야 알림이 오므로 SNS console에서 구독 상태가 confirmed인지 본다.
 6. 연결은 아래 [Auth mail sandbox smoke](#auth-mail-sandbox-smoke)의 simulator 발송으로 확인한다.
 
-알림 본문(JSON)에는 event 종류와 관계없이 원래 메일의 받는 사람 주소(`mail.destination`)가 담기고, bounce·complaint·delivery delay 알림은 수신자별 주소도 담는다. 구독 주소는 Owner가 고른 운영자 메일함이다. Incident evidence·이슈·PR에는 주소를 옮기지 않고 bounded outcome만 적는다([인증 정책](../../docs/policies/authentication.md#abuseauditsecurity-eventmail-monitoring-baseline)). 이 메일함의 처리위탁 기록과 보존 기간은 개인정보 처리위탁 문서 작업(#289)이 정한다.
+알림 본문(JSON)에는 event 종류와 관계없이 원래 메일의 받는 사람 주소(`mail.destination`)가 담기고, bounce·complaint·delivery delay 알림은 수신자별 주소도 담는다. 구독 주소는 Owner가 고른 운영자 메일함이다. Incident evidence·이슈·PR에는 주소를 옮기지 않고 bounded outcome만 적는다([인증 정책](../../docs/policies/authentication.md#abuseauditsecurity-eventmail-monitoring-baseline)). 이 메일함의 보존 기간은 받은 뒤 30일이고 월 1회 점검에서 지운다([보유기간 정책](../../docs/policies/data-retention.md) `DR-R8`). 처리방침의 위탁·국외 이전 표에는 처리방침 둘째 개정 초안(`apps/api/prisma/seed-data/reference/legal/privacy-policy-second-revision.draft.json`, #289)이 적고, 백오피스 승인으로 시행된다.
 
 근거: [SNS event destination](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-add-event-destination-sns.html), [Configuring SNS notifications](https://docs.aws.amazon.com/ses/latest/dg/configure-sns-notifications.html), [SNS encryption key](https://docs.aws.amazon.com/sns/latest/dg/sns-key-management.html#compatibility-with-aws-services), [SNS event 본문](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-retrieving-sns-contents.html)(2026-10-31 확인).
 
