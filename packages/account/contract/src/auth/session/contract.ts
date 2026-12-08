@@ -38,6 +38,11 @@ export const browserSessionResolutionSchema = z.discriminatedUnion('status', [
   z.strictObject({
     status: z.literal('authenticated'),
     user: authenticatedSessionUserSchema,
+    /**
+     * Carries the session response's reconsent mark to the browser: present (always `true`) only while the member
+     * owes reconsent, so the screen sends them to the reconsent screen. Left out otherwise, like the session response.
+     */
+    reconsentRequired: z.literal(true).optional(),
   }),
   z.strictObject({
     status: z.literal('unauthenticated'),
