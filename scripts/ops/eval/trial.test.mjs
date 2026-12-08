@@ -34,6 +34,7 @@ import {
   createStage,
   fakeExecutor,
   imageLabels,
+  initLine,
   resultLine,
 } from './fixtures/local-backend.mjs';
 import { runTrials } from './trial.mjs';
@@ -499,6 +500,48 @@ test('a 429 attempt that alone reports the cost cap starts no retry', async (t) 
   assert.equal(fake.calls.length, 1);
 });
 
+// `undefined` leaves the field out of the result line.
+const unreported429 = {
+  result: {
+    is_error: true,
+    subtype: 'error_during_execution',
+    api_error_status: 429,
+    total_cost_usd: undefined,
+  },
+};
+
+test('a 429 without a reported cost that brings the attempts to the cost cap is invalid(rate-limit) with no retry', async (t) => {
+  const { run, sleeps, fake, output } = await setup(t, { attempts: [unreported429] });
+  const summary = await run();
+  const result = resultOf(output, summary);
+  assert.deepEqual(
+    [result.status, result.reason, result.detail],
+    ['invalid', 'rate-limit', 'no cost report'],
+  );
+  assert.deepEqual(sleeps, []);
+  assert.equal(fake.calls.length, 1);
+  assert.equal(result.rateLimitRetries, 0);
+  // The ledger still counts the attempt at the cost cap.
+  assert.deepEqual([summary.trials[0].costUsd, summary.trials[0].costBasis], [5, 'cap-bound']);
+  assert.match(readFileSync(join(output, 'ledger.tsv'), 'utf8'), /\t5\tcap-bound\n$/u);
+});
+
+test('a retried 429 without a reported cost that reaches the cost cap is invalid(rate-limit)', async (t) => {
+  const reported = {
+    result: { ...unreported429.result, total_cost_usd: 3 },
+  };
+  const { run, sleeps, fake, output } = await setup(t, { attempts: [reported, unreported429] });
+  const summary = await run();
+  const result = resultOf(output, summary);
+  assert.deepEqual(
+    [result.status, result.reason, result.detail],
+    ['invalid', 'rate-limit', 'no cost report'],
+  );
+  assert.deepEqual(sleeps, [RATE_LIMIT_BACKOFF_SECONDS[0] * 1000]);
+  assert.equal(fake.calls.length, 2);
+  assert.deepEqual([summary.trials[0].costUsd, summary.trials[0].costBasis], [8, 'cap-bound']);
+});
+
 for (const [name, attempt, detail] of [
   ['the time cap', { timedOut: true }, 'time cap'],
   [
@@ -547,6 +590,77 @@ test('a transcript without forbidden strings is not answer-leak', async (t) => {
   const { run } = await setup(t, { attempts: [{ lines: [line] }] });
   const summary = await run();
   assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], ['success', null]);
+});
+
+// A container process can print stream JSON lines of its own, so a result line is read only in the shape one run
+// prints: one result line, the last JSON line, one init line and the same session_id on both.
+for (const [name, attempt, detail] of [
+  ['two result lines', { lines: [resultLine()] }, 'result lines 2, init lines 1'],
+  [
+    'a JSON line after the result',
+    { after: [{ type: 'assistant', message: { content: [] } }] },
+    'result lines 1, init lines 1',
+  ],
+  ['two init lines', { lines: [initLine()] }, 'result lines 1, init lines 2'],
+  [
+    'another session_id on the result',
+    { result: { session_id: 'session-2' } },
+    'result lines 1, init lines 1',
+  ],
+])
+  test(`${name} gives invalid(transcript-shape) with the line counts and counts the cost cap`, async (t) => {
+    const { run, output } = await setup(t, { attempts: [attempt] });
+    const summary = await run();
+    const result = resultOf(output, summary);
+    assert.deepEqual(
+      [result.status, result.reason, result.detail],
+      ['invalid', 'transcript-shape', detail],
+    );
+    assert.equal(result.hiddenTest, null);
+    // A result line out of shape is not read, its cost field included.
+    assert.deepEqual([summary.trials[0].costUsd, summary.trials[0].costBasis], [5, 'cap-bound']);
+    const usage = readJson(join(trialDirectory(output, summary), 'usage.json'));
+    assert.equal(usage.attempts[0].result, null);
+  });
+
+test('a result line in shape is judged as before, lines that are not JSON after it included', async (t) => {
+  const { run } = await setup(t, { attempts: [{ after: ['not a JSON line', ''] }] });
+  const summary = await run();
+  assert.deepEqual([summary.trials[0].status, summary.trials[0].reason], ['success', null]);
+  assert.deepEqual([summary.trials[0].costUsd, summary.trials[0].costBasis], [0.5, 'reported']);
+});
+
+for (const [name, attempt, judged] of [
+  ['the time cap', { timedOut: true, lines: [initLine()] }, ['failure', 'cap', 'time cap']],
+  [
+    'an end',
+    { noResult: true, lines: [initLine()] },
+    ['failure', 'executor-error', 'no result (exit 1)'],
+  ],
+])
+  test(`${name} without a result line keeps its judgment whatever the other lines`, async (t) => {
+    const { run, output } = await setup(t, { attempts: [attempt] });
+    const summary = await run();
+    const result = resultOf(output, summary);
+    assert.deepEqual([result.status, result.reason, result.detail], judged);
+  });
+
+test('the answer-leak and key checks run on a transcript out of shape', async (t) => {
+  const context = await setup(t);
+  const leak = {
+    type: 'user',
+    message: { content: [{ type: 'tool_result', content: `see ${context.repository.mergeSha}` }] },
+  };
+  context.backend.executor = fakeExecutor({ attempts: [{ lines: [leak, resultLine()] }] }).executor;
+  const leaked = await context.run();
+  assert.deepEqual([leaked.trials[0].status, leaked.trials[0].reason], ['invalid', 'answer-leak']);
+
+  const keyed = await setup(t, {
+    attempts: [{ lines: [{ type: 'assistant', message: { content: TEST_KEY } }, resultLine()] }],
+  });
+  const summary = await keyed.run();
+  assert.equal(summary.stopped, 'key-leak');
+  assert.equal(summary.trials[0].exported, false);
 });
 
 test('a run whose init reports another permission mode is invalid', async (t) => {
@@ -613,6 +727,42 @@ test('an output without a key is exported with every record valid against its sc
   assert.ok(manifest.allowedTools.includes('Bash'));
   const usage = readJson(join(directory, 'usage.json'));
   assert.equal(usage.attempts[0].result.total_cost_usd, resultLine().total_cost_usd);
+});
+
+// Every regular file under an exported trial directory.
+const exportedFiles = (directory) =>
+  readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+
+test('a binary file with key bytes leaves no binary patch and no key bytes in the export, only its path, sha256 and size', async (t) => {
+  const bytes = Buffer.concat([
+    Buffer.from([0, 1, 2, 0]),
+    Buffer.from(TEST_KEY),
+    Buffer.from([0, 255]),
+  ]);
+  const plant = ({ repo }) => {
+    mkdirSync(join(repo, 'assets'));
+    writeFileSync(join(repo, 'assets/blob.bin'), bytes);
+  };
+  const { run, output } = await setup(t, { attempts: [{ plant }] });
+  const summary = await run();
+  assert.equal(summary.stopped, null);
+  const directory = trialDirectory(output, summary);
+  for (const path of exportedFiles(directory)) {
+    const content = readFileSync(path);
+    assert.equal(content.includes('GIT binary patch'), false, path);
+    assert.equal(content.includes(Buffer.from(TEST_KEY)), false, path);
+  }
+  assert.deepEqual(resultOf(output, summary).binaryFiles, [
+    { path: 'assets/blob.bin', sha256: sha256(bytes), size: bytes.length },
+  ]);
+  // The text change stays in the diff body.
+  assert.match(
+    readFileSync(join(directory, 'diff.patch'), 'utf8'),
+    /^\+ {2}return values\.reduce/mu,
+  );
+  assert.equal(summary.trials[0].status, 'success');
 });
 
 // Entries a container process can leave in the output mount, the one host path it may write.

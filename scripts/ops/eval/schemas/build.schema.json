@@ -36,6 +36,21 @@
       "required": ["runnerDigest", "claudeCodeVersion", "installCommand"],
       "additionalProperties": false
     },
+    "nodeImage": {
+      "description": "The Node image pin read from the base copy and passed as the NODE_IMAGE build argument.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "enum": ["apps/api/docker/Dockerfile", "infra/deploy/api/Dockerfile"]
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^node:[0-9]+\\.[0-9]+\\.[0-9]+-[a-z0-9][a-z0-9.-]*@sha256:[0-9a-f]{64}$"
+        }
+      },
+      "required": ["path", "value"],
+      "additionalProperties": false
+    },
     "platform": {
       "const": "linux/arm64"
     },
@@ -55,6 +70,7 @@
     "imageDigest",
     "baseSha",
     "buildInput",
+    "nodeImage",
     "platform",
     "labels",
     "builtAt"

@@ -59,6 +59,42 @@
         }
       ]
     },
+    "binaryFiles": {
+      "description": "Binary files of the produced diff, whose bodies stay out of diff.patch; sha256 and size are null for a removed file.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["path", "sha256", "size"],
+        "additionalProperties": false
+      }
+    },
     "scopeViolations": {
       "type": "array",
       "items": {
@@ -178,6 +214,7 @@
     "reason",
     "detail",
     "hiddenTest",
+    "binaryFiles",
     "scopeViolations",
     "questions",
     "outOfTableQuestions",

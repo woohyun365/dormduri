@@ -52,7 +52,15 @@ export const SPEND_GUARD_RATIO = 0.8;
 export const LABELS = Object.freeze({
   baseSha: 'dormduri.eval.base-sha',
   buildInput: 'dormduri.eval.build-input',
+  nodeImage: 'dormduri.eval.node-image',
 });
+
+// The app Dockerfiles whose `ARG NODE_IMAGE=` line pins a base's Node image, in the order `build` looks for them in the
+// copy: the current place, then the place before the app moved (bases before that move).
+export const NODE_PIN_FILES = Object.freeze([
+  'apps/api/docker/Dockerfile',
+  'infra/deploy/api/Dockerfile',
+]);
 
 export const COMPOSE_TOKEN = /^[a-z0-9]{1,24}$/u;
 

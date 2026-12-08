@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { COPY_BRANCH } from './constants.mjs';
+import { COPY_BRANCH, NODE_PIN_FILES } from './constants.mjs';
 import { createBaseRepository, git } from './fixtures/local-backend.mjs';
-import { checkCopyHistory, cloneAtBase, prepareRepositoryCopy } from './repo-copy.mjs';
+import { checkCopyHistory, cloneAtBase, PIN_VALUE, prepareRepositoryCopy } from './repo-copy.mjs';
 
 function setup(t) {
   const root = mkdtempSync(join(tmpdir(), 'eval-copy-test-'));
@@ -107,4 +107,29 @@ test('a copy inside the checkout is refused', (t) => {
       }),
     { code: 'copy-location' },
   );
+});
+
+// One rule in two files: the build record schema names the pin places and the pin form readNodePin reads. A place or a
+// form changed in one file only would let `build` run docker build and then refuse its own record.
+test('the build record schema names the pin places and the pin form readNodePin reads', () => {
+  const schema = JSON.parse(
+    readFileSync(join(import.meta.dirname, 'schemas/build.schema.json'), 'utf8'),
+  );
+  const { path, value } = schema.properties.nodeImage.properties;
+  assert.deepEqual(path.enum, [...NODE_PIN_FILES]);
+  // The schema pattern is PIN_VALUE without its one version group.
+  assert.equal(PIN_VALUE.source.split('(').length, 2);
+  assert.equal(value.pattern, PIN_VALUE.source.replace('(', '').replace(')', ''));
+  const pattern = new RegExp(value.pattern, 'u');
+  const digest = 'c'.repeat(64);
+  for (const sample of [
+    `node:26.14.0-trixie-slim@sha256:${digest}`,
+    `node:26.13.1-bookworm@sha256:${digest}`,
+    `node:26.14.0-trixie-slim@sha256:${digest.toUpperCase()}`,
+    `node:26.14.0-trixie-slim@sha256:${digest.slice(1)}`,
+    'node:26.14.0-trixie-slim',
+    `node:26.14-trixie-slim@sha256:${digest}`,
+    `python:3.13-slim@sha256:${digest}`,
+  ])
+    assert.equal(pattern.test(sample), PIN_VALUE.test(sample), sample);
 });

@@ -2,10 +2,10 @@
 // no reflog and no remote, so a commit after the base (a task's merge commit) is not in the copy. The copy keeps one
 // local branch at the base (COPY_BRANCH).
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
-import { dirname, isAbsolute, relative, sep } from 'node:path';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 
-import { COPY_BRANCH } from './constants.mjs';
+import { COPY_BRANCH, NODE_PIN_FILES } from './constants.mjs';
 import { EvalError } from './files.mjs';
 
 const git = (cwd, ...args) =>
@@ -70,4 +70,45 @@ export function checkCopyHistory({ destination, baseSha }) {
 export function prepareRepositoryCopy({ checkout, baseSha, destination }) {
   cloneAtBase({ checkout, baseSha, destination });
   stripHistory({ destination, baseSha });
+}
+
+const PIN_LINE = /^\s*ARG\s+NODE_IMAGE=(.*)$/u;
+// The pin value form; schemas/build.schema.json repeats it (without the version group) and a test binds the two.
+export const PIN_VALUE = /^node:([0-9]+\.[0-9]+\.[0-9]+)-[a-z0-9][a-z0-9.-]*@sha256:[0-9a-f]{64}$/u;
+
+// A regular file of the copy (a link is not followed: its target may lie outside the copy), or null.
+const copyFile = (copy, path) => {
+  try {
+    return lstatSync(join(copy, path)).isFile() ? readFileSync(join(copy, path), 'utf8') : null;
+  } catch {
+    return null;
+  }
+};
+
+// The Node image the base pins: the one `ARG NODE_IMAGE=` line of the first NODE_PIN_FILES place the copy has, whose
+// value is node:<version>-<variant>@sha256:<64 hex> with the copy's .node-version as <version>.
+export function readNodePin(copy) {
+  const path = NODE_PIN_FILES.find((place) => copyFile(copy, place) !== null);
+  if (!path)
+    throw new EvalError('node-pin-file', `the copy has none of ${NODE_PIN_FILES.join(', ')}`);
+  const lines = copyFile(copy, path)
+    .split(/\r?\n/u)
+    .map((line) => PIN_LINE.exec(line))
+    .filter(Boolean);
+  if (lines.length !== 1)
+    throw new EvalError('node-pin-lines', `${path} has ${lines.length} ARG NODE_IMAGE= lines`);
+  const value = lines[0][1];
+  const version = PIN_VALUE.exec(value)?.[1];
+  if (!version)
+    throw new EvalError(
+      'node-pin-form',
+      `${path}: NODE_IMAGE is not node:<version>-<variant>@sha256:<64 hex>`,
+    );
+  const nodeVersion = copyFile(copy, '.node-version')?.trim();
+  if (version !== nodeVersion)
+    throw new EvalError(
+      'node-pin-version',
+      `${path}: Node ${version} is not the copy's .node-version ${nodeVersion ?? '(none)'}`,
+    );
+  return { path, value };
 }

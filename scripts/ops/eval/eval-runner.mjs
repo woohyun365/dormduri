@@ -4,7 +4,8 @@
 //   node scripts/ops/eval/eval-runner.mjs build --base <sha> --claude-version <x.y.z>
 //        [--install-command <command>] [--checkout <path>] --output <dir>
 //     Copies the checkout at the base commit (no later commit, no remote), builds the trial image with the runner
-//     files and writes build-<base>-<image>.json (image digest and labels) under --output.
+//     files on the Node image the copy's app Dockerfile pins and writes build-<base>-<image>.json (image digest, labels
+//     and that pin) under --output.
 //
 //   node scripts/ops/eval/eval-runner.mjs run --conditions <conditions.json>
 //        --spec <spec.json> --image <sha256:digest> [--spec ... --image ...]
@@ -33,7 +34,7 @@ import {
   runnerFiles,
   writeJson,
 } from './files.mjs';
-import { prepareRepositoryCopy } from './repo-copy.mjs';
+import { prepareRepositoryCopy, readNodePin } from './repo-copy.mjs';
 import { runTrials } from './trial.mjs';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../..');
@@ -132,12 +133,18 @@ export function buildImage({
   const context = mkdtempSync(join(tmpdir(), 'eval-build-'));
   try {
     prepareRepositoryCopy({ checkout, baseSha, destination: join(context, 'repo') });
+    // The base's own Node pin, so a base from before a Node update builds on the Node its .node-version names.
+    const nodeImage = readNodePin(join(context, 'repo'));
     for (const file of runnerFiles()) {
       mkdirSync(dirname(join(context, 'runner', file)), { recursive: true });
       cpSync(join(RUNNER_DIRECTORY, file), join(context, 'runner', file));
     }
     const buildInput = { runnerDigest: runnerDigest(), claudeCodeVersion, installCommand };
-    const labels = { [LABELS.baseSha]: baseSha, [LABELS.buildInput]: canonicalJson(buildInput) };
+    const labels = {
+      [LABELS.baseSha]: baseSha,
+      [LABELS.buildInput]: canonicalJson(buildInput),
+      [LABELS.nodeImage]: nodeImage.value,
+    };
     const iidfile = join(context, 'image-id');
     const built = spawnSync(
       docker,
@@ -145,7 +152,11 @@ export function buildImage({
         context,
         dockerfile: join(context, 'runner', 'Dockerfile'),
         platform: PLATFORM,
-        buildArgs: { CLAUDE_CODE_VERSION: claudeCodeVersion, INSTALL_COMMAND: installCommand },
+        buildArgs: {
+          NODE_IMAGE: nodeImage.value,
+          CLAUDE_CODE_VERSION: claudeCodeVersion,
+          INSTALL_COMMAND: installCommand,
+        },
         labels,
         iidfile,
       }),
@@ -159,6 +170,7 @@ export function buildImage({
       imageDigest,
       baseSha,
       buildInput,
+      nodeImage,
       platform: PLATFORM,
       labels,
       builtAt: new Date().toISOString(),
