@@ -181,6 +181,14 @@ describe('AuthenticatedUserGuard access metadata', () => {
     expect(request).toHaveProperty('authUser', actorContext);
   });
 
+  it('class-level @Public controller의 표시 없는 route는 auth resolution 없이 통과한다', async () => {
+    await expect(
+      guard.canActivate(makePublicByDefaultExecutionContext('publicRoute')),
+    ).resolves.toBe(true);
+
+    expect(authSessionService.resolveCurrentUserContext).not.toHaveBeenCalled();
+  });
+
   it('class-level @Public controller에서도 method-level capability route는 protected로 override된다', async () => {
     authSessionService.resolveCurrentUserContext.mockResolvedValue({
       ...actorContext,

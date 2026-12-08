@@ -52,7 +52,7 @@ Override는 장애·학교 일정 변경처럼 schedule을 수정하지 않고 �
 2. 현재 season snapshot과 기존 active override를 확인한다.
 3. 시작·종료 시각을 포함해 override를 설정한다.
 4. 사용자용 current season state와 action capability를 확인한다.
-5. 종료 후 자동 만료 여부를 확인하고, 조기 종료라면 clear API로 해제한다.
+5. 종료 후 자동 만료 여부를 확인하고, 조기 종료라면 운영 경로(위 '실행 경로' 절)로 override를 해제한다.
 
 Override를 season history, schedule 변경, 운영 기숙사 변경의 대체 수단으로 사용하지 않는다.
 

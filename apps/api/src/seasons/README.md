@@ -39,7 +39,7 @@
 - Upcoming season row만 있는 경우 사용자용 current season은 `null`이다.
 - 비운영 캠퍼스는 사용자용 current season 리소스를 제공하지 않는다.
 - Override는 current state 계산에만 영향을 준다. Schedule, operated dormitory, history, audit source-of-truth를 대체하지 않는다.
-- Operations mutation은 route `campusCode + seasonId`를 모두 검증하며, `seasonId` 단독으로 다른 campus season을 수정하지 않는다.
+- Operations mutation은 `campusCode + seasonId`를 모두 검증하며, `seasonId` 단독으로 다른 campus season을 수정하지 않는다.
 - Operations audit payload는 operation 대상 `campusCode`, actor id/capability snapshot, changed field, before/after season snapshot만 저장하고 session/gender 같은 불필요한 actor metadata를 남기지 않는다.
 - Metric/log payload는 actor/session/reason/snapshot 원문을 포함하지 않는다. Structured payload는 `action`, `campusCode`, `outcome`, `recordedAt` allowlist만 허용한다.
 - Redis/process-wide cache는 현재 source-of-truth나 기본 cache strategy가 아니다. 관측된 병목이 제품 운영 조건으로 확정될 때 seasons cache owner가 다룬다.
