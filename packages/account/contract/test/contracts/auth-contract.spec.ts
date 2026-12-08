@@ -559,7 +559,7 @@ describe('auth shared contract guards', () => {
     expect(AUTH_SESSION_ID_INVALID_CODE).toBe('AUTH_SESSION_ID_INVALID');
   });
 
-  it('session·login 응답은 재동의가 필요할 때만 reconsentRequired: true를 싣고 browser 결과에는 아직 싣지 않는다', () => {
+  it('session·login 응답은 재동의가 필요할 때만 reconsentRequired: true를 싣는다', () => {
     const user = {
       id: 'user-1',
       email: 'student@kangwon.ac.kr',
@@ -596,13 +596,50 @@ describe('auth shared contract guards', () => {
       loginResponseSchema.safeParse({ success: true, accessToken, reconsentRequired: false })
         .success,
     ).toBe(false);
+    expect(AUTH_RECONSENT_REQUIRED_CODE).toBe('AUTH_RECONSENT_REQUIRED');
+  });
+
+  it('browser session 결과는 인증된 회원이 재동의를 기다릴 때만 reconsentRequired: true를 싣는다', () => {
+    const user = {
+      id: 'user-1',
+      email: 'student@kangwon.ac.kr',
+      nickname: '테스터',
+      gender: 'M',
+      campus: 'CHUNCHEON',
+    } as const;
+
     expect(
-      browserSessionResolutionSchema.safeParse({
+      browserSessionResolutionSchema.parse({
         status: 'authenticated',
         user,
         reconsentRequired: true,
+      }),
+    ).toEqual({ status: 'authenticated', user, reconsentRequired: true });
+    expect(browserSessionResolutionSchema.parse({ status: 'authenticated', user })).toEqual({
+      status: 'authenticated',
+      user,
+    });
+    for (const reconsentRequired of [false, 'yes', null]) {
+      expect(
+        browserSessionResolutionSchema.safeParse({
+          status: 'authenticated',
+          user,
+          reconsentRequired,
+        }).success,
+      ).toBe(false);
+    }
+    expect(
+      browserSessionResolutionSchema.safeParse({
+        status: 'unauthenticated',
+        reconsentRequired: true,
       }).success,
     ).toBe(false);
-    expect(AUTH_RECONSENT_REQUIRED_CODE).toBe('AUTH_RECONSENT_REQUIRED');
+    expect(
+      browserSessionResolutionSchema.safeParse({
+        status: 'unavailable',
+        code: 'AUTH_SESSION_UNAVAILABLE',
+        reconsentRequired: true,
+      }).success,
+    ).toBe(false);
   });
 });
