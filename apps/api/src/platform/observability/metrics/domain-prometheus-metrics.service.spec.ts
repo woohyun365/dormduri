@@ -91,6 +91,36 @@ describe('DomainPrometheusMetricsService', () => {
     ).toThrow('Unexpected labels');
   });
 
+  it('creates every registered definition at bootstrap so a new process scrapes them before use', async () => {
+    const { metrics, registry } = createHarness();
+
+    const before = await registry.metrics();
+    expect(before).not.toContain('# HELP api_test_operations_total');
+
+    metrics.onApplicationBootstrap();
+
+    const scrape = await registry.metrics();
+    for (const definition of testDefinitions) {
+      expect(scrape).toContain(`# HELP ${definition.name} ${definition.help}`);
+      expect(scrape).toContain(`# TYPE ${definition.name} ${definition.kind}`);
+    }
+    // Labelled metrics expose no sample until a domain records one.
+    expect(scrape).not.toMatch(/^api_test_operations_total\{/mu);
+
+    metrics.incrementCounter({ name: 'api_test_operations_total', labels: { outcome: 'success' } });
+    expect(await registry.metrics()).toMatch(
+      /^api_test_operations_total\{.*outcome="success".*\} 1$/mu,
+    );
+  });
+
+  it('does not create domain metrics at bootstrap when metrics are disabled', async () => {
+    const { metrics, registry } = createHarness({ metricsEnabled: false });
+
+    metrics.onApplicationBootstrap();
+
+    expect(await registry.metrics()).not.toContain('api_test_');
+  });
+
   it('does not emit domain metric samples when metrics are disabled', async () => {
     const { metrics, registry } = createHarness({ metricsEnabled: false });
 

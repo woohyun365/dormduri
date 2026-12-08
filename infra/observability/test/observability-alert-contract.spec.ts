@@ -42,6 +42,15 @@ function readPrometheusRuleFiles(): string[] {
     .map((name) => readInfraFile(`prometheus/rules/${name}`));
 }
 
+// Auth 경보 넷(카탈로그 VO-10·VL-13)은 rule이 있는지만이 아니라 promtool test(prometheus/tests/api-alerts.test.yml)의
+// 발화 case와 비발화 case로 지킨다. 표현식의 label 짝이 맞지 않아 울리지 않는 rule은 발화 case가 잡는다.
+const authAlertsWithRuleTests = [
+  'AuthMailFailureSpike',
+  'AuthMailOutboxLagHigh',
+  'AuthSessionRenewalReuseDetected',
+  'AuthSignupFinalizationAbuse',
+] as const;
+
 const forbiddenLabels = ['email', 'ip', 'requestId', 'sessionId', 'threadId', 'token', 'userId'];
 const trackedPrometheusQueryMetricFamilies = [
   'api_auth_cleanup_batch_saturated',
@@ -104,11 +113,22 @@ describe('observability alert contract', () => {
       'ApiP95LatencyHigh',
       'AuthCleanupFailed',
       'AuthCleanupBatchSaturated',
-      'AuthMailFailureSpike',
-      'AuthMailOutboxLagHigh',
+      ...authAlertsWithRuleTests,
       'ApiLegalReadDegraded',
     ]) {
       expect(rules).toContain(alert);
+    }
+  });
+
+  it('keeps a firing and a quiet promtool case for every Auth alert', () => {
+    const ruleTests = readInfraFile('prometheus/tests/api-alerts.test.yml');
+    for (const alert of authAlertsWithRuleTests) {
+      expect(ruleTests, alert).toMatch(
+        new RegExp(`alertname: ${alert}\\n\\s+exp_alerts:\\n\\s+- exp_labels:`, 'u'),
+      );
+      expect(ruleTests, alert).toMatch(
+        new RegExp(`alertname: ${alert}\\n\\s+exp_alerts: \\[\\]`, 'u'),
+      );
     }
   });
 

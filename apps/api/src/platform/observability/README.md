@@ -102,6 +102,9 @@ Adapter import 예외는 `test/architecture/platform/http-transport-boundary.spe
 
 Platform은 registry, counter/gauge/histogram primitive, label validation, Prometheus adapter만 소유한다.
 동일 metric name 중복, 금지 label, 잘못된 histogram bucket은 definition 등록 시 fail-fast한다.
+Application bootstrap 때 등록된 definition의 metric을 모두 만들어, 아직 기록이 없는 새 process도 scrape에
+`# HELP`·`# TYPE` 줄을 낸다(label 없는 counter·gauge는 `0` 표본도). Release smoke와 복원 drill이 auth 요청 전의
+새 API에서 auth metric 존재를 본다(`test/integration/platform/fresh-process-metrics.integration.spec.ts`).
 
 현재 bridge 범위:
 

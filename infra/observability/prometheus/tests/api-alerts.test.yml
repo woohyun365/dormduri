@@ -52,3 +52,120 @@ tests:
             exp_annotations:
               summary: 공개 법적 문서 읽기가 10분 안에 DB 대신 memory 묶음으로 답했거나 답하지 못했습니다.
               runbook: docs/runbooks/legal-publication.md#마지막-성공본-확인
+  # Auth 경보 넷(카탈로그 VO-10·VL-13). 창 안 첫 표본이 0인 counter는 increase가 외삽 없이 표본 차이와 같아 기준값 경계를 그대로 본다.
+  # 인증 메일 실패 급증: 10분 창의 failed·unknown 합이 3 이상이면 울린다. accepted는 세지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_mail_dispatch_total{outcome="accepted"}'
+        values: '0+20x40'
+      - series: 'api_auth_mail_dispatch_total{outcome="failed"}'
+        values: '0x10 2x30'
+      - series: 'api_auth_mail_dispatch_total{outcome="unknown"}'
+        values: '0x10 1x30'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: AuthMailFailureSpike
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: AuthMailFailureSpike
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 인증 메일 전달 실패가 10분 기준치를 초과했습니다.
+              runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+      - eval_time: 25m
+        alertname: AuthMailFailureSpike
+        exp_alerts: []
+  # 10분 창의 실패 둘은 기준값 셋 아래라 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_mail_dispatch_total{outcome="failed"}'
+        values: '0x10 1x30'
+      - series: 'api_auth_mail_dispatch_total{outcome="unknown"}'
+        values: '0x10 1x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: AuthMailFailureSpike
+        exp_alerts: []
+  # 인증 메일 outbox 지연: 60초를 넘은 채 2분이 지나면 울리고 60초 이하로 내려오면 그친다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_mail_outbox_lag_seconds'
+        values: '0x5 61x10 30x10'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: AuthMailOutboxLagHigh
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: AuthMailOutboxLagHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 인증 메일 outbox 처리 지연이 60초를 초과했습니다.
+              runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+      - eval_time: 18m
+        alertname: AuthMailOutboxLagHigh
+        exp_alerts: []
+  # 지연이 정확히 60초면 기준값을 넘지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_mail_outbox_lag_seconds'
+        values: '60x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AuthMailOutboxLagHigh
+        exp_alerts: []
+  # renewal token 재사용: 5분 창에 reused가 하나라도 늘면 바로 울린다. 정상 갱신(renewed)과 stale은 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_session_renewals_total{outcome="renewed"}'
+        values: '0+5x30'
+      - series: 'api_auth_session_renewals_total{outcome="stale"}'
+        values: '0+1x30'
+      - series: 'api_auth_session_renewals_total{outcome="reused"}'
+        values: '0x10 1x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: AuthSessionRenewalReuseDetected
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: AuthSessionRenewalReuseDetected
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api, outcome: reused }
+            exp_annotations:
+              summary: grace 범위를 벗어난 세션 갱신 토큰 재사용이 감지됐습니다.
+              runbook: docs/runbooks/auth-session.md#renewal-token-reuse
+      - eval_time: 20m
+        alertname: AuthSessionRenewalReuseDetected
+        exp_alerts: []
+  # 가입 최종 제출 남용: 10분 창의 제한(throttled) 수가 password hash 시작 수 이상인 채 5분이 지나면 울린다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_signup_final_admission_total{outcome="allowed"}'
+        values: '0+1x40'
+      - series: 'api_auth_signup_final_admission_total{outcome="throttled"}'
+        values: '0+2x40'
+      - series: 'api_auth_signup_password_hash_total{outcome="started"}'
+        values: '0+1x40'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: AuthSignupFinalizationAbuse
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: AuthSignupFinalizationAbuse
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 가입 최종 제출 제한이 password hash 시작 대비 비정상적으로 증가했습니다.
+              runbook: docs/runbooks/auth-session.md#sensitive-mutation-admission
+  # 제한이 hash 시작보다 적으면 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_signup_final_admission_total{outcome="throttled"}'
+        values: '0+1x40'
+      - series: 'api_auth_signup_password_hash_total{outcome="started"}'
+        values: '0+3x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: AuthSignupFinalizationAbuse
+        exp_alerts: []
