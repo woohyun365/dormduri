@@ -29,6 +29,10 @@ export const authSessionListResponseSchema = z.strictObject({
   sessions: z.array(authSessionDeviceSchema),
 });
 
+/** The session id in `DELETE /auth/sessions/:sessionId`. */
+export const authSessionIdSchema = z.uuid();
+/** Ending another device: the path id is not a session id at all (HTTP 400). */
+export const AUTH_SESSION_ID_INVALID_CODE = 'AUTH_SESSION_ID_INVALID' as const;
 /** Ending another device: the id is not an active session of this member. */
 export const AUTH_SESSION_NOT_FOUND_CODE = 'AUTH_SESSION_NOT_FOUND' as const;
 /** Ending another device: the id is the requesting session, which ends by logout instead. */

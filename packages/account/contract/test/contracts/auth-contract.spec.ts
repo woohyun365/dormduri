@@ -25,6 +25,8 @@ import {
   browserSessionResolutionSchema,
   authSessionListResponseSchema,
   AUTH_RECONSENT_REQUIRED_CODE,
+  AUTH_SESSION_ID_INVALID_CODE,
+  authSessionIdSchema,
 } from '@repo/account-contract';
 
 const UNSUPPORTED_SIGNUP_PROFILE_PAYLOAD = {
@@ -547,7 +549,17 @@ describe('auth shared contract guards', () => {
     ).toBe(false);
   });
 
-  it('session·login 응답은 재동의 필요를 boolean으로 싣고 browser 결과에는 아직 싣지 않는다', () => {
+  it('다른 기기 종료의 session id는 uuid만 받는다', () => {
+    expect(authSessionIdSchema.safeParse('7d1d2f0e-3b8e-4c4a-9f0e-2a6b5c4d3e21').success).toBe(
+      true,
+    );
+    for (const id of ['not-a-session-id', '', 'v1.session-1.token']) {
+      expect(authSessionIdSchema.safeParse(id).success).toBe(false);
+    }
+    expect(AUTH_SESSION_ID_INVALID_CODE).toBe('AUTH_SESSION_ID_INVALID');
+  });
+
+  it('session·login 응답은 재동의가 필요할 때만 reconsentRequired: true를 싣고 browser 결과에는 아직 싣지 않는다', () => {
     const user = {
       id: 'user-1',
       email: 'student@kangwon.ac.kr',
@@ -559,10 +571,16 @@ describe('auth shared contract guards', () => {
     expect(
       apiSessionResponseSchema.parse({ authenticated: true, user, reconsentRequired: true }),
     ).toEqual({ authenticated: true, user, reconsentRequired: true });
-    expect(
-      apiSessionResponseSchema.safeParse({ authenticated: true, user, reconsentRequired: 'yes' })
-        .success,
-    ).toBe(false);
+    expect(apiSessionResponseSchema.parse({ authenticated: true, user })).toEqual({
+      authenticated: true,
+      user,
+    });
+    for (const reconsentRequired of ['yes', false]) {
+      expect(
+        apiSessionResponseSchema.safeParse({ authenticated: true, user, reconsentRequired })
+          .success,
+      ).toBe(false);
+    }
     expect(
       apiSessionResponseSchema.safeParse({
         authenticated: false,
@@ -570,13 +588,14 @@ describe('auth shared contract guards', () => {
         reconsentRequired: true,
       }).success,
     ).toBe(false);
+    const accessToken = `v1.session-1.${'a'.repeat(43)}`;
     expect(
-      loginResponseSchema.parse({
-        success: true,
-        accessToken: `v1.session-1.${'a'.repeat(43)}`,
-        reconsentRequired: false,
-      }),
-    ).toMatchObject({ reconsentRequired: false });
+      loginResponseSchema.parse({ success: true, accessToken, reconsentRequired: true }),
+    ).toMatchObject({ reconsentRequired: true });
+    expect(
+      loginResponseSchema.safeParse({ success: true, accessToken, reconsentRequired: false })
+        .success,
+    ).toBe(false);
     expect(
       browserSessionResolutionSchema.safeParse({
         status: 'authenticated',

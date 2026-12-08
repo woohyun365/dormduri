@@ -56,6 +56,9 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - JWT transport/JWT bridge를 재도입하지 않는다.
 - Renewal rotation은 current hash를 previous hash로 옮기고 DB clock 기준 8초 grace를 둔다. Grace 안의 previous token은 stale이며, grace 밖의 old/unknown token만 reuse로 session family를 revoke한다.
 - Session 행은 기기 목록용 client 종류·기기 이름·마지막 사용 시각만 더 갖고 원문 사용자 에이전트와 IP는 두지 않는다(AU-R155). 마지막 사용 시각은 발급과 renewal rotation이 DB 시각으로 쓴다.
+- Session 행의 재동의 표시와 확인 시각(AU-R156)은 발급·갱신과 확인 시각이 지난 요청이 Legal 판정 함수로 Serializable transaction 안에서
+  쓴다. 전역 guard는 표시된 session의 `@AllowPendingReconsent()` 밖 요청을 403 `AUTH_RECONSENT_REQUIRED`로 막고, 로그인·session
+  응답은 대기 중일 때만 `reconsentRequired: true`를 싣는다(직전 판 Web의 strict schema가 그대로 읽음).
 - Renewal metric은 `renewed|required|stale|reused` outcome만 기록하고 session/user/token 식별자를 label로 사용하지 않는다.
 - Missing/deleted/incomplete account login은 active hash와 같은 Argon2id profile의 canonical dummy hash를 검증한다. Active account lock은 cheap guard로 먼저 반환하는 명시적 예외다.
 - 신규·dummy password hash와 seed/fixture는 Argon2id 19MiB/t=2/p=1 단일 profile을 공유한다. 아직 배포된 사용자 데이터가 없으므로 old-hash migration 분기는 두지 않는다. 4GB/2CPU H1~H7/H9 local constrained evidence와 H8/AWS reference 미수행 risk acceptance를 근거로 최초 배포 baseline을 확정했으며, 운영 지표가 기준을 벗어나면 별도 capacity/credential migration decision으로 재평가한다.

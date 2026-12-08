@@ -111,11 +111,6 @@ export class AuthSessionRepository {
     return this.prisma.runSerializableTransaction(operation);
   }
 
-  /** The client a session issue uses outside a caller's transaction. */
-  issueClient(): AuthSessionIssueClient {
-    return this.prisma;
-  }
-
   createSessionWithClient(
     client: Pick<Prisma.TransactionClient, 'authSession'>,
     input: AuthSessionCreateInput & SessionReconsentGate,
@@ -222,16 +217,20 @@ export class AuthSessionRepository {
 
   /**
    * Reads the reconsent gate again for a session whose check time passed and stores the result on the session
-   * if it is not revoked (AU-R156).
+   * if it is not revoked (AU-R156). The read and the write share one serializable transaction: a consent that
+   * commits in between (and clears the marks) makes this transaction retry and read the consent, so it never
+   * writes back a mark the consent cleared.
    */
   async refreshReconsentGate(sessionId: string, userId: string): Promise<SessionReconsentGate> {
     const databaseNow = await this.prisma.getDatabaseNow();
-    const gate = await evaluateSessionReconsent(this.prisma, userId, databaseNow);
-    await this.prisma.authSession.updateMany({
-      where: { id: sessionId, revokedAt: null },
-      data: gate,
+    return this.prisma.runSerializableTransaction(async (tx) => {
+      const gate = await evaluateSessionReconsent(tx, userId, databaseNow);
+      await tx.authSession.updateMany({
+        where: { id: sessionId, revokedAt: null },
+        data: gate,
+      });
+      return gate;
     });
-    return gate;
   }
 
   /** The member's active sessions, most recently used first. */

@@ -42,7 +42,11 @@ export class IssueSessionCommand {
     requestContext: AuthRequestContext = {},
   ): Promise<AuthSessionIssueResult> {
     const prepared = await this.prepareSessionIssue(userId, rememberMe, requestContext);
-    const gate = await this.appendPreparedSession(this.repository.issueClient(), prepared);
+    // The gate read and the insert share one serializable transaction, like signup and the password change: a
+    // consent committing in between makes it retry, so the new session never keeps a mark the consent cleared.
+    const gate = await this.repository.runSerializableTransaction((tx) =>
+      this.appendPreparedSession(tx, prepared),
+    );
     return { ...prepared.result, reconsentRequired: gate.reconsentRequired };
   }
 

@@ -17,9 +17,7 @@ export function toLoginSuccessResult(
     renewalToken: options.renewalToken,
     rememberMe: options.rememberMe,
     user,
-    ...(options.reconsentRequired === undefined
-      ? {}
-      : { reconsentRequired: options.reconsentRequired }),
+    ...reconsentField(options.reconsentRequired === true),
   };
 }
 
@@ -30,6 +28,14 @@ export function toAuthenticatedSessionResult(
   return {
     authenticated: true,
     user,
-    reconsentRequired,
+    ...reconsentField(reconsentRequired),
   };
+}
+
+/**
+ * The reconsent field goes out only while the member owes reconsent (AU-R156). A Web build from before the field
+ * parses these responses with strict schemas, so a member who owes nothing gets the response it already knows.
+ */
+function reconsentField(reconsentRequired: boolean): { reconsentRequired?: true } {
+  return reconsentRequired ? { reconsentRequired: true } : {};
 }

@@ -22,8 +22,11 @@ export const apiSessionResponseSchema = z.discriminatedUnion('authenticated', [
   z.strictObject({
     authenticated: z.literal(true),
     user: authenticatedSessionUserSchema,
-    /** The member owes reconsent; the client sends them to the reconsent screen. Always sent by the API. */
-    reconsentRequired: z.boolean().optional(),
+    /**
+     * Present (always `true`) only while the member owes reconsent; the client sends them to the reconsent screen.
+     * Leaving it out otherwise keeps the response readable by a client built before the field.
+     */
+    reconsentRequired: z.literal(true).optional(),
   }),
   z.strictObject({
     authenticated: z.literal(false),

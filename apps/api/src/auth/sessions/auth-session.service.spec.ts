@@ -88,6 +88,7 @@ describe('AuthSessionService', () => {
     prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
         authSession: {
+          create: prisma.authSession.create,
           findUnique: prisma.authSession.findUnique,
           updateMany: prisma.authSession.updateMany,
         },

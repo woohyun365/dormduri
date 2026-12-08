@@ -1,8 +1,14 @@
 import { Client } from 'pg';
+import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { AUTH_CLIENT_KIND_HEADER, AUTH_VERIFICATION_GRANT_HEADER } from '@repo/account-contract';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
-import { createAuthHttpBoundary } from './auth-http-boundary.fixture.js';
-import { createSessionHttp, USER_AGENTS } from './session-http.fixture.js';
+import {
+  createAuthHttpBoundary,
+  obtainSignupGrant,
+  signupBody,
+} from './auth-http-boundary.fixture.js';
+import { createSessionHttp, SESSION_PASSWORD, USER_AGENTS } from './session-http.fixture.js';
 
 interface DeviceEntry {
   id: string;
@@ -151,7 +157,10 @@ describe('Session device list and mobile client HTTP boundaries', () => {
     expect(current.body).toMatchObject({ code: 'AUTH_SESSION_IS_CURRENT' });
     expect(await sessions.sessionState(owner.accessToken)).toBe('authenticated');
 
-    await sessions.revokeSession(owner.accessToken, 'not-a-session-id').expect(400);
+    const malformed = await sessions
+      .revokeSession(owner.accessToken, 'not-a-session-id')
+      .expect(400);
+    expect(malformed.body).toMatchObject({ success: false, code: 'AUTH_SESSION_ID_INVALID' });
     await sessions.revokeSession('v1.missing.token', stranger.sessionId).expect(401);
     expect(await sessions.sessionState(stranger.accessToken)).toBe('authenticated');
   });
@@ -232,6 +241,46 @@ describe('Session device list and mobile client HTTP boundaries', () => {
     expect((await devicesOf(web.accessToken))[0]).toMatchObject({
       clientKind: 'WEB',
       current: true,
+    });
+  });
+
+  it('records the client kind that a signup and a password change send for the session they issue', async () => {
+    const sessionOf = (accessToken: string) =>
+      suite.prisma.authSession.findUniqueOrThrow({
+        where: { id: accessToken.split('.')[1] },
+        select: { clientKind: true, deviceName: true },
+      });
+    await auth.seedSignupReferenceData();
+    const grant = await obtainSignupGrant(auth, 'mobile-signup@kangwon.ac.kr');
+
+    const signup = await request(sessions.server())
+      .post('/auth/signup')
+      .set(AUTH_VERIFICATION_GRANT_HEADER, grant)
+      .set(AUTH_CLIENT_KIND_HEADER, 'MOBILE')
+      .set('User-Agent', USER_AGENTS.app)
+      .send(signupBody('mobile-signup@kangwon.ac.kr'))
+      .expect(201);
+    const signedUp = signup.body as { success: boolean; accessToken: string };
+    expect(signedUp.success, JSON.stringify(signup.body)).toBe(true);
+    expect(await sessionOf(signedUp.accessToken)).toEqual({
+      clientKind: 'MOBILE',
+      deviceName: 'iOS',
+    });
+
+    await sessions.createAccount('mobile-change@kangwon.ac.kr');
+    const signedIn = await sessions.signIn('mobile-change@kangwon.ac.kr');
+    const changed = await request(sessions.server())
+      .post('/auth/change-password')
+      .set('Authorization', `Bearer ${signedIn.accessToken}`)
+      .set(AUTH_CLIENT_KIND_HEADER, 'MOBILE')
+      .set('User-Agent', USER_AGENTS.app)
+      .send({ currentPassword: SESSION_PASSWORD, newPassword: 'Changed13579' })
+      .expect(200);
+    const replaced = changed.body as { success: boolean; accessToken: string };
+    expect(replaced.success, JSON.stringify(changed.body)).toBe(true);
+    expect(await sessionOf(replaced.accessToken)).toEqual({
+      clientKind: 'MOBILE',
+      deviceName: 'iOS',
     });
   });
 });

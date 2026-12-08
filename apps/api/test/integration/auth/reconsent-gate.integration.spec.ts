@@ -105,7 +105,7 @@ describe('Reconsent gate HTTP boundaries', () => {
   async function sessionView(accessToken: string) {
     return (await sessions.currentSession(accessToken).expect(200)).body as {
       authenticated: boolean;
-      reconsentRequired?: boolean;
+      reconsentRequired?: true;
     };
   }
 
@@ -147,7 +147,8 @@ describe('Reconsent gate HTTP boundaries', () => {
 
     await serviceRequest(laptop.accessToken).expect(200);
     await serviceRequest(phone.accessToken).expect(200);
-    expect(await sessionView(laptop.accessToken)).toMatchObject({ reconsentRequired: false });
+    // A member who owes nothing gets the session response without the field, as before the gate.
+    expect(await sessionView(laptop.accessToken)).not.toHaveProperty('reconsentRequired');
     expect(
       await suite.prisma.legalAcceptanceRecord.findMany({
         where: { documentVersionId: TERMS_RECONSENT_ID },
@@ -220,7 +221,8 @@ describe('Reconsent gate HTTP boundaries', () => {
 
     const login = await sessions.login('no-records-open@kangwon.ac.kr').expect(200);
 
-    expect(login.body).toMatchObject({ success: true, reconsentRequired: false });
+    expect(login.body).toMatchObject({ success: true });
+    expect(login.body).not.toHaveProperty('reconsentRequired');
     await serviceRequest((login.body as SignedIn).accessToken).expect(200);
   });
 
