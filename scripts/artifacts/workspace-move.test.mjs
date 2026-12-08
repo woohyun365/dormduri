@@ -10,6 +10,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -777,6 +778,112 @@ test('the command line applies and reverts with a receipt and refuses usage erro
   }
 });
 
+// Move tool follow-up 1: a scan entry that is a file is read for links only when it is Markdown, like the files below a
+// scanned directory.
+test('a scanned file is read for links only when it is Markdown (move follow-up 1)', async (t) => {
+  const { planMove } = await load();
+  const f = fixture(t);
+  const link = (up) => `[result](${'../'.repeat(up)}${BOUNDED}/p1/result.md)\n`;
+  const clean = planMove(f.root, f.spec);
+  // A log file below the scanned directory is not read.
+  write(f.root, `${LOCAL}/done/run.log`, link(2));
+  const base = planMove(f.root, f.spec);
+  assert.equal(
+    base.documents.scanned,
+    clean.documents.scanned,
+    'move follow-up 1: below a directory',
+  );
+  assert.equal(base.summary.incomingLinks, clean.summary.incomingLinks);
+  // The scanned Markdown file has one link and the scanned log file two, so reading the wrong one shows.
+  write(f.root, `${LOCAL}/extra.md`, link(1));
+  write(f.root, `${LOCAL}/run.log`, link(1).repeat(2));
+  const scanned = planMove(f.root, {
+    ...f.spec,
+    scan: [...f.spec.scan, `${LOCAL}/extra.md`, `${LOCAL}/run.log`],
+  });
+  // The Markdown file adds one scanned document and its link; the log file adds neither.
+  assert.equal(scanned.documents.scanned, base.documents.scanned + 1, 'move follow-up 1');
+  assert.equal(
+    scanned.moves[2].incomingLinks,
+    base.moves[2].incomingLinks + 1,
+    'move follow-up 1: links',
+  );
+  assert.equal(scanned.summary.incomingLinks, base.summary.incomingLinks + 1);
+});
+
+// Move tool follow-up 2: the TSV view of a dry-run with conflicts has one conflict row per conflict, after the renames.
+test('the TSV dry-run lists each conflict as a row with its source, target and reason (move follow-up 2)', async (t) => {
+  const { planMove } = await load();
+  const f = fixture(t);
+  write(f.root, `${NEW_UNIT}/${PLAN_FILE}`, 'taken\n');
+  write(f.root, `${PLANS}/blocked`, 'a file\n');
+  const spec = {
+    ...f.spec,
+    moves: [
+      ...f.spec.moves.slice(0, 2),
+      { from: BOUNDED, to: `${PLANS}/blocked/${WORK}` },
+      { from: `${EVIDENCE}/none`, to: `${PLANS}/none/${WORK}` },
+    ],
+    exclude: [],
+  };
+  write(f.outside, 'conflicts.json', JSON.stringify(spec));
+  const run = cli(
+    'plan',
+    '--spec',
+    resolve(f.outside, 'conflicts.json'),
+    '--root',
+    f.root,
+    '--format',
+    'tsv',
+  );
+  assert.equal(run.status, 0, run.stderr);
+  const rows = run.stdout.trimEnd().split('\n');
+  const conflicts = [
+    [f.spec.moves[0].from, `${NEW_UNIT}/${PLAN_FILE}`, 'target-exists'],
+    [BOUNDED, `${PLANS}/blocked/${WORK}`, 'target-parent'],
+    [`${EVIDENCE}/none`, `${PLANS}/none/${WORK}`, 'source-missing'],
+  ];
+  assert.deepEqual(
+    rows.filter((row) => row.startsWith('conflict\t')),
+    conflicts.map((row) => ['conflict', ...row].join('\t')),
+    'move follow-up 2',
+  );
+  // The same conflicts as the JSON dry-run, and the rows sit between the renames and the off-model rows.
+  assert.deepEqual(
+    planMove(f.root, spec).conflicts.map(({ from, to, reason }) => [from, to, reason]),
+    conflicts,
+  );
+  const kinds = rows.map((row) => row.split('\t')[0]);
+  assert.deepEqual(
+    [...new Set(kinds)],
+    ['digest', 'move', 'rename', 'conflict', 'off-model', 'rewrite'],
+  );
+});
+
+// Move tool follow-up 3: only a file standing in place of a parent directory (ENOTDIR) reads as no entry; any other
+// error of the path check stops the dry-run instead of reading as a missing source.
+test('a path check error other than ENOTDIR stops the dry-run; a file in place of a parent is a missing source (move follow-up 3)', async (t) => {
+  const { planMove } = await load();
+  const f = fixture(t);
+  const only = (from) => ({
+    ...f.spec,
+    moves: [{ from, to: `${NEW_UNIT}/${WORK}` }],
+    exclude: [],
+  });
+  // A symlink loop on the path (ELOOP) and a name longer than the file system takes (ENAMETOOLONG): neither depends on
+  // the user's permissions.
+  symlinkSync('loop', resolve(f.root, 'loop'));
+  for (const [from, code] of [
+    ['loop/inner', 'ELOOP'],
+    [`${EVIDENCE}/${'x'.repeat(300)}`, 'ENAMETOOLONG'],
+  ])
+    assert.throws(() => planMove(f.root, only(from)), { code }, `move follow-up 3: ${code}`);
+  write(f.root, `${PLANS}/blocked`, 'a file\n');
+  assert.deepEqual(planMove(f.root, only(`${PLANS}/blocked/inner`)).conflicts, [
+    { from: `${PLANS}/blocked/inner`, to: `${NEW_UNIT}/${WORK}`, reason: 'source-missing' },
+  ]);
+});
+
 // P1d mutation sweep: a spec path is a plain repository-relative path, checked before anything is read.
 test('a spec path of another type, with a NUL or a backslash, or with an empty or dot segment is a usage error (P1d sweep)', async (t) => {
   const { planMove } = await load();
@@ -880,6 +987,221 @@ test('a released task holds nothing; a parent scope, an unreadable reviewer task
   );
   // The released tasks and the packet bound elsewhere hold nothing for the evidence move alone.
   assert.equal(applyMove(f.root, evidence, options(evidence)).status, 'applied');
+});
+
+// Move tool follow-up 4: revert moves the renamed paths back, so it measures the window apply measures on them first.
+test('revert refuses while an open packet or native task holds a path it moves back, or the runtime directory it moves back (move follow-up 4)', async (t) => {
+  const { applyMove, planMove, revertMove } = await load();
+  const apply = (f, spec) =>
+    applyMove(f.root, spec, {
+      approval: f.approval,
+      digest: planMove(f.root, spec).digest,
+      receipt: f.receipt,
+    });
+  const registry = `${STATE}/claude-native`;
+  const packets = `${STATE}/claude-review-packets`;
+  const f = fixture(t);
+  const moved = `${NEW_UNIT}/${WORK}`;
+  const evidence = { ...f.spec, moves: [{ from: BOUNDED, to: moved }], exclude: [] };
+  assert.equal(apply(f, evidence).status, 'applied');
+  const kept = (label) => {
+    assert.ok(existsSync(resolve(f.root, moved)), label);
+    assert.ok(!existsSync(resolve(f.root, BOUNDED)), label);
+    assert.ok(!existsSync(resolve(f.receipt, 'revert.json')), label);
+  };
+  // A review opened after the apply on the moved evidence at its new place.
+  const reviewId = 'b0000004-00000004';
+  write(
+    f.root,
+    `${packets}/${reviewId}.inputs.json`,
+    JSON.stringify({ reviewId, files: { [`${moved}/p1/result.md`]: 'sha256:1' } }),
+  );
+  write(f.root, `${packets}/${reviewId}.open.json`, '{}');
+  const reviewer = nativeTask(f.root, registry, {
+    prompt: `KNU_REVIEW_PACKET_FILE:${packets}/${reviewId}.json sha256:${'0'.repeat(64)}\n`,
+  });
+  assert.throws(
+    () => revertMove(f.root, { receipt: f.receipt }),
+    new RegExp(`open review packet ${reviewId} in ${packets} holds ${moved}`, 'u'),
+    'move follow-up 4: packet',
+  );
+  kept('packet');
+  write(f.root, `${registry}/${reviewer}/completion.json`, '{}');
+  write(f.root, `${packets}/${reviewId}.settled.json`, JSON.stringify({ taskId: reviewer }));
+  // A native task opened after the apply that reads the new place.
+  const reader = nativeTask(f.root, registry, { readScope: [moved] });
+  assert.throws(
+    () => revertMove(f.root, { receipt: f.receipt }),
+    new RegExp(`open native task ${reader} in ${registry} holds`, 'u'),
+    'move follow-up 4: task',
+  );
+  kept('task');
+  write(f.root, `${registry}/${reader}/completion.json`, '{}');
+  assert.equal(revertMove(f.root, { receipt: f.receipt }).status, 'reverted');
+
+  // A runtime bundle: moving the registry back would hide every task opened in it since the apply.
+  const g = fixture(t);
+  const tools = workspaceRoot('tools').path;
+  write(
+    g.root,
+    `${tools}/claude-native/${nativeTask(g.root, `${tools}/claude-native`)}/completion.json`,
+    '{}',
+  );
+  const runtime = {
+    ...g.spec,
+    moves: [{ from: `${tools}/claude-native`, to: registry }],
+    exclude: [],
+  };
+  assert.equal(apply(g, runtime).status, 'applied');
+  const opened = nativeTask(g.root, registry);
+  assert.throws(
+    () => revertMove(g.root, { receipt: g.receipt }),
+    new RegExp(`open native task ${opened} in ${registry} holds`, 'u'),
+    'move follow-up 4: runtime directory',
+  );
+  assert.ok(existsSync(resolve(g.root, registry)));
+  write(g.root, `${registry}/${opened}/completion.json`, '{}');
+  assert.equal(revertMove(g.root, { receipt: g.receipt }).status, 'reverted');
+  assert.ok(existsSync(resolve(g.root, `${tools}/claude-native/${opened}/task.json`)));
+});
+
+// Move tool follow-up 5: the review input digests are the layer behind the window. Once the review's reviewer is
+// released the window lets a bundle move the files the review bound; the same judgment a later settlement
+// (`review-input-changed`) and a registration again (`review-input-stale`) run then refuses the review, and after the
+// revert the bound bytes are back.
+test('a review whose bound inputs a bundle moved is refused by its input digests, and clean again after the revert (move follow-up 5)', async (t) => {
+  const { applyMove, planMove, revertMove } = await load();
+  const {
+    REVIEW_INPUTS_LINE,
+    claudeReviewInputErrors,
+    claudeReviewInputs,
+    claudeReviewInputsDirectory,
+  } = await import(resolve(import.meta.dirname, '../agents/claude/native-session.mjs'));
+  const f = fixture(t);
+  // A review with the plans root as read path binds the ignored plan files below it by their digests.
+  const readScope = [PLANS];
+  const files = claudeReviewInputs(f.root, readScope);
+  const [bounded, umbrella] = f.spec.moves.map(({ from }) => from);
+  for (const path of [bounded, umbrella, `${PLANS}/README.md`])
+    assert.ok(Object.hasOwn(files, path), path);
+  const packets = claudeReviewInputsDirectory(f.root);
+  const reviewId = 'b0000005-00000005';
+  const manifest = `${packets}/${reviewId}.inputs.json`;
+  const bytes = `${JSON.stringify({ schema: 'claude-review-inputs/v2', reviewId, files })}\n`;
+  write(f.root, manifest, bytes);
+  write(f.root, `${packets}/${reviewId}.open.json`, '{}');
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  const prompt = `Review.\n${REVIEW_INPUTS_LINE}${manifest} sha256:${digest}`;
+  const judged = () => claudeReviewInputErrors(f.root, prompt, readScope);
+  assert.deepEqual(judged(), [], 'the review binds its inputs as they are');
+  const registry = `${STATE}/claude-native`;
+  const reviewer = nativeTask(f.root, registry, {
+    readScope,
+    prompt: `KNU_REVIEW_PACKET_FILE:${packets}/${reviewId}.json sha256:${'0'.repeat(64)}\n${prompt}`,
+  });
+  const options = {
+    approval: f.approval,
+    digest: planMove(f.root, f.spec).digest,
+    receipt: f.receipt,
+  };
+  // While the reviewer is open the window holds the bundle.
+  assert.throws(
+    () => applyMove(f.root, f.spec, options),
+    new RegExp(`open review packet ${reviewId} in ${packets} holds`, 'u'),
+  );
+  // Released, it holds nothing; the bundle moves the bound plan files and rewrites the plans README.
+  write(f.root, `${registry}/${reviewer}/observation-error.json`, '{}');
+  assert.equal(applyMove(f.root, f.spec, options).status, 'applied');
+  const stale = judged();
+  for (const path of [
+    bounded,
+    umbrella,
+    `${NEW_UNIT}/${PLAN_FILE}`,
+    `${PLANS}/umbrella-one/${PLAN_FILE}`,
+    `${PLANS}/README.md`,
+  ])
+    assert.ok(
+      stale.includes(`review-input-changed:${path}`),
+      `move follow-up 5: ${path} in ${JSON.stringify(stale)}`,
+    );
+  assert.ok(
+    stale.every((issue) => issue.startsWith('review-input-changed:')),
+    JSON.stringify(stale),
+  );
+  assert.equal(revertMove(f.root, { receipt: f.receipt }).status, 'reverted');
+  assert.deepEqual(judged(), [], 'move follow-up 5: the revert gives the bound bytes back');
+});
+
+// Move tool follow-up 6 (#1172): a registry holds task directories, named by task id, beside records that are not tasks
+// (the hook's pending stop records and recovery markers). Those hold no window and move with their registry.
+test('registry entries that are not task directories hold no window and move with their registry; a task directory without a record still holds (move follow-up 6)', async (t) => {
+  const { applyMove, planMove } = await load();
+  const tools = workspaceRoot('tools').path;
+  const registry = `${STATE}/claude-native`;
+  const nonTasks = (root, place) => {
+    const session = randomUUID();
+    write(root, `${place}/pending-stops/${session}-a1.json`, '{}');
+    write(root, `${place}/recovery/${session}/${'0'.repeat(64)}.json`, '{}');
+    return [`pending-stops/${session}-a1.json`, `recovery/${session}/${'0'.repeat(64)}.json`];
+  };
+  const run = (f, spec, receipt = f.receipt) =>
+    applyMove(f.root, spec, {
+      approval: f.approval,
+      digest: planMove(f.root, spec).digest,
+      receipt,
+    });
+  const only = (f, from, to) => ({ ...f.spec, moves: [{ from, to }], exclude: [] });
+  // A bundle elsewhere, with records that are not tasks at the registry's current place and its place before the runtime
+  // move.
+  const f = fixture(t);
+  nonTasks(f.root, registry);
+  nonTasks(f.root, `${tools}/claude-native`);
+  assert.equal(
+    run(f, only(f, BOUNDED, `${NEW_UNIT}/${WORK}`)).status,
+    'applied',
+    'move follow-up 6: a bundle elsewhere',
+  );
+  // A runtime bundle that moves the registry: they move with it.
+  const g = fixture(t);
+  write(
+    g.root,
+    `${tools}/claude-native/${nativeTask(g.root, `${tools}/claude-native`)}/completion.json`,
+    '{}',
+  );
+  const records = nonTasks(g.root, `${tools}/claude-native`);
+  assert.equal(
+    run(g, only(g, `${tools}/claude-native`, registry)).status,
+    'applied',
+    'move follow-up 6: the registry itself',
+  );
+  for (const record of records)
+    assert.ok(existsSync(resolve(g.root, `${registry}/${record}`)), record);
+  // A directory named by a task id is a task even without its record: it holds every path.
+  const unrecorded = randomUUID();
+  mkdirSync(resolve(f.root, `${registry}/${unrecorded}`));
+  assert.throws(
+    () =>
+      run(
+        f,
+        only(
+          f,
+          `${EVIDENCE}/umbrella-one/bounded-two`,
+          `${PLANS}/umbrella-one/bounded-two/${WORK}`,
+        ),
+        resolve(f.outside, 'second'),
+      ),
+    new RegExp(`open native task ${unrecorded} in ${registry} holds`, 'u'),
+  );
+});
+
+test('the move tool names a task directory by the task id shape of the native registry (move follow-up 6)', async () => {
+  const { TASK_ID } = await load();
+  const owner = readFileSync(resolve(repoRoot, 'scripts/agents/claude/native-session.mjs'), 'utf8');
+  const registryShape = /^const uuid = (\/.+\/u);$/mu.exec(owner)?.[1];
+  assert.ok(registryShape, 'the native registry declares its task id shape');
+  assert.equal(String(TASK_ID), registryShape, 'move follow-up 6: the same shape');
+  assert.ok(TASK_ID.test(randomUUID()));
+  for (const name of ['pending-stops', 'recovery']) assert.ok(!TASK_ID.test(name), name);
 });
 
 // P1d mutation sweep: the file system check reads the nearest existing directory on the target's path.
