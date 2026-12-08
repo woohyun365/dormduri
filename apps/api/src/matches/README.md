@@ -36,7 +36,7 @@ Matches는 2인실 roommate match request, active match, unmatch, match history,
 
 - Chat thread creation/reopen/read-marker/message write lifecycle. Chat domain owns conversation thread/message source-of-truth.
 - Roommate search full read model/materialized projection and detail-entry token behavior. Profiles/search owner owns candidate discovery surface.
-- Social-safety block/report ledger and moderation review queue. Matches only receives match-specific side-effect requests through a port.
+- Social-safety block/report ledger and moderation review queue. Matches only receives match-specific side-effect requests through a port and reads whether an active block exists for request create/accept (below).
 - BackOffice/admin UI and admin workflow screens.
 - Redis/cache correctness. Postgres transaction and row/advisory locks remain the correctness boundary.
 - 3-person/group matching. Current matches module is scoped to 2-person match semantics.
@@ -107,7 +107,7 @@ Final subdirectory targets:
 - `seasons` / `season-participants`: provide current season, dormitory `roomSelectionDate`, registration/visibility/profile-complete inputs. Season-participant deregistration calls `MATCH_PARTICIPANT_WITHDRAWAL_PORT` inside its transaction when pending match requests must be canceled. Matches evaluates matchability for request/active/history flows, but does not own season registration.
 - `chat`: matches calls chat lifecycle ports on accept/unmatch/season transition. Chat owns thread/message/read-marker persistence and realtime outbox payloads.
 - `profiles` / `roommate-search` / `current-user`: consume active match and score/history projections through narrow read surfaces. They do not mutate match tables directly.
-- `social-safety`: owns block/report ledger. Block create may request pending match request cancellation through `MATCH_BLOCK_SIDE_EFFECT_PORT`; active match termination remains explicit match/admin policy work.
+- `social-safety`: owns block/report ledger. Block create may request pending match request cancellation through `MATCH_BLOCK_SIDE_EFFECT_PORT`; active match termination remains explicit match/admin policy work. Request create and accept read the active `UserBlock` relation in either direction inside their own Serializable transaction (accepted direct read in `docs/architecture/backend/domain-data-ownership.md`): create answers `MATCH_REQUEST_NOT_ALLOWED` like any target that cannot be requested now, and accept closes the request as `CANCELLED_BY_SYSTEM` + `MATCH_PRECONDITION_FAILED` without a match.
 - `retention`: owns retained vault and disclosure jobs. Matches owns match-history archive handler input/output and never keeps retained payload in hot user-facing history rows.
 - `shared`: final match DTO/schema contracts live under `packages/shared/src/match/**` and public imports use `@repo/shared/match` / `@repo/shared/match/contract`. Root flat `@repo/shared/{match-contract,match-score,match/score}` compatibility paths are not final architecture.
 

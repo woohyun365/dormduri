@@ -41,6 +41,7 @@ describe('match request acceptance policy', () => {
         seasonMatching: true,
         roomSelectionOpen: true,
         registrationSnapshotCount: 2,
+        activeBlockBetweenUsers: false,
       }),
     ).toEqual({ kind: 'TERMINAL', terminalReason: 'WITHDRAWN_PARTICIPANT' });
   });
@@ -67,6 +68,7 @@ describe('match request acceptance policy', () => {
         seasonMatching: true,
         roomSelectionOpen: true,
         registrationSnapshotCount: 2,
+        activeBlockBetweenUsers: false,
       }),
     ).toEqual({ kind: 'ACCEPTABLE' });
 
@@ -78,6 +80,7 @@ describe('match request acceptance policy', () => {
         seasonMatching: true,
         roomSelectionOpen: true,
         registrationSnapshotCount: 2,
+        activeBlockBetweenUsers: false,
       }),
     ).toEqual({ kind: 'TERMINAL', terminalReason: 'MATCH_PRECONDITION_FAILED' });
 
@@ -89,6 +92,21 @@ describe('match request acceptance policy', () => {
         seasonMatching: true,
         roomSelectionOpen: false,
         registrationSnapshotCount: 2,
+        activeBlockBetweenUsers: false,
+      }),
+    ).toEqual({ kind: 'TERMINAL', terminalReason: 'MATCH_PRECONDITION_FAILED' });
+  });
+
+  it('두 참가자 사이 활성 차단은 match precondition terminal로 분류한다', () => {
+    expect(
+      resolveMatchRequestAcceptancePrecondition({
+        requester: participant(),
+        receiver: participant(),
+        sameDormitory: true,
+        seasonMatching: true,
+        roomSelectionOpen: true,
+        registrationSnapshotCount: 2,
+        activeBlockBetweenUsers: true,
       }),
     ).toEqual({ kind: 'TERMINAL', terminalReason: 'MATCH_PRECONDITION_FAILED' });
   });

@@ -152,6 +152,7 @@ function createMatchesServiceSpecHarnessImpl() {
   const txSeasonParticipantUpdateMany = vi.fn();
   const txSeasonDormitoryOperationFindUnique = vi.fn();
   const txSeasonParticipantProfileHistoryCount = vi.fn();
+  const txUserBlockFindFirst = vi.fn();
 
   const prisma = {
     getDatabaseNow: vi.fn(),
@@ -510,6 +511,7 @@ function createMatchesServiceSpecHarnessImpl() {
       roomSelectionDate: new Date('2026-02-11T00:00:00.000Z'),
     });
     txSeasonParticipantProfileHistoryCount.mockResolvedValue(2);
+    txUserBlockFindFirst.mockResolvedValue(null);
     prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
         $queryRaw: txQueryRaw,
@@ -546,6 +548,9 @@ function createMatchesServiceSpecHarnessImpl() {
         },
         seasonParticipantProfileHistory: {
           count: txSeasonParticipantProfileHistoryCount,
+        },
+        userBlock: {
+          findFirst: txUserBlockFindFirst,
         },
       }),
     );
