@@ -83,7 +83,8 @@
   (`https://dormduri.com/terms?version=<시행일>` 같은 것) link 하나를 두고, 공개 화면이 없는 개인정보 수집·이용 동의·만 14세 이상
   확인은 link 없이 같은 글을 보낸다.
 - 시행일 00:00 KST까지 나가지 않은 메일, 철회한 판의 아직 나가지 않은 메일, 발송 차례가 오기 전에 탈퇴한 회원의 메일은 보내지
-  않는다(`SUPERSEDED`). 결과가 `UNKNOWN`인 메일은 다시 보내지 않는다.
+  않는다(`SUPERSEDED`). 탈퇴한 회원의 메일은 탈퇴 transaction이 끝내고 암호화된 사본을 지우며, dispatcher가 이미 집은 메일은
+  보내기 전에 탈퇴를 확인한다. 결과가 `UNKNOWN`인 메일은 다시 보내지 않는다.
 - 승인 뒤 다음 sweep이 돌면 `LegalRevisionNotice`에 그 판 행이 있고 대상 수가 그때 회원 수인지, `api_auth_mail_dispatch_total`의
   `accepted`가 대상 수만큼 늘었는지 본다. Sweep이 실패하거나 멈추면 `BackgroundJobRepeatedFailures`·`BackgroundJobStalled`
   (`exported_job="lifecycle_sweep"`)가 알린다.

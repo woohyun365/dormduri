@@ -282,9 +282,19 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         await expect(
           client.query(`SELECT "subject" FROM ${table('SupportTicket')} LIMIT 1`),
         ).rejects.toThrow(/permission denied/u);
+        // Account deletion ends the member's queued legal revision notice mails by their member, kind and
+        // status columns and clears the envelope without reading it (data-retention.md).
+        await expect(
+          client.query(
+            `SELECT "targetUserId", "mailKind", "status" FROM ${table('AuthMailOutboxEvent')} LIMIT 1`,
+          ),
+        ).resolves.toBeDefined();
+        await expect(
+          client.query(`SELECT "payloadCiphertext" FROM ${table('AuthMailOutboxEvent')} LIMIT 1`),
+        ).rejects.toThrow(/permission denied/u);
         // The denied read infra/database/smoke-role-grants.sh probes for this login.
         await expect(
-          client.query(`SELECT 1 FROM ${table('AuthMailOutboxEvent')} LIMIT 0`),
+          client.query(`SELECT 1 FROM ${table('NotificationOutboxEvent')} LIMIT 0`),
         ).rejects.toThrow(/permission denied/u);
       });
       await withLogin(INTEGRATION_LOGIN_USERS.retentionDisclosure, async (client) => {

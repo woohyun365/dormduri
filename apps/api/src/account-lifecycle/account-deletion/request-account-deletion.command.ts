@@ -26,6 +26,7 @@ import {
   markAccountDeletedTx,
   minimizeSeasonParticipantProfilesForDeletedUserTx,
   revokeActiveAuthSessionsForDeletedUserTx,
+  supersedePendingLegalRevisionNoticeMailsForDeletedUserTx,
 } from './account-deletion.repository.js';
 import {
   assertAccountDeletionAllowedForCurrentSeasonParticipant,
@@ -111,6 +112,10 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
         await revokeActiveAuthSessionsForDeletedUserTx(tx, {
           userId: txUser.id,
           revokedAt: now,
+        });
+        await supersedePendingLegalRevisionNoticeMailsForDeletedUserTx(tx, {
+          userId: txUser.id,
+          supersededAt: now,
         });
 
         await recordDisplayIdentityNicknameChangeAuditTx(tx, {

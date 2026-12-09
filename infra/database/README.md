@@ -70,20 +70,22 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 
 묶음별 요약(원본은 CSV):
 
-| 묶음                                        | runtime                                             | worker                              | disclosure                                                        | readonly            |
-| ------------------------------------------- | --------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------- | ------------------- |
-| 일반 기능·outbox                            | DML                                                 | 대화 보존이 쓰는 outbox·구성원 연산 | —                                                                 | secret·content 제외 |
-| 계정 삭제·archive가 고치는 사용자 table(13) | DML                                                 | 계정 삭제·archive가 쓰는 연산       | —                                                                 | secret·content 제외 |
-| auth 정리(5)                                | DML                                                 | SELECT·DELETE(`AuthSession` UPDATE) | —                                                                 | secret·content 제외 |
-| 시즌 운영 감사                              | SELECT·INSERT(append-only)                          | —                                   | —                                                                 | content 제외        |
-| RRPD 열람 기록 `RetentionAccessLog`         | —                                                   | DML(폐기)                           | SELECT·INSERT                                                     | —                   |
-| RRPD anchor `RetentionCase`                 | INSERT, `id` 열 SELECT                              | DML                                 | SELECT                                                            | `id` 열 SELECT      |
-| RRPD 그 밖(6)                               | —                                                   | DML                                 | `ArchiveJob` 밖 SELECT, `RetentionReviewJob` SELECT·INSERT·UPDATE | —                   |
-| `_prisma_migrations`                        | `finished_at`·`rolled_back_at` 열 SELECT(readiness) | —                                   | —                                                                 | SELECT              |
-| 관리자 table(11, `Admin*`)                  | —                                                   | —                                   | —                                                                 | secret·content 제외 |
+| 묶음                                        | runtime                                             | worker                                   | disclosure                                                        | readonly            |
+| ------------------------------------------- | --------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------- | ------------------- |
+| 일반 기능·outbox                            | DML                                                 | 대화 보존·탈퇴가 쓰는 outbox·구성원 연산 | —                                                                 | secret·content 제외 |
+| 계정 삭제·archive가 고치는 사용자 table(13) | DML                                                 | 계정 삭제·archive가 쓰는 연산            | —                                                                 | secret·content 제외 |
+| auth 정리(5)                                | DML                                                 | SELECT·DELETE(`AuthSession` UPDATE)      | —                                                                 | secret·content 제외 |
+| 시즌 운영 감사                              | SELECT·INSERT(append-only)                          | —                                        | —                                                                 | content 제외        |
+| RRPD 열람 기록 `RetentionAccessLog`         | —                                                   | DML(폐기)                                | SELECT·INSERT                                                     | —                   |
+| RRPD anchor `RetentionCase`                 | INSERT, `id` 열 SELECT                              | DML                                      | SELECT                                                            | `id` 열 SELECT      |
+| RRPD 그 밖(6)                               | —                                                   | DML                                      | `ArchiveJob` 밖 SELECT, `RetentionReviewJob` SELECT·INSERT·UPDATE | —                   |
+| `_prisma_migrations`                        | `finished_at`·`rolled_back_at` 열 SELECT(readiness) | —                                        | —                                                                 | SELECT              |
+| 관리자 table(11, `Admin*`)                  | —                                                   | —                                        | —                                                                 | secret·content 제외 |
 
 관리자 table은 백오피스 role 둘만 쓰고 사용자 API role 셋(`app_runtime`·`retention_worker`·`retention_disclosure`)은 권한이 없다.
 
+- `retention_worker`: 메일 outbox `AuthMailOutboxEvent`는 탈퇴 transaction이 그 회원의 대기 중 개정 안내 메일을 끝내는 열만
+  받는다(대상 회원·메일 종류·상태 SELECT, 상태·암호화 사본·완료 시각 UPDATE). 암호화 사본은 읽지 못한다.
 - `backoffice_runtime`: 자격 증명 table 넷은 SELECT·INSERT·DELETE(비활성화 때 지움)와 쓰는 열만 UPDATE(passkey 서명
   counter·마지막 사용 시각, TOTP 비밀·확인·마지막 시간 단계, 복구 code 사용 시각. 비밀번호 hash는 UPDATE 없음), 계정·초대·
   session·WebAuthn challenge·역할 부여·승인 요청은 SELECT·INSERT와 결정·회수·운영 열만 UPDATE(계정 이메일·이름·익명화 시각은

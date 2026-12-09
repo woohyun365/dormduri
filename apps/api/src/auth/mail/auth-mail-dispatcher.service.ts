@@ -151,7 +151,8 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     }
 
     // A version withdrawn during its notice sends no more notice mails, and a member who withdrew
-    // before their mail's turn gets none.
+    // before their mail's turn gets none (account deletion ends the queued ones; this catches a mail
+    // claimed before the deletion committed).
     if (
       payload.mailKind === 'LEGAL_REVISION_NOTICE' &&
       !(

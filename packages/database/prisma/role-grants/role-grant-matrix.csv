@@ -76,6 +76,8 @@ OperatorAlert,app_readonly,SELECT,-secret -content
 NotificationOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 NotificationOutboxEvent,app_readonly,SELECT,-secret -content
 AuthMailOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
+AuthMailOutboxEvent,retention_worker,SELECT,targetUserId mailKind status
+AuthMailOutboxEvent,retention_worker,UPDATE,status payloadCiphertext payloadIv payloadAuthTag completedAt updatedAt
 AuthMailOutboxEvent,app_readonly,SELECT,-secret -content
 User,app_runtime,SELECT INSERT UPDATE DELETE,
 User,retention_worker,SELECT UPDATE,

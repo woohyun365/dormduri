@@ -175,6 +175,9 @@ function makeAcceptedPathTx(
     authSession: {
       updateMany: vi.fn().mockResolvedValue({ count: 2 }),
     },
+    authMailOutboxEvent: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
     userDisplayIdentity: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -327,7 +330,7 @@ describe('createRequestAccountDeletionCommand', () => {
     ).rejects.toThrow('[UserDeletionOwner] user display identity row is required');
   });
 
-  it('accepted path는 retained snapshot/archive/session revoke/de-identification writes를 같은 tx에서 수행한다', async () => {
+  it('accepted path는 retained snapshot/archive/session revoke/대기 안내 메일 정리/de-identification writes를 같은 tx에서 수행한다', async () => {
     const tx = makeAcceptedPathTx();
     const { command } = makeDeps({ tx });
 
@@ -380,6 +383,17 @@ describe('createRequestAccountDeletionCommand', () => {
     expect(tx.authSession.updateMany).toHaveBeenCalledWith({
       where: { userId: 'user-1', revokedAt: null },
       data: { revokedAt: NOW },
+    });
+    expect(tx.authMailOutboxEvent.updateMany).toHaveBeenCalledWith({
+      where: { targetUserId: 'user-1', mailKind: 'LEGAL_REVISION_NOTICE', status: 'PENDING' },
+      data: {
+        status: 'SUPERSEDED',
+        payloadCiphertext: null,
+        payloadIv: null,
+        payloadAuthTag: null,
+        completedAt: NOW,
+        updatedAt: NOW,
+      },
     });
 
     const [[auditCreateArgs]] = tx.userDisplayIdentityNicknameChangeEvent.create.mock.calls as [

@@ -495,4 +495,81 @@ describe('account deletion retention integration', () => {
       }),
     ).resolves.toMatchObject({ holdReason: 'ACCOUNT_DELETION' });
   });
+
+  it('탈퇴 transaction은 그 회원의 대기 중 개정 안내 메일을 SUPERSEDED로 끝내고 envelope를 지운다', async () => {
+    await seedDeletionCandidate('mail-member');
+    await seedDeletionCandidate('mail-other');
+    const databaseNow = await fixture.prisma.getDatabaseNow();
+    // Every queued row waits an hour, so the dispatcher of the test app claims none of them.
+    const queued = {
+      payloadCiphertext: Buffer.from('ciphertext'),
+      payloadIv: Buffer.from('123456789012'),
+      payloadAuthTag: Buffer.from('1234567890123456'),
+      keyVersion: 'test-v1',
+      availableAt: new Date(databaseNow.getTime() + 60 * 60 * 1_000),
+      expiresAt: new Date(databaseNow.getTime() + DAY_MS),
+    };
+    await fixture.adminPrisma.authMailOutboxEvent.createMany({
+      data: [
+        {
+          id: 'member-notice',
+          mailKind: 'LEGAL_REVISION_NOTICE',
+          targetUserId: 'mail-member',
+          ...queued,
+        },
+        {
+          id: 'member-changed',
+          mailKind: 'PASSWORD_CHANGED',
+          targetUserId: 'mail-member',
+          ...queued,
+        },
+        {
+          id: 'member-sent',
+          mailKind: 'LEGAL_REVISION_NOTICE',
+          targetUserId: 'mail-member',
+          ...queued,
+          payloadCiphertext: null,
+          payloadIv: null,
+          payloadAuthTag: null,
+          status: 'ACCEPTED',
+          completedAt: databaseNow,
+        },
+        {
+          id: 'other-notice',
+          mailKind: 'LEGAL_REVISION_NOTICE',
+          targetUserId: 'mail-other',
+          ...queued,
+        },
+      ],
+    });
+
+    const deletion = await requestAccountDeletion('mail-member');
+
+    const rows = await fixture.adminPrisma.authMailOutboxEvent.findMany({ orderBy: { id: 'asc' } });
+    expect(
+      rows.map((row) => ({
+        id: row.id,
+        status: row.status,
+        envelope:
+          row.payloadCiphertext !== null && row.payloadIv !== null && row.payloadAuthTag !== null,
+        completedAt: row.completedAt?.toISOString() ?? null,
+      })),
+    ).toEqual([
+      // The password change notice still goes out to the owner of the address.
+      { id: 'member-changed', status: 'PENDING', envelope: true, completedAt: null },
+      {
+        id: 'member-notice',
+        status: 'SUPERSEDED',
+        envelope: false,
+        completedAt: deletion.deletedAt,
+      },
+      {
+        id: 'member-sent',
+        status: 'ACCEPTED',
+        envelope: false,
+        completedAt: databaseNow.toISOString(),
+      },
+      { id: 'other-notice', status: 'PENDING', envelope: true, completedAt: null },
+    ]);
+  });
 });

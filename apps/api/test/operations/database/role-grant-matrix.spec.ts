@@ -365,8 +365,13 @@ describe('DB role grant table', () => {
   });
 
   it('worker·disclosure·backoffice는 정한 범위 밖 권한을 받지 않는다', () => {
-    // Nothing reads AuthMailOutboxEvent with the worker credential (F7).
-    expect(rowsFor('AuthMailOutboxEvent', 'retention_worker')).toEqual([]);
+    // The worker credential reaches AuthMailOutboxEvent only to end a deleted member's queued legal revision
+    // notice mails in the deletion transaction (data-retention.md, 탈퇴 시 데이터 처리): it reads the member,
+    // kind and status columns and clears the envelope, and it cannot read the envelope.
+    expect(rowsFor('AuthMailOutboxEvent', 'retention_worker').map(describeRow)).toEqual([
+      'AuthMailOutboxEvent,retention_worker,SELECT,targetUserId mailKind status',
+      'AuthMailOutboxEvent,retention_worker,UPDATE,status payloadCiphertext payloadIv payloadAuthTag completedAt updatedAt',
+    ]);
     // Account deletion reads open reports and appeals by their meta columns only (data-retention.md DR-R7).
     expect(
       ['ReportCase', 'SupportTicket'].flatMap((table) =>
