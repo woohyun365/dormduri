@@ -341,7 +341,7 @@ Rollout budget:
 | API-only            |  5m 이하 |
 | Shared/root fan-out |  8m 이하 |
 | Docs-only           |  3m 이하 |
-| Agent workflow      |  7m 이하 |
+| Agent workflow      |  8m 이하 |
 
 Job-rounded billed-minute advisory budget:
 
@@ -365,10 +365,11 @@ infra가 읽는 문서·설정(`renovate.json` 등)이나 infra 구성 요소가
 판정한다. 옛 선의 agent-only 표본 14개는 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)이, classify store 복원을 뺀 뒤의
 옛 job 그래프 표본(classify·Agent workflow gate 몫)과 새 job 그래프 표본은
 [Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md) §6·§7이 가진다. 위 Agent
-workflow 값(wall 7m, job 분 올림 합 14분)은 새 job 그래프(plan, governance 행과 위에서 더해지는 행, Lifecycle gate, CI
-summary)에서 product 영역이 없는 PR 표본 20 run의 nearest-rank p95(wall 376s, 분 올림 합 14분)를 분 단위로 올린 회귀 방지선이고,
-이 wall은 run 생성부터 마지막 job 끝까지다. 표본은 바꾼 경로에 product 영역(`apps/`·`packages/`·`e2e/`·`infra/`·`nx.json`·`pnpm-*`)이
-없는 PR run이고, 분류되지 않은 경로 때문에 모든 행을 돈 fail-open run과 일부 job만 다시 돈 재실행 attempt는 넣지 않는다. 20 run의
+workflow 값(wall 8m, job 분 올림 합 14분)은 새 job 그래프(plan, governance 행과 위에서 더해지는 행, Lifecycle gate, CI
+summary)에서 Agent workflow PR 표본 16 run의 nearest-rank p95(wall 477s, 분 올림 합 14분)를 분 단위로 올린 회귀 방지선이고, 이 wall은
+run 생성부터 마지막 job 끝까지다. 표본은 바꾼 경로에 product 영역(`apps/`·`packages/`·`e2e/`·`infra/`·`nx.json`·`pnpm-*`)이 없는 PR
+run 가운데 문서만 바꾼 run을 뺀 것이고, 분류되지 않은 경로 때문에 모든 행을 돈 fail-open run과 일부 job만 다시 돈 재실행 attempt는
+넣지 않는다. 16 run의 중앙값은 wall 288s·분 올림 합 12분이다. 문서만 바꾼 4 run을 더한 product 영역 없는 PR 20 run(p95 376s·14분)의
 중앙값(265s·11.5분)은 옛 job 그래프(classify, Repository policy gate, Agent workflow gate)의 같은 모양 표본 셋 중앙값(279s·14분)보다
 짧다. 그 전 선(wall 6m, 분 올림 합 13분)은 새 job 그래프 표본 3 run의 최댓값이었고, 옛 선(wall 4m, 분 올림 합 7분)은 옛 job 그래프의
 agent-only 표본 14개 p95였으며 그 wall은 첫 job 시작부터 마지막 job 끝까지였다. Agent workflow 행 자체의 길이는 이 선이 아니라 agent

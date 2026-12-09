@@ -49,8 +49,9 @@ integration 두 shard를 CI 실행 시간 표로 나눈 변경입니다(#1089, �
 | Classify 구성            | classify job log 시각으로 `Setup workspace`를 pnpm 설치, Node 설정, store 복원(받기·풀기), root 설치로 나눕니다. root 설치는 pnpm supply-chain 검증 초(`entries in`), `Lockfile is up to date`부터 `Progress: ... done` 줄까지(받기·연결)와 그 줄의 `downloaded` 수, `Done in` 초입니다 |
 | Browser 설치             | `Install Playwright Chromium` step 초와 job log의 apt 구간(`Installing dependencies...`부터 첫 `Downloading` 줄까지)·browser 받기 구간(첫 `Downloading`부터 마지막 `downloaded to` 줄까지), 받은 browser 이름, 설치 뒤 Playwright 단계의 `passed`·`flaky` 줄                            |
 | API integration shard    | 두 shard job의 `API integration tests` step 초와 Vitest 파일별 `✓ <file> (<n> tests) <ms>ms` 줄(file·case 수)                                                                                                                                                                           |
-| 좁은 제품 PR 모양        | run head의 바꾼 경로(`compare/dev...<head>`)가 `apps/api/`·`apps/web/` 아래만이면 API만·Web만입니다. `docs/`가 섞이면 CI plan 선택(`nx affected --files`)에 전체 경로와 `apps/` 경로만을 넣어, 전체 행이 plan 행과 같고 `docs/`가 product 영역 행을 더하지 않은 run만 셉니다            |
-| 표본 제외·p95            | Renovate PR run, 실패·취소 run, 일부 job 재실행 attempt는 뺍니다. Product 영역 없는 PR은 바꾼 경로에 `apps/`·`packages/`·`e2e/`·`infra/`·`nx.json`·`pnpm-*`가 없는 fail-open 밖 run, Docs-only는 모두 `docs/`인 run이고 p95는 10개 이상의 nearest-rank입니다                            |
+| 좁은 제품 PR 모양        | run head의 바꾼 경로(`compare/dev...<head>`)가 `apps/api/`·`apps/web/` 아래만이면 API만·Web만(예산 분류는 행 영역)입니다. `docs/`가 섞이면 plan 선택(`nx affected --files`)에 전체·`apps/` 경로를 넣어, 전체 행이 plan 행과 같고 `docs/`가 product 영역 행을 더하지 않은 run만 셉니다   |
+| 표본 제외·p95            | Renovate PR run(Renovate 갱신을 모은 catch-up PR 포함), 실패·취소 run, 일부 job 재실행 attempt는 뺍니다. p95는 표본 10개 이상의 nearest-rank입니다                                                                                                                                      |
+| 표본 모양                | Product 영역 없는 PR은 바꾼 경로에 `apps/`·`packages/`·`e2e/`·`infra/`·`nx.json`·`pnpm-*`가 없는 fail-open 밖 run입니다. 그 가운데 바꾼 경로가 모두 `docs/`이면 Docs-only, 나머지(이 표본은 모두 agent·도구 script를 바꿈)는 Agent workflow PR입니다                                    |
 
 ## 3. Baseline
 
@@ -266,6 +267,7 @@ Lifecycle gate, CI summary는 세지 않습니다.
 | `dev` push 전체 실행(merge 뒤 첫 run) | `47393439195`                                           |    14 | 72s        | 41.5분           | 49분                   | 443s                  |
 | product lane 없는 PR                  | `47523981292`·`47524582443`(#1128)·`47536625105`(#1132) | 4·4·3 | 65·48·49s  | 8.7·6.2·3.6분    | 13·9·6분               | 357·240·129s          |
 | product 영역 없는 PR(20 run, 아래)    | 아래 bullet                                             |   3~6 | 44~126s    | 3.5~9.8분        | 6~14분(중앙값 11.5분)  | 125~477s(중앙값 265s) |
+| Agent workflow PR(16 run, 아래)       | 아래 bullet                                             |   4~6 | 44~126s    | 6.2~9.8분        | 9~14분(중앙값 12분)    | 226~477s(중앙값 288s) |
 | Docs-only PR(#1132 네 head)           | `47536625105`·`47537204483`·`47539963061`·`47540868535` |     3 | 46~50s     | 3.5~3.7분        | 6·6·6·6분              | 129·141·125·127s      |
 | Web만 PR(#1188)                       | `48199923167`                                           |     5 | 79s        | 14.7분           | 18분                   | 423s                  |
 | API만 PR(#1186)                       | `48121480740`                                           |     7 | 61s        | 23.3분           | 28분                   | 404s                  |
@@ -286,13 +288,13 @@ Lifecycle gate, CI summary는 세지 않습니다.
   행과 project graph 경계 검사만 든 static `e2e` 행을 돌았고 가장 긴 job은 agent workflow 행(259·168s)입니다. 문서만 바꾼 #1132는
   governance 세 행만 돌았고 가장 긴 job은 repository policy 행(58s)입니다. 세 run의 중앙값은 wall 240s·분 올림 합 9분으로 #1089 뒤
   같은 모양 셋(279s·14분)보다 짧습니다. Agent workflow 회귀 방지선은 이 세 run의 최댓값을 올린 wall 6m·분 올림 합 13분으로 다시
-  썼고, 표본이 20 run이 된 뒤 아래 p95로 다시 썼습니다.
+  썼고, 표본이 모인 뒤 아래 Agent workflow PR 16 run의 p95로 다시 썼습니다.
 - 2026-12-06(UTC)부터 2026-12-09까지 14행을 모두 돈 성공 PR run 9개(분 올림 합·wall)는 `dev`→`main` 승격 PR #1146
   `47620298776`(49분·553s), #1148 `47624471077`(48분·519s), #1152 `47639051672`(45분·480s), #1155 `47652184163`(47분·406s), #1165
   `47729185516`(48분·457s), #1163 `47730467597`(52분·481s), #1170 `47826790584`(51분·453s)·`47829147454`(49분·505s), #1181
   `48081642706`(58분·625s)입니다. #1170 두 run은 Nx input이 없는 계획 root(`.plans/`) 아래 `README.md` 넷 때문에 plan이 fail-open으로
-  모든 행을 골랐습니다. 앞 8 run과 같은 기준으로 Renovate PR run, 실패 run(#1163·#1178 첫 run), 일부 job만 다시 돈 재실행 attempt는 넣지
-  않았습니다. 가장 긴 job은 #1181의 Cross-app e2e 행(516s) 밖에는 모두 Web browser 행(334~482s)입니다.
+  모든 행을 골랐습니다. 앞 8 run과 같은 기준으로 Renovate PR run(Renovate 갱신을 모은 catch-up PR #1143 포함), 실패 run(#1163·#1178 첫 run), 일부
+  job만 다시 돈 재실행 attempt는 넣지 않았습니다. 가장 긴 job은 #1181의 Cross-app e2e 행(516s) 밖에는 모두 Web browser 행(334~482s)입니다.
 - Merge 뒤 전 행 PR 17 run(앞 8 run과 위 9 run)의 분 올림 합 중앙값은 49분(45~58분, 17 run 가운데 16이 52분 이하, nearest-rank
   p95 58분)이고 wall 중앙값은 481s입니다. #1089 뒤 전 lane 표본 중앙값 48분보다 1분(+2%) 크고 행·profile 구조 상한 52분 안이며,
   Owner가 2026-12-09에 이 증가를 받아들였습니다.
@@ -302,8 +304,8 @@ Lifecycle gate, CI summary는 세지 않습니다.
   #1186 `48121480740`(28분·404s)은 `apps/api/` 11 파일과 `docs/` 1 파일을 바꿨습니다. `apps/` 파일만으로 고른 행(API, API
   integration 두 shard, Cross-app e2e, Repository policy, Agent workflow)은 product 행이 CI와 같고 docs 파일은 Repository tools 행(59s,
   분 올림 1분) 하나만 더해, API만 표본으로 셉니다(docs 몫을 빼면 6행·27분). #1177 `47989741921`(30분·380s)은 `docs/` 세 파일이
-  Infra tests·Repository tools 행을 더해 참고값이고, `apps/` 파일만이면 6행·27분입니다. #1089 뒤 옛 job 그래프 기간(2026-11-25~12-04
-  merge 사람 PR 43개)에는 같은 모양 PR이 없어 S6 전 값은 없습니다.
+  Infra tests·Repository tools 행을 더해 참고값이고, `apps/` 파일만이면 6행·27분입니다. S6 전 옛 job 그래프 기간(2026-11-25~12-04
+  merge 사람 PR 43개, 그 가운데 #1089 뒤 10개)에는 같은 모양 PR이 없어 S6 전 값은 없습니다.
 - Docs-only 표본은 바꾼 경로가 모두 `docs/`인 #1132의 네 head run입니다(그 뒤 2026-12-09까지 문서만 바꾼 PR은 없음). Governance 세
   행만 돌아 분 올림 합은 모두 6분, wall은 125~141s였고 가장 긴 job은 Repository policy 행(52~59s)입니다. Owner가 2026-12-09에
   Docs-only wall 목표를 3m, Docs/config/tooling 분 예산을 6분으로 다시 정했습니다(표본 최댓값을 분 단위로 올림,
@@ -315,8 +317,10 @@ Lifecycle gate, CI summary는 세지 않습니다.
   바꾼 경로에 product 영역이 없지만 fail-open으로 모든 행을 돈 #1170 두 run은 넣지 않았습니다. 14 run 가운데 9 run은 infra 구성
   요소가 import하는 도구 project의 파일이나 `renovate.json`을 바꿔 static infra 두 행이 더해진 6행이고, 14 run의 가장 긴 job은 모두
   agent workflow 행(152~274s)입니다. 20 run의 중앙값은 wall 265s·분 올림 합 11.5분으로 #1089 뒤 같은 모양 셋(279s·14분)보다 짧고,
-  nearest-rank p95는 wall 376s·분 올림 합 14분입니다. Owner가 2026-12-09에 Agent workflow 회귀 방지선을 이 p95를 분 단위로 올린
-  wall 7m·분 올림 합 14분으로 다시 썼습니다.
+  nearest-rank p95는 wall 376s·분 올림 합 14분입니다. 문서만 바꾼 4 run을 뺀 Agent workflow PR 16 run(#1128 둘과 위 14 run)은
+  중앙값 wall 288s·분 올림 합 12분, p95 wall 477s(#1135 `47549788653`)·분 올림 합 14분입니다. Agent workflow 분류는 바꾼 경로로
+  고르고 문서만 바꾼 PR은 Docs-only 선으로 보므로, Owner가 2026-12-09에 Agent workflow 회귀 방지선을 이 16 run p95를 분 단위로
+  올린 wall 8m·분 올림 합 14분으로 다시 썼습니다.
 
 ## 7. 한계와 재측정 조건
 
@@ -348,11 +352,13 @@ Lifecycle gate, CI summary는 세지 않습니다.
 
 - 새 job 그래프의 전 행 PR 표본은 #1114 같은 head 재실행 셋과 merge 뒤 PR 17 run, product 영역 없는 PR 표본은 20 run, Docs-only
   표본은 한 PR(#1132)의 네 run입니다. 3 run 이상 표본의 중앙값은 판정 규칙(3 run 이상 중앙값 비교)의 값이고, 분포 p50·p95는 그
-  모양의 표본이 5개·10개 모인 뒤에만 적습니다(merge 뒤 전 행 PR과 product 영역 없는 PR의 p95). 전 행 PR 중앙값이 #1089 뒤 전 lane
+  모양의 표본이 5개·10개 모인 뒤에만 적습니다(merge 뒤 전 행 PR, product 영역 없는 PR과 그 가운데 Agent workflow PR의 p95). 전 행 PR 중앙값이 #1089 뒤 전 lane
   중앙값보다 1분 큰 것은 Owner가 받아들였습니다(§6).
-- 좁은 제품 PR은 Web만·API만 한 run씩이라 p50·p95를 적지 않습니다. 두 run 모두 Web-only·API-only의 wall 목표(5m)와 분 예산(15분)을
-  넘지만, 그 예산은 표본이 모이기 전이라 판정하지 않습니다. 그 모양의 표본이 5개·10개 모이면 같은 방법(§2 좁은 제품 PR 모양)으로
-  다시 재고 예산을 판정합니다. App 밖 경로가 product 영역(api·web·infra·shared) 행을 더한 run(#1177)은 그 모양 표본으로 세지 않습니다.
+- 좁은 제품 PR은 Web만·API만 한 run씩이라 p50·p95를 적지 않습니다. 이 모양(§2 좁은 제품 PR 모양)은 S6 측정 표본을 바꾼 경로로
+  고른 것이고, 예산 분류는 [Monorepo CI architecture](../../architecture/platform/monorepo-ci.md)대로 plan이 고른 행의 영역입니다.
+  API만 #1186은 행 영역이 API(와 e2e·governance)라 API-only이고 wall 목표(5m)와 분 예산(15분)을 넘지만, 표본 1개라 판정하지
+  않습니다. Web만 #1188은 Web 파일이 infra 두 행도 골라 행 영역이 web·infra이므로 Full/shared fan-out(wall 8m·분 30분)으로 세고 그
+  안입니다. 그 모양의 표본이 5개·10개 모이면 같은 방법으로 다시 재고, 예산은 행 영역 분류로 판정합니다. App 밖 경로가 product 영역(api·web·infra·shared) 행을 더한 run(#1177)은 그 모양 표본으로 세지 않습니다.
 
 - 문서만 바꾼 #1132 첫 run(wall 129s, 분 올림 합 6분)은 그때의 Docs-only wall 목표(1m 30s)와 Docs/config/tooling 분 예산(5분)을
   넘었습니다. 새 job 그래프에서는 문서만 바꾼 PR도 plan, governance 세 행, Lifecycle gate, CI summary의 6 job을 돌고 job마다 1분
