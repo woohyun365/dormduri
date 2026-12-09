@@ -30,8 +30,8 @@ export type LegalRevisionNoticeMailAppender = (
 ) => Promise<number>;
 
 // One version's notice is one transaction whose work grows with the member count (one outbox row per
-// member). A local PostgreSQL took about 0.2 ms per member (40,000 members about 9 s, which Prisma's 5 s
-// default fails), so the transaction gets a minute.
+// member). A local PostgreSQL took about 0.25 ms per member (20,000 members about 5 s, at Prisma's 5 s
+// default; 40,000 members about 10 s), so the transaction gets a minute.
 export const LEGAL_REVISION_NOTICE_TRANSACTION_TIMEOUT_MS = 60_000;
 const LEGAL_REVISION_NOTICE_TRANSACTION_RETRIES = 3;
 
