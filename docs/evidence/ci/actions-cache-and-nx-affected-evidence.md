@@ -316,8 +316,8 @@ Lifecycle gate, CI summary는 세지 않습니다.
   `47663669972`(12분·376s)·`47664838267`(10분·237s), #1175 `47942750283`(12분·292s), #1176 `47953034269`(13분·284s)·`47970843856`(12분·226s)입니다.
   바꾼 경로에 product 영역이 없지만 fail-open으로 모든 행을 돈 #1170 두 run은 넣지 않았습니다. 14 run 가운데 9 run은 그 run의
   plan이 static infra 두 행을 더 고른 6행입니다. 지금 tree의 파일별 행 선택으로 보면 #1133·#1144·#1175는 infra 구성 요소가 import하는
-  도구 project 파일이나 `renovate.json`, #1176은 infra가 읽는 Dockerfile이 그 두 행을 고르고, #1135 두 run의 파일은 지금 tree에서
-  infra 행을 고르지 않습니다. 14 run의 가장 긴 job은 모두 agent workflow 행(152~274s)입니다.
+  도구 project 파일이나 `renovate.json`, #1135는 infra가 읽는 `docs/README.md`, #1176은 infra가 읽는 Dockerfile이 그 두 행을
+  고릅니다. 14 run의 가장 긴 job은 모두 agent workflow 행(152~274s)입니다.
   20 run의 중앙값은 wall 265s·분 올림 합 11.5분으로 #1089 뒤 같은 모양 셋(279s·14분)보다 짧고,
   nearest-rank p95는 wall 376s·분 올림 합 14분입니다. 문서만 바꾼 4 run을 뺀 Agent workflow PR 16 run(#1128 둘과 위 14 run)은
   중앙값 wall 288s·분 올림 합 12분, p95 wall 477s(#1135 `47549788653`)·분 올림 합 14분입니다. Agent workflow 분류는 바꾼 경로로
