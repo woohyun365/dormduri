@@ -66,6 +66,10 @@ export async function POST(request: NextRequest) {
     locked: json.locked,
     remainingSeconds: json.remainingSeconds,
     retryAfterSeconds: json.retryAfterSeconds,
+    // The reconsent mark reaches the browser only on a successful login that owes reconsent (absent otherwise).
+    ...(json.success === true && json.reconsentRequired === true
+      ? { reconsentRequired: true }
+      : {}),
   });
 
   if (

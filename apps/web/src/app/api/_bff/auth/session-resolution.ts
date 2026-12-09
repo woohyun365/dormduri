@@ -38,6 +38,17 @@ function buildSessionResolutionResponse(
   );
 }
 
+// The browser result carries the session response's reconsent mark only while the member owes reconsent.
+function toAuthenticatedResolution(
+  session: Extract<ApiSessionResponse, { authenticated: true }>,
+): BrowserSessionResolution {
+  return {
+    status: 'authenticated',
+    user: session.user,
+    ...(session.reconsentRequired === true ? { reconsentRequired: true as const } : {}),
+  };
+}
+
 function buildUnavailableResponse(result?: AuthForwardResult): NextResponse {
   const status = result && result.response.status >= 500 ? result.response.status : 503;
   return buildSessionResolutionResponse(
@@ -137,10 +148,7 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
       return buildUnavailableResponse(accessResolution.result);
     }
     if (accessResolution.session.authenticated) {
-      return buildSessionResolutionResponse({
-        status: 'authenticated',
-        user: accessResolution.session.user,
-      });
+      return buildSessionResolutionResponse(toAuthenticatedResolution(accessResolution.session));
     }
     if (AUTHORITATIVE_SESSION_REASONS.has(accessResolution.session.reason)) {
       return buildUnauthenticatedResponse();
@@ -185,10 +193,9 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
     return buildUnauthenticatedResponse();
   }
 
-  const response = buildSessionResolutionResponse({
-    status: 'authenticated',
-    user: renewedAccessResolution.session.user,
-  });
+  const response = buildSessionResolutionResponse(
+    toAuthenticatedResolution(renewedAccessResolution.session),
+  );
   setRenewedCookies(response, {
     accessToken: renewal.accessToken,
     renewalToken: renewal.renewalToken,

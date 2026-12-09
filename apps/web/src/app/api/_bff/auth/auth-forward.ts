@@ -11,7 +11,7 @@ import {
   readBffJsonResponse,
 } from '@/app/api/_bff/security';
 
-const ALLOWED_AUTH_METHODS = new Set(['GET', 'POST']);
+const ALLOWED_AUTH_METHODS = new Set(['GET', 'POST', 'DELETE']);
 
 export type AuthUpstreamResponseSchema = {
   safeParse(
@@ -94,6 +94,7 @@ const AUTH_OPERATION_BY_PATH: Readonly<Record<string, string>> = {
   '/auth/login': 'auth.login',
   '/auth/logout': 'auth.session.logout',
   '/auth/session': 'auth.session.read',
+  '/auth/sessions': 'auth.session.list',
   '/auth/renew-session': 'auth.session.renew',
   '/auth/signup': 'auth.signup.create',
   '/auth/signup/validate-nickname': 'auth.signup.validate_nickname',
@@ -140,7 +141,7 @@ async function readPasswordHashCapacityResponse(
 }
 
 export async function forwardAuthRequest(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   path: string,
   body?: Record<string, unknown>,
   init?: { headers?: HeadersInit; signal?: AbortSignal | null },

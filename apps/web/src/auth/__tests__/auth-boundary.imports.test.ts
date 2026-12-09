@@ -72,6 +72,7 @@ const lifestyleContractDirectory = join(
 
 const appRouterEntrypoints = [
   'app/api/auth/change-password/route.ts',
+  'app/api/auth/delete-account/route.ts',
   'app/api/auth/dev-users/route.ts',
   'app/api/auth/login/route.ts',
   'app/api/auth/logout/route.ts',
@@ -80,6 +81,8 @@ const appRouterEntrypoints = [
   'app/api/auth/send-reset-code/route.ts',
   'app/api/auth/send-signup-code/route.ts',
   'app/api/auth/session/resolve/route.ts',
+  'app/api/auth/sessions/route.ts',
+  'app/api/auth/sessions/[sessionId]/route.ts',
   'app/api/auth/signup/route.ts',
   'app/api/auth/signup/validate-nickname/route.ts',
   'app/api/auth/verify-email-code/route.ts',
