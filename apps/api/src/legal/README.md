@@ -31,7 +31,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 ## 개정 안내
 
 - 승인된 중대 판(`SIGNIFICANT`) 가운데 공지가 시작됐고(`publishedAt` ≤ DB 시각) 시행일이 아직 오지 않았으며(시행일 > 오늘 KST) 철회하지 않고 안내 기록 `LegalRevisionNotice`가 없는 판을 찾는다(`queries/legal-revision-notice.query.ts`, `LB-R10`).
-- 판마다 Serializable transaction 하나에서 안내 기록이 없고 철회되지 않았음을 다시 확인하고, 호출자가 넘긴 메일 appender(lifecycle이 auth 메일 outbox writer를 넘김, legal은 auth mail을 import하지 않음)가 탈퇴하지 않은 회원마다 outbox 행을 만들게 한 뒤, 판 id가 key인 안내 기록(대상 수·만든 시각)을 쓴다. 두 sweep이 겹치면 직렬화 충돌로 진 쪽이 다시 실행돼 기록을 보고 아무것도 넣지 않는다. 이 transaction의 일은 회원 수에 비례하므로 Prisma 기본 상한(5초) 대신 1분 상한(`LEGAL_REVISION_NOTICE_TRANSACTION_TIMEOUT_MS`)으로 연다. 로컬 PostgreSQL에서 회원 한 명에 0.25ms 안팎이었다(2만 명 약 5초로 기본 상한 근처, 4만 명 약 10초). 운영 DB는 로컬보다 느릴 수 있으므로 회원이 2만 명을 넘으면 운영 DB에서 시간을 다시 재고 판을 여러 transaction으로 나눠 넣을지 정한다.
+- 판마다 Serializable transaction 하나에서 안내 기록이 없고 철회되지 않았음을 다시 확인하고, 호출자가 넘긴 메일 appender(lifecycle이 auth 메일 outbox writer를 넘김, legal은 auth mail을 import하지 않음)가 탈퇴하지 않은 회원마다 outbox 행을 만들게 한 뒤, 판 id가 key인 안내 기록(대상 수·만든 시각)을 쓴다. 두 sweep이 겹치면 직렬화 충돌로 진 쪽이 다시 실행돼 기록을 보고 아무것도 넣지 않는다. 이 transaction의 일은 회원 수에 비례하므로 Prisma 기본 상한(5초) 대신 1분 상한(`LEGAL_REVISION_NOTICE_TRANSACTION_TIMEOUT_MS`)으로 연다. 로컬 PostgreSQL에서 회원 한 명에 0.25ms 안팎이었다(2만 명이면 기본 상한 근처). 운영 DB는 로컬보다 느릴 수 있으므로 회원이 2만 명을 넘으면 운영 DB에서 시간을 다시 재고 판을 여러 transaction으로 나눠 넣을지 정한다.
 - 메일의 만료 시각은 시행 순간(시행일 00:00 KST)이다. 철회한 판의 아직 나가지 않은 메일은 auth 메일 dispatcher가 `isLegalRevisionNoticeLive`로 보고 보내지 않는다. 발송 차례가 오기 전에 탈퇴한 회원의 메일도 dispatcher가 보내지 않는다.
 
 ## 마지막 성공 묶음
