@@ -110,6 +110,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Login trusted-IP burst/sustained admission: `login-attempts/network-throttle/`.
 - Audit/security event sanitize and persistence: `security-events/`.
 - Encrypted auth mail envelope, transactional outbox append, bounded dispatcher, and delivery lifecycle: `mail/`.
+- Auth mail body render (the confirmed M1 code card as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `auth-mail-theme.spec.ts`): `mail/auth-mail-*.ts`.
 - Provider selection, SES payload/receipt/tag mapping, bounded provider error category, and monitoring wrapper: `adapters/email/`.
 - Shared response/user/session projection helpers: `mappers/`.
 - Operational retention cleanup: `operations/cleanup/`.

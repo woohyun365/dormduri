@@ -360,6 +360,9 @@ test('every image surface shape selects the infra tasks that check the image inv
 });
 
 const WEB_STORYBOOK_TASKS = ['web:ci:storybook:build', 'web:ci:storybook:visual'];
+// The API auth mail keeps a copy of the light token values and its unit test compares the copy with this file
+// (apps/api/src/auth/mail/auth-mail-theme.spec.ts), so of the Storybook paths only this one selects the API tests.
+const API_MAIL_TOKEN_SOURCE = 'apps/web/src/styles/tokens/tokens.generated.css';
 
 test('token, screen and Storybook check paths select the Web Storybook targets', () => {
   for (const path of [
@@ -378,8 +381,13 @@ test('token, screen and Storybook check paths select the Web Storybook targets',
     assert.ok(tracked.has(path), `${path} is not tracked`);
     for (const task of WEB_STORYBOOK_TASKS) assert.ok(tasksOf(path).has(task), `${path}: ${task}`);
     for (const prefix of ['api:', 'backoffice-api:', 'backoffice-web:'])
-      assert.equal(selectsAny(path, prefix), false, `${path}: ${prefix}`);
+      assert.equal(
+        selectsAny(path, prefix),
+        path === API_MAIL_TOKEN_SOURCE && prefix === 'api:',
+        `${path}: ${prefix}`,
+      );
   }
+  assert.ok(tasksOf(API_MAIL_TOKEN_SOURCE).has('api:ci:test:unit'), API_MAIL_TOKEN_SOURCE);
   for (const path of ['apps/web/e2e/smoke.spec.ts', 'apps/web/src/app/page.tsx'])
     for (const task of WEB_STORYBOOK_TASKS) assert.equal(tasksOf(path).has(task), false, path);
   // Paths that only share a prefix with a Storybook source directory stay out of the Storybook inputs.

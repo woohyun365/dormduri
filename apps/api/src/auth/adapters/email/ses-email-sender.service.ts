@@ -6,6 +6,7 @@ import {
 } from '@aws-sdk/client-sesv2';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
+import { renderAuthMail, type RenderedAuthMail } from '../../mail/auth-mail-render.js';
 import emailConfig from './email.config.js';
 import type {
   EmailSendReceipt,
@@ -114,15 +115,11 @@ export function buildVerificationCodeEmailInput(
 ): SendEmailCommandInput {
   return buildSimpleEmailInput({
     toEmail: input.email,
-    subject: '[돔두리] 이메일 인증 코드',
-    bodyText: [
-      '돔두리 이메일 인증 코드입니다.',
-      '',
-      `인증 코드: ${input.code}`,
-      `만료 시간: ${formatExpiresIn(input.expiresInSeconds)}`,
-      '',
-      '본인이 요청하지 않았다면 이 메일을 무시해 주세요.',
-    ].join('\n'),
+    mail: renderAuthMail({
+      kind: 'SIGNUP_VERIFICATION',
+      code: input.code,
+      expiresInSeconds: input.expiresInSeconds,
+    }),
     config,
     correlationId: input.correlationId,
     mailKind: 'SIGNUP_VERIFICATION',
@@ -135,15 +132,11 @@ export function buildPasswordResetEmailInput(
 ): SendEmailCommandInput {
   return buildSimpleEmailInput({
     toEmail: input.email,
-    subject: '[돔두리] 비밀번호 재설정 인증 코드',
-    bodyText: [
-      '돔두리 비밀번호 재설정 인증 코드입니다.',
-      '',
-      `인증 코드: ${input.code}`,
-      `만료 시간: ${formatExpiresIn(input.expiresInSeconds)}`,
-      '',
-      '본인이 요청하지 않았다면 이 메일을 무시해 주세요.',
-    ].join('\n'),
+    mail: renderAuthMail({
+      kind: 'PASSWORD_RESET_VERIFICATION',
+      code: input.code,
+      expiresInSeconds: input.expiresInSeconds,
+    }),
     config,
     correlationId: input.correlationId,
     mailKind: 'PASSWORD_RESET_VERIFICATION',
@@ -156,22 +149,18 @@ export function buildPasswordChangedEmailInput(
 ): SendEmailCommandInput {
   return buildSimpleEmailInput({
     toEmail: input.email,
-    subject: '[돔두리] 비밀번호가 변경되었어요',
-    bodyText: [
-      '돔두리 계정의 비밀번호가 변경되었어요.',
-      '',
-      '본인이 변경하지 않았다면 서비스의 문의하기를 통해 알려 주세요.',
-    ].join('\n'),
+    mail: renderAuthMail({ kind: 'PASSWORD_CHANGED' }),
     config,
     correlationId: input.correlationId,
     mailKind: 'PASSWORD_CHANGED',
   });
 }
 
+// The HTML and text parts carry the same words. No open or click tracking is set here; the
+// configuration set keeps both off (infra/aws/ses-setup-checklist.md).
 function buildSimpleEmailInput(input: {
   toEmail: string;
-  subject: string;
-  bodyText: string;
+  mail: RenderedAuthMail;
   config: ResolvedSesEmailConfig;
   correlationId?: string;
   mailKind?: string;
@@ -185,12 +174,16 @@ function buildSimpleEmailInput(input: {
       Simple: {
         Subject: {
           Charset: UTF8,
-          Data: input.subject,
+          Data: input.mail.subject,
         },
         Body: {
+          Html: {
+            Charset: UTF8,
+            Data: input.mail.html,
+          },
           Text: {
             Charset: UTF8,
-            Data: input.bodyText,
+            Data: input.mail.text,
           },
         },
       },
@@ -254,13 +247,4 @@ function encodeDisplayNameAsEncodedWords(displayName: string) {
 
 function quoteDisplayName(displayName: string) {
   return `"${displayName.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
-}
-
-function formatExpiresIn(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  if (seconds > 0 && seconds % 60 === 0 && minutes > 0) {
-    return `${minutes}분`;
-  }
-
-  return `${seconds}초`;
 }

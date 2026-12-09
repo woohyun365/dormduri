@@ -46,7 +46,48 @@ describe('SesEmailSenderService', () => {
       },
     });
     expect(commandInput.Content?.Simple?.Body?.Text?.Charset).toBe('UTF-8');
-    expect(commandInput.Content?.Simple?.Body?.Text?.Data).toContain('123456');
+    expect(commandInput.Content?.Simple?.Body?.Text?.Data).toContain('인증 코드: 123456');
+    expect(commandInput.Content?.Simple?.Body?.Html?.Charset).toBe('UTF-8');
+    expect(commandInput.Content?.Simple?.Body?.Html?.Data).toContain('>123456</p>');
+  });
+
+  it.each([
+    [
+      'signup verification',
+      buildVerificationCodeEmailInput(
+        { email: 'student@kangwon.ac.kr', code: '123456', expiresInSeconds: 600 },
+        resolveSesEmailConfig(settings),
+      ),
+    ],
+    [
+      'password reset verification',
+      buildPasswordResetEmailInput(
+        { email: 'student@kangwon.ac.kr', code: '123456', expiresInSeconds: 600 },
+        resolveSesEmailConfig(settings),
+      ),
+    ],
+    [
+      'password changed notice',
+      buildPasswordChangedEmailInput(
+        { email: 'student@kangwon.ac.kr' },
+        resolveSesEmailConfig(settings),
+      ),
+    ],
+  ])('%s carries no link, image or tracking setting', (_name, commandInput) => {
+    const html = commandInput.Content?.Simple?.Body?.Html?.Data ?? '';
+    const text = commandInput.Content?.Simple?.Body?.Text?.Data ?? '';
+
+    expect(html).not.toMatch(/<a[\s>]|href=|<img|<link|url\(/iu);
+    expect(text).not.toMatch(/https?:/iu);
+    expect(Object.keys(commandInput).sort()).toEqual([
+      'ConfigurationSetName',
+      'Content',
+      'Destination',
+      'EmailTags',
+      'FromEmailAddress',
+      'ReplyToAddresses',
+    ]);
+    expect(Object.keys(commandInput.Content ?? {})).toEqual(['Simple']);
   });
 
   it('maps password reset mail without optional reply/config set when unset', () => {

@@ -71,7 +71,7 @@ function createFixture(
     metrics,
     backgroundJobMetrics as never,
   );
-  return { service, prisma, repository, emailSender, metrics };
+  return { service, prisma, repository, emailSender, metrics, envelopeReader };
 }
 
 describe('AuthMailDispatcherService', () => {
@@ -149,6 +149,27 @@ describe('AuthMailDispatcherService', () => {
     );
     expect(metrics.recordOutboxLag).toHaveBeenCalledWith(12);
     expect(metrics.recordDispatch).toHaveBeenCalledWith('accepted');
+  });
+
+  it('비밀번호 변경 알림 envelope은 code 없이 변경 알림 발송으로 보낸다', async () => {
+    const { service, repository, emailSender, envelopeReader } = createFixture(1_000);
+    repository.claimBatch.mockResolvedValue([
+      { ...event, mailKind: 'PASSWORD_CHANGED', verificationCodeId: null, purpose: null },
+    ]);
+    envelopeReader.decrypt.mockReturnValue({
+      schemaVersion: 1,
+      mailKind: 'PASSWORD_CHANGED',
+      email: 'student@kangwon.ac.kr',
+    });
+    emailSender.sendPasswordChanged.mockResolvedValue({ providerMessageId: 'ses-2' });
+
+    await expect(service.dispatchOnce(now)).resolves.toMatchObject({ acceptedCount: 1 });
+    expect(emailSender.sendPasswordChanged).toHaveBeenCalledWith({
+      email: 'student@kangwon.ac.kr',
+      correlationId: 'mail-1',
+    });
+    expect(emailSender.sendVerificationCode).not.toHaveBeenCalled();
+    expect(emailSender.sendPasswordResetCode).not.toHaveBeenCalled();
   });
 
   it('claimed batch에서 가장 오래된 mail의 lag을 owner-local gauge로 한 번 기록한다', async () => {
