@@ -110,7 +110,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Login trusted-IP burst/sustained admission: `login-attempts/network-throttle/`.
 - Audit/security event sanitize and persistence: `security-events/`.
 - Encrypted auth mail envelope, transactional outbox append, bounded dispatcher, and delivery lifecycle: `mail/`.
-- Auth mail body render (the confirmed M1 code card as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`.
+- Auth mail body render (the confirmed code card design as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`.
 - Legal revision notice mail (`LEGAL_REVISION_NOTICE`): the outbox writer queues one row per member that has not withdrawn for a version the legal module hands over through the lifecycle sweep, at five mails a second (`availableAt`), expiring at the effective instant. The dispatcher does not send a notice of a withdrawn version, and the outbox lag counts from `availableAt`. Document names, the public version address and the no-link body for the two documents without a public page: `mail/auth-mail-legal-notice.ts`.
 - Provider selection, SES payload/receipt/tag mapping, bounded provider error category, and monitoring wrapper: `adapters/email/`.
 - Shared response/user/session projection helpers: `mappers/`.

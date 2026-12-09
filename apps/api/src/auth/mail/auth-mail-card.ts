@@ -1,4 +1,4 @@
-// The M1 "코드 카드" mail: the service name above a card, a title, the code in its own weak brand box
+// The "코드 카드" mail: the service name above a card, a title, the code in its own weak brand box
 // with the expiry, then the safety line under a rule. The revision notice puts the change summary in
 // the same box and a full brand link button after it. The reader finds the code first.
 import type { AuthMailContent } from './auth-mail-content.js';

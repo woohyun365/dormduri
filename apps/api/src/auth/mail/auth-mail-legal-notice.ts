@@ -5,7 +5,10 @@ import type { AuthMailInput } from './auth-mail-content.js';
 // envelope carries the document kind, the effective date and the change summary; the name and the
 // address follow from the kind when the mail is rendered.
 
-/** The site the revision notice links to: a constant, no env (Owner B-PR4-Q5). */
+/**
+ * The site the revision notice links to: a constant, not an env value, so development and test mails
+ * link there too.
+ */
 export const LEGAL_NOTICE_SITE_ORIGIN = 'https://dormduri.com';
 
 /** The names the Web Legal screens and the backoffice labels give the four documents. */
@@ -17,7 +20,7 @@ export const LEGAL_NOTICE_DOCUMENT_NAMES: Readonly<Record<LegalDocumentKind, str
 };
 
 // The public pages of the Web (legalDocumentPaths). The two documents without one get the same mail
-// without the link (Owner B-PR4-Q6).
+// without the link.
 const LEGAL_NOTICE_DOCUMENT_PATHS: Readonly<Partial<Record<LegalDocumentKind, string>>> = {
   TERMS_OF_SERVICE: '/terms',
   PRIVACY_POLICY: '/privacy',

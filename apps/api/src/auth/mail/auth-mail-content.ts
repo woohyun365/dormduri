@@ -1,4 +1,4 @@
-// The content of the auth mails, shared by the HTML (M1 코드 카드) and the text part. The
+// The content of the auth mails, shared by the code card HTML and the text part. The
 // verification mails and the password change notice carry no link; the revision notice carries the
 // one link to the new version when the document has a public page, and no link otherwise. The
 // preview line never carries the code (lock screen notifications show it). The footer names the site

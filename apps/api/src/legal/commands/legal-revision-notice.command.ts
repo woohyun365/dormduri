@@ -37,7 +37,7 @@ export interface LegalRevisionNoticeSweepResult {
 }
 
 /**
- * The revision notice of approved significant versions (legal-basis LB-R10, D-AST8). Each due version
+ * The revision notice of approved significant versions (legal-basis LB-R10). Each due version
  * gets one serializable transaction that checks again that it has no notice row and is not withdrawn,
  * queues the mails and writes the row whose key is the version id, so two runs that overlap leave one
  * notice: the loser of a conflict retries, finds the row and queues nothing.

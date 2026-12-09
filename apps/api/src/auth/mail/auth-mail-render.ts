@@ -12,7 +12,7 @@ export type RenderedAuthMail = {
   text: string;
 };
 
-// One mail as the provider sends it: the subject, the M1 코드 카드 HTML and the text part with the
+// One mail as the provider sends it: the subject, the code card HTML and the text part with the
 // same words.
 export function renderAuthMail(input: AuthMailInput): RenderedAuthMail {
   const content = buildAuthMailContent(input);
