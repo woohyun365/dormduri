@@ -1,6 +1,6 @@
-import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browserSessionResolutionSchema } from '@repo/account-contract';
+import { createBffRequest, stubJsonFetch } from '@/test/bff-route';
 import { POST as postLogin } from '../login/route';
 import { POST as resolveSession } from '../session/resolve/route';
 
@@ -20,6 +20,7 @@ const SESSION_USER = {
   campus: 'CHUNCHEON',
 };
 
+// The renewal cases answer three upstream calls in turn, which the one-response shared stub cannot express.
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -28,7 +29,7 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 function loginRequest() {
-  return new NextRequest('http://localhost/api/auth/login', {
+  return createBffRequest('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'user-agent': 'vitest' },
     body: JSON.stringify({
@@ -40,7 +41,7 @@ function loginRequest() {
 }
 
 function sessionRequest(cookie: string) {
-  return new NextRequest('http://localhost/api/auth/session/resolve', {
+  return createBffRequest('/api/auth/session/resolve', {
     method: 'POST',
     headers: { Cookie: cookie, 'user-agent': 'vitest' },
   });
@@ -62,10 +63,7 @@ describe('auth BFF reconsent mark', () => {
   });
 
   it('login BFF는 재동의 대기 로그인 성공의 reconsentRequired: true를 browser body로 넘기고 token은 cookie로만 둔다', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => jsonResponse(loginSuccess({ reconsentRequired: true }))),
-    );
+    stubJsonFetch(loginSuccess({ reconsentRequired: true }));
 
     const response = await postLogin(loginRequest());
 
@@ -77,10 +75,7 @@ describe('auth BFF reconsent mark', () => {
   });
 
   it('login BFF는 대기가 아닌 로그인 성공에 reconsentRequired를 싣지 않는다', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => jsonResponse(loginSuccess())),
-    );
+    stubJsonFetch(loginSuccess());
 
     const response = await postLogin(loginRequest());
 
@@ -91,10 +86,7 @@ describe('auth BFF reconsent mark', () => {
   });
 
   it('login BFF는 표시가 true가 아닌 upstream 응답을 표시로 넘기지 않고 서비스 불가로 답한다', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => jsonResponse(loginSuccess({ reconsentRequired: false }))),
-    );
+    stubJsonFetch(loginSuccess({ reconsentRequired: false }));
 
     const response = await postLogin(loginRequest());
 
@@ -105,10 +97,11 @@ describe('auth BFF reconsent mark', () => {
   });
 
   it('session BFF는 access session 응답의 재동의 표시를 browser 결과로 넘긴다', async () => {
-    const fetchMock = vi.fn(async () =>
-      jsonResponse({ authenticated: true, user: SESSION_USER, reconsentRequired: true }),
-    );
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = stubJsonFetch({
+      authenticated: true,
+      user: SESSION_USER,
+      reconsentRequired: true,
+    });
 
     const response = await resolveSession(sessionRequest(`auth-token=${ACCESS_TOKEN}`));
 
@@ -120,10 +113,7 @@ describe('auth BFF reconsent mark', () => {
   });
 
   it('session BFF는 대기가 아닌 access session 응답에 표시를 싣지 않는다', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => jsonResponse({ authenticated: true, user: SESSION_USER })),
-    );
+    stubJsonFetch({ authenticated: true, user: SESSION_USER });
 
     const response = await resolveSession(sessionRequest(`auth-token=${ACCESS_TOKEN}`));
 

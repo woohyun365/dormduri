@@ -1,5 +1,5 @@
-import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createBffRequest, firstFetchInit, firstFetchInput, stubJsonFetch } from '@/test/bff-route';
 import { GET as listSessions } from '../sessions/route';
 import { DELETE as revokeSession } from '../sessions/[sessionId]/route';
 
@@ -30,27 +30,12 @@ const DEVICE_LIST = {
   ],
 };
 
-function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-function stubFetch(body: unknown, status = 200) {
-  const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
-    jsonResponse(body, status),
-  );
-  vi.stubGlobal('fetch', fetchMock);
-  return fetchMock;
-}
-
 function deviceRequest(
   path: string,
   method: 'GET' | 'DELETE',
   cookie = `auth-token=${ACCESS_TOKEN}`,
 ) {
-  return new NextRequest(`http://localhost${path}`, {
+  return createBffRequest(path, {
     method,
     headers: { Cookie: cookie, 'user-agent': 'vitest' },
   });
@@ -66,23 +51,23 @@ describe('auth device BFF routes', () => {
   });
 
   it('기기 목록은 access cookie를 Bearer로 GET /auth/sessions에 넘기고 목록 contract 그대로 no-store로 답한다', async () => {
-    const fetchMock = stubFetch(DEVICE_LIST);
+    const fetchMock = stubJsonFetch(DEVICE_LIST);
 
     const response = await listSessions(deviceRequest('/api/auth/sessions', 'GET'));
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [input, init] = fetchMock.mock.calls[0]!;
-    expect(String(input)).toBe('http://localhost:4000/auth/sessions');
+    expect(firstFetchInput(fetchMock)).toBe('http://localhost:4000/auth/sessions');
+    const init = firstFetchInit(fetchMock);
     expect(init).toEqual(expect.objectContaining({ method: 'GET', cache: 'no-store' }));
-    expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${ACCESS_TOKEN}`);
-    expect(new Headers(init?.headers).get('cookie')).toBeNull();
+    expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${ACCESS_TOKEN}`);
+    expect(new Headers(init.headers).get('cookie')).toBeNull();
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     await expect(response.json()).resolves.toEqual(DEVICE_LIST);
   });
 
   it('기기 목록 성공 응답이 목록 contract와 다르면 그 body를 넘기지 않고 502로 답한다', async () => {
-    stubFetch({ sessions: [{ id: OTHER_SESSION_ID, userAgent: 'raw agent' }] });
+    stubJsonFetch({ sessions: [{ id: OTHER_SESSION_ID, userAgent: 'raw agent' }] });
 
     const response = await listSessions(deviceRequest('/api/auth/sessions', 'GET'));
 
@@ -95,7 +80,7 @@ describe('auth device BFF routes', () => {
   });
 
   it('기기 목록 거절(재동의 필요 403)은 안전한 오류 field만 같은 status로 넘긴다', async () => {
-    stubFetch(
+    stubJsonFetch(
       {
         success: false,
         statusCode: 403,
@@ -117,7 +102,7 @@ describe('auth device BFF routes', () => {
   });
 
   it('기기 목록 upstream 5xx는 서비스 불가 503으로 답한다', async () => {
-    stubFetch({ success: false, code: 'INTERNAL' }, 500);
+    stubJsonFetch({ success: false, code: 'INTERNAL' }, 500);
 
     const response = await listSessions(deviceRequest('/api/auth/sessions', 'GET'));
 
@@ -129,7 +114,7 @@ describe('auth device BFF routes', () => {
   });
 
   it('다른 기기 종료는 그 session id로 DELETE /auth/sessions/:id를 Bearer와 함께 부르고 결과를 no-store로 넘긴다', async () => {
-    const fetchMock = stubFetch({ success: true });
+    const fetchMock = stubJsonFetch({ success: true });
 
     const response = await revokeSession(
       deviceRequest(`/api/auth/sessions/${OTHER_SESSION_ID}`, 'DELETE'),
@@ -137,11 +122,13 @@ describe('auth device BFF routes', () => {
     );
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [input, init] = fetchMock.mock.calls[0]!;
-    expect(String(input)).toBe(`http://localhost:4000/auth/sessions/${OTHER_SESSION_ID}`);
+    expect(firstFetchInput(fetchMock)).toBe(
+      `http://localhost:4000/auth/sessions/${OTHER_SESSION_ID}`,
+    );
+    const init = firstFetchInit(fetchMock);
     expect(init).toEqual(expect.objectContaining({ method: 'DELETE', cache: 'no-store' }));
-    expect(init?.body).toBeUndefined();
-    expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${ACCESS_TOKEN}`);
+    expect(init.body).toBeUndefined();
+    expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${ACCESS_TOKEN}`);
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     await expect(response.json()).resolves.toEqual({ success: true });
@@ -150,7 +137,7 @@ describe('auth device BFF routes', () => {
   it.each(['..', 'not-a-session', '..%2Flogout', `${OTHER_SESSION_ID}/extra`])(
     '다른 기기 종료는 session id가 아닌 경로 값(%s)을 upstream에 넘기지 않고 400으로 답한다',
     async (sessionId) => {
-      const fetchMock = stubFetch({ success: true });
+      const fetchMock = stubJsonFetch({ success: true });
 
       const response = await revokeSession(
         deviceRequest('/api/auth/sessions/x', 'DELETE'),
@@ -169,7 +156,7 @@ describe('auth device BFF routes', () => {
   );
 
   it('다른 기기 종료 거절(현재 기기 409)은 안전한 오류 field만 같은 status로 넘긴다', async () => {
-    stubFetch(
+    stubJsonFetch(
       {
         success: false,
         statusCode: 409,
