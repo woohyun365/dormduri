@@ -335,13 +335,13 @@ target을 고른 run은 Docs-only가 아니라 API-only로 센다.
 
 Rollout budget:
 
-| 분류                |    p95 목표 |
-| ------------------- | ----------: |
-| Web-only            |     5m 이하 |
-| API-only            |     5m 이하 |
-| Shared/root fan-out |     8m 이하 |
-| Docs-only           | 1m 30s 이하 |
-| Agent workflow      |     6m 이하 |
+| 분류                | p95 목표 |
+| ------------------- | -------: |
+| Web-only            |  5m 이하 |
+| API-only            |  5m 이하 |
+| Shared/root fan-out |  8m 이하 |
+| Docs-only           |  3m 이하 |
+| Agent workflow      |  8m 이하 |
 
 Job-rounded billed-minute advisory budget:
 
@@ -351,25 +351,35 @@ Job-rounded billed-minute advisory budget:
 | API-only            | 15 minutes |
 | Web-only            | 15 minutes |
 | Infra-only          | 10 minutes |
-| Docs/config/tooling |  5 minutes |
-| Agent workflow      | 13 minutes |
+| Docs/config/tooling |  6 minutes |
+| Agent workflow      | 14 minutes |
 
 Product 영역이 없는 PR(Docs-only, Docs/config/tooling, Agent workflow)은 plan, governance job의 repository policy·repository
 tools·agent workflow 행, CI summary를 실행한다(pull request에서는 Lifecycle gate도). project 안 code(agent test `scripts/ci/agents/**`,
 `scripts/ci/**` 같은 도구 project)를 바꾸면 project graph 경계 검사만 든 static `e2e` 행이, project 설정(`package.json`·`project.json`)을
 바꾸면 그 project를 image workspace closure에 둔 app의 Dockerfile workspace 검사(그 app 행)와 infra 행(`infra-tests`·`infra-checks`)이,
-infra가 읽는 문서를 바꾸면 그 infra 행이 더해진다. 행 선택이 비슷하므로 Agent workflow 분류는 변경
+infra가 읽는 문서·설정(`renovate.json` 등)이나 infra 구성 요소가 import하는 도구 project(예: `scripts/artifacts`)의 test 밖
+파일을 바꾸면 그 infra 행이 더해진다. 행 선택이 비슷하므로 Agent workflow 분류는 변경
 경로로 고른다: agent 지침·adapter·script·test·host 설정을 바꾼 PR이다. 성능 collector의 surface는 영역 기준이라 이 셋을
 `docs-config-tooling-only`로 묶는다. 그래서 Agent workflow 예산은 collector의 advisory budget fixture에 두지 않고 분류별 표본으로
 판정한다. 옛 선의 agent-only 표본 14개는 [CI baseline](../../evidence/ci/monorepo-ci-baseline.md)이, classify store 복원을 뺀 뒤의
 옛 job 그래프 표본(classify·Agent workflow gate 몫)과 새 job 그래프 표본은
 [Actions cache와 Nx affected evidence](../../evidence/ci/actions-cache-and-nx-affected-evidence.md) §6·§7이 가진다. 위 Agent
-workflow 값(wall 6m, job 분 올림 합 13분)은 새 job 그래프(plan, governance 행과 위에서 더해지는 행, Lifecycle gate, CI
-summary)에서 product 영역이 없는 PR 표본 3 run(wall 357·240·129s, 분 올림 합 13·9·6분)의 최댓값을 올린 회귀 방지선이고, 이 wall은
-run 생성부터 마지막 job 끝까지다. 표본 10개 전이라 p95를 게시하지 않고, 10개가 모이면 같은 정의로 p95를 다시 쓴다. 세 run의
-중앙값(240s·9분)은 옛 job 그래프(classify, Repository policy gate, Agent workflow gate)의 같은 모양 표본 셋 중앙값(279s·14분)보다
-짧다. 옛 선(wall 4m, 분 올림 합 7분)은 옛 job 그래프의 agent-only 표본 14개 p95였고, 그 wall은 첫 job 시작부터 마지막 job
-끝까지였다. Agent workflow 행 자체의 길이는 이 선이 아니라 agent test를 나누는 별도 후속 작업이 줄인다.
+workflow 값(wall 8m, job 분 올림 합 14분)은 새 job 그래프(plan, governance 행과 위에서 더해지는 행, Lifecycle gate, CI
+summary)에서 Agent workflow PR 표본 16 run의 nearest-rank p95(wall 477s, 분 올림 합 14분)를 분 단위로 올린 회귀 방지선이고, 이 wall은
+run 생성부터 마지막 job 끝까지다. 표본은 바꾼 경로에 product 영역(`apps/`·`packages/`·`e2e/`·`infra/`·`nx.json`·`pnpm-*`)이 없는 PR
+run 가운데 문서만 바꾼 run을 뺀 것이고, 분류되지 않은 경로 때문에 모든 행을 돈 fail-open run과 일부 job만 다시 돈 재실행 attempt는
+넣지 않는다. 16 run의 중앙값은 wall 288s·분 올림 합 12분이다. 문서만 바꾼 4 run을 더한 product 영역 없는 PR 20 run(p95 376s·14분)의
+중앙값(265s·11.5분)은 옛 job 그래프(classify, Repository policy gate, Agent workflow gate)의 같은 모양 표본 셋 중앙값(279s·14분)보다
+짧다. 그 전 선(wall 6m, 분 올림 합 13분)은 새 job 그래프 표본 3 run의 최댓값이었고, 옛 선(wall 4m, 분 올림 합 7분)은 옛 job 그래프의
+agent-only 표본 14개 p95였으며 그 wall은 첫 job 시작부터 마지막 job 끝까지였다. Agent workflow 행 자체의 길이는 이 선이 아니라 agent
+test를 나누는 별도 후속 작업이 줄인다.
+
+Docs-only wall(3m)과 Docs/config/tooling 분(6분)은 바꾼 경로가 모두 `docs/`인 PR 표본 4 run(wall 125~141s, 분 올림 합 모두
+6분)의 최댓값을 분 단위로 올린 값이다. 새 job 그래프에서는 문서만 바꾼 PR도 plan, governance 세 행, Lifecycle gate, CI summary의
+6 job을 돌고 job마다 1분 이상으로 올림되므로 분 올림 합이 6분보다 작아지지 않는다. Collector의 advisory budget fixture
+`docs-config-tooling-only`도 같은 값(wall p95 180초, 분 올림 합 p95 6분)이다. 그 cohort에는 영역 기준으로 Agent workflow PR도 들어가
+이 값을 넘을 수 있고, 그 PR은 위 Agent workflow 값으로 판정한다.
 
 Runner minutes도 함께 본다. Job split으로 wall time이 줄어도 total runner minutes가 증가하면 자동 채택하지 않는다. 행·profile 구조의
 상한은 모든 행을 돈 PR run 표본 3 run 이상의 job 분 올림 합 중앙값 52분이다(옛 lane 구조에서 모든 lane을 돈 PR 표본 넷의 중앙값 48의 +10%, 설계 목표는
