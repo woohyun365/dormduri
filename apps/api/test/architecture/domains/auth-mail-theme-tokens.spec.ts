@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AUTH_MAIL_THEME, type AuthMailColors, type AuthMailTheme } from './auth-mail-theme.js';
+import {
+  AUTH_MAIL_THEME,
+  type AuthMailColors,
+  type AuthMailTheme,
+} from '../../../src/auth/mail/auth-mail-theme.js';
 
 // The mail cannot read CSS variables, so AUTH_MAIL_THEME copies the Web token values. This test reads
 // the generated token CSS and fails when a token the mail uses changes until the copy follows it.
@@ -36,7 +40,10 @@ function tokenBlock(css: string, selector: string): Record<string, string> {
   expect(start, `${selector} block`).toBeGreaterThanOrEqual(0);
   const body = css.slice(start, css.indexOf('\n}\n', start));
   return Object.fromEntries(
-    [...body.matchAll(/^\s*(--[\w-]+):\s*([^;]+);$/gmu)].map((match) => [match[1], match[2]]),
+    [...body.matchAll(/^\s*(--[\w-]+):\s*([^;]+);$/gmu)].map((match): [string, string] => [
+      match[1] ?? '',
+      match[2] ?? '',
+    ]),
   );
 }
 

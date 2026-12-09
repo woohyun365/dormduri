@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { EmailSender } from '../../../../src/auth/adapters/email/email-sender.interface.js';
 import { SesEmailSenderError } from '../../../../src/auth/adapters/email/ses-email-error.js';
 import {
   parseAuthSesSmokeArgs,
@@ -100,9 +101,14 @@ describe('auth SES sandbox smoke', () => {
 
   it('세 종류를 차례로 보내고 결과에 수신자와 code를 남기지 않는다', async () => {
     const sender = {
-      sendVerificationCode: vi.fn().mockResolvedValue({ providerMessageId: 'm-1' }),
-      sendPasswordResetCode: vi.fn().mockResolvedValue({ providerMessageId: 'm-2' }),
+      sendVerificationCode: vi
+        .fn<EmailSender['sendVerificationCode']>()
+        .mockResolvedValue({ providerMessageId: 'm-1' }),
+      sendPasswordResetCode: vi
+        .fn<EmailSender['sendPasswordResetCode']>()
+        .mockResolvedValue({ providerMessageId: 'm-2' }),
       sendPasswordChanged: vi.fn().mockResolvedValue({ providerMessageId: null }),
+      sendLegalRevisionNotice: vi.fn(),
     };
 
     const result = await runAuthSesSandboxSmoke({
@@ -145,6 +151,7 @@ describe('auth SES sandbox smoke', () => {
           new SesEmailSenderError('MESSAGE_REJECTED', 'raw provider detail', false),
         ),
       sendPasswordChanged: vi.fn(),
+      sendLegalRevisionNotice: vi.fn(),
     };
 
     const result = await runAuthSesSandboxSmoke({

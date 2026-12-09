@@ -6,11 +6,13 @@ import {
 } from '@aws-sdk/client-sesv2';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
+import { legalRevisionNoticeMailInput } from '../../mail/auth-mail-legal-notice.js';
 import { renderAuthMail, type RenderedAuthMail } from '../../mail/auth-mail-render.js';
 import emailConfig from './email.config.js';
 import type {
   EmailSendReceipt,
   EmailSender,
+  LegalRevisionNoticeMailInput,
   PasswordChangedMailInput,
   PasswordResetMailInput,
   VerificationCodeMailInput,
@@ -66,6 +68,12 @@ export class SesEmailSenderService implements EmailSender {
   async sendPasswordChanged(input: PasswordChangedMailInput): Promise<EmailSendReceipt> {
     return this.sendEmail(
       buildPasswordChangedEmailInput(input, resolveSesEmailConfig(this.settings)),
+    );
+  }
+
+  async sendLegalRevisionNotice(input: LegalRevisionNoticeMailInput): Promise<EmailSendReceipt> {
+    return this.sendEmail(
+      buildLegalRevisionNoticeEmailInput(input, resolveSesEmailConfig(this.settings)),
     );
   }
 
@@ -153,6 +161,25 @@ export function buildPasswordChangedEmailInput(
     config,
     correlationId: input.correlationId,
     mailKind: 'PASSWORD_CHANGED',
+  });
+}
+
+export function buildLegalRevisionNoticeEmailInput(
+  input: LegalRevisionNoticeMailInput,
+  config: ResolvedSesEmailConfig,
+): SendEmailCommandInput {
+  return buildSimpleEmailInput({
+    toEmail: input.email,
+    mail: renderAuthMail(
+      legalRevisionNoticeMailInput({
+        documentKind: input.documentKind,
+        appliesFrom: input.appliesFrom,
+        changeSummary: input.changeSummary,
+      }),
+    ),
+    config,
+    correlationId: input.correlationId,
+    mailKind: 'LEGAL_REVISION_NOTICE',
   });
 }
 

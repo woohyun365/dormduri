@@ -421,7 +421,7 @@ describe('backoffice legal publication (OA-R9)', () => {
     );
   });
 
-  it('refuses significant versions but approves a reconsent version while a member can receive mail', async () => {
+  it('approves significant versions, with or without reconsent, while a member can receive mail', async () => {
     expect(
       (
         await publish('PERSONAL_DATA_COLLECTION_USE_CONSENT', {
@@ -437,29 +437,25 @@ describe('backoffice legal publication (OA-R9)', () => {
       [userId, `${userId}@member.test`],
     );
     try {
-      // A privacy policy never asks for reconsent: the significant class alone needs zero members.
-      const privacy = await publish('PRIVACY_POLICY', {
-        noticeClass: 'SIGNIFICANT',
-        proposedEffectiveDate: addDays(today, 30),
-      });
-      expect(privacy.check).toEqual({ ok: false, reason: 'members_exist' });
-      expect(privacy.decision.status).toBe(409);
-      await cancel(privacy.request).expect(200);
+      // The user API mails the revision notice to the members during the notice period (LB-R10). The
+      // request is cancelled after its check, because the withdrawal test below schedules its own privacy
+      // policy versions.
+      const privacy = await requestPublish(
+        await createDraft('PRIVACY_POLICY', {
+          noticeClass: 'SIGNIFICANT',
+          proposedEffectiveDate: addDays(today, 30),
+        }),
+      );
+      expect((await detailOf(privacy)).check).toEqual({ ok: true });
+      await cancel(privacy).expect(200);
+      // The reconsent gate holds back a member who owes reconsent until they consent (LB-R11).
       const significant = await publish('PERSONAL_DATA_COLLECTION_USE_CONSENT', {
         noticeClass: 'SIGNIFICANT',
         consentRequired: true,
         proposedEffectiveDate: addDays(today, 30),
       });
-      expect(significant.check).toEqual({ ok: false, reason: 'members_exist' });
-      expect(significant.decision.status).toBe(409);
-      await cancel(significant.request).expect(200);
-      // A general version that asks for reconsent is approved with members: the user API gate holds them back.
-      const reconsent = await publish('PERSONAL_DATA_COLLECTION_USE_CONSENT', {
-        consentRequired: true,
-        proposedEffectiveDate: addDays(today, 7),
-      });
-      expect(reconsent.check).toEqual({ ok: true });
-      expect(reconsent.decision.status).toBe(200);
+      expect(significant.check).toEqual({ ok: true });
+      expect(significant.decision.status).toBe(200);
     } finally {
       await sandbox.admin.query(`DELETE FROM ${sandbox.table('User')} WHERE "id" = $1`, [userId]);
     }

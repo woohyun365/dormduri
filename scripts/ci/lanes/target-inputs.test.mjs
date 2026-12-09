@@ -361,7 +361,8 @@ test('every image surface shape selects the infra tasks that check the image inv
 
 const WEB_STORYBOOK_TASKS = ['web:ci:storybook:build', 'web:ci:storybook:visual'];
 // The API auth mail keeps a copy of the light token values and its unit test compares the copy with this file
-// (apps/api/src/auth/mail/auth-mail-theme.spec.ts), so of the Storybook paths only this one selects the API tests.
+// (apps/api/test/architecture/domains/auth-mail-theme-tokens.spec.ts), so of the Storybook paths only this one
+// selects the API tests.
 const API_MAIL_TOKEN_SOURCE = 'apps/web/src/styles/tokens/tokens.generated.css';
 
 test('token, screen and Storybook check paths select the Web Storybook targets', () => {

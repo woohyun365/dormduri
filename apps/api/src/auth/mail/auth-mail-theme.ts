@@ -1,8 +1,8 @@
 // The token values the mail HTML uses. Mail HTML cannot read CSS variables, so the renderer takes
 // resolved values. They are the Web light palette and type, radius and spacing tokens
 // (apps/web/src/styles/tokens/tokens.generated.css, `@theme` with `[data-palette='light']`); the
-// mail uses the light palette only. auth-mail-theme.spec.ts compares every value with that file and
-// fails when a token changes until this copy follows it.
+// mail uses the light palette only. test/architecture/domains/auth-mail-theme-tokens.spec.ts compares
+// every value with that file and fails when a token changes until this copy follows it.
 
 export type AuthMailColors = {
   layerBasement: string;

@@ -1,7 +1,8 @@
 // The content of the auth mails, shared by the HTML (M1 코드 카드) and the text part. The
 // verification mails and the password change notice carry no link; the revision notice carries the
-// one link to the new version. The preview line never carries the code (lock screen notifications
-// show it). The footer names the site only (the independent-service notice belongs to the screens).
+// one link to the new version when the document has a public page, and no link otherwise. The
+// preview line never carries the code (lock screen notifications show it). The footer names the site
+// only (the independent-service notice belongs to the screens).
 
 export type AuthMailInput =
   | {
@@ -17,7 +18,8 @@ export type AuthMailInput =
       appliesFrom: string;
       /** The change summary as published (LB-R10); split for display only, never reworded. */
       changeSummary: string;
-      versionUrl: string;
+      /** The new version's public address, or null for a document without a public page. */
+      versionUrl: string | null;
     };
 
 export type AuthMailCode = { label: string; value: string; expiry: string };
@@ -59,6 +61,15 @@ export function formatLegalNoticeDate(value: string): string {
   const [year, month, day] = value.slice(0, 10).split('-');
   if (!year || !month || !day) return value.slice(0, 10);
   return `${year}년 ${Number(month)}월 ${Number(day)}일`;
+}
+
+// The subject particle after a document name: 이 after a final consonant, 가 after a vowel
+// ('개인정보 처리방침이', '개인정보 수집·이용 동의가'). A name that does not end in a Hangul syllable
+// keeps 이.
+export function subjectParticle(name: string): '이' | '가' {
+  const last = name.trimEnd().codePointAt(name.trimEnd().length - 1) ?? 0;
+  if (last < 0xac00 || last > 0xd7a3) return '이';
+  return (last - 0xac00) % 28 === 0 ? '가' : '이';
 }
 
 // The Legal screen splits a change summary the same way (text before the marker, then one item per
@@ -109,15 +120,19 @@ export function buildAuthMailContent(input: AuthMailInput): AuthMailContent {
         footer,
       };
     case 'LEGAL_REVISION_NOTICE': {
-      const line = `${formatLegalNoticeDate(input.appliesFrom)}부터 ${input.documentName}이 바뀝니다.`;
+      const changes = `${input.documentName}${subjectParticle(input.documentName)} 바뀝니다`;
+      const line = `${formatLegalNoticeDate(input.appliesFrom)}부터 ${changes}.`;
       return {
         subject: `[돔두리] ${input.documentName} 변경 안내`,
         preheader: line,
-        title: `${input.documentName}이 바뀝니다`,
+        title: changes,
         lead: [line],
         code: null,
         summary: splitChangeSummary(input.changeSummary),
-        action: { label: `새 ${input.documentName} 보기`, url: input.versionUrl },
+        action:
+          input.versionUrl === null
+            ? null
+            : { label: `새 ${input.documentName} 보기`, url: input.versionUrl },
         safety: [],
         footer,
       };
@@ -125,8 +140,8 @@ export function buildAuthMailContent(input: AuthMailInput): AuthMailContent {
   }
 }
 
-// The text part sent with the HTML: the same blocks in order, the revision notice's link, and the
-// footer.
+// The text part sent with the HTML: the same blocks in order, the revision notice's link when it
+// has one, and the footer.
 export function renderAuthMailText(content: AuthMailContent): string {
   const blocks: string[][] = [content.lead];
   if (content.code)

@@ -129,7 +129,8 @@ API runtime role 또는 deploy-time credential에는 최소한 아래 권한만 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts \
   src/auth/mail/auth-mail-render.spec.ts \
-  src/auth/mail/auth-mail-theme.spec.ts \
+  src/auth/mail/auth-mail-legal-notice.spec.ts \
+  test/architecture/domains/auth-mail-theme-tokens.spec.ts \
   src/auth/adapters/email/ses-email-sender.service.spec.ts \
   src/auth/adapters/email/ses-email-error.spec.ts \
   src/auth/adapters/email/email-sender.provider.spec.ts \

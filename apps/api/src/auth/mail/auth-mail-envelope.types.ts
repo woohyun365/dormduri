@@ -1,4 +1,5 @@
 import type { AuthMailKind } from '@repo/database/enums';
+import type { LegalDocumentKind } from '@repo/legal-contract';
 
 export type VerificationAuthMailEnvelope = {
   schemaVersion: 1;
@@ -14,7 +15,22 @@ export type PasswordChangedAuthMailEnvelope = {
   email: string;
 };
 
-export type AuthMailEnvelope = VerificationAuthMailEnvelope | PasswordChangedAuthMailEnvelope;
+export type LegalRevisionNoticeAuthMailEnvelope = {
+  schemaVersion: 1;
+  mailKind: 'LEGAL_REVISION_NOTICE';
+  email: string;
+  /** The approved version the notice is for; the dispatcher skips the mail once it is withdrawn. */
+  legalVersionId: string;
+  documentKind: LegalDocumentKind;
+  /** Effective date, YYYY-MM-DD (KST). */
+  appliesFrom: string;
+  changeSummary: string;
+};
+
+export type AuthMailEnvelope =
+  | VerificationAuthMailEnvelope
+  | PasswordChangedAuthMailEnvelope
+  | LegalRevisionNoticeAuthMailEnvelope;
 
 export type EncryptedAuthMailEnvelope = {
   payloadCiphertext: Buffer;

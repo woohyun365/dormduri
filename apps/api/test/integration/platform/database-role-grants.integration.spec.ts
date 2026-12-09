@@ -717,48 +717,83 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       });
     });
 
-    it('backoffice LOGIN user는 회원 수 view의 수 하나만 읽고 사용자 table에는 닿지 않는다', async () => {
-      const activeUserId = randomUUID();
-      const deletedUserId = randomUUID();
-      try {
-        for (const [id, deletedAt] of [
-          [activeUserId, null],
-          [deletedUserId, new Date('2026-11-01T00:00:00.000Z')],
-        ] as const) {
-          await admin.query(
-            `INSERT INTO ${table('User')} ("id", "email", "emailNormalized", "passwordHash", "gender", "campus", "deletedAt") VALUES ($1, $2, $2, 'argon2id-hash', 'M', 'CHUNCHEON', $3)`,
-            [id, `${id}@user.invalid`, deletedAt],
-          );
-        }
-        await withLogin(INTEGRATION_LOGIN_USERS.backoffice, async (client) => {
-          const result = await client.query<{ recipientCount: number }>(
-            `SELECT * FROM ${table('LegalNoticeRecipientCount')}`,
-          );
-          expect(result.fields.map((field) => field.name)).toEqual(['recipientCount']);
-          expect(result.rows).toEqual([{ recipientCount: 1 }]);
-          for (const sql of [
-            `SELECT 1 FROM ${table('User')} LIMIT 1`,
-            `SELECT "deletedAt" FROM ${table('User')} LIMIT 1`,
-          ]) {
-            await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
-          }
-        });
-        for (const login of [
-          INTEGRATION_LOGIN_USERS.runtime,
-          INTEGRATION_LOGIN_USERS.retentionWorker,
-          INTEGRATION_LOGIN_USERS.retentionDisclosure,
-          INTEGRATION_LOGIN_USERS.backofficeRetention,
+    it('개정 안내 기록은 runtime만 더하고 아무도 고치거나 지우지 못하며 backoffice는 회원 수 view 없이 사용자 table에 닿지 않는다', async () => {
+      const notice = table('LegalRevisionNotice');
+      await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
+        await expect(client.query(`SELECT 1 FROM ${notice} LIMIT 1`)).resolves.toBeDefined();
+        await expect(
+          client.query(`INSERT INTO ${notice} ("legalVersionId") SELECT 'x' WHERE false`),
+        ).resolves.toMatchObject({ rowCount: 0 });
+        for (const sql of [
+          `UPDATE ${notice} SET "recipientCount" = "recipientCount" WHERE false`,
+          `DELETE FROM ${notice} WHERE false`,
         ]) {
-          await withLogin(login, async (client) => {
-            await expect(
-              client.query(`SELECT * FROM ${table('LegalNoticeRecipientCount')}`),
-              login.user,
-            ).rejects.toThrow(/permission denied/u);
-          });
+          await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
         }
+      });
+      for (const login of [
+        INTEGRATION_LOGIN_USERS.retentionWorker,
+        INTEGRATION_LOGIN_USERS.retentionDisclosure,
+        INTEGRATION_LOGIN_USERS.backoffice,
+        INTEGRATION_LOGIN_USERS.backofficeRetention,
+      ]) {
+        await withLogin(login, async (client) => {
+          await expect(client.query(`SELECT 1 FROM ${notice} LIMIT 1`), login.user).rejects.toThrow(
+            /permission denied/u,
+          );
+        });
+      }
+      // The member count view the significant-version check read is gone with that check.
+      await withLogin(INTEGRATION_LOGIN_USERS.backoffice, async (client) => {
+        await expect(
+          client.query(`SELECT * FROM ${table('LegalNoticeRecipientCount')}`),
+        ).rejects.toThrow(/does not exist/u);
+        for (const sql of [
+          `SELECT 1 FROM ${table('User')} LIMIT 1`,
+          `SELECT "deletedAt" FROM ${table('User')} LIMIT 1`,
+        ]) {
+          await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
+        }
+      });
+      // One row per existing version, with a count that is not negative.
+      const versionId = randomUUID();
+      await admin.query(
+        `INSERT INTO ${table('LegalDocumentVersion')}
+           ("id", "kind", "version", "title", "summaryItems", "sections", "changeSummary", "noticeClass",
+            "effectiveDate", "contentDigest", "publishedAt")
+         VALUES ($1, 'AGE_14_OR_ABOVE_NOTICE', $1, '확인', '["요약"]', '[]', '변경 요약', 'INITIAL',
+            '2026-06-22', $2, '2026-06-22T00:00:00.000Z')`,
+        [versionId, 'b'.repeat(64)],
+      );
+      try {
+        await expect(
+          admin.query(`INSERT INTO ${notice} ("legalVersionId", "recipientCount") VALUES ($1, 0)`, [
+            randomUUID(),
+          ]),
+        ).rejects.toThrow(
+          /violates foreign key constraint "LegalRevisionNotice_legalVersionId_fkey"/u,
+        );
+        await expect(
+          admin.query(
+            `INSERT INTO ${notice} ("legalVersionId", "recipientCount") VALUES ($1, -1)`,
+            [versionId],
+          ),
+        ).rejects.toThrow(/violates check constraint "LegalRevisionNotice_recipientCount_check"/u);
+        await admin.query(
+          `INSERT INTO ${notice} ("legalVersionId", "recipientCount") VALUES ($1, 0)`,
+          [versionId],
+        );
+        await expect(
+          admin.query(`INSERT INTO ${notice} ("legalVersionId", "recipientCount") VALUES ($1, 2)`, [
+            versionId,
+          ]),
+        ).rejects.toThrow(
+          /duplicate key value violates unique constraint "LegalRevisionNotice_pkey"/u,
+        );
       } finally {
-        await admin.query(`DELETE FROM ${table('User')} WHERE "id" = ANY($1::text[])`, [
-          [activeUserId, deletedUserId],
+        await admin.query(`DELETE FROM ${notice} WHERE "legalVersionId" = $1`, [versionId]);
+        await admin.query(`DELETE FROM ${table('LegalDocumentVersion')} WHERE "id" = $1`, [
+          versionId,
         ]);
       }
     });

@@ -213,6 +213,17 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       '재동의는 대기 판 확인과 AGREE 기록이 함께 완료되어야 하고, 같은 회원의 동시 제출은 하나만 기록된다.',
   }),
   entry({
+    path: 'src/legal/commands/legal-revision-notice.command.ts',
+    owner: 'legal',
+    coverageClass: 'concurrency-race',
+    coverageRefs: [
+      'src/lifecycle/adapters/lifecycle-sweep-tasks.adapter.spec.ts',
+      'test/integration/legal/legal-revision-notice.integration.spec.ts',
+    ],
+    rationale:
+      '개정 안내는 판마다 회원 메일 outbox 행과 안내 기록 한 행이 함께 완료되어야 하고, 동시 sweep도 한 판에 한 번만 대기열에 넣는다.',
+  }),
+  entry({
     path: 'src/matches/active/commands/cancel-unmatch-request.command.ts',
     owner: 'matches/active',
     coverageClass: 'concurrency-race',

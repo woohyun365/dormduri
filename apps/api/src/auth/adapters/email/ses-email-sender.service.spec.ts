@@ -5,6 +5,7 @@ import emailConfig from './email.config.js';
 import { SesEmailSenderError } from './ses-email-error.js';
 import {
   SesEmailSenderService,
+  buildLegalRevisionNoticeEmailInput,
   buildPasswordChangedEmailInput,
   buildPasswordResetEmailInput,
   buildVerificationCodeEmailInput,
@@ -177,6 +178,95 @@ describe('SesEmailSenderService', () => {
       Value: 'PASSWORD_CHANGED',
     });
     expect(commandInput.Content?.Simple?.Body?.Text?.Data).not.toMatch(/인증 코드/u);
+  });
+
+  describe('legal revision notice', () => {
+    const notice = {
+      email: 'student@kangwon.ac.kr',
+      appliesFrom: '2026-09-01',
+      changeSummary: '처리 위탁을 정리했습니다. 주요 변경: 발송 결과 알림 위탁을 더했다.',
+      correlationId: 'notice-1',
+    };
+    const htmlOf = (input: ReturnType<typeof buildLegalRevisionNoticeEmailInput>) =>
+      input.Content?.Simple?.Body?.Html?.Data ?? '';
+    const textOf = (input: ReturnType<typeof buildLegalRevisionNoticeEmailInput>) =>
+      input.Content?.Simple?.Body?.Text?.Data ?? '';
+
+    it.each([
+      ['TERMS_OF_SERVICE', '이용약관', 'https://dormduri.com/terms?version=2026-09-01'],
+      ['PRIVACY_POLICY', '개인정보 처리방침', 'https://dormduri.com/privacy?version=2026-09-01'],
+    ] as const)(
+      '%s carries the one link to the version page, no image and no tracking setting',
+      (documentKind, name, url) => {
+        const commandInput = buildLegalRevisionNoticeEmailInput(
+          { ...notice, documentKind },
+          resolveSesEmailConfig(settings),
+        );
+        const html = htmlOf(commandInput);
+        const text = textOf(commandInput);
+
+        expect(commandInput.Content?.Simple?.Subject?.Data).toBe(`[돔두리] ${name} 변경 안내`);
+        expect([...html.matchAll(/href="([^"]*)"/gu)].map((match) => match[1])).toEqual([url]);
+        expect(html).toContain(`>새 ${name} 보기</a>`);
+        expect(html).not.toMatch(/<img|<link|url\(/iu);
+        expect(text.match(/https?:\/\/\S+/gu)).toEqual([url]);
+        expect(text).toContain(`2026년 9월 1일부터 ${name}이 바뀝니다.`);
+        expect(commandInput.EmailTags).toEqual([
+          { Name: 'auth-mail-kind', Value: 'LEGAL_REVISION_NOTICE' },
+          { Name: 'auth-outbox-id', Value: 'notice-1' },
+        ]);
+        expect(Object.keys(commandInput).sort()).toEqual([
+          'ConfigurationSetName',
+          'Content',
+          'Destination',
+          'EmailTags',
+          'FromEmailAddress',
+          'ReplyToAddresses',
+        ]);
+      },
+    );
+
+    it.each([
+      ['PERSONAL_DATA_COLLECTION_USE_CONSENT', '개인정보 수집·이용 동의가 바뀝니다'],
+      ['AGE_14_OR_ABOVE_NOTICE', '만 14세 이상 확인이 바뀝니다'],
+    ] as const)(
+      '%s has no public page, so the same words go without a link (%s)',
+      (documentKind, title) => {
+        const commandInput = buildLegalRevisionNoticeEmailInput(
+          { ...notice, documentKind },
+          resolveSesEmailConfig(settings),
+        );
+        const html = htmlOf(commandInput);
+        const text = textOf(commandInput);
+
+        expect(html).toContain(`>${title}</p>`);
+        expect(html).toContain(`>2026년 9월 1일부터 ${title}.</p>`);
+        expect(html).toContain('>발송 결과 알림 위탁을 더했다.</li>');
+        expect(html).not.toMatch(/<a[\s>]|href=|<img|<link|url\(/iu);
+        expect(text).not.toMatch(/https?:|보기/iu);
+        expect(text).toContain(`2026년 9월 1일부터 ${title}.`);
+      },
+    );
+
+    it('sends through the client with the mail kind and outbox tags', async () => {
+      const send = vi.fn<SesEmailClient['send']>().mockResolvedValue({
+        MessageId: 'ses-notice-id',
+        $metadata: {},
+      });
+      const service = new SesEmailSenderService(settings, { send });
+
+      await expect(
+        service.sendLegalRevisionNotice({ ...notice, documentKind: 'PRIVACY_POLICY' }),
+      ).resolves.toEqual({ providerMessageId: 'ses-notice-id' });
+      const [command] = send.mock.calls[0] ?? [];
+      expect(command?.input).toMatchObject({
+        Destination: { ToAddresses: ['student@kangwon.ac.kr'] },
+        EmailTags: [
+          { Name: 'auth-mail-kind', Value: 'LEGAL_REVISION_NOTICE' },
+          { Name: 'auth-outbox-id', Value: 'notice-1' },
+        ],
+      });
+    });
   });
 
   it('throws CONFIG_INVALID when SES config is incomplete', async () => {

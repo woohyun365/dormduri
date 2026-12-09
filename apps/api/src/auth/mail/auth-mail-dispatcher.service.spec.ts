@@ -14,6 +14,7 @@ const event = {
   payloadIv: new Uint8Array([2]),
   payloadAuthTag: new Uint8Array([3]),
   keyVersion: 'test-v1',
+  availableAt: new Date('2026-07-29T23:59:48.000Z'),
   createdAt: new Date('2026-07-29T23:59:48.000Z'),
   expiresAt: new Date('2026-07-30T00:10:00.000Z'),
   attemptCount: 1,
@@ -29,6 +30,9 @@ function createFixture(
 ) {
   const prisma = {
     getDatabaseNow: vi.fn().mockResolvedValue(now),
+    legalDocumentVersion: {
+      findUnique: vi.fn().mockResolvedValue({ withdrawnAt: null }),
+    },
   };
   const envelopeReader = {
     decrypt: vi.fn().mockReturnValue({
@@ -50,6 +54,7 @@ function createFixture(
     sendVerificationCode: vi.fn(),
     sendPasswordResetCode: vi.fn().mockResolvedValue({ providerMessageId: 'ses-1' }),
     sendPasswordChanged: vi.fn(),
+    sendLegalRevisionNotice: vi.fn().mockResolvedValue({ providerMessageId: 'ses-3' }),
   };
   const settings = {
     mailDispatcherEnabled,
@@ -179,6 +184,7 @@ describe('AuthMailDispatcherService', () => {
       {
         ...event,
         id: 'mail-older',
+        availableAt: new Date('2026-07-29T23:59:30.000Z'),
         createdAt: new Date('2026-07-29T23:59:30.000Z'),
       },
     ]);
@@ -187,6 +193,112 @@ describe('AuthMailDispatcherService', () => {
 
     expect(metrics.recordOutboxLag).toHaveBeenCalledOnce();
     expect(metrics.recordOutboxLag).toHaveBeenCalledWith(30);
+  });
+
+  it('lag은 만든 시각이 아니라 보낼 수 있게 된 시각(availableAt)부터 센다', async () => {
+    const { service, repository, metrics } = createFixture(1_000);
+    // A revision notice mail queued ten minutes ago that became available five seconds ago.
+    repository.claimBatch.mockResolvedValue([
+      {
+        ...event,
+        availableAt: new Date('2026-07-29T23:59:55.000Z'),
+        createdAt: new Date('2026-07-29T23:50:00.000Z'),
+      },
+    ]);
+
+    await service.dispatchOnce(now);
+
+    expect(metrics.recordOutboxLag).toHaveBeenCalledWith(5);
+  });
+
+  describe('개정 안내 메일', () => {
+    const noticeEvent = {
+      ...event,
+      mailKind: 'LEGAL_REVISION_NOTICE',
+      verificationCodeId: null,
+      purpose: null,
+      expiresAt: new Date('2026-08-31T15:00:00.000Z'),
+    } as const;
+    const noticeEnvelope = {
+      schemaVersion: 1,
+      mailKind: 'LEGAL_REVISION_NOTICE',
+      email: 'student@kangwon.ac.kr',
+      legalVersionId: 'version-1',
+      documentKind: 'PRIVACY_POLICY',
+      appliesFrom: '2026-09-01',
+      changeSummary: '주요 변경: 위탁을 더했다.',
+    } as const;
+
+    it('철회되지 않은 판이면 개정 안내 발송으로 보내고 인증 메일 경로와 같은 결과·지표를 남긴다', async () => {
+      const { service, prisma, repository, emailSender, envelopeReader, metrics } =
+        createFixture(1_000);
+      repository.claimBatch.mockResolvedValue([noticeEvent]);
+      envelopeReader.decrypt.mockReturnValue(noticeEnvelope);
+
+      await expect(service.dispatchOnce(now)).resolves.toMatchObject({
+        claimedCount: 1,
+        acceptedCount: 1,
+      });
+      expect(prisma.legalDocumentVersion.findUnique).toHaveBeenCalledWith({
+        where: { id: 'version-1' },
+        select: { withdrawnAt: true },
+      });
+      expect(emailSender.sendLegalRevisionNotice).toHaveBeenCalledWith({
+        email: 'student@kangwon.ac.kr',
+        documentKind: 'PRIVACY_POLICY',
+        appliesFrom: '2026-09-01',
+        changeSummary: '주요 변경: 위탁을 더했다.',
+        correlationId: 'mail-1',
+      });
+      expect(repository.markAccepted).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ eventId: 'mail-1', providerMessageId: 'ses-3' }),
+      );
+      expect(metrics.recordDispatch).toHaveBeenCalledWith('accepted');
+    });
+
+    it.each([
+      ['철회된 판', { withdrawnAt: new Date('2026-07-29T00:00:00.000Z') }],
+      ['없는 판', null],
+    ])('%s의 안내는 보내지 않고 SUPERSEDED로 끝낸다', async (_label, version) => {
+      const { service, prisma, repository, emailSender, envelopeReader, metrics } =
+        createFixture(1_000);
+      repository.claimBatch.mockResolvedValue([noticeEvent]);
+      envelopeReader.decrypt.mockReturnValue(noticeEnvelope);
+      prisma.legalDocumentVersion.findUnique.mockResolvedValue(version);
+
+      await expect(service.dispatchOnce(now)).resolves.toMatchObject({
+        acceptedCount: 0,
+        supersededCount: 1,
+      });
+      expect(emailSender.sendLegalRevisionNotice).not.toHaveBeenCalled();
+      expect(repository.markSuperseded).toHaveBeenCalledWith(prisma, { eventId: 'mail-1', now });
+      expect(metrics.recordDispatch).toHaveBeenCalledWith('superseded');
+    });
+
+    it('provider 실패는 인증 메일과 같은 실패 결과·지표로 끝낸다', async () => {
+      const { service, repository, emailSender, envelopeReader, metrics } = createFixture(1_000);
+      repository.claimBatch.mockResolvedValue([noticeEvent]);
+      envelopeReader.decrypt.mockReturnValue(noticeEnvelope);
+      emailSender.sendLegalRevisionNotice.mockRejectedValue(
+        new SesEmailSenderError('MESSAGE_REJECTED', 'SES email send failed: MESSAGE_REJECTED'),
+      );
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      try {
+        await expect(service.dispatchOnce(now)).resolves.toMatchObject({ failedCount: 1 });
+      } finally {
+        warn.mockRestore();
+      }
+      expect(repository.markDeliveryFailure).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          eventId: 'mail-1',
+          status: 'FAILED',
+          providerErrorCategory: 'MESSAGE_REJECTED',
+        }),
+      );
+      expect(metrics.recordDispatch).toHaveBeenCalledWith('failed');
+    });
   });
 
   it('provider timeout은 UNKNOWN으로 종료하고 동일 payload를 재시도 상태로 돌리지 않는다', async () => {

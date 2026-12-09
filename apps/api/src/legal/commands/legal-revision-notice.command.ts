@@ -1,0 +1,87 @@
+import { Injectable } from '@nestjs/common';
+import type { LegalDocumentKind } from '@repo/legal-contract';
+import { legalEffectiveInstant } from '@repo/legal-util';
+import type { Prisma } from '@repo/database/client';
+import { PrismaService } from '../../platform/database/prisma.service.js';
+import {
+  findRevisionNoticeDueVersions,
+  isLegalRevisionNoticeLive,
+} from '../queries/legal-revision-notice.query.js';
+
+/** What one version's revision notice mail says (the mail owner renders the name and address). */
+export interface LegalRevisionNoticeMail {
+  readonly legalVersionId: string;
+  readonly documentKind: LegalDocumentKind;
+  /** Effective date, YYYY-MM-DD (KST). */
+  readonly appliesFrom: string;
+  readonly changeSummary: string;
+  /** The effective instant; a mail not sent by then is not sent. */
+  readonly expiresAt: Date;
+}
+
+/**
+ * Queues one notice mail per member in the caller's transaction and returns how many it queued. The
+ * lifecycle sweep passes the auth mail outbox here, so legal does not import auth mail.
+ */
+export type LegalRevisionNoticeMailAppender = (
+  tx: Prisma.TransactionClient,
+  notice: LegalRevisionNoticeMail,
+  now: Date,
+) => Promise<number>;
+
+export interface LegalRevisionNoticeSweepResult {
+  /** Versions whose notice mails this run queued. */
+  noticedVersions: number;
+  /** Notice mails queued, summed over those versions. */
+  queuedMails: number;
+}
+
+/**
+ * The revision notice of approved significant versions (legal-basis LB-R10, D-AST8). Each due version
+ * gets one serializable transaction that checks again that it has no notice row and is not withdrawn,
+ * queues the mails and writes the row whose key is the version id, so two runs that overlap leave one
+ * notice: the loser of a conflict retries, finds the row and queues nothing.
+ */
+@Injectable()
+export class LegalRevisionNoticeCommand {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async queueDueNotices(
+    now: Date,
+    append: LegalRevisionNoticeMailAppender,
+  ): Promise<LegalRevisionNoticeSweepResult> {
+    const result: LegalRevisionNoticeSweepResult = { noticedVersions: 0, queuedMails: 0 };
+    for (const version of await findRevisionNoticeDueVersions(this.prisma, now)) {
+      const queued = await this.prisma.runSerializableTransaction(async (tx) => {
+        const noticed = await tx.legalRevisionNotice.findUnique({
+          where: { legalVersionId: version.id },
+          select: { legalVersionId: true },
+        });
+        if (noticed || !(await isLegalRevisionNoticeLive(tx, version.id))) {
+          return null;
+        }
+        const appliesFrom = version.effectiveDate.toISOString().slice(0, 10);
+        const recipientCount = await append(
+          tx,
+          {
+            legalVersionId: version.id,
+            documentKind: version.kind,
+            appliesFrom,
+            changeSummary: version.changeSummary,
+            expiresAt: legalEffectiveInstant(appliesFrom),
+          },
+          now,
+        );
+        await tx.legalRevisionNotice.create({
+          data: { legalVersionId: version.id, recipientCount, createdAt: now },
+        });
+        return recipientCount;
+      });
+      if (queued !== null) {
+        result.noticedVersions += 1;
+        result.queuedMails += queued;
+      }
+    }
+    return result;
+  }
+}

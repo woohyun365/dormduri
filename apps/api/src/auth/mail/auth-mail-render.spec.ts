@@ -4,6 +4,7 @@ import {
   formatExpiresIn,
   formatLegalNoticeDate,
   splitChangeSummary,
+  subjectParticle,
   type AuthMailInput,
 } from './auth-mail-content.js';
 import { renderAuthMail } from './auth-mail-render.js';
@@ -115,6 +116,23 @@ describe('renderAuthMail', () => {
     );
   });
 
+  it('revision notice of a document without a public page keeps the words and drops the button', () => {
+    const mail = renderAuthMail({
+      ...revisionNotice,
+      documentName: '개인정보 수집·이용 동의',
+      versionUrl: null,
+    });
+
+    expect(mail.subject).toBe('[돔두리] 개인정보 수집·이용 동의 변경 안내');
+    expect(mail.html).toContain('>개인정보 수집·이용 동의가 바뀝니다</p>');
+    expect(mail.html).toContain('>2026년 6월 22일부터 개인정보 수집·이용 동의가 바뀝니다.</p>');
+    expect(mail.html).toContain('>발송 결과 알림 위탁을 더했다.</li>');
+    expect(linksOf(mail.html)).toEqual([]);
+    expect(mail.html).not.toMatch(/<a[\s>]|href=|보기/u);
+    expect(mail.text).not.toMatch(/https?:|보기/u);
+    expect(mail.text.endsWith(`--\n${AUTH_MAIL_SITE_LABEL}`)).toBe(true);
+  });
+
   it('escapes document words and the address in the HTML', () => {
     const mail = renderAuthMail({
       ...revisionNotice,
@@ -148,6 +166,17 @@ describe('auth mail words', () => {
     ['2026', '2026'],
   ])('formatLegalNoticeDate(%s) reads %s', (value, expected) => {
     expect(formatLegalNoticeDate(value)).toBe(expected);
+  });
+
+  it.each([
+    ['이용약관', '이'],
+    ['개인정보 처리방침', '이'],
+    ['개인정보 수집·이용 동의', '가'],
+    ['만 14세 이상 확인', '이'],
+    ['약관 ', '이'],
+    ['Terms', '이'],
+  ] as const)('subjectParticle(%s) reads %s', (name, particle) => {
+    expect(subjectParticle(name)).toBe(particle);
   });
 
   it('keeps a summary without the marker as one lead paragraph', () => {

@@ -111,12 +111,10 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   role 둘만 쓴다: `backoffice_runtime`은 감사를 append만 하고, 보존이 끝난 관리자 기록의 폐기·익명화는 백오피스 host에만 credential이
   있는 `backoffice_retention`이 한다. 사용자 API role 셋은 관리자 table 권한이 없어 공개 ingress 뒤 process가 뚫려도 관리자 기록에
   닿지 않는다. 공개 법적 문서 판은 사용자 table이 아니라 공개 기록이라 `backoffice_runtime`이 초안을 쓰고 판을 더하며 철회 시각만
-  고치고, `app_runtime`은 판 SELECT와 동의 기록 SELECT·INSERT만 갖는다(동의 기록을 고치거나 지우는 code 경로가 없음).
-  `backoffice_runtime`이 사용자 table에서 읽는 값은 중대 변경 판의 승인 검사가 쓰는 회원 수 하나이고(재동의 필요 판도 Owner
-  2026-11-25부터 같은 검사를 쓰다가 사용자 API 재동의 gate([authentication.md AU-R156](../../policies/authentication.md))가 생겨
-  거뒀다), 그 수만 내는 view
-  `LegalNoticeRecipientCount`로 읽는다. 이 view는 소유자 권한으로 돌지만 grant 표에 행이 있고 smoke가 확인하므로, readiness의
-  SECURITY DEFINER 함수를 기각한 이유(grant 표 밖 경로)에 해당하지 않는다. 사용자 table 자체의 권한은 여전히 없다
+  고치고, `app_runtime`은 판 SELECT와 동의 기록 SELECT·INSERT만 갖는다(동의 기록을 고치거나 지우는 code 경로가 없음). 중대
+  변경 판의 개정 안내 메일은 사용자 API가 승인 판을 찾아 회원마다 메일 outbox 행을 만들고, 판마다 안내 기록
+  `LegalRevisionNotice`(판 id·대상 수·만든 시각, 개인정보 없음)를 `app_runtime`의 SELECT·INSERT로 남긴다. `backoffice_runtime`은
+  사용자 table에서 읽는 값이 없다
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
   계정 삭제를 나눠 사용자 table 변경을 runtime transaction으로(두 transaction 사이 실패 때 보존 없이 삭제되거나 그 반대),
   default privilege로 runtime에 새 table DML 자동 부여(RRPD·감사 table이 처음부터 열림), 관리자 기록 폐기·익명화를
@@ -127,13 +125,17 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   (재검토 조건) 폐기·익명화 credential을 따로 둠. 출처 #949, Owner 확인 2026-11-21. 2026-11-21 백오피스 role은 관리자 table만,
   사용자 API runtime은 legal table에 일반 DML. 바꾼 이유: 법적 문서 판을 백오피스가 쓰고 사용자 API는 읽기만 하게 했고(재검토 조건
   "runtime 권한을 table별로 더 좁힐 때"), 중대 변경 승인이 회원 수 하나를 읽음(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야
-  할 때"). 출처 #996, Owner 확인 2026-11-17(회원이 0명일 때만 중대 변경 승인)
+  할 때"). 출처 #996, Owner 확인 2026-11-17(회원이 0명일 때만 중대 변경 승인). 2026-11-21 `backoffice_runtime`이 회원 수만 내는
+  view `LegalNoticeRecipientCount` 하나를 읽음(중대 변경 판은 회원이 0명일 때만 승인, 재동의 필요 판도 Owner 2026-11-25부터 같은
+  검사를 쓰다가 사용자 API 재동의 gate([authentication.md AU-R156](../../policies/authentication.md))가 생겨 거둠). 바꾼 이유:
+  사용자 API가 승인된 중대 판의 개정 안내 메일을 보내 회원 수 검사가 필요 없어져 view·typed SQL·grant 행을 함께 지움. 출처 #721,
+  Owner 확인 2026-12-09
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238)
-- 출처: #237, #238, #862, #886, #949, #996, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
-  백오피스 예산 runtime 5·정리 1·disclosure 1)
+  백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)
 - pack 결정: [db.integrity.role-separation](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityrole-separation)
 
 #### db.integrity.retention-execution

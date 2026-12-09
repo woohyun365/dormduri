@@ -308,7 +308,7 @@ describe('DB role grant table', () => {
             'LegalAcceptanceRecord',
             'LegalDocumentDraft',
             'LegalDocumentVersion',
-            'LegalNoticeRecipientCount',
+            'LegalRevisionNotice',
           ].includes(row.table),
         )
         .map(describeRow)
@@ -323,7 +323,9 @@ describe('DB role grant table', () => {
         'LegalDocumentVersion,app_runtime,SELECT,',
         'LegalDocumentVersion,backoffice_runtime,SELECT INSERT,',
         'LegalDocumentVersion,backoffice_runtime,UPDATE,withdrawnAt updatedAt',
-        'LegalNoticeRecipientCount,backoffice_runtime,SELECT,',
+        // The user API writes one revision notice row per version and never changes it.
+        'LegalRevisionNotice,app_readonly,SELECT,-secret -content',
+        'LegalRevisionNotice,app_runtime,SELECT INSERT,',
       ].sort(),
     );
   });
@@ -375,7 +377,7 @@ describe('DB role grant table', () => {
       'SupportTicket,retention_worker,SELECT,id requesterUserId category status',
     ]);
     // Backoffice roles reach the admin tables; other tables arrive per feature (infra/database/README.md, new role
-    // step). The legal feature adds the legal drafts and versions and the member count view, never "User".
+    // step). The legal feature adds the legal drafts and versions, never "User".
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
@@ -385,7 +387,6 @@ describe('DB role grant table', () => {
       'LegalDocumentVersion,backoffice_runtime,SELECT INSERT,',
       'LegalDocumentVersion,backoffice_runtime,UPDATE,withdrawnAt updatedAt',
       'LegalDocumentDraft,backoffice_runtime,SELECT INSERT UPDATE,',
-      'LegalNoticeRecipientCount,backoffice_runtime,SELECT,',
     ]);
     expect(
       matrix

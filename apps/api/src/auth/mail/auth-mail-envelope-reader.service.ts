@@ -1,10 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { createDecipheriv } from 'node:crypto';
+import { legalDocumentKindSchema } from '@repo/legal-contract';
 import authConfig from '../config/auth.config.js';
 import type { AuthMailEnvelope } from './auth-mail-envelope.types.js';
 
 const AES_GCM_ALGORITHM = 'aes-256-gcm';
+const LEGAL_NOTICE_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const AES_GCM_KEY_BYTES = 32;
 
 export type AuthMailEncryptedPayload = {
@@ -54,6 +56,28 @@ function parseAuthMailEnvelope(plaintext: string): AuthMailEnvelope {
       mailKind: value.mailKind,
       email: value.email,
     };
+  }
+
+  if (value.mailKind === 'LEGAL_REVISION_NOTICE') {
+    const documentKind = legalDocumentKindSchema.safeParse(value.documentKind);
+    if (
+      typeof value.legalVersionId === 'string' &&
+      documentKind.success &&
+      typeof value.appliesFrom === 'string' &&
+      LEGAL_NOTICE_DATE.test(value.appliesFrom) &&
+      typeof value.changeSummary === 'string'
+    ) {
+      return {
+        schemaVersion: 1,
+        mailKind: value.mailKind,
+        email: value.email,
+        legalVersionId: value.legalVersionId,
+        documentKind: documentKind.data,
+        appliesFrom: value.appliesFrom,
+        changeSummary: value.changeSummary,
+      };
+    }
+    throw new Error('[AuthMailEnvelopeReader] invalid payload');
   }
 
   if (

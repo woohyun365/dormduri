@@ -313,7 +313,9 @@ LegalDocumentDraft,revision,operational
 LegalDocumentDraft,authorAccountId,reference
 LegalDocumentDraft,createdAt,operational
 LegalDocumentDraft,updatedAt,operational
-LegalNoticeRecipientCount,recipientCount,operational
+LegalRevisionNotice,legalVersionId,reference
+LegalRevisionNotice,recipientCount,operational
+LegalRevisionNotice,createdAt,operational
 LegalAcceptanceRecord,id,reference
 LegalAcceptanceRecord,userId,reference
 LegalAcceptanceRecord,documentVersionId,reference

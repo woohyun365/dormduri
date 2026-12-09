@@ -10,8 +10,8 @@
   막는다). 둘이 함께 쓸 server code가 생기면 공유 server package를 둔다. 계약은 `@repo/shared/backoffice`다.
 - DB에는 LOGIN user 둘로 접속한다. API 요청은 `dormduri_backoffice`(`backoffice_runtime`), 정리 작업은
   `dormduri_backoffice_retention`(`backoffice_retention`)이다. 둘 다 사용자 table과 RRPD table에는 권한이 없다. 관리자 table
-  밖에서 `backoffice_runtime`이 닿는 것은 공개 법적 문서의 초안·판 table(판은 철회 시각만 고침)과 메일 받을 회원 수만 내는
-  view `LegalNoticeRecipientCount` 하나다([grant 표](../../infra/database/README.md#grant-표), §8).
+  밖에서 `backoffice_runtime`이 닿는 것은 공개 법적 문서의 초안·판 table(판은 철회 시각만 고침)뿐이다
+  ([grant 표](../../infra/database/README.md#grant-표), §8).
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
 - 화면(`apps/backoffice-web`)은 이 API가 준 session token을 `dormduri_bo_session` cookie에 두고 `Authorization: Bearer`로
@@ -156,7 +156,7 @@ pnpm backoffice-api:test:integration:prepared
   (`legal-publication-policy.ts`), 판 INSERT 또는 철회 UPDATE, 초안 상태, 감사 행을 함께 쓴다. 하나라도 실패하면 모두
   rollback이다. Lock을 기다린 승인은 먼저 commit한 승인과의 직렬화 충돌로 새 snapshot에서 다시 실행돼 그 판을 보고 검사한다.
   거절은 lock 없이 요청·초안·감사 행을 함께 쓴다. 검사는 고지 등급별 시행일 하한(일반 7일·중대 30일, 승인일은 KST), kind의 시행 예정 판 하나, 이전 판 기록과 첫
-  게시의 날짜 규칙, 중대 판은 메일 받을 회원이 0명일 때만(`countLegalNoticeRecipients`)이다. 재동의 필요 판은 사용자 API 재동의 gate가 동의 전 회원을 막으므로 회원 수를 보지 않는다. 공지 시작·철회
+  게시의 날짜 규칙이다. 중대 판의 개정 안내 메일은 사용자 API가 승인 뒤 보내므로(`LB-R10`) 회원 수를 보지 않고, 재동의 필요 판은 사용자 API 재동의 gate가 동의 전 회원을 막으므로 회원 수를 보지 않는다. 공지 시작·철회
   시각·승인일은 공개 열람과 같은 DB 시계, 요청 만료는 역할 요청과 같은 앱 시계다.
 - 철회: 시행 시각 전의 일반·중대 판만이고, 철회 시각이 비어 있을 때만 쓰는 조건부 UPDATE라 한 번만 되며 되돌리는 경로가 없다.
 - 관측: `backoffice_legal_decisions_total{kind, notice_class, decision}`(`publish_approved`·`publish_rejected`·

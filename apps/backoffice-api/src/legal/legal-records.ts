@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Prisma } from '@repo/database/client';
-import { countLegalNoticeRecipients, getCurrentTimestamp } from '@repo/database/sql';
+import { getCurrentTimestamp } from '@repo/database/sql';
 import type {
   LegalBackofficeVersion,
   LegalBackofficeVersionDetail,
@@ -318,15 +318,6 @@ export async function transactionNow(tx: BackofficeTransaction): Promise<Date> {
     throw new Error('database clock is unavailable');
   }
   return new Date(row.epochSeconds * 1_000);
-}
-
-/** Members who can still receive mail, from the one view backoffice_runtime reads. */
-export async function noticeRecipientCount(tx: BackofficeTransaction): Promise<number> {
-  const [row] = await tx.$queryRawTyped(countLegalNoticeRecipients());
-  if (typeof row?.recipientCount !== 'number') {
-    throw new Error('legal notice recipient count is unavailable');
-  }
-  return row.recipientCount;
 }
 
 /** The kind's versions without their bodies, latest effective date first. */

@@ -194,7 +194,11 @@ export function createAuthHttpBoundary(suite: IntegrationTestSuiteHandle) {
         payloadAuthTag: requireBytes(event.payloadAuthTag),
         keyVersion: event.keyVersion,
       });
-      if (envelope.mailKind === 'PASSWORD_CHANGED' || envelope.email !== email.toLowerCase()) {
+      if (
+        envelope.mailKind === 'PASSWORD_CHANGED' ||
+        envelope.mailKind === 'LEGAL_REVISION_NOTICE' ||
+        envelope.email !== email.toLowerCase()
+      ) {
         throw new Error(`pending ${purpose} mail is not for ${email}`);
       }
       await suite.app.get(AuthMailDispatcherService).dispatchOnce();

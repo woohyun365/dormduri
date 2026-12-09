@@ -4,6 +4,8 @@ import {
   type ChatLifecycleSweepPort,
 } from '../../chat/application/ports/chat-lifecycle-sweep.port.js';
 import { AuthOperationalCleanupService } from '../../auth/operations/cleanup/auth-operational-cleanup.service.js';
+import { AuthMailOutboxWriter } from '../../auth/mail/auth-mail-outbox-writer.service.js';
+import { LegalRevisionNoticeCommand } from '../../legal/commands/legal-revision-notice.command.js';
 import {
   MATCH_HISTORY_MATERIALIZATION_PORT,
   type MatchHistoryMaterializationPort,
@@ -176,6 +178,25 @@ export class AuthOperationalCleanupSweepTask implements LifecycleSweepTaskPort<'
   }
 }
 
+// The revision notice of approved significant legal versions (legal-basis LB-R10): legal finds the due
+// versions and owns each version's transaction, and the auth mail outbox queues the member mails in it.
+@Injectable()
+export class LegalRevisionNoticeSweepTask implements LifecycleSweepTaskPort<'legalRevisionNoticeSweep'> {
+  readonly name = 'legalRevisionNoticeSweep' as const;
+  readonly order = 110;
+
+  constructor(
+    private readonly legalRevisionNotice: LegalRevisionNoticeCommand,
+    private readonly authMailOutbox: AuthMailOutboxWriter,
+  ) {}
+
+  run(now: Date) {
+    return this.legalRevisionNotice.queueDueNotices(now, (tx, notice, queuedAt) =>
+      this.authMailOutbox.appendLegalRevisionNotices(tx, notice, queuedAt),
+    );
+  }
+}
+
 export const LIFECYCLE_SWEEP_TASK_PROVIDERS = [
   MatchLifecycleTransitionSweepTask,
   ChatThreadLifecycleSweepTask,
@@ -188,4 +209,5 @@ export const LIFECYCLE_SWEEP_TASK_PROVIDERS = [
   RetentionReviewJobRetrySweepTask,
   RetentionAccessLogDisposalSweepTask,
   AuthOperationalCleanupSweepTask,
+  LegalRevisionNoticeSweepTask,
 ] as const;
