@@ -172,6 +172,7 @@ Simulator 발송도 일반 발송과 같은 단가로 청구되고, 일일 발�
 - `EMAIL_PROVIDER=stub`은 production에서 허용하지 않는다.
 - `SES_FROM_EMAIL`은 verified identity여야 한다.
 - Production access 해제 전에는 실제 사용자 발송을 release complete로 보지 않는다.
+- Production access 뒤 SES console 계정 dashboard의 초당 최대 발송률(maximum send rate)이 개정 안내 메일의 초당 5통에 인증 메일 여유를 더한 값보다 큰지 본다. 낮으면 SES가 넘친 발송을 throttle하고, 그 메일은 `THROTTLED`로 `FAILED`가 되어 다시 보내지 않는다.
 - Production release에는 bounce·complaint·reject·delivery delay·rendering failure event destination과 Delivery CloudWatch event destination이 연결된 구성 세트를 둔다. 이 구성 세트가 없으면 release complete로 보지 않는다. delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고 받는 사람 주소가 없는 CloudWatch 지표로 본다.
 - 구성 세트에 열기·클릭 추적(open·click tracking)을 켜지 않는다. 인증 메일에는 누르는 link가 없고, 개정 안내 메일의 link 하나는 공개 문서 판 주소 그대로다. App은 발송 입력에 추적 설정을 두지 않는다(`ses-email-sender.service.spec.ts`).
 - 상세 command와 secret-free evidence 형식은 `infra/release/runbooks/components/auth/password-reset-evidence.md`를 따른다.

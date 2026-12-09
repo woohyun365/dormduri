@@ -33,6 +33,9 @@ function createFixture(
     legalDocumentVersion: {
       findUnique: vi.fn().mockResolvedValue({ withdrawnAt: null }),
     },
+    user: {
+      findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }),
+    },
   };
   const envelopeReader = {
     decrypt: vi.fn().mockReturnValue({
@@ -243,6 +246,10 @@ describe('AuthMailDispatcherService', () => {
         where: { id: 'version-1' },
         select: { withdrawnAt: true },
       });
+      expect(prisma.user.findFirst).toHaveBeenCalledWith({
+        where: { id: 'user-1', deletedAt: null },
+        select: { id: true },
+      });
       expect(emailSender.sendLegalRevisionNotice).toHaveBeenCalledWith({
         email: 'student@kangwon.ac.kr',
         documentKind: 'PRIVACY_POLICY',
@@ -266,6 +273,25 @@ describe('AuthMailDispatcherService', () => {
       repository.claimBatch.mockResolvedValue([noticeEvent]);
       envelopeReader.decrypt.mockReturnValue(noticeEnvelope);
       prisma.legalDocumentVersion.findUnique.mockResolvedValue(version);
+
+      await expect(service.dispatchOnce(now)).resolves.toMatchObject({
+        acceptedCount: 0,
+        supersededCount: 1,
+      });
+      expect(emailSender.sendLegalRevisionNotice).not.toHaveBeenCalled();
+      expect(repository.markSuperseded).toHaveBeenCalledWith(prisma, { eventId: 'mail-1', now });
+      expect(metrics.recordDispatch).toHaveBeenCalledWith('superseded');
+    });
+
+    it.each([
+      ['발송 차례 전에 탈퇴한 회원', { ...noticeEvent }, null],
+      ['대상 회원이 없는 행', { ...noticeEvent, targetUserId: null }, { id: 'user-1' }],
+    ])('%s에게는 보내지 않고 SUPERSEDED로 끝낸다', async (_label, claimed, member) => {
+      const { service, prisma, repository, emailSender, envelopeReader, metrics } =
+        createFixture(1_000);
+      repository.claimBatch.mockResolvedValue([claimed]);
+      envelopeReader.decrypt.mockReturnValue(noticeEnvelope);
+      prisma.user.findFirst.mockResolvedValue(member);
 
       await expect(service.dispatchOnce(now)).resolves.toMatchObject({
         acceptedCount: 0,

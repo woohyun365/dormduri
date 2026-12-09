@@ -133,34 +133,38 @@ describe('legal revision notice integration', () => {
     return toLegalKstDate(new Date(databaseNow.getTime() + version.effectiveInDays * DAY_MS));
   }
 
+  async function insertVersion(client: Client, version: VersionFixture): Promise<void> {
+    await client.query(
+      `
+        INSERT INTO "LegalDocumentVersion" (
+          "id", "kind", "version", "title", "summaryItems", "sections", "changeSummary",
+          "noticeClass", "consentRequired", "effectiveDate", "contentDigest", "publishedAt"
+        ) VALUES (
+          $1, $2::"LegalDocumentKind", $1, $1, '[]'::jsonb,
+          '[{"type":"paragraph","text":"본문"}]'::jsonb, $3,
+          $4::"LegalNoticeClass", $5, $6::date, repeat('0', 64),
+          $7::timestamptz + make_interval(hours => $8)
+        )
+      `,
+      [
+        version.id,
+        version.kind,
+        NOTICE_SUMMARY,
+        version.noticeClass,
+        version.consentRequired,
+        effectiveDateOf(version),
+        databaseNow,
+        version.publishedInHours,
+      ],
+    );
+  }
+
   beforeEach(async () => {
     task = suite.app.get(LegalRevisionNoticeSweepTask);
     databaseNow = await suite.prisma.getDatabaseNow();
     await withAdmin(async (client) => {
       for (const version of VERSIONS) {
-        await client.query(
-          `
-            INSERT INTO "LegalDocumentVersion" (
-              "id", "kind", "version", "title", "summaryItems", "sections", "changeSummary",
-              "noticeClass", "consentRequired", "effectiveDate", "contentDigest", "publishedAt"
-            ) VALUES (
-              $1, $2::"LegalDocumentKind", $1, $1, '[]'::jsonb,
-              '[{"type":"paragraph","text":"본문"}]'::jsonb, $3,
-              $4::"LegalNoticeClass", $5, $6::date, repeat('0', 64),
-              $7::timestamptz + make_interval(hours => $8)
-            )
-          `,
-          [
-            version.id,
-            version.kind,
-            NOTICE_SUMMARY,
-            version.noticeClass,
-            version.consentRequired,
-            effectiveDateOf(version),
-            databaseNow,
-            version.publishedInHours,
-          ],
-        );
+        await insertVersion(client, version);
       }
     });
     for (const userId of [...MEMBERS, WITHDRAWN_MEMBER]) {
@@ -220,6 +224,53 @@ describe('legal revision notice integration', () => {
       appliesFrom: effectiveDateOf(noticed),
       changeSummary: NOTICE_SUMMARY,
     });
+  });
+
+  it('한 sweep에 걸린 판 둘의 안내 메일도 합쳐 초당 5통씩 처리 가능해진다', async () => {
+    await withAdmin((client) =>
+      insertVersion(client, {
+        id: 'notice-privacy-significant',
+        kind: 'PRIVACY_POLICY',
+        noticeClass: 'SIGNIFICANT',
+        consentRequired: false,
+        effectiveInDays: 31,
+        publishedInHours: -1,
+      }),
+    );
+
+    await expect(task.run(databaseNow)).resolves.toEqual({
+      noticedVersions: 2,
+      queuedMails: MEMBERS.length * 2,
+    });
+    // The second version's mails start the second after the first version's last mail.
+    const offsets = (await storedNoticeMails())
+      .map((mail) => mail.availableAt.getTime() - databaseNow.getTime())
+      .sort((left, right) => left - right);
+    expect(offsets).toEqual([0, 0, 0, 0, 0, 1_000, 2_000, 2_000, 2_000, 2_000, 2_000, 3_000]);
+  });
+
+  it('앞 판 메일이 모두 지금 처리 가능해도 다음 판 메일은 그 1초 뒤부터 처리 가능해진다', async () => {
+    // Five members: the first version's five mails are all due at the sweep time itself.
+    await suite.prisma.user.update({
+      where: { id: MEMBERS[5] },
+      data: { deletedAt: databaseNow },
+    });
+    await withAdmin((client) =>
+      insertVersion(client, {
+        id: 'notice-privacy-significant',
+        kind: 'PRIVACY_POLICY',
+        noticeClass: 'SIGNIFICANT',
+        consentRequired: false,
+        effectiveInDays: 31,
+        publishedInHours: -1,
+      }),
+    );
+
+    await expect(task.run(databaseNow)).resolves.toEqual({ noticedVersions: 2, queuedMails: 10 });
+    const offsets = (await storedNoticeMails())
+      .map((mail) => mail.availableAt.getTime() - databaseNow.getTime())
+      .sort((left, right) => left - right);
+    expect(offsets).toEqual([0, 0, 0, 0, 0, 1_000, 1_000, 1_000, 1_000, 1_000]);
   });
 
   it('다시 돌리면 안내 기록이 있는 판에는 아무것도 넣지 않는다', async () => {
@@ -307,5 +358,21 @@ describe('legal revision notice integration', () => {
       'ACCEPTED',
       'SUPERSEDED',
     ]);
+  });
+
+  it('dispatcher는 발송 차례 전에 탈퇴한 회원의 안내 메일을 보내지 않는다', async () => {
+    const send = vi.spyOn(suite.app.get<EmailSender>(EMAIL_SENDER), 'sendLegalRevisionNotice');
+    const dispatcher = suite.app.get(AuthMailDispatcherService);
+    await task.run(databaseNow);
+    const leaving = MEMBERS[5];
+    await suite.prisma.user.update({ where: { id: leaving }, data: { deletedAt: databaseNow } });
+
+    const result = await dispatcher.dispatchOnce(new Date(databaseNow.getTime() + 2_000));
+    expect(result).toMatchObject({ claimedCount: 6, acceptedCount: 5, supersededCount: 1 });
+    expect(send.mock.calls.map(([input]) => input.email).sort()).toEqual(
+      MEMBERS.slice(0, 5).map((userId) => `${userId}@kangwon.ac.kr`),
+    );
+    const mails = await storedNoticeMails();
+    expect(mails.find((mail) => mail.targetUserId === leaving)?.status).toBe('SUPERSEDED');
   });
 });

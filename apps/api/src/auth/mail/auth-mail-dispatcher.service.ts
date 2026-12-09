@@ -150,10 +150,14 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
       return;
     }
 
-    // A version withdrawn during its notice sends no more notice mails.
+    // A version withdrawn during its notice sends no more notice mails, and a member who withdrew
+    // before their mail's turn gets none.
     if (
       payload.mailKind === 'LEGAL_REVISION_NOTICE' &&
-      !(await isLegalRevisionNoticeLive(this.prisma, payload.legalVersionId))
+      !(
+        (await isLegalRevisionNoticeLive(this.prisma, payload.legalVersionId)) &&
+        (await this.isActiveMember(event.targetUserId))
+      )
     ) {
       await this.repository.markSuperseded(this.prisma, { eventId: event.id, now });
       result.supersededCount += 1;
@@ -229,6 +233,17 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           correlationId: eventId,
         });
     }
+  }
+
+  private async isActiveMember(userId: string | null): Promise<boolean> {
+    if (userId === null) {
+      return false;
+    }
+    const member = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: { id: true },
+    });
+    return member !== null;
   }
 
   private recordDispatchMetric(outcome: 'accepted' | 'failed' | 'unknown' | 'superseded') {

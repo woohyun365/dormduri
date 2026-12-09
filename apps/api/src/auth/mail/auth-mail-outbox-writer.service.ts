@@ -5,8 +5,10 @@ import { AuthMailEnvelopeWriter } from './auth-mail-envelope-writer.service.js';
 import { AuthMailOutboxRepository } from './auth-mail-outbox.repository.js';
 
 const PASSWORD_CHANGED_MAIL_EXPIRY_MS = 24 * 60 * 60 * 1_000;
-// Revision notice mails become available five per second. The dispatcher claims in availableAt order, so
-// a version's notice mails, queued at once, leave room for verification mails and stay under the SES rate.
+// Revision notice mails become available five per second, counted over every notice still queued: a
+// version's mails start the second after the last queued notice mail, so versions noticed by one sweep do
+// not add up their rates. The dispatcher claims in availableAt order, up to its batch size each tick (20
+// a second by default), so while it keeps up a verification mail queued meanwhile goes out in the next tick.
 const LEGAL_REVISION_NOTICE_MAILS_PER_SECOND = 5;
 
 export type LegalRevisionNoticeOutboxInput = {
@@ -58,6 +60,8 @@ export class AuthMailOutboxWriter {
       select: { id: true, email: true },
       orderBy: { id: 'asc' },
     });
+    const lastQueuedAt = await this.repository.findLastQueuedLegalRevisionNoticeAt(tx, now);
+    const startsAt = lastQueuedAt ? lastQueuedAt.getTime() + 1_000 : now.getTime();
     await this.repository.appendLegalRevisionNotices(tx, {
       mails: members.map((member, index) => ({
         targetUserId: member.id,
@@ -71,7 +75,7 @@ export class AuthMailOutboxWriter {
           changeSummary: notice.changeSummary,
         }),
         availableAt: new Date(
-          now.getTime() + Math.floor(index / LEGAL_REVISION_NOTICE_MAILS_PER_SECOND) * 1_000,
+          startsAt + Math.floor(index / LEGAL_REVISION_NOTICE_MAILS_PER_SECOND) * 1_000,
         ),
       })),
       expiresAt: notice.expiresAt,

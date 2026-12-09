@@ -29,6 +29,12 @@ export type LegalRevisionNoticeMailAppender = (
   now: Date,
 ) => Promise<number>;
 
+// One version's notice is one transaction whose work grows with the member count (one outbox row per
+// member). A local PostgreSQL took about 0.2 ms per member (40,000 members about 9 s, which Prisma's 5 s
+// default fails), so the transaction gets a minute.
+export const LEGAL_REVISION_NOTICE_TRANSACTION_TIMEOUT_MS = 60_000;
+const LEGAL_REVISION_NOTICE_TRANSACTION_RETRIES = 3;
+
 export interface LegalRevisionNoticeSweepResult {
   /** Versions whose notice mails this run queued. */
   noticedVersions: number;
@@ -52,31 +58,35 @@ export class LegalRevisionNoticeCommand {
   ): Promise<LegalRevisionNoticeSweepResult> {
     const result: LegalRevisionNoticeSweepResult = { noticedVersions: 0, queuedMails: 0 };
     for (const version of await findRevisionNoticeDueVersions(this.prisma, now)) {
-      const queued = await this.prisma.runSerializableTransaction(async (tx) => {
-        const noticed = await tx.legalRevisionNotice.findUnique({
-          where: { legalVersionId: version.id },
-          select: { legalVersionId: true },
-        });
-        if (noticed || !(await isLegalRevisionNoticeLive(tx, version.id))) {
-          return null;
-        }
-        const appliesFrom = version.effectiveDate.toISOString().slice(0, 10);
-        const recipientCount = await append(
-          tx,
-          {
-            legalVersionId: version.id,
-            documentKind: version.kind,
-            appliesFrom,
-            changeSummary: version.changeSummary,
-            expiresAt: legalEffectiveInstant(appliesFrom),
-          },
-          now,
-        );
-        await tx.legalRevisionNotice.create({
-          data: { legalVersionId: version.id, recipientCount, createdAt: now },
-        });
-        return recipientCount;
-      });
+      const queued = await this.prisma.runSerializableTransaction(
+        async (tx) => {
+          const noticed = await tx.legalRevisionNotice.findUnique({
+            where: { legalVersionId: version.id },
+            select: { legalVersionId: true },
+          });
+          if (noticed || !(await isLegalRevisionNoticeLive(tx, version.id))) {
+            return null;
+          }
+          const appliesFrom = version.effectiveDate.toISOString().slice(0, 10);
+          const recipientCount = await append(
+            tx,
+            {
+              legalVersionId: version.id,
+              documentKind: version.kind,
+              appliesFrom,
+              changeSummary: version.changeSummary,
+              expiresAt: legalEffectiveInstant(appliesFrom),
+            },
+            now,
+          );
+          await tx.legalRevisionNotice.create({
+            data: { legalVersionId: version.id, recipientCount, createdAt: now },
+          });
+          return recipientCount;
+        },
+        LEGAL_REVISION_NOTICE_TRANSACTION_RETRIES,
+        { timeoutMs: LEGAL_REVISION_NOTICE_TRANSACTION_TIMEOUT_MS },
+      );
       if (queued !== null) {
         result.noticedVersions += 1;
         result.queuedMails += queued;

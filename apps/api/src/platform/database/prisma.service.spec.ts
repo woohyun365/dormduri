@@ -16,7 +16,7 @@ import { PrismaPoolMetricsService } from '../observability/metrics/prisma-pool-m
 import type { DomainMetricsPort } from '../observability/metrics/domain-metrics.port.js';
 
 type TransactionCallback = (tx: unknown) => Promise<unknown>;
-type TransactionOptions = { isolationLevel?: unknown };
+type TransactionOptions = { isolationLevel?: unknown; timeout?: number };
 
 type PrismaServiceHarness = Omit<PrismaService, '$transaction' | '$queryRawTyped'> & {
   $transaction: Mock<(arg0: TransactionCallback, arg1?: TransactionOptions) => Promise<unknown>>;
@@ -86,6 +86,39 @@ describe('PrismaService serializable transaction retry', () => {
     expect(operation).not.toHaveBeenCalled();
     expect(poolMetrics.recordSerializableTransactionRetry).toHaveBeenCalledWith('retry');
     expect(poolMetrics.recordSerializableTransactionRetry).toHaveBeenCalledWith('exhausted');
+  });
+
+  it('timeoutMs를 주면 Prisma 기본 상한 대신 그 시간을 매 시도의 transaction 상한으로 쓴다', async () => {
+    const harness = makeHarness();
+    let attempt = 0;
+
+    harness.$transaction.mockImplementation(async (callback) => {
+      attempt += 1;
+      if (attempt === 1) {
+        throw makeSerializationConflict();
+      }
+      return callback({});
+    });
+
+    await expect(
+      harness.runSerializableTransaction(() => Promise.resolve('committed'), 2, {
+        timeoutMs: 60_000,
+      }),
+    ).resolves.toBe('committed');
+    expect(harness.$transaction.mock.calls.map(([, options]) => options)).toStrictEqual([
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 60_000 },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 60_000 },
+    ]);
+  });
+
+  it('timeoutMs가 없으면 isolation만 넘겨 Prisma 기본 상한을 쓴다', async () => {
+    const harness = makeHarness();
+    harness.$transaction.mockImplementation(async (callback) => callback({}));
+
+    await harness.runSerializableTransaction(() => Promise.resolve('committed'));
+    expect(harness.$transaction.mock.calls[0]?.[1]).toStrictEqual({
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    });
   });
 });
 

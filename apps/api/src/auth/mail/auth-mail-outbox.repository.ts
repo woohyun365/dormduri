@@ -59,6 +59,19 @@ export class AuthMailOutboxRepository {
     });
   }
 
+  /** The latest availableAt of a revision notice mail still pending and not yet due, if any. */
+  async findLastQueuedLegalRevisionNoticeAt(
+    tx: Prisma.TransactionClient,
+    now: Date,
+  ): Promise<Date | null> {
+    const last = await tx.authMailOutboxEvent.findFirst({
+      where: { mailKind: 'LEGAL_REVISION_NOTICE', status: 'PENDING', availableAt: { gte: now } },
+      select: { availableAt: true },
+      orderBy: { availableAt: 'desc' },
+    });
+    return last?.availableAt ?? null;
+  }
+
   async appendLegalRevisionNotices(
     tx: Prisma.TransactionClient,
     input: {

@@ -76,15 +76,23 @@
   않았고 안내 기록이 없는 중대 판을 찾는다. 판마다 한 transaction에서 그때 탈퇴하지 않은 회원마다 메일 outbox 행 하나(메일
   종류 `LEGAL_REVISION_NOTICE`)와 안내 기록 `LegalRevisionNotice` 한 행(판 id·대상 수·만든 시각)을 만든다. 기록이 있는 판은
   다시 보내지 않으므로 그 뒤 가입한 회원은 메일을 받지 않는다(공지는 문서 화면과 Landing이 계속 한다).
-- 메일은 초당 5통씩 처리 가능 시각을 늦춰 넣고 인증 메일 dispatcher가 같은 경로로 보낸다(재시도·`api_auth_mail_dispatch_total`·
-  경보는 [Auth mail delivery](auth-session.md#auth-mail-delivery)). 이용약관·처리방침 메일은 새 판 주소
+- 메일은 처리 가능 시각을 늦춰 넣어 아직 처리 가능 시각이 오지 않은 안내 메일 전체로 초당 5통씩 처리 가능해진다. 한 sweep이
+  판 둘을 찾거나 앞 판의 메일이 아직 줄 서 있으면 새 판의 메일은 줄 선 마지막 안내 메일의 1초 뒤부터 시작한다. 인증 메일
+  dispatcher가 같은 경로로 보낸다(재시도·`api_auth_mail_dispatch_total`·경보는
+  [Auth mail delivery](auth-session.md#auth-mail-delivery)). 이용약관·처리방침 메일은 새 판 주소
   (`https://dormduri.com/terms?version=<시행일>` 같은 것) link 하나를 두고, 공개 화면이 없는 개인정보 수집·이용 동의·만 14세 이상
   확인은 link 없이 같은 글을 보낸다.
-- 시행일 00:00 KST까지 나가지 않은 메일과 철회한 판의 아직 나가지 않은 메일은 보내지 않는다(`SUPERSEDED`). 결과가 `UNKNOWN`인
-  메일은 다시 보내지 않는다.
+- 시행일 00:00 KST까지 나가지 않은 메일, 철회한 판의 아직 나가지 않은 메일, 발송 차례가 오기 전에 탈퇴한 회원의 메일은 보내지
+  않는다(`SUPERSEDED`). 결과가 `UNKNOWN`인 메일은 다시 보내지 않는다.
 - 승인 뒤 다음 sweep이 돌면 `LegalRevisionNotice`에 그 판 행이 있고 대상 수가 그때 회원 수인지, `api_auth_mail_dispatch_total`의
   `accepted`가 대상 수만큼 늘었는지 본다. Sweep이 실패하거나 멈추면 `BackgroundJobRepeatedFailures`·`BackgroundJobStalled`
   (`exported_job="lifecycle_sweep"`)가 알린다.
+- 그 지표는 메일 종류를 나누지 않는다. 마지막 메일의 차례(대상 수를 5로 나눈 초)가 지나도 `accepted`가 대상 수만큼 늘지
+  않았으면 사람 조회 role(`dormduri_ro_<운영자 별칭>`, [Grant 표](../../infra/database/README.md#grant-표))로 `AuthMailOutboxEvent`
+  에서 메일 종류가 `LEGAL_REVISION_NOTICE`이고 `expiresAt`이 그 판의 시행 시각인 행을 `status`별로 센다. 시행일이 같은 판이
+  둘이면 두 판의 대상 수를 더해 대조한다. `PENDING`·`PROCESSING`은 아직 나가는 중이고, `SUPERSEDED`는 위의 보내지 않는 경우다.
+  `FAILED`·`UNKNOWN`은 [Auth mail delivery](auth-session.md#auth-mail-delivery)로 원인을 본다. 다시 보내는 기능은 없으므로
+  `status`별 수와 원인을 운영 기록에 남기고, 받지 못한 회원에게 다른 안내를 할지는 Owner가 정한다.
 
 ## 철회
 
