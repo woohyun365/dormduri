@@ -65,11 +65,13 @@ Reset abuse는 `api_auth_verification_operations_total`의 reset request `accept
 
 `AuthMailFailureSpike`는 owner-local dispatch counter에서 10분 동안 `failed`/`unknown` outcome이 3회 이상, `AuthMailOutboxLagHigh`는 dispatcher가 관측한 가장 오래된 처리 가능 outbox가 60초를 넘긴 상태다.
 
+중대 판의 개정 안내 메일(메일 종류 `LEGAL_REVISION_NOTICE`)도 같은 dispatcher·지표·경보로 나간다. 처리 가능 시각을 초당 5통씩 늦춰 넣으므로 지연은 그 시각부터 잰다. 안내 메일의 대상과 확인 절차는 [개정 안내 메일](legal-publication.md#개정-안내-메일)이 소유한다.
+
 1. `api_auth_mail_dispatch_total`의 `failed`, `unknown`, `superseded`, `accepted`를 비교한다.
 2. `api_auth_mail_outbox_lag_seconds`, dispatcher container health, DB connection waiting을 같은 시간 범위로 확인한다.
 3. SES Configuration Set event publishing에서 delivery, bounce, complaint를 확인한다. API의 `ACCEPTED`는 provider 접수이며 최종 전달 성공과 동일하지 않다.
 4. provider 원문 오류·수신 이메일·message id를 Slack/Grafana label에 노출하지 않고 bounded error category와 outbox event id만 제한된 운영 로그에서 사용한다.
-5. `UNKNOWN` payload는 중복 메일 위험 때문에 자동 재전송하지 않는다. 사용자가 새 코드를 요청하도록 유지하고 provider 상태를 먼저 확인한다.
+5. `UNKNOWN` payload는 중복 메일 위험 때문에 자동 재전송하지 않는다(개정 안내 메일도 같다). 인증 코드는 사용자가 새 코드를 요청하도록 유지하고 provider 상태를 먼저 확인한다.
 
 ## Sensitive mutation admission
 
