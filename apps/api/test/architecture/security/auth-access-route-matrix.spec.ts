@@ -38,8 +38,10 @@ import {
   AUTH_ACCESS_METADATA_KEY,
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
   expectedRoutes,
   reconsentAllowedRoutes,
+  syntheticAccountAllowedRoutes,
   type AccessMode,
   type ExpectedRoute,
 } from './auth-access-route-matrix.fixture.js';
@@ -111,11 +113,19 @@ function resolveCapabilities(controller: ExpectedRoute['controller'], handler: s
 }
 
 function allowsPendingReconsent(controller: ExpectedRoute['controller'], handler: string) {
+  return hasRouteMark(AUTH_RECONSENT_ALLOWED_METADATA_KEY, controller, handler);
+}
+
+function allowsSyntheticAccount(controller: ExpectedRoute['controller'], handler: string) {
+  return hasRouteMark(AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY, controller, handler);
+}
+
+// The guard reads a mark from the handler first, then the class (Reflector.getAllAndOverride).
+function hasRouteMark(key: string, controller: ExpectedRoute['controller'], handler: string) {
   const methodRef = getRouteHandler(controller, handler);
   return (
-    ((Reflect.getMetadata(AUTH_RECONSENT_ALLOWED_METADATA_KEY, methodRef) as boolean | undefined) ??
-      (Reflect.getMetadata(AUTH_RECONSENT_ALLOWED_METADATA_KEY, controller) as
-        boolean | undefined)) === true
+    ((Reflect.getMetadata(key, methodRef) as boolean | undefined) ??
+      (Reflect.getMetadata(key, controller) as boolean | undefined)) === true
   );
 }
 
@@ -174,6 +184,23 @@ describe('Auth access route matrix', () => {
       expectedRoutes
         .filter((route) => route.access === 'public')
         .filter((route) => allowsPendingReconsent(route.controller, route.handler)),
+    ).toEqual([]);
+  });
+
+  it('합성 계정이 session으로 닿는 route는 정한 허용 목록뿐이다', () => {
+    const methodName = (method: RequestMethod) => RequestMethod[method];
+    const allowed = expectedRoutes
+      .filter((route) => route.access !== 'public')
+      .filter((route) => allowsSyntheticAccount(route.controller, route.handler))
+      .map((route) => `${methodName(route.method)} ${route.path}`)
+      .sort();
+
+    expect(allowed).toEqual([...syntheticAccountAllowedRoutes].sort());
+    // The mark on a public route would mean nothing: those routes never resolve a session.
+    expect(
+      expectedRoutes
+        .filter((route) => route.access === 'public')
+        .filter((route) => allowsSyntheticAccount(route.controller, route.handler)),
     ).toEqual([]);
   });
 });

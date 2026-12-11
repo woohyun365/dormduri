@@ -1,5 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import { matchRequestSummarySelect } from '../requests/persistence/match-request.select.js';
+import { memberStateRelationSelect } from '../../members/relations/member-relation.fragments.js';
 
 export const matchOverviewRequestSelect = {
   ...matchRequestSummarySelect,
@@ -28,13 +29,13 @@ export const currentActivityActiveMatchSelect = {
   },
   participantA: {
     select: {
-      user: { select: { deletedAt: true } },
+      user: memberStateRelationSelect,
       profile: { select: { nicknameSnapshot: true } },
     },
   },
   participantB: {
     select: {
-      user: { select: { deletedAt: true } },
+      user: memberStateRelationSelect,
       profile: { select: { nicknameSnapshot: true } },
     },
   },

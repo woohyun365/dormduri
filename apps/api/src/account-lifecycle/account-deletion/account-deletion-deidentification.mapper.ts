@@ -25,10 +25,6 @@ export function buildDeletedEmail(retained: RetainedDeletionIdentity) {
   return `deleted+${retained.anonymizedActorKey}@deleted.local`;
 }
 
-export function buildDeletedPasswordHash(retained: RetainedDeletionIdentity) {
-  return `deleted:${retained.anonymizedActorKey}`;
-}
-
 export function buildAccountDeletionDisplayAuditMetadata() {
   return {
     schemaVersion: 1,

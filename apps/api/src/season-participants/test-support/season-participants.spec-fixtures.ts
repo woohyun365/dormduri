@@ -1,4 +1,5 @@
 import { expect, vi } from 'vitest';
+import { accountRowsFrom } from '../../members/test-support/member-account-row.mock.js';
 import type { SeasonProfileDraftRequest } from '@repo/shared/season/participation';
 import { SeasonParticipantsService } from '../application/season-participants.service.js';
 import { toLifestyleColumnData } from '../lifestyle/lifestyle-persistence.mapper.js';
@@ -184,7 +185,10 @@ export function currentParticipant(overrides: Record<string, unknown> = {}) {
 }
 
 function createSeasonParticipantsServiceTestKitImpl() {
-  const txUserFindUnique = vi.fn();
+  // Specs set flat user seeds; the userAccount delegates return them as account rows (profile basics nested).
+  const txUserSeed = vi.fn();
+  const userSeed = vi.fn();
+  const userSeeds = vi.fn();
   const txSeasonParticipantUpsert = vi.fn();
   const txSeasonParticipantCreateManyAndReturn = vi.fn();
   const txSeasonParticipantUpdate = vi.fn();
@@ -199,7 +203,7 @@ function createSeasonParticipantsServiceTestKitImpl() {
   const tx = {
     campusMaster: { findUnique: txCampusMasterFindUnique },
     season: { findMany: txSeasonFindMany },
-    user: { findUnique: txUserFindUnique },
+    userAccount: { findUnique: accountRowsFrom(txUserSeed) },
     seasonParticipant: {
       upsert: txSeasonParticipantUpsert,
       createManyAndReturn: txSeasonParticipantCreateManyAndReturn,
@@ -222,7 +226,7 @@ function createSeasonParticipantsServiceTestKitImpl() {
     getDatabaseNow: vi.fn(),
     runSerializableTransaction: vi.fn(),
     campusMaster: { findMany: vi.fn() },
-    user: { findMany: vi.fn(), findUnique: vi.fn() },
+    userAccount: { findMany: accountRowsFrom(userSeeds), findUnique: accountRowsFrom(userSeed) },
     seasonParticipant: {
       upsert: vi.fn(),
       findMany: vi.fn(),
@@ -271,8 +275,8 @@ function createSeasonParticipantsServiceTestKitImpl() {
   prisma.runSerializableTransaction.mockImplementation((callback: (txArg: unknown) => unknown) =>
     callback(tx),
   );
-  prisma.user.findUnique.mockResolvedValue(user());
-  txUserFindUnique.mockResolvedValue(user());
+  userSeed.mockResolvedValue(user());
+  txUserSeed.mockResolvedValue(user());
   txCampusMasterFindUnique.mockResolvedValue({ isOperated: true });
   txSeasonFindMany.mockResolvedValue([seasonRuntimeRow()]);
   seasonsService.getCurrentSeasonContext.mockResolvedValue(seasonContext());
@@ -333,7 +337,9 @@ function createSeasonParticipantsServiceTestKitImpl() {
     tx,
     txCampusMasterFindUnique,
     txSeasonFindMany,
-    txUserFindUnique,
+    txUserSeed,
+    userSeed,
+    userSeeds,
     txSeasonParticipantUpsert,
     txSeasonParticipantCreateManyAndReturn,
     txSeasonParticipantUpdate,

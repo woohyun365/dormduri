@@ -1,5 +1,6 @@
 import { hash as argonHash } from '@node-rs/argon2';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js';
 import { changePassword } from './change-password.command.js';
 
 const hashPasswordForTest = (password: string) =>
@@ -26,12 +27,18 @@ describe('changePassword command', () => {
     },
   };
   let currentPasswordHash: string;
+  const userSeed = vi.fn();
   const prisma = {
     getDatabaseNow: vi.fn(),
     runSerializableTransaction: vi.fn(),
-    user: {
-      findUnique: vi.fn(),
+    userAccount: {
+      findUnique: accountRowsFrom(userSeed),
+    },
+    userPasswordCredential: {
       updateMany: vi.fn(),
+    },
+    accountChangeEvent: {
+      create: vi.fn(),
     },
     authSession: {
       findFirst: vi.fn(),
@@ -74,19 +81,20 @@ describe('changePassword command', () => {
     vi.clearAllMocks();
     currentPasswordHash = await hashPasswordForTest('OldPass1234');
     prisma.getDatabaseNow.mockResolvedValue(databaseNow);
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       passwordHash: currentPasswordHash,
       deletedAt: null,
       displayIdentity: { nickname: '테스터' },
     });
-    prisma.user.updateMany.mockResolvedValue({ count: 1 });
+    prisma.userPasswordCredential.updateMany.mockResolvedValue({ count: 1 });
     prisma.authSession.findFirst.mockResolvedValue({ id: 'session-1', rememberMe: true });
     prisma.authSession.updateMany.mockResolvedValue({ count: 2 });
     prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
-        user: { updateMany: prisma.user.updateMany },
+        userPasswordCredential: { updateMany: prisma.userPasswordCredential.updateMany },
+        accountChangeEvent: prisma.accountChangeEvent,
         authSession: {
           findFirst: prisma.authSession.findFirst,
           updateMany: prisma.authSession.updateMany,
@@ -115,18 +123,30 @@ describe('changePassword command', () => {
     });
     expect(metrics.recordPasswordPolicyRejected).not.toHaveBeenCalled();
 
-    const passwordUpdate = prisma.user.updateMany.mock.calls[0]?.[0] as unknown as
+    const passwordUpdate = prisma.userPasswordCredential.updateMany.mock
+      .calls[0]?.[0] as unknown as
       | {
-          where: { id: string; passwordHash: string; deletedAt: null };
-          data: { passwordHash: string };
+          where: { userId: string; passwordHash: string; user: { deletedAt: null } };
+          data: { passwordHash: string; passwordChangedAt: Date };
         }
       | undefined;
     expect(passwordUpdate?.where).toEqual({
-      id: 'user-1',
+      userId: 'user-1',
       passwordHash: currentPasswordHash,
-      deletedAt: null,
+      user: { deletedAt: null },
     });
     expect(typeof passwordUpdate?.data.passwordHash).toBe('string');
+    expect(passwordUpdate?.data.passwordChangedAt).toBe(databaseNow);
+    expect(prisma.accountChangeEvent.create).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-1',
+        type: 'PASSWORD_CHANGED',
+        actorType: 'USER',
+        actorUserId: 'user-1',
+        reason: null,
+      },
+      select: { id: true },
+    });
     expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
       where: { userId: 'user-1', revokedAt: null },
       data: { revokedAt: databaseNow },
@@ -198,7 +218,8 @@ describe('changePassword command', () => {
         transactionOpen = true;
         try {
           return await callback({
-            user: { updateMany: prisma.user.updateMany },
+            userPasswordCredential: { updateMany: prisma.userPasswordCredential.updateMany },
+            accountChangeEvent: prisma.accountChangeEvent,
             authSession: {
               findFirst: prisma.authSession.findFirst,
               updateMany: prisma.authSession.updateMany,
@@ -236,7 +257,7 @@ describe('changePassword command', () => {
       code: 'AUTH_REAUTHENTICATION_REQUIRED',
     });
 
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userAccount.findUnique).not.toHaveBeenCalled();
     expect(prisma.authSession.findFirst).not.toHaveBeenCalled();
     expect(sessionService.prepareSessionIssue).not.toHaveBeenCalled();
     expect(admission.consume).not.toHaveBeenCalled();
@@ -253,7 +274,7 @@ describe('changePassword command', () => {
       retryAfterSeconds: 587,
     });
 
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userAccount.findUnique).not.toHaveBeenCalled();
     expect(prisma.getDatabaseNow).not.toHaveBeenCalled();
     expect(sessionService.prepareSessionIssue).not.toHaveBeenCalled();
   });
@@ -270,7 +291,7 @@ describe('changePassword command', () => {
       code: 'AUTH_REAUTHENTICATION_REQUIRED',
     });
 
-    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(prisma.userPasswordCredential.updateMany).not.toHaveBeenCalled();
     expect(prisma.authSession.updateMany).not.toHaveBeenCalled();
     expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
   });
@@ -284,7 +305,7 @@ describe('changePassword command', () => {
     });
 
     expect(prisma.getDatabaseNow).not.toHaveBeenCalled();
-    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(prisma.userPasswordCredential.updateMany).not.toHaveBeenCalled();
     expect(sessionService.prepareSessionIssue).not.toHaveBeenCalled();
   });
 
@@ -348,13 +369,13 @@ describe('changePassword command', () => {
       code: 'AUTH_PASSWORD_UNCHANGED',
     });
 
-    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(prisma.userPasswordCredential.updateMany).not.toHaveBeenCalled();
     expect(sessionService.prepareSessionIssue).not.toHaveBeenCalled();
     expect(metrics.recordPasswordPolicyRejected).not.toHaveBeenCalled();
   });
 
   it('observed password hash CAS가 실패하면 revoke/session/outbox/audit 없이 재인증을 요구한다', async () => {
-    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+    prisma.userPasswordCredential.updateMany.mockResolvedValue({ count: 0 });
 
     await expect(
       changePassword(deps as never, authUser, 'OldPass1234', 'NewPass1234'),

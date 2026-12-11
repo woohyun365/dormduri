@@ -219,6 +219,7 @@ const actor = {
   campus: 'CHUNCHEON' as const,
   gender: 'M' as const,
   capabilities: [],
+  accountKind: 'MEMBER',
 };
 
 const apps: INestApplication[] = [];

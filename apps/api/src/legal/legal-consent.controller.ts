@@ -3,7 +3,11 @@ import {
   legalConsentRecordRequestSchema,
   type LegalConsentRecordRequest,
 } from '@repo/legal-contract';
-import { AllowPendingReconsent, RequireCapability } from '../auth/access/auth-access.decorator.js';
+import {
+  AllowPendingReconsent,
+  AllowSyntheticAccount,
+  RequireCapability,
+} from '../auth/access/auth-access.decorator.js';
 import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
 import { parseRequestBody } from '../platform/http/zod-request.js';
@@ -18,6 +22,7 @@ import { LegalReconsentCommand } from './commands/legal-reconsent.command.js';
 @Controller('api/legal/consents')
 @RequireCapability()
 @AllowPendingReconsent()
+@AllowSyntheticAccount()
 export class LegalConsentController {
   constructor(private readonly reconsent: LegalReconsentCommand) {}
 

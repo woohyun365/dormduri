@@ -1,11 +1,15 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { forbiddenError, unauthorizedError } from '../../platform/http/api-error.js';
-import { AUTH_RECONSENT_REQUIRED_CODE } from '@repo/account-contract';
+import {
+  AUTH_RECONSENT_REQUIRED_CODE,
+  AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE,
+} from '@repo/account-contract';
 import {
   AUTH_ACCESS_METADATA_KEY,
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
   type AuthAccessMode,
 } from './auth-access.decorator.js';
 import type { AuthCapability } from './auth-capability.js';
@@ -52,6 +56,15 @@ export class AuthenticatedUserGuard implements CanActivate {
       throw unauthorizedError('UNAUTHENTICATED', '로그인이 필요합니다.');
     }
 
+    // A synthetic account reaches only the routes marked for it, so it never enters another member's data or the
+    // member lists (D-ADB10).
+    if (authUser.accountKind !== 'MEMBER' && !this.allowsSyntheticAccount(context)) {
+      throw forbiddenError(
+        AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE,
+        '점검용 계정은 이 기능을 쓸 수 없어요.',
+      );
+    }
+
     // Until the member consents again, a resolved session reaches only the reconsent-allowed routes (AU-R156).
     if (authUser.reconsentRequired && !this.allowsPendingReconsent(context)) {
       throw forbiddenError(
@@ -83,6 +96,15 @@ export class AuthenticatedUserGuard implements CanActivate {
   private allowsPendingReconsent(context: ExecutionContext): boolean {
     return (
       this.reflector.getAllAndOverride<boolean>(AUTH_RECONSENT_ALLOWED_METADATA_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) === true
+    );
+  }
+
+  private allowsSyntheticAccount(context: ExecutionContext): boolean {
+    return (
+      this.reflector.getAllAndOverride<boolean>(AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY, [
         context.getHandler(),
         context.getClass(),
       ]) === true

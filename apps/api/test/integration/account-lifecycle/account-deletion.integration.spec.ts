@@ -25,6 +25,61 @@ describe('account deletion integration', () => {
     expect(body.seasonState).toBe('SEASON_MATCHING');
   });
 
+  it('탈퇴 수락은 모든 기기 session을 끊고 그 뒤 같은 비밀번호 로그인은 실패한다', async () => {
+    const email = 'multi-device@kangwon.ac.kr';
+    await fixture.seedVerifiedUser({
+      userId: 'user-multi-device',
+      email,
+      nickname: '여러기기유저',
+    });
+    const login = () =>
+      request(fixture.httpServer)
+        .post('/auth/login')
+        .send({ email, password: 'Pass1234', rememberMe: false })
+        .expect(200);
+    const devices: string[] = [];
+    for (let device = 0; device < 2; device += 1) {
+      const body = (await login()).body as { success: boolean; accessToken: string };
+      expect(body.success).toBe(true);
+      devices.push(body.accessToken);
+    }
+
+    await request(fixture.httpServer)
+      .post('/api/users/me/delete')
+      .set('Authorization', `Bearer ${devices[0]}`)
+      .send({ password: 'Pass1234' })
+      .expect(201);
+
+    for (const accessToken of devices) {
+      const session = await request(fixture.httpServer)
+        .get('/auth/session')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200);
+      expect((session.body as { authenticated: boolean }).authenticated).toBe(false);
+      await request(fixture.httpServer)
+        .get('/api/users/me')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(401);
+    }
+    expect(
+      await fixture.prisma.authSession.count({
+        where: { userId: 'user-multi-device', revokedAt: null },
+      }),
+    ).toBe(0);
+    expect(
+      await fixture.prisma.userPasswordCredential.count({ where: { userId: 'user-multi-device' } }),
+    ).toBe(0);
+    const afterDeletion = (await login()).body as { success: boolean; code: string };
+    expect(afterDeletion).toMatchObject({ success: false, code: 'AUTH_INVALID_CREDENTIALS' });
+    const events = await fixture.prisma.accountChangeEvent.findMany({
+      where: { userId: 'user-multi-device' },
+      select: { type: true, actorType: true, actorUserId: true },
+    });
+    expect(events).toEqual([
+      { type: 'DELETION_REQUESTED', actorType: 'USER', actorUserId: 'user-multi-device' },
+    ]);
+  });
+
   it('계정 삭제 요청은 현재 비밀번호가 틀리면 계정을 비식별화하지 않는다', async () => {
     await fixture.seedVerifiedUser({
       userId: 'user-password-mismatch',
@@ -43,7 +98,7 @@ describe('account deletion integration', () => {
       .expect(400);
 
     expect((response.body as { code: string }).code).toBe('ACCOUNT_DELETION_PASSWORD_MISMATCH');
-    const user = await fixture.prisma.user.findUniqueOrThrow({
+    const user = await fixture.prisma.userAccount.findUniqueOrThrow({
       where: { id: 'user-password-mismatch' },
     });
     expect(user.deletedAt).toBeNull();

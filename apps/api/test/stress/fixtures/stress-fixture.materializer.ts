@@ -59,7 +59,9 @@ export interface StressFixtureMutationClient {
   readonly dormitory: CreateManyModel & DeleteManyModel;
   readonly season: UpsertModel & DeleteManyModel;
   readonly seasonDormitoryOperation: CreateManyModel;
-  readonly user: CreateManyModel & DeleteManyModel;
+  readonly userAccount: CreateManyModel & DeleteManyModel;
+  readonly userPasswordCredential: CreateManyModel & DeleteManyModel;
+  readonly userProfileBasics: CreateManyModel & DeleteManyModel;
   readonly userDisplayIdentity: CreateManyModel & DeleteManyModel;
   readonly userAcademicIdentity: CreateManyModel & DeleteManyModel;
   readonly userAcademicIdentityChangeAllowance: CreateManyModel & DeleteManyModel;
@@ -251,15 +253,29 @@ export async function materializeStressFixture(
       skipDuplicates: true,
     });
 
-    await tx.user.createMany({
+    await tx.userAccount.createMany({
       data: plan.actors.map((actor) => ({
         id: actor.userId,
         email: actor.email,
         emailNormalized: actor.email.toLowerCase(),
+        emailVerifiedAt: now,
+      })),
+      skipDuplicates: true,
+    });
+
+    await tx.userPasswordCredential.createMany({
+      data: plan.actors.map((actor) => ({
+        userId: actor.userId,
         passwordHash: passwordHashes.get(actor.password) ?? '',
+      })),
+      skipDuplicates: true,
+    });
+
+    await tx.userProfileBasics.createMany({
+      data: plan.actors.map((actor) => ({
+        userId: actor.userId,
         gender: actor.gender,
         campus: plan.campus.code,
-        emailVerifiedAt: now,
       })),
       skipDuplicates: true,
     });
@@ -506,8 +522,14 @@ export async function resetStressFixture(
     await recordDelete(deleted, 'userDisplayIdentity', () =>
       tx.userDisplayIdentity.deleteMany({ where: { userId: { in: userIds } } }),
     );
-    await recordDelete(deleted, 'user', () =>
-      tx.user.deleteMany({ where: { id: { in: userIds } } }),
+    await recordDelete(deleted, 'userProfileBasics', () =>
+      tx.userProfileBasics.deleteMany({ where: { userId: { in: userIds } } }),
+    );
+    await recordDelete(deleted, 'userPasswordCredential', () =>
+      tx.userPasswordCredential.deleteMany({ where: { userId: { in: userIds } } }),
+    );
+    await recordDelete(deleted, 'userAccount', () =>
+      tx.userAccount.deleteMany({ where: { id: { in: userIds } } }),
     );
     await recordDelete(deleted, 'season', () =>
       tx.season.deleteMany({ where: { id: plan.season.id } }),

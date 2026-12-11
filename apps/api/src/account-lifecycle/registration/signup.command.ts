@@ -37,6 +37,7 @@ import type { AuthCredentialMetricsService } from '../../auth/credentials/auth-c
 import type { AuthPasswordPolicyService } from '../../auth/credentials/password-policy/auth-password-policy.service.js';
 import type { AuthPasswordHasher } from '../../auth/application/auth-password-hasher.service.js';
 import type { AuthRegistrationMetricsService } from './auth-registration-metrics.service.js';
+import { appendAccountChangeEvent } from '../../accounts/events/account-change-event.writer.js';
 
 const SIGNUP_COLLEGE_UNAVAILABLE = 'AUTH_SIGNUP_COLLEGE_UNAVAILABLE';
 
@@ -185,15 +186,20 @@ export async function signup(
         input.legalAcceptances,
         emailVerifiedAt,
       );
-      const createdUser = await tx.user.create({
+      // The account, its credential, profile basics and identities commit together with the account change
+      // record (D-ADB2·D-ADB3).
+      const createdUser = await tx.userAccount.create({
         data: {
           id: userId,
           email: input.email.trim(),
           emailNormalized,
-          passwordHash,
-          gender: input.gender,
-          campus: input.campus,
           emailVerifiedAt,
+          passwordCredential: {
+            create: { passwordHash },
+          },
+          profileBasics: {
+            create: { gender: input.gender, campus: input.campus },
+          },
           displayIdentity: {
             create: {
               nickname: parsedNickname.value,
@@ -210,8 +216,9 @@ export async function signup(
         select: {
           id: true,
           email: true,
-          gender: true,
-          campus: true,
+          profileBasics: {
+            select: { gender: true, campus: true },
+          },
           displayIdentity: {
             select: {
               nickname: true,
@@ -229,7 +236,18 @@ export async function signup(
       if (!createdUser.displayIdentity) {
         throw new Error('[AuthSignupOwner] user display identity row is required');
       }
+      if (!createdUser.profileBasics) {
+        throw new Error('[AuthSignupOwner] user profile basics row is required');
+      }
       const displayIdentity = createdUser.displayIdentity;
+      const { gender, campus } = createdUser.profileBasics;
+
+      await appendAccountChangeEvent(tx, {
+        userId: createdUser.id,
+        type: 'ACCOUNT_CREATED',
+        actorType: 'USER',
+        actorUserId: createdUser.id,
+      });
 
       await createSignupLegalAcceptanceRecords(tx, createdUser.id, legalAcceptances);
       await deps.sessionService.appendPreparedSession(tx, preparedSession);
@@ -242,10 +260,17 @@ export async function signup(
         emailNormalized,
         requestIp: requestContext.requestIp,
         userAgent: requestContext.userAgent,
-        metadata: { campus: createdUser.campus },
+        metadata: { campus },
       });
 
-      return { ...createdUser, displayIdentity };
+      return {
+        id: createdUser.id,
+        email: createdUser.email,
+        gender,
+        campus,
+        displayIdentity,
+        academicIdentity: createdUser.academicIdentity,
+      };
     });
 
     deps.credentialMetrics?.recordSensitiveMutation('signup', 'committed');
@@ -312,7 +337,7 @@ async function isRegisteredWithUsedGrant(
     return false;
   }
 
-  const user = await deps.prisma.user.findUnique({
+  const user = await deps.prisma.userAccount.findUnique({
     where: { emailNormalized },
     select: { id: true },
   });

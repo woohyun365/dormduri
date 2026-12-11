@@ -3,6 +3,7 @@ import type { Prisma } from '@repo/database/client';
 import type { LegalDocumentKind } from '@repo/legal-contract';
 import { AuthMailEnvelopeWriter } from './auth-mail-envelope-writer.service.js';
 import { AuthMailOutboxRepository } from './auth-mail-outbox.repository.js';
+import { activeMemberAccountWhere } from '../../accounts/records/account-records.reader.js';
 
 const PASSWORD_CHANGED_MAIL_EXPIRY_MS = 24 * 60 * 60 * 1_000;
 // Revision notice mails become available five per second, counted over every notice still queued: a
@@ -46,17 +47,18 @@ export class AuthMailOutboxWriter {
   }
 
   /**
-   * Queues the revision notice of one legal version to every member (a User row not deleted) in the
-   * caller's transaction and returns how many it queued. Each outbox row names its member
-   * (targetUserId), so the rows are the list of who the notice went to.
+   * Queues the revision notice of one legal version to every active member (an account not deleted and of
+   * kind MEMBER; synthetic accounts get none, D-ADB10) in the caller's transaction and returns how many it
+   * queued. Each outbox row names its member (targetUserId), so the rows are the list of who the notice
+   * went to.
    */
   async appendLegalRevisionNotices(
     tx: Prisma.TransactionClient,
     notice: LegalRevisionNoticeOutboxInput,
     now: Date,
   ): Promise<number> {
-    const members = await tx.user.findMany({
-      where: { deletedAt: null },
+    const members = await tx.userAccount.findMany({
+      where: activeMemberAccountWhere,
       select: { id: true, email: true },
       orderBy: { id: 'asc' },
     });

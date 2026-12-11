@@ -42,6 +42,7 @@ function actor(id: string): AuthenticatedUserContext {
     gender: 'M',
     campus: 'CHUNCHEON',
     capabilities: [],
+    accountKind: 'MEMBER',
   };
 }
 

@@ -1,5 +1,8 @@
 import type { Prisma } from '@repo/database/client';
-import { findMemberContext } from '../../members/context/member-context.reader.js';
+import {
+  findActiveMemberContext,
+  findMemberContext,
+} from '../../members/context/member-context.reader.js';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type { CurrentSeasonParticipantRecord } from '../../season-participants/application/season-participants.service.js';
 import type { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
@@ -36,6 +39,14 @@ export function createChatUserContextService(deps: ChatUserContextServiceDeps) {
       return user;
     },
 
+    // Another member the viewer targets: a withdrawn or synthetic account is not found (D-ADB10).
+    async getChatCounterpartProjection(
+      userId: string,
+      client: ChatContextDbClient = deps.prisma,
+    ): Promise<ChatParticipantUserProjection | null> {
+      return findActiveMemberContext(client, userId);
+    },
+
     async getCurrentChatContext(userId: string, now: Date): Promise<ChatUserContext | null> {
       const user = await this.getChatUserProjection(userId);
       if (!user) {
@@ -61,7 +72,7 @@ export function createChatUserContextService(deps: ChatUserContextServiceDeps) {
       viewerUser: ChatParticipantUserProjection,
       client: ChatContextDbClient = deps.prisma,
     ): Promise<ChatParticipantUserProjection> {
-      const targetUser = await this.getChatUserProjection(targetUserId, client);
+      const targetUser = await this.getChatCounterpartProjection(targetUserId, client);
       if (!targetUser || targetUser.id === viewerUser.id) {
         throw chatErrors.threadTargetNotFound();
       }

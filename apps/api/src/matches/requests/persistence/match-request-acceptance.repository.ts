@@ -22,6 +22,7 @@ import {
   resolveMatchRequestAcceptancePrecondition,
   type MatchRequestAcceptanceParticipantPolicyInput,
 } from '../policies/match-request-acceptance.policy.js';
+import { memberWithdrawnAt } from '../../../members/relations/member-relation.fragments.js';
 
 export type AcceptableMatchRequestLoadResult =
   | {
@@ -309,7 +310,7 @@ function toAcceptanceParticipantPolicyInput(
     withdrawnAt: participant.withdrawnAt,
     hiddenByAdminAt: participant.hiddenByAdminAt,
     deactivatedAt: participant.deactivatedAt,
-    userDeletedAt: participant.user.deletedAt,
+    userDeletedAt: memberWithdrawnAt(participant.user),
     seasonProfileComplete: lifestyle !== null && isSeasonProfileComplete(lifestyle),
   };
 }

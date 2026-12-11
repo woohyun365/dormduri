@@ -5,6 +5,7 @@ import {
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
 } from '../../../src/auth/access/auth-access.decorator.js';
 import { ChatController } from '../../../src/chat/chat.controller.js';
 import { BlockController } from '../../../src/social-safety/blocks/block.controller.js';
@@ -644,9 +645,28 @@ export const reconsentAllowedRoutes: readonly string[] = [
   'POST api/users/me/delete',
 ];
 
+/**
+ * The routes a synthetic account (CD smoke, cron, Owner check; D-ADB10) reaches with a session: reading the session,
+ * signing out, changing its password, its own devices, the current user and dismissing its notice, reconsent and the
+ * home dashboard. Every other session route refuses it, optional routes included. Public routes resolve no session.
+ */
+export const syntheticAccountAllowedRoutes: readonly string[] = [
+  'GET auth/session',
+  'POST auth/logout',
+  'POST auth/change-password',
+  'GET auth/sessions',
+  'DELETE auth/sessions/:sessionId',
+  'GET api/users/me',
+  'PATCH api/users/me/onboarding',
+  'GET api/legal/consents/pending',
+  'POST api/legal/consents',
+  'GET api/home/dashboard',
+];
+
 export {
   AuthController,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
 };

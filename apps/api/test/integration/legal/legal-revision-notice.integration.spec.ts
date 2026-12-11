@@ -71,7 +71,8 @@ const VERSIONS: readonly VersionFixture[] = [
   },
 ];
 
-// Six members still in the service and one who withdrew. Five notice mails are sendable per second.
+// Six members still in the service, one who withdrew and one synthetic account (Owner check, D-ADB10): the
+// withdrawn and the synthetic account get no notice. Five notice mails are sendable per second.
 const MEMBERS = [
   'notice-member-1',
   'notice-member-2',
@@ -81,6 +82,7 @@ const MEMBERS = [
   'notice-member-6',
 ] as const;
 const WITHDRAWN_MEMBER = 'notice-member-withdrawn';
+const SYNTHETIC_ACCOUNT = 'notice-synthetic-owner-check';
 
 interface StoredNoticeMail {
   id: string;
@@ -167,17 +169,17 @@ describe('legal revision notice integration', () => {
         await insertVersion(client, version);
       }
     });
-    for (const userId of [...MEMBERS, WITHDRAWN_MEMBER]) {
-      await suite.prisma.user.create({
+    for (const userId of [...MEMBERS, WITHDRAWN_MEMBER, SYNTHETIC_ACCOUNT]) {
+      await suite.prisma.userAccount.create({
         data: {
           id: userId,
           email: `${userId}@kangwon.ac.kr`,
           emailNormalized: `${userId}@kangwon.ac.kr`,
-          passwordHash: 'integration-password-hash',
-          gender: 'M',
-          campus: 'CHUNCHEON',
           emailVerifiedAt: databaseNow,
           deletedAt: userId === WITHDRAWN_MEMBER ? databaseNow : null,
+          kind: userId === SYNTHETIC_ACCOUNT ? 'SYNTHETIC_OWNER_CHECK' : 'MEMBER',
+          passwordCredential: { create: { passwordHash: 'integration-password-hash' } },
+          profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
         },
       });
     }
@@ -251,7 +253,7 @@ describe('legal revision notice integration', () => {
 
   it('앞 판 메일이 모두 지금 처리 가능해도 다음 판 메일은 그 1초 뒤부터 처리 가능해진다', async () => {
     // Five members: the first version's five mails are all due at the sweep time itself.
-    await suite.prisma.user.update({
+    await suite.prisma.userAccount.update({
       where: { id: MEMBERS[5] },
       data: { deletedAt: databaseNow },
     });
@@ -297,7 +299,7 @@ describe('legal revision notice integration', () => {
 
   it('회원이 없으면 대상 수 0인 안내 기록만 남고 메일 행은 없다', async () => {
     // Before Auth opens the API stage has no member, and its deploy check expects an empty outbox.
-    await suite.prisma.user.updateMany({ data: { deletedAt: databaseNow } });
+    await suite.prisma.userAccount.updateMany({ data: { deletedAt: databaseNow } });
 
     await expect(task.run(databaseNow)).resolves.toEqual({ noticedVersions: 1, queuedMails: 0 });
     expect(await suite.prisma.authMailOutboxEvent.count()).toBe(0);
@@ -365,7 +367,10 @@ describe('legal revision notice integration', () => {
     const dispatcher = suite.app.get(AuthMailDispatcherService);
     await task.run(databaseNow);
     const leaving = MEMBERS[5];
-    await suite.prisma.user.update({ where: { id: leaving }, data: { deletedAt: databaseNow } });
+    await suite.prisma.userAccount.update({
+      where: { id: leaving },
+      data: { deletedAt: databaseNow },
+    });
 
     const result = await dispatcher.dispatchOnce(new Date(databaseNow.getTime() + 2_000));
     expect(result).toMatchObject({ claimedCount: 6, acceptedCount: 5, supersededCount: 1 });

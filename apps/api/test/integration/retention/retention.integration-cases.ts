@@ -453,15 +453,15 @@ export function registerRetentionCases(
             },
           },
         });
-        await prisma.user.update({
+        await prisma.userAccount.update({
           where: { id: 'user-a' },
           data: {
             email: 'deleted+user-a@deleted.local',
             emailNormalized: 'deleted+user-a@deleted.local',
-            passwordHash: 'deleted:user-a',
             deletedAt: new Date('2026-05-12T00:00:00.000Z'),
           },
         });
+        await prisma.userPasswordCredential.deleteMany({ where: { userId: 'user-a' } });
 
         const result = await owner.disposeExpiredRetainedIdentities(
           new Date('2026-05-18T00:00:00.000Z'),

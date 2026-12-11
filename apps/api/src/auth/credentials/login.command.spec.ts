@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js';
 import { hash as argonHash } from '@node-rs/argon2';
 import { login } from './login.command.js';
 import { verifyPasswordHash } from './password-hashing/password-hash.js';
@@ -15,9 +16,10 @@ const hashPasswordForTest = (password: string) =>
   });
 
 describe('login command', () => {
+  const userSeed = vi.fn();
   const prisma = {
-    user: {
-      findUnique: vi.fn(),
+    userAccount: {
+      findUnique: accountRowsFrom(userSeed),
     },
   };
   const loginAttemptService = {
@@ -66,7 +68,7 @@ describe('login command', () => {
   });
 
   it('존재하지 않는 계정 login은 로그인 실패 기록 서비스로 위임한다', async () => {
-    prisma.user.findUnique.mockResolvedValue(null);
+    userSeed.mockResolvedValue(null);
 
     await expect(login(deps as never, 'missing@kangwon.ac.kr', 'pw', false)).resolves.toEqual({
       success: false,
@@ -82,7 +84,7 @@ describe('login command', () => {
   });
 
   it('존재하지 않는 계정도 고정 dummy password hash를 검증한다', async () => {
-    prisma.user.findUnique.mockResolvedValue(null);
+    userSeed.mockResolvedValue(null);
 
     await login(deps as never, 'missing@kangwon.ac.kr', 'WrongPass1234', false);
 
@@ -90,7 +92,7 @@ describe('login command', () => {
   });
 
   it('password verify capacity 초과는 login failure count를 늘리지 않는다', async () => {
-    prisma.user.findUnique.mockResolvedValue(null);
+    userSeed.mockResolvedValue(null);
     passwordHashPolicy.verifyUnavailableLogin.mockRejectedValueOnce(
       new PasswordHashCapacityUnavailableError(2),
     );
@@ -107,7 +109,7 @@ describe('login command', () => {
   });
 
   it('삭제 처리된 계정 login은 실패 기록으로 위임하고 세션을 발급하지 않는다', async () => {
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-deleted',
       email: 'deleted@kangwon.ac.kr',
       passwordHash: 'deleted-password-hash',
@@ -153,14 +155,14 @@ describe('login command', () => {
       remainingSeconds: 120,
     });
 
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userAccount.findUnique).not.toHaveBeenCalled();
     expect(passwordHashPolicy.verifyUnavailableLogin).not.toHaveBeenCalled();
     expect(loginMetrics.recordAttempt).toHaveBeenCalledWith('locked');
   });
 
   it('display identity가 없는 계정 login은 인증 성공으로 보지 않고 실패 횟수를 기록한다', async () => {
     const passwordHash = await hashPasswordForTest('Pass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-missing-identity',
       email: 'missing-identity@kangwon.ac.kr',
       passwordHash,
@@ -187,7 +189,7 @@ describe('login command', () => {
 
   it('정상 login은 failure를 clear하고 세션을 발급하며 success event를 남긴다', async () => {
     const passwordHash = await hashPasswordForTest('Pass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       passwordHash,
@@ -244,7 +246,7 @@ describe('login command', () => {
 
   it('기존 계정 login은 신규 비밀번호 blocklist를 재강제하지 않는다', async () => {
     const passwordHash = await hashPasswordForTest('Password1!');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       passwordHash,
@@ -274,14 +276,14 @@ describe('login command', () => {
       code: 'AUTH_INVALID_CREDENTIALS',
     });
 
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userAccount.findUnique).not.toHaveBeenCalled();
     expect(passwordHashPolicy.verifyLoginPassword).not.toHaveBeenCalled();
     expect(passwordHashPolicy.verifyUnavailableLogin).not.toHaveBeenCalled();
   });
 
   it('기존 계정의 잘못된 비밀번호는 real hash를 검증하고 invalid metric을 남긴다', async () => {
     const passwordHash = await hashPasswordForTest('Pass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       passwordHash,

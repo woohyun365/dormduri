@@ -51,7 +51,9 @@
 
 | 정보                              | 의미                                                             |
 | --------------------------------- | ---------------------------------------------------------------- |
-| `User`                            | 로그인 가능한 계정                                               |
+| `UserAccount`                     | 로그인 가능한 계정과 그 상태·종류(회원, 배포 확인용 합성 계정)   |
+| `UserPasswordCredential`          | 비밀번호 자격 증명                                               |
+| `UserProfileBasics`               | 성별·캠퍼스 같은 프로필 기본 정보                                |
 | `UserDisplayIdentity`             | 닉네임 같은 표시 identity                                        |
 | `UserAcademicIdentity`            | 단과대, 출생연도 같은 학업 identity                              |
 | `SeasonParticipant`               | 특정 시즌에 참여하는 사용자 anchor                               |

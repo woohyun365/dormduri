@@ -12,11 +12,12 @@ describe('backfill-current-season-participants.command', () => {
     const {
       service,
       prisma,
+      userSeeds,
       txSeasonParticipantCreateManyAndReturn,
       txSeasonParticipantLifecycleEventCreateMany,
     } = createSeasonParticipantsServiceTestKit();
     prisma.campusMaster.findMany.mockResolvedValue([{ code: 'CHUNCHEON' }]);
-    prisma.user.findMany.mockResolvedValue([
+    userSeeds.mockResolvedValue([
       user({
         id: 'user-new',
         displayIdentity: undefined,

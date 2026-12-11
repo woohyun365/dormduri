@@ -33,7 +33,7 @@ describe('account deletion and registration race integration', () => {
     expect(Number(deletionSucceeded) + Number(registrationSucceeded)).toBe(1);
 
     const [user, participant, historyCount] = await Promise.all([
-      fixture.prisma.user.findUniqueOrThrow({ where: { id: userId } }),
+      fixture.prisma.userAccount.findUniqueOrThrow({ where: { id: userId } }),
       fixture.prisma.seasonParticipant.findUniqueOrThrow({ where: { id: participantId } }),
       fixture.prisma.seasonParticipantProfileHistory.count({
         where: { participantId, source: 'SEASON_REGISTRATION' },

@@ -35,6 +35,7 @@ const actor = {
   campus: 'CHUNCHEON',
   gender: 'M',
   capabilities: ['auth:password:change:self'],
+  accountKind: 'MEMBER',
 };
 const forwardedIp = '203.0.113.10';
 const realIp = '203.0.113.20';

@@ -19,7 +19,6 @@ const actorParticipant = {
   userId: 'user-actor',
   seasonId: 'season-1',
   participantStatus: 'ACTIVE',
-  user: { id: 'user-actor', campus: Campus.CHUNCHEON, gender: Gender.M, deletedAt: null },
 };
 
 const prisma = {
@@ -190,6 +189,25 @@ describe('ReportTargetContextResolver', () => {
       targetMessageId: null,
     });
 
+    // The actor query pins the actor to an active member with the session's profile basics and reads no account
+    // columns, and the target must be an active member (not withdrawn, not synthetic) with those same basics.
+    const [actorQuery] = prisma.seasonParticipant.findFirst.mock.calls[0] as [
+      { where: { user: unknown }; select: Record<string, unknown> },
+    ];
+    expect(actorQuery.where.user).toEqual({
+      deletedAt: null,
+      kind: 'MEMBER',
+      profileBasics: { is: { campus: Campus.CHUNCHEON, gender: Gender.M } },
+    });
+    expect(actorQuery.select).not.toHaveProperty('user');
+    const [targetQuery] = prisma.seasonParticipant.findFirst.mock.lastCall as [
+      { where: { user: unknown } },
+    ];
+    expect(targetQuery.where.user).toEqual({
+      deletedAt: null,
+      kind: 'MEMBER',
+      profileBasics: { is: { campus: Campus.CHUNCHEON, gender: Gender.M } },
+    });
     expect(resolveThreadTarget).not.toHaveBeenCalled();
     expect(resolveMessageTarget).not.toHaveBeenCalled();
   });

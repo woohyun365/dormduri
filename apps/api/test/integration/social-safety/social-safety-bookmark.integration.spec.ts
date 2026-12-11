@@ -145,8 +145,8 @@ describe('Social-safety bookmark integration', () => {
   });
 
   it('other campus target은 probing-safe not bookmarkable로 닫힌다', async () => {
-    await prisma.user.update({
-      where: { id: 'target-user' },
+    await prisma.userProfileBasics.update({
+      where: { userId: 'target-user' },
       data: { campus: 'SAMCHEOK' },
     });
 
@@ -222,7 +222,7 @@ describe('Social-safety bookmark integration', () => {
     '$caseName target은 create와 list에서 fail-closed 된다',
     async (state) => {
       if (state.kind === 'user') {
-        await prisma.user.update({
+        await prisma.userAccount.update({
           where: { id: 'target-user' },
           data: state.data,
         });

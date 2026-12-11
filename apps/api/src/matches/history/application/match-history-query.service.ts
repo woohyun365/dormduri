@@ -18,6 +18,12 @@ import {
   type MatchHistorySeasonRow,
 } from '../presenters/match-history.presenter.js';
 import { readMatchHistoryCompatibilitySnapshot } from '../compatibility/match-history-compatibility.snapshot.js';
+import {
+  isWithdrawnMember,
+  memberBasicsRelationSelect,
+  memberStateRelationSelect,
+  toMemberBasics,
+} from '../../../members/relations/member-relation.fragments.js';
 
 @Injectable()
 export class MatchHistoryQueryService {
@@ -93,17 +99,13 @@ export class MatchHistoryQueryService {
             select: {
               id: true,
               userId: true,
-              user: {
-                select: {
-                  deletedAt: true,
-                },
-              },
+              user: memberStateRelationSelect,
             },
           })
         : [];
     const deletedCounterpartLabelByParticipantId = new Map(
       counterpartParticipants
-        .filter((participant) => participant.user.deletedAt !== null)
+        .filter((participant) => isWithdrawnMember(participant.user))
         .map((participant) => [participant.id, DEIDENTIFIED_USER_DISPLAY_NAME]),
     );
 
@@ -154,14 +156,7 @@ export class MatchHistoryQueryService {
         },
         counterpartParticipant: {
           select: {
-            user: {
-              select: {
-                id: true,
-                gender: true,
-                campus: true,
-                deletedAt: true,
-              },
-            },
+            user: memberBasicsRelationSelect,
           },
         },
       },
@@ -209,13 +204,12 @@ export class MatchHistoryQueryService {
       unavailableReasons: ['SEASON_NOT_ACTIONABLE'],
     } satisfies PublicProfileActionCapabilities;
 
-    if (entry.counterpartParticipant.user.deletedAt !== null || !finalProfile) {
-      return toTombstonePublicProfile(entry.counterpartParticipant.user.id, {
+    const counterpart = toMemberBasics(entry.counterpartParticipant.user);
+    const counterpartWithdrawn = isWithdrawnMember(counterpart);
+    if (counterpartWithdrawn || !finalProfile) {
+      return toTombstonePublicProfile(counterpart.id, {
         reason: 'TARGET_NO_LONGER_DISCOVERABLE',
-        displayName:
-          entry.counterpartParticipant.user.deletedAt !== null
-            ? DEIDENTIFIED_USER_DISPLAY_NAME
-            : undefined,
+        displayName: counterpartWithdrawn ? DEIDENTIFIED_USER_DISPLAY_NAME : undefined,
         relation: { type: 'MATCHED_PARTNER' },
         actions,
         resultRead,
@@ -229,7 +223,7 @@ export class MatchHistoryQueryService {
     });
     const compatibility = readMatchHistoryCompatibilitySnapshot(entry);
 
-    return toPublicProfile(entry.counterpartParticipant.user, profile, {
+    return toPublicProfile(counterpart, profile, {
       relation: { type: 'MATCHED_PARTNER' },
       actions: {
         canBookmark: false,

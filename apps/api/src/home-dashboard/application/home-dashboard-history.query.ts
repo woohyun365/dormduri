@@ -8,6 +8,7 @@ import type { Prisma } from '@repo/database/client';
 import type { Campus } from '@repo/database/enums';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { formatKstDate } from '../../platform/time/kst-date.js';
+import { activeMemberWhere } from '../../members/relations/member-relation.fragments.js';
 
 const seasonHistorySeasonSelect = {
   id: true,
@@ -53,7 +54,7 @@ export class HomeDashboardHistoryQuery {
       where: {
         seasonId: lastSeason.id,
         userId: input.userId,
-        user: { deletedAt: null },
+        user: activeMemberWhere(),
       },
       select: { id: true },
     });
@@ -196,7 +197,7 @@ function buildViewerHistoryWhere(
     viewerRedactedAt: null,
     viewerParticipant: {
       userId,
-      user: { deletedAt: null },
+      user: activeMemberWhere(),
     },
   };
 }
@@ -224,7 +225,7 @@ function buildSuccessfulHistoryWhere(seasonId: string): Prisma.SeasonMatchHistor
     entryResult: 'MATCHED_SUCCESS',
     viewerRedactedAt: null,
     viewerParticipant: {
-      user: { deletedAt: null },
+      user: activeMemberWhere(),
     },
   };
 }

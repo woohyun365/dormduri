@@ -17,9 +17,11 @@ const authenticatedSessionSelect = {
     select: {
       id: true,
       email: true,
-      gender: true,
-      campus: true,
+      kind: true,
       deletedAt: true,
+      profileBasics: {
+        select: { gender: true, campus: true },
+      },
       displayIdentity: {
         select: {
           userId: true,

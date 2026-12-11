@@ -7,7 +7,7 @@ import {
 } from './user-with-display-identity.select.js';
 
 export type UserDisplayIdentityReaderClient =
-  Pick<PrismaService, 'user'> | Pick<Prisma.TransactionClient, 'user'>;
+  Pick<PrismaService, 'userAccount'> | Pick<Prisma.TransactionClient, 'userAccount'>;
 
 // Account read port: the account row with its display/academic identity and dismissed notices, for the
 // current-user screen and self-service identity updates in profiles. A missing row returns null so each
@@ -16,7 +16,7 @@ export async function findUserWithDisplayIdentity(
   client: UserDisplayIdentityReaderClient,
   userId: string,
 ): Promise<UserWithDisplayIdentityRecord | null> {
-  const user = await client.user.findUnique({
+  const user = await client.userAccount.findUnique({
     where: { id: userId },
     select: buildUserWithDisplayIdentitySelect(),
   });

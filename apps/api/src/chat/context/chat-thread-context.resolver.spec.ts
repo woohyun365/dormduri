@@ -63,7 +63,7 @@ describe('ChatThreadContextResolver', () => {
                 userId: 'user-1',
                 hiddenByAdminAt: null,
                 deactivatedAt: null,
-                user: { deletedAt: null },
+                user: { deletedAt: null, kind: 'MEMBER' },
               }),
             }),
           }),

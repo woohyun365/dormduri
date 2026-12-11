@@ -19,6 +19,32 @@ enum Campus {
   DOGYE
 }
 
+enum UserAccountStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+enum UserAccountKind {
+  MEMBER
+  SYNTHETIC_UNATTENDED
+  SYNTHETIC_OWNER_CHECK
+}
+
+enum AccountChangeEventType {
+  ACCOUNT_CREATED
+  PASSWORD_CHANGED
+  PASSWORD_RESET
+  DELETION_REQUESTED
+  SYNTHETIC_ACCOUNT_CREATED
+  SYNTHETIC_PASSWORD_RESET
+}
+
+enum AccountChangeActorType {
+  USER
+  SYSTEM
+}
+
 enum VerificationCodePurpose {
   SIGNUP
   RESET_PASSWORD
@@ -870,17 +896,20 @@ model SeasonDormitoryOperation {
   @@index([dormitoryId, roomSelectionDate])
 }
 
-model User {
+model UserAccount {
   id                       String                                   @id @default(uuid())
   email                    String
   emailNormalized          String                                   @unique
-  passwordHash             String
-  gender                   Gender
-  campus                   Campus
   emailVerifiedAt          DateTime?                                @db.Timestamptz(3)
+  status                   UserAccountStatus                        @default(ACTIVE)
+  suspendedUntil           DateTime?                                @db.Timestamptz(3)
+  kind                     UserAccountKind                          @default(MEMBER)
   deletedAt                DateTime?                                @db.Timestamptz(3)
   createdAt                DateTime                                 @default(now()) @db.Timestamptz(3)
   updatedAt                DateTime                                 @default(now()) @updatedAt @db.Timestamptz(3)
+  profileBasics            UserProfileBasics?
+  passwordCredential       UserPasswordCredential?
+  accountChangeEvents      AccountChangeEvent[]
   authSessions             AuthSession[]
   displayIdentity          UserDisplayIdentity?
   academicIdentity         UserAcademicIdentity?
@@ -903,14 +932,47 @@ model User {
   legalAcceptances         LegalAcceptanceRecord[]
 }
 
+model UserPasswordCredential {
+  userId            String      @id
+  passwordHash      String
+  passwordChangedAt DateTime?   @db.Timestamptz(3)
+  createdAt         DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user              UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserProfileBasics {
+  userId    String      @id
+  gender    Gender
+  campus    Campus
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AccountChangeEvent {
+  id          String                 @id @default(uuid())
+  userId      String
+  type        AccountChangeEventType
+  actorType   AccountChangeActorType
+  actorUserId String?
+  reason      String?
+  metadata    Json?
+  createdAt   DateTime               @default(now()) @db.Timestamptz(3)
+  user        UserAccount            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
+}
+
 model UserDisplayIdentity {
-  userId             String    @id
+  userId             String      @id
   nickname           String
-  nicknameNormalized String    @unique
-  nicknameChangedAt  DateTime? @db.Timestamptz(3)
-  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
-  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nicknameNormalized String      @unique
+  nicknameChangedAt  DateTime?   @db.Timestamptz(3)
+  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user               UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([nickname])
 }
@@ -922,7 +984,7 @@ model UserAcademicIdentity {
   createdAt   DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
   college     CollegeMaster @relation(fields: [collegeCode], references: [code], onDelete: Restrict)
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        UserAccount   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([collegeCode])
   @@index([birthYear])
@@ -935,7 +997,7 @@ model UserAcademicIdentityChangeAllowance {
   resetReason            AcademicIdentityAllowanceResetReason
   createdAt              DateTime                             @default(now()) @db.Timestamptz(3)
   updatedAt              DateTime                             @default(now()) @updatedAt @db.Timestamptz(3)
-  user                   User                                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                   UserAccount                          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([academicYear])
 }
@@ -943,10 +1005,10 @@ model UserAcademicIdentityChangeAllowance {
 model UserDismissedNotice {
   userId      String
   noticeKey   String
-  dismissedAt DateTime @default(now()) @db.Timestamptz(3)
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dismissedAt DateTime    @default(now()) @db.Timestamptz(3)
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user        UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, noticeKey])
   @@index([noticeKey, dismissedAt])
@@ -1006,7 +1068,7 @@ model UserDisplayIdentityNicknameChangeEvent {
   createdAt                    DateTime                               @default(now()) @db.Timestamptz(3)
   retainedIdentity             RetainedIdentity?                      @relation(fields: [retainedIdentityId], references: [id], onDelete: SetNull)
   retainedVaultObject          RetainedVaultObject?                   @relation("NicknameEventRetainedVaultObject", fields: [retainedVaultObjectId], references: [id], onDelete: SetNull)
-  user                         User                                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                         UserAccount                            @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, changedAt])
   @@index([source, changedAt])
@@ -1045,7 +1107,7 @@ model UserAcademicIdentityChangeEvent {
   createdAt             DateTime                        @default(now()) @db.Timestamptz(3)
   retainedIdentity      RetainedIdentity?               @relation(fields: [retainedIdentityId], references: [id], onDelete: SetNull)
   retainedVaultObject   RetainedVaultObject?            @relation("AcademicIdentityEventRetainedVaultObject", fields: [retainedVaultObjectId], references: [id], onDelete: SetNull)
-  user                  User                            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                  UserAccount                     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, changedAt])
   @@index([source, changedAt])
@@ -1112,7 +1174,7 @@ model SeasonParticipant {
   updatedAt                      DateTime                          @default(now()) @updatedAt @db.Timestamptz(3)
   dormitory                      Dormitory?                        @relation(fields: [dormitoryId], references: [id], onDelete: SetNull)
   season                         Season                            @relation(fields: [seasonId], references: [id], onDelete: Cascade)
-  user                           User                              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                           UserAccount                       @relation(fields: [userId], references: [id], onDelete: Cascade)
   profile                        SeasonParticipantProfile?
   sentMatchRequests              MatchRequest[]                    @relation("MatchRequestRequester")
   receivedMatchRequests          MatchRequest[]                    @relation("MatchRequestReceiver")
@@ -1146,8 +1208,8 @@ model UserBookmark {
   expiredAt           DateTime?         @db.Timestamptz(3)
   createdAt           DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
-  viewer              User              @relation("UserBookmarkViewer", fields: [viewerUserId], references: [id], onDelete: Cascade)
-  targetUser          User              @relation("UserBookmarkTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  viewer              UserAccount       @relation("UserBookmarkViewer", fields: [viewerUserId], references: [id], onDelete: Cascade)
+  targetUser          UserAccount       @relation("UserBookmarkTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
   targetParticipant   SeasonParticipant @relation("UserBookmarkTargetParticipant", fields: [targetParticipantId], references: [id], onDelete: Cascade)
   season              Season            @relation(fields: [seasonId], references: [id], onDelete: Cascade)
 
@@ -1166,8 +1228,8 @@ model UserBlock {
   unblockedAt   DateTime?        @db.Timestamptz(3)
   createdAt     DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
-  blocker       User             @relation("UserBlockBlocker", fields: [blockerUserId], references: [id], onDelete: Cascade)
-  blockedUser   User             @relation("UserBlockBlocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
+  blocker       UserAccount      @relation("UserBlockBlocker", fields: [blockerUserId], references: [id], onDelete: Cascade)
+  blockedUser   UserAccount      @relation("UserBlockBlocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
   events        UserBlockEvent[]
 
   @@index([blockerUserId, unblockedAt, blockedAt, id])
@@ -1186,8 +1248,8 @@ model UserBlockEvent {
   occurredAt   DateTime           @default(now()) @db.Timestamptz(3)
   createdAt    DateTime           @default(now()) @db.Timestamptz(3)
   block        UserBlock          @relation(fields: [blockId], references: [id], onDelete: Cascade)
-  actor        User               @relation("UserBlockEventActor", fields: [actorUserId], references: [id], onDelete: Cascade)
-  target       User               @relation("UserBlockEventTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  actor        UserAccount        @relation("UserBlockEventActor", fields: [actorUserId], references: [id], onDelete: Cascade)
+  target       UserAccount        @relation("UserBlockEventTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
 
   @@index([blockId, occurredAt, id])
   @@index([actorUserId, occurredAt, id])
@@ -1259,7 +1321,7 @@ model SupportTicket {
   closedAt          DateTime?              @db.Timestamptz(3)
   createdAt         DateTime               @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime               @default(now()) @updatedAt @db.Timestamptz(3)
-  requester         User                   @relation("SupportTicketRequester", fields: [requesterUserId], references: [id], onDelete: Cascade)
+  requester         UserAccount            @relation("SupportTicketRequester", fields: [requesterUserId], references: [id], onDelete: Cascade)
   messages          SupportTicketMessage[]
 
   @@index([requesterUserId, status, lastMessageAt, id])
@@ -1275,7 +1337,7 @@ model SupportTicketMessage {
   body         String
   createdAt    DateTime                 @default(now()) @db.Timestamptz(3)
   ticket       SupportTicket            @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  senderUser   User?                    @relation("SupportTicketMessageSender", fields: [senderUserId], references: [id], onDelete: SetNull)
+  senderUser   UserAccount?             @relation("SupportTicketMessageSender", fields: [senderUserId], references: [id], onDelete: SetNull)
 
   @@index([ticketId, createdAt, id])
   @@index([senderUserId, createdAt, id])
@@ -1400,7 +1462,7 @@ model LegalAcceptanceRecord {
   source            String                @default("SIGNUP")
   ipHash            String?
   userAgentHash     String?
-  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              UserAccount           @relation(fields: [userId], references: [id], onDelete: Cascade)
   documentVersion   LegalDocumentVersion  @relation(fields: [documentVersionId], references: [id], onDelete: Restrict)
 
   @@unique([userId, documentVersionId])
@@ -1859,8 +1921,8 @@ model UserNotification {
   readAt          DateTime?                 @db.Timestamptz(3)
   createdAt       DateTime                  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime                  @default(now()) @updatedAt @db.Timestamptz(3)
-  recipient       User                      @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
-  actor           User                      @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: Cascade)
+  recipient       UserAccount               @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  actor           UserAccount               @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: Cascade)
   outboxEvents    NotificationOutboxEvent[]
 
   @@unique([recipientUserId, kind, sourceType, sourceId])
@@ -1930,7 +1992,7 @@ model NotificationOutboxEvent {
   createdAt       DateTime                 @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime                 @default(now()) @updatedAt @db.Timestamptz(3)
   notification    UserNotification         @relation(fields: [notificationId], references: [id], onDelete: Cascade)
-  recipient       User                     @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  recipient       UserAccount              @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
 
   @@index([status, availableAt, createdAt, id])
   @@index([notificationId, createdAt, id])
@@ -2212,7 +2274,7 @@ model AuthSession {
   reconsentCheckAt               DateTime?             @db.Timestamptz(3)
   createdAt                      DateTime              @default(now()) @db.Timestamptz(3)
   updatedAt                      DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
-  user                           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                           UserAccount           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([userId, revokedAt, expiresAt])

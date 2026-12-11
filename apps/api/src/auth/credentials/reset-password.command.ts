@@ -15,6 +15,7 @@ import type { AuthLoginAttemptService } from '../login-attempts/account-lock/aut
 import type { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.service.js';
 import type { AuthCredentialMetricsService } from './auth-credential-metrics.service.js';
 import type { AuthPasswordPolicyService } from './password-policy/auth-password-policy.service.js';
+import { appendAccountChangeEvent } from '../../accounts/events/account-change-event.writer.js';
 
 const RESET_PASSWORD_OWNER_STALE = 'RESET_PASSWORD_OWNER_STALE';
 
@@ -45,18 +46,23 @@ export async function resetPassword(
     return authFailures.resetRestartRequired();
   }
 
-  const user = await deps.prisma.user.findUnique({
+  const user = await deps.prisma.userAccount.findUnique({
     where: { id: resolvedGrant.eligibleUserId },
     include: {
+      passwordCredential: {
+        select: { passwordHash: true },
+      },
       displayIdentity: {
         select: { nickname: true },
       },
     },
   });
 
+  const credential = user?.passwordCredential;
   if (
     !user ||
     user.deletedAt ||
+    !credential ||
     !user.emailVerifiedAt ||
     !deps.verificationService.matchesVerificationGrantSubject(resolvedGrant, user.emailNormalized)
   ) {
@@ -75,7 +81,11 @@ export async function resetPassword(
 
   let passwordHash: string;
   try {
-    const samePassword = await verifyPasswordHash(user.passwordHash, newPassword, 'reset_verify');
+    const samePassword = await verifyPasswordHash(
+      credential.passwordHash,
+      newPassword,
+      'reset_verify',
+    );
     if (samePassword) {
       return authFailures.samePasswordNotAllowed();
     }
@@ -102,19 +112,27 @@ export async function resetPassword(
         RESET_VERIFICATION_GRANT_UNAVAILABLE,
       );
 
-      const passwordUpdate = await tx.user.updateMany({
+      const passwordUpdate = await tx.userPasswordCredential.updateMany({
         where: {
-          id: user.id,
-          emailNormalized,
-          passwordHash: user.passwordHash,
-          deletedAt: null,
-          emailVerifiedAt: { not: null },
+          userId: user.id,
+          passwordHash: credential.passwordHash,
+          user: {
+            emailNormalized,
+            deletedAt: null,
+            emailVerifiedAt: { not: null },
+          },
         },
-        data: { passwordHash },
+        data: { passwordHash, passwordChangedAt: databaseNow },
       });
       if (passwordUpdate.count !== 1) {
         throw new Error(RESET_PASSWORD_OWNER_STALE);
       }
+      await appendAccountChangeEvent(tx, {
+        userId: user.id,
+        type: 'PASSWORD_RESET',
+        actorType: 'USER',
+        actorUserId: user.id,
+      });
 
       const revokeResult = await tx.authSession.updateMany({
         where: { userId: user.id, revokedAt: null },

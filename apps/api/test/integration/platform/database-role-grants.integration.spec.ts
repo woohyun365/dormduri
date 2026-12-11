@@ -168,7 +168,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
     it('runtime LOGIN user는 RRPD payload·migration 기록(readiness가 세는 두 열 밖)에 닿지 않고 감사 table은 append만 한다', async () => {
       await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
         await expect(
-          client.query(`SELECT "id" FROM ${table('User')} LIMIT 1`),
+          client.query(`SELECT "id" FROM ${table('UserAccount')} LIMIT 1`),
         ).resolves.toBeDefined();
         // /health/ready runs this query on the runtime connection.
         const readiness = readFileSync(
@@ -189,7 +189,10 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
           `UPDATE ${table('_prisma_migrations')} SET "finished_at" = "finished_at"`,
           `UPDATE ${table('SeasonOperationAuditEvent')} SET "reason" = "reason"`,
           `DELETE FROM ${table('SeasonOperationAuditEvent')}`,
-          `TRUNCATE ${table('User')}`,
+          // Account changes are append-only (D-ADB3).
+          `UPDATE ${table('AccountChangeEvent')} SET "reason" = "reason"`,
+          `DELETE FROM ${table('AccountChangeEvent')}`,
+          `TRUNCATE ${table('UserAccount')}`,
         ]) {
           await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
         }
@@ -302,7 +305,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
           client.query(`SELECT "encryptedPayload" FROM ${table('RetainedVaultObject')} LIMIT 1`),
         ).resolves.toBeDefined();
         await expect(
-          client.query(`UPDATE ${table('User')} SET "updatedAt" = "updatedAt"`),
+          client.query(`UPDATE ${table('UserAccount')} SET "updatedAt" = "updatedAt"`),
         ).rejects.toThrow(/permission denied/u);
         await expect(client.query(`SELECT 1 FROM ${table('ArchiveJob')} LIMIT 1`)).rejects.toThrow(
           /permission denied/u,
@@ -367,7 +370,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
             `UPDATE ${table('AdminAccount')} SET "anonymizedAt" = now()`,
             `DELETE FROM ${table('AdminSession')}`,
             `DELETE FROM ${table('AdminRoleAssignment')}`,
-            `SELECT 1 FROM ${table('User')} LIMIT 1`,
+            `SELECT 1 FROM ${table('UserAccount')} LIMIT 1`,
             `SELECT "encryptedPayload" FROM ${table('RetainedVaultObject')} LIMIT 1`,
             `SELECT 1 FROM ${table('SeasonOperationAuditEvent')} LIMIT 1`,
           ]) {
@@ -430,7 +433,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
             `DELETE FROM ${table('AdminAccount')}`,
             `DELETE FROM ${table('AdminPasswordCredential')}`,
             `SELECT "tokenHash" FROM ${table('AdminSession')} LIMIT 1`,
-            `SELECT 1 FROM ${table('User')} LIMIT 1`,
+            `SELECT 1 FROM ${table('UserAccount')} LIMIT 1`,
             `SELECT "encryptedPayload" FROM ${table('RetainedVaultObject')} LIMIT 1`,
           ]) {
             await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
@@ -759,8 +762,8 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
           client.query(`SELECT * FROM ${table('LegalNoticeRecipientCount')}`),
         ).rejects.toThrow(/does not exist/u);
         for (const sql of [
-          `SELECT 1 FROM ${table('User')} LIMIT 1`,
-          `SELECT "deletedAt" FROM ${table('User')} LIMIT 1`,
+          `SELECT 1 FROM ${table('UserAccount')} LIMIT 1`,
+          `SELECT "deletedAt" FROM ${table('UserAccount')} LIMIT 1`,
         ]) {
           await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
         }
@@ -1077,7 +1080,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       await admin.query('SET ROLE app_readonly');
       try {
         await expect(
-          admin.query(`SELECT "id", "email" FROM ${table('User')} LIMIT 1`),
+          admin.query(`SELECT "id", "email" FROM ${table('UserAccount')} LIMIT 1`),
         ).resolves.toBeDefined();
         // Restore drill baseline: the anchor count without reason, source or hold columns.
         await expect(
@@ -1086,11 +1089,11 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         for (const sql of [
           `SELECT "reason" FROM ${table('RetentionCase')} LIMIT 1`,
           `SELECT * FROM ${table('RetentionCase')} LIMIT 1`,
-          `SELECT "passwordHash" FROM ${table('User')} LIMIT 1`,
+          `SELECT "passwordHash" FROM ${table('UserPasswordCredential')} LIMIT 1`,
           `SELECT "body" FROM ${table('ConversationMessage')} LIMIT 1`,
-          `SELECT * FROM ${table('User')} LIMIT 1`,
+          `SELECT * FROM ${table('UserPasswordCredential')} LIMIT 1`,
           `SELECT 1 FROM ${table('RetainedIdentity')} LIMIT 1`,
-          `UPDATE ${table('User')} SET "updatedAt" = "updatedAt"`,
+          `UPDATE ${table('UserAccount')} SET "updatedAt" = "updatedAt"`,
         ]) {
           await expect(admin.query(sql), sql).rejects.toThrow(/permission denied/u);
         }
@@ -1165,15 +1168,15 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       }
 
       await asMigrator((client) =>
-        client.query(`ALTER TABLE ${table('User')} ADD COLUMN "unclassifiedNote" text`),
+        client.query(`ALTER TABLE ${table('UserAccount')} ADD COLUMN "unclassifiedNote" text`),
       );
       try {
         await expect(applyAsMigrator()).rejects.toThrow(
-          /column User\.unclassifiedNote is not in column-classes\.csv/u,
+          /column UserAccount\.unclassifiedNote is not in column-classes\.csv/u,
         );
       } finally {
         await asMigrator((client) =>
-          client.query(`ALTER TABLE ${table('User')} DROP COLUMN "unclassifiedNote"`),
+          client.query(`ALTER TABLE ${table('UserAccount')} DROP COLUMN "unclassifiedNote"`),
         );
       }
       await expect(smokeAsMigrator()).resolves.toContain('role grant smoke ok');
@@ -1207,9 +1210,9 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       const outside = `dormduri_pipeline_outside_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
       const cases: readonly (readonly [string, string, RegExp])[] = [
         [
-          `GRANT MAINTAIN ON ${table('User')} TO app_runtime`,
-          `REVOKE MAINTAIN ON ${table('User')} FROM app_runtime`,
-          /app_runtime MAINTAIN on User: expected denied, actual granted/u,
+          `GRANT MAINTAIN ON ${table('UserAccount')} TO app_runtime`,
+          `REVOKE MAINTAIN ON ${table('UserAccount')} FROM app_runtime`,
+          /app_runtime MAINTAIN on UserAccount: expected denied, actual granted/u,
         ],
         [
           `ALTER DEFAULT PRIVILEGES FOR ROLE migration_owner IN SCHEMA ${quoteIdentifier(schemaName)} GRANT SELECT ON TABLES TO app_readonly`,
@@ -1222,9 +1225,9 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
           new RegExp(`LOGIN user ${human} is a member of app_readonly, retention_disclosure`, 'u'),
         ],
         [
-          `GRANT SELECT ("id") ON ${table('User')} TO ${quoteIdentifier(human)}`,
-          `REVOKE SELECT ("id") ON ${table('User')} FROM ${quoteIdentifier(human)}`,
-          new RegExp(`${human} has a direct column grant on User\\.id`, 'u'),
+          `GRANT SELECT ("id") ON ${table('UserAccount')} TO ${quoteIdentifier(human)}`,
+          `REVOKE SELECT ("id") ON ${table('UserAccount')} FROM ${quoteIdentifier(human)}`,
+          new RegExp(`${human} has a direct column grant on UserAccount\\.id`, 'u'),
         ],
         // Privileges without an ACL entry or a second direct membership: a predefined role
         // and a group inherited through a role outside the grant table.

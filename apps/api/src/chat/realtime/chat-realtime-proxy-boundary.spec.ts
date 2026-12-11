@@ -33,6 +33,7 @@ const actor = (token = 'synthetic') => ({
   campus: 'CHUNCHEON',
   gender: 'M',
   capabilities: [],
+  accountKind: 'MEMBER',
 });
 let app: INestApplication | undefined;
 const sockets: Socket[] = [];

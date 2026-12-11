@@ -18,6 +18,11 @@ import {
 } from '../../../seasons/ports/season-context.port.js';
 import { resolveCampusServiceState } from '../../../seasons/runtime/campus-service-state.query.js';
 import { blockErrors } from '../errors/block.errors.js';
+import {
+  isWithdrawnMember,
+  memberProfileBasicsWhere,
+  memberRefRelationSelect,
+} from '../../../members/relations/member-relation.fragments.js';
 
 interface BlockViewerContext {
   viewer: {
@@ -44,12 +49,7 @@ type BlockPolicyClient = Prisma.TransactionClient;
 
 const targetParticipantSelect = {
   ...currentSeasonParticipantSelect,
-  user: {
-    select: {
-      id: true,
-      deletedAt: true,
-    },
-  },
+  user: memberRefRelationSelect,
 } as const;
 
 @Injectable()
@@ -79,7 +79,7 @@ export class BlockTargetPolicyEvaluator {
       viewerCampus: viewerContext.viewer.campus,
       viewerGender: viewerContext.viewer.gender,
     });
-    if (!target || target.user.deletedAt || !isBlockableParticipant(target)) {
+    if (!target || isWithdrawnMember(target.user) || !isBlockableParticipant(target)) {
       throw blockErrors.targetNotBlockable();
     }
 
@@ -151,10 +151,10 @@ export class BlockTargetPolicyEvaluator {
       where: {
         seasonId: input.seasonId,
         userId: input.targetUserId,
-        user: {
+        user: memberProfileBasicsWhere({
           campus: input.viewerCampus,
           gender: input.viewerGender,
-        },
+        }),
       },
       select: targetParticipantSelect,
     });

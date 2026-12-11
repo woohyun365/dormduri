@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js';
 import { LegalDocumentKind } from '@repo/legal-contract';
 import { parseDisplayIdentityNickname } from '@repo/account-contract';
 import { DisplayIdentityNicknamePolicyError } from '../../profiles/identity/display/display-identity-nickname-policy.service.js';
@@ -23,12 +24,16 @@ const activeLegalDocumentIds: Record<LegalDocumentKind, string> = {
 
 describe('signup command', () => {
   const databaseNow = new Date('2026-04-23T00:00:00.000Z');
+  const userCreate = vi.fn();
   const prisma = {
     getDatabaseNow: vi.fn(),
     runSerializableTransaction: vi.fn(),
-    user: {
-      create: vi.fn(),
+    userAccount: {
+      create: accountRowsFrom(userCreate),
       findUnique: vi.fn(),
+    },
+    accountChangeEvent: {
+      create: vi.fn(),
     },
     collegeMaster: {
       findFirst: vi.fn(),
@@ -124,7 +129,8 @@ describe('signup command', () => {
       callback({
         $queryRawTyped: prisma.$queryRawTyped,
         collegeMaster: { findFirst: prisma.collegeMaster.findFirst },
-        user: { create: prisma.user.create },
+        userAccount: { create: prisma.userAccount.create },
+        accountChangeEvent: prisma.accountChangeEvent,
         legalDocumentVersion: { findMany: prisma.legalDocumentVersion.findMany },
         legalAcceptanceRecord: { createMany: prisma.legalAcceptanceRecord.createMany },
         verificationCode: { updateMany: prisma.verificationCode.updateMany },
@@ -175,7 +181,7 @@ describe('signup command', () => {
   it('그 메일로 인증됐지만 이미 쓰였거나 밀린 grant이고 계정이 있으면 가입됨으로 답한다', async () => {
     verificationService.resolveVerificationGrant.mockResolvedValue(null);
     verificationService.wasVerificationGrantIssuedFor.mockResolvedValue(true);
-    prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+    prisma.userAccount.findUnique.mockResolvedValue({ id: 'user-1' });
 
     await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
       success: false,
@@ -187,7 +193,7 @@ describe('signup command', () => {
       'SIGNUP',
       'test@kangwon.ac.kr',
     );
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+    expect(prisma.userAccount.findUnique).toHaveBeenCalledWith({
       where: { emailNormalized: 'test@kangwon.ac.kr' },
       select: { id: true },
     });
@@ -201,27 +207,27 @@ describe('signup command', () => {
   ])('쓸 수 없는 grant는 $name 인증을 다시 요구한다', async ({ issuedFor, user }) => {
     verificationService.resolveVerificationGrant.mockResolvedValue(null);
     verificationService.wasVerificationGrantIssuedFor.mockResolvedValue(issuedFor);
-    prisma.user.findUnique.mockResolvedValue(user);
+    prisma.userAccount.findUnique.mockResolvedValue(user);
 
     await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
       success: false,
       code: 'AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED',
     });
     if (!issuedFor) {
-      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(prisma.userAccount.findUnique).not.toHaveBeenCalled();
     }
   });
 
   it('쓸 수 있지만 다른 메일의 grant는 계정 존재를 보지 않고 인증을 다시 요구한다', async () => {
     verificationService.resolveVerificationGrant.mockResolvedValue(resolvedGrant);
     verificationService.matchesVerificationGrantSubject.mockReturnValue(false);
-    prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+    prisma.userAccount.findUnique.mockResolvedValue({ id: 'user-1' });
 
     await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
       code: 'AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED',
     });
     expect(verificationService.wasVerificationGrantIssuedFor).not.toHaveBeenCalled();
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userAccount.findUnique).not.toHaveBeenCalled();
   });
 
   it('campus와 college code 조합이 catalog와 다르면 가입 검증 전에 거부한다', async () => {
@@ -342,7 +348,7 @@ describe('signup command', () => {
       },
       select: { code: true },
     });
-    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(prisma.userAccount.create).not.toHaveBeenCalled();
     expect(prisma.verificationCode.updateMany).toHaveBeenCalledTimes(1);
     expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
   });
@@ -369,7 +375,7 @@ describe('signup command', () => {
   });
 
   it('검증 완료된 최신 signup code를 소비하고 legal acceptance 4건과 세션 발급 결과를 반환한다', async () => {
-    prisma.user.create.mockResolvedValue({
+    userCreate.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       gender: 'M',
@@ -388,11 +394,13 @@ describe('signup command', () => {
     expect(prisma.runSerializableTransaction).toHaveBeenCalled();
     expect(prisma.legalDocumentVersion.findMany).toHaveBeenCalledTimes(4);
     expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(1);
-    const createUserCalls = prisma.user.create.mock.calls as unknown as Array<
+    const createUserCalls = prisma.userAccount.create.mock.calls as unknown as Array<
       [
         {
           data: {
             emailVerifiedAt: Date;
+            passwordCredential: { create: { passwordHash: string } };
+            profileBasics: { create: { gender: string; campus: string } };
             displayIdentity: { create: { nickname: string; nicknameNormalized: string } };
             academicIdentity: { create: { collegeCode: string; birthYear: number } };
           };
@@ -401,6 +409,23 @@ describe('signup command', () => {
     >;
     const createUserCall = createUserCalls[0]?.[0];
     expect(createUserCall?.data.emailVerifiedAt).toBe(databaseNow);
+    expect(createUserCall?.data.passwordCredential.create).toEqual({
+      passwordHash: 'hashed-password',
+    });
+    expect(createUserCall?.data.profileBasics.create).toEqual({
+      gender: 'M',
+      campus: 'CHUNCHEON',
+    });
+    expect(prisma.accountChangeEvent.create).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-1',
+        type: 'ACCOUNT_CREATED',
+        actorType: 'USER',
+        actorUserId: 'user-1',
+        reason: null,
+      },
+      select: { id: true },
+    });
     expect(createUserCall?.data.displayIdentity.create).toEqual({
       nickname: '테스터',
       nicknameNormalized: '테스터',
@@ -499,7 +524,8 @@ describe('signup command', () => {
           return await callback({
             $queryRawTyped: prisma.$queryRawTyped,
             collegeMaster: { findFirst: prisma.collegeMaster.findFirst },
-            user: { create: prisma.user.create },
+            userAccount: { create: prisma.userAccount.create },
+            accountChangeEvent: prisma.accountChangeEvent,
             legalDocumentVersion: { findMany: prisma.legalDocumentVersion.findMany },
             legalAcceptanceRecord: { createMany: prisma.legalAcceptanceRecord.createMany },
             verificationCode: { updateMany: prisma.verificationCode.updateMany },
@@ -509,7 +535,7 @@ describe('signup command', () => {
         }
       },
     );
-    prisma.user.create.mockResolvedValue({
+    userCreate.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       gender: 'M',
@@ -538,7 +564,7 @@ describe('signup command', () => {
       mutationOrder.push('grant-consume');
       return Promise.resolve({ count: 1 });
     });
-    prisma.user.create.mockImplementation(() => {
+    userCreate.mockImplementation(() => {
       mutationOrder.push('account-insert');
       return Promise.resolve({
         id: 'user-1',
@@ -555,7 +581,7 @@ describe('signup command', () => {
   });
 
   it('같은 active signup grant의 반복 제출은 Argon hash 전에 제한한다', async () => {
-    prisma.user.create.mockResolvedValue({
+    userCreate.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       gender: 'M',
@@ -580,7 +606,7 @@ describe('signup command', () => {
   });
 
   it('회원가입 write에는 shared parser의 NFKC display value와 lowercase key를 사용한다', async () => {
-    prisma.user.create.mockResolvedValue({
+    userCreate.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       gender: 'M',
@@ -602,7 +628,7 @@ describe('signup command', () => {
       verificationGrant,
     );
 
-    const createUserCall = prisma.user.create.mock.calls[0]?.[0] as
+    const createUserCall = prisma.userAccount.create.mock.calls[0]?.[0] as
       | {
           data: {
             displayIdentity: { create: { nickname: string; nicknameNormalized: string } };
@@ -638,14 +664,14 @@ describe('signup command', () => {
     });
 
     expect(prisma.legalDocumentVersion.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(prisma.userAccount.create).not.toHaveBeenCalled();
     expect(prisma.verificationCode.updateMany).toHaveBeenCalledTimes(1);
     expect(prisma.legalAcceptanceRecord.createMany).not.toHaveBeenCalled();
     expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
   });
 
   it('signup verification proof가 동시 소모됐고 그 메일 계정이 없으면 계정 생성 대신 verification required를 반환한다', async () => {
-    prisma.user.create.mockResolvedValue({
+    userCreate.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       gender: 'M',
@@ -656,7 +682,7 @@ describe('signup command', () => {
     });
     prisma.verificationCode.updateMany.mockResolvedValueOnce({ count: 0 });
     verificationService.wasVerificationGrantIssuedFor.mockResolvedValue(true);
-    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.userAccount.findUnique.mockResolvedValue(null);
 
     await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
       success: false,
@@ -670,7 +696,7 @@ describe('signup command', () => {
   it('같은 grant의 동시 제출이 먼저 소모해 그 메일 계정을 만들었으면 늦은 제출은 가입됨으로 답한다', async () => {
     prisma.verificationCode.updateMany.mockResolvedValueOnce({ count: 0 });
     verificationService.wasVerificationGrantIssuedFor.mockResolvedValue(true);
-    prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+    prisma.userAccount.findUnique.mockResolvedValue({ id: 'user-1' });
 
     await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
       success: false,
@@ -682,12 +708,30 @@ describe('signup command', () => {
       'SIGNUP',
       'test@kangwon.ac.kr',
     );
-    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(prisma.userAccount.create).not.toHaveBeenCalled();
+    expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
+  });
+
+  it('signup transaction에서 profile basics가 생성되지 않으면 account change event와 acceptance 저장, 세션 발급을 중단한다', async () => {
+    userCreate.mockResolvedValue({
+      id: 'user-1',
+      email: 'test@kangwon.ac.kr',
+      profileBasics: null,
+      displayIdentity: { nickname: '테스터' },
+      academicIdentity: { collegeCode: 'CHUNCHEON_IT', birthYear: 2002 },
+    });
+
+    await expect(signup(deps as never, input, verificationGrant)).rejects.toThrow(
+      '[AuthSignupOwner] user profile basics row is required',
+    );
+
+    expect(prisma.accountChangeEvent.create).not.toHaveBeenCalled();
+    expect(prisma.legalAcceptanceRecord.createMany).not.toHaveBeenCalled();
     expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
   });
 
   it('signup transaction에서 display identity가 생성되지 않으면 verification consume과 acceptance 저장, 세션 발급을 중단한다', async () => {
-    prisma.user.create.mockResolvedValue({
+    userCreate.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       gender: 'M',
@@ -706,7 +750,7 @@ describe('signup command', () => {
   });
 
   it('legal acceptance 저장 실패 시 세션을 발급하지 않는다', async () => {
-    prisma.user.create.mockResolvedValue({
+    userCreate.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       gender: 'M',
@@ -728,7 +772,7 @@ describe('signup command', () => {
   });
 
   it('transaction 내부 session append 실패는 가입 전체를 실패시킨다', async () => {
-    prisma.user.create.mockResolvedValue({
+    userCreate.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       gender: 'M',
@@ -748,7 +792,7 @@ describe('signup command', () => {
   });
 
   it('필수 signup audit append 실패는 가입 transaction을 실패시킨다', async () => {
-    prisma.user.create.mockResolvedValue({
+    userCreate.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       gender: 'M',

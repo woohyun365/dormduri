@@ -535,6 +535,17 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'account deletion은 retained identity snapshot과 user state transition을 ghost 없이 처리한다.',
   }),
   entry({
+    path: 'src/account-lifecycle/synthetic-accounts/synthetic-account.commands.ts',
+    owner: 'account-lifecycle/synthetic-accounts',
+    coverageClass: 'transaction-atomicity',
+    coverageRefs: [
+      'src/account-lifecycle/synthetic-accounts/synthetic-account.commands.spec.ts',
+      'test/integration/account-lifecycle/synthetic-account.integration.spec.ts',
+    ],
+    rationale:
+      '합성 계정 생성은 계정·credential·기본 정보·identity·변경 기록을, 비밀번호 재설정은 credential·session 폐기·변경 기록을 한 transaction에서 함께 남긴다.',
+  }),
+  entry({
     path: 'src/profiles/current-user/user-update-owner.ts',
     owner: 'profiles/current-user',
     coverageClass: 'wrapper-contract',

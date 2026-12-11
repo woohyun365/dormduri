@@ -366,7 +366,7 @@ describe('account deletion retention integration', () => {
     });
     expect(requestDeleteBody.deletedAt).toBeTruthy();
 
-    const user = await fixture.prisma.user.findUniqueOrThrow({ where: { id: 'user-c' } });
+    const user = await fixture.prisma.userAccount.findUniqueOrThrow({ where: { id: 'user-c' } });
     expect(user.deletedAt).not.toBeNull();
     expect(user.emailNormalized.startsWith('deleted+')).toBe(true);
     expect(user.emailVerifiedAt).toBeNull();

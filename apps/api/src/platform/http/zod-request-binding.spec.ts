@@ -39,6 +39,7 @@ const actor = {
   campus: 'CHUNCHEON' as const,
   gender: 'M' as const,
   capabilities: [],
+  accountKind: 'MEMBER',
 };
 const rawTicket = { category: 'OTHER', subject: ' subject ', body: ' message ' };
 const parsedTicket = {

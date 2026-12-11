@@ -4,6 +4,7 @@ import type { AuthCapability } from './auth-capability.js';
 export const AUTH_ACCESS_METADATA_KEY = 'auth:access';
 export const AUTH_REQUIRED_CAPABILITIES_METADATA_KEY = 'auth:required-capabilities';
 export const AUTH_RECONSENT_ALLOWED_METADATA_KEY = 'auth:reconsent-allowed';
+export const AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY = 'auth:synthetic-account-allowed';
 
 export type AuthAccessMode = 'public' | 'optional' | 'protected';
 
@@ -29,4 +30,14 @@ export function RequireCapability(...capabilities: readonly AuthCapability[]) {
  */
 export function AllowPendingReconsent() {
   return SetMetadata(AUTH_RECONSENT_ALLOWED_METADATA_KEY, true);
+}
+
+/**
+ * Lets a synthetic account (CD smoke, cron, Owner check; D-ADB10) through. Every other route that resolves a session,
+ * optional ones included, refuses a synthetic actor: the marked routes read the session, sign out, change the
+ * password, list devices and end other devices' sessions, read the current user and dismiss its notices, reconsent,
+ * read season and notice guides and the home dashboard. None of them reads another member's data.
+ */
+export function AllowSyntheticAccount() {
+  return SetMetadata(AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY, true);
 }

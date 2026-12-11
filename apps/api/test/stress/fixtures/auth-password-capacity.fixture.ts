@@ -278,7 +278,7 @@ export async function resetAuthPasswordCapacityFixture(
   const ids = legalDocumentIds(marker);
 
   try {
-    const deletedUsers = await prisma.user.deleteMany({
+    const deletedUsers = await prisma.userAccount.deleteMany({
       where: { emailNormalized: { startsWith: `${marker}+capacity-signup-` } },
     });
     const deletedSessions = await prisma.authSession.deleteMany({

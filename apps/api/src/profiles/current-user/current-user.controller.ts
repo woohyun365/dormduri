@@ -7,7 +7,10 @@ import {
   updateCurrentUserRequestSchema,
   type UpdateCurrentUserRequest,
 } from '@repo/account-contract';
-import { RequireCapability } from '../../auth/access/auth-access.decorator.js';
+import {
+  AllowSyntheticAccount,
+  RequireCapability,
+} from '../../auth/access/auth-access.decorator.js';
 import { AUTH_CAPABILITIES } from '../../auth/access/auth-capability.js';
 import { CurrentUser } from '../../auth/access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
@@ -23,6 +26,7 @@ export class CurrentUserController {
 
   @Get('me')
   @RequireCapability(AUTH_CAPABILITIES.USER_READ_SELF)
+  @AllowSyntheticAccount()
   async getCurrentUser(@CurrentUser() authUser: AuthenticatedUserContext) {
     return this.currentUserService.getCurrentUser(authUser);
   }
@@ -41,6 +45,7 @@ export class CurrentUserController {
 
   @Patch('me/onboarding')
   @RequireCapability(AUTH_CAPABILITIES.USER_UPDATE_SELF)
+  @AllowSyntheticAccount()
   async dismissCurrentUserOnboardingNotice(
     @CurrentUser() authUser: AuthenticatedUserContext,
     @Body(

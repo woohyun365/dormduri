@@ -26,6 +26,12 @@ const USER_ROW = {
   dismissedNotices: [],
 };
 
+// The account row nests the profile basics; the query returns them flat (USER_ROW).
+const { gender, campus, ...USER_ACCOUNT_FIELDS } = USER_ROW;
+const ACCOUNT_ROW = { ...USER_ACCOUNT_FIELDS, profileBasics: { gender, campus } } as {
+  profileBasics: { gender: 'M'; campus: 'CHUNCHEON' } | null;
+} & typeof USER_ACCOUNT_FIELDS;
+
 type CurrentUserFindUniqueArgs = {
   where: { id: string };
   select: {
@@ -33,8 +39,7 @@ type CurrentUserFindUniqueArgs = {
     email: true;
     emailVerifiedAt: true;
     deletedAt: true;
-    gender: true;
-    campus: true;
+    profileBasics: { select: { gender: true; campus: true } };
     displayIdentity: { select: Record<string, unknown> };
     academicIdentity: { select: Record<string, unknown> };
     dismissedNotices: {
@@ -46,9 +51,10 @@ type CurrentUserFindUniqueArgs = {
 };
 
 describe('CurrentUserQuery', () => {
-  const findUnique = vi.fn<(arg0: CurrentUserFindUniqueArgs) => Promise<typeof USER_ROW | null>>();
+  const findUnique =
+    vi.fn<(arg0: CurrentUserFindUniqueArgs) => Promise<typeof ACCOUNT_ROW | null>>();
   const prisma = {
-    user: { findUnique },
+    userAccount: { findUnique },
   };
   const query = new CurrentUserQuery(prisma as never);
 
@@ -57,7 +63,7 @@ describe('CurrentUserQuery', () => {
   });
 
   it('current-user read model에 필요한 user/display/academic/onboarding projection만 조회한다', async () => {
-    prisma.user.findUnique.mockResolvedValue(USER_ROW);
+    prisma.userAccount.findUnique.mockResolvedValue(ACCOUNT_ROW);
 
     await expect(query.getUserWithDisplayIdentity('user-1')).resolves.toEqual(USER_ROW);
 
@@ -68,8 +74,7 @@ describe('CurrentUserQuery', () => {
       email: true,
       emailVerifiedAt: true,
       deletedAt: true,
-      gender: true,
-      campus: true,
+      profileBasics: { select: { gender: true, campus: true } },
       dismissedNotices: {
         where: { noticeKey: 'service-intro' },
         take: 1,
@@ -80,8 +85,11 @@ describe('CurrentUserQuery', () => {
     expect(findUniqueArgs.select.dismissedNotices.select).toHaveProperty('dismissedAt');
   });
 
-  it('인증 actor에 대응하는 user row가 없으면 fail-closed 한다', async () => {
-    prisma.user.findUnique.mockResolvedValue(null);
+  it.each([
+    ['user row가 없으면', null],
+    ['profile basics row가 없으면', { ...ACCOUNT_ROW, profileBasics: null }],
+  ])('인증 actor에 대응하는 %s fail-closed 한다', async (_label, row) => {
+    prisma.userAccount.findUnique.mockResolvedValue(row);
 
     await expect(query.getUserWithDisplayIdentity('missing-user')).rejects.toThrow(
       '[CurrentUserViewService] authenticated user not found',

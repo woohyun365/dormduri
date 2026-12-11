@@ -9,6 +9,7 @@ import type {
 import type { Prisma } from '@repo/database/client';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { reportErrors } from '../errors/report.errors.js';
+import { activeMemberWhere } from '../../../members/relations/member-relation.fragments.js';
 
 export interface ResolvedReportTargetContext {
   targetType: ReportTargetType;
@@ -34,7 +35,6 @@ const actorParticipantSelect = {
   userId: true,
   seasonId: true,
   participantStatus: true,
-  user: { select: { id: true, campus: true, gender: true, deletedAt: true } },
 } satisfies Prisma.SeasonParticipantSelect;
 
 type ActorParticipant = Prisma.SeasonParticipantGetPayload<{
@@ -90,7 +90,12 @@ export class ReportTargetContextResolver {
 
     switch (input.targetType) {
       case 'PROFILE':
-        return this.resolveProfileTarget(input.targetId, actorParticipant, input.client);
+        return this.resolveProfileTarget(
+          input.targetId,
+          actorParticipant,
+          input.authUser,
+          input.client,
+        );
       case 'MATCH_REQUEST':
         return this.resolveMatchRequestTarget(input.targetId, actorParticipant, input.client);
       case 'CHAT_THREAD':
@@ -107,15 +112,13 @@ export class ReportTargetContextResolver {
     client?: ReportTargetResolverClient,
   ) {
     const db = client ?? this.prisma;
+    // The where pins the actor to an active member with the session's campus and gender, so the profile target filter
+    // takes them from the session instead of reading the actor's profile basics again.
     return db.seasonParticipant.findFirst({
       where: {
         userId: authUser.id,
         ...actionableParticipantWhere(),
-        user: {
-          deletedAt: null,
-          campus: authUser.campus,
-          gender: authUser.gender,
-        },
+        user: activeMemberWhere({ campus: authUser.campus, gender: authUser.gender }),
       },
       select: actorParticipantSelect,
       orderBy: [{ joinedAt: 'desc' }, { id: 'desc' }],
@@ -125,6 +128,7 @@ export class ReportTargetContextResolver {
   private async resolveProfileTarget(
     targetUserId: string,
     actorParticipant: ActorParticipant,
+    authUser: Pick<AuthenticatedUserContext, 'campus' | 'gender'>,
     client?: ReportTargetResolverClient,
   ): Promise<ResolvedReportTargetContext> {
     if (targetUserId === actorParticipant.userId) {
@@ -137,11 +141,7 @@ export class ReportTargetContextResolver {
         seasonId: actorParticipant.seasonId,
         userId: targetUserId,
         ...actionableParticipantWhere(),
-        user: {
-          deletedAt: null,
-          campus: actorParticipant.user.campus,
-          gender: actorParticipant.user.gender,
-        },
+        user: activeMemberWhere({ campus: authUser.campus, gender: authUser.gender }),
       },
       select: targetParticipantSelect,
     });

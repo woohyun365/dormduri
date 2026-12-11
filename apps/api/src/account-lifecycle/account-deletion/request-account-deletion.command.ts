@@ -34,6 +34,7 @@ import {
   assertAccountDeletionUserExists,
   assertAccountIsNotDeleted,
 } from './account-deletion-precondition.policy.js';
+import { appendAccountChangeEvent } from '../../accounts/events/account-change-event.writer.js';
 
 interface RequestAccountDeletionCommandDeps {
   prisma: PrismaService;
@@ -53,6 +54,9 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
 
       assertAccountDeletionUserExists(user);
       assertAccountIsNotDeleted(user);
+      if (user.passwordHash === null) {
+        throw new Error('[UserDeletionOwner] user password credential row is required');
+      }
 
       const passwordMatches = await deps.passwordVerifier.verifyAccountPassword(
         user.passwordHash,
@@ -147,6 +151,12 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
           userId: txUser.id,
           retained,
           deletedAt: now,
+        });
+        await appendAccountChangeEvent(tx, {
+          userId: txUser.id,
+          type: 'DELETION_REQUESTED',
+          actorType: 'USER',
+          actorUserId: txUser.id,
         });
       });
 

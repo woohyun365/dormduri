@@ -1247,6 +1247,7 @@ exports[`rollout HTTP contract > legacy missing body: BlockController.create 1`]
   "calls": [
     [
       {
+        "accountKind": "MEMBER",
         "actorId": "user-1",
         "actorType": "USER",
         "campus": "CHUNCHEON",
@@ -1275,6 +1276,7 @@ exports[`rollout HTTP contract > legacy missing body: BlockController.delete 1`]
   "calls": [
     [
       {
+        "accountKind": "MEMBER",
         "actorId": "user-1",
         "actorType": "USER",
         "campus": "CHUNCHEON",

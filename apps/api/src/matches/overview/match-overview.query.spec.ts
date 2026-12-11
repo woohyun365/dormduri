@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { accountDelegateMock } from '../../members/test-support/member-account-row.mock.js';
 import {
   makeMatchRequestParticipant,
   makeParticipant,
@@ -24,7 +25,7 @@ function makeHarness() {
   );
   const prisma = {
     getDatabaseNow: vi.fn().mockResolvedValue(now),
-    user: { findUnique: vi.fn().mockResolvedValue(makeUserSeed()) },
+    userAccount: accountDelegateMock(() => makeUserSeed()),
     campusMaster: { findUnique: vi.fn().mockResolvedValue({ isOperated: true }) },
     runSerializableTransaction,
   };

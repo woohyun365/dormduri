@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { accountRowMethodMock } from '../../accounts/test-support/account-row.mock.js';
 import type { LifestyleData } from '@repo/profile-contract';
 import { ProfilesService } from '../application/profiles.service.js';
 import { profilesErrors } from '../errors/profile.errors.js';
@@ -190,8 +191,8 @@ describe('ProfilesService Step 6 public detail', () => {
     campusMaster: {
       findUnique: vi.fn(),
     },
-    user: {
-      findUnique: vi.fn(),
+    userAccount: {
+      findUnique: accountRowMethodMock(),
     },
     seasonParticipant: {
       findFirst: vi.fn(),
@@ -230,7 +231,7 @@ describe('ProfilesService Step 6 public detail', () => {
     prisma.getDatabaseNow.mockResolvedValue(new Date('2026-02-10T03:00:00.000Z'));
     prisma.campusMaster.findUnique.mockResolvedValue({ isOperated: true });
     blockVisibilityReader.getExcludedTargetUserIds.mockResolvedValue(new Set());
-    prisma.user.findUnique.mockResolvedValue({
+    prisma.userAccount.findUnique.seed.mockResolvedValue({
       id: 'user-1',
       emailVerifiedAt: new Date('2026-01-01T00:00:00.000Z'),
       gender: 'M',

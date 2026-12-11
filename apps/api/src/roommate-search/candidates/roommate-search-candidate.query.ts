@@ -15,6 +15,10 @@ import {
   buildCompleteSeasonParticipantProfileWhere,
   isParticipantRegistered,
 } from '../../season-participants/policies/index.js';
+import {
+  activeMemberWhere,
+  memberRefRelationSelect,
+} from '../../members/relations/member-relation.fragments.js';
 
 export interface RoommateSearchCandidateQueryDeps {
   prisma: PrismaService;
@@ -22,12 +26,7 @@ export interface RoommateSearchCandidateQueryDeps {
 
 export const roommateSearchTargetParticipantSelect = {
   ...currentSeasonParticipantSelect,
-  user: {
-    select: {
-      id: true,
-      deletedAt: true,
-    },
-  },
+  user: memberRefRelationSelect,
 } as const;
 
 export type RoommateSearchTargetParticipantQueryRecord = Prisma.SeasonParticipantGetPayload<{
@@ -79,9 +78,7 @@ export function buildRoommateSearchCandidateWhere(input: {
     userId: { not: input.viewerContext.viewer.id },
     campusCodeSnapshot: input.viewerContext.viewer.campus,
     genderSnapshot: input.viewerContext.viewer.gender,
-    user: {
-      deletedAt: null,
-    },
+    user: activeMemberWhere(),
     participationIntent: 'REGISTERED',
     registeredAt: { not: null },
     declinedAt: null,

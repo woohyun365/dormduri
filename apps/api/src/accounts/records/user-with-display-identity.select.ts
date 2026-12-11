@@ -28,8 +28,9 @@ export function buildUserWithDisplayIdentitySelect() {
     email: true,
     emailVerifiedAt: true,
     deletedAt: true,
-    gender: true,
-    campus: true,
+    profileBasics: {
+      select: { gender: true, campus: true },
+    },
     displayIdentity: {
       select: userDisplayIdentitySelect,
     },
@@ -71,8 +72,10 @@ export interface UserWithDisplayIdentityQueryRecord {
   email: string;
   emailVerifiedAt: Date | null;
   deletedAt: Date | null;
-  gender: 'M' | 'F';
-  campus: 'CHUNCHEON' | 'SAMCHEOK' | 'DOGYE';
+  profileBasics: {
+    gender: 'M' | 'F';
+    campus: 'CHUNCHEON' | 'SAMCHEOK' | 'DOGYE';
+  } | null;
   displayIdentity: UserDisplayIdentityRecord | null;
   academicIdentity: UserAcademicIdentityRecord | null;
   dismissedNotices: UserDismissedNoticeRecord[];
@@ -90,16 +93,21 @@ export interface UserWithDisplayIdentityRecord {
   dismissedNotices: UserDismissedNoticeRecord[];
 }
 
+// Flattens the profile basics (profiles-owned table) into the account projection. Every account gets its profile
+// basics in the transaction that creates it, so a row without them reads as missing.
 export function mapUserWithDisplayIdentityProjection(
   user: UserWithDisplayIdentityQueryRecord,
-): UserWithDisplayIdentityRecord {
+): UserWithDisplayIdentityRecord | null {
+  if (!user.profileBasics) {
+    return null;
+  }
   return {
     id: user.id,
     email: user.email,
     emailVerifiedAt: user.emailVerifiedAt,
     deletedAt: user.deletedAt,
-    gender: user.gender,
-    campus: user.campus,
+    gender: user.profileBasics.gender,
+    campus: user.profileBasics.campus,
     displayIdentity: user.displayIdentity,
     academicIdentity: user.academicIdentity,
     dismissedNotices: user.dismissedNotices,

@@ -247,7 +247,7 @@ pnpm --dir apps/api exec eslint \
 ```bash
 docker exec dormduri-postgres-dev \
   psql -U dormduri_dev -d dormduri \
-  -c 'SELECT email, nickname, campus, gender FROM "User" ORDER BY email;'
+  -c 'SELECT a.email, d.nickname, b.campus, b.gender FROM "UserAccount" a JOIN "UserDisplayIdentity" d ON d."userId" = a.id JOIN "UserProfileBasics" b ON b."userId" = a.id ORDER BY a.email;'
 ```
 
 ### 7-2. API smoke 확인

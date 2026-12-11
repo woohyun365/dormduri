@@ -39,15 +39,14 @@ describe('Signup and verification code HTTP boundaries', () => {
   });
 
   async function seedUser(email: string, nickname: string) {
-    await suite.prisma.user.create({
+    await suite.prisma.userAccount.create({
       data: {
         email,
         emailNormalized: email,
-        passwordHash: await hashPassword(SIGNUP_PASSWORD),
-        gender: 'M',
-        campus: 'CHUNCHEON',
         emailVerifiedAt: await suite.prisma.getDatabaseNow(),
         displayIdentity: { create: { nickname, nicknameNormalized: nickname } },
+        passwordCredential: { create: { passwordHash: await hashPassword(SIGNUP_PASSWORD) } },
+        profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
       },
     });
   }
@@ -57,7 +56,7 @@ describe('Signup and verification code HTTP boundaries', () => {
   }
 
   async function userCount(email: string) {
-    return suite.prisma.user.count({ where: { emailNormalized: email } });
+    return suite.prisma.userAccount.count({ where: { emailNormalized: email } });
   }
 
   async function grantConsumed(email: string) {
@@ -270,7 +269,9 @@ describe('Signup and verification code HTTP boundaries', () => {
 
       await auth.signup(signupBody(email), grant).expect(201);
 
-      const user = await suite.prisma.user.findUniqueOrThrow({ where: { emailNormalized: email } });
+      const user = await suite.prisma.userAccount.findUniqueOrThrow({
+        where: { emailNormalized: email },
+      });
       const records = await suite.prisma.legalAcceptanceRecord.findMany({
         where: { userId: user.id },
       });
@@ -351,11 +352,11 @@ describe('Signup and verification code HTTP boundaries', () => {
         )
         .expect(201);
 
-      const user = await suite.prisma.user.findUniqueOrThrow({
+      const user = await suite.prisma.userAccount.findUniqueOrThrow({
         where: { emailNormalized: email },
-        include: { academicIdentity: true },
+        include: { academicIdentity: true, profileBasics: true },
       });
-      expect(user.campus).toBe('SAMCHEOK');
+      expect(user.profileBasics?.campus).toBe('SAMCHEOK');
       expect(user.academicIdentity?.collegeCode).toBe('SAMCHEOK_ENGINEERING');
     });
 
@@ -500,10 +501,12 @@ describe('Signup and verification code HTTP boundaries', () => {
       const rejoinGrant = await obtainSignupGrant(auth, email);
       await auth.signup(signupBody(email, { nickname: '다시가입' }), rejoinGrant).expect(201);
 
-      const rejoined = await suite.prisma.user.findUniqueOrThrow({
+      const rejoined = await suite.prisma.userAccount.findUniqueOrThrow({
         where: { emailNormalized: email },
       });
-      const deleted = await suite.prisma.user.findMany({ where: { deletedAt: { not: null } } });
+      const deleted = await suite.prisma.userAccount.findMany({
+        where: { deletedAt: { not: null } },
+      });
       expect(deleted).toHaveLength(1);
       expect(deleted[0]?.id).not.toBe(rejoined.id);
       expect(deleted[0]?.emailNormalized).not.toBe(email);

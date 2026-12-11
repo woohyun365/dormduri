@@ -13,8 +13,9 @@ import { RegistrationController } from './registration/registration.controller.j
 import { SignupNicknameValidationAdmissionService } from './registration/signup-nickname-validation-admission.service.js';
 import { SignupNicknameValidationQuery } from './registration/signup-nickname-validation.query.js';
 import { SignupSubmissionAdmissionService } from './registration/signup-submission-admission.service.js';
+import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.service.js';
 
-// Top account module: signup and account deletion orchestrate the owner modules below it (accounts,
+// Top account module: signup, account deletion and the synthetic account commands orchestrate the owner modules below it (accounts,
 // auth, profiles, retention) in one transaction. Nothing below imports this module.
 @Module({
   imports: [
@@ -35,6 +36,8 @@ import { SignupSubmissionAdmissionService } from './registration/signup-submissi
     SignupNicknameValidationAdmissionService,
     SignupNicknameValidationQuery,
     SignupSubmissionAdmissionService,
+    SyntheticAccountService,
   ],
+  exports: [SyntheticAccountService],
 })
 export class AccountLifecycleModule {}

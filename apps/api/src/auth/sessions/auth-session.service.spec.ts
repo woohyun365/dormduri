@@ -22,8 +22,8 @@ function makeOpaqueToken(sessionId: string, secret: string = 'a'.repeat(43)) {
 const activeSessionUser = {
   id: 'user-1',
   email: 'test@kangwon.ac.kr',
-  gender: 'M' as const,
-  campus: 'CHUNCHEON' as const,
+  kind: 'MEMBER' as const,
+  profileBasics: { gender: 'M' as const, campus: 'CHUNCHEON' as const },
   deletedAt: null,
   displayIdentity: {
     userId: 'user-1',
@@ -807,6 +807,22 @@ describe('AuthSessionService', () => {
     ).resolves.toBeNull();
   });
 
+  it('profile basics가 없는 사용자는 유효한 opaque token이 있어도 세션 인증에서 제외한다', async () => {
+    prisma.authSession.findUnique.mockResolvedValue({
+      id: 'session-missing-basics',
+      userId: 'user-missing-basics',
+      sessionTokenExpiresAt: new Date('2099-04-30T00:00:00.000Z'),
+      expiresAt: new Date('2099-04-30T00:00:00.000Z'),
+      revokedAt: null,
+      user: { ...activeSessionUser, id: 'user-missing-basics', profileBasics: null },
+    });
+
+    await expect(service.getSession(makeOpaqueToken('session-missing-basics'))).resolves.toEqual({
+      authenticated: false,
+      reason: 'ACCOUNT_IDENTITY_INCOMPLETE',
+    });
+  });
+
   it('display identity가 없는 사용자는 유효한 opaque token이 있어도 세션 인증에서 제외한다', async () => {
     prisma.authSession.findUnique.mockResolvedValue({
       id: 'session-missing-identity',
@@ -845,6 +861,7 @@ describe('AuthSessionService', () => {
       sessionId: 'session-1',
       gender: 'M',
       campus: 'CHUNCHEON',
+      accountKind: 'MEMBER',
       capabilities: [
         'user:read:self',
         'user:update:self',
@@ -852,6 +869,21 @@ describe('AuthSessionService', () => {
         'auth:password:change:self',
       ],
     });
+  });
+
+  it('authenticated user context는 계정 종류를 그대로 실어 guard가 합성 계정을 가린다', async () => {
+    prisma.authSession.findUnique.mockResolvedValue({
+      id: 'session-1',
+      userId: 'user-1',
+      sessionTokenExpiresAt: new Date('2099-04-30T00:00:00.000Z'),
+      expiresAt: new Date('2099-04-30T00:00:00.000Z'),
+      revokedAt: null,
+      user: { ...activeSessionUser, kind: 'SYNTHETIC_UNATTENDED' as const },
+    });
+
+    await expect(
+      service.resolveCurrentUserContext(makeOpaqueToken('session-1')),
+    ).resolves.toMatchObject({ id: 'user-1', accountKind: 'SYNTHETIC_UNATTENDED' });
   });
 
   it('logout은 access token hash가 가리키는 session만 revoke한다', async () => {

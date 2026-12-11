@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { accountRowMethodMock } from '../../accounts/test-support/account-row.mock.js';
 import { createUserUpdateOwner } from './user-update-owner.js';
 import { currentUserErrors } from '../errors/current-user.errors.js';
 import { DisplayIdentityNicknamePolicyService } from '../identity/display/display-identity-nickname-policy.service.js';
@@ -34,7 +35,7 @@ describe('UserUpdateOwner', () => {
   const prisma = {
     getDatabaseNow: vi.fn(),
     runSerializableTransaction: vi.fn(),
-    user: { findUnique: vi.fn() },
+    userAccount: { findUnique: accountRowMethodMock() },
     userDisplayIdentity: { findUnique: vi.fn(), updateMany: vi.fn() },
     userDisplayIdentityNicknameChangeEvent: { create: vi.fn() },
     seasonParticipant: { findUnique: vi.fn() },
@@ -51,7 +52,7 @@ describe('UserUpdateOwner', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.getDatabaseNow.mockResolvedValue(new Date('2026-05-21T00:00:00.000Z'));
-    prisma.user.findUnique.mockResolvedValue(USER);
+    prisma.userAccount.findUnique.seed.mockResolvedValue(USER);
     prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       Promise.resolve(callback(prisma)),
     );
@@ -88,7 +89,7 @@ describe('UserUpdateOwner', () => {
   });
 
   it('deleted user는 transaction 내부에서 기존 account deleted error를 유지한다', async () => {
-    prisma.user.findUnique
+    prisma.userAccount.findUnique.seed
       .mockResolvedValueOnce(USER)
       .mockResolvedValueOnce({ ...USER, deletedAt: new Date('2026-05-20T00:00:00.000Z') });
     const owner = createUserUpdateOwner({

@@ -432,9 +432,16 @@ describe('backoffice legal publication (OA-R9)', () => {
     ).toBe(200);
     const userId = randomUUID();
     await sandbox.admin.query(
-      `INSERT INTO ${sandbox.table('User')} ("id", "email", "emailNormalized", "passwordHash", "gender", "campus")
-       VALUES ($1, $2, $2, 'hash', 'M', 'CHUNCHEON')`,
+      `INSERT INTO ${sandbox.table('UserAccount')} ("id", "email", "emailNormalized") VALUES ($1, $2, $2)`,
       [userId, `${userId}@member.test`],
+    );
+    await sandbox.admin.query(
+      `INSERT INTO ${sandbox.table('UserPasswordCredential')} ("userId", "passwordHash") VALUES ($1, 'hash')`,
+      [userId],
+    );
+    await sandbox.admin.query(
+      `INSERT INTO ${sandbox.table('UserProfileBasics')} ("userId", "gender", "campus") VALUES ($1, 'M', 'CHUNCHEON')`,
+      [userId],
     );
     try {
       // The user API mails the revision notice to the members during the notice period (LB-R10). The
@@ -457,7 +464,9 @@ describe('backoffice legal publication (OA-R9)', () => {
       expect(significant.check).toEqual({ ok: true });
       expect(significant.decision.status).toBe(200);
     } finally {
-      await sandbox.admin.query(`DELETE FROM ${sandbox.table('User')} WHERE "id" = $1`, [userId]);
+      await sandbox.admin.query(`DELETE FROM ${sandbox.table('UserAccount')} WHERE "id" = $1`, [
+        userId,
+      ]);
     }
   });
 
