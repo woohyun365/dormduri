@@ -53,7 +53,7 @@ const SESSION_REJECTION_REASON_MAP = {
   session_expired: 'SESSION_EXPIRED',
   deleted_user: 'ACCOUNT_DELETED',
   account_identity_incomplete: 'ACCOUNT_IDENTITY_INCOMPLETE',
-  // The session row stays (B-PR5-Q6): it opens again once the suspension ends, so the client reads it as signed out.
+  // The session row stays (D-AST14): it opens again once the suspension ends, so the client reads it as signed out.
   account_restricted: 'SESSION_REVOKED',
 } as const satisfies Record<string, ApiSessionRejectionReason>;
 
