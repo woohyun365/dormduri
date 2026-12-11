@@ -4,6 +4,7 @@ import {
   AuthOperationalCleanupSweepTask,
   ChatThreadLifecycleSweepTask,
   LIFECYCLE_SWEEP_TASK_PROVIDERS,
+  LegalRevisionNoticeSweepTask,
   MatchHistoryMaterializationSweepTask,
   MatchLifecycleTransitionSweepTask,
   RetainedIdentityDisposalSweepTask,
@@ -30,6 +31,7 @@ describe('lifecycle sweep task adapters', () => {
       RetentionReviewJobRetrySweepTask,
       RetentionAccessLogDisposalSweepTask,
       AuthOperationalCleanupSweepTask,
+      LegalRevisionNoticeSweepTask,
     ]);
   });
 
@@ -88,6 +90,25 @@ describe('lifecycle sweep task adapters', () => {
         nextDueAt: null,
       }),
     };
+    // The legal command calls the appender once per due version inside its transaction.
+    const legalRevisionNotice = {
+      queueDueNotices: vi.fn(
+        async (
+          at: Date,
+          append: (
+            tx: unknown,
+            notice: { legalVersionId: string },
+            queuedAt: Date,
+          ) => Promise<number>,
+        ) => ({
+          noticedVersions: 1,
+          queuedMails: await append('tx-1', { legalVersionId: 'version-1' }, at),
+        }),
+      ),
+    };
+    const authMailOutbox = {
+      appendLegalRevisionNotices: vi.fn().mockResolvedValue(31),
+    };
     const authOperationalCleanupService = {
       runCleanupBatch: vi.fn().mockResolvedValue({
         expiredSessions: 26,
@@ -112,6 +133,7 @@ describe('lifecycle sweep task adapters', () => {
       new RetentionReviewJobRetrySweepTask(retentionSweep),
       new RetentionAccessLogDisposalSweepTask(retentionSweep),
       new AuthOperationalCleanupSweepTask(authOperationalCleanupService as never),
+      new LegalRevisionNoticeSweepTask(legalRevisionNotice as never, authMailOutbox as never),
     ];
 
     await expect(Promise.all(tasks.map((task) => task.run(now)))).resolves.toEqual([
@@ -155,6 +177,7 @@ describe('lifecycle sweep task adapters', () => {
         batchSaturatedTargets: ['securityEvents'],
         ranAt: now.toISOString(),
       },
+      { noticedVersions: 1, queuedMails: 31 },
     ]);
     expect(tasks.map((task) => task.name)).toEqual([
       'matchTransitions',
@@ -168,8 +191,11 @@ describe('lifecycle sweep task adapters', () => {
       'retentionReviewJobSweep',
       'retentionAccessLogDisposalSweep',
       'authCleanupSweep',
+      'legalRevisionNoticeSweep',
     ]);
-    expect(tasks.map((task) => task.order)).toEqual([10, 20, 30, 40, 45, 50, 60, 70, 80, 90, 100]);
+    expect(tasks.map((task) => task.order)).toEqual([
+      10, 20, 30, 40, 45, 50, 60, 70, 80, 90, 100, 110,
+    ]);
     expect(matchLifecycleSweep.sweepMatchLifecycleTransitions).toHaveBeenCalledWith(now);
     expect(matchHistoryMaterialization.materializeEndedSeasonHistory).toHaveBeenCalledWith(now);
     expect(chatLifecycleSweep.sweepThreadLifecycle).toHaveBeenCalledWith(now);
@@ -181,5 +207,11 @@ describe('lifecycle sweep task adapters', () => {
     expect(retentionSweep.retryDueRetentionReviewJobs).toHaveBeenCalledWith(now);
     expect(retentionSweep.disposeDueRetentionAccessLogs).toHaveBeenCalledWith(now);
     expect(authOperationalCleanupService.runCleanupBatch).toHaveBeenCalledWith(now);
+    expect(legalRevisionNotice.queueDueNotices).toHaveBeenCalledWith(now, expect.any(Function));
+    expect(authMailOutbox.appendLegalRevisionNotices).toHaveBeenCalledWith(
+      'tx-1',
+      { legalVersionId: 'version-1' },
+      now,
+    );
   });
 });

@@ -129,6 +129,7 @@
     ],
     "apiTestReads": [
       "{workspaceRoot}/apps/api/docker/Dockerfile",
+      "{workspaceRoot}/apps/web/src/styles/tokens/tokens.generated.css",
       "{workspaceRoot}/docs/architecture/backend/runtime-composition-and-process-state.md",
       "{workspaceRoot}/docs/architecture/platform/production-runtime-topology.md",
       "{workspaceRoot}/docs/policies/README.md",

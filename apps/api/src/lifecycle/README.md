@@ -14,6 +14,7 @@
 - Retention observability emission은 `RetentionModule`이 export하는 `RETENTION_OBSERVABILITY_PORT`를 통해 연결한다.
 - Retention archive/review/disposal sweep은 `RetentionModule`이 export하는 `RETENTION_SWEEP_PORT` narrow surface를 통해 연결한다.
 - Social-safety bookmark expiration cleanup과 auth operational cleanup은 각 owning service를 lifecycle task adapter로 감싼다.
+- 법적 문서 개정 안내(`legalRevisionNoticeSweep`, 마지막 순서)는 `LegalModule`의 `LegalRevisionNoticeCommand`에 `AuthModule`이 export하는 `AuthMailOutboxWriter`의 개정 안내 appender를 넘긴다. legal은 auth mail을 import하지 않는다. 반대 방향으로 auth 메일 dispatcher는 발송 직전 판 철회 확인에 legal의 plain 함수 `isLegalRevisionNoticeLive` 하나만 부른다.
 
 ## Directory responsibilities
 
@@ -24,7 +25,7 @@
 - `lifecycle-boundary-schedule.port.ts`: season/date boundary cron job contract.
 - `lifecycle-sweep.tokens.ts`: DI token owner.
 - `lifecycle-sweep.types.ts`: sweep result/task result type owner.
-- `adapters/lifecycle-sweep-tasks.adapter.ts`: matches/chat/season-participants/social-safety/retention/auth domain service·port를 ordered task port로 감싸는 composition adapter.
+- `adapters/lifecycle-sweep-tasks.adapter.ts`: matches/chat/season-participants/social-safety/retention/auth/legal domain service·port를 ordered task port로 감싸는 composition adapter.
 - `adapters/season-boundary-schedule.adapter.ts`: season boundary schedule을 lifecycle port로 감싸는 adapter.
 
 ## Hard rules

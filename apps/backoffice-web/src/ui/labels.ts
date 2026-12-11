@@ -163,7 +163,6 @@ export const LEGAL_REFUSAL_LABELS: Record<
     '시행일이 공지 기간보다 이릅니다. 일반은 승인일 + 7일, 중대는 승인일 + 30일부터입니다.',
   scheduled_version_exists: '이 문서에 시행 예정 판이 이미 있습니다. 먼저 그 판을 철회하세요.',
   effective_date_taken: '같은 시행일의 판이 이미 있습니다.',
-  members_exist: '메일을 받을 회원이 있어 중대 판은 지금 승인할 수 없습니다.',
   not_withdrawable: '이전 판 기록과 첫 게시는 철회할 수 없습니다.',
   already_withdrawn: '이미 철회한 판입니다.',
   already_in_effect: '시행이 시작된 판은 철회할 수 없습니다.',

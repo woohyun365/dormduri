@@ -39,7 +39,8 @@ LegalDocumentDraft,backoffice_runtime,SELECT INSERT UPDATE,
 LegalDocumentDraft,app_readonly,SELECT,-secret -content
 LegalAcceptanceRecord,app_runtime,SELECT INSERT,
 LegalAcceptanceRecord,app_readonly,SELECT,-secret -content
-LegalNoticeRecipientCount,backoffice_runtime,SELECT,
+LegalRevisionNotice,app_runtime,SELECT INSERT,
+LegalRevisionNotice,app_readonly,SELECT,-secret -content
 SeasonParticipantLifecycleEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipantLifecycleEvent,app_readonly,SELECT,-secret -content
 MatchRequest,app_runtime,SELECT INSERT UPDATE DELETE,
@@ -75,6 +76,8 @@ OperatorAlert,app_readonly,SELECT,-secret -content
 NotificationOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 NotificationOutboxEvent,app_readonly,SELECT,-secret -content
 AuthMailOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
+AuthMailOutboxEvent,retention_worker,SELECT,targetUserId mailKind status
+AuthMailOutboxEvent,retention_worker,UPDATE,status payloadCiphertext payloadIv payloadAuthTag completedAt updatedAt
 AuthMailOutboxEvent,app_readonly,SELECT,-secret -content
 User,app_runtime,SELECT INSERT UPDATE DELETE,
 User,retention_worker,SELECT UPDATE,

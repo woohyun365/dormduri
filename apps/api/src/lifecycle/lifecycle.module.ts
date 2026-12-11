@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module.js';
 import { AuthOperationsModule } from '../auth/operations/auth-operations.module.js';
 import { BackgroundJobsModule } from '../background-jobs/background-jobs.module.js';
 import { ChatModule } from '../chat/chat.module.js';
+import { LegalModule } from '../legal/legal.module.js';
 import { MatchesModule } from '../matches/matches.module.js';
 import { PrismaModule } from '../platform/database/prisma.module.js';
 import { ProfilesModule } from '../profiles/profiles.module.js';
@@ -21,6 +23,7 @@ import {
   RetentionReviewJobRetrySweepTask,
   RetentionAccessLogDisposalSweepTask,
   AuthOperationalCleanupSweepTask,
+  LegalRevisionNoticeSweepTask,
 } from './adapters/lifecycle-sweep-tasks.adapter.js';
 import { SeasonBoundaryScheduleAdapter } from './adapters/season-boundary-schedule.adapter.js';
 import { LifecycleSweepService } from './lifecycle-sweep.service.js';
@@ -30,8 +33,10 @@ import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-
   imports: [
     PrismaModule,
     BackgroundJobsModule,
+    AuthModule,
     AuthOperationsModule,
     ChatModule,
+    LegalModule,
     MatchesModule,
     SeasonParticipantsModule,
     SocialSafetyModule,
@@ -59,6 +64,7 @@ import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-
         retentionReviewJob: RetentionReviewJobRetrySweepTask,
         retentionAccessLogDisposal: RetentionAccessLogDisposalSweepTask,
         authCleanup: AuthOperationalCleanupSweepTask,
+        legalRevisionNotice: LegalRevisionNoticeSweepTask,
       ) => [
         matchTransitions,
         threadTransitions,
@@ -71,6 +77,7 @@ import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-
         retentionReviewJob,
         retentionAccessLogDisposal,
         authCleanup,
+        legalRevisionNotice,
       ],
       inject: [
         MatchLifecycleTransitionSweepTask,
@@ -84,6 +91,7 @@ import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-
         RetentionReviewJobRetrySweepTask,
         RetentionAccessLogDisposalSweepTask,
         AuthOperationalCleanupSweepTask,
+        LegalRevisionNoticeSweepTask,
       ],
     },
     LifecycleSweepService,

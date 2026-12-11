@@ -30,8 +30,7 @@ const initial = version({ noticeClass: 'INITIAL', effectiveDate: '2026-06-22' })
 const check = (
   next: LegalPublicationCandidate,
   versions: readonly LegalPublishedVersionFact[] = [initial],
-  recipientCount = 0,
-) => policy.checkLegalPublication({ candidate: next, versions, now: NOW, recipientCount });
+) => policy.checkLegalPublication({ candidate: next, versions, now: NOW });
 
 describe('legal publication checks at decision time', () => {
   it('follows the latest of several historical records for the first publication', () => {
@@ -97,41 +96,39 @@ describe('legal publication checks at decision time', () => {
         candidate: candidate({ noticeClass: 'GENERAL', effectiveDate: '2026-12-08' }),
         versions: [initial],
         now: lateKst,
-        recipientCount: 0,
       }),
     ).toEqual({ ok: false, reason: 'notice_too_short' });
   });
 
-  it('refuses a significant version while any member can receive mail, with or without reconsent', () => {
-    const significantReconsent = candidate({
-      noticeClass: 'SIGNIFICANT',
-      consentRequired: true,
-      effectiveDate: '2026-12-31',
-    });
-    expect(check(significantReconsent, [initial], 1)).toEqual({
-      ok: false,
-      reason: 'members_exist',
-    });
-    expect(check(significantReconsent, [initial], 0)).toEqual({ ok: true });
-  });
+  it.each([
+    ['TERMS_OF_SERVICE', true],
+    ['TERMS_OF_SERVICE', false],
+    ['PRIVACY_POLICY', false],
+    ['PERSONAL_DATA_COLLECTION_USE_CONSENT', true],
+    ['AGE_14_OR_ABOVE_NOTICE', false],
+  ] as const)(
+    'approves a significant %s version (reconsent %s) with no member check',
+    (kind, consentRequired) => {
+      // The user API mails the revision notice to the members during the notice period (LB-R10), and the
+      // reconsent gate holds back a member who owes reconsent until they consent (LB-R11).
+      expect(
+        check(
+          candidate({
+            kind,
+            noticeClass: 'SIGNIFICANT',
+            consentRequired,
+            effectiveDate: '2026-12-31',
+          }),
+        ),
+      ).toEqual({ ok: true });
+    },
+  );
 
-  it('approves a general version that asks for reconsent while members exist', () => {
-    // The user API reconsent gate holds those members back until they consent.
-    expect(
-      check(candidate({ noticeClass: 'GENERAL', consentRequired: true }), [initial], 1),
-    ).toEqual({ ok: true });
-    expect(check(candidate({ noticeClass: 'GENERAL' }), [initial], 1)).toEqual({ ok: true });
-  });
-
-  it('refuses a significant version that needs no reconsent while any member can receive mail', () => {
-    // A privacy policy never asks for reconsent, so the significant class alone keeps it to zero members.
-    const significant = candidate({
-      kind: 'PRIVACY_POLICY',
-      noticeClass: 'SIGNIFICANT',
-      effectiveDate: '2026-12-31',
+  it('approves a general version that asks for reconsent', () => {
+    expect(check(candidate({ noticeClass: 'GENERAL', consentRequired: true }))).toEqual({
+      ok: true,
     });
-    expect(check(significant, [initial], 1)).toEqual({ ok: false, reason: 'members_exist' });
-    expect(check(significant, [initial], 0)).toEqual({ ok: true });
+    expect(check(candidate({ noticeClass: 'GENERAL' }))).toEqual({ ok: true });
   });
 
   it('refuses a first publication or historical record once the kind has a publication', () => {

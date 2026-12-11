@@ -107,6 +107,31 @@ export function revokeActiveAuthSessionsForDeletedUserTx(
   });
 }
 
+// The member's legal revision notice mails still waiting for their turn end SUPERSEDED with their
+// encrypted envelope, which holds the email, cleared in the deletion transaction, so no copy of the
+// address waits up to the member count / 5 seconds for its turn (docs/policies/data-retention.md). A
+// password change notice is left to go out: it tells the owner of the address that the password changed.
+export function supersedePendingLegalRevisionNoticeMailsForDeletedUserTx(
+  tx: Prisma.TransactionClient,
+  input: { userId: string; supersededAt: Date },
+) {
+  return tx.authMailOutboxEvent.updateMany({
+    where: {
+      targetUserId: input.userId,
+      mailKind: 'LEGAL_REVISION_NOTICE',
+      status: 'PENDING',
+    },
+    data: {
+      status: 'SUPERSEDED',
+      payloadCiphertext: null,
+      payloadIv: null,
+      payloadAuthTag: null,
+      completedAt: input.supersededAt,
+      updatedAt: input.supersededAt,
+    },
+  });
+}
+
 export function applyDisplayIdentityDeletionTombstoneTx(
   tx: Prisma.TransactionClient,
   input: { userId: string; retained: RetainedDeletionIdentity; changedAt: Date },

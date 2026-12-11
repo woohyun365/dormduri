@@ -56,6 +56,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'when the database read fails, the memory answer adds monotonic elapsed time to the last database-now; it never reads the server wall clock.',
   }),
   entry({
+    path: 'src/legal/queries/legal-revision-notice.query.ts',
+    owner: 'legal',
+    category: 'parser',
+    rationale:
+      'revision notice query parses the KST calendar date of the database-now it receives into the @db.Date comparison value; it never reads the server wall clock.',
+  }),
+  entry({
     path: 'src/auth/operations/cleanup/auth-operational-cleanup.service.ts',
     owner: 'auth/operations',
     category: 'date-arithmetic',

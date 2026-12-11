@@ -36,6 +36,7 @@ enum AuthMailKind {
   SIGNUP_VERIFICATION
   PASSWORD_RESET_VERIFICATION
   PASSWORD_CHANGED
+  LEGAL_REVISION_NOTICE
 }
 
 enum AuthMailOutboxStatus {
@@ -1342,11 +1343,22 @@ model LegalDocumentVersion {
   approvedByAccount    AdminAccount?           @relation("LegalDocumentVersionApprover", fields: [approvedByAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   drafts               LegalDocumentDraft[]
   withdrawalRequests   AdminApprovalRequest[]  @relation("AdminApprovalRequestTargetLegalVersion")
+  revisionNotice       LegalRevisionNotice?
 
   @@unique([kind, version])
   @@index([kind, effectiveDate])
   @@index([requestedByAccountId])
   @@index([approvedByAccountId])
+}
+
+// One row per approved significant version whose revision notice mails the user API queued (legal-basis
+// LB-R10): the member count at that time. The members it went to are the auth mail outbox rows of the same
+// transaction (targetUserId), so this table holds no personal data.
+model LegalRevisionNotice {
+  legalVersionId String               @id
+  recipientCount Int
+  createdAt      DateTime             @default(now()) @db.Timestamptz(3)
+  legalVersion   LegalDocumentVersion @relation(fields: [legalVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 // A backoffice draft. Saving is a conditional UPDATE on `revision`; a draft waiting for approval is

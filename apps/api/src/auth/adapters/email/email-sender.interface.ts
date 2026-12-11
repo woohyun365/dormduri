@@ -1,3 +1,5 @@
+import type { LegalDocumentKind } from '@repo/legal-contract';
+
 export interface VerificationCodeMailInput {
   email: string;
   code: string;
@@ -17,6 +19,15 @@ export interface PasswordChangedMailInput {
   correlationId?: string;
 }
 
+export interface LegalRevisionNoticeMailInput {
+  email: string;
+  documentKind: LegalDocumentKind;
+  /** Effective date, YYYY-MM-DD (KST). */
+  appliesFrom: string;
+  changeSummary: string;
+  correlationId?: string;
+}
+
 export interface EmailSendReceipt {
   providerMessageId: string | null;
 }
@@ -25,6 +36,7 @@ export interface EmailSender {
   sendVerificationCode(input: VerificationCodeMailInput): Promise<EmailSendReceipt>;
   sendPasswordResetCode(input: PasswordResetMailInput): Promise<EmailSendReceipt>;
   sendPasswordChanged(input: PasswordChangedMailInput): Promise<EmailSendReceipt>;
+  sendLegalRevisionNotice(input: LegalRevisionNoticeMailInput): Promise<EmailSendReceipt>;
 }
 
 export const EMAIL_SENDER = Symbol('EMAIL_SENDER');

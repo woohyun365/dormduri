@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   EmailSendReceipt,
   EmailSender,
+  LegalRevisionNoticeMailInput,
   PasswordChangedMailInput,
   PasswordResetMailInput,
   VerificationCodeMailInput,
@@ -51,9 +52,19 @@ export class MonitoredEmailSenderService implements EmailSender {
     );
   }
 
+  async sendLegalRevisionNotice(input: LegalRevisionNoticeMailInput): Promise<EmailSendReceipt> {
+    return this.sendWithMonitoring('LEGAL_REVISION_NOTICE', input, () =>
+      this.delegate.sendLegalRevisionNotice(input),
+    );
+  }
+
   private async sendWithMonitoring(
-    purpose: 'SIGNUP' | 'RESET_PASSWORD' | 'PASSWORD_CHANGED',
-    input: VerificationCodeMailInput | PasswordResetMailInput | PasswordChangedMailInput,
+    purpose: 'SIGNUP' | 'RESET_PASSWORD' | 'PASSWORD_CHANGED' | 'LEGAL_REVISION_NOTICE',
+    input:
+      | VerificationCodeMailInput
+      | PasswordResetMailInput
+      | PasswordChangedMailInput
+      | LegalRevisionNoticeMailInput,
     send: () => Promise<EmailSendReceipt>,
   ): Promise<EmailSendReceipt> {
     try {

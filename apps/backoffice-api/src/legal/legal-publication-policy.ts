@@ -42,16 +42,17 @@ function addDays(versionKey: LegalVersionKey, days: number): LegalVersionKey {
 }
 
 /**
- * Decision-time checks of one publish request. `versions`
- * are the kind's published versions, `now` is the database clock and `recipientCount` the members who
- * can still receive mail. The partial unique indexes stay the last guard for (kind, effective date)
- * and the one first publication per kind.
+ * Decision-time checks of one publish request. `versions` are the kind's published versions and
+ * `now` is the database clock. The partial unique indexes stay the last guard for (kind, effective
+ * date) and the one first publication per kind. A significant version needs no member check: the user
+ * API mails its revision notice to the members during the notice period (legal-basis LB-R10), and a
+ * version that asks for reconsent holds back a member who owes it until they consent (LB-R11,
+ * authentication AU-R156).
  */
 export function checkLegalPublication(input: {
   readonly candidate: LegalPublicationCandidate;
   readonly versions: readonly LegalPublishedVersionFact[];
   readonly now: Date;
-  readonly recipientCount: number;
 }): LegalCheck<LegalPublicationRefusal> {
   const { candidate, now } = input;
   const live = input.versions.filter((version) => version.withdrawnAt === null);
@@ -114,12 +115,6 @@ export function checkLegalPublication(input: {
   }
   if (live.some((version) => version.effectiveDate === candidate.effectiveDate)) {
     return refuse('effective_date_taken');
-  }
-  // A significant version needs the notice mail (LB-R10), which does not exist yet, so it waits for zero members.
-  // A version that asks for reconsent no longer does: the user API holds back a member who owes reconsent until
-  // they consent (LB-R11, authentication AU-R156).
-  if (candidate.noticeClass === 'SIGNIFICANT' && input.recipientCount > 0) {
-    return refuse('members_exist');
   }
   return OK;
 }

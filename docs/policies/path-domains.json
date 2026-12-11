@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-07",
-    "basis": "#1166"
+    "date": "2026-12-09",
+    "basis": "#721"
   },
   "productRoots": [
     "apps/**",
@@ -147,10 +147,6 @@
         "packages/database/prisma/sql/*Admin*.sql"
       ],
       "domains": ["operator-access"]
-    },
-    {
-      "globs": ["packages/database/prisma/sql/countLegalNoticeRecipients.sql"],
-      "domains": ["legal-basis", "operator-access"]
     },
     {
       "globs": [

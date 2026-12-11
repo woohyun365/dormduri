@@ -9,11 +9,13 @@ const stub = {
   sendVerificationCode: vi.fn(),
   sendPasswordResetCode: vi.fn(),
   sendPasswordChanged: vi.fn(),
+  sendLegalRevisionNotice: vi.fn(),
 } satisfies EmailSender;
 const ses = {
   sendVerificationCode: vi.fn(),
   sendPasswordResetCode: vi.fn(),
   sendPasswordChanged: vi.fn(),
+  sendLegalRevisionNotice: vi.fn(),
 } satisfies EmailSender;
 
 describe('selectEmailSenderDelegate', () => {

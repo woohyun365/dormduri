@@ -12,6 +12,7 @@ import {
   runBackgroundJobTick,
 } from '../../background-jobs/background-job-metrics.service.js';
 import authConfig from '../config/auth.config.js';
+import { isLegalRevisionNoticeLive } from '../../legal/queries/legal-revision-notice.query.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   EMAIL_SENDER,
@@ -149,6 +150,22 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
       return;
     }
 
+    // A version withdrawn during its notice sends no more notice mails, and a member who withdrew
+    // before their mail's turn gets none (account deletion ends the queued ones; this catches a mail
+    // claimed before the deletion committed).
+    if (
+      payload.mailKind === 'LEGAL_REVISION_NOTICE' &&
+      !(
+        (await isLegalRevisionNoticeLive(this.prisma, payload.legalVersionId)) &&
+        (await this.isActiveMember(event.targetUserId))
+      )
+    ) {
+      await this.repository.markSuperseded(this.prisma, { eventId: event.id, now });
+      result.supersededCount += 1;
+      this.recordDispatchMetric('superseded');
+      return;
+    }
+
     try {
       const receipt = await withTimeout(
         this.sendPayload(event.id, payload),
@@ -208,7 +225,26 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           email: payload.email,
           correlationId: eventId,
         });
+      case 'LEGAL_REVISION_NOTICE':
+        return this.emailSender.sendLegalRevisionNotice({
+          email: payload.email,
+          documentKind: payload.documentKind,
+          appliesFrom: payload.appliesFrom,
+          changeSummary: payload.changeSummary,
+          correlationId: eventId,
+        });
     }
+  }
+
+  private async isActiveMember(userId: string | null): Promise<boolean> {
+    if (userId === null) {
+      return false;
+    }
+    const member = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: { id: true },
+    });
+    return member !== null;
   }
 
   private recordDispatchMetric(outcome: 'accepted' | 'failed' | 'unknown' | 'superseded') {
@@ -216,13 +252,15 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
   }
 }
 
+// Lag counts from when a mail could first be sent (availableAt), so revision notice mails queued for
+// later seconds do not read as late.
 function oldestClaimedLagSeconds(events: readonly ClaimedAuthMailOutboxEvent[], now: Date) {
   if (events.length === 0) {
     return 0;
   }
 
-  const oldestCreatedAt = Math.min(...events.map((event) => event.createdAt.getTime()));
-  return Math.max(0, (now.getTime() - oldestCreatedAt) / 1_000);
+  const oldestAvailableAt = Math.min(...events.map((event) => event.availableAt.getTime()));
+  return Math.max(0, (now.getTime() - oldestAvailableAt) / 1_000);
 }
 
 class AuthMailProviderTimeoutError extends Error {

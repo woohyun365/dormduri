@@ -208,9 +208,15 @@ export abstract class ManagedPrismaClient
     };
   }
 
+  /**
+   * Runs `operation` in a Serializable transaction and retries a serialization conflict. `timeoutMs`
+   * replaces Prisma's interactive transaction limit (5,000 ms) for a transaction whose work grows with
+   * the data, such as one row per member.
+   */
   async runSerializableTransaction<T>(
     operation: (tx: Prisma.TransactionClient) => Promise<T>,
     maxRetries: number = 3,
+    options: { timeoutMs?: number } = {},
   ): Promise<T> {
     let lastError: Error | null = null;
 
@@ -218,6 +224,7 @@ export abstract class ManagedPrismaClient
       try {
         return await this.$transaction(operation, {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          ...(options.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
         });
       } catch (error) {
         if (isRetryableTransactionConflict(error)) {

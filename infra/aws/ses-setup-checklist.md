@@ -77,12 +77,13 @@ SES_CONFIGURATION_SET=dormduri-production
 
 ## Delivery 지표: CloudWatch event destination
 
-Delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고, 같은 구성 세트의 CloudWatch event destination으로 받는 사람 주소가 없는 지표만 남긴다. 지금 구성에는 없고 API 단계 auth release 준비 때 더한다. 지금 상태는 [Production environment](../README.md#production-environment) 메일 행이 소유한다.
+Delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고, 같은 구성 세트의 CloudWatch event destination으로 받는 사람 주소가 없는 지표만 남긴다. 지금 구성에는 없다. Owner가 가입·로그인을 열기 전에 더하고(지표 비용은 그때 확인), 같은 때 아래 [Feedback forwarding](#feedback-forwarding과-받는-곳)을 끈다. 지금 상태는 [Production environment](../README.md#production-environment) 메일 행이 소유한다.
 
 1. 구성 세트에 CloudWatch event destination을 더하고 event 종류로 Delivery만 고른다.
 2. Dimension은 하나만 둔다. Value source는 Message Tag, dimension 이름은 SES auto-tag `ses:configuration-set`, 기본값은 `dormduri-production`이다. CloudWatch에는 dimension 값과 count만 가고 받는 사람 주소는 가지 않는다.
 3. Event 종류·dimension 이름·값의 조합마다 지표가 하나 생기고 지표마다 CloudWatch 요금이 붙는다. 위 구성은 지표 하나다.
 4. SES 기본 계정 지표는 구성 세트 event publishing이 아니고, simulator 발송이 거기에 세어지는지는 공식 문서에 없다. 그래서 release 근거로 쓰지 않는다.
+5. 더한 뒤 [Auth mail sandbox smoke](#auth-mail-sandbox-smoke)로 simulator `success` 주소에 변경 알림 한 통을 보내고, CloudWatch의 Delivery 지표(위 2번 dimension `ses:configuration-set`=`dormduri-production`)가 1 늘었는지 본다. 가입·로그인을 연 뒤에는 배포 smoke의 변경 알림 발송이 같은 지표에 보인다.
 
 근거: [CloudWatch event destination](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-add-event-destination-cloudwatch.html)(2026-10-31 확인).
 
@@ -91,13 +92,16 @@ Delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고, �
 - SES identity의 email feedback forwarding은 기본으로 켜져 있다. 켜져 있으면 SES가 bounce·complaint 알림 메일을 보낸 쪽 주소로 보낸다. App은 `SendEmail`에 feedback 주소(`FeedbackForwardingEmailAddress`)를 주지 않으므로 그 주소는 From 주소(`SES_FROM_EMAIL`)다.
 - From 주소가 받는 메일함이 없는 발신 전용 주소이면 forwarding된 알림은 아무도 읽지 못한다. 그래서 결과 알림의 원본은 위 SNS event destination이다.
 - Forwarding을 끄려면 bounce·complaint를 SNS나 event publishing으로 받고 있어야 하고, event publishing이면 모든 발송에 그 구성 세트가 붙어야 한다(위 Required env). 받는 방법이 하나도 없으면 SES는 forwarding을 꺼도 From 쪽 주소로 알림을 보낸다.
-- MAIL FROM·DMARC와 함께 정할 것(API 단계 auth release 준비):
-  - forwarding을 끌지, 아니면 받는 메일함이 있는 feedback 주소를 둘지
-  - custom MAIL FROM domain을 둘지. SES 기본 MAIL FROM은 `amazonses.com` 아래 domain이라 SPF가 From domain과 정렬되지 않는다
-  - From domain의 DMARC 정책. DMARC는 SPF와 DKIM 중 하나만 From domain과 정렬돼도 통과한다. From 주소가 `dormduri.com`이면 Easy DKIM 서명 domain과 정렬된다
-- 값은 그 단계의 준비 작업이 정하고, 정해지면 이 절과 [Production environment](../README.md#production-environment) 메일 행을 함께 고친다.
+- Forwarding은 끈다. 결과 알림의 원본은 SNS event destination이고 모든 발송에 구성 세트가 붙는다(위 Required env). 끄는 때는 [Delivery 지표](#delivery-지표-cloudwatch-event-destination)를 더할 때다.
+  1. SES console > Identities > `dormduri.com` > Notifications 탭의 Email feedback forwarding을 Edit에서 끈다.
+  2. [Auth mail sandbox smoke](#auth-mail-sandbox-smoke)로 simulator `bounce` 주소에 변경 알림 한 통을 보내고 SNS 구독 메일함에 Bounce 알림이 오는지 본다.
+- Custom MAIL FROM은 `bounce.dormduri.com`이다(2026-12-09 적용, 상태 `SUCCESS`). SES 기본 MAIL FROM은 `amazonses.com` 아래 domain이라 SPF가 From domain과 정렬되지 않기 때문이다. MAIL FROM domain은 확인된 identity의 하위 domain이고 메일을 보내거나 받는 데 쓰지 않는다.
+  - Hosted zone record: `bounce.dormduri.com` MX `10 feedback-smtp.ap-northeast-2.amazonses.com`(MX는 정확히 하나), TXT `"v=spf1 include:amazonses.com ~all"`.
+  - MX 실패 동작은 `USE_DEFAULT_VALUE`다. MX를 찾지 못해도 `amazonses.com` MAIL FROM으로 보내 인증 메일이 막히지 않는다.
+- DMARC는 `_dmarc.dormduri.com` TXT `"v=DMARC1; p=none"`(감시 모드)이다(2026-12-09 적용). DMARC는 SPF와 DKIM 중 하나만 From domain과 정렬돼도 통과하고, From 주소가 `dormduri.com`이면 Easy DKIM 서명 domain과 정렬된다. 보고 주소(`rua`)는 `dormduri.com`에 받는 메일함이 없어 두지 않고, apex는 envelope로 쓰지 않아 SPF를 두지 않는다. `quarantine`으로 올릴지는 받은 메일 header에서 SPF·DKIM 정렬 통과를 본 뒤 Owner가 정한다.
+- 바꾸면 이 절과 [Production environment](../README.md#production-environment) 메일 행을 함께 고친다.
 
-근거: [Email feedback forwarding](https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity-using-notifications-email.html), [SendEmail API v2](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html), [DMARC](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dmarc.html)(2026-10-31 확인).
+근거: [Email feedback forwarding](https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity-using-notifications-email.html), [SendEmail API v2](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html)(2026-10-31 확인), [Custom MAIL FROM](https://docs.aws.amazon.com/ses/latest/dg/mail-from.html), [DMARC](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dmarc.html)(2026-12-08 확인).
 
 ## IAM
 
@@ -120,10 +124,13 @@ API runtime role 또는 deploy-time credential에는 최소한 아래 권한만 
 
 ## Local/unit smoke
 
-실제 AWS network 없이 payload mapping과 provider selection을 검증한다.
+실제 AWS network 없이 메일 본문(HTML·글자), payload mapping과 provider selection을 검증한다.
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts \
+  src/auth/mail/auth-mail-render.spec.ts \
+  src/auth/mail/auth-mail-legal-notice.spec.ts \
+  test/architecture/domains/auth-mail-theme-tokens.spec.ts \
   src/auth/adapters/email/ses-email-sender.service.spec.ts \
   src/auth/adapters/email/ses-email-error.spec.ts \
   src/auth/adapters/email/email-sender.provider.spec.ts \
@@ -137,19 +144,20 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts \
 
 1. Private `.env.api` 또는 shell에 `EMAIL_PROVIDER=ses`, `SES_REGION`, `SES_FROM_EMAIL`, `SES_CONFIGURATION_SET`, `AUTH_SES_SMOKE_RECIPIENT`를 설정한다.
 2. `pnpm --dir apps/api auth:ses:smoke -- --dry-run`으로 설정 경계를 먼저 확인한다.
-3. Sandbox 계정이면 수신자로 SES mailbox simulator 주소(`success`·`bounce`·`complaint` 뒤에 `@simulator.amazonses.com`)를 쓰고, `--dry-run` 없이 실행한다.
-4. 출력에는 recipient나 raw provider error를 남기지 않고 bounded category만 기록한다.
-5. SES API 접수 뒤 결과 event를 확인한다. Simulator 주소마다 생기는 event와 release 구성(SNS event destination 5종, Delivery CloudWatch event destination)에서 보이는 곳은 아래와 같다. Delivery CloudWatch event destination을 더하기 전에는 Delivery를 확인할 곳이 없다.
+3. Sandbox 계정이면 수신자로 SES mailbox simulator 주소(`success`·`bounce`·`complaint` 뒤에 `@simulator.amazonses.com`)를 쓰고, `--dry-run` 없이 실행한다. 기본은 비밀번호 변경 알림 한 통이다.
+4. 출력에는 recipient, 보낸 code나 raw provider error를 남기지 않고 메일 종류별 접수 여부와 bounded category만 기록한다.
 
-   | Simulator 수신자 | 생기는 event             | 확인하는 곳                                                               |
-   | ---------------- | ------------------------ | ------------------------------------------------------------------------- |
-   | success          | Delivery 1               | 구성 세트 CloudWatch Delivery 지표                                        |
-   | bounce           | Bounce 1                 | SNS 구독 email                                                            |
-   | complaint        | Delivery 1 + Complaint 1 | Complaint는 SNS 구독 email, Delivery는 구성 세트 CloudWatch Delivery 지표 |
+`--kind`는 보낼 메일을 고른다: `changed`(기본, 비밀번호 변경 알림), `signup`(가입 인증 코드), `reset`(비밀번호 재설정 인증 코드), 쉼표로 여럿, 또는 `all`(셋). 가입·재설정 메일의 코드는 화면 확인용 임의 6자리이고 어떤 인증 기록에도 없다. `--recipient <주소>`는 `AUTH_SES_SMOKE_RECIPIENT` 대신 그 주소로 보낸다. 5. SES API 접수 뒤 결과 event를 확인한다. Simulator 주소마다 생기는 event와 release 구성(SNS event destination 5종, Delivery CloudWatch event destination)에서 보이는 곳은 아래와 같다. Delivery CloudWatch event destination을 더하기 전에는 Delivery를 확인할 곳이 없다.
 
-   Simulator 발송도 일반 발송과 같은 단가로 청구되고, 일일 발송 한도(sending quota)에는 세지 않는다. 초당 최대 발송률에는 묶인다. Simulator는 bounce 주소를 suppression list에 넣지 않고, bounce·complaint 비율과 reputation 지표에도 반영하지 않는다. Reject는 simulator 주소가 없다.
+| Simulator 수신자 | 생기는 event             | 확인하는 곳                                                               |
+| ---------------- | ------------------------ | ------------------------------------------------------------------------- |
+| success          | Delivery 1               | 구성 세트 CloudWatch Delivery 지표                                        |
+| bounce           | Bounce 1                 | SNS 구독 email                                                            |
+| complaint        | Delivery 1 + Complaint 1 | Complaint는 SNS 구독 email, Delivery는 구성 세트 CloudWatch Delivery 지표 |
 
-6. 실제 받는 메일함 시험은 simulator로 확인한 뒤 필요할 때만 한다. Sandbox에서는 그 받는 주소를 SES email identity로 만들고 확인 메일의 link로 확인한 뒤 보낸다. 시험이 끝나면 그 email identity를 지운다. 남겨 두면 그 주소를 From으로 쓸 수 있다.
+Simulator 발송도 일반 발송과 같은 단가로 청구되고, 일일 발송 한도(sending quota)에는 세지 않는다. 초당 최대 발송률에는 묶인다. Simulator는 bounce 주소를 suppression list에 넣지 않고, bounce·complaint 비율과 reputation 지표에도 반영하지 않는다. Reject는 simulator 주소가 없다.
+
+6. 실제 받는 메일함 시험은 simulator로 확인한 뒤 한다. 가입·로그인을 열기 전 Owner 확인은 Owner 학교 메일로 세 종류를 보낸다: `pnpm --dir apps/api auth:ses:smoke -- --kind all --recipient <Owner 주소>`. 받은편지함 도착, 스팸함 여부, 표시(코드 카드, 누르는 link 없음, 미리보기 줄에 코드 없음)를 보고, 받은 메일 header의 SPF·DKIM·DMARC 결과를 본다. 주소는 기록하지 않는다. Sandbox에서는 그 받는 주소를 SES email identity로 만들고 확인 메일의 link로 확인한 뒤 보낸다. 시험이 끝나면 그 email identity를 지운다. 남겨 두면 그 주소를 From으로 쓸 수 있다.
 7. 실패 시 category 기준으로 대응한다.
    - `CONFIG_INVALID`: env/identity/config set 이름 확인.
    - `ACCESS_DENIED`: IAM/credential/role 확인.
@@ -164,5 +172,7 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts \
 - `EMAIL_PROVIDER=stub`은 production에서 허용하지 않는다.
 - `SES_FROM_EMAIL`은 verified identity여야 한다.
 - Production access 해제 전에는 실제 사용자 발송을 release complete로 보지 않는다.
+- Production access 뒤 SES console 계정 dashboard의 초당 최대 발송률(maximum send rate)이 dispatcher가 1초에 보낼 수 있는 최대 수보다 큰지 본다. 그 수는 tick마다 집는 수(`AUTH_MAIL_DISPATCHER_BATCH_SIZE`)를 tick 간격(`AUTH_MAIL_DISPATCHER_INTERVAL_MS`)으로 나눈 값이고 production compose(`infra/user-host/api/compose.yml`)에서 초당 20통이다. 개정 안내 메일은 초당 5통씩 처리 가능해지지만, 배포나 장애로 API가 멈춘 사이 처리 가능 시각이 지난 메일은 다시 뜬 dispatcher가 이 최대 수로 보낸다. 발송률이 그보다 낮으면 release 전에 tick마다 집는 수를 발송률 아래로 낮춘다. 낮추지 않으면 SES가 넘친 발송을 throttle하고, 그 메일은 `THROTTLED`로 `FAILED`가 되어 다시 보내지 않는다.
 - Production release에는 bounce·complaint·reject·delivery delay·rendering failure event destination과 Delivery CloudWatch event destination이 연결된 구성 세트를 둔다. 이 구성 세트가 없으면 release complete로 보지 않는다. delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고 받는 사람 주소가 없는 CloudWatch 지표로 본다.
+- 구성 세트에 열기·클릭 추적(open·click tracking)을 켜지 않는다. 인증 메일에는 누르는 link가 없고, 개정 안내 메일의 link 하나는 공개 문서 판 주소 그대로다. App은 발송 입력에 추적 설정을 두지 않는다(`ses-email-sender.service.spec.ts`).
 - 상세 command와 secret-free evidence 형식은 `infra/release/runbooks/components/auth/password-reset-evidence.md`를 따른다.

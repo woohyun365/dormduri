@@ -159,7 +159,6 @@ export const legalPublicationRefusalSchema = z.enum([
   'notice_too_short',
   'scheduled_version_exists',
   'effective_date_taken',
-  'members_exist',
 ]);
 export const legalWithdrawalRefusalSchema = z.enum([
   'not_withdrawable',

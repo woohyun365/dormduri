@@ -1,6 +1,6 @@
 # Legal API module architecture
 
-Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/legal`의 공개 법적 문서 판 열람, 가입 동의 저장, 재동의 대기·기록 책임을 빠르게 파악하기 위한 orientation note다.
+Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/legal`의 공개 법적 문서 판 열람, 가입 동의 저장, 재동의 대기·기록, 중대 판 개정 안내 대상 찾기 책임을 빠르게 파악하기 위한 orientation note다.
 
 ## Public boundary
 
@@ -16,6 +16,8 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
   - `GET /api/legal/consents/pending`: 다시 동의해야 하는 kind와 그 시행 중 판.
   - `POST /api/legal/consents`: 판 id 목록에 `AGREE` 기록(`source` `RECONSENT`)을 쓴다. 각 id가 그 회원이 빚진 kind의 시행 중 판이 아니면 아무것도 쓰지 않고 409 `LEGAL_CONSENT_STALE`이다. 남은 대기가 없으면 같은 transaction에서 그 회원의 모든 session 재동의 표시를 지운다(auth 접근 port `session-reconsent.port.ts`).
 - signup legal acceptance persistence: auth signup transaction 안에서 kind별 시행 중 판 id를 검증하고 `LegalAcceptanceRecord` 4건을 저장한다.
+- 개정 안내(`LegalRevisionNoticeCommand`, `LegalModule`이 export): lifecycle sweep task `legalRevisionNoticeSweep`이 주기마다 부른다. 아래 [개정 안내](#개정-안내).
+- 개정 안내 판이 아직 살아 있는지(`queries/legal-revision-notice.query.ts`의 `isLegalRevisionNoticeLive`): auth 메일 dispatcher가 개정 안내 메일마다 발송 직전에 부르는 plain 함수다. 판이 있고 철회되지 않았는지만 낸다.
 
 ## 판과 시각
 
@@ -25,6 +27,12 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 - 판의 본문(`summaryItems`·`sections`)은 형식 version(`contentSchemaVersion`)을 갖고, `domain/legal-version.ts`의 version별 reader가 지금 모양으로 읽는다. 읽는 법이 없는 version은 읽기 실패로 다룬다. 게시 판의 승인 사실(게시 요청자·승인자·자기 승인)은 승인 요청에서 복사한 값이다.
 - 옛 두 endpoint의 `effectiveAt`·`lastModifiedAt`은 그 한국 시간 날짜의 `T00:00:00.000Z`이고(Web이 앞 10자를 날짜로 읽음), 새 endpoint의 날짜는 `YYYY-MM-DD`다. `lastModifiedAt`은 이전 판 기록과 kind의 첫 게시는 시행일, 그 뒤 판은 승인일(한국 시간)이다. 호환 결정은 [BE 결정 기록](../../../../docs/architecture/decisions/be.md) `be.api.compatibility/legal`이다.
 - 재동의 대기: kind마다 시행이 시작된 재동의 필요 판 가운데 가장 늦은 판 R에 대해, 그 회원의 `AGREE` 기록이 R이나 R 뒤 판에 없으면 대기다(`LB-R11`). 재동의 필요는 이용약관·개인정보 수집·이용 동의·만 14세 확인에만 켤 수 있다(DB CHECK).
+
+## 개정 안내
+
+- 승인된 중대 판(`SIGNIFICANT`) 가운데 공지가 시작됐고(`publishedAt` ≤ DB 시각) 시행일이 아직 오지 않았으며(시행일 > 오늘 KST) 철회하지 않고 안내 기록 `LegalRevisionNotice`가 없는 판을 찾는다(`queries/legal-revision-notice.query.ts`, `LB-R10`).
+- 판마다 Serializable transaction 하나에서 안내 기록이 없고 철회되지 않았음을 다시 확인하고, 호출자가 넘긴 메일 appender(lifecycle이 auth 메일 outbox writer를 넘김, legal은 auth mail을 import하지 않음)가 탈퇴하지 않은 회원마다 outbox 행을 만들게 한 뒤, 판 id가 key인 안내 기록(대상 수·만든 시각)을 쓴다. 두 sweep이 겹치면 직렬화 충돌로 진 쪽이 다시 실행돼 기록을 보고 아무것도 넣지 않는다. 이 transaction의 일은 회원 수에 비례하므로 Prisma 기본 상한(5초) 대신 1분 상한(`LEGAL_REVISION_NOTICE_TRANSACTION_TIMEOUT_MS`)으로 연다. 로컬 PostgreSQL에서 시간은 회원 수에 비례했고 회원 4만 명은 기본 상한을 넘었다(실행마다 시간이 달랐다). 운영 DB는 로컬보다 느릴 수 있으므로 회원이 2만 명을 넘으면 운영 DB에서 시간을 다시 재고 판을 여러 transaction으로 나눠 넣을지 정한다.
+- 메일의 만료 시각은 시행 순간(시행일 00:00 KST)이다. 철회한 판의 아직 나가지 않은 메일은 auth 메일 dispatcher가 `isLegalRevisionNoticeLive`로 보고 보내지 않는다. 발송 차례가 오기 전에 탈퇴한 회원의 메일은 탈퇴 transaction이 끝내고(`account-lifecycle`), dispatcher가 이미 집은 메일도 보내기 전에 탈퇴를 확인한다.
 
 ## 마지막 성공 묶음
 
@@ -37,9 +45,9 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 ## Directory responsibilities
 
 - `application/`: `LegalService` controller-facing facade. Query에만 위임한다.
-- `queries/`: 공개 열람 query(`legal-document.query.ts`)와 마지막 성공 묶음 reader(`legal-published-version.reader.ts`).
+- `queries/`: 공개 열람 query(`legal-document.query.ts`), 마지막 성공 묶음 reader(`legal-published-version.reader.ts`), 개정 안내 대상·철회 확인(`legal-revision-notice.query.ts`).
 - `domain/`: DB 행을 판 값으로 바꾸고 timeline·시행 중 판을 고르는 함수.
-- `commands/`: signup legal acceptance 검증·저장 helper와 재동의 command. 판 id가 stale이면 쓰기 전에 fail-closed 한다.
+- `commands/`: signup legal acceptance 검증·저장 helper, 재동의 command, 개정 안내 command. 판 id가 stale이면 쓰기 전에 fail-closed 한다.
 - `repositories/`: `LegalDocumentVersion` 읽기 owner. 공개 열람 조건(철회 제외, 공지 시작 지남)과 ordering을 고정한다.
 - `presenters/`: public response allowlist projection. 고지 종류, digest, 형식 version, 게시 요청자·승인자, 철회·승인 시각을 외부에 노출하지 않는다.
 - `observability/`: 읽기 출처 metric 정의.
@@ -51,7 +59,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 
 - Public response에는 `publishedAt`, `withdrawnAt`, `noticeClass`, `contentDigest`, `contentSchemaVersion`, 게시 요청자·승인자 같은 내부 운영 필드를 포함하지 않는다.
 - Legal document body는 raw HTML이 아니라 typed section JSON으로만 제공한다.
-- 사용자 API는 판을 쓰지 않는다(`app_runtime`은 `LegalDocumentVersion` SELECT만). 판은 백오피스 가져오기·승인으로만 생긴다.
+- 사용자 API는 판을 쓰지 않는다(`app_runtime`은 `LegalDocumentVersion` SELECT만). 판은 백오피스 가져오기·승인으로만 생긴다. 사용자 API가 legal table에 쓰는 것은 동의 기록과 개정 안내 기록(`LegalRevisionNotice` SELECT·INSERT, 고치거나 지우는 경로 없음)이다.
 - Signup acceptance 저장은 auth signup transaction에서 원자적으로 처리한다. 공개 열람 API는 user acceptance evidence를 조회하거나 노출하지 않는다.
 - 공개 문안(seed와 백오피스 가져오기 본문)에는 raw version id, 내부 상태명, plan/file path를 쓰지 않는다. 응답의 판 `id`는 가입·재동의 기록이 가리키는 값이라 두고, 공개 주소와 화면은 시행일 key를 쓴다.
 - 재동의 화면과 로그인 때 안내는 이 module이 아니라 그 화면을 여는 Auth 축이 이 API로 만든다. 받기 전 서비스 이용 제한은 auth 접근 guard가 이 module의 판정 함수로 건다(AU-R156).

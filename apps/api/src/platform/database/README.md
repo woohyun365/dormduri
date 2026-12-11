@@ -7,7 +7,7 @@ Database infrastructure boundary for API modules.
 Product domains may import database platform services when they need runtime Prisma access or a configured worker/disclosure client. Platform database code must remain product-neutral.
 
 - `PrismaModule`: consumer가 명시적으로 import하는 Prisma provider/export surface.
-- `PrismaService`: runtime database client, database clock, retryable transaction helper, pool budget helper.
+- `PrismaService`: runtime database client, database clock, retryable transaction helper (a caller whose transaction grows with the data may pass its own time limit instead of Prisma's 5 s default), pool budget helper.
 - `RetentionWorkerPrismaService`: worker credential boundary for retention/auth cleanup execution.
 - `RetentionDisclosurePrismaService`: restricted disclosure credential boundary.
 - `prisma-error.ts`: Prisma error helper.
