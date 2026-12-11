@@ -68,6 +68,33 @@ describe('token source and generated CSS', () => {
     );
     expect(css).toMatch(/\[data-palette='dark'\] \{\n[^}]*--color-layer-basement: #[0-9a-f]{6};/);
   });
+
+  // The auth and account roots (data-palette="auto") follow the browser or OS color scheme from the first
+  // paint: under a dark scheme they take every value the dark context writes, otherwise the light default.
+  it('gives an auto palette root the dark values only under a dark color scheme', () => {
+    const css = buildTokenCss(tokensDir);
+    const colors = (body: string | undefined) =>
+      [...(body ?? '').matchAll(/--(color-[\w-]+): (#[0-9a-f]{6});/g)].map(
+        ([, name, value]) => `${name}: ${value}`,
+      );
+    const dark = colors(css.split("[data-palette='dark'] {")[1]?.split('}')[0]);
+    const auto = colors(
+      css
+        .split("@media (prefers-color-scheme: dark) {\n  [data-palette='auto'] {")[1]
+        ?.split('}')[0],
+    );
+
+    expect(dark.length).toBeGreaterThan(0);
+    expect(auto).toEqual(dark);
+    expect(css).not.toMatch(/^\[data-palette='auto'\]/m);
+  });
+
+  it('adds the auth font role beside the body font', () => {
+    const css = buildTokenCss(tokensDir);
+
+    expect(css).toMatch(/@theme \{\n[^}]*--font-auth: 'Pretendard Variable', /);
+    expect(css).toMatch(/@theme inline \{\n[^}]*--font-body: var\(--font-noto-sans-kr\), /);
+  });
 });
 
 type JsonObject = Record<string, unknown>;
@@ -233,15 +260,12 @@ describe('CSS generation failures', () => {
   it('resets under a media query the paths an earlier context set for the same selector', () => {
     const css = buildEditedCopy((files) => {
       const palette = child(files, 'knu.resolver.json', 'modifiers', 'palette');
-      // The plain block comes first, so the warm context is declared before dark.
+      // The plain block comes first, so the warm context is declared before dark. The source's dark
+      // context already has the auto condition under prefers-color-scheme: dark.
       const { light, dark } = palette.contexts as JsonObject;
       palette.contexts = { light, warm: [{ $ref: 'palette-warm.tokens.json' }], dark };
       const cssContexts = child(palette, '$extensions', 'knu-roommate', 'cssContexts');
       cssContexts.warm = { selector: "[data-palette='auto']" };
-      cssContexts.dark = [
-        cssContexts.dark,
-        { media: '(prefers-color-scheme: dark)', selector: "[data-palette='auto']" },
-      ];
       files['palette-warm.tokens.json'] = {
         color: { 'annotation-marker': { $value: '{primitive.color.ink.950}' } },
       };
@@ -399,6 +423,25 @@ describe('contrast pairs', () => {
     ['fg-on-inverse-muted', 'layer-inverse', 4.5],
     ['fg-on-media', 'media-scrim', 4.5],
     ['fg-placeholder', 'placeholder-fill', 4.5],
+    // Status roles: their text on every layer and on their own faint surface, body text on that surface,
+    // the text on the danger fill, and an invalid field's edge against the page.
+    ...['fg-danger', 'fg-caution', 'fg-positive'].flatMap((fg) =>
+      layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
+    ),
+    ['fg-danger', 'danger-weak', 4.5],
+    ['fg-caution', 'caution-weak', 4.5],
+    ['fg-positive', 'positive-weak', 4.5],
+    ...['danger-weak', 'caution-weak', 'positive-weak'].map((surface): [string, string, number] => [
+      'fg-neutral',
+      surface,
+      4.5,
+    ]),
+    ['fg-on-danger', 'danger-solid', 4.5],
+    ...['layer-default', 'layer-basement'].map((layer): [string, string, number] => [
+      'danger-stroke',
+      layer,
+      3,
+    ]),
   ];
   const cases = palettes.flatMap((palette) =>
     pairs.map(([foreground, background, minimum]): [string, string, string, number] => [
@@ -410,7 +453,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(25);
+    expect(pairs).toHaveLength(43);
   });
 
   it('computes the WCAG contrast ratio', () => {

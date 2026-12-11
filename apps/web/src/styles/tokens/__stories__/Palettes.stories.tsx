@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useLayoutEffect, useRef, useState } from 'react';
 
-// The light and dark palette contexts side by side. Swatches and contrast ratios are read from the colors
-// the browser computed for each data-palette scope, so the story repeats no literal value. The pairs
-// match tokens/__tests__/build-tokens.test.ts, which is the gate. Foundations/Color shows this sample.
+// The light and dark palette contexts side by side, and the auto context that follows the browser or OS
+// color scheme. Swatches and contrast ratios are read from the colors the browser computed for each
+// data-palette scope, so the story repeats no literal value. The pairs match
+// tokens/__tests__/build-tokens.test.ts, which is the gate. Foundations/Color shows this sample.
 
-type Palette = 'light' | 'dark';
+type Palette = 'light' | 'dark' | 'auto';
 
 // The landing's palette, D ultramarine (the Owner chose it among four blue directions), in its
 // light (default) and dark contexts.
@@ -13,6 +14,14 @@ const palettes: Array<{ id: Palette; name: string; note: string }> = [
   { id: 'light', name: '라이트(기본)', note: '차가운 흰 바탕, 먹색 글자, 울트라마린 버튼' },
   { id: 'dark', name: '다크', note: '남색 기운 검정 바탕, 밝은 글자, 같은 울트라마린 버튼' },
 ];
+
+// The auth and account screen roots: dark values while the browser or OS asks for a dark scheme, the
+// light default otherwise. Native controls follow the same scheme (color-scheme: light dark).
+const autoPalette = {
+  id: 'auto' as const,
+  name: 'OS 설정 따름(auto)',
+  note: '인증·계정 화면 root. 브라우저·OS가 어두운 화면이면 다크 값, 아니면 라이트 값',
+};
 
 const roleGroups: Array<{ title: string; roles: string[] }> = [
   { title: '층', roles: ['layer-basement', 'layer-default', 'layer-floating'] },
@@ -26,6 +35,20 @@ const roleGroups: Array<{ title: string; roles: string[] }> = [
     roles: ['media-scrim', 'fg-on-media', 'placeholder-fill', 'fg-placeholder'],
   },
   { title: '창 단추', roles: ['window-close', 'window-minimize', 'window-zoom'] },
+  {
+    title: '상태',
+    roles: [
+      'fg-danger',
+      'danger-weak',
+      'danger-stroke',
+      'danger-solid',
+      'fg-on-danger',
+      'fg-caution',
+      'caution-weak',
+      'fg-positive',
+      'positive-weak',
+    ],
+  },
 ];
 
 // Static class names per role so Tailwind generates them.
@@ -55,6 +78,15 @@ const swatchClassName: Record<string, string> = {
   'window-close': 'bg-window-close',
   'window-minimize': 'bg-window-minimize',
   'window-zoom': 'bg-window-zoom',
+  'fg-danger': 'bg-fg-danger',
+  'danger-weak': 'bg-danger-weak',
+  'danger-stroke': 'bg-danger-stroke',
+  'danger-solid': 'bg-danger-solid',
+  'fg-on-danger': 'bg-fg-on-danger',
+  'fg-caution': 'bg-fg-caution',
+  'caution-weak': 'bg-caution-weak',
+  'fg-positive': 'bg-fg-positive',
+  'positive-weak': 'bg-positive-weak',
 };
 
 const layers = ['layer-basement', 'layer-default', 'layer-floating'];
@@ -79,6 +111,23 @@ const contrastPairs: Array<[string, string, number]> = [
   ['fg-on-inverse-muted', 'layer-inverse', 4.5],
   ['fg-on-media', 'media-scrim', 4.5],
   ['fg-placeholder', 'placeholder-fill', 4.5],
+  ...['fg-danger', 'fg-caution', 'fg-positive'].flatMap((fg) =>
+    layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
+  ),
+  ['fg-danger', 'danger-weak', 4.5],
+  ['fg-caution', 'caution-weak', 4.5],
+  ['fg-positive', 'positive-weak', 4.5],
+  ...['danger-weak', 'caution-weak', 'positive-weak'].map((surface): [string, string, number] => [
+    'fg-neutral',
+    surface,
+    4.5,
+  ]),
+  ['fg-on-danger', 'danger-solid', 4.5],
+  ...['layer-default', 'layer-basement'].map((layer): [string, string, number] => [
+    'danger-stroke',
+    layer,
+    3,
+  ]),
 ];
 
 type Rgb = [number, number, number];
@@ -139,7 +188,7 @@ function PaletteColumn({ id, name, note }: { id: Palette; name: string; note: st
     <section
       data-palette={id}
       aria-label={name}
-      className="flex min-w-0 flex-col gap-5 rounded-panel border border-stroke-subtle bg-layer-basement p-4 text-fg-neutral"
+      className={`flex min-w-0 flex-col gap-5 rounded-panel border border-stroke-subtle bg-layer-basement p-4 text-fg-neutral ${id === 'auto' ? 'scheme-light-dark' : ''}`}
     >
       {probes}
       <div className="flex flex-col gap-1">
@@ -239,6 +288,20 @@ export const Contexts: Story = {
         {palettes.map((palette) => (
           <PaletteColumn key={palette.id} {...palette} />
         ))}
+      </div>
+    </main>
+  ),
+};
+
+// Capture it with the browser's color scheme set to light and to dark: the same element changes on the
+// first paint, with no script.
+export const Auto: Story = {
+  name: 'OS 설정 따름(auto)',
+  render: () => (
+    <main className="mx-auto flex max-w-page flex-col gap-6 p-4 lg:p-section">
+      <h1 className="text-title-1 font-bold">색 · OS 설정 따름</h1>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <PaletteColumn {...autoPalette} />
       </div>
     </main>
   ),
