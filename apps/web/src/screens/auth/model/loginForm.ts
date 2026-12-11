@@ -1,5 +1,36 @@
 import { validateKnuEmailFormat as validateKnuEmail } from '@repo/account-contract';
-import type { LoginFieldErrors, LoginFormValues } from '@/auth/flows/login/model/login-form.types';
+
+export interface LoginFormValues {
+  email: string;
+  password: string;
+  rememberMe: boolean;
+}
+
+export interface LoginFieldErrors {
+  email?: string;
+  password?: string;
+}
+
+export type LoginInvalidField = keyof LoginFieldErrors;
+
+export type LoginUiStatus =
+  | 'idle'
+  | 'submitting'
+  | 'success'
+  | 'invalid'
+  | 'locked'
+  | 'throttled'
+  | 'capacity'
+  | 'network-error'
+  | 'server-error';
+
+export interface LoginUiErrorState {
+  status: Exclude<LoginUiStatus, 'idle' | 'submitting' | 'success'>;
+  message: string;
+  lockedEmail?: string;
+  remainingSeconds?: number;
+  retryAfterSeconds?: number;
+}
 
 export const INITIAL_LOGIN_FORM_VALUES: LoginFormValues = {
   email: '',

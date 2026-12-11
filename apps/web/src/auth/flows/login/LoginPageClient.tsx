@@ -8,14 +8,14 @@ import { useRedirectIfAuthenticated } from '@/auth/hooks';
 import { LoginFlowView } from './LoginFlowView';
 import { useLoginForm } from './hooks/useLoginForm';
 import { useLoginRedirectTarget } from './hooks/useLoginRedirectTarget';
-import { mapLoginRouteStatus } from '@/screens/auth/model/loginRouteStatus';
+import { mapLoginRouteStatus } from '@/screens/auth';
 
 export default function LoginPageClient() {
   const router = useRouter();
   const { isReadyToRender, sessionStatus, retrySession } = useRedirectIfAuthenticated();
   const searchParams = useSearchParams();
   const redirectTarget = useLoginRedirectTarget();
-  const routeStatus = mapLoginRouteStatus(searchParams);
+  const routeStatus = mapLoginRouteStatus(searchParams.get('reset'));
   const sessionTransitionState = !isReadyToRender
     ? sessionStatus === 'authenticated'
       ? 'redirecting'

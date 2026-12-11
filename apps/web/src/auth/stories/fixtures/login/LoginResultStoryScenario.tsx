@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { LoginFlowView } from '@/auth/flows/login/LoginFlowView';
-import { mapLoginRouteStatus } from '@/screens/auth/model/loginRouteStatus';
+import { mapLoginRouteStatus } from '@/screens/auth';
 import { LOGIN_STORY_BASE_ARGS, LOGIN_STORY_ERRORS } from '../auth-story-fixtures';
 
 type LoginResultScenario =
@@ -31,7 +31,7 @@ const RESULT_CONFIG = {
   },
 } as const;
 
-const RESET_COMPLETE_STATUS = mapLoginRouteStatus(new URLSearchParams('reset=success'));
+const RESET_COMPLETE_STATUS = mapLoginRouteStatus('success');
 
 export function LoginResultStoryScenario({ scenario }: { scenario: LoginResultScenario }) {
   const [isTriggered, setIsTriggered] = useState(false);

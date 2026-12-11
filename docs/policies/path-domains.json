@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-09",
-    "basis": "#721"
+    "date": "2026-12-12",
+    "basis": "#1198"
   },
   "productRoots": [
     "apps/**",
@@ -203,6 +203,7 @@
     {
       "globs": [
         "apps/web/src/auth/**",
+        "apps/web/src/screens/auth/**",
         "apps/web/src/app/login/**",
         "apps/web/src/app/signup/**",
         "apps/web/src/app/password-reset/**",
@@ -210,6 +211,10 @@
         "apps/web/src/config/auth-cookie.config.ts"
       ],
       "domains": ["account", "authentication", "profile-model"]
+    },
+    {
+      "globs": ["apps/web/src/screens/account/**", "apps/web/src/app/account/**"],
+      "domains": ["account", "authentication"]
     },
     {
       "globs": [

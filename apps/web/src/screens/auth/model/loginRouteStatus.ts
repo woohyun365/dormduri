@@ -1,4 +1,4 @@
-import { LOGIN_FEEDBACK_COPY } from './loginCopy';
+import { loginCopy } from './loginCopy';
 
 export type LoginRouteStatusVariant = 'success';
 
@@ -8,14 +8,13 @@ export interface LoginRouteStatus {
   message: string;
 }
 
-type LoginRouteSearchParams = Pick<URLSearchParams, 'get'> | null | undefined;
-
-export function mapLoginRouteStatus(searchParams: LoginRouteSearchParams): LoginRouteStatus | null {
-  if (searchParams?.get('reset') !== 'success') return null;
+// `reset` is the login address's `reset` query value: password reset sends `?reset=success`.
+export function mapLoginRouteStatus(reset: string | null | undefined): LoginRouteStatus | null {
+  if (reset !== 'success') return null;
 
   return {
     variant: 'success',
-    title: LOGIN_FEEDBACK_COPY.passwordResetComplete.title,
-    message: LOGIN_FEEDBACK_COPY.passwordResetComplete.description,
+    title: loginCopy.passwordResetComplete.title,
+    message: loginCopy.passwordResetComplete.description,
   };
 }

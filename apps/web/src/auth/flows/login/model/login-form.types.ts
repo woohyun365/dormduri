@@ -1,36 +1,16 @@
 import type { FormEvent } from 'react';
 import type { LoginResponse } from '@repo/account-contract';
+import type { LoginFormValues } from '@/screens/auth';
 
-export interface LoginFormValues {
-  email: string;
-  password: string;
-  rememberMe: boolean;
-}
-
-export interface LoginFieldErrors {
-  email?: string;
-  password?: string;
-}
-
-export type LoginInvalidField = keyof LoginFieldErrors;
-
-export type LoginUiStatus =
-  | 'idle'
-  | 'submitting'
-  | 'success'
-  | 'invalid'
-  | 'locked'
-  | 'throttled'
-  | 'network-error'
-  | 'server-error';
-
-export interface LoginUiErrorState {
-  status: Exclude<LoginUiStatus, 'idle' | 'submitting' | 'success'>;
-  message: string;
-  lockedEmail?: string;
-  remainingSeconds?: number;
-  retryAfterSeconds?: number;
-}
+// The form's values, errors and result states are the screen model's (src/screens/auth/model/loginForm.ts).
+// The types below belong to the controller: the submit event, the login call and the redirect.
+export type {
+  LoginFieldErrors,
+  LoginFormValues,
+  LoginInvalidField,
+  LoginUiErrorState,
+  LoginUiStatus,
+} from '@/screens/auth';
 
 export type LoginFormSubmitEvent = FormEvent<HTMLFormElement>;
 

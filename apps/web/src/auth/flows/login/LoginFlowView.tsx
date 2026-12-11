@@ -7,7 +7,7 @@ import {
   AuthSessionUnavailableStatus,
   type AuthSessionTransitionState,
 } from '@/auth/components';
-import { LOGIN_FEEDBACK_COPY } from '@/screens/auth/model/loginCopy';
+import { loginCopy } from '@/screens/auth';
 import type {
   LoginFieldErrors,
   LoginFormSubmitEvent,
@@ -15,7 +15,7 @@ import type {
   LoginInvalidField,
   LoginUiErrorState,
 } from './model/login-form.types';
-import type { LoginRouteStatus } from '@/screens/auth/model/loginRouteStatus';
+import type { LoginRouteStatus } from '@/screens/auth';
 
 interface LoginFlowViewProps {
   sessionTransitionState: AuthSessionTransitionState | null;
@@ -79,8 +79,8 @@ export function LoginFlowView({
         sessionNotice={
           isSessionUnavailable ? (
             <AuthSessionUnavailableStatus
-              title={LOGIN_FEEDBACK_COPY.sessionUnavailable.title}
-              description={LOGIN_FEEDBACK_COPY.sessionUnavailable.description}
+              title={loginCopy.sessionUnavailable}
+              description=""
               onRetryAction={onRetrySessionAction}
               className="mb-5"
             />

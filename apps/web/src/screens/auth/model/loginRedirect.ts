@@ -1,18 +1,19 @@
-export const DEFAULT_LOGIN_REDIRECT_TARGET = '/main';
+import { AUTH_ARRIVAL_PATH } from './arrival';
 
-const ALLOWED_LOGIN_REDIRECT_TARGETS = new Set<string>([DEFAULT_LOGIN_REDIRECT_TARGET]);
+// The screens a `next` may name after login: the protected screens a signed-out member is sent to login from
+// (src/proxy.ts, whose test keeps the two lists equal). Anything else lands on the arrival screen: another site,
+// an API or auth path, an empty or dot segment, an encoded character, a query, a backslash.
+export const LOGIN_RETURN_PATH_ROOTS = ['/account', '/main', '/notifications', '/support'] as const;
+
+const safeSegment = /^(?!\.{1,2}$)[A-Za-z0-9._~-]+$/;
 
 export function normalizeLoginRedirectTarget(value: string | null | undefined): string {
-  if (!value) return DEFAULT_LOGIN_REDIRECT_TARGET;
+  const target = value?.trim();
+  if (!target?.startsWith('/')) return AUTH_ARRIVAL_PATH;
 
-  const target = value.trim();
-  if (!target || target.startsWith('//') || target.includes('://')) {
-    return DEFAULT_LOGIN_REDIRECT_TARGET;
-  }
+  const segments = target.slice(1).split('/');
+  if (!segments.every((segment) => safeSegment.test(segment))) return AUTH_ARRIVAL_PATH;
 
-  if (target.startsWith('/api/') || target.startsWith('/auth/')) {
-    return DEFAULT_LOGIN_REDIRECT_TARGET;
-  }
-
-  return ALLOWED_LOGIN_REDIRECT_TARGETS.has(target) ? target : DEFAULT_LOGIN_REDIRECT_TARGET;
+  const root = `/${segments[0]}`;
+  return LOGIN_RETURN_PATH_ROOTS.some((allowed) => allowed === root) ? target : AUTH_ARRIVAL_PATH;
 }

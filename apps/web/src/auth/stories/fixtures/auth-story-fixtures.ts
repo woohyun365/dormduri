@@ -2,10 +2,7 @@ import type { ComponentProps } from 'react';
 import { getCollegeCatalog } from '@repo/profile-contract';
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
 import type { LoginFlowView } from '@/auth/flows/login/LoginFlowView';
-import {
-  mapLoginResponseToErrorState,
-  mapLoginThrownErrorToErrorState,
-} from '@/screens/auth/model/loginResult';
+import { mapLoginResponseToErrorState, mapLoginThrownErrorToErrorState } from '@/screens/auth';
 import type { LoginUiErrorState } from '@/auth/flows/login/model/login-form.types';
 import type { PasswordResetFlowView } from '@/auth/flows/password-reset/PasswordResetFlowView';
 import type { SignupAccountData } from '@/auth/flows/signup/model/signup-account.types';

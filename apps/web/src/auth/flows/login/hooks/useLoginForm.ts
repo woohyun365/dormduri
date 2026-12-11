@@ -5,15 +5,13 @@ import { authApi } from '@/auth/api';
 import { LOGIN_LOCKOUT_SECONDS } from '@repo/account-contract';
 import { useAuthCountdown } from '@/auth/hooks';
 import {
+  AUTH_ARRIVAL_PATH,
   hasLoginFieldErrors,
   INITIAL_LOGIN_FORM_VALUES,
-  validateLoginForm,
-} from '@/screens/auth/model/loginForm';
-import {
   mapLoginResponseToErrorState,
   mapLoginThrownErrorToErrorState,
-} from '@/screens/auth/model/loginResult';
-import { DEFAULT_LOGIN_REDIRECT_TARGET } from '@/screens/auth/model/loginRedirect';
+  validateLoginForm,
+} from '@/screens/auth';
 import type {
   LoginFieldErrors,
   LoginFn,
@@ -52,7 +50,7 @@ export interface UseLoginFormResult {
 export function useLoginForm({
   onLogin = authApi.login,
   onSuccess,
-  redirectTarget = DEFAULT_LOGIN_REDIRECT_TARGET,
+  redirectTarget = AUTH_ARRIVAL_PATH,
 }: UseLoginFormOptions = {}): UseLoginFormResult {
   const [values, setValues] = useState<LoginFormValues>(INITIAL_LOGIN_FORM_VALUES);
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
@@ -73,7 +71,8 @@ export function useLoginForm({
   } = useAuthCountdown(LOGIN_LOCKOUT_SECONDS);
 
   const isLocked = uiError?.status === 'locked' && isCooldownActive && values.email === lockedEmail;
-  const isThrottled = uiError?.status === 'throttled' && isCooldownActive;
+  const isThrottled =
+    (uiError?.status === 'throttled' || uiError?.status === 'capacity') && isCooldownActive;
   const isSubmitDisabled = isSubmitting || redirectState.isRedirecting || isLocked || isThrottled;
 
   const clearInteractionError = useCallback(() => {
@@ -134,7 +133,10 @@ export function useLoginForm({
       if (nextUiError?.status === 'locked' && nextUiError.remainingSeconds) {
         setLockedEmail(values.email);
         startCooldown(nextUiError.remainingSeconds);
-      } else if (nextUiError?.status === 'throttled' && nextUiError.retryAfterSeconds) {
+      } else if (
+        (nextUiError?.status === 'throttled' || nextUiError?.status === 'capacity') &&
+        nextUiError.retryAfterSeconds
+      ) {
         startCooldown(nextUiError.retryAfterSeconds);
       }
     } catch {

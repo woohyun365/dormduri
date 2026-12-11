@@ -1,9 +1,12 @@
-import type { LoginResponse } from '@repo/account-contract';
-import { LOGIN_FEEDBACK_COPY } from './loginCopy';
-import type { LoginUiErrorState } from '@/auth/flows/login/model/login-form.types';
+import {
+  AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
+  type LoginResponse,
+} from '@repo/account-contract';
+import { loginCopy } from './loginCopy';
+import type { LoginUiErrorState } from './loginForm';
 
-export const LOGIN_NETWORK_ERROR_MESSAGE = LOGIN_FEEDBACK_COPY.network;
-export const LOGIN_SERVER_ERROR_MESSAGE = LOGIN_FEEDBACK_COPY.server;
+export const LOGIN_NETWORK_ERROR_MESSAGE = loginCopy.network;
+export const LOGIN_SERVER_ERROR_MESSAGE = loginCopy.server;
 
 function isPositiveSeconds(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -13,6 +16,7 @@ function isServerSafeLoginCode(code: unknown): boolean {
   return (
     code === 'INVALID_LOGIN_REQUEST' ||
     code === 'AUTH_SERVICE_UNAVAILABLE' ||
+    code === AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE ||
     code === 'BFF_RESPONSE_INVALID' ||
     (typeof code === 'string' && code.startsWith('BFF_UPSTREAM_'))
   );
@@ -27,16 +31,27 @@ export function mapLoginResponseToErrorState(
   if (response.locked === true && isPositiveSeconds(response.remainingSeconds)) {
     return {
       status: 'locked',
-      message: LOGIN_FEEDBACK_COPY.locked,
+      message: loginCopy.locked,
       lockedEmail: submittedEmail,
       remainingSeconds: Math.ceil(response.remainingSeconds),
+    };
+  }
+
+  if (
+    response.code === AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE &&
+    isPositiveSeconds(response.retryAfterSeconds)
+  ) {
+    return {
+      status: 'capacity',
+      message: loginCopy.capacity,
+      retryAfterSeconds: Math.ceil(response.retryAfterSeconds),
     };
   }
 
   if (isPositiveSeconds(response.retryAfterSeconds)) {
     return {
       status: 'throttled',
-      message: LOGIN_FEEDBACK_COPY.throttled,
+      message: loginCopy.throttled,
       retryAfterSeconds: Math.ceil(response.retryAfterSeconds),
     };
   }
@@ -50,7 +65,7 @@ export function mapLoginResponseToErrorState(
 
   return {
     status: 'invalid',
-    message: LOGIN_FEEDBACK_COPY.invalidCredentials,
+    message: loginCopy.invalidCredentials,
   };
 }
 
