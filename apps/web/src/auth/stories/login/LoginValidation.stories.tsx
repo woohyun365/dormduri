@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { LoginFlowView } from '@/auth/flows/login/LoginFlowView';
-import { validateLoginForm } from '@/auth/flows/login/model/login-form.validation';
+import { validateLoginForm } from '@/screens/auth/model/loginForm';
 import { LOGIN_STORY_BASE_ARGS } from '../fixtures/auth-story-fixtures';
 
 const meta = {

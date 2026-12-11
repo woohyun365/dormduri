@@ -1,4 +1,4 @@
-import { LOGIN_FEEDBACK_COPY } from './login-feedback.copy';
+import { LOGIN_FEEDBACK_COPY } from './loginCopy';
 
 export type LoginRouteStatusVariant = 'success';
 

@@ -1,6 +1,6 @@
 import type { LoginResponse } from '@repo/account-contract';
-import { LOGIN_FEEDBACK_COPY } from './login-feedback.copy';
-import type { LoginUiErrorState } from './login-form.types';
+import { LOGIN_FEEDBACK_COPY } from './loginCopy';
+import type { LoginUiErrorState } from '@/auth/flows/login/model/login-form.types';
 
 export const LOGIN_NETWORK_ERROR_MESSAGE = LOGIN_FEEDBACK_COPY.network;
 export const LOGIN_SERVER_ERROR_MESSAGE = LOGIN_FEEDBACK_COPY.server;

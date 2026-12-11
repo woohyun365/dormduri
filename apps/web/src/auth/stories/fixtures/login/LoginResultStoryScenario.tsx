@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { LoginFlowView } from '@/auth/flows/login/LoginFlowView';
-import { mapLoginRouteStatus } from '@/auth/flows/login/model/login-route-status';
+import { mapLoginRouteStatus } from '@/screens/auth/model/loginRouteStatus';
 import { LOGIN_STORY_BASE_ARGS, LOGIN_STORY_ERRORS } from '../auth-story-fixtures';
 
 type LoginResultScenario =

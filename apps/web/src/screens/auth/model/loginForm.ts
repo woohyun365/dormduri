@@ -1,5 +1,5 @@
 import { validateKnuEmailFormat as validateKnuEmail } from '@repo/account-contract';
-import type { LoginFieldErrors, LoginFormValues } from './login-form.types';
+import type { LoginFieldErrors, LoginFormValues } from '@/auth/flows/login/model/login-form.types';
 
 export const INITIAL_LOGIN_FORM_VALUES: LoginFormValues = {
   email: '',

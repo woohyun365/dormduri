@@ -5,7 +5,7 @@ import type { LoginFlowView } from '@/auth/flows/login/LoginFlowView';
 import {
   mapLoginResponseToErrorState,
   mapLoginThrownErrorToErrorState,
-} from '@/auth/flows/login/model/login-result.mapper';
+} from '@/screens/auth/model/loginResult';
 import type { LoginUiErrorState } from '@/auth/flows/login/model/login-form.types';
 import type { PasswordResetFlowView } from '@/auth/flows/password-reset/PasswordResetFlowView';
 import type { SignupAccountData } from '@/auth/flows/signup/model/signup-account.types';

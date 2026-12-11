@@ -8,12 +8,12 @@ import {
   hasLoginFieldErrors,
   INITIAL_LOGIN_FORM_VALUES,
   validateLoginForm,
-} from '../model/login-form.validation';
+} from '@/screens/auth/model/loginForm';
 import {
   mapLoginResponseToErrorState,
   mapLoginThrownErrorToErrorState,
-} from '../model/login-result.mapper';
-import { DEFAULT_LOGIN_REDIRECT_TARGET } from '../model/login-redirect-target';
+} from '@/screens/auth/model/loginResult';
+import { DEFAULT_LOGIN_REDIRECT_TARGET } from '@/screens/auth/model/loginRedirect';
 import type {
   LoginFieldErrors,
   LoginFn,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { normalizeLoginRedirectTarget } from '../model/login-redirect-target';
+import { normalizeLoginRedirectTarget } from '@/screens/auth/model/loginRedirect';
 
 export function useLoginRedirectTarget(): string {
   const searchParams = useSearchParams();

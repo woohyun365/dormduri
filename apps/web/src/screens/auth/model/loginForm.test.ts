@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasLoginFieldErrors, validateLoginForm } from '../login-form.validation';
+import { hasLoginFieldErrors, validateLoginForm } from './loginForm';
 
 describe('validateLoginForm', () => {
   it('empty email/password error를 반환한다', () => {

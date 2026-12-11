@@ -1,5 +1,5 @@
 import { AuthFeedbackStrip } from '@/auth/components/feedback/AuthFeedbackStrip';
-import type { LoginRouteStatus } from '../model/login-route-status';
+import type { LoginRouteStatus } from '@/screens/auth/model/loginRouteStatus';
 
 interface LoginRouteStatusAlertProps {
   status: LoginRouteStatus | null;

@@ -4,7 +4,7 @@ import {
   LOGIN_SERVER_ERROR_MESSAGE,
   mapLoginResponseToErrorState,
   mapLoginThrownErrorToErrorState,
-} from '../login-result.mapper';
+} from './loginResult';
 
 describe('login-result mapper', () => {
   it('success는 error state를 만들지 않는다', () => {

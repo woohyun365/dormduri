@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_LOGIN_REDIRECT_TARGET,
-  normalizeLoginRedirectTarget,
-} from '../login-redirect-target';
+import { DEFAULT_LOGIN_REDIRECT_TARGET, normalizeLoginRedirectTarget } from './loginRedirect';
 
 describe('normalizeLoginRedirectTarget', () => {
   it('/main만 허용한다', () => {

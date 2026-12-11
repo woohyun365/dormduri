@@ -7,7 +7,7 @@ import {
   AuthSessionUnavailableStatus,
   type AuthSessionTransitionState,
 } from '@/auth/components';
-import { LOGIN_FEEDBACK_COPY } from './model/login-feedback.copy';
+import { LOGIN_FEEDBACK_COPY } from '@/screens/auth/model/loginCopy';
 import type {
   LoginFieldErrors,
   LoginFormSubmitEvent,
@@ -15,7 +15,7 @@ import type {
   LoginInvalidField,
   LoginUiErrorState,
 } from './model/login-form.types';
-import type { LoginRouteStatus } from './model/login-route-status';
+import type { LoginRouteStatus } from '@/screens/auth/model/loginRouteStatus';
 
 interface LoginFlowViewProps {
   sessionTransitionState: AuthSessionTransitionState | null;

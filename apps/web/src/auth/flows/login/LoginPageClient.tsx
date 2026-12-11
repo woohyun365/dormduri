@@ -8,7 +8,7 @@ import { useRedirectIfAuthenticated } from '@/auth/hooks';
 import { LoginFlowView } from './LoginFlowView';
 import { useLoginForm } from './hooks/useLoginForm';
 import { useLoginRedirectTarget } from './hooks/useLoginRedirectTarget';
-import { mapLoginRouteStatus } from './model/login-route-status';
+import { mapLoginRouteStatus } from '@/screens/auth/model/loginRouteStatus';
 
 export default function LoginPageClient() {
   const router = useRouter();
