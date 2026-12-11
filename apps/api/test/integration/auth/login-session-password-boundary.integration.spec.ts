@@ -43,19 +43,18 @@ describe('Login, session and password HTTP boundaries', () => {
     options: { deleted?: boolean; unverified?: boolean; withoutDisplayIdentity?: boolean } = {},
   ) {
     const now = await suite.prisma.getDatabaseNow();
-    const nickname = `계정${String.fromCharCode(0xac00 + (await suite.prisma.user.count()))}`;
-    return suite.prisma.user.create({
+    const nickname = `계정${String.fromCharCode(0xac00 + (await suite.prisma.userAccount.count()))}`;
+    return suite.prisma.userAccount.create({
       data: {
         email,
         emailNormalized: email,
-        passwordHash: await hashPassword(PASSWORD),
-        gender: 'F',
-        campus: 'CHUNCHEON',
         emailVerifiedAt: options.unverified ? null : now,
         deletedAt: options.deleted ? now : null,
         ...(options.withoutDisplayIdentity
           ? {}
           : { displayIdentity: { create: { nickname, nicknameNormalized: nickname } } }),
+        passwordCredential: { create: { passwordHash: await hashPassword(PASSWORD) } },
+        profileBasics: { create: { gender: 'F', campus: 'CHUNCHEON' } },
       },
     });
   }
@@ -107,12 +106,16 @@ describe('Login, session and password HTTP boundaries', () => {
   }
 
   async function passwordIs(email: string, password: string) {
-    const user = await suite.prisma.user.findUniqueOrThrow({ where: { emailNormalized: email } });
-    return verifyPasswordHash(user.passwordHash, password);
+    const credential = await suite.prisma.userPasswordCredential.findFirstOrThrow({
+      where: { user: { emailNormalized: email } },
+    });
+    return verifyPasswordHash(credential.passwordHash, password);
   }
 
   async function sessionsOf(email: string) {
-    const user = await suite.prisma.user.findUniqueOrThrow({ where: { emailNormalized: email } });
+    const user = await suite.prisma.userAccount.findUniqueOrThrow({
+      where: { emailNormalized: email },
+    });
     return suite.prisma.authSession.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: 'asc' },

@@ -1,5 +1,8 @@
 import type { PrismaService } from '../../platform/database/prisma.service.js';
-import { findMemberContext } from '../../members/context/member-context.reader.js';
+import {
+  findActiveMemberContext,
+  findMemberContext,
+} from '../../members/context/member-context.reader.js';
 import type { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import type {
   CurrentSeasonParticipantRecord,
@@ -63,7 +66,8 @@ export function createMatchContextOwner(deps: MatchContextOwnerDeps) {
       targetUserId: string,
       requesterUser: MatchParticipantUserProjection,
     ): Promise<MatchParticipantUserProjection> {
-      const targetUser = await this.getMatchUserProjection(targetUserId);
+      // Another member: a withdrawn or synthetic account is not found (D-ADB10).
+      const targetUser = await findActiveMemberContext(deps.prisma, targetUserId);
       if (!targetUser) {
         throw deps.requestTargetNotFound();
       }

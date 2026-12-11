@@ -80,6 +80,7 @@ function makeActorRequest(
       campus: 'CHUNCHEON',
       capabilities: [],
       reconsentRequired: false,
+      accountKind: 'MEMBER',
     },
     params: { id: 'active-1' },
     ...overrides,

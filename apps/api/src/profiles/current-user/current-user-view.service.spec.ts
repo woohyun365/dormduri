@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { accountRowMethodMock } from '../../accounts/test-support/account-row.mock.js';
 import { InternalServerErrorException } from '@nestjs/common';
 import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/current-user';
 import { CurrentUserQuery } from './current-user.query.js';
@@ -84,7 +85,7 @@ function makeSeasonSegment(overrides: Record<string, unknown> = {}) {
 function createServiceTestKit() {
   const prisma = {
     getDatabaseNow: vi.fn(),
-    user: { findUnique: vi.fn() },
+    userAccount: { findUnique: accountRowMethodMock() },
     campusMaster: { findUnique: vi.fn() },
   };
   const seasonsService = { getCurrentSeasonContext: vi.fn() };
@@ -128,7 +129,7 @@ describe('CurrentUserViewService identity invariant', () => {
   it('current-user는 display identity 없이 정상 response를 만들지 않고 invariant error를 던진다', async () => {
     const { service, prisma, currentSeasonParticipationViewOwner, matchesService } =
       createServiceTestKit();
-    prisma.user.findUnique.mockResolvedValue({
+    prisma.userAccount.findUnique.seed.mockResolvedValue({
       id: 'user-missing-display-identity',
       email: 'missing-display-identity@kangwon.ac.kr',
       emailVerifiedAt: new Date('2026-05-01T00:00:00.000Z'),
@@ -172,7 +173,7 @@ describe('CurrentUserViewService identity invariant', () => {
   it('current-user는 academic identity 없이 정상 response를 만들지 않고 invariant error를 던진다', async () => {
     const { service, prisma, currentSeasonParticipationViewOwner, matchesService } =
       createServiceTestKit();
-    prisma.user.findUnique.mockResolvedValue({
+    prisma.userAccount.findUnique.seed.mockResolvedValue({
       ...makeUser(),
       id: 'user-missing-academic-identity',
       email: 'missing-academic-identity@kangwon.ac.kr',

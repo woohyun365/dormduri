@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { RequestMethod } from '@nestjs/common';
+import ts from 'typescript';
 
 vi.mock('@repo/database/sql', () => {
   const typedSqlFactory = vi.fn(() => ({}));
@@ -38,8 +41,10 @@ import {
   AUTH_ACCESS_METADATA_KEY,
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
   expectedRoutes,
   reconsentAllowedRoutes,
+  syntheticAccountAllowedRoutes,
   type AccessMode,
   type ExpectedRoute,
 } from './auth-access-route-matrix.fixture.js';
@@ -111,12 +116,54 @@ function resolveCapabilities(controller: ExpectedRoute['controller'], handler: s
 }
 
 function allowsPendingReconsent(controller: ExpectedRoute['controller'], handler: string) {
+  return hasRouteMark(AUTH_RECONSENT_ALLOWED_METADATA_KEY, controller, handler);
+}
+
+function allowsSyntheticAccount(controller: ExpectedRoute['controller'], handler: string) {
+  return hasRouteMark(AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY, controller, handler);
+}
+
+// The guard reads a mark from the handler first, then the class (Reflector.getAllAndOverride).
+function hasRouteMark(key: string, controller: ExpectedRoute['controller'], handler: string) {
   const methodRef = getRouteHandler(controller, handler);
   return (
-    ((Reflect.getMetadata(AUTH_RECONSENT_ALLOWED_METADATA_KEY, methodRef) as boolean | undefined) ??
-      (Reflect.getMetadata(AUTH_RECONSENT_ALLOWED_METADATA_KEY, controller) as
-        boolean | undefined)) === true
+    ((Reflect.getMetadata(key, methodRef) as boolean | undefined) ??
+      (Reflect.getMetadata(key, controller) as boolean | undefined)) === true
   );
+}
+
+function productionFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === 'generated') return [];
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return productionFiles(path);
+    return entry.isFile() && path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
+  });
+}
+
+// Names of the classes that carry Nest's @Controller decorator in the API source, so a controller left out of the
+// matrix fails here instead of escaping every route assertion below.
+function sourceControllerNames(): string[] {
+  return productionFiles(join(process.cwd(), 'src')).flatMap((path) => {
+    const file = ts.createSourceFile(
+      path,
+      readFileSync(path, 'utf8'),
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    const names: string[] = [];
+    file.forEachChild((node) => {
+      if (!ts.isClassDeclaration(node) || !node.name) return;
+      const isController = (ts.getDecorators(node) ?? []).some(
+        (decorator) =>
+          ts.isCallExpression(decorator.expression) &&
+          ts.isIdentifier(decorator.expression.expression) &&
+          decorator.expression.expression.text === 'Controller',
+      );
+      if (isController) names.push(node.name.text);
+    });
+    return names;
+  });
 }
 
 function getControllerPrototype(controller: ExpectedRoute['controller']) {
@@ -132,6 +179,14 @@ function getRouteHandler(controller: ExpectedRoute['controller'], handler: strin
 }
 
 describe('Auth access route matrix', () => {
+  it('matrix는 API source의 @Controller class를 모두 담는다', () => {
+    const sourceControllers = sourceControllerNames().sort();
+    expect(sourceControllers.length).toBeGreaterThan(0);
+    expect([...new Set(expectedRoutes.map((route) => route.controller.name))].sort()).toEqual(
+      sourceControllers,
+    );
+  });
+
   it('모든 HTTP route는 public/optional/protected matrix에 고정된다', () => {
     const controllers = [...new Set(expectedRoutes.map((route) => route.controller))];
     const actualRoutes = getActualRoutes(controllers);
@@ -174,6 +229,23 @@ describe('Auth access route matrix', () => {
       expectedRoutes
         .filter((route) => route.access === 'public')
         .filter((route) => allowsPendingReconsent(route.controller, route.handler)),
+    ).toEqual([]);
+  });
+
+  it('합성 계정이 session으로 닿는 route는 정한 허용 목록뿐이다', () => {
+    const methodName = (method: RequestMethod) => RequestMethod[method];
+    const allowed = expectedRoutes
+      .filter((route) => route.access !== 'public')
+      .filter((route) => allowsSyntheticAccount(route.controller, route.handler))
+      .map((route) => `${methodName(route.method)} ${route.path}`)
+      .sort();
+
+    expect(allowed).toEqual([...syntheticAccountAllowedRoutes].sort());
+    // The mark on a public route would mean nothing: those routes never resolve a session.
+    expect(
+      expectedRoutes
+        .filter((route) => route.access === 'public')
+        .filter((route) => allowsSyntheticAccount(route.controller, route.handler)),
     ).toEqual([]);
   });
 });

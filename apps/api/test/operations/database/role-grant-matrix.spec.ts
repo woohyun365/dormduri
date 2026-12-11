@@ -382,7 +382,7 @@ describe('DB role grant table', () => {
       'SupportTicket,retention_worker,SELECT,id requesterUserId category status',
     ]);
     // Backoffice roles reach the admin tables; other tables arrive per feature (infra/database/README.md, new role
-    // step). The legal feature adds the legal drafts and versions, never "User".
+    // step). The legal feature adds the legal drafts and versions, never "UserAccount".
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')

@@ -45,17 +45,17 @@ export function createSessionHttp(suite: IntegrationTestSuiteHandle) {
     /** A member who can sign in: verified address, display identity and the shared password. */
     async createAccount(email: string) {
       const now = await suite.prisma.getDatabaseNow();
-      const nickname = `기기${String.fromCharCode(0xac00 + (await suite.prisma.user.count()))}`;
-      return suite.prisma.user.create({
+      const nickname = `기기${String.fromCharCode(0xac00 + (await suite.prisma.userAccount.count()))}`;
+      return suite.prisma.userAccount.create({
         data: {
           email,
           emailNormalized: email,
-          passwordHash: await hashPassword(SESSION_PASSWORD),
-          gender: 'F',
-          campus: 'CHUNCHEON',
           emailVerifiedAt: now,
           displayIdentity: { create: { nickname, nicknameNormalized: nickname } },
+          passwordCredential: { create: { passwordHash: await hashPassword(SESSION_PASSWORD) } },
+          profileBasics: { create: { gender: 'F', campus: 'CHUNCHEON' } },
         },
+        include: { passwordCredential: true },
       });
     },
 

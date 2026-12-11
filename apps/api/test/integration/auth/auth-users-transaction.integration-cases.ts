@@ -146,15 +146,14 @@ export function registerAuthUserTransactionCases(
       itWithQueryTrace(
         'verified user라도 UserDisplayIdentity가 없으면 current-user는 계정 invariant 위반으로 fail-closed한다',
         async () => {
-          await prisma.user.create({
+          await prisma.userAccount.create({
             data: {
               id: 'display-missing-user',
               email: 'display-missing@kangwon.ac.kr',
               emailNormalized: normalizeEmail('display-missing@kangwon.ac.kr'),
-              passwordHash: 'integration-password-hash',
-              gender: 'M',
-              campus: 'CHUNCHEON',
               emailVerifiedAt: await prisma.getDatabaseNow(),
+              passwordCredential: { create: { passwordHash: 'integration-password-hash' } },
+              profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
             },
           });
 
@@ -210,7 +209,7 @@ export function registerAuthUserTransactionCases(
               ),
             ).resolves.toMatchObject({ success: true });
 
-            const createdUser = await prisma.user.findUniqueOrThrow({
+            const createdUser = await prisma.userAccount.findUniqueOrThrow({
               where: { emailNormalized },
               select: { id: true },
             });
@@ -579,7 +578,9 @@ export function registerAuthUserTransactionCases(
               success: true,
             });
 
-            const updatedUser = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+            const updatedUser = await prisma.userPasswordCredential.findUniqueOrThrow({
+              where: { userId },
+            });
             await expect(verifyPasswordHash(updatedUser.passwordHash, 'NewPass1234')).resolves.toBe(
               true,
             );
@@ -692,7 +693,7 @@ export function registerAuthUserTransactionCases(
             });
 
             await expect(
-              prisma.user.findUniqueOrThrow({ where: { id: userId } }),
+              prisma.userPasswordCredential.findUniqueOrThrow({ where: { userId } }),
             ).resolves.toMatchObject({
               passwordHash: oldPasswordHash,
             });
@@ -780,7 +781,9 @@ export function registerAuthUserTransactionCases(
               ),
             ).rejects.toThrow('[integration-test] force outbox append failure');
 
-            const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+            const user = await prisma.userPasswordCredential.findUniqueOrThrow({
+              where: { userId },
+            });
             expect(user.passwordHash).toBe(oldPasswordHash);
             await expectVerificationConsumed(verificationCodeId, false);
             await expect(
@@ -884,7 +887,7 @@ export function registerAuthUserTransactionCases(
             });
 
             await expect(
-              prisma.user.findUniqueOrThrow({ where: { id: userId } }),
+              prisma.userPasswordCredential.findUniqueOrThrow({ where: { userId } }),
             ).resolves.toMatchObject({
               passwordHash: oldPasswordHash,
             });
@@ -1006,7 +1009,9 @@ export function registerAuthUserTransactionCases(
             expect(typeof result.renewalToken).toBe('string');
             expect(result.rememberMe).toBe(true);
 
-            const updatedUser = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+            const updatedUser = await prisma.userPasswordCredential.findUniqueOrThrow({
+              where: { userId },
+            });
             await expect(verifyPasswordHash(updatedUser.passwordHash, 'NewPass1234')).resolves.toBe(
               true,
             );
@@ -1163,7 +1168,9 @@ export function registerAuthUserTransactionCases(
             ]);
 
             expect([resetResult.success, changeResult.success].filter(Boolean)).toHaveLength(1);
-            const updatedUser = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+            const updatedUser = await prisma.userPasswordCredential.findUniqueOrThrow({
+              where: { userId },
+            });
             const [matchesReset, matchesChange] = await Promise.all([
               verifyPasswordHash(updatedUser.passwordHash, 'ResetPass1234'),
               verifyPasswordHash(updatedUser.passwordHash, 'ChangePass1234'),
@@ -1206,14 +1213,15 @@ export function registerAuthUserTransactionCases(
             });
 
             const staleWriterPrisma = {
-              user: prisma.user,
+              userAccount: prisma.userAccount,
+              userPasswordCredential: prisma.userPasswordCredential,
               authSession: prisma.authSession,
               getDatabaseNow: prisma.getDatabaseNow.bind(prisma),
               async runSerializableTransaction(
                 operation: (tx: Prisma.TransactionClient) => Promise<unknown>,
               ) {
-                await prisma.user.update({
-                  where: { id: userId },
+                await prisma.userPasswordCredential.update({
+                  where: { userId },
                   data: { passwordHash: concurrentPasswordHash },
                 });
                 return prisma.runSerializableTransaction(operation);
@@ -1244,7 +1252,9 @@ export function registerAuthUserTransactionCases(
               code: 'AUTH_REAUTHENTICATION_REQUIRED',
             });
 
-            const updatedUser = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+            const updatedUser = await prisma.userPasswordCredential.findUniqueOrThrow({
+              where: { userId },
+            });
             expect(updatedUser.passwordHash).toBe(concurrentPasswordHash);
             await expect(
               prisma.authSession.findUniqueOrThrow({ where: { id: currentSessionId } }),
@@ -1329,7 +1339,7 @@ export function registerAuthUserTransactionCases(
               ).rejects.toThrow(`injected ${failurePoint} append failure`);
 
               await expect(
-                prisma.user.findUniqueOrThrow({ where: { id: userId } }),
+                prisma.userPasswordCredential.findUniqueOrThrow({ where: { userId } }),
               ).resolves.toMatchObject({ passwordHash: oldPasswordHash });
               await expect(
                 prisma.authSession.findUniqueOrThrow({ where: { id: currentSessionId } }),
@@ -1664,14 +1674,11 @@ export function registerAuthUserTransactionCases(
         await ensureAcademicIdentityReferenceData();
       }
 
-      await prisma.user.create({
+      await prisma.userAccount.create({
         data: {
           id: input.id,
           email: input.email,
           emailNormalized: normalizeEmail(input.email),
-          passwordHash: input.passwordHash ?? 'integration-password-hash',
-          gender: 'M',
-          campus: 'CHUNCHEON',
           emailVerifiedAt: databaseNow,
           displayIdentity: {
             create: {
@@ -1697,6 +1704,10 @@ export function registerAuthUserTransactionCases(
                   },
                 },
               }),
+          passwordCredential: {
+            create: { passwordHash: input.passwordHash ?? 'integration-password-hash' },
+          },
+          profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
         },
       });
     }
@@ -1744,7 +1755,7 @@ export function registerAuthUserTransactionCases(
         }
       ).userAcademicIdentity;
       const [users, displayIdentities, academicIdentities, authSessions] = await Promise.all([
-        prisma.user.count({ where: { emailNormalized } }),
+        prisma.userAccount.count({ where: { emailNormalized } }),
         prisma.userDisplayIdentity.count({ where: { user: { emailNormalized } } }),
         academicIdentityDelegate
           ? academicIdentityDelegate.count({ where: { user: { emailNormalized } } })

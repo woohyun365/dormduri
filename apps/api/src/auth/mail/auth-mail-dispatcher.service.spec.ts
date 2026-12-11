@@ -33,7 +33,7 @@ function createFixture(
     legalDocumentVersion: {
       findUnique: vi.fn().mockResolvedValue({ withdrawnAt: null }),
     },
-    user: {
+    userAccount: {
       findFirst: vi.fn().mockResolvedValue({ id: 'user-1' }),
     },
   };
@@ -246,8 +246,8 @@ describe('AuthMailDispatcherService', () => {
         where: { id: 'version-1' },
         select: { withdrawnAt: true },
       });
-      expect(prisma.user.findFirst).toHaveBeenCalledWith({
-        where: { id: 'user-1', deletedAt: null },
+      expect(prisma.userAccount.findFirst).toHaveBeenCalledWith({
+        where: { id: 'user-1', deletedAt: null, kind: 'MEMBER' },
         select: { id: true },
       });
       expect(emailSender.sendLegalRevisionNotice).toHaveBeenCalledWith({
@@ -291,7 +291,7 @@ describe('AuthMailDispatcherService', () => {
         createFixture(1_000);
       repository.claimBatch.mockResolvedValue([claimed]);
       envelopeReader.decrypt.mockReturnValue(noticeEnvelope);
-      prisma.user.findFirst.mockResolvedValue(member);
+      prisma.userAccount.findFirst.mockResolvedValue(member);
 
       await expect(service.dispatchOnce(now)).resolves.toMatchObject({
         acceptedCount: 0,

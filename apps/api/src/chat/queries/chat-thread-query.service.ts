@@ -9,6 +9,7 @@ import {
   toThreadRecordWithEmptyMessages,
   type ThreadRecord,
 } from '../persistence/chat-thread.select.js';
+import { activeMemberWhere } from '../../members/relations/member-relation.fragments.js';
 
 type ChatDbClient = Prisma.TransactionClient | PrismaService;
 
@@ -93,9 +94,7 @@ export function createChatThreadQueryService(prisma: PrismaService) {
                 userId,
                 hiddenByAdminAt: null,
                 deactivatedAt: null,
-                user: {
-                  deletedAt: null,
-                },
+                user: activeMemberWhere(),
               },
             },
           },

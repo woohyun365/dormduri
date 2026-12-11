@@ -355,7 +355,7 @@ export function registerRoommateSearchCases(
         );
         expect(deletedTargetEntry?.detailEntryToken).toEqual(expect.any(String));
 
-        await prisma.user.update({
+        await prisma.userAccount.update({
           where: { id: 'user-b' },
           data: { deletedAt: await prisma.getDatabaseNow() },
         });

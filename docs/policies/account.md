@@ -2,7 +2,7 @@
 
 ## 문서 범위
 
-이 문서는 계정 식별 체계와 회원가입 단계를 다룬다.
+이 문서는 계정 식별 체계, 회원가입 단계, 계정 상태·종류와 계정 변경 기록을 다룬다.
 
 - 본인 인증·로그인·세션·비밀번호와 계정 상태별 로그인·session 판정: [authentication.md](./authentication.md)
 - 프로필 기본 정보(캠퍼스·성별)와 학업 identity: [profile-model.md](./profile-model.md)
@@ -38,6 +38,15 @@
 - **AC-R13** Signup transaction의 display/academic identity, legal acceptance, session, 필수 event append 중 하나라도 실패하면 verification grant consume과 account 생성까지 모두 rollback한다. 계정만 생성되고 로그인이 필요한 부분 성공 응답은 public contract에 두지 않는다.
 - **AC-R14** 닉네임 사전 확인은 active `SIGNUP` grant가 있는 브라우저에 현재 format/moderation/availability만 알려 주며 reservation을 만들지 않는다. Final signup은 `nicknameNormalized` unique constraint 충돌을 `AUTH_NICKNAME_ALREADY_TAKEN`으로 반환해 사용자를 닉네임 입력 단계로 복구한다.
 
+## 계정 상태와 종류
+
+- **AC-R16** 계정 상태는 정상(`ACTIVE`)·일시정지(`SUSPENDED`)·영구정지(`BANNED`)다. 일시정지에만 끝 시각(`suspendedUntil`)을 두고, 기간을 정하지 않은 정지는 끝 시각이 비어 있다. 탈퇴는 상태 값이 아니라 탈퇴 시각(`deletedAt`)이 가른다. 모든 계정은 정상으로 시작하고, 지금은 상태를 바꾸는 쓰기 경로가 없다. 제재로 상태를 바꾸는 기준은 [incident-enforcement.md](./incident-enforcement.md), 상태별 로그인·session 판정은 [authentication.md](./authentication.md)가 소유한다.
+- **AC-R17** 계정 종류는 회원(`MEMBER`)·무인 합성(`SYNTHETIC_UNATTENDED`, 배포 smoke와 정기 확인이 로그인하는 계정)·Owner 점검 합성(`SYNTHETIC_OWNER_CHECK`)이다. 회원가입(AC-R5~AC-R9)으로 생긴 계정은 모두 회원이다.
+- **AC-R18** 합성 계정은 다른 회원에게 보이거나 회원으로 세어지지 않는다. 회원 목록, 매칭 후보와 룸메이트 검색, 제품 집계(회원·참여자 수), 중대 판 개정 안내 대상, 보존 처리에서 빠지고, 다른 회원 data를 읽는 기능(프로필 탐색·매칭·북마크·채팅·신고·차단)의 대상이 되지 않는다. 보존 처리 대상은 탈퇴·시즌 참여에서 생기므로 AC-R19가 그 route를 거부하는 합성 계정에는 생기지 않는다. 이 '활성 회원' 조건(탈퇴 시각 없음, 종류 회원)은 계정 owner 한 곳에 둔다. 인증 운영 지표(로그인 시도·비밀번호 확인 시간·session 갱신·메일 발송)와 보안 사건 감시는 합성 계정도 세고 종류로만 가른다.
+- **AC-R19** 합성 계정 session은 허용 표시가 있는 route만 쓴다: session 읽기, 로그아웃, 비밀번호 변경, 자기 기기 목록과 다른 기기 끊기, 현재 사용자 읽기와 안내 닫기, 재동의, 홈 대시보드. 시즌·공지 안내는 공개 route로 읽는다. 그 밖의 route(탈퇴·시즌 참여·프로필 수정·매칭·룸메이트 검색·북마크·차단·신고·채팅·문의·알림)는 선택 인증 route까지 `AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED`(403)로 거부하고, 새 route도 허용 표시가 없으면 거부한다. 계정 종류를 확인하지 못한 session도 거부한다.
+- **AC-R20** 합성 계정은 회원가입 단계 대신 합성 계정 만들기 command로만 생긴다. 로그인 메일 주소는 강원대 이메일(AC-R2)이 아니라 메일 발송 provider(SES)의 수신 성공 simulator 주소이고, 메일 인증을 거치지 않으므로 인증 시각이 비어 있다. 닉네임 예약어 예외는 [profile-model.md](./profile-model.md) PM-R170이 소유한다. 비밀번호 다시 두기 command는 합성 계정에만 쓰이며 그 계정의 모든 session을 끝낸다. 두 command는 행위자 종류 system으로 계정 변경 기록(AC-R21)을 남긴다.
+- **AC-R21** 계정 생성, 비밀번호 변경, 비밀번호 재설정, 탈퇴 요청과 합성 계정 만들기·비밀번호 다시 두기는 같은 transaction에서 계정 변경 기록(`AccountChangeEvent`)을 남긴다. 기록은 고치거나 지우지 않고(append-only), 행위자는 본인(`USER`) 또는 system(`SYSTEM`)이며 운영자 행위자 칸은 없다. 기록의 보존은 [data-retention.md](./data-retention.md) `DR-R10`이 소유한다.
+
 ## 백엔드 강제 항목
 
 | 항목                 | 구현 원칙             |
@@ -49,3 +58,4 @@
 | 날짜       | 변경 내용                                                                                                                                                                                                                                                                                                             | 관련 이슈 |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | 2026-12-06 | `account-authentication.md`를 계정(이 문서, AC)·인증(`authentication.md`, AU)·프로필(`profile-model.md`, PM)로 나눴다. 이 문서는 계정 식별 체계·회원가입 기본 단계·가입 transaction 원자성·UUID 생성을 옮겨 받고 규칙 id(AC)를 붙였다. 규칙 뜻은 바꾸지 않았다. 나누기 전 이력은 `authentication.md` 변경 이력에 있다 | #1154     |
+| 2026-12-11 | 계정 상태·종류와 계정 변경 기록 절(AC-R16~AC-R21)을 더했다: 정상·일시정지·영구정지와 일시정지 끝 시각, 회원·무인 합성·Owner 점검 합성 종류, 합성 계정의 회원 목록·후보·집계·개정 안내·보존 처리 제외와 허용 route 밖 거부, 합성 계정 만들기의 메일 주소·가입 단계 예외, append-only 계정 변경 기록                    | #1194     |

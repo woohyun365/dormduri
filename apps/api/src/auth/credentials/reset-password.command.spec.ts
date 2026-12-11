@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js';
 import { hash as argonHash } from '@node-rs/argon2';
 import { resetPassword } from './reset-password.command.js';
 
@@ -14,12 +15,18 @@ const hashPasswordForTest = (password: string) =>
 describe('resetPassword command', () => {
   const databaseNow = new Date('2026-04-23T00:00:00.000Z');
   const verificationGrant = `v1.code-1.${'g'.repeat(43)}`;
+  const userSeed = vi.fn();
   const prisma = {
     getDatabaseNow: vi.fn(),
     runSerializableTransaction: vi.fn(),
-    user: {
-      findUnique: vi.fn(),
+    userAccount: {
+      findUnique: accountRowsFrom(userSeed),
+    },
+    userPasswordCredential: {
       updateMany: vi.fn(),
+    },
+    accountChangeEvent: {
+      create: vi.fn(),
     },
     authSession: {
       updateMany: vi.fn(),
@@ -66,14 +73,15 @@ describe('resetPassword command', () => {
     passwordPolicy.evaluateNewPassword.mockReturnValue({ ok: true });
     verificationService.matchesVerificationGrantSubject.mockReturnValue(true);
     prisma.getDatabaseNow.mockResolvedValue(databaseNow);
-    prisma.user.updateMany.mockResolvedValue({ count: 1 });
+    prisma.userPasswordCredential.updateMany.mockResolvedValue({ count: 1 });
     prisma.authSession.updateMany.mockResolvedValue({ count: 1 });
     prisma.$queryRawTyped.mockResolvedValue([{ lockAcquired: null }]);
     prisma.verificationCode.updateMany.mockResolvedValue({ count: 1 });
     prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
         $queryRawTyped: prisma.$queryRawTyped,
-        user: { updateMany: prisma.user.updateMany },
+        userPasswordCredential: { updateMany: prisma.userPasswordCredential.updateMany },
+        accountChangeEvent: prisma.accountChangeEvent,
         authSession: { updateMany: prisma.authSession.updateMany },
         loginAttempt: { deleteMany: prisma.loginAttempt.deleteMany },
         verificationCode: { updateMany: prisma.verificationCode.updateMany },
@@ -89,7 +97,7 @@ describe('resetPassword command', () => {
       code: 'AUTH_RESET_RESTART_REQUIRED',
     });
 
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userAccount.findUnique).not.toHaveBeenCalled();
     expect(prisma.getDatabaseNow).not.toHaveBeenCalled();
     expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
   });
@@ -101,7 +109,7 @@ describe('resetPassword command', () => {
       message: '비밀번호는 10자 이상이어야 합니다.',
       reason: 'too_short',
     });
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       emailNormalized: 'test@kangwon.ac.kr',
@@ -124,7 +132,7 @@ describe('resetPassword command', () => {
 
     expect(prisma.getDatabaseNow).not.toHaveBeenCalled();
     expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
-    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(prisma.userPasswordCredential.updateMany).not.toHaveBeenCalled();
     expect(metrics.recordPasswordPolicyRejected).toHaveBeenCalledWith(
       'reset_password',
       'too_short',
@@ -133,7 +141,7 @@ describe('resetPassword command', () => {
 
   it('취약 비밀번호는 same-password verify와 reset transaction 전에 generic하게 거부한다', async () => {
     const password = 'Password1!';
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       emailNormalized: 'test@kangwon.ac.kr',
@@ -177,7 +185,7 @@ describe('resetPassword command', () => {
 
   it('verified proof consume, password update, session revoke를 serializable transaction으로 처리한다', async () => {
     const currentPasswordHash = await hashPasswordForTest('OldPass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       emailNormalized: 'test@kangwon.ac.kr',
@@ -214,29 +222,40 @@ describe('resetPassword command', () => {
       },
       data: { consumedAt: databaseNow },
     });
-    const updateUserCalls = prisma.user.updateMany.mock.calls as unknown as Array<
+    const updateUserCalls = prisma.userPasswordCredential.updateMany.mock.calls as unknown as Array<
       [
         {
           where: {
-            id: string;
-            emailNormalized: string;
+            userId: string;
             passwordHash: string;
-            deletedAt: null;
-            emailVerifiedAt: { not: null };
+            user: { emailNormalized: string; deletedAt: null; emailVerifiedAt: { not: null } };
           };
-          data: { passwordHash: unknown };
+          data: { passwordHash: unknown; passwordChangedAt: Date };
         },
       ]
     >;
     const updateUserCall = updateUserCalls[0]?.[0];
     expect(updateUserCall?.where).toEqual({
-      id: 'user-1',
-      emailNormalized: 'test@kangwon.ac.kr',
+      userId: 'user-1',
       passwordHash: currentPasswordHash,
-      deletedAt: null,
-      emailVerifiedAt: { not: null },
+      user: {
+        emailNormalized: 'test@kangwon.ac.kr',
+        deletedAt: null,
+        emailVerifiedAt: { not: null },
+      },
     });
     expect(typeof updateUserCall?.data.passwordHash).toBe('string');
+    expect(updateUserCall?.data.passwordChangedAt).toBe(databaseNow);
+    expect(prisma.accountChangeEvent.create).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-1',
+        type: 'PASSWORD_RESET',
+        actorType: 'USER',
+        actorUserId: 'user-1',
+        reason: null,
+      },
+      select: { id: true },
+    });
     expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
       where: { userId: 'user-1', revokedAt: null },
       data: { revokedAt: databaseNow },
@@ -276,7 +295,7 @@ describe('resetPassword command', () => {
 
   it('새 비밀번호가 현재 비밀번호와 같으면 grant 소비와 password update 전에 거부한다', async () => {
     const currentPasswordHash = await hashPasswordForTest('SamePass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       emailNormalized: 'test@kangwon.ac.kr',
@@ -309,7 +328,7 @@ describe('resetPassword command', () => {
 
   it('credential 변경 감사 이력과 보안 알림 outbox를 password transaction에 append한다', async () => {
     const currentPasswordHash = await hashPasswordForTest('OldPass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       emailNormalized: 'test@kangwon.ac.kr',
@@ -339,7 +358,7 @@ describe('resetPassword command', () => {
 
   it('reset verification proof가 먼저 소비되면 reset restart required를 반환한다', async () => {
     const currentPasswordHash = await hashPasswordForTest('OldPass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       emailNormalized: 'test@kangwon.ac.kr',
@@ -363,13 +382,13 @@ describe('resetPassword command', () => {
       code: 'AUTH_RESET_RESTART_REQUIRED',
     });
 
-    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(prisma.userPasswordCredential.updateMany).not.toHaveBeenCalled();
     expect(prisma.authSession.updateMany).not.toHaveBeenCalled();
   });
 
   it('transaction 진입 뒤 user password hash가 바뀌면 stale reset으로 수렴한다', async () => {
     const currentPasswordHash = await hashPasswordForTest('OldPass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       emailNormalized: 'test@kangwon.ac.kr',
@@ -384,7 +403,7 @@ describe('resetPassword command', () => {
       eligibleUserId: 'user-1',
       tokenHash: 'a'.repeat(64),
     });
-    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
+    prisma.userPasswordCredential.updateMany.mockResolvedValueOnce({ count: 0 });
 
     await expect(
       resetPassword(deps as never, verificationGrant, 'NewPass1234'),
@@ -401,7 +420,7 @@ describe('resetPassword command', () => {
 
   it('audit 또는 outbox append 실패는 reset transaction 실패로 전파한다', async () => {
     const currentPasswordHash = await hashPasswordForTest('OldPass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       emailNormalized: 'test@kangwon.ac.kr',
@@ -446,7 +465,7 @@ describe('resetPassword command', () => {
       },
     ]) {
       vi.clearAllMocks();
-      prisma.user.findUnique.mockResolvedValue(user);
+      userSeed.mockResolvedValue(user);
       verificationService.resolveVerificationGrant.mockResolvedValue({
         id: 'code-1',
         subjectKey: 'v1:reset-subject',
@@ -466,7 +485,7 @@ describe('resetPassword command', () => {
         verificationGrant,
         'RESET_PASSWORD',
       );
-      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+      expect(prisma.userPasswordCredential.updateMany).not.toHaveBeenCalled();
       expect(prisma.authSession.updateMany).not.toHaveBeenCalled();
       expect(loginAttemptService.clearFailuresInTransaction).not.toHaveBeenCalled();
     }
@@ -480,7 +499,7 @@ describe('resetPassword command', () => {
       eligibleUserId: 'user-1',
       tokenHash: 'a'.repeat(64),
     });
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'other@kangwon.ac.kr',
       emailNormalized: 'other@kangwon.ac.kr',
@@ -498,6 +517,6 @@ describe('resetPassword command', () => {
     });
 
     expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
-    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(prisma.userPasswordCredential.updateMany).not.toHaveBeenCalled();
   });
 });

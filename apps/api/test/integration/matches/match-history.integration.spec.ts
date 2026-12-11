@@ -100,15 +100,14 @@ describe('Match history integration', () => {
   }
 
   async function seedUser(input: { userId: string; email: string; nickname: string }) {
-    await prisma.user.create({
+    await prisma.userAccount.create({
       data: {
         id: input.userId,
         email: input.email,
         emailNormalized: input.email.toLowerCase(),
-        passwordHash: 'integration-password-hash',
-        gender: 'M',
-        campus: 'CHUNCHEON',
         emailVerifiedAt: new Date('2025-01-01T00:00:00.000Z'),
+        passwordCredential: { create: { passwordHash: 'integration-password-hash' } },
+        profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
       },
     });
 
@@ -388,7 +387,7 @@ describe('Match history integration', () => {
     const sweepResult = await lifecycleSweepService.runBoundarySweep(now);
     expect(sweepResult.matchHistory.rebuiltEntries).toBeGreaterThanOrEqual(5);
 
-    await prisma.user.update({
+    await prisma.userAccount.update({
       where: { id: 'user-e' },
       data: { deletedAt: new Date('2026-05-11T00:00:00.000Z') },
     });

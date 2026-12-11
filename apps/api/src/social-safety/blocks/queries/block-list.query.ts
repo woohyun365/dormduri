@@ -7,6 +7,10 @@ import { currentSeasonParticipantSelect } from '../../../season-participants/par
 import { BlockPresenter, type BlockListItemView } from '../presenters/block.presenter.js';
 import { BlockRepository, type BlockListRecord } from '../repositories/block.repository.js';
 import { decodeBlockListCursor } from './block-list.cursor.js';
+import {
+  activeMemberWhere,
+  isWithdrawnMember,
+} from '../../../members/relations/member-relation.fragments.js';
 
 @Injectable()
 export class BlockListQuery {
@@ -85,7 +89,7 @@ export class BlockListQuery {
       where: {
         seasonId: currentSeason.id,
         userId: { in: input.targetUserIds },
-        user: { campus: viewer.campus, gender: viewer.gender, deletedAt: null },
+        user: activeMemberWhere({ campus: viewer.campus, gender: viewer.gender }),
       },
       select: currentSeasonParticipantSelect,
     });
@@ -110,7 +114,7 @@ export class BlockListQuery {
     row: BlockListRecord,
     visibility: { displayName: string | null; visible: boolean } | undefined,
   ): BlockListItemView {
-    const visible = row.blockedUser.deletedAt === null && visibility?.visible === true;
+    const visible = !isWithdrawnMember(row.blockedUser) && visibility?.visible === true;
     return {
       id: row.id,
       blockedUserId: row.blockedUserId,

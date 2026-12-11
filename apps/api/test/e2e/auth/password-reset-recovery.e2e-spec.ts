@@ -35,14 +35,11 @@ describe('Password reset recovery HTTP E2E', () => {
     await truncateIntegrationSchema(prisma);
 
     const now = await prisma.getDatabaseNow();
-    await prisma.user.create({
+    await prisma.userAccount.create({
       data: {
         id: 'password-reset-e2e-user',
         email: EMAIL,
         emailNormalized: EMAIL,
-        passwordHash: await hashPassword(OLD_PASSWORD),
-        gender: 'F',
-        campus: 'CHUNCHEON',
         emailVerifiedAt: now,
         displayIdentity: {
           create: {
@@ -50,6 +47,8 @@ describe('Password reset recovery HTTP E2E', () => {
             nicknameNormalized: '복구흐름검증',
           },
         },
+        passwordCredential: { create: { passwordHash: await hashPassword(OLD_PASSWORD) } },
+        profileBasics: { create: { gender: 'F', campus: 'CHUNCHEON' } },
       },
     });
   });

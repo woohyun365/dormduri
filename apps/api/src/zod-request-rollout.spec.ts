@@ -59,6 +59,7 @@ const actor = {
   campus: 'CHUNCHEON',
   gender: 'M',
   capabilities: ['user:read:self', 'user:update:self', 'auth:password:change:self'],
+  accountKind: 'MEMBER',
 };
 const authContext = { requestIp: '127.0.0.1', userAgent: 'rollout-test' };
 const signupBody = {

@@ -1,7 +1,7 @@
 # Account lifecycle API module architecture
 
 이 문서는 `apps/api/src/account-lifecycle`의 server-side boundary map이다. `account-lifecycle`은 계정 module 순서의 맨 위로, 여러 owner를
-걸치는 계정 생애 쓰기(가입·탈퇴)를 owner command로 묶는다. 계정 module 순서와 공개 port는
+걸치는 계정 생애 쓰기(가입·탈퇴·합성 계정)를 owner command로 묶는다. 계정 module 순서와 공개 port는
 [API README 모듈 경계](../../README.md#9-모듈-경계)가 소유한다.
 
 ## Public boundary
@@ -9,6 +9,7 @@
 - `AccountLifecycleModule`: 가입·탈퇴 route와 provider wiring. app module이 import한다.
 - `RegistrationController`(`POST /auth/signup/validate-nickname`, `POST /auth/signup`)와 `AccountDeletionController`
   (`POST /api/users/me/delete`): route 경로·응답·오류 code는 옮기기 전과 같다.
+- `SyntheticAccountService`(module export): 합성 계정 만들기와 비밀번호 다시 두기 command(`docs/policies/account.md` AC-R20). route로 열지 않는다.
 - `ports/account-deletion-hold-source.port.ts`: 탈퇴 보존 판정의 hold 원천 interface(`docs/policies/data-retention.md` DR-R7). 계정 module
   밖 원천 domain(신고 social-safety, 이의 신청 support, 제재 기록 season-participants·chat)이 구현하고, 계정 module 안 원천(닉네임 정책
   집행 기록 profiles)은 탈퇴 조회가 profiles 공개 읽기로 직접 읽는다.
@@ -20,13 +21,17 @@
   한 serializable transaction으로 묶는다.
 - `account-deletion/`: 탈퇴 요청 command·service·controller, 선행 조건 policy, hold 원천 조회, 즉시 비식별화, retained identity
   snapshot·archive job 생성 위임. 비밀번호 확인은 auth `AuthPasswordVerifier`만 쓴다.
+- `synthetic-accounts/`: 합성 계정 command와 service. 입력(종류·simulator 메일 주소·`운영자점검` 닉네임·catalog 안 캠퍼스·단과대·
+  출생연도·Argon2id hash)을 transaction 전에 검사하고, 계정·자격 증명·프로필 기본 정보·표시·학업 identity와 계정 변경 기록을 한
+  serializable transaction으로 쓴다. 비밀번호 다시 두기는 합성 계정만 받고 그 계정의 session을 모두 끝낸다.
 - `ports/`: 계정 module 밖 원천 domain이 구현하는 interface.
 - `observability/`: 가입 metric definition(`DomainMetricDefinitionsModule.register('account-lifecycle', …)`).
 
 ## Hard rules
 
-- 가입은 account/display identity/academic identity/legal acceptance/grant consume/initial session/필수 audit을 하나의 serializable
-  transaction으로 commit한다.
+- 가입은 account/password credential/profile basics/display identity/academic identity/legal acceptance/grant consume/initial
+  session/필수 audit/계정 변경 기록을 하나의 serializable transaction으로 commit한다.
+- 합성 계정 만들기만 닉네임 예약어 차단을 건너뛴다(`docs/policies/profile-model.md` PM-R170). parser·중복·금칙어는 가입과 같다.
 - 가입 nickname 확인은 active `SIGNUP` grant를 요구하는 현재 사용 가능 여부 조회이며 예약이 아니다. 최종 소유권은 가입 transaction의
   `nicknameNormalized` unique constraint가 결정한다.
 - Final signup은 grant 기준 5회/10분 admission을 비밀번호 hash 전에 적용한다.

@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { accountDelegateMock } from '../../members/test-support/member-account-row.mock.js';
 import { MatchesService } from '../application/matches.service.js';
 import { CancelUnmatchRequestCommand } from '../active/commands/cancel-unmatch-request.command.js';
 import { RequestUnmatchCommand } from '../active/commands/request-unmatch.command.js';
@@ -157,9 +158,7 @@ function createMatchesServiceSpecHarnessImpl() {
   const prisma = {
     getDatabaseNow: vi.fn(),
     $transaction: vi.fn(),
-    user: {
-      findUnique: vi.fn(),
-    },
+    userAccount: accountDelegateMock((id) => makeUserSeed({ id })),
     matchRequest: {
       findMany: vi.fn(),
       updateMany: vi.fn(),
@@ -312,11 +311,7 @@ function createMatchesServiceSpecHarnessImpl() {
     seasonParticipantsService.findRegistrationSnapshotParticipantIdSet.mockResolvedValue(
       new Set(['participant-1', 'participant-2']),
     );
-    prisma.user.findUnique.mockImplementation(({ where }: { where: { id: string } }) =>
-      Promise.resolve(
-        where.id === 'user-2' ? makeUserSeed({ id: 'user-2' }) : makeUserSeed({ id: where.id }),
-      ),
-    );
+    prisma.userAccount.seeds.mockImplementation((id: string) => makeUserSeed({ id }));
     seasonParticipantsService.ensureCurrentSeasonParticipant.mockImplementation((user: UserSeed) =>
       Promise.resolve(
         user.id === 'user-2'

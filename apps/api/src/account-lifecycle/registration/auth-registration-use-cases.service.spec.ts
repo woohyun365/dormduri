@@ -3,14 +3,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthPasswordHasher } from '../../auth/application/auth-password-hasher.service.js';
 import { AuthRegistrationUseCases } from './auth-registration-use-cases.service.js';
 import { publishedLegalVersionRows } from '../../legal/test-support/published-legal-version-rows.js';
+import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js';
 
 describe('AuthRegistrationUseCases', () => {
   const databaseNow = new Date('2026-04-23T00:00:00.000Z');
+  const userCreate = vi.fn();
   const prisma = {
     getDatabaseNow: vi.fn(),
     runSerializableTransaction: vi.fn(),
-    user: {
+    userAccount: {
       findUnique: vi.fn(),
+      create: accountRowsFrom(userCreate),
+    },
+    accountChangeEvent: {
       create: vi.fn(),
     },
     userDisplayIdentity: {
@@ -73,7 +78,7 @@ describe('AuthRegistrationUseCases', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.getDatabaseNow.mockResolvedValue(databaseNow);
-    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.userAccount.findUnique.mockResolvedValue(null);
     prisma.userDisplayIdentity.findUnique.mockResolvedValue(null);
     prisma.collegeMaster.findFirst.mockResolvedValue({ code: 'CHUNCHEON_IT' });
     prisma.$queryRawTyped.mockResolvedValue([{ id: 'code-1' }]);
@@ -95,7 +100,8 @@ describe('AuthRegistrationUseCases', () => {
       callback({
         $queryRawTyped: prisma.$queryRawTyped,
         collegeMaster: { findFirst: prisma.collegeMaster.findFirst },
-        user: { create: prisma.user.create },
+        userAccount: { create: prisma.userAccount.create },
+        accountChangeEvent: prisma.accountChangeEvent,
         verificationCode: { updateMany: prisma.verificationCode.updateMany },
         legalDocumentVersion: { findMany: prisma.legalDocumentVersion.findMany },
         legalAcceptanceRecord: { createMany: prisma.legalAcceptanceRecord.createMany },
@@ -146,7 +152,7 @@ describe('AuthRegistrationUseCases', () => {
 
   it('signup은 slice-local command dependencies를 조립해 session issue 결과를 반환한다', async () => {
     const requestContext = { requestIp: '127.0.0.1', userAgent: 'vitest' };
-    prisma.user.create.mockResolvedValue({
+    userCreate.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       gender: 'M',

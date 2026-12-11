@@ -610,15 +610,14 @@ describe('Season transition integration', () => {
       roomSelectionDate: addDays(today, 20),
     });
 
-    await prisma.user.create({
+    await prisma.userAccount.create({
       data: {
         id: 'ensure-user',
         email: 'ensure-user@kangwon.ac.kr',
         emailNormalized: 'ensure-user@kangwon.ac.kr',
-        passwordHash: 'integration-password-hash',
-        gender: 'M',
-        campus: 'CHUNCHEON',
         emailVerifiedAt: databaseNow,
+        passwordCredential: { create: { passwordHash: 'integration-password-hash' } },
+        profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
       },
     });
 

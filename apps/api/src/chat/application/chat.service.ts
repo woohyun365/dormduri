@@ -128,6 +128,8 @@ export class ChatService {
       getCurrentChatContext: (userId, now) => this.contextOwner.getCurrentChatContext(userId, now),
       getChatUserProjection: (userId, client) =>
         this.contextOwner.getChatUserProjection(userId, client),
+      getChatCounterpartProjection: (userId, client) =>
+        this.contextOwner.getChatCounterpartProjection(userId, client),
       getValidatedTargetUser: (targetUserId, viewerUser, client) =>
         this.contextOwner.getValidatedTargetUser(targetUserId, viewerUser, client),
       getRequiredParticipant: (targetUser, seasonId, client) =>

@@ -24,6 +24,7 @@ import { parsePathParam, parseRequestBody } from '../platform/http/zod-request.j
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
 import {
   AllowPendingReconsent,
+  AllowSyntheticAccount,
   OptionalAuth,
   Public,
   RequireCapability,
@@ -90,6 +91,7 @@ export class AuthController {
   @Get('session')
   @OptionalAuth()
   @AllowPendingReconsent()
+  @AllowSyntheticAccount()
   @HttpCode(200)
   async session(
     @CurrentAuthToken({ optional: true }) token: string | null,
@@ -136,6 +138,7 @@ export class AuthController {
 
   @Post('change-password')
   @RequireCapability(AUTH_CAPABILITIES.AUTH_PASSWORD_CHANGE_SELF)
+  @AllowSyntheticAccount()
   @HttpCode(200)
   async changePassword(
     @Body(
@@ -171,12 +174,14 @@ export class AuthController {
 
   @Get('sessions')
   @RequireCapability(AUTH_CAPABILITIES.USER_READ_SELF)
+  @AllowSyntheticAccount()
   async listSessions(@CurrentUser() authUser: AuthenticatedUserContext) {
     return this.authService.listSessions(authUser);
   }
 
   @Delete('sessions/:sessionId')
   @RequireCapability(AUTH_CAPABILITIES.AUTH_SESSION_REVOKE_SELF)
+  @AllowSyntheticAccount()
   @HttpCode(200)
   async revokeOtherSession(
     @Param(
@@ -199,6 +204,7 @@ export class AuthController {
   @Post('logout')
   @OptionalAuth()
   @AllowPendingReconsent()
+  @AllowSyntheticAccount()
   @HttpCode(200)
   async logout(
     @CurrentAuthToken({ optional: true }) token: string | null,

@@ -13,13 +13,13 @@
 
 ## 기본 식별/표시 필드
 
-| 필드                    | owner                                           | 정책                                                                                                                             |
-| ----------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **PM-R1** `nickname`    | `UserDisplayIdentity`                           | 사용자 표시 이름. service-wide case-insensitive unique                                                                           |
-| **PM-R2** `gender`      | `User` / `SeasonParticipant.genderSnapshot`     | 가입 identity이며, 시즌 참여 row 생성 시 snapshot으로 고정해 matching/search 조건에 사용                                         |
-| **PM-R3** `campus`      | `User` / `SeasonParticipant.campusCodeSnapshot` | 계정 레벨 속성이며, 시즌 참여 row 생성 시 snapshot으로 고정                                                                      |
-| **PM-R4** `collegeCode` | `UserAcademicIdentity` / registration snapshot  | 계정 학업 identity. registration finalize 시 season profile/history snapshot에 복사                                              |
-| **PM-R5** `birthYear`   | `UserAcademicIdentity` / registration snapshot  | 계정 학업/연령 identity. registration finalize 시 season profile/history snapshot에 복사하고 search `ageBand` 계산 source로 사용 |
+| 필드                    | owner                                                        | 정책                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| **PM-R1** `nickname`    | `UserDisplayIdentity`                                        | 사용자 표시 이름. service-wide case-insensitive unique                                                                           |
+| **PM-R2** `gender`      | `UserProfileBasics` / `SeasonParticipant.genderSnapshot`     | 가입 identity이며, 시즌 참여 row 생성 시 snapshot으로 고정해 matching/search 조건에 사용                                         |
+| **PM-R3** `campus`      | `UserProfileBasics` / `SeasonParticipant.campusCodeSnapshot` | 계정 레벨 속성이며, 시즌 참여 row 생성 시 snapshot으로 고정                                                                      |
+| **PM-R4** `collegeCode` | `UserAcademicIdentity` / registration snapshot               | 계정 학업 identity. registration finalize 시 season profile/history snapshot에 복사                                              |
+| **PM-R5** `birthYear`   | `UserAcademicIdentity` / registration snapshot               | 계정 학업/연령 identity. registration finalize 시 season profile/history snapshot에 복사하고 search `ageBand` 계산 source로 사용 |
 
 **PM-R6** `UserProfile`은 더 이상 profile owner가 아니다. Signup/auth는 계정과 표시 identity를 생성할 뿐, lifestyle/condition/intro를 orchestration하지 않는다. Auth API와 auth module은 lifestyle parser를 소유하지 않으며, lifestyle/condition validation source는 shared lifestyle contract와 season-participants/profile domain이다.
 
@@ -54,6 +54,8 @@
 | --------------- | --------- | ------------------------------ |
 | **PM-R24** 한글 | 포함 검사 | 관리자, 운영자, 운영팀, 테스트 |
 | **PM-R25** 영문 | 정확 일치 | admin, system, test, demo      |
+
+**PM-R170** 합성 계정([account.md AC-R17](./account.md)) 만들기 command만 예약어 차단(PM-R20, PM-R24·PM-R25)을 건너뛴다. 그 닉네임은 `운영자점검`과 숫자 한 자여서 사람 회원이 가질 수 없고, 구조 규칙(PM-R14~PM-R17)·parser(PM-R26)·중복(PM-R18)·금칙어(PM-R19)는 그대로 적용한다. 회원가입, 사용자 변경, 운영자 override(PM-R23)에는 이 예외가 없다.
 
 ### canonicalization과 이력
 
@@ -383,3 +385,4 @@ Readiness / correction 규칙:
 | 2026-06-04 | Auth 제품 정책 기준을 반영했다. auth/signup은 lifestyle/condition/intro parser를 소유하지 않고, lifestyle validation owner는 shared lifestyle contract와 season-participants/profile domain이라고 명시했다                                                                                                                                                                                                                                                                     | Auth 제품 완성 |
 | 2026-07-28 | 닉네임을 NFKC canonicalization 이후 한글 또는 영문 단일 문자 체계로 제한하고, 숫자-only·mixed-script를 구조 오류로 분리했다. Shared parser → DB moderation → normalized unique constraint 순서와 과거 season snapshot 비재작성 원칙을 명시했다                                                                                                                                                                                                                                 | #299           |
 | 2026-12-06 | `account-authentication.md`를 나누며 캠퍼스 정책과 가입 단계의 성별 규칙(프로필 기본 정보), 학업 identity 정책·계정 identity 불변식·학업 identity 감사와 보존 절을 옮겨 받고 이 문서 규칙에 id(PM)를 붙였다. 캠퍼스 수집 시점은 회원가입 단계 표를 가리키게 맞췄다(옛 문장 Step 3, 같은 문서 단계 표와 가입 화면은 Step 4). 그 밖의 규칙 뜻은 바꾸지 않았다                                                                                                                    | #1154          |
+| 2026-12-11 | 성별·캠퍼스의 저장 table을 프로필 기본 정보(`UserProfileBasics`)로 고치고, 합성 계정 만들기만 예약어 차단을 건너뛰는 예외(PM-R170)를 더했다                                                                                                                                                                                                                                                                                                                                    | #1194          |

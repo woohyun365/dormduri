@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toAccountRow } from '../../accounts/test-support/account-row.mock.js';
 import type {
   PrismaService,
   RetentionWorkerPrismaService,
@@ -56,6 +57,7 @@ function makeDeps(
     deletedAt?: Date | null;
     seasonContext?: ReturnType<typeof makeSeasonContext> | null;
     precheckParticipant?: ReturnType<typeof makeDraftParticipant> | null;
+    credentialMissing?: boolean;
     tx?: unknown;
   } = {},
 ) {
@@ -63,18 +65,23 @@ function makeDeps(
   const tx =
     options.tx ??
     ({
-      user: { findUnique: vi.fn() },
+      userAccount: { findUnique: vi.fn() },
       seasonParticipant: { findUnique: vi.fn() },
     } satisfies Record<string, unknown>);
   const prisma = {
     getDatabaseNow: vi.fn().mockResolvedValue(NOW),
-    user: {
-      findUnique: vi.fn().mockResolvedValue({
-        id: 'user-1',
-        campus: 'CHUNCHEON',
-        passwordHash,
-        deletedAt: options.deletedAt ?? null,
-      }),
+    userAccount: {
+      findUnique: vi.fn().mockResolvedValue(
+        toAccountRow({
+          id: 'user-1',
+          campus: 'CHUNCHEON',
+          passwordHash,
+          deletedAt: options.deletedAt ?? null,
+        }),
+      ),
+    },
+    userPasswordCredential: {
+      findUnique: vi.fn().mockResolvedValue(options.credentialMissing ? null : { passwordHash }),
     },
     seasonParticipant: {
       findUnique: vi.fn().mockResolvedValue(options.precheckParticipant ?? null),
@@ -122,7 +129,7 @@ function makeAcceptedPathTx(
   } = {},
 ) {
   const tx = {
-    user: {
+    userAccount: {
       findUnique: vi
         .fn()
         .mockResolvedValueOnce({
@@ -140,6 +147,12 @@ function makeAcceptedPathTx(
           deletedAt: null,
         }),
       update: vi.fn().mockResolvedValue({ id: 'user-1' }),
+    },
+    userPasswordCredential: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    accountChangeEvent: {
+      create: vi.fn().mockResolvedValue({ id: 'account-change-1' }),
     },
     retainedIdentity: {
       upsert: vi.fn().mockResolvedValue({
@@ -241,6 +254,27 @@ describe('createRequestAccountDeletionCommand', () => {
     expect(retentionWorkerPrisma.runSerializableTransaction).not.toHaveBeenCalled();
   });
 
+  it('같은 사용자의 앞 탈퇴가 commit되어 자격 증명이 없으면 자격 증명을 계정 행보다 먼저 읽어 ACCOUNT_ALREADY_DELETED로 거부한다', async () => {
+    const { command, prisma, retentionWorkerPrisma } = makeDeps({
+      deletedAt: NOW,
+      credentialMissing: true,
+    });
+
+    await expect(
+      command.requestAccountDeletion('user-1', { password: 'Pass1234' }),
+    ).rejects.toMatchObject({
+      response: { code: 'ACCOUNT_ALREADY_DELETED' },
+    });
+    expect(prisma.userPasswordCredential.findUnique).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+      select: { passwordHash: true },
+    });
+    expect(prisma.userPasswordCredential.findUnique.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.userAccount.findUnique.mock.invocationCallOrder[0]!,
+    );
+    expect(retentionWorkerPrisma.runSerializableTransaction).not.toHaveBeenCalled();
+  });
+
   it('current season registered participant precheck는 transaction/write 없이 fail-closed 한다', async () => {
     const registeredParticipant = makeDraftParticipant({
       participationIntent: 'REGISTERED',
@@ -275,7 +309,7 @@ describe('createRequestAccountDeletionCommand', () => {
     const txParticipantFindUnique = vi.fn().mockResolvedValue(txRegisteredParticipant);
     const retainedIdentityUpsert = vi.fn();
     const tx = {
-      user: {
+      userAccount: {
         findUnique: vi.fn().mockResolvedValue({
           id: 'user-1',
           deletedAt: null,
@@ -312,7 +346,7 @@ describe('createRequestAccountDeletionCommand', () => {
 
   it('transaction user display identity가 없으면 기존 invariant error를 유지한다', async () => {
     const tx = {
-      user: {
+      userAccount: {
         findUnique: vi.fn().mockResolvedValue({
           id: 'user-1',
           deletedAt: null,
@@ -431,15 +465,28 @@ describe('createRequestAccountDeletionCommand', () => {
         intro: '',
       }),
     );
-    expect(tx.user.update).toHaveBeenCalledWith({
+    expect(tx.userPasswordCredential.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+    });
+    expect(tx.userAccount.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
       data: {
         email: 'deleted+anon-key@deleted.local',
         emailNormalized: 'deleted+anon-key@deleted.local',
-        passwordHash: 'deleted:anon-key',
         emailVerifiedAt: null,
         deletedAt: NOW,
       },
+      select: { id: true },
+    });
+    expect(tx.accountChangeEvent.create).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-1',
+        type: 'DELETION_REQUESTED',
+        actorType: 'USER',
+        actorUserId: 'user-1',
+        reason: null,
+      },
+      select: { id: true },
     });
     expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledWith({

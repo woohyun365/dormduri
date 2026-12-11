@@ -1,5 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
-import type { Campus, Gender } from '@repo/database/enums';
+import type { Campus, Gender, UserAccountKind } from '@repo/database/enums';
 import type {
   AuthenticatedSessionUser,
   ApiSessionRejectionReason,
@@ -26,6 +26,7 @@ interface AuthenticatedSessionRef {
   user: {
     id: string;
     email: string;
+    kind: UserAccountKind;
     gender: Gender;
     campus: Campus;
     deletedAt: Date | null;
@@ -87,6 +88,7 @@ export class CurrentSessionQuery {
       sessionId: session.sessionId,
       gender: session.user.gender,
       campus: session.user.campus,
+      accountKind: session.user.kind,
       actorType: 'USER',
       actorId: session.user.id,
       capabilities: SELF_SERVICE_AUTH_CAPABILITIES,
@@ -135,7 +137,8 @@ export class CurrentSessionQuery {
     }
 
     const displayIdentity = session?.user.displayIdentity;
-    if (!session || !hasUserDisplayIdentity(session.user) || !displayIdentity) {
+    const profileBasics = session?.user.profileBasics;
+    if (!session || !hasUserDisplayIdentity(session.user) || !displayIdentity || !profileBasics) {
       return { authenticated: false, reason: 'ACCOUNT_IDENTITY_INCOMPLETE' };
     }
 
@@ -152,7 +155,12 @@ export class CurrentSessionQuery {
         sessionId: session.id,
         reconsentRequired,
         user: {
-          ...session.user,
+          id: session.user.id,
+          email: session.user.email,
+          kind: session.user.kind,
+          gender: profileBasics.gender,
+          campus: profileBasics.campus,
+          deletedAt: session.user.deletedAt,
           displayIdentity,
         },
       },

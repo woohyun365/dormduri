@@ -36,6 +36,11 @@ import { resolveCampusServiceState } from '../../../seasons/runtime/campus-servi
 import { bookmarkErrors } from '../errors/bookmark.errors.js';
 import type { BookmarkListItem } from '@repo/shared/social-safety/bookmark';
 import type { BookmarkListRecord } from '../repositories/bookmark.repository.js';
+import {
+  isWithdrawnMember,
+  memberProfileBasicsWhere,
+  memberRefRelationSelect,
+} from '../../../members/relations/member-relation.fragments.js';
 
 export interface BookmarkViewerContext {
   viewer: {
@@ -76,12 +81,7 @@ type BookmarkPolicyClient = Prisma.TransactionClient;
 
 const targetParticipantSelect = {
   ...currentSeasonParticipantSelect,
-  user: {
-    select: {
-      id: true,
-      deletedAt: true,
-    },
-  },
+  user: memberRefRelationSelect,
 } as const;
 
 @Injectable()
@@ -216,10 +216,10 @@ export class BookmarkTargetPolicyEvaluator {
       where: {
         seasonId: input.seasonId,
         userId: input.targetUserId,
-        user: {
+        user: memberProfileBasicsWhere({
           campus: input.viewerCampus,
           gender: input.viewerGender,
-        },
+        }),
       },
       select: targetParticipantSelect,
     });
@@ -272,7 +272,7 @@ export class BookmarkTargetPolicyEvaluator {
         matched: targetActiveMatch !== null,
         selection: targetSelection,
         registrationSnapshotExists: registrationSnapshotParticipantIds.has(targetParticipant.id),
-        deletedOrDeidentified: input.target.user.deletedAt !== null,
+        deletedOrDeidentified: isWithdrawnMember(input.target.user),
       }),
     );
     const targetLifestyle = parseLifestyleOrNull(targetParticipant.profile?.lifestyle ?? null);

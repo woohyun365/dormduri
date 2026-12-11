@@ -339,58 +339,63 @@ async function seedUsersData(client) {
     const existing = await client.query(
       `
         SELECT id
-        FROM "User"
+        FROM "UserAccount"
         WHERE "emailNormalized" = $1
         LIMIT 1
       `,
       [emailNormalized],
     );
 
-    const values = [
-      seedUser.email,
-      emailNormalized,
-      passwordHash,
-      seedUser.gender,
-      seedUser.campus,
-    ];
     const userId = existing.rows[0]?.id ?? randomUUID();
 
     if (existing.rowCount && existing.rows[0]?.id) {
       await client.query(
         `
-          UPDATE "User"
+          UPDATE "UserAccount"
           SET
             email = $1,
             "emailNormalized" = $2,
-            "passwordHash" = $3,
-            gender = $4::"Gender",
-            campus = $5::"Campus",
             "emailVerifiedAt" = NOW(),
             "deletedAt" = NULL,
             "updatedAt" = NOW()
-          WHERE id = $6
+          WHERE id = $3
         `,
-        [...values, userId],
+        [seedUser.email, emailNormalized, userId],
       );
     } else {
       await client.query(
         `
-          INSERT INTO "User" (
+          INSERT INTO "UserAccount" (
             id,
             email,
             "emailNormalized",
-            "passwordHash",
-            gender,
-            campus,
             "emailVerifiedAt",
             "createdAt",
             "updatedAt"
           )
-          VALUES ($1, $2, $3, $4, $5::"Gender", $6::"Campus", NOW(), NOW(), NOW())
+          VALUES ($1, $2, $3, NOW(), NOW(), NOW())
         `,
-        [userId, ...values],
+        [userId, seedUser.email, emailNormalized],
       );
     }
+    await client.query(
+      `
+        INSERT INTO "UserPasswordCredential" ("userId", "passwordHash", "createdAt", "updatedAt")
+        VALUES ($1, $2, NOW(), NOW())
+        ON CONFLICT ("userId") DO UPDATE
+        SET "passwordHash" = EXCLUDED."passwordHash", "updatedAt" = NOW()
+      `,
+      [userId, passwordHash],
+    );
+    await client.query(
+      `
+        INSERT INTO "UserProfileBasics" ("userId", gender, campus, "createdAt", "updatedAt")
+        VALUES ($1, $2::"Gender", $3::"Campus", NOW(), NOW())
+        ON CONFLICT ("userId") DO UPDATE
+        SET gender = EXCLUDED.gender, campus = EXCLUDED.campus, "updatedAt" = NOW()
+      `,
+      [userId, seedUser.gender, seedUser.campus],
+    );
 
     await seedUserAccountIdentities(client, {
       userId,

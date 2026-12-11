@@ -5,6 +5,7 @@ import {
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
 } from '../../../src/auth/access/auth-access.decorator.js';
 import { ChatController } from '../../../src/chat/chat.controller.js';
 import { BlockController } from '../../../src/social-safety/blocks/block.controller.js';
@@ -13,6 +14,7 @@ import { BookmarkController } from '../../../src/social-safety/bookmarks/bookmar
 import { EnforcementNoticeController } from '../../../src/social-safety/enforcements/enforcement-notice.controller.js';
 import { DormitoriesController } from '../../../src/dormitories/dormitories.controller.js';
 import { HealthController } from '../../../src/health/health.controller.js';
+import { MetricsController } from '../../../src/platform/observability/metrics/metrics.controller.js';
 import { HomeDashboardController } from '../../../src/home-dashboard/home-dashboard.controller.js';
 import { LegalConsentController } from '../../../src/legal/legal-consent.controller.js';
 import { LegalController } from '../../../src/legal/legal.controller.js';
@@ -26,6 +28,8 @@ import { SeasonsController } from '../../../src/seasons/seasons.controller.js';
 import {
   CurrentSeasonParticipationController,
   CurrentSeasonProfileController,
+  PreviousSeasonProfileController,
+  SeasonProfileHistoryController,
 } from '../../../src/season-participants/current-season-participation.controller.js';
 import { AccountDeletionController } from '../../../src/account-lifecycle/account-deletion/account-deletion.controller.js';
 import { RegistrationController } from '../../../src/account-lifecycle/registration/registration.controller.js';
@@ -198,6 +202,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     access: 'public',
   },
   {
+    controller: MetricsController,
+    handler: 'scrape',
+    method: RequestMethod.GET,
+    path: 'internal/metrics',
+    access: 'public',
+  },
+  {
     controller: HomeDashboardController,
     handler: 'getDashboard',
     method: RequestMethod.GET,
@@ -238,6 +249,20 @@ export const expectedRoutes: ExpectedRoute[] = [
     handler: 'createOrUpdateSeasonProfileDraft',
     method: RequestMethod.PUT,
     path: 'api/seasons/current/profile',
+    access: 'protected',
+  },
+  {
+    controller: PreviousSeasonProfileController,
+    handler: 'getPreviousSeasonProfile',
+    method: RequestMethod.GET,
+    path: 'api/seasons/previous/profile',
+    access: 'protected',
+  },
+  {
+    controller: SeasonProfileHistoryController,
+    handler: 'getSeasonProfileHistory',
+    method: RequestMethod.GET,
+    path: 'api/seasons/:seasonId/profile/me',
     access: 'protected',
   },
   {
@@ -644,9 +669,29 @@ export const reconsentAllowedRoutes: readonly string[] = [
   'POST api/users/me/delete',
 ];
 
+/**
+ * The routes a synthetic account (CD smoke, cron, Owner check; D-ADB10) reaches with a session: reading the session,
+ * signing out, changing its password, its own devices, the current user and dismissing its notice, reconsent and the
+ * home dashboard. Every other session route refuses it, optional routes included. Public routes (season and notice
+ * guides among them) resolve no session.
+ */
+export const syntheticAccountAllowedRoutes: readonly string[] = [
+  'GET auth/session',
+  'POST auth/logout',
+  'POST auth/change-password',
+  'GET auth/sessions',
+  'DELETE auth/sessions/:sessionId',
+  'GET api/users/me',
+  'PATCH api/users/me/onboarding',
+  'GET api/legal/consents/pending',
+  'POST api/legal/consents',
+  'GET api/home/dashboard',
+];
+
 export {
   AuthController,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
 };

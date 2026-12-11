@@ -25,6 +25,7 @@ import {
   browserSessionResolutionSchema,
   authSessionListResponseSchema,
   AUTH_RECONSENT_REQUIRED_CODE,
+  AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE,
   AUTH_SESSION_ID_INVALID_CODE,
   authSessionIdSchema,
 } from '@repo/account-contract';
@@ -597,6 +598,10 @@ describe('auth shared contract guards', () => {
         .success,
     ).toBe(false);
     expect(AUTH_RECONSENT_REQUIRED_CODE).toBe('AUTH_RECONSENT_REQUIRED');
+  });
+
+  it('합성 계정 거부 code는 하나다', () => {
+    expect(AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE).toBe('AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED');
   });
 
   it('browser session 결과는 인증된 회원이 재동의를 기다릴 때만 reconsentRequired: true를 싣는다', () => {

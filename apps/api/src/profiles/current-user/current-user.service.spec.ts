@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { accountRowMethodMock } from '../../accounts/test-support/account-row.mock.js';
 import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/current-user';
 import { CurrentUserService } from './current-user.service.js';
 
@@ -17,7 +18,7 @@ const authUser = {
 describe('CurrentUserService facade boundary', () => {
   const prisma = {
     getDatabaseNow: vi.fn(),
-    user: { findUnique: vi.fn() },
+    userAccount: { findUnique: accountRowMethodMock() },
     userDisplayIdentity: { findUnique: vi.fn(), updateMany: vi.fn() },
     userDisplayIdentityNicknameChangeEvent: { create: vi.fn(), findMany: vi.fn() },
     userAcademicIdentity: { findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn() },
@@ -66,7 +67,7 @@ describe('CurrentUserService facade boundary', () => {
 
   it('updateCurrentUser는 no-op input도 owner cluster를 거쳐 current-user response를 readback한다', async () => {
     prisma.getDatabaseNow.mockResolvedValue(new Date('2026-05-23T00:00:00.000Z'));
-    prisma.user.findUnique.mockResolvedValue({
+    prisma.userAccount.findUnique.seed.mockResolvedValue({
       id: 'user-1',
       email: 'student@kangwon.ac.kr',
       emailVerifiedAt: new Date('2026-05-01T00:00:00.000Z'),

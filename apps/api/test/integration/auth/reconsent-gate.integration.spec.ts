@@ -171,7 +171,7 @@ describe('Reconsent gate HTTP boundaries', () => {
     const member = await createMember('gate-wait@kangwon.ac.kr');
     const other = await sessions.signIn('gate-wait@kangwon.ac.kr');
     const signedIn = await sessions.signIn('gate-wait@kangwon.ac.kr');
-    const passwordHash = member.passwordHash;
+    const passwordHash = member.passwordCredential?.passwordHash;
 
     // Refused: service routes, the device list and the password change, with nothing changed.
     expectRefused(await serviceRequest(signedIn.accessToken));
@@ -185,7 +185,11 @@ describe('Reconsent gate HTTP boundaries', () => {
     );
     expect(await sessions.sessionState(other.accessToken)).toBe('authenticated');
     expect(
-      (await suite.prisma.user.findUniqueOrThrow({ where: { id: member.id } })).passwordHash,
+      (
+        await suite.prisma.userPasswordCredential.findUniqueOrThrow({
+          where: { userId: member.id },
+        })
+      ).passwordHash,
     ).toBe(passwordHash);
 
     // Allowed: reading the session and the pending consents, renewal (public), account deletion and logout.

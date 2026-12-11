@@ -1,4 +1,4 @@
-import type { Campus, Gender } from '@repo/database/enums';
+import type { Campus, Gender, UserAccountKind } from '@repo/database/enums';
 import type { AuthCapability } from '../access/auth-capability.js';
 
 export interface AuthenticatedUserContext {
@@ -9,6 +9,7 @@ export interface AuthenticatedUserContext {
   actorType?: 'USER';
   actorId?: string;
   capabilities?: readonly AuthCapability[];
+  accountKind?: UserAccountKind;
 }
 
 export interface ResolvedAuthActorContext extends AuthenticatedUserContext {
@@ -16,6 +17,8 @@ export interface ResolvedAuthActorContext extends AuthenticatedUserContext {
   actorType: 'USER';
   actorId: string;
   capabilities: readonly AuthCapability[];
+  /** Member or synthetic account (D-ADB10); the guard keeps a synthetic actor to the routes marked for it. */
+  accountKind: UserAccountKind;
   /** The member owes reconsent; the guard lets only reconsent-allowed routes through (AU-R156). */
   reconsentRequired: boolean;
 }

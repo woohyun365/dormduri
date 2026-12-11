@@ -1,18 +1,17 @@
 import type { Prisma } from '@repo/database/client';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { Campus } from '@repo/database/enums';
 import {
   buildDeletedDisplayIdentityNormalized,
   buildDeletedEmail,
-  buildDeletedPasswordHash,
   buildSeasonParticipantProfileDeidentificationData,
 } from './account-deletion-deidentification.mapper.js';
 
-export const accountDeletionUserSelect = {
+const accountDeletionUserSelect = {
   id: true,
-  campus: true,
-  passwordHash: true,
   deletedAt: true,
-} as const;
+  profileBasics: { select: { campus: true } },
+} as const satisfies Prisma.UserAccountSelect;
 
 export const accountDeletionTransactionUserSelect = {
   id: true,
@@ -38,11 +37,16 @@ export const accountDeletionParticipantSelect = {
   profile: { select: { participantId: true } },
 } as const;
 
-export type AccountDeletionUser = Prisma.UserGetPayload<{
-  select: typeof accountDeletionUserSelect;
-}>;
+// The account with its campus and stored password hash. A withdrawn account has no credential row (deletion
+// removes it), so `passwordHash` is null there.
+export interface AccountDeletionUser {
+  id: string;
+  deletedAt: Date | null;
+  campus: Campus;
+  passwordHash: string | null;
+}
 
-export type AccountDeletionTransactionUser = Prisma.UserGetPayload<{
+export type AccountDeletionTransactionUser = Prisma.UserAccountGetPayload<{
   select: typeof accountDeletionTransactionUserSelect;
 }>;
 
@@ -56,25 +60,43 @@ interface RetainedDeletionIdentity {
 }
 
 type AccountDeletionUserReader =
-  Pick<PrismaService, 'user'> | Pick<Prisma.TransactionClient, 'user'>;
+  Pick<PrismaService, 'userAccount'> | Pick<Prisma.TransactionClient, 'userAccount'>;
+type AccountDeletionPrecheckReader = Pick<PrismaService, 'userAccount' | 'userPasswordCredential'>;
 type AccountDeletionParticipantReader =
   Pick<PrismaService, 'seasonParticipant'> | Pick<Prisma.TransactionClient, 'seasonParticipant'>;
 
-export function findAccountDeletionUser(
-  client: AccountDeletionUserReader,
+// Reads the credential before the account row, outside a transaction. A deletion removes the credential and stamps
+// `deletedAt` in one commit, so a second request from the same user that sees no credential then sees the account as
+// withdrawn (ACCOUNT_ALREADY_DELETED). A nested select would read the credential after the account row and could pair
+// a removed credential with a not yet withdrawn account.
+export async function findAccountDeletionUser(
+  client: AccountDeletionPrecheckReader,
   userId: string,
 ): Promise<AccountDeletionUser | null> {
-  return client.user.findUnique({
+  const credential = await client.userPasswordCredential.findUnique({
+    where: { userId },
+    select: { passwordHash: true },
+  });
+  const row = await client.userAccount.findUnique({
     where: { id: userId },
     select: accountDeletionUserSelect,
   });
+  if (!row?.profileBasics) {
+    return null;
+  }
+  return {
+    id: row.id,
+    deletedAt: row.deletedAt,
+    campus: row.profileBasics.campus,
+    passwordHash: credential?.passwordHash ?? null,
+  };
 }
 
 export function findAccountDeletionTransactionUser(
   client: AccountDeletionUserReader,
   userId: string,
 ): Promise<AccountDeletionTransactionUser | null> {
-  return client.user.findUnique({
+  return client.userAccount.findUnique({
     where: { id: userId },
     select: accountDeletionTransactionUserSelect,
   });
@@ -169,20 +191,25 @@ export function minimizeSeasonParticipantProfilesForDeletedUserTx(
   });
 }
 
-export function markAccountDeletedTx(
+// De-identifies the account row and removes its password credential, so no sign-in path can use the account again
+// (the credential table holds the only secret; D-ADB2).
+export async function markAccountDeletedTx(
   tx: Prisma.TransactionClient,
   input: { userId: string; retained: RetainedDeletionIdentity; deletedAt: Date },
 ) {
   const deletedEmail = buildDeletedEmail(input.retained);
 
-  return tx.user.update({
+  await tx.userPasswordCredential.deleteMany({
+    where: { userId: input.userId },
+  });
+  return tx.userAccount.update({
     where: { id: input.userId },
     data: {
       email: deletedEmail,
       emailNormalized: deletedEmail,
-      passwordHash: buildDeletedPasswordHash(input.retained),
       emailVerifiedAt: null,
       deletedAt: input.deletedAt,
     },
+    select: { id: true },
   });
 }

@@ -1,8 +1,8 @@
 # DB 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-11-25
-**확인 근거**: [#862의 DB 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6708394110)(migration-seed-compatibility의 `db.migration.change-strategy`·`db.migration.rollback-path`, integrity-retention-lifecycle의 `db.integrity.role-separation`·`db.integrity.retention-execution`과 pack 밖 결정의 Owner 확인 날짜), [#862의 사람 조회 `RetentionCase.id` 결정 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6715462160)(`db.integrity.role-separation`, 2026-11-08), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`db.integrity.role-separation`의 pool 처분·readiness 열, `db.integrity.recovery-target`의 RPO 10분, 2026-11-09·10), [#949의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/949#issuecomment-7059715410)(`db.integrity.role-separation`의 `backoffice_retention`, `db.integrity.retention-execution`의 관리자 기록 정리 위치, `db.integrity.audit-tables`의 관리자 감사와 FK `Restrict`, 2026-11-21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(schema-modeling의 `db.schema.history-model/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(integrity-retention-lifecycle의 `db.integrity.role-separation`: 재동의 필요 판의 회원 수 검사, 2026-11-25)
+**확인일**: 2026-12-06
+**확인 근거**: [#862의 DB 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6708394110)(migration-seed-compatibility의 `db.migration.change-strategy`·`db.migration.rollback-path`, integrity-retention-lifecycle의 `db.integrity.role-separation`·`db.integrity.retention-execution`과 pack 밖 결정의 Owner 확인 날짜), [#862의 사람 조회 `RetentionCase.id` 결정 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6715462160)(`db.integrity.role-separation`, 2026-11-08), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`db.integrity.role-separation`의 pool 처분·readiness 열, `db.integrity.recovery-target`의 RPO 10분, 2026-11-09·10), [#949의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/949#issuecomment-7059715410)(`db.integrity.role-separation`의 `backoffice_retention`, `db.integrity.retention-execution`의 관리자 기록 정리 위치, `db.integrity.audit-tables`의 관리자 감사와 FK `Restrict`, 2026-11-21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(schema-modeling의 `db.schema.history-model/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(integrity-retention-lifecycle의 `db.integrity.role-separation`: 재동의 필요 판의 회원 수 검사, 2026-11-25), [#1194의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1194#issuecomment-7618712465)(schema-modeling의 `db.schema.history-model/account`, 2026-12-06)
 **근거**: [Database operator scripts](../../../infra/database/README.md), [RDS setup and backup checklist](../../../infra/aws/rds-setup-checklist.md), [Backup and restore drill runbook](../../../infra/database/runbooks/backup-restore.md), [Data retention](../../policies/data-retention.md#rrpd-db-접근-통제와-운영-관측), [Domain/SWE/Web/DB pack](../../development/agent-workflows/domain/swe-web/db.md)
 
 `Domain/SWE/Web/DB` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -50,6 +50,23 @@
   번만으로 묶는 trigger(저장소에 trigger 경로가 없고 조건부 UPDATE와 그 test로 충분)
 - 재검토 조건: 운영자가 둘 이상이 되어 동시 편집이 생길 때, 판 수가 kind당 수십을 넘어 목록 응답이 커질 때
 - 출처: #996, Owner 확인 2026-11-17(초안·게시 판 분리와 시각 계산)·2026-11-25(본문 형식 version, 철회 시각 CHECK)
+- pack 결정: [db.schema.history-model](../../development/agent-workflows/domain/swe-web/db.md#dbschemahistory-model)
+
+#### db.schema.history-model/account
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 별도 이력·snapshot table([Repo binding의 고른 값](../../development/agent-workflows/domain/knu-binding.md#고른-값)).
+  계정 변경은 append-only 사건 table 하나(`AccountChangeEvent`: 사건 종류·행위자 종류·행위자·사유·metadata·시각)에 남기고, 계정을
+  바꾸는 command가 같은 transaction에서 쓴다. 행위자는 본인(`USER`)이나 system(`SYSTEM`)이고 운영자 행위자 칸은 없다. 운영자 조치
+  행은 운영자 신원·사유·승인 없이 백오피스 감사 사건 참조만 두며 백오피스 재설계가 더한다. 보안 log `AuthSecurityEvent`는 따로
+  둔다. 규칙은 [account.md](../../policies/account.md) `AC-R21`, 보존은 [data-retention.md](../../policies/data-retention.md) `DR-R10`
+- 근거: 계정 상태·자격 증명·탈퇴 요청의 변경을 한 table에서 시간순으로 읽고, 보안 log의 보존 기간·hash 모양이 계정 이력에 걸리지
+  않는다. 기존 `*ChangeEvent`(닉네임·학업 변경 이력)와 같은 모양이다. 운영자 신원은 백오피스 감사가 소유한다
+- 기각한 대안: `AuthSecurityEvent`만 늘림(보안 log 보존 기간·hash 모양이 계정 이력에 걸림), 측면별 이력 table 여럿(백오피스가 합쳐
+  읽음)
+- 재검토 조건: 운영자 조치 행과 감사 사건 참조를 더할 때(백오피스 재설계, #1151), 계정 상태를 바꾸는 제재 쓰기가 생길 때
+- 출처: #1194, Owner 확인 2026-12-06
 - pack 결정: [db.schema.history-model](../../development/agent-workflows/domain/swe-web/db.md#dbschemahistory-model)
 
 ## migration-seed-compatibility

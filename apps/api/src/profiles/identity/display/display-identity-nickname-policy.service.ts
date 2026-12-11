@@ -41,8 +41,13 @@ export class DisplayIdentityNicknamePolicyService {
     return parsed;
   }
 
-  async assertModerationAccepted(parsed: ParsedDisplayIdentityNickname): Promise<void> {
-    const policyError = await this.moderationService.validateNicknamePolicy(parsed.value);
+  async assertModerationAccepted(
+    parsed: ParsedDisplayIdentityNickname,
+    options: { allowReservedTerms?: boolean } = {},
+  ): Promise<void> {
+    const policyError = await this.moderationService.validateNicknamePolicy(parsed.value, {
+      allowReservedTerms: options.allowReservedTerms === true,
+    });
     if (policyError) {
       throw new DisplayIdentityNicknamePolicyError('MODERATION_REJECTED', policyError);
     }
@@ -61,15 +66,18 @@ export class DisplayIdentityNicknamePolicyService {
     }
   }
 
+  // `allowReservedTerms` is for the synthetic account command only (profile-model reserved word exception); the
+  // parser, the blocked text check and the availability check still apply.
   async validate(
     nickname: string,
     options: {
       client?: UserDisplayIdentityClient;
       excludeUserId?: string;
+      allowReservedTerms?: boolean;
     } = {},
   ): Promise<ParsedDisplayIdentityNickname> {
     const parsed = this.parse(nickname);
-    await this.assertModerationAccepted(parsed);
+    await this.assertModerationAccepted(parsed, { allowReservedTerms: options.allowReservedTerms });
     await this.assertAvailable(parsed, options);
     return parsed;
   }

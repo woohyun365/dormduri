@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { accountRowMethodMock } from '../../../members/test-support/member-account-row.mock.js';
 import type { SeasonParticipantsService } from '../../../season-participants/application/season-participants.service.js';
 import { bookmarkErrors } from '../errors/bookmark.errors.js';
 import { BookmarkTargetPolicyEvaluator } from './bookmark-target-policy.evaluator.js';
@@ -44,7 +45,7 @@ function targetParticipant(overrides: Record<string, unknown> = {}) {
 describe('BookmarkTargetPolicyEvaluator', () => {
   const prisma = {
     campusMaster: { findUnique: vi.fn() },
-    user: { findUnique: vi.fn() },
+    userAccount: { findUnique: accountRowMethodMock() },
     seasonParticipant: { findFirst: vi.fn() },
     activeMatch: { findMany: vi.fn() },
   };
@@ -70,7 +71,7 @@ describe('BookmarkTargetPolicyEvaluator', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.campusMaster.findUnique.mockResolvedValue({ isOperated: true });
-    prisma.user.findUnique.mockResolvedValue(
+    prisma.userAccount.findUnique.seed.mockResolvedValue(
       user({ id: 'viewer-user', campus: 'CHUNCHEON', gender: 'M', deletedAt: null }),
     );
     prisma.seasonParticipant.findFirst.mockResolvedValue(targetParticipant());

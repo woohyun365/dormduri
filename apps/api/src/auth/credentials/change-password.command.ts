@@ -13,6 +13,7 @@ import type { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.servi
 import type { ChangePasswordAdmissionService } from './change-password-admission.service.js';
 import type { AuthCredentialMetricsService } from './auth-credential-metrics.service.js';
 import type { AuthPasswordPolicyService } from './password-policy/auth-password-policy.service.js';
+import { appendAccountChangeEvent } from '../../accounts/events/account-change-event.writer.js';
 
 const CHANGE_PASSWORD_SESSION_UNAVAILABLE =
   '[AuthChangePasswordOwner] current authenticated session unavailable';
@@ -48,20 +49,23 @@ export async function changePassword(
     return authFailures.changePasswordThrottled(retryAfterSeconds);
   }
 
-  const user = await deps.prisma.user.findUnique({
+  const user = await deps.prisma.userAccount.findUnique({
     where: { id: authUser.id },
     select: {
       id: true,
       email: true,
-      passwordHash: true,
       deletedAt: true,
+      passwordCredential: {
+        select: { passwordHash: true },
+      },
       displayIdentity: {
         select: { nickname: true },
       },
     },
   });
 
-  if (!user || user.deletedAt) {
+  const credential = user?.passwordCredential;
+  if (!user || user.deletedAt || !credential) {
     deps.metrics?.recordSensitiveMutation('change_password', 'rejected');
     return authFailures.currentPasswordInvalid();
   }
@@ -69,7 +73,7 @@ export async function changePassword(
   let currentPasswordMatches: boolean;
   try {
     currentPasswordMatches = await verifyPasswordHash(
-      user.passwordHash,
+      credential.passwordHash,
       currentPassword,
       'change_verify',
     );
@@ -96,7 +100,7 @@ export async function changePassword(
 
   let samePassword: boolean;
   try {
-    samePassword = await verifyPasswordHash(user.passwordHash, newPassword, 'change_verify');
+    samePassword = await verifyPasswordHash(credential.passwordHash, newPassword, 'change_verify');
   } catch (error) {
     if (isPasswordHashCapacityUnavailableError(error)) {
       return authFailures.passwordHashCapacityUnavailable(error.retryAfterSeconds);
@@ -158,17 +162,23 @@ export async function changePassword(
         throw new Error(CHANGE_PASSWORD_SESSION_UNAVAILABLE);
       }
 
-      const passwordUpdate = await tx.user.updateMany({
+      const passwordUpdate = await tx.userPasswordCredential.updateMany({
         where: {
-          id: user.id,
-          passwordHash: user.passwordHash,
-          deletedAt: null,
+          userId: user.id,
+          passwordHash: credential.passwordHash,
+          user: { deletedAt: null },
         },
-        data: { passwordHash },
+        data: { passwordHash, passwordChangedAt: databaseNow },
       });
       if (passwordUpdate.count !== 1) {
         throw new Error(CHANGE_PASSWORD_OWNER_STALE);
       }
+      await appendAccountChangeEvent(tx, {
+        userId: user.id,
+        type: 'PASSWORD_CHANGED',
+        actorType: 'USER',
+        actorUserId: user.id,
+      });
 
       const revokeResult = await tx.authSession.updateMany({
         where: { userId: user.id, revokedAt: null },

@@ -786,7 +786,7 @@ function captureMarkerResidue(name, env) {
 
   const likeMarker = `${marker}%`;
   const query = [
-    `select 'users', count(*)::text from "User" where id like '${likeMarker}'`,
+    `select 'users', count(*)::text from "UserAccount" where id like '${likeMarker}'`,
     `select 'participants', count(*)::text from "SeasonParticipant" where id like '${likeMarker}'`,
     `select 'profiles', count(*)::text from "SeasonParticipantProfile" where "participantId" like '${likeMarker}'`,
     `select 'threads', count(*)::text from "ConversationThread" where id like '${likeMarker}'`,

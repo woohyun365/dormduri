@@ -523,7 +523,7 @@ export function registerSeasonRegistrationCases(
               suffix: 'deleted',
               nickname: '삭제비활성',
               applyInactiveState: async (userId: string) => {
-                await prisma.user.update({
+                await prisma.userAccount.update({
                   where: { id: userId },
                   data: { deletedAt: await prisma.getDatabaseNow() },
                 });
@@ -588,7 +588,7 @@ export function registerSeasonRegistrationCases(
               suffix: 'post-delete',
               nickname: '등록후삭제',
               applyPostRegistrationState: async (userId) => {
-                await prisma.user.update({
+                await prisma.userAccount.update({
                   where: { id: userId },
                   data: { deletedAt: await prisma.getDatabaseNow() },
                 });
@@ -826,7 +826,7 @@ export function registerSeasonRegistrationCases(
 
       expect(signupResult, JSON.stringify(signupResult)).toMatchObject({ success: true });
 
-      const user = await prisma.user.findUniqueOrThrow({
+      const user = await prisma.userAccount.findUniqueOrThrow({
         where: { emailNormalized: normalizeEmail(input.email) },
         select: { id: true },
       });
@@ -846,7 +846,7 @@ export function registerSeasonRegistrationCases(
     }
 
     async function findUserIdByEmail(email: string) {
-      const user = await prisma.user.findUniqueOrThrow({
+      const user = await prisma.userAccount.findUniqueOrThrow({
         where: { emailNormalized: normalizeEmail(email) },
         select: { id: true },
       });
@@ -976,14 +976,15 @@ export function registerSeasonRegistrationCases(
     }
 
     async function loadAuthContext(userId: string): Promise<AuthenticatedUserContext> {
-      return prisma.user.findUniqueOrThrow({
+      const account = await prisma.userAccount.findUniqueOrThrow({
         where: { id: userId },
         select: {
           id: true,
-          gender: true,
-          campus: true,
+          profileBasics: { select: { gender: true, campus: true } },
         },
       });
+      if (!account.profileBasics) throw new Error(`profile basics missing for ${userId}`);
+      return { id: account.id, ...account.profileBasics };
     }
   });
 }

@@ -17,7 +17,7 @@ import { createHttpAdapter } from './http-adapter.js';
 describe('authenticated chat query binding', () => {
   let app: INestApplication;
   let url: string;
-  const actor = { id: 'user-query', capabilities: [] };
+  const actor = { id: 'user-query', capabilities: [], accountKind: 'MEMBER' };
   const resolver = { resolveCurrentUserContext: vi.fn() };
   const chat = { listThreads: vi.fn(), replayRealtimeEvents: vi.fn() };
   const metrics = { recordReplayResyncRequired: vi.fn() };

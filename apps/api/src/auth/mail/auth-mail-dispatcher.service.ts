@@ -27,6 +27,7 @@ import {
   type ClaimedAuthMailOutboxEvent,
 } from './auth-mail-outbox.repository.js';
 import { AuthMailMetricsService } from './auth-mail-metrics.service.js';
+import { activeMemberAccountWhere } from '../../accounts/records/account-records.reader.js';
 
 export type AuthMailDispatchResult = {
   claimedCount: number;
@@ -240,8 +241,8 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     if (userId === null) {
       return false;
     }
-    const member = await this.prisma.user.findFirst({
-      where: { id: userId, deletedAt: null },
+    const member = await this.prisma.userAccount.findFirst({
+      where: { id: userId, ...activeMemberAccountWhere },
       select: { id: true },
     });
     return member !== null;

@@ -30,7 +30,10 @@ describe('All-sessions revoke command', () => {
       success: false,
     });
     expect(await sessions.sessionState(bystander.accessToken)).toBe('authenticated');
-    const account = await suite.prisma.user.findUniqueOrThrow({ where: { id: member.id } });
+    const account = await suite.prisma.userAccount.findUniqueOrThrow({
+      where: { id: member.id },
+      include: { passwordCredential: true },
+    });
     expect(account).toEqual(member);
     expect(
       await suite.prisma.authSecurityEvent.count({

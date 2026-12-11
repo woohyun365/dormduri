@@ -3,7 +3,7 @@ import { AuthVerificationEligibilityQuery } from './auth-verification-eligibilit
 
 describe('AuthVerificationEligibilityQuery', () => {
   const prisma = {
-    user: {
+    userAccount: {
       findUnique: vi.fn(),
     },
   };
@@ -14,11 +14,11 @@ describe('AuthVerificationEligibilityQuery', () => {
   });
 
   it('signup code eligibility는 user 존재 여부만 조회한다', async () => {
-    prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+    prisma.userAccount.findUnique.mockResolvedValue({ id: 'user-1' });
 
     await expect(query.signupUserExists('test@kangwon.ac.kr')).resolves.toBe(true);
 
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+    expect(prisma.userAccount.findUnique).toHaveBeenCalledWith({
       where: { emailNormalized: 'test@kangwon.ac.kr' },
       select: { id: true },
     });
@@ -54,11 +54,11 @@ describe('AuthVerificationEligibilityQuery', () => {
       true,
     ],
   ])('password reset eligibility는 %s 상태를 %s로 평가한다', async (_label, user, expected) => {
-    prisma.user.findUnique.mockResolvedValue(user);
+    prisma.userAccount.findUnique.mockResolvedValue(user);
 
     await expect(query.passwordResetEligible('test@kangwon.ac.kr')).resolves.toBe(expected);
 
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+    expect(prisma.userAccount.findUnique).toHaveBeenCalledWith({
       where: { emailNormalized: 'test@kangwon.ac.kr' },
       select: { id: true, deletedAt: true, emailVerifiedAt: true },
     });

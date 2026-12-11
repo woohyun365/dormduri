@@ -79,9 +79,18 @@ AuthMailOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 AuthMailOutboxEvent,retention_worker,SELECT,targetUserId mailKind status
 AuthMailOutboxEvent,retention_worker,UPDATE,status payloadCiphertext payloadIv payloadAuthTag completedAt updatedAt
 AuthMailOutboxEvent,app_readonly,SELECT,-secret -content
-User,app_runtime,SELECT INSERT UPDATE DELETE,
-User,retention_worker,SELECT UPDATE,
-User,app_readonly,SELECT,-secret -content
+UserAccount,app_runtime,SELECT INSERT UPDATE DELETE,
+UserAccount,retention_worker,SELECT UPDATE,
+UserAccount,app_readonly,SELECT,-secret -content
+UserPasswordCredential,app_runtime,SELECT INSERT UPDATE DELETE,
+UserPasswordCredential,retention_worker,SELECT DELETE,
+UserPasswordCredential,app_readonly,SELECT,-secret -content
+UserProfileBasics,app_runtime,SELECT INSERT UPDATE DELETE,
+UserProfileBasics,retention_worker,SELECT,
+UserProfileBasics,app_readonly,SELECT,-secret -content
+AccountChangeEvent,app_runtime,SELECT INSERT,
+AccountChangeEvent,retention_worker,SELECT INSERT,
+AccountChangeEvent,app_readonly,SELECT,-secret -content
 UserDisplayIdentity,app_runtime,SELECT INSERT UPDATE DELETE,
 UserDisplayIdentity,retention_worker,SELECT UPDATE,
 UserDisplayIdentity,app_readonly,SELECT,-secret -content

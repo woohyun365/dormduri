@@ -123,6 +123,7 @@ describe('structural actor and domain-context carriers', () => {
         gender: 'M',
         capabilities: [],
         reconsentRequired: false,
+        accountKind: 'MEMBER',
       },
       params: { threadId: 'thread-1', id: 'match-1' },
     };

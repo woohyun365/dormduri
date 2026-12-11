@@ -137,9 +137,9 @@ require_env DATABASE_URL
 require_env RETENTION_WORKER_DATABASE_URL
 require_env RETENTION_DISCLOSURE_DATABASE_URL
 
-check_login DATABASE_URL app_runtime User RetainedIdentity
+check_login DATABASE_URL app_runtime UserAccount RetainedIdentity
 check_login RETENTION_WORKER_DATABASE_URL retention_worker RetainedIdentity NotificationOutboxEvent
-check_login RETENTION_DISCLOSURE_DATABASE_URL retention_disclosure RetentionAccessLog User
+check_login RETENTION_DISCLOSURE_DATABASE_URL retention_disclosure RetentionAccessLog UserAccount
 
 migration_role="$(psql_value "$MIGRATION_DATABASE_URL" 'SELECT current_user')" ||
   fail 'failed smoke: MIGRATION_DATABASE_URL cannot connect' 1

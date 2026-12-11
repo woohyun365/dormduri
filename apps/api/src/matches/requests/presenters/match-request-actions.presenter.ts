@@ -12,6 +12,10 @@ import {
   type MatchRequestAcceptanceParticipantPolicyInput,
 } from '../policies/match-request-acceptance.policy.js';
 import type { MatchRequestRecord } from '../persistence/match-request.select.js';
+import {
+  isWithdrawnMember,
+  memberWithdrawnAt,
+} from '../../../members/relations/member-relation.fragments.js';
 
 const notApplicable = (): MatchActionDecision => ({ allowed: false, reason: null });
 const allowed = (): MatchActionDecision => ({ allowed: true, reason: null });
@@ -122,7 +126,7 @@ function toAcceptanceParticipantPolicyInput(
     withdrawnAt: participant.withdrawnAt,
     hiddenByAdminAt: participant.hiddenByAdminAt,
     deactivatedAt: participant.deactivatedAt,
-    userDeletedAt: participant.user.deletedAt,
+    userDeletedAt: memberWithdrawnAt(participant.user),
     seasonProfileComplete: lifestyle !== null && isSeasonProfileComplete(lifestyle),
   };
 }
@@ -134,6 +138,6 @@ function isCounterpartUnavailable(counterpart: MatchRequestRecord['requesterPart
     counterpart.withdrawnAt !== null ||
     counterpart.hiddenByAdminAt !== null ||
     counterpart.deactivatedAt !== null ||
-    counterpart.user.deletedAt !== null
+    isWithdrawnMember(counterpart.user)
   );
 }

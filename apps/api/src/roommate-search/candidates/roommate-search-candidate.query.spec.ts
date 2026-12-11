@@ -103,7 +103,7 @@ describe('roommate-search-candidate.query', () => {
         deletedAt: null,
       },
     });
-    expect(where.user).toEqual({ deletedAt: null });
+    expect(where.user).toEqual({ deletedAt: null, kind: 'MEMBER' });
     const profileWhere = where.profile;
     if (
       !profileWhere ||

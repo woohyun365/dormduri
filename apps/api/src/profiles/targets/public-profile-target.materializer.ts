@@ -215,9 +215,10 @@ export function createPublicProfileTargetMaterializer(deps: PublicProfileTargetM
         seasonId: viewerContext.currentSeasonId,
         userId: targetUserId,
         user: {
-          campus: viewerContext.viewer.campus,
-          gender: viewerContext.viewer.gender,
           deletedAt: null,
+          profileBasics: {
+            is: { campus: viewerContext.viewer.campus, gender: viewerContext.viewer.gender },
+          },
         },
       },
       select: targetParticipantSelect,
@@ -283,8 +284,9 @@ export function createPublicProfileTargetMaterializer(deps: PublicProfileTargetM
         seasonId: viewerContext.currentSeasonId,
         userId: targetUserId,
         user: {
-          campus: viewerContext.viewer.campus,
-          gender: viewerContext.viewer.gender,
+          profileBasics: {
+            is: { campus: viewerContext.viewer.campus, gender: viewerContext.viewer.gender },
+          },
         },
       },
       select: targetParticipantSelect,

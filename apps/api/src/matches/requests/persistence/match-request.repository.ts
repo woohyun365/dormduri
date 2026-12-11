@@ -29,6 +29,10 @@ import {
   expireDuePendingRequests,
   lockRequestRow,
 } from './match-request-locks.js';
+import {
+  memberStateRelationSelect,
+  memberWithdrawnAt,
+} from '../../../members/relations/member-relation.fragments.js';
 
 const matchRequestCreationParticipantSelect = {
   id: true,
@@ -42,11 +46,7 @@ const matchRequestCreationParticipantSelect = {
   withdrawnAt: true,
   hiddenByAdminAt: true,
   deactivatedAt: true,
-  user: {
-    select: {
-      deletedAt: true,
-    },
-  },
+  user: memberStateRelationSelect,
   profile: {
     select: lifestyleColumnSelect,
   },
@@ -279,7 +279,7 @@ function toReadyPolicyInput(participant: MatchRequestCreationParticipant) {
     withdrawnAt: participant.withdrawnAt,
     hiddenByAdminAt: participant.hiddenByAdminAt,
     deactivatedAt: participant.deactivatedAt,
-    userDeletedAt: participant.user.deletedAt,
+    userDeletedAt: memberWithdrawnAt(participant.user),
     seasonProfileComplete: lifestyle !== null && isSeasonProfileComplete(lifestyle),
   });
 }
