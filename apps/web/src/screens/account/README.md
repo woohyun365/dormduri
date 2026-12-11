@@ -12,6 +12,13 @@
 - 도착 화면은 매칭이 준비 중이라는 사실과 로그아웃만 보입니다. 계정 메뉴(비밀번호 변경·로그인한 기기·탈퇴)는 그 화면을 여는 작업이
   더합니다.
 
+## 골격
+
+`components/AccountFrame.tsx`는 골격 K입니다(확정 디자인, Owner C-Q31). 로그인 뒤 상단 막대(로고) 아래 골격 A의 화면 카드를 두고,
+계정 메뉴를 받으면 1024 이상에서 카드 왼쪽에 704px 한 묶음으로 세우며 그보다 좁으면 돌아가기를 그 자리에 둡니다. 상단 막대와
+메뉴 자리는 Main 겉틀이 정해질 때 다시 봅니다(C-Q31 조건). palette·글꼴 문맥과 화면 열, 카드의 높이 분기는 `@/screens/ui/form`·
+`@/screens/ui/frame`을 씁니다. Storybook은 `Account/Page/<화면>`과 `Account/Components/Account Frame`입니다.
+
 ## 문구
 
 - 문구는 `model/arrivalCopy.ts` 상수이고 해요체입니다([fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)).

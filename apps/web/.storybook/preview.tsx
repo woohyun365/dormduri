@@ -76,7 +76,8 @@ const preview: Preview = {
       storySort: {
         order: [
           // Foundations (token docs, then the samples), then the parts features share, then the
-          // Landing sections and parts in page order, then the not-found page and the legal pages.
+          // Landing sections and parts in page order, then the not-found page, the legal pages and the auth
+          // and account screens (each screen's page, then the frames and parts).
           'Foundations',
           [
             'Overview',
@@ -124,6 +125,10 @@ const preview: Preview = {
           ['Page'],
           'Auth',
           [
+            'Page',
+            ['Login', 'Session Recovery'],
+            'Components',
+            ['Frames'],
             '*',
             'Signup',
             [
@@ -145,6 +150,8 @@ const preview: Preview = {
               '*',
             ],
           ],
+          'Account',
+          ['Page', ['Arrival'], 'Components', ['Account Frame']],
           '*',
         ],
       },

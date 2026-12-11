@@ -1,3 +1,3 @@
-// Public entry of the account screens. The account routes, their controller (src/auth/flows) and e2e import
-// only this file.
+// Public entry of the account screens: the account routes and their controller (src/auth/flows) import only
+// this file. e2e imports the model file whose words it checks, as for the legal screens.
 export { arrivalCopy } from './model/arrivalCopy';
