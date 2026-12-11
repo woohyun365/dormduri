@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { goesBack } from '../model/backTarget';
 import { quietButton } from './buttons';
 
@@ -12,10 +13,13 @@ export function BackButton({
   label,
   samePlacePaths,
   className,
+  leading,
 }: {
   label: string;
   samePlacePaths?: readonly string[];
   className?: string;
+  /** A mark before the label (the account frame's arrow); the caller hides it from screen readers. */
+  leading?: ReactNode;
 }) {
   function onClick() {
     const [entry] = performance.getEntriesByType('navigation');
@@ -41,6 +45,7 @@ export function BackButton({
       className={className ? `${quietButton} ${className}` : quietButton}
       onClick={onClick}
     >
+      {leading}
       {label}
     </button>
   );

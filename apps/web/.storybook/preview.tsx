@@ -89,7 +89,7 @@ const preview: Preview = {
             ['Tokens', 'Palettes'],
           ],
           'UI',
-          ['BrandLogo', 'Buttons', 'BackButton'],
+          ['BrandLogo', 'Buttons', 'BackButton', 'FormField', 'Callout', 'PasswordRules'],
           'Landing',
           [
             'Page',

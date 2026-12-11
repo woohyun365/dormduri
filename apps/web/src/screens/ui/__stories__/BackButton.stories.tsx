@@ -1,4 +1,5 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/nextjs-vite';
+import { ChevronLeft } from 'lucide-react';
 import { BackButton } from '../controls';
 
 // The '이전 화면으로' button the not-found and Legal screens share, on the light palette both use. It
@@ -34,4 +35,13 @@ export const Default: Story = { name: '기본' };
 export const LegalPlace: Story = {
   name: '법적 문서(같은 자리 두 주소)',
   args: { samePlacePaths: ['/terms', '/privacy'] },
+};
+
+// The account frame's narrow top bar puts an arrow before the label; the arrow is hidden from screen readers.
+export const Leading: Story = {
+  name: '앞 표시(화살표)',
+  args: {
+    leading: <ChevronLeft aria-hidden="true" className="size-4" />,
+    className: 'gap-1',
+  },
 };
