@@ -1,9 +1,9 @@
 # Infra 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-06
-**확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(repository-structure의 `infra.arch.code-unit` Legal library 표·경계 수단, 2026-12-01), [#1084의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7317774374)(`infra.arch.code-unit` 재검토 조건 판정, 2026-12-02), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(`infra.arch.code-unit` 표에 없는 tag와 contract·util 이름·외부 의존 검사, 2026-12-02), [#1161의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7459407473)(`infra.arch.code-unit` 계정·프로필 library 재검토 판정, 2026-12-06)
-**근거**: [Production runtime topology](../platform/production-runtime-topology.md), [Web 단계 배포](../../../infra/release/runbooks/web-stage-deploy.md), [API 단계 배포](../../../infra/release/runbooks/api-stage-deploy.md), [백오피스 단계 배포](../../../infra/release/runbooks/backoffice-stage-deploy.md), [Production environment](../../../infra/README.md#production-environment), [Domain/SWE/Web/infra pack](../../development/agent-workflows/domain/swe-web/infra.md)
+**확인일**: 2026-12-09
+**확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(repository-structure의 `infra.arch.code-unit` Legal library 표·경계 수단, 2026-12-01), [#1084의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7317774374)(`infra.arch.code-unit` 재검토 조건 판정, 2026-12-02), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(`infra.arch.code-unit` 표에 없는 tag와 contract·util 이름·외부 의존 검사, 2026-12-02), [#1161의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7459407473)(`infra.arch.code-unit` 계정·프로필 library 재검토 판정, 2026-12-06), [#289의 Sentry 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/289#issuecomment-7615474932)(observability의 `infra.obs.stack`·`infra.obs.retention-access`: 관리형 Sentry EU·Developer와 오류·span 30일, 2026-12-09)
+**근거**: [Production runtime topology](../platform/production-runtime-topology.md), [Web 단계 배포](../../../infra/release/runbooks/web-stage-deploy.md), [API 단계 배포](../../../infra/release/runbooks/api-stage-deploy.md), [백오피스 단계 배포](../../../infra/release/runbooks/backoffice-stage-deploy.md), [Production environment](../../../infra/README.md#production-environment), [Observability topology](../platform/observability-topology.md), [Domain/SWE/Web/infra pack](../../development/agent-workflows/domain/swe-web/infra.md)
 
 `Domain/SWE/Web/infra` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
 
@@ -226,3 +226,47 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   API 배포 기록)·2026-12-03(#1094: 첫 상위 배포 run에서 넘기지 않은 deploy role secret이 빈 값이라 deploy job이 role assume 전에
   멈춰 그 secret을 이름으로 넘김)
 - pack 결정: [infra.ci.deploy-authority](../../development/agent-workflows/domain/swe-web/infra.md#infracideploy-authority)
+
+## observability
+
+관측 도구와 신호별 owner는 [Observability topology](../platform/observability-topology.md)가, 수집·가림·보존 규칙은
+[운영 관측 정책](../../policies/operational-observability.md)이 소유합니다.
+
+#### infra.obs.stack
+
+- 판정: Escalate
+- 상태: validated
+- 고른 선택지: 혼합. metric·log·dashboard는 user host에서 직접 운영하는 Prometheus·Loki·Grafana에 두고, 사용자 Web(browser·Next.js
+  server)과 사용자 API의 오류, 표본 trace, release·source map과 email 경보는 관리형 Sentry SaaS(EU 지역 Frankfurt, Developer 요금제)에
+  모은다. 백오피스는 Sentry에 넣지 않는다. Sentry는 위탁·국외 이전과 재수탁자를 적은 처리방침 둘째 개정이 시행된 뒤 운영에서 켠다.
+  Auth 여정 집계는 Sentry span이 아니라 Prometheus counter다([operational-observability.md OO-R2](../../policies/operational-observability.md)).
+  Sentry로 보내는 항목은 [operational-observability.md OO-R3·OO-R4](../../policies/operational-observability.md)가 정한다
+- 근거: user host(4 GB)의 container 한도 합이 3 GiB를 넘어 trace 저장소와 오류 수집 서버를 더할 여유가 1 GiB 아래이고(2026-12-09)
+  배포 전환도 같은 여유를 쓴다. 자체 trace 저장소는 object storage 결정과 운영 부담이 먼저다. 운영자가 한 명이라 오류 묶음·source
+  map·경보는 관리형에 맡긴다. metric·log는 이미 국내 user host에 있고 처리방침 위탁 표의 AWS 행이 덮어 옮기지 않는다. Sentry 저장
+  지역은 조직을 만들 때 고르고 바꿀 수 없으며, 다른 곳으로 옮기면 SDK 설정·경보를 다시 만들고 처리방침의 위탁·국외 이전 고지를 다시
+  고친다(`costly`). EU는 개인정보보호위원회가 2025-09 보호 수준 동등성을 인정한 지역이지만 Sentry 본사(미국)가 data에 접근하므로
+  처리방침은 미국 이전도 적는다
+- 기각한 대안: 자체 host 관측(OpenTelemetry·trace 저장소·browser 수집 SDK. 국외 이전은 없지만 host 여유·object storage·운영 부담),
+  Sentry US 지역(event 저장도 미국이 되어 EU 동등성 인정을 쓸 수 없다), 백오피스까지 Sentry(백오피스 관측은 이번 범위가 아니다), 서버만
+  Sentry(browser 오류를 볼 수 없다), 셋째 개정으로 따로(회원이 생긴 뒤 중대 변경 고지·승인을 한 번 더 한다), 보류
+- 재검토 조건: Developer 한도(오류 월 5,000건·span 5M) 초과가 이어질 때, Sentry 하위 처리자 변경에 이의 사유가 생길 때, user host
+  여유가 늘거나 object storage를 쓰게 될 때(자체 trace 저장소), 백오피스 관측이 필요할 때
+- 출처: #289, Owner 확인 2026-12-09
+- pack 결정: [infra.obs.stack](../../development/agent-workflows/domain/swe-web/infra.md#infraobsstack)
+
+#### infra.obs.retention-access
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: [data-retention.md DR-R9](../../policies/data-retention.md)(Sentry 오류 event·표본 span은 받은 뒤 30일, 접속 IP 저장 끔),
+  [data-retention.md DR-R3](../../policies/data-retention.md)(운영 관측 저장소 log 30일),
+  [operational-observability.md OO-R2](../../policies/operational-observability.md)(여정 counter Prometheus 15일). Sentry는 Developer
+  요금제라 사용자가 운영자 한 명이고, Grafana는 운영자 인증과 private ingress로만 연다(운영 관측 정책의 Metric과 접근 정책)
+- 근거: 30일은 운영 관측 저장소의 log 보존과 같아 같은 장애를 두 곳에서 같은 기간 본다. Developer는 비용이 없고 한도를 넘으면 수집만
+  멈춰 화면에 영향이 없다. 보존 기간은 처리방침 보유 기준에 적히므로 바꾸면 처리방침도 함께 고친다. 요금제·보존 설정은 다시 고를 수
+  있다(`easy`)
+- 기각한 대안: Team 요금제(월 29달러, 오류 90일 보존. 운영자가 한 명이고 30일이 운영 관측 저장소와 같다)
+- 재검토 조건: Developer 한도 초과가 이어질 때, 30일로 오류 원인 분석이 모자랄 때, 운영자가 둘 이상이 되거나 email 밖의 경보가 필요할 때
+- 출처: #289, Owner 확인 2026-12-09
+- pack 결정: [infra.obs.retention-access](../../development/agent-workflows/domain/swe-web/infra.md#infraobsretention-access)
