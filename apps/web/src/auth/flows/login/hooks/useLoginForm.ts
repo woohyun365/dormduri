@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { authApi } from '@/auth/api';
-import { LOGIN_LOCKOUT_SECONDS } from '@repo/account-contract';
+import { LOGIN_LOCKOUT_SECONDS, type LoginResponse } from '@repo/account-contract';
 import { useAuthCountdown } from '@/auth/hooks';
 import {
   AUTH_ARRIVAL_PATH,
@@ -11,17 +11,28 @@ import {
   mapLoginResponseToErrorState,
   mapLoginThrownErrorToErrorState,
   validateLoginForm,
+  type LoginFieldErrors,
+  type LoginFormValues,
+  type LoginInvalidField,
+  type LoginUiErrorState,
 } from '@/screens/auth';
-import type {
-  LoginFieldErrors,
-  LoginFn,
-  LoginFormSubmitEvent,
-  LoginFormValues,
-  LoginInvalidField,
-  LoginRedirectState,
-  LoginSuccessHandler,
-  LoginUiErrorState,
-} from '../model/login-form.types';
+
+// The form's values, errors and result states are the screen model's (src/screens/auth/model/loginForm.ts).
+// The types below belong to the controller: the submit event, the login call and the redirect.
+export type LoginFormSubmitEvent = FormEvent<HTMLFormElement>;
+
+export type LoginFn = (
+  email: LoginFormValues['email'],
+  password: LoginFormValues['password'],
+  rememberMe: LoginFormValues['rememberMe'],
+) => Promise<LoginResponse>;
+
+export type LoginSuccessHandler = (target: string) => void;
+
+export interface LoginRedirectState {
+  isRedirecting: boolean;
+  target: string | null;
+}
 
 interface UseLoginFormOptions {
   onLogin?: LoginFn;
@@ -38,7 +49,8 @@ export interface UseLoginFormResult {
   isLocked: boolean;
   isThrottled: boolean;
   isSubmitDisabled: boolean;
-  cooldownLabel: string;
+  /** The seconds left of a lock or a wait, counting down (0 when none). */
+  cooldownSeconds: number;
   lastInvalidField: LoginInvalidField | null;
   invalidSubmitCount: number;
   setEmail: (value: string) => void;
@@ -64,10 +76,10 @@ export function useLoginForm({
   const [lastInvalidField, setLastInvalidField] = useState<LoginInvalidField | null>(null);
   const [invalidSubmitCount, setInvalidSubmitCount] = useState(0);
   const {
+    countdown: cooldownSeconds,
     isActive: isCooldownActive,
     start: startCooldown,
     stop: stopCooldown,
-    formatTime: formatCooldownTime,
   } = useAuthCountdown(LOGIN_LOCKOUT_SECONDS);
 
   const isLocked = uiError?.status === 'locked' && isCooldownActive && values.email === lockedEmail;
@@ -164,7 +176,7 @@ export function useLoginForm({
       isLocked,
       isThrottled,
       isSubmitDisabled,
-      cooldownLabel: formatCooldownTime(),
+      cooldownSeconds,
       lastInvalidField,
       invalidSubmitCount,
       setEmail,
@@ -181,7 +193,7 @@ export function useLoginForm({
       isLocked,
       isThrottled,
       isSubmitDisabled,
-      formatCooldownTime,
+      cooldownSeconds,
       lastInvalidField,
       invalidSubmitCount,
       setEmail,

@@ -35,7 +35,9 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-vi.mock('lucide-react', () => ({
+// The signup screens still draw the old icons; the shared auth screens' icons stay real.
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   AlertCircle: () => <span data-testid="icon-alert" />,
   Check: () => <span data-testid="icon-check" />,
   CheckCircle2: () => <span data-testid="icon-complete" />,

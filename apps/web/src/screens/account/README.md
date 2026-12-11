@@ -19,7 +19,19 @@
 메뉴 자리는 Main 겉틀이 정해질 때 다시 봅니다(C-Q31 조건). palette·글꼴 문맥과 화면 열, 카드의 높이 분기는 `@/screens/ui/form`·
 `@/screens/ui/frame`을 씁니다. Storybook은 `Account/Page/<화면>`과 `Account/Components/Account Frame`입니다.
 
+## 도착 화면
+
+`components/ArrivalScreen.tsx`는 골격 K에 '매칭은 준비 중' 안내와 로그아웃 단추 하나를 둡니다. 단추는 유일한 행동이라 보조 단추
+모양이고, 로그아웃이 서비스에 닿지 못하면 알림 상자와 함께 단추를 다시 켭니다. 로그아웃 중에는 단추를 잠그고 화면 낭독기에
+알립니다. 로그인 상태를 확인하지 못하면 controller가 [Auth](../auth/README.md)의 로그인 상태 확인 실패 화면을 그립니다(VL-14).
+
 ## 문구
 
 - 문구는 `model/arrivalCopy.ts` 상수이고 해요체입니다([fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)).
   test와 story는 문구를 글자로 되풀이하지 않고 이 상수를 가져옵니다.
+
+## 검사
+
+- component: `components/ArrivalScreen.test.tsx`(안내와 로그아웃 하나, 로그아웃 중·실패).
+- controller: [`src/auth/flows/account-arrival`](../../auth/flows/account-arrival/AccountArrivalPageClient.tsx)의 test(로그인하지
+  않은 사람은 `next`를 담아 로그인으로, 상태 확인 실패는 회복 화면, 로그아웃 뒤 랜딩).

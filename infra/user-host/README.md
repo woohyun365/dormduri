@@ -61,27 +61,27 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
 대조하므로, 응답이나 조건을 바꿀 때는 원본 표를 먼저 고친다. nginx 설정 문자열은 `ingress-config.test.mjs`도 따로 고정하므로
 그 test도 함께 고친다.
 
-| Listener      | 요청                                                                                                | 응답                                                          |
-| ------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| HTTPS(8443)   | `/`, `/_next/image`, `/icon.png`, `/privacy`, `/robots.txt`, `/sitemap.xml`, `/terms`               | Web으로 전달                                                  |
-| HTTPS(8443)   | `/_next/static/` 아래                                                                               | Web으로 전달                                                  |
-| HTTPS(8443)   | `/login`, `/main`, `/notices`, `/notifications`, `/password-reset`, `/signup`, `/support`와 그 아래 | 503 준비 중(`coming-soon.html`, `Retry-After: 3600`)          |
-| HTTPS(8443)   | `/api`와 그 아래(공개 API 주소 없음)                                                                | 503 JSON `{"status":"coming-soon"}`(`Retry-After: 3600`)      |
-| HTTPS(8443)   | 그 밖의 경로(정적 화면 내부 경로 `/__pages/` 포함)                                                  | 404 페이지를 찾을 수 없어요(`not-found.html`)                 |
-| HTTPS(8443)   | Web으로 보낸 요청에 Web이 응답하지 못함(502·504)                                                    | 503 잠시 문제가 있어요(`unavailable.html`, `Retry-After: 60`) |
-| HTTPS(8443)   | nginx 자체 오류                                                                                     | 500 잠시 문제가 있어요(`unavailable.html`)                    |
-| HTTPS(8443)   | 점검 flag(host `/opt/dormduri/mode/maintenance`)가 있을 때 모든 경로                                | 503 점검 중(`maintenance.html`, `Retry-After: 3600`)          |
-| HTTPS(8443)   | Web으로 보낼 경로가 decode 뒤 제어·공백 문자나 `%`·`?`·`#`를 담음                                   | 400 nginx 기본 응답                                           |
-| HTTPS(8443)   | `www.dormduri.com`의 모든 경로                                                                      | 301 → `https://dormduri.com$request_uri`                      |
-| HTTPS(8443)   | 모르는 host                                                                                         | TLS handshake 거부                                            |
-| HTTP(8080)    | `/.well-known/acme-challenge/` 아래(HTTP-01 ACME)                                                   | 200 ACME webroot 파일                                         |
-| HTTP(8080)    | 그 밖의 경로                                                                                        | 301 → `https://dormduri.com$request_uri`                      |
-| HTTP(8080)    | 모르는 host                                                                                         | 연결 끊음(444)                                                |
-| private(8081) | Web container 주소(Web transit 고정 주소)와 loopback 밖 peer                                        | 403 nginx 기본 응답                                           |
-| private(8081) | `/__ingress/health`(container healthcheck)                                                          | 204 본문 없음                                                 |
-| private(8081) | `/internal`과 그 아래(대소문자 무관, API 운영 경로)                                                 | 404 JSON `{"status":"not-found"}`                             |
-| private(8081) | 그 밖의 경로                                                                                        | API로 전달                                                    |
-| private(8081) | API로 보낸 요청에 API가 없거나 응답하지 못함(502·503·504)                                           | 503 JSON `{"status":"unavailable"}`                           |
+| Listener      | 요청                                                                                                            | 응답                                                          |
+| ------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| HTTPS(8443)   | `/`, `/_next/image`, `/icon.png`, `/privacy`, `/robots.txt`, `/sitemap.xml`, `/terms`                           | Web으로 전달                                                  |
+| HTTPS(8443)   | `/_next/static/` 아래                                                                                           | Web으로 전달                                                  |
+| HTTPS(8443)   | `/account`, `/login`, `/main`, `/notices`, `/notifications`, `/password-reset`, `/signup`, `/support`와 그 아래 | 503 준비 중(`coming-soon.html`, `Retry-After: 3600`)          |
+| HTTPS(8443)   | `/api`와 그 아래(공개 API 주소 없음)                                                                            | 503 JSON `{"status":"coming-soon"}`(`Retry-After: 3600`)      |
+| HTTPS(8443)   | 그 밖의 경로(정적 화면 내부 경로 `/__pages/` 포함)                                                              | 404 페이지를 찾을 수 없어요(`not-found.html`)                 |
+| HTTPS(8443)   | Web으로 보낸 요청에 Web이 응답하지 못함(502·504)                                                                | 503 잠시 문제가 있어요(`unavailable.html`, `Retry-After: 60`) |
+| HTTPS(8443)   | nginx 자체 오류                                                                                                 | 500 잠시 문제가 있어요(`unavailable.html`)                    |
+| HTTPS(8443)   | 점검 flag(host `/opt/dormduri/mode/maintenance`)가 있을 때 모든 경로                                            | 503 점검 중(`maintenance.html`, `Retry-After: 3600`)          |
+| HTTPS(8443)   | Web으로 보낼 경로가 decode 뒤 제어·공백 문자나 `%`·`?`·`#`를 담음                                               | 400 nginx 기본 응답                                           |
+| HTTPS(8443)   | `www.dormduri.com`의 모든 경로                                                                                  | 301 → `https://dormduri.com$request_uri`                      |
+| HTTPS(8443)   | 모르는 host                                                                                                     | TLS handshake 거부                                            |
+| HTTP(8080)    | `/.well-known/acme-challenge/` 아래(HTTP-01 ACME)                                                               | 200 ACME webroot 파일                                         |
+| HTTP(8080)    | 그 밖의 경로                                                                                                    | 301 → `https://dormduri.com$request_uri`                      |
+| HTTP(8080)    | 모르는 host                                                                                                     | 연결 끊음(444)                                                |
+| private(8081) | Web container 주소(Web transit 고정 주소)와 loopback 밖 peer                                                    | 403 nginx 기본 응답                                           |
+| private(8081) | `/__ingress/health`(container healthcheck)                                                                      | 204 본문 없음                                                 |
+| private(8081) | `/internal`과 그 아래(대소문자 무관, API 운영 경로)                                                             | 404 JSON `{"status":"not-found"}`                             |
+| private(8081) | 그 밖의 경로                                                                                                    | API로 전달                                                    |
+| private(8081) | API로 보낸 요청에 API가 없거나 응답하지 못함(502·503·504)                                                       | 503 JSON `{"status":"unavailable"}`                           |
 
 - 공개 listener(HTTPS·HTTP)의 모든 응답에 `X-Robots-Tag: noindex`를 붙이고, HTTPS 응답에는
   `Strict-Transport-Security: max-age=604800`·`X-Content-Type-Options: nosniff`·`X-Frame-Options: DENY`·`Referrer-Policy: strict-origin-when-cross-origin`도

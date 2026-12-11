@@ -104,7 +104,7 @@ describe('useLoginForm', () => {
     expect(result.current.uiError).toMatchObject({ status: 'locked', remainingSeconds: 300 });
     expect(result.current.isLocked).toBe(true);
     expect(result.current.isSubmitDisabled).toBe(true);
-    expect(result.current.cooldownLabel).toBe('5:00');
+    expect(result.current.cooldownSeconds).toBe(300);
   });
 
   it('retryAfterSeconds response는 throttled countdown과 disabled state를 시작한다', async () => {
@@ -127,7 +127,7 @@ describe('useLoginForm', () => {
     expect(result.current.uiError).toMatchObject({ status: 'throttled', retryAfterSeconds: 42 });
     expect(result.current.isThrottled).toBe(true);
     expect(result.current.isSubmitDisabled).toBe(true);
-    expect(result.current.cooldownLabel).toBe('0:42');
+    expect(result.current.cooldownSeconds).toBe(42);
   });
 
   it('email 변경 시 locked/error state를 지운다', async () => {

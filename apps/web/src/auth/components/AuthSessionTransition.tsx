@@ -15,7 +15,7 @@ const TRANSITION_COPY = {
   },
   redirecting: {
     title: '로그인되어 있어요',
-    description: '메인으로 이동하고 있어요.',
+    description: '계정 화면으로 이동하고 있어요.',
   },
 } as const;
 

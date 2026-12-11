@@ -73,6 +73,15 @@ describe('auth font imports', () => {
     expect(product.filter((file) => !productImporterPattern.test(file))).toEqual([]);
   });
 
+  it('is imported by the layout of every route whose screen draws in it', () => {
+    const fontImporters = importers
+      .filter(({ target }) => target === fontModule)
+      .map(({ file }) => file);
+    expect(fontImporters).toEqual(
+      expect.arrayContaining(['app/login/layout.tsx', 'app/account/layout.tsx']),
+    );
+  });
+
   it('is the only file that imports the Pretendard stylesheet', () => {
     expect(
       importers.filter(({ target }) => target === fontStylesheet).map(({ file }) => file),

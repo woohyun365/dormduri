@@ -1,65 +1,72 @@
 'use client';
 
-import { useCallback } from 'react';
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AuthSessionTransition } from '@/auth/components';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
-import { LoginFlowView } from './LoginFlowView';
+import { INITIAL_LOGIN_FORM_VALUES, LoginScreen, mapLoginRouteStatus } from '@/screens/auth';
 import { useLoginForm } from './hooks/useLoginForm';
 import { useLoginRedirectTarget } from './hooks/useLoginRedirectTarget';
-import { mapLoginRouteStatus } from '@/screens/auth';
 
+// The login page's controller: the session check (a signed-in member goes to the arrival screen, VL-20), the
+// form hook and the address's `next` and `reset` decide the state the login screen draws. The screen shows
+// while the session is checked, so a member who is not signed in can start at once; a check that fails keeps
+// the cookie and the form (VL-14).
 export default function LoginPageClient() {
   const router = useRouter();
-  const { isReadyToRender, sessionStatus, retrySession } = useRedirectIfAuthenticated();
+  const { sessionStatus } = useRedirectIfAuthenticated();
   const searchParams = useSearchParams();
   const redirectTarget = useLoginRedirectTarget();
   const routeStatus = mapLoginRouteStatus(searchParams.get('reset'));
-  const sessionTransitionState = !isReadyToRender
-    ? sessionStatus === 'authenticated'
-      ? 'redirecting'
-      : 'checking'
-    : null;
   const loginForm = useLoginForm({
     redirectTarget,
     onSuccess: (target) => router.replace(target as Route),
   });
 
-  const handlePasswordResetClick = useCallback(() => {
-    router.push('/password-reset');
-  }, [router]);
-
-  const handleSignupClick = useCallback(() => {
-    router.push('/signup');
-  }, [router]);
-
   return (
-    <LoginFlowView
-      sessionTransitionState={sessionTransitionState}
-      isSessionUnavailable={sessionStatus === 'unavailable'}
+    <LoginScreen
       values={loginForm.values}
       fieldErrors={loginForm.fieldErrors}
       uiError={loginForm.uiError}
       routeStatus={routeStatus}
-      isSubmitting={loginForm.isSubmitting}
-      isRedirecting={loginForm.redirectState.isRedirecting}
-      isLocked={loginForm.isLocked}
-      isSubmitDisabled={loginForm.isSubmitDisabled}
-      cooldownLabel={loginForm.cooldownLabel}
+      sessionUnavailable={sessionStatus === 'unavailable'}
+      submitting={loginForm.isSubmitting}
+      redirecting={loginForm.redirectState.isRedirecting || sessionStatus === 'authenticated'}
+      locked={loginForm.isLocked}
+      waiting={loginForm.isThrottled}
+      waitSeconds={loginForm.cooldownSeconds}
       lastInvalidField={loginForm.lastInvalidField}
       invalidSubmitCount={loginForm.invalidSubmitCount}
-      onEmailChangeAction={loginForm.setEmail}
-      onPasswordChangeAction={loginForm.setPassword}
-      onRememberMeChangeAction={loginForm.setRememberMe}
-      onPasswordResetAction={handlePasswordResetClick}
-      onSignupAction={handleSignupClick}
-      onSubmitAction={loginForm.handleSubmit}
-      onRetrySessionAction={retrySession}
+      onEmailChange={loginForm.setEmail}
+      onPasswordChange={loginForm.setPassword}
+      onRememberMeChange={loginForm.setRememberMe}
+      onSubmit={loginForm.handleSubmit}
     />
   );
 }
 
+function ignore() {}
+
+// The page's first paint before the address is read: the same screen, empty, so the server HTML is the login
+// screen itself.
 export function LoginPageFallback() {
-  return <AuthSessionTransition state="checking" />;
+  return (
+    <LoginScreen
+      values={INITIAL_LOGIN_FORM_VALUES}
+      fieldErrors={{}}
+      uiError={null}
+      routeStatus={null}
+      sessionUnavailable={false}
+      submitting={false}
+      redirecting={false}
+      locked={false}
+      waiting={false}
+      waitSeconds={0}
+      lastInvalidField={null}
+      invalidSubmitCount={0}
+      onEmailChange={ignore}
+      onPasswordChange={ignore}
+      onRememberMeChange={ignore}
+      onSubmit={ignore}
+    />
+  );
 }

@@ -1,0 +1,55 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import type { Route } from 'next';
+import { authApi } from '@/auth/api';
+import { useAuthSession } from '@/auth/hooks';
+import { ArrivalScreen, type LogoutState } from '@/screens/account';
+import { AUTH_ARRIVAL_PATH, SessionRecoveryScreen } from '@/screens/auth';
+import { leaveForLanding } from './leaveForLanding';
+
+type SettledSession = 'authenticated' | 'unavailable';
+
+const LOGIN_TO_ARRIVAL = `/login?${new URLSearchParams({ next: AUTH_ARRIVAL_PATH })}` as Route;
+
+// The arrival page's controller (/account, plan D-AS4). The session decides the screen: signed in, the arrival
+// screen; not signed in, the login screen that comes back here afterwards; a check that failed, the recovery
+// screen (VL-14), whose '다시 확인' checks the session again and never logs out. While a check runs again the
+// last screen stays, so the recovery screen does not flash the arrival screen; the first check shows the arrival
+// screen, as Proxy lets only a request with the login cookie reach this page. Logging out calls the BFF through
+// the auth client (it answers JSON and clears the cookies) and then leaves for the landing page with a full load.
+export default function AccountArrivalPageClient() {
+  const router = useRouter();
+  const session = useAuthSession();
+  const [settled, setSettled] = useState<SettledSession | null>(null);
+  const [logout, setLogout] = useState<LogoutState>('idle');
+
+  if (
+    (session.status === 'authenticated' || session.status === 'unavailable') &&
+    settled !== session.status
+  ) {
+    setSettled(session.status);
+  }
+
+  useEffect(() => {
+    if (session.status === 'unauthenticated') router.replace(LOGIN_TO_ARRIVAL);
+  }, [router, session.status]);
+
+  async function handleLogout() {
+    setLogout('pending');
+    try {
+      await authApi.logout();
+      leaveForLanding();
+    } catch {
+      setLogout('failed');
+    }
+  }
+
+  const shown = session.status === 'loading' ? settled : session.status;
+  if (shown === 'unauthenticated') return null;
+  if (shown === 'unavailable') {
+    return <SessionRecoveryScreen onRetry={session.retry} />;
+  }
+  return <ArrivalScreen logout={logout} onLogout={() => void handleLogout()} />;
+}

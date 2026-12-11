@@ -45,7 +45,7 @@ HttpOnly reset grant, and then hands the user off to `/login?reset=success`.
 
 - Reset request/verify responses remain account-existence neutral.
 - Session checking completes before the recovery form is exposed. An authenticated session is
-  redirected to `/main`; only unauthenticated and recoverable session-unavailable states may enter
+  redirected to the arrival screen (`AUTH_ARRIVAL_PATH`, `@/screens/auth`); only unauthenticated and recoverable session-unavailable states may enter
   the public reset flow.
 - Session-unavailable never implies logout. It keeps password reset available with an explicit
   session retry action.

@@ -1,5 +1,6 @@
 // Public entry of the auth screens: the auth routes and the auth controller (src/auth: hooks, page clients)
 // import only this file. e2e imports the model file whose words it checks, as for the legal screens.
+export { LoginScreen, type LoginScreenProps } from './components/LoginScreen';
 export { SessionRecoveryScreen } from './components/SessionRecoveryScreen';
 export { AUTH_ARRIVAL_PATH } from './model/arrival';
 export { sessionRecoveryCopy } from './model/frameCopy';

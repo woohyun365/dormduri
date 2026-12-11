@@ -20,12 +20,12 @@ apps/web/src/auth/
   hooks/               # auth-only session/redirect/countdown hooks
   model/               # auth-wide policy constants/model helpers
   flows/
-    login/             # login flow implementation
+    login/             # login controller (page client·hook). 화면은 @/screens/auth
+    account-arrival/   # 로그인 뒤 도착 화면 controller(/account). 화면은 @/screens/account
     signup/            # signup flow implementation
     password-reset/    # password reset flow implementation
-  stories/             # production FlowView 기반 Auth Storybook
+  stories/             # production FlowView 기반 Auth Storybook(signup·password reset)
     fixtures/          # API를 호출하지 않는 view input fixture
-    login/
     signup/
     password-reset/
 ```
@@ -82,6 +82,7 @@ Do not move these files into `auth/`:
 - `app/login/page.tsx`
 - `app/signup/page.tsx`
 - `app/password-reset/page.tsx`
+- `app/account/page.tsx`
 
 Instead, keep route/page files thin.
 Final shape should be:
@@ -90,6 +91,7 @@ Final shape should be:
 app/login/page.tsx -> auth/flows/login/LoginPageClient
 app/signup/page.tsx -> auth/flows/signup/SignupPageClient
 app/password-reset/page.tsx -> auth/flows/password-reset/PasswordResetPageClient
+app/account/page.tsx -> auth/flows/account-arrival/AccountArrivalPageClient
 app/api/auth/<route>/route.ts -> app/api/_bff/auth helpers + route-local schema/policy
 ```
 
@@ -150,23 +152,21 @@ If an external feature still needs auth behavior, expose that behavior through t
   Use CSS variable shorthand such as `text-(--knu-text-primary)`, `bg-(--knu-background-alt)`, and `border-(--knu-border)` instead of `text-[var(--knu-text-primary)]` style arbitrary values.
 - Use scale utilities such as `lg:mt-8` or `lg:mt-32` when the intended value already exists in Tailwind's spacing scale.
   Keep bracket syntax for non-token values such as `min-h-[calc(...)]` and `lg:grid-cols-[...]`.
-- Login, signup, and password reset service-boundary notices keep their link copy as one mobile tap target with `inline-block whitespace-nowrap`, then relax to normal inline wrapping from `sm` upward.
+- Signup and password reset service-boundary notices keep their link copy as one mobile tap target with `inline-block whitespace-nowrap`, then relax to normal inline wrapping from `sm` upward.
+  The login screen and the arrival screen are drawn by `@/screens/auth`·`@/screens/account` (frames H and K) and follow the screen layer's rules.
 - Password reset layout keeps the right form card top-anchored while feedback grows downward.
   The desktop help panel aligns to the right-side title area and does not own account-existence truth.
-- Login, signup, password reset은 `AuthResponsiveFrame`의 같은 `max-w-5xl` 반응형 기준을 사용한다.
+- Signup, password reset은 `AuthResponsiveFrame`의 같은 `max-w-5xl` 반응형 기준을 사용한다.
   공통 frame은 flow 상태, API 호출, 문구를 소유하지 않고 header/aside/main slot만 배치한다.
 
 ## Storybook inventory
 
 Auth Storybook은 PageClient를 복제하지 않고 production `*FlowView`에 제어 가능한 props를 주입한다.
 따라서 story는 실제 레이아웃·step component를 사용하면서 router, session probe, live API 호출에는 의존하지 않는다.
+로그인·도착·로그인 상태 확인 실패 화면의 story는 `@/screens/auth`·`@/screens/account`의 `Auth/Page/<화면>`·`Account/Page/<화면>`이다.
 
 ```text
 Auth/
-  Login/
-    Entry/
-    Submission/
-    Result/
   Signup/
     Step 1 Email/
     Step 2 Legal/

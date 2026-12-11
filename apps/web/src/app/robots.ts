@@ -1,7 +1,13 @@
 import type { MetadataRoute } from 'next';
 import { createPublicUrl, type PublicMetadataEnv } from './metadata';
 
-export const PUBLIC_ROBOTS_DISALLOW = ['/api/', '/main', '/main/'] as const;
+export const PUBLIC_ROBOTS_DISALLOW = [
+  '/api/',
+  '/account',
+  '/account/',
+  '/main',
+  '/main/',
+] as const;
 
 export function createRobots(rawEnv: PublicMetadataEnv = process.env): MetadataRoute.Robots {
   const siteUrl = new URL(createPublicUrl('/', rawEnv));

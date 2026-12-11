@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authApi } from '@/auth/api';
 import { RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS } from '@repo/account-contract';
+import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import PasswordResetPageClient from '../PasswordResetPageClient';
 
 const mockRouterPush = vi.fn();
@@ -21,7 +22,9 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-vi.mock('lucide-react', () => ({
+// The password-reset screens still draw the old icons; the shared auth screens' icons stay real.
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   Mail: () => <span data-testid="icon-mail" />,
   Lock: () => <span data-testid="icon-lock" />,
   Check: () => <span data-testid="icon-check" />,
@@ -484,7 +487,7 @@ describe('PasswordResetPageClient', () => {
     expect(screen.queryByLabelText(/^학교 이메일/, { selector: 'input' })).not.toBeInTheDocument();
   });
 
-  it('로그인된 세션은 password reset 접근을 막고 main으로 이동한다', async () => {
+  it('로그인된 세션은 password reset 접근을 막고 도착 화면으로 이동한다', async () => {
     mockResolveSession.mockResolvedValueOnce({
       status: 'authenticated',
       user: {
@@ -498,10 +501,10 @@ describe('PasswordResetPageClient', () => {
 
     await renderPage();
 
-    expect(mockRouterReplace).toHaveBeenCalledWith('/main');
+    expect(mockRouterReplace).toHaveBeenCalledWith(AUTH_ARRIVAL_PATH);
     expect(screen.getByRole('status')).toHaveAttribute('data-state', 'redirecting');
     expect(screen.getByRole('status')).toHaveTextContent('로그인되어 있어요');
-    expect(screen.getByRole('status')).toHaveTextContent('메인으로 이동하고 있어요.');
+    expect(screen.getByRole('status')).toHaveTextContent('계정 화면으로 이동하고 있어요.');
     expect(screen.queryByLabelText(/^학교 이메일/, { selector: 'input' })).not.toBeInTheDocument();
   });
 

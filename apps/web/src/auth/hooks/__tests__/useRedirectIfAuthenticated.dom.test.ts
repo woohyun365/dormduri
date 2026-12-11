@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { useRedirectIfAuthenticated } from '../useRedirectIfAuthenticated';
 import { useAuthSession } from '../useAuthSession';
 
@@ -36,7 +37,7 @@ describe('useRedirectIfAuthenticated', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('인증된 session identity는 /main으로 리다이렉트되고 isReadyToRender가 false다', () => {
+  it('인증된 session identity는 도착 화면으로 리다이렉트되고 isReadyToRender가 false다', () => {
     mockUseAuthSession.mockReturnValue({
       user: {
         id: '1',
@@ -53,7 +54,7 @@ describe('useRedirectIfAuthenticated', () => {
 
     const { result } = renderHook(() => useRedirectIfAuthenticated());
 
-    expect(mockReplace).toHaveBeenCalledWith('/main');
+    expect(mockReplace).toHaveBeenCalledWith(AUTH_ARRIVAL_PATH);
     expect(result.current.isReadyToRender).toBe(false);
   });
 

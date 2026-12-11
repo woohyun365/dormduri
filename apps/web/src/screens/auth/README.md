@@ -37,6 +37,20 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
 - 그림은 `next/image`(`sizes="50vw"`)로 그리고, 1024 미만에서는 그림 면을 그리지 않아 지연 그림을 받지 않습니다. 그림을 바꾸면 그림
   면 위 글자의 화소 대비를 다시 잽니다.
 
+## 로그인 화면
+
+`components/LoginScreen.tsx`는 골격 H의 로그인 화면이고, 상태는 controller([`src/auth/flows/login`](../../auth/flows/login/README.md))가
+props로 넘깁니다.
+
+- form은 시도 전에 막지 않습니다. 빈 칸은 제출 때 검사하고 그 칸으로 focus를 옮깁니다. 이메일 칸은 `autocomplete="username"`, 비밀번호
+  칸은 `current-password`이고 붙여넣기를 막지 않습니다.
+- 일반 실패·잠금·서버·연결 실패는 form 안 알림 상자(`role="alert"`) 하나이고, 서버·연결 실패는 입력을 그대로 두고 단추를 켜 둡니다
+  (VL-31). 잠금은 남은 시간을 잠긴 단추 글자에 두고(Owner C-Q23) 같은 시간을 알림 안에 낱말로 둡니다. 시간이 줄어도 다시 읽지
+  않습니다(`aria-live="off"`). 요청 제한·처리 용량 초과는 주의 상자에 다시 시도할 시간을 둡니다(VL-22).
+- 로그인 상태를 확인하지 못하면 form 위 주의 한 줄이고 재시도 단추는 없습니다(Owner C-Q45·C-Q49, VL-14). 로그인 중과 이동 중은
+  form을 잠그고 화면 낭독기에 알립니다.
+- `components/AuthCheckbox.tsx`(네모 checkbox, 안내 줄을 상자에 묶음)와 `components/textLink.ts`(글자 link 모양)는 인증 화면만 씁니다.
+
 ## 문구
 
 - 문구는 기능별 `model/*Copy.ts` 상수이고 해요체입니다([fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)).
@@ -62,6 +76,9 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
 ## 검사
 
 - model unit: `model/*.test.ts`(칸 검사, 결과 변환, 허용 목록 VL-21, 남은 시간 VL-04, 처리 용량 VL-22).
-- component: `components/*.test.tsx`(독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태 확인 실패의 '다시 확인'과
-  로그아웃 없음, 단계 막대).
+- component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패 VL-02·잠금과 낭독 VL-04·주의 한 줄 VL-14·다시 시도 시간 VL-22·
+  입력 유지 VL-31, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태 확인 실패의 '다시 확인'과 로그아웃 없음,
+  단계 막대).
+- route: [`src/app/auth-routes.test.ts`](../../app/auth-routes.test.ts)(route 파일과 인증 controller는 공개 entry만 import,
+  [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
 - Storybook: `Auth/Page/<화면>`, `Auth/Components/Frames`(골격 H·A, dark·light).
