@@ -61,7 +61,8 @@ const FIRST_REVISION_DRAFT_FILES = {
   TERMS_OF_SERVICE: 'terms-of-service-first-revision.draft.json',
 } as const;
 
-// The privacy policy revision that adds the SES delivery result notices (#289).
+// The privacy policy revision that adds the SES delivery result notices and Sentry, and names the
+// re-processors and transfer countries of every processor (#289).
 const PRIVACY_SECOND_REVISION_DRAFT_FILE = 'privacy-policy-second-revision.draft.json';
 
 function readDraftFile(file: string): Record<string, unknown> {
@@ -268,12 +269,14 @@ describe('legal document reference seed data', () => {
     expect(draftText).toContain('제11조(개인정보 처리방침의 변경)');
   });
 
-  it('처리방침 둘째 개정 초안은 첫 개정에 SES 발송 결과 알림만 더한 중대 고지 초안이다', () => {
+  it('처리방침 둘째 개정 초안은 첫 개정에 SES 발송 결과 알림과 Sentry 위탁·국외 이전, 수탁자 넷의 재수탁자와 이전 국가를 더한 중대 고지 초안이다', () => {
     type Table = { type: 'table'; caption: string; headers: string[]; rows: string[][] };
+    type Section = Record<string, unknown>;
     const first = readFirstRevisionDraft('PRIVACY_POLICY');
     const second = readDraftFile(PRIVACY_SECOND_REVISION_DRAFT_FILE);
     const importSchema = requireSharedSchema('legalDocumentDraftImportSchema');
 
+    // The import schema also caps every table cell at 8,000 characters, which bounds the country lists.
     expect(importSchema.safeParse(second).success).toBe(true);
     // A cross-border transfer added to the privacy policy is a significant change (LB-R10): 30 days of
     // notice, and it can be approved only after the first revision is in effect.
@@ -287,23 +290,48 @@ describe('legal document reference seed data', () => {
       String(second.proposedEffectiveDate) >= addDaysToKey(String(first.proposedEffectiveDate), 30),
     ).toBe(true);
     expect([second.title, second.summaryItems]).toEqual([first.title, first.summaryItems]);
-    expect(String(second.changeSummary)).toContain('국외 이전 표');
 
-    const firstSections = first.sections as Array<Record<string, unknown>>;
-    const secondSections = second.sections as Array<Record<string, unknown>>;
+    const SENTRY = 'Functional Software, Inc.(Sentry)';
+    const REPROCESSORS = '개인정보 처리업무의 재수탁자';
+    const firstSections = first.sections as Section[];
+    const secondSections = second.sections as Section[];
+    // Two sections are new: the re-processor table after the paragraph below the processing table, and
+    // the Sentry paragraph after the Cloudflare Web Analytics paragraph in Article 8.
+    const reprocessorIndex = secondSections.findIndex(
+      (section) => section.caption === REPROCESSORS,
+    );
+    const sentryNoticeIndex = secondSections.findIndex(
+      (section) => section.type === 'paragraph' && String(section.text).includes(SENTRY),
+    );
+    expect(secondSections[reprocessorIndex - 2]?.caption).toBe('개인정보 처리업무의 위탁');
+    expect(String(secondSections[sentryNoticeIndex - 1]?.text)).toContain(
+      'Cloudflare Web Analytics',
+    );
+    const kept = secondSections.filter(
+      (_, index) => index !== reprocessorIndex && index !== sentryNoticeIndex,
+    );
+    expect(kept).toHaveLength(firstSections.length);
+    const purposeIndex = firstSections.findIndex((section) => section.type === 'list');
     const changed = [
       '처리하는 개인정보 항목',
       '주요 보유기간과 파기 기준',
       '개인정보 처리업무의 위탁',
       '개인정보의 국외 이전',
     ];
-    expect(secondSections).toHaveLength(firstSections.length);
-    secondSections.forEach((section, index) => {
-      if (!changed.includes(String(section.caption))) {
+    kept.forEach((section, index) => {
+      if (index !== purposeIndex && !changed.includes(String(section.caption))) {
         expect(section, `section ${index}`).toEqual(firstSections[index]);
       }
     });
-    const tables = (sections: Array<Record<string, unknown>>) =>
+
+    // Article 1: the five purposes stay and the service performance check is added after them.
+    const purposesBefore = firstSections[purposeIndex]!.items as string[];
+    const purposesAfter = kept[purposeIndex]!.items as string[];
+    expect(purposesAfter).toHaveLength(purposesBefore.length + 1);
+    expect(purposesAfter.slice(0, -1)).toEqual(purposesBefore);
+    expect(purposesAfter.at(-1)).toMatch(/성능 확인\(오류·성능 기록\)/u);
+
+    const tables = (sections: Section[]) =>
       Object.fromEntries(
         sections
           .filter((section) => section.type === 'table')
@@ -319,16 +347,25 @@ describe('legal document reference seed data', () => {
       expect(after[caption]!.headers, caption).toEqual(before[caption]!.headers);
     }
 
-    // Article 2: the notice items and their 30-day retention (data-retention DR-R8).
+    // Article 2: performance measurements join the operations record row, and the SES notices and the
+    // Sentry error and performance records keep 30 days (data-retention DR-R8 and DR-R9).
+    const operationsRow = (table: Table) => table.rows.find((row) => row[0] === '운영·보안 기록');
+    expect(operationsRow(after['처리하는 개인정보 항목']!)).toEqual([
+      '운영·보안 기록',
+      `${operationsRow(before['처리하는 개인정보 항목']!)![1]}, 화면 표시와 요청 처리의 성능 측정값`,
+    ]);
     expect(added('처리하는 개인정보 항목')).toEqual([
+      ['운영·보안 기록', expect.stringContaining('성능 측정값') as unknown],
       ['이메일 발송 결과 알림', expect.stringContaining('받는 사람 이메일 주소') as unknown],
     ]);
-    expect(added('처리하는 개인정보 항목')[0]![1]).toMatch(/머리글.*실패 사유/u);
+    expect(added('처리하는 개인정보 항목')[1]![1]).toMatch(/머리글.*실패 사유/u);
     expect(added('주요 보유기간과 파기 기준')).toEqual([
+      ['오류·성능 기록', expect.stringContaining('30일 보관 후 삭제') as unknown],
       ['이메일 발송 결과 알림', expect.stringContaining('30일 보관 후 삭제') as unknown],
     ]);
 
-    // Article 4: only the Google LLC processing row changes, and one transfer row is added for it.
+    // Article 4: the Google LLC row gains the SES notices, and Sentry is the one new processor.
+    const processing = after['개인정보 처리업무의 위탁']!;
     expect(added('개인정보 처리업무의 위탁')).toEqual([
       [
         'Google LLC',
@@ -336,24 +373,198 @@ describe('legal document reference seed data', () => {
         '국외(아래 국외 이전 표)',
         expect.stringContaining('메일 발송 실패 확인') as unknown,
       ],
+      [
+        SENTRY,
+        '서비스 오류·성능 기록의 수집·저장·분석',
+        '국외(아래 국외 이전 표)',
+        expect.stringMatching(/접속 IP.*저장하지 않/u) as unknown,
+      ],
     ]);
-    expect(after['개인정보 처리업무의 위탁']!.rows).toHaveLength(
-      before['개인정보 처리업무의 위탁']!.rows.length,
+    expect(processing.rows).toHaveLength(before['개인정보 처리업무의 위탁']!.rows.length + 1);
+
+    // Re-processors of every processor, named one by one (privacy policy guideline section 9).
+    const reprocessorTable = after[REPROCESSORS]!;
+    expect(reprocessorTable.headers).toEqual([
+      '수탁자',
+      '재수탁자',
+      '맡는 일',
+      '위치',
+      '공개 주소',
+    ]);
+    expect([...new Set(reprocessorTable.rows.map((row) => row[0]))]).toEqual(
+      processing.rows.map((row) => row[0]),
     );
-    const transfer = added('개인정보의 국외 이전');
-    expect(transfer).toHaveLength(1);
-    expect(after['개인정보의 국외 이전']!.rows).toHaveLength(
-      before['개인정보의 국외 이전']!.rows.length + 1,
-    );
-    const [recipient, countryAndMethod, items, purposeAndPeriod, refusal] = transfer[0]!;
+    const reprocessorsOf = (processor: string) =>
+      reprocessorTable.rows.filter((row) => row[0] === processor).map((row) => row[1]);
+    expect(reprocessorsOf('Amazon Web Services Korea LLC')).toEqual([
+      'Amazon Corporate Services Korea LLC',
+    ]);
+    expect(reprocessorsOf('Cloudflare, Inc.')).toEqual([
+      'Slack Technologies, Inc.',
+      'Zendesk, Inc.',
+      'Salesforce, Inc.',
+      'Cloudflare Ltd.',
+      'Cloudflare Pte. Ltd.',
+      'Cloudflare Australia Pty Ltd',
+      'Cloudflare Germany GmbH',
+      'Cloudflare Portugal, Unipessoal Lda.',
+      'Cloudflare France SAS',
+      'Cloudflare Japan K.K.',
+      'Cloudflare (Canada) Information Technology Co., Ltd.',
+      'Cloudflare Netherlands B.V.',
+      'Cloudflare Middle East FZ-LLC',
+      'Cloudflare India Private Limited',
+      'Area 1 Security, LLC',
+      'Cloudflare Korea LLC',
+      'Cloudflare Mexico S. de R.L de C.V.',
+      'Cloudflare Malaysia Sdn. Bhd.',
+      'Cloudflare Capability Center (India) Private Limited',
+      'Cloudflare Sweden AB',
+      'Cloudflare Switzerland GmbH',
+    ]);
+    expect(reprocessorsOf('Google LLC')).toEqual([
+      expect.stringContaining('Google 계열사와 Google의 서비스 제공업체') as unknown,
+    ]);
+    expect(reprocessorsOf(SENTRY)).toEqual([
+      'Amazon Web Services, Inc.',
+      'Anthropic, PBC',
+      'Cloudflare, Inc.',
+      'Google LLC (Google Cloud Platform)',
+      'Intercom, Inc.',
+      'OpenAI, L.L.C.',
+      'Sinch Email (Mailgun)',
+      'Twilio Inc. (SendGrid)',
+      'Functional Software GmbH',
+      'Sentry Software Canada Inc.',
+      'Sentry Software Netherlands B.V.',
+    ]);
+    const disclosureOf = (processor: string) => [
+      ...new Set(reprocessorTable.rows.filter((row) => row[0] === processor).map((row) => row[4])),
+    ];
+    expect(disclosureOf('Amazon Web Services Korea LLC')).toEqual([
+      'https://aws.amazon.com/compliance/sub-processors/',
+    ]);
+    expect(disclosureOf('Cloudflare, Inc.')).toEqual([
+      'https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/',
+    ]);
+    expect(disclosureOf('Google LLC')).toEqual(['https://policies.google.com/privacy?hl=ko']);
+    expect(disclosureOf(SENTRY)).toEqual(['https://sentry.io/legal/subprocessors/']);
+
+    // Cross-border transfers: existing rows change only in the country column, which names every
+    // country (guideline section 10), and the SES notice and Sentry rows are added.
+    const transferBefore = before['개인정보의 국외 이전']!.rows;
+    const transferAfter = after['개인정보의 국외 이전']!.rows;
+    expect(transferAfter).toHaveLength(transferBefore.length + 2);
+    for (const row of transferBefore) {
+      const updated = transferAfter.find(
+        (candidate) => candidate[0] === row[0] && candidate[2] === row[2],
+      );
+      expect([updated?.[0], updated?.[2], updated?.[3], updated?.[4]]).toEqual([
+        row[0],
+        row[2],
+        row[3],
+        row[4],
+      ]);
+    }
+    const GOOGLE_DATA_CENTER_COUNTRIES = [
+      '미국',
+      '대만',
+      '아일랜드',
+      '네덜란드',
+      '덴마크',
+      '핀란드',
+      '독일',
+      '일본',
+      '칠레',
+      '싱가포르',
+      '노르웨이',
+      '벨기에',
+      '말레이시아',
+      '영국',
+    ];
+    const googleRows = transferAfter.filter((row) => row[0]!.startsWith('Google LLC('));
+    expect(googleRows).toHaveLength(2);
+    for (const row of googleRows) {
+      for (const country of GOOGLE_DATA_CENTER_COUNTRIES) {
+        expect(row[1], country).toContain(country);
+      }
+    }
+    // Cloudflare lists its network by region; the countries of its re-processors are on that list.
+    const cloudflareCountries = transferAfter.find((row) =>
+      row[0]!.startsWith('Cloudflare, Inc.('),
+    )![1]!;
+    for (const region of [
+      '북미',
+      '중남미·카리브',
+      '유럽',
+      '중동',
+      '아프리카',
+      '아시아',
+      '중국 본토',
+      '오세아니아',
+    ]) {
+      expect(cloudflareCountries, region).toContain(`${region}: `);
+    }
+    for (const country of [
+      '미국',
+      '아일랜드',
+      '독일',
+      '일본',
+      '오스트레일리아',
+      '영국',
+      '싱가포르',
+      '포르투갈',
+      '프랑스',
+      '캐나다',
+      '네덜란드',
+      '아랍에미리트',
+      '인도',
+      '멕시코',
+      '말레이시아',
+      '스웨덴',
+      '스위스',
+    ]) {
+      expect(cloudflareCountries, country).toContain(country);
+    }
+
+    const notices = transferAfter.find((row) => row[2]!.includes('이메일 발송 결과 알림'))!;
     // Personal Information Protection Act Article 28-8(2): the five disclosed items, one per column.
-    expect(recipient).toBe(
-      before['개인정보의 국외 이전']!.rows.find((row) => row[0]!.startsWith('Google LLC('))![0],
-    );
-    expect(countryAndMethod).toMatch(/미국.*알림 서비스\(서울 리전\).*운영 메일함/u);
-    expect(items).toContain('받는 사람 이메일 주소');
+    expect(notices[0]).toBe(transferBefore.find((row) => row[0]!.startsWith('Google LLC('))![0]);
+    expect(notices[1]).toMatch(/미국.*알림 서비스\(서울 리전\).*운영 메일함/u);
+    expect(notices[2]).toContain('받는 사람 이메일 주소');
+    expect(notices[3]).toContain('30일');
+    expect(notices[4]).toMatch(/거부.*처리 정지/u);
+
+    const sentryTransfer = transferAfter.find((row) =>
+      row[0]!.startsWith('Functional Software, Inc.('),
+    )!;
+    const [recipient, countryAndMethod, items, purposeAndPeriod, refusal] = sentryTransfer;
+    expect(recipient).toContain('45 Fremont Street, 8th Floor, San Francisco, CA 94105');
+    expect(recipient).toContain('compliance@sentry.io');
+    // Sentry stores events in Frankfurt; its affiliates and US re-processors are the other countries.
+    for (const country of ['독일', '미국', '오스트리아', '캐나다', '네덜란드']) {
+      expect(countryAndMethod, country).toContain(country);
+    }
+    expect(countryAndMethod).toMatch(/브라우저 또는 서비스 서버가 정보통신망으로 전송/u);
+    expect(items).toMatch(/성능 측정값.*접속 IP/u);
     expect(purposeAndPeriod).toContain('30일');
-    expect(refusal).toMatch(/거부.*처리 정지/u);
+    expect(refusal).toMatch(/콘텐츠 차단 기능.*처리 정지/u);
+
+    // Article 8: the browser SDK is an automatic collection device like the visit statistics script.
+    const sentryNotice = String(secondSections[sentryNoticeIndex]!.text);
+    expect(sentryNotice).toContain('쿠키나 브라우저 저장소를 쓰지 않으며');
+    expect(sentryNotice).toMatch(/콘텐츠 차단 기능.*서비스 이용에 제한이 없습니다/u);
+
+    // The change summary names every change of this revision; a published summary is final (LB-R6).
+    const changeSummary = String(second.changeSummary);
+    expect(changeSummary).toContain('발송 결과 알림');
+    expect(changeSummary).toContain('국외 이전 표');
+    expect(changeSummary).toContain('성능 측정값');
+    expect(changeSummary).toContain('재수탁자');
+    expect(changeSummary).toContain('이전 국가');
+    for (const processor of processing.rows.map((row) => row[0]!)) {
+      expect(changeSummary, processor).toContain(processor);
+    }
   });
 
   it('약관 첫 개정 초안은 시행 중 약관에서 제11조만 LB-R10·LB-R11 기준으로 바꾼 일반 고지 초안이다', () => {

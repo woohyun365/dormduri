@@ -20,7 +20,8 @@
         "시즌 참여, 프로필 작성, 룸메이트 탐색, 매칭 요청, 채팅 등 서비스 기능 제공",
         "차단, 신고 접수와 검토 결과 알림, 제재, 이의 신청, 문의 처리와 안전한 커뮤니티 운영",
         "부정 이용 방지, 장애 대응, 보안 감사, 법적 분쟁 대응, 법령상 의무 이행",
-        "서비스 소개 화면의 방문 현황과 화면 표시 성능 확인(방문 통계)"
+        "서비스 소개 화면의 방문 현황과 화면 표시 성능 확인(방문 통계)",
+        "서비스 화면 표시와 요청 처리의 성능 확인(오류·성능 기록)"
       ]
     },
     {
@@ -44,7 +45,7 @@
         ],
         [
           "운영·보안 기록",
-          "요청 시각, 요청한 페이지 주소, IP 또는 해시 처리된 식별자, 사용자 에이전트, 처리 결과, 오류·보안 이벤트"
+          "요청 시각, 요청한 페이지 주소, IP 또는 해시 처리된 식별자, 사용자 에이전트, 처리 결과, 오류·보안 이벤트, 화면 표시와 요청 처리의 성능 측정값"
         ],
         [
           "이메일 발송 결과 알림",
@@ -78,6 +79,10 @@
         [
           "웹 서버 접속 기록",
           "서비스 서버에만 저장하며, 정해진 저장 용량을 넘으면 오래된 기록부터 자동으로 삭제. 장애 분석을 위해 서비스 서버 안의 운영 관측 저장소에 모으는 요청 기록은 접속 IP의 일부를 가린 값만 저장하고 30일 보관 후 삭제"
+        ],
+        [
+          "오류·성능 기록",
+          "서비스가 따로 저장하지 않고 Functional Software, Inc.(Sentry)에 전송된 오류 기록과 성능 측정값을 Sentry가 받은 뒤 30일 보관 후 삭제"
         ],
         [
           "지원·문의 기록",
@@ -139,12 +144,263 @@
           "문의 이메일의 수신·회신·보관, 서비스 이메일 발송 결과 알림의 수신·보관",
           "국외(아래 국외 이전 표)",
           "문의 응대와 메일 발송 실패 확인에 필요한 범위에서만 사용하고 보유 기준에 따라 삭제합니다."
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "서비스 오류·성능 기록의 수집·저장·분석",
+          "국외(아래 국외 이전 표)",
+          "허용한 항목만 보내도록 설정해 요청 머리글, 쿠키, 요청 본문, 오류 메시지 원문과 주소 속 식별자를 보내지 않고, 전송에 실린 접속 IP는 저장하지 않도록 설정하며, 받은 기록은 30일 보관합니다."
         ]
       ]
     },
     {
       "type": "paragraph",
       "text": "수탁자나 위탁 업무가 바뀌면 이 표를 고치고 제11조에 따라 알립니다."
+    },
+    {
+      "type": "table",
+      "caption": "개인정보 처리업무의 재수탁자",
+      "headers": ["수탁자", "재수탁자", "맡는 일", "위치", "공개 주소"],
+      "rows": [
+        [
+          "Amazon Web Services Korea LLC",
+          "Amazon Corporate Services Korea LLC",
+          "AWS 서울 리전 인프라 제공",
+          "대한민국(서울 리전)",
+          "https://aws.amazon.com/compliance/sub-processors/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Slack Technologies, Inc.",
+          "고객 지원 소통",
+          "미국",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Zendesk, Inc.",
+          "고객 지원과 계정 관리",
+          "미국, 유럽경제지역(아일랜드, 독일), 일본, 오스트레일리아",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Salesforce, Inc.",
+          "고객 지원과 계정 관리",
+          "미국",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Ltd.",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "영국",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Pte. Ltd.",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "싱가포르",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Australia Pty Ltd",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "오스트레일리아",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Germany GmbH",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "독일",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Portugal, Unipessoal Lda.",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "포르투갈",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare France SAS",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "프랑스",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Japan K.K.",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "일본",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare (Canada) Information Technology Co., Ltd.",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "캐나다",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Netherlands B.V.",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "네덜란드",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Middle East FZ-LLC",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "아랍에미리트(두바이)",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare India Private Limited",
+          "계열사 직원이 하는 계정·엔지니어링 지원(인도 고객 대상)",
+          "인도",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Area 1 Security, LLC",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "미국",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Korea LLC",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "대한민국",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Mexico S. de R.L de C.V.",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "멕시코",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Malaysia Sdn. Bhd.",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "말레이시아",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Capability Center (India) Private Limited",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "인도",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Sweden AB",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "스웨덴",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Cloudflare, Inc.",
+          "Cloudflare Switzerland GmbH",
+          "계열사 직원이 하는 계정·엔지니어링 지원",
+          "스위스",
+          "https://www.cloudflare.com/gdpr/subprocessors/cloudflare-services/"
+        ],
+        [
+          "Google LLC",
+          "Google 계열사와 Google의 서비스 제공업체(회사별 목록은 공개 주소의 Google 개인정보처리방침에 따름)",
+          "데이터 센터 운영, 제품·서비스 제공, 내부 업무 개선, 사용자 지원을 위한 Google의 개인정보 처리 대행",
+          "아래 국외 이전 표의 Google LLC 이전 국가·지역",
+          "https://policies.google.com/privacy?hl=ko"
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "Amazon Web Services, Inc.",
+          "클라우드 인프라 서비스(호스팅, 이메일 발송, AI·머신러닝 인프라 포함)",
+          "유럽연합(독일 Frankfurt), 미국",
+          "https://sentry.io/legal/subprocessors/"
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "Anthropic, PBC",
+          "AI·머신러닝 서비스",
+          "미국",
+          "https://sentry.io/legal/subprocessors/"
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "Cloudflare, Inc.",
+          "클라우드 인프라 서비스(호스팅, 이메일 발송, AI·머신러닝 인프라 포함)",
+          "유럽연합(독일 Frankfurt), 미국",
+          "https://sentry.io/legal/subprocessors/"
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "Google LLC (Google Cloud Platform)",
+          "클라우드 인프라 서비스(호스팅, 이메일 발송, AI·머신러닝 인프라 포함)",
+          "유럽연합(독일 Frankfurt), 미국",
+          "https://sentry.io/legal/subprocessors/"
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "Intercom, Inc.",
+          "고객 지원·메시지 서비스",
+          "미국",
+          "https://sentry.io/legal/subprocessors/"
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "OpenAI, L.L.C.",
+          "AI·머신러닝 서비스",
+          "미국",
+          "https://sentry.io/legal/subprocessors/"
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "Sinch Email (Mailgun)",
+          "이메일 발송 서비스",
+          "유럽연합(독일)",
+          "https://sentry.io/legal/subprocessors/"
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "Twilio Inc. (SendGrid)",
+          "이메일 발송 서비스",
+          "미국",
+          "https://sentry.io/legal/subprocessors/"
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "Functional Software GmbH",
+          "서비스 일부 제공과 관련 기술 지원(Sentry 계열사)",
+          "오스트리아(빈)",
+          "https://sentry.io/legal/subprocessors/"
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "Sentry Software Canada Inc.",
+          "서비스 일부 제공과 관련 기술 지원(Sentry 계열사)",
+          "캐나다(토론토)",
+          "https://sentry.io/legal/subprocessors/"
+        ],
+        [
+          "Functional Software, Inc.(Sentry)",
+          "Sentry Software Netherlands B.V.",
+          "서비스 일부 제공과 관련 기술 지원(Sentry 계열사)",
+          "네덜란드(스키폴)",
+          "https://sentry.io/legal/subprocessors/"
+        ]
+      ]
     },
     {
       "type": "paragraph",
@@ -163,24 +419,31 @@
       "rows": [
         [
           "Cloudflare, Inc.(101 Townsend St., San Francisco, CA 94107, USA. 개인정보 보호 담당(Data Protection Officer) dpo@cloudflare.com)",
-          "미국 등 Cloudflare 네트워크가 있는 국가(정보는 주로 미국과 유럽경제지역에 저장). 서비스 소개 화면을 방문할 때 브라우저가 정보통신망으로 전송",
+          "Cloudflare 네트워크가 있는 국가·지역(정보는 주로 미국과 유럽경제지역에 저장). 북미: 미국, 캐나다. 중남미·카리브: 브라질, 칠레, 파라과이, 콜롬비아, 바베이도스, 아르헨티나, 가이아나, 멕시코, 과테말라, 에콰도르, 자메이카, 볼리비아, 페루, 파나마, 수리남, 트리니다드 토바고, 코스타리카, 푸에르토리코(미국령), 온두라스, 도미니카공화국, 그레나다. 유럽: 네덜란드, 그리스, 스페인, 세르비아, 독일, 프랑스, 슬로바키아, 벨기에, 루마니아, 헝가리, 몰도바, 덴마크, 아일랜드, 스위스, 스웨덴, 핀란드, 튀르키예, 러시아, 우크라이나, 포르투갈, 슬로베니아, 영국, 룩셈부르크, 이탈리아, 벨라루스, 키프로스, 노르웨이, 체코, 아이슬란드, 라트비아, 북마케도니아, 불가리아, 에스토니아, 알바니아, 오스트리아, 리투아니아, 폴란드, 크로아티아. 중동: 요르단, 이라크, 레바논, 사우디아라비아, 카타르, 아랍에미리트, 이스라엘, 쿠웨이트, 바레인, 오만, 팔레스타인. 아프리카: 코트디부아르, 가나, 에티오피아, 알제리, 마다가스카르, 이집트, 남아프리카공화국, 세네갈, 탄자니아, 지부티, 카메룬, 보츠와나, 짐바브웨, 우간다, 르완다, 콩고민주공화국, 나이지리아, 앙골라, 잠비아, 모잠비크, 케냐, 부르키나파소, 모리셔스, 레위니옹(프랑스령), 튀니지, 나미비아. 아시아: 인도, 카자흐스탄, 아제르바이잔, 브루나이, 태국, 키르기스스탄, 필리핀, 방글라데시, 스리랑카, 베트남, 인도네시아, 타지키스탄, 일본, 홍콩, 파키스탄, 말레이시아, 대만, 네팔, 마카오, 몰디브, 캄보디아, 싱가포르, 조지아, 부탄, 몽골, 라오스, 아르메니아. 중국 본토: 중국. 오세아니아: 오스트레일리아, 뉴질랜드, 괌(미국령), 누벨칼레도니(프랑스령), 피지, 프랑스령 폴리네시아. 서비스 소개 화면을 방문할 때 브라우저가 정보통신망으로 전송",
           "제2조의 방문 통계 항목과 접속 IP(방문 통계 도구를 불러오는 요청과 방문 통계 전송에 실림)",
           "방문 수, 유입 경로, 기기 분포와 화면 표시 성능 확인. 보유 기간은 제2조의 방문 통계 기준",
           "광고·추적 차단 확장 프로그램처럼 외부 스크립트를 막는 콘텐츠 차단 기능을 쓰면 전송되지 않으며, 이 경우에도 서비스 이용에 제한이 없습니다. 브라우저에서 JavaScript 실행을 끄는 방법도 있으나 일부 기능 이용이 제한될 수 있습니다."
         ],
         [
           "Google LLC(Privacy Matters, c/o Google LLC, 1600 Amphitheatre Parkway, Mountain View, California 94043, USA. googlekrsupport@google.com)",
-          "미국 등 Google이 데이터 센터를 운영하는 국가. 이메일로 문의를 보낼 때 정보통신망을 통해 메일 서비스에 저장",
+          "Google이 데이터 센터를 운영하는 국가·지역(미국, 대만, 아일랜드, 네덜란드, 덴마크, 핀란드, 독일, 일본, 칠레, 싱가포르, 노르웨이, 벨기에, 말레이시아, 영국). 이메일로 문의를 보낼 때 정보통신망을 통해 메일 서비스에 저장",
           "문의 이메일의 보낸 사람 이메일 주소·이름과 문의 내용",
           "문의 접수와 응대. 보유 기간은 제2조의 지원·문의 기록 기준",
           "이메일로 문의하지 않으면 이전되지 않으며, 이메일 문의 여부는 서비스 이용에 영향을 주지 않습니다."
         ],
         [
           "Google LLC(Privacy Matters, c/o Google LLC, 1600 Amphitheatre Parkway, Mountain View, California 94043, USA. googlekrsupport@google.com)",
-          "미국 등 Google이 데이터 센터를 운영하는 국가. 서비스가 보낸 메일이 반송·스팸 신고·거부·전송 지연·렌더링 실패로 끝날 때마다 Amazon Web Services의 알림 서비스(서울 리전)가 정보통신망을 통해 운영 메일함으로 전송",
+          "Google이 데이터 센터를 운영하는 국가·지역(미국, 대만, 아일랜드, 네덜란드, 덴마크, 핀란드, 독일, 일본, 칠레, 싱가포르, 노르웨이, 벨기에, 말레이시아, 영국). 서비스가 보낸 메일이 반송·스팸 신고·거부·전송 지연·렌더링 실패로 끝날 때마다 Amazon Web Services의 알림 서비스(서울 리전)가 정보통신망을 통해 운영 메일함으로 전송",
           "제2조의 이메일 발송 결과 알림 항목(그 메일의 받는 사람 이메일 주소, 원래 메일의 머리글과 실패 사유)",
           "메일 발송 실패 확인과 반송·스팸 신고 대응. 보유 기간은 제2조의 이메일 발송 결과 알림 기준(받은 뒤 30일)",
           "메일이 정상적으로 전달되면 알림이 생기지 않아 이전되지 않습니다. 이 이전은 인증 메일 등 서비스 메일 발송에 따르는 처리라 거부하려면 제5조에 따라 처리 정지를 요청할 수 있으나, 이 경우 회원가입·비밀번호 재설정 메일을 보낼 수 없어 그 기능을 이용할 수 없습니다."
+        ],
+        [
+          "Functional Software, Inc.(서비스 이름 Sentry. 45 Fremont Street, 8th Floor, San Francisco, CA 94105, USA. compliance@sentry.io)",
+          "독일(오류·성능 기록을 저장하는 Frankfurt), 미국(본사와 위 재수탁자 표의 미국 재수탁자), 오스트리아·캐나다·네덜란드(서비스 일부 제공과 기술 지원을 맡는 계열사). 서비스 화면이나 서버에서 오류가 생기거나 성능 측정 표본으로 뽑힐 때 브라우저 또는 서비스 서버가 정보통신망으로 전송",
+          "제2조 운영·보안 기록 가운데 오류 기록(오류 종류·발생 위치, 화면·요청 경로의 종류)과 화면 표시·요청 처리의 성능 측정값, 브라우저·운영체제 종류, 접속 IP(브라우저가 보내는 전송에 실림. Sentry가 저장하지 않도록 설정)",
+          "서비스 장애 감지, 오류 원인 분석과 성능 저하 확인. 보유 기간은 제2조의 오류·성능 기록 기준(받은 뒤 30일)",
+          "브라우저 몫은 광고·추적 차단 확장 프로그램처럼 Sentry로 가는 전송을 막는 콘텐츠 차단 기능을 쓰면 전송되지 않으며, 이 경우에도 서비스 이용에 제한이 없습니다. 서비스 서버 몫은 서비스 제공에 따르는 처리라 거부하려면 제5조에 따라 처리 정지를 요청할 수 있으나, 이 경우 서비스를 이용할 수 없습니다."
         ]
       ]
     },
@@ -240,6 +503,10 @@
       "text": "서비스 소개 화면에서는 방문 통계를 위해 Cloudflare, Inc.의 방문 통계 도구(Cloudflare Web Analytics)를 불러옵니다. 이 도구는 쿠키나 브라우저 저장소를 쓰지 않으며, 제2조의 방문 통계 항목을 Cloudflare에 전송합니다. 원하지 않으면 광고·추적 차단 확장 프로그램처럼 외부 스크립트를 막는 콘텐츠 차단 기능을 써서 전송을 막을 수 있고, 이 경우에도 서비스 이용에 제한이 없습니다."
     },
     {
+      "type": "paragraph",
+      "text": "서비스의 모든 웹 화면에서는 오류 원인 분석과 성능 확인을 위해 Functional Software, Inc.(Sentry)의 오류·성능 기록 도구(Sentry 브라우저 SDK)를 실행합니다. 이 도구는 쿠키나 브라우저 저장소를 쓰지 않으며, 오류가 생기거나 성능 측정 표본으로 뽑힐 때 제4조 국외 이전 표의 Sentry 이전 항목을 Sentry에 전송합니다. 원하지 않으면 광고·추적 차단 확장 프로그램처럼 Sentry로 가는 전송을 막는 콘텐츠 차단 기능을 써서 전송을 막을 수 있고, 이 경우에도 서비스 이용에 제한이 없습니다."
+    },
+    {
       "type": "heading",
       "level": 2,
       "text": "제9조(개인정보 보호책임자 및 문의)"
@@ -283,7 +550,7 @@
       "text": "개인정보 수집·이용 동의 사항(목적, 항목, 보유기간, 제3자 제공)이 바뀌면 바뀐 사항에 다시 동의를 받고, 동의를 받기 전에는 바뀐 사항에 따른 처리를 하지 않습니다."
     }
   ],
-  "changeSummary": "주요 변경: 서비스 메일이 반송·스팸 신고·거부·전송 지연·렌더링 실패로 끝났을 때 오는 발송 결과 알림을 처리 항목에 더했습니다. 그 알림을 받아 보관하는 운영 메일함(Google LLC)을 처리 위탁 표와 국외 이전 표에 더했습니다. 발송 결과 알림은 받은 뒤 30일 보관합니다.",
+  "changeSummary": "주요 변경: 서비스 메일이 반송·스팸 신고·거부·전송 지연·렌더링 실패로 끝났을 때 오는 발송 결과 알림을 처리 항목에 더했습니다. 그 알림을 받아 보관하는 운영 메일함(Google LLC)을 처리 위탁 표와 국외 이전 표에 더했습니다. 발송 결과 알림은 받은 뒤 30일 보관합니다. 서비스 오류·성능 기록을 수집·분석하는 Functional Software, Inc.(Sentry)를 처리 위탁 표와 국외 이전 표에 더하고, 처리 목적에 서비스 성능 확인을, 운영·보안 기록 항목에 성능 측정값을, 보유 기준에 오류·성능 기록(받은 뒤 30일)을, 제8조에 Sentry 오류·성능 기록 도구의 운영과 거부 방법을 더했습니다. 수탁자 넷(Amazon Web Services Korea LLC, Cloudflare, Inc., Google LLC, Functional Software, Inc.(Sentry))이 다시 위탁하는 재수탁자를 새 재수탁자 표에 적었습니다. 국외 이전 표의 Cloudflare, Inc.와 Google LLC 행의 이전 국가를 각 회사가 공개한 위치의 국가·지역으로 모두 적었습니다.",
   "noticeClass": "SIGNIFICANT",
   "consentRequired": false,
   "proposedEffectiveDate": "2027-01-15"
