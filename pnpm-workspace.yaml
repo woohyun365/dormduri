@@ -63,7 +63,7 @@ overrides:
   # a production image. The regression is the Nx project graph and affected set and both API
   # builds under the old and new minimatch. Remove each line when that parent declares
   # minimatch 11.0.10 or newer.
-  '@nestjs/cli>minimatch': 11.0.10
+  '@nestjs/cli>minimatch': 11.0.11
   'nx>minimatch': 11.0.10
 
 catalog:
