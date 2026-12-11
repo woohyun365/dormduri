@@ -153,3 +153,19 @@ DB 계정·grant는 [Database operator scripts](../../../infra/database/README.m
   (처리방침 보유 표의 접속 기록 줄을 3년·2년 구분에 맞춤), log 보존이 host disk를 넘을 때, 실제 사용자 공개 전 법률·개인정보 전문가 검토 결과가 나올 때
 - 출처: #759, #869, #949, Owner 확인 2026-11-04(보존 기준)·2026-11-08(적용일, 접속 log 필드)·2026-11-12(관리자 감사 3년)
 - pack 결정: 없음
+
+#### sec.privacy.log-redaction
+
+- 판정: Infer
+- 상태: provisional
+- 고른 선택지: [Repo binding의 고른 값](../../development/agent-workflows/domain/knu-binding.md#고른-값) `sec.privacy.log-redaction` 행(기록할
+  필드만 허용). Sentry로 보내는 오류 event와 span에도 같은 방식을 쓴다. Web·API SDK의 전송 직전 hook이 허용 목록 field로 다시 만들고,
+  SDK의 자동 수집 범주(`dataCollection`)를 모두 명시해 끈다. 보내지 않는 항목은
+  [operational-observability.md OO-R3·OO-R4](../../policies/operational-observability.md)가 정한다
+- 근거: 앱 log는 이미 허용 목록이다(binding 행). Sentry SDK 11은 `dataCollection`을 정하지 않으면 모든 범주를 수집하므로 기본값에
+  맡기지 않는다. 금지 field만 가리면 SDK가 새 범주나 field를 더할 때 기록된다. Owner가 정한 범위(켜는 기능과 끄는 기능) 안의 구현
+  방식이라 pack 기본값으로 정했다. 정제 helper를 바꾸면 되돌릴 수 있다(`easy`)
+- 기각한 대안: 금지 field만 가림(SDK가 새 범주나 field를 더하면 기록된다), SDK 기본값 그대로(정하지 않은 범주를 수집한다)
+- 재검토 조건: Sentry SDK major를 올릴 때(수집 범주·hook 이름), 허용 목록 field로 오류 원인을 찾지 못하는 일이 이어질 때
+- 출처: #289, #758
+- pack 결정: [sec.privacy.log-redaction](../../development/agent-workflows/domain/swe-web/security-privacy.md#secprivacylog-redaction)
