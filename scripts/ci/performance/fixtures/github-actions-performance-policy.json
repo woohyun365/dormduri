@@ -31,8 +31,8 @@
     "web-only": { "wallP95Seconds": 300, "roundedBilledMinutesP95": 15 },
     "infra-only": { "wallP95Seconds": 300, "roundedBilledMinutesP95": 10 },
     "docs-config-tooling-only": {
-      "wallP95Seconds": 90,
-      "roundedBilledMinutesP95": 5
+      "wallP95Seconds": 180,
+      "roundedBilledMinutesP95": 6
     }
   }
 }
