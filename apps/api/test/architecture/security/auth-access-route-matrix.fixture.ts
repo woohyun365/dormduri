@@ -14,6 +14,7 @@ import { BookmarkController } from '../../../src/social-safety/bookmarks/bookmar
 import { EnforcementNoticeController } from '../../../src/social-safety/enforcements/enforcement-notice.controller.js';
 import { DormitoriesController } from '../../../src/dormitories/dormitories.controller.js';
 import { HealthController } from '../../../src/health/health.controller.js';
+import { MetricsController } from '../../../src/platform/observability/metrics/metrics.controller.js';
 import { HomeDashboardController } from '../../../src/home-dashboard/home-dashboard.controller.js';
 import { LegalConsentController } from '../../../src/legal/legal-consent.controller.js';
 import { LegalController } from '../../../src/legal/legal.controller.js';
@@ -27,6 +28,8 @@ import { SeasonsController } from '../../../src/seasons/seasons.controller.js';
 import {
   CurrentSeasonParticipationController,
   CurrentSeasonProfileController,
+  PreviousSeasonProfileController,
+  SeasonProfileHistoryController,
 } from '../../../src/season-participants/current-season-participation.controller.js';
 import { AccountDeletionController } from '../../../src/account-lifecycle/account-deletion/account-deletion.controller.js';
 import { RegistrationController } from '../../../src/account-lifecycle/registration/registration.controller.js';
@@ -199,6 +202,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     access: 'public',
   },
   {
+    controller: MetricsController,
+    handler: 'scrape',
+    method: RequestMethod.GET,
+    path: 'internal/metrics',
+    access: 'public',
+  },
+  {
     controller: HomeDashboardController,
     handler: 'getDashboard',
     method: RequestMethod.GET,
@@ -239,6 +249,20 @@ export const expectedRoutes: ExpectedRoute[] = [
     handler: 'createOrUpdateSeasonProfileDraft',
     method: RequestMethod.PUT,
     path: 'api/seasons/current/profile',
+    access: 'protected',
+  },
+  {
+    controller: PreviousSeasonProfileController,
+    handler: 'getPreviousSeasonProfile',
+    method: RequestMethod.GET,
+    path: 'api/seasons/previous/profile',
+    access: 'protected',
+  },
+  {
+    controller: SeasonProfileHistoryController,
+    handler: 'getSeasonProfileHistory',
+    method: RequestMethod.GET,
+    path: 'api/seasons/:seasonId/profile/me',
     access: 'protected',
   },
   {

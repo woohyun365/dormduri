@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { RequestMethod } from '@nestjs/common';
+import ts from 'typescript';
 
 vi.mock('@repo/database/sql', () => {
   const typedSqlFactory = vi.fn(() => ({}));
@@ -129,6 +132,40 @@ function hasRouteMark(key: string, controller: ExpectedRoute['controller'], hand
   );
 }
 
+function productionFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === 'generated') return [];
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return productionFiles(path);
+    return entry.isFile() && path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
+  });
+}
+
+// Names of the classes that carry Nest's @Controller decorator in the API source, so a controller left out of the
+// matrix fails here instead of escaping every route assertion below.
+function sourceControllerNames(): string[] {
+  return productionFiles(join(process.cwd(), 'src')).flatMap((path) => {
+    const file = ts.createSourceFile(
+      path,
+      readFileSync(path, 'utf8'),
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    const names: string[] = [];
+    file.forEachChild((node) => {
+      if (!ts.isClassDeclaration(node) || !node.name) return;
+      const isController = (ts.getDecorators(node) ?? []).some(
+        (decorator) =>
+          ts.isCallExpression(decorator.expression) &&
+          ts.isIdentifier(decorator.expression.expression) &&
+          decorator.expression.expression.text === 'Controller',
+      );
+      if (isController) names.push(node.name.text);
+    });
+    return names;
+  });
+}
+
 function getControllerPrototype(controller: ExpectedRoute['controller']) {
   return controller.prototype as unknown as Record<string, object | undefined>;
 }
@@ -142,6 +179,14 @@ function getRouteHandler(controller: ExpectedRoute['controller'], handler: strin
 }
 
 describe('Auth access route matrix', () => {
+  it('matrix는 API source의 @Controller class를 모두 담는다', () => {
+    const sourceControllers = sourceControllerNames().sort();
+    expect(sourceControllers.length).toBeGreaterThan(0);
+    expect([...new Set(expectedRoutes.map((route) => route.controller.name))].sort()).toEqual(
+      sourceControllers,
+    );
+  });
+
   it('모든 HTTP route는 public/optional/protected matrix에 고정된다', () => {
     const controllers = [...new Set(expectedRoutes.map((route) => route.controller))];
     const actualRoutes = getActualRoutes(controllers);
