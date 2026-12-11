@@ -20,8 +20,8 @@ export const AUTH_RECONSENT_REQUIRED_CODE = 'AUTH_RECONSENT_REQUIRED' as const;
 
 /**
  * The API refuses a request from a synthetic account (CD smoke, cron, Owner check) with HTTP 403 and this code on
- * every route not marked for synthetic accounts: those keep to session, password, device, current-user, reconsent,
- * season and notice reads and the home dashboard, and never reach another member's data.
+ * every route not marked for synthetic accounts: those keep to session, password, device, current-user, reconsent
+ * and home dashboard reads, and never reach another member's data. Season and notice guides are public routes.
  */
 export const AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE =
   'AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED' as const;

@@ -57,6 +57,7 @@ function makeDeps(
     deletedAt?: Date | null;
     seasonContext?: ReturnType<typeof makeSeasonContext> | null;
     precheckParticipant?: ReturnType<typeof makeDraftParticipant> | null;
+    credentialMissing?: boolean;
     tx?: unknown;
   } = {},
 ) {
@@ -78,6 +79,9 @@ function makeDeps(
           deletedAt: options.deletedAt ?? null,
         }),
       ),
+    },
+    userPasswordCredential: {
+      findUnique: vi.fn().mockResolvedValue(options.credentialMissing ? null : { passwordHash }),
     },
     seasonParticipant: {
       findUnique: vi.fn().mockResolvedValue(options.precheckParticipant ?? null),
@@ -247,6 +251,27 @@ describe('createRequestAccountDeletionCommand', () => {
     ).rejects.toMatchObject({
       response: { code: 'ACCOUNT_ALREADY_DELETED' },
     });
+    expect(retentionWorkerPrisma.runSerializableTransaction).not.toHaveBeenCalled();
+  });
+
+  it('같은 사용자의 앞 탈퇴가 commit되어 자격 증명이 없으면 자격 증명을 계정 행보다 먼저 읽어 ACCOUNT_ALREADY_DELETED로 거부한다', async () => {
+    const { command, prisma, retentionWorkerPrisma } = makeDeps({
+      deletedAt: NOW,
+      credentialMissing: true,
+    });
+
+    await expect(
+      command.requestAccountDeletion('user-1', { password: 'Pass1234' }),
+    ).rejects.toMatchObject({
+      response: { code: 'ACCOUNT_ALREADY_DELETED' },
+    });
+    expect(prisma.userPasswordCredential.findUnique).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+      select: { passwordHash: true },
+    });
+    expect(prisma.userPasswordCredential.findUnique.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.userAccount.findUnique.mock.invocationCallOrder[0]!,
+    );
     expect(retentionWorkerPrisma.runSerializableTransaction).not.toHaveBeenCalled();
   });
 

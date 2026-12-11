@@ -10,7 +10,6 @@ import {
 const accountDeletionUserSelect = {
   id: true,
   deletedAt: true,
-  passwordCredential: { select: { passwordHash: true } },
   profileBasics: { select: { campus: true } },
 } as const satisfies Prisma.UserAccountSelect;
 
@@ -62,13 +61,22 @@ interface RetainedDeletionIdentity {
 
 type AccountDeletionUserReader =
   Pick<PrismaService, 'userAccount'> | Pick<Prisma.TransactionClient, 'userAccount'>;
+type AccountDeletionPrecheckReader = Pick<PrismaService, 'userAccount' | 'userPasswordCredential'>;
 type AccountDeletionParticipantReader =
   Pick<PrismaService, 'seasonParticipant'> | Pick<Prisma.TransactionClient, 'seasonParticipant'>;
 
+// Reads the credential before the account row, outside a transaction. A deletion removes the credential and stamps
+// `deletedAt` in one commit, so a second request from the same user that sees no credential then sees the account as
+// withdrawn (ACCOUNT_ALREADY_DELETED). A nested select would read the credential after the account row and could pair
+// a removed credential with a not yet withdrawn account.
 export async function findAccountDeletionUser(
-  client: AccountDeletionUserReader,
+  client: AccountDeletionPrecheckReader,
   userId: string,
 ): Promise<AccountDeletionUser | null> {
+  const credential = await client.userPasswordCredential.findUnique({
+    where: { userId },
+    select: { passwordHash: true },
+  });
   const row = await client.userAccount.findUnique({
     where: { id: userId },
     select: accountDeletionUserSelect,
@@ -80,7 +88,7 @@ export async function findAccountDeletionUser(
     id: row.id,
     deletedAt: row.deletedAt,
     campus: row.profileBasics.campus,
-    passwordHash: row.passwordCredential?.passwordHash ?? null,
+    passwordHash: credential?.passwordHash ?? null,
   };
 }
 

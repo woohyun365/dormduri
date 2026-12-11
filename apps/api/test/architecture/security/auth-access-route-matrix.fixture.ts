@@ -648,7 +648,8 @@ export const reconsentAllowedRoutes: readonly string[] = [
 /**
  * The routes a synthetic account (CD smoke, cron, Owner check; D-ADB10) reaches with a session: reading the session,
  * signing out, changing its password, its own devices, the current user and dismissing its notice, reconsent and the
- * home dashboard. Every other session route refuses it, optional routes included. Public routes resolve no session.
+ * home dashboard. Every other session route refuses it, optional routes included. Public routes (season and notice
+ * guides among them) resolve no session.
  */
 export const syntheticAccountAllowedRoutes: readonly string[] = [
   'GET auth/session',
