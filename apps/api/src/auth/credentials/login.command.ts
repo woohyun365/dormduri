@@ -16,6 +16,8 @@ import { hasAuthRequestContext, type AuthRequestContext } from '../domain/auth-r
 import { parseLoginPasswordInput } from '@repo/account-contract';
 import { isPasswordHashCapacityUnavailableError } from './password-hashing/password-hash-admission.service.js';
 import { authFailures } from '../errors/auth-failures.js';
+import { AUTH_SECURITY_EVENT_METRICS } from '../security-events/auth-security-event.types.js';
+import { resolveAccountRestriction } from '../sessions/account-restriction.policy.js';
 
 interface AuthLoginOwnerDeps {
   prisma: PrismaService;
@@ -63,6 +65,8 @@ export async function login(
       id: true,
       email: true,
       deletedAt: true,
+      status: true,
+      suspendedUntil: true,
       passwordCredential: {
         select: { passwordHash: true },
       },
@@ -119,6 +123,31 @@ export async function login(
   }
 
   await deps.loginAttemptService.clearFailures(emailNormalized);
+
+  // Only the right password learns of the restriction; a wrong one was answered above like any account (D-AST14).
+  // An active account is never restricted, so only the others read the database clock.
+  const restriction =
+    user.status === 'ACTIVE'
+      ? null
+      : resolveAccountRestriction(user, await deps.prisma.getDatabaseNow());
+  if (restriction) {
+    await recordAuthSecurityEventSafely(deps.securityEvents, {
+      type: 'LOGIN_FAILURE',
+      severity: 'WARNING',
+      actorUserId: user.id,
+      targetUserId: user.id,
+      emailNormalized,
+      requestIp: requestContext.requestIp,
+      userAgent: requestContext.userAgent,
+      metadata: {
+        metricName: AUTH_SECURITY_EVENT_METRICS.loginFailure,
+        reason: 'account_restricted',
+        accountStatus: restriction.status,
+      },
+    });
+    deps.loginMetrics.recordAttempt('restricted');
+    return authFailures.accountRestricted(restriction);
+  }
 
   const authResult = await deps.sessionService.issueAuthResult(
     user.id,

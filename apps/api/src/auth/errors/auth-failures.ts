@@ -1,9 +1,11 @@
 import {
+  AUTH_ACCOUNT_RESTRICTED_CODE,
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
   AUTH_RESET_RESTART_REQUIRED_CODE,
   type GenericErrorResponse,
   type LoginResponse,
 } from '@repo/account-contract';
+import type { AccountRestriction } from '../sessions/account-restriction.policy.js';
 
 interface AuthFailureOptions {
   userActionable?: boolean;
@@ -144,6 +146,22 @@ export const authFailures = {
   invalidCredentials(): LoginResponse {
     return {
       ...createFailure('AUTH_INVALID_CREDENTIALS', '이메일 또는 비밀번호가 올바르지 않습니다.'),
+    };
+  },
+
+  /** Only after the password matched (AU-R40·AU-R46); the screen says how to appeal. */
+  accountRestricted(restriction: AccountRestriction): LoginResponse {
+    return {
+      ...createFailure(AUTH_ACCOUNT_RESTRICTED_CODE, '이용이 제한된 계정이에요.', {
+        userActionable: false,
+      }),
+      restriction:
+        restriction.status === 'BANNED'
+          ? { status: 'BANNED' }
+          : {
+              status: 'SUSPENDED',
+              suspendedUntil: restriction.suspendedUntil?.toISOString() ?? null,
+            },
     };
   },
 

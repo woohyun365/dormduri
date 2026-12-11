@@ -75,13 +75,13 @@
 | 상태 축                                                       | 정책                                                                                                                                 |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | **AU-R39** email verified/unverified                          | verified 전 protected API는 거부한다. signup/reset verification public API는 neutral response와 throttling을 적용한다                |
-| **AU-R40** active/deleted/retained/blocked                    | deleted/retained/blocked 계정은 login/session resolve에서 fail-closed한다                                                            |
+| **AU-R40** ACTIVE/SUSPENDED/BANNED, 탈퇴 시각                 | 탈퇴는 없는 계정과 같다. SUSPENDED(DB 시각이 끝 시각 전·끝 시각 없음)·BANNED는 맞는 비밀번호에만 제한 code, session은 행을 두고 거부 |
 | **AU-R41** login allowed/lockout/throttled                    | account lockout은 Postgres 기준이고 IP burst/sustained throttle은 별도 guard다. Hash global guard는 capacity metric gate를 둔다      |
 | **AU-R42** password reset requested/verified/consumed/expired | reset code/proof는 single-use, expiry/consume race-safe, neutral response를 유지한다                                                 |
 | **AU-R43** rememberMe on/off                                  | on은 7일 persistent renewal, off는 24시간 absolute TTL + browser-session renewal cookie를 사용한다. access token은 모두 15분         |
 | **AU-R44** session active/revoked/expired                     | revoked/expired는 DB gate에서 fail-closed. logout current, reset/delete/logout-all은 all-session revoke 정책을 따른다                |
 | **AU-R45** refresh/renew token valid/previous/reused          | current token은 rotate한다. 직전 token은 8초 동안 stale로 분류하고, 그 밖의 old token은 suspected reuse + family revoke 대상이다     |
-| **AU-R46** access token current/expired/legacy JWT            | current opaque token hash만 통과한다. `sessionTokenExpiresAt` 만료, revoked/deleted/blocked, legacy JWT-like token은 fail-closed한다 |
+| **AU-R46** access token current/expired/legacy JWT            | current opaque token hash만 통과한다. `sessionTokenExpiresAt` 만료, revoked/탈퇴/정지, legacy JWT-like token은 fail-closed한다       |
 | **AU-R47** public/optional/protected API                      | route metadata로 분류한다. protected는 actor context 필수, optional은 actor context nullable                                         |
 
 ### Public / optional / protected API inventory baseline
@@ -164,7 +164,7 @@
   - 전역 인증 guard는 표시된 session의 요청을 허용 목록 밖이면 403 `AUTH_RECONSENT_REQUIRED`로 거부한다. 허용 목록은 `GET /auth/session`, `POST /auth/logout`, `GET /api/legal/consents/pending`, `POST /api/legal/consents`, `POST /api/users/me/delete`이고, 인증 없이 도는 Public route(`POST /auth/renew-session` 포함)는 session을 읽지 않아 gate 밖이다.
   - 로그인 성공 응답과 `GET /auth/session`의 인증된 응답은 `reconsentRequired`로 재동의 필요를 알려 BFF·화면이 재동의 화면으로 보낸다.
   - 동의가 그 회원의 대기를 모두 비우면 같은 transaction에서 그 회원의 모든 session 표시를 지운다.
-  - 무인 합성 계정(배포 smoke·cron)의 gate 제외는 계정 종류가 생긴 뒤 더한다.
+  - 무인 합성 계정(`SYNTHETIC_UNATTENDED`, 배포 smoke·cron)은 gate 판정에서 빠져 재동의 필요 판이 시행돼도 표시되지 않는다. Owner 점검 합성 계정(`SYNTHETIC_OWNER_CHECK`)은 회원처럼 gate에 남아 동의한다.
 
 ### Verification code/proof ACID baseline
 
@@ -321,3 +321,4 @@
 | 2026-12-08 | `AU-R98`에 가입 재제출 예외를 더했다. 그 메일로 인증된 proof가 쓸 수 없게 됐고 그 메일 계정이 있으면(다른 탭이나 같은 proof의 동시 제출이 먼저 가입을 끝냄) 인증을 다시 요구하는 대신 `AUTH_EMAIL_ALREADY_REGISTERED`로 답한다(Owner 확인)                                                                                                                                                                                                                              | Auth 제품 완성                  |
 | 2026-12-08 | 세션 기기 목록 규칙 `AU-R155`(client 종류·기기 이름·마지막 사용 시각, 기기 목록과 다른 기기 종료, 한 회원의 모든 session 종료 command)를 더하고 `AU-R50` protected route 목록과 `AU-R106`의 `auth:session:revoke:self` 쓰임을 고쳤다(Owner 확인)                                                                                                                                                                                                                        |
 | 2026-12-08 | 재동의 gate 규칙 `AU-R156`(로그인·갱신 때 판정해 session에 표시, 시행 시각 뒤 첫 요청에서 다시 판정, 허용 목록 밖 403, 동의 뒤 표시 지움)을 더했다. 재동의 필요 판 승인의 회원 0명 검사는 이 gate로 거뒀다(Owner 확인)                                                                                                                                                                                                                                                  |
+| 2026-12-12 | `AU-R40`·`AU-R46`의 옛 상태 어휘(active/deleted/retained/blocked)를 계정 상태 값으로 고쳤다. 일시정지(DB 시각이 끝 시각 전이거나 끝 시각 없음)·영구정지 계정은 비밀번호가 맞을 때만 로그인 제한 code와 상태·끝 시각을 받고, session 확인·갱신은 session 행을 폐기하지 않고 거부한다. 탈퇴는 상태 값이 아니라 탈퇴 시각이 가르며 없는 계정과 같다. `AU-R156`에서 무인 합성 계정을 gate 판정에서 뺐다(Owner 확인)                                                         |

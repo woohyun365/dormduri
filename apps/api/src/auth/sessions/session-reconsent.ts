@@ -11,12 +11,30 @@ export interface SessionReconsentGate {
   readonly reconsentCheckAt: Date | null;
 }
 
-/** Runs the legal pending check for the member at `now` (the database clock). */
+/** The gate reads the account kind with the published legal versions and the account's consents. */
+export type SessionReconsentReadClient = LegalReconsentReadClient &
+  Pick<Prisma.TransactionClient, 'userAccount'>;
+
+/** The gate of a session that is never held: nothing pending and no time to check again. */
+const UNGATED: SessionReconsentGate = { reconsentRequired: false, reconsentCheckAt: null };
+
+/**
+ * Runs the legal pending check for the account at `now` (the database clock). Unattended synthetic accounts (deploy
+ * smoke and cron) are left out, so a version that asks again does not fail them; the Owner check account stays in
+ * and consents like a member (D-AST5, catalog VO-15).
+ */
 export async function evaluateSessionReconsent(
-  client: LegalReconsentReadClient,
+  client: SessionReconsentReadClient,
   userId: string,
   now: Date,
 ): Promise<SessionReconsentGate> {
+  const account = await client.userAccount.findUnique({
+    where: { id: userId },
+    select: { kind: true },
+  });
+  if (account?.kind === 'SYNTHETIC_UNATTENDED') {
+    return UNGATED;
+  }
   const gate = await readLegalReconsentGate(client, userId, now);
   return { reconsentRequired: gate.pending, reconsentCheckAt: gate.nextCheckAt };
 }

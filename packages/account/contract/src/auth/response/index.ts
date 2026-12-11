@@ -3,6 +3,8 @@ export type { GenericErrorResponse } from './base.js';
 export {
   AUTH_RESET_RESTART_REQUIRED_CODE,
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
+  AUTH_ACCOUNT_RESTRICTED_CODE,
+  accountRestrictionSchema,
   loginResponseSchema,
   verifyCodeResponseSchema,
   verifySignupCodeTransportResponseSchema,
@@ -21,6 +23,7 @@ export {
   renewSessionResponseSchema,
 } from './auth.js';
 export type {
+  AccountRestriction,
   LoginResponse,
   VerifyCodeResponse,
   VerifySignupCodeTransportResponse,

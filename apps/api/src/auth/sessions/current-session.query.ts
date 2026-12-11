@@ -18,6 +18,10 @@ import {
 import { parseOpaqueToken } from './opaque-token.js';
 import { AuthSessionRepository } from './auth-session.repository.js';
 import { isReconsentCheckDue, resolveSessionRejectionReason } from './session-lifecycle.policy.js';
+import {
+  resolveAccountRestriction,
+  type AccountRestrictionState,
+} from './account-restriction.policy.js';
 
 interface AuthenticatedSessionRef {
   userId: string;
@@ -49,6 +53,8 @@ const SESSION_REJECTION_REASON_MAP = {
   session_expired: 'SESSION_EXPIRED',
   deleted_user: 'ACCOUNT_DELETED',
   account_identity_incomplete: 'ACCOUNT_IDENTITY_INCOMPLETE',
+  // The session row stays (B-PR5-Q6): it opens again once the suspension ends, so the client reads it as signed out.
+  account_restricted: 'SESSION_REVOKED',
 } as const satisfies Record<string, ApiSessionRejectionReason>;
 
 @Injectable()
@@ -124,7 +130,9 @@ export class CurrentSessionQuery {
       parsedAccessToken.tokenHash,
     );
 
-    const rejectedReason = resolveSessionRejectionReason(session);
+    const rejectedReason =
+      resolveSessionRejectionReason(session) ??
+      (await this.resolveAccountRestrictionReason(session));
     if (rejectedReason) {
       await this.recordOpaqueTransportRejected('access', rejectedReason, requestContext, {
         sessionId: parsedAccessToken.sessionId,
@@ -165,6 +173,23 @@ export class CurrentSessionQuery {
         },
       },
     };
+  }
+
+  /**
+   * A suspended or banned account's sessions are refused while the restriction lasts by the database clock, the same
+   * judgment as sign-in (D-AST14). Only an account that is not active reads the clock.
+   */
+  private async resolveAccountRestrictionReason(
+    session: { user: AccountRestrictionState } | null,
+  ): Promise<'account_restricted' | null> {
+    if (!session || session.user.status === 'ACTIVE') {
+      return null;
+    }
+    const restriction = resolveAccountRestriction(
+      session.user,
+      await this.repository.getDatabaseNow(),
+    );
+    return restriction ? 'account_restricted' : null;
   }
 
   private async recordOpaqueTransportRejected(
