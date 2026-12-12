@@ -17,5 +17,5 @@ export const sessionRecoveryCopy = {
   // While the check runs: the button's words, and the sentence a screen reader hears.
   checking: '확인하고 있어요',
   checkingStatus: '로그인 상태를 다시 확인하고 있어요.',
-  failedAgain: '아직 확인하지 못했어요. 잠시 후 다시 확인해 주세요.',
+  failedAgain: '아직 확인하지 못했어요.',
 } as const;
