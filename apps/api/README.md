@@ -195,6 +195,10 @@ Runtime emit은 `nest-cli.json`과 `.swcrc`가 소유하는 ESM SWC builder를 �
 `pnpm api:check`와 CI static gate의 TypeScript `noEmit` 검증을 제거하지 않는다. Production build는 test source와 declaration을
 emit하지 않으며 `dist/main.js`, source map, decorator metadata를 보존한다.
 
+운영 시작 명령은 `start:prod`와 image CMD가 같은 `node --import ./dist/instrument.js dist/main.js`다. `dist/instrument.js`는 Sentry DSN이
+있을 때만 SDK를 켜고, 다른 module보다 먼저 실려야 한다. Image build는 `dist`에 debug ID를 넣은 뒤 source map을 실행 image에서
+지우고, 지운 map과 같은 JS는 `docker build --target source-maps --output <디렉터리>`로 꺼낸다.
+
 ### 6-1. 최소 실행 확인
 
 ```bash

@@ -7,6 +7,7 @@ import {
   resolveAuthCookieNames,
 } from '@/config/auth-cookie.config';
 import { normalizeWebRuntimeMode, type WebRuntimeMode } from '@/config/env';
+import { withBffSpan } from '@/observability/sentry/bff-span';
 
 export {
   AUTH_COOKIE_NAME,
@@ -82,22 +83,24 @@ export function setAuthTransportCookies(
   },
   runtimeMode: WebRuntimeMode = normalizeWebRuntimeMode(process.env.NODE_ENV),
 ) {
-  const cookieNames = getAuthCookieNames(runtimeMode);
-  setAuthCookie(response, input.accessToken, runtimeMode);
+  withBffSpan({ name: 'bff.session_cookie', operation: 'auth.cookie.set' }, () => {
+    const cookieNames = getAuthCookieNames(runtimeMode);
+    setAuthCookie(response, input.accessToken, runtimeMode);
 
-  if (input.renewalToken) {
-    setAuthRenewalCookie(response, input.renewalToken, input.rememberMe, runtimeMode);
-    return;
-  }
+    if (input.renewalToken) {
+      setAuthRenewalCookie(response, input.renewalToken, input.rememberMe, runtimeMode);
+      return;
+    }
 
-  response.cookies.set({
-    name: cookieNames.renewal,
-    value: '',
-    httpOnly: true,
-    secure: runtimeMode === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
+    response.cookies.set({
+      name: cookieNames.renewal,
+      value: '',
+      httpOnly: true,
+      secure: runtimeMode === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+    });
   });
 }
 
@@ -105,23 +108,25 @@ export function clearAuthCookie(
   response: NextResponse,
   runtimeMode: WebRuntimeMode = normalizeWebRuntimeMode(process.env.NODE_ENV),
 ) {
-  const cookieNames = getAuthCookieNames(runtimeMode);
-  response.cookies.set({
-    name: cookieNames.access,
-    value: '',
-    httpOnly: true,
-    secure: runtimeMode === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
-  });
-  response.cookies.set({
-    name: cookieNames.renewal,
-    value: '',
-    httpOnly: true,
-    secure: runtimeMode === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
+  withBffSpan({ name: 'bff.session_cookie', operation: 'auth.cookie.clear' }, () => {
+    const cookieNames = getAuthCookieNames(runtimeMode);
+    response.cookies.set({
+      name: cookieNames.access,
+      value: '',
+      httpOnly: true,
+      secure: runtimeMode === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+    });
+    response.cookies.set({
+      name: cookieNames.renewal,
+      value: '',
+      httpOnly: true,
+      secure: runtimeMode === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+    });
   });
 }

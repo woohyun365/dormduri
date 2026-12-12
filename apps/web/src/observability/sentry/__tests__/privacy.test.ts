@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  scrubSentryBreadcrumb,
-  scrubSentryErrorEvent,
-  scrubSentrySpan,
-  scrubSentryTransaction,
-} from '../privacy';
+import { scrubSentryBreadcrumb, scrubSentryErrorEvent } from '../privacy';
+import { scrubSentrySpan } from '../span-privacy';
 
 describe('Sentry privacy scrub', () => {
   it('identity, request, form content를 제거하고 stack 위치만 유지한다', () => {
@@ -68,33 +64,23 @@ describe('Sentry privacy scrub', () => {
     });
   });
 
-  it('transaction과 span에서 raw path와 data를 제거한다', () => {
-    const transaction = scrubSentryTransaction({
-      type: 'transaction',
-      transaction: '/signup?email=private',
-      request: { url: '/signup?email=private' },
-      spans: [
-        {
-          span_id: 'a'.repeat(16),
-          trace_id: 'b'.repeat(32),
-          start_timestamp: 1,
-          description: '/signup?email=private',
-          data: { email: 'private' },
-        },
-      ],
-    });
-    expect(transaction.transaction).toBe('signup');
-    expect(transaction.request).toBeUndefined();
-    expect(transaction.spans?.[0]?.data).toEqual({});
-
+  it('span에서 raw path와 허용하지 않은 attribute를 제거한다', () => {
     const span = scrubSentrySpan({
       span_id: 'a'.repeat(16),
       trace_id: 'b'.repeat(32),
       start_timestamp: 1,
-      description: '/private',
-      data: { token: 'secret' },
+      name: '/signup?email=private',
+      is_segment: true,
+      status: 'ok',
+      attributes: {
+        'sentry.op': 'pageload',
+        'url.path': '/signup',
+        'url.full': 'https://app.example.com/signup?email=private',
+        email: 'private',
+      },
     });
-    expect(span).toMatchObject({ data: {} });
-    expect(span).not.toHaveProperty('description');
+
+    expect(span.name).toBe('signup');
+    expect(span.attributes).toEqual({ 'sentry.op': 'pageload' });
   });
 });
