@@ -250,7 +250,7 @@ overrides:
   '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.8
   '@swc/cli>minimatch': 11.0.12
   '@nestjs/cli>minimatch': 11.0.11
-  nx>minimatch: 11.0.10
+  nx>minimatch: 11.0.12
   '@sentry/bundler-plugins>rollup': '-'
   '@sentry/bundler-plugins>webpack': '-'
 
@@ -13661,7 +13661,7 @@ snapshots:
       lines-and-columns: 2.0.3
       log-symbols: 4.1.0
       mimic-fn: 2.1.0
-      minimatch: 11.0.10
+      minimatch: 11.0.12
       minimist: 1.2.8
       npm-run-path: 4.0.1
       once: 1.4.0
