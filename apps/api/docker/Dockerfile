@@ -66,6 +66,14 @@ RUN pnpm --dir apps/api exec tsc -p ../../packages/profile/util/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/shared/tsconfig.json
 # END workspace compile (api)
 RUN pnpm --dir apps/api exec nest build
+# 오류 위치를 되살릴 source map과 실행 JS를 debug ID로 잇는다. 둘을 함께 /workspace/source-maps에 남기고 실행 image가 가져갈
+# dist에서는 `.map`을 지운다. CLI는 이 단계에서 외부로 아무것도 보내지 않는다(사용 통계와 새 판 확인을 끈다).
+RUN SENTRY_CLI_NO_TELEMETRY=1 SENTRY_CLI_NO_UPDATE_CHECK=1 \
+  pnpm --dir apps/api exec sentry-cli sourcemap inject dist > /dev/null \
+  && cp -R apps/api/dist /workspace/source-maps \
+  && find apps/api/dist -name '*.map' -delete \
+  && remaining=$(find apps/api/dist -name '*.map') \
+  && test -z "$remaining"
 RUN pnpm deploy --legacy --filter api --prod /workspace/runtime
 
 # migrate target(D-AB10)이 쓰는 prisma CLI tree. `packages/database`의 devDependency(prisma CLI)를 포함한다.
@@ -104,6 +112,11 @@ COPY --from=rds-ca --chmod=0444 /rds-ca/root.pem /etc/dormduri/rds-ca/root.pem
 USER dormduri
 ENTRYPOINT ["/app/migrate-entrypoint.sh"]
 
+# 오류 추적 서비스에 올릴 source map과 debug ID가 든 JS만 담는 내보내기 target(`--target source-maps --output <디렉터리>`).
+# 실행 image에는 들어가지 않는다.
+FROM scratch AS source-maps
+COPY --from=build /workspace/source-maps /
+
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production
 ENV PORT=4000
@@ -126,8 +139,11 @@ COPY --chown=dormduri:dormduri apps/api/docker/healthcheck.sh ./healthcheck.sh
 COPY --chown=dormduri:dormduri apps/api/docker/env.manifest.json ./env.manifest.json
 COPY --from=rds-ca --chmod=0444 /rds-ca/root.pem /etc/dormduri/rds-ca/root.pem
 RUN chmod +x ./entrypoint.sh ./healthcheck.sh
+# 오류 event에 붙는 배포 식별자. build와 migrate의 cache를 깨지 않게 이 stage의 끝에만 둔다.
+ARG SENTRY_RELEASE=development
+ENV SENTRY_RELEASE=${SENTRY_RELEASE}
 USER dormduri
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["./healthcheck.sh"]
 ENTRYPOINT ["./entrypoint.sh"]
-CMD ["node", "dist/main.js"]
+CMD ["node", "--import", "./dist/instrument.js", "dist/main.js"]

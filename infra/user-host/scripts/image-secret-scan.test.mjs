@@ -188,6 +188,8 @@ test('API image allowances hold only the listed package, file and kind together'
   const allowed = [
     ['credential in a URL', store('fast-uri', 'test/parse.test.js')],
     ['credential in a URL', store('@types/node', 'url.d.ts')],
+    ['credential in a URL', store('@sentry/conventions', 'dist/a.mjs')],
+    ['credential in a URL', store('sentry', 'dist/chunk.cjs')],
     [
       'credential in a URL',
       'app/packages/database/node_modules/.pnpm/prisma@7.10.1_x/node_modules/prisma/build/cli.js',
@@ -202,6 +204,8 @@ test('API image allowances hold only the listed package, file and kind together'
   const reported = [
     ['credential in a URL', store('fast-uri-fork', 'index.js')],
     ['private key', store('fast-uri', 'test/key.pem')],
+    ['credential in a URL', store('@sentry/node', 'build/cjs/index.js')],
+    ['private key', store('sentry', 'dist/chunk.cjs')],
     ['credential in a URL', 'node_modules/.pnpm/fast-uri@1.0.0/node_modules/fast-uri/index.js'],
     ['credential in a URL', 'app/dist/platform/database/other.js'],
     ['credential in a URL', 'app/src/platform/database/database.config.ts'],

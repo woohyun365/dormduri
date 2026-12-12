@@ -54,6 +54,11 @@ const API_IMAGE_PACKAGE_EXAMPLES = [
     '@prisma/query-plan-executor',
     '연결 문자열 형식 설명(`<user>`·`<host>` 자리표시)을 적는다',
   ],
+  [
+    'credential in a URL',
+    '@sentry/conventions',
+    'attribute 이름 목록의 설명이 message broker의 `localhost` 연결 예시를 적는다',
+  ],
   ['credential in a URL', '@types/node', 'URL type 문서 주석이 example host 예시를 적는다'],
   ['credential in a URL', 'fast-uri', 'URI parser 문서·test가 example host 예시를 적는다'],
   ['credential in a URL', 'pg-connection-string', 'README가 연결 문자열 형식 예시를 적는다'],
@@ -64,6 +69,11 @@ const API_IMAGE_PACKAGE_EXAMPLES = [
     'credential in a URL',
     'prisma',
     'CLI bundle이 도움말·오류 문구에 `localhost` 연결 예시를 적는다',
+  ],
+  [
+    'credential in a URL',
+    'sentry',
+    'CLI bundle이 URL attribute 설명의 `www.example.com` 예시를 담는다',
   ],
   ['credential in a URL', 'zod', 'URL 검사 test가 예시 URL을 적는다'],
 ];

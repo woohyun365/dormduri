@@ -170,6 +170,12 @@ catalogs:
     '@playwright/test':
       specifier: 1.65.2
       version: 1.65.2
+    '@sentry/cli':
+      specifier: 4.8.0
+      version: 4.8.0
+    '@sentry/nestjs':
+      specifier: 11.26.0
+      version: 11.26.0
     '@sentry/nextjs':
       specifier: 11.26.0
       version: 11.26.0
@@ -245,6 +251,8 @@ overrides:
   '@swc/cli>minimatch': 11.0.10
   '@nestjs/cli>minimatch': 11.0.11
   nx>minimatch: 11.0.10
+  '@sentry/bundler-plugins>rollup': '-'
+  '@sentry/bundler-plugins>webpack': '-'
 
 importers:
 
@@ -346,6 +354,9 @@ importers:
       '@repo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@sentry/nestjs':
+        specifier: 'catalog:'
+        version: 11.26.0(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3)
       cron:
         specifier: ^4.4.0
         version: 4.4.0
@@ -392,6 +403,9 @@ importers:
       '@repo/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
+      '@sentry/cli':
+        specifier: 'catalog:'
+        version: 4.8.0
       '@swc/cli':
         specifier: ^0.8.1
         version: 0.8.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(chokidar@5.0.0)(supports-color@7.2.0)
@@ -678,7 +692,7 @@ importers:
         version: link:../../packages/shared
       '@sentry/nextjs':
         specifier: 'catalog:'
-        version: 11.26.0(next@16.5.0(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.106.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
+        version: 11.26.0(next@16.5.0(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@tabler/icons-react':
         specifier: ^3.49.0
         version: 3.55.0(react@19.3.1)
@@ -3320,14 +3334,15 @@ packages:
   '@sentry/bundler-plugins@11.26.0':
     resolution: {integrity: sha512-9Be8xzHOvQJ/BdoGKZHoQPGg3g5sftg7XAZNEhLo9bP+HdsCdpoct1PAK7ajXIDyM/LOgprVASRNnJz5Qp+xKw==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
-    peerDependencies:
-      rollup: '>=3.2.0'
-      webpack: '>=5.1.0'
-    peerDependenciesMeta:
-      rollup:
-        optional: true
-      webpack:
-        optional: true
+
+  '@sentry/cli-sqlite-wasm@0.8.59':
+    resolution: {integrity: sha512-HIRpw5de8VcIpySK4nhkYCQgyGG6uT4LFaSLjExffzNS9Zpm8HJMQj7wzrgku6Y4J2fWFxGJeEE1TmLWpxWXiw==}
+    engines: {node: <22.15}
+
+  '@sentry/cli@4.8.0':
+    resolution: {integrity: sha512-1asM3YziFrAdG/Kc39047U4cELuUFkh9yGu7sY+vGnx3kkliiGchDi6lSVewRBpiJTqImTI7me7uOw5b0tv0Ww==}
+    engines: {node: '>=20.0'}
+    hasBin: true
 
   '@sentry/cloudflare@11.26.0':
     resolution: {integrity: sha512-KHmK0ofQxMmL+auhllON2QnTEFqI9b1Go92E4+GXhfXNDNShFUHT3FZDwzBp7crGMlg8htnSy6/CbF093uOYkQ==}
@@ -3358,6 +3373,13 @@ packages:
   '@sentry/feedback@11.26.0':
     resolution: {integrity: sha512-Nrgxv7Zqc2CKcJasJCdo1//Ke2DibsbzqJtgezXRj91WTVno1zuSbdJlQid3aETNjziWQq9GJ8rzIVCCtcMMBA==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
+
+  '@sentry/nestjs@11.26.0':
+    resolution: {integrity: sha512-B7c2eFTGWeF2yXcpn533JxMHMBCM0ZCvfF1yFaJ7GgfB+vP8JIsEaV8OC84iDG0kvg6GZBKfr49Q87VhTeSV0A==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
+    peerDependencies:
+      '@nestjs/common': ^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0
+      '@nestjs/core': ^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0
 
   '@sentry/nextjs@11.26.0':
     resolution: {integrity: sha512-G4jaxltU9qAbnO6BFUo+j18m2eigrV4FJsK4JaAtyoLio1aeIJoSBV/Xo6q6umiYfOOmFBHeaO+JH+cNSolyzQ==}
@@ -6267,6 +6289,9 @@ packages:
   node-releases@2.0.53:
     resolution: {integrity: sha512-D9UOmYG3UH1V+ENW56t5QXBwJw1YEY18ruVeus89Rw+SyIgjPkCO84bRzO3uNIYosJbNwiabWVn48o3uJLjxFQ==}
     engines: {node: '>=18'}
+
+  node-sqlite3-wasm@0.8.59:
+    resolution: {integrity: sha512-BsVATSCxLzgpdj6Ey6bZ72MzhkXTCPmb9aVCqyptiwRojo/hzCCoXILoU0SiU7av+iiSyLCTLsCrV96yNUf2/w==}
 
   normalize-url@8.1.1:
     resolution: {integrity: sha512-JYc0DPlpGWB40kH5g07gGTrYuMqV653k3uBKY6uITPWds3M0ov3GaWGp9lbE3Bzngx8+XkfzgvASb9vk9JDFXQ==}
@@ -9950,21 +9975,27 @@ snapshots:
       '@sentry/replay': 11.26.0
       '@sentry/replay-canvas': 11.26.0
 
-  '@sentry/bundler-plugins@11.26.0(rollup@4.62.4)(webpack@5.106.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))':
+  '@sentry/bundler-plugins@11.26.0':
     dependencies:
       '@sentry/core': 11.26.0
       glob: 14.0.8
       magic-string: 1.4.5
       oxc-parser: 0.152.0
       sentry: 0.50.0
-    optionalDependencies:
-      rollup: 4.62.4
-      webpack: 5.106.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34)
 
-  '@sentry/cloudflare@11.26.0(rollup@4.62.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.106.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))':
+  '@sentry/cli-sqlite-wasm@0.8.59':
+    dependencies:
+      node-sqlite3-wasm: 0.8.59
+    optional: true
+
+  '@sentry/cli@4.8.0':
+    optionalDependencies:
+      '@sentry/cli-sqlite-wasm': 0.8.59
+
+  '@sentry/cloudflare@11.26.0(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@opentelemetry/api': 1.9.1
-      '@sentry/bundler-plugins': 11.26.0(rollup@4.62.4)(webpack@5.106.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
+      '@sentry/bundler-plugins': 11.26.0
       '@sentry/conventions': 0.38.0
       '@sentry/core': 11.26.0
       '@sentry/opentelemetry': 11.26.0(@opentelemetry/api@1.9.1)
@@ -9972,9 +10003,6 @@ snapshots:
       magic-string: 0.30.21
     optionalDependencies:
       vite: 8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
-    transitivePeerDependencies:
-      - rollup
-      - webpack
 
   '@sentry/conventions@0.38.0': {}
 
@@ -9986,16 +10014,25 @@ snapshots:
     dependencies:
       '@sentry/core': 11.26.0
 
-  '@sentry/nextjs@11.26.0(next@16.5.0(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.106.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))':
+  '@sentry/nestjs@11.26.0(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.3)':
+    dependencies:
+      '@nestjs/common': 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core': 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/websockets@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@sentry/conventions': 0.38.0
+      '@sentry/core': 11.26.0
+      '@sentry/node': 11.26.0
+      '@sentry/server-utils': 11.26.0
+
+  '@sentry/nextjs@11.26.0(next@16.5.0(@babel/core@7.29.17(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))':
     dependencies:
       '@opentelemetry/api': 1.9.1
       '@rollup/plugin-commonjs': 28.0.1(rollup@4.62.4)
       '@sentry/browser-utils': 11.26.0
-      '@sentry/bundler-plugins': 11.26.0(rollup@4.62.4)(webpack@5.106.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
-      '@sentry/cloudflare': 11.26.0(rollup@4.62.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(webpack@5.106.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
+      '@sentry/bundler-plugins': 11.26.0
+      '@sentry/cloudflare': 11.26.0(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@sentry/conventions': 0.38.0
       '@sentry/core': 11.26.0
-      '@sentry/node': 11.26.0(rollup@4.62.4)(webpack@5.106.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
+      '@sentry/node': 11.26.0
       '@sentry/opentelemetry': 11.26.0(@opentelemetry/api@1.9.1)
       '@sentry/react': 11.26.0(react@19.3.1)
       '@sentry/server-runtime-injection': 11.26.0
@@ -10009,21 +10046,17 @@ snapshots:
       - react
       - react-router
       - vite
-      - webpack
       - wrangler
 
-  '@sentry/node@11.26.0(rollup@4.62.4)(webpack@5.106.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))':
+  '@sentry/node@11.26.0':
     dependencies:
       '@opentelemetry/api': 1.9.1
-      '@sentry/bundler-plugins': 11.26.0(rollup@4.62.4)(webpack@5.106.2(@swc/core@1.16.30(@swc/helpers@0.5.24))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.34))
+      '@sentry/bundler-plugins': 11.26.0
       '@sentry/conventions': 0.38.0
       '@sentry/core': 11.26.0
       '@sentry/opentelemetry': 11.26.0(@opentelemetry/api@1.9.1)
       '@sentry/server-runtime-injection': 11.26.0
       '@sentry/server-utils': 11.26.0
-    transitivePeerDependencies:
-      - rollup
-      - webpack
 
   '@sentry/opentelemetry@11.26.0(@opentelemetry/api@1.9.1)':
     dependencies:
@@ -13545,6 +13578,9 @@ snapshots:
       skin-tone: 2.0.0
 
   node-releases@2.0.53: {}
+
+  node-sqlite3-wasm@0.8.59:
+    optional: true
 
   normalize-url@8.1.1: {}
 

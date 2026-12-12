@@ -61,8 +61,10 @@
       "name": "brace-expansion",
       "owner": "lint-and-build",
       "parent": "minimatch via ESLint/Nest CLI/@swc/cli/Sentry bundler plugins",
-      "classification": "build-only",
-      "action": "toolchain-remediation"
+      "classification": "shipped-not-called",
+      "action": "artifact-remediation",
+      "mitigation": "brace-expansion reaches the API image only under @sentry/node > @sentry/bundler-plugins > glob > minimatch. The API imports @sentry/nestjs, whose runtime entry never loads the bundler plugins, so no pattern is expanded there; the other parents run only in development and builds.",
+      "revisit": "Recheck when @sentry/node drops the bundler plugins or loads them at runtime."
     },
     {
       "name": "cross-spawn",
@@ -113,10 +115,10 @@
     {
       "name": "glob",
       "owner": "web-build",
-      "parent": "@sentry/bundler-plugins via @sentry/nextjs, and the Storybook React docgen plugin",
-      "classification": "build-only",
-      "action": "toolchain-remediation",
-      "mitigation": "@sentry/bundler-plugins 11 declares glob ^14.0.6, so it resolves a fixed release by itself. The docgen plugin 0.7 that Storybook 10.6 declares takes ^13.0.1, while GHSA-qxr8-q827-836c is fixed only in 14.0.6, so a bounded override (@joshwooding/vite-plugin-react-docgen-typescript>glob) resolves 14.0.6 or newer for that parent only. The docgen plugin calls globSync() with cwd, ignore and nodir; with those options glob 13.0.7 and 14.0.6 return the same files on a Web build output, and both Storybook configs keep the react-docgen default, so the call does not run. The Sentry plugin runs at build time over the Web build output. glob is absent from every production artifact.",
+      "parent": "@sentry/bundler-plugins via @sentry/nextjs and @sentry/nestjs, and the Storybook React docgen plugin",
+      "classification": "shipped-not-called",
+      "action": "artifact-remediation",
+      "mitigation": "@sentry/bundler-plugins 11 declares glob ^14.0.6, so it resolves a fixed release by itself. The docgen plugin 0.7 that Storybook 10.6 declares takes ^13.0.1, while GHSA-qxr8-q827-836c is fixed only in 14.0.6, so a bounded override (@joshwooding/vite-plugin-react-docgen-typescript>glob) resolves 14.0.6 or newer for that parent only. The docgen plugin calls globSync() with cwd, ignore and nodir; with those options glob 13.0.7 and 14.0.6 return the same files on a Web build output, and both Storybook configs keep the react-docgen default, so the call does not run. The Sentry plugin runs at build time over the Web build output. The API image also carries glob, because @sentry/node declares the bundler plugins as a dependency, but the runtime entry that the API imports never loads them.",
       "revisit": "Remove the docgen override when @storybook/react-vite declares the docgen plugin 0.9.1 or newer (no glob) or drops it (the 11.0 prereleases do). Before the override moves to a new glob major, compare the docgen plugin's results with its real options on a Web build output again."
     },
     {
@@ -153,9 +155,9 @@
       "name": "minimatch",
       "owner": "api-build-and-web-build",
       "parent": "@swc/cli via Nest SWC builds, the Nest CLI, Nx, ESLint 10 with @eslint/config-array and typescript-estree, and glob 14",
-      "classification": "build-only",
-      "action": "toolchain-remediation",
-      "mitigation": "Two advisories cover the 11.x line: GHSA-g3hv-75wg-m249 (below 11.0.1) and GHSA-3924-r96c-gp9w (11.0.6 to 11.0.9, fixed in 11.0.10). @swc/cli 0.8.2, the latest, declares minimatch ^9.0.3, so a bounded override (@swc/cli>minimatch) resolves 11.0.10. @swc/cli calls only the named minimatch(filename, pattern) export, which minimatch 11 keeps, and only in watch mode (nest start --watch applies the nest-cli.json ignore list through chokidar) and for --only, which neither API uses; nest build hands ignore to tinyglobby and calls minimatch 0 times. The Nest CLI 12.0.15 and Nx 24.1 pin 11.0.9 and 11.0.8 exactly, and their latest releases keep those pins, so bounded overrides (@nestjs/cli>minimatch, nx>minimatch) resolve 11.0.10, a patch release inside the same 11.0 line. ESLint 10, @eslint/config-array, typescript-estree and glob 14 declare ^11.0.1 to ^11.0.5 and resolve 11.0.10 after a lockfile re-resolution, and the ESLint plugins resolve 3.1.5. minimatch is absent from every production artifact.",
+      "classification": "shipped-not-called",
+      "action": "artifact-remediation",
+      "mitigation": "Two advisories cover the 11.x line: GHSA-g3hv-75wg-m249 (below 11.0.1) and GHSA-3924-r96c-gp9w (11.0.6 to 11.0.9, fixed in 11.0.10). @swc/cli 0.8.2, the latest, declares minimatch ^9.0.3, so a bounded override (@swc/cli>minimatch) resolves 11.0.10. @swc/cli calls only the named minimatch(filename, pattern) export, which minimatch 11 keeps, and only in watch mode (nest start --watch applies the nest-cli.json ignore list through chokidar) and for --only, which neither API uses; nest build hands ignore to tinyglobby and calls minimatch 0 times. The Nest CLI 12.0.15 and Nx 24.1 pin 11.0.9 and 11.0.8 exactly, and their latest releases keep those pins, so bounded overrides (@nestjs/cli>minimatch, nx>minimatch) resolve 11.0.10, a patch release inside the same 11.0 line. ESLint 10, @eslint/config-array, typescript-estree and glob 14 declare ^11.0.1 to ^11.0.5 and resolve 11.0.10 after a lockfile re-resolution, and the ESLint plugins resolve 3.1.5. The API image carries minimatch only under glob 14 of the Sentry bundler plugins, which the runtime entry that the API imports never loads.",
       "revisit": "Remove @swc/cli>minimatch when @swc/cli declares minimatch 11.0.1 or newer, and compare the watch ignore verdicts of both API sources again; remove @nestjs/cli>minimatch and nx>minimatch when those parents declare minimatch 11.0.10 or newer; recheck if a build or watch input accepts untrusted glob patterns."
     },
     {

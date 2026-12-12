@@ -120,7 +120,7 @@
       "description": "Group Sentry minor/patch updates so every Sentry package stays on one SDK release.",
       "matchManagers": ["npm"],
       "matchUpdateTypes": ["minor", "patch"],
-      "matchPackageNames": ["@sentry/nextjs"],
+      "matchPackageNames": ["@sentry/cli", "@sentry/nestjs", "@sentry/nextjs"],
       "groupName": "sentry",
       "groupSlug": "sentry"
     },

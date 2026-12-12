@@ -4,6 +4,8 @@
     "catalogPackages": [
       "@eslint/js",
       "@playwright/test",
+      "@sentry/cli",
+      "@sentry/nestjs",
       "@sentry/nextjs",
       "@storybook/addon-docs",
       "@storybook/nextjs-vite",
@@ -97,6 +99,8 @@
       "@joshwooding/vite-plugin-react-docgen-typescript>glob",
       "@nestjs/cli>minimatch",
       "@prisma/config>effect",
+      "@sentry/bundler-plugins>rollup",
+      "@sentry/bundler-plugins>webpack",
       "@swc/cli>minimatch",
       "esbuild",
       "nx>minimatch",
@@ -137,7 +141,7 @@
       "sonner",
       "tailwindcss"
     ],
-    "sentry": ["@sentry/nextjs"],
+    "sentry": ["@sentry/cli", "@sentry/nestjs", "@sentry/nextjs"],
     "web-test-storybook": [
       "@axe-core/playwright",
       "@babel/core",
