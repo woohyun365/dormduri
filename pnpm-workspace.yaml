@@ -51,7 +51,7 @@ overrides:
   # --only; nest build hands ignore to tinyglobby. The regression is the watch ignore
   # verdicts for both API sources under the old and new minimatch. Remove it when
   # @swc/cli declares minimatch 11.0.1 or newer.
-  '@swc/cli>minimatch': 11.0.10
+  '@swc/cli>minimatch': 11.0.12
   # Nx 24.1 and the Nest CLI 12.0.15 pin minimatch exactly (11.0.8 and 11.0.9), inside the
   # GHSA-3924-r96c-gp9w range that 11.0.10 fixes, and their latest releases keep those pins.
   # Both run only in development (Nx task graph and affected, nest build and start), never in
