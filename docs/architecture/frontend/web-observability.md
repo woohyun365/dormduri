@@ -2,14 +2,14 @@
 
 ## 목적
 
-Web 운영 관측성은 Landing, Auth, Main에서 발생하는 예상하지 못한 오류와 실제 사용자 성능, BFF 신뢰성을 확인하기 위한 운영 데이터만 소유한다. 제품 기능 사용 분석, 사용자 funnel, Session Replay, DOM autocapture는 이 경계에 포함하지 않는다. Landing 방문 통계(Cloudflare Web Analytics)도 이 경계 밖이며 목적·항목·수탁자는 결정 기록 [`sec.privacy.landing-visit-analytics`](../decisions/security-privacy.md#secprivacylanding-visit-analytics)이, 보존은 [data-retention.md DR-R2](../../policies/data-retention.md)가 소유한다.
+Web 운영 관측성은 Landing, Auth, Main에서 발생하는 예상하지 못한 오류와 실제 사용자 성능, BFF 신뢰성을 확인하기 위한 운영 데이터만 소유한다. 제품 기능 사용 분석, 사용자 funnel, Session Replay, DOM autocapture는 이 경계에 포함하지 않는다. 예외로 가입·로그인·비밀번호 변경 여정은 단계별 익명 집계 counter와 이름·결과 종류·시간만 담은 FE 동작 표본 span만 둔다([operational-observability.md OO-R2·OO-R3](../../policies/operational-observability.md)). Landing 방문 통계(Cloudflare Web Analytics)도 이 경계 밖이며 목적·항목·수탁자는 결정 기록 [`sec.privacy.landing-visit-analytics`](../decisions/security-privacy.md#secprivacylanding-visit-analytics)이, 보존은 [data-retention.md DR-R2](../../policies/data-retention.md)가 소유한다.
 
 ## 책임 분리
 
 | owner              | 실행 위치                                                                    | 책임                                                                                                            | 저장·조회                                 |
 | ------------------ | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | Sentry runtime     | `instrumentation-client.ts`, `instrumentation.ts`, `observability/sentry/**` | client/server/edge unexpected exception, release, scrubbed stack                                                | managed Sentry project                    |
-| Sentry performance | `@sentry/nextjs` tracing                                                     | sampled page/navigation performance와 Core Web Vitals                                                           | managed Sentry project                    |
+| Sentry performance | `@sentry/nextjs` tracing                                                     | 요청(page load·navigation·fetch)·FE 동작·BFF 내부 표본 span과 Core Web Vitals                                   | managed Sentry project                    |
 | Local diagnostics  | `observability/operational/**`, `observability/web-vitals/**`                | test·Storybook·local recording/debug                                                                            | memory/console only                       |
 | BFF reliability    | `app/api/_bff/reliability.ts`                                                | operation, outcome, status class, duration, correlation structured log                                          | container stdout → Alloy → Loki → Grafana |
 | Legal last success | `legal/api/legal-document.server.ts`                                         | 마지막 성공본으로 답한 요청·남기지 못한 응답의 structured log(endpoint, kind, 판 key, 확인 시각·쓰기 오류 code) | container stdout → Alloy → Loki → Grafana |
@@ -20,10 +20,10 @@ Sentry SDK 직접 import는 `observability/sentry/**`와 Next instrumentation �
 
 ### Sentry에 허용
 
-- exception type, handled 여부, scrub된 stack의 파일·함수·줄·열
+- exception type, handled 여부, scrub된 stack의 파일·함수·줄·열, source map을 찾는 debug ID 목록, trace context(trace·span id)
 - bounded `routeGroup`, `deviceClass`, `runtime`, `source`, `recoveryAction`
 - immutable release, `local|preview|production` environment
-- sampled transaction과 Web Vitals 성능 값
+- 표본 span의 이름·결과 종류·시간과 Web Vitals 성능 값
 
 ### Sentry에 금지
 
@@ -34,7 +34,7 @@ Sentry SDK 직접 import는 `observability/sentry/**`와 Next instrumentation �
 - profile, intro, chat, support/report 본문
 - console argument, Session Replay, DOM/heatmap autocapture
 
-Stack은 symbolication에 필요한 위치 필드만 유지하고 source context·local variable은 제거한다. `sendDefaultPii`는 비활성화하고 user identity를 설정하지 않는다.
+Stack은 symbolication에 필요한 위치 필드만 유지하고 source context·local variable은 제거한다. `dataCollection`의 범주는 모두 명시해 끄고, SDK가 범주를 더하면 build가 실패한다. User identity를 설정하지 않으며 접속 IP를 추정하지 않게 한다.
 
 ## Route와 device dimension
 
@@ -50,8 +50,8 @@ Raw pathname, query, hash, path parameter를 transaction name이나 tag로 사�
 - App Router route/global error boundary만 복구 metadata를 포함한 explicit capture를 수행한다.
 - 같은 `Error` instance의 explicit capture는 page lifecycle에서 한 번만 허용한다.
 - expected form/domain/BFF response error는 UI feedback owner가 처리하며 Sentry issue로 만들지 않는다.
-- production manual RUM external delivery는 두지 않는다. 기존 Web Vitals reporter는 local/test 진단 전용이다.
-- BFF expected outcome과 latency는 Loki가 소유하고, unexpected Next server exception만 Sentry가 소유한다.
+- production manual RUM external delivery는 두지 않는다. 여정의 익명 집계 counter와 FE 동작 표본 span만 예외다. 기존 Web Vitals reporter는 local/test 진단 전용이다.
+- BFF structured log(성공 25%·오류 100%)의 expected outcome·latency·request correlation은 Loki가 소유하고, BFF 내부 표본 span과 unexpected Next server exception은 Sentry가 소유한다.
 
 ## Sampling과 release
 

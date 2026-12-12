@@ -4,8 +4,8 @@
 
 Web 운영 관측은 두 개의 독립 owner로 운영한다.
 
-- Browser/Next unexpected exception과 performance: managed Sentry
-- BFF reliability: Next.js server structured stdout → `web` Docker service log → Alloy → Loki → Grafana
+- Browser/Next unexpected exception과 performance, BFF 내부 표본 span: managed Sentry
+- BFF reliability structured log: Next.js server structured stdout → `web` Docker service log → Alloy → Loki → Grafana
 
 제품 사용 분석과 Session Replay는 다루지 않는다. 현재 Sentry 설정·privacy·source-map 경계는 [web-sentry-managed-observability.md](./browser-sentry.md)를 따르고, 미래 배포 준비는 [web-sentry-managed-release-readiness.md](../../release/runbooks/components/web-sentry/readiness.md)에서 시작한다.
 

@@ -97,7 +97,6 @@
       "@joshwooding/vite-plugin-react-docgen-typescript>glob",
       "@nestjs/cli>minimatch",
       "@prisma/config>effect",
-      "@sentry/bundler-plugins>glob",
       "@swc/cli>minimatch",
       "esbuild",
       "nx>minimatch",
@@ -124,7 +123,6 @@
       "unplugin-swc"
     ],
     "web-framework": [
-      "@sentry/nextjs",
       "@tabler/icons-react",
       "@tailwindcss/postcss",
       "@types/react",
@@ -139,6 +137,7 @@
       "sonner",
       "tailwindcss"
     ],
+    "sentry": ["@sentry/nextjs"],
     "web-test-storybook": [
       "@axe-core/playwright",
       "@babel/core",

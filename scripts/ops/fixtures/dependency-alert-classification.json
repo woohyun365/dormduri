@@ -113,11 +113,11 @@
     {
       "name": "glob",
       "owner": "web-build",
-      "parent": "@sentry/bundler-plugins via @sentry/nextjs 10, and the Storybook React docgen plugin",
+      "parent": "@sentry/bundler-plugins via @sentry/nextjs, and the Storybook React docgen plugin",
       "classification": "build-only",
       "action": "toolchain-remediation",
-      "mitigation": "Neither parent admits a fixed glob: @sentry/bundler-plugins 10.78.0, the last 10.x, declares ^13.0.6, and the docgen plugin 0.7 that Storybook 10.6 declares takes ^13.0.1, while GHSA-qxr8-q827-836c is fixed only in 14.0.6. Bounded overrides (@sentry/bundler-plugins>glob, @joshwooding/vite-plugin-react-docgen-typescript>glob) resolve 14.0.6 for those two parents only. The Sentry plugin calls glob() with the @sentry/nextjs 10 source map options (absolute distDir assets, ignore and delete patterns) and the docgen plugin calls globSync() with cwd, ignore and nodir; with those options both return the same files under 13.0.7 and 14.0.6 on a Web build output. With upload off, every Web build still runs the Sentry after-compile delete glob over the .next/static source map patterns and finds no maps; the upload glob runs only when the release env flags are all set, and both Storybook configs keep the react-docgen default, so the docgen call does not run. glob is absent from every production artifact.",
-      "revisit": "Remove the Sentry override when the Web moves to @sentry/nextjs 11 (#758; @sentry/bundler-plugins 11 declares glob ^14.0.3), and the docgen override when @storybook/react-vite declares the docgen plugin 0.9.1 or newer (no glob) or drops it (the 11.0 prereleases do). Before either override moves to a new glob major, compare both callers' results with their real options on a Web build output again."
+      "mitigation": "@sentry/bundler-plugins 11 declares glob ^14.0.6, so it resolves a fixed release by itself. The docgen plugin 0.7 that Storybook 10.6 declares takes ^13.0.1, while GHSA-qxr8-q827-836c is fixed only in 14.0.6, so a bounded override (@joshwooding/vite-plugin-react-docgen-typescript>glob) resolves 14.0.6 or newer for that parent only. The docgen plugin calls globSync() with cwd, ignore and nodir; with those options glob 13.0.7 and 14.0.6 return the same files on a Web build output, and both Storybook configs keep the react-docgen default, so the call does not run. The Sentry plugin runs at build time over the Web build output. glob is absent from every production artifact.",
+      "revisit": "Remove the docgen override when @storybook/react-vite declares the docgen plugin 0.9.1 or newer (no glob) or drops it (the 11.0 prereleases do). Before the override moves to a new glob major, compare the docgen plugin's results with its real options on a Web build output again."
     },
     {
       "name": "hono",

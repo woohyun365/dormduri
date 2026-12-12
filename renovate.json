@@ -99,7 +99,6 @@
       "matchManagers": ["npm"],
       "matchUpdateTypes": ["minor", "patch"],
       "matchPackageNames": [
-        "@sentry/nextjs",
         "@tabler/icons-react",
         "@tailwindcss/postcss",
         "@types/react",
@@ -116,6 +115,14 @@
       ],
       "groupName": "web-framework",
       "groupSlug": "web-framework"
+    },
+    {
+      "description": "Group Sentry minor/patch updates so every Sentry package stays on one SDK release.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchPackageNames": ["@sentry/nextjs"],
+      "groupName": "sentry",
+      "groupSlug": "sentry"
     },
     {
       "description": "Group compatible Web test and Storybook minor/patch updates.",

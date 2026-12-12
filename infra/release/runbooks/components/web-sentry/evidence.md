@@ -84,12 +84,12 @@ release의 최종 `GO`를 선언하지 않는다.
 
 ## Owner 분리 evidence
 
-| Check                             | 합격 기준               | Evidence identifier | Decision |
-| --------------------------------- | ----------------------- | ------------------- | -------- |
-| Browser/Next unexpected exception | Sentry에서만 조회       |                     | Pending  |
-| Sampled browser performance       | Sentry에서만 조회       |                     | Pending  |
-| Expected BFF outcome·latency      | Loki/Grafana에서만 조회 |                     | Pending  |
-| Product funnel                    | Sentry에 수집하지 않음  |                     | Pending  |
+| Check                                | 합격 기준                                                                                        | Evidence identifier | Decision |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------ | ------------------- | -------- |
+| Browser/Next unexpected exception    | Sentry에서만 조회                                                                                |                     | Pending  |
+| Sampled browser performance          | Sentry에서만 조회                                                                                |                     | Pending  |
+| BFF structured log의 outcome·latency | Loki/Grafana에서 조회하고 BFF 내부 표본 span은 Sentry에서 조회                                   |                     | Pending  |
+| Product funnel                       | Sentry에 수집하지 않음(FE 동작 표본 span은 funnel event가 아니고 여정 집계는 Prometheus counter) |                     | Pending  |
 
 ## Component 결과
 

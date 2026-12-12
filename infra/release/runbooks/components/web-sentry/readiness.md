@@ -136,8 +136,8 @@ Managed event 검색에서 다음 값이 없어야 한다.
 ### 8. Owner 중복 확인
 
 - Unexpected browser/Next exception과 sampled performance는 Sentry에서 조회한다.
-- Expected BFF outcome·latency·request correlation은 Loki/Grafana에서만 조회한다.
-- 제품 funnel이나 Main 기능 사용 분석을 Sentry event로 추가하지 않는다.
+- BFF structured log의 outcome·latency·request correlation은 Loki/Grafana에서 조회하고, BFF 내부 표본 span은 Sentry에서 조회한다.
+- 제품 funnel이나 Main 기능 사용 분석을 Sentry event로 추가하지 않는다. FE 동작 표본 span(이름·결과 종류·시간)은 funnel event가 아니고, 여정 집계는 Prometheus counter가 소유한다.
 
 ## Evidence 작성 규칙
 

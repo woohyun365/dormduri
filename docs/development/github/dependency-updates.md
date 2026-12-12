@@ -60,6 +60,7 @@ close하거나 본문을 재작성하지 않는다.
 | -------------------- | -------------------------------------------------------------- |
 | `lint-tooling`       | repository lint, formatter, compiler와 local developer tooling |
 | `web-framework`      | Web framework, rendering과 browser UI runtime                  |
+| `sentry`             | Sentry SDK와 source map CLI                                    |
 | `web-test-storybook` | Web test, Storybook과 Vite test toolchain                      |
 | `api-framework`      | NestJS framework, platform adapter와 Nest test/CLI tooling     |
 | `api-persistence`    | Prisma CLI/client/adapter와 PostgreSQL driver/type             |

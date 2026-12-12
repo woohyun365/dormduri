@@ -9,7 +9,6 @@ packages:
 
 allowBuilds:
   '@prisma/engines': true
-  '@sentry/cli': true
   '@swc/core': true
   esbuild: true
   # The Nx postinstall only checks the platform and updates an Nx Cloud client, which this workspace does not use.
@@ -39,17 +38,13 @@ overrides:
   # migrate and generate --sql are the regression. Remove it when a stable
   # @prisma/config declares effect 3.22.1 or newer.
   '@prisma/config>effect': 3.22.6
-  # GHSA-qxr8-q827-836c is fixed only in glob 14.0.6, but the last @sentry/bundler-plugins
-  # 10.x (^13.0.6, Web source maps) and the docgen plugin 0.7 that Storybook 10.6 declares
-  # (^13.0.1, react-docgen-typescript only) admit only glob 13. Both call glob() or
-  # globSync() with options glob 14 keeps. With upload off, a Web build runs only the
-  # Sentry source map delete glob, which finds no maps, and Storybook keeps react-docgen,
-  # so the builds hardly test them; the regression is each caller's real options on a Web
-  # build output under the old and new glob, rerun before a new glob major. Remove the
-  # Sentry line with @sentry/nextjs 11 (#758, glob ^14.0.3), and the docgen line when
+  # GHSA-qxr8-q827-836c is fixed only in glob 14.0.6, but the docgen plugin 0.7 that
+  # Storybook 10.6 declares (^13.0.1, react-docgen-typescript only) admits only glob 13.
+  # It calls globSync() with options glob 14 keeps, and Storybook keeps react-docgen, so
+  # the builds hardly test it; the regression is its real options on a Web build output
+  # under the old and new glob, rerun before a new glob major. Remove the line when
   # @storybook/react-vite declares docgen 0.9.1+ or drops it.
   '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.8
-  '@sentry/bundler-plugins>glob': 14.0.8
   # @swc/cli 0.8.2 (Nest SWC builder) declares minimatch ^9.0.3, below the
   # GHSA-g3hv-75wg-m249 fix (11.0.1). It calls only minimatch(), which 11 keeps, and only
   # in watch mode (nest start --watch applies the nest-cli.json ignore list) and for
@@ -70,7 +65,7 @@ catalog:
   '@types/node': 26.6.11
   '@eslint/js': 10.0.1
   '@playwright/test': 1.65.2
-  '@sentry/nextjs': 10.78.0
+  '@sentry/nextjs': 11.26.0
   '@tailwindcss/postcss': 4.3.5
   '@storybook/addon-docs': 10.6.10
   '@storybook/nextjs-vite': 10.6.10

@@ -11,20 +11,15 @@ import { normalizeOperationalErrorType } from '../operational/error-fingerprint'
 type SentryOptions = Parameters<typeof Sentry.init>[0];
 type BeforeSend = NonNullable<SentryOptions['beforeSend']>;
 type BeforeBreadcrumb = NonNullable<SentryOptions['beforeBreadcrumb']>;
-type BeforeSendTransaction = NonNullable<SentryOptions['beforeSendTransaction']>;
-type BeforeSendSpan = NonNullable<SentryOptions['beforeSendSpan']>;
 
 type ErrorEvent = Parameters<BeforeSend>[0];
 type EventHint = Parameters<BeforeSend>[1];
 type Breadcrumb = Parameters<BeforeBreadcrumb>[0];
-type TransactionEvent = Parameters<BeforeSendTransaction>[0];
-type SpanJSON = Parameters<BeforeSendSpan>[0];
 
 const ALLOWED_RUNTIME_KINDS = new Set(['client', 'node', 'edge']);
 const ALLOWED_SOURCES = new Set(['route_boundary', 'global_boundary']);
 const ALLOWED_RECOVERY_ACTIONS = new Set(['retry', 'reload', 'navigate_home', 'none']);
 const ALLOWED_BREADCRUMB_CATEGORIES = new Set(['ui.click', 'navigation', 'sentry.event']);
-const ALLOWED_MEASUREMENTS = new Set(['lcp', 'inp', 'cls', 'ttfb', 'fcp']);
 
 function boundedString(value: unknown, allowed: ReadonlySet<string>): string | undefined {
   return typeof value === 'string' && allowed.has(value) ? value : undefined;
@@ -109,18 +104,19 @@ function sanitizeException(event: ErrorEvent, hint: EventHint): ErrorEvent['exce
   };
 }
 
-function sanitizeSpan(span: SpanJSON): SpanJSON {
-  return {
-    span_id: span.span_id,
-    trace_id: span.trace_id,
-    parent_span_id: span.parent_span_id,
-    start_timestamp: span.start_timestamp,
-    timestamp: span.timestamp,
-    status: span.status,
-    op: span.op,
-    origin: span.origin,
-    data: {},
-  };
+function sanitizeDebugMeta(debugMeta: ErrorEvent['debug_meta']): ErrorEvent['debug_meta'] {
+  const images = debugMeta?.images?.flatMap((image) =>
+    image.type === 'sourcemap'
+      ? [
+          {
+            type: image.type,
+            code_file: sanitizeSourceLocation(image.code_file) ?? '',
+            debug_id: image.debug_id,
+          },
+        ]
+      : [],
+  );
+  return images && images.length > 0 ? { images } : undefined;
 }
 
 export function scrubSentryErrorEvent(event: ErrorEvent, hint: EventHint): ErrorEvent {
@@ -133,9 +129,12 @@ export function scrubSentryErrorEvent(event: ErrorEvent, hint: EventHint): Error
     environment: event.environment,
     release: event.release,
     transaction: event.transaction ? resolveOperationalRouteGroup(event.transaction) : undefined,
+    // `null` also keeps Sentry from filling in the sender's address.
+    user: { ip_address: null },
     tags: sanitizeTags(event.tags),
     contexts: sanitizeContexts(event.contexts),
     exception: sanitizeException(event, hint),
+    debug_meta: sanitizeDebugMeta(event.debug_meta),
     breadcrumbs: event.breadcrumbs
       ?.map(scrubSentryBreadcrumb)
       .filter((breadcrumb): breadcrumb is Breadcrumb => breadcrumb !== null),
@@ -157,30 +156,4 @@ export function scrubSentryBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null
     category: breadcrumb.category,
     level: breadcrumb.level,
   };
-}
-
-export function scrubSentryTransaction(event: TransactionEvent): TransactionEvent {
-  return {
-    type: 'transaction',
-    event_id: event.event_id,
-    timestamp: event.timestamp,
-    start_timestamp: event.start_timestamp,
-    platform: event.platform,
-    environment: event.environment,
-    release: event.release,
-    transaction: resolveOperationalRouteGroup(event.transaction),
-    transaction_info: event.transaction_info,
-    tags: sanitizeTags(event.tags),
-    contexts: sanitizeContexts(event.contexts),
-    spans: event.spans?.map(sanitizeSpan),
-    measurements: event.measurements
-      ? Object.fromEntries(
-          Object.entries(event.measurements).filter(([key]) => ALLOWED_MEASUREMENTS.has(key)),
-        )
-      : undefined,
-  };
-}
-
-export function scrubSentrySpan(span: SpanJSON): SpanJSON {
-  return sanitizeSpan(span);
 }

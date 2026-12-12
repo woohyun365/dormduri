@@ -16,11 +16,29 @@ describe('Sentry SDK options', () => {
     });
     const options = buildClientSentryOptions(config);
 
-    expect(options.sendDefaultPii).toBe(false);
+    expect(options.dataCollection).toEqual({
+      userInfo: false,
+      cookies: false,
+      httpHeaders: { request: false, response: false },
+      httpBodies: [],
+      urlQueryParams: false,
+      graphQL: { document: false, variables: false },
+      genAI: { inputs: false, outputs: false },
+      mcp: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      stackFrameVariables: false,
+      frameContextLines: 0,
+    });
     expect(options.tracesSampleRate).toBe(0.1);
     const integrations = (
       options.integrations as (values: { name: string }[]) => { name: string }[]
-    )([{ name: 'Replay' }, { name: 'GlobalHandlers' }]);
+    )([
+      { name: 'Replay' },
+      { name: 'Feedback' },
+      { name: 'BrowserSession' },
+      { name: 'GlobalHandlers' },
+    ]);
     expect(integrations).toEqual([{ name: 'GlobalHandlers' }]);
   });
 
@@ -42,8 +60,16 @@ describe('Sentry SDK options', () => {
       ),
     ).toBeNull();
     expect(
-      options.beforeSendTransaction?.({ type: 'transaction', transaction: '/signup' }, {}),
-    ).toMatchObject({ transaction: 'signup' });
+      options.beforeSendSpan?.({
+        trace_id: 'b'.repeat(32),
+        span_id: 'a'.repeat(16),
+        start_timestamp: 1,
+        name: '/signup',
+        is_segment: true,
+        status: 'ok',
+        attributes: { 'sentry.op': 'pageload', 'url.path': '/signup' },
+      } as never),
+    ).toMatchObject({ name: 'signup' });
 
     const integrations = (
       options.integrations as (values: { name: string }[]) => { name: string }[]
