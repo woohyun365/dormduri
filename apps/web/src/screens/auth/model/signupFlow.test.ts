@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  initialSignupFlowState,
-  signupFlowReducer,
-  type SignupFlowState,
-} from '../signup-flow.reducer';
+import { initialSignupFlowState, signupFlowReducer, type SignupFlowState } from './signupFlow';
 
 const VERIFIED_AT = '2026-07-27T00:00:00.000Z';
 

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  initialPasswordResetFlowState,
-  passwordResetFlowReducer,
-} from '../password-reset-flow.reducer';
-import type { PasswordResetFlowAction } from '../password-reset-flow.types';
+import { initialPasswordResetFlowState, passwordResetFlowReducer } from './passwordResetFlow';
+import type { PasswordResetFlowAction } from './passwordResetFlowState';
 
 const CODE_EXPIRES_AT = Date.parse('2026-07-31T04:00:00.000Z');
 const GRANT_EXPIRES_AT = Date.parse('2026-07-31T04:15:00.000Z');

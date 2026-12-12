@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSignupRequest } from '../signup-request.mapper';
+import { createSignupRequest } from './signupRequest';
 
 const legalAcceptances = {
   termsVersionId: 'terms-of-service-2026-06-22',

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { PasswordResetActionResult } from '../../model/password-reset-flow.types';
+import type { PasswordResetActionResult } from '@/screens/auth';
 import { PasswordResetNewPasswordStep } from '../PasswordResetNewPasswordStep';
 
 vi.mock('lucide-react', () => ({

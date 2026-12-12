@@ -1,5 +1,5 @@
-import type { SignupFailure } from './signup-recovery.types';
-import { getNextSignupStep, getPreviousSignupStep, type SignupStepId } from './signup-flow.types';
+import type { SignupFailure } from './signupFailure';
+import { getNextSignupStep, getPreviousSignupStep, type SignupStepId } from './signupSteps';
 
 export type SignupSubmitStatus = 'idle' | 'submitting' | 'succeeded' | 'failed';
 

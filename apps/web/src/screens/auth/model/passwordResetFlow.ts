@@ -1,4 +1,4 @@
-import type { PasswordResetFlowAction, PasswordResetFlowState } from './password-reset-flow.types';
+import type { PasswordResetFlowAction, PasswordResetFlowState } from './passwordResetFlowState';
 
 export const initialPasswordResetFlowState: PasswordResetFlowState = {
   step: 'email',

@@ -9,7 +9,7 @@ import type {
 import {
   INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE,
   type SignupNicknameValidationState,
-} from '../model/signup-nickname-validation.types';
+} from '@/screens/auth';
 import { SIGNUP_FEEDBACK_COPY } from '../model/signup-feedback.copy';
 
 export type ValidateSignupNicknameAction = (

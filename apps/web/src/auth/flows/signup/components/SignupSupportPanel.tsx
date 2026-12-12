@@ -1,5 +1,5 @@
 import { AuthServiceNotice, AuthSupportPanel } from '@/auth/components';
-import { SIGNUP_STEPS } from '../model/signup-flow.types';
+import { SIGNUP_STEPS } from '@/screens/auth';
 
 const SUPPORT_CONTENT = {
   1: {

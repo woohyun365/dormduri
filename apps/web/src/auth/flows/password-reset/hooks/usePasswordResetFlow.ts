@@ -8,17 +8,13 @@ import {
 } from '@repo/account-contract';
 import {
   initialPasswordResetFlowState,
-  passwordResetFlowReducer,
-} from '../model/password-reset-flow.reducer';
-import type {
-  PasswordResetActionResult,
-  PasswordResetStatus,
-} from '../model/password-reset-flow.types';
-import { PASSWORD_RESET_COPY } from '../model/password-reset-copy';
-import {
   isPasswordResetRestartRequired,
   normalizeRetryAfterSeconds,
-} from '../model/password-reset-error.mapper';
+  type PasswordResetActionResult,
+  passwordResetFlowReducer,
+  type PasswordResetStatus,
+} from '@/screens/auth';
+import { PASSWORD_RESET_COPY } from '../model/password-reset-copy';
 import { usePasswordResetCooldown } from './usePasswordResetCooldown';
 
 function isAbortError(error: unknown): boolean {

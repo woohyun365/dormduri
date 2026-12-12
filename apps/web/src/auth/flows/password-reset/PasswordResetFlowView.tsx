@@ -10,7 +10,7 @@ import type {
   PasswordResetActionResult,
   PasswordResetFlowState,
   PasswordResetStatus,
-} from './model/password-reset-flow.types';
+} from '@/screens/auth';
 
 interface PasswordResetFlowViewProps {
   state: PasswordResetFlowState;

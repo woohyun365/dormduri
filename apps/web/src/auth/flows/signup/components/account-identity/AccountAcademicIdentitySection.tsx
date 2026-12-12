@@ -7,12 +7,11 @@ import {
 } from '@repo/profile-contract';
 import { Field, FieldDescription, FieldLabel, FieldMessage } from '@/auth/components/form/Field';
 import { Chip } from '@/components/ui/Chip';
-import { CAMPUS_OPTIONS } from '../../model/campus-options';
+import { CAMPUS_OPTIONS, type SignupAccountData } from '@/screens/auth';
 import {
   getSignupCampusMatchingCopy,
   SIGNUP_ACADEMIC_COPY,
 } from '../../model/signup-academic-copy';
-import type { SignupAccountData } from '../../model/signup-account.types';
 
 interface AccountAcademicIdentitySectionProps {
   basicInfo: SignupAccountData;

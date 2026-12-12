@@ -8,7 +8,7 @@ import {
   LegalConsentStep,
   type LegalConsentData,
 } from '@/auth/flows/signup/components/LegalConsentStep';
-import type { SignupAccountData } from '@/auth/flows/signup/model/signup-account.types';
+import type { SignupAccountData } from '@/screens/auth';
 import {
   AUTH_STORY_EMAIL,
   SIGNUP_BASIC_INFO,

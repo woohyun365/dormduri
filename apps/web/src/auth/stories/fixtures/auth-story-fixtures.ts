@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { getCollegeCatalog } from '@repo/profile-contract';
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
 import type { PasswordResetFlowView } from '@/auth/flows/password-reset/PasswordResetFlowView';
-import type { SignupAccountData } from '@/auth/flows/signup/model/signup-account.types';
+import type { SignupAccountData } from '@/screens/auth';
 import type { LegalConsentData } from '@/auth/flows/signup/components/LegalConsentStep';
 
 export const AUTH_STORY_EMAIL = 'knuStudent@kangwon.ac.kr';

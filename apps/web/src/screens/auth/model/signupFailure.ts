@@ -1,4 +1,4 @@
-import type { SignupStepId } from './signup-flow.types';
+import type { SignupStepId } from './signupSteps';
 
 export type SignupRecoveryField =
   'email' | 'nickname' | 'password' | 'campus' | 'gender' | 'collegeCode' | 'birthYear';

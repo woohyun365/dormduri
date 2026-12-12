@@ -6,7 +6,7 @@ import {
   getSignupStepProgress,
   SIGNUP_STEP_COUNT,
   SIGNUP_STEPS,
-} from '../signup-flow.types';
+} from './signupSteps';
 
 describe('signup flow step registry', () => {
   it('서로 다른 입력 책임을 분리한 5단계 flow를 고정한다', () => {
