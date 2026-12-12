@@ -29,6 +29,7 @@ describe('useRedirectIfAuthenticated', () => {
       status: 'loading',
       code: undefined,
       retry: vi.fn(),
+      cancel: vi.fn(),
     });
 
     const { result } = renderHook(() => useRedirectIfAuthenticated());
@@ -50,6 +51,7 @@ describe('useRedirectIfAuthenticated', () => {
       status: 'authenticated',
       code: undefined,
       retry: vi.fn(),
+      cancel: vi.fn(),
     });
 
     const { result } = renderHook(() => useRedirectIfAuthenticated());
@@ -65,6 +67,7 @@ describe('useRedirectIfAuthenticated', () => {
       status: 'unauthenticated',
       code: undefined,
       retry: vi.fn(),
+      cancel: vi.fn(),
     });
 
     const { result } = renderHook(() => useRedirectIfAuthenticated());
@@ -75,12 +78,14 @@ describe('useRedirectIfAuthenticated', () => {
 
   it('session unavailable은 auth flow를 유지하고 리다이렉트하지 않는다', () => {
     const retry = vi.fn();
+    const cancel = vi.fn();
     mockUseAuthSession.mockReturnValue({
       user: null,
       isLoading: false,
       status: 'unavailable',
       code: 'AUTH_SESSION_UNAVAILABLE',
       retry,
+      cancel,
     });
 
     const { result } = renderHook(() => useRedirectIfAuthenticated());
@@ -89,6 +94,7 @@ describe('useRedirectIfAuthenticated', () => {
       isReadyToRender: true,
       sessionStatus: 'unavailable',
       retrySession: retry,
+      cancelSessionCheck: cancel,
     });
     expect(mockReplace).not.toHaveBeenCalled();
   });

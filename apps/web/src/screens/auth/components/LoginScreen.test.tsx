@@ -223,10 +223,8 @@ describe('LoginScreen', () => {
   it('an unconfirmed login state is one caution line in the form, with no retry and no logout', () => {
     render(<LoginScreen {...props({ sessionUnavailable: true })} />);
 
-    // One line in the caution box, at the place the changed-password notice uses (Owner C5-HF2).
     const line = screen.getByText(loginCopy.sessionUnavailable).closest('[role="status"]');
     expect(line).toHaveTextContent(loginCopy.sessionUnavailable);
-    expect(line).toHaveClass('border-caution-stroke');
     expect(line?.closest('form')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /다시 확인|로그아웃/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /로그아웃/ })).toBeNull();
@@ -243,7 +241,6 @@ describe('LoginScreen', () => {
       .closest('[role="status"]');
     expect(notice).toHaveTextContent(loginCopy.passwordResetComplete.title);
     expect(notice).toHaveTextContent(loginCopy.passwordResetComplete.description);
-    expect(notice).toHaveClass('border-positive-stroke');
     expect(notice?.closest('form')).toBeInTheDocument();
 
     rerender(
@@ -255,6 +252,66 @@ describe('LoginScreen', () => {
       />,
     );
     expect(screen.queryByText(loginCopy.passwordResetComplete.title)).toBeNull();
+  });
+
+  // The server's first HTML is this screen before any script listens to it: a submit then would be the browser's
+  // own, which sends a GET form's fields in the address.
+  it('takes no input before its script runs, and no submit can put the password in the address', () => {
+    const { container, rerender } = render(<LoginScreen {...props({ preparing: true })} />);
+    const form = container.querySelector('form');
+
+    expect(form).toHaveAttribute('inert');
+    expect(form).toHaveAttribute('method', 'post');
+    expect(
+      screen.getByRole('link', { name: loginCopy.findPassword }).closest('[inert]'),
+    ).toBeNull();
+
+    rerender(<LoginScreen {...props()} />);
+    expect(form).not.toHaveAttribute('inert');
+    expect(form).toHaveAttribute('method', 'post');
+  });
+
+  // The fields and the button are off while the login runs, so the focus would be lost with them.
+  it.each([
+    ['a failed login', { status: 'invalid', message: loginCopy.invalidCredentials }],
+    ['a network limit', { status: 'throttled', message: loginCopy.throttled }],
+    ['a capacity wait', { status: 'capacity', message: loginCopy.capacity }],
+  ] as const)('moves the focus to the result of %s', (_name, uiError) => {
+    const { rerender } = render(<LoginScreen {...props({ submitting: true })} />);
+
+    rerender(<LoginScreen {...props({ uiError })} />);
+
+    expect(screen.getByRole('alert')).toHaveFocus();
+  });
+
+  it('gives the focus to the button when a wait ends and its message leaves', () => {
+    const { rerender } = render(
+      <LoginScreen
+        {...props({
+          uiError: { status: 'throttled', message: loginCopy.throttled, retryAfterSeconds: 1 },
+          waiting: true,
+          waitSeconds: 1,
+        })}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveFocus();
+
+    rerender(<LoginScreen {...props()} />);
+
+    expect(submitButton()).toHaveFocus();
+  });
+
+  it('leaves the focus in a field when an edit there clears the result', () => {
+    const { rerender } = render(
+      <LoginScreen
+        {...props({ uiError: { status: 'invalid', message: loginCopy.invalidCredentials } })}
+      />,
+    );
+    passwordField().focus();
+
+    rerender(<LoginScreen {...props()} />);
+
+    expect(passwordField()).toHaveFocus();
   });
 
   it('holds the form while the login goes through and says so to a screen reader', () => {

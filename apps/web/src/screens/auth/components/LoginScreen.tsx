@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, type FormEvent } from 'react';
+import { useEffect, useId, useRef, type FormEvent, type Ref } from 'react';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls';
 import { Callout, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
@@ -19,6 +19,8 @@ import { AuthSplitFrame } from './AuthSplitFrame';
 import { textLink } from './textLink';
 
 export type LoginScreenProps = {
+  /** The server's first HTML, before the page's script listens: the form takes no input yet. */
+  preparing?: boolean;
   values: LoginFormValues;
   fieldErrors: LoginFieldErrors;
   /** The last submit's result (a failure, a lock, a wait, a server or network failure). */
@@ -58,6 +60,7 @@ export type LoginScreenProps = {
 // caution box, at the place the changed-password notice shows in the success box (Owner C5-HF2). The
 // independent-service notice and the legal links sit under the column.
 export function LoginScreen({
+  preparing = false,
   values,
   fieldErrors,
   uiError,
@@ -78,6 +81,9 @@ export function LoginScreen({
 }: LoginScreenProps) {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const resultShown = useRef(false);
   const messageId = useId();
 
   useEffect(() => {
@@ -86,6 +92,17 @@ export function LoginScreen({
   }, [invalidSubmitCount, lastInvalidField]);
 
   const pending = submitting || redirecting;
+
+  // The fields and the button are off while a login runs, which drops the focus, so its result takes it. When a
+  // lock or a wait ends and its message leaves with the focus, the button takes it.
+  useEffect(() => {
+    if (uiError) resultRef.current?.focus();
+    else if (resultShown.current && !pending && document.activeElement === document.body) {
+      submitRef.current?.focus({ preventScroll: true });
+    }
+    resultShown.current = uiError !== null;
+  }, [uiError, pending]);
+
   const time = formatRemainingTime(waitSeconds);
   const holding = locked || waiting;
   // The button label that carries the time left: the account lock, or the network limit's exact wait.
@@ -114,8 +131,11 @@ export function LoginScreen({
           </div>
         }
       >
+        {/* POST, so that a submit no script handles never puts the password in the address. */}
         <form
+          method="post"
           noValidate
+          inert={preparing}
           onSubmit={onSubmit}
           aria-busy={pending ? 'true' : undefined}
           className={formStack}
@@ -166,12 +186,14 @@ export function LoginScreen({
           {uiError ? (
             <LoginResult
               id={messageId}
+              focusRef={resultRef}
               error={uiError}
               holding={holding}
               spokenTime={time.spoken}
             />
           ) : null}
           <button
+            ref={submitRef}
             type="submit"
             disabled={pending || holding}
             aria-describedby={holding && uiError ? messageId : undefined}
@@ -203,11 +225,13 @@ export function LoginScreen({
 // capacity wait names no time: it is the service's short queue wait, not a lock.
 function LoginResult({
   id,
+  focusRef,
   error,
   holding,
   spokenTime,
 }: {
   id: string;
+  focusRef: Ref<HTMLDivElement>;
   error: LoginUiErrorState;
   holding: boolean;
   spokenTime: string;
@@ -224,6 +248,7 @@ function LoginResult({
         id={id}
         tone="caution"
         role="alert"
+        focusRef={focusRef}
         title={error.message}
         detail={loginCopy.retryLater}
       />
@@ -235,6 +260,7 @@ function LoginResult({
         id={id}
         tone="caution"
         role="alert"
+        focusRef={focusRef}
         title={
           <>
             {error.message}
@@ -245,7 +271,7 @@ function LoginResult({
     );
   }
   return (
-    <FormMessage id={id}>
+    <FormMessage id={id} focusRef={focusRef}>
       {error.message}
       {error.status === 'locked' ? remaining : null}
     </FormMessage>

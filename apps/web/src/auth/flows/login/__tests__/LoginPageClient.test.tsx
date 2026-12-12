@@ -5,7 +5,7 @@ import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-cont
 import { authApi } from '@/auth/api';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
 import { AUTH_ARRIVAL_PATH, loginCopy } from '@/screens/auth';
-import LoginPageClient from '../LoginPageClient';
+import LoginPageClient, { LoginPageFallback } from '../LoginPageClient';
 
 const mockReplace = vi.fn();
 let nextTarget: string | null = null;
@@ -52,12 +52,14 @@ const mockRedirectHook = vi.mocked(useRedirectIfAuthenticated);
 const mockLogin = vi.mocked(authApi.login);
 const mockLogout = vi.mocked(authApi.logout);
 const retrySession = vi.fn();
+const cancelSessionCheck = vi.fn();
 
 function sessionIs(sessionStatus: ReturnType<typeof useRedirectIfAuthenticated>['sessionStatus']) {
   mockRedirectHook.mockReturnValue({
     isReadyToRender: sessionStatus === 'unauthenticated' || sessionStatus === 'unavailable',
     sessionStatus,
     retrySession,
+    cancelSessionCheck,
   });
 }
 
@@ -95,6 +97,32 @@ describe('LoginPageClient', () => {
 
     expect(emailField()).toBeEnabled();
     expect(submitButton()).toBeEnabled();
+  });
+
+  it('the first server HTML is the same screen with a form that takes no input yet', () => {
+    const { container, rerender } = render(<LoginPageFallback />);
+    expect(screen.getByRole('heading', { level: 1, name: loginCopy.title })).toBeInTheDocument();
+    expect(container.querySelector('form')).toHaveAttribute('inert');
+
+    rerender(<LoginPageClient />);
+    expect(container.querySelector('form')).not.toHaveAttribute('inert');
+  });
+
+  // A late answer of the check can renew or clear the auth cookies, undoing the ones the login just set.
+  it('cuts a session check still running when it sends the login, and only then', async () => {
+    sessionIs('loading');
+    render(<LoginPageClient />);
+
+    await act(async () => {
+      fireEvent.click(submitButton());
+    });
+    expect(cancelSessionCheck).not.toHaveBeenCalled();
+
+    await submitWith('student@kangwon.ac.kr', 'password123');
+    expect(cancelSessionCheck).toHaveBeenCalledTimes(1);
+    expect(cancelSessionCheck.mock.invocationCallOrder[0]).toBeLessThan(
+      mockLogin.mock.invocationCallOrder[0]!,
+    );
   });
 
   it('a member already signed in sees the form held while the session hook leaves for the arrival screen', () => {
@@ -177,6 +205,7 @@ describe('LoginPageClient', () => {
     await submitWith('student@kangwon.ac.kr', 'wrongpass');
 
     expect(screen.getByRole('alert')).toHaveTextContent(loginCopy.invalidCredentials);
+    expect(screen.getByRole('alert')).toHaveFocus();
     expect(screen.queryByText('존재하지 않는 계정입니다.')).toBeNull();
     expect(mockReplace).not.toHaveBeenCalled();
   });
@@ -264,6 +293,8 @@ describe('LoginPageClient', () => {
     });
     expect(submitButton()).toBeEnabled();
     expect(submitButton()).toHaveAccessibleName(loginCopy.submit);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(submitButton()).toHaveFocus();
   });
 
   it('a network failure keeps what was typed and lets the member try again', async () => {

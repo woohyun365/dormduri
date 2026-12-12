@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BrowserSessionResolution, AuthenticatedSessionUser } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 
@@ -11,15 +11,21 @@ export const AUTH_SESSION_CHECK_TIMEOUT_MS = 3_000;
  *
  * `POST /api/auth/session/resolve` BFF → opaque cookie/session resolve 경로만 사용한다.
  * 반환값은 계정 identity(`AuthenticatedSessionUser`)로 제한하며, season profile/view model을 만들지 않는다.
+ *
+ * `cancel`은 진행 중인 확인을 끊는다. 이 BFF 응답은 auth cookie를 갱신하거나 지우므로, 로그인·로그아웃처럼 cookie를
+ * 바꾸는 요청을 보내기 전에 불러 늦게 온 확인 응답이 그 결과를 덮지 않게 한다. 끊은 확인은 상태를 바꾸지 않는다.
  */
 export function useAuthSession() {
   const [resolution, setResolution] = useState<BrowserSessionResolution | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const stopCheckRef = useRef<() => void>(() => undefined);
 
   const retry = useCallback(() => {
     setResolution(null);
     setAttempt((current) => current + 1);
   }, []);
+
+  const cancel = useCallback(() => stopCheckRef.current(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,11 +50,13 @@ export function useAuthSession() {
 
     void loadSession();
 
-    return () => {
+    const stopCheck = () => {
       cancelled = true;
       clearTimeout(timeoutId);
       abortController.abort();
     };
+    stopCheckRef.current = stopCheck;
+    return stopCheck;
   }, [attempt]);
 
   const status = resolution?.status ?? 'loading';
@@ -61,5 +69,6 @@ export function useAuthSession() {
     isLoading: status === 'loading',
     code: resolution?.status === 'unavailable' ? resolution.code : undefined,
     retry,
+    cancel,
   };
 }

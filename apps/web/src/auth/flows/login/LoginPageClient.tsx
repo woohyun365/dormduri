@@ -2,22 +2,33 @@
 
 import type { Route } from 'next';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback } from 'react';
+import { authApi } from '@/auth/api';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
 import { INITIAL_LOGIN_FORM_VALUES, LoginScreen, mapLoginRouteStatus } from '@/screens/auth';
-import { useLoginForm } from './hooks/useLoginForm';
+import { useLoginForm, type LoginFn } from './hooks/useLoginForm';
 import { useLoginRedirectTarget } from './hooks/useLoginRedirectTarget';
 
 // The login page's controller: the session check (a signed-in member goes to the arrival screen), the
 // form hook and the address's `next` and `reset` decide the state the login screen draws. The screen shows
 // while the session is checked, so a member who is not signed in can start at once; a check that fails keeps
-// the cookie and the form.
+// the cookie and the form. Sending the login cuts a check still running: its late answer can renew or clear the
+// auth cookies, which would undo the cookies the login just set.
 export default function LoginPageClient() {
   const router = useRouter();
-  const { sessionStatus } = useRedirectIfAuthenticated();
+  const { sessionStatus, cancelSessionCheck } = useRedirectIfAuthenticated();
   const searchParams = useSearchParams();
   const redirectTarget = useLoginRedirectTarget();
   const routeStatus = mapLoginRouteStatus(searchParams.get('reset'));
+  const login = useCallback<LoginFn>(
+    (email, password, rememberMe) => {
+      cancelSessionCheck();
+      return authApi.login(email, password, rememberMe);
+    },
+    [cancelSessionCheck],
+  );
   const loginForm = useLoginForm({
+    onLogin: login,
     redirectTarget,
     onSuccess: (target) => router.replace(target as Route),
   });
@@ -47,10 +58,11 @@ export default function LoginPageClient() {
 function ignore() {}
 
 // The page's first paint before the address is read: the same screen, empty, so the server HTML is the login
-// screen itself.
+// screen itself. No script listens to it yet, so its form takes no input; the links work.
 export function LoginPageFallback() {
   return (
     <LoginScreen
+      preparing
       values={INITIAL_LOGIN_FORM_VALUES}
       fieldErrors={{}}
       uiError={null}

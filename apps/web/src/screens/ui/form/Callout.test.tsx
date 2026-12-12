@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Callout, FormMessage } from './Callout';
 
@@ -23,23 +24,6 @@ describe('Callout', () => {
     expect(new Set(icons).size).toBe(4);
   });
 
-  // A caution and a success read at a glance by a bright edge of their own color (Owner C5-HF2); a failure keeps
-  // its faint surface.
-  it('draws a caution and a success with their own edge', () => {
-    render(
-      <>
-        <Callout tone="caution" role="status" title="주의" />
-        <Callout tone="positive" role="status" title="완료" />
-        <Callout tone="danger" role="alert" title="막힘" />
-      </>,
-    );
-
-    const [caution, positive] = screen.getAllByRole('status');
-    expect(caution).toHaveClass('border-caution-stroke');
-    expect(positive).toHaveClass('border-positive-stroke');
-    expect(screen.getByRole('alert').className).not.toMatch(/border-/);
-  });
-
   it('reads the title, the detail and the action', () => {
     render(
       <Callout
@@ -61,5 +45,20 @@ describe('Callout', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('이메일 또는 비밀번호를 확인해 주세요.');
     expect(screen.getByRole('alert')).toHaveAttribute('id', 'login-result');
+  });
+
+  it('takes the focus a screen moves to it without joining the Tab order', () => {
+    const ref = createRef<HTMLDivElement>();
+    render(
+      <>
+        <FormMessage focusRef={ref}>이메일 또는 비밀번호를 확인해 주세요.</FormMessage>
+        <Callout tone="info" role="status" title="안내" />
+      </>,
+    );
+
+    ref.current?.focus();
+    expect(screen.getByRole('alert')).toHaveFocus();
+    expect(screen.getByRole('alert')).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('status')).not.toHaveAttribute('tabindex');
   });
 });

@@ -86,6 +86,13 @@ export function useLoginForm({
   const isThrottled =
     (uiError?.status === 'throttled' || uiError?.status === 'capacity') && isCooldownActive;
   const isSubmitDisabled = isSubmitting || redirectState.isRedirecting || isLocked || isThrottled;
+  // A lock or a network limit says the login is held, which stops being true when its time ends. The capacity
+  // sentence ('잠시 후 다시') holds no time, so it stays until the next try or edit.
+  const waitEnded =
+    !isCooldownActive &&
+    ((uiError?.status === 'locked' && Boolean(uiError.remainingSeconds)) ||
+      (uiError?.status === 'throttled' && Boolean(uiError.retryAfterSeconds)));
+  const shownUiError = waitEnded ? null : uiError;
 
   const clearInteractionError = useCallback(() => {
     setUiError(null);
@@ -97,18 +104,20 @@ export function useLoginForm({
     (email: string) => {
       setValues((current) => ({ ...current, email }));
       setFieldErrors((current) => ({ ...current, email: undefined }));
-      clearInteractionError();
+      // The account lock is the typed email's; the network limit and the capacity wait hold any email.
+      if (!isThrottled) clearInteractionError();
     },
-    [clearInteractionError],
+    [clearInteractionError, isThrottled],
   );
 
   const setPassword = useCallback(
     (password: string) => {
       setValues((current) => ({ ...current, password }));
       setFieldErrors((current) => ({ ...current, password: undefined }));
-      clearInteractionError();
+      // Another password does not shorten a lock or a wait.
+      if (!isLocked && !isThrottled) clearInteractionError();
     },
-    [clearInteractionError],
+    [clearInteractionError, isLocked, isThrottled],
   );
 
   const setRememberMe = useCallback((rememberMe: boolean) => {
@@ -170,7 +179,7 @@ export function useLoginForm({
     () => ({
       values,
       fieldErrors,
-      uiError,
+      uiError: shownUiError,
       isSubmitting,
       redirectState,
       isLocked,
@@ -187,7 +196,7 @@ export function useLoginForm({
     [
       values,
       fieldErrors,
-      uiError,
+      shownUiError,
       isSubmitting,
       redirectState,
       isLocked,

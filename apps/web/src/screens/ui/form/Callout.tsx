@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 // A notice box in the shadcn Alert shape (C-explore r4): an icon, a title line, an optional second line and
 // action. The tone is in the icon and, for danger, the title's color, never in color alone: each tone has its
@@ -35,6 +35,7 @@ export function Callout({
   action,
   role,
   id,
+  focusRef,
 }: {
   tone: CalloutTone;
   title: ReactNode;
@@ -43,14 +44,18 @@ export function Callout({
   /** `alert` for a result the member has to act on now, `status` for one that can wait. */
   role?: 'alert' | 'status';
   id?: string;
+  /** Lets the screen move focus to the box (the result of a submit); it stays out of the Tab order. */
+  focusRef?: Ref<HTMLDivElement>;
 }) {
   const { box, icon: Icon, iconTone } = look[tone];
   // The lines start beside the icon even inside a centered card (the picture card of the arrival screen).
   return (
     <div
       id={id}
+      ref={focusRef}
       role={role}
-      className={`flex items-start gap-3 rounded-control px-4 py-3 text-left text-body-sm ${box}`}
+      tabIndex={focusRef ? -1 : undefined}
+      className={`flex items-start gap-3 rounded-control px-4 py-3 text-left text-body-sm focus:outline-none ${box}`}
     >
       <Icon aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${iconTone}`} />
       <div className="flex min-w-0 flex-col gap-1">
@@ -67,10 +72,21 @@ export function FormMessage({
   children,
   detail,
   id,
+  focusRef,
 }: {
   children: ReactNode;
   detail?: ReactNode;
   id?: string;
+  focusRef?: Ref<HTMLDivElement>;
 }) {
-  return <Callout tone="danger" role="alert" id={id} title={children} detail={detail} />;
+  return (
+    <Callout
+      tone="danger"
+      role="alert"
+      id={id}
+      focusRef={focusRef}
+      title={children}
+      detail={detail}
+    />
+  );
 }

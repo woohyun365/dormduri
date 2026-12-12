@@ -19,5 +19,6 @@ export function useRedirectIfAuthenticated() {
     isReadyToRender: session.status === 'unauthenticated' || session.status === 'unavailable',
     sessionStatus: session.status,
     retrySession: session.retry,
+    cancelSessionCheck: session.cancel,
   };
 }

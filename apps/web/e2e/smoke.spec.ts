@@ -66,6 +66,28 @@ test.describe('Web smoke', () => {
     await expect(page.getByText(serviceIndependentNotice)).toBeVisible();
   });
 
+  // The first HTML stays as the server sent it, as on a slow network before the script arrives.
+  test.describe('script가 붙기 전 로그인 화면', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('입력과 제출을 받지 않아 비밀번호가 주소에 남지 않는다', async ({ page }) => {
+      await page.goto('/login');
+      await expect(
+        page.getByRole('heading', { level: 1, name: loginCopy.title, exact: true }),
+      ).toBeVisible();
+
+      const password = page.locator('input[name="password"]');
+      const box = await password.boundingBox();
+      if (!box) throw new Error('password field has no box');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.keyboard.type('typed-before-script');
+      await page.keyboard.press('Enter');
+
+      await expect(password).toHaveValue('');
+      await expect(page).toHaveURL('/login');
+    });
+  });
+
   test('회원가입 화면의 이메일 인증 시작점을 렌더링한다', async ({ page }) => {
     await page.goto('/signup');
 
