@@ -3,7 +3,7 @@ import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { SessionRecoveryScreen } from '../components/SessionRecoveryScreen';
 
-// The login state could not be confirmed on a service or account page (VL-14, the service's part), in frame
+// The login state could not be confirmed on a service or account page, in frame
 // H. The product page follows the OS color setting (auto); the dark and light stories show each palette.
 const meta = {
   title: 'Auth/Page/Session Recovery',

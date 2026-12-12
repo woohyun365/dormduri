@@ -25,14 +25,14 @@ export type LoginScreenProps = {
   uiError: LoginUiErrorState | null;
   /** A notice the login address carries (the password was reset). */
   routeStatus: LoginRouteStatus | null;
-  /** The login state could not be confirmed; the form works either way (VL-14). */
+  /** The login state could not be confirmed; the form works either way. */
   sessionUnavailable: boolean;
   submitting: boolean;
   /** Logged in (or already signed in) and on the way to the arrival screen. */
   redirecting: boolean;
-  /** The lock holds the email for `waitSeconds` more (VL-04). */
+  /** The lock holds the email for `waitSeconds` more. */
   locked: boolean;
-  /** Too many requests (429) or the password-hash capacity (503): no new try for `waitSeconds` more (VL-22). */
+  /** Too many requests (429) or the password-hash capacity (503): no new try for `waitSeconds` more. */
   waiting: boolean;
   /** The seconds left of the lock or the wait, counting down. */
   waitSeconds: number;
@@ -48,13 +48,13 @@ export type LoginScreenProps = {
 
 // The login screen (frame H, confirm-screens.md; C-explore r3~r13). The form is never disabled before a try:
 // an empty field is checked on submit and focus moves to it. A failed login is one sentence that does not tell
-// whether the account exists (VL-02). The lock puts its time left on the disabled button (Owner C-Q23); a
+// whether the account exists. The lock puts its time left on the disabled button (Owner C-Q23); a
 // disabled button is out of the Tab order, so the time is also in the lock message, in words for a screen reader
 // ('4분 32초'), and the counting does not repeat the message aloud. Too many requests from one network (429) hold
 // the button the same way with their exact time left (Owner C5-HF2). The password-hash capacity (503) asks to
-// try again a little later and rests the button for the service's short wait without a count (Owner C5-HF2,
-// VL-22). A server or network failure keeps what was typed and the button stays on for another try (VL-31). The
-// login state that could not be confirmed is one caution line with no retry (Owner C-Q45, C-Q49; VL-14) in the
+// try again a little later and rests the button for the service's short wait without a count (Owner
+// C5-HF2). A server or network failure keeps what was typed and the button stays on for another try. The
+// login state that could not be confirmed is one caution line with no retry (Owner C-Q45, C-Q49) in the
 // caution box, at the place the changed-password notice shows in the success box (Owner C5-HF2). The
 // independent-service notice and the legal links sit under the column.
 export function LoginScreen({

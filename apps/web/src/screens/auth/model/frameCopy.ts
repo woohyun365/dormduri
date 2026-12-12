@@ -17,7 +17,7 @@ export const legalLinkCopy = {
 // The step bar's word for the step the member is on, read after that step's name.
 export const stepBarCopy = { current: '지금 단계' } as const;
 
-// The login state could not be confirmed on a service or account page (VL-14, the service's part): the
+// The login state could not be confirmed on a service or account page: the
 // member stays signed in and checks again; there is no logout here.
 export const sessionRecoveryCopy = {
   title: '로그인 상태를 확인하지 못했어요',

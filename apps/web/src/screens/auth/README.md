@@ -29,7 +29,7 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
 | `components/ArtPanel.tsx`              | 골격 H의 그림 면(그림 N2 `art/rug-notebook-tall.webp`, 두 색 판 모두 dark 면)                             |
 | `components/StepBar.tsx`               | 흐름의 단계 막대                                                                                          |
 | `components/AuthServiceFooter.tsx`     | 독립 운영 고지와 이용약관·개인정보 처리방침 link(로그인·가입)                                             |
-| `components/SessionRecoveryScreen.tsx` | 서비스·계정 화면의 로그인 상태 확인 실패(VL-14): '다시 확인'만 두고 로그아웃은 두지 않음                  |
+| `components/SessionRecoveryScreen.tsx` | 서비스·계정 화면의 로그인 상태 확인 실패: '다시 확인'만 두고 로그아웃은 두지 않음                         |
 
 - 높이도 폭과 함께 정합니다. 카드는 md 이상이면서 화면 높이 600px 이상일 때만 그리고(휴대폰 가로는 카드 없는 한 열), 골격 H는
   1024 이상에서 높이 800px 미만이면 위아래 여백을 한 단계 줄여 로그인 실패·잠금의 약관 줄이 첫 화면에 듭니다. 높이 기준점 token이
@@ -44,12 +44,12 @@ props로 넘깁니다.
 
 - form은 시도 전에 막지 않습니다. 빈 칸은 제출 때 검사하고 그 칸으로 focus를 옮깁니다. 이메일 칸은 `autocomplete="username"`, 비밀번호
   칸은 `current-password`이고 붙여넣기를 막지 않습니다.
-- 일반 실패·잠금·서버·연결 실패는 form 안 알림 상자(`role="alert"`) 하나이고, 서버·연결 실패는 입력을 그대로 두고 단추를 켜 둡니다
-  (VL-31). 잠금은 남은 시간을 잠긴 단추 글자에 두고(Owner C-Q23) 같은 시간을 알림 안에 낱말로 둡니다. 시간이 줄어도 다시 읽지
+- 일반 실패·잠금·서버·연결 실패는 form 안 알림 상자(`role="alert"`) 하나이고, 서버·연결 실패는 입력을 그대로 두고 단추를 켜 둡니다.
+  잠금은 남은 시간을 잠긴 단추 글자에 두고(Owner C-Q23) 같은 시간을 알림 안에 낱말로 둡니다. 시간이 줄어도 다시 읽지
   않습니다(`aria-live="off"`). 요청 반복 제한(429)은 IP 기준이고 서버가 정확한 남은 시간을 주므로 잠금과 같은 꼴로 단추에 둡니다
   (Owner C5-HF2). 처리 용량 초과(503)는 서버가 대기열 시간(약 2초)을 줄 뿐 잠금이 아니어서 시간 없이 '잠시 후'라고 하고 그 시간만
-  단추를 쉬게 합니다(Owner C5-HF2, VL-22).
-- 로그인 상태를 확인하지 못하면 form 위 주의 상자 한 줄이고 재시도 단추는 없습니다(Owner C-Q45·C-Q49, VL-14). 비밀번호 변경 뒤
+  단추를 쉬게 합니다(Owner C5-HF2).
+- 로그인 상태를 확인하지 못하면 form 위 주의 상자 한 줄이고 재시도 단추는 없습니다(Owner C-Q45·C-Q49). 비밀번호 변경 뒤
   안내는 같은 자리의 성공 상자입니다. 주의·성공 상자는 한눈에 읽히도록 선명한 외곽선이 있습니다(`@/screens/ui/form` `Callout`,
   Owner C5-HF2). 로그인 중과 이동 중은 form을 잠그고 화면 낭독기에 알립니다.
 - `components/AuthCheckbox.tsx`(네모 checkbox, 안내 줄을 상자에 묶음)와 `components/textLink.ts`(글자 link 모양)는 인증 화면만 씁니다.
@@ -79,9 +79,9 @@ props로 넘깁니다.
 
 ## 검사
 
-- model unit: `model/*.test.ts`(칸 검사, 결과 변환, 허용 목록 VL-21, 남은 시간 VL-04, 처리 용량 VL-22).
-- component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패 VL-02·잠금과 낭독 VL-04·주의 한 줄 VL-14·요청 반복 제한
-  단추 시간·처리 용량의 잠시 후 VL-22·입력 유지 VL-31, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태
+- model unit: `model/*.test.ts`(칸 검사, 결과 변환, 허용 목록, 남은 시간, 처리 용량).
+- component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패·잠금과 낭독·주의 한 줄·요청 반복 제한
+  단추 시간·처리 용량의 잠시 후·입력 유지, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태
   확인 실패의 '다시 확인'과 로그아웃 없음, 단계 막대).
 - route: [`src/app/auth-routes.test.ts`](../../app/auth-routes.test.ts)(route 파일과 인증 controller는 공개 entry만 import,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).

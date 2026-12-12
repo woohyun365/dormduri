@@ -55,7 +55,8 @@ const passwordField = () => screen.getByLabelText(loginCopy.passwordLabel);
 const submitButton = () => screen.getByRole('button', { name: /로그인|계정 잠금 중/ });
 
 // The login screen draws what its controller decides (src/auth/flows/login/LoginPageClient.tsx); the cases below
-// are the screen's own part of VL-02, VL-04, VL-14, VL-22 and VL-31 (auth-scenario-catalog.md).
+// are the screen's own part of each login state (a failed login, the lock, a wait, a failure that keeps the input
+// and an unconfirmed login state).
 describe('LoginScreen', () => {
   it('gives the fields the attributes browsers and password managers read', () => {
     render(<LoginScreen {...props()} />);
@@ -115,7 +116,7 @@ describe('LoginScreen', () => {
     expect(onRememberMeChange).toHaveBeenCalledWith(true);
   });
 
-  it('VL-02: a failed login is one sentence inside the form and the button stays on', () => {
+  it('a failed login is one sentence inside the form and the button stays on', () => {
     render(
       <LoginScreen
         {...props({ uiError: { status: 'invalid', message: loginCopy.invalidCredentials } })}
@@ -128,7 +129,7 @@ describe('LoginScreen', () => {
     expect(submitButton()).toBeEnabled();
   });
 
-  it('VL-04: the lock puts its time on the disabled button and says it in words, without repeating it aloud', () => {
+  it('the lock puts its time on the disabled button and says it in words, without repeating it aloud', () => {
     render(
       <LoginScreen
         {...props({
@@ -184,7 +185,7 @@ describe('LoginScreen', () => {
 
   // The capacity wait is the service's short queue wait (about two seconds), not a lock: no time is shown and the
   // button rests for that wait under its own name (Owner C5-HF2).
-  it('VL-22: a wait for the password-hash capacity asks to try again a little later and rests the button', () => {
+  it('a wait for the password-hash capacity asks to try again a little later and rests the button', () => {
     render(
       <LoginScreen
         {...props({
@@ -202,7 +203,7 @@ describe('LoginScreen', () => {
     expect(submitButton()).toHaveAccessibleName(loginCopy.submit);
   });
 
-  it('VL-31: a network failure keeps what was typed and the button on for another try', () => {
+  it('a network failure keeps what was typed and the button on for another try', () => {
     render(
       <LoginScreen
         {...props({
@@ -219,7 +220,7 @@ describe('LoginScreen', () => {
     expect(submitButton()).toBeEnabled();
   });
 
-  it('VL-14: an unconfirmed login state is one caution line in the form, with no retry and no logout', () => {
+  it('an unconfirmed login state is one caution line in the form, with no retry and no logout', () => {
     render(<LoginScreen {...props({ sessionUnavailable: true })} />);
 
     // One line in the caution box, at the place the changed-password notice uses (Owner C5-HF2).

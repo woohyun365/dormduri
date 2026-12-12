@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AUTH_ARRIVAL_PATH } from './arrival';
 import { LOGIN_RETURN_PATH_ROOTS, normalizeLoginRedirectTarget } from './loginRedirect';
 
-// VL-21: a signed-out member sent to login from a protected screen goes back to it after login; any other
+// A signed-out member sent to login from a protected screen goes back to it after login; any other
 // `next` lands on the arrival screen.
 describe('login return allow-list', () => {
   it('returns to every protected screen and the screens under it', () => {

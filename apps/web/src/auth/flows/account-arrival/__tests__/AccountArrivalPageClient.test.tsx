@@ -61,7 +61,7 @@ function sessionIs(status: SessionStatus) {
 
 const logoutButton = () => screen.getByRole('button', { name: arrivalCopy.logout });
 
-// The arrival page (/account, plan D-AS4) and the service's part of VL-14: the recovery screen there checks the
+// The arrival page (/account, plan D-AS4) and its part of an unconfirmed login state: the recovery screen there checks the
 // session again and never logs out.
 describe('AccountArrivalPageClient', () => {
   beforeEach(() => {
@@ -88,7 +88,7 @@ describe('AccountArrivalPageClient', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('VL-14: an unconfirmed session shows the recovery screen, whose 다시 확인 checks again without logging out', () => {
+  it('an unconfirmed session shows the recovery screen, whose 다시 확인 checks again without logging out', () => {
     sessionIs('unavailable');
     render(<AccountArrivalPageClient />);
 

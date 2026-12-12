@@ -7,10 +7,10 @@ import { INITIAL_LOGIN_FORM_VALUES, LoginScreen, mapLoginRouteStatus } from '@/s
 import { useLoginForm } from './hooks/useLoginForm';
 import { useLoginRedirectTarget } from './hooks/useLoginRedirectTarget';
 
-// The login page's controller: the session check (a signed-in member goes to the arrival screen, VL-20), the
+// The login page's controller: the session check (a signed-in member goes to the arrival screen), the
 // form hook and the address's `next` and `reset` decide the state the login screen draws. The screen shows
 // while the session is checked, so a member who is not signed in can start at once; a check that fails keeps
-// the cookie and the form (VL-14).
+// the cookie and the form.
 export default function LoginPageClient() {
   const router = useRouter();
   const { sessionStatus } = useRedirectIfAuthenticated();

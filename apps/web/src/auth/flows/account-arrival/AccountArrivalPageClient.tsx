@@ -15,7 +15,7 @@ const LOGIN_TO_ARRIVAL = `/login?${new URLSearchParams({ next: AUTH_ARRIVAL_PATH
 
 // The arrival page's controller (/account, plan D-AS4). The session decides the screen: signed in, the arrival
 // screen; not signed in, the login screen that comes back here afterwards; a check that failed, the recovery
-// screen (VL-14), whose '다시 확인' checks the session again and never logs out. While a check runs again the
+// screen, whose '다시 확인' checks the session again and never logs out. While a check runs again the
 // last screen stays, so the recovery screen does not flash the arrival screen; the first check shows the arrival
 // screen, as Proxy lets only a request with the login cookie reach this page. Logging out calls the BFF through
 // the auth client (it answers JSON and clears the cookies) and then leaves for the landing page with a full load.

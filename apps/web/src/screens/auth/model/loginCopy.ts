@@ -31,7 +31,7 @@ export const loginCopy = {
   // copy in src/auth/components/feedback until they move here).
   network: '네트워크를 확인한 뒤 다시 시도해 주세요.',
   server: '로그인에 실패했어요. 잠시 후 다시 시도해 주세요.',
-  // One caution line, no retry: the form under it works either way (C-Q45·C-Q49, VL-14). It shows in the
+  // One caution line, no retry: the form under it works either way (C-Q45·C-Q49). It shows in the
   // caution box at the place the changed-password notice uses (Owner C5-HF2).
   sessionUnavailable: '로그인 상태를 확인하지 못했어요.',
   passwordResetComplete: {

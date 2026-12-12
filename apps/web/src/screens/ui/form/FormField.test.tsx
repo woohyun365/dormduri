@@ -71,7 +71,7 @@ describe('FormField', () => {
     expect(screen.getByRole('button', { name: passwordVisibilityCopy.show })).toBeDisabled();
   });
 
-  // VP-31: password managers save and fill the field, and a pasted password goes in.
+  // Password managers save and fill the field, and a pasted password goes in.
   it('lets a password manager fill and paste into a password field', () => {
     render(
       <Controlled

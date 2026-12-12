@@ -143,7 +143,7 @@ test.describe('authenticated /main Home dashboard full-stack smoke', () => {
 
   test.afterAll(() => resetHomeE2eSeed('current-matching'));
 
-  // VL-01: until the Main screens open, login lands on the arrival screen (Owner CR-Q11); /main is opened directly below.
+  // Until the Main screens open, login lands on the arrival screen (Owner CR-Q11); /main is opened directly below.
   test('로그인 UI 입력으로 session cookie를 받고 도착 화면으로 이동한다', async ({ page }) => {
     await waitForApiHealth(page);
     await page.context().clearCookies();

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loginCopy } from './loginCopy';
 import { LOGIN_SERVER_ERROR_MESSAGE, mapLoginResponseToErrorState } from './loginResult';
 
-// VL-22: password hashing over capacity answers 503 with the time to try again.
+// Password hashing over capacity answers 503 with the time to try again.
 describe('login capacity result', () => {
   it('keeps the time to try again apart from the repeated-request limit', () => {
     expect(

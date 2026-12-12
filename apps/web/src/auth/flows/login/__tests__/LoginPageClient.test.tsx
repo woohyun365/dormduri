@@ -74,8 +74,7 @@ async function submitWith(email: string, password: string) {
 }
 
 // The login page's controller: the session check, the form hook and the address decide what the login screen
-// (src/screens/auth/components/LoginScreen.tsx) draws. The cases name their rows of
-// .plans/supporting/auth-e2e-verification/auth-scenario-catalog.md.
+// (src/screens/auth/components/LoginScreen.tsx) draws. Each case names the behavior it keeps.
 describe('LoginPageClient', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -98,7 +97,7 @@ describe('LoginPageClient', () => {
     expect(submitButton()).toBeEnabled();
   });
 
-  it('VL-20: a member already signed in sees the form held while the session hook leaves for the arrival screen', () => {
+  it('a member already signed in sees the form held while the session hook leaves for the arrival screen', () => {
     sessionIs('authenticated');
     render(<LoginPageClient />);
 
@@ -107,7 +106,7 @@ describe('LoginPageClient', () => {
     expect(screen.getByText(loginCopy.redirecting)).toHaveAttribute('role', 'status');
   });
 
-  it('VL-14: an unconfirmed login state is one caution line; the form works and nothing logs out', async () => {
+  it('an unconfirmed login state is one caution line; the form works and nothing logs out', async () => {
     sessionIs('unavailable');
     render(<LoginPageClient />);
 
@@ -158,7 +157,7 @@ describe('LoginPageClient', () => {
     expect(submitButton()).toBeDisabled();
   });
 
-  it('VL-21: follows an allowed next and falls back to the arrival screen for any other', async () => {
+  it('follows an allowed next and falls back to the arrival screen for any other', async () => {
     nextTarget = '/main';
     const { unmount } = render(<LoginPageClient />);
     await submitWith('student@kangwon.ac.kr', 'password123');
@@ -171,7 +170,7 @@ describe('LoginPageClient', () => {
     expect(mockReplace).toHaveBeenLastCalledWith(AUTH_ARRIVAL_PATH);
   });
 
-  it('VL-02: a failed login says one sentence that does not tell whether the account exists', async () => {
+  it('a failed login says one sentence that does not tell whether the account exists', async () => {
     mockLogin.mockResolvedValue({ success: false, error: '존재하지 않는 계정입니다.' });
     render(<LoginPageClient />);
 
@@ -182,7 +181,7 @@ describe('LoginPageClient', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('VL-04: a lock holds the button with the time left, counts down and lets go for another email', async () => {
+  it('a lock holds the button with the time left, counts down and lets go for another email', async () => {
     mockLogin.mockResolvedValue({
       success: false,
       locked: true,
@@ -213,7 +212,7 @@ describe('LoginPageClient', () => {
 
   // The service answers 503 with the queue's wait (about two seconds, AU-R120): not a lock, so the screen asks to
   // try again a little later and rests the button for that wait without a count (Owner C5-HF2).
-  it('VL-22: a capacity wait (503) asks to try again a little later and frees the button after the service wait', async () => {
+  it('a capacity wait (503) asks to try again a little later and frees the button after the service wait', async () => {
     mockLogin.mockResolvedValue({
       success: false,
       code: AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
@@ -267,7 +266,7 @@ describe('LoginPageClient', () => {
     expect(submitButton()).toHaveAccessibleName(loginCopy.submit);
   });
 
-  it('VL-31: a network failure keeps what was typed and lets the member try again', async () => {
+  it('a network failure keeps what was typed and lets the member try again', async () => {
     mockLogin.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     render(<LoginPageClient />);
 
@@ -285,7 +284,7 @@ describe('LoginPageClient', () => {
     expect(mockReplace).toHaveBeenCalledWith(AUTH_ARRIVAL_PATH);
   });
 
-  it('VL-31: a server failure is the server sentence, not the wrong-password one', async () => {
+  it('a server failure is the server sentence, not the wrong-password one', async () => {
     mockLogin.mockResolvedValue({ success: false, code: 'AUTH_SERVICE_UNAVAILABLE', error: '' });
     render(<LoginPageClient />);
 

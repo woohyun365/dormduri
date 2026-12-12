@@ -9,7 +9,7 @@ import { passwordVisibilityCopy } from '../model/formCopy';
 // the field never reads as a gray line inside a blue one (Owner C-Q17); an invalid field keeps its danger
 // border under the ring. The error or passed check is an icon and words under the field, tied to it with
 // aria-describedby. A password field has a show/hide button and the attributes password managers read
-// (autocomplete, no autocapitalize or spellcheck); it never blocks paste (VP-31).
+// (autocomplete, no autocapitalize or spellcheck); it never blocks paste.
 const control =
   'min-h-target-primary w-full min-w-0 rounded-control border bg-layer-default px-3 text-body text-fg-neutral placeholder:text-fg-placeholder focus-visible:focus-ring focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:text-fg-muted';
 

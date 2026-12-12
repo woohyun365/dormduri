@@ -32,7 +32,7 @@ describe('proxy route/session boundary', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
-  // VL-21: the protected screens are the login screen's `next` allow list, so a member comes back to the screen.
+  // The protected screens are the login screen's `next` allow list, so a member comes back to the screen.
   it.each([...LOGIN_RETURN_PATH_ROOTS, '/main/roommates', '/account/password'])(
     'auth transport가 없는 사용자가 %s에 접근하면 돌아올 화면을 next에 담아 /login으로 이동한다',
     async (pathname) => {

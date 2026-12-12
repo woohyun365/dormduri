@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatRemainingTime } from './remainingTime';
 
-// VL-04: the lock's time left is shown as digits and read aloud as words.
+// The lock's time left is shown as digits and read aloud as words.
 describe('formatRemainingTime', () => {
   it('shows minutes and seconds and says them in words', () => {
     expect(formatRemainingTime(272)).toEqual({ visible: '4:32', spoken: '4분 32초' });

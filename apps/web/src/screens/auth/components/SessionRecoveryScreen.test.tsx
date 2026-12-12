@@ -22,7 +22,7 @@ vi.mock('next/image', () => ({
   }),
 }));
 
-// VL-14, the service's part: the login state could not be confirmed on a service or account page. '다시 확인'
+// The login state could not be confirmed on a service or account page. '다시 확인'
 // asks the controller to check the session again; the screen has no way to log out.
 describe('SessionRecoveryScreen', () => {
   it('asks to check the session again with 다시 확인', () => {
