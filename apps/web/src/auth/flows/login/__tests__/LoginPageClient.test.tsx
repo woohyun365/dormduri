@@ -111,7 +111,9 @@ describe('LoginPageClient', () => {
     sessionIs('unavailable');
     render(<LoginPageClient />);
 
-    expect(screen.getByText(loginCopy.sessionUnavailable)).toHaveAttribute('role', 'status');
+    expect(
+      screen.getByText(loginCopy.sessionUnavailable).closest('[role="status"]'),
+    ).not.toBeNull();
     expect(screen.queryByRole('button', { name: /다시 확인/ })).toBeNull();
 
     await submitWith('student@kangwon.ac.kr', 'password123');
@@ -209,11 +211,13 @@ describe('LoginPageClient', () => {
     expect(submitButton()).toBeEnabled();
   });
 
-  it('VL-22: a capacity wait (503) says when to try again and frees the button when it ends', async () => {
+  // The service answers 503 with the queue's wait (about two seconds, AU-R120): not a lock, so the screen asks to
+  // try again a little later and rests the button for that wait without a count (Owner C5-HF2).
+  it('VL-22: a capacity wait (503) asks to try again a little later and frees the button after the service wait', async () => {
     mockLogin.mockResolvedValue({
       success: false,
       code: AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
-      retryAfterSeconds: 30,
+      retryAfterSeconds: 2,
       error: '비밀번호 처리가 잠시 지연되고 있어요.',
     });
     render(<LoginPageClient />);
@@ -221,14 +225,46 @@ describe('LoginPageClient', () => {
     await submitWith('student@kangwon.ac.kr', 'password123');
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent(loginCopy.capacity);
-    expect(alert).toHaveTextContent(loginCopy.retryAfter('30초'));
+    expect(alert).toHaveTextContent(`${loginCopy.capacity}${loginCopy.retryLater}`);
+    // The screen names its own action instead of repeating the API's sentence (Owner C5-HF2).
+    expect(alert).not.toHaveTextContent('비밀번호 처리가 잠시 지연되고 있어요.');
     expect(submitButton()).toBeDisabled();
+    expect(submitButton()).toHaveAccessibleName(loginCopy.submit);
+    expect(emailField()).toHaveValue('student@kangwon.ac.kr');
 
     act(() => {
-      vi.advanceTimersByTime(30_000);
+      vi.advanceTimersByTime(2_000);
     });
     expect(submitButton()).toBeEnabled();
+  });
+
+  // The login IP limits (429) tell the exact time left, so the button counts it down like the lock (Owner C5-HF2).
+  it('a network request limit (429) counts its time down on the button and frees it when it ends', async () => {
+    mockLogin.mockResolvedValue({
+      success: false,
+      code: 'TOO_MANY_REQUESTS',
+      retryAfterSeconds: 42,
+      error: '요청이 너무 많아요.',
+    });
+    render(<LoginPageClient />);
+
+    await submitWith('student@kangwon.ac.kr', 'password123');
+
+    expect(screen.getByRole('alert')).toHaveTextContent(loginCopy.throttled);
+    expect(submitButton()).toHaveAccessibleName(
+      `${loginCopy.throttledSubmit} · ${loginCopy.remaining} 42초`,
+    );
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(submitButton()).toHaveAccessibleName(
+      `${loginCopy.throttledSubmit} · ${loginCopy.remaining} 32초`,
+    );
+    act(() => {
+      vi.advanceTimersByTime(32_000);
+    });
+    expect(submitButton()).toBeEnabled();
+    expect(submitButton()).toHaveAccessibleName(loginCopy.submit);
   });
 
   it('VL-31: a network failure keeps what was typed and lets the member try again', async () => {

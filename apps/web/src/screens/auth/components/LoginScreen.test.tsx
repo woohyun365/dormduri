@@ -153,23 +153,51 @@ describe('LoginScreen', () => {
     expect(spoken).toHaveAttribute('aria-live', 'off');
   });
 
-  it('VL-22: a wait for the password-hash capacity says when to try again and holds the button', () => {
+  // The limit is per network (the login IP limits), and its time left is exact, so it holds the button like the
+  // lock does (Owner C5-HF2).
+  it('a network request limit puts its exact time on the disabled button like the lock', () => {
     render(
       <LoginScreen
         {...props({
-          uiError: { status: 'capacity', message: loginCopy.capacity, retryAfterSeconds: 30 },
+          uiError: { status: 'throttled', message: loginCopy.throttled, retryAfterSeconds: 60 },
           waiting: true,
-          waitSeconds: 30,
+          waitSeconds: 42,
+        })}
+      />,
+    );
+
+    const button = submitButton();
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleName(
+      `${loginCopy.throttledSubmit} · ${loginCopy.remaining} 42초`,
+    );
+    expect(within(button).getByText('0:42')).toHaveAttribute('aria-hidden', 'true');
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(loginCopy.throttled);
+    expect(button).toHaveAttribute('aria-describedby', alert.id);
+    expect(within(alert).getByText(`${loginCopy.remaining} 42초`)).toHaveAttribute(
+      'aria-live',
+      'off',
+    );
+  });
+
+  // The capacity wait is the service's short queue wait (about two seconds), not a lock: no time is shown and the
+  // button rests for that wait under its own name (Owner C5-HF2).
+  it('VL-22: a wait for the password-hash capacity asks to try again a little later and rests the button', () => {
+    render(
+      <LoginScreen
+        {...props({
+          uiError: { status: 'capacity', message: loginCopy.capacity, retryAfterSeconds: 2 },
+          waiting: true,
+          waitSeconds: 2,
         })}
       />,
     );
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent(loginCopy.capacity);
-    expect(within(alert).getByText(loginCopy.retryAfter('30초'))).toHaveAttribute(
-      'aria-live',
-      'off',
-    );
+    expect(alert).toHaveTextContent(`${loginCopy.capacity}${loginCopy.retryLater}`);
+    expect(alert).not.toHaveTextContent(/\d초|\d:\d/);
     expect(submitButton()).toBeDisabled();
     expect(submitButton()).toHaveAccessibleName(loginCopy.submit);
   });
@@ -194,9 +222,11 @@ describe('LoginScreen', () => {
   it('VL-14: an unconfirmed login state is one caution line in the form, with no retry and no logout', () => {
     render(<LoginScreen {...props({ sessionUnavailable: true })} />);
 
-    const line = screen.getByText(loginCopy.sessionUnavailable);
-    expect(line).toHaveAttribute('role', 'status');
-    expect(line.closest('form')).toBeInTheDocument();
+    // One line in the caution box, at the place the changed-password notice uses (Owner C5-HF2).
+    const line = screen.getByText(loginCopy.sessionUnavailable).closest('[role="status"]');
+    expect(line).toHaveTextContent(loginCopy.sessionUnavailable);
+    expect(line).toHaveClass('border-caution-stroke');
+    expect(line?.closest('form')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /다시 확인|로그아웃/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /로그아웃/ })).toBeNull();
     expect(emailField()).toBeEnabled();
@@ -212,6 +242,7 @@ describe('LoginScreen', () => {
       .closest('[role="status"]');
     expect(notice).toHaveTextContent(loginCopy.passwordResetComplete.title);
     expect(notice).toHaveTextContent(loginCopy.passwordResetComplete.description);
+    expect(notice).toHaveClass('border-positive-stroke');
     expect(notice?.closest('form')).toBeInTheDocument();
 
     rerender(

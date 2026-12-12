@@ -46,16 +46,20 @@ props로 넘깁니다.
   칸은 `current-password`이고 붙여넣기를 막지 않습니다.
 - 일반 실패·잠금·서버·연결 실패는 form 안 알림 상자(`role="alert"`) 하나이고, 서버·연결 실패는 입력을 그대로 두고 단추를 켜 둡니다
   (VL-31). 잠금은 남은 시간을 잠긴 단추 글자에 두고(Owner C-Q23) 같은 시간을 알림 안에 낱말로 둡니다. 시간이 줄어도 다시 읽지
-  않습니다(`aria-live="off"`). 요청 제한·처리 용량 초과는 주의 상자에 다시 시도할 시간을 둡니다(VL-22).
-- 로그인 상태를 확인하지 못하면 form 위 주의 한 줄이고 재시도 단추는 없습니다(Owner C-Q45·C-Q49, VL-14). 로그인 중과 이동 중은
-  form을 잠그고 화면 낭독기에 알립니다.
+  않습니다(`aria-live="off"`). 요청 반복 제한(429)은 IP 기준이고 서버가 정확한 남은 시간을 주므로 잠금과 같은 꼴로 단추에 둡니다
+  (Owner C5-HF2). 처리 용량 초과(503)는 서버가 대기열 시간(약 2초)을 줄 뿐 잠금이 아니어서 시간 없이 '잠시 후'라고 하고 그 시간만
+  단추를 쉬게 합니다(Owner C5-HF2, VL-22).
+- 로그인 상태를 확인하지 못하면 form 위 주의 상자 한 줄이고 재시도 단추는 없습니다(Owner C-Q45·C-Q49, VL-14). 비밀번호 변경 뒤
+  안내는 같은 자리의 성공 상자입니다. 주의·성공 상자는 한눈에 읽히도록 선명한 외곽선이 있습니다(`@/screens/ui/form` `Callout`,
+  Owner C5-HF2). 로그인 중과 이동 중은 form을 잠그고 화면 낭독기에 알립니다.
 - `components/AuthCheckbox.tsx`(네모 checkbox, 안내 줄을 상자에 묶음)와 `components/textLink.ts`(글자 link 모양)는 인증 화면만 씁니다.
 
 ## 문구
 
 - 문구는 기능별 `model/*Copy.ts` 상수이고 해요체입니다([fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)).
-  지금 화면에 있던 문장은 글자를 바꾸지 않고 옮겼고, API가 정한 문장(처리 용량 초과)은 그 글자 그대로입니다. test와 story는 문구를
-  글자로 되풀이하지 않고 이 상수를 가져옵니다.
+  지금 화면에 있던 문장은 글자를 바꾸지 않고 옮겼습니다. 처리 용량 초과(503)는 API 문장의 '비밀번호 처리' 대신 그 화면의 행동
+  이름으로 말합니다('로그인이 잠시 지연되고 있어요.', Owner C5-HF2). test와 story는 문구를 글자로 되풀이하지 않고 이 상수를
+  가져옵니다.
 - 가입 행동의 이름은 서비스 전체에서 하나("학교 이메일로 시작하기")입니다.
 - 독립 서비스 고지와 문의 주소는 [`../ui/model/serviceNotices.ts`](../ui/model/serviceNotices.ts) 원본을 import합니다
   ([fe.ds.copy-authority](../../../../../docs/architecture/decisions/fe.md#fedscopy-authority)).
@@ -76,9 +80,9 @@ props로 넘깁니다.
 ## 검사
 
 - model unit: `model/*.test.ts`(칸 검사, 결과 변환, 허용 목록 VL-21, 남은 시간 VL-04, 처리 용량 VL-22).
-- component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패 VL-02·잠금과 낭독 VL-04·주의 한 줄 VL-14·다시 시도 시간 VL-22·
-  입력 유지 VL-31, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태 확인 실패의 '다시 확인'과 로그아웃 없음,
-  단계 막대).
+- component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패 VL-02·잠금과 낭독 VL-04·주의 한 줄 VL-14·요청 반복 제한
+  단추 시간·처리 용량의 잠시 후 VL-22·입력 유지 VL-31, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태
+  확인 실패의 '다시 확인'과 로그아웃 없음, 단계 막대).
 - route: [`src/app/auth-routes.test.ts`](../../app/auth-routes.test.ts)(route 파일과 인증 controller는 공개 entry만 import,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
 - Storybook: `Auth/Page/<화면>`, `Auth/Components/Frames`(골격 H·A, dark·light).

@@ -21,7 +21,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '로그인 화면(골격 H: PC·가로 태블릿은 그림 면과 화면 분할, 그보다 좁으면 한 열 카드). 빈 입력, 일반 실패, 5분 잠금(남은 시간은 잠긴 단추에), 로그인 상태 확인 실패(주의 한 줄, 재시도 없음), 비밀번호 변경 뒤 안내, 요청 반복 제한, 비밀번호 처리 지연(503), 네트워크·서버 실패(입력 유지), 로그인 뒤 이동 중. 상태마다 dark(기본)이고 주요 상태는 light 판이 있습니다. 제품은 OS 색 설정(auto)을 따릅니다.',
+          '로그인 화면(골격 H: PC·가로 태블릿은 그림 면과 화면 분할, 그보다 좁으면 한 열 카드). 빈 입력, 일반 실패, 5분 잠금(남은 시간은 잠긴 단추에), 로그인 상태 확인 실패(주의 상자 한 줄, 재시도 없음), 비밀번호 변경 뒤 안내(성공 상자, 상태 확인 실패와 같은 자리), 요청 반복 제한(429, IP 기준이라 남은 시간을 잠금처럼 단추에), 로그인 지연(503, 시간 없이 잠시 후), 네트워크·서버 실패(입력 유지), 로그인 뒤 이동 중. 상태마다 dark(기본)이고 주요 상태는 light 판이 있습니다. 제품은 OS 색 설정(auto)을 따릅니다.',
       },
     },
   },
@@ -66,9 +66,16 @@ const sessionUnavailable = { sessionUnavailable: true } satisfies Story['args'];
 
 const capacity = {
   values: typed,
-  uiError: { status: 'capacity', message: loginCopy.capacity, retryAfterSeconds: 30 },
+  uiError: { status: 'capacity', message: loginCopy.capacity, retryAfterSeconds: 2 },
   waiting: true,
-  waitSeconds: 30,
+  waitSeconds: 2,
+} satisfies Story['args'];
+
+const throttled = {
+  values: typed,
+  uiError: { status: 'throttled', message: loginCopy.throttled, retryAfterSeconds: 60 },
+  waiting: true,
+  waitSeconds: 42,
 } satisfies Story['args'];
 
 export const Empty: Story = {
@@ -97,20 +104,25 @@ export const PasswordResetComplete: Story = {
   args: { routeStatus: mapLoginRouteStatus('success') },
 };
 export const Throttled: Story = {
-  name: '요청 반복 제한',
-  args: {
-    values: typed,
-    uiError: { status: 'throttled', message: loginCopy.throttled, retryAfterSeconds: 42 },
-    waiting: true,
-    waitSeconds: 42,
+  name: '요청 반복 제한(429)',
+  args: throttled,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole('button', { name: /로그인 제한 중/ });
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAccessibleName(
+      `${loginCopy.throttledSubmit} · ${loginCopy.remaining} 42초`,
+    );
   },
 };
 export const Capacity: Story = {
-  name: '비밀번호 처리 지연(503)',
+  name: '로그인 지연(503)',
   args: capacity,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('alert')).toHaveTextContent(loginCopy.retryAfter('30초'));
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      `${loginCopy.capacity}${loginCopy.retryLater}`,
+    );
     await expect(canvas.getByRole('textbox', { name: loginCopy.emailLabel })).toHaveValue(
       typed.email,
     );
@@ -142,8 +154,16 @@ export const SessionUnavailableLight: Story = {
   name: '상태 확인 실패 · light',
   args: { ...sessionUnavailable, palette: 'light' },
 };
+export const PasswordResetCompleteLight: Story = {
+  name: '비밀번호 변경 뒤 · light',
+  args: { routeStatus: mapLoginRouteStatus('success'), palette: 'light' },
+};
+export const ThrottledLight: Story = {
+  name: '요청 반복 제한(429) · light',
+  args: { ...throttled, palette: 'light' },
+};
 export const CapacityLight: Story = {
-  name: '비밀번호 처리 지연(503) · light',
+  name: '로그인 지연(503) · light',
   args: { ...capacity, palette: 'light' },
 };
 export const Auto: Story = { name: 'OS 설정 따름(auto)', args: { palette: 'auto' } };

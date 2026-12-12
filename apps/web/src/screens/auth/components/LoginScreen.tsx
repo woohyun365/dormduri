@@ -1,6 +1,5 @@
 'use client';
 
-import { TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, type FormEvent } from 'react';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls';
@@ -33,7 +32,7 @@ export type LoginScreenProps = {
   redirecting: boolean;
   /** The lock holds the email for `waitSeconds` more (VL-04). */
   locked: boolean;
-  /** Too many requests or the password-hash capacity: no new try for `waitSeconds` more (VL-22). */
+  /** Too many requests (429) or the password-hash capacity (503): no new try for `waitSeconds` more (VL-22). */
   waiting: boolean;
   /** The seconds left of the lock or the wait, counting down. */
   waitSeconds: number;
@@ -51,11 +50,13 @@ export type LoginScreenProps = {
 // an empty field is checked on submit and focus moves to it. A failed login is one sentence that does not tell
 // whether the account exists (VL-02). The lock puts its time left on the disabled button (Owner C-Q23); a
 // disabled button is out of the Tab order, so the time is also in the lock message, in words for a screen reader
-// ('4분 32초'), and the counting does not repeat the message aloud. A wait from too many requests or the
-// password-hash capacity shows when to try again (VL-22). A server or network failure keeps what was typed and
-// the button stays on for another try (VL-31). The login state that could not be confirmed is one caution line
-// with no retry (Owner C-Q45, C-Q49; VL-14). The independent-service notice and the legal links sit under the
-// column.
+// ('4분 32초'), and the counting does not repeat the message aloud. Too many requests from one network (429) hold
+// the button the same way with their exact time left (Owner C5-HF2). The password-hash capacity (503) asks to
+// try again a little later and rests the button for the service's short wait without a count (Owner C5-HF2,
+// VL-22). A server or network failure keeps what was typed and the button stays on for another try (VL-31). The
+// login state that could not be confirmed is one caution line with no retry (Owner C-Q45, C-Q49; VL-14) in the
+// caution box, at the place the changed-password notice shows in the success box (Owner C5-HF2). The
+// independent-service notice and the legal links sit under the column.
 export function LoginScreen({
   values,
   fieldErrors,
@@ -87,6 +88,12 @@ export function LoginScreen({
   const pending = submitting || redirecting;
   const time = formatRemainingTime(waitSeconds);
   const holding = locked || waiting;
+  // The button label that carries the time left: the account lock, or the network limit's exact wait.
+  const heldLabel = locked
+    ? loginCopy.lockedSubmit
+    : waiting && uiError?.status === 'throttled'
+      ? loginCopy.throttledSubmit
+      : null;
 
   return (
     <AuthSplitFrame notice palette={palette}>
@@ -114,14 +121,11 @@ export function LoginScreen({
           className={formStack}
         >
           {sessionUnavailable ? (
-            <p role="status" className="flex items-start gap-2 text-body-sm text-fg-caution">
-              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              {loginCopy.sessionUnavailable}
-            </p>
+            <Callout tone="caution" role="status" title={loginCopy.sessionUnavailable} />
           ) : null}
           {routeStatus && !uiError ? (
             <Callout
-              tone="info"
+              tone="positive"
               role="status"
               title={routeStatus.title}
               detail={routeStatus.message}
@@ -173,9 +177,9 @@ export function LoginScreen({
             aria-describedby={holding && uiError ? messageId : undefined}
             className={primaryButton}
           >
-            {locked ? (
+            {heldLabel ? (
               <>
-                {loginCopy.lockedSubmit} · {loginCopy.remaining}{' '}
+                {heldLabel} · {loginCopy.remaining}{' '}
                 <span aria-hidden="true" className="tabular-nums">
                   {time.visible}
                 </span>
@@ -195,7 +199,8 @@ export function LoginScreen({
 }
 
 // The result of the last try, read out once when it appears. The time left inside it keeps counting with the
-// button but is not read out again each second (aria-live off); a screen reader finds it in the message.
+// button but is not read out again each second (aria-live off); a screen reader finds it in the message. The
+// capacity wait names no time: it is the service's short queue wait, not a lock.
 function LoginResult({
   id,
   error,
@@ -207,15 +212,34 @@ function LoginResult({
   holding: boolean;
   spokenTime: string;
 }) {
-  if (error.status === 'throttled' || error.status === 'capacity') {
+  const remaining = holding ? (
+    <span aria-live="off" className="sr-only">
+      {' '}
+      {loginCopy.remaining} {spokenTime}
+    </span>
+  ) : null;
+  if (error.status === 'capacity') {
     return (
       <Callout
         id={id}
         tone="caution"
         role="alert"
         title={error.message}
-        detail={
-          holding ? <span aria-live="off">{loginCopy.retryAfter(spokenTime)}</span> : undefined
+        detail={loginCopy.retryLater}
+      />
+    );
+  }
+  if (error.status === 'throttled') {
+    return (
+      <Callout
+        id={id}
+        tone="caution"
+        role="alert"
+        title={
+          <>
+            {error.message}
+            {remaining}
+          </>
         }
       />
     );
@@ -223,12 +247,7 @@ function LoginResult({
   return (
     <FormMessage id={id}>
       {error.message}
-      {error.status === 'locked' && holding ? (
-        <span aria-live="off" className="sr-only">
-          {' '}
-          {loginCopy.remaining} {spokenTime}
-        </span>
-      ) : null}
+      {error.status === 'locked' ? remaining : null}
     </FormMessage>
   );
 }
