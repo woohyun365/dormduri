@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { Decorator } from '@storybook/nextjs-vite';
+import { legalComparisonHeadingId } from '../model/legalDocumentModel';
 import { storyVersionKeys } from './storyDocuments';
 
 // Storybook only: the screens link to real addresses (/privacy, /terms, ?version=<versionKey>) that the
@@ -13,6 +14,12 @@ const storyForAddress: Record<string, string> = {
     'legal-page--privacy-viewing-scheduled',
   [`/terms?version=${storyVersionKeys.termsScheduled}`]: 'legal-page--terms-viewing-scheduled',
   [`/privacy?version=${storyVersionKeys.privacyPrevious}`]: 'legal-page--privacy-viewing-previous',
+  [`/privacy?version=${storyVersionKeys.privacyCurrent}#${legalComparisonHeadingId}`]:
+    'legal-page--privacy-opened-changes',
+  [`/privacy?version=${storyVersionKeys.privacyScheduled}#${legalComparisonHeadingId}`]:
+    'legal-page--privacy-viewing-scheduled',
+  [`/terms?version=${storyVersionKeys.termsScheduled}#${legalComparisonHeadingId}`]:
+    'legal-page--terms-viewing-scheduled',
   [`/terms?version=${storyVersionKeys.termsPrevious}`]: 'legal-page--terms-viewing-previous',
 };
 

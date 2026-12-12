@@ -4,6 +4,7 @@ import type {
   RequestAccountDeletion,
 } from '@repo/account-contract';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import { AuthAddressRecordEraser } from '../../auth/application/auth-address-record-eraser.service.js';
 import { AuthPasswordVerifier } from '../../auth/application/auth-password-verifier.service.js';
 import {
   PrismaService,
@@ -25,12 +26,14 @@ export class AccountDeletionService {
     @Inject(SEASON_CONTEXT_PORT)
     seasonsService: SeasonContextPort,
     passwordVerifier: AuthPasswordVerifier,
+    addressRecordEraser: AuthAddressRecordEraser,
   ) {
     this.deletionOwner = createRequestAccountDeletionCommand({
       prisma,
       retentionWorkerPrisma,
       seasonsService,
       passwordVerifier,
+      addressRecordEraser,
     });
   }
 

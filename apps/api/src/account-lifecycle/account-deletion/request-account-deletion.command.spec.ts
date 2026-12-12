@@ -25,6 +25,7 @@ vi.mock(
 
 const NOW = new Date('2026-05-24T00:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1_000;
+const AUTH_SUBJECT_KEY = 'v1:address-hmac';
 const ENFORCEMENT_WINDOW_START = new Date(NOW.getTime() - 365 * 3 * DAY_MS);
 
 function makeSeasonContext() {
@@ -103,6 +104,9 @@ function makeDeps(
           candidatePassword === (options.password ?? 'Pass1234'),
       ),
   };
+  const addressRecordEraser = {
+    eraseInTransaction: vi.fn().mockResolvedValue(AUTH_SUBJECT_KEY),
+  };
 
   return {
     command: createRequestAccountDeletionCommand({
@@ -110,7 +114,9 @@ function makeDeps(
       retentionWorkerPrisma: retentionWorkerPrisma as unknown as RetentionWorkerPrismaService,
       seasonsService: seasonsService as unknown as SeasonContextPort,
       passwordVerifier,
+      addressRecordEraser,
     }),
+    addressRecordEraser,
     prisma,
     retentionWorkerPrisma,
     seasonsService,
@@ -134,6 +140,7 @@ function makeAcceptedPathTx(
         .fn()
         .mockResolvedValueOnce({
           id: 'user-1',
+          emailNormalized: 'student@kangwon.ac.kr',
           deletedAt: null,
           displayIdentity: {
             nickname: '기존닉네임',
@@ -364,9 +371,9 @@ describe('createRequestAccountDeletionCommand', () => {
     ).rejects.toThrow('[UserDeletionOwner] user display identity row is required');
   });
 
-  it('accepted path는 retained snapshot/archive/session revoke/대기 안내 메일 정리/de-identification writes를 같은 tx에서 수행한다', async () => {
+  it('accepted path는 retained snapshot/archive/session revoke/이메일로만 찾는 인증 기록 삭제/대기 안내 메일 정리/de-identification writes를 같은 tx에서 수행한다', async () => {
     const tx = makeAcceptedPathTx();
-    const { command } = makeDeps({ tx });
+    const { command, addressRecordEraser } = makeDeps({ tx });
 
     await expect(
       command.requestAccountDeletion('user-1', { password: 'Pass1234' }),
@@ -413,6 +420,17 @@ describe('createRequestAccountDeletionCommand', () => {
         expect.objectContaining({ target: 'NICKNAME_AUDIT', userId: 'user-1' }),
         expect.objectContaining({ target: 'ACADEMIC_IDENTITY_AUDIT', userId: 'user-1' }),
       ]),
+    );
+    expect(
+      archiveCreateManyArgs.data.find((job) => job.target === 'AUTH_SECURITY_RECORD'),
+    ).toMatchObject({
+      userId: 'user-1',
+      status: 'PENDING',
+      payload: { authSubjectKey: AUTH_SUBJECT_KEY, deletedAt: NOW.toISOString() },
+    });
+    expect(addressRecordEraser.eraseInTransaction).toHaveBeenCalledWith(
+      tx,
+      'student@kangwon.ac.kr',
     );
     expect(tx.authSession.updateMany).toHaveBeenCalledWith({
       where: { userId: 'user-1', revokedAt: null },

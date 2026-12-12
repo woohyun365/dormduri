@@ -422,6 +422,7 @@ describe('account deletion retention integration', () => {
     });
     expect(archiveJobs.map((job) => job.target).sort()).toEqual([
       'ACADEMIC_IDENTITY_AUDIT',
+      'AUTH_SECURITY_RECORD',
       'NICKNAME_AUDIT',
     ]);
 
@@ -440,7 +441,8 @@ describe('account deletion retention integration', () => {
     );
     const sweepResult = await fixture.lifecycleSweepService.runSweep(sixDaysLater);
     expect(sweepResult.archiveJobSweep.succeededCount).toBeGreaterThanOrEqual(1);
-    expect(sweepResult.retainedIdentityDisposalSweep.processedCount).toBe(2);
+    // The anchor, the nickname event and the session copy.
+    expect(sweepResult.retainedIdentityDisposalSweep.processedCount).toBe(3);
 
     const disposedIdentity = await fixture.adminPrisma.retainedIdentity.findUniqueOrThrow({
       where: { id: retainedIdentity.id },

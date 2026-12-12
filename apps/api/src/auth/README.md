@@ -8,7 +8,8 @@ auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모�
 module)과 auth 아래·같은 줄 계정 module(`accounts`·`profiles`·`retention`)은 접근 port(`auth.module`·`access/**`·
 `application/auth-actor-context*`)만 import한다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 auth를 import할 수 있고 ESLint는
 이 둘의 auth import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
-mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `AuthPasswordVerifier`를 쓴다. 그래서 이 함수들을 바꾸면 `account-lifecycle`
+mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `AuthPasswordVerifier`와
+`AuthAddressRecordEraser`를 쓴다. 그래서 이 함수들을 바꾸면 `account-lifecycle`
 가입 test도 함께 돌린다.
 
 - `AuthModule`: auth guard/session/access provider wiring을 제공한다.
@@ -16,6 +17,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - actor context public type/resolver surface: 외부 domain은 `AuthenticatedUserContext`와 `AuthActorContextResolver`만 사용한다. `AuthSessionService`는 auth의 session facade이고 auth
   밖에서는 가입 export로 `account-lifecycle`만 쓴다.
 - `AuthPasswordVerifier`: 계정 탈퇴(`account-lifecycle`)가 credential/hash 구현을 알지 않고 account password 확인 capability만 사용하는 public application boundary다.
+- `AuthAddressRecordEraser`: 계정 탈퇴가 탈퇴 transaction 안에서 그 이메일 주소의 로그인 실패·인증 code·code 요청 기록을 지우고, 보안 기록에 남은 이메일 HMAC을 받아 가는 public application boundary다(`docs/policies/data-retention.md` DR-R11). HMAC secret 설정은 auth 밖으로 내보내지 않는다.
 - `AuthPasswordHasher`: 가입(`account-lifecycle`)이 hash 구현을 알지 않고 가입 비밀번호 hash와 hash 용량 거절 판정만 사용하는 public application boundary다. raw hash(`credentials/password-hashing/`)는 auth 밖에서 import하지 않는다.
 - 가입 지원 provider(`AuthPasswordHasher`, `AuthVerificationService`, `AuthSessionService`, `AuthPasswordPolicyService`, `AuthSecurityEventService`, `AuthCredentialMetricsService`)는 `composition/auth.exports.ts`의 가입 export로 내보내 `account-lifecycle` 가입이 한 transaction으로 조립한다.
 - `RevokeUserSessionsCommand`(`sessions/revoke-user-sessions.command.ts`): 한 회원의 모든 session을 끝내고 계정 상태는 바꾸지 않는 사용자 API command다(AU-R155). 백오피스 사용자 운영이 부르는 port라 `AUTH_EXPORTS`로 내보낸다.
@@ -25,7 +27,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 
 - `access/`: route-level auth access metadata, capability, current user decorator, authenticated user guard. Domain context guard와 합치지 않는다.
 - `access/auth-request-context.decorator.ts`: HTTP IP/UA 추출과 `@AuthRequestMetadata()`를 소유한다. Controller와 guard는 같은 추출 함수를 사용하며, application/domain에는 순수 `AuthRequestContext` 값만 전달한다. `AuthenticatedRequest`는 authorization/actor만 담는 구조적 carrier이며 native request를 상속하지 않는다.
-- `application/`: controller-facing facade, public actor context resolver/type boundary와 password verifier·가입 hash port. Workflow orchestration bucket을 두지 않는다.
+- `application/`: controller-facing facade, public actor context resolver/type boundary와 password verifier·가입 hash·탈퇴 주소 기록 삭제 port. Workflow orchestration bucket을 두지 않는다.
 - `composition/`: `AuthModule` provider/export grouping. Slice provider 목록과 public module export surface를 모듈 decorator에서 분리해 읽기 쉽게 유지한다.
 - `contracts/`: shared auth contract behavior regression spec. Shared package layout fitness는 architecture가 소유한다.
 - `domain/`: request context와 auth email identity policy처럼 여러 auth flow가 공유하는 pure domain owner. Generic `utils.ts`·`types.ts` bucket은 두지 않고 request/response type은 shared contract, internal result는 owning slice에 둔다. Opaque session token primitive는 `sessions/opaque-token.ts`가 canonical owner다.

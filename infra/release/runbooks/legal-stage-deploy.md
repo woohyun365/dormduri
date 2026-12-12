@@ -43,7 +43,7 @@
    네 문서 모두 200이고 처리방침은 판 둘(`2026-11-20` 시행 중, `2026-06-22` 이전)이어야 한다. Container 이름은
    `docker ps --format '{{.Names}}'`로 확인한다.
 
-5. 첫 개정 초안(`apps/api/prisma/seed-data/reference/legal/*-first-revision.draft.json`)을 가져와 시행일(승인일 + 7일 이상)을
+5. 첫 개정 초안(`apps/api/prisma/seed-data/reference/legal/*-first-revision.draft.json`)을 가져와 시행일([판을 고르는 법](../../../docs/runbooks/legal-publication.md#판을-고르는-법))을
    골라 승인한다([개정](../../../docs/runbooks/legal-publication.md#개정)). 4를 다시 돌려 그 문서의 판 수가 하나 늘었는지
    본다(4의 출력은 시행 중 판만 보이므로 새 판의 시행 예정 상태는 7의 공개 확인에서 새 판 공지로 본다).
 6. Owner가 [document 갱신](#document-갱신)을 한 뒤 `web-cd`를 승인한다. Host가 새 쌍의 법적 문서 출처를 확인한다.

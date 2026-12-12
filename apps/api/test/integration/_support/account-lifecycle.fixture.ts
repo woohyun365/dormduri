@@ -35,6 +35,10 @@ const retainedVaultEnv = {
   RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION: 'account-deletion-match-v1',
   RETENTION_VAULT_CHAT_BODY_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 24).toString('base64'),
   RETENTION_VAULT_CHAT_BODY_KEY_VERSION: 'account-deletion-chat-v1',
+  RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 26).toString(
+    'base64',
+  ),
+  RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION: 'account-deletion-auth-v1',
 } as const;
 
 export function useAccountLifecycleIntegrationFixture(sandboxName: string) {

@@ -115,6 +115,8 @@ const envKeyInventory = [
   'RETENTION_VAULT_SEASON_PROFILE_HISTORY_KEY_VERSION',
   'RETENTION_VAULT_MATCH_HISTORY_ENCRYPTION_KEY_BASE64',
   'RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION',
+  'RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64',
+  'RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION',
   'ROOMMATE_SEARCH_CURSOR_HMAC_SECRET',
   'PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET',
   'CHAT_THREAD_LIST_CURSOR_HMAC_SECRET',
@@ -147,6 +149,7 @@ const configFactoryBaseline = {
     owner: 'auth',
     path: 'src/auth/config/auth.config.ts',
     consumers: [
+      'src/auth/application/auth-address-record-eraser.service.ts',
       'src/auth/auth.module.ts',
       'src/auth/config/auth.env.ts',
       'src/auth/credentials/change-password-admission.service.ts',

@@ -19,11 +19,11 @@ legal consent surfaces. The public `/terms`·`/privacy` screens are the new scre
 Public reading:
 
 - Each `/terms`·`/privacy` request asks the user API for the page (`/api/legal/documents/:kind/page`,
-  3 s timeout), then for the comparison table of the version on screen
-  (`/versions/:versionKey/comparison`). When the page came from the kept file the API did not answer,
-  so the comparison is read from its kept file only (`lastSuccess: 'only'`) and a stalled API holds
-  the first response about 3 s, not 6 s (Owner 2026-11-27). Proxy checks a version address first (below), and a
-  stalled API holds it about 2 s.
+  3 s timeout). A version address (`?version=`) then asks for that version's comparison table
+  (`/versions/:versionKey/comparison`); the document's own address shows none and does not ask
+  (Owner 2026-12-12). When the page came from the kept file the API did not answer, so the comparison is
+  read from its kept file only (`lastSuccess: 'only'`) and a stalled API holds the first response once
+  (Owner 2026-11-27): about 3 s, or about 2 s at a version address, which Proxy checks first (below).
 - The landing (`/`) reads the revision notices (`/api/legal/revision-notices`) with 500 ms
   (`timeoutMs`) so a stalled API does not hold its first response, and keeps no copy and serves none
   (`lastSuccess: 'none'`): a kept copy can name a version already in force (Owner 2026-11-26).

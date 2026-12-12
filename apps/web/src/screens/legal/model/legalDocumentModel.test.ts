@@ -173,6 +173,7 @@ describe('versions', () => {
         period: { from: scheduledKey, until: null },
         href: `/privacy?version=${scheduledKey}`,
         viewing: false,
+        changesHref: `/privacy?version=${scheduledKey}#legal-comparison`,
       },
       {
         versionKey: '2026-11-20',
@@ -180,6 +181,7 @@ describe('versions', () => {
         period: { from: '2026-11-20', until: privacyWithScheduledPage.viewing.appliesUntil },
         href: '/privacy',
         viewing: true,
+        changesHref: '/privacy?version=2026-11-20#legal-comparison',
       },
       {
         versionKey: '2026-06-22',
@@ -187,6 +189,7 @@ describe('versions', () => {
         period: { from: '2026-06-22', until: '2026-11-19' },
         href: '/privacy?version=2026-06-22',
         viewing: false,
+        changesHref: null,
       },
     ]);
     expect(

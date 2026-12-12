@@ -1,10 +1,20 @@
 import { formatVersionPeriod, type LegalVersionRow } from '../model/legalDocumentModel';
 import { legalScreenCopy } from '../model/legalScreenCopy';
 
+const rowLink =
+  'inline-flex min-h-target-min items-center font-medium text-fg-brand underline underline-offset-4 focus-visible:focus-ring';
+
 // Periods of application and other versions at the document's end, after the article on changes
 // (the place Daangn, Kakao, Naver and Toss share; Owner 2026-11-16). Every line shows its status and
-// period; the version on screen says so, the others link to their text (G-LU5).
-export function VersionHistory({ rows }: { rows: LegalVersionRow[] }) {
+// period; the version on screen says so, the others link to their text (G-LU5). A version with one
+// before it also links to what it changed, unless this page already shows it.
+export function VersionHistory({
+  rows,
+  comparisonShown,
+}: {
+  rows: LegalVersionRow[];
+  comparisonShown: boolean;
+}) {
   return (
     <section
       aria-labelledby="legal-versions-heading"
@@ -26,10 +36,19 @@ export function VersionHistory({ rows }: { rows: LegalVersionRow[] }) {
               ) : (
                 <a
                   href={row.href}
-                  className="inline-flex min-h-target-min items-center font-medium text-fg-brand underline underline-offset-4 focus-visible:focus-ring"
+                  className={rowLink}
                   aria-label={`${label} ${period} ${legalScreenCopy.viewVersionLabel}`}
                 >
                   {legalScreenCopy.viewVersionLabel}
+                </a>
+              )}
+              {row.changesHref && !(row.viewing && comparisonShown) && (
+                <a
+                  href={row.changesHref}
+                  className={rowLink}
+                  aria-label={`${label} ${period} ${legalScreenCopy.comparisonLinkLabel}`}
+                >
+                  {legalScreenCopy.comparisonLinkLabel}
                 </a>
               )}
             </li>

@@ -196,11 +196,13 @@ describe('archive job owner', () => {
       retainedIdentityId: 'retained-1',
       userId: 'user-1',
       deletedAt: new Date('2026-05-13T00:00:00.000Z'),
+      authSubjectKey: 'v1:subject-hmac',
     });
 
-    expect(result).toEqual({ createdCount: 6 });
+    expect(result).toEqual({ createdCount: 7 });
     expect(created.map((job) => job.target).sort()).toEqual([
       'ACADEMIC_IDENTITY_AUDIT',
+      'AUTH_SECURITY_RECORD',
       'MATCH_HISTORY',
       'NICKNAME_AUDIT',
       'SEASON_PROFILE_HISTORY',

@@ -82,6 +82,13 @@ export async function createDeletionArchiveJobsTx(
       userId: input.userId,
       deletedAt: input.deletedAt,
     }),
+    buildArchiveJob({
+      target: 'AUTH_SECURITY_RECORD',
+      retainedIdentityId: input.retainedIdentityId,
+      userId: input.userId,
+      deletedAt: input.deletedAt,
+      payload: { authSubjectKey: input.authSubjectKey },
+    }),
   ];
 
   for (const history of seasonProfileHistories) {

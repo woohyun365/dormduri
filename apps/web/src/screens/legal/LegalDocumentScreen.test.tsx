@@ -441,6 +441,34 @@ describe('legal document screen', () => {
         name: `${labels.previous} 2026년 6월 22일 ~ 2026년 11월 19일 ${legalScreenCopy.viewVersionLabel}`,
       }),
     ).toHaveAttribute('href', '/privacy?version=2026-06-22');
+    // What the scheduled version changes opens from its line; the first version changed nothing, and the
+    // version on screen shows its changes on this page.
+    const changes = within(list).getAllByRole('link', {
+      name: new RegExp(`${legalScreenCopy.comparisonLinkLabel}$`, 'u'),
+    });
+    expect(changes.map((link) => link.getAttribute('href'))).toEqual([
+      `/privacy?version=${scheduledKey}#legal-comparison`,
+    ]);
+  });
+
+  it('leaves the changed articles of the version in force to the version list at the document address (LB-R10)', () => {
+    const { changeSummary, appliesFrom } = privacyPage.viewing;
+    const [change] = toLegalChangeSummaryView(changeSummary ?? '').majorChanges;
+    renderScreen({ comparison: undefined });
+
+    expect(screen.getByText(change ?? '')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: legalScreenCopy.comparisonTitle })).toBeNull();
+    const links = screen.getAllByRole('link', {
+      name: new RegExp(legalScreenCopy.comparisonLinkLabel, 'u'),
+    });
+    expect(links).toHaveLength(1);
+    expect(screen.getByRole('region', { name: legalScreenCopy.versionsTitle })).toContainElement(
+      links[0] as HTMLElement,
+    );
+    expect(links[0]).toHaveAccessibleName(
+      `${legalScreenCopy.versionStatusLabel.current} ${formatLegalDate(appliesFrom)}부터 ${legalScreenCopy.comparisonLinkLabel}`,
+    );
+    expect(links[0]).toHaveAttribute('href', `/privacy?version=${appliesFrom}#legal-comparison`);
   });
 
   it('announces a scheduled version only on the version in force and says which version is in force on another one (G-LU5)', () => {

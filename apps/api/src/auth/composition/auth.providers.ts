@@ -13,6 +13,7 @@ import { MonitoredEmailSenderService } from '../adapters/email/monitored-email-s
 import { SesEmailSenderService } from '../adapters/email/ses-email-sender.service.js';
 import { StubEmailSenderService } from '../adapters/email/stub-email-sender.service.js';
 import { AuthActorContextResolver } from '../application/auth-actor-context.resolver.js';
+import { AuthAddressRecordEraser } from '../application/auth-address-record-eraser.service.js';
 import { AuthPasswordHasher } from '../application/auth-password-hasher.service.js';
 import { AuthPasswordVerifier } from '../application/auth-password-verifier.service.js';
 import { AuthService } from '../application/auth.service.js';
@@ -63,6 +64,7 @@ export const AUTH_APPLICATION_PROVIDERS: Provider[] = [
   AuthActorContextResolver,
   AuthPasswordVerifier,
   AuthPasswordHasher,
+  AuthAddressRecordEraser,
 ];
 
 export const AUTH_VERIFICATION_PROVIDERS: Provider[] = [

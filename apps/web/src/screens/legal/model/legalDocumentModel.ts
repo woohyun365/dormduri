@@ -90,14 +90,18 @@ export function toLegalDocumentView(document: LegalDocumentResponse): LegalDocum
 // A version's period of application as the contract gives it (`appliesUntil` null: no end yet).
 export type LegalVersionPeriod = { from: string; until: string | null };
 
+export const legalComparisonHeadingId = 'legal-comparison';
+
 // One line of the version list, newest first: a version announced and not yet in force, the one in
 // force, and earlier ones. `viewing` marks the version on screen; the others link to their address.
+// `changesHref` opens what that version changed; null for the first version.
 export type LegalVersionRow = {
   versionKey: string;
   status: LegalVersionStatus;
   period: LegalVersionPeriod;
   href: string;
   viewing: boolean;
+  changesHref: string | null;
 };
 
 export function toLegalVersionRows(
@@ -110,7 +114,17 @@ export function toLegalVersionRows(
     period: { from: version.appliesFrom, until: version.appliesUntil },
     href: legalVersionHref(kind, version),
     viewing: version.versionKey === page.viewing.versionKey,
+    changesHref: hasEarlierVersion(page, version)
+      ? `${legalDocumentPaths[kind]}?version=${version.versionKey}#${legalComparisonHeadingId}`
+      : null,
   }));
+}
+
+function hasEarlierVersion(
+  page: LegalDocumentPageResponse,
+  version: { appliesFrom: string },
+): boolean {
+  return page.versions.some((row) => row.appliesFrom < version.appliesFrom);
 }
 
 export function formatVersionPeriod(period: LegalVersionPeriod): string {
@@ -175,9 +189,7 @@ export function toLegalComparisonView(
   page?: LegalDocumentPageResponse,
 ): LegalComparisonView {
   if (comparison === null) {
-    const first =
-      page !== undefined &&
-      !page.versions.some((row) => row.appliesFrom < page.viewing.appliesFrom);
+    const first = page !== undefined && !hasEarlierVersion(page, page.viewing);
     return { state: first ? 'first' : 'unavailable' };
   }
   if (comparison.previousVersionKey === null) return { state: 'first' };

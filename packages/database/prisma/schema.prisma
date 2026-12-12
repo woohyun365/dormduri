@@ -520,6 +520,7 @@ enum RetainedVaultObjectTarget {
   MATCH_HISTORY_ENTRY
   NICKNAME_AUDIT_EVENT
   ACADEMIC_IDENTITY_AUDIT_EVENT
+  AUTH_SECURITY_RECORD
 }
 
 enum RetainedVaultObjectState {
@@ -719,6 +720,7 @@ enum ArchiveJobTarget {
   THREAD_RETENTION
   NICKNAME_AUDIT
   ACADEMIC_IDENTITY_AUDIT
+  AUTH_SECURITY_RECORD
 }
 
 enum ArchiveJobStatus {

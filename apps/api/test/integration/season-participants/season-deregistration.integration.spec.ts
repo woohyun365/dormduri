@@ -215,12 +215,13 @@ describe('season de-registration integration', () => {
     expect(archiveJobs.map((job) => job.target)).toEqual(
       expect.arrayContaining([
         'ACADEMIC_IDENTITY_AUDIT',
+        'AUTH_SECURITY_RECORD',
         'SEASON_PROFILE_HISTORY',
         'THREAD_RETENTION',
         'NICKNAME_AUDIT',
       ]),
     );
-    expect(archiveJobs).toHaveLength(4);
+    expect(archiveJobs).toHaveLength(5);
     const threadRetentionJob = archiveJobs.find((job) => job.target === 'THREAD_RETENTION');
     expect(threadRetentionJob).toMatchObject({
       threadId: 'direct-thread-with-message',

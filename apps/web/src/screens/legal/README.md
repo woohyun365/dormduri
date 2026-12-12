@@ -36,7 +36,7 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
   두 문서 주소를 같은 자리로 넘기고(`@/screens/ui/controls`의 `BackButton`), 직접 열었거나 외부에서 왔으면 홈으로 갑니다. header는
   lg부터 붙고 그 아래에서는 스크롤로 사라집니다. footer는 문의 주소와 독립 서비스 고지 한 줄입니다.
 - 순서: 안내(다른 판·새 판 공지·마지막으로 확인한 판) → 제목·서문·시행일·최종 수정일·변경 요약·주요 내용·문서 도구 → 목차 → 본문
-  → 이전 판과 달라진 조항 → 적용 기간과 이전 판. lg부터 목차는 오른쪽 rail(sticky)이고, 그 아래에서는 서문 뒤에 접혀 있습니다.
+  → 이전 판과 달라진 조항(판 주소에서만) → 적용 기간과 이전 판. lg부터 목차는 오른쪽 rail(sticky)이고, 그 아래에서는 서문 뒤에 접혀 있습니다.
 - 안내: 시행 중 판 화면은 새 판이 공지되어 있으면 '새 판 공지'와 그 판 link를 냅니다. link는 md부터 문장 뒤에 오고 그 아래에서는
   다음 줄입니다. 시행 예정 판·이전 판 화면은 맨 위에 그 판이 무엇인지 알리고 '지금 판 보기'를 둡니다. 첫 문장은 제목 옆, 다음
   문장과 link는 각자 새 줄에서 시작합니다. 안내의 link는 안에서 끊기지 않습니다(Owner 2026-11-26).
@@ -44,11 +44,13 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
   (`toLegalChangeSummaryView`). 글에 `주요 변경:`이 있으면 그 앞 문장은 보통 글, 뒤는 '주요 변경' 제목 아래 문장(`…다.`)마다 한
   항목인 목록입니다. 없으면 '변경 요약' 제목 한 줄 아래에 글이 옵니다. 제목은 상자마다 하나이고 모든 폭에서 같은 모양입니다
   (Owner 2026-11-26).
-- 조항 대조표(`components/VersionComparison.tsx`): 바뀐·더한·뺀 조항만 원래 순서로 싣고, 조항마다 '이전 판'·'이 판' 두 칸을 둡니다
+- 조항 대조표(`components/VersionComparison.tsx`): 판 주소(`?version=`)에서만 보입니다. 문서 주소는 시행 중 판의 변경 요약만 두고
+  판 목록의 '달라진 조항 보기'로 그 판 주소의 대조표를 엽니다(LB-R10, Owner 2026-12-12). 바뀐·더한·뺀 조항만 원래 순서로 싣고, 조항마다 '이전 판'·'이 판' 두 칸을 둡니다
   (lg부터 좌우). 칸 안은 본문과 같은 renderer이고 heading 단계를 절 h2 아래로 내리며 목차에 넣지 않습니다. 바뀐 조항이 없으면
   한 줄, 첫 판이면 절이 없고, 불러올 수 없으면 안내 한 줄이며 문서는 그대로 냅니다. 변경 요약 안 '달라진 조항 보기'가 절로 갑니다.
 - 적용 기간과 이전 판(`components/VersionHistory.tsx`): 줄마다 상태와 기간이 있습니다. 지금 보는 판은 표시만 하고 나머지는 그 판
-  주소로 가는 '보기' link입니다.
+  주소로 가는 '보기' link입니다. 앞 판이 있는 판은 그 판이 바꾼 조항을 여는 '달라진 조항 보기'도 있고, 지금 화면에 대조표가
+  보이는 판에는 두지 않습니다.
 - 목차 이동은 방문 기록을 쌓지 않고(`replaceState`) 주소 #만 바꾸며 그 heading에 focus를 둡니다. 주소 #로 열면 load와 글꼴 뒤에 한
   번 더 맞춥니다. lg에서 heading은 sticky header 아래에 옵니다.
 - 표는 화면보다 넓으면 자기 영역 안에서만 가로로 스크롤하고, 넘칠 때만 keyboard focus를 받습니다(`components/ScrollRegion.tsx`).
@@ -74,7 +76,7 @@ lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다. 문서
 - 화면 입력은 공개 열람 계약(`@repo/legal-contract`)입니다.
   - `page`: `/page` 답. 보이는 판, 판 목록, 공지된 새 판
   - `source`: `published`, 또는 `last-success`와 확인 시각
-  - `comparison`: `/comparison` 답. 읽지 못하면 `null`
+  - `comparison`: 판 주소에서 그 판의 `/comparison` 답. 읽지 못하면 `null`이고, 문서 주소에서는 넣지 않습니다
 - `model/legalDocumentModel.ts`는 이 입력을 화면 model로 바꾸는 순수 함수입니다(본문 block과 heading id, 목차, 판 목록 줄, 안내,
   대조표 상태). 판 주소는 `src/screens/ui/model/legalAddress.ts`가 Landing 개정 예고 띠와 함께 만듭니다.
 - 이 화면의 제품 파일은 `@/legal/**`(옛 화면·data 읽기)을 import하지 않습니다(동적 `import()` 포함). 화면 계층 제품 파일의
@@ -88,10 +90,10 @@ React Compiler는 이 디렉터리의 component를 모두 compile합니다(건�
 
 ## Storybook
 
-`Legal/Page` story 18개가 두 문서의 상태를 모두 보입니다.
+`Legal/Page` story 19개가 두 문서의 상태를 모두 보입니다.
 
 - 기본, 마지막으로 확인한 판, 새 판 공지
-- 시행 예정 판 보기, 이전 판 보기, 대조표 불러올 수 없음
+- 달라진 조항 열기(처리방침만, 시행 중 약관은 첫 판), 시행 예정 판 보기, 이전 판 보기, 대조표 불러올 수 없음
 - 없는 판, 문서 없음, section 종류 견본
 
 입력은 `__stories__/storyDocuments.ts`가 개발 seed(`@/legal/test-support/`, story·test만 import)로 만든 계약 모양이고, 공유 schema로
