@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
-import { safeServerRequestName } from './span-privacy';
+import { safeServerSpanName } from './span-privacy';
 
 type SentryClient = NonNullable<ReturnType<typeof Sentry.getClient>>;
 
@@ -18,13 +18,8 @@ export function installSentryNameGuards(client: SentryClient | undefined): void 
   // The SDK reads a segment's name again when it sends the segment's children, and for a rendering error
   // Next.js puts the raw request path there.
   client.on('spanEnd', (span) => {
-    const { attributes, is_segment: isSegment } = Sentry.spanToJSON(span);
+    const { name, attributes, is_segment: isSegment } = Sentry.spanToJSON(span);
     if (!isSegment || !attributes['next.span_type']) return;
-    span.updateName(
-      safeServerRequestName(
-        attributes['http.request.method'] ?? attributes['http.method'],
-        attributes['http.route'],
-      ),
-    );
+    span.updateName(safeServerSpanName({ name, attributes }));
   });
 }

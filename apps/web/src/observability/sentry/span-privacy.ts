@@ -44,7 +44,7 @@ const SDK_COMMON_ATTRIBUTES = [
 ];
 const BOUNDED_TOKEN = /^[a-z0-9][a-z0-9_.]{0,79}$/u;
 const HTTP_METHOD = /^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/u;
-const MIDDLEWARE_NAME = /^middleware (?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/u;
+const PROXY_NAME_PREFIX = 'middleware ';
 // Static segments of this app's routes have no digits or capitals, so an identifier in a raw path does not match.
 const ROUTE_TEMPLATE = /^\/(?:(?:_?[a-z]+(?:-[a-z]+)*|\[[A-Za-z]+\])(?:\/|$))*$/u;
 
@@ -64,12 +64,31 @@ function text(value: unknown): string | undefined {
 }
 
 /** `METHOD /route/[template]`, or only the method when the route is missing or may be a raw path. */
-export function safeServerRequestName(method: unknown, route: unknown): string {
+function safeServerRequestName(method: unknown, route: unknown): string {
   const name = text(route);
-  if (name && MIDDLEWARE_NAME.test(name)) return name;
   const safeMethod = text(method);
   if (!safeMethod || !HTTP_METHOD.test(safeMethod)) return FALLBACK_NAME;
   return name && ROUTE_TEMPLATE.test(name) ? `${safeMethod} ${name}` : safeMethod;
+}
+
+/** A name the SDK built from a method and a route, with `middleware` in front for a run of `proxy.ts`. */
+function safeBuiltName(name: string): string {
+  const isProxy = name.startsWith(PROXY_NAME_PREFIX);
+  const [method, ...route] = name.slice(isProxy ? PROXY_NAME_PREFIX.length : 0).split(' ');
+  const request = safeServerRequestName(method, route.join(' '));
+  return isProxy && request !== FALLBACK_NAME ? `${PROXY_NAME_PREFIX}${request}` : request;
+}
+
+/** The SDK puts the route of a proxy run only in the span name, and the route of a request only in `http.route`. */
+export function safeServerSpanName({
+  name,
+  attributes,
+}: Pick<StreamedSpan, 'name' | 'attributes'>): string {
+  if (name.startsWith(PROXY_NAME_PREFIX)) return safeBuiltName(name);
+  return safeServerRequestName(
+    attributes['http.request.method'] ?? attributes['http.method'],
+    attributes['http.route'],
+  );
 }
 
 function safeSegmentName(value: unknown): string | undefined {
@@ -77,22 +96,17 @@ function safeSegmentName(value: unknown): string | undefined {
   if (!name) return undefined;
   // Browser segments are paths or the fixed names `Pageload` and `Navigation`.
   if (name.startsWith('/')) return resolveOperationalRouteGroup(name);
-  if (MIDDLEWARE_NAME.test(name)) return name;
-  const [method, ...route] = name.split(' ');
-  return safeServerRequestName(method, route.join(' '));
+  return safeBuiltName(name);
 }
 
 function spanName(span: StreamedSpan, attributes: SpanAttributes): string {
-  if (attributes['next.span_type'] === 'Middleware.execute') return 'middleware';
   const op = text(attributes['sentry.op']);
   const method = attributes['http.request.method'] ?? attributes['http.method'];
 
   if (op === 'pageload' || op === 'navigation') {
     return resolveOperationalRouteGroup(text(attributes['url.path']) ?? FALLBACK_NAME);
   }
-  if (op === 'http.server' || op === 'middleware') {
-    return safeServerRequestName(method, attributes['http.route']);
-  }
+  if (op === 'http.server' || op === 'middleware') return safeServerSpanName(span);
   if (op === 'http.client') {
     const target = text(attributes['sentry.origin'])?.startsWith('auto.http.browser')
       ? text(attributes['url.path'])?.startsWith('/api/')

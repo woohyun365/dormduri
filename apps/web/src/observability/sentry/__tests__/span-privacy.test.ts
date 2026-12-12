@@ -109,12 +109,6 @@ describe('Sentry span 허용 목록', () => {
       },
       'GET',
     ],
-    [
-      'proxy',
-      { 'sentry.op': 'middleware', 'http.method': 'GET', 'http.route': 'middleware GET' },
-      'middleware GET',
-    ],
-    ['proxy 실행', { 'next.span_type': 'Middleware.execute' }, 'middleware'],
     ['INP', { 'sentry.op': 'ui.interaction.click' }, 'INP'],
     ['모르는 op', { 'sentry.op': 'resource.script' }, 'other'],
   ])('%s span 이름은 bounded 이름이다', (_label, attributes, name) => {
@@ -122,11 +116,26 @@ describe('Sentry span 허용 목록', () => {
   });
 
   it.each([
+    ['middleware GET /main/chat/threads/[id]', 'middleware GET /main/chat/threads/[id]'],
+    ['middleware GET', 'middleware GET'],
+    [`middleware GET ${PRIVATE_PATH}?email=private`, 'middleware GET'],
+    [`middleware ${PRIVATE_PATH}`, 'other'],
+  ])('proxy 실행 이름 %s은 method와 route template만 남는다', (raw, expected) => {
+    const scrubbed = scrubSentrySpan(
+      span({
+        name: raw,
+        attributes: { 'sentry.op': 'middleware', 'http.method': 'GET', 'sentry.segment.name': raw },
+      }),
+    );
+    expect(scrubbed.name).toBe(expected);
+    expect(scrubbed.attributes['sentry.segment.name']).toBe(expected);
+  });
+
+  it.each([
     ['/password-reset', 'password_reset'],
     ['Pageload', 'other'],
     ['POST /api/auth/login', 'POST /api/auth/login'],
     ['GET /main/chat/threads/thread-42', 'GET'],
-    ['middleware GET', 'middleware GET'],
   ])('segment 이름 %s은 같은 이름 규칙을 거친다', (raw, expected) => {
     const scrubbed = scrubSentrySpan(span({ attributes: { 'sentry.segment.name': raw } }));
     expect(scrubbed.attributes['sentry.segment.name']).toBe(expected);
