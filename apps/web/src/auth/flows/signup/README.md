@@ -110,10 +110,10 @@ API 실패는 사용자 문구 비교가 아니라 error code를 `retryable`, `v
   - typed field/retry/verification recovery
   - no `lifestyle`/`intro` submit
   - retry-after countdown integration
-- `signup-request.mapper.test.ts`
+- `@/screens/auth` model의 `signupRequest.test.ts`
   - shared `SignupRequest` 생성
   - forbidden profile fields 미출력
-- `signup-flow.reducer.test.ts`, `signup-flow.types.test.ts`
+- `@/screens/auth` model의 `signupFlow.test.ts`, `signupSteps.test.ts`
   - step bounds와 flow id consistency
 - `AccountCredentialsStep.test.tsx`, `AcademicIdentityStep.test.tsx`
   - 계정 정책 검증과 학교·기본 정보 required fields, current-year based birth year select
