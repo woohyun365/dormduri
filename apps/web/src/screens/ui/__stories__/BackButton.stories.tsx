@@ -2,7 +2,7 @@ import type { Decorator, Meta, StoryObj } from '@storybook/nextjs-vite';
 import { ChevronLeft } from 'lucide-react';
 import { BackButton } from '../controls';
 
-// The '이전 화면으로' button the not-found and Legal screens share, on the light palette both use. It
+// The '이전 화면으로' button of the Legal screens, on the light palette they use. It
 // goes back when the page before is another page of this site, and home otherwise; samePlacePaths
 // names the addresses that count as this place (the Legal screens pass both documents).
 const inLightFrame: Decorator = (Story) => (

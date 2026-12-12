@@ -1,32 +1,41 @@
+import { getImageProps } from 'next/image';
 import type { ReactNode } from 'react';
+import moveInDawn from './art/move-in-dawn-tall.webp';
 
-// A card of one upright picture with the screen's words on the picture's calm wall above the scene: the
-// exception screens (Owner C5-HF2, centered with the words over the picture as "중앙 배치하고 그림 위에 문구가
-// 드러나게" first asked of the arrival screen). The pictures are painted dark with the scene held low, so the
-// card nests the dark palette in both palettes (as the auth picture panel does) and the page around it follows
-// the OS setting. The card keeps the picture's 4:5 shape and grows when the words need more room; the picture
-// stays held to the bottom so the scene is never cut. Each screen passes its own picture element with
-// `pictureCardImage`, drawn by next/image or getImageProps as that screen's bundle needs.
-export function PictureCard({ picture, children }: { picture: ReactNode; children: ReactNode }) {
+// The picture of the arrival and exception screens: two bears moving into a dorm room at dawn, made by the Owner
+// with ChatGPT image generation on 2026-12-12 ("Cozy Dawn Dorm Move-In", 941×1672, Owner C5-HF2), an original
+// bear with no school mascot, name or colors. The file is a webp copy (quality 80) of the Owner's PNG original.
+
+// A card with the picture framed on top and the screen's words under it (Owner C5-HF2: "C 액자로 하고", the
+// framed picture chosen over a picture strip and a whole-card backdrop). The card follows the OS color setting;
+// the picture is painted dark, so its frame nests the dark palette in both palettes ("그림은 dark mode에 매우
+// 적합해") and shows its bottom, where the bears and the boxes are. The words sit on the card's own surface, so
+// they never depend on the picture. The picture is drawn from getImageProps and a plain img on purpose: the
+// not-found screen ships its client parts with every page and the error screens load with every route, and the
+// next/image component would add its code to every page there (measured 2026-11-17, #913).
+export function PictureCard({ children }: { children: ReactNode }) {
+  const { props: picture } = getImageProps({
+    src: moveInDawn,
+    alt: '',
+    sizes: '(min-width: 480px) 416px, 100vw',
+  });
   return (
-    <section
-      data-palette="dark"
-      className="relative flex aspect-4/5 w-full max-w-110 flex-col items-center overflow-hidden rounded-sheet bg-brand-weak px-6 pt-10 pb-6 text-center text-fg-neutral scheme-dark sm:px-10 sm:pt-14"
-    >
-      {picture}
-      {/* Where a narrow card puts the words over the lit window, the wall darkens from the top so the words keep
-          their contrast on the worst pixel (token README: words over pictures); the scene below stays as painted. */}
+    <section className="w-full max-w-110 rounded-sheet border border-stroke-subtle bg-layer-default p-3 depth-window">
       <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-3/5 bg-linear-to-b from-media-scrim/70 from-30% to-transparent"
-      />
-      <div className="relative flex w-full flex-col items-center gap-3">{children}</div>
+        data-palette="dark"
+        className="relative h-60 overflow-hidden rounded-panel border border-stroke-subtle bg-layer-basement scheme-dark"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps gives the optimized src and srcset; the Next image docs pass them to a plain img. */}
+        <img
+          {...picture}
+          alt=""
+          className="absolute inset-0 size-full object-cover object-bottom"
+        />
+      </div>
+      <div className="flex flex-col items-center gap-3 px-4 pt-7 pb-5 text-center">{children}</div>
     </section>
   );
 }
-
-/** The class of the picture element inside `PictureCard`: the whole card, held to the bottom. */
-export const pictureCardImage = 'absolute inset-0 size-full object-cover object-bottom';
 
 /** The page around a `PictureCard`: the card in the middle of what is left under the bar. */
 export const pictureCardPage = 'flex flex-1 items-center justify-center px-gutter py-8';

@@ -9,7 +9,7 @@ import {
 } from '../controls';
 import { inAuthRoot } from './authRootDecorator';
 
-// The two button looks the not-found and Legal screens share, on the light palette both use. A shared
+// The two button looks of the Legal screens, on the light palette they use. A shared
 // part has no feature frame to borrow, so the decorator gives the frame's palette and layer classes.
 const inLightFrame: Decorator = (Story) => (
   <div data-palette="light" className="bg-layer-default p-gutter font-body text-fg-neutral">
@@ -41,7 +41,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '404·법적 문서 화면이 함께 쓰는 단추 모양: 모서리가 작은 control 반경에 brand 채움이 없습니다. 주 단추는 중립 테두리, 조용한 단추는 글자이고 hover에 밑줄이 생깁니다. 크기는 주 행동 목표 크기 이상입니다.',
+          '법적 문서 화면의 단추 모양: 모서리가 작은 control 반경에 brand 채움이 없습니다. 주 단추는 중립 테두리, 조용한 단추는 글자이고 hover에 밑줄이 생깁니다. 크기는 주 행동 목표 크기 이상입니다.',
       },
     },
   },

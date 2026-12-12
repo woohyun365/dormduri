@@ -14,15 +14,15 @@ const meta = {
     docs: {
       description: {
         component:
-          '서비스 전체를 불러오지 못했을 때(root layout 오류). 위에 로고, 가운데 예외 화면 그림 카드에 제목, 한 줄 안내, 새로고침·홈으로를 둡니다. 오류 정보는 보이지 않습니다. 카드는 두 판 모두 dark 면이고 카드 밖은 OS 색 설정을 따릅니다.',
+          '서비스 전체를 불러오지 못했을 때(root layout 오류). 위에 로고, 가운데 그림 카드(도착 화면과 같은 새벽 그림 액자) 아래에 제목, 두 줄 안내, 새로고침 단추 하나를 둡니다. 홈은 위 로고로 갑니다. 오류 정보는 보이지 않습니다. 그림 액자는 두 판 모두 dark이고 페이지와 카드는 OS 색 설정을 따릅니다.',
       },
       story: { inline: false, height: '760px' },
     },
   },
-  args: { scope: 'global', onRecover: fn(), palette: 'dark' },
+  args: { scope: 'global', onReload: fn(), palette: 'dark' },
   argTypes: {
     scope: { table: { disable: true } },
-    onRecover: { table: { disable: true } },
+    onReload: { table: { disable: true } },
     palette: { control: 'radio', options: ['auto', 'dark', 'light'] },
   },
 } satisfies Meta<typeof ErrorScreen>;

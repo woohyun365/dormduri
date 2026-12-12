@@ -1,58 +1,57 @@
 'use client';
 
-import { getImageProps } from 'next/image';
-import { useEffect, useRef } from 'react';
-import { controlButton, quietButton } from '@/screens/ui/controls/buttons';
+import { RotateCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { paletteRootProps, type AuthPalette } from '@/screens/ui/form/authRoot';
-import { exceptionPicture } from '@/screens/ui/frame/exceptionPicture';
 import { LogoBar } from '@/screens/ui/frame/LogoBar';
-import { PictureCard, pictureCardImage, pictureCardPage } from '@/screens/ui/frame/PictureCard';
+import { PictureCard, pictureCardPage } from '@/screens/ui/frame/PictureCard';
 import { errorCopy, type ErrorScope } from '../model/errorCopy';
 
+// The reload, the screen's one action: a brand pill with the turning-arrow mark rather than a plain square
+// button (Owner C5-HF2: "retry icon이나 그런 거 활용해서. 즉, 단순 border-radius 버튼말고", chosen "B 알약 채움").
+const reloadButton =
+  'inline-flex min-h-target-primary items-center justify-center gap-2 rounded-full bg-brand-solid px-6 text-body font-medium text-fg-on-brand depth-card focus-visible:focus-ring disabled:cursor-wait';
+
 // The screen for a screen ('route', app/error.tsx) or the whole service ('global', app/global-error.tsx) that
-// could not load: the logo home on top, then in the middle the exception screens' picture card with the title,
-// one line on what to do, the retry and home (Owner C5-HF2 on the exception screens: "Arrival 처럼 더 디자인을 다듬기를 원해",
-// following the OS color setting). It names no error detail: what the member typed and the error stay
-// off the screen. Focus moves to the title so a screen reader starts there. The route files record the error
-// and the retry (src/observability); this view only draws and calls back. The error screens load with every
-// route, so the frame pieces are imported by file, the link home is a plain anchor and the picture is drawn
-// from getImageProps (no next/link or next/image component code, as for the not-found screen).
+// could not load: the logo home on top, then in the middle the picture card, the arrival screen's dawn picture
+// framed over the title, two lines saying the trouble may pass and asking for a reload, and the reload (Owner
+// C5-HF2 on the exception screens: "Arrival 처럼 더 디자인을 다듬기를 원해", then the arrival screen's structure
+// and picture, one reload and home by the logo). A button keeps the way on where a pull to reload is missing
+// (a home-screen app, some in-app browsers, a computer) and for keyboard and screen reader use. Once pressed
+// the mark turns and a screen reader hears it while the page reloads. The page and the card follow the OS color
+// setting. It names no error detail. Focus moves to the title so a screen reader starts there. The route files
+// record the error and the reload (src/observability) and reload the page; this view only draws and calls
+// back. The error screens load with every route, so the frame pieces are imported by file, the logo link home
+// is a plain anchor and the card draws its picture from getImageProps (no next/link or next/image component
+// code, as for the not-found screen).
 export function ErrorScreen({
   scope,
-  recovering = false,
-  onRecover,
+  onReload,
   palette = 'auto',
 }: {
   scope: ErrorScope;
-  /** The retry is on its way (route only): the button rests and a screen reader hears it. */
-  recovering?: boolean;
-  onRecover: () => void;
+  onReload: () => void;
   palette?: AuthPalette;
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const copy = errorCopy[scope];
+  const [reloading, setReloading] = useState(false);
   const titleId = `${scope}-error-title`;
   const { className, ...root } = paletteRootProps(palette);
-  const { props: picture } = getImageProps({
-    src: exceptionPicture,
-    alt: '',
-    sizes: '(min-width: 480px) 440px, 100vw',
-  });
 
   useEffect(() => {
     headingRef.current?.focus();
   }, []);
 
+  function reload() {
+    setReloading(true);
+    onReload();
+  }
+
   return (
     <div {...root} className={`${className} flex min-h-screen flex-col`}>
       <LogoBar />
       <main className={pictureCardPage}>
-        <PictureCard
-          picture={
-            // eslint-disable-next-line @next/next/no-img-element -- getImageProps gives the optimized src and srcset; the Next image docs pass them to a plain img.
-            <img {...picture} alt="" className={pictureCardImage} />
-          }
-        >
+        <PictureCard>
           <div role="alert" aria-labelledby={titleId} className="flex flex-col items-center gap-3">
             <h1
               ref={headingRef}
@@ -60,29 +59,30 @@ export function ErrorScreen({
               tabIndex={-1}
               className="text-title-1 font-bold text-balance break-keep outline-none"
             >
-              {copy.title}
+              {errorCopy[scope].title}
             </h1>
-            <p className="text-body text-fg-muted break-keep">{copy.description}</p>
+            <p className="text-body whitespace-pre-line text-fg-muted break-keep">
+              {errorCopy.description}
+            </p>
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-3 flex justify-center">
             <button
               type="button"
-              onClick={onRecover}
-              disabled={recovering}
-              className={`${controlButton} disabled:cursor-wait disabled:text-fg-muted`}
+              onClick={reload}
+              disabled={reloading}
+              aria-busy={reloading ? 'true' : undefined}
+              className={reloadButton}
             >
-              {recovering ? copy.recoveringLabel : copy.actionLabel}
+              <RotateCw
+                aria-hidden="true"
+                className={`size-4 ${reloading ? 'motion-safe:animate-spin' : ''}`}
+              />
+              {errorCopy.reloadLabel}
             </button>
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a plain link keeps next/link out of every route (see above). */}
-            <a href="/" className={quietButton}>
-              {errorCopy.homeLabel}
-            </a>
           </div>
-          {scope === 'route' ? (
-            <span aria-live="polite" className="sr-only">
-              {recovering ? copy.liveMessage : ''}
-            </span>
-          ) : null}
+          <p role="status" className="sr-only">
+            {reloading ? errorCopy.reloadingMessage : ''}
+          </p>
         </PictureCard>
       </main>
     </div>

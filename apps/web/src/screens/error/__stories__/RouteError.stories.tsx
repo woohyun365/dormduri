@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import { errorCopy } from '../model/errorCopy';
 import { ErrorScreen } from '../components/ErrorScreen';
 
 // A screen that could not load (app/error.tsx), with the other exception screens under Exception/Page (Owner
@@ -13,15 +14,15 @@ const meta = {
     docs: {
       description: {
         component:
-          '화면을 불러오지 못했을 때(route 오류). 위에 로고, 가운데 예외 화면 그림 카드에 제목, 한 줄 안내, 다시 시도·홈으로를 둡니다. 입력한 내용과 오류 정보는 보이지 않습니다. 카드는 두 판 모두 dark 면이고 카드 밖은 OS 색 설정을 따릅니다.',
+          '화면을 불러오지 못했을 때(route 오류). 위에 로고, 가운데 그림 카드(도착 화면과 같은 새벽 그림 액자) 아래에 제목, 두 줄 안내, 새로고침 단추 하나를 둡니다. 홈은 위 로고로 갑니다. 오류 정보는 보이지 않습니다. 그림 액자는 두 판 모두 dark이고 페이지와 카드는 OS 색 설정을 따릅니다.',
       },
       story: { inline: false, height: '760px' },
     },
   },
-  args: { scope: 'route', onRecover: fn(), palette: 'dark' },
+  args: { scope: 'route', onReload: fn(), palette: 'dark' },
   argTypes: {
     scope: { table: { disable: true } },
-    onRecover: { table: { disable: true } },
+    onReload: { table: { disable: true } },
     palette: { control: 'radio', options: ['auto', 'dark', 'light'] },
   },
 } satisfies Meta<typeof ErrorScreen>;
@@ -31,5 +32,15 @@ type Story = StoryObj<typeof meta>;
 
 export const Dark: Story = { name: 'dark' };
 export const Light: Story = { name: 'light', args: { palette: 'light' } };
-export const Retrying: Story = { name: '다시 불러오는 중', args: { recovering: true } };
+// Pressed: the mark turns, the button rests and a screen reader hears the reload.
+export const Reloading: Story = {
+  name: '새로고침 중',
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: errorCopy.reloadLabel }));
+    await expect(args.onReload).toHaveBeenCalledTimes(1);
+    await expect(canvas.getByRole('button', { name: errorCopy.reloadLabel })).toBeDisabled();
+    await expect(canvas.getByRole('status')).toHaveTextContent(errorCopy.reloadingMessage);
+  },
+};
 export const Auto: Story = { name: 'OS 설정 따름(auto)', args: { palette: 'auto' } };
