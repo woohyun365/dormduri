@@ -5,6 +5,10 @@ import { Pool } from 'pg';
 import { Prisma, PrismaClient } from '@repo/database/client';
 import { getCurrentTimestamp } from '@repo/database/sql';
 import databaseConfig from './database.config.js';
+import {
+  SerializableTransactionRetryExhaustedError,
+  serializableRetryDelayMs,
+} from './serializable-transaction-retry.js';
 import { AppLoggerService } from '../observability/logging/app-logger.service.js';
 import {
   PrismaPoolMetricsService,
@@ -209,39 +213,39 @@ export abstract class ManagedPrismaClient
   }
 
   /**
-   * Runs `operation` in a Serializable transaction and retries a serialization conflict. `timeoutMs`
-   * replaces Prisma's interactive transaction limit (5,000 ms) for a transaction whose work grows with
-   * the data, such as one row per member.
+   * Runs `operation` in a Serializable transaction. After a serialization conflict it waits for a short random
+   * time, without holding a connection, and runs `operation` again; when every attempt met a conflict it throws
+   * `SerializableTransactionRetryExhaustedError`. `timeoutMs` replaces Prisma's interactive transaction limit
+   * (5,000 ms) for a transaction whose work grows with the data, such as one row per member.
    */
   async runSerializableTransaction<T>(
     operation: (tx: Prisma.TransactionClient) => Promise<T>,
-    maxRetries: number = 3,
+    maxRetries: number = 4,
     options: { timeoutMs?: number } = {},
   ): Promise<T> {
-    let lastError: Error | null = null;
+    let lastConflict: unknown = null;
 
-    for (let attempt = 0; attempt < maxRetries; attempt += 1) {
+    for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
       try {
         return await this.$transaction(operation, {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
           ...(options.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
         });
       } catch (error) {
-        if (isRetryableTransactionConflict(error)) {
-          this.recordTransactionRetryMetric('retry');
-          lastError =
-            error instanceof Error
-              ? error
-              : new Error('[PrismaService] retryable transaction conflict');
-          continue;
+        if (!isRetryableTransactionConflict(error)) {
+          throw error;
         }
+        this.recordTransactionRetryMetric('retry');
+        lastConflict = error;
+      }
 
-        throw error;
+      if (attempt < maxRetries) {
+        await new Promise((resolve) => setTimeout(resolve, serializableRetryDelayMs(attempt)));
       }
     }
 
     this.recordTransactionRetryMetric('exhausted');
-    throw lastError ?? new Error('[PrismaService] serializable transaction retry exhausted');
+    throw new SerializableTransactionRetryExhaustedError(lastConflict);
   }
 
   async getDatabaseNow(): Promise<Date> {

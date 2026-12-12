@@ -3,6 +3,7 @@ import { MatchesService } from '../../../src/matches/application/matches.service
 import { ChatService } from '../../../src/chat/application/chat.service.js';
 import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
+import { SerializableTransactionRetryExhaustedError } from '../../../src/platform/database/serializable-transaction-retry.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
@@ -492,9 +493,9 @@ describe('MatchesService unmatch integration', () => {
     expect(thread?.activeMatchId).toBeNull();
   });
 
-  // 세 작업이 같은 active match·thread 행을 serializable transaction으로 다투고, 충돌 재시도(대기 없이 최대 3번)를 다 쓰면 하나가
-  // 거부될 수 있다(CI·로컬 반복에서 약 3%, #702). 원인 수정과 거부 사유 단언은 매칭 도메인 리팩토링(#702)이 맡고, 그때까지 이 test는
-  // 모두 성공한 결과와 정확히 하나가 거부된 결과를 둘 다 받되 최종 상태가 성공한 작업과 맞는지 본다.
+  // 세 작업이 같은 active match·thread 행을 serializable transaction으로 다툰다. 충돌한 시도는 기다렸다가 다시 하므로 보통 모두
+  // 성공하고, 재시도를 다 쓴 작업만 다시 보낼 수 있는 503으로 거부된다(#702·#703). 그래서 모두 성공한 결과와 하나가 재시도 소진으로
+  // 거부된 결과를 둘 다 받되 최종 상태가 성공한 작업과 맞는지 본다.
   it('mutual unmatch와 chat send가 겹치면 성공한 작업대로 수렴하고, 모두 성공하면 UNMATCHED·direct thread가 된다', async () => {
     const settled = await Promise.allSettled([
       service.requestUnmatch(authContext('user-a'), 'active-match-1'),
@@ -506,7 +507,11 @@ describe('MatchesService unmatch integration', () => {
       }),
     ]);
 
-    expect(settled.filter((result) => result.status === 'rejected').length).toBeLessThanOrEqual(1);
+    const rejections = settled.filter((result) => result.status === 'rejected');
+    expect(rejections.length).toBeLessThanOrEqual(1);
+    for (const rejection of rejections) {
+      expect(rejection.reason).toBeInstanceOf(SerializableTransactionRetryExhaustedError);
+    }
     const [unmatchedByA, unmatchedByB, sent] = settled.map(
       (result) => result.status === 'fulfilled',
     );
