@@ -19,6 +19,15 @@ async function openWindow() {
 // The pages after this one take the mode of the entry they are opened from: left on 'manual', going back to them
 // would not come to the place the member was reading.
 describe('useBackDismiss', () => {
+  it("has its entry before any other event, so a quick return is the window's", async () => {
+    const { unmount } = renderHook(() => useBackDismiss(vi.fn()));
+    await Promise.resolve();
+    expect(history.state).toHaveProperty('dormduriWindow');
+
+    unmount();
+    await waitFor(() => expect(history.scrollRestoration).toBe('auto'));
+  });
+
   it.each([
     ['going back', () => history.back(), 1],
     ['another way', (unmount: () => void) => unmount(), 0],

@@ -14,10 +14,11 @@ function currentEntry(): unknown {
  * holds one more history entry with the same address; going back to the entry before it calls `onDismiss`, and a
  * window closed another way takes its entry back.
  *
- * The entry is added on the next tick, so the effect React runs twice in development adds one. It copies
- * `history.state`: Next.js keeps its route tree there, and the signup's own leave guard its mark. The browser's
- * scroll restoration is off only until the entry under it is back, as that return must not move the page under the
- * window. Left off, every page opened from there would start with it off too.
+ * The entry is added in a microtask: late enough that the effect React runs twice in development adds one, and before
+ * any other event. A timer is not: a browser holds it until the next frame is drawn, and going back on a busy phone
+ * comes first. The entry copies `history.state`: Next.js keeps its route tree there, and the signup's own leave guard
+ * its mark. The browser's scroll restoration is off only until the entry under it is back, as that return must not move
+ * the page under the window. Left off, every page opened from there would start with it off too.
  */
 export function useBackDismiss(onDismiss: () => void) {
   const dismiss = useRef(onDismiss);
@@ -39,7 +40,8 @@ export function useBackDismiss(onDismiss: () => void) {
       });
       if (open) dismiss.current();
     };
-    const timer = setTimeout(() => {
+    queueMicrotask(() => {
+      if (!open) return;
       lastEntry += 1;
       entry = `${Date.now()}-${lastEntry}`;
       history.scrollRestoration = 'manual';
@@ -48,7 +50,6 @@ export function useBackDismiss(onDismiss: () => void) {
     });
     return () => {
       open = false;
-      clearTimeout(timer);
       if (isOnEntry()) history.back();
       else window.removeEventListener('popstate', onPopState);
     };
