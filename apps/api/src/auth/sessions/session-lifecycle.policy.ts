@@ -1,5 +1,9 @@
 import { hasUserDisplayIdentity } from '../../identity/account-identity-invariant.js';
 import { safeCompareTokenHash } from './opaque-token.js';
+import {
+  resolveAccountRestriction,
+  type AccountRestrictionState,
+} from './account-restriction.policy.js';
 
 export interface SessionUserIdentityProjection {
   deletedAt: Date | null;
@@ -20,7 +24,7 @@ export interface RenewalSessionPolicyProjection {
   previousRefreshTokenValidUntil: Date | null;
   expiresAt: Date;
   revokedAt: Date | null;
-  user: SessionUserIdentityProjection;
+  user: SessionUserIdentityProjection & AccountRestrictionState;
 }
 
 export function resolveSessionRejectionReason(
@@ -73,6 +77,11 @@ export function resolveRenewalRejectionReason(
   }
   if (!hasUserDisplayIdentity(session.user)) {
     return 'account_identity_incomplete';
+  }
+  // The same restriction judgment as sign-in and the session check, on the database clock (D-AST14). The session row
+  // is kept, so renewal works again once a suspension ends.
+  if (resolveAccountRestriction(session.user, now)) {
+    return 'account_restricted';
   }
 
   return null;

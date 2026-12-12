@@ -21,6 +21,7 @@ describe('login command', () => {
     userAccount: {
       findUnique: accountRowsFrom(userSeed),
     },
+    getDatabaseNow: vi.fn<() => Promise<Date>>(),
   };
   const loginAttemptService = {
     getActiveLock: vi.fn(),
@@ -306,5 +307,106 @@ describe('login command', () => {
     );
     expect(passwordHashPolicy.verifyUnavailableLogin).not.toHaveBeenCalled();
     expect(loginMetrics.recordAttempt).toHaveBeenCalledWith('invalid');
+  });
+  describe('restricted accounts (D-AST14)', () => {
+    const databaseNow = new Date('2026-12-12T03:00:00.000Z');
+    const restrictedSeed = async (status: string, suspendedUntil: Date | null) => ({
+      id: 'user-restricted',
+      email: 'restricted@kangwon.ac.kr',
+      passwordHash: await hashPasswordForTest('Pass1234'),
+      deletedAt: null,
+      status,
+      suspendedUntil,
+      gender: 'M',
+      campus: 'CHUNCHEON',
+      displayIdentity: { nickname: '정지회원' },
+    });
+
+    beforeEach(() => {
+      prisma.getDatabaseNow.mockResolvedValue(databaseNow);
+      sessionService.issueAuthResult.mockResolvedValue({
+        accessToken: 'token',
+        renewalToken: 'renewal-token',
+        sessionId: 'session-1',
+      });
+    });
+
+    it('answers the right password with the restriction, clears failures and issues no session', async () => {
+      const suspendedUntil = new Date('2026-12-15T03:00:00.000Z');
+      userSeed.mockResolvedValue(await restrictedSeed('SUSPENDED', suspendedUntil));
+
+      await expect(
+        login(deps as never, 'restricted@kangwon.ac.kr', 'Pass1234', false, {
+          requestIp: '127.0.0.1',
+          userAgent: 'vitest',
+        }),
+      ).resolves.toEqual({
+        success: false,
+        error: '이용이 제한된 계정이에요.',
+        code: 'AUTH_ACCOUNT_RESTRICTED',
+        userActionable: false,
+        restriction: { status: 'SUSPENDED', suspendedUntil: '2026-12-15T03:00:00.000Z' },
+      });
+
+      expect(prisma.getDatabaseNow).toHaveBeenCalledTimes(1);
+      expect(loginAttemptService.clearFailures).toHaveBeenCalledWith('restricted@kangwon.ac.kr');
+      expect(loginAttemptService.recordLoginFailure).not.toHaveBeenCalled();
+      expect(sessionService.issueAuthResult).not.toHaveBeenCalled();
+      expect(loginMetrics.recordAttempt).toHaveBeenCalledWith('restricted');
+      expect(securityEvents.recordSafely).toHaveBeenCalledWith({
+        type: 'LOGIN_FAILURE',
+        severity: 'WARNING',
+        actorUserId: 'user-restricted',
+        targetUserId: 'user-restricted',
+        emailNormalized: 'restricted@kangwon.ac.kr',
+        requestIp: '127.0.0.1',
+        userAgent: 'vitest',
+        metadata: {
+          metricName: 'auth.login.failure',
+          reason: 'account_restricted',
+          accountStatus: 'SUSPENDED',
+        },
+      });
+    });
+
+    it('answers a ban without an end time whatever end time the row carries', async () => {
+      userSeed.mockResolvedValue(
+        await restrictedSeed('BANNED', new Date('2026-12-15T03:00:00.000Z')),
+      );
+
+      await expect(
+        login(deps as never, 'restricted@kangwon.ac.kr', 'Pass1234', false),
+      ).resolves.toMatchObject({
+        code: 'AUTH_ACCOUNT_RESTRICTED',
+        restriction: { status: 'BANNED' },
+      });
+    });
+
+    it('answers a wrong password on a restricted account as on any account', async () => {
+      userSeed.mockResolvedValue(await restrictedSeed('SUSPENDED', null));
+
+      await expect(
+        login(deps as never, 'restricted@kangwon.ac.kr', 'WrongPass1234', false),
+      ).resolves.toEqual({
+        success: false,
+        error: '이메일 또는 비밀번호가 올바르지 않습니다.',
+        code: 'AUTH_INVALID_CREDENTIALS',
+        userActionable: true,
+      });
+      expect(loginAttemptService.recordLoginFailure).toHaveBeenCalledWith(
+        'restricted@kangwon.ac.kr',
+      );
+      expect(loginMetrics.recordAttempt).toHaveBeenCalledWith('invalid');
+      expect(prisma.getDatabaseNow).not.toHaveBeenCalled();
+    });
+
+    it('signs in once the suspension end time is reached by the database clock', async () => {
+      userSeed.mockResolvedValue(await restrictedSeed('SUSPENDED', databaseNow));
+
+      await expect(
+        login(deps as never, 'restricted@kangwon.ac.kr', 'Pass1234', false),
+      ).resolves.toMatchObject({ success: true, accessToken: 'token' });
+      expect(loginMetrics.recordAttempt).toHaveBeenCalledWith('success');
+    });
   });
 });

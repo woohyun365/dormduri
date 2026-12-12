@@ -10,6 +10,20 @@ const verificationGrantExpirySchema = z.number().int().positive();
 export const AUTH_RESET_RESTART_REQUIRED_CODE = 'AUTH_RESET_RESTART_REQUIRED' as const;
 export const AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE =
   'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE' as const;
+/** Sign-in with the right password on a suspended or banned account (authentication AU-R40·AU-R46). */
+export const AUTH_ACCOUNT_RESTRICTED_CODE = 'AUTH_ACCOUNT_RESTRICTED' as const;
+
+/**
+ * What a restricted sign-in tells the screen: the state and, for a suspension, its end time (`null` when it has
+ * none). A ban has no end. How to appeal is the screen's to say, so the response carries no path.
+ */
+export const accountRestrictionSchema = z.discriminatedUnion('status', [
+  z.strictObject({
+    status: z.literal('SUSPENDED'),
+    suspendedUntil: z.iso.datetime({ offset: true }).nullable(),
+  }),
+  z.strictObject({ status: z.literal('BANNED') }),
+]);
 
 const authSessionIssueResponseFields = {
   accessToken: opaqueAuthTokenSchema.optional(),
@@ -27,6 +41,8 @@ export const loginResponseSchema = genericErrorResponseSchema.extend({
   reconsentRequired: z.literal(true).optional(),
   locked: z.boolean().optional(),
   remainingSeconds: z.number().int().nonnegative().optional(),
+  /** Present only with `AUTH_ACCOUNT_RESTRICTED`. */
+  restriction: accountRestrictionSchema.optional(),
 });
 
 export const verifyCodeResponseSchema = genericErrorResponseSchema.extend({
@@ -137,6 +153,7 @@ export const renewSessionResponseSchema = z.union([
 ]);
 
 export type LoginResponse = z.infer<typeof loginResponseSchema>;
+export type AccountRestriction = z.infer<typeof accountRestrictionSchema>;
 export type VerifyCodeResponse = z.infer<typeof verifyCodeResponseSchema>;
 export type VerifySignupCodeTransportResponse = z.infer<
   typeof verifySignupCodeTransportResponseSchema

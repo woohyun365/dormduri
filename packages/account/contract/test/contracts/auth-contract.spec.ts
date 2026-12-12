@@ -24,6 +24,7 @@ import {
   apiSessionResponseSchema,
   browserSessionResolutionSchema,
   authSessionListResponseSchema,
+  AUTH_ACCOUNT_RESTRICTED_CODE,
   AUTH_RECONSENT_REQUIRED_CODE,
   AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE,
   AUTH_SESSION_ID_INVALID_CODE,
@@ -598,6 +599,47 @@ describe('auth shared contract guards', () => {
         .success,
     ).toBe(false);
     expect(AUTH_RECONSENT_REQUIRED_CODE).toBe('AUTH_RECONSENT_REQUIRED');
+  });
+
+  it('정지 계정 로그인 제한 응답은 상태와 끝 시각만 싣는다', () => {
+    const restricted = {
+      success: false,
+      code: AUTH_ACCOUNT_RESTRICTED_CODE,
+      error: '이용이 제한된 계정이에요.',
+      userActionable: false,
+    };
+    const suspendedUntil = '2026-12-31T15:00:00.000Z';
+
+    expect(AUTH_ACCOUNT_RESTRICTED_CODE).toBe('AUTH_ACCOUNT_RESTRICTED');
+    expect(
+      loginResponseSchema.parse({
+        ...restricted,
+        restriction: { status: 'SUSPENDED', suspendedUntil },
+      }),
+    ).toMatchObject({ restriction: { status: 'SUSPENDED', suspendedUntil } });
+    expect(
+      loginResponseSchema.parse({
+        ...restricted,
+        restriction: { status: 'SUSPENDED', suspendedUntil: null },
+      }),
+    ).toMatchObject({ restriction: { status: 'SUSPENDED', suspendedUntil: null } });
+    expect(
+      loginResponseSchema.parse({ ...restricted, restriction: { status: 'BANNED' } }),
+    ).toMatchObject({ restriction: { status: 'BANNED' } });
+
+    // A ban has no end, the restriction carries no appeal path (the screen shows it) and the state values stay bounded.
+    for (const restriction of [
+      { status: 'BANNED', suspendedUntil },
+      { status: 'SUSPENDED', suspendedUntil, appealPath: '/support' },
+      { status: 'ACTIVE' },
+      { status: 'SUSPENDED' },
+      { status: 'SUSPENDED', suspendedUntil: '2026-12-31' },
+    ]) {
+      expect(
+        loginResponseSchema.safeParse({ ...restricted, restriction }).success,
+        JSON.stringify(restriction),
+      ).toBe(false);
+    }
   });
 
   it('합성 계정 거부 code는 하나다', () => {

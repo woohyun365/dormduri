@@ -23,6 +23,8 @@ const activeSessionUser = {
   id: 'user-1',
   email: 'test@kangwon.ac.kr',
   kind: 'MEMBER' as const,
+  status: 'ACTIVE' as const,
+  suspendedUntil: null,
   profileBasics: { gender: 'M' as const, campus: 'CHUNCHEON' as const },
   deletedAt: null,
   displayIdentity: {
@@ -38,7 +40,9 @@ describe('AuthSessionService', () => {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
     },
-    // The reconsent gate reads published legal versions and the member's consents (none here: not pending).
+    // The reconsent gate reads the account kind, published legal versions and the member's consents (none here: not
+    // pending).
+    userAccount: { findUnique: vi.fn() },
     legalDocumentVersion: { findMany: vi.fn() },
     legalAcceptanceRecord: { findMany: vi.fn() },
     getDatabaseNow: vi.fn(),
@@ -83,6 +87,7 @@ describe('AuthSessionService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.getDatabaseNow.mockResolvedValue(new Date('2026-04-23T00:00:00.000Z'));
+    prisma.userAccount.findUnique.mockResolvedValue({ kind: 'MEMBER' });
     prisma.legalDocumentVersion.findMany.mockResolvedValue([]);
     prisma.legalAcceptanceRecord.findMany.mockResolvedValue([]);
     prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
@@ -92,6 +97,7 @@ describe('AuthSessionService', () => {
           findUnique: prisma.authSession.findUnique,
           updateMany: prisma.authSession.updateMany,
         },
+        userAccount: prisma.userAccount,
         legalDocumentVersion: prisma.legalDocumentVersion,
         legalAcceptanceRecord: prisma.legalAcceptanceRecord,
       }),
@@ -185,6 +191,7 @@ describe('AuthSessionService', () => {
     await service.appendPreparedSession(
       {
         authSession: { create: transactionCreate },
+        userAccount: prisma.userAccount,
         legalDocumentVersion: prisma.legalDocumentVersion,
         legalAcceptanceRecord: prisma.legalAcceptanceRecord,
       } as never,
@@ -265,6 +272,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -347,6 +356,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2026-04-24T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -399,6 +410,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -445,6 +458,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -474,6 +489,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -502,6 +519,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -531,6 +550,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -552,6 +573,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2026-04-23T00:00:00.000Z'),
         revokedAt: null,
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: null,
           displayIdentity: { userId: 'user-1' },
         },
@@ -566,6 +589,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2099-04-30T00:00:00.000Z'),
         revokedAt: new Date('2026-04-22T00:00:00.000Z'),
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: null,
           displayIdentity: { userId: 'user-1' },
         },
@@ -580,6 +605,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2099-04-30T00:00:00.000Z'),
         revokedAt: null,
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: new Date('2026-04-22T00:00:00.000Z'),
           displayIdentity: { userId: 'user-1' },
         },
@@ -594,6 +621,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2099-04-30T00:00:00.000Z'),
         revokedAt: null,
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: null,
           displayIdentity: null,
         },
