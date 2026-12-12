@@ -30,14 +30,20 @@
 
 ## client 부품
 
-오류 화면은 error boundary라 client component이고 그 route의 page와 함께 내려받습니다. 그래서 frame 부품은 `next/link`가 든 frame
-공개 entry 대신 파일 경로로 import하고, 로고의 홈 link는 일반 `<a>`, 그림은 `getImageProps`로 그려 `next/link`·`next/image` 부품 code를
-넣지 않습니다(404와 같은 이유).
+오류 화면은 error boundary라 client component이고, 두 route 파일의 code가 저마다 이 화면을 담아 모든 page의 첫 방문과 함께
+내려받습니다. 그래서 `next/link`와 `next/image`(`getImageProps` 포함)를 import하지 않습니다(route test가 지킴). frame 부품은
+`next/link`가 든 frame 공개 entry 대신 파일 경로로 import하고, 로고의 홈 link는 일반 `<a>`, 로고(`BrandLogoDrawing`)와 카드 그림은
+이미지 파일 주소를 그대로 넘깁니다. 그림 변환 server에 기대지 않으므로 서비스가 흔들릴 때도 그림이 나옵니다. 404는 server에서 그리므로
+`getImageProps`를 씁니다.
+
+2026-12-12 측정(gzip, 랜딩 첫 방문 script, 이 화면을 두기 전과 비교): `getImageProps`로 그리면 +12.6KB, 파일 주소로 그리면 +5.0KB. 이
+화면에 부품을 더하려면 모든 page의 내려받는 양을 먼저 잽니다.
 
 ## 검사
 
-- component: `components/ErrorScreen.test.tsx`(제목 focus, 단추는 새로고침 하나, 로고 홈 link, 새로고침 중, 서비스 오류, 색 판).
+- component: `components/ErrorScreen.test.tsx`(제목 focus, 단추는 새로고침 하나, 로고 홈 link, 새로고침 중, 서비스 오류, 색 판, 그림은
+  파일 주소).
 - route: [`src/app/error-routes.test.ts`](../../app/error-routes.test.ts)(두 route 파일은 공개 entry만 import하고 오류를 기록하며,
-  서비스 오류 문서는 global CSS·글꼴을 직접 불러옴), [`src/app/error-boundaries.test.tsx`](../../app/error-boundaries.test.tsx)(오류
+  서비스 오류 문서는 global CSS·글꼴을 직접 불러오고, 두 파일이 닿는 module에 `next/link`·`next/image`가 없음), [`src/app/error-boundaries.test.tsx`](../../app/error-boundaries.test.tsx)(오류
   정보를 보이지 않음, 두 화면 모두 새로고침 기록 뒤 page를 다시 받음).
 - Storybook `Exception/Page/Route Error`·`Exception/Page/Service Error`(dark·light·auto): 렌더·axe.

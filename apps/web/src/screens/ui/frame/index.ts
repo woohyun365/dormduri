@@ -5,4 +5,5 @@ export { FormColumn, formStack } from './FormColumn';
 export { FrameBack } from './FrameBack';
 export { cardFromMd, cardPageCenter, cardPageMargin } from './frameLayout';
 export { HomeLink } from './HomeLink';
+export { moveInPicture } from './moveInPicture';
 export { PictureCard, pictureCardPage } from './PictureCard';

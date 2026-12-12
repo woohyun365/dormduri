@@ -5,14 +5,12 @@ import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks'
 import { errorCopy } from '../model/errorCopy';
 import { ErrorScreen } from './ErrorScreen';
 
-type ImageSource = string | { src: string };
-const srcOf = (src: ImageSource) => (typeof src === 'string' ? src : src.src);
-
-// Static image imports are file paths in tests; the screens draw their pictures from getImageProps.
-vi.mock('next/image', () => ({
-  getImageProps: ({ src, alt, sizes }: { src: ImageSource; alt: string; sizes?: string }) => ({
-    props: { src: srcOf(src), alt, sizes },
-  }),
+// Static image imports are file paths in tests; the build gives an object with the served address.
+vi.mock('@/screens/ui/brand/art/logo-mark.png', () => ({
+  default: { src: '/media/logo-mark.png' },
+}));
+vi.mock('@/screens/ui/frame/art/move-in-dawn-tall.webp', () => ({
+  default: { src: '/media/move-in-dawn-tall.webp' },
 }));
 
 // The exception screens for a screen or the whole service that could not load (Owner 2026-12-12).
@@ -57,5 +55,16 @@ describe('ErrorScreen', () => {
     expect(card).not.toHaveAttribute('data-palette');
     expect(card?.querySelector('[data-palette="dark"] img')).toHaveAttribute('alt', '');
     expect(container).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
+  });
+
+  it('draws the logo mark and the picture from their files, not from the image server', () => {
+    const { container } = render(<ErrorScreen scope="global" onReload={vi.fn()} />);
+
+    const pictures = [...container.querySelectorAll('img')];
+    expect(pictures.map((picture) => picture.getAttribute('src'))).toEqual([
+      '/media/logo-mark.png',
+      '/media/move-in-dawn-tall.webp',
+    ]);
+    expect(pictures.filter((picture) => picture.hasAttribute('srcset'))).toEqual([]);
   });
 });

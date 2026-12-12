@@ -2,7 +2,10 @@
 
 import { RotateCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import logoMark from '@/screens/ui/brand/art/logo-mark.png';
+import { BrandLogoDrawing } from '@/screens/ui/brand/BrandLogoDrawing';
 import { paletteRootProps, type AuthPalette } from '@/screens/ui/form/authRoot';
+import moveInDawn from '@/screens/ui/frame/art/move-in-dawn-tall.webp';
 import { LogoBar } from '@/screens/ui/frame/LogoBar';
 import { PictureCard, pictureCardPage } from '@/screens/ui/frame/PictureCard';
 import { errorCopy, type ErrorScope } from '../model/errorCopy';
@@ -21,9 +24,9 @@ const reloadButton =
 // the mark turns and a screen reader hears it while the page reloads. The page and the card follow the OS color
 // setting. It names no error detail. Focus moves to the title so a screen reader starts there. The route files
 // record the error and the reload (src/observability) and reload the page; this view only draws and calls
-// back. The error screens load with every route, so the frame pieces are imported by file, the logo link home
-// is a plain anchor and the card draws its picture from getImageProps (no next/link or next/image component
-// code, as for the not-found screen).
+// back. The code of this screen loads with every page, for each of the two route files, so the frame pieces are
+// imported by file, the logo link home is a plain anchor and the two pictures are the files themselves: no next/link,
+// next/image or getImageProps code, and no image server to ask while the service is failing.
 export function ErrorScreen({
   scope,
   onReload,
@@ -49,9 +52,9 @@ export function ErrorScreen({
 
   return (
     <div {...root} className={`${className} flex min-h-screen flex-col`}>
-      <LogoBar />
+      <LogoBar logo={<BrandLogoDrawing mark={{ src: logoMark.src }} />} />
       <main className={pictureCardPage}>
-        <PictureCard>
+        <PictureCard picture={{ src: moveInDawn.src }}>
           <div role="alert" aria-labelledby={titleId} className="flex flex-col items-center gap-3">
             <h1
               ref={headingRef}

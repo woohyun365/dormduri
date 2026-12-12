@@ -1,10 +1,10 @@
-import { BrandLogo } from '../brand';
+import type { ReactNode } from 'react';
 
-// The bar on top of the exception screens: the logo, a plain link home named by the logo's lettering. The not-found screen ships its client
-// parts with every page and the error screens load with every route, so the link is a plain anchor (a full load
-// home is fine there) and the logo draws its mark from getImageProps: next/link or the next/image component
-// would add their code to every page (measured 2026-11-17, #913).
-export function LogoBar() {
+// The bar on top of the exception screens: the logo, a plain link home named by the logo's lettering. The code of
+// these screens loads with every page (their client parts, and the whole error screens), so the link is a plain
+// anchor (a full load home is fine there) and the screen passes its logo: next/link would add its code to every
+// page (measured 2026-11-17, #913), and so would BrandLogo's getImageProps on the error screens.
+export function LogoBar({ logo }: { logo: ReactNode }) {
   return (
     <header className="border-b border-stroke-subtle bg-layer-default">
       <div className="mx-auto flex w-full max-w-page items-center px-gutter py-2">
@@ -13,7 +13,7 @@ export function LogoBar() {
           href="/"
           className="flex min-h-target-primary shrink-0 items-center rounded-control focus-visible:focus-ring"
         >
-          <BrandLogo />
+          {logo}
         </a>
       </div>
     </header>

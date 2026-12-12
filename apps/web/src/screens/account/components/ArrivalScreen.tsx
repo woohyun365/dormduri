@@ -1,6 +1,6 @@
 import { secondaryButton } from '@/screens/ui/controls';
 import { authRootProps, FormMessage, type AuthPalette } from '@/screens/ui/form';
-import { PictureCard, pictureCardPage } from '@/screens/ui/frame';
+import { moveInPicture, PictureCard, pictureCardPage } from '@/screens/ui/frame';
 import { arrivalCopy } from '../model/arrivalCopy';
 import { AccountBar } from './AccountFrame';
 
@@ -28,7 +28,7 @@ export function ArrivalScreen({
     <div {...root} className={`${className} flex min-h-screen flex-col`}>
       <AccountBar />
       <main className={pictureCardPage}>
-        <PictureCard>
+        <PictureCard picture={moveInPicture()}>
           <h1 className="text-title-1 font-bold text-balance break-keep">{arrivalCopy.title}</h1>
           <p className="text-body text-fg-muted break-keep">{arrivalCopy.description}</p>
           <div className="mt-3 flex w-full max-w-72 flex-col gap-3">

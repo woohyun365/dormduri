@@ -1,5 +1,7 @@
+import { BrandLogo } from '@/screens/ui/brand';
 import { paletteRootProps, type AuthPalette } from '@/screens/ui/form/authRoot';
 import { LogoBar } from '@/screens/ui/frame/LogoBar';
+import { moveInPicture } from '@/screens/ui/frame/moveInPicture';
 import { PictureCard, pictureCardPage } from '@/screens/ui/frame/PictureCard';
 import { notFoundCopy } from './model/notFoundCopy';
 
@@ -12,16 +14,16 @@ import { notFoundCopy } from './model/notFoundCopy';
 // picture's frame is dark in both. The words keep the body font (Owner 2026-12-09: the not-found screen's font does
 // not change). The response stays 404 and Next adds noindex. Home is `/` for everyone (Owner 2026-11-17). The
 // root not-found file ships its client parts with every page, so this screen has none: the logo link home is a
-// plain anchor and the card draws its picture from getImageProps, where next/link or the next/image component
-// would add their code to every page (measured 2026-11-17, #913). For the same reason the frame pieces are
+// plain anchor, and the logo and the card's picture come from getImageProps on the server, where next/link or the
+// next/image component would add their code to every page (measured 2026-11-17, #913). For the same reason the frame pieces are
 // imported by file, not through the frame entry that holds next/link.
 export function NotFoundScreen({ palette = 'auto' }: { palette?: AuthPalette } = {}) {
   const { className, ...root } = paletteRootProps(palette);
   return (
     <div {...root} className={`${className} flex min-h-screen flex-col`}>
-      <LogoBar />
+      <LogoBar logo={<BrandLogo />} />
       <main className={pictureCardPage}>
-        <PictureCard>
+        <PictureCard picture={moveInPicture()}>
           <h1 className="text-title-1 font-bold text-balance break-keep">{notFoundCopy.title}</h1>
           <p className="text-body whitespace-pre-line text-fg-muted break-keep">
             {notFoundCopy.description}

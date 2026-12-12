@@ -1,31 +1,25 @@
-import { getImageProps } from 'next/image';
-import type { ReactNode } from 'react';
-import moveInDawn from './art/move-in-dawn-tall.webp';
-
-// The picture of the arrival and exception screens: two bears moving into a dorm room at dawn, made by the Owner
-// with ChatGPT image generation on 2026-12-12 ("Cozy Dawn Dorm Move-In", 941×1672, Owner 2026-12-12), an original
-// bear with no school mascot, name or colors. The file is a webp copy (quality 80) of the Owner's PNG original.
+import type { ComponentProps, ReactNode } from 'react';
 
 // A card with the picture framed on top and the screen's words under it (Owner 2026-12-12: "C 액자로 하고", the
 // framed picture chosen over a picture strip and a whole-card backdrop). The card follows the OS color setting;
 // the picture is painted dark, so its frame nests the dark palette in both palettes ("그림은 dark mode에 매우
 // 적합해") and shows its bottom, where the bears and the boxes are. The words sit on the card's own surface, so
-// they never depend on the picture. The picture is drawn from getImageProps and a plain img on purpose: the
-// not-found screen ships its client parts with every page and the error screens load with every route, and the
-// next/image component would add its code to every page there (measured 2026-11-17, #913).
-export function PictureCard({ children }: { children: ReactNode }) {
-  const { props: picture } = getImageProps({
-    src: moveInDawn,
-    alt: '',
-    sizes: '(min-width: 480px) 416px, 100vw',
-  });
+// they never depend on the picture. The screen passes the picture: `moveInPicture()` in the sizes it needs, or on
+// the error screens, whose code loads with every page, the file itself (no next/image code).
+export function PictureCard({
+  picture,
+  children,
+}: {
+  picture: ComponentProps<'img'>;
+  children: ReactNode;
+}) {
   return (
     <section className="w-full max-w-110 rounded-sheet border border-stroke-subtle bg-layer-default p-3 depth-window">
       <div
         data-palette="dark"
         className="relative h-60 overflow-hidden rounded-panel border border-stroke-subtle bg-layer-basement scheme-dark"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps gives the optimized src and srcset; the Next image docs pass them to a plain img. */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- the screen passes the optimized src and srcset of getImageProps, or a file on purpose. */}
         <img
           {...picture}
           alt=""
