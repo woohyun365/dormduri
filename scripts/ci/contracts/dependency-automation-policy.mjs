@@ -57,6 +57,7 @@ function isRenovateManagerActive(config, manager) {
 const RENOVATE_OWNER_GROUPS = [
   'lint-tooling',
   'web-framework',
+  'sentry',
   'web-test-storybook',
   'api-framework',
   'api-persistence',

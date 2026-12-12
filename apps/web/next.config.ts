@@ -2,26 +2,7 @@ import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 import { reactCompilerOptions } from './react-compiler.config';
 import { resolveSentryBuildConfig } from './src/observability/sentry/build-config';
-
-function buildSentryCsp(): string | undefined {
-  if (
-    process.env.NEXT_PUBLIC_SENTRY_ENABLED !== '1' ||
-    process.env.NEXT_PUBLIC_SENTRY_RELEASE_EVIDENCE_APPROVED !== '1' ||
-    !process.env.NEXT_PUBLIC_WEB_RELEASE ||
-    process.env.NEXT_PUBLIC_WEB_RELEASE === 'development'
-  ) {
-    return undefined;
-  }
-  const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
-  if (!dsn) return undefined;
-  try {
-    const url = new URL(dsn);
-    if (url.protocol !== 'https:') return undefined;
-    return `connect-src 'self' ${url.origin}`;
-  } catch {
-    return undefined;
-  }
-}
+import { buildSentryCsp } from './src/observability/sentry/csp';
 
 const sentryUploadRequested = process.env.SENTRY_SOURCE_MAP_UPLOAD_ENABLED === '1';
 const sentryReleaseEvidenceApproved = process.env.SENTRY_RELEASE_EVIDENCE_APPROVED === '1';
@@ -54,7 +35,7 @@ const nextConfig: NextConfig = {
     webVitalsAttribution: ['CLS', 'INP', 'LCP'],
   },
   async headers() {
-    const sentryCsp = buildSentryCsp();
+    const sentryCsp = buildSentryCsp(process.env);
     if (!sentryCsp) return [];
     return [
       {

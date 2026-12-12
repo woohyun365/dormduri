@@ -111,6 +111,7 @@ npm minor/patch update는 현재 owner boundary에 따라 다음 group으로 나
 
 - `lint-tooling`
 - `web-framework`
+- `sentry`
 - `web-test-storybook`
 - `api-framework`
 - `api-persistence`

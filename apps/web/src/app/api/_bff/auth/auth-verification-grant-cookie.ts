@@ -1,6 +1,7 @@
 import type { NextRequest, NextResponse } from 'next/server';
 import { AUTH_VERIFICATION_GRANT_TTL_SECONDS } from '@repo/account-contract';
 import { normalizeWebRuntimeMode, type WebRuntimeMode } from '@/config/env';
+import { withBffSpan } from '@/observability/sentry/bff-span';
 
 export type AuthVerificationGrantPurpose = 'signup' | 'password-reset';
 
@@ -38,14 +39,16 @@ export function setVerificationGrantCookie(
   expiresInSeconds = AUTH_VERIFICATION_GRANT_TTL_SECONDS,
   runtimeMode: WebRuntimeMode = normalizeWebRuntimeMode(process.env.NODE_ENV),
 ): void {
-  response.cookies.set({
-    name: getVerificationGrantCookieName(purpose, runtimeMode),
-    value: grant,
-    httpOnly: true,
-    secure: runtimeMode === 'production',
-    sameSite: 'strict',
-    path: '/',
-    maxAge: expiresInSeconds,
+  withBffSpan({ name: 'bff.session_cookie', operation: 'auth.verification_grant.set' }, () => {
+    response.cookies.set({
+      name: getVerificationGrantCookieName(purpose, runtimeMode),
+      value: grant,
+      httpOnly: true,
+      secure: runtimeMode === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge: expiresInSeconds,
+    });
   });
 }
 
@@ -54,13 +57,15 @@ export function clearVerificationGrantCookie(
   purpose: AuthVerificationGrantPurpose,
   runtimeMode: WebRuntimeMode = normalizeWebRuntimeMode(process.env.NODE_ENV),
 ): void {
-  response.cookies.set({
-    name: getVerificationGrantCookieName(purpose, runtimeMode),
-    value: '',
-    httpOnly: true,
-    secure: runtimeMode === 'production',
-    sameSite: 'strict',
-    path: '/',
-    maxAge: 0,
+  withBffSpan({ name: 'bff.session_cookie', operation: 'auth.verification_grant.clear' }, () => {
+    response.cookies.set({
+      name: getVerificationGrantCookieName(purpose, runtimeMode),
+      value: '',
+      httpOnly: true,
+      secure: runtimeMode === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge: 0,
+    });
   });
 }

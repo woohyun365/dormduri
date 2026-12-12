@@ -3,7 +3,7 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2026-12-12",
-    "basis": "#1198"
+    "basis": "#758"
   },
   "productRoots": [
     "apps/**",
@@ -84,7 +84,11 @@
       "domains": ["season-participation", "matching-lifecycle"]
     },
     {
-      "globs": ["apps/api/src/platform/observability/**", "apps/api/src/background-jobs/**"],
+      "globs": [
+        "apps/api/src/instrument.ts",
+        "apps/api/src/platform/observability/**",
+        "apps/api/src/background-jobs/**"
+      ],
       "domains": ["operational-observability"]
     },
     {

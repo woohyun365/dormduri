@@ -188,6 +188,8 @@ test('API image allowances hold only the listed package, file and kind together'
   const allowed = [
     ['credential in a URL', store('fast-uri', 'test/parse.test.js')],
     ['credential in a URL', store('@types/node', 'url.d.ts')],
+    ['credential in a URL', store('@sentry/conventions', 'dist/a.mjs')],
+    ['credential in a URL', store('sentry', 'dist/chunk.cjs')],
     [
       'credential in a URL',
       'app/packages/database/node_modules/.pnpm/prisma@7.10.1_x/node_modules/prisma/build/cli.js',
@@ -202,6 +204,8 @@ test('API image allowances hold only the listed package, file and kind together'
   const reported = [
     ['credential in a URL', store('fast-uri-fork', 'index.js')],
     ['private key', store('fast-uri', 'test/key.pem')],
+    ['credential in a URL', store('@sentry/node', 'build/cjs/index.js')],
+    ['private key', store('sentry', 'dist/chunk.cjs')],
     ['credential in a URL', 'node_modules/.pnpm/fast-uri@1.0.0/node_modules/fast-uri/index.js'],
     ['credential in a URL', 'app/dist/platform/database/other.js'],
     ['credential in a URL', 'app/src/platform/database/database.config.ts'],
@@ -216,6 +220,34 @@ test('API image allowances hold only the listed package, file and kind together'
   try {
     const found = (await scanLayout(layout)).findings.map(({ kind, path }) => `${kind}|${path}`);
     assert.deepEqual(found.sort(), reported.map(([kind, path]) => `${kind}|${path}`).sort());
+  } finally {
+    rmSync(layout, { recursive: true, force: true });
+  }
+});
+
+// Web server chunk는 외부 package를 한 줄로 묶는다. 묶인 예시 값만 빼고, 같은 줄의 다른 값과 다른 경로의 같은 값은 남는다.
+test('a bundled example in a Web server chunk is dropped by its exact value, not by its path', async () => {
+  const example = ['amqp://', 'guest', ':', 'guest', '@localhost:5672'].join('');
+  const other = ['amqp://', 'deploy', ':', 'not-a-real-password', '@broker.example.invalid'].join(
+    '',
+  );
+  const chunks = 'app/apps/web/.next/server/chunks';
+  const layout = writeLayout([
+    tar(
+      tarEntry(`${chunks}/_a1.js`, `x={example:"${example}",examples:["${example}"]}`),
+      tarEntry(`${chunks}/ssr/_b2._.js`, `x={example:"${example}"}`),
+      tarEntry(`${chunks}/_c3.js`, `x={example:"${example}",url:"${other}"}`),
+      tarEntry(`${chunks}/_d4.js`, `x={example:"${example}",key:"${fakeAwsKey}"}`),
+      tarEntry('app/apps/web/server.js', `x={example:"${example}"}`),
+    ),
+  ]);
+  try {
+    const found = (await scanLayout(layout)).findings.map(({ kind, path }) => `${kind}|${path}`);
+    assert.deepEqual(found.sort(), [
+      `AWS access key|${chunks}/_d4.js`,
+      `credential in a URL|${chunks}/_c3.js`,
+      'credential in a URL|app/apps/web/server.js',
+    ]);
   } finally {
     rmSync(layout, { recursive: true, force: true });
   }

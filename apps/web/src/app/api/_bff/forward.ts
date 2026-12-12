@@ -2,13 +2,18 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { resolveAuthCookieNames } from '@/config/auth-cookie.config';
 import { getWebEnv } from '@/config/env';
+import { withBffSpan } from '@/observability/sentry/bff-span';
 import {
   buildBffUpstreamUrl,
   buildSafeBffErrorResponse,
   buildUpstreamForwardHeaders,
   readBffJsonResponse,
 } from './security';
-import { startBffReliabilityMeasurement, type BffReliabilityOutcome } from './reliability';
+import {
+  normalizeBffOperation,
+  startBffReliabilityMeasurement,
+  type BffReliabilityOutcome,
+} from './reliability';
 
 const ALLOWED_BFF_METHODS = new Set(['GET', 'POST', 'PATCH', 'DELETE']);
 const ALLOWED_BODY_MODES = new Set(['none', 'json']);
@@ -75,9 +80,7 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
-// The one upstream call every BFF forward makes: a path under the allowed prefix of the configured API, no-store,
-// bounded by the timeout and by the caller's abort. Each caller turns a failure into its own safe response.
-export async function sendBffUpstreamRequest(input: {
+type BffUpstreamRequest = {
   method: string;
   path: string;
   allowedPathPrefix: '/api' | '/auth';
@@ -85,7 +88,33 @@ export async function sendBffUpstreamRequest(input: {
   body?: string;
   signal?: AbortSignal | null;
   timeoutMs?: number;
-}): Promise<{ ok: true; response: Response } | { ok: false; failure: BffUpstreamFailure }> {
+};
+type BffUpstreamResult =
+  { ok: true; response: Response } | { ok: false; failure: BffUpstreamFailure };
+
+const UPSTREAM_FAILURE_OUTCOME = {
+  'invalid-config': 'invalid_config',
+  timeout: 'timeout',
+  aborted: 'aborted',
+  network: 'network',
+} as const satisfies Record<BffUpstreamFailure, BffReliabilityOutcome>;
+
+// The one upstream call every BFF forward makes: a path under the allowed prefix of the configured API, no-store,
+// bounded by the timeout and by the caller's abort. Each caller turns a failure into its own safe response.
+export async function sendBffUpstreamRequest(
+  input: BffUpstreamRequest & { operation: string | undefined },
+): Promise<BffUpstreamResult> {
+  return withBffSpan(
+    { name: 'bff.upstream', operation: normalizeBffOperation(input.operation) },
+    () => callBffUpstream(input),
+    (result) =>
+      result.ok
+        ? { status: result.response.status }
+        : { outcome: UPSTREAM_FAILURE_OUTCOME[result.failure] },
+  );
+}
+
+async function callBffUpstream(input: BffUpstreamRequest): Promise<BffUpstreamResult> {
   let upstreamUrl: string;
   try {
     upstreamUrl = buildBffUpstreamUrl({
@@ -204,6 +233,7 @@ export async function forwardBffRequest<TResponse = unknown>(input: {
     input.includeQuery === true ? appendRequestSearch(input.path, input.request) : input.path;
 
   const upstream = await sendBffUpstreamRequest({
+    operation: input.operation,
     method: input.method,
     path: upstreamPath,
     allowedPathPrefix: '/api',
