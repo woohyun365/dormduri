@@ -33,6 +33,7 @@ Owner C5-HF2 결정으로 빠졌습니다. client 부품을 더하려면 모든 
 
 ## 검사
 
+- component `NotFoundScreen.test.tsx`: 제목, 문장마다 줄을 바꾼 안내, 카드에 link·단추 없음, 로고 홈 link, 그림 액자만 dark인 색 판.
 - e2e `apps/web/e2e/not-found.spec.ts`: 404 응답, 탭 제목, 제목, `noindex`, 로고 홈 link, 카드에 link·단추 없음.
 - route test `apps/web/src/app/not-found.test.ts`: route 파일이 공개 entry만 import하고 이 화면만 그림
   ([fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
