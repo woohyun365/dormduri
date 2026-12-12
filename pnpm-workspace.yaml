@@ -64,7 +64,7 @@ overrides:
   # builds under the old and new minimatch. Remove each line when that parent declares
   # minimatch 11.0.10 or newer.
   '@nestjs/cli>minimatch': 11.0.11
-  'nx>minimatch': 11.0.10
+  'nx>minimatch': 11.0.12
 
 catalog:
   '@types/node': 26.6.11
