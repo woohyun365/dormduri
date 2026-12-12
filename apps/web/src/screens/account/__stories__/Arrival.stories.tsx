@@ -3,9 +3,9 @@ import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { ArrivalScreen } from '../components/ArrivalScreen';
 
-// Where a member lands after logging in until the Main screens open (/account, plan D-AS4), in frame K. Dark is
-// the default palette (Owner C-Q12); the product page follows the OS color setting (auto). The words are drafts
-// for the Owner's second visual review.
+// Where a member lands after logging in until the Main screens open (/account, plan D-AS4): the account bar and
+// under it the picture card, the move-in picture framed over the words (Owner C5-HF2). Dark is the default
+// palette (Owner C-Q12); the product page follows the OS color setting (auto).
 const meta = {
   title: 'Account/Page/Arrival',
   component: ArrivalScreen,
@@ -15,7 +15,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '로그인 뒤 도착 화면(골격 K, `/account`). Main이 열릴 때까지 매칭 준비 중 안내와 로그아웃 하나를 둡니다. 로그아웃이 서비스에 닿지 못하면 알림과 함께 단추를 다시 둡니다. 제품은 OS 색 설정(auto)을 따릅니다.',
+          '로그인 뒤 도착 화면(`/account`). 골격 K의 상단 막대 아래 그림 카드에 입주 날 새벽 그림을 액자로 두고, 그 아래 Main이 열릴 때까지 서비스 준비 중 안내와 로그아웃 하나를 둡니다. 로그아웃이 서비스에 닿지 못하면 알림과 함께 단추를 다시 둡니다. 그림 액자는 두 판 모두 어둡고 카드와 상단 막대는 OS 색 설정(auto)을 따릅니다.',
       },
     },
   },

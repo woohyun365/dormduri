@@ -5,9 +5,19 @@ import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks'
 import { arrivalCopy } from '../model/arrivalCopy';
 import { ArrivalScreen } from './ArrivalScreen';
 
-// The arrival screen (/account, plan D-AS4): the fact that matching is being prepared and the one way out.
+type ImageSource = string | { src: string };
+const srcOf = (src: ImageSource) => (typeof src === 'string' ? src : src.src);
+
+// Static image imports are file paths in tests; the screen draws its picture from getImageProps.
+vi.mock('next/image', () => ({
+  getImageProps: ({ src, alt, sizes }: { src: ImageSource; alt: string; sizes?: string }) => ({
+    props: { src: srcOf(src), alt, sizes },
+  }),
+}));
+
+// The arrival screen (/account, plan D-AS4): the fact that the service is being prepared and the one way out.
 describe('ArrivalScreen', () => {
-  it('says matching is being prepared and offers logging out as its one action', () => {
+  it('says the service is being prepared and offers logging out as its one action', () => {
     const onLogout = vi.fn();
     render(<ArrivalScreen logout="idle" onLogout={onLogout} />);
 
@@ -42,5 +52,20 @@ describe('ArrivalScreen', () => {
     expect(screen.getByRole('link', { name: frameCopy.home })).toHaveAttribute('href', '/');
     expect(container.firstElementChild).toHaveAttribute('data-palette', 'light');
     expect(container).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
+  });
+
+  // Owner C5-HF2: the move-in picture framed on top of the card, decoration painted dark in both palettes, with
+  // the words on the card's own surface following the given palette.
+  it('frames the move-in picture over the words, dark in either palette', () => {
+    const { container } = render(
+      <ArrivalScreen logout="idle" onLogout={vi.fn()} palette="light" />,
+    );
+
+    const card = container.querySelector('main > section');
+    const frame = card?.querySelector('[data-palette="dark"]');
+    expect(frame?.querySelector('img')).toHaveAttribute('alt', '');
+    expect(frame).not.toHaveTextContent(arrivalCopy.title);
+    expect(card).not.toHaveAttribute('data-palette');
+    expect(card).toHaveTextContent(arrivalCopy.title);
   });
 });

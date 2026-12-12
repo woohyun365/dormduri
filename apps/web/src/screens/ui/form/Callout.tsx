@@ -45,11 +45,12 @@ export function Callout({
   id?: string;
 }) {
   const { box, icon: Icon, iconTone } = look[tone];
+  // The lines start beside the icon even inside a centered card (the picture card of the arrival screen).
   return (
     <div
       id={id}
       role={role}
-      className={`flex items-start gap-3 rounded-control px-4 py-3 text-body-sm ${box}`}
+      className={`flex items-start gap-3 rounded-control px-4 py-3 text-left text-body-sm ${box}`}
     >
       <Icon aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${iconTone}`} />
       <div className="flex min-w-0 flex-col gap-1">

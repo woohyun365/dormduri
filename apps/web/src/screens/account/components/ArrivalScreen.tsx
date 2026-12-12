@@ -1,44 +1,53 @@
 import { secondaryButton } from '@/screens/ui/controls';
-import { FormMessage, type AuthPalette } from '@/screens/ui/form';
-import { FormColumn } from '@/screens/ui/frame';
+import { authRootProps, FormMessage, type AuthPalette } from '@/screens/ui/form';
+import { PictureCard, pictureCardPage } from '@/screens/ui/frame';
 import { arrivalCopy } from '../model/arrivalCopy';
-import { AccountFrame } from './AccountFrame';
+import { AccountBar } from './AccountFrame';
 
 export type LogoutState = 'idle' | 'pending' | 'failed';
 
-// Where a member lands after logging in until the Main screens open (plan D-AS4): frame K with the plain fact
-// that matching is being prepared and the way to log out. Logging out is the only action, so it is a calm
-// secondary button rather than the brand fill. A logout that could not reach the service says so and keeps the
-// button for another try.
+// Where a member lands after logging in until the Main screens open (plan D-AS4): the account bar, then in the
+// middle the picture card, the move-in picture framed over the words that the service is being prepared and the
+// way to log out (Owner C5-HF2: "C 액자로 하고", the card following the OS color setting with the picture dark
+// in both). Logging out is the only action and can be undone by logging in again, so it is a calm secondary
+// button, as everywhere else in the service, rather than the brand fill or danger red (Owner C5-HF2 asked about
+// red words; red stays for leaving the service and ending another device's login). A logout that could not
+// reach the service says so and keeps the button for another try.
 export function ArrivalScreen({
   logout,
   onLogout,
-  palette,
+  palette = 'auto',
 }: {
   logout: LogoutState;
   onLogout: () => void;
   palette?: AuthPalette;
 }) {
   const pending = logout === 'pending';
+  const { className, ...root } = authRootProps(palette);
   return (
-    <AccountFrame palette={palette}>
-      <FormColumn title={arrivalCopy.title} description={arrivalCopy.description}>
-        <div className="flex flex-col gap-5">
-          {logout === 'failed' ? <FormMessage>{arrivalCopy.logoutFailed}</FormMessage> : null}
-          <button
-            type="button"
-            onClick={onLogout}
-            disabled={pending}
-            aria-busy={pending ? 'true' : undefined}
-            className={`${secondaryButton} w-full`}
-          >
-            {arrivalCopy.logout}
-          </button>
+    <div {...root} className={`${className} flex min-h-screen flex-col`}>
+      <AccountBar />
+      <main className={pictureCardPage}>
+        <PictureCard>
+          <h1 className="text-title-1 font-bold text-balance break-keep">{arrivalCopy.title}</h1>
+          <p className="text-body text-fg-muted break-keep">{arrivalCopy.description}</p>
+          <div className="mt-3 flex w-full max-w-72 flex-col gap-3">
+            {logout === 'failed' ? <FormMessage>{arrivalCopy.logoutFailed}</FormMessage> : null}
+            <button
+              type="button"
+              onClick={onLogout}
+              disabled={pending}
+              aria-busy={pending ? 'true' : undefined}
+              className={`${secondaryButton} w-full`}
+            >
+              {arrivalCopy.logout}
+            </button>
+          </div>
           <p role="status" className="sr-only">
             {pending ? arrivalCopy.loggingOut : ''}
           </p>
-        </div>
-      </FormColumn>
-    </AccountFrame>
+        </PictureCard>
+      </main>
+    </div>
   );
 }

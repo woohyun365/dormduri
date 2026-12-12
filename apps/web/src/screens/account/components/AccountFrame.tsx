@@ -26,11 +26,7 @@ export function AccountFrame({
   const groupWidth = menu ? 'lg:w-176 lg:max-w-none' : '';
   return (
     <div {...root} className={`${className} min-h-screen`}>
-      <header className="border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10">
-        <div className={`mx-auto flex h-14 w-full max-w-110 items-center ${groupWidth}`}>
-          <HomeLink />
-        </div>
-      </header>
+      <AccountBar width={groupWidth} />
       <div className={`px-gutter lg:px-10 ${cardPageMargin}`}>
         <div className={`mx-auto flex w-full max-w-110 gap-10 ${groupWidth}`}>
           {menu ? <div className="hidden w-56 shrink-0 lg:block">{menu}</div> : null}
@@ -45,5 +41,17 @@ export function AccountFrame({
         </div>
       </div>
     </div>
+  );
+}
+
+// The bar on top of the account screens with the logo home, over the column's width (or the menu and card
+// group's). The arrival screen keeps the same bar over its picture card.
+export function AccountBar({ width = '' }: { width?: string }) {
+  return (
+    <header className="border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10">
+      <div className={`mx-auto flex h-14 w-full max-w-110 items-center ${width}`}>
+        <HomeLink />
+      </div>
+    </header>
   );
 }
