@@ -225,6 +225,34 @@ test('API image allowances hold only the listed package, file and kind together'
   }
 });
 
+// Web server chunk는 외부 package를 한 줄로 묶는다. 묶인 예시 값만 빼고, 같은 줄의 다른 값과 다른 경로의 같은 값은 남는다.
+test('a bundled example in a Web server chunk is dropped by its exact value, not by its path', async () => {
+  const example = ['amqp://', 'guest', ':', 'guest', '@localhost:5672'].join('');
+  const other = ['amqp://', 'deploy', ':', 'not-a-real-password', '@broker.example.invalid'].join(
+    '',
+  );
+  const chunks = 'app/apps/web/.next/server/chunks';
+  const layout = writeLayout([
+    tar(
+      tarEntry(`${chunks}/_a1.js`, `x={example:"${example}",examples:["${example}"]}`),
+      tarEntry(`${chunks}/ssr/_b2._.js`, `x={example:"${example}"}`),
+      tarEntry(`${chunks}/_c3.js`, `x={example:"${example}",url:"${other}"}`),
+      tarEntry(`${chunks}/_d4.js`, `x={example:"${example}",key:"${fakeAwsKey}"}`),
+      tarEntry('app/apps/web/server.js', `x={example:"${example}"}`),
+    ),
+  ]);
+  try {
+    const found = (await scanLayout(layout)).findings.map(({ kind, path }) => `${kind}|${path}`);
+    assert.deepEqual(found.sort(), [
+      `AWS access key|${chunks}/_d4.js`,
+      `credential in a URL|${chunks}/_c3.js`,
+      'credential in a URL|app/apps/web/server.js',
+    ]);
+  } finally {
+    rmSync(layout, { recursive: true, force: true });
+  }
+});
+
 test('binary and oversized content is not read as text, but a local env file name still counts', () => {
   assert.deepEqual(textFindings('bin/tool', Buffer.from(`\0${fakeKey}`)), []);
   assert.deepEqual(textFindings('app/.env.production', Buffer.alloc(9 * 1024 * 1024)), [

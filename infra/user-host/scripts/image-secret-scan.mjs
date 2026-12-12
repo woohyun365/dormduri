@@ -108,6 +108,16 @@ export const ALLOWED_FINDINGS = Object.freeze([
     reason: 'migrate image의 Debian perl HTTP::Tiny 문서가 example host proxy 예시를 적는다',
   },
 ]);
+// Web server bundle에 묶인 외부 package의 예시 값. Bundle은 한 줄로 압축돼 경로로 빼면 같은 줄의 진짜 값까지 놓치므로, 이
+// 경로에서는 적힌 값만 지우고 나머지를 검사한다.
+const BUNDLED_EXAMPLES = Object.freeze([
+  {
+    path: /^app\/apps\/web\/\.next\/server\/chunks\/(?:ssr\/)?[^/]+\.js$/u,
+    value: 'amqp://guest:guest@localhost:5672',
+    reason:
+      'Web Sentry SDK가 쓰는 `@sentry/conventions`의 attribute 설명표가 message broker의 `localhost` 연결 예시를 적는다',
+  },
+]);
 const allowed = (finding) =>
   ALLOWED_FINDINGS.some((rule) => rule.kind === finding.kind && rule.path.test(finding.path));
 // local env 파일. 예시 파일(`.env.example` 등)은 값이 없는 template이라 뺀다.
@@ -144,7 +154,11 @@ export function textFindings(path, buffer) {
   const findings = [];
   if (ENV_FILE.test(path)) findings.push({ kind: 'local env file', path, line: 0 });
   if (buffer.length > MAX_TEXT_BYTES || buffer.includes(0)) return findings;
-  const lines = buffer.toString('utf8').split('\n');
+  const content = BUNDLED_EXAMPLES.filter((example) => example.path.test(path)).reduce(
+    (text, example) => text.replaceAll(example.value, ''),
+    buffer.toString('utf8'),
+  );
+  const lines = content.split('\n');
   lines.forEach((text, index) => {
     for (const [kind, pattern] of IMAGE_SECRET_PATTERNS) {
       if (pattern.test(text)) findings.push({ kind, path, line: index + 1 });
