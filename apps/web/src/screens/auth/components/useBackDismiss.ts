@@ -15,8 +15,9 @@ function currentEntry(): unknown {
  * window closed another way takes its entry back.
  *
  * The entry is added on the next tick, so the effect React runs twice in development adds one. It copies
- * `history.state`: Next.js keeps its route tree there, and the signup's own leave guard its mark. Scroll
- * restoration is off for the entry under it, as that return must not move the page under the window.
+ * `history.state`: Next.js keeps its route tree there, and the signup's own leave guard its mark. The browser's
+ * scroll restoration is off only until the entry under it is back, as that return must not move the page under the
+ * window. Left off, every page opened from there would start with it off too.
  */
 export function useBackDismiss(onDismiss: () => void) {
   const dismiss = useRef(onDismiss);
@@ -25,23 +26,31 @@ export function useBackDismiss(onDismiss: () => void) {
   });
 
   useEffect(() => {
+    let open = true;
     let entry: string | null = null;
+    const isOnEntry = () => entry !== null && currentEntry() === entry;
+    // Stays until the return: closed another way, the window is gone before the return it asked for comes.
+    const onPopState = () => {
+      if (isOnEntry()) return;
+      window.removeEventListener('popstate', onPopState);
+      // After this return, which the browser may still be finishing.
+      setTimeout(() => {
+        history.scrollRestoration = 'auto';
+      });
+      if (open) dismiss.current();
+    };
     const timer = setTimeout(() => {
       lastEntry += 1;
       entry = `${Date.now()}-${lastEntry}`;
       history.scrollRestoration = 'manual';
       history.pushState({ ...(history.state as object | null), [ENTRY_KEY]: entry }, '');
+      window.addEventListener('popstate', onPopState);
     });
-    const onPopState = () => {
-      if (entry === null || currentEntry() === entry) return;
-      entry = null;
-      dismiss.current();
-    };
-    window.addEventListener('popstate', onPopState);
     return () => {
+      open = false;
       clearTimeout(timer);
-      window.removeEventListener('popstate', onPopState);
-      if (entry !== null && currentEntry() === entry) history.back();
+      if (isOnEntry()) history.back();
+      else window.removeEventListener('popstate', onPopState);
     };
   }, []);
 }

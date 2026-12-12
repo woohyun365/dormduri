@@ -128,11 +128,12 @@ props로 넘깁니다.
 
 ## 검사
 
-- model unit: `model/*.test.ts`(칸 검사, 결과·실패 변환, 허용 목록, 남은 시간, 처리 용량, 가입 단계 전환, 동의 문구와 seed 문서 대조).
+- model unit: `model/*.test.ts`(칸 검사, 결과·실패 변환, 허용 목록, 남은 시간, 처리 용량, 가입 단계 전환, 동의 문구와 seed 문서 대조,
+  모든 문구에 내부 낱말 없음).
 - component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패·잠금과 낭독·주의 한 줄·요청 반복 제한
   단추 시간·처리 용량의 잠시 후·입력 유지, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태
-  확인 실패의 '다시 확인'과 로그아웃 없음, 단계 막대, 가입 단계와 동의, 선택 창의 키보드·닫기). 가입과 비밀번호 찾기의
-  흐름은 controller의 page test가 실제 단계 화면으로 봅니다.
+  확인 실패의 '다시 확인'과 로그아웃 없음, 단계 막대, 가입 단계와 동의, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면).
+  가입과 비밀번호 찾기의 흐름은 controller의 page test가 실제 단계 화면으로 봅니다.
 - route: [`src/app/auth-routes.test.ts`](../../app/auth-routes.test.ts)(route 파일과 인증 controller는 공개 entry만 import,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
 - Storybook: `Auth/Page/<화면>`, `Auth/Components/Frames`(골격 H·A, dark·light).

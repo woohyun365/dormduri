@@ -93,4 +93,7 @@ Verification surface:
   the cross-app `e2e/legal.spec.ts` at the repository root covers the published path against the seeded API.
 - Signup legal tests must cover stale legal document ids, the blocked step without the bundle, no
   full-body browser storage, and required consent separation from privacy-policy read evidence.
-- Dialog tests should keep the minimum accessibility contract covered: `role="dialog"`, `aria-modal`, ESC/close-button dismissal, focus restoration, focus trap, and mobile scroll/touch-target classes.
+- The window that shows a consent document belongs to [`src/screens/auth`](../screens/auth/README.md)
+  (`components/ModalLayer.tsx`). Its tests cover Esc, the close button, the focus given back and the page
+  held still. Keeping the keyboard inside and the page behind inert is the browser's part of a native modal
+  dialog.

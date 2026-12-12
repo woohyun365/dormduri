@@ -1,4 +1,4 @@
-import { CODE_RESEND_WAIT_SECONDS, type EmailCodeNotice } from './emailCode';
+import { CODE_RESEND_WAIT_SECONDS, EMAIL_CODE_LENGTH, type EmailCodeNotice } from './emailCode';
 import { requestCopy } from './requestCopy';
 
 // The words of the school-email code step signup and password reset share. Asking for a code answers the same for an
@@ -11,7 +11,7 @@ export const emailCodeCopy = {
   request: '인증 코드 받기',
   requesting: '인증 코드를 요청하고 있어요.',
   codeLabel: '인증 코드',
-  codePlaceholder: '6자리 인증 코드',
+  codePlaceholder: `${EMAIL_CODE_LENGTH}자리 인증 코드`,
   resend: '재전송',
   // Why the resend button holds, for a screen reader; the button shows the time left.
   resendWait: (time: string) => `${time} 뒤에 다시 보낼 수 있어요.`,
@@ -19,7 +19,7 @@ export const emailCodeCopy = {
   verifying: '인증 코드를 확인하고 있어요.',
   codeLeft: `${requestCopy.remaining}:`,
   codeRequired: '인증 코드를 입력해 주세요.',
-  codeTooShort: '6자리 인증 코드를 모두 입력해 주세요.',
+  codeTooShort: `${EMAIL_CODE_LENGTH}자리 인증 코드를 모두 입력해 주세요.`,
   codeInvalid: '인증 코드가 올바르지 않습니다.',
   codeExpired: '인증 시간이 만료됐어요. 새 인증 코드를 받아주세요.',
   help: {

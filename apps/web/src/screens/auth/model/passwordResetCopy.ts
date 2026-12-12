@@ -1,4 +1,5 @@
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@repo/account-contract';
+import { EMAIL_CODE_LENGTH } from './emailCode';
 import { loginCopy } from './loginCopy';
 import { requestCopy } from './requestCopy';
 
@@ -13,7 +14,7 @@ export const passwordResetEmailCopy = {
   title: '학교 이메일 확인',
   description: '가입에 사용한 학교 이메일을 입력해요.',
   codeTitle: '인증 코드 확인',
-  codeDescription: '메일에서 받은 6자리 코드를 입력해요.',
+  codeDescription: `메일에서 받은 ${EMAIL_CODE_LENGTH}자리 코드를 입력해요.`,
   requestedAddress: '요청한 주소',
   // In the mail help: why a code may not come, said of any address and not of the typed one.
   helpUnregistered: `가입한 적이 없는 이메일이면 코드가 오지 않아요. 아래 ${loginCopy.signup}를 이용해요.`,

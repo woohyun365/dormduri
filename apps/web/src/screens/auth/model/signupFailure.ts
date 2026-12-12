@@ -86,9 +86,9 @@ export function mapSignupFailure(
     }
     case AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE:
       return waitFailure('capacity', result.retryAfterSeconds);
-    case 'AUTH_SIGNUP_SUBMISSION_THROTTLED':
-      return waitFailure('throttled', result.retryAfterSeconds);
     default:
-      return { kind: 'server' };
+      // Any other refusal with a time is a limit, the service's own or one in front of it; without a time it is the
+      // plain server failure.
+      return waitFailure('throttled', result.retryAfterSeconds);
   }
 }

@@ -50,7 +50,7 @@ export function useSignupExitGuard({ shouldWarn, goHome }: UseSignupExitGuardInp
     }
     if (!warnedRef.current) return;
     warnedRef.current = false;
-    if (!armedRef.current || leavingRef.current) return;
+    if (!armedRef.current || retiringRef.current || leavingRef.current) return;
     retiringRef.current = true;
     history.back();
   }, [shouldWarn]);
@@ -66,7 +66,12 @@ export function useSignupExitGuard({ shouldWarn, goHome }: UseSignupExitGuardInp
         setAsking(null);
         return;
       }
-      if (!wasArmed || retiring || leavingRef.current) return;
+      if (!wasArmed || leavingRef.current) return;
+      if (retiring) {
+        // Something was typed again before this return came: there is something to lose, so the entry is needed.
+        if (shouldWarn) addEntry(armedRef, wayBackRef.current);
+        return;
+      }
       if (shouldWarn) setAsking('back');
       // Back on an entry left from an earlier visit, with nothing typed: the member means the page before.
       else if (wayBackRef.current === 'back') history.back();

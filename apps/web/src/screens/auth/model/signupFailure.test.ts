@@ -63,6 +63,13 @@ describe('mapSignupFailure', () => {
     });
   });
 
+  it('carries the wait of a limit in front of the service too, whatever its code', () => {
+    expect(refusal({ code: 'BFF_RESPONSE_INVALID', retryAfterSeconds: 37 })).toEqual({
+      kind: 'throttled',
+      retryAfterSeconds: 37,
+    });
+  });
+
   it('is the plain server failure when the answer names nothing to fix', () => {
     expect(refusal({ code: 'AUTH_SERVICE_UNAVAILABLE' })).toEqual({ kind: 'server' });
     expect(refusal({ code: 'AUTH_SIGNUP_SUBMISSION_THROTTLED' })).toEqual({ kind: 'server' });

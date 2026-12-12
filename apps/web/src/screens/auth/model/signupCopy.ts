@@ -1,9 +1,16 @@
+import {
+  DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH,
+  DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from '@repo/account-contract';
 import { requestCopy } from './requestCopy';
 import { MAX_SIGNUP_AGE_YEARS, MIN_SIGNUP_AGE_YEARS } from './signupAccount';
 
 // The words of the five signup steps (src/screens/auth/README.md). Sentences the old signup flow showed keep their
 // words; tests and stories import these instead of repeating them. The school-email code's own words are
 // emailCodeCopy's, the password rules' are the shared form's (src/screens/ui/model/formCopy.ts).
+
+const NICKNAME_LENGTH = `${DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH}~${DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH}자`;
 
 export const signupFlowCopy = {
   steps: '회원가입 진행 단계',
@@ -82,8 +89,8 @@ export const signupCredentialsCopy = {
   title: '로그인 정보 만들기',
   description: '닉네임과 비밀번호를 설정해요.',
   nicknameLabel: '닉네임',
-  nicknamePlaceholder: '한글 또는 영문 2~8자',
-  nicknameHint: '한글·영문 2~8자, 숫자 조합 가능',
+  nicknamePlaceholder: `한글 또는 영문 ${NICKNAME_LENGTH}`,
+  nicknameHint: `한글·영문 ${NICKNAME_LENGTH}, 숫자 조합 가능`,
   nicknameCheck: '중복 확인',
   nicknameChecked: '확인 완료',
   nicknameChecking: '닉네임을 확인하고 있어요.',
@@ -94,7 +101,7 @@ export const signupCredentialsCopy = {
   nicknameUnavailable: '닉네임을 확인하지 못했어요',
   password: {
     label: '비밀번호',
-    placeholder: '10자 이상 입력',
+    placeholder: `${PASSWORD_MIN_LENGTH}자 이상 입력`,
     confirmLabel: '비밀번호 확인',
     confirmPlaceholder: '비밀번호 다시 입력',
   },

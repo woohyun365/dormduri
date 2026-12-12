@@ -11,10 +11,13 @@ function renderGuard(shouldWarn: boolean) {
   });
 }
 
-async function goBack() {
-  const popped = new Promise((resolve) =>
-    window.addEventListener('popstate', resolve, { once: true }),
+const nextPopState = () =>
+  new Promise<void>((resolve) =>
+    window.addEventListener('popstate', () => resolve(), { once: true }),
   );
+
+async function goBack() {
+  const popped = nextPopState();
   await act(async () => {
     history.back();
     await popped;
@@ -109,6 +112,32 @@ describe('useSignupExitGuard', () => {
     await goBack();
     expect(history.state).toEqual({ page: 'before' });
     expect(result.current.isAsking).toBe(false);
+  });
+
+  it('still asks when something is typed again before the emptied form has taken its entry back', async () => {
+    const { result, rerender } = renderGuard(true);
+    const emptied = nextPopState();
+    rerender({ shouldWarn: false });
+    rerender({ shouldWarn: true });
+    await act(() => emptied);
+
+    await goBack();
+    expect(result.current.isAsking).toBe(true);
+    expect(history.state).toEqual(page);
+  });
+
+  it('takes its entry back once when the form is emptied twice before the return comes', async () => {
+    // Counted here, as jsdom makes one return of two asked for together; a browser goes back twice and leaves signup.
+    const back = vi.spyOn(history, 'back');
+    const { rerender } = renderGuard(true);
+    const emptied = nextPopState();
+    rerender({ shouldWarn: false });
+    rerender({ shouldWarn: true });
+    rerender({ shouldWarn: false });
+    await act(() => emptied);
+
+    expect(back).toHaveBeenCalledOnce();
+    expect(history.state).toEqual(page);
   });
 
   it('is not asked by a window over the page that closes on going back', async () => {

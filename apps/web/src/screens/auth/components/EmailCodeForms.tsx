@@ -22,10 +22,11 @@ export type EmailCodeHandlers = {
   onReenterEmail: () => void;
 };
 
-function submitted(action: () => void) {
+// A locked form (a signed-in member on the way to the arrival screen) sends nothing.
+function submitted(action: () => void, locked: boolean) {
   return (event: FormEvent) => {
     event.preventDefault();
-    action();
+    if (!locked) action();
   };
 }
 
@@ -64,7 +65,7 @@ export function EmailRequestForm({
       method="post"
       noValidate
       inert={preparing}
-      onSubmit={submitted(onRequestCode)}
+      onSubmit={submitted(onRequestCode, locked)}
       aria-busy={pending ? 'true' : undefined}
       className={formStack}
     >
@@ -118,7 +119,7 @@ export function EmailCodeForm({
     <form
       method="post"
       noValidate
-      onSubmit={submitted(onVerifyCode)}
+      onSubmit={submitted(onVerifyCode, locked)}
       aria-busy={pending ? 'true' : undefined}
       className={formStack}
     >

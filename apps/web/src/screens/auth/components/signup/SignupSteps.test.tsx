@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AUTH_ARRIVAL_PATH } from '../../model/arrival';
 import { CAMPUS_OPTIONS } from '../../model/campusOptions';
@@ -67,6 +67,20 @@ describe('SignupEmailStep', () => {
     expect(field(emailCodeCopy.codeLabel)).toHaveAttribute('autocomplete', 'one-time-code');
     expect(field(emailCodeCopy.codeLabel)).toHaveAttribute('inputmode', 'numeric');
     expect(screen.getByRole('timer')).toHaveTextContent(formatRemainingTime(540).spoken);
+  });
+
+  it('sends nothing for a signed-in member on the way to the arrival screen', () => {
+    const onRequestCode = vi.fn();
+    const onVerifyCode = vi.fn();
+    const props = { redirecting: true, onRequestCode, onVerifyCode };
+    show(props);
+    fireEvent.click(button(emailCodeCopy.request));
+    cleanup();
+    show({ ...props, code: { ...codeState, code: '123456' } });
+    fireEvent.click(button(emailCodeCopy.verify));
+
+    expect(onRequestCode).not.toHaveBeenCalled();
+    expect(onVerifyCode).not.toHaveBeenCalled();
   });
 
   it('shows the wait for another code in seconds on its button, and the reason to a screen reader', () => {
