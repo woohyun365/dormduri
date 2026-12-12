@@ -155,7 +155,7 @@ describe('LoginScreen', () => {
   });
 
   // The limit is per network (the login IP limits), and its time left is exact, so it holds the button like the
-  // lock does (Owner C5-HF2).
+  // lock does (Owner 2026-12-12).
   it('a network request limit puts its exact time on the disabled button like the lock', () => {
     render(
       <LoginScreen
@@ -184,7 +184,7 @@ describe('LoginScreen', () => {
   });
 
   // The capacity wait is the service's short queue wait (about two seconds), not a lock: no time is shown and the
-  // button rests for that wait under its own name (Owner C5-HF2).
+  // button rests for that wait under its own name (Owner 2026-12-12).
   it('a wait for the password-hash capacity asks to try again a little later and rests the button', () => {
     render(
       <LoginScreen

@@ -5,10 +5,10 @@ import { ArtPanel } from './ArtPanel';
 import { AuthServiceFooter } from './AuthServiceFooter';
 
 // H. The login, signup and password-reset screens and the login state that could not be confirmed (Owner
-// C-Q19, revised by C-Q23, chosen in C-Q27; confirm-screens.md). From lg (a PC, a tablet on its side) the
+// 2026-12-09). From lg (a PC, a tablet on its side) the
 // form column on the left and the picture panel on the right; from md (a tablet held upright) one column
-// card with no picture (C-Q30); on a phone held upright the bare column on the page color, the logo on top.
-// Height decides with width (C-explore r6, confirm-screens.md):
+// card with no picture; on a phone held upright the bare column on the page color, the logo on top.
+// Height decides with width:
 // - the card needs a screen at least 600px tall, so a phone on its side (844×390) keeps the bare column;
 // - from lg on a screen under 800px tall (a tablet on its side, 1024×768) the column's margins tighten a
 //   step, so the login screens' terms line under a failure or the lock stays in the first screen.

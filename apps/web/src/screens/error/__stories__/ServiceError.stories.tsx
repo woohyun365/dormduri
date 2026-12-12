@@ -3,7 +3,7 @@ import { fn } from 'storybook/test';
 import { ErrorScreen } from '../components/ErrorScreen';
 
 // The whole service that could not load (app/global-error.tsx, in place of the root layout), with the other
-// exception screens under Exception/Page (Owner C5-HF2). The product page follows the OS color setting (auto);
+// exception screens under Exception/Page (Owner 2026-12-12). The product page follows the OS color setting (auto);
 // dark and light show each palette.
 const meta = {
   title: 'Exception/Page/Service Error',

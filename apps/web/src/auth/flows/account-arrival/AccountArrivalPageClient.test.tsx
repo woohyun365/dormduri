@@ -5,8 +5,8 @@ import { authApi } from '@/auth/api';
 import { useAuthSession } from '@/auth/hooks';
 import { arrivalCopy } from '@/screens/account';
 import { sessionRecoveryCopy } from '@/screens/auth';
-import AccountArrivalPageClient from '../AccountArrivalPageClient';
-import { leaveForLanding } from '../leaveForLanding';
+import AccountArrivalPageClient from './AccountArrivalPageClient';
+import { leaveForLanding } from './leaveForLanding';
 
 const mockReplace = vi.fn();
 
@@ -40,7 +40,7 @@ vi.mock('@/auth/api', () => ({
   authApi: { logout: vi.fn() },
 }));
 
-vi.mock('../leaveForLanding', () => ({ leaveForLanding: vi.fn() }));
+vi.mock('./leaveForLanding', () => ({ leaveForLanding: vi.fn() }));
 
 const mockSession = vi.mocked(useAuthSession);
 const mockLogout = vi.mocked(authApi.logout);
@@ -63,7 +63,7 @@ function sessionIs(status: SessionStatus) {
 
 const logoutButton = () => screen.getByRole('button', { name: arrivalCopy.logout });
 
-// The arrival page (/account, plan D-AS4) and its part of an unconfirmed login state: the recovery screen there checks the
+// The arrival page (/account) and its part of an unconfirmed login state: the recovery screen there checks the
 // session again and never logs out.
 describe('AccountArrivalPageClient', () => {
   beforeEach(() => {

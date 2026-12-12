@@ -1,7 +1,7 @@
 // The words of the exception screens for a screen or the whole service that could not load (app/error.tsx,
 // app/global-error.tsx). Only the title tells the two apart; both say the trouble may pass and ask for a
-// reload, one sentence a line as on the not-found screen (Owner C5-HF2: the line on hiding what was typed and
-// the error read awkwardly, so it went, chosen "빼고 두 화면 같게"). The reload is the one action (Owner C5-HF2
+// reload, one sentence a line as on the not-found screen (Owner 2026-12-12: the line on hiding what was typed and
+// the error read awkwardly, so it went, chosen "빼고 두 화면 같게"). The reload is the one action (Owner 2026-12-12
 // "'새로고침' 하나"); home is the logo on top. Tests and stories import these instead of repeating the words.
 export const errorCopy = {
   route: { title: '화면을 불러오지 못했어요' },

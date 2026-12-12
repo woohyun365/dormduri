@@ -3,9 +3,9 @@ import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { ArrivalScreen } from '../components/ArrivalScreen';
 
-// Where a member lands after logging in until the Main screens open (/account, plan D-AS4): the account bar and
-// under it the picture card, the move-in picture framed over the words (Owner C5-HF2). Dark is the default
-// palette (Owner C-Q12); the product page follows the OS color setting (auto).
+// Where a member lands after logging in until the Main screens open (/account): the account bar and
+// under it the picture card, the move-in picture framed over the words (Owner 2026-12-12). Dark is the default
+// palette (Owner 2026-12-09); the product page follows the OS color setting (auto).
 const meta = {
   title: 'Account/Page/Arrival',
   component: ArrivalScreen,

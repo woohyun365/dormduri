@@ -240,7 +240,7 @@ describe('LoginPageClient', () => {
   });
 
   // The service answers 503 with the queue's wait (about two seconds, AU-R120): not a lock, so the screen asks to
-  // try again a little later and rests the button for that wait without a count (Owner C5-HF2).
+  // try again a little later and rests the button for that wait without a count (Owner 2026-12-12).
   it('a capacity wait (503) asks to try again a little later and frees the button after the service wait', async () => {
     mockLogin.mockResolvedValue({
       success: false,
@@ -254,7 +254,7 @@ describe('LoginPageClient', () => {
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(`${loginCopy.capacity}${loginCopy.retryLater}`);
-    // The screen names its own action instead of repeating the API's sentence (Owner C5-HF2).
+    // The screen names its own action instead of repeating the API's sentence (Owner 2026-12-12).
     expect(alert).not.toHaveTextContent('비밀번호 처리가 잠시 지연되고 있어요.');
     expect(submitButton()).toBeDisabled();
     expect(submitButton()).toHaveAccessibleName(loginCopy.submit);
@@ -266,7 +266,7 @@ describe('LoginPageClient', () => {
     expect(submitButton()).toBeEnabled();
   });
 
-  // The login IP limits (429) tell the exact time left, so the button counts it down like the lock (Owner C5-HF2).
+  // The login IP limits (429) tell the exact time left, so the button counts it down like the lock (Owner 2026-12-12).
   it('a network request limit (429) counts its time down on the button and frees it when it ends', async () => {
     mockLogin.mockResolvedValue({
       success: false,

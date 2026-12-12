@@ -1,6 +1,5 @@
 // The page and card of the one-column frames (auth frame A, account frame K; the split frame H draws the
-// same card below lg). Height decides with width (C-explore r6, confirm-screens.md: the height branch of a
-// phone on its side): the card needs the width of md and a screen at least 600px tall. A phone on its side
+// same card below lg). Height decides with width (the height branch of a phone on its side): the card needs the width of md and a screen at least 600px tall. A phone on its side
 // (844×390) keeps an upright phone's bare column, as the card's margins took most of its 390px. Height has
 // no breakpoint token, so the branch is an at-rule variant (src/screens/README.md, lint limits).
 

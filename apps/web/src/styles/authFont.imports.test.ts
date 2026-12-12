@@ -40,6 +40,8 @@ function importTargets(source: string, fromFile: string): string[] {
 
 const importers = sourceFiles(webSrc).flatMap((path) => {
   const file = relative(webSrc, path).split('\\').join('/');
+  // The import statements in this file are samples for importTargets.
+  if (file === 'styles/authFont.imports.test.ts') return [];
   const targets = importTargets(readFileSync(path, 'utf8'), file);
   return targets.map((target) => ({ file, target }));
 });

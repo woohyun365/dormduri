@@ -2,7 +2,7 @@ import { Check, Minus, X, type LucideIcon } from 'lucide-react';
 import { passwordRuleCopy } from '../model/formCopy';
 import type { PasswordRuleState, PasswordRuleStates } from '../model/passwordRules';
 
-// The rules under a new password in two columns (C-explore r4): a small line icon and the rule, quiet until a
+// The rules under a new password in two columns: a small line icon and the rule, quiet until a
 // rule fails. Each rule's state is also words for a screen reader ('10~128자: 충족'), not only an icon and color;
 // the list announces changes politely while the member types.
 const look: Record<PasswordRuleState, { icon: LucideIcon; iconTone: string; text: string }> = {

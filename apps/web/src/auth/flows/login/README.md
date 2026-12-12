@@ -29,10 +29,13 @@ Login 화면은 fail-closed 결과를 일반 사용자 문구로만 표시한다
 
 ## Current flow
 
-1. `app/login/page.tsx` — route metadata, Suspense boundary(fallback은 같은 로그인 화면), server route shell.
+1. `app/login/page.tsx` — route metadata, Suspense boundary(fallback은 같은 로그인 화면), server route shell. fallback이 첫 server HTML이고
+   그 form은 script가 붙을 때까지 입력을 받지 않는다.
 2. `app/login/layout.tsx` — 인증 글꼴(`@/styles/authFont`)을 싣는다.
 3. `LoginPageClient.tsx` — authenticated redirect gate, safe redirect target, router handoff, `@/screens/auth`의 `LoginScreen` wiring.
-4. `hooks/useLoginForm.ts` — form state, login submit orchestration, lockout/throttle·처리 용량 countdown, redirect pending state.
+   로그인을 보내기 전에 진행 중인 session 확인을 끊는다. 늦게 온 확인 응답이 방금 받은 auth cookie를 갱신하거나 지울 수 있다.
+4. `hooks/useLoginForm.ts` — form state, login submit orchestration, lockout/throttle·처리 용량 countdown(그동안 비밀번호 수정은
+   시간과 안내를 지우지 않고, 이메일 수정은 계정 잠금만 푼다), redirect pending state.
    검증·결과 변환은 `@/screens/auth` model을 부른다.
 
 ## API/BFF contract

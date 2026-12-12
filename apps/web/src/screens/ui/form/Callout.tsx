@@ -1,11 +1,11 @@
 import { CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 
-// A notice box in the shadcn Alert shape (C-explore r4): an icon, a title line, an optional second line and
+// A notice box in the shadcn Alert shape: an icon, a title line, an optional second line and
 // action. The tone is in the icon and, for danger, the title's color, never in color alone: each tone has its
 // own icon (danger a circled mark, caution a triangle, positive a check, info an i).
 // A caution or a success (positive) also has a bright edge with a faint halo of the same color, so it reads as
-// a caution or as done at a glance (Owner C5-HF2): the login state that could not be confirmed and the changed
+// a caution or as done at a glance (Owner 2026-12-12): the login state that could not be confirmed and the changed
 // password show in this box at the same place above the form.
 export type CalloutTone = 'danger' | 'caution' | 'positive' | 'info';
 

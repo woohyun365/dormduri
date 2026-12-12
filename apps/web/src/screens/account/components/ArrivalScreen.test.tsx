@@ -15,7 +15,7 @@ vi.mock('next/image', () => ({
   }),
 }));
 
-// The arrival screen (/account, plan D-AS4): the fact that the service is being prepared and the one way out.
+// The arrival screen (/account): the fact that the service is being prepared and the one way out.
 describe('ArrivalScreen', () => {
   it('says the service is being prepared and offers logging out as its one action', () => {
     const onLogout = vi.fn();
@@ -64,7 +64,7 @@ describe('ArrivalScreen', () => {
     expect(container).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
   });
 
-  // Owner C5-HF2: the move-in picture framed on top of the card, decoration painted dark in both palettes, with
+  // Owner 2026-12-12: the move-in picture framed on top of the card, decoration painted dark in both palettes, with
   // the words on the card's own surface following the given palette.
   it('frames the move-in picture over the words, dark in either palette', () => {
     const { container } = render(

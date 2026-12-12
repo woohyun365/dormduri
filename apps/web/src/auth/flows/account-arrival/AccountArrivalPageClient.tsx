@@ -13,7 +13,7 @@ type SettledSession = 'authenticated' | 'unavailable';
 
 const LOGIN_TO_ARRIVAL = `/login?${new URLSearchParams({ next: AUTH_ARRIVAL_PATH })}` as Route;
 
-// The arrival page's controller (/account, plan D-AS4). The session decides the screen: signed in, the arrival
+// The arrival page's controller (/account). The session decides the screen: signed in, the arrival
 // screen; not signed in, the login screen that comes back here afterwards; a check that failed, the recovery
 // screen, whose '다시 확인' checks the session again and never logs out. While a check runs again the
 // last screen stays, so the recovery screen does not flash the arrival screen; the first check shows the arrival

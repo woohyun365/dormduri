@@ -7,7 +7,7 @@
 ## 제품 책임
 
 - 없는 주소에 한국어로 무엇이 일어났는지 알립니다. 카드에는 단추를 두지 않고 위 로고 link(홈 `/`)와 브라우저 뒤로 가기가 돌아갈
-  길입니다(Owner C5-HF2 "'홈으로', '이전 화면으로' 버튼은 없애는건 어때? 로고로 이동시키거나 직접 이동하게"). 홈은 로그인 여부와 관계없이
+  길입니다(Owner 2026-12-12 "'홈으로', '이전 화면으로' 버튼은 없애는건 어때? 로고로 이동시키거나 직접 이동하게"). 홈은 로그인 여부와 관계없이
   `/`입니다.
 - 응답 코드는 404입니다. Next가 404 응답에 `noindex`를 넣으므로 이 화면은 검색 색인에 오르지 않습니다.
 - 로그인 여부를 읽지 않고, 다른 route의 `notFound()` 호출도 이 화면이 정하지 않습니다.
@@ -16,9 +16,9 @@
 
 - 위에 로고 막대(`@/screens/ui/frame/LogoBar`, 홈 `/` 링크), 가운데 도착 화면과 같은 그림 카드(`@/screens/ui/frame/PictureCard`)입니다.
   카드 위 액자에 Owner가 만든 입주 날 새벽 그림('Cozy Dawn Dorm Move-In' 사본 `ui/frame/art/move-in-dawn-tall.webp`)을, 그 아래
-  카드 면에 제목과 문장마다 줄을 바꾼 안내를 둡니다(Owner C5-HF2 예외 화면 요청 "Arrival 처럼 더 디자인을 다듬기를 원해", 도착 화면과 같은
+  카드 면에 제목과 문장마다 줄을 바꾼 안내를 둡니다(Owner 2026-12-12 예외 화면 요청 "Arrival 처럼 더 디자인을 다듬기를 원해", 도착 화면과 같은
   구조·그림). 페이지와 카드는 OS 색 설정을 따르고(`data-palette="auto"`, `@/screens/ui/form/authRoot`의 `paletteRootProps`) 그림
-  액자만 두 판 모두 dark입니다. 글꼴은 본문 글꼴 그대로입니다(계획 CR-Q4).
+  액자만 두 판 모두 dark입니다. 글꼴은 본문 글꼴 그대로입니다(Owner 2026-12-09).
 - 문구는 해요체입니다(`model/notFoundCopy.ts`, [fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)). test는
   문구를 글자로 고정하지 않고 이 상수를 가져옵니다.
 
@@ -29,7 +29,7 @@ Next는 root `not-found` 파일이 import한 client 부품을 모든 page와 함
 frame 부품은 `next/link`가 든 frame 공개 entry(`@/screens/ui/frame`) 대신 파일 경로로 import합니다. 로고의 홈 link도 `next/link` 대신
 일반 `<a>`입니다(404에서 홈으로는 전체 load로 충분). 2026-11-17 측정(gzip, 모든 page): 처음 초안(`next/link`·`next/image` 부품·router)
 `/` +8.9KB, `next/link`만 남기면 +3.9KB, 이전 화면으로 단추(`src/screens/ui/controls/BackButton.tsx`)만 남긴 구성 +0.8KB. 그 단추는
-Owner C5-HF2 결정으로 빠졌습니다. client 부품을 더하려면 모든 page의 내려받는 양을 먼저 잽니다(측정 방법은 #913 PR).
+Owner 2026-12-12 결정으로 빠졌습니다. client 부품을 더하려면 모든 page의 내려받는 양을 먼저 잽니다(측정 방법은 #913 PR).
 
 ## 검사
 

@@ -73,7 +73,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 상태 역할은 인증 화면이 처음 보이며 더했습니다. `<상태>`는 막는 상태 `danger`(칸 오류·요청 실패), 막지 않는 주의 `caution`, 통과한
   확인 `positive`입니다. 글자·옅은 면·경계는 셋 모두, solid는 `danger`만 있습니다. 다른 상태의 solid가 필요한 화면이 대비 짝과
   함께 더합니다. 신호등 채도를 피하고, 상태는 색만으로 전하지 않고 글·아이콘을 함께 둡니다. 예외는 주의·성공 알림 상자의 경계
-  (`caution-stroke`·`positive-stroke`)로, 한눈에 주의·완료로 읽히도록 선명한 색입니다(Owner C5-HF2). `danger-solid`·`fg-on-danger`는
+  (`caution-stroke`·`positive-stroke`)로, 한눈에 주의·완료로 읽히도록 선명한 색입니다(Owner 2026-12-12). `danger-solid`·`fg-on-danger`는
   두 문맥에서 같습니다.
 - OS 색 설정 따름: 인증·계정 화면 root는 `data-palette="auto"`와 `scheme-light-dark`(`color-scheme: light dark`)를 겁니다. CSS
   media 조건이라 script 없이 첫 그림부터 설정을 따르고, native control(select·scrollbar)도 같은 판입니다. auto는 page root에만
@@ -131,7 +131,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   새 화면은 `font-body`). 글꼴은 npm `pretendard` 1.3.9의 dynamic-subset(woff2 92조각, unicode-range)을
   `../fonts/pretendard`에 SIL OFL 1.1 고지([`LICENSE.txt`](../fonts/pretendard/LICENSE.txt))와 함께 두고, [`../authFont.ts`](../authFont.ts)가 그
   stylesheet를 import합니다. 제품 code에서는 인증·계정 route layout만 그 module을 import하므로 랜딩·법적 문서·404는 Pretendard
-  파일을 받지 않고(`../__tests__/authFont.imports.test.ts`), 인증·계정 화면도 글자가 쓰는 조각만 받습니다. 외부 CDN 글꼴은 쓰지
+  파일을 받지 않고(`../authFont.imports.test.ts`), 인증·계정 화면도 글자가 쓰는 조각만 받습니다. 외부 CDN 글꼴은 쓰지
   않습니다. 글꼴 이름을 그대로 쓰는 token이라 `@theme`에 값이 들어갑니다.
 
 ### 간격·폭·radius·깊이

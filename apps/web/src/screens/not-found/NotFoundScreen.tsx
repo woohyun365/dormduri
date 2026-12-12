@@ -5,11 +5,11 @@ import { notFoundCopy } from './model/notFoundCopy';
 
 // The screen for an address this site does not have (app/not-found.tsx): the logo home on top, then in the
 // middle the picture card, the arrival screen's dawn picture framed over the title and one line on what
-// happened (Owner C5-HF2 on the exception screens: "Arrival 처럼 더 디자인을 다듬기를 원해", then the arrival
+// happened (Owner 2026-12-12 on the exception screens: "Arrival 처럼 더 디자인을 다듬기를 원해", then the arrival
 // screen's structure and picture). The card offers no buttons: the way on is the logo home or the browser's own
-// back (Owner C5-HF2: "'홈으로', '이전 화면으로' 버튼은 없애는건 어때? 로고로 이동시키거나 직접 이동하게"). The
+// back (Owner 2026-12-12: "'홈으로', '이전 화면으로' 버튼은 없애는건 어때? 로고로 이동시키거나 직접 이동하게"). The
 // page and the card follow the OS setting (data-palette auto; a story passes 'dark' or 'light'); only the
-// picture's frame is dark in both. The words keep the body font (plan CR-Q4: the not-found screen's font does
+// picture's frame is dark in both. The words keep the body font (Owner 2026-12-09: the not-found screen's font does
 // not change). The response stays 404 and Next adds noindex. Home is `/` for everyone (Owner 2026-11-17). The
 // root not-found file ships its client parts with every page, so this screen has none: the logo link home is a
 // plain anchor and the card draws its picture from getImageProps, where next/link or the next/image component

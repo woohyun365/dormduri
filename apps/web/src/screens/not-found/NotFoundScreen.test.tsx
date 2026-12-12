@@ -15,7 +15,7 @@ vi.mock('next/image', () => ({
   }),
 }));
 
-// The screen for an address this site does not have (Owner C5-HF2: no buttons on the card, home by the logo).
+// The screen for an address this site does not have (Owner 2026-12-12: no buttons on the card, home by the logo).
 describe('NotFoundScreen', () => {
   it('says what happened and leaves the way home to the logo, with no link or button on the card', () => {
     render(<NotFoundScreen />);

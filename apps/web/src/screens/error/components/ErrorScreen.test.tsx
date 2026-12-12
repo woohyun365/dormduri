@@ -15,7 +15,7 @@ vi.mock('next/image', () => ({
   }),
 }));
 
-// The exception screens for a screen or the whole service that could not load (Owner C5-HF2).
+// The exception screens for a screen or the whole service that could not load (Owner 2026-12-12).
 describe('ErrorScreen', () => {
   it('moves focus to the title and offers the reload as its one action, home by the logo', async () => {
     const onReload = vi.fn();

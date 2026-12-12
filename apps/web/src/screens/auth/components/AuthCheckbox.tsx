@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { useId } from 'react';
 
-// A square checkbox (C-explore r4, confirm-screens.md): input radius, one-pixel edge, the brand fill and a
+// A square checkbox: input radius, one-pixel edge, the brand fill and a
 // line check when on. The whole label row is the target; a hint under it is tied to the box.
 export function AuthCheckbox({
   label,

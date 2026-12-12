@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { NotFoundScreen } from '../NotFoundScreen';
 
 // The not-found screen as app/not-found.tsx renders it for an address this site does not have, with the other
-// exception screens under Exception/Page (Owner C5-HF2). The product page follows the OS color setting (auto);
+// exception screens under Exception/Page (Owner 2026-12-12). The product page follows the OS color setting (auto);
 // the dark and light stories show each palette whatever the OS asks.
 
 const meta = {

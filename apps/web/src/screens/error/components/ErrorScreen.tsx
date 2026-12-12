@@ -8,14 +8,14 @@ import { PictureCard, pictureCardPage } from '@/screens/ui/frame/PictureCard';
 import { errorCopy, type ErrorScope } from '../model/errorCopy';
 
 // The reload, the screen's one action: a brand pill with the turning-arrow mark rather than a plain square
-// button (Owner C5-HF2: "retry icon이나 그런 거 활용해서. 즉, 단순 border-radius 버튼말고", chosen "B 알약 채움").
+// button (Owner 2026-12-12: "retry icon이나 그런 거 활용해서. 즉, 단순 border-radius 버튼말고", chosen "B 알약 채움").
 const reloadButton =
   'inline-flex min-h-target-primary items-center justify-center gap-2 rounded-full bg-brand-solid px-6 text-body font-medium text-fg-on-brand depth-card focus-visible:focus-ring disabled:cursor-wait';
 
 // The screen for a screen ('route', app/error.tsx) or the whole service ('global', app/global-error.tsx) that
 // could not load: the logo home on top, then in the middle the picture card, the arrival screen's dawn picture
 // framed over the title, two lines saying the trouble may pass and asking for a reload, and the reload (Owner
-// C5-HF2 on the exception screens: "Arrival 처럼 더 디자인을 다듬기를 원해", then the arrival screen's structure
+// 2026-12-12 on the exception screens: "Arrival 처럼 더 디자인을 다듬기를 원해", then the arrival screen's structure
 // and picture, one reload and home by the logo). A button keeps the way on where a pull to reload is missing
 // (a home-screen app, some in-app browsers, a computer) and for keyboard and screen reader use. Once pressed
 // the mark turns and a screen reader hears it while the page reloads. The page and the card follow the OS color

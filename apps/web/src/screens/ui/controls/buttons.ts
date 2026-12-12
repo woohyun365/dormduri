@@ -1,6 +1,6 @@
 // The calm, square-cornered button looks (control radius, no brand fill) of the Legal screens. The main one has
 // a neutral border; the quiet one is text that underlines on hover. The auth and account forms' looks follow
-// (C-explore r4: medium weight, control radius, at least the primary target).
+// (medium weight, control radius, at least the primary target).
 export const controlButton =
   'inline-flex min-h-target-primary items-center rounded-control border border-stroke-neutral bg-layer-default px-4 text-body-sm font-medium hover:bg-brand-weak focus-visible:focus-ring';
 

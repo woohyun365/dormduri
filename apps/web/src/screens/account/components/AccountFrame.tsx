@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import { authRootProps, type AuthPalette } from '@/screens/ui/form';
 import { cardFromMd, cardPageMargin, FrameBack, HomeLink } from '@/screens/ui/frame';
 
-// K. The account screens as pages of the signed-in service (C-explore r7, Owner C-Q30, chosen in C-Q31 "K 설정
-// 두 열로 하되, Main 겉틀이 정해질 때 달라져야 할 듯해"; confirm-screens.md): a bar on top with the logo, standing
-// in for the signed-in header whose design belongs to the Main screens (node U looks at the bar and the menu's
-// place again then). Under it the screen's card, frame A's (frameLayout). With an account menu, from lg the menu
+// K. The account screens as pages of the signed-in service (Owner 2026-12-09 "K 설정
+// 두 열로 하되, Main 겉틀이 정해질 때 달라져야 할 듯해"): a bar on top with the logo, standing
+// in for the signed-in header whose design belongs to the Main screens (the work that opens Main looks at the bar
+// and the menu's place again). Under it the screen's card, frame A's (frameLayout). With an account menu, from lg the menu
 // sits left of the card, the two as one centered 704px group, and below lg the menu is the page before, so the
 // back control shows there instead.
 export function AccountFrame({

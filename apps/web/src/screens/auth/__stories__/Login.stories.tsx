@@ -6,8 +6,8 @@ import { loginCopy } from '../model/loginCopy';
 import { INITIAL_LOGIN_FORM_VALUES } from '../model/loginForm';
 import { mapLoginRouteStatus } from '../model/loginRouteStatus';
 
-// The login screen in frame H (confirm-screens.md, C-explore r15) in the states its controller draws
-// (src/auth/flows/login/LoginPageClient.tsx). Dark is the default palette (Owner C-Q12) and each main state has
+// The login screen in frame H in the states its controller draws
+// (src/auth/flows/login/LoginPageClient.tsx). Dark is the default palette (Owner 2026-12-09) and each main state has
 // its light story; the product page follows the OS color setting (auto). The handlers do nothing: the stories
 // draw states, they do not call the BFF.
 const typed = { email: 'student@kangwon.ac.kr', password: 'password123', rememberMe: false };

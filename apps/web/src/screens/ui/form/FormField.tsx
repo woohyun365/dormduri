@@ -4,9 +4,9 @@ import { CircleAlert, CircleCheck, Eye, EyeOff, type LucideIcon } from 'lucide-r
 import { useId, useState, type ReactNode, type Ref } from 'react';
 import { passwordVisibilityCopy } from '../model/formCopy';
 
-// A labeled text field the auth and account forms share (C-explore r4): medium-weight label, one-pixel edge,
+// A labeled text field the auth and account forms share: medium-weight label, one-pixel edge,
 // control radius. Focus is one edge: the border takes the focus color and the ring sits on it with no gap, so
-// the field never reads as a gray line inside a blue one (Owner C-Q17); an invalid field keeps its danger
+// the field never reads as a gray line inside a blue one (Owner 2026-12-09); an invalid field keeps its danger
 // border under the ring. The error or passed check is an icon and words under the field, tied to it with
 // aria-describedby. A password field has a show/hide button and the attributes password managers read
 // (autocomplete, no autocapitalize or spellcheck); it never blocks paste.

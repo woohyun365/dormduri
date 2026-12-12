@@ -111,7 +111,7 @@
       "$value": "{primitive.color.amber.50}"
     },
     "caution-stroke": {
-      "$description": "Edge of a caution notice, bright on purpose (Owner C5-HF2): the notice reads as a caution at a glance.",
+      "$description": "Edge of a caution notice, bright on purpose (Owner 2026-12-12): the notice reads as a caution at a glance.",
       "$value": "{primitive.color.amber.600}"
     },
     "fg-positive": {
@@ -123,7 +123,7 @@
       "$value": "{primitive.color.green.50}"
     },
     "positive-stroke": {
-      "$description": "Edge of a success notice, bright on purpose (Owner C5-HF2): the notice reads as done at a glance.",
+      "$description": "Edge of a success notice, bright on purpose (Owner 2026-12-12): the notice reads as done at a glance.",
       "$value": "{primitive.color.green.600}"
     }
   },

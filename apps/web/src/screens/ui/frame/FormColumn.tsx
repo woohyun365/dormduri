@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-// A screen's column inside the auth and account frames, the same order in every frame (C-explore r2~r15):
+// A screen's column inside the auth and account frames, the same order in every frame:
 // the step of a flow, the title and its line, the screen's form or body, the links that belong to the form,
 // then the way to another flow under a rule. The frame's main lays these out; the screen gives its own
 // form (formStack) so the controller owns the submit.

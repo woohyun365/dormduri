@@ -4,7 +4,7 @@ import { errorCopy } from '../model/errorCopy';
 import { ErrorScreen } from '../components/ErrorScreen';
 
 // A screen that could not load (app/error.tsx), with the other exception screens under Exception/Page (Owner
-// C5-HF2). The product page follows the OS color setting (auto); dark and light show each palette.
+// 2026-12-12). The product page follows the OS color setting (auto); dark and light show each palette.
 const meta = {
   title: 'Exception/Page/Route Error',
   component: ErrorScreen,

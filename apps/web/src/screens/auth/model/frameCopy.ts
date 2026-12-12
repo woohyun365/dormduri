@@ -1,12 +1,3 @@
-// The split frame's brand panel: the landing hero lines as they are (screens/landing/model/landingCopy.ts
-// heroTitle and body), copied because a feature does not import another feature's model.
-export const authBrandPanelCopy = {
-  lead: '기숙사 룸메이트,',
-  accent: '생활패턴',
-  rest: '부터 맞춰 보고 정해요',
-  body: '학교 이메일로 인증한 같은 기숙사 학생끼리 수면⁠·⁠생활습관을 항목별로 비교하고, 대화해 본 뒤 매칭을 정해요.',
-} as const;
-
 // The legal links under the independent-service notice of the login and signup screens.
 export const legalLinkCopy = {
   name: '법적 안내',

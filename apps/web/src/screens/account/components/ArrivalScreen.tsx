@@ -6,11 +6,11 @@ import { AccountBar } from './AccountFrame';
 
 export type LogoutState = 'idle' | 'pending' | 'failed';
 
-// Where a member lands after logging in until the Main screens open (plan D-AS4): the account bar, then in the
+// Where a member lands after logging in until the Main screens open: the account bar, then in the
 // middle the picture card, the move-in picture framed over the words that the service is being prepared and the
-// way to log out (Owner C5-HF2: "C 액자로 하고", the card following the OS color setting with the picture dark
+// way to log out (Owner 2026-12-12: "C 액자로 하고", the card following the OS color setting with the picture dark
 // in both). Logging out is the only action and can be undone by logging in again, so it is a calm secondary
-// button, as everywhere else in the service, rather than the brand fill or danger red (Owner C5-HF2 asked about
+// button, as everywhere else in the service, rather than the brand fill or danger red (Owner 2026-12-12 asked about
 // red words; red stays for leaving the service and ending another device's login). The button takes no second press
 // while logging out but keeps the focus. A logout that failed says so and keeps the button for another try.
 export function ArrivalScreen({

@@ -33,14 +33,15 @@ apps/web/src/auth/
 내부 파일명은 리팩터링 과정에서 바뀔 수 있다.
 안정적으로 지켜야 하는 것은 `auth/api`, `auth/components`, `auth/hooks`, `auth/model`, `auth/flows/*`의 소유권과 import boundary다.
 
-`CAMPUS_OPTIONS`는 signup/account identity UI data이므로 `src/auth/flows/signup/model/campus-options.ts`에 둔다.
+`CAMPUS_OPTIONS`는 signup/account identity UI data이므로 [`@/screens/auth`](../screens/auth/README.md) model(`campusOptions.ts`)에 둔다. 흐름의 다른 순수 규칙도
+그 model이 소유하고, `flows/**/model`에는 옛 가입·비밀번호 찾기 화면의 문구와 그 문구를 쓰는 변환만 남는다.
 
 ## Ownership
 
 - `auth`는 Web auth UI와 account identity/session gate를 소유한다.
 - `useAuthSession`은 `POST /api/auth/session/resolve`의 browser tri-state를 계정 identity로 다룬다. authenticated user는 `AuthenticatedSessionUser` 범위이며 `UserProfile`이 아니다.
 - session 확인이 지연되거나 실패하면 bounded timeout 후 `unavailable`로 수렴한다. 이 상태는 logout으로 해석하거나 auth cookie를 삭제하지 않는다.
-- Main은 unavailable recovery를 표시하고, Login/Signup/Password Reset은 nonblocking notice와 기존 flow를 함께 제공한다.
+- Main과 계정 화면은 unavailable recovery를 표시하고, Login/Signup/Password Reset은 nonblocking notice와 기존 flow를 함께 제공한다.
 - `auth`는 Display Identity와 Academic Identity를 signup/account setup 입력 및 account/session response 표시 범위로만 다룬다. 생성·검증의 source-of-truth는 API auth/user identity owner다.
 - `UserProfile`, 생활패턴, 자기소개, 기숙사 선택, 시즌 참여 상태는 Main/profile/season read path가 소유한다.
 - `/main`은 auth session gate 이후 Home dashboard/current-user read path를 Main owner가 별도로 수행한다. profile/season 데이터를 auth 성공 조건으로 합성하지 않고, 각 Main/profile/season owner가 자신의 fallback/error state를 표시한다.
@@ -110,23 +111,23 @@ the sole renewal/cleanup owner. Requests with no auth material redirect before p
 The final auth boundary does not keep compatibility re-export files only to preserve old import paths.
 The removed surfaces and their owners (no test keeps them absent; Git history keeps the old files):
 
-| Removed surface                           | Replacement / owner                                                 |
-| ----------------------------------------- | ------------------------------------------------------------------- |
-| `src/api/auth.ts`, `@/api/auth`           | `src/auth/api/*`, `@/auth/api`                                      |
-| `src/app/api/auth/_shared.ts`             | `src/app/api/_bff/auth/*`                                           |
-| `src/app/api/auth/_post-route.ts`         | `src/app/api/_bff/auth/*`                                           |
-| `src/app/api/auth/_request-guard.ts`      | `src/app/api/_bff/auth/*`                                           |
-| `src/components/AuthHeader.tsx`           | `src/auth/components/*`                                             |
-| `src/components/auth/*`                   | `src/auth/components/*`                                             |
-| `src/hooks/useCurrentUser.ts`             | `src/auth/hooks/useAuthSession.ts`                                  |
-| `src/hooks/useRedirectIfAuthenticated.ts` | `src/auth/hooks/*`                                                  |
-| `src/hooks/useCountdown.ts`               | `src/auth/hooks/useAuthCountdown.ts`                                |
-| `src/constants/auth.ts`                   | `src/auth/model/*`, `src/auth/flows/signup/model/campus-options.ts` |
-| `src/login`, `@/login`                    | `src/auth/flows/login` + `app/login/page.tsx`                       |
-| `src/signup`, `@/signup`                  | `src/auth/flows/signup` + `app/signup/page.tsx`                     |
-| `src/password-reset`, `@/password-reset`  | `src/auth/flows/password-reset` + `app/password-reset/page.tsx`     |
-| `src/auth/to-user-profile.ts`             | Main/profile owner mock/dev profile mapping if needed               |
-| `src/auth/hooks/useCurrentUser.ts`        | `src/auth/hooks/useAuthSession.ts` account identity only            |
+| Removed surface                           | Replacement / owner                                             |
+| ----------------------------------------- | --------------------------------------------------------------- |
+| `src/api/auth.ts`, `@/api/auth`           | `src/auth/api/*`, `@/auth/api`                                  |
+| `src/app/api/auth/_shared.ts`             | `src/app/api/_bff/auth/*`                                       |
+| `src/app/api/auth/_post-route.ts`         | `src/app/api/_bff/auth/*`                                       |
+| `src/app/api/auth/_request-guard.ts`      | `src/app/api/_bff/auth/*`                                       |
+| `src/components/AuthHeader.tsx`           | `src/auth/components/*`                                         |
+| `src/components/auth/*`                   | `src/auth/components/*`                                         |
+| `src/hooks/useCurrentUser.ts`             | `src/auth/hooks/useAuthSession.ts`                              |
+| `src/hooks/useRedirectIfAuthenticated.ts` | `src/auth/hooks/*`                                              |
+| `src/hooks/useCountdown.ts`               | `src/auth/hooks/useAuthCountdown.ts`                            |
+| `src/constants/auth.ts`                   | `src/auth/model/*`, `@/screens/auth` (`model/campusOptions.ts`) |
+| `src/login`, `@/login`                    | `src/auth/flows/login` + `app/login/page.tsx`                   |
+| `src/signup`, `@/signup`                  | `src/auth/flows/signup` + `app/signup/page.tsx`                 |
+| `src/password-reset`, `@/password-reset`  | `src/auth/flows/password-reset` + `app/password-reset/page.tsx` |
+| `src/auth/to-user-profile.ts`             | Main/profile owner mock/dev profile mapping if needed           |
+| `src/auth/hooks/useCurrentUser.ts`        | `src/auth/hooks/useAuthSession.ts` account identity only        |
 
 If an external feature still needs auth behavior, expose that behavior through the auth public facade instead of adding a compatibility wrapper.
 
@@ -141,10 +142,13 @@ If an external feature still needs auth behavior, expose that behavior through t
 - Redirect helpers must allow internal safe targets only.
 - Auth forms and status messages should be tested through accessible role/name/text queries.
 - Error/status UI should expose user-friendly copy and not raw upstream stack or provider messages.
-- Field validation stays attached to its input and moves focus to that field. Network, throttle,
-  lockout, and submission failures use `AuthActionFeedback`, which owns the shared action-result
-  focus and mobile scroll policy. Passive session/status information uses `AuthFeedbackStrip`
-  directly and must not steal focus.
+- Field validation stays attached to its input and moves focus to that field. The result of a submit
+  (network, throttle, lockout, submission failures) takes the focus when it appears: the login screen
+  (`@/screens/auth` `LoginScreen`) moves it to its result box, and signup and password reset use
+  `AuthActionFeedback`, which also owns their mobile scroll policy. Passive session/status information
+  (`AuthFeedbackStrip`, the login screen's caution line) must not steal focus.
+- A request that sets or clears the auth cookies (login, logout) first cancels a running session check
+  (`useAuthSession` `cancel`): that check's late answer can renew or clear the cookies.
 
 ## Styling and layout invariants
 

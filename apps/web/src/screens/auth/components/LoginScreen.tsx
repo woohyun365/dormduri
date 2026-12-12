@@ -48,16 +48,16 @@ export type LoginScreenProps = {
   palette?: AuthPalette;
 };
 
-// The login screen (frame H, confirm-screens.md; C-explore r3~r13). The form is never disabled before a try:
+// The login screen (frame H). The form is never disabled before a try:
 // an empty field is checked on submit and focus moves to it. A failed login is one sentence that does not tell
-// whether the account exists. The lock puts its time left on the disabled button (Owner C-Q23); a
+// whether the account exists. The lock puts its time left on the disabled button (Owner 2026-12-09); a
 // disabled button is out of the Tab order, so the time is also in the lock message, in words for a screen reader
 // ('4분 32초'), and the counting does not repeat the message aloud. Too many requests from one network (429) hold
-// the button the same way with their exact time left (Owner C5-HF2). The password-hash capacity (503) asks to
+// the button the same way with their exact time left (Owner 2026-12-12). The password-hash capacity (503) asks to
 // try again a little later and rests the button for the service's short wait without a count (Owner
-// C5-HF2). A server or network failure keeps what was typed and the button stays on for another try. The
-// login state that could not be confirmed is one caution line with no retry (Owner C-Q45, C-Q49) in the
-// caution box, at the place the changed-password notice shows in the success box (Owner C5-HF2). The
+// 2026-12-12). A server or network failure keeps what was typed and the button stays on for another try. The
+// login state that could not be confirmed is one caution line with no retry (Owner 2026-12-09) in the
+// caution box, at the place the changed-password notice shows in the success box (Owner 2026-12-12). The
 // independent-service notice and the legal links sit under the column.
 export function LoginScreen({
   preparing = false,
