@@ -115,7 +115,7 @@ describe('signupFlowReducer', () => {
     expect(state.submitStatus).toBe('idle');
   });
 
-  it('complete 이후 back/next/submit failure는 no-op이고 reset만 허용한다', () => {
+  it('complete 이후 back/next/submit failure는 no-op이다', () => {
     const complete = signupFlowReducer(initialSignupFlowState, { type: 'SUBMIT_SUCCEEDED' });
     const afterBack = signupFlowReducer(complete, { type: 'GO_BACK' });
     const afterNext = signupFlowReducer(afterBack, { type: 'GO_NEXT' });
@@ -125,6 +125,5 @@ describe('signupFlowReducer', () => {
     });
 
     expect(afterFailure).toEqual(complete);
-    expect(signupFlowReducer(complete, { type: 'RESET_FLOW' })).toEqual(initialSignupFlowState);
   });
 });

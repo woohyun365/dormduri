@@ -3,7 +3,7 @@ import type { LegalDocumentSection } from '@repo/legal-contract';
 // What the collection item holds folded: the consent document's own sections in the item's small size, so the member
 // reads here what they agree to, and a new version of the document shows here as it is (Owner 2026-12-12: "문서에서
 // 바로"). A table turns into rows, its first cell the name, for the item's width on a phone; the document window
-// keeps the table.
+// keeps the table with its column names.
 export function CollectionFacts({ sections }: { sections: readonly LegalDocumentSection[] }) {
   return (
     <div className="my-1 flex flex-col gap-1 border-t border-stroke-subtle pt-2 text-label text-fg-muted">

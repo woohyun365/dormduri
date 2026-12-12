@@ -63,10 +63,13 @@ export function useSignupFlow({ signup }: { signup: SignupFn }) {
     dispatch({ type: 'EMAIL_PROOF_EXPIRED' });
   }, []);
 
+  const isSubmitting = state.submitStatus === 'submitting';
+
   // The proof of the address has its own lifetime, so signup goes back to the first step when it ends instead of
-  // failing at the submit. A page that comes back from the background may have missed its timer.
+  // failing at the submit. A page that comes back from the background may have missed its timer. A signup on its way
+  // is left to its answer: the service may have taken the proof in time, and what was typed is still needed then.
   useEffect(() => {
-    if (!state.emailVerifiedAt || state.currentStepId === 'COMPLETE') return;
+    if (!state.emailVerifiedAt || isSubmitting || state.currentStepId === 'COMPLETE') return;
 
     const expiresAt =
       new Date(state.emailVerifiedAt).getTime() + AUTH_VERIFICATION_GRANT_TTL_SECONDS * 1000;
@@ -85,7 +88,7 @@ export function useSignupFlow({ signup }: { signup: SignupFn }) {
       window.removeEventListener('focus', expireIfNeeded);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [expireEmailProof, state.currentStepId, state.emailVerifiedAt]);
+  }, [expireEmailProof, isSubmitting, state.currentStepId, state.emailVerifiedAt]);
 
   const readDocuments = useCallback((bundle: ActiveLegalDocumentsBundleResponse) => {
     setConsent((current) => consentForDocuments(current, bundle));
@@ -141,7 +144,7 @@ export function useSignupFlow({ signup }: { signup: SignupFn }) {
     consent,
     account,
     submitResult,
-    isSubmitting: state.submitStatus === 'submitting',
+    isSubmitting,
     /** Something is typed, picked or agreed to that leaving would throw away. */
     hasProgress:
       state.currentStepId !== 'COMPLETE' &&

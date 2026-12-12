@@ -17,7 +17,7 @@ const everyText = (sections: readonly LegalDocumentSection[]) =>
   });
 
 describe('CollectionFacts', () => {
-  it('leaves out nothing the active consent document tells, in its order', () => {
+  it('shows every sentence, item and table cell of the active consent document, in its order', () => {
     const { sections } = seedActiveLegalDocument('PERSONAL_DATA_COLLECTION_USE_CONSENT');
     const { container } = render(<CollectionFacts sections={sections} />);
     expect(container).toHaveTextContent(everyText(sections).join(''), {
