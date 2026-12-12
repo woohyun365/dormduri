@@ -124,13 +124,13 @@
   route test(`apps/web/src/app/page.test.ts`: `/`는 `@/screens/landing`의 `LandingScreen`만 렌더링,
   `apps/web/src/app/not-found.test.ts`: 없는 주소는 `@/screens/not-found`의 `NotFoundScreen`만 렌더링,
   `apps/web/src/app/legal-routes.test.tsx`: `/privacy`·`/terms`와 그 `not-found.tsx`는 `@/screens/legal`만 import,
-  `apps/web/src/app/auth-routes.test.ts`: `/login`·`/account`는 `src/auth` controller에 page를 넘기고 그 route 파일과 auth
-  controller는 `@/screens/auth`·`@/screens/account`·`@/screens/ui/**`만 import,
+  `apps/web/src/app/auth-routes.test.ts`: `/login`·`/signup`·`/password-reset`·`/account`는 `src/auth` controller에 page를 넘기고
+  그 route 파일과 auth controller는 `@/screens/auth`·`@/screens/account`·`@/screens/ui/**`만 import,
   `apps/web/src/app/error-routes.test.ts`: `error.tsx`·`global-error.tsx`는 화면 계층에서 `@/screens/error`만 import하고 그
   `ErrorScreen`을 렌더링)와 리뷰가 확인한다([새 화면 계층 import 규칙](../../../apps/web/src/screens/README.md#import-규칙))
-- 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, `/login`, `/account`와 오류 화면
-  (`app/error.tsx`·`app/global-error.tsx`) 여덟이다.
-  모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth 두 route는
+- 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, `/login`, `/signup`, `/password-reset`,
+  `/account`와 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 열이다.
+  모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth 네 route는
   화면 계층 밖 controller(`src/auth`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
   글로 본다.
   `src/app/**`에 lint 블록을 더하면 앱 전체 블록의 `no-restricted-imports` option을 그

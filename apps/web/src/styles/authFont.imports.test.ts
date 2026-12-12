@@ -83,6 +83,7 @@ describe('auth font imports', () => {
       expect.arrayContaining([
         'app/login/layout.tsx',
         'app/signup/layout.tsx',
+        'app/password-reset/layout.tsx',
         'app/account/layout.tsx',
       ]),
     );

@@ -4,6 +4,7 @@ import {
 } from '@repo/account-contract';
 import { signupAcademicCopy, signupCredentialsCopy } from './signupCopy';
 import type { SignupStepId } from './signupSteps';
+import { waitFailure, type SubmitFailure } from './submitResult';
 
 export type SignupRecoveryField =
   'email' | 'nickname' | 'password' | 'campus' | 'gender' | 'collegeCode' | 'birthYear';
@@ -17,9 +18,7 @@ export type SignupFieldErrors = Partial<Record<SignupRecoveryField, string>>;
  * (`already_registered`).
  */
 export type SignupFailure =
-  | { readonly kind: 'network' }
-  | { readonly kind: 'server' }
-  | { readonly kind: 'capacity' | 'throttled'; readonly retryAfterSeconds: number }
+  | SubmitFailure
   | { readonly kind: 'verification_expired' }
   | { readonly kind: 'already_registered' }
   | {
@@ -54,16 +53,6 @@ function stepOfField(fieldErrors: SignupFieldErrors): SignupStepId {
 
 function fieldFailure(fieldErrors: SignupFieldErrors): SignupFailure {
   return { kind: 'field_error', targetStepId: stepOfField(fieldErrors), fieldErrors };
-}
-
-/** The wait a capacity or submission-limit answer asks for; without one the failure is the plain server one. */
-function waitFailure(
-  kind: 'capacity' | 'throttled',
-  retryAfterSeconds: number | undefined,
-): SignupFailure {
-  return retryAfterSeconds !== undefined && retryAfterSeconds > 0
-    ? { kind, retryAfterSeconds: Math.ceil(retryAfterSeconds) }
-    : { kind: 'server' };
 }
 
 /**

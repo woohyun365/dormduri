@@ -27,21 +27,18 @@ export {
   type LoginRouteStatus,
   type LoginRouteStatusVariant,
 } from './model/loginRouteStatus';
-export { formatRemainingTime, type RemainingTime } from './model/remainingTime';
-export { initialEmailCodeState, normalizeEmailCode } from './model/emailCode';
 export {
   CODE_RESEND_WAIT_SECONDS,
   EMAIL_CODE_LENGTH,
+  initialEmailCodeState,
+  normalizeEmailCode,
   type EmailCodeFocusTarget,
   type EmailCodeState,
 } from './model/emailCode';
 export { emailCodeCopy } from './model/emailCodeCopy';
 export type { FocusRequest } from './model/focusRequest';
 export { requestCopy } from './model/requestCopy';
-export {
-  SignupAcademicStep,
-  type SignupSubmitResult,
-} from './components/signup/SignupAcademicStep';
+export { SignupAcademicStep } from './components/signup/SignupAcademicStep';
 export { SignupCompleteStep } from './components/signup/SignupCompleteStep';
 export {
   SignupConsentStep,
@@ -76,13 +73,15 @@ export {
   type SignupNicknameValidationState,
 } from './model/signupNicknameValidation';
 export { createSignupRequest } from './model/signupRequest';
+export { NewPasswordStep } from './components/passwordReset/NewPasswordStep';
+export { PasswordResetCompleteStep } from './components/passwordReset/PasswordResetCompleteStep';
+export { PasswordResetEmailStep } from './components/passwordReset/PasswordResetEmailStep';
+export { PasswordResetFrame } from './components/passwordReset/PasswordResetFrame';
+export type { NewPasswordField } from './components/NewPasswordFields';
+export { mapPasswordResetFailure, type PasswordResetFailure } from './model/passwordResetFailure';
 export {
-  normalizeRetryAfterSeconds,
-  isPasswordResetRestartRequired,
-} from './model/passwordResetError';
-export { initialPasswordResetFlowState, passwordResetFlowReducer } from './model/passwordResetFlow';
-export type {
-  PasswordResetFlowState,
-  PasswordResetStatus,
-  PasswordResetActionResult,
-} from './model/passwordResetFlowState';
+  isSubmitFailure,
+  type SubmitFailure,
+  type SubmitResult,
+  type SubmitWaitFailure,
+} from './model/submitResult';

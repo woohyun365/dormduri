@@ -16,30 +16,29 @@ vi.mock('../useAuthSession', () => ({
 
 const mockUseAuthSession = vi.mocked(useAuthSession);
 
+function sessionIs(session: Partial<ReturnType<typeof useAuthSession>>) {
+  const cancel = vi.fn();
+  mockUseAuthSession.mockReturnValue({
+    user: null,
+    isLoading: false,
+    status: 'unauthenticated',
+    code: undefined,
+    retry: vi.fn(),
+    cancel,
+    ...session,
+  });
+  return cancel;
+}
+
 describe('useRedirectIfAuthenticated', () => {
   afterEach(() => {
     mockReplace.mockClear();
     mockUseAuthSession.mockReset();
   });
 
-  it('로딩 중이면 isReadyToRender가 false이고 리다이렉트하지 않는다', () => {
-    mockUseAuthSession.mockReturnValue({
-      user: null,
-      isLoading: true,
-      status: 'loading',
-      code: undefined,
-      retry: vi.fn(),
-      cancel: vi.fn(),
-    });
-
-    const { result } = renderHook(() => useRedirectIfAuthenticated());
-
-    expect(result.current.isReadyToRender).toBe(false);
-    expect(mockReplace).not.toHaveBeenCalled();
-  });
-
-  it('인증된 session identity는 도착 화면으로 리다이렉트되고 isReadyToRender가 false다', () => {
-    mockUseAuthSession.mockReturnValue({
+  it('sends a signed-in member to the arrival screen', () => {
+    sessionIs({
+      status: 'authenticated',
       user: {
         id: '1',
         email: 'tester@kangwon.ac.kr',
@@ -47,55 +46,26 @@ describe('useRedirectIfAuthenticated', () => {
         gender: 'M',
         campus: 'CHUNCHEON',
       },
-      isLoading: false,
-      status: 'authenticated',
-      code: undefined,
-      retry: vi.fn(),
-      cancel: vi.fn(),
     });
 
-    const { result } = renderHook(() => useRedirectIfAuthenticated());
+    renderHook(() => useRedirectIfAuthenticated());
 
     expect(mockReplace).toHaveBeenCalledWith(AUTH_ARRIVAL_PATH);
-    expect(result.current.isReadyToRender).toBe(false);
   });
 
-  it('비인증 사용자는 isReadyToRender가 true이고 리다이렉트하지 않는다', () => {
-    mockUseAuthSession.mockReturnValue({
-      user: null,
-      isLoading: false,
-      status: 'unauthenticated',
-      code: undefined,
-      retry: vi.fn(),
-      cancel: vi.fn(),
-    });
+  it.each([
+    ['while the check runs', { status: 'loading', isLoading: true }],
+    ['when signed out', { status: 'unauthenticated' }],
+    [
+      'when the state could not be confirmed',
+      { status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' },
+    ],
+  ] as const)('stays on the page %s', (_name, session) => {
+    const cancel = sessionIs(session);
 
     const { result } = renderHook(() => useRedirectIfAuthenticated());
 
-    expect(result.current.isReadyToRender).toBe(true);
-    expect(mockReplace).not.toHaveBeenCalled();
-  });
-
-  it('session unavailable은 auth flow를 유지하고 리다이렉트하지 않는다', () => {
-    const retry = vi.fn();
-    const cancel = vi.fn();
-    mockUseAuthSession.mockReturnValue({
-      user: null,
-      isLoading: false,
-      status: 'unavailable',
-      code: 'AUTH_SESSION_UNAVAILABLE',
-      retry,
-      cancel,
-    });
-
-    const { result } = renderHook(() => useRedirectIfAuthenticated());
-
-    expect(result.current).toEqual({
-      isReadyToRender: true,
-      sessionStatus: 'unavailable',
-      retrySession: retry,
-      cancelSessionCheck: cancel,
-    });
+    expect(result.current).toEqual({ sessionStatus: session.status, cancelSessionCheck: cancel });
     expect(mockReplace).not.toHaveBeenCalled();
   });
 });

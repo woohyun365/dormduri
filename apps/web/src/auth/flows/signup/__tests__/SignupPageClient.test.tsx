@@ -15,7 +15,7 @@ import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { CAMPUS_OPTIONS } from '@/screens/auth/model/campusOptions';
 import { CODE_RESEND_WAIT_SECONDS } from '@/screens/auth/model/emailCode';
 import { emailCodeCopy } from '@/screens/auth/model/emailCodeCopy';
-import { pickerCopy } from '@/screens/auth/model/frameCopy';
+import { pickerCopy, sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
 import {
   signupAcademicCopy,
   signupCompleteCopy,
@@ -88,12 +88,7 @@ const COLLEGE = getCollegeCatalog(CAMPUS.value).find((college) => college.isActi
 const bundle = seedActiveLegalDocumentsBundle();
 
 function sessionIs(sessionStatus: ReturnType<typeof useRedirectIfAuthenticated>['sessionStatus']) {
-  mockSession.mockReturnValue({
-    isReadyToRender: sessionStatus === 'unauthenticated' || sessionStatus === 'unavailable',
-    sessionStatus,
-    retrySession: vi.fn(),
-    cancelSessionCheck,
-  });
+  mockSession.mockReturnValue({ sessionStatus, cancelSessionCheck });
 }
 
 const title = () => screen.getByRole('heading', { level: 1 });
@@ -132,8 +127,8 @@ async function toCredentials() {
 async function fillCredentials() {
   type(signupCredentialsCopy.nicknameLabel, NICKNAME);
   await press(signupCredentialsCopy.nicknameCheck);
-  type(signupCredentialsCopy.passwordLabel, PASSWORD);
-  type(signupCredentialsCopy.confirmLabel, PASSWORD);
+  type(signupCredentialsCopy.password.label, PASSWORD);
+  type(signupCredentialsCopy.password.confirmLabel, PASSWORD);
 }
 
 async function toAcademic() {
@@ -378,8 +373,8 @@ describe('SignupPageClient', () => {
       render(<SignupPageClient />);
       await toCredentials();
       type(signupCredentialsCopy.nicknameLabel, NICKNAME);
-      type(signupCredentialsCopy.passwordLabel, PASSWORD);
-      type(signupCredentialsCopy.confirmLabel, PASSWORD);
+      type(signupCredentialsCopy.password.label, PASSWORD);
+      type(signupCredentialsCopy.password.confirmLabel, PASSWORD);
 
       expect(button(signupCredentialsCopy.submit)).toBeEnabled();
       await press(signupCredentialsCopy.submit);
@@ -443,15 +438,15 @@ describe('SignupPageClient', () => {
       render(<SignupPageClient />);
       await toCredentials();
       await fillCredentials();
-      type(signupCredentialsCopy.passwordLabel, 'short');
+      type(signupCredentialsCopy.password.label, 'short');
       await press(signupCredentialsCopy.submit);
-      expect(field(signupCredentialsCopy.passwordLabel)).toBeInvalid();
-      expect(field(signupCredentialsCopy.passwordLabel)).toHaveFocus();
+      expect(field(signupCredentialsCopy.password.label)).toBeInvalid();
+      expect(field(signupCredentialsCopy.password.label)).toHaveFocus();
 
-      type(signupCredentialsCopy.passwordLabel, `${PASSWORD}-2`);
+      type(signupCredentialsCopy.password.label, `${PASSWORD}-2`);
       await press(signupCredentialsCopy.submit);
-      expect(field(signupCredentialsCopy.confirmLabel)).toBeInvalid();
-      expect(field(signupCredentialsCopy.confirmLabel)).toHaveFocus();
+      expect(field(signupCredentialsCopy.password.confirmLabel)).toBeInvalid();
+      expect(field(signupCredentialsCopy.password.confirmLabel)).toHaveFocus();
       expect(mockSignup).not.toHaveBeenCalled();
     });
 
@@ -513,7 +508,7 @@ describe('SignupPageClient', () => {
       expect(title()).toHaveTextContent(signupCredentialsCopy.title);
       expect(screen.getByText(signupCredentialsCopy.nicknameTaken)).toBeInTheDocument();
       expect(field(signupCredentialsCopy.nicknameLabel)).toHaveFocus();
-      expect(field(signupCredentialsCopy.passwordLabel)).toHaveValue(PASSWORD);
+      expect(field(signupCredentialsCopy.password.label)).toHaveValue(PASSWORD);
 
       mockNickname.mockResolvedValueOnce({ success: true, nickname: '옥수수' });
       type(signupCredentialsCopy.nicknameLabel, '옥수수');
@@ -632,7 +627,7 @@ describe('SignupPageClient', () => {
 
       sessionIs('unavailable');
       rerender(<SignupPageClient />);
-      expect(screen.getByText(signupFlowCopy.sessionUnavailable)).toBeInTheDocument();
+      expect(screen.getByText(sessionNoticeCopy.unavailable)).toBeInTheDocument();
       expect(field(emailCodeCopy.emailLabel)).toBeEnabled();
     });
 
@@ -641,7 +636,7 @@ describe('SignupPageClient', () => {
       render(<SignupPageClient />);
 
       expect(field(emailCodeCopy.emailLabel)).toBeDisabled();
-      expect(screen.getByText(signupFlowCopy.redirecting)).toBeInTheDocument();
+      expect(screen.getByText(sessionNoticeCopy.redirecting)).toBeInTheDocument();
     });
 
     it('asks before the logo throws away what was typed', async () => {

@@ -1,41 +1,50 @@
 'use client';
 
-import { AuthSessionTransition } from '@/auth/components';
-import { useRedirectIfAuthenticated } from '@/auth/hooks';
-import { PasswordResetFlowView } from './PasswordResetFlowView';
+import { useCallback } from 'react';
+import { authApi } from '@/auth/api';
+import { useHydrated, useRedirectIfAuthenticated } from '@/auth/hooks';
+import { PasswordResetCompleteStep, PasswordResetFrame } from '@/screens/auth';
 import { usePasswordResetFlow } from './hooks/usePasswordResetFlow';
+import { EmailStep } from './steps/EmailStep';
+import { PasswordStep, type ResetPasswordFn } from './steps/PasswordStep';
 
+// The password reset page's controller: which step shows. The first step shows while the session is checked; a
+// signed-in member goes to the arrival screen. Sending the new password cuts a check still running, as its late answer
+// could set the cookies the reset just cleared.
 export default function PasswordResetPageClient() {
-  const { isReadyToRender, sessionStatus, retrySession } = useRedirectIfAuthenticated();
-  const { state, codeExpiry, status, actions } = usePasswordResetFlow();
-
-  if (!isReadyToRender) {
-    return (
-      <AuthSessionTransition
-        state={sessionStatus === 'authenticated' ? 'redirecting' : 'checking'}
-      />
-    );
-  }
+  const hydrated = useHydrated();
+  const { sessionStatus, cancelSessionCheck } = useRedirectIfAuthenticated();
+  const flow = usePasswordResetFlow();
+  const { step } = flow;
+  const resetPassword = useCallback<ResetPasswordFn>(
+    (email, newPassword) => {
+      cancelSessionCheck();
+      return authApi.resetPassword(email, newPassword);
+    },
+    [cancelSessionCheck],
+  );
 
   return (
-    <PasswordResetFlowView
-      state={state}
-      countdown={codeExpiry}
-      status={status}
-      isSessionUnavailable={sessionStatus === 'unavailable'}
-      onBackAction={actions.goBack}
-      onRestartAction={actions.restartEmailEntry}
-      onEmailChangeAction={actions.changeEmail}
-      onSendCodeAction={actions.sendCode}
-      onGoToLoginAction={actions.goToLogin}
-      onVerificationCodeChangeAction={actions.changeVerificationCode}
-      onVerifyCodeAction={actions.verifyCode}
-      onContinueAfterVerificationAction={actions.continueAfterVerification}
-      onNewPasswordChangeAction={actions.changeNewPassword}
-      onConfirmPasswordChangeAction={actions.changeConfirmPassword}
-      onResetPasswordAction={actions.resetPassword}
-      onGoToLoginAfterResetAction={actions.goToLoginAfterReset}
-      onRetrySessionAction={retrySession}
-    />
+    <PasswordResetFrame>
+      {step.id === 'email' ? (
+        <EmailStep
+          flow={flow}
+          restarted={step.restarted}
+          sessionUnavailable={sessionStatus === 'unavailable'}
+          redirecting={sessionStatus === 'authenticated'}
+          preparing={!hydrated}
+        />
+      ) : null}
+      {step.id === 'password' ? (
+        <PasswordStep
+          email={step.email}
+          verifiedUntil={step.verifiedUntil}
+          resetPassword={resetPassword}
+          onComplete={flow.complete}
+          onRestart={flow.restart}
+        />
+      ) : null}
+      {step.id === 'complete' ? <PasswordResetCompleteStep arrived /> : null}
+    </PasswordResetFrame>
   );
 }

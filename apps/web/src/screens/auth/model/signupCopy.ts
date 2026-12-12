@@ -9,10 +9,6 @@ export const signupFlowCopy = {
   steps: '회원가입 진행 단계',
   previous: '이전',
   next: '다음 단계',
-  // One caution line, as on the login screen: signup works either way.
-  sessionUnavailable: '로그인 상태를 확인하지 못했어요.',
-  // A signed-in member who opens signup goes to the arrival screen.
-  redirecting: '이미 로그인했어요. 이동하고 있어요.',
 } as const;
 
 export const signupEmailCopy = {
@@ -114,10 +110,12 @@ export const signupCredentialsCopy = {
   nicknameUnchecked: '닉네임 중복 확인을 완료해 주세요.',
   nicknameTaken: '이미 사용 중인 닉네임입니다.',
   nicknameUnavailable: '닉네임을 확인하지 못했어요',
-  passwordLabel: '비밀번호',
-  passwordPlaceholder: '10자 이상 입력',
-  confirmLabel: '비밀번호 확인',
-  confirmPlaceholder: '비밀번호 다시 입력',
+  password: {
+    label: '비밀번호',
+    placeholder: '10자 이상 입력',
+    confirmLabel: '비밀번호 확인',
+    confirmPlaceholder: '비밀번호 다시 입력',
+  },
   submit: '계속하기',
 } as const;
 

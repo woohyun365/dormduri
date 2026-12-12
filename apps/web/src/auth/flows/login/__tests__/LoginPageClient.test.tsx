@@ -51,16 +51,10 @@ vi.mock('@/auth/api', () => ({
 const mockRedirectHook = vi.mocked(useRedirectIfAuthenticated);
 const mockLogin = vi.mocked(authApi.login);
 const mockLogout = vi.mocked(authApi.logout);
-const retrySession = vi.fn();
 const cancelSessionCheck = vi.fn();
 
 function sessionIs(sessionStatus: ReturnType<typeof useRedirectIfAuthenticated>['sessionStatus']) {
-  mockRedirectHook.mockReturnValue({
-    isReadyToRender: sessionStatus === 'unauthenticated' || sessionStatus === 'unavailable',
-    sessionStatus,
-    retrySession,
-    cancelSessionCheck,
-  });
+  mockRedirectHook.mockReturnValue({ sessionStatus, cancelSessionCheck });
 }
 
 const emailField = () => screen.getByLabelText(loginCopy.emailLabel);
@@ -146,7 +140,6 @@ describe('LoginPageClient', () => {
     await submitWith('student@kangwon.ac.kr', 'password123');
 
     expect(mockLogin).toHaveBeenCalledTimes(1);
-    expect(retrySession).not.toHaveBeenCalled();
     expect(mockLogout).not.toHaveBeenCalled();
   });
 

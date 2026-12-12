@@ -16,6 +16,7 @@ import {
   type EmailCodeHandlers,
 } from '../EmailCodeForms';
 import { useArrivalTitle } from '../focus';
+import { SessionNotice } from '../SessionNotice';
 import { textLink } from '../textLink';
 import { SignupStepBar } from './SignupFrame';
 
@@ -95,14 +96,7 @@ export function SignupEmailStep({
         </p>
       }
     >
-      {sessionUnavailable ? (
-        <Callout tone="caution" role="status" title={signupFlowCopy.sessionUnavailable} />
-      ) : null}
-      {redirecting ? (
-        <p role="status" className="sr-only">
-          {signupFlowCopy.redirecting}
-        </p>
-      ) : null}
+      <SessionNotice unavailable={sessionUnavailable} redirecting={redirecting} />
       {verified ? (
         <div className={formStack}>
           <AuthValue label={copy.verifiedEmail} value={email} badge={copy.verifiedBadge} />

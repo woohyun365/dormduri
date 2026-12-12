@@ -1,9 +1,9 @@
 'use client';
 
 import type { Campus, CollegeCode } from '@repo/profile-contract';
-import { useId, useRef, type RefObject } from 'react';
+import { useId, useRef } from 'react';
 import { primaryButton } from '@/screens/ui/controls';
-import { Callout, FormMessage } from '@/screens/ui/form';
+import { Callout } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import { CAMPUS_OPTIONS } from '../../model/campusOptions';
 import type { FocusRequest } from '../../model/focusRequest';
@@ -17,10 +17,11 @@ import {
 } from '../../model/signupAcademic';
 import type { SignupAccountData } from '../../model/signupAccount';
 import { signupAcademicCopy, signupResultCopy } from '../../model/signupCopy';
-import type { SignupFailure } from '../../model/signupFailure';
+import type { SubmitResult } from '../../model/submitResult';
 import { AuthChoiceGroup } from '../AuthChoiceGroup';
 import { AuthSelect } from '../AuthSelect';
 import { useArrivalTitle, useFocusRequest } from '../focus';
+import { SubmitResultMessage } from '../SubmitResultMessage';
 import { WaitLabel } from '../WaitLabel';
 import { PreviousStep, SignupStepBar } from './SignupFrame';
 
@@ -29,18 +30,13 @@ export type SignupAcademicValues = Pick<
   'campus' | 'gender' | 'collegeCode' | 'birthYear'
 >;
 
-/** A submit that failed as a whole, with the seconds its wait has left. */
-export type SignupSubmitResult = {
-  kind: Extract<SignupFailure['kind'], keyof typeof signupResultCopy>;
-  waitSeconds: number;
-};
-
 export type SignupAcademicStepProps = {
   values: SignupAcademicValues;
   errors: SignupAcademicErrors;
   /** The year the birth years are counted from. */
   currentYear: number;
-  result: SignupSubmitResult | null;
+  /** A submit that failed as a whole, with the seconds its wait has left. */
+  result: SubmitResult | null;
   submitting: boolean;
   focus: FocusRequest<SignupAcademicField | 'result'> | null;
   onCampusChange: (campus: Campus) => void;
@@ -158,7 +154,14 @@ export function SignupAcademicStep({
           disabled={submitting}
           fieldRef={birthYearRef}
         />
-        {result ? <SubmitResult id={resultId} result={result} focusRef={resultRef} /> : null}
+        {result ? (
+          <SubmitResultMessage
+            id={resultId}
+            result={result}
+            copy={signupResultCopy}
+            focusRef={resultRef}
+          />
+        ) : null}
         <button
           type="submit"
           aria-disabled={holding ? 'true' : undefined}
@@ -166,7 +169,7 @@ export function SignupAcademicStep({
           className={primaryButton}
         >
           {result?.kind === 'throttled' ? (
-            <WaitLabel label={copy.throttledSubmit} seconds={result.waitSeconds} />
+            <WaitLabel named label={copy.throttledSubmit} seconds={result.waitSeconds} />
           ) : (
             copy.submit
           )}
@@ -176,31 +179,5 @@ export function SignupAcademicStep({
         </p>
       </form>
     </FormColumn>
-  );
-}
-
-function SubmitResult({
-  id,
-  result,
-  focusRef,
-}: {
-  id: string;
-  result: SignupSubmitResult;
-  focusRef: RefObject<HTMLDivElement | null>;
-}) {
-  const { title, detail } = signupResultCopy[result.kind];
-  return result.kind === 'capacity' || result.kind === 'throttled' ? (
-    <Callout
-      id={id}
-      tone="caution"
-      role="alert"
-      focusRef={focusRef}
-      title={title}
-      detail={detail}
-    />
-  ) : (
-    <FormMessage id={id} focusRef={focusRef} detail={detail}>
-      {title}
-    </FormMessage>
   );
 }

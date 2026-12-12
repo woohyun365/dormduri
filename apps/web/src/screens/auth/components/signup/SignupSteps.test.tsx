@@ -147,7 +147,7 @@ describe('SignupCredentialsStep', () => {
     });
     const rules = screen.getAllByRole('listitem').map((rule) => rule.textContent);
     expect(rules.filter((rule) => rule?.endsWith('충족'))).toHaveLength(5);
-    expect(field(signupCredentialsCopy.passwordLabel)).toHaveAttribute(
+    expect(field(signupCredentialsCopy.password.label)).toHaveAttribute(
       'autocomplete',
       'new-password',
     );

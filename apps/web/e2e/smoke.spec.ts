@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { emailCodeCopy } from '@/screens/auth/model/emailCodeCopy';
 import { loginCopy } from '@/screens/auth/model/loginCopy';
+import { passwordResetEmailCopy } from '@/screens/auth/model/passwordResetCopy';
 import { signupEmailCopy } from '@/screens/auth/model/signupCopy';
 import { serviceIndependentNotice } from '@/screens/ui/model/serviceNotices';
 
@@ -107,18 +108,21 @@ test.describe('Web smoke', () => {
     await expect(page.getByText(serviceIndependentNotice)).toBeVisible();
   });
 
-  test('비밀번호 재설정 화면은 계정 존재 여부를 노출하지 않는 시작점을 렌더링한다', async ({
-    page,
-  }) => {
+  test('비밀번호 재설정 화면의 이메일 인증 시작점을 렌더링한다', async ({ page }) => {
     await page.goto('/password-reset');
 
-    await expect(page.getByRole('heading', { name: '비밀번호 재설정' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '학교 이메일 확인' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: '학교 이메일' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '인증 코드 받기' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '로그인으로 돌아가기' })).toBeVisible();
-    await expect(page.getByRole('link', { name: '계정이 없으면 회원가입' })).toBeVisible();
-    await expect(page.getByText(/가입된 계정/)).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { level: 1, name: passwordResetEmailCopy.title, exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('textbox', { name: emailCodeCopy.emailLabel })).toBeEditable();
+    await expect(page.getByRole('button', { name: emailCodeCopy.request })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: passwordResetEmailCopy.backToLogin }),
+    ).toHaveAttribute('href', '/login');
+    await expect(page.getByRole('link', { name: passwordResetEmailCopy.signup })).toHaveAttribute(
+      'href',
+      '/signup',
+    );
   });
 
   for (const protectedPath of ['/main', '/account']) {

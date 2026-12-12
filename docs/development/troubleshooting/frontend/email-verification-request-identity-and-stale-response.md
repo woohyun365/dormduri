@@ -2,7 +2,7 @@
 
 **상태**: Current
 **마지막 검증 환경**: Next.js 16, React 19
-**현재 owner**: `apps/web/src/auth/flows/signup/`, `apps/web/src/auth/flows/password-reset/`
+**현재 owner**: `apps/web/src/auth/hooks/useEmailCode.ts`(가입과 비밀번호 찾기가 함께 씀)
 
 ## 증상
 
@@ -17,11 +17,13 @@ response를 무효화할 수 없습니다.
 
 ## 해결
 
-두 flow는 같은 불변식을 서로 다른 owner-local 방식으로 지킵니다.
+가입과 비밀번호 찾기는 같은 hook(`useEmailCode`)으로 이 불변식을 지킵니다.
 
-- Signup은 `requestedEmail`과 증가하는 `requestId`를 사용해 현재 요청만 반영합니다.
-- Password Reset은 reducer state가 요청 이메일을 step identity로 고정하고 `AbortController`로 이전 요청을 취소합니다.
-- 이메일 변경은 code, countdown, retry-after, field/action feedback과 verification context를 함께 초기화합니다.
+- 요청과 확인마다 순번을 올리고, 응답이 왔을 때 순번이 그대로일 때만 반영합니다. 이메일 다시 입력과 단계 종료도 순번을 올려 앞 응답을
+  버립니다. 요청을 취소하지는 않습니다.
+- 코드를 요청한 이메일(`requestedEmail`)은 입력 칸과 따로 두고, 코드 화면에서는 고칠 수 없는 값으로 보입니다.
+- 이메일 다시 입력은 code, 코드 남은 시간, 칸 오류와 안내를 함께 초기화합니다. 재전송 대기 시간은 그 이메일의 것이라 다른 이메일은
+  바로 요청할 수 있습니다.
 - Verification과 이후 step은 입력 중인 값이 아니라 성공한 요청의 이메일만 사용합니다.
 
 ## 검증
@@ -33,8 +35,9 @@ response를 무효화할 수 없습니다.
 ```bash
 pnpm shared:build
 pnpm --dir apps/web exec vitest run \
-  src/auth/flows/signup/components/email-verification/__tests__/useSignupEmailVerification.dom.test.ts \
-  src/auth/flows/password-reset/__tests__/PasswordReset.test.tsx
+  src/auth/hooks/__tests__/useEmailCode.dom.test.ts \
+  src/auth/flows/signup/__tests__/SignupPageClient.test.tsx \
+  src/auth/flows/password-reset/__tests__/PasswordResetPageClient.test.tsx
 ```
 
 ## 참고

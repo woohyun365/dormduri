@@ -1,19 +1,19 @@
 'use client';
 
 import { DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH } from '@repo/account-contract';
-import { useId, useRef } from 'react';
+import { useRef } from 'react';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls';
-import { Callout, FormField, PasswordRules } from '@/screens/ui/form';
+import { Callout, FormField } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
-import { passwordRuleStates } from '@/screens/ui/model/passwordRules';
 import type { FocusRequest } from '../../model/focusRequest';
 import { signupCredentialsCopy, signupEmailCopy } from '../../model/signupCopy';
 import type { SignupNicknameValidationState } from '../../model/signupNicknameValidation';
 import { AuthValue } from '../AuthValue';
 import { useArrivalTitle, useFocusRequest } from '../focus';
+import { NewPasswordFields, type NewPasswordField } from '../NewPasswordFields';
 import { PreviousStep, SignupStepBar } from './SignupFrame';
 
-export type SignupCredentialsField = 'nickname' | 'password' | 'passwordConfirm';
+export type SignupCredentialsField = 'nickname' | NewPasswordField;
 export type SignupCredentialsValues = Readonly<Record<SignupCredentialsField, string>>;
 
 export type SignupCredentialsStepProps = {
@@ -53,7 +53,6 @@ export function SignupCredentialsStep({
     password: passwordRef,
     passwordConfirm: passwordConfirmRef,
   });
-  const rulesId = useId();
   const checking = nickname.status === 'checking';
   const available = nickname.status === 'available';
   const checkHolds = checking || available;
@@ -121,36 +120,14 @@ export function SignupCredentialsStep({
         <p role="status" className="sr-only">
           {checking ? copy.nicknameChecking : available ? copy.nicknameAvailable : ''}
         </p>
-        <FormField
-          label={copy.passwordLabel}
-          type="password"
-          name="password"
-          autoComplete="new-password"
-          placeholder={copy.passwordPlaceholder}
-          value={values.password}
-          onChange={(value) => onChange('password', value)}
-          error={errors.password}
-          describedBy={rulesId}
-          inputRef={passwordRef}
-        />
-        <FormField
-          label={copy.confirmLabel}
-          type="password"
-          name="passwordConfirm"
-          autoComplete="new-password"
-          placeholder={copy.confirmPlaceholder}
-          value={values.passwordConfirm}
-          onChange={(value) => onChange('passwordConfirm', value)}
-          error={errors.passwordConfirm}
-          inputRef={passwordConfirmRef}
-        />
-        <PasswordRules
-          id={rulesId}
-          states={passwordRuleStates({
-            password: values.password,
-            email,
-            confirmPassword: values.passwordConfirm,
-          })}
+        <NewPasswordFields
+          copy={copy.password}
+          email={email}
+          values={values}
+          errors={errors}
+          onChange={onChange}
+          passwordRef={passwordRef}
+          passwordConfirmRef={passwordConfirmRef}
         />
         <button type="submit" className={primaryButton}>
           {copy.submit}

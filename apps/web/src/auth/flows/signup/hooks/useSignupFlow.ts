@@ -7,25 +7,23 @@ import {
   type SignupResponse,
 } from '@repo/account-contract';
 import type { ActiveLegalDocumentsBundleResponse } from '@repo/legal-contract';
-import { useAuthCountdown } from '@/auth/hooks';
+import { useSubmitWait } from '@/auth/hooks';
 import {
   EMPTY_SIGNUP_ACCOUNT,
   EMPTY_SIGNUP_CONSENT,
   consentForDocuments,
   createSignupRequest,
   initialSignupFlowState,
+  isSubmitFailure,
   mapSignupFailure,
   signupFlowReducer,
   type SignupAccountData,
   type SignupConsent,
   type SignupConsentChecks,
   type SignupFailure,
-  type SignupSubmitResult,
 } from '@/screens/auth';
 
 export type SignupFn = (request: SignupRequest) => Promise<SignupResponse>;
-
-type WaitKind = Extract<SignupFailure, { retryAfterSeconds: number }>['kind'];
 
 /** The filled account data as a request; null when the school step left something open. */
 function requestOf(
@@ -57,9 +55,7 @@ export function useSignupFlow({ signup }: { signup: SignupFn }) {
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState<SignupConsent>(EMPTY_SIGNUP_CONSENT);
   const [account, setAccount] = useState<SignupAccountData>(EMPTY_SIGNUP_ACCOUNT);
-  // The wait a refused submit came with. It runs on while the member edits or goes a step back.
-  const submitWait = useAuthCountdown();
-  const [waitKind, setWaitKind] = useState<WaitKind>('capacity');
+  const submitWait = useSubmitWait();
 
   const expireEmailProof = useCallback(() => {
     setConsent(EMPTY_SIGNUP_CONSENT);
@@ -131,22 +127,13 @@ export function useSignupFlow({ signup }: { signup: SignupFn }) {
       expireEmailProof();
       return null;
     }
-    if (failure.kind === 'capacity' || failure.kind === 'throttled') {
-      setWaitKind(failure.kind);
-      submitWait.start(failure.retryAfterSeconds);
-    }
+    if (isSubmitFailure(failure)) submitWait.start(failure);
     dispatch({ type: 'SUBMIT_FAILED', failure });
     return failure;
   };
 
   const { failure } = state;
-  const submitResult: SignupSubmitResult | null = submitWait.isActive
-    ? { kind: waitKind, waitSeconds: submitWait.countdown }
-    : // The capacity sentence holds no time, so it stays after the wait, until the next try or edit; the submission
-      // limit's says the signup is held, which stops being true.
-      failure?.kind === 'network' || failure?.kind === 'server' || failure?.kind === 'capacity'
-      ? { kind: failure.kind, waitSeconds: 0 }
-      : null;
+  const submitResult = submitWait.resultOf(failure && isSubmitFailure(failure) ? failure : null);
 
   return {
     state,
