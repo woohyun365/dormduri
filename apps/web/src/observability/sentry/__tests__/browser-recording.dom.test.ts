@@ -18,7 +18,7 @@ type SpanRecord = {
 };
 type ContainerItem = [{ type: string }, { items?: SpanRecord[] }];
 
-const PRIVATE_VALUES = /secret|member@example|thread-42|private/iu;
+const PRIVATE_VALUES = /secret|member@example|thread-42|private-data/iu;
 
 let Sentry: typeof SentrySdk;
 let recordedEnvelopes: () => readonly RecordedSentryEnvelope[];
@@ -60,7 +60,7 @@ describe('Sentry browser SDK 기록', () => {
     })) {
       vi.stubEnv(key, value);
     }
-    history.replaceState(null, '', '/main/chat/threads/thread-42?email=private#secret');
+    history.replaceState(null, '', '/main/chat/threads/thread-42?email=private-data#secret');
     vi.resetModules();
     Sentry = await import('@sentry/nextjs');
     ({ getRecordedSentryEnvelopes: recordedEnvelopes } = await import('../recording-transport'));
@@ -114,7 +114,7 @@ describe('Sentry browser SDK 기록', () => {
       'measure',
     ];
     for (const op of [...kept, ...dropped]) {
-      Sentry.startInactiveSpan({ name: `${op} /private`, op }).end();
+      Sentry.startInactiveSpan({ name: `${op} /private-data`, op }).end();
     }
     Sentry.getActiveSpan()?.end();
     await Sentry.flush(1_000);

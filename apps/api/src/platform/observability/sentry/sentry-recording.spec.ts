@@ -18,9 +18,10 @@ const PRIVATE_HEADERS = {
   cookie: 'session=secret',
   authorization: 'Bearer secret',
   'x-forwarded-for': '203.0.113.7',
-  'user-agent': 'private-agent',
+  'user-agent': 'private-data-agent',
 };
-const PRIVATE_VALUES = /secret|private|member@example|member-42|203\.0\.113|SELECT|127\.0\.0\.1/u;
+const PRIVATE_VALUES =
+  /secret|private-data|member@example|member-42|203\.0\.113|SELECT|127\.0\.0\.1/u;
 const SDK_ATTRIBUTES = [
   'sentry.environment',
   'sentry.op',
@@ -107,13 +108,15 @@ describe('API Sentry SDK 기록', () => {
         PROBE_OUTGOING_URL: `http://${sentryOrigin}`,
         ...env,
       },
-      // The uncaught error of a rejection test is expected, so its stack stays out of the test log.
-      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      // The uncaught error of a rejection test is expected, so its stack is shown only when the app does not start.
+      stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     });
     probe = child;
+    let stderr = '';
+    child.stderr?.setEncoding('utf8').on('data', (text: string) => (stderr += text));
     const { port } = await new Promise<{ port: number }>((resolve, reject) => {
       child.once('message', (message) => resolve(message as { port: number }));
-      child.once('exit', (code) => reject(new Error(`probe app exited with ${code}`)));
+      child.once('exit', (code) => reject(new Error(`probe app exited with ${code}\n${stderr}`)));
     });
     return `http://127.0.0.1:${port}`;
   }
@@ -128,13 +131,13 @@ describe('API Sentry SDK 기록', () => {
     const url = await withSentry();
     const headers = sampled(TRACE_ID);
     const get = (path: string) => fetch(`${url}${path}`, { headers });
-    expect((await get('/probe/members/member-42?email=private')).status).toBe(200);
-    expect((await get('/no-such/member-42?email=private')).status).toBe(404);
+    expect((await get('/probe/members/member-42?email=private-data')).status).toBe(200);
+    expect((await get('/no-such/member-42?email=private-data')).status).toBe(404);
     expect((await get('/health/ready')).status).toBe(200);
-    const failure = await fetch(`${url}/probe/failures/member-42?email=private`, {
+    const failure = await fetch(`${url}/probe/failures/member-42?email=private-data`, {
       method: 'POST',
       headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({ memo: 'private body' }),
+      body: JSON.stringify({ memo: 'private-data body' }),
     });
     expect(failure.status).toBe(500);
     probe?.send('query');

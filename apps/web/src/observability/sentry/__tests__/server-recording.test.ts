@@ -16,7 +16,7 @@ type SpanRecord = {
 
 let recordedEnvelopes: () => readonly RecordedSentryEnvelope[] = () => [];
 
-const PRIVATE_VALUES = /secret|member@example|203\.0\.113|thread-42|private/iu;
+const PRIVATE_VALUES = /secret|member@example|203\.0\.113|thread-42|private-data/iu;
 
 function recordedItems(): [type: string, payload: unknown][] {
   return recordedEnvelopes().flatMap((envelope) =>
@@ -105,7 +105,7 @@ describe('Sentry server SDK 기록', () => {
     Sentry.addEventProcessor((event) => {
       event.debug_meta = {
         images: [
-          { type: 'sourcemap', code_file: 'app:///chunk.js?token=private', debug_id: debugId },
+          { type: 'sourcemap', code_file: 'app:///chunk.js?token=private-data', debug_id: debugId },
         ],
       };
       return event;
@@ -115,18 +115,18 @@ describe('Sentry server SDK 기록', () => {
         id: 'member-42',
         email: 'member@example.com',
         ip_address: '203.0.113.7',
-        geo: { city: 'private city' },
+        geo: { city: 'private-data city' },
       });
       scope.setSDKProcessingMetadata({
         normalizedRequest: {
-          url: 'https://app.example.com/main/chat/threads/thread-42?email=private',
+          url: 'https://app.example.com/main/chat/threads/thread-42?email=private-data',
           headers: { cookie: 'session=secret', authorization: 'Bearer secret' },
-          data: 'private form',
+          data: 'private-data form',
         },
       });
-      scope.setExtra('chat', 'private chat');
-      Sentry.addBreadcrumb({ category: 'console', message: 'private log' });
-      Sentry.addBreadcrumb({ type: 'http', category: 'http', data: { url: '/private' } });
+      scope.setExtra('chat', 'private-data chat');
+      Sentry.addBreadcrumb({ category: 'console', message: 'private-data log' });
+      Sentry.addBreadcrumb({ type: 'http', category: 'http', data: { url: '/private-data' } });
       const password = 'secret-local';
       Sentry.captureException(new TypeError(`member@example.com ${password}`));
     });
@@ -153,7 +153,7 @@ describe('Sentry server SDK 기록', () => {
 
   it('요청 span은 route template 이름과 허용 attribute만 보내고 Next.js 내부 span은 보내지 않는다', async () => {
     await startServerSentry();
-    nextRequest('/api/chat/threads/thread-42?email=private', (root) => {
+    nextRequest('/api/chat/threads/thread-42?email=private-data', (root) => {
       Sentry.getIsolationScope().setUser({ id: 'member-42', ip_address: '203.0.113.7' });
       Sentry.startSpan(
         {
@@ -199,7 +199,7 @@ describe('Sentry server SDK 기록', () => {
 
   it('rendering 오류 요청도 자식 span의 segment 이름과 envelope header에 raw 경로를 넣지 않는다', async () => {
     await startServerSentry();
-    nextRequest('/notices/thread-42?email=private', (root) => {
+    nextRequest('/notices/thread-42?email=private-data', (root) => {
       Sentry.startSpan({ name: 'bff.upstream', op: 'bff.step' }, () => undefined);
       root.setAttributes({ 'next.route': '/_error', 'http.route': '/_error' });
     });
@@ -218,7 +218,7 @@ describe('Sentry server SDK 기록', () => {
     await startServerSentry({ API_URL: originOf(api) });
 
     await nextRequest('/api/auth/login', async (root) => {
-      await fetch(`${originOf(api)}/auth/login?email=private`);
+      await fetch(`${originOf(api)}/auth/login?email=private-data`);
       await fetch(`${originOf(other)}/auth/login`);
       root.setAttribute('http.route', '/api/auth/login');
     });
@@ -246,9 +246,9 @@ describe('Sentry server SDK 기록', () => {
     await startServerSentry({ API_URL: originOf(api) });
     const { POST } = await import('@/app/api/auth/login/route');
 
-    const response = await nextRequest('/api/auth/login?email=private', async (root) => {
+    const response = await nextRequest('/api/auth/login?email=private-data', async (root) => {
       const result = await POST(
-        new NextRequest('http://localhost/api/auth/login?email=private', {
+        new NextRequest('http://localhost/api/auth/login?email=private-data', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -336,7 +336,7 @@ describe('Sentry server SDK 기록', () => {
 
   it('Logs와 release health session을 보내지 않는다', async () => {
     await startServerSentry();
-    Sentry.logger.info('private log');
+    Sentry.logger.info('private-data log');
     const server = await listen(() => undefined);
     servers.push(server);
     // The SDK counts each request this process serves as a session unless its HTTP integration is told not to.
