@@ -71,7 +71,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '인증 골격. H: 1024 이상은 왼쪽 form 열과 오른쪽 그림 면, 768~1023은 그림 없는 한 열 카드, 휴대폰 세로는 카드 없는 한 열(높이 600 미만이면 카드 없음, 1024 이상에서 높이 800 미만이면 여백 한 단계 줄임). A: 모든 폭 한 열 카드. 열 안은 제품 부품으로 만든 견본입니다.',
+          '인증 골격. 글자 H·A는 디자인 탐색 후보의 이름표로 확정 기록·계획과 같습니다. 화면 분할(H): 1024 이상은 왼쪽 form 열과 오른쪽 그림 면, 768~1023은 그림 없는 한 열 카드, 휴대폰 세로는 카드 없는 한 열(높이 600 미만이면 카드 없음, 1024 이상에서 높이 800 미만이면 여백 한 단계 줄임). 한 열 카드(A): 모든 폭 한 열 카드. 열 안은 제품 부품으로 만든 견본입니다.',
       },
     },
   },
@@ -85,7 +85,10 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const SplitDark: Story = { name: 'H · dark' };
-export const SplitLight: Story = { name: 'H · light', args: { palette: 'light' } };
-export const CardDark: Story = { name: 'A · dark', args: { frame: 'card' } };
-export const CardLight: Story = { name: 'A · light', args: { frame: 'card', palette: 'light' } };
+export const SplitDark: Story = { name: '화면 분할(H) · dark' };
+export const SplitLight: Story = { name: '화면 분할(H) · light', args: { palette: 'light' } };
+export const CardDark: Story = { name: '한 열 카드(A) · dark', args: { frame: 'card' } };
+export const CardLight: Story = {
+  name: '한 열 카드(A) · light',
+  args: { frame: 'card', palette: 'light' },
+};
