@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loginCopy } from '@/screens/auth';
 import { useLoginForm } from '../useLoginForm';
 
 const VALID_EMAIL = 'student@kangwon.ac.kr';
@@ -11,6 +12,7 @@ describe('useLoginForm', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
@@ -208,4 +210,30 @@ describe('useLoginForm', () => {
       expect(result.current.uiError).toBeNull();
     },
   );
+
+  // The whole way from the answer to the form: the ingress page, the client and the result mapping.
+  it('during maintenance it shows the server sentence and lets the member try again', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('<!doctype html><title>점검 중</title>', {
+            status: 503,
+            headers: { 'Content-Type': 'text/html', 'Retry-After': '3600' },
+          }),
+      ),
+    );
+    const { result } = renderHook(() => useLoginForm());
+    act(() => {
+      result.current.setEmail(VALID_EMAIL);
+      result.current.setPassword(VALID_PASSWORD);
+    });
+
+    await act(async () => {
+      result.current.handleSubmit();
+    });
+
+    expect(result.current.uiError).toEqual({ status: 'server-error', message: loginCopy.server });
+    expect(result.current.isSubmitDisabled).toBe(false);
+  });
 });

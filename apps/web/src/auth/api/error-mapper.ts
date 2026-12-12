@@ -2,12 +2,19 @@ import type { AuthClientErrorBody } from './auth-api.types';
 
 export const SERVER_ERROR_MESSAGE = '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.';
 
+// The seconds a form waits before the next try. The body's value is always the service's own answer. The header alone
+// counts only on 429: maintenance and an unreachable Web answer 503 with a Retry-After meant for crawlers.
 export function resolveRetryAfterSeconds(
+  status: number,
   data: { retryAfterSeconds?: number },
-  retryAfterSeconds?: number,
+  headerSeconds?: number,
 ): number | undefined {
   const seconds =
-    typeof data.retryAfterSeconds === 'number' ? data.retryAfterSeconds : retryAfterSeconds;
+    typeof data.retryAfterSeconds === 'number'
+      ? data.retryAfterSeconds
+      : status === 429
+        ? headerSeconds
+        : undefined;
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) {
     return undefined;
   }
@@ -21,7 +28,7 @@ export function mapAuthRequestError(
   retryAfterSeconds?: number,
 ): string {
   if (status === 429) {
-    const seconds = resolveRetryAfterSeconds(data, retryAfterSeconds);
+    const seconds = resolveRetryAfterSeconds(status, data, retryAfterSeconds);
     if (typeof seconds === 'number') {
       return `너무 잦은 요청이에요. ${seconds}초 후 다시 시도해주세요.`;
     }

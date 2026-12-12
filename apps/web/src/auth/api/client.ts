@@ -55,7 +55,7 @@ export const authApi = {
     );
 
     if (status >= 400 || data.success !== true) {
-      const seconds = resolveRetryAfterSeconds(data, retryAfterSeconds);
+      const seconds = resolveRetryAfterSeconds(status, data, retryAfterSeconds);
       return {
         ...data,
         success: false,
@@ -126,7 +126,7 @@ export const authApi = {
     );
 
     if (status >= 400 || data.success !== true) {
-      const seconds = resolveRetryAfterSeconds(data, retryAfterSeconds);
+      const seconds = resolveRetryAfterSeconds(status, data, retryAfterSeconds);
       return {
         ...data,
         success: false,
@@ -275,7 +275,7 @@ async function sendCode(
   });
 
   if (status >= 400 || data.success !== true) {
-    const seconds = resolveRetryAfterSeconds(data, retryAfterSeconds);
+    const seconds = resolveRetryAfterSeconds(status, data, retryAfterSeconds);
     return {
       success: false,
       error: mapAuthRequestError(status, data, retryAfterSeconds),
@@ -302,7 +302,7 @@ async function verifyCode(
   });
 
   if (status >= 400) {
-    const seconds = resolveRetryAfterSeconds(data, retryAfterSeconds);
+    const seconds = resolveRetryAfterSeconds(status, data, retryAfterSeconds);
     return {
       ...data,
       success: false,
