@@ -142,7 +142,7 @@
 
 ## RRPD retained vault의 법적 기준
 
-`RetainedVaultObject`에 저장되는 nickname audit, season profile history, match history snapshot, chat message body 원문은 복원 가능한 제한 보존 개인정보(RRPD)다. 따라서 “익명정보”로 보지 않고, 개인정보보호법 제21조의 파기/분리 보관, 제29조의 안전조치, 제30조의 처리방침 공개 요구를 구현 기준으로 삼는다.
+`RetainedVaultObject`에 저장되는 nickname·academic identity audit, season profile history, match history snapshot, chat message body 원문과 탈퇴한 회원의 세션·보안 기록 사본은 복원 가능한 제한 보존 개인정보(RRPD)다. 따라서 “익명정보”로 보지 않고, 개인정보보호법 제21조의 파기/분리 보관, 제29조의 안전조치, 제30조의 처리방침 공개 요구를 구현 기준으로 삼는다.
 
 | 설계 기준           | 법적/운영 해석                                                                            | 코드/정책 반영                                                    |
 | ------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |

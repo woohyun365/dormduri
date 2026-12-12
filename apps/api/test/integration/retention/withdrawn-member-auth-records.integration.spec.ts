@@ -208,10 +208,10 @@ describe('withdrawn member auth record retention integration', () => {
       // Failures and lockouts carry the address only.
       { id: 'e2-failure', type: 'LOGIN_FAILURE', emailHash, requestIpHash, createdAt: at },
       { id: 'e3-lockout', type: 'LOGIN_LOCKOUT', emailHash, requestIpHash, createdAt: at },
-      // Reuse and renewal carry the session only.
       {
         id: 'e4-reuse',
         type: 'SESSION_TOKEN_REUSE_DETECTED',
+        targetUserId: 'leaver',
         sessionId: 'leaver-session',
         requestIpHash,
         createdAt: at,
@@ -219,6 +219,7 @@ describe('withdrawn member auth record retention integration', () => {
       {
         id: 'e5-refresh',
         type: 'SESSION_REFRESH_SUCCESS',
+        targetUserId: 'leaver',
         sessionId: 'leaver-session',
         requestIpHash,
         createdAt: at,
@@ -229,6 +230,14 @@ describe('withdrawn member auth record retention integration', () => {
         type: 'CHANGE_PASSWORD_SUCCEEDED',
         actorUserId: 'leaver',
         targetUserId: 'leaver',
+        createdAt: at,
+      },
+      // A refused access token carries the session only.
+      {
+        id: 'e8-rejected',
+        type: 'OPAQUE_TRANSPORT_REJECTED',
+        sessionId: 'leaver-session',
+        requestIpHash,
         createdAt: at,
       },
       {
@@ -500,6 +509,90 @@ describe('withdrawn member auth record retention integration', () => {
       }),
     ).resolves.toEqual({ ok: true });
     await expect(readVaultRecords(retainedIdentityId)).resolves.toHaveLength(records.length);
+  });
+
+  it('이미 정리된 session의 사건도 옮기고, 중간에 실패한 뒤 다시 돌아도 session id만 있는 사건을 남기지 않는다', async () => {
+    await seedMember('leaver');
+    await seedMember('stayer');
+    const base = await minutesAgo(60);
+    const at = (index: number) => new Date(base.getTime() + index * 1_000);
+    // The session row is gone (30 days after its end), its events stay for 90 days. Only the sign-in names the member.
+    await seedEvents([
+      {
+        id: 'g0-login',
+        type: 'LOGIN_SUCCESS',
+        targetUserId: 'leaver',
+        sessionId: 'gone-session',
+        createdAt: at(0),
+      },
+      {
+        id: 'g1-rejected',
+        type: 'OPAQUE_TRANSPORT_REJECTED',
+        sessionId: 'gone-session',
+        createdAt: at(1),
+      },
+      {
+        id: 'g2-reuse',
+        type: 'SESSION_TOKEN_REUSE_DETECTED',
+        sessionId: 'gone-session',
+        createdAt: at(2),
+      },
+      {
+        id: 'g3-ended',
+        type: 'SESSION_REVOKED',
+        sessionId: 'gone-session',
+        createdAt: at(3),
+      },
+      {
+        id: 'o1-login',
+        type: 'LOGIN_SUCCESS',
+        targetUserId: 'stayer',
+        sessionId: 'other-gone-session',
+        createdAt: at(0),
+      },
+      {
+        id: 'o2-reuse',
+        type: 'SESSION_TOKEN_REUSE_DETECTED',
+        sessionId: 'other-gone-session',
+        createdAt: at(1),
+      },
+    ]);
+    const { deletedAt, retainedIdentityId } = await withdraw('leaver');
+    const job = await findRecordJob(retainedIdentityId);
+    const worker = fixture.app.get(RetentionWorkerPrismaService);
+    const keyring = createEnvRetentionVaultKeyring();
+
+    // The key goes missing after the first batch.
+    let calls = 0;
+    await expect(
+      archiveAuthSecurityRecordJob(
+        {
+          prisma: worker,
+          job,
+          now: deletedAt,
+          retainedVaultOptions: {
+            keyring: {
+              getCipher: (purpose) => ((calls += 1) === 1 ? keyring.getCipher(purpose) : null),
+            },
+          },
+        },
+        { batchSize: 2 },
+      ),
+    ).resolves.toEqual({ ok: false, errorCode: 'AUTH_SECURITY_RECORD_KEY_UNAVAILABLE' });
+    await expect(eventIds({ sessionId: 'gone-session' })).resolves.toHaveLength(2);
+
+    await expect(
+      archiveAuthSecurityRecordJob(
+        { prisma: worker, job, now: deletedAt, retainedVaultOptions: { keyring } },
+        { batchSize: 2 },
+      ),
+    ).resolves.toEqual({ ok: true });
+    await expect(eventIds({})).resolves.toEqual(['o1-login', 'o2-reuse']);
+    const records = await readVaultRecords(retainedIdentityId);
+    const keptEventIds = records.flatMap(({ payload }) =>
+      payload && 'events' in payload ? payload.events.map((event) => event.id as string) : [],
+    );
+    expect(keptEventIds.sort()).toEqual(['g0-login', 'g2-reuse', 'g3-ended']);
   });
 
   it('보관소 key가 없으면 기록을 지우지 않고 재시도하며, key가 생기면 이어서 끝난다', async () => {

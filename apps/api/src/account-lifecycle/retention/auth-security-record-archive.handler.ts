@@ -57,8 +57,9 @@ type ArchiveContext = ArchiveDeletionJobHandlerContext & {
   retainedIdentityId: string;
 };
 
-// Moves a withdrawn member's sessions and security events out of the member tables. Events go first in batches and
-// the sessions last: an attempt that stops halfway still finds the remaining events by their session.
+// Moves a withdrawn member's sessions and security events out of the member tables. Every attempt looks the rows up
+// again, so the order keeps what the next attempt needs: first the events that carry only a session, then the events
+// that name the member and tie those sessions to the member, and the session rows last.
 export async function archiveAuthSecurityRecordJob(
   input: ArchiveDeletionJobHandlerContext,
   options: { batchSize?: number } = {},
@@ -74,14 +75,15 @@ export async function archiveAuthSecurityRecordJob(
   };
 
   try {
-    const memberEvents = await resolveMemberEventFilter(context);
     const batchSize = options.batchSize ?? EVENT_BATCH_SIZE;
-    let moved: number;
-    do {
-      moved = await prisma.runSerializableTransaction((tx) =>
-        moveEventBatchTx(tx, context, memberEvents, batchSize),
-      );
-    } while (moved === batchSize);
+    for (const events of await resolveMemberEventFilters(context)) {
+      let moved: number;
+      do {
+        moved = await prisma.runSerializableTransaction((tx) =>
+          moveEventBatchTx(tx, context, events, batchSize),
+        );
+      } while (moved === batchSize);
+    }
     await prisma.runSerializableTransaction(async (tx) => {
       await moveSessionsTx(tx, context);
       await forgetArchiveJobAuthSubjectTx(tx, job);
@@ -95,15 +97,16 @@ export async function archiveAuthSecurityRecordJob(
 // An event names the member by id, by one of the member's sessions or by the address HMAC alone (failures and
 // lockouts). The address is free again after the withdrawal, so the HMAC counts only up to that time: later rows
 // belong to whoever uses the address next.
-async function resolveMemberEventFilter({
+async function resolveMemberEventFilters({
   prisma,
   job,
   userId,
-}: ArchiveContext): Promise<Prisma.AuthSecurityEventWhereInput> {
+}: ArchiveContext): Promise<Prisma.AuthSecurityEventWhereInput[]> {
   const byMember = { OR: [{ actorUserId: userId }, { targetUserId: userId }] };
   const sessions = await prisma.authSession.findMany({ where: { userId }, select: { id: true } });
-  // Session cleanup is faster than event cleanup, so a sign-in event may outlive its session row.
-  const signedIn = await prisma.authSecurityEvent.findMany({
+  // Session cleanup is faster than event cleanup, so events may outlive their session row. The events that name the
+  // member still tell which sessions were the member's.
+  const named = await prisma.authSecurityEvent.findMany({
     where: { ...byMember, sessionId: { not: null } },
     select: { sessionId: true },
     distinct: ['sessionId'],
@@ -111,20 +114,24 @@ async function resolveMemberEventFilter({
   const sessionIds = [
     ...new Set([
       ...sessions.map((session) => session.id),
-      ...signedIn.flatMap((event) => event.sessionId ?? []),
+      ...named.flatMap((event) => event.sessionId ?? []),
     ]),
   ];
+  const bySession = { sessionId: { in: sessionIds } };
   const subject = readArchiveJobAuthSubject(job);
 
-  return {
-    OR: [
-      ...byMember.OR,
-      { sessionId: { in: sessionIds } },
-      ...(subject
-        ? [{ emailHash: subject.authSubjectKey, createdAt: { lte: subject.deletedAt } }]
-        : []),
-    ],
-  };
+  return [
+    { ...bySession, actorUserId: null, targetUserId: null },
+    {
+      OR: [
+        ...byMember.OR,
+        bySession,
+        ...(subject
+          ? [{ emailHash: subject.authSubjectKey, createdAt: { lte: subject.deletedAt } }]
+          : []),
+      ],
+    },
+  ];
 }
 
 async function moveEventBatchTx(

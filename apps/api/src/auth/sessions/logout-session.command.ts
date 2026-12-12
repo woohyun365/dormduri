@@ -22,7 +22,7 @@ export class LogoutSessionCommand {
     renewalToken: string | null = null,
     requestContext: AuthRequestContext = {},
   ): Promise<GenericErrorResponse> {
-    const sessionIds = new Set<string>();
+    const userIdBySessionId = new Map<string, string>();
 
     const parsedRenewalToken = parseOpaqueToken(renewalToken);
     if (parsedRenewalToken) {
@@ -33,7 +33,7 @@ export class LogoutSessionCommand {
         session?.refreshTokenHash &&
         safeCompareTokenHash(session.refreshTokenHash, parsedRenewalToken.tokenHash)
       ) {
-        sessionIds.add(session.id);
+        userIdBySessionId.set(session.id, session.userId);
       }
     }
 
@@ -43,21 +43,20 @@ export class LogoutSessionCommand {
         parsedAccessToken.tokenHash,
       );
       if (session) {
-        sessionIds.add(session.id);
+        userIdBySessionId.set(session.id, session.userId);
       }
     }
 
-    if (sessionIds.size > 0) {
+    if (userIdBySessionId.size > 0) {
       const revokedAt = await this.repository.getDatabaseNow();
-      const sessionIdList = [...sessionIds];
-      const revokeResult = await this.revokeSessionsCommand.revokeSessionIds(
-        sessionIdList,
-        revokedAt,
-      );
+      const sessionIds = [...userIdBySessionId.keys()];
+      const userIds = [...new Set(userIdBySessionId.values())];
+      const revokeResult = await this.revokeSessionsCommand.revokeSessionIds(sessionIds, revokedAt);
       await recordAuthSecurityEventSafely(this.securityEvents, {
         type: 'SESSION_REVOKED',
         severity: 'INFO',
-        sessionId: sessionIds.size === 1 ? sessionIdList[0] : undefined,
+        targetUserId: userIds.length === 1 ? userIds[0] : undefined,
+        sessionId: sessionIds.length === 1 ? sessionIds[0] : undefined,
         requestIp: requestContext.requestIp,
         userAgent: requestContext.userAgent,
         metadata: {

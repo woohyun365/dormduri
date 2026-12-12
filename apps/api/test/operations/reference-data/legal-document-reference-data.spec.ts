@@ -608,7 +608,9 @@ describe('legal document reference seed data', () => {
       '로그인·인증·보안 기록과 약관 동의·안내 메일 발송 기록의 보유 기준',
     );
     expect(changeSummary).toContain('탈퇴 후 3년 분리 보관');
-    expect(changeSummary).toContain('백업에 최대 14일');
+    expect(changeSummary).toContain(
+      '백업에 최대 14일 남아 있다가 자동으로 지워지며, 그동안 서비스 운영에 쓰지 않는다',
+    );
     for (const processor of processing.rows.map((row) => row[0]!)) {
       expect(changeSummary, processor).toContain(processor);
     }
