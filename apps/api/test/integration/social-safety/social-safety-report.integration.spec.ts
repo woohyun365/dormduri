@@ -258,6 +258,37 @@ describe('Social-safety report intake integration', () => {
     await expect(prisma.userBlock.count()).resolves.toBe(0);
   });
 
+  it('optional block 결과 기록만 재시도를 다 쓰면 503을 주고, 다시 보내면 report와 block이 늘지 않는다', async () => {
+    const authorization = await authHeader();
+    const submit = () =>
+      request(httpServer).post('/api/reports').set('Authorization', authorization).send({
+        targetType: 'PROFILE',
+        targetId: 'target-user',
+        reason: 'THREAT',
+        optionalAction: 'BLOCK_TARGET',
+        falseReportDisclaimerAccepted: true,
+      });
+
+    // 순서 0은 report 접수, 1은 block, 2~5는 block 결과 기록의 네 시도다.
+    const seen = injectSerializableConflicts(prisma, (order) => order >= 2 && order <= 5);
+    const exhausted = await submit().expect(503).expect('Retry-After', '1');
+
+    expect(exhausted.body).toMatchObject({ code: 'TRANSACTION_RETRY_EXHAUSTED' });
+    expect(seen()).toBe(6);
+
+    const retried = await submit().expect(201);
+    expect(createReportResponseSchema.parse(retried.body)).toMatchObject({
+      received: false,
+      optionalActionResult: {
+        action: 'BLOCK_TARGET',
+        status: 'SUCCEEDED',
+        code: 'BLOCK_ALREADY_ACTIVE',
+      },
+    });
+    await expect(prisma.reportCase.count()).resolves.toBe(1);
+    await expect(prisma.userBlock.count()).resolves.toBe(1);
+  });
+
   it('optional block active match 실패는 report를 rollback하지 않고 result/event로 기록한다', async () => {
     await seedActiveMatchFixture(prisma, {
       activeMatchId: 'active-match-report',

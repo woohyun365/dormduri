@@ -6,7 +6,7 @@ import { createApiErrorBody } from '../http/api-error.js';
 // The wait outlasts a slow commit, and its random half separates losers that failed at the same moment.
 const RETRY_BACKOFF_BASE_MS = 50;
 
-export const TRANSACTION_RETRY_EXHAUSTED_CODE = 'TRANSACTION_RETRY_EXHAUSTED';
+const TRANSACTION_RETRY_EXHAUSTED_CODE = 'TRANSACTION_RETRY_EXHAUSTED';
 const RETRY_AFTER_SECONDS = 1;
 
 /**

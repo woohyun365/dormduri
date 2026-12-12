@@ -37,10 +37,12 @@ session timezone에 맡기지 않는다. `getDatabaseNow()`도 adapter의 timest
 
 - 대기: 충돌 뒤 25~50ms 안에서 무작위로 기다리고, 충돌할 때마다 범위가 두 배가 된다(50~100ms, 100~200ms). PostgreSQL은 이긴 transaction이
   commit을 끝내기 전에 진 쪽을 취소하므로, 기다리지 않으면 같은 commit과 다시 충돌해 시도를 다 쓴다. 기다리는 동안에는 DB 연결을 잡지 않는다.
-- 소진: 모든 시도가 충돌하면 `SerializableTransactionRetryExhaustedError`를 던진다. 그 transaction은 아무것도 저장하지 않았다. HTTP 응답은 503,
-  code `TRANSACTION_RETRY_EXHAUSTED`, `Retry-After: 1`(본문 `retryAfterSeconds: 1`)이고, `cause`는 마지막 충돌이다.
-- 호출부: 소진 오류를 검증 실패나 재인증 요구 같은 다른 실패로 바꾸지 않고 그대로 던진다. 신고의 함께 차단하기처럼 부분 실패를 결과 값으로
-  돌려주는 곳은 결과에 이 code를 적는다.
+- 소진: 모든 시도가 충돌하면 `SerializableTransactionRetryExhaustedError`를 던진다. 그 transaction은 아무것도 저장하지 않았다(같은 요청이
+  먼저 끝낸 다른 transaction의 저장은 남는다). HTTP 응답은 503, code `TRANSACTION_RETRY_EXHAUSTED`, `Retry-After: 1`(본문
+  `retryAfterSeconds: 1`)이고, `cause`는 마지막 충돌이다.
+- 호출부: 소진 오류를 검증 실패나 재인증 요구 같은 다른 실패로 바꾸지 않고 그대로 던진다. 신고의 함께 차단하기는 실패를 결과 값으로
+  돌려주므로 결과에 이 code를 적는다. 보관 작업과 보관 검토 작업은 오류 message로 만든
+  `SERIALIZABLE_TRANSACTION_RETRY_EXHAUSTED_ERROR`를 `lastErrorCode`에 적고, 다른 실패와 같은 재시도·수동 검토 규칙을 따른다.
 - metric: `api_prisma_transaction_retries_total`의 `retry`는 충돌마다, `exhausted`는 소진마다 1씩 는다.
 
 ## SQL / TypedSQL boundary

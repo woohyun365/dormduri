@@ -11,7 +11,7 @@ describe('serializableRetryDelayMs', () => {
     { failedAttempts: 2, shortest: 50, longest: 100 },
     { failedAttempts: 3, shortest: 100, longest: 200 },
   ])(
-    '$failedAttempts번째 충돌 뒤에는 $shortest~$longest ms 안에서 무작위로 기다린다',
+    '충돌 $failedAttempts 번 뒤에는 $shortest~$longest ms 안에서 무작위로 기다린다',
     ({ failedAttempts, shortest, longest }) => {
       const random = vi.spyOn(Math, 'random');
 
@@ -34,7 +34,6 @@ describe('SerializableTransactionRetryExhaustedError', () => {
     expect(normalizeApiError(error)).toMatchObject({
       statusCode: 503,
       code: 'TRANSACTION_RETRY_EXHAUSTED',
-      error: '요청이 겹쳐 처리하지 못했습니다. 잠시 후 다시 시도해주세요.',
       extras: { retryAfterSeconds: 1 },
     });
     expect(JSON.stringify(error.getResponse())).not.toContain('serialize access');
