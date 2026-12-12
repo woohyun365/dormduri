@@ -1,11 +1,15 @@
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import * as Sentry from '@sentry/nextjs';
+import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RecordedSentryEnvelope } from '../recording-transport';
 
 type SpanRecord = {
+  span_id: string;
+  parent_span_id?: string;
   name: string;
+  status: string;
   is_segment: boolean;
   attributes: Record<string, { value: unknown }>;
 };
@@ -32,11 +36,14 @@ function attribute(span: SpanRecord | undefined, key: string): unknown {
   return span?.attributes[key]?.value;
 }
 
-async function listen(onRequest: (headers: IncomingHttpHeaders) => void): Promise<Server> {
+async function listen(
+  onRequest: (headers: IncomingHttpHeaders) => void,
+  { status = 401, body = {} }: { status?: number; body?: unknown } = {},
+): Promise<Server> {
   const server = createServer((request, response) => {
     onRequest(request.headers);
-    response.statusCode = 401;
-    response.end('{}');
+    response.writeHead(status, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(body));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return server;
@@ -226,6 +233,105 @@ describe('Sentry server SDK 기록', () => {
     expect(upstream).toHaveLength(2);
     expect(attribute(upstream[0], 'dormduri.status_class')).toBe('4xx');
     expect(JSON.stringify(recordedEnvelopes())).not.toMatch(PRIVATE_VALUES);
+  });
+
+  it('로그인 BFF의 API 호출과 cookie 쓰기가 요청 trace 아래 span으로 이어지고 이름·결과 밖은 싣지 않는다', async () => {
+    const accessToken = `v1.secret-access.${'a'.repeat(43)}`;
+    const renewalToken = `v1.secret-renewal.${'b'.repeat(43)}`;
+    const api = await listen(() => undefined, {
+      status: 200,
+      body: { success: true, accessToken, renewalToken, rememberMe: true },
+    });
+    servers.push(api);
+    await startServerSentry({ API_URL: originOf(api) });
+    const { POST } = await import('@/app/api/auth/login/route');
+
+    const response = await nextRequest('/api/auth/login?email=private', async (root) => {
+      const result = await POST(
+        new NextRequest('http://localhost/api/auth/login?email=private', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-forwarded-for': '203.0.113.7',
+            Cookie: 'auth-token=secret',
+          },
+          body: JSON.stringify({
+            email: 'member@example.com',
+            password: 'secret-local1',
+            rememberMe: true,
+          }),
+        }),
+      );
+      root.setAttributes({ 'http.route': '/api/auth/login', 'http.status_code': result.status });
+      return result;
+    });
+    await Sentry.flush(1_000);
+
+    expect(response.headers.getSetCookie()).toHaveLength(2);
+    const spans = recordedSpans();
+    const byName = (name: string) => spans.find((span) => span.name === name);
+    const root = byName('GET /api/auth/login');
+    const upstream = byName('bff.upstream');
+    const cookie = byName('bff.session_cookie');
+    expect(spans).toHaveLength(4);
+    expect(upstream?.parent_span_id).toBe(root?.span_id);
+    expect(byName('POST api')?.parent_span_id).toBe(upstream?.span_id);
+    expect(cookie?.parent_span_id).toBe(root?.span_id);
+
+    const ownAttributes = (span: SpanRecord | undefined) =>
+      Object.fromEntries(
+        Object.entries(span?.attributes ?? {})
+          .filter(([key]) => !key.startsWith('sentry.'))
+          .map(([key, { value }]) => [key, value]),
+      );
+    expect(ownAttributes(upstream)).toEqual({
+      'dormduri.operation': 'auth.login',
+      'dormduri.outcome': 'success',
+      'dormduri.status_class': '2xx',
+    });
+    expect(ownAttributes(cookie)).toEqual({
+      'dormduri.operation': 'auth.cookie.set',
+      'dormduri.outcome': 'success',
+    });
+    expect(attribute(upstream, 'sentry.segment.name')).toBe('GET /api/auth/login');
+    expect(JSON.stringify(recordedEnvelopes())).not.toMatch(PRIVATE_VALUES);
+  });
+
+  it('BFF의 API 호출 span은 API 오류 status와 연결 실패를 결과 종류로 나눈다', async () => {
+    const api = await listen(() => undefined, { status: 503 });
+    const stopped = await listen(() => undefined);
+    const stoppedOrigin = originOf(stopped);
+    await new Promise((resolve) => stopped.close(resolve));
+    servers.push(api);
+    await startServerSentry({ API_URL: originOf(api) });
+    const { forwardBffRequest } = await import('@/app/api/_bff/forward');
+    const read = () =>
+      forwardBffRequest({
+        request: new NextRequest('http://localhost/api/main/bootstrap'),
+        method: 'GET',
+        path: '/api/main/bootstrap',
+        operation: 'home.bootstrap',
+      });
+
+    await nextRequest('/api/main/bootstrap', async () => {
+      await read();
+      vi.stubEnv('API_URL', stoppedOrigin);
+      await read();
+    });
+    await Sentry.flush(1_000);
+
+    expect(
+      recordedSpans()
+        .filter(({ name }) => name === 'bff.upstream')
+        .map((span) => [
+          span.status,
+          attribute(span, 'dormduri.outcome'),
+          attribute(span, 'dormduri.status_class'),
+        ]),
+    ).toEqual([
+      ['error', 'upstream_error', '5xx'],
+      ['error', 'network', undefined],
+    ]);
   });
 
   it('Logs와 release health session을 보내지 않는다', async () => {

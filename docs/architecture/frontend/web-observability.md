@@ -39,10 +39,12 @@ Stack은 symbolication에 필요한 위치 필드만 유지하고 source context
 ## Route와 device dimension
 
 - route: `landing`, `login`, `signup`, `password_reset`, `main_home`, `main_roommate`, `main_matching`, `main_chat`, `other`
+- server 요청 span 이름: `POST /api/chat/threads/[id]/leave`처럼 method와 Next.js route template. Template을 모르면 method만 남긴다.
+- BFF 내부 span 이름: `bff.upstream`(API 호출), `bff.session_cookie`(인증 cookie 쓰기·지우기). Attribute는 operation, outcome, status class만 둔다.
 - device: `mobile`, `tablet`, `desktop`
 - environment: `local`, `preview`, `production`
 
-Raw pathname, query, hash, path parameter를 transaction name이나 tag로 사용하지 않는다. BFF operation은 route owner가 선언한 낮은 cardinality key만 사용한다.
+Raw pathname, query, hash, path parameter를 span·transaction 이름, span attribute, tag로 사용하지 않는다. BFF operation은 route owner가 선언한 낮은 cardinality key만 사용한다.
 
 ## 수집과 중복 방지
 
