@@ -1,14 +1,26 @@
-import { CircleAlert, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 // A notice box in the shadcn Alert shape (C-explore r4): an icon, a title line, an optional second line and
 // action. The tone is in the icon and, for danger, the title's color, never in color alone: each tone has its
-// own icon (danger a circled mark, caution a triangle, info an i).
-export type CalloutTone = 'danger' | 'caution' | 'info';
+// own icon (danger a circled mark, caution a triangle, positive a check, info an i).
+// A caution or a success (positive) also has a bright edge with a faint halo of the same color, so it reads as
+// a caution or as done at a glance (Owner C5-HF2): the login state that could not be confirmed and the changed
+// password show in this box at the same place above the form.
+export type CalloutTone = 'danger' | 'caution' | 'positive' | 'info';
 
 const look: Record<CalloutTone, { box: string; icon: LucideIcon; iconTone: string }> = {
   danger: { box: 'bg-danger-weak', icon: CircleAlert, iconTone: 'text-fg-danger' },
-  caution: { box: 'bg-caution-weak', icon: TriangleAlert, iconTone: 'text-fg-caution' },
+  caution: {
+    box: 'border border-caution-stroke bg-caution-weak ring-3 ring-caution-stroke/20',
+    icon: TriangleAlert,
+    iconTone: 'text-fg-caution',
+  },
+  positive: {
+    box: 'border border-positive-stroke bg-positive-weak ring-3 ring-positive-stroke/20',
+    icon: CircleCheck,
+    iconTone: 'text-fg-positive',
+  },
   info: {
     box: 'border border-stroke-subtle bg-layer-default',
     icon: Info,

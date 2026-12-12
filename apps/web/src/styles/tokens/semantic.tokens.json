@@ -110,6 +110,10 @@
       "$description": "Faint surface behind a caution.",
       "$value": "{primitive.color.amber.50}"
     },
+    "caution-stroke": {
+      "$description": "Edge of a caution notice, bright on purpose (Owner C5-HF2): the notice reads as a caution at a glance.",
+      "$value": "{primitive.color.amber.600}"
+    },
     "fg-positive": {
       "$description": "Text and icons of a passed check (a rule met, a nickname available).",
       "$value": "{primitive.color.green.750}"
@@ -117,6 +121,10 @@
     "positive-weak": {
       "$description": "Faint surface behind a passed check.",
       "$value": "{primitive.color.green.50}"
+    },
+    "positive-stroke": {
+      "$description": "Edge of a success notice, bright on purpose (Owner C5-HF2): the notice reads as done at a glance.",
+      "$value": "{primitive.color.green.600}"
     }
   },
   "text": {

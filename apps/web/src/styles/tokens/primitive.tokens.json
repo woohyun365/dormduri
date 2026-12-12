@@ -172,6 +172,14 @@
             "hex": "#fcd34d"
           }
         },
+        "600": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.8118, 0.4392, 0.0],
+            "alpha": 1,
+            "hex": "#cf7000"
+          }
+        },
         "700": {
           "$value": {
             "colorSpace": "srgb",
@@ -196,6 +204,14 @@
             "components": [0.9098, 0.9608, 0.9333],
             "alpha": 1,
             "hex": "#e8f5ee"
+          }
+        },
+        "600": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.0863, 0.6392, 0.2902],
+            "alpha": 1,
+            "hex": "#16a34a"
           }
         },
         "700": {

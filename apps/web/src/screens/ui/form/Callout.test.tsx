@@ -9,6 +9,7 @@ describe('Callout', () => {
       <>
         <Callout tone="danger" title="막힘" />
         <Callout tone="caution" title="주의" />
+        <Callout tone="positive" title="완료" />
         <Callout tone="info" title="안내" />
       </>,
     );
@@ -17,9 +18,26 @@ describe('Callout', () => {
     const icons = [...container.querySelectorAll('div > svg')].map((icon) =>
       [...icon.classList].find((name) => name.startsWith('lucide-') && name !== 'lucide'),
     );
-    expect(icons).toHaveLength(3);
+    expect(icons).toHaveLength(4);
     expect(icons.every(Boolean)).toBe(true);
-    expect(new Set(icons).size).toBe(3);
+    expect(new Set(icons).size).toBe(4);
+  });
+
+  // A caution and a success read at a glance by a bright edge of their own color (Owner C5-HF2); a failure keeps
+  // its faint surface.
+  it('draws a caution and a success with their own edge', () => {
+    render(
+      <>
+        <Callout tone="caution" role="status" title="주의" />
+        <Callout tone="positive" role="status" title="완료" />
+        <Callout tone="danger" role="alert" title="막힘" />
+      </>,
+    );
+
+    const [caution, positive] = screen.getAllByRole('status');
+    expect(caution).toHaveClass('border-caution-stroke');
+    expect(positive).toHaveClass('border-positive-stroke');
+    expect(screen.getByRole('alert').className).not.toMatch(/border-/);
   });
 
   it('reads the title, the detail and the action', () => {

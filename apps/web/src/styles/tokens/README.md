@@ -64,16 +64,17 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`            | 반전 면과 그 위 글자                                                        |
 | 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`, `fg-placeholder` | 그림 위 scrim과 글자, 캡처가 들어갈 자리                                    |
 | 창 단추      | `window-close`, `window-minimize`, `window-zoom`                   | 그린 브라우저 창의 macOS 창 단추. 상태 역할이 아니고 글자를 올리지 않습니다 |
-| 상태         | `fg-<상태>`, `<상태>-weak`, `danger-stroke·solid`, `fg-on-danger`  | 상태 글자, 옅은 면, 오류 칸 경계, 되돌릴 수 없는 행동 면과 그 위 글자       |
+| 상태         | `fg-<상태>`, `<상태>-weak·stroke`, `danger-solid`, `fg-on-danger`  | 상태 글자, 옅은 면, 칸·알림 경계, 되돌릴 수 없는 행동 면과 그 위 글자       |
 
 - 다크 문맥은 층·글자·선·브랜드 면·반전 띠·사진 자리·창 단추 값을 바꿉니다. 주 행동 면과 그 위 글자(`brand-solid`·`fg-on-brand`),
   형광펜 표시, 그림 위 글자는 두 문맥에서 같습니다.
 - 그림 속 묘사 색(형광펜 표시, 창 단추)은 UI 의미 역할과 이름을 나눕니다. 한 값을 두 쓰임이 나눠 쓰면 한쪽을 고칠 때 다른 화면이
   함께 바뀝니다.
 - 상태 역할은 인증 화면이 처음 보이며 더했습니다. `<상태>`는 막는 상태 `danger`(칸 오류·요청 실패), 막지 않는 주의 `caution`, 통과한
-  확인 `positive`입니다. 글자·옅은 면은 셋 모두, 칸 경계와 solid는 `danger`만 있습니다. 다른 상태의 solid가 필요한 화면이 대비 짝과
-  함께 더합니다. 신호등 채도를 피하고, 상태는 색만으로 전하지 않고 글·아이콘을 함께 둡니다. `danger-solid`·`fg-on-danger`는 두
-  문맥에서 같습니다.
+  확인 `positive`입니다. 글자·옅은 면·경계는 셋 모두, solid는 `danger`만 있습니다. 다른 상태의 solid가 필요한 화면이 대비 짝과
+  함께 더합니다. 신호등 채도를 피하고, 상태는 색만으로 전하지 않고 글·아이콘을 함께 둡니다. 예외는 주의·성공 알림 상자의 경계
+  (`caution-stroke`·`positive-stroke`)로, 한눈에 주의·완료로 읽히도록 선명한 색입니다(Owner C5-HF2). `danger-solid`·`fg-on-danger`는
+  두 문맥에서 같습니다.
 - OS 색 설정 따름: 인증·계정 화면 root는 `data-palette="auto"`와 `scheme-light-dark`(`color-scheme: light dark`)를 겁니다. CSS
   media 조건이라 script 없이 첫 그림부터 설정을 따르고, native control(select·scrollbar)도 같은 판입니다. auto는 page root에만
   겁니다. 다른 palette 문맥 안에 두면 라이트 설정에서 바깥 문맥 값이 남습니다. 그 안의 그림 면처럼 한 판으로 고정할 곳은 nestable
@@ -96,7 +97,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `fg-<상태>`                            | 세 층, 자기 `<상태>-weak`         | 4.5:1 |
 | `fg-neutral`                           | 세 `<상태>-weak`                  | 4.5:1 |
 | `fg-on-danger`                         | `danger-solid`                    | 4.5:1 |
-| `danger-stroke`                        | `layer-default`, `layer-basement` | 3:1   |
+| `<상태>-stroke`                        | `layer-default`, `layer-basement` | 3:1   |
 
 - `stroke-subtle`은 장식 구분선이라 기준이 없습니다. control 경계에는 `stroke-neutral`을 씁니다.
 - 그림·그라디언트·opacity·filter 위 글자는 axe가 판정하지 못하거나(incomplete) 잘못 판정합니다. 글자만 투명하게 한 캡처에서 글자

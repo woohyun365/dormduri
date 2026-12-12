@@ -424,7 +424,7 @@ describe('contrast pairs', () => {
     ['fg-on-media', 'media-scrim', 4.5],
     ['fg-placeholder', 'placeholder-fill', 4.5],
     // Status roles: their text on every layer and on their own faint surface, body text on that surface,
-    // the text on the danger fill, and an invalid field's edge against the page.
+    // the text on the danger fill, and the edges (an invalid field, a caution or success notice) against the page.
     ...['fg-danger', 'fg-caution', 'fg-positive'].flatMap((fg) =>
       layers.map((layer): [string, string, number] => [fg, layer, 4.5]),
     ),
@@ -437,11 +437,13 @@ describe('contrast pairs', () => {
       4.5,
     ]),
     ['fg-on-danger', 'danger-solid', 4.5],
-    ...['layer-default', 'layer-basement'].map((layer): [string, string, number] => [
-      'danger-stroke',
-      layer,
-      3,
-    ]),
+    ...['danger-stroke', 'caution-stroke', 'positive-stroke'].flatMap((stroke) =>
+      ['layer-default', 'layer-basement'].map((layer): [string, string, number] => [
+        stroke,
+        layer,
+        3,
+      ]),
+    ),
   ];
   const cases = palettes.flatMap((palette) =>
     pairs.map(([foreground, background, minimum]): [string, string, string, number] => [
@@ -453,7 +455,7 @@ describe('contrast pairs', () => {
   );
 
   it('covers every pair the plan defines', () => {
-    expect(pairs).toHaveLength(43);
+    expect(pairs).toHaveLength(47);
   });
 
   it('computes the WCAG contrast ratio', () => {

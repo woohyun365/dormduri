@@ -14,8 +14,14 @@ function CalloutTones() {
       />
       <Callout
         tone="caution"
-        title="비밀번호 처리가 잠시 지연되고 있어요."
-        detail="3초 뒤에 다시 시도해 주세요."
+        title="로그인이 잠시 지연되고 있어요."
+        detail="잠시 후 다시 시도해 주세요."
+      />
+      <Callout tone="caution" title="로그인 상태를 확인하지 못했어요." />
+      <Callout
+        tone="positive"
+        title="비밀번호가 변경됐어요"
+        detail="새 비밀번호로 다시 로그인해 주세요."
       />
       <Callout
         tone="info"
@@ -47,7 +53,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '알림 상자: 위험(form 결과·막힘), 주의, 안내. 종류는 색만이 아니라 아이콘으로도 구분되고, 위험은 제목 글자도 빨간색입니다. form 결과는 alert로 읽힙니다.',
+          '알림 상자: 위험(form 결과·막힘), 주의, 성공, 안내. 종류는 색만이 아니라 아이콘으로도 구분되고, 위험은 제목 글자도 빨간색입니다. 주의·성공은 한눈에 읽히도록 선명한 외곽선이 있습니다(Owner C5-HF2). form 결과는 alert로 읽힙니다.',
       },
     },
   },

@@ -45,8 +45,10 @@ const roleGroups: Array<{ title: string; roles: string[] }> = [
       'fg-on-danger',
       'fg-caution',
       'caution-weak',
+      'caution-stroke',
       'fg-positive',
       'positive-weak',
+      'positive-stroke',
     ],
   },
 ];
@@ -85,8 +87,10 @@ const swatchClassName: Record<string, string> = {
   'fg-on-danger': 'bg-fg-on-danger',
   'fg-caution': 'bg-fg-caution',
   'caution-weak': 'bg-caution-weak',
+  'caution-stroke': 'bg-caution-stroke',
   'fg-positive': 'bg-fg-positive',
   'positive-weak': 'bg-positive-weak',
+  'positive-stroke': 'bg-positive-stroke',
 };
 
 const layers = ['layer-basement', 'layer-default', 'layer-floating'];
@@ -123,11 +127,13 @@ const contrastPairs: Array<[string, string, number]> = [
     4.5,
   ]),
   ['fg-on-danger', 'danger-solid', 4.5],
-  ...['layer-default', 'layer-basement'].map((layer): [string, string, number] => [
-    'danger-stroke',
-    layer,
-    3,
-  ]),
+  ...['danger-stroke', 'caution-stroke', 'positive-stroke'].flatMap((stroke) =>
+    ['layer-default', 'layer-basement'].map((layer): [string, string, number] => [
+      stroke,
+      layer,
+      3,
+    ]),
+  ),
 ];
 
 type Rgb = [number, number, number];

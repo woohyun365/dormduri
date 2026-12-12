@@ -309,11 +309,17 @@
     "caution-weak": {
       "$value": "{primitive.color.dark.amber.950}"
     },
+    "caution-stroke": {
+      "$value": "{primitive.color.dark.amber.300}"
+    },
     "fg-positive": {
       "$value": "{primitive.color.dark.green.250}"
     },
     "positive-weak": {
       "$value": "{primitive.color.dark.green.950}"
+    },
+    "positive-stroke": {
+      "$value": "{primitive.color.dark.green.300}"
     }
   }
 }
