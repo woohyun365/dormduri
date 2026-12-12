@@ -35,6 +35,6 @@ export function injectSerializableConflicts(
       return result;
     }, options);
   };
-  vi.spyOn(prisma, '$transaction').mockImplementation(inject as never);
+  vi.spyOn(prisma, '$transaction').mockImplementation(inject);
   return () => seen;
 }
