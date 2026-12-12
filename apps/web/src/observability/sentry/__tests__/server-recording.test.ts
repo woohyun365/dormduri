@@ -246,21 +246,27 @@ describe('Sentry server SDK 기록', () => {
     await startServerSentry({ API_URL: originOf(api) });
     const { POST } = await import('@/app/api/auth/login/route');
 
+    const request = new NextRequest('http://localhost/api/auth/login?email=private-data', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-forwarded-for': '203.0.113.7',
+        Cookie: 'auth-token=secret',
+      },
+      body: JSON.stringify({
+        email: 'member@example.com',
+        password: 'secret-local1',
+        rememberMe: true,
+      }),
+    });
     const response = await nextRequest('/api/auth/login?email=private-data', async (root) => {
-      const result = await POST(
-        new NextRequest('http://localhost/api/auth/login?email=private-data', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-forwarded-for': '203.0.113.7',
-            Cookie: 'auth-token=secret',
-          },
-          body: JSON.stringify({
-            email: 'member@example.com',
-            password: 'secret-local1',
-            rememberMe: true,
-          }),
-        }),
+      // Next.js calls a route handler inside its own span, which is not sent.
+      const result = await Sentry.startSpan(
+        {
+          name: 'executing api route (app) /api/auth/login',
+          attributes: { 'next.span_type': 'AppRouteRouteHandlers.runHandler' },
+        },
+        () => POST(request),
       );
       root.setAttributes({ 'http.route': '/api/auth/login', 'http.status_code': result.status });
       return result;

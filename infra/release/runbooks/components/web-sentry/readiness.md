@@ -92,7 +92,7 @@
 - performance sample은 초기 `0.1` 사용
 - 최소 권한 upload token을 build step에만 주입
 - `SENTRY_RELEASE`와 `NEXT_PUBLIC_WEB_RELEASE` 일치
-- Sentry ingest origin을 CSP `connect-src`에 반영
+- 응답 header의 CSP `connect-src`가 Sentry ingest origin과 방문 통계 origin(`https://cloudflareinsights.com`)을 함께 허용하는지 확인. 값은 Sentry를 켠 build가 `apps/web/src/observability/sentry/csp.ts`로 만든다
 
 ### 4. Build artifact 검증
 
@@ -109,7 +109,7 @@ pnpm web:sentry:verify-build
 
 - Client synthetic unexpected exception 1건
 - Next.js server synthetic unexpected exception 1건
-- Performance transaction과 LCP/INP/CLS sample
+- 성능 표본 span(요청·BFF 내부)과 LCP/INP/CLS 값
 - 동일 release/environment/routeGroup 조회
 - Minified stack이 원본 file/line으로 symbolicate되는지 확인
 - 같은 Error가 중복 issue/event로 남지 않는지 확인

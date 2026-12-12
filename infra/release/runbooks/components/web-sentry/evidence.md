@@ -52,13 +52,13 @@ release의 최종 `GO`를 선언하지 않는다.
 
 ## Release·artifact evidence
 
-| Check                      | 확인 위치/명령                 | 합격 기준              | Evidence identifier | Decision |
-| -------------------------- | ------------------------------ | ---------------------- | ------------------- | -------- |
-| Public/server release 일치 | CI env identifier              | 같은 immutable release |                     | Pending  |
-| Source-map upload          | CI/Sentry release artifact     | upload 성공            |                     | Pending  |
-| Public source map          | `pnpm web:sentry:verify-build` | `.map` 0건             |                     | Pending  |
-| CI secret boundary         | artifact/image/log scan        | token·sentinel 0건     |                     | Pending  |
-| CSP                        | deployed response header       | ingest origin만 허용   |                     | Pending  |
+| Check                      | 확인 위치/명령                 | 합격 기준                                                                                                 | Evidence identifier | Decision |
+| -------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------- | ------------------- | -------- |
+| Public/server release 일치 | CI env identifier              | 같은 immutable release                                                                                    |                     | Pending  |
+| Source-map upload          | CI/Sentry release artifact     | upload 성공                                                                                               |                     | Pending  |
+| Public source map          | `pnpm web:sentry:verify-build` | `.map` 0건                                                                                                |                     | Pending  |
+| CI secret boundary         | artifact/image/log scan        | token·sentinel 0건                                                                                        |                     | Pending  |
+| CSP                        | deployed response header       | `connect-src`가 `'self'`, Sentry ingest origin, 방문 통계 origin(`https://cloudflareinsights.com`)만 허용 |                     | Pending  |
 
 ## Managed intake evidence
 
