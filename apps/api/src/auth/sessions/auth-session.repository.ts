@@ -18,6 +18,8 @@ const authenticatedSessionSelect = {
       id: true,
       email: true,
       kind: true,
+      status: true,
+      suspendedUntil: true,
       deletedAt: true,
       profileBasics: {
         select: { gender: true, campus: true },
@@ -44,6 +46,8 @@ const renewalSessionSelect = {
   user: {
     select: {
       deletedAt: true,
+      status: true,
+      suspendedUntil: true,
       displayIdentity: {
         select: { userId: true },
       },
@@ -65,7 +69,7 @@ type AuthSessionClient =
 /** Session issue writes the session and reads the reconsent gate with one client (AU-R156). */
 export type AuthSessionIssueClient = Pick<
   Prisma.TransactionClient,
-  'authSession' | 'legalDocumentVersion' | 'legalAcceptanceRecord'
+  'authSession' | 'userAccount' | 'legalDocumentVersion' | 'legalAcceptanceRecord'
 >;
 
 export interface AuthSessionCreateInput {

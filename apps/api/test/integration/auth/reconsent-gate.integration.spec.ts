@@ -305,4 +305,102 @@ describe('Reconsent gate HTTP boundaries', () => {
       await suite.prisma.authSession.findUniqueOrThrow({ where: { id: signedIn.sessionId } }),
     ).toMatchObject({ reconsentRequired: true, reconsentCheckAt: null });
   });
+
+  // Unattended synthetic accounts (deploy smoke and cron) pass the gate so a reconsent version does not fail them;
+  // the Owner check account stays behind it and consents like a member (catalog VO-15 node B part, D-AEV5).
+  const SYNTHETIC_KINDS = [
+    { kind: 'SYNTHETIC_UNATTENDED', held: false },
+    { kind: 'SYNTHETIC_OWNER_CHECK', held: true },
+  ] as const;
+
+  async function createSynthetic(email: string, kind: (typeof SYNTHETIC_KINDS)[number]['kind']) {
+    const account = await createMember(email);
+    const updated = await auth.adminQuery(
+      `UPDATE "UserAccount" SET "kind" = $2::"UserAccountKind" WHERE "id" = $1`,
+      [account.id, kind],
+    );
+    expect(updated).toBe(1);
+    return account;
+  }
+
+  async function expectHeld(accessToken: string, held: boolean) {
+    expect(Object.hasOwn(await sessionView(accessToken), 'reconsentRequired')).toBe(held);
+    const listed = await sessions.listSessions(accessToken);
+    if (held) {
+      expectRefused(listed);
+    } else {
+      expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+    }
+  }
+
+  it.each(SYNTHETIC_KINDS)(
+    'judges a $kind account by its kind at sign-in and renewal and records its sign-in',
+    async ({ kind, held }) => {
+      await publish([
+        ...FIRST_PUBLICATIONS,
+        {
+          id: TERMS_RECONSENT_ID,
+          kind: 'TERMS_OF_SERVICE',
+          noticeClass: 'GENERAL',
+          consentRequired: true,
+          effectiveInDays: -1,
+        },
+      ]);
+      const email = `gate-${kind.toLowerCase().replaceAll('_', '-')}@kangwon.ac.kr`;
+      const account = await createSynthetic(email, kind);
+
+      const login = await sessions.login(email).expect(200);
+      expect(login.body).toMatchObject({ success: true });
+      expect(Object.hasOwn(login.body as object, 'reconsentRequired')).toBe(held);
+      const signedIn = login.body as SignedIn;
+      await expectHeld(signedIn.accessToken, held);
+      const renewed = (await sessions.renew(signedIn.renewalToken).expect(200)).body as SignedIn;
+      await expectHeld(renewed.accessToken, held);
+
+      // Security monitoring keeps synthetic accounts: their sign-in is recorded as a member's is.
+      expect(
+        await suite.prisma.authSecurityEvent.count({
+          where: { type: 'LOGIN_SUCCESS', actorUserId: account.id, targetUserId: account.id },
+        }),
+      ).toBe(1);
+    },
+  );
+
+  it.each(SYNTHETIC_KINDS)(
+    'judges a $kind session by its kind when a reconsent version takes effect after sign-in',
+    async ({ kind, held }) => {
+      await publish([
+        ...FIRST_PUBLICATIONS,
+        {
+          id: TERMS_RECONSENT_ID,
+          kind: 'TERMS_OF_SERVICE',
+          noticeClass: 'GENERAL',
+          consentRequired: true,
+          effectiveInDays: 1,
+        },
+      ]);
+      const email = `gate-later-${kind.toLowerCase().replaceAll('_', '-')}@kangwon.ac.kr`;
+      await createSynthetic(email, kind);
+      const signedIn = await sessions.signIn(email);
+      await expectHeld(signedIn.accessToken, false);
+
+      // A day passes on the database clock, as in the member case above. An unattended session stored no check
+      // time at sign-in, so it gets a passed one too: the guard then reads the gate again for both kinds.
+      await auth.adminQuery(
+        `UPDATE "LegalDocumentVersion" SET "effectiveDate" = "effectiveDate" - 1 WHERE "id" = $1`,
+        [TERMS_RECONSENT_ID],
+      );
+      await auth.adminQuery(
+        `UPDATE "AuthSession" SET "reconsentCheckAt" = COALESCE("reconsentCheckAt", now()) - interval '1 day'
+         WHERE "id" = $1`,
+        [signedIn.sessionId],
+      );
+
+      await expectHeld(signedIn.accessToken, held);
+      // The read again stored its gate, which leaves no later check time.
+      expect(
+        await suite.prisma.authSession.findUniqueOrThrow({ where: { id: signedIn.sessionId } }),
+      ).toMatchObject({ reconsentRequired: held, reconsentCheckAt: null });
+    },
+  );
 });
