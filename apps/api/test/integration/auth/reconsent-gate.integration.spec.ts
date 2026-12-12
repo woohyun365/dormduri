@@ -384,20 +384,23 @@ describe('Reconsent gate HTTP boundaries', () => {
       const signedIn = await sessions.signIn(email);
       await expectHeld(signedIn.accessToken, false);
 
-      // A day passes on the database clock, as in the member case above.
+      // A day passes on the database clock, as in the member case above. An unattended session stored no check
+      // time at sign-in, so it gets a passed one too: the guard then reads the gate again for both kinds.
       await auth.adminQuery(
         `UPDATE "LegalDocumentVersion" SET "effectiveDate" = "effectiveDate" - 1 WHERE "id" = $1`,
         [TERMS_RECONSENT_ID],
       );
       await auth.adminQuery(
-        `UPDATE "AuthSession" SET "reconsentCheckAt" = "reconsentCheckAt" - interval '1 day' WHERE "id" = $1`,
+        `UPDATE "AuthSession" SET "reconsentCheckAt" = COALESCE("reconsentCheckAt", now()) - interval '1 day'
+         WHERE "id" = $1`,
         [signedIn.sessionId],
       );
 
       await expectHeld(signedIn.accessToken, held);
+      // The read again stored its gate, which leaves no later check time.
       expect(
         await suite.prisma.authSession.findUniqueOrThrow({ where: { id: signedIn.sessionId } }),
-      ).toMatchObject({ reconsentRequired: held });
+      ).toMatchObject({ reconsentRequired: held, reconsentCheckAt: null });
     },
   );
 });

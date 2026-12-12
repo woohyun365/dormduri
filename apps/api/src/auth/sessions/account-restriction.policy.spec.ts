@@ -1,3 +1,4 @@
+import type { UserAccountStatus } from '@repo/database/enums';
 import { describe, expect, it } from 'vitest';
 import { resolveAccountRestriction } from './account-restriction.policy.js';
 
@@ -32,5 +33,13 @@ describe('account restriction policy', () => {
       });
       expect(resolveAccountRestriction({ status: 'ACTIVE', suspendedUntil }, NOW)).toBeNull();
     }
+  });
+
+  it('fails closed on a status the judgment does not know instead of letting the account through', () => {
+    const unknownStatus = 'UNDER_REVIEW' as unknown as UserAccountStatus;
+
+    expect(() =>
+      resolveAccountRestriction({ status: unknownStatus, suspendedUntil: null }, NOW),
+    ).toThrow('Account status UNDER_REVIEW has no restriction judgment');
   });
 });

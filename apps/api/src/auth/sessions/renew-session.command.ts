@@ -59,7 +59,9 @@ export class RenewSessionCommand {
         parsedRenewalToken.sessionId,
       );
       const rejectedReason = resolveRenewalRejectionReason(session, databaseNow);
-      if (rejectedReason) {
+      // A restricted account keeps its session row (D-AST14), so its renewal token is still classified: reuse of an
+      // old token revokes the family as for any account (AU-R45).
+      if (rejectedReason && rejectedReason !== 'account_restricted') {
         return null;
       }
 
@@ -75,13 +77,18 @@ export class RenewSessionCommand {
         this.authSettings.renewalPreviousTokenGraceEnabled,
       );
 
-      if (tokenClassification === 'previous') {
-        return { kind: 'stale' as const };
-      }
-
       if (tokenClassification === 'unknown') {
         await this.repository.revokeSessionById(tx, session.id, databaseNow);
         return { kind: 'reused' as const };
+      }
+
+      // The current or the previous token of a restricted account is refused and the row stays (D-AST14).
+      if (rejectedReason) {
+        return null;
+      }
+
+      if (tokenClassification === 'previous') {
+        return { kind: 'stale' as const };
       }
 
       // Renewal reads the gate again, so a version that took effect since sign-in applies now (AU-R156).

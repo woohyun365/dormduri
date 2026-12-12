@@ -272,6 +272,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -354,6 +356,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2026-04-24T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -406,6 +410,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -452,6 +458,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -481,6 +489,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -509,6 +519,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -538,6 +550,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -559,6 +573,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2026-04-23T00:00:00.000Z'),
         revokedAt: null,
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: null,
           displayIdentity: { userId: 'user-1' },
         },
@@ -573,6 +589,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2099-04-30T00:00:00.000Z'),
         revokedAt: new Date('2026-04-22T00:00:00.000Z'),
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: null,
           displayIdentity: { userId: 'user-1' },
         },
@@ -587,6 +605,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2099-04-30T00:00:00.000Z'),
         revokedAt: null,
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: new Date('2026-04-22T00:00:00.000Z'),
           displayIdentity: { userId: 'user-1' },
         },
@@ -601,6 +621,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2099-04-30T00:00:00.000Z'),
         revokedAt: null,
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: null,
           displayIdentity: null,
         },

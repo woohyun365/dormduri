@@ -5,7 +5,7 @@ import {
   type GenericErrorResponse,
   type LoginResponse,
 } from '@repo/account-contract';
-import type { AccountRestriction } from '../sessions/account-restriction.policy.js';
+import type { ResolvedAccountRestriction } from '../sessions/account-restriction.policy.js';
 
 interface AuthFailureOptions {
   userActionable?: boolean;
@@ -150,7 +150,7 @@ export const authFailures = {
   },
 
   /** Only after the password matched (AU-R40·AU-R46); the screen says how to appeal. */
-  accountRestricted(restriction: AccountRestriction): LoginResponse {
+  accountRestricted(restriction: ResolvedAccountRestriction): LoginResponse {
     return {
       ...createFailure(AUTH_ACCOUNT_RESTRICTED_CODE, '이용이 제한된 계정이에요.', {
         userActionable: false,

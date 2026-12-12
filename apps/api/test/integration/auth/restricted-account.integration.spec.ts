@@ -18,7 +18,8 @@ const RESTRICTIONS: readonly { name: string; restriction: Restriction }[] = [
 
 // Suspended and banned accounts (authentication AU-R40·AU-R46, catalog VL-25): sign-in answers the restriction only to
 // the right password, and the account's sessions stop at session check, renewal and protected routes while the
-// suspension lasts by the database clock. The sessions are refused as they are read, not revoked.
+// suspension lasts by the database clock. The sessions are refused as they are read, not revoked; only an old renewal
+// token presented meanwhile is reuse and revokes its session (AU-R45).
 describe('Restricted account HTTP boundaries', () => {
   const suite = useIntegrationTestSuite('auth_restricted_account');
   const auth = createAuthHttpBoundary(suite);
@@ -179,6 +180,61 @@ describe('Restricted account HTTP boundaries', () => {
       expect((await sessions.renew(phone.renewalToken).expect(200)).body).toMatchObject({
         success: true,
       });
+    },
+  );
+
+  // The kept row still answers to renewal-token reuse (authentication AU-R45): an old token presented while the
+  // account is restricted revokes the family, and the current or previous token is only refused.
+  it.each(RESTRICTIONS)(
+    'treats an old renewal token presented while the account is $name as reuse and revokes the session',
+    async ({ restriction }) => {
+      const email = `restricted-reuse-${restriction.status.toLowerCase()}-${restriction.until}@kangwon.ac.kr`;
+      await sessions.createAccount(email);
+      const signedIn = await sessions.signIn(email);
+      const renewed = (await sessions.renew(signedIn.renewalToken).expect(200)).body as {
+        success: boolean;
+        renewalToken: string;
+      };
+      expect(renewed.success).toBe(true);
+      const account = await restrict(email, restriction.status, restriction.until);
+
+      async function setPreviousTokenValidUntil(validUntil: string) {
+        expect(
+          await auth.adminQuery(
+            `UPDATE "AuthSession" SET "previousRefreshTokenValidUntil" = ${validUntil} WHERE "id" = $1`,
+            [signedIn.sessionId],
+          ),
+        ).toBe(1);
+      }
+      const revokedSessions = () =>
+        suite.prisma.authSession.count({
+          where: { userId: account.id, revokedAt: { not: null } },
+        });
+
+      // Within the grace the previous token is refused like the current one, not answered as stale.
+      await setPreviousTokenValidUntil(`now() + interval '1 hour'`);
+      expect((await sessions.renew(signedIn.renewalToken).expect(200)).body).toMatchObject({
+        success: false,
+        code: 'AUTH_SESSION_RENEWAL_REQUIRED',
+      });
+      expect((await sessions.renew(renewed.renewalToken).expect(200)).body).toMatchObject({
+        success: false,
+        code: 'AUTH_SESSION_RENEWAL_REQUIRED',
+      });
+      expect(await revokedSessions()).toBe(0);
+
+      // Past the grace the first token is reuse: the session is revoked and the event recorded once.
+      await setPreviousTokenValidUntil(`now() - interval '1 second'`);
+      expect((await sessions.renew(signedIn.renewalToken).expect(200)).body).toMatchObject({
+        success: false,
+        code: 'AUTH_SESSION_RENEWAL_REUSED',
+      });
+      expect(await revokedSessions()).toBe(1);
+      expect(
+        await suite.prisma.authSecurityEvent.count({
+          where: { sessionId: signedIn.sessionId, type: 'SESSION_TOKEN_REUSE_DETECTED' },
+        }),
+      ).toBe(1);
     },
   );
 });
