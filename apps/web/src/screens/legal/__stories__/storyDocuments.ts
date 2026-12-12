@@ -237,6 +237,7 @@ export function firstVersionComparison(
 
 // Addresses the stories link to, for the Storybook-only address → story map (storyLinks.tsx).
 export const storyVersionKeys = {
+  privacyCurrent: privacyCurrent.viewing.versionKey,
   privacyPrevious: privacyPrevious.viewing.versionKey,
   privacyScheduled: privacyScheduledKey,
   termsScheduled: termsSampleKey,

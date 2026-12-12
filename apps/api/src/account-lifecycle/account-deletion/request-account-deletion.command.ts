@@ -2,6 +2,7 @@ import type {
   AccountDeletionRequestAccepted,
   RequestAccountDeletion,
 } from '@repo/account-contract';
+import type { AuthAddressRecordEraser } from '../../auth/application/auth-address-record-eraser.service.js';
 import type { AuthPasswordVerifier } from '../../auth/application/auth-password-verifier.service.js';
 import type {
   PrismaService,
@@ -41,6 +42,7 @@ interface RequestAccountDeletionCommandDeps {
   retentionWorkerPrisma: RetentionWorkerPrismaService;
   seasonsService: SeasonContextPort;
   passwordVerifier: Pick<AuthPasswordVerifier, 'verifyAccountPassword'>;
+  addressRecordEraser: Pick<AuthAddressRecordEraser, 'eraseInTransaction'>;
 }
 
 export function createRequestAccountDeletionCommand(deps: RequestAccountDeletionCommandDeps) {
@@ -107,10 +109,15 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
           metadata: buildAccountDeletionRetainedIdentityMetadata(),
         });
 
+        const authSubjectKey = await deps.addressRecordEraser.eraseInTransaction(
+          tx,
+          txUser.emailNormalized,
+        );
         await createDeletionArchiveJobsTx(tx, {
           retainedIdentityId: retained.id,
           userId: txUser.id,
           deletedAt: now,
+          authSubjectKey,
         });
 
         await revokeActiveAuthSessionsForDeletedUserTx(tx, {

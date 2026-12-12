@@ -558,6 +558,14 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'user update owner는 display/academic identity command에 transaction owner contract를 제공한다.',
   }),
   entry({
+    path: 'src/account-lifecycle/retention/auth-security-record-archive.handler.ts',
+    owner: 'account-lifecycle/retention',
+    coverageClass: 'retention-archive',
+    coverageRefs: ['test/integration/retention/withdrawn-member-auth-records.integration.spec.ts'],
+    rationale:
+      '탈퇴 회원의 보안 사건 묶음·session 이동은 vault 보관과 원천 행 삭제, job의 이메일 HMAC 제거를 묶음마다 atomic하게 한다.',
+  }),
+  entry({
     path: 'src/profiles/identity/retention/academic-identity-audit-archive.handler.ts',
     owner: 'profiles/identity-retention',
     coverageClass: 'retention-archive',

@@ -47,13 +47,17 @@ export default async function PrivacyPage({
     return <LegalUnavailableScreen kind={kind} />;
   }
 
-  // A page from the kept copy means the API did not answer: the comparison comes from the kept copy
-  // too, so the first response waits for the API at most once, not twice.
-  const comparison = await loadLegalVersionComparison(
-    kind,
-    result.data.viewing.versionKey,
-    ...(result.status === 'last-success' ? [{ lastSuccess: 'only' as const }] : []),
-  );
+  // Only a version address shows the articles that version changed; the document's own address links there from its
+  // version list (legal-basis LB-R10). A page from the kept copy means the API did not answer: the comparison comes
+  // from the kept copy too, so the first response waits for the API at most once, not twice.
+  const comparison =
+    version === undefined
+      ? undefined
+      : await loadLegalVersionComparison(
+          kind,
+          result.data.viewing.versionKey,
+          ...(result.status === 'last-success' ? [{ lastSuccess: 'only' as const }] : []),
+        );
   return (
     <LegalDocumentScreen
       page={result.data}
@@ -62,11 +66,7 @@ export default async function PrivacyPage({
           ? { kind: 'published' }
           : { kind: 'last-success', checkedAt: result.checkedAt }
       }
-      comparison={
-        comparison.status === 'published' || comparison.status === 'last-success'
-          ? comparison.data
-          : null
-      }
+      comparison={comparison && ('data' in comparison ? comparison.data : null)}
     />
   );
 }

@@ -1,16 +1,14 @@
-import type { LegalPublicationRefusal, LegalWithdrawalRefusal } from '@repo/shared/backoffice';
+import {
+  LEGAL_NOTICE_DAYS,
+  type LegalPublicationRefusal,
+  type LegalWithdrawalRefusal,
+} from '@repo/shared/backoffice';
 import {
   type LegalDocumentKind,
   type LegalNoticeClass,
   type LegalVersionKey,
 } from '@repo/legal-contract';
 import { legalEffectiveInstant, toLegalKstDate } from '@repo/legal-util';
-
-/** Days of notice before a version takes effect (legal-basis LB-R10). */
-export const LEGAL_NOTICE_DAYS: Readonly<Partial<Record<LegalNoticeClass, number>>> = {
-  GENERAL: 7,
-  SIGNIFICANT: 30,
-};
 
 /** A published version of one kind as the checks read it (dates are KST version keys). */
 export interface LegalPublishedVersionFact {
@@ -100,8 +98,9 @@ export function checkLegalPublication(input: {
       if (!published.some((version) => version.noticeClass === 'INITIAL')) {
         return refuse('first_publication_required');
       }
-      const days = LEGAL_NOTICE_DAYS[candidate.noticeClass] ?? 0;
-      if (candidate.effectiveDate < addDays(approvalDate, days)) {
+      if (
+        candidate.effectiveDate < addDays(approvalDate, LEGAL_NOTICE_DAYS[candidate.noticeClass])
+      ) {
         return refuse('notice_too_short');
       }
       const scheduled = published.some(

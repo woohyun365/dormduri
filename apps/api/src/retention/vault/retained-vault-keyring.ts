@@ -11,6 +11,7 @@ export const RETENTION_VAULT_KEY_PURPOSES = [
   'ACADEMIC_IDENTITY_AUDIT',
   'SEASON_PROFILE_HISTORY',
   'MATCH_HISTORY',
+  'AUTH_SECURITY_RECORD',
 ] as const;
 
 export type RetentionVaultKeyPurpose = (typeof RETENTION_VAULT_KEY_PURPOSES)[number];

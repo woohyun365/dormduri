@@ -211,14 +211,14 @@ export class AuthSessionRepository {
   findLogoutSessionByRenewalId(sessionId: string) {
     return this.prisma.authSession.findUnique({
       where: { id: sessionId },
-      select: { id: true, refreshTokenHash: true },
+      select: { id: true, userId: true, refreshTokenHash: true },
     });
   }
 
   findLogoutSessionByAccessTokenHash(tokenHash: string) {
     return this.prisma.authSession.findUnique({
       where: { sessionTokenHash: tokenHash },
-      select: { id: true },
+      select: { id: true, userId: true },
     });
   }
 

@@ -109,13 +109,11 @@ describe('legal routes', () => {
   });
 
   it.each(routes)('renders each load state on the new screen at $path (G-LU9)', async (route) => {
+    const { versionKey } = route.page.viewing;
     answer(route.page, route.comparison);
-    const shown = render(await route.Page(request()));
-    expect(loaders.loadLegalDocumentPage).toHaveBeenCalledWith(route.kind, undefined);
-    expect(loaders.loadLegalVersionComparison).toHaveBeenCalledWith(
-      route.kind,
-      route.page.viewing.versionKey,
-    );
+    const shown = render(await route.Page(request(versionKey)));
+    expect(loaders.loadLegalDocumentPage).toHaveBeenCalledWith(route.kind, versionKey);
+    expect(loaders.loadLegalVersionComparison).toHaveBeenCalledWith(route.kind, versionKey);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(route.page.viewing.title);
     const nav = screen.getByRole('navigation', { name: legalScreenCopy.documentNavLabel });
     expect(within(nav).getByRole('link', { name: legalDocumentNames[route.kind] })).toHaveAttribute(
@@ -126,14 +124,12 @@ describe('legal routes', () => {
     shown.unmount();
 
     answer(route.page, route.comparison, 'last-success');
-    const kept = render(await route.Page(request()));
+    const kept = render(await route.Page(request(versionKey)));
     // The page fell back to the kept copy, so the API did not answer: the comparison is read from the
     // kept copy only, and the first response does not wait for the API twice.
-    expect(loaders.loadLegalVersionComparison).toHaveBeenLastCalledWith(
-      route.kind,
-      route.page.viewing.versionKey,
-      { lastSuccess: 'only' },
-    );
+    expect(loaders.loadLegalVersionComparison).toHaveBeenLastCalledWith(route.kind, versionKey, {
+      lastSuccess: 'only',
+    });
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(route.page.viewing.title);
     const status = screen.getByText(legalScreenCopy.lastSuccessNotice).closest('[role="status"]');
     expect(status).toHaveTextContent(formatLegalCheckedAt(CHECKED_AT));
@@ -149,19 +145,29 @@ describe('legal routes', () => {
     expect(loaders.loadLegalVersionComparison).toHaveBeenCalledTimes(2);
   });
 
-  it('passes the version address to the loader and draws the comparison it answers', async () => {
-    answer(privacyPage, privacyComparison);
-    render(await PrivacyPage(request('2026-11-20')));
+  it.each(routes)(
+    'asks for the changed articles only at a version address of $path (LB-R10)',
+    async (route) => {
+      answer(route.page, route.comparison);
+      const atDocument = render(await route.Page(request()));
+      expect(loaders.loadLegalVersionComparison).not.toHaveBeenCalled();
+      expect(screen.queryByRole('region', { name: legalScreenCopy.comparisonTitle })).toBeNull();
+      atDocument.unmount();
 
-    expect(loaders.loadLegalDocumentPage).toHaveBeenCalledWith(PRIVACY, '2026-11-20');
-    expect(
-      screen.getByRole('region', { name: legalScreenCopy.comparisonTitle }),
-    ).toBeInTheDocument();
-  });
+      const { versionKey } = route.page.viewing;
+      render(await route.Page(request(versionKey)));
+      expect(loaders.loadLegalDocumentPage).toHaveBeenLastCalledWith(route.kind, versionKey);
+      expect(loaders.loadLegalVersionComparison).toHaveBeenCalledWith(route.kind, versionKey);
+      // The first version of a document changed no earlier version, so its address draws no comparison.
+      expect(
+        screen.queryAllByRole('region', { name: legalScreenCopy.comparisonTitle }),
+      ).toHaveLength(route.comparison.previousVersionKey === null ? 0 : 1);
+    },
+  );
 
   it('draws the comparison line, not a table, when the comparison cannot be read', async () => {
     answer(privacyPage, null);
-    render(await PrivacyPage(request()));
+    render(await PrivacyPage(request('2026-11-20')));
 
     expect(screen.getByRole('region', { name: legalScreenCopy.comparisonTitle })).toHaveTextContent(
       legalScreenCopy.comparisonUnavailable,

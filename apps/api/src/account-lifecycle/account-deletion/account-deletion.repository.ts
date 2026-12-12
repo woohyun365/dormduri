@@ -15,6 +15,7 @@ const accountDeletionUserSelect = {
 
 export const accountDeletionTransactionUserSelect = {
   id: true,
+  emailNormalized: true,
   deletedAt: true,
   displayIdentity: {
     select: {

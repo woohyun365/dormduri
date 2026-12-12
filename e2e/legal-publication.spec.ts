@@ -102,7 +102,7 @@ test('a privacy version the backoffice publishes is scheduled on the user Web', 
   await reader.goto('/privacy');
   const versions = reader.getByRole('region', { name: legalScreenCopy.versionsTitle });
   const scheduled = versions.getByRole('link', {
-    name: new RegExp(`^${labels.scheduled} .+ ${legalScreenCopy.viewVersionLabel}$`, 'u'),
+    name: new RegExp(`^${labels.scheduled} .+부터 ${legalScreenCopy.viewVersionLabel}$`, 'u'),
   });
   await expect(scheduled).toHaveAttribute('href', /^\/privacy\?version=\d{4}-\d{2}-\d{2}$/u);
   await reader.goto((await scheduled.getAttribute('href'))!);

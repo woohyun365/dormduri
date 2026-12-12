@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LegalBackofficeVersion, LegalDraft, LegalRequest } from '@repo/shared/backoffice';
+import { LEGAL_REFUSAL_LABELS } from '@/ui/labels';
 import type { LegalRequestDetail } from './legal-types';
 import { LegalRequestsScreen } from './LegalRequestsScreen';
 
@@ -277,9 +278,7 @@ describe('LegalRequestsScreen', () => {
     );
     renderScreen(detail({ check: { ok: false, reason: 'notice_too_short' } }));
     const region = screen.getByRole('region', { name: '게시 요청 · 개인정보 처리방침' });
-    expect(region).toHaveTextContent(
-      '시행일이 공지 기간보다 이릅니다. 일반은 승인일 + 7일, 중대는 승인일 + 30일부터입니다.',
-    );
+    expect(region).toHaveTextContent(LEGAL_REFUSAL_LABELS.notice_too_short);
     const decision = within(region).getByRole('form', { name: /결정$/u });
     await userEvent.click(
       within(decision).getByRole('checkbox', {

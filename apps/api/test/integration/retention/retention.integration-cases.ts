@@ -84,6 +84,10 @@ export function registerRetentionCases(
         key: Buffer.alloc(32, 15),
         keyVersion: 'match-history-integration-v1',
       }),
+      AUTH_SECURITY_RECORD: createRetentionVaultCipher({
+        key: Buffer.alloc(32, 17),
+        keyVersion: 'auth-record-integration-v1',
+      }),
     });
 
     beforeAll(async () => {
@@ -672,10 +676,11 @@ export function registerRetentionCases(
             retainedIdentityId: retainedIdentity.id,
             userId: 'user-a',
             deletedAt,
+            authSubjectKey: 'v1:integration-subject',
           }),
         );
 
-        expect(result.createdCount).toBe(5);
+        expect(result.createdCount).toBe(6);
 
         const jobs = await adminPrisma.archiveJob.findMany({
           where: { retainedIdentityId: retainedIdentity.id },
@@ -684,6 +689,7 @@ export function registerRetentionCases(
         expect(jobs.map((job) => job.target)).toEqual(
           expect.arrayContaining([
             'ACADEMIC_IDENTITY_AUDIT',
+            'AUTH_SECURITY_RECORD',
             'MATCH_HISTORY',
             'NICKNAME_AUDIT',
             'SEASON_PROFILE_HISTORY',
@@ -838,11 +844,13 @@ export function registerRetentionCases(
             retainedIdentityId: retainedIdentity.id,
             userId: 'user-a',
             deletedAt,
+            authSubjectKey: 'v1:integration-subject',
           }),
         );
 
         expect(Object.keys(targetHandlers.archiveHandlers()).sort()).toEqual([
           'ACADEMIC_IDENTITY_AUDIT',
+          'AUTH_SECURITY_RECORD',
           'MATCH_HISTORY',
           'NICKNAME_AUDIT',
           'SEASON_PROFILE_HISTORY',
@@ -855,7 +863,7 @@ export function registerRetentionCases(
           { keyring: retainedVaultKeyring },
         );
         expect(sweep.manualReviewCount).toBe(0);
-        expect(sweep.succeededCount).toBe(5);
+        expect(sweep.succeededCount).toBe(6);
 
         const nicknameEvent = await prisma.userDisplayIdentityNicknameChangeEvent.findUniqueOrThrow(
           {
@@ -1060,6 +1068,7 @@ export function registerRetentionCases(
             retainedIdentityId: retainedIdentityB.id,
             userId: 'user-b',
             deletedAt,
+            authSubjectKey: 'v1:integration-subject',
           }),
         );
 
@@ -1070,7 +1079,7 @@ export function registerRetentionCases(
           { keyring: retainedVaultKeyring },
         );
         expect(counterpartSweep.manualReviewCount).toBe(0);
-        expect(counterpartSweep.succeededCount).toBe(5);
+        expect(counterpartSweep.succeededCount).toBe(6);
 
         const allMatchLinks = await prisma.seasonMatchHistoryEntryRetentionLink.findMany({
           orderBy: [{ matchHistoryEntryId: 'asc' }, { subjectRole: 'asc' }],
@@ -1222,6 +1231,7 @@ export function registerRetentionCases(
             retainedIdentityId: retainedIdentity.id,
             userId: 'user-a',
             deletedAt,
+            authSubjectKey: 'v1:integration-subject',
           }),
         );
 

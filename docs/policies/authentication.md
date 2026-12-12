@@ -159,7 +159,7 @@
 ### 재동의 gate baseline
 
 - **AU-R156** 재동의 gate: 재동의를 빚진 회원([legal-basis.md LB-R11](./legal-basis.md)의 대기, 동의 기록이 없는 계정도 시행이 시작된 재동의 필요 판이 하나라도 있으면 대기)은 동의하기 전까지 사용자 API의 서비스 route를 쓰지 못한다.
-  - 로그인·가입·비밀번호 변경의 session 발급과 session 갱신이 Legal 대기 계산을 불러 session 행에 재동의 필요 여부와, 승인됐지만 아직 시행 전인 재동의 필요 판의 가장 이른 시행 시각을 적는다. 승인이 시행일 7일 이상 전이므로(LB-R10) 그 시각은 앞선 로그인·갱신 때 늘 알려져 있다.
+  - 로그인·가입·비밀번호 변경의 session 발급과 session 갱신이 Legal 대기 계산을 불러 session 행에 재동의 필요 여부와, 승인됐지만 아직 시행 전인 재동의 필요 판의 가장 이른 시행 시각을 적는다. 가입을 연 뒤에는 승인이 시행일 7일 이상 전이므로(LB-R10) 그 시각은 앞선 로그인·갱신 때 늘 알려져 있다. 가입을 열기 전에는 승인 다음 날 시행할 수 있지만 재동의할 회원이 없다.
   - 요청 시각이 적힌 시행 시각을 지나면 그 요청의 인증 단계가 대기 계산을 다시 불러 표시와 다음 시각을 고친다. 그래서 시행 시각 직전에 갱신한 session도 access token 수명을 기다리지 않고 시행 뒤 첫 요청부터 걸린다.
   - 전역 인증 guard는 표시된 session의 요청을 허용 목록 밖이면 403 `AUTH_RECONSENT_REQUIRED`로 거부한다. 허용 목록은 `GET /auth/session`, `POST /auth/logout`, `GET /api/legal/consents/pending`, `POST /api/legal/consents`, `POST /api/users/me/delete`이고, 인증 없이 도는 Public route(`POST /auth/renew-session` 포함)는 session을 읽지 않아 gate 밖이다.
   - 로그인 성공 응답과 `GET /auth/session`의 인증된 응답은 `reconsentRequired`로 재동의 필요를 알려 BFF·화면이 재동의 화면으로 보낸다.

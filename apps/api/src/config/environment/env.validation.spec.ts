@@ -31,6 +31,7 @@ function productionEnv(overrides: Record<string, string | undefined> = {}) {
     RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_ENCRYPTION_KEY_BASE64: validBase64Key,
     RETENTION_VAULT_SEASON_PROFILE_HISTORY_ENCRYPTION_KEY_BASE64: validBase64Key,
     RETENTION_VAULT_MATCH_HISTORY_ENCRYPTION_KEY_BASE64: validBase64Key,
+    RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64: validBase64Key,
     [ROOMMATE_SEARCH_CURSOR_HMAC_SECRET_ENV]: 'production-roommate-search-secret',
     [PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET_ENV]: 'production-profile-detail-secret',
     [CHAT_THREAD_LIST_CURSOR_HMAC_SECRET_ENV]: 'production-chat-thread-list-secret',

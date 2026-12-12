@@ -17,7 +17,6 @@ import {
   privacyScheduledPage,
   privacyWithScheduledPage,
   sectionKindPage,
-  termsComparison,
   termsPage,
   termsPreviousComparison,
   termsPreviousPage,
@@ -47,7 +46,6 @@ const meta = {
   args: {
     page: privacyPage,
     source: { kind: 'published' },
-    comparison: privacyComparison,
   },
 } satisfies Meta<typeof LegalDocumentScreen>;
 export default meta;
@@ -58,9 +56,13 @@ const lastConfirmed = { kind: 'last-success', checkedAt: STORY_CHECKED_AT } as c
 
 export const Privacy: Story = { name: '개인정보 처리방침' };
 
-export const Terms: Story = {
-  name: '이용약관',
-  args: { page: termsPage, comparison: termsComparison },
+export const Terms: Story = { name: '이용약관', args: { page: termsPage } };
+
+// Where '달라진 조항 보기' in the version list leads: the version's address ends with its changed articles.
+// The terms in force are the first version, so they have none.
+export const PrivacyOpenedChanges: Story = {
+  name: '처리방침 · 달라진 조항 열기',
+  args: { comparison: privacyComparison },
 };
 
 export const PrivacyLastConfirmed: Story = {
@@ -70,7 +72,7 @@ export const PrivacyLastConfirmed: Story = {
 
 export const TermsLastConfirmed: Story = {
   name: '이용약관 · 마지막으로 확인한 판',
-  args: { page: termsPage, comparison: termsComparison, source: lastConfirmed },
+  args: { page: termsPage, source: lastConfirmed },
 };
 
 export const PrivacyScheduled: Story = {
@@ -80,7 +82,7 @@ export const PrivacyScheduled: Story = {
 
 export const TermsScheduled: Story = {
   name: '이용약관 · 새 판 공지',
-  args: { page: termsWithScheduledPage, comparison: termsComparison },
+  args: { page: termsWithScheduledPage },
 };
 
 // Where '새 판 미리 보기' leads: the scheduled text with its status first and the comparison with the

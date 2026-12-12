@@ -219,6 +219,7 @@
       "{workspaceRoot}/renovate.json",
       "{workspaceRoot}/README.md",
       "{workspaceRoot}/docs/README.md",
+      "{workspaceRoot}/packages/shared/src/backoffice/legal/notice-period.ts",
       "{workspaceRoot}/.artifacts/README.md"
     ],
     "imageSurfaces": [
