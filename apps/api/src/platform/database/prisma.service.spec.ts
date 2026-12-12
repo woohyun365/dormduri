@@ -88,7 +88,9 @@ describe('PrismaService serializable transaction retry', () => {
       .mockRejectedValueOnce(makeSerializationConflict())
       .mockResolvedValueOnce('committed');
 
-    const result = harness.runSerializableTransaction(() => Promise.resolve('unused'));
+    const outcome = harness
+      .runSerializableTransaction(() => Promise.resolve('unused'))
+      .catch((error: unknown) => error);
 
     for (const [index, waitMs] of [25, 50, 100].entries()) {
       await vi.advanceTimersByTimeAsync(waitMs - 1);
@@ -96,7 +98,7 @@ describe('PrismaService serializable transaction retry', () => {
       await vi.advanceTimersByTimeAsync(1);
       expect(harness.$transaction).toHaveBeenCalledTimes(index + 2);
     }
-    await expect(result).resolves.toBe('committed');
+    await expect(outcome).resolves.toBe('committed');
   });
 
   it('retry 횟수를 소진하면 더 기다리지 않고 마지막 충돌을 cause로 둔 재시도 소진 오류를 던진다', async () => {
