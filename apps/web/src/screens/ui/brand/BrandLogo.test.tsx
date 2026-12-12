@@ -1,8 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { BrandLogo } from './BrandLogo';
-import { brandName } from './BrandLogoDrawing';
+import { BrandLogo, brandName } from './index';
 
 type ImageSource = string | { src: string };
 const srcOf = (src: ImageSource) => (typeof src === 'string' ? src : src.src);

@@ -3,7 +3,7 @@
 import { RotateCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import logoMark from '@/screens/ui/brand/art/logo-mark.png';
-import { BrandLogoDrawing } from '@/screens/ui/brand/BrandLogoDrawing';
+import { BrandLogoDrawing } from '@/screens/ui/brand/BrandLogo';
 import { paletteRootProps, type AuthPalette } from '@/screens/ui/form/authRoot';
 import moveInDawn from '@/screens/ui/frame/art/move-in-dawn-tall.webp';
 import { LogoBar } from '@/screens/ui/frame/LogoBar';
