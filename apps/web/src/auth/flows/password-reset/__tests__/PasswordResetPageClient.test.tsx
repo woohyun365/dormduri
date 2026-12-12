@@ -126,7 +126,6 @@ describe('PasswordResetPageClient', () => {
     // A check still running could answer late and set the cookies the reset just cleared.
     expect(cancelSessionCheck).toHaveBeenCalled();
     expect(title()).toHaveTextContent(passwordResetCompleteCopy.title);
-    expect(screen.getByText(passwordResetCompleteCopy.sessions)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: passwordResetCompleteCopy.login })).toHaveAttribute(
       'href',
       '/login?reset=success',

@@ -13,7 +13,6 @@ export function PasswordResetCompleteStep({ arrived = false }: { arrived?: boole
   const titleRef = useArrivalTitle(arrived);
   return (
     <FormColumn titleRef={titleRef} title={copy.title} description={copy.description}>
-      <p className="text-body-sm font-medium">{copy.sessions}</p>
       <Link href="/login?reset=success" replace className={primaryButton}>
         {copy.login}
       </Link>

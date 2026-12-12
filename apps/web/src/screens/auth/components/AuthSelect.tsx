@@ -341,7 +341,7 @@ function SelectSheet<Value extends string>({
       dismissOnOutside
       initialFocusRef={listRef}
     >
-      <div className="mt-auto flex max-h-full w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating">
+      <div className="mt-auto flex max-h-full w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area">
         <div className="flex items-center justify-between gap-4 border-b border-stroke-subtle py-2 pr-2 pl-5">
           <h2 id={titleId} className="text-body font-medium">
             {title}

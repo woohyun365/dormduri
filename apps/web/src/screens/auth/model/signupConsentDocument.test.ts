@@ -21,12 +21,15 @@ const { collectionDetails } = signupConsentCopy;
 // asks to tell (Personal Information Protection Act 15(2)) has to be the same in both, so a new version of the
 // document that says otherwise fails here first.
 describe('collection consent rows against the active consent document', () => {
-  it('lists every required item of the document and no other', () => {
+  it('lists every item of the document and no other: at signup, while using the service, made by it', () => {
     const table = sections.find((section) => section.type === 'table');
-    const required = table?.rows.find((row) => row.some((cell) => cell.includes('필수')));
-    const items = required?.find((cell) => cell.includes('이메일'));
+    const { items, whileUsing, automatic } = collectionDetails;
 
-    expect(items?.split(', ')).toEqual(collectionDetails.items.detail.split('·'));
+    expect(table?.rows.map((row) => row[1])).toEqual([
+      items.detail.replaceAll('·', ', '),
+      whileUsing.detail,
+      automatic.detail,
+    ]);
   });
 
   it('says the period and what is kept apart in the words of the document', () => {

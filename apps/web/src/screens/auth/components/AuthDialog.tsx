@@ -92,7 +92,7 @@ function DialogBox({
 }: DialogBoxProps & { id: string; corner?: ReactNode }) {
   return (
     <div
-      className={`mt-auto flex w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating md:my-auto md:rounded-sheet ${wide ? 'md:max-w-160' : 'md:max-w-100'}`}
+      className={`mt-auto flex w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area md:my-auto md:rounded-sheet md:pb-0 ${wide ? 'md:max-w-160' : 'md:max-w-100'}`}
     >
       <div className={`flex items-start justify-between gap-4 p-5 ${corner ? '' : 'pb-0'}`}>
         <div className="flex min-w-0 flex-col gap-1">

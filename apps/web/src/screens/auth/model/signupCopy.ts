@@ -58,6 +58,12 @@ export const signupConsentCopy = {
   collectionDetails: {
     purpose: { term: '목적', detail: '계정 생성, 룸메이트 탐색·매칭, 신고·문의 처리' },
     items: { term: '항목', detail: '이메일·비밀번호·닉네임·성별·캠퍼스·단과대·출생연도' },
+    whileUsing: {
+      term: '이용 중',
+      detail:
+        '시즌 프로필, 생활패턴, 룸메이트 조건, 매칭·채팅·신고 접수·검토 알림·문의·이의 신청 기록',
+    },
+    automatic: { term: '자동 생성', detail: '인증, 세션, 접속, 보안 처리 기록' },
     period: {
       term: '보유기간',
       detail: '회원 탈퇴 또는 처리 목적 달성 시 지체 없이 파기합니다.',

@@ -51,6 +51,5 @@ export const newPasswordResultCopy = {
 export const passwordResetCompleteCopy = {
   title: '비밀번호가 변경됐어요',
   description: '새 비밀번호로 다시 로그인해 주세요.',
-  sessions: '기존 로그인은 모두 종료됐어요.',
   login: '로그인하기',
 } as const;

@@ -436,6 +436,16 @@ export const AcademicMissing: Story = {
   },
 };
 const filledSchool = { ...typedSchool, collegeCode: 'CHUNCHEON_IT' } as const;
+export const AcademicReady: Story = {
+  name: '4 학교·기본 정보 · 모두 고름',
+  args: { children: academicStep({ values: filledSchool }) },
+};
+export const AcademicReadyLight: Story = {
+  ...AcademicReady,
+  name: '4 학교·기본 정보 · 모두 고름 · light',
+  args: { ...AcademicReady.args, palette: 'light' },
+};
+
 export const SubmitFailed: Story = {
   name: '4 학교·기본 정보 · 네트워크 실패',
   args: {
