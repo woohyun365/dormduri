@@ -73,6 +73,24 @@ Adapter import 예외는 `test/architecture/platform/http-transport-boundary.spe
 하나로 한정한다. Middleware/interceptor spec과 `platform/http/http-response-boundary.spec.ts`가 이벤트 횟수·close-only/실패
 정리·response header·요청별 async context를 검증한다.
 
+## Sentry 경계
+
+`sentry/`만 `@sentry/nestjs`를 import한다. `src/instrument.ts`가 다른 module보다 먼저 실려(`node --import`) DSN을 읽고, DSN이 없거나
+안전하게 읽지 못하면 SDK를 load하지 않은 채 API를 그대로 띄운다. SDK는 켠 뒤에 load된 module만 계측하므로 `instrument.ts`와
+`sentry/`의 시작 파일은 Nest를 load하는 module(`*.config.ts` 포함)을 import하지 않는다.
+
+- 오류: `ApiExceptionFilter`가 5xx로 답한 예외를 `reportServerError`로 넘긴다. 4xx는 보내지 않고, 보고가 실패해도 응답은 같다.
+  처리되지 않은 rejection과 exception은 SDK가 보낸 뒤 process를 종료 code 1로 끝낸다. `uncaughtException`·`unhandledRejection`
+  listener를 더하면 process가 끝나지 않으므로 두지 않는다.
+- 표본 span: HTTP 요청, Nest 단계, 밖으로 나가는 요청, Prisma 동작을 10% 표본으로 보낸다. 요청 이름은 위 route template이고
+  template이 없으면 method만 남긴다. `/health`, `/internal/metrics`, `/socket.io`와 요청 밖에서 시작한 일은 표본에서 뺀다.
+- 내용: 전송 직전에 event와 span을 허용 목록 field로 다시 만든다. 오류 메시지 원문, header, cookie, body, IP, query, path
+  parameter, SQL 문장과 값, local variable은 보내지 않는다. 기준은
+  [운영 관측 정책](../../../../../docs/policies/operational-observability.md) `OO-R4`가 소유한다.
+- Trace: 우리 조직 번호가 있는 trace header만 이어받고, 밖으로 나가는 요청에는 trace header를 붙이지 않는다.
+
+`sentry/sentry-recording.spec.ts`가 작은 API를 운영과 같은 순서로 새 process에 띄워 실제로 나가는 envelope을 검사한다.
+
 ## Metrics label policy
 
 허용 label은 bounded cardinality 값으로 제한한다.

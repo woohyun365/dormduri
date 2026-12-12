@@ -148,8 +148,9 @@ export async function forwardAuthRequest(
   options: AuthForwardOptions = {},
 ): Promise<AuthForwardResult> {
   const normalizedInitHeaders = normalizeHeaders(init?.headers);
+  const operation = resolveAuthOperation(path, options.operation);
   const measurement = startBffReliabilityMeasurement({
-    operation: resolveAuthOperation(path, options.operation),
+    operation,
     method,
     authenticated: typeof normalizedInitHeaders.Authorization === 'string',
     userAgent: normalizedInitHeaders['user-agent'],
@@ -180,6 +181,7 @@ export async function forwardAuthRequest(
   }
 
   const upstream = await sendBffUpstreamRequest({
+    operation,
     method,
     path,
     allowedPathPrefix: '/auth',

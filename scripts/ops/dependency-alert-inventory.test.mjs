@@ -173,12 +173,11 @@ test('retained security overrides and resolved lock entries keep the known vulne
       workspace,
       lockfile,
       minimumWorkspaceOverrides: {
-        // The Storybook docgen plugin 0.7 (^13.0.1) and the Sentry bundler plugins 10 (^13.0.6) admit
-        // only glob 13; 14.0.6 carries the GHSA-qxr8-q827-836c fix.
+        // The Storybook docgen plugin 0.7 (^13.0.1) admits only glob 13; 14.0.6 carries the
+        // GHSA-qxr8-q827-836c fix.
         '@joshwooding/vite-plugin-react-docgen-typescript>glob': '14.0.6',
         // @prisma/config pins effect exactly; 3.22.1 carries the GHSA-7589-6fvf-x4pw fix.
         '@prisma/config>effect': '3.22.1',
-        '@sentry/bundler-plugins>glob': '14.0.6',
         // @swc/cli 0.8.2 declares ^9.0.3, below the GHSA-g3hv-75wg-m249 fix (11.0.1); the Nest CLI and Nx
         // pin 11.0.9 and 11.0.8 exactly. 11.0.10 carries the GHSA-3924-r96c-gp9w fix (11.0.6 to 11.0.9).
         '@nestjs/cli>minimatch': '11.0.10',
@@ -202,7 +201,8 @@ test('retained security overrides and resolved lock entries keep the known vulne
         // socket.io 4.8.4 declares ~6.6.0; 6.6.12 carries the GHSA-v775-f652-7rv6 fix.
         'engine.io': '6.6.12',
         'fast-uri': '3.1.9',
-        // The two glob overrides above resolve 14.0.6, which also carries the GHSA-3g3m-2fjr-6pw4 fix.
+        // The glob override above and the Sentry bundler plugins (^14.0.6) resolve 14.0.6 or newer, which
+        // also carries the GHSA-3g3m-2fjr-6pw4 fix.
         glob: '14.0.6',
         // js-yaml has a conditional floor below: ESLint 10 dropped @eslint/eslintrc, its only parent.
         multer: '2.5.0',
