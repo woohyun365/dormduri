@@ -56,7 +56,7 @@ Signup은 아래 데이터를 생성하거나 저장하지 않는다.
 | `app/api/auth/verify-email-code`        | signup 이메일 인증 코드 확인 forward                                                                |
 | `app/api/auth/signup/validate-nickname` | 이메일 인증 grant가 있는 브라우저의 닉네임 형식·금칙어·현재 사용 가능 여부만 확인하는 BFF           |
 | `app/api/auth/signup`                   | shared `signupRequestSchema`로 body를 검증하고 allowlisted body만 upstream `/auth/signup`에 전달    |
-| `model/signup-request.mapper.ts`        | UI state를 shared `SignupRequest`로 변환하며 forbidden profile fields를 출력하지 않음               |
+| `@/screens/auth` `createSignupRequest`  | UI state를 shared `SignupRequest`로 변환하며 forbidden profile fields를 출력하지 않음               |
 
 `/api/auth/signup` 응답은 upstream access token을 JSON body에 노출하지 않고 auth cookie로만 설정한다.
 Signup BFF는 request body를 cast-only로 통과시키지 않고 shared schema parse guard를 사용한다.
@@ -92,12 +92,11 @@ API 실패는 사용자 문구 비교가 아니라 error code를 `retryable`, `v
 | `components/recovery/`              | 작성 중 이탈 확인 dialog                                                                                  |
 | `hooks/useSignupFlow.ts`            | reducer 기반 production flow controller와 API operation orchestration                                     |
 | `hooks/useSignupExitGuard.ts`       | 앱 내부 이탈 dialog와 browser beforeunload guard                                                          |
-| `model/signup-flow.*`               | step id/count와 production reducer transition 규칙                                                        |
+| `@/screens/auth` `model/signup*.ts` | step id/count와 reducer transition 규칙, 입력·실패 type, shared `SignupRequest` mapping                   |
 | `model/signup-academic-copy.ts`     | production과 Storybook이 공유하는 캠퍼스 운영 안내 문구                                                   |
 | `model/signup-failure-recovery.ts`  | API error code를 typed recovery state로 변환                                                              |
-| `model/signup-request.mapper.ts`    | shared `SignupRequest` mapping                                                                            |
 | `stories/fixtures/signup/`          | 단계·복구 flow별 production view adapter. 화면 문구와 레이아웃을 독립 복제하지 않음                       |
-| `__tests__/`, `model/__tests__/`    | flow, recovery, mapper, shell regression                                                                  |
+| `__tests__/`, `model/__tests__/`    | flow, recovery, shell regression(순수 규칙 test는 `@/screens/auth` model 옆)                              |
 | `components/__tests__/`             | step component interaction/accessibility regression                                                       |
 
 ## Verification map
@@ -111,10 +110,10 @@ API 실패는 사용자 문구 비교가 아니라 error code를 `retryable`, `v
   - typed field/retry/verification recovery
   - no `lifestyle`/`intro` submit
   - retry-after countdown integration
-- `signup-request.mapper.test.ts`
+- `@/screens/auth` model의 `signupRequest.test.ts`
   - shared `SignupRequest` 생성
   - forbidden profile fields 미출력
-- `signup-flow.reducer.test.ts`, `signup-flow.types.test.ts`
+- `@/screens/auth` model의 `signupFlow.test.ts`, `signupSteps.test.ts`
   - step bounds와 flow id consistency
 - `AccountCredentialsStep.test.tsx`, `AcademicIdentityStep.test.tsx`
   - 계정 정책 검증과 학교·기본 정보 required fields, current-year based birth year select

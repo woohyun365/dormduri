@@ -79,7 +79,8 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 
 ## 콘텐츠 규칙
 
-- 화면 문구와 접근성 이름은 `model/landingCopy.ts`에 둡니다. component에 글자를 직접 쓰지 않습니다. 같은 행동은 화면 어디서나 한
+- 화면 문구와 접근성 이름은 `model/landingCopy.ts`에 둡니다. 첫 화면 제목과 본문의 글자는 인증 화면의 그림 면과 함께 쓰는 원본
+  `src/screens/ui/model/serviceIntro.ts`입니다. component에 글자를 직접 쓰지 않습니다. 같은 행동은 화면 어디서나 한
   이름입니다(가입: "학교 이메일로 시작하기"). 헤더만 320·360px 폭 때문에 "시작하기"를 씁니다(Owner 예외).
 - 예시 화면과 예시 답(`model/demoData.ts`, 게시판 글 `examplePost`)은 예시라고 표시하고 실제 사용자 정보·점수·결과를 쓰지
   않습니다.

@@ -1,6 +1,5 @@
 import type { SignupResponse } from '@repo/account-contract';
-import type { SignupFailure, SignupRecoveryField } from './signup-recovery.types';
-import type { SignupStepId } from './signup-flow.types';
+import type { SignupFailure, SignupRecoveryField, SignupStepId } from '@/screens/auth';
 import { SIGNUP_FEEDBACK_COPY } from './signup-feedback.copy';
 
 const RECOVERY_FIELDS = new Set<SignupRecoveryField>([

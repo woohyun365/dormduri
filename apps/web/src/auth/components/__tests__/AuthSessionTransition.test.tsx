@@ -31,12 +31,12 @@ describe('AuthSessionTransition', () => {
     expect(screen.queryByText('로그인되어 있어요')).not.toBeInTheDocument();
   });
 
-  it('인증된 session은 main redirect 상태를 안내한다', () => {
+  it('인증된 session은 도착 화면 redirect 상태를 안내한다', () => {
     render(<AuthSessionTransition state="redirecting" />);
 
     expect(screen.getByRole('status')).toHaveAttribute('data-state', 'redirecting');
     expect(screen.getByRole('status')).toHaveTextContent('로그인되어 있어요');
-    expect(screen.getByRole('status')).toHaveTextContent('메인으로 이동하고 있어요.');
+    expect(screen.getByRole('status')).toHaveTextContent('계정 화면으로 이동하고 있어요.');
     expect(screen.queryByText('서비스 이용 흐름')).not.toBeInTheDocument();
   });
 });

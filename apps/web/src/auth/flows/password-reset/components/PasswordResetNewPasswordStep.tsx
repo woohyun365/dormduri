@@ -15,7 +15,7 @@ import {
   PASSWORD_MIN_LENGTH,
   validatePasswordStructure as validatePassword,
 } from '@repo/account-contract';
-import type { PasswordResetActionResult } from '../model/password-reset-flow.types';
+import type { PasswordResetActionResult } from '@/screens/auth';
 import { PASSWORD_RESET_COPY } from '../model/password-reset-copy';
 
 interface PasswordResetNewPasswordStepProps {

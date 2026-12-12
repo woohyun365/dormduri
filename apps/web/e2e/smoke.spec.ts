@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { loginCopy } from '@/screens/auth/model/loginCopy';
+import { serviceIndependentNotice } from '@/screens/ui/model/serviceNotices';
 
 test.describe('Web smoke', () => {
   test.beforeEach(async ({ page }) => {
@@ -42,16 +44,48 @@ test.describe('Web smoke', () => {
   test('로그인 화면의 핵심 폼 컨트롤을 렌더링한다', async ({ page }) => {
     await page.goto('/login');
 
-    await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: '이메일' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: '비밀번호' })).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: '로그인 유지(최대 7일)' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '로그인' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '비밀번호 찾기' })).toBeVisible();
-    await expect(page.getByRole('button', { name: '이메일로 회원가입' })).toBeVisible();
     await expect(
-      page.locator('p:visible').filter({ hasText: /강원대학교.*독립 운영 서비스/ }),
+      page.getByRole('heading', { level: 1, name: loginCopy.title, exact: true }),
     ).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: loginCopy.emailLabel, exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: loginCopy.passwordLabel, exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: loginCopy.keepSignedIn })).toBeVisible();
+    await expect(page.getByRole('button', { name: loginCopy.submit, exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: loginCopy.findPassword })).toHaveAttribute(
+      'href',
+      '/password-reset',
+    );
+    await expect(page.getByRole('link', { name: loginCopy.signup })).toHaveAttribute(
+      'href',
+      '/signup',
+    );
+    await expect(page.getByText(serviceIndependentNotice)).toBeVisible();
+  });
+
+  // The first HTML stays as the server sent it, as on a slow network before the script arrives.
+  test.describe('script가 붙기 전 로그인 화면', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('입력과 제출을 받지 않아 비밀번호가 주소에 남지 않는다', async ({ page }) => {
+      await page.goto('/login');
+      await expect(
+        page.getByRole('heading', { level: 1, name: loginCopy.title, exact: true }),
+      ).toBeVisible();
+
+      const password = page.locator('input[name="password"]');
+      const box = await password.boundingBox();
+      if (!box) throw new Error('password field has no box');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.keyboard.type('typed-before-script');
+      await page.keyboard.press('Enter');
+
+      await expect(password).toHaveValue('');
+      await expect(page).toHaveURL('/login');
+    });
   });
 
   test('회원가입 화면의 이메일 인증 시작점을 렌더링한다', async ({ page }) => {
@@ -78,10 +112,18 @@ test.describe('Web smoke', () => {
     await expect(page.getByText(/가입된 계정/)).toHaveCount(0);
   });
 
-  test('비로그인 사용자의 보호 라우트 접근은 로그인으로 리다이렉트한다', async ({ page }) => {
-    await page.goto('/main');
+  for (const protectedPath of ['/main', '/account']) {
+    test(`비로그인 사용자의 보호 라우트 ${protectedPath} 접근은 돌아올 화면을 next에 담아 로그인으로 리다이렉트한다`, async ({
+      page,
+    }) => {
+      await page.goto(protectedPath);
 
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
-  });
+      await expect(page).toHaveURL(
+        `/login?${new URLSearchParams({ next: protectedPath }).toString()}`,
+      );
+      await expect(
+        page.getByRole('heading', { level: 1, name: loginCopy.title, exact: true }),
+      ).toBeVisible();
+    });
+  }
 });

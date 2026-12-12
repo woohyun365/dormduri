@@ -49,7 +49,7 @@ export const AuthenticatedRedirect: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('status')).toHaveAttribute('data-state', 'redirecting');
     await expect(canvas.getByText('로그인되어 있어요')).toBeVisible();
-    await expect(canvas.getByText('메인으로 이동하고 있어요.')).toBeVisible();
+    await expect(canvas.getByText('계정 화면으로 이동하고 있어요.')).toBeVisible();
     await expect(canvas.queryByLabelText('학교 이메일')).not.toBeInTheDocument();
   },
 };

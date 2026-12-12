@@ -5,10 +5,13 @@ import { authApi } from '@/auth/api';
 import { AUTH_VERIFICATION_GRANT_TTL_SECONDS } from '@repo/account-contract';
 import type { LegalConsentData } from '../components/LegalConsentStep';
 import { createNetworkSignupFailure, mapSignupFailure } from '../model/signup-failure-recovery';
-import { initialSignupFlowState, signupFlowReducer } from '../model/signup-flow.reducer';
-import { getSignupStepProgress } from '../model/signup-flow.types';
-import { createSignupRequest } from '../model/signup-request.mapper';
-import type { SignupAccountData } from '../model/signup-account.types';
+import {
+  createSignupRequest,
+  getSignupStepProgress,
+  initialSignupFlowState,
+  type SignupAccountData,
+  signupFlowReducer,
+} from '@/screens/auth';
 
 const EMPTY_LEGAL_CONSENT: LegalConsentData = {
   agreeAge: false,

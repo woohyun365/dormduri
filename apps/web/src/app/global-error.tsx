@@ -1,8 +1,14 @@
 'use client';
 
 import { useEffect } from 'react';
-import { ErrorRecoveryView } from '@/observability/operational/ErrorRecoveryView';
 import { recordClientRuntimeError } from '@/observability/operational/client-runtime';
+import { ErrorScreen, errorCopy, reloadPage } from '@/screens/error';
+import { fontVariablesClassName } from '@/styles/fonts';
+import { SITE_NAME } from './metadata';
+// This file replaces the root layout when it shows and does not get the root layout's styles and fonts (Next.js
+// error file convention, "Global Error"), so it brings the same global styles and font variables itself.
+import './globals.css';
+import '../styles/knu.css';
 
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
@@ -25,13 +31,15 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
       recoveryAction: 'reload',
       recoveryOutcome: 'unknown',
     });
-    window.location.reload();
+    reloadPage();
   };
 
+  // metadata exports do not apply here, so the tab title is a React title element.
   return (
-    <html lang="ko">
-      <body>
-        <ErrorRecoveryView onRecover={handleReload} scope="global" />
+    <html lang="ko" className={fontVariablesClassName}>
+      <body className="antialiased">
+        <title>{`${SITE_NAME} | ${errorCopy.global.title}`}</title>
+        <ErrorScreen onReload={handleReload} scope="global" />
       </body>
     </html>
   );

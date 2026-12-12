@@ -1,0 +1,96 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { passwordVisibilityCopy } from '../model/formCopy';
+import { FormField } from './FormField';
+
+function Controlled(props: Omit<Parameters<typeof FormField>[0], 'value' | 'onChange'>) {
+  const [value, setValue] = useState('');
+  return <FormField {...props} value={value} onChange={setValue} />;
+}
+
+describe('FormField', () => {
+  it('ties the error and the hint to the field', () => {
+    render(
+      <FormField
+        label="이메일"
+        type="email"
+        value=""
+        onChange={vi.fn()}
+        error="이메일을 입력해주세요."
+        hint="학교 이메일을 써요."
+      />,
+    );
+
+    const field = screen.getByRole('textbox', { name: '이메일' });
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription('이메일을 입력해주세요. 학교 이메일을 써요.');
+  });
+
+  it('is not invalid without an error and reads a passed check', () => {
+    render(<FormField label="닉네임" value="돔두리" onChange={vi.fn()} done="사용할 수 있어요." />);
+
+    const field = screen.getByRole('textbox', { name: '닉네임' });
+    expect(field).toBeValid();
+    expect(field).toHaveAccessibleDescription('사용할 수 있어요.');
+  });
+
+  it('adds the description ids the screen passes', () => {
+    render(
+      <>
+        <FormField
+          label="새 비밀번호"
+          type="password"
+          value=""
+          onChange={vi.fn()}
+          describedBy="rules"
+        />
+        <p id="rules">비밀번호 조건</p>
+      </>,
+    );
+
+    expect(screen.getByLabelText('새 비밀번호')).toHaveAccessibleDescription('비밀번호 조건');
+  });
+
+  it('shows and hides a password with a named button', () => {
+    render(<Controlled label="비밀번호" type="password" autoComplete="current-password" />);
+
+    const field = screen.getByLabelText('비밀번호');
+    expect(field).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: passwordVisibilityCopy.show }));
+    expect(field).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: passwordVisibilityCopy.hide }));
+    expect(field).toHaveAttribute('type', 'password');
+  });
+
+  it('keeps the show button off while the field is off', () => {
+    render(
+      <FormField label="비밀번호" type="password" value="secret" onChange={vi.fn()} disabled />,
+    );
+
+    expect(screen.getByRole('button', { name: passwordVisibilityCopy.show })).toBeDisabled();
+  });
+
+  // Password managers save and fill the field, and a pasted password goes in.
+  it('lets a password manager fill and paste into a password field', () => {
+    render(
+      <Controlled
+        label="새 비밀번호"
+        type="password"
+        name="new-password"
+        autoComplete="new-password"
+      />,
+    );
+
+    const field = screen.getByLabelText('새 비밀번호');
+    expect(field).toHaveAttribute('autocomplete', 'new-password');
+    expect(field).toHaveAttribute('name', 'new-password');
+    expect(field).toHaveAttribute('autocapitalize', 'none');
+    expect(field).toHaveAttribute('spellcheck', 'false');
+    const paste = new Event('paste', { bubbles: true, cancelable: true });
+    field.dispatchEvent(paste);
+    expect(paste.defaultPrevented).toBe(false);
+    fireEvent.change(field, { target: { value: 'pasted-password-123' } });
+    expect(field).toHaveValue('pasted-password-123');
+  });
+});

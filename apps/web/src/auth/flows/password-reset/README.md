@@ -37,15 +37,14 @@ HttpOnly reset grant, and then hands the user off to `/login?reset=success`.
 | `components/PasswordResetStatusAlert.tsx`         | Password-reset copy, countdown, focus, and restart-action adapter.                      |
 | `hooks/usePasswordResetFlow.ts`                   | Discriminated state orchestration, cancellation, TTL, and routing.                      |
 | `hooks/usePasswordResetCooldown.ts`               | Shared countdown adapter for code expiry and retry-after.                               |
-| `model/password-reset-flow.*`                     | Feature-local state/action/result contracts and reducer.                                |
+| `@/screens/auth` `model/passwordReset*.ts`        | State/action/result contracts, reducer, retry-after and restart-required mapping.       |
 | `model/password-reset-copy.ts`                    | Password-reset-owned page, action, status, and accessibility copy.                      |
-| `model/password-reset-error.mapper.ts`            | Retry-after and restart-required mapping.                                               |
 
 ## UX and security invariants
 
 - Reset request/verify responses remain account-existence neutral.
 - Session checking completes before the recovery form is exposed. An authenticated session is
-  redirected to `/main`; only unauthenticated and recoverable session-unavailable states may enter
+  redirected to the arrival screen (`AUTH_ARRIVAL_PATH`, `@/screens/auth`); only unauthenticated and recoverable session-unavailable states may enter
   the public reset flow.
 - Session-unavailable never implies logout. It keeps password reset available with an explicit
   session retry action.
@@ -88,7 +87,7 @@ until the user selects `다음 단계`; Step 2 then shows the shared verified-sc
   `src/auth/api/__tests__/auth-api.client.test.ts`
 - Page flow, cancellation, focus, and feedback: `src/auth/flows/password-reset/__tests__/PasswordReset.test.tsx`
 - New-password field behavior: `components/__tests__/PasswordResetNewPasswordStep.test.tsx`
-- State invariants: `model/__tests__/password-reset-flow.reducer.test.ts`
+- State invariants: `src/screens/auth/model/passwordResetFlow.test.ts`
 - Storage/history boundary: `model/__tests__/password-reset-storage.guard.test.ts`
 - Story composition: `src/auth/stories/password-reset/*.stories.tsx`
 

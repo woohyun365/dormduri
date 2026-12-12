@@ -1,17 +1,18 @@
-import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import LoginPageClient from '../LoginPageClient';
+import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
+import { AUTH_ARRIVAL_PATH, loginCopy } from '@/screens/auth';
+import LoginPageClient, { LoginPageFallback } from '../LoginPageClient';
 
 const mockReplace = vi.fn();
-const mockPush = vi.fn();
 let nextTarget: string | null = null;
 let resetStatus: string | null = null;
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: mockReplace, push: mockPush }),
+  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
   useSearchParams: () => ({
     get: (key: string) => {
       if (key === 'next') return nextTarget;
@@ -21,248 +22,310 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
+type ImageSource = string | { src: string };
+const srcOf = (src: ImageSource) => (typeof src === 'string' ? src : src.src);
+
 vi.mock('next/image', () => ({
-  // eslint-disable-next-line jsx-a11y/alt-text, @next/next/no-img-element
-  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => <img {...props} />,
-  getImageProps: ({ src, alt }: { src: string | { src: string }; alt: string }) => ({
-    props: { src: typeof src === 'string' ? src : src.src, alt },
+  default: ({
+    src,
+    alt,
+    className,
+  }: Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & { src: ImageSource }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={srcOf(src)} alt={alt} className={className} />
+  ),
+  getImageProps: ({ src, alt }: { src: ImageSource; alt: string }) => ({
+    props: { src: srcOf(src), alt },
   }),
 }));
 
-vi.mock('next/link', () => ({
-  default: ({
-    children,
-    ...props
-  }: React.PropsWithChildren<React.AnchorHTMLAttributes<HTMLAnchorElement>>) => (
-    <a {...props}>{children}</a>
-  ),
-}));
-
-vi.mock('lucide-react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('lucide-react')>();
-
-  return {
-    ...actual,
-    Mail: () => <span data-testid="icon-mail" />,
-    Lock: () => <span data-testid="icon-lock" />,
-    AlertCircle: () => <span data-testid="icon-alert" />,
-    Timer: () => <span data-testid="icon-timer" />,
-    Eye: () => <span data-testid="icon-eye" />,
-    EyeOff: () => <span data-testid="icon-eye-off" />,
-    Check: () => <span data-testid="icon-check-mark" />,
-    CheckCircle: () => <span data-testid="icon-check-circle" />,
-    WifiOff: () => <span data-testid="icon-wifi-off" />,
-  };
-});
-
 vi.mock('@/auth/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/auth/hooks')>();
-
-  return {
-    ...actual,
-    useRedirectIfAuthenticated: vi.fn(() => ({
-      isReadyToRender: true,
-      sessionStatus: 'unauthenticated',
-      retrySession: vi.fn(),
-    })),
-  };
+  return { ...actual, useRedirectIfAuthenticated: vi.fn() };
 });
 
 vi.mock('@/auth/api', () => ({
-  authApi: {
-    login: vi.fn(),
-  },
+  authApi: { login: vi.fn(), logout: vi.fn() },
 }));
 
 const mockRedirectHook = vi.mocked(useRedirectIfAuthenticated);
 const mockLogin = vi.mocked(authApi.login);
+const mockLogout = vi.mocked(authApi.logout);
+const retrySession = vi.fn();
+const cancelSessionCheck = vi.fn();
 
+function sessionIs(sessionStatus: ReturnType<typeof useRedirectIfAuthenticated>['sessionStatus']) {
+  mockRedirectHook.mockReturnValue({
+    isReadyToRender: sessionStatus === 'unauthenticated' || sessionStatus === 'unavailable',
+    sessionStatus,
+    retrySession,
+    cancelSessionCheck,
+  });
+}
+
+const emailField = () => screen.getByLabelText(loginCopy.emailLabel);
+const passwordField = () => screen.getByLabelText(loginCopy.passwordLabel);
+const submitButton = () => screen.getByRole('button', { name: /로그인|계정 잠금 중/ });
+
+async function submitWith(email: string, password: string) {
+  fireEvent.change(emailField(), { target: { value: email } });
+  fireEvent.change(passwordField(), { target: { value: password } });
+  await act(async () => {
+    fireEvent.click(submitButton());
+  });
+}
+
+// The login page's controller: the session check, the form hook and the address decide what the login screen
+// (src/screens/auth/components/LoginScreen.tsx) draws. Each case names the behavior it keeps.
 describe('LoginPageClient', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     nextTarget = null;
     resetStatus = null;
+    sessionIs('unauthenticated');
     mockLogin.mockResolvedValue({ success: true });
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.restoreAllMocks();
-    mockReplace.mockClear();
-    mockPush.mockClear();
+    vi.clearAllMocks();
   });
 
-  it('session loading이면 card와 preview 없이 확인 상태를 렌더링한다', () => {
-    mockRedirectHook.mockReturnValueOnce({
-      isReadyToRender: false,
-      sessionStatus: 'loading',
-      retrySession: vi.fn(),
-    });
-
+  it('shows the form while the session is checked, so a member who is not signed in can start at once', () => {
+    sessionIs('loading');
     render(<LoginPageClient />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('로그인 상태를 확인하고 있어요');
-    expect(screen.getByRole('status')).toHaveTextContent('잠시만 기다려 주세요.');
-    expect(screen.queryByLabelText('이메일')).not.toBeInTheDocument();
-    expect(screen.queryByText('서비스 이용 흐름')).not.toBeInTheDocument();
+    expect(emailField()).toBeEnabled();
+    expect(submitButton()).toBeEnabled();
   });
 
-  it('authenticated session이면 card와 preview 없이 main 이동 상태를 렌더링한다', () => {
-    mockRedirectHook.mockReturnValueOnce({
-      isReadyToRender: false,
-      sessionStatus: 'authenticated',
-      retrySession: vi.fn(),
-    });
+  it('the first server HTML is the same screen with a form that takes no input yet', () => {
+    const { container, rerender } = render(<LoginPageFallback />);
+    expect(screen.getByRole('heading', { level: 1, name: loginCopy.title })).toBeInTheDocument();
+    expect(container.querySelector('form')).toHaveAttribute('inert');
 
-    render(<LoginPageClient />);
-
-    expect(screen.getByRole('status')).toHaveAttribute('data-state', 'redirecting');
-    expect(screen.getByRole('status')).toHaveTextContent('로그인되어 있어요');
-    expect(screen.getByRole('status')).toHaveTextContent('메인으로 이동하고 있어요.');
-    expect(screen.queryByLabelText('이메일')).not.toBeInTheDocument();
-    expect(screen.queryByText('서비스 이용 흐름')).not.toBeInTheDocument();
+    rerender(<LoginPageClient />);
+    expect(container.querySelector('form')).not.toHaveAttribute('inert');
   });
 
-  it('로그인 폼을 렌더링한다', () => {
-    render(<LoginPageClient />);
-
-    expect(screen.getByLabelText('이메일')).toBeInTheDocument();
-    expect(screen.getByLabelText('비밀번호')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '로그인' })).toBeInTheDocument();
-  });
-
-  it('session unavailable이어도 로그인 폼과 다시 확인 안내를 함께 표시한다', () => {
-    const retrySession = vi.fn();
-    mockRedirectHook.mockReturnValueOnce({
-      isReadyToRender: true,
-      sessionStatus: 'unavailable',
-      retrySession,
-    });
-
-    render(<LoginPageClient />);
-
-    expect(screen.getByLabelText('이메일')).toBeInTheDocument();
-    const status = screen.getByRole('status');
-    expect(status).toHaveTextContent('로그인 상태를 확인하지 못했어요');
-    expect(status).toHaveTextContent('로그인은 그대로 진행할 수 있어요.');
-    expect(status.closest('form')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '다시 확인' }));
-    expect(retrySession).toHaveBeenCalledTimes(1);
-  });
-
-  it('reset=success query가 있으면 비밀번호 변경 후 재로그인 안내를 표시한다', () => {
-    resetStatus = 'success';
-
-    render(<LoginPageClient />);
-
-    const status = screen.getByRole('status');
-    expect(status).toHaveTextContent('비밀번호가 변경됐어요');
-    expect(status).toHaveTextContent('새 비밀번호로 다시 로그인해 주세요.');
-    expect(status.closest('form')).toBeInTheDocument();
-  });
-
-  it('허용되지 않은 reset query는 로그인 route status로 표시하지 않는다', () => {
-    resetStatus = 'unknown';
-
-    render(<LoginPageClient />);
-
-    expect(screen.queryByText('비밀번호가 변경됐어요')).not.toBeInTheDocument();
-  });
-
-  it('빈 필드 제출 시 유효성 검사 에러를 표시한다', async () => {
+  // A late answer of the check can renew or clear the auth cookies, undoing the ones the login just set.
+  it('cuts a session check still running when it sends the login, and only then', async () => {
+    sessionIs('loading');
     render(<LoginPageClient />);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+      fireEvent.click(submitButton());
+    });
+    expect(cancelSessionCheck).not.toHaveBeenCalled();
+
+    await submitWith('student@kangwon.ac.kr', 'password123');
+    expect(cancelSessionCheck).toHaveBeenCalledTimes(1);
+    expect(cancelSessionCheck.mock.invocationCallOrder[0]).toBeLessThan(
+      mockLogin.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('a member already signed in sees the form held while the session hook leaves for the arrival screen', () => {
+    sessionIs('authenticated');
+    render(<LoginPageClient />);
+
+    expect(emailField()).toBeDisabled();
+    expect(submitButton()).toBeDisabled();
+    expect(screen.getByText(loginCopy.redirecting)).toHaveAttribute('role', 'status');
+  });
+
+  it('an unconfirmed login state is one caution line; the form works and nothing logs out', async () => {
+    sessionIs('unavailable');
+    render(<LoginPageClient />);
+
+    expect(
+      screen.getByText(loginCopy.sessionUnavailable).closest('[role="status"]'),
+    ).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /다시 확인/ })).toBeNull();
+
+    await submitWith('student@kangwon.ac.kr', 'password123');
+
+    expect(mockLogin).toHaveBeenCalledTimes(1);
+    expect(retrySession).not.toHaveBeenCalled();
+    expect(mockLogout).not.toHaveBeenCalled();
+  });
+
+  it('shows the password-reset notice only for reset=success', () => {
+    resetStatus = 'success';
+    const { unmount } = render(<LoginPageClient />);
+    expect(screen.getByText(loginCopy.passwordResetComplete.title)).toBeInTheDocument();
+    unmount();
+
+    resetStatus = 'unknown';
+    render(<LoginPageClient />);
+    expect(screen.queryByText(loginCopy.passwordResetComplete.title)).toBeNull();
+  });
+
+  it('checks empty fields on submit, moves focus to the first and does not call login', async () => {
+    render(<LoginPageClient />);
+
+    await act(async () => {
+      fireEvent.click(submitButton());
     });
 
-    expect(screen.getByText('이메일을 입력해주세요.')).toBeInTheDocument();
-    expect(screen.getByText('비밀번호를 입력해주세요.')).toBeInTheDocument();
+    expect(emailField()).toHaveAttribute('aria-invalid', 'true');
+    expect(passwordField()).toHaveAccessibleDescription('비밀번호를 입력해주세요.');
+    expect(emailField()).toHaveFocus();
     expect(mockLogin).not.toHaveBeenCalled();
   });
 
-  it('로그인 성공 시 /main으로 리다이렉트한다', async () => {
+  it('logs in with what was typed and goes to the arrival screen when the address has no next', async () => {
     render(<LoginPageClient />);
+    fireEvent.click(screen.getByRole('checkbox', { name: loginCopy.keepSignedIn }));
 
-    fireEvent.change(screen.getByLabelText('이메일'), {
-      target: { value: 'test@kangwon.ac.kr' },
-    });
-    fireEvent.change(screen.getByLabelText('비밀번호'), {
-      target: { value: 'password123' },
-    });
+    await submitWith('student@kangwon.ac.kr', 'password123');
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '로그인' }));
-    });
-
-    expect(mockLogin).toHaveBeenCalledWith('test@kangwon.ac.kr', 'password123', false);
-    expect(mockReplace).toHaveBeenCalledWith('/main');
-    expect(screen.getByRole('button', { name: '홈으로 이동 중...' })).toBeDisabled();
+    expect(mockLogin).toHaveBeenCalledWith('student@kangwon.ac.kr', 'password123', true);
+    expect(mockReplace).toHaveBeenCalledWith(AUTH_ARRIVAL_PATH);
+    expect(submitButton()).toBeDisabled();
   });
 
-  it('로그인 실패 시 에러 메시지를 표시한다', async () => {
+  it('follows an allowed next and falls back to the arrival screen for any other', async () => {
+    nextTarget = '/main';
+    const { unmount } = render(<LoginPageClient />);
+    await submitWith('student@kangwon.ac.kr', 'password123');
+    expect(mockReplace).toHaveBeenLastCalledWith('/main');
+    unmount();
+
+    nextTarget = 'https://example.com/account';
+    render(<LoginPageClient />);
+    await submitWith('student@kangwon.ac.kr', 'password123');
+    expect(mockReplace).toHaveBeenLastCalledWith(AUTH_ARRIVAL_PATH);
+  });
+
+  it('a failed login says one sentence that does not tell whether the account exists', async () => {
     mockLogin.mockResolvedValue({
       success: false,
-      error: '이메일 또는 비밀번호가 올바르지 않습니다.',
+      code: 'AUTH_INVALID_CREDENTIALS',
+      error: '존재하지 않는 계정입니다.',
     });
-
     render(<LoginPageClient />);
 
-    fireEvent.change(screen.getByLabelText('이메일'), {
-      target: { value: 'test@kangwon.ac.kr' },
-    });
-    fireEvent.change(screen.getByLabelText('비밀번호'), {
-      target: { value: 'wrongpass' },
-    });
+    await submitWith('student@kangwon.ac.kr', 'wrongpass');
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '로그인' }));
-    });
-
-    expect(screen.getByText('이메일 또는 비밀번호를 확인해 주세요.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(loginCopy.invalidCredentials);
+    expect(screen.getByRole('alert')).toHaveFocus();
+    expect(screen.queryByText('존재하지 않는 계정입니다.')).toBeNull();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('계정 잠금 시 잠금 안내와 타이머를 표시한다', async () => {
+  it('a lock holds the button with the time left, counts down and lets go for another email', async () => {
     mockLogin.mockResolvedValue({
       success: false,
       locked: true,
       remainingSeconds: 300,
       error: '반복된 로그인 실패로 계정이 잠겼어요.',
     });
-
     render(<LoginPageClient />);
 
-    fireEvent.change(screen.getByLabelText('이메일'), {
-      target: { value: 'test@kangwon.ac.kr' },
+    await submitWith('student@kangwon.ac.kr', 'wrongpass');
+
+    expect(screen.getByRole('alert')).toHaveTextContent(loginCopy.locked);
+    expect(submitButton()).toBeDisabled();
+    expect(submitButton()).toHaveAccessibleName(
+      `${loginCopy.lockedSubmit} · ${loginCopy.remaining} 5분`,
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(28_000);
     });
-    fireEvent.change(screen.getByLabelText('비밀번호'), {
-      target: { value: 'wrongpass' },
+    expect(submitButton()).toHaveAccessibleName(
+      `${loginCopy.lockedSubmit} · ${loginCopy.remaining} 4분 32초`,
+    );
+
+    fireEvent.change(emailField(), { target: { value: 'other@kangwon.ac.kr' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(submitButton()).toBeEnabled();
+  });
+
+  // The service answers 503 with the queue's wait (about two seconds, AU-R120): not a lock, so the screen asks to
+  // try again a little later and rests the button for that wait without a count (Owner 2026-12-12).
+  it('a capacity wait (503) asks to try again a little later and frees the button after the service wait', async () => {
+    mockLogin.mockResolvedValue({
+      success: false,
+      code: AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
+      retryAfterSeconds: 2,
+      error: '비밀번호 처리가 잠시 지연되고 있어요.',
     });
+    render(<LoginPageClient />);
+
+    await submitWith('student@kangwon.ac.kr', 'password123');
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(`${loginCopy.capacity}${loginCopy.retryLater}`);
+    // The screen names its own action instead of repeating the API's sentence (Owner 2026-12-12).
+    expect(alert).not.toHaveTextContent('비밀번호 처리가 잠시 지연되고 있어요.');
+    expect(submitButton()).toBeDisabled();
+    expect(submitButton()).toHaveAccessibleName(loginCopy.submit);
+    expect(emailField()).toHaveValue('student@kangwon.ac.kr');
+
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+    expect(submitButton()).toBeEnabled();
+  });
+
+  // The login IP limits (429) tell the exact time left, so the button counts it down like the lock (Owner 2026-12-12).
+  it('a network request limit (429) counts its time down on the button and frees it when it ends', async () => {
+    mockLogin.mockResolvedValue({
+      success: false,
+      code: 'TOO_MANY_REQUESTS',
+      retryAfterSeconds: 42,
+      error: '요청이 너무 많아요.',
+    });
+    render(<LoginPageClient />);
+
+    await submitWith('student@kangwon.ac.kr', 'password123');
+
+    expect(screen.getByRole('alert')).toHaveTextContent(loginCopy.throttled);
+    expect(submitButton()).toHaveAccessibleName(
+      `${loginCopy.throttledSubmit} · ${loginCopy.remaining} 42초`,
+    );
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(submitButton()).toHaveAccessibleName(
+      `${loginCopy.throttledSubmit} · ${loginCopy.remaining} 32초`,
+    );
+    act(() => {
+      vi.advanceTimersByTime(32_000);
+    });
+    expect(submitButton()).toBeEnabled();
+    expect(submitButton()).toHaveAccessibleName(loginCopy.submit);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(submitButton()).toHaveFocus();
+  });
+
+  it('a network failure keeps what was typed and lets the member try again', async () => {
+    mockLogin.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    render(<LoginPageClient />);
+
+    await submitWith('student@kangwon.ac.kr', 'password123');
+
+    expect(screen.getByRole('alert')).toHaveTextContent(loginCopy.network);
+    expect(emailField()).toHaveValue('student@kangwon.ac.kr');
+    expect(passwordField()).toHaveValue('password123');
+    expect(submitButton()).toBeEnabled();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+      fireEvent.click(submitButton());
     });
-
-    expect(screen.getByText('반복된 로그인 실패로 계정이 잠겼어요.')).toBeInTheDocument();
-    expect(screen.getByText(/남은 시간/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '계정 잠금 중' })).toBeDisabled();
+    expect(mockLogin).toHaveBeenCalledTimes(2);
+    expect(mockReplace).toHaveBeenCalledWith(AUTH_ARRIVAL_PATH);
   });
 
-  it('rememberMe 체크 시 안내 문구를 표시한다', () => {
+  it('a server failure is the server sentence, not the wrong-password one', async () => {
+    mockLogin.mockResolvedValue({ success: false, code: 'AUTH_SERVICE_UNAVAILABLE', error: '' });
     render(<LoginPageClient />);
 
-    fireEvent.click(screen.getByLabelText('로그인 유지(최대 7일)'));
+    await submitWith('student@kangwon.ac.kr', 'password123');
 
-    expect(screen.getAllByText('개인 기기에서만 권장해요').length).toBeGreaterThan(0);
-  });
-
-  it('비밀번호 찾기와 회원가입 CTA를 route callback으로 분리한다', () => {
-    render(<LoginPageClient />);
-
-    fireEvent.click(screen.getByRole('button', { name: '비밀번호 찾기' }));
-    fireEvent.click(screen.getByRole('button', { name: '이메일로 회원가입' }));
-
-    expect(mockPush).toHaveBeenCalledWith('/password-reset');
-    expect(mockPush).toHaveBeenCalledWith('/signup');
+    expect(screen.getByRole('alert')).toHaveTextContent(loginCopy.server);
+    expect(submitButton()).toBeEnabled();
   });
 });

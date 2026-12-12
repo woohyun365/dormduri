@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loginCopy } from '@/screens/auth';
 import { useLoginForm } from '../useLoginForm';
 
 const VALID_EMAIL = 'student@kangwon.ac.kr';
@@ -11,6 +12,7 @@ describe('useLoginForm', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
@@ -104,7 +106,7 @@ describe('useLoginForm', () => {
     expect(result.current.uiError).toMatchObject({ status: 'locked', remainingSeconds: 300 });
     expect(result.current.isLocked).toBe(true);
     expect(result.current.isSubmitDisabled).toBe(true);
-    expect(result.current.cooldownLabel).toBe('5:00');
+    expect(result.current.cooldownSeconds).toBe(300);
   });
 
   it('retryAfterSeconds response는 throttled countdown과 disabled state를 시작한다', async () => {
@@ -127,7 +129,7 @@ describe('useLoginForm', () => {
     expect(result.current.uiError).toMatchObject({ status: 'throttled', retryAfterSeconds: 42 });
     expect(result.current.isThrottled).toBe(true);
     expect(result.current.isSubmitDisabled).toBe(true);
-    expect(result.current.cooldownLabel).toBe('0:42');
+    expect(result.current.cooldownSeconds).toBe(42);
   });
 
   it('email 변경 시 locked/error state를 지운다', async () => {
@@ -152,5 +154,86 @@ describe('useLoginForm', () => {
 
     expect(result.current.uiError).toBeNull();
     expect(result.current.isLocked).toBe(false);
+  });
+
+  const held = {
+    lock: { success: false, locked: true, remainingSeconds: 300 },
+    'network limit': { success: false, code: 'TOO_MANY_REQUESTS', retryAfterSeconds: 42 },
+  } as const;
+
+  async function holdWith(response: (typeof held)[keyof typeof held]) {
+    const hook = renderHook(() => useLoginForm({ onLogin: vi.fn(async () => response) }));
+    act(() => {
+      hook.result.current.setEmail(VALID_EMAIL);
+      hook.result.current.setPassword(VALID_PASSWORD);
+    });
+    await act(async () => {
+      hook.result.current.handleSubmit();
+    });
+    return hook;
+  }
+
+  it.each(Object.entries(held))(
+    'a new password does not lift the %s or its message',
+    async (_name, response) => {
+      const { result } = await holdWith(response);
+
+      act(() => result.current.setPassword('another-password'));
+
+      expect(result.current.values.password).toBe('another-password');
+      expect(result.current.uiError).not.toBeNull();
+      expect(result.current.isSubmitDisabled).toBe(true);
+    },
+  );
+
+  it('a new email lifts the account lock but not the network limit', async () => {
+    const locked = await holdWith(held.lock);
+    act(() => locked.result.current.setEmail('other@kangwon.ac.kr'));
+    expect(locked.result.current.isSubmitDisabled).toBe(false);
+
+    const limited = await holdWith(held['network limit']);
+    act(() => limited.result.current.setEmail('other@kangwon.ac.kr'));
+    expect(limited.result.current.isSubmitDisabled).toBe(true);
+    expect(limited.result.current.uiError).toMatchObject({ status: 'throttled' });
+  });
+
+  it.each(Object.entries(held))(
+    'the message of the %s leaves when its time ends',
+    async (_name, response) => {
+      const { result } = await holdWith(response);
+
+      act(() => {
+        vi.advanceTimersByTime(300_000);
+      });
+
+      expect(result.current.isSubmitDisabled).toBe(false);
+      expect(result.current.uiError).toBeNull();
+    },
+  );
+
+  // The whole way from the answer to the form: the ingress page, the client and the result mapping.
+  it('during maintenance it shows the server sentence and lets the member try again', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('<!doctype html><title>점검 중</title>', {
+            status: 503,
+            headers: { 'Content-Type': 'text/html', 'Retry-After': '3600' },
+          }),
+      ),
+    );
+    const { result } = renderHook(() => useLoginForm());
+    act(() => {
+      result.current.setEmail(VALID_EMAIL);
+      result.current.setPassword(VALID_PASSWORD);
+    });
+
+    await act(async () => {
+      result.current.handleSubmit();
+    });
+
+    expect(result.current.uiError).toEqual({ status: 'server-error', message: loginCopy.server });
+    expect(result.current.isSubmitDisabled).toBe(false);
   });
 });

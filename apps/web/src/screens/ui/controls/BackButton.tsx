@@ -1,21 +1,25 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { goesBack } from '../model/backTarget';
 import { quietButton } from './buttons';
 
-// Back to the page the reader came from on this site, or home otherwise (model/backTarget.ts). The root
-// not-found file ships its client parts with every page, so this button uses the browser's history and
-// location instead of the Next router, which keeps that chunk near 1KB. Going home is a full load.
+// Back to the page the reader came from on this site, or home otherwise (model/backTarget.ts). The button
+// uses the browser's history and location instead of the Next router, which keeps its chunk near 1KB (it was
+// first made for the not-found screen, whose client parts ship with every page). Going home is a full load.
 // `samePlacePaths` are addresses that count as this same place: the Legal screens pass both documents,
 // so after switching between them or reopening one, going back leaves the Legal pages.
 export function BackButton({
   label,
   samePlacePaths,
   className,
+  leading,
 }: {
   label: string;
   samePlacePaths?: readonly string[];
   className?: string;
+  /** A mark before the label (the account frame's arrow); the caller hides it from screen readers. */
+  leading?: ReactNode;
 }) {
   function onClick() {
     const [entry] = performance.getEntriesByType('navigation');
@@ -41,6 +45,7 @@ export function BackButton({
       className={className ? `${quietButton} ${className}` : quietButton}
       onClick={onClick}
     >
+      {leading}
       {label}
     </button>
   );

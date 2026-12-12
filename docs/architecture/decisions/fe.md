@@ -1,8 +1,8 @@
 # FE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-06
-**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06)
+**확인일**: 2026-12-12
+**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06), [#1198](https://github.com/woohyun365/dormduri/issues/1198)(Auth 로그인·도착 화면을 새 계층으로 만들 때의 재검토: `fe.ds.token-layer`·`fe.comp.route-entry-import-guard`·`fe.ds.motion-usage`·`fe.ds.copy-authority`·`fe.ds.anti-slop-review`, 2026-12-12)
 **근거**: [새 화면 계층](../../../apps/web/src/screens/README.md), [시각 값 token](../../../apps/web/src/styles/tokens/README.md), [Landing 화면](../../../apps/web/src/screens/landing/README.md), [Legal 화면](../../../apps/web/src/screens/legal/README.md), [백오피스 디자인 지침](../../../apps/backoffice-web/src/ui/README.md), [Domain/SWE/Web/FE pack](../../development/agent-workflows/domain/swe-web/fe.md)
 
 `Domain/SWE/Web/FE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -123,18 +123,25 @@
 - 고른 선택지: 기능 내부 import를 막는 lint 블록은 `src/screens/**`에만 둔다. `src/app` route 파일은 공개 entry만 import하고, 이를
   route test(`apps/web/src/app/page.test.ts`: `/`는 `@/screens/landing`의 `LandingScreen`만 렌더링,
   `apps/web/src/app/not-found.test.ts`: 없는 주소는 `@/screens/not-found`의 `NotFoundScreen`만 렌더링,
-  `apps/web/src/app/legal-routes.test.tsx`: `/privacy`·`/terms`와 그 `not-found.tsx`는 `@/screens/legal`만 import)와
-  리뷰가 확인한다([새 화면 계층 import 규칙](../../../apps/web/src/screens/README.md#import-규칙))
-- 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms` 넷이다. 모두 공개 entry의 화면을
-  고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다.
+  `apps/web/src/app/legal-routes.test.tsx`: `/privacy`·`/terms`와 그 `not-found.tsx`는 `@/screens/legal`만 import,
+  `apps/web/src/app/auth-routes.test.ts`: `/login`·`/account`는 `src/auth` controller에 page를 넘기고 그 route 파일과 auth
+  controller는 `@/screens/auth`·`@/screens/account`·`@/screens/ui/**`만 import,
+  `apps/web/src/app/error-routes.test.ts`: `error.tsx`·`global-error.tsx`는 화면 계층에서 `@/screens/error`만 import하고 그
+  `ErrorScreen`을 렌더링)와 리뷰가 확인한다([새 화면 계층 import 규칙](../../../apps/web/src/screens/README.md#import-규칙))
+- 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, `/login`, `/account`와 오류 화면
+  (`app/error.tsx`·`app/global-error.tsx`) 여덟이다.
+  모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth 두 route는
+  화면 계층 밖 controller(`src/auth`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
+  글로 본다.
   `src/app/**`에 lint 블록을 더하면 앱 전체 블록의 `no-restricted-imports` option을 그
   블록에 다시 담아야 한다(flat config는 같은 규칙의 뒤 option이 앞 option을 바꾼다, `fe.comp.renderer-neutral-guard-tool` 근거).
   비가역이 아니고 test·설정 revert로 되돌린다
 - 기각한 대안: `src/app/**` route 파일의 screens 기능 내부 import를 lint error로 막기(2026-10-22 고른 것. 짧은 route 파일 둘인 지금은 앱
   전체 제한을 다시 담는 설정 비용이 막는 범위보다 크다)
-- 재검토 조건: Auth·Main 중 하나를 새 계층으로 만들 때, route 파일이 기능 내부 경로를 import한 사례가 리뷰에서 나올 때
+- 재검토 조건: Main을 새 계층으로 만들 때, route 파일이나 auth controller가 기능 내부 경로를 import한 사례가 리뷰에서 나올 때
 - 출처: #671, Owner 확인 2026-10-26. 두 번째 route(없는 주소)에서 결정 유지는 #913, Owner 확인 2026-11-17. Legal route(넷)에서 결정
-  유지는 #1012, Owner 확인 2026-11-17
+  유지는 #1012, Owner 확인 2026-11-17. Auth route(`/login`·`/account`)에서 결정 유지는 #1198, Owner 확인 2026-12-12. 오류 화면
+  route(`error.tsx`·`global-error.tsx`)에서 결정 유지는 #1198, Owner 확인 2026-12-12
 - pack 결정: 없음
 
 ## rendering-boundary
@@ -177,16 +184,20 @@
 - 상태: validated
 - 고른 선택지: semantic token 파일. DTCG JSON(`apps/web/src/styles/tokens/*.tokens.json`과 resolver `knu.resolver.json`)이 원본이고
   생성기가 Tailwind `@theme`·`:root` CSS(`tokens.generated.css`)를 만든다. 색 기본 문맥은 라이트이고 `palette: dark`는 nestable
-  선택자 `[data-palette='dark']` 문맥 하나, `motion: reduced`는 `prefers-reduced-motion` 문맥이다. 새 화면 계층만 쓰고 기존 화면
+  선택자 `[data-palette='dark']`와 `prefers-color-scheme: dark` 안 `[data-palette='auto']`(인증·계정 화면 root가 OS 색 설정을
+  따름) 문맥 하나, `motion: reduced`는 `prefers-reduced-motion` 문맥이다. 글꼴 역할은 `font-body`와 인증·계정 화면의
+  `font-auth`(Pretendard Variable self-host, 인증·계정 route layout만 load)다. 새 화면 계층만 쓰고 기존 화면
   theme(`globals.css`·`knu.css`)은 바꾸지 않는다. 지금 화면이 쓰는 역할만 둔다
 - 근거: 영향은 새 화면 계층 style 전체이고 되돌림은 `costly`(모든 style 참조)다. 값이 한 곳에 있고 원본과 생성 CSS의 차이는 drift
   test가 `pnpm check`에서 잡는다. 문맥이 nestable이라 어두운 페이지 안의 밝은 창, 밝은 페이지 안의 밤 그림처럼 겹쳐도 바깥 값이
-  남지 않는다. 화면의 raw 색·임의 값은 lint error다. 비가역이 아니고 token JSON·생성 CSS revert로 되돌린다
+  남지 않는다. 화면의 raw 색·임의 값은 lint error다. Auth가 처음 쓴 상태 역할(danger·caution·positive)·auto 문맥·글꼴 역할도 같은
+  원본·생성기·대비 test에 든다. auto는 CSS media 조건이라 script 없이 첫 그림부터 OS 설정을 따른다. 비가역이 아니고 token JSON·생성
+  CSS revert로 되돌린다
 - 기각한 대안: framework theme 설정에 값을 직접 두기(style 도구를 바꾸면 값을 함께 옮겨야 한다. 지금은 생성기가 theme을 만든다),
   다크 값을 화면 CSS에 따로 두기(값 원본이 둘이 된다), 화면별 값(`web-fe-design-system.md F1` 결함)
 - 재검토 조건: Auth·Legal·Main을 새 계층으로 만들어 역할을 더할 때(token README의 "token 추가와 이름"), 두 번째 renderer를 승인할 때
   (token 출력 형식), 기존 화면 theme을 지울 때
-- 출처: #671, Owner 확인 2026-10-26
+- 출처: #671, Owner 확인 2026-10-26. Auth 상태 역할·`palette: auto` media 문맥·글꼴 역할은 #1198, Owner 확인 2026-12-12
 - pack 결정: [fe.ds.token-layer](../../development/agent-workflows/domain/swe-web/fe.md#fedstoken-layer)
 
 #### fe.ds.token-layer/backoffice
@@ -220,17 +231,18 @@
 - 상태: known
 - 고른 선택지: 정책 고지는 정책 원본, 나머지는 화면의 content 상수. 고지 일곱 개는 `model/landingPolicyCopy.ts`가 문장과 원본 정책
   경로를 함께 소유하고, 고지 시점은 [서비스 책임 범위 정책의 면책 고지 시점](../../policies/service-boundary.md#면책-고지-시점)을
-  따른다. 그 밖 화면 문구는 `model/landingCopy.ts`에 둔다. 두 기능이 함께 보이는 독립 서비스 고지와 문의 이름·주소의 글자는
-  `src/screens/ui/model/serviceNotices.ts` 하나가 원본이고 Landing·Legal model이 import한다(고지 항목의 원본 정책 경로와 보일 영역은
-  그대로 `landingPolicyCopy.ts`)
+  따른다. 그 밖 화면 문구는 `model/landingCopy.ts`에 둔다. 여러 기능이 함께 보이는 독립 서비스 고지와 문의 이름·주소의 글자는
+  `src/screens/ui/model/serviceNotices.ts` 하나가 원본이고 Landing·Legal model과 Auth 바닥 고지가 import한다(고지 항목의 원본 정책
+  경로와 보일 영역은 그대로 `landingPolicyCopy.ts`)
 - 근거: 화면이 정책과 다른 말을 하지 않게 하고, 고지와 법이 정한 처리방침 명칭([legal-basis.md LB-R1](../../policies/legal-basis.md):
   Landing·Legal의 처리방침 링크 이름과 `/privacy` 문서 제목) 밖 문구는 test가 글자로 고정하지 않아 다시 다듬을 수 있다. 같은 고지를
   두 화면이 사본으로 두면 한쪽만 바뀌므로 원본을 하나로 둔다. 원본 정책 경로는
-  `scripts/ci/contracts/policy-source-links.test.mjs`가 확인한다. 새 정책 문서는 더하지 않는다. 되돌림은 `easy`
+  `scripts/ci/contracts/policy-source-links.test.mjs`가 확인한다. 세 번째 화면인 Auth도 같은 원본을 import해 원본 위치를 바꾸지
+  않았다. 새 정책 문서는 더하지 않는다. 되돌림은 `easy`
 - 기각한 대안: design 초안 문구를 그대로 쓰기, component 안에 문구를 직접 쓰기(둘 다 `web-fe-design-system.md F3` 결함)
-- 재검토 조건: 고지 시점·뜻을 바꾸는 정책 개정, 세 번째 화면이 같은 고지를 쓰거나 고지 글자가 화면마다 달라져야 할 때(원본 위치)
+- 재검토 조건: 고지 시점·뜻을 바꾸는 정책 개정, 고지 글자가 화면마다 달라져야 할 때(원본 위치)
 - 출처: #671, Owner 확인 2026-10-26. 처리방침 링크 명칭 예외는 #898, Owner 확인 2026-11-12. 문서 제목으로 넓힌 명칭 예외와 공용 고지
-  원본은 #1012, Owner 확인 2026-11-17
+  원본은 #1012, Owner 확인 2026-11-17. 세 번째 화면(Auth)에서 원본 하나 유지는 #1198, Owner 확인 2026-12-12
 - pack 결정: [fe.ds.copy-authority](../../development/agent-workflows/domain/swe-web/fe.md#fedscopy-authority)
 
 #### fe.ds.copy-style
@@ -259,15 +271,17 @@
   효과는 글자를 불투명하게 둔 채 transform·장식만 움직인다. 처음 그린 화면과 대비 검사는 늘 최종 상태를 본다. 시간은 token
   duration·easing으로 쓰고, token 밖 시간(깜빡임·떠다님 길이, 질문 상자 타이핑 timer)은 이유와 함께 Foundations/Motion에 적는다.
   motion 줄이기 설정에서는 모든 duration이 0ms가 되어 바로 끝나고 스크롤 등장도 걸리지 않는다. 스스로 반복하는 움직임(첫 화면 질문
-  넘김)에는 멈춤 버튼을 둔다(WCAG 2.2.2)
+  넘김)에는 멈춤 버튼을 둔다(WCAG 2.2.2). 예외는 누른 일이 끝날 때까지만 도는 진행 표시(오류 화면의 새로고침 아이콘)이고, 이유는
+  Foundations/Motion에 적는다
 - 근거: 섹션이 바뀌는 것을 보이되 읽을 때는 글자가 최종 상태로 있다. 동작 원본이 token 문맥 하나라 설정 하나로 모든 움직임이
   멈춘다. 두 번째 화면인 Legal은 등장 효과가 없고, 상태 전환은 목차 rail의 표시 색(150ms, token 밖 시간이라 Foundations/Motion에
-  이유를 적음) 하나라 같은 결정 안에 든다. 비가역이 아니고 utility revert로 되돌린다
+  이유를 적음) 하나라 같은 결정 안에 든다. 세 번째인 Auth(로그인·도착·로그인 상태 확인 실패)는 탐색 확정 화면처럼 움직임 utility가
+  없어 같은 결정 안에 든다. 예외 화면(404·오류)도 등장 효과가 없고 움직임은 새로고침 아이콘의 회전 하나다. 비가역이 아니고 utility revert로 되돌린다
 - 기각한 대안: 상태 변화에만 짧게(120ms·200ms), 등장·scroll motion 없음(2026-10-22 고른 것. 탐색에서 Owner가 등장 효과를 골랐다),
   섹션 띠가 펼쳐지는 등장(Owner가 고르지 않음)
 - 재검토 조건: 등장 효과가 LCP·CLS 측정을 나쁘게 할 때, 다른 화면이 새 계층으로 올 때
 - 출처: #671, Owner 확인 2026-10-23·2026-10-26·2026-10-27(글자가 흐림에서 들어오는 지금 화면을 기록에 맞춤). Legal 사례는 #1012, Owner
-  확인 2026-11-17
+  확인 2026-11-17. Auth·예외 화면 사례는 #1198, Owner 확인 2026-12-12
 - pack 결정: 없음
 
 #### fe.ds.anti-slop-review
@@ -278,9 +292,10 @@
   보조 의견이고, 검증 폭(token README)의 제목 줄 수·13px 미만 글자·가로 넘침 측정은 gate가 아닌 evidence로 기록한다
 - 근거: 제목 줄 수 공식(높이 ÷ 줄 높이)은 grid가 늘린 heading을 실제보다 많이 센다(한 줄 제목을 7줄로). 휴대폰 폭(320·390px)의
   3~4줄 제목은 Owner가 화면을 보고 확정한 배치다. 미감은 규칙으로 판정할 수 없고 기술 검사 PASS는 승인이 아니다. 두 번째 화면인
-  Legal도 같은 절차(Human Feedback 1차는 탐색 확정, 2차는 merge 전)로 판정했다. 비가역이 아니고 검사 설정 revert로 되돌린다
+  Legal도 같은 절차(Human Feedback 1차는 탐색 확정, 2차는 merge 전)로 판정했고, 세 번째 Auth도 같다(1차는 탐색 확정 기록, 2차는
+  로그인·도착 화면 merge 전). 비가역이 아니고 검사 설정 revert로 되돌린다
 - 기각한 대안: 맥락 질문과 Storybook 측정 3개 test를 gate로 두기(2026-10-22 고른 것. 오판하는 측정이 gate가 되면 Owner가 고른 화면을
   막는다)
 - 재검토 조건: 측정 공식을 고쳐 오판이 없어질 때, 판정 절차를 화면마다 다르게 해야 할 때
-- 출처: #671, Owner 확인 2026-10-26. Legal 사례는 #1012, Owner 확인 2026-11-17
+- 출처: #671, Owner 확인 2026-10-26. Legal 사례는 #1012, Owner 확인 2026-11-17. Auth 사례는 #1198, Owner 확인 2026-12-12
 - pack 결정: 없음

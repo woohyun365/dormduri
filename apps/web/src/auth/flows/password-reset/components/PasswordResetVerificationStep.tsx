@@ -10,7 +10,7 @@ import { formatCompactAuthRemainingTime } from '@/auth/components/feedback/AuthR
 import { StepHeader } from '@/auth/components/StepHeader';
 import { InputField } from '@/auth/components/form/InputField';
 import { focusAndScroll } from '@/auth/components/form/focusAndScroll';
-import type { PasswordResetActionResult } from '../model/password-reset-flow.types';
+import type { PasswordResetActionResult } from '@/screens/auth';
 import { PASSWORD_RESET_COPY } from '../model/password-reset-copy';
 
 interface PasswordResetVerificationStepProps {

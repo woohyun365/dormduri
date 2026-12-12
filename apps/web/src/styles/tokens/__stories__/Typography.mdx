@@ -1,5 +1,6 @@
 import { Canvas, Meta, Typeset } from '@storybook/addon-docs/blocks';
 import { fontVariablesClassName } from '../../fonts';
+import '../../authFont';
 import * as TokenSamples from './Tokens.stories';
 
 <Meta title="Foundations/Typography" />
@@ -35,9 +36,31 @@ import * as TokenSamples from './Tokens.stories';
 
 ## 글꼴과 weight
 
-- 글꼴은 `font-body`(Noto Sans KR 계열) 하나이고 새 화면 root에 겁니다. 큰 제목도 `font-body`이고 굵기는 `display-*` 단계가 정합니다.
+- 글꼴은 `font-body`(Noto Sans KR 계열)이고 새 화면 root에 겁니다. 인증·계정 화면만 아래 `font-auth`를 겁니다. 큰 제목도 root 글꼴이고 굵기는 `display-*` 단계가 정합니다.
 - weight는 `font-normal`·`font-medium`·`font-bold`만 씁니다.
 - 한국어 줄바꿈: 문장은 `break-keep wrap-anywhere`, 제목은 `text-balance`, 긴 본문은 `text-pretty`.
+
+## 인증·계정 글꼴
+
+`font-auth`(Pretendard Variable → Apple SD Gothic Neo → Malgun Gothic → sans-serif)는 로그인·가입·비밀번호 찾기·재동의·계정
+화면 root에만 겁니다. 그 route layout만 글꼴 module(`styles/authFont.ts`)을 import하므로 랜딩·법적 문서·404는 Pretendard 파일을
+받지 않습니다. 크기 단계와 weight 규칙은 `font-body`와 같습니다.
+
+<div className="font-auth">
+  <Typeset
+    fontFamily="inherit"
+    fontWeight={400}
+    sampleText="학교 이메일로 로그인해요 Aa 0123"
+    fontSizes={[
+      'var(--text-label)',
+      'var(--text-body-sm)',
+      'var(--text-body)',
+      'var(--text-title-3)',
+      'var(--text-title-2)',
+      'var(--text-title-1)',
+    ]}
+  />
+</div>
 
 ## 계산값
 

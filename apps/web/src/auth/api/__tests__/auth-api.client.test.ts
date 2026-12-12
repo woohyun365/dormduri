@@ -224,6 +224,35 @@ describe('authApi', () => {
     });
   });
 
+  // Maintenance and an unreachable Web answer 503 with HTML and a Retry-After for crawlers (ingress dormduri.conf).
+  it.each([
+    ['login', () => authApi.login('test@kangwon.ac.kr', 'password123')],
+    ['sendSignupCode', () => authApi.sendSignupCode('test@kangwon.ac.kr')],
+    ['verifyEmailCode', () => authApi.verifyEmailCode('test@kangwon.ac.kr', '000000')],
+    ['sendResetCode', () => authApi.sendResetCode('test@kangwon.ac.kr')],
+    ['verifyResetCode', () => authApi.verifyResetCode('test@kangwon.ac.kr', '000000')],
+    ['resetPassword', () => authApi.resetPassword('test@kangwon.ac.kr', 'NewPass1234')],
+  ])('%s는 점검 503의 Retry-After를 요청 제한 시간으로 넘기지 않는다', async (_name, call) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('<!doctype html><title>점검 중</title>', {
+            status: 503,
+            headers: { 'Content-Type': 'text/html', 'Retry-After': '3600' },
+          }),
+      ),
+    );
+
+    const result = await call();
+
+    expect(result).toMatchObject({
+      success: false,
+      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
+    });
+    expect(result).not.toHaveProperty('retryAfterSeconds');
+  });
+
   it('login non-JSON response는 raw body를 노출하지 않는 generic server error로 수렴한다', async () => {
     vi.stubGlobal(
       'fetch',
@@ -519,5 +548,19 @@ describe('authApi', () => {
       error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
       userActionable: true,
     });
+  });
+
+  it.each([
+    ['로그아웃을 마친 응답', 200, '{"success":true}', true],
+    ['API 오류 응답', 503, '{"success":false}', false],
+    ['HTML 오류 응답(ingress)', 502, '<html></html>', false],
+    ['성공이 아닌 본문', 200, '{"success":false}', false],
+  ])('logout은 %s(%i)의 성공 여부를 돌려준다', async (_name, status, body, success) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { status })),
+    );
+
+    await expect(authApi.logout()).resolves.toEqual({ success });
   });
 });

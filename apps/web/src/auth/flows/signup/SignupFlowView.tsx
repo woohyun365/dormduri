@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { AuthStepFrame, AuthStepProgress } from '@/auth/components';
 import { SignupLayout } from './components/SignupLayout';
 import { SignupSupportPanel } from './components/SignupSupportPanel';
-import { SIGNUP_STEPS, SIGNUP_STEP_COUNT } from './model/signup-flow.types';
+import { SIGNUP_STEP_COUNT, SIGNUP_STEPS } from '@/screens/auth';
 
 const SIGNUP_STEP_LABELS = SIGNUP_STEPS.map((step) => step.label);
 

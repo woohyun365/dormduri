@@ -35,7 +35,9 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-vi.mock('lucide-react', () => ({
+// The signup screens still draw the old icons; the shared auth screens' icons stay real.
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   AlertCircle: () => <span data-testid="icon-alert" />,
   Check: () => <span data-testid="icon-check" />,
   CheckCircle2: () => <span data-testid="icon-complete" />,
@@ -59,6 +61,7 @@ vi.mock('@/auth/hooks', async (importOriginal) => {
       isReadyToRender: true,
       sessionStatus: 'unauthenticated',
       retrySession: vi.fn(),
+      cancelSessionCheck: vi.fn(),
     })),
   };
 });
@@ -312,6 +315,7 @@ describe('SignupPageClient', () => {
       isReadyToRender: true,
       sessionStatus: 'unauthenticated',
       retrySession: vi.fn(),
+      cancelSessionCheck: vi.fn(),
     });
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   });
@@ -333,6 +337,7 @@ describe('SignupPageClient', () => {
       isReadyToRender: false,
       sessionStatus: 'loading',
       retrySession: vi.fn(),
+      cancelSessionCheck: vi.fn(),
     }));
 
     render(<SignupPageClient />);
@@ -351,6 +356,7 @@ describe('SignupPageClient', () => {
       isReadyToRender: true,
       sessionStatus: 'unavailable',
       retrySession,
+      cancelSessionCheck: vi.fn(),
     });
 
     await renderSignup();

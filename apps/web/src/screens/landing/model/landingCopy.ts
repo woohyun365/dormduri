@@ -1,3 +1,4 @@
+import { serviceIntro } from '../../ui/model/serviceIntro';
 import { serviceInquiryAddress, serviceInquiryLabel } from '../../ui/model/serviceNotices';
 import { LANDING_SURFACE_SECTION_IDS } from './landingPolicyCopy';
 
@@ -13,9 +14,8 @@ export const landingCopy = {
   // name overflows the header at 320 and 360px.
   startLabel: '시작하기',
   // The hero title in two lines; the glow marks the accent word.
-  heroTitle: { lead: '기숙사 룸메이트,', accent: '생활패턴', rest: '부터 맞춰 보고 정해요' },
-  // Word joiners keep 수면·생활습관 on one line; narrow phones broke it before the middle dot.
-  body: '학교 이메일로 인증한 같은 기숙사 학생끼리 수면⁠·⁠생활습관을 항목별로 비교하고, 대화해 본 뒤 매칭을 정해요.',
+  heroTitle: serviceIntro.title,
+  body: serviceIntro.body,
   exampleTag: '예시',
   noticesTitle: '알아두세요',
   noticesLead: '가입 전에 꼭 확인해 주세요.',

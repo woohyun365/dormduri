@@ -4,7 +4,7 @@ import {
   formatAuthRemainingTime,
 } from '@/auth/components/feedback/AuthRemainingTime';
 import { type AuthFeedbackVariant } from '@/auth/components/feedback/AuthFeedbackStrip';
-import type { PasswordResetStatus } from '../model/password-reset-flow.types';
+import type { PasswordResetStatus } from '@/screens/auth';
 import { PASSWORD_RESET_COPY } from '../model/password-reset-copy';
 
 interface PasswordResetStatusAlertProps {

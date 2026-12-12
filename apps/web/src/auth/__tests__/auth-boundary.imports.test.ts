@@ -90,6 +90,7 @@ const appRouterEntrypoints = [
   'app/login/page.tsx',
   'app/signup/page.tsx',
   'app/password-reset/page.tsx',
+  'app/account/page.tsx',
 ] as const;
 
 const appRouterFlowPageImports = [
@@ -104,6 +105,10 @@ const appRouterFlowPageImports = [
   {
     sourcePath: 'app/password-reset/page.tsx',
     importPath: '@/auth/flows/password-reset/PasswordResetPageClient',
+  },
+  {
+    sourcePath: 'app/account/page.tsx',
+    importPath: '@/auth/flows/account-arrival/AccountArrivalPageClient',
   },
 ] as const;
 
@@ -370,6 +375,7 @@ describe('web auth final boundary guard', () => {
     expect(readme).toContain('app/login/page.tsx');
     expect(readme).toContain('app/signup/page.tsx');
     expect(readme).toContain('app/password-reset/page.tsx');
+    expect(readme).toContain('app/account/page.tsx');
     expect(readme).toContain('thin');
   });
 });

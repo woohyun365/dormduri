@@ -120,6 +120,7 @@ describe('web metadata baseline', () => {
     });
     expect(PUBLIC_ROBOTS_DISALLOW).toContain('/api/');
     expect(PUBLIC_ROBOTS_DISALLOW).toContain('/main');
+    expect(PUBLIC_ROBOTS_DISALLOW).toContain('/account');
   });
 
   it('emits only public static routes in sitemap', () => {

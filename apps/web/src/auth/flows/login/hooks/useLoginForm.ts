@@ -1,29 +1,38 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { authApi } from '@/auth/api';
-import { LOGIN_LOCKOUT_SECONDS } from '@repo/account-contract';
+import { LOGIN_LOCKOUT_SECONDS, type LoginResponse } from '@repo/account-contract';
 import { useAuthCountdown } from '@/auth/hooks';
 import {
+  AUTH_ARRIVAL_PATH,
   hasLoginFieldErrors,
   INITIAL_LOGIN_FORM_VALUES,
-  validateLoginForm,
-} from '../model/login-form.validation';
-import {
   mapLoginResponseToErrorState,
   mapLoginThrownErrorToErrorState,
-} from '../model/login-result.mapper';
-import { DEFAULT_LOGIN_REDIRECT_TARGET } from '../model/login-redirect-target';
-import type {
-  LoginFieldErrors,
-  LoginFn,
-  LoginFormSubmitEvent,
-  LoginFormValues,
-  LoginInvalidField,
-  LoginRedirectState,
-  LoginSuccessHandler,
-  LoginUiErrorState,
-} from '../model/login-form.types';
+  validateLoginForm,
+  type LoginFieldErrors,
+  type LoginFormValues,
+  type LoginInvalidField,
+  type LoginUiErrorState,
+} from '@/screens/auth';
+
+// The form's values, errors and result states are the screen model's (src/screens/auth/model/loginForm.ts).
+// The types below belong to the controller: the submit event, the login call and the redirect.
+export type LoginFormSubmitEvent = FormEvent<HTMLFormElement>;
+
+export type LoginFn = (
+  email: LoginFormValues['email'],
+  password: LoginFormValues['password'],
+  rememberMe: LoginFormValues['rememberMe'],
+) => Promise<LoginResponse>;
+
+export type LoginSuccessHandler = (target: string) => void;
+
+export interface LoginRedirectState {
+  isRedirecting: boolean;
+  target: string | null;
+}
 
 interface UseLoginFormOptions {
   onLogin?: LoginFn;
@@ -40,7 +49,8 @@ export interface UseLoginFormResult {
   isLocked: boolean;
   isThrottled: boolean;
   isSubmitDisabled: boolean;
-  cooldownLabel: string;
+  /** The seconds left of a lock or a wait, counting down (0 when none). */
+  cooldownSeconds: number;
   lastInvalidField: LoginInvalidField | null;
   invalidSubmitCount: number;
   setEmail: (value: string) => void;
@@ -52,7 +62,7 @@ export interface UseLoginFormResult {
 export function useLoginForm({
   onLogin = authApi.login,
   onSuccess,
-  redirectTarget = DEFAULT_LOGIN_REDIRECT_TARGET,
+  redirectTarget = AUTH_ARRIVAL_PATH,
 }: UseLoginFormOptions = {}): UseLoginFormResult {
   const [values, setValues] = useState<LoginFormValues>(INITIAL_LOGIN_FORM_VALUES);
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
@@ -66,15 +76,23 @@ export function useLoginForm({
   const [lastInvalidField, setLastInvalidField] = useState<LoginInvalidField | null>(null);
   const [invalidSubmitCount, setInvalidSubmitCount] = useState(0);
   const {
+    countdown: cooldownSeconds,
     isActive: isCooldownActive,
     start: startCooldown,
     stop: stopCooldown,
-    formatTime: formatCooldownTime,
   } = useAuthCountdown(LOGIN_LOCKOUT_SECONDS);
 
   const isLocked = uiError?.status === 'locked' && isCooldownActive && values.email === lockedEmail;
-  const isThrottled = uiError?.status === 'throttled' && isCooldownActive;
+  const isThrottled =
+    (uiError?.status === 'throttled' || uiError?.status === 'capacity') && isCooldownActive;
   const isSubmitDisabled = isSubmitting || redirectState.isRedirecting || isLocked || isThrottled;
+  // A lock or a network limit says the login is held, which stops being true when its time ends. The capacity
+  // sentence ('잠시 후 다시') holds no time, so it stays until the next try or edit.
+  const waitEnded =
+    !isCooldownActive &&
+    ((uiError?.status === 'locked' && Boolean(uiError.remainingSeconds)) ||
+      (uiError?.status === 'throttled' && Boolean(uiError.retryAfterSeconds)));
+  const shownUiError = waitEnded ? null : uiError;
 
   const clearInteractionError = useCallback(() => {
     setUiError(null);
@@ -86,18 +104,20 @@ export function useLoginForm({
     (email: string) => {
       setValues((current) => ({ ...current, email }));
       setFieldErrors((current) => ({ ...current, email: undefined }));
-      clearInteractionError();
+      // The account lock is the typed email's; the network limit and the capacity wait hold any email.
+      if (!isThrottled) clearInteractionError();
     },
-    [clearInteractionError],
+    [clearInteractionError, isThrottled],
   );
 
   const setPassword = useCallback(
     (password: string) => {
       setValues((current) => ({ ...current, password }));
       setFieldErrors((current) => ({ ...current, password: undefined }));
-      clearInteractionError();
+      // Another password does not shorten a lock or a wait.
+      if (!isLocked && !isThrottled) clearInteractionError();
     },
-    [clearInteractionError],
+    [clearInteractionError, isLocked, isThrottled],
   );
 
   const setRememberMe = useCallback((rememberMe: boolean) => {
@@ -134,7 +154,10 @@ export function useLoginForm({
       if (nextUiError?.status === 'locked' && nextUiError.remainingSeconds) {
         setLockedEmail(values.email);
         startCooldown(nextUiError.remainingSeconds);
-      } else if (nextUiError?.status === 'throttled' && nextUiError.retryAfterSeconds) {
+      } else if (
+        (nextUiError?.status === 'throttled' || nextUiError?.status === 'capacity') &&
+        nextUiError.retryAfterSeconds
+      ) {
         startCooldown(nextUiError.retryAfterSeconds);
       }
     } catch {
@@ -156,13 +179,13 @@ export function useLoginForm({
     () => ({
       values,
       fieldErrors,
-      uiError,
+      uiError: shownUiError,
       isSubmitting,
       redirectState,
       isLocked,
       isThrottled,
       isSubmitDisabled,
-      cooldownLabel: formatCooldownTime(),
+      cooldownSeconds,
       lastInvalidField,
       invalidSubmitCount,
       setEmail,
@@ -173,13 +196,13 @@ export function useLoginForm({
     [
       values,
       fieldErrors,
-      uiError,
+      shownUiError,
       isSubmitting,
       redirectState,
       isLocked,
       isThrottled,
       isSubmitDisabled,
-      formatCooldownTime,
+      cooldownSeconds,
       lastInvalidField,
       invalidSubmitCount,
       setEmail,

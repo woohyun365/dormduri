@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { SignupNicknameValidationResponse } from '@repo/account-contract';
 import { SignupFlowView } from '@/auth/flows/signup/SignupFlowView';
 import { AccountCredentialsStep } from '@/auth/flows/signup/components/AccountCredentialsStep';
-import type { SignupAccountData } from '@/auth/flows/signup/model/signup-account.types';
+import type { SignupAccountData } from '@/screens/auth';
 import type { ValidateSignupNicknameAction } from '@/auth/flows/signup/hooks/useSignupNicknameValidation';
 import { AUTH_STORY_EMAIL, SIGNUP_BASIC_INFO } from '../auth-story-fixtures';
 import { SignupNicknameRaceStoryScenario } from './SignupNicknameRaceStoryScenario';

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { useAuthSession } from './useAuthSession';
 
 export function useRedirectIfAuthenticated() {
@@ -10,7 +11,7 @@ export function useRedirectIfAuthenticated() {
 
   useEffect(() => {
     if (session.status === 'authenticated') {
-      router.replace('/main');
+      router.replace(AUTH_ARRIVAL_PATH);
     }
   }, [router, session.status]);
 
@@ -18,5 +19,6 @@ export function useRedirectIfAuthenticated() {
     isReadyToRender: session.status === 'unauthenticated' || session.status === 'unavailable',
     sessionStatus: session.status,
     retrySession: session.retry,
+    cancelSessionCheck: session.cancel,
   };
 }

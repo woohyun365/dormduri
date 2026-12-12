@@ -10,7 +10,7 @@ import { VerifiedSchoolEmailCard } from '@/auth/components/VerifiedSchoolEmailCa
 import { AuthActionFeedback } from '@/auth/components/feedback/AuthActionFeedback';
 import { focusAndScroll } from '@/auth/components/form/focusAndScroll';
 import { authApi } from '@/auth/api';
-import type { SignupAccountData } from '../model/signup-account.types';
+import type { SignupAccountData } from '@/screens/auth';
 import { AccountCredentialsSection } from './account-identity/AccountCredentialsSection';
 import { StepNavigation } from './StepNavigation';
 import {

@@ -2,6 +2,8 @@ import type { Page, TestInfo } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { HomeDashboardResponse } from '@repo/shared/home';
 import { resolveAuthCookieNames } from '@web/config/auth-cookie.config';
+import { arrivalCopy } from '@web/screens/account/model/arrivalCopy';
+import { loginCopy } from '@web/screens/auth/model/loginCopy';
 import {
   issueHomeE2eSessionToken,
   resetHomeE2eSeed,
@@ -14,6 +16,7 @@ const nonOperatedEmail = 'test-samcheok-m@kangwon.ac.kr';
 const homeViewerEmail = 'home-e2e-viewer@kangwon.ac.kr';
 const historyOnlyEmail = 'home-e2e-history@kangwon.ac.kr';
 const incompleteEmail = 'home-e2e-incomplete@kangwon.ac.kr';
+const unusedEmail = 'home-e2e-no-account@kangwon.ac.kr';
 const fixturePassword = '1q2w3e4r';
 // The run's servers (support/ports.ts); the config does not reuse other servers.
 const webBaseUrl = USER_WEB_URL;
@@ -141,17 +144,39 @@ test.describe('authenticated /main Home dashboard full-stack smoke', () => {
 
   test.afterAll(() => resetHomeE2eSeed('current-matching'));
 
-  test('로그인 UI 입력으로 session cookie를 받고 /main으로 이동한다', async ({ page }) => {
+  // Until the Main screens open, login lands on the arrival screen (Owner 2026-12-09); /main is opened directly below.
+  test('로그인 UI 입력으로 session cookie를 받고 도착 화면으로 이동한다', async ({ page }) => {
     await waitForApiHealth(page);
     await page.context().clearCookies();
     await page.goto('/login');
 
-    await page.getByRole('textbox', { name: '이메일' }).fill(homeViewerEmail);
-    await page.getByRole('textbox', { name: '비밀번호' }).fill(fixturePassword);
-    await page.getByRole('button', { name: '로그인' }).click();
+    await page
+      .getByRole('textbox', { name: loginCopy.emailLabel, exact: true })
+      .fill(homeViewerEmail);
+    await page
+      .getByRole('textbox', { name: loginCopy.passwordLabel, exact: true })
+      .fill(fixturePassword);
+    await page.getByRole('button', { name: loginCopy.submit, exact: true }).click();
 
-    await expect(page).toHaveURL(/\/main(?:$|\?)/);
-    await expect(page.getByRole('heading', { name: /홈스모크남님/ })).toBeVisible();
+    await expect(page).toHaveURL(/\/account(?:$|\?)/);
+    await expect(page.getByRole('heading', { level: 1, name: arrivalCopy.title })).toBeVisible();
+  });
+
+  // The sentence rests on the code the real API sends; an email nobody uses keeps the seeded accounts unlocked.
+  test('없는 이메일로 로그인하면 이메일·비밀번호 확인 문장을 본다', async ({ page }) => {
+    await waitForApiHealth(page);
+    await page.context().clearCookies();
+    await page.goto('/login');
+
+    await page.getByRole('textbox', { name: loginCopy.emailLabel, exact: true }).fill(unusedEmail);
+    await page
+      .getByRole('textbox', { name: loginCopy.passwordLabel, exact: true })
+      .fill(fixturePassword);
+    await page.getByRole('button', { name: loginCopy.submit, exact: true }).click();
+
+    await expect(page.getByRole('alert').getByText(loginCopy.invalidCredentials)).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole('button', { name: loginCopy.submit, exact: true })).toBeEnabled();
   });
 
   test('renders seeded Home dashboard matrix for desktop/mobile users', async ({

@@ -35,7 +35,7 @@ Integration lane은 동시 grant consume, verification attempt 원자성, outbox
 pnpm --dir apps/web exec vitest run \
   src/app/api/auth/__tests__/password-reset-route.test.ts \
   src/auth/flows/password-reset/__tests__/PasswordReset.test.tsx \
-  src/auth/flows/password-reset/model/__tests__/password-reset-flow.reducer.test.ts
+  src/screens/auth/model/passwordResetFlow.test.ts
 
 pnpm --dir apps/web typecheck
 pnpm --dir apps/web storybook:build

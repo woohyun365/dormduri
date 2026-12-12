@@ -4,7 +4,7 @@ import { CheckCircle2, LoaderCircle, RotateCcw } from 'lucide-react';
 import { DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH } from '@repo/account-contract';
 import { Button } from '@/components/ui/Button';
 import { Field, FieldControl, FieldLabel, FieldMessage } from '@/auth/components/form/Field';
-import type { SignupNicknameValidationState } from '../../model/signup-nickname-validation.types';
+import type { SignupNicknameValidationState } from '@/screens/auth';
 
 interface NicknameValidationFieldProps {
   value: string;

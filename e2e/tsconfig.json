@@ -3,6 +3,10 @@
   "compilerOptions": {
     "paths": {
       "@web/config/auth-cookie.config": ["../apps/web/src/config/auth-cookie.config.ts"],
+      "@web/screens/account/model/arrivalCopy": [
+        "../apps/web/src/screens/account/model/arrivalCopy.ts"
+      ],
+      "@web/screens/auth/model/loginCopy": ["../apps/web/src/screens/auth/model/loginCopy.ts"],
       "@web/screens/legal/model/legalScreenCopy": [
         "../apps/web/src/screens/legal/model/legalScreenCopy.ts"
       ],

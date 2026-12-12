@@ -10,7 +10,7 @@
 | `legal-publication.spec.ts` | 백오피스 owner가 처리방침 새 판을 게시 요청하고 1인 자기 승인(사유·passkey 재인증) → 사용자 Web `/privacy`에 시행 예정 판과 그 판 본문        |
 | `legal.spec.ts`             | 사용자 API 게시본이 `/privacy`에 출처 표지 `published`로 보이고 마지막 성공본 파일로 남음, 적용 기간·이전 판, 판 주소, `/terms`의 없는 판 404 |
 | `auth-session.spec.ts`      | remember-off browser-session cookie, access 만료 뒤 renewal rotation, logout 뒤 unauthenticated 수렴                                          |
-| `main-home.spec.ts`         | `/login` UI 입력 → session cookie → `/main` handoff와 seed한 Home dashboard 상태                                                              |
+| `main-home.spec.ts`         | `/login` UI 입력 → session cookie → 도착 화면 `/account` handoff와 seed한 Home dashboard 상태                                                 |
 | `main-roommate.spec.ts`     | Roommate 조건 필터 query가 실제 BFF·API 요청으로 감                                                                                           |
 | `main-routes.spec.ts`       | `/main` 다섯 목적지의 deep link·새로고침·뒤로가기, 로그아웃 뒤 닫힘                                                                           |
 

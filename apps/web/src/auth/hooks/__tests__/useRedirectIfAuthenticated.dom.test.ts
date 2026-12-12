@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { useRedirectIfAuthenticated } from '../useRedirectIfAuthenticated';
 import { useAuthSession } from '../useAuthSession';
 
@@ -28,6 +29,7 @@ describe('useRedirectIfAuthenticated', () => {
       status: 'loading',
       code: undefined,
       retry: vi.fn(),
+      cancel: vi.fn(),
     });
 
     const { result } = renderHook(() => useRedirectIfAuthenticated());
@@ -36,7 +38,7 @@ describe('useRedirectIfAuthenticated', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('인증된 session identity는 /main으로 리다이렉트되고 isReadyToRender가 false다', () => {
+  it('인증된 session identity는 도착 화면으로 리다이렉트되고 isReadyToRender가 false다', () => {
     mockUseAuthSession.mockReturnValue({
       user: {
         id: '1',
@@ -49,11 +51,12 @@ describe('useRedirectIfAuthenticated', () => {
       status: 'authenticated',
       code: undefined,
       retry: vi.fn(),
+      cancel: vi.fn(),
     });
 
     const { result } = renderHook(() => useRedirectIfAuthenticated());
 
-    expect(mockReplace).toHaveBeenCalledWith('/main');
+    expect(mockReplace).toHaveBeenCalledWith(AUTH_ARRIVAL_PATH);
     expect(result.current.isReadyToRender).toBe(false);
   });
 
@@ -64,6 +67,7 @@ describe('useRedirectIfAuthenticated', () => {
       status: 'unauthenticated',
       code: undefined,
       retry: vi.fn(),
+      cancel: vi.fn(),
     });
 
     const { result } = renderHook(() => useRedirectIfAuthenticated());
@@ -74,12 +78,14 @@ describe('useRedirectIfAuthenticated', () => {
 
   it('session unavailable은 auth flow를 유지하고 리다이렉트하지 않는다', () => {
     const retry = vi.fn();
+    const cancel = vi.fn();
     mockUseAuthSession.mockReturnValue({
       user: null,
       isLoading: false,
       status: 'unavailable',
       code: 'AUTH_SESSION_UNAVAILABLE',
       retry,
+      cancel,
     });
 
     const { result } = renderHook(() => useRedirectIfAuthenticated());
@@ -88,6 +94,7 @@ describe('useRedirectIfAuthenticated', () => {
       isReadyToRender: true,
       sessionStatus: 'unavailable',
       retrySession: retry,
+      cancelSessionCheck: cancel,
     });
     expect(mockReplace).not.toHaveBeenCalled();
   });

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { SignupFlowView } from '@/auth/flows/signup/SignupFlowView';
 import { AcademicIdentityStep } from '@/auth/flows/signup/components/AcademicIdentityStep';
-import type { SignupAccountData } from '@/auth/flows/signup/model/signup-account.types';
+import type { SignupAccountData } from '@/screens/auth';
 import { SIGNUP_BASIC_INFO } from '../auth-story-fixtures';
 
 const noop = () => undefined;

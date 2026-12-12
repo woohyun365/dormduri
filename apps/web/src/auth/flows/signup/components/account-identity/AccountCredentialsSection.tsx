@@ -2,8 +2,7 @@ import type { RefObject } from 'react';
 import { PASSWORD_MIN_LENGTH } from '@repo/account-contract';
 import { InputField } from '@/auth/components/form/InputField';
 import { PasswordRequirementList } from '@/auth/components';
-import type { SignupAccountData } from '../../model/signup-account.types';
-import type { SignupNicknameValidationState } from '../../model/signup-nickname-validation.types';
+import type { SignupAccountData, SignupNicknameValidationState } from '@/screens/auth';
 import { NicknameValidationField } from './NicknameValidationField';
 
 interface AccountCredentialsSectionProps {

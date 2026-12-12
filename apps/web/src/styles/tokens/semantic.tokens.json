@@ -81,6 +81,50 @@
     },
     "fg-placeholder": {
       "$value": "{primitive.color.ink.650}"
+    },
+    "fg-danger": {
+      "$description": "Text and icons of a blocking state: a field error, a failed request.",
+      "$value": "{primitive.color.red.750}"
+    },
+    "danger-weak": {
+      "$description": "Faint surface behind a blocking-state message.",
+      "$value": "{primitive.color.red.50}"
+    },
+    "danger-stroke": {
+      "$description": "Edge of a control in a blocking state (an invalid field).",
+      "$value": "{primitive.color.red.750}"
+    },
+    "danger-solid": {
+      "$description": "Fill of an action that cannot be undone (leaving the service).",
+      "$value": "{primitive.color.red.600}"
+    },
+    "fg-on-danger": {
+      "$description": "Text on danger-solid.",
+      "$value": "{primitive.color.ink.0}"
+    },
+    "fg-caution": {
+      "$description": "Text and icons of a caution that does not block (a campus without matching).",
+      "$value": "{primitive.color.amber.800}"
+    },
+    "caution-weak": {
+      "$description": "Faint surface behind a caution.",
+      "$value": "{primitive.color.amber.50}"
+    },
+    "caution-stroke": {
+      "$description": "Edge of a caution notice, bright on purpose (Owner 2026-12-12): the notice reads as a caution at a glance.",
+      "$value": "{primitive.color.amber.600}"
+    },
+    "fg-positive": {
+      "$description": "Text and icons of a passed check (a rule met, a nickname available).",
+      "$value": "{primitive.color.green.750}"
+    },
+    "positive-weak": {
+      "$description": "Faint surface behind a passed check.",
+      "$value": "{primitive.color.green.50}"
+    },
+    "positive-stroke": {
+      "$description": "Edge of a success notice, bright on purpose (Owner 2026-12-12): the notice reads as done at a glance.",
+      "$value": "{primitive.color.green.600}"
     }
   },
   "text": {
@@ -225,6 +269,10 @@
           }
         }
       }
+    },
+    "auth": {
+      "$description": "The auth and account screens (login, signup, password reset, reconsent, account). Pretendard Variable is self-hosted from src/styles/fonts/pretendard and loaded only by those routes.",
+      "$value": ["Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", "sans-serif"]
     }
   },
   "spacing": {

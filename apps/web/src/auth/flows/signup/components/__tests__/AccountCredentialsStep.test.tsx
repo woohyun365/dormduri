@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { authApi } from '@/auth/api';
-import type { SignupAccountData } from '../../model/signup-account.types';
+import type { SignupAccountData } from '@/screens/auth';
 import { AccountCredentialsStep } from '../AccountCredentialsStep';
 
-vi.mock('lucide-react', () => ({
+vi.mock('lucide-react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('lucide-react')>()),
   KeyRound: () => null,
   CheckCircle2: () => null,
   Circle: () => null,

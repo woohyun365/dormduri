@@ -4,7 +4,7 @@ import { getCollegeCatalog, profileBirthYearSchema } from '@repo/profile-contrac
 import { StepHeader } from '@/auth/components/StepHeader';
 import { AuthActionFeedback } from '@/auth/components/feedback/AuthActionFeedback';
 import { focusAndScroll } from '@/auth/components/form/focusAndScroll';
-import type { SignupAccountData } from '../model/signup-account.types';
+import type { SignupAccountData } from '@/screens/auth';
 import { SIGNUP_ACADEMIC_COPY } from '../model/signup-academic-copy';
 import { AccountAcademicIdentitySection } from './account-identity/AccountAcademicIdentitySection';
 import { StepNavigation } from './StepNavigation';

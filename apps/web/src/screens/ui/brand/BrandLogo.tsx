@@ -1,49 +1,33 @@
-import { getImageProps } from 'next/image';
-import logoMarkWhite from './art/logo-mark-white.png';
-import logoMark from './art/logo-mark.png';
-
-// The bear-house mark: made by the Owner with ChatGPT image generation (GPT-6 High) on 2026-10-23 and
-// 24, an original bear with no school mascot, name or colors. The files here are smaller copies of the
-// Owner's originals. The white cut is for dark surfaces.
-const logoMarks = { color: logoMark, white: logoMarkWhite };
+import type { ComponentProps } from 'react';
 
 // The one name the logo reads as. Tests import it instead of pinning the letters.
 export const brandName = '돔두리';
 
-export type BrandLogoTone = keyof typeof logoMarks;
 export type BrandLogoSize = 'md' | 'lg';
 
-// width/height are the drawn mark size in px for next/image; the classes set the same size in CSS.
-// md is the header size, lg the footer size.
+// The classes of the drawn mark and lettering; md is the header size, lg the footer size.
 const sizes = {
-  md: { mark: 28, markClass: 'size-7', letteringClass: 'h-8' },
-  lg: { mark: 40, markClass: 'size-10', letteringClass: 'h-12' },
-} satisfies Record<BrandLogoSize, { mark: number; markClass: string; letteringClass: string }>;
+  md: { markClass: 'size-7', letteringClass: 'h-8' },
+  lg: { markClass: 'size-10', letteringClass: 'h-12' },
+} satisfies Record<BrandLogoSize, { markClass: string; letteringClass: string }>;
 
 // The service logo: the mark, then the hand-drawn 돔두리 over dormduri. The mark is decorative and the
 // lettering carries the one name, 돔두리 (the Latin line spells the same name). 돔 and the Latin line take
-// the brand color, 두리 the surrounding text color, so the logo follows the palette it sits in.
-export function BrandLogo({
-  tone = 'color',
+// the brand color, 두리 the surrounding text color, so the logo follows the palette it sits in. The caller gives
+// the mark's picture: `OptimizedBrandLogo` its optimized sizes, the error screens the file itself (no next/image code).
+// The user host's static pages copy this file's SVG (infra/user-host/scripts/static-page-sources.json).
+export function BrandLogoDrawing({
+  mark,
   size = 'md',
 }: {
-  tone?: BrandLogoTone;
+  mark: ComponentProps<'img'>;
   size?: BrandLogoSize;
 }) {
-  const { mark, markClass, letteringClass } = sizes[size];
-  // The mark is a fixed small picture, so it is drawn from getImageProps (as ScenePicture draws the
-  // landing pictures) instead of the client Image component. The root not-found screen shows this logo
-  // and ships its client parts with every page; the Image component would add its code there.
-  const { props: markProps } = getImageProps({
-    src: logoMarks[tone],
-    alt: '',
-    width: mark,
-    height: mark,
-  });
+  const { markClass, letteringClass } = sizes[size];
   return (
     <span className="flex shrink-0 items-center gap-2">
-      {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps gives the optimized src and srcset; the Next image docs pass them to a plain img. */}
-      <img {...markProps} alt="" className={markClass} />
+      {/* eslint-disable-next-line @next/next/no-img-element -- the caller passes the optimized src and srcset of getImageProps, or a file on purpose. */}
+      <img {...mark} alt="" className={markClass} />
       <BrandLettering className={`${letteringClass} w-auto`} />
     </span>
   );
