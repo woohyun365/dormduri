@@ -1,6 +1,6 @@
 import type { MouseEventHandler, ReactNode } from 'react';
 import { authRootProps, type AuthPalette } from '@/screens/ui/form';
-import { HomeLink } from '@/screens/ui/frame';
+import { DocumentBackground, HomeLink } from '@/screens/ui/frame';
 import { ArtPanel } from './ArtPanel';
 import { AuthServiceFooter } from './AuthServiceFooter';
 
@@ -32,11 +32,8 @@ export function AuthSplitFrame({
 }) {
   const { className, ...root } = authRootProps(palette);
   return (
-    <div
-      {...root}
-      className={`${className} min-h-screen lg:grid lg:grid-cols-2 lg:bg-layer-default`}
-    >
-      <div className="flex min-h-screen flex-col items-center px-gutter py-8 md:max-lg:[@media(min-height:37.5rem)]:justify-center md:max-lg:[@media(min-height:37.5rem)]:py-section lg:px-10 lg:[@media(max-height:49.99rem)]:py-6">
+    <div {...root} className={`${className} min-h-svh lg:grid lg:grid-cols-2 lg:bg-layer-default`}>
+      <div className="flex min-h-svh flex-col items-center px-gutter py-8 md:max-lg:[@media(min-height:37.5rem)]:justify-center md:max-lg:[@media(min-height:37.5rem)]:py-section lg:px-10 lg:[@media(max-height:49.99rem)]:py-6">
         <header className="mb-8 flex w-full max-w-110 justify-center lg:[@media(max-height:49.99rem)]:mb-6">
           <HomeLink onClick={onHomeClick} />
         </header>
@@ -50,6 +47,7 @@ export function AuthSplitFrame({
         ) : null}
       </div>
       <ArtPanel />
+      <DocumentBackground />
     </div>
   );
 }

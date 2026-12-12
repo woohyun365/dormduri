@@ -33,7 +33,7 @@ export function FormColumn({
         <h1
           ref={titleRef}
           tabIndex={titleRef ? -1 : undefined}
-          className="text-title-2 font-bold focus:outline-none"
+          className="text-title-2 font-bold text-balance focus:outline-none"
         >
           {title}
         </h1>

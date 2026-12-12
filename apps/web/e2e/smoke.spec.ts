@@ -125,6 +125,29 @@ test.describe('Web smoke', () => {
     );
   });
 
+  // A phone browser paints the html and body background behind its bars and when the page is pulled past its end.
+  for (const path of ['/login', '/signup', '/password-reset']) {
+    test(`${path}는 밝게·어둡게를 바꿔도 화면 밖 배경이 화면 배경과 같다`, async ({ page }) => {
+      const backgrounds = () =>
+        page.evaluate(() =>
+          [document.querySelector('[data-palette]')!, document.documentElement, document.body].map(
+            (element) => getComputedStyle(element).backgroundColor,
+          ),
+        );
+      const settled = async () => {
+        await expect.poll(async () => new Set(await backgrounds()).size).toBe(1);
+        return (await backgrounds())[0];
+      };
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.goto(path);
+      const dark = await settled();
+
+      await page.emulateMedia({ colorScheme: 'light' });
+      await expect.poll(async () => (await backgrounds())[0]).not.toBe(dark);
+      await settled();
+    });
+  }
+
   for (const protectedPath of ['/main', '/account']) {
     test(`비로그인 사용자의 보호 라우트 ${protectedPath} 접근은 돌아올 화면을 next에 담아 로그인으로 리다이렉트한다`, async ({
       page,

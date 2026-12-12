@@ -52,6 +52,26 @@ src/screens/
 - `model/` 파일은 이보다 좁은 허용 목록을 받습니다. `@/screens/**`와, 기능 안이지만 `model/` 밖인 상대 경로도 막힙니다
   ([model 경계](#model-경계)).
 
+## 화면 root와 큰 창
+
+page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩과 인증 화면(골격 H)이 이렇게 하고, 새 화면도 처음부터 따릅니다(Owner 2026-12-13).
+
+- 문서 배경: page root 안에 `@/screens/ui/frame`의 `DocumentBackground`를 둡니다. 브라우저는 page 밖(당겨 넘긴 자리, 휴대폰의 상태
+  줄과 아래 막대 뒤)을 `html`·`body` 배경으로 칠하고 그 기본값은 흰색이라, 두지 않으면 어두운 화면의 위아래가 희게 남습니다. section
+  story에는 두지 않습니다.
+- 높이: `min-h-svh`를 씁니다. `min-h-screen`(100vh)은 휴대폰에서 막대를 뺀 화면보다 커서, 내용이 짧아도 스크롤이 생기고 맨 아래
+  고지가 막대에 가립니다.
+- 줄바꿈: 제목은 `text-balance`이고, 나머지 글은 root(`authRootProps`·`paletteRootProps`)의 `break-keep`·`text-pretty`를
+  물려받습니다([한국어 줄바꿈](../styles/tokens/README.md#한국어-줄바꿈)).
+- 큰 창: 그림 면이 화면 절반인 골격은 `2xl`(1536px)부터 그림 위 서비스 문구만 랜딩 첫 문구 크기로 키웁니다(제목 `text-display-1`,
+  설명 `text-title-3`). form의 제목·label·입력 칸·단추는 창이 커져도 그대로입니다. 읽는 거리와 form 폭이 같기 때문입니다.
+- 그림 위 글자: 제목은 `text-lift`, 강조 낱말은 `text-glow`입니다. 그림이나 글자 자리·크기를 바꾸면 화소 대비를 다시 잽니다.
+- 랜딩에만 두는 것: 등장 motion(`line-rise`·`card-in`·`media-settle`)과 빛나는 알약 단추(`depth-glow`·`lift-on-hover`). 할 일을
+  하러 온 화면에서는 기다리는 시간이 되고, 단추의 비활성·처리 중 상태와 섞입니다.
+
+재동의·계정·도착·예외 화면(404·오류)은 아직 문서 배경을 두지 않고 `min-h-screen`입니다. 404 화면은 모든 page에 실려 client code를
+두지 않으므로 `DocumentBackground`를 그대로 쓸 수 없습니다.
+
 ## Storybook과 검토
 
 새 화면은 Storybook에서 만들고 검토합니다. story는 [Storybook story 검사](../../e2e/README.md)의 렌더·axe 대상입니다.
