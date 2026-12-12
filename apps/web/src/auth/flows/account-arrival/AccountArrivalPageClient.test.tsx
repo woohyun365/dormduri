@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authApi } from '@/auth/api';
 import { useAuthSession } from '@/auth/hooks';
 import { arrivalCopy } from '@/screens/account';
-import { sessionRecoveryCopy } from '@/screens/auth';
+import { sessionRecoveryCopy } from '@/screens/auth/session-recovery';
 import AccountArrivalPageClient from './AccountArrivalPageClient';
 import { leaveForLanding } from './leaveForLanding';
 

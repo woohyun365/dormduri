@@ -6,7 +6,8 @@ import type { Route } from 'next';
 import { authApi } from '@/auth/api';
 import { useAuthSession } from '@/auth/hooks';
 import { ArrivalScreen, type LogoutState } from '@/screens/account';
-import { AUTH_ARRIVAL_PATH, SessionRecoveryScreen } from '@/screens/auth';
+import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
+import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 import { leaveForLanding } from './leaveForLanding';
 
 type SettledSession = 'authenticated' | 'unavailable';

@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loginCopy } from '@/screens/auth';
+import { loginCopy } from '@/screens/auth/login';
 import { useLoginForm } from '../useLoginForm';
 
 const VALID_EMAIL = 'student@kangwon.ac.kr';

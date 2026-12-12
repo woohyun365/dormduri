@@ -1,7 +1,8 @@
 # Web Auth Boundary
 
 `apps/web/src/auth`는 Web 클라이언트의 auth feature boundary다.
-로그인, 회원가입, 비밀번호 재설정, auth API client, auth 전용 UI/hook/model을 소유한다.
+로그인·회원가입·비밀번호 재설정·도착 화면의 controller와 auth API client, auth 전용 hook/model을 소유한다. 화면(view)과 문구, 화면 판단에
+쓰는 순수 규칙은 [`@/screens/auth`](../screens/auth/README.md)·[`@/screens/account`](../screens/account/README.md)가 소유한다.
 auth BFF helper는 BFF 공용 helper와 같은 층인 `apps/web/src/app/api/_bff/auth/`에 둔다.
 API/NestJS auth domain, DB/session/token/SES/Redis/BackOffice 구현은 이 경계의 소유 범위가 아니다.
 
@@ -15,30 +16,24 @@ apps/web/src/auth/
   README.md
   api/                 # browser-side auth API facade
   server/              # RSC 전용 read-only session facade
-  components/          # auth-only shared UI
-    layout/             # state를 모르는 shared responsive frame/notice
-  hooks/               # auth-only session/redirect/countdown hooks
+  hooks/               # auth-only session/redirect/countdown/school-email code hooks
   model/               # auth-wide policy constants/model helpers
   flows/
     login/             # login controller (page client·hook). 화면은 @/screens/auth
     account-arrival/   # 로그인 뒤 도착 화면 controller(/account). 화면은 @/screens/account
-    signup/            # signup flow implementation
-    password-reset/    # password reset flow implementation
-  stories/             # production FlowView 기반 Auth Storybook(signup·password reset)
-    fixtures/          # API를 호출하지 않는 view input fixture
-    signup/
-    password-reset/
+    signup/            # 가입 controller. 화면은 @/screens/auth
+    password-reset/    # 비밀번호 재설정 controller. 화면은 @/screens/auth
 ```
 
 내부 파일명은 리팩터링 과정에서 바뀔 수 있다.
-안정적으로 지켜야 하는 것은 `auth/api`, `auth/components`, `auth/hooks`, `auth/model`, `auth/flows/*`의 소유권과 import boundary다.
+안정적으로 지켜야 하는 것은 `auth/api`, `auth/hooks`, `auth/model`, `auth/flows/*`의 소유권과 import boundary다.
 
-`CAMPUS_OPTIONS`는 signup/account identity UI data이므로 [`@/screens/auth`](../screens/auth/README.md) model(`campusOptions.ts`)에 둔다. 흐름의 다른 순수 규칙도
-그 model이 소유하고, `flows/**/model`에는 옛 가입·비밀번호 찾기 화면의 문구와 그 문구를 쓰는 변환만 남는다.
+`CAMPUS_OPTIONS`는 signup/account identity UI data이므로 [`@/screens/auth`](../screens/auth/README.md) model(`campusOptions.ts`)에 둔다. 흐름의 다른 순수 규칙과 문구도
+그 model이 소유하고, controller는 그 공개 entry만 import한다.
 
 ## Ownership
 
-- `auth`는 Web auth UI와 account identity/session gate를 소유한다.
+- `auth`는 인증 화면의 controller와 account identity/session gate를 소유한다.
 - `useAuthSession`은 `POST /api/auth/session/resolve`의 browser tri-state를 계정 identity로 다룬다. authenticated user는 `AuthenticatedSessionUser` 범위이며 `UserProfile`이 아니다.
 - session 확인이 지연되거나 실패하면 bounded timeout 후 `unavailable`로 수렴한다. 이 상태는 logout으로 해석하거나 auth cookie를 삭제하지 않는다.
 - Main과 계정 화면은 unavailable recovery를 표시하고, Login/Signup/Password Reset은 nonblocking notice와 기존 flow를 함께 제공한다.
@@ -53,16 +48,14 @@ External Web features should consume auth through a small public facade:
 
 - `@/auth/api` for browser-side auth client calls such as login, logout, session, signup, and reset.
 - `@/auth/server` for server-only, read-only session resolution. It never renews or mutates cookies.
-- `@/auth/components`, `@/auth/hooks`, `@/auth/model` only for explicitly exported auth-wide UI/hook/model helpers.
+- `@/auth/hooks`, `@/auth/model` only for explicitly exported auth-wide hook/model helpers.
 - `@/auth` only if a broader facade becomes necessary.
 
 Private implementation areas should not be deep-imported by non-auth features:
 
 - `@/auth/server/*` (the public `@/auth/server` facade is the only external server import)
-- `@/auth/flows/*/components/*`
+- `@/auth/flows/*/steps/*`
 - `@/auth/flows/*/hooks/*`
-- `@/auth/flows/*/model/*`
-- `@/auth/components/*` except through an auth-owned facade if one is added.
 
 External browser consumers use public facades instead of deep private paths.
 Only App Router auth route adapters (`app/api/auth/**/route.ts`) import the auth BFF, and only through the facade
@@ -117,8 +110,8 @@ The removed surfaces and their owners (no test keeps them absent; Git history ke
 | `src/app/api/auth/_shared.ts`             | `src/app/api/_bff/auth/*`                                       |
 | `src/app/api/auth/_post-route.ts`         | `src/app/api/_bff/auth/*`                                       |
 | `src/app/api/auth/_request-guard.ts`      | `src/app/api/_bff/auth/*`                                       |
-| `src/components/AuthHeader.tsx`           | `src/auth/components/*`                                         |
-| `src/components/auth/*`                   | `src/auth/components/*`                                         |
+| `src/components/AuthHeader.tsx`           | `@/screens/auth` (`components/*`)                               |
+| `src/components/auth/*`                   | `@/screens/auth` (`components/*`)                               |
 | `src/hooks/useCurrentUser.ts`             | `src/auth/hooks/useAuthSession.ts`                              |
 | `src/hooks/useRedirectIfAuthenticated.ts` | `src/auth/hooks/*`                                              |
 | `src/hooks/useCountdown.ts`               | `src/auth/hooks/useAuthCountdown.ts`                            |
@@ -143,51 +136,18 @@ If an external feature still needs auth behavior, expose that behavior through t
 - Auth forms and status messages should be tested through accessible role/name/text queries.
 - Error/status UI should expose user-friendly copy and not raw upstream stack or provider messages.
 - Field validation stays attached to its input and moves focus to that field. The result of a submit
-  (network, throttle, lockout, submission failures) takes the focus when it appears: the login screen
-  (`@/screens/auth` `LoginScreen`) moves it to its result box, and signup and password reset use
-  `AuthActionFeedback`, which also owns their mobile scroll policy. Passive session/status information
-  (`AuthFeedbackStrip`, the login screen's caution line) must not steal focus.
-- A request that sets or clears the auth cookies (login, logout) first cancels a running session check
-  (`useAuthSession` `cancel`): that check's late answer can renew or clear the cookies.
+  (network, throttle, lockout, submission failures) takes the focus when it appears. The controller asks
+  for the focus (`useFocusRequests`) and the screen moves it. Passive session/status information (the
+  caution line over the form) must not steal focus.
+- A request that sets or clears the auth cookies (login, signup, password reset, logout) first cancels a
+  running session check (`useAuthSession` `cancel`): that check's late answer can renew or clear the cookies.
 
-## Styling and layout invariants
+## Screens and Storybook
 
-- Auth screens follow Tailwind CSS v4 canonical class suggestions.
-  Use CSS variable shorthand such as `text-(--knu-text-primary)`, `bg-(--knu-background-alt)`, and `border-(--knu-border)` instead of `text-[var(--knu-text-primary)]` style arbitrary values.
-- Use scale utilities such as `lg:mt-8` or `lg:mt-32` when the intended value already exists in Tailwind's spacing scale.
-  Keep bracket syntax for non-token values such as `min-h-[calc(...)]` and `lg:grid-cols-[...]`.
-- Signup and password reset service-boundary notices keep their link copy as one mobile tap target with `inline-block whitespace-nowrap`, then relax to normal inline wrapping from `sm` upward.
-  The login screen and the arrival screen are drawn by `@/screens/auth`·`@/screens/account` (frames H and K) and follow the screen layer's rules.
-- Password reset layout keeps the right form card top-anchored while feedback grows downward.
-  The desktop help panel aligns to the right-side title area and does not own account-existence truth.
-- Signup, password reset은 `AuthResponsiveFrame`의 같은 `max-w-5xl` 반응형 기준을 사용한다.
-  공통 frame은 flow 상태, API 호출, 문구를 소유하지 않고 header/aside/main slot만 배치한다.
-
-## Storybook inventory
-
-Auth Storybook은 PageClient를 복제하지 않고 production `*FlowView`에 제어 가능한 props를 주입한다.
-따라서 story는 실제 레이아웃·step component를 사용하면서 router, session probe, live API 호출에는 의존하지 않는다.
-로그인·도착·로그인 상태 확인 실패 화면의 story는 `@/screens/auth`·`@/screens/account`의 `Auth/Page/<화면>`·`Account/Page/<화면>`이다.
-
-```text
-Auth/
-  Signup/
-    Step 1 Email/
-    Step 2 Legal/
-    Step 3 Credentials/
-    Step 4 Academic Identity/
-    Step 5 Complete/
-    Recovery/
-  Password Reset/
-    Step 1 Email/
-    Step 2 Verification/
-    Step 3 Password/
-    Step 4 Complete/
-    Session/
-```
-
-단순 문구 길이 차이는 별도 story를 만들지 않는다.
-정책 상태, flow 단계, pending/error/success처럼 사용자 행동이나 CTA가 달라지는 상태만 scenario로 유지한다.
+이 경계에는 화면 부품과 story가 없다. 로그인·가입·비밀번호 재설정·로그인 상태 확인 실패 화면은
+[`@/screens/auth`](../screens/auth/README.md), 도착 화면은 [`@/screens/account`](../screens/account/README.md)가 그리고
+[새 화면 계층](../screens/README.md)의 규칙을 따른다. story는 `Auth/Page/<화면>`·`Account/Page/<화면>`이고, controller를 복제하지 않고
+production 화면에 상태를 주입해 router·session 확인·API 호출 없이 그린다.
 
 ## Verification map
 
@@ -207,7 +167,7 @@ pnpm --dir apps/web exec vitest run \
   src/app/api/_bff/auth \
   src/auth/api \
   src/auth/hooks \
-  src/auth/components \
+  src/screens/auth \
   src/auth/flows/login \
   src/auth/flows/signup \
   src/auth/flows/password-reset

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { SignupFailure } from './signupFailure';
 import { initialSignupFlowState, signupFlowReducer, type SignupFlowState } from './signupFlow';
 
 const VERIFIED_AT = '2026-07-27T00:00:00.000Z';
@@ -39,8 +40,6 @@ describe('signupFlowReducer', () => {
       type: 'SUBMIT_FAILED',
       failure: {
         kind: 'field_error',
-        code: 'AUTH_NICKNAME_ALREADY_TAKEN',
-        message: '이미 사용 중인 닉네임입니다.',
         targetStepId: 'ACCOUNT_CREDENTIALS',
         fieldErrors: { nickname: '이미 사용 중인 닉네임입니다.' },
       },
@@ -56,27 +55,52 @@ describe('signupFlowReducer', () => {
     });
   });
 
-  it('email field failure는 기존 인증 proof를 폐기하고 이메일 단계에서 다시 시작한다', () => {
-    const verified = signupFlowReducer(initialSignupFlowState, {
-      type: 'EMAIL_VERIFIED',
-      verifiedAt: VERIFIED_AT,
-    });
-    const failed = signupFlowReducer(verified, {
-      type: 'SUBMIT_FAILED',
-      failure: {
-        kind: 'field_error',
-        code: 'AUTH_EMAIL_ALREADY_REGISTERED',
-        message: '이미 가입된 이메일입니다.',
-        targetStepId: 'EMAIL_VERIFICATION',
-        fieldErrors: { email: '이미 가입된 이메일입니다.' },
-      },
-    });
+  it.each([
+    { kind: 'already_registered' },
+    {
+      kind: 'field_error',
+      targetStepId: 'EMAIL_VERIFICATION',
+      fieldErrors: { email: '이메일을 다시 확인해주세요.' },
+    },
+  ] satisfies SignupFailure[])(
+    '$kind 이메일 실패는 인증 proof를 버리고 이메일 단계에서 다시 시작한다',
+    (failure) => {
+      const failed = reduce([
+        { type: 'EMAIL_VERIFIED', verifiedAt: VERIFIED_AT },
+        { type: 'GO_NEXT' },
+        { type: 'SUBMIT_FAILED', failure },
+      ]);
 
-    expect(failed).toMatchObject({
+      expect(failed).toMatchObject({
+        currentStepId: 'EMAIL_VERIFICATION',
+        isEmailVerified: false,
+        emailVerifiedAt: null,
+        failure,
+      });
+    },
+  );
+
+  it('다른 이메일로 다시 시작하면 앞 이메일의 인증과 안내를 버린다', () => {
+    const restarted = reduce([
+      { type: 'EMAIL_PROOF_EXPIRED' },
+      { type: 'EMAIL_VERIFIED', verifiedAt: VERIFIED_AT },
+      { type: 'EMAIL_ENTRY_RESTARTED' },
+    ]);
+
+    expect(restarted).toMatchObject({
       currentStepId: 'EMAIL_VERIFICATION',
       isEmailVerified: false,
       emailVerifiedAt: null,
+      recoveryReason: null,
     });
+  });
+
+  it('단계를 한 번이라도 옮겼을 때만 도착한 단계로 본다', () => {
+    const verified = reduce([{ type: 'EMAIL_VERIFIED', verifiedAt: VERIFIED_AT }]);
+    expect(verified.hasMoved).toBe(false);
+
+    const returned = [{ type: 'GO_NEXT' }, { type: 'GO_BACK' }] as const;
+    expect(returned.reduce(signupFlowReducer, verified).hasMoved).toBe(true);
   });
 
   it('legal stale이면 약관 단계로 이동하고 재확인 상태를 구조화한다', () => {
@@ -88,24 +112,18 @@ describe('signupFlowReducer', () => {
 
     expect(state.currentStepId).toBe('LEGAL_CONSENT');
     expect(state.requiresLegalReconfirmation).toBe(true);
-    expect(state.legalRefreshNonce).toBe(1);
     expect(state.submitStatus).toBe('idle');
   });
 
-  it('complete 이후 back/next/submit failure는 no-op이고 reset만 허용한다', () => {
+  it('complete 이후 back/next/submit failure는 no-op이다', () => {
     const complete = signupFlowReducer(initialSignupFlowState, { type: 'SUBMIT_SUCCEEDED' });
     const afterBack = signupFlowReducer(complete, { type: 'GO_BACK' });
     const afterNext = signupFlowReducer(afterBack, { type: 'GO_NEXT' });
     const afterFailure = signupFlowReducer(afterNext, {
       type: 'SUBMIT_FAILED',
-      failure: {
-        kind: 'retryable',
-        code: 'UNKNOWN',
-        message: 'failed',
-      },
+      failure: { kind: 'server' },
     });
 
     expect(afterFailure).toEqual(complete);
-    expect(signupFlowReducer(complete, { type: 'RESET_FLOW' })).toEqual(initialSignupFlowState);
   });
 });

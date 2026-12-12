@@ -1,6 +1,6 @@
 import type { LegalRevisionNotice } from '@repo/legal-contract';
 import type { BrandLogoTone } from '@/screens/ui/brand';
-import { LandingDocumentBackground } from './components/LandingDocumentBackground';
+import { DocumentBackground } from '@/screens/ui/frame/DocumentBackground';
 import { LandingFrame } from './components/LandingFrame';
 import { LandingVisitAnalytics } from './components/LandingVisitAnalytics';
 import { BeforeSection } from './components/sections/BeforeSection';
@@ -51,7 +51,7 @@ export function LandingScreen({
       </main>
       <Footer logo={logo} />
       <LandingVisitAnalytics />
-      <LandingDocumentBackground />
+      <DocumentBackground />
     </LandingFrame>
   );
 }

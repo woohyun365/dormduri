@@ -104,7 +104,6 @@ describe('legal routes', () => {
       );
       expect([file, screenImports]).toEqual([file, ['@/screens/legal']]);
       expect([file, source]).not.toEqual([file, expect.stringMatching(/['"]use client['"]/)]);
-      expect([file, source]).not.toEqual([file, expect.stringContaining('@/legal/components')]);
     }
   });
 

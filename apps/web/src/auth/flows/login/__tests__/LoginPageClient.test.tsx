@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
-import { AUTH_ARRIVAL_PATH, loginCopy } from '@/screens/auth';
+import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
+import { loginCopy } from '@/screens/auth/login';
 import LoginPageClient, { LoginPageFallback } from '../LoginPageClient';
 
 const mockReplace = vi.fn();
@@ -51,16 +52,10 @@ vi.mock('@/auth/api', () => ({
 const mockRedirectHook = vi.mocked(useRedirectIfAuthenticated);
 const mockLogin = vi.mocked(authApi.login);
 const mockLogout = vi.mocked(authApi.logout);
-const retrySession = vi.fn();
 const cancelSessionCheck = vi.fn();
 
 function sessionIs(sessionStatus: ReturnType<typeof useRedirectIfAuthenticated>['sessionStatus']) {
-  mockRedirectHook.mockReturnValue({
-    isReadyToRender: sessionStatus === 'unauthenticated' || sessionStatus === 'unavailable',
-    sessionStatus,
-    retrySession,
-    cancelSessionCheck,
-  });
+  mockRedirectHook.mockReturnValue({ sessionStatus, cancelSessionCheck });
 }
 
 const emailField = () => screen.getByLabelText(loginCopy.emailLabel);
@@ -146,7 +141,6 @@ describe('LoginPageClient', () => {
     await submitWith('student@kangwon.ac.kr', 'password123');
 
     expect(mockLogin).toHaveBeenCalledTimes(1);
-    expect(retrySession).not.toHaveBeenCalled();
     expect(mockLogout).not.toHaveBeenCalled();
   });
 

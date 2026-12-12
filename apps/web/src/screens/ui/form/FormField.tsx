@@ -1,7 +1,7 @@
 'use client';
 
 import { CircleAlert, CircleCheck, Eye, EyeOff, type LucideIcon } from 'lucide-react';
-import { useId, useState, type ReactNode, type Ref } from 'react';
+import { useId, useState, type KeyboardEventHandler, type ReactNode, type Ref } from 'react';
 import { passwordVisibilityCopy } from '../model/formCopy';
 
 // A labeled text field the auth and account forms share: medium-weight label, one-pixel edge,
@@ -26,6 +26,7 @@ export function FormField({
   name,
   autoComplete,
   inputMode,
+  maxLength,
   placeholder,
   hint,
   error,
@@ -33,6 +34,7 @@ export function FormField({
   disabled,
   describedBy,
   inputRef,
+  onKeyDown,
   trailing,
 }: {
   label: string;
@@ -42,6 +44,7 @@ export function FormField({
   name?: string;
   autoComplete?: string;
   inputMode?: 'text' | 'email' | 'numeric';
+  maxLength?: number;
   placeholder?: string;
   hint?: ReactNode;
   /** The field's error: the field is marked invalid and the words show under it. */
@@ -52,6 +55,8 @@ export function FormField({
   /** Ids of other elements that describe the field (the password rules under it). */
   describedBy?: string;
   inputRef?: Ref<HTMLInputElement>;
+  /** For a field whose Enter runs its own check instead of the form's submit (the nickname). */
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
   /** A control beside the field (a check button). */
   trailing?: ReactNode;
 }) {
@@ -78,6 +83,8 @@ export function FormField({
             type={isPassword && shown ? 'text' : type}
             value={value}
             onChange={(event) => onChange(event.target.value)}
+            onKeyDown={onKeyDown}
+            maxLength={maxLength}
             autoComplete={autoComplete}
             inputMode={inputMode}
             autoCapitalize={isPassword ? 'none' : undefined}

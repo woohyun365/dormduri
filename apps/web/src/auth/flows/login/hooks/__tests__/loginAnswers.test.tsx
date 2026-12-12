@@ -1,7 +1,7 @@
 import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loginCopy } from '@/screens/auth';
+import { loginCopy } from '@/screens/auth/login';
 import { useLoginForm } from '../useLoginForm';
 
 // Which sentence the login form shows for an answer, through the real client and the result mapping. The service names
