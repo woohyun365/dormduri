@@ -64,7 +64,9 @@ BFF route가 httpOnly cookie로만 browser session transport를 materialize한�
 | `__tests__/`, `hooks/__tests__/`  | controller·hook regression                                                                  |
 
 화면의 문구·결과 안내·잠금 남은 시간 표시는 `@/screens/auth`(`LoginScreen`, `model/loginCopy.ts`·`model/loginResult.ts`)가
-소유한다. API `error` 문자열을 그대로 렌더링하지 않고 상태 code와 `remainingSeconds`/`retryAfterSeconds`로 문구를 정한다.
+소유한다. API `error` 문자열을 그대로 렌더링하지 않고 응답 code와 `remainingSeconds`/`retryAfterSeconds`로 문구를 정한다.
+화면이 알지 못하는 답(점검 화면, 닫힌 경로, 모르는 code)은 서버 실패 문장이고 단추를 막지 않는다
+(`hooks/__tests__/loginAnswers.test.tsx`).
 
 ## Test interaction rule
 

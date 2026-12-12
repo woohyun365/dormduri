@@ -1,3 +1,4 @@
+import { AUTH_ACCOUNT_RESTRICTED_CODE } from '@repo/account-contract';
 import { describe, expect, it } from 'vitest';
 import {
   LOGIN_NETWORK_ERROR_MESSAGE,
@@ -48,24 +49,36 @@ describe('login-result mapper', () => {
     });
   });
 
-  it('BFF safe/server code는 generic server error로 매핑한다', () => {
-    for (const code of ['BFF_RESPONSE_INVALID', 'AUTH_SERVICE_UNAVAILABLE']) {
-      expect(
-        mapLoginResponseToErrorState(
-          { success: false, code, error: 'accessToken=must-not-show' },
-          'student@kangwon.ac.kr',
-        ),
-      ).toEqual({ status: 'server-error', message: LOGIN_SERVER_ERROR_MESSAGE });
-    }
-  });
-
-  it('기본 실패는 invalid state, throw는 network state로 매핑한다', () => {
+  it('서비스가 틀렸다고 답한 code만 invalid state로 매핑하고 upstream 문구는 쓰지 않는다', () => {
     expect(
       mapLoginResponseToErrorState(
-        { success: false, error: '계정 존재 여부를 노출하면 안 되는 upstream 문구' },
+        {
+          success: false,
+          code: 'AUTH_INVALID_CREDENTIALS',
+          error: '계정 존재 여부를 노출하면 안 되는 upstream 문구',
+        },
         'student@kangwon.ac.kr',
       ),
     ).toEqual({ status: 'invalid', message: '이메일 또는 비밀번호를 확인해 주세요.' });
+  });
+
+  it.each([
+    'BFF_RESPONSE_INVALID',
+    'AUTH_SERVICE_UNAVAILABLE',
+    'INVALID_LOGIN_REQUEST',
+    AUTH_ACCOUNT_RESTRICTED_CODE,
+    'SOMETHING_ELSE',
+    undefined,
+  ])('그 밖의 답(code %s)은 generic server error로 매핑한다', (code) => {
+    expect(
+      mapLoginResponseToErrorState(
+        { success: false, ...(code ? { code } : {}), error: 'accessToken=must-not-show' },
+        'student@kangwon.ac.kr',
+      ),
+    ).toEqual({ status: 'server-error', message: LOGIN_SERVER_ERROR_MESSAGE });
+  });
+
+  it('throw는 network state로 매핑한다', () => {
     expect(mapLoginThrownErrorToErrorState()).toEqual({
       status: 'network-error',
       message: LOGIN_NETWORK_ERROR_MESSAGE,

@@ -199,7 +199,11 @@ describe('LoginPageClient', () => {
   });
 
   it('a failed login says one sentence that does not tell whether the account exists', async () => {
-    mockLogin.mockResolvedValue({ success: false, error: '존재하지 않는 계정입니다.' });
+    mockLogin.mockResolvedValue({
+      success: false,
+      code: 'AUTH_INVALID_CREDENTIALS',
+      error: '존재하지 않는 계정입니다.',
+    });
     render(<LoginPageClient />);
 
     await submitWith('student@kangwon.ac.kr', 'wrongpass');

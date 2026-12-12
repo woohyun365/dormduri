@@ -16,6 +16,7 @@ const nonOperatedEmail = 'test-samcheok-m@kangwon.ac.kr';
 const homeViewerEmail = 'home-e2e-viewer@kangwon.ac.kr';
 const historyOnlyEmail = 'home-e2e-history@kangwon.ac.kr';
 const incompleteEmail = 'home-e2e-incomplete@kangwon.ac.kr';
+const unusedEmail = 'home-e2e-no-account@kangwon.ac.kr';
 const fixturePassword = '1q2w3e4r';
 // The run's servers (support/ports.ts); the config does not reuse other servers.
 const webBaseUrl = USER_WEB_URL;
@@ -159,6 +160,23 @@ test.describe('authenticated /main Home dashboard full-stack smoke', () => {
 
     await expect(page).toHaveURL(/\/account(?:$|\?)/);
     await expect(page.getByRole('heading', { level: 1, name: arrivalCopy.title })).toBeVisible();
+  });
+
+  // The sentence rests on the code the real API sends; an email nobody uses keeps the seeded accounts unlocked.
+  test('없는 이메일로 로그인하면 이메일·비밀번호 확인 문장을 본다', async ({ page }) => {
+    await waitForApiHealth(page);
+    await page.context().clearCookies();
+    await page.goto('/login');
+
+    await page.getByRole('textbox', { name: loginCopy.emailLabel, exact: true }).fill(unusedEmail);
+    await page
+      .getByRole('textbox', { name: loginCopy.passwordLabel, exact: true })
+      .fill(fixturePassword);
+    await page.getByRole('button', { name: loginCopy.submit, exact: true }).click();
+
+    await expect(page.getByRole('alert').getByText(loginCopy.invalidCredentials)).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole('button', { name: loginCopy.submit, exact: true })).toBeEnabled();
   });
 
   test('renders seeded Home dashboard matrix for desktop/mobile users', async ({

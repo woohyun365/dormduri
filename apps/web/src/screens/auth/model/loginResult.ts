@@ -12,16 +12,9 @@ function isPositiveSeconds(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
-function isServerSafeLoginCode(code: unknown): boolean {
-  return (
-    code === 'INVALID_LOGIN_REQUEST' ||
-    code === 'AUTH_SERVICE_UNAVAILABLE' ||
-    code === AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE ||
-    code === 'BFF_RESPONSE_INVALID' ||
-    (typeof code === 'string' && code.startsWith('BFF_UPSTREAM_'))
-  );
-}
-
+// The service names each login failure by code (@repo/account-contract `LoginResponse`). Only its own answer says the
+// typed email or password is wrong, or that the login is held; anything else (a maintenance page, a closed path, an
+// answer without a known code) is not the member's mistake and gets the server sentence (Owner 2026-12-12).
 export function mapLoginResponseToErrorState(
   response: LoginResponse,
   submittedEmail: string,
@@ -48,7 +41,7 @@ export function mapLoginResponseToErrorState(
     };
   }
 
-  if (isPositiveSeconds(response.retryAfterSeconds)) {
+  if (response.code === 'TOO_MANY_REQUESTS' && isPositiveSeconds(response.retryAfterSeconds)) {
     return {
       status: 'throttled',
       message: loginCopy.throttled,
@@ -56,16 +49,16 @@ export function mapLoginResponseToErrorState(
     };
   }
 
-  if (isServerSafeLoginCode(response.code)) {
+  if (response.code === 'AUTH_INVALID_CREDENTIALS') {
     return {
-      status: 'server-error',
-      message: LOGIN_SERVER_ERROR_MESSAGE,
+      status: 'invalid',
+      message: loginCopy.invalidCredentials,
     };
   }
 
   return {
-    status: 'invalid',
-    message: loginCopy.invalidCredentials,
+    status: 'server-error',
+    message: LOGIN_SERVER_ERROR_MESSAGE,
   };
 }
 
