@@ -43,12 +43,19 @@ describe('SignupConsentStep', () => {
     expect(policy).toHaveAccessibleName(new RegExp(legalLinkCopy.newTab));
   });
 
-  it('tells what is collected, for how long and what refusing costs', () => {
+  it('shows the consent document itself under the collection item, not the terms or a text of its own', () => {
     show();
-    for (const row of Object.values(copy.collectionDetails)) {
-      expect(screen.getByText(row.term)).toBeInTheDocument();
-      expect(screen.getByText(row.detail)).toBeInTheDocument();
-    }
+    const facts = screen.getByRole('group');
+    const { sections } = bundle.personalDataCollectionUseConsent;
+    const headings = sections.flatMap((section) =>
+      section.type === 'heading' ? [section.text] : [],
+    );
+    expect(headings.length).toBeGreaterThan(0);
+    expect(
+      within(facts)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual(headings);
   });
 
   it('checks or clears everything with the first box', () => {

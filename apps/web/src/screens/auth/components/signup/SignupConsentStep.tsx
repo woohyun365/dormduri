@@ -22,6 +22,7 @@ import { signupConsentCopy, signupFlowCopy } from '../../model/signupCopy';
 import { AuthCheckbox } from '../AuthCheckbox';
 import { useArrivalTitle } from '../focus';
 import { textLink } from '../textLink';
+import { CollectionFacts } from './CollectionFacts';
 import { LegalDocumentWindow } from './LegalDocumentWindow';
 import { PreviousStep, SignupStepBar } from './SignupFrame';
 
@@ -155,8 +156,8 @@ export function SignupConsentStep({
 const itemBox =
   'flex flex-col gap-2 rounded-control border border-stroke-subtle bg-layer-default px-3 py-2';
 
-// The three items. The collection item tells the facts the law asks to tell at consent in one sentence, with the rows
-// folded under it (Owner 2026-12-09).
+// The three items. The collection item tells the facts the law asks to tell at consent in one sentence, with the
+// document's own sections folded under it (Owner 2026-12-09, 2026-12-12).
 function ConsentItems({
   bundle,
   checks,
@@ -225,14 +226,7 @@ function ConsentItems({
                 className="size-3.5 shrink-0 group-open/facts:rotate-180"
               />
             </summary>
-            <dl className="my-1 flex flex-col gap-1 border-t border-stroke-subtle pt-2 text-label">
-              {Object.values(copy.collectionDetails).map((row) => (
-                <div key={row.term} className="flex gap-3">
-                  <dt className="w-16 shrink-0 font-medium">{row.term}</dt>
-                  <dd className="min-w-0 text-fg-muted">{row.detail}</dd>
-                </div>
-              ))}
-            </dl>
+            <CollectionFacts sections={bundle.personalDataCollectionUseConsent.sections} />
           </details>
         </li>
       </ul>

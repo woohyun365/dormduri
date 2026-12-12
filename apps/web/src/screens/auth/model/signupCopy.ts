@@ -40,9 +40,8 @@ export const signupEmailCopy = {
 } as const;
 
 // The collection consent item says what the law asks to tell at consent (purpose, items, period, the right to refuse
-// and what refusing costs: Personal Information Protection Act 15(2)) in one sentence, with the rows behind a toggle.
-// The items, the period, what is kept apart and the right to refuse are the active consent document's own facts;
-// signupConsentDocument.test.ts compares them with the seed document, so a new version of it fails there first.
+// and what refusing costs: Personal Information Protection Act 15(2)) in one sentence; what is folded under it is the
+// consent document's own text. signupConsentDocument.test.ts holds the sentence to the seed document.
 export const signupConsentCopy = {
   title: '필수 항목 확인',
   description: '각 내용을 확인한 뒤 필수 항목에 동의해요.',
@@ -55,29 +54,6 @@ export const signupConsentCopy = {
   collectionSummary:
     '가입·매칭·신고 처리에 이메일·학교 정보·프로필을 쓰고 탈퇴 때까지 보관해요. 동의하지 않을 수 있지만, 그러면 가입할 수 없어요.',
   collectionToggle: '수집 내용 자세히',
-  collectionDetails: {
-    purpose: { term: '목적', detail: '계정 생성, 룸메이트 탐색·매칭, 신고·문의 처리' },
-    items: { term: '항목', detail: '이메일·비밀번호·닉네임·성별·캠퍼스·단과대·출생연도' },
-    whileUsing: {
-      term: '이용 중',
-      detail:
-        '시즌 프로필, 생활패턴, 룸메이트 조건, 매칭·채팅·신고 접수·검토 알림·문의·이의 신청 기록',
-    },
-    automatic: { term: '자동 생성', detail: '인증, 세션, 접속, 보안 처리 기록' },
-    period: {
-      term: '보유기간',
-      detail: '회원 탈퇴 또는 처리 목적 달성 시 지체 없이 파기합니다.',
-    },
-    keptApart: {
-      term: '별도 보관',
-      detail:
-        '신고·분쟁·법령상 보존이 필요한 정보는 개인정보 처리방침의 제한 보존 기준에 따라 분리 보관 후 파기합니다.',
-    },
-    refusal: {
-      term: '거부 시',
-      detail: '동의하지 않을 권리가 있어요. 동의하지 않으면 가입할 수 없어요.',
-    },
-  },
   view: '내용 보기',
   privacyTitle: '개인정보 처리방침',
   privacyBody: '내 정보가 어떻게 이용되고 보호되는지 확인해요.',

@@ -1,44 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import type { LegalDocumentSection } from '@repo/legal-contract';
 import { seedActiveLegalDocument } from '@/legal/test-support/legal-seed-documents';
 import { signupConsentCopy } from './signupCopy';
 
 const { sections } = seedActiveLegalDocument('PERSONAL_DATA_COLLECTION_USE_CONSENT');
-const sentences = sections.flatMap((section: LegalDocumentSection) => {
-  switch (section.type) {
-    case 'list':
-      return section.items;
-    case 'table':
-      return section.rows.map((row) => row.join(' '));
-    default:
-      return [section.text];
-  }
-});
-const documentText = sentences.join('\n');
-const { collectionDetails } = signupConsentCopy;
+const { collectionSummary } = signupConsentCopy;
 
-// The consent step tells what is collected in its own short rows; the member agrees to the document. What the law
-// asks to tell (Personal Information Protection Act 15(2)) has to be the same in both, so a new version of the
-// document that says otherwise fails here first.
-describe('collection consent rows against the active consent document', () => {
-  it('lists every item of the document and no other: at signup, while using the service, made by it', () => {
-    const table = sections.find((section) => section.type === 'table');
-    const { items, whileUsing, automatic } = collectionDetails;
+const under = (title: string) => {
+  const start = sections.findIndex(
+    (section) => section.type === 'heading' && section.text.includes(title),
+  );
+  const end = sections.findIndex((section, at) => at > start && section.type === 'heading');
+  return JSON.stringify(sections.slice(start + 1, end === -1 ? undefined : end));
+};
 
-    expect(table?.rows.map((row) => row[1])).toEqual([
-      items.detail.replaceAll('·', ', '),
-      whileUsing.detail,
-      automatic.detail,
-    ]);
-  });
-
-  it('says the period and what is kept apart in the words of the document', () => {
-    expect(documentText).toContain(collectionDetails.period.detail);
-    expect(documentText).toContain(collectionDetails.keptApart.detail);
-  });
-
-  it('tells the right to refuse that the document tells', () => {
-    expect(documentText).toContain('동의하지 않을 권리가 있');
-    expect(collectionDetails.refusal.detail).toContain('동의하지 않을 권리가 있');
+// The collection item says in one sentence what the law asks to tell at consent (Personal Information Protection Act
+// 15(2)); the member agrees to the document. Each claim of the sentence stands beside the words of the document it
+// comes from, so a new version of the document that says otherwise fails here first.
+describe('the collection sentence against the active consent document', () => {
+  it.each([
+    { claim: '가입·매칭·신고 처리', title: '목적', words: ['회원가입', '매칭 요청', '신고 접수'] },
+    { claim: '이메일·학교 정보·프로필', title: '항목', words: ['이메일', '캠퍼스', '시즌 프로필'] },
+    { claim: '탈퇴 때까지', title: '기간', words: ['회원 탈퇴'] },
+    { claim: '동의하지 않을 수 있지만', title: '거부권', words: ['동의하지 않을 권리가 있'] },
+    { claim: '가입할 수 없어요', title: '거부권', words: ['회원가입'] },
+  ])('"$claim" is what the document says of $title', ({ claim, title, words }) => {
+    expect(collectionSummary).toContain(claim);
+    for (const word of words) expect(under(title)).toContain(word);
   });
 });

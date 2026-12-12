@@ -264,9 +264,9 @@ export const ConsentFacts: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByText(signupConsentCopy.collectionToggle));
-    await expect(
-      canvas.getByText(signupConsentCopy.collectionDetails.purpose.detail),
-    ).toBeVisible();
+    const { sections } = bundle.personalDataCollectionUseConsent;
+    const heading = sections.find((section) => section.type === 'heading');
+    await expect(canvas.getByRole('heading', { name: heading?.text })).toBeVisible();
   },
 };
 export const ConsentDocument: Story = {
