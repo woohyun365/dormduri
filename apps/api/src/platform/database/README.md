@@ -8,6 +8,7 @@ Product domains may import database platform services when they need runtime Pri
 
 - `PrismaModule`: consumer가 명시적으로 import하는 Prisma provider/export surface.
 - `PrismaService`: runtime database client, database clock, retryable transaction helper (a caller whose transaction grows with the data may pass its own time limit instead of Prisma's 5 s default), pool budget helper.
+- `SerializableTransactionRetryExhaustedError`(`serializable-transaction-retry.ts`): what the transaction helper throws when every attempt met a conflict ([Serializable transaction 재시도](#serializable-transaction-재시도)).
 - `RetentionWorkerPrismaService`: worker credential boundary for retention/auth cleanup execution.
 - `RetentionDisclosurePrismaService`: restricted disclosure credential boundary.
 - `prisma-error.ts`: Prisma error helper.
@@ -21,12 +22,26 @@ session timezone에 맡기지 않는다. `getDatabaseNow()`도 adapter의 timest
 
 - `prisma.module.ts`: Prisma provider wiring and exports.
 - `prisma.service.ts`: runtime/worker/disclosure Prisma services and database utilities. Each service opens its own pool with its own max (`DATABASE_POOL_MAX`, `RETENTION_WORKER_DATABASE_POOL_MAX`, `RETENTION_DISCLOSURE_DATABASE_POOL_MAX`) so it stays under its LOGIN user's CONNECTION LIMIT (`infra/database/README.md` Connection budget).
+- `serializable-transaction-retry.ts`: 재시도 사이의 대기 시간과 재시도 소진 오류.
 - `prisma-metric.definitions.ts`: PrismaModule이 등록하는 pool/retry와 table 통계 metric definition catalog.
 - `database-table-stats.service.ts`, `database-table-stats.module.ts`: 삭제·갱신이 잦은 table(`DATABASE_MAINTENANCE_TABLES`, `infra/database/README.md` 유지보수 절)의 `pg_stat_user_tables` 값을 15분마다 읽어 `api_db_table_*` gauge로 낸다. Prometheus adapter가 label 값을 소문자로 바꾸므로 exported `table` 값은 `archivejob`처럼 소문자다. Prisma client가 끊기기 전에 멈추도록 PrismaModule 밖의 module이고, 종료 때 진행 중 읽기는 상한 5초까지 기다린다.
 - `prisma-error.ts`: Prisma error classification helper.
 - `test/operations/database/role-grant-matrix.spec.ts`, `column-classes.spec.ts`: grant 표·열 분류가 `schema.prisma` 전체를 덮고 최소 권한 불변 조건을 지키는지 막는 guard.
 - `test/operations/database/migration-baseline.spec.ts`: migration baseline guard.
 - `test/operations/database/updated-at-ownership.spec.ts`: `updatedAt` ownership guard.
+
+## Serializable transaction 재시도
+
+`runSerializableTransaction`은 직렬화 충돌(SQLSTATE 40001, Prisma `P2034`)로 취소된 transaction을 처음부터 다시 실행한다. 기본은 모두
+4번이고, 충돌이 아닌 오류는 다시 시도하지 않고 그대로 던진다.
+
+- 대기: 충돌 뒤 25~50ms 안에서 무작위로 기다리고, 충돌할 때마다 범위가 두 배가 된다(50~100ms, 100~200ms). PostgreSQL은 이긴 transaction이
+  commit을 끝내기 전에 진 쪽을 취소하므로, 기다리지 않으면 같은 commit과 다시 충돌해 시도를 다 쓴다. 기다리는 동안에는 DB 연결을 잡지 않는다.
+- 소진: 모든 시도가 충돌하면 `SerializableTransactionRetryExhaustedError`를 던진다. 그 transaction은 아무것도 저장하지 않았다. HTTP 응답은 503,
+  code `TRANSACTION_RETRY_EXHAUSTED`, `Retry-After: 1`(본문 `retryAfterSeconds: 1`)이고, `cause`는 마지막 충돌이다.
+- 호출부: 소진 오류를 검증 실패나 재인증 요구 같은 다른 실패로 바꾸지 않고 그대로 던진다. 신고의 함께 차단하기처럼 부분 실패를 결과 값으로
+  돌려주는 곳은 결과에 이 code를 적는다.
+- metric: `api_prisma_transaction_retries_total`의 `retry`는 충돌마다, `exhausted`는 소진마다 1씩 는다.
 
 ## SQL / TypedSQL boundary
 
@@ -57,6 +72,7 @@ Product-owned SQL lives under `packages/database/prisma/sql/*.sql` and is consum
 ## Where to change database behavior
 
 - Runtime Prisma client and transaction helper: `prisma.service.ts`.
+- Transaction retry wait and exhausted error: `serializable-transaction-retry.ts`.
 - Worker/disclosure Prisma clients: `prisma.service.ts`.
 - Prisma provider exports: `prisma.module.ts`.
 - Prisma metric definition: `prisma-metric.definitions.ts`.
@@ -70,6 +86,7 @@ Product-owned SQL lives under `packages/database/prisma/sql/*.sql` and is consum
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   src/platform/database/prisma.service.spec.ts \
+  src/platform/database/serializable-transaction-retry.spec.ts \
   test/operations/database/role-grant-matrix.spec.ts \
   test/operations/database/column-classes.spec.ts \
   test/operations/database/migration-baseline.spec.ts \

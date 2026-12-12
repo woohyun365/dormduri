@@ -3,6 +3,7 @@ import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js
 import { LegalDocumentKind } from '@repo/legal-contract';
 import { parseDisplayIdentityNickname } from '@repo/account-contract';
 import { DisplayIdentityNicknamePolicyError } from '../../profiles/identity/display/display-identity-nickname-policy.service.js';
+import { SerializableTransactionRetryExhaustedError } from '../../platform/database/serializable-transaction-retry.js';
 import { signup } from './signup.command.js';
 import { publishedLegalVersionRows } from '../../legal/test-support/published-legal-version-rows.js';
 
@@ -789,6 +790,15 @@ describe('signup command', () => {
     expect(prisma.runSerializableTransaction).toHaveBeenCalledTimes(1);
     expect(sessionService.appendPreparedSession).toHaveBeenCalledTimes(1);
     expect(securityEvents.recordInTransaction).not.toHaveBeenCalled();
+  });
+
+  it('transaction이 충돌 재시도를 다 쓰면 가입 실패 응답으로 바꾸지 않고 재시도 소진 오류를 전파한다', async () => {
+    const exhausted = new SerializableTransactionRetryExhaustedError(new Error('conflict'));
+    prisma.runSerializableTransaction.mockRejectedValue(exhausted);
+
+    await expect(signup(deps as never, input, verificationGrant)).rejects.toBe(exhausted);
+
+    expect(credentialMetrics.recordSensitiveMutation.mock.calls).toEqual([['signup', 'failed']]);
   });
 
   it('필수 signup audit append 실패는 가입 transaction을 실패시킨다', async () => {

@@ -8,6 +8,7 @@ import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
 } from '../_support/integration-db.js';
+import { injectSerializableConflicts } from '../_support/serializable-conflict.js';
 import { seedActiveMatchFixture } from '../_support/fixtures/matches.fixture.js';
 import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
 import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
@@ -199,6 +200,62 @@ describe('Social-safety report intake integration', () => {
     await expect(
       prisma.reportCaseEvent.count({ where: { eventType: 'REPORT_REPLAYED' } }),
     ).resolves.toBe(1);
+  });
+
+  it('report가 충돌로 재시도를 다 쓰면 503과 Retry-After를 주고 아무것도 남기지 않으며, 다시 보내면 접수된다', async () => {
+    const authorization = await authHeader();
+    const submit = () =>
+      request(httpServer).post('/api/reports').set('Authorization', authorization).send({
+        targetType: 'PROFILE',
+        targetId: 'target-user',
+        reason: 'OTHER',
+        falseReportDisclaimerAccepted: true,
+      });
+
+    const seen = injectSerializableConflicts(prisma, (order) => order < 4);
+    const exhausted = await submit().expect(503).expect('Retry-After', '1');
+
+    expect(exhausted.body).toMatchObject({
+      success: false,
+      code: 'TRANSACTION_RETRY_EXHAUSTED',
+      retryAfterSeconds: 1,
+    });
+    expect(seen()).toBe(4);
+    await expectNoReportSideEffects();
+
+    const retried = await submit().expect(201);
+    expect(createReportResponseSchema.parse(retried.body).received).toBe(true);
+    await expect(prisma.reportCase.count()).resolves.toBe(1);
+  });
+
+  it('optional block이 재시도를 다 쓰면 report는 남고 result에 재시도 소진 code를 기록한다', async () => {
+    const authorization = await authHeader();
+
+    // 순서 0은 report 접수, 1~4는 block의 네 시도, 5는 block 결과 기록이다.
+    const seen = injectSerializableConflicts(prisma, (order) => order >= 1 && order <= 4);
+    const response = await request(httpServer)
+      .post('/api/reports')
+      .set('Authorization', authorization)
+      .send({
+        targetType: 'PROFILE',
+        targetId: 'target-user',
+        reason: 'THREAT',
+        optionalAction: 'BLOCK_TARGET',
+        falseReportDisclaimerAccepted: true,
+      })
+      .expect(201);
+
+    expect(seen()).toBe(6);
+    expect(createReportResponseSchema.parse(response.body)).toMatchObject({
+      received: true,
+      optionalActionResult: {
+        action: 'BLOCK_TARGET',
+        status: 'FAILED',
+        code: 'TRANSACTION_RETRY_EXHAUSTED',
+      },
+    });
+    await expect(prisma.reportCase.count()).resolves.toBe(1);
+    await expect(prisma.userBlock.count()).resolves.toBe(0);
   });
 
   it('optional block active match 실패는 report를 rollback하지 않고 result/event로 기록한다', async () => {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js';
 import { hash as argonHash } from '@node-rs/argon2';
+import { SerializableTransactionRetryExhaustedError } from '../../platform/database/serializable-transaction-retry.js';
 import { resetPassword } from './reset-password.command.js';
 
 const hashPasswordForTest = (password: string) =>
@@ -416,6 +417,31 @@ describe('resetPassword command', () => {
     expect(loginAttemptService.clearFailuresInTransaction).not.toHaveBeenCalled();
     expect(securityEvents.recordInTransaction).not.toHaveBeenCalled();
     expect(mailOutboxWriter.appendPasswordChanged).not.toHaveBeenCalled();
+  });
+
+  it('transaction이 충돌 재시도를 다 쓰면 재설정 재시작으로 바꾸지 않고 재시도 소진 오류를 전파한다', async () => {
+    const currentPasswordHash = await hashPasswordForTest('OldPass1234');
+    userSeed.mockResolvedValue({
+      id: 'user-1',
+      email: 'test@kangwon.ac.kr',
+      emailNormalized: 'test@kangwon.ac.kr',
+      passwordHash: currentPasswordHash,
+      deletedAt: null,
+      emailVerifiedAt: databaseNow,
+    });
+    verificationService.resolveVerificationGrant.mockResolvedValue({
+      id: 'code-1',
+      subjectKey: 'v1:reset-subject',
+      purpose: 'RESET_PASSWORD',
+      eligibleUserId: 'user-1',
+      tokenHash: 'a'.repeat(64),
+    });
+    const exhausted = new SerializableTransactionRetryExhaustedError(new Error('conflict'));
+    prisma.runSerializableTransaction.mockRejectedValueOnce(exhausted);
+
+    await expect(resetPassword(deps as never, verificationGrant, 'NewPass1234')).rejects.toBe(
+      exhausted,
+    );
   });
 
   it('audit 또는 outbox append 실패는 reset transaction 실패로 전파한다', async () => {

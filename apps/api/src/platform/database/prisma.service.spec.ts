@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { Prisma } from '@repo/database/client';
@@ -11,6 +11,7 @@ import {
   stripPrismaConnectionOptions,
 } from './prisma.service.js';
 import databaseConfig from './database.config.js';
+import { SerializableTransactionRetryExhaustedError } from './serializable-transaction-retry.js';
 import type { AppLoggerService } from '../observability/logging/app-logger.service.js';
 import { PrismaPoolMetricsService } from '../observability/metrics/prisma-pool-metrics.service.js';
 import type { DomainMetricsPort } from '../observability/metrics/domain-metrics.port.js';
@@ -46,6 +47,10 @@ function makeSerializationConflict() {
 }
 
 describe('PrismaService serializable transaction retry', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('serialization conflict는 Serializable isolation으로 재시도하고 성공 값을 반환한다', async () => {
     const poolMetrics = { recordSerializableTransactionRetry: vi.fn() };
     const harness = makeHarness({ poolMetrics });
@@ -73,19 +78,68 @@ describe('PrismaService serializable transaction retry', () => {
     expect(poolMetrics.recordSerializableTransactionRetry).not.toHaveBeenCalledWith('exhausted');
   });
 
-  it('retry 횟수를 소진하면 마지막 serialization conflict를 그대로 노출한다', async () => {
+  it('기본은 네 번 시도하고, 충돌마다 두 배씩 늘어나는 시간을 기다린 뒤 다시 시작한다', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const harness = makeHarness();
+    harness.$transaction
+      .mockRejectedValueOnce(makeSerializationConflict())
+      .mockRejectedValueOnce(makeSerializationConflict())
+      .mockRejectedValueOnce(makeSerializationConflict())
+      .mockResolvedValueOnce('committed');
+
+    const result = harness.runSerializableTransaction(() => Promise.resolve('unused'));
+
+    for (const [index, waitMs] of [25, 50, 100].entries()) {
+      await vi.advanceTimersByTimeAsync(waitMs - 1);
+      expect(harness.$transaction).toHaveBeenCalledTimes(index + 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(harness.$transaction).toHaveBeenCalledTimes(index + 2);
+    }
+    await expect(result).resolves.toBe('committed');
+  });
+
+  it('retry 횟수를 소진하면 더 기다리지 않고 마지막 충돌을 cause로 둔 재시도 소진 오류를 던진다', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     const poolMetrics = { recordSerializableTransactionRetry: vi.fn() };
     const harness = makeHarness({ poolMetrics });
-    const conflict = makeSerializationConflict();
+    const lastConflict = makeSerializationConflict();
     const operation = vi.fn().mockResolvedValue('unreachable');
 
-    harness.$transaction.mockRejectedValue(conflict);
+    harness.$transaction
+      .mockRejectedValueOnce(makeSerializationConflict())
+      .mockRejectedValueOnce(lastConflict);
 
-    await expect(harness.runSerializableTransaction(operation, 2)).rejects.toBe(conflict);
+    const failure = harness
+      .runSerializableTransaction(operation, 2)
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(25);
+    const error = await failure;
+
+    expect(vi.getTimerCount()).toBe(0);
+    expect(error).toBeInstanceOf(SerializableTransactionRetryExhaustedError);
+    expect((error as SerializableTransactionRetryExhaustedError).cause).toBe(lastConflict);
     expect(harness.$transaction).toHaveBeenCalledTimes(2);
     expect(operation).not.toHaveBeenCalled();
-    expect(poolMetrics.recordSerializableTransactionRetry).toHaveBeenCalledWith('retry');
-    expect(poolMetrics.recordSerializableTransactionRetry).toHaveBeenCalledWith('exhausted');
+    expect(poolMetrics.recordSerializableTransactionRetry.mock.calls).toEqual([
+      ['retry'],
+      ['retry'],
+      ['exhausted'],
+    ]);
+  });
+
+  it('충돌이 아닌 오류는 다시 시도하지 않고 그대로 던진다', async () => {
+    const poolMetrics = { recordSerializableTransactionRetry: vi.fn() };
+    const harness = makeHarness({ poolMetrics });
+    const failure = new Error('constraint violation');
+    harness.$transaction.mockRejectedValue(failure);
+
+    await expect(
+      harness.runSerializableTransaction(() => Promise.resolve('unreachable')),
+    ).rejects.toBe(failure);
+    expect(harness.$transaction).toHaveBeenCalledTimes(1);
+    expect(poolMetrics.recordSerializableTransactionRetry).not.toHaveBeenCalled();
   });
 
   it('timeoutMs를 주면 Prisma 기본 상한 대신 그 시간을 매 시도의 transaction 상한으로 쓴다', async () => {

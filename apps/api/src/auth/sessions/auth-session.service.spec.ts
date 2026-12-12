@@ -9,6 +9,7 @@ import { RenewSessionCommand } from './renew-session.command.js';
 import { RevokeSessionsCommand } from './revoke-sessions.command.js';
 import { ListSessionsQuery } from './list-sessions.query.js';
 import { RevokeOtherSessionCommand } from './revoke-other-session.command.js';
+import { SerializableTransactionRetryExhaustedError } from '../../platform/database/serializable-transaction-retry.js';
 import type { AuthSecurityEventInput } from '../security-events/auth-security-event.types.js';
 
 function hashTokenForTest(token: string) {
@@ -641,6 +642,16 @@ describe('AuthSessionService', () => {
     });
 
     expect(prisma.authSession.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('renewSession은 transaction이 충돌 재시도를 다 쓰면 재로그인 요구로 바꾸지 않고 재시도 소진 오류를 전파한다', async () => {
+    const exhausted = new SerializableTransactionRetryExhaustedError(new Error('conflict'));
+    prisma.runSerializableTransaction.mockRejectedValue(exhausted);
+
+    await expect(service.renewSession(makeOpaqueToken('session-1'))).rejects.toBe(exhausted);
+
+    expect(sessionMetrics.recordRenewal).not.toHaveBeenCalled();
+    expect(securityEvents.recordSafely).not.toHaveBeenCalled();
   });
 
   it('renewSession은 malformed renewal token이면 session row를 조회하지 않는다', async () => {

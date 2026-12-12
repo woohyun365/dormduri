@@ -15,6 +15,7 @@ import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
 } from '../_support/integration-db.js';
+import { injectSerializableConflicts } from '../_support/serializable-conflict.js';
 import {
   seedBaseSeasonFixtures,
   seedOperatedDormitoryFixture,
@@ -127,6 +128,27 @@ describe('Social-safety bookmark integration', () => {
         },
       }),
     ).resolves.toBe(1);
+  });
+
+  it('bookmark가 충돌로 재시도를 다 쓰면 503과 Retry-After를 주고 아무것도 남기지 않으며, 다시 보내면 저장된다', async () => {
+    const authorization = await authHeader();
+    const submit = () =>
+      request(httpServer).post('/api/bookmarks/target-user').set('Authorization', authorization);
+
+    const seen = injectSerializableConflicts(prisma, (order) => order < 4);
+    const exhausted = await submit().expect(503).expect('Retry-After', '1');
+
+    expect(exhausted.body).toMatchObject({
+      success: false,
+      code: 'TRANSACTION_RETRY_EXHAUSTED',
+      retryAfterSeconds: 1,
+    });
+    expect(seen()).toBe(4);
+    await expect(prisma.userBookmark.count()).resolves.toBe(0);
+
+    const retried = await submit().expect(201);
+    expect(createBookmarkResponseSchema.parse(retried.body).created).toBe(true);
+    await expect(prisma.userBookmark.count()).resolves.toBe(1);
   });
 
   it('other dormitory target은 probing-safe not bookmarkable로 닫힌다', async () => {
