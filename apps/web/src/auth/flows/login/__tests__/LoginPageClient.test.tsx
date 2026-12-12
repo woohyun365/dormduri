@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
-import { AUTH_ARRIVAL_PATH, loginCopy } from '@/screens/auth';
+import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
+import { loginCopy } from '@/screens/auth/login';
 import LoginPageClient, { LoginPageFallback } from '../LoginPageClient';
 
 const mockReplace = vi.fn();

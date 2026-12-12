@@ -3,7 +3,7 @@
 import { SIGNUP_VERIFICATION_CODE_TTL_SECONDS } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 import { useEmailCode } from '@/auth/hooks';
-import { SignupEmailStep } from '@/screens/auth';
+import { SignupEmailStep } from '@/screens/auth/signup';
 import type { SignupFlow } from '../hooks/useSignupFlow';
 
 export interface EmailStepProps {

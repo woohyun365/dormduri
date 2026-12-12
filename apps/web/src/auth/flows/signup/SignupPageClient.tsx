@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
 import { authApi } from '@/auth/api';
 import { useHydrated, useRedirectIfAuthenticated } from '@/auth/hooks';
-import { SignupCompleteStep, SignupExitDialog, SignupFrame } from '@/screens/auth';
+import { SignupCompleteStep, SignupExitDialog, SignupFrame } from '@/screens/auth/signup';
 import { useSignupExitGuard } from './hooks/useSignupExitGuard';
 import { useSignupFlow, type SignupFn } from './hooks/useSignupFlow';
 import { AcademicStep } from './steps/AcademicStep';

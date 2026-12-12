@@ -2,7 +2,9 @@
 
 `apps/web/src/screens/auth`는 인증 화면(로그인·가입·비밀번호 찾기·재동의·로그인 상태 확인 실패)의 view와 renderer 중립 model을
 소유합니다. route 파일(`src/app/{login,signup,password-reset}/**`)과 인증 controller(`src/auth/`의 hook·page client·BFF client)는
-공개 entry `index.ts`만 import합니다. data 읽기·BFF 호출·session 판단은 [Web auth](../../auth/README.md)가 소유하고, 이 디렉터리는
+공개 entry만 import합니다: 흐름마다 하나(`login.ts`·`signup.ts`·`password-reset.ts`·`session-recovery.ts`, 화면과 그 흐름의 model)와 함께
+쓰는 값만 둔 `index.ts`. 화면 하나를 여는 사람이 다른 흐름의 code를 먼저 받지 않게 나눈 것이라 `index.ts`에는 화면을 두지 않고, 한 흐름은
+다른 흐름의 entry를 import하지 않습니다(`src/app/auth-routes.test.ts`). data 읽기·BFF 호출·session 판단은 [Web auth](../../auth/README.md)가 소유하고, 이 디렉터리는
 props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니다. 화면 계층 공통 규칙(구조, import, lint, token)은
 [새 화면 계층 README](../README.md)를 따릅니다.
 

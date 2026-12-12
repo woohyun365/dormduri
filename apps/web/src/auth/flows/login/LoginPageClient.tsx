@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
 import { authApi } from '@/auth/api';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
-import { INITIAL_LOGIN_FORM_VALUES, LoginScreen, mapLoginRouteStatus } from '@/screens/auth';
+import { INITIAL_LOGIN_FORM_VALUES, LoginScreen, mapLoginRouteStatus } from '@/screens/auth/login';
 import { useLoginForm, type LoginFn } from './hooks/useLoginForm';
 import { useLoginRedirectTarget } from './hooks/useLoginRedirectTarget';
 

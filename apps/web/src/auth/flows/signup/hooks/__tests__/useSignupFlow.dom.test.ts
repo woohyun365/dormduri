@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_VERIFICATION_GRANT_TTL_SECONDS } from '@repo/account-contract';
-import { EMPTY_SIGNUP_ACCOUNT } from '@/screens/auth';
+import { EMPTY_SIGNUP_ACCOUNT } from '@/screens/auth/signup';
 import { ALL_CONSENT_CHECKS, NO_CONSENT_CHECKS } from '@/screens/auth/model/signupConsent';
 import { useSignupFlow } from '../useSignupFlow';
 

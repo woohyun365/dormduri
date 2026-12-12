@@ -6,13 +6,13 @@ import type {
   SignupNicknameValidationRequest,
   SignupNicknameValidationResponse,
 } from '@repo/account-contract';
+import { requestCopy } from '@/screens/auth';
 import {
   INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE,
-  requestCopy,
   signupCredentialsCopy,
   signupEmailCopy,
   type SignupNicknameValidationState,
-} from '@/screens/auth';
+} from '@/screens/auth/signup';
 
 export type ValidateSignupNicknameAction = (
   data: SignupNicknameValidationRequest,

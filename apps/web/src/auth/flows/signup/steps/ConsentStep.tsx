@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getSignupLegalDocumentsBundle } from '@/legal/api/legal-documents-bundle.api';
-import { SignupConsentStep, type SignupLegalDocuments } from '@/screens/auth';
+import { SignupConsentStep, type SignupLegalDocuments } from '@/screens/auth/signup';
 import type { SignupFlow } from '../hooks/useSignupFlow';
 
 // Step 2: reads the documents in effect each time the step opens, so the member agrees to the versions shown now.

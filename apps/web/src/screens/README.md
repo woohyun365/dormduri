@@ -35,7 +35,8 @@ src/screens/
 
 ## import 규칙
 
-- 기능 밖에서는 `@/screens/<기능>`(공개 entry)와 `@/screens/ui/**`만 import합니다. `src/screens` 안의 파일이
+- 기능 밖에서는 `@/screens/<기능>`(공개 entry)와 `@/screens/ui/**`만 import합니다. 인증처럼 화면마다 route가 다르고 code를 나눠 받아야
+  하면 공개 entry를 흐름마다 더 둡니다([Auth](./auth/README.md)의 `@/screens/auth/login` 등). `src/screens` 안의 파일이
   `@/screens/<기능>/components/...` 같은 다른 기능의 내부 경로를 import하면 lint error입니다.
 - `src/app` route 파일처럼 `src/screens` 밖에 있는 파일에도 같은 규칙이 적용되지만, lint 블록은 `src/screens/**`에만 걸려 있습니다.
   그 밖 파일의 import는 리뷰에서 확인합니다.

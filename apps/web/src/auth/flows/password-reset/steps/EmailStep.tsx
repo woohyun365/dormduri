@@ -3,7 +3,7 @@
 import { RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 import { useEmailCode } from '@/auth/hooks';
-import { PasswordResetEmailStep } from '@/screens/auth';
+import { PasswordResetEmailStep } from '@/screens/auth/password-reset';
 import type { PasswordResetFlow } from '../hooks/usePasswordResetFlow';
 
 // Step 1: the code hook asks for and checks the code, the flow keeps the address.

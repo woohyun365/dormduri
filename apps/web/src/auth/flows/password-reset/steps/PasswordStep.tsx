@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { validatePasswordStructure, type ResetPasswordResponse } from '@repo/account-contract';
 import { useFocusRequests, useSubmitWait } from '@/auth/hooks';
 import { validatePasswordConfirm } from '@/auth/model/authFormValidation';
+import { type SubmitFailure } from '@/screens/auth';
 import {
   NewPasswordStep,
   mapPasswordResetFailure,
   type NewPasswordField,
   type PasswordResetFailure,
-  type SubmitFailure,
-} from '@/screens/auth';
+} from '@/screens/auth/password-reset';
 
 export type ResetPasswordFn = (
   email: string,

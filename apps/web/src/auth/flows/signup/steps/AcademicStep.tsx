@@ -9,7 +9,7 @@ import {
   withCampus,
   type SignupAcademicErrors,
   type SignupAcademicField,
-} from '@/screens/auth';
+} from '@/screens/auth/signup';
 import type { SignupFlow } from '../hooks/useSignupFlow';
 
 // Step 4: checks the school fields and sends the signup. A refusal of a field here shows at the field; one of an

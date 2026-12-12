@@ -8,20 +8,20 @@ import {
 } from '@repo/account-contract';
 import type { ActiveLegalDocumentsBundleResponse } from '@repo/legal-contract';
 import { useSubmitWait } from '@/auth/hooks';
+import { isSubmitFailure } from '@/screens/auth';
 import {
   EMPTY_SIGNUP_ACCOUNT,
   EMPTY_SIGNUP_CONSENT,
   consentForDocuments,
   createSignupRequest,
   initialSignupFlowState,
-  isSubmitFailure,
   mapSignupFailure,
   signupFlowReducer,
   type SignupAccountData,
   type SignupConsent,
   type SignupConsentChecks,
   type SignupFailure,
-} from '@/screens/auth';
+} from '@/screens/auth/signup';
 
 export type SignupFn = (request: SignupRequest) => Promise<SignupResponse>;
 

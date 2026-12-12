@@ -213,6 +213,7 @@ export const EmailAttemptsExhausted: Story = {
     children: emailStep({
       code: {
         ...codeAsked,
+        codeSecondsLeft: 0,
         requestWaitSeconds: 0,
         exhausted: true,
         notice: 'attempts-exhausted',

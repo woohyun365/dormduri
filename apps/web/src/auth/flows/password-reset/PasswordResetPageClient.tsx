@@ -3,7 +3,7 @@
 import { useCallback } from 'react';
 import { authApi } from '@/auth/api';
 import { useHydrated, useRedirectIfAuthenticated } from '@/auth/hooks';
-import { PasswordResetCompleteStep, PasswordResetFrame } from '@/screens/auth';
+import { PasswordResetCompleteStep, PasswordResetFrame } from '@/screens/auth/password-reset';
 import { usePasswordResetFlow } from './hooks/usePasswordResetFlow';
 import { EmailStep } from './steps/EmailStep';
 import { PasswordStep, type ResetPasswordFn } from './steps/PasswordStep';
