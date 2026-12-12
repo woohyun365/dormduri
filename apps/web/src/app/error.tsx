@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ErrorRecoveryView } from '@/observability/operational/ErrorRecoveryView';
 import { recordClientRuntimeError } from '@/observability/operational/client-runtime';
+import { ErrorScreen } from '@/screens/error';
 
 export default function RouteError({
   error,
@@ -35,5 +35,5 @@ export default function RouteError({
     reset();
   };
 
-  return <ErrorRecoveryView onRecover={handleRetry} recovering={retrying} scope="route" />;
+  return <ErrorScreen onRecover={handleRetry} recovering={retrying} scope="route" />;
 }

@@ -58,9 +58,10 @@ src/screens/
 - 위치: 기능의 `__stories__/`. 페이지 story는 그 root, 섹션 story는 `__stories__/sections/`, 부품 story는 `__stories__/components/`에
   둡니다. `ui/` 부품 story는 `src/screens/ui/__stories__/`에 둡니다.
 - title: `<기능>/Page`(전체 화면) → `<기능>/Sections/<섹션>`(페이지 순서) → `<기능>/Components/<부품>`입니다. 화면이 여럿인
-  기능(auth·account)은 페이지 story를 `<기능>/Page/<화면>`으로 화면마다 둡니다. token 문서·견본은 `Foundations/*`, `ui/` 부품은
-  `UI/<부품>`입니다. `.storybook/preview.tsx`의 `storySort`가 Foundations → UI → 기능 → 나머지 순서와
-  기능 안 순서를 정하므로, 새 기능·섹션·`ui/` 부품은 그 목록에 더합니다.
+  기능(auth·account)은 페이지 story를 `<기능>/Page/<화면>`으로 화면마다 둡니다. 예외 화면 기능(not-found·error)은 함께 보도록
+  `Exception/Page/<화면>`으로 묶습니다(Owner C5-HF2). token 문서·견본은 `Foundations/*`, `ui/` 부품은 `UI/<부품>`입니다.
+  `.storybook/preview.tsx`의 `storySort`가 Foundations → UI → 기능 → 나머지 순서와 기능 안 순서를 정하므로, 새 기능·섹션·`ui/`
+  부품은 그 목록에 더합니다.
 - tag: 모든 story 파일에 `knu-layer`(새 층 배경·글꼴. 없으면 검사가 실패)와 `autodocs`(Docs page)를 답니다. `visual`은 Linux 기준
   스크린샷을 둘 story에만 답니다.
 - story는 제품 component를 import해 그립니다. story만의 복사본이나 대체 component를 두지 않습니다. 화면이 감싸는 문맥(palette, 글꼴,

@@ -125,8 +125,11 @@
   `apps/web/src/app/not-found.test.ts`: 없는 주소는 `@/screens/not-found`의 `NotFoundScreen`만 렌더링,
   `apps/web/src/app/legal-routes.test.tsx`: `/privacy`·`/terms`와 그 `not-found.tsx`는 `@/screens/legal`만 import,
   `apps/web/src/app/auth-routes.test.ts`: `/login`·`/account`는 `src/auth` controller에 page를 넘기고 그 route 파일과 auth
-  controller는 `@/screens/auth`·`@/screens/account`·`@/screens/ui/**`만 import)와 리뷰가 확인한다([새 화면 계층 import 규칙](../../../apps/web/src/screens/README.md#import-규칙))
-- 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, `/login`, `/account` 여섯이다.
+  controller는 `@/screens/auth`·`@/screens/account`·`@/screens/ui/**`만 import,
+  `apps/web/src/app/error-routes.test.ts`: `error.tsx`·`global-error.tsx`는 화면 계층에서 `@/screens/error`만 import하고 그
+  `ErrorScreen`을 렌더링)와 리뷰가 확인한다([새 화면 계층 import 규칙](../../../apps/web/src/screens/README.md#import-규칙))
+- 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, `/login`, `/account`와 오류 화면
+  (`app/error.tsx`·`app/global-error.tsx`) 여덟이다.
   모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth 두 route는
   화면 계층 밖 controller(`src/auth`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
   글로 본다.
@@ -137,7 +140,8 @@
   전체 제한을 다시 담는 설정 비용이 막는 범위보다 크다)
 - 재검토 조건: Main을 새 계층으로 만들 때, route 파일이나 auth controller가 기능 내부 경로를 import한 사례가 리뷰에서 나올 때
 - 출처: #671, Owner 확인 2026-10-26. 두 번째 route(없는 주소)에서 결정 유지는 #913, Owner 확인 2026-11-17. Legal route(넷)에서 결정
-  유지는 #1012, Owner 확인 2026-11-17. Auth route(`/login`·`/account`)에서 결정 유지는 #1198, Owner 확인 2026-12-12
+  유지는 #1012, Owner 확인 2026-11-17. Auth route(`/login`·`/account`)에서 결정 유지는 #1198, Owner 확인 2026-12-12. 오류 화면
+  route(`error.tsx`·`global-error.tsx`)에서 결정 유지는 #1198, Owner 확인 2026-12-12
 - pack 결정: 없음
 
 ## rendering-boundary

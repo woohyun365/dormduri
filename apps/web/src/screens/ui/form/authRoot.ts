@@ -16,3 +16,13 @@ export function authRootProps(palette: AuthPalette = 'auto') {
     className: `${colorScheme[palette]} bg-layer-basement font-auth break-keep text-fg-neutral`,
   } as const;
 }
+
+// The same palette context for a page root that keeps the body font: the exception screens (not found, a
+// screen or the service that could not load) follow the OS setting like the auth screens (Owner C5-HF2) but
+// do not take the auth font (plan CR-Q4 keeps the not-found screen's font).
+export function paletteRootProps(palette: AuthPalette = 'auto') {
+  return {
+    'data-palette': palette,
+    className: `${colorScheme[palette]} bg-layer-basement font-body break-keep text-fg-neutral`,
+  } as const;
+}

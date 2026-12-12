@@ -12,7 +12,10 @@
 
 ## 화면
 
-- 흰 배경의 밝은 판(`data-palette="light"`): 위에 로고(홈 `/` 링크), 제목, 한 줄 안내, 단추 둘입니다.
+- 위에 로고 막대(`@/screens/ui/frame/LogoBar`, 홈 `/` 링크), 가운데 예외 화면 그림 카드(`@/screens/ui/frame/PictureCard`, 그림은
+  Owner가 만든 'Cozy Dorm Room Bear Study' 사본 `ui/frame/art/bear-study-tall.webp`)이고, 카드의 어두운 벽 위에 제목, 한 줄 안내,
+  단추 둘을 둡니다(Owner C5-HF2 예외 화면 요청 "Arrival 처럼 더 디자인을 다듬기를 원해"). 페이지는 OS 색 설정을 따르고(`data-palette="auto"`,
+  `@/screens/ui/form/authRoot`의 `paletteRootProps`) 카드는 두 판 모두 dark 면입니다. 글꼴은 본문 글꼴 그대로입니다(계획 CR-Q4).
 - 단추는 각진 차분한 모양입니다(`@/screens/ui/controls`의 `controlButton`·`quietButton`, 법적 문서 화면과 같음). 홈으로는 테두리
   단추, 이전 화면으로는 글자 단추입니다.
 - 문구는 해요체입니다(`model/notFoundCopy.ts`, [fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)). test는
@@ -26,8 +29,9 @@
 ## client 부품
 
 Next는 root `not-found` 파일이 import한 client 부품을 모든 page와 함께 내려받습니다. 그래서 client 부품은 이전 화면으로 단추
-(`src/screens/ui/controls/BackButton.tsx`) 하나만 두고 Next router 대신 브라우저 history·location을 씁니다. 로고(`@/screens/ui/brand`)는 그림을
-`getImageProps`로 server에서 그려 `next/image` 부품의 client code를 이 묶음에 넣지 않습니다. 홈 link도 `next/link` 대신 일반 `<a>`입니다
+(`src/screens/ui/controls/BackButton.tsx`) 하나만 두고 Next router 대신 브라우저 history·location을 씁니다. 로고(`@/screens/ui/brand`)와
+카드 그림은 `getImageProps`로 server에서 그려 `next/image` 부품의 client code를 이 묶음에 넣지 않습니다. frame 부품은 `next/link`가 든
+frame 공개 entry(`@/screens/ui/frame`) 대신 파일 경로로 import합니다. 홈 link도 `next/link` 대신 일반 `<a>`입니다
 (404에서 홈으로는 전체 load로 충분). 2026-11-17 측정(gzip, 모든 page): 처음 초안(`next/link`·`next/image` 부품·router) `/` +8.9KB,
 `next/link`만 남기면 +3.9KB, 그때 구성 +0.8KB. 2026-11-26 법적 문서 화면이 같은 자리 판단을 더해 모든 page가 약 0.2KB 더
 받습니다. client 부품을 더하려면 모든 page의 내려받는 양을 먼저 잽니다(측정 방법은 #913 PR).
@@ -37,4 +41,4 @@ Next는 root `not-found` 파일이 import한 client 부품을 모든 page와 함
 - e2e `apps/web/e2e/not-found.spec.ts`: 404 응답, 탭 제목, 제목, `noindex`, 홈으로·로고 link, 이전 화면으로의 두 경우.
 - route test `apps/web/src/app/not-found.test.ts`: route 파일이 공개 entry만 import하고 이 화면만 그림
   ([fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
-- Storybook `NotFound/Page`: 렌더·axe.
+- Storybook `Exception/Page/Not Found`(dark·light·auto, 다른 예외 화면과 함께): 렌더·axe.

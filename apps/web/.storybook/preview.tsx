@@ -76,8 +76,9 @@ const preview: Preview = {
       storySort: {
         order: [
           // Foundations (token docs, then the samples), then the parts features share, then the
-          // Landing sections and parts in page order, then the not-found page, the legal pages and the auth
-          // and account screens (each screen's page, then the frames and parts).
+          // Landing sections and parts in page order, then the exception pages (not found, a screen or the
+          // service that could not load), the legal pages and the auth and account screens (each screen's
+          // page, then the frames and parts).
           'Foundations',
           [
             'Overview',
@@ -119,8 +120,8 @@ const preview: Preview = {
               'FaqAccordion',
             ],
           ],
-          'NotFound',
-          ['Page'],
+          'Exception',
+          ['Page', ['Not Found', 'Route Error', 'Service Error']],
           'Legal',
           ['Page'],
           'Auth',

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RouteError from './error';
 import GlobalError from './global-error';
+import { errorCopy } from '@/screens/error';
 import { createRecordingOperationalTelemetryAdapter } from '@/observability/operational/adapters/recording';
 import {
   operationalTelemetry,
@@ -11,6 +12,19 @@ import {
 vi.mock('@sentry/nextjs', () => ({
   captureException: vi.fn(),
   withScope: vi.fn(),
+}));
+
+// The global error document brings the root font variables itself; next/font runs only in the Next.js build.
+vi.mock('@/styles/fonts', () => ({ fontVariablesClassName: 'font-variables' }));
+
+type ImageSource = string | { src: string };
+const srcOf = (src: ImageSource) => (typeof src === 'string' ? src : src.src);
+
+// Static image imports are file paths in tests; the screens draw their pictures from getImageProps.
+vi.mock('next/image', () => ({
+  getImageProps: ({ src, alt, sizes }: { src: ImageSource; alt: string; sizes?: string }) => ({
+    props: { src: srcOf(src), alt, sizes },
+  }),
 }));
 
 describe('App Router error recovery UI', () => {
@@ -31,11 +45,11 @@ describe('App Router error recovery UI', () => {
     const error = Object.assign(new Error('sensitive form value'), { digest: 'digest-value' });
     render(<RouteError error={error} reset={reset} />);
 
-    const heading = screen.getByRole('heading', { name: '화면을 불러오지 못했어요' });
+    const heading = screen.getByRole('heading', { name: errorCopy.route.title });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.queryByText(/sensitive form value|digest-value/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    fireEvent.click(screen.getByRole('button', { name: errorCopy.route.actionLabel }));
     expect(reset).toHaveBeenCalledTimes(1);
     await operationalTelemetry.flush();
     expect(recording.events).toEqual(
@@ -53,9 +67,9 @@ describe('App Router error recovery UI', () => {
   it('global error는 standalone 새로고침 UI를 렌더링한다', async () => {
     render(<GlobalError error={new TypeError('private details')} />);
 
-    const heading = screen.getByRole('heading', { name: '서비스를 불러오지 못했어요' });
+    const heading = screen.getByRole('heading', { name: errorCopy.global.title });
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(screen.getByRole('button', { name: '새로고침' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: errorCopy.global.actionLabel })).toBeInTheDocument();
     expect(screen.queryByText('private details')).not.toBeInTheDocument();
   });
 });
