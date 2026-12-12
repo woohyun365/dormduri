@@ -1,232 +1,192 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import { authApi } from '@/auth/api';
-import { AUTH_VERIFICATION_GRANT_TTL_SECONDS } from '@repo/account-contract';
-import type { LegalConsentData } from '../components/LegalConsentStep';
-import { createNetworkSignupFailure, mapSignupFailure } from '../model/signup-failure-recovery';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 import {
+  AUTH_VERIFICATION_GRANT_TTL_SECONDS,
+  type SignupRequest,
+  type SignupResponse,
+} from '@repo/account-contract';
+import type { ActiveLegalDocumentsBundleResponse } from '@repo/legal-contract';
+import { useAuthCountdown } from '@/auth/hooks';
+import {
+  EMPTY_SIGNUP_ACCOUNT,
+  EMPTY_SIGNUP_CONSENT,
+  consentForDocuments,
   createSignupRequest,
-  getSignupStepProgress,
   initialSignupFlowState,
-  type SignupAccountData,
+  mapSignupFailure,
   signupFlowReducer,
+  type SignupAccountData,
+  type SignupConsent,
+  type SignupConsentChecks,
+  type SignupFailure,
+  type SignupSubmitResult,
 } from '@/screens/auth';
 
-const EMPTY_LEGAL_CONSENT: LegalConsentData = {
-  agreeAge: false,
-  agreeTerms: false,
-  agreePersonalDataCollectionUse: false,
-};
+export type SignupFn = (request: SignupRequest) => Promise<SignupResponse>;
 
-const EMPTY_BASIC_INFO: SignupAccountData = {
-  nickname: '',
-  password: '',
-  passwordConfirm: '',
-  gender: null,
-  campus: null,
-  collegeCode: null,
-  birthYear: null,
-};
+type WaitKind = Extract<SignupFailure, { retryAfterSeconds: number }>['kind'];
 
-function scrollToFlowStart() {
-  window.scrollTo(0, 0);
+/** The filled account data as a request; null when the school step left something open. */
+function requestOf(
+  email: string,
+  account: SignupAccountData,
+  acceptances: NonNullable<SignupConsent['acceptances']>,
+): SignupRequest | null {
+  const { nickname, password, gender, campus, collegeCode, birthYear } = account;
+  if (!gender || !campus || !collegeCode || birthYear === null) return null;
+  return createSignupRequest({
+    email,
+    password,
+    nickname,
+    gender,
+    campus,
+    collegeCode,
+    birthYear,
+    legalAcceptances: acceptances,
+  });
 }
 
-export function useSignupFlow() {
+/**
+ * What signup holds from step to step: the address, the consents with the document versions they were given for, the
+ * account data and where the member stands (`signupFlowReducer`). Nothing of it leaves the page's memory before the
+ * submit. `signup` sends it.
+ */
+export function useSignupFlow({ signup }: { signup: SignupFn }) {
   const [state, dispatch] = useReducer(signupFlowReducer, initialSignupFlowState);
   const [email, setEmail] = useState('');
-  const [legalConsent, setLegalConsent] = useState<LegalConsentData>(EMPTY_LEGAL_CONSENT);
-  const [basicInfo, setBasicInfo] = useState<SignupAccountData>(EMPTY_BASIC_INFO);
+  const [consent, setConsent] = useState<SignupConsent>(EMPTY_SIGNUP_CONSENT);
+  const [account, setAccount] = useState<SignupAccountData>(EMPTY_SIGNUP_ACCOUNT);
+  // The wait a refused submit came with. It runs on while the member edits or goes a step back.
+  const submitWait = useAuthCountdown();
+  const [waitKind, setWaitKind] = useState<WaitKind>('capacity');
 
-  const goNext = useCallback(() => {
-    dispatch({ type: 'GO_NEXT' });
-    scrollToFlowStart();
-  }, []);
-
-  const goBack = useCallback(() => {
-    dispatch({ type: 'GO_BACK' });
-    scrollToFlowStart();
-  }, []);
-
-  const clearFailure = useCallback(() => {
-    if (state.failure) dispatch({ type: 'FAILURE_CLEARED' });
-  }, [state.failure]);
-
-  const changeEmail = useCallback(
-    (nextEmail: string) => {
-      setEmail(nextEmail);
-      clearFailure();
-    },
-    [clearFailure],
-  );
-
-  const completeEmailVerification = useCallback(() => {
-    dispatch({ type: 'EMAIL_VERIFIED', verifiedAt: new Date().toISOString() });
-  }, []);
-
-  const resetAfterEmailProofExpiry = useCallback(() => {
-    setLegalConsent(EMPTY_LEGAL_CONSENT);
-    setBasicInfo(EMPTY_BASIC_INFO);
+  const expireEmailProof = useCallback(() => {
+    setConsent(EMPTY_SIGNUP_CONSENT);
+    setAccount(EMPTY_SIGNUP_ACCOUNT);
     dispatch({ type: 'EMAIL_PROOF_EXPIRED' });
-    scrollToFlowStart();
   }, []);
 
+  // The proof of the address has its own lifetime, so signup goes back to the first step when it ends instead of
+  // failing at the submit. A page that comes back from the background may have missed its timer.
   useEffect(() => {
     if (!state.emailVerifiedAt || state.currentStepId === 'COMPLETE') return;
 
     const expiresAt =
       new Date(state.emailVerifiedAt).getTime() + AUTH_VERIFICATION_GRANT_TTL_SECONDS * 1000;
     const expireIfNeeded = () => {
-      if (Date.now() >= expiresAt) {
-        resetAfterEmailProofExpiry();
-      }
+      if (Date.now() >= expiresAt) expireEmailProof();
     };
-    const handleVisibilityChange = () => {
+    const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') expireIfNeeded();
     };
     const timeoutId = window.setTimeout(expireIfNeeded, Math.max(0, expiresAt - Date.now()));
 
     window.addEventListener('focus', expireIfNeeded);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.clearTimeout(timeoutId);
       window.removeEventListener('focus', expireIfNeeded);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [resetAfterEmailProofExpiry, state.currentStepId, state.emailVerifiedAt]);
+  }, [expireEmailProof, state.currentStepId, state.emailVerifiedAt]);
 
-  const completeAccountCredentials = useCallback((nextBasicInfo: SignupAccountData) => {
-    setBasicInfo(nextBasicInfo);
-    dispatch({ type: 'GO_NEXT' });
-    scrollToFlowStart();
+  const readDocuments = useCallback((bundle: ActiveLegalDocumentsBundleResponse) => {
+    setConsent((current) => consentForDocuments(current, bundle));
   }, []);
 
-  const changeBasicInfo = useCallback(
-    (nextBasicInfo: SignupAccountData) => {
-      setBasicInfo(nextBasicInfo);
-      clearFailure();
-    },
-    [clearFailure],
-  );
+  const dropConsent = useCallback(() => setConsent(EMPTY_SIGNUP_CONSENT), []);
 
-  const changeLegalConsent = useCallback(
-    (nextConsent: LegalConsentData) => {
-      setLegalConsent(nextConsent);
-      if (
-        state.requiresLegalReconfirmation &&
-        (nextConsent.agreeAge ||
-          nextConsent.agreeTerms ||
-          nextConsent.agreePersonalDataCollectionUse)
-      ) {
-        dispatch({ type: 'LEGAL_RECONFIRMATION_STARTED' });
-      }
-    },
-    [state.requiresLegalReconfirmation],
-  );
-
-  const markLegalAcceptancesStale = useCallback(() => {
-    setLegalConsent(EMPTY_LEGAL_CONSENT);
+  const reconfirmConsent = () => {
+    dropConsent();
     dispatch({ type: 'LEGAL_ACCEPTANCES_STALE' });
-    scrollToFlowStart();
-  }, []);
+  };
 
-  const submit = useCallback(
-    async (nextBasicInfo = basicInfo) => {
-      if (!legalConsent.legalAcceptances) {
-        markLegalAcceptancesStale();
-        return;
+  /** Sends the signup. Answers with the failure the last step shows, or null when the member moved to another step. */
+  const submit = async (): Promise<SignupFailure | null> => {
+    const request = consent.acceptances ? requestOf(email, account, consent.acceptances) : null;
+    if (!request) {
+      reconfirmConsent();
+      return null;
+    }
+
+    dispatch({ type: 'SUBMIT_STARTED' });
+    let failure: SignupFailure;
+    try {
+      const result = await signup(request);
+      if (result.success) {
+        dispatch({ type: 'SUBMIT_SUCCEEDED' });
+        return null;
       }
-
-      setBasicInfo(nextBasicInfo);
-      dispatch({ type: 'SUBMIT_STARTED' });
-
-      try {
-        const request = createSignupRequest({
-          email,
-          password: nextBasicInfo.password,
-          nickname: nextBasicInfo.nickname,
-          gender: nextBasicInfo.gender!,
-          campus: nextBasicInfo.campus!,
-          collegeCode: nextBasicInfo.collegeCode!,
-          birthYear: nextBasicInfo.birthYear!,
-          legalAcceptances: legalConsent.legalAcceptances,
-        });
-        const result = await authApi.signup(request);
-
-        if (result.success) {
-          dispatch({ type: 'SUBMIT_SUCCEEDED' });
-        } else if (result.code === 'AUTH_LEGAL_ACCEPTANCE_STALE') {
-          markLegalAcceptancesStale();
-        } else {
-          const failure = mapSignupFailure(result);
-          if (failure.kind === 'verification_expired') {
-            resetAfterEmailProofExpiry();
-          } else {
-            dispatch({ type: 'SUBMIT_FAILED', failure });
-          }
-        }
-      } catch {
-        dispatch({
-          type: 'SUBMIT_FAILED',
-          failure: createNetworkSignupFailure(),
-        });
+      if (result.code === 'AUTH_LEGAL_ACCEPTANCE_STALE') {
+        reconfirmConsent();
+        return null;
       }
+      failure = mapSignupFailure(result);
+    } catch {
+      failure = { kind: 'network' };
+    }
+
+    if (failure.kind === 'verification_expired') {
+      expireEmailProof();
+      return null;
+    }
+    if (failure.kind === 'capacity' || failure.kind === 'throttled') {
+      setWaitKind(failure.kind);
+      submitWait.start(failure.retryAfterSeconds);
+    }
+    dispatch({ type: 'SUBMIT_FAILED', failure });
+    return failure;
+  };
+
+  const { failure } = state;
+  const submitResult: SignupSubmitResult | null = submitWait.isActive
+    ? { kind: waitKind, waitSeconds: submitWait.countdown }
+    : // The capacity sentence holds no time, so it stays after the wait, until the next try or edit; the submission
+      // limit's says the signup is held, which stops being true.
+      failure?.kind === 'network' || failure?.kind === 'server' || failure?.kind === 'capacity'
+      ? { kind: failure.kind, waitSeconds: 0 }
+      : null;
+
+  return {
+    state,
+    email,
+    consent,
+    account,
+    submitResult,
+    isSubmitting: state.submitStatus === 'submitting',
+    /** Something is typed, picked or agreed to that leaving would throw away. */
+    hasProgress:
+      state.currentStepId !== 'COMPLETE' &&
+      (email.trim() !== '' ||
+        Object.values(consent.checks).some(Boolean) ||
+        Object.values(account).some((value) => value !== null && value !== '')),
+    goNext: () => dispatch({ type: 'GO_NEXT' }),
+    goBack: () => dispatch({ type: 'GO_BACK' }),
+    changeEmail: (value: string) => {
+      setEmail(value);
+      dispatch({ type: 'FAILURE_CLEARED' });
     },
-    [
-      basicInfo,
-      email,
-      legalConsent.legalAcceptances,
-      markLegalAcceptancesStale,
-      resetAfterEmailProofExpiry,
-    ],
-  );
-
-  const progress = getSignupStepProgress(state.currentStepId);
-  const fieldErrors = useMemo(
-    () => (state.failure?.kind === 'field_error' ? state.failure.fieldErrors : {}),
-    [state.failure],
-  );
-
-  return useMemo(
-    () => ({
-      state,
-      progress,
-      email,
-      legalConsent,
-      basicInfo,
-      fieldErrors,
-      isSubmitting: state.submitStatus === 'submitting',
-      actions: {
-        goNext,
-        goBack,
-        changeEmail,
-        completeEmailVerification,
-        changeLegalConsent,
-        changeBasicInfo,
-        completeAccountCredentials,
-        expireEmailProof: resetAfterEmailProofExpiry,
-        clearFailure,
-        submit,
-      },
-    }),
-    [
-      basicInfo,
-      changeBasicInfo,
-      changeEmail,
-      changeLegalConsent,
-      clearFailure,
-      completeAccountCredentials,
-      completeEmailVerification,
-      email,
-      fieldErrors,
-      goBack,
-      goNext,
-      legalConsent,
-      progress,
-      resetAfterEmailProofExpiry,
-      state,
-      submit,
-    ],
-  );
+    /** The address has its code: it is what signs up, and the next step opens. */
+    verifyEmail: (verified: string) => {
+      setEmail(verified);
+      dispatch({ type: 'EMAIL_VERIFIED', verifiedAt: new Date().toISOString() });
+      dispatch({ type: 'GO_NEXT' });
+    },
+    restartEmailEntry: () => dispatch({ type: 'EMAIL_ENTRY_RESTARTED' }),
+    expireEmailProof,
+    changeChecks: (checks: SignupConsentChecks) => {
+      setConsent((current) => ({ ...current, checks }));
+      dispatch({ type: 'LEGAL_RECONFIRMATION_STARTED' });
+    },
+    readDocuments,
+    dropConsent,
+    changeAccount: (patch: Partial<SignupAccountData>) => {
+      setAccount((current) => ({ ...current, ...patch }));
+      dispatch({ type: 'FAILURE_CLEARED' });
+    },
+    submit,
+  };
 }
+
+export type SignupFlow = ReturnType<typeof useSignupFlow>;

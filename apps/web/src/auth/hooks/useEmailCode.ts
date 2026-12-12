@@ -1,0 +1,200 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AUTH_VERIFICATION_CODE_MAX_ATTEMPTS,
+  validateKnuEmailFormat,
+  type VerifyCodeResponse,
+} from '@repo/account-contract';
+import type { AuthCodeRequestResult } from '@/auth/api/auth-api.types';
+import {
+  CODE_RESEND_WAIT_SECONDS,
+  EMAIL_CODE_LENGTH,
+  emailCodeCopy,
+  initialEmailCodeState,
+  normalizeEmailCode,
+  type EmailCodeFocusTarget,
+  type EmailCodeState,
+} from '@/screens/auth';
+import { useAuthCountdown } from './useAuthCountdown';
+import { useFocusRequests } from './useFocusRequests';
+
+export interface UseEmailCodeInput {
+  /** The address typed in the first field; the caller keeps it. */
+  email: string;
+  /** Why the service refused this address when the form was sent, for a step the member is sent back to. */
+  refusedEmail?: string;
+  /** How long a code can be used (the account contract's lifetime for this purpose). */
+  lifetimeSeconds: number;
+  request: (email: string) => Promise<AuthCodeRequestResult>;
+  verify: (email: string, code: string) => Promise<VerifyCodeResponse>;
+  onVerified: (email: string) => void;
+}
+
+// What the hook keeps itself; the rest of EmailCodeState is read from the clocks.
+type Kept = Omit<
+  EmailCodeState,
+  'codeSecondsLeft' | 'expired' | 'requestWaitSeconds' | 'verifyWaitSeconds' | 'focus'
+>;
+
+/**
+ * The school-email code step of signup and password reset: asks for a code, counts its time and the wait before
+ * another one, and checks it. An answer that comes after the member went back to the address, or after the step
+ * closed, is dropped: it belongs to an address the screen no longer shows.
+ */
+export function useEmailCode({
+  email,
+  refusedEmail = '',
+  lifetimeSeconds,
+  request,
+  verify,
+  onVerified,
+}: UseEmailCodeInput) {
+  const [kept, setKept] = useState<Kept>(() => ({
+    ...initialEmailCodeState,
+    emailError: refusedEmail,
+  }));
+  const { focus, askFocus } = useFocusRequests<EmailCodeFocusTarget>(refusedEmail ? 'email' : null);
+  const codeLife = useAuthCountdown(lifetimeSeconds);
+  const requestWait = useAuthCountdown(CODE_RESEND_WAIT_SECONDS);
+  const verifyWait = useAuthCountdown();
+  // The wait is the address's own: another address can ask at once.
+  const [waitingEmail, setWaitingEmail] = useState('');
+  const turnRef = useRef(0);
+  const wrongTriesRef = useRef(0);
+
+  const nextTurn = useCallback(() => {
+    turnRef.current += 1;
+    return turnRef.current;
+  }, []);
+  useEffect(() => () => void nextTurn(), [nextTurn]);
+
+  const address = kept.phase === 'code' ? kept.requestedEmail : email.trim();
+  const requestWaitSeconds = waitingEmail === address ? requestWait.countdown : 0;
+  const verifyWaitSeconds = verifyWait.countdown;
+  const expired = kept.phase === 'code' && !kept.exhausted && !codeLife.isActive;
+  const waitIsOver =
+    (kept.notice === 'request-wait' && requestWaitSeconds === 0) ||
+    (kept.notice === 'verify-wait' && verifyWaitSeconds === 0);
+
+  const state: EmailCodeState = {
+    ...kept,
+    notice: waitIsOver ? null : kept.notice,
+    codeSecondsLeft: kept.phase === 'code' ? codeLife.countdown : 0,
+    expired,
+    requestWaitSeconds,
+    verifyWaitSeconds,
+    focus,
+  };
+
+  const change = (patch: Partial<Kept>, target?: EmailCodeFocusTarget) => {
+    setKept((current) => ({ ...current, ...patch }));
+    if (target) askFocus(target);
+  };
+
+  const requestCode = async () => {
+    if (kept.requesting || kept.verifying || requestWaitSeconds > 0) return;
+    const formatError = validateKnuEmailFormat(address);
+    if (formatError) {
+      change({ emailError: formatError, notice: null }, 'email');
+      return;
+    }
+    const again = kept.phase === 'code';
+    const turn = nextTurn();
+    change({ requesting: true, emailError: '', notice: null });
+    try {
+      const result = await request(address);
+      if (turn !== turnRef.current) return;
+      if (result.success) {
+        wrongTriesRef.current = 0;
+        codeLife.start();
+        verifyWait.stop();
+        requestWait.start();
+        setWaitingEmail(address);
+        change(
+          {
+            phase: 'code',
+            requestedEmail: address,
+            requesting: false,
+            code: '',
+            codeError: '',
+            exhausted: false,
+            notice: again ? 'requested-again' : null,
+          },
+          'code',
+        );
+      } else if (result.retryAfterSeconds) {
+        requestWait.start(Math.ceil(result.retryAfterSeconds));
+        setWaitingEmail(address);
+        change({ requesting: false, notice: 'request-wait' }, 'notice');
+      } else {
+        change({ requesting: false, notice: 'request-server' }, 'notice');
+      }
+    } catch {
+      if (turn !== turnRef.current) return;
+      change({ requesting: false, notice: 'request-network' }, 'notice');
+    }
+  };
+
+  const verifyCode = async () => {
+    if (kept.requesting || kept.verifying || kept.exhausted || verifyWaitSeconds > 0) return;
+    if (expired) {
+      askFocus('code');
+      return;
+    }
+    if (kept.code.length < EMAIL_CODE_LENGTH) {
+      change(
+        { codeError: kept.code ? emailCodeCopy.codeTooShort : emailCodeCopy.codeRequired },
+        'code',
+      );
+      return;
+    }
+    const turn = nextTurn();
+    change({ verifying: true, codeError: '', notice: null });
+    try {
+      const result = await verify(address, kept.code);
+      if (turn !== turnRef.current) return;
+      if (result.success) {
+        codeLife.stop();
+        onVerified(address);
+        return;
+      }
+      const wrongCode = result.code === 'AUTH_VERIFICATION_CODE_INVALID';
+      if (wrongCode) wrongTriesRef.current += 1;
+      if (wrongTriesRef.current >= AUTH_VERIFICATION_CODE_MAX_ATTEMPTS) {
+        codeLife.stop();
+        change({ verifying: false, exhausted: true, notice: 'attempts-exhausted' }, 'notice');
+      } else if (result.retryAfterSeconds) {
+        verifyWait.start(Math.ceil(result.retryAfterSeconds));
+        change({ verifying: false, notice: 'verify-wait' }, 'notice');
+      } else if (wrongCode) {
+        change({ verifying: false, codeError: emailCodeCopy.codeInvalid }, 'code');
+      } else {
+        change({ verifying: false, notice: 'verify-server' }, 'notice');
+      }
+    } catch {
+      if (turn !== turnRef.current) return;
+      change({ verifying: false, notice: 'verify-network' }, 'notice');
+    }
+  };
+
+  /** Back to typing an address, dropping the code and any answer still on its way. */
+  const reenterEmail = () => {
+    nextTurn();
+    wrongTriesRef.current = 0;
+    codeLife.stop();
+    verifyWait.stop();
+    setKept(initialEmailCodeState);
+    askFocus('email');
+  };
+
+  return {
+    state,
+    requestCode: () => void requestCode(),
+    verifyCode: () => void verifyCode(),
+    changeCode: (value: string) => change({ code: normalizeEmailCode(value), codeError: '' }),
+    /** Another address is being typed: what was said of the one before goes. */
+    editEmail: () => change({ emailError: '', notice: null }),
+    reenterEmail,
+  };
+}

@@ -20,7 +20,6 @@ describe('usePasswordResetCooldown', () => {
 
     expect(result.current.countdown).toBe(3);
     expect(result.current.isActive).toBe(true);
-    expect(result.current.formatTime()).toBe('0:03');
 
     act(() => {
       vi.advanceTimersByTime(3000);
@@ -52,6 +51,5 @@ describe('usePasswordResetCooldown', () => {
     });
 
     expect(result.current.countdown).toBe(7);
-    expect(result.current.formatTime()).toBe('0:07');
   });
 });

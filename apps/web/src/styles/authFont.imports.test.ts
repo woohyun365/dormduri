@@ -80,7 +80,11 @@ describe('auth font imports', () => {
       .filter(({ target }) => target === fontModule)
       .map(({ file }) => file);
     expect(fontImporters).toEqual(
-      expect.arrayContaining(['app/login/layout.tsx', 'app/account/layout.tsx']),
+      expect.arrayContaining([
+        'app/login/layout.tsx',
+        'app/signup/layout.tsx',
+        'app/account/layout.tsx',
+      ]),
     );
   });
 

@@ -28,7 +28,54 @@ export {
   type LoginRouteStatusVariant,
 } from './model/loginRouteStatus';
 export { formatRemainingTime, type RemainingTime } from './model/remainingTime';
-export { CAMPUS_OPTIONS } from './model/campusOptions';
+export { initialEmailCodeState, normalizeEmailCode } from './model/emailCode';
+export {
+  CODE_RESEND_WAIT_SECONDS,
+  EMAIL_CODE_LENGTH,
+  type EmailCodeFocusTarget,
+  type EmailCodeState,
+} from './model/emailCode';
+export { emailCodeCopy } from './model/emailCodeCopy';
+export type { FocusRequest } from './model/focusRequest';
+export { requestCopy } from './model/requestCopy';
+export {
+  SignupAcademicStep,
+  type SignupSubmitResult,
+} from './components/signup/SignupAcademicStep';
+export { SignupCompleteStep } from './components/signup/SignupCompleteStep';
+export {
+  SignupConsentStep,
+  type SignupLegalDocuments,
+} from './components/signup/SignupConsentStep';
+export {
+  SignupCredentialsStep,
+  type SignupCredentialsField,
+} from './components/signup/SignupCredentialsStep';
+export { SignupEmailStep } from './components/signup/SignupEmailStep';
+export { SignupExitDialog } from './components/signup/SignupExitDialog';
+export { SignupFrame } from './components/signup/SignupFrame';
+export {
+  firstAcademicError,
+  validateSignupAcademic,
+  withCampus,
+  type SignupAcademicErrors,
+  type SignupAcademicField,
+} from './model/signupAcademic';
+export { EMPTY_SIGNUP_ACCOUNT, type SignupAccountData } from './model/signupAccount';
+export {
+  EMPTY_SIGNUP_CONSENT,
+  consentForDocuments,
+  type SignupConsent,
+  type SignupConsentChecks,
+} from './model/signupConsent';
+export { signupCredentialsCopy, signupEmailCopy } from './model/signupCopy';
+export { mapSignupFailure, type SignupFailure } from './model/signupFailure';
+export { initialSignupFlowState, signupFlowReducer } from './model/signupFlow';
+export {
+  INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE,
+  type SignupNicknameValidationState,
+} from './model/signupNicknameValidation';
+export { createSignupRequest } from './model/signupRequest';
 export {
   normalizeRetryAfterSeconds,
   isPasswordResetRestartRequired,
@@ -39,17 +86,3 @@ export type {
   PasswordResetStatus,
   PasswordResetActionResult,
 } from './model/passwordResetFlowState';
-export type { SignupAccountData } from './model/signupAccount';
-export type { SignupRecoveryField, SignupFailure } from './model/signupFailure';
-export { initialSignupFlowState, signupFlowReducer } from './model/signupFlow';
-export {
-  INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE,
-  type SignupNicknameValidationState,
-} from './model/signupNicknameValidation';
-export { createSignupRequest } from './model/signupRequest';
-export {
-  SIGNUP_STEPS,
-  SIGNUP_STEP_COUNT,
-  getSignupStepProgress,
-  type SignupStepId,
-} from './model/signupSteps';

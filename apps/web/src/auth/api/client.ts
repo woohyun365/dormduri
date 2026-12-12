@@ -31,7 +31,7 @@ import {
   resolveRetryAfterSeconds,
   SERVER_ERROR_MESSAGE,
 } from './error-mapper';
-import { postJson, requestJson } from './request-json';
+import { requestJson } from './request-json';
 
 export const authApi = {
   login: async (
@@ -100,7 +100,26 @@ export const authApi = {
       };
     }
 
-    return postJson<SignupResponse>('/api/auth/signup', data);
+    const {
+      status,
+      data: response,
+      retryAfterSeconds,
+    } = await requestJson<SignupResponse>('/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (response.success === true) return response;
+
+    // The screen says what happened from the code; the wait may come in the body or only in the header.
+    const seconds = resolveRetryAfterSeconds(status, response, retryAfterSeconds);
+    return {
+      ...response,
+      success: false,
+      ...(seconds !== undefined && response.retryAfterSeconds === undefined
+        ? { retryAfterSeconds: seconds }
+        : {}),
+    };
   },
 
   resetPassword: async (

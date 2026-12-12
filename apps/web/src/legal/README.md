@@ -1,15 +1,14 @@
 # Web legal
 
-`apps/web/src/legal` owns legal document reading for `/terms`, `/privacy` and the landing revision line, and the signup
-legal consent surfaces. The public `/terms`·`/privacy` screens are the new screen layer's
-[`src/screens/legal`](../screens/legal/README.md); their routes call the loaders here and pass each load state to it.
+`apps/web/src/legal` owns legal document reading for `/terms`, `/privacy`, the landing revision line and the signup
+consent step. The consent step's screen is [`src/screens/auth`](../screens/auth/README.md)'s. The public
+`/terms`·`/privacy` screens are the new screen layer's [`src/screens/legal`](../screens/legal/README.md); their routes
+call the loaders here and pass each load state to it.
 
 - `api/`: public reading loaders (`legal-document.server.ts`), the version address check Proxy runs
-  (`legal-version-address.server.ts`), the last success store (`legal-last-success.store.ts`), response validation,
-  and UI mapping helpers.
-- `components/`: the signup consent summary, the document dialog and its section renderer. The Web keeps no copy of a
-  legal document body.
-- `model/`: Web-only view models and load states derived from `@repo/legal-contract` contracts. Add
+  (`legal-version-address.server.ts`), the last success store (`legal-last-success.store.ts`), the signup documents
+  (`legal-documents-bundle.api.ts`) and response validation. The Web keeps no copy of a legal document body.
+- `model/`: Web-only load states derived from `@repo/legal-contract` contracts. Add
   `hooks/` or `fixtures/` only when a concrete runtime owner appears; do not create empty owner
   directories.
 - `test-support/`: test-only legal documents built from the API legal seed

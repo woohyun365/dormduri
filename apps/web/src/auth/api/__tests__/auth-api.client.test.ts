@@ -471,6 +471,68 @@ describe('authApi', () => {
     });
   });
 
+  const signupData: Parameters<typeof authApi.signup>[0] = {
+    email: 'test@kangwon.ac.kr',
+    password: 'password123',
+    nickname: '곰두리',
+    gender: 'F',
+    campus: 'CHUNCHEON',
+    collegeCode: 'CHUNCHEON_IT',
+    birthYear: 2006,
+    legalAcceptances: {
+      termsVersionId: '00000000-0000-4000-8000-000000000001',
+      personalDataConsentVersionId: '00000000-0000-4000-8000-000000000002',
+      ageNoticeVersionId: '00000000-0000-4000-8000-000000000003',
+      privacyPolicyVersionIdShown: '00000000-0000-4000-8000-000000000004',
+    },
+  };
+
+  // The limit's time may come only in the header; the capacity wait is the service's own, in the body.
+  it.each([
+    ['429의 Retry-After header', 429, { code: 'TOO_MANY_REQUESTS' }, 37],
+    [
+      '503의 본문',
+      503,
+      { code: 'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE', retryAfterSeconds: 2 },
+      2,
+    ],
+  ])('signup은 %s 시간을 반환값에 보존한다', async (_name, status, body, seconds) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ success: false, error: '요청 실패', ...body }), {
+            status,
+            headers: { 'Content-Type': 'application/json', 'Retry-After': String(seconds) },
+          }),
+      ),
+    );
+
+    await expect(authApi.signup(signupData)).resolves.toMatchObject({
+      success: false,
+      code: body.code,
+      retryAfterSeconds: seconds,
+    });
+  });
+
+  it('signup은 점검 503의 Retry-After를 요청 제한 시간으로 넘기지 않는다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('<!doctype html><title>점검 중</title>', {
+            status: 503,
+            headers: { 'Content-Type': 'text/html', 'Retry-After': '3600' },
+          }),
+      ),
+    );
+
+    const result = await authApi.signup(signupData);
+
+    expect(result).toMatchObject({ success: false });
+    expect(result).not.toHaveProperty('retryAfterSeconds');
+  });
+
   it('resetPassword 429 Retry-After header와 fieldErrors를 반환값에 보존한다', async () => {
     vi.stubGlobal(
       'fetch',

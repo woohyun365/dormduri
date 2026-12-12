@@ -35,3 +35,30 @@ Object.defineProperty(Element.prototype, 'scrollIntoView', {
   writable: true,
   value: vi.fn(),
 });
+
+// jsdom draws <dialog> but has none of its methods. These keep what the screens rely on: an opened dialog takes the
+// focus to its first control and gives it back when it closes. Esc and the inert page behind it are the browser's own.
+const focusable = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]';
+const openedFrom = new WeakMap<HTMLDialogElement, Element | null>();
+
+Object.defineProperties(HTMLDialogElement.prototype, {
+  showModal: {
+    configurable: true,
+    writable: true,
+    value(this: HTMLDialogElement) {
+      openedFrom.set(this, document.activeElement);
+      this.open = true;
+      this.querySelector<HTMLElement>(focusable)?.focus();
+    },
+  },
+  close: {
+    configurable: true,
+    writable: true,
+    value(this: HTMLDialogElement) {
+      if (!this.open) return;
+      this.open = false;
+      const opener = openedFrom.get(this);
+      if (opener instanceof HTMLElement) opener.focus();
+    },
+  },
+});

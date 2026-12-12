@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 import { authRootProps, type AuthPalette } from '@/screens/ui/form';
 import { HomeLink } from '@/screens/ui/frame';
 import { ArtPanel } from './ArtPanel';
@@ -17,11 +17,17 @@ import { AuthServiceFooter } from './AuthServiceFooter';
 export function AuthSplitFrame({
   children,
   notice = false,
+  noticeLinksInNewTab = false,
+  onHomeClick,
   palette = 'auto',
 }: {
   /** The screen's column (FormColumn). */
   children: ReactNode;
   notice?: boolean;
+  /** The legal links open a new tab, so what was typed here stays (signup). */
+  noticeLinksInNewTab?: boolean;
+  /** Runs before the logo is followed home (signup asks before leaving). */
+  onHomeClick?: MouseEventHandler<HTMLAnchorElement>;
   palette?: AuthPalette;
 }) {
   const { className, ...root } = authRootProps(palette);
@@ -32,14 +38,14 @@ export function AuthSplitFrame({
     >
       <div className="flex min-h-screen flex-col items-center px-gutter py-8 md:max-lg:[@media(min-height:37.5rem)]:justify-center md:max-lg:[@media(min-height:37.5rem)]:py-section lg:px-10 lg:[@media(max-height:49.99rem)]:py-6">
         <header className="mb-8 flex w-full max-w-110 justify-center lg:[@media(max-height:49.99rem)]:mb-6">
-          <HomeLink />
+          <HomeLink onClick={onHomeClick} />
         </header>
         <main className="flex w-full max-w-110 flex-col gap-6 md:max-lg:[@media(min-height:37.5rem)]:rounded-sheet md:max-lg:[@media(min-height:37.5rem)]:border md:max-lg:[@media(min-height:37.5rem)]:border-stroke-subtle md:max-lg:[@media(min-height:37.5rem)]:bg-layer-default md:max-lg:[@media(min-height:37.5rem)]:p-10 md:max-lg:[@media(min-height:37.5rem)]:depth-card lg:flex-1 lg:justify-center">
           {children}
         </main>
         {notice ? (
           <footer className="mt-8 w-full max-w-110 lg:[@media(max-height:49.99rem)]:mt-6">
-            <AuthServiceFooter />
+            <AuthServiceFooter linksInNewTab={noticeLinksInNewTab} />
           </footer>
         ) : null}
       </div>

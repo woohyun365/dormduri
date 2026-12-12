@@ -1,0 +1,485 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import type { ReactNode } from 'react';
+import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
+import type { AuthPalette } from '@/screens/ui/form';
+import '@/styles/authFont';
+import { SignupAcademicStep } from '../components/signup/SignupAcademicStep';
+import { SignupCompleteStep } from '../components/signup/SignupCompleteStep';
+import { SignupConsentStep } from '../components/signup/SignupConsentStep';
+import { SignupCredentialsStep } from '../components/signup/SignupCredentialsStep';
+import { SignupEmailStep } from '../components/signup/SignupEmailStep';
+import { SignupExitDialog } from '../components/signup/SignupExitDialog';
+import { SignupFrame } from '../components/signup/SignupFrame';
+import { initialEmailCodeState } from '../model/emailCode';
+import { emailCodeCopy } from '../model/emailCodeCopy';
+import { NO_CONSENT_CHECKS } from '../model/signupConsent';
+import {
+  signupAcademicCopy,
+  signupConsentCopy,
+  signupCredentialsCopy,
+  signupExitCopy,
+  signupResultCopy,
+} from '../model/signupCopy';
+
+// The signup steps in frame H in the states their controller draws (src/auth/flows/signup/SignupPageClient.tsx), in
+// step order: each step's main state first, then its failures and the windows it opens. Dark is the default palette
+// (Owner 2026-12-09) and each main state has its light story; the product page follows the OS color setting (auto).
+// The legal documents are the API seed's. The handlers do nothing: the stories draw states, they do not call the BFF.
+const email = 'student@kangwon.ac.kr';
+const nickname = '곰두리';
+const bundle = seedActiveLegalDocumentsBundle();
+
+type EmailProps = Parameters<typeof SignupEmailStep>[0];
+type ConsentProps = Parameters<typeof SignupConsentStep>[0];
+type CredentialsProps = Parameters<typeof SignupCredentialsStep>[0];
+type AcademicProps = Parameters<typeof SignupAcademicStep>[0];
+
+function emailStep({ code, ...props }: Partial<Omit<EmailProps, 'code'>> & { code?: object } = {}) {
+  return (
+    <SignupEmailStep
+      email={email}
+      onEmailChange={fn()}
+      verified={false}
+      onNext={fn()}
+      returned={null}
+      sessionUnavailable={false}
+      redirecting={false}
+      onRequestCode={fn()}
+      onVerifyCode={fn()}
+      onCodeChange={fn()}
+      onReenterEmail={fn()}
+      {...props}
+      code={{ ...initialEmailCodeState, ...code }}
+    />
+  );
+}
+
+// A code asked for a moment ago: the resend button counts down.
+const codeAsked = {
+  phase: 'code',
+  requestedEmail: email,
+  codeSecondsLeft: 572,
+  requestWaitSeconds: 12,
+} as const;
+
+function consentStep(props: Partial<ConsentProps> = {}) {
+  return (
+    <SignupConsentStep
+      documents={{ status: 'ready', bundle }}
+      checks={NO_CONSENT_CHECKS}
+      stale={false}
+      onChecksChange={fn()}
+      onRetry={fn()}
+      onNext={fn()}
+      onBack={fn()}
+      {...props}
+    />
+  );
+}
+
+function credentialsStep(props: Partial<CredentialsProps> = {}) {
+  return (
+    <SignupCredentialsStep
+      email={email}
+      values={{ nickname: '', password: '', passwordConfirm: '' }}
+      nickname={{ status: 'unchecked' }}
+      errors={{}}
+      focus={null}
+      onChange={fn()}
+      onNicknameCheck={fn()}
+      onNext={fn()}
+      onBack={fn()}
+      {...props}
+    />
+  );
+}
+
+const typedSchool = {
+  campus: 'CHUNCHEON',
+  gender: 'F',
+  collegeCode: null,
+  birthYear: 2006,
+} as const;
+
+function academicStep(props: Partial<AcademicProps> = {}) {
+  return (
+    <SignupAcademicStep
+      values={{ campus: null, gender: null, collegeCode: null, birthYear: null }}
+      errors={{}}
+      currentYear={2026}
+      result={null}
+      submitting={false}
+      focus={null}
+      onCampusChange={fn()}
+      onGenderChange={fn()}
+      onCollegeChange={fn()}
+      onBirthYearChange={fn()}
+      onSubmit={fn()}
+      onBack={fn()}
+      {...props}
+    />
+  );
+}
+
+function SignupPreview({ children, palette }: { children: ReactNode; palette: AuthPalette }) {
+  return <SignupFrame palette={palette}>{children}</SignupFrame>;
+}
+
+const meta = {
+  title: 'Auth/Page/Signup',
+  component: SignupPreview,
+  tags: ['knu-layer', 'autodocs'],
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          '회원가입 화면(골격 H)의 다섯 단계: 이메일 인증, 약관 동의, 계정 정보, 학교 정보, 가입 완료. 단계마다 주 상태 다음에 실패 갈래와 펼친 창(메일 도움말, 수집 내용, 문서 내용 보기, 나가기 확인, 단과대·출생연도 선택 창)이 있습니다. 상태마다 dark(기본)이고 주요 상태는 light 판이 있습니다. 제품은 OS 색 설정(auto)을 따릅니다.',
+      },
+    },
+  },
+  args: { palette: 'dark', children: null },
+  argTypes: {
+    palette: { control: 'radio', options: ['auto', 'dark', 'light'] },
+    children: { control: false },
+  },
+} satisfies Meta<typeof SignupPreview>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const EmailRequest: Story = {
+  name: '1 학교 이메일 · 코드 요청 전',
+  args: { children: emailStep({ email: '' }) },
+};
+export const EmailRequestLight: Story = {
+  ...EmailRequest,
+  name: '1 학교 이메일 · 코드 요청 전 · light',
+  args: { ...EmailRequest.args, palette: 'light' },
+};
+
+export const EmailCode: Story = {
+  name: '1 학교 이메일 · 코드 입력',
+  args: { children: emailStep({ code: codeAsked }) },
+};
+export const EmailCodeLight: Story = {
+  ...EmailCode,
+  name: '1 학교 이메일 · 코드 입력 · light',
+  args: { ...EmailCode.args, palette: 'light' },
+};
+
+export const EmailCodeWrong: Story = {
+  name: '1 학교 이메일 · 코드 틀림',
+  args: {
+    children: emailStep({
+      code: { ...codeAsked, code: '123456', codeError: emailCodeCopy.codeInvalid },
+    }),
+  },
+};
+export const EmailCodeWrongLight: Story = {
+  ...EmailCodeWrong,
+  name: '1 학교 이메일 · 코드 틀림 · light',
+  args: { ...EmailCodeWrong.args, palette: 'light' },
+};
+
+export const EmailCodeExpired: Story = {
+  name: '1 학교 이메일 · 코드 만료',
+  args: {
+    children: emailStep({
+      code: {
+        ...codeAsked,
+        codeSecondsLeft: 0,
+        requestWaitSeconds: 0,
+        expired: true,
+        codeError: emailCodeCopy.codeExpired,
+      },
+    }),
+  },
+};
+export const EmailHelp: Story = {
+  name: '1 학교 이메일 · 메일 도움말 펼침',
+  args: { children: emailStep({ code: codeAsked, helpOpen: true }) },
+};
+export const EmailHelpLight: Story = {
+  ...EmailHelp,
+  name: '1 학교 이메일 · 메일 도움말 펼침 · light',
+  args: { ...EmailHelp.args, palette: 'light' },
+};
+
+export const EmailAttemptsExhausted: Story = {
+  name: '1 학교 이메일 · 시도 초과',
+  args: {
+    children: emailStep({
+      code: {
+        ...codeAsked,
+        requestWaitSeconds: 0,
+        exhausted: true,
+        notice: 'attempts-exhausted',
+      },
+    }),
+  },
+};
+export const EmailRequestWait: Story = {
+  name: '1 학교 이메일 · 요청 제한(429)',
+  args: { children: emailStep({ code: { requestWaitSeconds: 42, notice: 'request-wait' } }) },
+};
+export const EmailRequestFailed: Story = {
+  name: '1 학교 이메일 · 코드 요청 실패',
+  args: { children: emailStep({ code: { notice: 'request-network' } }) },
+};
+export const EmailVerified: Story = {
+  name: '1 학교 이메일 · 인증 뒤 되돌아옴',
+  args: { children: emailStep({ verified: true }) },
+};
+export const EmailProofExpired: Story = {
+  name: '1 학교 이메일 · 인증 만료로 되돌아옴',
+  args: { children: emailStep({ returned: 'proof-expired' }) },
+};
+export const EmailRegistered: Story = {
+  name: '1 학교 이메일 · 이미 가입된 이메일',
+  args: { children: emailStep({ returned: 'already-registered' }) },
+};
+export const EmailSessionUnavailable: Story = {
+  name: '1 학교 이메일 · 로그인 상태 확인 실패',
+  args: { children: emailStep({ email: '', sessionUnavailable: true }) },
+};
+
+export const Consent: Story = {
+  name: '2 필수 동의 · 필수 미동의',
+  args: { children: consentStep() },
+};
+export const ConsentLight: Story = {
+  ...Consent,
+  name: '2 필수 동의 · 필수 미동의 · light',
+  args: { ...Consent.args, palette: 'light' },
+};
+
+export const ConsentFacts: Story = {
+  name: '2 필수 동의 · 수집 내용 펼침',
+  args: {
+    children: consentStep({ checks: { age: true, terms: true, collection: false } }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText(signupConsentCopy.collectionToggle));
+    await expect(
+      canvas.getByText(signupConsentCopy.collectionDetails.purpose.detail),
+    ).toBeVisible();
+  },
+};
+export const ConsentDocument: Story = {
+  name: '2 필수 동의 · 문서 내용 보기',
+  args: { children: consentStep() },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const view = canvas.getByRole('button', {
+      name: `${signupConsentCopy.view} (${signupConsentCopy.terms})`,
+    });
+    await userEvent.click(view);
+    await expect(screen.getByRole('dialog', { name: bundle.termsOfService.title })).toBeVisible();
+  },
+};
+export const ConsentDocumentLight: Story = {
+  ...ConsentDocument,
+  name: '2 필수 동의 · 문서 내용 보기 · light',
+  args: { ...ConsentDocument.args, palette: 'light' },
+};
+
+export const ConsentStale: Story = {
+  name: '2 필수 동의 · 문서가 바뀜',
+  args: { children: consentStep({ stale: true }) },
+};
+export const ConsentUnavailable: Story = {
+  name: '2 필수 동의 · 문서 불러오기 실패',
+  args: { children: consentStep({ documents: { status: 'unavailable' } }) },
+};
+
+export const Credentials: Story = {
+  name: '3 로그인 정보 · 빈 칸',
+  args: { children: credentialsStep() },
+};
+export const CredentialsLight: Story = {
+  ...Credentials,
+  name: '3 로그인 정보 · 빈 칸 · light',
+  args: { ...Credentials.args, palette: 'light' },
+};
+
+export const CredentialsUnchecked: Story = {
+  name: '3 로그인 정보 · 중복 확인 없이 계속하기',
+  args: {
+    children: credentialsStep({
+      values: { nickname, password: '', passwordConfirm: '' },
+      errors: { nickname: signupCredentialsCopy.nicknameUnchecked },
+    }),
+  },
+};
+export const CredentialsTaken: Story = {
+  name: '3 로그인 정보 · 닉네임 사용 중',
+  args: {
+    children: credentialsStep({
+      values: { nickname, password: '', passwordConfirm: '' },
+      nickname: {
+        status: 'rejected',
+        nicknameKey: nickname,
+        message: signupCredentialsCopy.nicknameTaken,
+      },
+      errors: { nickname: signupCredentialsCopy.nicknameTaken },
+    }),
+  },
+};
+export const CredentialsTakenLight: Story = {
+  ...CredentialsTaken,
+  name: '3 로그인 정보 · 닉네임 사용 중 · light',
+  args: { ...CredentialsTaken.args, palette: 'light' },
+};
+
+export const CredentialsReady: Story = {
+  name: '3 로그인 정보 · 모두 통과',
+  args: {
+    children: credentialsStep({
+      values: { nickname, password: 'sample-password', passwordConfirm: 'sample-password' },
+      nickname: {
+        status: 'available',
+        nicknameKey: nickname,
+        message: signupCredentialsCopy.nicknameAvailable,
+      },
+    }),
+  },
+};
+export const CredentialsCheckFailed: Story = {
+  name: '3 로그인 정보 · 닉네임 확인 실패',
+  args: {
+    children: credentialsStep({
+      values: { nickname, password: '', passwordConfirm: '' },
+      nickname: {
+        status: 'unavailable',
+        nicknameKey: nickname,
+        message: signupResultCopy.network.detail,
+      },
+    }),
+  },
+};
+export const ExitConfirm: Story = {
+  name: '3 로그인 정보 · 나가기 확인',
+  args: {
+    children: (
+      <>
+        {credentialsStep({ values: { nickname, password: '', passwordConfirm: '' } })}
+        <SignupExitDialog onStay={fn()} onLeave={fn()} />
+      </>
+    ),
+  },
+  play: async () => {
+    const dialog = screen.getByRole('alertdialog', { name: signupExitCopy.title });
+    await expect(within(dialog).getByRole('button', { name: signupExitCopy.stay })).toHaveFocus();
+  },
+};
+export const ExitConfirmLight: Story = {
+  ...ExitConfirm,
+  name: '3 로그인 정보 · 나가기 확인 · light',
+  args: { ...ExitConfirm.args, palette: 'light' },
+};
+
+export const Academic: Story = {
+  name: '4 학교·기본 정보 · 빈 칸',
+  args: { children: academicStep() },
+};
+export const AcademicLight: Story = {
+  ...Academic,
+  name: '4 학교·기본 정보 · 빈 칸 · light',
+  args: { ...Academic.args, palette: 'light' },
+};
+
+export const AcademicOutside: Story = {
+  name: '4 학교·기본 정보 · 춘천 밖 캠퍼스',
+  args: { children: academicStep({ values: { ...typedSchool, campus: 'SAMCHEOK' } }) },
+};
+export const AcademicOutsideLight: Story = {
+  ...AcademicOutside,
+  name: '4 학교·기본 정보 · 춘천 밖 캠퍼스 · light',
+  args: { ...AcademicOutside.args, palette: 'light' },
+};
+
+async function openPicker(canvasElement: HTMLElement, label: string) {
+  await userEvent.click(within(canvasElement).getByRole('combobox', { name: new RegExp(label) }));
+  await expect(screen.getByRole('listbox')).toBeVisible();
+}
+export const AcademicCollege: Story = {
+  name: '4 학교·기본 정보 · 단과대 선택 창',
+  args: { children: academicStep({ values: typedSchool }) },
+  play: async ({ canvasElement }) => openPicker(canvasElement, signupAcademicCopy.collegeLabel),
+};
+export const AcademicCollegeLight: Story = {
+  ...AcademicCollege,
+  name: '4 학교·기본 정보 · 단과대 선택 창 · light',
+  args: { ...AcademicCollege.args, palette: 'light' },
+};
+
+export const AcademicBirthYear: Story = {
+  name: '4 학교·기본 정보 · 출생연도 선택 창',
+  args: { children: academicStep({ values: typedSchool }) },
+  play: async ({ canvasElement }) => openPicker(canvasElement, signupAcademicCopy.birthYearLabel),
+};
+export const AcademicMissing: Story = {
+  name: '4 학교·기본 정보 · 빈 칸으로 가입하기',
+  args: {
+    children: academicStep({
+      errors: {
+        campus: signupAcademicCopy.campusRequired,
+        gender: signupAcademicCopy.genderRequired,
+        collegeCode: signupAcademicCopy.collegeRequired,
+        birthYear: signupAcademicCopy.birthYearRequired,
+      },
+    }),
+  },
+};
+const filledSchool = { ...typedSchool, collegeCode: 'CHUNCHEON_IT' } as const;
+export const SubmitFailed: Story = {
+  name: '4 학교·기본 정보 · 네트워크 실패',
+  args: {
+    children: academicStep({
+      values: filledSchool,
+      result: { kind: 'network', waitSeconds: 0 },
+    }),
+  },
+};
+export const SubmitCapacity: Story = {
+  name: '4 학교·기본 정보 · 가입 지연(503)',
+  args: {
+    children: academicStep({
+      values: filledSchool,
+      result: { kind: 'capacity', waitSeconds: 2 },
+    }),
+  },
+};
+export const SubmitCapacityLight: Story = {
+  ...SubmitCapacity,
+  name: '4 학교·기본 정보 · 가입 지연(503) · light',
+  args: { ...SubmitCapacity.args, palette: 'light' },
+};
+
+export const SubmitThrottled: Story = {
+  name: '4 학교·기본 정보 · 요청 반복 제한(429)',
+  args: {
+    children: academicStep({
+      values: filledSchool,
+      result: { kind: 'throttled', waitSeconds: 42 },
+    }),
+  },
+};
+
+export const Complete: Story = {
+  name: '5 가입 완료',
+  args: { children: <SignupCompleteStep nickname={nickname} /> },
+};
+export const CompleteLight: Story = {
+  ...Complete,
+  name: '5 가입 완료 · light',
+  args: { ...Complete.args, palette: 'light' },
+};
+
+export const Auto: Story = {
+  name: 'OS 설정 따름(auto)',
+  args: { children: emailStep({ email: '' }), palette: 'auto' },
+};

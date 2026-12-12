@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { emailCodeCopy } from '@/screens/auth/model/emailCodeCopy';
 import { loginCopy } from '@/screens/auth/model/loginCopy';
+import { signupEmailCopy } from '@/screens/auth/model/signupCopy';
 import { serviceIndependentNotice } from '@/screens/ui/model/serviceNotices';
 
 test.describe('Web smoke', () => {
@@ -91,11 +93,18 @@ test.describe('Web smoke', () => {
   test('회원가입 화면의 이메일 인증 시작점을 렌더링한다', async ({ page }) => {
     await page.goto('/signup');
 
-    await expect(page.getByRole('heading', { name: '이메일 인증' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: '학교 이메일' })).toBeVisible();
-    await expect(page.getByRole('link', { name: '로그인' })).toBeVisible();
-    await expect(page.getByRole('link', { name: '비밀번호 찾기' })).toBeVisible();
-    await expect(page.getByRole('link', { name: '자세히 보기' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: signupEmailCopy.title, exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('textbox', { name: emailCodeCopy.emailLabel })).toBeEditable();
+    await expect(page.getByRole('button', { name: emailCodeCopy.request })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: signupEmailCopy.existingAccount.login }),
+    ).toHaveAttribute('href', '/login');
+    await expect(
+      page.getByRole('link', { name: signupEmailCopy.existingAccount.reset }),
+    ).toHaveAttribute('href', '/password-reset');
+    await expect(page.getByText(serviceIndependentNotice)).toBeVisible();
   });
 
   test('비밀번호 재설정 화면은 계정 존재 여부를 노출하지 않는 시작점을 렌더링한다', async ({

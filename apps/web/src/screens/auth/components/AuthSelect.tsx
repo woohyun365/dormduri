@@ -1,0 +1,372 @@
+'use client';
+
+import { Check, ChevronDown, X } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react';
+import type { Choice } from './AuthChoiceGroup';
+import { FieldError } from './FieldError';
+import { ModalLayer } from './ModalLayer';
+import { listKeyMove, placeList, type ListPlace } from './selectList';
+import { useBackDismiss } from './useBackDismiss';
+
+// The drawn select (Owner 2026-12-09, instead of the device's own picker): a field that opens a list of choices, a
+// sheet from the bottom on phones and a list beside the field from md. The field is a combobox with a list popup:
+// the arrow keys, Home and End move over the choices, Enter or Space picks, Esc, a press outside and going back
+// close it with the choice as it was. From md the focus stays on the field; the sheet takes it, and gives it back.
+const field =
+  'flex min-h-target-primary w-full min-w-0 items-center justify-between gap-3 rounded-control border bg-layer-default px-3 text-left text-body focus-visible:focus-ring focus-visible:outline-offset-0 disabled:cursor-not-allowed';
+
+type ListProps<Value extends string> = {
+  id: string;
+  labelledBy: string;
+  options: readonly Choice<Value>[];
+  value: Value | null;
+  active: number;
+  onPick: (at: number) => void;
+};
+
+export function AuthSelect<Value extends string>({
+  label,
+  placeholder,
+  sheetTitle,
+  closeLabel,
+  hint,
+  error,
+  options,
+  value,
+  onChange,
+  disabled = false,
+  fieldRef,
+}: {
+  label: string;
+  placeholder: string;
+  /** The title of the sheet a phone opens. */
+  sheetTitle: string;
+  closeLabel: string;
+  hint?: ReactNode;
+  error?: string;
+  options: readonly Choice<Value>[];
+  value: Value | null;
+  onChange: (value: Value) => void;
+  disabled?: boolean;
+  fieldRef?: Ref<HTMLButtonElement>;
+}) {
+  const id = useId();
+  const listId = `${id}-list`;
+  const labelId = `${id}-label`;
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(fieldRef, () => buttonRef.current as HTMLButtonElement, []);
+  const [opened, setOpened] = useState<'sheet' | 'list' | null>(null);
+  const [active, setActive] = useState(0);
+  const picked = options.findIndex((option) => option.value === value);
+  const description = [error ? `${id}-error` : null, hint ? `${id}-hint` : null]
+    .filter(Boolean)
+    .join(' ');
+
+  const close = useCallback(() => setOpened(null), []);
+  const open = () => {
+    setActive(Math.max(picked, 0));
+    // Safari does not focus a pressed button, and the keys of the list beside the field come to the field.
+    buttonRef.current?.focus();
+    setOpened(window.matchMedia('(min-width: 48rem)').matches ? 'list' : 'sheet');
+  };
+  const pick = (at: number) => {
+    const option = options[at];
+    if (option) onChange(option.value);
+    close();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (opened === null) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        open();
+      }
+      return;
+    }
+    if (event.key === 'Tab' || event.key === 'Escape') {
+      // Tab goes on to the next control; Esc here is the list's alone.
+      if (event.key === 'Escape') event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      pick(active);
+      return;
+    }
+    const next = listKeyMove(event.key, active, options.length);
+    if (next === null) return;
+    event.preventDefault();
+    setActive(next);
+  };
+
+  const list = {
+    id: listId,
+    options,
+    value,
+    active,
+    onPick: pick,
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label id={labelId} htmlFor={id} className="text-body-sm font-medium">
+        {label}
+      </label>
+      <div className="relative">
+        <button
+          ref={buttonRef}
+          id={id}
+          type="button"
+          role="combobox"
+          aria-haspopup="listbox"
+          aria-expanded={opened !== null}
+          aria-controls={opened !== null ? listId : undefined}
+          aria-activedescendant={opened === 'list' ? optionId(listId, active) : undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={description || undefined}
+          disabled={disabled}
+          onClick={() => (opened === null ? open() : close())}
+          onKeyDown={onKeyDown}
+          className={`${field} ${error ? 'border-danger-stroke' : opened !== null ? 'border-stroke-focus' : 'border-stroke-neutral focus-visible:border-stroke-focus'} ${picked < 0 ? 'text-fg-placeholder' : 'text-fg-neutral disabled:text-fg-muted'}`}
+        >
+          {options[picked]?.label ?? placeholder}
+          <ChevronDown
+            aria-hidden="true"
+            className={`size-4 shrink-0 text-fg-muted ${opened !== null ? 'rotate-180' : ''}`}
+          />
+        </button>
+        {opened === 'list' ? (
+          <SelectList {...list} labelledBy={labelId} fieldRef={buttonRef} onDismiss={close} />
+        ) : null}
+      </div>
+      {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+      {hint ? (
+        <p id={`${id}-hint`} className="text-body-sm text-fg-muted">
+          {hint}
+        </p>
+      ) : null}
+      {opened === 'sheet' ? (
+        <SelectSheet
+          {...list}
+          title={sheetTitle}
+          closeLabel={closeLabel}
+          onDismiss={close}
+          onKeyDown={onKeyDown}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function optionId(listId: string, at: number): string {
+  return `${listId}-${at}`;
+}
+
+// The choices. The one the keyboard is on has the neutral edge, the picked one the brand fill, a heavier name and a
+// check. Presses are read on the list, so a choice is not a control of its own.
+function Options<Value extends string>({
+  id,
+  labelledBy,
+  options,
+  value,
+  active,
+  onPick,
+  listRef,
+  takesFocus = false,
+  onKeyDown,
+  className,
+  style,
+}: ListProps<Value> & {
+  listRef: RefObject<HTMLUListElement | null>;
+  /** The sheet's list holds the focus and reads the keys; the one beside the field leaves both to the field. */
+  takesFocus?: boolean;
+  onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
+  className: string;
+  style?: CSSProperties;
+}) {
+  // The choice the keyboard is on stays in view inside the list; the page itself does not scroll.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const option = list?.children[active];
+    if (!list || !(option instanceof HTMLElement)) return;
+    const top = option.offsetTop;
+    const bottom = top + option.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (bottom > list.scrollTop + list.clientHeight)
+      list.scrollTop = bottom - list.clientHeight;
+  }, [active, listRef, style]);
+
+  const onClick = (event: MouseEvent<HTMLUListElement>) => {
+    const option = (event.target as Element).closest('[role="option"]');
+    const at = option ? Array.from(event.currentTarget.children).indexOf(option) : -1;
+    if (at >= 0) onPick(at);
+  };
+
+  return (
+    <ul
+      ref={listRef}
+      id={id}
+      role="listbox"
+      aria-labelledby={labelledBy}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+      {...(takesFocus
+        ? { tabIndex: 0, 'aria-activedescendant': optionId(id, active) }
+        : // The field keeps the focus while the list beside it is used with a pointer.
+          { tabIndex: -1, onMouseDown: (event: MouseEvent) => event.preventDefault() })}
+      style={style}
+      className={`flex flex-col gap-0.5 overflow-y-auto focus:outline-none ${className}`}
+    >
+      {options.map((option, at) => {
+        const selected = option.value === value;
+        return (
+          <li
+            key={option.value}
+            id={optionId(id, at)}
+            role="option"
+            aria-selected={selected}
+            className={`flex min-h-target-primary shrink-0 cursor-pointer items-center justify-between gap-3 rounded-control border px-3 text-body hover:bg-brand-weak ${at === active ? 'border-stroke-focus' : 'border-transparent'} ${selected ? 'bg-brand-weak font-medium text-fg-brand' : 'text-fg-neutral'}`}
+          >
+            {option.label}
+            {selected ? <Check aria-hidden="true" className="size-4 shrink-0" /> : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// The list beside the field from md: under it, or above it when there is less room under it than the list needs and
+// more above. It is never taller than the room on its side (a phone on its side) nor than the five choices of
+// LIST_MAX_HEIGHT, so it does not cover a choice of another field by its edge. The room is read when it opens and
+// again while the page scrolls or the window changes.
+function SelectList<Value extends string>({
+  fieldRef,
+  onDismiss,
+  ...list
+}: ListProps<Value> & { fieldRef: RefObject<HTMLButtonElement | null>; onDismiss: () => void }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const [place, setPlace] = useState<ListPlace | null>(null);
+  useBackDismiss(onDismiss);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const box = fieldRef.current?.getBoundingClientRect();
+      const element = listRef.current;
+      if (!box || !element) return;
+      const edges = element.offsetHeight - element.clientHeight;
+      const next = placeList({
+        fieldTop: box.top,
+        fieldBottom: box.bottom,
+        viewportHeight: window.innerHeight,
+        contentHeight: element.scrollHeight + edges,
+      });
+      setPlace((current) =>
+        current?.above === next.above && current.maxHeight === next.maxHeight ? current : next,
+      );
+    };
+    measure();
+    window.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+    };
+  }, [fieldRef]);
+
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (listRef.current?.contains(target) || fieldRef.current?.contains(target)) return;
+      onDismiss();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [fieldRef, onDismiss]);
+
+  return (
+    <Options
+      {...list}
+      listRef={listRef}
+      // A measured length: the room the window leaves on that side of the field.
+      style={place ? { maxHeight: place.maxHeight } : undefined}
+      className={`absolute inset-x-0 z-20 rounded-control border border-stroke-subtle bg-layer-floating p-1 ${place?.above ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+    />
+  );
+}
+
+// The sheet a phone held upright opens from the bottom, with the field's name as its title and a close control.
+function SelectSheet<Value extends string>({
+  title,
+  closeLabel,
+  onDismiss,
+  onKeyDown,
+  ...list
+}: Omit<ListProps<Value>, 'labelledBy'> & {
+  title: string;
+  closeLabel: string;
+  onDismiss: () => void;
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+}) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const titleId = `${list.id}-title`;
+  useBackDismiss(onDismiss);
+
+  // Turning the phone on its side leaves the sheet's width: the list beside the field is the one to open there.
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 48rem)');
+    wide.addEventListener('change', onDismiss);
+    return () => wide.removeEventListener('change', onDismiss);
+  }, [onDismiss]);
+
+  return (
+    <ModalLayer
+      labelledBy={titleId}
+      onDismiss={onDismiss}
+      dismissOnOutside
+      initialFocusRef={listRef}
+    >
+      <div className="mt-auto flex max-h-full w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating">
+        <div className="flex items-center justify-between gap-4 border-b border-stroke-subtle py-2 pr-2 pl-5">
+          <h2 id={titleId} className="text-body font-medium">
+            {title}
+          </h2>
+          <button
+            type="button"
+            aria-label={closeLabel}
+            onClick={onDismiss}
+            className="flex size-target-primary items-center justify-center rounded-control text-fg-muted focus-visible:focus-ring"
+          >
+            <X aria-hidden="true" className="size-5" />
+          </button>
+        </div>
+        <Options
+          {...list}
+          labelledBy={titleId}
+          listRef={listRef}
+          takesFocus
+          // Esc and Tab belong to the dialog here: Esc closes it, Tab goes to the close control.
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' && event.key !== 'Tab') onKeyDown(event);
+          }}
+          className="relative min-h-0 p-2 pb-6"
+        />
+      </div>
+    </ModalLayer>
+  );
+}

@@ -1,3 +1,5 @@
+import { requestCopy } from './requestCopy';
+
 // The words of the login screen (src/screens/auth/README.md). The
 // sentences the old login flow showed keep their words. The capacity sentence names the screen's own action
 // instead of the API's '비밀번호 처리' (Owner 2026-12-12); signup and password change say theirs the same way. Tests
@@ -19,17 +21,15 @@ export const loginCopy = {
   // network (429, the login IP limits) hold the button the same way with their exact time left (Owner 2026-12-12).
   lockedSubmit: '계정 잠금 중',
   throttledSubmit: '로그인 제한 중',
-  remaining: '남은 시간',
+  remaining: requestCopy.remaining,
   invalidCredentials: '이메일 또는 비밀번호를 확인해 주세요.',
   locked: '반복된 로그인 실패로 계정이 잠겼어요.',
   throttled: '로그인 요청이 반복되어 로그인이 제한됐어요.',
   // Password hashing over capacity (503, AU-R120). The service's wait is about the queue's two seconds and no
   // lock, so the screen names no time (Owner 2026-12-12); the button rests for that wait without a count.
   capacity: '로그인이 잠시 지연되고 있어요.',
-  retryLater: '잠시 후 다시 시도해 주세요.',
-  // The sentence every auth flow shows for a request that did not reach the server (the old flows keep a
-  // copy in src/auth/components/feedback until they move here).
-  network: '네트워크를 확인한 뒤 다시 시도해 주세요.',
+  retryLater: requestCopy.retryLater,
+  network: requestCopy.network,
   server: '로그인에 실패했어요. 잠시 후 다시 시도해 주세요.',
   // One caution line, no retry: the form under it works either way (Owner 2026-12-09). It shows in the
   // caution box at the place the changed-password notice uses (Owner 2026-12-12).

@@ -1,55 +1,136 @@
-import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { MouseEvent } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSignupExitGuard } from '../useSignupExitGuard';
 
+const goHome = vi.fn();
+
+function renderGuard(shouldWarn: boolean) {
+  return renderHook((props) => useSignupExitGuard({ shouldWarn: props.shouldWarn, goHome }), {
+    initialProps: { shouldWarn },
+  });
+}
+
+async function goBack() {
+  const popped = new Promise((resolve) =>
+    window.addEventListener('popstate', resolve, { once: true }),
+  );
+  await act(async () => {
+    history.back();
+    await popped;
+  });
+}
+
+function tryToUnload() {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+const click = (init: Partial<MouseEvent<HTMLAnchorElement>> = {}) =>
+  ({ preventDefault: vi.fn(), ...init }) as unknown as MouseEvent<HTMLAnchorElement>;
+
+// What the router keeps in the entry has to survive: the guard adds to it.
+const page = { page: 'signup' };
+
 describe('useSignupExitGuard', () => {
-  it('작성 중 새로고침·browser exit은 beforeunload로 다시 확인한다', () => {
-    const { unmount } = renderHook(() =>
-      useSignupExitGuard({
-        shouldWarn: true,
-        onConfirmExit: vi.fn(),
-      }),
-    );
-    const event = new Event('beforeunload', { cancelable: true });
-
-    window.dispatchEvent(event);
-
-    expect(event.defaultPrevented).toBe(true);
-    unmount();
+  beforeEach(() => {
+    goHome.mockReset();
+    history.pushState({ page: 'before' }, '');
+    history.pushState(page, '');
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  it('작성 내용이 없으면 browser exit을 막지 않는다', () => {
-    renderHook(() =>
-      useSignupExitGuard({
-        shouldWarn: false,
-        onConfirmExit: vi.fn(),
-      }),
-    );
-    const event = new Event('beforeunload', { cancelable: true });
+  it("uses the browser's question on a reload or a closed tab only when something would be lost", () => {
+    const { rerender } = renderGuard(false);
+    expect(tryToUnload()).toBe(false);
 
-    window.dispatchEvent(event);
-
-    expect(event.defaultPrevented).toBe(false);
+    rerender({ shouldWarn: true });
+    expect(tryToUnload()).toBe(true);
   });
 
-  it('logo처럼 앱이 명시적으로 전달한 exit action은 제품 dialog에서 확인한다', () => {
-    const onConfirmExit = vi.fn();
-    const { result } = renderHook(() =>
-      useSignupExitGuard({
-        shouldWarn: true,
-        onConfirmExit,
-      }),
-    );
+  it('asks on going back, stays on the page and asks again the next time', async () => {
+    const { result } = renderGuard(true);
+    expect(history.state).toMatchObject(page);
 
-    act(() => {
-      expect(result.current.requestExit()).toBe(false);
-    });
-    expect(result.current.isExitDialogOpen).toBe(true);
+    await goBack();
+    expect(result.current.isAsking).toBe(true);
+    expect(history.state).toEqual(page);
 
-    act(() => {
-      result.current.confirmExit();
-    });
-    expect(onConfirmExit).toHaveBeenCalledTimes(1);
-    expect(result.current.isExitDialogOpen).toBe(false);
+    act(() => result.current.stay());
+    expect(result.current.isAsking).toBe(false);
+
+    await goBack();
+    expect(result.current.isAsking).toBe(true);
+  });
+
+  it('goes on to the page before signup when the member leaves by going back', async () => {
+    const { result } = renderGuard(true);
+    await goBack();
+    act(() => result.current.leave());
+
+    await waitFor(() => expect(history.state).toEqual({ page: 'before' }));
+    expect(tryToUnload()).toBe(false);
+    expect(goHome).not.toHaveBeenCalled();
+  });
+
+  it('goes home when the member leaves by the logo', () => {
+    const { result } = renderGuard(true);
+    const event = click();
+    act(() => result.current.onHomeClick(event));
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(result.current.isAsking).toBe(true);
+
+    act(() => result.current.leave());
+    expect(goHome).toHaveBeenCalledTimes(1);
+    expect(result.current.isAsking).toBe(false);
+  });
+
+  it('leaves the logo alone with nothing to lose, and when it opens another tab', () => {
+    const { result, rerender } = renderGuard(false);
+    const plain = click();
+    act(() => result.current.onHomeClick(plain));
+    expect(plain.preventDefault).not.toHaveBeenCalled();
+
+    rerender({ shouldWarn: true });
+    const newTab = click({ metaKey: true });
+    act(() => result.current.onHomeClick(newTab));
+    expect(newTab.preventDefault).not.toHaveBeenCalled();
+    expect(result.current.isAsking).toBe(false);
+  });
+
+  it('goes back once after signup is done, without a question or an extra press', async () => {
+    const { result, rerender } = renderGuard(true);
+    rerender({ shouldWarn: false });
+    await waitFor(() => expect(history.state).toEqual(page));
+
+    await goBack();
+    expect(history.state).toEqual({ page: 'before' });
+    expect(result.current.isAsking).toBe(false);
+  });
+
+  it('is not asked by a window over the page that closes on going back', async () => {
+    const { result } = renderGuard(true);
+    const guarded = history.state as object;
+    history.pushState({ ...guarded, window: 'legal' }, '');
+
+    await goBack();
+    expect(history.state).toEqual(guarded);
+    expect(result.current.isAsking).toBe(false);
+
+    await goBack();
+    expect(result.current.isAsking).toBe(true);
+  });
+
+  it('passes over its own entry for a member who returns to an empty signup and goes back', async () => {
+    const first = renderGuard(true);
+    first.unmount();
+    const { result } = renderGuard(false);
+
+    await goBack();
+    await waitFor(() => expect(history.state).toEqual({ page: 'before' }));
+    expect(result.current.isAsking).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 // A screen's column inside the auth and account frames, the same order in every frame:
 // the step of a flow, the title and its line, the screen's form or body, the links that belong to the form,
@@ -8,6 +8,7 @@ export function FormColumn({
   title,
   description,
   step,
+  titleRef,
   children,
   secondary,
   invite,
@@ -16,6 +17,8 @@ export function FormColumn({
   description?: string;
   /** The flow's step bar (signup). */
   step?: ReactNode;
+  /** Lets a flow move the focus to the title of the step the member arrives at; it stays out of the Tab order. */
+  titleRef?: Ref<HTMLHeadingElement>;
   /** The form, or the body of a screen with no form. */
   children: ReactNode;
   /** Links that belong to this form (find password, help). */
@@ -27,7 +30,13 @@ export function FormColumn({
     <>
       {step}
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-title-2 font-bold">{title}</h1>
+        <h1
+          ref={titleRef}
+          tabIndex={titleRef ? -1 : undefined}
+          className="text-title-2 font-bold focus:outline-none"
+        >
+          {title}
+        </h1>
         {description ? <p className="text-body text-fg-muted">{description}</p> : null}
       </div>
       {children}

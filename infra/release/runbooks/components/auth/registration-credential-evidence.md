@@ -67,8 +67,7 @@ pnpm --dir apps/web exec vitest run \
   src/app/api/auth/__tests__/signup-nickname-route.test.ts \
   src/app/api/auth/__tests__/signup-route.test.ts \
   src/app/api/_bff/auth/__tests__/auth-route-handlers.test.ts \
-  src/auth/flows/signup/__tests__/Signup.test.tsx \
-  src/auth/flows/signup/__tests__/SignupNicknameRaceStoryScenario.test.tsx
+  src/auth/flows/signup/__tests__/SignupPageClient.test.tsx
 ```
 
 Signup nickname 확인, final signup, Change Password, Logout BFF가 strict request contract를 사용하고 token은 HttpOnly cookie에만 저장하는지 확인한다. Final nickname race는 다른 signup 입력을 보존한 채 nickname 입력으로 복구해야 한다.

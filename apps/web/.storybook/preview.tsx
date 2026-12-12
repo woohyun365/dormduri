@@ -127,20 +127,10 @@ const preview: Preview = {
           'Auth',
           [
             'Page',
-            ['Login', 'Session Recovery'],
+            ['Login', 'Signup', 'Session Recovery'],
             'Components',
-            ['Frames'],
+            ['Frames', 'Value', 'Choices', 'Select'],
             '*',
-            'Signup',
-            [
-              'Step 1 Email',
-              'Step 2 Legal',
-              'Step 3 Credentials',
-              'Step 4 Academic Identity',
-              'Step 5 Complete',
-              'Recovery',
-              '*',
-            ],
             'Password Reset',
             [
               'Step 1 Email',

@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// The auth routes on the new screen layer (fe.comp.route-entry-import-guard): `/login` and `/account` hand the
-// page to a controller in src/auth (the auth boundary test keeps that pair), and the route files and the auth
+// The auth routes on the new screen layer (fe.comp.route-entry-import-guard): `/login`, `/signup` and `/account` hand
+// the page to a controller in src/auth (the auth boundary test keeps that pair), and the route files and the auth
 // controller reach the screens only through a feature's public entry (@/screens/auth, @/screens/account) or
 // @/screens/ui. The screens lint blocks deep imports only inside src/screens, so this test reads the files
 // outside it.
@@ -38,14 +38,15 @@ describe('auth routes on the new screen layer', () => {
     expect(sample('../../screens/auth')).toBe(false);
   });
 
-  it('hands /login and /account to their controllers and loads the auth font in their layouts', () => {
+  it('hands /login, /signup and /account to their controllers and loads the auth font in their layouts', () => {
     const route = (file: string) => readFileSync(path.join(webSrc, 'app', file), 'utf8');
 
     expect(route('login/page.tsx')).toContain("from '@/auth/flows/login/LoginPageClient'");
+    expect(route('signup/page.tsx')).toContain("from '@/auth/flows/signup/SignupPageClient'");
     expect(route('account/page.tsx')).toContain(
       "from '@/auth/flows/account-arrival/AccountArrivalPageClient'",
     );
-    for (const layout of ['login/layout.tsx', 'account/layout.tsx']) {
+    for (const layout of ['login/layout.tsx', 'signup/layout.tsx', 'account/layout.tsx']) {
       expect([layout, route(layout)]).toEqual([
         layout,
         expect.stringContaining("import '@/styles/authFont';"),
@@ -56,6 +57,7 @@ describe('auth routes on the new screen layer', () => {
   it('imports the screens only through a public entry from the auth routes and the auth controller', () => {
     const files = [
       ...productFiles('app/login'),
+      ...productFiles('app/signup'),
       ...productFiles('app/account'),
       ...productFiles('auth'),
     ];
@@ -63,6 +65,7 @@ describe('auth routes on the new screen layer', () => {
     expect(files).toEqual(
       expect.arrayContaining([
         'auth/flows/login/LoginPageClient.tsx',
+        'auth/flows/signup/SignupPageClient.tsx',
         'auth/flows/account-arrival/AccountArrivalPageClient.tsx',
         'auth/hooks/useRedirectIfAuthenticated.ts',
       ]),
@@ -73,6 +76,7 @@ describe('auth routes on the new screen layer', () => {
     expect(imports.map(({ file }) => file)).toEqual(
       expect.arrayContaining([
         'auth/flows/login/LoginPageClient.tsx',
+        'auth/flows/signup/SignupPageClient.tsx',
         'auth/flows/account-arrival/AccountArrivalPageClient.tsx',
       ]),
     );
