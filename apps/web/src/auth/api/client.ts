@@ -181,8 +181,15 @@ export const authApi = {
     return data;
   },
 
-  logout: async (): Promise<void> => {
-    await postJson<{ success: boolean }>('/api/auth/logout', {});
+  // False for an HTTP failure or a body that is not the BFF's success: the session may still be open, so the
+  // caller must not tell the member they are logged out.
+  logout: async (): Promise<{ success: boolean }> => {
+    const { status, data } = await requestJson<{ success?: boolean }>('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    return { success: status < 400 && data.success === true };
   },
 
   sendSignupCode: async (email: EmailRequest['email']): Promise<AuthCodeRequestResult> => {

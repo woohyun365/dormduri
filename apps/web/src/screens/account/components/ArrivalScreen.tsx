@@ -11,8 +11,8 @@ export type LogoutState = 'idle' | 'pending' | 'failed';
 // way to log out (Owner C5-HF2: "C 액자로 하고", the card following the OS color setting with the picture dark
 // in both). Logging out is the only action and can be undone by logging in again, so it is a calm secondary
 // button, as everywhere else in the service, rather than the brand fill or danger red (Owner C5-HF2 asked about
-// red words; red stays for leaving the service and ending another device's login). A logout that could not
-// reach the service says so and keeps the button for another try.
+// red words; red stays for leaving the service and ending another device's login). The button takes no second press
+// while logging out but keeps the focus. A logout that failed says so and keeps the button for another try.
 export function ArrivalScreen({
   logout,
   onLogout,
@@ -35,9 +35,8 @@ export function ArrivalScreen({
             {logout === 'failed' ? <FormMessage>{arrivalCopy.logoutFailed}</FormMessage> : null}
             <button
               type="button"
-              onClick={onLogout}
-              disabled={pending}
-              aria-busy={pending ? 'true' : undefined}
+              onClick={pending ? undefined : onLogout}
+              aria-disabled={pending ? 'true' : undefined}
               className={`${secondaryButton} w-full`}
             >
               {arrivalCopy.logout}

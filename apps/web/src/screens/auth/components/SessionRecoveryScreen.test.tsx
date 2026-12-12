@@ -37,6 +37,31 @@ describe('SessionRecoveryScreen', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it('says it is checking, takes no second press and keeps the focus on the button', () => {
+    const onRetry = vi.fn();
+    const { rerender } = render(<SessionRecoveryScreen onRetry={onRetry} />);
+    const button = screen.getByRole('button', { name: sessionRecoveryCopy.retry });
+    button.focus();
+
+    rerender(<SessionRecoveryScreen check="running" onRetry={onRetry} />);
+
+    expect(button).toHaveAccessibleName(sessionRecoveryCopy.checking);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    expect(screen.getByText(sessionRecoveryCopy.checkingStatus)).toHaveAttribute('role', 'status');
+    fireEvent.click(button);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('says so when the check fails again and offers another', () => {
+    const onRetry = vi.fn();
+    render(<SessionRecoveryScreen check="failed-again" onRetry={onRetry} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(sessionRecoveryCopy.failedAgain);
+    fireEvent.click(screen.getByRole('button', { name: sessionRecoveryCopy.retry }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it('offers no logout and no other action than checking again', () => {
     render(<SessionRecoveryScreen onRetry={vi.fn()} />);
 

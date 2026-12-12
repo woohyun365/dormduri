@@ -46,6 +46,7 @@ const mockSession = vi.mocked(useAuthSession);
 const mockLogout = vi.mocked(authApi.logout);
 const mockLeave = vi.mocked(leaveForLanding);
 const retry = vi.fn();
+const cancel = vi.fn();
 
 type SessionStatus = ReturnType<typeof useAuthSession>['status'];
 
@@ -56,6 +57,7 @@ function sessionIs(status: SessionStatus) {
     isLoading: status === 'loading',
     code: status === 'unavailable' ? 'AUTH_SESSION_UNAVAILABLE' : undefined,
     retry,
+    cancel,
   });
 }
 
@@ -66,7 +68,7 @@ const logoutButton = () => screen.getByRole('button', { name: arrivalCopy.logout
 describe('AccountArrivalPageClient', () => {
   beforeEach(() => {
     sessionIs('authenticated');
-    mockLogout.mockResolvedValue(undefined);
+    mockLogout.mockResolvedValue({ success: true });
   });
 
   afterEach(() => {
@@ -115,6 +117,40 @@ describe('AccountArrivalPageClient', () => {
     expect(screen.queryByRole('heading', { name: arrivalCopy.title })).toBeNull();
   });
 
+  it('shows the check running after 다시 확인 and says so when it fails again', () => {
+    sessionIs('unavailable');
+    const { rerender } = render(<AccountArrivalPageClient />);
+    expect(screen.queryByText(sessionRecoveryCopy.failedAgain)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: sessionRecoveryCopy.retry }));
+    sessionIs('loading');
+    rerender(<AccountArrivalPageClient />);
+    expect(screen.getByRole('button', { name: sessionRecoveryCopy.checking })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+
+    sessionIs('unavailable');
+    rerender(<AccountArrivalPageClient />);
+    expect(screen.getByRole('alert')).toHaveTextContent(sessionRecoveryCopy.failedAgain);
+    expect(screen.getByRole('button', { name: sessionRecoveryCopy.retry })).toBeInTheDocument();
+  });
+
+  // A late answer of the check can set the auth cookies again after the logout cleared them.
+  it('cuts a session check still running before it logs out', async () => {
+    sessionIs('loading');
+    render(<AccountArrivalPageClient />);
+
+    await act(async () => {
+      fireEvent.click(logoutButton());
+    });
+
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(
+      mockLogout.mock.invocationCallOrder[0]!,
+    );
+  });
+
   it('logs out through the auth client and leaves for the landing page', async () => {
     render(<AccountArrivalPageClient />);
 
@@ -129,8 +165,8 @@ describe('AccountArrivalPageClient', () => {
   it('holds the button while logging out', async () => {
     let finish: () => void = () => undefined;
     mockLogout.mockReturnValue(
-      new Promise<void>((resolve) => {
-        finish = resolve;
+      new Promise((resolve) => {
+        finish = () => resolve({ success: true });
       }),
     );
     render(<AccountArrivalPageClient />);
@@ -138,8 +174,10 @@ describe('AccountArrivalPageClient', () => {
     await act(async () => {
       fireEvent.click(logoutButton());
     });
-    expect(logoutButton()).toBeDisabled();
+    expect(logoutButton()).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText(arrivalCopy.loggingOut)).toHaveAttribute('role', 'status');
+    fireEvent.click(logoutButton());
+    expect(mockLogout).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       finish();
@@ -147,16 +185,22 @@ describe('AccountArrivalPageClient', () => {
     expect(mockLeave).toHaveBeenCalledTimes(1);
   });
 
-  it('says so when the logout could not reach the service and keeps the button for another try', async () => {
-    mockLogout.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    render(<AccountArrivalPageClient />);
+  it.each([
+    ['could not reach the service', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['was refused by the service', () => Promise.resolve({ success: false })],
+  ])(
+    'says so when the logout %s, stays and keeps the button for another try',
+    async (_name, answer) => {
+      mockLogout.mockImplementationOnce(answer);
+      render(<AccountArrivalPageClient />);
 
-    await act(async () => {
-      fireEvent.click(logoutButton());
-    });
+      await act(async () => {
+        fireEvent.click(logoutButton());
+      });
 
-    expect(screen.getByRole('alert')).toHaveTextContent(arrivalCopy.logoutFailed);
-    expect(logoutButton()).toBeEnabled();
-    expect(mockLeave).not.toHaveBeenCalled();
-  });
+      expect(screen.getByRole('alert')).toHaveTextContent(arrivalCopy.logoutFailed);
+      expect(logoutButton()).not.toHaveAttribute('aria-disabled');
+      expect(mockLeave).not.toHaveBeenCalled();
+    },
+  );
 });

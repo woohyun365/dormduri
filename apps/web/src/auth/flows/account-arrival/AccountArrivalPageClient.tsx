@@ -18,12 +18,15 @@ const LOGIN_TO_ARRIVAL = `/login?${new URLSearchParams({ next: AUTH_ARRIVAL_PATH
 // screen, whose '다시 확인' checks the session again and never logs out. While a check runs again the
 // last screen stays, so the recovery screen does not flash the arrival screen; the first check shows the arrival
 // screen, as Proxy lets only a request with the login cookie reach this page. Logging out calls the BFF through
-// the auth client (it answers JSON and clears the cookies) and then leaves for the landing page with a full load.
+// the auth client (it answers JSON and clears the cookies) and then leaves for the landing page with a full load;
+// a failure, an HTTP error included, stays here and says so. Logging out cuts a session check still running, whose
+// late answer could set the cookies again.
 export default function AccountArrivalPageClient() {
   const router = useRouter();
   const session = useAuthSession();
   const [settled, setSettled] = useState<SettledSession | null>(null);
   const [logout, setLogout] = useState<LogoutState>('idle');
+  const [retried, setRetried] = useState(false);
 
   if (
     (session.status === 'authenticated' || session.status === 'unavailable') &&
@@ -38,18 +41,29 @@ export default function AccountArrivalPageClient() {
 
   async function handleLogout() {
     setLogout('pending');
-    try {
-      await authApi.logout();
-      leaveForLanding();
-    } catch {
-      setLogout('failed');
-    }
+    session.cancel();
+    const loggedOut = await authApi.logout().then(
+      ({ success }) => success,
+      () => false,
+    );
+    if (loggedOut) leaveForLanding();
+    else setLogout('failed');
+  }
+
+  function handleRetry() {
+    setRetried(true);
+    session.retry();
   }
 
   const shown = session.status === 'loading' ? settled : session.status;
   if (shown === 'unauthenticated') return null;
   if (shown === 'unavailable') {
-    return <SessionRecoveryScreen onRetry={session.retry} />;
+    return (
+      <SessionRecoveryScreen
+        check={session.status === 'loading' ? 'running' : retried ? 'failed-again' : 'idle'}
+        onRetry={handleRetry}
+      />
+    );
   }
   return <ArrivalScreen logout={logout} onLogout={() => void handleLogout()} />;
 }

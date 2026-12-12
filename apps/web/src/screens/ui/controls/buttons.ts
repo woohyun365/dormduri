@@ -7,13 +7,14 @@ export const controlButton =
 export const quietButton =
   'inline-flex min-h-target-primary items-center rounded-control px-3 text-body-sm font-medium underline-offset-4 hover:underline focus-visible:focus-ring';
 
-// The one action a form exists for (log in, continue, save).
+// The one action a form exists for (log in, continue, save). A button that holds only while its own request runs
+// uses aria-disabled instead of disabled (this look and the next), so it keeps the keyboard focus.
 export const primaryButton =
-  'inline-flex min-h-target-primary w-full items-center justify-center gap-2 rounded-control bg-brand-solid px-4 text-body font-medium text-fg-on-brand focus-visible:focus-ring disabled:cursor-not-allowed disabled:bg-stroke-subtle disabled:text-fg-muted';
+  'inline-flex min-h-target-primary w-full items-center justify-center gap-2 rounded-control bg-brand-solid px-4 text-body font-medium text-fg-on-brand focus-visible:focus-ring disabled:cursor-not-allowed disabled:bg-stroke-subtle disabled:text-fg-muted aria-disabled:cursor-not-allowed aria-disabled:bg-stroke-subtle aria-disabled:text-fg-muted';
 
 // Another way on beside the primary action (sign up from login, log out).
 export const secondaryButton =
-  'inline-flex min-h-target-primary shrink-0 items-center justify-center gap-2 rounded-control border border-stroke-neutral bg-layer-default px-4 text-body-sm font-medium text-fg-neutral focus-visible:focus-ring disabled:cursor-not-allowed disabled:text-fg-muted';
+  'inline-flex min-h-target-primary shrink-0 items-center justify-center gap-2 rounded-control border border-stroke-neutral bg-layer-default px-4 text-body-sm font-medium text-fg-neutral focus-visible:focus-ring disabled:cursor-not-allowed disabled:text-fg-muted aria-disabled:cursor-not-allowed aria-disabled:text-fg-muted';
 
 // An action that cannot be undone (leaving the service, ending another device's login).
 export const dangerButton =

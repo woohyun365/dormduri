@@ -30,10 +30,18 @@ describe('ArrivalScreen', () => {
     expect(onLogout).toHaveBeenCalledTimes(1);
   });
 
-  it('holds the button and says so while logging out', () => {
-    render(<ArrivalScreen logout="pending" onLogout={vi.fn()} />);
+  it('takes no second press while logging out, says so and keeps the focus on the button', () => {
+    const onLogout = vi.fn();
+    const { rerender } = render(<ArrivalScreen logout="idle" onLogout={onLogout} />);
+    const button = screen.getByRole('button', { name: arrivalCopy.logout });
+    button.focus();
 
-    expect(screen.getByRole('button', { name: arrivalCopy.logout })).toBeDisabled();
+    rerender(<ArrivalScreen logout="pending" onLogout={onLogout} />);
+
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(onLogout).not.toHaveBeenCalled();
     expect(screen.getByText(arrivalCopy.loggingOut)).toHaveAttribute('role', 'status');
   });
 
@@ -41,7 +49,9 @@ describe('ArrivalScreen', () => {
     render(<ArrivalScreen logout="failed" onLogout={vi.fn()} />);
 
     expect(screen.getByRole('alert')).toHaveTextContent(arrivalCopy.logoutFailed);
-    expect(screen.getByRole('button', { name: arrivalCopy.logout })).toBeEnabled();
+    expect(screen.getByRole('button', { name: arrivalCopy.logout })).not.toHaveAttribute(
+      'aria-disabled',
+    );
   });
 
   it('links home, follows the given palette and names no internal wording', () => {
