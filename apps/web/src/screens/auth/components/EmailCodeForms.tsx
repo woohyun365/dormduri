@@ -205,7 +205,7 @@ function CodeNotice({
   }
 }
 
-// What to do when the mail does not come (VS-15): the spam folder and the address, another code after the wait, and
+// What to do when the mail does not come: the spam folder and the address, another code after the wait, and
 // why an address may get none. It says the last one of any address, as the screen does not know (AU-R39, AU-R64).
 export function DeliveryHelp({
   accountLine,

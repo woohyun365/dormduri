@@ -6,6 +6,7 @@ import { FieldError } from './FieldError';
 export type Choice<Value extends string> = { readonly value: Value; readonly label: string };
 
 // A few choices side by side, one of them picked (campus, gender): native radios, so the arrow keys move the choice.
+// On a phone too narrow for all of them (the three campuses under 375px) the last ones take the next row.
 // The picked one has the brand edge, fill and a heavier name besides its dot.
 export function AuthChoiceGroup<Value extends string>({
   label,
@@ -44,7 +45,7 @@ export function AuthChoiceGroup<Value extends string>({
       <legend id={`${id}-label`} className="mb-2 text-body-sm font-medium">
         {label}
       </legend>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {options.map((option, at) => (
           <label
             key={option.value}
