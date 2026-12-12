@@ -24,6 +24,9 @@ section 글자는 스크롤로 들어올 때 투명한 흐림에서 또렷해지
 - 법적 문서 목차 rail의 표시 색 전환 150ms(`motion-safe:duration-150`, `screens/legal/components/Toc.tsx`): 스크롤을 따라 자주
   바뀌는 상태 색이라 등장용 token(`slow` 320ms 이상)을 쓰면 표시가 읽는 위치보다 늦게 따라옴. `stagger` 80ms는 지연 간격이라
   전환 시간으로 쓰지 않음. motion 줄이기에서는 `motion-safe`라 바로 바뀝니다. 법적 문서 화면에는 등장 효과가 없습니다
+- 오류 화면 새로고침 단추 아이콘의 회전(`motion-safe:animate-spin`, 1s linear 반복, `screens/error/components/ErrorScreen.tsx`):
+  단추를 누른 뒤 문서를 다시 받는 동안만 도는 진행 표시라 누를 것이 없는 시간을 알리는 데 필요한 움직임이고(WCAG 2.2.2의
+  필수 예외) 멈춤 버튼을 두지 않습니다. motion 줄이기에서는 돌지 않습니다. 오류·404 화면에는 등장 효과가 없습니다
 
 - `reveal-soft`, `reveal-delay-*`: section이 스크롤로 들어올 때 흐림에서 또렷해짐, 단계별 지연
 - `line-rise`, `line-mask`, `enter-delay-*`: 첫 화면 제목 줄이 자기 상자에서 올라옴
