@@ -1,6 +1,7 @@
 import { hash as argonHash } from '@node-rs/argon2';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js';
+import { SerializableTransactionRetryExhaustedError } from '../../platform/database/serializable-transaction-retry.js';
 import { changePassword } from './change-password.command.js';
 
 const hashPasswordForTest = (password: string) =>
@@ -405,6 +406,17 @@ describe('changePassword command', () => {
       'change_password',
       'replacement_session_failed',
     );
+  });
+
+  it('transaction이 충돌 재시도를 다 쓰면 재인증 요구로 바꾸지 않고 재시도 소진 오류를 전파한다', async () => {
+    const exhausted = new SerializableTransactionRetryExhaustedError(new Error('conflict'));
+    prisma.runSerializableTransaction.mockRejectedValue(exhausted);
+
+    await expect(
+      changePassword(deps as never, authUser, 'OldPass1234', 'NewPass1234'),
+    ).rejects.toBe(exhausted);
+
+    expect(metrics.recordSensitiveMutation.mock.calls).toEqual([['change_password', 'failed']]);
   });
 
   it('필수 audit append 실패는 command 실패로 전파한다', async () => {

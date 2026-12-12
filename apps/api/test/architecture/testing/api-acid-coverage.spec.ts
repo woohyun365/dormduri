@@ -347,10 +347,11 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageClass: 'transaction-infrastructure',
     coverageRefs: [
       'src/platform/database/prisma.service.spec.ts',
+      'test/integration/platform/serializable-transaction-retry.integration.spec.ts',
       'test/integration/platform/time-boundary.integration.spec.ts',
     ],
     rationale:
-      'PrismaService가 Serializable isolation과 retryable conflict contract의 source of truth다.',
+      'PrismaService가 Serializable isolation과 충돌 재시도·재시도 소진 contract의 source of truth다.',
   }),
   entry({
     path: 'src/retention/retained-identities/retained-identity.service.ts',
