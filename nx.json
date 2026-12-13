@@ -178,7 +178,6 @@
     ],
     "webStorybookSources": [
       "{projectRoot}/**/.storybook/**/*",
-      "{projectRoot}/**/stories/**/*",
       "{projectRoot}/**/__stories__/**/*",
       "{projectRoot}/**/*.stories.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
       "{projectRoot}/src/styles/**/*",

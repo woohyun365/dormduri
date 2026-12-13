@@ -4,8 +4,8 @@ import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { authApi } from '@/auth/api';
 import { LOGIN_LOCKOUT_SECONDS, type LoginResponse } from '@repo/account-contract';
 import { useAuthCountdown } from '@/auth/hooks';
+import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import {
-  AUTH_ARRIVAL_PATH,
   hasLoginFieldErrors,
   INITIAL_LOGIN_FORM_VALUES,
   mapLoginResponseToErrorState,
@@ -15,7 +15,7 @@ import {
   type LoginFormValues,
   type LoginInvalidField,
   type LoginUiErrorState,
-} from '@/screens/auth';
+} from '@/screens/auth/login';
 
 // The form's values, errors and result states are the screen model's (src/screens/auth/model/loginForm.ts).
 // The types below belong to the controller: the submit event, the login call and the redirect.

@@ -3,6 +3,8 @@ export const legalLinkCopy = {
   name: '법적 안내',
   terms: '이용약관',
   privacy: '개인정보 처리방침',
+  // Read after a link that opens a new tab.
+  newTab: '새 탭에서 열기',
 } as const;
 
 // The step bar's word for the step the member is on, read after that step's name.
@@ -18,4 +20,17 @@ export const sessionRecoveryCopy = {
   checking: '확인하고 있어요',
   checkingStatus: '로그인 상태를 다시 확인하고 있어요.',
   failedAgain: '아직 확인하지 못했어요.',
+} as const;
+
+// Signup and password reset say this of the login state over their first form.
+export const sessionNoticeCopy = {
+  unavailable: '로그인 상태를 확인하지 못했어요.',
+  // A signed-in member who opens them goes to the arrival screen.
+  redirecting: '이미 로그인했어요. 이동하고 있어요.',
+} as const;
+
+// The sheet a drawn select opens on a phone: its title from the field's name, and the close control.
+export const pickerCopy = {
+  title: (label: string) => `${label} 선택`,
+  close: '닫기',
 } as const;

@@ -126,7 +126,8 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 
 - 기본은 server render입니다. client 부분은 상호작용이나 browser API가 필요한 가장 작은 단위입니다: `LandingFrame`(스크롤 등장),
   `HeroAsk`(질문 넘김과 이동), `BeforeStack`(겹친 창 앞뒤 전환), `StatementFields`(카드 끌어 겹치기), `HomeLink`(header 로고를
-  누르면 맨 위로), `LandingDocumentBackground`(Landing을 보는 동안 `html`·`body` 배경을 frame 배경으로 두고 떠나면 되돌림).
+  누르면 맨 위로), `@/screens/ui/frame`의 `DocumentBackground`(Landing을 보는 동안 `html`·`body` 배경을 frame 배경으로
+  두고 떠나면 되돌림. 규칙은 [화면 root](../README.md#화면-root와-큰-창)).
 - `/` route는 화면 끝까지 그립니다(`src/app/page.tsx`의 `viewport` export, `viewport-fit=cover`). iPhone 가로 화면의 센서 자리
   양옆도 Landing 배경이고, 글·버튼은 `px-gutter-safe`(gutter와 safe area inset 가운데 큰 값)로, footer 끝은 `pb-safe-area`로
   safe area 안에 둡니다. 다른 route의 viewport와 배경은 바꾸지 않습니다.
@@ -162,5 +163,5 @@ test가 깨지지 않아야 합니다.
 | 개정 예고 띠: 390×844 첫 화면, 320·1440px 가로 넘침, header 붙음, 처리방침 굵기                  | `apps/web/e2e/storybook/landing.storybook.ts`                                                                 |
 | 실제 `/`: 첫 화면 고지·주 행동 크기·focus·가로 넘침·목적지                                       | `apps/web/e2e/landing.spec.ts`(`pnpm web:e2e`)                                                                |
 | 실제 `/`: footer 처리방침 링크의 명칭과 이용약관 링크보다 굵은 계산 굵기                         | `apps/web/e2e/landing.spec.ts`                                                                                |
-| `html`·`body` 배경 설정과 되돌림                                                                 | `components/LandingDocumentBackground.test.tsx`                                                               |
+| `html`·`body` 배경 설정과 되돌림                                                                 | `../ui/frame/DocumentBackground.test.tsx`                                                                     |
 | 실제 `/`: `viewport-fit=cover`·문서 배경, 법적 문서는 원래 값, 미리보기 이미지, FAQ JSON-LD 없음 | `apps/web/e2e/landing.spec.ts`, `src/app/metadata.test.ts`                                                    |

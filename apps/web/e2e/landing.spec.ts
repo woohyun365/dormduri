@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { beforeStack, faqItems, pairSheets } from '@/screens/landing/model/landingCopy';
 import { getLandingPolicyCopy } from '@/screens/landing/model/landingPolicyCopy';
 import { loginCopy } from '@/screens/auth/model/loginCopy';
+import { signupEmailCopy } from '@/screens/auth/model/signupCopy';
 
 // A route other than the landing keeps the app document: the default viewport (no viewport-fit=cover)
 // and no background set on html or body.
@@ -253,7 +254,9 @@ test.describe('Landing public experience', () => {
 
     await page.locator('#hero a[href="/signup"]').click();
     await expect(page).toHaveURL(/\/signup$/);
-    await expect(page.getByRole('heading', { name: '이메일 인증' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: signupEmailCopy.title, exact: true }),
+    ).toBeVisible();
 
     await page.goto('/');
     await page.getByRole('banner').locator('a[href="/login"]').click();

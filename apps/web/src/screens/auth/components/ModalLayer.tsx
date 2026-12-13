@@ -1,0 +1,70 @@
+'use client';
+
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+
+// The layer an opened window stands on: the native modal dialog over the dimmed screen, so the browser keeps the
+// keyboard inside, makes the page behind inert, answers Esc and gives the focus back to what opened it. It is
+// rendered while open. The whole window scrolls inside the dimmed screen (its close control and answers scroll
+// with it), so a long document stays reachable by keyboard without a focusable region of its own. It stands from
+// the bottom on phones and in the middle from md; the box it holds draws that.
+export function ModalLayer({
+  role,
+  labelledBy,
+  describedBy,
+  onDismiss,
+  dismissOnOutside = false,
+  initialFocusRef,
+  className = '',
+  children,
+}: {
+  role?: 'dialog' | 'alertdialog';
+  labelledBy: string;
+  describedBy?: string;
+  /** Esc, the phone's back gesture or, with `dismissOnOutside`, a press on the dimmed screen. */
+  onDismiss: () => void;
+  dismissOnOutside?: boolean;
+  /** What takes the focus on opening instead of the first control. */
+  initialFocusRef?: RefObject<HTMLElement | null>;
+  className?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return undefined;
+    const { overflow } = document.documentElement.style;
+    dialog.showModal();
+    initialFocusRef?.current?.focus();
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.documentElement.style.overflow = overflow;
+      dialog.close();
+    };
+  }, [initialFocusRef]);
+
+  return (
+    // Keyboard has Esc for the press outside.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+    <dialog
+      ref={ref}
+      role={role}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      onCancel={(event) => {
+        event.preventDefault();
+        onDismiss();
+      }}
+      // A browser may close it without asking (a second Esc); the screen's state follows.
+      onClose={(event) => {
+        if (!event.currentTarget.open) onDismiss();
+      }}
+      onClick={(event) => {
+        if (dismissOnOutside && event.target === event.currentTarget) onDismiss();
+      }}
+      className={`fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 pt-16 text-fg-neutral ${className}`}
+    >
+      {children}
+    </dialog>
+  );
+}

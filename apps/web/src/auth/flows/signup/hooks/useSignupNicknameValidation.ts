@@ -1,16 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseDisplayIdentityNickname } from '@repo/account-contract';
 import type {
   SignupNicknameValidationRequest,
   SignupNicknameValidationResponse,
 } from '@repo/account-contract';
+import { requestCopy } from '@/screens/auth';
 import {
   INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE,
+  signupCredentialsCopy,
+  signupEmailCopy,
   type SignupNicknameValidationState,
-} from '@/screens/auth';
-import { SIGNUP_FEEDBACK_COPY } from '../model/signup-feedback.copy';
+} from '@/screens/auth/signup';
 
 export type ValidateSignupNicknameAction = (
   data: SignupNicknameValidationRequest,
@@ -19,7 +21,8 @@ export type ValidateSignupNicknameAction = (
 
 interface UseSignupNicknameValidationInput {
   nickname: string;
-  serverError?: string;
+  /** The signup was refused for this nickname, so the step opens with it rejected. */
+  refused?: string;
   validateAction: ValidateSignupNicknameAction;
   onCanonicalNickname: (nickname: string) => void;
 }
@@ -31,28 +34,17 @@ function toNicknameKey(nickname: string): string | null {
 
 export function useSignupNicknameValidation({
   nickname,
-  serverError,
+  refused,
   validateAction,
   onCanonicalNickname,
 }: UseSignupNicknameValidationInput) {
-  const [state, setState] = useState<SignupNicknameValidationState>(
-    INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE,
+  const [state, setState] = useState<SignupNicknameValidationState>(() =>
+    refused
+      ? { status: 'rejected', nicknameKey: toNicknameKey(nickname), message: refused }
+      : INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE,
   );
   const requestSequenceRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
-  const currentNicknameKey = useMemo(() => toNicknameKey(nickname), [nickname]);
-  const currentState = serverError
-    ? ({
-        status: 'rejected',
-        nicknameKey: currentNicknameKey,
-        message: serverError,
-      } satisfies SignupNicknameValidationState)
-    : state;
-  const isCurrentNicknameAvailable =
-    currentState.status === 'available' &&
-    currentNicknameKey !== null &&
-    currentState.nicknameKey === currentNicknameKey;
-
   const cancelPendingRequest = useCallback(() => {
     requestSequenceRef.current += 1;
     abortControllerRef.current?.abort();
@@ -60,11 +52,6 @@ export function useSignupNicknameValidation({
   }, []);
 
   useEffect(() => cancelPendingRequest, [cancelPendingRequest]);
-
-  useEffect(() => {
-    if (!serverError) return;
-    cancelPendingRequest();
-  }, [cancelPendingRequest, serverError]);
 
   const invalidate = useCallback(
     (nextNickname: string) => {
@@ -81,7 +68,7 @@ export function useSignupNicknameValidation({
         if (previous.status === 'available') {
           return {
             status: 'stale',
-            message: SIGNUP_FEEDBACK_COPY.credentials.nickname.edited,
+            message: signupCredentialsCopy.nicknameEdited,
           };
         }
         return INITIAL_SIGNUP_NICKNAME_VALIDATION_STATE;
@@ -100,15 +87,15 @@ export function useSignupNicknameValidation({
       });
       return false;
     }
-    if (currentState.status === 'available' && currentState.nicknameKey === parsed.normalized) {
+    if (state.status === 'available' && state.nicknameKey === parsed.normalized) {
       return true;
     }
     setState({
       status: 'stale',
-      message: SIGNUP_FEEDBACK_COPY.credentials.nickname.required,
+      message: signupCredentialsCopy.nicknameUnchecked,
     });
     return false;
-  }, [currentState, nickname]);
+  }, [nickname, state]);
 
   const validate = useCallback(async () => {
     const parsed = parseDisplayIdentityNickname(nickname);
@@ -136,7 +123,7 @@ export function useSignupNicknameValidation({
           setState({
             status: 'unavailable',
             nicknameKey: parsed.normalized,
-            message: SIGNUP_FEEDBACK_COPY.credentials.nickname.unavailable,
+            message: requestCopy.retryLater,
           });
           return 'unavailable' as const;
         }
@@ -144,7 +131,7 @@ export function useSignupNicknameValidation({
         setState({
           status: 'available',
           nicknameKey: validated.normalized,
-          message: SIGNUP_FEEDBACK_COPY.credentials.nickname.available,
+          message: signupCredentialsCopy.nicknameAvailable,
         });
         return 'available' as const;
       }
@@ -153,7 +140,7 @@ export function useSignupNicknameValidation({
         setState({
           status: 'expired',
           nicknameKey: parsed.normalized,
-          message: SIGNUP_FEEDBACK_COPY.credentials.nickname.expired,
+          message: signupEmailCopy.proofExpired.detail,
         });
         return 'expired' as const;
       }
@@ -171,7 +158,7 @@ export function useSignupNicknameValidation({
       setState({
         status: 'unavailable',
         nicknameKey: parsed.normalized,
-        message: response.error || SIGNUP_FEEDBACK_COPY.credentials.nickname.unavailable,
+        message: response.error || requestCopy.retryLater,
       });
       return 'unavailable' as const;
     } catch (error) {
@@ -185,7 +172,7 @@ export function useSignupNicknameValidation({
       setState({
         status: 'unavailable',
         nicknameKey: parsed.normalized,
-        message: SIGNUP_FEEDBACK_COPY.common.connectivity,
+        message: requestCopy.network,
       });
       return 'unavailable' as const;
     } finally {
@@ -196,8 +183,7 @@ export function useSignupNicknameValidation({
   }, [cancelPendingRequest, nickname, onCanonicalNickname, validateAction]);
 
   return {
-    state: currentState,
-    isCurrentNicknameAvailable,
+    state,
     invalidate,
     requireCurrentValidation,
     validate,

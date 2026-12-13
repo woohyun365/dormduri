@@ -1,101 +1,67 @@
-# Password reset feature boundary
+# Web password reset
 
-`apps/web/src/auth/flows/password-reset` owns the public `/password-reset` recovery flow.
-The browser requests a neutral reset email, verifies the code, submits a new password with the
-HttpOnly reset grant, and then hands the user off to `/login?reset=success`.
+`apps/web/src/auth/flows/password-reset`은 공개 비밀번호 찾기의 controller입니다. 로그인한 사람의 redirect, 단계 전환과 인증 만료,
+입력 값 보관, BFF 호출을 소유하고, 화면과 문구, 실패 변환 같은 순수 규칙은 [`@/screens/auth`](../../../screens/auth/README.md)가
+소유합니다. 코드 발급과 메일 발송, 비밀번호 변경과 session 종료는 API가, 인증 증명 cookie는 BFF가 소유합니다. 로그인한 사람의 비밀번호
+변경은 이 흐름이 아닙니다.
 
-## Owned responsibilities
+## 흐름
 
-- Two-step school-email verification → new-password state and the separate result state. Email
-  entry, code verification, and user-confirmed verified state remain explicit internal states inside
-  the first user-facing step.
-- Abortable browser requests, code/grant expiry handling, retry-after feedback, and route handoff.
-- Password-reset-specific copy, field validation feedback, focus movement, and live status.
-- Signup-aligned desktop support rail and mobile full-bleed step sheet.
-- Storybook scenarios and guards that keep codes, passwords, and grants out of browser storage.
+| 단계          | 여기서 하는 일                                                                                                                         | 다음으로 가는 조건 |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 1 학교 이메일 | 인증 코드 요청·확인(`useEmailCode`, 가입과 같음). 확인되면 바로 다음 단계                                                              | 이메일 인증        |
+| 2 새 비밀번호 | 조건과 확인 입력을 검사하고 저장 요청                                                                                                  | 저장 성공          |
+| 변경 완료     | 새 비밀번호로 다시 로그인하라고 알리고 로그인으로 보냄(`/login?reset=success`). 이 주소를 바꿔, 뒤로 가기로 재설정에 돌아오지 않습니다 | —                  |
 
-## Non-owned responsibilities
+- 로그인 상태를 확인하는 동안에도 첫 단계를 쓸 수 있습니다. 로그인한 사람은 도착 화면(`AUTH_ARRIVAL_PATH`)으로 가고, 확인하지 못하면
+  주의 한 줄만 두고 흐름은 그대로입니다.
+- 어떤 답에도 그 이메일로 가입한 계정이 있는지 말하지 않습니다. 코드 화면은 메일을 보냈다고 하지 않고 요청한 주소만 보입니다.
+- 새 비밀번호를 보내기 전에 진행 중인 로그인 상태 확인을 끊습니다. 늦게 온 확인 응답이 방금 지운 auth cookie를 다시 쓸 수 있습니다.
 
-- API reset-code issuance, mail delivery, limited-grant authorization, password mutation, and
-  session invalidation.
-- Login state after the reset-success handoff.
-- Authenticated account-settings password changes.
-- Global cookie/session transport and BFF grant-cookie handling.
+## 실패와 복구
 
-## Directory map
+API 실패는 문구가 아니라 error code로 나눕니다(`@/screens/auth` `mapPasswordResetFailure`).
 
-| Path                                              | Responsibility                                                                          |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `PasswordResetPageClient.tsx`                     | Applies the shared session gate, then connects the flow controller and production view. |
-| `../../components/AuthSessionTransition.tsx`      | Shared Login/Password Reset checking and authenticated-main-redirect surface.           |
-| `PasswordResetFlowView.tsx`                       | Shared production/Storybook composition for steps and feedback.                         |
-| `components/PasswordResetLayout.tsx`              | Responsive auth frame and form/feedback ownership.                                      |
-| `components/PasswordResetSupportPanel.tsx`        | Desktop sticky support rail and step ledger.                                            |
-| `components/PasswordResetStepFrame.tsx`           | Mobile full-bleed and tablet/desktop card boundary.                                     |
-| `components/PasswordReset*Step.tsx`               | Step-local form fields, validation, and actions.                                        |
-| `../../components/feedback/AuthFeedbackStrip.tsx` | Shared auth feedback presentation primitive.                                            |
-| `components/PasswordResetStatusAlert.tsx`         | Password-reset copy, countdown, focus, and restart-action adapter.                      |
-| `hooks/usePasswordResetFlow.ts`                   | Discriminated state orchestration, cancellation, TTL, and routing.                      |
-| `hooks/usePasswordResetCooldown.ts`               | Shared countdown adapter for code expiry and retry-after.                               |
-| `@/screens/auth` `model/passwordReset*.ts`        | State/action/result contracts, reducer, retry-after and restart-required mapping.       |
-| `model/password-reset-copy.ts`                    | Password-reset-owned page, action, status, and accessibility copy.                      |
+| 실패                                             | 복구                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------ |
+| 새 비밀번호가 거절됨(지금 비밀번호와 같음, 조건) | 새 비밀번호 칸에 이유를 두고 초점을 옮김                                 |
+| 이메일 인증 만료·없음                            | 이메일만 남기고 1단계부터. 이유를 form 위에 두고 초점을 옮김             |
+| 요청 반복 제한(429)                              | 남은 시간을 단추에 두고 그동안 쉼. 입력은 그대로                         |
+| 처리 용량 초과(503)                              | 시간 없이 '잠시 후'라고 하고 서비스가 준 시간만 단추를 쉼. 입력은 그대로 |
+| 연결·서버 실패                                   | 입력을 그대로 두고 단추를 켜 둠                                          |
 
-## UX and security invariants
+- 이메일 인증의 유효 시간은 계약 상수(`AUTH_VERIFICATION_GRANT_TTL_SECONDS`, 15분)입니다. 지난 뒤 저장을 누르면 서비스에 묻지 않고
+  바로 만료로 다룹니다.
+- 인증 코드·새 비밀번호·인증 증명은 이 탭의 memory와 HttpOnly cookie에만 있습니다. 저장소와 주소에 쓰지 않고, 새로고침하면 1단계부터
+  시작합니다.
 
-- Reset request/verify responses remain account-existence neutral.
-- Session checking completes before the recovery form is exposed. An authenticated session is
-  redirected to the arrival screen (`AUTH_ARRIVAL_PATH`, `@/screens/auth`); only unauthenticated and recoverable session-unavailable states may enter
-  the public reset flow.
-- Session-unavailable never implies logout. It keeps password reset available with an explicit
-  session retry action.
-- A successful request moves directly to verification without an artificial transition delay.
-- The verification screen identifies the requested address without claiming mail delivery.
-- The code lifetime follows the shared auth policy; verified-grant lifetime prefers the server
-  response and uses the shared policy value only as a compatibility fallback.
-- Leaving a step or unmounting the flow aborts the active request. A late response cannot advance
-  a previous state.
-- New-password state cannot navigate back to a code that has already been consumed.
-- Field errors render at their field; non-field status renders once below the step heading, matching
-  the login feedback scan order. Newly rendered status moves keyboard focus and the viewport to its
-  heading so mobile users do not miss feedback outside the current viewport.
-- Step 1 retry-after keeps the action label stable, disables the action, and renders the remaining
-  time in the compact warning. Network failures keep the current input and action available for
-  immediate retry.
-- Five invalid verification attempts consume the server-side code. The current browser flow mirrors
-  that policy by blocking the code input and verify action while keeping code resend available.
-- Verification code, password, grant, and reducer state are never persisted to storage or history.
+## 파일
 
-## Storybook structure
+| 파일                                                          | 책임                                                                                   |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `PasswordResetPageClient.tsx`                                 | 로그인한 사람의 redirect, 지금 단계 고르기                                             |
+| `steps/EmailStep.tsx`, `steps/PasswordStep.tsx`               | 단계마다 화면 하나에 상태와 동작을 잇는 component. 새 비밀번호는 `PasswordStep`만 가짐 |
+| `hooks/usePasswordResetFlow.ts`                               | 단계와 이메일, 인증이 끝나는 시각                                                      |
+| `../../hooks/useEmailCode.ts`, `../../hooks/useSubmitWait.ts` | 코드의 요청·재전송 대기·확인, 제출 실패의 대기 시간. 가입과 함께 씀                    |
 
-`Auth/Password Reset` is ordered as:
+## BFF
 
-1. `Step 1 School Email Verification/Request`
-2. `Step 1 School Email Verification/Code`
-3. `Step 2 New Password`
-4. `Result`
-5. `Session`
+| 경로                             | 책임                                                                               |
+| -------------------------------- | ---------------------------------------------------------------------------------- |
+| `app/api/auth/send-reset-code`   | 인증 코드 요청 전달. 계정이 있는지와 무관하게 같은 답                              |
+| `app/api/auth/verify-reset-code` | 인증 코드 확인 전달. 통과하면 인증 증명을 HttpOnly cookie로만 둠                   |
+| `app/api/auth/reset-password`    | 인증 증명으로 새 비밀번호 저장. 끝났거나 증명이 더는 쓸모없으면 증명 cookie를 지움 |
 
-Step and result scenarios render `PasswordResetFlowView`; Session Checking and Authenticated
-Redirect reuse the same `AuthSessionTransition` rendered by Login and the production route.
-Each request-bearing state includes its user-visible network recovery state.
-The Code scenarios include the verified state. Like Signup, verification success stays in Step 1
-until the user selects `다음 단계`; Step 2 then shows the shared verified-school-email card.
+## 검사
 
-## Verification map
+- `__tests__/PasswordResetPageClient.test.tsx`: 실제 단계 화면으로 본 전체 흐름, 실패마다의 복구, 만료, 늦은 응답, 두 번 누르기, 로그인 상태.
+- `__tests__/passwordResetStorage.guard.test.ts`: 이 흐름의 code가 browser 저장소와 주소에 쓰지 않음.
+- `../../hooks/__tests__/`: 코드 요청·확인(`useEmailCode.dom.test.ts`), 대기 시간(`useSubmitWait.dom.test.ts`).
+- 화면과 순수 규칙: [`@/screens/auth`](../../../screens/auth/README.md)의 검사 절.
+- BFF: `app/api/auth/__tests__/password-reset-route.test.ts`.
 
-- BFF/client contract: `src/app/api/auth/__tests__/password-reset-route.test.ts`,
-  `src/auth/api/__tests__/auth-api.client.test.ts`
-- Page flow, cancellation, focus, and feedback: `src/auth/flows/password-reset/__tests__/PasswordReset.test.tsx`
-- New-password field behavior: `components/__tests__/PasswordResetNewPasswordStep.test.tsx`
-- State invariants: `src/screens/auth/model/passwordResetFlow.test.ts`
-- Storage/history boundary: `model/__tests__/password-reset-storage.guard.test.ts`
-- Story composition: `src/auth/stories/password-reset/*.stories.tsx`
+## 기준
 
-Full-stack reset completion E2E still requires a reset-code fixture or mail-provider stub. Until
-that exists, focused BFF/client tests and the page integration suite are the local regression gate.
-
-## Tailwind v4 rule
-
-Use canonical Tailwind v4 classes and CSS variable shorthand such as
-`text-(--knu-text-secondary)`. Keep bracket syntax only for real arbitrary values such as
-`min-h-[calc(...)]` and custom grid tracks.
+인증 코드·비밀번호·session은 [`docs/policies/authentication.md`](../../../../../../docs/policies/authentication.md), 계정은
+[`docs/policies/account.md`](../../../../../../docs/policies/account.md)가 원본입니다. 화면 문구와 충돌하면 정책을 따르고 문구와 test를
+고칩니다.

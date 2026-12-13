@@ -92,7 +92,11 @@ export async function POST(request: NextRequest) {
       rememberMe: false,
     });
     clearVerificationGrantCookie(nextResponse, 'signup');
-  } else if (json.code === 'AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED') {
+  } else if (
+    // The proof of the address has no use left: the service did not take it, or the address has an account.
+    json.code === 'AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED' ||
+    json.code === 'AUTH_EMAIL_ALREADY_REGISTERED'
+  ) {
     clearVerificationGrantCookie(nextResponse, 'signup');
   }
 

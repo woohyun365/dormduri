@@ -36,8 +36,8 @@ describe('PasswordRules', () => {
     );
   });
 
-  // Decision kept from the old PasswordRequirementList test (auth/components/__tests__ line 40): no rule asks for
-  // a mix of character kinds (docs/policies/authentication.md AU-R139 필수 조합 "두지 않음").
+  // A decision, not a missing feature: no rule asks for a mix of character kinds (docs/policies/authentication.md
+  // AU-R139 필수 조합 "두지 않음").
   it('shows no character-mix rule', () => {
     render(<PasswordRules states={passwordRuleStates({ password: 'abcdefghijk', email })} />);
 
