@@ -142,7 +142,7 @@ release evidence handoff로 남깁니다.
 
 ```text
 <plan>의 <단계>를 구현해줘.
-선행 증거와 working tree를 확인하고, fresh dev에서 bounded branch를 생성한 뒤 작은 diff로 수정해줘.
+선행 증거와 working tree를 확인하고, fresh dev에서 bounded branch를 생성한 뒤 review 가능한 단위로 나눠 수정해줘.
 targeted test와 필요한 정적 검증을 실행해줘.
 변경 파일, 핵심 결정, 검증 결과와 남은 blocker를 보고해줘.
 ```
