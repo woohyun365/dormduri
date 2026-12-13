@@ -8,7 +8,7 @@
 1. 현재 사용자 요청, branch, `HEAD`, `git status --short`를 확인합니다.
 2. unrelated working-tree 변경은 수정·삭제·stage하지 않습니다.
 3. 변경 범위에 가장 가까운 production owner, contract, test를 먼저 찾습니다.
-4. 작은 diff와 targeted verification을 우선합니다.
+4. review 가능한 단위로 나눈 변경과 targeted verification을 우선합니다. diff가 작다는 이유만으로 설계를 고르지 않습니다.
 
 변경 전에 `prospective outcome`, `acceptance`, `non-scope`를 한 문장씩 정합니다. 구현 중 scope drift를 발견하면
 [Branch and PR strategy](./branch-and-pr-strategy.md)의 네 가지 disposition인 `required-current`,
