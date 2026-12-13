@@ -3,7 +3,7 @@ import {
   AUTH_RESET_RESTART_REQUIRED_CODE,
   type ResetPasswordResponse,
 } from '@repo/account-contract';
-import { waitFailure, type SubmitFailure } from './submitResult';
+import { waitFailure, type SubmitFailure } from '../../ui/model/submitResult';
 
 /**
  * Where a refused new password leaves the member: at the password field with the reason (`refused`), at the first step

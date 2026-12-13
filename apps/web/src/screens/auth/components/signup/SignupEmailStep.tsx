@@ -15,7 +15,7 @@ import {
   EmailRequestForm,
   type EmailCodeHandlers,
 } from '../EmailCodeForms';
-import { useArrivalTitle } from '../focus';
+import { useArrivalTitle } from '@/screens/ui/form/focus';
 import { SessionNotice } from '../SessionNotice';
 import { textLink } from '../textLink';
 import { SignupStepBar } from './SignupFrame';

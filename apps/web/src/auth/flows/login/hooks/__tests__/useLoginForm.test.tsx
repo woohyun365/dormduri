@@ -53,6 +53,29 @@ describe('useLoginForm', () => {
     expect(result.current.isSubmitDisabled).toBe(true);
   });
 
+  // AU-R156: a session that waits for reconsent goes to the reconsent screen first, which comes back to the target.
+  it('재동의 대기 session은 재동의 화면으로 보내고 그 화면이 원래 target으로 돌아오게 한다', async () => {
+    const onLogin = vi.fn(async () => ({ success: true, reconsentRequired: true }) as const);
+    const onSuccess = vi.fn();
+    const { result } = renderHook(() =>
+      useLoginForm({ onLogin, onSuccess, redirectTarget: '/main' }),
+    );
+
+    act(() => {
+      result.current.setEmail(VALID_EMAIL);
+      result.current.setPassword(VALID_PASSWORD);
+    });
+    await act(async () => {
+      result.current.handleSubmit();
+    });
+
+    expect(onSuccess).toHaveBeenCalledWith('/reconsent?next=%2Fmain');
+    expect(result.current.redirectState).toEqual({
+      isRedirecting: true,
+      target: '/reconsent?next=%2Fmain',
+    });
+  });
+
   it('pending 중 duplicate submit을 막는다', async () => {
     let resolveLogin: (value: { success: true }) => void = () => undefined;
     const onLogin = vi.fn(

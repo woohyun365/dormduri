@@ -1,12 +1,13 @@
 'use client';
 
 import { useId, type Ref } from 'react';
-import { FormField, PasswordRules } from '@/screens/ui/form';
+import { FormField } from './FormField';
+import { PasswordRules } from './PasswordRules';
 import { passwordRuleStates } from '@/screens/ui/model/passwordRules';
 
 export type NewPasswordField = 'password' | 'passwordConfirm';
 
-// A new password typed twice with its rules under it (signup, password reset). The rules describe the first field, so
+// A new password typed twice with its rules under it (signup, password reset, the account's password change). The rules describe the first field, so
 // a screen reader hears them there; paste and a password manager's suggestion are taken.
 export function NewPasswordFields({
   copy,

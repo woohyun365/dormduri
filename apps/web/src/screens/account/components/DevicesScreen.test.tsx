@@ -1,0 +1,141 @@
+import type { AuthSessionDevice } from '@repo/account-contract';
+import { AUTH_UNKNOWN_DEVICE_NAME } from '@repo/account-contract';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { accountMenuCopy } from '../model/accountCopy';
+import { devicesCopy } from '../model/devicesCopy';
+import { DevicesScreen, type DevicesScreenProps } from './DevicesScreen';
+
+const devices: AuthSessionDevice[] = [
+  {
+    id: 'safari',
+    clientKind: 'WEB',
+    deviceName: 'Safari · iOS',
+    createdAt: '2026-12-02T00:00:00Z',
+    lastUsedAt: '2026-12-08T14:40:00Z',
+    current: false,
+  },
+  {
+    id: 'this',
+    clientKind: 'WEB',
+    deviceName: 'Chrome · macOS',
+    createdAt: '2026-12-01T00:00:00Z',
+    lastUsedAt: '2026-12-09T06:02:00Z',
+    current: true,
+  },
+  {
+    id: 'unknown',
+    clientKind: 'MOBILE',
+    deviceName: AUTH_UNKNOWN_DEVICE_NAME,
+    createdAt: '2026-11-20T00:00:00Z',
+    lastUsedAt: '2026-12-02T00:15:00Z',
+    current: false,
+  },
+];
+
+function renderScreen(props: Partial<DevicesScreenProps> = {}) {
+  const handlers = { onAsk: vi.fn(), onCancel: vi.fn(), onConfirm: vi.fn(), onRetry: vi.fn() };
+  const view = render(
+    <DevicesScreen
+      list={{ status: 'ready', devices }}
+      now={new Date('2026-12-10T03:00:00Z')}
+      confirming={null}
+      ending={null}
+      notice={null}
+      focus={null}
+      {...handlers}
+      {...props}
+    />,
+  );
+  return { ...view, ...handlers };
+}
+
+const rows = () =>
+  within(screen.getByRole('list', { name: devicesCopy.listName })).getAllByRole('listitem');
+
+// The devices signed in.
+describe('DevicesScreen', () => {
+  it('shows this device first with its mark and no button, the others by latest use with their kind and last use', () => {
+    renderScreen();
+
+    expect(screen.getByRole('link', { name: accountMenuCopy.devices })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    const [first, second, third] = rows();
+    expect(first).toHaveTextContent('Chrome · macOS');
+    expect(first).toHaveTextContent(devicesCopy.current);
+    expect(within(first!).queryByRole('button')).toBeNull();
+    expect(second).toHaveTextContent('Safari · iOS');
+    expect(second).toHaveTextContent(`웹 · ${devicesCopy.lastUsed('12월 8일 오후 11:40')}`);
+    expect(third).toHaveTextContent(`앱 · ${devicesCopy.lastUsed('12월 2일 오전 9:15')}`);
+    expect(
+      within(third!).getByRole('button', {
+        name: `${devicesCopy.logout} (${AUTH_UNKNOWN_DEVICE_NAME})`,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('asks in the row before ending another device, with the focus on its cancel button', () => {
+    const { onAsk, onConfirm, onCancel, rerender } = renderScreen();
+    fireEvent.click(screen.getByRole('button', { name: `${devicesCopy.logout} (Safari · iOS)` }));
+    expect(onAsk).toHaveBeenCalledWith('safari');
+
+    rerender(
+      <DevicesScreen
+        list={{ status: 'ready', devices }}
+        now={new Date('2026-12-10T03:00:00Z')}
+        confirming="safari"
+        ending={null}
+        notice={null}
+        focus={null}
+        onAsk={onAsk}
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+        onRetry={vi.fn()}
+      />,
+    );
+    const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
+    expect(question).toHaveTextContent(devicesCopy.confirmBody('Safari · iOS'));
+    expect(within(question).getByRole('button', { name: devicesCopy.cancel })).toHaveFocus();
+    fireEvent.click(within(question).getByRole('button', { name: devicesCopy.logout }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(question).getByRole('button', { name: devicesCopy.cancel }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes no second press while the logout runs', () => {
+    const { onConfirm } = renderScreen({ confirming: 'safari', ending: 'safari' });
+    const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
+    const logout = within(question).getByRole('button', { name: devicesCopy.logout });
+
+    expect(logout).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(logout);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByText(devicesCopy.loggingOut('Safari · iOS'))).toHaveAttribute(
+      'role',
+      'status',
+    );
+  });
+
+  it('says which device logged out, or that it was gone already, or that it failed', () => {
+    renderScreen({ notice: { kind: 'ended', device: 'Safari · iOS' } });
+    expect(screen.getByText(devicesCopy.loggedOut('Safari · iOS'))).toBeInTheDocument();
+    cleanup();
+
+    renderScreen({ notice: { kind: 'gone' } });
+    expect(screen.getByText(devicesCopy.gone)).toBeInTheDocument();
+    cleanup();
+
+    renderScreen({ notice: { kind: 'failed' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(devicesCopy.logoutFailed.title);
+  });
+
+  it('stops at a way to read the list again when it could not load', () => {
+    const { onRetry } = renderScreen({ list: { status: 'unavailable' } });
+
+    expect(screen.queryByRole('list', { name: devicesCopy.listName })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: devicesCopy.loadFailed.retry }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});

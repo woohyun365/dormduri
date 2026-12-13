@@ -6,7 +6,7 @@ import { primaryButton } from '@/screens/ui/controls';
 import { Callout } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import { CAMPUS_OPTIONS } from '../../model/campusOptions';
-import type { FocusRequest } from '../../model/focusRequest';
+import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { pickerCopy } from '../../model/frameCopy';
 import {
   GENDER_OPTIONS,
@@ -17,12 +17,12 @@ import {
 } from '../../model/signupAcademic';
 import type { SignupAccountData } from '../../model/signupAccount';
 import { signupAcademicCopy, signupResultCopy } from '../../model/signupCopy';
-import type { SubmitResult } from '../../model/submitResult';
+import type { SubmitResult } from '@/screens/ui/model/submitResult';
 import { AuthChoiceGroup } from '../AuthChoiceGroup';
 import { AuthSelect } from '../AuthSelect';
-import { useArrivalTitle, useFocusRequest } from '../focus';
-import { SubmitResultMessage } from '../SubmitResultMessage';
-import { WaitLabel } from '../WaitLabel';
+import { useArrivalTitle, useFocusRequest } from '@/screens/ui/form/focus';
+import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
+import { WaitLabel } from '@/screens/ui/form/WaitLabel';
 import { PreviousStep, SignupStepBar } from './SignupFrame';
 
 export type SignupAcademicValues = Pick<

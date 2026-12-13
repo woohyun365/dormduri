@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { landingCopy } from '@/screens/landing/model/landingCopy';
 import { getLandingPolicyCopy } from '@/screens/landing/model/landingPolicyCopy';
+import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 
 // The landing with the legal revision band (Landing/Page RevisionNotice, D-LU17): the band must not
 // push the first-screen notices or the sign-up action out of the first screen, widen the page or
@@ -18,7 +18,7 @@ async function openStory(page: Page) {
 }
 
 function band(page: Page) {
-  return page.getByRole('complementary', { name: landingCopy.revisionNotice.regionLabel });
+  return page.getByRole('complementary', { name: revisionNoticeCopy.regionLabel });
 }
 
 test.describe('Landing revision band', () => {
