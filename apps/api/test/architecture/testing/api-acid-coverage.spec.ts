@@ -183,17 +183,6 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     rationale: 'season close/open lifecycle은 thread state transition을 중복 없이 적용해야 한다.',
   }),
   entry({
-    path: 'src/chat/retention/chat-retention-targets.ts',
-    owner: 'chat/retention',
-    coverageClass: 'retention-archive',
-    coverageRefs: [
-      'src/chat/retention/chat-retention-targets.spec.ts',
-      'test/integration/retention/retention-lifecycle.integration.spec.ts',
-    ],
-    rationale:
-      'chat identity link review job은 claimed work item별 retained body review를 transaction 단위로 처리한다.',
-  }),
-  entry({
     path: 'src/chat/retention/thread-retention-archive.handler.ts',
     owner: 'chat/retention',
     coverageClass: 'retention-archive',
@@ -358,7 +347,7 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     owner: 'retention/retained-identities',
     coverageClass: 'wrapper-contract',
     coverageRefs: [
-      'src/retention/retained-identities/retained-identity-disposal.service.spec.ts',
+      'test/integration/retention/retention.integration-cases.ts',
       'test/integration/account-lifecycle/account-deletion.integration.spec.ts',
     ],
     rationale:

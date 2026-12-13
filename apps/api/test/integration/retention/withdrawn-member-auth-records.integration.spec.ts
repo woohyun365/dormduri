@@ -128,24 +128,20 @@ describe('withdrawn member auth record retention integration', () => {
       orderBy: [{ sourceTable: 'desc' }, { retainedAt: 'asc' }, { id: 'asc' }],
     });
     const records = [];
-    // One at a time: every disclosure schedules the same access log review job.
     for (const object of objects) {
-      const disclosure =
-        object.state === 'DISPOSED'
-          ? null
-          : await discloseRetainedVaultPayload(
-              fixture.adminPrisma as never,
-              {
-                retainedVaultObjectId: object.id,
-                accessedBy: 'integration-test',
-                accessReason: 'LAW_ENFORCEMENT_REQUEST',
-                approvalReference: 'integration',
-                purpose: '보관 값 확인',
-                parsePlaintext: parseRetainedAuthSecurityRecordPayload,
-              },
-              { keyring: createEnvRetentionVaultKeyring() },
-            );
-      records.push({ object, payload: disclosure?.payload ?? null });
+      const disclosure = await discloseRetainedVaultPayload(
+        fixture.adminPrisma as never,
+        {
+          retainedVaultObjectId: object.id,
+          accessedBy: 'integration-test',
+          accessReason: 'LAW_ENFORCEMENT_REQUEST',
+          approvalReference: 'integration',
+          purpose: '보관 값 확인',
+          parsePlaintext: parseRetainedAuthSecurityRecordPayload,
+        },
+        { keyring: createEnvRetentionVaultKeyring() },
+      );
+      records.push({ object, payload: disclosure.payload });
     }
     return records;
   }
@@ -286,13 +282,17 @@ describe('withdrawn member auth record retention integration', () => {
         sourceTable: 'AuthSession',
         sourceId: 'leaver',
         keyPurpose: 'AUTH_SECURITY_RECORD',
-        holds: [['ACCOUNT_DELETION', new Date(deletedAt.getTime() + 5 * DAY_MS).toISOString()]],
+        holds: [
+          ['ACCOUNT_DELETION', new Date(deletedAt.getTime() + 5 * DAY_MS - HOUR_MS).toISOString()],
+        ],
       },
       {
         sourceTable: 'AuthSecurityEvent',
         sourceId: 'e1-login',
         keyPurpose: 'AUTH_SECURITY_RECORD',
-        holds: [['ACCOUNT_DELETION', new Date(deletedAt.getTime() + 5 * DAY_MS).toISOString()]],
+        holds: [
+          ['ACCOUNT_DELETION', new Date(deletedAt.getTime() + 5 * DAY_MS - HOUR_MS).toISOString()],
+        ],
       },
     ]);
     const [sessions, events] = records.map(({ payload }) => payload);
@@ -343,14 +343,23 @@ describe('withdrawn member auth record retention integration', () => {
       deletedAt: deletedAt.toISOString(),
     });
 
-    await fixture.retentionSweepScheduler.runSweep(new Date(deletedAt.getTime() + 6 * DAY_MS));
-    const disposed = await readVaultRecords(retainedIdentityId);
-    expect(
-      disposed.map(({ object }) => [object.state, object.encryptedPayload, object.payloadDigest]),
-    ).toEqual([
-      ['DISPOSED', null, null],
-      ['DISPOSED', null, null],
-    ]);
+    // Five days after the withdrawal every vault copy of the account (these records and the nickname audit) is
+    // deleted with the anchor, and the disposal record counts them.
+    // Only the leaver withdrew, so every vault object in the schema is the leaver's.
+    const vaultObjectsBefore = await fixture.adminPrisma.retainedVaultObject.count();
+    expect(vaultObjectsBefore).toBeGreaterThanOrEqual(records.length);
+    const fiveDaysLater = new Date(deletedAt.getTime() + 5 * DAY_MS);
+    await fixture.retentionSweepScheduler.runSweep(fiveDaysLater);
+    await expect(fixture.adminPrisma.retainedVaultObject.count()).resolves.toBe(0);
+    await expect(
+      fixture.adminPrisma.retainedIdentity.count({ where: { id: retainedIdentityId } }),
+    ).resolves.toBe(0);
+    await expect(
+      fixture.adminPrisma.dataDisposalRecord.aggregate({
+        where: { task: 'retained-vault-object' },
+        _sum: { deletedCount: true },
+      }),
+    ).resolves.toEqual({ _sum: { deletedCount: vaultObjectsBefore } });
   });
 
   it('신고가 열린 회원이 탈퇴하면 보관 기록이 식별 anchor와 같은 3년 hold를 받아 5일 폐기에서 남는다', async () => {

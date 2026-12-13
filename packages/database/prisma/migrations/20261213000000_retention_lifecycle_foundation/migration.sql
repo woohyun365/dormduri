@@ -153,7 +153,7 @@ DROP COLUMN "disposedAt";
 ALTER TABLE "RetentionAccessLog" DROP COLUMN "logRetentionDisposalReason",
 DROP COLUMN "logRetentionDisposedAt";
 
--- DropTable: the 2-year review is gone (Owner RTA-Q2) and access log disposal is a disposal task.
+-- DropTable: the 2-year review is gone and access log disposal is a disposal task.
 DROP TABLE "RetentionReviewJob";
 
 -- DropEnum

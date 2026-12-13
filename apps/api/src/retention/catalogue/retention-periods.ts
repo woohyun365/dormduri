@@ -11,6 +11,11 @@ export const THREE_YEARS_DAYS = 365 * 3;
 
 /** DR-R7: a normal withdrawal keeps its identity anchor for 5 days. */
 export const WITHDRAWAL_ANCHOR_HOLD_DAYS = 5;
+/**
+ * A normal withdrawal hold ends this long before the 5 days: four retention sweep periods (15 minutes), so a run
+ * that comes late or a short deploy still disposes within 5 days.
+ */
+export const WITHDRAWAL_ANCHOR_DISPOSAL_MARGIN_MS = 60 * 60 * 1_000;
 
 /** DR-R12: expired or revoked sessions. */
 export const AUTH_EXPIRED_SESSION_RETENTION_DAYS = 30;

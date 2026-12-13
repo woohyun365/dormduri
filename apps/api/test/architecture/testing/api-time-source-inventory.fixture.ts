@@ -378,14 +378,20 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     path: 'src/retention/archive-jobs/archive-job.payload.ts',
     owner: 'retention/archive-jobs',
     category: 'parser',
-    rationale:
-      'archive payload parsing and hold-date calculation operate on explicit payload dates.',
+    rationale: 'archive payload parsing reads the deletion time from the explicit payload date.',
   }),
   entry({
     path: 'src/retention/archive-jobs/archive-job.repository.ts',
     owner: 'retention/archive-jobs',
     category: 'date-arithmetic',
     rationale: 'archive job claim lease is derived from explicit worker now input.',
+  }),
+  entry({
+    path: 'src/retention/application/retention-core-disposal.tasks.ts',
+    owner: 'retention/application',
+    category: 'date-arithmetic',
+    rationale:
+      'disposal record cutoff and deadline are derived from the explicit sweep now and the stored KST disposal date.',
   }),
   entry({
     path: 'src/retention/application/retention-sweep.service.ts',
@@ -406,18 +412,6 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     category: 'date-arithmetic',
     rationale:
       'retained identity disclosure accepts now and passes it through to access-log creation.',
-  }),
-  entry({
-    path: 'src/retention/review-jobs/retention-review-job-runner.service.ts',
-    owner: 'retention/review-jobs',
-    category: 'date-arithmetic',
-    rationale: 'retention review job claim lease is derived from explicit worker now input.',
-  }),
-  entry({
-    path: 'src/retention/review-jobs/retention-review-job-transition.policy.ts',
-    owner: 'retention/review-jobs',
-    category: 'date-arithmetic',
-    rationale: 'retention review retry scheduling is derived from explicit worker now input.',
   }),
   entry({
     path: 'src/retention/vault/retained-vault.service.ts',

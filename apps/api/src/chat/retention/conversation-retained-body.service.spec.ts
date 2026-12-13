@@ -1,12 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { decryptJsonPayload, encryptJsonPayload } from '../../retention/crypto/retention-cipher.js';
+import { encryptJsonPayload } from '../../retention/crypto/retention-cipher.js';
 import {
   conversationMessageTombstoneText,
   createConversationRetainedBodyCipher,
   discloseRetainedConversationMessageBody,
-  parseRetainedConversationBodyPlaintext,
   retainAndTombstoneThreadMessagesTx,
-  reviewRetainedConversationIdentityLinksTx,
   tombstoneConversationMessageTx,
 } from './conversation-retained-body.service.js';
 
@@ -49,6 +47,8 @@ describe('conversation retained body owner', () => {
       vaultObjects,
       vaultHolds,
       tx: {
+        // The held-row lock of the retention hold function finds the vault object.
+        $queryRawTyped: vi.fn().mockResolvedValue([{ id: 'vault-object-1' }]),
         retentionCase: {
           findFirst: vi.fn().mockResolvedValue(null),
           create: vi.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => {
@@ -64,12 +64,15 @@ describe('conversation retained body owner', () => {
             vaultObjects.push(created);
             return Promise.resolve({ id: created.id });
           }),
+          update: vi.fn().mockResolvedValue({ id: 'vault-object-1' }),
         },
         retainedVaultObjectHold: {
+          findUnique: vi.fn().mockResolvedValue(null),
           upsert: vi.fn().mockImplementation((input: unknown) => {
             vaultHolds.push(input);
             return Promise.resolve(input);
           }),
+          findMany: vi.fn().mockResolvedValue([]),
         },
         conversationMessage: {
           findMany: vi.fn().mockResolvedValue([message]),
@@ -193,7 +196,6 @@ describe('conversation retained body owner', () => {
           ...store.vaultObjects[0],
           id: 'vault-object-1',
           state: 'RETAINED',
-          disposedAt: null,
         }),
       },
       retentionAccessLog: {
@@ -237,7 +239,7 @@ describe('conversation retained body owner', () => {
     });
   });
 
-  it('aad 접두가 바뀌기 전에 저장한 retained body도 행에 저장된 aad로 복원·최소화한다', async () => {
+  it('aad 접두가 바뀌기 전에 저장한 retained body도 행에 저장된 aad로 복원한다', async () => {
     // 지금 코드의 접두와 다른 aad로 저장된 행이다. 복호화가 접두로 aad를 다시 만들면 이 행을 풀지 못한다.
     const legacyAad = 'legacy-service:chat-message-body:v1:message-1';
     const plaintext = {
@@ -266,7 +268,6 @@ describe('conversation retained body owner', () => {
       aad: legacyAad,
       metadata: null,
       state: 'RETAINED',
-      disposedAt: null,
     };
 
     const disclosure = await discloseRetainedConversationMessageBody(
@@ -285,180 +286,5 @@ describe('conversation retained body owner', () => {
       { bodyCipher: cipher },
     );
     expect(disclosure.body).toBe('접두 변경 전 원문');
-
-    const updates: Array<Record<string, unknown>> = [];
-    const result = await reviewRetainedConversationIdentityLinksTx(
-      {
-        conversationMessage: {
-          findMany: vi
-            .fn()
-            .mockResolvedValue([{ retainedVaultObject: { ...legacyVaultObject, holds: [] } }]),
-        },
-        retainedVaultObject: {
-          update: vi.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => {
-            updates.push(data);
-            return Promise.resolve({ id: 'vault-object-1' });
-          }),
-        },
-      } as never,
-      { threadId: 'thread-1', now: new Date('2028-05-14T00:00:00.000Z') },
-      { bodyCipher: cipher },
-    );
-    expect(result.minimizedCount).toBe(1);
-    // 최소화한 payload도 같은 행의 저장 aad로 다시 암호화해야 다음 복원이 풀린다.
-    expect(
-      decryptJsonPayload({
-        cipher,
-        payload: updates[0]?.encryptedPayload,
-        aad: Buffer.from(legacyAad),
-        errorPrefix: 'test',
-        parsePlaintext: parseRetainedConversationBodyPlaintext,
-      }),
-    ).toMatchObject({
-      body: '접두 변경 전 원문',
-      identityLinkReviewedAt: '2028-05-14T00:00:00.000Z',
-    });
-  });
-
-  it('2년 identity-link review는 active hold가 없는 deleted sender retained body의 identity link를 최소화한다', async () => {
-    const now = new Date('2026-05-14T00:00:00.000Z');
-    const store = createMessageTx({ body: '리뷰 대상 원문' });
-    await retainAndTombstoneThreadMessagesTx(
-      store.tx as never,
-      {
-        threadId: 'thread-1',
-        archiveJobId: 'archive-job-1',
-        triggerUserId: 'user-1',
-        triggerRetainedIdentityId: 'retained-identity-1',
-        now,
-      },
-      { bodyCipher: cipher },
-    );
-
-    const updates: Array<Record<string, unknown>> = [];
-    const reviewTx = {
-      conversationMessage: {
-        findMany: vi.fn().mockResolvedValue([
-          {
-            retainedVaultObject: {
-              ...store.vaultObjects[0],
-              id: 'vault-object-1',
-              state: 'RETAINED',
-              subjectUserId: 'user-1',
-              subjectRetainedIdentityId: 'retained-identity-1',
-              holds: [
-                {
-                  holdReason: 'CHAT_THREAD_ARCHIVE',
-                  holdUntil: null,
-                  releasedAt: null,
-                },
-              ],
-            },
-          },
-        ]),
-      },
-      retainedVaultObject: {
-        update: vi.fn().mockImplementation(({ data }) => {
-          updates.push(data as Record<string, unknown>);
-          return Promise.resolve({ id: 'vault-object-1' });
-        }),
-      },
-    };
-
-    const result = await reviewRetainedConversationIdentityLinksTx(
-      reviewTx as never,
-      {
-        threadId: 'thread-1',
-        now: new Date('2028-05-14T00:00:00.000Z'),
-      },
-      { bodyCipher: cipher },
-    );
-
-    expect(result).toEqual({
-      scannedCount: 1,
-      minimizedCount: 1,
-      skippedWithActiveHoldCount: 0,
-      nextReviewAt: null,
-    });
-    expect(updates[0]).toMatchObject({
-      subjectUserId: null,
-      subjectRetainedIdentityId: null,
-      payloadSchemaVersion: 1,
-      keyVersion: 'test-v1',
-    });
-    expect(updates[0]?.payloadDigest).toEqual(expect.stringMatching(/^[a-f0-9]{64}$/));
-    expect(updates[0]?.encryptedPayload).toMatchObject({
-      schemaVersion: 1,
-      algorithm: 'aes-256-gcm',
-      keyVersion: 'test-v1',
-    });
-  });
-  it('2년 identity-link review는 active non-archive hold가 있으면 identity link를 유지하고 holdUntil에 맞춰 재검토한다', async () => {
-    const cipher = createConversationRetainedBodyCipher({
-      key: Buffer.alloc(32, 1),
-      keyVersion: 'test-v1',
-    });
-    const now = new Date('2026-05-14T00:00:00.000Z');
-    const nextReviewAt = new Date('2028-06-01T00:00:00.000Z');
-    const store = createMessageTx({ body: 'hold 유지 대상 원문' });
-
-    await retainAndTombstoneThreadMessagesTx(
-      store.tx as never,
-      {
-        threadId: 'thread-1',
-        archiveJobId: 'archive-job-1',
-        triggerUserId: 'user-1',
-        triggerRetainedIdentityId: 'retained-identity-1',
-        now,
-      },
-      { bodyCipher: cipher },
-    );
-
-    const updates: Array<Record<string, unknown>> = [];
-    const reviewTx = {
-      conversationMessage: {
-        findMany: vi.fn().mockResolvedValue([
-          {
-            retainedVaultObject: {
-              ...store.vaultObjects[0],
-              id: 'vault-object-1',
-              state: 'RETAINED',
-              subjectUserId: 'user-1',
-              subjectRetainedIdentityId: 'retained-identity-1',
-              holds: [
-                {
-                  holdReason: 'REPORT_REVIEW',
-                  holdUntil: nextReviewAt,
-                  releasedAt: null,
-                },
-              ],
-            },
-          },
-        ]),
-      },
-      retainedVaultObject: {
-        update: vi.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => {
-          updates.push(data);
-          return Promise.resolve({ id: 'vault-object-1' });
-        }),
-      },
-    };
-
-    const result = await reviewRetainedConversationIdentityLinksTx(
-      reviewTx as never,
-      {
-        threadId: 'thread-1',
-        now: new Date('2028-05-14T00:00:00.000Z'),
-      },
-      { bodyCipher: cipher },
-    );
-
-    expect(result).toEqual({
-      scannedCount: 1,
-      minimizedCount: 0,
-      skippedWithActiveHoldCount: 1,
-      nextReviewAt,
-    });
-    expect(updates).toEqual([]);
   });
 });

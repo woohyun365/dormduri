@@ -40,7 +40,7 @@ export const DATABASE_MAINTENANCE_TABLES = [
   'VerificationCodeRequestLog',
   'ArchiveJob',
   'RetentionAccessLog',
-  'RetentionReviewJob',
+  'DataDisposalRecord',
 ] as const;
 
 @Injectable()

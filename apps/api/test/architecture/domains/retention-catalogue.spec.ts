@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { AuthRetentionDisposalTasks } from '../../../src/auth/operations/cleanup/auth-retention-disposal.tasks.js';
+import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
 import { RETENTION_MODEL_CATALOGUE } from '../../../src/retention/catalogue/retention-catalogue.models.js';
 import { RETENTION_OUTSIDE_DATABASE_CATALOGUE } from '../../../src/retention/catalogue/retention-catalogue.outside-database.js';
 import type {
@@ -25,6 +27,14 @@ const catalogueRoot = join(apiRoot, 'src/retention/catalogue');
 const disposalRoot = join(apiRoot, 'src/retention/disposal');
 
 const PRIVACY_RETENTION_TABLE_CAPTION = '주요 보유기간과 파기 기준';
+// Task names do not depend on the periods; any settings build the same task list.
+const AUTH_RETENTION_SETTINGS = {
+  expiredSessionRetentionDays: 30,
+  verificationCodeRetentionDays: 7,
+  verificationRequestLogRetentionDays: 90,
+  loginAttemptRetentionDays: 14,
+  securityEventRetentionDays: 365,
+};
 
 type Catalogue = Readonly<Record<string, RetentionModelEntry>>;
 const CATALOGUE: Catalogue = RETENTION_MODEL_CATALOGUE;
@@ -344,17 +354,13 @@ describe('retention catalogue', () => {
   it('fixes the rules that have no disposal code yet to their work issues', () => {
     expect(noneYetSet(CATALOGUE)).toEqual([
       'ActiveMatch #1220',
-      'ArchiveJob #1218',
-      'AuthMailOutboxEvent #1218',
       'AuthMailOutboxEvent #1220',
       'ConversationMessage #1219',
       'ConversationThread #1220',
-      'DataDisposalRecord #1218',
       'MatchRequest #1220',
       'NotificationCampaign #1220',
       'OperatorAlert #1220',
       'ReportCase #1220',
-      'RetentionCase #1218',
       'SeasonMatchHistoryEntry #1220',
       'SeasonOperationAuditEvent #1220',
       'SeasonParticipant #1220',
@@ -363,14 +369,29 @@ describe('retention catalogue', () => {
       'UserAccount #1220',
       'UserBlock #1220',
       'UserBookmark #1219',
-      'UserDismissedNotice #1218',
       'UserNotification #1220',
-      'UserProfileBasics #1218',
     ]);
     for (const { rule } of allRules(CATALOGUE)) {
       if (rule.execution.kind === 'none-yet')
         expect(rule.execution.firstDeadline.trim()).not.toBe('');
     }
+  });
+
+  it('names every disposal task the retention sweep runs, and only those', () => {
+    const named = [
+      ...new Set(
+        allRules(CATALOGUE).flatMap(({ rule }) =>
+          rule.execution.kind === 'sweep-task' ? [rule.execution.task] : [],
+        ),
+      ),
+    ].sort();
+    const run = [
+      ...RETENTION_CORE_DISPOSAL_TASKS,
+      ...new AuthRetentionDisposalTasks(AUTH_RETENTION_SETTINGS).all,
+    ].map((task) => task.name);
+
+    expect(new Set(run).size).toBe(run.length);
+    expect([...run].sort()).toEqual(named);
   });
 
   // Every module may import the retention contract, the catalogue and the disposal task type (apps/api/README.md

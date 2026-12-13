@@ -61,7 +61,8 @@ export function memberWithdrawnAt(member: MemberStateRecord | null | undefined):
 }
 
 // The related member's basics, flat. Every account gets its profile basics row in the same transaction that creates
-// it, so a missing row is a broken invariant.
+// it and keeps it until withdrawal, so the caller checks `isWithdrawnMember` first and a missing row on an active member
+// is a broken invariant.
 export function toMemberBasics(member: MemberBasicsRecord): MemberBasics {
   if (!member.profileBasics) {
     throw new Error('[members] account has no profile basics');
@@ -84,10 +85,10 @@ export function activeMemberWhere(basics?: MemberProfileBasicsInput): Prisma.Use
   };
 }
 
-// A member of that campus and gender, withdrawn or not (the caller reads the withdrawal state itself).
-export function memberProfileBasicsWhere(
-  basics: MemberProfileBasicsInput,
-): Prisma.UserAccountWhereInput {
+// A member of that campus and gender. Only active members are matched this way: the account deletion transaction
+// removes the profile basics row, so a read that must also find a withdrawn member matches on the season
+// participation's snapshot (`campusCodeSnapshot`, `genderSnapshot`).
+function memberProfileBasicsWhere(basics: MemberProfileBasicsInput): Prisma.UserAccountWhereInput {
   return {
     profileBasics: { is: { campus: basics.campus, gender: basics.gender } },
   };

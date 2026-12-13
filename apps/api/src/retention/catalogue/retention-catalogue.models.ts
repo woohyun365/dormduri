@@ -118,15 +118,7 @@ export const RETENTION_MODEL_CATALOGUE = {
     personalData: true,
     policyRows: ['#1', '#5'],
     privacyPolicyRows: [ACCOUNT_ACTIVE],
-    rules: [
-      {
-        scope: '탈퇴한 회원의 성별·캠퍼스',
-        basis: { kind: 'event', event: 'account-withdrawal' },
-        period: { kind: 'immediate' },
-        action: 'delete',
-        execution: noneYet(1218, '첫 탈퇴 즉시'),
-      },
-    ],
+    rules: [atWithdrawal('delete', ['DELETE'], '탈퇴한 회원의 성별·캠퍼스')],
   },
   UserDisplayIdentity: {
     group: 'G01',
@@ -186,15 +178,7 @@ export const RETENTION_MODEL_CATALOGUE = {
     personalData: true,
     policyRows: [],
     privacyPolicyRows: [ACCOUNT_ACTIVE],
-    rules: [
-      {
-        scope: '탈퇴한 회원이 닫은 안내',
-        basis: { kind: 'event', event: 'account-withdrawal' },
-        period: { kind: 'immediate' },
-        action: 'delete',
-        execution: noneYet(1218, '첫 탈퇴 즉시'),
-      },
-    ],
+    rules: [atWithdrawal('delete', ['DELETE'], '탈퇴한 회원이 닫은 안내')],
   },
 
   // G06 닉네임·학적 변경 기록
@@ -309,7 +293,12 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'condition', description: '가리키는 hold·신고 없음' },
         period: { kind: 'immediate' },
         action: 'delete',
-        execution: noneYet(1218, '첫 hold가 풀린 때'),
+        execution: {
+          kind: 'sweep-task',
+          task: 'retention-case',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
       },
     ],
   },
@@ -326,7 +315,12 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'condition', description: 'anchor와 함께' },
         period: { kind: 'hold' },
         action: 'delete',
-        execution: noneYet(1218, '첫 탈퇴 뒤 5일'),
+        execution: {
+          kind: 'sweep-task',
+          task: 'retained-identity-anchor',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
       },
     ],
   },
@@ -361,7 +355,12 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'column', column: 'disposalDate', index: 'leading' },
         period: { kind: 'days', days: THREE_YEARS_DAYS },
         action: 'delete',
-        execution: noneYet(1218, '첫 파기 뒤 3년'),
+        execution: {
+          kind: 'sweep-task',
+          task: 'data-disposal-record',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
       },
     ],
   },
@@ -519,7 +518,12 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'column', column: 'completedAt', index: 'leading' },
         period: { kind: 'days', days: AUTH_VERIFICATION_MAIL_RETENTION_DAYS },
         action: 'delete',
-        execution: noneYet(1218, '첫 인증 메일 뒤 90일'),
+        execution: {
+          kind: 'sweep-task',
+          task: 'auth-verification-mail',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
       },
       {
         scope: '안내 메일 행',

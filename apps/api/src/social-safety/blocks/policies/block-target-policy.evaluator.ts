@@ -20,7 +20,6 @@ import { resolveCampusServiceState } from '../../../seasons/runtime/campus-servi
 import { blockErrors } from '../errors/block.errors.js';
 import {
   isWithdrawnMember,
-  memberProfileBasicsWhere,
   memberRefRelationSelect,
 } from '../../../members/relations/member-relation.fragments.js';
 
@@ -151,10 +150,9 @@ export class BlockTargetPolicyEvaluator {
       where: {
         seasonId: input.seasonId,
         userId: input.targetUserId,
-        user: memberProfileBasicsWhere({
-          campus: input.viewerCampus,
-          gender: input.viewerGender,
-        }),
+        // The cohort values fixed at season entry: a withdrawn target has no profile basics row.
+        campusCodeSnapshot: input.viewerCampus,
+        genderSnapshot: input.viewerGender,
       },
       select: targetParticipantSelect,
     });

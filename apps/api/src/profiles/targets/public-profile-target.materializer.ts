@@ -214,12 +214,10 @@ export function createPublicProfileTargetMaterializer(deps: PublicProfileTargetM
       where: {
         seasonId: viewerContext.currentSeasonId,
         userId: targetUserId,
-        user: {
-          deletedAt: null,
-          profileBasics: {
-            is: { campus: viewerContext.viewer.campus, gender: viewerContext.viewer.gender },
-          },
-        },
+        // The cohort values fixed at season entry: a withdrawn target has no profile basics row.
+        campusCodeSnapshot: viewerContext.viewer.campus,
+        genderSnapshot: viewerContext.viewer.gender,
+        user: { deletedAt: null },
       },
       select: targetParticipantSelect,
     });
@@ -283,11 +281,9 @@ export function createPublicProfileTargetMaterializer(deps: PublicProfileTargetM
       where: {
         seasonId: viewerContext.currentSeasonId,
         userId: targetUserId,
-        user: {
-          profileBasics: {
-            is: { campus: viewerContext.viewer.campus, gender: viewerContext.viewer.gender },
-          },
-        },
+        // The cohort values fixed at season entry: a withdrawn target has no profile basics row.
+        campusCodeSnapshot: viewerContext.viewer.campus,
+        genderSnapshot: viewerContext.viewer.gender,
       },
       select: targetParticipantSelect,
     });

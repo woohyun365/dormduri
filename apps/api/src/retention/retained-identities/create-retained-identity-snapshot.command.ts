@@ -3,6 +3,7 @@ import { findAccountIdentifiers } from '../../accounts/records/account-records.r
 import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../privacy/deidentification/deidentified-display.policy.js';
 import { Prisma } from '@repo/database/client';
 import { ensureRetentionCaseTx } from '../vault/retention-case.repository.js';
+import { placeRetentionHoldTx } from '../vault/retention-holds.js';
 import { validateRetainedIdentityMetadata } from './retained-identity-metadata.validator.js';
 import { resolveRetainedIdentityDecision } from './retained-identity-decision.policy.js';
 import {
@@ -29,6 +30,7 @@ export async function createRetainedIdentitySnapshotTx(
     throw new Error('[retained-identity-owner] user not found');
   }
 
+  // A withdrawn account without its anchor had the anchor disposed; it is not made again.
   if (user.deletedAt) {
     const existingIdentity = await tx.retainedIdentity.findFirst({
       where: {
@@ -40,15 +42,10 @@ export async function createRetainedIdentitySnapshotTx(
       select: {
         id: true,
         originalUserId: true,
-        retentionDisposedAt: true,
       },
     });
 
-    if (
-      !existingIdentity ||
-      existingIdentity.originalUserId !== user.id ||
-      existingIdentity.retentionDisposedAt
-    ) {
+    if (!existingIdentity || existingIdentity.originalUserId !== user.id) {
       throw new Error('[retained-identity-owner] retained identity anchor disposed');
     }
   }
@@ -70,8 +67,6 @@ export async function createRetainedIdentitySnapshotTx(
       deletedAt: input.deletedAt,
       emailHash: hashText(user.emailNormalized),
       ...encryptedIdentifierData,
-      retentionDisposedAt: null,
-      retentionDisposalReason: null,
       metadata: (metadata ?? undefined) as Prisma.InputJsonValue | undefined,
     },
     create: {
@@ -96,25 +91,11 @@ export async function createRetainedIdentitySnapshotTx(
     metadata: metadata ? { retainedIdentityMetadata: metadata } : null,
   });
 
-  await tx.retainedIdentityHold.upsert({
-    where: {
-      retainedIdentityId_retentionCaseId: {
-        retainedIdentityId: retainedIdentity.id,
-        retentionCaseId: retentionCase.id,
-      },
-    },
-    update: {
-      holdReason: decision.retentionCaseReason,
-      holdUntil: decision.holdUntil ?? undefined,
-      releasedAt: null,
-      releaseReason: null,
-    },
-    create: {
-      retainedIdentityId: retainedIdentity.id,
-      retentionCaseId: retentionCase.id,
-      holdReason: decision.retentionCaseReason,
-      holdUntil: decision.holdUntil ?? undefined,
-    },
+  await placeRetentionHoldTx(tx, {
+    subject: { kind: 'retained-identity', id: retainedIdentity.id },
+    retentionCaseId: retentionCase.id,
+    holdReason: decision.retentionCaseReason,
+    holdUntil: decision.holdUntil,
   });
 
   return {

@@ -5,6 +5,7 @@ import type {
 import {
   RETENTION_DAY_MS,
   THREE_YEARS_DAYS,
+  WITHDRAWAL_ANCHOR_DISPOSAL_MARGIN_MS,
   WITHDRAWAL_ANCHOR_HOLD_DAYS,
 } from '../catalogue/retention-periods.js';
 
@@ -46,7 +47,10 @@ export function resolveRetainedIdentityDecision(
   return {
     retentionCaseReason: 'ACCOUNT_DELETION',
     legalHoldReason: null,
-    holdUntil: addDays(input.deletedAt, WITHDRAWAL_ANCHOR_HOLD_DAYS),
+    holdUntil: new Date(
+      addDays(input.deletedAt, WITHDRAWAL_ANCHOR_HOLD_DAYS).getTime() -
+        WITHDRAWAL_ANCHOR_DISPOSAL_MARGIN_MS,
+    ),
   };
 }
 

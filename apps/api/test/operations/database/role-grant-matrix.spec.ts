@@ -42,7 +42,7 @@ const RRPD_TABLES = [
   'ArchiveJob',
 ];
 
-// Append-only records: the public API connection writes them and never changes or deletes them (D-RL6).
+// Append-only records: the public API connection writes them and never changes or deletes them.
 const APPEND_ONLY_RUNTIME_TABLES = [
   'AuthSecurityEvent',
   'ReportCaseEvent',
@@ -394,7 +394,7 @@ describe('DB role grant table', () => {
       'AuthMailOutboxEvent,retention_worker,DELETE,',
     ]);
     // Disposal tasks pick and delete outside the retained-data tables with the meta columns their conditions read;
-    // body columns (support text, report detail, notification payload) stay closed (D-RL6). Child rows follow
+    // body columns (support text, report detail, notification payload) stay closed. Child rows follow
     // by cascade, which runs with the owner's rights, so they get no grant.
     expect(
       matrix
@@ -448,7 +448,7 @@ describe('DB role grant table', () => {
       'SeasonOperationAuditEvent,retention_worker,DELETE,',
       'DataDisposalRecord,retention_worker,SELECT INSERT UPDATE DELETE,',
     ]);
-    // The disposal record holds counts only; people read it for the monthly check (D-RL4).
+    // The disposal record holds counts only; people read it for the monthly check.
     expect(rowsFor('DataDisposalRecord', 'app_readonly').map(describeRow)).toEqual([
       'DataDisposalRecord,app_readonly,SELECT,-secret -content',
     ]);

@@ -57,7 +57,8 @@ export type AccountIdentifiers = Prisma.UserAccountGetPayload<{
 
 // Account read port for account modules below members (profiles, retention): active state, email verification,
 // status and kind, and the profile basics. Feature domains read the same context through members. An account
-// without profile basics is not a complete account and reads as null.
+// without profile basics reads as null: either it is not a complete account, or it withdrew (the account deletion
+// transaction removes the row).
 export async function findAccountContext(
   client: AccountRecordClient,
   userId: string,

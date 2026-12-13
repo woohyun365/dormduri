@@ -9,19 +9,35 @@ import {
   pruneOldVerificationCodeRequestLogs,
 } from '@repo/database/sql';
 import type { RetentionTaskName } from '../../../retention/catalogue/retention-catalogue.types.js';
-import { RETENTION_DAY_MS } from '../../../retention/catalogue/retention-periods.js';
+import {
+  AUTH_VERIFICATION_MAIL_RETENTION_DAYS,
+  RETENTION_DAY_MS,
+} from '../../../retention/catalogue/retention-periods.js';
 import type {
   RetentionDisposalBatch,
   RetentionDisposalStep,
   RetentionDisposalTask,
 } from '../../../retention/disposal/retention-disposal-task.js';
+import {
+  findOldestAuthVerificationMailBases,
+  pruneAuthVerificationMailsBefore,
+} from '../../mail/auth-verification-mail-disposal.js';
 import authOperationsConfig from '../config/auth-operations.config.js';
 
 type DeletedCountRow = { deletedCount: number | null };
 
+interface AuthDisposalBatch {
+  cutoff: Date;
+  limit: number;
+  /** The task name; the statement adds the deleted count to today's DataDisposalRecord row of it. */
+  task: string;
+  now: Date;
+}
+
 /**
  * One auth table's disposal: the TypedSQL statement deletes the rows whose basis is older than the retention
- * period, and the deadline query reads the same conditions through the basis column indexes.
+ * period and records the count in the same statement, and the deadline query reads the same conditions through
+ * the basis column indexes.
  */
 class AuthRetentionDisposalTask implements RetentionDisposalTask {
   constructor(
@@ -29,8 +45,7 @@ class AuthRetentionDisposalTask implements RetentionDisposalTask {
     private readonly retentionDays: number,
     private readonly deleteBefore: (
       tx: Prisma.TransactionClient,
-      cutoff: Date,
-      limit: number,
+      batch: AuthDisposalBatch,
     ) => Promise<DeletedCountRow[]>,
     private readonly oldestBasis: (
       tx: Prisma.TransactionClient,
@@ -39,7 +54,12 @@ class AuthRetentionDisposalTask implements RetentionDisposalTask {
   ) {}
 
   async disposeBatch({ tx, now, limit }: RetentionDisposalBatch): Promise<number> {
-    const [row] = await this.deleteBefore(tx, this.cutoff(now), limit);
+    const [row] = await this.deleteBefore(tx, {
+      cutoff: this.cutoff(now),
+      limit,
+      task: this.name,
+      now,
+    });
     return row?.deletedCount ?? 0;
   }
 
@@ -59,7 +79,7 @@ class AuthRetentionDisposalTask implements RetentionDisposalTask {
   }
 }
 
-/** The five auth disposal tasks, in the order the retention sweep runs them. */
+/** The auth disposal tasks, in the order the retention sweep runs them. */
 @Injectable()
 export class AuthRetentionDisposalTasks {
   readonly all: readonly RetentionDisposalTask[];
@@ -72,9 +92,9 @@ export class AuthRetentionDisposalTasks {
       new AuthRetentionDisposalTask(
         'auth-expired-session',
         settings.expiredSessionRetentionDays,
-        (tx, cutoff, limit) =>
+        (tx, { cutoff, limit, task, now }) =>
           tx.$queryRawTyped<pruneExpiredAuthSessions.Result>(
-            pruneExpiredAuthSessions(cutoff, limit),
+            pruneExpiredAuthSessions(cutoff, limit, task, now),
           ),
         async (tx, cutoff) => {
           const [expired, revoked] = await Promise.all([
@@ -95,9 +115,9 @@ export class AuthRetentionDisposalTasks {
       new AuthRetentionDisposalTask(
         'auth-verification-code',
         settings.verificationCodeRetentionDays,
-        (tx, cutoff, limit) =>
+        (tx, { cutoff, limit, task, now }) =>
           tx.$queryRawTyped<pruneExpiredVerificationCodes.Result>(
-            pruneExpiredVerificationCodes(cutoff, limit),
+            pruneExpiredVerificationCodes(cutoff, limit, task, now),
           ),
         async (tx, cutoff) => {
           const [expired, consumed] = await Promise.all([
@@ -118,9 +138,9 @@ export class AuthRetentionDisposalTasks {
       new AuthRetentionDisposalTask(
         'auth-verification-request-log',
         settings.verificationRequestLogRetentionDays,
-        (tx, cutoff, limit) =>
+        (tx, { cutoff, limit, task, now }) =>
           tx.$queryRawTyped<pruneOldVerificationCodeRequestLogs.Result>(
-            pruneOldVerificationCodeRequestLogs(cutoff, limit),
+            pruneOldVerificationCodeRequestLogs(cutoff, limit, task, now),
           ),
         async (tx, cutoff) => {
           const oldest = await tx.verificationCodeRequestLog.findFirst({
@@ -134,8 +154,10 @@ export class AuthRetentionDisposalTasks {
       new AuthRetentionDisposalTask(
         'auth-login-attempt',
         settings.loginAttemptRetentionDays,
-        (tx, cutoff, limit) =>
-          tx.$queryRawTyped<pruneOldLoginAttempts.Result>(pruneOldLoginAttempts(cutoff, limit)),
+        (tx, { cutoff, limit, task, now }) =>
+          tx.$queryRawTyped<pruneOldLoginAttempts.Result>(
+            pruneOldLoginAttempts(cutoff, limit, task, now),
+          ),
         async (tx, cutoff) => {
           const lockOver = { OR: [{ lockedUntil: null }, { lockedUntil: { lt: cutoff } }] };
           const [failed, cleared] = await Promise.all([
@@ -156,9 +178,9 @@ export class AuthRetentionDisposalTasks {
       new AuthRetentionDisposalTask(
         'auth-security-event',
         settings.securityEventRetentionDays,
-        (tx, cutoff, limit) =>
+        (tx, { cutoff, limit, task, now }) =>
           tx.$queryRawTyped<pruneOldAuthSecurityEvents.Result>(
-            pruneOldAuthSecurityEvents(cutoff, limit),
+            pruneOldAuthSecurityEvents(cutoff, limit, task, now),
           ),
         async (tx, cutoff) => {
           const oldest = await tx.authSecurityEvent.findFirst({
@@ -168,6 +190,12 @@ export class AuthRetentionDisposalTasks {
           });
           return [oldest?.createdAt];
         },
+      ),
+      new AuthRetentionDisposalTask(
+        'auth-verification-mail',
+        AUTH_VERIFICATION_MAIL_RETENTION_DAYS,
+        pruneAuthVerificationMailsBefore,
+        findOldestAuthVerificationMailBases,
       ),
     ];
   }

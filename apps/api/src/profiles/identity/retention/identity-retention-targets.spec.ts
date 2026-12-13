@@ -37,6 +37,8 @@ describe('identity retention target handlers', () => {
       createdAt: new Date('2026-05-12T00:00:00.000Z'),
     };
     const tx = {
+      // The vault hold locks its object row first.
+      $queryRawTyped: vi.fn().mockResolvedValue([{ id: 'vault-academic-1' }]),
       retainedIdentity: {
         findUnique: vi.fn().mockResolvedValue({
           holds: [
@@ -67,9 +69,12 @@ describe('identity retention target handlers', () => {
           vaultObjects.push(data);
           return Promise.resolve({ id: 'vault-academic-1' });
         }),
+        update: vi.fn().mockResolvedValue({ id: 'vault-academic-1' }),
       },
       retainedVaultObjectHold: {
+        findUnique: vi.fn().mockResolvedValue(null),
         upsert: vi.fn().mockResolvedValue({ id: 'hold-academic' }),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     };
     const job = {
@@ -119,6 +124,11 @@ describe('identity retention target handlers', () => {
       subjectRole: 'USER',
       keyPurpose: 'ACADEMIC_IDENTITY_AUDIT',
       keyVersion: 'academic-test-v1',
+    });
+    expect(tx.$queryRawTyped).toHaveBeenCalledTimes(1);
+    expect(tx.retainedVaultObject.update).toHaveBeenCalledWith({
+      where: { id: 'vault-academic-1' },
+      data: { disposeAfter: new Date('2026-05-18T00:00:00.000Z') },
     });
     expect(eventUpdates[0]).toMatchObject({
       retainedIdentityId: 'retained-1',

@@ -32,14 +32,17 @@ const FAILING_TASK = 'auth-login-attempt';
 const RETENTION_SWEEP_TASKS = [
   'thread-retention-activation',
   'archive-job-retry',
-  'retained-identity-disposal',
-  'retention-review-job-retry',
-  'retention-access-log-disposal',
+  'retained-vault-object',
+  'retained-identity-anchor',
+  'retention-case',
+  'retention-access-log',
+  'data-disposal-record',
   'auth-expired-session',
   'auth-verification-code',
   'auth-verification-request-log',
   'auth-login-attempt',
   'auth-security-event',
+  'auth-verification-mail',
 ] as const;
 
 type MetricSample = { labels: Record<string, string | number>; value: number };
@@ -55,7 +58,7 @@ function daysAgo(days: number) {
   return new Date(Date.now() - days * RETENTION_DAY_MS);
 }
 
-// D-RL5: one disposal task failing must not stop the others, and the alert names that task alone.
+// One disposal task failing must not stop the others, and the alert names that task alone.
 describe('retention sweep task isolation integration', () => {
   let sandbox: IntegrationDatabaseSandbox | null = null;
   let adminPrisma: PrismaClient | null = null;
@@ -171,7 +174,7 @@ describe('retention sweep task isolation integration', () => {
     expect(await adminPrisma.loginAttempt.count()).toBe(1);
   });
 
-  // D-RL5 acceptance records what one retention sweep run costs when nothing is due.
+  // Records what one retention sweep run costs when nothing is due.
   it('keeps an empty retention sweep run to a bounded number of queries', async () => {
     sandbox = await createIntegrationDatabaseSandbox('retention_sweep_empty_run');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();

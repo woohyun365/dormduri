@@ -283,7 +283,7 @@ curl "http://localhost:4000/api/dormitories?campus=CHUNCHEON&gender=M"
   않는다.
 - 공개 port:
   - auth 접근 port: `auth/auth.module.ts`, `auth/access/**`, `auth/application/auth-actor-context*`. 모든 module이 쓴다.
-  - retention 보존 참여 port: archive job 형식·전이 정책·payload, vault·keyring, 보존 case, hold 조회, cipher, review job 예약·형식, 처리기
+  - retention 보존 참여 port: archive job 형식·전이 정책·payload, vault·keyring, 보존 case, hold 조회, cipher, 처리기
     registry(`retention/composition/retention-target-handler.registry.ts`), `retention.module.ts`. 보존 archive에 넘기는 module(`chat`·
     `matches`·`season-participants`, 계정 module 안 `profiles`·`account-lifecycle`)이 쓰는 port다. 처리기는 각 owner module이 registry에 등록하고 retention은
     기능 module을 import하지 않는다.

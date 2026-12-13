@@ -12,6 +12,8 @@ import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifec
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const THREE_YEARS_MS = 365 * 3 * DAY_MS;
+// A normal withdrawal anchor is held for five days less one hour, so the 15-minute sweep removes it within five days.
+const ACCOUNT_DELETION_HOLD_MS = 5 * DAY_MS - 60 * 60 * 1_000;
 const FIVE_DAYS_MS = 5 * DAY_MS;
 
 type DeletionResponse = { state: string; deletedAt: string };
@@ -45,7 +47,7 @@ describe('account deletion retention integration', () => {
   ) {
     const deletedAt = new Date(deletion.deletedAt).getTime();
     const holdUntil = new Date(
-      deletedAt + (reason === 'ACCOUNT_DELETION' ? FIVE_DAYS_MS : THREE_YEARS_MS),
+      deletedAt + (reason === 'ACCOUNT_DELETION' ? ACCOUNT_DELETION_HOLD_MS : THREE_YEARS_MS),
     ).toISOString();
     const retainedIdentity = await fixture.adminPrisma.retainedIdentity.findUniqueOrThrow({
       where: { originalUserId: userId },
@@ -204,14 +206,14 @@ describe('account deletion retention integration', () => {
 
       const sixDaysLater = new Date(new Date(deletion.deletedAt).getTime() + 6 * DAY_MS);
       const sweepResult = await fixture.retentionSweepScheduler.runSweep(sixDaysLater);
-      expect(sweepResult.results['retained-identity-disposal']?.processedCount).toBe(0);
+      expect(sweepResult.results['retained-identity-anchor']?.disposedCount).toBe(0);
       await expect(
         fixture.adminPrisma.retainedIdentity.findUniqueOrThrow({
           where: { id: retainedIdentity.id },
         }),
       ).resolves.toMatchObject({
         originalUserId: 'user-reported',
-        retentionDisposedAt: null,
+        disposeAfter: new Date(new Date(deletion.deletedAt).getTime() + THREE_YEARS_MS),
       });
     },
   );
@@ -395,7 +397,9 @@ describe('account deletion retention integration', () => {
     });
     expect(retainedIdentityHold.retentionCase.reason).toBe('ACCOUNT_DELETION');
     expect(retainedIdentityHold.holdUntil?.toISOString()).toBe(
-      new Date(new Date(requestDeleteBody.deletedAt).getTime() + FIVE_DAYS_MS).toISOString(),
+      new Date(
+        new Date(requestDeleteBody.deletedAt).getTime() + ACCOUNT_DELETION_HOLD_MS,
+      ).toISOString(),
     );
 
     const nicknameEvent =
@@ -436,36 +440,65 @@ describe('account deletion retention integration', () => {
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(401);
 
-    const sixDaysLater = new Date(
-      new Date(requestDeleteBody.deletedAt).getTime() + 6 * 24 * 60 * 60 * 1_000,
-    );
-    const sweepResult = await fixture.retentionSweepScheduler.runSweep(sixDaysLater);
+    // One sweep at five days after the withdrawal moves the archive values to the vault and removes them with the
+    // anchor; nothing tied to the account stays in the retention tables.
+    const fiveDaysLater = new Date(new Date(requestDeleteBody.deletedAt).getTime() + FIVE_DAYS_MS);
+    const sweepResult = await fixture.retentionSweepScheduler.runSweep(fiveDaysLater);
+    expect(sweepResult.failedTasks).toEqual([]);
     expect(sweepResult.results['archive-job-retry']?.succeededCount).toBeGreaterThanOrEqual(1);
-    // The anchor, the nickname event and the session copy.
-    expect(sweepResult.results['retained-identity-disposal']?.processedCount).toBe(3);
+    // The nickname event and the session copy, then the anchor with its succeeded archive jobs.
+    expect(sweepResult.results['retained-vault-object']?.disposedCount).toBe(2);
+    expect(sweepResult.results['retained-identity-anchor']?.disposedCount).toBe(1);
 
-    const disposedIdentity = await fixture.adminPrisma.retainedIdentity.findUniqueOrThrow({
-      where: { id: retainedIdentity.id },
+    // Every retention table, read by the account id and by the anchor id.
+    const anchorId = retainedIdentity.id;
+    const userCase = {
+      OR: [
+        { triggerUserId: 'user-c' },
+        { triggerRetainedIdentityId: anchorId },
+        { sourceId: 'user-c' },
+      ],
+    };
+    const userVaultObject = {
+      OR: [{ subjectUserId: 'user-c' }, { subjectRetainedIdentityId: anchorId }],
+    };
+    const admin = fixture.adminPrisma;
+    await expect(
+      Promise.all([
+        admin.retainedIdentity.count({
+          where: { OR: [{ id: anchorId }, { originalUserId: 'user-c' }] },
+        }),
+        admin.retainedIdentityHold.count({
+          where: { OR: [{ retainedIdentityId: anchorId }, { retentionCase: userCase }] },
+        }),
+        admin.retentionCase.count({ where: userCase }),
+        admin.retainedVaultObject.count({ where: userVaultObject }),
+        admin.retainedVaultObjectHold.count({
+          where: {
+            OR: [{ retainedVaultObject: userVaultObject }, { retentionCase: userCase }],
+          },
+        }),
+        admin.retentionAccessLog.count({ where: { retainedIdentityId: anchorId } }),
+        admin.archiveJob.count({
+          where: {
+            OR: [
+              { id: { in: archiveJobs.map((job) => job.id) } },
+              { userId: 'user-c' },
+              { retainedIdentityId: anchorId },
+            ],
+          },
+        }),
+      ]),
+    ).resolves.toEqual([0, 0, 0, 0, 0, 0, 0]);
+    const disposalRecords = await fixture.adminPrisma.dataDisposalRecord.findMany({
+      where: { task: { in: ['retained-vault-object', 'retained-identity-anchor'] } },
+      orderBy: { task: 'asc' },
+      select: { task: true, deletedCount: true },
     });
-    expect(disposedIdentity.originalUserId).toBeNull();
-    expect(disposedIdentity.emailHash).toBeNull();
-    expect(disposedIdentity.encryptedIdentifierPayload).toBeNull();
-    expect(disposedIdentity.identifierKeyVersion).toBeNull();
-    expect(disposedIdentity.retentionDisposalReason).toBe('RETENTION_HOLD_EXPIRED');
-
-    const disposalLog = await fixture.adminPrisma.retentionAccessLog.findFirst({
-      where: {
-        retainedIdentityId: retainedIdentity.id,
-        targetType: 'IDENTITY_ANCHOR',
-        result: 'DISPOSED',
-      },
-    });
-    expect(disposalLog).not.toBeNull();
-
-    const completedArchiveJobs = await fixture.adminPrisma.archiveJob.findMany({
-      where: { retainedIdentityId: retainedIdentity.id },
-    });
-    expect(completedArchiveJobs.every((job) => job.status === 'SUCCEEDED')).toBe(true);
+    expect(disposalRecords).toEqual([
+      { task: 'retained-identity-anchor', deletedCount: 1 },
+      { task: 'retained-vault-object', deletedCount: 2 },
+    ]);
   });
 
   it('정상 계정 삭제는 season profile history retention snapshot을 자동 생성하지 않는다', async () => {

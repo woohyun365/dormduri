@@ -313,7 +313,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       });
     });
 
-    it('runtime LOGIN user는 보안·신고·차단·상태 전이 기록을 더하고 읽기만 한다(D-RL6)', async () => {
+    it('runtime LOGIN user는 보안·신고·차단·상태 전이 기록을 더하고 읽기만 한다', async () => {
       await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
         for (const name of [
           'AuthSecurityEvent',
@@ -342,7 +342,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       });
     });
 
-    it('worker LOGIN user는 파기를 시작하는 table만 지우고 딸린 행은 cascade로 함께 지워지며 본문 열은 읽지 못한다(D-RL6)', async () => {
+    it('worker LOGIN user는 파기를 시작하는 table만 지우고 딸린 행은 cascade로 함께 지워지며 본문 열은 읽지 못한다', async () => {
       const userId = randomUUID();
       const notificationId = `notification-${randomUUID()}`;
       await admin.query(

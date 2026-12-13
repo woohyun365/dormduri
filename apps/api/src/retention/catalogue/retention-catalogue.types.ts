@@ -87,15 +87,18 @@ export type RetentionBasis =
 export type RetentionTaskName =
   | 'retained-identity-anchor'
   | 'retained-vault-object'
+  | 'retention-case'
   | 'retention-access-log'
+  | 'data-disposal-record'
   | 'auth-expired-session'
   | 'auth-verification-code'
   | 'auth-verification-request-log'
   | 'auth-login-attempt'
-  | 'auth-security-event';
+  | 'auth-security-event'
+  | 'auth-verification-mail';
 
 /** Work issues of the disposal code that does not exist yet. */
-export type RetentionWorkIssue = 1218 | 1219 | 1220;
+export type RetentionWorkIssue = 1219 | 1220;
 
 interface RetentionGrantNeed {
   readonly role: RetentionDatabaseRole;

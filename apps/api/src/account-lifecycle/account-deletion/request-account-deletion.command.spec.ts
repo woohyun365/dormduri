@@ -59,6 +59,7 @@ function makeDeps(
     seasonContext?: ReturnType<typeof makeSeasonContext> | null;
     precheckParticipant?: ReturnType<typeof makeDraftParticipant> | null;
     credentialMissing?: boolean;
+    profileBasicsMissing?: boolean;
     tx?: unknown;
   } = {},
 ) {
@@ -78,6 +79,7 @@ function makeDeps(
           campus: 'CHUNCHEON',
           passwordHash,
           deletedAt: options.deletedAt ?? null,
+          ...(options.profileBasicsMissing ? { profileBasics: null } : {}),
         }),
       ),
     },
@@ -155,6 +157,8 @@ function makeAcceptedPathTx(
         }),
       update: vi.fn().mockResolvedValue({ id: 'user-1' }),
     },
+    // The retention hold function locks the retained identity row before it places the hold.
+    $queryRawTyped: vi.fn().mockResolvedValue([{ id: 'retained-1' }]),
     userPasswordCredential: {
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -169,13 +173,16 @@ function makeAcceptedPathTx(
         displayLabel: '탈퇴한 사용자',
         deletedAt: NOW,
       }),
+      update: vi.fn().mockResolvedValue({ id: 'retained-1' }),
     },
     retentionCase: {
       findFirst: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue({ id: 'case-1' }),
     },
     retainedIdentityHold: {
+      findUnique: vi.fn().mockResolvedValue(null),
       upsert: vi.fn().mockResolvedValue({ id: 'hold-1' }),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     seasonParticipantProfileHistory: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -206,6 +213,12 @@ function makeAcceptedPathTx(
     },
     userAcademicIdentityChangeAllowance: {
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    userProfileBasics: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    userDismissedNotice: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 2 }),
     },
     seasonParticipantProfile: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -261,10 +274,11 @@ describe('createRequestAccountDeletionCommand', () => {
     expect(retentionWorkerPrisma.runSerializableTransaction).not.toHaveBeenCalled();
   });
 
-  it('같은 사용자의 앞 탈퇴가 commit되어 자격 증명이 없으면 자격 증명을 계정 행보다 먼저 읽어 ACCOUNT_ALREADY_DELETED로 거부한다', async () => {
+  it('같은 사용자의 앞 탈퇴가 commit되어 자격 증명과 기본 정보 행이 없으면 자격 증명을 계정 행보다 먼저 읽어 ACCOUNT_ALREADY_DELETED로 거부한다', async () => {
     const { command, prisma, retentionWorkerPrisma } = makeDeps({
       deletedAt: NOW,
       credentialMissing: true,
+      profileBasicsMissing: true,
     });
 
     await expect(
@@ -469,6 +483,12 @@ describe('createRequestAccountDeletionCommand', () => {
       where: { userId: 'user-1' },
     });
     expect(tx.userAcademicIdentityChangeAllowance.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+    });
+    expect(tx.userProfileBasics.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+    });
+    expect(tx.userDismissedNotice.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'user-1' },
     });
 

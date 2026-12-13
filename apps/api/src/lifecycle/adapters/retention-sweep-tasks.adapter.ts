@@ -14,29 +14,24 @@ function step<TName extends keyof RetentionSweepStepResults>(
 }
 
 /**
- * The retention sweep in run order: archive jobs first, then the disposal tasks the data owners hand over.
- * Retention core runs every one of them with its retention_worker connection.
+ * The retention sweep in run order: archive jobs first, then retention core's disposal tasks, then the tasks the
+ * other data owners hand over. Retention core runs every one of them with its retention_worker connection.
  */
 export function buildRetentionSweepTasks(
   retentionSweep: RetentionSweepPort,
-  disposalTasks: readonly RetentionDisposalTask[],
+  ownerDisposalTasks: readonly RetentionDisposalTask[],
 ): SweepTask<RetentionSweepTaskName>[] {
   return [
     step('thread-retention-activation', (now) =>
       retentionSweep.activateThreadRetentionJobsForArchivedThreads(now),
     ),
     step('archive-job-retry', (now) => retentionSweep.retryDueDeletionArchiveJobs(now)),
-    step('retained-identity-disposal', (now) =>
-      retentionSweep.disposeExpiredRetainedIdentities(now),
+    ...[...retentionSweep.disposalTasks, ...ownerDisposalTasks].map(
+      (task): SweepTask<RetentionSweepTaskName> => ({
+        name: task.name,
+        run: (now, runDeadlineMs) => retentionSweep.runDisposalTask(task, now, runDeadlineMs),
+        observeDisabled: (now) => retentionSweep.observeDisposalTask(task, now),
+      }),
     ),
-    step('retention-review-job-retry', (now) => retentionSweep.retryDueRetentionReviewJobs(now)),
-    step('retention-access-log-disposal', (now) =>
-      retentionSweep.disposeDueRetentionAccessLogs(now),
-    ),
-    ...disposalTasks.map((task): SweepTask<RetentionSweepTaskName> => ({
-      name: task.name,
-      run: (now, runDeadlineMs) => retentionSweep.runDisposalTask(task, now, runDeadlineMs),
-      observeDisabled: (now) => retentionSweep.observeDisposalTask(task, now),
-    })),
   ];
 }

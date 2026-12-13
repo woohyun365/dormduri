@@ -11,8 +11,7 @@ import type {
 } from './retained-identity.types.js';
 
 export async function discloseRetainedIdentityIdentifiers(
-  prisma: Pick<PrismaService, 'retainedIdentity' | 'retentionAccessLog'> &
-    Partial<Pick<PrismaService, 'retentionReviewJob'>>,
+  prisma: Pick<PrismaService, 'retainedIdentity' | 'retentionAccessLog'>,
   input: RetainedIdentityDisclosureInput,
   options: RetainedIdentityOwnerOptions = {},
 ): Promise<RetainedIdentityDisclosure> {
@@ -24,10 +23,10 @@ export async function discloseRetainedIdentityIdentifiers(
     select: {
       id: true,
       encryptedIdentifierPayload: true,
-      retentionDisposedAt: true,
     },
   });
 
+  // A disposed anchor is deleted, so it is not found either.
   if (!retainedIdentity) {
     throw new Error('[retained-identity-owner] retained identity not found');
   }
@@ -40,16 +39,6 @@ export async function discloseRetainedIdentityIdentifiers(
     purpose: input.purpose,
     createdAt: now,
   };
-
-  if (retainedIdentity.retentionDisposedAt) {
-    await createRetentionAccessLog(prisma, {
-      ...deniedLogInput,
-      targetType: 'IDENTITY_ANCHOR',
-      result: 'DENIED',
-      disclosedFields: [],
-    });
-    throw new Error('[retained-identity-owner] retained identity identifiers disposed');
-  }
 
   const cipher = resolveRetainedIdentityCipher(options.identifierCipher);
   if (!cipher || !retainedIdentity.encryptedIdentifierPayload) {

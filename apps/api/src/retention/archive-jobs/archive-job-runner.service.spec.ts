@@ -38,7 +38,7 @@ describe('archive job owner', () => {
       manualReviewRequired: job.manualReviewRequired ?? false,
       payload: {
         schemaVersion: 1,
-        identityReviewAfter: '2028-05-12T00:00:00.000Z',
+        deletedAt: '2026-05-12T00:00:00.000Z',
       },
     };
 

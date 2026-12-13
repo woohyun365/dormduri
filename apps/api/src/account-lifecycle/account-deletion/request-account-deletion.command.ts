@@ -21,6 +21,7 @@ import {
 import {
   applyDisplayIdentityDeletionTombstoneTx,
   deleteAcademicIdentityForDeletedUserTx,
+  deleteProfileBasicsAndDismissedNoticesForDeletedUserTx,
   findAccountDeletionCurrentParticipant,
   findAccountDeletionTransactionUser,
   findAccountDeletionUser,
@@ -58,6 +59,9 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
       assertAccountIsNotDeleted(user);
       if (user.passwordHash === null) {
         throw new Error('[UserDeletionOwner] user password credential row is required');
+      }
+      if (user.campus === null) {
+        throw new Error('[UserDeletionOwner] user profile basics row is required');
       }
 
       const passwordMatches = await deps.passwordVerifier.verifyAccountPassword(
@@ -150,6 +154,7 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
           changedAt: now,
         });
         await deleteAcademicIdentityForDeletedUserTx(tx, txUser.id);
+        await deleteProfileBasicsAndDismissedNoticesForDeletedUserTx(tx, txUser.id);
         await minimizeSeasonParticipantProfilesForDeletedUserTx(tx, {
           userId: txUser.id,
           retained,

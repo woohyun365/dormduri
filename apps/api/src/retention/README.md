@@ -1,6 +1,6 @@
 # Retention API module architecture
 
-이 문서는 `apps/api/src/retention`의 server-side RRPD retention boundary map이다. Retention은 삭제·비식별화 이후에도 제한된 목적과 기간 안에서 보존해야 하는 payload, disclosure, access log, review/disposal job과 기한이 지난 행을 지우는 retention sweep의 실행을 다룬다.
+이 문서는 `apps/api/src/retention`의 server-side RRPD retention boundary map이다. Retention은 삭제·비식별화 이후에도 제한된 목적과 기간 안에서 보존해야 하는 payload, disclosure, access log, archive job과 기한이 지난 행을 지우는 retention sweep의 실행을 다룬다.
 
 ## Public boundary
 
@@ -8,12 +8,12 @@
 아래에 명시한 함수/registry로 협업한다. 이 협업을 임의 vault/disclosure 접근 권한으로 확대하지 않는다.
 
 - `RetentionModule`: retention sweep/observability provider wiring의 module surface다. 현재 Nest export는 아래 port와 처리기 registry다.
-- `RETENTION_SWEEP_PORT`: lifecycle module이 조립하는 retention sweep이 archive/review job과 파기 작업을 실행할 때 사용하는 narrow surface다. 이 port 뒤의 `application/retention-sweep.service.ts`가 탈퇴 transaction 밖에서 `retention_worker` 연결을 쥐는 유일한 자리이고, 파기 작업에는 batch transaction만 넘긴다. Archive job gauge·alert snapshot도 이 port(`emitSweepSnapshot`)로 내고 observability provider는 export하지 않는다.
+- `RETENTION_SWEEP_PORT`: lifecycle module이 조립하는 retention sweep이 archive job과 파기 작업을 실행할 때 사용하는 narrow surface다. 이 port 뒤의 `application/retention-sweep.service.ts`가 탈퇴 transaction 밖에서 `retention_worker` 연결을 쥐는 유일한 자리이고, 파기 작업에는 batch transaction만 넘긴다. Archive job gauge·alert snapshot도 이 port(`emitSweepSnapshot`)로 내고 observability provider는 export하지 않는다.
 - 보존 목록 contract(`catalogue/`): model마다와 DB 밖 자리마다 개인정보 여부, 정책 행(`docs/policies/data-retention.md`), 처리방침 보유기간 표의 행 이름, 기준 열과 기간, 행동(비식별·삭제·보관소 이동·부모와 함께 삭제), 실행 작업과 DB role, 예외를 담은 보존 목록과 기간 상수(`retention-periods.ts`)다. `src/`의 다른 파일을 import하지 않는 순수 data라 모든 module이 import하고, 정리 설정 기본값과 파기 작업은 기간을 여기서 읽는다. 아직 지우는 code가 없는 규칙은 작업 이슈 번호와 첫 기한 사건을 적는다.
 - 파기 작업 contract(`disposal/retention-disposal-task.ts`): 보존 목록의 실행 작업 가운데 `sweep-task`의 모양이다. 행을 소유한 module이 작업 이름, 기한이 지난 행을 `limit`까지 지우는 batch, 지우는 조건과 같은 조건의 가장 오래된 기한 조회를 구현하고, 받은 transaction(`tx`)과 DB 시각(`now`)만 쓴다. Prisma type만 import하는 순수 type이라 보존 목록 contract와 함께 보존 contract로 모든 module이 import한다.
-- `RetentionTargetHandlerRegistry`(`composition/retention-target-handler.registry.ts`): 원천 owner module이 자기 archive·review 처리기를 bootstrap 때 등록하는 DI provider다. Archive dispatch(`archive-jobs/targets/archive-target-handlers.ts`)와 review runner는 등록된 처리기로 넘기기만 하고, retention은 기능 module을 import하지 않는다.
-- 보존 참여 port: 보존 archive에 넘기는 module(`chat`·`matches`·`season-participants`, 계정 module 안 `profiles`·`account-lifecycle`)만 retention에서 archive job 형식·전이 정책·payload(`archive-jobs/archive-job.types.ts`·`archive-job-transition.policy.ts`·`archive-job.payload.ts`), vault·keyring(`vault/retained-vault.service.ts`·`retained-vault-keyring.ts`), 보존 case(`vault/retention-case.repository.ts`), hold 조회(`retained-identities/retained-identity-hold.query.ts`), cipher(`crypto/retention-cipher.ts`), review job 예약·형식(`review-jobs/schedule-chat-identity-link-review-job.command.ts`·`retention-review-job.types.ts`), 처리기 registry와 `retention.module.ts`를 import한다. 나머지 기능·공용 module과 아래 계정 module(`accounts`·`auth`)은 retention에서 보존 contract(`catalogue/`·`disposal/`)만 import한다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 retention을 import할 수 있어 계정 삭제가 아래 snapshot·archive job 생성 함수와 hold 결정 정책을 쓰고, 보존 payload disclosure(이름에 `disclosure`가 든 파일, `disclose*` 함수)는 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙). Domain-owned archive handler는 이 함수들에 caller transaction을 전달한다.
-- 계정 삭제는 retained identity snapshot과 archive-job 생성 함수를 worker transaction에서 호출한다. Source-owner identity-link review와 report reference append의 제한은 [데이터 소유권 계약](../../../../docs/architecture/backend/domain-data-ownership.md)을 따른다.
+- `RetentionTargetHandlerRegistry`(`composition/retention-target-handler.registry.ts`): 원천 owner module이 자기 archive 처리기를 bootstrap 때 등록하는 DI provider다. Archive dispatch(`archive-jobs/targets/archive-target-handlers.ts`)는 등록된 처리기로 넘기기만 하고, retention은 기능 module을 import하지 않는다.
+- 보존 참여 port: 보존 archive에 넘기는 module(`chat`·`matches`·`season-participants`, 계정 module 안 `profiles`·`account-lifecycle`)만 retention에서 archive job 형식·전이 정책·payload(`archive-jobs/archive-job.types.ts`·`archive-job-transition.policy.ts`·`archive-job.payload.ts`), vault·keyring(`vault/retained-vault.service.ts`·`retained-vault-keyring.ts`), 보존 case(`vault/retention-case.repository.ts`), hold 조회(`retained-identities/retained-identity-hold.query.ts`), cipher(`crypto/retention-cipher.ts`), 처리기 registry와 `retention.module.ts`를 import한다. 나머지 기능·공용 module과 아래 계정 module(`accounts`·`auth`)은 retention에서 보존 contract(`catalogue/`·`disposal/`)만 import한다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 retention을 import할 수 있어 계정 삭제가 아래 snapshot·archive job 생성 함수와 hold 결정 정책을 쓰고, 보존 payload disclosure(이름에 `disclosure`가 든 파일, `disclose*` 함수)는 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙). Domain-owned archive handler는 이 함수들에 caller transaction을 전달한다.
+- 계정 삭제는 retained identity snapshot과 archive-job 생성 함수를 worker transaction에서 호출한다. Report reference append의 제한은 [데이터 소유권 계약](../../../../docs/architecture/backend/domain-data-ownership.md)을 따른다.
 - Vault/disclosure용 별도 DI port는 현재 없다. Disclosure 함수의 존재는 BackOffice API 연결이나 운영 release readiness를 뜻하지 않는다.
 - `RetentionWorkerPrismaService`와 `RetentionDisclosurePrismaService`: DB credential boundary다. 일반 API runtime credential은 RRPD raw payload/identifier payload를 직접 읽거나 쓰는 owner가 아니다.
 
@@ -21,12 +21,11 @@
 
 - `catalogue/`: 보존 목록과 기간 상수(보존 목록 contract). Nest provider·Prisma 실행 code를 두지 않는다.
 - `disposal/`: 파기 작업 contract. 작업 구현은 행을 소유한 module에 두고 여기는 type만 둔다.
-- `application/`: lifecycle/backoffice/domain composition이 사용하는 public use-case service와 port definition, 파기 작업의 batch 반복·시간 상한·statement timeout을 맡는 `retention-disposal-runner.ts`. Product read/write API facade bucket을 두지 않는다.
+- `application/`: lifecycle/backoffice/domain composition이 사용하는 public use-case service와 port definition, 파기 작업의 batch 반복·시간 상한·statement timeout을 맡는 `retention-disposal-runner.ts`, 보존 core 자신의 파기 작업(`retention-core-disposal.tasks.ts`: 보관 객체·anchor·보존 case·열람 기록·파기 기록). Product read/write API facade bucket을 두지 않는다.
 - `archive-jobs/`: `ArchiveJob` queue claim, retry, manual-review transition, 등록된 처리기로 넘기는 dispatch. Target별 source row semantics는 handler owner domain에 둔다.
-- `retained-identities/`: 삭제 계정 identifier anchor decision, snapshot, disclosure, disposal, metadata validation. User-facing display identity owner가 아니다.
-- `vault/`: `RetentionCase`, `RetainedVaultObject`, hold, payload retain/disclose/dispose, payload codec, vault keyring owner.
-- `access-logs/`: retained identity/vault disclosure 접근 로그 생성과 disposal scheduling owner.
-- `review-jobs/`: due review retry와 retention 자신의 access log disposal review. Chat identity-link review는 chat이 등록한 처리기가 한다.
+- `retained-identities/`: 삭제 계정 identifier anchor decision, snapshot, disclosure, metadata validation. User-facing display identity owner가 아니다.
+- `vault/`: `RetentionCase`, `RetainedVaultObject`, hold와 `disposeAfter` 계산(`retention-holds.ts`), payload retain/disclose, payload codec, vault keyring owner.
+- `access-logs/`: retained identity/vault disclosure 접근 로그 생성(만들 때 3년 뒤 파기 기한을 적음) owner.
 - `crypto/`: retention payload encryption helper와 payload envelope format. Production key custody adapter는 이 boundary의 adapter로 붙는다.
 - `observability/`: Prometheus definition, archive job backlog snapshot, sweep emission mapping, 파기 작업별 metric recorder와 alert candidate signal을 함께 소유한다. Retained payload 원문을 로그/metric에 넣지 않는다.
 - `composition/`: RetentionModule provider/export/token과 처리기 registry의 source of truth. Module decorator에서 긴 provider list를 직접 소유하지 않는다.
@@ -34,12 +33,12 @@
 
 ## Domain-owned archive handlers
 
-Retention core는 queue/case/vault/access-log/review/disclosure boundary를 소유한다. Source row의 의미와 redaction/tombstone/minimization 규칙은 원래 domain handler가 소유하고, 각 owner module의 등록 provider가 `RetentionTargetHandlerRegistry`에 등록한다.
+Retention core는 queue/case/vault/access-log/disclosure boundary를 소유한다. Source row의 의미와 redaction/tombstone/minimization 규칙은 원래 domain handler가 소유하고, 각 owner module의 등록 provider가 `RetentionTargetHandlerRegistry`에 등록한다.
 
 - profiles identity: `profiles/identity/retention/nickname-audit-archive.handler.ts`, `profiles/identity/retention/academic-identity-audit-archive.handler.ts`, 등록 `profiles/identity/retention/identity-retention-targets.ts`.
 - season-participants: `season-participants/retention/season-profile-history-archive.handler.ts`, 등록 `season-participants/retention/season-participant-retention-targets.ts`.
 - matches: `matches/history/retention/match-history-archive.handler.ts`, 등록 `matches/history/retention/match-retention-targets.ts`.
-- chat: `chat/retention/thread-retention-archive.handler.ts`, `chat/retention/conversation-retained-body.service.ts`, archive와 identity-link review 등록 `chat/retention/chat-retention-targets.ts`.
+- chat: `chat/retention/thread-retention-archive.handler.ts`, `chat/retention/conversation-retained-body.service.ts`, archive 등록 `chat/retention/chat-retention-targets.ts`.
 - account-lifecycle: 탈퇴한 회원의 세션·보안 기록 `account-lifecycle/retention/auth-security-record-archive.handler.ts`, 등록 `account-lifecycle/retention/account-lifecycle-retention-targets.ts`.
 
 이 구분은 같은 용어가 domain마다 다른 bounded context를 가질 수 있기 때문이다. Retention root가 chat/matches/profiles/season-participants/account-lifecycle의 policy와 write semantics를 흡수하지 않는다.
@@ -85,15 +84,12 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
   - 기본 batch size는 `50`, 최대값은 `100`이다.
   - claim lease 기본값은 `5분`이며, claim 시 `nextRunAt`을 lease 만료 시각으로 이동해 다른 worker의 즉시 중복 처리를 막는다.
   - owner code는 `archive-jobs/archive-job.repository.ts`와 `archive-jobs/archive-job-runner.service.ts`다.
-- `RetentionReviewJob` due processing은 `packages/database/prisma/sql/claimRetentionReviewJobs.sql`의 TypedSQL `FOR UPDATE SKIP LOCKED` query로 bounded claim한다.
-  - 기본 batch size는 `50`, 최대값은 `100`, claim lease 기본값은 `5분`이다.
-  - owner code는 `review-jobs/retention-review-job-runner.service.ts`다.
-- `RetentionAccessLog` disposal은 `packages/database/prisma/sql/disposeDueRetentionAccessLogs.sql`의 TypedSQL CTE update로 due rows를 bounded/minimized 처리한다.
-  - 기본 disposal batch size는 `100`, 최대값은 `500`이다.
-  - access log disposal은 raw retained payload를 읽지 않고 metadata field만 최소화한다.
-- `RetainedIdentity`와 `RetainedVaultObject` disposal은 bounded Prisma scan + conditional `updateMany`로 idempotent하게 처리한다.
-  - 기본 disposal batch size는 `100`, 최대값은 `500`이다.
-  - schema에 별도 claim column이 없으므로 duplicate worker race는 conditional update count로 흡수한다.
+- 보존 core 파기 문장(`disposeDueRetainedVaultObjects.sql`·`disposeDueRetainedIdentities.sql`·`disposeOrphanRetentionCases.sql`·`disposeDueRetentionAccessLogs.sql`·`disposeOldDataDisposalRecords.sql`)은 기한이 지난 행을 `FOR UPDATE SKIP LOCKED`로 batch만큼 골라(case는 아래처럼 앞 문장이 골라 잠그고, 고치는 일이 없는 열람 기록은 잠그지 않는다) 지우고, 같은 문장이 작업·날짜(KST)별 `DataDisposalRecord` 행에 지운 건수·batch 수·가장 오래된 기준 시각을 더한다. 둘 중 하나만 남지 않는다.
+  - anchor·보관 객체는 `disposeAfter`가 지난 행을 지운다. hold는 대상과 함께 cascade로 지워지고, anchor 파기는 성공한 `ArchiveJob`을 함께 지운다. 끝나지 않은 job은 남아 anchor 연결만 빠진다.
+  - `disposeAfter`는 풀리지 않은 hold의 `holdUntil` 가운데 가장 늦은 때다. 끝없는 hold가 하나라도 있으면 null(지우지 않음)이고, 남은 hold가 없으면 지금이다. hold를 쓰는 code는 `vault/retention-holds.ts`의 `placeRetentionHoldTx` 하나이고, 대상 행을 `FOR NO KEY UPDATE`로 잠근 뒤 같은 transaction에서 값을 다시 계산한다. 파기 문장은 잠긴 행을 건너뛰고, 파기가 먼저 가져간 행은 잠금 조회가 비어 hold 쓰기가 실패한다.
+  - 보존 case는 가리키는 hold도 신고도 없으면 지운다. 기존 case에 hold를 더하는 code는 그 case를 먼저 잠그고(`lockRetentionCaseRow.sql`), 이미 지워졌으면 새 case를 연다. case 작업은 고르는 문장(`lockOrphanRetentionCases.sql`)이 batch를 먼저 잠그고, 같은 transaction의 파기 문장이 잠근 case를 새 snapshot으로 다시 확인해 지운다. 잠금만으로는 고르는 문장이 그 사이 commit된 hold를 다시 읽지 않으므로, 이 두 단계가 막 생긴 hold를 case와 함께 지우지 않게 한다.
+  - `RetentionAccessLog`는 만들 때 3년 뒤 파기 기한(`logRetentionHoldUntil`)을 적고, 기한이 지나면 행을 지운다. 파기 문장은 retained payload를 읽지 않고 기한·key 열로만 지운다. 열람 기록은 쓴 뒤 고치지 않고 `retention_worker`에 UPDATE 권한이 없어(행 잠금에 필요) batch를 잠그지 않으며, 두 실행이 겹치지 않는 것은 sweep 실행 gate가 맡는다.
+  - `DataDisposalRecord`는 KST 날짜로 3년이 지나면 같은 방식으로 지운다.
 - 파기 작업(`disposal/` contract)은 `application/retention-disposal-runner.ts`가 batch마다 `retention_worker` transaction을 열어 실행한다.
   - batch는 `500`행, batch transaction 안에서만 statement timeout `10초`(`packages/database/prisma/sql/setTransactionStatementTimeout.sql`)를 건다.
   - 한 작업은 지울 행이 없어지거나 `10초`가 지나거나 run 상한(`120초`)에 닿을 때까지 batch를 되풀이한다.
@@ -118,8 +114,8 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 - 보존 목록 대조는 `apps/api/test/architecture/domains/retention-catalogue.spec.ts`가 소유한다: schema model 전수와 cascade 관계, 실행 role의 grant, 기준 열로 시작하는 index(예외는 이유), 정책 행 양방향, 처리방침 행 이름, 지우는 code가 아직 없는 규칙과 작업 이슈, contract의 순수성. 새 table·열을 더하면 같은 변경에서 목록 행을 더한다.
 - Product domain은 보존 참여 port 밖(payload parser/codec, retained identity disclosure 등)을 import하지 않는다.
 - Lifecycle은 retention observability provider를 주입받지 않고 `RetentionModule`의 `RETENTION_SWEEP_PORT`만 주입받는다.
-- Retention sweep의 archive/review job과 파기 작업 실행은 retention sweep port로 수렴한다. `RetentionWorkerPrismaService`를 주입받는 production code는 DB 연결 owner(`platform/database/`), `application/retention-sweep.service.ts`, 계정 삭제의 service·command뿐이다.
-- Retention root production file은 `retention.module.ts`만 둔다. Observability, archive/review/access-log/disclosure/vault 책임은 각 owning slice 내부에 둔다.
+- Retention sweep의 archive job과 파기 작업 실행은 retention sweep port로 수렴한다. `RetentionWorkerPrismaService`를 주입받는 production code는 DB 연결 owner(`platform/database/`), `application/retention-sweep.service.ts`, 계정 삭제의 service·command뿐이다.
+- Retention root production file은 `retention.module.ts`만 둔다. Observability, archive/access-log/disclosure/vault 책임은 각 owning slice 내부에 둔다.
 
 ## Where to change retention behavior
 
@@ -132,18 +128,16 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 - Retained identity snapshot transaction: `retained-identities/create-retained-identity-snapshot.command.ts`.
 - Retained identity metadata validation: `retained-identities/retained-identity-metadata.validator.ts`.
 - Retained identity identifier cipher/env key lookup: `retained-identities/retained-identity-cipher.ts`.
-- Retained identity disclosure/disposal behavior: `retained-identities/retained-identity-disclosure.service.ts`, `retained-identities/retained-identity-disposal.service.ts`.
-- Retained vault retain/disclose/dispose and payload codec: `vault/`.
-- Retention case/hold updates: `vault/retention-case.repository.ts` and `vault/retained-vault.service.ts`.
+- Retained identity disclosure behavior: `retained-identities/retained-identity-disclosure.service.ts`.
+- Retained vault retain/disclose and payload codec: `vault/`.
+- Retention case/hold updates: `vault/retention-case.repository.ts`, hold와 `disposeAfter`는 `vault/retention-holds.ts`.
 - Retained vault keyring/env key lookup: `vault/retained-vault-keyring.ts`. 용도별 key env(`RETENTION_VAULT_<용도>_ENCRYPTION_KEY_BASE64`·`_KEY_VERSION`)는 `config/retention.env.ts`가 선언하고 encryption key는 production 필수다. 코드가 쓰는 용도와 env schema·배포 계약의 일치는 `apps/api/test/operations/platform/retention-vault-key-contract.spec.ts`가 본다.
 - Retained vault payload parser/codec rules: `vault/retained-vault-payload-codecs.ts`.
-- Retained vault retain/disclose/dispose behavior: `vault/retained-vault.service.ts`.
+- Retained vault retain/disclose behavior: `vault/retained-vault.service.ts`.
 - Retention payload encryption envelope: `crypto/retention-cipher.ts`.
-- Access log create/disposal behavior: `access-logs/create-retention-access-log.command.ts`, `access-logs/retention-access-log-disposal.service.ts`, `access-logs/retention-access-log-disposal-review.command.ts`.
-- Access log disposal SQL: `packages/database/prisma/sql/disposeDueRetentionAccessLogs.sql`.
-- Identity-link review scheduling/retry transition: `review-jobs/schedule-chat-identity-link-review-job.command.ts`, `review-jobs/retention-review-job-runner.service.ts`, `review-jobs/retention-review-job-transition.policy.ts`.
-- Retention review job claim SQL: `packages/database/prisma/sql/claimRetentionReviewJobs.sql`.
-- Chat retained body tombstone/disclosure/identity-link minimization: `apps/api/src/chat/retention/conversation-retained-body.service.ts`.
+- Access log create behavior: `access-logs/create-retention-access-log.command.ts`.
+- 보존 core 파기 작업과 문장: `application/retention-core-disposal.tasks.ts`, `packages/database/prisma/sql/`의 `disposeDueRetainedVaultObjects.sql`·`disposeDueRetainedIdentities.sql`·`lockOrphanRetentionCases.sql`·`disposeOrphanRetentionCases.sql`·`findOldestOrphanRetentionCase.sql`·`disposeDueRetentionAccessLogs.sql`·`disposeOldDataDisposalRecords.sql`.
+- Chat retained body tombstone/disclosure: `apps/api/src/chat/retention/conversation-retained-body.service.ts`.
 - Archive target source row transformations: profiles identity, season-participants, matches, chat, account-lifecycle `retention/` handlers listed above.
 - Retention sweep facade used by lifecycle: `application/`.
 - Backlog snapshot, metric, alert candidate signal: `observability/`.

@@ -2,9 +2,6 @@ import type {
   ArchiveJobActivationResult,
   ArchiveJobSweepResult,
 } from '../../archive-jobs/archive-job.types.js';
-import type { RetentionAccessLogDisposalResult } from '../../access-logs/retention-access-log.types.js';
-import type { RetainedIdentityDisposalResult } from '../../retained-identities/retained-identity.types.js';
-import type { RetentionReviewJobSweepResult } from '../../review-jobs/retention-review-job.types.js';
 import type { RetentionDisposalTask } from '../../disposal/retention-disposal-task.js';
 
 export const RETENTION_SWEEP_PORT = Symbol('RETENTION_SWEEP_PORT');
@@ -23,11 +20,10 @@ export interface RetentionDisposalTaskRun {
  * the retention_worker connection; callers pass a time and a disposal task, never a database client.
  */
 export interface RetentionSweepPort {
+  /** Retention core's own disposal tasks (vault objects, anchors, orphan cases, access logs, disposal records). */
+  readonly disposalTasks: readonly RetentionDisposalTask[];
   activateThreadRetentionJobsForArchivedThreads(now: Date): Promise<ArchiveJobActivationResult>;
   retryDueDeletionArchiveJobs(now: Date): Promise<ArchiveJobSweepResult>;
-  disposeExpiredRetainedIdentities(now: Date): Promise<RetainedIdentityDisposalResult>;
-  retryDueRetentionReviewJobs(now: Date): Promise<RetentionReviewJobSweepResult>;
-  disposeDueRetentionAccessLogs(now: Date): Promise<RetentionAccessLogDisposalResult>;
   /** Repeats the task's batches until nothing is due, the task time limit or `runDeadlineMs`. */
   runDisposalTask(
     task: RetentionDisposalTask,

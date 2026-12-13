@@ -204,10 +204,12 @@ export class MatchHistoryQueryService {
       unavailableReasons: ['SEASON_NOT_ACTIONABLE'],
     } satisfies PublicProfileActionCapabilities;
 
-    const counterpart = toMemberBasics(entry.counterpartParticipant.user);
-    const counterpartWithdrawn = isWithdrawnMember(counterpart);
+    // Withdrawal comes first: the account deletion transaction removes the profile basics row, so a withdrawn
+    // counterpart has none to read.
+    const counterpartUser = entry.counterpartParticipant.user;
+    const counterpartWithdrawn = isWithdrawnMember(counterpartUser);
     if (counterpartWithdrawn || !finalProfile) {
-      return toTombstonePublicProfile(counterpart.id, {
+      return toTombstonePublicProfile(counterpartUser.id, {
         reason: 'TARGET_NO_LONGER_DISCOVERABLE',
         displayName: counterpartWithdrawn ? DEIDENTIFIED_USER_DISPLAY_NAME : undefined,
         relation: { type: 'MATCHED_PARTNER' },
@@ -222,6 +224,7 @@ export class MatchHistoryQueryService {
       nicknameNormalized: finalProfile.nicknameNormalizedSnapshot,
     });
     const compatibility = readMatchHistoryCompatibilitySnapshot(entry);
+    const counterpart = toMemberBasics(counterpartUser);
 
     return toPublicProfile(counterpart, profile, {
       relation: { type: 'MATCHED_PARTNER' },

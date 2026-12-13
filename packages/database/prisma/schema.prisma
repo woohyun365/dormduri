@@ -839,7 +839,7 @@ model Season {
   overrideReason             String?
   overrideStartedAt          DateTime?                   @db.Timestamptz(3)
   overrideEndsAt             DateTime?                   @db.Timestamptz(3)
-  // Set once the ended season's match history rows are all written (D-RL8); history is not rebuilt after.
+  // Set once the ended season's match history rows are all written; history is not rebuilt after.
   matchHistoryMaterializedAt DateTime?                   @db.Timestamptz(3)
   createdAt                  DateTime                    @default(now()) @db.Timestamptz(3)
   updatedAt                  DateTime                    @default(now()) @updatedAt @db.Timestamptz(3)
@@ -1282,7 +1282,7 @@ model ReportCase {
   targetSnapshot                  Json
   receivedAt                      DateTime          @default(now()) @db.Timestamptz(3)
   /// When the report was closed. Written by the closing command; a report without it is open and keeps what it
-  /// points at out of disposal (D-RL10).
+  /// points at out of disposal.
   closedAt                        DateTime?         @db.Timestamptz(3)
   createdAt                       DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt                       DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
@@ -1771,9 +1771,9 @@ model ConversationThread {
   closedReason          ConversationThreadClosedReason?
   closedAt              DateTime?                          @db.Timestamptz(3)
   lastMessageAt         DateTime?                          @db.Timestamptz(3)
-  /// When the thread became ARCHIVED; its 3-year retention starts here (D-RL7).
+  /// When the thread became ARCHIVED; its 3-year retention starts here.
   archivedAt            DateTime?                          @db.Timestamptz(3)
-  /// When every message body of the archived thread was moved into retained vault segments (D-RL7).
+  /// When every message body of the archived thread was moved into retained vault segments.
   bodiesRetainedAt      DateTime?                          @db.Timestamptz(3)
   createdAt             DateTime                           @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime                           @default(now()) @updatedAt @db.Timestamptz(3)
@@ -2143,7 +2143,7 @@ model RetainedIdentityHold {
 }
 
 /// An access or denial of a retained identity or vault payload, kept 3 years. The two target ids have no foreign key,
-/// so a log still names its target after the target is disposed (D-RL4).
+/// so a log still names its target after the target is disposed.
 model RetentionAccessLog {
   id                    String                     @id @default(uuid())
   targetType            RetentionAccessTargetType

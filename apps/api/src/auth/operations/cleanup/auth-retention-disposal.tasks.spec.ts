@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RETENTION_DAY_MS } from '../../../retention/catalogue/retention-periods.js';
+import {
+  AUTH_VERIFICATION_MAIL_RETENTION_DAYS,
+  RETENTION_DAY_MS,
+} from '../../../retention/catalogue/retention-periods.js';
 import { AuthRetentionDisposalTasks } from './auth-retention-disposal.tasks.js';
 
 type TypedSqlLike = { sql: string; values: readonly unknown[] };
@@ -27,6 +30,7 @@ function makeTx() {
     verificationCodeRequestLog: { findFirst: vi.fn().mockResolvedValue(null) },
     loginAttempt: { findFirst: vi.fn().mockResolvedValue(null) },
     authSecurityEvent: { findFirst: vi.fn().mockResolvedValue(null) },
+    authMailOutboxEvent: { findFirst: vi.fn().mockResolvedValue(null) },
   };
 }
 
@@ -39,13 +43,14 @@ function task(name: string) {
 }
 
 describe('AuthRetentionDisposalTasks', () => {
-  it('보존 목록의 auth 파기 작업 다섯을 sweep 순서로 둔다', () => {
+  it('보존 목록의 auth 파기 작업 여섯을 sweep 순서로 둔다', () => {
     expect(new AuthRetentionDisposalTasks(settings).all.map((t) => t.name)).toEqual([
       'auth-expired-session',
       'auth-verification-code',
       'auth-verification-request-log',
       'auth-login-attempt',
       'auth-security-event',
+      'auth-verification-mail',
     ]);
   });
 
@@ -55,8 +60,9 @@ describe('AuthRetentionDisposalTasks', () => {
     ['auth-verification-request-log', 90, '"VerificationCodeRequestLog"'],
     ['auth-login-attempt', 14, '"LoginAttempt"'],
     ['auth-security-event', 365, '"AuthSecurityEvent"'],
+    ['auth-verification-mail', AUTH_VERIFICATION_MAIL_RETENTION_DAYS, '"AuthMailOutboxEvent"'],
   ] as const)(
-    '%s는 보존 기간 전 기준 시각과 받은 한도로 한 batch를 지우고 지운 행 수를 돌려준다',
+    '%s는 보존 기간 전 기준 시각과 받은 한도로 한 batch를 지우고 지운 수를 같은 문장에서 기록한다',
     async (name, days, table) => {
       const tx = makeTx();
       tx.$queryRawTyped.mockResolvedValueOnce([{ deletedCount: 42 }]);
@@ -66,7 +72,8 @@ describe('AuthRetentionDisposalTasks', () => {
       expect(tx.$queryRawTyped).toHaveBeenCalledOnce();
       const [[query]] = tx.$queryRawTyped.mock.calls as [[TypedSqlLike]];
       expect(query.sql).toContain(table);
-      expect(query.values).toEqual([daysBefore(now, days), 500]);
+      expect(query.sql).toContain('INSERT INTO "DataDisposalRecord"');
+      expect(query.values).toEqual([daysBefore(now, days), 500, name, now]);
     },
   );
 
