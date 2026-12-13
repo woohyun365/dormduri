@@ -32,6 +32,9 @@ const nextConfig: NextConfig = {
     tsconfigPath: 'tsconfig.product.json',
   },
   experimental: {
+    // Writes a separate block to the same AGENTS.md, so `agentRules` does not cover it. Off also drops the upgrade
+    // reminder that stops an agent's first `next dev` or `next build`; Renovate owns Next.js updates.
+    agentUpgrade: false,
     webVitalsAttribution: ['CLS', 'INP', 'LCP'],
   },
   async headers() {
