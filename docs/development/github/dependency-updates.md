@@ -173,6 +173,9 @@ Renovate [SECURITY] PR은 direct dependency만 고치고 갱신을 끈 `cron`도
   `mitigation`·`revisit`에 둔다.
 - 열린 alert가 없는 분류는 `staleClassifications`로 출력되고 실패가 아니다. Alert는 기본 branch 기준이므로, 승격 뒤 기본
   branch에서 닫힘을 확인한 다음 retained override·예외의 근거가 아닌 항목을 지운다.
+- Alert를 고치는 PR은 그 alert의 package와 취약 범위(`vulnerable_version_range`)를 security test
+  (`scripts/ops/dependency-alert-inventory.test.mjs`)의 advisory 범위 표에 한 줄 더한다. Test는 lockfile이 해석한 어느 판도
+  표의 범위에 들지 않음을 단언하므로, 고친 판 문자열 하나가 아니라 같은 package의 다른 취약 판도 다시 들어오지 못한다.
 - 월 1회 점검 때 [날짜 snapshot 재확인](../../README.md#날짜-snapshot-재확인) 대상 문서의 마지막 확인일도 본다.
 
 ## 남은 Dependabot PR
