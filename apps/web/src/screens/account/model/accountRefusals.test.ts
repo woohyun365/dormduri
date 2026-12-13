@@ -13,7 +13,7 @@ const reconsent = { status: 403, code: AUTH_RECONSENT_REQUIRED_CODE };
 
 // What each refused account request means on its screen.
 describe('mapPasswordChangeRefusal', () => {
-  it('says a wrong current password at that field only (VP-17)', () => {
+  it('says a wrong current password at that field only', () => {
     expect(
       mapPasswordChangeRefusal({
         status: 400,
@@ -29,7 +29,7 @@ describe('mapPasswordChangeRefusal', () => {
       'the reauthentication the service asks for',
       { status: 401, code: 'AUTH_REAUTHENTICATION_REQUIRED' },
     ],
-  ])('asks to log in again for %s (VP-20)', (_name, refusal) => {
+  ])('asks to log in again for %s', (_name, refusal) => {
     expect(mapPasswordChangeRefusal(refusal)).toEqual({ kind: 'reauthenticate' });
   });
 

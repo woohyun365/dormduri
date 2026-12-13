@@ -4,7 +4,7 @@ import { isSignedOutRefusal, type AccountRefusal } from './accountRefusal';
 /**
  * Where a refused deletion leaves the member: at the password with its reason (`wrong-password`), before the box that
  * says a member in a season cannot leave now, with the field and the button off (`season-blocked`, 409, Owner
- * C-Q34·C-Q35), on the screen that says the account is gone (`gone`: an earlier request already removed it, or the
+ * 2026-12-09), on the screen that says the account is gone (`gone`: an earlier request already removed it, or the
  * service accepted this one and only its answer was not the contract, when the BFF clears the cookies all the same),
  * at the login screen (`signed-out`), or on the screen for another try. The reconsent gate lets this request through
  * (AU-R156), so a reconsent refusal is a server failure here.

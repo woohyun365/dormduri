@@ -35,7 +35,7 @@ export type PasswordChangeScreenProps = {
   /** A change that failed as a whole, with the seconds its wait has left. */
   result: SubmitResult | null;
   submit: PasswordChangeSubmitState;
-  /** The session behind the change no longer counts: the way on is the login, which comes back here (VP-20). */
+  /** The session behind the change no longer counts: the way on is the login, which comes back here. */
   reauthenticate: { readonly loginHref: string } | null;
   forgot: PasswordForgotState;
   focus: FocusRequest<PasswordChangeFocusTarget> | null;
@@ -45,12 +45,12 @@ export type PasswordChangeScreenProps = {
   palette?: AuthPalette;
 };
 
-// The password change (frame K, VP-17·VP-18·VP-20·VP-30): the current password, then the new one twice with its rules.
+// The password change (frame K): the current password, then the new one twice with its rules.
 // A wrong current password says so at that field and nothing else happens (no lock, no logout); a refused new password
 // says the service's reason at its field. When the session behind the change no longer counts, the message sits right
-// above the button that resolves it, which becomes the way to log in again (Owner C-Q23). A member who does not know
-// the current password logs out and resets it, from every state (VP-30: the reset is for a member who is not signed
-// in). The change ends the other devices' logins, which the success box says.
+// above the button that resolves it, which becomes the way to log in again (Owner 2026-12-09). A member who does not
+// know the current password logs out and resets it, from every state (the reset is for a member who is not signed in).
+// The change ends the other devices' logins, which the success box says.
 export function PasswordChangeScreen({
   email,
   values,
@@ -176,7 +176,7 @@ export function PasswordChangeScreen({
   );
 }
 
-// The way for a member who does not know the current password: log out, then the reset (VP-30). It takes no second
+// The way for a member who does not know the current password: log out, then the reset. It takes no second
 // press while logging out but keeps the focus; a logout that failed says so under it.
 function Forgot({ state, onForgot }: { state: PasswordForgotState; onForgot: () => void }) {
   const copy = passwordChangeCopy.forgot;

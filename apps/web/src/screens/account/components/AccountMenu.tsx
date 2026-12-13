@@ -6,7 +6,7 @@ const pages = ['password', 'devices'] as const satisfies readonly AccountPage[];
 
 // The account menu beside the screen's card from lg (frame K): the account pages by their titles, the page the member
 // is on marked, and leaving the service apart under a rule in danger words, with the same mark when it is the page
-// (Owner C-Q42 "빨간 글자": a red surface would stay on screen while the member reads any other page). Below lg the
+// (Owner 2026-12-09 "빨간 글자": a red surface would stay on screen while the member reads any other page). Below lg the
 // menu is the page before, reached by the back control.
 export function AccountMenu({ current }: { current: AccountPage }) {
   return (

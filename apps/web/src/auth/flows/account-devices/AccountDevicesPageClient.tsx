@@ -18,7 +18,7 @@ import { accountPaths } from '@/screens/ui/model/accountPaths';
 
 const PATH = accountPaths.devices;
 
-// The device list's controller (/account/devices, VL-19). The signed-in page gate decides the screen; the list is read
+// The device list's controller (/account/devices). The signed-in page gate decides the screen; the list is read
 // once the page shows and again on '다시 불러오기'. Ending another device asks in its row first; the device leaves the
 // list when its login ended, and also when the service says it was not another device's login any more (ended
 // elsewhere meanwhile), with a line that says which. A session that ended goes to the login and the reconsent gate to

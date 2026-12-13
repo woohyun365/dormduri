@@ -37,17 +37,17 @@ export type DeleteAccountScreenProps = {
   palette?: AuthPalette;
 };
 
-// What the service does after leaving, each its own bordered row with its icon on a brand badge (Owner C-Q36·C-Q39).
+// What the service does after leaving, each its own bordered row with its icon on a brand badge (Owner 2026-12-09).
 const facts = [
   { key: 'identity', icon: EyeOff },
   { key: 'chats', icon: MessagesSquare },
   { key: 'records', icon: Archive },
 ] as const;
 
-// Leaving the service (frame K): what the service does afterwards in its own voice (Owner C-Q16·C-Q26), then the
+// Leaving the service (frame K): what the service does afterwards in its own voice (Owner 2026-12-09), then the
 // password again and the danger button. A wrong password says so at the field. A member in the current season is told
 // in a box over the facts, one line each, why they cannot leave now and when they can; the field and the button are
-// off then (Owner C-Q34·C-Q35). The reconsent gate lets this page through (AU-R156), so a member who owes consent can
+// off then (Owner 2026-12-09). The reconsent gate lets this page through (AU-R156), so a member who owes consent can
 // leave instead.
 export function DeleteAccountScreen({
   password,

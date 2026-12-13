@@ -50,7 +50,7 @@ function renderScreen(props: Partial<ReconsentScreenProps> = {}) {
 
 const submitButton = () => screen.getByRole('button', { name: reconsentCopy.submit });
 
-// The reconsent gate (VL-23·VL-24): agree to every document owed, or log out or leave.
+// The reconsent gate: agree to every document owed, or log out or leave.
 describe('ReconsentScreen', () => {
   it('lists each owed document with its effective date, its whole text and a box to agree', async () => {
     renderScreen();

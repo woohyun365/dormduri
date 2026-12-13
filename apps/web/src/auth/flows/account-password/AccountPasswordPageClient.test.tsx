@@ -108,7 +108,7 @@ describe('AccountPasswordPageClient', () => {
     expect(screen.getByLabelText(passwordChangeCopy.currentLabel)).toHaveFocus();
   });
 
-  it('says a wrong current password at that field, and nothing else happens (VP-17)', async () => {
+  it('says a wrong current password at that field, and nothing else happens', async () => {
     mockChange.mockResolvedValue({
       ok: false,
       status: 400,
@@ -128,7 +128,7 @@ describe('AccountPasswordPageClient', () => {
     expect(mockLogout).not.toHaveBeenCalled();
   });
 
-  it('asks to log in again right above the button when the session behind the change no longer counts (VP-20)', async () => {
+  it('asks to log in again right above the button when the session behind the change no longer counts', async () => {
     mockChange.mockResolvedValue({
       ok: false,
       status: 401,
@@ -156,7 +156,7 @@ describe('AccountPasswordPageClient', () => {
     expect(mockReplace).toHaveBeenCalledWith('/reconsent?next=%2Faccount%2Fpassword');
   });
 
-  it('logs out and opens the reset for a member who does not know the current password (VP-30)', async () => {
+  it('logs out and opens the reset for a member who does not know the current password', async () => {
     mockLogout.mockResolvedValue({ success: true });
     render(<AccountPasswordPageClient />);
 

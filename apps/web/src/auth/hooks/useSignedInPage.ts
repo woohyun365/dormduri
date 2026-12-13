@@ -16,9 +16,9 @@ export type SignedInRecoveryCheck = 'idle' | 'running' | 'failed-again';
 // The gate of a signed-in page (the arrival screen, the account pages), on the session the page checks. Not signed in:
 // the login screen that comes back to `path` afterwards. Signed in while the session waits for reconsent: the reconsent
 // screen, which comes back here afterwards (AU-R156); only leaving the service stays open then
-// (`allowPendingReconsent`). A check that failed: the recovery screen, whose '다시 확인' checks again and never logs out
-// (VL-14). While a check runs again the last screen stays, so the recovery screen does not flash the page; the first
-// check shows the page, as Proxy lets only a request with the login cookie reach it.
+// (`allowPendingReconsent`). A check that failed: the recovery screen, whose '다시 확인' checks again and never logs
+// out. While a check runs again the last screen stays, so the recovery screen does not flash the page; the first check
+// shows the page, as Proxy lets only a request with the login cookie reach it.
 export function useSignedInPage(
   session: AuthSession,
   { path, allowPendingReconsent = false }: { path: string; allowPendingReconsent?: boolean },

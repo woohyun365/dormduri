@@ -31,7 +31,7 @@ function renderScreen(props: Partial<PasswordChangeScreenProps> = {}) {
 
 const submitButton = () => screen.getByRole('button', { name: passwordChangeCopy.submit });
 
-// The password change (VP-17·VP-18·VP-20·VP-30).
+// The password change.
 describe('PasswordChangeScreen', () => {
   it('takes the current password and the new one twice, in the account frame with its menu', () => {
     const { onSubmit } = renderScreen();
@@ -57,7 +57,7 @@ describe('PasswordChangeScreen', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('says a wrong current password at that field (VP-17)', () => {
+  it('says a wrong current password at that field', () => {
     renderScreen({ errors: { currentPassword: passwordChangeCopy.currentInvalid } });
 
     expect(screen.getByLabelText(passwordChangeCopy.currentLabel)).toHaveAccessibleDescription(
@@ -66,7 +66,7 @@ describe('PasswordChangeScreen', () => {
     expect(submitButton()).not.toHaveAttribute('aria-disabled');
   });
 
-  it('puts 다시 로그인한 뒤 시도해주세요 right above the button, which becomes the way to log in (VP-20)', () => {
+  it('puts 다시 로그인한 뒤 시도해주세요 right above the button, which becomes the way to log in', () => {
     renderScreen({ reauthenticate: { loginHref: '/login?next=%2Faccount%2Fpassword' } });
 
     const message = screen.getByRole('alert');
@@ -78,7 +78,7 @@ describe('PasswordChangeScreen', () => {
     expect(screen.queryByRole('button', { name: passwordChangeCopy.submit })).toBeNull();
   });
 
-  it('offers the reset after logging out to a member who does not know the current password, in every state (VP-30)', () => {
+  it('offers the reset after logging out to a member who does not know the current password, in every state', () => {
     for (const state of [
       {},
       { reauthenticate: { loginHref: '/login' } },

@@ -46,10 +46,10 @@ export type ReconsentScreenProps = {
   palette?: AuthPalette;
 };
 
-// The reconsent gate (frame A, VL-23·VL-24): the documents the member owes, each with its effective date, its whole
+// The reconsent gate (frame A): the documents the member owes, each with its effective date, its whole
 // text and a box to agree; '동의하고 계속' looks off with its reason under it until every box is checked (as the
 // signup's consent step), and pressed then moves the focus to the first box left. Under a rule the only other ways:
-// logging out, and leaving the service in danger words and edge at the same size (Owner C-Q43). Without the list
+// logging out, and leaving the service in danger words and edge at the same size (Owner 2026-12-09). Without the list
 // there is nothing to agree to, so the screen stops at a way to read it again; the ways out stay.
 export function ReconsentScreen({
   documents,

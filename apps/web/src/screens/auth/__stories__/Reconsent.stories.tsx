@@ -34,7 +34,7 @@ const pending = [
 const ready = { status: 'ready', pending } as const;
 const allChecked = Object.fromEntries(pending.map(({ document }) => [document.id, true]));
 
-// The reconsent gate (frame A, VL-23·VL-24). Dark is the default palette (Owner 2026-12-09); the product page follows
+// The reconsent gate (frame A). Dark is the default palette (Owner 2026-12-09); the product page follows
 // the OS color setting (auto).
 const meta = {
   title: 'Auth/Page/Reconsent',
@@ -45,7 +45,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '재동의 화면(`/reconsent`, 골격 A). 새 판이 시행된 문서마다 시행일·내용 보기·동의 checkbox를 두고, 모두 동의할 때까지 "동의하고 계속"은 이유와 함께 꺼진 모양입니다. 규칙선 아래에는 로그아웃과 같은 크기의 빨간 글자·테두리 탈퇴하기만 둡니다(Owner C-Q43). 제품은 OS 색 설정(auto)을 따릅니다.',
+          '재동의 화면(`/reconsent`, 골격 A). 새 판이 시행된 문서마다 시행일·내용 보기·동의 checkbox를 두고, 모두 동의할 때까지 "동의하고 계속"은 이유와 함께 꺼진 모양입니다. 규칙선 아래에는 로그아웃과 같은 크기의 빨간 글자·테두리 탈퇴하기만 둡니다(Owner 2026-12-09). 제품은 OS 색 설정(auto)을 따릅니다.',
       },
     },
   },

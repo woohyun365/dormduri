@@ -111,7 +111,7 @@ props로 넘깁니다.
 - 동의하는 사이 판이 바뀌었으면(`LEGAL_CONSENT_STALE` 또는 동의 뒤에도 남은 문서) 지금 동의할 목록으로 다시 그리고 그 사실을 주의
   상자로 말합니다(LB-R11). 목록을 읽지 못하면 '다시 불러오기'만 두고 아래 두 길은 남깁니다.
 - 동의하지 않는 길은 구분선 아래 로그아웃과 탈퇴입니다. 탈퇴(`/account/delete`)는 재동의를 기다리는 session에 열린 유일한 계정 화면입니다.
-  둘은 같은 크기이고 탈퇴만 빨간 글자·테두리입니다(Owner C-Q43, `components/dangerSecondaryButton.ts`).
+  둘은 같은 크기이고 탈퇴만 빨간 글자·테두리입니다(Owner 2026-12-09, `components/dangerSecondaryButton.ts`).
 
 ## 문구
 

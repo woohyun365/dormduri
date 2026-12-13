@@ -1,6 +1,6 @@
 import { requestCopy } from '../../ui/model/requestCopy';
 
-// The words of the device list (src/screens/account/README.md, VL-19). The drawn sentences stay as they are; a device
+// The words of the device list (src/screens/account/README.md). The drawn sentences stay as they are; a device
 // that was already gone says what the service says of it.
 export const devicesCopy = {
   title: '로그인한 기기',

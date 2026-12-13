@@ -83,7 +83,7 @@ async function checkAll(...consents: LegalPendingConsent[]) {
 
 const submit = () => screen.getByRole('button', { name: reconsentCopy.submit });
 
-// The reconsent page (VL-23·VL-24, AU-R156): agree and go on, or only log out or leave.
+// The reconsent page (AU-R156): agree and go on, or only log out or leave.
 describe('ReconsentPageClient', () => {
   beforeEach(() => {
     search.next = null;
@@ -139,11 +139,15 @@ describe('ReconsentPageClient', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(reconsentCopy.stale.title);
+    await waitFor(() => expect(mockPending).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(
-        screen.getByRole('checkbox', { name: reconsentCopy.agree(collection.document.title) }),
-      ).toBeChecked(),
+        screen.getByRole('checkbox', { name: reconsentCopy.agree(newTerms.document.title) }),
+      ).not.toBeChecked(),
     );
+    expect(
+      screen.getByRole('checkbox', { name: reconsentCopy.agree(collection.document.title) }),
+    ).toBeChecked();
     expect(mockLeave).not.toHaveBeenCalled();
   });
 

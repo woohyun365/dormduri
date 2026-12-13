@@ -36,7 +36,7 @@ export type DevicesScreenProps = {
   palette?: AuthPalette;
 };
 
-// The devices signed in (frame K, VL-19): this device first with its mark, then the others by their latest use, each
+// The devices signed in (frame K): this device first with its mark, then the others by their latest use, each
 // with its kind and last use in Korean time. Another device's login ends from its own row after a question in the row
 // (cancel, or log out in danger red: the other device has to log in again); this device ends by logging out, so it
 // has no button. The last logout's result stands over the list. Without the list the screen stops at a way to read it

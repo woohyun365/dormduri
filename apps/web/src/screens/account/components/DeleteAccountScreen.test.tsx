@@ -37,7 +37,7 @@ function renderScreen(props: Partial<DeleteAccountScreenProps> = {}) {
 
 const submitButton = () => screen.getByRole('button', { name: deleteCopy.submit });
 
-// Leaving the service (C-Q26·C-Q34~C-Q36·C-Q39·C-Q42).
+// Leaving the service (Owner 2026-12-09).
 describe('DeleteAccountScreen', () => {
   it('says what the service does afterwards, each in its own row, then takes the password again', () => {
     const { onSubmit } = renderScreen();

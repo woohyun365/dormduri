@@ -39,7 +39,7 @@ const PASSWORD_RESET_PATH = '/password-reset';
 // checked here first (the current one entered, the new one against the policy, the two new ones equal); the service's
 // refusal then says where to look (src/screens/account/model/passwordChange.ts). The change keeps this device signed in
 // and ends the others; the fields empty afterwards. The way for a member who does not know the current password logs
-// out and opens the reset with a full load (VP-30), cutting a session check still running first.
+// out and opens the reset with a full load, cutting a session check still running first.
 export default function AccountPasswordPageClient() {
   const router = useRouter();
   const session = useAuthSession();

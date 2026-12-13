@@ -402,7 +402,7 @@ describe('Main route direct actions and compatibility', () => {
     expect(navigation.refresh).not.toHaveBeenCalled();
   });
 
-  // VP-25: the profile tab's password row opens the password change of the account pages, no longer a coming-soon row.
+  // The profile tab's password row opens the password change of the account pages, no longer a coming-soon row.
   it('Profile 계정의 비밀번호 변경은 계정 영역의 변경 화면 link다', async () => {
     const user = userEvent.setup();
     render(<MainRoutesHarness />);

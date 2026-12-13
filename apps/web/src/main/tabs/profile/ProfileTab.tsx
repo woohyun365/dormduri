@@ -191,7 +191,7 @@ export default function ProfileTab({
         <section>
           <SectionHeading icon={<Shield className="w-5 h-5 text-(--knu-primary)" />} title="계정" />
           <div className="bg-white rounded-2xl border-2 border-(--knu-border) divide-y-2 divide-(--knu-border)">
-            {/* The password change screen of the account pages (VP-25). */}
+            {/* The password change screen of the account pages. */}
             <Link
               href="/account/password"
               className="w-full p-4 flex items-center justify-between hover:bg-gray-50 transition-colors"

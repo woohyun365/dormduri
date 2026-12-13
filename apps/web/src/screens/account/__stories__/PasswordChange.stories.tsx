@@ -10,7 +10,7 @@ const typed = {
 };
 const empty = { currentPassword: '', password: '', passwordConfirm: '' };
 
-// The password change (frame K, VP-17·VP-18·VP-20·VP-30). Dark is the default palette (Owner 2026-12-09); the product
+// The password change (frame K). Dark is the default palette (Owner 2026-12-09); the product
 // page follows the OS color setting (auto).
 const meta = {
   title: 'Account/Page/Password Change',
@@ -21,7 +21,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '비밀번호 변경(`/account/password`, 골격 K). 현재 비밀번호와 새 비밀번호 두 번, 그 아래 조건 목록입니다. 현재 비밀번호가 틀리면 그 칸에만 알리고 잠그거나 로그아웃하지 않습니다(VP-17). 로그인이 끝났으면 "다시 로그인한 뒤 시도해주세요."를 주 단추 바로 위에 두고 단추가 다시 로그인이 됩니다(C-Q23, VP-20). 현재 비밀번호를 모르면 로그아웃하고 비밀번호 재설정으로 갑니다(VP-30). 1024px 이상은 왼쪽에 계정 메뉴, 그보다 좁으면 돌아가기를 둡니다.',
+          '비밀번호 변경(`/account/password`, 골격 K). 현재 비밀번호와 새 비밀번호 두 번, 그 아래 조건 목록입니다. 현재 비밀번호가 틀리면 그 칸에만 알리고 잠그거나 로그아웃하지 않습니다. 로그인이 끝났으면 "다시 로그인한 뒤 시도해주세요."를 주 단추 바로 위에 두고 단추가 다시 로그인이 됩니다(Owner 2026-12-09). 현재 비밀번호를 모르면 로그아웃하고 비밀번호 재설정으로 갑니다. 1024px 이상은 왼쪽에 계정 메뉴, 그보다 좁으면 돌아가기를 둡니다.',
       },
     },
   },

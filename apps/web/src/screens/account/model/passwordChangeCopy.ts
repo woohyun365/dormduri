@@ -1,10 +1,10 @@
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@repo/account-contract';
 import { requestCopy } from '../../ui/model/requestCopy';
 
-// The words of the password change (src/screens/account/README.md). The drawn sentences stay as they are (C-Q23: the
-// message after the session ended sits right above the button). A member who does not know the current password logs
-// out and resets it (VP-30): the reset is for a member who is not signed in, so the way there logs out first. The
-// failures of the whole request have the password reset's shape (D-AS9): the capacity sentence names the action and no
+// The words of the password change (src/screens/account/README.md). The drawn sentences stay as they are (Owner
+// 2026-12-09: the message after the session ended sits right above the button). A member who does not know the current
+// password logs out and resets it: the reset is for a member who is not signed in, so the way there logs out first.
+// The failures of the whole request have the password reset's shape: the capacity sentence names the action and no
 // time, the limit's time is on the button.
 export const passwordChangeCopy = {
   title: '비밀번호 변경',

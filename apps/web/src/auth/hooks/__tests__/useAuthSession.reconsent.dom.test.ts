@@ -19,7 +19,7 @@ const sessionUser = {
   campus: 'CHUNCHEON',
 } as const;
 
-// AU-R156, VL-23: the browser's session check carries the session's reconsent mark to the screens, which send a
+// AU-R156: the browser's session check carries the session's reconsent mark to the screens, which send a
 // member who owes reconsent to the reconsent screen (useSignedInPage, useRedirectIfAuthenticated).
 describe('useAuthSession reconsent mark', () => {
   beforeEach(() => {

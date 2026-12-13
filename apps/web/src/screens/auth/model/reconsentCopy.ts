@@ -1,7 +1,7 @@
 import { requestCopy } from '../../ui/model/requestCopy';
 
 // The words of the reconsent screen (src/screens/auth/README.md). The title, the line under it and the ways out are the
-// drawn sentences as they are (Owner C-Q14); the reason under the off button counts the documents the member owes,
+// drawn sentences as they are (Owner 2026-12-09); the reason under the off button counts the documents the member owes,
 // which the drawing showed for two. A changed document says what the signup's consent step says (LB-R11).
 
 const counted = ['', '', '두', '세'] as const;

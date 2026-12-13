@@ -4,7 +4,7 @@ import { authRootProps } from '@/screens/ui/form';
 import { AccountMenu } from '../../components/AccountMenu';
 
 // The account menu beside the card from lg (frame K): the page the member is on marked, leaving the service apart in
-// danger words (Owner C-Q42).
+// danger words (Owner 2026-12-09).
 const meta = {
   title: 'Account/Components/Account Menu',
   component: AccountMenu,

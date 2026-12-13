@@ -5,9 +5,9 @@ import { isReconsentRefusal, isSignedOutRefusal, type AccountRefusal } from './a
 export type PasswordChangeField = 'currentPassword' | 'password' | 'passwordConfirm';
 
 /**
- * Where a refused password change leaves the member: at the current password (`current-invalid`, no lock and no logout,
- * VP-17), at the new password with the service's reason (`refused`: the policy or the same password), before the
- * login again because the session behind the change no longer counts (`reauthenticate`, VP-20), at the reconsent screen
+ * Where a refused password change leaves the member: at the current password (`current-invalid`, no lock and no
+ * logout), at the new password with the service's reason (`refused`: the policy or the same password), before the
+ * login again because the session behind the change no longer counts (`reauthenticate`), at the reconsent screen
  * (`reconsent`, AU-R156), or on the screen for another try.
  */
 export type PasswordChangeFailure =

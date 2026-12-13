@@ -63,7 +63,7 @@ async function endSafari() {
   });
 }
 
-// The device list page (/account/devices, VL-19).
+// The device list page (/account/devices).
 describe('AccountDevicesPageClient', () => {
   beforeEach(() => {
     mockSession.mockReturnValue({
@@ -141,7 +141,7 @@ describe('AccountDevicesPageClient', () => {
     expect(await screen.findByText('Safari · iOS')).toBeInTheDocument();
   });
 
-  // VL-14 (the account part): a session check that failed shows the recovery screen, which checks again and never
+  // A session check that failed shows the recovery screen, which checks again and never
   // logs out.
   it('shows the recovery screen when the session could not be confirmed', () => {
     const retry = vi.fn();

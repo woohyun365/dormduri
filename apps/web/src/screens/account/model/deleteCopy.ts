@@ -1,8 +1,8 @@
 import { requestCopy } from '../../ui/model/requestCopy';
 
 // The words of leaving the service (src/screens/account/README.md). What happens afterwards is said as what the
-// service does (Owner C-Q16, C-Q26); a member in a season is told why they cannot leave now and when they can
-// (C-Q34·C-Q35). The words after leaving are the screen's own.
+// service does (Owner 2026-12-09); a member in a season is told why they cannot leave now and when they can
+// (Owner 2026-12-09). The words after leaving are the screen's own.
 export const deleteCopy = {
   title: '탈퇴하기',
   description: '탈퇴하기 전에 아래 내용을 확인해 주세요.',
@@ -22,8 +22,8 @@ export const deleteCopy = {
   wrongPassword: '비밀번호가 일치하지 않습니다.',
   submit: '탈퇴하기',
   submitting: '탈퇴를 처리하고 있어요.',
-  // After leaving, what the service did (every device's login ended, VL-26) and what stays open (the same school email
-  // signs up again, VS-39), under the thanks, one line each.
+  // After leaving, what the service did (every device's login ended) and what stays open (the same school email
+  // signs up again), under the thanks, one line each.
   done: {
     title: '탈퇴했어요',
     description: '그동안 돔두리를 이용해 주셔서 고마워요.',

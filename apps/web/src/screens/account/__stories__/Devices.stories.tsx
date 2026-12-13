@@ -34,7 +34,7 @@ const devices: AuthSessionDevice[] = [
 const ready = { status: 'ready', devices } as const;
 const safari = devices[1]!.id;
 
-// The devices signed in (frame K, VL-19). Dark is the default palette (Owner 2026-12-09); the product page follows the
+// The devices signed in (frame K). Dark is the default palette (Owner 2026-12-09); the product page follows the
 // OS color setting (auto).
 const meta = {
   title: 'Account/Page/Devices',

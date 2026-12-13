@@ -53,7 +53,7 @@ function renderScreen(props: Partial<DevicesScreenProps> = {}) {
 const rows = () =>
   within(screen.getByRole('list', { name: devicesCopy.listName })).getAllByRole('listitem');
 
-// The devices signed in (VL-19).
+// The devices signed in.
 describe('DevicesScreen', () => {
   it('shows this device first with its mark and no button, the others by latest use with their kind and last use', () => {
     renderScreen();
