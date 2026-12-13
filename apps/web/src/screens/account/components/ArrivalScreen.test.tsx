@@ -83,7 +83,7 @@ describe('ArrivalScreen', () => {
     expect(card).toHaveTextContent(arrivalCopy.title);
   });
 
-  // C9: the arrival screen opens the account pages, leaving the service in danger words as in the account menu.
+  // The arrival screen opens the account pages, leaving the service in danger words as in the account menu.
   it('opens the three account pages above the logout, leaving in danger words', () => {
     render(<ArrivalScreen logout="idle" onLogout={vi.fn()} />);
 
@@ -101,7 +101,7 @@ describe('ArrivalScreen', () => {
     ).toBeTruthy();
   });
 
-  // C8: the revision line of the landing above the account bar when a public document has a version announced (D-LU17),
+  // The revision line of the landing above the account bar when a public document has a version announced (D-LU17),
   // none without one.
   it('draws the revision line over the account bar only when a version is announced', () => {
     const notice: LegalRevisionNotice = {
