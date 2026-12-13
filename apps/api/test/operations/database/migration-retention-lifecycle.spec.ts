@@ -111,6 +111,19 @@ describe('retention lifecycle migration', () => {
     expect(sql).toContain(`WHERE thread."status" = 'ARCHIVED';`);
   });
 
+  it('이 migration 전에 탈퇴한 회원의 기본 정보와 닫은 안내 행을 지운다', () => {
+    const sql = readRetentionLifecycleMigration();
+
+    for (const [table, alias] of [
+      ['UserProfileBasics', 'basics'],
+      ['UserDismissedNotice', 'notice'],
+    ] as const) {
+      expect(sql).toContain(
+        `DELETE FROM "${table}" AS ${alias} USING "UserAccount" AS account WHERE ${alias}."userId" = account."id" AND account."deletedAt" IS NOT NULL;`,
+      );
+    }
+  });
+
   it('검토 job table과 폐기 열을 지우고 뒤 작업이 쓸 열·enum 값을 더한다', () => {
     const sql = readRetentionLifecycleMigration();
 

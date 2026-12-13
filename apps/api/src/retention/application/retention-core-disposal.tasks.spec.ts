@@ -16,6 +16,7 @@ function makeTx() {
       .mockResolvedValue([{ deletedCount: 0 }]),
     retainedVaultObject: { findFirst: vi.fn().mockResolvedValue(null) },
     retainedIdentity: { findFirst: vi.fn().mockResolvedValue(null) },
+    archiveJob: { findFirst: vi.fn().mockResolvedValue(null) },
     retentionAccessLog: { findFirst: vi.fn().mockResolvedValue(null) },
     dataDisposalRecord: { findFirst: vi.fn().mockResolvedValue(null) },
   };
@@ -32,6 +33,7 @@ describe('RETENTION_CORE_DISPOSAL_TASKS', () => {
     expect(RETENTION_CORE_DISPOSAL_TASKS.map((t) => t.name)).toEqual([
       'retained-vault-object',
       'retained-identity-anchor',
+      'detached-archive-job',
       'retention-case',
       'retention-access-log',
       'data-disposal-record',
@@ -41,6 +43,7 @@ describe('RETENTION_CORE_DISPOSAL_TASKS', () => {
   it.each([
     ['retained-vault-object', '"RetainedVaultObject"'],
     ['retained-identity-anchor', '"RetainedIdentity"'],
+    ['detached-archive-job', '"ArchiveJob"'],
     ['retention-access-log', '"RetentionAccessLog"'],
   ] as const)(
     '%s는 지금 시각·한도·작업 이름으로 한 batch를 지우고 지운 행 수를 돌려준다',
@@ -121,6 +124,27 @@ describe('RETENTION_CORE_DISPOSAL_TASKS', () => {
     for (const t of RETENTION_CORE_DISPOSAL_TASKS) {
       await expect(t.findOldestDueAt({ tx: tx as never, now })).resolves.toBeNull();
     }
+  });
+
+  it('anchor가 지워진 뒤 성공한 archive job은 성공한 순간이 기한이다', async () => {
+    const tx = makeTx();
+    const lastSucceededAt = new Date('2026-05-31T00:00:00.000Z');
+    const updatedAt = new Date('2026-05-31T01:00:00.000Z');
+    tx.archiveJob.findFirst
+      .mockResolvedValueOnce({ lastSucceededAt, updatedAt })
+      .mockResolvedValueOnce({ lastSucceededAt: null, updatedAt });
+
+    await expect(
+      task('detached-archive-job').findOldestDueAt({ tx: tx as never, now }),
+    ).resolves.toEqual(lastSucceededAt);
+    await expect(
+      task('detached-archive-job').findOldestDueAt({ tx: tx as never, now }),
+    ).resolves.toEqual(updatedAt);
+    expect(tx.archiveJob.findFirst).toHaveBeenCalledWith({
+      where: { retainedIdentityId: null, status: 'SUCCEEDED' },
+      orderBy: [{ lastSucceededAt: 'asc' }, { id: 'asc' }],
+      select: { lastSucceededAt: true, updatedAt: true },
+    });
   });
 
   it('anchor는 기한이 지난 가장 이른 disposeAfter를 낸다', async () => {

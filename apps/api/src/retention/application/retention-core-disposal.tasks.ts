@@ -1,5 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import {
+  disposeDetachedRetainedIdentityArchiveJobs,
   disposeDueRetainedIdentities,
   disposeDueRetainedVaultObjects,
   disposeDueRetentionAccessLogs,
@@ -61,7 +62,8 @@ export function dataDisposalRecordDeadline(disposalDate: Date) {
 
 /**
  * Retention core's disposal tasks in run order. Vault objects go before anchors, and orphan cases after both, so a
- * case whose last hold went with them is removed in the same run.
+ * case whose last hold went with them is removed in the same run. A deletion archive job that succeeds after its anchor
+ * went (the archive job steps run before these tasks) goes in the same run as its success.
  */
 export const RETENTION_CORE_DISPOSAL_TASKS: readonly RetentionDisposalTask[] = [
   new RetentionCoreDisposalTask(
@@ -92,6 +94,22 @@ export const RETENTION_CORE_DISPOSAL_TASKS: readonly RetentionDisposalTask[] = [
         select: { disposeAfter: true },
       });
       return oldest?.disposeAfter ?? null;
+    },
+  ),
+  new RetentionCoreDisposalTask(
+    'detached-archive-job',
+    (tx, { now, limit, task }) =>
+      tx.$queryRawTyped<disposeDetachedRetainedIdentityArchiveJobs.Result>(
+        disposeDetachedRetainedIdentityArchiveJobs(now, limit, task),
+      ),
+    // Such a job is due as soon as it succeeds.
+    async ({ tx }) => {
+      const oldest = await tx.archiveJob.findFirst({
+        where: { retainedIdentityId: null, status: 'SUCCEEDED' },
+        orderBy: [{ lastSucceededAt: 'asc' }, { id: 'asc' }],
+        select: { lastSucceededAt: true, updatedAt: true },
+      });
+      return oldest ? (oldest.lastSucceededAt ?? oldest.updatedAt) : null;
     },
   ),
   new RetentionCoreDisposalTask(

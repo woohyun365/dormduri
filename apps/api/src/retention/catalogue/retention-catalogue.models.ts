@@ -326,6 +326,18 @@ export const RETENTION_MODEL_CATALOGUE = {
           privileges: ['DELETE'],
         },
       },
+      {
+        scope: 'anchor가 지워진 뒤 성공한 탈퇴 archive job(끝나지 않은 job은 끝날 때까지 남음)',
+        basis: { kind: 'condition', description: 'anchor 연결 없이 성공함' },
+        period: { kind: 'immediate' },
+        action: 'delete',
+        execution: {
+          kind: 'sweep-task',
+          task: 'detached-archive-job',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
+      },
     ],
   },
   RetentionAccessLog: {

@@ -126,6 +126,24 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'identity anchor disposal takes bounded unlocked rows whose holds ended, deletes them with their succeeded archive jobs and records the count in the same statement.',
   }),
   sqlEntry({
+    path: 'prisma/sql/disposeDetachedRetainedIdentityArchiveJobs.sql',
+    owner: 'retention/application',
+    category: 'worker-claim',
+    requiredPatterns: [
+      /FROM\s+"ArchiveJob"/i,
+      /"retainedIdentityId"\s+IS\s+NULL/i,
+      /status\s+=\s+'SUCCEEDED'/i,
+      /ORDER\s+BY\s+"lastSucceededAt"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      skipLockedPattern,
+      /DELETE\s+FROM\s+"ArchiveJob"\s+job\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'archive jobs that succeeded after their identity anchor went are taken in bounded unlocked batches, deleted and counted in the same statement.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/disposeDueRetainedVaultObjects.sql',
     owner: 'retention/application',
     category: 'worker-claim',

@@ -11,6 +11,7 @@ vi.mock('@repo/database/sql', () => {
     claimChatRealtimeOutboxEvents: typedSqlFactory,
     claimNotificationOutboxEvents: typedSqlFactory,
     claimRetentionArchiveJobs: typedSqlFactory,
+    disposeDetachedRetainedIdentityArchiveJobs: typedSqlFactory,
     disposeDueRetainedIdentities: typedSqlFactory,
     disposeDueRetainedVaultObjects: typedSqlFactory,
     disposeDueRetentionAccessLogs: typedSqlFactory,

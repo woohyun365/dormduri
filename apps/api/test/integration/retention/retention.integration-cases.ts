@@ -1494,6 +1494,166 @@ export function registerRetentionCases(
           true,
         );
       });
+
+      it('anchor가 지워진 뒤 성공한 탈퇴 archive job은 성공한 순간이 기한이라 다음 실행이 지우고 끝나지 않은 job은 남는다', async () => {
+        await seedRegisteredAssignedParticipant(prisma, {
+          userId: 'user-b',
+          participantId: 'participant-b',
+          email: 'user-b@kangwon.ac.kr',
+          nickname: '유저나',
+        });
+
+        const deletedAt = new Date('2026-05-12T00:00:00.000Z');
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
+        const retainedIdentity = await owner.createRetainedIdentitySnapshot({
+          userId: 'user-a',
+          deletedAt,
+          metadata: {
+            schemaVersion: 1,
+            request: {
+              requestedBy: 'SYSTEM',
+              note: 'anchor 파기 뒤 늦게 성공한 job 테스트',
+            },
+          },
+        });
+
+        await prisma.conversationThread.create({
+          data: {
+            id: 'thread-a-b-detached',
+            seasonId: 'season-integration',
+            pairKey: 'participant-a:participant-b',
+            participantAId: 'participant-a',
+            participantBId: 'participant-b',
+            openedByParticipantId: 'participant-a',
+            threadKind: 'DIRECT',
+            status: 'OPEN',
+            messages: {
+              create: {
+                id: 'message-detached-1',
+                senderParticipantId: 'participant-a',
+                body: 'anchor보다 오래 열린 대화 본문',
+                sentAt: new Date('2026-05-01T01:00:00.000Z'),
+              },
+            },
+          },
+        });
+
+        await retentionPrisma.runSerializableTransaction((tx) =>
+          createDeletionArchiveJobsTx(tx, {
+            retainedIdentityId: retainedIdentity.id,
+            userId: 'user-a',
+            deletedAt,
+            authSubjectKey: 'v1:integration-subject',
+          }),
+        );
+        const threadJob = await adminPrisma.archiveJob.findFirstOrThrow({
+          where: {
+            retainedIdentityId: retainedIdentity.id,
+            target: 'THREAD_RETENTION',
+            threadId: 'thread-a-b-detached',
+          },
+        });
+        expect(threadJob.status).toBe('WAITING_CONDITION');
+        // Before the anchor is due, the security record job stops for manual review and the other jobs succeed.
+        const manualReviewJob = await adminPrisma.archiveJob.findFirstOrThrow({
+          where: { retainedIdentityId: retainedIdentity.id, target: 'AUTH_SECURITY_RECORD' },
+        });
+        await adminPrisma.archiveJob.update({
+          where: { id: manualReviewJob.id },
+          data: { status: 'FAILED_MANUAL_REVIEW', manualReviewRequired: true },
+        });
+        await adminPrisma.archiveJob.updateMany({
+          where: {
+            retainedIdentityId: retainedIdentity.id,
+            id: { notIn: [threadJob.id, manualReviewJob.id] },
+          },
+          data: { status: 'SUCCEEDED', lastSucceededAt: new Date('2026-05-13T00:00:00.000Z') },
+        });
+
+        await expect(
+          runCoreDisposal('retained-identity-anchor', new Date('2026-05-16T23:00:00.000Z')),
+        ).resolves.toMatchObject({ disposedCount: 1 });
+        const detachedJobs = await adminPrisma.archiveJob.findMany({
+          where: { userId: 'user-a' },
+          select: { id: true, status: true, retainedIdentityId: true },
+        });
+        expect(detachedJobs).toHaveLength(2);
+        expect(detachedJobs).toEqual(
+          expect.arrayContaining([
+            { id: threadJob.id, status: 'WAITING_CONDITION', retainedIdentityId: null },
+            { id: manualReviewJob.id, status: 'FAILED_MANUAL_REVIEW', retainedIdentityId: null },
+          ]),
+        );
+
+        // Nothing has succeeded since the anchor went: the unfinished jobs stay.
+        await expect(
+          runCoreDisposal('detached-archive-job', new Date('2026-05-17T00:00:00.000Z')),
+        ).resolves.toMatchObject({ disposedCount: 0, oldestDueAt: null, stoppedBy: 'drained' });
+        await expect(
+          adminPrisma.archiveJob.count({
+            where: { id: { in: [threadJob.id, manualReviewJob.id] } },
+          }),
+        ).resolves.toBe(2);
+
+        const archivedAt = new Date('2026-05-20T00:00:00.000Z');
+        await prisma.conversationThread.update({
+          where: { id: 'thread-a-b-detached' },
+          data: { status: 'ARCHIVED', closedReason: 'SEASON_ENDED', closedAt: archivedAt },
+        });
+        await activateThreadRetentionJobsForArchivedThreads(retentionPrisma, archivedAt);
+        await retryDueArchiveJobs(
+          retentionPrisma,
+          archivedAt,
+          {
+            ...targetHandlers.archiveHandlers(),
+            ...createChatRetentionTargetHandlers({ bodyCipher: chatBodyCipher }).archive,
+          },
+          { keyring: retainedVaultKeyring },
+        );
+        await expect(
+          adminPrisma.archiveJob.findUniqueOrThrow({
+            where: { id: threadJob.id },
+            select: { status: true, retainedIdentityId: true, lastSucceededAt: true },
+          }),
+        ).resolves.toEqual({
+          status: 'SUCCEEDED',
+          retainedIdentityId: null,
+          lastSucceededAt: archivedAt,
+        });
+
+        await expect(runCoreDisposal('detached-archive-job', archivedAt)).resolves.toMatchObject({
+          disposedCount: 1,
+          batchCount: 1,
+          oldestDueAt: null,
+          stoppedBy: 'drained',
+        });
+        await expect(
+          adminPrisma.archiveJob.findUnique({ where: { id: threadJob.id } }),
+        ).resolves.toBeNull();
+        // 2026-05-20T00:00Z is 2026-05-20 09:00 in KST.
+        await expect(disposalRecord('detached-archive-job', '2026-05-20')).resolves.toEqual({
+          deletedCount: 1,
+          batchCount: 1,
+          oldestBasisAt: archivedAt,
+        });
+        // The retained body keeps its own hold; only its link to the deleted job is cleared.
+        await expect(
+          adminPrisma.retainedVaultObject.findMany({
+            where: { target: 'CHAT_MESSAGE_BODY', sourceId: 'message-detached-1' },
+            select: { archiveJobId: true, state: true },
+          }),
+        ).resolves.toEqual([{ archiveJobId: null, state: 'RETAINED' }]);
+        // The job stopped for manual review stays for the alarm, and a second run deletes nothing.
+        await expect(runCoreDisposal('detached-archive-job', archivedAt)).resolves.toMatchObject({
+          disposedCount: 0,
+        });
+        await expect(
+          adminPrisma.archiveJob.findUniqueOrThrow({
+            where: { id: manualReviewJob.id },
+            select: { status: true, retainedIdentityId: true },
+          }),
+        ).resolves.toEqual({ status: 'FAILED_MANUAL_REVIEW', retainedIdentityId: null });
+      });
     }
   });
 }

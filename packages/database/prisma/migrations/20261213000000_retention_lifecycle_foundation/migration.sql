@@ -112,6 +112,16 @@ SET "archivedAt" = COALESCE(
 )
 WHERE thread."status" = 'ARCHIVED';
 
+-- Backfill: a member who withdrew before this migration loses the profile basics and dismissed notices the account
+-- deletion now deletes at withdrawal.
+DELETE FROM "UserProfileBasics" AS basics
+USING "UserAccount" AS account
+WHERE basics."userId" = account."id" AND account."deletedAt" IS NOT NULL;
+
+DELETE FROM "UserDismissedNotice" AS notice
+USING "UserAccount" AS account
+WHERE notice."userId" = account."id" AND account."deletedAt" IS NOT NULL;
+
 -- AlterEnum
 BEGIN;
 CREATE TYPE "RetainedVaultObjectState_new" AS ENUM ('RETAINED', 'FAILED_MANUAL_REVIEW');

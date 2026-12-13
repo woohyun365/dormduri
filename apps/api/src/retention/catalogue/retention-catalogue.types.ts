@@ -86,6 +86,7 @@ export type RetentionBasis =
 /** Disposal tasks of the user API retention sweep. */
 export type RetentionTaskName =
   | 'retained-identity-anchor'
+  | 'detached-archive-job'
   | 'retained-vault-object'
   | 'retention-case'
   | 'retention-access-log'

@@ -84,8 +84,8 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
   - 기본 batch size는 `50`, 최대값은 `100`이다.
   - claim lease 기본값은 `5분`이며, claim 시 `nextRunAt`을 lease 만료 시각으로 이동해 다른 worker의 즉시 중복 처리를 막는다.
   - owner code는 `archive-jobs/archive-job.repository.ts`와 `archive-jobs/archive-job-runner.service.ts`다.
-- 보존 core 파기 문장(`disposeDueRetainedVaultObjects.sql`·`disposeDueRetainedIdentities.sql`·`disposeOrphanRetentionCases.sql`·`disposeDueRetentionAccessLogs.sql`·`disposeOldDataDisposalRecords.sql`)은 기한이 지난 행을 `FOR UPDATE SKIP LOCKED`로 batch만큼 골라(case는 아래처럼 앞 문장이 골라 잠그고, 고치는 일이 없는 열람 기록은 잠그지 않는다) 지우고, 같은 문장이 작업·날짜(KST)별 `DataDisposalRecord` 행에 지운 건수·batch 수·가장 오래된 기준 시각을 더한다. 둘 중 하나만 남지 않는다.
-  - anchor·보관 객체는 `disposeAfter`가 지난 행을 지운다. hold는 대상과 함께 cascade로 지워지고, anchor 파기는 성공한 `ArchiveJob`을 함께 지운다. 끝나지 않은 job은 남아 anchor 연결만 빠진다.
+- 보존 core 파기 문장(`disposeDueRetainedVaultObjects.sql`·`disposeDueRetainedIdentities.sql`·`disposeDetachedRetainedIdentityArchiveJobs.sql`·`disposeOrphanRetentionCases.sql`·`disposeDueRetentionAccessLogs.sql`·`disposeOldDataDisposalRecords.sql`)은 기한이 지난 행을 `FOR UPDATE SKIP LOCKED`로 batch만큼 골라(case는 아래처럼 앞 문장이 골라 잠그고, 고치는 일이 없는 열람 기록은 잠그지 않는다) 지우고, 같은 문장이 작업·날짜(KST)별 `DataDisposalRecord` 행에 지운 건수·batch 수·가장 오래된 기준 시각을 더한다. 둘 중 하나만 남지 않는다.
+  - anchor·보관 객체는 `disposeAfter`가 지난 행을 지운다. hold는 대상과 함께 cascade로 지워지고, anchor 파기는 성공한 `ArchiveJob`을 함께 지운다. 끝나지 않은 job은 남아 anchor 연결만 빠지고, 그 job이 뒤에 성공하면 anchor 없는 job 작업(`detached-archive-job`)이 성공한 순간을 기한으로 다음 실행에 지운다. 수동 검토로 멈춘 job은 남아 경보가 부른다.
   - `disposeAfter`는 풀리지 않은 hold의 `holdUntil` 가운데 가장 늦은 때다. 끝없는 hold가 하나라도 있으면 null(지우지 않음)이고, 남은 hold가 없으면 지금이다. hold를 쓰는 code는 `vault/retention-holds.ts`의 `placeRetentionHoldTx` 하나이고, 대상 행을 `FOR NO KEY UPDATE`로 잠근 뒤 같은 transaction에서 값을 다시 계산한다. 파기 문장은 잠긴 행을 건너뛰고, 파기가 먼저 가져간 행은 잠금 조회가 비어 hold 쓰기가 실패한다.
   - 보존 case는 가리키는 hold도 신고도 없으면 지운다. 기존 case에 hold를 더하는 code는 그 case를 먼저 잠그고(`lockRetentionCaseRow.sql`), 이미 지워졌으면 새 case를 연다. case 작업은 고르는 문장(`lockOrphanRetentionCases.sql`)이 batch를 먼저 잠그고, 같은 transaction의 파기 문장이 잠근 case를 새 snapshot으로 다시 확인해 지운다. 잠금만으로는 고르는 문장이 그 사이 commit된 hold를 다시 읽지 않으므로, 이 두 단계가 막 생긴 hold를 case와 함께 지우지 않게 한다.
   - `RetentionAccessLog`는 만들 때 3년 뒤 파기 기한(`logRetentionHoldUntil`)을 적고, 기한이 지나면 행을 지운다. 파기 문장은 retained payload를 읽지 않고 기한·key 열로만 지운다. 열람 기록은 쓴 뒤 고치지 않고 `retention_worker`에 UPDATE 권한이 없어(행 잠금에 필요) batch를 잠그지 않으며, 두 실행이 겹치지 않는 것은 sweep 실행 gate가 맡는다.
@@ -136,7 +136,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 - Retained vault retain/disclose behavior: `vault/retained-vault.service.ts`.
 - Retention payload encryption envelope: `crypto/retention-cipher.ts`.
 - Access log create behavior: `access-logs/create-retention-access-log.command.ts`.
-- 보존 core 파기 작업과 문장: `application/retention-core-disposal.tasks.ts`, `packages/database/prisma/sql/`의 `disposeDueRetainedVaultObjects.sql`·`disposeDueRetainedIdentities.sql`·`lockOrphanRetentionCases.sql`·`disposeOrphanRetentionCases.sql`·`findOldestOrphanRetentionCase.sql`·`disposeDueRetentionAccessLogs.sql`·`disposeOldDataDisposalRecords.sql`.
+- 보존 core 파기 작업과 문장: `application/retention-core-disposal.tasks.ts`, `packages/database/prisma/sql/`의 `disposeDueRetainedVaultObjects.sql`·`disposeDueRetainedIdentities.sql`·`disposeDetachedRetainedIdentityArchiveJobs.sql`·`lockOrphanRetentionCases.sql`·`disposeOrphanRetentionCases.sql`·`findOldestOrphanRetentionCase.sql`·`disposeDueRetentionAccessLogs.sql`·`disposeOldDataDisposalRecords.sql`.
 - Chat retained body tombstone/disclosure: `apps/api/src/chat/retention/conversation-retained-body.service.ts`.
 - Archive target source row transformations: profiles identity, season-participants, matches, chat, account-lifecycle `retention/` handlers listed above.
 - Retention sweep facade used by lifecycle: `application/`.

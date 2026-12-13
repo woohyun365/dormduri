@@ -34,6 +34,7 @@ const RETENTION_SWEEP_TASKS = [
   'archive-job-retry',
   'retained-vault-object',
   'retained-identity-anchor',
+  'detached-archive-job',
   'retention-case',
   'retention-access-log',
   'data-disposal-record',

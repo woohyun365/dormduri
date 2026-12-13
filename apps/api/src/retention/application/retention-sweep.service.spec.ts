@@ -59,6 +59,7 @@ describe('RetentionSweepService', () => {
     expect(service.disposalTasks.map((task) => task.name)).toEqual([
       'retained-vault-object',
       'retained-identity-anchor',
+      'detached-archive-job',
       'retention-case',
       'retention-access-log',
       'data-disposal-record',

@@ -64,6 +64,7 @@ describe('retention product architecture boundary', () => {
     const disposalSql: Record<string, { take: string; dispose: string }> = {
       'retained-vault-object': same('disposeDueRetainedVaultObjects.sql'),
       'retained-identity-anchor': same('disposeDueRetainedIdentities.sql'),
+      'detached-archive-job': same('disposeDetachedRetainedIdentityArchiveJobs.sql'),
       'retention-case': {
         take: readSource(join(sqlRoot, 'lockOrphanRetentionCases.sql')),
         dispose: readSource(join(sqlRoot, 'disposeOrphanRetentionCases.sql')),
