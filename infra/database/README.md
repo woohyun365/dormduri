@@ -350,6 +350,8 @@ Target(RDS PostgreSQL 18, `db.t4g.micro`)은 `max_connections` 78, 예약 연결
 ## 유지보수
 
 분기 점검은 restore drill과 같은 날 한다. 결과는 식별자 없이 restore drill evidence에 남긴다.
+restore drill에는 복원본에서 restore replay one-off를 한 번 돌리는 연습이 들어간다([backup-restore.md](./runbooks/backup-restore.md)
+Procedure 14).
 
 - autovacuum: 삭제·갱신이 잦은 table(outbox 3개, auth 정리 5개, `ArchiveJob`·`RetentionAccessLog`·
   `DataDisposalRecord`)의 `pg_stat_user_tables` dead tuple 비율과 마지막 autovacuum 시각을 본다. 사용자 API가 같은 값을
@@ -362,6 +364,10 @@ Target(RDS PostgreSQL 18, `db.t4g.micro`)은 `max_connections` 78, 예약 연결
 - 통계: autovacuum analyze가 기본이다. 큰 data migration 뒤에는 그 table에 `ANALYZE`를 실행한다.
 - `pg_stat_statements`: `total_exec_time` 상위 query를 기록한다.
 
+월 1회 파기 확인: 개인정보 보호책임자가 자기 사람 조회 user로 지난달 파기 기록(`DataDisposalRecord`의 작업·파기일·지운 건수·가장 이른
+기준 시각)을 읽고 retention 기한 지남·실패 경보와 함께 본다([data-retention.md](../../docs/policies/data-retention.md) `DR-R23`).
+기록이 빠진 작업이나 기한 지남이 남은 작업은 원인을 찾는다.
+
 ## Rollback / restore
 
 Prisma migration은 production에서 자동 down migration으로 되돌리지 않는다. 판단 순서는 다음과 같다.
@@ -370,6 +376,8 @@ Prisma migration은 production에서 자동 down migration으로 되돌리지 �
 2. rollout 뒤 실패면 application image를 이전 digest로 rollback한다. migration은 되돌리지 않는다.
 3. 데이터가 망가졌을 때만 migration 시작 시각으로 RDS PITR restore한다.
 4. restored DB에서 migration baseline, role grant smoke, `/health/ready` smoke를 재검증한다.
+5. 트래픽을 열기 전에 복원 시점 뒤의 탈퇴와 파기를 다시 적용한다([backup-restore.md](./runbooks/backup-restore.md) 운영을 복원본으로
+   바꿀 때).
 
 Backup/restore drill은 `infra/database/runbooks/backup-restore.md` 기준으로 수행하고, RDS setup baseline은
 `infra/aws/rds-setup-checklist.md` 기준으로 확인한다. Restore drill evidence 없이 production ready로 표시하지 않는다.

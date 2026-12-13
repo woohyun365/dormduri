@@ -63,6 +63,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'revision notice query parses the KST calendar date of the database-now it receives into the @db.Date comparison value; it never reads the server wall clock.',
   }),
   entry({
+    path: 'src/account-lifecycle/restore-replay/restore-replay-accounts.ts',
+    owner: 'account-lifecycle',
+    category: 'parser',
+    rationale:
+      'the restore replay account file carries each original withdrawal time as a UTC ISO string; the parser only turns that text into a Date and never reads the server wall clock.',
+  }),
+  entry({
     path: 'src/auth/operations/cleanup/auth-retention-disposal.tasks.ts',
     owner: 'auth/operations',
     category: 'date-arithmetic',

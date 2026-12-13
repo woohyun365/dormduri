@@ -31,11 +31,18 @@ export function assertAccountDeletionPasswordMatches(passwordMatches: boolean) {
   }
 }
 
+// A member registered in the current season withdraws from the season first (or after it ends).
+export function isAccountDeletionBlockedBySeasonParticipation(
+  participant: AccountDeletionParticipant | null,
+) {
+  return isParticipantRegistered(participant);
+}
+
 export function assertAccountDeletionAllowedForCurrentSeasonParticipant(
   participant: AccountDeletionParticipant | null,
   seasonContext: CurrentSeasonContext,
 ) {
-  if (isParticipantRegistered(participant)) {
+  if (isAccountDeletionBlockedBySeasonParticipation(participant)) {
     throw accountDeletionBlockedBySeasonParticipation(seasonContext);
   }
 }

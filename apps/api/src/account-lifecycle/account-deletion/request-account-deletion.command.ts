@@ -35,8 +35,14 @@ import {
   assertAccountDeletionPasswordMatches,
   assertAccountDeletionUserExists,
   assertAccountIsNotDeleted,
+  isAccountDeletionBlockedBySeasonParticipation,
 } from './account-deletion-precondition.policy.js';
-import { appendAccountChangeEvent } from '../../accounts/events/account-change-event.writer.js';
+import {
+  appendAccountChangeEvent,
+  type AccountChangeEventInput,
+} from '../../accounts/events/account-change-event.writer.js';
+import type { Prisma } from '@repo/database/client';
+import type { AccountDeletionTransactionUser } from './account-deletion.repository.js';
 
 interface RequestAccountDeletionCommandDeps {
   prisma: PrismaService;
@@ -45,6 +51,32 @@ interface RequestAccountDeletionCommandDeps {
   passwordVerifier: Pick<AuthPasswordVerifier, 'verifyAccountPassword'>;
   addressRecordEraser: Pick<AuthAddressRecordEraser, 'eraseInTransaction'>;
 }
+
+/**
+ * What a replayed withdrawal did. A replay runs after a backup restore, for an account that withdrew after the
+ * restore point (data-retention.md DR-R14): one that is gone or already withdrawn in the restored copy is skipped,
+ * and one that the restored copy shows registered in the current season is left as it is and counted.
+ */
+export type AccountDeletionReplayOutcome =
+  'deleted' | 'already-deleted' | 'not-found' | 'season-blocked';
+
+interface AccountDeletionActor {
+  event: Pick<AccountChangeEventInput, 'actorType' | 'actorUserId' | 'reason'>;
+  auditActorId: string;
+}
+
+function memberDeletionActor(userId: string): AccountDeletionActor {
+  return {
+    event: { actorType: 'USER', actorUserId: userId, reason: null },
+    auditActorId: 'account-deletion',
+  };
+}
+
+// An operator replays the withdrawal: no member password is checked, so the change is recorded with a system actor.
+const RESTORE_REPLAY_DELETION_ACTOR: AccountDeletionActor = {
+  event: { actorType: 'SYSTEM', actorUserId: null, reason: 'RESTORE_REPLAY' },
+  auditActorId: 'account-deletion-restore-replay',
+};
 
 export function createRequestAccountDeletionCommand(deps: RequestAccountDeletionCommandDeps) {
   return {
@@ -95,80 +127,10 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
           assertAccountDeletionAllowedForCurrentSeasonParticipant(txParticipant, seasonContext);
         }
 
-        if (!txUser.displayIdentity) {
-          throw new Error('[UserDeletionOwner] user display identity row is required');
-        }
-
-        const holdSources = await findAccountDeletionHoldSourcesTx(tx, {
-          userId: txUser.id,
-          deletedAt: now,
-        });
-        const retained = await createRetainedIdentitySnapshotTx(tx, {
-          userId: txUser.id,
-          deletedAt: now,
-          ...holdSources,
-          // No path records a legal hold before deletion (data-retention.md DR-R7).
-          legalHoldReason: null,
-          manualRetentionUntil: null,
-          metadata: buildAccountDeletionRetainedIdentityMetadata(),
-        });
-
-        const authSubjectKey = await deps.addressRecordEraser.eraseInTransaction(
-          tx,
-          txUser.emailNormalized,
-        );
-        await createDeletionArchiveJobsTx(tx, {
-          retainedIdentityId: retained.id,
-          userId: txUser.id,
-          deletedAt: now,
-          authSubjectKey,
-        });
-
-        await revokeActiveAuthSessionsForDeletedUserTx(tx, {
-          userId: txUser.id,
-          revokedAt: now,
-        });
-        await supersedePendingLegalRevisionNoticeMailsForDeletedUserTx(tx, {
-          userId: txUser.id,
-          supersededAt: now,
-        });
-
-        await recordDisplayIdentityNicknameChangeAuditTx(tx, {
-          userId: txUser.id,
-          retainedIdentityId: retained.id,
-          source: 'ACCOUNT_DELETION_DEIDENTIFICATION',
-          reason: 'ACCOUNT_DELETION',
-          actorType: 'SYSTEM',
-          actorId: 'account-deletion',
-          previousNickname: txUser.displayIdentity.nickname,
-          previousNicknameNormalized: txUser.displayIdentity.nicknameNormalized,
-          nextNickname: retained.displayLabel,
-          nextNicknameNormalized: buildDeletedDisplayIdentityNormalized(retained),
-          changedAt: now,
-          metadata: buildAccountDeletionDisplayAuditMetadata(),
-        });
-
-        await applyDisplayIdentityDeletionTombstoneTx(tx, {
-          userId: txUser.id,
-          retained,
-          changedAt: now,
-        });
-        await deleteAcademicIdentityForDeletedUserTx(tx, txUser.id);
-        await deleteProfileBasicsAndDismissedNoticesForDeletedUserTx(tx, txUser.id);
-        await minimizeSeasonParticipantProfilesForDeletedUserTx(tx, {
-          userId: txUser.id,
-          retained,
-        });
-        await markAccountDeletedTx(tx, {
-          userId: txUser.id,
-          retained,
-          deletedAt: now,
-        });
-        await appendAccountChangeEvent(tx, {
-          userId: txUser.id,
-          type: 'DELETION_REQUESTED',
-          actorType: 'USER',
-          actorUserId: txUser.id,
+        await applyAccountDeletionTx(tx, deps, {
+          txUser,
+          now,
+          actor: memberDeletionActor(txUser.id),
         });
       });
 
@@ -177,5 +139,159 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
         deletedAt: now.toISOString(),
       };
     },
+
+    /**
+     * Withdraws the account again with its original withdrawal time, so every hold and deadline counts from the
+     * moment the member withdrew. The member's password is not checked (an operator runs the replay); the season
+     * participation and withdrawn checks are the same as for a member's own request, read at the original time.
+     */
+    async replayAccountDeletion(
+      userId: string,
+      input: { deletedAt: Date },
+    ): Promise<AccountDeletionReplayOutcome> {
+      const databaseNow = await deps.prisma.getDatabaseNow();
+      if (
+        Number.isNaN(input.deletedAt.getTime()) ||
+        input.deletedAt.getTime() > databaseNow.getTime()
+      ) {
+        throw new Error('[UserDeletionOwner] a replayed withdrawal time must not be in the future');
+      }
+      const now = input.deletedAt;
+      const user = await findAccountDeletionUser(deps.prisma, userId);
+      if (!user) {
+        return 'not-found';
+      }
+      if (user.deletedAt) {
+        return 'already-deleted';
+      }
+      if (user.campus === null) {
+        throw new Error('[UserDeletionOwner] user profile basics row is required');
+      }
+
+      const seasonContext = await deps.seasonsService.getCurrentSeasonContext(user.campus, now);
+      if (
+        seasonContext &&
+        isAccountDeletionBlockedBySeasonParticipation(
+          await findAccountDeletionCurrentParticipant(deps.prisma, {
+            seasonId: seasonContext.season.id,
+            userId: user.id,
+          }),
+        )
+      ) {
+        return 'season-blocked';
+      }
+
+      return deps.retentionWorkerPrisma.runSerializableTransaction(async (tx) => {
+        const txUser = await findAccountDeletionTransactionUser(tx, user.id);
+        if (!txUser) {
+          return 'not-found';
+        }
+        if (txUser.deletedAt) {
+          return 'already-deleted';
+        }
+        if (
+          seasonContext &&
+          isAccountDeletionBlockedBySeasonParticipation(
+            await findAccountDeletionCurrentParticipant(tx, {
+              seasonId: seasonContext.season.id,
+              userId: txUser.id,
+            }),
+          )
+        ) {
+          return 'season-blocked';
+        }
+
+        await applyAccountDeletionTx(tx, deps, {
+          txUser,
+          now,
+          actor: RESTORE_REPLAY_DELETION_ACTOR,
+        });
+        return 'deleted';
+      });
+    },
   };
+}
+
+// The withdrawal itself, in the caller's retention_worker transaction after the caller's checks: one commit
+// de-identifies the account, places its holds and archive jobs, ends its sessions and records the change.
+async function applyAccountDeletionTx(
+  tx: Prisma.TransactionClient,
+  deps: Pick<RequestAccountDeletionCommandDeps, 'addressRecordEraser'>,
+  input: { txUser: AccountDeletionTransactionUser; now: Date; actor: AccountDeletionActor },
+) {
+  const { txUser, now, actor } = input;
+  if (!txUser.displayIdentity) {
+    throw new Error('[UserDeletionOwner] user display identity row is required');
+  }
+
+  const holdSources = await findAccountDeletionHoldSourcesTx(tx, {
+    userId: txUser.id,
+    deletedAt: now,
+  });
+  const retained = await createRetainedIdentitySnapshotTx(tx, {
+    userId: txUser.id,
+    deletedAt: now,
+    ...holdSources,
+    // No path records a legal hold before deletion (data-retention.md DR-R7).
+    legalHoldReason: null,
+    manualRetentionUntil: null,
+    metadata: buildAccountDeletionRetainedIdentityMetadata(),
+  });
+
+  const authSubjectKey = await deps.addressRecordEraser.eraseInTransaction(
+    tx,
+    txUser.emailNormalized,
+  );
+  await createDeletionArchiveJobsTx(tx, {
+    retainedIdentityId: retained.id,
+    userId: txUser.id,
+    deletedAt: now,
+    authSubjectKey,
+  });
+
+  await revokeActiveAuthSessionsForDeletedUserTx(tx, {
+    userId: txUser.id,
+    revokedAt: now,
+  });
+  await supersedePendingLegalRevisionNoticeMailsForDeletedUserTx(tx, {
+    userId: txUser.id,
+    supersededAt: now,
+  });
+
+  await recordDisplayIdentityNicknameChangeAuditTx(tx, {
+    userId: txUser.id,
+    retainedIdentityId: retained.id,
+    source: 'ACCOUNT_DELETION_DEIDENTIFICATION',
+    reason: 'ACCOUNT_DELETION',
+    actorType: 'SYSTEM',
+    actorId: actor.auditActorId,
+    previousNickname: txUser.displayIdentity.nickname,
+    previousNicknameNormalized: txUser.displayIdentity.nicknameNormalized,
+    nextNickname: retained.displayLabel,
+    nextNicknameNormalized: buildDeletedDisplayIdentityNormalized(retained),
+    changedAt: now,
+    metadata: buildAccountDeletionDisplayAuditMetadata(),
+  });
+
+  await applyDisplayIdentityDeletionTombstoneTx(tx, {
+    userId: txUser.id,
+    retained,
+    changedAt: now,
+  });
+  await deleteAcademicIdentityForDeletedUserTx(tx, txUser.id);
+  await deleteProfileBasicsAndDismissedNoticesForDeletedUserTx(tx, txUser.id);
+  await minimizeSeasonParticipantProfilesForDeletedUserTx(tx, {
+    userId: txUser.id,
+    retained,
+  });
+  await markAccountDeletedTx(tx, {
+    userId: txUser.id,
+    retained,
+    deletedAt: now,
+  });
+  await appendAccountChangeEvent(tx, {
+    userId: txUser.id,
+    type: 'DELETION_REQUESTED',
+    ...actor.event,
+  });
 }

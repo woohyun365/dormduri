@@ -605,3 +605,166 @@ describe('createRequestAccountDeletionCommand', () => {
     expect(disputeCaseArgs.data.reason).toBe('DISPUTE_RESPONSE');
   });
 });
+
+describe('replayAccountDeletion (backup restore replay)', () => {
+  const ORIGINAL = new Date(NOW.getTime() - 60 * 60 * 1_000);
+
+  beforeEach(() => {
+    vi.mocked(resolveRetainedIdentityDecision).mockClear();
+  });
+
+  it('복원본에 없는 계정은 transaction 없이 not-found로 건너뛴다', async () => {
+    const { command, prisma, retentionWorkerPrisma } = makeDeps();
+    prisma.userAccount.findUnique.mockResolvedValue(null);
+
+    await expect(command.replayAccountDeletion('user-1', { deletedAt: ORIGINAL })).resolves.toBe(
+      'not-found',
+    );
+    expect(retentionWorkerPrisma.runSerializableTransaction).not.toHaveBeenCalled();
+  });
+
+  it('복원본에서 이미 탈퇴한 계정은 transaction 없이 already-deleted로 건너뛴다', async () => {
+    const { command, retentionWorkerPrisma } = makeDeps({
+      deletedAt: ORIGINAL,
+      credentialMissing: true,
+      profileBasicsMissing: true,
+    });
+
+    await expect(command.replayAccountDeletion('user-1', { deletedAt: ORIGINAL })).resolves.toBe(
+      'already-deleted',
+    );
+    expect(retentionWorkerPrisma.runSerializableTransaction).not.toHaveBeenCalled();
+  });
+
+  it('DB 지금보다 뒤의 탈퇴 시각은 계정을 읽기 전에 거부한다', async () => {
+    const { command, prisma, retentionWorkerPrisma } = makeDeps();
+
+    await expect(
+      command.replayAccountDeletion('user-1', { deletedAt: new Date(NOW.getTime() + 1) }),
+    ).rejects.toThrow('[UserDeletionOwner] a replayed withdrawal time must not be in the future');
+    expect(prisma.userAccount.findUnique).not.toHaveBeenCalled();
+    expect(retentionWorkerPrisma.runSerializableTransaction).not.toHaveBeenCalled();
+  });
+
+  it('원래 탈퇴 시각에 이번 시즌 등록 참여자면 탈퇴하지 않고 season-blocked로 센다', async () => {
+    const { command, seasonsService, retentionWorkerPrisma, passwordVerifier } = makeDeps({
+      seasonContext: makeSeasonContext(),
+      precheckParticipant: makeDraftParticipant({
+        participationIntent: 'REGISTERED',
+        registeredAt: ORIGINAL,
+        dormitorySelectionState: 'ASSIGNED',
+        participantStatus: 'ACTIVE',
+      }),
+    });
+
+    await expect(command.replayAccountDeletion('user-1', { deletedAt: ORIGINAL })).resolves.toBe(
+      'season-blocked',
+    );
+    expect(seasonsService.getCurrentSeasonContext).toHaveBeenCalledWith('CHUNCHEON', ORIGINAL);
+    expect(retentionWorkerPrisma.runSerializableTransaction).not.toHaveBeenCalled();
+    expect(passwordVerifier.verifyAccountPassword).not.toHaveBeenCalled();
+  });
+
+  it('transaction 안에서 다시 읽은 계정이 탈퇴했거나 등록 참여자면 쓰지 않고 건너뛴다', async () => {
+    const retainedIdentityUpsert = vi.fn();
+    const withdrawnTx = {
+      userAccount: {
+        findUnique: vi.fn().mockResolvedValue({ id: 'user-1', deletedAt: ORIGINAL }),
+      },
+      seasonParticipant: { findUnique: vi.fn() },
+      retainedIdentity: { upsert: retainedIdentityUpsert },
+    };
+    const withdrawn = makeDeps({ tx: withdrawnTx });
+    await expect(
+      withdrawn.command.replayAccountDeletion('user-1', { deletedAt: ORIGINAL }),
+    ).resolves.toBe('already-deleted');
+
+    const registeredTx = {
+      userAccount: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'user-1',
+          deletedAt: null,
+          displayIdentity: { nickname: '기존닉네임', nicknameNormalized: '기존닉네임' },
+        }),
+      },
+      seasonParticipant: {
+        findUnique: vi.fn().mockResolvedValue(
+          makeDraftParticipant({
+            participationIntent: 'REGISTERED',
+            registeredAt: ORIGINAL,
+            dormitorySelectionState: 'ASSIGNED',
+            participantStatus: 'ACTIVE',
+          }),
+        ),
+      },
+      retainedIdentity: { upsert: retainedIdentityUpsert },
+    };
+    const registered = makeDeps({
+      seasonContext: makeSeasonContext(),
+      precheckParticipant: makeDraftParticipant(),
+      tx: registeredTx,
+    });
+    await expect(
+      registered.command.replayAccountDeletion('user-1', { deletedAt: ORIGINAL }),
+    ).resolves.toBe('season-blocked');
+    expect(retainedIdentityUpsert).not.toHaveBeenCalled();
+  });
+
+  it('비밀번호 확인 없이 원래 탈퇴 시각으로 같은 탈퇴를 하고 system 행위자로 남긴다', async () => {
+    const tx = makeAcceptedPathTx();
+    const { command, passwordVerifier, addressRecordEraser } = makeDeps({ tx });
+
+    await expect(command.replayAccountDeletion('user-1', { deletedAt: ORIGINAL })).resolves.toBe(
+      'deleted',
+    );
+
+    expect(passwordVerifier.verifyAccountPassword).not.toHaveBeenCalled();
+    expect(addressRecordEraser.eraseInTransaction).toHaveBeenCalledWith(
+      tx,
+      'student@kangwon.ac.kr',
+    );
+    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-1', deletedAt: ORIGINAL }),
+    );
+    const [[archiveCreateManyArgs]] = tx.archiveJob.createMany.mock.calls as [
+      [{ data: Array<{ target?: string; payload?: unknown }> }],
+    ];
+    expect(
+      archiveCreateManyArgs.data.find((job) => job.target === 'AUTH_SECURITY_RECORD'),
+    ).toMatchObject({
+      payload: { authSubjectKey: AUTH_SUBJECT_KEY, deletedAt: ORIGINAL.toISOString() },
+    });
+    expect(tx.authSession.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', revokedAt: null },
+      data: { revokedAt: ORIGINAL },
+    });
+    const [[auditCreateArgs]] = tx.userDisplayIdentityNicknameChangeEvent.create.mock.calls as [
+      [{ data: { actorType?: string; actorId?: string; changedAt?: Date } }],
+    ];
+    expect(auditCreateArgs.data).toMatchObject({
+      actorType: 'SYSTEM',
+      actorId: 'account-deletion-restore-replay',
+      changedAt: ORIGINAL,
+    });
+    expect(tx.userAccount.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: {
+        email: 'deleted+anon-key@deleted.local',
+        emailNormalized: 'deleted+anon-key@deleted.local',
+        emailVerifiedAt: null,
+        deletedAt: ORIGINAL,
+      },
+      select: { id: true },
+    });
+    expect(tx.accountChangeEvent.create).toHaveBeenCalledWith({
+      data: {
+        userId: 'user-1',
+        type: 'DELETION_REQUESTED',
+        actorType: 'SYSTEM',
+        actorUserId: null,
+        reason: 'RESTORE_REPLAY',
+      },
+      select: { id: true },
+    });
+  });
+});

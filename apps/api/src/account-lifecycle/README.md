@@ -21,12 +21,16 @@
   한 serializable transaction으로 묶는다.
 - `account-deletion/`: 탈퇴 요청 command·service·controller, 선행 조건 policy, hold 원천 조회, 즉시 비식별화, retained identity
   snapshot·archive job 생성 위임. 비밀번호 확인은 auth `AuthPasswordVerifier`, 이메일 주소로 찾는 인증 기록 삭제는 auth
-  `AuthAddressRecordEraser`만 쓴다.
+  `AuthAddressRecordEraser`만 쓴다. 복원 뒤 다시 적용하는 경로(`replayAccountDeletion`)는 비밀번호를 확인하지 않고 원래 탈퇴 시각과
+  system 행위자로 남긴다.
 - `retention/`: 탈퇴한 회원의 세션·보안 기록을 제한 보관소로 옮기고 원래 행을 지우는 archive 처리기(`AUTH_SECURITY_RECORD`,
   `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 retention을 import하지 않으므로 둘 위의 이 module이 잇는다.
 - `synthetic-accounts/`: 합성 계정 command와 service. 입력(종류·simulator 메일 주소·`운영자점검` 닉네임·catalog 안 캠퍼스·단과대·
   출생연도·Argon2id hash)을 transaction 전에 검사하고, 계정·자격 증명·프로필 기본 정보·표시·학업 identity와 계정 변경 기록을 한
   serializable transaction으로 쓴다. 비밀번호 다시 두기는 합성 계정만 받고 그 계정의 session을 모두 끝낸다.
+- `restore-replay/`: 백업 복원 뒤 트래픽 전에 도는 API image의 one-off(`restore-replay.cli.ts`, route 없음). 계정 파일의 탈퇴를 탈퇴
+  command의 복원 경로로 다시 적용하고, 모든 session을 끝내고, 나가지 않은 인증 code 메일을 버리고, retention sweep을 기한 지난 행이
+  없을 때까지 돌린다. 출력은 건수뿐이다(`infra/database/runbooks/backup-restore.md`).
 - `ports/`: 계정 module 밖 원천 domain이 구현하는 interface.
 - `observability/`: 가입 metric definition(`DomainMetricDefinitionsModule.register('account-lifecycle', …)`).
 
