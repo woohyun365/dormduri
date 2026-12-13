@@ -29,7 +29,7 @@ async function openStory(page: Page, id: string): Promise<string[]> {
   await page.goto(`/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
   await expect(page.locator('body')).toHaveClass(/sb-show-main/);
   // A story that opens a later step does so in its play function, so the check waits until the render (play
-  // included) ends: `storyRenders[].phase` of the Storybook 10 preview reaches `finished`, after a failure too, and
+  // included) ends: `storyRenders[].phase` of the Storybook preview reaches `finished`, after a failure too, and
   // a failed render or play swaps the story for the error display.
   const phase = await page.waitForFunction(() => {
     const preview = (

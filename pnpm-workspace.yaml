@@ -38,12 +38,14 @@ overrides:
   # migrate and generate --sql are the regression. Remove it when a stable
   # @prisma/config declares effect 3.22.1 or newer.
   '@prisma/config>effect': 3.22.6
-  # GHSA-qxr8-q827-836c is fixed only in glob 14.0.6, but the docgen plugin 0.7 that
-  # Storybook 10.6 declares (^13.0.1, react-docgen-typescript only) admits only glob 13.
-  # It calls globSync() with options glob 14 keeps, and Storybook keeps react-docgen, so
-  # the builds hardly test it; the regression is its real options on a Web build output
-  # under the old and new glob, rerun before a new glob major. Remove the line when
-  # @storybook/react-vite declares docgen 0.9.1+ or drops it.
+  # GHSA-qxr8-q827-836c is fixed only in glob 14.0.6, but the docgen plugin 0.7 (^13.0.1,
+  # react-docgen-typescript only) admits only glob 13. Storybook 11 names the plugin as an
+  # optional peer of @storybook/react-vite and @storybook/nextjs-vite and pnpm still installs
+  # it, so without this line the lock falls back to glob 13. It calls globSync() with options
+  # glob 14 keeps, and Storybook keeps react-docgen, so the builds hardly test it; the
+  # regression is its real options on a Web build output under the old and new glob, rerun
+  # before a new glob major. Remove the line when @storybook/react-vite declares docgen 0.9.1+
+  # or the lock no longer installs the plugin.
   '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.9
   # @swc/cli 0.8.2 (Nest SWC builder) declares minimatch ^9.0.3, below the
   # GHSA-g3hv-75wg-m249 fix (11.0.1). It calls only minimatch(), which 11 keeps, and only
@@ -76,8 +78,8 @@ catalog:
   '@sentry/nestjs': 11.27.0
   '@sentry/nextjs': 11.27.0
   '@tailwindcss/postcss': 4.3.5
-  '@storybook/addon-docs': 10.6.10
-  '@storybook/nextjs-vite': 10.6.10
+  '@storybook/addon-docs': 11.0.3
+  '@storybook/nextjs-vite': 11.0.3
   '@typescript-eslint/eslint-plugin': 8.74.0
   '@typescript-eslint/parser': 8.74.0
   '@vitejs/plugin-react': 6.3.1
@@ -89,7 +91,7 @@ catalog:
   prettier: 3.10.2
   react: 19.3.1
   react-dom: 19.3.1
-  storybook: 10.6.10
+  storybook: 11.0.3
   tailwindcss: 4.3.5
   typescript: 6.0.3
   typescript-eslint: 8.74.0
