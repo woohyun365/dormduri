@@ -1,7 +1,7 @@
 # 백오피스 admin ingress image(backoffice-foundation D-BF2). 고정 nginx base 위에 설정 하나만 담는다. host에는
 # `127.0.0.1:4300`으로만 publish되고(compose), SSM 포트 포워딩으로 들어온 요청을 backoffice-web에 넘긴다.
 # base pin은 Renovate가 갱신한다(infra/tooling/image-inventory.json `backoffice-ingress`).
-FROM nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+FROM nginx:1.31.11-alpine@sha256:05bbdd396baa23e1a0d84ea5d8794b5fc2ff3f1039570159041fd859d7fec96e
 
 RUN rm -f /etc/nginx/conf.d/*.conf
 COPY nginx.conf /etc/nginx/nginx.conf
