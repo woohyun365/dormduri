@@ -167,9 +167,9 @@ describe('Social-safety bookmark integration', () => {
   });
 
   it('other campus target은 probing-safe not bookmarkable로 닫힌다', async () => {
-    await prisma.userProfileBasics.update({
-      where: { userId: 'target-user' },
-      data: { campus: 'SAMCHEOK' },
+    await prisma.seasonParticipant.update({
+      where: { id: 'target-participant' },
+      data: { campusCodeSnapshot: 'SAMCHEOK' },
     });
 
     const createResponse = await request(httpServer)
@@ -370,7 +370,10 @@ describe('Social-safety bookmark integration', () => {
 
     const result = await lifecycleSweepService.runSweep(new Date('2026-06-08T00:00:00.000Z'));
 
-    expect(result.socialSafetyBookmarkCleanupSweep).toEqual({ scannedCount: 1, expiredCount: 1 });
+    expect(result.results.socialSafetyBookmarkCleanupSweep).toEqual({
+      scannedCount: 1,
+      expiredCount: 1,
+    });
     const bookmark = await prisma.userBookmark.findFirstOrThrow({
       where: { viewerUserId: 'viewer-user', targetUserId: 'target-user' },
     });

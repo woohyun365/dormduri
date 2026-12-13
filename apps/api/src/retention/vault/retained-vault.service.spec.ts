@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Prisma } from '@repo/database/client';
+import type { Prisma } from '@repo/database/client';
 import {
   createEnvRetentionVaultKeyring,
   createRetentionVaultCipher,
@@ -13,11 +13,7 @@ import {
   parseRetainedNicknameAuditPayload,
   parseRetainedSeasonProfileHistoryPayload,
 } from './retained-vault-payload-codecs.js';
-import {
-  discloseRetainedVaultPayload,
-  disposeDueRetainedVaultObjects,
-  retainVaultPayloadTx,
-} from './retained-vault.service.js';
+import { discloseRetainedVaultPayload, retainVaultPayloadTx } from './retained-vault.service.js';
 
 describe('retained-vault.service', () => {
   const now = new Date('2026-05-18T00:00:00.000Z');
@@ -71,7 +67,10 @@ describe('retained-vault.service', () => {
     const createdCases: Array<Record<string, unknown>> = [];
     const createdObjects: Array<Record<string, unknown>> = [];
     const upsertedHolds: Array<Record<string, unknown>> = [];
+    const disposeAfterUpdates: Array<Record<string, unknown>> = [];
     const tx = {
+      // The held-row lock of the retention hold function finds the vault object.
+      $queryRawTyped: vi.fn().mockResolvedValue([{ id: 'vault-1' }]),
       retentionCase: {
         findFirst: vi.fn().mockResolvedValueOnce(null),
         create: vi.fn().mockImplementation(({ data }) => {
@@ -80,20 +79,29 @@ describe('retained-vault.service', () => {
         }),
       },
       retainedVaultObject: {
-        findFirst: vi
-          .fn()
-          .mockResolvedValueOnce(null)
-          .mockResolvedValueOnce({ id: 'vault-1', state: 'RETAINED' }),
+        findFirst: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'vault-1' }),
         create: vi.fn().mockImplementation(({ data }) => {
           createdObjects.push(data as Record<string, unknown>);
           return Promise.resolve({ id: 'vault-1' });
         }),
+        update: vi.fn().mockImplementation(({ data }) => {
+          disposeAfterUpdates.push(data as Record<string, unknown>);
+          return Promise.resolve({ id: 'vault-1' });
+        }),
       },
       retainedVaultObjectHold: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce({
+            holdUntil: new Date('2026-05-23T00:00:00.000Z'),
+            releasedAt: null,
+          }),
         upsert: vi.fn().mockImplementation((input) => {
           upsertedHolds.push(input as Record<string, unknown>);
           return Promise.resolve({ id: 'hold-1' });
         }),
+        findMany: vi.fn().mockResolvedValue([]),
       },
     } as unknown as Prisma.TransactionClient;
 
@@ -182,6 +190,11 @@ describe('retained-vault.service', () => {
       retentionCaseId: 'case-1',
       holdReason: 'ACCOUNT_DELETION',
     });
+    // The vault object's disposeAfter follows its hold in the same transaction.
+    expect(disposeAfterUpdates).toEqual([
+      { disposeAfter: new Date('2026-05-23T00:00:00.000Z') },
+      { disposeAfter: new Date('2026-05-23T00:00:00.000Z') },
+    ]);
   });
 
   it('disclosure는 approval reference를 요구하고 성공/거부 접근 로그를 남긴다', async () => {
@@ -200,8 +213,6 @@ describe('retained-vault.service', () => {
           keyPurpose: 'NICKNAME_AUDIT',
           keyVersion: 'vault-test-v1',
           aad: 'dormduri:test:event-a',
-          state: 'RETAINED',
-          disposedAt: null,
         }),
       },
       retentionAccessLog: {
@@ -344,54 +355,6 @@ describe('retained-vault.service', () => {
     }
   });
 
-  it('due vault object disposal은 encrypted payload/key/digest를 null 처리하고 DISPOSED 로그를 남긴다', async () => {
-    const updatedObjects: Array<Record<string, unknown>> = [];
-    const accessLogs: Array<Record<string, unknown>> = [];
-    const prisma = {
-      retainedVaultObject: {
-        findMany: vi.fn().mockResolvedValue([
-          {
-            id: 'vault-1',
-            target: 'NICKNAME_AUDIT_EVENT',
-            subjectRetainedIdentityId: 'identity-a',
-          },
-        ]),
-        updateMany: vi.fn().mockImplementation(({ data }) => {
-          updatedObjects.push(data as Record<string, unknown>);
-          return Promise.resolve({ count: 1 });
-        }),
-      },
-      retentionAccessLog: {
-        create: vi.fn().mockImplementation(({ data }) => {
-          accessLogs.push(data as Record<string, unknown>);
-          return Promise.resolve({ id: 'log-1' });
-        }),
-      },
-    };
-
-    const result = await disposeDueRetainedVaultObjects(prisma as never, now);
-
-    expect(result).toEqual({ processedCount: 1 });
-    expect(updatedObjects[0]).toMatchObject({
-      encryptedPayload: Prisma.JsonNull,
-      payloadDigest: null,
-      keyVersion: null,
-      state: 'DISPOSED',
-      disposedAt: now,
-      disposalReason: 'RETENTION_HOLD_EXPIRED',
-    });
-    expect(accessLogs[0]).toMatchObject({
-      retainedVaultObjectId: 'vault-1',
-      retainedIdentityId: 'identity-a',
-      targetType: 'VAULT_OBJECT',
-      vaultTarget: 'NICKNAME_AUDIT_EVENT',
-      accessedBy: 'SYSTEM',
-      accessReason: 'RETENTION_EXPIRY_REVIEW',
-      result: 'DISPOSED',
-      disclosedFields: [],
-    });
-  });
-
   async function createEncryptedNicknamePayload() {
     let encryptedPayload: unknown;
     const createRetainedVaultObject = vi.fn((input: { data: { encryptedPayload?: unknown } }) => {
@@ -399,11 +362,17 @@ describe('retained-vault.service', () => {
       return Promise.resolve({ id: 'vault-1' });
     });
     const tx = {
+      $queryRawTyped: vi.fn().mockResolvedValue([{ id: 'vault-1' }]),
       retainedVaultObject: {
         findFirst: vi.fn().mockResolvedValue(null),
         create: createRetainedVaultObject,
+        update: vi.fn().mockResolvedValue({ id: 'vault-1' }),
       },
-      retainedVaultObjectHold: { upsert: vi.fn().mockResolvedValue({ id: 'hold-1' }) },
+      retainedVaultObjectHold: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        upsert: vi.fn().mockResolvedValue({ id: 'hold-1' }),
+        findMany: vi.fn().mockResolvedValue([]),
+      },
     } as unknown as Prisma.TransactionClient;
 
     await retainVaultPayloadTx(
@@ -423,6 +392,9 @@ describe('retained-vault.service', () => {
         },
         aad: 'dormduri:test:event-a',
         retainedAt: now,
+        retentionCaseId: 'case-1',
+        holdReason: 'ACCOUNT_DELETION',
+        holdUntil: new Date('2026-05-23T00:00:00.000Z'),
       },
       { keyring },
     );

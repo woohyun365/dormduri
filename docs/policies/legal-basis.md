@@ -154,7 +154,7 @@
 
 운영자가 RRPD를 복원할 때도 application/backoffice level에서 승인 근거와 접근 로그를 남겨야 하며, 일반 사용자-facing API, socket, cache, profile/history read model은 retained payload를 복원하지 않는다.
 
-DB 계층에서는 최소 권한 원칙을 별도 credential로 보강한다. `app_runtime` role은 product 기능 수행에 필요한 일반 테이블 권한만 가지고 retained vault/identifier payload 테이블을 직접 읽거나 쓰지 않는다. `retention_worker`는 archive/disposal/review 처리에 필요한 권한을, `retention_disclosure`는 승인된 disclosure read와 `RetentionAccessLog` 기록 권한을 가진다. 이는 개인정보보호법 제28조의 접근자 최소화와 제29조의 접근권한 제한·안전조치 요구를 application guard 밖 DB layer에서도 fail-closed로 보강하기 위한 기준이다.
+DB 계층에서는 최소 권한 원칙을 별도 credential로 보강한다. `app_runtime` role은 product 기능 수행에 필요한 일반 테이블 권한만 가지고 retained vault/identifier payload 테이블을 직접 읽거나 쓰지 않는다. `retention_worker`는 archive/disposal 처리에 필요한 권한을, `retention_disclosure`는 승인된 disclosure read와 `RetentionAccessLog` 기록 권한을 가진다. 이는 개인정보보호법 제28조의 접근자 최소화와 제29조의 접근권한 제한·안전조치 요구를 application guard 밖 DB layer에서도 fail-closed로 보강하기 위한 기준이다.
 
 ## Retained identity 제한 조회의 법적 기준
 
@@ -200,6 +200,10 @@ DB 계층에서는 최소 권한 원칙을 별도 credential로 보강한다. `a
 | 개인정보보호법 제15조 제1항 제1호 | 직접 근거 | 처리방침에 보관 목적·기간을 명시하고 동의를 받으면 보유기간 설정 가능                                                  |
 
 **주의**: "내부 방침"은 제21조 단서의 "다른 법령"에 해당하지 않는다. 예외 보관의 근거는 반드시 법령 또는 처리방침 명시 동의여야 한다.
+
+### 파기 기록과 결과 확인
+
+**LB-R12** 파기 기록과 결과 확인: 표준 개인정보 보호지침(개인정보보호위원회 고시) 제10조 제3항은 개인정보처리자가 개인정보의 파기에 관한 사항을 기록·관리하도록, 제4항은 개인정보 보호책임자가 파기 시행 후 파기 결과를 확인하도록 정한다. 서비스는 기한이 지난 행을 지우는 문장이 같은 문장에서 작업·날짜마다 지운 건수를 파기 기록에 남기고, 개인정보 보호책임자가 월 1회 그 기록과 작업별 기한 지남·실패 경보를 확인한다([data-retention.md DR-R23](./data-retention.md)).
 
 ## 민감정보 범위
 
@@ -249,3 +253,4 @@ DB 계층에서는 최소 권한 원칙을 별도 credential로 보강한다. `a
 | 2026-12-11 | `LB-R2`에 재수탁자 공개와 변경 반영(통지 받는 곳, 월 1회 점검, 다음 판에 모아 반영, 이전 국가 증가는 중대 변경)을, `LB-R3` 국외 처리위탁·보관 대상에 서비스 오류·성능 기록(Sentry)을, `LB-R5` 자동 수집 장치에 Sentry 브라우저 SDK를 더했다. 처리방침 둘째 개정 초안이 재수탁자 표와 Sentry 행을 적는다           | #289              |
 | 2026-12-11 | 탈퇴 계정 식별 정보 분리 문장의 계정 table 이름을 `UserAccount`로 고쳤다(계정 row 분할, 규칙 뜻은 같음)                                                                                                                                                                                                           | #1194             |
 | 2026-12-12 | `LB-R10`에 가입을 열기 전의 공지 기간(승인 다음 날부터 시행 가능)과 가입을 여는 변경이 7일·30일을 되돌리는 규칙을, 시행한 뒤 문서 주소에는 변경 요약만 두고 조항 대조표는 판 목록에서 여는 규칙을 더했다(Owner 확인)                                                                                              | #289              |
+| 2026-12-13 | 파기 관련 법적 근거 상세에 파기 기록과 결과 확인(`LB-R12`, 표준 개인정보 보호지침 제10조 제3항·제4항)을 더했다. 보존 행을 지우는 문장이 파기 기록을 남기고 개인정보 보호책임자가 월 1회 확인한다(`DR-R23`, Owner 확인). `retention_worker` 권한 문장에서 지운 검토 처리를 뺐다                                    | #1218             |

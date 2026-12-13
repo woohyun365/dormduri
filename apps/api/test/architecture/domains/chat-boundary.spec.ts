@@ -170,7 +170,6 @@ describe('chat architecture boundary', () => {
     expect(schemaSource).toContain('model ArchiveJob');
     expect(schemaSource).toContain('model RetainedVaultObject');
     expect(schemaSource).toContain('model RetentionCase');
-    expect(schemaSource).toContain('model RetentionReviewJob');
   });
 
   it('keeps chat and notification PostgreSQL static queries on TypedSQL assets', () => {

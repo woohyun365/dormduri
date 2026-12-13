@@ -39,8 +39,19 @@ const RRPD_TABLES = [
   'RetainedVaultObject',
   'RetainedVaultObjectHold',
   'RetentionAccessLog',
-  'RetentionReviewJob',
   'ArchiveJob',
+];
+
+// Append-only records: the public API connection writes them and never changes or deletes them.
+const APPEND_ONLY_RUNTIME_TABLES = [
+  'AuthSecurityEvent',
+  'ReportCaseEvent',
+  'UserBlockEvent',
+  'UserDisplayIdentityNicknameChangeEvent',
+  'UserAcademicIdentityChangeEvent',
+  'SeasonParticipantLifecycleEvent',
+  'ActiveMatchLifecycleEvent',
+  'ConversationThreadLifecycleEvent',
 ];
 
 // Backoffice admin tables (docs/policies/operator-access.md, decision record db.integrity.role-separation). Only the two backoffice roles write them.
@@ -187,23 +198,31 @@ describe('DB role grant table', () => {
     ]);
   });
 
-  it('감사 table은 append-only이고 RRPD 열람 기록의 폐기만 worker가 한다', () => {
-    for (const role of MANAGED_DATABASE_ROLES) {
-      const auditPrivileges = privilegesOf('SeasonOperationAuditEvent', role);
-      expect(auditPrivileges.has('UPDATE') || auditPrivileges.has('DELETE'), role).toBe(false);
+  it('감사 table은 append-only이고 3년 폐기만 worker가 행을 지운다', () => {
+    for (const table of ['SeasonOperationAuditEvent', 'RetentionAccessLog']) {
+      for (const role of MANAGED_DATABASE_ROLES) {
+        expect(privilegesOf(table, role).has('UPDATE'), `${table} ${role}`).toBe(false);
+        expect(privilegesOf(table, role).has('DELETE'), `${table} ${role}`).toBe(
+          role === 'retention_worker',
+        );
+      }
     }
     expect([...privilegesOf('SeasonOperationAuditEvent', 'app_runtime')].sort()).toEqual([
       'INSERT',
       'SELECT',
     ]);
-    for (const role of MANAGED_DATABASE_ROLES.filter((name) => name !== 'retention_worker')) {
-      const logPrivileges = privilegesOf('RetentionAccessLog', role);
-      expect(logPrivileges.has('UPDATE') || logPrivileges.has('DELETE'), role).toBe(false);
-    }
     expect([...privilegesOf('RetentionAccessLog', 'retention_disclosure')].sort()).toEqual([
       'INSERT',
       'SELECT',
     ]);
+  });
+
+  it('공개 요청을 받는 runtime은 기록 table을 고치거나 지우지 못한다', () => {
+    for (const table of APPEND_ONLY_RUNTIME_TABLES) {
+      expect(rowsFor(table, 'app_runtime').map(describeRow), table).toEqual([
+        `${table},app_runtime,SELECT INSERT,`,
+      ]);
+    }
   });
 
   it('관리자 table은 백오피스 role 둘만 쓰고 사용자 API credential은 닿지 않는다', () => {
@@ -365,22 +384,75 @@ describe('DB role grant table', () => {
   });
 
   it('worker·disclosure·backoffice는 정한 범위 밖 권한을 받지 않는다', () => {
-    // The worker credential reaches AuthMailOutboxEvent only to end a deleted member's queued legal revision
-    // notice mails in the deletion transaction (data-retention.md, 탈퇴 시 데이터 처리): it reads the member,
-    // kind and status columns and clears the envelope, and it cannot read the envelope.
+    // The worker credential reaches AuthMailOutboxEvent to end a deleted member's queued legal revision notice
+    // mails in the deletion transaction and to delete verification mail rows after 90 days (data-retention.md,
+    // 탈퇴 시 데이터 처리, DR-R19): it reads the member, kind, status and deadline columns and clears the
+    // envelope, and it cannot read the envelope.
     expect(rowsFor('AuthMailOutboxEvent', 'retention_worker').map(describeRow)).toEqual([
-      'AuthMailOutboxEvent,retention_worker,SELECT,targetUserId mailKind status',
+      'AuthMailOutboxEvent,retention_worker,SELECT,id targetUserId mailKind status completedAt expiresAt',
       'AuthMailOutboxEvent,retention_worker,UPDATE,status payloadCiphertext payloadIv payloadAuthTag completedAt updatedAt',
+      'AuthMailOutboxEvent,retention_worker,DELETE,',
     ]);
-    // Account deletion reads open reports and appeals by their meta columns only (data-retention.md DR-R7).
+    // Disposal tasks pick and delete outside the retained-data tables with the meta columns their conditions read;
+    // body columns (support text, report detail, notification payload) stay closed. Child rows follow
+    // by cascade, which runs with the owner's rights, so they get no grant.
     expect(
-      ['ReportCase', 'SupportTicket'].flatMap((table) =>
-        rowsFor(table, 'retention_worker').map(describeRow),
-      ),
+      matrix
+        .filter((row) => row.role === 'retention_worker')
+        .filter((row) => !RRPD_TABLES.includes(row.table))
+        .filter((row) => row.privileges.includes('DELETE') || row.columns !== '')
+        .map(describeRow),
     ).toEqual([
-      'ReportCase,retention_worker,SELECT,id targetUserId status',
-      'SupportTicket,retention_worker,SELECT,id requesterUserId category status',
+      'Season,retention_worker,SELECT,id seasonEndDate',
+      'UserDismissedNotice,retention_worker,SELECT,userId',
+      'UserDismissedNotice,retention_worker,DELETE,',
+      'UserBookmark,retention_worker,SELECT,id seasonId',
+      'UserBookmark,retention_worker,DELETE,',
+      'UserBlock,retention_worker,SELECT,id blockerUserId blockedUserId unblockedAt',
+      'UserBlock,retention_worker,DELETE,',
+      'ReportCase,retention_worker,SELECT,id reporterUserId targetUserId targetThreadId targetMessageId targetMatchRequestId status closedAt createdAt',
+      'ReportCase,retention_worker,DELETE,',
+      'SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt',
+      'SupportTicket,retention_worker,DELETE,',
+      'MatchRequest,retention_worker,SELECT,id requesterParticipantId receiverParticipantId createdAt',
+      'MatchRequest,retention_worker,DELETE,',
+      'ActiveMatch,retention_worker,SELECT,id participantAId participantBId createdFromRequestId createdAt',
+      'ActiveMatch,retention_worker,DELETE,',
+      'UserNotification,retention_worker,SELECT,id readAt createdAt',
+      'UserNotification,retention_worker,DELETE,',
+      'NotificationCampaign,retention_worker,SELECT,id createdAt',
+      'NotificationCampaign,retention_worker,DELETE,',
+      'ChatRealtimeOutboxEvent,retention_worker,INSERT DELETE,',
+      'ChatRealtimeOutboxEvent,retention_worker,SELECT,id eventType aggregateType aggregateId',
+      'OperatorAlert,retention_worker,SELECT,id createdAt',
+      'OperatorAlert,retention_worker,DELETE,',
+      'AuthMailOutboxEvent,retention_worker,SELECT,id targetUserId mailKind status completedAt expiresAt',
+      'AuthMailOutboxEvent,retention_worker,UPDATE,status payloadCiphertext payloadIv payloadAuthTag completedAt updatedAt',
+      'AuthMailOutboxEvent,retention_worker,DELETE,',
+      'UserAccount,retention_worker,SELECT UPDATE DELETE,',
+      'UserPasswordCredential,retention_worker,SELECT DELETE,',
+      'UserProfileBasics,retention_worker,SELECT DELETE,',
+      'UserAcademicIdentity,retention_worker,SELECT DELETE,',
+      'UserAcademicIdentityChangeAllowance,retention_worker,SELECT DELETE,',
+      'SeasonParticipant,retention_worker,SELECT DELETE,',
+      'SeasonParticipantProfileHistory,retention_worker,SELECT UPDATE DELETE,',
+      'SeasonMatchHistoryEntry,retention_worker,SELECT UPDATE DELETE,',
+      'ConversationThread,retention_worker,SELECT DELETE,',
+      'ConversationThread,retention_worker,UPDATE,bodiesRetainedAt updatedAt',
+      'LoginAttempt,retention_worker,SELECT DELETE,',
+      'VerificationCode,retention_worker,SELECT DELETE,',
+      'VerificationCodeRequestLog,retention_worker,SELECT DELETE,',
+      'AuthSession,retention_worker,SELECT UPDATE DELETE,',
+      'AuthSecurityEvent,retention_worker,SELECT DELETE,',
+      'SeasonOperationAuditEvent,retention_worker,SELECT,id createdAt',
+      'SeasonOperationAuditEvent,retention_worker,DELETE,',
+      'DataDisposalRecord,retention_worker,SELECT INSERT UPDATE DELETE,',
     ]);
+    // The disposal record holds counts only; people read it for the monthly check.
+    expect(rowsFor('DataDisposalRecord', 'app_readonly').map(describeRow)).toEqual([
+      'DataDisposalRecord,app_readonly,SELECT,-secret -content',
+    ]);
+    expect(rowsFor('DataDisposalRecord', 'app_runtime')).toEqual([]);
     // Backoffice roles reach the admin tables; other tables arrive per feature (infra/database/README.md, new role
     // step). The legal feature adds the legal drafts and versions, never "UserAccount".
     expect(
@@ -398,10 +470,7 @@ describe('DB role grant table', () => {
         .filter((row) => row.role === 'retention_disclosure')
         .filter((row) => row.privileges.some((privilege) => privilege !== 'SELECT'))
         .map(describeRow),
-    ).toEqual([
-      'RetentionAccessLog,retention_disclosure,SELECT INSERT,',
-      'RetentionReviewJob,retention_disclosure,SELECT INSERT UPDATE,',
-    ]);
+    ).toEqual(['RetentionAccessLog,retention_disclosure,SELECT INSERT,']);
     expect(
       matrix
         .filter((row) => row.role === 'retention_disclosure')

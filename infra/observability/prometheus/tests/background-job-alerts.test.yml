@@ -117,3 +117,75 @@ tests:
       - eval_time: 3m
         alertname: BackgroundJobRepeatedFailures
         exp_alerts: []
+  # retention_sweep(15분 주기): 0초에 성공한 뒤 멈춤. time() > 2700은 45분 15초에 처음 참이고 1분 뒤 울린다.
+  # 실패는 15·30·45분이라 50분 창의 셋째 실패(45분)에 울리고, 66분에는 창 안의 실패가 둘이다.
+  - interval: 1m
+    input_series:
+      - series: 'api_background_job_last_success_timestamp_seconds{job="api",instance="api:4000",exported_job="retention_sweep"}'
+        values: '0x70'
+      - series: 'api_background_job_failures_total{job="api",instance="api:4000",exported_job="retention_sweep"}'
+        values: '0x14 1x14 2x14 3x25'
+    alert_rule_test:
+      - eval_time: 46m
+        alertname: BackgroundJobStalled
+        exp_alerts: []
+      - eval_time: 46m15s
+        alertname: BackgroundJobStalled
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api, exported_job: retention_sweep }
+            exp_annotations:
+              summary: 정리 작업의 마지막 성공이 작업 주기의 3배보다 오래됐습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 44m45s
+        alertname: BackgroundJobRepeatedFailures
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: BackgroundJobRepeatedFailures
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api, exported_job: retention_sweep }
+            exp_annotations:
+              summary: 정리 작업 실행이 작업 주기 3배 안에서 세 번 이상 실패했습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 66m
+        alertname: BackgroundJobRepeatedFailures
+        exp_alerts: []
+  # 작업별 실패: lifecycle_sweep의 threadTransitions는 5·10·15분(20분 창 안의 셋), matchTransitions는 한 번뿐이다.
+  # task label 값은 API metric label 규칙이 소문자로 바꾼 작업 이름이다.
+  # retention_sweep의 auth-security-event는 15·30·45분이라 50분 창의 셋째(45분)에 울리고, 66분에는 창 안의 실패가 둘이다.
+  - interval: 1m
+    input_series:
+      - series: 'api_background_job_task_failures_total{job="api",instance="api:4000",exported_job="lifecycle_sweep",task="threadtransitions"}'
+        values: '0x4 1x4 2x4 3x55'
+      - series: 'api_background_job_task_failures_total{job="api",instance="api:4000",exported_job="lifecycle_sweep",task="matchtransitions"}'
+        values: '0x4 1x65'
+      - series: 'api_background_job_task_failures_total{job="api",instance="api:4000",exported_job="retention_sweep",task="auth-security-event"}'
+        values: '0x14 1x14 2x14 3x25'
+    alert_rule_test:
+      - eval_time: 14m45s
+        alertname: BackgroundJobTaskRepeatedFailures
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: BackgroundJobTaskRepeatedFailures
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: api
+              exported_job: lifecycle_sweep
+              task: threadtransitions
+            exp_annotations:
+              summary: 정리 작업의 한 작업이 작업 주기 3배 안에서 세 번 이상 실패했습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 45m
+        alertname: BackgroundJobTaskRepeatedFailures
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: api
+              exported_job: retention_sweep
+              task: auth-security-event
+            exp_annotations:
+              summary: 정리 작업의 한 작업이 작업 주기 3배 안에서 세 번 이상 실패했습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 66m
+        alertname: BackgroundJobTaskRepeatedFailures
+        exp_alerts: []

@@ -80,6 +80,36 @@ describe('account deletion integration', () => {
     ]);
   });
 
+  it('탈퇴 수락은 그 회원의 기본 정보 행과 닫은 안내 행을 지우고 다른 회원 행은 둔다', async () => {
+    for (const userId of ['user-leaving', 'user-staying']) {
+      await fixture.seedVerifiedUser({
+        userId,
+        email: `${userId}@kangwon.ac.kr`,
+        nickname: userId === 'user-leaving' ? '떠나는유저' : '남는유저',
+      });
+      await fixture.adminPrisma.userDismissedNotice.create({
+        data: { userId, noticeKey: 'integration-notice' },
+      });
+    }
+    const accessToken = await fixture.issueAccessToken(
+      'user-leaving',
+      'user-leaving@kangwon.ac.kr',
+    );
+
+    await request(fixture.httpServer)
+      .post('/api/users/me/delete')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ password: 'Pass1234' })
+      .expect(201);
+
+    const remaining = async (userId: string) => ({
+      basics: await fixture.adminPrisma.userProfileBasics.count({ where: { userId } }),
+      dismissedNotices: await fixture.adminPrisma.userDismissedNotice.count({ where: { userId } }),
+    });
+    await expect(remaining('user-leaving')).resolves.toEqual({ basics: 0, dismissedNotices: 0 });
+    await expect(remaining('user-staying')).resolves.toEqual({ basics: 1, dismissedNotices: 1 });
+  });
+
   it('계정 삭제 요청은 현재 비밀번호가 틀리면 계정을 비식별화하지 않는다', async () => {
     await fixture.seedVerifiedUser({
       userId: 'user-password-mismatch',

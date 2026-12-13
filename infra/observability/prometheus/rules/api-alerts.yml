@@ -48,37 +48,6 @@ groups:
           summary: Prisma pg pool waiting connection이 관측되었습니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
-      - alert: RetentionReviewBacklogHigh
-        expr: |
-          sum(api_retention_backlog_total{target="review_jobs",state=~"due|manual_review"}) > 0
-        for: 10m
-        labels:
-          severity: warning
-          service: api
-        annotations:
-          summary: Retention review backlog가 남아 있습니다.
-          runbook: infra/observability/runbooks/production-stack.md#경보-대응
-
-      - alert: AuthCleanupFailed
-        expr: increase(api_auth_cleanup_failures_total[10m]) > 0
-        for: 0m
-        labels:
-          severity: warning
-          service: api
-        annotations:
-          summary: Auth operational cleanup 실행이 실패했습니다.
-          runbook: infra/observability/runbooks/production-stack.md#경보-대응
-
-      - alert: AuthCleanupBatchSaturated
-        expr: max by (target) (api_auth_cleanup_batch_saturated) > 0
-        for: 10m
-        labels:
-          severity: warning
-          service: api
-        annotations:
-          summary: Auth operational cleanup batch가 target 한도에 계속 도달했습니다.
-          runbook: infra/observability/runbooks/production-stack.md#경보-대응
-
       - alert: AuthMailFailureSpike
         expr: sum(increase(api_auth_mail_dispatch_total{outcome=~"failed|unknown"}[10m])) >= 3
         for: 0m

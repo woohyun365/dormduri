@@ -1,6 +1,7 @@
 # 정리 작업 경보(db-operations-baseline §7.7, production-api-baseline D-AB16). metric의 job label은 scrape job label과 겹쳐
 # 수집 뒤 exported_job이다(prometheus.production.yml job api, honor_labels 없음). 기준은 작업 주기의 3배이고 1초 주기
-# dispatcher는 scrape 간격(15초)을 넘는 60초다: lifecycle_sweep 5분 → 15분, database_table_stats 15분 → 45분.
+# dispatcher는 scrape 간격(15초)을 넘는 60초다: lifecycle_sweep 5분 → 15분, retention_sweep·database_table_stats 15분 → 45분.
+# 반복 실패 창은 셋째 실패가 창 안에 들도록 주기 3배보다 조금 길다(20분, 50분, 2분).
 groups:
   - name: dormduri-background-jobs
     rules:
@@ -8,7 +9,7 @@ groups:
         expr: |
           (time() - max by (exported_job) (api_background_job_last_success_timestamp_seconds{exported_job="lifecycle_sweep"}) > 900)
           or
-          (time() - max by (exported_job) (api_background_job_last_success_timestamp_seconds{exported_job="database_table_stats"}) > 2700)
+          (time() - max by (exported_job) (api_background_job_last_success_timestamp_seconds{exported_job=~"retention_sweep|database_table_stats"}) > 2700)
           or
           (time() - max by (exported_job) (api_background_job_last_success_timestamp_seconds{exported_job=~"auth_mail_dispatcher|notification_dispatcher|chat_realtime_dispatcher"}) > 60)
         for: 1m
@@ -23,7 +24,7 @@ groups:
         expr: |
           (max by (exported_job) (increase(api_background_job_failures_total{exported_job="lifecycle_sweep"}[20m])) >= 3)
           or
-          (max by (exported_job) (increase(api_background_job_failures_total{exported_job="database_table_stats"}[50m])) >= 3)
+          (max by (exported_job) (increase(api_background_job_failures_total{exported_job=~"retention_sweep|database_table_stats"}[50m])) >= 3)
           or
           (max by (exported_job) (increase(api_background_job_failures_total{exported_job=~"auth_mail_dispatcher|notification_dispatcher|chat_realtime_dispatcher"}[2m])) >= 3)
         for: 0m
@@ -32,4 +33,18 @@ groups:
           service: api
         annotations:
           summary: 정리 작업 실행이 작업 주기 3배 안에서 세 번 이상 실패했습니다.
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
+
+      # 두 sweep은 작업마다 실패를 세고 다음 작업으로 간다. 같은 작업이 주기 3배 안에서 세 번 실패하면 그 작업 이름으로 울린다.
+      - alert: BackgroundJobTaskRepeatedFailures
+        expr: |
+          (max by (exported_job, task) (increase(api_background_job_task_failures_total{exported_job="lifecycle_sweep"}[20m])) >= 3)
+          or
+          (max by (exported_job, task) (increase(api_background_job_task_failures_total{exported_job="retention_sweep"}[50m])) >= 3)
+        for: 0m
+        labels:
+          severity: warning
+          service: api
+        annotations:
+          summary: 정리 작업의 한 작업이 작업 주기 3배 안에서 세 번 이상 실패했습니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응

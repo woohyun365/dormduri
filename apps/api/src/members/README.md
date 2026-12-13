@@ -12,8 +12,9 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
   찾는 읽기(`findActiveMemberContext`·`findActiveMemberId`)와 두 목록은 합성 계정을 빼고, actor 자신을 읽는 `findMemberContext`는 종류와
   무관하게 그 계정을 읽는다. client를 받으므로 caller transaction에 들어가고 Nest import가 필요 없다.
 - `relations/member-relation.fragments.ts`: 기능 domain이 자기 row의 계정 relation(`user`·`blockedUser`·`targetUser` 등)에 넘기는 select·where
-  조각과 결과 변환 함수. '활성 회원'(`activeMemberWhere`: 탈퇴 시각 없음·종류 `MEMBER`, 성별·캠퍼스 선택), 성별·캠퍼스 조건
-  (`memberProfileBasicsWhere`), 탈퇴 상태·id·기본 정보 select와 `toMemberBasics`·`isWithdrawnMember`·`memberWithdrawnAt`.
+  조각과 결과 변환 함수. '활성 회원'(`activeMemberWhere`: 탈퇴 시각 없음·종류 `MEMBER`, 성별·캠퍼스 선택), 탈퇴 상태·id·기본 정보
+  select와 `toMemberBasics`·`isWithdrawnMember`·`memberWithdrawnAt`. 탈퇴 transaction이 기본 정보 행을 지우므로 탈퇴한 회원도 찾는
+  읽기는 성별·캠퍼스를 시즌 참여 snapshot(`campusCodeSnapshot`·`genderSnapshot`)으로 맞추고, `toMemberBasics`는 탈퇴 판정 뒤에 부른다.
 - `profiles/public-profile.presenter.ts`·`profiles/profile-public-target-reader.port.ts`·`profiles/profile-detail-entry-token.codec.ts`:
   profiles 공개 contract 재수출.
 - `current-user/current-user-view.ts`(service)·`current-user/current-user-view.module.ts`(Nest module): 현재 사용자 read model(profiles)

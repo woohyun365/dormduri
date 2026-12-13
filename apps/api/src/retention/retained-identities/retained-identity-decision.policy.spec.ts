@@ -57,7 +57,8 @@ describe('retained-identity-decision.policy', () => {
     });
     expect(resolveRetainedIdentityDecision({ deletedAt })).toMatchObject({
       retentionCaseReason: 'ACCOUNT_DELETION',
-      holdUntil: new Date('2026-05-17T00:00:00.000Z'),
+      // 5 days minus the one-hour disposal margin.
+      holdUntil: new Date('2026-05-16T23:00:00.000Z'),
     });
   });
 

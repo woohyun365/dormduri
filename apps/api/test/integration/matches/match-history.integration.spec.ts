@@ -385,7 +385,7 @@ describe('Match history integration', () => {
 
     const now = new Date('2026-05-10T00:00:00.000Z');
     const sweepResult = await lifecycleSweepService.runBoundarySweep(now);
-    expect(sweepResult.matchHistory.rebuiltEntries).toBeGreaterThanOrEqual(5);
+    expect(sweepResult.results.matchHistory?.rebuiltEntries).toBeGreaterThanOrEqual(5);
 
     await prisma.userAccount.update({
       where: { id: 'user-e' },

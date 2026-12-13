@@ -14,7 +14,10 @@ import {
   SEASON_CONTEXT_PORT,
   type SeasonContextPort,
 } from '../../seasons/ports/season-context.port.js';
-import { createRequestAccountDeletionCommand } from './request-account-deletion.command.js';
+import {
+  createRequestAccountDeletionCommand,
+  type AccountDeletionReplayOutcome,
+} from './request-account-deletion.command.js';
 
 @Injectable()
 export class AccountDeletionService {
@@ -42,5 +45,13 @@ export class AccountDeletionService {
     input: RequestAccountDeletion,
   ): Promise<AccountDeletionRequestAccepted> {
     return this.deletionOwner.requestAccountDeletion(authUser.id, input);
+  }
+
+  // The restore replay one-off (no HTTP route) withdraws an account again after a backup restore.
+  replayAccountDeletion(
+    userId: string,
+    input: { deletedAt: Date },
+  ): Promise<AccountDeletionReplayOutcome> {
+    return this.deletionOwner.replayAccountDeletion(userId, input);
   }
 }

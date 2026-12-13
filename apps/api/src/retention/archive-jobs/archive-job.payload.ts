@@ -1,9 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import type { ArchiveJobTarget } from '@repo/database/enums';
-import {
-  CHAT_MESSAGE_IDENTITY_REVIEW_AFTER_DAYS,
-  type ArchiveJobWorkItem,
-} from './archive-job.types.js';
+import type { ArchiveJobWorkItem } from './archive-job.types.js';
 
 export function buildArchiveJobPayload(input: {
   target: ArchiveJobTarget;
@@ -65,23 +62,6 @@ function toJsonSerializable(value: unknown): unknown {
     );
   }
   return value;
-}
-
-export function addDays(date: Date, days: number) {
-  return new Date(date.getTime() + days * 24 * 60 * 60 * 1_000);
-}
-
-export function resolveChatIdentityReviewAfter(payload: unknown, fallbackFrom: Date) {
-  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
-    const identityReviewAfter = (payload as Record<string, unknown>).identityReviewAfter;
-    if (typeof identityReviewAfter === 'string') {
-      const parsed = new Date(identityReviewAfter);
-      if (!Number.isNaN(parsed.getTime())) {
-        return parsed;
-      }
-    }
-  }
-  return addDays(fallbackFrom, CHAT_MESSAGE_IDENTITY_REVIEW_AFTER_DAYS);
 }
 
 export function removeUndefinedValues(input: Record<string, unknown>) {

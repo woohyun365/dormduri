@@ -150,7 +150,7 @@ Stress window 동안 우선 확인할 항목은 다음과 같다.
 
 - Prometheus `api` target이 `UP`인지 확인한다.
 - Grafana `돔두리 API Overview`에서 5xx rate, HTTP p95/p99 latency, in-flight request를 확인한다.
-- Grafana `돔두리 API Realtime/Auth/Retention`에서 realtime socket/rejection/outbox lag, auth cleanup target별 batch 포화, retention backlog를 확인한다.
+- Grafana `돔두리 API Realtime/Auth/Retention`에서 realtime socket/rejection/outbox lag, retention 파기 작업별 지운 건수·기한 지남, 정리 작업 task별 실패, retention backlog를 확인한다.
 - 같은 dashboard에서 login outcome, real/dummy password verify p95·in-flight, renewal outcome을 함께 확인한다.
 - Loki는 API가 Dockerized `api` service로 실행될 때 `{service="api", level="error"}`를 확인한다. Host process API는 Docker log source가 아니므로 Loki API log가 없을 수 있다.
 - 2GB instance에서는 observability stack을 같은 host에 상시 올리기보다 local/별도 ops host에서 rehearsal한다.
@@ -177,7 +177,7 @@ Web BFF event의 Loki ingest와 장애 중 BFF 경로 응답은 지금 자동 �
 Prometheus rule은 Alertmanager로 route된다. Local Alertmanager는 기본적으로 no-op receiver로 기동하며, Slack delivery는 ignored local env에 webhook을 넣고 명시적으로 켠 경우에만 활성화된다. 운영 Alertmanager는 늘 Slack receiver이고 webhook은 관측 secret 파일에서 읽는다.
 
 운영 rule(`prometheus/rules/`의 `retention-`·`background-job-`·`database-`·`host-`·`observability-alerts.yml`과 아래 API rule의 일반 경보
-`ApiHigh5xxRate`~`AuthCleanupBatchSaturated` 일곱)의 기준과 대응은
+`ApiHigh5xxRate`~`PrismaPoolWaitingHigh` 넷)의 기준과 대응은
 [운영 관측 runbook의 경보 대응](./runbooks/production-stack.md#경보-대응)이 소유한다. 기준을 바꾸면 같은
 이름의 promtool 시험(`prometheus/tests/*.test.yml`)도 고친다.
 
@@ -187,9 +187,6 @@ API rule(`api-alerts.yml`):
 - `ApiP95LatencyHigh`
 - `RealtimeOutboxLagHigh`
 - `PrismaPoolWaitingHigh`
-- `RetentionReviewBacklogHigh`
-- `AuthCleanupFailed`
-- `AuthCleanupBatchSaturated`
 - `AuthMailFailureSpike`
 - `AuthMailOutboxLagHigh`
 - `AuthPasswordVerifyInFlightHigh`

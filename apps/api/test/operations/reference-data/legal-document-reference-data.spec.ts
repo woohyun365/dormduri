@@ -339,14 +339,17 @@ describe('legal document reference seed data', () => {
     expect(purposesAfter.at(-1)).toMatch(/성능 확인\(오류·성능 기록\)/u);
 
     // Article 6: the withdrawal item grows by the sign-in and security records (data-retention DR-R7,
-    // DR-R11 and DR-R12), and the next item says how long the database backups keep what was deleted.
+    // DR-R11 and DR-R12) and by the end of the de-identified account records (DR-R15). The next items say
+    // that the disposal record is checked every month (DR-R23) and how long the database backups keep
+    // what was deleted (DR-R14).
     const disposalBefore = firstSections[disposalIndex]!.items as string[];
     const disposalAfter = kept[disposalIndex]!.items as string[];
     expect(disposalAfter).toEqual(
       disposalBefore.flatMap((item, index) =>
         index === 2
           ? [
-              `${item} 로그인·인증·보안 기록도 탈퇴 후 5일 이내 삭제합니다. 신고·분쟁·제재 기록이 있는 계정의 이메일과 로그인·보안 기록은 분리해 탈퇴 후 3년 보관합니다.`,
+              `${item} 로그인·인증·보안 기록도 탈퇴 후 5일 이내 삭제합니다. 신고·분쟁·제재 기록이 있는 계정의 이메일과 로그인·보안 기록은 분리해 탈퇴 후 3년 보관합니다. 탈퇴한 계정의 비식별 기록은 탈퇴 후 3년이 지나면 삭제하고, 그 계정과 이어진 기록의 보관이 더 남았으면 그 기록이 끝날 때 삭제합니다.`,
+              '보유기간이 끝난 정보는 자동으로 삭제하고, 삭제한 건수를 파기 기록으로 남겨 개인정보 보호책임자가 매월 확인합니다.',
               '삭제하거나 폐기한 정보는 장애 복구용 데이터베이스 백업에 최대 14일 남아 있다가 자동으로 지워지며, 그동안 서비스 운영에 쓰지 않습니다.',
             ]
           : [item],
@@ -372,7 +375,11 @@ describe('legal document reference seed data', () => {
     // Article 2: performance measurements and the mail delivery record join the operations record row, and
     // the SES notices and the Sentry error and performance records keep 30 days (data-retention DR-R8 and
     // DR-R9). Sign-in, verification and security records keep the periods auth cleanup applies and leave
-    // with the account (DR-R11, DR-R12); consent and mail records stay on the de-identified account row.
+    // with the account (DR-R11, DR-R12); consent and mail records stay on the de-identified account row,
+    // which goes three years after withdrawal (DR-R15). Verification mail rows keep 90 days (DR-R19),
+    // blocks three years after they end (DR-R16), past seasons three years after the season (DR-R17),
+    // archived chats three years after archiving (DR-R18), and campaigns and operator alerts one year
+    // (DR-R20).
     const operationsRow = (table: Table) => table.rows.find((row) => row[0] === '운영·보안 기록');
     expect(operationsRow(after['처리하는 개인정보 항목']!)).toEqual([
       '운영·보안 기록',
@@ -402,9 +409,29 @@ describe('legal document reference seed data', () => {
         '약관 동의 기록과 안내 메일(비밀번호 변경, 약관·처리방침 개정) 발송 기록',
         expect.stringContaining('비식별화') as unknown,
       ],
+      [
+        '탈퇴한 계정의 비식별 기록',
+        expect.stringContaining('탈퇴 후 3년이 지나면 삭제') as unknown,
+      ],
+      ['인증 코드 메일 발송 기록', expect.stringMatching(/^메일 발송이 끝난 뒤 90일/u) as unknown],
+      [
+        '매칭·신고 기록과 제재 등 운영 조치 기록',
+        expect.stringContaining('3년 보관 후 파기') as unknown,
+      ],
+      ['차단 기록', expect.stringContaining('둘 중 한 명이 탈퇴한 때부터 3년') as unknown],
+      [
+        '채팅 데이터',
+        expect.stringMatching(/보관으로 바뀐 뒤 3년이 지나면 .*생긴 뒤 7일에 삭제$/u) as unknown,
+      ],
       ['오류·성능 기록', expect.stringContaining('30일 보관 후 삭제') as unknown],
       ['이메일 발송 결과 알림', expect.stringContaining('30일 보관 후 삭제') as unknown],
+      ['알림함', expect.stringContaining('만든 뒤 1년 보관 후 삭제') as unknown],
+      ['시즌 데이터', expect.stringContaining('시즌 종료 3년 뒤 삭제') as unknown],
+      ['지난 시즌 프로필', expect.stringContaining('시즌이 끝난 뒤 3년 보관 후 삭제') as unknown],
     ]);
+    expect(after['주요 보유기간과 파기 기준']!.rows.map((row) => row[0])).not.toContain(
+      '매칭·차단·신고 기록과 제재 등 운영 조치 기록',
+    );
 
     // Article 4: the Google LLC row gains the SES notices, and Sentry is the one new processor.
     const processing = after['개인정보 처리업무의 위탁']!;
@@ -608,6 +635,8 @@ describe('legal document reference seed data', () => {
       '로그인·인증·보안 기록과 약관 동의·안내 메일 발송 기록의 보유 기준',
     );
     expect(changeSummary).toContain('탈퇴 후 3년 분리 보관');
+    expect(changeSummary).toContain('보관으로 바뀐 대화와 원문을 3년 뒤 삭제');
+    expect(changeSummary).toContain('파기 기록 확인');
     expect(changeSummary).toContain(
       '백업에 최대 14일 남아 있다가 자동으로 지워지며, 그동안 서비스 운영에 쓰지 않는다',
     );

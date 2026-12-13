@@ -9,31 +9,21 @@ import {
 import type { ConfigType } from '@nestjs/config';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
-import {
-  BackgroundJobMetricsService,
-  drainBackgroundJob,
-} from '../background-jobs/background-job-metrics.service.js';
+import { BackgroundJobMetricsService } from '../background-jobs/background-job-metrics.service.js';
 import lifecycleConfig from './config/lifecycle.config.js';
 import {
   BOUNDARY_JOB_PREFIX,
   type LifecycleBoundarySchedulePort,
 } from './lifecycle-boundary-schedule.port.js';
 import { createLifecycleSweepRunner } from './lifecycle-sweep-runner.js';
-import {
-  PrismaService,
-  RetentionWorkerPrismaService,
-} from '../platform/database/prisma.service.js';
-import {
-  RETENTION_OBSERVABILITY_PORT,
-  type RetentionObservabilityPort,
-} from '../retention/composition/retention.tokens.js';
+import { PrismaService } from '../platform/database/prisma.service.js';
 import type { LifecycleSweepTaskPort } from './lifecycle-sweep-task.port.js';
 import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-sweep.tokens.js';
 import type { LifecycleSweepResult } from './lifecycle-sweep.types.js';
+import { ScheduledSweepGate } from './scheduled-sweep-gate.js';
+import { recordSweepRunMetrics } from './sweep-run-metrics.js';
 
 const PERIODIC_INTERVAL_NAME = 'lifecycle-periodic-sweep';
-// Inside the compose stop_grace_period (30s), leaving time for the remaining shutdown hooks.
-const SHUTDOWN_SWEEP_DRAIN_TIMEOUT_MS = 20_000;
 
 export type { LifecycleSweepResult } from './lifecycle-sweep.types.js';
 
@@ -41,20 +31,15 @@ export type { LifecycleSweepResult } from './lifecycle-sweep.types.js';
 export class LifecycleSweepService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(LifecycleSweepService.name);
   private readonly runner;
-  private running = false;
-  private closing = false;
-  private activeScheduledSweep: Promise<void> | null = null;
+  private readonly gate = new ScheduledSweepGate('Lifecycle sweep', this.logger);
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly retentionWorkerPrisma: RetentionWorkerPrismaService,
     @Inject(LIFECYCLE_SWEEP_TASKS)
     lifecycleSweepTasks: readonly LifecycleSweepTaskPort[],
     @Inject(LIFECYCLE_BOUNDARY_SCHEDULE)
     private readonly boundarySchedule: LifecycleBoundarySchedulePort,
     private readonly schedulerRegistry: SchedulerRegistry,
-    @Inject(RETENTION_OBSERVABILITY_PORT)
-    private readonly retentionObservability: RetentionObservabilityPort,
     @Inject(lifecycleConfig.KEY)
     private readonly lifecycleSettings: ConfigType<typeof lifecycleConfig>,
     @Optional()
@@ -62,11 +47,14 @@ export class LifecycleSweepService implements OnApplicationBootstrap, OnModuleDe
   ) {
     this.runner = createLifecycleSweepRunner({
       prisma: this.prisma,
-      retentionPrisma: this.retentionWorkerPrisma,
-      retentionObservability: this.retentionObservability,
       tasks: lifecycleSweepTasks,
+      disabledTasks: this.lifecycleSettings.disabledTasks,
       logger: this.logger,
     });
+  }
+
+  private get closing() {
+    return this.gate.closing;
   }
 
   async onApplicationBootstrap() {
@@ -80,7 +68,7 @@ export class LifecycleSweepService implements OnApplicationBootstrap, OnModuleDe
   }
 
   async onModuleDestroy() {
-    this.closing = true;
+    this.gate.markClosing();
     if (this.schedulerRegistry.doesExist('interval', PERIODIC_INTERVAL_NAME)) {
       this.schedulerRegistry.deleteInterval(PERIODIC_INTERVAL_NAME);
     }
@@ -92,9 +80,10 @@ export class LifecycleSweepService implements OnApplicationBootstrap, OnModuleDe
       this.schedulerRegistry.deleteCronJob(jobName);
     }
 
-    await this.drainActiveScheduledSweep();
+    await this.gate.drain();
   }
 
+  /** Manual runs (tests, operations) do not record the scheduled-run metrics. */
   async runSweep(now?: Date): Promise<LifecycleSweepResult> {
     return this.runner.runSweep(now);
   }
@@ -155,40 +144,24 @@ export class LifecycleSweepService implements OnApplicationBootstrap, OnModuleDe
   }
 
   private runScheduledSweep(mode: 'periodic' | 'boundary'): Promise<void> {
-    if (this.closing || this.running) {
-      return Promise.resolve();
-    }
-
-    this.running = true;
-    const sweep = this.executeScheduledSweep(mode).finally(() => {
-      this.running = false;
-      this.activeScheduledSweep = null;
-    });
-    this.activeScheduledSweep = sweep;
-    return sweep;
-  }
-
-  private async drainActiveScheduledSweep() {
-    const sweep = this.activeScheduledSweep;
-    if (sweep && !(await drainBackgroundJob(sweep, SHUTDOWN_SWEEP_DRAIN_TIMEOUT_MS))) {
-      this.logger.warn(
-        `Lifecycle sweep still running after ${SHUTDOWN_SWEEP_DRAIN_TIMEOUT_MS}ms shutdown wait.`,
-      );
-    }
+    return this.gate.enter(() => this.executeScheduledSweep(mode));
   }
 
   private async executeScheduledSweep(mode: 'periodic' | 'boundary') {
     try {
+      let result: LifecycleSweepResult;
       if (mode === 'boundary') {
-        await this.runBoundarySweep();
+        result = await this.runBoundarySweep();
       } else {
         await this.refreshBoundarySchedules();
-        await this.runPeriodicSweep();
+        result = await this.runPeriodicSweep();
       }
-      this.backgroundJobMetrics?.recordSucceeded('lifecycle_sweep');
+      recordSweepRunMetrics(this.backgroundJobMetrics, 'lifecycle_sweep', result);
     } catch (error) {
-      this.logger.error('Lifecycle sweep failed', error instanceof Error ? error.stack : undefined);
-      this.retentionObservability.emitSweepFailure({ mode, error });
+      this.logger.error(
+        `Lifecycle ${mode} sweep failed`,
+        error instanceof Error ? error.stack : undefined,
+      );
       this.backgroundJobMetrics?.recordFailed('lifecycle_sweep');
     }
   }

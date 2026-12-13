@@ -24,7 +24,7 @@ LOGIN user는 group 권한을 상속하고(INHERIT) 다른 app group의 member�
 | ---------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- | ----------------------------------- | ---------------- |
 | `migration_owner`      | `dormduri_migrator`(`SET role = migration_owner`)                        | migration·grant·smoke one-off                       | `MIGRATION_DATABASE_URL`            | 3                |
 | `app_runtime`          | `dormduri_api`                                                           | 사용자 API                                          | `DATABASE_URL`                      | 16               |
-| `retention_worker`     | `dormduri_retention_worker`                                              | 사용자 API의 정리·계정 삭제                         | `RETENTION_WORKER_DATABASE_URL`     | 8                |
+| `retention_worker`     | `dormduri_retention_worker`                                              | 사용자 API의 정리·파기·계정 삭제                    | `RETENTION_WORKER_DATABASE_URL`     | 8                |
 | `retention_disclosure` | `dormduri_api_disclosure`(사용자 API), 백오피스용 user는 백오피스가 더함 | RRPD 제한 열람                                      | `RETENTION_DISCLOSURE_DATABASE_URL` | 4                |
 | `backoffice_runtime`   | `dormduri_backoffice`                                                    | 백오피스 API(백오피스 host)                         | `BACKOFFICE_DATABASE_URL`           | 12               |
 | `backoffice_retention` | `dormduri_backoffice_retention`                                          | 백오피스 API의 관리자 기록 정리 작업(백오피스 host) | `BACKOFFICE_RETENTION_DATABASE_URL` | 4                |
@@ -70,22 +70,31 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 
 묶음별 요약(원본은 CSV):
 
-| 묶음                                        | runtime                                             | worker                                   | disclosure                                                        | readonly            |
-| ------------------------------------------- | --------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------- | ------------------- |
-| 일반 기능·outbox                            | DML                                                 | 대화 보존·탈퇴가 쓰는 outbox·구성원 연산 | —                                                                 | secret·content 제외 |
-| 계정 삭제·archive가 고치는 사용자 table(13) | DML                                                 | 계정 삭제·archive가 쓰는 연산            | —                                                                 | secret·content 제외 |
-| auth 정리(5)                                | DML                                                 | SELECT·DELETE(`AuthSession` UPDATE)      | —                                                                 | secret·content 제외 |
-| 시즌 운영 감사                              | SELECT·INSERT(append-only)                          | —                                        | —                                                                 | content 제외        |
-| RRPD 열람 기록 `RetentionAccessLog`         | —                                                   | DML(폐기)                                | SELECT·INSERT                                                     | —                   |
-| RRPD anchor `RetentionCase`                 | INSERT, `id` 열 SELECT                              | DML                                      | SELECT                                                            | `id` 열 SELECT      |
-| RRPD 그 밖(6)                               | —                                                   | DML                                      | `ArchiveJob` 밖 SELECT, `RetentionReviewJob` SELECT·INSERT·UPDATE | —                   |
-| `_prisma_migrations`                        | `finished_at`·`rolled_back_at` 열 SELECT(readiness) | —                                        | —                                                                 | SELECT              |
-| 관리자 table(11, `Admin*`)                  | —                                                   | —                                        | —                                                                 | secret·content 제외 |
+| 묶음                                        | runtime                                             | worker                                   | disclosure             | readonly            |
+| ------------------------------------------- | --------------------------------------------------- | ---------------------------------------- | ---------------------- | ------------------- |
+| 일반 기능·outbox                            | DML                                                 | 대화 보존·탈퇴가 쓰는 outbox·구성원 연산 | —                      | secret·content 제외 |
+| 계정 삭제·archive가 고치는 사용자 table(13) | DML                                                 | 계정 삭제·archive가 쓰는 연산            | —                      | secret·content 제외 |
+| 상태 전이·보안·신고·차단 기록(8)            | SELECT·INSERT(append-only)                          | 탈퇴 archive가 쓰는 연산                 | —                      | secret·content 제외 |
+| 기한 파기가 지우기 시작하는 table           | DML                                                 | 고르는 meta 열 SELECT, DELETE            | —                      | secret·content 제외 |
+| auth 정리(5)                                | DML                                                 | SELECT·DELETE(`AuthSession` UPDATE)      | —                      | secret·content 제외 |
+| 시즌 운영 감사                              | SELECT·INSERT(append-only)                          | `id`·`createdAt` SELECT, DELETE(3년)     | —                      | content 제외        |
+| 파기 기록 `DataDisposalRecord`              | —                                                   | DML                                      | —                      | SELECT              |
+| RRPD 열람 기록 `RetentionAccessLog`         | —                                                   | SELECT·INSERT·DELETE(3년)                | SELECT·INSERT          | —                   |
+| RRPD anchor `RetentionCase`                 | INSERT, `id` 열 SELECT                              | DML                                      | SELECT                 | `id` 열 SELECT      |
+| RRPD 그 밖(5)                               | —                                                   | DML                                      | `ArchiveJob` 밖 SELECT | —                   |
+| `_prisma_migrations`                        | `finished_at`·`rolled_back_at` 열 SELECT(readiness) | —                                        | —                      | SELECT              |
+| 관리자 table(11, `Admin*`)                  | —                                                   | —                                        | —                      | secret·content 제외 |
 
 관리자 table은 백오피스 role 둘만 쓰고 사용자 API role 셋(`app_runtime`·`retention_worker`·`retention_disclosure`)은 권한이 없다.
 
-- `retention_worker`: 메일 outbox `AuthMailOutboxEvent`는 탈퇴 transaction이 그 회원의 대기 중 개정 안내 메일을 끝내는 열만
-  받는다(대상 회원·메일 종류·상태 SELECT, 상태·암호화 사본·완료 시각 UPDATE). 암호화 사본은 읽지 못한다.
+- `retention_worker`: 메일 outbox `AuthMailOutboxEvent`는 탈퇴 transaction이 그 회원의 대기 중 개정 안내 메일을 끝내는 열과
+  인증 code 메일 행을 90일 뒤 지우는 열만 받는다(id·대상 회원·메일 종류·상태·완료·만료 시각 SELECT, 상태·암호화 사본·완료
+  시각 UPDATE, DELETE). 암호화 사본은 읽지 못한다. 기한 파기는 작업마다 지우기 시작하는 table의 DELETE와 고르는 데 읽는
+  meta 열의 SELECT만 받고 본문 열(문의 본문, 신고 상세, 알림 payload, 메모)은 읽지 못한다. 딸린 table의 행은 FK cascade가
+  table 소유자 권한으로 지우므로 권한을 주지 않는다. UPDATE가 없는 table은 `FOR UPDATE`로 잠글 수 없어 DELETE 문장이
+  기한 조건을 다시 적어 스스로 고른다([data-retention.md](../../docs/policies/data-retention.md)).
+- `app_runtime`: 보안 사건·신고 사건·차단 사건·닉네임·학적 변경·시즌 참여·매칭·대화 상태 전이 기록은 SELECT·INSERT만 받는다.
+  고치거나 지우는 제품 code는 worker 연결의 탈퇴 archive뿐이다.
 - `backoffice_runtime`: 자격 증명 table 넷은 SELECT·INSERT·DELETE(비활성화 때 지움)와 쓰는 열만 UPDATE(passkey 서명
   counter·마지막 사용 시각, TOTP 비밀·확인·마지막 시간 단계, 복구 code 사용 시각. 비밀번호 hash는 UPDATE 없음), 계정·초대·
   session·WebAuthn challenge·역할 부여·승인 요청은 SELECT·INSERT와 결정·회수·운영 열만 UPDATE(계정 이메일·이름·익명화 시각은
@@ -341,9 +350,11 @@ Target(RDS PostgreSQL 18, `db.t4g.micro`)은 `max_connections` 78, 예약 연결
 ## 유지보수
 
 분기 점검은 restore drill과 같은 날 한다. 결과는 식별자 없이 restore drill evidence에 남긴다.
+restore drill에는 복원본에서 restore replay one-off를 한 번 돌리는 연습이 들어간다([backup-restore.md](./runbooks/backup-restore.md)
+Procedure 14).
 
-- autovacuum: 삭제·갱신이 잦은 table(outbox 3개, auth 정리 5개, `ArchiveJob`·`RetentionReviewJob`·
-  `RetentionAccessLog`)의 `pg_stat_user_tables` dead tuple 비율과 마지막 autovacuum 시각을 본다. 사용자 API가 같은 값을
+- autovacuum: 삭제·갱신이 잦은 table(outbox 3개, auth 정리 5개, `ArchiveJob`·`RetentionAccessLog`·
+  `DataDisposalRecord`)의 `pg_stat_user_tables` dead tuple 비율과 마지막 autovacuum 시각을 본다. 사용자 API가 같은 값을
   15분마다 `api_db_table_*` gauge로 낸다(`table` label은 소문자 table 이름, `apps/api/src/platform/database/README.md`). dead tuple이 live의
   20%를 넘는 상태가 하루 넘게 이어지는 table만 table별 storage parameter(낮은 `autovacuum_vacuum_scale_factor`)를
   migration으로 둔다.
@@ -353,6 +364,10 @@ Target(RDS PostgreSQL 18, `db.t4g.micro`)은 `max_connections` 78, 예약 연결
 - 통계: autovacuum analyze가 기본이다. 큰 data migration 뒤에는 그 table에 `ANALYZE`를 실행한다.
 - `pg_stat_statements`: `total_exec_time` 상위 query를 기록한다.
 
+월 1회 파기 확인: 개인정보 보호책임자가 자기 사람 조회 user로 지난달 파기 기록(`DataDisposalRecord`의 작업·파기일·지운 건수·가장 이른
+기준 시각)을 읽고 retention 기한 지남·실패 경보와 함께 본다([data-retention.md](../../docs/policies/data-retention.md) `DR-R23`).
+기록이 빠진 작업이나 기한 지남이 남은 작업은 원인을 찾는다.
+
 ## Rollback / restore
 
 Prisma migration은 production에서 자동 down migration으로 되돌리지 않는다. 판단 순서는 다음과 같다.
@@ -361,6 +376,8 @@ Prisma migration은 production에서 자동 down migration으로 되돌리지 �
 2. rollout 뒤 실패면 application image를 이전 digest로 rollback한다. migration은 되돌리지 않는다.
 3. 데이터가 망가졌을 때만 migration 시작 시각으로 RDS PITR restore한다.
 4. restored DB에서 migration baseline, role grant smoke, `/health/ready` smoke를 재검증한다.
+5. 트래픽을 열기 전에 복원 시점 뒤의 탈퇴와 파기를 다시 적용한다([backup-restore.md](./runbooks/backup-restore.md) 운영을 복원본으로
+   바꿀 때).
 
 Backup/restore drill은 `infra/database/runbooks/backup-restore.md` 기준으로 수행하고, RDS setup baseline은
 `infra/aws/rds-setup-checklist.md` 기준으로 확인한다. Restore drill evidence 없이 production ready로 표시하지 않는다.

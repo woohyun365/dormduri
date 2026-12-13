@@ -1,21 +1,10 @@
 import { Module } from '@nestjs/common';
-import { PrismaModule } from '../../platform/database/prisma.module.js';
-import { DomainMetricDefinitionsModule } from '../../platform/observability/metrics/domain-metric-definitions.module.js';
-import { AuthOperationalCleanupRepository } from './cleanup/auth-operational-cleanup.repository.js';
-import { AuthOperationalCleanupService } from './cleanup/auth-operational-cleanup.service.js';
-import { AuthCleanupMetricsService } from './cleanup/auth-cleanup-metrics.service.js';
-import { AUTH_CLEANUP_METRIC_DEFINITIONS } from './cleanup/auth-cleanup-metric.definitions.js';
+import { AuthRetentionDisposalTasks } from './cleanup/auth-retention-disposal.tasks.js';
 
+// Auth's disposal tasks; the lifecycle module hands them to the retention sweep, which holds the
+// retention_worker connection and runs each task in its own batch transactions.
 @Module({
-  imports: [
-    PrismaModule,
-    DomainMetricDefinitionsModule.register('auth/operations', AUTH_CLEANUP_METRIC_DEFINITIONS),
-  ],
-  providers: [
-    AuthOperationalCleanupRepository,
-    AuthOperationalCleanupService,
-    AuthCleanupMetricsService,
-  ],
-  exports: [AuthOperationalCleanupService],
+  providers: [AuthRetentionDisposalTasks],
+  exports: [AuthRetentionDisposalTasks],
 })
 export class AuthOperationsModule {}

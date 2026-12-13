@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS } from '../../../src/account-lifecycle/observability/account-lifecycle-metric.definitions.js';
 import { AUTH_METRIC_DEFINITIONS } from '../../../src/auth/observability/auth-metric.definitions.js';
-import { AUTH_CLEANUP_METRIC_DEFINITIONS } from '../../../src/auth/operations/cleanup/auth-cleanup-metric.definitions.js';
 import { BACKGROUND_JOB_METRIC_DEFINITIONS } from '../../../src/background-jobs/background-job-metric.definitions.js';
 import { CHAT_REALTIME_METRIC_DEFINITIONS } from '../../../src/chat/realtime/chat-realtime-metric.definitions.js';
 import { HEALTH_METRIC_DEFINITIONS } from '../../../src/health/health-metric.definitions.js';
@@ -16,7 +15,6 @@ const sourceRoot = join(process.cwd(), 'src');
 const ownerDefinitions = [
   ...ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS,
   ...AUTH_METRIC_DEFINITIONS,
-  ...AUTH_CLEANUP_METRIC_DEFINITIONS,
   ...BACKGROUND_JOB_METRIC_DEFINITIONS,
   ...CHAT_REALTIME_METRIC_DEFINITIONS,
   ...HEALTH_METRIC_DEFINITIONS,

@@ -94,7 +94,8 @@ export interface UserWithDisplayIdentityRecord {
 }
 
 // Flattens the profile basics (profiles-owned table) into the account projection. Every account gets its profile
-// basics in the transaction that creates it, so a row without them reads as missing.
+// basics in the transaction that creates it and loses them in the account deletion transaction, so a row without
+// them (a withdrawn account) reads as missing.
 export function mapUserWithDisplayIdentityProjection(
   user: UserWithDisplayIdentityQueryRecord,
 ): UserWithDisplayIdentityRecord | null {

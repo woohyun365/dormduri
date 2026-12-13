@@ -38,7 +38,6 @@ import type { BookmarkListItem } from '@repo/shared/social-safety/bookmark';
 import type { BookmarkListRecord } from '../repositories/bookmark.repository.js';
 import {
   isWithdrawnMember,
-  memberProfileBasicsWhere,
   memberRefRelationSelect,
 } from '../../../members/relations/member-relation.fragments.js';
 
@@ -216,10 +215,9 @@ export class BookmarkTargetPolicyEvaluator {
       where: {
         seasonId: input.seasonId,
         userId: input.targetUserId,
-        user: memberProfileBasicsWhere({
-          campus: input.viewerCampus,
-          gender: input.viewerGender,
-        }),
+        // The cohort values fixed at season entry: a withdrawn target has no profile basics row.
+        campusCodeSnapshot: input.viewerCampus,
+        genderSnapshot: input.viewerGender,
       },
       select: targetParticipantSelect,
     });

@@ -1,25 +1,19 @@
-import { Prisma } from '@repo/database/client';
+import type { Prisma } from '@repo/database/client';
 import type { RetentionAccessReason } from '@repo/database/enums';
 import {
   ChatRealtimeOutboxService,
   hasChatRealtimeOutboxTx,
 } from '../outbox/chat-realtime-outbox.service.js';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
-import {
-  decryptJsonPayload,
-  encryptJsonPayload,
-  type RetentionCipher,
-} from '../../retention/crypto/retention-cipher.js';
+import type { RetentionCipher } from '../../retention/crypto/retention-cipher.js';
 import { ensureRetentionCaseTx } from '../../retention/vault/retention-case.repository.js';
 import {
-  createEnvRetentionVaultKeyring,
   createRetentionVaultCipher,
   createStaticRetentionVaultKeyring,
   type RetentionVaultKeyring,
 } from '../../retention/vault/retained-vault-keyring.js';
 import {
   discloseRetainedVaultPayload,
-  hmacPayloadDigest,
   retainVaultPayloadTx,
 } from '../../retention/vault/retained-vault.service.js';
 
@@ -45,6 +39,7 @@ interface RetainedConversationBodyPlaintext {
   bodyVersionAtRetention: number;
   retainedAt: string;
   tombstoneReason: ConversationMessageTombstoneReason;
+  /** Part of schema version 1 payloads. The identity link review that set it is gone, so it stays null. */
   identityLinkReviewedAt: string | null;
 }
 
@@ -124,19 +119,6 @@ export interface ConversationRetainedBodyDisclosure {
   disclosedAt: Date;
 }
 
-export interface ReviewRetainedConversationIdentityLinksInput {
-  threadId: string;
-  now: Date;
-  metadata?: Record<string, unknown>;
-}
-
-export interface ReviewRetainedConversationIdentityLinksResult {
-  scannedCount: number;
-  minimizedCount: number;
-  skippedWithActiveHoldCount: number;
-  nextReviewAt: Date | null;
-}
-
 export function createConversationRetainedBodyOwner(
   options: ConversationRetainedBodyOwnerOptions = {},
 ) {
@@ -154,17 +136,10 @@ export function createConversationRetainedBodyOwner(
       return tombstoneConversationMessageTx(tx, input, options);
     },
     discloseRetainedConversationMessageBody(
-      prisma: Pick<PrismaService, 'retainedVaultObject' | 'retentionAccessLog'> &
-        Partial<Pick<PrismaService, 'retentionReviewJob'>>,
+      prisma: Pick<PrismaService, 'retainedVaultObject' | 'retentionAccessLog'>,
       input: ConversationRetainedBodyDisclosureInput,
     ) {
       return discloseRetainedConversationMessageBody(prisma, input, options);
-    },
-    reviewRetainedConversationIdentityLinksTx(
-      tx: Prisma.TransactionClient,
-      input: ReviewRetainedConversationIdentityLinksInput,
-    ) {
-      return reviewRetainedConversationIdentityLinksTx(tx, input, options);
     },
   };
 }
@@ -438,8 +413,7 @@ function hasThreadRecipientLookupTx(candidate: unknown): candidate is ThreadReci
 }
 
 export async function discloseRetainedConversationMessageBody(
-  prisma: Pick<PrismaService, 'retainedVaultObject' | 'retentionAccessLog'> &
-    Partial<Pick<PrismaService, 'retentionReviewJob'>>,
+  prisma: Pick<PrismaService, 'retainedVaultObject' | 'retentionAccessLog'>,
   input: ConversationRetainedBodyDisclosureInput,
   options: ConversationRetainedBodyOwnerOptions = {},
 ): Promise<ConversationRetainedBodyDisclosure> {
@@ -470,112 +444,6 @@ export async function discloseRetainedConversationMessageBody(
   };
 }
 
-export async function reviewRetainedConversationIdentityLinksTx(
-  tx: Prisma.TransactionClient,
-  input: ReviewRetainedConversationIdentityLinksInput,
-  options: ConversationRetainedBodyOwnerOptions = {},
-): Promise<ReviewRetainedConversationIdentityLinksResult> {
-  const messages = await tx.conversationMessage.findMany({
-    where: {
-      threadId: input.threadId,
-      retainedVaultObjectId: { not: null },
-    },
-    select: {
-      retainedVaultObject: {
-        select: {
-          id: true,
-          state: true,
-          subjectUserId: true,
-          subjectRetainedIdentityId: true,
-          encryptedPayload: true,
-          aad: true,
-          metadata: true,
-          holds: {
-            select: {
-              holdReason: true,
-              holdUntil: true,
-              releasedAt: true,
-            },
-          },
-        },
-      },
-    },
-    orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
-  });
-
-  const result: ReviewRetainedConversationIdentityLinksResult = {
-    scannedCount: messages.length,
-    minimizedCount: 0,
-    skippedWithActiveHoldCount: 0,
-    nextReviewAt: null,
-  };
-  const cipher = (
-    resolveConversationKeyring(options) ?? createEnvRetentionVaultKeyring()
-  ).getCipher('CHAT_BODY');
-  if (!cipher) {
-    throw new Error('[conversation-retained-body-owner] CHAT_BODY key unavailable');
-  }
-
-  for (const message of messages) {
-    const vaultObject = message.retainedVaultObject;
-    if (
-      !vaultObject ||
-      vaultObject.state !== 'RETAINED' ||
-      !vaultObject.subjectRetainedIdentityId
-    ) {
-      continue;
-    }
-
-    const activeHold = getActiveNonArchiveHoldReview(vaultObject.holds, input.now);
-    if (activeHold.active) {
-      result.skippedWithActiveHoldCount += 1;
-      if (activeHold.nextReviewAt) {
-        result.nextReviewAt = minDate(result.nextReviewAt, activeHold.nextReviewAt);
-      }
-      continue;
-    }
-
-    if (!vaultObject.encryptedPayload) {
-      throw new Error('[conversation-retained-body-owner] retained body payload unavailable');
-    }
-
-    const payload = decryptJsonPayload({
-      cipher,
-      payload: vaultObject.encryptedPayload,
-      aad: Buffer.from(vaultObject.aad),
-      errorPrefix: '[conversation-retained-body-owner] retained body',
-      parsePlaintext: parseRetainedConversationBodyPlaintext,
-    });
-    const minimizedPayload = toIdentityLinkMinimizedPayload(payload, input.now);
-
-    await tx.retainedVaultObject.update({
-      where: { id: vaultObject.id },
-      data: {
-        subjectUserId: null,
-        subjectRetainedIdentityId: null,
-        payloadSchemaVersion: 1,
-        encryptedPayload: encryptJsonPayload({
-          cipher,
-          plaintext: minimizedPayload,
-          aad: Buffer.from(vaultObject.aad),
-        }) as unknown as Prisma.InputJsonValue,
-        payloadDigest: hmacPayloadDigest(cipher, minimizedPayload),
-        keyVersion: cipher.keyVersion,
-        metadata: mergeMetadata(vaultObject.metadata, {
-          identityLinkReview: {
-            reviewedAt: input.now.toISOString(),
-            action: 'IDENTITY_LINK_MINIMIZED',
-          },
-          ...(input.metadata ?? {}),
-        }) as Prisma.InputJsonValue,
-      },
-    });
-    result.minimizedCount += 1;
-  }
-
-  return result;
-}
-
 export function parseRetainedConversationBodyPlaintext(
   payload: unknown,
 ): RetainedConversationBodyPlaintext {
@@ -601,69 +469,6 @@ export function parseRetainedConversationBodyPlaintext(
   }
 
   return candidate as RetainedConversationBodyPlaintext;
-}
-
-function getActiveNonArchiveHoldReview(
-  holds: Array<{
-    holdReason: string;
-    holdUntil: Date | null;
-    releasedAt: Date | null;
-  }>,
-  now: Date,
-): { active: boolean; nextReviewAt: Date | null } {
-  let active = false;
-  let nextReviewAt: Date | null = null;
-
-  for (const hold of holds) {
-    if (hold.holdReason === 'CHAT_THREAD_ARCHIVE' || hold.releasedAt) {
-      continue;
-    }
-    if (hold.holdUntil && hold.holdUntil.getTime() <= now.getTime()) {
-      continue;
-    }
-
-    active = true;
-    if (hold.holdUntil) {
-      nextReviewAt = minDate(nextReviewAt, hold.holdUntil);
-    }
-  }
-
-  return { active, nextReviewAt };
-}
-
-function minDate(current: Date | null, candidate: Date) {
-  if (!current || candidate.getTime() < current.getTime()) {
-    return candidate;
-  }
-  return current;
-}
-
-function toIdentityLinkMinimizedPayload(
-  payload: RetainedConversationBodyPlaintext,
-  now: Date,
-): RetainedConversationBodyPlaintext {
-  return {
-    schemaVersion: 1,
-    messageId: payload.messageId,
-    threadId: payload.threadId,
-    senderParticipantId: payload.senderParticipantId,
-    sentAt: payload.sentAt,
-    body: payload.body,
-    bodyVersionAtRetention: payload.bodyVersionAtRetention,
-    retainedAt: payload.retainedAt,
-    tombstoneReason: payload.tombstoneReason,
-    identityLinkReviewedAt: now.toISOString(),
-  };
-}
-
-function mergeMetadata(
-  existing: Prisma.JsonValue | null,
-  next: Record<string, unknown>,
-): Record<string, unknown> {
-  if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
-    return { ...(existing as Record<string, unknown>), ...next };
-  }
-  return next;
 }
 
 function resolveConversationKeyring(options: ConversationRetainedBodyOwnerOptions) {

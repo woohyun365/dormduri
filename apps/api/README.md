@@ -277,16 +277,20 @@ curl "http://localhost:4000/api/dormitories?campus=CHUNCHEON&gender=M"
 
 - 계정 module 순서: `accounts`(계정 식별·상태) ← `auth`(자격 증명·session·인증 code·로그인 시도·보안 사건·메일)·`profiles`(표시·학업
   identity, 공개 프로필, 현재 사용자 화면)·`retention`(보존) ← `members`(기능 domain용 회원 문맥 읽기 창구), `account-lifecycle`(가입·탈퇴)이
-  맨 위다. 아래 module은 위 module을 import하지 않고 같은 줄(`auth`·`profiles`·`retention`)은 아래 두 공개 port로만 만난다. 위 module은
+  맨 위다. 아래 module은 위 module을 import하지 않고 같은 줄(`auth`·`profiles`·`retention`)은 아래 공개 port로만 만난다. 위 module은
   순서상 아래 module 내부를 import할 수 있고 lint는 순서를 본다. 예외로 `members`·`account-lifecycle`은 profiles 내부(`details`·
   `targets`·`mappers`)와 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일, retention의 `disclose*` 함수)를 import하지
   않는다.
 - 공개 port:
   - auth 접근 port: `auth/auth.module.ts`, `auth/access/**`, `auth/application/auth-actor-context*`. 모든 module이 쓴다.
-  - retention 보존 참여 port: archive job 형식·전이 정책·payload, vault·keyring, 보존 case, hold 조회, cipher, review job 예약·형식, 처리기
+  - retention 보존 참여 port: archive job 형식·전이 정책·payload, vault·keyring, 보존 case, hold 조회, cipher, 처리기
     registry(`retention/composition/retention-target-handler.registry.ts`), `retention.module.ts`. 보존 archive에 넘기는 module(`chat`·
     `matches`·`season-participants`, 계정 module 안 `profiles`·`account-lifecycle`)이 쓰는 port다. 처리기는 각 owner module이 registry에 등록하고 retention은
     기능 module을 import하지 않는다.
+  - retention 보존 contract: 보존 목록 contract `retention/catalogue/**`(보존 목록과 기간 상수)와 파기 작업 contract
+    `retention/disposal/**`(행을 소유한 module이 구현하는 파기 작업의 type). `src/`의 다른 파일을 import하지 않는 순수 data·type이라 모든
+    module이 쓰고, 각 data owner의 정리 설정과 파기 작업이 기간을 여기서 읽는다. 순수성은 `test/architecture/domains/retention-catalogue.spec.ts`가
+    본다.
   - 탈퇴 hold 원천 port: `account-lifecycle/ports/account-deletion-hold-source.port.ts`. hold 원천을 가진 기능(`chat`·`season-participants`·
     `social-safety`·`support`)만 쓴다.
   - `members/**`: 기능·공용 module이 쓴다.

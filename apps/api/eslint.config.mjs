@@ -14,9 +14,12 @@ import shared from '@repo/eslint-config/base';
 //   does not import a higher one; modules on the same tier meet only through two public ports (auth access,
 //   retention participation). A higher module may import a lower module's internals, except that members and
 //   account-lifecycle do not reach retained payload disclosure.
+// - The retention contract (retention/catalogue: the retention catalogue and its periods; retention/disposal: the
+//   disposal task port; pure code that imports nothing from src/) is open to every module, so each data owner
+//   reads its periods from one place and hands its disposal tasks to the retention sweep.
 // - Outside the account modules (feature and shared modules) code enters through members, the auth access
-//   port, the retention participation port (features whose rows go to the retained vault) and the account
-//   deletion hold source port (features that own a hold source).
+//   port, the retention participation port (features whose rows go to the retained vault), the retention contract
+//   and the account deletion hold source port (features that own a hold source).
 // - Account module files that import feature modules are fixed to a baseline list; the list must not grow.
 //   account-lifecycle, on top, is outside the list (it gathers the deletion hold sources).
 // - Assembly roots (app.module.ts, main.ts, the config registry and lifecycle) are outside these rules.
@@ -100,7 +103,8 @@ const AUTH_POLICY_EXPORTS = [
   'validatePasswordStructure',
 ];
 const AUTH_ACCESS_PORT = String.raw`(?:auth\.module(?:\.js)?$|access/|application/auth-actor-context)`;
-const RETENTION_PARTICIPATION_PORT = String.raw`(?:archive-jobs/archive-job(?:\.types|\.payload|-transition\.policy)|vault/(?:retained-vault\.service|retained-vault-keyring|retention-case\.repository)|retained-identities/retained-identity-hold\.query|crypto/retention-cipher|review-jobs/(?:schedule-chat-identity-link-review-job\.command|retention-review-job\.types)|composition/retention-target-handler\.registry|retention\.module)(?:\.js)?$`;
+const RETENTION_PARTICIPATION_PORT = String.raw`(?:archive-jobs/archive-job(?:\.types|\.payload|-transition\.policy)|vault/(?:retained-vault\.service|retained-vault-keyring|retention-case\.repository)|retained-identities/retained-identity-hold\.query|crypto/retention-cipher|composition/retention-target-handler\.registry|retention\.module)(?:\.js)?$`;
+const RETENTION_CONTRACT = String.raw`(?:catalogue|disposal)/`;
 const DELETION_HOLD_SOURCE_PORT = String.raw`ports/account-deletion-hold-source\.port(?:\.js)?$`;
 const BOUNDARY_DOC = 'apps/api/README.md 모듈 경계';
 
@@ -123,10 +127,14 @@ function retentionEntry(depth) {
   return [
     ban(
       depth,
-      `retention/(?!${RETENTION_PARTICIPATION_PORT})`,
-      'retention 밖에서는 보존 참여 port(archive job 형식·전이·payload, vault·keyring, 보존 case, hold 조회, cipher, review job 예약, 처리기 registry)만 import합니다.',
+      `retention/(?!${RETENTION_PARTICIPATION_PORT})(?!${RETENTION_CONTRACT})`,
+      'retention 밖에서는 보존 참여 port(archive job 형식·전이·payload, vault·keyring, 보존 case, hold 조회, cipher, 처리기 registry)와 보존 contract(보존 목록·파기 작업 port)만 import합니다.',
     ),
   ];
+}
+// Every module may read the retention contract; without the participation port it is the only retention entry.
+function retentionContractOnly(depth, message) {
+  return ban(depth, `retention/(?!${RETENTION_CONTRACT})`, message);
 }
 function noModule(depth, module, message) {
   return ban(depth, `${module}/`, message);
@@ -166,7 +174,10 @@ function boundaryPatterns(top, depth, { allowFeatures = false } = {}) {
       return [
         authEntry(depth),
         noModule(depth, 'profiles', 'accounts는 위 module(profiles)을 import하지 않습니다.'),
-        noModule(depth, 'retention', 'accounts는 위 module(retention)을 import하지 않습니다.'),
+        retentionContractOnly(
+          depth,
+          'accounts는 위 module(retention)에서 보존 contract(보존 목록·파기 작업 port)만 import합니다.',
+        ),
         noModule(depth, 'members', 'accounts는 위 module(members)을 import하지 않습니다.'),
         noModule(depth, 'account-lifecycle', 'accounts는 account-lifecycle을 import하지 않습니다.'),
         noFeatures(depth),
@@ -174,10 +185,9 @@ function boundaryPatterns(top, depth, { allowFeatures = false } = {}) {
     case 'auth':
       return [
         noModule(depth, 'profiles', 'auth와 profiles는 같은 줄이라 서로 import하지 않습니다.'),
-        noModule(
+        retentionContractOnly(
           depth,
-          'retention',
-          'auth는 보존 처리기를 등록하지 않아 retention을 import하지 않습니다.',
+          'auth는 보존 처리기를 등록하지 않아 retention에서 보존 contract(보존 목록·파기 작업 port)만 import합니다.',
         ),
         noModule(depth, 'members', 'auth는 위 module(members)을 import하지 않습니다.'),
         noModule(depth, 'account-lifecycle', 'auth는 account-lifecycle을 import하지 않습니다.'),
@@ -226,10 +236,9 @@ function boundaryPatterns(top, depth, { allowFeatures = false } = {}) {
         ...(RETENTION_ARCHIVE_FEATURES.includes(top)
           ? retentionEntry(depth)
           : [
-              noModule(
+              retentionContractOnly(
                 depth,
-                'retention',
-                '보존 archive에 넘기는 기능만 retention 보존 참여 port를 import합니다.',
+                '보존 archive에 넘기는 기능만 retention 보존 참여 port를 import합니다. 다른 module은 보존 contract(보존 목록·파기 작업 port)만 import합니다.',
               ),
             ]),
       );

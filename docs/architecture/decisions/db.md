@@ -119,8 +119,10 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
 - 근거: RRPD payload·식별 복원 table은 worker·disclosure만, 감사 table은 append만, migration 기록은 사람 조회만(runtime은
   readiness가 쓰는 `finished_at`·`rolled_back_at` 두 열만) 닿게 해야 해서
   권한 경계가 실제로 다르다. 사람 조회를 운영자별로 나누고 credential 교체를 group 권한과 떼려면 LOGIN user가 따로 있어야 한다.
-  runtime은 일반 table DML을 유지하고, worker는 계정 삭제·archive가 실제로 쓰는 연산만 더 받는다(계정 삭제와 RRPD 보존이 한
-  serializable transaction이다). 신고 접수는 runtime이 `RetentionCase` anchor를 INSERT하고 `id` 열만 읽는다. 사람 조회도 RRPD 가운데
+  runtime은 일반 table DML을 유지하되 보안·신고·차단·상태 전이 기록은 SELECT·INSERT만 갖는다(고치거나 지우는 code는 worker의
+  탈퇴 archive뿐). worker는 계정 삭제·archive가 실제로 쓰는 연산과, 기한 파기가 지우기 시작하는 table의 DELETE·고르는 meta 열
+  SELECT만 더 받는다(계정 삭제와 RRPD 보존이 한 serializable transaction이다. 딸린 행은 FK cascade가 소유자 권한으로 지우고 본문
+  열은 닫힘). 신고 접수는 runtime이 `RetentionCase` anchor를 INSERT하고 `id` 열만 읽는다. 사람 조회도 RRPD 가운데
   `RetentionCase.id`만 읽어 복원 훈련이 행 수를 대조한다. 사람 조회는 secret·
   content 열을 뺀다. 새 table은 표에 넣고 같은 release의 grant 단계가 돌아야 열린다. Readiness는 실패하거나 되돌린
   migration이 없는지를 runtime 연결로 보므로 그 두 열만 읽는다(migration 이름·log·checksum은 닫힘). Connection 예산은 role별
@@ -164,15 +166,21 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   container를 멈춘 뒤 새 container를 시작해 두 container의 작업이 겹치지 않게 한다. 관리자 기록 정리(감사 3년 폐기, 끝난 승인 요청·
   회수된 역할 부여 3년 폐기, 비활성 관리자 계정 익명화, 끝난 session·WebAuthn challenge·초대 7일 정리)는 사용자 API sweep이 아니라
   백오피스 API instance 하나의 예약 작업이 `backoffice_retention`으로 돈다([data-retention.md DR-R5](../../policies/data-retention.md),
-  [data-retention.md DR-R6](../../policies/data-retention.md)). 작업마다 실행 위치는 하나다
+  [data-retention.md DR-R6](../../policies/data-retention.md)). 작업마다 실행 위치는 하나다. 사용자 API의 예약 실행은 상태 전이
+  (`lifecycle_sweep`, 5분과 시즌 경계)와 archive job·보존 기한 파기(`retention_sweep`, 15분) 둘이고, 파기 작업마다 예외를 격리하고
+  시간 상한(batch 500행·문장 10초, 작업 10초, 실행 120초)을 두며 작업별 마지막 성공 시각·실패 수·지운 건수·기한 지난 가장 오래된
+  행의 나이를 낸다([Lifecycle README](../../../apps/api/src/lifecycle/README.md)). 지운 건수는 같은 삭제 문장이 작업·날짜(KST)별
+  `DataDisposalRecord` 행에 더한다
 - 근거: 기한이 사람 기억에 기대지 않고, 공통 metric 두 개로 경보 규칙 하나가 모든 작업의 멈춤·실패를 본다. Instance가 하나라
   분산 lease가 필요 없다. 관리자 table의 domain owner는 백오피스이고, 사용자 API가 관리자 schema를 알거나 user host에 관리자 기록
   삭제 권한을 두지 않는다
 - 기각한 대안: lifecycle sweep DB lease를 지금 더함(instance 하나에서 쓰이지 않는 code), 별도 worker container(chat·notification
   dispatcher를 옮길 수 없고 재검토 조건이 아직 없음), 관리자 기록 정리를 사용자 API lifecycle sweep에 둠(lifecycle은 정책 code를 두지
   않고, user host process 침해 때 관리자 기록에 닿음)
-- 재검토 조건: 사용자 API instance가 2개 이상이 되거나 sweep이 응답 지연을 만들 때, 백오피스 API instance가 2개 이상이 될 때
-- 출처: #862, #949, Owner 확인 2026-11-04·2026-11-21(관리자 기록 정리 위치)
+- 재검토 조건: 사용자 API instance가 2개 이상이 되거나 sweep이 응답 지연을 만들 때, 백오피스 API instance가 2개 이상이 될 때,
+  7일 안에 두 번 작업 실패 없이 기한 지남 경보가 오거나 파기 실행이 120초 상한에 걸리거나 그 실행 중 DB CPU credit·API 응답 지연
+  경보가 올 때(파기 실행을 별도 process로)
+- 출처: #862, #949, #1218, Owner 확인 2026-11-04·2026-11-21(관리자 기록 정리 위치)
 - pack 결정: [db.integrity.retention-execution](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityretention-execution)
 
 #### db.integrity.audit-tables
@@ -185,8 +193,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   부모(시즌, 관리자 계정, 승인 요청) FK는 삭제·수정 모두 `Restrict`라 부모를 지우거나 id를 바꿔도 감사 행이 사라지거나 바뀌지
   않고, 관리자 계정은 지우지 않는다. 같은 계정·역할의 활성 부여는 하나이고(partial unique index), 정리 조건이 기대는 상태·시각
   짝(승인 요청의 닫힘 시각, 계정의 비활성화·익명화, session 회수 사유, 감사의 관리자 actor)은 CHECK 제약이 막는다.
-  `AdminAuditEvent`의 3년 폐기는 `backoffice_retention`의 DELETE만 한다. `RetentionAccessLog`의 수명 처리(3년 기한
-  폐기로 열람자·목적 열을 비우는 UPDATE 등)는 RRPD table로서 worker가 맡는다(grant 표의 RRPD worker DML)
+  `AdminAuditEvent`의 3년 폐기는 `backoffice_retention`의 DELETE만 하고, `SeasonOperationAuditEvent`의 3년 폐기도 같은 방식으로
+  `retention_worker`의 DELETE만 한다. `RetentionAccessLog`는 3년이 지나면 RRPD table로서 worker가 행을 지우고(grant 표의 RRPD
+  worker DML), 지운 건수는 `DataDisposalRecord`에 남는다
 - 근거: RRPD 열람 기록은 보존·폐기 주기(3년)와 disclosure 권한이 관리자 감사와 다르다. 시즌 운영이 백오피스로 옮겨 가면 관리자
   감사가 시즌 운영 감사를 흡수해 감사가 두 곳으로 나뉘지 않는다. append-only는 grant 표와 smoke가 막는다. 부모 삭제·id 변경의
   cascade는 권한과 무관하게 감사 행을 지우거나 고치므로 FK로 막는다(#868). 상태와 시각이 어긋난 행은 정리 대상에서 빠져 보존
@@ -194,7 +203,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
 - 기각한 대안: 셋 다 한 table(RRPD 폐기와 관리자 감사 보존·권한이 섞임), 셋 다 따로(시즌 운영이 옮겨 오면 감사가 나뉨), 관리자
   감사 table을 관리자 계정보다 먼저(FK 없는 table을 나중에 다시 고침)
 - 이전 선택: 2026-11-04 감사 table 둘, `SeasonOperationAuditEvent`의 Season FK `Cascade`. 바꾼 이유: 관리자 계정·감사 table을 만듦
-  (재검토 조건), 시즌 삭제가 감사를 지우는 경로를 닫음(#868). 출처 #949, Owner 확인 2026-11-21
+  (재검토 조건), 시즌 삭제가 감사를 지우는 경로를 닫음(#868). 출처 #949, Owner 확인 2026-11-21. 2026-11-08 `RetentionAccessLog`의
+  3년 처리는 열람자·목적 열을 비우는 UPDATE. 바꾼 이유: 기한이 지난 RRPD 행은 값만 비우지 않고 지우고 지운 사실은 파기 기록 table이
+  남김. 출처 #1218
 - 재검토 조건: 시즌 운영을 백오피스로 옮길 때, 감사 보존이 append-only 밖 보관(WORM)을 요구할 때
 - 출처: #862, #868, #949, Owner 확인 2026-11-04·2026-11-21
 - pack 결정: 없음

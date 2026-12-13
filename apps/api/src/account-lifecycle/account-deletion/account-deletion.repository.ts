@@ -38,12 +38,12 @@ export const accountDeletionParticipantSelect = {
   profile: { select: { participantId: true } },
 } as const;
 
-// The account with its campus and stored password hash. A withdrawn account has no credential row (deletion
-// removes it), so `passwordHash` is null there.
+// The account with its campus and stored password hash. A withdrawn account has no credential row and no profile
+// basics row (deletion removes both), so `passwordHash` and `campus` are null there.
 export interface AccountDeletionUser {
   id: string;
   deletedAt: Date | null;
-  campus: Campus;
+  campus: Campus | null;
   passwordHash: string | null;
 }
 
@@ -82,13 +82,13 @@ export async function findAccountDeletionUser(
     where: { id: userId },
     select: accountDeletionUserSelect,
   });
-  if (!row?.profileBasics) {
+  if (!row) {
     return null;
   }
   return {
     id: row.id,
     deletedAt: row.deletedAt,
-    campus: row.profileBasics.campus,
+    campus: row.profileBasics?.campus ?? null,
     passwordHash: credential?.passwordHash ?? null,
   };
 }
@@ -178,6 +178,22 @@ export async function deleteAcademicIdentityForDeletedUserTx(
   });
 
   await tx.userAcademicIdentityChangeAllowance.deleteMany({
+    where: { userId },
+  });
+}
+
+// The profile basics (gender, campus) and the dismissed notices are deleted at withdrawal, not kept until purge
+// (docs/policies/data-retention.md). Reads that show a withdrawn counterpart decide withdrawal first and take the
+// campus and gender from the season participation snapshot.
+export async function deleteProfileBasicsAndDismissedNoticesForDeletedUserTx(
+  tx: Prisma.TransactionClient,
+  userId: string,
+) {
+  await tx.userProfileBasics.deleteMany({
+    where: { userId },
+  });
+
+  await tx.userDismissedNotice.deleteMany({
     where: { userId },
   });
 }
