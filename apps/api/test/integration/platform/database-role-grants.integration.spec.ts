@@ -313,6 +313,139 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       });
     });
 
+    it('runtime LOGIN user는 보안·신고·차단·상태 전이 기록을 더하고 읽기만 한다(D-RL6)', async () => {
+      await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
+        for (const name of [
+          'AuthSecurityEvent',
+          'ReportCaseEvent',
+          'UserBlockEvent',
+          'UserDisplayIdentityNicknameChangeEvent',
+          'UserAcademicIdentityChangeEvent',
+          'SeasonParticipantLifecycleEvent',
+          'ActiveMatchLifecycleEvent',
+          'ConversationThreadLifecycleEvent',
+        ]) {
+          await expect(
+            client.query(`SELECT "id" FROM ${table(name)} LIMIT 1`),
+            name,
+          ).resolves.toBeDefined();
+          for (const sql of [
+            `UPDATE ${table(name)} SET "id" = "id"`,
+            `DELETE FROM ${table(name)}`,
+          ]) {
+            await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
+          }
+        }
+        await expect(
+          client.query(`SELECT "task" FROM ${table('DataDisposalRecord')} LIMIT 1`),
+        ).rejects.toThrow(/permission denied/u);
+      });
+    });
+
+    it('worker LOGIN user는 파기를 시작하는 table만 지우고 딸린 행은 cascade로 함께 지워지며 본문 열은 읽지 못한다(D-RL6)', async () => {
+      const userId = randomUUID();
+      const notificationId = `notification-${randomUUID()}`;
+      await admin.query(
+        `INSERT INTO ${table('UserAccount')} ("id", "email", "emailNormalized") VALUES ($1, $2, $2)`,
+        [userId, `${userId}@example.test`],
+      );
+      await admin.query(
+        `INSERT INTO ${table('UserProfileBasics')} ("userId", "gender", "campus") VALUES ($1, 'F', 'CHUNCHEON')`,
+        [userId],
+      );
+      await admin.query(
+        `INSERT INTO ${table('UserDismissedNotice')} ("userId", "noticeKey") VALUES ($1, 'first-guide')`,
+        [userId],
+      );
+      await admin.query(
+        `INSERT INTO ${table('AccountChangeEvent')} ("id", "userId", "type", "actorType") VALUES ($1, $2, 'ACCOUNT_CREATED', 'USER')`,
+        [randomUUID(), userId],
+      );
+      await admin.query(
+        `INSERT INTO ${table('UserNotification')} ("id", "recipientUserId", "actorUserId", "kind", "sourceType", "sourceId", "payload")
+         VALUES ($1, $2, $2, 'SEASON_SYSTEM_NOTICE', 'season', 'season-1', '{}'::jsonb)`,
+        [notificationId, userId],
+      );
+      await admin.query(
+        `INSERT INTO ${table('NotificationOutboxEvent')} ("id", "notificationId", "recipientUserId", "eventType", "payload")
+         VALUES ($1, $2, $3, 'notification.created', '{}'::jsonb)`,
+        [`outbox-${randomUUID()}`, notificationId, userId],
+      );
+      const remaining = async () => {
+        const { rows } = await admin.query<{ name: string; count: number }>(
+          `SELECT 'UserNotification' AS name, count(*)::int AS count FROM ${table('UserNotification')} WHERE "recipientUserId" = $1
+           UNION ALL SELECT 'NotificationOutboxEvent', count(*)::int FROM ${table('NotificationOutboxEvent')} WHERE "recipientUserId" = $1
+           UNION ALL SELECT 'UserProfileBasics', count(*)::int FROM ${table('UserProfileBasics')} WHERE "userId" = $1
+           UNION ALL SELECT 'UserDismissedNotice', count(*)::int FROM ${table('UserDismissedNotice')} WHERE "userId" = $1
+           UNION ALL SELECT 'AccountChangeEvent', count(*)::int FROM ${table('AccountChangeEvent')} WHERE "userId" = $1
+           UNION ALL SELECT 'UserAccount', count(*)::int FROM ${table('UserAccount')} WHERE "id" = $1`,
+          [userId],
+        );
+        return Object.fromEntries(rows.map((row) => [row.name, row.count]));
+      };
+
+      await withLogin(INTEGRATION_LOGIN_USERS.retentionWorker, async (client) => {
+        for (const sql of [
+          `SELECT "payload" FROM ${table('UserNotification')} LIMIT 1`,
+          `SELECT "payload" FROM ${table('NotificationCampaign')} LIMIT 1`,
+          `SELECT "payload" FROM ${table('OperatorAlert')} LIMIT 1`,
+          `SELECT "note" FROM ${table('UserBlock')} LIMIT 1`,
+          `SELECT "note" FROM ${table('MatchRequest')} LIMIT 1`,
+          `SELECT "detail" FROM ${table('ReportCase')} LIMIT 1`,
+          `SELECT "previousSnapshot" FROM ${table('SeasonOperationAuditEvent')} LIMIT 1`,
+          `SELECT 1 FROM ${table('SupportTicketMessage')} LIMIT 1`,
+          `DELETE FROM ${table('NotificationOutboxEvent')}`,
+          `DELETE FROM ${table('AccountChangeEvent')}`,
+          `DELETE FROM ${table('LegalAcceptanceRecord')}`,
+        ]) {
+          await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
+        }
+
+        // The child rows have no worker grant; the cascade runs with the table owner's rights (I3).
+        await client.query(`DELETE FROM ${table('UserNotification')} WHERE "id" = $1`, [
+          notificationId,
+        ]);
+        await client.query(`DELETE FROM ${table('UserDismissedNotice')} WHERE "userId" = $1`, [
+          userId,
+        ]);
+        await client.query(`DELETE FROM ${table('UserProfileBasics')} WHERE "userId" = $1`, [
+          userId,
+        ]);
+        await client.query(`DELETE FROM ${table('UserAccount')} WHERE "id" = $1`, [userId]);
+
+        await client.query(
+          `INSERT INTO ${table('DataDisposalRecord')} ("task", "disposalDate", "deletedCount", "batchCount", "lastRunAt")
+           VALUES ('role-pipeline-check', CURRENT_DATE, 1, 1, CURRENT_TIMESTAMP)
+           ON CONFLICT ("task", "disposalDate") DO UPDATE
+           SET "deletedCount" = ${table('DataDisposalRecord')}."deletedCount" + EXCLUDED."deletedCount",
+               "updatedAt" = CURRENT_TIMESTAMP`,
+        );
+        await client.query(
+          `DELETE FROM ${table('DataDisposalRecord')} WHERE "task" = 'role-pipeline-check'`,
+        );
+      });
+
+      expect(await remaining()).toEqual({
+        UserNotification: 0,
+        NotificationOutboxEvent: 0,
+        UserProfileBasics: 0,
+        UserDismissedNotice: 0,
+        AccountChangeEvent: 0,
+        UserAccount: 0,
+      });
+
+      await admin.query('SET ROLE app_readonly');
+      try {
+        await expect(
+          admin.query(
+            `SELECT "task", "disposalDate", "deletedCount" FROM ${table('DataDisposalRecord')} LIMIT 1`,
+          ),
+        ).resolves.toBeDefined();
+      } finally {
+        await admin.query('RESET ROLE');
+      }
+    });
+
     it('사용자 API LOGIN user 셋은 관리자 table에 닿지 않는다', async () => {
       for (const login of [
         INTEGRATION_LOGIN_USERS.runtime,

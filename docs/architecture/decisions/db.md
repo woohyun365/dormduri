@@ -119,8 +119,10 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
 - 근거: RRPD payload·식별 복원 table은 worker·disclosure만, 감사 table은 append만, migration 기록은 사람 조회만(runtime은
   readiness가 쓰는 `finished_at`·`rolled_back_at` 두 열만) 닿게 해야 해서
   권한 경계가 실제로 다르다. 사람 조회를 운영자별로 나누고 credential 교체를 group 권한과 떼려면 LOGIN user가 따로 있어야 한다.
-  runtime은 일반 table DML을 유지하고, worker는 계정 삭제·archive가 실제로 쓰는 연산만 더 받는다(계정 삭제와 RRPD 보존이 한
-  serializable transaction이다). 신고 접수는 runtime이 `RetentionCase` anchor를 INSERT하고 `id` 열만 읽는다. 사람 조회도 RRPD 가운데
+  runtime은 일반 table DML을 유지하되 보안·신고·차단·상태 전이 기록은 SELECT·INSERT만 갖는다(고치거나 지우는 code는 worker의
+  탈퇴 archive뿐). worker는 계정 삭제·archive가 실제로 쓰는 연산과, 기한 파기가 지우기 시작하는 table의 DELETE·고르는 meta 열
+  SELECT만 더 받는다(계정 삭제와 RRPD 보존이 한 serializable transaction이다. 딸린 행은 FK cascade가 소유자 권한으로 지우고 본문
+  열은 닫힘). 신고 접수는 runtime이 `RetentionCase` anchor를 INSERT하고 `id` 열만 읽는다. 사람 조회도 RRPD 가운데
   `RetentionCase.id`만 읽어 복원 훈련이 행 수를 대조한다. 사람 조회는 secret·
   content 열을 뺀다. 새 table은 표에 넣고 같은 release의 grant 단계가 돌아야 열린다. Readiness는 실패하거나 되돌린
   migration이 없는지를 runtime 연결로 보므로 그 두 열만 읽는다(migration 이름·log·checksum은 닫힘). Connection 예산은 role별
