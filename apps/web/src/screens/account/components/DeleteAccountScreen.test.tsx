@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { frameCopy } from '@/screens/ui/model/frameCopy';
 import { accountMenuCopy } from '../model/accountCopy';
 import { deleteCopy } from '../model/deleteCopy';
 import {
@@ -7,6 +8,16 @@ import {
   DeleteAccountScreen,
   type DeleteAccountScreenProps,
 } from './DeleteAccountScreen';
+
+type ImageSource = string | { src: string };
+const srcOf = (src: ImageSource) => (typeof src === 'string' ? src : src.src);
+
+// Static image imports are file paths in tests; the screen after leaving draws its picture from getImageProps.
+vi.mock('next/image', () => ({
+  getImageProps: ({ src, alt, sizes }: { src: ImageSource; alt: string; sizes?: string }) => ({
+    props: { src: srcOf(src), alt, sizes },
+  }),
+}));
 
 function renderScreen(props: Partial<DeleteAccountScreenProps> = {}) {
   const handlers = { onChange: vi.fn(), onSubmit: vi.fn() };
@@ -81,13 +92,25 @@ describe('DeleteAccountScreen', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('after leaving says it is done and offers only the way home', () => {
+  it('after leaving says it is done, what the service did, and offers only the way home', () => {
     const onHome = vi.fn();
     render(<DeleteAccountDoneScreen onHome={onHome} />);
 
     expect(screen.getByRole('heading', { level: 1, name: deleteCopy.done.title })).toHaveFocus();
+    for (const fact of deleteCopy.done.facts) {
+      expect(screen.getByText(fact)).toBeInTheDocument();
+    }
     expect(screen.queryByRole('navigation')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: deleteCopy.done.home }));
+    expect(onHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('after leaving sends the logo home the same full way, not by the link', () => {
+    const onHome = vi.fn();
+    render(<DeleteAccountDoneScreen onHome={onHome} />);
+
+    const logo = screen.getByRole('link', { name: frameCopy.home });
+    expect(fireEvent.click(logo)).toBe(false);
     expect(onHome).toHaveBeenCalledTimes(1);
   });
 });

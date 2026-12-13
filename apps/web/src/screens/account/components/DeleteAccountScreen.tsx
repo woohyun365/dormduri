@@ -3,15 +3,22 @@
 import { Archive, EyeOff, MessagesSquare } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
 import { dangerButton, primaryButton } from '@/screens/ui/controls';
-import { Callout, FormField, type AuthPalette } from '@/screens/ui/form';
+import { authRootProps, Callout, FormField, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
-import { FormColumn, formStack } from '@/screens/ui/frame';
+import {
+  DocumentBackground,
+  FormColumn,
+  formStack,
+  moveInPicture,
+  PictureCard,
+  pictureCardPage,
+} from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
 import { deleteCopy, deleteResultCopy } from '../model/deleteCopy';
-import { AccountFrame } from './AccountFrame';
+import { AccountBar, AccountFrame } from './AccountFrame';
 import { AccountMenu } from './AccountMenu';
 
 export type DeleteAccountFocusTarget = 'password' | 'result' | 'blocked';
@@ -146,8 +153,10 @@ export function DeleteAccountScreen({
   );
 }
 
-// After leaving: the account is gone and the cookies with it, so there is no menu and no way back, only the landing,
-// which the controller opens with a full load so no signed-in state stays in memory.
+// After leaving: the account is gone and the cookies with it, so the account frame and its menu go too. The screen is
+// the arrival screen's picture card under the logo bar, as the other screens that end a way (arrival, not found):
+// the thanks, what the service did and what stays open, and one way on, the landing, which the controller opens with
+// a full load so no signed-in state stays in memory. The logo goes the same way: its link would keep that state.
 export function DeleteAccountDoneScreen({
   onHome,
   palette = 'auto',
@@ -160,13 +169,40 @@ export function DeleteAccountDoneScreen({
   useEffect(() => {
     titleRef.current?.focus();
   }, []);
+  const { className, ...root } = authRootProps(palette);
   return (
-    <AccountFrame palette={palette}>
-      <FormColumn titleRef={titleRef} title={copy.title} description={copy.description}>
-        <button type="button" onClick={onHome} className={primaryButton}>
-          {copy.home}
-        </button>
-      </FormColumn>
-    </AccountFrame>
+    <div {...root} className={`${className} flex min-h-svh flex-col`}>
+      <AccountBar
+        onHomeClick={(event) => {
+          event.preventDefault();
+          onHome();
+        }}
+      />
+      <main className={pictureCardPage}>
+        <PictureCard picture={moveInPicture()}>
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            className="text-title-1 font-bold text-balance break-keep focus:outline-none"
+          >
+            {copy.title}
+          </h1>
+          <p className="text-body text-fg-muted break-keep">{copy.description}</p>
+          <p className="text-body-sm text-fg-muted break-keep">
+            {copy.facts.map((fact) => (
+              <span key={fact} className="block">
+                {fact}
+              </span>
+            ))}
+          </p>
+          <div className="mt-3 flex w-full max-w-72 flex-col">
+            <button type="button" onClick={onHome} className={`${primaryButton} w-full`}>
+              {copy.home}
+            </button>
+          </div>
+        </PictureCard>
+      </main>
+      <DocumentBackground />
+    </div>
   );
 }

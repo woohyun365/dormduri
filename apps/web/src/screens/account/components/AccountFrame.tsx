@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 import { authRootProps, type AuthPalette } from '@/screens/ui/form';
 import { cardFromMd, cardPageMargin, DocumentBackground, HomeLink } from '@/screens/ui/frame';
 import { FrameBack } from './FrameBack';
@@ -47,12 +47,19 @@ export function AccountFrame({
 }
 
 // The bar on top of the account screens with the logo home, over the column's width (or the menu and card
-// group's). The arrival screen keeps the same bar over its picture card.
-export function AccountBar({ width = '' }: { width?: string }) {
+// group's). The arrival screen and the screen after leaving keep the same bar over their picture card.
+export function AccountBar({
+  width = '',
+  onHomeClick,
+}: {
+  width?: string;
+  /** Runs before the logo's link is followed (the screen after leaving goes home with a full load instead). */
+  onHomeClick?: MouseEventHandler<HTMLAnchorElement>;
+}) {
   return (
     <header className="border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10">
       <div className={`mx-auto flex h-14 w-full max-w-110 items-center ${width}`}>
-        <HomeLink />
+        <HomeLink onClick={onHomeClick} />
       </div>
     </header>
   );

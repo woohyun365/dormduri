@@ -56,4 +56,9 @@ export const Done: Story = {
   name: '탈퇴함',
   render: ({ palette }) => <DeleteAccountDoneScreen onHome={fn()} palette={palette} />,
 };
+export const DoneLight: Story = {
+  name: '탈퇴함 · light',
+  args: { palette: 'light' },
+  render: ({ palette }) => <DeleteAccountDoneScreen onHome={fn()} palette={palette} />,
+};
 export const Auto: Story = { name: 'OS 설정 따름(auto)', args: { palette: 'auto' } };

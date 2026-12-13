@@ -7,6 +7,16 @@ import AccountDeletePageClient from './AccountDeletePageClient';
 
 const mockReplace = vi.fn();
 
+type ImageSource = string | { src: string };
+const srcOf = (src: ImageSource) => (typeof src === 'string' ? src : src.src);
+
+// Static image imports are file paths in tests; the screen after leaving draws its picture from getImageProps.
+vi.mock('next/image', () => ({
+  getImageProps: ({ src, alt, sizes }: { src: ImageSource; alt: string; sizes?: string }) => ({
+    props: { src: srcOf(src), alt, sizes },
+  }),
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
 }));

@@ -22,9 +22,12 @@ export const deleteCopy = {
   wrongPassword: '비밀번호가 일치하지 않습니다.',
   submit: '탈퇴하기',
   submitting: '탈퇴를 처리하고 있어요.',
+  // After leaving, what the service did (every device's login ended, VL-26) and what stays open (the same school email
+  // signs up again, VS-39), under the thanks, one line each.
   done: {
     title: '탈퇴했어요',
-    description: '그동안 돔두리를 이용해 주셔서 고마워요. 이 계정으로는 다시 로그인할 수 없어요.',
+    description: '그동안 돔두리를 이용해 주셔서 고마워요.',
+    facts: ['모든 기기에서 로그아웃했어요.', '같은 학교 이메일로 다시 가입할 수 있어요.'],
     home: '홈으로',
   },
 } as const;
