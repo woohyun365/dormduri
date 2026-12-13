@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contract';
 import { brandName } from '@/screens/ui/brand';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
+import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import { LandingScreen } from './LandingScreen';
 import {
@@ -276,7 +277,7 @@ describe('LandingScreen', () => {
       consentRequired: false,
     });
     const band = () =>
-      screen.queryByRole('complementary', { name: landingCopy.revisionNotice.regionLabel });
+      screen.queryByRole('complementary', { name: revisionNoticeCopy.regionLabel });
 
     it('shows one revision line per scheduled public document (D-LU17)', () => {
       render(
@@ -297,13 +298,11 @@ describe('LandingScreen', () => {
         [landingCopy.footer.termsLabel, '2026-12-14', '/terms?version=2026-12-14'],
       ] as const) {
         const link = within(region as HTMLElement).getByRole('link', {
-          name: landingCopy.revisionNotice.linkLabel(name),
+          name: revisionNoticeCopy.linkLabel(name),
         });
         expect(link).toHaveAttribute('href', href);
         const line = link.closest('p');
-        expect(line).toHaveTextContent(
-          landingCopy.revisionNotice.line(formatLegalDate(versionKey), name),
-        );
+        expect(line).toHaveTextContent(revisionNoticeCopy.line(formatLegalDate(versionKey), name));
       }
     });
 

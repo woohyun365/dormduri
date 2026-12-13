@@ -1,8 +1,8 @@
 # Auth
 
 `apps/web/src/screens/auth`는 인증 화면(로그인·가입·비밀번호 찾기·재동의·로그인 상태 확인 실패)의 view와 renderer 중립 model을
-소유합니다. route 파일(`src/app/{login,signup,password-reset}/**`)과 인증 controller(`src/auth/`의 hook·page client·BFF client)는
-공개 entry만 import합니다: 흐름마다 하나(`login.ts`·`signup.ts`·`password-reset.ts`·`session-recovery.ts`, 화면과 그 흐름의 model)와 함께
+소유합니다. route 파일(`src/app/{login,signup,password-reset,reconsent}/**`)과 인증 controller(`src/auth/`의 hook·page client·BFF client)는
+공개 entry만 import합니다: 흐름마다 하나(`login.ts`·`signup.ts`·`password-reset.ts`·`reconsent.ts`·`session-recovery.ts`, 화면과 그 흐름의 model)와 함께
 쓰는 값만 둔 `index.ts`. 화면 하나를 여는 사람이 다른 흐름의 code를 먼저 받지 않게 나눈 것이라 `index.ts`에는 화면을 두지 않고, 한 흐름은
 다른 흐름의 entry를 import하지 않습니다(`src/app/auth-routes.test.ts`). data 읽기·BFF 호출·session 판단은 [Web auth](../../auth/README.md)가 소유하고, 이 디렉터리는
 props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니다. 화면 계층 공통 규칙(구조, import, lint, token)은
@@ -18,7 +18,10 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
 - 로그인 실패 문구는 계정이 있는지와 상태를 드러내지 않는 한 문장입니다(AU-R28). 이메일·비밀번호를 확인하라는 문장은 서비스가
   틀렸다고 답할 때(`AUTH_INVALID_CREDENTIALS`)만 보이고, 점검 화면이나 모르는 code처럼 화면이 알지 못하는 답은 모두 서버 실패
   문장입니다(Owner 2026-12-12). 잠금과 요청 반복 제한은 남은 시간을 함께 보이고 화면 낭독기에는 낱말(`4분 32초`)로
-  읽힙니다(`model/remainingTime.ts`). 처리 용량 초과는 시간 없이 '잠시 후'라고 합니다.
+  읽힙니다(`@/screens/ui/model/remainingTime.ts`). 처리 용량 초과는 시간 없이 '잠시 후'라고 합니다.
+- 약관 재동의를 기다리는 사람(AU-R156)은 서비스 대신 재동의 화면 `/reconsent?next=<돌아올 경로>`에 섭니다. 화면은 다시 동의할 문서만
+  보이고, 모두 동의하면 `next`로 돌아갑니다. `next`는 로그인 뒤 `next`와 같은 허용 목록을 따르고, 재동의 화면 자신은 그 목록에 있어
+  로그인 화면이 재동의 화면으로 돌아올 수 있습니다.
 
 ## 골격
 
@@ -40,7 +43,8 @@ Owner가 확정한 디자인(2026-12-09, #1198)의 골격을 제품 component로
   없어 at-rule variant로 씁니다([새 화면 계층 README](../README.md) lint 한계).
 - 그림은 `next/image`(`sizes="50vw"`)로 그리고, 1024 미만에서는 그림 면을 그리지 않아 지연 그림을 받지 않습니다. 그림을 바꾸면 그림
   면 위 글자의 화소 대비를 다시 잽니다.
-- 골격 H는 문서 배경·화면 높이·줄바꿈과 1536px부터 큰 그림 면 문구를 [화면 root와 큰 창](../README.md#화면-root와-큰-창)대로 둡니다.
+- 골격 H·A는 문서 배경·화면 높이·줄바꿈을, 골격 H는 1536px부터 큰 그림 면 문구도 [화면 root와 큰 창](../README.md#화면-root와-큰-창)대로
+  둡니다.
   큰 문구가 곰에 닿지 않게 그 폭부터 글을 면의 가운데보다 위에 둡니다.
 
 ## 로그인 화면
@@ -69,18 +73,17 @@ props로 넘깁니다.
 
 두 흐름은 골격 H의 열 하나를 단계마다 바꿔 그립니다. 상태는 controller
 ([가입](../../auth/flows/signup/README.md)·[비밀번호 찾기](../../auth/flows/password-reset/README.md))가 props로 넘기고, 단계가 바뀌면
-제목이 초점을 받습니다(`components/focus.ts` `useArrivalTitle`).
+제목이 초점을 받습니다(`@/screens/ui/form`의 `focus.ts` `useArrivalTitle`).
 
-| 파일                                                 | 책임                                                                                                                  |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `components/signup/*.tsx`                            | 가입의 골격과 다섯 단계(학교 이메일, 필수 동의, 로그인 정보, 학교·기본 정보, 완료), 문서 내용 보기 창, 나가기 확인 창 |
-| `components/passwordReset/*.tsx`                     | 비밀번호 찾기의 골격과 두 단계(학교 이메일, 새 비밀번호), 완료                                                        |
-| `components/EmailCodeForms.tsx`                      | 두 흐름이 함께 쓰는 학교 이메일·인증 코드 form과 메일 도움말                                                          |
-| `components/NewPasswordFields.tsx`                   | 새 비밀번호 두 칸과 조건 목록                                                                                         |
-| `components/SubmitResultMessage.tsx`·`WaitLabel.tsx` | 제출이 통째로 실패한 안내 상자와 쉬는 단추의 남은 시간                                                                |
-| `components/SessionNotice.tsx`·`AuthValue.tsx`       | 로그인 상태 주의 한 줄, 칸이 아닌 값(요청한 주소, 인증한 이메일)                                                      |
-| `components/AuthChoiceGroup.tsx`·`AuthSelect.tsx`    | 선택지 묶음(native radio)과 직접 그린 선택 창                                                                         |
-| `components/AuthDialog.tsx`·`ModalLayer.tsx`         | 확인 창과 읽기 창, 창이 서는 native modal dialog                                                                      |
+| 파일                                              | 책임                                                                                               |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `components/signup/*.tsx`                         | 가입의 골격과 다섯 단계(학교 이메일, 필수 동의, 로그인 정보, 학교·기본 정보, 완료), 나가기 확인 창 |
+| `components/LegalDocumentWindow.tsx`              | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창                                                   |
+| `components/passwordReset/*.tsx`                  | 비밀번호 찾기의 골격과 두 단계(학교 이메일, 새 비밀번호), 완료                                     |
+| `components/EmailCodeForms.tsx`                   | 두 흐름이 함께 쓰는 학교 이메일·인증 코드 form과 메일 도움말                                       |
+| `components/SessionNotice.tsx`·`AuthValue.tsx`    | 로그인 상태 주의 한 줄, 칸이 아닌 값(요청한 주소, 인증한 이메일)                                   |
+| `components/AuthChoiceGroup.tsx`·`AuthSelect.tsx` | 선택지 묶음(native radio)과 직접 그린 선택 창                                                      |
+| `components/AuthDialog.tsx`·`ModalLayer.tsx`      | 확인 창과 읽기 창, 창이 서는 native modal dialog                                                   |
 
 - 코드를 요청하면 이메일은 고칠 수 없는 값이 되고, 바꾸려면 메일 도움말의 '이메일 다시 입력'을 씁니다. 코드를 요청했다는 말만 하고 메일이
   갔다거나 그 이메일로 가입한 계정이 있는지는 말하지 않습니다(AU-R39·AU-R64). 재전송은 30초와 서비스가 준 시간을 단추에 둡니다.
@@ -94,6 +97,21 @@ props로 넘깁니다.
 - 제출 실패의 모양은 로그인과 같습니다. 요청 반복 제한(429)은 남은 시간을 단추에, 처리 용량 초과(503)는 시간 없이 '잠시 후'입니다.
   입력은 그대로 둡니다.
 - 가입 화면의 이용약관·개인정보 처리방침 link는 새 탭입니다. 같은 탭에서 열면 입력한 값을 잃습니다.
+- 새 비밀번호 두 칸과 조건 목록(`NewPasswordFields`), 제출 실패 안내 상자(`SubmitResultMessage`), 쉬는 단추의 남은 시간(`WaitLabel`)과
+  단계 제목 초점은 계정 화면도 함께 써서 `@/screens/ui/form`에 있습니다. 제출 실패의 종류·기다릴 시간·같은 실패 문장·초점 부탁 값도
+  `@/screens/ui/model`(`submitResult.ts`·`requestCopy.ts`·`focusRequest.ts`)입니다.
+
+## 재동의 화면
+
+`components/reconsent/ReconsentScreen.tsx`는 골격 A의 재동의 화면이고, 상태는 controller
+([`src/auth/flows/reconsent`](../../auth/flows/reconsent/ReconsentPageClient.tsx))가 props로 넘깁니다.
+
+- 다시 동의할 문서마다 이름과 적용일, '내용 보기'(동의할 판의 전문, `LegalDocumentWindow`), checkbox를 둡니다. 동의 단추는 가입 동의
+  단계처럼 모두 고르기 전에 꺼진 모양이고 이유가 단추 아래에 있으며, 누르면 남은 첫 항목으로 초점을 옮깁니다.
+- 동의하는 사이 판이 바뀌었으면(`LEGAL_CONSENT_STALE` 또는 동의 뒤에도 남은 문서) 지금 동의할 목록으로 다시 그리고 그 사실을 주의
+  상자로 말합니다(LB-R11). 목록을 읽지 못하면 '다시 불러오기'만 두고 아래 두 길은 남깁니다.
+- 동의하지 않는 길은 구분선 아래 로그아웃과 탈퇴입니다. 탈퇴(`/account/delete`)는 재동의를 기다리는 session에 열린 유일한 계정 화면입니다.
+  둘은 같은 크기이고 탈퇴만 빨간 글자·테두리입니다(Owner C-Q43, `components/dangerSecondaryButton.ts`).
 
 ## 문구
 
@@ -116,24 +134,23 @@ props로 넘깁니다.
 | `model/loginResult.ts`                                 | BFF 응답과 요청 실패를 결과 상태(일반 실패·잠금·요청 제한·처리 용량·서버·연결)로   |
 | `model/loginRedirect.ts`                               | 로그인 뒤 `next` 허용 목록                                                         |
 | `model/loginRouteStatus.ts`                            | 로그인 주소의 `reset=success` 안내                                                 |
-| `model/remainingTime.ts`                               | 남은 시간의 보이는 숫자와 읽는 낱말                                                |
 | `model/emailCode.ts`·`emailCodeCopy.ts`                | 학교 이메일 코드 단계의 상태와 문구                                                |
-| `model/submitResult.ts`·`requestCopy.ts`               | 제출 실패의 종류와 기다릴 시간, 화면마다 같은 실패 문장                            |
-| `model/focusRequest.ts`                                | controller가 초점을 부탁하는 값                                                    |
 | `model/signup*.ts`                                     | 가입 단계와 전환, 입력 값 검사, 동의, 가입 요청 변환, 실패 변환, 문구              |
 | `model/campusOptions.ts`                               | 가입의 캠퍼스 선택지                                                               |
 | `model/passwordResetCopy.ts`·`passwordResetFailure.ts` | 비밀번호 찾기의 문구와 실패 변환                                                   |
+| `model/reconsent.ts`·`reconsentCopy.ts`                | 재동의 목록의 확인 상태·실패 변환·돌아갈 경로와 문구                               |
 
 그림 면의 문장은 랜딩 첫 화면과 함께 쓰는 [`../ui/model/serviceIntro.ts`](../ui/model/serviceIntro.ts)입니다.
 
 ## 검사
 
-- model unit: `model/*.test.ts`(칸 검사, 결과·실패 변환, 허용 목록, 남은 시간, 처리 용량, 가입 단계 전환, 동의 문구와 seed 문서 대조,
-  모든 문구에 내부 낱말 없음).
+- model unit: `model/*.test.ts`(칸 검사, 결과·실패 변환, 허용 목록, 처리 용량, 가입 단계 전환, 동의 문구와 seed 문서 대조, 재동의 확인
+  상태와 돌아갈 경로, 모든 문구에 내부 낱말 없음). 남은 시간은 `@/screens/ui/model/remainingTime.test.ts`.
 - component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패·잠금과 낭독·주의 한 줄·요청 반복 제한
   단추 시간·처리 용량의 잠시 후·입력 유지, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태
-  확인 실패의 '다시 확인'과 로그아웃 없음, 단계 막대, 가입 단계와 동의, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면).
+  확인 실패의 '다시 확인'과 로그아웃 없음, 단계 막대, 가입 단계와 동의, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면, 재동의의 문서
+  확인·바뀐 판·로그아웃과 탈퇴 link).
   가입과 비밀번호 찾기의 흐름은 controller의 page test가 실제 단계 화면으로 봅니다.
 - route: [`src/app/auth-routes.test.ts`](../../app/auth-routes.test.ts)(route 파일과 인증 controller는 공개 entry만 import,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
-- Storybook: `Auth/Page/<화면>`, `Auth/Components/Frames`(골격 H·A, dark·light).
+- Storybook: `Auth/Page/<화면>`(재동의는 `Auth/Page/Reconsent`), `Auth/Components/Frames`(골격 H·A, dark·light).

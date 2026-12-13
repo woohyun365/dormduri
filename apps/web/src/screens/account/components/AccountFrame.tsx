@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { authRootProps, type AuthPalette } from '@/screens/ui/form';
-import { cardFromMd, cardPageMargin, FrameBack, HomeLink } from '@/screens/ui/frame';
+import { cardFromMd, cardPageMargin, DocumentBackground, HomeLink } from '@/screens/ui/frame';
+import { FrameBack } from './FrameBack';
 
 // K. The account screens as pages of the signed-in service (Owner 2026-12-09 "K 설정
 // 두 열로 하되, Main 겉틀이 정해질 때 달라져야 할 듯해"): a bar on top with the logo, standing
@@ -25,7 +26,7 @@ export function AccountFrame({
   const { className, ...root } = authRootProps(palette);
   const groupWidth = menu ? 'lg:w-176 lg:max-w-none' : '';
   return (
-    <div {...root} className={`${className} min-h-screen`}>
+    <div {...root} className={`${className} min-h-svh`}>
       <AccountBar width={groupWidth} />
       <div className={`px-gutter lg:px-10 ${cardPageMargin}`}>
         <div className={`mx-auto flex w-full max-w-110 gap-10 ${groupWidth}`}>
@@ -40,6 +41,7 @@ export function AccountFrame({
           </div>
         </div>
       </div>
+      <DocumentBackground />
     </div>
   );
 }

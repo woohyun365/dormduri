@@ -1,7 +1,8 @@
 # Web Auth Boundary
 
 `apps/web/src/auth`는 Web 클라이언트의 auth feature boundary다.
-로그인·회원가입·비밀번호 재설정·도착 화면의 controller와 auth API client, auth 전용 hook/model을 소유한다. 화면(view)과 문구, 화면 판단에
+로그인·회원가입·비밀번호 재설정·약관 재동의·도착 화면·계정 화면(비밀번호 변경·로그인한 기기·탈퇴)의 controller와 auth API client, auth 전용
+hook/model을 소유한다. 화면(view)과 문구, 화면 판단에
 쓰는 순수 규칙은 [`@/screens/auth`](../screens/auth/README.md)·[`@/screens/account`](../screens/account/README.md)가 소유한다.
 auth BFF helper는 BFF 공용 helper와 같은 층인 `apps/web/src/app/api/_bff/auth/`에 둔다.
 API/NestJS auth domain, DB/session/token/SES/Redis/BackOffice 구현은 이 경계의 소유 범위가 아니다.
@@ -23,6 +24,10 @@ apps/web/src/auth/
     account-arrival/   # 로그인 뒤 도착 화면 controller(/account). 화면은 @/screens/account
     signup/            # 가입 controller. 화면은 @/screens/auth
     password-reset/    # 비밀번호 재설정 controller. 화면은 @/screens/auth
+    reconsent/         # 약관 재동의 controller(/reconsent). 화면은 @/screens/auth
+    account-password/  # 비밀번호 변경 controller(/account/password). 화면은 @/screens/account
+    account-devices/   # 로그인한 기기 controller(/account/devices). 화면은 @/screens/account
+    account-delete/    # 탈퇴 controller(/account/delete). 화면은 @/screens/account
 ```
 
 내부 파일명은 리팩터링 과정에서 바뀔 수 있다.
@@ -35,6 +40,9 @@ apps/web/src/auth/
 
 - `auth`는 인증 화면의 controller와 account identity/session gate를 소유한다.
 - `useAuthSession`은 `POST /api/auth/session/resolve`의 browser tri-state를 계정 identity로 다룬다. authenticated user는 `AuthenticatedSessionUser` 범위이며 `UserProfile`이 아니다.
+- 재동의를 기다리는 session(AU-R156)은 로그인 응답·browser session 확인·API 403 `AUTH_RECONSENT_REQUIRED`·server render session
+  read·Main bootstrap 어디서 알아도 `/reconsent?next=<돌아올 경로>`로 보낸다. 로그인한 page의 gate(`useSignedInPage`)가 이를 맡고, 그
+  session에 열린 길인 탈퇴(`/account/delete`)만 gate를 지난다. 재동의 화면은 남은 동의 목록을 진실로 삼아 목록이 비면 `next`로 돌아간다.
 - session 확인이 지연되거나 실패하면 bounded timeout 후 `unavailable`로 수렴한다. 이 상태는 logout으로 해석하거나 auth cookie를 삭제하지 않는다.
 - Main과 계정 화면은 unavailable recovery를 표시하고, Login/Signup/Password Reset은 nonblocking notice와 기존 flow를 함께 제공한다.
 - `auth`는 Display Identity와 Academic Identity를 signup/account setup 입력 및 account/session response 표시 범위로만 다룬다. 생성·검증의 source-of-truth는 API auth/user identity owner다.
@@ -76,7 +84,9 @@ Do not move these files into `auth/`:
 - `app/login/page.tsx`
 - `app/signup/page.tsx`
 - `app/password-reset/page.tsx`
+- `app/reconsent/page.tsx`
 - `app/account/page.tsx`
+- `app/account/{password,devices,delete}/page.tsx`
 
 Instead, keep route/page files thin.
 Final shape should be:
@@ -85,7 +95,11 @@ Final shape should be:
 app/login/page.tsx -> auth/flows/login/LoginPageClient
 app/signup/page.tsx -> auth/flows/signup/SignupPageClient
 app/password-reset/page.tsx -> auth/flows/password-reset/PasswordResetPageClient
+app/reconsent/page.tsx -> auth/flows/reconsent/ReconsentPageClient
 app/account/page.tsx -> auth/flows/account-arrival/AccountArrivalPageClient
+app/account/password/page.tsx -> auth/flows/account-password/AccountPasswordPageClient
+app/account/devices/page.tsx -> auth/flows/account-devices/AccountDevicesPageClient
+app/account/delete/page.tsx -> auth/flows/account-delete/AccountDeletePageClient
 app/api/auth/<route>/route.ts -> app/api/_bff/auth helpers + route-local schema/policy
 ```
 
@@ -139,13 +153,13 @@ If an external feature still needs auth behavior, expose that behavior through t
   (network, throttle, lockout, submission failures) takes the focus when it appears. The controller asks
   for the focus (`useFocusRequests`) and the screen moves it. Passive session/status information (the
   caution line over the form) must not steal focus.
-- A request that sets or clears the auth cookies (login, signup, password reset, logout) first cancels a
-  running session check (`useAuthSession` `cancel`): that check's late answer can renew or clear the cookies.
+- A request that sets or clears the auth cookies (login, signup, password reset, password change, account
+  deletion, logout) first cancels a running session check (`useAuthSession` `cancel`): that check's late answer can renew or clear the cookies.
 
 ## Screens and Storybook
 
-이 경계에는 화면 부품과 story가 없다. 로그인·가입·비밀번호 재설정·로그인 상태 확인 실패 화면은
-[`@/screens/auth`](../screens/auth/README.md), 도착 화면은 [`@/screens/account`](../screens/account/README.md)가 그리고
+이 경계에는 화면 부품과 story가 없다. 로그인·가입·비밀번호 재설정·약관 재동의·로그인 상태 확인 실패 화면은
+[`@/screens/auth`](../screens/auth/README.md), 도착 화면과 계정 화면은 [`@/screens/account`](../screens/account/README.md)가 그리고
 [새 화면 계층](../screens/README.md)의 규칙을 따른다. story는 `Auth/Page/<화면>`·`Account/Page/<화면>`이고, controller를 복제하지 않고
 production 화면에 상태를 주입해 router·session 확인·API 호출 없이 그린다.
 
@@ -168,9 +182,15 @@ pnpm --dir apps/web exec vitest run \
   src/auth/api \
   src/auth/hooks \
   src/screens/auth \
+  src/screens/account \
   src/auth/flows/login \
   src/auth/flows/signup \
-  src/auth/flows/password-reset
+  src/auth/flows/password-reset \
+  src/auth/flows/reconsent \
+  src/auth/flows/account-arrival \
+  src/auth/flows/account-password \
+  src/auth/flows/account-devices \
+  src/auth/flows/account-delete
 ```
 
 Storybook type/build:
@@ -192,7 +212,7 @@ Full API-backed signup/reset journeys belong to a separate full-stack E2E lane.
 Broader verification when auth boundary or route behavior changes:
 
 ```bash
-pnpm --dir apps/web exec eslint src/auth src/app/api/auth src/app/api/_bff/auth src/app/login/page.tsx src/app/signup/page.tsx src/app/password-reset/page.tsx src/app/main
+pnpm --dir apps/web exec eslint src/auth src/app/api/auth src/app/api/_bff/auth src/app/login/page.tsx src/app/signup/page.tsx src/app/password-reset/page.tsx src/app/reconsent src/app/account src/app/main
 pnpm web:typecheck
 pnpm api:typecheck
 pnpm exec prettier --check --ignore-unknown apps/web/src/auth apps/web/src/app/api/auth apps/web/src/app/api/_bff/auth

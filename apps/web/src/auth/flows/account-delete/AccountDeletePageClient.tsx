@@ -1,0 +1,106 @@
+'use client';
+
+import type { Route } from 'next';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { accountApi } from '@/auth/api';
+import {
+  leaveForLanding,
+  useAuthSession,
+  useFocusRequests,
+  useSignedInPage,
+  useSubmitWait,
+} from '@/auth/hooks';
+import {
+  DeleteAccountDoneScreen,
+  DeleteAccountScreen,
+  deleteCopy,
+  mapDeleteAccountRefusal,
+  type DeleteAccountFailure,
+  type DeleteAccountFocusTarget,
+} from '@/screens/account/delete';
+import { loginPathFor, type SubmitFailure } from '@/screens/auth';
+import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
+import { accountPaths } from '@/screens/ui/model/accountPaths';
+
+const PATH = accountPaths.delete;
+
+// Leaving the service's controller (/account/delete). The signed-in page gate decides the screen and lets a member who
+// owes reconsent stay (AU-R156: leaving is one of the two ways out of the reconsent screen). The password is checked
+// for being entered here and against the account by the service; the service's answer then says where to look
+// (src/screens/account/model/deleteAccount.ts). Once the account is gone the BFF has cleared the cookies, so the
+// session check is cut first and the screen says it is done, with the way to the landing as a full load.
+export default function AccountDeletePageClient() {
+  const router = useRouter();
+  const session = useAuthSession();
+  const page = useSignedInPage(session, { path: PATH, allowPendingReconsent: true });
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | undefined>(undefined);
+  const [submitting, setSubmitting] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [done, setDone] = useState(false);
+  const [failure, setFailure] = useState<SubmitFailure | null>(null);
+  const wait = useSubmitWait();
+  const { focus, askFocus } = useFocusRequests<DeleteAccountFocusTarget>();
+
+  const send = async (): Promise<DeleteAccountFailure | null> => {
+    try {
+      const answer = await accountApi.deleteAccount(password);
+      return answer.ok ? null : mapDeleteAccountRefusal(answer);
+    } catch {
+      return { kind: 'network' };
+    }
+  };
+
+  async function handleSubmit() {
+    if (submitting || blocked) return;
+    setFailure(null);
+    if (!password) {
+      setError(deleteCopy.passwordEmpty);
+      askFocus('password');
+      return;
+    }
+    setError(undefined);
+    setSubmitting(true);
+    session.cancel();
+    const failed = await send();
+    setSubmitting(false);
+    if (!failed || failed.kind === 'gone') {
+      setDone(true);
+    } else if (failed.kind === 'signed-out') {
+      router.replace(loginPathFor(PATH) as Route);
+    } else if (failed.kind === 'wrong-password') {
+      setError(deleteCopy.wrongPassword);
+      askFocus('password');
+    } else if (failed.kind === 'season-blocked') {
+      setBlocked(true);
+      askFocus('blocked');
+    } else {
+      setFailure(failed);
+      wait.start(failed);
+      askFocus('result');
+    }
+  }
+
+  if (done) return <DeleteAccountDoneScreen onHome={leaveForLanding} />;
+  if (page.view === 'none') return null;
+  if (page.view === 'recovery') {
+    return <SessionRecoveryScreen check={page.recovery} onRetry={page.retry} />;
+  }
+  return (
+    <DeleteAccountScreen
+      password={password}
+      error={error}
+      result={wait.resultOf(failure)}
+      blocked={blocked}
+      submitting={submitting}
+      focus={focus}
+      onChange={(value) => {
+        setPassword(value);
+        setError(undefined);
+        setFailure(null);
+      }}
+      onSubmit={() => void handleSubmit()}
+    />
+  );
+}

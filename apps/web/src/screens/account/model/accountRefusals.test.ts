@@ -1,0 +1,143 @@
+import {
+  AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
+  AUTH_RECONSENT_REQUIRED_CODE,
+  AUTH_SESSION_IS_CURRENT_CODE,
+  AUTH_SESSION_NOT_FOUND_CODE,
+} from '@repo/account-contract';
+import { describe, expect, it } from 'vitest';
+import { mapDeleteAccountRefusal } from './deleteAccount';
+import { mapDeviceLogoutRefusal } from './devices';
+import { mapPasswordChangeRefusal } from './passwordChange';
+
+const reconsent = { status: 403, code: AUTH_RECONSENT_REQUIRED_CODE };
+
+// What each refused account request means on its screen.
+describe('mapPasswordChangeRefusal', () => {
+  it('says a wrong current password at that field only (VP-17)', () => {
+    expect(
+      mapPasswordChangeRefusal({
+        status: 400,
+        code: 'AUTH_CURRENT_PASSWORD_INVALID',
+        fieldErrors: { currentPassword: '현재 비밀번호가 올바르지 않습니다.' },
+      }),
+    ).toEqual({ kind: 'current-invalid' });
+  });
+
+  it.each([
+    ['the session that ended', { status: 401, code: 'UNAUTHENTICATED' }],
+    [
+      'the reauthentication the service asks for',
+      { status: 401, code: 'AUTH_REAUTHENTICATION_REQUIRED' },
+    ],
+  ])('asks to log in again for %s (VP-20)', (_name, refusal) => {
+    expect(mapPasswordChangeRefusal(refusal)).toEqual({ kind: 'reauthenticate' });
+  });
+
+  it('sends a session that waits for reconsent to the reconsent screen', () => {
+    expect(mapPasswordChangeRefusal(reconsent)).toEqual({ kind: 'reconsent' });
+  });
+
+  it.each(['AUTH_PASSWORD_POLICY_VIOLATION', 'AUTH_PASSWORD_UNCHANGED'])(
+    'puts the reason of %s at the new password',
+    (code) => {
+      expect(
+        mapPasswordChangeRefusal({
+          status: 400,
+          code,
+          fieldErrors: { newPassword: '다른 비밀번호' },
+        }),
+      ).toEqual({ kind: 'refused', newPassword: '다른 비밀번호' });
+    },
+  );
+
+  it('keeps the wait of the capacity and of too many changes, the plain server failure without one', () => {
+    expect(
+      mapPasswordChangeRefusal({
+        status: 503,
+        code: AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
+        retryAfterSeconds: 4.2,
+      }),
+    ).toEqual({ kind: 'capacity', retryAfterSeconds: 5 });
+    expect(
+      mapPasswordChangeRefusal({
+        status: 429,
+        code: 'AUTH_CHANGE_PASSWORD_THROTTLED',
+        retryAfterSeconds: 60,
+      }),
+    ).toEqual({ kind: 'throttled', retryAfterSeconds: 60 });
+    expect(
+      mapPasswordChangeRefusal({ status: 503, code: AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE }),
+    ).toEqual({
+      kind: 'server',
+    });
+    expect(mapPasswordChangeRefusal({ status: 502, code: 'BFF_UPSTREAM_SCHEMA_MISMATCH' })).toEqual(
+      {
+        kind: 'server',
+      },
+    );
+  });
+});
+
+describe('mapDeviceLogoutRefusal', () => {
+  it.each([AUTH_SESSION_NOT_FOUND_CODE, AUTH_SESSION_IS_CURRENT_CODE])(
+    'takes the device off the list when the service answers %s',
+    (code) => {
+      expect(
+        mapDeviceLogoutRefusal({ status: code === AUTH_SESSION_NOT_FOUND_CODE ? 404 : 409, code }),
+      ).toEqual({
+        kind: 'gone',
+      });
+    },
+  );
+
+  it('sends an ended session to the login and a reconsent wait to the reconsent screen', () => {
+    expect(mapDeviceLogoutRefusal({ status: 401 })).toEqual({ kind: 'signed-out' });
+    expect(mapDeviceLogoutRefusal(reconsent)).toEqual({ kind: 'reconsent' });
+    expect(mapDeviceLogoutRefusal({ status: 500 })).toEqual({ kind: 'server' });
+  });
+});
+
+describe('mapDeleteAccountRefusal', () => {
+  it('says a wrong password at the field', () => {
+    expect(
+      mapDeleteAccountRefusal({ status: 400, code: 'ACCOUNT_DELETION_PASSWORD_MISMATCH' }),
+    ).toEqual({
+      kind: 'wrong-password',
+    });
+  });
+
+  it('blocks a member in the current season (409)', () => {
+    expect(
+      mapDeleteAccountRefusal({
+        status: 409,
+        code: 'ACCOUNT_DELETION_BLOCKED_BY_SEASON_PARTICIPATION',
+      }),
+    ).toEqual({ kind: 'season-blocked' });
+  });
+
+  it.each([
+    ['an earlier request removed the account', { status: 409, code: 'ACCOUNT_ALREADY_DELETED' }],
+    [
+      'the BFF could not read the accepted answer',
+      { status: 502, code: 'BFF_UPSTREAM_SCHEMA_MISMATCH' },
+    ],
+    [
+      'the client could not read the accepted answer',
+      { status: 502, code: 'BFF_RESPONSE_INVALID' },
+    ],
+  ])('says the account is gone when %s', (_name, refusal) => {
+    expect(mapDeleteAccountRefusal(refusal)).toEqual({ kind: 'gone' });
+  });
+
+  it('sends an ended session to the login and treats the rest as failures of the request', () => {
+    expect(mapDeleteAccountRefusal({ status: 401 })).toEqual({ kind: 'signed-out' });
+    expect(mapDeleteAccountRefusal({ status: 429, retryAfterSeconds: 30 })).toEqual({
+      kind: 'throttled',
+      retryAfterSeconds: 30,
+    });
+    expect(mapDeleteAccountRefusal(reconsent)).toEqual({ kind: 'server' });
+    expect(mapDeleteAccountRefusal({ status: 502, code: 'BFF_UPSTREAM_UNAVAILABLE' })).toEqual({
+      kind: 'server',
+    });
+  });
+});

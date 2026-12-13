@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 // controller, the code step's hook, the screens and their models.
 const webSrc = join(process.cwd(), 'src');
 const passwordResetFiles =
-  /^(?:auth\/flows\/password-reset\/|auth\/hooks\/use(?:EmailCode|SubmitWait)|screens\/auth\/components\/(?:passwordReset\/|EmailCodeForms|NewPasswordFields)|screens\/auth\/model\/(?:passwordReset|emailCode|submitResult))/;
+  /^(?:auth\/flows\/password-reset\/|auth\/hooks\/use(?:EmailCode|SubmitWait)|screens\/auth\/components\/(?:passwordReset\/|EmailCodeForms)|screens\/ui\/form\/NewPasswordFields|screens\/auth\/model\/(?:passwordReset|emailCode)|screens\/ui\/model\/submitResult)/;
 const storageWrites = [
   /\blocalStorage\b/,
   /\bsessionStorage\b/,

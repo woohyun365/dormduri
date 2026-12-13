@@ -2,11 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authApi } from '@/auth/api';
-import { useAuthSession } from '@/auth/hooks';
+import { leaveForLanding, useAuthSession } from '@/auth/hooks';
 import { arrivalCopy } from '@/screens/account';
 import { sessionRecoveryCopy } from '@/screens/auth/session-recovery';
 import AccountArrivalPageClient from './AccountArrivalPageClient';
-import { leaveForLanding } from './leaveForLanding';
 
 const mockReplace = vi.fn();
 
@@ -33,14 +32,12 @@ vi.mock('next/image', () => ({
 
 vi.mock('@/auth/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/auth/hooks')>();
-  return { ...actual, useAuthSession: vi.fn() };
+  return { ...actual, useAuthSession: vi.fn(), leaveForLanding: vi.fn() };
 });
 
 vi.mock('@/auth/api', () => ({
   authApi: { logout: vi.fn() },
 }));
-
-vi.mock('./leaveForLanding', () => ({ leaveForLanding: vi.fn() }));
 
 const mockSession = vi.mocked(useAuthSession);
 const mockLogout = vi.mocked(authApi.logout);
@@ -50,12 +47,13 @@ const cancel = vi.fn();
 
 type SessionStatus = ReturnType<typeof useAuthSession>['status'];
 
-function sessionIs(status: SessionStatus) {
+function sessionIs(status: SessionStatus, { reconsentRequired = false } = {}) {
   mockSession.mockReturnValue({
     user: null,
     status,
     isLoading: status === 'loading',
     code: status === 'unavailable' ? 'AUTH_SESSION_UNAVAILABLE' : undefined,
+    reconsentRequired,
     retry,
     cancel,
   });
@@ -87,6 +85,15 @@ describe('AccountArrivalPageClient', () => {
     const { container } = render(<AccountArrivalPageClient />);
 
     expect(mockReplace).toHaveBeenCalledWith('/login?next=%2Faccount');
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  // AU-R156: a session waiting for reconsent reaches the reconsent screen, which comes back to the arrival screen.
+  it('sends a member who owes reconsent to the reconsent screen', () => {
+    sessionIs('authenticated', { reconsentRequired: true });
+    const { container } = render(<AccountArrivalPageClient />);
+
+    expect(mockReplace).toHaveBeenCalledWith('/reconsent');
     expect(container).toBeEmptyDOMElement();
   });
 

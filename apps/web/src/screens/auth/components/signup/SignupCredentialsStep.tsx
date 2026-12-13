@@ -3,14 +3,13 @@
 import { DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH } from '@repo/account-contract';
 import { useRef } from 'react';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls';
-import { Callout, FormField } from '@/screens/ui/form';
+import { Callout, FormField, NewPasswordFields, type NewPasswordField } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
-import type { FocusRequest } from '../../model/focusRequest';
+import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { signupCredentialsCopy, signupEmailCopy } from '../../model/signupCopy';
 import type { SignupNicknameValidationState } from '../../model/signupNicknameValidation';
 import { AuthValue } from '../AuthValue';
-import { useArrivalTitle, useFocusRequest } from '../focus';
-import { NewPasswordFields, type NewPasswordField } from '../NewPasswordFields';
+import { useArrivalTitle, useFocusRequest } from '@/screens/ui/form/focus';
 import { PreviousStep, SignupStepBar } from './SignupFrame';
 
 export type SignupCredentialsField = 'nickname' | NewPasswordField;

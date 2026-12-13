@@ -2,18 +2,20 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
+import { AUTH_ARRIVAL_PATH, RECONSENT_PATH } from '@/screens/auth';
 import { useAuthSession } from './useAuthSession';
 
+// A signed-in member who opens login, signup or password reset goes to the arrival screen, or to the reconsent screen
+// while their session waits for reconsent (AU-R156).
 export function useRedirectIfAuthenticated() {
   const router = useRouter();
   const session = useAuthSession();
 
   useEffect(() => {
     if (session.status === 'authenticated') {
-      router.replace(AUTH_ARRIVAL_PATH);
+      router.replace(session.reconsentRequired ? RECONSENT_PATH : AUTH_ARRIVAL_PATH);
     }
-  }, [router, session.status]);
+  }, [router, session.status, session.reconsentRequired]);
 
   return {
     sessionStatus: session.status,

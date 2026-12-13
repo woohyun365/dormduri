@@ -1,0 +1,93 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { accountMenuCopy } from '../model/accountCopy';
+import { deleteCopy } from '../model/deleteCopy';
+import {
+  DeleteAccountDoneScreen,
+  DeleteAccountScreen,
+  type DeleteAccountScreenProps,
+} from './DeleteAccountScreen';
+
+function renderScreen(props: Partial<DeleteAccountScreenProps> = {}) {
+  const handlers = { onChange: vi.fn(), onSubmit: vi.fn() };
+  render(
+    <DeleteAccountScreen
+      password="sample-password"
+      result={null}
+      blocked={false}
+      submitting={false}
+      focus={null}
+      {...handlers}
+      {...props}
+    />,
+  );
+  return handlers;
+}
+
+const submitButton = () => screen.getByRole('button', { name: deleteCopy.submit });
+
+// Leaving the service (C-Q26·C-Q34~C-Q36·C-Q39·C-Q42).
+describe('DeleteAccountScreen', () => {
+  it('says what the service does afterwards, each in its own row, then takes the password again', () => {
+    const { onSubmit } = renderScreen();
+
+    const facts = screen.getByRole('region', { name: deleteCopy.factsTitle });
+    expect(facts).toHaveTextContent(deleteCopy.facts.identity);
+    expect(facts).toHaveTextContent(deleteCopy.facts.chats);
+    expect(facts).toHaveTextContent(deleteCopy.facts.records);
+    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toHaveAccessibleDescription(
+      deleteCopy.passwordHint,
+    );
+    fireEvent.click(submitButton());
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks leaving in danger words in the account menu, on its page', () => {
+    renderScreen();
+
+    const item = screen.getByRole('link', { name: accountMenuCopy.delete });
+    expect(item).toHaveAttribute('aria-current', 'page');
+    expect(item.className).toContain('text-fg-danger');
+  });
+
+  it('says a wrong password at the field', () => {
+    renderScreen({ error: deleteCopy.wrongPassword });
+
+    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toHaveAccessibleDescription(
+      expect.stringContaining(deleteCopy.wrongPassword),
+    );
+  });
+
+  it('a member in the season (409) gets the box with one line each, the field and the button off', () => {
+    const { onSubmit } = renderScreen({ blocked: true });
+
+    const box = screen.getByRole('alert');
+    expect(box).toHaveTextContent(deleteCopy.seasonBlocked.title);
+    expect(box).toHaveTextContent(deleteCopy.seasonBlocked.detail);
+    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toBeDisabled();
+    expect(submitButton()).toBeDisabled();
+    expect(submitButton()).toHaveAccessibleDescription(
+      `${deleteCopy.seasonBlocked.title} ${deleteCopy.seasonBlocked.detail}`,
+    );
+    fireEvent.click(submitButton());
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('holds the button while the request runs', () => {
+    const { onSubmit } = renderScreen({ submitting: true });
+
+    expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(submitButton());
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('after leaving says it is done and offers only the way home', () => {
+    const onHome = vi.fn();
+    render(<DeleteAccountDoneScreen onHome={onHome} />);
+
+    expect(screen.getByRole('heading', { level: 1, name: deleteCopy.done.title })).toHaveFocus();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: deleteCopy.done.home }));
+    expect(onHome).toHaveBeenCalledTimes(1);
+  });
+});

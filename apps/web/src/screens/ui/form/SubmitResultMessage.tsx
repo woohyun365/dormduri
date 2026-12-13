@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
-import { Callout, FormMessage } from '@/screens/ui/form';
 import type { SubmitResult, SubmitResultCopy } from '../model/submitResult';
+import { Callout, FormMessage } from './Callout';
 
 // The box over the submit button when the submit failed as a whole: a wait as a caution, anything else in the danger
 // look. The time of a limit is on the button.

@@ -3,7 +3,7 @@ import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
 import { ALL_CONSENT_CHECKS, NO_CONSENT_CHECKS } from '../../model/signupConsent';
-import { legalLinkCopy } from '../../model/frameCopy';
+import { legalDocumentWindowCopy, legalLinkCopy } from '../../model/frameCopy';
 import { signupConsentCopy, signupFlowCopy } from '../../model/signupCopy';
 import { SignupConsentStep, type SignupConsentStepProps } from './SignupConsentStep';
 
@@ -119,7 +119,7 @@ describe('SignupConsentStep', () => {
 
     it('closes with its button and on going back, with the focus where it was opened', async () => {
       show();
-      fireEvent.click(within(open()).getByRole('button', { name: copy.document.close }));
+      fireEvent.click(within(open()).getByRole('button', { name: legalDocumentWindowCopy.close }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(view()).toHaveFocus();
 

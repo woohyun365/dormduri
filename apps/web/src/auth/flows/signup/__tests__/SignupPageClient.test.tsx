@@ -28,7 +28,7 @@ import {
   signupResultCopy,
 } from '@/screens/auth/model/signupCopy';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
-import { requestCopy } from '@/screens/auth/model/requestCopy';
+import { requestCopy } from '@/screens/ui/model/requestCopy';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import SignupPageClient from '../SignupPageClient';
 

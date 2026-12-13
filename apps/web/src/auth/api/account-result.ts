@@ -1,0 +1,46 @@
+import { resolveRetryAfterSeconds } from './error-mapper';
+
+/** What the service or the BFF answered when it refused a request: the screen's model decides from these. */
+export type AccountRefusal = {
+  readonly status: number;
+  readonly code?: string;
+  readonly fieldErrors?: Readonly<Record<string, string>>;
+  readonly retryAfterSeconds?: number;
+};
+
+/** A signed-in request's answer. A request that did not reach the BFF throws, as the other auth calls do. */
+export type AccountResult<T> =
+  { readonly ok: true; readonly data: T } | ({ readonly ok: false } & AccountRefusal);
+
+type RefusalBody = {
+  code?: unknown;
+  fieldErrors?: unknown;
+  retryAfterSeconds?: number;
+};
+
+export function refusalOf(
+  status: number,
+  body: RefusalBody,
+  headerSeconds: number | undefined,
+): { readonly ok: false } & AccountRefusal {
+  const retryAfterSeconds = resolveRetryAfterSeconds(status, body, headerSeconds);
+  const fieldErrors = stringRecord(body.fieldErrors);
+  return {
+    ok: false,
+    status,
+    ...(typeof body.code === 'string' ? { code: body.code } : {}),
+    ...(fieldErrors ? { fieldErrors } : {}),
+    ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+  };
+}
+
+/** A success status whose body is not the contract: the screen says the service failed. */
+export const invalidAnswer = { ok: false, status: 502, code: 'BFF_RESPONSE_INVALID' } as const;
+
+function stringRecord(value: unknown): Record<string, string> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const entries = Object.entries(value).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string',
+  );
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}

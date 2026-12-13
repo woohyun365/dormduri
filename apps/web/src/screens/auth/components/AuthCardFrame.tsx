@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import { authRootProps, type AuthPalette } from '@/screens/ui/form';
-import { cardFromMd, cardPageCenter, cardPageMargin, HomeLink } from '@/screens/ui/frame';
+import {
+  cardFromMd,
+  cardPageCenter,
+  cardPageMargin,
+  DocumentBackground,
+  HomeLink,
+} from '@/screens/ui/frame';
 
 // A. One column card at every width (Owner 2026-12-09): the screens met by someone
 // already in the service on the way in (reconsent). The bare column on an upright phone or a phone on its
@@ -17,12 +23,13 @@ export function AuthCardFrame({
   return (
     <div
       {...root}
-      className={`${className} flex min-h-screen flex-col items-center px-gutter ${cardPageMargin} ${cardPageCenter}`}
+      className={`${className} flex min-h-svh flex-col items-center px-gutter ${cardPageMargin} ${cardPageCenter}`}
     >
       <header className="mb-8 flex w-full max-w-110 justify-center">
         <HomeLink />
       </header>
       <main className={`flex w-full max-w-110 flex-col gap-6 ${cardFromMd}`}>{children}</main>
+      <DocumentBackground />
     </div>
   );
 }

@@ -191,15 +191,19 @@ export default function ProfileTab({
         <section>
           <SectionHeading icon={<Shield className="w-5 h-5 text-(--knu-primary)" />} title="계정" />
           <div className="bg-white rounded-2xl border-2 border-(--knu-border) divide-y-2 divide-(--knu-border)">
-            <div className="relative p-4 flex items-center justify-between opacity-60">
+            {/* The password change screen of the account pages (VP-25). */}
+            <Link
+              href="/account/password"
+              className="w-full p-4 flex items-center justify-between hover:bg-gray-50 transition-colors"
+            >
               <div className="flex items-center gap-3">
                 <Shield className="w-5 h-5 text-(--knu-text-tertiary)" />
                 <span className="text-sm font-semibold text-(--knu-text-primary)">
                   비밀번호 변경
                 </span>
               </div>
-              <ComingSoonBadge />
-            </div>
+              <ChevronRight className="w-5 h-5 text-(--knu-text-tertiary)" />
+            </Link>
             <div className="relative p-4 flex items-center justify-between opacity-60">
               <div className="flex items-center gap-3">
                 <FileText className="w-5 h-5 text-(--knu-text-tertiary)" />

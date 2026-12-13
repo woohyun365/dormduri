@@ -3,7 +3,7 @@ import {
   DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from '@repo/account-contract';
-import { requestCopy } from './requestCopy';
+import { requestCopy } from '../../ui/model/requestCopy';
 import { MAX_SIGNUP_AGE_YEARS, MIN_SIGNUP_AGE_YEARS } from './signupAccount';
 
 // The words of the five signup steps (src/screens/auth/README.md). Sentences the old signup flow showed keep their
@@ -76,12 +76,6 @@ export const signupConsentCopy = {
   stale: {
     title: '동의 내용이 변경됐어요',
     detail: '최신 내용을 확인하고 다시 동의해 주세요.',
-  },
-  document: {
-    eyebrow: '법적 안내 전문',
-    summary: '핵심 요약',
-    effective: (date: string) => `시행일 ${date}`,
-    close: '문서 닫기',
   },
 } as const;
 

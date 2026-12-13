@@ -211,6 +211,7 @@
         "apps/web/src/app/login/**",
         "apps/web/src/app/signup/**",
         "apps/web/src/app/password-reset/**",
+        "apps/web/src/app/reconsent/**",
         "apps/web/src/proxy.ts",
         "apps/web/src/config/auth-cookie.config.ts"
       ],
@@ -301,8 +302,14 @@
     {
       "globs": [
         "apps/web/src/app/page.tsx",
-        "apps/web/src/screens/landing/components/RevisionNoticeBand.tsx",
-        "apps/web/src/screens/landing/model/landingRevisionNotices.ts",
+        "apps/web/src/app/account/page.tsx",
+        "apps/web/src/screens/ui/frame/RevisionNoticeBand.tsx",
+        "apps/web/src/screens/ui/model/revisionNotices.ts",
+        "apps/web/src/app/reconsent/**",
+        "apps/web/src/auth/flows/reconsent/**",
+        "apps/web/src/screens/auth/components/reconsent/**",
+        "apps/web/src/screens/auth/model/reconsent.ts",
+        "apps/web/src/screens/auth/model/reconsentCopy.ts",
         "apps/web/src/screens/ui/model/legalAddress.ts",
         "apps/web/src/screens/ui/model/legalDates.ts"
       ],

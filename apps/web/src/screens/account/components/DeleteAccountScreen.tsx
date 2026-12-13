@@ -1,0 +1,172 @@
+'use client';
+
+import { Archive, EyeOff, MessagesSquare } from 'lucide-react';
+import { useEffect, useId, useRef } from 'react';
+import { dangerButton, primaryButton } from '@/screens/ui/controls';
+import { Callout, FormField, type AuthPalette } from '@/screens/ui/form';
+import { useFocusRequest } from '@/screens/ui/form/focus';
+import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
+import { WaitLabel } from '@/screens/ui/form/WaitLabel';
+import { FormColumn, formStack } from '@/screens/ui/frame';
+import type { FocusRequest } from '@/screens/ui/model/focusRequest';
+import type { SubmitResult } from '@/screens/ui/model/submitResult';
+import { deleteCopy, deleteResultCopy } from '../model/deleteCopy';
+import { AccountFrame } from './AccountFrame';
+import { AccountMenu } from './AccountMenu';
+
+export type DeleteAccountFocusTarget = 'password' | 'result' | 'blocked';
+
+export type DeleteAccountScreenProps = {
+  password: string;
+  error?: string;
+  /** A deletion that failed as a whole, with the seconds its wait has left. */
+  result: SubmitResult | null;
+  /** The member is registered in the current season, which the service answered (409). */
+  blocked: boolean;
+  submitting: boolean;
+  focus: FocusRequest<DeleteAccountFocusTarget> | null;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  palette?: AuthPalette;
+};
+
+// What the service does after leaving, each its own bordered row with its icon on a brand badge (Owner C-Q36·C-Q39).
+const facts = [
+  { key: 'identity', icon: EyeOff },
+  { key: 'chats', icon: MessagesSquare },
+  { key: 'records', icon: Archive },
+] as const;
+
+// Leaving the service (frame K): what the service does afterwards in its own voice (Owner C-Q16·C-Q26), then the
+// password again and the danger button. A wrong password says so at the field. A member in the current season is told
+// in a box over the facts, one line each, why they cannot leave now and when they can; the field and the button are
+// off then (Owner C-Q34·C-Q35). The reconsent gate lets this page through (AU-R156), so a member who owes consent can
+// leave instead.
+export function DeleteAccountScreen({
+  password,
+  error,
+  result,
+  blocked,
+  submitting,
+  focus,
+  onChange,
+  onSubmit,
+  palette = 'auto',
+}: DeleteAccountScreenProps) {
+  const copy = deleteCopy;
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const blockedRef = useRef<HTMLDivElement>(null);
+  useFocusRequest(focus, { password: passwordRef, result: resultRef, blocked: blockedRef });
+  const factsId = useId();
+  const blockedId = useId();
+  const resultId = useId();
+  const holding = submitting || (result !== null && result.waitSeconds > 0);
+
+  return (
+    <AccountFrame palette={palette} back menu={<AccountMenu current="delete" />}>
+      <FormColumn title={copy.title} description={copy.description}>
+        <form
+          method="post"
+          noValidate
+          aria-busy={submitting ? 'true' : undefined}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!holding && !blocked) onSubmit();
+          }}
+          className={formStack}
+        >
+          {blocked ? (
+            <Callout
+              id={blockedId}
+              tone="danger"
+              role="alert"
+              focusRef={blockedRef}
+              title={copy.seasonBlocked.title}
+              detail={copy.seasonBlocked.detail}
+            />
+          ) : null}
+          <section aria-labelledby={factsId} className="flex flex-col gap-3 text-body-sm">
+            <h2 id={factsId} className="font-medium">
+              {copy.factsTitle}
+            </h2>
+            <ul className="flex flex-col gap-2">
+              {facts.map(({ key, icon: Icon }) => (
+                <li
+                  key={key}
+                  className="flex items-start gap-3 rounded-control border border-stroke-subtle bg-layer-default p-3"
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-control bg-brand-weak">
+                    <Icon aria-hidden="true" className="size-4 text-fg-brand" />
+                  </span>
+                  <span className="pt-1.5 break-keep">{copy.facts[key]}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <FormField
+            label={copy.passwordLabel}
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            hint={copy.passwordHint}
+            value={password}
+            onChange={onChange}
+            error={error}
+            disabled={blocked || submitting}
+            inputRef={passwordRef}
+          />
+          {result ? (
+            <SubmitResultMessage
+              id={resultId}
+              result={result}
+              copy={deleteResultCopy}
+              focusRef={resultRef}
+            />
+          ) : null}
+          <button
+            type="submit"
+            disabled={blocked}
+            aria-disabled={!blocked && holding ? 'true' : undefined}
+            aria-describedby={blocked ? blockedId : result ? resultId : undefined}
+            className={dangerButton}
+          >
+            {result?.kind === 'throttled' ? (
+              <WaitLabel label={copy.submit} seconds={result.waitSeconds} />
+            ) : (
+              copy.submit
+            )}
+          </button>
+          <p role="status" className="sr-only">
+            {submitting ? copy.submitting : ''}
+          </p>
+        </form>
+      </FormColumn>
+    </AccountFrame>
+  );
+}
+
+// After leaving: the account is gone and the cookies with it, so there is no menu and no way back, only the landing,
+// which the controller opens with a full load so no signed-in state stays in memory.
+export function DeleteAccountDoneScreen({
+  onHome,
+  palette = 'auto',
+}: {
+  onHome: () => void;
+  palette?: AuthPalette;
+}) {
+  const copy = deleteCopy.done;
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, []);
+  return (
+    <AccountFrame palette={palette}>
+      <FormColumn titleRef={titleRef} title={copy.title} description={copy.description}>
+        <button type="button" onClick={onHome} className={primaryButton}>
+          {copy.home}
+        </button>
+      </FormColumn>
+    </AccountFrame>
+  );
+}

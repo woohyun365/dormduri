@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contract';
 import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { ArrivalScreen } from '../components/ArrivalScreen';
@@ -15,7 +16,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '로그인 뒤 도착 화면(`/account`). 골격 K의 상단 막대 아래 그림 카드에 입주 날 새벽 그림을 액자로 두고, 그 아래 Main이 열릴 때까지 서비스 준비 중 안내와 로그아웃 하나를 둡니다. 로그아웃이 서비스에 닿지 못하면 알림과 함께 단추를 다시 둡니다. 그림 액자는 두 판 모두 어둡고 카드와 상단 막대는 OS 색 설정(auto)을 따릅니다.',
+          '로그인 뒤 도착 화면(`/account`). 골격 K의 상단 막대 아래 그림 카드에 입주 날 새벽 그림을 액자로 두고, 그 아래 Main이 열릴 때까지 서비스 준비 중 안내, 계정 화면 link 셋(탈퇴하기는 빨간 글자), 로그아웃을 둡니다. 공개 문서에 예고된 판이 있으면 상단 막대 위에 랜딩과 같은 개정 예고 띠를 둡니다. 로그아웃이 서비스에 닿지 못하면 알림과 함께 단추를 다시 둡니다. 그림 액자는 두 판 모두 어둡고 카드와 상단 막대는 OS 색 설정(auto)을 따릅니다.',
       },
     },
   },
@@ -38,3 +39,30 @@ export const LogoutFailedLight: Story = {
   args: { logout: 'failed', palette: 'light' },
 };
 export const Auto: Story = { name: 'OS 설정 따름(auto)', args: { palette: 'auto' } };
+
+const notices: LegalRevisionNotice[] = [
+  {
+    kind: LegalDocumentKind.PRIVACY_POLICY,
+    versionKey: '2027-01-15',
+    status: 'scheduled',
+    appliesFrom: '2027-01-15',
+    appliesUntil: null,
+    changeSummary: '변경 요약',
+    consentRequired: false,
+  },
+  {
+    kind: LegalDocumentKind.TERMS_OF_SERVICE,
+    versionKey: '2027-01-15',
+    status: 'scheduled',
+    appliesFrom: '2027-01-15',
+    appliesUntil: null,
+    changeSummary: '변경 요약',
+    consentRequired: true,
+  },
+];
+// The revision line over the account bar, as on the landing (D-LU17).
+export const RevisionNotice: Story = { name: '개정 예고', args: { revisionNotices: notices } };
+export const RevisionNoticeLight: Story = {
+  name: '개정 예고 · light',
+  args: { revisionNotices: notices, palette: 'light' },
+};
