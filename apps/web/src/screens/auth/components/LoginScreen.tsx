@@ -13,7 +13,7 @@ import type {
   LoginUiErrorState,
 } from '../model/loginForm';
 import type { LoginRouteStatus } from '../model/loginRouteStatus';
-import { formatRemainingTime } from '../model/remainingTime';
+import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
 import { AuthCheckbox } from './AuthCheckbox';
 import { AuthSplitFrame } from './AuthSplitFrame';
 import { textLink } from './textLink';

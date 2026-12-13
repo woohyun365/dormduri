@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { authApi } from '@/auth/api';
 import { LOGIN_LOCKOUT_SECONDS, type LoginResponse } from '@repo/account-contract';
 import { useAuthCountdown } from '@/auth/hooks';
-import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
+import { AUTH_ARRIVAL_PATH, reconsentPathFor } from '@/screens/auth';
 import {
   hasLoginFieldErrors,
   INITIAL_LOGIN_FORM_VALUES,
@@ -143,8 +143,13 @@ export function useLoginForm({
       const response = await onLogin(values.email, values.password, values.rememberMe);
       if (response.success) {
         stopCooldown();
-        setRedirectState({ isRedirecting: true, target: redirectTarget });
-        onSuccess?.(redirectTarget);
+        // A session that waits for reconsent goes to the reconsent screen first, which comes back to the target
+        // afterwards (AU-R156).
+        const target = response.reconsentRequired
+          ? reconsentPathFor(redirectTarget)
+          : redirectTarget;
+        setRedirectState({ isRedirecting: true, target });
+        onSuccess?.(target);
         return;
       }
 

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { primaryButton } from '@/screens/ui/controls';
 import { FormColumn } from '@/screens/ui/frame';
 import { passwordResetCompleteCopy } from '../../model/passwordResetCopy';
-import { useArrivalTitle } from '../focus';
+import { useArrivalTitle } from '@/screens/ui/form/focus';
 
 // Done: every session was ended, so the way on is the login. It replaces this page, so going back does not come back
 // to the reset, and the login says the password changed (mapLoginRouteStatus).

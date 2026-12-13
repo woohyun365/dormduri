@@ -90,7 +90,11 @@ const appRouterEntrypoints = [
   'app/login/page.tsx',
   'app/signup/page.tsx',
   'app/password-reset/page.tsx',
+  'app/reconsent/page.tsx',
   'app/account/page.tsx',
+  'app/account/password/page.tsx',
+  'app/account/devices/page.tsx',
+  'app/account/delete/page.tsx',
 ] as const;
 
 const appRouterFlowPageImports = [
@@ -107,8 +111,24 @@ const appRouterFlowPageImports = [
     importPath: '@/auth/flows/password-reset/PasswordResetPageClient',
   },
   {
+    sourcePath: 'app/reconsent/page.tsx',
+    importPath: '@/auth/flows/reconsent/ReconsentPageClient',
+  },
+  {
     sourcePath: 'app/account/page.tsx',
     importPath: '@/auth/flows/account-arrival/AccountArrivalPageClient',
+  },
+  {
+    sourcePath: 'app/account/password/page.tsx',
+    importPath: '@/auth/flows/account-password/AccountPasswordPageClient',
+  },
+  {
+    sourcePath: 'app/account/devices/page.tsx',
+    importPath: '@/auth/flows/account-devices/AccountDevicesPageClient',
+  },
+  {
+    sourcePath: 'app/account/delete/page.tsx',
+    importPath: '@/auth/flows/account-delete/AccountDeletePageClient',
   },
 ] as const;
 
@@ -375,7 +395,9 @@ describe('web auth final boundary guard', () => {
     expect(readme).toContain('app/login/page.tsx');
     expect(readme).toContain('app/signup/page.tsx');
     expect(readme).toContain('app/password-reset/page.tsx');
+    expect(readme).toContain('app/reconsent/page.tsx');
     expect(readme).toContain('app/account/page.tsx');
+    expect(readme).toContain('app/account/{password,devices,delete}/page.tsx');
     expect(readme).toContain('thin');
   });
 });

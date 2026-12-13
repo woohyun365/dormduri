@@ -4,7 +4,7 @@ import {
 } from '@repo/account-contract';
 import { signupAcademicCopy, signupCredentialsCopy } from './signupCopy';
 import type { SignupStepId } from './signupSteps';
-import { waitFailure, type SubmitFailure } from './submitResult';
+import { waitFailure, type SubmitFailure } from '../../ui/model/submitResult';
 
 export type SignupRecoveryField =
   'email' | 'nickname' | 'password' | 'campus' | 'gender' | 'collegeCode' | 'birthYear';

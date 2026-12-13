@@ -19,7 +19,7 @@ import {
   passwordResetCompleteCopy,
   passwordResetEmailCopy,
 } from '@/screens/auth/model/passwordResetCopy';
-import { requestCopy } from '@/screens/auth/model/requestCopy';
+import { requestCopy } from '@/screens/ui/model/requestCopy';
 import PasswordResetPageClient from '../PasswordResetPageClient';
 
 type ImageSource = string | { src: string };

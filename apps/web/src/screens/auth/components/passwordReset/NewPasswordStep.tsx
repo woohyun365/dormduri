@@ -2,16 +2,16 @@
 
 import { useId, useRef } from 'react';
 import { primaryButton } from '@/screens/ui/controls';
+import { NewPasswordFields, type NewPasswordField } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
-import type { FocusRequest } from '../../model/focusRequest';
+import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { newPasswordCopy, newPasswordResultCopy } from '../../model/passwordResetCopy';
 import { signupEmailCopy } from '../../model/signupCopy';
-import type { SubmitResult } from '../../model/submitResult';
+import type { SubmitResult } from '@/screens/ui/model/submitResult';
 import { AuthValue } from '../AuthValue';
-import { useArrivalTitle, useFocusRequest } from '../focus';
-import { NewPasswordFields, type NewPasswordField } from '../NewPasswordFields';
-import { SubmitResultMessage } from '../SubmitResultMessage';
-import { WaitLabel } from '../WaitLabel';
+import { useArrivalTitle, useFocusRequest } from '@/screens/ui/form/focus';
+import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
+import { WaitLabel } from '@/screens/ui/form/WaitLabel';
 import { PasswordResetStepBar } from './PasswordResetFrame';
 
 export type NewPasswordStepProps = {

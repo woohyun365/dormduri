@@ -25,7 +25,7 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 
 `LandingScreen`이 아래 순서로 조합합니다. 섹션은 `components/sections/`에 하나씩 있습니다.
 
-0. `RevisionNoticeBand`(`components/`): 개정 예고가 있을 때만. 아래 개정 예고 띠
+0. `RevisionNoticeBand`(`@/screens/ui/frame`, 도착 화면과 함께 씀): 개정 예고가 있을 때만. 아래 개정 예고 띠
 1. `Header`: 로고(홈 `/` 링크. 이 페이지에서 누르면 새로고침 없이 맨 위로 가고 주소의 #섹션을 지움), 로그인, 시작하기(가입의 헤더 줄임말)
 2. `HeroSection`(`#hero`): 제목, 본문, 질문 상자, 가입 행동, 첫 화면 고지 두 줄
 3. `BeforeSection`(`#before`): 무엇이 다른가요. 커뮤니티 게시판 글과 서비스 화면을 겹친 두 창
@@ -53,15 +53,15 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 
 ## 디렉터리 책임
 
-| 위치                   | 책임                                                                                                                          |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`             | 공개 entry. 기능 밖은 이 파일만 import합니다                                                                                  |
-| `LandingScreen.tsx`    | 페이지 조합(어두운 판 하나, OS 색 설정을 따르지 않음)                                                                         |
-| `components/sections/` | 섹션 하나씩                                                                                                                   |
-| `components/`          | 섹션이 쓰는 부품, 페이지 frame(`LandingFrame`), hook, 그림(`art/`)                                                            |
-| `model/`               | 문구(`landingCopy`), 고지 원본(`landingPolicyCopy`)과 배치, 개정 예고 줄 고르기(`landingRevisionNotices`), 예시 답. 순수 data |
-| `__stories__/`         | Storybook `Landing/Page` · `Sections` · `Components`                                                                          |
-| `*.test.tsx`           | 그 source 옆 test. `LandingScreen.test.tsx`가 페이지 조합·고지 위치·행동 링크 검사                                            |
+| 위치                   | 책임                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `index.ts`             | 공개 entry. 기능 밖은 이 파일만 import합니다                                       |
+| `LandingScreen.tsx`    | 페이지 조합(어두운 판 하나, OS 색 설정을 따르지 않음)                              |
+| `components/sections/` | 섹션 하나씩                                                                        |
+| `components/`          | 섹션이 쓰는 부품, 페이지 frame(`LandingFrame`), hook, 그림(`art/`)                 |
+| `model/`               | 문구(`landingCopy`), 고지 원본(`landingPolicyCopy`)과 배치, 예시 답. 순수 data     |
+| `__stories__/`         | Storybook `Landing/Page` · `Sections` · `Components`                               |
+| `*.test.tsx`           | 그 source 옆 test. `LandingScreen.test.tsx`가 페이지 조합·고지 위치·행동 링크 검사 |
 
 ## 고지 규칙
 
@@ -113,10 +113,10 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
   `revisionNotices`로 넘깁니다. 500ms 안에 API 답이 없으면 띠 없이 그립니다(Owner 2026-11-26: API가 멈추면 loader의 3초가 첫 응답을
   붙잡음). 이 Web이 보관한 사본(마지막 성공본)은 이미 시행된 판을 예고로 보일 수 있어 남기지도 쓰지도 않습니다
   (`lastSuccess: 'none'`).
-- 보이는 것: 공개 주소가 있는 처리방침·이용약관만, 처리방침 → 이용약관 순으로 문서마다 한 줄입니다(`model/landingRevisionNotices.ts`).
-  줄은 적용일과 문서 이름, 그 판으로 가는 link(`/privacy?version=<versionKey>`)이고 문서 이름은 footer 링크 이름과 같은 상수입니다.
-  처리방침 link는 이용약관 link보다 굵습니다(LB-R1). 문구는 `landingCopy.revisionNotice`, 적용일 표기와 판 주소는
-  `@/screens/ui/model/`의 공용 함수입니다.
+- 보이는 것: 공개 주소가 있는 처리방침·이용약관만, 처리방침 → 이용약관 순으로 문서마다 한 줄입니다. 줄 고르기와 문구, 띠는 로그인 뒤
+  도착 화면도 함께 써서 `@/screens/ui`에 있습니다(`model/revisionNotices.ts`·`frame/RevisionNoticeBand.tsx`). 줄은 적용일과 문서
+  이름, 그 판으로 가는 link(`/privacy?version=<versionKey>`)이고 문서 이름은 footer 링크 이름과 같습니다(`LandingScreen.test.tsx`가
+  대조). 처리방침 link는 이용약관 link보다 굵습니다(LB-R1). 적용일 표기와 판 주소도 `@/screens/ui/model/`의 공용 함수입니다.
 - 자리와 모양: sticky header 위 전체 폭 띠이고 스크롤하면 사라지며 header는 맨 위에 붙습니다. md(768)부터 문장과 link가 간격을
   두고 한 줄이고, 그 아래에서는 link가 다음 줄입니다. link는 안에서 끊기지 않습니다(Owner 2026-11-26). 띠가 있어도
   390×844 첫 화면에 첫 화면 고지 두 문장과 가입 행동이 보입니다. 개정 예고가 없으면 Landing은 띠가 없던 때와 같습니다(`Landing/Page` `Default` 전후
@@ -159,7 +159,7 @@ test가 깨지지 않아야 합니다.
 | Storybook 렌더·axe                                                                               | `pnpm --dir apps/web ci:storybook:build && pnpm --dir apps/web ci:storybook:visual`                           |
 | route가 공개 entry만 렌더링, 개정 예고 요청 때 읽기·짧은 timeout·못 읽을 때                      | `apps/web/src/app/page.test.ts`                                                                               |
 | 이 계층 밖 `@/` import·동적 `import()` 없음(지운 skeleton·옛 기능 디렉터리 포함)                 | `apps/web/eslint.config.mjs` 화면 계층 제품 파일 블록, `apps/web/test/architecture/presentation-lint.spec.ts` |
-| 개정 예고 줄 고르기·띠 문구, 띠 줄과 link, 띠 없음                                               | `model/landingRevisionNotices.test.ts`, `LandingScreen.test.tsx`                                              |
+| 개정 예고 줄 고르기·띠 문구, 띠 줄과 link, 띠 없음                                               | `../ui/model/revisionNotices.test.ts`, `LandingScreen.test.tsx`                                               |
 | 개정 예고 띠: 390×844 첫 화면, 320·1440px 가로 넘침, header 붙음, 처리방침 굵기                  | `apps/web/e2e/storybook/landing.storybook.ts`                                                                 |
 | 실제 `/`: 첫 화면 고지·주 행동 크기·focus·가로 넘침·목적지                                       | `apps/web/e2e/landing.spec.ts`(`pnpm web:e2e`)                                                                |
 | 실제 `/`: footer 처리방침 링크의 명칭과 이용약관 링크보다 굵은 계산 굵기                         | `apps/web/e2e/landing.spec.ts`                                                                                |

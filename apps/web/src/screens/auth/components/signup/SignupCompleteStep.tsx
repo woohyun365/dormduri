@@ -5,7 +5,7 @@ import { primaryButton } from '@/screens/ui/controls';
 import { FormColumn } from '@/screens/ui/frame';
 import { AUTH_ARRIVAL_PATH } from '../../model/arrival';
 import { signupCompleteCopy } from '../../model/signupCopy';
-import { useArrivalTitle } from '../focus';
+import { useArrivalTitle } from '@/screens/ui/form/focus';
 import { SignupStepBar } from './SignupFrame';
 
 export type SignupCompleteStepProps = { nickname: string; arrived?: boolean };

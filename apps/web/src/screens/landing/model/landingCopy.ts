@@ -33,14 +33,6 @@ export const landingCopy = {
     inquiryLabel: serviceInquiryLabel,
     inquiryAddress: serviceInquiryAddress,
   },
-  // The revision line above the header: one line per public document with a version announced and not
-  // yet in force (D-LU17). The document names are the footer link names; the privacy line names the
-  // policy by law (LB-R1).
-  revisionNotice: {
-    regionLabel: '개정 예고',
-    line: (date: string, name: string) => `${date}부터 ${name}이 바뀝니다.`,
-    linkLabel: (name: string) => `새 ${name} 보기`,
-  },
 } as const;
 
 // The season section: what a season is and, as a lane over a year, that season registration comes in

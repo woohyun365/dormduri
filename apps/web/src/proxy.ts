@@ -17,7 +17,13 @@ const AUTH_ROUTES = ['/login', '/signup', '/password-reset'] as const;
 // The screens a signed-out member is sent to login from, with `next` naming the screen to come back to. The login
 // screen's allow list (LOGIN_RETURN_PATH_ROOTS, src/screens/auth/model/loginRedirect.ts) is the same list; the test
 // keeps the two equal.
-const PROTECTED_PREFIXES = ['/account', '/main', '/notifications', '/support'] as const;
+const PROTECTED_PREFIXES = [
+  '/account',
+  '/main',
+  '/notifications',
+  '/reconsent',
+  '/support',
+] as const;
 const AUTH_COOKIE_NAMES = [
   AUTH_COOKIE_NAME,
   AUTH_RENEWAL_COOKIE_NAME,
@@ -88,6 +94,7 @@ export const config = {
     '/account/:path*',
     '/main/:path*',
     '/notifications/:path*',
+    '/reconsent/:path*',
     '/support/:path*',
   ],
 };

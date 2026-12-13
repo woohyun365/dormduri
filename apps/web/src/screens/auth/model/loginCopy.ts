@@ -1,4 +1,4 @@
-import { requestCopy } from './requestCopy';
+import { requestCopy } from '../../ui/model/requestCopy';
 
 // The words of the login screen (src/screens/auth/README.md). The
 // sentences the old login flow showed keep their words. The capacity sentence names the screen's own action

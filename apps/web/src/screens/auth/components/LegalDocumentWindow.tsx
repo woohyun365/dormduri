@@ -1,11 +1,12 @@
 import type { LegalDocumentResponse, LegalDocumentSection } from '@repo/legal-contract';
 import { Callout } from '@/screens/ui/form';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
-import { signupConsentCopy } from '../../model/signupCopy';
-import { AuthReadingDialog } from '../AuthDialog';
+import { legalDocumentWindowCopy } from '../model/frameCopy';
+import { AuthReadingDialog } from './AuthDialog';
 
-// The whole text of a document over the consent step: its title and effective date, the key points, the sections. It
-// draws the document the service answered, the version the consent is recorded for.
+// The whole text of a document over a consent (the signup's consent step, the reconsent screen): its title and effective
+// date, the key points, the sections. It draws the document the service answered, the version the consent is recorded
+// for.
 export function LegalDocumentWindow({
   document,
   onClose,
@@ -13,7 +14,7 @@ export function LegalDocumentWindow({
   document: LegalDocumentResponse;
   onClose: () => void;
 }) {
-  const copy = signupConsentCopy.document;
+  const copy = legalDocumentWindowCopy;
   return (
     <AuthReadingDialog
       wide

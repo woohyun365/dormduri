@@ -4,7 +4,7 @@ import { AUTH_ARRIVAL_PATH } from '../../model/arrival';
 import { CAMPUS_OPTIONS } from '../../model/campusOptions';
 import { initialEmailCodeState, type EmailCodeState } from '../../model/emailCode';
 import { emailCodeCopy } from '../../model/emailCodeCopy';
-import { formatRemainingTime } from '../../model/remainingTime';
+import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
 import { EMPTY_SIGNUP_ACCOUNT } from '../../model/signupAccount';
 import {
   signupAcademicCopy,

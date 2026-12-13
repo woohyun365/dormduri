@@ -1,4 +1,4 @@
-import type { FocusRequest } from './focusRequest';
+import type { FocusRequest } from '../../ui/model/focusRequest';
 
 // The school-email code step signup and password reset share: ask for a code, wait out the resend limit, enter it.
 

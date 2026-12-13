@@ -7,7 +7,7 @@ import { resolveAuthCookieNames } from '@/config/auth-cookie.config';
 import { readConfiguredUpstreamJson } from '@/app/api/_bff/server-read';
 
 export type ServerSessionResolution =
-  | { status: 'authenticated'; user: AuthenticatedSessionUser }
+  | { status: 'authenticated'; user: AuthenticatedSessionUser; reconsentRequired?: true }
   | { status: 'unauthenticated' }
   | { status: 'recovery-required' }
   | { status: 'unavailable' };
@@ -39,7 +39,12 @@ export async function readServerSessionFromRequest(input: {
   });
   if (!result.ok) return { status: 'unavailable' };
   if (result.data.authenticated) {
-    return { status: 'authenticated', user: result.data.user };
+    // The session waits for reconsent (AU-R156): a page that reads it sends the member to the reconsent screen.
+    return {
+      status: 'authenticated',
+      user: result.data.user,
+      ...(result.data.reconsentRequired ? { reconsentRequired: true as const } : {}),
+    };
   }
   // Any rejected cookie material goes through the response-capable browser BFF.
   // That owner alone may renew or clear cookies; RSC rendering remains read-only.
