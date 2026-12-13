@@ -300,7 +300,8 @@ RRPD retained vault는 application owner guard만으로 보호하지 않고 DB c
 role별 table 권한의 원본은 grant 표(`packages/database/prisma/role-grants/role-grant-matrix.csv`)이고, 접속은 서비스·사람마다
 따로 둔 LOGIN user가 group role의 member로 한다([Database operator scripts](../../infra/database/README.md#credential-boundary)).
 `retention_worker`의 메일 outbox(`AuthMailOutboxEvent`) 권한은 탈퇴 transaction이 그 회원의 아직 나가지 않은 개정 안내 메일을
-끝내는 데만 쓴다. 대상 회원·메일 종류·상태 열만 읽고 상태·암호화 사본·완료 시각 열만 고치며 사본은 읽지 못한다.
+끝내는 일과 retention 정리 작업이 인증 코드 메일 행을 `DR-R19` 기한 뒤 지우는 일에만 쓴다. id·대상 회원·메일 종류·상태·완료 시각·
+발송 기한 열만 읽고 상태·암호화 사본·완료 시각 열만 고치며 사본은 읽지 못한다.
 
 PostgreSQL 일반 trigger는 SELECT를 감사할 수 없으므로 retained payload 조회 감사는 application disclosure path의 `RetentionAccessLog`와 DB role 차단을 기준으로 한다. RRPD SELECT 객체 감사는 하지 않는다. DB에 직접 들어온 사람의 열람·변경은 사람 LOGIN user의 pgAudit 모든 문장 기록이 남긴다([Security and privacy 결정 기록](../architecture/decisions/security-privacy.md#sectrustdb-privilege-audit)).
 
@@ -389,3 +390,4 @@ PostgreSQL 일반 trigger는 SELECT를 감사할 수 없으므로 retained paylo
 | 2026-12-12 | 보유기간 총괄에 이메일 주소로 찾는 인증 기록(#17, `DR-R11`), 로그인 세션·계정 보안 기록(#18, `DR-R12`), 약관 동의·안내 메일 발송 기록(#19, `DR-R13`)을 더하고, 탈퇴 때 지우는 것과 제한 보관소로 옮기는 것을 적었다. 지운 행이 자동 백업에 최대 14일 남는 것(`DR-R14`)을 더했다(Owner 확인). 처리방침 둘째 개정 초안이 같은 기준을 적는다                                                   | #289 / #1202             |
 | 2026-12-13 | 보유기간 총괄에 #20~#27(`DR-R15`~`DR-R17`, `DR-R19`~`DR-R23`: 탈퇴 계정 기록·차단·지난 시즌·인증 코드 메일·공지와 경보·닫은 안내·내부 전달·파기 기록)을 더하고 채팅을 보관 전환 3년 뒤 삭제(`DR-R18`)로 바꿨다. 검토 job을 지우고, 보존 행은 hold 끝이 지나면 파기 기록과 함께 지운다(Owner 확인)                                                                                           | #1218                    |
 | 2026-12-13 | 백업 복원 뒤 트래픽 전에 복원 시점 뒤의 탈퇴를 원래 시각으로 다시 적용하고 session·인증 code 메일·기한 지난 행을 정리하는 절차를 `DR-R14`에 이었다(`backup-restore.md`, Owner 확인)                                                                                                                                                                                                         | #1218                    |
+| 2026-12-13 | RRPD DB 접근 통제의 `retention_worker` 메일 outbox 권한 문장에 인증 코드 메일 행을 `DR-R19` 기한 뒤 지우는 일과 그 일이 읽는 id·완료 시각·발송 기한 열을 더했다(Owner 확인)                                                                                                                                                                                                                 | #1218                    |

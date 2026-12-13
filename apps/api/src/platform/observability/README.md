@@ -128,7 +128,7 @@ Application bootstrap 때 등록된 definition의 metric을 모두 만들어, �
 
 - chat realtime: socket 연결 수, dispatch batch, outbox lag, rejection, prune outcome
 - auth request lifecycle: verification, credential, mail, login, hash, session, signup outcome
-- auth operations: cleanup deleted/failure/batch saturation
+- background jobs: 작업·task별 마지막 성공 시각·실패 수(auth 정리는 retention 작업)
 - health: readiness result/failure/duration
 - seasons operations: current season query/cache, 운영 schedule/override action outcome
 - retention: 작업별 지운 건수·기한 지남, archive job·key 상태

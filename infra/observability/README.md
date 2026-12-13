@@ -150,7 +150,7 @@ Stress window 동안 우선 확인할 항목은 다음과 같다.
 
 - Prometheus `api` target이 `UP`인지 확인한다.
 - Grafana `돔두리 API Overview`에서 5xx rate, HTTP p95/p99 latency, in-flight request를 확인한다.
-- Grafana `돔두리 API Realtime/Auth/Retention`에서 realtime socket/rejection/outbox lag, auth cleanup target별 batch 포화, retention backlog를 확인한다.
+- Grafana `돔두리 API Realtime/Auth/Retention`에서 realtime socket/rejection/outbox lag, retention 파기 작업별 지운 건수·기한 지남, 정리 작업 task별 실패, retention backlog를 확인한다.
 - 같은 dashboard에서 login outcome, real/dummy password verify p95·in-flight, renewal outcome을 함께 확인한다.
 - Loki는 API가 Dockerized `api` service로 실행될 때 `{service="api", level="error"}`를 확인한다. Host process API는 Docker log source가 아니므로 Loki API log가 없을 수 있다.
 - 2GB instance에서는 observability stack을 같은 host에 상시 올리기보다 local/별도 ops host에서 rehearsal한다.
