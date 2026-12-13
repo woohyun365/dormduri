@@ -3,7 +3,7 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2026-12-13",
-    "basis": "#1217"
+    "basis": "#1218"
   },
   "productRoots": [
     "apps/**",
@@ -138,6 +138,8 @@
     {
       "globs": [
         "packages/database/prisma/sql/*Retention*.sql",
+        "packages/database/prisma/sql/*Retained*.sql",
+        "packages/database/prisma/sql/*DataDisposal*.sql",
         "packages/database/prisma/sql/prune*.sql"
       ],
       "domains": ["data-retention"]
@@ -165,7 +167,8 @@
         "packages/database/prisma/sql/acquireTransactionAdvisoryLock.sql",
         "packages/database/prisma/sql/getCurrentTimestamp.sql",
         "packages/database/prisma/sql/getDatabaseReadiness.sql",
-        "packages/database/prisma/sql/getDatabaseTableMaintenanceStats.sql"
+        "packages/database/prisma/sql/getDatabaseTableMaintenanceStats.sql",
+        "packages/database/prisma/sql/setTransactionStatementTimeout.sql"
       ],
       "domains": ["production-runtime-safety"]
     },
