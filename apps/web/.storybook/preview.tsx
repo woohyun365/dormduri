@@ -69,78 +69,7 @@ const preview: Preview = {
       },
     },
     viewport: {
-      defaultViewport: 'responsive',
-      viewports: matchingBaselineViewports,
-    },
-    options: {
-      storySort: {
-        order: [
-          // Foundations (token docs, then the samples), then the parts features share, then the
-          // Landing sections and parts in page order, then the exception pages (not found, a screen or the
-          // service that could not load), the legal pages and the auth and account screens (each screen's
-          // page, then the frames and parts).
-          'Foundations',
-          [
-            'Overview',
-            'Color',
-            'Typography',
-            'Spacing & Layout',
-            'Motion',
-            'Target & Focus',
-            'Samples',
-            ['Tokens', 'Palettes'],
-          ],
-          'UI',
-          ['BrandLogo', 'Buttons', 'BackButton', 'FormField', 'Callout', 'PasswordRules'],
-          'Landing',
-          [
-            'Page',
-            'Sections',
-            [
-              'Header',
-              'Hero',
-              'Before',
-              'Items',
-              'Step',
-              'Season',
-              'Notices',
-              'Faq',
-              'Closing',
-              'Footer',
-            ],
-            'Components',
-            [
-              'Actions',
-              'HeroAsk',
-              'NoticeLines',
-              'CommunityPost',
-              'StatementFields',
-              'StepCaptures',
-              'SeasonLanes',
-              'FaqAccordion',
-            ],
-          ],
-          'Exception',
-          ['Page', ['Not Found', 'Route Error', 'Service Error']],
-          'Legal',
-          ['Page'],
-          'Auth',
-          [
-            'Page',
-            ['Login', 'Signup', 'Password Reset', 'Reconsent', 'Session Recovery'],
-            'Components',
-            ['Frames', 'Value', 'Choices', 'Select'],
-          ],
-          'Account',
-          [
-            'Page',
-            ['Arrival', 'Password Change', 'Devices', 'Delete'],
-            'Components',
-            ['Account Frame', 'Account Menu'],
-          ],
-          '*',
-        ],
-      },
+      options: matchingBaselineViewports,
     },
   },
   decorators: [
