@@ -34,7 +34,7 @@
     "@repo/legal-util": "workspace:*",
     "@repo/shared": "workspace:*",
     "@simplewebauthn/server": "^14.1.0",
-    "helmet": "^8.3.0",
+    "helmet": "^9.0.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "reflect-metadata": "^0.2.2",
