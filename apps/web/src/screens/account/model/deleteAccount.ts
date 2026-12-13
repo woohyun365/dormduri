@@ -19,8 +19,12 @@ export type DeleteAccountFailure =
 const PASSWORD_MISMATCH_CODE = 'ACCOUNT_DELETION_PASSWORD_MISMATCH';
 const SEASON_BLOCKED_CODE = 'ACCOUNT_DELETION_BLOCKED_BY_SEASON_PARTICIPATION';
 const ALREADY_DELETED_CODE = 'ACCOUNT_ALREADY_DELETED';
-// An accepted deletion whose answer was not the contract: the BFF's own check (502) and the client's (2xx).
-const ACCEPTED_UNREADABLE_CODES = new Set(['BFF_UPSTREAM_SCHEMA_MISMATCH', 'BFF_RESPONSE_INVALID']);
+// An accepted deletion whose answer was not the contract: the BFF's own check (502) and the client's (2xx). A refusal
+// whose body was not JSON (`BFF_RESPONSE_INVALID`, a proxy's 502 page) did not delete anything and stays a failure.
+const ACCEPTED_UNREADABLE_CODES = new Set([
+  'BFF_UPSTREAM_SCHEMA_MISMATCH',
+  'BFF_ACCEPTED_ANSWER_INVALID',
+]);
 
 export function mapDeleteAccountRefusal(refusal: AccountRefusal): DeleteAccountFailure {
   if (refusal.code === PASSWORD_MISMATCH_CODE) return { kind: 'wrong-password' };

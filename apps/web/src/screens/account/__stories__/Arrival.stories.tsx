@@ -60,7 +60,7 @@ const notices: LegalRevisionNotice[] = [
     consentRequired: true,
   },
 ];
-// The revision line over the account bar, as on the landing (D-LU17).
+// The revision line over the account bar, as on the landing.
 export const RevisionNotice: Story = { name: '개정 예고', args: { revisionNotices: notices } };
 export const RevisionNoticeLight: Story = {
   name: '개정 예고 · light',

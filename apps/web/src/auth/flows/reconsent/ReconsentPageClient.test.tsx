@@ -4,6 +4,7 @@ import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authApi, reconsentApi } from '@/auth/api';
 import { leaveFor, leaveForLanding, useAuthSession } from '@/auth/hooks';
+import { requestCopy } from '@/screens/auth';
 import { reconsentCopy } from '@/screens/auth/reconsent';
 import { sessionRecoveryCopy } from '@/screens/auth/session-recovery';
 import ReconsentPageClient from './ReconsentPageClient';
@@ -151,6 +152,51 @@ describe('ReconsentPageClient', () => {
     expect(mockLeave).not.toHaveBeenCalled();
   });
 
+  it('keeps the boxes and the button busy until a changed version is read again', async () => {
+    let answerAgain: (
+      answer: Awaited<ReturnType<typeof reconsentApi.getPending>>,
+    ) => void = () => {};
+    mockRecord.mockResolvedValue({ ok: false, status: 409, code: 'LEGAL_CONSENT_STALE' });
+    render(<ReconsentPageClient />);
+    await checkAll(terms, collection);
+    mockPending.mockReturnValueOnce(new Promise((resolve) => (answerAgain = resolve)));
+
+    await act(async () => {
+      fireEvent.click(submit());
+    });
+    await act(async () => {
+      fireEvent.click(submit());
+    });
+
+    expect(mockRecord).toHaveBeenCalledTimes(1);
+    const box = screen.getByRole('checkbox', {
+      name: reconsentCopy.agree(collection.document.title),
+    });
+    expect(box).toBeDisabled();
+
+    await act(async () => {
+      answerAgain({ ok: true, data: [terms, collection] });
+    });
+
+    expect(box).toBeEnabled();
+    expect(box).toBeChecked();
+  });
+
+  // The session check renews the 15-minute access cookie, so the documents wait for it (AU-R76).
+  it('reads the documents only once the session check said signed in', async () => {
+    sessionIs('loading');
+    const { rerender } = render(<ReconsentPageClient />);
+    expect(mockPending).not.toHaveBeenCalled();
+
+    sessionIs('authenticated');
+    rerender(<ReconsentPageClient />);
+
+    await waitFor(() => expect(mockPending).toHaveBeenCalledTimes(1));
+    expect(
+      await screen.findByRole('checkbox', { name: reconsentCopy.agree(terms.document.title) }),
+    ).toBeInTheDocument();
+  });
+
   it('sends a member whose session ended to the login, which comes back to the address', async () => {
     search.next = '/main';
     mockPending.mockResolvedValue({ ok: false, status: 401, code: 'UNAUTHENTICATED' });
@@ -168,7 +214,7 @@ describe('ReconsentPageClient', () => {
       fireEvent.click(submit());
     });
 
-    expect(screen.getByRole('alert')).toHaveTextContent('네트워크를 확인한 뒤 다시 시도해 주세요.');
+    expect(screen.getByRole('alert')).toHaveTextContent(requestCopy.network);
     expect(
       screen.getByRole('checkbox', { name: reconsentCopy.agree(terms.document.title) }),
     ).toBeChecked();
@@ -194,6 +240,7 @@ describe('ReconsentPageClient', () => {
     render(<ReconsentPageClient />);
 
     expect(screen.queryByRole('button', { name: reconsentCopy.submit })).toBeNull();
+    expect(mockPending).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: sessionRecoveryCopy.retry })).toBeInTheDocument();
   });
 });

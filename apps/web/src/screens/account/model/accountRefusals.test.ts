@@ -123,10 +123,17 @@ describe('mapDeleteAccountRefusal', () => {
     ],
     [
       'the client could not read the accepted answer',
-      { status: 502, code: 'BFF_RESPONSE_INVALID' },
+      { status: 502, code: 'BFF_ACCEPTED_ANSWER_INVALID' },
     ],
   ])('says the account is gone when %s', (_name, refusal) => {
     expect(mapDeleteAccountRefusal(refusal)).toEqual({ kind: 'gone' });
+  });
+
+  it.each([
+    ['a refusal whose body was not JSON', { status: 502, code: 'BFF_RESPONSE_INVALID' }],
+    ['a session check that could not answer', { status: 502, code: 'AUTH_SESSION_UNAVAILABLE' }],
+  ])('keeps the account and says the request failed for %s', (_name, refusal) => {
+    expect(mapDeleteAccountRefusal(refusal)).toEqual({ kind: 'server' });
   });
 
   it('sends an ended session to the login and treats the rest as failures of the request', () => {

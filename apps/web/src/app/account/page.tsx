@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: '계정' };
 const REVISION_NOTICES_TIMEOUT_MS = 500;
 
 // The arrival screen's revision line reads the public reading API's announced versions per request, as the landing's
-// (D-LU17): connection() keeps the page out of the build's static output, only an API answer draws the line and the
-// read keeps no copy, since a kept copy can name a version already in force.
+// does: connection() keeps the page out of the build's static output, only an API answer draws the line and the read
+// keeps no copy, since a kept copy can name a version already in force.
 export default async function AccountPage() {
   await connection();
   const notices = await loadLegalRevisionNotices({

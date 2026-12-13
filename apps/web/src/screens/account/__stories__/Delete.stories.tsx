@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { DeleteAccountDoneScreen, DeleteAccountScreen } from '../components/DeleteAccountScreen';
+import { deleteCopy } from '../model/deleteCopy';
 
 // Leaving the service (frame K). Dark is the default palette (Owner 2026-12-09); the product page follows the OS color
 // setting (auto).
@@ -38,7 +39,7 @@ export const Dark: Story = { name: 'dark' };
 export const Light: Story = { name: 'light', args: { palette: 'light' } };
 export const WrongPassword: Story = {
   name: '비밀번호 틀림',
-  args: { password: 'sample-password', error: '비밀번호가 일치하지 않습니다.' },
+  args: { password: 'sample-password', error: deleteCopy.wrongPassword },
 };
 export const SeasonBlocked: Story = {
   name: '시즌 참여 중',

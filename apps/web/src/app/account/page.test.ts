@@ -2,9 +2,9 @@ import { isValidElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contract';
 
-// The `/account` route reads the legal revision notices per request for the arrival screen's line, as the landing
-// (D-LU17). The loader and Next's request marker are mocked here (vi.mock is hoisted above the imports), and the page's
-// client is a marker so this test does not import the flow (the auth boundary guard lets only the route page do that).
+// The `/account` route reads the legal revision notices per request for the arrival screen's line, as the landing does.
+// The loader and Next's request marker are mocked here (vi.mock is hoisted above the imports), and the page's client is
+// a marker so this test does not import the flow (the auth boundary guard lets only the route page do that).
 const request = vi.hoisted(() => ({
   loadLegalRevisionNotices: vi.fn(),
   order: [] as string[],
@@ -45,7 +45,7 @@ async function arrivalProps() {
   return (element as { props: { revisionNotices?: readonly LegalRevisionNotice[] } }).props;
 }
 
-describe('account arrival route revision notices (D-LU17)', () => {
+describe('account arrival route revision notices', () => {
   beforeEach(() => {
     request.loadLegalRevisionNotices.mockReset();
     request.order.length = 0;

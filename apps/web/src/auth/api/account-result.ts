@@ -37,6 +37,17 @@ export function refusalOf(
 /** A success status whose body is not the contract: the screen says the service failed. */
 export const invalidAnswer = { ok: false, status: 502, code: 'BFF_RESPONSE_INVALID' } as const;
 
+/**
+ * A success status whose body is not the contract, for a request the service carried out all the same (leaving the
+ * service). Its own code keeps it apart from a refusal whose body was not JSON, which `requestJson` marks
+ * `BFF_RESPONSE_INVALID` with the refusal's status.
+ */
+export const acceptedUnreadableAnswer = {
+  ok: false,
+  status: 502,
+  code: 'BFF_ACCEPTED_ANSWER_INVALID',
+} as const;
+
 function stringRecord(value: unknown): Record<string, string> | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
   const entries = Object.entries(value).filter(

@@ -53,12 +53,11 @@ describe('DeleteAccountScreen', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('marks leaving in danger words in the account menu, on its page', () => {
+  it('marks leaving as the page shown in the account menu', () => {
     renderScreen();
 
     const item = screen.getByRole('link', { name: accountMenuCopy.delete });
     expect(item).toHaveAttribute('aria-current', 'page');
-    expect(item.className).toContain('text-fg-danger');
   });
 
   it('says a wrong password at the field', () => {

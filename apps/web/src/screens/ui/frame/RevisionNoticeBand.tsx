@@ -2,7 +2,7 @@ import { legalVersionHref } from '@/screens/ui/model/legalAddress';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import { revisionNoticeCopy, type RevisionLine } from '@/screens/ui/model/revisionNotices';
 
-// The revision line on top of a page (D-LU17, D-LU18): one full-width band, a line per public document with a
+// The revision line on top of a page: one full-width band, a line per public document with a
 // version announced and not yet in force; without one there is no band. The landing puts it above its sticky
 // header and the arrival screen above the account bar; `inner` lines the words up with the page's own column.
 // It scrolls away. The links are plain anchors: the legal page is a new document, as from the footer. Below md

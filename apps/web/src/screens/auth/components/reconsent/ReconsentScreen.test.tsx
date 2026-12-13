@@ -81,7 +81,7 @@ describe('ReconsentScreen', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('holds 동의하고 계속 with its reason until every box is checked, and pressed moves to the first box left', () => {
+  it('holds the agree button with its reason until every box is checked, and pressed moves to the first box left', () => {
     const { onSubmit } = renderScreen({ checks: { [terms.document.id]: true } });
 
     expect(submitButton()).toHaveAttribute('aria-disabled', 'true');

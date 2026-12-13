@@ -1,0 +1,43 @@
+import type { AccountResult } from './account-result';
+import { authApi } from './client';
+
+/** How long the session check behind a refused call may take, as long as the pages' own check. */
+export const SESSION_RENEWAL_TIMEOUT_MS = 3_000;
+
+/** A signed-in call whose session check could not answer: a server failure for the screen, never a logout (AU-R54). */
+export const sessionUnconfirmed = {
+  ok: false,
+  status: 502,
+  code: 'AUTH_SESSION_UNAVAILABLE',
+} as const;
+
+// A signed-in call rides on the 15-minute access cookie, and only the session check renews it (AU-R16, AU-R76): the
+// call's own BFF route answers 401 once that cookie expired, while the login itself still holds. So a 401 asks the
+// session check once, which renews the cookies, and makes the call again when the check says signed in; the 401 stands
+// only when the check says signed out. A check that could not answer, or took too long, leaves `sessionUnconfirmed`.
+export async function withSessionRenewal<T>(
+  call: () => Promise<AccountResult<T>>,
+  signal?: AbortSignal,
+): Promise<AccountResult<T>> {
+  const first = await call();
+  if (first.ok || first.status !== 401) return first;
+  const check = await checkSession(signal);
+  if (check === 'authenticated') return call();
+  return check === 'unauthenticated' ? first : sessionUnconfirmed;
+}
+
+async function checkSession(signal: AbortSignal | undefined) {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  const timeoutId = setTimeout(stop, SESSION_RENEWAL_TIMEOUT_MS);
+  if (signal?.aborted) stop();
+  signal?.addEventListener('abort', stop, { once: true });
+  try {
+    return (await authApi.resolveSession(controller.signal)).status;
+  } catch {
+    return 'unavailable' as const;
+  } finally {
+    clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', stop);
+  }
+}

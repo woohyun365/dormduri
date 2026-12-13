@@ -33,8 +33,10 @@ import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 // the pages that check the session server-side read it fresh. Agreeing records every version the screen showed at once;
 // what the service still answers as owed (a version that changed meanwhile, LB-R11) comes back with the boxes of what
 // stayed the same still checked. Not signed in: the login, which brings the member back here when consent is still
-// owed. A session check that failed: the recovery screen. Logging out cuts a session check still running, as on the
-// arrival screen.
+// owed. A session check that failed: the recovery screen. The documents are read once the session check said signed in,
+// as that check renews the login cookie. While a changed version is read again the boxes and the button stay busy, so
+// the versions already refused are not sent twice. Logging out cuts a session check still running, as on the arrival
+// screen.
 export default function ReconsentPageClient() {
   const { replace } = useRouter();
   const searchParams = useSearchParams();
@@ -70,21 +72,28 @@ export default function ReconsentPageClient() {
     if (session.status === 'unauthenticated') toLogin();
   }, [session.status, toLogin]);
 
+  const signedIn = session.status === 'authenticated';
   useEffect(() => {
+    if (!signedIn) return;
     const controller = new AbortController();
+    // A submit that met a changed version waits for this read before the button counts again.
+    const release = () => setSubmit((current) => (current === 'pending' ? 'idle' : current));
     reconsentApi.getPending(controller.signal).then(
       (answer) => {
         if (controller.signal.aborted) return;
+        release();
         if (answer.ok) settle(answer.data);
         else if (answer.status === 401) toLogin();
         else setDocuments({ status: 'unavailable' });
       },
       () => {
-        if (!controller.signal.aborted) setDocuments({ status: 'unavailable' });
+        if (controller.signal.aborted) return;
+        release();
+        setDocuments({ status: 'unavailable' });
       },
     );
     return () => controller.abort();
-  }, [attempt, settle, toLogin]);
+  }, [attempt, settle, signedIn, toLogin]);
 
   const send = async (ids: readonly string[]) => {
     try {
@@ -113,14 +122,17 @@ export default function ReconsentPageClient() {
       settle(answer.pending);
       return;
     }
-    setSubmit('idle');
     const { failure: failed } = answer;
-    if (failed.kind === 'signed-out') {
-      toLogin();
-    } else if (failed.kind === 'stale') {
+    if (failed.kind === 'stale') {
+      // The submit stays pending until the documents are read again (the read's effect releases it).
       setStale(true);
       askFocus('stale');
       setAttempt((current) => current + 1);
+      return;
+    }
+    setSubmit('idle');
+    if (failed.kind === 'signed-out') {
+      toLogin();
     } else {
       setFailure(failed);
       wait.start(failed);

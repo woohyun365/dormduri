@@ -89,9 +89,7 @@ describe('AccountPasswordPageClient', () => {
     expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(
       mockChange.mock.invocationCallOrder[0]!,
     );
-    expect(
-      screen.getByText(passwordChangeCopy.changed.title).closest('[tabindex="-1"]'),
-    ).toHaveFocus();
+    expect(document.activeElement).toHaveTextContent(passwordChangeCopy.changed.title);
     expect(screen.getByLabelText(passwordChangeCopy.currentLabel)).toHaveValue('');
   });
 

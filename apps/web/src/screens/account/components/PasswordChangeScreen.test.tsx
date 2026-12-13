@@ -66,7 +66,7 @@ describe('PasswordChangeScreen', () => {
     expect(submitButton()).not.toHaveAttribute('aria-disabled');
   });
 
-  it('puts 다시 로그인한 뒤 시도해주세요 right above the button, which becomes the way to log in', () => {
+  it('puts the line to log in again right above the button, which becomes the way to log in', () => {
     renderScreen({ reauthenticate: { loginHref: '/login?next=%2Faccount%2Fpassword' } });
 
     const message = screen.getByRole('alert');

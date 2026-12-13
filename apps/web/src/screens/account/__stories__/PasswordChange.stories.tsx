@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { PasswordChangeScreen } from '../components/PasswordChangeScreen';
+import { passwordChangeCopy } from '../model/passwordChangeCopy';
 
 const typed = {
   currentPassword: 'current-password-1',
@@ -20,8 +21,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          '비밀번호 변경(`/account/password`, 골격 K). 현재 비밀번호와 새 비밀번호 두 번, 그 아래 조건 목록입니다. 현재 비밀번호가 틀리면 그 칸에만 알리고 잠그거나 로그아웃하지 않습니다. 로그인이 끝났으면 "다시 로그인한 뒤 시도해주세요."를 주 단추 바로 위에 두고 단추가 다시 로그인이 됩니다(Owner 2026-12-09). 현재 비밀번호를 모르면 로그아웃하고 비밀번호 재설정으로 갑니다. 1024px 이상은 왼쪽에 계정 메뉴, 그보다 좁으면 돌아가기를 둡니다.',
+        component: `비밀번호 변경(\`/account/password\`, 골격 K). 현재 비밀번호와 새 비밀번호 두 번, 그 아래 조건 목록입니다. 현재 비밀번호가 틀리면 그 칸에만 알리고 잠그거나 로그아웃하지 않습니다. 로그인이 끝났으면 "${passwordChangeCopy.reauthenticate}"를 주 단추 바로 위에 두고 단추가 다시 로그인이 됩니다(Owner 2026-12-09). 현재 비밀번호를 모르면 로그아웃하고 비밀번호 재설정으로 갑니다. 1024px 이상은 왼쪽에 계정 메뉴, 그보다 좁으면 돌아가기를 둡니다.`,
       },
     },
   },
@@ -50,7 +50,7 @@ export const Light: Story = { name: 'light', args: { palette: 'light' } };
 export const Typed: Story = { name: '입력함', args: { values: typed } };
 export const CurrentInvalid: Story = {
   name: '현재 비밀번호 틀림',
-  args: { values: typed, errors: { currentPassword: '현재 비밀번호가 올바르지 않습니다.' } },
+  args: { values: typed, errors: { currentPassword: passwordChangeCopy.currentInvalid } },
 };
 export const Reauthenticate: Story = {
   name: '다시 로그인 필요',

@@ -83,8 +83,8 @@ describe('ArrivalScreen', () => {
     expect(card).toHaveTextContent(arrivalCopy.title);
   });
 
-  // The arrival screen opens the account pages, leaving the service in danger words as in the account menu.
-  it('opens the three account pages above the logout, leaving in danger words', () => {
+  // The arrival screen opens the account pages above the logout; their colors are the Storybook check's.
+  it('opens the three account pages above the logout', () => {
     render(<ArrivalScreen logout="idle" onLogout={vi.fn()} />);
 
     const menu = screen.getByRole('navigation', { name: accountMenuCopy.name });
@@ -94,15 +94,14 @@ describe('ArrivalScreen', () => {
       [accountMenuCopy.devices, accountPaths.devices],
       [accountMenuCopy.delete, accountPaths.delete],
     ]);
-    expect(links[2]!.className).toContain('text-fg-danger');
     expect(
       menu.compareDocumentPosition(screen.getByRole('button', { name: arrivalCopy.logout })) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
-  // The revision line of the landing above the account bar when a public document has a version announced (D-LU17),
-  // none without one.
+  // The revision line of the landing above the account bar when a public document has a version announced, none
+  // without one.
   it('draws the revision line over the account bar only when a version is announced', () => {
     const notice: LegalRevisionNotice = {
       kind: LegalDocumentKind.PRIVACY_POLICY,
@@ -113,7 +112,7 @@ describe('ArrivalScreen', () => {
       changeSummary: '변경 요약',
       consentRequired: false,
     };
-    const { container, rerender } = render(
+    const { rerender } = render(
       <ArrivalScreen logout="idle" onLogout={vi.fn()} revisionNotices={[notice]} />,
     );
 
@@ -122,8 +121,7 @@ describe('ArrivalScreen', () => {
       revisionNoticeCopy.line('2027년 1월 15일', revisionNoticeCopy.names.PRIVACY_POLICY),
     );
     expect(
-      band.compareDocumentPosition(container.querySelector('header')!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      band.compareDocumentPosition(screen.getByRole('banner')) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
     rerender(<ArrivalScreen logout="idle" onLogout={vi.fn()} revisionNotices={[]} />);

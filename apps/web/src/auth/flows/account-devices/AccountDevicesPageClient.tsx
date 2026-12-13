@@ -18,11 +18,11 @@ import { accountPaths } from '@/screens/ui/model/accountPaths';
 
 const PATH = accountPaths.devices;
 
-// The device list's controller (/account/devices). The signed-in page gate decides the screen; the list is read
-// once the page shows and again on '다시 불러오기'. Ending another device asks in its row first; the device leaves the
-// list when its login ended, and also when the service says it was not another device's login any more (ended
-// elsewhere meanwhile), with a line that says which. A session that ended goes to the login and the reconsent gate to
-// the reconsent screen, both coming back here.
+// The device list's controller (/account/devices). The signed-in page gate decides the screen; the list is read once
+// the gate's session check said signed in (that check renews the login cookie) and again on '다시 불러오기'. Ending
+// another device asks in its row first; the device leaves the list when its login ended, and also when the service
+// says it was not another device's login any more (ended elsewhere meanwhile), with a line that says which. A session
+// that ended goes to the login and the reconsent gate to the reconsent screen, both coming back here.
 export default function AccountDevicesPageClient() {
   const { replace } = useRouter();
   const session = useAuthSession();
@@ -41,7 +41,9 @@ export default function AccountDevicesPageClient() {
     [replace],
   );
 
+  const { signedIn } = page;
   useEffect(() => {
+    if (!signedIn) return;
     const controller = new AbortController();
     accountApi.listSessions(controller.signal).then(
       (answer) => {
@@ -58,7 +60,7 @@ export default function AccountDevicesPageClient() {
       },
     );
     return () => controller.abort();
-  }, [attempt, leave]);
+  }, [attempt, leave, signedIn]);
 
   const remove = (id: string) =>
     setList((current) =>

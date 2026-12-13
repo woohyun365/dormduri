@@ -76,7 +76,7 @@ describe('DevicesScreen', () => {
     ).toBeInTheDocument();
   });
 
-  it('asks in the row before ending another device, with the focus on 취소', () => {
+  it('asks in the row before ending another device, with the focus on its cancel button', () => {
     const { onAsk, onConfirm, onCancel, rerender } = renderScreen();
     fireEvent.click(screen.getByRole('button', { name: `${devicesCopy.logout} (Safari · iOS)` }));
     expect(onAsk).toHaveBeenCalledWith('safari');

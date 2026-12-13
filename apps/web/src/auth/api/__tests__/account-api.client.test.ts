@@ -1,6 +1,35 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountApi, reconsentApi } from '..';
 
+type Reply = { status: number; body: unknown } | { status: number; text: string };
+
+// Answers each path's calls in turn, so a call, the session check after its 401 and the call again read as a sequence.
+function replies(byPath: Record<string, Reply[]>) {
+  const fetchMock = vi.fn(async (path: string) => {
+    const reply = byPath[path]?.shift();
+    if (!reply) throw new Error(`no reply left for ${path}`);
+    return 'text' in reply
+      ? new Response(reply.text, { status: reply.status, headers: { 'Content-Type': 'text/html' } })
+      : new Response(JSON.stringify(reply.body), {
+          status: reply.status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+const signedIn = {
+  status: 'authenticated',
+  user: {
+    id: 'user-1',
+    email: 'member@example.com',
+    nickname: '곰두리',
+    gender: 'F',
+    campus: 'CHUNCHEON',
+  },
+};
+
 function answer(status: number, body: unknown, headers: Record<string, string> = {}) {
   const fetchMock = vi.fn(
     async () =>
@@ -112,6 +141,99 @@ describe('account API client', () => {
       status: 409,
       code: 'ACCOUNT_DELETION_BLOCKED_BY_SEASON_PARTICIPATION',
     });
+  });
+
+  it('marks an accepted deletion it cannot read apart from a refusal whose body is not JSON', async () => {
+    answer(200, { state: 'unknown' });
+    await expect(accountApi.deleteAccount('pw')).resolves.toEqual({
+      ok: false,
+      status: 502,
+      code: 'BFF_ACCEPTED_ANSWER_INVALID',
+    });
+
+    replies({ '/api/auth/delete-account': [{ status: 502, text: '<html>Bad Gateway</html>' }] });
+    await expect(accountApi.deleteAccount('pw')).resolves.toEqual({
+      ok: false,
+      status: 502,
+      code: 'BFF_RESPONSE_INVALID',
+    });
+  });
+});
+
+// A 401 may only mean the 15-minute access cookie expired: the session check renews it (AU-R16, AU-R76).
+describe('signed-in calls after a 401', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('asks the session check once and makes the call again when it renewed the session', async () => {
+    const fetchMock = replies({
+      '/api/auth/sessions': [
+        { status: 401, body: { success: false, code: 'UNAUTHENTICATED' } },
+        { status: 200, body: { sessions: [device] } },
+      ],
+      '/api/auth/session/resolve': [{ status: 200, body: signedIn }],
+    });
+
+    await expect(accountApi.listSessions()).resolves.toEqual({ ok: true, data: [device] });
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      '/api/auth/sessions',
+      '/api/auth/session/resolve',
+      '/api/auth/sessions',
+    ]);
+  });
+
+  it('keeps the 401 when the session check says signed out, and when the call is refused again', async () => {
+    replies({
+      '/api/auth/delete-account': [{ status: 401, body: { success: false } }],
+      '/api/auth/session/resolve': [{ status: 200, body: { status: 'unauthenticated' } }],
+    });
+    await expect(accountApi.deleteAccount('pw')).resolves.toEqual({ ok: false, status: 401 });
+
+    const fetchMock = replies({
+      '/api/auth/sessions/other': [
+        { status: 401, body: { success: false } },
+        { status: 401, body: { success: false } },
+      ],
+      '/api/auth/session/resolve': [{ status: 200, body: signedIn }],
+    });
+    await expect(accountApi.revokeSession('other')).resolves.toEqual({ ok: false, status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('says the request failed, never signed out, when the session check cannot answer', async () => {
+    replies({
+      '/api/auth/change-password': [{ status: 401, body: { success: false } }],
+      '/api/auth/session/resolve': [
+        { status: 200, body: { status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' } },
+      ],
+    });
+    await expect(accountApi.changePassword('x', 'y')).resolves.toEqual({
+      ok: false,
+      status: 502,
+      code: 'AUTH_SESSION_UNAVAILABLE',
+    });
+
+    replies({ '/api/legal/consents/pending': [{ status: 401, body: { success: false } }] });
+    await expect(reconsentApi.getPending()).resolves.toEqual({
+      ok: false,
+      status: 502,
+      code: 'AUTH_SESSION_UNAVAILABLE',
+    });
+  });
+
+  it('asks the session check for nothing but a 401', async () => {
+    const fetchMock = replies({
+      '/api/legal/consents': [
+        { status: 403, body: { success: false, code: 'AUTH_RECONSENT_REQUIRED' } },
+      ],
+    });
+    await expect(reconsentApi.record(['terms_of_service-2027-01-15'])).resolves.toEqual({
+      ok: false,
+      status: 403,
+      code: 'AUTH_RECONSENT_REQUIRED',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

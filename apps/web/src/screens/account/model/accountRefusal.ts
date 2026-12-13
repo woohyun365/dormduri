@@ -13,7 +13,10 @@ export function isReconsentRefusal(refusal: AccountRefusal): boolean {
   return refusal.status === 403 && refusal.code === AUTH_RECONSENT_REQUIRED_CODE;
 }
 
-/** The session the request rode on is gone (logged out elsewhere, expired). */
+/**
+ * The session the request rode on is gone (logged out elsewhere, expired): the client asked the session check after the
+ * 401 and it said signed out, so an access cookie that only expired never reaches here.
+ */
 export function isSignedOutRefusal(refusal: AccountRefusal): boolean {
   return refusal.status === 401;
 }

@@ -3,6 +3,7 @@ import type { LegalPendingConsent } from '@repo/legal-contract';
 import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { ReconsentScreen } from '../components/reconsent/ReconsentScreen';
+import { reconsentCopy } from '../model/reconsentCopy';
 
 function owed(
   kind: LegalPendingConsent['kind'],
@@ -44,8 +45,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          '재동의 화면(`/reconsent`, 골격 A). 새 판이 시행된 문서마다 시행일·내용 보기·동의 checkbox를 두고, 모두 동의할 때까지 "동의하고 계속"은 이유와 함께 꺼진 모양입니다. 규칙선 아래에는 로그아웃과 같은 크기의 빨간 글자·테두리 탈퇴하기만 둡니다(Owner 2026-12-09). 제품은 OS 색 설정(auto)을 따릅니다.',
+        component: `재동의 화면(\`/reconsent\`, 골격 A). 새 판이 시행된 문서마다 시행일·내용 보기·동의 checkbox를 두고, 모두 동의할 때까지 "${reconsentCopy.submit}"은 이유와 함께 꺼진 모양입니다. 규칙선 아래에는 로그아웃과 같은 크기의 빨간 글자·테두리 탈퇴하기만 둡니다(Owner 2026-12-09). 제품은 OS 색 설정(auto)을 따릅니다.`,
       },
     },
   },

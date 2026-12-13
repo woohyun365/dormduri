@@ -30,8 +30,8 @@ export function toRevisionLines(notices: readonly LegalRevisionNotice[]): Revisi
   });
 }
 
-// The line's words: one line per document with a version announced and not yet in force (D-LU17). The document
-// names are the names the footers link; the privacy line names the policy by law (LB-R1).
+// The line's words: one line per document with a version announced and not yet in force. The document names are
+// the names the footers link; the privacy line names the policy by law (LB-R1).
 export const revisionNoticeCopy = {
   regionLabel: '개정 예고',
   names: {

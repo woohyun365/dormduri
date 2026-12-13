@@ -26,7 +26,7 @@ export type LogoutState = 'idle' | 'pending' | 'failed';
 // red words; red stays for leaving the service and ending another device's login). The button takes no second press
 // while logging out but keeps the focus. A logout that failed says so and keeps the button for another try. Above the
 // logout the account pages open, leaving the service apart in danger words, as in the account menu (Owner 2026-12-09).
-// Above the bar the revision line of the landing, when a public document has a version announced (D-LU17).
+// Above the bar the revision line of the landing, when a public document has a version announced.
 export function ArrivalScreen({
   logout,
   onLogout,

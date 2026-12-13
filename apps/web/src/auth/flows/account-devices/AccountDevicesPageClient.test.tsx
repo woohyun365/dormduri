@@ -63,18 +63,23 @@ async function endSafari() {
   });
 }
 
+function sessionOf(overrides: Partial<ReturnType<typeof useAuthSession>> = {}) {
+  return {
+    user: null,
+    status: 'authenticated' as const,
+    isLoading: false,
+    code: undefined,
+    reconsentRequired: false,
+    retry: vi.fn(),
+    cancel: vi.fn(),
+    ...overrides,
+  } as ReturnType<typeof useAuthSession>;
+}
+
 // The device list page (/account/devices).
 describe('AccountDevicesPageClient', () => {
   beforeEach(() => {
-    mockSession.mockReturnValue({
-      user: null,
-      status: 'authenticated',
-      isLoading: false,
-      code: undefined,
-      reconsentRequired: false,
-      retry: vi.fn(),
-      cancel: vi.fn(),
-    });
+    mockSession.mockReturnValue(sessionOf());
     mockList.mockResolvedValue({ ok: true, data: devices });
   });
 
@@ -89,11 +94,42 @@ describe('AccountDevicesPageClient', () => {
     await endSafari();
 
     expect(mockRevoke).toHaveBeenCalledWith('safari');
-    expect(screen.queryByText('Safari · iOS', { selector: 'p' })).toBeNull();
     expect(
-      screen.getByText(devicesCopy.loggedOut('Safari · iOS')).closest('[tabindex="-1"]'),
-    ).toHaveFocus();
+      screen.queryByRole('button', { name: `${devicesCopy.logout} (Safari · iOS)` }),
+    ).toBeNull();
+    expect(document.activeElement).toHaveTextContent(devicesCopy.loggedOut('Safari · iOS'));
   });
+
+  // The session check renews the 15-minute access cookie, so the list read waits for it (AU-R76).
+  it('reads the list only once the session check said signed in', async () => {
+    mockSession.mockReturnValue(sessionOf({ status: 'loading', isLoading: true }));
+    const { rerender } = render(<AccountDevicesPageClient />);
+    expect(mockList).not.toHaveBeenCalled();
+
+    mockSession.mockReturnValue(sessionOf());
+    rerender(<AccountDevicesPageClient />);
+
+    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Safari · iOS')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['has ended', sessionOf({ status: 'unauthenticated' }), '/login?next=%2Faccount%2Fdevices'],
+    [
+      'waits for reconsent',
+      sessionOf({ reconsentRequired: true }),
+      '/reconsent?next=%2Faccount%2Fdevices',
+    ],
+  ])(
+    'does not read the list for a session that %s, which the gate sends away',
+    async (_name, session, to) => {
+      mockSession.mockReturnValue(session);
+      render(<AccountDevicesPageClient />);
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(to));
+      expect(mockList).not.toHaveBeenCalled();
+    },
+  );
 
   it('takes a device the service no longer knows off the list and says so', async () => {
     mockRevoke.mockResolvedValue({ ok: false, status: 404, code: 'AUTH_SESSION_NOT_FOUND' });
@@ -145,18 +181,13 @@ describe('AccountDevicesPageClient', () => {
   // logs out.
   it('shows the recovery screen when the session could not be confirmed', () => {
     const retry = vi.fn();
-    mockSession.mockReturnValue({
-      user: null,
-      status: 'unavailable',
-      isLoading: false,
-      code: 'AUTH_SESSION_UNAVAILABLE',
-      reconsentRequired: false,
-      retry,
-      cancel: vi.fn(),
-    });
+    mockSession.mockReturnValue(
+      sessionOf({ status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE', retry }),
+    );
     render(<AccountDevicesPageClient />);
 
     expect(screen.queryByRole('heading', { name: devicesCopy.title })).toBeNull();
+    expect(mockList).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: sessionRecoveryCopy.retry }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
