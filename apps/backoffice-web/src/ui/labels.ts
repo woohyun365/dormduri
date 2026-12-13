@@ -1,11 +1,12 @@
-import type {
-  AccessRequest,
-  BackofficeRole,
-  LegalDraftStatus,
-  LegalPublicationRefusal,
-  LegalRequestKind,
-  LegalVersionState,
-  LegalWithdrawalRefusal,
+import {
+  LEGAL_NOTICE_DAYS,
+  type AccessRequest,
+  type BackofficeRole,
+  type LegalDraftStatus,
+  type LegalPublicationRefusal,
+  type LegalRequestKind,
+  type LegalVersionState,
+  type LegalWithdrawalRefusal,
 } from '@repo/shared/backoffice';
 import type { LegalDocumentKind, LegalNoticeClass } from '@repo/legal-contract';
 
@@ -119,12 +120,11 @@ export const LEGAL_KIND_LABELS: Record<LegalDocumentKind, string> = {
   AGE_14_OR_ABOVE_NOTICE: '만 14세 이상 확인',
 };
 
-/** Notice classes: the class sets the earliest effective date (LB-R10). */
 export const LEGAL_NOTICE_CLASS_LABELS: Record<LegalNoticeClass, string> = {
   HISTORICAL: '이전 판 기록',
   INITIAL: '첫 게시',
-  GENERAL: '일반(7일 공지)',
-  SIGNIFICANT: '중대(30일 공지)',
+  GENERAL: '일반',
+  SIGNIFICANT: '중대',
 };
 
 export const LEGAL_DRAFT_STATUS_LABELS: Record<LegalDraftStatus, string> = {
@@ -159,8 +159,7 @@ export const LEGAL_REFUSAL_LABELS: Record<
   initial_after_approval: '첫 게시의 시행일은 승인일(KST)과 같거나 앞이어야 합니다.',
   initial_not_after_history:
     '첫 게시의 시행일은 마지막 이전 판 기록의 적용 끝 다음 날이어야 합니다.',
-  notice_too_short:
-    '시행일이 공지 기간보다 이릅니다. 일반은 승인일 + 7일, 중대는 승인일 + 30일부터입니다.',
+  notice_too_short: `시행일이 너무 이릅니다. 일반은 승인일 + ${LEGAL_NOTICE_DAYS.GENERAL}일, 중대는 승인일 + ${LEGAL_NOTICE_DAYS.SIGNIFICANT}일부터입니다.`,
   scheduled_version_exists: '이 문서에 시행 예정 판이 이미 있습니다. 먼저 그 판을 철회하세요.',
   effective_date_taken: '같은 시행일의 판이 이미 있습니다.',
   not_withdrawable: '이전 판 기록과 첫 게시는 철회할 수 없습니다.',

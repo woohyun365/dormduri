@@ -97,6 +97,8 @@ describe('retention product architecture boundary', () => {
       join(apiSourceRoot, 'chat/retention/thread-retention-archive.handler.ts'),
       join(apiSourceRoot, 'chat/retention/conversation-retained-body.service.ts'),
       join(apiSourceRoot, 'chat/retention/chat-retention-targets.ts'),
+      join(apiSourceRoot, 'account-lifecycle/retention/auth-security-record-archive.handler.ts'),
+      join(apiSourceRoot, 'account-lifecycle/retention/account-lifecycle-retention-targets.ts'),
     ];
 
     expect(

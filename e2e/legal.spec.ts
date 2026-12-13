@@ -32,7 +32,7 @@ test.describe('Public legal documents from the API', () => {
     expect(file.response.viewing.kind).toBe('PRIVACY_POLICY');
   });
 
-  test('/privacy는 적용 기간과 이전 판 기록, 이전 판과 달라진 조항을 보여준다', async ({
+  test('/privacy는 적용 기간과 이전 판 기록을 보이고, 판 목록에서 이전 판과 달라진 조항을 연다', async ({
     page,
   }) => {
     await page.goto('/privacy');
@@ -49,6 +49,11 @@ test.describe('Public legal documents from the API', () => {
     ).toHaveAttribute('href', '/privacy?version=2026-06-22');
 
     const comparison = page.getByRole('region', { name: legalScreenCopy.comparisonTitle });
+    await expect(comparison).toHaveCount(0);
+    await versions
+      .getByRole('link', { name: new RegExp(`${legalScreenCopy.comparisonLinkLabel}$`, 'u') })
+      .click();
+    await expect(page).toHaveURL(/\/privacy\?version=2026-11-20#/u);
     const articles = comparison.getByRole('heading', { level: 3 });
     await expect(articles.first()).toBeVisible();
     const changeLabels = Object.values(legalScreenCopy.articleChangeLabel);
@@ -62,7 +67,7 @@ test.describe('Public legal documents from the API', () => {
     await expect(comparison.getByText(legalScreenCopy.comparisonAfterLabel).first()).toBeVisible();
     const sectionId = await comparison.getByRole('heading', { level: 2 }).getAttribute('id');
     await expect(
-      page.getByRole('link', { name: legalScreenCopy.comparisonLinkLabel }),
+      page.getByRole('link', { name: legalScreenCopy.comparisonLinkLabel, exact: true }),
     ).toHaveAttribute('href', `#${sectionId}`);
   });
 

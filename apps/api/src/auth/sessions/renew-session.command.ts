@@ -79,7 +79,7 @@ export class RenewSessionCommand {
 
       if (tokenClassification === 'unknown') {
         await this.repository.revokeSessionById(tx, session.id, databaseNow);
-        return { kind: 'reused' as const };
+        return { kind: 'reused' as const, userId: session.userId };
       }
 
       // The current or the previous token of a restricted account is refused and the row stays (D-AST14).
@@ -111,6 +111,7 @@ export class RenewSessionCommand {
 
       return {
         kind: 'renewed' as const,
+        userId: session.userId,
         rememberMe: session.rememberMe,
       };
     });
@@ -125,6 +126,7 @@ export class RenewSessionCommand {
       await recordAuthSecurityEventSafely(this.securityEvents, {
         type: 'SESSION_TOKEN_REUSE_DETECTED',
         severity: 'WARNING',
+        targetUserId: renewalAttempt.userId,
         sessionId: parsedRenewalToken.sessionId,
         requestIp: requestContext.requestIp,
         userAgent: requestContext.userAgent,
@@ -145,6 +147,7 @@ export class RenewSessionCommand {
     await recordAuthSecurityEventSafely(this.securityEvents, {
       type: 'SESSION_REFRESH_SUCCESS',
       severity: 'INFO',
+      targetUserId: renewalAttempt.userId,
       sessionId: parsedRenewalToken.sessionId,
       requestIp: requestContext.requestIp,
       userAgent: requestContext.userAgent,

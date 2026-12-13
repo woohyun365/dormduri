@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LEGAL_NOTICE_DAYS } from '@repo/shared/backoffice';
 import * as policy from './legal-publication-policy.js';
 import type {
   LegalPublicationCandidate,
@@ -32,6 +33,9 @@ const check = (
   versions: readonly LegalPublishedVersionFact[] = [initial],
 ) => policy.checkLegalPublication({ candidate: next, versions, now: NOW });
 
+const daysAfter = (day: string, days: number) =>
+  new Date(Date.parse(`${day}T00:00:00.000Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
 describe('legal publication checks at decision time', () => {
   it('follows the latest of several historical records for the first publication', () => {
     // Listed out of date order: the first publication starts the day after the latest record ends.
@@ -60,45 +64,28 @@ describe('legal publication checks at decision time', () => {
     });
   });
 
-  it('needs seven days of notice for a general version and thirty for a significant one', () => {
-    expect(check(candidate({ noticeClass: 'GENERAL', effectiveDate: '2026-12-07' }))).toEqual({
-      ok: false,
-      reason: 'notice_too_short',
-    });
-    expect(check(candidate({ noticeClass: 'GENERAL', effectiveDate: '2026-12-08' }))).toEqual({
-      ok: true,
-    });
-    expect(
-      check(
-        candidate({
-          noticeClass: 'SIGNIFICANT',
-          consentRequired: true,
-          effectiveDate: '2026-12-30',
+  it.each(['GENERAL', 'SIGNIFICANT'] as const)(
+    'takes a %s version from its notice days after the KST approval date on',
+    (noticeClass) => {
+      const days = LEGAL_NOTICE_DAYS[noticeClass];
+      const revision = (effectiveDate: string) =>
+        candidate({ noticeClass, consentRequired: true, effectiveDate });
+      expect(check(revision(daysAfter('2026-12-01', days - 1)))).toEqual({
+        ok: false,
+        reason: 'notice_too_short',
+      });
+      const earliest = revision(daysAfter('2026-12-01', days));
+      expect(check(earliest)).toEqual({ ok: true });
+      // 2026-12-01T15:30Z is already 2026-12-02 in KST, so the same date comes one day too early.
+      expect(
+        policy.checkLegalPublication({
+          candidate: earliest,
+          versions: [initial],
+          now: new Date('2026-12-01T15:30:00.000Z'),
         }),
-      ),
-    ).toEqual({ ok: false, reason: 'notice_too_short' });
-    expect(
-      check(
-        candidate({
-          noticeClass: 'SIGNIFICANT',
-          consentRequired: true,
-          effectiveDate: '2026-12-31',
-        }),
-      ),
-    ).toEqual({ ok: true });
-  });
-
-  it('counts the notice from the KST approval date, not the UTC one', () => {
-    // 2026-12-01 23:30 KST is still 2026-12-01 in KST but 14:30Z of the same UTC day; 00:30 KST on the 2nd is 15:30Z.
-    const lateKst = new Date('2026-12-01T15:30:00.000Z');
-    expect(
-      policy.checkLegalPublication({
-        candidate: candidate({ noticeClass: 'GENERAL', effectiveDate: '2026-12-08' }),
-        versions: [initial],
-        now: lateKst,
-      }),
-    ).toEqual({ ok: false, reason: 'notice_too_short' });
-  });
+      ).toEqual({ ok: false, reason: 'notice_too_short' });
+    },
+  );
 
   it.each([
     ['TERMS_OF_SERVICE', true],

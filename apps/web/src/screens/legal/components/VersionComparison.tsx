@@ -1,9 +1,11 @@
 import type { LegalDocumentSection } from '@repo/legal-contract';
-import type { LegalComparisonArticle, LegalComparisonView } from '../model/legalDocumentModel';
+import {
+  legalComparisonHeadingId,
+  type LegalComparisonArticle,
+  type LegalComparisonView,
+} from '../model/legalDocumentModel';
 import { legalScreenCopy } from '../model/legalScreenCopy';
 import { DocumentBody, headingJumpClass } from './DocumentBody';
-
-export const legalComparisonHeadingId = 'legal-comparison';
 
 // '이전 판과 달라진 조항': after the body and before the version list, on a version that has one
 // before it (D-LU18). Only the changed, added and removed articles, in their order; for each, the

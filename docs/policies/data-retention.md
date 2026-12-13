@@ -31,6 +31,9 @@
 | 14  | **DR-R8** SES 발송 결과 알림(운영 메일함으로 오는 반송·스팸 신고·거부·지연·렌더링 실패 알림)    | 받은 뒤 30일                                                                                                                                | 운영자가 월 1회 메일함을 점검해 다음 점검 전에 30일이 지나는 알림까지 지우고 휴지통도 비운다(#10과 같은 방식). 알림에는 받는 사람 주소와 원래 메일 머리글·실패 사유가 담긴다                                                                                                                                                                                                                                                                                                                                                                                 | 메일 발송 실패 확인, 반송·스팸 신고 대응, 처리방침 고지(위탁·국외 이전)             |
 | 15  | **DR-R9** 서비스 오류·성능 기록(Sentry로 보내는 오류 event와 표본 span)                         | 받은 뒤 30일                                                                                                                                | 서비스가 따로 저장하지 않고 Sentry(EU 지역, Developer 요금제) 보존 기준대로 받은 뒤 30일에 삭제된다. 접속 IP는 저장하지 않도록 Sentry project 설정을 끄고, 보내는 항목은 [operational-observability.md OO-R3·OO-R4](./operational-observability.md)가 정한다. 요금제나 보존 설정을 바꾸면 처리방침과 이 행을 함께 고친다                                                                                                                                                                                                                                     | 장애 감지, 오류 원인 분석, 성능 저하 확인, 처리방침 고지(위탁·국외 이전)            |
 | 16  | **DR-R10** 계정 변경 기록(`AccountChangeEvent`: 사건 종류·행위자 종류·시각)                     | 계정 row와 같은 기간                                                                                                                        | 계정 row(탈퇴 뒤 비식별 계정 row 포함)가 남는 동안 고치거나 지우지 않고, 계정 row를 지우면 함께 지운다. 메일·비밀번호·닉네임은 담지 않는다([account.md AC-R21](./account.md))                                                                                                                                                                                                                                                                                                                                                                                | 계정 변경 경위와 비밀번호 변경·탈퇴 요청 시점 확인                                  |
+| 17  | **DR-R11** 이메일 주소로 찾는 인증 기록(로그인 실패, 인증 code, code 요청)                      | 로그인 실패는 마지막 실패 뒤 30일, 인증 code는 쓰이거나 만료된 뒤 7일, code 요청은 생긴 뒤 7일. 탈퇴하면 즉시                               | auth 정리 작업이 기간이 지난 행을 지운다. 탈퇴 요청을 수락하는 transaction은 그 이메일 주소의 행을 남은 기간과 관계없이 모두 지운다. 탈퇴한 주소로 다시 가입할 수 있어, 행을 남기면 앞 회원의 실패 횟수와 잠금이 다음 회원에게 이어지기 때문이다                                                                                                                                                                                                                                                                                                             | 계정 도용 방지, 이메일 소유 확인                                                    |
+| 18  | **DR-R12** 로그인 세션·계정 보안 기록(`AuthSession`·`AuthSecurityEvent`)                        | 세션은 만료·종료 뒤 30일, 보안 기록은 생긴 뒤 90일. 탈퇴한 계정은 식별 anchor와 같은 기한(`DR-R7`의 5일 또는 3년)                           | auth 정리 작업이 기간이 지난 행을 지운다. 탈퇴하면 `AUTH_SECURITY_RECORD` archive job이 그 회원의 행을 모두 지우면서 세션(기기 이름, 시작·만료·종료 시각)과 로그인 성공·실패·잠금, 비밀번호 변경, 세션 종료, token 재사용 기록만 제한 보관소로 옮기고, anchor가 폐기될 때 함께 폐기한다. 이메일과 IP는 대조용 HMAC만 담는다. Token hash·user agent·metadata와 그 밖의 보안 기록은 옮기지 않고 지운다                                                                                                                                                         | 계정 보호, 신고·분쟁 대응, 수사기관 협조                                            |
+| 19  | **DR-R13** 약관 동의 기록·안내 메일 발송 기록(`LegalAcceptanceRecord`, `AuthMailOutboxEvent`)   | 계정 row와 같은 기간                                                                                                                        | 안내 메일은 비밀번호 변경과 문서 개정 안내다. 탈퇴하면 이메일·닉네임을 지운 비식별 계정 row에만 이어진다. 인증 code 메일의 발송 행은 회원 id가 없어 이 규칙에 들지 않는다. 메일을 보내려고 둔 암호화된 이메일 사본은 종류와 관계없이 발송이 끝나면 지운다. 탈퇴 때 아직 나가지 않은 개정 안내 메일은 보내지 않고 사본을 바로 지우며, 비밀번호 변경 안내는 그대로 보낸다                                                                                                                                                                                      | 동의를 받은 사실의 증명, 메일 발송 확인                                             |
 
 ## RRPD / retained vault 용어
 
@@ -73,7 +76,7 @@ RRPD는 복원 가능한 키와 연결 정보를 전제로 하므로 “익명�
 
 ### 기본 원칙
 
-탈퇴 시에는 계정 식별 정보를 요청 수락 transaction 안에서 즉시 삭제/비식별화한다. 그 회원에게 아직 나가지 않은 개정 안내 메일도 같은 transaction에서 끝내고 암호화된 이메일 사본을 지운다. 정상 탈퇴의 식별 복원 anchor는 `RetainedIdentity` restricted vault에만 5일 제한 보존하고, 만료 시 `originalUserId`, `emailHash`, encrypted identifier payload, key version을 폐기한다. 다만 채팅 데이터는 상대방과의 공동 이력, 분쟁 대응, 사용자 과거 이력 제공을 고려해 **thread 전체를 일괄 삭제하지 않는다**.
+탈퇴 시에는 계정 식별 정보를 요청 수락 transaction 안에서 즉시 삭제/비식별화한다. 그 회원에게 아직 나가지 않은 개정 안내 메일도 같은 transaction에서 끝내면서 암호화된 이메일 사본과 이메일 주소로 찾는 인증 기록(`DR-R11`)을 지운다. 세션과 보안 기록(`DR-R12`)은 이어서 도는 archive job이 제한 보관소로 옮긴다. 정상 탈퇴의 식별 복원 anchor는 `RetainedIdentity` restricted vault에만 5일 제한 보존하고, 만료 시 `originalUserId`, `emailHash`, encrypted identifier payload, key version을 폐기한다. 다만 채팅 데이터는 상대방과의 공동 이력, 분쟁 대응, 사용자 과거 이력 제공을 고려해 **thread 전체를 일괄 삭제하지 않는다**.
 
 계정 삭제 요청은 현재 시즌 참여 상태와 분리해서 처리한다. current season에 등록 중인 사용자는 삭제 요청이 수락되지 않으며, 가능한 경우 시즌 참여 철회(de-registration)를 먼저 안내하거나 시즌 종료 후 다시 삭제를 요청해야 한다. 철회 등으로 삭제 요청이 수락되면 별도 pending/cancel 기간 없이 즉시 비식별화가 완료된다. 5일은 사용자 복구 유예가 아니라 **정상 탈퇴 identifier anchor의 제한 보존 기간**이다. 시즌 종료, 시즌 참여 철회, 계정 삭제 요청은 서로 다른 이벤트이며, 법적 보존·신고·분쟁 대응 사유가 있으면 일반 삭제보다 보존이 우선한다.
 
@@ -117,6 +120,12 @@ RRPD는 복원 가능한 키와 연결 정보를 전제로 하므로 “익명�
 | season profile history | 탈퇴 요청 수락 후 user-facing full detail로 계속 노출하지 않음. past history는 `탈퇴한 사용자`, season result/status/date, 필요한 minimal summary만 제공하고 `intro`, optional additional, lifestyle/condition detail은 기본 숨김/마스킹 |
 | 캠퍼스/기숙사 정보     | 탈퇴 요청 수락 즉시 계정/profile 표시 경로에서 제거. 시즌/history 보존은 별도 정책을 따름                                                                                                                                                |
 | 계정 연결 키           | `RetainedIdentity` restricted vault에만 5일 제한 보존하고 채팅/로그 보관 구조와 분리                                                                                                                                                     |
+| 이메일별 인증 기록     | 탈퇴 요청 수락 transaction에서 그 주소의 로그인 실패·인증 code·code 요청 행을 모두 삭제(`DR-R11`)                                                                                                                                        |
+| 세션·보안 기록         | archive job이 원래 행을 지우고 제한 보관소에 줄인 사본만 둔다. 정상 탈퇴는 anchor와 함께 5일 후 폐기(`DR-R12`)                                                                                                                           |
+
+**DR-R14** 지우거나 폐기한 행은 장애 복구용 데이터베이스 자동 백업에 최대 14일 더 남는다. 처리방침 제6조가 같은 기간을 알린다. 수동
+snapshot도 14일을 넘겨 두지 않는다. 자동 백업 보존 기간을 늘리면 처리방침과 이 규칙을 함께 고친다. 백업에서 복원한 DB를 운영에 쓰려면
+복원 시점 뒤의 탈퇴와 폐기를 다시 적용해야 하며, 그 절차는 아직 없다.
 
 ### 채팅 관련 탈퇴 처리
 
@@ -134,7 +143,7 @@ RRPD는 복원 가능한 키와 연결 정보를 전제로 하므로 “익명�
 
 계정 삭제 요청이 수락되는 transaction 안에서 계정 식별 정보 분리의 anchor인 `RetainedIdentity`를 만들고, 보존 사유와 기간은 `RetentionCase` + `RetainedIdentityHold`로 기록한다. `RetainedIdentity` 자체는 더 이상 `ArchiveJobTarget`이 아니며, `ArchiveJob`은 user-facing hot row에서 원문 payload를 분리·최소화해야 하는 domain payload transformation만 표현한다.
 
-Retention core는 queue, retention case, retained vault, access log, review/disclosure boundary를 소유한다. 각 `ArchiveJob` target의 source row 의미, redaction, tombstone, minimization 규칙은 users identity, season-participants, matches, chat 같은 owner domain handler가 소유하며, retention root가 외부 domain의 product semantics를 흡수하지 않는다.
+Retention core는 queue, retention case, retained vault, access log, review/disclosure boundary를 소유한다. 각 `ArchiveJob` target의 source row 의미, redaction, tombstone, minimization 규칙은 users identity, season-participants, matches, chat, account-lifecycle 같은 owner domain handler가 소유하며, retention root가 외부 domain의 product semantics를 흡수하지 않는다.
 
 | 대상                     | 정책                                                                                                                                                                                  |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -142,6 +151,7 @@ Retention core는 queue, retention case, retained vault, access log, review/disc
 | `SEASON_PROFILE_HISTORY` | 시즌 참여 프로필 변경 이력의 full snapshot을 retained vault로 이동하고 hot history row를 minimal evidence로 축소                                                                      |
 | `MATCH_HISTORY`          | 과거 시즌 결과/관계 이력의 role별 sensitive snapshot을 retained vault로 이동하고 event fact/count/result는 유지                                                                       |
 | `THREAD_RETENTION`       | 채팅 thread archive 이후 메시지 원문을 `RetainedVaultObject(target = CHAT_MESSAGE_BODY)`로 이동하고 사용자-facing `ConversationMessage.body`는 tombstone 문구로 대체하는 pipeline job |
+| `AUTH_SECURITY_RECORD`   | 탈퇴한 회원의 세션·보안 기록을 줄인 사본으로 retained vault에 옮기고 원래 행을 지움(`DR-R12`)                                                                                         |
 
 `ArchiveJob`은 `PENDING` / `WAITING_CONDITION` / `SUCCEEDED` / `RETRY_SCHEDULED` / `FAILED_MANUAL_REVIEW` 상태로 관리한다. `THREAD_RETENTION`은 thread가 아직 사용자-facing `ARCHIVED` 상태가 아니면 `WAITING_CONDITION`으로 대기하며 retry 횟수를 소비하지 않는다. 실패한 job은 재시도 횟수와 다음 실행 시각을 남기며, 키 누락·무결성 충돌·지원하지 않는 target handler처럼 자동 처리로 안전하게 분류할 수 없는 경우 `manualReviewRequired = true`와 함께 수동 검토 상태로 남긴다.
 
@@ -151,7 +161,7 @@ Retention core는 queue, retention case, retained vault, access log, review/disc
 
 ### RetainedVaultObject restricted vault
 
-`RetainedVaultObject`는 `RetainedIdentity`와 별개의 RRPD payload 저장 단위다. `RetainedIdentity`가 삭제 계정 식별 anchor라면, `RetainedVaultObject`는 닉네임 감사 이력, 학업 identity 변경 감사 이력, 시즌 프로필 히스토리, 매칭 히스토리 스냅샷, 채팅 메시지 본문 같은 domain payload 원문을 암호화 보존한다.
+`RetainedVaultObject`는 `RetainedIdentity`와 별개의 RRPD payload 저장 단위다. `RetainedIdentity`가 삭제 계정 식별 anchor라면, `RetainedVaultObject`는 닉네임 감사 이력, 학업 identity 변경 감사 이력, 시즌 프로필 히스토리, 매칭 히스토리 스냅샷, 채팅 메시지 본문, 탈퇴한 회원의 세션·보안 기록 같은 domain payload를 암호화 보존한다.
 
 이름이 비슷한 reason enum은 아래처럼 책임을 분리한다. `RetentionCaseReason`은 삭제 계정 식별 anchor hold(`RetainedIdentityHold`)와 retained vault payload hold(`RetainedVaultObjectHold`)가 함께 참조하는 canonical 보존 사유다. 예를 들어 일반 탈퇴 identity anchor는 `ACCOUNT_DELETION` hold로 5일 후 폐기될 수 있지만, 같은 thread의 chat payload는 survivor 공동 이력/신고 가능성을 이유로 별도 `CHAT_THREAD_ARCHIVE` case에 묶일 수 있다.
 
@@ -162,6 +172,7 @@ Retention core는 queue, retention case, retained vault, access log, review/disc
 | season profile history  | registration evidence는 유지, lifestyle/condition/intro/additional detail은 null/empty로 최소화                                    | 원 시즌 프로필 snapshot 보존                                                   |
 | match history           | event fact/count/result는 유지, 삭제 subject의 nickname/profile/score/public compatibility snapshot과 schema version은 함께 최소화 | role별(`VIEWER`/`COUNTERPART`) 원 snapshot 보존                                |
 | chat message body       | `ConversationMessage`는 tombstone event shell만 유지                                                                               | `CHAT_MESSAGE_BODY` payload로 원문 보존                                        |
+| session·security event  | 원래 행 삭제                                                                                                                       | 시각·기기 이름·대조용 HMAC만 담은 사본 보존(`DR-R12`)                          |
 
 일반 product/user-facing read path는 `RetainedVaultObject`를 복원하지 않는다. 운영 disclosure는 `accessedBy`, `accessReason`, `approvalReference`, `purpose`를 요구하고 `RetentionAccessLog`를 남긴다. retained payload는 retained 중 HMAC digest를 가질 수 있으나, disposal 시 `encryptedPayload`, `keyVersion`, `payloadDigest`를 모두 null 처리한다.
 
@@ -203,12 +214,12 @@ Retention core는 queue, retention case, retained vault, access log, review/disc
 시각에 그 계정을 신고 대상(`targetUserId`)으로 하는 열린 신고가 있는 계정이다. 열린 신고는 status가 `SUBMITTED`·`EVIDENCE_ONLY`인
 신고이고 신고 중복 판정과 같은 정의다. 신고 종결 상태가 아직 없으므로 지금은 받은 모든 신고가 열린 신고다. 탈퇴 판정은 `DR-R7`이다.
 
-| 항목           | 정책                                                   |
-| -------------- | ------------------------------------------------------ |
-| 분리 보관 대상 | 내부 user ID, 해시된 이메일, 접속 로그, 신고 관련 기록 |
-| 보관 기간      | 신고 이력 보관 기간(3년)과 동일                        |
-| 접근 제한      | 관리자 전용. 외부 미공개                               |
-| 보관 근거      | 분쟁 대응 및 서비스 운영 정책                          |
+| 항목           | 정책                                                                               |
+| -------------- | ---------------------------------------------------------------------------------- |
+| 분리 보관 대상 | 내부 user ID, 이메일(암호화·해시), 로그인·세션·보안 기록(`DR-R12`), 신고 관련 기록 |
+| 보관 기간      | 신고 이력 보관 기간(3년)과 동일                                                    |
+| 접근 제한      | 관리자 전용. 외부 미공개                                                           |
+| 보관 근거      | 분쟁 대응 및 서비스 운영 정책                                                      |
 
 ### 법적 보존 / 신고 / 분쟁 대응 우선 원칙
 
@@ -268,7 +279,7 @@ RRPD retained vault는 application owner guard만으로 보호하지 않고 DB c
 | DB 역할                | 책임                                       | RRPD 접근 원칙                                                                                                                                                                                                                                                   |
 | ---------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app_runtime`          | 일반 API/user-facing runtime               | 일반 서비스 테이블만 사용. retained vault/identifier payload 직접 SELECT/WRITE 금지. 신고 접수가 보존 anchor `RetentionCase`를 INSERT하고 `id` 열만 읽는다                                                                                                       |
-| `retention_worker`     | archive, disposal, review, lifecycle sweep | payload 이동·폐기·review job 처리에 필요한 RRPD read/write 허용. 일반 table은 계정 삭제·archive·대화 보존과 auth 정리(만료 session·인증 기록 삭제)가 실제로 쓰는 연산만 더 받는다. 계정 삭제 보존 판정(`DR-R7`)은 신고·문의의 id·대상·분류·상태 열만 읽는다      |
+| `retention_worker`     | archive, disposal, review, lifecycle sweep | payload 이동·폐기·review job 처리에 필요한 RRPD read/write 허용. 일반 table은 계정 삭제·archive·대화 보존과 auth 정리(session·인증 기록 삭제)가 실제로 쓰는 연산만 더 받는다. 계정 삭제 보존 판정(`DR-R7`)은 신고·문의의 id·대상·분류·상태 열만 읽는다           |
 | `retention_disclosure` | 승인된 disclosure owner                    | 승인 근거가 있는 retained payload/identifier read, `RetentionAccessLog` 기록(INSERT), 검토 job `RetentionReviewJob` 생성·갱신만 허용. 일반 서비스 table 권한 없음                                                                                                |
 | `app_readonly`         | 운영자별 사람 조회                         | RRPD는 `RetentionCase`의 `id` 열 읽기만(복원 훈련의 행 수 대조). 일반 table도 secret·content 열은 읽지 않는다                                                                                                                                                    |
 | `backoffice_runtime`   | 백오피스 API                               | 관리자 table과 공개 법적 문서 table만 쓴다(감사는 SELECT·INSERT, 게시 판은 SELECT·INSERT와 철회 시각만). 사용자 table은 권한이 없고(중대 판 승인 검사의 회원 수 view는 사용자 API의 개정 안내 메일로 대신했다), RRPD 열람은 `retention_disclosure` 경계를 거친다 |
@@ -288,7 +299,7 @@ PostgreSQL 일반 trigger는 SELECT를 감사할 수 없으므로 retained paylo
 
 | 근거                                    | 적용 항목                                                      | 비고                                                                                                  |
 | --------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| 개인정보보호법 제21조                   | #1, #5 (계정 식별 정보·display identity·season profile 데이터) | 탈퇴 시 지체 없이 삭제/분리                                                                           |
+| 개인정보보호법 제21조                   | #1, #5, #17, #18 (계정 식별 정보, 표시 이름, 프로필·인증 기록) | 탈퇴 시 지체 없이 삭제/분리                                                                           |
 | 개인정보보호법 제21조 단서              | 신고/분쟁/제재/legal hold 예외                                 | 별도 보존이 필요한 경우 다른 개인정보와 분리 저장·관리                                                |
 | 개인정보보호법 제28조·제29조            | `RetainedIdentity` 및 `RetainedVaultObject` 접근 통제/감사     | 접근자 최소화, 접근권한 제한, 접속기록/접근로그 보관                                                  |
 | 개인정보보호법 제30조                   | 처리방침 공개                                                  | 보유기간, 파기절차, 예외 보존 항목 공개                                                               |
@@ -363,3 +374,4 @@ PostgreSQL 일반 trigger는 SELECT를 감사할 수 없으므로 retained paylo
 | 2026-12-09 | 탈퇴 transaction이 그 회원의 아직 나가지 않은 개정 안내 메일을 끝내고 암호화된 이메일 사본을 지운다는 문장을 기본 원칙에 더하고, `retention_worker`가 그 일에 메일 outbox의 대상·종류·상태 열을 읽고 상태·사본 열을 고친다는 문장을 RRPD DB 접근 통제에 더했다(Owner 확인)                                                                                                                  | #721                     |
 | 2026-12-11 | 보유기간 총괄에 서비스 오류·성능 기록(#15, `DR-R9`)을 더했다: Sentry(EU 지역, Developer 요금제)가 받은 뒤 30일, 접속 IP 저장 끔, 보내는 항목은 운영 관측 정책 `OO-R3`·`OO-R4`. 처리방침 둘째 개정 초안이 같은 기준을 보유 기준·위탁·국외 이전 표에 적는다                                                                                                                                   | #289                     |
 | 2026-12-11 | 계정 row가 `UserAccount`와 비밀번호 자격 증명(`UserPasswordCredential`)으로 나뉜 것에 맞춰 탈퇴 처리 표의 table 이름을 고치고, 보유기간 총괄에 계정 변경 기록(#16, `DR-R10`)을 더했다: 계정 row와 같은 기간, append-only, 식별 내용 없음                                                                                                                                                    | #1194                    |
+| 2026-12-12 | 보유기간 총괄에 이메일 주소로 찾는 인증 기록(#17, `DR-R11`), 로그인 세션·계정 보안 기록(#18, `DR-R12`), 약관 동의·안내 메일 발송 기록(#19, `DR-R13`)을 더하고, 탈퇴 때 지우는 것과 제한 보관소로 옮기는 것을 적었다. 지운 행이 자동 백업에 최대 14일 남는 것(`DR-R14`)을 더했다(Owner 확인). 처리방침 둘째 개정 초안이 같은 기준을 적는다                                                   | #289 / #1202             |

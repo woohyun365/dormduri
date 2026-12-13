@@ -11,7 +11,7 @@
 - `RETENTION_OBSERVABILITY_PORT`: lifecycle sweep result를 metric/alert candidate signal로 변환하는 observability surface다.
 - `RETENTION_SWEEP_PORT`: lifecycle sweep이 archive/review/disposal job을 실행할 때 사용하는 narrow surface다.
 - `RetentionTargetHandlerRegistry`(`composition/retention-target-handler.registry.ts`): 원천 owner module이 자기 archive·review 처리기를 bootstrap 때 등록하는 DI provider다. Archive dispatch(`archive-jobs/targets/archive-target-handlers.ts`)와 review runner는 등록된 처리기로 넘기기만 하고, retention은 기능 module을 import하지 않는다.
-- 보존 참여 port: 보존 archive에 넘기는 module(`chat`·`matches`·`season-participants`, 계정 module 안 `profiles`)만 retention에서 archive job 형식·전이 정책·payload(`archive-jobs/archive-job.types.ts`·`archive-job-transition.policy.ts`·`archive-job.payload.ts`), vault·keyring(`vault/retained-vault.service.ts`·`retained-vault-keyring.ts`), 보존 case(`vault/retention-case.repository.ts`), hold 조회(`retained-identities/retained-identity-hold.query.ts`), cipher(`crypto/retention-cipher.ts`), review job 예약·형식(`review-jobs/schedule-chat-identity-link-review-job.command.ts`·`retention-review-job.types.ts`), 처리기 registry와 `retention.module.ts`를 import한다. 나머지 기능·공용 module과 아래 계정 module(`accounts`·`auth`)은 retention을 import하지 않는다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 retention을 import할 수 있어 계정 삭제가 아래 snapshot·archive job 생성 함수와 hold 결정 정책을 쓰고, 보존 payload disclosure(이름에 `disclosure`가 든 파일, `disclose*` 함수)는 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙). Domain-owned archive handler는 이 함수들에 caller transaction을 전달한다.
+- 보존 참여 port: 보존 archive에 넘기는 module(`chat`·`matches`·`season-participants`, 계정 module 안 `profiles`·`account-lifecycle`)만 retention에서 archive job 형식·전이 정책·payload(`archive-jobs/archive-job.types.ts`·`archive-job-transition.policy.ts`·`archive-job.payload.ts`), vault·keyring(`vault/retained-vault.service.ts`·`retained-vault-keyring.ts`), 보존 case(`vault/retention-case.repository.ts`), hold 조회(`retained-identities/retained-identity-hold.query.ts`), cipher(`crypto/retention-cipher.ts`), review job 예약·형식(`review-jobs/schedule-chat-identity-link-review-job.command.ts`·`retention-review-job.types.ts`), 처리기 registry와 `retention.module.ts`를 import한다. 나머지 기능·공용 module과 아래 계정 module(`accounts`·`auth`)은 retention을 import하지 않는다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 retention을 import할 수 있어 계정 삭제가 아래 snapshot·archive job 생성 함수와 hold 결정 정책을 쓰고, 보존 payload disclosure(이름에 `disclosure`가 든 파일, `disclose*` 함수)는 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙). Domain-owned archive handler는 이 함수들에 caller transaction을 전달한다.
 - 계정 삭제는 retained identity snapshot과 archive-job 생성 함수를 worker transaction에서 호출한다. Source-owner identity-link review와 report reference append의 제한은 [데이터 소유권 계약](../../../../docs/architecture/backend/domain-data-ownership.md)을 따른다.
 - Vault/disclosure용 별도 DI port는 현재 없다. Disclosure 함수의 존재는 BackOffice API 연결이나 운영 release readiness를 뜻하지 않는다.
 - `RetentionWorkerPrismaService`와 `RetentionDisclosurePrismaService`: DB credential boundary다. 일반 API runtime credential은 RRPD raw payload/identifier payload를 직접 읽거나 쓰는 owner가 아니다.
@@ -37,8 +37,9 @@ Retention core는 queue/case/vault/access-log/review/disclosure boundary를 소�
 - season-participants: `season-participants/retention/season-profile-history-archive.handler.ts`, 등록 `season-participants/retention/season-participant-retention-targets.ts`.
 - matches: `matches/history/retention/match-history-archive.handler.ts`, 등록 `matches/history/retention/match-retention-targets.ts`.
 - chat: `chat/retention/thread-retention-archive.handler.ts`, `chat/retention/conversation-retained-body.service.ts`, archive와 identity-link review 등록 `chat/retention/chat-retention-targets.ts`.
+- account-lifecycle: 탈퇴한 회원의 세션·보안 기록 `account-lifecycle/retention/auth-security-record-archive.handler.ts`, 등록 `account-lifecycle/retention/account-lifecycle-retention-targets.ts`.
 
-이 구분은 같은 용어가 domain마다 다른 bounded context를 가질 수 있기 때문이다. Retention root가 chat/matches/profiles/season-participants의 policy와 write semantics를 흡수하지 않는다.
+이 구분은 같은 용어가 domain마다 다른 bounded context를 가질 수 있기 때문이다. Retention root가 chat/matches/profiles/season-participants/account-lifecycle의 policy와 write semantics를 흡수하지 않는다.
 
 ## Observability and operations runbook
 
@@ -137,7 +138,7 @@ Retention observability는 lifecycle sweep 결과와 DB backlog를 count/status/
 - Identity-link review scheduling/retry transition: `review-jobs/schedule-chat-identity-link-review-job.command.ts`, `review-jobs/retention-review-job-runner.service.ts`, `review-jobs/retention-review-job-transition.policy.ts`.
 - Retention review job claim SQL: `packages/database/prisma/sql/claimRetentionReviewJobs.sql`.
 - Chat retained body tombstone/disclosure/identity-link minimization: `apps/api/src/chat/retention/conversation-retained-body.service.ts`.
-- Archive target source row transformations: profiles identity, season-participants, matches, chat `retention/` handlers listed above.
+- Archive target source row transformations: profiles identity, season-participants, matches, chat, account-lifecycle `retention/` handlers listed above.
 - Retention sweep facade used by lifecycle: `application/`.
 - Backlog snapshot, metric, alert candidate signal: `observability/`.
 - Encryption helper/keyring adapter: `crypto/` and `vault/` keyring boundary.

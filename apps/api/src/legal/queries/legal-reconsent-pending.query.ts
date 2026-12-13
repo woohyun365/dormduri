@@ -78,7 +78,8 @@ export interface LegalReconsentGateState {
   readonly pending: boolean;
   /**
    * The earliest effective time of an approved, not withdrawn version that asks again and is not in effect yet.
-   * Approval comes at least 7 days before that time (LB-R10), so a session signed in or renewed since then knows it.
+   * Once signup is open, approval comes at least 7 days before that time (LB-R10), so a session signed in or renewed
+   * since then knows it. Before that a version may take effect the next day, but no member owes reconsent.
    */
   readonly nextCheckAt: Date | null;
 }
