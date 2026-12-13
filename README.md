@@ -128,7 +128,7 @@ AI가 실제 팀 협업이나 운영 경험을 대신한다고 보지 않습니�
 | Contract | Zod 4 (`packages/shared`)                                                                                            | 요청·응답 런타임 검증과 타입 공유              |
 | 저장소   | PostgreSQL 18, Prisma 7, `pg`                                                                                        | 관계·제약·트랜잭션과 타입 있는 query           |
 | 보안     | Argon2id, HMAC·envelope 암호화, opaque session                                                                       | 자격 증명과 session lifecycle 보호             |
-| 검증     | Vitest 5, Testing Library, Supertest, Playwright 1.63, Storybook 10                                                  | unit부터 브라우저·화면까지 계층 분리           |
+| 검증     | Vitest 5, Testing Library, Supertest, Playwright 1.63, Storybook 11                                                  | unit부터 브라우저·화면까지 계층 분리           |
 | 관측     | Prometheus, Loki, Alloy, Grafana, Alertmanager, Sentry                                                               | 지표·로그·브라우저 신호의 책임 분리            |
 | 전달     | Docker Compose, GitHub Actions                                                                                       | 재현 가능한 로컬 리허설과 선택 실행 CI         |
 | 운영     | AWS Lightsail(사용자 앱·백오피스 host)·Route 53·ECR·Systems Manager·SES·관리형 PostgreSQL·Secrets Manager·CloudTrail | 지금 운영 환경(Web·API·백오피스 단계)          |
