@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const apiRoot = process.cwd();
@@ -19,12 +19,38 @@ function relativeSourcePath(path: string) {
 // Who may import retention (the participation port) and retention importing no feature module are apps/api
 // ESLint no-restricted-imports rules; this spec keeps the checks that are not imports.
 describe('retention product architecture boundary', () => {
-  it('keeps lifecycle sweep tasks on the retention sweep port', () => {
+  it('keeps retention sweep tasks on the retention sweep port and the state sweep off it', () => {
+    const retentionSweepAdapterSource = readSource(
+      join(lifecycleRoot, 'adapters/retention-sweep-tasks.adapter.ts'),
+    );
     const lifecycleSweepAdapterSource = readSource(
       join(lifecycleRoot, 'adapters/lifecycle-sweep-tasks.adapter.ts'),
     );
+    const lifecycleModuleSource = readSource(join(lifecycleRoot, 'lifecycle.module.ts'));
 
-    expect(lifecycleSweepAdapterSource).toContain('RETENTION_SWEEP_PORT');
+    expect(retentionSweepAdapterSource).toContain('retentionSweep: RetentionSweepPort');
+    expect(lifecycleModuleSource).toMatch(/inject: \[RETENTION_SWEEP_PORT, /);
+    expect(lifecycleSweepAdapterSource).not.toMatch(/RETENTION_SWEEP_PORT|RetentionSweepPort/);
+  });
+
+  // The retention_worker connection may delete and rewrite retained rows. Retention core takes it for the sweep and
+  // the withdrawal takes it for its transaction; a disposal task gets a batch transaction from the sweep instead.
+  it('keeps the retention_worker connection to the database owner, the retention sweep and the withdrawal', () => {
+    const holders = readdirSync(apiSourceRoot, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
+      .filter((file) =>
+        readSource(join(apiSourceRoot, file)).includes('RetentionWorkerPrismaService'),
+      )
+      .map((file) => file.split(sep).join('/'))
+      .sort();
+
+    expect(holders).toEqual([
+      'account-lifecycle/account-deletion/account-deletion.service.ts',
+      'account-lifecycle/account-deletion/request-account-deletion.command.ts',
+      'platform/database/prisma.module.ts',
+      'platform/database/prisma.service.ts',
+      'retention/application/retention-sweep.service.ts',
+    ]);
   });
 
   it('keeps queue-like retention SQL bounded, ordered, and skip-locked', () => {

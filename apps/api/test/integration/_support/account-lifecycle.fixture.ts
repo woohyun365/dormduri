@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
 import { hashPassword } from '../../../src/auth/credentials/password-hashing/password-hash.js';
-import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
+import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import { createIntegrationApp } from './integration-app.js';
 import type { PrismaClient } from '@repo/database/client';
@@ -48,7 +48,7 @@ export function useAccountLifecycleIntegrationFixture(sandboxName: string) {
   // RRPD verification reads; the app's runtime role cannot read RRPD tables.
   let adminPrisma: PrismaClient;
   let authSessionService: AuthSessionService;
-  let lifecycleSweepService: LifecycleSweepService;
+  let retentionSweepScheduler: RetentionSweepScheduler;
   let httpServer: Parameters<typeof request>[0];
   let closeApp: (() => Promise<void>) | null = null;
   let cleanupDb: (() => Promise<void>) | null = null;
@@ -72,7 +72,7 @@ export function useAccountLifecycleIntegrationFixture(sandboxName: string) {
     app = integration.app;
     prisma = integration.prisma;
     authSessionService = integration.app.get(AuthSessionService);
-    lifecycleSweepService = integration.app.get(LifecycleSweepService);
+    retentionSweepScheduler = integration.app.get(RetentionSweepScheduler);
     httpServer = integration.app.getHttpServer() as Parameters<typeof request>[0];
   });
 
@@ -212,8 +212,8 @@ export function useAccountLifecycleIntegrationFixture(sandboxName: string) {
     get adminPrisma() {
       return adminPrisma;
     },
-    get lifecycleSweepService() {
-      return lifecycleSweepService;
+    get retentionSweepScheduler() {
+      return retentionSweepScheduler;
     },
     get httpServer() {
       return httpServer;

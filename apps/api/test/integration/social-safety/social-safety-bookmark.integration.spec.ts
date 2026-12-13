@@ -370,7 +370,10 @@ describe('Social-safety bookmark integration', () => {
 
     const result = await lifecycleSweepService.runSweep(new Date('2026-06-08T00:00:00.000Z'));
 
-    expect(result.socialSafetyBookmarkCleanupSweep).toEqual({ scannedCount: 1, expiredCount: 1 });
+    expect(result.results.socialSafetyBookmarkCleanupSweep).toEqual({
+      scannedCount: 1,
+      expiredCount: 1,
+    });
     const bookmark = await prisma.userBookmark.findFirstOrThrow({
       where: { viewerUserId: 'viewer-user', targetUserId: 'target-user' },
     });

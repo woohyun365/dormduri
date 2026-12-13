@@ -21,7 +21,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `AuthPasswordHasher`: 가입(`account-lifecycle`)이 hash 구현을 알지 않고 가입 비밀번호 hash와 hash 용량 거절 판정만 사용하는 public application boundary다. raw hash(`credentials/password-hashing/`)는 auth 밖에서 import하지 않는다.
 - 가입 지원 provider(`AuthPasswordHasher`, `AuthVerificationService`, `AuthSessionService`, `AuthPasswordPolicyService`, `AuthSecurityEventService`, `AuthCredentialMetricsService`)는 `composition/auth.exports.ts`의 가입 export로 내보내 `account-lifecycle` 가입이 한 transaction으로 조립한다.
 - `RevokeUserSessionsCommand`(`sessions/revoke-user-sessions.command.ts`): 한 회원의 모든 session을 끝내고 계정 상태는 바꾸지 않는 사용자 API command다(AU-R155). 백오피스 사용자 운영이 부르는 port라 `AUTH_EXPORTS`로 내보낸다.
-- `operations/`는 ops boundary다. `AuthOperationsModule`은 non-global module이며 필요한 module이 명시 import한다. 외부 export는 lifecycle sweep이 호출하는 cleanup 실행 capability로 제한한다.
+- `operations/`는 ops boundary다. `AuthOperationsModule`은 non-global module이며 필요한 module이 명시 import한다. 외부 export는 lifecycle module이 retention sweep에 넘기는 auth 파기 작업(`AuthRetentionDisposalTasks`)으로 제한한다.
 
 ## Directory responsibilities
 
@@ -47,13 +47,13 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `adapters/email/`: `EmailSender` contract, local/test stub sender, SESv2 production sender, provider delegate selection, monitored send wrapper.
 - `mappers/`: shared response mapper and user/session presenter.
 - `errors/`: user-facing neutral/fail-closed error contract.
-- `operations/`: 독립 `AuthOperationsModule` runtime owner다. `cleanup/`은 cleanup 실행, recorder, definition을 함께 소유하고 별도로 등록한다. 일반 Auth flow의 recorder는 각 owning slice, 공통 definition catalog는 `observability/`가 소유한다.
+- `operations/`: 독립 `AuthOperationsModule` runtime owner다. `cleanup/`은 auth table의 파기 작업(보존 목록 contract의 기간과 파기 작업 contract의 모양)을 소유한다. 실행·batch·시간 상한·metric은 retention sweep이 맡는다. 일반 Auth flow의 recorder는 각 owning slice, 공통 definition catalog는 `observability/`가 소유한다.
 
 ## Hard rules
 
 - Postgres authoritative: auth source-of-truth를 Redis로 옮기지 않는다. 캐시나 distributed throttle 같은 인프라 도입 여부는 auth runtime 상태가 아니라 production-like 부하 증거와 운영 runbook에서 결정한다.
-- Auth cleanup은 `RetentionWorkerPrismaService` credential 경계에서 실행한다. 실제 client가 없는 미래용 DB role을 미리 생성하지 않는다.
-- `/health`, `/health/ready`는 process liveness와 traffic readiness만 제공한다. Auth cleanup 상태는 `/health/auth`로 복제하지 않고 owner-local metric과 Prometheus rule로 관측한다.
+- Auth 파기 작업은 retention sweep이 `RetentionWorkerPrismaService`로 연 batch transaction 안에서만 실행한다. 작업은 DB client를 주입받지 않는다. 실제 client가 없는 미래용 DB role을 미리 생성하지 않는다.
+- `/health`, `/health/ready`는 process liveness와 traffic readiness만 제공한다. Auth 파기 상태는 `/health/auth`로 복제하지 않고 retention sweep의 작업별 metric과 Prometheus rule로 관측한다.
 - `AuthOperationsModule`은 `@Global()` module이 아니다.
 - JWT transport/JWT bridge를 재도입하지 않는다.
 - Renewal rotation은 current hash를 previous hash로 옮기고 DB clock 기준 8초 grace를 둔다. Grace 안의 previous token은 stale이며, grace 밖의 old/unknown token만 reuse로 session family를 revoke한다.
@@ -119,11 +119,9 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Legal revision notice mail (`LEGAL_REVISION_NOTICE`): the outbox writer queues one row per member that has not withdrawn for a version the legal module hands over through the lifecycle sweep, at five mails a second counted over every notice mail not yet due (`availableAt`; a version's mails start the second after the last queued one), expiring at the effective instant. The dispatcher does not send a notice of a withdrawn version or to a member who withdrew before their mail's turn (account deletion ends the member's queued notices in its transaction; the dispatcher checks a mail it already claimed), and the outbox lag counts from `availableAt`. Document names, the public version address and the no-link body for the two documents without a public page: `mail/auth-mail-legal-notice.ts`.
 - Provider selection, SES payload/receipt/tag mapping, bounded provider error category, and monitoring wrapper: `adapters/email/`.
 - Shared response/user/session projection helpers: `mappers/`.
-- Operational retention cleanup: `operations/cleanup/`.
-- Cleanup execution/saturation metric: `operations/cleanup/auth-cleanup-metrics.service.ts`.
+- Auth table disposal tasks (session, login lock, verification code, code request log, security event): `operations/cleanup/auth-retention-disposal.tasks.ts`.
 - Verification/credential/password-hash/mail flow metrics: 각 owning slice의 `*-metrics.service.ts`(가입 metric은 `account-lifecycle`).
 - AuthModule metric definition catalog: `observability/auth-metric.definitions.ts`.
-- AuthOperationsModule cleanup metric definition: `operations/cleanup/auth-cleanup-metric.definitions.ts`.
 - Auth route access matrix, domain context matrix, root-only/no-JWT architecture guard: `architecture/security/auth-access-route-matrix.spec.ts`, `architecture/domain-context/domain-context-route-matrix.spec.ts`, `architecture/domains/auth-*-boundary.spec.ts`. Import 경계와 `forwardRef` 금지는 `apps/api/eslint.config.mjs`.
 - Password policy source/import boundary: `architecture/domains/auth-password-policy-boundary.spec.ts`.
 - Shared auth request/response/policy/session contracts: `packages/account/contract/src/auth/**`; public imports use the single `@repo/account-contract` entry only.

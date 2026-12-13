@@ -44,6 +44,7 @@ export const DOMAIN_METRIC_LABEL_NAMES = [
   'state',
   'table',
   'target',
+  'task',
 ] as const;
 
 export type HttpMetricLabelName = (typeof HTTP_METRIC_LABEL_NAMES)[number];

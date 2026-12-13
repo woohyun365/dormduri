@@ -61,7 +61,6 @@ const envKeyInventory = [
   'AUTH_PASSWORD_HASH_CONCURRENCY',
   'AUTH_PASSWORD_HASH_QUEUE_LIMIT',
   'AUTH_PASSWORD_HASH_WAIT_TIMEOUT_MS',
-  'AUTH_CLEANUP_BATCH_SIZE',
   'AUTH_EXPIRED_SESSION_RETENTION_DAYS',
   'AUTH_VERIFICATION_CODE_RETENTION_DAYS',
   'AUTH_VERIFICATION_REQUEST_LOG_RETENTION_DAYS',
@@ -103,6 +102,7 @@ const envKeyInventory = [
   'CHAT_REALTIME_WS_SUBSCRIBE_SOCKET_WINDOW_SECONDS',
   'CHAT_REALTIME_WS_SUBSCRIBE_FAILURE_LIMIT',
   'CHAT_REALTIME_WS_SUBSCRIBE_FAILURE_WINDOW_SECONDS',
+  'LIFECYCLE_SWEEP_DISABLED_TASKS',
   'LIFECYCLE_SWEEP_ENABLED',
   'LIFECYCLE_SWEEP_INTERVAL_MS',
   'RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64',
@@ -142,7 +142,7 @@ const configFactoryBaseline = {
     owner: 'auth/operations',
     path: 'src/auth/operations/config/auth-operations.config.ts',
     consumers: [
-      'src/auth/operations/cleanup/auth-operational-cleanup.service.ts',
+      'src/auth/operations/cleanup/auth-retention-disposal.tasks.ts',
       'src/auth/operations/config/auth-operations.env.ts',
       'src/config/composition/api-config.registry.ts',
     ],
@@ -216,7 +216,9 @@ const configFactoryBaseline = {
     consumers: [
       'src/config/composition/api-config.registry.ts',
       'src/lifecycle/config/lifecycle.env.ts',
+      'src/lifecycle/disabled-sweep-tasks.reporter.ts',
       'src/lifecycle/lifecycle-sweep.service.ts',
+      'src/lifecycle/retention-sweep.scheduler.ts',
     ],
   },
   'observability.config': {

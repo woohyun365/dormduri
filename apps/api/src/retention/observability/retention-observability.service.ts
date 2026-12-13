@@ -4,10 +4,10 @@ import {
   recordDomainMetricSafely,
   type DomainMetricsPort,
 } from '../../platform/observability/metrics/domain-metrics.port.js';
-import { buildRetentionSweepFailureAlert } from './retention-alerts.js';
 import { buildRetentionSweepEmission } from './retention-metrics.js';
 import type {
   RetentionMetric,
+  RetentionMetricName,
   RetentionObservabilitySweepInput,
   RetentionOperationalAlert,
 } from './retention-observability.types.js';
@@ -27,9 +27,15 @@ export class RetentionObservabilityService {
 
     for (const metric of emission.metrics) {
       this.logger.log(toMetricLogPayload(metric));
-      this.recordRetentionMetric(metric);
+      this.recordBacklogGauge(metric);
     }
-    this.recordSweepDuration(input.durationMs, 'success');
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.observeHistogram({
+        name: 'api_retention_sweep_duration_seconds',
+        labels: { target: 'all', outcome: 'success' },
+        value: Math.max(0, input.durationMs) / 1000,
+      }),
+    );
 
     for (const alert of emission.alerts) {
       const payload = toAlertLogPayload(alert);
@@ -43,56 +49,49 @@ export class RetentionObservabilityService {
     return emission;
   }
 
-  emitSweepFailure(input: { mode: 'periodic' | 'boundary'; error: unknown; occurredAt?: Date }) {
-    const alert = buildRetentionSweepFailureAlert(input);
-    this.logger.error(toAlertLogPayload(alert));
-    this.recordRetentionMetric({
-      name: 'retention.sweep.failed',
-      value: 1,
-      observedAt: alert.observedAt,
-    });
-    this.recordSweepDuration(0, 'failure');
-    return alert;
-  }
-
-  private recordRetentionMetric(metric: RetentionMetric) {
-    const mapped = mapRetentionMetric(metric);
-    if (!mapped) {
-      return;
-    }
-
+  /** Adds the rows a disposal task deleted in one run and sets how overdue its oldest due row is. */
+  recordDisposalTaskRun(task: string, input: { disposedCount: number; overdueSeconds: number }) {
     recordDomainMetricSafely(this.domainMetrics, (metrics) => {
-      metrics.setGauge({
-        name: 'api_retention_backlog_total',
-        labels: {
-          target: mapped.target,
-          state: mapped.state,
-        },
-        value: metric.value,
-      });
-
-      if (mapped.reviewJobOutcome) {
+      if (input.disposedCount > 0) {
         metrics.incrementCounter({
-          name: 'api_retention_review_jobs_total',
-          labels: {
-            target: mapped.target,
-            outcome: mapped.reviewJobOutcome,
-          },
-          value: metric.value,
+          name: 'api_retention_task_disposed_total',
+          labels: { task },
+          value: input.disposedCount,
         });
       }
+      metrics.setGauge({
+        name: 'api_retention_task_overdue_seconds',
+        labels: { task },
+        value: input.overdueSeconds,
+      });
     });
   }
 
-  private recordSweepDuration(durationMs: number, outcome: 'success' | 'failure') {
+  private recordBacklogGauge(metric: RetentionMetric) {
+    const { target, state } = BACKLOG_GAUGE_LABELS[metric.name];
     recordDomainMetricSafely(this.domainMetrics, (metrics) =>
-      metrics.observeHistogram({
-        name: 'api_retention_sweep_duration_seconds',
-        labels: { target: 'all', outcome },
-        value: Math.max(0, durationMs) / 1000,
+      metrics.setGauge({
+        name: 'api_retention_backlog_total',
+        labels: { target, state },
+        value: metric.value,
       }),
     );
   }
+}
+
+const BACKLOG_GAUGE_LABELS: Record<RetentionMetricName, { target: string; state: string }> = {
+  'retention.archive.jobs.due': { target: 'archive_jobs', state: 'due' },
+  'retention.archive.jobs.manual_review': { target: 'archive_jobs', state: 'manual_review' },
+  'retention.archive.jobs.retry_exhausted': { target: 'archive_jobs', state: 'retry_exhausted' },
+  'retention.key.unavailable': { target: 'key', state: 'unavailable' },
+};
+
+/** Seconds from `oldestDueAt` to `now`; 0 when nothing is due. */
+export function retentionOverdueSeconds(oldestDueAt: Date | null, now: Date): number {
+  if (!oldestDueAt) {
+    return 0;
+  }
+  return Math.max(0, Math.floor((now.getTime() - oldestDueAt.getTime()) / 1000));
 }
 
 function toMetricLogPayload(metric: RetentionMetric) {
@@ -101,45 +100,4 @@ function toMetricLogPayload(metric: RetentionMetric) {
 
 function toAlertLogPayload(alert: RetentionOperationalAlert) {
   return { event: 'retention.alert', ...alert };
-}
-
-function mapRetentionMetric(metric: RetentionMetric): {
-  target: string;
-  state: string;
-  reviewJobOutcome?: string;
-} | null {
-  switch (metric.name) {
-    case 'retention.archive.jobs.due':
-      return { target: 'archive_jobs', state: 'due' };
-    case 'retention.archive.jobs.manual_review':
-      return { target: 'archive_jobs', state: 'manual_review' };
-    case 'retention.archive.jobs.retry_exhausted':
-      return { target: 'archive_jobs', state: 'retry_exhausted' };
-    case 'retention.review.jobs.due':
-      return { target: 'review_jobs', state: 'due', reviewJobOutcome: 'due' };
-    case 'retention.review.jobs.manual_review':
-      return {
-        target: 'review_jobs',
-        state: 'manual_review',
-        reviewJobOutcome: 'manual_review',
-      };
-    case 'retention.review.jobs.retry_exhausted':
-      return { target: 'review_jobs', state: 'retry_exhausted' };
-    case 'retention.vault.objects.retained':
-      return { target: 'vault_objects', state: 'retained' };
-    case 'retention.vault.objects.disposed':
-      return { target: 'vault_objects', state: 'disposed' };
-    case 'retention.identity.disposal.due':
-      return { target: 'identity_disposal', state: 'due' };
-    case 'retention.access_log.disposal.due':
-      return { target: 'access_log_disposal', state: 'due' };
-    case 'retention.access_log.disposed':
-      return { target: 'access_log_disposal', state: 'disposed' };
-    case 'retention.key.unavailable':
-      return { target: 'key', state: 'unavailable' };
-    case 'retention.sweep.failed':
-      return { target: 'sweep', state: 'failed' };
-    case 'retention.sweep.duration_ms':
-      return null;
-  }
 }

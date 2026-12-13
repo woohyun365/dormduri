@@ -1,74 +1,32 @@
 import type { Logger } from '@nestjs/common';
-import type { ManagedPrismaClient, PrismaService } from '../platform/database/prisma.service.js';
-import type { RetentionObservabilityPort } from '../retention/composition/retention.tokens.js';
+import type { PrismaService } from '../platform/database/prisma.service.js';
 import type { LifecycleSweepTaskPort } from './lifecycle-sweep-task.port.js';
-import type {
-  LifecycleSweepResult,
-  LifecycleSweepTaskName,
-  LifecycleSweepTaskResults,
-} from './lifecycle-sweep.types.js';
+import type { LifecycleSweepResult, LifecycleSweepTaskResults } from './lifecycle-sweep.types.js';
+import { createSweepTaskRunner } from './sweep-task-runner.js';
 
 interface LifecycleSweepRunnerDeps {
-  prisma: PrismaService;
-  retentionPrisma: ManagedPrismaClient;
-  retentionObservability?: Pick<RetentionObservabilityPort, 'emitSweep'>;
+  prisma: Pick<PrismaService, 'getDatabaseNow'>;
   tasks: readonly LifecycleSweepTaskPort[];
-  logger?: Pick<Logger, 'error'>;
+  disabledTasks?: ReadonlySet<string>;
+  logger: Pick<Logger, 'error'>;
 }
 
+/** State transitions run in `order`; each task is isolated and the run has no time limit. */
 export function createLifecycleSweepRunner(deps: LifecycleSweepRunnerDeps) {
-  const tasks = [...deps.tasks].sort((left, right) => left.order - right.order);
+  const runner = createSweepTaskRunner<LifecycleSweepTaskResults>({
+    sweep: 'lifecycle_sweep',
+    tasks: [...deps.tasks].sort((left, right) => left.order - right.order),
+    disabledTasks: deps.disabledTasks ?? new Set(),
+    logger: deps.logger,
+  });
 
   async function runSweep(now?: Date): Promise<LifecycleSweepResult> {
-    const startedAt = Date.now();
-    const referenceNow = now ?? (await deps.prisma.getDatabaseNow());
-    const taskResults = {} as LifecycleSweepTaskResults;
-    for (const task of tasks) {
-      assignTaskResult(taskResults, task, await task.run(referenceNow));
-    }
-
-    const result = {
-      ranAt: referenceNow.toISOString(),
-      ...taskResults,
-    } satisfies LifecycleSweepResult;
-
-    try {
-      await deps.retentionObservability?.emitSweep({
-        prisma: deps.retentionPrisma,
-        result,
-        now: referenceNow,
-        durationMs: Date.now() - startedAt,
-      });
-    } catch (error) {
-      // Observability emission must never prevent lifecycle state convergence.
-      deps.logger?.error(
-        'Lifecycle retention observability emission failed',
-        error instanceof Error ? error.stack : error,
-      );
-    }
-
-    return result;
-  }
-
-  async function runPeriodicSweep(now?: Date): Promise<LifecycleSweepResult> {
-    return runSweep(now);
-  }
-
-  async function runBoundarySweep(now?: Date): Promise<LifecycleSweepResult> {
-    return runSweep(now);
+    return runner.run(now ?? (await deps.prisma.getDatabaseNow()));
   }
 
   return {
     runSweep,
-    runPeriodicSweep,
-    runBoundarySweep,
+    runPeriodicSweep: runSweep,
+    runBoundarySweep: runSweep,
   };
-}
-
-function assignTaskResult<TName extends LifecycleSweepTaskName>(
-  target: LifecycleSweepTaskResults,
-  task: LifecycleSweepTaskPort<TName>,
-  result: LifecycleSweepTaskResults[TName],
-) {
-  target[task.name] = result;
 }

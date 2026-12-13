@@ -178,7 +178,7 @@
     },
     {
       "id": 5,
-      "title": "Auth cleanup deleted",
+      "title": "Retention disposal deleted",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -196,8 +196,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (target) (rate(api_auth_cleanup_deleted_total[5m]))",
-          "legendFormat": "{{status_class}}{{domain}}{{code}}{{dispatcher}}{{outcome}}{{target}}{{state}}",
+          "expr": "sum by (task) (rate(api_retention_task_disposed_total[5m]))",
+          "legendFormat": "{{task}}",
           "refId": "A"
         }
       ],
@@ -220,7 +220,7 @@
     },
     {
       "id": 6,
-      "title": "Auth cleanup health",
+      "title": "Sweep task health",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -238,8 +238,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "api_auth_cleanup_batch_saturated",
-          "legendFormat": "{{target}}",
+          "expr": "max by (task) (api_retention_task_overdue_seconds)",
+          "legendFormat": "{{task}} overdue seconds",
           "refId": "A"
         },
         {
@@ -247,8 +247,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "increase(api_auth_cleanup_failures_total[10m])",
-          "legendFormat": "failures",
+          "expr": "sum by (exported_job, task) (increase(api_background_job_task_failures_total[1h]))",
+          "legendFormat": "{{exported_job}} {{task}} failures",
           "refId": "B"
         }
       ],

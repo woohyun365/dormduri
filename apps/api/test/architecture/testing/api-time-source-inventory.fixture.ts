@@ -63,11 +63,11 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'revision notice query parses the KST calendar date of the database-now it receives into the @db.Date comparison value; it never reads the server wall clock.',
   }),
   entry({
-    path: 'src/auth/operations/cleanup/auth-operational-cleanup.service.ts',
+    path: 'src/auth/operations/cleanup/auth-retention-disposal.tasks.ts',
     owner: 'auth/operations',
     category: 'date-arithmetic',
     rationale:
-      'cleanup cutoffs are derived from the explicit database-now input passed into the operation.',
+      'disposal cutoffs and deadlines are derived from the database-now the retention sweep passes in.',
   }),
   entry({
     path: 'src/auth/mail/auth-mail-outbox-writer.service.ts',
@@ -256,10 +256,11 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'scheduler adapter converts configured KST local dates into Date values for cron boundaries.',
   }),
   entry({
-    path: 'src/lifecycle/lifecycle-sweep-runner.ts',
+    path: 'src/lifecycle/retention-sweep.scheduler.ts',
     owner: 'lifecycle',
     category: 'duration-metric',
-    rationale: 'lifecycle sweep runner measures elapsed duration for observability only.',
+    rationale:
+      'retention sweep scheduler measures elapsed run duration for observability only; the tasks receive the database-now.',
   }),
   entry({
     path: 'src/matches/active/presenters/active-match.presenter.ts',
@@ -387,11 +388,11 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'archive job claim lease is derived from explicit worker now input.',
   }),
   entry({
-    path: 'src/retention/observability/retention-alerts.ts',
-    owner: 'retention/observability',
-    category: 'response-timestamp',
+    path: 'src/retention/application/retention-sweep.service.ts',
+    owner: 'retention/application',
+    category: 'parser',
     rationale:
-      'retention alert timestamp is operational telemetry and accepts an injectable occurredAt.',
+      'retention sweep service parses the ISO deadline a disposal run returns to compute how overdue it is against the given now.',
   }),
   entry({
     path: 'src/retention/retained-identities/retained-identity-decision.policy.ts',

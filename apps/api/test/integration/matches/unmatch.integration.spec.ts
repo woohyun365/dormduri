@@ -238,7 +238,7 @@ describe('MatchesService unmatch integration', () => {
     });
 
     const firstSweep = await lifecycleSweepService.runBoundarySweep(databaseNow);
-    expect(firstSweep.matchTransitions).toMatchObject({
+    expect(firstSweep.results.matchTransitions).toMatchObject({
       expiredUnmatchRequests: 1,
       seasonEndedActiveMatches: 1,
     });
@@ -303,7 +303,7 @@ describe('MatchesService unmatch integration', () => {
     }
 
     const secondSweep = await lifecycleSweepService.runBoundarySweep(databaseNow);
-    expect(secondSweep.matchTransitions).toMatchObject({
+    expect(secondSweep.results.matchTransitions).toMatchObject({
       expiredUnmatchRequests: 0,
       seasonEndedActiveMatches: 0,
     });
@@ -583,7 +583,7 @@ describe('MatchesService unmatch integration', () => {
     });
 
     const sweepResult = await lifecycleSweepService.runBoundarySweep(databaseNow);
-    expect(sweepResult.matchHistory.rebuiltEntries).toBeGreaterThanOrEqual(2);
+    expect(sweepResult.results.matchHistory?.rebuiltEntries).toBeGreaterThanOrEqual(2);
 
     const history = await service.getMatchHistory(authContext('user-a'));
     expect(history.items).toHaveLength(1);

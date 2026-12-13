@@ -20,32 +20,6 @@ export async function buildRetentionSweepEmission(
       snapshot.archiveRetryExhaustedCount,
       observedAt,
     ),
-    metric('retention.review.jobs.due', snapshot.retentionReviewDueCount, observedAt),
-    metric(
-      'retention.review.jobs.manual_review',
-      snapshot.retentionReviewManualReviewCount,
-      observedAt,
-    ),
-    metric(
-      'retention.review.jobs.retry_exhausted',
-      snapshot.retentionReviewRetryExhaustedCount,
-      observedAt,
-    ),
-    metric('retention.vault.objects.retained', snapshot.retainedVaultObjectCount, observedAt),
-    metric('retention.vault.objects.disposed', snapshot.disposedVaultObjectCount, observedAt),
-    metric(
-      'retention.identity.disposal.due',
-      snapshot.retainedIdentityDisposalDueCount,
-      observedAt,
-    ),
-    metric('retention.access_log.disposal.due', snapshot.accessLogDisposalDueCount, observedAt),
-    metric(
-      'retention.access_log.disposed',
-      input.result.retentionAccessLogDisposalSweep.processedCount,
-      observedAt,
-    ),
-    metric('retention.sweep.duration_ms', input.durationMs, observedAt),
-    metric('retention.sweep.failed', 0, observedAt),
     metric('retention.key.unavailable', snapshot.keyUnavailableCount, observedAt),
   ];
 
@@ -56,11 +30,6 @@ export async function buildRetentionSweepEmission(
   };
 }
 
-function metric(
-  name: RetentionMetricName,
-  value: number,
-  observedAt: string,
-  tags?: Record<string, string>,
-): RetentionMetric {
-  return { name, value, observedAt, ...(tags ? { tags } : {}) };
+function metric(name: RetentionMetricName, value: number, observedAt: string): RetentionMetric {
+  return { name, value, observedAt };
 }

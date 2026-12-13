@@ -3,20 +3,13 @@ import type {
   RetentionObservabilitySweepInput,
 } from './retention-observability.types.js';
 
+// Archive jobs only. How overdue each disposal task is comes from that task's own deadline query, so no count
+// here walks hold relations.
 export async function collectRetentionBacklogSnapshot(
   prisma: RetentionObservabilitySweepInput['prisma'],
   now: Date,
 ): Promise<RetentionBacklogSnapshot> {
-  const [
-    archiveDueCount,
-    archiveManualReviewRows,
-    retentionReviewDueCount,
-    retentionReviewManualReviewRows,
-    retainedVaultObjectCount,
-    disposedVaultObjectCount,
-    retainedIdentityDisposalDueCount,
-    accessLogDisposalDueCount,
-  ] = await Promise.all([
+  const [archiveDueCount, archiveManualReviewRows] = await Promise.all([
     prisma.archiveJob.count({
       where: {
         status: { in: ['PENDING', 'RETRY_SCHEDULED'] },
@@ -29,53 +22,13 @@ export async function collectRetentionBacklogSnapshot(
       },
       select: { attemptCount: true, maxAttempts: true, lastErrorCode: true },
     }),
-    prisma.retentionReviewJob.count({
-      where: {
-        status: { in: ['PENDING', 'RETRY_SCHEDULED'] },
-        dueAt: { lte: now },
-      },
-    }),
-    prisma.retentionReviewJob.findMany({
-      where: {
-        OR: [{ status: 'FAILED_MANUAL_REVIEW' }, { manualReviewRequired: true }],
-      },
-      select: { attemptCount: true, maxAttempts: true, lastErrorCode: true },
-    }),
-    prisma.retainedVaultObject.count({ where: { state: 'RETAINED' } }),
-    prisma.retainedVaultObject.count({ where: { state: 'DISPOSED' } }),
-    prisma.retainedIdentity.count({
-      where: {
-        retentionDisposedAt: null,
-        holds: {
-          some: {},
-          every: {
-            OR: [{ releasedAt: { not: null } }, { holdUntil: { not: null, lte: now } }],
-          },
-        },
-      },
-    }),
-    prisma.retentionAccessLog.count({
-      where: {
-        logRetentionDisposedAt: null,
-        logRetentionHoldUntil: { not: null, lte: now },
-      },
-    }),
   ]);
 
-  const manualRows = [...archiveManualReviewRows, ...retentionReviewManualReviewRows];
   return {
     archiveDueCount,
     archiveManualReviewCount: archiveManualReviewRows.length,
     archiveRetryExhaustedCount: archiveManualReviewRows.filter(isRetryExhausted).length,
-    retentionReviewDueCount,
-    retentionReviewManualReviewCount: retentionReviewManualReviewRows.length,
-    retentionReviewRetryExhaustedCount:
-      retentionReviewManualReviewRows.filter(isRetryExhausted).length,
-    retainedVaultObjectCount,
-    disposedVaultObjectCount,
-    retainedIdentityDisposalDueCount,
-    accessLogDisposalDueCount,
-    keyUnavailableCount: manualRows.filter(hasKeyUnavailableError).length,
+    keyUnavailableCount: archiveManualReviewRows.filter(hasKeyUnavailableError).length,
   };
 }
 

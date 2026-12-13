@@ -3,7 +3,6 @@ import {
   CHAT_LIFECYCLE_SWEEP_PORT,
   type ChatLifecycleSweepPort,
 } from '../../chat/application/ports/chat-lifecycle-sweep.port.js';
-import { AuthOperationalCleanupService } from '../../auth/operations/cleanup/auth-operational-cleanup.service.js';
 import { AuthMailOutboxWriter } from '../../auth/mail/auth-mail-outbox-writer.service.js';
 import { LegalRevisionNoticeCommand } from '../../legal/commands/legal-revision-notice.command.js';
 import {
@@ -15,10 +14,6 @@ import {
   type MatchLifecycleSweepPort,
 } from '../../matches/application/ports/match-lifecycle-sweep.port.js';
 import { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
-import {
-  RETENTION_SWEEP_PORT,
-  type RetentionSweepPort,
-} from '../../retention/application/ports/retention-sweep.port.js';
 import { BookmarkLifecycleService } from '../../social-safety/bookmarks/application/bookmark-lifecycle.service.js';
 import type { LifecycleSweepTaskPort } from '../lifecycle-sweep-task.port.js';
 
@@ -91,93 +86,6 @@ export class SocialSafetyBookmarkCleanupSweepTask implements LifecycleSweepTaskP
   }
 }
 
-@Injectable()
-export class ThreadRetentionActivationSweepTask implements LifecycleSweepTaskPort<'threadRetentionActivationSweep'> {
-  readonly name = 'threadRetentionActivationSweep' as const;
-  readonly order = 50;
-
-  constructor(
-    @Inject(RETENTION_SWEEP_PORT)
-    private readonly retentionSweep: RetentionSweepPort,
-  ) {}
-
-  run(now: Date) {
-    return this.retentionSweep.activateThreadRetentionJobsForArchivedThreads(now);
-  }
-}
-
-@Injectable()
-export class ArchiveJobRetrySweepTask implements LifecycleSweepTaskPort<'archiveJobSweep'> {
-  readonly name = 'archiveJobSweep' as const;
-  readonly order = 60;
-
-  constructor(
-    @Inject(RETENTION_SWEEP_PORT)
-    private readonly retentionSweep: RetentionSweepPort,
-  ) {}
-
-  run(now: Date) {
-    return this.retentionSweep.retryDueDeletionArchiveJobs(now);
-  }
-}
-
-@Injectable()
-export class RetainedIdentityDisposalSweepTask implements LifecycleSweepTaskPort<'retainedIdentityDisposalSweep'> {
-  readonly name = 'retainedIdentityDisposalSweep' as const;
-  readonly order = 70;
-
-  constructor(
-    @Inject(RETENTION_SWEEP_PORT)
-    private readonly retentionSweep: RetentionSweepPort,
-  ) {}
-
-  run(now: Date) {
-    return this.retentionSweep.disposeExpiredRetainedIdentities(now);
-  }
-}
-
-@Injectable()
-export class RetentionReviewJobRetrySweepTask implements LifecycleSweepTaskPort<'retentionReviewJobSweep'> {
-  readonly name = 'retentionReviewJobSweep' as const;
-  readonly order = 80;
-
-  constructor(
-    @Inject(RETENTION_SWEEP_PORT)
-    private readonly retentionSweep: RetentionSweepPort,
-  ) {}
-
-  run(now: Date) {
-    return this.retentionSweep.retryDueRetentionReviewJobs(now);
-  }
-}
-
-@Injectable()
-export class RetentionAccessLogDisposalSweepTask implements LifecycleSweepTaskPort<'retentionAccessLogDisposalSweep'> {
-  readonly name = 'retentionAccessLogDisposalSweep' as const;
-  readonly order = 90;
-
-  constructor(
-    @Inject(RETENTION_SWEEP_PORT)
-    private readonly retentionSweep: RetentionSweepPort,
-  ) {}
-
-  run(now: Date) {
-    return this.retentionSweep.disposeDueRetentionAccessLogs(now);
-  }
-}
-
-@Injectable()
-export class AuthOperationalCleanupSweepTask implements LifecycleSweepTaskPort<'authCleanupSweep'> {
-  readonly name = 'authCleanupSweep' as const;
-  readonly order = 100;
-
-  constructor(private readonly authOperationalCleanupService: AuthOperationalCleanupService) {}
-
-  run(now: Date) {
-    return this.authOperationalCleanupService.runCleanupBatch(now);
-  }
-}
-
 // The revision notice of approved significant legal versions (legal-basis LB-R10): legal finds the due
 // versions and owns each version's transaction, and the auth mail outbox queues the member mails in it.
 @Injectable()
@@ -203,11 +111,5 @@ export const LIFECYCLE_SWEEP_TASK_PROVIDERS = [
   MatchHistoryMaterializationSweepTask,
   SeasonParticipantBackfillSweepTask,
   SocialSafetyBookmarkCleanupSweepTask,
-  ThreadRetentionActivationSweepTask,
-  ArchiveJobRetrySweepTask,
-  RetainedIdentityDisposalSweepTask,
-  RetentionReviewJobRetrySweepTask,
-  RetentionAccessLogDisposalSweepTask,
-  AuthOperationalCleanupSweepTask,
   LegalRevisionNoticeSweepTask,
 ] as const;

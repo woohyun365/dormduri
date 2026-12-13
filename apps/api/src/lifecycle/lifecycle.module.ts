@@ -17,17 +17,23 @@ import {
   MatchHistoryMaterializationSweepTask,
   SeasonParticipantBackfillSweepTask,
   SocialSafetyBookmarkCleanupSweepTask,
-  ThreadRetentionActivationSweepTask,
-  ArchiveJobRetrySweepTask,
-  RetainedIdentityDisposalSweepTask,
-  RetentionReviewJobRetrySweepTask,
-  RetentionAccessLogDisposalSweepTask,
-  AuthOperationalCleanupSweepTask,
   LegalRevisionNoticeSweepTask,
 } from './adapters/lifecycle-sweep-tasks.adapter.js';
+import { buildRetentionSweepTasks } from './adapters/retention-sweep-tasks.adapter.js';
 import { SeasonBoundaryScheduleAdapter } from './adapters/season-boundary-schedule.adapter.js';
+import { AuthRetentionDisposalTasks } from '../auth/operations/cleanup/auth-retention-disposal.tasks.js';
+import {
+  RETENTION_SWEEP_PORT,
+  type RetentionSweepPort,
+} from '../retention/application/ports/retention-sweep.port.js';
+import { DisabledSweepTasksReporter } from './disabled-sweep-tasks.reporter.js';
 import { LifecycleSweepService } from './lifecycle-sweep.service.js';
-import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-sweep.tokens.js';
+import {
+  LIFECYCLE_BOUNDARY_SCHEDULE,
+  LIFECYCLE_SWEEP_TASKS,
+  RETENTION_SWEEP_TASKS,
+} from './lifecycle-sweep.tokens.js';
+import { RetentionSweepScheduler } from './retention-sweep.scheduler.js';
 
 @Module({
   imports: [
@@ -58,12 +64,6 @@ import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-
         matchHistory: MatchHistoryMaterializationSweepTask,
         participantBackfill: SeasonParticipantBackfillSweepTask,
         socialSafetyBookmarkCleanup: SocialSafetyBookmarkCleanupSweepTask,
-        threadRetentionActivation: ThreadRetentionActivationSweepTask,
-        archiveJob: ArchiveJobRetrySweepTask,
-        retainedIdentityDisposal: RetainedIdentityDisposalSweepTask,
-        retentionReviewJob: RetentionReviewJobRetrySweepTask,
-        retentionAccessLogDisposal: RetentionAccessLogDisposalSweepTask,
-        authCleanup: AuthOperationalCleanupSweepTask,
         legalRevisionNotice: LegalRevisionNoticeSweepTask,
       ) => [
         matchTransitions,
@@ -71,12 +71,6 @@ import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-
         matchHistory,
         participantBackfill,
         socialSafetyBookmarkCleanup,
-        threadRetentionActivation,
-        archiveJob,
-        retainedIdentityDisposal,
-        retentionReviewJob,
-        retentionAccessLogDisposal,
-        authCleanup,
         legalRevisionNotice,
       ],
       inject: [
@@ -85,17 +79,20 @@ import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-
         MatchHistoryMaterializationSweepTask,
         SeasonParticipantBackfillSweepTask,
         SocialSafetyBookmarkCleanupSweepTask,
-        ThreadRetentionActivationSweepTask,
-        ArchiveJobRetrySweepTask,
-        RetainedIdentityDisposalSweepTask,
-        RetentionReviewJobRetrySweepTask,
-        RetentionAccessLogDisposalSweepTask,
-        AuthOperationalCleanupSweepTask,
         LegalRevisionNoticeSweepTask,
       ],
     },
+    {
+      // Each data owner hands its disposal tasks over here; auth reads only the retention contract.
+      provide: RETENTION_SWEEP_TASKS,
+      useFactory: (retentionSweep: RetentionSweepPort, authTasks: AuthRetentionDisposalTasks) =>
+        buildRetentionSweepTasks(retentionSweep, authTasks.all),
+      inject: [RETENTION_SWEEP_PORT, AuthRetentionDisposalTasks],
+    },
     LifecycleSweepService,
+    RetentionSweepScheduler,
+    DisabledSweepTasksReporter,
   ],
-  exports: [LifecycleSweepService],
+  exports: [LifecycleSweepService, RetentionSweepScheduler],
 })
 export class LifecycleModule {}

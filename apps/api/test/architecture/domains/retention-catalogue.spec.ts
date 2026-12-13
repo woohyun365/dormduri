@@ -22,6 +22,7 @@ const workspaceRoot = join(apiRoot, '../..');
 const officialPolicyRoot = join(workspaceRoot, 'docs/policies');
 const legalSeedDirectory = join(apiRoot, 'prisma/seed-data/reference/legal');
 const catalogueRoot = join(apiRoot, 'src/retention/catalogue');
+const disposalRoot = join(apiRoot, 'src/retention/disposal');
 
 const PRIVACY_RETENTION_TABLE_CAPTION = '주요 보유기간과 파기 기준';
 
@@ -372,23 +373,28 @@ describe('retention catalogue', () => {
     }
   });
 
-  // Every module may import the catalogue (apps/api/README.md module boundaries), so it stays pure data: it imports
-  // only its own files and types of the database package.
-  it('keeps the catalogue a pure contract', () => {
-    const impure = readdirSync(catalogueRoot)
-      .filter((file) => file.endsWith('.ts'))
-      .flatMap((file) =>
-        [
-          ...readFileSync(join(catalogueRoot, file), 'utf8').matchAll(
-            /^(import(?:\s+type)?)\s[^;]*?from\s+'([^']+)'/gmu,
-          ),
-        ]
-          .filter(([, keyword, specifier]) => {
-            if (specifier?.startsWith('./')) return false;
-            return !(keyword === 'import type' && specifier?.startsWith('@repo/database/'));
-          })
-          .map(([, , specifier]) => `${file}: ${specifier}`),
-      );
+  // Every module may import the retention contract, the catalogue and the disposal task type (apps/api/README.md
+  // module boundaries), so it stays pure data and types: it imports only its own files and types of the database
+  // package.
+  it('keeps the catalogue and the disposal task type a pure contract', () => {
+    const impure = [catalogueRoot, disposalRoot].flatMap((root) =>
+      readdirSync(root)
+        .filter((file) => file.endsWith('.ts'))
+        .flatMap((file) =>
+          [
+            ...readFileSync(join(root, file), 'utf8').matchAll(
+              /^(import(?:\s+type)?)\s[^;]*?from\s+'([^']+)'/gmu,
+            ),
+          ]
+            .filter(([, keyword, specifier]) => {
+              if (specifier?.startsWith('./')) return false;
+              if (specifier?.startsWith('../catalogue/') || specifier?.startsWith('../disposal/'))
+                return false;
+              return !(keyword === 'import type' && specifier?.startsWith('@repo/database/'));
+            })
+            .map(([, , specifier]) => `${file}: ${specifier}`),
+        ),
+    );
 
     expect(impure).toEqual([]);
   });

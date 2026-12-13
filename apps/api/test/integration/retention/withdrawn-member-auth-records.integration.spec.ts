@@ -262,8 +262,11 @@ describe('withdrawn member auth record retention integration', () => {
       payload: { authSubjectKey: emailHash, deletedAt: deletedAt.toISOString() },
     });
 
-    const sweep = await fixture.lifecycleSweepService.runSweep(new Date(deletedAt.getTime() + 1));
-    expect(sweep.archiveJobSweep).toMatchObject({ retryScheduledCount: 0, manualReviewCount: 0 });
+    const sweep = await fixture.retentionSweepScheduler.runSweep(new Date(deletedAt.getTime() + 1));
+    expect(sweep.results['archive-job-retry']).toMatchObject({
+      retryScheduledCount: 0,
+      manualReviewCount: 0,
+    });
 
     await expect(fixture.prisma.authSession.findMany({ select: { id: true } })).resolves.toEqual([
       { id: 'stayer-session' },
@@ -340,7 +343,7 @@ describe('withdrawn member auth record retention integration', () => {
       deletedAt: deletedAt.toISOString(),
     });
 
-    await fixture.lifecycleSweepService.runSweep(new Date(deletedAt.getTime() + 6 * DAY_MS));
+    await fixture.retentionSweepScheduler.runSweep(new Date(deletedAt.getTime() + 6 * DAY_MS));
     const disposed = await readVaultRecords(retainedIdentityId);
     expect(
       disposed.map(({ object }) => [object.state, object.encryptedPayload, object.payloadDigest]),
@@ -377,7 +380,7 @@ describe('withdrawn member auth record retention integration', () => {
     });
 
     const { deletedAt, retainedIdentityId } = await withdraw('reported');
-    await fixture.lifecycleSweepService.runSweep(new Date(deletedAt.getTime() + 6 * DAY_MS));
+    await fixture.retentionSweepScheduler.runSweep(new Date(deletedAt.getTime() + 6 * DAY_MS));
 
     await expect(eventIds({})).resolves.toEqual([]);
     await expect(fixture.prisma.authSession.count()).resolves.toBe(0);
@@ -424,7 +427,7 @@ describe('withdrawn member auth record retention integration', () => {
       },
     ]);
 
-    await fixture.lifecycleSweepService.runSweep(new Date(deletedAt.getTime() + 2_000));
+    await fixture.retentionSweepScheduler.runSweep(new Date(deletedAt.getTime() + 2_000));
 
     await expect(findRecordJob(retainedIdentityId)).resolves.toMatchObject({
       status: 'SUCCEEDED',
@@ -610,7 +613,7 @@ describe('withdrawn member auth record retention integration', () => {
     const key = process.env[VAULT_KEY_ENV];
     delete process.env[VAULT_KEY_ENV];
     try {
-      await fixture.lifecycleSweepService.runSweep(new Date(deletedAt.getTime() + 1));
+      await fixture.retentionSweepScheduler.runSweep(new Date(deletedAt.getTime() + 1));
     } finally {
       process.env[VAULT_KEY_ENV] = key;
     }
@@ -622,7 +625,7 @@ describe('withdrawn member auth record retention integration', () => {
     });
     await expect(eventIds({})).resolves.toEqual(['k1-login']);
 
-    await fixture.lifecycleSweepService.runSweep(new Date(deletedAt.getTime() + 2 * HOUR_MS));
+    await fixture.retentionSweepScheduler.runSweep(new Date(deletedAt.getTime() + 2 * HOUR_MS));
     await expect(findRecordJob(retainedIdentityId)).resolves.toMatchObject({
       status: 'SUCCEEDED',
     });

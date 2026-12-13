@@ -9,7 +9,6 @@ const prismaModulePath = join(sourceRoot, 'platform/database/prisma.module.ts');
 const prismaModuleImportBaseline = [
   'src/account-lifecycle/account-lifecycle.module.ts',
   'src/auth/auth.module.ts',
-  'src/auth/operations/auth-operations.module.ts',
   'src/chat/chat.module.ts',
   'src/chat/lifecycle/chat-lifecycle.module.ts',
   'src/dormitories/dormitories.module.ts',

@@ -203,8 +203,8 @@ describe('account deletion retention integration', () => {
       const retainedIdentity = await expectDeletionHold('user-reported', deletion, 'REPORT_REVIEW');
 
       const sixDaysLater = new Date(new Date(deletion.deletedAt).getTime() + 6 * DAY_MS);
-      const sweepResult = await fixture.lifecycleSweepService.runSweep(sixDaysLater);
-      expect(sweepResult.retainedIdentityDisposalSweep.processedCount).toBe(0);
+      const sweepResult = await fixture.retentionSweepScheduler.runSweep(sixDaysLater);
+      expect(sweepResult.results['retained-identity-disposal']?.processedCount).toBe(0);
       await expect(
         fixture.adminPrisma.retainedIdentity.findUniqueOrThrow({
           where: { id: retainedIdentity.id },
@@ -439,10 +439,10 @@ describe('account deletion retention integration', () => {
     const sixDaysLater = new Date(
       new Date(requestDeleteBody.deletedAt).getTime() + 6 * 24 * 60 * 60 * 1_000,
     );
-    const sweepResult = await fixture.lifecycleSweepService.runSweep(sixDaysLater);
-    expect(sweepResult.archiveJobSweep.succeededCount).toBeGreaterThanOrEqual(1);
+    const sweepResult = await fixture.retentionSweepScheduler.runSweep(sixDaysLater);
+    expect(sweepResult.results['archive-job-retry']?.succeededCount).toBeGreaterThanOrEqual(1);
     // The anchor, the nickname event and the session copy.
-    expect(sweepResult.retainedIdentityDisposalSweep.processedCount).toBe(3);
+    expect(sweepResult.results['retained-identity-disposal']?.processedCount).toBe(3);
 
     const disposedIdentity = await fixture.adminPrisma.retainedIdentity.findUniqueOrThrow({
       where: { id: retainedIdentity.id },

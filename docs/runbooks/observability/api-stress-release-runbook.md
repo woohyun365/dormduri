@@ -128,8 +128,8 @@ Stress window 동안 다음 dashboard/query를 확인한다.
 | Latency           | `api_http_request_duration_seconds` p95/p99       | read/write p95 budget 초과           |
 | Prisma pool       | `api_prisma_pool_connections`, waiting            | waiting connection 지속 증가         |
 | Realtime          | connected sockets, realtime rejection, outbox lag | connect 실패, outbox lag 증가        |
-| Auth cleanup      | `api_auth_cleanup_lag_seconds`                    | cleanup lag 지속 증가                |
-| Retention         | `api_retention_backlog_total`                     | review backlog 지속 증가             |
+| Retention 파기    | `api_retention_task_overdue_seconds`              | 작업별 기한 초과 지속 증가           |
+| Retention         | `api_retention_backlog_total`                     | archive backlog 지속 증가            |
 | Logs              | Loki `{service="api", level="error"}`             | 같은 에러 반복, PII/raw payload 노출 |
 
 Resource 기준:

@@ -287,7 +287,8 @@ curl "http://localhost:4000/api/dormitories?campus=CHUNCHEON&gender=M"
     registry(`retention/composition/retention-target-handler.registry.ts`), `retention.module.ts`. 보존 archive에 넘기는 module(`chat`·
     `matches`·`season-participants`, 계정 module 안 `profiles`·`account-lifecycle`)이 쓰는 port다. 처리기는 각 owner module이 registry에 등록하고 retention은
     기능 module을 import하지 않는다.
-  - retention 보존 목록 contract: `retention/catalogue/**`(보존 목록과 기간 상수). `src/`의 다른 파일을 import하지 않는 순수 data라 모든
+  - retention 보존 contract: 보존 목록 contract `retention/catalogue/**`(보존 목록과 기간 상수)와 파기 작업 contract
+    `retention/disposal/**`(행을 소유한 module이 구현하는 파기 작업의 type). `src/`의 다른 파일을 import하지 않는 순수 data·type이라 모든
     module이 쓰고, 각 data owner의 정리 설정과 파기 작업이 기간을 여기서 읽는다. 순수성은 `test/architecture/domains/retention-catalogue.spec.ts`가
     본다.
   - 탈퇴 hold 원천 port: `account-lifecycle/ports/account-deletion-hold-source.port.ts`. hold 원천을 가진 기능(`chat`·`season-participants`·

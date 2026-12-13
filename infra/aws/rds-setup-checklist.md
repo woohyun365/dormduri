@@ -67,9 +67,11 @@ Prometheus → Alertmanager → Slack이 받는다. 두 경로는 겹치지 않�
       안 받음, 날짜)만 단계 기록에 적는다.
 - API 정리 작업과 table 상태: 작업마다(앱 metric의 `job` label, 수집 뒤 경보 label `exported_job`)
   `api_background_job_last_success_timestamp_seconds`가 그 작업 주기의 3배를 넘게 멈추거나 `api_background_job_failures_total`이
-  주기 3배 안에서 세 번 늘면(`apps/api/src/background-jobs/README.md`), dead tuple 비율 20% 초과와 수 50 초과가 함께 24시간
-  이어지면 Slack 경보다. 규칙은
-  [`background-job-alerts.yml`](../observability/prometheus/rules/background-job-alerts.yml)·
+  주기 3배 안에서 세 번 늘면(`apps/api/src/background-jobs/README.md`), 두 정리 sweep 안 task 하나의
+  `api_background_job_task_failures_total`(`task` label)이 주기 3배 안에서 세 번 늘면, 보존 파기 작업의 기한 지난 가장 오래된 행
+  (`api_retention_task_overdue_seconds`)이 24시간을 넘으면, dead tuple 비율 20% 초과와 수 50 초과가 함께 24시간 이어지면 Slack
+  경보다. 규칙은 [`background-job-alerts.yml`](../observability/prometheus/rules/background-job-alerts.yml)·
+  [`retention-alerts.yml`](../observability/prometheus/rules/retention-alerts.yml)·
   [`database-alerts.yml`](../observability/prometheus/rules/database-alerts.yml)이 소유한다.
 
 ## Initial RPO / RTO target

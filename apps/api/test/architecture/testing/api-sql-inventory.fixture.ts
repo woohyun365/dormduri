@@ -542,6 +542,14 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     ],
     rationale: 'verification failure consumes exhausted records with DB time and expiry checks.',
   }),
+  sqlEntry({
+    path: 'prisma/sql/setTransactionStatementTimeout.sql',
+    owner: 'retention/application',
+    category: 'typedsql-query',
+    requiredPatterns: [/SELECT\s+set_config\('statement_timeout',\s*\$1,\s*true\)/i],
+    rationale:
+      'retention disposal batches set a statement timeout local to their own transaction, so the pooled retention_worker connection goes back without it.',
+  }),
 ];
 
 function sqlEntry(input: SqlAssetInventoryEntry): SqlAssetInventoryEntry {

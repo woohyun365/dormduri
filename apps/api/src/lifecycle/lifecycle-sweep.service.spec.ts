@@ -45,19 +45,18 @@ function createScheduledFixture(sweepEnabled = true) {
       intervals.delete(name);
     },
   };
-  const observability = {
-    emitSweep: vi.fn().mockResolvedValue(undefined),
-    emitSweepFailure: vi.fn(),
+  const backgroundJobMetrics = {
+    recordSucceeded: vi.fn(),
+    recordFailed: vi.fn(),
+    recordTaskSucceeded: vi.fn(),
+    recordTaskFailed: vi.fn(),
   };
-  const backgroundJobMetrics = { recordSucceeded: vi.fn(), recordFailed: vi.fn() };
   const service = new LifecycleSweepService(
     prisma as never,
-    {} as never,
     [{ name: 'participantBackfill', order: 1, run }],
     boundarySchedule,
     registry as never,
-    observability,
-    { sweepEnabled, sweepIntervalMs: 1_000 },
+    { sweepEnabled, sweepIntervalMs: 1_000, disabledTasks: new Set<string>() },
     backgroundJobMetrics as never,
   );
   function boundaryTick() {
@@ -72,7 +71,6 @@ function createScheduledFixture(sweepEnabled = true) {
     boundarySchedule,
     cronJobs,
     intervals,
-    observability,
     backgroundJobMetrics,
     boundaryTick,
     registry,
@@ -158,7 +156,7 @@ describe('LifecycleSweepService', () => {
         expect([...f.intervals.keys()]).toEqual(['external-interval']);
         expect(f.intervals.get('external-interval')).toBe(externalInterval);
         expect(vi.getTimerCount()).toBe(1);
-        expect(f.observability.emitSweepFailure).toHaveBeenCalledTimes(
+        expect(f.backgroundJobMetrics.recordFailed).toHaveBeenCalledTimes(
           entry === 'periodic' && outcome === 'reject' ? 1 : 0,
         );
         if (entry === 'periodic') {
@@ -207,7 +205,7 @@ describe('LifecycleSweepService', () => {
         expect(mockCronJobs).toHaveLength(constructed);
         expect(addCron).not.toHaveBeenCalled();
         expect(f.cronJobs.size).toBe(0);
-        expect(f.observability.emitSweepFailure).toHaveBeenCalledTimes(
+        expect(f.backgroundJobMetrics.recordFailed).toHaveBeenCalledTimes(
           outcome === 'reject' ? 1 : 0,
         );
       } finally {
@@ -243,9 +241,15 @@ describe('LifecycleSweepService', () => {
       await f.service.runPeriodicSweep();
       await f.service.runBoundarySweep();
       expect(f.run).toHaveBeenCalledTimes(4);
-      const error = new Error('manual failure');
-      f.run.mockRejectedValueOnce(error);
-      await expect(f.service.runSweep()).rejects.toBe(error);
+      // A manual run reports a failed task in its result and records no scheduled-run metric.
+      const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      f.backgroundJobMetrics.recordFailed.mockClear();
+      f.run.mockRejectedValueOnce(new Error('manual failure'));
+      await expect(f.service.runSweep()).resolves.toMatchObject({
+        failedTasks: ['participantBackfill'],
+      });
+      expect(f.backgroundJobMetrics.recordFailed).not.toHaveBeenCalled();
+      log.mockRestore();
     } finally {
       void f.service.onModuleDestroy();
       vi.clearAllTimers();
@@ -287,7 +291,7 @@ describe('LifecycleSweepService', () => {
     '%s task가 pending이면 반대 scheduled entry는 task를 중복 실행하지 않는다',
     async (firstMode) => {
       vi.useFakeTimers();
-      const { service, run, observability, boundaryTick } = createScheduledFixture();
+      const { service, run, backgroundJobMetrics, boundaryTick } = createScheduledFixture();
       let release!: () => void;
       const pending = new Promise<void>((resolve) => {
         release = resolve;
@@ -299,14 +303,14 @@ describe('LifecycleSweepService', () => {
           await pending;
           return [];
         });
-        observability.emitSweep.mockClear();
+        backgroundJobMetrics.recordSucceeded.mockClear();
         if (firstMode === 'periodic') await vi.advanceTimersByTimeAsync(1_000);
         else {
           boundaryWork = boundaryTick();
           await vi.advanceTimersByTimeAsync(0);
         }
         expect(run).toHaveBeenCalledOnce();
-        expect(observability.emitSweep).not.toHaveBeenCalled();
+        expect(backgroundJobMetrics.recordSucceeded).not.toHaveBeenCalled();
 
         if (firstMode === 'periodic') {
           boundaryWork = boundaryTick();
@@ -317,11 +321,11 @@ describe('LifecycleSweepService', () => {
         release();
         await boundaryWork;
         await vi.advanceTimersByTimeAsync(0);
-        expect(observability.emitSweep).toHaveBeenCalledOnce();
+        expect(backgroundJobMetrics.recordSucceeded).toHaveBeenCalledOnce();
         await vi.advanceTimersByTimeAsync(1_000);
         expect(run).toHaveBeenCalledTimes(2);
-        expect(observability.emitSweep).toHaveBeenCalledTimes(2);
-        expect(observability.emitSweepFailure).not.toHaveBeenCalled();
+        expect(backgroundJobMetrics.recordSucceeded).toHaveBeenCalledTimes(2);
+        expect(backgroundJobMetrics.recordFailed).not.toHaveBeenCalled();
       } finally {
         release();
         await Promise.allSettled([boundaryWork]);
@@ -343,15 +347,8 @@ describe('LifecycleSweepService', () => {
     async (mode, failurePoint) => {
       vi.useFakeTimers();
       const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-      const {
-        service,
-        prisma,
-        run,
-        boundarySchedule,
-        observability,
-        backgroundJobMetrics,
-        boundaryTick,
-      } = createScheduledFixture();
+      const { service, prisma, run, boundarySchedule, backgroundJobMetrics, boundaryTick } =
+        createScheduledFixture();
       const error = new Error(`${failurePoint} unavailable`);
       try {
         await service.onApplicationBootstrap();
@@ -359,7 +356,6 @@ describe('LifecycleSweepService', () => {
           'lifecycle_sweep',
         );
         run.mockClear();
-        observability.emitSweep.mockClear();
         backgroundJobMetrics.recordSucceeded.mockClear();
         if (failurePoint === 'clock') prisma.getDatabaseNow.mockRejectedValueOnce(error);
         else if (failurePoint === 'refresh')
@@ -368,8 +364,21 @@ describe('LifecycleSweepService', () => {
         if (mode === 'periodic') await vi.advanceTimersByTimeAsync(1_000);
         else await boundaryTick();
 
-        expect(observability.emitSweepFailure).toHaveBeenCalledExactlyOnceWith({ mode, error });
-        expect(observability.emitSweep).not.toHaveBeenCalled();
+        // A task failure is caught by the task runner; a clock or schedule failure ends the run.
+        expect(log).toHaveBeenCalledExactlyOnceWith(
+          failurePoint === 'task'
+            ? 'lifecycle_sweep task participantBackfill failed'
+            : `Lifecycle ${mode} sweep failed`,
+          error.stack,
+        );
+        if (failurePoint === 'task') {
+          expect(backgroundJobMetrics.recordTaskFailed).toHaveBeenCalledExactlyOnceWith(
+            'lifecycle_sweep',
+            'participantBackfill',
+          );
+        } else {
+          expect(backgroundJobMetrics.recordTaskFailed).not.toHaveBeenCalled();
+        }
         // The shared background job metric counts the failed run and keeps the last success.
         expect(backgroundJobMetrics.recordFailed).toHaveBeenCalledExactlyOnceWith(
           'lifecycle_sweep',
@@ -378,8 +387,7 @@ describe('LifecycleSweepService', () => {
         expect(run).toHaveBeenCalledTimes(failurePoint === 'task' ? 1 : 0);
         await vi.advanceTimersByTimeAsync(1_000);
         expect(run).toHaveBeenCalledTimes(failurePoint === 'task' ? 2 : 1);
-        expect(observability.emitSweep).toHaveBeenCalledOnce();
-        expect(observability.emitSweepFailure).toHaveBeenCalledOnce();
+        expect(backgroundJobMetrics.recordFailed).toHaveBeenCalledOnce();
         expect(backgroundJobMetrics.recordSucceeded).toHaveBeenCalledExactlyOnceWith(
           'lifecycle_sweep',
         );
@@ -416,12 +424,10 @@ describe('LifecycleSweepService', () => {
     };
     const service = new LifecycleSweepService(
       { getDatabaseNow: vi.fn().mockResolvedValue(now) } as never,
-      {} as never,
       [],
       boundarySchedule,
       schedulerRegistry as never,
-      { emitSweep: vi.fn(), emitSweepFailure: vi.fn() },
-      { sweepEnabled: true, sweepIntervalMs: 1_000 },
+      { sweepEnabled: true, sweepIntervalMs: 1_000, disabledTasks: new Set<string>() },
     );
 
     await service.refreshBoundarySchedules(now);
@@ -451,12 +457,10 @@ describe('LifecycleSweepService', () => {
     };
     const service = new LifecycleSweepService(
       { getDatabaseNow: vi.fn() } as never,
-      {} as never,
       [],
       boundarySchedule,
       schedulerRegistry as never,
-      { emitSweep: vi.fn(), emitSweepFailure: vi.fn() },
-      { sweepEnabled: false, sweepIntervalMs: 1_000 },
+      { sweepEnabled: false, sweepIntervalMs: 1_000, disabledTasks: new Set<string>() },
     );
 
     await service.refreshBoundarySchedules(new Date('2026-06-01T00:00:00.000Z'));
@@ -482,12 +486,10 @@ describe('LifecycleSweepService', () => {
     };
     const service = new LifecycleSweepService(
       { getDatabaseNow: vi.fn() } as never,
-      {} as never,
       [],
       { buildBoundaryJobs: vi.fn() },
       schedulerRegistry as never,
-      { emitSweep: vi.fn(), emitSweepFailure: vi.fn() },
-      { sweepEnabled: true, sweepIntervalMs: 1_000 },
+      { sweepEnabled: true, sweepIntervalMs: 1_000, disabledTasks: new Set<string>() },
     );
 
     void service.onModuleDestroy();

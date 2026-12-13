@@ -43,8 +43,8 @@ module 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/R
   context), `profiles`(표시·학업 identity, 공개 프로필, 현재 사용자 화면), `retention`(보존 snapshot·hold·archive). `members`는 기능
   domain이 쓰는 회원 문맥 읽기 창구(쓰기 없음)이고 `account-lifecycle`은 가입·탈퇴를 묶는다. 계정 module 안 의존은 `accounts` ←
   `auth`·`profiles`·`retention` ← `members`, `account-lifecycle`이 맨 위이고 같은 줄은 auth 접근 port·retention 보존 참여 port로만
-  만난다. retention 보존 목록 contract(`retention/catalogue/**`, 보존 목록과 기간 상수, `src/`의 다른 파일을 import하지 않는 순수 data)는
-  모든 module이 import한다. 기능·공용 module은 `members`, auth 접근 port, 보존 목록 contract, (보존 archive에 넘기는 기능만) retention
+  만난다. retention 보존 contract(보존 목록과 기간 상수 `retention/catalogue/**`, 파기 작업 type `retention/disposal/**`, `src/`의 다른
+  파일을 import하지 않는 순수 data·type)는 모든 module이 import한다. 기능·공용 module은 `members`, auth 접근 port, 보존 contract, (보존 archive에 넘기는 기능만) retention
   보존 참여 port, (탈퇴 hold 원천 기능만) 탈퇴 hold 원천 port만 import하고, archive 처리기는 각 owner module이 retention registry에 등록한다. 조립 root(`app.module.ts`·
   `main.ts`·설정 registry·`lifecycle`)는 규칙 밖이다. 계정 module이 기능 module을 import하는 파일은 기준선 목록으로 고정한다(맨 위
   `account-lifecycle`은 탈퇴 hold 원천을 모으므로 목록 밖). 검사는 ESLint `no-restricted-imports`(production·spec 파일)

@@ -3,62 +3,14 @@ import type { LifecycleSweepTaskPort } from './lifecycle-sweep-task.port.js';
 import { createLifecycleSweepRunner } from './lifecycle-sweep-runner.js';
 
 describe('createLifecycleSweepRunner', () => {
-  it('runs ordered sweep tasks and preserves the lifecycle result shape', async () => {
-    const now = new Date('2026-06-01T00:00:00.000Z');
-    const retentionObservability = {
-      emitSweep: vi.fn().mockResolvedValue(undefined),
-    };
-    const calls: string[] = [];
-    const tasks: LifecycleSweepTaskPort[] = [
-      makeTask('authCleanupSweep', 100, calls, {
-        expiredSessions: 1,
-        verificationCodes: 2,
-        verificationRequestLogs: 3,
-        loginAttempts: 4,
-        securityEvents: 5,
-        batchSaturatedTargets: [],
-        ranAt: now.toISOString(),
-      }),
-      makeTask('matchTransitions', 10, calls, {
-        expiredRequests: 0,
-        expiredUnmatchRequests: 0,
-        seasonEndedActiveMatches: 0,
-      }),
-      makeTask('threadTransitions', 20, calls, { scannedCount: 2, updatedCount: 1 }),
-      makeTask('matchHistory', 30, calls, { processedSeasons: 0, rebuiltEntries: 0 }),
-      makeTask('participantBackfill', 40, calls, []),
-      makeTask('socialSafetyBookmarkCleanupSweep', 45, calls, {
-        scannedCount: 2,
-        expiredCount: 1,
-      }),
-      makeTask('threadRetentionActivationSweep', 50, calls, { activatedCount: 0 }),
-      makeTask('archiveJobSweep', 60, calls, {
-        processedCount: 0,
-        succeededCount: 0,
-        retryScheduledCount: 0,
-        manualReviewCount: 0,
-        waitingConditionCount: 0,
-      }),
-      makeTask('retainedIdentityDisposalSweep', 70, calls, { processedCount: 0 }),
-      makeTask('retentionReviewJobSweep', 80, calls, {
-        processedCount: 0,
-        succeededCount: 0,
-        retryScheduledCount: 0,
-        manualReviewCount: 0,
-        reviewedCount: 0,
-        minimizedCount: 0,
-      }),
-      makeTask('retentionAccessLogDisposalSweep', 90, calls, {
-        processedCount: 0,
-        nextDueAt: null,
-      }),
-    ];
+  const now = new Date('2026-06-01T00:00:00.000Z');
 
+  it('runs the state transition tasks in order and keeps each result under its task name', async () => {
+    const calls: string[] = [];
     const runner = createLifecycleSweepRunner({
-      prisma: { getDatabaseNow: vi.fn().mockResolvedValue(now) } as never,
-      retentionPrisma: {} as never,
-      retentionObservability,
-      tasks,
+      prisma: { getDatabaseNow: vi.fn().mockResolvedValue(now) },
+      tasks: lifecycleTasks(calls),
+      logger: { error: vi.fn() },
     });
 
     const result = await runner.runSweep();
@@ -69,95 +21,80 @@ describe('createLifecycleSweepRunner', () => {
       'matchHistory',
       'participantBackfill',
       'socialSafetyBookmarkCleanupSweep',
-      'threadRetentionActivationSweep',
-      'archiveJobSweep',
-      'retainedIdentityDisposalSweep',
-      'retentionReviewJobSweep',
-      'retentionAccessLogDisposalSweep',
-      'authCleanupSweep',
+      'legalRevisionNoticeSweep',
     ]);
     expect(result).toMatchObject({
       ranAt: now.toISOString(),
-      threadTransitions: { scannedCount: 2, updatedCount: 1 },
-      socialSafetyBookmarkCleanupSweep: { scannedCount: 2, expiredCount: 1 },
-      authCleanupSweep: {
-        expiredSessions: 1,
-        verificationCodes: 2,
-        verificationRequestLogs: 3,
-        loginAttempts: 4,
-        securityEvents: 5,
+      results: {
+        threadTransitions: { scannedCount: 2, updatedCount: 1 },
+        socialSafetyBookmarkCleanupSweep: { scannedCount: 2, expiredCount: 1 },
+        legalRevisionNoticeSweep: { noticedVersions: 1, queuedMails: 3 },
       },
+      failedTasks: [],
+      disabledTasks: [],
+      deferredTasks: [],
     });
-    expect(retentionObservability.emitSweep).toHaveBeenCalledWith(
-      expect.objectContaining({ result, now }),
-    );
   });
 
-  it('does not fail lifecycle convergence when retention observability fails', async () => {
-    const now = new Date('2026-06-01T00:00:00.000Z');
+  it('logs a failed task and still runs the tasks after it', async () => {
+    const calls: string[] = [];
     const logger = { error: vi.fn() };
-    const tasks: LifecycleSweepTaskPort[] = [
-      makeTask('matchTransitions', 10, [], {
-        expiredRequests: 0,
-        expiredUnmatchRequests: 0,
-        seasonEndedActiveMatches: 0,
-      }),
-      makeTask('threadTransitions', 20, [], { scannedCount: 0, updatedCount: 0 }),
-      makeTask('matchHistory', 30, [], { processedSeasons: 0, rebuiltEntries: 0 }),
-      makeTask('participantBackfill', 40, [], []),
-      makeTask('socialSafetyBookmarkCleanupSweep', 45, [], {
-        scannedCount: 0,
-        expiredCount: 0,
-      }),
-      makeTask('threadRetentionActivationSweep', 50, [], { activatedCount: 0 }),
-      makeTask('archiveJobSweep', 60, [], {
-        processedCount: 0,
-        succeededCount: 0,
-        retryScheduledCount: 0,
-        manualReviewCount: 0,
-        waitingConditionCount: 0,
-      }),
-      makeTask('retainedIdentityDisposalSweep', 70, [], { processedCount: 0 }),
-      makeTask('retentionReviewJobSweep', 80, [], {
-        processedCount: 0,
-        succeededCount: 0,
-        retryScheduledCount: 0,
-        manualReviewCount: 0,
-        reviewedCount: 0,
-        minimizedCount: 0,
-      }),
-      makeTask('retentionAccessLogDisposalSweep', 90, [], {
-        processedCount: 0,
-        nextDueAt: null,
-      }),
-      makeTask('authCleanupSweep', 100, [], {
-        expiredSessions: 0,
-        verificationCodes: 0,
-        verificationRequestLogs: 0,
-        loginAttempts: 0,
-        securityEvents: 0,
-        batchSaturatedTargets: [],
-        ranAt: now.toISOString(),
-      }),
-    ];
-
+    const tasks = lifecycleTasks(calls).map((task) =>
+      task.name === 'threadTransitions'
+        ? { ...task, run: () => Promise.reject(new Error('thread sweep down')) }
+        : task,
+    );
     const runner = createLifecycleSweepRunner({
-      prisma: { getDatabaseNow: vi.fn().mockResolvedValue(now) } as never,
-      retentionPrisma: {} as never,
-      retentionObservability: {
-        emitSweep: vi.fn().mockRejectedValue(new Error('observability down')),
-      },
+      prisma: { getDatabaseNow: vi.fn().mockResolvedValue(now) },
       tasks,
       logger,
     });
 
-    await expect(runner.runSweep()).resolves.toMatchObject({ ranAt: now.toISOString() });
+    const result = await runner.runSweep(now);
+
+    expect(result.failedTasks).toEqual(['threadTransitions']);
+    expect(result.results).not.toHaveProperty('threadTransitions');
+    expect(calls).toContain('legalRevisionNoticeSweep');
     expect(logger.error).toHaveBeenCalledWith(
-      'Lifecycle retention observability emission failed',
-      expect.stringContaining('observability down'),
+      'lifecycle_sweep task threadTransitions failed',
+      expect.stringContaining('thread sweep down'),
     );
   });
+
+  it('skips a turned-off task and reports it as disabled', async () => {
+    const calls: string[] = [];
+    const runner = createLifecycleSweepRunner({
+      prisma: { getDatabaseNow: vi.fn().mockResolvedValue(now) },
+      tasks: lifecycleTasks(calls),
+      disabledTasks: new Set(['matchHistory']),
+      logger: { error: vi.fn() },
+    });
+
+    const result = await runner.runBoundarySweep(now);
+
+    expect(calls).not.toContain('matchHistory');
+    expect(result.disabledTasks).toEqual(['matchHistory']);
+    expect(result.failedTasks).toEqual([]);
+  });
 });
+
+function lifecycleTasks(calls: string[]): LifecycleSweepTaskPort[] {
+  return [
+    makeTask('legalRevisionNoticeSweep', 110, calls, { noticedVersions: 1, queuedMails: 3 }),
+    makeTask('matchTransitions', 10, calls, {
+      expiredRequests: 0,
+      expiredUnmatchRequests: 0,
+      seasonEndedActiveMatches: 0,
+    }),
+    makeTask('threadTransitions', 20, calls, { scannedCount: 2, updatedCount: 1 }),
+    makeTask('matchHistory', 30, calls, { processedSeasons: 0, rebuiltEntries: 0 }),
+    makeTask('participantBackfill', 40, calls, []),
+    makeTask('socialSafetyBookmarkCleanupSweep', 45, calls, {
+      scannedCount: 2,
+      expiredCount: 1,
+    }),
+  ];
+}
 
 function makeTask<TName extends LifecycleSweepTaskPort['name']>(
   name: TName,
