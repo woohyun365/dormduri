@@ -48,7 +48,7 @@
 
 `ConversationThreadLifecycleEvent`는 전이 사실과 source pointer를 남기는 trace다. 전이 후 현재 상태 판단은 항상 `ConversationThread` current row를 기준으로 하며, event replay로 thread/member/outbox/read model을 재구성하지 않는다.
 
-`ConversationThreadRetentionState`는 현재 도입하지 않는다. Thread archive 이후 원문 보존·tombstone·retry·manual review 상태는 [data-retention.md](./data-retention.md)의 `ArchiveJob(THREAD_RETENTION)` / retained vault / retention review 경계가 소유한다. 단일 thread 기준 retention dashboard나 partial archive workflow state가 실제 운영 요구로 확인되면 별도 이슈로 재검토한다.
+`ConversationThreadRetentionState`는 현재 도입하지 않는다. Thread archive 이후 원문 보존·tombstone·retry·manual review 상태는 [data-retention.md](./data-retention.md)의 `ArchiveJob(THREAD_RETENTION)`과 retained vault 경계가 소유한다. 단일 thread 기준 retention dashboard나 partial archive workflow state가 실제 운영 요구로 확인되면 별도 이슈로 재검토한다.
 
 ## Thread transition matrix
 
@@ -160,3 +160,4 @@ Lifecycle event metadata는 allowlist 기반 pointer만 저장한다.
 | 2026-06-19 | non-matched direct chat이 매칭 수락 전 상대를 알아보는 대화 surface일 수 있지만, match request 생성은 chat UI가 아니라 허용된 프로필/탐색/상세 surface에서만 수행한다고 명확화했다                    | #281 / Landing content |
 | 2026-07-15 | `roomSelectionDate` cutoff의 대상이 non-matched direct thread임을 명시하고, active matched pair thread는 chat capability에 따라 `seasonEndDate` 전까지 쓰기를 유지하도록 transition matrix를 정렬했다 | MatchingTab lifecycle  |
 | 2026-12-13 | 책임 경계 표의 retention owner 행에서 검토 job을 지우고, outbox 7일 삭제(`DR-R22`)와 보관 전환 3년 뒤 대화 삭제(`DR-R18`)를 적어 첫 규칙 id `CH-R1`을 붙였다(Owner 확인)                              | #1218                  |
+| 2026-12-13 | 보관 원문 상태를 소유하는 경계 문장에서 지운 검토 경계(`retention review`)를 뺐다(Owner 확인)                                                                                                         | #1218                  |
