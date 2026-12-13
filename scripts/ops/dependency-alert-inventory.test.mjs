@@ -163,13 +163,15 @@ test('security policy stays private-reporting-first and honest about support', (
   assert.doesNotMatch(`${publicPolicy}\n${internalPolicy}`, /Phase [0-9]/u);
 });
 
-// Every advisory behind a Dependabot alert of this repository, fixed or still open on the default branch (the alert API
-// no longer returns withdrawn ones), as the alert names it: the package and its vulnerable version range
-// (security_vulnerability.vulnerable_version_range), one row per package and range with the advisories that share it.
-// No version the lockfile resolves may fall inside a range, so a fixed package cannot come back under another
-// vulnerable patch. A PR that fixes an alert adds the alert's row here instead of a version string (#1149). Two rows
-// come from the advisory database, not an alert: js-yaml GHSA-2883-xcg3-v3hh (the lock reached 4.3.2 before an alert
-// opened) and deepmerge GHSA-gcqx-w48m-w2h4 (withdrawn 2026-11-16, kept as the reappearance guard #766 added).
+// The advisories behind this repository's Dependabot alerts up to 2026-12-13, fixed or still open on the default branch
+// (the alert API no longer returns withdrawn ones), as the alert names them: the package and its vulnerable version
+// range (security_vulnerability.vulnerable_version_range), one row per package and range with the advisories that
+// share it. No version the lockfile resolves may fall inside a range, so a fixed package cannot come back under another
+// vulnerable patch. A PR that fixes an alert adds the alert's row here instead of a version string (#1149); an alert a
+// Renovate security PR closes on its own gets its row at the monthly inventory check in
+// docs/development/github/dependency-updates.md. Two rows come from the advisory database, not an alert: js-yaml
+// GHSA-2883-xcg3-v3hh (the lock reached 4.3.2 before an alert opened) and deepmerge GHSA-gcqx-w48m-w2h4 (withdrawn
+// 2026-11-16, kept as the reappearance guard #766 added).
 // @fastify/proxy-addr 5.1.0 and baseline-browser-mapping 2.10.37 have no advisory; the lock resolution floors below
 // keep them out.
 const ADVISORY_RANGES = [
