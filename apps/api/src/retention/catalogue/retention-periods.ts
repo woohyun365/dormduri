@@ -28,11 +28,11 @@ export const AUTH_LOGIN_ATTEMPT_RETENTION_DAYS = 30;
 /** DR-R12: security events after they happened. */
 export const AUTH_SECURITY_EVENT_RETENTION_DAYS = 90;
 
-/** Retention access logs: three years after the access. */
+/** DR-R5: retention access logs, three years after the access. */
 export const RETENTION_ACCESS_LOG_RETENTION_DAYS = THREE_YEARS_DAYS;
 
-/** Verification code mail rows: 90 days after delivery ended (or after expiry when it never ended). */
+/** DR-R19: verification code mail rows, 90 days after delivery ended (or after expiry when it never ended). */
 export const AUTH_VERIFICATION_MAIL_RETENTION_DAYS = 90;
 
-/** Chat realtime outbox: the replay window. */
+/** DR-R22: chat realtime outbox, the replay window. */
 export const CHAT_REALTIME_REPLAY_WINDOW_DAYS = 7;

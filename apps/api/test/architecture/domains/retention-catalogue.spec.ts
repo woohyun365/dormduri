@@ -5,6 +5,7 @@ import { AuthRetentionDisposalTasks } from '../../../src/auth/operations/cleanup
 import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
 import { RETENTION_MODEL_CATALOGUE } from '../../../src/retention/catalogue/retention-catalogue.models.js';
 import { RETENTION_OUTSIDE_DATABASE_CATALOGUE } from '../../../src/retention/catalogue/retention-catalogue.outside-database.js';
+import { ONE_YEAR_DAYS } from '../../../src/retention/catalogue/retention-periods.js';
 import type {
   RetentionModelEntry,
   RetentionOutsideDatabaseEntry,
@@ -158,16 +159,24 @@ function findIndexViolations(schema: Map<string, SchemaModel>, catalogue: Catalo
 }
 
 interface PolicyTable {
-  readonly rows: readonly { readonly id: string; readonly ruleId: string | null }[];
+  readonly rows: readonly {
+    readonly id: string;
+    readonly ruleId: string | null;
+    /** The period and disposal cells of the summary row. */
+    readonly period: string;
+  }[];
   readonly ruleIds: ReadonlySet<string>;
 }
 
 function parsePolicy(text: string): PolicyTable {
   const summary = text.split('## 보유기간 총괄')[1]?.split('\n## ')[0] ?? '';
-  const rows = [...summary.matchAll(/^\|\s*(\d+)\s*\|([^|]*)\|/gmu)].map((match) => ({
-    id: `#${match[1]}`,
-    ruleId: /\*\*(DR-R\d+)\*\*/u.exec(match[2] ?? '')?.[1] ?? null,
-  }));
+  const rows = [...summary.matchAll(/^\|\s*(\d+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|/gmu)].map(
+    (match) => ({
+      id: `#${match[1]}`,
+      ruleId: /\*\*(DR-R\d+)\*\*/u.exec(match[2] ?? '')?.[1] ?? null,
+      period: `${match[3] ?? ''} ${match[4] ?? ''}`,
+    }),
+  );
   const ruleIds = new Set([...text.matchAll(/\*\*(DR-R\d+)\*\*/gu)].map((match) => match[1] ?? ''));
   return { rows, ruleIds };
 }
@@ -211,7 +220,7 @@ function findPolicyRowViolations(
   return violations;
 }
 
-function readPrivacyRetentionRows(draft: unknown): Set<string> {
+function readPrivacyRetentionTable(draft: unknown): Map<string, string> {
   const sections = (draft as { sections?: unknown[] }).sections ?? [];
   const table = sections.find(
     (section): section is { caption: string; rows: string[][] } =>
@@ -219,7 +228,11 @@ function readPrivacyRetentionRows(draft: unknown): Set<string> {
       section !== null &&
       (section as { caption?: unknown }).caption === PRIVACY_RETENTION_TABLE_CAPTION,
   );
-  return new Set((table?.rows ?? []).map((row) => row[0] ?? ''));
+  return new Map((table?.rows ?? []).map((row) => [row[0] ?? '', row[1] ?? '']));
+}
+
+function readPrivacyRetentionRows(draft: unknown): Set<string> {
+  return new Set(readPrivacyRetentionTable(draft).keys());
 }
 
 // 5. Privacy policy row names exist in the draft table, and personal data names one.
@@ -243,6 +256,39 @@ function findPrivacyRowViolations(
       if (!draftRows.has(name)) {
         violations.push(`${entry.place}: privacy policy row "${name}" not in the draft`);
       }
+    }
+  }
+  return violations;
+}
+
+// 6. A rule that keeps rows for a number of days says the same period in a policy row the model cites and, for
+// personal data, in a privacy policy row it cites, so the three texts cannot drift apart.
+function periodWords(days: number): string {
+  return days % ONE_YEAR_DAYS === 0 ? `${days / ONE_YEAR_DAYS}년` : `${days}일`;
+}
+
+function findPeriodViolations(
+  policy: PolicyTable,
+  privacyRows: ReadonlyMap<string, string>,
+  catalogue: Catalogue,
+): string[] {
+  const violations: string[] = [];
+  for (const { model, rule } of allRules(catalogue)) {
+    if (rule.period.kind !== 'days') continue;
+    const words = periodWords(rule.period.days);
+    const entry = catalogue[model];
+    const cited = new Set<string>(entry?.policyRows ?? []);
+    const policyPeriods = policy.rows
+      .filter((row) => cited.has(row.id) || (row.ruleId !== null && cited.has(row.ruleId)))
+      .map((row) => row.period);
+    if (!policyPeriods.some((period) => period.includes(words))) {
+      violations.push(`${model}: no cited policy row says ${words} (${rule.scope})`);
+    }
+    const privacyPeriods = (entry?.privacyPolicyRows ?? []).map(
+      (name) => privacyRows.get(name) ?? '',
+    );
+    if (entry?.personalData && !privacyPeriods.some((period) => period.includes(words))) {
+      violations.push(`${model}: no cited privacy policy row says ${words} (${rule.scope})`);
     }
   }
   return violations;
@@ -314,7 +360,7 @@ describe('retention catalogue', () => {
     ]);
   });
 
-  it.skip('cites existing policy rows and covers every policy row', () => {
+  it('cites existing policy rows and covers every policy row', () => {
     expect(findPolicyRowViolations(parsePolicy(policyText), CATALOGUE, OUTSIDE)).toEqual([]);
   });
 
@@ -333,7 +379,7 @@ describe('retention catalogue', () => {
     ]);
   });
 
-  it.skip('names only privacy policy rows of the draft', () => {
+  it('names only privacy policy rows of the draft', () => {
     expect(findPrivacyRowViolations(readPrivacyRetentionRows(draft), CATALOGUE, OUTSIDE)).toEqual(
       [],
     );
@@ -348,6 +394,25 @@ describe('retention catalogue', () => {
       'UserNotification: privacy policy row "알림함" not in the draft',
       'NotificationOutboxEvent: privacy policy row "알림함" not in the draft',
       'NotificationCampaign: privacy policy row "알림함" not in the draft',
+      'OperatorAlert: privacy policy row "알림함" not in the draft',
+    ]);
+  });
+
+  it('says every day-counted period in a cited policy row and a cited privacy policy row', () => {
+    expect(
+      findPeriodViolations(parsePolicy(policyText), readPrivacyRetentionTable(draft), CATALOGUE),
+    ).toEqual([]);
+  });
+
+  it('names a changed period (positive control)', () => {
+    const policy = parsePolicy(policyText.replace('만든 뒤 1년', '만든 뒤 2년'));
+    const privacyRows = readPrivacyRetentionTable(draft);
+    privacyRows.set('차단 기록', '차단을 풀거나 둘 중 한 명이 탈퇴한 때부터 1년 보관 후 삭제');
+
+    expect(findPeriodViolations(policy, privacyRows, CATALOGUE)).toEqual([
+      'UserBlock: no cited privacy policy row says 3년 (풀었거나 한 명이 탈퇴한 차단)',
+      'NotificationCampaign: no cited policy row says 1년 (만든 지 1년이 지난 공지 발송 작업)',
+      'OperatorAlert: no cited policy row says 1년 (만든 지 1년이 지난 운영자 경보)',
     ]);
   });
 

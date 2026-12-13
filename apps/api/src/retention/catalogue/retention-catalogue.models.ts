@@ -85,12 +85,16 @@ const AUTH_RECORDS = '로그인·인증·보안 기록';
 const RETAINED_ACCOUNT_RECORDS = '신고·분쟁·제재 기록이 있는 탈퇴 계정의 이메일과 로그인·보안 기록';
 const CONSENT_AND_NOTICE_MAIL =
   '약관 동의 기록과 안내 메일(비밀번호 변경, 약관·처리방침 개정) 발송 기록';
-const SAFETY_RECORDS = '매칭·차단·신고 기록과 제재 등 운영 조치 기록';
+const WITHDRAWN_ACCOUNT = '탈퇴한 계정의 비식별 기록';
+const VERIFICATION_MAIL = '인증 코드 메일 발송 기록';
+const SAFETY_RECORDS = '매칭·신고 기록과 제재 등 운영 조치 기록';
+const BLOCKS = '차단 기록';
 const CHAT = '채팅 데이터';
 const SYSTEM_ACCESS = '개인정보처리시스템 접속 기록';
 const SUPPORT = '지원·문의 기록';
 const INBOX = '알림함';
 const SEASON_DATA = '시즌 데이터';
+const PAST_SEASON = '지난 시즌 프로필';
 
 const ACCOUNT_ROW_END = '첫 탈퇴 뒤 3년';
 
@@ -99,8 +103,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   UserAccount: {
     group: 'G01',
     personalData: true,
-    policyRows: ['#1', '#5'],
-    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    policyRows: ['#1', '#5', 'DR-R15'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE, WITHDRAWN_ACCOUNT],
     rules: [
       atWithdrawal('deidentify', ['UPDATE'], '탈퇴한 계정의 이메일'),
       {
@@ -123,8 +127,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   UserDisplayIdentity: {
     group: 'G01',
     personalData: true,
-    policyRows: ['#1', '#5'],
-    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    policyRows: ['#1', '#5', 'DR-R15'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE, WITHDRAWN_ACCOUNT],
     rules: [
       atWithdrawal('deidentify', ['UPDATE'], '탈퇴한 회원의 닉네임'),
       withParent('UserAccount'),
@@ -158,8 +162,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   AccountChangeEvent: {
     group: 'G03',
     personalData: true,
-    policyRows: ['DR-R10'],
-    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    policyRows: ['DR-R10', 'DR-R15'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE, WITHDRAWN_ACCOUNT],
     rules: [withParent('UserAccount')],
   },
 
@@ -167,8 +171,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   LegalAcceptanceRecord: {
     group: 'G04',
     personalData: true,
-    policyRows: ['DR-R13'],
-    privacyPolicyRows: [CONSENT_AND_NOTICE_MAIL],
+    policyRows: ['DR-R13', 'DR-R15'],
+    privacyPolicyRows: [CONSENT_AND_NOTICE_MAIL, WITHDRAWN_ACCOUNT],
     rules: [withParent('UserAccount')],
   },
 
@@ -176,7 +180,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   UserDismissedNotice: {
     group: 'G05',
     personalData: true,
-    policyRows: [],
+    policyRows: ['DR-R21'],
     privacyPolicyRows: [ACCOUNT_ACTIVE],
     rules: [atWithdrawal('delete', ['DELETE'], '탈퇴한 회원이 닫은 안내')],
   },
@@ -185,8 +189,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   UserDisplayIdentityNicknameChangeEvent: {
     group: 'G06',
     personalData: true,
-    policyRows: [],
-    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    policyRows: ['DR-R15'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE, WITHDRAWN_ACCOUNT],
     rules: [
       {
         scope: '탈퇴한 회원의 이전·다음 닉네임',
@@ -206,8 +210,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   UserAcademicIdentityChangeEvent: {
     group: 'G06',
     personalData: true,
-    policyRows: [],
-    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    policyRows: ['DR-R15'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE, WITHDRAWN_ACCOUNT],
     rules: [
       {
         scope: '탈퇴한 회원의 학적 변경 값',
@@ -258,7 +262,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   RetainedVaultObject: {
     group: 'G08',
     personalData: true,
-    policyRows: ['#4', 'DR-R7', 'DR-R12'],
+    policyRows: ['DR-R18', 'DR-R7', 'DR-R12'],
     privacyPolicyRows: [RETAINED_ACCOUNT_RECORDS, CHAT],
     rules: [
       {
@@ -307,7 +311,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   ArchiveJob: {
     group: 'G09',
     personalData: true,
-    policyRows: [],
+    policyRows: ['DR-R7'],
     privacyPolicyRows: [WITHDRAWAL_IDENTITY],
     rules: [
       {
@@ -327,7 +331,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   RetentionAccessLog: {
     group: 'G09',
     personalData: true,
-    policyRows: [],
+    policyRows: ['DR-R5'],
     privacyPolicyRows: [SYSTEM_ACCESS],
     rules: [
       {
@@ -347,7 +351,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   DataDisposalRecord: {
     group: 'G09',
     personalData: false,
-    policyRows: [],
+    policyRows: ['DR-R23'],
     privacyPolicyRows: [],
     rules: [
       {
@@ -498,8 +502,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   AuthMailOutboxEvent: {
     group: 'G11',
     personalData: true,
-    policyRows: ['DR-R13'],
-    privacyPolicyRows: [CONSENT_AND_NOTICE_MAIL],
+    policyRows: ['DR-R13', 'DR-R15', 'DR-R19'],
+    privacyPolicyRows: [CONSENT_AND_NOTICE_MAIL, VERIFICATION_MAIL, WITHDRAWN_ACCOUNT],
     rules: [
       {
         scope: '발송이 끝난 메일의 받는 주소 암호문',
@@ -539,8 +543,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   SeasonParticipant: {
     group: 'G12',
     personalData: true,
-    policyRows: ['#2', '#5'],
-    privacyPolicyRows: [ACCOUNT_ACTIVE, SEASON_DATA],
+    policyRows: ['#2', '#5', 'DR-R17'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE, SEASON_DATA, PAST_SEASON],
     rules: [
       {
         scope: '지난 시즌 참여',
@@ -555,8 +559,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   SeasonParticipantProfile: {
     group: 'G12',
     personalData: true,
-    policyRows: ['#5'],
-    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    policyRows: ['#5', 'DR-R17'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE, PAST_SEASON],
     rules: [
       atWithdrawal('deidentify', ['UPDATE'], '탈퇴한 회원의 현재 시즌 프로필'),
       withParent('SeasonParticipant'),
@@ -565,8 +569,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   SeasonParticipantProfileHistory: {
     group: 'G12',
     personalData: true,
-    policyRows: ['#5'],
-    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    policyRows: ['#5', 'DR-R17'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE, PAST_SEASON],
     rules: [
       {
         scope: '탈퇴한 회원의 프로필 이력',
@@ -592,8 +596,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   SeasonParticipantLifecycleEvent: {
     group: 'G12',
     personalData: true,
-    policyRows: ['#5'],
-    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    policyRows: ['#5', 'DR-R17'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE, PAST_SEASON],
     rules: [withParent('SeasonParticipant')],
   },
 
@@ -682,8 +686,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   UserBlock: {
     group: 'G14',
     personalData: true,
-    policyRows: ['#6'],
-    privacyPolicyRows: [SAFETY_RECORDS],
+    policyRows: ['DR-R16'],
+    privacyPolicyRows: [BLOCKS],
     rules: [
       {
         scope: '풀었거나 한 명이 탈퇴한 차단',
@@ -697,8 +701,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   UserBlockEvent: {
     group: 'G14',
     personalData: true,
-    policyRows: ['#6'],
-    privacyPolicyRows: [SAFETY_RECORDS],
+    policyRows: ['DR-R16'],
+    privacyPolicyRows: [BLOCKS],
     rules: [withParent('UserBlock')],
   },
 
@@ -748,7 +752,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   ConversationThread: {
     group: 'G17',
     personalData: true,
-    policyRows: ['#4'],
+    policyRows: ['DR-R18'],
     privacyPolicyRows: [CHAT],
     rules: [
       {
@@ -764,21 +768,21 @@ export const RETENTION_MODEL_CATALOGUE = {
   ConversationThreadMember: {
     group: 'G17',
     personalData: true,
-    policyRows: ['#4'],
+    policyRows: ['DR-R18'],
     privacyPolicyRows: [CHAT],
     rules: [withParent('ConversationThread')],
   },
   ConversationThreadLifecycleEvent: {
     group: 'G17',
     personalData: true,
-    policyRows: ['#4'],
+    policyRows: ['DR-R18'],
     privacyPolicyRows: [CHAT],
     rules: [withParent('ConversationThread')],
   },
   ConversationMessage: {
     group: 'G17',
     personalData: true,
-    policyRows: ['#4'],
+    policyRows: ['DR-R18'],
     privacyPolicyRows: [CHAT],
     rules: [
       {
@@ -796,7 +800,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   ChatRealtimeOutboxEvent: {
     group: 'G18',
     personalData: true,
-    policyRows: [],
+    policyRows: ['DR-R22'],
     privacyPolicyRows: [CHAT],
     rules: [
       {
@@ -820,7 +824,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   ChatRealtimeEventRecipient: {
     group: 'G18',
     personalData: true,
-    policyRows: [],
+    policyRows: ['DR-R22'],
     privacyPolicyRows: [CHAT],
     rules: [withParent('ChatRealtimeOutboxEvent')],
   },
@@ -868,7 +872,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   NotificationOutboxEvent: {
     group: 'G20',
     personalData: true,
-    policyRows: [],
+    policyRows: ['DR-R22'],
     privacyPolicyRows: [INBOX],
     rules: [withParent('UserNotification')],
   },
@@ -877,7 +881,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   NotificationCampaign: {
     group: 'G21',
     personalData: true,
-    policyRows: [],
+    policyRows: ['DR-R20'],
     privacyPolicyRows: [INBOX],
     rules: [
       {
@@ -892,8 +896,8 @@ export const RETENTION_MODEL_CATALOGUE = {
   OperatorAlert: {
     group: 'G21',
     personalData: true,
-    policyRows: [],
-    privacyPolicyRows: [SAFETY_RECORDS],
+    policyRows: ['DR-R20'],
+    privacyPolicyRows: [INBOX],
     rules: [
       {
         scope: '만든 지 1년이 지난 운영자 경보',

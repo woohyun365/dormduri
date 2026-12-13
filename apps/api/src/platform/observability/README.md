@@ -131,7 +131,7 @@ Application bootstrap 때 등록된 definition의 metric을 모두 만들어, �
 - auth operations: cleanup deleted/failure/batch saturation
 - health: readiness result/failure/duration
 - seasons operations: current season query/cache, 운영 schedule/override action outcome
-- retention: backlog gauge, sweep duration, review job count
+- retention: 작업별 지운 건수·기한 지남, archive job·key 상태
 - Prisma platform: managed pg pool snapshot, Serializable transaction retry/exhausted
 - roommate-search: request duration/outcome, sort, candidate pipeline count
 
