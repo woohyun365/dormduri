@@ -10,14 +10,16 @@
 - `RetentionModule`: retention sweep/observability provider wiring의 module surface다. 현재 Nest export는 아래 두 port와 처리기 registry다.
 - `RETENTION_OBSERVABILITY_PORT`: lifecycle sweep result를 metric/alert candidate signal로 변환하는 observability surface다.
 - `RETENTION_SWEEP_PORT`: lifecycle sweep이 archive/review/disposal job을 실행할 때 사용하는 narrow surface다.
+- 보존 목록 contract(`catalogue/`): model마다와 DB 밖 자리마다 개인정보 여부, 정책 행(`docs/policies/data-retention.md`), 처리방침 보유기간 표의 행 이름, 기준 열과 기간, 행동(비식별·삭제·보관소 이동·부모와 함께 삭제), 실행 작업과 DB role, 예외를 담은 보존 목록과 기간 상수(`retention-periods.ts`)다. `src/`의 다른 파일을 import하지 않는 순수 data라 모든 module이 import하고, 정리 설정 기본값과 파기 작업은 기간을 여기서 읽는다. 아직 지우는 code가 없는 규칙은 작업 이슈 번호와 첫 기한 사건을 적는다.
 - `RetentionTargetHandlerRegistry`(`composition/retention-target-handler.registry.ts`): 원천 owner module이 자기 archive·review 처리기를 bootstrap 때 등록하는 DI provider다. Archive dispatch(`archive-jobs/targets/archive-target-handlers.ts`)와 review runner는 등록된 처리기로 넘기기만 하고, retention은 기능 module을 import하지 않는다.
-- 보존 참여 port: 보존 archive에 넘기는 module(`chat`·`matches`·`season-participants`, 계정 module 안 `profiles`·`account-lifecycle`)만 retention에서 archive job 형식·전이 정책·payload(`archive-jobs/archive-job.types.ts`·`archive-job-transition.policy.ts`·`archive-job.payload.ts`), vault·keyring(`vault/retained-vault.service.ts`·`retained-vault-keyring.ts`), 보존 case(`vault/retention-case.repository.ts`), hold 조회(`retained-identities/retained-identity-hold.query.ts`), cipher(`crypto/retention-cipher.ts`), review job 예약·형식(`review-jobs/schedule-chat-identity-link-review-job.command.ts`·`retention-review-job.types.ts`), 처리기 registry와 `retention.module.ts`를 import한다. 나머지 기능·공용 module과 아래 계정 module(`accounts`·`auth`)은 retention을 import하지 않는다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 retention을 import할 수 있어 계정 삭제가 아래 snapshot·archive job 생성 함수와 hold 결정 정책을 쓰고, 보존 payload disclosure(이름에 `disclosure`가 든 파일, `disclose*` 함수)는 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙). Domain-owned archive handler는 이 함수들에 caller transaction을 전달한다.
+- 보존 참여 port: 보존 archive에 넘기는 module(`chat`·`matches`·`season-participants`, 계정 module 안 `profiles`·`account-lifecycle`)만 retention에서 archive job 형식·전이 정책·payload(`archive-jobs/archive-job.types.ts`·`archive-job-transition.policy.ts`·`archive-job.payload.ts`), vault·keyring(`vault/retained-vault.service.ts`·`retained-vault-keyring.ts`), 보존 case(`vault/retention-case.repository.ts`), hold 조회(`retained-identities/retained-identity-hold.query.ts`), cipher(`crypto/retention-cipher.ts`), review job 예약·형식(`review-jobs/schedule-chat-identity-link-review-job.command.ts`·`retention-review-job.types.ts`), 처리기 registry와 `retention.module.ts`를 import한다. 나머지 기능·공용 module과 아래 계정 module(`accounts`·`auth`)은 retention에서 보존 목록 contract만 import한다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 retention을 import할 수 있어 계정 삭제가 아래 snapshot·archive job 생성 함수와 hold 결정 정책을 쓰고, 보존 payload disclosure(이름에 `disclosure`가 든 파일, `disclose*` 함수)는 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙). Domain-owned archive handler는 이 함수들에 caller transaction을 전달한다.
 - 계정 삭제는 retained identity snapshot과 archive-job 생성 함수를 worker transaction에서 호출한다. Source-owner identity-link review와 report reference append의 제한은 [데이터 소유권 계약](../../../../docs/architecture/backend/domain-data-ownership.md)을 따른다.
 - Vault/disclosure용 별도 DI port는 현재 없다. Disclosure 함수의 존재는 BackOffice API 연결이나 운영 release readiness를 뜻하지 않는다.
 - `RetentionWorkerPrismaService`와 `RetentionDisclosurePrismaService`: DB credential boundary다. 일반 API runtime credential은 RRPD raw payload/identifier payload를 직접 읽거나 쓰는 owner가 아니다.
 
 ## Directory responsibilities
 
+- `catalogue/`: 보존 목록과 기간 상수(보존 목록 contract). Nest provider·Prisma 실행 code를 두지 않는다.
 - `application/`: lifecycle/backoffice/domain composition이 사용하는 public use-case service와 port definition. Product read/write API facade bucket을 두지 않는다.
 - `archive-jobs/`: `ArchiveJob` queue claim, retry, manual-review transition, 등록된 처리기로 넘기는 dispatch. Target별 source row semantics는 handler owner domain에 둔다.
 - `retained-identities/`: 삭제 계정 identifier anchor decision, snapshot, disclosure, disposal, metadata validation. User-facing display identity owner가 아니다.
@@ -110,7 +112,8 @@ Retention observability는 lifecycle sweep 결과와 DB backlog를 count/status/
 
 - Root production file은 module surface 중심으로 유지한다. Command/query/policy/repository/adapter/spec은 owning slice 내부에 둔다.
 - RetentionModule provider/export wiring은 `composition/retention.providers.ts`, `composition/retention.exports.ts`, `composition/retention.tokens.ts`가 소유한다.
-- Cross-domain import guard는 `apps/api/eslint.config.mjs`(보존 참여 port 밖 import와 retention → 기능 import 금지), layout guard는 `apps/api/test/architecture/**`가 소유한다.
+- Cross-domain import guard는 `apps/api/eslint.config.mjs`(보존 참여 port·보존 목록 contract 밖 import와 retention → 기능 import 금지), layout guard는 `apps/api/test/architecture/**`가 소유한다.
+- 보존 목록 대조는 `apps/api/test/architecture/domains/retention-catalogue.spec.ts`가 소유한다: schema model 전수와 cascade 관계, 실행 role의 grant, 기준 열로 시작하는 index(예외는 이유), 정책 행 양방향, 처리방침 행 이름, 지우는 code가 아직 없는 규칙과 작업 이슈, contract의 순수성. 새 table·열을 더하면 같은 변경에서 목록 행을 더한다.
 - Product domain은 보존 참여 port 밖(payload parser/codec, retained identity disclosure 등)을 import하지 않는다.
 - Lifecycle은 retention observability concrete provider를 직접 소유하지 않고 `RetentionModule`의 exported port를 주입받는다.
 - Lifecycle sweep task execution은 retention sweep port로 수렴한다.
@@ -122,6 +125,7 @@ Retention observability는 lifecycle sweep 결과와 DB backlog를 count/status/
 - Archive job claim SQL: `packages/database/prisma/sql/claimRetentionArchiveJobs.sql`.
 - Archive job creation and payload shape: `archive-jobs/create-deletion-archive-jobs.command.ts`, `archive-jobs/archive-job.payload.ts`.
 - Archive target dispatch only: `archive-jobs/targets/archive-target-handlers.ts`; 처리기 등록 registry: `composition/retention-target-handler.registry.ts`. Source row transformation은 각 owner domain handler에서 수정한다.
+- 보존 기간·대상·실행 작업·예외: `catalogue/`(기간 상수는 `catalogue/retention-periods.ts`).
 - Retained identity decision/hold priority: `retained-identities/retained-identity-decision.policy.ts`.
 - Retained identity snapshot transaction: `retained-identities/create-retained-identity-snapshot.command.ts`.
 - Retained identity metadata validation: `retained-identities/retained-identity-metadata.validator.ts`.

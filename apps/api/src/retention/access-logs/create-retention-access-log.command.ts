@@ -3,8 +3,10 @@ import type {
   CreateRetentionAccessLogInput,
   RetentionAccessLogClient,
 } from './retention-access-log.types.js';
-
-const ACCESS_LOG_RETENTION_DAYS = 365 * 3;
+import {
+  RETENTION_ACCESS_LOG_RETENTION_DAYS,
+  RETENTION_DAY_MS,
+} from '../catalogue/retention-periods.js';
 
 export async function createRetentionAccessLog(
   prisma: RetentionAccessLogClient,
@@ -13,7 +15,7 @@ export async function createRetentionAccessLog(
   const createdAt = input.createdAt ?? new Date();
   const logRetentionHoldUntil =
     input.logRetentionHoldUntil === undefined
-      ? addDays(createdAt, ACCESS_LOG_RETENTION_DAYS)
+      ? addDays(createdAt, RETENTION_ACCESS_LOG_RETENTION_DAYS)
       : input.logRetentionHoldUntil;
 
   await prisma.retentionAccessLog.create({
@@ -40,5 +42,5 @@ export async function createRetentionAccessLog(
 }
 
 function addDays(date: Date, days: number) {
-  return new Date(date.getTime() + days * 24 * 60 * 60 * 1_000);
+  return new Date(date.getTime() + days * RETENTION_DAY_MS);
 }

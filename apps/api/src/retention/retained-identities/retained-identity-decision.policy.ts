@@ -2,9 +2,11 @@ import type {
   RetainedIdentityDecision,
   RetainedIdentityDecisionInput,
 } from './retained-identity.types.js';
-
-const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1_000;
-const THREE_YEARS_DAYS = 365 * 3;
+import {
+  RETENTION_DAY_MS,
+  THREE_YEARS_DAYS,
+  WITHDRAWAL_ANCHOR_HOLD_DAYS,
+} from '../catalogue/retention-periods.js';
 
 export function resolveRetainedIdentityDecision(
   input: RetainedIdentityDecisionInput,
@@ -44,7 +46,7 @@ export function resolveRetainedIdentityDecision(
   return {
     retentionCaseReason: 'ACCOUNT_DELETION',
     legalHoldReason: null,
-    holdUntil: new Date(input.deletedAt.getTime() + FIVE_DAYS_MS),
+    holdUntil: addDays(input.deletedAt, WITHDRAWAL_ANCHOR_HOLD_DAYS),
   };
 }
 
@@ -55,5 +57,5 @@ export function resolveEnforcementRecordWindowStart(deletedAt: Date) {
 }
 
 function addDays(date: Date, days: number) {
-  return new Date(date.getTime() + days * 24 * 60 * 60 * 1_000);
+  return new Date(date.getTime() + days * RETENTION_DAY_MS);
 }

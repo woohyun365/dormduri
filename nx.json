@@ -133,6 +133,7 @@
       "{workspaceRoot}/docs/architecture/backend/runtime-composition-and-process-state.md",
       "{workspaceRoot}/docs/architecture/platform/production-runtime-topology.md",
       "{workspaceRoot}/docs/policies/README.md",
+      "{workspaceRoot}/docs/policies/data-retention.md",
       "{workspaceRoot}/docs/policies/matching-lifecycle.md",
       "{workspaceRoot}/docs/policies/production-runtime-safety.md",
       "{workspaceRoot}/docs/policies/season-lifecycle.md",

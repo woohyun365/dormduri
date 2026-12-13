@@ -1,0 +1,33 @@
+// Retention periods (docs/policies/data-retention.md) in one place. Disposal code and config defaults read these
+// values; a period that an environment variable can override keeps its env key and takes only its default from here.
+// This file imports nothing, so every module may read it (apps/api/README.md module boundaries, retention contract).
+
+export const RETENTION_DAY_MS = 24 * 60 * 60 * 1_000;
+
+/** One year counted as 365 days, the unit the policy already uses. */
+export const ONE_YEAR_DAYS = 365;
+/** Three years counted as 365 × 3 days. */
+export const THREE_YEARS_DAYS = 365 * 3;
+
+/** DR-R7: a normal withdrawal keeps its identity anchor for 5 days. */
+export const WITHDRAWAL_ANCHOR_HOLD_DAYS = 5;
+
+/** DR-R12: expired or revoked sessions. */
+export const AUTH_EXPIRED_SESSION_RETENTION_DAYS = 30;
+/** DR-R11: used or expired verification codes. */
+export const AUTH_VERIFICATION_CODE_RETENTION_DAYS = 7;
+/** DR-R11: verification code request logs. */
+export const AUTH_VERIFICATION_REQUEST_LOG_RETENTION_DAYS = 7;
+/** DR-R11: login failures after the last failure. */
+export const AUTH_LOGIN_ATTEMPT_RETENTION_DAYS = 30;
+/** DR-R12: security events after they happened. */
+export const AUTH_SECURITY_EVENT_RETENTION_DAYS = 90;
+
+/** Retention access logs: three years after the access. */
+export const RETENTION_ACCESS_LOG_RETENTION_DAYS = THREE_YEARS_DAYS;
+
+/** Verification code mail rows: 90 days after delivery ended (or after expiry when it never ended). */
+export const AUTH_VERIFICATION_MAIL_RETENTION_DAYS = 90;
+
+/** Chat realtime outbox: the replay window. */
+export const CHAT_REALTIME_REPLAY_WINDOW_DAYS = 7;

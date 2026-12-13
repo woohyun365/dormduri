@@ -43,18 +43,24 @@ module 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/R
   context), `profiles`(표시·학업 identity, 공개 프로필, 현재 사용자 화면), `retention`(보존 snapshot·hold·archive). `members`는 기능
   domain이 쓰는 회원 문맥 읽기 창구(쓰기 없음)이고 `account-lifecycle`은 가입·탈퇴를 묶는다. 계정 module 안 의존은 `accounts` ←
   `auth`·`profiles`·`retention` ← `members`, `account-lifecycle`이 맨 위이고 같은 줄은 auth 접근 port·retention 보존 참여 port로만
-  만난다. 기능·공용 module은 `members`, auth 접근 port, (보존 archive에 넘기는 기능만) retention 보존 참여 port, (탈퇴 hold 원천 기능만)
-  탈퇴 hold 원천 port만 import하고, archive 처리기는 각 owner module이 retention registry에 등록한다. 조립 root(`app.module.ts`·
+  만난다. retention 보존 목록 contract(`retention/catalogue/**`, 보존 목록과 기간 상수, `src/`의 다른 파일을 import하지 않는 순수 data)는
+  모든 module이 import한다. 기능·공용 module은 `members`, auth 접근 port, 보존 목록 contract, (보존 archive에 넘기는 기능만) retention
+  보존 참여 port, (탈퇴 hold 원천 기능만) 탈퇴 hold 원천 port만 import하고, archive 처리기는 각 owner module이 retention registry에 등록한다. 조립 root(`app.module.ts`·
   `main.ts`·설정 registry·`lifecycle`)는 규칙 밖이다. 계정 module이 기능 module을 import하는 파일은 기준선 목록으로 고정한다(맨 위
   `account-lifecycle`은 탈퇴 hold 원천을 모으므로 목록 밖). 검사는 ESLint `no-restricted-imports`(production·spec 파일)
 - 근거: 가입·탈퇴처럼 여러 owner를 걸치는 쓰기가 한 orchestration에 모이고, 기능 domain이 계정 row delegate를 직접 쓰는 곳이 창구
-  하나로 줄어 table 배치가 바뀌어도 창구 안과 기능 domain의 관계 select만 고친다. module을 다시 배치하는 비용은 크지만 배포는 API 하나 그대로다
+  하나로 줄어 table 배치가 바뀌어도 창구 안과 기능 domain의 관계 select만 고친다. module을 다시 배치하는 비용은 크지만 배포는 API 하나 그대로다.
+  사용자 API는 process·image·Nx project가 하나라 module 경계는 배포·CI 선택을 나누지 않고, 보존 기간처럼 모든 data owner가 같은 값을 읽어야 하는
+  순수 data는 같은 줄 금지 밖의 contract로 둔다
 - 기각한 대안: 업무별 따로 배포하는 서비스(서비스 간 통신·배포·분산 transaction 비용), 지금 폴더 유지와 읽기 창구만(가입·탈퇴의 섞인
   책임이 남음), accounts가 가입·탈퇴·회원 문맥까지 소유(accounts ↔ auth 순환을 역전으로 풀어야 하고 accounts가 커짐), 한 방향 층까지
   이번에(profiles를 기능 층으로 다시 나누고 identity 수정 잠금 port를 뒤집어야 함), 층 검사 없이 port만(계정 → 기능 import가 늘어도
   막지 못함)
+- 이전 선택: 2026-12-07 retention은 보존 참여 port로만 열고 auth·accounts와 보존 archive 밖 기능은 retention을 import하지 않음. 바꾼 이유:
+  보존 기간을 auth 정리 설정과 파기 작업이 한 원본에서 읽어야 하는데 auth가 retention을 import하지 못함(배포·CI 구조 점검 뒤 보존 목록
+  contract를 모든 module에 엶). 출처 #1218, Owner 확인 2026-12-13
 - 재검토 조건: 계정 module → 기능 module 기준선 파일을 줄일 때(한 방향 층), 계정 영역을 따로 배포할 필요가 생길 때
-- 출처: #1166, Owner 확인 2026-12-06·2026-12-07
+- 출처: #1166, Owner 확인 2026-12-06·2026-12-07, #1218, Owner 확인 2026-12-13
 - pack 결정: [be.domain.owner-unit](../../development/agent-workflows/domain/swe-web/be.md#bedomainowner-unit)
 
 ## api-design-contract
