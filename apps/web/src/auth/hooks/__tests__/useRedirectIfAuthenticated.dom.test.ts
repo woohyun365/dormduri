@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
+import { AUTH_ARRIVAL_PATH, RECONSENT_PATH } from '@/screens/auth';
 import { useRedirectIfAuthenticated } from '../useRedirectIfAuthenticated';
 import { useAuthSession } from '../useAuthSession';
 
@@ -23,6 +23,7 @@ function sessionIs(session: Partial<ReturnType<typeof useAuthSession>>) {
     isLoading: false,
     status: 'unauthenticated',
     code: undefined,
+    reconsentRequired: false,
     retry: vi.fn(),
     cancel,
     ...session,
@@ -51,6 +52,25 @@ describe('useRedirectIfAuthenticated', () => {
     renderHook(() => useRedirectIfAuthenticated());
 
     expect(mockReplace).toHaveBeenCalledWith(AUTH_ARRIVAL_PATH);
+  });
+
+  // AU-R156: a signed-in member whose session waits for reconsent goes to the reconsent screen instead.
+  it('sends a signed-in member who owes reconsent to the reconsent screen', () => {
+    sessionIs({
+      status: 'authenticated',
+      reconsentRequired: true,
+      user: {
+        id: '1',
+        email: 'tester@kangwon.ac.kr',
+        nickname: 'tester',
+        gender: 'M',
+        campus: 'CHUNCHEON',
+      },
+    });
+
+    renderHook(() => useRedirectIfAuthenticated());
+
+    expect(mockReplace).toHaveBeenCalledWith(RECONSENT_PATH);
   });
 
   it.each([

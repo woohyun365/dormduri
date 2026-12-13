@@ -402,6 +402,21 @@ describe('Main route direct actions and compatibility', () => {
     expect(navigation.refresh).not.toHaveBeenCalled();
   });
 
+  // The profile tab's password row opens the password change of the account pages, no longer a coming-soon row.
+  it('Profile 계정의 비밀번호 변경은 계정 영역의 변경 화면 link다', async () => {
+    const user = userEvent.setup();
+    render(<MainRoutesHarness />);
+
+    await screen.findByTestId('main-home');
+    await user.click(screen.getByRole('link', { name: '프로필' }));
+    await waitFor(() => expect(profileTabMock).toHaveBeenCalled());
+
+    expect(screen.getByRole('link', { name: '비밀번호 변경' })).toHaveAttribute(
+      'href',
+      '/account/password',
+    );
+  });
+
   it('Profile 기숙사 callback과 Matching badge는 non-Home 형제에만 유지되고 Home에서 reset된다', async () => {
     const user = userEvent.setup();
     render(<MainRoutesHarness />);

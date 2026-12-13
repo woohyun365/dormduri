@@ -7,6 +7,8 @@ export const PUBLIC_ROBOTS_DISALLOW = [
   '/account/',
   '/main',
   '/main/',
+  '/reconsent',
+  '/reconsent/',
 ] as const;
 
 export function createRobots(rawEnv: PublicMetadataEnv = process.env): MetadataRoute.Robots {

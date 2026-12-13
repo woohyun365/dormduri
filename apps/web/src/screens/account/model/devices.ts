@@ -1,0 +1,69 @@
+import {
+  AUTH_SESSION_IS_CURRENT_CODE,
+  AUTH_SESSION_NOT_FOUND_CODE,
+  type AuthSessionDevice,
+} from '@repo/account-contract';
+import { isReconsentRefusal, isSignedOutRefusal, type AccountRefusal } from './accountRefusal';
+
+/** The device list, as the controller read it. */
+export type DeviceList =
+  | { readonly status: 'loading' }
+  | { readonly status: 'unavailable' }
+  | { readonly status: 'ready'; readonly devices: readonly AuthSessionDevice[] };
+
+/** This device first, then the others by their latest use. */
+export function orderDevices(devices: readonly AuthSessionDevice[]): AuthSessionDevice[] {
+  return [...devices].sort((a, b) => {
+    if (a.current !== b.current) return a.current ? -1 : 1;
+    return b.lastUsedAt.localeCompare(a.lastUsedAt);
+  });
+}
+
+const seoulDay = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  month: 'long',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const seoulDayWithYear = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const seoulYear = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric' });
+
+/** The latest use in Korean time ('12월 9일 오후 3:02'), with the year when it is not this year's. */
+export function formatLastUsed(iso: string, now: Date): string {
+  const at = new Date(iso);
+  return seoulYear.format(at) === seoulYear.format(now)
+    ? seoulDay.format(at)
+    : seoulDayWithYear.format(at);
+}
+
+/**
+ * Where ending another device's login leaves the member: the device gone from the list, because it was ended already
+ * or never was another device's login (`gone`), at the login screen or the reconsent screen, or on the list for another
+ * try.
+ */
+export type DeviceLogoutFailure =
+  | { readonly kind: 'gone' }
+  | { readonly kind: 'signed-out' }
+  | { readonly kind: 'reconsent' }
+  | { readonly kind: 'server' }
+  | { readonly kind: 'network' };
+
+export function mapDeviceLogoutRefusal(refusal: AccountRefusal): DeviceLogoutFailure {
+  if (isReconsentRefusal(refusal)) return { kind: 'reconsent' };
+  if (isSignedOutRefusal(refusal)) return { kind: 'signed-out' };
+  if (
+    refusal.code === AUTH_SESSION_NOT_FOUND_CODE ||
+    refusal.code === AUTH_SESSION_IS_CURRENT_CODE
+  ) {
+    return { kind: 'gone' };
+  }
+  return { kind: 'server' };
+}

@@ -1,7 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contract';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
+import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
+import { accountMenuCopy } from '../model/accountCopy';
 import { arrivalCopy } from '../model/arrivalCopy';
 import { ArrivalScreen } from './ArrivalScreen';
 
@@ -77,5 +81,52 @@ describe('ArrivalScreen', () => {
     expect(frame).not.toHaveTextContent(arrivalCopy.title);
     expect(card).not.toHaveAttribute('data-palette');
     expect(card).toHaveTextContent(arrivalCopy.title);
+  });
+
+  // The arrival screen opens the account pages above the logout; their colors are the Storybook check's.
+  it('opens the three account pages above the logout', () => {
+    render(<ArrivalScreen logout="idle" onLogout={vi.fn()} />);
+
+    const menu = screen.getByRole('navigation', { name: accountMenuCopy.name });
+    const links = within(menu).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      [accountMenuCopy.password, accountPaths.password],
+      [accountMenuCopy.devices, accountPaths.devices],
+      [accountMenuCopy.delete, accountPaths.delete],
+    ]);
+    expect(
+      menu.compareDocumentPosition(screen.getByRole('button', { name: arrivalCopy.logout })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  // The revision line of the landing above the account bar when a public document has a version announced, none
+  // without one.
+  it('draws the revision line over the account bar only when a version is announced', () => {
+    const notice: LegalRevisionNotice = {
+      kind: LegalDocumentKind.PRIVACY_POLICY,
+      versionKey: '2027-01-15',
+      status: 'scheduled',
+      appliesFrom: '2027-01-15',
+      appliesUntil: null,
+      changeSummary: '변경 요약',
+      consentRequired: false,
+    };
+    const { rerender } = render(
+      <ArrivalScreen logout="idle" onLogout={vi.fn()} revisionNotices={[notice]} />,
+    );
+
+    const band = screen.getByRole('complementary', { name: revisionNoticeCopy.regionLabel });
+    expect(band).toHaveTextContent(
+      revisionNoticeCopy.line('2027년 1월 15일', revisionNoticeCopy.names.PRIVACY_POLICY),
+    );
+    expect(
+      band.compareDocumentPosition(screen.getByRole('banner')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    rerender(<ArrivalScreen logout="idle" onLogout={vi.fn()} revisionNotices={[]} />);
+    expect(
+      screen.queryByRole('complementary', { name: revisionNoticeCopy.regionLabel }),
+    ).toBeNull();
   });
 });

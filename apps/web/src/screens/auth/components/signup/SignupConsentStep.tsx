@@ -20,10 +20,10 @@ import {
 } from '../../model/signupConsent';
 import { signupConsentCopy, signupFlowCopy } from '../../model/signupCopy';
 import { AuthCheckbox } from '../AuthCheckbox';
-import { useArrivalTitle } from '../focus';
+import { LegalDocumentWindow } from '../LegalDocumentWindow';
+import { useArrivalTitle } from '@/screens/ui/form/focus';
 import { textLink } from '../textLink';
 import { CollectionFacts } from './CollectionFacts';
-import { LegalDocumentWindow } from './LegalDocumentWindow';
 import { PreviousStep, SignupStepBar } from './SignupFrame';
 
 export type SignupLegalDocuments =

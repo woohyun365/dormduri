@@ -54,7 +54,8 @@ src/screens/
 
 ## 화면 root와 큰 창
 
-page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩과 인증 화면(골격 H)이 이렇게 하고, 새 화면도 처음부터 따릅니다(Owner 2026-12-13).
+page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(골격 H·A), 계정 화면(골격 K), 도착 화면이 이렇게 하고, 새 화면도 처음부터
+따릅니다(Owner 2026-12-13).
 
 - 문서 배경: page root 안에 `@/screens/ui/frame`의 `DocumentBackground`를 둡니다. 브라우저는 page 밖(당겨 넘긴 자리, 휴대폰의 상태
   줄과 아래 막대 뒤)을 `html`·`body` 배경으로 칠하고 그 기본값은 흰색이라, 두지 않으면 어두운 화면의 위아래가 희게 남습니다. section
@@ -69,8 +70,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩과 인증 화�
 - 랜딩에만 두는 것: 등장 motion(`line-rise`·`card-in`·`media-settle`)과 빛나는 알약 단추(`depth-glow`·`lift-on-hover`). 할 일을
   하러 온 화면에서는 기다리는 시간이 되고, 단추의 비활성·처리 중 상태와 섞입니다.
 
-재동의·계정·도착·예외 화면(404·오류)은 아직 문서 배경을 두지 않고 `min-h-screen`입니다. 404 화면은 모든 page에 실려 client code를
-두지 않으므로 `DocumentBackground`를 그대로 쓸 수 없습니다.
+예외 화면(404·오류)은 아직 문서 배경을 두지 않고 `min-h-screen`입니다. 404 화면은 모든 page에 실려 client code를 두지 않으므로
+`DocumentBackground`를 그대로 쓸 수 없습니다.
 
 ## Storybook과 검토
 

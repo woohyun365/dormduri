@@ -1,0 +1,65 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { fn } from 'storybook/test';
+import '@/styles/authFont';
+import { DeleteAccountDoneScreen, DeleteAccountScreen } from '../components/DeleteAccountScreen';
+import { deleteCopy } from '../model/deleteCopy';
+
+// Leaving the service (frame K). Dark is the default palette (Owner 2026-12-09); the product page follows the OS color
+// setting (auto).
+const meta = {
+  title: 'Account/Page/Delete',
+  component: DeleteAccountScreen,
+  tags: ['knu-layer', 'autodocs'],
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          '탈퇴하기(`/account/delete`, 골격 K). 탈퇴 뒤 돔두리가 하는 일을 항목마다 테두리 행으로 두고(Owner 2026-12-09) 비밀번호를 다시 받습니다. 시즌에 참여 중이면(409) 위에 한 줄씩 막힌 이유와 풀리는 때를 두고 입력·단추를 막습니다(Owner 2026-12-09). 재동의를 기다리는 회원도 이 화면은 열 수 있습니다(AU-R156).',
+      },
+    },
+  },
+  args: {
+    password: '',
+    result: null,
+    blocked: false,
+    submitting: false,
+    focus: null,
+    onChange: fn(),
+    onSubmit: fn(),
+    palette: 'dark',
+  },
+  argTypes: { palette: { control: 'radio', options: ['auto', 'dark', 'light'] } },
+} satisfies Meta<typeof DeleteAccountScreen>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Dark: Story = { name: 'dark' };
+export const Light: Story = { name: 'light', args: { palette: 'light' } };
+export const WrongPassword: Story = {
+  name: '비밀번호 틀림',
+  args: { password: 'sample-password', error: deleteCopy.wrongPassword },
+};
+export const SeasonBlocked: Story = {
+  name: '시즌 참여 중',
+  args: { password: 'sample-password', blocked: true },
+};
+export const SeasonBlockedLight: Story = {
+  name: '시즌 참여 중 · light',
+  args: { password: 'sample-password', blocked: true, palette: 'light' },
+};
+export const Submitting: Story = {
+  name: '처리 중',
+  args: { password: 'sample-password', submitting: true },
+};
+export const Done: Story = {
+  name: '탈퇴함',
+  render: ({ palette }) => <DeleteAccountDoneScreen onHome={fn()} palette={palette} />,
+};
+export const DoneLight: Story = {
+  name: '탈퇴함 · light',
+  args: { palette: 'light' },
+  render: ({ palette }) => <DeleteAccountDoneScreen onHome={fn()} palette={palette} />,
+};
+export const Auto: Story = { name: 'OS 설정 따름(auto)', args: { palette: 'auto' } };

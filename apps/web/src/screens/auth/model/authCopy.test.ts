@@ -8,7 +8,8 @@ import * as emailCodeCopy from './emailCodeCopy';
 import * as frameCopy from './frameCopy';
 import * as loginCopy from './loginCopy';
 import * as passwordResetCopy from './passwordResetCopy';
-import * as requestCopy from './requestCopy';
+import * as reconsentCopy from './reconsentCopy';
+import * as requestCopy from '@/screens/ui/model/requestCopy';
 import * as signupCopy from './signupCopy';
 
 // The notices of a failure are among them, which a page test shows only one at a time.
@@ -19,6 +20,7 @@ describe('the words of the auth screens', () => {
       frameCopy,
       loginCopy,
       passwordResetCopy,
+      reconsentCopy,
       requestCopy,
       signupCopy,
     }),

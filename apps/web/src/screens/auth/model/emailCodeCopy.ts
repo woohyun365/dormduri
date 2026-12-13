@@ -1,5 +1,5 @@
 import { CODE_RESEND_WAIT_SECONDS, EMAIL_CODE_LENGTH, type EmailCodeNotice } from './emailCode';
-import { requestCopy } from './requestCopy';
+import { requestCopy } from '../../ui/model/requestCopy';
 
 // The words of the school-email code step signup and password reset share. Asking for a code answers the same for an
 // address that gets no mail (an address already registered at signup, an unknown one at password reset; AU-R39,

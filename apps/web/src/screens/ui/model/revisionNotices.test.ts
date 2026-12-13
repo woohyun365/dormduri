@@ -5,9 +5,8 @@ import {
   RAW_ID_PATTERN,
   copyStrings,
 } from '@/screens/ui/test-support/userCopyChecks';
-import { formatLegalDate } from '@/screens/ui/model/legalDates';
-import { landingCopy } from './landingCopy';
-import { toLandingRevisionLines } from './landingRevisionNotices';
+import { formatLegalDate } from './legalDates';
+import { revisionNoticeCopy, toRevisionLines } from './revisionNotices';
 
 function notice(kind: LegalRevisionNotice['kind'], versionKey: string): LegalRevisionNotice {
   return {
@@ -21,10 +20,10 @@ function notice(kind: LegalRevisionNotice['kind'], versionKey: string): LegalRev
   };
 }
 
-describe('landing revision lines', () => {
+describe('revision lines', () => {
   it('keeps only the public documents, privacy first (D-LU17)', () => {
     expect(
-      toLandingRevisionLines([
+      toRevisionLines([
         notice(LegalDocumentKind.TERMS_OF_SERVICE, '2026-12-14'),
         notice(LegalDocumentKind.AGE_14_OR_ABOVE_NOTICE, '2026-12-10'),
         notice(LegalDocumentKind.PRIVACY_POLICY, '2026-12-21'),
@@ -42,12 +41,12 @@ describe('landing revision lines', () => {
         appliesFrom: '2026-12-14',
       },
     ]);
-    expect(toLandingRevisionLines([])).toEqual([]);
+    expect(toRevisionLines([])).toEqual([]);
   });
 
   it('keeps one line per document: the version that applies first', () => {
     expect(
-      toLandingRevisionLines([
+      toRevisionLines([
         notice(LegalDocumentKind.PRIVACY_POLICY, '2027-01-20'),
         notice(LegalDocumentKind.PRIVACY_POLICY, '2026-12-21'),
       ]),
@@ -61,11 +60,11 @@ describe('landing revision lines', () => {
   });
 
   it('names no plan, issue, internal path, raw id or internal state in the band copy (D-LU17, G-LU10)', () => {
-    const strings = copyStrings(landingCopy.revisionNotice, [
+    const strings = copyStrings(revisionNoticeCopy, [
       formatLegalDate('2026-12-14'),
-      landingCopy.footer.privacyLabel,
+      revisionNoticeCopy.names.PRIVACY_POLICY,
     ]);
-    expect(strings).toHaveLength(3);
+    expect(strings).toHaveLength(5);
     for (const text of strings) {
       expect(text).not.toMatch(INTERNAL_COPY_PATTERN);
       expect(text).not.toMatch(RAW_ID_PATTERN);

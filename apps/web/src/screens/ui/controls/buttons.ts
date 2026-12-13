@@ -18,7 +18,7 @@ export const secondaryButton =
 
 // An action that cannot be undone (leaving the service, ending another device's login).
 export const dangerButton =
-  'inline-flex min-h-target-primary w-full items-center justify-center gap-2 rounded-control bg-danger-solid px-4 text-body font-medium text-fg-on-danger focus-visible:focus-ring disabled:cursor-not-allowed disabled:bg-stroke-subtle disabled:text-fg-muted';
+  'inline-flex min-h-target-primary w-full items-center justify-center gap-2 rounded-control bg-danger-solid px-4 text-body font-medium text-fg-on-danger focus-visible:focus-ring disabled:cursor-not-allowed disabled:bg-stroke-subtle disabled:text-fg-muted aria-disabled:cursor-not-allowed aria-disabled:bg-stroke-subtle aria-disabled:text-fg-muted';
 
 // A link inside a sentence: underlined so it is told from the words around it without color.
 export const inlineLink =

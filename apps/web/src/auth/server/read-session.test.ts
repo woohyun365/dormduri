@@ -66,6 +66,18 @@ describe('read-only server session facade', () => {
     expect(resolution).toEqual({ status: 'authenticated', user });
     expect(JSON.stringify(resolution)).not.toContain('raw-token');
 
+    // AU-R156: the session's reconsent mark reaches the page that reads it, only when it is set.
+    readUpstream.mockResolvedValueOnce({
+      ok: true,
+      data: { authenticated: true, user, reconsentRequired: true },
+    });
+    await expect(
+      readServerSessionFromRequest({
+        cookieStore: cookies({ 'auth-token': 'raw-token' }),
+        requestHeaders,
+      }),
+    ).resolves.toEqual({ status: 'authenticated', user, reconsentRequired: true });
+
     readUpstream.mockResolvedValue({ ok: false, kind: 'invalid-response' });
     await expect(
       readServerSessionFromRequest({

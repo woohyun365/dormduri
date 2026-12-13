@@ -7,11 +7,11 @@ import { Callout, FormField, FormMessage } from '@/screens/ui/form';
 import { formStack } from '@/screens/ui/frame';
 import type { EmailCodeNotice, EmailCodeState } from '../model/emailCode';
 import { emailCodeCopy } from '../model/emailCodeCopy';
-import { formatRemainingTime } from '../model/remainingTime';
+import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
 import { AuthValue } from './AuthValue';
-import { useFocusRequest } from './focus';
+import { useFocusRequest } from '@/screens/ui/form/focus';
 import { textLink } from './textLink';
-import { WaitLabel } from './WaitLabel';
+import { WaitLabel } from '@/screens/ui/form/WaitLabel';
 
 export type EmailCodeHandlers = {
   /** Asks for a code for the typed address, or for another one once a code was asked for. */

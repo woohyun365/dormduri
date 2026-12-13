@@ -7,6 +7,14 @@ export const legalLinkCopy = {
   newTab: '새 탭에서 열기',
 } as const;
 
+// The whole text of a document over a consent (signup, reconsent).
+export const legalDocumentWindowCopy = {
+  eyebrow: '법적 안내 전문',
+  summary: '핵심 요약',
+  effective: (date: string) => `시행일 ${date}`,
+  close: '문서 닫기',
+} as const;
+
 // The step bar's word for the step the member is on, read after that step's name.
 export const stepBarCopy = { current: '지금 단계' } as const;
 
