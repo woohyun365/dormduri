@@ -15,6 +15,7 @@ export const deletionArchiveJobTargets = [
   'THREAD_RETENTION',
   'NICKNAME_AUDIT',
   'ACADEMIC_IDENTITY_AUDIT',
+  'AUTH_SECURITY_RECORD',
 ] satisfies ArchiveJobTarget[];
 
 export const archiveJobWorkItemSelect = {
@@ -53,6 +54,8 @@ export interface DeletionArchiveJobInput {
   retainedIdentityId: string;
   userId: string;
   deletedAt: Date;
+  // HMAC auth stores for the member's address. The address itself is gone once the withdrawal commits.
+  authSubjectKey: string;
 }
 
 export interface ArchiveJobSweepResult {

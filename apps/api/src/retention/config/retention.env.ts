@@ -36,6 +36,11 @@ export const retentionEnvSchema = {
     forbidProductionPlaceholder: true,
   }),
   RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION: Joi.string().trim().default('local-v1'),
+  RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64: productionRequiredString({
+    base64: true,
+    forbidProductionPlaceholder: true,
+  }),
+  RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION: Joi.string().trim().default('local-v1'),
 } satisfies EnvSchemaDefinition;
 
 export const retentionEnvKeys = defineEnvKeys([
@@ -152,5 +157,25 @@ export const retentionEnvKeys = defineEnvKeys([
     source: 'process-env',
     defaultPolicy: 'safe-local-default',
     description: 'Retention vault match history archive key version marker.',
+  },
+  {
+    key: 'RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64',
+    owner: 'retention',
+    category: 'secret',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Base64 withdrawn member session and security event encryption key for retention vault.',
+  },
+  {
+    key: 'RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION',
+    owner: 'retention',
+    category: 'retention',
+    source: 'process-env',
+    defaultPolicy: 'safe-local-default',
+    description: 'Retention vault withdrawn member session and security event key version marker.',
   },
 ] as const);

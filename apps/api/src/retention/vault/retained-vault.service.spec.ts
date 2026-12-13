@@ -8,6 +8,7 @@ import {
 import { ensureRetentionCaseTx } from './retention-case.repository.js';
 import {
   parseRetainedAcademicIdentityAuditPayload,
+  parseRetainedAuthSecurityRecordPayload,
   parseRetainedMatchHistoryPayload,
   parseRetainedNicknameAuditPayload,
   parseRetainedSeasonProfileHistoryPayload,
@@ -305,6 +306,12 @@ describe('retained-vault.service', () => {
         entry: { id: 'match-history-a' },
       }),
     ).toMatchObject({ schemaVersion: 1, subjectRole: 'VIEWER' });
+    expect(
+      parseRetainedAuthSecurityRecordPayload({ schemaVersion: 1, sessions: [{ id: 'session-a' }] }),
+    ).toEqual({ schemaVersion: 1, sessions: [{ id: 'session-a' }] });
+    expect(
+      parseRetainedAuthSecurityRecordPayload({ schemaVersion: 1, events: [{ id: 'event-a' }] }),
+    ).toEqual({ schemaVersion: 1, events: [{ id: 'event-a' }] });
 
     expect(() =>
       parseRetainedNicknameAuditPayload({ schemaVersion: 1, event: { nextNickname: '다음' } }),
@@ -325,6 +332,16 @@ describe('retained-vault.service', () => {
         entry: { id: 'match-history-a' },
       }),
     ).toThrow('match history payload invalid');
+    for (const payload of [
+      { schemaVersion: 1 },
+      { schemaVersion: 1, sessions: [], events: [] },
+      { schemaVersion: 1, sessions: [{ lastSeenIp: null }] },
+      { schemaVersion: 2, events: [{ id: 'event-a' }] },
+    ]) {
+      expect(() => parseRetainedAuthSecurityRecordPayload(payload)).toThrow(
+        'auth security record payload invalid',
+      );
+    }
   });
 
   it('due vault object disposal은 encrypted payload/key/digest를 null 처리하고 DISPOSED 로그를 남긴다', async () => {

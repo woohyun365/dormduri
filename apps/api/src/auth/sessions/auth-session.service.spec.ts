@@ -338,6 +338,7 @@ describe('AuthSessionService', () => {
     expect(securityEvents.recordSafely).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'SESSION_REFRESH_SUCCESS',
+        targetUserId: 'user-1',
         sessionId: 'session-1',
         metadata: { rememberMe: true },
       }),
@@ -437,6 +438,7 @@ describe('AuthSessionService', () => {
       expect.objectContaining({
         type: 'SESSION_TOKEN_REUSE_DETECTED',
         severity: 'WARNING',
+        targetUserId: 'user-1',
         sessionId: 'session-1',
         metadata: {
           metricName: 'auth.session.token_reuse',
@@ -928,14 +930,14 @@ describe('AuthSessionService', () => {
 
   it('logout은 access token hash가 가리키는 session만 revoke한다', async () => {
     const accessToken = makeOpaqueToken('session-1');
-    prisma.authSession.findUnique.mockResolvedValue({ id: 'session-1' });
+    prisma.authSession.findUnique.mockResolvedValue({ id: 'session-1', userId: 'user-1' });
     prisma.authSession.updateMany.mockResolvedValue({ count: 1 });
 
     await expect(service.logout(accessToken)).resolves.toEqual({ success: true });
 
     expect(prisma.authSession.findUnique).toHaveBeenCalledWith({
       where: { sessionTokenHash: hashTokenForTest(accessToken) },
-      select: { id: true },
+      select: { id: true, userId: true },
     });
     expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
       where: {
@@ -949,11 +951,42 @@ describe('AuthSessionService', () => {
     expect(securityEvents.recordSafely).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'SESSION_REVOKED',
+        targetUserId: 'user-1',
         sessionId: 'session-1',
         metadata: { reason: 'logout', revokedCount: 1 },
       }),
     );
   });
+
+  it.each([
+    ['같은 회원의 session 둘', 'user-1', 'user-1'],
+    ['다른 회원의 session 둘', 'user-2', undefined],
+  ])(
+    'logout은 token 둘이 %s을 가리키면 회원이 하나일 때만 사건에 회원 id를 적는다',
+    async (_label, accessUserId, targetUserId) => {
+      const renewalToken = makeOpaqueToken('session-1');
+      prisma.authSession.findUnique
+        .mockResolvedValueOnce({
+          id: 'session-1',
+          userId: 'user-1',
+          refreshTokenHash: hashTokenForTest(renewalToken),
+        })
+        .mockResolvedValueOnce({ id: 'session-2', userId: accessUserId });
+      prisma.authSession.updateMany.mockResolvedValue({ count: 2 });
+
+      await expect(service.logout(makeOpaqueToken('session-2'), renewalToken)).resolves.toEqual({
+        success: true,
+      });
+
+      const [event] = securityEvents.recordSafely.mock.calls.at(-1) ?? [];
+      expect(event).toMatchObject({
+        type: 'SESSION_REVOKED',
+        metadata: { reason: 'logout', revokedCount: 2 },
+      });
+      expect(event).toHaveProperty('targetUserId', targetUserId);
+      expect(event).toHaveProperty('sessionId', undefined);
+    },
+  );
 
   it('logout은 forged opaque access token의 session id만 믿고 revoke하지 않는다', async () => {
     prisma.authSession.findUnique.mockResolvedValue(null);
@@ -978,6 +1011,7 @@ describe('AuthSessionService', () => {
     const renewalToken = makeOpaqueToken('session-1');
     prisma.authSession.findUnique.mockResolvedValue({
       id: 'session-1',
+      userId: 'user-1',
       refreshTokenHash: hashTokenForTest(renewalToken),
     });
     prisma.authSession.updateMany.mockResolvedValue({ count: 1 });
@@ -988,7 +1022,7 @@ describe('AuthSessionService', () => {
 
     expect(prisma.authSession.findUnique).toHaveBeenCalledWith({
       where: { id: 'session-1' },
-      select: { id: true, refreshTokenHash: true },
+      select: { id: true, userId: true, refreshTokenHash: true },
     });
     expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
       where: {

@@ -269,7 +269,7 @@ describe('legal document reference seed data', () => {
     expect(draftText).toContain('제11조(개인정보 처리방침의 변경)');
   });
 
-  it('처리방침 둘째 개정 초안은 첫 개정에 SES 발송 결과 알림과 Sentry 위탁·국외 이전, 수탁자 넷의 재수탁자와 이전 국가를 더한 중대 고지 초안이다', () => {
+  it('처리방침 둘째 개정 초안은 첫 개정에 SES 발송 결과 알림과 Sentry 위탁·국외 이전, 수탁자 넷의 재수탁자와 이전 국가, 로그인·인증·보안 기록과 동의·발송 기록의 보유 기준을 더한 중대 고지 초안이다', () => {
     type Table = { type: 'table'; caption: string; headers: string[]; rows: string[][] };
     type Section = Record<string, unknown>;
     const first = readFirstRevisionDraft('PRIVACY_POLICY');
@@ -318,8 +318,15 @@ describe('legal document reference seed data', () => {
       '개인정보 처리업무의 위탁',
       '개인정보의 국외 이전',
     ];
+    const disposalIndex =
+      firstSections.findIndex((section) => section.text === '제6조(개인정보의 파기 및 분리 보관)') +
+      1;
     kept.forEach((section, index) => {
-      if (index !== purposeIndex && !changed.includes(String(section.caption))) {
+      if (
+        index !== purposeIndex &&
+        index !== disposalIndex &&
+        !changed.includes(String(section.caption))
+      ) {
         expect(section, `section ${index}`).toEqual(firstSections[index]);
       }
     });
@@ -330,6 +337,21 @@ describe('legal document reference seed data', () => {
     expect(purposesAfter).toHaveLength(purposesBefore.length + 1);
     expect(purposesAfter.slice(0, -1)).toEqual(purposesBefore);
     expect(purposesAfter.at(-1)).toMatch(/성능 확인\(오류·성능 기록\)/u);
+
+    // Article 6: the withdrawal item grows by the sign-in and security records (data-retention DR-R7,
+    // DR-R11 and DR-R12), and the next item says how long the database backups keep what was deleted.
+    const disposalBefore = firstSections[disposalIndex]!.items as string[];
+    const disposalAfter = kept[disposalIndex]!.items as string[];
+    expect(disposalAfter).toEqual(
+      disposalBefore.flatMap((item, index) =>
+        index === 2
+          ? [
+              `${item} 로그인·인증·보안 기록도 탈퇴 후 5일 이내 삭제합니다. 신고·분쟁·제재 기록이 있는 계정의 이메일과 로그인·보안 기록은 분리해 탈퇴 후 3년 보관합니다.`,
+              '삭제하거나 폐기한 정보는 장애 복구용 데이터베이스 백업에 최대 14일 남아 있다가 자동으로 지워지며, 그동안 서비스 운영에 쓰지 않습니다.',
+            ]
+          : [item],
+      ),
+    );
 
     const tables = (sections: Section[]) =>
       Object.fromEntries(
@@ -347,19 +369,39 @@ describe('legal document reference seed data', () => {
       expect(after[caption]!.headers, caption).toEqual(before[caption]!.headers);
     }
 
-    // Article 2: performance measurements join the operations record row, and the SES notices and the
-    // Sentry error and performance records keep 30 days (data-retention DR-R8 and DR-R9).
+    // Article 2: performance measurements and the mail delivery record join the operations record row, and
+    // the SES notices and the Sentry error and performance records keep 30 days (data-retention DR-R8 and
+    // DR-R9). Sign-in, verification and security records keep the periods auth cleanup applies and leave
+    // with the account (DR-R11, DR-R12); consent and mail records stay on the de-identified account row.
     const operationsRow = (table: Table) => table.rows.find((row) => row[0] === '운영·보안 기록');
     expect(operationsRow(after['처리하는 개인정보 항목']!)).toEqual([
       '운영·보안 기록',
-      `${operationsRow(before['처리하는 개인정보 항목']!)![1]}, 화면 표시와 요청 처리의 성능 측정값`,
+      `${operationsRow(before['처리하는 개인정보 항목']!)![1]}, 화면 표시와 요청 처리의 성능 측정값, 인증·안내 메일 발송 기록(메일 종류, 발송 시각과 결과)`,
     ]);
     expect(added('처리하는 개인정보 항목')).toEqual([
+      [
+        '계정·인증',
+        '이메일, 비밀번호 해시, 이메일 인증 기록, 로그인·로그인 실패·세션 기록(로그인한 기기의 브라우저·운영체제 이름 포함), 약관 동의 기록',
+      ],
       ['운영·보안 기록', expect.stringContaining('성능 측정값') as unknown],
       ['이메일 발송 결과 알림', expect.stringContaining('받는 사람 이메일 주소') as unknown],
     ]);
-    expect(added('처리하는 개인정보 항목')[1]![1]).toMatch(/머리글.*실패 사유/u);
+    expect(added('처리하는 개인정보 항목')[2]![1]).toMatch(/머리글.*실패 사유/u);
     expect(added('주요 보유기간과 파기 기준')).toEqual([
+      [
+        '로그인·인증·보안 기록',
+        expect.stringMatching(
+          /세션 기록은 .*30일, 로그인 실패 기록은 .*30일, 이메일 인증 기록은 .*7일, 보안 이벤트 기록은 .*90일 .*탈퇴 후 5일 이내 삭제$/u,
+        ) as unknown,
+      ],
+      [
+        '신고·분쟁·제재 기록이 있는 탈퇴 계정의 이메일과 로그인·보안 기록',
+        expect.stringContaining('탈퇴 후 3년 보관 후 폐기') as unknown,
+      ],
+      [
+        '약관 동의 기록과 안내 메일(비밀번호 변경, 약관·처리방침 개정) 발송 기록',
+        expect.stringContaining('비식별화') as unknown,
+      ],
       ['오류·성능 기록', expect.stringContaining('30일 보관 후 삭제') as unknown],
       ['이메일 발송 결과 알림', expect.stringContaining('30일 보관 후 삭제') as unknown],
     ]);
@@ -562,6 +604,13 @@ describe('legal document reference seed data', () => {
     expect(changeSummary).toContain('성능 측정값');
     expect(changeSummary).toContain('재수탁자');
     expect(changeSummary).toContain('이전 국가');
+    expect(changeSummary).toContain(
+      '로그인·인증·보안 기록과 약관 동의·안내 메일 발송 기록의 보유 기준',
+    );
+    expect(changeSummary).toContain('탈퇴 후 3년 분리 보관');
+    expect(changeSummary).toContain(
+      '백업에 최대 14일 남아 있다가 자동으로 지워지며, 그동안 서비스 운영에 쓰지 않는다',
+    );
     for (const processor of processing.rows.map((row) => row[0]!)) {
       expect(changeSummary, processor).toContain(processor);
     }

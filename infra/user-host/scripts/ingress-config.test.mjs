@@ -141,6 +141,38 @@ test('every Web route the stage does not open is a coming-soon path, and nothing
   assert.equal(regexLocations.length, 2, 'only the page and BFF coming-soon locations use a regex');
 });
 
+// Before signup opens, the back office lets a revision of a legal document take effect the day after its approval. The
+// notice periods members are promised (legal-basis LB-R10) must be back in the change that opens signup.
+function missingNoticePeriod({ closedSegments, source }) {
+  const days =
+    /LEGAL_NOTICE_DAYS = \{ GENERAL: (?<general>\d+), SIGNIFICANT: (?<significant>\d+) \}/u.exec(
+      source,
+    )?.groups;
+  assert.ok(days, 'LEGAL_NOTICE_DAYS is readable');
+  const promised = Number(days.general) === 7 && Number(days.significant) === 30;
+  return !closedSegments.includes('signup') && !promised;
+}
+
+test('signup opens on the public address only with the 7 and 30 day notice periods of legal revisions', () => {
+  const source = readFileSync(
+    resolve(repoRoot, 'packages/shared/src/backoffice/legal/notice-period.ts'),
+    'utf8',
+  );
+  const closedSegments = comingSoon.flatMap(comingSoonSegments);
+  assert.equal(
+    missingNoticePeriod({ closedSegments, source }),
+    false,
+    'signup is open: set LEGAL_NOTICE_DAYS to { GENERAL: 7, SIGNIFICANT: 30 }',
+  );
+
+  const opened = closedSegments.filter((segment) => segment !== 'signup');
+  const days = (general, significant) =>
+    `export const LEGAL_NOTICE_DAYS = { GENERAL: ${general}, SIGNIFICANT: ${significant} }`;
+  assert.equal(missingNoticePeriod({ closedSegments: opened, source: days(1, 1) }), true);
+  assert.equal(missingNoticePeriod({ closedSegments: opened, source: days(7, 1) }), true);
+  assert.equal(missingNoticePeriod({ closedSegments: opened, source: days(7, 30) }), false);
+});
+
 // The BFF prefix stays closed on the public host: there is no public API address (D-AB1), and a browser fetch reads JSON.
 test('the BFF prefix answers a JSON coming-soon 503 before reading a body and never reaches Web or API', () => {
   const expected = expectedIngressRoutes(readWebRoutes(repoRoot));
