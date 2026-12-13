@@ -1,7 +1,8 @@
 import type { LegalPendingConsent } from '@repo/legal-contract';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
+import { legalDocumentWindowCopy } from '../../model/frameCopy';
 import { reconsentCopy } from '../../model/reconsentCopy';
 import { ReconsentScreen, type ReconsentScreenProps } from './ReconsentScreen';
 
@@ -51,7 +52,7 @@ const submitButton = () => screen.getByRole('button', { name: reconsentCopy.subm
 
 // The reconsent gate (VL-23·VL-24): agree to every document owed, or log out or leave.
 describe('ReconsentScreen', () => {
-  it('lists each owed document with its effective date, its whole text and a box to agree', () => {
+  it('lists each owed document with its effective date, its whole text and a box to agree', async () => {
     renderScreen();
 
     expect(
@@ -63,8 +64,21 @@ describe('ReconsentScreen', () => {
       ).not.toBeChecked();
     }
     expect(screen.getAllByText(reconsentCopy.appliesFrom('2027년 1월 15일'))).toHaveLength(2);
+    const under = history.length;
     fireEvent.click(screen.getAllByRole('button', { name: new RegExp(reconsentCopy.view) })[0]!);
-    expect(screen.getByRole('dialog')).toHaveTextContent('전문 본문');
+    const opened = screen.getByRole('dialog');
+    expect(opened).toHaveTextContent('전문 본문');
+
+    // The window holds a history entry (useBackDismiss); closing it goes back, so the test waits for that return and
+    // the timer after it instead of leaving them to run after the page is gone.
+    await waitFor(() => expect(history.length).toBe(under + 1));
+    const returned = new Promise((resolve) =>
+      globalThis.addEventListener('popstate', resolve, { once: true }),
+    );
+    fireEvent.click(within(opened).getByRole('button', { name: legalDocumentWindowCopy.close }));
+    await returned;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('holds 동의하고 계속 with its reason until every box is checked, and pressed moves to the first box left', () => {
