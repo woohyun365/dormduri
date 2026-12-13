@@ -20,7 +20,10 @@
   auth의 grant·session·password policy·hash port(`AuthPasswordHasher`)·보안 사건과 profiles의 `DisplayIdentityModule`, legal 동의 기록을
   한 serializable transaction으로 묶는다.
 - `account-deletion/`: 탈퇴 요청 command·service·controller, 선행 조건 policy, hold 원천 조회, 즉시 비식별화, retained identity
-  snapshot·archive job 생성 위임. 비밀번호 확인은 auth `AuthPasswordVerifier`만 쓴다.
+  snapshot·archive job 생성 위임. 비밀번호 확인은 auth `AuthPasswordVerifier`, 이메일 주소로 찾는 인증 기록 삭제는 auth
+  `AuthAddressRecordEraser`만 쓴다.
+- `retention/`: 탈퇴한 회원의 세션·보안 기록을 제한 보관소로 옮기고 원래 행을 지우는 archive 처리기(`AUTH_SECURITY_RECORD`,
+  `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 retention을 import하지 않으므로 둘 위의 이 module이 잇는다.
 - `synthetic-accounts/`: 합성 계정 command와 service. 입력(종류·simulator 메일 주소·`운영자점검` 닉네임·catalog 안 캠퍼스·단과대·
   출생연도·Argon2id hash)을 transaction 전에 검사하고, 계정·자격 증명·프로필 기본 정보·표시·학업 identity와 계정 변경 기록을 한
   serializable transaction으로 쓴다. 비밀번호 다시 두기는 합성 계정만 받고 그 계정의 session을 모두 끝낸다.
@@ -49,6 +52,7 @@
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/account-lifecycle
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
   test/integration/account-lifecycle/account-deletion.integration.spec.ts \
+  test/integration/retention/withdrawn-member-auth-records.integration.spec.ts \
   test/integration/auth/auth-lifecycle.integration.spec.ts
 pnpm --dir apps/api exec eslint src/account-lifecycle
 pnpm api:typecheck

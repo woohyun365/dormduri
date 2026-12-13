@@ -9,6 +9,7 @@ import {
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import {
   formatLegalCheckedAt,
+  legalComparisonHeadingId,
   toLegalComparisonView,
   toLegalDocumentView,
   toLegalPageNotices,
@@ -27,7 +28,7 @@ import { InitialHashJump } from './components/InitialHashJump';
 import { LegalFrame } from './components/LegalFrame';
 import { Notice } from './components/Notice';
 import { TocFolded, TocRail } from './components/Toc';
-import { VersionComparison, legalComparisonHeadingId } from './components/VersionComparison';
+import { VersionComparison } from './components/VersionComparison';
 import { VersionHistory } from './components/VersionHistory';
 import { LegalShellFooter } from './components/shell/LegalShellFooter';
 import { LegalShellHeader } from './components/shell/LegalShellHeader';
@@ -40,8 +41,11 @@ export type LegalDocumentScreenProps = {
   /** The `/page` answer for the address: the version on screen, every version and the announced one. */
   page: LegalDocumentPageResponse;
   source: LegalDocumentSource;
-  /** The `/comparison` answer for the version on screen; null when it cannot be read. */
-  comparison: LegalVersionComparison | null;
+  /**
+   * At a version address (`?version=`), its `/comparison` answer; null when it cannot be read. Left out
+   * at the document's own address, whose version list opens the changed articles instead.
+   */
+  comparison?: LegalVersionComparison | null;
 };
 
 // A notice's link never breaks inside. After the one-sentence new-version notice it takes its own line
@@ -87,8 +91,9 @@ function PageNotice({ notice, name }: { notice: LegalPageNotice; name: string })
 }
 
 // The /privacy and /terms page for one version of the document (D-LU10). Order: notices → title and
-// introduction → contents → body → the articles changed from the version before → the periods and the
-// other versions. The screen draws what the contract answers and works out no version itself (G-LU5).
+// introduction → contents → body → at a version address, the articles changed from the version before →
+// the periods and the other versions. The screen draws what the contract answers and works out no
+// version itself (G-LU5).
 export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentScreenProps) {
   const kind = page.kind;
   if (!isPublicLegalDocumentKind(kind)) {
@@ -99,7 +104,8 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
   const name = legalDocumentNames[kind];
   const notices = toLegalPageNotices(kind, page);
   const rows = toLegalVersionRows(kind, page);
-  const comparisonView = toLegalComparisonView(comparison, page);
+  const comparisonView =
+    comparison === undefined ? undefined : toLegalComparisonView(comparison, page);
   const hasNotice = notices.length > 0 || source.kind === 'last-success';
 
   // Reading order is title → introduction → table of contents → body (G-LU3, 1.3.2). On lg the rail
@@ -134,7 +140,7 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
               view={view}
               intro={legalDocumentIntros[kind]}
               comparisonTargetId={
-                comparisonView.state === 'table' ? legalComparisonHeadingId : undefined
+                comparisonView?.state === 'table' ? legalComparisonHeadingId : undefined
               }
             />
           </div>
@@ -148,8 +154,10 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
           </div>
           <div className="mt-12 lg:col-span-8 lg:row-start-2">
             <DocumentBody blocks={view.blocks} />
-            <VersionComparison view={comparisonView} />
-            {rows.length > 0 && <VersionHistory rows={rows} />}
+            {comparisonView && <VersionComparison view={comparisonView} />}
+            {rows.length > 0 && (
+              <VersionHistory rows={rows} comparisonShown={comparisonView !== undefined} />
+            )}
           </div>
         </article>
       </main>

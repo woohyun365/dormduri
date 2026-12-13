@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  LEGAL_NOTICE_DAYS,
   accessRequestListResponseSchema,
   legalBackofficeVersionDetailSchema,
   legalDecisionResponseSchema,
@@ -361,7 +362,7 @@ describe('backoffice legal publication (OA-R9)', () => {
     ]);
   });
 
-  it('needs seven days of notice for a general version and thirty for a significant one', async () => {
+  it('refuses a revision before its notice days after the approval date', async () => {
     const early = await publish('TERMS_OF_SERVICE', { proposedEffectiveDate: addDays(today, 7) });
     // No first publication yet: a revision has nothing to follow.
     expect(early.check).toEqual({ ok: false, reason: 'first_publication_required' });
@@ -383,23 +384,25 @@ describe('backoffice legal publication (OA-R9)', () => {
       ).decision.status,
     ).toBe(200);
 
-    const sixDays = await publish('TERMS_OF_SERVICE', { proposedEffectiveDate: addDays(today, 6) });
-    expect(sixDays.check).toEqual({ ok: false, reason: 'notice_too_short' });
-    expect(sixDays.decision.status).toBe(409);
-    await cancel(sixDays.request).expect(200);
+    const earlyGeneral = await publish('TERMS_OF_SERVICE', {
+      proposedEffectiveDate: addDays(today, LEGAL_NOTICE_DAYS.GENERAL - 1),
+    });
+    expect(earlyGeneral.check).toEqual({ ok: false, reason: 'notice_too_short' });
+    expect(earlyGeneral.decision.status).toBe(409);
+    await cancel(earlyGeneral.request).expect(200);
     const significant = { noticeClass: 'SIGNIFICANT', consentRequired: true };
-    const twentyNine = await publish('TERMS_OF_SERVICE', {
+    const earlySignificant = await publish('TERMS_OF_SERVICE', {
       ...significant,
-      proposedEffectiveDate: addDays(today, 29),
+      proposedEffectiveDate: addDays(today, LEGAL_NOTICE_DAYS.SIGNIFICANT - 1),
     });
-    expect(twentyNine.check).toEqual({ ok: false, reason: 'notice_too_short' });
-    expect(twentyNine.decision.status).toBe(409);
-    await cancel(twentyNine.request).expect(200);
-    const thirty = await publish('TERMS_OF_SERVICE', {
+    expect(earlySignificant.check).toEqual({ ok: false, reason: 'notice_too_short' });
+    expect(earlySignificant.decision.status).toBe(409);
+    await cancel(earlySignificant.request).expect(200);
+    const onTime = await publish('TERMS_OF_SERVICE', {
       ...significant,
-      proposedEffectiveDate: addDays(today, 30),
+      proposedEffectiveDate: addDays(today, LEGAL_NOTICE_DAYS.SIGNIFICANT),
     });
-    expect(thirty.decision.status).toBe(200);
+    expect(onTime.decision.status).toBe(200);
 
     // A second first publication and a second scheduled version of the kind are refused.
     const secondInitial = await publish('TERMS_OF_SERVICE', {

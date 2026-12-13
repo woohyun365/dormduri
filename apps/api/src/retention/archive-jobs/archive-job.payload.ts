@@ -19,6 +19,15 @@ export function buildArchiveJobPayload(input: {
   });
 }
 
+// Address HMAC and withdrawal time of an AUTH_SECURITY_RECORD job; null once the move is done and the HMAC is dropped.
+export function readArchiveJobAuthSubject(job: Pick<ArchiveJobWorkItem, 'payload'>) {
+  const payload = job.payload as { authSubjectKey?: unknown; deletedAt?: unknown } | null;
+  if (typeof payload?.authSubjectKey !== 'string' || typeof payload.deletedAt !== 'string') {
+    return null;
+  }
+  return { authSubjectKey: payload.authSubjectKey, deletedAt: new Date(payload.deletedAt) };
+}
+
 export function buildJobMetadata(job: ArchiveJobWorkItem): Record<string, unknown> {
   return removeUndefinedValues({
     archiveJobId: job.id,

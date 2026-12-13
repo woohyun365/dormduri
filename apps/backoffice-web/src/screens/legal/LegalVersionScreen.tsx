@@ -4,13 +4,13 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import {
+  LEGAL_NOTICE_DAYS,
   legalDraftCreateRequestSchema,
   type LegalBackofficeVersionDetail,
   type LegalDraft,
   type LegalRequest,
   type LegalVersionState,
 } from '@repo/shared/backoffice';
-import { type LegalNoticeClass } from '@repo/legal-contract';
 import { toLegalKstDate } from '@repo/legal-util';
 import { postBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
@@ -31,11 +31,6 @@ import { LEGAL_VERSION_STATE_MEANING, StatusBadge } from '@/ui/status';
 import { TextLink } from '@/ui/TextLink';
 import { canAskConsent, describeIssues } from './draft-form';
 import { LegalDocumentView } from './LegalSections';
-
-const NOTICE_DAYS: Readonly<Partial<Record<LegalNoticeClass, number>>> = {
-  GENERAL: 7,
-  SIGNIFICANT: 30,
-};
 
 function daysFromToday(days: number): string {
   const today = toLegalKstDate(new Date());
@@ -58,7 +53,7 @@ function NewDraftDrawer({
   const router = useRouter();
   const failure = useFailure();
   const [noticeClass, setNoticeClass] = useState<'GENERAL' | 'SIGNIFICANT'>('GENERAL');
-  const [date, setDate] = useState(() => daysFromToday(NOTICE_DAYS.GENERAL!));
+  const [date, setDate] = useState(() => daysFromToday(LEGAL_NOTICE_DAYS.GENERAL));
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<ResultMessage | null>(null);
   const consentPossible = canAskConsent(version.kind, noticeClass);
@@ -130,7 +125,7 @@ function NewDraftDrawer({
           onChange={(event) => {
             const next = event.target.value === 'SIGNIFICANT' ? 'SIGNIFICANT' : 'GENERAL';
             setNoticeClass(next);
-            setDate(daysFromToday(NOTICE_DAYS[next]!));
+            setDate(daysFromToday(LEGAL_NOTICE_DAYS[next]));
           }}
         >
           <option value="GENERAL">{LEGAL_NOTICE_CLASS_LABELS.GENERAL}</option>
@@ -140,7 +135,7 @@ function NewDraftDrawer({
           id="legal-new-draft-date"
           type="date"
           label="제안 시행일"
-          hint={`오늘(KST) 승인하면 ${daysFromToday(NOTICE_DAYS[noticeClass]!)}부터 고를 수 있습니다.`}
+          hint={`오늘(KST) 승인하면 ${daysFromToday(LEGAL_NOTICE_DAYS[noticeClass])}부터 고를 수 있습니다.`}
           value={date}
           onChange={(event) => setDate(event.target.value)}
         />
