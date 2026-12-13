@@ -88,7 +88,10 @@
 
 - 기존 utility, component, owner pattern을 먼저 재사용한다.
 - 새 dependency는 사용자가 명시적으로 요청하지 않으면 추가하지 않는다.
-- diff는 작고 review 가능하며 되돌릴 수 있게 유지한다.
+- diff가 작다는 이유만으로 설계를 고르지 않는다. 배포 구조·CI/CD·인프라가 지침·code·설정에 있으면 diff가 크더라도 그
+  instance·아키텍처 자원·성능에 맞는 권장 설계를 고른다.
+- 큰 작업은 review 가능하고 되돌릴 수 있는 작은 단위(phase·PR·commit)로 나눠 진행한다. 단위를 나누는 것은 전달
+  방식이며 설계 범위를 줄이는 근거가 아니다.
 - API/contract/persistence 변경은 owner와 transaction boundary를 함께 확인한다.
 - framework나 SDK의 version-sensitive 동작은 현재 lockfile과 공식 문서를 기준으로 검증한다.
 - generated file과 migration을 수동 편집하기 전 canonical generator/owner를 확인한다.
@@ -102,9 +105,12 @@
 
 - 수정 전에 cleanup plan을 작성한다.
 - 기존 동작이 보호되지 않았다면 그 동작의 regression test를 먼저 추가한다.
+- 구조 개편이 필요하면 기존 test가 막는다는 이유로 설계를 줄이지 않고 제품·test code를 함께 바꾼다. 기존 test code를
+  바꾸거나 지우기 전에는 그 test가 지키던 동작, 바꾸는 이유, 대신 지킬 test를 보이고 사용자 확인을 받는다.
 - 추가보다 삭제, 새 abstraction보다 기존 boundary 복구를 우선한다.
 - 호출부가 없는 코드인지 repo-wide search로 확인하고 dynamic import·framework convention도 점검한다.
-- 한 번에 하나의 smell과 책임 경계를 다뤄 diff를 review 가능하게 유지한다.
+- 한 번에 하나의 smell과 책임 경계를 다뤄 diff를 review 가능하게 유지한다. 큰 개편은 이렇게 나눈 단위로 진행하며 개편
+  범위 자체를 줄이지 않는다.
 
 ## 7. Verification과 완료 보고
 
