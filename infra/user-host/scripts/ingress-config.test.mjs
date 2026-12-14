@@ -6,8 +6,14 @@ import { join, resolve } from 'node:path';
 import { test } from 'vitest';
 
 import { WEB_TRANSIT } from './compose-contract.mjs';
-import { checkErrorLog, checkPrivateResponse } from './ingress-smoke.mjs';
-import { expectedIngressRoutes, readWebRoutes } from './web-routes.mjs';
+import {
+  checkBurst,
+  checkErrorLog,
+  checkPrivateResponse,
+  readRenderLimit,
+  RENDER_LIMIT_DRAIN_MS,
+} from './ingress-smoke.mjs';
+import { expectedIngressRoutes, OPENED_PAGES, readWebRoutes } from './web-routes.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const ingressRoot = resolve(repoRoot, 'infra/user-host/ingress');
@@ -18,7 +24,13 @@ const proxyWeb = read('snippets/proxy-web.conf');
 const proxyApi = read('snippets/proxy-api.conf');
 const staticPage = read('snippets/static-page.conf');
 const dockerfile = read('Dockerfile');
-const PAGE_FILES = ['coming-soon.html', 'maintenance.html', 'not-found.html', 'unavailable.html'];
+const PAGE_FILES = [
+  'coming-soon.html',
+  'maintenance.html',
+  'not-found.html',
+  'too-many-requests.html',
+  'unavailable.html',
+];
 
 // `server { ... }` blocks by brace depth. Comments are removed first so braces in comments do not count.
 function serverBlocks(source) {
@@ -240,7 +252,7 @@ test('static pages are chosen by error_page internal URIs so every method gets t
   assert.match(fallback.body, /^\s*return 404;\s*$/u);
 });
 
-test('the four page files are served only internally and each is wired to one page location', () => {
+test('the page files are served only internally and each is wired to one page location', () => {
   assert.deepEqual(readdirSync(resolve(ingressRoot, 'html')).sort(), PAGE_FILES);
   const pageLocations = apexLocations.filter((location) => location.path.startsWith('/__pages/'));
   assert.deepEqual(
@@ -278,6 +290,82 @@ test('Retry-After goes with the 503 pages only', () => {
     /map \$status \$dormduri_unavailable_retry_after \{\s*503 \d+;\s*default '';\s*\}/u,
   );
   assert.match(staticPage, /^add_header Cache-Control "no-store" always;$/mu);
+});
+
+// Rendered requests cost Web CPU and an API read each, so one address that sends many of them is answered by nginx
+// before Web (D-LC17). Assets, metadata files, health and the private listener stay outside the limit.
+const LIMIT_RENDERED = 'include /etc/nginx/snippets/limit-rendered.conf;';
+const PROXY_WEB = 'include /etc/nginx/snippets/proxy-web.conf;';
+const limitRendered = () => read('snippets/limit-rendered.conf');
+
+function renderLocations() {
+  const routes = readWebRoutes(repoRoot);
+  const files = new Set([...routes.metadata, ...routes.publicFiles]);
+  return proxied.filter((location) => location.modifier === '=' && !files.has(location.path));
+}
+
+test('every rendered Web location includes the render limit before proxy-web, and nothing else does', () => {
+  const rendered = renderLocations();
+  assert.deepEqual(
+    rendered.map((location) => location.path).sort(),
+    [...OPENED_PAGES, '/_next/image'].sort(),
+  );
+  for (const location of rendered) {
+    const limit = location.body.indexOf(LIMIT_RENDERED);
+    assert.ok(limit >= 0, `${location.path} includes the render limit`);
+    assert.ok(limit < location.body.indexOf(PROXY_WEB), `${location.path} limits before proxy-web`);
+  }
+  for (const location of apexLocations.filter((item) => !rendered.includes(item))) {
+    assert.ok(!location.body.includes(LIMIT_RENDERED), `${location.path} stays outside the limit`);
+  }
+  // Only the rendered locations of the public server: not the HTTP, other host or private listener blocks.
+  assert.equal(conf.split(LIMIT_RENDERED).length - 1, rendered.length);
+  for (const source of [headers, proxyWeb, proxyApi, staticPage]) {
+    assert.doesNotMatch(source, /limit_(?:req|conn)/u);
+  }
+});
+
+test('the render limit keys on the client address at 10 per second, a burst of 100 and 20 connections', () => {
+  // Zones are http level: no server block defines one.
+  assert.match(
+    conf,
+    /^limit_req_zone \$binary_remote_addr zone=dormduri_rendered:10m rate=10r\/s;$/mu,
+  );
+  assert.match(conf, /^limit_conn_zone \$binary_remote_addr zone=dormduri_rendered_conn:10m;$/mu);
+  for (const block of serverBlocks(conf)) assert.doesNotMatch(block, /limit_(?:req|conn)_zone/u);
+  const snippet = limitRendered();
+  assert.match(snippet, /^limit_req zone=dormduri_rendered burst=100 nodelay;$/mu);
+  assert.match(snippet, /^limit_conn dormduri_rendered_conn 20;$/mu);
+  assert.match(snippet, /^limit_req_status 429;$/mu);
+  assert.match(snippet, /^limit_conn_status 429;$/mu);
+  assert.match(snippet, /^error_page 429 \/__pages\/too-many-requests\.html;$/mu);
+  // No forwarded header decides the key: a caller could write any value there.
+  assert.doesNotMatch(`${conf}\n${snippet}`, /limit_\w+_zone \$(?:http_|proxy_add_)/u);
+});
+
+// The image smoke reads the limit values from the config and waits for the bucket to empty around its burst.
+test('the smoke burst judges against the config values and waits long enough for the bucket to empty', () => {
+  const limit = readRenderLimit(repoRoot);
+  assert.deepEqual(limit, { ratePerSecond: 10, burst: 100 });
+  assert.ok(RENDER_LIMIT_DRAIN_MS > (limit.burst / limit.ratePerSecond) * 1000);
+  const judge = (accepted, elapsedMs, limited = true) =>
+    checkBurst({ limited, accepted, elapsedMs }, limit);
+  assert.deepEqual(judge(101, 0), []);
+  assert.deepEqual(judge(103, 0), []);
+  assert.deepEqual(judge(113, 1_000), []);
+  assert.match(judge(100, 0)[0], /fewer than 101/u);
+  assert.match(judge(104, 0)[0], /more than 103/u);
+  assert.match(judge(114, 1_000)[0], /more than 113/u);
+  assert.match(judge(400, 2_000, false)[0], /no 429 after 400 accepted requests/u);
+});
+
+test('the 429 page tells the client when to retry', () => {
+  const page = apexLocations.find(
+    (location) => location.path === '/__pages/too-many-requests.html',
+  );
+  assert.equal(page?.modifier, '=');
+  assert.match(page.body, /include \/etc\/nginx\/snippets\/static-page\.conf;/u);
+  assert.match(page.body, /add_header Retry-After "10" always;/u);
 });
 
 test('the static page CSP allows exactly the shared inline style and data: images', () => {

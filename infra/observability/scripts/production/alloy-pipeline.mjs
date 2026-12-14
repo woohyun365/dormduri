@@ -1,11 +1,12 @@
 // Alloy log 처리 module(infra/observability/alloy/pipeline.alloy)의 fixture 시험(production-api-baseline D-AB15, OO-R1). 실제 Alloy가
 // 운영 module을 import한 시험 설정으로 fixture 행을 받아 실제 Loki에 쓰고, Loki에 남은 행을 기대값과 대조한다. 판정(judge)은
 // container 없이 돌고(alloy-pipeline.test.mjs), 실행(runAlloyPipelineCheck)은 infra/tooling/scripts/check/validate-runtime-configs.mjs가
-// 부른다. Alloy가 host 지표 component 경로(Prometheus job host)를 내는지도 같은 container에서 본다.
+// 부른다. Alloy가 host 지표 component 경로(Prometheus job host)를 내는지도 같은 container에서 본다. 같은 Loki에서 ingress 렌더 경로
+// 429 경보 식(loki/rules/ingress-alerts.yml)을 그대로 평가해 fixture의 렌더 경로 429 줄 하나만 세는지도 본다.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 export const FIXTURE_LABEL =
   'dormduri.local.created-by=infra/observability/scripts/production/alloy-pipeline.mjs';
@@ -106,6 +107,31 @@ export const FIXTURES = Object.freeze([
       '192.0.2.150 - - [11/Nov/2026:10:00:11 +0900] "GET /a/owner2@example.com b HTTP/1.1" 400 0 "https://c.example/?q" "fixture-agent-14" "-"',
     expected: '192.0.2.0/24 - - [11/Nov/2026:10:00:11 +0900] "-" 400 0 "-" "fixture-agent-14" "-"',
   },
+  // 렌더 경로 요청 한도 경보 식의 입력(renderLimit): 렌더 경로 429 하나만 세고, 정적 경로 429와 렌더 경로 200은 세지 않는다.
+  {
+    service: 'ingress',
+    input:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:12 +0900] "GET /privacy HTTP/1.1" 429 1024 "fixture-agent-15" "fixture-request-0015"',
+    expected:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:12 +0900] "GET /privacy HTTP/1.1" 429 1024 "fixture-agent-15" "fixture-request-0015"',
+    renderLimit: 'counted',
+  },
+  {
+    service: 'ingress',
+    input:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:13 +0900] "GET /_next/static/chunks/app.js HTTP/1.1" 429 157 "fixture-agent-16" "fixture-request-0016"',
+    expected:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:13 +0900] "GET /_next/static/chunks/app.js HTTP/1.1" 429 157 "fixture-agent-16" "fixture-request-0016"',
+    renderLimit: 'ignored',
+  },
+  {
+    service: 'ingress',
+    input:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:14 +0900] "GET /terms HTTP/1.1" 200 2048 "fixture-agent-17" "fixture-request-0017"',
+    expected:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:14 +0900] "GET /terms HTTP/1.1" 200 2048 "fixture-agent-17" "fixture-request-0017"',
+    renderLimit: 'ignored',
+  },
 ]);
 
 // 입력에는 있고 Loki에는 없어야 하는 값(양성 대조: 입력에 실제로 있는지 judge가 먼저 본다).
@@ -184,6 +210,57 @@ export function judgeAlloyPipeline(entries, fixtures = FIXTURES, sensitive = SEN
   return problems;
 }
 
+export const INGRESS_RATE_LIMIT_ALERT = 'IngressRenderRateLimited';
+export const INGRESS_ALERT_RULE_FILE = 'ingress-alerts.yml';
+
+// Loki rule 파일에서 한 alert의 `expr: |` block을 읽는다(runtime gate에는 YAML package가 없다). block 안 줄은 `expr:`보다 깊게
+// 들여 쓰고, 공통 들여쓰기를 뗀 값을 돌려준다.
+export function readLokiRuleExpression(source, alertName) {
+  const lines = source.split('\n');
+  const start = lines.findIndex((line) => line.trim() === `- alert: ${alertName}`);
+  if (start < 0) throw new Error(`no Loki rule ${alertName}`);
+  const alertIndent = lines[start].indexOf('-');
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    const indent = line.length - line.trimStart().length;
+    if (line.trim() !== '' && indent <= alertIndent) break;
+    if (line.trim() !== 'expr: |') continue;
+    const block = [];
+    for (let next = index + 1; next < lines.length; next += 1) {
+      const body = lines[next];
+      if (body.trim() !== '' && body.length - body.trimStart().length <= indent) break;
+      block.push(body);
+    }
+    const content = block.filter((body) => body.trim() !== '');
+    const common = Math.min(...content.map((body) => body.length - body.trimStart().length));
+    const expression = content
+      .map((body) => body.slice(common))
+      .join('\n')
+      .trim();
+    if (expression) return expression;
+    break;
+  }
+  throw new Error(`Loki rule ${alertName} has no expr block`);
+}
+
+// Loki instant query 결과(`/loki/api/v1/query`): fixture의 렌더 경로 429 줄 하나만 센 sample 하나여야 한다.
+export function judgeRuleEvaluation(payload) {
+  if (payload?.status !== 'success')
+    return [`the ingress rate limit rule did not evaluate: ${payload?.error ?? 'no result'}`];
+  if (payload.data?.resultType !== 'vector')
+    return [
+      `the ingress rate limit rule returned a ${payload.data?.resultType ?? 'missing'} result, expected a vector`,
+    ];
+  const result = payload.data.result ?? [];
+  if (result.length === 0) return ['the ingress rate limit rule counted no render path 429 line'];
+  if (result.length !== 1)
+    return [`the ingress rate limit rule returned ${result.length} samples, expected 1`];
+  const counted = Number(result[0].value?.[1]);
+  return counted === 1
+    ? []
+    : [`the ingress rate limit rule counted ${counted} render path 429 lines, expected 1`];
+}
+
 const TEST_CONFIG = `import.file "dormduri" {
   filename = "/etc/alloy/pipeline.alloy"
 }
@@ -241,8 +318,19 @@ async function retry(label, attempt, limitMilliseconds = 90_000) {
   throw new Error(`${label} did not finish${last ? `: ${last.message}` : ''}`);
 }
 
-// alloyDirectory·lokiConfig: 관측 설정 image에서 꺼낸 alloy 디렉터리와 loki.yml(host가 mount하는 그 내용).
-export async function runAlloyPipelineCheck({ alloyDirectory, lokiConfig, alloyImage, lokiImage }) {
+// alloyDirectory·lokiConfig: 관측 설정 image에서 꺼낸 alloy 디렉터리와 loki.yml(host가 mount하는 그 내용). 경보 rule은 같은 image의
+// loki/rules/ 아래 파일이다.
+export async function runAlloyPipelineCheck({
+  alloyDirectory,
+  lokiConfig,
+  alloyImage,
+  lokiImage,
+  lokiRuleFile = join(dirname(lokiConfig), 'rules', INGRESS_ALERT_RULE_FILE),
+}) {
+  const ruleExpression = readLokiRuleExpression(
+    readFileSync(lokiRuleFile, 'utf8'),
+    INGRESS_RATE_LIMIT_ALERT,
+  );
   const run = `${process.pid}-${Date.now()}`;
   const network = `dormduri-alloy-check-${run}`;
   const loki = `dormduri-alloy-check-loki-${run}`;
@@ -322,6 +410,20 @@ export async function runAlloyPipelineCheck({ alloyDirectory, lokiConfig, alloyI
       return found.length >= FIXTURES.length ? found : null;
     });
     const problems = judgeAlloyPipeline(entries);
+    // 경보 식을 ruler와 같은 식 그대로 지금 시각에 평가한다. fixture 줄은 모두 5분 창 안이다.
+    let evaluation;
+    await retry(
+      'ingress rate limit rule evaluation',
+      async () => {
+        const url = new URL(`${lokiUrl}/loki/api/v1/query`);
+        url.searchParams.set('query', ruleExpression);
+        url.searchParams.set('time', String(BigInt(Date.now()) * 1_000_000n));
+        evaluation = await (await fetch(url)).json();
+        return evaluation?.status !== 'success' || (evaluation.data?.result ?? []).length > 0;
+      },
+      30_000,
+    ).catch(() => undefined);
+    problems.push(...judgeRuleEvaluation(evaluation));
     const metrics = await (
       await fetch(`${alloyUrl}/api/v0/component/prometheus.exporter.unix.host/metrics`)
     ).text();
@@ -329,7 +431,7 @@ export async function runAlloyPipelineCheck({ alloyDirectory, lokiConfig, alloyI
       if (!metrics.includes(`${name}{`) && !metrics.includes(`${name} `))
         problems.push(`the host metrics path lacks ${name}`);
     }
-    return { problems, stored: entries.length };
+    return { problems, stored: entries.length, ruleSamples: evaluation?.data?.result ?? [] };
   } finally {
     docker(['rm', '-f', alloy, loki], { allowFailure: true });
     docker(['network', 'rm', network], { allowFailure: true });

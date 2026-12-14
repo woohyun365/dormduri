@@ -30,6 +30,11 @@ Public reading:
   file per endpoint, kind and version key, written as a temporary file then renamed in the same
   directory, `DORMDURI_LEGAL_LAST_SUCCESS_DIR`). The API answers from its database or from its
   in-memory versions; the Web does not tell them apart.
+- The same response of a request is not written again within 10 s of this Web process writing it
+  (`LEGAL_LAST_SUCCESS_REWRITE_INTERVAL_MS`, D-LC17), so a burst of page requests is not a burst of
+  file writes; the kept file's checked time can lag by up to 10 s. A different response, a clock
+  that moved back, or a file removed or replaced since is written at once. Every request still asks
+  the API.
 - An API `404 LEGAL_DOCUMENT_VERSION_NOT_FOUND` for a version address shows "no such version" and
   deletes that version's file. A malformed `?version=` shows the same without calling the API.
 - "No such version" answers HTTP 404 with that page in its server HTML (#1018). Next draws a page's
@@ -56,7 +61,11 @@ Public reading:
   `last-success`). The Web deploy smoke keeps a new Web only when both routes are marked
   `published` (`infra/user-host/ssm/deploy.sh`); the public screen (`src/screens/legal`) draws it.
 - Signup needs the active bundle from the API: without it the consent step blocks signup and offers
-  to load again. There is no Web copy of the version ids.
+  to load again. There is no Web copy of the version ids. Its BFF route passes the one client
+  address the public edge wrote on to the API (`x-forwarded-for`), as the re-consent route does,
+  because the API counts that route under its per-client limit.
+- `robots.txt` keeps crawlers off version addresses (`/privacy?version=`, `/terms?version=`); the
+  current `/privacy` and `/terms` stay open.
 
 Rules:
 

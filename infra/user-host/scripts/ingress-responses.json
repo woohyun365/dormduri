@@ -38,6 +38,17 @@
       "retryAfter": null
     },
     {
+      "id": "rate-limited",
+      "listener": "https",
+      "when": "rate-limited",
+      "paths": ["/", "/_next/image", "/privacy", "/terms"],
+      "request": "{paths}에 한 주소가 요청 한도(초당·동시)를 넘김",
+      "status": 429,
+      "form": "page",
+      "page": "too-many-requests.html",
+      "retryAfter": "10"
+    },
+    {
       "id": "coming-soon",
       "listener": "https",
       "when": "segment-path",

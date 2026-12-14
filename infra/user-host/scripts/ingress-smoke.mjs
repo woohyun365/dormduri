@@ -36,6 +36,7 @@ export const PAGE_FILES = Object.freeze({
   maintenance: 'maintenance.html',
   unavailable: 'unavailable.html',
   notFound: 'not-found.html',
+  tooManyRequests: 'too-many-requests.html',
 });
 export function readPageTitles(repoRoot = defaultRepoRoot) {
   return Object.freeze(
@@ -72,8 +73,8 @@ export const LOG_PROBE_REFERER = 'https://referer.invalid/from?token=probe';
 // sameAs: Web이 그 경로와 같은 page를 내야 한다(stub Web은 받은 URI를 X-Stub-Uri로 돌려준다).
 const web = (sameAs) => ({ status: 200, web: true, ...(sameAs ? { sameAs } : {}) });
 
-// 경로별 기대값. mode: serving(Web 응답), web-down(Web 무응답), maintenance(점검 flag). 기대값은 원본 표(ingress-responses.json)
-// 행과 ingress-responses.test.mjs가 대조한다.
+// 경로별 기대값. mode: serving(Web 응답), rate-limit(한 주소가 렌더 경로 요청 한도를 넘김), web-down(Web 무응답),
+// maintenance(점검 flag). 기대값은 원본 표(ingress-responses.json) 행과 ingress-responses.test.mjs가 대조한다.
 export const INGRESS_SMOKE_CASES = Object.freeze([
   ...['/', '/terms'].map((path) => ({ mode: 'serving', path, expect: web() })),
   { mode: 'serving', path: '/privacy', headers: { Referer: LOG_PROBE_REFERER }, expect: web() },
@@ -141,6 +142,22 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
   },
   { mode: 'serving', scheme: 'http', host: 'unknown.invalid', path: '/', expect: { closed: true } },
   { mode: 'serving', scheme: 'tls', host: 'unknown.invalid', path: '/', expect: { closed: true } },
+  // burst: 429가 나올 때까지 같은 주소에서 차례로 보낸다(burstUntilLimited). 받은 수가 한도 값의 범위인지도 본다(checkBurst).
+  // 실제 Web image에는 수백 번 렌더를 시키지 않도록 stub에서만 본다.
+  {
+    mode: 'rate-limit',
+    path: '/privacy',
+    burst: true,
+    expect: page(PAGE_TITLES.tooManyRequests, 429, '10'),
+    stubOnly: true,
+  },
+  // 렌더 경로 한도에 걸린 주소도 정적 경로는 그대로 Web에서 받는다.
+  ...['/_next/static/chunks/app.js', '/robots.txt'].map((path) => ({
+    mode: 'rate-limit',
+    path,
+    expect: web(),
+    stubOnly: true,
+  })),
   ...['/', '/privacy'].map((path) => ({
     mode: 'web-down',
     path,
@@ -241,6 +258,56 @@ export function checkResponse(testCase, response, { previousTitleForm = false } 
     }
   }
   return problems;
+}
+
+// 렌더 경로 요청 한도(D-LC17)의 값. 원본은 ingress 설정이고, smoke는 burst 판정 범위를 그 값으로 정한다.
+export function readRenderLimit(repoRoot = defaultRepoRoot) {
+  const ingress = (path) =>
+    readFileSync(resolve(repoRoot, 'infra/user-host/ingress', path), 'utf8');
+  const rate =
+    /^limit_req_zone \$binary_remote_addr zone=dormduri_rendered:\S+ rate=(\d+)r\/s;$/mu.exec(
+      ingress('conf.d/dormduri.conf'),
+    );
+  const burst = /^limit_req zone=dormduri_rendered burst=(\d+) nodelay;$/mu.exec(
+    ingress('snippets/limit-rendered.conf'),
+  );
+  if (!rate || !burst) throw new Error('the render limit values are not in the ingress config');
+  return { ratePerSecond: Number(rate[1]), burst: Number(burst[1]) };
+}
+// burst를 보내기 전·뒤에 기다리는 시간: 앞 요청이 채운 칸이 모두 빌 때까지(burst ÷ 초당 수)에 1초를 더한다. ingress-config
+// test가 이 값이 설정 값의 비우는 시간보다 긴지 본다.
+export const RENDER_LIMIT_DRAIN_MS = 11_000;
+// 429가 이 수 안에 나오지 않으면 한도가 없는 것으로 본다.
+export const RENDER_BURST_MAX_REQUESTS = 400;
+
+// 같은 주소에서 차례로 보내 처음 429가 나오면 멈춘다. 200이 아닌 다른 응답도 멈춘다.
+async function burstUntilLimited(testCase, ports) {
+  const started = performance.now();
+  let accepted = 0;
+  let response = null;
+  for (let sent = 0; sent < RENDER_BURST_MAX_REQUESTS; sent += 1) {
+    response = await request({ ...testCase, ports });
+    if (response.closed || response.status !== 200) break;
+    accepted += 1;
+  }
+  return {
+    response,
+    limited: response?.status === 429,
+    accepted,
+    elapsedMs: Math.round(performance.now() - started),
+  };
+}
+
+// nginx는 첫 요청과 burst만큼을 바로 받고, 그동안 지난 시간만큼 초당 수로 칸을 비운다. 그래서 429 전 받은 수는 burst + 1 이상,
+// burst + 1 + 지난 시간의 몫(반올림 여유 2) 이하다.
+export function checkBurst({ limited, accepted, elapsedMs }, limit) {
+  if (!limited) return [`no 429 after ${accepted} accepted requests`];
+  const least = limit.burst + 1;
+  const most = least + Math.floor((elapsedMs * limit.ratePerSecond) / 1000) + 2;
+  if (accepted < least) return [`429 after ${accepted} accepted requests, fewer than ${least}`];
+  if (accepted > most)
+    return [`429 after ${accepted} accepted requests in ${elapsedMs} ms, more than ${most}`];
+  return [];
 }
 
 function docker(args, { allowFailure = false, input } = {}) {
@@ -807,7 +874,15 @@ export async function runIngressSmoke({
     await waitForIngress(ports);
     if (webImage) await waitForWeb(ports);
 
-    for (const mode of ['serving', 'web-down', 'maintenance']) {
+    let burstSent = false;
+    for (const mode of ['serving', 'rate-limit', 'web-down', 'maintenance']) {
+      const cases = INGRESS_SMOKE_CASES.filter(
+        (item) => item.mode === mode && !(item.stubOnly && webImage),
+      );
+      if (!cases.length) continue;
+      // 앞 mode의 렌더 경로 요청이 채운 칸이 빈 뒤에 burst를 보내고, burst가 채운 칸이 빈 뒤에 다음 mode로 간다.
+      if (mode === 'rate-limit' || burstSent) await sleep(RENDER_LIMIT_DRAIN_MS);
+      burstSent = mode === 'rate-limit';
       if (mode === 'web-down') docker(['stop', '--timeout', '5', names.web]);
       if (mode === 'maintenance') {
         writeFileSync(join(directories.mode, 'maintenance'), '');
@@ -815,10 +890,13 @@ export async function runIngressSmoke({
       }
       if (mode === 'serving' && !webImage)
         rows.push(...(await privateListenerChecks({ names, directories, nginxImage })));
-      for (const testCase of INGRESS_SMOKE_CASES.filter((item) => item.mode === mode)) {
-        if (testCase.stubOnly && webImage) continue;
-        const response = await request({ ...testCase, ports });
-        const problems = checkResponse(testCase, response);
+      for (const testCase of cases) {
+        const burst = testCase.burst ? await burstUntilLimited(testCase, ports) : null;
+        const response = burst ? burst.response : await request({ ...testCase, ports });
+        const problems = [
+          ...checkResponse(testCase, response),
+          ...(burst ? checkBurst(burst, burst.limited ? readRenderLimit(repoRoot) : null) : []),
+        ];
         rows.push({
           mode,
           scheme: testCase.scheme ?? 'https',
@@ -832,6 +910,7 @@ export async function runIngressSmoke({
           cacheControl: response.headers?.['cache-control'] ?? null,
           location: response.headers?.location ?? null,
           ...(testCase.expect.sameAs ? { sameAs: testCase.expect.sameAs } : {}),
+          ...(burst ? { burst: { accepted: burst.accepted, elapsedMs: burst.elapsedMs } } : {}),
           pass: problems.length === 0,
           problems,
         });
@@ -896,7 +975,7 @@ export function renderMarkdownTable(result) {
   ];
   for (const row of result.rows) {
     lines.push(
-      `| ${[row.mode, row.scheme, row.host ?? '—', row.method, row.path, row.status, row.title, row.retryAfter, row.xRobotsTag, row.cacheControl, row.location].map(cell).join(' | ')} | ${row.pass ? 'PASS' : `FAIL ${cell((row.problems ?? []).join('; '))}`} |`,
+      `| ${[row.mode, row.scheme, row.host ?? '—', row.method, row.burst ? `${row.path} (burst: ${row.burst.accepted} accepted, ${row.burst.elapsedMs} ms)` : row.path, row.status, row.title, row.retryAfter, row.xRobotsTag, row.cacheControl, row.location].map(cell).join(' | ')} | ${row.pass ? 'PASS' : `FAIL ${cell((row.problems ?? []).join('; '))}`} |`,
     );
   }
   return `${lines.join('\n')}\n`;

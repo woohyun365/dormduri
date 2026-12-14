@@ -21,9 +21,9 @@ import { recordServerOperationalEvent } from '@/observability/operational/server
 import type { LegalLoadResult } from '../model/legal-document.types';
 import { readLegalPublicResponse } from './legal-document.api';
 import {
+  keepLegalLastSuccess,
   readLegalLastSuccess,
   removeLegalLastSuccess,
-  writeLegalLastSuccess,
   type LegalLastSuccessKey,
 } from './legal-last-success.store';
 
@@ -132,7 +132,7 @@ async function loadPublicReading<T>(input: {
   }
   if (outcome.kind === 'ok') {
     try {
-      await writeLegalLastSuccess(
+      await keepLegalLastSuccess(
         input.key,
         outcome.data,
         (input.options.now ?? (() => new Date()))(),

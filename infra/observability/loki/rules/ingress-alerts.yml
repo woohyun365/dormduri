@@ -1,0 +1,18 @@
+groups:
+  - name: dormduri-ingress-render-limit
+    interval: 1m
+    rules:
+      # 한 주소가 렌더 경로 요청 한도(infra/user-host/README.md '렌더 경로 요청 한도')를 넘겨 ingress가 429로 끝낸 요청.
+      # 접속 log 행의 경로와 status만 읽고 client 주소는 보지 않는다. 정적 경로 429·렌더 경로 200은 세지 않는다
+      # (infra/observability/scripts/production/alloy-pipeline.mjs가 fixture 행으로 Loki에서 평가한다). Loki label filter의 `=~`는
+      # 앞뒤를 고정하지 않아 `/`가 모든 경로에 맞으므로 경로 목록을 `^(...)$`로 고정한다. 접속 log 경로에는 query string이 없다.
+      - alert: IngressRenderRateLimited
+        expr: |
+          sum(count_over_time({service="ingress"} | regexp `"[A-Z]+ (?P<path>\S+) [^"]*" (?P<status>\d{3}) ` | status="429" | path=~"^(/|/privacy|/terms|/_next/image)$" [5m])) > 0
+        for: 10m
+        labels:
+          severity: warning
+          service: ingress
+        annotations:
+          summary: 렌더 경로 요청 한도에 걸린 ingress 429가 10분 동안 이어집니다.
+          runbook: infra/observability/runbooks/ingress-rate-limit.md

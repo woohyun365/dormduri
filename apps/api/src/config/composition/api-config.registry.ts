@@ -14,6 +14,8 @@ import chatRealtimeConfig, {
   readChatRealtimeProxyProfile,
 } from '../../chat/realtime/chat-realtime.config.js';
 import { realtimeEnvKeys, realtimeEnvSchema } from '../../chat/realtime/chat-realtime.env.js';
+import legalConfig from '../../legal/config/legal.config.js';
+import { legalEnvKeys, legalEnvSchema } from '../../legal/config/legal.env.js';
 import lifecycleConfig from '../../lifecycle/config/lifecycle.config.js';
 import { lifecycleEnvKeys, lifecycleEnvSchema } from '../../lifecycle/config/lifecycle.env.js';
 import { databaseEnvKeys, databaseEnvSchema } from '../../platform/database/database.env.js';
@@ -89,6 +91,12 @@ export const API_CONFIG_SLICES = [
     factory: chatRealtimeConfig,
     schema: realtimeEnvSchema,
     envKeys: realtimeEnvKeys,
+  }),
+  defineApiConfigSlice({
+    owner: 'legal',
+    factory: legalConfig,
+    schema: legalEnvSchema,
+    envKeys: legalEnvKeys,
   }),
   defineApiConfigSlice({
     owner: 'lifecycle',
