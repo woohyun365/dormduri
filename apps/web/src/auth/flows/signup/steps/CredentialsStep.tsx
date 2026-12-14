@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { validatePasswordStructure } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 import { useFocusRequests } from '@/auth/hooks';
-import { validatePasswordConfirm } from '@/auth/model/authFormValidation';
+import { validatePasswordConfirm } from '@/screens/ui/model/passwordConfirm';
 import { SignupCredentialsStep, type SignupCredentialsField } from '@/screens/auth/signup';
 import type { SignupFlow } from '../hooks/useSignupFlow';
 import { useSignupNicknameValidation } from '../hooks/useSignupNicknameValidation';

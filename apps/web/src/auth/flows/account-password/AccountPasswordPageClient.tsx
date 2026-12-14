@@ -12,7 +12,7 @@ import {
   useSignedInPage,
   useSubmitWait,
 } from '@/auth/hooks';
-import { validatePasswordConfirm } from '@/auth/model/authFormValidation';
+import { validatePasswordConfirm } from '@/screens/ui/model/passwordConfirm';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import {
   PasswordChangeScreen,
