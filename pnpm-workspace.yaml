@@ -71,7 +71,7 @@ overrides:
   '@sentry/bundler-plugins>webpack': '-'
 
 catalog:
-  '@types/node': 26.6.11
+  '@types/node': 26.6.12
   '@eslint/js': 10.0.1
   '@playwright/test': 1.65.2
   '@sentry/cli': 4.8.0

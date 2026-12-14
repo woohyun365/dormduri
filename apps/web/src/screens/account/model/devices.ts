@@ -67,3 +67,20 @@ export function mapDeviceLogoutRefusal(refusal: AccountRefusal): DeviceLogoutFai
   }
   return { kind: 'server' };
 }
+
+/** This member's devices other than the one in use: what '다른 기기 모두 로그아웃' would end. */
+export function countOtherDevices(devices: readonly AuthSessionDevice[]): number {
+  return devices.filter((device) => !device.current).length;
+}
+
+/**
+ * Where ending every other device leaves the member when it was refused: at the login screen or the reconsent screen,
+ * or on the list for another try. No device of the list can be gone for it, as it names none.
+ */
+export type OthersLogoutFailure = Exclude<DeviceLogoutFailure, { readonly kind: 'gone' }>;
+
+export function mapOthersLogoutRefusal(refusal: AccountRefusal): OthersLogoutFailure {
+  if (isReconsentRefusal(refusal)) return { kind: 'reconsent' };
+  if (isSignedOutRefusal(refusal)) return { kind: 'signed-out' };
+  return { kind: 'server' };
+}

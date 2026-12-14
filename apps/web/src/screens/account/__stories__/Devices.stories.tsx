@@ -45,7 +45,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '로그인한 기기(`/account/devices`, 골격 K). 이 기기를 먼저, 다른 기기는 마지막 사용 순으로 두고 종류와 한국 시간 마지막 사용을 적습니다. 다른 기기는 그 행에서 묻고(취소·빨간 로그아웃) 로그아웃합니다. 이 기기는 로그아웃으로 끝내므로 단추가 없습니다.',
+          "로그인한 기기(`/account/devices`, 골격 K). 이 기기를 먼저, 다른 기기는 마지막 사용 순으로 두고 종류와 한국 시간 마지막 사용을 적습니다. 다른 기기는 그 행에서 묻고(취소·빨간 로그아웃) 로그아웃합니다. 이 기기는 로그아웃으로 끝내므로 단추가 없습니다. 다른 기기가 있으면 목록 아래 '다른 기기 모두 로그아웃'이 있고, 같은 꼴로 몇 대인지 물은 뒤 한 번에 끝내고 끝낸 수를 알립니다.",
       },
     },
   },
@@ -54,12 +54,15 @@ const meta = {
     now: new Date('2026-12-10T12:00:00+09:00'),
     confirming: null,
     ending: null,
+    othersQuestion: 'closed',
     notice: null,
     focus: null,
     onAsk: fn(),
     onCancel: fn(),
     onConfirm: fn(),
     onRetry: fn(),
+    onAskOthers: fn(),
+    onConfirmOthers: fn(),
     palette: 'dark',
   },
   argTypes: { palette: { control: 'radio', options: ['auto', 'dark', 'light'] } },
@@ -86,6 +89,32 @@ export const Failed: Story = { name: '로그아웃 실패', args: { notice: { ki
 export const OnlyThis: Story = {
   name: '이 기기만',
   args: { list: { status: 'ready', devices: devices.slice(0, 1) } },
+};
+export const OthersConfirm: Story = {
+  name: '모두 로그아웃 확인',
+  args: { othersQuestion: 'asking' },
+};
+export const OthersEnding: Story = {
+  name: '모두 로그아웃 중',
+  args: { othersQuestion: 'ending' },
+};
+export const OthersEnded: Story = {
+  name: '모두 로그아웃함',
+  args: {
+    list: { status: 'ready', devices: devices.slice(0, 1) },
+    notice: { kind: 'ended-others', count: 2 },
+  },
+};
+export const OthersNoneLeft: Story = {
+  name: '모두 로그아웃함 · 남은 기기 없었음',
+  args: {
+    list: { status: 'ready', devices: devices.slice(0, 1) },
+    notice: { kind: 'ended-others', count: 0 },
+  },
+};
+export const OthersConfirmLight: Story = {
+  name: '모두 로그아웃 확인 · light',
+  args: { othersQuestion: 'asking', palette: 'light' },
 };
 export const Loading: Story = { name: '불러오는 중', args: { list: { status: 'loading' } } };
 export const Unavailable: Story = {
