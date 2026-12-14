@@ -1,9 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import { deleteCopy } from '@/screens/account/model/deleteCopy';
+import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 
 // The account frame's layout across the screens a signed-in member moves between (Owner 2026-12-14 visual
 // review): the logo of the bar on top stays where it is from the arrival screen and the screen after leaving to the
 // account pages at every width, the arrival screen's revision band keeps each line on one line from lg, and on a
-// laptop's short screen the leave button, off in the season, is on the first screen. No class name is pinned.
+// laptop's short screen the leave button, off in the season, is on the first screen. No class name or markup inside a
+// line is pinned: a line is a paragraph of the band, and one line tall holds its words and its link together.
 async function openStory(page: Page, id: string) {
   await page.goto(`/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
   await expect(page.locator('body')).toHaveClass(/sb-show-main/);
@@ -53,24 +56,17 @@ for (const viewport of [
   test(`each revision band line fits on one line at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await openStory(page, 'account-page-arrival--revision-notice');
-    const lines = page.getByRole('complementary', { name: '개정 예고' }).locator('p');
+    const lines = page
+      .getByRole('complementary', { name: revisionNoticeCopy.regionLabel })
+      .getByRole('paragraph');
     await expect(lines).not.toHaveCount(0);
-    const tops = await lines.evaluateAll((elements) =>
-      elements.map((line) => ({
-        words: Math.round(line.querySelector('span')!.getBoundingClientRect().top),
-        link: Math.round(line.querySelector('a')!.getBoundingClientRect().top),
-        height: Math.round(line.getBoundingClientRect().height),
-        lineHeight: Number.parseFloat(getComputedStyle(line).lineHeight),
-      })),
-    );
-    for (const [index, line] of tops.entries()) {
-      expect(
-        Math.abs(line.link - line.words),
-        `line ${index + 1}: link beside the words`,
-      ).toBeLessThanOrEqual(4);
-      expect(line.height, `line ${index + 1}: one line`).toBeLessThanOrEqual(
-        Math.ceil(line.lineHeight) + 1,
-      );
+    for (const [index, line] of (await lines.all()).entries()) {
+      await expect(line.getByRole('link'), `line ${index + 1}: its link`).toHaveCount(1);
+      const { height, lineHeight } = await line.evaluate((element) => ({
+        height: Math.round(element.getBoundingClientRect().height),
+        lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
+      }));
+      expect(height, `line ${index + 1}: one line`).toBeLessThanOrEqual(Math.ceil(lineHeight) + 1);
     }
   });
 }
@@ -84,7 +80,7 @@ for (const viewport of [
   }) => {
     await page.setViewportSize(viewport);
     await openStory(page, 'account-page-delete--season-blocked');
-    const button = page.getByRole('button', { name: '탈퇴하기' });
+    const button = page.getByRole('button', { name: deleteCopy.submit });
     await expect(button).toBeDisabled();
     const box = await button.boundingBox();
     expect(box).not.toBeNull();
