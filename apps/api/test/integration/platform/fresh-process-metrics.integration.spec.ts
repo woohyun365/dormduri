@@ -26,4 +26,24 @@ describe('Fresh API process metrics', () => {
     );
     expect(missing).toEqual([]);
   });
+
+  // The account journey dashboard shows 0 for a step nobody has taken yet, the password change code steps included
+  // (D-PO7): a new process adds every series of the product journey counter at 0.
+  it('adds every account journey series at 0 before any request', async () => {
+    const response = await request(suite.app.getHttpServer() as Parameters<typeof request>[0]).get(
+      '/internal/metrics',
+    );
+    expect(response.status).toBe(200);
+
+    const samples = response.text
+      .split('\n')
+      .filter((line) => line.startsWith('api_auth_journey_steps_total{'));
+    expect(samples).toHaveLength(20);
+    expect(samples.filter((line) => !line.endsWith(' 0'))).toEqual([]);
+    expect(
+      samples.filter(
+        (line) => line.includes('flow="password_change"') && line.includes('step="code_verify"'),
+      ),
+    ).toHaveLength(1);
+  });
 });

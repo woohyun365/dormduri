@@ -53,6 +53,7 @@ const authAlertsWithRuleTests = [
 
 const forbiddenLabels = ['email', 'ip', 'requestId', 'sessionId', 'threadId', 'token', 'userId'];
 const trackedPrometheusQueryMetricFamilies = [
+  'api_auth_journey_steps_total',
   'api_auth_login_attempts_total',
   'api_auth_login_password_verify_duration_seconds_bucket',
   'api_auth_login_password_verify_in_flight',

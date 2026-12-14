@@ -11,6 +11,7 @@ import { AuthSessionService } from '../sessions/auth-session.service.js';
 import { RevokeUserSessionsCommand } from '../sessions/revoke-user-sessions.command.js';
 import { AuthVerificationService } from '../verification/auth-verification.service.js';
 import { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.service.js';
+import { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
 
 // RevokeUserSessionsCommand is the user API command the back office user operations call to end every
 // session of one member.
@@ -32,6 +33,7 @@ export const AUTH_REGISTRATION_EXPORTS = [
   AuthPasswordPolicyService,
   AuthSecurityEventService,
   AuthCredentialMetricsService,
+  AuthJourneyMetricsService,
 ];
 
 // The auth mail outbox the lifecycle sweep (an assembly root) hands to the legal revision notice, which
