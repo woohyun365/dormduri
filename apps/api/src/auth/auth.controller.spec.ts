@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpException, RequestMethod } from '@nestjs/common';
+import type { AuthenticatedUserContext } from './application/auth-actor-context.types.js';
 import { AuthController } from './auth.controller.js';
 import { AUTH_LOGIN_THROTTLE_ENABLED_METADATA } from './login-attempts/network-throttle/auth-login-throttle.decorator.js';
 
@@ -257,7 +258,12 @@ describe('AuthController', () => {
 
   it('revokeOtherDevices route는 POST /auth/sessions/revoke-others로 200을 내고 actor와 요청 정보를 service로 전달한다', async () => {
     authService.revokeOtherDevices.mockResolvedValue({ success: true, revokedCount: 2 });
-    const authUser = { id: 'user-1', sessionId: 'session-1', gender: 'M', campus: 'CHUNCHEON' };
+    const authUser: AuthenticatedUserContext = {
+      id: 'user-1',
+      sessionId: 'session-1',
+      gender: 'M',
+      campus: 'CHUNCHEON',
+    };
 
     const handler = getAuthControllerHandler('revokeOtherDevices');
 
