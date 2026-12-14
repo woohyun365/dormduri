@@ -1,8 +1,8 @@
 # BE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-07
-**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07)
+**확인일**: 2026-12-14
+**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 공유 domain data-access library, 2026-12-14)
 **근거**: [API 모듈 경계](../../../apps/api/README.md#9-모듈-경계), [platform/http](../../../apps/api/src/platform/http/README.md), [백오피스 API](../../../apps/backoffice-api/README.md), [platform/observability](../../../apps/api/src/platform/observability/README.md), [Domain/SWE/Web/BE pack](../../development/agent-workflows/domain/swe-web/be.md)
 
 `Domain/SWE/Web/BE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -21,17 +21,29 @@ module 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/R
   (`platform`·`audit`·`access-control/roles`·`admin-identity`·`access-control`·`legal`)이고 의존은 이 순서의 한 방향이다. 예외는
   다른 module을 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산
   (`access-control/permissions.ts`)이고 모든 module의 controller와 session이 쓴다. 사용자 API code는 import하지 않는다(ESLint
-  `no-restricted-imports`)
+  `no-restricted-imports`). 두 API가 함께 쓰는 server code는 domain data-access library(`packages/<domain>/data-access`,
+  `@repo/<domain>-data-access`. 이름·tag·의존 표와 검사는 infra 결정 `infra.arch.code-unit`)에 둔다. library 함수는 framework 없이
+  `@repo/database`의 transaction client를 첫 인자로 받고, 여러 domain을 묶는 운영자 조치는 app command가 한 transaction에서 ① 백오피스
+  감사 행 ② domain 함수(감사 사건 id를 actor로 받음) ③ 다른 domain writer 순서로 조립한다. 감사 기록이 실패하면 모두 rollback되고
+  library는 백오피스 감사 code를 import하지 않는다
 - 근거: 관리자 계정·session·감사가 사용자 API image와 session 경계에서 떨어져 사용자 API process가 뚫려도 관리자 기록에 닿지 않는다.
   역할 부여 행은 초대 등록(bootstrap)과 승인 결과가 함께 바꾸므로 한 store(`access-control/roles`)가 소유해 identity와 access-control의
-  순환을 끊었다. Module을 다시 나누는 비용은 크지만 DB·계약 package는 그대로 둔다
+  순환을 끊었다. Module을 다시 나누는 비용은 크지만 DB·계약 package는 그대로 둔다. 운영자 조치가 사용자 domain table을 같은
+  transaction에서 바꾸므로 domain 쓰기 규칙을 library 하나에 두어 두 app에 복제하지 않고, 사용자 table 권한은 백오피스 DB role의 호출부
+  단위 grant가 지킨다
 - 기각한 대안: 사용자 API에 admin module(user·admin code가 한 image와 session 경계를 나눔), 화면·진입점 단위 owner(같은 승인·감사 규칙이
-  진입점마다 복제됨), 사용자 API code import로 재사용(두 app의 배포·권한 경계가 섞임)
+  진입점마다 복제됨), 사용자 API code import로 재사용(두 app의 배포·권한 경계가 섞임), domain data-access library끼리 import(domain
+  사이 결합·순환), 순수 규칙만 공유하고 쓰기는 app마다 둠(쓰기 규칙이 두 app에 복제됨), DB 명령 table이나 두 host 사이 내부 API(같은
+  transaction으로 묶을 수 없고 새 인증 경로가 생김)
 - 이전 선택: 2026-11-12 기능 module 다섯(`platform`부터 `access-control`까지). 바꾼 이유: 공개 법적 문서의 초안·승인이 같은 업무
   capability 단위의 `legal` module로 들어가 승인 요청 table과 역할·감사 module을 쓰고, 사용자 API의 공개 열람과는 DB의 판 table만
   함께 씀(재검토 조건 "백오피스 기능이 legal·RRPD 열람으로 늘 때"). 출처 #1000, Owner 확인 2026-11-25
-- 재검토 조건: 두 API가 함께 쓸 server code가 생길 때(공유 server package), 백오피스 기능이 RRPD 열람으로 늘 때
-- 출처: #958, #1000, Owner 확인 2026-11-04·2026-11-12·2026-11-25
+- 이전 선택: 2026-11-25 두 API는 DB·계약 package만 함께 쓰고 공유 server code는 없음. 바꾼 이유: 문의 답변·신고 결정·제재 같은 운영자
+  조치가 사용자 domain table에 감사와 같은 transaction으로 써야 해 재검토 조건 "두 API가 함께 쓸 server code가 생길 때"에 닿았다.
+  출처 #1243, Owner 확인 2026-12-14
+- 재검토 조건: 같은 조립 순서가 세 app 넘게 반복될 때(feature library 후보), Prisma가 아닌 저장소가 생길 때, 백오피스 기능이 RRPD
+  열람으로 늘 때
+- 출처: #958, #1000, #1243, Owner 확인 2026-11-04·2026-11-12·2026-11-25·2026-12-14
 - pack 결정: [be.domain.owner-unit](../../development/agent-workflows/domain/swe-web/be.md#bedomainowner-unit)
 
 #### be.domain.owner-unit/user-account
