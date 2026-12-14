@@ -30,6 +30,8 @@ interface KindSnapshot {
 interface DatabaseRead {
   readonly result: Promise<Map<LegalDocumentKind, KindSnapshot>>;
   readonly progress: { step: ReadStep };
+  /** `performance.now()` when the read misses its limit: every request that waits on it gives it up then. */
+  readonly deadlineMs: number;
 }
 
 export interface LegalPublishedRead {
@@ -51,8 +53,9 @@ export interface LegalPublishedRead {
  * Every rendered public page reads here, so a burst of requests would be a burst of database reads (D-LC17). For a
  * short window after a database read (`LEGAL_PUBLIC_READ_REUSE_WINDOW_MS`, 0 turns it off) readings of the same kinds
  * answer from that read (source `reused`), and readings that arrive while a database read of the same kinds is under
- * way wait on it. The window never reaches past the next 00:00 KST after the database time, when a version can take
- * effect, so a version still takes effect on time; a newly approved or withdrawn version shows at most a window late.
+ * way wait on it until that read's limit, counted from its start; a reading that arrives after the limit starts a new
+ * read. The window never reaches past the next 00:00 KST after the database time, when a version can take effect, so a
+ * version still takes effect on time; a newly approved or withdrawn version shows at most a window late.
  */
 type ReadStep = 'database_time' | 'published_versions' | 'version_rows';
 
@@ -118,13 +121,13 @@ export class LegalPublishedVersionReader {
     const databaseRead = this.databaseReadOf(kinds);
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      // A read that misses the limit is given up; its late result is not used by this request.
+      // A read that misses its limit is given up by every request waiting on it; its late result is not used.
       fresh = await Promise.race([
         databaseRead.result,
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(
             () => reject(new LegalDatabaseReadTimeout()),
-            LEGAL_DATABASE_READ_TIMEOUT_MS,
+            Math.max(0, Math.ceil(databaseRead.deadlineMs - performance.now())),
           );
         }),
       ]);
@@ -181,18 +184,22 @@ export class LegalPublishedVersionReader {
     return held;
   }
 
-  /** The database read of these kinds under way, or a new one. Without a reuse window every request reads alone. */
+  /**
+   * The database read of these kinds under way and inside its limit, or a new one. Without a reuse window every request
+   * reads alone. A read past its limit is not joined, so a read that never settles does not hold later requests.
+   */
   private databaseReadOf(kinds: readonly LegalDocumentKind[]): DatabaseRead {
     const start = (): DatabaseRead => {
       const progress: { step: ReadStep } = { step: 'database_time' };
-      return { result: this.readFromDatabase(kinds, progress), progress };
+      const deadlineMs = performance.now() + LEGAL_DATABASE_READ_TIMEOUT_MS;
+      return { result: this.readFromDatabase(kinds, progress), progress, deadlineMs };
     };
     if (this.reuseWindowMs <= 0) {
       return start();
     }
     const key = [...kinds].sort().join(',');
     const underWay = this.databaseReads.get(key);
-    if (underWay) {
+    if (underWay && performance.now() < underWay.deadlineMs) {
       return underWay;
     }
     const databaseRead = start();
@@ -211,10 +218,11 @@ export class LegalPublishedVersionReader {
     progress: { step: ReadStep },
   ): Promise<Map<LegalDocumentKind, KindSnapshot>> {
     const databaseNow = await this.repository.getDatabaseNow();
+    // The monotonic time of the database time, so the reader's clock does not lag by the version query.
+    const monotonicMs = performance.now();
     progress.step = 'published_versions';
     const records = await this.repository.listPublishedVersions(kinds, databaseNow);
     progress.step = 'version_rows';
-    const monotonicMs = performance.now();
     // The window ends at the next 00:00 KST on the reader's clock (database time plus monotonic time since).
     const reuseUntilMs =
       monotonicMs +

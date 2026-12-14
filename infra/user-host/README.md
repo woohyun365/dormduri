@@ -117,7 +117,9 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   location마다 그 snippet이 `proxy-web.conf` 앞에 있는지 보므로, 렌더 경로를 새로 열면 그 location도 snippet을 include해야
   test가 통과한다.
 - 거절은 nginx error 등급이라 error log(alert 이상)에 남지 않는다. 접속 log의 렌더 경로 429 행을 Loki 경보
-  `IngressRenderRateLimited`가 센다(runbook [`ingress-rate-limit.md`](../observability/runbooks/ingress-rate-limit.md)).
+  `IngressRenderRateLimited`가 센다(runbook [`ingress-rate-limit.md`](../observability/runbooks/ingress-rate-limit.md)). 경보 식의
+  경로 목록은 한도를 include한 location과 같아야 하고 Alloy fixture 시험(`alloy-pipeline.test.mjs`)이 둘을 대조하므로, 렌더 경로를
+  새로 열면 경보 식에도 그 경로를 더한다.
 - Host에서 부르는 smoke와 외부 smoke는 한 주소로 보이므로 렌더 경로 요청을 적게 둔다. Ingress image smoke는 stub Web 뒤에서
   한 주소가 burst를 넘기면 안내 화면으로 끝나고 정적 경로는 그대로인지 보며, 그 앞뒤로 한도 칸이 빌 때까지 기다린다.
 - 다시 볼 때: Web을 여러 instance로 늘릴 때, 공개 DNS에 AAAA를 더할 때(IPv6 주소 묶음), 부하 측정이나 Auth 열기에서 정상

@@ -72,12 +72,20 @@ export async function writeLegalLastSuccess<T>(
   checkedAt: Date,
   options: LegalLastSuccessStoreOptions = {},
 ): Promise<void> {
-  const target = filePathOf(key, options);
+  await writeOver(filePathOf(key, options), response, checkedAt);
+}
+
+/** {@link writeLegalLastSuccess} to a path; returns the identity ({@link fileIdentityOf}) of the file it put there. */
+async function writeOver<T>(target: string, response: T, checkedAt: Date): Promise<string | null> {
   const temporary = `${target}.${randomUUID()}.tmp`;
   const body = JSON.stringify({ checkedAt: checkedAt.toISOString(), response });
   try {
     await writeFile(/* turbopackIgnore: true */ temporary, body, { encoding: 'utf8', mode: 0o600 });
+    // Taken before the rename, which keeps the inode, modification time and size: a write to the same name that
+    // finishes in between cannot lend its file to this one.
+    const written = await fileIdentityOf(temporary);
     await rename(/* turbopackIgnore: true */ temporary, target);
+    return written;
   } catch (error) {
     await rm(/* turbopackIgnore: true */ temporary, { force: true }).catch(() => undefined);
     throw error;
@@ -137,8 +145,7 @@ export async function keepLegalLastSuccess<T>(
       return;
     }
   }
-  await writeLegalLastSuccess(key, response, checkedAt, options);
-  const file = await fileIdentityOf(target);
+  const file = await writeOver(target, response, checkedAt);
   if (file !== null) lastWrites.set(target, { digest, writtenAtMs: at, file });
 }
 

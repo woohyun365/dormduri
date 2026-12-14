@@ -45,6 +45,7 @@ function createReading(databaseStart: Date) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -142,6 +143,64 @@ describe('LegalPublishedVersionReader reuse window', () => {
     expect(reading.repository.getDatabaseNow).toHaveBeenCalledTimes(3);
   });
 
+  // The 1.5 s limit is the read's, as without a window: a request that joins a read late waits only for the rest of it,
+  // and a result that comes after the limit is answered to no request.
+  it('gives up a database read at its limit, counted from its start, for every request waiting on it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const reading = createReading(kst('2026-12-14T15:00:00.000'));
+    const reader = reading.readerWith(WINDOW_MS);
+    await reader.read([PRIVACY], 'page');
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    let release: (() => void) | undefined;
+    reading.repository.getDatabaseNow.mockImplementationOnce(
+      () =>
+        new Promise<Date>((resolve) => {
+          release = () => resolve(kst('2026-12-14T15:00:05.000'));
+        }),
+    );
+    reading.at(WINDOW_MS);
+    const first = reader.read([PRIVACY], 'page');
+    reading.at(WINDOW_MS + 1_400);
+    let joinedSource: string | undefined;
+    const joined = reader.read([PRIVACY], 'page').then((answer) => {
+      joinedSource = answer.source;
+      return answer;
+    });
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(joinedSource).toBe('memory');
+    await vi.advanceTimersByTimeAsync(1_400);
+    expect((await first).source).toBe('memory');
+    expect((await joined).source).toBe('memory');
+    expect(reading.repository.getDatabaseNow).toHaveBeenCalledTimes(2);
+
+    release?.();
+    reading.at(WINDOW_MS + 1_600);
+    const next = await reader.read([PRIVACY], 'page');
+    expect(next.source).toBe('database');
+    expect(next.nowOf(PRIVACY)).toEqual(kst('2026-12-14T15:00:06.600'));
+  });
+
+  it('does not hold later requests on a database read that never settles', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const reading = createReading(kst('2026-12-14T15:00:00.000'));
+    const reader = reading.readerWith(WINDOW_MS);
+    await reader.read([PRIVACY], 'page');
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    reading.repository.getDatabaseNow.mockImplementationOnce(() => new Promise<Date>(() => {}));
+    reading.at(WINDOW_MS);
+
+    const stuck = reader.read([PRIVACY], 'page');
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect((await stuck).source).toBe('memory');
+
+    reading.at(WINDOW_MS + 1_500);
+    const next = reader.read([PRIVACY], 'page');
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect((await next).source).toBe('database');
+    expect(reading.repository.getDatabaseNow).toHaveBeenCalledTimes(3);
+  });
+
   // Versions take effect and end at 00:00 KST, so a window never reaches past the next one: a withdrawal just before
   // midnight shows from the first request after it, as the version state does.
   it('ends the window at the next 00:00 KST after the database time', async () => {
@@ -160,6 +219,31 @@ describe('LegalPublishedVersionReader reuse window', () => {
     expect(afterMidnight.source).toBe('database');
     expect(afterMidnight.versionsOf(PRIVACY)).toHaveLength(0);
     expect(reading.repository.getDatabaseNow).toHaveBeenCalledTimes(2);
+  });
+
+  // The reader's clock is the database time plus the monotonic time since that time was read, so a slow version query
+  // makes it neither lag nor carry the window past 00:00 KST.
+  it('keeps the reader clock at the database time when the version query takes time', async () => {
+    const reading = createReading(kst('2026-12-14T23:59:58.000'));
+    const listed = reading.repository.listPublishedVersions.getMockImplementation();
+    reading.repository.listPublishedVersions.mockImplementationOnce((kinds) => {
+      reading.at(1_000);
+      return listed!(kinds);
+    });
+    const reader = reading.readerWith(WINDOW_MS);
+
+    await reader.read([PRIVACY], 'page');
+    reading.state.withdrawn = true;
+    reading.at(1_999);
+    const beforeMidnight = await reader.read([PRIVACY], 'page');
+    const beforeMidnightNow = beforeMidnight.nowOf(PRIVACY);
+    reading.at(2_000);
+    const afterMidnight = await reader.read([PRIVACY], 'page');
+
+    expect(beforeMidnight.source).toBe('reused');
+    expect(beforeMidnightNow).toEqual(kst('2026-12-14T23:59:59.999'));
+    expect(afterMidnight.source).toBe('database');
+    expect(afterMidnight.versionsOf(PRIVACY)).toHaveLength(0);
   });
 
   it('with a window of 0 reads the database for every request, concurrent ones included', async () => {
