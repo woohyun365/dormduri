@@ -125,6 +125,23 @@ describe('LegalPublishedVersionReader reuse window', () => {
     expect(reading.repository.getDatabaseNow).toHaveBeenCalledTimes(2);
   });
 
+  it('forgets a failed database read, so the next request reads the database again', async () => {
+    const reading = createReading(kst('2026-12-14T15:00:00.000'));
+    const reader = reading.readerWith(WINDOW_MS);
+    await reader.read([PRIVACY], 'page');
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    reading.repository.getDatabaseNow.mockRejectedValueOnce(
+      new Error('connect ECONNREFUSED database'),
+    );
+    reading.at(WINDOW_MS);
+
+    expect((await reader.read([PRIVACY], 'page')).source).toBe('memory');
+    const next = await reader.read([PRIVACY], 'page');
+
+    expect(next.source).toBe('database');
+    expect(reading.repository.getDatabaseNow).toHaveBeenCalledTimes(3);
+  });
+
   // Versions take effect and end at 00:00 KST, so a window never reaches past the next one: a withdrawal just before
   // midnight shows from the first request after it, as the version state does.
   it('ends the window at the next 00:00 KST after the database time', async () => {

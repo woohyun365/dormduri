@@ -247,9 +247,12 @@ export function readLokiRuleExpression(source, alertName) {
 export function judgeRuleEvaluation(payload) {
   if (payload?.status !== 'success')
     return [`the ingress rate limit rule did not evaluate: ${payload?.error ?? 'no result'}`];
-  const result = payload.data?.result ?? [];
-  if (payload.data?.resultType !== 'vector' || result.length === 0)
-    return ['the ingress rate limit rule counted no render path 429 line'];
+  if (payload.data?.resultType !== 'vector')
+    return [
+      `the ingress rate limit rule returned a ${payload.data?.resultType ?? 'missing'} result, expected a vector`,
+    ];
+  const result = payload.data.result ?? [];
+  if (result.length === 0) return ['the ingress rate limit rule counted no render path 429 line'];
   if (result.length !== 1)
     return [`the ingress rate limit rule returned ${result.length} samples, expected 1`];
   const counted = Number(result[0].value?.[1]);

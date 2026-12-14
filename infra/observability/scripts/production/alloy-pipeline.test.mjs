@@ -118,6 +118,15 @@ test('the rule evaluation passes only one sample that counts one render path 429
   );
   assert.match(pipeline.judgeRuleEvaluation(vector('1', '1')).join('\n'), /2 samples/u);
   assert.match(
+    pipeline
+      .judgeRuleEvaluation({
+        status: 'success',
+        data: { resultType: 'matrix', result: [{ metric: {}, values: [[0, '1']] }] },
+      })
+      .join('\n'),
+    /returned a matrix result, expected a vector/u,
+  );
+  assert.match(
     pipeline.judgeRuleEvaluation({ status: 'error', error: 'parse error' }).join('\n'),
     /parse error/u,
   );

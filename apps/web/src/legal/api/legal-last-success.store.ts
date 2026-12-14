@@ -94,7 +94,8 @@ interface LastWrite {
   readonly file: string;
 }
 
-// What this process last wrote to each file. One entry per kept file, so it stays as small as the directory.
+// What this process last wrote to each file name. Names are one per request key (legalLastSuccessFileName), so it stays as
+// small as the names the directory can hold; a file removed or replaced since no longer has the identity kept here.
 const lastWrites = new Map<string, LastWrite>();
 
 function digestOf(response: unknown): string {
@@ -136,7 +137,6 @@ export async function keepLegalLastSuccess<T>(
       return;
     }
   }
-  lastWrites.delete(target);
   await writeLegalLastSuccess(key, response, checkedAt, options);
   const file = await fileIdentityOf(target);
   if (file !== null) lastWrites.set(target, { digest, writtenAtMs: at, file });
@@ -168,7 +168,5 @@ export async function removeLegalLastSuccess(
   key: LegalLastSuccessKey,
   options: LegalLastSuccessStoreOptions = {},
 ): Promise<void> {
-  const target = filePathOf(key, options);
-  lastWrites.delete(target);
-  await rm(/* turbopackIgnore: true */ target, { force: true });
+  await rm(/* turbopackIgnore: true */ filePathOf(key, options), { force: true });
 }
