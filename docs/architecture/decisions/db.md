@@ -1,8 +1,8 @@
 # DB 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-11-25
-**확인 근거**: [#862의 DB 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6708394110)(migration-seed-compatibility의 `db.migration.change-strategy`·`db.migration.rollback-path`, integrity-retention-lifecycle의 `db.integrity.role-separation`·`db.integrity.retention-execution`과 pack 밖 결정의 Owner 확인 날짜), [#862의 사람 조회 `RetentionCase.id` 결정 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6715462160)(`db.integrity.role-separation`, 2026-11-08), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`db.integrity.role-separation`의 pool 처분·readiness 열, `db.integrity.recovery-target`의 RPO 10분, 2026-11-09·10), [#949의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/949#issuecomment-7059715410)(`db.integrity.role-separation`의 `backoffice_retention`, `db.integrity.retention-execution`의 관리자 기록 정리 위치, `db.integrity.audit-tables`의 관리자 감사와 FK `Restrict`, 2026-11-21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(schema-modeling의 `db.schema.history-model/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(integrity-retention-lifecycle의 `db.integrity.role-separation`: 재동의 필요 판의 회원 수 검사, 2026-11-25)
+**확인일**: 2026-12-06
+**확인 근거**: [#862의 DB 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6708394110)(migration-seed-compatibility의 `db.migration.change-strategy`·`db.migration.rollback-path`, integrity-retention-lifecycle의 `db.integrity.role-separation`·`db.integrity.retention-execution`과 pack 밖 결정의 Owner 확인 날짜), [#862의 사람 조회 `RetentionCase.id` 결정 댓글](https://github.com/woohyun365/dormduri/issues/862#issuecomment-6715462160)(`db.integrity.role-separation`, 2026-11-08), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`db.integrity.role-separation`의 pool 처분·readiness 열, `db.integrity.recovery-target`의 RPO 10분, 2026-11-09·10), [#949의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/949#issuecomment-7059715410)(`db.integrity.role-separation`의 `backoffice_retention`, `db.integrity.retention-execution`의 관리자 기록 정리 위치, `db.integrity.audit-tables`의 관리자 감사와 FK `Restrict`, 2026-11-21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(schema-modeling의 `db.schema.history-model/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(integrity-retention-lifecycle의 `db.integrity.role-separation`: 재동의 필요 판의 회원 수 검사, 2026-11-25), [#1194의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1194#issuecomment-7618712465)(schema-modeling의 `db.schema.history-model/account`, 2026-12-06)
 **근거**: [Database operator scripts](../../../infra/database/README.md), [RDS setup and backup checklist](../../../infra/aws/rds-setup-checklist.md), [Backup and restore drill runbook](../../../infra/database/runbooks/backup-restore.md), [Data retention](../../policies/data-retention.md#rrpd-db-접근-통제와-운영-관측), [Domain/SWE/Web/DB pack](../../development/agent-workflows/domain/swe-web/db.md)
 
 `Domain/SWE/Web/DB` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -50,6 +50,23 @@
   번만으로 묶는 trigger(저장소에 trigger 경로가 없고 조건부 UPDATE와 그 test로 충분)
 - 재검토 조건: 운영자가 둘 이상이 되어 동시 편집이 생길 때, 판 수가 kind당 수십을 넘어 목록 응답이 커질 때
 - 출처: #996, Owner 확인 2026-11-17(초안·게시 판 분리와 시각 계산)·2026-11-25(본문 형식 version, 철회 시각 CHECK)
+- pack 결정: [db.schema.history-model](../../development/agent-workflows/domain/swe-web/db.md#dbschemahistory-model)
+
+#### db.schema.history-model/account
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 별도 이력·snapshot table([Repo binding의 고른 값](../../development/agent-workflows/domain/knu-binding.md#고른-값)).
+  계정 변경은 append-only 사건 table 하나(`AccountChangeEvent`: 사건 종류·행위자 종류·행위자·사유·metadata·시각)에 남기고, 계정을
+  바꾸는 command가 같은 transaction에서 쓴다. 행위자는 본인(`USER`)이나 system(`SYSTEM`)이고 운영자 행위자 칸은 없다. 운영자 조치
+  행은 운영자 신원·사유·승인 없이 백오피스 감사 사건 참조만 두며 백오피스 재설계가 더한다. 보안 log `AuthSecurityEvent`는 따로
+  둔다. 규칙은 [account.md](../../policies/account.md) `AC-R21`, 보존은 [data-retention.md](../../policies/data-retention.md) `DR-R10`
+- 근거: 계정 상태·자격 증명·탈퇴 요청의 변경을 한 table에서 시간순으로 읽고, 보안 log의 보존 기간·hash 모양이 계정 이력에 걸리지
+  않는다. 기존 `*ChangeEvent`(닉네임·학업 변경 이력)와 같은 모양이다. 운영자 신원은 백오피스 감사가 소유한다
+- 기각한 대안: `AuthSecurityEvent`만 늘림(보안 log 보존 기간·hash 모양이 계정 이력에 걸림), 측면별 이력 table 여럿(백오피스가 합쳐
+  읽음)
+- 재검토 조건: 운영자 조치 행과 감사 사건 참조를 더할 때(백오피스 재설계, #1151), 계정 상태를 바꾸는 제재 쓰기가 생길 때
+- 출처: #1194, Owner 확인 2026-12-06
 - pack 결정: [db.schema.history-model](../../development/agent-workflows/domain/swe-web/db.md#dbschemahistory-model)
 
 ## migration-seed-compatibility
@@ -102,8 +119,10 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
 - 근거: RRPD payload·식별 복원 table은 worker·disclosure만, 감사 table은 append만, migration 기록은 사람 조회만(runtime은
   readiness가 쓰는 `finished_at`·`rolled_back_at` 두 열만) 닿게 해야 해서
   권한 경계가 실제로 다르다. 사람 조회를 운영자별로 나누고 credential 교체를 group 권한과 떼려면 LOGIN user가 따로 있어야 한다.
-  runtime은 일반 table DML을 유지하고, worker는 계정 삭제·archive가 실제로 쓰는 연산만 더 받는다(계정 삭제와 RRPD 보존이 한
-  serializable transaction이다). 신고 접수는 runtime이 `RetentionCase` anchor를 INSERT하고 `id` 열만 읽는다. 사람 조회도 RRPD 가운데
+  runtime은 일반 table DML을 유지하되 보안·신고·차단·상태 전이 기록은 SELECT·INSERT만 갖는다(고치거나 지우는 code는 worker의
+  탈퇴 archive뿐). worker는 계정 삭제·archive가 실제로 쓰는 연산과, 기한 파기가 지우기 시작하는 table의 DELETE·고르는 meta 열
+  SELECT만 더 받는다(계정 삭제와 RRPD 보존이 한 serializable transaction이다. 딸린 행은 FK cascade가 소유자 권한으로 지우고 본문
+  열은 닫힘). 신고 접수는 runtime이 `RetentionCase` anchor를 INSERT하고 `id` 열만 읽는다. 사람 조회도 RRPD 가운데
   `RetentionCase.id`만 읽어 복원 훈련이 행 수를 대조한다. 사람 조회는 secret·
   content 열을 뺀다. 새 table은 표에 넣고 같은 release의 grant 단계가 돌아야 열린다. Readiness는 실패하거나 되돌린
   migration이 없는지를 runtime 연결로 보므로 그 두 열만 읽는다(migration 이름·log·checksum은 닫힘). Connection 예산은 role별
@@ -111,11 +130,10 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   role 둘만 쓴다: `backoffice_runtime`은 감사를 append만 하고, 보존이 끝난 관리자 기록의 폐기·익명화는 백오피스 host에만 credential이
   있는 `backoffice_retention`이 한다. 사용자 API role 셋은 관리자 table 권한이 없어 공개 ingress 뒤 process가 뚫려도 관리자 기록에
   닿지 않는다. 공개 법적 문서 판은 사용자 table이 아니라 공개 기록이라 `backoffice_runtime`이 초안을 쓰고 판을 더하며 철회 시각만
-  고치고, `app_runtime`은 판 SELECT와 동의 기록 SELECT·INSERT만 갖는다(동의 기록을 고치거나 지우는 code 경로가 없음).
-  `backoffice_runtime`이 사용자 table에서 읽는 값은 중대 변경과 재동의 필요 판의 승인 검사가 쓰는 회원 수 하나이고(재동의 필요
-  판은 Owner 2026-11-25), 그 수만 내는 view
-  `LegalNoticeRecipientCount`로 읽는다. 이 view는 소유자 권한으로 돌지만 grant 표에 행이 있고 smoke가 확인하므로, readiness의
-  SECURITY DEFINER 함수를 기각한 이유(grant 표 밖 경로)에 해당하지 않는다. 사용자 table 자체의 권한은 여전히 없다
+  고치고, `app_runtime`은 판 SELECT와 동의 기록 SELECT·INSERT만 갖는다(동의 기록을 고치거나 지우는 code 경로가 없음). 중대
+  변경 판의 개정 안내 메일은 사용자 API가 승인 판을 찾아 회원마다 메일 outbox 행을 만들고, 판마다 안내 기록
+  `LegalRevisionNotice`(판 id·대상 수·만든 시각, 개인정보 없음)를 `app_runtime`의 SELECT·INSERT로 남긴다. `backoffice_runtime`은
+  사용자 table에서 읽는 값이 없다
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
   계정 삭제를 나눠 사용자 table 변경을 runtime transaction으로(두 transaction 사이 실패 때 보존 없이 삭제되거나 그 반대),
   default privilege로 runtime에 새 table DML 자동 부여(RRPD·감사 table이 처음부터 열림), 관리자 기록 폐기·익명화를
@@ -126,13 +144,17 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   (재검토 조건) 폐기·익명화 credential을 따로 둠. 출처 #949, Owner 확인 2026-11-21. 2026-11-21 백오피스 role은 관리자 table만,
   사용자 API runtime은 legal table에 일반 DML. 바꾼 이유: 법적 문서 판을 백오피스가 쓰고 사용자 API는 읽기만 하게 했고(재검토 조건
   "runtime 권한을 table별로 더 좁힐 때"), 중대 변경 승인이 회원 수 하나를 읽음(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야
-  할 때"). 출처 #996, Owner 확인 2026-11-17(회원이 0명일 때만 중대 변경 승인)
+  할 때"). 출처 #996, Owner 확인 2026-11-17(회원이 0명일 때만 중대 변경 승인). 2026-11-21 `backoffice_runtime`이 회원 수만 내는
+  view `LegalNoticeRecipientCount` 하나를 읽음(중대 변경 판은 회원이 0명일 때만 승인, 재동의 필요 판도 Owner 2026-11-25부터 같은
+  검사를 쓰다가 사용자 API 재동의 gate([authentication.md AU-R156](../../policies/authentication.md))가 생겨 거둠). 바꾼 이유:
+  사용자 API가 승인된 중대 판의 개정 안내 메일을 보내 회원 수 검사가 필요 없어져 view·typed SQL·grant 행을 함께 지움. 출처 #721,
+  Owner 확인 2026-12-09
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238)
-- 출처: #237, #238, #862, #886, #949, #996, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
-  백오피스 예산 runtime 5·정리 1·disclosure 1)
+  백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)
 - pack 결정: [db.integrity.role-separation](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityrole-separation)
 
 #### db.integrity.retention-execution
@@ -144,15 +166,21 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   container를 멈춘 뒤 새 container를 시작해 두 container의 작업이 겹치지 않게 한다. 관리자 기록 정리(감사 3년 폐기, 끝난 승인 요청·
   회수된 역할 부여 3년 폐기, 비활성 관리자 계정 익명화, 끝난 session·WebAuthn challenge·초대 7일 정리)는 사용자 API sweep이 아니라
   백오피스 API instance 하나의 예약 작업이 `backoffice_retention`으로 돈다([data-retention.md DR-R5](../../policies/data-retention.md),
-  [data-retention.md DR-R6](../../policies/data-retention.md)). 작업마다 실행 위치는 하나다
+  [data-retention.md DR-R6](../../policies/data-retention.md)). 작업마다 실행 위치는 하나다. 사용자 API의 예약 실행은 상태 전이
+  (`lifecycle_sweep`, 5분과 시즌 경계)와 archive job·보존 기한 파기(`retention_sweep`, 15분) 둘이고, 파기 작업마다 예외를 격리하고
+  시간 상한(batch 500행·문장 10초, 작업 10초, 실행 120초)을 두며 작업별 마지막 성공 시각·실패 수·지운 건수·기한 지난 가장 오래된
+  행의 나이를 낸다([Lifecycle README](../../../apps/api/src/lifecycle/README.md)). 지운 건수는 같은 삭제 문장이 작업·날짜(KST)별
+  `DataDisposalRecord` 행에 더한다
 - 근거: 기한이 사람 기억에 기대지 않고, 공통 metric 두 개로 경보 규칙 하나가 모든 작업의 멈춤·실패를 본다. Instance가 하나라
   분산 lease가 필요 없다. 관리자 table의 domain owner는 백오피스이고, 사용자 API가 관리자 schema를 알거나 user host에 관리자 기록
   삭제 권한을 두지 않는다
 - 기각한 대안: lifecycle sweep DB lease를 지금 더함(instance 하나에서 쓰이지 않는 code), 별도 worker container(chat·notification
   dispatcher를 옮길 수 없고 재검토 조건이 아직 없음), 관리자 기록 정리를 사용자 API lifecycle sweep에 둠(lifecycle은 정책 code를 두지
   않고, user host process 침해 때 관리자 기록에 닿음)
-- 재검토 조건: 사용자 API instance가 2개 이상이 되거나 sweep이 응답 지연을 만들 때, 백오피스 API instance가 2개 이상이 될 때
-- 출처: #862, #949, Owner 확인 2026-11-04·2026-11-21(관리자 기록 정리 위치)
+- 재검토 조건: 사용자 API instance가 2개 이상이 되거나 sweep이 응답 지연을 만들 때, 백오피스 API instance가 2개 이상이 될 때,
+  7일 안에 두 번 작업 실패 없이 기한 지남 경보가 오거나 파기 실행이 120초 상한에 걸리거나 그 실행 중 DB CPU credit·API 응답 지연
+  경보가 올 때(파기 실행을 별도 process로)
+- 출처: #862, #949, #1218, Owner 확인 2026-11-04·2026-11-21(관리자 기록 정리 위치)
 - pack 결정: [db.integrity.retention-execution](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityretention-execution)
 
 #### db.integrity.audit-tables
@@ -165,8 +193,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   부모(시즌, 관리자 계정, 승인 요청) FK는 삭제·수정 모두 `Restrict`라 부모를 지우거나 id를 바꿔도 감사 행이 사라지거나 바뀌지
   않고, 관리자 계정은 지우지 않는다. 같은 계정·역할의 활성 부여는 하나이고(partial unique index), 정리 조건이 기대는 상태·시각
   짝(승인 요청의 닫힘 시각, 계정의 비활성화·익명화, session 회수 사유, 감사의 관리자 actor)은 CHECK 제약이 막는다.
-  `AdminAuditEvent`의 3년 폐기는 `backoffice_retention`의 DELETE만 한다. `RetentionAccessLog`의 수명 처리(3년 기한
-  폐기로 열람자·목적 열을 비우는 UPDATE 등)는 RRPD table로서 worker가 맡는다(grant 표의 RRPD worker DML)
+  `AdminAuditEvent`의 3년 폐기는 `backoffice_retention`의 DELETE만 하고, `SeasonOperationAuditEvent`의 3년 폐기도 같은 방식으로
+  `retention_worker`의 DELETE만 한다. `RetentionAccessLog`는 3년이 지나면 RRPD table로서 worker가 행을 지우고(grant 표의 RRPD
+  worker DML), 지운 건수는 `DataDisposalRecord`에 남는다
 - 근거: RRPD 열람 기록은 보존·폐기 주기(3년)와 disclosure 권한이 관리자 감사와 다르다. 시즌 운영이 백오피스로 옮겨 가면 관리자
   감사가 시즌 운영 감사를 흡수해 감사가 두 곳으로 나뉘지 않는다. append-only는 grant 표와 smoke가 막는다. 부모 삭제·id 변경의
   cascade는 권한과 무관하게 감사 행을 지우거나 고치므로 FK로 막는다(#868). 상태와 시각이 어긋난 행은 정리 대상에서 빠져 보존
@@ -174,7 +203,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
 - 기각한 대안: 셋 다 한 table(RRPD 폐기와 관리자 감사 보존·권한이 섞임), 셋 다 따로(시즌 운영이 옮겨 오면 감사가 나뉨), 관리자
   감사 table을 관리자 계정보다 먼저(FK 없는 table을 나중에 다시 고침)
 - 이전 선택: 2026-11-04 감사 table 둘, `SeasonOperationAuditEvent`의 Season FK `Cascade`. 바꾼 이유: 관리자 계정·감사 table을 만듦
-  (재검토 조건), 시즌 삭제가 감사를 지우는 경로를 닫음(#868). 출처 #949, Owner 확인 2026-11-21
+  (재검토 조건), 시즌 삭제가 감사를 지우는 경로를 닫음(#868). 출처 #949, Owner 확인 2026-11-21. 2026-11-08 `RetentionAccessLog`의
+  3년 처리는 열람자·목적 열을 비우는 UPDATE. 바꾼 이유: 기한이 지난 RRPD 행은 값만 비우지 않고 지우고 지운 사실은 파기 기록 table이
+  남김. 출처 #1218
 - 재검토 조건: 시즌 운영을 백오피스로 옮길 때, 감사 보존이 append-only 밖 보관(WORM)을 요구할 때
 - 출처: #862, #868, #949, Owner 확인 2026-11-04·2026-11-21
 - pack 결정: 없음

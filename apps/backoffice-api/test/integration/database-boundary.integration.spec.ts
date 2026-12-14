@@ -27,7 +27,10 @@ describe('backoffice database boundary', () => {
     'SELECT 1 FROM "RetainedVaultObjectHold" LIMIT 1',
     'SELECT 1 FROM "RetentionAccessLog" LIMIT 1',
     'SELECT 1 FROM "RetentionCase" LIMIT 1',
-    'SELECT 1 FROM "User" LIMIT 1',
+    'SELECT 1 FROM "UserAccount" LIMIT 1',
+    'SELECT 1 FROM "UserPasswordCredential" LIMIT 1',
+    'SELECT 1 FROM "UserProfileBasics" LIMIT 1',
+    'SELECT 1 FROM "AccountChangeEvent" LIMIT 1',
     'SELECT 1 FROM "AuthSession" LIMIT 1',
     'SELECT 1 FROM "SupportTicket" LIMIT 1',
   ];

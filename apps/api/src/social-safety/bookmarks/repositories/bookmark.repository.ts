@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { currentSeasonParticipantSelect } from '../../../season-participants/participants/season-participant-records.js';
+import { memberRefRelationSelect } from '../../../members/relations/member-relation.fragments.js';
 
 export const bookmarkRecordSelect = {
   id: true,
@@ -18,12 +19,7 @@ export const bookmarkRecordSelect = {
 
 export const bookmarkListRecordSelect = {
   ...bookmarkRecordSelect,
-  targetUser: {
-    select: {
-      id: true,
-      deletedAt: true,
-    },
-  },
+  targetUser: memberRefRelationSelect,
   targetParticipant: {
     select: currentSeasonParticipantSelect,
   },

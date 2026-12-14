@@ -8,7 +8,7 @@ import {
   formatLifestyleFieldName,
   formatLifestyleOptionLabel,
 } from '@/main/model/lifestyleDisplayCopy';
-import type { PublicProfile, PublicProfileFullDetail } from '@repo/shared/profile/contract';
+import type { PublicProfile, PublicProfileFullDetail } from '@repo/profile-contract';
 import type { HomeProfileDisplayRow } from './seasonProfileDisplay.mapper';
 
 const PUBLIC_PROFILE_LIFESTYLE_FIELDS: (keyof PublicProfileFullDetail['lifestyle'])[] = [

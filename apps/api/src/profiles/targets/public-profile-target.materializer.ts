@@ -1,4 +1,4 @@
-import type { PublicProfile } from '@repo/shared/profile/contract';
+import type { PublicProfile } from '@repo/profile-contract';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type { BlockVisibilityReaderPort } from '../../social-safety/blocks/application/ports/block-visibility-reader.port.js';
@@ -214,11 +214,10 @@ export function createPublicProfileTargetMaterializer(deps: PublicProfileTargetM
       where: {
         seasonId: viewerContext.currentSeasonId,
         userId: targetUserId,
-        user: {
-          campus: viewerContext.viewer.campus,
-          gender: viewerContext.viewer.gender,
-          deletedAt: null,
-        },
+        // The cohort values fixed at season entry: a withdrawn target has no profile basics row.
+        campusCodeSnapshot: viewerContext.viewer.campus,
+        genderSnapshot: viewerContext.viewer.gender,
+        user: { deletedAt: null },
       },
       select: targetParticipantSelect,
     });
@@ -282,10 +281,9 @@ export function createPublicProfileTargetMaterializer(deps: PublicProfileTargetM
       where: {
         seasonId: viewerContext.currentSeasonId,
         userId: targetUserId,
-        user: {
-          campus: viewerContext.viewer.campus,
-          gender: viewerContext.viewer.gender,
-        },
+        // The cohort values fixed at season entry: a withdrawn target has no profile basics row.
+        campusCodeSnapshot: viewerContext.viewer.campus,
+        genderSnapshot: viewerContext.viewer.gender,
       },
       select: targetParticipantSelect,
     });

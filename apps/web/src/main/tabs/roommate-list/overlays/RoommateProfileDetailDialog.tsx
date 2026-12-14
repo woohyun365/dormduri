@@ -4,7 +4,7 @@ import { DetailLoading } from './profile-detail/ProfileDetailLoading';
 import { FullDetailContent, TombstoneDetailContent } from './profile-detail/ProfileDetailContent';
 import type { RoommateProfileDetailState } from '../hooks/useRoommateProfileDetail';
 import type { RoommateActionTargetSnapshot } from '../hooks/useRoommateActions';
-import type { PublicProfileActionCapabilities } from '@repo/shared/profile/contract';
+import type { PublicProfileActionCapabilities } from '@repo/profile-contract';
 import type { PendingMatchRequestDirectActions } from './profile-detail/ProfileActionSummary';
 
 interface RoommateProfileDetailDialogProps {

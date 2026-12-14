@@ -7,7 +7,7 @@ import {
   getAuthTokenCookie,
   getForwardHeaders,
   recordAuthMutationRequestInspection,
-} from '@/auth/bff';
+} from '@/app/api/_bff/auth';
 
 export async function POST(request: NextRequest) {
   recordAuthMutationRequestInspection(request);

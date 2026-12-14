@@ -77,7 +77,7 @@ describe('production database deploy boundary', () => {
     expect(script).toContain('role-grant-matrix.csv');
     expect(script).toContain('smoke-role-grants.sql');
     expect(script).toContain("-c 'SET default_transaction_read_only = on'");
-    expect(script).toContain('check_login DATABASE_URL app_runtime User RetainedIdentity');
+    expect(script).toContain('check_login DATABASE_URL app_runtime UserAccount RetainedIdentity');
     expect(script).toContain("*'permission denied'*");
     expect(script).toContain('DB_EXPECTED_TABLE_OWNER');
     expect(script).not.toMatch(/\b(CREATE|DROP|ALTER|TRUNCATE)\b/);

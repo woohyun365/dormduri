@@ -25,10 +25,14 @@ export type ClaimedAuthMailOutboxEvent = {
   payloadIv: Uint8Array | null;
   payloadAuthTag: Uint8Array | null;
   keyVersion: string;
+  availableAt: Date;
   createdAt: Date;
   expiresAt: Date;
   attemptCount: number;
 };
+
+// createMany sends one INSERT per chunk; each row binds about a dozen values, well under the driver limit.
+const LEGAL_REVISION_NOTICE_INSERT_CHUNK = 500;
 
 @Injectable()
 export class AuthMailOutboxRepository {
@@ -53,6 +57,46 @@ export class AuthMailOutboxRepository {
         expiresAt: input.expiresAt,
       },
     });
+  }
+
+  /** The latest availableAt of a revision notice mail still pending and not yet due, if any. */
+  async findLastQueuedLegalRevisionNoticeAt(
+    tx: Prisma.TransactionClient,
+    now: Date,
+  ): Promise<Date | null> {
+    const last = await tx.authMailOutboxEvent.findFirst({
+      where: { mailKind: 'LEGAL_REVISION_NOTICE', status: 'PENDING', availableAt: { gte: now } },
+      select: { availableAt: true },
+      orderBy: { availableAt: 'desc' },
+    });
+    return last?.availableAt ?? null;
+  }
+
+  async appendLegalRevisionNotices(
+    tx: Prisma.TransactionClient,
+    input: {
+      mails: readonly {
+        targetUserId: string;
+        envelope: EncryptedAuthMailEnvelope;
+        availableAt: Date;
+      }[];
+      expiresAt: Date;
+    },
+  ): Promise<void> {
+    for (let start = 0; start < input.mails.length; start += LEGAL_REVISION_NOTICE_INSERT_CHUNK) {
+      await tx.authMailOutboxEvent.createMany({
+        data: input.mails.slice(start, start + LEGAL_REVISION_NOTICE_INSERT_CHUNK).map((mail) => ({
+          mailKind: 'LEGAL_REVISION_NOTICE' as const,
+          targetUserId: mail.targetUserId,
+          payloadCiphertext: toPrismaBytes(mail.envelope.payloadCiphertext),
+          payloadIv: toPrismaBytes(mail.envelope.payloadIv),
+          payloadAuthTag: toPrismaBytes(mail.envelope.payloadAuthTag),
+          keyVersion: mail.envelope.keyVersion,
+          availableAt: mail.availableAt,
+          expiresAt: input.expiresAt,
+        })),
+      });
+    }
   }
 
   async claimBatch(

@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { findMemberContext } from '../../../members/context/member-context.reader.js';
 import {
   isSeasonProfileComplete,
   lifestyleSchema,
   type LifestyleData,
-} from '@repo/shared/lifestyle';
+} from '@repo/profile-contract';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender } from '@repo/database/enums';
@@ -35,6 +36,10 @@ import { resolveCampusServiceState } from '../../../seasons/runtime/campus-servi
 import { bookmarkErrors } from '../errors/bookmark.errors.js';
 import type { BookmarkListItem } from '@repo/shared/social-safety/bookmark';
 import type { BookmarkListRecord } from '../repositories/bookmark.repository.js';
+import {
+  isWithdrawnMember,
+  memberRefRelationSelect,
+} from '../../../members/relations/member-relation.fragments.js';
 
 export interface BookmarkViewerContext {
   viewer: {
@@ -73,22 +78,9 @@ type TargetParticipantRecord = CurrentSeasonParticipantQueryRecord & {
 
 type BookmarkPolicyClient = Prisma.TransactionClient;
 
-const bookmarkViewerSelect = {
-  id: true,
-  emailVerifiedAt: true,
-  gender: true,
-  campus: true,
-  deletedAt: true,
-} as const;
-
 const targetParticipantSelect = {
   ...currentSeasonParticipantSelect,
-  user: {
-    select: {
-      id: true,
-      deletedAt: true,
-    },
-  },
+  user: memberRefRelationSelect,
 } as const;
 
 @Injectable()
@@ -146,10 +138,7 @@ export class BookmarkTargetPolicyEvaluator {
     client?: BookmarkPolicyClient,
   ): Promise<BookmarkViewerContext> {
     const db = client ?? this.prisma;
-    const viewer = await db.user.findUnique({
-      where: { id: authUser.id },
-      select: bookmarkViewerSelect,
-    });
+    const viewer = await findMemberContext(db, authUser.id);
     if (!viewer || viewer.deletedAt) {
       throw bookmarkErrors.targetNotBookmarkable();
     }
@@ -226,10 +215,9 @@ export class BookmarkTargetPolicyEvaluator {
       where: {
         seasonId: input.seasonId,
         userId: input.targetUserId,
-        user: {
-          campus: input.viewerCampus,
-          gender: input.viewerGender,
-        },
+        // The cohort values fixed at season entry: a withdrawn target has no profile basics row.
+        campusCodeSnapshot: input.viewerCampus,
+        genderSnapshot: input.viewerGender,
       },
       select: targetParticipantSelect,
     });
@@ -282,7 +270,7 @@ export class BookmarkTargetPolicyEvaluator {
         matched: targetActiveMatch !== null,
         selection: targetSelection,
         registrationSnapshotExists: registrationSnapshotParticipantIds.has(targetParticipant.id),
-        deletedOrDeidentified: input.target.user.deletedAt !== null,
+        deletedOrDeidentified: isWithdrawnMember(input.target.user),
       }),
     );
     const targetLifestyle = parseLifestyleOrNull(targetParticipant.profile?.lifestyle ?? null);

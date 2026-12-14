@@ -3,7 +3,7 @@ import {
   formatLifestyleOptionLabel,
 } from '@/main/model/lifestyleDisplayCopy';
 import { formatGradeLabel } from '@/main/model/profileDisplayCopy';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
 import type { PreviousSeasonProfileFull } from '@repo/shared/season/participation';
 
 const LIFESTYLE_FIELDS = [

@@ -7,6 +7,9 @@ import { IssueSessionCommand } from './issue-session.command.js';
 import { LogoutSessionCommand } from './logout-session.command.js';
 import { RenewSessionCommand } from './renew-session.command.js';
 import { RevokeSessionsCommand } from './revoke-sessions.command.js';
+import { ListSessionsQuery } from './list-sessions.query.js';
+import { RevokeOtherSessionCommand } from './revoke-other-session.command.js';
+import { SerializableTransactionRetryExhaustedError } from '../../platform/database/serializable-transaction-retry.js';
 import type { AuthSecurityEventInput } from '../security-events/auth-security-event.types.js';
 
 function hashTokenForTest(token: string) {
@@ -20,8 +23,10 @@ function makeOpaqueToken(sessionId: string, secret: string = 'a'.repeat(43)) {
 const activeSessionUser = {
   id: 'user-1',
   email: 'test@kangwon.ac.kr',
-  gender: 'M' as const,
-  campus: 'CHUNCHEON' as const,
+  kind: 'MEMBER' as const,
+  status: 'ACTIVE' as const,
+  suspendedUntil: null,
+  profileBasics: { gender: 'M' as const, campus: 'CHUNCHEON' as const },
   deletedAt: null,
   displayIdentity: {
     userId: 'user-1',
@@ -36,6 +41,11 @@ describe('AuthSessionService', () => {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
     },
+    // The reconsent gate reads the account kind, published legal versions and the member's consents (none here: not
+    // pending).
+    userAccount: { findUnique: vi.fn() },
+    legalDocumentVersion: { findMany: vi.fn() },
+    legalAcceptanceRecord: { findMany: vi.fn() },
     getDatabaseNow: vi.fn(),
     runSerializableTransaction: vi.fn(),
   };
@@ -71,17 +81,26 @@ describe('AuthSessionService', () => {
     issueSessionCommand,
     renewSessionCommand,
     logoutSessionCommand,
+    new ListSessionsQuery(repository),
+    new RevokeOtherSessionCommand(repository, securityEvents as never),
   );
 
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.getDatabaseNow.mockResolvedValue(new Date('2026-04-23T00:00:00.000Z'));
+    prisma.userAccount.findUnique.mockResolvedValue({ kind: 'MEMBER' });
+    prisma.legalDocumentVersion.findMany.mockResolvedValue([]);
+    prisma.legalAcceptanceRecord.findMany.mockResolvedValue([]);
     prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
         authSession: {
+          create: prisma.authSession.create,
           findUnique: prisma.authSession.findUnique,
           updateMany: prisma.authSession.updateMany,
         },
+        userAccount: prisma.userAccount,
+        legalDocumentVersion: prisma.legalDocumentVersion,
+        legalAcceptanceRecord: prisma.legalAcceptanceRecord,
       }),
     );
   });
@@ -171,7 +190,12 @@ describe('AuthSessionService', () => {
     expect(prepared.persistence).not.toHaveProperty('renewalToken');
 
     await service.appendPreparedSession(
-      { authSession: { create: transactionCreate } } as never,
+      {
+        authSession: { create: transactionCreate },
+        userAccount: prisma.userAccount,
+        legalDocumentVersion: prisma.legalDocumentVersion,
+        legalAcceptanceRecord: prisma.legalAcceptanceRecord,
+      } as never,
       prepared,
     );
 
@@ -184,6 +208,11 @@ describe('AuthSessionService', () => {
         sessionTokenExpiresAt: prepared.persistence.sessionTokenExpiresAt,
         refreshTokenHash: prepared.persistence.refreshTokenHash,
         expiresAt: prepared.persistence.expiresAt,
+        clientKind: 'WEB',
+        deviceName: '알 수 없는 기기',
+        lastUsedAt: new Date('2026-04-23T00:00:00.000Z'),
+        reconsentRequired: false,
+        reconsentCheckAt: null,
       },
       select: { id: true },
     });
@@ -244,6 +273,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -307,6 +338,7 @@ describe('AuthSessionService', () => {
     expect(securityEvents.recordSafely).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'SESSION_REFRESH_SUCCESS',
+        targetUserId: 'user-1',
         sessionId: 'session-1',
         metadata: { rememberMe: true },
       }),
@@ -326,6 +358,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2026-04-24T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -378,6 +412,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -402,6 +438,7 @@ describe('AuthSessionService', () => {
       expect.objectContaining({
         type: 'SESSION_TOKEN_REUSE_DETECTED',
         severity: 'WARNING',
+        targetUserId: 'user-1',
         sessionId: 'session-1',
         metadata: {
           metricName: 'auth.session.token_reuse',
@@ -424,6 +461,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -453,6 +492,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -481,6 +522,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -510,6 +553,8 @@ describe('AuthSessionService', () => {
       expiresAt: new Date('2099-04-30T00:00:00.000Z'),
       revokedAt: null,
       user: {
+        status: 'ACTIVE' as const,
+        suspendedUntil: null,
         deletedAt: null,
         displayIdentity: { userId: 'user-1' },
       },
@@ -531,6 +576,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2026-04-23T00:00:00.000Z'),
         revokedAt: null,
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: null,
           displayIdentity: { userId: 'user-1' },
         },
@@ -545,6 +592,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2099-04-30T00:00:00.000Z'),
         revokedAt: new Date('2026-04-22T00:00:00.000Z'),
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: null,
           displayIdentity: { userId: 'user-1' },
         },
@@ -559,6 +608,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2099-04-30T00:00:00.000Z'),
         revokedAt: null,
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: new Date('2026-04-22T00:00:00.000Z'),
           displayIdentity: { userId: 'user-1' },
         },
@@ -573,6 +624,8 @@ describe('AuthSessionService', () => {
         expiresAt: new Date('2099-04-30T00:00:00.000Z'),
         revokedAt: null,
         user: {
+          status: 'ACTIVE' as const,
+          suspendedUntil: null,
           deletedAt: null,
           displayIdentity: null,
         },
@@ -591,6 +644,16 @@ describe('AuthSessionService', () => {
     });
 
     expect(prisma.authSession.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('renewSession은 transaction이 충돌 재시도를 다 쓰면 재로그인 요구로 바꾸지 않고 재시도 소진 오류를 전파한다', async () => {
+    const exhausted = new SerializableTransactionRetryExhaustedError(new Error('conflict'));
+    prisma.runSerializableTransaction.mockRejectedValue(exhausted);
+
+    await expect(service.renewSession(makeOpaqueToken('session-1'))).rejects.toBe(exhausted);
+
+    expect(sessionMetrics.recordRenewal).not.toHaveBeenCalled();
+    expect(securityEvents.recordSafely).not.toHaveBeenCalled();
   });
 
   it('renewSession은 malformed renewal token이면 session row를 조회하지 않는다', async () => {
@@ -786,6 +849,22 @@ describe('AuthSessionService', () => {
     ).resolves.toBeNull();
   });
 
+  it('profile basics가 없는 사용자는 유효한 opaque token이 있어도 세션 인증에서 제외한다', async () => {
+    prisma.authSession.findUnique.mockResolvedValue({
+      id: 'session-missing-basics',
+      userId: 'user-missing-basics',
+      sessionTokenExpiresAt: new Date('2099-04-30T00:00:00.000Z'),
+      expiresAt: new Date('2099-04-30T00:00:00.000Z'),
+      revokedAt: null,
+      user: { ...activeSessionUser, id: 'user-missing-basics', profileBasics: null },
+    });
+
+    await expect(service.getSession(makeOpaqueToken('session-missing-basics'))).resolves.toEqual({
+      authenticated: false,
+      reason: 'ACCOUNT_IDENTITY_INCOMPLETE',
+    });
+  });
+
   it('display identity가 없는 사용자는 유효한 opaque token이 있어도 세션 인증에서 제외한다', async () => {
     prisma.authSession.findUnique.mockResolvedValue({
       id: 'session-missing-identity',
@@ -824,6 +903,7 @@ describe('AuthSessionService', () => {
       sessionId: 'session-1',
       gender: 'M',
       campus: 'CHUNCHEON',
+      accountKind: 'MEMBER',
       capabilities: [
         'user:read:self',
         'user:update:self',
@@ -833,16 +913,31 @@ describe('AuthSessionService', () => {
     });
   });
 
+  it('authenticated user context는 계정 종류를 그대로 실어 guard가 합성 계정을 가린다', async () => {
+    prisma.authSession.findUnique.mockResolvedValue({
+      id: 'session-1',
+      userId: 'user-1',
+      sessionTokenExpiresAt: new Date('2099-04-30T00:00:00.000Z'),
+      expiresAt: new Date('2099-04-30T00:00:00.000Z'),
+      revokedAt: null,
+      user: { ...activeSessionUser, kind: 'SYNTHETIC_UNATTENDED' as const },
+    });
+
+    await expect(
+      service.resolveCurrentUserContext(makeOpaqueToken('session-1')),
+    ).resolves.toMatchObject({ id: 'user-1', accountKind: 'SYNTHETIC_UNATTENDED' });
+  });
+
   it('logout은 access token hash가 가리키는 session만 revoke한다', async () => {
     const accessToken = makeOpaqueToken('session-1');
-    prisma.authSession.findUnique.mockResolvedValue({ id: 'session-1' });
+    prisma.authSession.findUnique.mockResolvedValue({ id: 'session-1', userId: 'user-1' });
     prisma.authSession.updateMany.mockResolvedValue({ count: 1 });
 
     await expect(service.logout(accessToken)).resolves.toEqual({ success: true });
 
     expect(prisma.authSession.findUnique).toHaveBeenCalledWith({
       where: { sessionTokenHash: hashTokenForTest(accessToken) },
-      select: { id: true },
+      select: { id: true, userId: true },
     });
     expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
       where: {
@@ -856,11 +951,42 @@ describe('AuthSessionService', () => {
     expect(securityEvents.recordSafely).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'SESSION_REVOKED',
+        targetUserId: 'user-1',
         sessionId: 'session-1',
         metadata: { reason: 'logout', revokedCount: 1 },
       }),
     );
   });
+
+  it.each([
+    ['같은 회원의 session 둘', 'user-1', 'user-1'],
+    ['다른 회원의 session 둘', 'user-2', undefined],
+  ])(
+    'logout은 token 둘이 %s을 가리키면 회원이 하나일 때만 사건에 회원 id를 적는다',
+    async (_label, accessUserId, targetUserId) => {
+      const renewalToken = makeOpaqueToken('session-1');
+      prisma.authSession.findUnique
+        .mockResolvedValueOnce({
+          id: 'session-1',
+          userId: 'user-1',
+          refreshTokenHash: hashTokenForTest(renewalToken),
+        })
+        .mockResolvedValueOnce({ id: 'session-2', userId: accessUserId });
+      prisma.authSession.updateMany.mockResolvedValue({ count: 2 });
+
+      await expect(service.logout(makeOpaqueToken('session-2'), renewalToken)).resolves.toEqual({
+        success: true,
+      });
+
+      const [event] = securityEvents.recordSafely.mock.calls.at(-1) ?? [];
+      expect(event).toMatchObject({
+        type: 'SESSION_REVOKED',
+        metadata: { reason: 'logout', revokedCount: 2 },
+      });
+      expect(event).toHaveProperty('targetUserId', targetUserId);
+      expect(event).toHaveProperty('sessionId', undefined);
+    },
+  );
 
   it('logout은 forged opaque access token의 session id만 믿고 revoke하지 않는다', async () => {
     prisma.authSession.findUnique.mockResolvedValue(null);
@@ -885,6 +1011,7 @@ describe('AuthSessionService', () => {
     const renewalToken = makeOpaqueToken('session-1');
     prisma.authSession.findUnique.mockResolvedValue({
       id: 'session-1',
+      userId: 'user-1',
       refreshTokenHash: hashTokenForTest(renewalToken),
     });
     prisma.authSession.updateMany.mockResolvedValue({ count: 1 });
@@ -895,7 +1022,7 @@ describe('AuthSessionService', () => {
 
     expect(prisma.authSession.findUnique).toHaveBeenCalledWith({
       where: { id: 'session-1' },
-      select: { id: true, refreshTokenHash: true },
+      select: { id: true, userId: true, refreshTokenHash: true },
     });
     expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
       where: {

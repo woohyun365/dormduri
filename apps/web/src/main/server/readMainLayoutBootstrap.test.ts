@@ -43,6 +43,27 @@ describe('Main server bootstrap', () => {
     expect(readUpstream).not.toHaveBeenCalled();
   });
 
+  // AU-R156: a session waiting for reconsent goes to the reconsent screen before the dashboard is read; the
+  // reconsent screen brings the member back to Main afterwards.
+  it('sends a session that waits for reconsent to the reconsent screen without reading the dashboard', async () => {
+    const dashboard = createHomeDashboardTestResponse();
+    nextRuntime.cookies.mockResolvedValue(cookieStore);
+    nextRuntime.headers.mockResolvedValue(requestHeaders);
+    readSession.mockResolvedValue({
+      status: 'authenticated',
+      user: dashboard.viewer.identity.user,
+      reconsentRequired: true,
+    });
+    nextRuntime.redirect.mockImplementation((target: string) => {
+      throw new Error(`NEXT_REDIRECT:${target}`);
+    });
+    await expect(readMainLayoutBootstrap()).rejects.toThrow(
+      'NEXT_REDIRECT:/reconsent?next=%2Fmain',
+    );
+    expect(nextRuntime.redirect).toHaveBeenCalledWith('/reconsent?next=%2Fmain');
+    expect(readUpstream).not.toHaveBeenCalled();
+  });
+
   it('serializes only viewer identity and matching validated dashboard', async () => {
     const dashboard = createHomeDashboardTestResponse();
     readSession.mockResolvedValue({

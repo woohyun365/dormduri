@@ -3,7 +3,7 @@ import type {
   ChangePasswordResponse,
   GenericErrorResponse,
   LoginResponse,
-} from '@repo/shared/auth/response';
+} from '@repo/account-contract';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { hasAuthRequestContext, type AuthRequestContext } from '../domain/auth-request-context.js';
 import type { AuthenticatedUserContext } from '../sessions/auth-session.service.js';

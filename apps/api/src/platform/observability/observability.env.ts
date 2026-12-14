@@ -40,6 +40,8 @@ export const observabilityEnvSchema = {
       then: requiredProductionMetricsBearerToken,
       otherwise: Joi.string().trim().allow('').optional(),
     }),
+  SENTRY_DSN: Joi.string().trim().allow('').optional(),
+  SENTRY_RELEASE: Joi.string().trim().allow('').optional(),
 } satisfies EnvSchemaDefinition;
 
 export const observabilityEnvKeys = defineEnvKeys([
@@ -96,5 +98,22 @@ export const observabilityEnvKeys = defineEnvKeys([
     secret: true,
     forbidProductionPlaceholder: true,
     description: 'Bearer token required for production metrics scrape.',
+  },
+  {
+    key: 'SENTRY_DSN',
+    owner: 'platform-observability',
+    category: 'secret',
+    source: 'secret-store',
+    defaultPolicy: 'optional',
+    secret: true,
+    description: 'Sentry project address. Without it the API runs without Sentry.',
+  },
+  {
+    key: 'SENTRY_RELEASE',
+    owner: 'platform-observability',
+    category: 'observability',
+    source: 'process-env',
+    defaultPolicy: 'optional',
+    description: 'Commit the API image was built from, used as the Sentry release.',
   },
 ] as const);

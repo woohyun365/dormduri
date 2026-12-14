@@ -1,12 +1,10 @@
 import type { Prisma } from '@repo/database/client';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
-import { resolveChatIdentityReviewAfter } from '../../retention/archive-jobs/archive-job.payload.js';
 import { normalizeArchiveErrorCode } from '../../retention/archive-jobs/archive-job-transition.policy.js';
 import type {
   ArchiveJobWorkItem,
   ArchiveStorageResult,
 } from '../../retention/archive-jobs/archive-job.types.js';
-import { scheduleChatIdentityLinkReviewJobTx } from '../../retention/review-jobs/schedule-chat-identity-link-review-job.command.js';
 import type { createConversationRetainedBodyOwner } from './conversation-retained-body.service.js';
 
 export async function archiveThreadRetentionJob(
@@ -73,12 +71,5 @@ async function archiveThreadRetentionJobTx(
       archiveJobId: job.id,
       archiveJobTarget: job.target,
     },
-  });
-  await scheduleChatIdentityLinkReviewJobTx(tx, {
-    threadId,
-    dueAt: resolveChatIdentityReviewAfter(job.payload, now),
-    archiveJobId: job.id,
-    retainedIdentityId: job.retainedIdentityId,
-    userId: job.userId,
   });
 }

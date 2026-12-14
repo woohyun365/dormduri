@@ -1,6 +1,6 @@
 import { Chip } from '@/components/ui/Chip';
-import { formatLifestyleOptionLabel } from '@repo/shared/lifestyle';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import { formatLifestyleOptionLabel } from '@repo/profile-contract';
+import type { LifestyleData } from '@repo/profile-contract';
 
 interface LifestyleChipSummaryProps {
   lifestyle: LifestyleData;

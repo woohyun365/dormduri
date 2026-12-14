@@ -2,7 +2,7 @@
 
 ## 범위와 owner
 
-Sentry는 Web browser runtime error, unexpected Next.js server/edge exception, sampled performance를 소유한다. BFF outcome·latency·request correlation은 Sentry가 아니라 container stdout → Alloy → Loki → Grafana가 소유한다. 제품 funnel, Session Replay, DOM autocapture, 사용자 식별은 수집하지 않는다.
+Sentry는 Web browser runtime error, unexpected Next.js server/edge exception, 표본 span(요청·FE 동작·BFF 내부)과 Core Web Vitals를 소유한다. BFF structured log(성공 25%·오류 100%)의 outcome·latency·request correlation은 container stdout → Alloy → Loki → Grafana가 소유한다. 제품 funnel, Session Replay, DOM autocapture, 사용자 식별은 수집하지 않는다.
 
 ## Account-free 구현 검증
 

@@ -3,7 +3,7 @@ import {
   formatLifestyleFieldName,
   formatLifestyleOptionLabel,
   type LifestyleData,
-} from '@repo/shared/lifestyle';
+} from '@repo/profile-contract';
 import {
   ChevronLeft,
   ChevronRight,

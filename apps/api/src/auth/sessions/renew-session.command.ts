@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import type { RenewSessionResponse } from '@repo/shared/auth/response';
+import type { RenewSessionResponse } from '@repo/account-contract';
 import authConfig from '../config/auth.config.js';
 import {
   AUTH_ACCESS_TOKEN_TTL_SECONDS,
@@ -18,6 +18,7 @@ import { createOpaqueToken, hashOpaqueToken, parseOpaqueToken } from './opaque-t
 import { AuthSessionRepository } from './auth-session.repository.js';
 import { AuthSessionMetricsService } from './auth-session-metrics.service.js';
 import { classifyRenewalToken, resolveRenewalRejectionReason } from './session-lifecycle.policy.js';
+import { evaluateSessionReconsent } from './session-reconsent.js';
 
 @Injectable()
 export class RenewSessionCommand {
@@ -58,7 +59,9 @@ export class RenewSessionCommand {
         parsedRenewalToken.sessionId,
       );
       const rejectedReason = resolveRenewalRejectionReason(session, databaseNow);
-      if (rejectedReason) {
+      // A restricted account keeps its session row (D-AST14), so its renewal token is still classified: reuse of an
+      // old token revokes the family as for any account (AU-R45).
+      if (rejectedReason && rejectedReason !== 'account_restricted') {
         return null;
       }
 
@@ -74,16 +77,24 @@ export class RenewSessionCommand {
         this.authSettings.renewalPreviousTokenGraceEnabled,
       );
 
+      if (tokenClassification === 'unknown') {
+        await this.repository.revokeSessionById(tx, session.id, databaseNow);
+        return { kind: 'reused' as const, userId: session.userId };
+      }
+
+      // The current or the previous token of a restricted account is refused and the row stays (D-AST14).
+      if (rejectedReason) {
+        return null;
+      }
+
       if (tokenClassification === 'previous') {
         return { kind: 'stale' as const };
       }
 
-      if (tokenClassification === 'unknown') {
-        await this.repository.revokeSessionById(tx, session.id, databaseNow);
-        return { kind: 'reused' as const };
-      }
-
+      // Renewal reads the gate again, so a version that took effect since sign-in applies now (AU-R156).
+      const reconsentGate = await evaluateSessionReconsent(tx, session.userId, databaseNow);
       const rotation = await this.repository.rotateRenewalToken(tx, {
+        ...reconsentGate,
         sessionId: session.id,
         currentRefreshTokenHash,
         nextRenewalTokenHash,
@@ -100,6 +111,7 @@ export class RenewSessionCommand {
 
       return {
         kind: 'renewed' as const,
+        userId: session.userId,
         rememberMe: session.rememberMe,
       };
     });
@@ -114,6 +126,7 @@ export class RenewSessionCommand {
       await recordAuthSecurityEventSafely(this.securityEvents, {
         type: 'SESSION_TOKEN_REUSE_DETECTED',
         severity: 'WARNING',
+        targetUserId: renewalAttempt.userId,
         sessionId: parsedRenewalToken.sessionId,
         requestIp: requestContext.requestIp,
         userAgent: requestContext.userAgent,
@@ -134,6 +147,7 @@ export class RenewSessionCommand {
     await recordAuthSecurityEventSafely(this.securityEvents, {
       type: 'SESSION_REFRESH_SUCCESS',
       severity: 'INFO',
+      targetUserId: renewalAttempt.userId,
       sessionId: parsedRenewalToken.sessionId,
       requestIp: requestContext.requestIp,
       userAgent: requestContext.userAgent,

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { resolveAuthRequestContext } from './auth-request-context.decorator.js';
+import { AUTH_CLIENT_KIND_HEADER } from '@repo/account-contract';
+import {
+  AUTH_CLIENT_KIND_REQUEST_HEADER,
+  resolveAuthRequestContext,
+} from './auth-request-context.decorator.js';
 
 describe('auth HTTP metadata extraction', () => {
   it.each([
@@ -43,5 +47,19 @@ describe('auth HTTP metadata extraction', () => {
     };
     expect(resolveAuthRequestContext(source)).toEqual({ requestIp: null, userAgent: 'agent' });
     expect(source.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries the client kind header as sent and leaves it out when absent or repeated', () => {
+    expect(AUTH_CLIENT_KIND_REQUEST_HEADER).toBe(AUTH_CLIENT_KIND_HEADER.toLowerCase());
+    expect(
+      resolveAuthRequestContext({
+        headers: { 'user-agent': 'agent', [AUTH_CLIENT_KIND_REQUEST_HEADER]: 'MOBILE' },
+      }),
+    ).toEqual({ requestIp: null, userAgent: 'agent', clientKind: 'MOBILE' });
+    expect(
+      resolveAuthRequestContext({
+        headers: { [AUTH_CLIENT_KIND_REQUEST_HEADER]: ['MOBILE', 'WEB'] },
+      }),
+    ).toEqual({ requestIp: null, userAgent: null });
   });
 });

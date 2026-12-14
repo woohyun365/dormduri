@@ -1,7 +1,7 @@
 import type { StoryObj } from '@storybook/nextjs-vite';
 import type { ComponentProps } from 'react';
 import { createElement, useState } from 'react';
-import type { PublicProfile } from '@repo/shared/profile/contract';
+import type { PublicProfile } from '@repo/profile-contract';
 import type {
   CurrentActiveMatchSummary,
   CurrentMatchActivityEntry,

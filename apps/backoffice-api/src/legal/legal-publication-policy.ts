@@ -1,16 +1,14 @@
-import type { LegalPublicationRefusal, LegalWithdrawalRefusal } from '@repo/shared/backoffice';
+import {
+  LEGAL_NOTICE_DAYS,
+  type LegalPublicationRefusal,
+  type LegalWithdrawalRefusal,
+} from '@repo/shared/backoffice';
 import {
   type LegalDocumentKind,
   type LegalNoticeClass,
   type LegalVersionKey,
 } from '@repo/legal-contract';
 import { legalEffectiveInstant, toLegalKstDate } from '@repo/legal-util';
-
-/** Days of notice before a version takes effect (legal-basis LB-R10). */
-export const LEGAL_NOTICE_DAYS: Readonly<Partial<Record<LegalNoticeClass, number>>> = {
-  GENERAL: 7,
-  SIGNIFICANT: 30,
-};
 
 /** A published version of one kind as the checks read it (dates are KST version keys). */
 export interface LegalPublishedVersionFact {
@@ -42,16 +40,17 @@ function addDays(versionKey: LegalVersionKey, days: number): LegalVersionKey {
 }
 
 /**
- * Decision-time checks of one publish request. `versions`
- * are the kind's published versions, `now` is the database clock and `recipientCount` the members who
- * can still receive mail. The partial unique indexes stay the last guard for (kind, effective date)
- * and the one first publication per kind.
+ * Decision-time checks of one publish request. `versions` are the kind's published versions and
+ * `now` is the database clock. The partial unique indexes stay the last guard for (kind, effective
+ * date) and the one first publication per kind. A significant version needs no member check: the user
+ * API mails its revision notice to the members during the notice period (legal-basis LB-R10), and a
+ * version that asks for reconsent holds back a member who owes it until they consent (LB-R11,
+ * authentication AU-R156).
  */
 export function checkLegalPublication(input: {
   readonly candidate: LegalPublicationCandidate;
   readonly versions: readonly LegalPublishedVersionFact[];
   readonly now: Date;
-  readonly recipientCount: number;
 }): LegalCheck<LegalPublicationRefusal> {
   const { candidate, now } = input;
   const live = input.versions.filter((version) => version.withdrawnAt === null);
@@ -99,8 +98,9 @@ export function checkLegalPublication(input: {
       if (!published.some((version) => version.noticeClass === 'INITIAL')) {
         return refuse('first_publication_required');
       }
-      const days = LEGAL_NOTICE_DAYS[candidate.noticeClass] ?? 0;
-      if (candidate.effectiveDate < addDays(approvalDate, days)) {
+      if (
+        candidate.effectiveDate < addDays(approvalDate, LEGAL_NOTICE_DAYS[candidate.noticeClass])
+      ) {
         return refuse('notice_too_short');
       }
       const scheduled = published.some(
@@ -114,10 +114,6 @@ export function checkLegalPublication(input: {
   }
   if (live.some((version) => version.effectiveDate === candidate.effectiveDate)) {
     return refuse('effective_date_taken');
-  }
-  const needsNoMembers = candidate.noticeClass === 'SIGNIFICANT' || candidate.consentRequired;
-  if (needsNoMembers && input.recipientCount > 0) {
-    return refuse('members_exist');
   }
   return OK;
 }

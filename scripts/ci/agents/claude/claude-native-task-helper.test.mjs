@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -35,7 +36,12 @@ import {
   buildClaudeNativeReview,
   settleClaudeNativeTask,
 } from '../../../agents/claude/native-task-helper.mjs';
-import { validateAdapterReview, validateCrossModelPacket } from '../../../agents/common/index.mjs';
+import {
+  validateAdapterReview,
+  validateCrossModelPacket,
+  validateCrossModelResult,
+} from '../../../agents/common/index.mjs';
+import { PLAN_ROOT } from '../../../agents/common/plan-store.mjs';
 // New exports are read through the namespace, so a missing one fails its own test and not the file.
 import * as helperModule from '../../../agents/claude/native-task-helper.mjs';
 import * as sessionModule from '../../../agents/claude/native-session.mjs';
@@ -473,7 +479,7 @@ function passing(review) {
   delivered.confidence = 'high';
   return JSON.stringify(delivered);
 }
-const responsePathOf = (taskId) => `.artifacts/tools/claude-native/${taskId}/subject-response.txt`;
+const responsePathOf = (taskId) => `.artifacts/state/claude-native/${taskId}/subject-response.txt`;
 
 test('a read-only subject is reviewed from its bound response, its read scope and the runner outputs', (t) => {
   const claim = 'sample.txt holds the value 42. I checked it myself and it is correct.';
@@ -519,7 +525,7 @@ test('a changed response artifact is refused', (t) => {
 
 test('other native task evidence never enters a review read path', (t) => {
   const w = settledSubject(t);
-  const evidenceOf = (id, file) => `.artifacts/tools/claude-native/${id}/${file}`;
+  const evidenceOf = (id, file) => `.artifacts/state/claude-native/${id}/${file}`;
   const record = (outputPath) => ({
     command: 'node --test scripts/ci/sample.test.mjs',
     exit: 0,
@@ -562,7 +568,7 @@ test('native task evidence stays out of review paths under another case, a symli
     observedResult: '3/3 pass',
     outputPaths: [outputPath],
   });
-  const completion = `.artifacts/tools/claude-native/${w.subject.taskId}/completion.json`;
+  const completion = `.artifacts/state/claude-native/${w.subject.taskId}/completion.json`;
   // A case-insensitive filesystem opens the same file under another spelling.
   assert.throws(
     () => reviewOf(w, [record(completion.replace('claude-native', 'Claude-Native'))]),
@@ -602,6 +608,147 @@ test('native task evidence stays out of review paths under another case, a symli
             paths: ['sample.txt', completion],
           },
         },
+        { root: w.root },
+      ),
+    /native task evidence is not review input/,
+  );
+});
+
+// Runner outputs, their coverage and a result's output boundary take a plan unit's work/ directory beside .artifacts/
+// (OSS-SCAFFOLD P1d, Owner 4.1); every other place stays refused.
+const UNIT_WORK = `${PLAN_ROOT}/umbrella-one/bounded-one/work`;
+const unitRecord = (outputPaths, extra = {}) => ({
+  command: 'node --test scripts/ci/sample.test.mjs',
+  exit: 0,
+  environment: 'repository root, Node.js test runner',
+  observedResult: '3/3 pass',
+  outputPaths,
+  ...extra,
+});
+const ignorePlans = (r) =>
+  writeFileSync(join(r.root, '.git/info/exclude'), `.artifacts/\n${PLAN_ROOT}/\n`);
+function unitWorkRepo(t) {
+  const r = repo(t);
+  ignorePlans(r);
+  writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
+  for (const dir of [
+    `${UNIT_WORK}/p1/coverage`,
+    `${PLAN_ROOT}/umbrella-one/bounded-one/coverage`,
+    '.artifacts/plans/helper-test/coverage',
+  ])
+    mkdirSync(join(r.root, dir), { recursive: true });
+  return r;
+}
+// The output boundary errors of a result that carries a runner record with these output paths.
+function outsideOutputs(review, outputPaths) {
+  const currentSnapshot = review.packet.snapshot;
+  assert.equal(validateCrossModelPacket(review.packet, { currentSnapshot }).valid, true);
+  const result = {
+    ...structuredClone(review.resultTemplate),
+    commandsActuallyRun: [
+      {
+        runner: 'lead-runner',
+        exit: 0,
+        observedResult: '3/3 pass',
+        environment: 'repository root, Node.js test runner',
+        outputPaths,
+      },
+    ],
+  };
+  return validateCrossModelResult(result, { packet: review.packet, currentSnapshot }).errors.filter(
+    (error) => error.includes('outside permittedOutputPaths'),
+  );
+}
+
+test('runner outputs and their coverage under a plan unit work/ directory are review evidence (P1d 5c RED 1)', (t) => {
+  const r = unitWorkRepo(t);
+  const log = `${UNIT_WORK}/p1/runner.log`;
+  const build = (record) => parentReview(r, SMALL_PARENT_SUBJECT, [record]);
+  let review;
+  try {
+    review = build(unitRecord([log], { coverageDir: `${UNIT_WORK}/p1/coverage` }));
+  } catch (error) {
+    assert.fail(`P1d 5c RED 1: a work/ runner output is refused: ${error.message.slice(0, 240)}`);
+  }
+  // The packet's output boundary names the work/ directory, so the result that echoes the record stays inside it.
+  assert.deepEqual(review.packet.boundaries.permittedOutputPaths, ['.artifacts', UNIT_WORK]);
+  assert.deepEqual(outsideOutputs(review, [log]), []);
+  // Control: the boundary check still refuses an output outside both roots.
+  assert.equal(outsideOutputs(review, ['docs/runner.log']).length, 1);
+  // A record with outputs under .artifacts/ alone keeps the boundary it has today.
+  const artifacts = build(unitRecord(['.artifacts/plans/helper-test/runner.log']));
+  assert.deepEqual(artifacts.packet.boundaries.permittedOutputPaths, ['.artifacts']);
+  assert.equal(outsideOutputs(artifacts, [log]).length, 1);
+  // Coverage stays under .artifacts/ or the work/ directory that holds the record's outputs; the unit directory
+  // outside work/ is refused although its first segment is the outputs' first segment.
+  build(unitRecord([log], { coverageDir: '.artifacts/plans/helper-test/coverage' }));
+  for (const coverageDir of [
+    `${PLAN_ROOT}/umbrella-one/bounded-one/coverage`,
+    `${UNIT_WORK}/../coverage`,
+    'sample.txt',
+  ])
+    assert.throws(
+      () => build(unitRecord([log], { coverageDir })),
+      /records\[0\]\.coverageDir must stay under/u,
+      coverageDir,
+    );
+});
+
+test('runner outputs outside .artifacts/ and plan unit work/ stay refused and a work/ link into native evidence is native evidence (P1d 5c RED 2)', (t) => {
+  const r = unitWorkRepo(t);
+  // Regression: outside both roots, `..`, the unit directory outside work/, a fixed directory, `work` as a unit name
+  // and a unit deeper than the plan unit depth.
+  for (const path of [
+    'docs/runner.log',
+    `${UNIT_WORK}/../runner.log`,
+    `${PLAN_ROOT}/umbrella-one/bounded-one/runner.log`,
+    `${PLAN_ROOT}/finished/umbrella-one/work/runner.log`,
+    `${PLAN_ROOT}/work/runner.log`,
+    `${PLAN_ROOT}/umbrella-one/bounded-one/extra/work/runner.log`,
+  ])
+    assert.throws(
+      () => parentReview(r, SMALL_PARENT_SUBJECT, [unitRecord([path])]),
+      /records\[0\]\.outputPaths must stay under/u,
+      path,
+    );
+  // Every output stays under a root: one under work/ beside one outside is refused (P1d mutation sweep).
+  assert.throws(
+    () =>
+      parentReview(r, SMALL_PARENT_SUBJECT, [
+        unitRecord([`${UNIT_WORK}/p1/runner.log`, 'docs/runner.log']),
+      ]),
+    /records\[0\]\.outputPaths must stay under/u,
+  );
+  // A work/ directory that links into the native task records is native evidence like one under .artifacts/.
+  const w = settledSubject(t, ignorePlans);
+  const taskDir = `.artifacts/state/claude-native/${w.subject.taskId}`;
+  mkdirSync(join(w.root, UNIT_WORK, 'p1'), { recursive: true });
+  symlinkSync(join(w.root, taskDir), join(w.root, UNIT_WORK, 'p1/linked'));
+  symlinkSync(join(w.root, taskDir, 'completion.json'), join(w.root, UNIT_WORK, 'p1/link.json'));
+  assert.equal(isClaudeNativeEvidencePath(w.root, `${UNIT_WORK}/p1`), true, 'P1d 5c RED 2');
+  assert.equal(isClaudeNativeEvidencePath(w.root, UNIT_WORK), true, 'P1d 5c RED 2');
+  assert.throws(
+    () => reviewOf(w, [unitRecord([`${UNIT_WORK}/p1`])]),
+    /native task evidence is not review input/,
+  );
+  // The bound review inputs of a read path over the unit leave the links into native evidence out.
+  const inputs = Object.keys(
+    sessionModule.claudeReviewInputs(w.root, [`${PLAN_ROOT}/umbrella-one/bounded-one`]),
+  );
+  assert.deepEqual(
+    inputs.filter((path) => path.startsWith(`${UNIT_WORK}/p1/`)),
+    [],
+    `P1d 5c RED 2: ${inputs.join(', ')}`,
+  );
+  // Regression: a Parent subject path under the review packet directory is no local state, and one under the
+  // native task records stays refused.
+  mkdirSync(join(r.root, PACKET_DIR), { recursive: true });
+  writeFileSync(join(r.root, PACKET_DIR, 'notes.md'), '# notes\n');
+  parentReview(r, { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', `${PACKET_DIR}/notes.md`] });
+  assert.throws(
+    () =>
+      buildClaudeNativeReview(
+        { parentSubject: { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', taskDir] } },
         { root: w.root },
       ),
     /native task evidence is not review input/,
@@ -1397,7 +1544,7 @@ const SMALL_PARENT_SUBJECT = {
   acceptance: ['sample.txt updated'],
   paths: ['sample.txt'],
 };
-const PACKET_DIR = '.artifacts/tools/claude-review-packets';
+const PACKET_DIR = '.artifacts/state/claude-review-packets';
 // Every file the helper wrote for reviews, and the packet files among them (<reviewId>.json).
 const reviewFiles = (r) =>
   existsSync(join(r.root, PACKET_DIR)) ? readdirSync(join(r.root, PACKET_DIR)) : [];
@@ -1474,7 +1621,7 @@ test('a Parent review prompt names a digest-bound packet file instead of the pac
   const review = parentReview(r, SMALL_PARENT_SUBJECT);
   assert.ok(!review.reviewerPrompt.includes('KNU_REVIEW_PACKET:{'));
   const { path, digest } = review.packetFile;
-  assert.match(path, /^\.artifacts\/tools\/claude-review-packets\/[a-z0-9]{8}-[a-f0-9]{8}\.json$/u);
+  assert.match(path, /^\.artifacts\/state\/claude-review-packets\/[a-z0-9]{8}-[a-f0-9]{8}\.json$/u);
   assert.ok(review.reviewerPrompt.split('\n').includes(`KNU_REVIEW_PACKET_FILE:${path} ${digest}`));
   assert.match(review.reviewerPrompt, /Read the packet file first/u);
   const bytes = readFileSync(join(r.root, path));
@@ -1553,8 +1700,8 @@ test('writeClaudeReviewPacket writes the same bytes once and refuses other bytes
       /invalid review packet id/u,
     );
   const other = repo(t);
-  mkdirSync(join(other.root, '.artifacts/tools/claude-native'), { recursive: true });
-  symlinkSync(join(other.root, '.artifacts/tools/claude-native'), join(other.root, PACKET_DIR));
+  mkdirSync(join(other.root, '.artifacts/state/claude-native'), { recursive: true });
+  symlinkSync(join(other.root, '.artifacts/state/claude-native'), join(other.root, PACKET_DIR));
   assert.throws(
     () => helper.writeClaudeReviewPacket(other.root, 'abcd1234-0123abcd', bytes),
     /artifact ancestor symlink/u,
@@ -1866,7 +2013,7 @@ test('a pre-judging phrase in the subject warns, counts in the packet and record
   assert.match(review.packet.evidence.environment, /; review-prejudgment-phrase=1$/u);
   assert.deepEqual(review.packet.evidence.knownGaps, []);
   prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
-  const file = join(r.root, '.artifacts/tools/edit-sensors', `${r.sessionId}.jsonl`);
+  const file = join(r.root, '.artifacts/state/edit-sensors', `${r.sessionId}.jsonl`);
   assert.ok(existsSync(file), 'the review point is recorded for the review session');
   const lines = readFileSync(file, 'utf8')
     .trim()
@@ -2131,7 +2278,7 @@ test('a review names its round; a later round needs the previous result and roun
     );
   // A native task record is never review input, even when it parses as a result; another case
   // spelling or a symlink to it is refused too.
-  const nativeResult = `.artifacts/tools/claude-native/${randomUUID()}/review-result.json`;
+  const nativeResult = `.artifacts/state/claude-native/${randomUUID()}/review-result.json`;
   mkdirSync(join(r.root, nativeResult, '..'), { recursive: true });
   writeFileSync(join(r.root, nativeResult), JSON.stringify({ verdict: 'FAIL', findings: [] }));
   assert.throws(
@@ -3241,13 +3388,94 @@ test('round 2 takes an adjudication record and binds every result it names', (t)
     () => roundReview(r, { reviewRound: 2, previousResult: noVerdict.path }),
     /previous-result-invalid: .*no-verdict\.json is not a review result/u,
   );
-  const nativeResult = `.artifacts/tools/claude-native/${randomUUID()}/review-result.json`;
+  const nativeResult = `.artifacts/state/claude-native/${randomUUID()}/review-result.json`;
   mkdirSync(join(r.root, nativeResult, '..'), { recursive: true });
   writeFileSync(join(r.root, nativeResult), JSON.stringify({ verdict: 'PASS', findings: [] }));
   const native = writeGroupRecord(r, { results: [nativeResult], record: { findings: [] } });
   assert.throws(
     () => roundReview(r, { reviewRound: 2, previousResult: native.path }),
     /previous-result-invalid: native task evidence/u,
+  );
+});
+
+// A record keeps the result paths it was written with when a move bundle relocates the results (OSS-SCAFFOLD P1d, Owner
+// 4.4·4.5): M0 moves the runtime packet directory below the state root, M1 moves plan evidence into its plan unit's
+// work directory. The next round reads each result at its new place.
+test('round 2 reads the results a record names at their old place after M0 and M1 (P1d 5d RED 5)', (t) => {
+  const r = repo(t);
+  ignorePlans(r);
+  writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
+  const group = '.artifacts/plans/helper-test/group';
+  const work = `${PLAN_ROOT}/helper-test/group/work`;
+  // M0: the second result was left in the runtime packet directory before it moved below the state root.
+  const runtimeResult = 'abcd1234-0123abcd.result.json';
+  const { path, reviews } = writeGroupRecord(r, {
+    results: [
+      { verdict: 'PASS', findings: [] },
+      `.artifacts/tools/claude-review-packets/${runtimeResult}`,
+    ],
+  });
+  mkdirSync(join(r.root, PACKET_DIR), { recursive: true });
+  writeFileSync(
+    join(r.root, PACKET_DIR, runtimeResult),
+    JSON.stringify({ verdict: 'FAIL', findings: [{ id: 'm2-F1', severity: 'medium' }] }),
+  );
+  // M1: the plan evidence directory moves into the unit's work directory.
+  mkdirSync(join(r.root, PLAN_ROOT, 'helper-test/group'), { recursive: true });
+  renameSync(join(r.root, group), join(r.root, work));
+  const runtimeNow = `${PACKET_DIR}/${runtimeResult}`;
+  for (const previousResult of [path.replace(group, work), path]) {
+    let second;
+    try {
+      second = roundReview(r, { reviewRound: 2, previousResult });
+    } catch (error) {
+      assert.fail(`P1d 5d RED 5: ${previousResult}: ${error.message.slice(0, 200)}`);
+    }
+    // The reviewer reads the record and the unit result at their new place, bound by the digest of their bytes; the
+    // result in the packet directory is bound by the prompt record.
+    const copies = copyDirOf(second);
+    for (const input of [path.replace(group, work), reviews[0].resultPath.replace(group, work)])
+      assert.ok(
+        second.reviewerPrompt.includes(
+          `${copies}/${input} ${sha256(readFileSync(join(r.root, input)))}`,
+        ),
+        input,
+      );
+    const promptRecord = JSON.parse(
+      readFileSync(join(r.root, PACKET_DIR, `${reviewIdOf(second)}.prompt.json`), 'utf8'),
+    );
+    assert.deepEqual(promptRecord.previousResults, [
+      { path: runtimeNow, digest: sha256(readFileSync(join(r.root, runtimeNow))) },
+    ]);
+    prepareClaudeNativeTask(second.reviewerSpec, { root: r.root });
+  }
+});
+
+test('a result still at its old place is read there and one at neither place stays unreadable (P1d 5d regression)', (t) => {
+  const r = repo(t);
+  ignorePlans(r);
+  writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
+  const { path, reviews } = writeGroupRecord(r);
+  // A copy at the new place that cannot be read never replaces the file at the old place.
+  const work = `${PLAN_ROOT}/helper-test/group/work`;
+  mkdirSync(join(r.root, work), { recursive: true });
+  for (const { resultPath } of reviews)
+    writeFileSync(
+      join(r.root, resultPath.replace('.artifacts/plans/helper-test/group', work)),
+      '{',
+    );
+  const second = roundReview(r, { reviewRound: 2, previousResult: path });
+  for (const { resultPath } of reviews)
+    assert.ok(second.reviewerPrompt.includes(`${copyDirOf(second)}/${resultPath} `), resultPath);
+  const missing = writeGroupRecord(r, {
+    results: [
+      { verdict: 'PASS', findings: [] },
+      '.artifacts/plans/helper-test/none/r1-result.json',
+    ],
+  });
+  assert.throws(
+    () => roundReview(r, { reviewRound: 2, previousResult: missing.path }),
+    /previous-result-unreadable/u,
   );
 });
 
@@ -3909,7 +4137,7 @@ test('a preflight stage call past its timeout fails registration closed with its
   t.after(() => {
     process.env.PATH = path;
   });
-  const tasks = () => readdirSync(join(r.root, '.artifacts/tools/claude-native')).sort();
+  const tasks = () => readdirSync(join(r.root, '.artifacts/state/claude-native')).sort();
   const before = tasks();
   writeFileSync(once, '');
   assert.throws(
@@ -4063,7 +4291,7 @@ test('the Parent-subject reviewer spec keeps its request, role, profile, kind an
 const promptLine = (prompt, prefix) => prompt.split('\n').find((line) => line.startsWith(prefix));
 const RUNNER_FILE_LINE = 'KNU_REVIEW_RUNNER_FILE:';
 const nativeTaskCount = (r) => {
-  const dir = join(r.root, '.artifacts/tools/claude-native');
+  const dir = join(r.root, '.artifacts/state/claude-native');
   return existsSync(dir) ? readdirSync(dir).length : 0;
 };
 
@@ -4451,6 +4679,33 @@ test('review gives no completeness warning when the inputs are complete (RL-P2 R
   assert.ok(review.reviewerPrompt.includes(review.verificationFile.path));
 });
 
+test('an acceptance sentence found as written in a requirement source is not warned (KNU-CFG 목표 15)', (t) => {
+  const sections = [{ path: 'docs/plan.md', headings: ['Acceptance'] }];
+  const source = '.artifacts/plans/helper-test/request/acceptance-source.md';
+  const r = warningRepo(t);
+  mkdirSync(join(r.root, dirname(source)), { recursive: true });
+  writeFileSync(join(r.root, source), '# 사용자 요구\n\n- the user asked for this sentence\n');
+  const warned = (acceptance) =>
+    (
+      parentReview(r, {
+        ...SMALL_PARENT_SUBJECT,
+        acceptance,
+        requirementSections: sections,
+        requirementSources: [source],
+      }).warnings ?? []
+    ).filter((warning) => warning.startsWith('acceptance-not-in-requirement-sections:'));
+  // A sentence in the named sections or in a requirement source is found as written.
+  assert.deepEqual(warned(['sample.txt updated', 'the user asked for this sentence']), []);
+  // A sentence in neither still warns, by its own index alone.
+  const missing = warned([
+    'sample.txt updated',
+    'the user asked for this sentence',
+    'a sentence written nowhere',
+  ]);
+  assert.equal(missing.length, 1, missing.join(' | '));
+  assert.match(missing[0], /^acceptance-not-in-requirement-sections: acceptance\[2\] not found/u);
+});
+
 test('a Verification extract changed after registration fails the settlement', (t) => {
   const r = warningRepo(t);
   const review = parentReview(r, { ...SMALL_PARENT_SUBJECT, lifecycleDraft: 'docs/pr-full.md' });
@@ -4721,7 +4976,7 @@ test('review-run refuses an --out inside the packet directory, a native task rec
   const subject = { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', sub] };
   for (const out of [
     `${PACKET_DIR}/run-out`,
-    '.artifacts/tools/claude-native/run-out',
+    '.artifacts/state/claude-native/run-out',
     `${sub}/out`,
   ]) {
     const { result } = run(1, [], subject, out);
@@ -4947,6 +5202,40 @@ test('review-run writes the changed sections of a P2 plan as its scope diff (RL-
   assert.ok(existsSync(join(r.root, copies, diff)), spec.readScope.join(','));
 });
 
+// KNU-CFG 목표 14 (D-KC-17): the deterministic plan checks review-run ran are review inputs of a plan subject.
+const PLAN_CHECK_NAMES = [
+  'plan-shape-check',
+  'plan-reference-check:baseline',
+  'plan-reference-check:view',
+  'plan-reference-check',
+  'citation-check',
+];
+test('review-run hands a plan reviewer its plan check outputs as read paths and one prompt line (KNU-CFG 목표 14)', (t) => {
+  const { r, run } = planFixture(t, 'A sentence added to the scope.');
+  const { result, record } = run(1, PLAN_ARGS);
+  assert.equal(result.status, 0, result.stderr);
+  const outputs = PLAN_CHECK_NAMES.map(
+    (name) => record.checks.find((check) => check.name === name)?.outputPath,
+  );
+  assert.ok(outputs.every(Boolean), JSON.stringify(record.checks));
+  const spec = JSON.parse(readFileSync(join(r.root, record.reviewers[0].specFile), 'utf8'));
+  const copies = spec.readScope.find((path) => path.endsWith('.inputs'));
+  const missing = outputs.filter((path) => !existsSync(join(r.root, copies ?? '', path)));
+  assert.deepEqual(missing, [], `plan check outputs not in the read paths: ${missing.join(', ')}`);
+  const lines = spec.prompt.split('\n').filter((line) => line.startsWith('- Plan checks '));
+  assert.equal(lines.length, 1, 'one plan checks prompt line');
+  for (const path of outputs) assert.ok(lines[0].includes(`${copies}/${path}`), lines[0]);
+  // A review-run without --plan-* has neither.
+  const plain = runFixture(t);
+  const without = plain.run(1);
+  assert.equal(without.result.status, 0, without.result.stderr);
+  const plainSpec = JSON.parse(
+    readFileSync(join(plain.r.root, without.record.reviewers[0].specFile), 'utf8'),
+  );
+  assert.ok(!plainSpec.prompt.includes('Plan checks'), 'no plan checks line without --plan-*');
+  assert.ok(!existsSync(join(plain.r.root, without.out, 'checks/plan-shape-check.log')));
+});
+
 // A later round: review-run compares the tree with the previous round's record and names the scope.
 function roundTwo(t, change, args = []) {
   const { r, run, write } = runFixture(t);
@@ -5002,6 +5291,19 @@ test('a later round of a Parent subject gets its scope from review-run (RL-P2 RE
     ).prompt;
     assert.match(prompt, /^- Review round 2: read the full scope again \(/mu);
   }
+});
+
+// KNU-CFG 14③ goal 16: a file new since the previous round has no committed digest; looking it up writes no git fatal
+// line to stderr, and the file still counts as new.
+test('a file new since the previous round leaves no git fatal line on stderr (KNU-CFG 14③ goal 16)', (t) => {
+  const full = roundTwo(t, (r) => writeFileSync(join(r.root, 'added.txt'), 'new'));
+  assert.equal(full.second.result.status, 0, full.second.result.stderr);
+  assert.equal(full.second.record.deltaScope.reason, 'new-file: added.txt');
+  assert.doesNotMatch(
+    full.second.result.stderr,
+    /^fatal: /mu,
+    'goal 16: the committed digest of a new file writes git stderr',
+  );
 });
 
 test('a delta names the files of the previous blocking findings beside the changed files', (t) => {
@@ -5301,8 +5603,8 @@ const COPY_SHAPE_KEPT = [
   '- An empty findings list is a valid result; do not add findings to fill it.',
   '- Context inputs: none.',
   NO_GRADE_LINE,
-  '- Read the packet file first with the Read tool: .artifacts/tools/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.',
-  '- Read the result template file with the Read tool before judging: .artifacts/tools/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.',
+  '- Read the packet file first with the Read tool: .artifacts/state/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.',
+  '- Read the result template file with the Read tool before judging: .artifacts/state/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.',
   '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL.',
 ];
 
@@ -5410,6 +5712,25 @@ test('settle --task writes a Parent reviewer result file or names an unparsed re
       false,
     );
   }
+});
+
+// KNU-CFG 14③ goal 19: a Parent reviewer response that is not JSON is review-result-unparsed with where JSON.parse
+// stopped (line, column and offset); a parsed result names no parse error.
+test('settle --task names where an unparsed Parent reviewer response stops being JSON (KNU-CFG 14③ goal 19)', (t) => {
+  const parsed = settledParentReview(t);
+  assert.equal(Object.hasOwn(parsed.status, 'resultParseError'), false, 'a parsed result');
+  const pretty = (template) => JSON.stringify(template, null, 2).replace('"PASS"', '"PA\\qSS"');
+  const unparsed = settledParentReview(t, { response: pretty });
+  const text = unparsed.status.response;
+  const offset = text.indexOf('\\q') + 1;
+  const line = text.slice(0, offset).split('\n').length;
+  const column = offset - text.lastIndexOf('\n', offset - 1);
+  assert.ok(unparsed.status.observationErrors.includes('review-result-unparsed'));
+  assert.equal(
+    unparsed.status.resultParseError,
+    `Bad escaped character in JSON at position ${offset} (line ${line} column ${column}); at line ${line} column ${column} (offset ${offset})`,
+    'goal 19: the settle output names no parse position',
+  );
 });
 
 // P6 ② RED 4: a finished reviewer settlement closes its packet: settle --task of a Parent reviewer and the judgment
@@ -6170,9 +6491,14 @@ test('the --hook --review-read command prints the hook decision (P6 ④ RED 4)',
 });
 
 test('settlement leaves out the searches the review-read hook denied and only those (P6 ④ RED 4)', (t) => {
+  // The path-less Grep (toolu_1) has the deny result in the transcript (KNU-CFG 14③ goal 18).
   const tools = (review, root) => [
     { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
-    { name: 'Grep', input: { pattern: 'x' } },
+    {
+      name: 'Grep',
+      input: { pattern: 'x' },
+      denial: 'KNU review read: a Grep without a path searches the whole repository',
+    },
     { name: 'Grep', input: { pattern: 'x', path: join(root, 'sample.txt') } },
   ];
   // The path-less Grep (toolu_1) was denied and recorded: the judgment stays over the dependencies.
@@ -6201,6 +6527,93 @@ test('settlement leaves out the searches the review-read hook denied and only th
     const status = run.complete();
     assert.equal(status.dependencyJudgment.basis, 'repository');
   }
+});
+
+// KNU-CFG 14③ goal 18: a denial line counts only when the transcript result of that tool use is the hook's denial. When
+// the hook appended its line and ended before its answer, the search ran: it stays under the repository-wide judgment
+// with a named reason, as does a recorded search whose result is missing.
+test('a recorded denial whose transcript result is not that denial counts as a search that ran (KNU-CFG 14③ goal 18)', (t) => {
+  const tools = (grep) => (review, root) => [
+    { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
+    { name: 'Grep', input: { pattern: 'x' }, ...grep },
+    { name: 'Grep', input: { pattern: 'x', path: join(root, 'sample.txt') } },
+  ];
+  const settled = (grep) => {
+    const run = reviewReadRun(t, { tools: tools(grep) });
+    const denial = run.guard(run.event('Grep', { pattern: 'x' }, { tool_use_id: 'toolu_1' }));
+    return {
+      denial: denial.hookSpecificOutput.permissionDecisionReason,
+      judgment: run.complete().dependencyJudgment,
+    };
+  };
+  const ran = (judgment) => ({ basis: judgment.basis, reason: judgment.reason });
+  // A successful result (the call ran) and no result at all.
+  const succeeded = settled({});
+  // The denial result in the transcript: left out, the judgment stays over the dependencies.
+  assert.equal(
+    settled({ denial: succeeded.denial }).judgment.basis,
+    'dependency',
+    'the denial result',
+  );
+  assert.deepEqual(
+    [ran(succeeded.judgment), ran(settled({ result: null }).judgment)],
+    [
+      { basis: 'repository', reason: 'read-denial-unconfirmed:Grep' },
+      { basis: 'repository', reason: 'read-denial-unconfirmed:Grep' },
+    ],
+    'goal 18: a recorded denial whose search ran is left out of the judgment',
+  );
+});
+
+test('a recorded denial counts only for an error result that carries the hook deny reason, as text or text parts (KNU-CFG 14③ goal 18)', (t) => {
+  const settled = (grep) => {
+    const run = reviewReadRun(t, {
+      tools: (review, root) => [
+        { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
+        { name: 'Grep', input: { pattern: 'x' }, ...grep },
+      ],
+    });
+    const denial = run.guard(run.event('Grep', { pattern: 'x' }, { tool_use_id: 'toolu_1' }));
+    return {
+      denial: denial.hookSpecificOutput.permissionDecisionReason,
+      judgment: run.complete().dependencyJudgment,
+    };
+  };
+  const { denial } = settled({});
+  const judged = (grep) => {
+    const { judgment } = settled(grep);
+    return [judgment.basis, judgment.reason];
+  };
+  assert.equal(judged({ denial, parts: true })[0], 'dependency', 'the denial as text parts');
+  for (const [label, grep] of [
+    ['a successful result that quotes the deny reason', { result: denial }],
+    ['an error result without the deny reason', { denial: 'Grep is not allowed here' }],
+  ])
+    assert.deepEqual(judged(grep), ['repository', 'read-denial-unconfirmed:Grep'], label);
+});
+
+test('of two recorded denials whose searches ran, the first in the transcript is the reason (KNU-CFG 14③ goal 18)', (t) => {
+  const run = reviewReadRun(t, {
+    tools: (review, root) => [
+      { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
+      { name: 'Grep', input: { pattern: 'x' } },
+      { name: 'Glob', input: { pattern: '*' } },
+    ],
+  });
+  for (const [tool, input, id] of [
+    ['Grep', { pattern: 'x' }, 'toolu_1'],
+    ['Glob', { pattern: '*' }, 'toolu_2'],
+  ])
+    assert.equal(
+      run.guard(run.event(tool, input, { tool_use_id: id })).hookSpecificOutput?.permissionDecision,
+      'deny',
+      tool,
+    );
+  const judgment = run.complete().dependencyJudgment;
+  assert.deepEqual(
+    [judgment.basis, judgment.reason],
+    ['repository', 'read-denial-unconfirmed:Grep'],
+  );
 });
 
 test('settlement records the reads outside allowedReadPaths and keeps its judgment (P6 ④ RED 5)', (t) => {
@@ -6265,20 +6678,23 @@ function readRoleSpec(r, role, readScope) {
 }
 // Dispatches the task, calls the read boundary hook as the role's frontmatter hook would for the child's first call
 // (tool use id toolu_0 of writeChildTranscript), lets the Parent edit `edit` during the run, records the completion
-// whose child transcript holds `tools` and settles it.
+// whose child transcript holds `tools` and settles it. A first call the hook denied has the deny result in the
+// transcript, as Claude Code writes it (KNU-CFG 14③ goal 18).
 function readRoleRun(t, role, tools, { edit = 'other.txt', hookAgent, readScope } = {}) {
   const r = readRoleRepo(t, readScope ?? []);
   const prepared = prepareClaudeNativeTask(readRoleSpec(r, role, readScope), { root: r.root });
   dispatch(r, prepared, 'read-1');
   const agentId = 'read-1-agent';
-  const transcriptPath = writeChildTranscript(r.root, {
-    sessionId: r.sessionId,
-    agentId,
-    prompt: prepared.invocation.prompt,
-    model: prepared.registerInput.expectedResolvedModel,
-    effort: ROLE_EFFORT[role],
-    tools,
-  });
+  const transcript = (calls) =>
+    writeChildTranscript(r.root, {
+      sessionId: r.sessionId,
+      agentId,
+      prompt: prepared.invocation.prompt,
+      model: prepared.registerInput.expectedResolvedModel,
+      effort: ROLE_EFFORT[role],
+      tools: calls,
+    });
+  const transcriptPath = transcript(tools);
   const hook = sessionModule.guardClaudeReviewRead(
     {
       hook_event_name: 'PreToolUse',
@@ -6294,6 +6710,11 @@ function readRoleRun(t, role, tools, { edit = 'other.txt', hookAgent, readScope 
     },
     { root: r.root },
   );
+  if (decision(hook) === 'deny')
+    transcript([
+      { ...tools[0], denial: hook.hookSpecificOutput.permissionDecisionReason },
+      ...tools.slice(1),
+    ]);
   writeFileSync(join(r.root, edit), 'parent edit during the run\n');
   handleClaudeNativeSessionEvent(
     {
@@ -6924,9 +7345,11 @@ const denialRow = (toolUseId) =>
     reason: 'without-path',
     at: '2026-11-23T00:00:00Z',
   });
+// The path-less Grep (toolu_1) has the deny result the review-read hook gives it (KNU-CFG 14③ goal 18).
+const PATHLESS_DENIAL = 'KNU review read: a Grep without a path searches the whole repository';
 const packetAndPathlessGrep = (review, root) => [
   { name: 'Read', input: { file_path: join(root, review.packetFile.path) } },
-  { name: 'Grep', input: { pattern: 'x' } },
+  { name: 'Grep', input: { pattern: 'x' }, denial: PATHLESS_DENIAL },
 ];
 test('a denial record is used only when every line is an object with a tool use id, and a blank line is skipped (P6 ④ sweep)', (t) => {
   const basisWith = (text) => {
@@ -7190,7 +7613,7 @@ test('requirement sources and reference paths refuse an empty, repeated or non-l
   for (const kind of ['native', 'parent']) {
     const r = kindRepo(t, kind);
     writeRequirementSource(r);
-    const evidence = `.artifacts/tools/claude-native/${randomUUID()}/note.md`;
+    const evidence = `.artifacts/state/claude-native/${randomUUID()}/note.md`;
     for (const [path, text] of [
       ['ref/a b.md', 'a name with a space\n'],
       ['.codex/state/note.md', 'local state\n'],
@@ -8150,7 +8573,7 @@ const COPY_SHAPED_PROMPT = [
   '- Judge behavior the requirements leave unstated against the intent and decision records and reasonable user expectations; list behavior you leave unjudged in unjudgedBehaviors, each with behavior and reason (it does not block PASS).',
   '- commandsActuallyRun: copy that array from the KNU_REVIEW_RUNNER_FILE file exactly; never add or claim a command yourself.',
   SUMMARY_READ_LINE,
-  'KNU_REVIEW_EVIDENCE_SUMMARY_FILE:.artifacts/tools/claude-review-packets/<reviewId>.evidence.json sha256:<digest>',
+  'KNU_REVIEW_EVIDENCE_SUMMARY_FILE:.artifacts/state/claude-review-packets/<reviewId>.evidence.json sha256:<digest>',
   '- Runner records: 1, exit not 0: 0.',
   '- notRun lists only required checks nobody ran; knownGaps lists unresolved gaps blocking acceptance.',
   '  Either one, a coverage gap or a critical/high/medium finding forbids PASS.',
@@ -8162,15 +8585,15 @@ const COPY_SHAPED_PROMPT = [
   '- An empty findings list is a valid result; do not add findings to fill it.',
   '- Context inputs: none.',
   '- No change-grade record: judge the change as a feature.',
-  '- Read the packet file first with the Read tool: .artifacts/tools/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.',
-  '- Read the result template file with the Read tool before judging: .artifacts/tools/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.',
-  '- Ignored inputs (plans, evidence, runner outputs) are frozen copies: for an ignored path named here or in a file named here, read .artifacts/tools/claude-review-packets/<reviewId>.inputs/<that path>. The originals are outside your read scope.',
+  '- Read the packet file first with the Read tool: .artifacts/state/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.',
+  '- Read the result template file with the Read tool before judging: .artifacts/state/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.',
+  '- Ignored inputs (plans, evidence, runner outputs) are frozen copies: for an ignored path named here or in a file named here, read .artifacts/state/claude-review-packets/<reviewId>.inputs/<that path>. The originals are outside your read scope.',
   '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL.',
-  'KNU_REVIEW_RESULT_TEMPLATE_FILE:.artifacts/tools/claude-review-packets/<reviewId>.template.json sha256:<digest>',
-  'KNU_REVIEW_PACKET_FILE:.artifacts/tools/claude-review-packets/<reviewId>.json sha256:<digest>',
-  'KNU_REVIEW_RUNNER_FILE:.artifacts/tools/claude-review-packets/<reviewId>.runner.json sha256:<digest>',
+  'KNU_REVIEW_RESULT_TEMPLATE_FILE:.artifacts/state/claude-review-packets/<reviewId>.template.json sha256:<digest>',
+  'KNU_REVIEW_PACKET_FILE:.artifacts/state/claude-review-packets/<reviewId>.json sha256:<digest>',
+  'KNU_REVIEW_RUNNER_FILE:.artifacts/state/claude-review-packets/<reviewId>.runner.json sha256:<digest>',
   '- The file digests in the KNU_REVIEW_INPUTS_FILE manifest are the values settlement computes (sha256 of the JSON {mode, bytes} with bytes the sha256 of the file), not the file sha256 a runner log shows.',
-  'KNU_REVIEW_INPUTS_FILE:.artifacts/tools/claude-review-packets/<reviewId>.inputs.json sha256:<digest>',
+  'KNU_REVIEW_INPUTS_FILE:.artifacts/state/claude-review-packets/<reviewId>.inputs.json sha256:<digest>',
 ].join('\n');
 test('the prompt of a rescore copy shaped subject is the one before the carry change (OSS-RL P5 RED 6)', (t) => {
   const r = repo(t);
@@ -8429,7 +8852,7 @@ test('evidence-source-outside-read-paths reads the bound trace of each record ho
   add('outside', {
     trace: (b) =>
       bound(b, {
-        reads: [{ path: '.artifacts/tools/claude-native/t1/task.json', kinds: ['read'] }],
+        reads: [{ path: '.artifacts/state/claude-native/t1/task.json', kinds: ['read'] }],
       }),
   });
   add('inside', {
@@ -8453,7 +8876,7 @@ test('evidence-source-outside-read-paths reads the bound trace of each record ho
   const warnings = evidenceWarnings(review, 'evidence-source-outside-read-paths');
   const of = (index) => warnings.filter((warning) => warning.includes(`record ${index + 1} (`));
   assert.ok(
-    of(0).some((w) => w.includes('.artifacts/tools/claude-native/t1/task.json')),
+    of(0).some((w) => w.includes('.artifacts/state/claude-native/t1/task.json')),
     JSON.stringify(warnings),
   );
   assert.deepEqual(of(1), [], 'a trace reading only read path files and tracked files');
@@ -8550,7 +8973,7 @@ test('evidence-source-outside-read-paths takes the trace among other JSON output
       header: 'KNU review snapshot sha256:0',
       argv: command.split(' '),
       log: { path: log, sha256: sha256(readFileSync(join(e.r.root, log))) },
-      reads: [{ path: '.artifacts/tools/claude-native/t1/task.json', kinds: ['read'] }],
+      reads: [{ path: '.artifacts/state/claude-native/t1/task.json', kinds: ['read'] }],
       nonNodeSpawns: 0,
       unobserved: [],
     }),
@@ -8561,7 +8984,7 @@ test('evidence-source-outside-read-paths takes the trace among other JSON output
   );
   assert.match(
     outside,
-    /read ignored files outside the reviewer read paths: \.artifacts\/tools\/claude-native\/t1\/task\.json/u,
+    /read ignored files outside the reviewer read paths: \.artifacts\/state\/claude-native\/t1\/task\.json/u,
   );
   // A record holding one of the two numbers and no trace is not observed.
   const half = e.file(`${RUN_DIR}/half.log`, 'rows 4321\n');
@@ -8653,7 +9076,7 @@ const STOP_CELLS = {
   closure: [],
 };
 function stopTask(r, taskId, lines) {
-  const dir = join(r.root, '.artifacts/tools/claude-native', taskId);
+  const dir = join(r.root, '.artifacts/state/claude-native', taskId);
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, 'task.json'),
@@ -9048,6 +9471,33 @@ test('G7: a record changed after the table or an edited table value is stop-anal
   );
 });
 
+// A table built before M1 moved the plan evidence still registers round 4: the chain and the table check read each
+// record at its new place with the same digest (OSS-SCAFFOLD P1d, Owner 4.6).
+test('round 4 registers with a table built before M1 moved its records (P1d 5d RED 6)', (t) => {
+  const r = repo(t);
+  ignorePlans(r);
+  const history = stopHistory(r, FAILS);
+  const table = stopTable(
+    r,
+    [1, 2, 3].map((round) => recordOf(history, round)),
+    STOP_CELLS,
+  );
+  const work = `${PLAN_ROOT}/helper-test/stop/work`;
+  mkdirSync(join(r.root, PLAN_ROOT, 'helper-test/stop'), { recursive: true });
+  renameSync(join(r.root, STOP_DIR), join(r.root, work));
+  const moved = (path) => path.replace(STOP_DIR, work);
+  assert.equal(
+    refusalOf(() =>
+      stopReview(r, 4, history, {
+        previousResult: moved(recordOf(history, 3)),
+        stopAnalysis: moved(table),
+      }),
+    ),
+    'registered',
+    'P1d 5d RED 6',
+  );
+});
+
 test('G8~G11·G18·G19: after a quality stop the three cells are required and a complete table registers (P6 RED 6)', (t) => {
   const r = repo(t);
   const history = stopHistory(r, FAILS);
@@ -9355,7 +9805,7 @@ test('CLI review and review-run take --stop-analysis once and name it in their u
 const groupLineOf = (r, taskId) =>
   /^KNU review group ([0-9a-f]{8}) (\d+)\/(\d+) /mu.exec(
     JSON.parse(
-      readFileSync(join(r.root, '.artifacts/tools/claude-native', taskId, 'task.json'), 'utf8'),
+      readFileSync(join(r.root, '.artifacts/state/claude-native', taskId, 'task.json'), 'utf8'),
     ).record.prompt,
   );
 // A round 1 record of one reviewer task whose prompt has the given group line.
@@ -9795,7 +10245,7 @@ test('a summary line binds only a review summary file of the packet directory by
     'P7 RED 2: native-session exports evidenceSummaryChanged',
   );
   const r = repo(t);
-  const dir = '.artifacts/tools/claude-review-packets';
+  const dir = '.artifacts/state/claude-review-packets';
   // The same bytes at the summary path, under a sibling directory of the same length and under a name that is no
   // review id: only the first is a summary file.
   const bytes = '{"schema":"review-evidence-summary/v1"}\n';

@@ -14,7 +14,7 @@ import {
   reportReasonLabel,
   type RoommateActionKind,
 } from '../model/actions/roommateActionReasonCopy';
-import type { PublicProfileActionCapabilities } from '@repo/shared/profile/contract';
+import type { PublicProfileActionCapabilities } from '@repo/profile-contract';
 import type { CreateBlockRequest, CreateBlockResponse } from '@repo/shared/social-safety/block';
 import type {
   CreateReportRequest,

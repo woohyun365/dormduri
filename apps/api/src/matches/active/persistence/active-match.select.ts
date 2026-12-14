@@ -1,5 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import { lifestyleColumnSelect } from '../../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
+import { memberStateRelationSelect } from '../../../members/relations/member-relation.fragments.js';
 
 const activeMatchParticipantProfileSelect = {
   ...lifestyleColumnSelect,
@@ -20,11 +21,7 @@ export const activeMatchSummarySelect = {
   participantA: {
     select: {
       userId: true,
-      user: {
-        select: {
-          deletedAt: true,
-        },
-      },
+      user: memberStateRelationSelect,
       profile: {
         select: activeMatchParticipantProfileSelect,
       },
@@ -33,11 +30,7 @@ export const activeMatchSummarySelect = {
   participantB: {
     select: {
       userId: true,
-      user: {
-        select: {
-          deletedAt: true,
-        },
-      },
+      user: memberStateRelationSelect,
       profile: {
         select: activeMatchParticipantProfileSelect,
       },
@@ -68,11 +61,7 @@ export const activeMatchCommandSelect = {
   participantA: {
     select: {
       userId: true,
-      user: {
-        select: {
-          deletedAt: true,
-        },
-      },
+      user: memberStateRelationSelect,
       dormitoryId: true,
       dormitorySelectionState: true,
       profile: {
@@ -83,11 +72,7 @@ export const activeMatchCommandSelect = {
   participantB: {
     select: {
       userId: true,
-      user: {
-        select: {
-          deletedAt: true,
-        },
-      },
+      user: memberStateRelationSelect,
       dormitoryId: true,
       dormitorySelectionState: true,
       profile: {

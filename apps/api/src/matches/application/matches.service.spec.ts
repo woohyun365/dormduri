@@ -14,7 +14,7 @@ describe('MatchesService facade', () => {
   });
 
   it('roomSelectionDate 이후에도 ACTIVE 결과는 seasonEndDate 전까지 조회된다', async () => {
-    prisma.user.findUnique.mockResolvedValueOnce(makeUserSeed());
+    prisma.userAccount.seeds.mockReturnValueOnce(makeUserSeed());
     seasonsService.getCurrentSeasonContext.mockResolvedValueOnce({
       season: { id: 'season-1' },
       state: 'SEASON_POST_MATCH',

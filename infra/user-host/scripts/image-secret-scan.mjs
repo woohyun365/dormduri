@@ -54,6 +54,11 @@ const API_IMAGE_PACKAGE_EXAMPLES = [
     '@prisma/query-plan-executor',
     '연결 문자열 형식 설명(`<user>`·`<host>` 자리표시)을 적는다',
   ],
+  [
+    'credential in a URL',
+    '@sentry/conventions',
+    'attribute 이름 목록의 설명이 message broker의 `localhost` 연결 예시를 적는다',
+  ],
   ['credential in a URL', '@types/node', 'URL type 문서 주석이 example host 예시를 적는다'],
   ['credential in a URL', 'fast-uri', 'URI parser 문서·test가 example host 예시를 적는다'],
   ['credential in a URL', 'pg-connection-string', 'README가 연결 문자열 형식 예시를 적는다'],
@@ -64,6 +69,11 @@ const API_IMAGE_PACKAGE_EXAMPLES = [
     'credential in a URL',
     'prisma',
     'CLI bundle이 도움말·오류 문구에 `localhost` 연결 예시를 적는다',
+  ],
+  [
+    'credential in a URL',
+    'sentry',
+    'CLI bundle이 URL attribute 설명의 `www.example.com` 예시를 담는다',
   ],
   ['credential in a URL', 'zod', 'URL 검사 test가 예시 URL을 적는다'],
 ];
@@ -96,6 +106,16 @@ export const ALLOWED_FINDINGS = Object.freeze([
     kind: 'credential in a URL',
     path: /^usr\/share\/perl\/[0-9.]+\/HTTP\/Tiny\.pm$/u,
     reason: 'migrate image의 Debian perl HTTP::Tiny 문서가 example host proxy 예시를 적는다',
+  },
+]);
+// Web server bundle에 묶인 외부 package의 예시 값. Bundle은 한 줄로 압축돼 경로로 빼면 같은 줄의 진짜 값까지 놓치므로, 이
+// 경로에서는 적힌 값만 지우고 나머지를 검사한다.
+const BUNDLED_EXAMPLES = Object.freeze([
+  {
+    path: /^app\/apps\/web\/\.next\/server\/chunks\/(?:ssr\/)?[^/]+\.js$/u,
+    value: 'amqp://guest:guest@localhost:5672',
+    reason:
+      'Web Sentry SDK가 쓰는 `@sentry/conventions`의 attribute 설명표가 message broker의 `localhost` 연결 예시를 적는다',
   },
 ]);
 const allowed = (finding) =>
@@ -134,7 +154,11 @@ export function textFindings(path, buffer) {
   const findings = [];
   if (ENV_FILE.test(path)) findings.push({ kind: 'local env file', path, line: 0 });
   if (buffer.length > MAX_TEXT_BYTES || buffer.includes(0)) return findings;
-  const lines = buffer.toString('utf8').split('\n');
+  const content = BUNDLED_EXAMPLES.filter((example) => example.path.test(path)).reduce(
+    (text, example) => text.replaceAll(example.value, ''),
+    buffer.toString('utf8'),
+  );
+  const lines = content.split('\n');
   lines.forEach((text, index) => {
     for (const [kind, pattern] of IMAGE_SECRET_PATTERNS) {
       if (pattern.test(text)) findings.push({ kind, path, line: index + 1 });

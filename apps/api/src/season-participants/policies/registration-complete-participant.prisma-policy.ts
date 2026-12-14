@@ -1,5 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import { lifestyleFieldNames } from '../lifestyle/lifestyle-persistence.mapper.js';
+import { activeMemberWhere } from '../../members/relations/member-relation.fragments.js';
 
 /**
  * registration aggregate의 live row 조건이다.
@@ -23,7 +24,7 @@ export function buildRegistrationCompleteParticipantWhere(input: {
     expiredAt: null,
     deactivatedAt: null,
     hiddenByAdminAt: null,
-    user: { deletedAt: null },
+    user: activeMemberWhere(),
     profile: { is: buildCompleteSeasonParticipantProfileWhere() },
   };
 }

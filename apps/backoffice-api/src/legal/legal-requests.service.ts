@@ -44,7 +44,6 @@ import {
   isScheduled,
   kindVersions,
   legalDigest,
-  noticeRecipientCount,
   parseDraftContent,
   previousVersionOf,
   serializeDraft,
@@ -185,10 +184,7 @@ export class LegalRequestsService {
                 content.sections,
               )
             : [],
-          check:
-            open && content
-              ? await this.publicationCheck(tx, content, versions, databaseNow)
-              : null,
+          check: open && content ? this.publicationCheck(content, versions, databaseNow) : null,
         };
       }
       const version = await this.findVersion(tx, request.targetLegalVersionId);
@@ -434,12 +430,11 @@ export class LegalRequestsService {
   }
 
   /** The checks a publish decision runs, as of `now` (the transaction's database time). */
-  private async publicationCheck(
-    tx: BackofficeTransaction,
+  private publicationCheck(
     content: LegalDraftContent,
     versions: readonly VersionFactRow[],
     now: Date,
-  ): Promise<LegalDecisionCheck> {
+  ): LegalDecisionCheck {
     return checkLegalPublication({
       candidate: {
         kind: content.kind,
@@ -450,7 +445,6 @@ export class LegalRequestsService {
       },
       versions: versions.map(versionFact),
       now,
-      recipientCount: await noticeRecipientCount(tx),
     });
   }
 
@@ -472,12 +466,7 @@ export class LegalRequestsService {
     if (legalDigest(content) !== request.contentDigest) {
       throw new BackofficeApiError('conflict', 'the draft content changed after the request');
     }
-    const check = await this.publicationCheck(
-      tx,
-      content,
-      await kindVersions(tx, content.kind),
-      now,
-    );
+    const check = this.publicationCheck(content, await kindVersions(tx, content.kind), now);
     if (!check.ok) {
       throw new BackofficeApiError('conflict', check.reason);
     }

@@ -207,6 +207,40 @@ describe('auth signup BFF route', () => {
     });
     expect(response.cookies.get('auth-token')).toBeUndefined();
   });
+
+  it.each([
+    {
+      code: 'AUTH_EMAIL_ALREADY_REGISTERED',
+      status: 409,
+      spent: true,
+      reason: '계정이 이미 있는 이메일의 인증 증명은 더 쓸 곳이 없어 cookie를 지운다',
+    },
+    {
+      code: 'AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED',
+      status: 403,
+      spent: true,
+      reason: '서버가 받지 않은 인증 증명은 cookie를 지운다',
+    },
+    {
+      code: 'AUTH_NICKNAME_ALREADY_TAKEN',
+      status: 409,
+      spent: false,
+      reason: '고쳐서 다시 보낼 수 있는 실패는 인증 증명을 남긴다',
+    },
+  ])('$code: $reason', async ({ code, status, spent }) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ success: false, code, userActionable: true }, { status })),
+    );
+
+    const response = await postSignup(
+      request(VALID_SIGNUP_BODY, `signup-verification-grant=${SIGNUP_GRANT}`),
+    );
+
+    const grant = response.cookies.get('signup-verification-grant');
+    expect(grant?.maxAge).toBe(spent ? 0 : undefined);
+  });
+
   it('final signup admission 제한은 retry metadata와 header를 browser에 전달한다', async () => {
     vi.stubGlobal(
       'fetch',

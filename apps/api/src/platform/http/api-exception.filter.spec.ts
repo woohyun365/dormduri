@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
 import { ThrottlerException } from '@nestjs/throttler';
@@ -7,6 +7,7 @@ import { ApiExceptionFilter } from './api-exception.filter.js';
 import { serviceUnavailableError, tooManyRequestsError } from './api-error.js';
 import type { AppLoggerService } from '../observability/logging/app-logger.service.js';
 import { recordRequestRouteTemplate } from '../observability/logging/request-route.js';
+import { setServerErrorReporter } from '../observability/sentry/server-error-reporter.js';
 
 function createHost(
   response: { status: Mock; json: Mock },
@@ -300,5 +301,43 @@ describe('ApiExceptionFilter', () => {
     );
     expect(write).toHaveBeenCalledTimes(1);
     expect(recordException).toHaveBeenCalledTimes(1);
+  });
+
+  describe('오류 보고', () => {
+    afterEach(() => setServerErrorReporter(undefined));
+
+    it('5xx로 답한 원래 예외와 요청만 보고하고 4xx는 보고하지 않는다', () => {
+      const report = vi.fn();
+      setServerErrorReporter(report);
+      const response = { status: vi.fn(), json: vi.fn() };
+      const failure = new TypeError('synthetic');
+      const unavailable = serviceUnavailableError('CAPACITY_UNAVAILABLE', 'try later');
+      const failedHost = createHost(response);
+
+      filter.catch(failure, failedHost);
+      filter.catch(unavailable, createHost(response));
+      filter.catch(new BadRequestException('bad'), createHost(response));
+      filter.catch(new ThrottlerException(), createHost(response));
+
+      expect(report.mock.calls.map(([exception]) => exception as unknown)).toEqual([
+        failure,
+        unavailable,
+      ]);
+      expect(report.mock.calls[0]?.[1]).toBe(failedHost.switchToHttp().getRequest());
+    });
+
+    it('보고가 실패해도 오류 응답은 그대로 나간다', () => {
+      setServerErrorReporter(() => {
+        throw new Error('reporter failure');
+      });
+      const response = { status: vi.fn(), json: vi.fn() };
+
+      filter.catch(new TypeError('synthetic'), createHost(response));
+
+      expect(response.status).toHaveBeenCalledWith(500);
+      expect(response.json).toHaveBeenCalledWith(
+        expect.objectContaining({ success: false, statusCode: 500 }),
+      );
+    });
   });
 });

@@ -1,69 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import {
-  LEGAL_CONSENT_KINDS,
   LegalAcceptanceAction,
   legalPendingConsentsResponseSchema,
-  type LegalConsentKind,
   type LegalPendingConsentsResponse,
 } from '@repo/legal-contract';
-import type { Prisma } from '@repo/database/client';
+import { clearSessionReconsentMarks } from '../../auth/access/session-reconsent.port.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { isPrismaKnownRequestError } from '../../platform/database/prisma-error.js';
-import {
-  legalTimelineOf,
-  toLegalVersion,
-  type LegalVersionEntry,
-} from '../domain/legal-version.js';
 import { legalErrors } from '../errors/legal.errors.js';
 import { toLegalDocumentResponse } from '../presenters/legal-document.presenter.js';
-import { findPublishedLegalVersions } from '../repositories/legal-document.repository.js';
-
-type ReconsentClient = Pick<
-  Prisma.TransactionClient,
-  'legalDocumentVersion' | 'legalAcceptanceRecord'
->;
-
-interface PendingConsent {
-  readonly kind: LegalConsentKind;
-  /** The version in effect, which covers the change of the version that asked again. */
-  readonly current: LegalVersionEntry;
-}
-
-/**
- * A kind is pending when its latest version in effect that asks for consent again (R) has no AGREE
- * record from the member on R or a later version. The member then consents to the version in effect,
- * so a later version that does not ask again keeps a member who skipped R pending (legal-basis LB-R11).
- */
-async function findPendingConsents(
-  client: ReconsentClient,
-  userId: string,
-  now: Date,
-): Promise<PendingConsent[]> {
-  const versions = (await findPublishedLegalVersions(client, LEGAL_CONSENT_KINDS, now)).map(
-    toLegalVersion,
-  );
-  const agreed = await client.legalAcceptanceRecord.findMany({
-    where: { userId, action: LegalAcceptanceAction.AGREE },
-    select: { documentVersionId: true },
-  });
-  const agreedIds = new Set(agreed.map((record) => record.documentVersionId));
-
-  return LEGAL_CONSENT_KINDS.flatMap((kind): PendingConsent[] => {
-    const inEffect = legalTimelineOf(
-      versions.filter((version) => version.kind === kind),
-      now,
-    ).filter((entry) => entry.status !== 'scheduled');
-    const asking = inEffect.find((entry) => entry.consentRequired);
-    const current = inEffect.find((entry) => entry.status === 'current');
-    if (!asking || !current) {
-      return [];
-    }
-    const covered = inEffect.some(
-      (entry) => entry.effectiveDate >= asking.effectiveDate && agreedIds.has(entry.id),
-    );
-    return covered ? [] : [{ kind: kind as LegalConsentKind, current }];
-  });
-}
+import {
+  findPendingConsents,
+  type PendingConsent,
+} from '../queries/legal-reconsent-pending.query.js';
 
 function toPendingResponse(pending: readonly PendingConsent[]): LegalPendingConsentsResponse {
   return legalPendingConsentsResponseSchema.parse({
@@ -74,7 +23,7 @@ function toPendingResponse(pending: readonly PendingConsent[]): LegalPendingCons
   });
 }
 
-/** Reconsent for signed-up members (the screen and login gate belong to the Auth axis). */
+/** Reconsent for signed-up members (the screen belongs to the Auth axis, the request gate to auth access). */
 @Injectable()
 export class LegalReconsentCommand {
   constructor(private readonly prisma: PrismaService) {}
@@ -113,7 +62,12 @@ export class LegalReconsentCommand {
             source: 'RECONSENT',
           })),
         });
-        return toPendingResponse(pending.filter((entry) => !accepted.includes(entry)));
+        const remaining = pending.filter((entry) => !accepted.includes(entry));
+        if (remaining.length === 0) {
+          // Nothing is owed any more: every session of the member leaves the reconsent gate now.
+          await clearSessionReconsentMarks(tx, userId);
+        }
+        return toPendingResponse(remaining);
       });
     } catch (error) {
       // A concurrent reconsent for the same version already recorded it.

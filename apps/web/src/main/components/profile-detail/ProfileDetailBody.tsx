@@ -1,5 +1,5 @@
 import { MessageCircle, Lock, AlertCircle } from 'lucide-react';
-import { formatLifestyleFieldName, formatLifestyleOptionLabel } from '@repo/shared/lifestyle';
+import { formatLifestyleFieldName, formatLifestyleOptionLabel } from '@repo/profile-contract';
 import {
   ADDITIONAL_FIELD_LABELS,
   GRADE_OPTIONS,
@@ -11,7 +11,7 @@ import { getMatchScoreColor } from '@/profile-summary/model/matchScorePresentati
 import { CompatibilityReport } from '../CompatibilityReport';
 import type { ProfileDetailMatchScoreType } from './model/profileDetailMatchAction';
 import type { RoommateProfile } from '@/main/model/profile';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
 
 // 음주 필드(drinkingFrequency, drinkingTolerance)는 정책(AC-N8)에 따라 표시 제외
 const DISPLAY_LIFESTYLE_FIELDS: (keyof LifestyleData)[] = [

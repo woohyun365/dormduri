@@ -61,19 +61,52 @@ export const TAG_CONSTRAINTS = Object.freeze([
   { sourceTag: 'type:config', allowed: only(['type:config']) },
   // Scopes: a domain library builds on its own domain and tooling only.
   { sourceTag: 'scope:legal', allowed: only(['scope:legal'], ['scope:tooling']) },
-  // Transitional exception: the signup request and backoffice Legal API contracts of @repo/shared use the Legal
-  // contract. Remove the scope:legal set when those two move to their own domain libraries.
+  { sourceTag: 'scope:profile', allowed: only(['scope:profile'], ['scope:tooling']) },
+  // The account contract builds on the profile contract (gender, campus, college and the profile fields of the
+  // academic identity) and the Legal contract (the signup legal acceptances).
+  {
+    sourceTag: 'scope:account',
+    allowed: only(
+      ['scope:account'],
+      ['scope:tooling'],
+      ['scope:profile', 'type:contract'],
+      ['scope:legal', 'type:contract'],
+    ),
+  },
+  // Transitional exceptions: the backoffice Legal API contract of @repo/shared uses the Legal contract, and its current
+  // user, home, season, roommate search, campus and dormitory contracts use the account and profile contracts. Remove a
+  // set when the branches that use it move to their own domain libraries.
   {
     sourceTag: 'scope:shared',
-    allowed: only(['scope:shared'], ['scope:tooling'], ['scope:legal', 'type:contract']),
+    allowed: only(
+      ['scope:shared'],
+      ['scope:tooling'],
+      ['scope:legal', 'type:contract'],
+      ['scope:account', 'type:contract'],
+      ['scope:profile', 'type:contract'],
+    ),
   },
   {
     sourceTag: 'scope:user',
-    allowed: only(['scope:user'], ['scope:legal'], ['scope:shared'], ['scope:tooling']),
+    allowed: only(
+      ['scope:user'],
+      ['scope:legal'],
+      ['scope:account'],
+      ['scope:profile'],
+      ['scope:shared'],
+      ['scope:tooling'],
+    ),
   },
   {
     sourceTag: 'scope:backoffice',
-    allowed: only(['scope:backoffice'], ['scope:legal'], ['scope:shared'], ['scope:tooling']),
+    allowed: only(
+      ['scope:backoffice'],
+      ['scope:legal'],
+      ['scope:account'],
+      ['scope:profile'],
+      ['scope:shared'],
+      ['scope:tooling'],
+    ),
   },
 ]);
 

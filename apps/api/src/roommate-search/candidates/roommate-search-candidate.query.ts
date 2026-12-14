@@ -1,4 +1,4 @@
-import { PROFILE_MBTI_VALUES } from '@repo/shared/profile/contract';
+import { PROFILE_MBTI_VALUES } from '@repo/profile-contract';
 import type {
   RoommateSearchQuery,
   RoommateSearchScope,
@@ -10,11 +10,15 @@ import {
   toStoredBedtime,
   toStoredWakeTime,
 } from '../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
-import type { VisibleProfileViewerContext } from '../../profiles/contracts/profile-public-target-reader.port.js';
+import type { VisibleProfileViewerContext } from '../../members/profiles/profile-public-target-reader.port.js';
 import {
   buildCompleteSeasonParticipantProfileWhere,
   isParticipantRegistered,
 } from '../../season-participants/policies/index.js';
+import {
+  activeMemberWhere,
+  memberRefRelationSelect,
+} from '../../members/relations/member-relation.fragments.js';
 
 export interface RoommateSearchCandidateQueryDeps {
   prisma: PrismaService;
@@ -22,12 +26,7 @@ export interface RoommateSearchCandidateQueryDeps {
 
 export const roommateSearchTargetParticipantSelect = {
   ...currentSeasonParticipantSelect,
-  user: {
-    select: {
-      id: true,
-      deletedAt: true,
-    },
-  },
+  user: memberRefRelationSelect,
 } as const;
 
 export type RoommateSearchTargetParticipantQueryRecord = Prisma.SeasonParticipantGetPayload<{
@@ -79,9 +78,7 @@ export function buildRoommateSearchCandidateWhere(input: {
     userId: { not: input.viewerContext.viewer.id },
     campusCodeSnapshot: input.viewerContext.viewer.campus,
     genderSnapshot: input.viewerContext.viewer.gender,
-    user: {
-      deletedAt: null,
-    },
+    user: activeMemberWhere(),
     participationIntent: 'REGISTERED',
     registeredAt: { not: null },
     declinedAt: null,

@@ -1,7 +1,9 @@
 import type { SeasonState } from '@repo/shared/season/runtime';
-import type { CurrentUserResponse } from '@repo/shared/user';
-import type { DisplayIdentityEditUnavailableReason } from '@repo/shared/user/identity/display';
-import type { AcademicIdentityEditUnavailableReason } from '@repo/shared/user/identity/academic';
+import type { CurrentUserResponse } from '@repo/shared/current-user';
+import type {
+  DisplayIdentityEditUnavailableReason,
+  AcademicIdentityEditUnavailableReason,
+} from '@repo/account-contract';
 import type { DormitorySelectionState } from '@repo/shared/dormitory';
 
 export interface CurrentUserCapabilityInput {

@@ -1,5 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import { lifestyleColumnSelect } from '../../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
+import { memberStateRelationSelect } from '../../../members/relations/member-relation.fragments.js';
 
 export const matchRequestSummarySelect = {
   id: true,
@@ -25,11 +26,7 @@ export const matchRequestSummarySelect = {
       withdrawnAt: true,
       hiddenByAdminAt: true,
       deactivatedAt: true,
-      user: {
-        select: {
-          deletedAt: true,
-        },
-      },
+      user: memberStateRelationSelect,
       profile: {
         select: {
           nicknameSnapshot: true,
@@ -51,11 +48,7 @@ export const matchRequestSummarySelect = {
       withdrawnAt: true,
       hiddenByAdminAt: true,
       deactivatedAt: true,
-      user: {
-        select: {
-          deletedAt: true,
-        },
-      },
+      user: memberStateRelationSelect,
       profile: {
         select: {
           nicknameSnapshot: true,

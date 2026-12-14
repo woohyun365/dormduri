@@ -52,10 +52,10 @@ case "$query" in
     if [ "$user" = dormduri_migrator ]; then echo migration_owner; else echo "$user"; fi ;;
   *'"RetainedIdentity" LIMIT 0'*)
     if [ "$user" = dormduri_api ]; then echo 'ERROR:  permission denied for table RetainedIdentity'; exit 1; fi ;;
-  *'"SupportTicket" LIMIT 0'*)
-    if [ "$user" = dormduri_retention_worker ]; then echo 'ERROR:  permission denied for table SupportTicket'; exit 1; fi ;;
-  *'"User" LIMIT 0'*)
-    if [ "$user" = dormduri_api_disclosure ]; then echo 'ERROR:  permission denied for table User'; exit 1; fi ;;
+  *'"NotificationOutboxEvent" LIMIT 0'*)
+    if [ "$user" = dormduri_retention_worker ]; then echo 'ERROR:  permission denied for table NotificationOutboxEvent'; exit 1; fi ;;
+  *'"UserAccount" LIMIT 0'*)
+    if [ "$user" = dormduri_api_disclosure ]; then echo 'ERROR:  permission denied for table UserAccount'; exit 1; fi ;;
 esac
 exit 0
 `;

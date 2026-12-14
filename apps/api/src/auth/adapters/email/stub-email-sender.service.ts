@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type {
   EmailSendReceipt,
   EmailSender,
+  LegalRevisionNoticeMailInput,
   PasswordChangedMailInput,
   PasswordResetMailInput,
   VerificationCodeMailInput,
@@ -27,6 +28,13 @@ export class StubEmailSenderService implements EmailSender {
 
   sendPasswordChanged(input: PasswordChangedMailInput): Promise<EmailSendReceipt> {
     this.logger.log(`[stub] password changed email=${input.email}`);
+    return Promise.resolve({ providerMessageId: null });
+  }
+
+  sendLegalRevisionNotice(input: LegalRevisionNoticeMailInput): Promise<EmailSendReceipt> {
+    this.logger.log(
+      `[stub] legal revision notice email=${input.email} document=${input.documentKind} appliesFrom=${input.appliesFrom}`,
+    );
     return Promise.resolve({ providerMessageId: null });
   }
 }

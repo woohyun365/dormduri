@@ -1,4 +1,4 @@
-import { isSeasonProfileComplete } from '@repo/shared/lifestyle';
+import { isSeasonProfileComplete } from '@repo/profile-contract';
 import type { Prisma } from '@repo/database/client';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import { buildCurrentUserCapabilities } from '../../season-participants/capabilities/index.js';
@@ -19,7 +19,7 @@ import {
 } from '../../seasons/ports/season-context.port.js';
 import { chatErrors } from '../errors/chat.errors.js';
 import type { ChatUserContext } from '../application/chat-user-context.service.js';
-import { parseLifestyleOrNull } from '../../profiles/contracts/public-profile.presenter.js';
+import { parseLifestyleOrNull } from '../../members/profiles/public-profile.presenter.js';
 import type {
   ChatParticipantUserProjection,
   ThreadRecord,

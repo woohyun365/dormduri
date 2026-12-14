@@ -35,7 +35,8 @@ src/screens/
 
 ## import 규칙
 
-- 기능 밖에서는 `@/screens/<기능>`(공개 entry)와 `@/screens/ui/**`만 import합니다. `src/screens` 안의 파일이
+- 기능 밖에서는 `@/screens/<기능>`(공개 entry)와 `@/screens/ui/**`만 import합니다. 인증처럼 화면마다 route가 다르고 code를 나눠 받아야
+  하면 공개 entry를 흐름마다 더 둡니다([Auth](./auth/README.md)의 `@/screens/auth/login` 등). `src/screens` 안의 파일이
   `@/screens/<기능>/components/...` 같은 다른 기능의 내부 경로를 import하면 lint error입니다.
 - `src/app` route 파일처럼 `src/screens` 밖에 있는 파일에도 같은 규칙이 적용되지만, lint 블록은 `src/screens/**`에만 걸려 있습니다.
   그 밖 파일의 import는 리뷰에서 확인합니다.
@@ -51,15 +52,38 @@ src/screens/
 - `model/` 파일은 이보다 좁은 허용 목록을 받습니다. `@/screens/**`와, 기능 안이지만 `model/` 밖인 상대 경로도 막힙니다
   ([model 경계](#model-경계)).
 
+## 화면 root와 큰 창
+
+page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(골격 H·A), 계정 화면(골격 K), 도착 화면이 이렇게 하고, 새 화면도 처음부터
+따릅니다(Owner 2026-12-13).
+
+- 문서 배경: page root 안에 `@/screens/ui/frame`의 `DocumentBackground`를 둡니다. 브라우저는 page 밖(당겨 넘긴 자리, 휴대폰의 상태
+  줄과 아래 막대 뒤)을 `html`·`body` 배경으로 칠하고 그 기본값은 흰색이라, 두지 않으면 어두운 화면의 위아래가 희게 남습니다. section
+  story에는 두지 않습니다.
+- 높이: `min-h-svh`를 씁니다. `min-h-screen`(100vh)은 휴대폰에서 막대를 뺀 화면보다 커서, 내용이 짧아도 스크롤이 생기고 맨 아래
+  고지가 막대에 가립니다.
+- 줄바꿈: 제목은 `text-balance`이고, 나머지 글은 root(`authRootProps`·`paletteRootProps`)의 `break-keep`·`text-pretty`를
+  물려받습니다([한국어 줄바꿈](../styles/tokens/README.md#한국어-줄바꿈)).
+- 큰 창: 그림 면이 화면 절반인 골격은 `2xl`(1536px)부터 그림 위 서비스 문구만 랜딩 첫 문구 크기로 키웁니다(제목 `text-display-1`,
+  설명 `text-title-3`). form의 제목·label·입력 칸·단추는 창이 커져도 그대로입니다. 읽는 거리와 form 폭이 같기 때문입니다.
+- 그림 위 글자: 제목은 `text-lift`, 강조 낱말은 `text-glow`입니다. 그림이나 글자 자리·크기를 바꾸면 화소 대비를 다시 잽니다.
+- 랜딩에만 두는 것: 등장 motion(`line-rise`·`card-in`·`media-settle`)과 빛나는 알약 단추(`depth-glow`·`lift-on-hover`). 할 일을
+  하러 온 화면에서는 기다리는 시간이 되고, 단추의 비활성·처리 중 상태와 섞입니다.
+
+예외 화면(404·오류)은 아직 문서 배경을 두지 않고 `min-h-screen`입니다. 404 화면은 모든 page에 실려 client code를 두지 않으므로
+`DocumentBackground`를 그대로 쓸 수 없습니다.
+
 ## Storybook과 검토
 
 새 화면은 Storybook에서 만들고 검토합니다. story는 [Storybook story 검사](../../e2e/README.md)의 렌더·axe 대상입니다.
 
 - 위치: 기능의 `__stories__/`. 페이지 story는 그 root, 섹션 story는 `__stories__/sections/`, 부품 story는 `__stories__/components/`에
   둡니다. `ui/` 부품 story는 `src/screens/ui/__stories__/`에 둡니다.
-- title: `<기능>/Page`(전체 화면) → `<기능>/Sections/<섹션>`(페이지 순서) → `<기능>/Components/<부품>`입니다. token 문서·견본은
-  `Foundations/*`, `ui/` 부품은 `UI/<부품>`입니다. `.storybook/preview.tsx`의 `storySort`가 Foundations → UI → 기능 → 나머지 순서와
-  기능 안 순서를 정하므로, 새 기능·섹션·`ui/` 부품은 그 목록에 더합니다.
+- title: `<기능>/Page`(전체 화면) → `<기능>/Sections/<섹션>`(페이지 순서) → `<기능>/Components/<부품>`입니다. 화면이 여럿인
+  기능(auth·account)은 페이지 story를 `<기능>/Page/<화면>`으로 화면마다 둡니다. 예외 화면 기능(not-found·error)은 함께 보도록
+  `Exception/Page/<화면>`으로 묶습니다(Owner 2026-12-12). token 문서·견본은 `Foundations/*`, `ui/` 부품은 `UI/<부품>`입니다.
+  `.storybook/main.ts`의 `storySorts`가 Foundations → UI → 기능 → 나머지 순서와 기능 안 순서를 정하므로, 새 기능·섹션·`ui/`
+  부품은 그 목록에 더합니다.
 - tag: 모든 story 파일에 `knu-layer`(새 층 배경·글꼴. 없으면 검사가 실패)와 `autodocs`(Docs page)를 답니다. `visual`은 Linux 기준
   스크린샷을 둘 story에만 답니다.
 - story는 제품 component를 import해 그립니다. story만의 복사본이나 대체 component를 두지 않습니다. 화면이 감싸는 문맥(palette, 글꼴,
@@ -71,7 +95,7 @@ src/screens/
   탐색했다면 이 "같은 변경"은 그 branch의 정리 commit입니다([시각 탐색 branch](../../../../docs/development/agent-workflows/visual-design/design-task-orchestration.md#시각-탐색-branch)).
 - 시안 코드도 처음부터 `src/screens/<기능>/` 아래에 두고 이 문서의 lint·token 규칙을 지킵니다. 그러면 고른 시안을 제품 route로
   올릴 때 구조를 다시 짜지 않습니다.
-- MDX 문서는 `*.mdx` 파일이고 `.storybook/main.ts`의 stories glob에 그 경로를 더합니다. 지금 설치본(Storybook 10.6)은
+- MDX 문서는 `*.mdx` 파일이고 `.storybook/main.ts`의 stories glob에 그 경로를 더합니다. Storybook은
   `*.stories.mdx`를 index하지 못해 build가 실패합니다. MDX는 GFM 표를 그리지 않으므로(`remark-gfm` 없음) 목록으로 쓰고, 값은 옮겨
   적지 않고 견본 story를 `Canvas`로 보입니다.
 - 화면을 바꾸지 않는다고 하는 변경(파일 이동·분리·이름 변경, 쓰지 않는 token 정리)은 같은 story × viewport 전체 화면 캡처의 전후

@@ -201,7 +201,7 @@ export function sensorRepo(t, { workspaces, table = sensorTable(), prerequisites
         ? readFileSync(join(root, STUB_LOG), 'utf8').trim().split('\n').filter(Boolean)
         : [],
     records: (sessionId = SESSION) => {
-      const file = join(root, '.artifacts/tools/edit-sensors', `${sessionId}.jsonl`);
+      const file = join(root, '.artifacts/state/edit-sensors', `${sessionId}.jsonl`);
       return existsSync(file)
         ? readFileSync(file, 'utf8')
             .trim()

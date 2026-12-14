@@ -86,7 +86,10 @@ export function createSendMessageCommand(deps: ChatCommandDeps) {
       if (!txViewerUser) {
         throw chatErrors.messageSendNotAllowed();
       }
-      const txTargetUser = await deps.getChatUserProjection(normalizedInput.targetUserId, tx);
+      const txTargetUser = await deps.getChatCounterpartProjection(
+        normalizedInput.targetUserId,
+        tx,
+      );
       if (
         !txTargetUser ||
         txTargetUser.id === txViewerUser.id ||

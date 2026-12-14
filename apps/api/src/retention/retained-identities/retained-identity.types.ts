@@ -58,7 +58,3 @@ export interface RetainedIdentityDisclosure {
   keyVersion: string;
   disclosedAt: Date;
 }
-
-export interface RetainedIdentityDisposalResult {
-  processedCount: number;
-}

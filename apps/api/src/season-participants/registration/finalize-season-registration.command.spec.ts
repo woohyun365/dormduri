@@ -32,7 +32,7 @@ describe('finalize-season-registration.command', () => {
       service,
       prisma,
       seasonsService,
-      txUserFindUnique,
+      txUserSeed,
       txSeasonParticipantUpsert,
       txSeasonParticipantUpdate,
       txSeasonParticipantProfileHistoryCreate,
@@ -58,7 +58,7 @@ describe('finalize-season-registration.command', () => {
     expect(txSeasonParticipantProfileHistoryCreate).not.toHaveBeenCalled();
 
     vi.clearAllMocks();
-    txUserFindUnique.mockResolvedValue({
+    txUserSeed.mockResolvedValue({
       id: 'user-1',
       campus: 'CHUNCHEON',
       gender: 'M',
@@ -197,12 +197,12 @@ describe('finalize-season-registration.command', () => {
   it('finalize는 display identity가 없으면 account invariant 위반으로 registration snapshot을 만들지 않는다', async () => {
     const {
       service,
-      txUserFindUnique,
+      txUserSeed,
       txSeasonParticipantUpdate,
       txSeasonParticipantProfileUpdate,
       txSeasonParticipantProfileHistoryCreate,
     } = createSeasonParticipantsServiceTestKit();
-    txUserFindUnique.mockResolvedValue(user({ displayIdentity: null }));
+    txUserSeed.mockResolvedValue(user({ displayIdentity: null }));
 
     await expect(service.finalizeSeasonRegistration('user-1', now)).rejects.toMatchObject({
       response: {
@@ -219,13 +219,13 @@ describe('finalize-season-registration.command', () => {
   it('finalize는 display identity를 season profile/history nickname snapshot으로 복사한다', async () => {
     const {
       service,
-      txUserFindUnique,
+      txUserSeed,
       txSeasonParticipantUpsert,
       txSeasonParticipantFindUnique,
       txSeasonParticipantProfileUpdate,
       txSeasonParticipantProfileHistoryCreate,
     } = createSeasonParticipantsServiceTestKit();
-    txUserFindUnique.mockResolvedValue(
+    txUserSeed.mockResolvedValue(
       user({
         displayIdentity: {
           userId: 'user-1',
@@ -281,12 +281,12 @@ describe('finalize-season-registration.command', () => {
   it('finalize는 account academic identity가 없으면 registration snapshot을 만들지 않는다', async () => {
     const {
       service,
-      txUserFindUnique,
+      txUserSeed,
       txSeasonParticipantUpsert,
       txSeasonParticipantUpdate,
       txSeasonParticipantProfileHistoryCreate,
     } = createSeasonParticipantsServiceTestKit();
-    txUserFindUnique.mockResolvedValue({
+    txUserSeed.mockResolvedValue({
       id: 'user-1',
       campus: 'CHUNCHEON',
       gender: 'M',
@@ -322,13 +322,13 @@ describe('finalize-season-registration.command', () => {
   it('finalize는 account academic identity를 season profile/history snapshot으로 복사한다', async () => {
     const {
       service,
-      txUserFindUnique,
+      txUserSeed,
       txSeasonParticipantUpsert,
       txSeasonParticipantFindUnique,
       txSeasonParticipantProfileUpdate,
       txSeasonParticipantProfileHistoryCreate,
     } = createSeasonParticipantsServiceTestKit();
-    txUserFindUnique.mockResolvedValue({
+    txUserSeed.mockResolvedValue({
       id: 'user-1',
       campus: 'CHUNCHEON',
       gender: 'M',
@@ -466,11 +466,11 @@ describe('finalize-season-registration.command', () => {
   it('tx 내부 user deletedAt 재조회에서 inactive account를 감지하면 finalize mutation을 수행하지 않는다', async () => {
     const {
       service,
-      txUserFindUnique,
+      txUserSeed,
       txSeasonParticipantUpdate,
       txSeasonParticipantProfileHistoryCreate,
     } = createSeasonParticipantsServiceTestKit();
-    txUserFindUnique.mockResolvedValueOnce({
+    txUserSeed.mockResolvedValueOnce({
       id: 'user-1',
       campus: 'CHUNCHEON',
       gender: 'M',

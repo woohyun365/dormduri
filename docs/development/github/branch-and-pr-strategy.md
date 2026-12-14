@@ -366,6 +366,17 @@ host 권한을 강제하지 않으며, 새 CLI·hook·상태 파일 설치를 �
 시각 탐색의 local `explore/<surface>` branch와 정리 전 후보 tag는 구현 PR merge와 증거 기록 뒤 정리하며, `dev`에 merge되지
 않고 내용을 보관하지 않는 ref이므로 위 표의 unpublished 보존 행과 실행 1의 bundle 보존을 적용하지 않고 그 구현 PR과 확정
 기록의 tip sha를 통합 증거로 삼습니다([시각 탐색 branch](../agent-workflows/visual-design/design-task-orchestration.md#시각-탐색-branch)).
+정리는 다음 순서입니다.
+
+1. 지울 ref 이름과 OID를 구현 PR tip·확정 기록으로 고정하고, 삭제 직전 `git rev-parse --verify refs/heads/explore/<surface>`와
+   `git rev-parse --verify refs/tags/<tag>`가 그 OID인지 확인합니다. 다르면 지우지 않고 `retained-with-reason`으로 남깁니다.
+2. 그 branch를 쓰는 worktree는 정리 요청이 worktree 제거를 포함할 때만 `git worktree remove <경로>`로 제거합니다(강제 option
+   없음). 포함하지 않거나 제거가 실패하면 그 branch를 지우지 않고(Git도 worktree가 쓰는 branch의 삭제를 거부)
+   `retained-with-reason`으로 남깁니다.
+3. 정확한 ref 하나씩 `git branch -D -- explore/<surface>`와 `git tag -d <tag>`를 실행합니다(loop·`xargs` 없음). `-D`는 1에서
+   고정하고 확인한 ref에만 씁니다.
+4. 뒤에 `git for-each-ref refs/heads/explore/<surface> refs/tags/<tag>`가 아무 줄도 내지 않고, worktree를 제거했으면
+   `git worktree list --porcelain`에 그 경로가 없음을 확인합니다.
 
 ## 예외와 복구
 

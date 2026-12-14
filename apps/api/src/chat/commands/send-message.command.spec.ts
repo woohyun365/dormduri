@@ -52,7 +52,7 @@ describe('send message command regression', () => {
   let txConversationThreadMemberUpdateMany: ChatServiceSpecHarness['txConversationThreadMemberUpdateMany'];
   let txConversationThreadUpdate: ChatServiceSpecHarness['txConversationThreadUpdate'];
   let txQueryRawTyped: ChatServiceSpecHarness['txQueryRawTyped'];
-  let txUserFindUnique: ChatServiceSpecHarness['txUserFindUnique'];
+  let txAccountSeeds: ChatServiceSpecHarness['txAccountSeeds'];
 
   beforeEach(() => {
     const harness = createChatServiceSpecHarness();
@@ -75,7 +75,7 @@ describe('send message command regression', () => {
       txConversationThreadMemberUpdateMany,
       txConversationThreadUpdate,
       txQueryRawTyped,
-      txUserFindUnique,
+      txAccountSeeds,
     } = harness);
   });
 
@@ -127,12 +127,10 @@ describe('send message command regression', () => {
     expect(txConversationMessageCreate).not.toHaveBeenCalled();
   });
   it('send transaction 내부에서 target user를 재조회해 삭제 race를 차단한다', async () => {
-    txUserFindUnique.mockImplementation(({ where }: { where: { id: string } }) =>
-      Promise.resolve(
-        where.id === 'user-2'
-          ? { ...makeUserSeed({ id: 'user-2' }), deletedAt: new Date('2026-02-10T03:00:00.000Z') }
-          : { ...makeUserSeed({ id: where.id }), deletedAt: null },
-      ),
+    txAccountSeeds.mockImplementation((id: string) =>
+      id === 'user-2'
+        ? { ...makeUserSeed({ id: 'user-2' }), deletedAt: new Date('2026-02-10T03:00:00.000Z') }
+        : { ...makeUserSeed({ id }), deletedAt: null },
     );
 
     await expect(

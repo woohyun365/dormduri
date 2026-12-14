@@ -224,6 +224,35 @@ describe('authApi', () => {
     });
   });
 
+  // Maintenance and an unreachable Web answer 503 with HTML and a Retry-After for crawlers (ingress dormduri.conf).
+  it.each([
+    ['login', () => authApi.login('test@kangwon.ac.kr', 'password123')],
+    ['sendSignupCode', () => authApi.sendSignupCode('test@kangwon.ac.kr')],
+    ['verifyEmailCode', () => authApi.verifyEmailCode('test@kangwon.ac.kr', '000000')],
+    ['sendResetCode', () => authApi.sendResetCode('test@kangwon.ac.kr')],
+    ['verifyResetCode', () => authApi.verifyResetCode('test@kangwon.ac.kr', '000000')],
+    ['resetPassword', () => authApi.resetPassword('test@kangwon.ac.kr', 'NewPass1234')],
+  ])('%s는 점검 503의 Retry-After를 요청 제한 시간으로 넘기지 않는다', async (_name, call) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('<!doctype html><title>점검 중</title>', {
+            status: 503,
+            headers: { 'Content-Type': 'text/html', 'Retry-After': '3600' },
+          }),
+      ),
+    );
+
+    const result = await call();
+
+    expect(result).toMatchObject({
+      success: false,
+      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
+    });
+    expect(result).not.toHaveProperty('retryAfterSeconds');
+  });
+
   it('login non-JSON response는 raw body를 노출하지 않는 generic server error로 수렴한다', async () => {
     vi.stubGlobal(
       'fetch',
@@ -387,32 +416,6 @@ describe('authApi', () => {
     });
   });
 
-  it('password reset 요청들은 전달받은 AbortSignal을 fetch에 연결한다', async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => {
-      return new Response(
-        JSON.stringify({
-          success: true,
-          grantExpiresInSeconds: 900,
-        }),
-        {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        },
-      );
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const controller = new AbortController();
-
-    await authApi.sendResetCode('test@kangwon.ac.kr', controller.signal);
-    await authApi.verifyResetCode('test@kangwon.ac.kr', '000000', controller.signal);
-    await authApi.resetPassword('test@kangwon.ac.kr', 'NewPass1234', controller.signal);
-
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    for (const [, init] of fetchMock.mock.calls) {
-      expect(init).toEqual(expect.objectContaining({ signal: controller.signal }));
-    }
-  });
-
   it('verifyResetCode 429 Retry-After header를 fallback 재시도 시간으로 사용한다', async () => {
     vi.stubGlobal(
       'fetch',
@@ -440,6 +443,68 @@ describe('authApi', () => {
       error: '너무 잦은 요청이에요. 27초 후 다시 시도해주세요.',
       retryAfterSeconds: 27,
     });
+  });
+
+  const signupData: Parameters<typeof authApi.signup>[0] = {
+    email: 'test@kangwon.ac.kr',
+    password: 'password123',
+    nickname: '곰두리',
+    gender: 'F',
+    campus: 'CHUNCHEON',
+    collegeCode: 'CHUNCHEON_IT',
+    birthYear: 2006,
+    legalAcceptances: {
+      termsVersionId: '00000000-0000-4000-8000-000000000001',
+      personalDataConsentVersionId: '00000000-0000-4000-8000-000000000002',
+      ageNoticeVersionId: '00000000-0000-4000-8000-000000000003',
+      privacyPolicyVersionIdShown: '00000000-0000-4000-8000-000000000004',
+    },
+  };
+
+  // The limit's time may come only in the header; the capacity wait is the service's own, in the body.
+  it.each([
+    ['429의 Retry-After header', 429, { code: 'TOO_MANY_REQUESTS' }, 37],
+    [
+      '503의 본문',
+      503,
+      { code: 'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE', retryAfterSeconds: 2 },
+      2,
+    ],
+  ])('signup은 %s 시간을 반환값에 보존한다', async (_name, status, body, seconds) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ success: false, error: '요청 실패', ...body }), {
+            status,
+            headers: { 'Content-Type': 'application/json', 'Retry-After': String(seconds) },
+          }),
+      ),
+    );
+
+    await expect(authApi.signup(signupData)).resolves.toMatchObject({
+      success: false,
+      code: body.code,
+      retryAfterSeconds: seconds,
+    });
+  });
+
+  it('signup은 점검 503의 Retry-After를 요청 제한 시간으로 넘기지 않는다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('<!doctype html><title>점검 중</title>', {
+            status: 503,
+            headers: { 'Content-Type': 'text/html', 'Retry-After': '3600' },
+          }),
+      ),
+    );
+
+    const result = await authApi.signup(signupData);
+
+    expect(result).toMatchObject({ success: false });
+    expect(result).not.toHaveProperty('retryAfterSeconds');
   });
 
   it('resetPassword 429 Retry-After header와 fieldErrors를 반환값에 보존한다', async () => {
@@ -519,5 +584,19 @@ describe('authApi', () => {
       error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
       userActionable: true,
     });
+  });
+
+  it.each([
+    ['로그아웃을 마친 응답', 200, '{"success":true}', true],
+    ['API 오류 응답', 503, '{"success":false}', false],
+    ['HTML 오류 응답(ingress)', 502, '<html></html>', false],
+    ['성공이 아닌 본문', 200, '{"success":false}', false],
+  ])('logout은 %s(%i)의 성공 여부를 돌려준다', async (_name, status, body, success) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { status })),
+    );
+
+    await expect(authApi.logout()).resolves.toEqual({ success });
   });
 });

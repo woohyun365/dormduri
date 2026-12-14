@@ -168,7 +168,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
     it('runtime LOGIN user는 RRPD payload·migration 기록(readiness가 세는 두 열 밖)에 닿지 않고 감사 table은 append만 한다', async () => {
       await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
         await expect(
-          client.query(`SELECT "id" FROM ${table('User')} LIMIT 1`),
+          client.query(`SELECT "id" FROM ${table('UserAccount')} LIMIT 1`),
         ).resolves.toBeDefined();
         // /health/ready runs this query on the runtime connection.
         const readiness = readFileSync(
@@ -189,7 +189,10 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
           `UPDATE ${table('_prisma_migrations')} SET "finished_at" = "finished_at"`,
           `UPDATE ${table('SeasonOperationAuditEvent')} SET "reason" = "reason"`,
           `DELETE FROM ${table('SeasonOperationAuditEvent')}`,
-          `TRUNCATE ${table('User')}`,
+          // Account changes are append-only (D-ADB3).
+          `UPDATE ${table('AccountChangeEvent')} SET "reason" = "reason"`,
+          `DELETE FROM ${table('AccountChangeEvent')}`,
+          `TRUNCATE ${table('UserAccount')}`,
         ]) {
           await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
         }
@@ -266,8 +269,35 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         await expect(
           client.query(`SELECT "payload" FROM ${table('ChatRealtimeOutboxEvent')} LIMIT 1`),
         ).rejects.toThrow(/permission denied/u);
+        // Account deletion reads open reports and appeals by their meta columns only
+        // (data-retention.md DR-R7); report detail and ticket subject stay closed.
         await expect(
-          client.query(`SELECT 1 FROM ${table('SupportTicket')} LIMIT 1`),
+          client.query(`SELECT "id", "targetUserId", "status" FROM ${table('ReportCase')} LIMIT 1`),
+        ).resolves.toBeDefined();
+        await expect(
+          client.query(
+            `SELECT "id", "requesterUserId", "category", "status" FROM ${table('SupportTicket')} LIMIT 1`,
+          ),
+        ).resolves.toBeDefined();
+        await expect(
+          client.query(`SELECT "detail" FROM ${table('ReportCase')} LIMIT 1`),
+        ).rejects.toThrow(/permission denied/u);
+        await expect(
+          client.query(`SELECT "subject" FROM ${table('SupportTicket')} LIMIT 1`),
+        ).rejects.toThrow(/permission denied/u);
+        // Account deletion ends the member's queued legal revision notice mails by their member, kind and
+        // status columns and clears the envelope without reading it (data-retention.md).
+        await expect(
+          client.query(
+            `SELECT "targetUserId", "mailKind", "status" FROM ${table('AuthMailOutboxEvent')} LIMIT 1`,
+          ),
+        ).resolves.toBeDefined();
+        await expect(
+          client.query(`SELECT "payloadCiphertext" FROM ${table('AuthMailOutboxEvent')} LIMIT 1`),
+        ).rejects.toThrow(/permission denied/u);
+        // The denied read infra/database/smoke-role-grants.sh probes for this login.
+        await expect(
+          client.query(`SELECT 1 FROM ${table('NotificationOutboxEvent')} LIMIT 0`),
         ).rejects.toThrow(/permission denied/u);
       });
       await withLogin(INTEGRATION_LOGIN_USERS.retentionDisclosure, async (client) => {
@@ -275,12 +305,145 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
           client.query(`SELECT "encryptedPayload" FROM ${table('RetainedVaultObject')} LIMIT 1`),
         ).resolves.toBeDefined();
         await expect(
-          client.query(`UPDATE ${table('User')} SET "updatedAt" = "updatedAt"`),
+          client.query(`UPDATE ${table('UserAccount')} SET "updatedAt" = "updatedAt"`),
         ).rejects.toThrow(/permission denied/u);
         await expect(client.query(`SELECT 1 FROM ${table('ArchiveJob')} LIMIT 1`)).rejects.toThrow(
           /permission denied/u,
         );
       });
+    });
+
+    it('runtime LOGIN user는 보안·신고·차단·상태 전이 기록을 더하고 읽기만 한다', async () => {
+      await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
+        for (const name of [
+          'AuthSecurityEvent',
+          'ReportCaseEvent',
+          'UserBlockEvent',
+          'UserDisplayIdentityNicknameChangeEvent',
+          'UserAcademicIdentityChangeEvent',
+          'SeasonParticipantLifecycleEvent',
+          'ActiveMatchLifecycleEvent',
+          'ConversationThreadLifecycleEvent',
+        ]) {
+          await expect(
+            client.query(`SELECT "id" FROM ${table(name)} LIMIT 1`),
+            name,
+          ).resolves.toBeDefined();
+          for (const sql of [
+            `UPDATE ${table(name)} SET "id" = "id"`,
+            `DELETE FROM ${table(name)}`,
+          ]) {
+            await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
+          }
+        }
+        await expect(
+          client.query(`SELECT "task" FROM ${table('DataDisposalRecord')} LIMIT 1`),
+        ).rejects.toThrow(/permission denied/u);
+      });
+    });
+
+    it('worker LOGIN user는 파기를 시작하는 table만 지우고 딸린 행은 cascade로 함께 지워지며 본문 열은 읽지 못한다', async () => {
+      const userId = randomUUID();
+      const notificationId = `notification-${randomUUID()}`;
+      await admin.query(
+        `INSERT INTO ${table('UserAccount')} ("id", "email", "emailNormalized") VALUES ($1, $2, $2)`,
+        [userId, `${userId}@example.test`],
+      );
+      await admin.query(
+        `INSERT INTO ${table('UserProfileBasics')} ("userId", "gender", "campus") VALUES ($1, 'F', 'CHUNCHEON')`,
+        [userId],
+      );
+      await admin.query(
+        `INSERT INTO ${table('UserDismissedNotice')} ("userId", "noticeKey") VALUES ($1, 'first-guide')`,
+        [userId],
+      );
+      await admin.query(
+        `INSERT INTO ${table('AccountChangeEvent')} ("id", "userId", "type", "actorType") VALUES ($1, $2, 'ACCOUNT_CREATED', 'USER')`,
+        [randomUUID(), userId],
+      );
+      await admin.query(
+        `INSERT INTO ${table('UserNotification')} ("id", "recipientUserId", "actorUserId", "kind", "sourceType", "sourceId", "payload")
+         VALUES ($1, $2, $2, 'SEASON_SYSTEM_NOTICE', 'season', 'season-1', '{}'::jsonb)`,
+        [notificationId, userId],
+      );
+      await admin.query(
+        `INSERT INTO ${table('NotificationOutboxEvent')} ("id", "notificationId", "recipientUserId", "eventType", "payload")
+         VALUES ($1, $2, $3, 'notification.created', '{}'::jsonb)`,
+        [`outbox-${randomUUID()}`, notificationId, userId],
+      );
+      const remaining = async () => {
+        const { rows } = await admin.query<{ name: string; count: number }>(
+          `SELECT 'UserNotification' AS name, count(*)::int AS count FROM ${table('UserNotification')} WHERE "recipientUserId" = $1
+           UNION ALL SELECT 'NotificationOutboxEvent', count(*)::int FROM ${table('NotificationOutboxEvent')} WHERE "recipientUserId" = $1
+           UNION ALL SELECT 'UserProfileBasics', count(*)::int FROM ${table('UserProfileBasics')} WHERE "userId" = $1
+           UNION ALL SELECT 'UserDismissedNotice', count(*)::int FROM ${table('UserDismissedNotice')} WHERE "userId" = $1
+           UNION ALL SELECT 'AccountChangeEvent', count(*)::int FROM ${table('AccountChangeEvent')} WHERE "userId" = $1
+           UNION ALL SELECT 'UserAccount', count(*)::int FROM ${table('UserAccount')} WHERE "id" = $1`,
+          [userId],
+        );
+        return Object.fromEntries(rows.map((row) => [row.name, row.count]));
+      };
+
+      await withLogin(INTEGRATION_LOGIN_USERS.retentionWorker, async (client) => {
+        for (const sql of [
+          `SELECT "payload" FROM ${table('UserNotification')} LIMIT 1`,
+          `SELECT "payload" FROM ${table('NotificationCampaign')} LIMIT 1`,
+          `SELECT "payload" FROM ${table('OperatorAlert')} LIMIT 1`,
+          `SELECT "note" FROM ${table('UserBlock')} LIMIT 1`,
+          `SELECT "note" FROM ${table('MatchRequest')} LIMIT 1`,
+          `SELECT "detail" FROM ${table('ReportCase')} LIMIT 1`,
+          `SELECT "previousSnapshot" FROM ${table('SeasonOperationAuditEvent')} LIMIT 1`,
+          `SELECT 1 FROM ${table('SupportTicketMessage')} LIMIT 1`,
+          `DELETE FROM ${table('NotificationOutboxEvent')}`,
+          `DELETE FROM ${table('AccountChangeEvent')}`,
+          `DELETE FROM ${table('LegalAcceptanceRecord')}`,
+        ]) {
+          await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
+        }
+
+        // The child rows have no worker grant; the cascade runs with the table owner's rights (I3).
+        await client.query(`DELETE FROM ${table('UserNotification')} WHERE "id" = $1`, [
+          notificationId,
+        ]);
+        await client.query(`DELETE FROM ${table('UserDismissedNotice')} WHERE "userId" = $1`, [
+          userId,
+        ]);
+        await client.query(`DELETE FROM ${table('UserProfileBasics')} WHERE "userId" = $1`, [
+          userId,
+        ]);
+        await client.query(`DELETE FROM ${table('UserAccount')} WHERE "id" = $1`, [userId]);
+
+        await client.query(
+          `INSERT INTO ${table('DataDisposalRecord')} ("task", "disposalDate", "deletedCount", "batchCount", "lastRunAt")
+           VALUES ('role-pipeline-check', CURRENT_DATE, 1, 1, CURRENT_TIMESTAMP)
+           ON CONFLICT ("task", "disposalDate") DO UPDATE
+           SET "deletedCount" = ${table('DataDisposalRecord')}."deletedCount" + EXCLUDED."deletedCount",
+               "updatedAt" = CURRENT_TIMESTAMP`,
+        );
+        await client.query(
+          `DELETE FROM ${table('DataDisposalRecord')} WHERE "task" = 'role-pipeline-check'`,
+        );
+      });
+
+      expect(await remaining()).toEqual({
+        UserNotification: 0,
+        NotificationOutboxEvent: 0,
+        UserProfileBasics: 0,
+        UserDismissedNotice: 0,
+        AccountChangeEvent: 0,
+        UserAccount: 0,
+      });
+
+      await admin.query('SET ROLE app_readonly');
+      try {
+        await expect(
+          admin.query(
+            `SELECT "task", "disposalDate", "deletedCount" FROM ${table('DataDisposalRecord')} LIMIT 1`,
+          ),
+        ).resolves.toBeDefined();
+      } finally {
+        await admin.query('RESET ROLE');
+      }
     });
 
     it('사용자 API LOGIN user 셋은 관리자 table에 닿지 않는다', async () => {
@@ -340,7 +503,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
             `UPDATE ${table('AdminAccount')} SET "anonymizedAt" = now()`,
             `DELETE FROM ${table('AdminSession')}`,
             `DELETE FROM ${table('AdminRoleAssignment')}`,
-            `SELECT 1 FROM ${table('User')} LIMIT 1`,
+            `SELECT 1 FROM ${table('UserAccount')} LIMIT 1`,
             `SELECT "encryptedPayload" FROM ${table('RetainedVaultObject')} LIMIT 1`,
             `SELECT 1 FROM ${table('SeasonOperationAuditEvent')} LIMIT 1`,
           ]) {
@@ -403,7 +566,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
             `DELETE FROM ${table('AdminAccount')}`,
             `DELETE FROM ${table('AdminPasswordCredential')}`,
             `SELECT "tokenHash" FROM ${table('AdminSession')} LIMIT 1`,
-            `SELECT 1 FROM ${table('User')} LIMIT 1`,
+            `SELECT 1 FROM ${table('UserAccount')} LIMIT 1`,
             `SELECT "encryptedPayload" FROM ${table('RetainedVaultObject')} LIMIT 1`,
           ]) {
             await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
@@ -700,48 +863,83 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       });
     });
 
-    it('backoffice LOGIN user는 회원 수 view의 수 하나만 읽고 사용자 table에는 닿지 않는다', async () => {
-      const activeUserId = randomUUID();
-      const deletedUserId = randomUUID();
-      try {
-        for (const [id, deletedAt] of [
-          [activeUserId, null],
-          [deletedUserId, new Date('2026-11-01T00:00:00.000Z')],
-        ] as const) {
-          await admin.query(
-            `INSERT INTO ${table('User')} ("id", "email", "emailNormalized", "passwordHash", "gender", "campus", "deletedAt") VALUES ($1, $2, $2, 'argon2id-hash', 'M', 'CHUNCHEON', $3)`,
-            [id, `${id}@user.invalid`, deletedAt],
-          );
-        }
-        await withLogin(INTEGRATION_LOGIN_USERS.backoffice, async (client) => {
-          const result = await client.query<{ recipientCount: number }>(
-            `SELECT * FROM ${table('LegalNoticeRecipientCount')}`,
-          );
-          expect(result.fields.map((field) => field.name)).toEqual(['recipientCount']);
-          expect(result.rows).toEqual([{ recipientCount: 1 }]);
-          for (const sql of [
-            `SELECT 1 FROM ${table('User')} LIMIT 1`,
-            `SELECT "deletedAt" FROM ${table('User')} LIMIT 1`,
-          ]) {
-            await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
-          }
-        });
-        for (const login of [
-          INTEGRATION_LOGIN_USERS.runtime,
-          INTEGRATION_LOGIN_USERS.retentionWorker,
-          INTEGRATION_LOGIN_USERS.retentionDisclosure,
-          INTEGRATION_LOGIN_USERS.backofficeRetention,
+    it('개정 안내 기록은 runtime만 더하고 아무도 고치거나 지우지 못하며 backoffice는 회원 수 view 없이 사용자 table에 닿지 않는다', async () => {
+      const notice = table('LegalRevisionNotice');
+      await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
+        await expect(client.query(`SELECT 1 FROM ${notice} LIMIT 1`)).resolves.toBeDefined();
+        await expect(
+          client.query(`INSERT INTO ${notice} ("legalVersionId") SELECT 'x' WHERE false`),
+        ).resolves.toMatchObject({ rowCount: 0 });
+        for (const sql of [
+          `UPDATE ${notice} SET "recipientCount" = "recipientCount" WHERE false`,
+          `DELETE FROM ${notice} WHERE false`,
         ]) {
-          await withLogin(login, async (client) => {
-            await expect(
-              client.query(`SELECT * FROM ${table('LegalNoticeRecipientCount')}`),
-              login.user,
-            ).rejects.toThrow(/permission denied/u);
-          });
+          await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
         }
+      });
+      for (const login of [
+        INTEGRATION_LOGIN_USERS.retentionWorker,
+        INTEGRATION_LOGIN_USERS.retentionDisclosure,
+        INTEGRATION_LOGIN_USERS.backoffice,
+        INTEGRATION_LOGIN_USERS.backofficeRetention,
+      ]) {
+        await withLogin(login, async (client) => {
+          await expect(client.query(`SELECT 1 FROM ${notice} LIMIT 1`), login.user).rejects.toThrow(
+            /permission denied/u,
+          );
+        });
+      }
+      // The member count view the significant-version check read is gone with that check.
+      await withLogin(INTEGRATION_LOGIN_USERS.backoffice, async (client) => {
+        await expect(
+          client.query(`SELECT * FROM ${table('LegalNoticeRecipientCount')}`),
+        ).rejects.toThrow(/does not exist/u);
+        for (const sql of [
+          `SELECT 1 FROM ${table('UserAccount')} LIMIT 1`,
+          `SELECT "deletedAt" FROM ${table('UserAccount')} LIMIT 1`,
+        ]) {
+          await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
+        }
+      });
+      // One row per existing version, with a count that is not negative.
+      const versionId = randomUUID();
+      await admin.query(
+        `INSERT INTO ${table('LegalDocumentVersion')}
+           ("id", "kind", "version", "title", "summaryItems", "sections", "changeSummary", "noticeClass",
+            "effectiveDate", "contentDigest", "publishedAt")
+         VALUES ($1, 'AGE_14_OR_ABOVE_NOTICE', $1, '확인', '["요약"]', '[]', '변경 요약', 'INITIAL',
+            '2026-06-22', $2, '2026-06-22T00:00:00.000Z')`,
+        [versionId, 'b'.repeat(64)],
+      );
+      try {
+        await expect(
+          admin.query(`INSERT INTO ${notice} ("legalVersionId", "recipientCount") VALUES ($1, 0)`, [
+            randomUUID(),
+          ]),
+        ).rejects.toThrow(
+          /violates foreign key constraint "LegalRevisionNotice_legalVersionId_fkey"/u,
+        );
+        await expect(
+          admin.query(
+            `INSERT INTO ${notice} ("legalVersionId", "recipientCount") VALUES ($1, -1)`,
+            [versionId],
+          ),
+        ).rejects.toThrow(/violates check constraint "LegalRevisionNotice_recipientCount_check"/u);
+        await admin.query(
+          `INSERT INTO ${notice} ("legalVersionId", "recipientCount") VALUES ($1, 0)`,
+          [versionId],
+        );
+        await expect(
+          admin.query(`INSERT INTO ${notice} ("legalVersionId", "recipientCount") VALUES ($1, 2)`, [
+            versionId,
+          ]),
+        ).rejects.toThrow(
+          /duplicate key value violates unique constraint "LegalRevisionNotice_pkey"/u,
+        );
       } finally {
-        await admin.query(`DELETE FROM ${table('User')} WHERE "id" = ANY($1::text[])`, [
-          [activeUserId, deletedUserId],
+        await admin.query(`DELETE FROM ${notice} WHERE "legalVersionId" = $1`, [versionId]);
+        await admin.query(`DELETE FROM ${table('LegalDocumentVersion')} WHERE "id" = $1`, [
+          versionId,
         ]);
       }
     });
@@ -1015,7 +1213,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       await admin.query('SET ROLE app_readonly');
       try {
         await expect(
-          admin.query(`SELECT "id", "email" FROM ${table('User')} LIMIT 1`),
+          admin.query(`SELECT "id", "email" FROM ${table('UserAccount')} LIMIT 1`),
         ).resolves.toBeDefined();
         // Restore drill baseline: the anchor count without reason, source or hold columns.
         await expect(
@@ -1024,11 +1222,11 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         for (const sql of [
           `SELECT "reason" FROM ${table('RetentionCase')} LIMIT 1`,
           `SELECT * FROM ${table('RetentionCase')} LIMIT 1`,
-          `SELECT "passwordHash" FROM ${table('User')} LIMIT 1`,
+          `SELECT "passwordHash" FROM ${table('UserPasswordCredential')} LIMIT 1`,
           `SELECT "body" FROM ${table('ConversationMessage')} LIMIT 1`,
-          `SELECT * FROM ${table('User')} LIMIT 1`,
+          `SELECT * FROM ${table('UserPasswordCredential')} LIMIT 1`,
           `SELECT 1 FROM ${table('RetainedIdentity')} LIMIT 1`,
-          `UPDATE ${table('User')} SET "updatedAt" = "updatedAt"`,
+          `UPDATE ${table('UserAccount')} SET "updatedAt" = "updatedAt"`,
         ]) {
           await expect(admin.query(sql), sql).rejects.toThrow(/permission denied/u);
         }
@@ -1103,15 +1301,15 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       }
 
       await asMigrator((client) =>
-        client.query(`ALTER TABLE ${table('User')} ADD COLUMN "unclassifiedNote" text`),
+        client.query(`ALTER TABLE ${table('UserAccount')} ADD COLUMN "unclassifiedNote" text`),
       );
       try {
         await expect(applyAsMigrator()).rejects.toThrow(
-          /column User\.unclassifiedNote is not in column-classes\.csv/u,
+          /column UserAccount\.unclassifiedNote is not in column-classes\.csv/u,
         );
       } finally {
         await asMigrator((client) =>
-          client.query(`ALTER TABLE ${table('User')} DROP COLUMN "unclassifiedNote"`),
+          client.query(`ALTER TABLE ${table('UserAccount')} DROP COLUMN "unclassifiedNote"`),
         );
       }
       await expect(smokeAsMigrator()).resolves.toContain('role grant smoke ok');
@@ -1145,9 +1343,9 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       const outside = `dormduri_pipeline_outside_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
       const cases: readonly (readonly [string, string, RegExp])[] = [
         [
-          `GRANT MAINTAIN ON ${table('User')} TO app_runtime`,
-          `REVOKE MAINTAIN ON ${table('User')} FROM app_runtime`,
-          /app_runtime MAINTAIN on User: expected denied, actual granted/u,
+          `GRANT MAINTAIN ON ${table('UserAccount')} TO app_runtime`,
+          `REVOKE MAINTAIN ON ${table('UserAccount')} FROM app_runtime`,
+          /app_runtime MAINTAIN on UserAccount: expected denied, actual granted/u,
         ],
         [
           `ALTER DEFAULT PRIVILEGES FOR ROLE migration_owner IN SCHEMA ${quoteIdentifier(schemaName)} GRANT SELECT ON TABLES TO app_readonly`,
@@ -1160,9 +1358,9 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
           new RegExp(`LOGIN user ${human} is a member of app_readonly, retention_disclosure`, 'u'),
         ],
         [
-          `GRANT SELECT ("id") ON ${table('User')} TO ${quoteIdentifier(human)}`,
-          `REVOKE SELECT ("id") ON ${table('User')} FROM ${quoteIdentifier(human)}`,
-          new RegExp(`${human} has a direct column grant on User\\.id`, 'u'),
+          `GRANT SELECT ("id") ON ${table('UserAccount')} TO ${quoteIdentifier(human)}`,
+          `REVOKE SELECT ("id") ON ${table('UserAccount')} FROM ${quoteIdentifier(human)}`,
+          new RegExp(`${human} has a direct column grant on UserAccount\\.id`, 'u'),
         ],
         // Privileges without an ACL entry or a second direct membership: a predefined role
         // and a group inherited through a role outside the grant table.

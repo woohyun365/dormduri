@@ -6,8 +6,7 @@ import type {
   RetentionAccessTargetType,
 } from '@repo/database/enums';
 
-export type RetentionAccessLogClient = Pick<Prisma.TransactionClient, 'retentionAccessLog'> &
-  Partial<Pick<Prisma.TransactionClient, 'retentionReviewJob'>>;
+export type RetentionAccessLogClient = Pick<Prisma.TransactionClient, 'retentionAccessLog'>;
 
 export interface CreateRetentionAccessLogInput {
   targetType: RetentionAccessTargetType;
@@ -21,10 +20,4 @@ export interface CreateRetentionAccessLogInput {
   result: RetentionAccessResult;
   disclosedFields: string[];
   createdAt?: Date;
-  logRetentionHoldUntil?: Date | null;
-}
-
-export interface RetentionAccessLogDisposalResult {
-  processedCount: number;
-  nextDueAt: Date | null;
 }

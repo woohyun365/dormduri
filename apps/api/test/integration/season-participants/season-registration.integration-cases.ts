@@ -2,17 +2,17 @@ import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { resolveIntegrationCaseOwners } from '../_support/integration-case-owners.js';
 import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
-import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/user';
-import { AuthService } from '../../../src/auth/application/auth.service.js';
+import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/current-user';
+import { AuthRegistrationUseCases } from '../../../src/account-lifecycle/registration/auth-registration-use-cases.service.js';
 import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
 import { hashAuthPersistenceDimension } from '../../../src/auth/persistence/auth-persistence-dimension.js';
 import { DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET } from '../../../src/auth/config/auth.config.js';
 import type { AuthenticatedUserContext } from '../../../src/auth/sessions/auth-session.service.js';
-import { normalizeEmail } from '@repo/shared/auth/policy';
+import { normalizeEmail } from '@repo/account-contract';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import { SeasonParticipantsService } from '../../../src/season-participants/application/season-participants.service.js';
 import { seasonParticipantsErrors } from '../../../src/season-participants/errors/season-participants.errors.js';
-import { UsersService } from '../../../src/users/application/users.service.js';
+import { CurrentUserService } from '../../../src/profiles/current-user/current-user.service.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
@@ -48,9 +48,9 @@ export function registerSeasonRegistrationCases(
   const { owners, label } = resolveIntegrationCaseOwners(ownerInput);
   describe(`Season registration split-flow integration — ${label}`, () => {
     let prisma: PrismaService;
-    let authService: AuthService;
+    let registrationUseCases: AuthRegistrationUseCases;
     let seasonParticipantsService: SeasonParticipantsService;
-    let usersService: UsersService;
+    let currentUserService: CurrentUserService;
     let closeApp: (() => Promise<void>) | null = null;
     let cleanupDb: (() => Promise<void>) | null = null;
     let sandbox: IntegrationDatabaseSandbox;
@@ -62,9 +62,9 @@ export function registerSeasonRegistrationCases(
       const { app, prisma: prismaService } = await createIntegrationApp();
       closeApp = () => app.close();
       prisma = prismaService;
-      authService = app.get(AuthService);
+      registrationUseCases = app.get(AuthRegistrationUseCases);
       seasonParticipantsService = app.get(SeasonParticipantsService);
-      usersService = app.get(UsersService);
+      currentUserService = app.get(CurrentUserService);
     });
 
     afterAll(async () => {
@@ -101,11 +101,11 @@ export function registerSeasonRegistrationCases(
           });
           const authUser = await loadAuthContext(userId);
 
-          await usersService.dismissCurrentUserOnboardingNotice(authUser, {
+          await currentUserService.dismissCurrentUserOnboardingNotice(authUser, {
             noticeKey: SERVICE_INTRO_NOTICE_KEY,
           });
 
-          const initialCurrentUser = await usersService.getCurrentUser(authUser);
+          const initialCurrentUser = await currentUserService.getCurrentUser(authUser);
           expect(initialCurrentUser.seasonProfile).toMatchObject({
             hasParticipantRow: false,
             profileState: 'NONE',
@@ -196,7 +196,7 @@ export function registerSeasonRegistrationCases(
             profileState: 'REGISTRATION_FINALIZED',
           });
 
-          const currentUser = await usersService.getCurrentUser(authUser);
+          const currentUser = await currentUserService.getCurrentUser(authUser);
           expect(currentUser.seasonProfile).toMatchObject({
             hasParticipantRow: true,
             registered: true,
@@ -523,7 +523,7 @@ export function registerSeasonRegistrationCases(
               suffix: 'deleted',
               nickname: '삭제비활성',
               applyInactiveState: async (userId: string) => {
-                await prisma.user.update({
+                await prisma.userAccount.update({
                   where: { id: userId },
                   data: { deletedAt: await prisma.getDatabaseNow() },
                 });
@@ -588,7 +588,7 @@ export function registerSeasonRegistrationCases(
               suffix: 'post-delete',
               nickname: '등록후삭제',
               applyPostRegistrationState: async (userId) => {
-                await prisma.user.update({
+                await prisma.userAccount.update({
                   where: { id: userId },
                   data: { deletedAt: await prisma.getDatabaseNow() },
                 });
@@ -789,7 +789,7 @@ export function registerSeasonRegistrationCases(
             response: seasonParticipantsErrors.dormitorySelectionInvalid().getResponse(),
           });
 
-          const currentUser = await usersService.getCurrentUser(authUser);
+          const currentUser = await currentUserService.getCurrentUser(authUser);
           expect(currentUser.seasonProfile).toMatchObject({
             registered: false,
             profileState: 'COMPLETE',
@@ -810,7 +810,7 @@ export function registerSeasonRegistrationCases(
       await seedSignupLegalDocuments();
       const verificationGrant = await seedVerifiedSignupCode(input.email);
 
-      const signupResult = await authService.signup(
+      const signupResult = await registrationUseCases.signup(
         {
           email: input.email,
           password: 'Dormitory7!Pass',
@@ -826,7 +826,7 @@ export function registerSeasonRegistrationCases(
 
       expect(signupResult, JSON.stringify(signupResult)).toMatchObject({ success: true });
 
-      const user = await prisma.user.findUniqueOrThrow({
+      const user = await prisma.userAccount.findUniqueOrThrow({
         where: { emailNormalized: normalizeEmail(input.email) },
         select: { id: true },
       });
@@ -846,7 +846,7 @@ export function registerSeasonRegistrationCases(
     }
 
     async function findUserIdByEmail(email: string) {
-      const user = await prisma.user.findUniqueOrThrow({
+      const user = await prisma.userAccount.findUniqueOrThrow({
         where: { emailNormalized: normalizeEmail(email) },
         select: { id: true },
       });
@@ -976,14 +976,15 @@ export function registerSeasonRegistrationCases(
     }
 
     async function loadAuthContext(userId: string): Promise<AuthenticatedUserContext> {
-      return prisma.user.findUniqueOrThrow({
+      const account = await prisma.userAccount.findUniqueOrThrow({
         where: { id: userId },
         select: {
           id: true,
-          gender: true,
-          campus: true,
+          profileBasics: { select: { gender: true, campus: true } },
         },
       });
+      if (!account.profileBasics) throw new Error(`profile basics missing for ${userId}`);
+      return { id: account.id, ...account.profileBasics };
     }
   });
 }

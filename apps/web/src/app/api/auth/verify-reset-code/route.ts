@@ -1,6 +1,8 @@
 import type { NextRequest } from 'next/server';
-import { verificationCodeRequestSchema } from '@repo/shared/auth/contract';
-import { verifyResetCodeTransportResponseSchema } from '@repo/shared/auth/response';
+import {
+  verificationCodeRequestSchema,
+  verifyResetCodeTransportResponseSchema,
+} from '@repo/account-contract';
 import {
   buildJsonResponse,
   forwardAuthRequest,
@@ -8,7 +10,7 @@ import {
   parseStrictJsonRequest,
   pickAuthMutationResponseBody,
   setVerificationGrantCookie,
-} from '@/auth/bff';
+} from '@/app/api/_bff/auth';
 
 export async function POST(request: NextRequest) {
   const parsed = await parseStrictJsonRequest(

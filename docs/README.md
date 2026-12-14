@@ -33,3 +33,6 @@ provider portal)은 Owner가 확인한 값만 고치고, 확인하지 못한 행
 [Hosted Renovate provider boundary](./development/github/renovate-provider-readiness.md), [서버 비용](../infra/README.md#server-costs),
 [운영 환경](../infra/README.md#production-environment),
 [Claude subagent frontmatter 필드 처분](./development/agent-workflows/adapters/claude-model-profiles.md#frontmatter-필드-처분).
+
+같은 월 1회 점검 때 [파기 기록](./policies/data-retention.md)(`DR-R23`)도 봅니다. 지난달 작업별 지운 건수와 기한 지남·실패 경보를
+확인하고, 기록이 빠졌거나 기한 지남이 남은 작업은 원인을 찾습니다.

@@ -15,6 +15,7 @@ import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
 } from '../_support/integration-db.js';
+import { injectSerializableConflicts } from '../_support/serializable-conflict.js';
 import {
   seedBaseSeasonFixtures,
   seedOperatedDormitoryFixture,
@@ -129,6 +130,27 @@ describe('Social-safety bookmark integration', () => {
     ).resolves.toBe(1);
   });
 
+  it('bookmark가 충돌로 재시도를 다 쓰면 503과 Retry-After를 주고 아무것도 남기지 않으며, 다시 보내면 저장된다', async () => {
+    const authorization = await authHeader();
+    const submit = () =>
+      request(httpServer).post('/api/bookmarks/target-user').set('Authorization', authorization);
+
+    const seen = injectSerializableConflicts(prisma, (order) => order < 4);
+    const exhausted = await submit().expect(503).expect('Retry-After', '1');
+
+    expect(exhausted.body).toMatchObject({
+      success: false,
+      code: 'TRANSACTION_RETRY_EXHAUSTED',
+      retryAfterSeconds: 1,
+    });
+    expect(seen()).toBe(4);
+    await expect(prisma.userBookmark.count()).resolves.toBe(0);
+
+    const retried = await submit().expect(201);
+    expect(createBookmarkResponseSchema.parse(retried.body).created).toBe(true);
+    await expect(prisma.userBookmark.count()).resolves.toBe(1);
+  });
+
   it('other dormitory target은 probing-safe not bookmarkable로 닫힌다', async () => {
     await seedOperatedDormitoryFixture(prisma, { id: 'yulgok', nameKo: '율곡관' });
     await prisma.seasonParticipant.update({
@@ -145,9 +167,9 @@ describe('Social-safety bookmark integration', () => {
   });
 
   it('other campus target은 probing-safe not bookmarkable로 닫힌다', async () => {
-    await prisma.user.update({
-      where: { id: 'target-user' },
-      data: { campus: 'SAMCHEOK' },
+    await prisma.seasonParticipant.update({
+      where: { id: 'target-participant' },
+      data: { campusCodeSnapshot: 'SAMCHEOK' },
     });
 
     const createResponse = await request(httpServer)
@@ -222,7 +244,7 @@ describe('Social-safety bookmark integration', () => {
     '$caseName target은 create와 list에서 fail-closed 된다',
     async (state) => {
       if (state.kind === 'user') {
-        await prisma.user.update({
+        await prisma.userAccount.update({
           where: { id: 'target-user' },
           data: state.data,
         });
@@ -348,7 +370,10 @@ describe('Social-safety bookmark integration', () => {
 
     const result = await lifecycleSweepService.runSweep(new Date('2026-06-08T00:00:00.000Z'));
 
-    expect(result.socialSafetyBookmarkCleanupSweep).toEqual({ scannedCount: 1, expiredCount: 1 });
+    expect(result.results.socialSafetyBookmarkCleanupSweep).toEqual({
+      scannedCount: 1,
+      expiredCount: 1,
+    });
     const bookmark = await prisma.userBookmark.findFirstOrThrow({
       where: { viewerUserId: 'viewer-user', targetUserId: 'target-user' },
     });

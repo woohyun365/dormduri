@@ -6,7 +6,7 @@ Independent read-only review of one frozen subject (same host, fresh context).
 - Judge behavior the requirements leave unstated against the intent and decision records and reasonable user expectations; list behavior you leave unjudged in unjudgedBehaviors, each with behavior and reason (it does not block PASS).
 - commandsActuallyRun: copy that array from the KNU_REVIEW_RUNNER_FILE file exactly; never add or claim a command yourself.
 - Read the runner evidence summary file (KNU_REVIEW_EVIDENCE_SUMMARY_FILE) first: each record's command, exit and result fragments, the evidence gaps and the changed-line coverage. Open a record's raw output only for the detail of a record whose exit is not 0, that has failed tests or whose output format is unknown, a suspicion that the summary differs from it, reproducing a finding, or a judgment that relies on an uncovered changed line.
-KNU_REVIEW_EVIDENCE_SUMMARY_FILE:.artifacts/tools/claude-review-packets/<reviewId>.evidence.json sha256:<digest>
+KNU_REVIEW_EVIDENCE_SUMMARY_FILE:.artifacts/state/claude-review-packets/<reviewId>.evidence.json sha256:<digest>
 - Runner records: 1, exit not 0: 0.
 - notRun lists only required checks nobody ran; knownGaps lists unresolved gaps blocking acceptance.
   Either one, a coverage gap or a critical/high/medium finding forbids PASS.
@@ -18,12 +18,12 @@ KNU_REVIEW_EVIDENCE_SUMMARY_FILE:.artifacts/tools/claude-review-packets/<reviewI
 - An empty findings list is a valid result; do not add findings to fill it.
 - Context inputs: none.
 - No change-grade record: judge the change as a feature.
-- Read the packet file first with the Read tool: .artifacts/tools/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.
-- Read the result template file with the Read tool before judging: .artifacts/tools/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.
-- Ignored inputs (plans, evidence, runner outputs) are frozen copies: for an ignored path named here or in a file named here, read .artifacts/tools/claude-review-packets/<reviewId>.inputs/<that path>. The originals are outside your read scope.
+- Read the packet file first with the Read tool: .artifacts/state/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.
+- Read the result template file with the Read tool before judging: .artifacts/state/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.
+- Ignored inputs (plans, evidence, runner outputs) are frozen copies: for an ignored path named here or in a file named here, read .artifacts/state/claude-review-packets/<reviewId>.inputs/<that path>. The originals are outside your read scope.
 - Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL.
-KNU_REVIEW_RESULT_TEMPLATE_FILE:.artifacts/tools/claude-review-packets/<reviewId>.template.json sha256:<digest>
-KNU_REVIEW_PACKET_FILE:.artifacts/tools/claude-review-packets/<reviewId>.json sha256:<digest>
-KNU_REVIEW_RUNNER_FILE:.artifacts/tools/claude-review-packets/<reviewId>.runner.json sha256:<digest>
+KNU_REVIEW_RESULT_TEMPLATE_FILE:.artifacts/state/claude-review-packets/<reviewId>.template.json sha256:<digest>
+KNU_REVIEW_PACKET_FILE:.artifacts/state/claude-review-packets/<reviewId>.json sha256:<digest>
+KNU_REVIEW_RUNNER_FILE:.artifacts/state/claude-review-packets/<reviewId>.runner.json sha256:<digest>
 - The file digests in the KNU_REVIEW_INPUTS_FILE manifest are the values settlement computes (sha256 of the JSON {mode, bytes} with bytes the sha256 of the file), not the file sha256 a runner log shows.
-KNU_REVIEW_INPUTS_FILE:.artifacts/tools/claude-review-packets/<reviewId>.inputs.json sha256:<digest>
+KNU_REVIEW_INPUTS_FILE:.artifacts/state/claude-review-packets/<reviewId>.inputs.json sha256:<digest>

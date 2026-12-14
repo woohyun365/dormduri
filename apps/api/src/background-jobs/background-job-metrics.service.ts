@@ -8,6 +8,7 @@ import {
 /** Bounded job label values; never user, thread or error text. */
 export type BackgroundJobName =
   | 'lifecycle_sweep'
+  | 'retention_sweep'
   | 'auth_mail_dispatcher'
   | 'notification_dispatcher'
   | 'chat_realtime_dispatcher'
@@ -41,6 +42,26 @@ export class BackgroundJobMetricsService {
       metrics.incrementCounter({
         name: 'api_background_job_failures_total',
         labels: { job },
+      }),
+    );
+  }
+
+  /** `task` is a task name the code defines (a sweep task), never user, thread or error text. */
+  recordTaskSucceeded(job: BackgroundJobName, task: string, at: Date = new Date()): void {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.setGauge({
+        name: 'api_background_job_task_last_success_timestamp_seconds',
+        labels: { job, task },
+        value: Math.floor(at.getTime() / 1_000),
+      }),
+    );
+  }
+
+  recordTaskFailed(job: BackgroundJobName, task: string): void {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.incrementCounter({
+        name: 'api_background_job_task_failures_total',
+        labels: { job, task },
       }),
     );
   }

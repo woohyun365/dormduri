@@ -149,6 +149,7 @@ describe('ChatQueryOwner', () => {
               deactivatedAt: null,
               user: {
                 deletedAt: null,
+                kind: 'MEMBER',
               },
             },
           },

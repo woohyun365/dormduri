@@ -1,13 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import type { GenericErrorResponse, RenewSessionResponse } from '@repo/shared/auth/response';
-import type { ApiSessionResponse } from '@repo/shared/auth/session';
+import type {
+  AuthSessionListResponse,
+  GenericErrorResponse,
+  RenewSessionResponse,
+  ApiSessionResponse,
+} from '@repo/account-contract';
 import type { AuthRequestContext } from '../domain/auth-request-context.js';
 import { CurrentSessionQuery } from './current-session.query.js';
 import { IssueSessionCommand } from './issue-session.command.js';
 import type { AuthSessionIssueResult, PreparedSessionIssue } from './issue-session.command.js';
-import type { AuthSessionCreateClient } from './auth-session.repository.js';
+import type { AuthSessionIssueClient } from './auth-session.repository.js';
 import { RenewSessionCommand } from './renew-session.command.js';
 import { LogoutSessionCommand } from './logout-session.command.js';
+import { ListSessionsQuery } from './list-sessions.query.js';
+import { RevokeOtherSessionCommand } from './revoke-other-session.command.js';
 import type { ResolvedAuthActorContext } from '../application/auth-actor-context.types.js';
 export type {
   AuthenticatedUserContext,
@@ -21,6 +27,8 @@ export class AuthSessionService {
     private readonly issueSessionCommand: IssueSessionCommand,
     private readonly renewSessionCommand: RenewSessionCommand,
     private readonly logoutSessionCommand: LogoutSessionCommand,
+    private readonly listSessionsQuery: ListSessionsQuery,
+    private readonly revokeOtherSessionCommand: RevokeOtherSessionCommand,
   ) {}
 
   getSession(
@@ -41,23 +49,25 @@ export class AuthSessionService {
     userId: string,
     email: string,
     rememberMe: boolean,
+    requestContext: AuthRequestContext = {},
   ): Promise<AuthSessionIssueResult> {
-    return this.issueSessionCommand.execute(userId, email, rememberMe);
+    return this.issueSessionCommand.execute(userId, email, rememberMe, requestContext);
   }
 
   prepareSessionIssue(
     userId: string,
     _email: string,
     rememberMe: boolean,
+    requestContext: AuthRequestContext = {},
   ): Promise<PreparedSessionIssue> {
-    return this.issueSessionCommand.prepareSessionIssue(userId, rememberMe);
+    return this.issueSessionCommand.prepareSessionIssue(userId, rememberMe, requestContext);
   }
 
-  appendPreparedSession(
-    client: AuthSessionCreateClient,
+  async appendPreparedSession(
+    client: AuthSessionIssueClient,
     prepared: PreparedSessionIssue,
   ): Promise<void> {
-    return this.issueSessionCommand.appendPreparedSession(client, prepared);
+    await this.issueSessionCommand.appendPreparedSession(client, prepared);
   }
 
   renewSession(
@@ -73,5 +83,17 @@ export class AuthSessionService {
     requestContext: AuthRequestContext = {},
   ): Promise<GenericErrorResponse> {
     return this.logoutSessionCommand.execute(token, renewalToken, requestContext);
+  }
+
+  listSessions(actor: { id: string; sessionId: string }): Promise<AuthSessionListResponse> {
+    return this.listSessionsQuery.execute(actor);
+  }
+
+  revokeOtherSession(
+    actor: { id: string; sessionId: string },
+    targetSessionId: string,
+    requestContext: AuthRequestContext = {},
+  ): Promise<GenericErrorResponse> {
+    return this.revokeOtherSessionCommand.execute(actor, targetSessionId, requestContext);
   }
 }

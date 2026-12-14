@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scripts/ops/eval/schemas/mask.schema.json",
+  "title": "Eval transcript mask record",
+  "description": "The identifier mask run over each transcript of one trial before it left the trial output.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "tool": {
+      "const": "common:identifier-mask"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exitCode": {
+            "type": "integer"
+          },
+          "inputSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "outputSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "maskedSpans": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "required": ["path", "exitCode", "inputSha256", "outputSha256", "maskedSpans"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schemaVersion", "tool", "files"],
+  "additionalProperties": false
+}

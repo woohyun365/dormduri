@@ -2,7 +2,7 @@ import {
   CORE_LIFESTYLE_FIELDS,
   ROOMMATE_CONDITION_FIELDS,
   type LifestyleData,
-} from '@repo/shared/lifestyle';
+} from '@repo/profile-contract';
 import {
   toLifestyleFromColumns,
   toStoredBedtime,

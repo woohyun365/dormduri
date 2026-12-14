@@ -36,7 +36,9 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - `$extensions["knu-roommate"]`: fontFamily token의 `cssVariables`는 글꼴 이름을 `next/font` CSS 변수로 바꿔 씁니다. modifier의
   `cssContexts`는 문맥을 CSS 조건에 연결합니다.
   - `motion.reduced` → `@media (prefers-reduced-motion: reduce)`의 `:root` override.
-  - `palette.dark` → `[data-palette='dark']`, `palette.light`(기본) → `[data-palette='light']`.
+  - `palette.dark` → `[data-palette='dark']`와 `@media (prefers-color-scheme: dark)` 안 `[data-palette='auto']`,
+    `palette.light`(기본) → `[data-palette='light']`. 한 문맥에 조건을 여럿(배열) 줄 수 있고, media 안 선택자 조건은 그 media가
+    맞을 때만 그 선택자에 문맥 값을 씁니다.
   - 선택자 조건에 `"nestable": "true"`를 주면 그 선택자는 같은 modifier의 다른 문맥이 바꾸는 token을 모두 씁니다. 그래서 다른
     문맥 안에 겹쳐도 바깥 값이 남지 않습니다(어두운 페이지 안 밝은 게시판 창 `light`, 밝은 페이지 안 밤 그림 히어로 `dark`).
     기본 문맥은 nestable 선택자만 가질 수 있고, 그 선택자는 기본 값을 씁니다.
@@ -49,7 +51,8 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 ### 색
 
 모든 색은 불투명입니다. 색 방향은 랜딩 디자인에서 고른 D 울트라마린 하나입니다. 기본 값이 라이트이고,
-`data-palette="dark"` 안에서 다크 값으로 바뀝니다. 역할 이름은 두 문맥에서 같습니다.
+`data-palette="dark"` 안에서 다크 값으로 바뀝니다. `data-palette="auto"`는 브라우저·OS가 어두운 화면을 고를 때
+(`prefers-color-scheme: dark`) 다크 값, 아니면 라이트 값입니다. 역할 이름은 두 문맥에서 같습니다.
 
 | 묶음         | 역할                                                               | 쓰는 곳                                                                     |
 | ------------ | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
@@ -61,13 +64,21 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | 반전 띠      | `layer-inverse`, `fg-on-inverse`, `fg-on-inverse-muted`            | 반전 면과 그 위 글자                                                        |
 | 사진·빈 자리 | `media-scrim`, `fg-on-media`, `placeholder-fill`, `fg-placeholder` | 그림 위 scrim과 글자, 캡처가 들어갈 자리                                    |
 | 창 단추      | `window-close`, `window-minimize`, `window-zoom`                   | 그린 브라우저 창의 macOS 창 단추. 상태 역할이 아니고 글자를 올리지 않습니다 |
+| 상태         | `fg-<상태>`, `<상태>-weak·stroke`, `danger-solid`, `fg-on-danger`  | 상태 글자, 옅은 면, 칸·알림 경계, 되돌릴 수 없는 행동 면과 그 위 글자       |
 
 - 다크 문맥은 층·글자·선·브랜드 면·반전 띠·사진 자리·창 단추 값을 바꿉니다. 주 행동 면과 그 위 글자(`brand-solid`·`fg-on-brand`),
   형광펜 표시, 그림 위 글자는 두 문맥에서 같습니다.
 - 그림 속 묘사 색(형광펜 표시, 창 단추)은 UI 의미 역할과 이름을 나눕니다. 한 값을 두 쓰임이 나눠 쓰면 한쪽을 고칠 때 다른 화면이
   함께 바뀝니다.
-- 상태 역할(차단·주의·확인 안내)은 아직 없습니다. 상태를 처음 보이는 화면이 글자·옅은 면·solid와 대비 짝을 라이트·다크 한 벌로
-  더합니다. 신호등 채도를 피하고, 상태는 색만으로 전하지 않고 글·아이콘을 함께 둡니다.
+- 상태 역할은 인증 화면이 처음 보이며 더했습니다. `<상태>`는 막는 상태 `danger`(칸 오류·요청 실패), 막지 않는 주의 `caution`, 통과한
+  확인 `positive`입니다. 글자·옅은 면·경계는 셋 모두, solid는 `danger`만 있습니다. 다른 상태의 solid가 필요한 화면이 대비 짝과
+  함께 더합니다. 신호등 채도를 피하고, 상태는 색만으로 전하지 않고 글·아이콘을 함께 둡니다. 예외는 주의·성공 알림 상자의 경계
+  (`caution-stroke`·`positive-stroke`)로, 한눈에 주의·완료로 읽히도록 선명한 색입니다(Owner 2026-12-12). `danger-solid`·`fg-on-danger`는
+  두 문맥에서 같습니다.
+- OS 색 설정 따름: 인증·계정 화면 root는 `data-palette="auto"`와 `scheme-light-dark`(`color-scheme: light dark`)를 겁니다. CSS
+  media 조건이라 script 없이 첫 그림부터 설정을 따르고, native control(select·scrollbar)도 같은 판입니다. auto는 page root에만
+  겁니다. 다른 palette 문맥 안에 두면 라이트 설정에서 바깥 문맥 값이 남습니다. 그 안의 그림 면처럼 한 판으로 고정할 곳은 nestable
+  `dark`·`light`와 `scheme-dark`·`scheme-light`를 함께 겁니다.
 
 대비 짝은 `__tests__/build-tokens.test.ts`가 두 문맥 모두에서 token 값으로 WCAG 2.2 공식에 따라 판정합니다(1.4.3 글자 4.5:1,
 1.4.11 UI 요소 3:1). `Foundations/Samples/Palettes`가 같은 짝의 계산값을 보입니다.
@@ -83,6 +94,10 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `fg-placeholder`                       | `placeholder-fill`                | 4.5:1 |
 | `stroke-focus`                         | 세 층                             | 3:1   |
 | `stroke-neutral`, `brand-stroke`       | `layer-default`, `layer-basement` | 3:1   |
+| `fg-<상태>`                            | 세 층, 자기 `<상태>-weak`         | 4.5:1 |
+| `fg-neutral`                           | 세 `<상태>-weak`                  | 4.5:1 |
+| `fg-on-danger`                         | `danger-solid`                    | 4.5:1 |
+| `<상태>-stroke`                        | `layer-default`, `layer-basement` | 3:1   |
 
 - `stroke-subtle`은 장식 구분선이라 기준이 없습니다. control 경계에는 `stroke-neutral`을 씁니다.
 - 그림·그라디언트·opacity·filter 위 글자는 axe가 판정하지 못하거나(incomplete) 잘못 판정합니다. 글자만 투명하게 한 캡처에서 글자
@@ -112,6 +127,12 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 글꼴은 [`../fonts.ts`](../fonts.ts)가 `next/font/google`로 걸고 root layout이 `<html>`에 변수 class를 둡니다. preload는 latin 파일
   하나이고 한글 slice는 unicode-range로 쓰일 때 받습니다. fallback 목록은 글꼴을 받기 전·실패했을 때 macOS·Windows 한국어 글꼴로
   보이게 합니다. 기존 화면의 body 글꼴(Arial)과 `--font-sans`(Geist)는 그대로입니다.
+- `font-auth`: Pretendard Variable → Apple SD Gothic Neo → Malgun Gothic → sans-serif. 인증·계정 화면 root에만 겁니다(나머지
+  새 화면은 `font-body`). 글꼴은 npm `pretendard` 1.3.9의 dynamic-subset(woff2 92조각, unicode-range)을
+  `../fonts/pretendard`에 SIL OFL 1.1 고지([`LICENSE.txt`](../fonts/pretendard/LICENSE.txt))와 함께 두고, [`../authFont.ts`](../authFont.ts)가 그
+  stylesheet를 import합니다. 제품 code에서는 인증·계정 route layout만 그 module을 import하므로 랜딩·법적 문서·404는 Pretendard
+  파일을 받지 않고(`../authFont.imports.test.ts`), 인증·계정 화면도 글자가 쓰는 조각만 받습니다. 외부 CDN 글꼴은 쓰지
+  않습니다. 글꼴 이름을 그대로 쓰는 token이라 `@theme`에 값이 들어갑니다.
 
 ### 간격·폭·radius·깊이
 

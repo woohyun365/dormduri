@@ -1330,7 +1330,7 @@ test('the review documents carry the evidence summary, the budget check and the 
   assert.ok(settle.includes('`review-evidence-summary-changed`'), 'P7 RED 7: knu-settle refusal');
   const adapter = flat('docs/development/agent-workflows/adapters/claude-same-host-review.md');
   for (const phrase of [
-    '`.artifacts/tools/claude-review-packets/<reviewId>.evidence.json`',
+    '`.artifacts/state/claude-review-packets/<reviewId>.evidence.json`',
     '`KNU_REVIEW_EVIDENCE_SUMMARY_FILE:<경로> <sha256 digest>`',
     '`review-run --budget-check`',
     '`.artifacts/tools/evidence-selector/shadow/<reviewId>.json`',

@@ -1,15 +1,14 @@
 # Web legal
 
-`apps/web/src/legal` owns legal document reading for `/terms`, `/privacy` and the landing revision line, and the signup
-legal consent surfaces. The public `/terms`·`/privacy` screens are the new screen layer's
-[`src/screens/legal`](../screens/legal/README.md); their routes call the loaders here and pass each load state to it.
+`apps/web/src/legal` owns legal document reading for `/terms`, `/privacy`, the landing revision line and the signup
+consent step. The consent step's screen is [`src/screens/auth`](../screens/auth/README.md)'s. The public
+`/terms`·`/privacy` screens are the new screen layer's [`src/screens/legal`](../screens/legal/README.md); their routes
+call the loaders here and pass each load state to it.
 
 - `api/`: public reading loaders (`legal-document.server.ts`), the version address check Proxy runs
-  (`legal-version-address.server.ts`), the last success store (`legal-last-success.store.ts`), response validation,
-  and UI mapping helpers.
-- `components/`: the signup consent summary, the document dialog and its section renderer. The Web keeps no copy of a
-  legal document body.
-- `model/`: Web-only view models and load states derived from `@repo/legal-contract` contracts. Add
+  (`legal-version-address.server.ts`), the last success store (`legal-last-success.store.ts`), the signup documents
+  (`legal-documents-bundle.api.ts`) and response validation. The Web keeps no copy of a legal document body.
+- `model/`: Web-only load states derived from `@repo/legal-contract` contracts. Add
   `hooks/` or `fixtures/` only when a concrete runtime owner appears; do not create empty owner
   directories.
 - `test-support/`: test-only legal documents built from the API legal seed
@@ -19,11 +18,11 @@ legal consent surfaces. The public `/terms`·`/privacy` screens are the new scre
 Public reading:
 
 - Each `/terms`·`/privacy` request asks the user API for the page (`/api/legal/documents/:kind/page`,
-  3 s timeout), then for the comparison table of the version on screen
-  (`/versions/:versionKey/comparison`). When the page came from the kept file the API did not answer,
-  so the comparison is read from its kept file only (`lastSuccess: 'only'`) and a stalled API holds
-  the first response about 3 s, not 6 s (Owner 2026-11-27). Proxy checks a version address first (below), and a
-  stalled API holds it about 2 s.
+  3 s timeout). A version address (`?version=`) then asks for that version's comparison table
+  (`/versions/:versionKey/comparison`); the document's own address shows none and does not ask
+  (Owner 2026-12-12). When the page came from the kept file the API did not answer, so the comparison is
+  read from its kept file only (`lastSuccess: 'only'`) and a stalled API holds the first response once
+  (Owner 2026-11-27): about 3 s, or about 2 s at a version address, which Proxy checks first (below).
 - The landing (`/`) reads the revision notices (`/api/legal/revision-notices`) with 500 ms
   (`timeoutMs`) so a stalled API does not hold its first response, and keeps no copy and serves none
   (`lastSuccess: 'none'`): a kept copy can name a version already in force (Owner 2026-11-26).
@@ -94,4 +93,7 @@ Verification surface:
   the cross-app `e2e/legal.spec.ts` at the repository root covers the published path against the seeded API.
 - Signup legal tests must cover stale legal document ids, the blocked step without the bundle, no
   full-body browser storage, and required consent separation from privacy-policy read evidence.
-- Dialog tests should keep the minimum accessibility contract covered: `role="dialog"`, `aria-modal`, ESC/close-button dismissal, focus restoration, focus trap, and mobile scroll/touch-target classes.
+- The window that shows a consent document belongs to [`src/screens/auth`](../screens/auth/README.md)
+  (`components/ModalLayer.tsx`). Its tests cover Esc, the close button, the focus given back and the page
+  held still. Keeping the keyboard inside and the page behind inert is the browser's part of a native modal
+  dialog.

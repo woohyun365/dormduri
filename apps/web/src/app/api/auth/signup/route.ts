@@ -1,6 +1,9 @@
 import type { NextRequest } from 'next/server';
-import { AUTH_VERIFICATION_GRANT_HEADER, signupRequestSchema } from '@repo/shared/auth/contract';
-import { signupResponseSchema } from '@repo/shared/auth/response';
+import {
+  AUTH_VERIFICATION_GRANT_HEADER,
+  signupRequestSchema,
+  signupResponseSchema,
+} from '@repo/account-contract';
 import {
   buildJsonResponse,
   clearVerificationGrantCookie,
@@ -9,7 +12,7 @@ import {
   getVerificationGrantCookie,
   parseStrictJsonRequest,
   setAuthTransportCookies,
-} from '@/auth/bff';
+} from '@/app/api/_bff/auth';
 
 const signupUpstreamResponseSchema = signupResponseSchema.superRefine((value, context) => {
   if (value.success !== true) {
@@ -89,7 +92,11 @@ export async function POST(request: NextRequest) {
       rememberMe: false,
     });
     clearVerificationGrantCookie(nextResponse, 'signup');
-  } else if (json.code === 'AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED') {
+  } else if (
+    // The proof of the address has no use left: the service did not take it, or the address has an account.
+    json.code === 'AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED' ||
+    json.code === 'AUTH_EMAIL_ALREADY_REGISTERED'
+  ) {
     clearVerificationGrantCookie(nextResponse, 'signup');
   }
 

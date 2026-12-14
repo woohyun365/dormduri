@@ -59,7 +59,7 @@ describe('SeasonOperationsAuditRepository', () => {
         actorType: 'USER',
         gender: Gender.M,
         campus: 'CHUNCHEON',
-        capabilities: ['admin:season:operations:write'],
+        capabilities: ['user:update:self'],
       },
       seasonId: 'season-1',
       reason: 'academic calendar changed',
@@ -76,7 +76,7 @@ describe('SeasonOperationsAuditRepository', () => {
         campusCode: 'CHUNCHEON',
         action: 'UPDATE_SCHEDULE',
         actorUserId: 'admin-user-1',
-        actorCapabilities: ['admin:season:operations:write'],
+        actorCapabilities: ['user:update:self'],
         reason: 'academic calendar changed',
         previousSnapshot: {
           campusCode: 'CHUNCHEON',

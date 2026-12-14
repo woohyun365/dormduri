@@ -2,8 +2,10 @@ import { RequestMethod } from '@nestjs/common';
 import { AuthController } from '../../../src/auth/auth.controller.js';
 import { AUTH_CAPABILITIES } from '../../../src/auth/access/auth-capability.js';
 import {
+  AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
 } from '../../../src/auth/access/auth-access.decorator.js';
 import { ChatController } from '../../../src/chat/chat.controller.js';
 import { BlockController } from '../../../src/social-safety/blocks/block.controller.js';
@@ -12,6 +14,7 @@ import { BookmarkController } from '../../../src/social-safety/bookmarks/bookmar
 import { EnforcementNoticeController } from '../../../src/social-safety/enforcements/enforcement-notice.controller.js';
 import { DormitoriesController } from '../../../src/dormitories/dormitories.controller.js';
 import { HealthController } from '../../../src/health/health.controller.js';
+import { MetricsController } from '../../../src/platform/observability/metrics/metrics.controller.js';
 import { HomeDashboardController } from '../../../src/home-dashboard/home-dashboard.controller.js';
 import { LegalConsentController } from '../../../src/legal/legal-consent.controller.js';
 import { LegalController } from '../../../src/legal/legal.controller.js';
@@ -22,12 +25,15 @@ import { SupportController } from '../../../src/support/support.controller.js';
 import { ProfilesController } from '../../../src/profiles/profiles.controller.js';
 import { RoommateSearchController } from '../../../src/roommate-search/roommate-search.controller.js';
 import { SeasonsController } from '../../../src/seasons/seasons.controller.js';
-import { SeasonsOperationsController } from '../../../src/seasons/operations/seasons-operations.controller.js';
 import {
   CurrentSeasonParticipationController,
   CurrentSeasonProfileController,
+  PreviousSeasonProfileController,
+  SeasonProfileHistoryController,
 } from '../../../src/season-participants/current-season-participation.controller.js';
-import { UsersController } from '../../../src/users/users.controller.js';
+import { AccountDeletionController } from '../../../src/account-lifecycle/account-deletion/account-deletion.controller.js';
+import { RegistrationController } from '../../../src/account-lifecycle/registration/registration.controller.js';
+import { CurrentUserController } from '../../../src/profiles/current-user/current-user.controller.js';
 
 export type AccessMode = 'public' | 'optional' | 'protected';
 
@@ -77,14 +83,14 @@ export const expectedRoutes: ExpectedRoute[] = [
     access: 'optional',
   },
   {
-    controller: AuthController,
+    controller: RegistrationController,
     handler: 'validateSignupNickname',
     method: RequestMethod.POST,
     path: 'auth/signup/validate-nickname',
     access: 'public',
   },
   {
-    controller: AuthController,
+    controller: RegistrationController,
     handler: 'signup',
     method: RequestMethod.POST,
     path: 'auth/signup',
@@ -127,7 +133,23 @@ export const expectedRoutes: ExpectedRoute[] = [
     access: 'optional',
   },
   {
-    controller: UsersController,
+    controller: AuthController,
+    handler: 'listSessions',
+    method: RequestMethod.GET,
+    path: 'auth/sessions',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_READ_SELF],
+  },
+  {
+    controller: AuthController,
+    handler: 'revokeOtherSession',
+    method: RequestMethod.DELETE,
+    path: 'auth/sessions/:sessionId',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.AUTH_SESSION_REVOKE_SELF],
+  },
+  {
+    controller: CurrentUserController,
     handler: 'getCurrentUser',
     method: RequestMethod.GET,
     path: 'api/users/me',
@@ -135,7 +157,7 @@ export const expectedRoutes: ExpectedRoute[] = [
     capabilities: [AUTH_CAPABILITIES.USER_READ_SELF],
   },
   {
-    controller: UsersController,
+    controller: CurrentUserController,
     handler: 'updateCurrentUser',
     method: RequestMethod.PATCH,
     path: 'api/users/me',
@@ -143,7 +165,7 @@ export const expectedRoutes: ExpectedRoute[] = [
     capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
   },
   {
-    controller: UsersController,
+    controller: CurrentUserController,
     handler: 'dismissCurrentUserOnboardingNotice',
     method: RequestMethod.PATCH,
     path: 'api/users/me/onboarding',
@@ -151,7 +173,7 @@ export const expectedRoutes: ExpectedRoute[] = [
     capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
   },
   {
-    controller: UsersController,
+    controller: AccountDeletionController,
     handler: 'requestAccountDeletion',
     method: RequestMethod.POST,
     path: 'api/users/me/delete',
@@ -180,6 +202,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     access: 'public',
   },
   {
+    controller: MetricsController,
+    handler: 'scrape',
+    method: RequestMethod.GET,
+    path: 'internal/metrics',
+    access: 'public',
+  },
+  {
     controller: HomeDashboardController,
     handler: 'getDashboard',
     method: RequestMethod.GET,
@@ -193,30 +222,6 @@ export const expectedRoutes: ExpectedRoute[] = [
     method: RequestMethod.GET,
     path: 'api/seasons/current',
     access: 'public',
-  },
-  {
-    controller: SeasonsOperationsController,
-    handler: 'updateSchedule',
-    method: RequestMethod.PATCH,
-    path: 'api/campuses/:campusCode/seasons/:seasonId/schedule',
-    access: 'protected',
-    capabilities: ['admin:season:operations:write'],
-  },
-  {
-    controller: SeasonsOperationsController,
-    handler: 'updateOverride',
-    method: RequestMethod.PATCH,
-    path: 'api/campuses/:campusCode/seasons/:seasonId/override',
-    access: 'protected',
-    capabilities: ['admin:season:operations:write'],
-  },
-  {
-    controller: SeasonsOperationsController,
-    handler: 'clearOverride',
-    method: RequestMethod.DELETE,
-    path: 'api/campuses/:campusCode/seasons/:seasonId/override',
-    access: 'protected',
-    capabilities: ['admin:season:operations:write'],
   },
   {
     controller: DormitoriesController,
@@ -244,6 +249,20 @@ export const expectedRoutes: ExpectedRoute[] = [
     handler: 'createOrUpdateSeasonProfileDraft',
     method: RequestMethod.PUT,
     path: 'api/seasons/current/profile',
+    access: 'protected',
+  },
+  {
+    controller: PreviousSeasonProfileController,
+    handler: 'getPreviousSeasonProfile',
+    method: RequestMethod.GET,
+    path: 'api/seasons/previous/profile',
+    access: 'protected',
+  },
+  {
+    controller: SeasonProfileHistoryController,
+    handler: 'getSeasonProfileHistory',
+    method: RequestMethod.GET,
+    path: 'api/seasons/:seasonId/profile/me',
     access: 'protected',
   },
   {
@@ -529,38 +548,6 @@ export const expectedRoutes: ExpectedRoute[] = [
     path: 'api/support/tickets/:ticketId/messages',
     access: 'protected',
   },
-  {
-    controller: SupportController,
-    handler: 'listOperationTickets',
-    method: RequestMethod.GET,
-    path: 'api/operations/support/tickets',
-    access: 'protected',
-    capabilities: ['admin:support:read'],
-  },
-  {
-    controller: SupportController,
-    handler: 'getOperationTicket',
-    method: RequestMethod.GET,
-    path: 'api/operations/support/tickets/:ticketId',
-    access: 'protected',
-    capabilities: ['admin:support:read'],
-  },
-  {
-    controller: SupportController,
-    handler: 'replyAsOperator',
-    method: RequestMethod.POST,
-    path: 'api/operations/support/tickets/:ticketId/replies',
-    access: 'protected',
-    capabilities: ['admin:support:reply'],
-  },
-  {
-    controller: SupportController,
-    handler: 'resolveAsOperator',
-    method: RequestMethod.POST,
-    path: 'api/operations/support/tickets/:ticketId/resolve',
-    access: 'protected',
-    capabilities: ['admin:support:resolve'],
-  },
 
   {
     controller: NoticesController,
@@ -669,4 +656,42 @@ export const expectedRoutes: ExpectedRoute[] = [
   },
 ];
 
-export { AuthController, AUTH_ACCESS_METADATA_KEY, AUTH_REQUIRED_CAPABILITIES_METADATA_KEY };
+/**
+ * The routes a member who owes reconsent still reaches with a session (authentication AU-R156): reading the
+ * session, signing out, the reconsent routes and account deletion. Public routes resolve no session and are
+ * outside the gate.
+ */
+export const reconsentAllowedRoutes: readonly string[] = [
+  'GET auth/session',
+  'POST auth/logout',
+  'GET api/legal/consents/pending',
+  'POST api/legal/consents',
+  'POST api/users/me/delete',
+];
+
+/**
+ * The routes a synthetic account (CD smoke, cron, Owner check; D-ADB10) reaches with a session: reading the session,
+ * signing out, changing its password, its own devices, the current user and dismissing its notice, reconsent and the
+ * home dashboard. Every other session route refuses it, optional routes included. Public routes (season and notice
+ * guides among them) resolve no session.
+ */
+export const syntheticAccountAllowedRoutes: readonly string[] = [
+  'GET auth/session',
+  'POST auth/logout',
+  'POST auth/change-password',
+  'GET auth/sessions',
+  'DELETE auth/sessions/:sessionId',
+  'GET api/users/me',
+  'PATCH api/users/me/onboarding',
+  'GET api/legal/consents/pending',
+  'POST api/legal/consents',
+  'GET api/home/dashboard',
+];
+
+export {
+  AuthController,
+  AUTH_ACCESS_METADATA_KEY,
+  AUTH_RECONSENT_ALLOWED_METADATA_KEY,
+  AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
+};

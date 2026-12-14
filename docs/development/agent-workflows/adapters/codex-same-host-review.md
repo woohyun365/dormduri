@@ -11,7 +11,7 @@ Codex Parent가 위임한 lane이나 Parent 자신이 쓴 변경은 같은 host�
 한 번입니다. 이 명령이 기준 문서 선택, 리뷰어 입력 수집, reviewer dispatch 등록을 하고 stdout에 `review-run ok …` 또는
 `review-run failed …` 한 줄을 냅니다. 하나라도 거부되면 등록하지 않습니다. 저장소 안 `--out`은 Git이 ignore하는 경로여야 합니다.
 
-- 등록: `.artifacts/tools/codex-native/<sessionId>/<task_name>.json`(`knu-codex-task-registration/v1`, `kind: review`,
+- 등록: `.artifacts/state/codex-native/<sessionId>/<task_name>.json`(`knu-codex-task-registration/v1`, `kind: review`,
   `reviewId`, `round`, `dispatchToken`, `reviewOf`)을 한 번 씁니다. `reviewId`와 task 이름은 dispatch token과 회차로 정해집니다.
 - 기준 기록: 같은 디렉터리의 `<reviewId>.criteria.json`이 고른 기준 문서·항목·선택 이유와 `documentCount`·`itemCount`·
   `unmatchedPaths`를 남깁니다. 선택 규칙은 Claude와 같은 [자동 선택](../review-criteria/README.md#자동-선택)입니다.
@@ -50,7 +50,7 @@ Codex Parent가 위임한 lane이나 Parent 자신이 쓴 변경은 같은 host�
   형식으로 씁니다. `reviews[].taskId`는 Codex task 이름, `reviews[].resultPath`는 그 결과 파일입니다. 작성 때
   `node scripts/htyc.mjs common:review-adjudication <파일>`이 exit 0인지 확인합니다(`fixRef`·`parent-checked` 경로 검사 포함).
 - Ledger reader: `node scripts/htyc.mjs codex:review-ledger-source [--root <repo>] [--adjudications <dir>]... [--until <ISO 시각>] [--json]`.
-  `.artifacts/tools/codex-native/*/`의 `kind: review` 등록을 행(`host: 'codex'`)으로 바꾸고, `--adjudications` 아래 처분 기록과
+  `.artifacts/state/codex-native/*/`의 `kind: review` 등록을 행(`host: 'codex'`)으로 바꾸고, `--adjudications` 아래 처분 기록과
   task 이름으로 연결해 [공통 ledger](../review-criteria/README.md#리뷰-측정)에 넘깁니다.
 - 행 상태: 수락 기록이 없으면 `completion-missing`, 수락됐고 처분 기록이 가리키는 결과가 `verdict` 문자열과 `findings` 배열을
   가지면 `parsed`, 수락됐지만 그 결과가 없거나 읽지 못하면 `parse-failed`, 등록 기록을 읽지 못하면 `task-unreadable`입니다.

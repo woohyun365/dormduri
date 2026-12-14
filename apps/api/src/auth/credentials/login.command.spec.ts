@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js';
 import { hash as argonHash } from '@node-rs/argon2';
 import { login } from './login.command.js';
 import { verifyPasswordHash } from './password-hashing/password-hash.js';
@@ -15,10 +16,12 @@ const hashPasswordForTest = (password: string) =>
   });
 
 describe('login command', () => {
+  const userSeed = vi.fn();
   const prisma = {
-    user: {
-      findUnique: vi.fn(),
+    userAccount: {
+      findUnique: accountRowsFrom(userSeed),
     },
+    getDatabaseNow: vi.fn<() => Promise<Date>>(),
   };
   const loginAttemptService = {
     getActiveLock: vi.fn(),
@@ -66,7 +69,7 @@ describe('login command', () => {
   });
 
   it('존재하지 않는 계정 login은 로그인 실패 기록 서비스로 위임한다', async () => {
-    prisma.user.findUnique.mockResolvedValue(null);
+    userSeed.mockResolvedValue(null);
 
     await expect(login(deps as never, 'missing@kangwon.ac.kr', 'pw', false)).resolves.toEqual({
       success: false,
@@ -82,7 +85,7 @@ describe('login command', () => {
   });
 
   it('존재하지 않는 계정도 고정 dummy password hash를 검증한다', async () => {
-    prisma.user.findUnique.mockResolvedValue(null);
+    userSeed.mockResolvedValue(null);
 
     await login(deps as never, 'missing@kangwon.ac.kr', 'WrongPass1234', false);
 
@@ -90,7 +93,7 @@ describe('login command', () => {
   });
 
   it('password verify capacity 초과는 login failure count를 늘리지 않는다', async () => {
-    prisma.user.findUnique.mockResolvedValue(null);
+    userSeed.mockResolvedValue(null);
     passwordHashPolicy.verifyUnavailableLogin.mockRejectedValueOnce(
       new PasswordHashCapacityUnavailableError(2),
     );
@@ -107,7 +110,7 @@ describe('login command', () => {
   });
 
   it('삭제 처리된 계정 login은 실패 기록으로 위임하고 세션을 발급하지 않는다', async () => {
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-deleted',
       email: 'deleted@kangwon.ac.kr',
       passwordHash: 'deleted-password-hash',
@@ -153,14 +156,14 @@ describe('login command', () => {
       remainingSeconds: 120,
     });
 
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userAccount.findUnique).not.toHaveBeenCalled();
     expect(passwordHashPolicy.verifyUnavailableLogin).not.toHaveBeenCalled();
     expect(loginMetrics.recordAttempt).toHaveBeenCalledWith('locked');
   });
 
   it('display identity가 없는 계정 login은 인증 성공으로 보지 않고 실패 횟수를 기록한다', async () => {
     const passwordHash = await hashPasswordForTest('Pass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-missing-identity',
       email: 'missing-identity@kangwon.ac.kr',
       passwordHash,
@@ -187,7 +190,7 @@ describe('login command', () => {
 
   it('정상 login은 failure를 clear하고 세션을 발급하며 success event를 남긴다', async () => {
     const passwordHash = await hashPasswordForTest('Pass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       passwordHash,
@@ -225,6 +228,7 @@ describe('login command', () => {
       'user-1',
       'test@kangwon.ac.kr',
       true,
+      { requestIp: '127.0.0.1', userAgent: 'jest' },
     );
     expect(securityEvents.recordSafely).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -243,7 +247,7 @@ describe('login command', () => {
 
   it('기존 계정 login은 신규 비밀번호 blocklist를 재강제하지 않는다', async () => {
     const passwordHash = await hashPasswordForTest('Password1!');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       passwordHash,
@@ -273,14 +277,14 @@ describe('login command', () => {
       code: 'AUTH_INVALID_CREDENTIALS',
     });
 
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userAccount.findUnique).not.toHaveBeenCalled();
     expect(passwordHashPolicy.verifyLoginPassword).not.toHaveBeenCalled();
     expect(passwordHashPolicy.verifyUnavailableLogin).not.toHaveBeenCalled();
   });
 
   it('기존 계정의 잘못된 비밀번호는 real hash를 검증하고 invalid metric을 남긴다', async () => {
     const passwordHash = await hashPasswordForTest('Pass1234');
-    prisma.user.findUnique.mockResolvedValue({
+    userSeed.mockResolvedValue({
       id: 'user-1',
       email: 'test@kangwon.ac.kr',
       passwordHash,
@@ -303,5 +307,106 @@ describe('login command', () => {
     );
     expect(passwordHashPolicy.verifyUnavailableLogin).not.toHaveBeenCalled();
     expect(loginMetrics.recordAttempt).toHaveBeenCalledWith('invalid');
+  });
+  describe('restricted accounts (D-AST14)', () => {
+    const databaseNow = new Date('2026-12-12T03:00:00.000Z');
+    const restrictedSeed = async (status: string, suspendedUntil: Date | null) => ({
+      id: 'user-restricted',
+      email: 'restricted@kangwon.ac.kr',
+      passwordHash: await hashPasswordForTest('Pass1234'),
+      deletedAt: null,
+      status,
+      suspendedUntil,
+      gender: 'M',
+      campus: 'CHUNCHEON',
+      displayIdentity: { nickname: '정지회원' },
+    });
+
+    beforeEach(() => {
+      prisma.getDatabaseNow.mockResolvedValue(databaseNow);
+      sessionService.issueAuthResult.mockResolvedValue({
+        accessToken: 'token',
+        renewalToken: 'renewal-token',
+        sessionId: 'session-1',
+      });
+    });
+
+    it('answers the right password with the restriction, clears failures and issues no session', async () => {
+      const suspendedUntil = new Date('2026-12-15T03:00:00.000Z');
+      userSeed.mockResolvedValue(await restrictedSeed('SUSPENDED', suspendedUntil));
+
+      await expect(
+        login(deps as never, 'restricted@kangwon.ac.kr', 'Pass1234', false, {
+          requestIp: '127.0.0.1',
+          userAgent: 'vitest',
+        }),
+      ).resolves.toEqual({
+        success: false,
+        error: '이용이 제한된 계정이에요.',
+        code: 'AUTH_ACCOUNT_RESTRICTED',
+        userActionable: false,
+        restriction: { status: 'SUSPENDED', suspendedUntil: '2026-12-15T03:00:00.000Z' },
+      });
+
+      expect(prisma.getDatabaseNow).toHaveBeenCalledTimes(1);
+      expect(loginAttemptService.clearFailures).toHaveBeenCalledWith('restricted@kangwon.ac.kr');
+      expect(loginAttemptService.recordLoginFailure).not.toHaveBeenCalled();
+      expect(sessionService.issueAuthResult).not.toHaveBeenCalled();
+      expect(loginMetrics.recordAttempt).toHaveBeenCalledWith('restricted');
+      expect(securityEvents.recordSafely).toHaveBeenCalledWith({
+        type: 'LOGIN_FAILURE',
+        severity: 'WARNING',
+        actorUserId: 'user-restricted',
+        targetUserId: 'user-restricted',
+        emailNormalized: 'restricted@kangwon.ac.kr',
+        requestIp: '127.0.0.1',
+        userAgent: 'vitest',
+        metadata: {
+          metricName: 'auth.login.failure',
+          reason: 'account_restricted',
+          accountStatus: 'SUSPENDED',
+        },
+      });
+    });
+
+    it('answers a ban without an end time whatever end time the row carries', async () => {
+      userSeed.mockResolvedValue(
+        await restrictedSeed('BANNED', new Date('2026-12-15T03:00:00.000Z')),
+      );
+
+      await expect(
+        login(deps as never, 'restricted@kangwon.ac.kr', 'Pass1234', false),
+      ).resolves.toMatchObject({
+        code: 'AUTH_ACCOUNT_RESTRICTED',
+        restriction: { status: 'BANNED' },
+      });
+    });
+
+    it('answers a wrong password on a restricted account as on any account', async () => {
+      userSeed.mockResolvedValue(await restrictedSeed('SUSPENDED', null));
+
+      await expect(
+        login(deps as never, 'restricted@kangwon.ac.kr', 'WrongPass1234', false),
+      ).resolves.toEqual({
+        success: false,
+        error: '이메일 또는 비밀번호가 올바르지 않습니다.',
+        code: 'AUTH_INVALID_CREDENTIALS',
+        userActionable: true,
+      });
+      expect(loginAttemptService.recordLoginFailure).toHaveBeenCalledWith(
+        'restricted@kangwon.ac.kr',
+      );
+      expect(loginMetrics.recordAttempt).toHaveBeenCalledWith('invalid');
+      expect(prisma.getDatabaseNow).not.toHaveBeenCalled();
+    });
+
+    it('signs in once the suspension end time is reached by the database clock', async () => {
+      userSeed.mockResolvedValue(await restrictedSeed('SUSPENDED', databaseNow));
+
+      await expect(
+        login(deps as never, 'restricted@kangwon.ac.kr', 'Pass1234', false),
+      ).resolves.toMatchObject({ success: true, accessToken: 'token' });
+      expect(loginMetrics.recordAttempt).toHaveBeenCalledWith('success');
+    });
   });
 });

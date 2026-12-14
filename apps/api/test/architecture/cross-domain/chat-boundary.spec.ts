@@ -289,7 +289,11 @@ describe('cross-domain chat architecture boundary', () => {
       ),
     ).toEqual([]);
     expect(
-      offendingFiles(join(apiSourceRoot, 'chat'), /from\s+['"].*(?:social-safety|support)\//),
+      // A path segment named social-safety or support (not a `test-support/` folder of another module).
+      offendingFiles(
+        join(apiSourceRoot, 'chat'),
+        /from\s+['"](?:[^'"]*\/)?(?:social-safety|support)\//,
+      ),
     ).toEqual([]);
   });
 

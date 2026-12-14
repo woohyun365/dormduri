@@ -4,7 +4,7 @@ import type {
   PublicProfileCompatibilityAxisId,
   PublicProfileCompatibilityDimension,
   PublicProfileCompatibilityDimensionId,
-} from '@repo/shared/profile/contract';
+} from '@repo/profile-contract';
 import {
   COMPATIBILITY_PRIVACY_NOTE,
   compatibilityAxisDescription,

@@ -17,6 +17,7 @@ import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
 } from '../_support/integration-db.js';
+import { injectSerializableConflicts } from '../_support/serializable-conflict.js';
 import { seedActiveMatchFixture } from '../_support/fixtures/matches.fixture.js';
 import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
 import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
@@ -164,6 +165,31 @@ describe('Social-safety block integration', () => {
     await expect(
       prisma.userNotification.count({ where: { recipientUserId: 'target-user' } }),
     ).resolves.toBe(0);
+  });
+
+  it('block이 충돌로 재시도를 다 쓰면 503과 Retry-After를 주고 아무것도 남기지 않으며, 다시 보내면 차단된다', async () => {
+    const authorization = await authHeader();
+    const submit = () =>
+      request(httpServer)
+        .post('/api/blocks/target-user')
+        .set('Authorization', authorization)
+        .send({});
+
+    const seen = injectSerializableConflicts(prisma, (order) => order < 4);
+    const exhausted = await submit().expect(503).expect('Retry-After', '1');
+
+    expect(exhausted.body).toMatchObject({
+      success: false,
+      code: 'TRANSACTION_RETRY_EXHAUSTED',
+      retryAfterSeconds: 1,
+    });
+    expect(seen()).toBe(4);
+    await expect(prisma.userBlock.count()).resolves.toBe(0);
+    await expect(prisma.userBlockEvent.count()).resolves.toBe(0);
+
+    const retried = await submit().expect(201);
+    expect(createBlockResponseSchema.parse(retried.body).created).toBe(true);
+    await expect(prisma.userBlock.count()).resolves.toBe(1);
   });
 
   it('양방향 concurrent block은 각 방향 active row 1개와 event 1개로 수렴한다', async () => {

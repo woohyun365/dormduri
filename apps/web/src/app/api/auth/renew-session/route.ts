@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { renewSessionResponseSchema } from '@repo/shared/auth/response';
+import { renewSessionResponseSchema } from '@repo/account-contract';
 import { AUTH_SESSION_STALE_RETRY_HEADER } from '@/auth/model/session-resolution.constants';
 import {
   buildJsonResponse,
@@ -9,7 +9,7 @@ import {
   getForwardHeaders,
   recordAuthMutationRequestInspection,
   setAuthTransportCookies,
-} from '@/auth/bff';
+} from '@/app/api/_bff/auth';
 
 export async function POST(request: NextRequest) {
   recordAuthMutationRequestInspection(request);

@@ -1,5 +1,5 @@
 import type { SeasonState } from '@repo/shared/season/runtime';
-import { isSeasonProfileComplete, lifestyleSchema } from '@repo/shared/lifestyle';
+import { isSeasonProfileComplete, lifestyleSchema } from '@repo/profile-contract';
 import type { CurrentSeasonContext } from '../../seasons/ports/season-context.port.js';
 import type {
   CanonicalSelectionState,

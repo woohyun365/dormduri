@@ -40,6 +40,20 @@ export function normalizeForwardedClientIp(value: unknown): string | undefined {
   return canonical.startsWith('::ffff:') ? canonical.slice('::ffff:'.length) : canonical;
 }
 
+// The only place a BFF upstream request gets a client IP: the one address the public edge wrote on the incoming
+// request. A caller's own header record never carries it, because filterForwardHeaderRecord drops forwarding names.
+export function buildUpstreamForwardHeaders(
+  headers: Record<string, string | undefined>,
+  options: { requestHeaders?: Pick<Headers, 'get'>; allowAuthorization?: boolean } = {},
+): Record<string, string> {
+  const filtered = filterForwardHeaderRecord(headers, {
+    allowAuthorization: options.allowAuthorization,
+  });
+  const forwardedFor = normalizeForwardedClientIp(options.requestHeaders?.get('x-forwarded-for'));
+  if (forwardedFor) filtered['x-forwarded-for'] = forwardedFor;
+  return filtered;
+}
+
 export function buildBffUpstreamUrl(input: {
   apiUpstreamUrl: string;
   path: string;

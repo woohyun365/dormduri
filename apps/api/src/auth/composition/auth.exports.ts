@@ -1,11 +1,39 @@
 import { AuthenticatedUserGuard } from '../access/authenticated-user.guard.js';
 import { AuthActorContextResolver } from '../application/auth-actor-context.resolver.js';
+import { AuthAddressRecordEraser } from '../application/auth-address-record-eraser.service.js';
+import { AuthPasswordHasher } from '../application/auth-password-hasher.service.js';
 import { AuthPasswordVerifier } from '../application/auth-password-verifier.service.js';
 import { AuthService } from '../application/auth.service.js';
+import { AuthCredentialMetricsService } from '../credentials/auth-credential-metrics.service.js';
+import { AuthPasswordPolicyService } from '../credentials/password-policy/auth-password-policy.service.js';
+import { AuthSecurityEventService } from '../security-events/auth-security-event.service.js';
+import { AuthSessionService } from '../sessions/auth-session.service.js';
+import { RevokeUserSessionsCommand } from '../sessions/revoke-user-sessions.command.js';
+import { AuthVerificationService } from '../verification/auth-verification.service.js';
+import { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.service.js';
 
+// RevokeUserSessionsCommand is the user API command the back office user operations call to end every
+// session of one member.
 export const AUTH_EXPORTS = [
   AuthService,
   AuthActorContextResolver,
   AuthPasswordVerifier,
+  AuthAddressRecordEraser,
   AuthenticatedUserGuard,
+  RevokeUserSessionsCommand,
 ];
+
+// Auth capabilities that account-lifecycle registration composes in one signup transaction. Outside the
+// account modules only the auth access port may be imported (apps/api/eslint.config.mjs).
+export const AUTH_REGISTRATION_EXPORTS = [
+  AuthPasswordHasher,
+  AuthVerificationService,
+  AuthSessionService,
+  AuthPasswordPolicyService,
+  AuthSecurityEventService,
+  AuthCredentialMetricsService,
+];
+
+// The auth mail outbox the lifecycle sweep (an assembly root) hands to the legal revision notice, which
+// queues one notice mail per member in its own transaction.
+export const AUTH_LIFECYCLE_EXPORTS = [AuthMailOutboxWriter];

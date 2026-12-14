@@ -1,6 +1,8 @@
 export interface AuthRequestContext {
   requestIp?: string | null;
   userAgent?: string | null;
+  /** Raw client kind header (AUTH_CLIENT_KIND_HEADER); sessions read it for the device list only. */
+  clientKind?: string | null;
 }
 
 export function normalizeAuthRequestContext(

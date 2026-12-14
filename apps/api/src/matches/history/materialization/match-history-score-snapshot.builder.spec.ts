@@ -1,4 +1,4 @@
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
 import { describe, expect, it } from 'vitest';
 import { toCompleteLifestyleColumnData } from '../../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
 import type { SeasonHistoryParticipant } from './ended-season-history.loader.js';

@@ -54,7 +54,7 @@ describe('stress fixture dry-run runners', () => {
       'ConversationThread.id startsWith stress-runner',
       'MatchRequest.id startsWith stress-runner',
       'UserBookmark.id startsWith stress-runner',
-      'User.id startsWith stress-runner-user-',
+      'UserAccount.id startsWith stress-runner-user-',
       'SeasonParticipant.id startsWith stress-runner-participant-',
       'SeasonParticipantProfile.participantId startsWith stress-runner-participant-',
       'Dormitory.id startsWith stress-runner-dormitory-',

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-import { main } from '../../../agents/common/plan-reference-check.mjs';
+import { checkPlanReferences, main } from '../../../agents/common/plan-reference-check.mjs';
 
 const tool = resolve(import.meta.dirname, '../../../agents/common/plan-reference-check.mjs');
 // `.plans/x-plan.md` uses every reference form and resolves. `.plans/y-plan.md` holds one defect kind per line, an
@@ -216,4 +216,66 @@ test('Plan ID references resolve under the plans root the manifest names', async
     code: 1,
     violations: ['unresolved-target', 'unresolved-target'],
   });
+});
+
+// Plan unit directories: `.plans/<Plan ID>/plan.md` and `.plans/<umbrella>/<bounded>/plan.md`, each with a work
+// directory whose Markdown is evidence or staging, never a plan.
+function unitFixture(files) {
+  const root = mkdtempSync(resolve(tmpdir(), 'plan-reference-units-'));
+  temporary.push(root);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(resolve(root, path, '..'), { recursive: true });
+    writeFileSync(resolve(root, path), text);
+  }
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  return root;
+}
+
+const UMBRELLA = '.plans/umbrella-one/plan.md';
+const BOUNDED = '.plans/umbrella-one/bounded-one/plan.md';
+const unitFiles = {
+  [UMBRELLA]:
+    '# Umbrella\n\n- Plan ID: umbrella-one\n- Status: active\n\n## 1. Goal\n\n' +
+    '- Child: [bounded](bounded-one/plan.md#1-scope), bounded-one §1.\n',
+  [BOUNDED]:
+    '# Bounded\n\n- Plan ID: bounded-one\n- Status: active\n\n## 1. Scope\n\n' +
+    '- Parent: [umbrella](../plan.md#1-goal), umbrella-one §1.\n',
+};
+
+test('relative links and Plan ID references between plan unit directories resolve', () => {
+  const root = unitFixture(unitFiles);
+  for (const path of [UMBRELLA, BOUNDED]) {
+    const { code, out } = run(['--json', path], root);
+    assert.deepEqual([code, json(out).violations], [0, []], path);
+  }
+});
+
+test('Markdown below a work directory declares no plan', () => {
+  const root = unitFixture({
+    ...unitFiles,
+    '.plans/umbrella-one/work/2026-12-07/conductor/ghost.md':
+      '# Ghost\n\n- Plan ID: ghost-one\n\n## 2. Notes\n',
+    [BOUNDED]: `${unitFiles[BOUNDED]}- Evidence: ghost-one §2.\n`,
+  });
+  const { code, out } = run(['--json', BOUNDED], root);
+  assert.equal(code, 1);
+  assert.deepEqual(
+    json(out).violations.map(({ kind, ref, detail }) => [kind, ref, detail]),
+    [['unresolved-target', '§2', 'no plan under .plans has Plan ID ghost-one']],
+  );
+});
+
+test('the Plan ID index never reads below a work directory', () => {
+  const files = { ...unitFiles };
+  for (let i = 0; i < 2000; i++)
+    files[`.plans/umbrella-one/bounded-one/work/p1/log-${i}.md`] = `- Plan ID: log-${i}\n`;
+  const root = unitFixture(files);
+  const read = [];
+  const result = checkPlanReferences({
+    root,
+    files: [{ path: resolve(root, BOUNDED), display: BOUNDED, text: unitFiles[BOUNDED] }],
+    read: (path) => read.push(path),
+  });
+  assert.deepEqual(result.violations, []);
+  assert.deepEqual(read.sort(), [BOUNDED, UMBRELLA]);
 });

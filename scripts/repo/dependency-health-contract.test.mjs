@@ -32,7 +32,6 @@ test('peer exceptions stay dated, scoped, and owner-backed', () => {
     'eslint-plugin-import>eslint',
     'eslint-plugin-jsx-a11y>eslint',
     'eslint-plugin-react>eslint',
-    'tsconfck>typescript',
   ]);
   for (const exception of contract.peerExceptions) {
     assert.ok(exception.owner.length > 0);

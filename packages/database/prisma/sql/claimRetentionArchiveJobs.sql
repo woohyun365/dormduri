@@ -8,7 +8,8 @@ WITH picked AS (
       'MATCH_HISTORY',
       'THREAD_RETENTION',
       'NICKNAME_AUDIT',
-      'ACADEMIC_IDENTITY_AUDIT'
+      'ACADEMIC_IDENTITY_AUDIT',
+      'AUTH_SECURITY_RECORD'
     )
     AND "status" IN ('PENDING', 'RETRY_SCHEDULED')
     AND "nextRunAt" <= $1

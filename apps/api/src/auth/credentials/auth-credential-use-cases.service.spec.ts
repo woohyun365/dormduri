@@ -3,7 +3,7 @@ import { AuthCredentialUseCases } from './auth-credential-use-cases.service.js';
 
 describe('AuthCredentialUseCases', () => {
   const prisma = {
-    user: {
+    userAccount: {
       findUnique: vi.fn(),
     },
   };
@@ -79,7 +79,7 @@ describe('AuthCredentialUseCases', () => {
     });
 
     expect(loginAttemptService.getActiveLock).toHaveBeenCalledWith('test@kangwon.ac.kr');
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.userAccount.findUnique).not.toHaveBeenCalled();
   });
 
   it('login은 request context가 있으면 login command에 audit context를 전달한다', async () => {
@@ -106,7 +106,7 @@ describe('AuthCredentialUseCases', () => {
   it('reset/change password는 owning command에 필요한 dependencies를 조립한다', async () => {
     const verificationGrant = `v1.code-1.${'g'.repeat(43)}`;
     verificationService.resolveVerificationGrant.mockResolvedValueOnce(null);
-    prisma.user.findUnique.mockResolvedValueOnce(null);
+    prisma.userAccount.findUnique.mockResolvedValueOnce(null);
 
     await expect(useCases.resetPassword(verificationGrant, 'NewPass1234')).resolves.toMatchObject({
       success: false,

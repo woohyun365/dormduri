@@ -1,0 +1,9 @@
+diff --git a/src/total.mjs b/src/total.mjs
+--- a/src/total.mjs
++++ b/src/total.mjs
+@@ -1,4 +1,4 @@
+ // Sum of a list of numbers.
+ export function total(values) {
+-  return values.slice(1).reduce((sum, value) => sum + value, 0);
++  return values.reduce((sum, value) => sum + value, 0);
+ }

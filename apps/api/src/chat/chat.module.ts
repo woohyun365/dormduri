@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { RetentionModule } from '../retention/retention.module.js';
+import { ChatRetentionTargetRegistration } from './retention/chat-retention-targets.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { PrismaModule } from '../platform/database/prisma.module.js';
 import { BackgroundJobsModule } from '../background-jobs/background-jobs.module.js';
@@ -22,9 +24,10 @@ import { CHAT_REALTIME_METRIC_DEFINITIONS } from './realtime/chat-realtime-metri
     AuthModule,
     NotificationsModule,
     ChatLifecycleModule,
+    RetentionModule,
   ],
   controllers: [ChatController],
-  providers: CHAT_PROVIDERS,
+  providers: [...CHAT_PROVIDERS, ChatRetentionTargetRegistration],
   exports: CHAT_EXPORTS,
 })
 export class ChatModule {}

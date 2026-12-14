@@ -9,6 +9,7 @@ describe('MonitoredEmailSenderService', () => {
     sendVerificationCode: vi.fn(),
     sendPasswordResetCode: vi.fn(),
     sendPasswordChanged: vi.fn(),
+    sendLegalRevisionNotice: vi.fn(),
   };
   const securityEvents = {
     record: vi.fn<(arg0: AuthSecurityEventInput) => Promise<void>>().mockResolvedValue(undefined),
@@ -44,6 +45,29 @@ describe('MonitoredEmailSenderService', () => {
       }),
     );
     expect(JSON.stringify(securityEvents.record.mock.calls)).not.toContain('123456');
+  });
+
+  it('개정 안내 발송도 같은 security event/metric에 별도 purpose로 남긴다', async () => {
+    delegate.sendLegalRevisionNotice.mockResolvedValue({ providerMessageId: 'message-3' });
+
+    await service.sendLegalRevisionNotice({
+      email: 'student@kangwon.ac.kr',
+      documentKind: 'PRIVACY_POLICY',
+      appliesFrom: '2026-09-01',
+      changeSummary: '주요 변경: 위탁을 더했다.',
+    });
+
+    expect(securityEvents.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'MAIL_SEND_SUCCESS',
+        severity: 'INFO',
+        emailNormalized: 'student@kangwon.ac.kr',
+        metadata: {
+          purpose: 'LEGAL_REVISION_NOTICE',
+          metricName: 'auth.mail.send.success',
+        },
+      }),
+    );
   });
 
   it('reset mail failure를 provider category와 함께 기록하고 원래 error는 유지한다', async () => {

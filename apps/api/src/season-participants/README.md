@@ -29,6 +29,7 @@
 - `policies/`: participant status/selection pure policy barrel.
 - `lifecycle/`: lifecycle event writer/repository/types and current-season participant backfill command.
 - `lifestyle/`: season participant lifestyle persistence mapper.
+- `retention/`: 계정 삭제 archive의 시즌 프로필 이력 handler와 계정 삭제 보존 판정(`DR-R7`)이 읽는 운영 숨김·비활성 조회.
 - `errors/`: user-facing season-participants error contract.
 - `contracts/`: shared season participation contract behavior regression spec.
 - `test-support/`: season-participants test fixtures only.
@@ -45,7 +46,7 @@
 - public target policy는 pure policy로 유지하고 Prisma/Nest provider를 import하지 않는다.
 - hidden/deactivated/withdrawn/expired/deleted/deidentified projection은 profile draft, dormitory selection, registration, public target/action에서 fail-closed다.
 - `SeasonParticipantLifecycleEvent`는 audit/debug trace이며 current-state timestamp columns가 user-facing source of truth다.
-- Account identity invariant failure는 users route error가 아니라 identity shared-kernel vocabulary와 platform HTTP adapter로 표현한다.
+- Account identity invariant failure는 profiles 현재 사용자 route error가 아니라 identity shared-kernel vocabulary와 platform HTTP adapter로 표현한다.
 
 ## Architecture guard
 

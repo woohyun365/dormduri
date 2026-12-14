@@ -121,7 +121,7 @@ export function issueHomeE2eSessionToken(email: string) {
         await client.connect();
         try {
           const userResult = await client.query(
-            'SELECT id FROM "User" WHERE email = $1 AND "deletedAt" IS NULL LIMIT 1',
+            'SELECT id FROM "UserAccount" WHERE email = $1 AND "deletedAt" IS NULL LIMIT 1',
             [process.env.HOME_E2E_SESSION_EMAIL],
           );
           const userId = userResult.rows[0]?.id;

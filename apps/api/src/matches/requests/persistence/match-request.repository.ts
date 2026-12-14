@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { isSeasonProfileComplete } from '@repo/shared/lifestyle';
+import { isSeasonProfileComplete } from '@repo/profile-contract';
 import { Prisma } from '@repo/database/client';
 import { lifestyleColumnSelect } from '../../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
 import { formatKstDate } from '../../../platform/time/kst-date.js';
-import { parseLifestyleOrNull } from '../../../profiles/contracts/public-profile.presenter.js';
+import { parseLifestyleOrNull } from '../../../members/profiles/public-profile.presenter.js';
 import { matchesErrors } from '../../errors/matches.errors.js';
+import { hasActiveBlockBetweenUsers } from './match-request-block-relation.js';
 import { matchRequestSummarySelect, type MatchRequestRecord } from './match-request.select.js';
 import { resolveMatchRequestExpiresAt } from '../policies/match-request-expiration.policy.js';
 import type { PreparedMatchRequestCreation } from '../eligibility/match-request-creation.evaluator.js';
@@ -28,9 +29,14 @@ import {
   expireDuePendingRequests,
   lockRequestRow,
 } from './match-request-locks.js';
+import {
+  memberStateRelationSelect,
+  memberWithdrawnAt,
+} from '../../../members/relations/member-relation.fragments.js';
 
 const matchRequestCreationParticipantSelect = {
   id: true,
+  userId: true,
   registeredAt: true,
   dormitoryId: true,
   dormitorySelectionState: true,
@@ -40,11 +46,7 @@ const matchRequestCreationParticipantSelect = {
   withdrawnAt: true,
   hiddenByAdminAt: true,
   deactivatedAt: true,
-  user: {
-    select: {
-      deletedAt: true,
-    },
-  },
+  user: memberStateRelationSelect,
   profile: {
     select: lifestyleColumnSelect,
   },
@@ -209,7 +211,7 @@ export class MatchRequestRepository {
       throw matchesErrors.requestNotAllowed();
     }
 
-    const [operation, snapshotCount] = await Promise.all([
+    const [operation, snapshotCount, activeBlockBetweenUsers] = await Promise.all([
       tx.seasonDormitoryOperation.findUnique({
         where: {
           seasonId_dormitoryId: {
@@ -236,8 +238,11 @@ export class MatchRequestRepository {
           redactedAt: null,
         },
       }),
+      hasActiveBlockBetweenUsers(tx, requester.userId, receiver.userId),
     ]);
 
+    // An active block in either direction answers like any other target that cannot be requested now, before the
+    // cooldown and per-direction checks, so the request does not tell either member about the block.
     if (
       !canPersistPreparedMatchRequest({
         requesterReady,
@@ -247,6 +252,7 @@ export class MatchRequestRepository {
         operationOperated: operation !== null,
         roomSelectionOpen: formatKstDate(now) <= formatKstDate(operation?.roomSelectionDate ?? now),
         registrationSnapshotCount: snapshotCount,
+        activeBlockBetweenUsers,
       })
     ) {
       throw matchesErrors.requestNotAllowed();
@@ -273,7 +279,7 @@ function toReadyPolicyInput(participant: MatchRequestCreationParticipant) {
     withdrawnAt: participant.withdrawnAt,
     hiddenByAdminAt: participant.hiddenByAdminAt,
     deactivatedAt: participant.deactivatedAt,
-    userDeletedAt: participant.user.deletedAt,
+    userDeletedAt: memberWithdrawnAt(participant.user),
     seasonProfileComplete: lifestyle !== null && isSeasonProfileComplete(lifestyle),
   });
 }

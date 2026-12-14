@@ -6,12 +6,14 @@ import {
 import {
   booleanEnv,
   numberEnv,
+  optionalTrimmedString,
   type EnvSchemaDefinition,
 } from '../../config/environment/joi-helpers.js';
 
 export const lifecycleEnvSchema = {
   LIFECYCLE_SWEEP_ENABLED: booleanEnv(DEFAULT_LIFECYCLE_SWEEP_ENABLED),
   LIFECYCLE_SWEEP_INTERVAL_MS: numberEnv(DEFAULT_LIFECYCLE_SWEEP_INTERVAL_MS, { min: 1_000 }),
+  LIFECYCLE_SWEEP_DISABLED_TASKS: optionalTrimmedString().allow(''),
 } satisfies EnvSchemaDefinition;
 
 export const lifecycleEnvKeys = defineEnvKeys([
@@ -21,7 +23,7 @@ export const lifecycleEnvKeys = defineEnvKeys([
     category: 'runtime',
     source: 'process-env',
     defaultPolicy: 'safe-local-default',
-    description: 'Lifecycle sweep scheduler toggle.',
+    description: 'Lifecycle and retention sweep scheduler toggle.',
   },
   {
     key: 'LIFECYCLE_SWEEP_INTERVAL_MS',
@@ -30,5 +32,13 @@ export const lifecycleEnvKeys = defineEnvKeys([
     source: 'process-env',
     defaultPolicy: 'safe-local-default',
     description: 'Lifecycle sweep scheduler interval.',
+  },
+  {
+    key: 'LIFECYCLE_SWEEP_DISABLED_TASKS',
+    owner: 'lifecycle',
+    category: 'runtime',
+    source: 'process-env',
+    defaultPolicy: 'optional',
+    description: 'Comma-separated sweep task names to skip; empty runs every task.',
   },
 ] as const);

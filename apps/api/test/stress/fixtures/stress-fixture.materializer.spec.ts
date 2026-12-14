@@ -34,7 +34,9 @@ function createPrismaMock(): StressFixtureMutationClient {
     dormitory: model(),
     season: model(),
     seasonDormitoryOperation: model(),
-    user: model(),
+    userAccount: model(),
+    userPasswordCredential: model(),
+    userProfileBasics: model(),
     userDisplayIdentity: model(),
     userAcademicIdentity: model(),
     userAcademicIdentityChangeAllowance: model(),
@@ -139,13 +141,29 @@ describe('stress fixture DB materializer', () => {
         }),
       }),
     );
-    expect(prisma.user.createMany).toHaveBeenCalledWith(
+    expect(prisma.userAccount.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.arrayContaining([
+          expect.objectContaining({ id: 'stress-materializer-user-0001' }),
+        ]),
+        skipDuplicates: true,
+      }),
+    );
+    expect(prisma.userPasswordCredential.createMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.arrayContaining([
           expect.objectContaining({
-            id: 'stress-materializer-user-0001',
+            userId: 'stress-materializer-user-0001',
             passwordHash: 'hashed:stress-materializer-password-0001',
           }),
+        ]),
+        skipDuplicates: true,
+      }),
+    );
+    expect(prisma.userProfileBasics.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.arrayContaining([
+          expect.objectContaining({ userId: 'stress-materializer-user-0001' }),
         ]),
         skipDuplicates: true,
       }),
@@ -221,7 +239,7 @@ describe('stress fixture DB materializer', () => {
         ]),
       },
     });
-    expect(prisma.user.deleteMany).toHaveBeenCalledWith({
+    expect(prisma.userAccount.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: expect.arrayContaining(['stress-materializer-user-0001']) } },
     });
     expect(prisma.dormitory.deleteMany).toHaveBeenCalledWith({

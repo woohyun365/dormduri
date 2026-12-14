@@ -15,7 +15,7 @@ planning budget)은
 
 - [운영 관측 정책](./operational-observability.md)
 - [Production runtime topology](../architecture/platform/production-runtime-topology.md)
-- [계정·인증 정책](./account-authentication.md)
+- [인증 정책](./authentication.md)
 - [데이터 보유기간 정책](./data-retention.md)
 - [법적 근거](./legal-basis.md)
 - `infra/user-host/README.md`

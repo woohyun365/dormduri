@@ -11,7 +11,7 @@ import { IconEar } from '@tabler/icons-react';
 import type { ElementType } from 'react';
 import { getMatchScoreColor } from '@/profile-summary/model/matchScorePresentation';
 import type { CompatibilityChartViewModel } from '../model/compatibility/compatibilityChart.mapper';
-import type { PublicProfileCompatibilityDimensionId } from '@repo/shared/profile/contract';
+import type { PublicProfileCompatibilityDimensionId } from '@repo/profile-contract';
 
 interface CompatibilityRadarProps {
   readonly viewModel: CompatibilityChartViewModel;

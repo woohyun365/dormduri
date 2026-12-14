@@ -1,12 +1,7 @@
 import 'server-only';
 
 import { getWebEnv } from '@/config/env';
-import {
-  buildBffUpstreamUrl,
-  filterForwardHeaderRecord,
-  normalizeForwardedClientIp,
-  readBffJsonResponse,
-} from './security';
+import { buildBffUpstreamUrl, buildUpstreamForwardHeaders, readBffJsonResponse } from './security';
 import { startBffReliabilityMeasurement, type BffReliabilityOutcome } from './reliability';
 
 export const SERVER_READ_DEFAULT_TIMEOUT_MS = 8_000;
@@ -58,17 +53,15 @@ export async function readConfiguredUpstreamJson<T>(input: {
     return finish({ ok: false, kind: 'invalid-config' }, 'invalid_config');
   }
 
-  const forwardedFor = normalizeForwardedClientIp(input.requestHeaders.get('x-forwarded-for'));
-  const headers = filterForwardHeaderRecord(
+  const headers = buildUpstreamForwardHeaders(
     {
       Accept: 'application/json',
       'user-agent': userAgent,
       ...measurement.correlationHeaders,
       ...(input.authorization ? { Authorization: input.authorization } : {}),
     },
-    { allowAuthorization: true },
+    { requestHeaders: input.requestHeaders, allowAuthorization: true },
   );
-  if (forwardedFor) headers['x-forwarded-for'] = forwardedFor;
 
   const controller = new AbortController();
   let timedOut = false;

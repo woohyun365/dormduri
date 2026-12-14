@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
+import { PLAN_ROOT } from '../../../agents/common/plan-store.mjs';
 import { codexReviewRegistry } from './fixtures/review-ledger-registry.mjs';
 
 const tool = resolve(import.meta.dirname, '../../../agents/codex/review-ledger-source.mjs');
@@ -178,4 +179,37 @@ test('input errors exit 2 and the command line prints the summary', async () => 
   assert.equal(cli.status, 0, cli.stderr);
   assert.match(cli.stdout, /^count 4$/mu);
   assert.match(cli.stdout, /^hosts \{"codex":4\}$/mu);
+});
+
+// The Parent's records keep the result paths they were written with when M1 moves the plan evidence into the plan
+// unit's work directory (OSS-SCAFFOLD P1d, Owner 4.5).
+test('a row reads a result its record names at the old plan evidence place after M1 (P1d 5d RED 3)', async () => {
+  const { main } = await codexReader();
+  const root = fixture();
+  const old = '.artifacts/plans/umbrella-one/bounded-one';
+  const work = `${PLAN_ROOT}/umbrella-one/bounded-one/work`;
+  mkdirSync(resolve(root, work, '..'), { recursive: true });
+  renameSync(resolve(root, 'evidence'), resolve(root, work));
+  for (const round of [1, 2]) {
+    const path = resolve(root, work, `r${round}-adjudication.json`);
+    const record = JSON.parse(readFileSync(path, 'utf8'));
+    record.reviews = record.reviews.map((review) => ({
+      ...review,
+      resultPath: review.resultPath.replace('evidence', old),
+    }));
+    writeFileSync(path, JSON.stringify(record));
+  }
+  const { code, out } = run(main, ['--json', '--root', root, '--adjudications', work], root);
+  assert.equal(code, 0, out);
+  const { rows, adjudicationViolations } = JSON.parse(out);
+  assert.deepEqual(adjudicationViolations, []);
+  const tasks = byTask(rows);
+  assert.deepEqual(
+    ['review_tok1_1', 'review_tok1_2'].map((id) => [tasks[id].status, tasks[id].verdict]),
+    [
+      ['parsed', 'FAIL'],
+      ['parsed', 'PASS'],
+    ],
+    'P1d 5d RED 3',
+  );
 });

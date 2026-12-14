@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PublicProfileActionCapabilities } from '@repo/shared/profile/contract';
+import type { PublicProfileActionCapabilities } from '@repo/profile-contract';
 import type {
   PublicProfileTargetCandidate,
   TargetParticipantQueryRecord,
   VisibleProfileViewerContext,
-} from '../../profiles/contracts/profile-public-target-reader.port.js';
+} from '../../members/profiles/profile-public-target-reader.port.js';
 import {
   currentParticipant,
   currentProfile,

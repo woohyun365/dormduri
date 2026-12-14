@@ -1,4 +1,4 @@
-import type { SentryBuildOptions } from '@sentry/nextjs';
+import type { SentryBuildOptions } from '@sentry/nextjs/config';
 
 export type SentryBuildConfig = Readonly<{
   uploadRequested: boolean;

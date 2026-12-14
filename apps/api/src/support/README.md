@@ -14,7 +14,7 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 
 - `application/`: `SupportService` controller-facing facade. Ticket command/query/FAQ query에만 위임한다.
 - `commands/`: ticket 생성, user message append, operator reply, resolve/close write use case. Ticket/message/status/notification 변경은 transaction 안에서 처리한다.
-- `queries/`: own/operations ticket list/detail, FAQ published read model, cursor encode/decode owner.
+- `queries/`: own/operations ticket list/detail, FAQ published read model, cursor encode/decode owner, and the open appeal read that account deletion uses as a hold source.
 - `policies/`: status transition, support payload privacy, ownership helper. Notification internals나 Prisma mutation을 넣지 않는다.
 - `repositories/`: `SupportTicket`, `SupportTicketMessage`, `SupportFaqArticle`, `SupportFaqPlacement` persistence owner. Notification/report/enforcement 판단을 하지 않는다.
 - `presenters/`: ticket/message/FAQ response allowlist projection. Ticket list/detail root에 email/raw support body/RRPD payload를 노출하지 않는다.
@@ -30,7 +30,7 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 - Support notification payload에는 support body, reply body, email, raw appeal detail, RRPD payload를 넣지 않는다.
 - Email reply는 ticket별 optional consent field로만 저장한다. Email provider delivery는 mail delivery owner가 소유한다.
 - Appeal intake는 review 요청이지 제재 outcome mutation이 아니다.
-- Operations API는 BackOffice UI가 아니라 capability-protected backend endpoint다.
+- 사용자 API에는 운영 route가 없다. 사용자 session은 운영 권한을 주지 않으며, 운영자 답변·해결은 백오피스가 운영자 신원·권한·감사와 함께 둔다.
 - support API module은 Web rendering/hook/page/component를 소유하지 않는다.
 
 ## Architecture guard
@@ -66,11 +66,6 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
   - `GET /api/support/tickets`
   - `GET /api/support/tickets/:ticketId`
   - `POST /api/support/tickets/:ticketId/messages`
-- Operations API:
-  - `GET /api/operations/support/tickets` — `admin:support:read`
-  - `GET /api/operations/support/tickets/:ticketId` — `admin:support:read`
-  - `POST /api/operations/support/tickets/:ticketId/replies` — `admin:support:reply`
-  - `POST /api/operations/support/tickets/:ticketId/resolve` — `admin:support:resolve`
 
 ## Useful verification
 

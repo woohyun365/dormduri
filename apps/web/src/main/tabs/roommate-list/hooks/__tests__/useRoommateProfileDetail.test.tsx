@@ -7,7 +7,7 @@ import {
   type RoommateProfileDetailClientPort,
   type RoommateProfileDetailTarget,
 } from '../useRoommateProfileDetail';
-import type { PublicProfile } from '@repo/shared/profile/contract';
+import type { PublicProfile } from '@repo/profile-contract';
 
 function createTarget(overrides: Partial<RoommateProfileDetailTarget> = {}) {
   return {

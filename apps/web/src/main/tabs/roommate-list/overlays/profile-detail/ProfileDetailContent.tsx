@@ -8,7 +8,7 @@ import type {
   PublicProfileActionCapabilities,
   PublicProfileFullDetail,
   PublicProfileTombstone,
-} from '@repo/shared/profile/contract';
+} from '@repo/profile-contract';
 
 export function FullDetailContent({
   profile,

@@ -7,7 +7,7 @@ import {
 } from '../api/roommateProfileDetail.client';
 import { createRoommateApiError } from '../api/roommateApiErrors';
 import { isRoommateApiError, type RoommateApiError } from '../api/roommateSearch.client';
-import type { PublicProfile, PublicProfileActionCapabilities } from '@repo/shared/profile/contract';
+import type { PublicProfile, PublicProfileActionCapabilities } from '@repo/profile-contract';
 import type { RoommatePendingMatchRequestViewModel } from '../model/search/roommateSearchViewModel';
 
 export interface RoommateProfileDetailTarget {

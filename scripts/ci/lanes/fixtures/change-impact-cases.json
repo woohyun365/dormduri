@@ -46,7 +46,7 @@
   },
   {
     "name": "shared-contract",
-    "paths": ["packages/shared/src/auth/contract/requests.ts"],
+    "paths": ["packages/shared/src/current-user/requests.ts"],
     "rows": [
       "web",
       "web-unit",

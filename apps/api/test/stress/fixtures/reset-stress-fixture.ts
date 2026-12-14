@@ -53,7 +53,7 @@ export function buildStressFixtureResetDryRunSummary(
       `ConversationThread.id startsWith ${config.prefix}`,
       `MatchRequest.id startsWith ${config.prefix}`,
       `UserBookmark.id startsWith ${config.prefix}`,
-      `User.id startsWith ${config.prefix}-user-`,
+      `UserAccount.id startsWith ${config.prefix}-user-`,
       `SeasonParticipant.id startsWith ${config.prefix}-participant-`,
       `SeasonParticipantProfile.participantId startsWith ${config.prefix}-participant-`,
       `Dormitory.id startsWith ${config.prefix}-dormitory-`,

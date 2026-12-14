@@ -6,15 +6,16 @@ import { AuthService } from '../../../src/auth/application/auth.service.js';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
 import { AuthSecurityEventService } from '../../../src/auth/security-events/auth-security-event.service.js';
 import { AuthMailOutboxWriter } from '../../../src/auth/mail/auth-mail-outbox-writer.service.js';
-import { signup as signupWithOwner } from '../../../src/auth/registration/signup.command.js';
+import { AuthRegistrationUseCases } from '../../../src/account-lifecycle/registration/auth-registration-use-cases.service.js';
+import { signup as signupWithOwner } from '../../../src/account-lifecycle/registration/signup.command.js';
+import { AuthPasswordHasher } from '../../../src/auth/application/auth-password-hasher.service.js';
 import { resetPassword as resetPasswordWithOwner } from '../../../src/auth/credentials/reset-password.command.js';
 import { changePassword as changePasswordWithOwner } from '../../../src/auth/credentials/change-password.command.js';
 import {
   hashPassword,
   verifyPasswordHash,
 } from '../../../src/auth/credentials/password-hashing/password-hash.js';
-import { normalizeEmail } from '@repo/shared/auth/policy';
-import { normalizeDisplayIdentityNickname } from '@repo/shared/user/identity/display';
+import { normalizeEmail, normalizeDisplayIdentityNickname } from '@repo/account-contract';
 import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
 import { hashAuthPersistenceDimension } from '../../../src/auth/persistence/auth-persistence-dimension.js';
 import {
@@ -23,13 +24,13 @@ import {
 } from '../../../src/auth/config/auth.config.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import type { Prisma } from '@repo/database/client';
-import type { CurrentUserViewService } from '../../../src/users/current-user/current-user-view.service.js';
-import { createUserUpdateOwner } from '../../../src/users/application/user-update-owner.js';
-import { DisplayIdentityNicknamePolicyService } from '../../../src/users/identity/display/display-identity-nickname-policy.service.js';
-import { DisplayIdentityRepository } from '../../../src/users/identity/display/display-identity.repository.js';
-import { UsersService } from '../../../src/users/application/users.service.js';
+import type { CurrentUserViewService } from '../../../src/profiles/current-user/current-user-view.service.js';
+import { createUserUpdateOwner } from '../../../src/profiles/current-user/user-update-owner.js';
+import { DisplayIdentityNicknamePolicyService } from '../../../src/profiles/identity/display/display-identity-nickname-policy.service.js';
+import { DisplayIdentityRepository } from '../../../src/profiles/identity/display/display-identity.repository.js';
+import { CurrentUserService } from '../../../src/profiles/current-user/current-user.service.js';
 import { SeasonsService } from '../../../src/seasons/application/seasons.service.js';
-import { SERVICE_INTRO_NOTICE_KEY, type CurrentUserResponse } from '@repo/shared/user';
+import { SERVICE_INTRO_NOTICE_KEY, type CurrentUserResponse } from '@repo/shared/current-user';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
@@ -72,10 +73,11 @@ export function registerAuthUserTransactionCases(
   describe(`Auth/users transaction rollback and race integration — ${label}`, () => {
     let prisma: PrismaService;
     let authService: AuthService;
+    let registrationUseCases: AuthRegistrationUseCases;
     let authSessionService: AuthSessionService;
     let authSecurityEventService: AuthSecurityEventService;
     let authMailOutboxWriter: AuthMailOutboxWriter;
-    let usersService: UsersService;
+    let currentUserService: CurrentUserService;
     let seasonsService: SeasonsService;
     let closeApp: (() => Promise<void>) | null = null;
     let cleanupDb: (() => Promise<void>) | null = null;
@@ -89,10 +91,11 @@ export function registerAuthUserTransactionCases(
       closeApp = () => app.close();
       prisma = prismaService;
       authService = app.get(AuthService);
+      registrationUseCases = app.get(AuthRegistrationUseCases);
       authSessionService = app.get(AuthSessionService);
       authSecurityEventService = app.get(AuthSecurityEventService);
       authMailOutboxWriter = app.get(AuthMailOutboxWriter);
-      usersService = app.get(UsersService);
+      currentUserService = app.get(CurrentUserService);
       seasonsService = app.get(SeasonsService);
     });
 
@@ -125,7 +128,7 @@ export function registerAuthUserTransactionCases(
 
           let invariantError: unknown = null;
           try {
-            await usersService.getCurrentUser(authContext('academic-missing-user'));
+            await currentUserService.getCurrentUser(authContext('academic-missing-user'));
           } catch (error) {
             invariantError = error;
           }
@@ -143,21 +146,20 @@ export function registerAuthUserTransactionCases(
       itWithQueryTrace(
         'verified user라도 UserDisplayIdentity가 없으면 current-user는 계정 invariant 위반으로 fail-closed한다',
         async () => {
-          await prisma.user.create({
+          await prisma.userAccount.create({
             data: {
               id: 'display-missing-user',
               email: 'display-missing@kangwon.ac.kr',
               emailNormalized: normalizeEmail('display-missing@kangwon.ac.kr'),
-              passwordHash: 'integration-password-hash',
-              gender: 'M',
-              campus: 'CHUNCHEON',
               emailVerifiedAt: await prisma.getDatabaseNow(),
+              passwordCredential: { create: { passwordHash: 'integration-password-hash' } },
+              profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
             },
           });
 
           let invariantError: unknown = null;
           try {
-            await usersService.getCurrentUser(authContext('display-missing-user'));
+            await currentUserService.getCurrentUser(authContext('display-missing-user'));
           } catch (error) {
             invariantError = error;
           }
@@ -188,7 +190,7 @@ export function registerAuthUserTransactionCases(
             });
 
             await expect(
-              authService.signup(
+              registrationUseCases.signup(
                 {
                   email,
                   password: 'Pass123456',
@@ -207,7 +209,7 @@ export function registerAuthUserTransactionCases(
               ),
             ).resolves.toMatchObject({ success: true });
 
-            const createdUser = await prisma.user.findUniqueOrThrow({
+            const createdUser = await prisma.userAccount.findUniqueOrThrow({
               where: { emailNormalized },
               select: { id: true },
             });
@@ -304,6 +306,7 @@ export function registerAuthUserTransactionCases(
                 signupWithOwner(
                   {
                     passwordPolicy: allowPasswordPolicy,
+                    passwordHasher: new AuthPasswordHasher(),
                     prisma,
                     verificationService: {
                       resolveVerificationGrant: () =>
@@ -316,6 +319,8 @@ export function registerAuthUserTransactionCases(
                           }),
                         ),
                       matchesVerificationGrantSubject: verificationGrantSubjectMatches,
+                      // These doubles always resolve the grant, so the used-grant lookup is not reached.
+                      wasVerificationGrantIssuedFor: () => Promise.resolve(false),
                     },
                     sessionService,
                     submissionAdmission: { consume: () => Promise.resolve(null) },
@@ -381,6 +386,7 @@ export function registerAuthUserTransactionCases(
             const signupPromise = signupWithOwner(
               {
                 passwordPolicy: allowPasswordPolicy,
+                passwordHasher: new AuthPasswordHasher(),
                 prisma,
                 verificationService: {
                   async resolveVerificationGrant() {
@@ -393,6 +399,8 @@ export function registerAuthUserTransactionCases(
                     });
                   },
                   matchesVerificationGrantSubject: verificationGrantSubjectMatches,
+                  // These doubles always resolve the grant, so the used-grant lookup is not reached.
+                  wasVerificationGrantIssuedFor: () => Promise.resolve(false),
                 },
                 sessionService: authSessionService,
                 submissionAdmission: { consume: () => Promise.resolve(null) },
@@ -461,7 +469,7 @@ export function registerAuthUserTransactionCases(
             });
 
             const settled = await Promise.allSettled([
-              authService.signup(
+              registrationUseCases.signup(
                 {
                   email,
                   password: 'Pass123456',
@@ -474,7 +482,7 @@ export function registerAuthUserTransactionCases(
                 } as never,
                 verificationGrant,
               ),
-              authService.signup(
+              registrationUseCases.signup(
                 {
                   email,
                   password: 'Pass123456',
@@ -491,15 +499,18 @@ export function registerAuthUserTransactionCases(
 
             const fulfilled = settled.map((result) => {
               expect(result.status).toBe('fulfilled');
-              return (result as PromiseFulfilledResult<Awaited<ReturnType<AuthService['signup']>>>)
-                .value;
+              return (
+                result as PromiseFulfilledResult<
+                  Awaited<ReturnType<AuthRegistrationUseCases['signup']>>
+                >
+              ).value;
             });
             const successes = fulfilled.filter((result) => Boolean(result.accessToken));
             const failures = fulfilled.filter((result) => !result.accessToken);
 
             expect(successes).toHaveLength(1);
             expect(failures).toHaveLength(1);
-            expect(failures[0]?.code).toBe('AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED');
+            expect(failures[0]?.code).toBe('AUTH_EMAIL_ALREADY_REGISTERED');
 
             await expect(expectUserAuthFootprint(emailNormalized)).resolves.toEqual({
               users: 1,
@@ -567,7 +578,9 @@ export function registerAuthUserTransactionCases(
               success: true,
             });
 
-            const updatedUser = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+            const updatedUser = await prisma.userPasswordCredential.findUniqueOrThrow({
+              where: { userId },
+            });
             await expect(verifyPasswordHash(updatedUser.passwordHash, 'NewPass1234')).resolves.toBe(
               true,
             );
@@ -680,7 +693,7 @@ export function registerAuthUserTransactionCases(
             });
 
             await expect(
-              prisma.user.findUniqueOrThrow({ where: { id: userId } }),
+              prisma.userPasswordCredential.findUniqueOrThrow({ where: { userId } }),
             ).resolves.toMatchObject({
               passwordHash: oldPasswordHash,
             });
@@ -768,7 +781,9 @@ export function registerAuthUserTransactionCases(
               ),
             ).rejects.toThrow('[integration-test] force outbox append failure');
 
-            const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+            const user = await prisma.userPasswordCredential.findUniqueOrThrow({
+              where: { userId },
+            });
             expect(user.passwordHash).toBe(oldPasswordHash);
             await expectVerificationConsumed(verificationCodeId, false);
             await expect(
@@ -872,7 +887,7 @@ export function registerAuthUserTransactionCases(
             });
 
             await expect(
-              prisma.user.findUniqueOrThrow({ where: { id: userId } }),
+              prisma.userPasswordCredential.findUniqueOrThrow({ where: { userId } }),
             ).resolves.toMatchObject({
               passwordHash: oldPasswordHash,
             });
@@ -994,7 +1009,9 @@ export function registerAuthUserTransactionCases(
             expect(typeof result.renewalToken).toBe('string');
             expect(result.rememberMe).toBe(true);
 
-            const updatedUser = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+            const updatedUser = await prisma.userPasswordCredential.findUniqueOrThrow({
+              where: { userId },
+            });
             await expect(verifyPasswordHash(updatedUser.passwordHash, 'NewPass1234')).resolves.toBe(
               true,
             );
@@ -1151,7 +1168,9 @@ export function registerAuthUserTransactionCases(
             ]);
 
             expect([resetResult.success, changeResult.success].filter(Boolean)).toHaveLength(1);
-            const updatedUser = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+            const updatedUser = await prisma.userPasswordCredential.findUniqueOrThrow({
+              where: { userId },
+            });
             const [matchesReset, matchesChange] = await Promise.all([
               verifyPasswordHash(updatedUser.passwordHash, 'ResetPass1234'),
               verifyPasswordHash(updatedUser.passwordHash, 'ChangePass1234'),
@@ -1194,14 +1213,15 @@ export function registerAuthUserTransactionCases(
             });
 
             const staleWriterPrisma = {
-              user: prisma.user,
+              userAccount: prisma.userAccount,
+              userPasswordCredential: prisma.userPasswordCredential,
               authSession: prisma.authSession,
               getDatabaseNow: prisma.getDatabaseNow.bind(prisma),
               async runSerializableTransaction(
                 operation: (tx: Prisma.TransactionClient) => Promise<unknown>,
               ) {
-                await prisma.user.update({
-                  where: { id: userId },
+                await prisma.userPasswordCredential.update({
+                  where: { userId },
                   data: { passwordHash: concurrentPasswordHash },
                 });
                 return prisma.runSerializableTransaction(operation);
@@ -1232,7 +1252,9 @@ export function registerAuthUserTransactionCases(
               code: 'AUTH_REAUTHENTICATION_REQUIRED',
             });
 
-            const updatedUser = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+            const updatedUser = await prisma.userPasswordCredential.findUniqueOrThrow({
+              where: { userId },
+            });
             expect(updatedUser.passwordHash).toBe(concurrentPasswordHash);
             await expect(
               prisma.authSession.findUniqueOrThrow({ where: { id: currentSessionId } }),
@@ -1317,7 +1339,7 @@ export function registerAuthUserTransactionCases(
               ).rejects.toThrow(`injected ${failurePoint} append failure`);
 
               await expect(
-                prisma.user.findUniqueOrThrow({ where: { id: userId } }),
+                prisma.userPasswordCredential.findUniqueOrThrow({ where: { userId } }),
               ).resolves.toMatchObject({ passwordHash: oldPasswordHash });
               await expect(
                 prisma.authSession.findUniqueOrThrow({ where: { id: currentSessionId } }),
@@ -1433,14 +1455,14 @@ export function registerAuthUserTransactionCases(
             });
 
             const authUser = authContext('onboarding-first-dismiss-user');
-            const before = await usersService.getCurrentUser(authUser);
+            const before = await currentUserService.getCurrentUser(authUser);
             expect(findServiceIntroNotice(before)).toMatchObject({
               noticeKey: SERVICE_INTRO_NOTICE_KEY,
               dismissed: false,
               dismissedAt: null,
             });
 
-            const after = await usersService.dismissCurrentUserOnboardingNotice(authUser, {
+            const after = await currentUserService.dismissCurrentUserOnboardingNotice(authUser, {
               noticeKey: SERVICE_INTRO_NOTICE_KEY,
             });
 
@@ -1472,10 +1494,10 @@ export function registerAuthUserTransactionCases(
 
             const authUser = authContext('onboarding-idempotent-user');
             const settled = await Promise.allSettled([
-              usersService.dismissCurrentUserOnboardingNotice(authUser, {
+              currentUserService.dismissCurrentUserOnboardingNotice(authUser, {
                 noticeKey: SERVICE_INTRO_NOTICE_KEY,
               }),
-              usersService.dismissCurrentUserOnboardingNotice(authUser, {
+              currentUserService.dismissCurrentUserOnboardingNotice(authUser, {
                 noticeKey: SERVICE_INTRO_NOTICE_KEY,
               }),
             ]);
@@ -1507,14 +1529,14 @@ export function registerAuthUserTransactionCases(
             );
 
             const authUser = authContext('onboarding-season-profile-user');
-            const before = await usersService.getCurrentUser(authUser);
+            const before = await currentUserService.getCurrentUser(authUser);
             expect(before.seasonProfile.profileExists).toBe(true);
             expect(findServiceIntroNotice(before)).toMatchObject({
               dismissed: false,
               dismissedAt: null,
             });
 
-            const after = await usersService.dismissCurrentUserOnboardingNotice(authUser, {
+            const after = await currentUserService.dismissCurrentUserOnboardingNotice(authUser, {
               noticeKey: SERVICE_INTRO_NOTICE_KEY,
             });
 
@@ -1536,7 +1558,7 @@ export function registerAuthUserTransactionCases(
 
             let unsupportedError: unknown = null;
             try {
-              await usersService.dismissCurrentUserOnboardingNotice(
+              await currentUserService.dismissCurrentUserOnboardingNotice(
                 authContext('onboarding-unsupported-user'),
                 {
                   noticeKey: 'unsupported-notice',
@@ -1652,14 +1674,11 @@ export function registerAuthUserTransactionCases(
         await ensureAcademicIdentityReferenceData();
       }
 
-      await prisma.user.create({
+      await prisma.userAccount.create({
         data: {
           id: input.id,
           email: input.email,
           emailNormalized: normalizeEmail(input.email),
-          passwordHash: input.passwordHash ?? 'integration-password-hash',
-          gender: 'M',
-          campus: 'CHUNCHEON',
           emailVerifiedAt: databaseNow,
           displayIdentity: {
             create: {
@@ -1685,6 +1704,10 @@ export function registerAuthUserTransactionCases(
                   },
                 },
               }),
+          passwordCredential: {
+            create: { passwordHash: input.passwordHash ?? 'integration-password-hash' },
+          },
+          profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
         },
       });
     }
@@ -1732,7 +1755,7 @@ export function registerAuthUserTransactionCases(
         }
       ).userAcademicIdentity;
       const [users, displayIdentities, academicIdentities, authSessions] = await Promise.all([
-        prisma.user.count({ where: { emailNormalized } }),
+        prisma.userAccount.count({ where: { emailNormalized } }),
         prisma.userDisplayIdentity.count({ where: { user: { emailNormalized } } }),
         academicIdentityDelegate
           ? academicIdentityDelegate.count({ where: { user: { emailNormalized } } })

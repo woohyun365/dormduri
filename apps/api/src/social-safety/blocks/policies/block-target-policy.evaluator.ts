@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { findMemberContext } from '../../../members/context/member-context.reader.js';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender } from '@repo/database/enums';
@@ -17,6 +18,10 @@ import {
 } from '../../../seasons/ports/season-context.port.js';
 import { resolveCampusServiceState } from '../../../seasons/runtime/campus-service-state.query.js';
 import { blockErrors } from '../errors/block.errors.js';
+import {
+  isWithdrawnMember,
+  memberRefRelationSelect,
+} from '../../../members/relations/member-relation.fragments.js';
 
 interface BlockViewerContext {
   viewer: {
@@ -41,21 +46,9 @@ type TargetParticipantRecord = CurrentSeasonParticipantQueryRecord & {
 
 type BlockPolicyClient = Prisma.TransactionClient;
 
-const blockViewerSelect = {
-  id: true,
-  gender: true,
-  campus: true,
-  deletedAt: true,
-} as const;
-
 const targetParticipantSelect = {
   ...currentSeasonParticipantSelect,
-  user: {
-    select: {
-      id: true,
-      deletedAt: true,
-    },
-  },
+  user: memberRefRelationSelect,
 } as const;
 
 @Injectable()
@@ -85,7 +78,7 @@ export class BlockTargetPolicyEvaluator {
       viewerCampus: viewerContext.viewer.campus,
       viewerGender: viewerContext.viewer.gender,
     });
-    if (!target || target.user.deletedAt || !isBlockableParticipant(target)) {
+    if (!target || isWithdrawnMember(target.user) || !isBlockableParticipant(target)) {
       throw blockErrors.targetNotBlockable();
     }
 
@@ -114,10 +107,7 @@ export class BlockTargetPolicyEvaluator {
     client?: BlockPolicyClient,
   ): Promise<BlockViewerContext> {
     const db = client ?? this.prisma;
-    const viewer = await db.user.findUnique({
-      where: { id: authUser.id },
-      select: blockViewerSelect,
-    });
+    const viewer = await findMemberContext(db, authUser.id);
     if (!viewer || viewer.deletedAt) {
       throw blockErrors.targetNotBlockable();
     }
@@ -160,10 +150,9 @@ export class BlockTargetPolicyEvaluator {
       where: {
         seasonId: input.seasonId,
         userId: input.targetUserId,
-        user: {
-          campus: input.viewerCampus,
-          gender: input.viewerGender,
-        },
+        // The cohort values fixed at season entry: a withdrawn target has no profile basics row.
+        campusCodeSnapshot: input.viewerCampus,
+        genderSnapshot: input.viewerGender,
       },
       select: targetParticipantSelect,
     });

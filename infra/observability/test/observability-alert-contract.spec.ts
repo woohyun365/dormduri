@@ -42,11 +42,17 @@ function readPrometheusRuleFiles(): string[] {
     .map((name) => readInfraFile(`prometheus/rules/${name}`));
 }
 
+// Auth 경보 넷(메일 실패·outbox 지연·renewal 재사용·가입 제출 남용)은 rule이 있는지만이 아니라 promtool test(prometheus/tests/api-alerts.test.yml)의
+// 발화 case와 비발화 case로 지킨다. 표현식의 label 짝이 맞지 않아 울리지 않는 rule은 발화 case가 잡는다.
+const authAlertsWithRuleTests = [
+  'AuthMailFailureSpike',
+  'AuthMailOutboxLagHigh',
+  'AuthSessionRenewalReuseDetected',
+  'AuthSignupFinalizationAbuse',
+] as const;
+
 const forbiddenLabels = ['email', 'ip', 'requestId', 'sessionId', 'threadId', 'token', 'userId'];
 const trackedPrometheusQueryMetricFamilies = [
-  'api_auth_cleanup_batch_saturated',
-  'api_auth_cleanup_deleted_total',
-  'api_auth_cleanup_failures_total',
   'api_auth_login_attempts_total',
   'api_auth_login_password_verify_duration_seconds_bucket',
   'api_auth_login_password_verify_in_flight',
@@ -58,6 +64,7 @@ const trackedPrometheusQueryMetricFamilies = [
   'api_auth_signup_password_hash_total',
   'api_background_job_failures_total',
   'api_background_job_last_success_timestamp_seconds',
+  'api_background_job_task_failures_total',
   'api_chat_realtime_connected_sockets',
   'api_chat_realtime_rejections_total',
   'api_db_table_dead_tuple_ratio',
@@ -73,6 +80,8 @@ const trackedPrometheusQueryMetricFamilies = [
   'api_realtime_dispatch_oldest_claimed_outbox_lag_seconds',
   'api_retention_backlog_total',
   'api_retention_sweep_duration_seconds_bucket',
+  'api_retention_task_disposed_total',
+  'api_retention_task_overdue_seconds',
   'process_resident_memory_bytes',
 ] as const;
 
@@ -102,13 +111,22 @@ describe('observability alert contract', () => {
     for (const alert of [
       'ApiHigh5xxRate',
       'ApiP95LatencyHigh',
-      'AuthCleanupFailed',
-      'AuthCleanupBatchSaturated',
-      'AuthMailFailureSpike',
-      'AuthMailOutboxLagHigh',
+      ...authAlertsWithRuleTests,
       'ApiLegalReadDegraded',
     ]) {
       expect(rules).toContain(alert);
+    }
+  });
+
+  it('keeps a firing and a quiet promtool case for every Auth alert', () => {
+    const ruleTests = readInfraFile('prometheus/tests/api-alerts.test.yml');
+    for (const alert of authAlertsWithRuleTests) {
+      expect(ruleTests, alert).toMatch(
+        new RegExp(`alertname: ${alert}\\n\\s+exp_alerts:\\n\\s+- exp_labels:`, 'u'),
+      );
+      expect(ruleTests, alert).toMatch(
+        new RegExp(`alertname: ${alert}\\n\\s+exp_alerts: \\[\\]`, 'u'),
+      );
     }
   });
 

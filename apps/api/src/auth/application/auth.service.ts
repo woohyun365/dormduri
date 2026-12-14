@@ -1,18 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { SignupRequest } from '@repo/shared/auth/contract';
 import type {
+  AuthSessionListResponse,
   ChangePasswordResponse,
   GenericErrorResponse,
   LoginResponse,
   RenewSessionResponse,
-  SignupNicknameValidationResponse,
   VerifyResetCodeTransportResponse,
   VerifySignupCodeTransportResponse,
-} from '@repo/shared/auth/response';
-import type { ApiSessionResponse } from '@repo/shared/auth/session';
+  ApiSessionResponse,
+} from '@repo/account-contract';
 import { AuthCredentialUseCases } from '../credentials/auth-credential-use-cases.service.js';
 import type { AuthRequestContext } from '../domain/auth-request-context.js';
-import { AuthRegistrationUseCases } from '../registration/auth-registration-use-cases.service.js';
 import { AuthSessionUseCases } from '../sessions/auth-session-use-cases.service.js';
 import type { AuthenticatedUserContext } from './auth-actor-context.types.js';
 import { AuthVerificationUseCases } from '../verification/auth-verification-use-cases.service.js';
@@ -21,7 +19,6 @@ import { AuthVerificationUseCases } from '../verification/auth-verification-use-
 export class AuthService {
   constructor(
     private readonly verificationUseCases: AuthVerificationUseCases,
-    private readonly registrationUseCases: AuthRegistrationUseCases,
     private readonly credentialUseCases: AuthCredentialUseCases,
     private readonly sessionUseCases: AuthSessionUseCases,
   ) {}
@@ -61,21 +58,6 @@ export class AuthService {
     requestContext: AuthRequestContext = {},
   ): Promise<ApiSessionResponse> {
     return this.sessionUseCases.getSession(token, requestContext);
-  }
-
-  validateSignupNickname(
-    nickname: string,
-    verificationGrant: string | null,
-  ): Promise<SignupNicknameValidationResponse> {
-    return this.registrationUseCases.validateSignupNickname(nickname, verificationGrant);
-  }
-
-  signup(
-    input: SignupRequest,
-    verificationGrant: string | null = null,
-    requestContext: AuthRequestContext = {},
-  ): Promise<LoginResponse> {
-    return this.registrationUseCases.signup(input, verificationGrant, requestContext);
   }
 
   login(
@@ -122,5 +104,17 @@ export class AuthService {
     requestContext: AuthRequestContext = {},
   ): Promise<GenericErrorResponse> {
     return this.sessionUseCases.logout(token, renewalToken, requestContext);
+  }
+
+  listSessions(authUser: AuthenticatedUserContext): Promise<AuthSessionListResponse> {
+    return this.sessionUseCases.listSessions(authUser);
+  }
+
+  revokeOtherSession(
+    authUser: AuthenticatedUserContext,
+    targetSessionId: string,
+    requestContext: AuthRequestContext = {},
+  ): Promise<GenericErrorResponse> {
+    return this.sessionUseCases.revokeOtherSession(authUser, targetSessionId, requestContext);
   }
 }

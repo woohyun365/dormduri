@@ -19,7 +19,7 @@ async function recordSeed(mode, now = '2026-09-18T03:00:00.000Z') {
   const client = {
     async query(sql, values = []) {
       queries.push({ sql, values });
-      if (/SELECT id, gender, campus/.test(sql)) {
+      if (/SELECT account\.id, basics\.gender, basics\.campus/.test(sql)) {
         const user = AUTH_FIXTURE_USERS.find((u) => u.email.toLowerCase() === values[0]);
         assert.ok(user);
         return { rows: [{ id: user.key, gender: user.gender, campus: user.campus }] };

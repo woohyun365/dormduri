@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { MatchHistoryResponse } from '@repo/shared/match/contract';
-import type { PublicProfile, PublicProfileActionCapabilities } from '@repo/shared/profile/contract';
+import type { PublicProfile, PublicProfileActionCapabilities } from '@repo/profile-contract';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { formatKstDate } from '../../../platform/time/kst-date.js';
 import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../../privacy/deidentification/deidentified-display.policy.js';
@@ -8,7 +8,7 @@ import {
   mapProfileViewRecordFromColumns,
   toPublicProfile,
   toTombstonePublicProfile,
-} from '../../../profiles/contracts/public-profile.presenter.js';
+} from '../../../members/profiles/public-profile.presenter.js';
 import { lifestyleColumnSelect } from '../../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
 import { matchesErrors } from '../../errors/matches.errors.js';
 import { toSeasonEndBoundary } from '../materialization/match-history-materialization.policy.js';
@@ -18,6 +18,12 @@ import {
   type MatchHistorySeasonRow,
 } from '../presenters/match-history.presenter.js';
 import { readMatchHistoryCompatibilitySnapshot } from '../compatibility/match-history-compatibility.snapshot.js';
+import {
+  isWithdrawnMember,
+  memberBasicsRelationSelect,
+  memberStateRelationSelect,
+  toMemberBasics,
+} from '../../../members/relations/member-relation.fragments.js';
 
 @Injectable()
 export class MatchHistoryQueryService {
@@ -93,17 +99,13 @@ export class MatchHistoryQueryService {
             select: {
               id: true,
               userId: true,
-              user: {
-                select: {
-                  deletedAt: true,
-                },
-              },
+              user: memberStateRelationSelect,
             },
           })
         : [];
     const deletedCounterpartLabelByParticipantId = new Map(
       counterpartParticipants
-        .filter((participant) => participant.user.deletedAt !== null)
+        .filter((participant) => isWithdrawnMember(participant.user))
         .map((participant) => [participant.id, DEIDENTIFIED_USER_DISPLAY_NAME]),
     );
 
@@ -154,14 +156,7 @@ export class MatchHistoryQueryService {
         },
         counterpartParticipant: {
           select: {
-            user: {
-              select: {
-                id: true,
-                gender: true,
-                campus: true,
-                deletedAt: true,
-              },
-            },
+            user: memberBasicsRelationSelect,
           },
         },
       },
@@ -209,13 +204,14 @@ export class MatchHistoryQueryService {
       unavailableReasons: ['SEASON_NOT_ACTIONABLE'],
     } satisfies PublicProfileActionCapabilities;
 
-    if (entry.counterpartParticipant.user.deletedAt !== null || !finalProfile) {
-      return toTombstonePublicProfile(entry.counterpartParticipant.user.id, {
+    // Withdrawal comes first: the account deletion transaction removes the profile basics row, so a withdrawn
+    // counterpart has none to read.
+    const counterpartUser = entry.counterpartParticipant.user;
+    const counterpartWithdrawn = isWithdrawnMember(counterpartUser);
+    if (counterpartWithdrawn || !finalProfile) {
+      return toTombstonePublicProfile(counterpartUser.id, {
         reason: 'TARGET_NO_LONGER_DISCOVERABLE',
-        displayName:
-          entry.counterpartParticipant.user.deletedAt !== null
-            ? DEIDENTIFIED_USER_DISPLAY_NAME
-            : undefined,
+        displayName: counterpartWithdrawn ? DEIDENTIFIED_USER_DISPLAY_NAME : undefined,
         relation: { type: 'MATCHED_PARTNER' },
         actions,
         resultRead,
@@ -228,8 +224,9 @@ export class MatchHistoryQueryService {
       nicknameNormalized: finalProfile.nicknameNormalizedSnapshot,
     });
     const compatibility = readMatchHistoryCompatibilitySnapshot(entry);
+    const counterpart = toMemberBasics(counterpartUser);
 
-    return toPublicProfile(entry.counterpartParticipant.user, profile, {
+    return toPublicProfile(counterpart, profile, {
       relation: { type: 'MATCHED_PARTNER' },
       actions: {
         canBookmark: false,

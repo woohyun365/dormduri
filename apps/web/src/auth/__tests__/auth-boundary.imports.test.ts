@@ -1,74 +1,78 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const webSrc = join(process.cwd(), 'src');
 const readmePath = join(webSrc, 'auth', 'README.md');
 const boundaryTestPath = join(webSrc, 'auth', '__tests__', 'auth-boundary.imports.test.ts');
 const authApiFacadePath = join(webSrc, 'auth', 'api', 'index.ts');
-const authBffFacadePath = join(webSrc, 'auth', 'bff', 'index.ts');
+const authBffFacadePath = join(webSrc, 'app', 'api', '_bff', 'auth', 'index.ts');
 const authServerFacadePath = join(webSrc, 'auth', 'server', 'index.ts');
 
-const blockedCompatibilityPaths = [
-  'api/auth.ts',
-  'app/api/auth/_shared.ts',
-  'app/api/auth/_post-route.ts',
-  'app/api/auth/_request-guard.ts',
-  'components/AuthHeader.tsx',
-  'components/auth',
-  'components/auth/PasswordRequirementList.tsx',
-  'constants/auth.ts',
-  'hooks/useCurrentUser.ts',
-  'hooks/useRedirectIfAuthenticated.ts',
-  'hooks/useCountdown.ts',
-  'auth/to-user-profile.ts',
-  'auth/hooks/useCurrentUser.ts',
-  'login',
-  'signup',
-  'password-reset',
+// The hooks root barrel exists and must not re-export the auth-owned session and redirect hooks.
+const hooksRootBarrel = {
+  path: 'hooks/index.ts',
+  forbiddenSymbols: ['useCurrentUser', 'useRedirectIfAuthenticated', 'useCountdown'],
+} as const;
+
+// A facade lists every name it exports: the exact lists keep the BFF forwarding trust boundary and the server read
+// boundary from growing a new export, whatever its name or export form.
+const authBffFacadeExports = [
+  'buildJsonResponse',
+  'clearAuthCookie',
+  'clearVerificationGrantCookie',
+  'createAuthenticatedForwardPostHandler',
+  'createStrictForwardPostHandler',
+  'forwardAuthRequest',
+  'getAuthRenewalTokenCookie',
+  'getAuthTokenCookie',
+  'getForwardHeaders',
+  'getVerificationGrantCookie',
+  'parseStrictJsonRequest',
+  'pickAuthMutationResponseBody',
+  'recordAuthMutationRequestInspection',
+  'resolveBrowserSession',
+  'setAuthTransportCookies',
+  'setVerificationGrantCookie',
 ] as const;
 
-const blockedCompatibilityImportPatterns = [
-  '@/api/auth',
-  '@/constants/auth',
-  '@/components/AuthHeader',
-  '@/components/auth',
-  '@/hooks/useCurrentUser',
-  '@/hooks/useRedirectIfAuthenticated',
-  '@/hooks/useCountdown',
-  '@/login',
-  '@/signup',
-  '@/password-reset',
+// The shared upstream core forwards whatever method and headers it gets, so only the two forward helpers that check
+// the method and filter headers before it may call it.
+const bffUpstreamCoreName = 'sendBffUpstreamRequest';
+const bffUpstreamCoreCallers = [
+  'app/api/_bff/auth/auth-forward.ts',
+  'app/api/_bff/forward.ts',
 ] as const;
 
-const blockedRootBarrelRules = [
-  {
-    path: 'hooks/index.ts',
-    forbiddenSymbols: ['useCurrentUser', 'useRedirectIfAuthenticated', 'useCountdown'],
-  },
-  {
-    path: 'constants/index.ts',
-    forbiddenSymbols: [
-      'LOGIN_LOCKOUT_SECONDS',
-      'PASSWORD_MIN_LENGTH',
-      'PASSWORD_MAX_LENGTH',
-      'SIGNUP_VERIFICATION_CODE_TTL',
-      'RESET_PASSWORD_VERIFICATION_CODE_TTL',
-      'CAMPUS_OPTIONS',
-    ],
-  },
+const authServerFacadeExports = [
+  'readServerSession',
+  'readServerSessionFromRequest',
+  'ServerSessionResolution',
 ] as const;
 
 const authOwnedProfileForbiddenPatterns = [
   '@/main/model/profile',
-  '@repo/shared/lifestyle',
   'UserProfile',
   'toUserProfile',
   'to-user-profile',
 ] as const;
 
+// The lifestyle contract sits in @repo/profile-contract with the campus and college contracts auth uses, so the module
+// path no longer marks it: every name the lifestyle module exports stands in for that path.
+const lifestyleContractDirectory = join(
+  process.cwd(),
+  '..',
+  '..',
+  'packages',
+  'profile',
+  'contract',
+  'src',
+  'lifestyle',
+);
+
 const appRouterEntrypoints = [
   'app/api/auth/change-password/route.ts',
+  'app/api/auth/delete-account/route.ts',
   'app/api/auth/dev-users/route.ts',
   'app/api/auth/login/route.ts',
   'app/api/auth/logout/route.ts',
@@ -77,6 +81,8 @@ const appRouterEntrypoints = [
   'app/api/auth/send-reset-code/route.ts',
   'app/api/auth/send-signup-code/route.ts',
   'app/api/auth/session/resolve/route.ts',
+  'app/api/auth/sessions/route.ts',
+  'app/api/auth/sessions/[sessionId]/route.ts',
   'app/api/auth/signup/route.ts',
   'app/api/auth/signup/validate-nickname/route.ts',
   'app/api/auth/verify-email-code/route.ts',
@@ -84,6 +90,11 @@ const appRouterEntrypoints = [
   'app/login/page.tsx',
   'app/signup/page.tsx',
   'app/password-reset/page.tsx',
+  'app/reconsent/page.tsx',
+  'app/account/page.tsx',
+  'app/account/password/page.tsx',
+  'app/account/devices/page.tsx',
+  'app/account/delete/page.tsx',
 ] as const;
 
 const appRouterFlowPageImports = [
@@ -99,6 +110,26 @@ const appRouterFlowPageImports = [
     sourcePath: 'app/password-reset/page.tsx',
     importPath: '@/auth/flows/password-reset/PasswordResetPageClient',
   },
+  {
+    sourcePath: 'app/reconsent/page.tsx',
+    importPath: '@/auth/flows/reconsent/ReconsentPageClient',
+  },
+  {
+    sourcePath: 'app/account/page.tsx',
+    importPath: '@/auth/flows/account-arrival/AccountArrivalPageClient',
+  },
+  {
+    sourcePath: 'app/account/password/page.tsx',
+    importPath: '@/auth/flows/account-password/AccountPasswordPageClient',
+  },
+  {
+    sourcePath: 'app/account/devices/page.tsx',
+    importPath: '@/auth/flows/account-devices/AccountDevicesPageClient',
+  },
+  {
+    sourcePath: 'app/account/delete/page.tsx',
+    importPath: '@/auth/flows/account-delete/AccountDeletePageClient',
+  },
 ] as const;
 
 const importStatementPatterns = [
@@ -109,6 +140,24 @@ const importStatementPatterns = [
 
 function pathExists(relativePath: string): boolean {
   return existsSync(join(webSrc, relativePath));
+}
+
+// Names from `export { … } from` and `export type { … } from` lists. Any other export statement (a wildcard, a
+// declaration, a default) comes back as itself so the exact list comparison fails on it.
+function readFacadeExportNames(source: string): string[] {
+  return Array.from(source.matchAll(/^export\b[^;]*;/gmu), ([statement]) =>
+    statement.replace(/\s+/gu, ' '),
+  )
+    .flatMap((statement) => {
+      const list = /^export (?:type )?\{([^}]*)\} from '[^']+';$/u.exec(statement)?.[1];
+      if (list === undefined) return [statement];
+      return list
+        .split(',')
+        .map((entry) => entry.trim().replace(/^type /u, ''))
+        .filter((entry) => entry.length > 0)
+        .map((entry) => entry.split(' as ').at(-1)!.trim());
+    })
+    .sort();
 }
 
 function readAuthReadme(): string {
@@ -130,6 +179,20 @@ function listSourceFiles(directory: string): string[] {
   });
 }
 
+function readLifestyleContractExportNames(): string[] {
+  return readdirSync(lifestyleContractDirectory)
+    .filter((fileName) => fileName.endsWith('.ts'))
+    .flatMap((fileName) =>
+      Array.from(
+        readFileSync(join(lifestyleContractDirectory, fileName), 'utf8').matchAll(
+          /^export (?:const|function|type|interface|enum|class) (\w+)/gmu,
+        ),
+        (match) => match[1],
+      ),
+    )
+    .filter((name): name is string => name !== undefined);
+}
+
 function toRelativeSourcePath(sourcePath: string): string {
   return sourcePath.replace(`${webSrc}/`, '');
 }
@@ -144,12 +207,6 @@ function getImportSpecifiers(source: string): string[] {
 
 function getSourceFileImports(sourcePath: string): string[] {
   return getImportSpecifiers(readFileSync(sourcePath, 'utf8'));
-}
-
-function isBlockedCompatibilityImport(importPath: string): boolean {
-  return blockedCompatibilityImportPatterns.some(
-    (blockedPath) => importPath === blockedPath || importPath.startsWith(`${blockedPath}/`),
-  );
 }
 
 function isAuthBoundarySource(relativePath: string): boolean {
@@ -175,8 +232,18 @@ function isAuthFlowPrivateImport(importPath: string): boolean {
   return /^@\/auth\/flows\/[^/]+\/(?:components|hooks|model)(?:\/|$)/.test(importPath);
 }
 
-function isAuthBffImport(importPath: string): boolean {
-  return importPath === '@/auth/bff' || importPath.startsWith('@/auth/bff/');
+function isAuthBffSource(relativePath: string): boolean {
+  return relativePath.startsWith('app/api/_bff/auth/');
+}
+
+function resolveImportTarget(relativePath: string, importPath: string): string {
+  return importPath.startsWith('.')
+    ? `@/${posix.join(posix.dirname(relativePath), importPath)}`
+    : importPath;
+}
+
+function isAuthBffImport(target: string): boolean {
+  return target === '@/app/api/_bff/auth' || target.startsWith('@/app/api/_bff/auth/');
 }
 
 function isAuthServerPrivateImport(importPath: string): boolean {
@@ -184,12 +251,16 @@ function isAuthServerPrivateImport(importPath: string): boolean {
 }
 
 function isForbiddenPrivateAuthImport(relativePath: string, importPath: string): boolean {
-  if (isAuthBoundarySource(relativePath)) {
-    return false;
+  const target = resolveImportTarget(relativePath, importPath);
+  if (isAuthBffImport(target)) {
+    if (isAuthBffSource(relativePath)) {
+      return false;
+    }
+    return !isAppAuthRouteAdapter(relativePath) || target !== '@/app/api/_bff/auth';
   }
 
-  if (isAuthBffImport(importPath)) {
-    return !isAppAuthRouteAdapter(relativePath);
+  if (isAuthBoundarySource(relativePath)) {
+    return false;
   }
 
   if (isAuthServerPrivateImport(importPath)) {
@@ -218,46 +289,27 @@ describe('web auth final boundary guard', () => {
     expect(readme).toContain('Ownership');
     expect(readme).toContain('Public/private import rule');
     expect(readme).toContain('App Router exception');
-    expect(readme).toContain('Blocked compatibility surfaces');
+    expect(readme).toContain('Removed compatibility surfaces');
     expect(readme).toContain('Close readiness and follow-ups');
     expect(readme).toContain('@/auth/api');
     expect(readme).toContain('without requiring a live API/DB');
-    expect(readme).not.toContain('Phase migration map');
-    expect(readme).not.toContain('Completed migration ledger');
   });
 
-  it('keeps blocked compatibility files, directories, and root barrel exports absent', () => {
-    for (const relativePath of blockedCompatibilityPaths) {
-      expect(pathExists(relativePath), `${relativePath} should stay removed`).toBe(false);
-    }
+  it('keeps auth hooks out of the hooks root barrel', () => {
+    const barrelPath = join(webSrc, hooksRootBarrel.path);
+    expect(existsSync(barrelPath), `${hooksRootBarrel.path} should exist`).toBe(true);
 
-    for (const barrelRule of blockedRootBarrelRules) {
-      const barrelPath = join(webSrc, barrelRule.path);
-      if (!existsSync(barrelPath)) continue;
+    const source = readFileSync(barrelPath, 'utf8');
 
-      const source = readFileSync(barrelPath, 'utf8');
-
-      for (const forbiddenSymbol of barrelRule.forbiddenSymbols) {
-        expect(source, `${barrelRule.path} should not re-export ${forbiddenSymbol}`).not.toContain(
-          forbiddenSymbol,
-        );
-      }
+    for (const forbiddenSymbol of hooksRootBarrel.forbiddenSymbols) {
+      expect(
+        source,
+        `${hooksRootBarrel.path} should not re-export ${forbiddenSymbol}`,
+      ).not.toContain(forbiddenSymbol);
     }
   });
 
-  it('rejects blocked compatibility imports in source files', () => {
-    const filesWithBlockedCompatibilityImports = listSourceFiles(webSrc)
-      .filter((sourcePath) => sourcePath !== boundaryTestPath)
-      .map((sourcePath) => ({
-        sourcePath: toRelativeSourcePath(sourcePath),
-        imports: getSourceFileImports(sourcePath).filter(isBlockedCompatibilityImport),
-      }))
-      .filter((sourceFile) => sourceFile.imports.length > 0);
-
-    expect(filesWithBlockedCompatibilityImports).toEqual([]);
-  });
-
-  it('blocks non-auth deep imports of private auth BFF and flow internals', () => {
+  it('lets only auth route adapters import the auth BFF facade and blocks non-auth deep imports of flow internals', () => {
     const filesWithForbiddenPrivateImports = listSourceFiles(webSrc)
       .filter((sourcePath) => sourcePath !== boundaryTestPath)
       .map((sourcePath) => {
@@ -275,26 +327,48 @@ describe('web auth final boundary guard', () => {
     expect(filesWithForbiddenPrivateImports).toEqual([]);
   });
 
+  it('lets only the two BFF forward helpers call the shared upstream core', () => {
+    const coreCallers = listSourceFiles(webSrc)
+      .filter((sourcePath) => sourcePath !== boundaryTestPath)
+      .filter((sourcePath) => readFileSync(sourcePath, 'utf8').includes(bffUpstreamCoreName))
+      .map(toRelativeSourcePath)
+      .sort();
+
+    expect(coreCallers).toEqual([...bffUpstreamCoreCallers]);
+  });
+
   it('keeps auth facades explicit and excludes private transport result types', () => {
     const apiFacade = readFileSync(authApiFacadePath, 'utf8');
     const bffFacade = readFileSync(authBffFacadePath, 'utf8');
     const serverFacade = readFileSync(authServerFacadePath, 'utf8');
 
     expect(apiFacade).not.toContain('AuthCodeRequestResult');
-    expect(bffFacade).not.toMatch(/\bexport\s+\*/);
-    expect(bffFacade).not.toContain('createForwardPostHandler');
-    expect(serverFacade).not.toMatch(/\bexport\s+\*/);
+    expect(readFacadeExportNames(bffFacade)).toEqual([...authBffFacadeExports].sort());
+    expect(readFacadeExportNames(serverFacade)).toEqual([...authServerFacadeExports].sort());
     expect(serverFacade).not.toContain('accessToken');
   });
 
   it('keeps auth session identity separated from profile/main view models', () => {
     expect(pathExists('auth/hooks/useAuthSession.ts')).toBe(true);
+    const lifestyleNames = readLifestyleContractExportNames();
+    expect(lifestyleNames).toEqual(
+      expect.arrayContaining([
+        'lifestyleSchema',
+        'roommateConditionSchema',
+        'Bedtime',
+        'isSeasonProfileComplete',
+      ]),
+    );
+    const lifestyleNamePattern = new RegExp(`\\b(?:${lifestyleNames.join('|')})\\b`, 'u');
 
     const filesWithProfileOwnedSource = listSourceFiles(join(webSrc, 'auth'))
       .filter((sourcePath) => sourcePath !== boundaryTestPath)
       .filter((sourcePath) => {
         const source = readFileSync(sourcePath, 'utf8');
-        return authOwnedProfileForbiddenPatterns.some((pattern) => source.includes(pattern));
+        return (
+          authOwnedProfileForbiddenPatterns.some((pattern) => source.includes(pattern)) ||
+          lifestyleNamePattern.test(source)
+        );
       })
       .map(toRelativeSourcePath);
 
@@ -321,6 +395,9 @@ describe('web auth final boundary guard', () => {
     expect(readme).toContain('app/login/page.tsx');
     expect(readme).toContain('app/signup/page.tsx');
     expect(readme).toContain('app/password-reset/page.tsx');
+    expect(readme).toContain('app/reconsent/page.tsx');
+    expect(readme).toContain('app/account/page.tsx');
+    expect(readme).toContain('app/account/{password,devices,delete}/page.tsx');
     expect(readme).toContain('thin');
   });
 });

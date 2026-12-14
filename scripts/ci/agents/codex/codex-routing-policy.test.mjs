@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -866,5 +868,34 @@ test('Luna extraction stays routine on the xhigh explorer and model requests nee
     assert.throws(
       () => normalizeModelRequest({ profileId, purpose: 'pilot', verificationFacts: {} }),
       { name: 'TypeError', message: 'Model request needs a candidate profile.' },
+    );
+});
+
+// #608 (KNU-CFG 목표 9, D-KC-15): every numbered predicate ID has one definition row in the effort routing reference,
+// and the rows are exactly the ID sets the routing judges.
+const EFFORT_ROUTING = resolve(
+  import.meta.dirname,
+  '../../../../docs/development/agent-workflows/adapters/codex-effort-routing.md',
+);
+test('the effort routing reference defines exactly the numbered predicate IDs the routing judges (#608)', () => {
+  const { MEDIUM_PREDICATES, XHIGH_PREDICATES } = routingPolicy;
+  assert.ok(MEDIUM_PREDICATES instanceof Set, 'routing-policy exports MEDIUM_PREDICATES');
+  assert.ok(XHIGH_PREDICATES instanceof Set, 'routing-policy exports XHIGH_PREDICATES');
+  const rows = readFileSync(EFFORT_ROUTING, 'utf8')
+    .split('\n')
+    .map((line) => /^\|\s*`?([MX]-\d{2})`?\s*\|(.*)\|\s*$/u.exec(line))
+    .filter(Boolean);
+  const ids = (prefix) =>
+    rows
+      .map(([, id]) => id)
+      .filter((id) => id.startsWith(prefix))
+      .sort();
+  assert.deepEqual(ids('M-'), [...MEDIUM_PREDICATES].sort(), 'M table rows');
+  assert.deepEqual(ids('X-'), [...XHIGH_PREDICATES].sort(), 'X table rows');
+  // Each row gives a meaning and a confirmed criterion.
+  for (const [, id, cells] of rows)
+    assert.ok(
+      cells.split('|').every((cell) => cell.trim()),
+      `${id}: meaning and confirmed criterion`,
     );
 });

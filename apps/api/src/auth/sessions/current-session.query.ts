@@ -1,7 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
-import type { Campus, Gender } from '@repo/database/enums';
-import type { AuthenticatedSessionUser } from '@repo/shared/auth/response';
-import type { ApiSessionRejectionReason, ApiSessionResponse } from '@repo/shared/auth/session';
+import type { Campus, Gender, UserAccountKind } from '@repo/database/enums';
+import type {
+  AuthenticatedSessionUser,
+  ApiSessionRejectionReason,
+  ApiSessionResponse,
+} from '@repo/account-contract';
 import { hasUserDisplayIdentity } from '../../identity/account-identity-invariant.js';
 import { toAuthenticatedSessionResult } from '../mappers/auth-response.builder.js';
 import { toAuthenticatedSessionUser } from '../mappers/auth-user-view.js';
@@ -14,14 +17,20 @@ import {
 } from '../security-events/auth-security-event.service.js';
 import { parseOpaqueToken } from './opaque-token.js';
 import { AuthSessionRepository } from './auth-session.repository.js';
-import { resolveSessionRejectionReason } from './session-lifecycle.policy.js';
+import { isReconsentCheckDue, resolveSessionRejectionReason } from './session-lifecycle.policy.js';
+import {
+  resolveAccountRestriction,
+  type AccountRestrictionState,
+} from './account-restriction.policy.js';
 
 interface AuthenticatedSessionRef {
   userId: string;
   sessionId: string;
+  reconsentRequired: boolean;
   user: {
     id: string;
     email: string;
+    kind: UserAccountKind;
     gender: Gender;
     campus: Campus;
     deletedAt: Date | null;
@@ -44,6 +53,8 @@ const SESSION_REJECTION_REASON_MAP = {
   session_expired: 'SESSION_EXPIRED',
   deleted_user: 'ACCOUNT_DELETED',
   account_identity_incomplete: 'ACCOUNT_IDENTITY_INCOMPLETE',
+  // The session row stays (D-AST14): it opens again once the suspension ends, so the client reads it as signed out.
+  account_restricted: 'SESSION_REVOKED',
 } as const satisfies Record<string, ApiSessionRejectionReason>;
 
 @Injectable()
@@ -62,7 +73,10 @@ export class CurrentSessionQuery {
       return resolution;
     }
 
-    return toAuthenticatedSessionResult(this.toSessionUserSummary(resolution.session));
+    return toAuthenticatedSessionResult(
+      this.toSessionUserSummary(resolution.session),
+      resolution.session.reconsentRequired,
+    );
   }
 
   async resolveCurrentUserContext(
@@ -80,9 +94,11 @@ export class CurrentSessionQuery {
       sessionId: session.sessionId,
       gender: session.user.gender,
       campus: session.user.campus,
+      accountKind: session.user.kind,
       actorType: 'USER',
       actorId: session.user.id,
       capabilities: SELF_SERVICE_AUTH_CAPABILITIES,
+      reconsentRequired: session.reconsentRequired,
     };
   }
 
@@ -114,7 +130,9 @@ export class CurrentSessionQuery {
       parsedAccessToken.tokenHash,
     );
 
-    const rejectedReason = resolveSessionRejectionReason(session);
+    const rejectedReason =
+      resolveSessionRejectionReason(session) ??
+      (await this.resolveAccountRestrictionReason(session));
     if (rejectedReason) {
       await this.recordOpaqueTransportRejected('access', rejectedReason, requestContext, {
         sessionId: parsedAccessToken.sessionId,
@@ -127,21 +145,51 @@ export class CurrentSessionQuery {
     }
 
     const displayIdentity = session?.user.displayIdentity;
-    if (!session || !hasUserDisplayIdentity(session.user) || !displayIdentity) {
+    const profileBasics = session?.user.profileBasics;
+    if (!session || !hasUserDisplayIdentity(session.user) || !displayIdentity || !profileBasics) {
       return { authenticated: false, reason: 'ACCOUNT_IDENTITY_INCOMPLETE' };
     }
+
+    // Sign-in and renewal stored the gate; it is read again only after an approved version that asks again took
+    // effect, so the first request after that time already meets the gate (AU-R156).
+    const reconsentRequired = isReconsentCheckDue(session.reconsentCheckAt)
+      ? (await this.repository.refreshReconsentGate(session.id, session.userId)).reconsentRequired
+      : session.reconsentRequired;
 
     return {
       authenticated: true,
       session: {
         userId: session.userId,
         sessionId: session.id,
+        reconsentRequired,
         user: {
-          ...session.user,
+          id: session.user.id,
+          email: session.user.email,
+          kind: session.user.kind,
+          gender: profileBasics.gender,
+          campus: profileBasics.campus,
+          deletedAt: session.user.deletedAt,
           displayIdentity,
         },
       },
     };
+  }
+
+  /**
+   * A suspended or banned account's sessions are refused while the restriction lasts by the database clock, the same
+   * judgment as sign-in (D-AST14). Only an account that is not active reads the clock.
+   */
+  private async resolveAccountRestrictionReason(
+    session: { user: AccountRestrictionState } | null,
+  ): Promise<'account_restricted' | null> {
+    if (!session || session.user.status === 'ACTIVE') {
+      return null;
+    }
+    const restriction = resolveAccountRestriction(
+      session.user,
+      await this.repository.getDatabaseNow(),
+    );
+    return restriction ? 'account_restricted' : null;
   }
 
   private async recordOpaqueTransportRejected(

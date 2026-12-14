@@ -12,7 +12,7 @@ import {
   type HomeProfileDisplayRow,
 } from '../model/profile/seasonProfileDisplay.mapper';
 import type { HomeProfileDetailState } from './useHomeProfileDetail';
-import type { PublicProfile } from '@repo/shared/profile/contract';
+import type { PublicProfile } from '@repo/profile-contract';
 import type {
   PreviousSeasonProfileResponse,
   SeasonProfileDraftResponse,

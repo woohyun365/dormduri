@@ -12,7 +12,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { workspaceRoot } from '../../artifacts/workspace-layout.mjs';
+import { planDirectoryPlace, planUnitRule } from '../../artifacts/workspace-layout.mjs';
 import { codeSpans, existsWithCase } from './citation-check.mjs';
 import { anchors, decodeTarget, links } from './markdown-links.mjs';
 import { splitLines } from './plan-impact-blocks.mjs';
@@ -104,21 +104,28 @@ export function definitions(text) {
   return { sections, oqs, phases, duplicates };
 }
 
-function planIndex(root) {
+// Plan ID -> the first Markdown file under the plans root that declares it. A unit's work directory and an invalid unit
+// place are not read: their Markdown is evidence or a staging copy, not a plan. `read` receives each repository path
+// read.
+function planIndex(root, read) {
+  const rule = planUnitRule();
   const index = new Map();
-  const walk = (directory) => {
+  const walk = (directory, segments) => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = resolve(directory, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (entry.name.endsWith('.md')) {
+      if (entry.isDirectory()) {
+        const place = planDirectoryPlace([...segments, entry.name], rule).place;
+        if (place !== 'work' && place !== 'invalid') walk(path, [...segments, entry.name]);
+      } else if (entry.name.endsWith('.md')) {
+        read?.(relative(root, path));
         const id = /^\s*[-*]?\s*Plan ID:\s*`?(?<id>[^\s`]+)`?/mu.exec(readFileSync(path, 'utf8'))
           ?.groups.id;
         if (id && !index.has(id)) index.set(id, path);
       }
     }
   };
-  const plans = resolve(root, workspaceRoot('plans').path);
-  if (existsSync(plans)) walk(plans);
+  const plans = resolve(root, rule.root);
+  if (existsSync(plans)) walk(plans, []);
   return index;
 }
 
@@ -153,8 +160,8 @@ function qualifier(before, { root, documentPath, plans }) {
     : null;
 }
 
-export function checkPlanReferences({ root, files }) {
-  const plans = planIndex(root);
+export function checkPlanReferences({ root, files, read }) {
+  const plans = planIndex(root, read);
   const cache = new Map();
   const definitionsOf = (path) => {
     if (!cache.has(path)) cache.set(path, definitions(readFileSync(path, 'utf8')));

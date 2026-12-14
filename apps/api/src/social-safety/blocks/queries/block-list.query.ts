@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { findMemberContext } from '../../../members/context/member-context.reader.js';
 import type { BlockListResponse, ListBlocksQuery } from '@repo/shared/social-safety/block';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
@@ -6,6 +7,10 @@ import { currentSeasonParticipantSelect } from '../../../season-participants/par
 import { BlockPresenter, type BlockListItemView } from '../presenters/block.presenter.js';
 import { BlockRepository, type BlockListRecord } from '../repositories/block.repository.js';
 import { decodeBlockListCursor } from './block-list.cursor.js';
+import {
+  activeMemberWhere,
+  isWithdrawnMember,
+} from '../../../members/relations/member-relation.fragments.js';
 
 @Injectable()
 export class BlockListQuery {
@@ -62,10 +67,7 @@ export class BlockListQuery {
       return new Map();
     }
 
-    const viewer = await this.prisma.user.findUnique({
-      where: { id: input.viewerUserId },
-      select: { campus: true, gender: true, deletedAt: true },
-    });
+    const viewer = await findMemberContext(this.prisma, input.viewerUserId);
     if (!viewer || viewer.deletedAt) {
       return new Map();
     }
@@ -87,7 +89,7 @@ export class BlockListQuery {
       where: {
         seasonId: currentSeason.id,
         userId: { in: input.targetUserIds },
-        user: { campus: viewer.campus, gender: viewer.gender, deletedAt: null },
+        user: activeMemberWhere({ campus: viewer.campus, gender: viewer.gender }),
       },
       select: currentSeasonParticipantSelect,
     });
@@ -112,7 +114,7 @@ export class BlockListQuery {
     row: BlockListRecord,
     visibility: { displayName: string | null; visible: boolean } | undefined,
   ): BlockListItemView {
-    const visible = row.blockedUser.deletedAt === null && visibility?.visible === true;
+    const visible = !isWithdrawnMember(row.blockedUser) && visibility?.visible === true;
     return {
       id: row.id,
       blockedUserId: row.blockedUserId,

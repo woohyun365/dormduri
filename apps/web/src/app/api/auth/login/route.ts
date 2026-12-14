@@ -1,13 +1,12 @@
 import type { NextRequest } from 'next/server';
-import { loginRequestSchema } from '@repo/shared/auth/contract';
-import { loginResponseSchema } from '@repo/shared/auth/response';
+import { loginRequestSchema, loginResponseSchema } from '@repo/account-contract';
 import {
   buildJsonResponse,
   forwardAuthRequest,
   getForwardHeaders,
   parseStrictJsonRequest,
   setAuthTransportCookies,
-} from '@/auth/bff';
+} from '@/app/api/_bff/auth';
 
 const loginUpstreamResponseSchema = loginResponseSchema.superRefine((value, context) => {
   if (value.success !== true) {
@@ -67,6 +66,10 @@ export async function POST(request: NextRequest) {
     locked: json.locked,
     remainingSeconds: json.remainingSeconds,
     retryAfterSeconds: json.retryAfterSeconds,
+    // The reconsent mark reaches the browser only on a successful login that owes reconsent (absent otherwise).
+    ...(json.success === true && json.reconsentRequired === true
+      ? { reconsentRequired: true }
+      : {}),
   });
 
   if (

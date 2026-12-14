@@ -165,26 +165,31 @@ export const PRISMA_SCHEMA_PATH = path.resolve(ROLE_GRANTS_DIR, '../schema.prism
 export const PRISMA_MIGRATIONS_DIR = path.resolve(ROLE_GRANTS_DIR, '../migrations');
 
 /**
- * Views a migration creates. Prisma does not model them (no views preview feature), so the grant table
- * and column classes list them next to the schema.prisma models. A new view is declared here with its
- * columns; `readMigrationViews` keeps this list equal to the CREATE VIEW statements.
+ * Views the migrations leave in place. Prisma does not model them (no views preview feature), so the
+ * grant table and column classes list them next to the schema.prisma models. A new view is declared
+ * here with its columns; `readMigrationViews` keeps this list equal to the views the migrations create
+ * and do not drop. None is left: the legal member count view went with the backoffice
+ * significant-version member check (legal revision notice migration).
  */
-export const DATABASE_VIEWS: Readonly<Record<string, readonly string[]>> = {
-  // The member count the backoffice significant-change check reads (legal-basis LB-R10, view in the legal version model migration).
-  LegalNoticeRecipientCount: ['recipientCount'],
-};
+export const DATABASE_VIEWS: Readonly<Record<string, readonly string[]>> = {};
 
-/** `CREATE VIEW` statements in every migration, as view name → statement text. */
+/**
+ * Views after every migration in order, as view name → statement text: a `CREATE VIEW` adds one and a
+ * later `DROP VIEW` removes it.
+ */
 export function readMigrationViews(): Map<string, string> {
   const views = new Map<string, string>();
-  for (const directory of readdirSync(PRISMA_MIGRATIONS_DIR, { withFileTypes: true })) {
-    if (!directory.isDirectory()) continue;
-    const sql = readFileSync(
-      path.join(PRISMA_MIGRATIONS_DIR, directory.name, 'migration.sql'),
-      'utf8',
-    );
-    for (const match of sql.matchAll(/CREATE VIEW "(\w+)" AS([\s\S]*?);/gu)) {
-      views.set(match[1]!, match[2]!);
+  const directories = readdirSync(PRISMA_MIGRATIONS_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+  for (const directory of directories) {
+    const sql = readFileSync(path.join(PRISMA_MIGRATIONS_DIR, directory, 'migration.sql'), 'utf8');
+    for (const match of sql.matchAll(
+      /CREATE VIEW "(\w+)" AS([\s\S]*?);|DROP VIEW (?:IF EXISTS )?"(\w+)";/gu,
+    )) {
+      if (match[1]) views.set(match[1], match[2]!);
+      else views.delete(match[3]!);
     }
   }
   return views;

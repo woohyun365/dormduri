@@ -20,8 +20,14 @@ fail-open 불변 조건을 소유한다. 구체적인 도구 선택과 데이터
 ## 수집 목적 제한
 
 - 운영 관측은 장애 감지, 원인 분석, 성능 회귀와 release 안정성 판단에만 사용한다.
-- Auth Journey, Main 기능 funnel, 사용자 행동 분석과 매칭 성공률 같은 제품 분석은 별도 목적·보존·privacy 결정 없이는 운영 로그나 RUM으로 수집하지 않는다.
+- Auth Journey, Main 기능 funnel, 사용자 행동 분석과 매칭 성공률 같은 제품 분석은 별도 목적·보존·privacy 결정 없이는 운영 로그나 RUM으로 수집하지 않는다. Auth 여정은 `OO-R2`의 익명 집계로만 센다.
 - 제품 상태, 제재, 신고, 문의와 법적 감사 기록은 제품 DB가 소유하며 Loki나 metric을 source of truth로 사용하지 않는다.
+
+**OO-R2** 가입·로그인·비밀번호 변경 여정은 단계별 익명 집계 counter로만 센다. 목적은 어느 단계에서 멈추거나 실패하는지 찾아 Auth 화면과
+처리 흐름을 고치는 것이다. Counter label은 흐름·단계·결과 종류만 두고 Auth 운영 지표와 다른 metric 이름을 쓰며, 계정을 아는 단계는
+회원 계정만 세고 합성 계정을 뺀다. Browser에서만 보이는 단계는 BFF가 허용 목록의 단계 이름만 받아 API로 넘기고 cookie·session·
+authorization·사용자 식별자를 넘기지 않는다. 요청 제한에 쓰는 IP는 log·label·counter에 남기지 않는다. 보존은 Prometheus 15일이고
+Grafana로 본다. 집계 실패는 제품 요청을 바꾸지 않는다.
 
 ## 허용 로그
 
@@ -53,13 +59,21 @@ fail-open 불변 조건을 소유한다. 구체적인 도구 선택과 데이터
 
 ## Browser와 Web 관측 정책
 
-- Browser는 runtime error와 sampled Web Vitals만 운영 관측 범위로 수집한다.
-- Browser event는 allowlist된 error/performance field만 허용한다.
-- Session Replay, heatmap, DOM autocapture와 user identity 수집은 사용하지 않는다.
+- **OO-R3** Browser는 runtime error, sampled Web Vitals와 표본 운영 span만 운영 관측 범위로 수집한다. 표본 운영 span은 page load·navigation·fetch 요청 span과 가입·로그인·비밀번호 변경의 FE 동작 span이고 이름·결과 종류·시간만 담는다.
+- Browser event와 span은 allowlist된 error/performance field만 허용한다. Span 이름은 route group이나 정해 둔 bounded 이름이고 raw pathname, query, hash와 경로 매개변수를 span 이름·attribute에 넣지 않는다.
+- Session Replay, heatmap, DOM autocapture, user identity 수집, Sentry Logs, User Feedback, 생성형 AI 기능과 release health(session 추적)는 사용하지 않는다.
+- Browser SDK는 쿠키와 브라우저 저장소를 쓰지 않는다. 이전 trace 연결은 memory에만 두고 전송 실패분을 브라우저에 저장하는 offline 전송은 쓰지 않는다.
 - Runtime error에서 raw message, form value, source context와 local variable을 제거한다.
 - Symbolication에 필요한 stack file, function, line과 column만 허용한다.
 - BFF는 bounded operation, outcome, status class와 duration을 structured stdout log로 남긴다.
+- BFF route handler 안 cookie·세션 처리와 API 호출 단계는 Sentry 표본 span으로 보내고 `OO-R4`를 따른다.
 - Browser provider 또는 관측 collector 장애는 사용자 화면, navigation과 mutation을 차단하지 않는다.
+
+## 서버 오류와 trace
+
+**OO-R4** 서버 SDK(Next.js server·edge와 API)는 오류 event와 표본 span을 허용 목록 field로 다시 만들어 보낸다. HTTP header, cookie,
+요청·응답 body, IP와 IP 지역 정보, 오류 메시지 원문, 경로 속 식별자가 든 raw 경로, local variable과 source context는 보내지 않는다.
+Transaction·span 이름은 route template이고 4xx 응답은 오류로 보내지 않는다. Sentry Logs와 release health(session 추적)는 쓰지 않는다.
 
 ## Metric과 접근 정책
 
@@ -72,7 +86,7 @@ fail-open 불변 조건을 소유한다. 구체적인 도구 선택과 데이터
 ## 보존 정책
 
 - Application operational log의 기본 보존 목표는 30일이다.
-- Browser runtime error와 performance 보존기간은 provider 계약, region과 개인정보 검토 후 확정한다.
+- Browser와 서버의 오류 event와 표본 span은 Sentry EU 지역(Frankfurt)에 받은 뒤 30일 보존하고 접속 IP를 저장하지 않는다([data-retention.md DR-R9](./data-retention.md)).
 - Security, audit와 retention access log는 각 owning domain의 공식 보존 정책을 따른다.
 - Release·stress evidence는 해당 release cycle 동안 재검증 가능한 형태로 보존한다.
 - Raw stress credential, token과 사용자 payload는 report에 저장하지 않는다.
@@ -104,3 +118,4 @@ fail-open 불변 조건을 소유한다. 구체적인 도구 선택과 데이터
 | 2026-08-11 | 도구 topology, 서버 선택, 비용과 실행 절차를 architecture 및 release/rehearsal 문서로 분리했다.          | documentation ownership   |
 | 2026-11-08 | Ingress 접속 log의 운영 관측 저장소 필드와 host json-file의 예외 범위를 `OO-R1`로 정했다.                | #759 / #869               |
 | 2026-11-10 | Ingress가 referer를 남기지 않게 바꾸면서 옛 형식 rollback 동안의 referer를 host json-file 예외에 더했다. | #759 / #886               |
+| 2026-12-11 | Auth 여정 집계 `OO-R2`, browser 표본 span `OO-R3`, 서버 SDK `OO-R4`와 Sentry 보존 30일을 정했다.         | #289                      |

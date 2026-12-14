@@ -8,12 +8,13 @@ import { currentActiveMatchSummarySchema } from '@repo/shared/match/contract';
 import type { RoommateSearchSummary } from '@repo/shared/roommate-search/contract';
 import { buildDirectionalMatchScoreProjection } from '../../scoring/match-score-projection.js';
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
-import { parseLifestyleOrNull } from '../../../profiles/contracts/public-profile.presenter.js';
+import { parseLifestyleOrNull } from '../../../members/profiles/public-profile.presenter.js';
 import { resolvePublicCounterpartNickname } from '../../../privacy/deidentification/deidentified-display.policy.js';
 import {
   findActiveMatchRoomSelectionDate,
   isUnmatchWindowOpen,
 } from '../policies/active-match-unmatch.policy.js';
+import { memberWithdrawnAt } from '../../../members/relations/member-relation.fragments.js';
 
 export {
   findActiveMatchRoomSelectionDate,
@@ -211,7 +212,7 @@ function toActiveMatchCounterpartSummary(
 
 function resolveActiveMatchCounterpartNickname(participant: ActiveMatchParticipantRecord) {
   return resolvePublicCounterpartNickname({
-    deletedAt: participant.user?.deletedAt,
+    deletedAt: memberWithdrawnAt(participant.user),
     nicknameSnapshot: participant.profile?.nicknameSnapshot,
   });
 }

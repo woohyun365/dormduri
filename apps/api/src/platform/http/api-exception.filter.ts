@@ -7,6 +7,7 @@ import {
   type ExceptionLogRequest,
 } from '../observability/logging/exception-log.mapper.js';
 import { HttpMetricsService } from '../observability/metrics/http-metrics.service.js';
+import { reportServerError } from '../observability/sentry/server-error-reporter.js';
 
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -41,6 +42,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
     this.logException(request, normalized);
     this.recordExceptionMetric(normalized);
+    if (normalized.statusCode >= 500) this.reportException(exception, request);
     httpAdapter.setHeader(response, 'Content-Type', 'application/json');
     httpAdapter.reply(response, body, body.statusCode);
   }
@@ -54,6 +56,14 @@ export class ApiExceptionFilter implements ExceptionFilter {
       this.logger.write(level, event, message);
     } catch {
       // Logging must never affect product error responses.
+    }
+  }
+
+  private reportException(exception: unknown, request: ExceptionLogRequest) {
+    try {
+      reportServerError(exception, request);
+    } catch {
+      // Error reporting must never affect product error responses.
     }
   }
 

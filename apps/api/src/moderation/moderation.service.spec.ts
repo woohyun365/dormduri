@@ -113,4 +113,21 @@ describe('ModerationService', () => {
     await expect(service.validateNicknamePolicy('sussex')).resolves.toBeNull();
     await expect(service.validateNicknamePolicy('niceguy')).resolves.toBeNull();
   });
+
+  it('예약어 예외 호출은 예약어만 건너뛰고 금지어는 그대로 차단한다', async () => {
+    repository.findActiveTerms.mockResolvedValue({
+      blocked: [{ normalizedTerm: '섹스', matchMode: 'INCLUDES', term: '섹스' }],
+      reserved: [{ normalizedTerm: '운영자', matchMode: 'INCLUDES', term: '운영자' }],
+    });
+
+    await expect(service.validateNicknamePolicy('운영자점검1')).resolves.toBe(
+      '닉네임에 사용할 수 없는 단어가 포함되어 있어요.',
+    );
+    await expect(
+      service.validateNicknamePolicy('운영자점검1', { allowReservedTerms: true }),
+    ).resolves.toBeNull();
+    await expect(
+      service.validateNicknamePolicy('운영자섹스', { allowReservedTerms: true }),
+    ).resolves.toBe('닉네임에 사용할 수 없는 단어가 포함되어 있어요.');
+  });
 });

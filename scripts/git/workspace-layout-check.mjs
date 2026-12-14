@@ -13,6 +13,8 @@ import { declaredPlanIds } from '../agents/common/plan-store.mjs';
 import {
   BINDING_FILE,
   loadWorkspaceLayout,
+  planDirectoryPlace,
+  planUnitRule,
   workspaceRoot,
 } from '../artifacts/workspace-layout.mjs';
 import { checkTrackedScope, formatCapacity } from './tracked-scope.mjs';
@@ -106,29 +108,67 @@ function readEntries(root, path) {
   }
 }
 
-// Child rules of ignored manifest roots, read from the working tree: Markdown-only roots, named first-level children
-// and first-level names that must be a Plan ID declared under the plans root. The top-level guard exclusions do not
-// apply below a manifest root.
-export function findWorkspaceStructureIssues(root, layout = loadWorkspaceLayout()) {
+// Child rules of ignored manifest roots, read from the working tree: Markdown-only roots, plan unit roots (Markdown
+// only outside a unit's work directory, which is never opened, and unit directories named after a declared Plan ID),
+// named first-level children, first-level names that must be a Plan ID declared under the plans root and the runtime
+// kinds of the state root. The top-level guard exclusions do not apply below a manifest root. `read` receives each
+// directory read.
+export function findWorkspaceStructureIssues(root, layout = loadWorkspaceLayout(), { read } = {}) {
   const issues = [];
   let declared;
+  const declaredIds = () => (declared ??= declaredPlanIds(root).ids);
+  const list = (path) => {
+    read?.(path);
+    return readEntries(root, path);
+  };
   for (const entry of layout.roots) {
     if (entry.tracking !== 'ignored' || entry.kind !== 'directory') continue;
-    const children = readEntries(root, entry.path);
-    if (entry.children === 'markdown-only') {
-      const visit = (path, list) => {
-        for (const child of list) {
+    const children = list(entry.path);
+    if (entry.children === 'markdown-only' || entry.children === 'plan-units') {
+      const rule = entry.children === 'plan-units' ? planUnitRule(layout) : undefined;
+      const visit = (path, segments, entries) => {
+        for (const child of entries) {
           const childPath = `${path}/${child.name}`;
-          if (child.isDirectory()) visit(childPath, readEntries(root, childPath));
-          else if (!child.name.endsWith('.md'))
+          if (child.isDirectory()) {
+            const place = rule && planDirectoryPlace([...segments, child.name], rule).place;
+            if (place === 'work') continue;
+            if (place === 'invalid') {
+              issues.push({
+                path: childPath,
+                kind: 'plans-unit-shape',
+                hint: `a plan unit is ${entry.path}/<Plan ID>/ or ${entry.path}/<umbrella>/<bounded>/ and ${rule.workDirectory} is no unit name`,
+              });
+              continue;
+            }
+            if (place === 'unit' && !declaredIds().has(child.name))
+              issues.push({
+                path: childPath,
+                kind: 'undeclared-plan-id',
+                hint: `name the unit directory after the Plan ID its ${rule.planFile} declares`,
+              });
+            visit(childPath, [...segments, child.name], list(childPath));
+          } else if (!child.name.endsWith('.md'))
             issues.push({
               path: childPath,
               kind: 'plans-non-markdown',
-              hint: `${entry.path} holds Markdown plans only`,
+              hint: rule
+                ? `${entry.path} holds Markdown outside a unit's ${rule.workDirectory}/ directory`
+                : `${entry.path} holds Markdown plans only`,
             });
         }
       };
-      visit(entry.path, children);
+      visit(entry.path, [], children);
+    } else if (entry.children === 'state-kinds') {
+      const kinds = [...layout.toolKinds.values()]
+        .filter((kind) => kind.root === entry.id)
+        .map((kind) => kind.name);
+      for (const child of children)
+        if (!child.isDirectory() || !kinds.includes(child.name))
+          issues.push({
+            path: `${entry.path}/${child.name}`,
+            kind: 'state-unknown-kind',
+            hint: `${entry.path} holds the runtime kinds ${kinds.join(', ')}`,
+          });
     } else if (entry.children?.names) {
       const allowed = new Set([...entry.children.names, ...(entry.trackedFiles ?? [])]);
       for (const child of children)
@@ -139,9 +179,8 @@ export function findWorkspaceStructureIssues(root, layout = loadWorkspaceLayout(
             hint: `use ${[...entry.children.names].map((name) => `${entry.path}/${name}/`).join(', ')}`,
           });
     } else if (entry.children === 'declared-plan-id') {
-      declared ??= declaredPlanIds(root).ids;
       for (const child of children)
-        if (!declared.has(child.name))
+        if (!declaredIds().has(child.name))
           issues.push({
             path: `${entry.path}/${child.name}`,
             kind: 'undeclared-plan-id',

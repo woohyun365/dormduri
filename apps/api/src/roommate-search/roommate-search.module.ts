@@ -4,7 +4,7 @@ import { ChatModule } from '../chat/chat.module.js';
 import { MatchesModule } from '../matches/matches.module.js';
 import { PrismaModule } from '../platform/database/prisma.module.js';
 import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
-import { ProfilesModule } from '../profiles/profiles.module.js';
+import { MembersModule } from '../members/members.module.js';
 import { BlockModule } from '../social-safety/blocks/block.module.js';
 import { BookmarkModule } from '../social-safety/bookmarks/bookmark.module.js';
 import { ROOMMATE_SEARCH_EXPORTS } from './composition/roommate-search.exports.js';
@@ -17,7 +17,7 @@ import { ROOMMATE_SEARCH_METRIC_DEFINITIONS } from './observability/roommate-sea
     PrismaModule,
     DomainMetricDefinitionsModule.register('roommate-search', ROOMMATE_SEARCH_METRIC_DEFINITIONS),
     AuthModule,
-    ProfilesModule,
+    MembersModule,
     BookmarkModule,
     BlockModule,
     MatchesModule,

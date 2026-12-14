@@ -191,6 +191,86 @@ test('each work kind gets its directories under the phase directory of a declare
   }
 });
 
+// A plan in the unit shape keeps its work below the unit's work directory; a plan still in the old shape keeps the
+// evidence root during the transition (OSS-SCAFFOLD P1d).
+test('a unit-shaped plan gets its work below the unit work directory and an old-shape plan keeps the evidence root (P1d 6 RED 1)', async () => {
+  const { scaffold } = await scaffoldModule();
+  const root = fixture();
+  try {
+    const plan = (id) => `# ${id}\n\n- Plan ID: ${id}\n- Status: active\n\n## Work\n`;
+    write(root, `${PLANS}/unit-umbrella/plan.md`, plan('unit-umbrella'));
+    write(root, `${PLANS}/unit-umbrella/unit-bounded/plan.md`, plan('unit-bounded'));
+    const unit = `${PLANS}/unit-umbrella/unit-bounded`;
+    const inputs = { umbrella: 'unit-umbrella', plan: 'unit-bounded', phase: 'p1' };
+    const review = scaffold(root, 'review', inputs);
+    assert.deepEqual(
+      review.directories,
+      [`${unit}/work/p1/review`, `${unit}/work/p1/review-results`],
+      'P1d 6 RED 1',
+    );
+    assert.deepEqual(review.created, [
+      `${unit}/work`,
+      `${unit}/work/p1`,
+      `${unit}/work/p1/review`,
+      `${unit}/work/p1/review-results`,
+    ]);
+    // A topic adds one level below the phase; the umbrella's own work sits in the umbrella's work directory.
+    assert.deepEqual(scaffold(root, 'research', { ...inputs, topic: 't1' }).directories, [
+      `${unit}/work/p1/t1/research`,
+    ]);
+    assert.deepEqual(
+      scaffold(root, 'evidence', { ...inputs, plan: 'unit-umbrella', phase: 'p2' }).directories,
+      [`${PLANS}/unit-umbrella/work/p2`],
+    );
+    // Regression: an old-shape plan, under a unit umbrella too, keeps the evidence root.
+    assert.deepEqual(scaffold(root, 'research', { ...inputs, plan: 'bounded' }).directories, [
+      `${EVIDENCE}/unit-umbrella/bounded/p1/research`,
+    ]);
+    assert.deepEqual(scaffold(root, 'research', BASE).directories, [`${PHASE}/research`]);
+    // Directories only: the plan files are the only files in the unit.
+    assert.deepEqual(
+      tree(root, `${PLANS}/unit-umbrella`).filter((path) => !path.endsWith('/')),
+      [`${PLANS}/unit-umbrella/plan.md`, `${unit}/plan.md`],
+    );
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
+// Only a regular plan file in a unit place makes a unit: a file in a work directory and a symlinked plan file are no
+// plan file, so the plan keeps the evidence root (OSS-SCAFFOLD P1d).
+test('a plan file inside a work directory or behind a symlink does not make a unit (P1d 6 regression)', async () => {
+  const { scaffold } = await scaffoldModule();
+  const root = fixture();
+  try {
+    const plan = (id) => `# ${id}\n\n- Plan ID: ${id}\n- Status: active\n\n## Work\n`;
+    write(root, `${PLANS}/unit-umbrella/plan.md`, plan('unit-umbrella'));
+    write(root, `${PLANS}/unit-umbrella/work/plan.md`, 'work evidence\n');
+    write(root, `${ARTIFACTS}/linked-plan.md`, plan('linked'));
+    mkdirSync(resolve(root, PLANS, 'unit-umbrella/linked'));
+    symlinkSync(
+      resolve(root, ARTIFACTS, 'linked-plan.md'),
+      resolve(root, PLANS, 'unit-umbrella/linked/plan.md'),
+    );
+    const inputs = { umbrella: 'unit-umbrella', phase: 'p1' };
+    assert.deepEqual(scaffold(root, 'research', { ...inputs, plan: 'work' }).directories, [
+      `${EVIDENCE}/unit-umbrella/work/p1/research`,
+    ]);
+    assert.deepEqual(scaffold(root, 'research', { ...inputs, plan: 'linked' }).directories, [
+      `${EVIDENCE}/unit-umbrella/linked/p1/research`,
+    ]);
+    // A plan file that cannot be looked up for another reason than its absence stops the run before it creates
+    // anything (P1d decision table: lstat error other than ENOENT).
+    write(root, `${PLANS}/unit-umbrella/filed`, 'a file where a unit directory would be\n');
+    assert.throws(() => scaffold(root, 'research', { ...inputs, plan: 'filed' }), {
+      code: 'ENOTDIR',
+    });
+    assert.ok(!existsSync(resolve(root, EVIDENCE, 'unit-umbrella/filed')));
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+});
+
 test('a second run creates nothing; only created differs from the first output and later runs repeat it', async () => {
   const { scaffold } = await scaffoldModule();
   const root = fixture();
@@ -343,6 +423,34 @@ test('an ignored root that .gitignore does not ignore fails --check and stops sc
   }
 });
 
+// Only the ignored roots that contain the work directory must agree with .gitignore: a root elsewhere that .gitignore
+// does not ignore stops neither an old-shape nor a unit-shaped plan (P1d mutation sweep, scaffold.mjs containing roots).
+test('an ignored root that does not contain the work directory does not stop scaffold (P1d sweep)', async () => {
+  const { checkIgnore, scaffold } = await scaffoldModule();
+  const plansExposed = fixture();
+  const artifactsExposed = fixture({ ignored: false });
+  try {
+    const ignore = readFileSync(resolve(plansExposed, '.gitignore'), 'utf8');
+    assert.ok(ignore.includes(`${PLANS}/*\n`));
+    write(plansExposed, '.gitignore', ignore.replace(`${PLANS}/*\n`, ''));
+    assert.ok(checkIgnore(plansExposed).some((issue) => issue.path === PLANS));
+    assert.deepEqual(scaffold(plansExposed, 'research', BASE).directories, [`${PHASE}/research`]);
+
+    const plan = (id) => `# ${id}\n\n- Plan ID: ${id}\n- Status: active\n\n## Work\n`;
+    write(artifactsExposed, `${PLANS}/unit-umbrella/plan.md`, plan('unit-umbrella'));
+    assert.ok(checkIgnore(artifactsExposed).some((issue) => issue.path === ARTIFACTS));
+    const unit = { umbrella: 'unit-umbrella', plan: 'unit-umbrella', phase: 'p1' };
+    assert.deepEqual(scaffold(artifactsExposed, 'research', unit).directories, [
+      `${PLANS}/unit-umbrella/work/p1/research`,
+    ]);
+    // The containing root still decides: the old-shape plan in the same checkout is refused.
+    assert.throws(() => scaffold(artifactsExposed, 'research', BASE), /is not ignored/u);
+  } finally {
+    rmSync(plansExposed, { force: true, recursive: true });
+    rmSync(artifactsExposed, { force: true, recursive: true });
+  }
+});
+
 test('the umbrella is a declared Plan ID and name rules apply only to directories scaffold creates', async () => {
   const { scaffold } = await scaffoldModule();
   const root = fixture();
@@ -434,8 +542,13 @@ test('the command prints the same JSON for the same input and separates usage er
 
 // P0 output 4, section 1 draft with `!/config.*` narrowed to `!/config.json` (OQ-SCAF-5). The draft's comment lines
 // explain the mode and plans choices; the generated file holds the rules of the chosen ones.
-const MANAGED_GITIGNORE =
+// The allowlist rules in manifest order, then the plan unit work rule (OSS-SCAFFOLD P1d): work directories of plan units
+// stay out of a tracked plans root.
+const ALLOW_RULES =
   '/*\n!/.gitignore\n!/config.json\n!/baselines/\n!/artifacts/\n/artifacts/*\n!/artifacts/README.md\n!/plans/\n';
+const WORK_RULE = 'plans/**/work/\n';
+const MANAGED_GITIGNORE = `${ALLOW_RULES}${WORK_RULE}`;
+const VENDORED_GITIGNORE = `${ALLOW_RULES}!/vendor/\n${WORK_RULE}`;
 
 function consumerRoot(t) {
   const root = realpathSync(mkdtempSync(resolve(tmpdir(), 'htyc-consumer-')));
@@ -451,7 +564,7 @@ test('managed and vendored workspaces get different .gitignore rules from the ma
   const { workspaceGitignore } = await scaffoldModule();
   const { core } = loadWorkspaceLayout();
   assert.equal(workspaceGitignore(core, { mode: 'managed' }), MANAGED_GITIGNORE);
-  assert.equal(workspaceGitignore(core, { mode: 'vendored' }), `${MANAGED_GITIGNORE}!/vendor/\n`);
+  assert.equal(workspaceGitignore(core, { mode: 'vendored' }), VENDORED_GITIGNORE);
   assert.equal(
     workspaceGitignore(core, { mode: 'managed', ignore: ['plans'] }),
     MANAGED_GITIGNORE.replace('!/plans/\n', ''),
@@ -475,8 +588,16 @@ test('git applies the generated rules: only the allowlist stays visible below .h
       '.htyc/baselines/lint.json',
       '.htyc/artifacts/README.md',
       '.htyc/plans/alpha-plan.md',
+      '.htyc/plans/alpha/plan.md',
+      '.htyc/plans/alpha/bounded/plan.md',
     ])
       assert.equal(ignoredBy(root, path), false, `${mode} ${path}`);
+    // P1d 6 RED 2: the work directory of a plan unit stays out of the tracked plans root.
+    for (const path of [
+      '.htyc/plans/alpha/work/p1/red.log',
+      '.htyc/plans/alpha/bounded/work/p1/x.md',
+    ])
+      assert.equal(ignoredBy(root, path), true, `P1d 6 RED 2: ${mode} ${path}`);
     for (const path of [
       '.htyc/config.yaml',
       '.htyc/state/session.json',
@@ -499,10 +620,7 @@ test('consumer scaffold writes .htyc/.gitignore and the missing product READMEs 
     'docs/architecture/README.md',
   ]);
   assert.deepEqual(first.kept, ['docs/product/README.md']);
-  assert.equal(
-    readFileSync(resolve(root, '.htyc/.gitignore'), 'utf8'),
-    `${MANAGED_GITIGNORE}!/vendor/\n`,
-  );
+  assert.equal(readFileSync(resolve(root, '.htyc/.gitignore'), 'utf8'), VENDORED_GITIGNORE);
   assert.equal(readFileSync(resolve(root, 'docs/product/README.md'), 'utf8'), '# Our PRD\n');
   const policies = readFileSync(resolve(root, 'docs/policies/README.md'), 'utf8');
   assert.match(policies, /^# 제품·보안·운영 불변 정책\n/u);

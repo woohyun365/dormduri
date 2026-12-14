@@ -38,4 +38,25 @@ describe('AuthVerificationGrantRepository', () => {
       repository.resolve(createVerificationGrant('code-1'), 'SIGNUP'),
     ).resolves.toBeNull();
   });
+
+  it('인증된 grant의 subject는 소비·만료 뒤에도 돌려주고 미인증·다른 목적·다른 hash는 null이다', async () => {
+    const grant = createVerificationGrant('code-2');
+    const record = {
+      subjectKey: 'v1:subject',
+      purpose: 'SIGNUP',
+      grantTokenHash: hashVerificationGrant(grant),
+      verifiedAt: new Date('2026-04-23T00:00:00.000Z'),
+    };
+
+    prisma.verificationCode.findUnique.mockResolvedValue(record);
+    await expect(repository.findVerifiedSubject(grant, 'SIGNUP')).resolves.toBe('v1:subject');
+    await expect(repository.findVerifiedSubject(grant, 'RESET_PASSWORD')).resolves.toBeNull();
+    await expect(
+      repository.findVerifiedSubject(createVerificationGrant('code-2'), 'SIGNUP'),
+    ).resolves.toBeNull();
+    await expect(repository.findVerifiedSubject('not-a-grant', 'SIGNUP')).resolves.toBeNull();
+
+    prisma.verificationCode.findUnique.mockResolvedValue({ ...record, verifiedAt: null });
+    await expect(repository.findVerifiedSubject(grant, 'SIGNUP')).resolves.toBeNull();
+  });
 });

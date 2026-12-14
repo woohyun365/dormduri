@@ -448,9 +448,7 @@ describe('active unmatch command flow', () => {
   });
 
   it('active pair participant가 아닌 다른 auth user는 매칭 취소 요청과 event를 보낼 수 없다', async () => {
-    prisma.user.findUnique.mockImplementation(({ where }: { where: { id: string } }) =>
-      Promise.resolve(makeUserSeed({ id: where.id })),
-    );
+    prisma.userAccount.seeds.mockImplementation((id: string) => makeUserSeed({ id }));
     seasonParticipantsService.ensureCurrentSeasonParticipant.mockImplementation((user: UserSeed) =>
       Promise.resolve(makeParticipant({ id: `participant-${user.id}`, userId: user.id })),
     );

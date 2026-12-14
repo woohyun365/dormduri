@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  LEGAL_NOTICE_DAYS,
   accessRequestListResponseSchema,
   legalBackofficeVersionDetailSchema,
   legalDecisionResponseSchema,
@@ -361,7 +362,7 @@ describe('backoffice legal publication (OA-R9)', () => {
     ]);
   });
 
-  it('needs seven days of notice for a general version and thirty for a significant one', async () => {
+  it('refuses a revision before its notice days after the approval date', async () => {
     const early = await publish('TERMS_OF_SERVICE', { proposedEffectiveDate: addDays(today, 7) });
     // No first publication yet: a revision has nothing to follow.
     expect(early.check).toEqual({ ok: false, reason: 'first_publication_required' });
@@ -383,23 +384,25 @@ describe('backoffice legal publication (OA-R9)', () => {
       ).decision.status,
     ).toBe(200);
 
-    const sixDays = await publish('TERMS_OF_SERVICE', { proposedEffectiveDate: addDays(today, 6) });
-    expect(sixDays.check).toEqual({ ok: false, reason: 'notice_too_short' });
-    expect(sixDays.decision.status).toBe(409);
-    await cancel(sixDays.request).expect(200);
+    const earlyGeneral = await publish('TERMS_OF_SERVICE', {
+      proposedEffectiveDate: addDays(today, LEGAL_NOTICE_DAYS.GENERAL - 1),
+    });
+    expect(earlyGeneral.check).toEqual({ ok: false, reason: 'notice_too_short' });
+    expect(earlyGeneral.decision.status).toBe(409);
+    await cancel(earlyGeneral.request).expect(200);
     const significant = { noticeClass: 'SIGNIFICANT', consentRequired: true };
-    const twentyNine = await publish('TERMS_OF_SERVICE', {
+    const earlySignificant = await publish('TERMS_OF_SERVICE', {
       ...significant,
-      proposedEffectiveDate: addDays(today, 29),
+      proposedEffectiveDate: addDays(today, LEGAL_NOTICE_DAYS.SIGNIFICANT - 1),
     });
-    expect(twentyNine.check).toEqual({ ok: false, reason: 'notice_too_short' });
-    expect(twentyNine.decision.status).toBe(409);
-    await cancel(twentyNine.request).expect(200);
-    const thirty = await publish('TERMS_OF_SERVICE', {
+    expect(earlySignificant.check).toEqual({ ok: false, reason: 'notice_too_short' });
+    expect(earlySignificant.decision.status).toBe(409);
+    await cancel(earlySignificant.request).expect(200);
+    const onTime = await publish('TERMS_OF_SERVICE', {
       ...significant,
-      proposedEffectiveDate: addDays(today, 30),
+      proposedEffectiveDate: addDays(today, LEGAL_NOTICE_DAYS.SIGNIFICANT),
     });
-    expect(thirty.decision.status).toBe(200);
+    expect(onTime.decision.status).toBe(200);
 
     // A second first publication and a second scheduled version of the kind are refused.
     const secondInitial = await publish('TERMS_OF_SERVICE', {
@@ -421,7 +424,7 @@ describe('backoffice legal publication (OA-R9)', () => {
     );
   });
 
-  it('refuses significant and reconsent versions while a member can receive mail', async () => {
+  it('approves significant versions, with or without reconsent, while a member can receive mail', async () => {
     expect(
       (
         await publish('PERSONAL_DATA_COLLECTION_USE_CONSENT', {
@@ -432,40 +435,41 @@ describe('backoffice legal publication (OA-R9)', () => {
     ).toBe(200);
     const userId = randomUUID();
     await sandbox.admin.query(
-      `INSERT INTO ${sandbox.table('User')} ("id", "email", "emailNormalized", "passwordHash", "gender", "campus")
-       VALUES ($1, $2, $2, 'hash', 'M', 'CHUNCHEON')`,
+      `INSERT INTO ${sandbox.table('UserAccount')} ("id", "email", "emailNormalized") VALUES ($1, $2, $2)`,
       [userId, `${userId}@member.test`],
     );
+    await sandbox.admin.query(
+      `INSERT INTO ${sandbox.table('UserPasswordCredential')} ("userId", "passwordHash") VALUES ($1, 'hash')`,
+      [userId],
+    );
+    await sandbox.admin.query(
+      `INSERT INTO ${sandbox.table('UserProfileBasics')} ("userId", "gender", "campus") VALUES ($1, 'M', 'CHUNCHEON')`,
+      [userId],
+    );
     try {
-      // A privacy policy never asks for reconsent: the significant class alone needs zero members.
-      const privacy = await publish('PRIVACY_POLICY', {
-        noticeClass: 'SIGNIFICANT',
-        proposedEffectiveDate: addDays(today, 30),
-      });
-      expect(privacy.check).toEqual({ ok: false, reason: 'members_exist' });
-      expect(privacy.decision.status).toBe(409);
-      await cancel(privacy.request).expect(200);
+      // The user API mails the revision notice to the members during the notice period (LB-R10). The
+      // request is cancelled after its check, because the withdrawal test below schedules its own privacy
+      // policy versions.
+      const privacy = await requestPublish(
+        await createDraft('PRIVACY_POLICY', {
+          noticeClass: 'SIGNIFICANT',
+          proposedEffectiveDate: addDays(today, 30),
+        }),
+      );
+      expect((await detailOf(privacy)).check).toEqual({ ok: true });
+      await cancel(privacy).expect(200);
+      // The reconsent gate holds back a member who owes reconsent until they consent (LB-R11).
       const significant = await publish('PERSONAL_DATA_COLLECTION_USE_CONSENT', {
         noticeClass: 'SIGNIFICANT',
         consentRequired: true,
         proposedEffectiveDate: addDays(today, 30),
       });
-      expect(significant.check).toEqual({ ok: false, reason: 'members_exist' });
-      expect(significant.decision.status).toBe(409);
-      await cancel(significant.request).expect(200);
-      const reconsent = await publish('PERSONAL_DATA_COLLECTION_USE_CONSENT', {
-        consentRequired: true,
-        proposedEffectiveDate: addDays(today, 7),
-      });
-      expect(reconsent.check).toEqual({ ok: false, reason: 'members_exist' });
-      expect(reconsent.decision.status).toBe(409);
-      await cancel(reconsent.request).expect(200);
-      const general = await publish('PERSONAL_DATA_COLLECTION_USE_CONSENT', {
-        proposedEffectiveDate: addDays(today, 7),
-      });
-      expect(general.decision.status).toBe(200);
+      expect(significant.check).toEqual({ ok: true });
+      expect(significant.decision.status).toBe(200);
     } finally {
-      await sandbox.admin.query(`DELETE FROM ${sandbox.table('User')} WHERE "id" = $1`, [userId]);
+      await sandbox.admin.query(`DELETE FROM ${sandbox.table('UserAccount')} WHERE "id" = $1`, [
+        userId,
+      ]);
     }
   });
 

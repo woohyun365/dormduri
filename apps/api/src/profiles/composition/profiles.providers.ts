@@ -19,6 +19,7 @@ import {
 } from '../../seasons/ports/season-context.port.js';
 import { ProfilesService } from '../application/profiles.service.js';
 import { PROFILE_PUBLIC_TARGET_READER_PORT } from '../contracts/profile-public-target-reader.port.js';
+import { CurrentUserService } from '../current-user/current-user.service.js';
 import { createPublicProfileTargetMaterializer } from '../targets/public-profile-target.materializer.js';
 
 export const PROFILE_PUBLIC_TARGET_READER_PROVIDER: Provider = {
@@ -51,5 +52,6 @@ export const PROFILE_PUBLIC_TARGET_READER_PROVIDER: Provider = {
 
 export const PROFILES_PROVIDERS: Provider[] = [
   ProfilesService,
+  CurrentUserService,
   PROFILE_PUBLIC_TARGET_READER_PROVIDER,
 ];

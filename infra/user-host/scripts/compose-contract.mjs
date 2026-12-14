@@ -47,6 +47,21 @@ export const API_TRANSIT = Object.freeze({
   ipRange: '10.217.11.8/29',
   gateway: '10.217.11.1',
 });
+// API의 HTTP forwarding trust(#1137). hop 수로 믿지 않고, 켜면 ingress private listener가 API transit에서 받는 동적 주소
+// 범위 하나만 믿는다(API 자신·obs-gateway도 그 범위지만 X-Forwarded-For를 만들지 않거나 비운다). 켜는 것은 가입·로그인을 여는
+// 승격이 실제 target 증거와 함께 한다(docs/architecture/platform/production-runtime-topology.md). 그 전에는 빈 값이다.
+export function apiForwardingTrustProblems(environment = {}) {
+  const problems = [];
+  const hops = environment.HTTP_TRUST_PROXY_HOPS;
+  if (hops !== undefined && hops !== '0')
+    problems.push(`api: HTTP_TRUST_PROXY_HOPS is ${hops}; forwarding trust never counts hops`);
+  const cidrs = environment.HTTP_TRUST_PROXY_CIDRS ?? '';
+  if (cidrs !== '' && cidrs !== API_TRANSIT.ipRange)
+    problems.push(
+      `api: HTTP_TRUST_PROXY_CIDRS trusts ${cidrs}, not only the ingress range ${API_TRANSIT.ipRange}`,
+    );
+  return problems;
+}
 // Docker 기본 주소 pool(172.17~31.0.0/16, 192.168.0.0/16)과 AWS 기본 VPC(default VPC·Lightsail VPC 대역)를 덮는 범위. transit이
 // 여기와 겹치면 RDS·Lightsail 경로가 bridge로 잘못 가거나 다른 docker network와 부딪친다(D-AB11).
 export const TRANSIT_RESERVED_RANGES = Object.freeze(['172.16.0.0/12', '192.168.0.0/16']);
@@ -586,6 +601,7 @@ export function checkUserHostBundleCompose(config, expectedEnvironment, pins = {
   if (!api.healthcheck?.test?.some?.((part) => String(part).includes('healthcheck.sh')))
     problems.push('api: healthcheck does not run the readiness probe');
   const environment = api.environment ?? {};
+  problems.push(...apiForwardingTrustProblems(environment));
   for (const [key, value] of Object.entries(expectedEnvironment ?? {})) {
     if (environment[key] !== value)
       problems.push(`api: env ${key} differs from the Lightsail example`);

@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, UnauthorizedException, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AUTH_CAPABILITIES } from './auth-capability.js';
-import { OptionalAuth, Public, RequireCapability } from './auth-access.decorator.js';
+import {
+  AllowPendingReconsent,
+  AllowSyntheticAccount,
+  OptionalAuth,
+  Public,
+  RequireCapability,
+} from './auth-access.decorator.js';
 import { CurrentUser } from './authenticated-user.decorator.js';
 import type { AuthenticatedRequest } from '../application/auth-actor-context.types.js';
 import { AuthenticatedUserGuard } from './authenticated-user.guard.js';
@@ -27,13 +33,45 @@ class GuardFixtureController {
     return 'capability';
   }
 
-  @RequireCapability('admin:security-event:read')
-  futureAdminRoute(this: void) {
-    return 'future-admin';
-  }
-
   currentUserRoute(this: void, @CurrentUser() _authUser: unknown) {
     return 'current-user';
+  }
+
+  @AllowPendingReconsent()
+  reconsentAllowedRoute(this: void) {
+    return 'reconsent-allowed';
+  }
+
+  @OptionalAuth()
+  @AllowPendingReconsent()
+  optionalReconsentAllowedRoute(this: void) {
+    return 'optional-reconsent-allowed';
+  }
+
+  @AllowSyntheticAccount()
+  syntheticAllowedRoute(this: void) {
+    return 'synthetic-allowed';
+  }
+
+  @AllowSyntheticAccount()
+  @AllowPendingReconsent()
+  syntheticReconsentAllowedRoute(this: void) {
+    return 'synthetic-reconsent-allowed';
+  }
+}
+
+@AllowSyntheticAccount()
+class SyntheticAllowedFixtureController {
+  classAllowedRoute(this: void) {
+    return 'class-synthetic-allowed';
+  }
+}
+
+@RequireCapability()
+@AllowPendingReconsent()
+class ReconsentAllowedFixtureController {
+  classAllowedRoute(this: void) {
+    return 'class-allowed';
   }
 }
 
@@ -43,9 +81,9 @@ class PublicByDefaultFixtureController {
     return 'class-public';
   }
 
-  @RequireCapability('admin:operations:health:read')
-  operationsHealthRoute(this: void) {
-    return 'ops-health';
+  @RequireCapability(AUTH_CAPABILITIES.USER_READ_SELF)
+  capabilityRoute(this: void) {
+    return 'capability';
   }
 }
 
@@ -94,6 +132,7 @@ describe('AuthenticatedUserGuard access metadata', () => {
     sessionId: 'session-1',
     gender: 'M' as const,
     campus: 'CHUNCHEON' as const,
+    accountKind: 'MEMBER' as const,
     capabilities: [
       AUTH_CAPABILITIES.USER_READ_SELF,
       AUTH_CAPABILITIES.USER_UPDATE_SELF,
@@ -186,36 +225,179 @@ describe('AuthenticatedUserGuard access metadata', () => {
     expect(request).toHaveProperty('authUser', actorContext);
   });
 
-  it('class-level @Public health controller에서도 method-level capability route는 protected로 override된다', async () => {
-    authSessionService.resolveCurrentUserContext.mockResolvedValue({
-      ...actorContext,
-      capabilities: ['admin:operations:health:read'],
-    });
-    const request = { headers: { authorization: 'Bearer ops-token' } };
-
+  it('class-level @Public controller의 표시 없는 route는 auth resolution 없이 통과한다', async () => {
     await expect(
-      guard.canActivate(makePublicByDefaultExecutionContext('operationsHealthRoute', request)),
+      guard.canActivate(makePublicByDefaultExecutionContext('publicRoute')),
     ).resolves.toBe(true);
 
-    expect(authSessionService.resolveCurrentUserContext).toHaveBeenCalledWith('ops-token');
+    expect(authSessionService.resolveCurrentUserContext).not.toHaveBeenCalled();
+  });
+
+  it('class-level @Public controller에서도 method-level capability route는 protected로 override된다', async () => {
+    authSessionService.resolveCurrentUserContext.mockResolvedValue({
+      ...actorContext,
+      capabilities: [AUTH_CAPABILITIES.USER_READ_SELF],
+    });
+    const request = { headers: { authorization: 'Bearer capability-token' } };
+
+    await expect(
+      guard.canActivate(makePublicByDefaultExecutionContext('capabilityRoute', request)),
+    ).resolves.toBe(true);
+
+    expect(authSessionService.resolveCurrentUserContext).toHaveBeenCalledWith('capability-token');
     expect(request).toHaveProperty(
       'authUser',
-      expect.objectContaining({ capabilities: ['admin:operations:health:read'] }),
+      expect.objectContaining({ capabilities: [AUTH_CAPABILITIES.USER_READ_SELF] }),
     );
   });
 
-  it('future admin capability naming은 구현 없이 metadata로만 표현할 수 있다', () => {
-    const handler = Object.getOwnPropertyDescriptor(
-      GuardFixtureController.prototype,
-      'futureAdminRoute',
-    )?.value as object | undefined;
-    expect(handler).toBeDefined();
-    if (!handler) {
-      throw new Error('Expected futureAdminRoute handler');
+  describe('reconsent gate', () => {
+    const pending = { ...actorContext, reconsentRequired: true };
+    const withToken = () => ({ headers: { authorization: 'Bearer opaque-token' } });
+
+    async function refusal(promise: Promise<boolean>) {
+      const error: unknown = await promise.then(
+        () => null,
+        (rejected: unknown) => rejected,
+      );
+      expect(error).toBeInstanceOf(ForbiddenException);
+      return (error as ForbiddenException).getResponse();
     }
 
-    expect(Reflect.getMetadata('auth:required-capabilities', handler)).toEqual([
-      'admin:security-event:read',
-    ]);
+    it('refuses a member who owes reconsent on a route without the reconsent mark', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(pending);
+
+      for (const handler of ['protectedRoute', 'updateSelfRoute', 'optionalRoute'] as const) {
+        const request = withToken();
+        await expect(
+          refusal(guard.canActivate(makeExecutionContext(handler, request))),
+        ).resolves.toMatchObject({ code: 'AUTH_RECONSENT_REQUIRED' });
+        expect(request).not.toHaveProperty('authUser');
+      }
+    });
+
+    it('lets that member through the routes marked for reconsent, on the handler or the class', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(pending);
+
+      for (const handler of ['reconsentAllowedRoute', 'optionalReconsentAllowedRoute'] as const) {
+        const request = withToken();
+        await expect(guard.canActivate(makeExecutionContext(handler, request))).resolves.toBe(true);
+        expect(request).toHaveProperty('authUser', pending);
+      }
+      const classRequest = withToken() as AuthenticatedRequest;
+      await expect(
+        guard.canActivate({
+          getClass: () => ReconsentAllowedFixtureController,
+          getHandler: () => ReconsentAllowedFixtureController.prototype.classAllowedRoute,
+          switchToHttp: () => ({ getRequest: () => classRequest }),
+        } as unknown as ExecutionContext),
+      ).resolves.toBe(true);
+    });
+
+    it('lets a member who owes nothing through every route and leaves public routes outside the gate', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue({
+        ...actorContext,
+        reconsentRequired: false,
+      });
+      await expect(
+        guard.canActivate(makeExecutionContext('protectedRoute', withToken())),
+      ).resolves.toBe(true);
+
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(pending);
+      await expect(
+        guard.canActivate(makeExecutionContext('publicRoute', withToken())),
+      ).resolves.toBe(true);
+      expect(authSessionService.resolveCurrentUserContext).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('synthetic account gate', () => {
+    const withToken = () => ({ headers: { authorization: 'Bearer opaque-token' } });
+
+    async function refusal(promise: Promise<boolean>) {
+      const error: unknown = await promise.then(
+        () => null,
+        (rejected: unknown) => rejected,
+      );
+      expect(error).toBeInstanceOf(ForbiddenException);
+      return (error as ForbiddenException).getResponse();
+    }
+
+    it.each(['SYNTHETIC_UNATTENDED', 'SYNTHETIC_OWNER_CHECK'] as const)(
+      'refuses a %s account on routes without the synthetic mark',
+      async (accountKind) => {
+        authSessionService.resolveCurrentUserContext.mockResolvedValue({
+          ...actorContext,
+          accountKind,
+        });
+
+        for (const handler of ['protectedRoute', 'updateSelfRoute', 'optionalRoute'] as const) {
+          const request = withToken();
+          await expect(
+            refusal(guard.canActivate(makeExecutionContext(handler, request))),
+          ).resolves.toMatchObject({ code: 'AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED' });
+          expect(request).not.toHaveProperty('authUser');
+        }
+      },
+    );
+
+    it('refuses an actor whose account kind is missing, so the gate fails closed', async () => {
+      const withoutKind: Partial<typeof actorContext> = { ...actorContext };
+      delete withoutKind.accountKind;
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(withoutKind);
+
+      await expect(
+        refusal(guard.canActivate(makeExecutionContext('protectedRoute', withToken()))),
+      ).resolves.toMatchObject({ code: 'AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED' });
+    });
+
+    it('lets a synthetic account through the routes marked on the handler or the class', async () => {
+      const synthetic = { ...actorContext, accountKind: 'SYNTHETIC_OWNER_CHECK' as const };
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(synthetic);
+
+      const request = withToken();
+      await expect(
+        guard.canActivate(makeExecutionContext('syntheticAllowedRoute', request)),
+      ).resolves.toBe(true);
+      expect(request).toHaveProperty('authUser', synthetic);
+
+      const classRequest = withToken() as AuthenticatedRequest;
+      await expect(
+        guard.canActivate({
+          getClass: () => SyntheticAllowedFixtureController,
+          getHandler: () => SyntheticAllowedFixtureController.prototype.classAllowedRoute,
+          switchToHttp: () => ({ getRequest: () => classRequest }),
+        } as unknown as ExecutionContext),
+      ).resolves.toBe(true);
+    });
+
+    it('checks the synthetic mark before the reconsent gate and keeps the reconsent gate on marked routes', async () => {
+      const pendingSynthetic = {
+        ...actorContext,
+        accountKind: 'SYNTHETIC_UNATTENDED' as const,
+        reconsentRequired: true,
+      };
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(pendingSynthetic);
+
+      await expect(
+        refusal(guard.canActivate(makeExecutionContext('reconsentAllowedRoute', withToken()))),
+      ).resolves.toMatchObject({ code: 'AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED' });
+      await expect(
+        refusal(guard.canActivate(makeExecutionContext('syntheticAllowedRoute', withToken()))),
+      ).resolves.toMatchObject({ code: 'AUTH_RECONSENT_REQUIRED' });
+      await expect(
+        guard.canActivate(makeExecutionContext('syntheticReconsentAllowedRoute', withToken())),
+      ).resolves.toBe(true);
+    });
+
+    it('lets a member through routes with or without the synthetic mark', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(actorContext);
+
+      for (const handler of ['protectedRoute', 'syntheticAllowedRoute'] as const) {
+        await expect(guard.canActivate(makeExecutionContext(handler, withToken()))).resolves.toBe(
+          true,
+        );
+      }
+    });
   });
 });

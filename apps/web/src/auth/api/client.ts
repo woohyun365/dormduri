@@ -5,20 +5,19 @@ import type {
   SignupNicknameValidationRequest,
   SignupRequest,
   VerificationCodeRequest,
-} from '@repo/shared/auth/contract';
-import { validateKnuEmailFormat, validatePasswordStructure } from '@repo/shared/auth/policy';
-import type {
   DevAuthUsersResponse,
   LoginResponse,
   ResetPasswordResponse,
   SignupNicknameValidationResponse,
   SignupResponse,
   VerifyCodeResponse,
-} from '@repo/shared/auth/response';
+} from '@repo/account-contract';
 import {
+  validateKnuEmailFormat,
+  validatePasswordStructure,
   browserSessionResolutionSchema,
   type BrowserSessionResolution,
-} from '@repo/shared/auth/session';
+} from '@repo/account-contract';
 import {
   AUTH_SESSION_STALE_RETRY_HEADER,
   AUTH_SESSION_STALE_RETRY_MAX_MILLISECONDS,
@@ -32,7 +31,7 @@ import {
   resolveRetryAfterSeconds,
   SERVER_ERROR_MESSAGE,
 } from './error-mapper';
-import { postJson, requestJson } from './request-json';
+import { requestJson } from './request-json';
 
 export const authApi = {
   login: async (
@@ -56,7 +55,7 @@ export const authApi = {
     );
 
     if (status >= 400 || data.success !== true) {
-      const seconds = resolveRetryAfterSeconds(data, retryAfterSeconds);
+      const seconds = resolveRetryAfterSeconds(status, data, retryAfterSeconds);
       return {
         ...data,
         success: false,
@@ -101,13 +100,31 @@ export const authApi = {
       };
     }
 
-    return postJson<SignupResponse>('/api/auth/signup', data);
+    const {
+      status,
+      data: response,
+      retryAfterSeconds,
+    } = await requestJson<SignupResponse>('/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (response.success === true) return response;
+
+    // The screen says what happened from the code; the wait may come in the body or only in the header.
+    const seconds = resolveRetryAfterSeconds(status, response, retryAfterSeconds);
+    return {
+      ...response,
+      success: false,
+      ...(seconds !== undefined && response.retryAfterSeconds === undefined
+        ? { retryAfterSeconds: seconds }
+        : {}),
+    };
   },
 
   resetPassword: async (
     email: EmailRequest['email'],
     newPassword: ResetPasswordRequest['newPassword'],
-    signal?: AbortSignal,
   ): Promise<ResetPasswordResponse> => {
     const passwordErr = validatePasswordStructure(newPassword, email);
     if (passwordErr) {
@@ -122,12 +139,11 @@ export const authApi = {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ newPassword }),
-        signal,
       },
     );
 
     if (status >= 400 || data.success !== true) {
-      const seconds = resolveRetryAfterSeconds(data, retryAfterSeconds);
+      const seconds = resolveRetryAfterSeconds(status, data, retryAfterSeconds);
       return {
         ...data,
         success: false,
@@ -146,9 +162,8 @@ export const authApi = {
   verifyResetCode: (
     email: VerificationCodeRequest['email'],
     code: VerificationCodeRequest['code'],
-    signal?: AbortSignal,
   ): Promise<VerifyCodeResponse> => {
-    return verifyCode('/api/auth/verify-reset-code', email, code, signal);
+    return verifyCode('/api/auth/verify-reset-code', email, code);
   },
 
   resolveSession: async (signal?: AbortSignal): Promise<BrowserSessionResolution> => {
@@ -182,8 +197,15 @@ export const authApi = {
     return data;
   },
 
-  logout: async (): Promise<void> => {
-    await postJson<{ success: boolean }>('/api/auth/logout', {});
+  // False for an HTTP failure or a body that is not the BFF's success: the session may still be open, so the
+  // caller must not tell the member they are logged out.
+  logout: async (): Promise<{ success: boolean }> => {
+    const { status, data } = await requestJson<{ success?: boolean }>('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    return { success: status < 400 && data.success === true };
   },
 
   sendSignupCode: async (email: EmailRequest['email']): Promise<AuthCodeRequestResult> => {
@@ -195,16 +217,13 @@ export const authApi = {
     return sendCode('/api/auth/send-signup-code', email);
   },
 
-  sendResetCode: async (
-    email: EmailRequest['email'],
-    signal?: AbortSignal,
-  ): Promise<AuthCodeRequestResult> => {
+  sendResetCode: async (email: EmailRequest['email']): Promise<AuthCodeRequestResult> => {
     const formatError = validateKnuEmailFormat(email);
     if (formatError) {
       return { success: false, error: formatError };
     }
 
-    return sendCode('/api/auth/send-reset-code', email, signal);
+    return sendCode('/api/auth/send-reset-code', email);
   },
 };
 
@@ -257,7 +276,6 @@ function waitForSessionRetry(milliseconds: number, signal?: AbortSignal): Promis
 async function sendCode(
   path: '/api/auth/send-signup-code' | '/api/auth/send-reset-code',
   email: EmailRequest['email'],
-  signal?: AbortSignal,
 ): Promise<AuthCodeRequestResult> {
   const { status, data, retryAfterSeconds } = await requestJson<AuthClientErrorBody>(path, {
     method: 'POST',
@@ -265,11 +283,10 @@ async function sendCode(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ email }),
-    signal,
   });
 
   if (status >= 400 || data.success !== true) {
-    const seconds = resolveRetryAfterSeconds(data, retryAfterSeconds);
+    const seconds = resolveRetryAfterSeconds(status, data, retryAfterSeconds);
     return {
       success: false,
       error: mapAuthRequestError(status, data, retryAfterSeconds),
@@ -284,7 +301,6 @@ async function verifyCode(
   path: '/api/auth/verify-email-code' | '/api/auth/verify-reset-code',
   email: VerificationCodeRequest['email'],
   code: VerificationCodeRequest['code'],
-  signal?: AbortSignal,
 ): Promise<VerifyCodeResponse> {
   const { status, data, retryAfterSeconds } = await requestJson<VerifyCodeResponse>(path, {
     method: 'POST',
@@ -292,11 +308,10 @@ async function verifyCode(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ email, code }),
-    signal,
   });
 
   if (status >= 400) {
-    const seconds = resolveRetryAfterSeconds(data, retryAfterSeconds);
+    const seconds = resolveRetryAfterSeconds(status, data, retryAfterSeconds);
     return {
       ...data,
       success: false,

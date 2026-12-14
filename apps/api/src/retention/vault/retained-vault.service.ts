@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { Prisma } from '@repo/database/client';
+import type { Prisma } from '@repo/database/client';
 import type {
   RetainedVaultObjectTarget,
   RetainedVaultSubjectRole,
@@ -19,6 +19,7 @@ import {
   type RetainedVaultOwnerOptions,
   type RetentionVaultKeyPurpose,
 } from './retained-vault-keyring.js';
+import { placeRetentionHoldTx } from './retention-holds.js';
 
 export type { RetainedVaultOwnerOptions } from './retained-vault-keyring.js';
 
@@ -37,9 +38,11 @@ export interface RetainVaultPayloadInput<TPayload> {
   aad: string;
   retainedAt: Date;
   metadata?: Record<string, unknown> | null;
-  retentionCaseId?: string | null;
-  holdReason?: RetentionCaseReason | null;
-  holdUntil?: Date | null;
+  /** Every vault object is held by a retention case; disposeAfter follows its holds. */
+  retentionCaseId: string;
+  holdReason: RetentionCaseReason;
+  /** null: no end until the hold is released. */
+  holdUntil: Date | null;
 }
 
 export interface RetainVaultPayloadResult {
@@ -71,10 +74,6 @@ export interface RetainedVaultDisclosure<TPayload> {
   disclosedAt: Date;
 }
 
-export interface RetainedVaultDisposalResult {
-  processedCount: number;
-}
-
 export async function retainVaultPayloadTx<TPayload>(
   tx: Prisma.TransactionClient,
   input: RetainVaultPayloadInput<TPayload>,
@@ -86,14 +85,11 @@ export async function retainVaultPayloadTx<TPayload>(
       sourceId: input.sourceId,
       subjectRole: input.subjectRole,
     },
-    select: { id: true, state: true },
+    select: { id: true },
   });
 
   if (existing) {
-    if (existing.state === 'DISPOSED') {
-      throw new Error('[retained-vault-owner] disposed vault object cannot be retained again');
-    }
-    await maybeUpsertHold(tx, existing.id, input);
+    await placeVaultObjectHold(tx, existing.id, input);
     return { id: existing.id, created: false };
   }
 
@@ -129,13 +125,12 @@ export async function retainVaultPayloadTx<TPayload>(
     select: { id: true },
   });
 
-  await maybeUpsertHold(tx, created.id, input);
+  await placeVaultObjectHold(tx, created.id, input);
   return { id: created.id, created: true };
 }
 
 export async function discloseRetainedVaultPayload<TPayload>(
-  prisma: Pick<PrismaService, 'retainedVaultObject' | 'retentionAccessLog'> &
-    Partial<Pick<PrismaService, 'retentionReviewJob'>>,
+  prisma: Pick<PrismaService, 'retainedVaultObject' | 'retentionAccessLog'>,
   input: RetainedVaultDisclosureInput<TPayload>,
   options: RetainedVaultOwnerOptions = {},
 ): Promise<RetainedVaultDisclosure<TPayload>> {
@@ -172,11 +167,10 @@ export async function discloseRetainedVaultPayload<TPayload>(
       keyPurpose: true,
       keyVersion: true,
       aad: true,
-      state: true,
-      disposedAt: true,
     },
   });
 
+  // A disposed object is deleted, so it is not found either.
   if (!vaultObject) {
     throw new Error('[retained-vault-owner] retained vault object not found');
   }
@@ -190,17 +184,6 @@ export async function discloseRetainedVaultPayload<TPayload>(
     purpose: input.purpose,
     createdAt: now,
   };
-
-  if (vaultObject.state === 'DISPOSED' || vaultObject.disposedAt) {
-    await createRetentionAccessLog(prisma, {
-      ...logBase,
-      targetType: 'VAULT_OBJECT',
-      vaultTarget: vaultObject.target,
-      result: 'DENIED',
-      disclosedFields: [],
-    });
-    throw new Error('[retained-vault-owner] retained vault object disposed');
-  }
 
   const keyPurpose = parseRetentionVaultKeyPurpose(vaultObject.keyPurpose);
   const cipher = resolveRetentionVaultCipher(options.keyring, keyPurpose);
@@ -253,102 +236,20 @@ export async function discloseRetainedVaultPayload<TPayload>(
   }
 }
 
-export async function disposeDueRetainedVaultObjects(
-  prisma: Pick<PrismaService, 'retainedVaultObject' | 'retentionAccessLog'> &
-    Partial<Pick<PrismaService, 'retentionReviewJob'>>,
-  now: Date,
-  options: { batchSize?: number } = {},
-): Promise<RetainedVaultDisposalResult> {
-  const safeBatchSize = clampRetainedVaultDisposalBatchSize(options.batchSize);
-  const dueObjects = await prisma.retainedVaultObject.findMany({
-    where: {
-      state: 'RETAINED',
-      holds: {
-        some: {},
-        every: {
-          OR: [{ releasedAt: { not: null } }, { holdUntil: { not: null, lte: now } }],
-        },
-      },
-    },
-    select: { id: true, target: true, subjectRetainedIdentityId: true },
-    orderBy: [{ retainedAt: 'asc' }, { id: 'asc' }],
-    take: safeBatchSize,
-  });
-
-  let processedCount = 0;
-  for (const object of dueObjects) {
-    const updateResult = await prisma.retainedVaultObject.updateMany({
-      where: { id: object.id, state: 'RETAINED' },
-      data: {
-        encryptedPayload: Prisma.JsonNull,
-        payloadDigest: null,
-        keyVersion: null,
-        state: 'DISPOSED',
-        disposedAt: now,
-        disposalReason: 'RETENTION_HOLD_EXPIRED',
-      },
-    });
-    if (updateResult.count === 0) {
-      continue;
-    }
-    await createRetentionAccessLog(prisma, {
-      targetType: 'VAULT_OBJECT',
-      retainedVaultObjectId: object.id,
-      retainedIdentityId: object.subjectRetainedIdentityId,
-      vaultTarget: object.target,
-      accessedBy: 'SYSTEM',
-      accessReason: 'RETENTION_EXPIRY_REVIEW',
-      approvalReference: 'SYSTEM_RETENTION_EXPIRY',
-      purpose: '보존 기간 만료에 따른 retained vault payload 폐기',
-      result: 'DISPOSED',
-      disclosedFields: [],
-      createdAt: now,
-    });
-    processedCount += 1;
-  }
-
-  return { processedCount };
-}
-
-const DEFAULT_RETAINED_VAULT_DISPOSAL_BATCH_SIZE = 100;
-const MAX_RETAINED_VAULT_DISPOSAL_BATCH_SIZE = 500;
-
-export function clampRetainedVaultDisposalBatchSize(batchSize?: number) {
-  const requested = batchSize ?? DEFAULT_RETAINED_VAULT_DISPOSAL_BATCH_SIZE;
-  return Math.max(1, Math.min(requested, MAX_RETAINED_VAULT_DISPOSAL_BATCH_SIZE));
-}
-
 export function hmacPayloadDigest(cipher: RetentionCipher, payload: unknown) {
   return createHmac('sha256', cipher.key).update(stableStringify(payload)).digest('hex');
 }
 
-async function maybeUpsertHold<TPayload>(
+function placeVaultObjectHold<TPayload>(
   tx: Prisma.TransactionClient,
   retainedVaultObjectId: string,
   input: RetainVaultPayloadInput<TPayload>,
 ) {
-  if (!input.retentionCaseId || !input.holdReason) {
-    return;
-  }
-
-  await tx.retainedVaultObjectHold.upsert({
-    where: {
-      retainedVaultObjectId_retentionCaseId: {
-        retainedVaultObjectId,
-        retentionCaseId: input.retentionCaseId,
-      },
-    },
-    update: {
-      holdUntil: input.holdUntil ?? undefined,
-      releasedAt: null,
-      releaseReason: null,
-    },
-    create: {
-      retainedVaultObjectId,
-      retentionCaseId: input.retentionCaseId,
-      holdReason: input.holdReason,
-      holdUntil: input.holdUntil ?? undefined,
-    },
+  return placeRetentionHoldTx(tx, {
+    subject: { kind: 'retained-vault-object', id: retainedVaultObjectId },
+    retentionCaseId: input.retentionCaseId,
+    holdReason: input.holdReason,
+    holdUntil: input.holdUntil,
   });
 }
 

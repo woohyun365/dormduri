@@ -437,7 +437,7 @@ function checkIgnoredInCleanClone(paths) {
 test('local workspace roots ignore content and keep only guidance files for clean clones', () => {
   const ignored = [
     '.artifacts/plans/umbrella/bounded/result.json',
-    '.artifacts/tools/claude-native/task/task.json',
+    '.artifacts/state/claude-native/task/task.json',
     '.artifacts/references/source/page.png',
     '.local-docs/analysis.md',
     '.plans/root-plan.md',
@@ -498,13 +498,14 @@ test('tracked files do not point to renamed local workspace roots', () => {
 test('the local artifact guide describes the shared layout', () => {
   const guide = readFileSync(resolve(repoRoot, '.artifacts/README.md'), 'utf8');
 
+  // Plan evidence lives in the plan unit; the workspace layout manifest owns the location model the guide points to.
   for (const pattern of [
-    /plans\/<umbrella Plan ID>\/<bounded Plan ID>\//u,
     /tools\/<kind>\//u,
+    /state\/<kind>\//u,
     /references\/<source>\//u,
     /KNU_ARTIFACTS_DIR/u,
     /<archive>/u,
-    /\.plans\/supporting\//u,
+    /workspace-layout\.md#위치-모델/u,
   ])
     assert.match(guide, pattern);
   assert.doesNotMatch(guide, /figma/iu);

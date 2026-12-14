@@ -174,9 +174,10 @@ function buildPairKey(participantAId, participantBId) {
 async function findSeedUser(client, email) {
   const result = await client.query(
     `
-      SELECT id, gender, campus
-      FROM "User"
-      WHERE "emailNormalized" = $1
+      SELECT account.id, basics.gender, basics.campus
+      FROM "UserAccount" AS account
+      JOIN "UserProfileBasics" AS basics ON basics."userId" = account.id
+      WHERE account."emailNormalized" = $1
       LIMIT 1
     `,
     [normalizeEmail(email)],

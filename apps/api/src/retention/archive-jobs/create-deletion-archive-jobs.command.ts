@@ -1,8 +1,7 @@
 import type { Prisma } from '@repo/database/client';
 import type { ArchiveJobStatus, ArchiveJobTarget } from '@repo/database/enums';
-import { addDays, buildArchiveJobPayload } from './archive-job.payload.js';
+import { buildArchiveJobPayload } from './archive-job.payload.js';
 import {
-  CHAT_MESSAGE_IDENTITY_REVIEW_AFTER_DAYS,
   DEFAULT_ARCHIVE_JOB_MAX_ATTEMPTS,
   type DeletionArchiveJobInput,
 } from './archive-job.types.js';
@@ -82,6 +81,13 @@ export async function createDeletionArchiveJobsTx(
       userId: input.userId,
       deletedAt: input.deletedAt,
     }),
+    buildArchiveJob({
+      target: 'AUTH_SECURITY_RECORD',
+      retainedIdentityId: input.retainedIdentityId,
+      userId: input.userId,
+      deletedAt: input.deletedAt,
+      payload: { authSubjectKey: input.authSubjectKey },
+    }),
   ];
 
   for (const history of seasonProfileHistories) {
@@ -122,10 +128,6 @@ export async function createDeletionArchiveJobsTx(
         status: thread.status === 'ARCHIVED' ? 'PENDING' : 'WAITING_CONDITION',
         payload: {
           retentionMode: 'CHAT_THREAD_ARCHIVE',
-          identityReviewAfter: addDays(
-            input.deletedAt,
-            CHAT_MESSAGE_IDENTITY_REVIEW_AFTER_DAYS,
-          ).toISOString(),
           waitingFor: thread.status === 'ARCHIVED' ? undefined : 'THREAD_ARCHIVED',
         },
       }),

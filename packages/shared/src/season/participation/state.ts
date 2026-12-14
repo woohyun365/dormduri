@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { dormitorySelectionStateSchema } from '../../dormitory/enums.js';
-import { participationIntentSchema } from '../../user/primitives.js';
+import { participationIntentSchema } from '@repo/account-contract';
 
 export const seasonProfileStateSchema = z.enum([
   'NONE',

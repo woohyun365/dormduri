@@ -54,7 +54,7 @@ describe('timestamp field integration', () => {
     await seedBaseSeasonFixtures(prisma);
   });
 
-  it('Prisma mutation은 User.updatedAt을 갱신한다', async () => {
+  it('Prisma mutation은 UserAccount.updatedAt을 갱신한다', async () => {
     await seedRegisteredAssignedParticipant(prisma, {
       userId: 'user-a',
       participantId: 'participant-a',
@@ -62,15 +62,15 @@ describe('timestamp field integration', () => {
       nickname: '유저가',
     });
 
-    const before = await prisma.user.findUniqueOrThrow({ where: { id: 'user-a' } });
+    const before = await prisma.userAccount.findUniqueOrThrow({ where: { id: 'user-a' } });
     await waitMs(10);
-    await prisma.user.update({
+    await prisma.userAccount.update({
       where: { id: 'user-a' },
       data: {
         email: 'prisma-update@kangwon.ac.kr',
       },
     });
-    const after = await prisma.user.findUniqueOrThrow({ where: { id: 'user-a' } });
+    const after = await prisma.userAccount.findUniqueOrThrow({ where: { id: 'user-a' } });
 
     expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
   });

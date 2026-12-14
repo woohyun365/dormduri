@@ -14,15 +14,14 @@ export async function seedRegisteredAssignedParticipant(
   const databaseNow = await prisma.getDatabaseNow();
   const verifiedAt = new Date(databaseNow.getTime() - 24 * 60 * 60 * 1_000);
 
-  await prisma.user.create({
+  await prisma.userAccount.create({
     data: {
       id: input.userId,
       email: input.email,
       emailNormalized: input.email.toLowerCase(),
-      passwordHash: 'integration-password-hash',
-      gender: 'M',
-      campus: 'CHUNCHEON',
       emailVerifiedAt: verifiedAt,
+      passwordCredential: { create: { passwordHash: 'integration-password-hash' } },
+      profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
     },
   });
 

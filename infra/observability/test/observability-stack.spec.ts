@@ -81,8 +81,9 @@ describe('observability stack', () => {
     for (const metric of [
       'api_http_requests_total',
       'api_http_request_duration_seconds',
-      'api_auth_cleanup_failures_total',
+      'api_background_job_task_failures_total',
       'api_retention_backlog_total',
+      'api_retention_task_overdue_seconds',
       'api_prisma_pool_connections',
     ]) {
       expect(text).toContain(metric);

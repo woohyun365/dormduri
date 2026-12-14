@@ -135,15 +135,14 @@ describe('legal reconsent integration', () => {
       }
     });
     for (const userId of MEMBERS) {
-      await suite.prisma.user.create({
+      await suite.prisma.userAccount.create({
         data: {
           id: userId,
           email: `${userId}@kangwon.ac.kr`,
           emailNormalized: `${userId}@kangwon.ac.kr`,
-          passwordHash: 'integration-password-hash',
-          gender: 'M',
-          campus: 'CHUNCHEON',
           emailVerifiedAt: databaseNow,
+          passwordCredential: { create: { passwordHash: 'integration-password-hash' } },
+          profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
         },
       });
       // Signup agreed to the first terms of service, before the revision that asks again.

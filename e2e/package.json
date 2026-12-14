@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "playwright test",
-    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter @repo/shared build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/account-*\" --filter @repo/shared build",
     "ci:lint": "eslint",
     "ci:typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "pnpm run ci:prepare && pnpm run ci:lint",

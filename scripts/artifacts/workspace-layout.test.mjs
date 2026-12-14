@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   cpSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -99,8 +100,10 @@ const BINDING_ROOT_FIELDS = [
   'creator',
   'id',
   'kind',
+  'lifecycleDirectories',
   'overridable',
   'path',
+  'protectedRuntime',
   'purpose',
   'retention',
   'reviewInput',
@@ -299,6 +302,303 @@ test('manifest validation rejects consumer fields outside their rules', async ()
   assert.doesNotThrow(() => validateWorkspaceLayout(readManifests()));
 });
 
+// Plan unit directories (OSS-SCAFFOLD P1d): `<plans root>/<Plan ID>/` or `<plans root>/<umbrella>/<bounded>/`, each
+// with plan.md and work/. Host runtime records live in their own state root, below which each runtime kind has a
+// directory.
+const RUNTIME_KINDS = [...HOST_RUNTIME_KINDS, 'edit-sensors'].sort();
+const GUIDE = 'docs/development/agent-workflows/workspace-layout.md';
+
+test('the manifests hold the plan unit shape, the state root and the runtime kind marker', async () => {
+  const { loadWorkspaceLayout } = await layoutModule();
+  const layout = loadWorkspaceLayout();
+  const { core, binding } = layout;
+  const coreRoot = (id) => core.roots.find((root) => root.id === id);
+  const root = (id) => layout.roots.find((entry) => entry.id === id);
+  assert.deepEqual(core.planUnits, {
+    root: 'plans',
+    depth: 2,
+    planFile: 'plan.md',
+    workDirectory: 'work',
+  });
+  assert.equal(coreRoot('plans').children, 'plan-units');
+  assert.equal(coreRoot('state').children, 'state-kinds');
+  assert.equal(root('plans').children, 'plan-units');
+  assert.deepEqual(root('plans').lifecycleDirectories, ['cancelled', 'finished', 'pending']);
+  // What the legacy shape removal deletes: the old evidence root and the supporting plan directory.
+  assert.deepEqual(
+    { roots: binding.transition.roots, planDirectories: binding.transition.planDirectories },
+    { roots: ['artifact-plans'], planDirectories: ['supporting'] },
+  );
+  assert.ok(binding.transition.removedBy, 'the transition names what removes it');
+  assert.deepEqual(
+    [
+      root('state').core,
+      root('state').path,
+      root('state').children,
+      root('state').copy,
+      root('state').creator,
+    ],
+    ['state', '.artifacts/state', 'state-kinds', 'forbidden', ['host-adapter']],
+  );
+  assert.ok(root('artifacts').children.names.includes('state'));
+  // The Codex hook records stay in the protected runtime place a workspace-write child cannot write.
+  assert.equal(root('codex-hook-state').core, undefined);
+  assert.equal(root('codex-hook-state').protectedRuntime, true);
+  assert.deepEqual(
+    [...layout.toolKinds.values()]
+      .filter((kind) => kind.root === 'state')
+      .map((kind) => kind.name)
+      .sort(),
+    RUNTIME_KINDS,
+  );
+  assert.equal(
+    [...layout.toolKinds.values()].filter((kind) => 'root' in kind && kind.root !== 'state').length,
+    0,
+  );
+  for (const id of ['plans', 'artifacts', 'artifact-plans', 'tools', 'state'])
+    assert.equal(root(id).ruleOwner, GUIDE, id);
+});
+
+test('manifest validation rejects a layout without the plan unit shape, the state root or the runtime kind marker', async () => {
+  const { validateWorkspaceLayout } = await layoutModule();
+  const root = (roots, id) => roots.find((entry) => entry.id === id) ?? {};
+  const stateKinds = (binding) => binding.toolKinds.filter((kind) => kind.root === 'state');
+  const mutations = [
+    ['core without the plan unit rule', ({ core }) => delete core.planUnits],
+    [
+      'core plans root without the unit shape',
+      ({ core }) => (root(core.roots, 'plans').children = 'markdown-only'),
+    ],
+    [
+      'core state root without the kind list',
+      ({ core }) => delete root(core.roots, 'state').children,
+    ],
+    ['unit depth zero', ({ core }) => core.planUnits && (core.planUnits.depth = 0)],
+    [
+      'work directory with a slash',
+      ({ core }) => core.planUnits && (core.planUnits.workDirectory = 'work/evidence'),
+    ],
+    [
+      'plan file outside Markdown',
+      ({ core }) => core.planUnits && (core.planUnits.planFile = 'plan.txt'),
+    ],
+    [
+      'binding plans root without the unit shape',
+      ({ binding }) => (root(binding.roots, 'plans').children = 'markdown-only'),
+    ],
+    [
+      'binding without a state root',
+      ({ binding }) => (binding.roots = binding.roots.filter((entry) => entry.id !== 'state')),
+    ],
+    [
+      'state root with the tool kind rule',
+      ({ binding }) => (root(binding.roots, 'state').children = 'tool-kinds'),
+    ],
+    [
+      'no runtime kind marker',
+      ({ binding }) => binding.toolKinds.forEach((kind) => delete kind.root),
+    ],
+    [
+      'runtime kind marker naming the tools root',
+      ({ binding }) => stateKinds(binding).forEach((kind) => (kind.root = 'tools')),
+    ],
+    [
+      'overridable runtime kind',
+      ({ binding }) => stateKinds(binding).forEach((kind) => (kind.overridable = true)),
+    ],
+    [
+      'two binding roots for the core state root',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').core = 'state'),
+    ],
+    [
+      'protected runtime flag other than true',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').protectedRuntime = 'yes'),
+    ],
+    [
+      'work as a lifecycle directory',
+      ({ binding }) => root(binding.roots, 'plans').lifecycleDirectories?.push('work'),
+    ],
+    [
+      'lifecycle directories outside the unit root',
+      ({ binding }) => (root(binding.roots, 'tools').lifecycleDirectories = ['finished']),
+    ],
+    [
+      'work as a transition plan directory',
+      ({ binding }) => binding.transition?.planDirectories.push('work'),
+    ],
+    [
+      'transition root that is no binding root',
+      ({ binding }) => binding.transition?.roots.push('nowhere'),
+    ],
+    [
+      'transition without removedBy',
+      ({ binding }) => binding.transition && delete binding.transition.removedBy,
+    ],
+  ];
+  for (const [name, mutate] of mutations) {
+    const manifests = readManifests();
+    mutate(manifests);
+    assert.throws(
+      () => validateWorkspaceLayout(manifests),
+      /workspace layout manifest is invalid/u,
+      name,
+    );
+  }
+  assert.doesNotThrow(() => validateWorkspaceLayout(readManifests()));
+});
+
+// Each rule names its own error, so a broken rule does not hide behind another error the same layout raises (P1d
+// mutation sweep: the name list, transition, protected runtime and mapped child rules).
+test('manifest validation names the rule a layout breaks', async () => {
+  const { validateWorkspaceLayout } = await layoutModule();
+  const root = (roots, id) => roots.find((entry) => entry.id === id);
+  const lifecycle = 'lifecycleDirectories lists directory names of the plan unit root';
+  const protectedPlace = 'a protected runtime place is an ignored, uncopied root without core';
+  const rows = [
+    [
+      'lifecycle directory that is no name',
+      ({ binding }) => root(binding.roots, 'plans').lifecycleDirectories.push('old/2026'),
+      lifecycle,
+    ],
+    [
+      'lifecycle directory listed twice',
+      ({ binding }) => root(binding.roots, 'plans').lifecycleDirectories.push('finished'),
+      lifecycle,
+    ],
+    [
+      'transition plan directory naming a lifecycle directory',
+      ({ binding }) => binding.transition.planDirectories.push('finished'),
+      'transition planDirectories lists directory names other than',
+    ],
+    [
+      'tracked protected runtime place',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').tracking = 'tracked'),
+      protectedPlace,
+    ],
+    [
+      'copyable protected runtime place',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').copy = 'allowed'),
+      protectedPlace,
+    ],
+    [
+      'protected runtime place with a core root',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').core = 'artifacts'),
+      protectedPlace,
+    ],
+    [
+      'root without core taking a mapped child rule',
+      ({ binding }) => (root(binding.roots, 'codex-hook-state').children = 'plan-units'),
+      'children must match core root',
+    ],
+  ];
+  for (const [name, mutate, message] of rows) {
+    const manifests = readManifests();
+    mutate(manifests);
+    assert.throws(
+      () => validateWorkspaceLayout(manifests),
+      (error) => error.message.includes(message),
+      name,
+    );
+  }
+});
+
+test('a directory below the plans root is a unit, its work directory, a fixed or transition directory, or invalid', async () => {
+  const { loadWorkspaceLayout, planUnitRule, planDirectoryPlace } = await layoutModule();
+  const rule = planUnitRule(loadWorkspaceLayout());
+  assert.deepEqual(rule, {
+    root: '.plans',
+    depth: 2,
+    planFile: 'plan.md',
+    workDirectory: 'work',
+    lifecycleDirectories: ['cancelled', 'finished', 'pending'],
+    transitionDirectories: ['supporting'],
+  });
+  const place = (path) => planDirectoryPlace(path ? path.split('/') : [], rule);
+  // A staging copy keeps the plans root's relative path below plan-drafts/.
+  const staging = `umbrella/bounded/work/p1/plan-drafts/${rule.root}/umbrella/bounded`;
+  const cases = [
+    ['', 'root'],
+    ['finished', 'fixed'],
+    ['finished/a', 'fixed'],
+    ['supporting/umbrella', 'transition'],
+    ['umbrella', 'unit'],
+    ['umbrella/bounded', 'unit'],
+    ['umbrella/work', 'work'],
+    ['umbrella/work/2026-12-07/conductor', 'work'],
+    ['umbrella/bounded/work', 'work'],
+    [staging, 'work'],
+  ];
+  assert.deepEqual(
+    cases.map(([path]) => [path, place(path).place]),
+    cases,
+  );
+  // The unit a work directory belongs to.
+  assert.deepEqual(place('a/b/work/p1/review').unit, ['a', 'b']);
+  assert.deepEqual(place('a/work').unit, ['a']);
+  // `work` is never a unit name, and a unit is at most two levels deep.
+  for (const path of ['work', 'work/a', 'a/b/c', 'a/b/c/work'])
+    assert.equal(place(path).place, 'invalid', path);
+});
+
+// The place the location model gives an old-shape path, and none for a path outside its rules or with an empty or dot
+// segment (P1d mutation sweep: locationModelPath segment guard). Root paths come from the manifest.
+test('the location model place of an old-shape path, and none outside its rules or with an empty or dot segment', async () => {
+  const { loadWorkspaceLayout, locationModelPath, planUnitRule } = await layoutModule();
+  const layout = loadWorkspaceLayout();
+  const tools = rootPath(layout, 'tools');
+  const state = rootPath(layout, 'state');
+  const evidence = rootPath(layout, 'artifact-plans');
+  const { root: plans, workDirectory: work } = planUnitRule(layout);
+  const cases = [
+    [`${tools}/claude-native/t/task.json`, `${state}/claude-native/t/task.json`],
+    [`${tools}/evidence-selector/x.json`, null],
+    [`${evidence}/u/b/p1/r.md`, `${plans}/u/b/${work}/p1/r.md`],
+    [`${evidence}/u/u/2026-12-07/n.md`, `${plans}/u/${work}/2026-12-07/n.md`],
+    [`${evidence}/u/b`, null],
+    ['docs/x.md', null],
+    [42, null],
+  ];
+  for (const [path, expected] of cases)
+    assert.equal(locationModelPath(path, layout), expected, String(path));
+  for (const path of [
+    `${tools}/claude-native//t`,
+    `${tools}/claude-native/./t`,
+    `${tools}/claude-native/../t`,
+    `${evidence}/u//b/r.md`,
+    `${evidence}/u/b/./r.md`,
+    `${evidence}/u/b/../r.md`,
+  ])
+    assert.equal(locationModelPath(path, layout), null, path);
+});
+
+// The work directory is given only for a clean path below the plans root (P1d mutation sweep: unitWorkDirectory guards).
+test('the unit work directory is given only for a clean repository-relative path below the plans root', async () => {
+  const { loadWorkspaceLayout, planUnitRule, unitWorkDirectory } = await layoutModule();
+  const rule = planUnitRule(loadWorkspaceLayout());
+  const work = (path) => unitWorkDirectory(path, rule);
+  assert.equal(
+    work(`${rule.root}/umbrella/bounded/work/p1/r.json`),
+    `${rule.root}/umbrella/bounded/work`,
+  );
+  assert.equal(work(`${rule.root}/umbrella/work/`), `${rule.root}/umbrella/work`);
+  // Outside the plans root, also when what follows a prefix of the root's length reads as a unit work path.
+  for (const path of [
+    `${'x'.repeat(rule.root.length)}/umbrella/work/r.json`,
+    'umbrella/work/r.json',
+    42,
+    undefined,
+  ])
+    assert.equal(work(path), null, String(path));
+  for (const path of [
+    `${rule.root}/umbrella//work/r.json`,
+    `${rule.root}/umbrella/./work/r.json`,
+    `${rule.root}/umbrella/../umbrella/work/r.json`,
+    `${rule.root}/umbrella/r.json`,
+    `${rule.root}/finished/umbrella/work/r.json`,
+  ])
+    assert.equal(work(path), null, path);
+});
+
 // Root constants that host wiring still holds as literals. Each one is compared with the manifest until the wiring
 // reads the manifest itself.
 async function namedConstants() {
@@ -306,7 +606,8 @@ async function namedConstants() {
   const { DEFAULT_ARTIFACTS_DIRECTORY } = await import('./paths.mjs');
   const codexHook = await import('../../.codex/hooks/knu-subagent-hooks.mjs');
   const { HOOK_RECORD_DIRECTORY } = await import('../agents/codex/subagent-hook-records.mjs');
-  const { REVIEW_INPUT_RECORD_DIRS } = await import('../agents/claude/native-session.mjs');
+  const { REVIEW_INPUT_RECORD_DIRS, REVIEW_EVIDENCE_ROOT } =
+    await import('../agents/claude/native-session.mjs');
   // The CI target inputs (nx.json named inputs) that name an ignored root as a workspace directory.
   const { namedInputs } = JSON.parse(readFileSync(resolve(repoRoot, 'nx.json'), 'utf8'));
   const inputRoots = Object.values(namedInputs)
@@ -322,6 +623,7 @@ async function namedConstants() {
     REGISTRY_DIRECTORY: codexHook.REGISTRY_DIRECTORY,
     HOOK_RECORD_DIRECTORY,
     REVIEW_INPUT_RECORD_DIRS,
+    REVIEW_EVIDENCE_ROOT,
     CI_INPUT_ROOTS: [...new Set(inputRoots)],
   };
 }
@@ -341,12 +643,15 @@ function namedConstantMismatches(layout, actual) {
     PLAN_ROOT: path('plans'),
     DEFAULT_ARTIFACTS_DIRECTORY: path('tools'),
     RECORD_DIRECTORY: `${path('codex-hook-state')}/knu-subagent-hooks`,
-    REGISTRY_DIRECTORY: `${path('tools')}/codex-native`,
+    // The Codex registry is a runtime kind below the state root; the hook records stay in the protected place.
+    REGISTRY_DIRECTORY: `${path('state')}/codex-native`,
     HOOK_RECORD_DIRECTORY: `${path('codex-hook-state')}/knu-subagent-hooks`,
     REVIEW_INPUT_RECORD_DIRS: layout.roots
       .filter((root) => root.reviewInput)
       .map((root) => `${root.path}/`)
       .sort(),
+    // Review evidence (runner outputs, reproduction logs) stays under the artifacts root or a plan unit work/.
+    REVIEW_EVIDENCE_ROOT: path('artifacts'),
     CI_INPUT_ROOTS: inputRootsExpected,
   };
   const observed = {
@@ -374,6 +679,7 @@ test('root constants held by host wiring match the manifest', async () => {
     ['PLAN_ROOT', '.plan'],
     ['DEFAULT_ARTIFACTS_DIRECTORY', '.artifacts/tool'],
     ['REVIEW_INPUT_RECORD_DIRS', actual.REVIEW_INPUT_RECORD_DIRS.slice(1)],
+    ['REVIEW_EVIDENCE_ROOT', '.artifacts/state'],
     ['CI_INPUT_ROOTS', actual.CI_INPUT_ROOTS.filter((entry) => entry !== '.artifacts/')],
     ['CI_INPUT_ROOTS', [...actual.CI_INPUT_ROOTS, '.plans/']],
   ])
@@ -446,10 +752,14 @@ function literalTokens(line) {
     .map((match) => match[0].replaceAll('\\', ''));
 }
 
+// Allowlist entries of one scan: old-shape entries belong to the old-shape scan, every other entry to the root scan.
+const entriesOf = (layout, oldShape) =>
+  layout.rootLiteralAllowlist.filter((entry) => (entry.category === 'old-shape') === oldShape);
+
 function rootLiteralViolations(layout, files) {
   const roots = new Set(layout.roots.map((root) => root.path));
   const allowed = new Map(
-    layout.rootLiteralAllowlist.map((entry) => [`${entry.file}\0${entry.text}`, entry.count ?? 1]),
+    entriesOf(layout, false).map((entry) => [`${entry.file}\0${entry.text}`, entry.count ?? 1]),
   );
   const seen = new Map();
   const notManifestRoot = new Set();
@@ -461,7 +771,7 @@ function rootLiteralViolations(layout, files) {
       seen.set(key, (seen.get(key) ?? 0) + 1);
       for (const token of tokens) if (!roots.has(token)) notManifestRoot.add(`${file}: ${token}`);
     }
-  for (const entry of layout.rootLiteralAllowlist)
+  for (const entry of entriesOf(layout, false))
     for (const token of literalTokens(entry.text))
       if (!roots.has(token)) notManifestRoot.add(`allowlist ${entry.file}: ${token}`);
   const show = (key) => key.replace('\0', ': ');
@@ -487,7 +797,7 @@ test('root literals in tracked scripts are manifest roots on the per-file allowl
     notManifestRoot: [],
     stale: [],
   });
-  for (const entry of layout.rootLiteralAllowlist) assert.equal(entry.transition, 'P4', entry.file);
+  for (const entry of entriesOf(layout, false)) assert.equal(entry.transition, 'P4', entry.file);
 });
 
 test('the root literal scan reports new literals and renamed roots and skips fixtures, comments and properties', async () => {
@@ -589,6 +899,100 @@ function hookRuns(t, scripts) {
   ];
 }
 
+// Old-shape literal scan (OSS-SCAFFOLD P1d). Surface: the agent workflow documents and code (docs/development, scripts,
+// .claude, .agents, .codex, AGENTS.md, CLAUDE.md, the artifact README and the tracked plan READMEs), the manifests
+// excepted. An old-shape literal is a runtime kind below the tools root, an old plan transition directory or the old
+// plan evidence root written as a template (`<…>`); `.codex/state` is a protected runtime place, not an old shape. Each
+// line holding one needs an old-shape allowlist entry, which the transition removal takes away. The literals are built
+// from the manifest so this file holds none.
+const OLD_SHAPE_SURFACE =
+  /^(?:docs\/development\/|scripts\/|\.claude\/|\.agents\/|\.codex\/)|^(?:AGENTS|CLAUDE)\.md$|^\.artifacts\/README\.md$|^\.plans\/(?:[^/]+\/)*README\.md$/u;
+const OLD_SHAPE_TEXT = /\.(?:md|mjs|js|cjs|ts|json|toml|sh|py|ya?ml|txt)$/u;
+
+function oldShapeLiterals(layout) {
+  const path = (id) => rootPath(layout, id);
+  const runtime = [...layout.toolKinds]
+    .filter(([, kind]) => kind.root === 'state')
+    .map(([name]) => name);
+  return [
+    ...runtime.map((kind) => `${path('tools')}/${kind}`),
+    ...(layout.binding.transition?.planDirectories ?? []).map(
+      (name) => `${path('plans')}/${name}/<`,
+    ),
+    ...(layout.binding.transition?.roots ?? []).map((id) => `${path(id)}/<`),
+  ];
+}
+
+function oldShapeViolations(layout, files) {
+  const literals = oldShapeLiterals(layout);
+  const allowed = new Map(
+    entriesOf(layout, true).map((entry) => [`${entry.file}\0${entry.text}`, entry.count ?? 1]),
+  );
+  const seen = new Map();
+  for (const [file, text] of files) {
+    if (!OLD_SHAPE_SURFACE.test(file) || MANIFEST_FILES.includes(file)) continue;
+    for (const line of text.split('\n')) {
+      const plain = line.replaceAll('\\', '');
+      if (!literals.some((literal) => plain.includes(literal))) continue;
+      const key = `${file}\0${line.trim()}`;
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
+  }
+  const show = (key) => key.replace('\0', ': ');
+  return {
+    unlisted: [...seen]
+      .filter(([key, count]) => count > (allowed.get(key) ?? 0))
+      .map(([key]) => show(key)),
+    stale: [...allowed]
+      .filter(([key, count]) => (seen.get(key) ?? 0) < count)
+      .map(([key]) => show(key)),
+  };
+}
+
+const surfaceFiles = () =>
+  tracked()
+    .filter((path) => OLD_SHAPE_SURFACE.test(path) && OLD_SHAPE_TEXT.test(path))
+    .filter((path) => existsSync(resolve(repoRoot, path)))
+    .map((path) => [path, readFileSync(resolve(repoRoot, path), 'utf8')]);
+
+test('old-shape literals on the agent workflow surface are on the allowlist until the transition removal (P1d 8 RED)', async () => {
+  const { loadWorkspaceLayout } = await layoutModule();
+  const layout = loadWorkspaceLayout();
+  assert.deepEqual(
+    oldShapeViolations(layout, surfaceFiles()),
+    { unlisted: [], stale: [] },
+    'P1d 8 RED',
+  );
+  for (const entry of entriesOf(layout, true))
+    assert.equal(entry.transition, layout.binding.transition.removedBy, entry.file);
+});
+
+test('an old-shape line on the surface outside the allowlist fails and the same line outside the surface passes (P1d 8 control)', async () => {
+  const { loadWorkspaceLayout } = await layoutModule();
+  const layout = loadWorkspaceLayout();
+  const literals = oldShapeLiterals(layout);
+  assert.equal(literals.length, 6, literals.join(', '));
+  for (const literal of literals) {
+    const line = `put it below ${literal}umbrella>/`;
+    assert.deepEqual(oldShapeViolations(layout, [['docs/development/x.md', line]]).unlisted, [
+      `docs/development/x.md: ${line}`,
+    ]);
+    assert.deepEqual(
+      oldShapeViolations(layout, [['apps/backoffice-web/README.md', line]]).unlisted,
+      [],
+    );
+  }
+  // An escaped regex holds the literal too; the protected Codex runtime place and the new places are no old shape.
+  const escaped = `const x = /${literals[0].replaceAll('/', '\\/').replaceAll('.', '\\.')}/u;`;
+  assert.equal(oldShapeViolations(layout, [['scripts/x.mjs', escaped]]).unlisted.length, 1);
+  for (const line of [
+    `${rootPath(layout, 'codex-hook-state')}/knu-subagent-hooks`,
+    `${rootPath(layout, 'state')}/claude-native`,
+    `${rootPath(layout, 'plans')}/<umbrella>/<bounded>/work/`,
+  ])
+    assert.deepEqual(oldShapeViolations(layout, [['AGENTS.md', line]]).unlisted, [], line);
+});
+
 test('hook handlers behave the same with a missing or broken manifest', async (t) => {
   const manifestPaths = (root) => MANIFEST_FILES.map((path) => resolve(root, path));
   // The intact copy reads the manifests: a missing file fails before the hook comparison means anything.
@@ -609,7 +1013,7 @@ test('hook handlers behave the same with a missing or broken manifest', async (t
   const paths = await import(resolve(broken, 'scripts/artifacts/paths.mjs'));
   assert.equal(
     paths.resolveArtifactPath('/repo', ['claude-native', 'x'], {}),
-    '/repo/.artifacts/tools/claude-native/x',
+    '/repo/.artifacts/state/claude-native/x',
   );
   assert.throws(
     () => paths.resolveArtifactPath('/repo', ['infra'], { KNU_ARTIFACTS_DIR: '/runner/out' }),

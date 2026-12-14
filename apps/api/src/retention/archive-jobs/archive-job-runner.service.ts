@@ -1,8 +1,4 @@
 import type { PrismaService } from '../../platform/database/prisma.service.js';
-import {
-  createConversationRetainedBodyOwner,
-  type ConversationRetainedBodyOwnerOptions,
-} from '../../chat/retention/conversation-retained-body.service.js';
 import type { RetainedVaultOwnerOptions } from '../vault/retained-vault.service.js';
 import {
   activateWaitingArchiveJobs,
@@ -17,6 +13,7 @@ import {
   shouldMarkArchiveJobForManualReview,
 } from './archive-job-transition.policy.js';
 import {
+  type ArchiveDeletionJobHandlers,
   type ArchiveJobActivationResult,
   type ArchiveJobClaimOptions,
   type ArchiveJobSweepResult,
@@ -54,7 +51,7 @@ export async function activateThreadRetentionJobsForArchivedThreads(
 export async function retryDueArchiveJobs(
   prisma: PrismaService,
   now: Date,
-  conversationRetentionOptions: ConversationRetainedBodyOwnerOptions = {},
+  handlers: ArchiveDeletionJobHandlers,
   retainedVaultOptions: RetainedVaultOwnerOptions = {},
   claimOptions: ArchiveJobClaimOptions = {},
 ): Promise<ArchiveJobSweepResult> {
@@ -67,7 +64,6 @@ export async function retryDueArchiveJobs(
     manualReviewCount: 0,
     waitingConditionCount: 0,
   };
-  const conversationRetention = createConversationRetainedBodyOwner(conversationRetentionOptions);
 
   for (const job of dueJobs) {
     result.processedCount += 1;
@@ -82,7 +78,7 @@ export async function retryDueArchiveJobs(
       prisma,
       job,
       now,
-      conversationRetention,
+      handlers,
       retainedVaultOptions,
     );
 

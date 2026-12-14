@@ -1,4 +1,5 @@
 import { expect, vi } from 'vitest';
+import { accountDelegateMock } from '../../members/test-support/member-account-row.mock.js';
 import { ChatService } from '../application/chat.service.js';
 import { ChatSeasonLifecycleService } from '../lifecycle/chat-season-lifecycle.service.js';
 import { ConversationThreadLifecycleEventRepository } from '../lifecycle-events/conversation-thread-lifecycle-event.repository.js';
@@ -201,7 +202,8 @@ export function makeAuthUser(
 function createChatServiceSpecHarnessImpl() {
   const prismaQueryRawTyped = vi.fn();
   const txQueryRawTyped = vi.fn();
-  const txUserFindUnique = vi.fn();
+  const txUserAccount = accountDelegateMock((id) => makeUserSeed({ id }));
+  const txAccountSeeds = txUserAccount.seeds;
   const txConversationThreadFindFirst = vi.fn();
   const txConversationThreadCreate = vi.fn();
   const txConversationThreadUpdate = vi.fn();
@@ -226,9 +228,7 @@ function createChatServiceSpecHarnessImpl() {
     $queryRawTyped: prismaQueryRawTyped,
     getDatabaseNow: vi.fn(),
     runSerializableTransaction: vi.fn(),
-    user: {
-      findUnique: vi.fn(),
-    },
+    userAccount: accountDelegateMock((id) => makeUserSeed({ id })),
     activeMatch: {
       findFirst: vi.fn(),
     },
@@ -298,11 +298,6 @@ function createChatServiceSpecHarnessImpl() {
       seasonEnd: '2026-02-28',
     },
   });
-  prisma.user.findUnique.mockImplementation(({ where }: { where: { id: string } }) =>
-    Promise.resolve(
-      where.id === 'user-2' ? makeUserSeed({ id: 'user-2' }) : makeUserSeed({ id: where.id }),
-    ),
-  );
   seasonParticipantsService.ensureCurrentSeasonParticipant.mockImplementation((user: UserSeed) =>
     Promise.resolve(
       user.id === 'user-2'
@@ -344,11 +339,6 @@ function createChatServiceSpecHarnessImpl() {
     makeThread({ status: 'READ_ONLY', closedReason: 'ROOM_SELECTION_CUTOFF' }),
   );
   txQueryRawTyped.mockResolvedValue([{ lockAcquired: null }]);
-  txUserFindUnique.mockImplementation(({ where }: { where: { id: string } }) =>
-    Promise.resolve(
-      where.id === 'user-2' ? makeUserSeed({ id: 'user-2' }) : makeUserSeed({ id: where.id }),
-    ),
-  );
   txConversationThreadFindFirst.mockImplementation(({ where }: { where?: { id?: string } }) =>
     Promise.resolve(
       where?.id ? makeVisibleThread({ threadKind: 'DIRECT', status: 'READ_ONLY' }) : null,
@@ -390,9 +380,7 @@ function createChatServiceSpecHarnessImpl() {
   prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
     callback({
       $queryRawTyped: txQueryRawTyped,
-      user: {
-        findUnique: txUserFindUnique,
-      },
+      userAccount: txUserAccount,
       conversationThread: {
         findFirst: txConversationThreadFindFirst,
         create: txConversationThreadCreate,
@@ -457,8 +445,8 @@ function createChatServiceSpecHarnessImpl() {
     txConversationThreadUpdate,
     txConversationThreadUpdateMany,
     txQueryRawTyped,
+    txAccountSeeds,
     txUserBlockFindFirst,
-    txUserFindUnique,
   };
 }
 

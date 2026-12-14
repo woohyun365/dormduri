@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
 import {
   lifestyleColumnSelect,
   lifestyleFieldNames,

@@ -22,8 +22,8 @@ async function load() {
   return import(tool);
 }
 
-const PACKETS = '.artifacts/tools/claude-review-packets';
-const TASKS = '.artifacts/tools/claude-native';
+const PACKETS = '.artifacts/state/claude-review-packets';
+const TASKS = '.artifacts/state/claude-native';
 // Built from the root name so the tracked guard on ignored plan paths does not read a plan path here.
 const PLANS = '.plans';
 const TARGET = `${PLANS}/sample-plan.md`;

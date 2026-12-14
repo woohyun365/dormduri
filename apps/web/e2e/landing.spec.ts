@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { beforeStack, faqItems, pairSheets } from '@/screens/landing/model/landingCopy';
 import { getLandingPolicyCopy } from '@/screens/landing/model/landingPolicyCopy';
+import { loginCopy } from '@/screens/auth/model/loginCopy';
+import { signupEmailCopy } from '@/screens/auth/model/signupCopy';
 
 // A route other than the landing keeps the app document: the default viewport (no viewport-fit=cover)
 // and no background set on html or body.
@@ -252,12 +254,16 @@ test.describe('Landing public experience', () => {
 
     await page.locator('#hero a[href="/signup"]').click();
     await expect(page).toHaveURL(/\/signup$/);
-    await expect(page.getByRole('heading', { name: '이메일 인증' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: signupEmailCopy.title, exact: true }),
+    ).toBeVisible();
 
     await page.goto('/');
     await page.getByRole('banner').locator('a[href="/login"]').click();
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: loginCopy.title, exact: true }),
+    ).toBeVisible();
   });
 
   test('Landing은 화면 끝까지 그리고 html·body 배경을 Landing 배경으로 둔다', async ({ page }) => {
@@ -374,6 +380,7 @@ test.describe('Landing runtime SEO boundary', () => {
     const body = await response.text();
     expect(body).toContain('Disallow: /api/');
     expect(body).toContain('Disallow: /main');
+    expect(body).toContain('Disallow: /account');
     expect(body).toContain('Sitemap:');
   });
 
@@ -391,6 +398,7 @@ test.describe('Landing runtime SEO boundary', () => {
     expect(body).toContain('/privacy');
     expect(body).not.toContain('/api/');
     expect(body).not.toContain('/main');
+    expect(body).not.toContain('/account');
     expect(body).not.toContain('/password-reset');
   });
 });

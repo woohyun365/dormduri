@@ -98,7 +98,15 @@ export const ROWS = Object.freeze([
     id: 'shared',
     area: 'shared',
     label: 'Shared libraries',
-    projects: ['@repo/shared', '@repo/legal-contract', '@repo/legal-util', '@repo/database'],
+    projects: [
+      '@repo/shared',
+      '@repo/legal-contract',
+      '@repo/legal-util',
+      '@repo/profile-contract',
+      '@repo/profile-util',
+      '@repo/account-contract',
+      '@repo/database',
+    ],
   },
   // The infra component tests run once in one row with the infra package's lint and typecheck; the infrastructure checks
   // of the tooling component (static validators and the container runtime check) run in their own row.

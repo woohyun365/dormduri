@@ -23,6 +23,7 @@ workflow는 두지 않는다.
 | 사람 조회(3·9)               | operator 노트북 → SSM 포트 포워딩(`AWS-StartPortForwardingSessionToRemoteHost`, 운영자 permission set, 백오피스 host 경유) → DB. 관리 permission set은 이 문서를 Deny해 user host를 거치지 않는다([백오피스 단계 배포](../../release/runbooks/backoffice-stage-deploy.md#첫-실행-전-owner-확인) 9). 자기 사람 조회 user(`dormduri_ro_<별칭>`)만 쓴다. URL host는 그 DB endpoint 이름이고 `hostaddr=127.0.0.1`과 터널 port로 붙으며 CA는 노트북의 RDS CA 파일이다(`infra/database/README.md` RDS SSL / CA bundle) |
 | Role grant와 DB smoke(10·11) | user host에서 배포한 migrate image의 one-off(`grant`·`restore-drill`, SSM Run Command). secret은 host role이 꺼내 파일 단위로 mount한다                                                                                                                                                                                                                                                                                                                                                                          |
 | API readiness(12·13)         | user host의 임시 API container(compose 밖 `docker run`, SSM Run Command). 결과는 host 안 `http://127.0.0.1:<임시 port>`로 본다                                                                                                                                                                                                                                                                                                                                                                                   |
+| Restore replay(14)           | user host에서 API image의 one-off(`restore-replay.cli.js`, compose 밖 `docker run`, SSM Run Command). 12의 임시 env 파일·API secret 디렉터리를 같이 쓰고 출력은 건수뿐이다                                                                                                                                                                                                                                                                                                                                       |
 
 ## Required inputs
 
@@ -59,7 +60,7 @@ workflow는 두지 않는다.
 1. Release commit SHA를 기록한다.
 2. RDS automated backup retention(14일), PITR 가능 window(latest restorable time), 최근 manual snapshot 상태를 확인한다.
 3. 원본에서 기준 값을 읽어 기록한다: 기록 시각(UTC), `_prisma_migrations`의 마지막 migration 이름, 주요 table
-   (`User`·`SeasonParticipant`·`ConversationMessage`·`RetentionCase`) 행 수. 자기 사람 조회 user
+   (`UserAccount`·`SeasonParticipant`·`ConversationMessage`·`RetentionCase`) 행 수. 자기 사람 조회 user
    (`dormduri_ro_<별칭>`, SSM 포트 포워딩)로 접속해 읽기 전용 transaction(`BEGIN READ ONLY`)에서 `count(*)`와 migration
    이름만 읽는다. 이 user의 문장은 모두 pgAudit에 남는다. `RetentionCase`는 `id` 열만 열려 있어 행 수만 셀 수 있다.
    migration·app credential과 master user를 사람 조회에 쓰지 않는다(migration user는 CD one-off 전용, master는
@@ -128,11 +129,16 @@ workflow는 두지 않는다.
       sh api-release-smoke.sh
     ```
 
-14. Evidence artifact에 아래 secret 없는 정보만 기록한다(식별자도 쓰지 않는다).
-15. 임시 API container, 임시 secret 디렉터리 둘(migrate·API)과 임시 env 파일을 지우고, 노트북의 포트 포워딩을 닫은 뒤
+14. 같은 임시 env 파일·API secret 디렉터리로 [restore replay one-off](#운영을-복원본으로-바꿀-때)를 연습한다. 계정 파일은
+    실제 회원이 아닌 무작위 UUID 한 줄(`<UUID>,<복원 시각 UTC>`, 시각 형식은 그 절 2)로 user host의 root 전용 임시 replay
+    디렉터리(0700)에 쓰고 그 절 3의 명령을 그대로 부른다. 출력이 `complete: true`, `accounts.notFound: 1`,
+    `retentionSweep.drained: true`인지 보고 시작부터 끝까지 걸린 시간을 적는다. 복원본은 drill 뒤 지우므로 session 종료와
+    파기가 운영에 닿지 않는다. 13의 RTO에는 넣지 않는다.
+15. Evidence artifact에 아래 secret 없는 정보만 기록한다(식별자도 쓰지 않는다).
+16. 임시 API container, 임시 secret 디렉터리 둘(migrate·API), 임시 replay 디렉터리와 임시 env 파일을 지우고, 노트북의 포트 포워딩을 닫은 뒤
     temporary restored DB(과 drill 중 만든 snapshot)를 삭제하고 삭제를 확인한다. 삭제할 때 final snapshot을 만들지 않고
     자동 백업 보존(retain automated backups)을 끈다. 남은 보존 백업이 있으면 지운다(복원 DB도 production 데이터 사본이다).
-16. Cleanup 완료 시각과 담당자를 evidence에 기록한다.
+17. Cleanup 완료 시각과 담당자를 evidence에 기록한다.
 
 ## Evidence template
 
@@ -155,6 +161,8 @@ pgaudit_extension=pass|fail
 role_grant_smoke=pass|fail
 api_ready_smoke=pass|fail
 metrics_guard_smoke=pass|fail
+restore_replay=pass|fail
+restore_replay_minutes=<number>
 cleanup=pass|fail
 drill_result=pass|fail
 evidence_owner=<operator-alias>
@@ -187,6 +195,81 @@ Dry-run은 command shape와 secret boundary만 확인한다. Release evidence로
 - 마지막 migration 이름이나 행 수 불일치: 복원 시각과 3의 기록 시각이 같은지 확인하고 다시 복원한다. 같아도 다르면 drill을 실패로 기록한다.
 - `pgaudit` extension 없음: 원본 parameter group·extension 상태를 `infra/aws/rds-setup-checklist.md` 기준으로 확인한다.
 - `/health/ready` 실패: restored DB 연결·migration baseline과 process bootstrap receipt를 확인한다. Secret origin/provider 상세는 public health가 아니라 component release evidence에서 확인한다.
-- 중간 단계 실패: 어느 단계에서 멈춰도 그 자리에서 임시 container, 임시 secret 디렉터리 둘과 임시 env 파일을 지운다(배포
-  document의 migrate 임시 디렉터리처럼 성공·실패와 관계없이). 복원 instance 삭제는 15를 따른다.
+- 중간 단계 실패: 어느 단계에서 멈춰도 그 자리에서 임시 container, 임시 secret 디렉터리 둘, 임시 replay 디렉터리와 임시 env 파일을 지운다(배포
+  document의 migrate 임시 디렉터리처럼 성공·실패와 관계없이). 복원 instance 삭제는 16을 따른다.
 - Cleanup 실패: temporary restored DB가 남아 있는 상태로 release ready를 표시하지 않는다.
+
+## 운영을 복원본으로 바꿀 때
+
+데이터가 망가져 운영을 PITR 복원본으로 바꿀 때(`infra/database/README.md` Rollback / restore 3) 트래픽을 열기 전에 하는 일곱
+단계다. 복원본에는 복원 시점 뒤의 탈퇴가 없고 그 사이 지운 행이 되살아나 있다([data-retention.md](../../../docs/policies/data-retention.md)
+`DR-R14`). 복원 instance 만들기, 대상 확인, role grant, 임시 API는 위 [Procedure](#procedure) 4~13과 같다. 운영 API가 복원
+instance를 쓰게 바꾸는 일(운영 secret의 DB URL과 배포)은 Owner가 하고 이 절 7 뒤에 한다.
+
+식별자를 기록하지 않는다. 계정 파일의 내용(계정 id와 탈퇴 시각)은 화면 출력·shell history·Run Command parameter·log·
+incident record·이슈에 남기지 않고, one-off는 건수만 낸다. incident record(외부 운영 기록)에는 아래 [기록 형식](#복원본-전환-기록)의
+건수만 적는다.
+
+1. 복원본에 붙는 API는 예약 작업과 메일 발송을 끈 채로 둔다. 위 12의 임시 API container(env 파일의
+   `LIFECYCLE_SWEEP_ENABLED=false`, `AUTH_MAIL_DISPATCHER_ENABLED=false`, `CHAT_REALTIME_DISPATCHER_ENABLED=false`)로
+   readiness만 보고, 운영 API는 아직 바꾸지 않는다.
+2. 사고 전 DB instance를 읽을 수 있으면 자기 사람 조회 user(위 3과 같은 SSM 포트 포워딩, `BEGIN READ ONLY`)로 복원 시각
+   10분 전부터 탈퇴한 계정의 id와 탈퇴 시각을 노트북의 임시 디렉터리(0700)에 쓴다. 10분은 복원 시각 앞에 시작해 뒤에
+   끝난 탈퇴 transaction까지 담는 여유이고, 복원본에서 이미 탈퇴한 계정은 3이 건너뛴다.
+
+   ```sql
+   \copy (SELECT id, to_char("deletedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') FROM "UserAccount" WHERE "deletedAt" >= TIMESTAMPTZ '<복원 시각>' - INTERVAL '10 minutes' ORDER BY "deletedAt") TO '<노트북 임시 디렉터리>/replay-accounts.csv' WITH (FORMAT csv)
+   ```
+
+   Session Manager로 user host에 들어가 root 전용 임시 replay 디렉터리(0700)에 같은 내용을 붙여 넣어
+   `replay-accounts.csv`(0400, 소유 10001)를 만든다(`cat >` 뒤 붙여 넣기라 내용은 shell history에 남지 않는다). 사고 전
+   instance를 읽을 수 없으면 계정 파일 없이 3을 `--no-accounts`로 부른다. 그 사이(RPO 목표 10분)의 탈퇴는 알 수 없으므로
+   그 사실을 incident record에 적고, 로그인하는 회원이 다시 탈퇴할 수 있게 둔다.
+
+3. 같은 임시 env 파일·API secret 디렉터리로 API image의 restore replay one-off를 SSM Run Command로 부른다. 계정 파일의
+   계정마다 제품의 탈퇴 command를 원래 탈퇴 시각으로 부른다. 본인 비밀번호 확인 대신 system 행위자(`RESTORE_REPLAY`)로
+   남기고, 복원본에 없거나 이미 탈퇴한 계정은 건너뛴다. 복원본에서 이번 시즌 등록 참여자로 남은 계정은 탈퇴시키지 않고
+   `seasonBlocked`로만 센다(그 회원은 복원 시점 뒤 시즌 철회와 탈퇴를 함께 했다). 예약 작업 셋 가운데 하나라도 켜져 있으면
+   application을 띄우기 전에 64로 끝난다.
+
+   ```bash
+   docker run --rm --read-only --tmpfs /tmp:size=64m,mode=1777 --cap-drop ALL --security-opt no-new-privileges:true \
+     --memory 1408m --pids-limit 512 --env-file '<임시 env 파일>' \
+     -v '<임시 API secret 디렉터리>:/run/secrets/dormduri-api:ro' \
+     -v '<임시 replay 디렉터리>/replay-accounts.csv:/run/restore-replay/accounts.csv:ro' \
+     '<API image digest>' node dist/account-lifecycle/restore-replay/restore-replay.cli.js \
+     --accounts /run/restore-replay/accounts.csv
+   ```
+
+4. 같은 one-off가 이어서 모든 session을 끝내고(모든 회원이 다시 로그인한다), 나가지 않은 인증 code 메일(가입·비밀번호
+   재설정, 대기·처리 중)을 암호화 사본과 함께 버린다. 약관 개정 안내와 비밀번호 변경 알림은 두고, 복원 시점 뒤 이미 나간
+   것은 한 번 더 갈 수 있다. 발송기는 기한 지난 메일과 탈퇴한 회원의 안내 메일을 보내지 않는다.
+5. 같은 one-off가 `retention_sweep`을 기한 지난 행이 없을 때까지 최대 10번 돌린다. 출력은 JSON 한 줄의 건수다. exit 0은
+   끝남, 1은 남은 일이 있음(같은 명령을 다시 부른다. 다시 불러도 이미 탈퇴한 계정은 건너뛰어 결과가 같다), 65는 계정 파일의
+   형식 오류(줄 번호만 낸다)다.
+6. 파기 기록과 남은 건수를 확인한다. 출력의 `complete`·`retentionSweep.drained`가 `true`이고 `accounts.failed`,
+   `retentionSweep.failedTasks`·`notDrainedTasks`·`disabledTasks`가 비어 있어야 한다. 그날 파기 기록(`DataDisposalRecord`)에
+   작업별 지운 건수가 늘었는지 자기 사람 조회 user로 본다. `seasonBlocked`가 1 이상이면 그 건수를 incident record에 적는다.
+   `archiveJobsRetryScheduled`·`archiveJobsManualReview`가 1 이상이면 트래픽 뒤에도 15분 retention sweep이 다시 시도하므로
+   archive job 경보를 지켜본다. chat dispatcher가 지우는 채팅 전달 기록(`DR-R22`)은 트래픽을 연 뒤 dispatcher가 다시 돌 때
+   정리된다.
+7. 노트북과 user host의 계정 파일과 임시 replay 디렉터리를 지우고, 임시 API container·secret 디렉터리·env 파일을 위 16처럼
+   지운 뒤 운영 API를 복원본으로 바꿔 트래픽을 연다.
+
+### 복원본 전환 기록
+
+```txt
+restore_point=<iso8601>
+source_readable=yes|no
+replay_accounts_listed=<number>
+replay_deleted=<number>
+replay_already_deleted=<number>
+replay_not_found=<number>
+replay_season_blocked=<number>
+sessions_revoked=<number>
+verification_mails_discarded=<number>
+disposed_rows=<number>
+retention_drained=yes|no
+temporary_files_deleted=yes|no
+traffic_opened_at=<iso8601>
+```

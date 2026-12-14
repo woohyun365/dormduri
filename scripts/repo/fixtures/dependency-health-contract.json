@@ -5,8 +5,7 @@
   "requiredWorkspaceEntries": [
     "'eslint-plugin-import>eslint': '10'",
     "'eslint-plugin-jsx-a11y>eslint': '10'",
-    "'eslint-plugin-react>eslint': '10'",
-    "'tsconfck>typescript': '6'"
+    "'eslint-plugin-react>eslint': '10'"
   ],
   "minimumWorkspaceOverrides": {
     "esbuild": "0.28.2"
@@ -41,14 +40,6 @@
       "reason": "eslint-plugin-react 7.37.5 (latest) still declares ESLint ^9.7, while eslint-config-next 16.4.6 registers it through fixupPluginRules and the plugin reads scope and ancestors from SourceCode first.",
       "evidence": "Full pnpm lint across the seven ESLint configs and the ESLint API architecture tests (apps/web, apps/backoffice-web, packages/shared) under ESLint 10",
       "revisit": "Remove when a stable eslint-plugin-react release declares ESLint 10 (jsx-eslint/eslint-plugin-react#3977, fix PR #4022) and the same lint and ESLint API checks pass."
-    },
-    {
-      "selector": "tsconfck>typescript",
-      "allowedVersion": "6",
-      "owner": "storybook-vite-config-tooling",
-      "reason": "tsconfck 3.1.6 still declares TypeScript 5 even though the repository's TypeScript 6 config-loading path is behavior-tested.",
-      "evidence": "Web config typecheck, Storybook production build, and Next production build",
-      "revisit": "Remove when a stable tsconfck parent line declares TypeScript 6 support and the same config-loading checks pass."
     }
   ]
 }

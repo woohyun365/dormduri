@@ -1,14 +1,15 @@
 import type { MatchRequestActions, MatchRequestWithActions } from '@repo/shared/match/contract';
 import type { RoommateSearchSummary } from '@repo/shared/roommate-search/contract';
 import type { SeasonState } from '@repo/shared/season/runtime';
-import { isSeasonProfileComplete } from '@repo/shared/lifestyle';
+import { isSeasonProfileComplete } from '@repo/profile-contract';
 import type { ChatThreadSearchMetadata } from '../../../chat/application/ports/chat-thread-search-metadata-reader.port.js';
 import { resolvePublicCounterpartNickname } from '../../../privacy/deidentification/deidentified-display.policy.js';
-import { parseLifestyleOrNull } from '../../../profiles/contracts/public-profile.presenter.js';
-import { createProfileDetailEntryTokenCodec } from '../../../profiles/contracts/profile-detail-entry-token.codec.js';
+import { parseLifestyleOrNull } from '../../../members/profiles/public-profile.presenter.js';
+import { createProfileDetailEntryTokenCodec } from '../../../members/profiles/profile-detail-entry-token.codec.js';
 import { isParticipantRegistered } from '../../../season-participants/policies/index.js';
 import { buildDirectionalMatchScoreProjection } from '../../scoring/match-score-projection.js';
 import type { MatchRequestRecord } from '../persistence/match-request.select.js';
+import { memberWithdrawnAt } from '../../../members/relations/member-relation.fragments.js';
 
 const profileDetailEntryTokenCodec = createProfileDetailEntryTokenCodec();
 
@@ -115,7 +116,7 @@ function toMatchRequestCounterpartSummary(input: {
       canRequestMatch: false,
       canStartChat: profileProjection.canStartChat,
       unavailableReasons: [
-        participant.user?.deletedAt
+        memberWithdrawnAt(participant.user)
           ? 'TARGET_DELETED_OR_DEIDENTIFIED'
           : request.status === 'PENDING'
             ? 'MATCH_REQUEST_ALREADY_PENDING'
@@ -190,7 +191,7 @@ function resolveMatchRequestProfileProjection(input: {
     !viewerParticipant.deactivatedAt &&
     !counterpartParticipant.hiddenByAdminAt &&
     !counterpartParticipant.deactivatedAt &&
-    !counterpartParticipant.user?.deletedAt;
+    !memberWithdrawnAt(counterpartParticipant.user);
   const sameDormitory =
     viewerParticipant.dormitoryId !== null &&
     viewerParticipant.dormitoryId === counterpartParticipant.dormitoryId;
@@ -258,7 +259,7 @@ function resolveMatchRequestCounterpartNickname(
   participant: MatchRequestRecord['requesterParticipant'],
 ) {
   return resolvePublicCounterpartNickname({
-    deletedAt: participant.user?.deletedAt,
+    deletedAt: memberWithdrawnAt(participant.user),
     nicknameSnapshot: participant.profile?.nicknameSnapshot,
   });
 }

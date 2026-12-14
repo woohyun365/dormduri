@@ -1,7 +1,7 @@
 import {
   currentUserResponseSchema,
   dismissCurrentUserOnboardingNoticeRequestSchema,
-} from '@repo/shared/user';
+} from '@repo/shared/current-user';
 import type { NextRequest } from 'next/server';
 import { forwardValidatedBffRequest } from '@/app/api/_bff/forward';
 import { buildSafeBffErrorResponse } from '@/app/api/_bff/security';

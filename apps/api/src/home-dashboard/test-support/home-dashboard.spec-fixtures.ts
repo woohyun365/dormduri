@@ -2,7 +2,7 @@ import type {
   HomeDashboardNextSeasonPreview,
   HomeDashboardSeasonHistorySummary,
 } from '@repo/shared/home';
-import type { CurrentUserResponse } from '@repo/shared/user';
+import type { CurrentUserResponse } from '@repo/shared/current-user';
 import type { SeasonState } from '@repo/shared/season/runtime';
 import type { CurrentSeasonContext } from '../../seasons/ports/season-context.port.js';
 

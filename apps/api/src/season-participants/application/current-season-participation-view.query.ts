@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CurrentUserResponse } from '@repo/shared/user';
+import type { CurrentUserResponse } from '@repo/shared/current-user';
 import type { SeasonState } from '@repo/shared/season/runtime';
 import type { Campus, Gender } from '@repo/database/enums';
 import { PrismaService } from '../../platform/database/prisma.service.js';

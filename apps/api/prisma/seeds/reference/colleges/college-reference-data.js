@@ -1,4 +1,4 @@
-import { COLLEGE_CATALOG } from '@repo/shared/college';
+import { COLLEGE_CATALOG } from '@repo/profile-contract';
 
 export const COLLEGE_REFERENCE_DATA = Object.freeze(
   COLLEGE_CATALOG.map((item) =>

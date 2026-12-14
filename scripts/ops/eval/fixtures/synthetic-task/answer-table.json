@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "answers": [
+    {
+      "match": ["empty list"],
+      "answer": "0을 돌려준다"
+    }
+  ]
+}

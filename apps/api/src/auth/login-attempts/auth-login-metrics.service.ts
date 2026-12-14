@@ -6,7 +6,8 @@ import {
   type DomainMetricsPort,
 } from '../../platform/observability/metrics/domain-metrics.port.js';
 
-export type AuthLoginAttemptOutcome = 'invalid' | 'locked' | 'success';
+/** `restricted`: the right password on a suspended or banned account (AU-R40·AU-R46). */
+export type AuthLoginAttemptOutcome = 'invalid' | 'locked' | 'restricted' | 'success';
 export type AuthLoginThrottleScope = 'ip_burst' | 'ip_sustained';
 export type AuthPasswordVerifyTarget = 'dummy' | 'real';
 

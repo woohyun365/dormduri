@@ -13,6 +13,8 @@ import { MonitoredEmailSenderService } from '../adapters/email/monitored-email-s
 import { SesEmailSenderService } from '../adapters/email/ses-email-sender.service.js';
 import { StubEmailSenderService } from '../adapters/email/stub-email-sender.service.js';
 import { AuthActorContextResolver } from '../application/auth-actor-context.resolver.js';
+import { AuthAddressRecordEraser } from '../application/auth-address-record-eraser.service.js';
+import { AuthPasswordHasher } from '../application/auth-password-hasher.service.js';
 import { AuthPasswordVerifier } from '../application/auth-password-verifier.service.js';
 import { AuthService } from '../application/auth.service.js';
 import { AuthCredentialUseCases } from '../credentials/auth-credential-use-cases.service.js';
@@ -29,11 +31,6 @@ import { ClearLoginFailuresCommand } from '../login-attempts/account-lock/clear-
 import { GetActiveLoginLockQuery } from '../login-attempts/account-lock/get-active-login-lock.query.js';
 import { LoginAttemptRepository } from '../login-attempts/account-lock/login-attempt.repository.js';
 import { RecordLoginFailureCommand } from '../login-attempts/account-lock/record-login-failure.command.js';
-import { AuthRegistrationUseCases } from '../registration/auth-registration-use-cases.service.js';
-import { AuthRegistrationMetricsService } from '../registration/auth-registration-metrics.service.js';
-import { SignupNicknameValidationAdmissionService } from '../registration/signup-nickname-validation-admission.service.js';
-import { SignupNicknameValidationQuery } from '../registration/signup-nickname-validation.query.js';
-import { SignupSubmissionAdmissionService } from '../registration/signup-submission-admission.service.js';
 import { AuthSecurityEventRepository } from '../security-events/auth-security-event.repository.js';
 import { AuthSecurityEventService } from '../security-events/auth-security-event.service.js';
 import { AuthSessionRepository } from '../sessions/auth-session.repository.js';
@@ -45,6 +42,9 @@ import { IssueSessionCommand } from '../sessions/issue-session.command.js';
 import { LogoutSessionCommand } from '../sessions/logout-session.command.js';
 import { RenewSessionCommand } from '../sessions/renew-session.command.js';
 import { RevokeSessionsCommand } from '../sessions/revoke-sessions.command.js';
+import { ListSessionsQuery } from '../sessions/list-sessions.query.js';
+import { RevokeOtherSessionCommand } from '../sessions/revoke-other-session.command.js';
+import { RevokeUserSessionsCommand } from '../sessions/revoke-user-sessions.command.js';
 import { AuthVerificationEligibilityQuery } from '../verification/auth-verification-eligibility.query.js';
 import { AuthVerificationUseCases } from '../verification/auth-verification-use-cases.service.js';
 import { AuthVerificationService } from '../verification/auth-verification.service.js';
@@ -63,6 +63,8 @@ export const AUTH_APPLICATION_PROVIDERS: Provider[] = [
   AuthService,
   AuthActorContextResolver,
   AuthPasswordVerifier,
+  AuthPasswordHasher,
+  AuthAddressRecordEraser,
 ];
 
 export const AUTH_VERIFICATION_PROVIDERS: Provider[] = [
@@ -85,6 +87,9 @@ export const AUTH_SESSION_PROVIDERS: Provider[] = [
   RenewSessionCommand,
   RevokeSessionsCommand,
   LogoutSessionCommand,
+  ListSessionsQuery,
+  RevokeOtherSessionCommand,
+  RevokeUserSessionsCommand,
 ];
 
 export const AUTH_CREDENTIAL_PROVIDERS: Provider[] = [
@@ -95,14 +100,6 @@ export const AUTH_CREDENTIAL_PROVIDERS: Provider[] = [
   AuthPasswordPolicyService,
   PasswordHashAdmissionService,
   ChangePasswordAdmissionService,
-];
-
-export const AUTH_REGISTRATION_PROVIDERS: Provider[] = [
-  AuthRegistrationUseCases,
-  AuthRegistrationMetricsService,
-  SignupNicknameValidationAdmissionService,
-  SignupNicknameValidationQuery,
-  SignupSubmissionAdmissionService,
 ];
 
 export const AUTH_LOGIN_ATTEMPT_PROVIDERS: Provider[] = [
@@ -161,7 +158,6 @@ export const AUTH_PROVIDERS: Provider[] = [
   ...AUTH_VERIFICATION_PROVIDERS,
   ...AUTH_SESSION_PROVIDERS,
   ...AUTH_CREDENTIAL_PROVIDERS,
-  ...AUTH_REGISTRATION_PROVIDERS,
   ...AUTH_LOGIN_ATTEMPT_PROVIDERS,
   ...AUTH_SECURITY_EVENT_PROVIDERS,
   ...AUTH_EMAIL_ADAPTER_PROVIDERS,

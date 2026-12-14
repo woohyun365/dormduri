@@ -21,6 +21,12 @@ import { isAbsolute, normalize, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { readableEvidencePath } from '../../artifacts/paths.mjs';
+
+// How every reader of a record opens it and the results it names during the transition: at the written path while its
+// file is there, else where a move bundle relocated it (the stop analysis reads records through this module only).
+export { readableEvidencePath };
+
 class InputError extends Error {}
 
 export const SCHEMA = 'review-adjudication/v1';
@@ -286,7 +292,9 @@ export function readAdjudicationRecords(root, directories) {
       add(file, { kind: 'record-unreadable', detail: error.message });
       continue;
     }
-    const readResult = (resultPath) => JSON.parse(readFileSync(resolve(root, resultPath), 'utf8'));
+    // A result a move bundle relocated is read at its new place (readableEvidencePath, during the transition).
+    const readResult = (resultPath) =>
+      JSON.parse(readFileSync(resolve(root, readableEvidencePath(root, resultPath)), 'utf8'));
     const found = isObject(record)
       ? validateAdjudication(record, readResult, { root })
       : [{ kind: 'record-unreadable', detail: 'not a JSON object' }];
@@ -359,12 +367,25 @@ function format(result) {
   const lines = result.violations.map(
     ({ file, kind, id, detail }) => `${file}\t${kind}\t${id ?? ''}\t${detail}`,
   );
+  const counts = (value) =>
+    Object.entries(value)
+      .map(([key, count]) => `${key} ${count}`)
+      .join(', ') || 'none';
   lines.push(
     Object.entries(result.summary)
-      .map(([key, value]) => `${key} ${value}`)
+      .map(([key, value]) => `${key} ${typeof value === 'object' ? counts(value) : value}`)
       .join(' '),
   );
   return lines.join('\n');
+}
+// The findings of the records by one field, the values found in contract order (KNU-CFG 14③ goal 17): the
+// disposition line of a PR body is copied from them.
+function countBy(findings, field, values) {
+  return Object.fromEntries(
+    values
+      .map((value) => [value, findings.filter((finding) => finding?.[field] === value).length])
+      .filter(([, count]) => count > 0),
+  );
 }
 
 export function main(argv, { cwd = process.cwd(), log = console.log, error = console.error } = {}) {
@@ -382,19 +403,25 @@ export function main(argv, { cwd = process.cwd(), log = console.log, error = con
     }
     const records = positionals.map((path) => ({ path, record: readRecord(resolve(cwd, path)) }));
     const violations = [];
-    let findings = 0;
+    const findings = [];
     for (const { path, record } of records) {
-      if (Array.isArray(record.findings)) findings += record.findings.length;
+      if (Array.isArray(record.findings)) findings.push(...record.findings);
       const file = relative(root, resolve(cwd, path)) || path;
       for (const violation of validateAdjudication(
         record,
-        (resultPath) => readJson(resolve(root, resultPath)),
+        (resultPath) => readJson(resolve(root, readableEvidencePath(root, resultPath))),
         { root },
       ))
         violations.push({ file, ...violation });
     }
     const result = {
-      summary: { files: records.length, findings, violations: violations.length },
+      summary: {
+        files: records.length,
+        findings: findings.length,
+        violations: violations.length,
+        dispositions: countBy(findings, 'disposition', DISPOSITIONS),
+        severities: countBy(findings, 'severity', SEVERITIES),
+      },
       violations,
     };
     log(values.json ? JSON.stringify(result, null, 2) : format(result));

@@ -1,19 +1,19 @@
 import type {
   PublicProfileCompatibility,
   PublicTargetResultReadContext,
-} from '@repo/shared/profile/contract';
+  LifestyleData,
+} from '@repo/profile-contract';
 import { Injectable } from '@nestjs/common';
 import {
   buildPublicProfileCompatibility as buildPublicProfileCompatibilityFromScoreOwner,
   calcViewerMatchScore,
   canComputeMatchScore,
-} from '@repo/shared/profile/compatibility-scoring';
+} from '@repo/profile-util';
 import type {
   MatchScoreProjectionPort,
   MatchScoreProjectionVisibilityInput,
 } from '../application/ports/match-score-projection.port.js';
 import type { SeasonState } from '@repo/shared/season/runtime';
-import type { LifestyleData } from '@repo/shared/lifestyle';
 
 export function buildDirectionalMatchScoreProjection(
   viewerLifestyle: LifestyleData | null,

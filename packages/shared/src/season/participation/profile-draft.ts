@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { lifestyleSchema } from '../../lifestyle/index.js';
 import {
+  lifestyleSchema,
   additionalProfileSchema,
   seasonAdditionalProfileDraftSchema,
-} from '../../profile/contract/fields.js';
+} from '@repo/profile-contract';
 import { seasonParticipationCompletionStateSchema, seasonProfileStateSchema } from './state.js';
 
 export const SEASON_PROFILE_INTRO_MAX_LENGTH = 200;

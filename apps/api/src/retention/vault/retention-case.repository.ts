@@ -1,5 +1,6 @@
-import { Prisma } from '@repo/database/client';
+import type { Prisma } from '@repo/database/client';
 import type { RetentionCaseReason } from '@repo/database/enums';
+import { lockRetentionCaseRow } from '@repo/database/sql';
 
 const POLICY_VERSION = 'rrpd-v1';
 
@@ -20,6 +21,11 @@ export interface EnsureRetentionCaseInput {
   metadata?: Record<string, unknown> | null;
 }
 
+/**
+ * Finds the open case of the same reason and source or opens one. The found case is locked until the transaction
+ * ends, so the orphan case disposal cannot delete it before the caller's hold points at it; a case that disposal
+ * already deleted is replaced by a new one.
+ */
 export async function ensureRetentionCaseTx(
   tx: Prisma.TransactionClient,
   input: EnsureRetentionCaseInput,
@@ -34,7 +40,10 @@ export async function ensureRetentionCaseTx(
     select: { id: true },
   });
   if (existing) {
-    return existing;
+    const locked = await tx.$queryRawTyped(lockRetentionCaseRow(existing.id));
+    if (locked.length > 0) {
+      return existing;
+    }
   }
 
   return tx.retentionCase.create({

@@ -1,18 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ErrorRecoveryView } from '@/observability/operational/ErrorRecoveryView';
+import { useEffect } from 'react';
 import { recordClientRuntimeError } from '@/observability/operational/client-runtime';
+import { ErrorScreen, reloadPage } from '@/screens/error';
 
+// A screen that could not load offers a full reload rather than Next's reset (Owner 2026-12-12 "'새로고침' 하나"):
+// reset draws the segment again on the client, which does not mend an error from the server or a page still on
+// code that a later release replaced. Next still passes reset; it goes unused.
 export default function RouteError({
   error,
-  reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const [retrying, setRetrying] = useState(false);
-
   useEffect(() => {
     recordClientRuntimeError({
       error,
@@ -22,18 +22,17 @@ export default function RouteError({
     });
   }, [error]);
 
-  const handleRetry = () => {
-    setRetrying(true);
+  const handleReload = () => {
     recordClientRuntimeError({
       error,
       source: 'route_boundary',
       handled: true,
       digestPresent: Boolean(error.digest),
-      recoveryAction: 'retry',
+      recoveryAction: 'reload',
       recoveryOutcome: 'unknown',
     });
-    reset();
+    reloadPage();
   };
 
-  return <ErrorRecoveryView onRecover={handleRetry} recovering={retrying} scope="route" />;
+  return <ErrorScreen onReload={handleReload} scope="route" />;
 }

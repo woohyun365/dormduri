@@ -130,7 +130,9 @@ describe('deployment infra', () => {
       'pnpm --dir apps/api exec tsc -p ../../packages/database/tsconfig.json',
     );
     expect(dockerfile).toContain('pnpm --dir apps/api exec nest build');
-    expect(dockerfile).toContain('node", "dist/main.js"');
+    expect(dockerfile).toMatch(
+      /^CMD \["node", "--import", "\.\/dist\/instrument\.js", "dist\/main\.js"\]$/mu,
+    );
     expect(dockerfile).not.toContain('prisma db push');
     expect(dockerfile).not.toContain('prisma migrate');
 
@@ -140,6 +142,34 @@ describe('deployment infra', () => {
     expect(dockerignore).toMatch(/^apps\/web\/playwright\/\.auth$/mu);
     expect(dockerignore).toMatch(/^apps\/api\/test\/stress\/fixtures\/\.tmp-\*$/mu);
     expect(dockerignore).toContain('infra/observability/prometheus/secrets/*.local');
+  });
+
+  it('exports the API source maps in their own target and leaves none for the runtime image', () => {
+    const stages = new Map(
+      readRepoFile('apps/api/docker/Dockerfile')
+        .split(/^FROM /mu)
+        .slice(1)
+        .map((stage) => [/ AS (\S+)/u.exec(stage)?.[1] ?? '', stage]),
+    );
+    const build = stages.get('build') ?? '';
+    const steps = [
+      'exec nest build',
+      'SENTRY_CLI_NO_TELEMETRY=1 SENTRY_CLI_NO_UPDATE_CHECK=1',
+      'sentry-cli sourcemap inject dist',
+      'cp -R apps/api/dist /workspace/source-maps',
+      "find apps/api/dist -name '*.map' -delete",
+      'test -z "$remaining"',
+    ].map((step) => build.indexOf(step));
+
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual([...steps].sort((left, right) => left - right));
+    expect(stages.get('source-maps')).toContain('COPY --from=build /workspace/source-maps /');
+    // A build without --target makes the last stage, and the release argument must not break the shared build cache.
+    expect([...stages.keys()].at(-1)).toBe('runtime');
+    expect(
+      [...stages].filter(([, stage]) => stage.includes('SENTRY_RELEASE')).map(([name]) => name),
+    ).toEqual(['runtime']);
+    expect(stages.get('runtime')).toContain('ARG SENTRY_RELEASE=development');
   });
 
   it('checks generated runtime requirements without echoing secret values', () => {

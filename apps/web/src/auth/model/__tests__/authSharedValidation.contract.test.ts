@@ -4,8 +4,8 @@ import {
   parseNewPasswordStructure,
   validateKnuEmailFormat as validateKnuEmail,
   validatePasswordStructure as validatePassword,
-} from '@repo/shared/auth/policy';
-import { validateDisplayIdentityNicknameStructure as validateNickname } from '@repo/shared/user/identity';
+  validateDisplayIdentityNicknameStructure as validateNickname,
+} from '@repo/account-contract';
 import { validatePasswordConfirm } from '../authFormValidation';
 
 describe('validateKnuEmail', () => {

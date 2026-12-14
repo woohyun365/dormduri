@@ -11,7 +11,7 @@ fixture와 분리해 반복 실행 가능한 방식으로 배포한다.
 | ---------- | ---------------------------------------------------------------- | ---------------- |
 | 캠퍼스     | `prisma/seeds/reference/common/campus-reference-data.js`         | `CampusMaster`   |
 | 생활관     | `prisma/seeds/reference/dormitories/dormitory-reference-data.js` | `Dormitory`      |
-| 단과대     | `packages/shared/src/college/catalog.ts`                         | `CollegeMaster`  |
+| 단과대     | `packages/profile/contract/src/college/catalog.ts`               | `CollegeMaster`  |
 | moderation | `prisma/seeds/reference/moderation/moderation-reference-data.js` | `ModerationTerm` |
 | 시즌 운영  | 운영자가 확정한 시즌 일정·생활관별 호실 선택일                   | `Season*`        |
 

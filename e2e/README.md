@@ -10,7 +10,7 @@
 | `legal-publication.spec.ts` | 백오피스 owner가 처리방침 새 판을 게시 요청하고 1인 자기 승인(사유·passkey 재인증) → 사용자 Web `/privacy`에 시행 예정 판과 그 판 본문        |
 | `legal.spec.ts`             | 사용자 API 게시본이 `/privacy`에 출처 표지 `published`로 보이고 마지막 성공본 파일로 남음, 적용 기간·이전 판, 판 주소, `/terms`의 없는 판 404 |
 | `auth-session.spec.ts`      | remember-off browser-session cookie, access 만료 뒤 renewal rotation, logout 뒤 unauthenticated 수렴                                          |
-| `main-home.spec.ts`         | `/login` UI 입력 → session cookie → `/main` handoff와 seed한 Home dashboard 상태                                                              |
+| `main-home.spec.ts`         | `/login` UI 입력 → session cookie → 도착 화면 `/account` handoff와 seed한 Home dashboard 상태                                                 |
 | `main-roommate.spec.ts`     | Roommate 조건 필터 query가 실제 BFF·API 요청으로 감                                                                                           |
 | `main-routes.spec.ts`       | `/main` 다섯 목적지의 deep link·새로고침·뒤로가기, 로그아웃 뒤 닫힘                                                                           |
 
@@ -53,8 +53,8 @@ pnpm e2e:test
 - 한 spec만: `pnpm --dir e2e exec playwright test main-home.spec.ts --project=desktop-chromium`.
 - 게시 journey만: `pnpm --dir e2e exec playwright test --project=cross-app-chromium --no-deps`. Run마다 schema를 새로 seed하므로
   앞 spec 없이 돈다. 전체 실행에서는 앞 project의 test 하나가 실패하면 journey가 돌지 않는다(`dependencies`).
-- 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 Legal library(`@repo/legal-contract`·`@repo/legal-util`)와 `@repo/shared`
-  build를 먼저 하고(type이 build 결과에서 옴), root `pnpm lint`·
+- 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 Legal·profile·account library(`@repo/legal-*`·`@repo/profile-*`·
+  `@repo/account-contract`)와 `@repo/shared` build를 먼저 하고(type이 build 결과에서 옴), root `pnpm lint`·
   `pnpm typecheck`·`pnpm check`에도 든다.
 - Web dev server를 띄운 뒤 `apps/web/next-env.d.ts`가 `.next/dev/types`로 바뀔 수 있다. 이 generated drift는 commit하지 않고
   원복한다.

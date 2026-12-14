@@ -1,4 +1,4 @@
-import type { LifestyleData } from '@repo/shared/lifestyle';
+import type { LifestyleData } from '@repo/profile-contract';
 import type { UserProfile } from '@/main/model/profile';
 import type { HomeDashboardResponse } from '@repo/shared/home';
 import { getDormitoryDisplayFromSeasonOperations } from '@/main/model/dormitoryDisplay.adapter';

@@ -41,7 +41,7 @@ test/integration/
 │   ├── auth-service.integration-cases.ts
 │   ├── auth-users-transaction.integration-cases.ts
 │   └── verification/
-├── users/display-identity/
+├── profiles/display-identity/
 ├── chat/chat-lifecycle.integration.spec.ts
 ├── retention/retention-lifecycle.integration.spec.ts
 ├── roommate-search/roommate-search-lifecycle.integration.spec.ts

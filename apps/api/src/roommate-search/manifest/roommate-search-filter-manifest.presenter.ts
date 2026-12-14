@@ -1,5 +1,4 @@
-import { LIFESTYLE_FIELD_OPTIONS } from '@repo/shared/lifestyle';
-import { PROFILE_GRADE_VALUES } from '@repo/shared/profile/contract';
+import { LIFESTYLE_FIELD_OPTIONS, PROFILE_GRADE_VALUES } from '@repo/profile-contract';
 import type {
   RoommateSearchManifest,
   RoommateSearchPurpose,
@@ -7,7 +6,7 @@ import type {
   RoommateSearchSort,
 } from '@repo/shared/roommate-search/contract';
 import { ROOMMATE_SEARCH_MIN_SCORE_PRESETS } from '@repo/shared/roommate-search/contract';
-import type { VisibleProfileViewerContext } from '../../profiles/contracts/profile-public-target-reader.port.js';
+import type { VisibleProfileViewerContext } from '../../members/profiles/profile-public-target-reader.port.js';
 
 const FILTER_POLICY_VERSION = 'roommate-search-filter-manifest-v1';
 const AGE_BAND_OPTIONS = ['20', '21', '22', '23', '24', '25_PLUS'] as const;

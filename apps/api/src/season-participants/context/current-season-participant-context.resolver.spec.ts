@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toAccountRow } from '../../members/test-support/member-account-row.mock.js';
 import { CurrentSeasonParticipantContextResolver } from './current-season-participant-context.resolver.js';
 
 describe('CurrentSeasonParticipantContextResolver', () => {
@@ -17,7 +18,7 @@ describe('CurrentSeasonParticipantContextResolver', () => {
     failure: 'context-required',
   } as const;
   const prisma = {
-    user: {
+    userAccount: {
       findUnique: vi.fn(),
     },
     getDatabaseNow: vi.fn(),
@@ -32,7 +33,7 @@ describe('CurrentSeasonParticipantContextResolver', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    prisma.user.findUnique.mockResolvedValue(user);
+    prisma.userAccount.findUnique.mockResolvedValue(toAccountRow(user));
     prisma.getDatabaseNow.mockResolvedValue(databaseNow);
     seasonParticipantsService.ensureCurrentSeasonParticipant.mockResolvedValue({
       id: 'participant-1',
@@ -47,19 +48,21 @@ describe('CurrentSeasonParticipantContextResolver', () => {
       }),
     ).resolves.toEqual({ id: 'participant-1' });
 
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+    expect(prisma.userAccount.findUnique).toHaveBeenCalledWith({
       where: { id: 'user-1' },
       select: {
         id: true,
         emailVerifiedAt: true,
         deletedAt: true,
-        gender: true,
-        campus: true,
+        status: true,
+        suspendedUntil: true,
+        kind: true,
+        profileBasics: { select: { gender: true, campus: true } },
       },
     });
     expect(prisma.getDatabaseNow).toHaveBeenCalledTimes(1);
     expect(seasonParticipantsService.ensureCurrentSeasonParticipant).toHaveBeenCalledWith(
-      user,
+      { ...user, status: 'ACTIVE', suspendedUntil: null, kind: 'MEMBER' },
       databaseNow,
     );
   });
@@ -71,7 +74,7 @@ describe('CurrentSeasonParticipantContextResolver', () => {
   ])(
     '%s는 기존 season action service error code로 fail-closed 처리한다',
     async (_label, dbUser) => {
-      prisma.user.findUnique.mockResolvedValue(dbUser);
+      prisma.userAccount.findUnique.mockResolvedValue(dbUser && toAccountRow(dbUser));
 
       await expect(
         resolver.resolveForActor({

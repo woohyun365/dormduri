@@ -51,7 +51,9 @@
 
 | 정보                              | 의미                                                             |
 | --------------------------------- | ---------------------------------------------------------------- |
-| `User`                            | 로그인 가능한 계정                                               |
+| `UserAccount`                     | 로그인 가능한 계정과 그 상태·종류(회원, 배포 확인용 합성 계정)   |
+| `UserPasswordCredential`          | 비밀번호 자격 증명                                               |
+| `UserProfileBasics`               | 성별·캠퍼스 같은 프로필 기본 정보                                |
 | `UserDisplayIdentity`             | 닉네임 같은 표시 identity                                        |
 | `UserAcademicIdentity`            | 단과대, 출생연도 같은 학업 identity                              |
 | `SeasonParticipant`               | 특정 시즌에 참여하는 사용자 anchor                               |
@@ -179,7 +181,8 @@ thread가 열려 있어도 상태가 바뀌면 `canSendMessage=false`와 reason 
 
 세부 운영 규칙은 [정책 문서](./docs/policies/README.md)를 source of truth로 둡니다.
 
-- [`account-authentication.md`](./docs/policies/account-authentication.md) — 계정/인증
+- [`account.md`](./docs/policies/account.md) — 계정 식별 체계, 회원가입 단계
+- [`authentication.md`](./docs/policies/authentication.md) — 이메일 인증, 로그인, 세션, 비밀번호
 - [`profile-model.md`](./docs/policies/profile-model.md) — account identity, season profile, field exposure
 - [`season-participation.md`](./docs/policies/season-participation.md) — 시즌 참여 registration
 - [`roommate-searching.md`](./docs/policies/roommate-searching.md) — search scope, manifest, summary/detail/action capability

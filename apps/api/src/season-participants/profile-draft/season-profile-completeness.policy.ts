@@ -1,4 +1,4 @@
-import { isSeasonProfileComplete } from '@repo/shared/lifestyle';
+import { isSeasonProfileComplete } from '@repo/profile-contract';
 import { seasonParticipantsErrors } from '../errors/season-participants.errors.js';
 import { isParticipantRegistered } from '../policies/index.js';
 import type {

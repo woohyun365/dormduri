@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/nextjs';
 import { resolveOperationalDeviceClass } from '../operational/operational-context';
+import { installSentryNameGuards } from './client-guards';
 import { readSentryRuntimeConfig } from './config';
 import { buildClientSentryOptions } from './options';
 
@@ -10,7 +11,7 @@ export function initializeSentryClient(): boolean {
   try {
     const config = readSentryRuntimeConfig('client');
     if (!config.captureEnabled) return false;
-    Sentry.init(buildClientSentryOptions(config));
+    installSentryNameGuards(Sentry.init(buildClientSentryOptions(config)));
     Sentry.setTag(
       'deviceClass',
       resolveOperationalDeviceClass(typeof window === 'undefined' ? 1280 : window.innerWidth),

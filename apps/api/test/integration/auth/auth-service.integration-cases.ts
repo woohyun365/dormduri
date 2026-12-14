@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveIntegrationCaseOwners } from '../_support/integration-case-owners.js';
 import { hash as argonHash } from '@node-rs/argon2';
 import { createHash } from 'node:crypto';
+import { AuthRegistrationUseCases } from '../../../src/account-lifecycle/registration/auth-registration-use-cases.service.js';
 import { AuthService } from '../../../src/auth/application/auth.service.js';
 import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
 import { hashAuthPersistenceDimension } from '../../../src/auth/persistence/auth-persistence-dimension.js';
@@ -34,6 +35,10 @@ export function registerAuthServiceCases(
       return suite.app.get(AuthService);
     }
 
+    function registrationUseCases() {
+      return suite.app.get(AuthRegistrationUseCases);
+    }
+
     if (owners.has('sessions')) {
       it('rememberMe=false login은 browser-session renewal을 저장하고 logout 후 fail-closed 처리한다', async () => {
         const email = 'opaque-login@kangwon.ac.kr';
@@ -47,14 +52,11 @@ export function registerAuthServiceCases(
         });
         const databaseNow = await suite.prisma.getDatabaseNow();
 
-        await suite.prisma.user.create({
+        await suite.prisma.userAccount.create({
           data: {
             id: 'opaque-login-user',
             email,
             emailNormalized,
-            passwordHash,
-            gender: 'M',
-            campus: 'CHUNCHEON',
             emailVerifiedAt: databaseNow,
             displayIdentity: {
               create: {
@@ -62,6 +64,8 @@ export function registerAuthServiceCases(
                 nicknameNormalized: '오페이크로그인',
               },
             },
+            passwordCredential: { create: { passwordHash } },
+            profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
           },
         });
 
@@ -135,14 +139,11 @@ export function registerAuthServiceCases(
           });
           const databaseNow = await suite.prisma.getDatabaseNow();
 
-          await suite.prisma.user.create({
+          await suite.prisma.userAccount.create({
             data: {
               id: `renewal-race-user-${concurrency}`,
               email,
               emailNormalized,
-              passwordHash,
-              gender: 'F',
-              campus: 'CHUNCHEON',
               emailVerifiedAt: databaseNow,
               displayIdentity: {
                 create: {
@@ -150,6 +151,8 @@ export function registerAuthServiceCases(
                   nicknameNormalized: `갱신경쟁${concurrency}`,
                 },
               },
+              passwordCredential: { create: { passwordHash } },
+              profileBasics: { create: { gender: 'F', campus: 'CHUNCHEON' } },
             },
           });
 
@@ -190,14 +193,11 @@ export function registerAuthServiceCases(
           outputLen: 32,
         });
         const databaseNow = await suite.prisma.getDatabaseNow();
-        await suite.prisma.user.create({
+        await suite.prisma.userAccount.create({
           data: {
             id: 'renewal-reuse-user',
             email,
             emailNormalized: email,
-            passwordHash,
-            gender: 'M',
-            campus: 'CHUNCHEON',
             emailVerifiedAt: databaseNow,
             displayIdentity: {
               create: {
@@ -205,6 +205,8 @@ export function registerAuthServiceCases(
                 nicknameNormalized: '갱신재사용',
               },
             },
+            passwordCredential: { create: { passwordHash } },
+            profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
           },
         });
 
@@ -276,8 +278,8 @@ export function registerAuthServiceCases(
         } as never;
 
         const settled = await Promise.allSettled([
-          authService().signup(signupInput, verificationGrant),
-          authService().signup(signupInput, verificationGrant),
+          registrationUseCases().signup(signupInput, verificationGrant),
+          registrationUseCases().signup(signupInput, verificationGrant),
         ]);
 
         const fulfilled = settled.filter((result) => result.status === 'fulfilled');
@@ -294,11 +296,12 @@ export function registerAuthServiceCases(
         expect(failureResults.length + rejected.length).toBe(1);
         expect(rejected).toHaveLength(0);
         if (failureResults[0]) {
-          expect(failureResults[0].code).toBe('AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED');
+          // The later submission finds the account the first one created for the address its grant verified.
+          expect(failureResults[0].code).toBe('AUTH_EMAIL_ALREADY_REGISTERED');
         }
 
         expect(
-          await suite.prisma.user.count({
+          await suite.prisma.userAccount.count({
             where: { emailNormalized },
           }),
         ).toBe(1);
@@ -384,15 +387,14 @@ export function registerAuthServiceCases(
         });
         const databaseNow = await suite.prisma.getDatabaseNow();
 
-        await suite.prisma.user.create({
+        await suite.prisma.userAccount.create({
           data: {
             id: 'user-reset',
             email,
             emailNormalized,
-            passwordHash: currentPasswordHash,
-            gender: 'M',
-            campus: 'CHUNCHEON',
             emailVerifiedAt: databaseNow,
+            passwordCredential: { create: { passwordHash: currentPasswordHash } },
+            profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
           },
         });
         await suite.prisma.authSession.create({
@@ -437,8 +439,8 @@ export function registerAuthServiceCases(
         expect(failureResults).toHaveLength(1);
         expect(failureResults[0]?.code).toBe('AUTH_RESET_RESTART_REQUIRED');
 
-        const updatedUser = await suite.prisma.user.findUnique({
-          where: { id: 'user-reset' },
+        const updatedUser = await suite.prisma.userPasswordCredential.findUnique({
+          where: { userId: 'user-reset' },
         });
         expect(updatedUser?.passwordHash).not.toBe(currentPasswordHash);
 

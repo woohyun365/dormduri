@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { campusMetaSchema } from '../campus/index.js';
-import { campusSchema } from '../identity/primitives.js';
+import { campusSchema } from '@repo/profile-contract';
 import { dormitoryGenderPolicySchema, dormitoryRoomTypeSchema } from './enums.js';
 
 export const dormitoryPublicSummarySchema = z.strictObject({

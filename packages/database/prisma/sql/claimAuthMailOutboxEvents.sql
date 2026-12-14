@@ -30,6 +30,7 @@ RETURNING
   event."payloadIv",
   event."payloadAuthTag",
   event."keyVersion",
+  event."availableAt",
   event."createdAt",
   event."expiresAt",
   event."attemptCount";

@@ -46,4 +46,18 @@ describe('Sentry build config', () => {
 
     expect(config.uploadEnabled).toBe(false);
   });
+
+  it('browser event를 Web origin으로 우회시키는 tunnel route를 두지 않는다', () => {
+    const config = resolveSentryBuildConfig({
+      SENTRY_SOURCE_MAP_UPLOAD_ENABLED: '1',
+      SENTRY_RELEASE_EVIDENCE_APPROVED: '1',
+      SENTRY_ORG: 'dormduri',
+      SENTRY_PROJECT: 'web',
+      SENTRY_AUTH_TOKEN: 'secret-token',
+      SENTRY_RELEASE: 'sha-1',
+      NEXT_PUBLIC_WEB_RELEASE: 'sha-1',
+    });
+
+    expect(config.options.tunnelRoute).toBeUndefined();
+  });
 });

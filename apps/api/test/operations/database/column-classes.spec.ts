@@ -44,7 +44,7 @@ describe('DB column privacy classes', () => {
     const classOf = new Map(classes.map((row) => [key(row), row.columnClass]));
 
     for (const column of [
-      'User.passwordHash',
+      'UserPasswordCredential.passwordHash',
       'AuthSession.sessionTokenHash',
       'AuthSession.refreshTokenHash',
       'AuthSession.previousRefreshTokenHash',
@@ -63,6 +63,8 @@ describe('DB column privacy classes', () => {
       'SeasonParticipantProfile.intro',
       'ChatRealtimeOutboxEvent.payload',
       'NotificationOutboxEvent.lastError',
+      'AccountChangeEvent.reason',
+      'AccountChangeEvent.metadata',
     ]) {
       expect(classOf.get(column), column).toBe('content');
     }

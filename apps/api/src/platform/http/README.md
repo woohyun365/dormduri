@@ -64,7 +64,8 @@ decorator failures and other parameter validation must be checked through actual
 
 `zod-request-binding.spec.ts` runs the real pilot controllers, guard and exception filter with fake services on a loopback Nest
 application. It locks status/envelope/details and parsed input, observes bound `transform` calls, and removes a binding as a negative
-control. `zod-request-rollout.spec.ts` covers the remaining controllers through actual binding, preserves pre-migration error snapshots,
+control. [`zod-request-rollout.spec.ts`](../../zod-request-rollout.spec.ts) (an assembly-root test beside `app.module.ts`, because it composes the
+controllers of every module) covers the remaining controllers through actual binding, preserves pre-migration error snapshots,
 checks ordered path/body combinations and verifies validation before command/throttle side effects. Direct handler tests only prove
 delegation after parsing. New request shapes need their own multiple-invalid matrix. Local semantic parsers remain domain-owned;
 general parsing helpers remain available to Pipe callbacks, not handler bodies. The architecture guard also rejects direct handler calls
@@ -79,8 +80,9 @@ be reviewed field-by-field rather than regenerated to hide differences.
 
 Auth metadata extraction belongs to `auth/access/auth-request-context.decorator.ts`; chat ticket IP binding belongs to
 `chat/realtime/chat-request-ip.decorator.ts`. Controllers receive context values/IP strings rather than native requests. Actor and
-domain-context carriers are structural; only guards that read path values require a `params` field. `request-context-binding.spec.ts`
-locks the independent HTTP/chat proxy settings, metadata and token forwarding, actor identity and ticket rate-limit behavior.
+domain-context carriers are structural; only guards that read path values require a `params` field.
+[`request-context-binding.spec.ts`](../../request-context-binding.spec.ts) (assembly-root test beside `app.module.ts`) locks the
+independent HTTP/chat proxy settings, metadata and token forwarding, actor identity and ticket rate-limit behavior.
 
 ## Response and native lifecycle ownership
 

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import type { ChatThreadContext } from './chat-thread-context.types.js';
+import { activeMemberWhere } from '../../members/relations/member-relation.fragments.js';
 
 const chatThreadMemberContextSelect = {
   participantId: true,
@@ -54,9 +55,7 @@ export class ChatThreadContextResolver {
               userId: input.actorUserId,
               hiddenByAdminAt: null,
               deactivatedAt: null,
-              user: {
-                deletedAt: null,
-              },
+              user: activeMemberWhere(),
             },
           },
         },

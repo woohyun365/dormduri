@@ -1,0 +1,57 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type {
+  AccountDeletionRequestAccepted,
+  RequestAccountDeletion,
+} from '@repo/account-contract';
+import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import { AuthAddressRecordEraser } from '../../auth/application/auth-address-record-eraser.service.js';
+import { AuthPasswordVerifier } from '../../auth/application/auth-password-verifier.service.js';
+import {
+  PrismaService,
+  RetentionWorkerPrismaService,
+} from '../../platform/database/prisma.service.js';
+import {
+  SEASON_CONTEXT_PORT,
+  type SeasonContextPort,
+} from '../../seasons/ports/season-context.port.js';
+import {
+  createRequestAccountDeletionCommand,
+  type AccountDeletionReplayOutcome,
+} from './request-account-deletion.command.js';
+
+@Injectable()
+export class AccountDeletionService {
+  private readonly deletionOwner;
+
+  constructor(
+    prisma: PrismaService,
+    retentionWorkerPrisma: RetentionWorkerPrismaService,
+    @Inject(SEASON_CONTEXT_PORT)
+    seasonsService: SeasonContextPort,
+    passwordVerifier: AuthPasswordVerifier,
+    addressRecordEraser: AuthAddressRecordEraser,
+  ) {
+    this.deletionOwner = createRequestAccountDeletionCommand({
+      prisma,
+      retentionWorkerPrisma,
+      seasonsService,
+      passwordVerifier,
+      addressRecordEraser,
+    });
+  }
+
+  async requestAccountDeletion(
+    authUser: AuthenticatedUserContext,
+    input: RequestAccountDeletion,
+  ): Promise<AccountDeletionRequestAccepted> {
+    return this.deletionOwner.requestAccountDeletion(authUser.id, input);
+  }
+
+  // The restore replay one-off (no HTTP route) withdraws an account again after a backup restore.
+  replayAccountDeletion(
+    userId: string,
+    input: { deletedAt: Date },
+  ): Promise<AccountDeletionReplayOutcome> {
+    return this.deletionOwner.replayAccountDeletion(userId, input);
+  }
+}

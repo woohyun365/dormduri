@@ -10,7 +10,7 @@
 ## 지금 단계
 
 지금 운영 관측은 user host의 관측 stack 다섯(Alloy·Loki·Prometheus·Grafana·Alertmanager)과 Slack 경보, RDS CloudWatch 경보,
-외부 가용성 경보다. 백오피스 host Alloy가 백오피스 log·지표를 user host 수신 gateway로 보낸다. Web Sentry는 끄고 API에는 Sentry dependency가 없다. 배치·보존·접근·가림·경보 대응 절차는
+외부 가용성 경보다. 백오피스 host Alloy가 백오피스 log·지표를 user host 수신 gateway로 보낸다. Web과 API에는 Sentry SDK가 있지만 운영 DSN을 넣지 않아 아무것도 보내지 않는다. 배치·보존·접근·가림·경보 대응 절차는
 [Observability production operations](../../../infra/observability/runbooks/production-stack.md)가 소유한다.
 
 ```text
@@ -47,7 +47,7 @@ Route 53 HTTPS health check (apex /, SNI)
 
 API 단계부터 BackOffice까지의 관측 구성이다. 아래 구성은 2026-08-08·2026-08-11에 정했다. 관측 stack의 위치와 접근
 경로, 경보 채널(Slack channel 하나), Web Sentry 끔은 API 단계 준비에서 정했고(Owner 2026-11-05) 위
-[지금 단계](#지금-단계)가 적용한 구성이다. BackOffice 수집 흐름은 백오피스 단계 배포(2026-11-23)가 적용했다. 아래 표의 Sentry 두 행은 Web Sentry를 켤 때의 목표다.
+[지금 단계](#지금-단계)가 적용한 구성이다. BackOffice 수집 흐름은 백오피스 단계 배포(2026-11-23)가 적용했다. 아래 표의 Sentry 행 넷은 운영 DSN을 넣어 Sentry를 켤 때의 목표다.
 
 ### 목표 구성
 
@@ -57,8 +57,10 @@ API 단계부터 BackOffice까지의 관측 구성이다. 아래 구성은 2026-
 | Ingress 접속 log              | nginx                   | Alloy → Loki           | Grafana Explore/Dashboard |
 | API/domain/runtime metric     | `@prometheus-io/client` | Prometheus             | Grafana Dashboard         |
 | Alert condition               | Prometheus/Loki rules   | Alertmanager           | Slack과 Grafana           |
-| Browser runtime error         | Sentry Next.js SDK      | Managed Sentry         | Sentry                    |
+| Browser·Next.js server error  | Sentry Next.js SDK      | Managed Sentry         | Sentry                    |
+| API 5xx·process error         | Sentry NestJS SDK       | Managed Sentry         | Sentry                    |
 | Browser performance/Web Vital | Sentry performance      | Managed Sentry         | Sentry                    |
+| Server 표본 span(BFF·API)     | Sentry performance      | Managed Sentry         | Sentry                    |
 | RDS resource metric           | Managed PostgreSQL      | CloudWatch/DB Insights | AWS 운영 UI               |
 
 Grafana는 Loki나 Prometheus를 대신하는 저장소가 아니다. Loki는 log, Prometheus는 time-series metric을
@@ -87,7 +89,7 @@ BackOffice API /internal/metrics (bearer token)·readiness probe 둘·host 지�
     → remote write → user host 수신 gateway → Prometheus (remote-write receiver)
       → 백오피스 경보 규칙 → Alertmanager → Slack
 
-Browser runtime error / sampled performance
+Browser·Next.js server·API runtime error / 표본 span (Browser → Next.js server(BFF) → API가 한 trace)
   → Sentry intake
     → Sentry project UI
 
@@ -97,8 +99,10 @@ RDS CPU / connection / memory / IOPS
 
 ### Browser와 server 관측 분리
 
-- Browser error와 Web Vitals는 managed Sentry가 production owner다.
-- BFF reliability는 container stdout → Alloy → Loki → Grafana가 production owner다.
+- Browser error와 Web Vitals는 managed Sentry가 production owner다. Next.js server와 API의 예상하지 못한 오류, 표본 span도 같다.
+- BFF reliability는 둘로 나눈다. Operation 결과의 structured log는 container stdout → Alloy → Loki → Grafana, route handler 안
+  단계(API 호출·인증 cookie 처리)의 표본 span은 managed Sentry가 production owner다.
+- API는 응답 5xx와 process를 끝내는 오류만 Sentry로 보낸다. 4xx와 요청 완료는 API structured log가 소유한다.
 - Local manual Web Vital reporter와 recording transport는 개발 진단용이며 production owner가 아니다.
 - Sentry source map upload와 production intake는 managed account, privacy와 release evidence가 확인될 때만 활성화한다.
 

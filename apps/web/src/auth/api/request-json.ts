@@ -31,17 +31,6 @@ export async function requestJson<T>(
   };
 }
 
-export async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const { data } = await requestJson<T>(path, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  return data;
-}
-
 export function parseRetryAfterSeconds(value: string | null): number | undefined {
   if (!value) return undefined;
 

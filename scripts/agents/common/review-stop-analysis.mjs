@@ -56,9 +56,11 @@ function readBytes(root, path) {
   }
 }
 
-// One record read for the table: its digest, its value and the results its reviews name, or an issue.
+// One record read for the table: its digest, its value and the results its reviews name, or an issue. A record or a
+// result a move bundle relocated is read at its new place (readableEvidencePath, during the transition).
+const readableEvidencePath = (root, path) => adjudication.readableEvidencePath(root, path);
 function readRecord(root, path) {
-  const bytes = readBytes(root, path);
+  const bytes = readBytes(root, readableEvidencePath(root, path));
   if (bytes === null) return { issue: `record ${path} is not a readable file` };
   let record;
   try {
@@ -70,7 +72,9 @@ function readRecord(root, path) {
     return { issue: `record ${path} is not a ${adjudication.SCHEMA} record` };
   const results = new Map();
   const violations = adjudication.validateAdjudication(record, (resultPath) => {
-    const result = JSON.parse(readFileSync(resolve(root, resultPath), 'utf8'));
+    const result = JSON.parse(
+      readFileSync(resolve(root, readableEvidencePath(root, resultPath)), 'utf8'),
+    );
     results.set(resultPath, result);
     return result;
   });
@@ -298,7 +302,7 @@ export function checkStopAnalysis(value, { root = process.cwd(), round } = {}) {
   // Every listed record still has its bytes.
   for (const { records } of value.rounds)
     for (const { path, digest } of records) {
-      const bytes = readBytes(root, path);
+      const bytes = readBytes(root, readableEvidencePath(root, path));
       if (bytes === null) return result(stale(`record ${path} is no longer a readable file`));
       if (digestOf(bytes) !== digest)
         return result(stale(`record ${path} changed since the table was built`));

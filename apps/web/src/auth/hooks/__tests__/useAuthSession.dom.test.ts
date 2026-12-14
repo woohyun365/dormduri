@@ -129,4 +129,26 @@ describe('useAuthSession', () => {
     await waitFor(() => expect(result.current.status).toBe('authenticated'));
     expect(mockResolveSession).toHaveBeenCalledTimes(2);
   });
+
+  it('cancel은 진행 중인 확인을 끊고 늦은 응답으로 상태를 바꾸지 않는다', async () => {
+    let capturedSignal: AbortSignal | undefined;
+    let answer: (value: { status: 'authenticated'; user: typeof sessionUser }) => void = () =>
+      undefined;
+    mockResolveSession.mockImplementation((signal) => {
+      capturedSignal = signal;
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    });
+
+    const { result } = renderHook(() => useAuthSession());
+    act(() => result.current.cancel());
+    expect(capturedSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      answer({ status: 'authenticated', user: sessionUser });
+    });
+    expect(result.current.status).toBe('loading');
+    expect(result.current.user).toBeNull();
+  });
 });

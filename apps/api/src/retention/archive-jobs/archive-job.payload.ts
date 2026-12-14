@@ -1,9 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import type { ArchiveJobTarget } from '@repo/database/enums';
-import {
-  CHAT_MESSAGE_IDENTITY_REVIEW_AFTER_DAYS,
-  type ArchiveJobWorkItem,
-} from './archive-job.types.js';
+import type { ArchiveJobWorkItem } from './archive-job.types.js';
 
 export function buildArchiveJobPayload(input: {
   target: ArchiveJobTarget;
@@ -17,6 +14,15 @@ export function buildArchiveJobPayload(input: {
     deletedAt: input.deletedAt.toISOString(),
     ...(input.payload ?? {}),
   });
+}
+
+// Address HMAC and withdrawal time of an AUTH_SECURITY_RECORD job; null once the move is done and the HMAC is dropped.
+export function readArchiveJobAuthSubject(job: Pick<ArchiveJobWorkItem, 'payload'>) {
+  const payload = job.payload as { authSubjectKey?: unknown; deletedAt?: unknown } | null;
+  if (typeof payload?.authSubjectKey !== 'string' || typeof payload.deletedAt !== 'string') {
+    return null;
+  }
+  return { authSubjectKey: payload.authSubjectKey, deletedAt: new Date(payload.deletedAt) };
 }
 
 export function buildJobMetadata(job: ArchiveJobWorkItem): Record<string, unknown> {
@@ -56,23 +62,6 @@ function toJsonSerializable(value: unknown): unknown {
     );
   }
   return value;
-}
-
-export function addDays(date: Date, days: number) {
-  return new Date(date.getTime() + days * 24 * 60 * 60 * 1_000);
-}
-
-export function resolveChatIdentityReviewAfter(payload: unknown, fallbackFrom: Date) {
-  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
-    const identityReviewAfter = (payload as Record<string, unknown>).identityReviewAfter;
-    if (typeof identityReviewAfter === 'string') {
-      const parsed = new Date(identityReviewAfter);
-      if (!Number.isNaN(parsed.getTime())) {
-        return parsed;
-      }
-    }
-  }
-  return addDays(fallbackFrom, CHAT_MESSAGE_IDENTITY_REVIEW_AFTER_DAYS);
 }
 
 export function removeUndefinedValues(input: Record<string, unknown>) {

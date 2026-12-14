@@ -53,6 +53,8 @@ describe('AuthLoginThrottlerGuard', () => {
 
     expect(recordThrottle).toHaveBeenCalledWith('ip_burst');
     expect(storage.increment).toHaveBeenCalledTimes(1);
+    expect(response.header).toHaveBeenCalledWith(`Retry-After-${AUTH_LOGIN_BURST_THROTTLER}`, 60);
+    expect(response.header).toHaveBeenCalledWith('Retry-After', 60);
   });
 
   it('login metadata가 없는 route는 named login bucket을 소비하지 않는다', async () => {

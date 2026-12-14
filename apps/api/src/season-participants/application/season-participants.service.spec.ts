@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { updateCurrentUserRequestSchema } from '@repo/shared/user';
+import { updateCurrentUserRequestSchema } from '@repo/account-contract';
 import { validateSeasonProfileCompleteness } from '../profile-draft/season-profile-completeness.policy.js';
 import { createSeasonParticipantSourceOwner } from '../participants/season-participant-source.policy.js';
 import { SeasonParticipantsService } from './season-participants.service.js';

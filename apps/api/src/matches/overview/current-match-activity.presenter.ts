@@ -8,6 +8,7 @@ import type {
   CurrentActivityActiveMatchRecord,
   MatchOverviewRequestRecord,
 } from './current-match-activity.select.js';
+import { memberWithdrawnAt } from '../../members/relations/member-relation.fragments.js';
 
 export function toCurrentMatchActivity(input: {
   readonly viewerParticipantId: string;
@@ -92,7 +93,7 @@ function publicNickname(
     | CurrentActivityActiveMatchRecord['participantA'],
 ) {
   return resolvePublicCounterpartNickname({
-    deletedAt: participant.user?.deletedAt,
+    deletedAt: memberWithdrawnAt(participant.user),
     nicknameSnapshot: participant.profile?.nicknameSnapshot,
   });
 }

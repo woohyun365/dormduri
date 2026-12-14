@@ -4,6 +4,7 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  LEGAL_NOTICE_DAYS,
   legalDraftUpdateRequestSchema,
   type AccountListResponse,
   type LegalDraft,
@@ -54,8 +55,8 @@ const EFFECTIVE_DATE_HINTS: Record<LegalNoticeClass, string> = {
     '이 판이 공개 화면에 보이기 시작한 날입니다. 적용 끝과 함께 승인일(KST) 전이어야 합니다.',
   INITIAL:
     '승인일(KST)과 같거나 앞이어야 합니다. 이전 판 기록이 있으면 마지막 기록의 적용 끝 다음 날입니다.',
-  GENERAL: '승인일(KST) + 7일부터 고를 수 있습니다. 승인이 늦어지면 다시 고칩니다.',
-  SIGNIFICANT: '승인일(KST) + 30일부터 고를 수 있습니다. 메일 받을 회원이 0명일 때만 승인됩니다.',
+  GENERAL: `승인일(KST) + ${LEGAL_NOTICE_DAYS.GENERAL}일부터 고를 수 있습니다. 승인이 늦어지면 다시 고칩니다.`,
+  SIGNIFICANT: `승인일(KST) + ${LEGAL_NOTICE_DAYS.SIGNIFICANT}일부터 고를 수 있습니다. 승인하면 회원에게 개정 안내 메일이 갑니다.`,
 };
 
 function serialized(content: EditableContent): string {
@@ -368,7 +369,7 @@ export function LegalDraftEditor({
               ))}
               {significantSuggested ? (
                 <Notice tone="warning" role="status">
-                  체크한 항목이 있으면 고지 등급은 중대(30일 공지)입니다.
+                  체크한 항목이 있으면 고지 등급은 중대입니다.
                 </Notice>
               ) : null}
             </fieldset>
@@ -402,8 +403,8 @@ export function LegalDraftEditor({
                 <span className="flex flex-col gap-1">
                   재동의 필요
                   <span id="legal-draft-consent-hint" className="text-caption text-fg-muted">
-                    동의 사항이 바뀌거나 약관이 이용자에게 불리하게 바뀔 때 켭니다. 켜면 메일 받을
-                    회원이 0명일 때만 승인됩니다.
+                    동의 사항이 바뀌거나 약관이 이용자에게 불리하게 바뀔 때 켭니다. 켜면 시행 뒤
+                    동의하지 않은 회원은 다시 동의하기 전까지 서비스를 쓸 수 없습니다.
                   </span>
                 </span>
               </label>

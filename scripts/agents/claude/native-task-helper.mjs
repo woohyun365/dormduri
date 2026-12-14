@@ -43,7 +43,7 @@ import {
   prejudgmentWarning,
   recordPrejudgment,
 } from '../common/review-prejudgment-phrases.mjs';
-import { resolveArtifactPath } from '../../artifacts/paths.mjs';
+import { readableEvidencePath, resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { loadWorkspaceLayout } from '../../artifacts/workspace-layout.mjs';
 import { prepareClaudeWorkflow } from './workflow-entry.mjs';
 import { IMPLEMENTATION_RETIRED, claudeRequestRisk, isRetiredClaudeTask } from './model-policy.mjs';
@@ -58,10 +58,13 @@ import {
   sameClaudeSourceTree,
   writeClaudeNativeSubjectResponse,
   isClaudeNativeEvidencePath,
+  REVIEW_EVIDENCE_ROOT,
+  reviewEvidenceRoot,
   safeRef,
   safePath,
   literalPathspec,
   gitIgnored,
+  claudeJsonFailure,
   claudeReviewInputs,
   claudeReviewInputCopiesDirectory,
   claudeReviewInputErrors,
@@ -121,8 +124,8 @@ const RUNNER_RECORD_FIELDS = [
 // keeps it out of knownFailures, and any other exit, including 0, is a known failure.
 const RED_RECORD_FIELDS = ['purpose', 'expectedExit'];
 // Records that share a command (a check run before and after a fix) are told apart by a label. A record that ran with
-// Node's V8 coverage on names its output directory (coverageDir, under .artifacts/); the evidence summary counts the
-// changed lines it covers.
+// Node's V8 coverage on names its output directory (coverageDir, under .artifacts/ or the plan unit work/ directory of
+// its outputs); the evidence summary counts the changed lines it covers.
 const COVERAGE_DIR = 'coverageDir';
 const OPTIONAL_RECORD_FIELDS = [...RED_RECORD_FIELDS, 'label', COVERAGE_DIR];
 // Besides runner and records, runner evidence may list its evidence gaps: the checks it left out, why, and who runs them
@@ -317,9 +320,13 @@ const isReviewResult = (value) =>
   typeof value === 'object' &&
   ['PASS', 'FAIL', 'BLOCKED'].includes(value.verdict) &&
   Array.isArray(value.findings);
-// A previous input file: inside the root, a regular file, not native task evidence, JSON.
+// A previous input file: inside the root, a regular file, not native task evidence, JSON. A path a move bundle
+// relocated is read at its new place (readableEvidencePath, during the transition).
 function previousInput(root, input) {
-  const path = typeof input === 'string' ? relative(root, resolve(root, input)) : '';
+  const path =
+    typeof input === 'string'
+      ? readableEvidencePath(root, relative(root, resolve(root, input)))
+      : '';
   if (
     !path ||
     path.startsWith('..') ||
@@ -792,29 +799,36 @@ function validateRunnerEvidence(
     for (const field of ['command', 'environment', 'observedResult'])
       if (typeof record[field] !== 'string' || !record[field].trim())
         issues.push(`records[${index}].${field} text`);
+    // Runner outputs stay under a review evidence root: .artifacts/ or a plan unit work/ directory.
     if (
       !textList(record.outputPaths) ||
-      !record.outputPaths.every((path) => path.startsWith('.artifacts/') && !path.includes('..'))
+      !record.outputPaths.every((path) => reviewEvidenceRoot(path) !== null && !path.includes('..'))
     )
-      issues.push(`records[${index}].outputPaths must stay under .artifacts/`);
+      issues.push(
+        `records[${index}].outputPaths must stay under .artifacts/ or a plan unit work/ directory`,
+      );
     else issues.push(...nativeEvidenceIssues(root, record.outputPaths));
-    // The record's V8 coverage output (OSS-RL P7) stays under the root its output paths stay under.
+    // The record's V8 coverage output (OSS-RL P7) stays under .artifacts/ or the plan unit work/ directory that holds
+    // one of its outputs, never elsewhere in a plan unit.
     if (record[COVERAGE_DIR] !== undefined) {
       const directory = record[COVERAGE_DIR];
-      const outputRoot = textList(record.outputPaths)
-        ? `${record.outputPaths[0].split('/')[0]}/`
+      const outputRoots = textList(record.outputPaths)
+        ? new Set([
+            REVIEW_EVIDENCE_ROOT,
+            ...record.outputPaths.map(reviewEvidenceRoot).filter((root) => root !== null),
+          ])
         : null;
       if (
         typeof directory !== 'string' ||
-        outputRoot === null ||
-        !directory.startsWith(outputRoot) ||
+        outputRoots === null ||
+        !outputRoots.has(reviewEvidenceRoot(directory)) ||
         directory
           .replace(/\/$/u, '')
           .split('/')
           .some((part) => part === '..' || part === '.' || part === '')
       )
         issues.push(
-          `records[${index}].${COVERAGE_DIR} must stay under the directory its outputPaths stay under`,
+          `records[${index}].${COVERAGE_DIR} must stay under .artifacts/ or the plan unit work/ directory its outputPaths stay under`,
         );
       else if (
         !existsSync(join(root, directory)) ||
@@ -1188,7 +1202,14 @@ function reviewPacket(subject, evidence, reviewId) {
       doNotTouch: [],
       permittedReadsAndTests: ['repository-read', 'test-result-read'],
       forbiddenMutations: ['workspace-write', 'provider-delegation', 'credential-read'],
-      permittedOutputPaths: ['.artifacts'],
+      // The result's output boundary: .artifacts and the plan unit work/ directories that hold runner outputs.
+      permittedOutputPaths: [
+        REVIEW_EVIDENCE_ROOT,
+        ...[...new Set(evidence.records.flatMap((record) => record.outputPaths))]
+          .map(reviewEvidenceRoot)
+          .filter((root, at, roots) => root !== REVIEW_EVIDENCE_ROOT && roots.indexOf(root) === at)
+          .sort(),
+      ],
       allowedTools: ['repository-read', 'test-result-read'],
       disclosure: 'sanitized-only',
     },
@@ -1648,12 +1669,19 @@ function evidenceSourceWarnings(root, subject, runnerEvidence, selectionBasisRef
 function completenessWarnings(root, subject, verification, evidence = {}) {
   const warnings = [];
   if (subject.requirements) {
+    // The named section extract and each requirement source file are the texts an acceptance sentence comes from.
+    const texts = [
+      subject.requirements,
+      ...subject.requirementSources.map((path) => readSourceText(root, path)),
+    ];
     const missing = subject.acceptance
-      .map((sentence, index) => (subject.requirements.includes(sentence.trim()) ? null : index))
+      .map((sentence, index) =>
+        texts.some((text) => text.includes(sentence.trim())) ? null : index,
+      )
       .filter((index) => index !== null);
     if (missing.length)
       warnings.push(
-        `acceptance-not-in-requirement-sections: ${missing.map((index) => `acceptance[${index}]`).join(', ')} not found in the named sections as written; copy the plan sentences unchanged`,
+        `acceptance-not-in-requirement-sections: ${missing.map((index) => `acceptance[${index}]`).join(', ')} not found in the named sections or requirement sources as written; copy the plan sentences unchanged`,
       );
   }
   if (subject.lifecycleDraft !== undefined && !/Not tested/u.test(verification ?? ''))
@@ -2038,6 +2066,11 @@ function reviewerPrompt(
             `- Reference paths ${subject.referencePaths.join(', ')}: unchanged background the change relies on. Read them as context; they are not the change under review.`,
           ]
         : []),
+      ...(subject.planChecks?.length
+        ? [
+            `- Plan checks ${subject.planChecks.map(shown).join(', ')}: the outputs of the deterministic checks review-run ran on the staged plans (shape, references against the baseline, citations); registration came only after each passed. They show what was checked, not whether the plan meets its requirements.`,
+          ]
+        : []),
     ]),
     ...tag('files', [
       ...(subject.responsePath
@@ -2100,11 +2133,13 @@ function reviewerPrompt(
 // The working tree a round was reviewed at, small enough to keep per review: HEAD and the content
 // digest of every file that differs from it (tracked changes and untracked files, never ignored ones).
 const SCOPE_SCHEMA = 'claude-review-scope/v1';
-const gitOutput = (root, args) =>
+// A lookup that may fail on purpose passes quiet, so git's stderr stays in the thrown error instead of the terminal.
+const gitOutput = (root, args, { quiet = false } = {}) =>
   execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], {
     cwd: root,
     maxBuffer: 64 * 1024 * 1024,
     timeout: 10000,
+    ...(quiet ? { stdio: ['ignore', 'pipe', 'pipe'] } : {}),
   });
 const contentDigest = (bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 // A file's content as Git stores it: a symlink by its link text. Null when it is not there.
@@ -2117,9 +2152,10 @@ function workingFileDigest(root, path) {
     return null;
   }
 }
+// A file new since that commit has none: the git lookup fails quietly (KNU-CFG 14③ goal 16).
 function committedFileDigest(root, commit, path) {
   try {
-    return contentDigest(gitOutput(root, ['show', `${commit}:${path}`]));
+    return contentDigest(gitOutput(root, ['show', `${commit}:${path}`], { quiet: true }));
   } catch {
     return null;
   }
@@ -2354,6 +2390,8 @@ export function buildClaudeNativeReview(
     planFiles,
     // review-run only: the run's out directory when a runner record is carried (carriedFrom).
     carry,
+    // review-run --plan-* only: the outputs of the plan checks it ran (PLAN_CHECK_OUTPUTS), read paths of every member.
+    planChecks = [],
     // From round 4: the quality stop table file (review-stop-analysis/v1), a registration input only.
     stopAnalysis,
     // review-run --budget-check only: { syntheticPath } of an ignored path. Every prompt is built as registration builds
@@ -2471,6 +2509,7 @@ export function buildClaudeNativeReview(
       : []),
   ]);
   subject.deltaScope = laterParentRound ? deltaScope : null;
+  subject.planChecks = planChecks;
   const reviewerRole = selectReviewerRole({
     planGrade,
     round: subject.round,
@@ -2517,6 +2556,7 @@ export function buildClaudeNativeReview(
       ...(subject.responsePath ? [subject.responsePath] : []),
       ...subject.readPaths,
       ...runnerEvidence.records.flatMap((record) => record.outputPaths),
+      ...planChecks,
       ...subject.criteriaPaths,
       ...subject.context.inputs.filter((input) => input.path !== null).map((input) => input.path),
       ...(subject.previous ? [subject.previous.path] : []),
@@ -2604,8 +2644,14 @@ export function buildClaudeNativeReview(
             ...(packetPath ? [packetPath] : []),
           ]),
         ],
-        // The synthetic RED record's output does not exist yet; it is copied as an ignored input would be.
-        budgetCheck ? { [budgetCheck.syntheticPath]: BUDGET_DIGEST } : {},
+        // The synthetic RED record's output and the plan check outputs (the budget check runs no check) do not exist
+        // yet; they are copied as an ignored input would be.
+        budgetCheck
+          ? {
+              [budgetCheck.syntheticPath]: BUDGET_DIGEST,
+              ...Object.fromEntries(planChecks.map((path) => [path, BUDGET_DIGEST])),
+            }
+          : {},
       );
     } catch (error) {
       fail('invalid review request', [error.message]);
@@ -3073,6 +3119,20 @@ function writePlanScopeDiffs(root, plans, outPath) {
   }
   return planScopeDiffs;
 }
+// The deterministic checks review-run runs on staged plans (KNU-CFG D-KC-17): their outputs under <out>/checks/ are read
+// paths of the plan reviewer with one prompt line (registration and the budget check alike); a review without --plan-*
+// has neither.
+const PLAN_CHECK_OUTPUTS = [
+  'plan-shape-check.log',
+  'plan-reference-check-baseline.json',
+  'plan-reference-check-view.json',
+  'plan-reference-check.json',
+  'citation-check.log',
+];
+const planCheckPaths = (root, outPath, plans) =>
+  plans?.staged.length
+    ? PLAN_CHECK_OUTPUTS.map((name) => relative(root, join(root, outPath, 'checks', name)))
+    : [];
 const withScopeDiffs = (review, planScopeDiffs) =>
   planScopeDiffs.length
     ? {
@@ -3136,6 +3196,7 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
         planGrade,
         riskTrigger,
         planFiles,
+        planChecks: planCheckPaths(root, outPath, plans),
         budgetCheck: { syntheticPath: budgetSyntheticOutput(root) },
       },
       { root },
@@ -3552,6 +3613,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
         planGrade,
         riskTrigger,
         planFiles,
+        planChecks: planCheckPaths(root, outPath, plans),
       },
       { root },
     );
@@ -4002,6 +4064,7 @@ function settlementStatus(taskId, root) {
   // A Parent reviewer is settled here: its response is read as the result JSON and written beside the packet,
   // and the packet is closed. A native subject reviewer is settled by its judgment.
   let resultPath;
+  let resultParseError = null;
   let settledPath;
   const parentReviewer =
     record.input.nativeRequest.task.role === 'knu_reviewer' && !record.independentReview;
@@ -4031,7 +4094,12 @@ function settlementStatus(taskId, root) {
           RESULT_SUFFIX,
         ).path
       : null;
-    if (!result && !carryErrors.length) state.errors.push('review-result-unparsed');
+    if (!result && !carryErrors.length) {
+      state.errors.push('review-result-unparsed');
+      // A response that is not JSON names where JSON.parse stopped (KNU-CFG 14③ goal 19).
+      const text = content?.length === 1 && content[0]?.type === 'text' ? content[0].text : null;
+      if (typeof text === 'string') resultParseError = claudeJsonFailure(text);
+    }
   }
   let judgmentTemplatePath = null;
   let quoteCheckResponsePath = null;
@@ -4099,6 +4167,7 @@ function settlementStatus(taskId, root) {
     judgmentTemplatePath,
     ...(quoteCheckResponsePath ? { quoteCheckResponsePath } : {}),
     ...(parentReviewer ? { resultPath } : {}),
+    ...(resultParseError ? { resultParseError } : {}),
     ...(settledPath ? { settledPath } : {}),
     dispatchAuthorized: false,
   };

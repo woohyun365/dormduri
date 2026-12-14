@@ -15,8 +15,12 @@ import { claimDueDeletionArchiveJobs } from '../../../src/retention/archive-jobs
 import { createDeletionArchiveJobsTx } from '../../../src/retention/archive-jobs/create-deletion-archive-jobs.command.js';
 import { createRetainedIdentityCipher } from '../../../src/retention/retained-identities/retained-identity-cipher.js';
 import { createRetainedIdentityOwner } from '../../../src/retention/retained-identities/retained-identity.service.js';
-import { claimDueRetentionReviewJobs } from '../../../src/retention/review-jobs/retention-review-job-runner.service.js';
+import { runRetentionDisposalTask } from '../../../src/retention/application/retention-disposal-runner.js';
+import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
+import type { RetentionTaskName } from '../../../src/retention/catalogue/retention-catalogue.types.js';
 import { createConversationRetainedBodyCipher } from '../../../src/chat/retention/conversation-retained-body.service.js';
+import { createChatRetentionTargetHandlers } from '../../../src/chat/retention/chat-retention-targets.js';
+import { RetentionTargetHandlerRegistry } from '../../../src/retention/composition/retention-target-handler.registry.js';
 import {
   createRetentionVaultCipher,
   createStaticRetentionVaultKeyring,
@@ -38,7 +42,7 @@ import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixt
 import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
 
 export type RetentionCaseOwner =
-  'retained-identities' | 'archive-jobs' | 'review-jobs' | 'vault' | 'thread-retention';
+  'retained-identities' | 'archive-jobs' | 'vault' | 'thread-retention';
 
 export function registerRetentionCases(
   ownerInput: RetentionCaseOwner | readonly RetentionCaseOwner[],
@@ -51,6 +55,8 @@ export function registerRetentionCases(
     let prisma: PrismaService;
     let retentionPrisma: RetentionWorkerPrismaService;
     let retentionDisclosurePrisma: RetentionDisclosurePrismaService;
+    // Archive handlers that the owner modules registered in the app graph (production wiring).
+    let targetHandlers: RetentionTargetHandlerRegistry;
     let adminPrisma: PrismaClient;
     let closeApp: (() => Promise<void>) | null = null;
     let cleanupDb: (() => Promise<void>) | null = null;
@@ -80,6 +86,10 @@ export function registerRetentionCases(
         key: Buffer.alloc(32, 15),
         keyVersion: 'match-history-integration-v1',
       }),
+      AUTH_SECURITY_RECORD: createRetentionVaultCipher({
+        key: Buffer.alloc(32, 17),
+        keyVersion: 'auth-record-integration-v1',
+      }),
     });
 
     beforeAll(async () => {
@@ -95,6 +105,7 @@ export function registerRetentionCases(
       prisma = prismaService;
       retentionPrisma = app.get(RetentionWorkerPrismaService);
       retentionDisclosurePrisma = app.get(RetentionDisclosurePrismaService);
+      targetHandlers = app.get(RetentionTargetHandlerRegistry);
     });
 
     afterAll(async () => {
@@ -103,6 +114,23 @@ export function registerRetentionCases(
         cleanupDatabase: cleanupDb,
       });
     });
+
+    // Runs one retention core disposal task the way the retention sweep does, on the retention worker connection.
+    async function runCoreDisposal(task: RetentionTaskName, now: Date) {
+      const found = RETENTION_CORE_DISPOSAL_TASKS.find((candidate) => candidate.name === task);
+      if (!found) throw new Error(`disposal task ${task} required`);
+      return runRetentionDisposalTask(retentionPrisma, found, {
+        now,
+        runDeadlineMs: Date.now() + 60_000,
+      });
+    }
+
+    function disposalRecord(task: RetentionTaskName, kstDate: string) {
+      return adminPrisma.dataDisposalRecord.findUnique({
+        where: { task_disposalDate: { task, disposalDate: new Date(`${kstDate}T00:00:00.000Z`) } },
+        select: { deletedCount: true, batchCount: true, oldestBasisAt: true },
+      });
+    }
 
     beforeEach(async () => {
       await truncateIntegrationSchema(prisma);
@@ -145,7 +173,7 @@ export function registerRetentionCases(
             include: { retentionCase: true },
           }),
         ).resolves.toMatchObject({
-          holdUntil: new Date('2026-05-17T00:00:00.000Z'),
+          holdUntil: new Date('2026-05-16T23:00:00.000Z'),
           retentionCase: { reason: 'ACCOUNT_DELETION' },
         });
         expect(retainedIdentity.identifierKeyVersion).toBe('integration-v1');
@@ -228,73 +256,6 @@ export function registerRetentionCases(
       });
     }
 
-    if (owners.has('review-jobs')) {
-      it('RetentionReviewJob due claim은 bounded batch와 lease로 중복 claim을 막는다', async () => {
-        const now = new Date('2029-05-12T00:00:00.000Z');
-        const leaseUntil = new Date('2029-05-12T00:01:00.000Z');
-
-        await adminPrisma.retentionReviewJob.createMany({
-          data: [
-            {
-              id: 'review-claim-1',
-              target: 'ACCESS_LOG_DISPOSAL',
-              sourceId: 'access-log-disposal-claim-1',
-              status: 'PENDING',
-              dueAt: new Date('2029-05-11T00:00:00.000Z'),
-            },
-            {
-              id: 'review-claim-2',
-              target: 'CHAT_IDENTITY_LINK',
-              sourceId: 'thread-claim-2',
-              status: 'PENDING',
-              dueAt: new Date('2029-05-11T00:00:01.000Z'),
-            },
-          ],
-        });
-
-        const [firstClaim, secondClaim] = await expectPrismaQueryBudget(
-          retentionPrisma,
-          'retention review due claim race',
-          () =>
-            Promise.all([
-              claimDueRetentionReviewJobs(retentionPrisma, now, {
-                batchSize: 1,
-                claimLeaseMs: 60_000,
-              }),
-              claimDueRetentionReviewJobs(retentionPrisma, now, {
-                batchSize: 1,
-                claimLeaseMs: 60_000,
-              }),
-            ]),
-          { maxQueries: 8 },
-        );
-
-        const claimedIds = [...firstClaim, ...secondClaim].map((job) => job.id).sort();
-        expect(claimedIds).toEqual(['review-claim-1', 'review-claim-2']);
-        expect(new Set(claimedIds).size).toBe(2);
-
-        const claimedJobs = await adminPrisma.retentionReviewJob.findMany({
-          where: { id: { in: claimedIds } },
-          select: { id: true, status: true, dueAt: true, lastAttemptAt: true },
-          orderBy: { id: 'asc' },
-        });
-        expect(claimedJobs).toEqual([
-          {
-            id: 'review-claim-1',
-            status: 'RETRY_SCHEDULED',
-            dueAt: leaseUntil,
-            lastAttemptAt: now,
-          },
-          {
-            id: 'review-claim-2',
-            status: 'RETRY_SCHEDULED',
-            dueAt: leaseUntil,
-            lastAttemptAt: now,
-          },
-        ]);
-      });
-    }
-
     if (owners.has('retained-identities')) {
       it('legal hold가 있으면 일반 삭제 대신 LEGAL_HOLD retained identity로 분류한다', async () => {
         const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
@@ -326,8 +287,8 @@ export function registerRetentionCases(
       });
     }
 
-    if (owners.has('review-jobs')) {
-      it('5일 anchor 폐기 전 신고 신호가 생기면 REPORT_REVIEW 보존으로 승격한다', async () => {
+    if (owners.has('retained-identities')) {
+      it('5일 anchor 폐기 전 신고 신호가 생기면 REPORT_REVIEW 보존으로 승격하고 열린 hold가 anchor를 남긴다', async () => {
         const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
 
@@ -347,7 +308,7 @@ export function registerRetentionCases(
           adminPrisma.retainedIdentityHold.findFirst({
             where: { retainedIdentityId: initial.id, holdReason: 'ACCOUNT_DELETION' },
           }),
-        ).resolves.toMatchObject({ holdUntil: new Date('2026-05-17T00:00:00.000Z') });
+        ).resolves.toMatchObject({ holdUntil: new Date('2026-05-16T23:00:00.000Z') });
 
         const upgraded = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
@@ -369,7 +330,21 @@ export function registerRetentionCases(
             where: { retainedIdentityId: upgraded.id, holdReason: 'REPORT_REVIEW' },
           }),
         ).resolves.toMatchObject({ holdUntil: new Date('2029-05-11T00:00:00.000Z') });
-        expect(upgraded.retentionDisposedAt).toBeNull();
+        await expect(
+          adminPrisma.retainedIdentity.findUniqueOrThrow({
+            where: { id: upgraded.id },
+            select: { disposeAfter: true },
+          }),
+        ).resolves.toEqual({ disposeAfter: new Date('2029-05-11T00:00:00.000Z') });
+
+        const afterFiveDays = await runCoreDisposal(
+          'retained-identity-anchor',
+          new Date('2026-05-18T00:00:00.000Z'),
+        );
+        expect(afterFiveDays.disposedCount).toBe(0);
+        await expect(
+          adminPrisma.retainedIdentity.count({ where: { id: upgraded.id } }),
+        ).resolves.toBe(1);
       });
     }
 
@@ -431,7 +406,7 @@ export function registerRetentionCases(
     }
 
     if (owners.has('vault')) {
-      it('보존 기간이 만료된 retained identity는 식별 복원 anchor를 폐기하고 로그를 남긴다', async () => {
+      it('정상 탈퇴 anchor는 5일 경계에서 행째 지워지고 같은 문장이 파기 기록을 1 늘리며 주인 없는 case도 지워진다', async () => {
         const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
@@ -444,34 +419,67 @@ export function registerRetentionCases(
             },
           },
         });
-        await prisma.user.update({
+        await prisma.userAccount.update({
           where: { id: 'user-a' },
           data: {
             email: 'deleted+user-a@deleted.local',
             emailNormalized: 'deleted+user-a@deleted.local',
-            passwordHash: 'deleted:user-a',
             deletedAt: new Date('2026-05-12T00:00:00.000Z'),
           },
         });
-
-        const result = await owner.disposeExpiredRetainedIdentities(
-          new Date('2026-05-18T00:00:00.000Z'),
-        );
-
-        expect(result.processedCount).toBe(1);
-        const disposedIdentity = await adminPrisma.retainedIdentity.findUniqueOrThrow({
-          where: { id: retainedIdentity.id },
+        await prisma.userPasswordCredential.deleteMany({ where: { userId: 'user-a' } });
+        const { retentionCaseId } = await adminPrisma.retainedIdentityHold.findFirstOrThrow({
+          where: { retainedIdentityId: retainedIdentity.id },
+          select: { retentionCaseId: true },
         });
-        expect(disposedIdentity).toMatchObject({
-          originalUserId: null,
-          emailHash: null,
-          identifierKeyVersion: null,
-          retentionDisposalReason: 'RETENTION_HOLD_EXPIRED',
-        });
-        expect(disposedIdentity.encryptedIdentifierPayload).toBeNull();
-        expect(disposedIdentity.retentionDisposedAt?.toISOString()).toBe(
-          '2026-05-18T00:00:00.000Z',
+
+        const beforeBoundary = await runCoreDisposal(
+          'retained-identity-anchor',
+          new Date('2026-05-16T22:59:59.999Z'),
         );
+        expect(beforeBoundary.disposedCount).toBe(0);
+        await expect(
+          adminPrisma.retainedIdentity.count({ where: { id: retainedIdentity.id } }),
+        ).resolves.toBe(1);
+
+        const atBoundary = await runCoreDisposal(
+          'retained-identity-anchor',
+          new Date('2026-05-16T23:00:00.000Z'),
+        );
+        expect(atBoundary).toMatchObject({
+          disposedCount: 1,
+          batchCount: 1,
+          oldestDueAt: null,
+          stoppedBy: 'drained',
+        });
+        await expect(
+          adminPrisma.retainedIdentity.findUnique({ where: { id: retainedIdentity.id } }),
+        ).resolves.toBeNull();
+        await expect(
+          adminPrisma.retainedIdentityHold.count({
+            where: { retainedIdentityId: retainedIdentity.id },
+          }),
+        ).resolves.toBe(0);
+        // 2026-05-16T23:00Z is 2026-05-17 08:00 in KST.
+        await expect(disposalRecord('retained-identity-anchor', '2026-05-17')).resolves.toEqual({
+          deletedCount: 1,
+          batchCount: 1,
+          oldestBasisAt: new Date('2026-05-16T23:00:00.000Z'),
+        });
+        await expect(
+          adminPrisma.retentionAccessLog.count({
+            where: { retainedIdentityId: retainedIdentity.id },
+          }),
+        ).resolves.toBe(0);
+
+        const cases = await runCoreDisposal('retention-case', new Date('2026-05-16T23:00:00.000Z'));
+        expect(cases.disposedCount).toBe(1);
+        await expect(
+          adminPrisma.retentionCase.count({ where: { id: retentionCaseId } }),
+        ).resolves.toBe(0);
+        await expect(disposalRecord('retention-case', '2026-05-17')).resolves.toMatchObject({
+          deletedCount: 1,
+        });
 
         await expect(
           owner.discloseRetainedIdentityIdentifiers({
@@ -481,7 +489,7 @@ export function registerRetentionCases(
             approvalReference: 'report-123',
             purpose: '만료 후 조회 시도',
           }),
-        ).rejects.toThrow('identifiers disposed');
+        ).rejects.toThrow('retained identity not found');
 
         await expect(
           owner.createRetainedIdentitySnapshot({
@@ -501,7 +509,7 @@ export function registerRetentionCases(
     }
 
     if (owners.has('vault')) {
-      it('보존 기간이 만료된 RRPD vault payload는 ciphertext와 digest를 함께 폐기하고 로그를 남긴다', async () => {
+      it('기한이 지난 vault 객체는 행째 지워지고 작업마다 파기 기록을 남기며 끝없는 hold의 객체는 남는다', async () => {
         const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
@@ -523,7 +531,7 @@ export function registerRetentionCases(
             triggerRetainedIdentityId: retainedIdentity.id,
             sourceTable: 'UserDisplayIdentityNicknameChangeEvent',
             sourceId: 'nickname-disposal-test',
-            retentionHoldUntil: new Date('2026-05-17T00:00:00.000Z'),
+            retentionHoldUntil: new Date('2026-05-16T23:00:00.000Z'),
             metadata: { test: 'vault payload disposal' },
           });
 
@@ -547,7 +555,43 @@ export function registerRetentionCases(
               retainedAt: deletedAt,
               retentionCaseId: retentionCase.id,
               holdReason: 'ACCOUNT_DELETION',
-              holdUntil: new Date('2026-05-17T00:00:00.000Z'),
+              holdUntil: new Date('2026-05-16T23:00:00.000Z'),
+            },
+            { keyring: retainedVaultKeyring },
+          );
+        });
+        const endlessVaultObject = await retentionPrisma.runSerializableTransaction(async (tx) => {
+          const legalCase = await ensureRetentionCaseTx(tx, {
+            reason: 'LEGAL_HOLD',
+            triggerUserId: 'user-a',
+            triggerRetainedIdentityId: retainedIdentity.id,
+            sourceTable: 'UserDisplayIdentityNicknameChangeEvent',
+            sourceId: 'nickname-endless-test',
+            legalHoldReason: 'ADMIN_LEGAL_REVIEW',
+            metadata: { test: 'vault payload endless hold' },
+          });
+
+          return retainVaultPayloadTx(
+            tx,
+            {
+              target: 'NICKNAME_AUDIT_EVENT',
+              sourceTable: 'UserDisplayIdentityNicknameChangeEvent',
+              sourceId: 'nickname-endless-test',
+              subjectUserId: 'user-a',
+              subjectRetainedIdentityId: retainedIdentity.id,
+              subjectRole: 'USER',
+              keyPurpose: 'NICKNAME_AUDIT',
+              payloadSchemaVersion: 1,
+              plaintext: {
+                schemaVersion: 1,
+                previousNickname: '유저가',
+                nextNickname: '유저가-보존',
+              },
+              aad: 'dormduri:test:nickname-endless-test',
+              retainedAt: deletedAt,
+              retentionCaseId: legalCase.id,
+              holdReason: 'LEGAL_HOLD',
+              holdUntil: null,
             },
             { keyring: retainedVaultKeyring },
           );
@@ -564,37 +608,72 @@ export function registerRetentionCases(
         expect(retainedBefore.encryptedPayload).not.toBeNull();
         expect(retainedBefore.payloadDigest).toHaveLength(64);
 
-        const result = await owner.disposeExpiredRetainedIdentities(
-          new Date('2026-05-18T00:00:00.000Z'),
-        );
+        const caseIds = [
+          ...new Set(
+            [
+              ...(await adminPrisma.retainedIdentityHold.findMany({
+                where: { retainedIdentityId: retainedIdentity.id },
+                select: { retentionCaseId: true },
+              })),
+              ...(await adminPrisma.retainedVaultObjectHold.findMany({
+                where: { retainedVaultObjectId: retainedVaultObject.id },
+                select: { retentionCaseId: true },
+              })),
+            ].map((hold) => hold.retentionCaseId),
+          ),
+        ];
+        const now = new Date('2026-05-18T00:00:00.000Z');
 
-        expect(result.processedCount).toBe(2);
-        const disposedVault = await adminPrisma.retainedVaultObject.findUniqueOrThrow({
-          where: { id: retainedVaultObject.id },
+        await expect(runCoreDisposal('retained-vault-object', now)).resolves.toMatchObject({
+          disposedCount: 1,
         });
-        expect(disposedVault).toMatchObject({
-          state: 'DISPOSED',
-          encryptedPayload: null,
-          payloadDigest: null,
-          keyVersion: null,
-          disposalReason: 'RETENTION_HOLD_EXPIRED',
+        await expect(runCoreDisposal('retained-identity-anchor', now)).resolves.toMatchObject({
+          disposedCount: 1,
         });
-        expect(disposedVault.disposedAt?.toISOString()).toBe('2026-05-18T00:00:00.000Z');
+        await expect(runCoreDisposal('retention-case', now)).resolves.toMatchObject({
+          disposedCount: caseIds.length,
+        });
 
-        const accessLogs = await adminPrisma.retentionAccessLog.findMany({
-          where: { retainedVaultObjectId: retainedVaultObject.id },
+        await expect(
+          adminPrisma.retainedVaultObject.findUnique({ where: { id: retainedVaultObject.id } }),
+        ).resolves.toBeNull();
+        await expect(
+          adminPrisma.retainedVaultObjectHold.count({
+            where: { retainedVaultObjectId: retainedVaultObject.id },
+          }),
+        ).resolves.toBe(0);
+        await expect(
+          adminPrisma.retentionCase.count({ where: { id: { in: caseIds } } }),
+        ).resolves.toBe(0);
+        await expect(disposalRecord('retained-vault-object', '2026-05-18')).resolves.toEqual({
+          deletedCount: 1,
+          batchCount: 1,
+          oldestBasisAt: new Date('2026-05-16T23:00:00.000Z'),
         });
-        expect(accessLogs).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              targetType: 'VAULT_OBJECT',
-              vaultTarget: 'NICKNAME_AUDIT_EVENT',
-              accessedBy: 'SYSTEM',
-              accessReason: 'RETENTION_EXPIRY_REVIEW',
-              result: 'DISPOSED',
-            }),
-          ]),
-        );
+        await expect(
+          disposalRecord('retained-identity-anchor', '2026-05-18'),
+        ).resolves.toMatchObject({ deletedCount: 1 });
+        await expect(disposalRecord('retention-case', '2026-05-18')).resolves.toMatchObject({
+          deletedCount: caseIds.length,
+        });
+        await expect(
+          adminPrisma.retentionAccessLog.count({
+            where: { retainedVaultObjectId: retainedVaultObject.id },
+          }),
+        ).resolves.toBe(0);
+
+        // The endless hold keeps its object and its case; only the anchor link went with the anchor.
+        await expect(
+          adminPrisma.retainedVaultObject.findUniqueOrThrow({
+            where: { id: endlessVaultObject.id },
+            include: { holds: true },
+          }),
+        ).resolves.toMatchObject({
+          state: 'RETAINED',
+          disposeAfter: null,
+          subjectRetainedIdentityId: null,
+          holds: [expect.objectContaining({ holdReason: 'LEGAL_HOLD', holdUntil: null })],
+        });
       });
     }
 
@@ -663,10 +742,11 @@ export function registerRetentionCases(
             retainedIdentityId: retainedIdentity.id,
             userId: 'user-a',
             deletedAt,
+            authSubjectKey: 'v1:integration-subject',
           }),
         );
 
-        expect(result.createdCount).toBe(5);
+        expect(result.createdCount).toBe(6);
 
         const jobs = await adminPrisma.archiveJob.findMany({
           where: { retainedIdentityId: retainedIdentity.id },
@@ -675,6 +755,7 @@ export function registerRetentionCases(
         expect(jobs.map((job) => job.target)).toEqual(
           expect.arrayContaining([
             'ACADEMIC_IDENTITY_AUDIT',
+            'AUTH_SECURITY_RECORD',
             'MATCH_HISTORY',
             'NICKNAME_AUDIT',
             'SEASON_PROFILE_HISTORY',
@@ -710,15 +791,15 @@ export function registerRetentionCases(
           retainedIdentityId: retainedIdentity.id,
           status: 'PENDING',
         });
-        expect(jobByTarget.get('THREAD_RETENTION')?.payload).toEqual(
-          expect.objectContaining({
-            source: 'ACCOUNT_DELETE',
-            target: 'THREAD_RETENTION',
-            retentionMode: 'CHAT_THREAD_ARCHIVE',
-            identityReviewAfter: '2028-05-11T00:00:00.000Z',
-            waitingFor: 'THREAD_ARCHIVED',
-          }),
-        );
+        // No identity link review date: the chat identity link review is gone with the review jobs.
+        expect(jobByTarget.get('THREAD_RETENTION')?.payload).toEqual({
+          schemaVersion: 1,
+          source: 'ACCOUNT_DELETE',
+          target: 'THREAD_RETENTION',
+          retentionMode: 'CHAT_THREAD_ARCHIVE',
+          deletedAt: '2026-05-12T00:00:00.000Z',
+          waitingFor: 'THREAD_ARCHIVED',
+        });
       });
     }
 
@@ -829,14 +910,26 @@ export function registerRetentionCases(
             retainedIdentityId: retainedIdentity.id,
             userId: 'user-a',
             deletedAt,
+            authSubjectKey: 'v1:integration-subject',
           }),
         );
 
-        const sweep = await retryDueArchiveJobs(retentionPrisma, archiveNow, undefined, {
-          keyring: retainedVaultKeyring,
-        });
+        expect(Object.keys(targetHandlers.archiveHandlers()).sort()).toEqual([
+          'ACADEMIC_IDENTITY_AUDIT',
+          'AUTH_SECURITY_RECORD',
+          'MATCH_HISTORY',
+          'NICKNAME_AUDIT',
+          'SEASON_PROFILE_HISTORY',
+          'THREAD_RETENTION',
+        ]);
+        const sweep = await retryDueArchiveJobs(
+          retentionPrisma,
+          archiveNow,
+          targetHandlers.archiveHandlers(),
+          { keyring: retainedVaultKeyring },
+        );
         expect(sweep.manualReviewCount).toBe(0);
-        expect(sweep.succeededCount).toBe(5);
+        expect(sweep.succeededCount).toBe(6);
 
         const nicknameEvent = await prisma.userDisplayIdentityNicknameChangeEvent.findUniqueOrThrow(
           {
@@ -1041,14 +1134,18 @@ export function registerRetentionCases(
             retainedIdentityId: retainedIdentityB.id,
             userId: 'user-b',
             deletedAt,
+            authSubjectKey: 'v1:integration-subject',
           }),
         );
 
-        const counterpartSweep = await retryDueArchiveJobs(retentionPrisma, archiveNow, undefined, {
-          keyring: retainedVaultKeyring,
-        });
+        const counterpartSweep = await retryDueArchiveJobs(
+          retentionPrisma,
+          archiveNow,
+          targetHandlers.archiveHandlers(),
+          { keyring: retainedVaultKeyring },
+        );
         expect(counterpartSweep.manualReviewCount).toBe(0);
-        expect(counterpartSweep.succeededCount).toBe(5);
+        expect(counterpartSweep.succeededCount).toBe(6);
 
         const allMatchLinks = await prisma.seasonMatchHistoryEntryRetentionLink.findMany({
           orderBy: [{ matchHistoryEntryId: 'asc' }, { subjectRole: 'asc' }],
@@ -1200,6 +1297,7 @@ export function registerRetentionCases(
             retainedIdentityId: retainedIdentity.id,
             userId: 'user-a',
             deletedAt,
+            authSubjectKey: 'v1:integration-subject',
           }),
         );
 
@@ -1231,7 +1329,8 @@ export function registerRetentionCases(
           retentionPrisma,
           new Date('2026-05-20T00:00:00.000Z'),
           {
-            bodyCipher: chatBodyCipher,
+            ...targetHandlers.archiveHandlers(),
+            ...createChatRetentionTargetHandlers({ bodyCipher: chatBodyCipher }).archive,
           },
           {
             keyring: retainedVaultKeyring,
@@ -1358,27 +1457,25 @@ export function registerRetentionCases(
           holdUntil: null,
         });
 
-        const disposal = await owner.disposeExpiredRetainedIdentities(
-          new Date('2026-05-18T00:00:00.000Z'),
-        );
-        expect(disposal.processedCount).toBeGreaterThanOrEqual(1);
-
-        const disposedIdentity = await adminPrisma.retainedIdentity.findUniqueOrThrow({
-          where: { id: retainedIdentity.id },
-        });
-        expect(disposedIdentity.retentionDisposedAt?.toISOString()).toBe(
-          '2026-05-18T00:00:00.000Z',
-        );
+        const disposalNow = new Date('2026-05-18T00:00:00.000Z');
+        const disposal = await runCoreDisposal('retained-identity-anchor', disposalNow);
+        expect(disposal.disposedCount).toBeGreaterThanOrEqual(1);
+        await expect(
+          adminPrisma.retainedIdentity.findUnique({ where: { id: retainedIdentity.id } }),
+        ).resolves.toBeNull();
+        // Chat bodies under an endless thread archive hold stay; the vault run removes only the due objects.
+        await runCoreDisposal('retained-vault-object', disposalNow);
 
         const bodiesAfterIdentityDisposal = await adminPrisma.retainedVaultObject.findMany({
           where: { target: 'CHAT_MESSAGE_BODY', sourceTable: 'ConversationMessage' },
           orderBy: { sourceId: 'asc' },
         });
+        expect(bodiesAfterIdentityDisposal).toHaveLength(2);
         expect(bodiesAfterIdentityDisposal).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
               sourceId: 'message-retention-1',
-              subjectRetainedIdentityId: retainedIdentity.id,
+              subjectRetainedIdentityId: null,
               state: 'RETAINED',
               keyPurpose: 'CHAT_BODY',
             }),
@@ -1396,6 +1493,166 @@ export function registerRetentionCases(
         expect(bodiesAfterIdentityDisposal.every((body) => body.payloadDigest?.length === 64)).toBe(
           true,
         );
+      });
+
+      it('anchor가 지워진 뒤 성공한 탈퇴 archive job은 성공한 순간이 기한이라 다음 실행이 지우고 끝나지 않은 job은 남는다', async () => {
+        await seedRegisteredAssignedParticipant(prisma, {
+          userId: 'user-b',
+          participantId: 'participant-b',
+          email: 'user-b@kangwon.ac.kr',
+          nickname: '유저나',
+        });
+
+        const deletedAt = new Date('2026-05-12T00:00:00.000Z');
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
+        const retainedIdentity = await owner.createRetainedIdentitySnapshot({
+          userId: 'user-a',
+          deletedAt,
+          metadata: {
+            schemaVersion: 1,
+            request: {
+              requestedBy: 'SYSTEM',
+              note: 'anchor 파기 뒤 늦게 성공한 job 테스트',
+            },
+          },
+        });
+
+        await prisma.conversationThread.create({
+          data: {
+            id: 'thread-a-b-detached',
+            seasonId: 'season-integration',
+            pairKey: 'participant-a:participant-b',
+            participantAId: 'participant-a',
+            participantBId: 'participant-b',
+            openedByParticipantId: 'participant-a',
+            threadKind: 'DIRECT',
+            status: 'OPEN',
+            messages: {
+              create: {
+                id: 'message-detached-1',
+                senderParticipantId: 'participant-a',
+                body: 'anchor보다 오래 열린 대화 본문',
+                sentAt: new Date('2026-05-01T01:00:00.000Z'),
+              },
+            },
+          },
+        });
+
+        await retentionPrisma.runSerializableTransaction((tx) =>
+          createDeletionArchiveJobsTx(tx, {
+            retainedIdentityId: retainedIdentity.id,
+            userId: 'user-a',
+            deletedAt,
+            authSubjectKey: 'v1:integration-subject',
+          }),
+        );
+        const threadJob = await adminPrisma.archiveJob.findFirstOrThrow({
+          where: {
+            retainedIdentityId: retainedIdentity.id,
+            target: 'THREAD_RETENTION',
+            threadId: 'thread-a-b-detached',
+          },
+        });
+        expect(threadJob.status).toBe('WAITING_CONDITION');
+        // Before the anchor is due, the security record job stops for manual review and the other jobs succeed.
+        const manualReviewJob = await adminPrisma.archiveJob.findFirstOrThrow({
+          where: { retainedIdentityId: retainedIdentity.id, target: 'AUTH_SECURITY_RECORD' },
+        });
+        await adminPrisma.archiveJob.update({
+          where: { id: manualReviewJob.id },
+          data: { status: 'FAILED_MANUAL_REVIEW', manualReviewRequired: true },
+        });
+        await adminPrisma.archiveJob.updateMany({
+          where: {
+            retainedIdentityId: retainedIdentity.id,
+            id: { notIn: [threadJob.id, manualReviewJob.id] },
+          },
+          data: { status: 'SUCCEEDED', lastSucceededAt: new Date('2026-05-13T00:00:00.000Z') },
+        });
+
+        await expect(
+          runCoreDisposal('retained-identity-anchor', new Date('2026-05-16T23:00:00.000Z')),
+        ).resolves.toMatchObject({ disposedCount: 1 });
+        const detachedJobs = await adminPrisma.archiveJob.findMany({
+          where: { userId: 'user-a' },
+          select: { id: true, status: true, retainedIdentityId: true },
+        });
+        expect(detachedJobs).toHaveLength(2);
+        expect(detachedJobs).toEqual(
+          expect.arrayContaining([
+            { id: threadJob.id, status: 'WAITING_CONDITION', retainedIdentityId: null },
+            { id: manualReviewJob.id, status: 'FAILED_MANUAL_REVIEW', retainedIdentityId: null },
+          ]),
+        );
+
+        // Nothing has succeeded since the anchor went: the unfinished jobs stay.
+        await expect(
+          runCoreDisposal('detached-archive-job', new Date('2026-05-17T00:00:00.000Z')),
+        ).resolves.toMatchObject({ disposedCount: 0, oldestDueAt: null, stoppedBy: 'drained' });
+        await expect(
+          adminPrisma.archiveJob.count({
+            where: { id: { in: [threadJob.id, manualReviewJob.id] } },
+          }),
+        ).resolves.toBe(2);
+
+        const archivedAt = new Date('2026-05-20T00:00:00.000Z');
+        await prisma.conversationThread.update({
+          where: { id: 'thread-a-b-detached' },
+          data: { status: 'ARCHIVED', closedReason: 'SEASON_ENDED', closedAt: archivedAt },
+        });
+        await activateThreadRetentionJobsForArchivedThreads(retentionPrisma, archivedAt);
+        await retryDueArchiveJobs(
+          retentionPrisma,
+          archivedAt,
+          {
+            ...targetHandlers.archiveHandlers(),
+            ...createChatRetentionTargetHandlers({ bodyCipher: chatBodyCipher }).archive,
+          },
+          { keyring: retainedVaultKeyring },
+        );
+        await expect(
+          adminPrisma.archiveJob.findUniqueOrThrow({
+            where: { id: threadJob.id },
+            select: { status: true, retainedIdentityId: true, lastSucceededAt: true },
+          }),
+        ).resolves.toEqual({
+          status: 'SUCCEEDED',
+          retainedIdentityId: null,
+          lastSucceededAt: archivedAt,
+        });
+
+        await expect(runCoreDisposal('detached-archive-job', archivedAt)).resolves.toMatchObject({
+          disposedCount: 1,
+          batchCount: 1,
+          oldestDueAt: null,
+          stoppedBy: 'drained',
+        });
+        await expect(
+          adminPrisma.archiveJob.findUnique({ where: { id: threadJob.id } }),
+        ).resolves.toBeNull();
+        // 2026-05-20T00:00Z is 2026-05-20 09:00 in KST.
+        await expect(disposalRecord('detached-archive-job', '2026-05-20')).resolves.toEqual({
+          deletedCount: 1,
+          batchCount: 1,
+          oldestBasisAt: archivedAt,
+        });
+        // The retained body keeps its own hold; only its link to the deleted job is cleared.
+        await expect(
+          adminPrisma.retainedVaultObject.findMany({
+            where: { target: 'CHAT_MESSAGE_BODY', sourceId: 'message-detached-1' },
+            select: { archiveJobId: true, state: true },
+          }),
+        ).resolves.toEqual([{ archiveJobId: null, state: 'RETAINED' }]);
+        // The job stopped for manual review stays for the alarm, and a second run deletes nothing.
+        await expect(runCoreDisposal('detached-archive-job', archivedAt)).resolves.toMatchObject({
+          disposedCount: 0,
+        });
+        await expect(
+          adminPrisma.archiveJob.findUniqueOrThrow({
+            where: { id: manualReviewJob.id },
+            select: { status: true, retainedIdentityId: true },
+          }),
+        ).resolves.toEqual({ status: 'FAILED_MANUAL_REVIEW', retainedIdentityId: null });
       });
     }
   });

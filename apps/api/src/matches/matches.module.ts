@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { RetentionModule } from '../retention/retention.module.js';
+import { MatchRetentionTargetRegistration } from './history/retention/match-retention-targets.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { ChatModule } from '../chat/chat.module.js';
 import { ModerationModule } from '../moderation/moderation.module.js';
@@ -19,9 +21,10 @@ import { MatchesController } from './matches.controller.js';
     ModerationModule,
     AuthModule,
     MatchLifecycleModule,
+    RetentionModule,
   ],
   controllers: [MatchesController],
-  providers: MATCHES_PROVIDERS,
+  providers: [...MATCHES_PROVIDERS, MatchRetentionTargetRegistration],
   exports: MATCHES_EXPORTS,
 })
 export class MatchesModule {}

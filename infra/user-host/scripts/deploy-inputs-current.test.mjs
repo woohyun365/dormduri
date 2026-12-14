@@ -37,6 +37,12 @@ function fixture() {
   };
   return { root, promote, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
+// The two path-list cases promote every deploy input path in turn (about 250 git processes each). They took 3.7–4.4 s
+// locally and over 5 s on a slow CI runner, past Vitest's default limit (#1179). Each promotion is the evidence that its
+// path makes an older run stale, so the cases keep their work and get a limit with room for a slow runner.
+const GIT_PATH_LIST_TIMEOUT_MS = 60_000;
+const pathListTest = (name, fn) => test(name, fn, GIT_PATH_LIST_TIMEOUT_MS);
+
 const check = (root, run, main = 'main', stage) =>
   spawnSync('bash', [script, run, main, ...(stage ? [stage] : [])], {
     cwd: root,
@@ -117,7 +123,7 @@ test('an unknown commit is a comparison error, not a pass', () => {
 
 // api-cd compares its own inputs (production-api-baseline D-AB12): the API image inputs, the API bundle, the shared
 // library both documents embed, and the shared packages. A Web-only change keeps an older API run current.
-test('an API run is stale only after a newer API deploy input change', () => {
+pathListTest('an API run is stale only after a newer API deploy input change', () => {
   const { root, promote, cleanup } = fixture();
   try {
     const older = promote('apps/api/src/main.ts', 'a\n');
@@ -169,7 +175,7 @@ test('an unknown stage is refused before comparing', () => {
 
 // 백오피스 단계(backoffice-foundation D-BF16): 백오피스 image 셋·document의 입력만 백오피스 실행을 낡게 한다. 공유 package·
 // lockfile·document가 담는 secret 묶음 script는 셋 모두의 입력이다.
-test('a backoffice run is stale only after a newer backoffice deploy input change', () => {
+pathListTest('a backoffice run is stale only after a newer backoffice deploy input change', () => {
   const { root, promote, cleanup } = fixture();
   try {
     const older = promote('apps/backoffice-api/src/main.ts', 'a\n');

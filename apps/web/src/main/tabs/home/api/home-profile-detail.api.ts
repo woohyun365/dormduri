@@ -1,4 +1,4 @@
-import { publicProfileSchema, type PublicProfile } from '@repo/shared/profile/contract';
+import { publicProfileSchema, type PublicProfile } from '@repo/profile-contract';
 import {
   previousSeasonProfileResponseSchema,
   seasonProfileDraftResponseSchema,

@@ -234,8 +234,8 @@ describe('Season transition integration', () => {
     });
 
     const offSeasonSweep = await lifecycleSweepService.runBoundarySweep(databaseNow);
-    expect(offSeasonSweep.matchTransitions.seasonEndedActiveMatches).toBe(1);
-    expect(offSeasonSweep.threadTransitions.updatedCount).toBeGreaterThanOrEqual(1);
+    expect(offSeasonSweep.results.matchTransitions?.seasonEndedActiveMatches).toBe(1);
+    expect(offSeasonSweep.results.threadTransitions?.updatedCount).toBeGreaterThanOrEqual(1);
 
     const offSeasonActiveMatch = await prisma.activeMatch.findUnique({
       where: { id: 'old-active' },
@@ -248,7 +248,7 @@ describe('Season transition integration', () => {
     });
     expect(offSeasonThread?.status).toBe('READ_ONLY');
 
-    expect(offSeasonSweep.matchHistory.rebuiltEntries).toBeGreaterThanOrEqual(2);
+    expect(offSeasonSweep.results.matchHistory?.rebuiltEntries).toBeGreaterThanOrEqual(2);
 
     const offSeasonHistory = await matchesService.getMatchHistory(authContext('user-a'));
     expect(offSeasonHistory.items).toHaveLength(1);
@@ -295,7 +295,7 @@ describe('Season transition integration', () => {
     ).toBeNull();
 
     const openSeasonSweep = await lifecycleSweepService.runBoundarySweep(databaseNow);
-    const newSeasonBackfill = openSeasonSweep.participantBackfill.find(
+    const newSeasonBackfill = (openSeasonSweep.results.participantBackfill ?? []).find(
       (entry) => entry.seasonId === 'season-new',
     );
     expect(newSeasonBackfill).toBeDefined();
@@ -396,8 +396,8 @@ describe('Season transition integration', () => {
     });
 
     const sweepResult = await lifecycleSweepService.runPeriodicSweep(databaseNow);
-    expect(sweepResult.matchTransitions.expiredRequests).toBeGreaterThanOrEqual(1);
-    expect(sweepResult.matchTransitions.expiredUnmatchRequests).toBeGreaterThanOrEqual(1);
+    expect(sweepResult.results.matchTransitions?.expiredRequests).toBeGreaterThanOrEqual(1);
+    expect(sweepResult.results.matchTransitions?.expiredUnmatchRequests).toBeGreaterThanOrEqual(1);
 
     const expiredRequest = await prisma.matchRequest.findUnique({
       where: { id: 'pending-request-1' },
@@ -495,7 +495,7 @@ describe('Season transition integration', () => {
     });
 
     const sweepResult = await lifecycleSweepService.runBoundarySweep(databaseNow);
-    expect(sweepResult.matchHistory.rebuiltEntries).toBeGreaterThanOrEqual(3);
+    expect(sweepResult.results.matchHistory?.rebuiltEntries).toBeGreaterThanOrEqual(3);
 
     const history = await matchesService.getMatchHistory(authContext('user-a'));
     const summary = history.items.find((item) => item.seasonId === 'season-history-summary');
@@ -567,7 +567,7 @@ describe('Season transition integration', () => {
     });
 
     const sweepResult = await lifecycleSweepService.runBoundarySweep(databaseNow);
-    expect(sweepResult.threadTransitions.updatedCount).toBeGreaterThanOrEqual(1);
+    expect(sweepResult.results.threadTransitions?.updatedCount).toBeGreaterThanOrEqual(1);
 
     const thread = await prisma.conversationThread.findUnique({
       where: { id: 'direct-sweep-thread' },
@@ -610,20 +610,19 @@ describe('Season transition integration', () => {
       roomSelectionDate: addDays(today, 20),
     });
 
-    await prisma.user.create({
+    await prisma.userAccount.create({
       data: {
         id: 'ensure-user',
         email: 'ensure-user@kangwon.ac.kr',
         emailNormalized: 'ensure-user@kangwon.ac.kr',
-        passwordHash: 'integration-password-hash',
-        gender: 'M',
-        campus: 'CHUNCHEON',
         emailVerifiedAt: databaseNow,
+        passwordCredential: { create: { passwordHash: 'integration-password-hash' } },
+        profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
       },
     });
 
     const sweepResult = await lifecycleSweepService.runBoundarySweep(databaseNow);
-    expect(sweepResult.participantBackfill).toEqual(
+    expect(sweepResult.results.participantBackfill).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           seasonId: 'season-open-ensure',

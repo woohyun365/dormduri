@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { isSeasonProfileComplete } from '@repo/shared/lifestyle';
+import { isSeasonProfileComplete } from '@repo/profile-contract';
 import { Prisma } from '@repo/database/client';
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
 import { formatKstDate } from '../../../platform/time/kst-date.js';
-import { parseLifestyleOrNull } from '../../../profiles/contracts/public-profile.presenter.js';
+import { parseLifestyleOrNull } from '../../../members/profiles/public-profile.presenter.js';
 import {
   activeMatchSummarySelect,
   type ActiveMatchRecord,
@@ -16,11 +16,13 @@ import {
   expireDuePendingRequests,
   lockRequestRow,
 } from './match-request-locks.js';
+import { hasActiveBlockBetweenUsers } from './match-request-block-relation.js';
 import { matchRequestSummarySelect, type MatchRequestRecord } from './match-request.select.js';
 import {
   resolveMatchRequestAcceptancePrecondition,
   type MatchRequestAcceptanceParticipantPolicyInput,
 } from '../policies/match-request-acceptance.policy.js';
+import { memberWithdrawnAt } from '../../../members/relations/member-relation.fragments.js';
 
 export type AcceptableMatchRequestLoadResult =
   | {
@@ -239,6 +241,13 @@ export class MatchRequestAcceptanceRepository {
         redactedAt: null,
       },
     });
+    // A pending request can outlive a block (one created before this check existed). Accepting it would match two
+    // members the policy keeps apart, so the re-check closes it like the block side effect would have.
+    const activeBlockBetweenUsers = await hasActiveBlockBetweenUsers(
+      tx,
+      request.requesterParticipant.userId,
+      request.receiverParticipant.userId,
+    );
     const operation = request.requesterParticipant.dormitoryId
       ? seasonContext.operatedDormitories.find(
           (item) =>
@@ -255,6 +264,7 @@ export class MatchRequestAcceptanceRepository {
       seasonMatching: seasonContext.state === 'SEASON_MATCHING',
       roomSelectionOpen: operation ? formatKstDate(now) <= operation.roomSelectionDate : false,
       registrationSnapshotCount,
+      activeBlockBetweenUsers,
     });
   }
 
@@ -300,7 +310,7 @@ function toAcceptanceParticipantPolicyInput(
     withdrawnAt: participant.withdrawnAt,
     hiddenByAdminAt: participant.hiddenByAdminAt,
     deactivatedAt: participant.deactivatedAt,
-    userDeletedAt: participant.user.deletedAt,
+    userDeletedAt: memberWithdrawnAt(participant.user),
     seasonProfileComplete: lifestyle !== null && isSeasonProfileComplete(lifestyle),
   };
 }

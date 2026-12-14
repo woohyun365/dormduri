@@ -25,6 +25,7 @@ export interface PreparedMatchRequestParticipantPolicyInput {
   operationOperated: boolean;
   roomSelectionOpen: boolean;
   registrationSnapshotCount: number;
+  activeBlockBetweenUsers: boolean;
 }
 
 export function isMatchRequestCreationParticipantReady(
@@ -58,6 +59,7 @@ export function canPersistPreparedMatchRequest(input: PreparedMatchRequestPartic
     input.requesterDormitoryId === input.receiverDormitoryId &&
     input.operationOperated &&
     input.roomSelectionOpen &&
-    input.registrationSnapshotCount === 2
+    input.registrationSnapshotCount === 2 &&
+    !input.activeBlockBetweenUsers
   );
 }

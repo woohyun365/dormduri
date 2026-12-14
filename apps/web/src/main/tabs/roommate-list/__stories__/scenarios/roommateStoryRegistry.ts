@@ -1,4 +1,4 @@
-import type { PublicProfile } from '@repo/shared/profile/contract';
+import type { PublicProfile } from '@repo/profile-contract';
 import type {
   RoommateSearchManifestResponse,
   RoommateSearchResponse,

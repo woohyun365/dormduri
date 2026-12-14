@@ -21,14 +21,14 @@
 - Nest provider, controller, module, guard, exception class를 두지 않는다.
 - Prisma client, repository, DB query, transaction helper를 import하지 않는다.
 - HTTP response body와 status code는 `platform/http` adapter가 소유한다.
-- Persistence-backed display/academic identity write behavior는 `users/identity/**`가 소유한다.
-- Signup/account authentication orchestration은 `auth/registration`, `auth/credentials`, `auth/sessions`가 소유한다.
+- Persistence-backed display/academic identity write behavior는 `profiles/identity/**`가 소유한다.
+- Signup orchestration은 `account-lifecycle/registration`, account authentication은 `auth/credentials`, `auth/sessions`가 소유한다.
 - Season registration readiness는 이 invariant vocabulary를 소비할 수 있지만, season-participants route policy와 command transaction은 `season-participants/registration`이 소유한다.
 
 ## Architecture guard
 
-- Users boundary guard는 `season-participants`가 users route error namespace를 import하지 않는지 확인한다.
-- Identity shared-kernel은 platform/database/http/auth/users concrete implementation을 import하지 않아야 한다.
+- 기능 module은 profiles(현재 사용자 route error 포함)를 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙).
+- Identity shared-kernel은 platform/database/http/auth/profiles concrete implementation을 import하지 않아야 한다.
 - HTTP adapter placement는 `platform/http/account-identity-invariant.error.ts`가 소유한다.
 
 ## Where to change identity behavior
@@ -37,7 +37,7 @@
 - Invariant failure code vocabulary: `AccountIdentityInvariantCode`.
 - Invariant failure surface vocabulary: `AccountIdentityInvariantSurface`.
 - HTTP exception/status/body mapping: `platform/http/account-identity-invariant.error.ts`.
-- User-facing display/academic identity mutation: `users/identity/display`, `users/identity/academic`.
+- User-facing display/academic identity mutation: `profiles/identity/display`, `profiles/identity/academic`.
 - Registration readiness consumption: `season-participants/registration/season-registration-readiness.evaluator.ts`.
 
 ## Useful verification

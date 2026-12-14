@@ -66,6 +66,10 @@ export interface ChatCommandDeps {
     userId: string,
     client?: Prisma.TransactionClient,
   ): Promise<ChatParticipantUserProjection | null>;
+  getChatCounterpartProjection(
+    userId: string,
+    client?: Prisma.TransactionClient,
+  ): Promise<ChatParticipantUserProjection | null>;
   getValidatedTargetUser(
     targetUserId: string,
     viewerUser: ChatParticipantUserProjection,

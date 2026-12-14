@@ -69,6 +69,10 @@ revisit trigger
 
 현재 evidence로 결정 가능한 것은 OQ로 미루지 않습니다.
 
+대안은 diff가 작다는 이유만으로 고르거나 크다는 이유만으로 기각하지 않습니다. 배포 구조·CI/CD·인프라가 저장소의 지침·
+code·설정에 있으면 그 instance·아키텍처 자원·성능에 맞는 권장안을 diff가 크더라도 고르고, 큰 권장안은 Phase로 나눠
+전달합니다.
+
 제품 plan은 이 작업이 정한 결정(pack 결정 id·판정·상태·고른 선택지·Owner 확인 출처)을 Decision 절에 담고, 이것이 readiness
 gate `decisions` 입력의 원본입니다. PR이 그 결정을 [결정 기록](../../../architecture/decisions/README.md)에 옮기고, 이미 기록에
 있는 결정(Inspect → `known`)은 id로만 인용합니다. Plan은 local lifecycle 기록이고 결정 기록이 durable 원본입니다. 판정과 질문은
@@ -162,7 +166,8 @@ classification으로 범위와 권한을 확인하며, 문서 길이만으로 �
 | Readiness 발견사항에 독립 수정 owner·검증·rollback 경계가 필요 | 위 plan-graph 규칙에 따라 별도 bounded plan으로 연결 |
 
 Supporting은 계획 문서(Markdown)만 소유합니다. 계획을 진행하며 만든 script·log·JSON·diff·screenshot·review 입력은 실행
-증거이므로 [Artifact 배치 규칙](../../../../.artifacts/README.md#배치-규칙)에 따라 `.artifacts/plans/` 아래 Plan ID 경로에 둡니다.
+증거이므로 [위치 모델](../workspace-layout.md#위치-모델)에 따라 그 계획 단위의 `work/`에 둡니다(이행 중 옛 모양 계획은
+[이행](../workspace-layout.md#이행)).
 작업별 상세 문서의 로컬 배치는 아래 Session continuity를 따릅니다. 디렉터리 위치는 문서 유형이나 승인 상태를
 결정하지 않습니다. 단순 상세 문서는 별도 completion clock을 만들지 않고, 독립 plan은 자신의 Plan ID·status·
 readiness·acceptance·rollback을 소유합니다. 독립 작업의 실행 순서는 실제 dependency로 정하며 모두 successor로 간주하지
@@ -356,6 +361,8 @@ checkpoint fields
 
 - dependency가 있는 단계를 병렬로 위장하지 않습니다.
 - behavior가 보호되지 않은 cleanup/refactor는 지금 있는 그 behavior의 regression test를 먼저 둡니다.
+- 기존 test를 바꾸거나 지우는 Phase는 그 test가 지키던 동작, 바꾸는 이유, 대신 지킬 test를 적고 구현 전에 Owner 확인을
+  받습니다.
 - Phase 0은 필요할 때 policy/contract/red guard/baseline을 고정합니다.
 - 웹 조사, metric 축적 대기, account 생성 대기는 implementation Phase로 만들지 않습니다.
 - 완료는 phase label이 아니라 observable outcome과 fresh verification으로 판정합니다.
@@ -403,10 +410,11 @@ review를 없애거나 두 검토를 하나의 PASS로 합치는 규칙이 아�
 - narrow public contract와 explicit error semantics
 - current caller와 persistence/runtime path
 - mechanically enforced architecture and regression tests
-- 작고 review 가능한 phase와 single write owner
+- 큰 작업을 나눈 작고 review 가능한 phase와 single write owner
 
 다음은 피합니다.
 
+- diff가 작다는 이유만으로 설계 대안 고르기(phase를 작게 나누는 것은 전달 단위다)
 - agent가 읽기 쉽다는 이유로 domain invariant를 중앙 god file로 이동
 - 모든 동작을 Strategy/Factory/class hierarchy로 추상화
 - 호출부 없는 미래 확장 layer

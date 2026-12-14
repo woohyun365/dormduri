@@ -12,19 +12,90 @@ const config: StorybookConfig = {
   },
   stories: [
     '../src/auth/**/*.stories.@(ts|tsx)',
-    '../src/observability/**/*.stories.@(ts|tsx)',
     '../src/main/tabs/home/**/*.stories.@(ts|tsx)',
     '../src/main/tabs/chat/**/*.stories.@(ts|tsx)',
     '../src/main/tabs/matching/**/*.stories.@(ts|tsx)',
     '../src/main/tabs/roommate-list/**/*.stories.@(ts|tsx)',
     '../src/screens/**/*.stories.@(ts|tsx)',
     '../src/styles/tokens/**/*.stories.@(ts|tsx)',
-    // Foundations docs pages (MDX with doc blocks) beside the token samples. Storybook 10 indexes
-    // MDX docs as *.mdx; a *.stories.mdx file fails the build.
+    // Foundations docs pages (MDX with doc blocks) beside the token samples. Storybook indexes MDX
+    // docs as *.mdx; a *.stories.mdx file fails the build.
     '../src/styles/tokens/**/*.mdx',
   ],
   addons: ['@storybook/addon-docs'],
   staticDirs: [],
+  // The sidebar order. Storybook 11 reads it from storySorts here (a sort object per entry); the preview no
+  // longer takes parameters.options.storySort.
+  storySorts: [
+    {
+      order: [
+        // Foundations (token docs, then the samples), then the parts features share, then the
+        // Landing sections and parts in page order, then the exception pages (not found, a screen or the
+        // service that could not load), the legal pages and the auth and account screens (each screen's
+        // page, then the frames and parts).
+        'Foundations',
+        [
+          'Overview',
+          'Color',
+          'Typography',
+          'Spacing & Layout',
+          'Motion',
+          'Target & Focus',
+          'Samples',
+          ['Tokens', 'Palettes'],
+        ],
+        'UI',
+        ['BrandLogo', 'Buttons', 'BackButton', 'FormField', 'Callout', 'PasswordRules'],
+        'Landing',
+        [
+          'Page',
+          'Sections',
+          [
+            'Header',
+            'Hero',
+            'Before',
+            'Items',
+            'Step',
+            'Season',
+            'Notices',
+            'Faq',
+            'Closing',
+            'Footer',
+          ],
+          'Components',
+          [
+            'Actions',
+            'HeroAsk',
+            'NoticeLines',
+            'CommunityPost',
+            'StatementFields',
+            'StepCaptures',
+            'SeasonLanes',
+            'FaqAccordion',
+          ],
+        ],
+        'Exception',
+        ['Page', ['Not Found', 'Route Error', 'Service Error']],
+        'Legal',
+        ['Page'],
+        'Auth',
+        [
+          'Page',
+          ['Login', 'Signup', 'Password Reset', 'Reconsent', 'Session Recovery'],
+          'Components',
+          ['Frames', 'Value', 'Choices', 'Select'],
+        ],
+        'Account',
+        [
+          'Page',
+          ['Arrival', 'Password Change', 'Devices', 'Delete'],
+          'Components',
+          ['Account Frame', 'Account Menu'],
+        ],
+        '*',
+      ],
+    },
+  ],
   // @storybook/nextjs-vite reads next.config.ts but does not apply its reactCompiler option, so stories add the same
   // compiler options and file scope (react-compiler.config.ts) as a Vite plugin and render the code the Next.js browser
   // build produces. The plugin goes first: both it and the framework SWC transform are `enforce: 'pre'`, and the

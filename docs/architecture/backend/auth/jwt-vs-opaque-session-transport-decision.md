@@ -22,8 +22,8 @@
 | session issue/renew/revoke | `apps/api/src/auth/sessions/`                |
 | route guard와 token 추출   | `apps/api/src/auth/access/`                  |
 | actor context projection   | `apps/api/src/auth/application/`             |
-| cookie/BFF transport       | `apps/web/src/auth/bff/`                     |
-| TTL·공개 정책              | `docs/policies/account-authentication.md`    |
+| cookie/BFF transport       | `apps/web/src/app/api/_bff/auth/`            |
+| TTL·공개 정책              | `docs/policies/authentication.md`            |
 
 ## 불변식
 

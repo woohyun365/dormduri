@@ -70,7 +70,12 @@ const forbiddenImports: Array<[string, string]> = [
     'Legal contract 하위 경로 import',
     "import { legalDocumentKindSchema } from '@repo/legal-contract/contract';",
   ],
-  ['자기 package 공개 경로 import', "import { collegeCodeSchema } from '@repo/shared/college';"],
+  [
+    'Profile contract 하위 경로 import',
+    "import { campusSchema } from '@repo/profile-contract/primitives';",
+  ],
+  ['Profile util import', "import { canComputeMatchScore } from '@repo/profile-util';"],
+  ['자기 package 공개 경로 import', "import { campusMetaSchema } from '@repo/shared/campus';"],
   // 문법마다 대표 family 하나
   ['type-only import', "import type { FC } from 'react';"],
   ['inline type import', "import { type FC } from 'react';"],
@@ -128,16 +133,19 @@ describe('shared renderer 중립 경계', { timeout: 60_000 }, () => {
     ).toContain(screensReadme);
   });
 
-  it('package 안 상대 경로·zod·Legal contract·같은 이름의 지역 변수는 통과한다', async () => {
+  it('package 안 상대 경로·zod·domain contract·같은 이름의 지역 변수는 통과한다', async () => {
     const messages = await lint(fixtureFile, [
       "import { z } from 'zod';",
       "import { signupLegalAcceptancesSchema } from '@repo/legal-contract';",
+      "import { authenticatedSessionUserSchema } from '@repo/account-contract';",
+      "import { campusSchema } from '@repo/profile-contract';",
       "import { LegalDocumentKind } from './contract.js';",
-      "import type { CollegeCode } from '../college/index.js';",
+      "import type { CampusMeta } from '../campus/index.js';",
       'export const kindOf = (document: { kind: string }) => document.kind;',
       "export const query = new URLSearchParams('page=1');",
       'export const used = [z, LegalDocumentKind, signupLegalAcceptancesSchema] as const;',
-      'export type Used = CollegeCode;',
+      'export const usedDomain = [authenticatedSessionUserSchema, campusSchema] as const;',
+      'export type Used = CampusMeta;',
     ]);
 
     expect(boundaryErrors(messages)).toEqual([]);

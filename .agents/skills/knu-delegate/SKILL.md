@@ -72,7 +72,8 @@ description: 이 저장소에서 Codex Parent가 bounded 읽기 작업을 KNU �
   계층 판정을 predicate로 적습니다. Medium은 `M-01`부터 `M-15`까지 모두 confirmed로 적을 때만 성립합니다. XHigh로 올리는
   mandatory signal은 `X-01`부터 `X-10`까지와 직접 XHigh domain predicate(`BE-01-concurrency-transaction` 등, `routing-policy.mjs`의
   `DIRECT_XHIGH_DOMAIN_PREDICATES`)입니다. 그 밖의 domain predicate는 후보를 막지만 계층을 올리지 않습니다. 같은 fact를 여러 composite category로
-  세지 않습니다. 숫자 predicate ID별 정의는 아직 없습니다(#608). Rationale에 판정 근거를 적습니다. Confirmed claim이 하나도 없는 lane은 위임 단계에서 보류됩니다.
+  세지 않습니다. 숫자 predicate ID별 뜻과 confirmed 기준은
+  [Predicate ID 정의](../../../docs/development/agent-workflows/adapters/codex-effort-routing.md#predicate-id-정의)입니다. Rationale에 판정 근거를 적습니다. Confirmed claim이 하나도 없는 lane은 위임 단계에서 보류됩니다.
 - `delivery`는 fresh child가 받는 scoped packet입니다. Candidate model lane은 이것이 없으면 보류됩니다.
 - `modelRequest`를 생략하면 CLI가 Pass 2 결과와 `verifies` 태그에 맞는
   [후보 profile](../../../docs/development/agent-workflows/adapters/codex-model-profiles.md#quality-gated-model-advice)을

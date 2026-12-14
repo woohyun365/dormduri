@@ -1,5 +1,6 @@
-# RRPD 보존 처리 경보(#240, production-api-baseline D-AB16). 앱의 retention 상태 gauge(api_retention_backlog_total)가 원본이다.
-# summary·runbook은 고정 문구다(Slack template이 이 둘만 annotation에서 출력한다).
+# RRPD 보존 처리 경보(#240, production-api-baseline D-AB16). archive job·key 상태 gauge(api_retention_backlog_total)와 파기
+# 작업별 기한 지남 gauge(api_retention_task_overdue_seconds)가 원본이다. sweep 실패·멈춤은 background-job-alerts.yml이 작업
+# 단위로 본다. summary·runbook은 고정 문구다(Slack template이 이 둘만 annotation에서 출력한다).
 groups:
   - name: dormduri-retention
     rules:
@@ -14,7 +15,7 @@ groups:
           runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
       - alert: RetentionRetryExhausted
-        expr: max(api_retention_backlog_total{target=~"archive_jobs|review_jobs",state="retry_exhausted"}) > 0
+        expr: max(api_retention_backlog_total{target="archive_jobs",state="retry_exhausted"}) > 0
         for: 0m
         labels:
           severity: critical
@@ -23,17 +24,6 @@ groups:
           summary: 보존 처리 job이 재시도 한도를 다 썼습니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
-      - alert: RetentionSweepFailed
-        expr: max(api_retention_backlog_total{target="sweep",state="failed"}) > 0
-        for: 0m
-        labels:
-          severity: critical
-          service: api
-        annotations:
-          summary: 보존 처리 sweep이 실패했습니다.
-          runbook: infra/observability/runbooks/production-stack.md#경보-대응
-
-      # review job의 수동 검토는 api-alerts.yml RetentionReviewBacklogHigh가 본다.
       - alert: RetentionArchiveManualReviewPending
         expr: max(api_retention_backlog_total{target="archive_jobs",state="manual_review"}) > 0
         for: 10m
@@ -44,13 +34,25 @@ groups:
           summary: 보존 archive job이 수동 검토를 기다립니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
-      # 기준 100은 앱 RETENTION_BACKLOG_ALERT_THRESHOLD와 같다(apps/api/src/retention/observability/retention-alerts.ts).
-      - alert: RetentionBacklogAboveThreshold
-        expr: max by (target) (api_retention_backlog_total{state="due"}) > 100
-        for: 10m
+      # 나이는 파기 조회와 같은 제외 조건으로 잰다: 끝나지 않은 신고·법적 보존으로 남긴 행은 세지 않는다. 꺼진 작업도
+      # retention_sweep이 나이를 계속 낸다.
+      - alert: RetentionTaskOverdue
+        expr: max by (task) (api_retention_task_overdue_seconds) > 86400
+        for: 0m
         labels:
           severity: warning
           service: api
         annotations:
-          summary: 보존 처리 대기 건수가 운영 기준 100을 넘었습니다.
+          summary: 보존 기한이 지난 행이 24시간 넘게 남아 있습니다.
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
+
+      # 정상 탈퇴 anchor의 기한은 탈퇴 5일 1시간 전이라, 나이 1시간이 탈퇴 5일을 넘긴 때다.
+      - alert: RetentionWithdrawalAnchorOverdue
+        expr: max(api_retention_task_overdue_seconds{task="retained-identity-anchor"}) > 3600
+        for: 0m
+        labels:
+          severity: critical
+          service: api
+        annotations:
+          summary: 정상 탈퇴 anchor가 탈퇴 5일이 지나도 남아 있습니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응

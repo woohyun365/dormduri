@@ -1,7 +1,10 @@
 import type { DormitoryPublicSummary } from '@repo/shared/dormitory';
-import type { Campus, Gender } from '@repo/shared/identity/primitives';
-import type { LifestyleData } from '@repo/shared/lifestyle';
-import type { PublicProfileAdditional } from '@repo/shared/profile/contract';
+import type {
+  Campus,
+  Gender,
+  LifestyleData,
+  PublicProfileAdditional,
+} from '@repo/profile-contract';
 
 export interface UserProfile {
   readonly id: string;

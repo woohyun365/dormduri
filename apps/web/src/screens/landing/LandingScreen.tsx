@@ -1,6 +1,8 @@
 import type { LegalRevisionNotice } from '@repo/legal-contract';
 import type { BrandLogoTone } from '@/screens/ui/brand';
-import { LandingDocumentBackground } from './components/LandingDocumentBackground';
+import { DocumentBackground } from '@/screens/ui/frame/DocumentBackground';
+import { RevisionNoticeBand } from '@/screens/ui/frame/RevisionNoticeBand';
+import { toRevisionLines } from '@/screens/ui/model/revisionNotices';
 import { LandingFrame } from './components/LandingFrame';
 import { LandingVisitAnalytics } from './components/LandingVisitAnalytics';
 import { BeforeSection } from './components/sections/BeforeSection';
@@ -11,10 +13,9 @@ import { Header } from './components/sections/Header';
 import { HeroSection } from './components/sections/HeroSection';
 import { ItemsSection } from './components/sections/ItemsSection';
 import { NoticesSection } from './components/sections/NoticesSection';
-import { RevisionNoticeBand } from './components/RevisionNoticeBand';
 import { SeasonSection } from './components/sections/SeasonSection';
 import { StepSection } from './components/sections/StepSection';
-import { toLandingRevisionLines } from './model/landingRevisionNotices';
+import { container } from './components/sectionStyles';
 
 // The landing on the Glide structure (glideapps.com), drawn dark only. In page order: what the service is, how it differs from the old way, what
 // it compares, the three steps, the season, the notices, questions, and sign-up again. The `/` route
@@ -35,7 +36,7 @@ export function LandingScreen({
 }) {
   return (
     <LandingFrame className="min-h-screen">
-      <RevisionNoticeBand lines={toLandingRevisionLines(revisionNotices)} />
+      <RevisionNoticeBand lines={toRevisionLines(revisionNotices)} inner={container} />
       <Header logo={logo} />
       <main>
         <HeroSection />
@@ -51,7 +52,7 @@ export function LandingScreen({
       </main>
       <Footer logo={logo} />
       <LandingVisitAnalytics />
-      <LandingDocumentBackground />
+      <DocumentBackground />
     </LandingFrame>
   );
 }

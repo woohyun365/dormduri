@@ -26,7 +26,7 @@
 - `resolvers/`: report target context resolver. Profile/match request는 social-safety intake가 매핑하고, chat thread/message는 `CHAT_REPORT_TARGET_CONTEXT_PORT`에 위임한다. Chat/message body나 retained payload를 읽지 않고 pointer만 snapshot한다.
 - `policies/`: risk/dedupe/payload/privacy/optional action/attachment/profile feedback pure policy.
 - `repositories/`: `ReportCase`/`ReportCaseEvent` persistence only.
-- `retention/`: retention reference bridge. Retained vault disclosure internals import 금지.
+- `retention/`: retention reference bridge와 계정 삭제가 보존 판정 입력으로 읽는 열린 신고 조회. Retained vault disclosure internals import 금지.
 - `notifications/`: reporter receipt notification handoff. Raw report detail/body는 payload에 넣지 않는다.
 - `presenters/`: receipt response allowlist.
 - `contracts/`: report shared/API contract regression spec. Root social-safety contract spec에 report assertion을 남기지 않는다.

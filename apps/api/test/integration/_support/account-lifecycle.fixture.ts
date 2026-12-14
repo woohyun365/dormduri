@@ -1,8 +1,9 @@
+import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
 import { hashPassword } from '../../../src/auth/credentials/password-hashing/password-hash.js';
-import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
+import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import { createIntegrationApp } from './integration-app.js';
 import type { PrismaClient } from '@repo/database/client';
@@ -34,15 +35,20 @@ const retainedVaultEnv = {
   RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION: 'account-deletion-match-v1',
   RETENTION_VAULT_CHAT_BODY_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 24).toString('base64'),
   RETENTION_VAULT_CHAT_BODY_KEY_VERSION: 'account-deletion-chat-v1',
+  RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 26).toString(
+    'base64',
+  ),
+  RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION: 'account-deletion-auth-v1',
 } as const;
 
 export function useAccountLifecycleIntegrationFixture(sandboxName: string) {
   let previousEnv: Partial<Record<keyof typeof retainedVaultEnv, string | undefined>>;
+  let app: INestApplication;
   let prisma: PrismaService;
   // RRPD verification reads; the app's runtime role cannot read RRPD tables.
   let adminPrisma: PrismaClient;
   let authSessionService: AuthSessionService;
-  let lifecycleSweepService: LifecycleSweepService;
+  let retentionSweepScheduler: RetentionSweepScheduler;
   let httpServer: Parameters<typeof request>[0];
   let closeApp: (() => Promise<void>) | null = null;
   let cleanupDb: (() => Promise<void>) | null = null;
@@ -63,9 +69,10 @@ export function useAccountLifecycleIntegrationFixture(sandboxName: string) {
       await integration.app.close();
       await adminPrisma.$disconnect();
     };
+    app = integration.app;
     prisma = integration.prisma;
     authSessionService = integration.app.get(AuthSessionService);
-    lifecycleSweepService = integration.app.get(LifecycleSweepService);
+    retentionSweepScheduler = integration.app.get(RetentionSweepScheduler);
     httpServer = integration.app.getHttpServer() as Parameters<typeof request>[0];
   });
 
@@ -92,15 +99,14 @@ export function useAccountLifecycleIntegrationFixture(sandboxName: string) {
   }) {
     const now = await prisma.getDatabaseNow();
     const passwordHash = await hashPassword('Pass1234');
-    await prisma.user.create({
+    await prisma.userAccount.create({
       data: {
         id: input.userId,
         email: input.email,
         emailNormalized: input.email.toLowerCase(),
-        passwordHash,
-        gender: 'M',
-        campus: 'CHUNCHEON',
         emailVerifiedAt: new Date(now.getTime() - 24 * 60 * 60 * 1_000),
+        passwordCredential: { create: { passwordHash } },
+        profileBasics: { create: { gender: 'M', campus: 'CHUNCHEON' } },
       },
     });
     await prisma.userDisplayIdentity.create({
@@ -197,14 +203,17 @@ export function useAccountLifecycleIntegrationFixture(sandboxName: string) {
   }
 
   return {
+    get app() {
+      return app;
+    },
     get prisma() {
       return prisma;
     },
     get adminPrisma() {
       return adminPrisma;
     },
-    get lifecycleSweepService() {
-      return lifecycleSweepService;
+    get retentionSweepScheduler() {
+      return retentionSweepScheduler;
     },
     get httpServer() {
       return httpServer;

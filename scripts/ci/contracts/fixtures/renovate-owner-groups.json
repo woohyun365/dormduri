@@ -4,6 +4,8 @@
     "catalogPackages": [
       "@eslint/js",
       "@playwright/test",
+      "@sentry/cli",
+      "@sentry/nestjs",
       "@sentry/nextjs",
       "@storybook/addon-docs",
       "@storybook/nextjs-vite",
@@ -83,19 +85,25 @@
       "zod"
     ],
     "workspacePackages": [
+      "@repo/account-contract",
       "@repo/database",
       "@repo/eslint-config",
       "@repo/legal-contract",
       "@repo/legal-util",
+      "@repo/profile-contract",
+      "@repo/profile-util",
       "@repo/shared",
       "@repo/tsconfig"
     ],
     "overrideSelectors": [
       "@joshwooding/vite-plugin-react-docgen-typescript>glob",
+      "@nestjs/cli>minimatch",
       "@prisma/config>effect",
-      "@sentry/bundler-plugins>glob",
+      "@sentry/bundler-plugins>rollup",
+      "@sentry/bundler-plugins>webpack",
       "@swc/cli>minimatch",
       "esbuild",
+      "nx>minimatch",
       "postcss"
     ],
     "lockfile": "pnpm-lock.yaml"
@@ -119,7 +127,6 @@
       "unplugin-swc"
     ],
     "web-framework": [
-      "@sentry/nextjs",
       "@tabler/icons-react",
       "@tailwindcss/postcss",
       "@types/react",
@@ -134,6 +141,7 @@
       "sonner",
       "tailwindcss"
     ],
+    "sentry": ["@sentry/cli", "@sentry/nestjs", "@sentry/nextjs"],
     "web-test-storybook": [
       "@axe-core/playwright",
       "@babel/core",
@@ -185,10 +193,13 @@
   },
   "parentPinnedPackages": ["cron"],
   "ignoredPackages": [
+    "@repo/account-contract",
     "@repo/database",
     "@repo/eslint-config",
     "@repo/legal-contract",
     "@repo/legal-util",
+    "@repo/profile-contract",
+    "@repo/profile-util",
     "@repo/shared",
     "@repo/tsconfig"
   ]

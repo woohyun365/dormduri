@@ -157,6 +157,57 @@ describe('backup and restore drill readiness boundary', () => {
     }
   });
 
+  // data-retention.md DR-R14: a restored copy is put back in step before traffic. The withdrawals after the restore point
+  // are applied again, every session ends, unsent verification code mails go and nothing stays due; only counts are
+  // recorded, and the account file is deleted before traffic opens.
+  it('documents the switch to a restored copy with the restore replay one-off, counts only and file deletion', () => {
+    const runbook = readFileSync(join(runbooksRoot, 'backup-restore.md'), 'utf8');
+    const section = runbook.split('## 운영을 복원본으로 바꿀 때')[1] ?? '';
+
+    expect([...section.matchAll(/^(\d+)\. /gmu)].map((match) => Number(match[1]))).toEqual([
+      1, 2, 3, 4, 5, 6, 7,
+    ]);
+    for (const expected of [
+      '식별자를 기록하지 않는다',
+      'LIFECYCLE_SWEEP_ENABLED=false',
+      'AUTH_MAIL_DISPATCHER_ENABLED=false',
+      'CHAT_REALTIME_DISPATCHER_ENABLED=false',
+      '자기 사람 조회 user',
+      "INTERVAL '10 minutes'",
+      'shell history에 남지 않는다',
+      '--no-accounts',
+      'node dist/account-lifecycle/restore-replay/restore-replay.cli.js',
+      '--accounts /run/restore-replay/accounts.csv',
+      '원래 탈퇴 시각',
+      'seasonBlocked',
+      '모든 session을 끝내고',
+      '나가지 않은 인증 code 메일',
+      '`retention_sweep`을 기한 지난 행이 없을 때까지',
+      '`DataDisposalRecord`',
+      '계정 파일과 임시 replay 디렉터리를 지우고',
+      'replay_season_blocked=<number>',
+      'temporary_files_deleted=yes|no',
+    ]) {
+      expect(section).toContain(expected);
+    }
+    expect(
+      existsSync(
+        join(repoRoot, 'apps/api/src/account-lifecycle/restore-replay/restore-replay.cli.ts'),
+      ),
+    ).toBe(true);
+
+    // The quarterly drill practises the one-off on the temporary restored DB.
+    expect(runbook).toContain('[restore replay one-off](#운영을-복원본으로-바꿀-때)');
+    expect(runbook).toContain('restore_replay=pass|fail');
+
+    const policy = readRepoFile('docs/policies/data-retention.md');
+    expect(policy).toContain('backup-restore.md#운영을-복원본으로-바꿀-때');
+    expect(policy).not.toContain('그 절차는 아직 없다');
+    const dbReadme = readRepoFile('infra/database/README.md');
+    expect(dbReadme).toContain('월 1회 파기 확인');
+    expect(dbReadme).toContain('Procedure 14');
+  });
+
   it('connects restore drill evidence to its DB runbook and official readiness owner', () => {
     const dbReadme = readRepoFile('infra/database/README.md');
     const deployReadme = readRepoFile('infra/user-host/README.md');

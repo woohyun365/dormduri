@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AUTH_RESET_RESTART_REQUIRED_CODE } from '@repo/shared/auth/response';
+import { AUTH_RESET_RESTART_REQUIRED_CODE } from '@repo/account-contract';
 import { POST as postResetPassword } from '../reset-password/route';
 import { POST as postSendResetCode } from '../send-reset-code/route';
 import { POST as postVerifyResetCode } from '../verify-reset-code/route';

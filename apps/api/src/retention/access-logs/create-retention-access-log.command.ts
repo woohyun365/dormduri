@@ -1,20 +1,18 @@
-import { scheduleAccessLogDisposalReviewJob } from './retention-access-log-disposal-review.command.js';
 import type {
   CreateRetentionAccessLogInput,
   RetentionAccessLogClient,
 } from './retention-access-log.types.js';
+import {
+  RETENTION_ACCESS_LOG_RETENTION_DAYS,
+  RETENTION_DAY_MS,
+} from '../catalogue/retention-periods.js';
 
-const ACCESS_LOG_RETENTION_DAYS = 365 * 3;
-
+/** Writes one access or denial log; the retention sweep deletes it three years after the access. */
 export async function createRetentionAccessLog(
   prisma: RetentionAccessLogClient,
   input: CreateRetentionAccessLogInput,
 ) {
   const createdAt = input.createdAt ?? new Date();
-  const logRetentionHoldUntil =
-    input.logRetentionHoldUntil === undefined
-      ? addDays(createdAt, ACCESS_LOG_RETENTION_DAYS)
-      : input.logRetentionHoldUntil;
 
   await prisma.retentionAccessLog.create({
     data: {
@@ -28,17 +26,10 @@ export async function createRetentionAccessLog(
       purpose: input.purpose,
       result: input.result,
       disclosedFields: input.disclosedFields,
-      logRetentionHoldUntil: logRetentionHoldUntil ?? undefined,
+      logRetentionHoldUntil: new Date(
+        createdAt.getTime() + RETENTION_ACCESS_LOG_RETENTION_DAYS * RETENTION_DAY_MS,
+      ),
       createdAt,
     },
   });
-
-  const retentionReviewJob = prisma.retentionReviewJob;
-  if (logRetentionHoldUntil && retentionReviewJob) {
-    await scheduleAccessLogDisposalReviewJob({ retentionReviewJob }, logRetentionHoldUntil);
-  }
-}
-
-function addDays(date: Date, days: number) {
-  return new Date(date.getTime() + days * 24 * 60 * 60 * 1_000);
 }

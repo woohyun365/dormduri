@@ -101,7 +101,7 @@
       "{workspaceRoot}/apps/api/test/stress/docker/compose.stress.yml",
       "{workspaceRoot}/apps/api/test/stress/evidence/renderers/report-template.md",
       "{workspaceRoot}/apps/api/tsconfig.build.json",
-      "{workspaceRoot}/apps/api/src/auth/README.md",
+      "{workspaceRoot}/apps/api/src/account-lifecycle/restore-replay/restore-replay.cli.ts",
       "{workspaceRoot}/apps/api/src/background-jobs/README.md",
       "{workspaceRoot}/apps/api/src/chat/README.md",
       "{workspaceRoot}/apps/api/src/platform/database/README.md",
@@ -113,7 +113,7 @@
       "{workspaceRoot}/docs/architecture/platform/observability-topology.md",
       "{workspaceRoot}/docs/architecture/platform/production-runtime-topology.md",
       "{workspaceRoot}/docs/development/ci/ci-surface-ownership.md",
-      "{workspaceRoot}/docs/policies/account-authentication.md",
+      "{workspaceRoot}/docs/policies/authentication.md",
       "{workspaceRoot}/docs/policies/data-retention.md",
       "{workspaceRoot}/docs/policies/legal-basis.md",
       "{workspaceRoot}/docs/policies/operational-observability.md",
@@ -129,9 +129,11 @@
     ],
     "apiTestReads": [
       "{workspaceRoot}/apps/api/docker/Dockerfile",
+      "{workspaceRoot}/apps/web/src/styles/tokens/tokens.generated.css",
       "{workspaceRoot}/docs/architecture/backend/runtime-composition-and-process-state.md",
       "{workspaceRoot}/docs/architecture/platform/production-runtime-topology.md",
       "{workspaceRoot}/docs/policies/README.md",
+      "{workspaceRoot}/docs/policies/data-retention.md",
       "{workspaceRoot}/docs/policies/matching-lifecycle.md",
       "{workspaceRoot}/docs/policies/production-runtime-safety.md",
       "{workspaceRoot}/docs/policies/season-lifecycle.md",
@@ -177,7 +179,6 @@
     ],
     "webStorybookSources": [
       "{projectRoot}/**/.storybook/**/*",
-      "{projectRoot}/**/stories/**/*",
       "{projectRoot}/**/__stories__/**/*",
       "{projectRoot}/**/*.stories.{ts,tsx,js,jsx,mjs,cjs,mts,cts}",
       "{projectRoot}/src/styles/**/*",
@@ -218,7 +219,14 @@
       "{workspaceRoot}/renovate.json",
       "{workspaceRoot}/README.md",
       "{workspaceRoot}/docs/README.md",
+      "{workspaceRoot}/packages/shared/src/backoffice/legal/notice-period.ts",
       "{workspaceRoot}/.artifacts/README.md"
+    ],
+    "imageSurfaces": [
+      "{workspaceRoot}/**/*{Docker,docker,Container,container}file*",
+      "{workspaceRoot}/**/{compose,docker-compose}*.{yml,yaml}",
+      "{workspaceRoot}/**/action.{yml,yaml}",
+      "{workspaceRoot}/**/{workflow-templates,.github/workflows,.github/actions,.gitea/workflows,.gitea/actions,.forgejo/workflows,.forgejo/actions}/**/*.{yml,yaml}"
     ]
   },
   "targetDefaults": {

@@ -1,6 +1,6 @@
 import { AXIS_VISUAL_CONFIG } from './axisVisualConfig';
 import { TONE_BORDER_CLASS } from './axisTone';
-import type { PublicProfileCompatibilityAxisId } from '@repo/shared/profile/contract';
+import type { PublicProfileCompatibilityAxisId } from '@repo/profile-contract';
 import type { CompatibilityAxis, CompatibilityDimension, CompactDetailTheme } from './types';
 
 export function DimensionAxisComparisonCards({

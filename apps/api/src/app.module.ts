@@ -10,7 +10,7 @@ import { HomeDashboardModule } from './home-dashboard/home-dashboard.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
 import { RoommateSearchModule } from './roommate-search/roommate-search.module.js';
 import { SeasonsModule } from './seasons/seasons.module.js';
-import { UsersModule } from './users/users.module.js';
+import { AccountLifecycleModule } from './account-lifecycle/account-lifecycle.module.js';
 import { ApiExceptionFilter } from './platform/http/api-exception.filter.js';
 import { MatchesModule } from './matches/matches.module.js';
 import { LifecycleModule } from './lifecycle/lifecycle.module.js';
@@ -36,7 +36,7 @@ import { NoticesModule } from './notices/notices.module.js';
     HomeDashboardModule,
     SeasonsModule,
     SeasonParticipantsModule,
-    UsersModule,
+    AccountLifecycleModule,
     ProfilesModule,
     RoommateSearchModule,
     MatchesModule,

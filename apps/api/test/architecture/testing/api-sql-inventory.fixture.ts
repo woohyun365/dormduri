@@ -107,41 +107,108 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     rationale: 'retention archive jobs are claimed in bounded deterministic batches.',
   }),
   sqlEntry({
-    path: 'prisma/sql/claimRetentionReviewJobs.sql',
-    owner: 'retention/review-jobs',
+    path: 'prisma/sql/disposeDueRetainedIdentities.sql',
+    owner: 'retention/application',
     category: 'worker-claim',
     requiredPatterns: [
-      /FROM\s+"RetentionReviewJob"/i,
-      /ORDER\s+BY\s+"dueAt"\s+ASC,\s*"createdAt"\s+ASC,\s*"id"\s+ASC/i,
-      /LIMIT\s+\$3/i,
+      /FROM\s+"RetainedIdentity"/i,
+      /"disposeAfter"\s+<=\s+\$1/i,
+      /ORDER\s+BY\s+"disposeAfter"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
       skipLockedPattern,
-      /"dueAt"\s+=\s+\$2/i,
-      /"lastAttemptAt"\s+=\s+\$1/i,
+      /DELETE\s+FROM\s+"ArchiveJob"\s+job\s+USING\s+target/i,
+      /job\.status\s+=\s+'SUCCEEDED'/i,
+      /DELETE\s+FROM\s+"RetainedIdentity"\s+identity\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
     ],
-    rationale: 'retention review jobs are claimed in bounded deterministic batches.',
+    rationale:
+      'identity anchor disposal takes bounded unlocked rows whose holds ended, deletes them with their succeeded archive jobs and records the count in the same statement.',
   }),
   sqlEntry({
-    path: 'prisma/sql/countLegalNoticeRecipients.sql',
-    owner: 'backoffice-api/legal',
-    category: 'typedsql-query',
-    requiredPatterns: [/SELECT\s+"recipientCount"/i, /FROM\s+"LegalNoticeRecipientCount"/i],
+    path: 'prisma/sql/disposeDetachedRetainedIdentityArchiveJobs.sql',
+    owner: 'retention/application',
+    category: 'worker-claim',
+    requiredPatterns: [
+      /FROM\s+"ArchiveJob"/i,
+      /"retainedIdentityId"\s+IS\s+NULL/i,
+      /status\s+=\s+'SUCCEEDED'/i,
+      /ORDER\s+BY\s+"lastSucceededAt"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      skipLockedPattern,
+      /DELETE\s+FROM\s+"ArchiveJob"\s+job\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
     rationale:
-      'backoffice legal decisions read only the member count view, so backoffice_runtime never selects the User table.',
+      'archive jobs that succeeded after their identity anchor went are taken in bounded unlocked batches, deleted and counted in the same statement.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeDueRetainedVaultObjects.sql',
+    owner: 'retention/application',
+    category: 'worker-claim',
+    requiredPatterns: [
+      /FROM\s+"RetainedVaultObject"/i,
+      /"disposeAfter"\s+<=\s+\$1/i,
+      /ORDER\s+BY\s+"disposeAfter"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      skipLockedPattern,
+      /DELETE\s+FROM\s+"RetainedVaultObject"\s+object\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'vault object disposal takes bounded unlocked rows whose holds ended, deletes them and records the count in the same statement.',
   }),
   sqlEntry({
     path: 'prisma/sql/disposeDueRetentionAccessLogs.sql',
-    owner: 'retention/access-logs',
-    category: 'worker-claim',
+    owner: 'retention/application',
+    category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"RetentionAccessLog"/i,
-      /ORDER\s+BY\s+"logRetentionHoldUntil"\s+ASC,\s*"id"\s+ASC/i,
-      /LIMIT\s+\$2/i,
-      skipLockedPattern,
-      /"logRetentionDisposedAt"\s+=\s+\$1/i,
-      /"disclosedFields"\s+=\s+'null'::jsonb/i,
+      /"logRetentionHoldUntil"\s+<=\s+\$1/i,
+      /ORDER\s+BY\s+"logRetentionHoldUntil"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"RetentionAccessLog"\s+log\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
     ],
     rationale:
-      'retention access-log disposal claims bounded rows and minimizes disclosure metadata atomically.',
+      'retention access-log disposal deletes bounded rows three years after access and records the count in the same statement; a log row is never updated, so it takes no row lock (the worker has no UPDATE grant there).',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeOldDataDisposalRecords.sql',
+    owner: 'retention/application',
+    category: 'worker-claim',
+    requiredPatterns: [
+      /FROM\s+"DataDisposalRecord"/i,
+      /"disposalDate"\s+<\s+\(\$1::timestamptz\s+AT\s+TIME\s+ZONE\s+'Asia\/Seoul'\)::date/i,
+      /ORDER\s+BY\s+"disposalDate"\s+ASC,\s*task\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      skipLockedPattern,
+      /DELETE\s+FROM\s+"DataDisposalRecord"\s+old_record\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      "disposal records older than three KST years are deleted in bounded batches and the count joins today's record of this task.",
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeOrphanRetentionCases.sql',
+    owner: 'retention/application',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /FROM\s+"RetentionCase"\s+retention_case/i,
+      /retention_case\.id\s+=\s+ANY\(\$1::text\[\]\)/i,
+      /NOT\s+EXISTS\s+\(\s*SELECT\s+1\s+FROM\s+"RetainedIdentityHold"/i,
+      /NOT\s+EXISTS\s+\(\s*SELECT\s+1\s+FROM\s+"RetainedVaultObjectHold"/i,
+      /retention_case\."sourceTable"\s+=\s+'ReportCase'/i,
+      /DELETE\s+FROM\s+"RetentionCase"\s+retention_case\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      "the cases locked by lockOrphanRetentionCases are checked again under this statement's snapshot, deleted when no hold and no existing report points at them, and the count joins today's record of this task.",
   }),
   sqlEntry({
     path: 'prisma/sql/findChatRealtimeOutboxRecipients.sql',
@@ -153,6 +220,21 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /ORDER\s+BY\s+"userId"\s+ASC/i,
     ],
     rationale: 'chat realtime recipient lookup stays in generated TypedSQL.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/findOldestOrphanRetentionCase.sql',
+    owner: 'retention/application',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /FROM\s+"RetentionCase"\s+retention_case/i,
+      /NOT\s+EXISTS\s+\(\s*SELECT\s+1\s+FROM\s+"RetainedIdentityHold"/i,
+      /NOT\s+EXISTS\s+\(\s*SELECT\s+1\s+FROM\s+"RetainedVaultObjectHold"/i,
+      /retention_case\."sourceTable"\s+=\s+'ReportCase'/i,
+      /ORDER\s+BY\s+retention_case\."createdAt"\s+ASC,\s*retention_case\.id\s+ASC/i,
+      /LIMIT\s+1/i,
+    ],
+    rationale:
+      'the retention-case task reads the oldest case its disposal statement would delete, with the same conditions, for the overdue gauge.',
   }),
   sqlEntry({
     path: 'prisma/sql/findChatRealtimeReplayCursor.sql',
@@ -350,6 +432,58 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     rationale: 'match request mutation paths explicitly lock the aggregate row.',
   }),
   sqlEntry({
+    path: 'prisma/sql/lockRetainedIdentityRow.sql',
+    owner: 'retention/vault',
+    category: 'row-lock',
+    requiredPatterns: [
+      /FROM\s+"RetainedIdentity"/i,
+      /WHERE\s+id\s+=\s+\$1/i,
+      /FOR\s+NO\s+KEY\s+UPDATE/i,
+    ],
+    rationale:
+      'a hold on an identity anchor is placed under its row lock, so the anchor disposal skips it or the writer sees it gone.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/lockRetainedVaultObjectRow.sql',
+    owner: 'retention/vault',
+    category: 'row-lock',
+    requiredPatterns: [
+      /FROM\s+"RetainedVaultObject"/i,
+      /WHERE\s+id\s+=\s+\$1/i,
+      /FOR\s+NO\s+KEY\s+UPDATE/i,
+    ],
+    rationale:
+      'a hold on a vault object is placed under its row lock, so the vault disposal skips it or the writer sees it gone.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/lockOrphanRetentionCases.sql',
+    owner: 'retention/application',
+    category: 'worker-claim',
+    requiredPatterns: [
+      /FROM\s+"RetentionCase"\s+retention_case/i,
+      /NOT\s+EXISTS\s+\(\s*SELECT\s+1\s+FROM\s+"RetainedIdentityHold"/i,
+      /NOT\s+EXISTS\s+\(\s*SELECT\s+1\s+FROM\s+"RetainedVaultObjectHold"/i,
+      /retention_case\."sourceTable"\s+=\s+'ReportCase'/i,
+      /ORDER\s+BY\s+retention_case\."createdAt"\s+ASC,\s*retention_case\.id\s+ASC/i,
+      /LIMIT\s+\$1::int/i,
+      skipLockedPattern,
+    ],
+    rationale:
+      'the retention-case task locks a bounded batch of cases that no hold and no existing report points at, skipping a case a hold writer has locked, before its disposal statement checks them again.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/lockRetentionCaseRow.sql',
+    owner: 'retention/vault',
+    category: 'row-lock',
+    requiredPatterns: [
+      /FROM\s+"RetentionCase"/i,
+      /WHERE\s+id\s+=\s+\$1/i,
+      /FOR\s+NO\s+KEY\s+UPDATE/i,
+    ],
+    rationale:
+      'a hold is written to an existing retention case under its row lock, so the orphan case lock skips it or the writer opens a new case.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/markVerificationCodeVerified.sql',
     owner: 'auth/verification',
     category: 'db-time',
@@ -414,8 +548,9 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /ORDER\s+BY\s+COALESCE\("revokedAt",\s*"expiresAt"\)\s+ASC,\s*id\s+ASC/i,
       /LIMIT\s+\$2::int/i,
       /DELETE\s+FROM\s+"AuthSession"/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
     ],
-    rationale: 'auth session cleanup deletes bounded deterministic batches.',
+    rationale: 'auth session cleanup deletes bounded deterministic batches and records the count.',
   }),
   sqlEntry({
     path: 'prisma/sql/pruneExpiredChatRealtimeOutboxEvents.sql',
@@ -437,8 +572,10 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /ORDER\s+BY\s+COALESCE\("consumedAt",\s*"codeExpiresAt"\)\s+ASC,\s*id\s+ASC/i,
       /LIMIT\s+\$2::int/i,
       /DELETE\s+FROM\s+"VerificationCode"/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
     ],
-    rationale: 'verification code cleanup deletes bounded deterministic batches.',
+    rationale:
+      'verification code cleanup deletes bounded deterministic batches and records the count.',
   }),
   sqlEntry({
     path: 'prisma/sql/pruneOldAuthSecurityEvents.sql',
@@ -449,8 +586,25 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /ORDER\s+BY\s+"createdAt"\s+ASC,\s*id\s+ASC/i,
       /LIMIT\s+\$2::int/i,
       /DELETE\s+FROM\s+"AuthSecurityEvent"/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
     ],
-    rationale: 'auth security event cleanup deletes bounded deterministic batches.',
+    rationale:
+      'auth security event cleanup deletes bounded deterministic batches and records the count.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/pruneOldAuthVerificationMails.sql',
+    owner: 'auth/mail',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /FROM\s+"AuthMailOutboxEvent"/i,
+      /"mailKind"\s+IN\s+\('SIGNUP_VERIFICATION',\s*'PASSWORD_RESET_VERIFICATION'\)/i,
+      /ORDER\s+BY\s+COALESCE\("completedAt",\s*"expiresAt"\)\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"AuthMailOutboxEvent"/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+    ],
+    rationale:
+      'verification code mail rows are deleted 90 days after delivery ended in bounded batches; other mail kinds go with the account row.',
   }),
   sqlEntry({
     path: 'prisma/sql/pruneOldLoginAttempts.sql',
@@ -461,8 +615,9 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /ORDER\s+BY\s+COALESCE\("lastFailedAt",\s*"updatedAt",\s*"createdAt"\)\s+ASC,\s*id\s+ASC/i,
       /LIMIT\s+\$2::int/i,
       /DELETE\s+FROM\s+"LoginAttempt"/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
     ],
-    rationale: 'login attempt cleanup deletes bounded deterministic batches.',
+    rationale: 'login attempt cleanup deletes bounded deterministic batches and records the count.',
   }),
   sqlEntry({
     path: 'prisma/sql/pruneOldVerificationCodeRequestLogs.sql',
@@ -473,8 +628,10 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /ORDER\s+BY\s+"createdAt"\s+ASC,\s*id\s+ASC/i,
       /LIMIT\s+\$2::int/i,
       /DELETE\s+FROM\s+"VerificationCodeRequestLog"/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
     ],
-    rationale: 'verification request-log cleanup deletes bounded deterministic batches.',
+    rationale:
+      'verification request-log cleanup deletes bounded deterministic batches and records the count.',
   }),
   sqlEntry({
     path: 'prisma/sql/purgeClosedAdminApprovalRequests.sql',
@@ -549,6 +706,14 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /RETURNING\s+"failedAttempts",\s*"consumedAt"/i,
     ],
     rationale: 'verification failure consumes exhausted records with DB time and expiry checks.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/setTransactionStatementTimeout.sql',
+    owner: 'retention/application',
+    category: 'typedsql-query',
+    requiredPatterns: [/SELECT\s+set_config\('statement_timeout',\s*\$1,\s*true\)/i],
+    rationale:
+      'retention disposal batches set a statement timeout local to their own transaction, so the pooled retention_worker connection goes back without it.',
   }),
 ];
 

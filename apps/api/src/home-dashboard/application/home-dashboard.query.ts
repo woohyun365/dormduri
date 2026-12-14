@@ -5,7 +5,7 @@ import {
   SEASON_CONTEXT_PORT,
   type SeasonContextPort,
 } from '../../seasons/ports/season-context.port.js';
-import { CurrentUserViewService } from '../../users/current-user/current-user-view.service.js';
+import { CurrentUserViewService } from '../../members/current-user/current-user-view.js';
 import { HomeDashboardCountsQuery } from './home-dashboard-counts.query.js';
 import { HomeDashboardHistoryQuery } from './home-dashboard-history.query.js';
 import { HomeDashboardNextSeasonQuery } from './home-dashboard-next-season.query.js';

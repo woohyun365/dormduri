@@ -1,6 +1,6 @@
-import type { ChangePasswordRequest } from '@repo/shared/auth/contract';
-import { changePasswordResponseSchema } from '@repo/shared/auth/response';
-import { createAuthenticatedForwardPostHandler } from '@/auth/bff';
+import type { ChangePasswordRequest } from '@repo/account-contract';
+import { changePasswordResponseSchema } from '@repo/account-contract';
+import { createAuthenticatedForwardPostHandler } from '@/app/api/_bff/auth';
 
 export const POST = createAuthenticatedForwardPostHandler<ChangePasswordRequest>(
   '/auth/change-password',

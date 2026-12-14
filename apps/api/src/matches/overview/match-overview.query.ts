@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { MatchCapabilityReason, MatchOverviewResponse } from '@repo/shared/match/contract';
-import { isSeasonProfileComplete } from '@repo/shared/lifestyle';
+import { isSeasonProfileComplete } from '@repo/profile-contract';
 import {
   CHAT_THREAD_SEARCH_METADATA_READER_PORT,
   type ChatThreadSearchMetadataReaderPort,
 } from '../../chat/application/ports/chat-thread-search-metadata-reader.port.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
-import { parseLifestyleOrNull } from '../../profiles/contracts/public-profile.presenter.js';
+import { parseLifestyleOrNull } from '../../members/profiles/public-profile.presenter.js';
 import { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import {
   canCurrentDormitoryMatch,

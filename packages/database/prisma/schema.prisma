@@ -19,6 +19,32 @@ enum Campus {
   DOGYE
 }
 
+enum UserAccountStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+enum UserAccountKind {
+  MEMBER
+  SYNTHETIC_UNATTENDED
+  SYNTHETIC_OWNER_CHECK
+}
+
+enum AccountChangeEventType {
+  ACCOUNT_CREATED
+  PASSWORD_CHANGED
+  PASSWORD_RESET
+  DELETION_REQUESTED
+  SYNTHETIC_ACCOUNT_CREATED
+  SYNTHETIC_PASSWORD_RESET
+}
+
+enum AccountChangeActorType {
+  USER
+  SYSTEM
+}
+
 enum VerificationCodePurpose {
   SIGNUP
   RESET_PASSWORD
@@ -36,6 +62,7 @@ enum AuthMailKind {
   SIGNUP_VERIFICATION
   PASSWORD_RESET_VERIFICATION
   PASSWORD_CHANGED
+  LEGAL_REVISION_NOTICE
 }
 
 enum AuthMailOutboxStatus {
@@ -64,6 +91,11 @@ enum AuthSecurityEventType {
   OPAQUE_TRANSPORT_REJECTED
   MAIL_SEND_SUCCESS
   MAIL_SEND_FAILURE
+}
+
+enum AuthSessionClientKind {
+  WEB
+  MOBILE
 }
 
 enum AuthSecurityEventSeverity {
@@ -488,11 +520,12 @@ enum RetainedVaultObjectTarget {
   MATCH_HISTORY_ENTRY
   NICKNAME_AUDIT_EVENT
   ACADEMIC_IDENTITY_AUDIT_EVENT
+  AUTH_SECURITY_RECORD
+  CHAT_MESSAGE_SEGMENT
 }
 
 enum RetainedVaultObjectState {
   RETAINED
-  DISPOSED
   FAILED_MANUAL_REVIEW
 }
 
@@ -513,6 +546,7 @@ enum RetainedVaultSubjectRole {
   VIEWER
   COUNTERPART
   MESSAGE_SENDER
+  THREAD
 }
 
 enum RetentionAccessTargetType {
@@ -532,12 +566,6 @@ enum RetentionAccessReason {
 enum RetentionAccessResult {
   DISCLOSED
   DENIED
-  DISPOSED
-}
-
-enum RetentionReviewJobTarget {
-  CHAT_IDENTITY_LINK
-  ACCESS_LOG_DISPOSAL
 }
 
 enum LifestyleBedtime {
@@ -687,6 +715,7 @@ enum ArchiveJobTarget {
   THREAD_RETENTION
   NICKNAME_AUDIT
   ACADEMIC_IDENTITY_AUDIT
+  AUTH_SECURITY_RECORD
 }
 
 enum ArchiveJobStatus {
@@ -798,29 +827,31 @@ model Dormitory {
 }
 
 model Season {
-  id                   String                      @id @default(cuid())
-  campusCode           Campus                      @default(CHUNCHEON)
-  academicYear         Int
-  semester             Int
-  name                 String
-  preparationStartDate DateTime                    @db.Date
-  matchingStartDate    DateTime                    @db.Date
-  seasonEndDate        DateTime                    @db.Date
-  overrideState        SeasonOverrideState?
-  overrideReason       String?
-  overrideStartedAt    DateTime?                   @db.Timestamptz(3)
-  overrideEndsAt       DateTime?                   @db.Timestamptz(3)
-  createdAt            DateTime                    @default(now()) @db.Timestamptz(3)
-  updatedAt            DateTime                    @default(now()) @updatedAt @db.Timestamptz(3)
-  campus               CampusMaster                @relation(fields: [campusCode], references: [code], onDelete: Restrict)
-  dormitoryOperations  SeasonDormitoryOperation[]
-  participants         SeasonParticipant[]
-  matchRequests        MatchRequest[]
-  activeMatches        ActiveMatch[]
-  matchHistoryEntries  SeasonMatchHistoryEntry[]
-  conversationThreads  ConversationThread[]
-  operationAuditEvents SeasonOperationAuditEvent[]
-  userBookmarks        UserBookmark[]
+  id                         String                      @id @default(cuid())
+  campusCode                 Campus                      @default(CHUNCHEON)
+  academicYear               Int
+  semester                   Int
+  name                       String
+  preparationStartDate       DateTime                    @db.Date
+  matchingStartDate          DateTime                    @db.Date
+  seasonEndDate              DateTime                    @db.Date
+  overrideState              SeasonOverrideState?
+  overrideReason             String?
+  overrideStartedAt          DateTime?                   @db.Timestamptz(3)
+  overrideEndsAt             DateTime?                   @db.Timestamptz(3)
+  // Set once the ended season's match history rows are all written; history is not rebuilt after.
+  matchHistoryMaterializedAt DateTime?                   @db.Timestamptz(3)
+  createdAt                  DateTime                    @default(now()) @db.Timestamptz(3)
+  updatedAt                  DateTime                    @default(now()) @updatedAt @db.Timestamptz(3)
+  campus                     CampusMaster                @relation(fields: [campusCode], references: [code], onDelete: Restrict)
+  dormitoryOperations        SeasonDormitoryOperation[]
+  participants               SeasonParticipant[]
+  matchRequests              MatchRequest[]
+  activeMatches              ActiveMatch[]
+  matchHistoryEntries        SeasonMatchHistoryEntry[]
+  conversationThreads        ConversationThread[]
+  operationAuditEvents       SeasonOperationAuditEvent[]
+  userBookmarks              UserBookmark[]
 
   @@unique([campusCode, academicYear, semester])
   @@index([campusCode, matchingStartDate])
@@ -864,17 +895,20 @@ model SeasonDormitoryOperation {
   @@index([dormitoryId, roomSelectionDate])
 }
 
-model User {
+model UserAccount {
   id                       String                                   @id @default(uuid())
   email                    String
   emailNormalized          String                                   @unique
-  passwordHash             String
-  gender                   Gender
-  campus                   Campus
   emailVerifiedAt          DateTime?                                @db.Timestamptz(3)
+  status                   UserAccountStatus                        @default(ACTIVE)
+  suspendedUntil           DateTime?                                @db.Timestamptz(3)
+  kind                     UserAccountKind                          @default(MEMBER)
   deletedAt                DateTime?                                @db.Timestamptz(3)
   createdAt                DateTime                                 @default(now()) @db.Timestamptz(3)
   updatedAt                DateTime                                 @default(now()) @updatedAt @db.Timestamptz(3)
+  profileBasics            UserProfileBasics?
+  passwordCredential       UserPasswordCredential?
+  accountChangeEvents      AccountChangeEvent[]
   authSessions             AuthSession[]
   displayIdentity          UserDisplayIdentity?
   academicIdentity         UserAcademicIdentity?
@@ -895,16 +929,51 @@ model User {
   supportTicketsRequested  SupportTicket[]                          @relation("SupportTicketRequester")
   supportMessagesAuthored  SupportTicketMessage[]                   @relation("SupportTicketMessageSender")
   legalAcceptances         LegalAcceptanceRecord[]
+
+  @@index([deletedAt, id])
+}
+
+model UserPasswordCredential {
+  userId            String      @id
+  passwordHash      String
+  passwordChangedAt DateTime?   @db.Timestamptz(3)
+  createdAt         DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user              UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserProfileBasics {
+  userId    String      @id
+  gender    Gender
+  campus    Campus
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AccountChangeEvent {
+  id          String                 @id @default(uuid())
+  userId      String
+  type        AccountChangeEventType
+  actorType   AccountChangeActorType
+  actorUserId String?
+  reason      String?
+  metadata    Json?
+  createdAt   DateTime               @default(now()) @db.Timestamptz(3)
+  user        UserAccount            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
 }
 
 model UserDisplayIdentity {
-  userId             String    @id
+  userId             String      @id
   nickname           String
-  nicknameNormalized String    @unique
-  nicknameChangedAt  DateTime? @db.Timestamptz(3)
-  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
-  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nicknameNormalized String      @unique
+  nicknameChangedAt  DateTime?   @db.Timestamptz(3)
+  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user               UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([nickname])
 }
@@ -916,7 +985,7 @@ model UserAcademicIdentity {
   createdAt   DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
   college     CollegeMaster @relation(fields: [collegeCode], references: [code], onDelete: Restrict)
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        UserAccount   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([collegeCode])
   @@index([birthYear])
@@ -929,7 +998,7 @@ model UserAcademicIdentityChangeAllowance {
   resetReason            AcademicIdentityAllowanceResetReason
   createdAt              DateTime                             @default(now()) @db.Timestamptz(3)
   updatedAt              DateTime                             @default(now()) @updatedAt @db.Timestamptz(3)
-  user                   User                                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                   UserAccount                          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([academicYear])
 }
@@ -937,10 +1006,10 @@ model UserAcademicIdentityChangeAllowance {
 model UserDismissedNotice {
   userId      String
   noticeKey   String
-  dismissedAt DateTime @default(now()) @db.Timestamptz(3)
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dismissedAt DateTime    @default(now()) @db.Timestamptz(3)
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user        UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, noticeKey])
   @@index([noticeKey, dismissedAt])
@@ -956,21 +1025,21 @@ model RetainedIdentity {
   emailHash                    String?
   encryptedIdentifierPayload   Json?
   identifierKeyVersion         String?
-  retentionDisposedAt          DateTime?                                @db.Timestamptz(3)
-  retentionDisposalReason      String?
+  /// Latest holdUntil of the unreleased holds, null while any unreleased hold has no end, the write time when none is
+  /// left. RetainedIdentityHold is the source; the retention core rewrites this in the transaction that changes a hold.
+  disposeAfter                 DateTime?                                @db.Timestamptz(3)
   metadata                     Json?
   createdAt                    DateTime                                 @default(now()) @db.Timestamptz(3)
   updatedAt                    DateTime                                 @default(now()) @updatedAt @db.Timestamptz(3)
   archiveJobs                  ArchiveJob[]
   holds                        RetainedIdentityHold[]
-  accessLogs                   RetentionAccessLog[]
   nicknameChangeEvents         UserDisplayIdentityNicknameChangeEvent[]
   academicIdentityChangeEvents UserAcademicIdentityChangeEvent[]
   triggeredRetentionCases      RetentionCase[]                          @relation("RetentionCaseTriggerIdentity")
   subjectVaultObjects          RetainedVaultObject[]                    @relation("RetainedVaultObjectSubjectIdentity")
 
   @@index([deletedAt])
-  @@index([retentionDisposedAt, deletedAt])
+  @@index([disposeAfter, id])
 }
 
 model UserDisplayIdentityNicknameChangeEvent {
@@ -1000,7 +1069,7 @@ model UserDisplayIdentityNicknameChangeEvent {
   createdAt                    DateTime                               @default(now()) @db.Timestamptz(3)
   retainedIdentity             RetainedIdentity?                      @relation(fields: [retainedIdentityId], references: [id], onDelete: SetNull)
   retainedVaultObject          RetainedVaultObject?                   @relation("NicknameEventRetainedVaultObject", fields: [retainedVaultObjectId], references: [id], onDelete: SetNull)
-  user                         User                                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                         UserAccount                            @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, changedAt])
   @@index([source, changedAt])
@@ -1039,7 +1108,7 @@ model UserAcademicIdentityChangeEvent {
   createdAt             DateTime                        @default(now()) @db.Timestamptz(3)
   retainedIdentity      RetainedIdentity?               @relation(fields: [retainedIdentityId], references: [id], onDelete: SetNull)
   retainedVaultObject   RetainedVaultObject?            @relation("AcademicIdentityEventRetainedVaultObject", fields: [retainedVaultObjectId], references: [id], onDelete: SetNull)
-  user                  User                            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                  UserAccount                     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, changedAt])
   @@index([source, changedAt])
@@ -1106,7 +1175,7 @@ model SeasonParticipant {
   updatedAt                      DateTime                          @default(now()) @updatedAt @db.Timestamptz(3)
   dormitory                      Dormitory?                        @relation(fields: [dormitoryId], references: [id], onDelete: SetNull)
   season                         Season                            @relation(fields: [seasonId], references: [id], onDelete: Cascade)
-  user                           User                              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                           UserAccount                       @relation(fields: [userId], references: [id], onDelete: Cascade)
   profile                        SeasonParticipantProfile?
   sentMatchRequests              MatchRequest[]                    @relation("MatchRequestRequester")
   receivedMatchRequests          MatchRequest[]                    @relation("MatchRequestReceiver")
@@ -1140,8 +1209,8 @@ model UserBookmark {
   expiredAt           DateTime?         @db.Timestamptz(3)
   createdAt           DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
-  viewer              User              @relation("UserBookmarkViewer", fields: [viewerUserId], references: [id], onDelete: Cascade)
-  targetUser          User              @relation("UserBookmarkTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  viewer              UserAccount       @relation("UserBookmarkViewer", fields: [viewerUserId], references: [id], onDelete: Cascade)
+  targetUser          UserAccount       @relation("UserBookmarkTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
   targetParticipant   SeasonParticipant @relation("UserBookmarkTargetParticipant", fields: [targetParticipantId], references: [id], onDelete: Cascade)
   season              Season            @relation(fields: [seasonId], references: [id], onDelete: Cascade)
 
@@ -1149,6 +1218,7 @@ model UserBookmark {
   @@index([targetUserId, seasonId, deletedAt, expiredAt])
   @@index([viewerUserId, targetUserId, seasonId, deletedAt, expiredAt])
   @@index([targetParticipantId, deletedAt, expiredAt])
+  @@index([seasonId, id])
 }
 
 model UserBlock {
@@ -1160,13 +1230,14 @@ model UserBlock {
   unblockedAt   DateTime?        @db.Timestamptz(3)
   createdAt     DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
-  blocker       User             @relation("UserBlockBlocker", fields: [blockerUserId], references: [id], onDelete: Cascade)
-  blockedUser   User             @relation("UserBlockBlocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
+  blocker       UserAccount      @relation("UserBlockBlocker", fields: [blockerUserId], references: [id], onDelete: Cascade)
+  blockedUser   UserAccount      @relation("UserBlockBlocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
   events        UserBlockEvent[]
 
   @@index([blockerUserId, unblockedAt, blockedAt, id])
   @@index([blockedUserId, unblockedAt, blockedAt, id])
   @@index([blockerUserId, blockedUserId, unblockedAt])
+  @@index([unblockedAt, id])
 }
 
 model UserBlockEvent {
@@ -1180,8 +1251,8 @@ model UserBlockEvent {
   occurredAt   DateTime           @default(now()) @db.Timestamptz(3)
   createdAt    DateTime           @default(now()) @db.Timestamptz(3)
   block        UserBlock          @relation(fields: [blockId], references: [id], onDelete: Cascade)
-  actor        User               @relation("UserBlockEventActor", fields: [actorUserId], references: [id], onDelete: Cascade)
-  target       User               @relation("UserBlockEventTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  actor        UserAccount        @relation("UserBlockEventActor", fields: [actorUserId], references: [id], onDelete: Cascade)
+  target       UserAccount        @relation("UserBlockEventTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
 
   @@index([blockId, occurredAt, id])
   @@index([actorUserId, occurredAt, id])
@@ -1210,6 +1281,9 @@ model ReportCase {
   falseReportDisclaimerAcceptedAt DateTime          @db.Timestamptz(3)
   targetSnapshot                  Json
   receivedAt                      DateTime          @default(now()) @db.Timestamptz(3)
+  /// When the report was closed. Written by the closing command; a report without it is open and keeps what it
+  /// points at out of disposal.
+  closedAt                        DateTime?         @db.Timestamptz(3)
   createdAt                       DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt                       DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
   events                          ReportCaseEvent[]
@@ -1222,6 +1296,7 @@ model ReportCase {
   @@index([targetThreadId, status, receivedAt, id])
   @@index([targetMessageId, status, receivedAt, id])
   @@index([targetMatchRequestId, status, receivedAt, id])
+  @@index([createdAt, id])
 }
 
 model ReportCaseEvent {
@@ -1253,12 +1328,13 @@ model SupportTicket {
   closedAt          DateTime?              @db.Timestamptz(3)
   createdAt         DateTime               @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime               @default(now()) @updatedAt @db.Timestamptz(3)
-  requester         User                   @relation("SupportTicketRequester", fields: [requesterUserId], references: [id], onDelete: Cascade)
+  requester         UserAccount            @relation("SupportTicketRequester", fields: [requesterUserId], references: [id], onDelete: Cascade)
   messages          SupportTicketMessage[]
 
   @@index([requesterUserId, status, lastMessageAt, id])
   @@index([status, lastMessageAt, id])
   @@index([category, status, lastMessageAt, id])
+  @@index([closedAt, id])
 }
 
 model SupportTicketMessage {
@@ -1269,7 +1345,7 @@ model SupportTicketMessage {
   body         String
   createdAt    DateTime                 @default(now()) @db.Timestamptz(3)
   ticket       SupportTicket            @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  senderUser   User?                    @relation("SupportTicketMessageSender", fields: [senderUserId], references: [id], onDelete: SetNull)
+  senderUser   UserAccount?             @relation("SupportTicketMessageSender", fields: [senderUserId], references: [id], onDelete: SetNull)
 
   @@index([ticketId, createdAt, id])
   @@index([senderUserId, createdAt, id])
@@ -1337,11 +1413,22 @@ model LegalDocumentVersion {
   approvedByAccount    AdminAccount?           @relation("LegalDocumentVersionApprover", fields: [approvedByAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   drafts               LegalDocumentDraft[]
   withdrawalRequests   AdminApprovalRequest[]  @relation("AdminApprovalRequestTargetLegalVersion")
+  revisionNotice       LegalRevisionNotice?
 
   @@unique([kind, version])
   @@index([kind, effectiveDate])
   @@index([requestedByAccountId])
   @@index([approvedByAccountId])
+}
+
+// One row per approved significant version whose revision notice mails the user API queued (legal-basis
+// LB-R10): the member count at that time. The members it went to are the auth mail outbox rows of the same
+// transaction (targetUserId), so this table holds no personal data.
+model LegalRevisionNotice {
+  legalVersionId String               @id
+  recipientCount Int
+  createdAt      DateTime             @default(now()) @db.Timestamptz(3)
+  legalVersion   LegalDocumentVersion @relation(fields: [legalVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 }
 
 // A backoffice draft. Saving is a conditional UPDATE on `revision`; a draft waiting for approval is
@@ -1383,7 +1470,7 @@ model LegalAcceptanceRecord {
   source            String                @default("SIGNUP")
   ipHash            String?
   userAgentHash     String?
-  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              UserAccount           @relation(fields: [userId], references: [id], onDelete: Cascade)
   documentVersion   LegalDocumentVersion  @relation(fields: [documentVersionId], references: [id], onDelete: Restrict)
 
   @@unique([userId, documentVersionId])
@@ -1531,6 +1618,9 @@ model MatchRequest {
   @@index([seasonId, status, expiresAt])
   @@index([seasonId, pairKey, status])
   @@index([systemCancellationActiveMatchId])
+  @@index([createdAt, id])
+  @@index([requesterParticipantId])
+  @@index([receiverParticipantId])
 }
 
 model ActiveMatch {
@@ -1560,6 +1650,7 @@ model ActiveMatch {
   @@index([participantBId, endedAt])
   @@index([seasonId, status, endedAt])
   @@index([status, endedAt, startedAt, id])
+  @@index([createdAt, id])
 }
 
 model ActiveMatchUnmatchRequest {
@@ -1663,6 +1754,8 @@ model SeasonMatchHistoryEntry {
   @@index([viewerParticipantId, finalizedAt, createdAt, id])
   @@index([viewerParticipantId, counterpartParticipantId, finalizedAt])
   @@index([seasonId, pairKey, finalizedAt])
+  @@index([createdAt, id])
+  @@index([counterpartParticipantId])
 }
 
 model ConversationThread {
@@ -1678,6 +1771,10 @@ model ConversationThread {
   closedReason          ConversationThreadClosedReason?
   closedAt              DateTime?                          @db.Timestamptz(3)
   lastMessageAt         DateTime?                          @db.Timestamptz(3)
+  /// When the thread became ARCHIVED; its 3-year retention starts here.
+  archivedAt            DateTime?                          @db.Timestamptz(3)
+  /// When every message body of the archived thread was moved into retained vault segments.
+  bodiesRetainedAt      DateTime?                          @db.Timestamptz(3)
   createdAt             DateTime                           @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime                           @default(now()) @updatedAt @db.Timestamptz(3)
   season                Season                             @relation(fields: [seasonId], references: [id], onDelete: Cascade)
@@ -1692,6 +1789,8 @@ model ConversationThread {
   @@index([seasonId, pairKey, status])
   @@index([participantAId])
   @@index([participantBId])
+  @@index([openedByParticipantId])
+  @@index([archivedAt, id])
 }
 
 model ConversationThreadLifecycleEvent {
@@ -1757,7 +1856,7 @@ model ConversationMessage {
   tombstonedAt          DateTime?                           @db.Timestamptz(3)
   bodyRetainedAt        DateTime?                           @db.Timestamptz(3)
   bodyDisposedAt        DateTime?                           @db.Timestamptz(3)
-  retainedVaultObjectId String?                             @unique
+  retainedVaultObjectId String?
   bodyVersion           Int                                 @default(1)
   sentAt                DateTime                            @default(now()) @db.Timestamptz(3)
   deletedAt             DateTime?                           @db.Timestamptz(3)
@@ -1842,14 +1941,15 @@ model UserNotification {
   readAt          DateTime?                 @db.Timestamptz(3)
   createdAt       DateTime                  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime                  @default(now()) @updatedAt @db.Timestamptz(3)
-  recipient       User                      @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
-  actor           User                      @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: Cascade)
+  recipient       UserAccount               @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  actor           UserAccount               @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: Cascade)
   outboxEvents    NotificationOutboxEvent[]
 
   @@unique([recipientUserId, kind, sourceType, sourceId])
   @@index([recipientUserId, readAt, createdAt, id])
   @@index([recipientUserId, createdAt, id])
   @@index([actorUserId, createdAt, id])
+  @@index([createdAt, id])
 }
 
 model NotificationCampaign {
@@ -1873,6 +1973,7 @@ model NotificationCampaign {
   @@unique([kind, sourceType, sourceId])
   @@index([status, createdAt, id])
   @@index([targetSeasonId, status, createdAt, id])
+  @@index([createdAt, id])
 }
 
 model OperatorAlert {
@@ -1893,6 +1994,7 @@ model OperatorAlert {
   @@unique([sourceType, sourceId, category])
   @@index([status, createdAt, id])
   @@index([category, riskTier, createdAt, id])
+  @@index([createdAt, id])
 }
 
 model NotificationOutboxEvent {
@@ -1913,7 +2015,7 @@ model NotificationOutboxEvent {
   createdAt       DateTime                 @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime                 @default(now()) @updatedAt @db.Timestamptz(3)
   notification    UserNotification         @relation(fields: [notificationId], references: [id], onDelete: Cascade)
-  recipient       User                     @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  recipient       UserAccount              @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
 
   @@index([status, availableAt, createdAt, id])
   @@index([notificationId, createdAt, id])
@@ -1984,16 +2086,15 @@ model RetainedVaultObject {
   aad                         String
   state                       RetainedVaultObjectState                @default(RETAINED)
   retainedAt                  DateTime                                @default(now()) @db.Timestamptz(3)
-  disposedAt                  DateTime?                               @db.Timestamptz(3)
-  disposalReason              String?
+  /// Same rule as RetainedIdentity.disposeAfter over RetainedVaultObjectHold.
+  disposeAfter                DateTime?                               @db.Timestamptz(3)
   metadata                    Json?
   createdAt                   DateTime                                @default(now()) @db.Timestamptz(3)
   updatedAt                   DateTime                                @default(now()) @updatedAt @db.Timestamptz(3)
   archiveJob                  ArchiveJob?                             @relation(fields: [archiveJobId], references: [id], onDelete: SetNull)
   subjectRetainedIdentity     RetainedIdentity?                       @relation("RetainedVaultObjectSubjectIdentity", fields: [subjectRetainedIdentityId], references: [id], onDelete: SetNull)
   holds                       RetainedVaultObjectHold[]
-  accessLogs                  RetentionAccessLog[]
-  chatMessage                 ConversationMessage?                    @relation("ConversationMessageRetainedVaultObject")
+  chatMessages                ConversationMessage[]                   @relation("ConversationMessageRetainedVaultObject")
   nicknameChangeEvent         UserDisplayIdentityNicknameChangeEvent? @relation("NicknameEventRetainedVaultObject")
   academicIdentityChangeEvent UserAcademicIdentityChangeEvent?        @relation("AcademicIdentityEventRetainedVaultObject")
   profileHistory              SeasonParticipantProfileHistory?        @relation("ProfileHistoryRetainedVaultObject")
@@ -2004,6 +2105,7 @@ model RetainedVaultObject {
   @@index([archiveJobId])
   @@index([subjectRetainedIdentityId, target, retainedAt])
   @@index([state, retainedAt])
+  @@index([disposeAfter, id])
 }
 
 model RetainedVaultObjectHold {
@@ -2040,52 +2142,45 @@ model RetainedIdentityHold {
   @@index([holdReason, holdUntil])
 }
 
+/// An access or denial of a retained identity or vault payload, kept 3 years. The two target ids have no foreign key,
+/// so a log still names its target after the target is disposed.
 model RetentionAccessLog {
-  id                         String                     @id @default(uuid())
-  targetType                 RetentionAccessTargetType
-  retainedIdentityId         String?
-  retainedVaultObjectId      String?
-  vaultTarget                RetainedVaultObjectTarget?
-  accessedBy                 String?
-  accessReason               RetentionAccessReason
-  approvalReference          String?
-  purpose                    String?
-  result                     RetentionAccessResult
-  disclosedFields            Json?
-  createdAt                  DateTime                   @default(now()) @db.Timestamptz(3)
-  logRetentionHoldUntil      DateTime?                  @db.Timestamptz(3)
-  logRetentionDisposedAt     DateTime?                  @db.Timestamptz(3)
-  logRetentionDisposalReason String?
-  retainedIdentity           RetainedIdentity?          @relation(fields: [retainedIdentityId], references: [id], onDelete: SetNull)
-  retainedVaultObject        RetainedVaultObject?       @relation(fields: [retainedVaultObjectId], references: [id], onDelete: SetNull)
+  id                    String                     @id @default(uuid())
+  targetType            RetentionAccessTargetType
+  retainedIdentityId    String?
+  retainedVaultObjectId String?
+  vaultTarget           RetainedVaultObjectTarget?
+  accessedBy            String?
+  accessReason          RetentionAccessReason
+  approvalReference     String?
+  purpose               String?
+  result                RetentionAccessResult
+  disclosedFields       Json?
+  createdAt             DateTime                   @default(now()) @db.Timestamptz(3)
+  logRetentionHoldUntil DateTime?                  @db.Timestamptz(3)
 
   @@index([retainedIdentityId, createdAt])
   @@index([retainedVaultObjectId, createdAt])
   @@index([targetType, accessReason, createdAt])
   @@index([vaultTarget, accessReason, createdAt])
   @@index([accessedBy, createdAt])
-  @@index([logRetentionHoldUntil, logRetentionDisposedAt])
+  @@index([logRetentionHoldUntil, id])
 }
 
-model RetentionReviewJob {
-  id                   String                   @id @default(uuid())
-  target               RetentionReviewJobTarget
-  status               ArchiveJobStatus         @default(PENDING)
-  sourceId             String
-  dueAt                DateTime                 @db.Timestamptz(3)
-  payload              Json?
-  attemptCount         Int                      @default(0)
-  maxAttempts          Int                      @default(5)
-  lastErrorCode        String?
-  lastAttemptAt        DateTime?                @db.Timestamptz(3)
-  lastSucceededAt      DateTime?                @db.Timestamptz(3)
-  manualReviewRequired Boolean                  @default(false)
-  createdAt            DateTime                 @default(now()) @db.Timestamptz(3)
-  updatedAt            DateTime                 @default(now()) @updatedAt @db.Timestamptz(3)
+/// What a disposal task deleted, one row per task and KST date (docs/policies/data-retention.md, 파기 기록). It holds
+/// counts and times only, no personal data; the task's delete statement updates it in the same statement.
+model DataDisposalRecord {
+  task          String
+  disposalDate  DateTime  @db.Date
+  deletedCount  Int       @default(0)
+  batchCount    Int       @default(0)
+  oldestBasisAt DateTime? @db.Timestamptz(3)
+  lastRunAt     DateTime  @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
 
-  @@unique([target, sourceId])
-  @@index([status, dueAt])
-  @@index([target, status, dueAt])
+  @@id([task, disposalDate])
+  @@index([disposalDate])
 }
 
 model LoginAttempt {
@@ -2169,22 +2264,34 @@ model AuthMailOutboxEvent {
   @@index([verificationCodeId, createdAt, id])
   @@index([targetUserId, createdAt, id])
   @@index([expiresAt])
+  @@index([completedAt, id])
 }
 
 model AuthSession {
-  id                             String    @id @default(uuid())
+  id                             String                @id @default(uuid())
   userId                         String
-  rememberMe                     Boolean   @default(false)
-  sessionTokenHash               String?   @unique
-  sessionTokenExpiresAt          DateTime? @db.Timestamptz(3)
+  rememberMe                     Boolean               @default(false)
+  sessionTokenHash               String?               @unique
+  sessionTokenExpiresAt          DateTime?             @db.Timestamptz(3)
   refreshTokenHash               String?
   previousRefreshTokenHash       String?
-  previousRefreshTokenValidUntil DateTime? @db.Timestamptz(3)
-  expiresAt                      DateTime  @db.Timestamptz(3)
-  revokedAt                      DateTime? @db.Timestamptz(3)
-  createdAt                      DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt                      DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
-  user                           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  previousRefreshTokenValidUntil DateTime?             @db.Timestamptz(3)
+  expiresAt                      DateTime              @db.Timestamptz(3)
+  revokedAt                      DateTime?             @db.Timestamptz(3)
+  // Device list columns (AU-R155): shown to the member, never used for access. The raw user agent and IP are not
+  // stored. Session issue writes all three: the sign-in header kind (`WEB` when absent) and '브라우저 · OS' from a fixed
+  // table. The defaults only fill rows that test fixtures write directly.
+  clientKind                     AuthSessionClientKind @default(WEB)
+  deviceName                     String                @default("알 수 없는 기기") @db.VarChar(64)
+  // Sign-in or the latest renewal, on the database clock.
+  lastUsedAt                     DateTime              @default(now()) @db.Timestamptz(3)
+  // Reconsent gate (AU-R156): sign-in and renewal store whether the member owes reconsent and the earliest effective
+  // time of an approved version that will ask again; the guard checks again only after that time passes.
+  reconsentRequired              Boolean               @default(false)
+  reconsentCheckAt               DateTime?             @db.Timestamptz(3)
+  createdAt                      DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt                      DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
+  user                           UserAccount           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([userId, revokedAt, expiresAt])

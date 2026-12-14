@@ -1,4 +1,4 @@
-import type { LoginResponse } from '@repo/shared/auth/response';
+import type { LoginResponse } from '@repo/account-contract';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type { AuthLoginAttemptService } from '../login-attempts/account-lock/auth-login-attempt.service.js';
 import type { AuthLoginMetricsService } from '../login-attempts/auth-login-metrics.service.js';
@@ -13,9 +13,11 @@ import {
   recordAuthSecurityEventSafely,
 } from '../security-events/auth-security-event.service.js';
 import { hasAuthRequestContext, type AuthRequestContext } from '../domain/auth-request-context.js';
-import { parseLoginPasswordInput } from '@repo/shared/auth/policy';
+import { parseLoginPasswordInput } from '@repo/account-contract';
 import { isPasswordHashCapacityUnavailableError } from './password-hashing/password-hash-admission.service.js';
 import { authFailures } from '../errors/auth-failures.js';
+import { AUTH_SECURITY_EVENT_METRICS } from '../security-events/auth-security-event.types.js';
+import { resolveAccountRestriction } from '../sessions/account-restriction.policy.js';
 
 interface AuthLoginOwnerDeps {
   prisma: PrismaService;
@@ -57,15 +59,20 @@ export async function login(
     return result;
   }
 
-  const user = await deps.prisma.user.findUnique({
+  const user = await deps.prisma.userAccount.findUnique({
     where: { emailNormalized },
     select: {
       id: true,
       email: true,
-      passwordHash: true,
       deletedAt: true,
-      gender: true,
-      campus: true,
+      status: true,
+      suspendedUntil: true,
+      passwordCredential: {
+        select: { passwordHash: true },
+      },
+      profileBasics: {
+        select: { gender: true, campus: true },
+      },
       displayIdentity: {
         select: {
           nickname: true,
@@ -74,7 +81,10 @@ export async function login(
     },
   });
 
-  if (!user || user.deletedAt || !hasUserDisplayIdentity(user)) {
+  // A withdrawn account has no credential row (deletion removes it), so it reads like an unknown email (AU-R40).
+  const credential = user?.passwordCredential;
+  const profileBasics = user?.profileBasics;
+  if (!user || user.deletedAt || !credential || !profileBasics || !hasUserDisplayIdentity(user)) {
     try {
       await deps.passwordHashPolicy.verifyUnavailableLogin(password);
     } catch (error) {
@@ -94,7 +104,7 @@ export async function login(
   let passwordMatches: boolean;
   try {
     passwordMatches = await deps.passwordHashPolicy.verifyLoginPassword(
-      user.passwordHash,
+      credential.passwordHash,
       password,
     );
   } catch (error) {
@@ -114,7 +124,37 @@ export async function login(
 
   await deps.loginAttemptService.clearFailures(emailNormalized);
 
-  const authResult = await deps.sessionService.issueAuthResult(user.id, user.email, rememberMe);
+  // Only the right password learns of the restriction; a wrong one was answered above like any account (D-AST14).
+  // An active account is never restricted, so only the others read the database clock.
+  const restriction =
+    user.status === 'ACTIVE'
+      ? null
+      : resolveAccountRestriction(user, await deps.prisma.getDatabaseNow());
+  if (restriction) {
+    await recordAuthSecurityEventSafely(deps.securityEvents, {
+      type: 'LOGIN_FAILURE',
+      severity: 'WARNING',
+      actorUserId: user.id,
+      targetUserId: user.id,
+      emailNormalized,
+      requestIp: requestContext.requestIp,
+      userAgent: requestContext.userAgent,
+      metadata: {
+        metricName: AUTH_SECURITY_EVENT_METRICS.loginFailure,
+        reason: 'account_restricted',
+        accountStatus: restriction.status,
+      },
+    });
+    deps.loginMetrics.recordAttempt('restricted');
+    return authFailures.accountRestricted(restriction);
+  }
+
+  const authResult = await deps.sessionService.issueAuthResult(
+    user.id,
+    user.email,
+    rememberMe,
+    requestContext,
+  );
   await recordAuthSecurityEventSafely(deps.securityEvents, {
     type: 'LOGIN_SUCCESS',
     severity: 'INFO',
@@ -136,9 +176,13 @@ export async function login(
       id: user.id,
       email: user.email,
       nickname: user.displayIdentity.nickname,
-      gender: user.gender,
-      campus: user.campus,
+      gender: profileBasics.gender,
+      campus: profileBasics.campus,
     }),
-    { renewalToken: authResult.renewalToken, rememberMe },
+    {
+      renewalToken: authResult.renewalToken,
+      rememberMe,
+      reconsentRequired: authResult.reconsentRequired,
+    },
   );
 }

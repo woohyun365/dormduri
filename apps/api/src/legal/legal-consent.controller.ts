@@ -3,7 +3,11 @@ import {
   legalConsentRecordRequestSchema,
   type LegalConsentRecordRequest,
 } from '@repo/legal-contract';
-import { RequireCapability } from '../auth/access/auth-access.decorator.js';
+import {
+  AllowPendingReconsent,
+  AllowSyntheticAccount,
+  RequireCapability,
+} from '../auth/access/auth-access.decorator.js';
 import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
 import { parseRequestBody } from '../platform/http/zod-request.js';
@@ -12,10 +16,13 @@ import { LegalReconsentCommand } from './commands/legal-reconsent.command.js';
 
 /**
  * Reconsent routes. Unlike the class-level `@Public()` LegalController they need a signed-in member
- * (auth access route matrix: protected, no extra capability).
+ * (auth access route matrix: protected, no extra capability), and a member who owes reconsent reaches them
+ * through the reconsent gate (authentication AU-R156).
  */
 @Controller('api/legal/consents')
 @RequireCapability()
+@AllowPendingReconsent()
+@AllowSyntheticAccount()
 export class LegalConsentController {
   constructor(private readonly reconsent: LegalReconsentCommand) {}
 

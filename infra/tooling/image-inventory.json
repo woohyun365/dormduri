@@ -1,7 +1,7 @@
 {
   "version": 2,
-  "updatedAt": "2026-11-22",
-  "policy": "External images are pinned in their owner file with a readable exact tag and an immutable digest; Renovate updates that file, and readers resolve the reference from it. Internal stage images are built and pushed with the tag sha-<source commit> by their CD workflow, which the deploy workflow (.github/workflows/deploy.yml) calls on the build path: dormduri/web and dormduri/ingress by .github/workflows/web-cd.yml, dormduri/api, dormduri/api-migrate and the observability config image dormduri/observability-config by .github/workflows/api-cd.yml, dormduri/backoffice-api, dormduri/backoffice-web, dormduri/backoffice-ingress and the backoffice observability config image dormduri/backoffice-observability-config by .github/workflows/backoffice-cd.yml. The two observability config images carry the observability image pins as a compose fragment (infra/observability/compose.images.yml, infra/backoffice-host/alloy/compose.images.yml), so the deploy documents hold no external image pin. Each deploy Release records the image digests of its stage. The web CD also builds a comparison image (web-comparison, the release build argument fixed) only to measure the runtime manifest; it is never pushed.",
+  "updatedAt": "2026-12-07",
+  "policy": "External images are pinned in their owner file with a readable exact tag and an immutable digest; Renovate updates that file, and readers resolve the reference from it. Internal stage images are built and pushed with the tag sha-<source commit> by their CD workflow, which the deploy workflow (.github/workflows/deploy.yml) calls on the build path: dormduri/web and dormduri/ingress by .github/workflows/web-cd.yml, dormduri/api, dormduri/api-migrate and the observability config image dormduri/observability-config by .github/workflows/api-cd.yml, dormduri/backoffice-api, dormduri/backoffice-web, dormduri/backoffice-ingress and the backoffice observability config image dormduri/backoffice-observability-config by .github/workflows/backoffice-cd.yml. The two observability config images carry the observability image pins as a compose fragment (infra/observability/compose.images.yml, infra/backoffice-host/alloy/compose.images.yml), so the deploy documents hold no external image pin. Each deploy Release records the image digests of its stage. The web CD also builds a comparison image (web-comparison, the release build argument fixed) only to measure the runtime manifest; it is never pushed. The eval runner image (scripts/ops/eval) is built locally by the runner build command from the pinned Node image and is never pushed.",
   "images": [
     {
       "name": "api-build-node",
@@ -210,6 +210,24 @@
     {
       "name": "postgres-ci-browser-profile",
       "ownerPath": ".github/workflows/ci.yml",
+      "repository": "postgres",
+      "updateOwner": "renovate"
+    },
+    {
+      "name": "eval-node",
+      "ownerPath": "scripts/ops/eval/Dockerfile",
+      "repository": "node",
+      "updateOwner": "renovate"
+    },
+    {
+      "name": "eval-dockerfile-syntax",
+      "ownerPath": "scripts/ops/eval/Dockerfile",
+      "repository": "docker/dockerfile",
+      "updateOwner": "renovate"
+    },
+    {
+      "name": "postgres-eval-trial",
+      "ownerPath": "scripts/ops/eval/compose.yml",
       "repository": "postgres",
       "updateOwner": "renovate"
     }

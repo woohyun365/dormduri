@@ -4,7 +4,7 @@ import {
   ROOMMATE_CONDITION_FIELDS,
   formatLifestyleFieldName,
   type LifestyleDisplayField,
-} from '@repo/shared/lifestyle';
+} from '@repo/profile-contract';
 import {
   AlarmClock,
   AudioLines,

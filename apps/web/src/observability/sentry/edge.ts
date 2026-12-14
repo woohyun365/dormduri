@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
+import { installSentryNameGuards } from './client-guards';
 import { readSentryRuntimeConfig } from './config';
 import { buildEdgeSentryOptions } from './options';
 
@@ -9,7 +10,9 @@ export function initializeSentryEdge(): boolean {
   try {
     const config = readSentryRuntimeConfig('edge');
     if (!config.captureEnabled) return false;
-    Sentry.init(buildEdgeSentryOptions(config));
+    installSentryNameGuards(
+      Sentry.init(buildEdgeSentryOptions(config, { apiUpstreamUrl: process.env.API_URL })),
+    );
     initialized = true;
     return true;
   } catch {

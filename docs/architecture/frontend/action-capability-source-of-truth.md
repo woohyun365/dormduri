@@ -150,7 +150,7 @@ FE는 다음 원칙을 따른다.
 | Home aggregate/overview reuse         | `apps/api/src/home-dashboard/application/home-dashboard-counts.query.ts`, `home-dashboard.query.ts` |
 | Roommate request preflight projection | `apps/api/src/roommate-search/integration/roommate-search.reader.ts`                                |
 | request metadata reader               | `apps/api/src/matches/requests/queries/match-request-search-metadata.query.ts`                      |
-| shared contracts                      | `packages/shared/src/match/contract/summary.ts`, `packages/shared/src/profile/contract/public.ts`   |
+| shared contracts                      | `packages/shared/src/match/contract/summary.ts`, `packages/profile/contract/src/public.ts`          |
 | Matching FE decision mapping          | `apps/web/src/main/tabs/matching/model/matching-request-view.ts`                                    |
 | Roommate FE reason mapping            | `apps/web/src/main/tabs/roommate-list/model/actions/roommateActionReasonCopy.ts`                    |
 

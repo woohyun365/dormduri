@@ -32,6 +32,7 @@
 - `policies/`: pure policy/helper 우선. Nest provider나 Prisma mutation을 넣지 않는다. DB가 필요한 orchestration은 command/query/lifecycle owner에 둔다.
 - `queries/`: thread list/detail/subscription/read-only query owner. message body over-fetch를 피하고 pagination/cursor boundary를 유지한다.
 - `realtime/`: chat namespace/ticket/auth/subscribe/gateway adapter, `ChatRealtimeMetricsService`, ChatModule이 등록하는 realtime metric definition catalog를 함께 둔다. Domain-neutral publish/metrics/config token은 `apps/api/src/realtime`에 둔다.
+- `retention/`: 대화 보존 archive handler와 retained body owner. 계정 삭제 보존 판정(`DR-R7`)이 읽는 탈퇴자 메시지의 운영 삭제 표시 조회도 둔다.
 
 ## Hard rules
 
@@ -40,7 +41,7 @@
 - `ConversationThread.status`, `closedReason`, `closedAt`, `threadKind`, `activeMatchId`, `lastMessageAt`가 user-facing current thread state의 source of truth다. Read path와 realtime projection은 lifecycle event table로 current state를 rebuild하지 않는다.
 - `ConversationThreadLifecycleEvent`는 append-only audit/debug trace다. writer/repository는 create-only이며, event sourcing, read-model rebuild, public response, realtime payload source로 사용하지 않는다.
 - `ChatRealtimeOutboxEvent`는 socket/realtime delivery source of truth다. Lifecycle event는 realtime outbox를 대체하지 않고, realtime payload에도 노출하지 않는다.
-- Retention workflow state는 `ArchiveJob`, `RetainedVaultObject`, `RetentionCase`, `RetentionReviewJob` owner가 담당한다. `ConversationThreadRetentionState` table/model은 thread-level retention dashboard 필요성이 실제 운영 쿼리로 확인될 때만 별도 이슈에서 검토한다.
+- Retention workflow state는 `ArchiveJob`, `RetainedVaultObject`, `RetentionCase` owner가 담당한다. `ConversationThreadRetentionState` table/model은 thread-level retention dashboard 필요성이 실제 운영 쿼리로 확인될 때만 별도 이슈에서 검토한다.
 - Lifecycle event metadata는 allowlist scalar만 허용한다. message body, retained vault payload, report detail, block note, support body, token/credential/stack/internal audit payload를 저장하지 않는다.
 - Source pointer는 owning domain row id만 저장한다. Direct start는 `sourceDomain=CHAT`, match accept/unmatch는 match-owned pointer, social-safety block은 `sourceBlockId=UserBlock.id`만 사용한다.
 

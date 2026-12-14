@@ -3,7 +3,7 @@ import type {
   GenericErrorResponse,
   VerifyResetCodeTransportResponse,
   VerifySignupCodeTransportResponse,
-} from '@repo/shared/auth/response';
+} from '@repo/account-contract';
 import { authFailures } from '../errors/auth-failures.js';
 import { isKnuAuthEmail, normalizeAuthEmail } from '../domain/auth-email-identity.policy.js';
 import { hasAuthRequestContext, type AuthRequestContext } from '../domain/auth-request-context.js';

@@ -388,7 +388,7 @@ test('the installed policy copy admits the 6.2 Sol read lane and refuses 6.1 Sol
     );
   }
   const solLane = spawnCall({ agent_type: 'knu_explorer', model: SOL, fork_turns: 'none' });
-  const registrations = join(root, '.artifacts/tools/codex-native', SESSION);
+  const registrations = join(root, '.artifacts/state/codex-native', SESSION);
   mkdirSync(registrations, { recursive: true });
   writeFileSync(
     join(registrations, 'lane_one_k3x9.json'),
@@ -445,7 +445,7 @@ test('the installed hook writes session records under .codex/state and prints th
   );
 
   // A spawn needs its registration in the Parent session's registration directory.
-  const registrations = join(root, '.artifacts/tools/codex-native', SESSION);
+  const registrations = join(root, '.artifacts/state/codex-native', SESSION);
   mkdirSync(registrations, { recursive: true });
   writeFileSync(
     join(registrations, 'lane_one_k3x9.json'),
@@ -1182,7 +1182,7 @@ function hookRoot(t) {
   const git = (...args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
   git('init', '-q');
   git('add', 'README.md', '.gitignore');
-  const registrations = join(root, '.artifacts/tools/codex-native', SESSION);
+  const registrations = join(root, '.artifacts/state/codex-native', SESSION);
   mkdirSync(registrations, { recursive: true });
   const register = (call) =>
     writeFileSync(
@@ -1522,10 +1522,10 @@ test('a missing codex is skipped and an overrun is a timeout, both recorded only
   const outside = realpathSync(mkdtempSync(join(tmpdir(), 'knu-sensor-outside-')));
   t.after(() => rmSync(outside, { recursive: true, force: true }));
   writeFileSync(join(outside, 'target.jsonl'), 'untouched\n');
-  mkdirSync(join(root, '.artifacts/tools/edit-sensors'), { recursive: true });
+  mkdirSync(join(root, '.artifacts/state/edit-sensors'), { recursive: true });
   symlinkSync(
     join(outside, 'target.jsonl'),
-    join(root, '.artifacts/tools/edit-sensors', `${SESSION}.jsonl`),
+    join(root, '.artifacts/state/edit-sensors', `${SESSION}.jsonl`),
   );
   const empty = realpathSync(mkdtempSync(join(tmpdir(), 'knu-no-codex-')));
   t.after(() => rmSync(empty, { recursive: true, force: true }));

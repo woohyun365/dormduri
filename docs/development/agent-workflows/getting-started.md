@@ -142,7 +142,7 @@ release evidence handoff로 남깁니다.
 
 ```text
 <plan>의 <단계>를 구현해줘.
-선행 증거와 working tree를 확인하고, fresh dev에서 bounded branch를 생성한 뒤 작은 diff로 수정해줘.
+선행 증거와 working tree를 확인하고, fresh dev에서 bounded branch를 생성한 뒤 review 가능한 단위로 나눠 수정해줘.
 targeted test와 필요한 정적 검증을 실행해줘.
 변경 파일, 핵심 결정, 검증 결과와 남은 blocker를 보고해줘.
 ```
@@ -186,7 +186,7 @@ Agent가 필요한 선택을 물으면 해당 선택과 제약만 답하면 됩�
 
 ```text
 <화면>의 정보·문구·동작은 유지하고, 배치·타이포는 다른 두 후보로 제안해줘.
-.artifacts/plans/<umbrella Plan ID>/<bounded Plan ID>/ 안의 로컬 prototype 생성과 검증은 허용하지만 제품 코드·Figma는 수정하지 마.
+.plans/<umbrella Plan ID>/<bounded Plan ID>/work/ 안의 로컬 prototype 생성과 검증은 허용하지만 제품 코드·Figma는 수정하지 마.
 레퍼런스가 있으면 <타이포/목록 등 선택한 aspect>만 참고하고 그 사이트의 문구·지표는 가져오지 마.
 실제 화면과 비평·수정 전후의 차이를 보여줘. 내가 선택하기 전에는 디자인 승인으로 처리하지 마.
 ```

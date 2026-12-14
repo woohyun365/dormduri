@@ -47,9 +47,9 @@ describe('test-only legal seed import boundary', () => {
 
   it.each([
     ['src/legal/__tests__/legal-copy.test.ts'],
-    ['src/auth/flows/signup/components/__tests__/LegalConsentStep.test.tsx'],
+    ['src/screens/auth/components/signup/SignupConsentStep.test.tsx'],
     ['src/legal/__stories__/LegalDocumentPages.stories.tsx'],
-    ['src/auth/stories/fixtures/auth-story-fixtures.ts'],
+    ['src/screens/auth/__stories__/Signup.stories.tsx'],
     ['src/screens/legal/__stories__/storyDocuments.ts'],
   ])('lets the test or story file %s import it', async (filePath) => {
     expect(

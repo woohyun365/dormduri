@@ -1,4 +1,4 @@
-import { KNU_EMAIL_DOMAIN, normalizeEmail as normalizeEmailShared } from '@repo/shared/auth/policy';
+import { KNU_EMAIL_DOMAIN, normalizeEmail as normalizeEmailShared } from '@repo/account-contract';
 
 export function normalizeAuthEmail(email: string): string {
   return normalizeEmailShared(email);

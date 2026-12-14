@@ -25,7 +25,10 @@
 - `apps/backoffice-api`: 백오피스 NestJS API
 - `e2e`: 여러 app·DB를 잇는 최상위 흐름 workspace; app 하나의 e2e는 그 app의 `e2e/`
 - `packages/database`: Prisma schema·migration·typed SQL·DB role grant와 generated client
+- `packages/account`: 계정 domain library. `packages/account/contract`는 auth·user contract schema
 - `packages/legal`: Legal domain library. `packages/legal/contract`는 Legal contract schema, `packages/legal/util`은 판 계산·대조·digest 순수 규칙
+- `packages/profile`: 프로필 domain library. `packages/profile/contract`는 profile contract와 성별·캠퍼스·단과대·생활 습관 schema,
+  `packages/profile/util`은 궁합 점수 순수 규칙
 - `packages/shared`: FE/BE 공유 contract와 schema
 - `packages/eslint-config`·`packages/tsconfig`: 공통 lint·test·build 설정
 - `docs/policies`: 제품·보안·운영 불변 정책
@@ -40,8 +43,10 @@
   code(plan·lanes·contracts·lifecycle·performance, agent test는 `ci/agents`), `repo`는 의존성 상태 계약, `ops`는 손으로 돌리는
   측정·운영 도구다
 - `.local-docs`: Git에서 제외하는 legacy·개인 분석·과거 기록
-- `.artifacts`: Git에서 제외하는 실행 증거·script 출력; 구조와 보존 규칙은 `.artifacts/README.md`
-- `.plans`: host 공통 local 계획; lifecycle은 tracked session-continuity가 소유
+- `.artifacts`: Git에서 제외하는 script 출력·host runtime 기록·외부 참조; 자리는 `docs/development/agent-workflows/workspace-layout.md`,
+  보존 절차는 `.artifacts/README.md`
+- `.plans`: host 공통 local 계획 단위(`plan.md`와 증거 `work/`); 자리는 `workspace-layout.md`, lifecycle은 tracked
+  session-continuity가 소유
 
 ## 3. Canonical commands
 
@@ -83,7 +88,10 @@
 
 - 기존 utility, component, owner pattern을 먼저 재사용한다.
 - 새 dependency는 사용자가 명시적으로 요청하지 않으면 추가하지 않는다.
-- diff는 작고 review 가능하며 되돌릴 수 있게 유지한다.
+- diff가 작다는 이유만으로 설계를 고르지 않는다. 배포 구조·CI/CD·인프라가 지침·code·설정에 있으면 diff가 크더라도 그
+  instance·아키텍처 자원·성능에 맞는 권장 설계를 고른다.
+- 큰 작업은 review 가능하고 되돌릴 수 있는 작은 단위(phase·PR·commit)로 나눠 진행한다. 단위를 나누는 것은 전달
+  방식이며 설계 범위를 줄이는 근거가 아니다.
 - API/contract/persistence 변경은 owner와 transaction boundary를 함께 확인한다.
 - framework나 SDK의 version-sensitive 동작은 현재 lockfile과 공식 문서를 기준으로 검증한다.
 - generated file과 migration을 수동 편집하기 전 canonical generator/owner를 확인한다.
@@ -97,9 +105,12 @@
 
 - 수정 전에 cleanup plan을 작성한다.
 - 기존 동작이 보호되지 않았다면 그 동작의 regression test를 먼저 추가한다.
+- 구조 개편이 필요하면 기존 test가 막는다는 이유로 설계를 줄이지 않고 제품·test code를 함께 바꾼다. 기존 test code를
+  바꾸거나 지우기 전에는 그 test가 지키던 동작, 바꾸는 이유, 대신 지킬 test를 보이고 사용자 확인을 받는다.
 - 추가보다 삭제, 새 abstraction보다 기존 boundary 복구를 우선한다.
 - 호출부가 없는 코드인지 repo-wide search로 확인하고 dynamic import·framework convention도 점검한다.
-- 한 번에 하나의 smell과 책임 경계를 다뤄 diff를 review 가능하게 유지한다.
+- 한 번에 하나의 smell과 책임 경계를 다뤄 diff를 review 가능하게 유지한다. 큰 개편은 이렇게 나눈 단위로 진행하며 개편
+  범위 자체를 줄이지 않는다.
 
 ## 7. Verification과 완료 보고
 
@@ -130,7 +141,8 @@
 
 ## 9. Artifact responsibility
 
-- 로컬 검증 결과: `.artifacts/`(계획 증거 `plans/<umbrella Plan ID>/<bounded Plan ID>/`, script 기본 출력 `tools/<kind>/`)
+- 로컬 검증 결과: 계획 증거는 그 계획 단위 `work/`(`.plans/<umbrella Plan ID>/<bounded Plan ID>/work/`), script 기본 출력은
+  `.artifacts/tools/<kind>/`; 자리와 이행 중 옛 모양 계획의 자리는 `docs/development/agent-workflows/workspace-layout.md`
 - 장기 정책·아키텍처·운영 문서: `docs/`
 - CI 생성물: `${{ runner.temp }}` 아래 생성 후 `upload-artifact`
 - repository script는 `scripts/artifacts/paths.mjs`의 `resolveArtifactPath()`를 사용한다.

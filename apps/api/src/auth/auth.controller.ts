@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './application/auth.service.js';
 import {
@@ -8,23 +8,27 @@ import {
   logoutRequestSchema,
   renewSessionRequestSchema,
   resetPasswordRequestSchema,
-  signupNicknameValidationRequestSchema,
-  signupRequestSchema,
   verificationCodeRequestSchema,
   AUTH_VERIFICATION_GRANT_HEADER,
+  AUTH_SESSION_ID_INVALID_CODE,
+  authSessionIdSchema,
   type EmailRequest,
   type VerificationCodeRequest,
-  type SignupNicknameValidationRequest,
-  type SignupRequest,
   type LoginRequest,
   type ResetPasswordRequest,
   type ChangePasswordRequest,
   type RenewSessionRequest,
   type LogoutRequest,
-} from '@repo/shared/auth/contract';
-import { parseRequestBody } from '../platform/http/zod-request.js';
+} from '@repo/account-contract';
+import { parsePathParam, parseRequestBody } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
-import { OptionalAuth, Public, RequireCapability } from './access/auth-access.decorator.js';
+import {
+  AllowPendingReconsent,
+  AllowSyntheticAccount,
+  OptionalAuth,
+  Public,
+  RequireCapability,
+} from './access/auth-access.decorator.js';
 import { AUTH_CAPABILITIES } from './access/auth-capability.js';
 import { CurrentAuthToken, CurrentUser } from './access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from './application/auth-actor-context.types.js';
@@ -32,17 +36,7 @@ import type { AuthRequestContext } from './domain/auth-request-context.js';
 import { AuthRequestMetadata } from './access/auth-request-context.decorator.js';
 import { EnableAuthLoginThrottle } from './login-attempts/network-throttle/auth-login-throttle.decorator.js';
 import { authErrors } from './errors/auth.errors.js';
-import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/shared/auth/response';
-
-function throwIfPasswordHashCapacityUnavailable(result: {
-  success: boolean;
-  code?: string;
-  retryAfterSeconds?: number;
-}): void {
-  if (!result.success && result.code === AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE) {
-    throw authErrors.passwordHashCapacityUnavailable(result.retryAfterSeconds ?? 1);
-  }
-}
+import { throwIfPasswordHashCapacityUnavailable } from './errors/password-hash-capacity.errors.js';
 
 @Controller('auth')
 export class AuthController {
@@ -96,43 +90,14 @@ export class AuthController {
 
   @Get('session')
   @OptionalAuth()
+  @AllowPendingReconsent()
+  @AllowSyntheticAccount()
   @HttpCode(200)
   async session(
     @CurrentAuthToken({ optional: true }) token: string | null,
     @AuthRequestMetadata() requestContext: AuthRequestContext,
   ) {
     return this.authService.getSession(token, requestContext);
-  }
-
-  @Post('signup/validate-nickname')
-  @Public()
-  @HttpCode(200)
-  async validateSignupNickname(
-    @Body(
-      new ZodRequestPipe((body: unknown) =>
-        parseRequestBody(signupNicknameValidationRequestSchema, body),
-      ),
-    )
-    parsed: SignupNicknameValidationRequest,
-    @Headers(AUTH_VERIFICATION_GRANT_HEADER) verificationGrant?: string,
-  ) {
-    return this.authService.validateSignupNickname(parsed.nickname, verificationGrant ?? null);
-  }
-
-  @Post('signup')
-  @Public()
-  async signup(
-    @Body(new ZodRequestPipe((body: unknown) => parseRequestBody(signupRequestSchema, body)))
-    parsed: SignupRequest,
-    @Headers(AUTH_VERIFICATION_GRANT_HEADER) verificationGrant: string | undefined,
-    @AuthRequestMetadata() requestContext: AuthRequestContext,
-  ) {
-    const result = await this.authService.signup(parsed, verificationGrant ?? null, requestContext);
-    if (!result.success && result.code === 'AUTH_SIGNUP_SUBMISSION_THROTTLED') {
-      throw authErrors.signupSubmissionThrottled(result.retryAfterSeconds ?? 1);
-    }
-    throwIfPasswordHashCapacityUnavailable(result);
-    return result;
   }
 
   @Post('login')
@@ -173,6 +138,7 @@ export class AuthController {
 
   @Post('change-password')
   @RequireCapability(AUTH_CAPABILITIES.AUTH_PASSWORD_CHANGE_SELF)
+  @AllowSyntheticAccount()
   @HttpCode(200)
   async changePassword(
     @Body(
@@ -206,8 +172,39 @@ export class AuthController {
     return this.authService.renewSession(parsed.renewalToken, requestContext);
   }
 
+  @Get('sessions')
+  @RequireCapability(AUTH_CAPABILITIES.USER_READ_SELF)
+  @AllowSyntheticAccount()
+  async listSessions(@CurrentUser() authUser: AuthenticatedUserContext) {
+    return this.authService.listSessions(authUser);
+  }
+
+  @Delete('sessions/:sessionId')
+  @RequireCapability(AUTH_CAPABILITIES.AUTH_SESSION_REVOKE_SELF)
+  @AllowSyntheticAccount()
+  @HttpCode(200)
+  async revokeOtherSession(
+    @Param(
+      'sessionId',
+      new ZodRequestPipe((sessionId: unknown) =>
+        parsePathParam(authSessionIdSchema, sessionId, {
+          code: AUTH_SESSION_ID_INVALID_CODE,
+          errorMessage: '기기 식별자가 올바르지 않습니다.',
+          fieldName: 'sessionId',
+        }),
+      ),
+    )
+    sessionId: string,
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @AuthRequestMetadata() requestContext: AuthRequestContext,
+  ) {
+    return this.authService.revokeOtherSession(authUser, sessionId, requestContext);
+  }
+
   @Post('logout')
   @OptionalAuth()
+  @AllowPendingReconsent()
+  @AllowSyntheticAccount()
   @HttpCode(200)
   async logout(
     @CurrentAuthToken({ optional: true }) token: string | null,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchHistoryResponseSchema } from '@repo/shared/match/contract';
-import { publicProfileSchema } from '@repo/shared/profile/contract';
+import { publicProfileSchema } from '@repo/profile-contract';
 import {
   OFF_SEASON_MATCHED_ENTRY_ID,
   OFF_SEASON_TOMBSTONE_ENTRY_ID,

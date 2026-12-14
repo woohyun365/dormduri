@@ -35,7 +35,12 @@ export class ModerationService {
     return { ok: true };
   }
 
-  async validateNicknamePolicy(nickname: string): Promise<string | null> {
+  // `allowReservedTerms` skips only the reserved nickname terms (RESERVED_NICKNAME) and keeps the blocked text check:
+  // a synthetic account's nickname carries a reserved word so that no member can hold it (profile-model).
+  async validateNicknamePolicy(
+    nickname: string,
+    options: { allowReservedTerms?: boolean } = {},
+  ): Promise<string | null> {
     const trimmed = nickname.trim();
     if (!trimmed) {
       return '닉네임을 입력해주세요.';
@@ -44,7 +49,10 @@ export class ModerationService {
     const terms = await this.getTerms('nickname');
     const normalizedValue = normalizeForModeration(trimmed);
 
-    if (terms.reserved.some((term) => matchesModerationTerm(normalizedValue, term))) {
+    if (
+      !options.allowReservedTerms &&
+      terms.reserved.some((term) => matchesModerationTerm(normalizedValue, term))
+    ) {
       return getErrorMessage('nickname');
     }
 

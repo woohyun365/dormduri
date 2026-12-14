@@ -69,10 +69,12 @@ const CLAIM_FIELDS = new Set([
   'semanticMatch',
   'compositeCategory',
 ]);
-const MEDIUM_PREDICATES = new Set(
+// The numbered predicate IDs; their definitions are the tables of codex-effort-routing.md (#608), and a test binds the
+// table rows to these two sets.
+export const MEDIUM_PREDICATES = new Set(
   Array.from({ length: 15 }, (_, index) => `M-${String(index + 1).padStart(2, '0')}`),
 );
-const XHIGH_PREDICATES = new Set(
+export const XHIGH_PREDICATES = new Set(
   Array.from({ length: 10 }, (_, index) => `X-${String(index + 1).padStart(2, '0')}`),
 );
 const DOMAIN_PREDICATES = new Set([

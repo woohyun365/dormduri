@@ -1,7 +1,4 @@
-import {
-  publicLifestyleSchema,
-  publicProfileDetailLifestyleSchema,
-} from '@repo/shared/profile/contract';
+import { publicLifestyleSchema, publicProfileDetailLifestyleSchema } from '@repo/profile-contract';
 import type {
   PublicProfile,
   PublicProfileAdditional,
@@ -13,8 +10,8 @@ import type {
   PublicTargetRelation,
   PublicTargetResultRead,
   PublicLifestyle,
-} from '@repo/shared/profile/contract';
-import type { LifestyleData } from '@repo/shared/lifestyle';
+  LifestyleData,
+} from '@repo/profile-contract';
 import {
   type LifestyleColumns,
   toLifestyleFromColumns,

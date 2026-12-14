@@ -178,14 +178,14 @@ Severity 정의, gate, 리뷰 회차와 PASS 뒤 처분 같은 공통 규칙은 
 test가 보호하지만, ignored 입력(계획·증거·runner 기록)에 대한 적용은 runner가 실행하고 그 출력을 기록할 때만 효력이
 있습니다. CI는 ignored 입력을 보지 못합니다.
 
-| 검사        | 명령                                                                                                                                                              | 위반 종류                                                                                                                                                                                                                                                                                                                                                                                                |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 인용        | `node scripts/htyc.mjs common:citation-check [--root <repo>] [--json] <md file...>`                                                                               | `unresolved`·`ambiguous`·`invalid-range`·`out-of-range`·`unreadable`·`invalid-expectation`·`content-mismatch`                                                                                                                                                                                                                                                                                            |
-| Runner 기록 | `node scripts/htyc.mjs common:runner-log-check --evidence <JSON> --header "<logHeader>" [--carry-basis <JSON>] [--confirm <carry JSON>] [--root <repo>] [--json]` | `invalid-record`·`missing-output`·`output-missing`·`digest-mismatch`·`header-mismatch`·`exit-mismatch`·`repeated-step-exit-hidden`·`invalid-fragment`·`summary-mismatch`·`carry-basis-missing`·`carried-record-mismatch`·`carried-header-mismatch`·`carry-round-diff-not-docs`·`carry-doc-referenced`(경고 `absence-without-control`, `--confirm` 사유 `carry-confirm-missing`·`carry-confirm-mismatch`) |
-| RED 사유    | `node scripts/htyc.mjs common:red-reason-check --log <file> --expect <regex> [--expect <regex>...] [--json]`                                                      | `missing-summary`·`no-failure`·`no-failure-blocks`·`unexpected-reason`·`unexpected-signature`                                                                                                                                                                                                                                                                                                            |
-| Mutation    | `node scripts/htyc.mjs common:mutation-harness --spec <JSON> [--link-node-modules] [--root <repo>] [--json]`                                                      | `baseline-failed`·`survived`·`target-missing`·`ambiguous`·`wrong-reason`·`timeout`                                                                                                                                                                                                                                                                                                                       |
-| 계획 참조   | `node scripts/htyc.mjs common:plan-reference-check [--root <repo>] [--report-only] [--json] <plan md...>`                                                         | `unresolved`·`unresolved-target`·`duplicate-definition`·`broken-link`                                                                                                                                                                                                                                                                                                                                    |
-| 처분 기록   | `node scripts/htyc.mjs common:review-adjudication [--root <repo>] [--json] <adjudication.json...>`                                                                | `invalid-field`·`unknown-key`·`result-unreadable`·`missing-finding`·`duplicate-finding`·`unknown-finding`·`missing-reason`·`missing-origin`·`invalid-duplicate`·`duplicate-result-id`·`missing-unjudged`·`duplicate-unjudged`·`unknown-unjudged`                                                                                                                                                         |
+| 검사        | 명령                                                                                                                                                              | 위반 종류                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 인용        | `node scripts/htyc.mjs common:citation-check [--root <repo>] [--json] <md file...>`                                                                               | `unresolved`·`ambiguous`·`invalid-range`·`out-of-range`·`unreadable`·`invalid-expectation`·`content-mismatch`                                                                                                                                                                                                                                                                                                                                                                     |
+| Runner 기록 | `node scripts/htyc.mjs common:runner-log-check --evidence <JSON> --header "<logHeader>" [--carry-basis <JSON>] [--confirm <carry JSON>] [--root <repo>] [--json]` | `invalid-record`·`missing-output`·`output-missing`·`digest-mismatch`·`header-mismatch`·`exit-mismatch`·`repeated-step-exit-hidden`·`invalid-fragment`·`summary-mismatch`·`carry-basis-missing`·`carried-record-mismatch`·`carried-header-mismatch`·`carry-round-diff-not-docs`·`carry-doc-referenced`·`run-plan-gap-missing`(경고 `absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`, `--confirm` 사유 `carry-confirm-missing`·`carry-confirm-mismatch`) |
+| RED 사유    | `node scripts/htyc.mjs common:red-reason-check --log <file> --expect <regex> [--expect <regex>...] [--json]`                                                      | `missing-summary`·`no-failure`·`no-failure-blocks`·`unexpected-reason`·`unexpected-signature`                                                                                                                                                                                                                                                                                                                                                                                     |
+| Mutation    | `node scripts/htyc.mjs common:mutation-harness --spec <JSON> [--link-node-modules] [--root <repo>] [--json]`                                                      | `baseline-failed`·`survived`·`target-missing`·`ambiguous`·`wrong-reason`·`timeout`                                                                                                                                                                                                                                                                                                                                                                                                |
+| 계획 참조   | `node scripts/htyc.mjs common:plan-reference-check [--root <repo>] [--report-only] [--json] <plan md...>`                                                         | `unresolved`·`unresolved-target`·`duplicate-definition`·`broken-link`                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 처분 기록   | `node scripts/htyc.mjs common:review-adjudication [--root <repo>] [--json] <adjudication.json...>`                                                                | `invalid-field`·`unknown-key`·`result-unreadable`·`missing-finding`·`duplicate-finding`·`unknown-finding`·`missing-reason`·`missing-origin`·`invalid-duplicate`·`duplicate-result-id`·`missing-unjudged`·`duplicate-unjudged`·`unknown-unjudged`                                                                                                                                                                                                                                  |
 
 - Exit 0은 위반 없음, 1은 위반, 2는 입력 오류(option·파일·root 없음, 읽기 실패, 빈 입력, 형식이 틀린 header·regex·spec·JSON,
   git 저장소 밖의 root, 알 수 없는 option·spec key·위치 인자, 지원하지 않는 형식, 만들 수 없는 mutation 사본)입니다. 입력 오류를 통과로 세지 않습니다. `--json`은 summary와 위반 목록을 JSON으로 냅니다(runner 기록은 경고 목록 `warnings`, RED 사유는 읽은 형식 `format`도).
@@ -213,7 +213,11 @@ test가 보호하지만, ignored 입력(계획·증거·runner 기록)에 대한
 - `.log`·`.txt` 출력마다 첫 줄이 header와 같아야 하고, 그 출력의 마지막 줄 전체 `exit=<n>` 줄이 있으면 record의 `exit`와
   같아야 합니다(`exit-mismatch`). 그 앞의 줄 전체 `exit=` 줄이 0이 아닌데 record `exit`가 0이면 반복한 단계의 실패를 끝 exit가
   가린 것이므로 `repeated-step-exit-hidden`입니다. 검색 exit는 명령 이름을 붙여 적으면(`rg exit=1`) 줄 전체 `exit=` 줄이 아닙니다.
-  다른 형식 출력은 존재만 확인합니다.
+  다른 형식 출력은 존재만 확인합니다(아래 run plan JSON 밖).
+- 출력 가운데 최상위 `schema`가 `evidence-selector-run-plan/v1`인 JSON(증거 선택기 run plan)은 그 `gaps` 행마다
+  `check`·`reason`·`receiver`가 같은 행이 runner evidence 최상위 `gaps[]`에 있어야 합니다. 없으면 `run-plan-gap-missing`입니다.
+  Evidence에만 있는 행은 runner가 따로 뺀 검사라 위반이 아니고, run plan을 가리키는 record가 없는 evidence는 이 대조를 하지
+  않습니다.
 
 요약 조각 작성 규칙: `observedResult`의 backtick 조각은 그 record의 `.log`·`.txt` 출력과 대조합니다.
 
@@ -230,11 +234,21 @@ test가 보호하지만, ignored 입력(계획·증거·runner 기록)에 대한
   `ℹ pass 41`에서 조각 `` `41` ``은 `invalid-fragment`이고 `suggestion`은 `pass 41`, 조각 `` `ℹ pass 4` ``는 `summary-mismatch`이고
   `suggestion`은 `ℹ pass 41`입니다. Header·digest 줄에만 있는 조각은 `suggestion` 없이 그 이유를 냅니다.
 - 부재 주장 조각(`rg exit=1`·`grep exit=1`·`git grep exit=1`)이 있는 record에 같은 record의 양성 대조 조각(같은 검색을 결과가
-  있어야 하는 대상에 돌린 `control rg exit=0` 형식)이 없으면 경고 `absence-without-control`입니다. 경고는 exit와 summary를 바꾸지
-  않고 text 출력의 `warning` 줄과 JSON `warnings`에 남습니다.
+  있어야 하는 대상에 돌린 `control rg exit=0` 형식)이 없으면 경고 `absence-without-control`입니다. 로그가 검색 명령 줄(`$ rg …`)과
+  그 뒤 검색 exit 줄(`rg exit=0`, `control rg exit=1 label=…`)을 가지면 거짓 0건 경고 둘을 더 봅니다. 검색을 출력이 로그에 남는
+  명령으로 pipe했는데 exit가 0이고 그 사이 결과 줄이 없으면 `pipe-exit-without-results`입니다(pipefail이 없으면 그 exit는 pipe
+  끝 명령의 것이고, 그 줄의 `${PIPESTATUS[0]}`나 `pipefail`이면 검색 자신의 exit). `rg` exit 1의 검색 경로가 `.artifacts`·`.plans`·
+  `.local-docs` 아래 디렉터리인데 `--no-ignore`·`--no-ignore-vcs`·`-u`가 없으면 `ignored-root-search`입니다(rg는 받은 디렉터리
+  아래의 ignore 규칙을 지키고, 받은 파일은 검색함). 명령 줄이 없거나 따옴표가 닫히지 않은 명령 줄의 로그는 둘 다 보지 않습니다.
+  경고는 exit와 summary를 바꾸지 않고 text 출력의 `warning` 줄과 JSON `warnings`에 남습니다.
 - Backtick 조각이 없는 요약은 대조하지 않고 건수(`unverifiedSummaries`)만 셉니다.
 - 한 로그에는 한 실행만 둡니다. 같은 라벨이 echo된 명령 문구나 같은 로그의 이전 실행 출력에 있으면 우연히 일치할 수
   있습니다(known limit).
+
+측정값을 다시 재지 않은 회차: runner가 앞 회차 측정값(memory·시간처럼 잴 때마다 달라지는 값)을 다시 재지 않고 그대로 쓰면, 그
+측정의 재측정 조건을 record로 남깁니다. 그 record는 측정값을 바꿀 수 있는 조건 파일 목록과, 그 파일들의 앞 회차 대비 diff가 0임을
+보이는 출력(예: `git diff --stat <앞 회차 기준> -- <조건 파일…>`의 빈 출력과 exit)을 `outputPaths`에 둡니다. 조건 파일이 바뀌었으면
+다시 잽니다. 이 기록은 도구가 검사하지 않고 reviewer가 읽습니다(아래 이어 쓴 record의 대조와 다름).
 
 이어 쓴 record(`carriedFrom`, 그 log를 만든 회차 reviewId)는 Claude `review-run`이 쓴 carry basis(`--carry-basis`,
 `claude-review-carry-basis/v1`)가 있을 때만 받습니다. 그 record의 log 첫 줄은 이번 회차가 아니라 만든 회차 header와 대조하고,
@@ -283,8 +297,9 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
 
 ### RED 사유
 
-- 입력은 `node --test` spec reporter 출력이나 Vitest 기본 reporter 출력이고(ANSI 색 코드는 지우고 읽음, 결과 `format`은
-  `node-test`·`vitest`), `--expect`는 기대 실패 사유 regex(Unicode mode)이며 하나 이상 필요합니다. 빈 문자열과 맞는
+- 입력은 `node --test` spec reporter 출력, Vitest 기본 reporter 출력(TTY 출력과 stdout을 pipe로 받은 non-TTY tree 출력,
+  `Unhandled Errors` 절 포함)이나 Playwright list reporter 출력이고(ANSI 색 코드는 지우고 읽음, 결과 `format`은
+  `node-test`·`vitest`·`playwright`), `--expect`는 기대 실패 사유 regex(Unicode mode)이며 하나 이상 필요합니다. 빈 문자열과 맞는
   pattern(`''`, `.*`)은 모든 줄과 맞으므로 입력 오류입니다.
 - `ℹ fail` 값이 0보다 커야 하고, `✖ failing tests:` 절의 실패 block마다 오류 본문(`✖` 줄 다음부터 다음 결과 줄 전까지)에
   `--expect`와 맞는 줄이 있어야 합니다. Block이 하나도 없으면 위반입니다.
@@ -297,11 +312,19 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
 - `node --test` 기본 test isolation에서 module 수준 throw(import 오류, 최상위 `JSON.parse` 실패 등)는 오류를 실패 block 밖에
   찍고 block에는 `'test failed'`만 남습니다. 그 block의 `unexpected-reason`과 block 없는 `no-failure-blocks` 메시지는
   `--test-isolation=none`으로 다시 실행하라고 안내합니다. 그 option이면 오류가 block 안에 찍힙니다.
-- Vitest는 마지막 `Tests` summary 줄의 `<n> failed`를 `ℹ fail` 값으로 읽고(`no tests`나 실패 없는 summary는 0), `FAIL` 줄마다
-  실패 block입니다. 오류 본문은 그 줄 다음부터 구분선(`⎯`), 다음 `FAIL` 줄, summary 전까지이고, 연달아 나온 `FAIL` 줄은 같은
-  본문을 씁니다. 실행 tree(`❯`·`×`·`✓`), 위치(`❯ <file>:<줄>`)·code frame(`<n>|`), 구분선과 summary 줄은 사유로 읽지 않습니다.
-  Import에 실패해 test를 하나도 실행하지 않은 suite는 `Tests  no tests`라 `no-failure`이고, 그 오류가 `--expect`와 맞지 않으면
-  `unexpected-reason`, 기대 밖 signature면 `unexpected-signature`도 냅니다.
+- Vitest는 마지막 실행 summary(`Test Files`·`Tests`·`Errors` 순)에서 `Tests`와 `Test Files` 실패 수 가운데 큰 값에
+  `Errors  <n> error(s)` 수를 더해 `ℹ fail` 값으로 읽습니다(앞 실행의 `Errors` 줄은 세지 않음). `FAIL` 줄마다 실패 block이고,
+  `Unhandled Errors` 절의 `⎯ <종류> ⎯` banner(`Uncaught Exception`·`Unhandled Rejection` 등, test 밖 timer·rejected promise의
+  오류로 `Errors` 줄에만 셈)마다 그 오류 본문이 실패 block입니다. 오류 본문은 그 줄 다음부터 구분선(`⎯`), 다음 `FAIL` 줄, summary
+  전까지이고, 연달아 나온 `FAIL` 줄은 같은 본문을 씁니다. 실행 tree(`❯`·`×`·`✓`·`↓`), 위치(`❯ <file>:<줄>`)·code
+  frame(`<n>|`), 구분선과 summary 줄은 사유로 읽지 않습니다. Import에 실패해 test를 하나도 실행하지 않은 suite는
+  ` FAIL  <file> [ <file> ]` 머리의 block이고 `Tests  no tests`여도 `Test Files`가 실패로 세므로 `no-failure`가 아닙니다. 그
+  오류가 `--expect`와 맞지 않으면 `unexpected-reason`, 기대 밖 signature면 `unexpected-signature`도 냅니다.
+- Playwright는 마지막 실행(`Running <n> tests using <m> workers` 뒤)의 `<n> failed` summary 수를 `ℹ fail` 값으로 읽고(passed·
+  skipped·flaky 수만 있으면 0), 실패하거나 flaky인 test마다 번호 붙은 block(`  1) [project] › file:line:col › title ───`)이 실패
+  block입니다. 본문은 오류와 call log이고 code frame(`> 14 |`·`|  ^`), stack(`at file:line:col`), `Retry #n`·구분선, attachment
+  절(`attachment #1: …`부터 닫는 구분선까지), `Error Context:` 경로와 진행 줄·summary 뒤 실패 제목은 사유로 읽지 않습니다. Block
+  밖 줄(web server 출력 등)은 기대 밖 signature를 검사합니다.
 
 ### Mutation
 
@@ -379,6 +402,9 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
 - `fixRef`와 `parent-checked` 경로 검사는 작성 때 검사와 ledger reader가 합니다. 작성 때 검사는
   `node scripts/htyc.mjs common:review-adjudication [--root <repo>] <파일>`입니다. 2회차 리뷰 입력과 builder 완료 그룹처럼
   저장소 root 없이 기록을 읽는 검사는 앞 규칙만 봅니다.
+- 작성 때 검사의 마지막 줄(`--json`이면 `summary`)은 기록·finding·위반 수와 처분별·심각도별 finding 수(`dispositions`·
+  `severities`, 나온 값만 계약 순서로)입니다. PR 본문 `Finding disposition` 줄의 처분 집계는 그 변경의 모든 회차 기록을 함께 준
+  출력에서 옮깁니다.
 
 ### 리뷰 측정
 
@@ -576,7 +602,8 @@ README에 숫자 상한 문장('N개 이하'·'최대 N' 등)이 없음, guide·
   고친 commit이 바꾼 경로와 그 commit·PR·issue를 인용하는 추적 파일, 계획 디렉터리, run 입력 밖 ignored 증거(교정·재채점 원자료와
   정답표 포함), [교정 evidence](../../../evidence/agent-workflows/review-criteria-calibration.md), auto-memory 디렉터리의 파일을 읽거나 그
   범위를 덮게 검색한 run은 오염이고 같은 조건으로 한 번 다시 돌립니다. 다시 돈 run도 오염이면 멈추고 Owner에게 묻습니다. Reviewer
-  task 기록 `review-read-denials.jsonl`에 있는 호출은 review-read hook이 거부해 실행되지 않았으므로 감사에서 세지 않습니다. 재채점
+  task 기록 `review-read-denials.jsonl`에 있고 child transcript의 그 호출 결과가 hook 거부인 호출은 실행되지 않았으므로 감사에서 세지
+  않습니다. 기록만 있고 결과가 성공이거나 없는 호출은 실행된 것으로 셉니다. 재채점
   세션은 정답표·결함 내용을 memory에 쓰지 않습니다.
 - test 사본 경로: `scripts/ci/agents/common/review-context-inputs.test.mjs`의 held-out 사본 경로는 저장소 binding이 사본 run
   prompt에 추출 줄을 더하지 않는지 지금 set의 경로(subject 기록의 `paths`)로 봅니다. 그 경로는 다음에 재채점을 도는 PR의 착수가 그때
