@@ -58,6 +58,28 @@ function renderScreen(props: Partial<DevicesScreenProps> = {}) {
   return { ...view, ...handlers };
 }
 
+// The same screen with other props, for a rerender.
+function screenWith(props: Partial<DevicesScreenProps>) {
+  return (
+    <DevicesScreen
+      list={{ status: 'ready', devices }}
+      now={new Date('2026-12-10T03:00:00Z')}
+      confirming={null}
+      ending={null}
+      othersQuestion="closed"
+      notice={null}
+      focus={null}
+      onAsk={vi.fn()}
+      onCancel={vi.fn()}
+      onConfirm={vi.fn()}
+      onRetry={vi.fn()}
+      onAskOthers={vi.fn()}
+      onConfirmOthers={vi.fn()}
+      {...props}
+    />
+  );
+}
+
 const rows = () =>
   within(screen.getByRole('list', { name: devicesCopy.listName })).getAllByRole('listitem');
 
@@ -242,5 +264,39 @@ describe('DevicesScreen', () => {
       notice: { kind: 'ended-others', count: 0 },
     });
     expect(screen.getByRole('status')).toHaveTextContent(devicesCopy.noOthers);
+  });
+
+  it('keeps the focus on the row question that opens as the question about every other device closes', () => {
+    const { rerender } = renderScreen({ othersQuestion: 'asking' });
+
+    rerender(screenWith({ confirming: 'safari', othersQuestion: 'closed' }));
+
+    const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
+    expect(within(question).getByRole('button', { name: devicesCopy.cancel })).toHaveFocus();
+  });
+
+  it('keeps the focus on the question of a row above that opens as the question of a row below closes', () => {
+    const { rerender } = renderScreen({ confirming: 'unknown' });
+
+    rerender(screenWith({ confirming: 'safari' }));
+
+    const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
+    expect(question).toHaveTextContent(devicesCopy.confirmBody('Safari · iOS'));
+    expect(within(question).getByRole('button', { name: devicesCopy.cancel })).toHaveFocus();
+  });
+
+  it('shows the other logout taking no press while one logout runs', () => {
+    const { onAskOthers } = renderScreen({ confirming: 'safari', ending: 'safari' });
+    const all = screen.getByRole('button', { name: devicesCopy.logoutOthers });
+    expect(all).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(all);
+    expect(onAskOthers).not.toHaveBeenCalled();
+    cleanup();
+
+    const { onAsk } = renderScreen({ othersQuestion: 'ending' });
+    const row = screen.getByRole('button', { name: `${devicesCopy.logout} (Safari · iOS)` });
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(row);
+    expect(onAsk).not.toHaveBeenCalled();
   });
 });

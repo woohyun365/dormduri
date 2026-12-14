@@ -241,16 +241,41 @@ describe('AccountDevicesPageClient', () => {
     expect(screen.queryByRole('button', { name: devicesCopy.loadFailed.retry })).toBeNull();
   });
 
-  it('keeps the devices and says a failed logout of the other devices', async () => {
+  it('keeps the devices, says a failed logout of the other devices with the focus on it and reads the list again', async () => {
     mockRevokeOthers.mockResolvedValue({ ok: false, status: 503 });
     render(<AccountDevicesPageClient />);
 
     await endOthers();
 
     expect(screen.getByRole('alert')).toHaveTextContent(devicesCopy.logoutFailed.title);
+    expect(document.activeElement).toHaveTextContent(devicesCopy.logoutFailed.title);
+    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
     expect(screen.getByText('Safari · iOS')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: devicesCopy.logoutOthers })).toBeInTheDocument();
-    expect(mockList).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the devices left once the logout of the other devices lost its answer', async () => {
+    mockRevokeOthers.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<AccountDevicesPageClient />);
+    await screen.findByText('Safari · iOS');
+    mockList.mockResolvedValue({ ok: true, data: devices.slice(0, 1) });
+
+    await endOthers();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(devicesCopy.logoutNetwork.title);
+    await waitFor(() => expect(screen.queryByText('Safari · iOS')).toBeNull());
+    expect(screen.getByRole('alert')).toHaveTextContent(devicesCopy.logoutNetwork.title);
+  });
+
+  it('moves the focus to the row question when a row is asked while every other device is asked', async () => {
+    render(<AccountDevicesPageClient />);
+    fireEvent.click(await screen.findByRole('button', { name: devicesCopy.logoutOthers }));
+
+    fireEvent.click(screen.getByRole('button', { name: `${devicesCopy.logout} (Safari · iOS)` }));
+
+    expect(screen.queryByRole('group', { name: devicesCopy.othersConfirmTitle })).toBeNull();
+    const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
+    expect(within(question).getByRole('button', { name: devicesCopy.cancel })).toHaveFocus();
   });
 
   it.each([

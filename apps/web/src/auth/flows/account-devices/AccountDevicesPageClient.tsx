@@ -26,7 +26,8 @@ const PATH = accountPaths.devices;
 // says it was not another device's login any more (ended elsewhere meanwhile), with a line that says which. A session
 // that ended goes to the login and the reconsent gate to the reconsent screen, both coming back here. Ending every other
 // device asks under the list first; once it ended, the other devices leave the list, the count is said, and the list
-// is read again without the loading line (a read that fails then keeps the list shown). One question is open at a time.
+// is read again without the loading line (a read that fails then keeps the list shown). A failed answer is read again
+// the same way, since the service may have ended them before the answer was lost. One question is open at a time.
 export default function AccountDevicesPageClient() {
   const { replace } = useRouter();
   const session = useAuthSession();
@@ -126,7 +127,9 @@ export default function AccountDevicesPageClient() {
       leave('reconsent');
       return;
     } else {
+      // The service may have ended them before the answer was lost, so the list is read again behind the notice.
       setNotice({ kind: answer.kind === 'network' ? 'network' : 'failed' });
+      setRead((current) => ({ attempt: current.attempt + 1, quiet: true }));
     }
     askFocus('notice');
   }

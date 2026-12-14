@@ -223,11 +223,19 @@ describe('auth device BFF routes', () => {
   it.each([
     [401, 'UNAUTHENTICATED', '로그인이 필요합니다.'],
     [403, 'AUTH_RECONSENT_REQUIRED', '약관 재동의가 필요합니다.'],
+    [403, 'INSUFFICIENT_CAPABILITY', '요청을 수행할 권한이 없습니다.'],
   ])(
     '다른 기기 모두 로그아웃 거절 %i(%s)은 안전한 오류 field만 같은 status로 넘긴다',
     async (status, code, error) => {
       stubJsonFetch(
-        { success: false, statusCode: status, code, error, path: '/auth/sessions/revoke-others' },
+        {
+          success: false,
+          statusCode: status,
+          code,
+          error,
+          path: '/auth/sessions/revoke-others',
+          requiredCapabilities: ['auth.session.revoke.self'],
+        },
         status,
       );
 
