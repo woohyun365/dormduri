@@ -5,7 +5,7 @@ import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 import { createAuthHttpBoundary } from './auth-http-boundary.fixture.js';
 import { createSessionHttp, USER_AGENTS } from './session-http.fixture.js';
 
-// Ending every other device at once (catalog VL-33 API, authentication AU-R155) through the HTTP route.
+// Ending every other device at once (authentication AU-R155) through the HTTP route.
 describe('Revoke other devices HTTP boundary', () => {
   const suite = useIntegrationTestSuite('auth_revoke_other_devices');
   const auth = createAuthHttpBoundary(suite);
