@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  dataAccessLibraryViolations,
   e2eDirectionViolations,
   neutralLibraryViolations,
+  SHARED_DATA_ACCESS_PROJECTS,
   projectGraphBoundaryViolations,
   tagBoundaryViolations,
 } from './project-graph-boundary.mjs';
@@ -415,4 +417,180 @@ test('dependency edges to external packages are not judged by the tag constraint
     type: 'static',
   });
   assert.deepEqual(tagBoundaryViolations(withExternal), []);
+});
+
+// Domain data-access libraries (docs/architecture/decisions/infra.md `infra.arch.code-unit`): the first one comes with
+// the change that first uses it, so these cases add synthetic ones to the workspace graph.
+const DATA_ACCESS_TAGS = {
+  ...TAGS,
+  '@repo/legal-data-access': ['scope:legal', 'type:data-access-api'],
+  '@repo/profile-data-access': ['scope:profile', 'type:data-access-api'],
+  '@repo/account-data-access': ['scope:account', 'type:data-access-api'],
+};
+const DATA_ACCESS_EDGES = [
+  ...WORKSPACE_EDGES,
+  ...['@repo/database', '@repo/legal-contract', '@repo/legal-util', ...tooling].map((target) => [
+    '@repo/legal-data-access',
+    target,
+  ]),
+  ...['@repo/database', '@repo/profile-contract', '@repo/profile-util', ...tooling].map(
+    (target) => ['@repo/profile-data-access', target],
+  ),
+  ...[
+    '@repo/database',
+    '@repo/account-contract',
+    '@repo/profile-contract',
+    '@repo/legal-contract',
+    ...tooling,
+  ].map((target) => ['@repo/account-data-access', target]),
+  ...['api', 'backoffice-api'].map((app) => [app, '@repo/legal-data-access']),
+];
+const DATA_ACCESS_MANIFESTS = {
+  ...MANIFESTS,
+  '@repo/database': { dependencies: { '@prisma/client': '^7', pg: '^8' } },
+  '@repo/legal-data-access': {
+    dependencies: {
+      '@repo/database': 'workspace:*',
+      '@repo/legal-contract': 'workspace:*',
+      '@repo/legal-util': 'workspace:*',
+      zod: '^4',
+    },
+  },
+};
+const dataAccessGraph = ({ edges = DATA_ACCESS_EDGES, tags = DATA_ACCESS_TAGS } = {}) =>
+  graph({ edges, tags });
+
+test('a domain data-access library may use the database package and its own contract and rules', () => {
+  assert.deepEqual(
+    projectGraphBoundaryViolations(dataAccessGraph(), readManifests(DATA_ACCESS_MANIFESTS)),
+    [],
+  );
+  // The account scope row opens the profile and Legal contracts to the account data-access library as well.
+  assert.deepEqual(tagBoundaryViolations(dataAccessGraph()), []);
+});
+
+test('a domain data-access library that depends on another domain data-access library fails both rows', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      dataAccessGraph({
+        edges: [
+          ...DATA_ACCESS_EDGES,
+          ['@repo/legal-data-access', '@repo/profile-data-access'],
+          ['@repo/account-data-access', '@repo/legal-data-access'],
+        ],
+      }),
+    ),
+    [
+      '@repo/account-data-access [scope:account] may not depend on @repo/legal-data-access [scope:legal,type:data-access-api] (static)',
+      '@repo/account-data-access [type:data-access-api] may not depend on @repo/legal-data-access [scope:legal,type:data-access-api] (static)',
+      '@repo/legal-data-access [scope:legal] may not depend on @repo/profile-data-access [scope:profile,type:data-access-api] (static)',
+      '@repo/legal-data-access [type:data-access-api] may not depend on @repo/profile-data-access [scope:profile,type:data-access-api] (static)',
+    ],
+  );
+});
+
+test('a domain data-access library that depends on an app or the shared package fails', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      dataAccessGraph({
+        edges: [
+          ...DATA_ACCESS_EDGES,
+          ['@repo/legal-data-access', 'backoffice-api'],
+          ['@repo/legal-data-access', '@repo/shared'],
+        ],
+      }),
+    ),
+    [
+      '@repo/legal-data-access [scope:legal] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+      '@repo/legal-data-access [scope:legal] may not depend on backoffice-api [scope:backoffice,type:app-api] (static)',
+      '@repo/legal-data-access [type:data-access-api] may not depend on backoffice-api [scope:backoffice,type:app-api] (static)',
+    ],
+  );
+});
+
+test('a domain contract or util library that depends on the database package fails the type constraint', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['@repo/legal-contract', '@repo/database'],
+          ['@repo/profile-util', '@repo/database'],
+        ],
+      }),
+    ),
+    [
+      '@repo/legal-contract [type:contract] may not depend on @repo/database [scope:shared,type:data-access-api] (static)',
+      '@repo/profile-util [type:util] may not depend on @repo/database [scope:shared,type:data-access-api] (static)',
+    ],
+  );
+});
+
+test('a domain data-access library depends on zod and workspace projects only', () => {
+  const withNest = readManifests({
+    ...DATA_ACCESS_MANIFESTS,
+    '@repo/legal-data-access': {
+      dependencies: { '@repo/database': 'workspace:*', '@nestjs/common': '^11', zod: '^4' },
+      peerDependencies: { '@prisma/client': '^7' },
+      optionalDependencies: { 'class-validator': '^0.14' },
+      devDependencies: { vitest: '^4' },
+    },
+  });
+  assert.deepEqual(dataAccessLibraryViolations(dataAccessGraph(), withNest), [
+    '@repo/legal-data-access [type:data-access-api] may not depend on the external package @nestjs/common (dependencies; domain data-access libraries use zod and workspace projects only)',
+    '@repo/legal-data-access [type:data-access-api] may not depend on the external package @prisma/client (peerDependencies; domain data-access libraries use zod and workspace projects only)',
+    '@repo/legal-data-access [type:data-access-api] may not depend on the external package class-validator (optionalDependencies; domain data-access libraries use zod and workspace projects only)',
+  ]);
+  // The database package has the same type but not the name: its Prisma client dependency is not judged here.
+  assert.deepEqual(
+    dataAccessLibraryViolations(dataAccessGraph(), readManifests(DATA_ACCESS_MANIFESTS)),
+    [],
+  );
+});
+
+test('a project named like a domain data-access library carries type:data-access-api', () => {
+  assert.deepEqual(
+    dataAccessLibraryViolations(
+      dataAccessGraph({
+        tags: { ...DATA_ACCESS_TAGS, '@repo/legal-data-access': ['scope:legal', 'type:util'] },
+      }),
+      readManifests(DATA_ACCESS_MANIFESTS),
+    ),
+    [
+      '@repo/legal-data-access is named like a data-access library but has no type:data-access-api tag',
+    ],
+  );
+  // The name must end with -data-access: a longer name is not a data-access library.
+  assert.deepEqual(
+    dataAccessLibraryViolations(
+      dataAccessGraph({
+        tags: {
+          ...DATA_ACCESS_TAGS,
+          '@repo/legal-data-access-fixtures': ['scope:legal', 'type:util'],
+        },
+      }),
+      readManifests(DATA_ACCESS_MANIFESTS),
+    ),
+    [],
+  );
+});
+
+test('only the database package carries the scope:shared + type:data-access-api set', () => {
+  assert.deepEqual(SHARED_DATA_ACCESS_PROJECTS, ['@repo/database']);
+  const withSecond = dataAccessGraph({
+    tags: {
+      ...DATA_ACCESS_TAGS,
+      '@repo/cache': ['scope:shared', 'type:data-access-api'],
+      '@repo/legal-data-access': ['scope:shared', 'type:data-access-api'],
+    },
+  });
+  assert.deepEqual(dataAccessLibraryViolations(withSecond, readManifests(DATA_ACCESS_MANIFESTS)), [
+    '@repo/cache carries scope:shared + type:data-access-api, which only @repo/database may carry',
+    '@repo/legal-data-access carries scope:shared + type:data-access-api, which only @repo/database may carry',
+  ]);
+  assert.ok(
+    projectGraphBoundaryViolations(withSecond, readManifests(DATA_ACCESS_MANIFESTS)).includes(
+      '@repo/cache carries scope:shared + type:data-access-api, which only @repo/database may carry',
+    ),
+  );
 });

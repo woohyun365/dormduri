@@ -303,6 +303,9 @@ curl "http://localhost:4000/api/dormitories?campus=CHUNCHEON&gender=M"
 - 조립 root(`app.module.ts`·`main.ts`·`config/composition/**`·`lifecycle/**`, 모든 module controller를 조립하는 `src/*.spec.ts` HTTP 계약
   test)는 계정 경계 밖이다.
 - 모든 `src/` 파일은 `@nestjs/common`의 `forwardRef`를 import하지 않고, spec 파일은 `node:fs`·`node:fs/promises`를 import하지 않는다.
+- 백오피스 API와 함께 쓰는 server code는 domain data-access library(`@repo/<domain>-data-access`)에 둔다. module은 그 함수에
+  transaction client를 넘겨 부르고, library는 이 API code와 framework를 import하지 않는다([BE 결정 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice),
+  의존 표와 검사는 [infra 결정 `infra.arch.code-unit`](../../docs/architecture/decisions/infra.md#infraarchcode-unit)).
 - 상대 import는 파일 깊이에 맞는 `../` 수(`src/` 바로 아래 파일은 `./`)로 `src/`를 가리킬 때만 그 module로 본다. `chat/retention`처럼
   module 이름과 같은 하위 폴더는 그 module이 아니고, 깊이보다 `../`가 많아 `src/` 밖(test support 등)으로 나가는 import는 기능 module이
   아니다. 깊이별 설정 객체는 `src/` 파일의 가장 깊은 깊이까지 만든다.
