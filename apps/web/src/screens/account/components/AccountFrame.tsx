@@ -50,7 +50,7 @@ export function AccountFrame({
 // where the card is drawn), except on a laptop's short screen: from lg on a screen 600 to 799px tall the page above
 // the card and the card's inside keep 24px each, as the login screen's page does at that size, so the action at the
 // end of the longest account screen (leaving, in the season, with its box) is on the first screen at 768px tall (Owner
-// 2026-12-14, PR-C4 visual review); a screen under 768px tall still scrolls to it. Each height range sets its spacing
+// 2026-12-14 visual review); a screen under 768px tall still scrolls to it. Each height range sets its spacing
 // once: of two height variants that both match, Tailwind decides which wins, not the order of this file.
 const accountPageMargin =
   'py-8 md:max-lg:[@media(min-height:37.5rem)]:py-section lg:[@media(min-height:50rem)]:py-section lg:[@media(min-height:37.5rem)_and_(max-height:49.99rem)]:py-6';
@@ -59,7 +59,7 @@ const accountCard = `${cardShapeFromMd} md:max-lg:[@media(min-height:37.5rem)]:p
 /**
  * The menu and card group's width from lg (w-56 menu, gap-10, the 440px card). The bar on top of every account
  * screen takes it too, and so does the arrival screen's revision band, so the logo stays where it is from the
- * arrival screen to the account pages (Owner 2026-12-14, PR-C4 visual review); below lg every screen is the 440px
+ * arrival screen to the account pages (Owner 2026-12-14 visual review); below lg every screen is the 440px
  * column.
  */
 export const accountGroupWidth = 'lg:w-176 lg:max-w-none';

@@ -15,7 +15,7 @@ const restricted = (restriction: unknown) =>
     email,
   );
 
-// A suspended or banned account answers the right password with its restriction (AU-R40, VL-25); the screen says how
+// A suspended or banned account answers the right password with its restriction (AU-R40); the screen says how
 // long it lasts. A wrong password never gets here: the service answers it like any account.
 describe('restricted login result', () => {
   it.each([

@@ -46,9 +46,9 @@ function restrictedProps(period: string): LoginScreenProps {
   };
 }
 
-// A suspended or banned account, told after the right password (VL-25): the restriction, how long it lasts and where
+// A suspended or banned account, told after the right password (AU-R40): the restriction, how long it lasts and where
 // to appeal. Until the operations side sets a way to appeal without logging in, the appeal names the inquiry address
-// the landing and the legal pages show (screens/ui/model/serviceNotices.ts, Owner C4P-Q4).
+// the landing and the legal pages show (screens/ui/model/serviceNotices.ts, Owner 2026-12-14).
 describe('LoginScreen restricted account', () => {
   it.each([
     loginCopy.restrictedUntil('2027년 1월 15일 오후 3:00'),

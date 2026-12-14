@@ -30,9 +30,9 @@ export const loginCopy = {
   // lock, so the screen names no time (Owner 2026-12-12); the button rests for that wait without a count.
   capacity: '로그인이 잠시 지연되고 있어요.',
   retryLater: requestCopy.retryLater,
-  // A suspended or banned account, told only after the right password (AU-R40, VL-25): one line for how long, in
+  // A suspended or banned account, told only after the right password (AU-R40): one line for how long, in
   // Korean time, and one for where to appeal. The appeal goes to the inquiry address anyone reaches without logging in
-  // until the operations side sets a way of its own (Owner C4P-Q4); the address is text, not a link.
+  // until the operations side sets a way of its own (Owner 2026-12-14); the address is text, not a link.
   restricted: '이용이 제한된 계정이에요.',
   restrictedUntil: (until: string) => `${until}까지 로그인할 수 없어요.`,
   restrictedOpenEnded: '제한이 끝나는 날은 아직 정해지지 않았어요.',

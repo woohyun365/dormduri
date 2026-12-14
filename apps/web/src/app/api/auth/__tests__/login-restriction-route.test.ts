@@ -31,7 +31,7 @@ function upstreamAnswers(body: object) {
 }
 
 // The service answers the right password of a suspended or banned account with its restriction (AU-R40); the login
-// screen says how long it lasts (VL-25), so the BFF passes the restriction on with that code and with no other.
+// screen says how long it lasts, so the BFF passes the restriction on with that code and with no other.
 describe('auth login BFF route restriction', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

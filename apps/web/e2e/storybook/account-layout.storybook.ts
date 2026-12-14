@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// The account frame's layout across the screens a signed-in member moves between (Owner 2026-12-14, PR-C4 visual
+// The account frame's layout across the screens a signed-in member moves between (Owner 2026-12-14 visual
 // review): the logo of the bar on top stays where it is from the arrival screen and the screen after leaving to the
 // account pages at every width, the arrival screen's revision band keeps each line on one line from lg, and on a
 // laptop's short screen the leave button, off in the season, is on the first screen. No class name is pinned.

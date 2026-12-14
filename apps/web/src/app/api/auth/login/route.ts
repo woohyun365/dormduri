@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
       ? { reconsentRequired: true }
       : {}),
     // The restriction of a suspended or banned account goes with its own code only; the screen says how long and how to
-    // appeal (VL-25).
+    // appeal (AU-R40).
     ...(json.success === false &&
     json.code === AUTH_ACCOUNT_RESTRICTED_CODE &&
     json.restriction !== undefined

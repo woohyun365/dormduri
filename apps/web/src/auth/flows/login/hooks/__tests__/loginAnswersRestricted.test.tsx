@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loginCopy } from '@/screens/auth/login';
 import { useLoginForm } from '../useLoginForm';
 
-// What the login form shows when the service answers the right password of a suspended or banned account (AU-R40,
-// VL-25), through the real client and the result mapping. The BFF passes the restriction with its own code only
+// What the login form shows when the service answers the right password of a suspended or banned account (AU-R40),
+// through the real client and the result mapping. The BFF passes the restriction with its own code only
 // (app/api/auth/login/route.ts) and the service sends it with HTTP 200.
 async function loginAnswered(body: object) {
   vi.stubGlobal(

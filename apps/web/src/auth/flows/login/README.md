@@ -67,7 +67,7 @@ BFF route가 httpOnly cookie로만 browser session transport를 materialize한�
 소유한다. API `error` 문자열을 그대로 렌더링하지 않고 응답 code와 `remainingSeconds`/`retryAfterSeconds`·`restriction`으로
 문구를 정한다. 화면이 알지 못하는 답(점검 화면, 닫힌 경로, 모르는 code)은 서버 실패 문장이고 단추를 막지 않는다
 (`hooks/__tests__/loginAnswers.test.tsx`). 일시정지·영구정지 계정의 답은 기간과 이의 주소를 보이고 단추를 막지 않는다
-(`hooks/__tests__/loginAnswersRestricted.test.tsx`, VL-25).
+(`hooks/__tests__/loginAnswersRestricted.test.tsx`).
 
 ## Test interaction rule
 

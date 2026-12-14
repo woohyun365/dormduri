@@ -80,7 +80,7 @@ const throttled = {
   waitSeconds: 42,
 } satisfies Story['args'];
 
-// The restricted states as the result mapping draws them from the service's answer (VL-25).
+// The restricted states as the result mapping draws them from the service's answer.
 const restrictedBy = (restriction: NonNullable<LoginResponse['restriction']>) =>
   ({
     values: typed,

@@ -73,7 +73,7 @@ export function mapLoginResponseToErrorState(
     };
   }
 
-  // A suspended or banned account learns of it only with the right password; a wrong one is the line below (VL-25).
+  // A suspended or banned account learns of it only with the right password; a wrong one is the line below (AU-R40).
   if (response.code === AUTH_ACCOUNT_RESTRICTED_CODE) {
     const period = restrictionPeriod(response.restriction);
     if (period) return { status: 'restricted', message: loginCopy.restricted, period };
