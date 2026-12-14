@@ -107,15 +107,20 @@
 
 ## 마지막 성공본 확인
 
-- 사용자 API는 요청마다 DB에서 게시 판을 읽고, 성공한 묶음을 process memory에 둔다. DB 읽기가 실패하면 그 묶음으로 답하고, 묶음도
-  없으면 503 `LEGAL_DOCUMENTS_UNAVAILABLE`이다. 묶음은 승인 없이는 바뀌지 않으므로 그 사이 memory 응답도 맞는 판이다.
-- 승인 뒤 공개 열람(`GET /api/legal/documents/:kind/page`)의 판 목록에 새 판이 시행 예정으로 보이는지 본다.
-- `api_legal_document_reads_total`에서 `source="memory"`나 `outcome="unavailable"`이 늘면 DB 읽기가 실패하고 있다(DB 읽기가
+- 사용자 API는 DB에서 게시 판을 읽고, 성공한 묶음을 process memory에 둔다. DB 읽기 뒤 읽기 창(기본 5초,
+  `LEGAL_PUBLIC_READ_REUSE_WINDOW_MS`) 동안 같은 문서 요청은 DB를 다시 읽지 않고 그 묶음으로 답한다(창은 다음 KST 00:00을
+  넘지 않음). DB 읽기가 실패하면 그 묶음으로 답하고, 묶음도 없으면 503 `LEGAL_DOCUMENTS_UNAVAILABLE`이다. 묶음은 승인 없이는
+  바뀌지 않으므로 그 사이 memory 응답도 맞는 판이다.
+- 승인 뒤 공개 열람(`GET /api/legal/documents/:kind/page`)의 판 목록에 새 판이 시행 예정으로 보이는지 본다. 승인 직후에는 읽기
+  창만큼(최대 5초) 옛 목록이 보일 수 있으니 창이 지난 뒤 다시 본다. 철회도 같다.
+- `api_legal_document_reads_total`의 `source`는 `database`(DB 읽기)·`reused`(읽기 창 안 응답)·`memory`(DB 읽기 실패 뒤 memory
+  응답)다. `source="reused"`는 정상이고 경보를 깨우지 않는다. `source="memory"`나 `outcome="unavailable"`이 늘면 DB 읽기가 실패하고 있다(DB 읽기가
   1.5초 안에 끝나지 않은 것도 실패, 오류 종류 `LegalDatabaseReadTimeout`). 10분 창에 하나라도 있으면 경보 `ApiLegalReadDegraded`
   (warning)가 Slack으로 온다. 같은 때의 API warn log 한 줄(실패 단계·kind·오류 code)로 원인을 보고, DB 쪽은
   [infra 구성 요소 runbook](../../infra/README.md#runbook)의 절차를 따른다.
 - 사용자 Web은 `/privacy`·`/terms`가 API에서 받은 문서 응답과 판 주소의 조항 대조표 응답을 user host의 named volume
-  (`dormduri-web_legal-last-success`)에 요청마다 파일로 남긴다. API가 문서에 답하지 못하면(연결·3초 timeout·오류 상태) 그 파일을
+  (`dormduri-web_legal-last-success`)에 파일로 남긴다. 요청마다 API를 읽되, 같은 응답은 그 Web이 쓴 뒤 10초 안에 다시 쓰지 않아
+  확인 시각 줄은 최대 10초 늦을 수 있다(응답이 다르거나 파일이 지워졌으면 바로 씀). API가 문서에 답하지 못하면(연결·3초 timeout·오류 상태) 그 파일을
   '마지막으로 확인한 판'(확인 시각 줄)으로 보이고, 대조표는 API에 다시 묻지 않고 그 파일로만 보인다. 판 주소(`?version=`)는 Web
   Proxy가 먼저 2초 상한으로 묻고, 답이 없으면 page는 API를 다시 기다리지 않고 그 파일로만 답한다(API가 멈추면 첫 응답 약 2초). 문서 파일이 없으면
   '<문서 이름>을 지금 표시할 수 없습니다' 화면이다. 파일로 답할 때마다 Web log 한 줄이 남는다. Landing(`/`)의 개정 예고는 API

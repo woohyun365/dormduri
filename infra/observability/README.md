@@ -31,7 +31,7 @@ filter이고 `infra/user-host/scripts/api-cd-contract.test.mjs`가 둘을 대조
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `alloy/config.alloy`                           | 수집 대상(compose project의 `api`·`ingress`·`web`), host 지표, Loki 전송                         |
 | `alloy/pipeline.alloy`                         | log 처리 module: ingress 접속 log 다시 쓰기, IP 가림, label 정리(local과 공용)                   |
-| `loki/loki.yml`, `loki/rules/`                 | Loki 설정(30일 보존)과 Web BFF log rule                                                          |
+| `loki/loki.yml`, `loki/rules/`                 | Loki 설정(30일 보존)과 Web BFF·ingress 렌더 경로 요청 한도 log rule                              |
 | `prometheus/prometheus.production.yml`         | scrape(API는 수신 gateway 경유·host·관측 자신)와 rule 경로                                       |
 | `prometheus/rules/`                            | 경보 rule(API·retention·정리 작업·table·host·관측·백오피스). promtool 시험은 `prometheus/tests/` |
 | `gateway/nginx.conf`                           | 수신 gateway: 백오피스 host의 log push·remote write(주소·token include), API 지표 대행           |
@@ -40,8 +40,8 @@ filter이고 `infra/user-host/scripts/api-cd-contract.test.mjs`가 둘을 대조
 | `grafana/provisioning/`, `grafana/dashboards/` | datasource와 dashboard                                                                           |
 
 Secret·webhook URL과 local 예시(`.env.observability.example`, `alertmanager.yml.example`, token 예시)는 image에 넣지 않는다.
-`pnpm infra:check:runtime`이 image를 build해 꺼낸 파일로 promtool·Loki·Alloy·amtool 검사, 실제 Alloy·Loki log 가림 시험, 실제
-Alertmanager Slack payload 시험을 돈다.
+`pnpm infra:check:runtime`이 image를 build해 꺼낸 파일로 promtool·Loki·Alloy·amtool 검사, 실제 Alloy·Loki log 가림 시험(같은
+Loki에서 ingress 렌더 경로 429 경보 식 평가 포함), 실제 Alertmanager Slack payload 시험을 돈다.
 
 ## 구성
 
@@ -197,6 +197,10 @@ API rule(`api-alerts.yml`):
 - `ApiLegalReadDegraded` — 공개 법적 문서 읽기가 10분 창에서 DB 대신 memory 묶음으로 답했거나 답하지 못했다. 대응은
   [legal 게시 runbook의 마지막 성공본 확인](../../docs/runbooks/legal-publication.md#마지막-성공본-확인), promtool 시험은
   `prometheus/tests/api-alerts.test.yml`
+
+Loki rule(`loki/rules/ingress-alerts.yml`): `IngressRenderRateLimited` — 한 주소가 렌더 경로 요청 한도
+([user host README](../user-host/README.md#렌더-경로-요청-한도))를 넘겨 ingress가 낸 429가 10분 동안 이어진다(warning). 대응은
+[ingress 요청 한도 runbook](./runbooks/ingress-rate-limit.md), 식이 렌더 경로 429만 세는지는 Alloy fixture 시험이 Loki에서 평가한다.
 
 Slack smoke rule(`slack-alert-smoke.yml`): `SlackAlertSmokeNonFiring` — non-firing guard. 실제 발송은
 `infra/observability/slack/send-alertmanager-smoke.sh`로 수행

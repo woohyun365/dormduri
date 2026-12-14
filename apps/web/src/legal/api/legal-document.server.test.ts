@@ -389,3 +389,76 @@ describe('legal comparison and revision notice loaders', () => {
     ).not.toBeNull();
   });
 });
+
+// Every rendered request of a public page reads the API and would rewrite its kept file. The same response within
+// 10 s of the last write is not written again, so a burst of requests does not turn into a burst of file writes, and a
+// different response is always written.
+describe('legal last success write skipping', () => {
+  const at = (milliseconds: number) => new Date(CHECKED_AT.getTime() + milliseconds);
+  const load = (data: unknown, milliseconds: number, version?: string) =>
+    loadLegalDocumentPage(PRIVACY, version, {
+      fetcher: vi.fn(async () => json(data)),
+      directory,
+      now: () => at(milliseconds),
+    });
+  const kept = async (key: Parameters<typeof readLegalLastSuccess>[0] = pageKey) =>
+    readLegalLastSuccess(key, legalDocumentPageResponseSchema, { directory });
+  const changedPrivacy = {
+    ...currentPrivacy,
+    viewing: { ...currentPrivacy.viewing, title: `${currentPrivacy.viewing.title} 변경` },
+  };
+
+  it('keeps the first write of the same response for 10 s and writes a different response at once', async () => {
+    await load(currentPrivacy, 0);
+    expect((await kept())?.checkedAt).toBe(at(0).toISOString());
+
+    expect(await load(currentPrivacy, 9_999)).toEqual({
+      status: 'published',
+      data: currentPrivacy,
+    });
+    expect((await kept())?.checkedAt).toBe(at(0).toISOString());
+
+    await load(currentPrivacy, 10_000);
+    expect((await kept())?.checkedAt).toBe(at(10_000).toISOString());
+
+    await load(changedPrivacy, 12_000);
+    expect(await kept()).toEqual({ response: changedPrivacy, checkedAt: at(12_000).toISOString() });
+
+    await load(currentPrivacy, 13_000);
+    expect(await kept()).toEqual({ response: currentPrivacy, checkedAt: at(13_000).toISOString() });
+
+    // A clock that moved back is not inside the 10 s.
+    await load(currentPrivacy, 12_500);
+    expect((await kept())?.checkedAt).toBe(at(12_500).toISOString());
+  });
+
+  // Something else removed or replaced the file (a volume reset, a test, another process): the next success writes it.
+  it('writes the same response again within 10 s when its kept file was removed or replaced', async () => {
+    await load(currentPrivacy, 0);
+    rmSync(join(directory, 'page.PRIVACY_POLICY.current.json'));
+    await load(currentPrivacy, 1_000);
+    expect((await kept())?.checkedAt).toBe(at(1_000).toISOString());
+
+    await writeLegalLastSuccess(pageKey, currentPrivacy, at(-60_000), { directory });
+    await load(currentPrivacy, 2_000);
+    expect((await kept())?.checkedAt).toBe(at(2_000).toISOString());
+  });
+
+  it('writes the same response again after its kept file was removed', async () => {
+    const versionKey = { endpoint: 'page', kind: PRIVACY, versionKey: '2026-06-22' } as const;
+    await load(historicalPrivacy, 0, '2026-06-22');
+    expect(
+      await loadLegalDocumentPage(PRIVACY, '2026-06-22', {
+        fetcher: vi.fn(async () => apiError(404, 'LEGAL_DOCUMENT_VERSION_NOT_FOUND')),
+        directory,
+      }),
+    ).toEqual({ status: 'version-not-found' });
+    expect(await kept(versionKey)).toBeNull();
+
+    await load(historicalPrivacy, 1_000, '2026-06-22');
+    expect(await kept(versionKey)).toEqual({
+      response: historicalPrivacy,
+      checkedAt: at(1_000).toISOString(),
+    });
+  });
+});

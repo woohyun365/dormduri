@@ -12,6 +12,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
   - `GET /api/legal/documents/:kind/page?version=YYYY-MM-DD`: 보고 있는 판(`version`이 없으면 시행 중 판), 판 목록(최신이 앞, 시행 예정 포함), 시행 예정 판 요약. 없는 판이나 형식이 틀린 값은 404 `LEGAL_DOCUMENT_VERSION_NOT_FOUND`다.
   - `GET /api/legal/documents/:kind/versions/:versionKey/comparison`: 그 판과 바로 앞 판의 조항 대조표. 조항은 level 2 heading이고 "제N조" 접두(없으면 heading 전체)로 짝짓는다. 첫 판은 `previousVersionKey: null`과 빈 `articles`다.
   - `GET /api/legal/revision-notices`: kind별 시행 예정 판 요약(초기화면 개정 예고).
+  - 요청 한도: Web SSR이 부르는 문서 화면·판 대조표·개정 예고 handler 셋(`getDocumentPage`·`getVersionComparison`·`getRevisionNotices`)은 `@SkipThrottle()`로 IP 기본 한도(분당 60)에서 빠진다. Web이 모든 방문자의 화면을 한 주소로 부르고 forwarding trust가 꺼진 동안 API는 그 주소 하나로 세므로, 한도 안이면 bot 하나가 모든 방문자를 마지막 성공본으로 떨어뜨린다. 방문자별 한도는 ingress 렌더 경로가 맡는다([user-host README](../../../../infra/user-host/README.md#렌더-경로-요청-한도)). 가입 화면이 BFF로 부르는 `active-bundle`, 옛 `active`, 재동의 API는 한도 그대로다.
 - 재동의(`LegalConsentController`, class 단위 `@RequireCapability()`·`@AllowPendingReconsent()`, 로그인 필요, 재동의를 빚진 회원도 들어옴):
   - `GET /api/legal/consents/pending`: 다시 동의해야 하는 kind와 그 시행 중 판.
   - `POST /api/legal/consents`: 판 id 목록에 `AGREE` 기록(`source` `RECONSENT`)을 쓴다. 각 id가 그 회원이 빚진 kind의 시행 중 판이 아니면 아무것도 쓰지 않고 409 `LEGAL_CONSENT_STALE`이다. 남은 대기가 없으면 같은 transaction에서 그 회원의 모든 session 재동의 표시를 지운다(auth 접근 port `session-reconsent.port.ts`).
@@ -36,11 +37,12 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 
 ## 마지막 성공 묶음
 
-- `LegalPublishedVersionReader`는 요청마다 DB 시각과 게시 판을 읽고, 성공하면 kind별 묶음을 process memory에 둔다. 먼저 시작해 늦게 끝난 읽기는 더 새 DB 시각의 묶음을 덮지 않는다. DB 읽기가 실패하면 그 묶음으로 같은 계산을 하고 현재 시각은 마지막 DB 시각에 monotonic 경과를 더한 값이다(서버 wall clock을 쓰지 않음). 묶음이 없으면 503 `LEGAL_DOCUMENTS_UNAVAILABLE`이다.
+- `LegalPublishedVersionReader`는 DB 시각과 게시 판을 읽고, 성공하면 kind별 묶음을 process memory에 둔다. 먼저 시작해 늦게 끝난 읽기는 더 새 DB 시각의 묶음을 덮지 않는다. DB 읽기가 실패하면 그 묶음으로 같은 계산을 하고 현재 시각은 마지막 DB 시각에 monotonic 경과를 더한 값이다(서버 wall clock을 쓰지 않음). 묶음이 없으면 503 `LEGAL_DOCUMENTS_UNAVAILABLE`이다.
+- 읽기 창: DB 읽기 뒤 창(`LEGAL_PUBLIC_READ_REUSE_WINDOW_MS`, 기본 5초, 0이면 창 없음, 최대 60초, `config/legal.config.ts`) 동안 같은 kind를 읽는 요청은 DB를 다시 읽지 않고 그 묶음과 현재 시각(그 DB 시각 + monotonic 경과)으로 답한다. 창은 그 DB 시각 다음의 KST 00:00을 넘지 않아 시행일 경계는 제때 바뀐다. 새로 승인하거나 철회한 판은 화면에 최대 창만큼 늦게 보인다(시행 시각·공지 시작·공지 기간 계산은 그대로). 창이 있으면 같은 kind 묶음을 읽는 동시 요청은 진행 중 DB 읽기 하나를 같이 기다리고, 1.5초 상한은 요청마다 따로 잰다. Bot이 공개 화면을 연달아 불러도 DB 읽기가 요청 수만큼 늘지 않게 하는 장치다.
 - DB 읽기(시각·게시 판 조회·행 변환)는 1.5초(`LEGAL_DATABASE_READ_TIMEOUT_MS`) 안에 끝나지 않으면 실패로 보고 memory 묶음으로 답한다(늦게 온 결과는 쓰지 않음). 이 상한은 Web 문서 요청 timeout(3초, `apps/web/src/legal/api/legal-document.server.ts`)보다 짧아, DB가 멈춰도 Web이 API를 포기하기 전에 memory 응답을 받는다.
 - 읽기가 실패하면 실패한 단계(DB 시각·게시 판 조회·행 변환), kind, 오류 종류와 code(Prisma code나 SQLSTATE), 대체 결과(memory·unavailable)를 warn log 한 줄로 남긴다. driver 메시지는 query 값을 담을 수 있어 남기지 않는다.
 - 단일 instance process 상태다. 한계는 [Runtime composition and process state](../../../../docs/architecture/backend/runtime-composition-and-process-state.md)의 process-local state 표가 소유한다.
-- 요청마다 `api_legal_document_reads_total{endpoint,source,outcome}`을 하나 올린다(`source`는 `database`·`memory`, `outcome`은 `ok`·`not_found`·`unavailable`). `source=memory`나 `outcome=unavailable` 읽기가 10분 창에 하나라도 있으면 경보 `ApiLegalReadDegraded`(warning, `infra/observability/prometheus/rules/api-alerts.yml`)가 울린다.
+- 요청마다 `api_legal_document_reads_total{endpoint,source,outcome}`을 하나 올린다(`source`는 `database`·`reused`·`memory`, `outcome`은 `ok`·`not_found`·`unavailable`). `reused`는 읽기 창 안 응답이다. `source=memory`나 `outcome=unavailable` 읽기가 10분 창에 하나라도 있으면 경보 `ApiLegalReadDegraded`(warning, `infra/observability/prometheus/rules/api-alerts.yml`)가 울리고, `reused`는 깨우지 않는다.
 
 ## Directory responsibilities
 
@@ -51,6 +53,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 - `repositories/`: `LegalDocumentVersion` 읽기 owner. 공개 열람 조건(철회 제외, 공지 시작 지남)과 ordering을 고정한다.
 - `presenters/`: public response allowlist projection. 고지 종류, digest, 형식 version, 게시 요청자·승인자, 철회·승인 시각을 외부에 노출하지 않는다.
 - `observability/`: 읽기 출처 metric 정의.
+- `config/`: 공개 열람 읽기 창 설정 slice(`legal.config.ts`·`legal.env.ts`).
 - `errors/`: user-facing legal error contract.
 - `contracts/`: API/query/presenter behavior regression spec.
 - `test-support/`: unit spec이 함께 쓰는 게시 판 행 mock.

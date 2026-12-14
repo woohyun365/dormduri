@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { LegalDocumentKind, LegalVersionKey } from '@repo/legal-contract';
 import { getLegalLastSuccessDirectory, webEnvDefaults } from '@/config/env';
@@ -84,6 +84,69 @@ export async function writeLegalLastSuccess<T>(
   }
 }
 
+/** How long the same response of a request is not written again (D-LC17): the checked time can lag by this much. */
+export const LEGAL_LAST_SUCCESS_REWRITE_INTERVAL_MS = 10_000;
+
+interface LastWrite {
+  readonly digest: string;
+  readonly writtenAtMs: number;
+  /** The file this process wrote, so a file removed or replaced since is written again. */
+  readonly file: { readonly ino: number; readonly mtimeMs: number; readonly size: number };
+}
+
+// What this process last wrote to each file. One entry per kept file, so it stays as small as the directory.
+const lastWrites = new Map<string, LastWrite>();
+
+function digestOf(response: unknown): string {
+  return createHash('sha256').update(JSON.stringify(response)).digest('hex');
+}
+
+async function fileOf(path: string): Promise<LastWrite['file'] | null> {
+  try {
+    const { ino, mtimeMs, size } = await stat(/* turbopackIgnore: true */ path);
+    return { ino, mtimeMs, size };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps a successful response as {@link writeLegalLastSuccess} does, except that the same response is not written again
+ * within {@link LEGAL_LAST_SUCCESS_REWRITE_INTERVAL_MS} of this process writing it, while that file is still the one it
+ * wrote. A different response, a clock that moved back, or a file removed or replaced since is written at once.
+ */
+export async function keepLegalLastSuccess<T>(
+  key: LegalLastSuccessKey,
+  response: T,
+  checkedAt: Date,
+  options: LegalLastSuccessStoreOptions = {},
+): Promise<'written' | 'skipped'> {
+  const target = filePathOf(key, options);
+  const digest = digestOf(response);
+  const at = checkedAt.getTime();
+  const last = lastWrites.get(target);
+  if (
+    last?.digest === digest &&
+    at >= last.writtenAtMs &&
+    at - last.writtenAtMs < LEGAL_LAST_SUCCESS_REWRITE_INTERVAL_MS
+  ) {
+    const file = await fileOf(target);
+    if (
+      file &&
+      file.ino === last.file.ino &&
+      file.mtimeMs === last.file.mtimeMs &&
+      file.size === last.file.size
+    ) {
+      return 'skipped';
+    }
+  }
+  lastWrites.delete(target);
+  await writeLegalLastSuccess(key, response, checkedAt, options);
+  const file = await fileOf(target);
+  if (file) lastWrites.set(target, { digest, writtenAtMs: at, file });
+  return 'written';
+}
+
 /** The kept response of a request, or null when there is none or it no longer passes the public contract. */
 export async function readLegalLastSuccess<T>(
   key: LegalLastSuccessKey,
@@ -110,5 +173,7 @@ export async function removeLegalLastSuccess(
   key: LegalLastSuccessKey,
   options: LegalLastSuccessStoreOptions = {},
 ): Promise<void> {
-  await rm(/* turbopackIgnore: true */ filePathOf(key, options), { force: true });
+  const target = filePathOf(key, options);
+  lastWrites.delete(target);
+  await rm(/* turbopackIgnore: true */ target, { force: true });
 }

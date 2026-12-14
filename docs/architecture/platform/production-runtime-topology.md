@@ -212,6 +212,10 @@ Public edge는 caller forwarded identity를 무시하고 원본 socket IP로 XFF
 검증해 전달하고 private listener는 exact Web peer ACL 통과 후 그 identity를 유지한다. Private 경유
 scheme/authority는 외부 HTTPS와 canonical API authority이며 내부 HTTP나 임의 Host로 바뀌지 않는다.
 
+Public edge는 Web이 그리는 렌더 경로(`/`·`/privacy`·`/terms`·`/_next/image`)에 원본 socket IP별 요청 한도를 두고 넘으면 429
+안내 화면과 `Retry-After`로 답한다. Trust가 꺼진 동안 API의 IP 한도는 Web 주소 하나로 세므로 방문자를 가르는 한도는 이것이다
+([렌더 경로 요청 한도](../../../infra/user-host/README.md#렌더-경로-요청-한도)).
+
 API와 Web은 각각 전용 transit만 사용하며 application port를 host에 publish하지 않는다. Nginx만
 public/API/Web/observer network를 연결하고 upstream source를 명시적으로 bind한다. Observer는 exact
 collector peer의 token-protected metrics만 중계하며 API trust CIDR에 observer network를 포함하지 않는다.

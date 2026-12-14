@@ -102,6 +102,7 @@ const envKeyInventory = [
   'CHAT_REALTIME_WS_SUBSCRIBE_SOCKET_WINDOW_SECONDS',
   'CHAT_REALTIME_WS_SUBSCRIBE_FAILURE_LIMIT',
   'CHAT_REALTIME_WS_SUBSCRIBE_FAILURE_WINDOW_SECONDS',
+  'LEGAL_PUBLIC_READ_REUSE_WINDOW_MS',
   'LIFECYCLE_SWEEP_DISABLED_TASKS',
   'LIFECYCLE_SWEEP_ENABLED',
   'LIFECYCLE_SWEEP_INTERVAL_MS',
@@ -208,6 +209,15 @@ const configFactoryBaseline = {
       'src/platform/http/http-adapter.ts',
       'src/platform/http/http-runtime.ts',
       'src/platform/http/http.env.ts',
+    ],
+  },
+  'legal.config': {
+    owner: 'legal',
+    path: 'src/legal/config/legal.config.ts',
+    consumers: [
+      'src/config/composition/api-config.registry.ts',
+      'src/legal/config/legal.env.ts',
+      'src/legal/queries/legal-published-version.reader.ts',
     ],
   },
   'lifecycle.config': {

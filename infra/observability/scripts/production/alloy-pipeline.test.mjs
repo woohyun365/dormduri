@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { test } from 'vitest';
 
-import { FIXTURES, judgeAlloyPipeline, SENSITIVE } from './alloy-pipeline.mjs';
+import * as pipeline from './alloy-pipeline.mjs';
+
+const { FIXTURES, judgeAlloyPipeline, SENSITIVE } = pipeline;
 
 // 실제 Alloy·Loki 실행은 infra/tooling/scripts/check/validate-runtime-configs.mjs가 한다. 여기서는 판정이 약한 결과를 거부하는지 본다.
 const stored = () =>
@@ -48,5 +52,73 @@ test('an unmasked line, a missing line, an extra label or a wrong service is rej
     judgeAlloyPipeline(stored(), FIXTURES, ['not-in-any-input']).join('\n'),
     /fixture input lacks the sensitive value/u,
     'a sensitive value that no input carries proves nothing',
+  );
+});
+
+// ingress 렌더 경로 429 경보(infra/observability/loki/rules/ingress-alerts.yml). runAlloyPipelineCheck는 fixture를 Loki에 쓴 뒤 rule 파일의
+// 식을 그대로 Loki에서 평가해, 렌더 경로 429 줄 하나만 세는지 본다. 정적 경로 429·렌더 경로 200 줄은 세지 않아야 한다.
+const ruleFile = resolve(import.meta.dirname, '../../loki/rules/ingress-alerts.yml');
+
+test('the fixture lines hold one render path 429 the rule counts and the lines it must not count', () => {
+  const marked = (mark) => FIXTURES.filter((fixture) => fixture.renderLimit === mark);
+  assert.equal(marked('counted').length, 1);
+  assert.match(marked('counted')[0].expected, /"GET \/privacy HTTP\/1\.1" 429 /u);
+  assert.deepEqual(
+    marked('ignored').map((fixture) =>
+      / "GET (\S+) HTTP\/1\.1" (\d{3}) /u.exec(fixture.expected)?.slice(1),
+    ),
+    [
+      ['/_next/static/chunks/app.js', '429'],
+      ['/terms', '200'],
+    ],
+  );
+  // 앞 fixture의 번호(entries[7] 등)는 그대로다.
+  assert.equal(FIXTURES[7].service, 'api');
+});
+
+test('the rule expression is read from its alert block in the rule file', () => {
+  const source = [
+    'groups:',
+    '  - name: example',
+    '    rules:',
+    '      - alert: Other',
+    '        expr: |',
+    '          other_expression',
+    '      - alert: Wanted',
+    '        expr: |',
+    '          sum(count_over_time({service="ingress"} [5m]))',
+    '            > 0',
+    '        for: 10m',
+  ].join('\n');
+  assert.equal(
+    pipeline.readLokiRuleExpression(source, 'Wanted'),
+    'sum(count_over_time({service="ingress"} [5m]))\n  > 0',
+  );
+  assert.throws(() => pipeline.readLokiRuleExpression(source, 'Missing'), /Missing/u);
+  const expression = pipeline.readLokiRuleExpression(
+    readFileSync(ruleFile, 'utf8'),
+    pipeline.INGRESS_RATE_LIMIT_ALERT,
+  );
+  assert.match(expression, /\{service="ingress"\}/u);
+});
+
+test('the rule evaluation passes only one sample that counts one render path 429', () => {
+  const vector = (...values) => ({
+    status: 'success',
+    data: {
+      resultType: 'vector',
+      result: values.map((value) => ({ metric: {}, value: [0, value] })),
+    },
+  });
+  assert.deepEqual(pipeline.judgeRuleEvaluation(vector('1')), []);
+  assert.match(pipeline.judgeRuleEvaluation(vector()).join('\n'), /counted no render path 429/u);
+  assert.match(
+    pipeline.judgeRuleEvaluation(vector('2')).join('\n'),
+    /counted 2 render path 429 lines/u,
+  );
+  assert.match(pipeline.judgeRuleEvaluation(vector('1', '1')).join('\n'), /2 samples/u);
+  assert.match(
+    pipeline.judgeRuleEvaluation({ status: 'error', error: 'parse error' }).join('\n'),
+    /parse error/u,
   );
 });

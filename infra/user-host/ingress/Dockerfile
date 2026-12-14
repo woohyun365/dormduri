@@ -6,7 +6,7 @@ RUN rm -f /etc/nginx/conf.d/*.conf
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY conf.d/ /etc/nginx/conf.d/
 COPY snippets/ /etc/nginx/snippets/
-# 정적 안내 화면 넷은 고치지 않고 그대로 담는다. 설정이 내부 URI `/__pages/<파일>`로 내보낸다.
+# 정적 안내 화면 다섯은 고치지 않고 그대로 담는다. 설정이 내부 URI `/__pages/<파일>`로 내보낸다.
 COPY html/ /usr/share/nginx/dormduri/__pages/
 
 # 공식 image의 nginx 사용자(uid·gid 101)로 특권 port 없이(8080·8443·8081) 실행한다.

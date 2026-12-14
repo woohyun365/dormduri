@@ -23,7 +23,7 @@ SSM document가 정한다.
 ```text
 infra/user-host/
 ├── compose.yml                      # Web 묶음 조각: web·ingress service와 hardening
-├── ingress/                         # ingress image: nginx.conf, conf.d/, snippets/, html/(정적 안내 화면 넷)
+├── ingress/                         # ingress image: nginx.conf, conf.d/, snippets/, html/(정적 안내 화면 다섯)
 ├── ssm/                             # lib.sh(두 document 공통), deploy.sh(원본)와 dormduri-web-deploy.json(생성본)
 ├── api/
 │   ├── compose.yml                  # API 묶음 조각: api service, migrate one-off(profile migrate), 관측 service 다섯·수신 gateway(profile observability)
@@ -61,27 +61,28 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
 대조하므로, 응답이나 조건을 바꿀 때는 원본 표를 먼저 고친다. nginx 설정 문자열은 `ingress-config.test.mjs`도 따로 고정하므로
 그 test도 함께 고친다.
 
-| Listener      | 요청                                                                                                                          | 응답                                                          |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| HTTPS(8443)   | `/`, `/_next/image`, `/icon.png`, `/privacy`, `/robots.txt`, `/sitemap.xml`, `/terms`                                         | Web으로 전달                                                  |
-| HTTPS(8443)   | `/_next/static/` 아래                                                                                                         | Web으로 전달                                                  |
-| HTTPS(8443)   | `/account`, `/login`, `/main`, `/notices`, `/notifications`, `/password-reset`, `/reconsent`, `/signup`, `/support`와 그 아래 | 503 준비 중(`coming-soon.html`, `Retry-After: 3600`)          |
-| HTTPS(8443)   | `/api`와 그 아래(공개 API 주소 없음)                                                                                          | 503 JSON `{"status":"coming-soon"}`(`Retry-After: 3600`)      |
-| HTTPS(8443)   | 그 밖의 경로(정적 화면 내부 경로 `/__pages/` 포함)                                                                            | 404 페이지를 찾을 수 없어요(`not-found.html`)                 |
-| HTTPS(8443)   | Web으로 보낸 요청에 Web이 응답하지 못함(502·504)                                                                              | 503 잠시 문제가 있어요(`unavailable.html`, `Retry-After: 60`) |
-| HTTPS(8443)   | nginx 자체 오류                                                                                                               | 500 잠시 문제가 있어요(`unavailable.html`)                    |
-| HTTPS(8443)   | 점검 flag(host `/opt/dormduri/mode/maintenance`)가 있을 때 모든 경로                                                          | 503 점검 중(`maintenance.html`, `Retry-After: 3600`)          |
-| HTTPS(8443)   | Web으로 보낼 경로가 decode 뒤 제어·공백 문자나 `%`·`?`·`#`를 담음                                                             | 400 nginx 기본 응답                                           |
-| HTTPS(8443)   | `www.dormduri.com`의 모든 경로                                                                                                | 301 → `https://dormduri.com$request_uri`                      |
-| HTTPS(8443)   | 모르는 host                                                                                                                   | TLS handshake 거부                                            |
-| HTTP(8080)    | `/.well-known/acme-challenge/` 아래(HTTP-01 ACME)                                                                             | 200 ACME webroot 파일                                         |
-| HTTP(8080)    | 그 밖의 경로                                                                                                                  | 301 → `https://dormduri.com$request_uri`                      |
-| HTTP(8080)    | 모르는 host                                                                                                                   | 연결 끊음(444)                                                |
-| private(8081) | Web container 주소(Web transit 고정 주소)와 loopback 밖 peer                                                                  | 403 nginx 기본 응답                                           |
-| private(8081) | `/__ingress/health`(container healthcheck)                                                                                    | 204 본문 없음                                                 |
-| private(8081) | `/internal`과 그 아래(대소문자 무관, API 운영 경로)                                                                           | 404 JSON `{"status":"not-found"}`                             |
-| private(8081) | 그 밖의 경로                                                                                                                  | API로 전달                                                    |
-| private(8081) | API로 보낸 요청에 API가 없거나 응답하지 못함(502·503·504)                                                                     | 503 JSON `{"status":"unavailable"}`                           |
+| Listener      | 요청                                                                                                                          | 응답                                                                |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| HTTPS(8443)   | `/`, `/_next/image`, `/icon.png`, `/privacy`, `/robots.txt`, `/sitemap.xml`, `/terms`                                         | Web으로 전달                                                        |
+| HTTPS(8443)   | `/_next/static/` 아래                                                                                                         | Web으로 전달                                                        |
+| HTTPS(8443)   | `/`, `/_next/image`, `/privacy`, `/terms`에 한 주소가 요청 한도(초당·동시)를 넘김                                             | 429 잠시 기다려 주세요(`too-many-requests.html`, `Retry-After: 10`) |
+| HTTPS(8443)   | `/account`, `/login`, `/main`, `/notices`, `/notifications`, `/password-reset`, `/reconsent`, `/signup`, `/support`와 그 아래 | 503 준비 중(`coming-soon.html`, `Retry-After: 3600`)                |
+| HTTPS(8443)   | `/api`와 그 아래(공개 API 주소 없음)                                                                                          | 503 JSON `{"status":"coming-soon"}`(`Retry-After: 3600`)            |
+| HTTPS(8443)   | 그 밖의 경로(정적 화면 내부 경로 `/__pages/` 포함)                                                                            | 404 페이지를 찾을 수 없어요(`not-found.html`)                       |
+| HTTPS(8443)   | Web으로 보낸 요청에 Web이 응답하지 못함(502·504)                                                                              | 503 잠시 문제가 있어요(`unavailable.html`, `Retry-After: 60`)       |
+| HTTPS(8443)   | nginx 자체 오류                                                                                                               | 500 잠시 문제가 있어요(`unavailable.html`)                          |
+| HTTPS(8443)   | 점검 flag(host `/opt/dormduri/mode/maintenance`)가 있을 때 모든 경로                                                          | 503 점검 중(`maintenance.html`, `Retry-After: 3600`)                |
+| HTTPS(8443)   | Web으로 보낼 경로가 decode 뒤 제어·공백 문자나 `%`·`?`·`#`를 담음                                                             | 400 nginx 기본 응답                                                 |
+| HTTPS(8443)   | `www.dormduri.com`의 모든 경로                                                                                                | 301 → `https://dormduri.com$request_uri`                            |
+| HTTPS(8443)   | 모르는 host                                                                                                                   | TLS handshake 거부                                                  |
+| HTTP(8080)    | `/.well-known/acme-challenge/` 아래(HTTP-01 ACME)                                                                             | 200 ACME webroot 파일                                               |
+| HTTP(8080)    | 그 밖의 경로                                                                                                                  | 301 → `https://dormduri.com$request_uri`                            |
+| HTTP(8080)    | 모르는 host                                                                                                                   | 연결 끊음(444)                                                      |
+| private(8081) | Web container 주소(Web transit 고정 주소)와 loopback 밖 peer                                                                  | 403 nginx 기본 응답                                                 |
+| private(8081) | `/__ingress/health`(container healthcheck)                                                                                    | 204 본문 없음                                                       |
+| private(8081) | `/internal`과 그 아래(대소문자 무관, API 운영 경로)                                                                           | 404 JSON `{"status":"not-found"}`                                   |
+| private(8081) | 그 밖의 경로                                                                                                                  | API로 전달                                                          |
+| private(8081) | API로 보낸 요청에 API가 없거나 응답하지 못함(502·503·504)                                                                     | 503 JSON `{"status":"unavailable"}`                                 |
 
 - 공개 listener(HTTPS·HTTP)의 모든 응답에 `X-Robots-Tag: noindex`를 붙이고, HTTPS 응답에는
   `Strict-Transport-Security: max-age=604800`·`X-Content-Type-Options: nosniff`·`X-Frame-Options: DENY`·`Referrer-Policy: strict-origin-when-cross-origin`도
@@ -101,6 +102,26 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
 - 접속 log는 client IP를 가린 값(IPv4 /24·IPv6 /48), query string을 뗀 경로, user agent, `X-Request-Id`만 남기고 referer를
   남기지 않는다(`ingress/nginx.conf`, 정책은 `docs/policies/operational-observability.md` OO-R1). Error log는 nginx가 줄마다
   원본 client 주소·요청 줄·referrer를 붙이므로 alert 이상만 쓴다. Web·API 실패 원인은 접속 log 상태와 각 service log로 본다.
+
+### 렌더 경로 요청 한도
+
+Web이 화면을 그리는 렌더 경로(Landing·법적 문서 화면과 이미지 최적화)는 요청마다 Web 렌더와 API 읽기를 부른다. 공격이 아니어도
+crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 법적 문서 마지막 성공본으로 떨어지므로, ingress가 Web에 보내기
+전에 방문자 주소마다 한도를 건다(`ingress/snippets/limit-rendered.conf`, zone은 `ingress/conf.d/dormduri.conf`). 한도를 넘은
+요청의 응답은 [경로와 응답](#경로와-응답) 표가 정한다.
+
+- 값(첫 값, 원본은 설정): 주소마다 초당 10, 기다리지 않고 받는 burst 100, 동시 요청 20, zone 10MB씩. Key는 nginx가 본 접속
+  주소(`$binary_remote_addr`)이고 요청 header는 보지 않는다. 공개 DNS에 AAAA가 없어 key는 IPv4 주소 하나다. 운영과 rehearsal은
+  같은 image라 같은 한도이고 우회 header·주소는 두지 않는다.
+- 정적 파일·metadata 파일, private listener와 health는 한도 밖이다. `ingress-config.test.mjs`가 Web으로 보내는 렌더 경로
+  location마다 그 snippet이 `proxy-web.conf` 앞에 있는지 보므로, 렌더 경로를 새로 열면 그 location도 snippet을 include해야
+  test가 통과한다.
+- 거절은 nginx error 등급이라 error log(alert 이상)에 남지 않는다. 접속 log의 렌더 경로 429 행을 Loki 경보
+  `IngressRenderRateLimited`가 센다(runbook [`ingress-rate-limit.md`](../observability/runbooks/ingress-rate-limit.md)).
+- Host에서 부르는 smoke와 외부 smoke는 한 주소로 보이므로 렌더 경로 요청을 적게 둔다. Ingress image smoke는 stub Web 뒤에서
+  한 주소가 burst를 넘기면 안내 화면으로 끝나고 정적 경로는 그대로인지 보며, 그 앞뒤로 한도 칸이 빌 때까지 기다린다.
+- 다시 볼 때: Web을 여러 instance로 늘릴 때, 공개 DNS에 AAAA를 더할 때(IPv6 주소 묶음), 부하 측정이나 Auth 열기에서 정상
+  방문자가 막힐 때. 값만 틀리면 값을 고치는 PR이 먼저다(runbook).
 
 ### Network와 host 경로
 
@@ -178,7 +199,7 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
   root, capability 모두 제거, memory Web 320MiB·ingress 96MiB, log 회전, Web의 mount는 법적 문서 마지막 성공본 named
   volume 하나이고 다른 service는 그 volume을 mount하지 않음), ingress 설정 test, document 생성본 일치.
 - `pnpm infra:check:runtime`: ingress image build와 `nginx -t`, stub Web 뒤에서 경로마다 status·title·header를 실제로
-  요청하는 smoke, 일회용 container에서 document 실행(입력 거부와 host lock, 그리고 가짜 `docker`·`aws`·`curl` 위에서 배포
+  요청하는 smoke(렌더 경로 요청 한도의 burst 포함), 일회용 container에서 document 실행(입력 거부와 host lock, 그리고 가짜 `docker`·`aws`·`curl` 위에서 배포
   성공·기동 실패와 smoke 실패의 자동 복귀·rollback 입력 대조·첫 배포 실패의 점검 mode, 그리고 rollback 대상 기동 실패·
   새 쌍과 현재 쌍이 모두 실패·점검 mode의 ingress 기동 실패를 exit code와 host 상태 파일로 판정).
   API document도 같은 방식으로 Web 상태·입력 거부, secret 꺼내기·설치 실패, migrate·outbox 실패의 rollout 없음, 기동·smoke
@@ -190,18 +211,19 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
 
 ## 정적 안내 화면
 
-`ingress/html/`의 네 파일은 nginx가 Web을 거치지 않고 직접 내보내는 안내 화면이다. Ingress image가
+`ingress/html/`의 다섯 파일은 nginx가 Web을 거치지 않고 직접 내보내는 안내 화면이다. Ingress image가
 `/__pages/` 아래 내부 경로로 넣는다. 어느 요청에 어느 화면을 어떤 status로 내는지는 위 [경로와 응답](#경로와-응답) 표가
 정한다.
 
-| 파일               | 화면         |
-| ------------------ | ------------ |
-| `coming-soon.html` | 준비 중      |
-| `maintenance.html` | 점검 중      |
-| `unavailable.html` | 일시적 오류  |
-| `not-found.html`   | 찾을 수 없음 |
+| 파일                     | 화면         |
+| ------------------------ | ------------ |
+| `coming-soon.html`       | 준비 중      |
+| `maintenance.html`       | 점검 중      |
+| `unavailable.html`       | 일시적 오류  |
+| `not-found.html`         | 찾을 수 없음 |
+| `too-many-requests.html` | 요청 과다    |
 
-- Web이 내려가도 떠야 하므로 각 파일은 한 파일로 끝난다. CSS는 파일 안 `<style>` 하나이고 네 파일이 같은
+- Web이 내려가도 떠야 하므로 각 파일은 한 파일로 끝난다. CSS는 파일 안 `<style>` 하나이고 다섯 파일이 같은
   `<style>`을 쓴다. JavaScript, 외부 CSS·글꼴·그림, 외부 주소가 없고 그림은 `data:` URI뿐이다.
   `infra/user-host/scripts/static-pages.test.mjs`가 이 형식과 화면별 링크를 검사한다. 이 test는 쓸 수 있는 tag·속성·CSS
   함수를 허용 목록으로 정하므로, 새 요소가 필요하면 그것이 아무것도 받아 오지 않는지 확인한 뒤 test 목록에 더한다.
@@ -209,15 +231,15 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
   곰 mark(`apps/web/src/screens/ui/brand/art/logo-mark.png`를 96px로 줄인 PNG), 손글씨 글자
   (`apps/web/src/screens/ui/brand/BrandLogo.tsx`의 SVG 그림: path·점·group 배치와 색 역할)다. 원본과 대응은
   [`static-page-sources.json`](../user-host/scripts/static-page-sources.json)(화면 색 값마다 palette token, 곰 mark
-  원본과 사본의 sha256)에 있고, `static-pages.test.mjs`가 사본을 원본과 대조해 로고나 palette가 바뀌면 이 네 파일을 다시
+  원본과 사본의 sha256)에 있고, `static-pages.test.mjs`가 사본을 원본과 대조해 로고나 palette가 바뀌면 이 다섯 파일을 다시
   만들 때까지 실패한다. 원본은 user host test target의 input이라 바꾸면 CI `infra-tests` 행도 돈다. 곰 mark는 macOS에서
   `sips -Z 96 apps/web/src/screens/ui/brand/art/logo-mark.png --out <임시 파일>`로 줄이고 `base64 -i <임시 파일>` 출력을
-  `data:image/png;base64,` 뒤에 넣은 뒤, 원본과 사본(임시 파일)의 sha256을 기록 파일의 `mark`에 적는다. 네 파일의 그림은 이
+  `data:image/png;base64,` 뒤에 넣은 뒤, 원본과 사본(임시 파일)의 sha256을 기록 파일의 `mark`에 적는다. 다섯 파일의 그림은 이
   명령으로 만들었다.
 - Storybook과 자동 시각 비교에 들어가지 않는다. 화면을 고치면 로컬 nginx가 실제로 내보낸 화면을 데스크톱과
   360×640으로 찍어 사람이 확인한다.
 - nginx가 요청 자체를 거절하는 400·413·414·494는 이 화면으로 보내지 않고 nginx 기본 응답으로 둔다. 그 응답과
-  Landing 단계에서 생기지 않는 응답(요청 과다, API 오류 형식 등)은 #820이 다룬다.
+  Landing 단계에서 생기지 않는 응답(BFF 경로의 요청 과다, API 오류 형식 등)은 #820이 다룬다.
 
 ## 제공하지 않는 기능
 

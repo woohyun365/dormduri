@@ -42,6 +42,28 @@ describe('active legal documents bundle BFF route', () => {
     });
   });
 
+  // The API counts requests per client IP. The BFF passes the one address the public edge wrote, so a burst behind one
+  // address is limited as that address and not as the Web container.
+  it.each([
+    ['203.0.113.10', '203.0.113.10'],
+    ['2001:0DB8:0:0:0:0:0:1', '2001:db8::1'],
+    ['203.0.113.10, 198.51.100.1', null],
+  ])(
+    'passes the edge client address %j to the API as %j and never x-real-ip',
+    async (incoming, forwarded) => {
+      const fetchMock = stubJsonFetch(ACTIVE_BUNDLE);
+      const request = createBffRequest('/api/legal/documents/active-bundle', {
+        headers: { 'x-forwarded-for': incoming, 'x-real-ip': '198.51.100.5' },
+      });
+
+      expect((await GET(request)).status).toBe(200);
+
+      const headers = new Headers(firstFetchInit(fetchMock).headers);
+      expect(headers.get('x-forwarded-for')).toBe(forwarded);
+      expect(headers.has('x-real-ip')).toBe(false);
+    },
+  );
+
   it('upstream invalid bundle은 raw body 없이 safe error로 변환한다', async () => {
     stubJsonFetch({ termsOfService: { id: 'incomplete' }, secret: 'must-not-leak' });
     const request = createBffRequest('/api/legal/documents/active-bundle');
