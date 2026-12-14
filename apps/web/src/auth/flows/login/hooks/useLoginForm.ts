@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { authApi } from '@/auth/api';
 import { LOGIN_LOCKOUT_SECONDS, type LoginResponse } from '@repo/account-contract';
 import { useAuthCountdown } from '@/auth/hooks';
+import { watchJourneyScreen } from '@/observability/journey/journey-signal.client';
+import { withActionSpan } from '@/observability/sentry/action-span';
 import { AUTH_ARRIVAL_PATH, reconsentPathFor } from '@/screens/auth';
 import {
   hasLoginFieldErrors,
@@ -38,6 +40,11 @@ interface UseLoginFormOptions {
   onLogin?: LoginFn;
   onSuccess?: LoginSuccessHandler;
   redirectTarget?: string;
+  /**
+   * Whether the journey watches this screen: the page says so once its session check finds a visitor who is not
+   * signed in. A signed-in member only passes through the screen on the way to the arrival screen.
+   */
+  watchJourney?: boolean;
 }
 
 export interface UseLoginFormResult {
@@ -63,6 +70,7 @@ export function useLoginForm({
   onLogin = authApi.login,
   onSuccess,
   redirectTarget = AUTH_ARRIVAL_PATH,
+  watchJourney = false,
 }: UseLoginFormOptions = {}): UseLoginFormResult {
   const [values, setValues] = useState<LoginFormValues>(INITIAL_LOGIN_FORM_VALUES);
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
@@ -75,6 +83,8 @@ export function useLoginForm({
   const [lockedEmail, setLockedEmail] = useState('');
   const [lastInvalidField, setLastInvalidField] = useState<LoginInvalidField | null>(null);
   const [invalidSubmitCount, setInvalidSubmitCount] = useState(0);
+  // Whether a login went to the service: leaving after one is not leaving before the submit (D-PO7).
+  const submittedRef = useRef(false);
   const {
     countdown: cooldownSeconds,
     isActive: isCooldownActive,
@@ -124,6 +134,14 @@ export function useLoginForm({
     setValues((current) => ({ ...current, rememberMe }));
   }, []);
 
+  useEffect(() => {
+    if (!watchJourney) return undefined;
+    return watchJourneyScreen({
+      entered: () => 'login_entered',
+      left: () => (submittedRef.current ? null : 'login_left'),
+    });
+  }, [watchJourney]);
+
   const submit = useCallback(async () => {
     if (isSubmitDisabled) return;
 
@@ -139,8 +157,13 @@ export function useLoginForm({
 
     setLastInvalidField(null);
     setIsSubmitting(true);
+    submittedRef.current = true;
     try {
-      const response = await onLogin(values.email, values.password, values.rememberMe);
+      const response = await withActionSpan(
+        'auth.login.submit',
+        () => onLogin(values.email, values.password, values.rememberMe),
+        (answer) => (answer.success ? 'success' : 'rejected'),
+      );
       if (response.success) {
         stopCooldown();
         // A session that waits for reconsent goes to the reconsent screen first, which comes back to the target

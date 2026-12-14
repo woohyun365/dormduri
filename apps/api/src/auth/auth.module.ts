@@ -6,6 +6,7 @@ import { PrismaModule } from '../platform/database/prisma.module.js';
 import { BackgroundJobsModule } from '../background-jobs/background-jobs.module.js';
 import authConfig from './config/auth.config.js';
 import { AuthController } from './auth.controller.js';
+import { AuthJourneyController } from './journey/auth-journey.controller.js';
 import {
   AUTH_EXPORTS,
   AUTH_LIFECYCLE_EXPORTS,
@@ -25,7 +26,7 @@ import { AUTH_METRIC_DEFINITIONS } from './observability/auth-metric.definitions
       useFactory: (config: ConfigType<typeof authConfig>) => buildAuthThrottlerOptions(config),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, AuthJourneyController],
   providers: AUTH_PROVIDERS,
   exports: [...AUTH_EXPORTS, ...AUTH_REGISTRATION_EXPORTS, ...AUTH_LIFECYCLE_EXPORTS],
 })

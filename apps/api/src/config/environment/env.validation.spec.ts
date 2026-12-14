@@ -109,6 +109,27 @@ describe('envValidationSchema', () => {
     ).toContain('AUTH_RENEWAL_PREVIOUS_TOKEN_GRACE_ENABLED');
   });
 
+  // 공개 법적 문서 읽기의 DB 읽기 창(D-LC17). 운영 compose는 값을 두지 않아 기본 5초이고, 0이면 창이 없다.
+  it('legal public read reuse window defaults to 5 s, allows 0 and rejects values outside 0..60000 ms', () => {
+    const windowOf = (env: Record<string, string>) =>
+      (
+        envValidationSchema.validate({ NODE_ENV: 'test', ...env }).value as unknown as Record<
+          string,
+          unknown
+        >
+      ).LEGAL_PUBLIC_READ_REUSE_WINDOW_MS;
+    expect(windowOf({})).toBe(5_000);
+    expect(windowOf({ LEGAL_PUBLIC_READ_REUSE_WINDOW_MS: '0' })).toBe(0);
+    expect(windowOf({ LEGAL_PUBLIC_READ_REUSE_WINDOW_MS: '60000' })).toBe(60_000);
+    for (const value of ['-1', '60001', '1.5', 'soon']) {
+      expect(
+        errorPaths(productionEnv({ LEGAL_PUBLIC_READ_REUSE_WINDOW_MS: value })),
+        value,
+      ).toContain('LEGAL_PUBLIC_READ_REUSE_WINDOW_MS');
+    }
+    expect(errorPaths(productionEnv())).not.toContain('LEGAL_PUBLIC_READ_REUSE_WINDOW_MS');
+  });
+
   it('accepts a complete production baseline', () => {
     const { error } = envValidationSchema.validate(productionEnv(), { abortEarly: false });
 

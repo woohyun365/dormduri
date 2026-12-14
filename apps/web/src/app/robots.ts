@@ -9,6 +9,9 @@ export const PUBLIC_ROBOTS_DISALLOW = [
   '/main/',
   '/reconsent',
   '/reconsent/',
+  // Version addresses of the legal pages: crawlers read the current text at /privacy and /terms.
+  '/privacy?version=',
+  '/terms?version=',
 ] as const;
 
 export function createRobots(rawEnv: PublicMetadataEnv = process.env): MetadataRoute.Robots {

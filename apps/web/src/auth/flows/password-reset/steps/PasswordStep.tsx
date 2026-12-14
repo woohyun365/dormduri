@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { validatePasswordStructure, type ResetPasswordResponse } from '@repo/account-contract';
 import { useFocusRequests, useSubmitWait } from '@/auth/hooks';
-import { validatePasswordConfirm } from '@/auth/model/authFormValidation';
+import { validatePasswordConfirm } from '@/screens/ui/model/passwordConfirm';
 import { type SubmitFailure } from '@/screens/auth';
 import {
   NewPasswordStep,

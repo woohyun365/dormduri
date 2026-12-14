@@ -1,7 +1,8 @@
 # 새 화면 계층
 
-`apps/web/src/screens/`는 새 화면의 표현 계층 한 root입니다. 기존 기능 디렉터리(`src/main`, `src/auth` …)의 화면은
-여기로 옮기지 않고 그대로 둡니다. URL을 정하는 route 파일은 `src/app/`에 남고 이 계층의 공개 entry를 import합니다.
+`apps/web/src/screens/`는 새 화면의 표현 계층 한 root입니다. 아직 옮기지 않은 기존 기능 디렉터리(`src/main` …)의 화면은 그대로
+둡니다. 인증·계정 화면은 이 계층으로 옮겼고, `src/auth`에는 상태를 정해 화면에 넘기는 controller만 남았습니다
+([Web auth](../auth/README.md)). URL을 정하는 route 파일은 `src/app/`에 남고 이 계층의 공개 entry를 import합니다.
 
 ## 구조
 
@@ -70,8 +71,9 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 랜딩에만 두는 것: 등장 motion(`line-rise`·`card-in`·`media-settle`)과 빛나는 알약 단추(`depth-glow`·`lift-on-hover`). 할 일을
   하러 온 화면에서는 기다리는 시간이 되고, 단추의 비활성·처리 중 상태와 섞입니다.
 
-예외 화면(404·오류)은 아직 문서 배경을 두지 않고 `min-h-screen`입니다. 404 화면은 모든 page에 실려 client code를 두지 않으므로
-`DocumentBackground`를 그대로 쓸 수 없습니다.
+예외 화면(404·오류)은 `DocumentBackground` 대신 page root의 `::before`에 root 배경의 고정 층을 화면 밖까지 깔아 CSS만으로 page 밖을
+칠합니다(`@/screens/ui/frame/pageBackdrop`). 404 화면은 모든 page에 실려 client code를 두지 않고, 오류 화면도 모든 page와 함께
+내려받아 code를 늘리지 않기 때문입니다. 높이와 줄바꿈은 위와 같습니다.
 
 ## Storybook과 검토
 

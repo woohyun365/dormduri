@@ -124,6 +124,17 @@ describe('web metadata baseline', () => {
     expect(PUBLIC_ROBOTS_DISALLOW).toContain('/reconsent');
   });
 
+  // A version address answers an old version: crawlers keep to the current page, which stays open.
+  it('keeps crawlers off legal version addresses but not off the current legal pages', () => {
+    const disallow: readonly string[] = PUBLIC_ROBOTS_DISALLOW;
+
+    expect(disallow).toContain('/privacy?version=');
+    expect(disallow).toContain('/terms?version=');
+    for (const page of ['/privacy', '/terms']) {
+      expect(disallow.filter((rule) => page.startsWith(rule))).toEqual([]);
+    }
+  });
+
   it('emits only public static routes in sitemap', () => {
     const sitemap = createSitemap(productionLikeEnv);
     const urls = sitemap.map((entry) => entry.url);

@@ -19,6 +19,10 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
   틀렸다고 답할 때(`AUTH_INVALID_CREDENTIALS`)만 보이고, 점검 화면이나 모르는 code처럼 화면이 알지 못하는 답은 모두 서버 실패
   문장입니다(Owner 2026-12-12). 잠금과 요청 반복 제한은 남은 시간을 함께 보이고 화면 낭독기에는 낱말(`4분 32초`)로
   읽힙니다(`@/screens/ui/model/remainingTime.ts`). 처리 용량 초과는 시간 없이 '잠시 후'라고 합니다.
+- 일시정지·영구정지 계정은 비밀번호가 맞을 때만 서비스가 제한(`AUTH_ACCOUNT_RESTRICTED`와 `restriction`)을 알리고, 화면은 '이용이
+  제한된 계정'과 기간(한국 시각의 끝나는 때·끝이 정해지지 않음·영구 정지), 이의 신청 주소를 같은 실패 상자에 보입니다(AU-R40). 이의
+  주소는 운영 쪽이 로그인 없이 닿는 수단을 정하기 전까지 랜딩·법적 문서와 같은 서비스 외부 문의 원본을 글로 보입니다(Owner
+  2026-12-14). 계약이 아는 `restriction`이 없는 제한 code는 서버 실패 문장입니다.
 - 약관 재동의를 기다리는 사람(AU-R156)은 서비스 대신 재동의 화면 `/reconsent?next=<돌아올 경로>`에 섭니다. 화면은 다시 동의할 문서만
   보이고, 모두 동의하면 `next`로 돌아갑니다. `next`는 로그인 뒤 `next`와 같은 허용 목록을 따르고, 재동의 화면 자신은 그 목록에 있어
   로그인 화면이 재동의 화면으로 돌아올 수 있습니다.
@@ -131,23 +135,24 @@ props로 넘깁니다.
 | `model/frameCopy.ts`                                   | 법적 안내 link, 단계 막대, 로그인 상태 안내와 확인 실패                            |
 | `model/loginCopy.ts`                                   | 로그인 화면 문구                                                                   |
 | `model/loginForm.ts`                                   | 로그인 form 값·칸 오류·결과 상태 type, 칸 검사(`@repo/account-contract` 학교 메일) |
-| `model/loginResult.ts`                                 | BFF 응답과 요청 실패를 결과 상태(일반 실패·잠금·요청 제한·처리 용량·서버·연결)로   |
+| `model/loginResult.ts`                                 | BFF 응답·요청 실패의 결과 상태(실패·잠금·요청 제한·처리 용량·이용 제한·서버·연결)  |
 | `model/loginRedirect.ts`                               | 로그인 뒤 `next` 허용 목록                                                         |
 | `model/loginRouteStatus.ts`                            | 로그인 주소의 `reset=success` 안내                                                 |
 | `model/emailCode.ts`·`emailCodeCopy.ts`                | 학교 이메일 코드 단계의 상태와 문구                                                |
 | `model/signup*.ts`                                     | 가입 단계와 전환, 입력 값 검사, 동의, 가입 요청 변환, 실패 변환, 문구              |
 | `model/campusOptions.ts`                               | 가입의 캠퍼스 선택지                                                               |
 | `model/passwordResetCopy.ts`·`passwordResetFailure.ts` | 비밀번호 찾기의 문구와 실패 변환                                                   |
+| `model/passwordResetFlow.ts`                           | 비밀번호 찾기의 단계와 전환                                                        |
 | `model/reconsent.ts`·`reconsentCopy.ts`                | 재동의 목록의 확인 상태·실패 변환·돌아갈 경로와 문구                               |
 
 그림 면의 문장은 랜딩 첫 화면과 함께 쓰는 [`../ui/model/serviceIntro.ts`](../ui/model/serviceIntro.ts)입니다.
 
 ## 검사
 
-- model unit: `model/*.test.ts`(칸 검사, 결과·실패 변환, 허용 목록, 처리 용량, 가입 단계 전환, 동의 문구와 seed 문서 대조, 재동의 확인
+- model unit: `model/*.test.ts`(칸 검사, 결과·실패 변환, 허용 목록, 처리 용량, 가입·비밀번호 찾기 단계 전환, 동의 문구와 seed 문서 대조, 재동의 확인
   상태와 돌아갈 경로, 모든 문구에 내부 낱말 없음). 남은 시간은 `@/screens/ui/model/remainingTime.test.ts`.
 - component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패·잠금과 낭독·주의 한 줄·요청 반복 제한
-  단추 시간·처리 용량의 잠시 후·입력 유지, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태
+  단추 시간·처리 용량의 잠시 후·입력 유지·이용 제한의 기간과 이의 주소, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태
   확인 실패의 '다시 확인'과 로그아웃 없음, 단계 막대, 가입 단계와 동의, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면, 재동의의 문서
   확인·바뀐 판·로그아웃과 탈퇴 link).
   가입과 비밀번호 찾기의 흐름은 controller의 page test가 실제 단계 화면으로 봅니다.

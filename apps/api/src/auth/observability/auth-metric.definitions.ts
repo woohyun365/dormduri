@@ -68,6 +68,13 @@ export const AUTH_METRIC_DEFINITIONS = [
     'Total protected auth mutation outcomes by bounded operation.',
     ['operation', 'outcome'],
   ),
+  // The product journey counter (D-PO7) is not an Auth operations metric: it leaves synthetic accounts out once the
+  // account is known, and its flow, step and outcome values are the closed list in auth-journey-metrics.service.ts.
+  counter(
+    'api_auth_journey_steps_total',
+    'Total signup, login and password change journey steps of members by bounded flow, step and outcome.',
+    ['flow', 'step', 'outcome'],
+  ),
 ] as const satisfies readonly DomainMetricDefinition[];
 
 function counter(

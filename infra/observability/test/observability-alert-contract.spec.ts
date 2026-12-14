@@ -53,6 +53,7 @@ const authAlertsWithRuleTests = [
 
 const forbiddenLabels = ['email', 'ip', 'requestId', 'sessionId', 'threadId', 'token', 'userId'];
 const trackedPrometheusQueryMetricFamilies = [
+  'api_auth_journey_steps_total',
   'api_auth_login_attempts_total',
   'api_auth_login_password_verify_duration_seconds_bucket',
   'api_auth_login_password_verify_in_flight',
@@ -201,6 +202,27 @@ describe('observability alert contract', () => {
     expect(collectPrometheusQueryMetricFamilies()).toEqual([
       ...trackedPrometheusQueryMetricFamilies,
     ]);
+  });
+
+  // 한 주소가 렌더 경로 요청 한도를 넘기면 ingress가 429로 끝내고 접속 log에 남긴다(D-LC17). 그 429가 10분 동안 이어지면
+  // ingress warning이다. 식이 렌더 경로 429만 세는지는 Alloy fixture 시험이 Loki에서 평가해 본다(alloy-pipeline.mjs).
+  it('routes render path ingress 429 through the Loki ruler as an ingress warning', () => {
+    const rules = readInfraFile('loki/rules/ingress-alerts.yml');
+    expect(alertRuleFileNames()).toContain('loki/rules/ingress-alerts.yml');
+    expect(rules).toMatch(/^\s+- alert: IngressRenderRateLimited$/mu);
+    expect(rules).toMatch(/^\s+for: 10m$/mu);
+    expect(rules).toMatch(/^\s+severity: warning$/mu);
+    expect(rules).toMatch(/^\s+service: ingress$/mu);
+    expect(rules).toMatch(/^\s+runbook: infra\/observability\/runbooks\/ingress-rate-limit\.md$/mu);
+    expect(rules).toContain('{service="ingress"}');
+    expect(rules).toContain('status="429"');
+    // Slack template은 허용 목록 밖 service를 가리므로 ingress가 그 목록에 있어야 경보가 어디서 왔는지 보인다.
+    expect(readInfraFile('alertmanager/templates/slack.tmpl')).toMatch(
+      /dormduri\.slack\.service" \}\}\{\{ if match "\^\([a-z|]*\bingress\b[a-z|]*\)\$"/u,
+    );
+    for (const label of forbiddenLabels) {
+      expect(rules).not.toMatch(new RegExp(`[,{]\\s*${label}\\s*=`));
+    }
   });
 
   it('routes bounded Web BFF failure symptoms through the Loki ruler', () => {

@@ -94,11 +94,6 @@ describe('login answers', () => {
     'an HTML page': '<!doctype html><title>점검 중</title>',
     'a closed path': { status: 'coming-soon' },
     'a failure without a code': { success: false },
-    'a restricted account': {
-      success: false,
-      code: 'AUTH_ACCOUNT_RESTRICTED',
-      restriction: { status: 'BANNED' },
-    },
     'an unknown code': { success: false, code: 'SOMETHING_ELSE' },
     'a service failure with a time': {
       success: false,

@@ -44,6 +44,7 @@ import { RenewSessionCommand } from '../sessions/renew-session.command.js';
 import { RevokeSessionsCommand } from '../sessions/revoke-sessions.command.js';
 import { ListSessionsQuery } from '../sessions/list-sessions.query.js';
 import { RevokeOtherSessionCommand } from '../sessions/revoke-other-session.command.js';
+import { RevokeOtherDevicesCommand } from '../sessions/revoke-other-devices.command.js';
 import { RevokeUserSessionsCommand } from '../sessions/revoke-user-sessions.command.js';
 import { AuthVerificationEligibilityQuery } from '../verification/auth-verification-eligibility.query.js';
 import { AuthVerificationUseCases } from '../verification/auth-verification-use-cases.service.js';
@@ -58,6 +59,7 @@ import { AuthMailEnvelopeReader } from '../mail/auth-mail-envelope-reader.servic
 import { AuthMailEnvelopeWriter } from '../mail/auth-mail-envelope-writer.service.js';
 import { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.service.js';
 import { AuthMailOutboxRepository } from '../mail/auth-mail-outbox.repository.js';
+import { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
 
 export const AUTH_APPLICATION_PROVIDERS: Provider[] = [
   AuthService,
@@ -89,6 +91,7 @@ export const AUTH_SESSION_PROVIDERS: Provider[] = [
   LogoutSessionCommand,
   ListSessionsQuery,
   RevokeOtherSessionCommand,
+  RevokeOtherDevicesCommand,
   RevokeUserSessionsCommand,
 ];
 
@@ -141,6 +144,9 @@ export const AUTH_EMAIL_ADAPTER_PROVIDERS: Provider[] = [
   },
 ];
 
+// The product journey counter (D-PO7): the signal route and the signup, login and password change use cases.
+export const AUTH_JOURNEY_PROVIDERS: Provider[] = [AuthJourneyMetricsService];
+
 export const AUTH_ACCESS_PROVIDERS: Provider[] = [
   AuthenticatedUserGuard,
   {
@@ -161,5 +167,6 @@ export const AUTH_PROVIDERS: Provider[] = [
   ...AUTH_LOGIN_ATTEMPT_PROVIDERS,
   ...AUTH_SECURITY_EVENT_PROVIDERS,
   ...AUTH_EMAIL_ADAPTER_PROVIDERS,
+  ...AUTH_JOURNEY_PROVIDERS,
   ...AUTH_ACCESS_PROVIDERS,
 ];

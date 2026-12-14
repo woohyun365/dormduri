@@ -21,6 +21,7 @@ export type LoginUiStatus =
   | 'locked'
   | 'throttled'
   | 'capacity'
+  | 'restricted'
   | 'network-error'
   | 'server-error';
 
@@ -30,6 +31,8 @@ export interface LoginUiErrorState {
   lockedEmail?: string;
   remainingSeconds?: number;
   retryAfterSeconds?: number;
+  /** A restricted account: until when, that its end is not set, or that it does not end. */
+  period?: string;
 }
 
 export const INITIAL_LOGIN_FORM_VALUES: LoginFormValues = {

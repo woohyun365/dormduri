@@ -9,12 +9,14 @@ import { isKnuAuthEmail, normalizeAuthEmail } from '../domain/auth-email-identit
 import { hasAuthRequestContext, type AuthRequestContext } from '../domain/auth-request-context.js';
 import { AuthVerificationEligibilityQuery } from './auth-verification-eligibility.query.js';
 import { AuthVerificationService } from './auth-verification.service.js';
+import { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
 
 @Injectable()
 export class AuthVerificationUseCases {
   constructor(
     private readonly verificationService: AuthVerificationService,
     private readonly verificationEligibilityQuery: AuthVerificationEligibilityQuery,
+    private readonly journeyMetrics?: AuthJourneyMetricsService,
   ) {}
 
   async sendSignupCode(
@@ -28,11 +30,16 @@ export class AuthVerificationUseCases {
 
     const userExists = await this.verificationEligibilityQuery.signupUserExists(emailNormalized);
 
-    return this.verificationService.maybeSendSignupCode(
+    const result = await this.verificationService.maybeSendSignupCode(
       emailNormalized,
       userExists,
       requestIpOrContext,
     );
+    // The success answer is the same whether a code went out (no account enumeration), so the step counts it.
+    if (result.success) {
+      this.journeyMetrics?.recordSignupStep('code_send');
+    }
+    return result;
   }
 
   async sendResetCode(
@@ -55,10 +62,13 @@ export class AuthVerificationUseCases {
     code: string,
     requestContext: AuthRequestContext = {},
   ): Promise<VerifySignupCodeTransportResponse> {
-    if (!hasAuthRequestContext(requestContext)) {
-      return this.verificationService.verifyEmailCode(email, code);
+    const result = await (hasAuthRequestContext(requestContext)
+      ? this.verificationService.verifyEmailCode(email, code, requestContext)
+      : this.verificationService.verifyEmailCode(email, code));
+    if (result.success) {
+      this.journeyMetrics?.recordSignupStep('code_verify');
     }
-    return this.verificationService.verifyEmailCode(email, code, requestContext);
+    return result;
   }
 
   async verifyResetCode(

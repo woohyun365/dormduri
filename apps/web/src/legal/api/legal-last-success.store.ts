@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { LegalDocumentKind, LegalVersionKey } from '@repo/legal-contract';
 import { getLegalLastSuccessDirectory, webEnvDefaults } from '@/config/env';
@@ -72,16 +72,81 @@ export async function writeLegalLastSuccess<T>(
   checkedAt: Date,
   options: LegalLastSuccessStoreOptions = {},
 ): Promise<void> {
-  const target = filePathOf(key, options);
+  await writeOver(filePathOf(key, options), response, checkedAt);
+}
+
+/** {@link writeLegalLastSuccess} to a path; returns the identity ({@link fileIdentityOf}) of the file it put there. */
+async function writeOver<T>(target: string, response: T, checkedAt: Date): Promise<string | null> {
   const temporary = `${target}.${randomUUID()}.tmp`;
   const body = JSON.stringify({ checkedAt: checkedAt.toISOString(), response });
   try {
     await writeFile(/* turbopackIgnore: true */ temporary, body, { encoding: 'utf8', mode: 0o600 });
+    // Taken before the rename, which keeps the inode, modification time and size: a write to the same name that
+    // finishes in between cannot lend its file to this one.
+    const written = await fileIdentityOf(temporary);
     await rename(/* turbopackIgnore: true */ temporary, target);
+    return written;
   } catch (error) {
     await rm(/* turbopackIgnore: true */ temporary, { force: true }).catch(() => undefined);
     throw error;
   }
+}
+
+/** How long the same response of a request is not written again (D-LC17): the checked time can lag by this much. */
+export const LEGAL_LAST_SUCCESS_REWRITE_INTERVAL_MS = 10_000;
+
+interface LastWrite {
+  readonly digest: string;
+  readonly writtenAtMs: number;
+  /** The file this process wrote ({@link fileIdentityOf}), so a file removed or replaced since is written again. */
+  readonly file: string;
+}
+
+// What this process last wrote to each file name. Names are one per request key (legalLastSuccessFileName), so it stays as
+// small as the names the directory can hold; a file removed or replaced since no longer has the identity kept here.
+const lastWrites = new Map<string, LastWrite>();
+
+function digestOf(response: unknown): string {
+  return createHash('sha256').update(JSON.stringify(response)).digest('hex');
+}
+
+// A write renames a new file over the name, so another write (this process or another) changes the inode and the
+// modification time; a removed file has none.
+async function fileIdentityOf(path: string): Promise<string | null> {
+  try {
+    const { ino, mtimeMs, size } = await stat(/* turbopackIgnore: true */ path);
+    return `${ino}:${mtimeMs}:${size}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps a successful response as {@link writeLegalLastSuccess} does, except that the same response is not written again
+ * within {@link LEGAL_LAST_SUCCESS_REWRITE_INTERVAL_MS} of this process writing it, while that file is still the one it
+ * wrote. A different response, a clock that moved back, or a file removed or replaced since is written at once.
+ */
+export async function keepLegalLastSuccess<T>(
+  key: LegalLastSuccessKey,
+  response: T,
+  checkedAt: Date,
+  options: LegalLastSuccessStoreOptions = {},
+): Promise<void> {
+  const target = filePathOf(key, options);
+  const digest = digestOf(response);
+  const at = checkedAt.getTime();
+  const last = lastWrites.get(target);
+  if (
+    last?.digest === digest &&
+    at >= last.writtenAtMs &&
+    at - last.writtenAtMs < LEGAL_LAST_SUCCESS_REWRITE_INTERVAL_MS
+  ) {
+    if ((await fileIdentityOf(target)) === last.file) {
+      return;
+    }
+  }
+  const file = await writeOver(target, response, checkedAt);
+  if (file !== null) lastWrites.set(target, { digest, writtenAtMs: at, file });
 }
 
 /** The kept response of a request, or null when there is none or it no longer passes the public contract. */

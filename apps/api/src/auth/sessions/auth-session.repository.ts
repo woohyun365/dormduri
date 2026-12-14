@@ -269,6 +269,14 @@ export class AuthSessionRepository {
     });
   }
 
+  /** Ends the member's other active sessions in one statement and keeps the requesting one. */
+  revokeOtherActiveSessionsOfUser(userId: string, keepSessionId: string, databaseNow: Date) {
+    return this.prisma.authSession.updateMany({
+      where: { ...activeSessionWhere(userId, databaseNow), id: { not: keepSessionId } },
+      data: { revokedAt: databaseNow },
+    });
+  }
+
   /** Ends every session of the member that is not ended yet. */
   revokeAllSessionsOfUser(userId: string, revokedAt: Date) {
     return this.prisma.authSession.updateMany({

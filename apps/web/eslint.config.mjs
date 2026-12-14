@@ -362,8 +362,9 @@ const eslintConfig = defineConfig([
   },
 
   // The test-only legal seed path (src/legal/test-support) holds the API seed text for tests, stories and the Playwright
-  // fixture, and the screen layer test-support (src/screens/ui/test-support) holds test checks. Production code never
-  // imports either; no other block sets this rule, so the screen layer blocks that redefine
+  // fixture, the auth test-support (src/auth/test-support) holds the auth mails as the API renders them for the mail
+  // preview stories, and the screen layer test-support (src/screens/ui/test-support) holds test checks. Production code
+  // never imports any of them; no other block sets this rule, so the screen layer blocks that redefine
   // no-restricted-imports do not drop it.
   {
     files: ['src/**/*.{ts,tsx,js,mjs}'],
@@ -372,8 +373,8 @@ const eslintConfig = defineConfig([
       'src/**/__tests__/**',
       'src/**/*.stories.{ts,tsx}',
       'src/**/__stories__/**',
-      'src/auth/stories/**',
       'src/legal/test-support/**',
+      'src/auth/test-support/**',
       `${screensTestSupport}/**`,
       'src/test-setup.ts',
     ],
@@ -388,6 +389,12 @@ const eslintConfig = defineConfig([
               from: './src/legal/test-support',
               message:
                 'src/legal/test-support는 test·story 전용 seed 원본입니다. 제품 code는 공개 열람 API 응답만 씁니다(apps/web/src/legal/README.md).',
+            },
+            {
+              target: './src',
+              from: './src/auth/test-support',
+              message:
+                'src/auth/test-support는 test·story 전용 메일 렌더 결과입니다. 메일은 API가 렌더해 보내고 제품 code는 읽지 않습니다(apps/web/src/auth/README.md).',
             },
             {
               target: './src',
