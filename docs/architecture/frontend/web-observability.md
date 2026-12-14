@@ -12,6 +12,7 @@ Web 운영 관측성은 Landing, Auth, Main에서 발생하는 예상하지 못�
 | Sentry performance | `@sentry/nextjs` tracing                                                     | 요청(page load·navigation·fetch)·FE 동작·BFF 내부 표본 span과 Core Web Vitals                                   | managed Sentry project                    |
 | Local diagnostics  | `observability/operational/**`, `observability/web-vitals/**`                | test·Storybook·local recording/debug                                                                            | memory/console only                       |
 | BFF reliability    | `app/api/_bff/reliability.ts`                                                | operation, outcome, status class, duration, correlation structured log                                          | container stdout → Alloy → Loki → Grafana |
+| Journey signal     | `observability/journey/journey-signal.client.ts`(flow controller만 호출)     | 가입·로그인·비밀번호 변경의 browser 단계 이름(진입·떠남)만, beacon·keepalive 요청, 실패 무시, IP·cookie 없음    | BFF → API counter → Prometheus → Grafana  |
 | Legal last success | `legal/api/legal-document.server.ts`                                         | 마지막 성공본으로 답한 요청·남기지 못한 응답의 structured log(endpoint, kind, 판 key, 확인 시각·쓰기 오류 code) | container stdout → Alloy → Loki → Grafana |
 
 Sentry SDK 직접 import는 `observability/sentry/**`와 Next instrumentation 경계에서만 허용한다. Feature Component와 hook은 provider SDK를 직접 호출하지 않는다. 관측 실패는 화면 상태, navigation, form submit, API mutation 결과를 바꾸지 않는다.
@@ -41,6 +42,7 @@ Stack은 symbolication에 필요한 위치 필드만 유지하고 source context
 - route: `landing`, `login`, `signup`, `password_reset`, `main_home`, `main_roommate`, `main_matching`, `main_chat`, `other`
 - server 요청 span 이름: `POST /api/chat/threads/[id]/leave`처럼 method와 Next.js route template. Template을 모르면 method만 남긴다.
 - BFF 내부 span 이름: `bff.upstream`(API 호출), `bff.session_cookie`(인증 cookie 쓰기·지우기). Attribute는 operation, outcome, status class만 둔다.
+- FE 동작 span: op `ui.action`, 이름 `auth.login.submit`·`auth.signup.submit`·`auth.password_change.submit`. Attribute는 outcome(`success`·`rejected`·`failed`)만 둔다.
 - device: `mobile`, `tablet`, `desktop`
 - environment: `local`, `preview`, `production`
 

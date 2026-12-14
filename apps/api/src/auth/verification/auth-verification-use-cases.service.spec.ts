@@ -96,4 +96,46 @@ describe('AuthVerificationUseCases', () => {
       { requestIp: '127.0.0.1', userAgent: 'jest' },
     );
   });
+
+  describe('product journey counter (D-PO7)', () => {
+    const journeyMetrics = { recordSignupStep: vi.fn() };
+    const journeyUseCases = new AuthVerificationUseCases(
+      verificationService as never,
+      verificationEligibilityQuery as never,
+      journeyMetrics as never,
+    );
+
+    it('가입 code 발송 요청이 성공 응답이면 code 발송 단계를 센다', async () => {
+      verificationEligibilityQuery.signupUserExists.mockResolvedValueOnce(false);
+      verificationService.maybeSendSignupCode.mockResolvedValueOnce({ success: true });
+
+      await journeyUseCases.sendSignupCode('test@kangwon.ac.kr', '127.0.0.1');
+
+      expect(journeyMetrics.recordSignupStep).toHaveBeenCalledTimes(1);
+      expect(journeyMetrics.recordSignupStep).toHaveBeenCalledWith('code_send');
+    });
+
+    it('가입 code 확인이 성공하면 code 확인 단계를 센다', async () => {
+      verificationService.verifyEmailCode.mockResolvedValueOnce({ success: true });
+
+      await journeyUseCases.verifyEmailCode('test@kangwon.ac.kr', '123456');
+
+      expect(journeyMetrics.recordSignupStep).toHaveBeenCalledTimes(1);
+      expect(journeyMetrics.recordSignupStep).toHaveBeenCalledWith('code_verify');
+    });
+
+    it('실패한 가입 code 발송·확인과 비밀번호 재설정 code는 세지 않는다', async () => {
+      await journeyUseCases.sendSignupCode('test@example.com', '127.0.0.1');
+      verificationEligibilityQuery.signupUserExists.mockResolvedValueOnce(false);
+      verificationService.maybeSendSignupCode.mockResolvedValueOnce({ success: false });
+      await journeyUseCases.sendSignupCode('test@kangwon.ac.kr', '127.0.0.1');
+      verificationService.verifyEmailCode.mockResolvedValueOnce({ success: false });
+      await journeyUseCases.verifyEmailCode('test@kangwon.ac.kr', '000000');
+      verificationEligibilityQuery.passwordResetEligible.mockResolvedValueOnce(true);
+      verificationService.maybeSendResetCode.mockResolvedValueOnce({ success: true });
+      await journeyUseCases.sendResetCode('test@kangwon.ac.kr', '127.0.0.1');
+
+      expect(journeyMetrics.recordSignupStep).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -1,13 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
   AUTH_VERIFICATION_GRANT_TTL_SECONDS,
+  type AuthJourneySignalStep,
   type SignupRequest,
   type SignupResponse,
 } from '@repo/account-contract';
 import type { ActiveLegalDocumentsBundleResponse } from '@repo/legal-contract';
 import { useSubmitWait } from '@/auth/hooks';
+import {
+  sendJourneySignal,
+  watchJourneyScreen,
+} from '@/observability/journey/journey-signal.client';
+import { withActionSpan } from '@/observability/sentry/action-span';
 import { isSubmitFailure } from '@/screens/auth';
 import {
   EMPTY_SIGNUP_ACCOUNT,
@@ -24,6 +30,27 @@ import {
 } from '@/screens/auth/signup';
 
 export type SignupFn = (request: SignupRequest) => Promise<SignupResponse>;
+
+type SignupStepId = (typeof initialSignupFlowState)['currentStepId'];
+type JourneyStepSignals = Readonly<{ entered: AuthJourneySignalStep; left: AuthJourneySignalStep }>;
+
+// The signup steps the journey counts in the browser, by the step id the flow keeps (D-PO7): reaching a step and
+// leaving the page from it. Moving to another step is not leaving, and the finished signup is the API's to count.
+const JOURNEY_SIGNALS: Readonly<Partial<Record<SignupStepId, JourneyStepSignals>>> = {
+  EMAIL_VERIFICATION: {
+    entered: 'signup_email_verification_entered',
+    left: 'signup_email_verification_left',
+  },
+  LEGAL_CONSENT: { entered: 'signup_legal_consent_entered', left: 'signup_legal_consent_left' },
+  ACCOUNT_CREDENTIALS: {
+    entered: 'signup_account_credentials_entered',
+    left: 'signup_account_credentials_left',
+  },
+  ACADEMIC_IDENTITY: {
+    entered: 'signup_academic_identity_entered',
+    left: 'signup_academic_identity_left',
+  },
+};
 
 /** The filled account data as a request; null when the school step left something open. */
 function requestOf(
@@ -50,7 +77,17 @@ function requestOf(
  * account data and where the member stands (`signupFlowReducer`). Nothing of it leaves the page's memory before the
  * submit. `signup` sends it.
  */
-export function useSignupFlow({ signup }: { signup: SignupFn }) {
+export function useSignupFlow({
+  signup,
+  watchJourney = false,
+}: {
+  signup: SignupFn;
+  /**
+   * Whether the journey watches the page: the page says so once its session check finds a visitor who is not signed
+   * in. A signed-in member only passes through on the way to the arrival screen.
+   */
+  watchJourney?: boolean;
+}) {
   const [state, dispatch] = useReducer(signupFlowReducer, initialSignupFlowState);
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState<SignupConsent>(EMPTY_SIGNUP_CONSENT);
@@ -64,6 +101,23 @@ export function useSignupFlow({ signup }: { signup: SignupFn }) {
   }, []);
 
   const isSubmitting = state.submitStatus === 'submitting';
+
+  // The step the journey last heard of. The page's watch reads it when the member leaves.
+  const journeyStepRef = useRef<SignupStepId>(state.currentStepId);
+  useEffect(() => {
+    if (journeyStepRef.current === state.currentStepId) return;
+    journeyStepRef.current = state.currentStepId;
+    if (!watchJourney) return;
+    const signals = JOURNEY_SIGNALS[state.currentStepId];
+    if (signals) sendJourneySignal(signals.entered);
+  }, [state.currentStepId, watchJourney]);
+  useEffect(() => {
+    if (!watchJourney) return undefined;
+    return watchJourneyScreen({
+      entered: () => JOURNEY_SIGNALS[journeyStepRef.current]?.entered ?? null,
+      left: () => JOURNEY_SIGNALS[journeyStepRef.current]?.left ?? null,
+    });
+  }, [watchJourney]);
 
   // The proof of the address has its own lifetime, so signup goes back to the first step when it ends instead of
   // failing at the submit. A page that comes back from the background may have missed its timer. A signup on its way
@@ -112,7 +166,11 @@ export function useSignupFlow({ signup }: { signup: SignupFn }) {
     dispatch({ type: 'SUBMIT_STARTED' });
     let failure: SignupFailure;
     try {
-      const result = await signup(request);
+      const result = await withActionSpan(
+        'auth.signup.submit',
+        () => signup(request),
+        (answer) => (answer.success ? 'success' : 'rejected'),
+      );
       if (result.success) {
         dispatch({ type: 'SUBMIT_SUCCEEDED' });
         return null;
