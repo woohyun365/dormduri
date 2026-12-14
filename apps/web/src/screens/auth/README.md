@@ -142,13 +142,14 @@ props로 넘깁니다.
 | `model/signup*.ts`                                     | 가입 단계와 전환, 입력 값 검사, 동의, 가입 요청 변환, 실패 변환, 문구              |
 | `model/campusOptions.ts`                               | 가입의 캠퍼스 선택지                                                               |
 | `model/passwordResetCopy.ts`·`passwordResetFailure.ts` | 비밀번호 찾기의 문구와 실패 변환                                                   |
+| `model/passwordResetFlow.ts`                           | 비밀번호 찾기의 단계와 전환                                                        |
 | `model/reconsent.ts`·`reconsentCopy.ts`                | 재동의 목록의 확인 상태·실패 변환·돌아갈 경로와 문구                               |
 
 그림 면의 문장은 랜딩 첫 화면과 함께 쓰는 [`../ui/model/serviceIntro.ts`](../ui/model/serviceIntro.ts)입니다.
 
 ## 검사
 
-- model unit: `model/*.test.ts`(칸 검사, 결과·실패 변환, 허용 목록, 처리 용량, 가입 단계 전환, 동의 문구와 seed 문서 대조, 재동의 확인
+- model unit: `model/*.test.ts`(칸 검사, 결과·실패 변환, 허용 목록, 처리 용량, 가입·비밀번호 찾기 단계 전환, 동의 문구와 seed 문서 대조, 재동의 확인
   상태와 돌아갈 경로, 모든 문구에 내부 낱말 없음). 남은 시간은 `@/screens/ui/model/remainingTime.test.ts`.
 - component: `components/*.test.tsx`(로그인 화면의 칸 속성·focus·실패·잠금과 낭독·주의 한 줄·요청 반복 제한
   단추 시간·처리 용량의 잠시 후·입력 유지·이용 제한의 기간과 이의 주소, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태

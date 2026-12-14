@@ -5,3 +5,4 @@ export { PasswordResetEmailStep } from './components/passwordReset/PasswordReset
 export { PasswordResetFrame } from './components/passwordReset/PasswordResetFrame';
 export type { NewPasswordField } from '@/screens/ui/form';
 export { mapPasswordResetFailure, type PasswordResetFailure } from './model/passwordResetFailure';
+export { initialPasswordResetFlowState, passwordResetFlowReducer } from './model/passwordResetFlow';

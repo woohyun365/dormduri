@@ -1,8 +1,8 @@
 # Web password reset
 
-`apps/web/src/auth/flows/password-reset`은 공개 비밀번호 찾기의 controller입니다. 로그인한 사람의 redirect, 단계 전환과 인증 만료,
-입력 값 보관, BFF 호출을 소유하고, 화면과 문구, 실패 변환 같은 순수 규칙은 [`@/screens/auth`](../../../screens/auth/README.md)가
-소유합니다. 코드 발급과 메일 발송, 비밀번호 변경과 session 종료는 API가, 인증 증명 cookie는 BFF가 소유합니다. 로그인한 사람의 비밀번호
+`apps/web/src/auth/flows/password-reset`은 공개 비밀번호 찾기의 controller입니다. 로그인한 사람의 redirect, 단계 상태를 들고 시각을
+넘기는 일과 인증 만료, BFF 호출을 소유하고, 화면과 문구, 단계와 전환·실패 변환 같은 순수 규칙은
+[`@/screens/auth`](../../../screens/auth/README.md)가 소유합니다. 코드 발급과 메일 발송, 비밀번호 변경과 session 종료는 API가, 인증 증명 cookie는 BFF가 소유합니다. 로그인한 사람의 비밀번호
 변경은 이 흐름이 아닙니다.
 
 ## 흐름
@@ -41,7 +41,7 @@ API 실패는 문구가 아니라 error code로 나눕니다(`@/screens/auth` `m
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `PasswordResetPageClient.tsx`                                 | 로그인한 사람의 redirect, 지금 단계 고르기                                             |
 | `steps/EmailStep.tsx`, `steps/PasswordStep.tsx`               | 단계마다 화면 하나에 상태와 동작을 잇는 component. 새 비밀번호는 `PasswordStep`만 가짐 |
-| `hooks/usePasswordResetFlow.ts`                               | 단계와 이메일, 인증이 끝나는 시각                                                      |
+| `hooks/usePasswordResetFlow.ts`                               | 단계 reducer(`@/screens/auth` `passwordResetFlowReducer`)를 돌리고 인증 시각을 넘김    |
 | `../../hooks/useEmailCode.ts`, `../../hooks/useSubmitWait.ts` | 코드의 요청·재전송 대기·확인, 제출 실패의 대기 시간. 가입과 함께 씀                    |
 
 ## BFF
