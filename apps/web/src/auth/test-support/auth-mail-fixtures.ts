@@ -2,7 +2,10 @@
 // auth mails as the API renders them. The API keeps one JSON file per mail (subject, HTML and text part) in
 // apps/api/src/auth/mail/__fixtures__ and its spec test/operations/auth-mail/auth-mail-render-fixtures.spec.ts keeps
 // them equal to renderAuthMail, so the mail preview stories draw what a mail app gets without a Web renderer of their
-// own. A fixture change alone selects the Web unit test and Storybook targets (nx.json webAuthMailFixtures).
+// own. A fixture change alone selects the Web unit test, typecheck, lint and Storybook targets (nx.json
+// webAuthMailFixtures). The product type program that next build checks leaves test-support out
+// (tsconfig.product.json), so the Web image builds from apps/web and its workspace packages without apps/api
+// (test/contracts/web-image-type-program.test.mjs).
 import legalRevisionNotice from '../../../../api/src/auth/mail/__fixtures__/legal-revision-notice.json';
 import passwordChanged from '../../../../api/src/auth/mail/__fixtures__/password-changed.json';
 import passwordResetVerification from '../../../../api/src/auth/mail/__fixtures__/password-reset-verification.json';

@@ -20,8 +20,8 @@ describe('rendered auth mail fixtures', () => {
     expect(mail).toEqual(
       JSON.parse(readFileSync(fileURLToPath(new URL(`${name}.json`, FIXTURES)), 'utf8')),
     );
-    expect(mail.subject).not.toBe('');
-    expect(mail.text).not.toBe('');
+    expect(mail.subject).toEqual(expect.stringMatching(/\S/u));
+    expect(mail.text).toEqual(expect.stringMatching(/\S/u));
     expect(mail.html.startsWith('<!DOCTYPE html>')).toBe(true);
   });
 });

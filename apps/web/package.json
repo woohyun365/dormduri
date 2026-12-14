@@ -108,6 +108,20 @@
           }
         ]
       },
+      "ci:typecheck": {
+        "inputs": [
+          "default",
+          "^production",
+          "webAuthMailFixtures",
+          "typescriptConfig",
+          {
+            "externalDependencies": [
+              "nx",
+              "typescript"
+            ]
+          }
+        ]
+      },
       "ci:test:contracts": {
         "inputs": [
           "default",
@@ -180,6 +194,7 @@
         "inputs": [
           "default",
           "^production",
+          "webAuthMailFixtures",
           "lintConfig",
           "typescriptConfig",
           {

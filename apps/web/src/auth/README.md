@@ -75,8 +75,9 @@ Private implementation areas should not be deep-imported by non-auth features:
 - `@/auth/flows/*/hooks/*`
 
 External browser consumers use public facades instead of deep private paths.
-The screen layer (`src/screens/**`) never imports `@/auth`: the controller hands it state as props (screens lint).
-`@/auth/test-support` is for tests and stories only (see [Test support](#test-support)).
+The screen layer's product files (`src/screens/**` without its tests and stories) never import `@/auth`: the
+controller hands them state as props (screens lint). Tests and stories, there too, may import `@/auth/test-support`,
+which is for tests and stories only (see [Test support](#test-support)).
 Only App Router auth route adapters (`app/api/auth/**/route.ts`) import the auth BFF, and only through the facade
 `@/app/api/_bff/auth`, never a file under it; auth UI code and other routes never import it.
 The shared upstream core `sendBffUpstreamRequest` (`app/api/_bff/forward.ts`) is called only by the generic forward
@@ -135,7 +136,11 @@ the sole renewal/cleanup owner. Requests with no auth material redirect before p
 
 - 이 파일의 이름 목록과 내용이 API fixture 디렉터리와 같은지는 `test-support/auth-mail-fixtures.test.ts`가 본다. 새 메일은 API
   fixture와 이 파일의 항목을 함께 더한다.
-- fixture가 바뀌면 Web test와 Storybook target이 함께 돈다(`nx.json` `webAuthMailFixtures`).
+- fixture가 바뀌면 Web test·typecheck·lint와 Storybook target이 함께 돈다(`nx.json` `webAuthMailFixtures`). reader가 fixture를
+  type 있는 module로 읽어 모양을 검사하기 때문이다.
+- 제품 형식 검사 program(`tsconfig.product.json`, `next build`가 검사)은 `test-support/`를 뺀다. Web image build 단계에는
+  `apps/web`과 workspace package만 있어 `apps/api` fixture가 없다. 그 program이 build context 밖 파일을 읽지 않는지는
+  `test/contracts/web-image-type-program.test.mjs`가 본다.
 
 ## Security and accessibility invariants
 

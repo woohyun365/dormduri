@@ -476,8 +476,17 @@ test('the legal seed files the Web test-only seed source imports select the Web 
 
 // The mail preview stories and their Web unit test read the auth mails as the API renders them through
 // apps/web/src/auth/test-support/auth-mail-fixtures.ts, so a fixture change alone (a render change, or a mail the API
-// starts rendering) also runs the Web unit test and Storybook targets, and the renderer alone does not. This test reads
-// the reader's imports, so a change to the reader also runs the repository policy target that holds it.
+// starts rendering) also runs the Web unit test and Storybook targets, and the renderer alone does not. The reader
+// imports the fixtures as typed modules and checks their shape, so the Web typecheck and typed lint read them too and
+// run on a fixture change alone. This test reads the reader's imports, so a change to the reader also runs the
+// repository policy target that holds it.
+const WEB_MAIL_FIXTURE_TASKS = [
+  'web:ci:test',
+  'web:ci:typecheck',
+  'web:ci:lint',
+  ...WEB_STORYBOOK_TASKS,
+];
+
 test('the rendered auth mail fixtures the Web test-only reader imports select the Web targets with the API targets', () => {
   const readerPath = 'apps/web/src/auth/test-support/auth-mail-fixtures.ts';
   const fixtureDirectory = 'apps/api/src/auth/mail/__fixtures__/';
@@ -495,12 +504,12 @@ test('the rendered auth mail fixtures the Web test-only reader imports select th
   for (const path of imported) {
     assert.ok(path.startsWith(fixtureDirectory), `${path} is outside ${fixtureDirectory}`);
     assert.ok(tracked.has(path), `${path} is not tracked`);
-    for (const task of ['web:ci:test', 'api:ci:test:unit', ...WEB_STORYBOOK_TASKS])
+    for (const task of ['api:ci:test:unit', ...WEB_MAIL_FIXTURE_TASKS])
       assert.ok(tasksOf(path).has(task), `${path}: ${task}`);
   }
   const renderer = 'apps/api/src/auth/mail/auth-mail-render.ts';
   assert.ok(tracked.has(renderer), `${renderer} is not tracked`);
-  for (const task of ['web:ci:test', ...WEB_STORYBOOK_TASKS])
+  for (const task of WEB_MAIL_FIXTURE_TASKS)
     assert.equal(tasksOf(renderer).has(task), false, `${renderer}: ${task}`);
   for (const task of ['web:ci:test', REPO_POLICY_TASK, ...WEB_STORYBOOK_TASKS])
     assert.ok(tasksOf(readerPath).has(task), `${readerPath}: ${task}`);
