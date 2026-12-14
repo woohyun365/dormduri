@@ -3,6 +3,7 @@ import { paletteRootProps, type AuthPalette } from '@/screens/ui/form/authRoot';
 import { LogoBar } from '@/screens/ui/frame/LogoBar';
 import { moveInPicture } from '@/screens/ui/frame/moveInPicture';
 import { PictureCard, pictureCardPage } from '@/screens/ui/frame/PictureCard';
+import { pageBackdrop } from '@/screens/ui/frame/pageBackdrop';
 import { notFoundCopy } from './model/notFoundCopy';
 
 // The screen for an address this site does not have (app/not-found.tsx): the logo home on top, then in the
@@ -20,7 +21,7 @@ import { notFoundCopy } from './model/notFoundCopy';
 export function NotFoundScreen({ palette = 'auto' }: { palette?: AuthPalette } = {}) {
   const { className, ...root } = paletteRootProps(palette);
   return (
-    <div {...root} className={`${className} flex min-h-screen flex-col`}>
+    <div {...root} className={`${className} ${pageBackdrop} flex min-h-svh flex-col`}>
       <LogoBar logo={<BrandLogo />} />
       <main className={pictureCardPage}>
         <PictureCard picture={moveInPicture()}>

@@ -19,6 +19,9 @@
   카드 면에 제목과 문장마다 줄을 바꾼 안내를 둡니다(Owner 2026-12-12 예외 화면 요청 "Arrival 처럼 더 디자인을 다듬기를 원해", 도착 화면과 같은
   구조·그림). 페이지와 카드는 OS 색 설정을 따르고(`data-palette="auto"`, `@/screens/ui/form/authRoot`의 `paletteRootProps`) 그림
   액자만 두 판 모두 dark입니다. 글꼴은 본문 글꼴 그대로입니다(Owner 2026-12-09).
+- root는 [화면 root와 큰 창](../README.md#화면-root와-큰-창)을 따릅니다. 높이는 `min-h-svh`이고, page 밖(당겨 넘긴 자리, 휴대폰
+  브라우저 막대 뒤)은 root의 `::before` 고정 층(`@/screens/ui/frame/pageBackdrop`)이 root 배경으로 칠합니다. client code가 없으므로
+  `DocumentBackground`를 쓰지 않습니다.
 - 문구는 해요체입니다(`model/notFoundCopy.ts`, [fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)). test는
   문구를 글자로 고정하지 않고 이 상수를 가져옵니다.
 
@@ -37,4 +40,5 @@ Owner 2026-12-12 결정으로 빠졌습니다. client 부품을 더하려면 모
 - e2e `apps/web/e2e/not-found.spec.ts`: 404 응답, 탭 제목, 제목, `noindex`, 로고 홈 link, 카드에 link·단추 없음.
 - route test `apps/web/src/app/not-found.test.ts`: route 파일이 공개 entry만 import하고 이 화면만 그림
   ([fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
-- Storybook `Exception/Page/Not Found`(dark·light·auto, 다른 예외 화면과 함께): 렌더·axe.
+- Storybook `Exception/Page/Not Found`(dark·light·auto, 다른 예외 화면과 함께): 렌더·axe, page 밖 배경 층의 계산 style
+  (`apps/web/e2e/storybook/exception.storybook.ts`, dark·light).
