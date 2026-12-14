@@ -226,6 +226,24 @@ row(
 );
 row(
   AuthController,
+  'verifyChangePasswordCode',
+  'post',
+  '/auth/verify-change-password-code',
+  AuthService,
+  [actor, '123456', authContext],
+  { body: { code: ' 123456 ' }, status: 200 },
+);
+row(
+  AuthController,
+  'changePasswordWithEmailCode',
+  'post',
+  '/auth/change-password/email-code',
+  AuthService,
+  [actor, 'grant-1', 'New12345', authContext],
+  { body: { newPassword: 'New12345' }, status: 200 },
+);
+row(
+  AuthController,
   'renewSession',
   'post',
   '/auth/renew-session',

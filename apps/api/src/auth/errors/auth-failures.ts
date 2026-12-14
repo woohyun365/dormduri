@@ -1,5 +1,6 @@
 import {
   AUTH_ACCOUNT_RESTRICTED_CODE,
+  AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE,
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
   AUTH_RESET_RESTART_REQUIRED_CODE,
   type GenericErrorResponse,
@@ -221,6 +222,13 @@ export const authFailures = {
     return createFailure('AUTH_REAUTHENTICATION_REQUIRED', '다시 로그인한 뒤 시도해주세요.', {
       userActionable: true,
     });
+  },
+
+  changePasswordRestartRequired() {
+    return createFailure(
+      AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE,
+      '이메일 인증을 처음부터 다시 진행해주세요.',
+    );
   },
 
   changePasswordThrottled(retryAfterSeconds: number) {

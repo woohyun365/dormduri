@@ -26,4 +26,17 @@ export class AuthVerificationEligibilityQuery {
 
     return user && !user.deletedAt && user.emailVerifiedAt ? user.id : null;
   }
+
+  /**
+   * The address a signed-in member's change code goes to: their own verified address, only while the account is not
+   * withdrawn. The session never names another address.
+   */
+  async findChangePasswordEmail(userId: string): Promise<string | null> {
+    const user = await this.prisma.userAccount.findUnique({
+      where: { id: userId },
+      select: { emailNormalized: true, deletedAt: true, emailVerifiedAt: true },
+    });
+
+    return user && !user.deletedAt && user.emailVerifiedAt ? user.emailNormalized : null;
+  }
 }

@@ -10,10 +10,15 @@ import {
 import { renderAuthMail } from './auth-mail-render.js';
 
 const CODE = '482913';
-const verificationKinds = ['SIGNUP_VERIFICATION', 'PASSWORD_RESET_VERIFICATION'] as const;
+const verificationKinds = [
+  'SIGNUP_VERIFICATION',
+  'PASSWORD_RESET_VERIFICATION',
+  'PASSWORD_CHANGE_VERIFICATION',
+] as const;
 const authMailInputs: AuthMailInput[] = [
   { kind: 'SIGNUP_VERIFICATION', code: CODE, expiresInSeconds: 600 },
   { kind: 'PASSWORD_RESET_VERIFICATION', code: CODE, expiresInSeconds: 600 },
+  { kind: 'PASSWORD_CHANGE_VERIFICATION', code: CODE, expiresInSeconds: 600 },
   { kind: 'PASSWORD_CHANGED' },
 ];
 const revisionNotice = {
@@ -47,9 +52,44 @@ describe('renderAuthMail', () => {
       expect(mail.html).toContain('만료 시간: 10분');
       expect(mail.text).toContain(`인증 코드: ${CODE}`);
       expect(mail.text).toContain('만료 시간: 10분');
-      expect(mail.text).toContain('본인이 요청하지 않았다면 이 메일을 무시해 주세요.');
     },
   );
+
+  // The confirmed words of each code mail (the change mail's are in AU-R157): subject line, title, first line and the
+  // safety line, in the HTML and the text part alike.
+  it.each([
+    [
+      'SIGNUP_VERIFICATION',
+      '[돔두리] 이메일 인증 코드',
+      '이메일 인증 코드',
+      '돔두리 이메일 인증 코드입니다.',
+      '본인이 요청하지 않았다면 이 메일을 무시해 주세요.',
+    ],
+    [
+      'PASSWORD_RESET_VERIFICATION',
+      '[돔두리] 비밀번호 재설정 인증 코드',
+      '비밀번호 재설정 인증 코드',
+      '돔두리 비밀번호 재설정 인증 코드입니다.',
+      '본인이 요청하지 않았다면 이 메일을 무시해 주세요.',
+    ],
+    [
+      'PASSWORD_CHANGE_VERIFICATION',
+      '[돔두리] 비밀번호 변경 인증 코드',
+      '비밀번호 변경 인증 코드',
+      '돔두리 비밀번호 변경 인증 코드입니다.',
+      '본인이 요청하지 않았다면 다른 사람이 계정에 로그인했을 수 있어요. 로그인한 기기를 확인하고 비밀번호를 바꿔 주세요.',
+    ],
+  ] as const)('%s carries its confirmed words', (kind, subject, title, lead, safety) => {
+    const mail = renderAuthMail({ kind, code: CODE, expiresInSeconds: 600 });
+
+    expect(mail.subject).toBe(subject);
+    expect(mail.html).toContain(`>${title}</p>`);
+    expect(mail.html).toContain(`>${lead}</p>`);
+    expect(mail.html).toContain(`>${safety}</p>`);
+    expect(mail.text.startsWith(`${lead}\n`)).toBe(true);
+    expect(mail.text).toContain(safety);
+    expect(preheaderOf(mail.html)).toBe(`${lead} 만료 시간: 10분`);
+  });
 
   it.each(verificationKinds)('%s keeps the code out of the subject and preview line', (kind) => {
     const mail = renderAuthMail({ kind, code: CODE, expiresInSeconds: 600 });

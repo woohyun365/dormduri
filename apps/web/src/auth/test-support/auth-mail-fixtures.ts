@@ -7,6 +7,7 @@
 // (tsconfig.product.json), so the Web image builds from apps/web and its workspace packages without apps/api
 // (test/architecture/web-image-type-program.spec.ts).
 import legalRevisionNotice from '../../../../api/src/auth/mail/__fixtures__/legal-revision-notice.json';
+import passwordChangeVerification from '../../../../api/src/auth/mail/__fixtures__/password-change-verification.json';
 import passwordChanged from '../../../../api/src/auth/mail/__fixtures__/password-changed.json';
 import passwordResetVerification from '../../../../api/src/auth/mail/__fixtures__/password-reset-verification.json';
 import signupVerification from '../../../../api/src/auth/mail/__fixtures__/signup-verification.json';
@@ -21,6 +22,7 @@ export interface RenderedAuthMail {
 export const AUTH_MAIL_FIXTURES = {
   'signup-verification': signupVerification,
   'password-reset-verification': passwordResetVerification,
+  'password-change-verification': passwordChangeVerification,
   'password-changed': passwordChanged,
   'legal-revision-notice': legalRevisionNotice,
 } as const satisfies Record<string, RenderedAuthMail>;

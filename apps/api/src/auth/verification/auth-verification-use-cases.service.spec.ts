@@ -7,11 +7,14 @@ describe('AuthVerificationUseCases', () => {
     maybeSendResetCode: vi.fn(),
     verifyEmailCode: vi.fn(),
     verifyResetCode: vi.fn(),
+    maybeSendChangePasswordCode: vi.fn(),
+    verifyChangePasswordCode: vi.fn(),
   };
   const verificationEligibilityQuery = {
     signupUserExists: vi.fn(),
     passwordResetEligible: vi.fn(),
     findPasswordResetEligibleUserId: vi.fn(),
+    findChangePasswordEmail: vi.fn(),
   };
   const useCases = new AuthVerificationUseCases(
     verificationService as never,
@@ -97,8 +100,72 @@ describe('AuthVerificationUseCases', () => {
     );
   });
 
+  describe('email-code password change (AU-R157)', () => {
+    const member = { id: 'user-1', accountKind: 'MEMBER' } as never;
+    const context = { requestIp: '127.0.0.1', userAgent: 'vitest' };
+
+    it('변경 code는 session 계정의 확인된 주소로만 보낸다', async () => {
+      verificationEligibilityQuery.findChangePasswordEmail.mockResolvedValueOnce(
+        'member@kangwon.ac.kr',
+      );
+      verificationService.maybeSendChangePasswordCode.mockResolvedValueOnce({ success: true });
+
+      await expect(useCases.sendChangePasswordCode(member, context)).resolves.toEqual({
+        success: true,
+      });
+
+      expect(verificationEligibilityQuery.findChangePasswordEmail).toHaveBeenCalledWith('user-1');
+      expect(verificationService.maybeSendChangePasswordCode).toHaveBeenCalledWith(
+        'member@kangwon.ac.kr',
+        context,
+      );
+    });
+
+    it('쓸 주소가 없는 session은 code 없이 다시 로그인하게 한다', async () => {
+      verificationEligibilityQuery.findChangePasswordEmail.mockResolvedValueOnce(null);
+
+      await expect(useCases.sendChangePasswordCode(member, context)).resolves.toMatchObject({
+        success: false,
+        code: 'AUTH_REAUTHENTICATION_REQUIRED',
+      });
+      expect(verificationService.maybeSendChangePasswordCode).not.toHaveBeenCalled();
+    });
+
+    it('변경 code 확인은 session 계정 id를 grant 대상으로 넘긴다', async () => {
+      verificationEligibilityQuery.findChangePasswordEmail.mockResolvedValueOnce(
+        'member@kangwon.ac.kr',
+      );
+      verificationService.verifyChangePasswordCode.mockResolvedValueOnce({
+        success: true,
+        changePasswordGrant: 'grant-1',
+        grantExpiresInSeconds: 900,
+      });
+
+      await expect(useCases.verifyChangePasswordCode(member, '123456', context)).resolves.toEqual({
+        success: true,
+        changePasswordGrant: 'grant-1',
+        grantExpiresInSeconds: 900,
+      });
+      expect(verificationService.verifyChangePasswordCode).toHaveBeenCalledWith(
+        'member@kangwon.ac.kr',
+        '123456',
+        'user-1',
+        context,
+      );
+    });
+
+    it('쓸 주소가 없는 session의 code 확인은 중립 invalid-code로 닫는다', async () => {
+      verificationEligibilityQuery.findChangePasswordEmail.mockResolvedValueOnce(null);
+
+      await expect(
+        useCases.verifyChangePasswordCode(member, '123456', context),
+      ).resolves.toMatchObject({ success: false, code: 'AUTH_VERIFICATION_CODE_INVALID' });
+      expect(verificationService.verifyChangePasswordCode).not.toHaveBeenCalled();
+    });
+  });
+
   describe('product journey counter (D-PO7)', () => {
-    const journeyMetrics = { recordSignupStep: vi.fn() };
+    const journeyMetrics = { recordSignupStep: vi.fn(), recordPasswordChangeStep: vi.fn() };
     const journeyUseCases = new AuthVerificationUseCases(
       verificationService as never,
       verificationEligibilityQuery as never,
@@ -136,6 +203,43 @@ describe('AuthVerificationUseCases', () => {
       await journeyUseCases.sendResetCode('test@kangwon.ac.kr', '127.0.0.1');
 
       expect(journeyMetrics.recordSignupStep).not.toHaveBeenCalled();
+    });
+
+    it('비밀번호 변경 code 발송·확인이 성공하면 변경 여정의 두 단계를 계정 종류와 센다', async () => {
+      const member = { id: 'user-1', accountKind: 'MEMBER' } as never;
+      verificationEligibilityQuery.findChangePasswordEmail.mockResolvedValue(
+        'member@kangwon.ac.kr',
+      );
+      verificationService.maybeSendChangePasswordCode.mockResolvedValueOnce({ success: true });
+      verificationService.verifyChangePasswordCode.mockResolvedValueOnce({
+        success: true,
+        changePasswordGrant: 'grant-1',
+        grantExpiresInSeconds: 900,
+      });
+
+      await journeyUseCases.sendChangePasswordCode(member);
+      await journeyUseCases.verifyChangePasswordCode(member, '123456');
+
+      expect(journeyMetrics.recordPasswordChangeStep.mock.calls).toEqual([
+        ['code_send', 'MEMBER'],
+        ['code_verify', 'MEMBER'],
+      ]);
+      expect(journeyMetrics.recordSignupStep).not.toHaveBeenCalled();
+    });
+
+    it('실패한 비밀번호 변경 code 발송·확인은 세지 않는다', async () => {
+      const member = { id: 'user-1', accountKind: 'MEMBER' } as never;
+      verificationEligibilityQuery.findChangePasswordEmail.mockResolvedValueOnce(null);
+      await journeyUseCases.sendChangePasswordCode(member);
+      verificationEligibilityQuery.findChangePasswordEmail.mockResolvedValue(
+        'member@kangwon.ac.kr',
+      );
+      verificationService.maybeSendChangePasswordCode.mockResolvedValueOnce({ success: false });
+      await journeyUseCases.sendChangePasswordCode(member);
+      verificationService.verifyChangePasswordCode.mockResolvedValueOnce({ success: false });
+      await journeyUseCases.verifyChangePasswordCode(member, '000000');
+
+      expect(journeyMetrics.recordPasswordChangeStep).not.toHaveBeenCalled();
     });
   });
 });
