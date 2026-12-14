@@ -59,6 +59,7 @@ import { AuthMailEnvelopeReader } from '../mail/auth-mail-envelope-reader.servic
 import { AuthMailEnvelopeWriter } from '../mail/auth-mail-envelope-writer.service.js';
 import { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.service.js';
 import { AuthMailOutboxRepository } from '../mail/auth-mail-outbox.repository.js';
+import { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
 
 export const AUTH_APPLICATION_PROVIDERS: Provider[] = [
   AuthService,
@@ -143,6 +144,9 @@ export const AUTH_EMAIL_ADAPTER_PROVIDERS: Provider[] = [
   },
 ];
 
+// The product journey counter (D-PO7): the signal route and the signup, login and password change use cases.
+export const AUTH_JOURNEY_PROVIDERS: Provider[] = [AuthJourneyMetricsService];
+
 export const AUTH_ACCESS_PROVIDERS: Provider[] = [
   AuthenticatedUserGuard,
   {
@@ -163,5 +167,6 @@ export const AUTH_PROVIDERS: Provider[] = [
   ...AUTH_LOGIN_ATTEMPT_PROVIDERS,
   ...AUTH_SECURITY_EVENT_PROVIDERS,
   ...AUTH_EMAIL_ADAPTER_PROVIDERS,
+  ...AUTH_JOURNEY_PROVIDERS,
   ...AUTH_ACCESS_PROVIDERS,
 ];

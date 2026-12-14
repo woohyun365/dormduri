@@ -22,6 +22,7 @@ const requiredFiles = [
   'alertmanager/alertmanager.yml.template',
   'grafana/provisioning/datasources/datasources.yml',
   'grafana/provisioning/dashboards/dashboards.yml',
+  'grafana/dashboards/account-journey.json',
   'grafana/dashboards/api-overview.json',
   'grafana/dashboards/realtime-auth-retention.json',
   'grafana/dashboards/web-bff-reliability.json',
@@ -51,6 +52,7 @@ describe('observability stack', () => {
     expect(datasources).toContain('uid: prometheus');
     expect(datasources).toContain('uid: loki');
     expect(readDashboardFiles().map((file) => file.path)).toEqual([
+      'grafana/dashboards/account-journey.json',
       'grafana/dashboards/api-overview.json',
       'grafana/dashboards/realtime-auth-retention.json',
       'grafana/dashboards/web-bff-reliability.json',
@@ -97,6 +99,47 @@ describe('observability stack', () => {
     expect(dashboard).toContain('quantile_over_time(0.50');
     expect(dashboard).toContain('quantile_over_time(0.95');
     expect(dashboard).toContain('quantile_over_time(0.99');
+  });
+
+  it('keeps the account journey dashboard on the product journey counter and its closed labels', () => {
+    const file = readDashboardFiles().find(
+      (candidate) => candidate.path === 'grafana/dashboards/account-journey.json',
+    );
+    expect(file).toBeDefined();
+    const dashboard = file?.parsed as {
+      uid?: string;
+      editable?: boolean;
+      timezone?: string;
+      panels?: { targets?: { expr?: string }[] }[];
+    };
+    expect(dashboard.uid).toBe('dormduri-account-journey');
+    expect(dashboard.editable).toBe(false);
+    expect(dashboard.timezone).toBe('Asia/Seoul');
+    const expressions = (dashboard.panels ?? []).flatMap((panel) =>
+      (panel.targets ?? []).map((target) => target.expr ?? ''),
+    );
+    expect(expressions.length).toBeGreaterThan(0);
+    for (const expression of expressions) {
+      // The product journey counter only: the Auth operations metrics also count synthetic accounts (D-PO7).
+      expect(expression.match(/api_[a-z0-9_]+/g)).toEqual(
+        expect.arrayContaining(['api_auth_journey_steps_total']),
+      );
+      expect(new Set(expression.match(/api_[a-z0-9_]+/g))).toEqual(
+        new Set(['api_auth_journey_steps_total']),
+      );
+      for (const [, labels = ''] of expression.matchAll(/\bby\s*\(([^)]*)\)/g)) {
+        for (const label of labels.split(',').map((name) => name.trim())) {
+          expect(['flow', 'step', 'outcome']).toContain(label);
+        }
+      }
+    }
+    const text = expressions.join('\n');
+    for (const flow of ['signup', 'login', 'password_change']) {
+      expect(text).toContain(`flow="${flow}"`);
+    }
+    // The password change code steps have a column from the start; node B counts them later (Owner DJ-Q1).
+    expect(text).toMatch(/flow="password_change"[^\n]*code_send/);
+    expect(text).toMatch(/flow="password_change"[^\n]*code_verify/);
   });
 
   it('keeps the Web local rehearsal on a production standalone image and private ports', () => {

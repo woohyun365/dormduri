@@ -409,4 +409,100 @@ describe('login command', () => {
       expect(loginMetrics.recordAttempt).toHaveBeenCalledWith('success');
     });
   });
+
+  describe('product journey counter (D-PO7)', () => {
+    const journeyMetrics = { recordLoginResult: vi.fn() };
+    const journeyDeps = { ...deps, journeyMetrics };
+    const memberSeed = async (kind = 'MEMBER') => ({
+      id: 'user-1',
+      email: 'test@kangwon.ac.kr',
+      passwordHash: await hashPasswordForTest('Pass1234'),
+      deletedAt: null,
+      kind,
+      gender: 'M',
+      campus: 'CHUNCHEON',
+      displayIdentity: { nickname: '테스터' },
+    });
+
+    beforeEach(() => {
+      sessionService.issueAuthResult.mockResolvedValue({
+        accessToken: 'token',
+        renewalToken: 'renewal-token',
+        sessionId: 'session-1',
+      });
+    });
+
+    it('passes the account kind with a successful login', async () => {
+      userSeed.mockResolvedValue(await memberSeed());
+
+      await expect(
+        login(journeyDeps as never, 'test@kangwon.ac.kr', 'Pass1234', false),
+      ).resolves.toMatchObject({ success: true });
+      expect(journeyMetrics.recordLoginResult).toHaveBeenCalledTimes(1);
+      expect(journeyMetrics.recordLoginResult).toHaveBeenCalledWith('success', 'MEMBER');
+    });
+
+    it('passes a synthetic account kind so the counter can leave it out', async () => {
+      userSeed.mockResolvedValue(await memberSeed('SYNTHETIC_UNATTENDED'));
+
+      await login(journeyDeps as never, 'test@kangwon.ac.kr', 'Pass1234', false);
+      expect(journeyMetrics.recordLoginResult).toHaveBeenCalledWith(
+        'success',
+        'SYNTHETIC_UNATTENDED',
+      );
+    });
+
+    it('passes the account kind with a wrong password on a known account', async () => {
+      userSeed.mockResolvedValue(await memberSeed('SYNTHETIC_OWNER_CHECK'));
+
+      await login(journeyDeps as never, 'test@kangwon.ac.kr', 'WrongPass1234', false);
+      expect(journeyMetrics.recordLoginResult).toHaveBeenCalledWith(
+        'failure',
+        'SYNTHETIC_OWNER_CHECK',
+      );
+    });
+
+    it('counts failures before the account is known without a kind', async () => {
+      userSeed.mockResolvedValue(null);
+      await login(journeyDeps as never, 'missing@kangwon.ac.kr', 'Pass1234', false);
+      await login(journeyDeps as never, 'test@kangwon.ac.kr', 'Pass 1234', false);
+      loginAttemptService.getActiveLock.mockResolvedValueOnce({
+        success: false,
+        error: '잠김',
+        code: 'AUTH_LOGIN_LOCKED',
+        userActionable: true,
+      });
+      await login(journeyDeps as never, 'test@kangwon.ac.kr', 'Pass1234', false);
+
+      expect(journeyMetrics.recordLoginResult.mock.calls).toEqual([
+        ['failure', null],
+        ['failure', null],
+        ['failure', null],
+      ]);
+    });
+
+    it('passes the account kind with a restricted account', async () => {
+      userSeed.mockResolvedValue({
+        ...(await memberSeed()),
+        status: 'BANNED',
+        suspendedUntil: null,
+      });
+      prisma.getDatabaseNow.mockResolvedValue(new Date('2026-12-12T03:00:00.000Z'));
+
+      await expect(
+        login(journeyDeps as never, 'test@kangwon.ac.kr', 'Pass1234', false),
+      ).resolves.toMatchObject({ code: 'AUTH_ACCOUNT_RESTRICTED' });
+      expect(journeyMetrics.recordLoginResult).toHaveBeenCalledWith('failure', 'MEMBER');
+    });
+
+    it('does not count a password check that ran out of capacity', async () => {
+      userSeed.mockResolvedValue(await memberSeed());
+      passwordHashPolicy.verifyLoginPassword.mockRejectedValueOnce(
+        new PasswordHashCapacityUnavailableError(3),
+      );
+
+      await login(journeyDeps as never, 'test@kangwon.ac.kr', 'Pass1234', false);
+      expect(journeyMetrics.recordLoginResult).not.toHaveBeenCalled();
+    });
+  });
 });

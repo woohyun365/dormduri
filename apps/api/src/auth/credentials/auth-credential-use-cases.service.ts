@@ -20,6 +20,7 @@ import { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.service.js
 import { AuthCredentialMetricsService } from './auth-credential-metrics.service.js';
 import { ChangePasswordAdmissionService } from './change-password-admission.service.js';
 import { AuthPasswordPolicyService } from './password-policy/auth-password-policy.service.js';
+import { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
 
 @Injectable()
 export class AuthCredentialUseCases {
@@ -35,6 +36,7 @@ export class AuthCredentialUseCases {
     private readonly mailOutboxWriter: AuthMailOutboxWriter,
     private readonly changePasswordAdmission: ChangePasswordAdmissionService,
     private readonly credentialMetrics?: AuthCredentialMetricsService,
+    private readonly journeyMetrics?: AuthJourneyMetricsService,
   ) {}
 
   login(
@@ -51,6 +53,7 @@ export class AuthCredentialUseCases {
         passwordHashPolicy: this.passwordHashPolicy,
         sessionService: this.sessionService,
         securityEvents: this.securityEvents,
+        journeyMetrics: this.journeyMetrics,
       },
       email,
       password,
@@ -116,6 +119,10 @@ export class AuthCredentialUseCases {
         'change_password',
         result.success ? 'committed' : 'rejected',
       );
+      if (result.success) {
+        // Counted after the change whatever way it was confirmed; members only (D-PO7, Owner DJ-Q1).
+        this.journeyMetrics?.recordPasswordChangeStep('complete', authUser.accountKind);
+      }
       return result;
     } catch (error) {
       this.credentialMetrics?.recordTransition('change_password', 'failed');
