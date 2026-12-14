@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type {
   AuthSessionListResponse,
+  AuthSessionRevokeOthersResponse,
   GenericErrorResponse,
   RenewSessionResponse,
   ApiSessionResponse,
@@ -58,6 +59,13 @@ export class AuthSessionUseCases {
       targetSessionId,
       requestContext,
     );
+  }
+
+  revokeOtherDevices(
+    authUser: AuthenticatedUserContext,
+    requestContext: AuthRequestContext = {},
+  ): Promise<AuthSessionRevokeOthersResponse> {
+    return this.sessionService.revokeOtherDevices(requireSessionActor(authUser), requestContext);
   }
 }
 

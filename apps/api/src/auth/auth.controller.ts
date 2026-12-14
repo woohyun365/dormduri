@@ -201,6 +201,17 @@ export class AuthController {
     return this.authService.revokeOtherSession(authUser, sessionId, requestContext);
   }
 
+  @Post('sessions/revoke-others')
+  @RequireCapability(AUTH_CAPABILITIES.AUTH_SESSION_REVOKE_SELF)
+  @AllowSyntheticAccount()
+  @HttpCode(200)
+  async revokeOtherDevices(
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @AuthRequestMetadata() requestContext: AuthRequestContext,
+  ) {
+    return this.authService.revokeOtherDevices(authUser, requestContext);
+  }
+
   @Post('logout')
   @OptionalAuth()
   @AllowPendingReconsent()

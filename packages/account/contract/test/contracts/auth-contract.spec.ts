@@ -24,6 +24,7 @@ import {
   apiSessionResponseSchema,
   browserSessionResolutionSchema,
   authSessionListResponseSchema,
+  authSessionRevokeOthersResponseSchema,
   AUTH_ACCOUNT_RESTRICTED_CODE,
   AUTH_RECONSENT_REQUIRED_CODE,
   AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE,
@@ -559,6 +560,24 @@ describe('auth shared contract guards', () => {
       expect(authSessionIdSchema.safeParse(id).success).toBe(false);
     }
     expect(AUTH_SESSION_ID_INVALID_CODE).toBe('AUTH_SESSION_ID_INVALID');
+  });
+
+  it('다른 기기 모두 로그아웃 응답은 성공과 끝낸 기기 수(0 이상 정수)만 받는다', () => {
+    for (const revokedCount of [0, 2]) {
+      expect(authSessionRevokeOthersResponseSchema.parse({ success: true, revokedCount })).toEqual({
+        success: true,
+        revokedCount,
+      });
+    }
+    for (const body of [
+      { success: true },
+      { success: false, revokedCount: 1 },
+      { success: true, revokedCount: -1 },
+      { success: true, revokedCount: 1.5 },
+      { success: true, revokedCount: 1, sessionIds: ['session-2'] },
+    ]) {
+      expect(authSessionRevokeOthersResponseSchema.safeParse(body).success).toBe(false);
+    }
   });
 
   it('session·login 응답은 재동의가 필요할 때만 reconsentRequired: true를 싣는다', () => {

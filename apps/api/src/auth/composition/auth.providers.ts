@@ -44,6 +44,7 @@ import { RenewSessionCommand } from '../sessions/renew-session.command.js';
 import { RevokeSessionsCommand } from '../sessions/revoke-sessions.command.js';
 import { ListSessionsQuery } from '../sessions/list-sessions.query.js';
 import { RevokeOtherSessionCommand } from '../sessions/revoke-other-session.command.js';
+import { RevokeOtherDevicesCommand } from '../sessions/revoke-other-devices.command.js';
 import { RevokeUserSessionsCommand } from '../sessions/revoke-user-sessions.command.js';
 import { AuthVerificationEligibilityQuery } from '../verification/auth-verification-eligibility.query.js';
 import { AuthVerificationUseCases } from '../verification/auth-verification-use-cases.service.js';
@@ -89,6 +90,7 @@ export const AUTH_SESSION_PROVIDERS: Provider[] = [
   LogoutSessionCommand,
   ListSessionsQuery,
   RevokeOtherSessionCommand,
+  RevokeOtherDevicesCommand,
   RevokeUserSessionsCommand,
 ];
 

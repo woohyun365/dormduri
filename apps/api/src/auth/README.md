@@ -32,7 +32,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `contracts/`: shared auth contract behavior regression spec. Shared package layout fitness는 architecture가 소유한다.
 - `domain/`: request context와 auth email identity policy처럼 여러 auth flow가 공유하는 pure domain owner. Generic `utils.ts`·`types.ts` bucket은 두지 않고 request/response type은 shared contract, internal result는 owning slice에 둔다. Opaque session token primitive는 `sessions/opaque-token.ts`가 canonical owner다.
 - `observability/`: `AuthModule`이 한 번에 등록하는 Auth 일반 metric definition catalog다. Metric recorder는 각 owning slice에 두며 이 디렉토리에 recorder/service를 모으지 않는다.
-- `sessions/`: opaque DB-backed session lifecycle. `auth-session-use-cases.service.ts`, opaque token primitive, current actor/session query, issue/renew/logout/revoke command, 기기 목록 query와 다른 기기·전체 종료 command, 기기 이름 표(`session-device.policy.ts`), repository, renewal/reuse/revoke policy와 low-cardinality renewal metric recorder를 함께 둔다.
+- `sessions/`: opaque DB-backed session lifecycle. `auth-session-use-cases.service.ts`, opaque token primitive, current actor/session query, issue/renew/logout/revoke command, 기기 목록 query와 다른 기기 하나·다른 기기 모두·전체 종료 command, 기기 이름 표(`session-device.policy.ts`), repository, renewal/reuse/revoke policy와 low-cardinality renewal metric recorder를 함께 둔다.
 - `verification/`: controller-facing use case/facade, eligibility와 verification metric recorder는 root에 둔다.
   - `verification/request/`: 요청 cooldown/backstop, request log, pending code와 encrypted mail outbox의 원자적 append를 소유한다.
   - `verification/challenge/`: active code 조회, 실패 횟수와 consume, code verified와 grant issue transition을 소유한다.
@@ -105,7 +105,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - External-domain actor lookup/type surface: `application/auth-actor-context.*`.
 - Account deletion password verification(`account-lifecycle`): `application/auth-password-verifier.service.ts`.
 - Signup password hash port(`account-lifecycle`): `application/auth-password-hasher.service.ts`.
-- Opaque session issue/renew/logout/revoke/current actor projection, 기기 목록·다른 기기 종료·전체 종료: `sessions/`.
+- Opaque session issue/renew/logout/revoke/current actor projection, 기기 목록·다른 기기 종료·다른 기기 모두 로그아웃·전체 종료: `sessions/`.
 - Verification request cooldown/backstop, atomic code/outbox append: `verification/request/`.
 - Verification code lookup, failed attempt/consume, verified+grant issue transition: `verification/challenge/`.
 - Verification grant parse/resolve/consume helper: `verification/grant/`.

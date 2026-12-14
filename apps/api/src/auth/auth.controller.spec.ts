@@ -5,6 +5,7 @@ import { AUTH_LOGIN_THROTTLE_ENABLED_METADATA } from './login-attempts/network-t
 
 const NEST_ROUTE_PATH_METADATA = 'path';
 const NEST_ROUTE_METHOD_METADATA = 'method';
+const NEST_HTTP_CODE_METADATA = '__httpCode__';
 const RENEWAL_TOKEN = `v1.session-1.${'r'.repeat(43)}`;
 const requestContext = { requestIp: '127.0.0.1', userAgent: 'jest-agent' };
 
@@ -33,6 +34,7 @@ describe('AuthController', () => {
     changePassword: vi.fn(),
     renewSession: vi.fn(),
     logout: vi.fn(),
+    revokeOtherDevices: vi.fn(),
   };
 
   const controller = new AuthController(authService as never);
@@ -248,6 +250,25 @@ describe('AuthController', () => {
     });
 
     expect(authService.logout).toHaveBeenCalledWith(null, null, {
+      requestIp: '127.0.0.1',
+      userAgent: 'jest-agent',
+    });
+  });
+
+  it('revokeOtherDevices route는 POST /auth/sessions/revoke-others로 200을 내고 actor와 요청 정보를 service로 전달한다', async () => {
+    authService.revokeOtherDevices.mockResolvedValue({ success: true, revokedCount: 2 });
+    const authUser = { id: 'user-1', sessionId: 'session-1', gender: 'M', campus: 'CHUNCHEON' };
+
+    const handler = getAuthControllerHandler('revokeOtherDevices');
+
+    expect(Reflect.getMetadata(NEST_ROUTE_PATH_METADATA, handler)).toBe('sessions/revoke-others');
+    expect(Reflect.getMetadata(NEST_ROUTE_METHOD_METADATA, handler)).toBe(RequestMethod.POST);
+    expect(Reflect.getMetadata(NEST_HTTP_CODE_METADATA, handler)).toBe(200);
+    await expect(controller.revokeOtherDevices(authUser, requestContext)).resolves.toEqual({
+      success: true,
+      revokedCount: 2,
+    });
+    expect(authService.revokeOtherDevices).toHaveBeenCalledWith(authUser, {
       requestIp: '127.0.0.1',
       userAgent: 'jest-agent',
     });
