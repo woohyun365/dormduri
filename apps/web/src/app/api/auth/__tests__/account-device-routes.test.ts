@@ -247,6 +247,41 @@ describe('auth device BFF routes', () => {
     },
   );
 
+  it('다른 기기 모두 로그아웃 요청 제한 429는 같은 status와 Retry-After로 재시도 대기와 안전한 field만 넘긴다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.',
+            code: 'TOO_MANY_REQUESTS',
+            statusCode: 429,
+            timestamp: '2026-12-15T00:00:00.000Z',
+            path: '/auth/sessions/revoke-others',
+            retryAfterSeconds: 31,
+          }),
+          {
+            status: 429,
+            headers: { 'Content-Type': 'application/json', 'Retry-After': '31' },
+          },
+        );
+      }),
+    );
+
+    const response = await revokeOtherSessions(revokeOthersRequest());
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Retry-After')).toBe('31');
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      code: 'TOO_MANY_REQUESTS',
+      error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.',
+      retryAfterSeconds: 31,
+    });
+  });
+
   it('다른 기기 모두 로그아웃 upstream 5xx는 서비스 불가 503으로 답한다', async () => {
     stubJsonFetch({ success: false, error: 'internal', stack: 'secret' }, 500);
 
