@@ -15,6 +15,7 @@ import { ApiExceptionFilter } from '../../platform/http/api-exception.filter.js'
 import { createHttpAdapter } from '../../platform/http/http-adapter.js';
 import { DOMAIN_METRICS_PORT } from '../../platform/observability/metrics/domain-metrics.port.js';
 import observabilityConfig from '../../platform/observability/observability.config.js';
+import legalConfig from '../config/legal.config.js';
 import { LegalModule } from '../legal.module.js';
 import { LegalPublishedVersionReader } from '../queries/legal-published-version.reader.js';
 
@@ -235,7 +236,11 @@ async function createApp(database: ReturnType<typeof createFakeDatabase>) {
   };
   const module = await Test.createTestingModule({
     imports: [
-      ConfigModule.forRoot({ ignoreEnvFile: true, isGlobal: true, load: [observabilityConfig] }),
+      ConfigModule.forRoot({
+        ignoreEnvFile: true,
+        isGlobal: true,
+        load: [observabilityConfig, legalConfig],
+      }),
       LegalModule,
     ],
     providers: [
@@ -244,6 +249,9 @@ async function createApp(database: ReturnType<typeof createFakeDatabase>) {
       { provide: AuthActorContextResolver, useValue: resolver },
     ],
   })
+    // These cases read the database on every request (no reuse window); the window has its own reader spec.
+    .overrideProvider(legalConfig.KEY)
+    .useValue({ publicReadReuseWindowMs: 0 })
     .overrideProvider(PrismaService)
     .useValue(database.prisma)
     .overrideProvider(RetentionWorkerPrismaService)
@@ -518,6 +526,7 @@ describe('legal public reading API', () => {
     const reader = new LegalPublishedVersionReader(
       repository as never,
       { incrementCounter: vi.fn() } as never,
+      { publicReadReuseWindowMs: 0 },
     );
 
     const first = reader.read(['PRIVACY_POLICY'], 'page');
@@ -551,6 +560,7 @@ describe('legal public reading API', () => {
     const reader = new LegalPublishedVersionReader(
       repository as never,
       { incrementCounter: vi.fn() } as never,
+      { publicReadReuseWindowMs: 0 },
     );
     expect((await reader.read(['PRIVACY_POLICY'], 'page')).source).toBe('database');
 

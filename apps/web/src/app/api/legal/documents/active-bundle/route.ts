@@ -1,5 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { buildBffUpstreamUrl, buildSafeBffErrorResponse } from '@/app/api/_bff/security';
+import {
+  buildBffUpstreamUrl,
+  buildSafeBffErrorResponse,
+  buildUpstreamForwardHeaders,
+} from '@/app/api/_bff/security';
 import { getWebEnv } from '@/config/env';
 import {
   fetchActiveLegalDocumentsBundleFromUrl,
@@ -38,8 +42,12 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    // The API counts this route under its per-client limit, so it gets the one address the public edge wrote, as the
+    // re-consent route does. The API reads it only once forwarding trust is on.
     const bundle = await fetchActiveLegalDocumentsBundleFromUrl(upstreamUrl, {
-      headers: measurement.correlationHeaders,
+      headers: buildUpstreamForwardHeaders(measurement.correlationHeaders, {
+        requestHeaders: request.headers,
+      }),
     });
     measurement.complete({ outcome: 'success', status: 200 });
     return NextResponse.json(bundle, {

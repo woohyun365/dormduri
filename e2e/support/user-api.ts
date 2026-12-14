@@ -27,7 +27,15 @@ export async function startUserApi(
 ): Promise<UserApi> {
   const api = spawn('pnpm', ['run', 'dev'], {
     cwd: API_DIR,
-    env: { ...process.env, DATABASE_URL: databaseUrl, DIRECT_URL: databaseUrl, PORT: String(port) },
+    env: {
+      ...process.env,
+      DATABASE_URL: databaseUrl,
+      DIRECT_URL: databaseUrl,
+      PORT: String(port),
+      // A public page right after a backoffice approval shows the new version: no reuse window of the published
+      // version read (LEGAL_PUBLIC_READ_REUSE_WINDOW_MS, apps/api/src/legal/config/legal.config.ts).
+      LEGAL_PUBLIC_READ_REUSE_WINDOW_MS: '0',
+    },
     stdio: ['ignore', 'inherit', 'inherit'],
     detached: true,
   });

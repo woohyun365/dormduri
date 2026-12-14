@@ -13,6 +13,7 @@ const pages = {
   'maintenance.html': { links: [] },
   'unavailable.html': { links: [''] },
   'not-found.html': { links: ['/'] },
+  'too-many-requests.html': { links: [''] },
 };
 const maxBytes = 32 * 1024;
 
@@ -148,7 +149,7 @@ for (const [name, expected] of Object.entries(pages)) {
   });
 }
 
-test('the four pages share one design', () => {
+test('the pages share one design', () => {
   const [first, ...rest] = Object.keys(pages).map((name) => styleOf(read(name))[0]);
   for (const style of rest) assert.equal(style, first);
 });

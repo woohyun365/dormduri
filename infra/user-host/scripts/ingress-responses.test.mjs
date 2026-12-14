@@ -181,6 +181,35 @@ function observeConfig() {
     ...pageFacts(ownError.target, 500),
   });
 
+  // limit-rendered.conf가 렌더 경로 location마다 펼치는 요청 한도와 그 화면. 한도가 있는 location이 행의 경로다.
+  const limited = proxied.filter((item) => children(item, 'limit_req').length);
+  if (limited.length) {
+    const limitPages = limited.map((item) =>
+      only(
+        children(item, 'error_page').filter((node) => errorPage(node).codes.includes(429)),
+        `${locationOf(item).path} 429 error_page`,
+      ),
+    );
+    use(...limitPages);
+    assert.equal(new Set(limitPages.map((item) => item.args.join(' '))).size, 1);
+    const limitStatuses = limited.flatMap((item) => [
+      only(children(item, 'limit_req_status'), `${locationOf(item).path} limit_req_status`),
+      only(children(item, 'limit_conn_status'), `${locationOf(item).path} limit_conn_status`),
+    ]);
+    use(...limitStatuses, ...limited.flatMap((item) => children(item, 'limit_conn')));
+    assert.equal(new Set(limitStatuses.map((item) => item.args[0])).size, 1);
+    const limitStatus = Number(limitStatuses[0].args[0]);
+    const limitPage = errorPage(limitPages[0]);
+    assert.deepEqual(limitPage.codes, [limitStatus]);
+    set('rate-limited', {
+      paths: limited.map((item) => locationOf(item).path).sort(),
+      status: limitStatus,
+      form: 'page',
+      ...pageFacts(limitPage.target, limitStatus),
+    });
+  }
+  const limitedKeys = new Set(limited.map((item) => item.key));
+
   const guards = proxied.flatMap((item) => children(item, 'if'));
   assert.equal(guards.length, proxied.length, 'every allow-list location guards the decoded path');
   assert.equal(new Set(guards.map((item) => item.args.join(' '))).size, 1);
@@ -347,7 +376,7 @@ function observeConfig() {
       assert.equal(path, '@api_unavailable', `unexpected private location ${path}`);
     }
   }
-  return { facts, used, owners, encodedGuard, maintenanceSkip };
+  return { facts, used, owners, encodedGuard, maintenanceSkip, limitedKeys };
 }
 
 const observed = observeConfig();
@@ -379,9 +408,12 @@ function classifyPublic(testCase) {
   if (!serverNames(apex).includes(host)) return 'https-unknown-host';
   const uri = normalizeUri(testCase.path);
   if (testCase.mode === 'maintenance' && !observed.maintenanceSkip.test(uri)) return 'maintenance';
-  const row = observed.owners.get(matchLocation(locations(apex), uri).key);
+  const location = matchLocation(locations(apex), uri);
+  const row = observed.owners.get(location.key);
   if (row === 'web-exact' || row === 'web-prefix') {
+    // 부호화 경로 guard(rewrite 단계)가 요청 한도(preaccess 단계)보다 먼저 끝낸다.
     if (observed.encodedGuard.test(uri)) return 'encoded-path';
+    if (testCase.burst && observed.limitedKeys.has(location.key)) return 'rate-limited';
     if (testCase.mode === 'web-down') return 'web-down';
   }
   return row;
@@ -463,6 +495,7 @@ test('the table rows are unique and use the known listeners, conditions and form
         'unknown-host',
         'api-no-response',
         'peer-not-allowed',
+        'rate-limited',
       ].includes(row.when),
       row.id,
     );

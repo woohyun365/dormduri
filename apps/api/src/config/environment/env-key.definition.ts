@@ -7,6 +7,7 @@ export type EnvKeyOwner =
   | 'auth-operations'
   | 'auth-mail'
   | 'chat-realtime'
+  | 'legal'
   | 'lifecycle'
   | 'retention'
   | 'roommate-search'
