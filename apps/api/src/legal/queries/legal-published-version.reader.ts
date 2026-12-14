@@ -162,13 +162,13 @@ export class LegalPublishedVersionReader {
     return this.answer(endpoint, 'memory', held);
   }
 
-  /** The held snapshots of every kind when all are inside their reuse window, else null. */
+  /**
+   * The held snapshots of every kind when all are inside their reuse window, else null. Without a window a snapshot's
+   * window ends when it is read, so nothing is reused.
+   */
   private reusableSnapshots(
     kinds: readonly LegalDocumentKind[],
   ): Map<LegalDocumentKind, KindSnapshot> | null {
-    if (this.reuseWindowMs <= 0) {
-      return null;
-    }
     const nowMs = performance.now();
     const held = new Map<LegalDocumentKind, KindSnapshot>();
     for (const kind of kinds) {
