@@ -240,9 +240,14 @@ export async function forwardAuthRequest(
     return complete({ ...safeResult, failureKind: safeJsonFailure });
   }
 
-  if (options.responseSchema && API_GUARD_REFUSAL_STATUSES.has(safeResult.response.status)) {
+  if (
+    options.responseSchema &&
+    API_GUARD_REFUSAL_STATUSES.has(safeResult.response.status) &&
+    typeof safeResult.json.code === 'string'
+  ) {
     // Passed as the refusal it is, before the answer's contract, with only the safe error fields: the screen renews the
-    // session after a 401 and sends a member who owes reconsent to the reconsent screen.
+    // session after a 401 and sends a member who owes reconsent to the reconsent screen. A 401 or 403 without a code
+    // did not come from the API guard and still meets the contract check.
     const refusal: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(pickAuthMutationResponseBody(safeResult.json))) {
       if (value !== undefined) refusal[field] = value;

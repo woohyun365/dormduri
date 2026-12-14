@@ -99,4 +99,16 @@ describe('password change BFF route', () => {
       code: 'BFF_UPSTREAM_SCHEMA_MISMATCH',
     });
   });
+
+  it('code 없는 401·403은 API guard 거절로 보지 않고 지금처럼 502로 답한다', async () => {
+    stubJsonFetch({ message: 'Forbidden' }, 403);
+
+    const response = await changePassword(changeRequest());
+
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      code: 'BFF_UPSTREAM_SCHEMA_MISMATCH',
+    });
+  });
 });
