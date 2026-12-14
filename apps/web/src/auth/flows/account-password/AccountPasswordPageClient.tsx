@@ -3,7 +3,7 @@
 import { validatePasswordStructure } from '@repo/account-contract';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { accountApi, authApi } from '@/auth/api';
 import {
   leaveFor,
@@ -13,6 +13,8 @@ import {
   useSubmitWait,
 } from '@/auth/hooks';
 import { validatePasswordConfirm } from '@/auth/model/authFormValidation';
+import { watchJourneyScreen } from '@/observability/journey/journey-signal.client';
+import { withActionSpan } from '@/observability/sentry/action-span';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import {
   PasswordChangeScreen,
@@ -53,10 +55,26 @@ export default function AccountPasswordPageClient() {
   const wait = useSubmitWait();
   const { focus, askFocus } = useFocusRequests<PasswordChangeFocusTarget>();
   const email = session.user?.email ?? '';
+  // Whether a change went to the service: leaving after one is not leaving before the submit (D-PO7).
+  const submittedRef = useRef(false);
+
+  // The journey counts a member the session check said signed in, while the change screen shows.
+  useEffect(() => {
+    if (!page.signedIn) return;
+    return watchJourneyScreen({
+      entered: () => 'password_change_entered',
+      left: () => (submittedRef.current ? null : 'password_change_left'),
+    });
+  }, [page.signedIn]);
 
   const send = async (): Promise<PasswordChangeFailure | null> => {
+    submittedRef.current = true;
     try {
-      const answer = await accountApi.changePassword(values.currentPassword, values.password);
+      const answer = await withActionSpan(
+        'auth.password_change.submit',
+        () => accountApi.changePassword(values.currentPassword, values.password),
+        (reply) => (reply.ok ? 'success' : 'rejected'),
+      );
       return answer.ok ? null : mapPasswordChangeRefusal(answer);
     } catch {
       return { kind: 'network' };
