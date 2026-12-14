@@ -268,6 +268,36 @@ describe('auth login BFF route', () => {
     expect(response.cookies.get('auth-renewal-token')).toBeUndefined();
   });
 
+  // The service answers a locked account with how long the lock lasts; the login screen counts it down, so the BFF
+  // passes both on with the lock's code.
+  it('잠금 답(AUTH_LOGIN_LOCKED)은 locked·remainingSeconds를 그대로 넘기고 cookie를 만들지 않는다', async () => {
+    const locked = {
+      success: false,
+      code: 'AUTH_LOGIN_LOCKED',
+      error: '반복된 로그인 실패로 계정이 잠겼어요.',
+      userActionable: false,
+      locked: true,
+      remainingSeconds: 240,
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify(locked), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      ),
+    );
+
+    const response = await postLogin(request(VALID_LOGIN_BODY));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual(locked);
+    expect(response.cookies.get('auth-token')).toBeUndefined();
+    expect(response.cookies.get('auth-renewal-token')).toBeUndefined();
+  });
+
   it.each([
     [
       'upstream 5xx',
