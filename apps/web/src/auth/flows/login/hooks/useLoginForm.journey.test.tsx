@@ -6,7 +6,7 @@ import {
   type JourneyScreenSignals,
 } from '@/observability/journey/journey-signal.client';
 import { withActionSpan } from '@/observability/sentry/action-span';
-import { useLoginForm, type LoginFn } from '../useLoginForm';
+import { useLoginForm, type LoginFn } from './useLoginForm';
 
 vi.mock('@/observability/journey/journey-signal.client', () => ({
   sendJourneySignal: vi.fn(),
@@ -25,7 +25,7 @@ function watched(): JourneyScreenSignals {
 }
 
 function renderLogin(onLogin: LoginFn) {
-  const view = renderHook(() => useLoginForm({ onLogin }));
+  const view = renderHook(() => useLoginForm({ onLogin, watchJourney: true }));
   act(() => {
     view.result.current.setEmail('student@kangwon.ac.kr');
     view.result.current.setPassword('password123');
@@ -59,7 +59,7 @@ describe('login form journey signals and action span', () => {
 
   it('a submit the form itself refuses is still leaving before the submit', async () => {
     const onLogin = vi.fn<LoginFn>();
-    const { result } = renderHook(() => useLoginForm({ onLogin }));
+    const { result } = renderHook(() => useLoginForm({ onLogin, watchJourney: true }));
 
     await act(async () => {
       result.current.handleSubmit();
@@ -68,6 +68,22 @@ describe('login form journey signals and action span', () => {
     expect(onLogin).not.toHaveBeenCalled();
     expect(mockSpan).not.toHaveBeenCalled();
     expect(watched().left()).toBe('login_left');
+  });
+
+  it('watches nothing until the page says so, then watches the screen from then on', () => {
+    const onLogin = vi.fn<LoginFn>();
+    const { rerender } = renderHook(
+      ({ watchJourney }: { watchJourney?: boolean }) => useLoginForm({ onLogin, watchJourney }),
+      { initialProps: {} },
+    );
+
+    expect(mockWatch).not.toHaveBeenCalled();
+
+    rerender({ watchJourney: false });
+    expect(mockWatch).not.toHaveBeenCalled();
+
+    rerender({ watchJourney: true });
+    expect(watched().entered()).toBe('login_entered');
   });
 
   it('runs the login call inside the login action span, which reads only the outcome', async () => {

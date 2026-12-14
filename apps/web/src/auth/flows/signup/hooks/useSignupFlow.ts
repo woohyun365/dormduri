@@ -77,7 +77,17 @@ function requestOf(
  * account data and where the member stands (`signupFlowReducer`). Nothing of it leaves the page's memory before the
  * submit. `signup` sends it.
  */
-export function useSignupFlow({ signup }: { signup: SignupFn }) {
+export function useSignupFlow({
+  signup,
+  watchJourney = false,
+}: {
+  signup: SignupFn;
+  /**
+   * Whether the journey watches the page: the page says so once its session check finds a visitor who is not signed
+   * in. A signed-in member only passes through on the way to the arrival screen.
+   */
+  watchJourney?: boolean;
+}) {
   const [state, dispatch] = useReducer(signupFlowReducer, initialSignupFlowState);
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState<SignupConsent>(EMPTY_SIGNUP_CONSENT);
@@ -97,17 +107,17 @@ export function useSignupFlow({ signup }: { signup: SignupFn }) {
   useEffect(() => {
     if (journeyStepRef.current === state.currentStepId) return;
     journeyStepRef.current = state.currentStepId;
+    if (!watchJourney) return;
     const signals = JOURNEY_SIGNALS[state.currentStepId];
     if (signals) sendJourneySignal(signals.entered);
-  }, [state.currentStepId]);
-  useEffect(
-    () =>
-      watchJourneyScreen({
-        entered: () => JOURNEY_SIGNALS[journeyStepRef.current]?.entered ?? null,
-        left: () => JOURNEY_SIGNALS[journeyStepRef.current]?.left ?? null,
-      }),
-    [],
-  );
+  }, [state.currentStepId, watchJourney]);
+  useEffect(() => {
+    if (!watchJourney) return undefined;
+    return watchJourneyScreen({
+      entered: () => JOURNEY_SIGNALS[journeyStepRef.current]?.entered ?? null,
+      left: () => JOURNEY_SIGNALS[journeyStepRef.current]?.left ?? null,
+    });
+  }, [watchJourney]);
 
   // The proof of the address has its own lifetime, so signup goes back to the first step when it ends instead of
   // failing at the submit. A page that comes back from the background may have missed its timer. A signup on its way

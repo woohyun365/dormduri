@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { withActionSpan } from '../action-span';
+import { withActionSpan } from './action-span';
 import {
   ACTION_SPAN_NAMES,
   ACTION_SPAN_OP,
   SENTRY_IGNORED_SPANS,
   scrubSentrySpan,
   type StreamedSpan,
-} from '../span-privacy';
+} from './span-privacy';
 
 const sentry = vi.hoisted(() => ({
   getClient: vi.fn(),

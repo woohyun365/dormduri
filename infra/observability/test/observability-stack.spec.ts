@@ -137,7 +137,7 @@ describe('observability stack', () => {
     for (const flow of ['signup', 'login', 'password_change']) {
       expect(text).toContain(`flow="${flow}"`);
     }
-    // The password change code steps have a column from the start; node B counts them later (Owner DJ-Q1).
+    // The password change code steps have columns of their own (Owner DJ-Q1).
     expect(text).toMatch(/flow="password_change"[^\n]*code_send/);
     expect(text).toMatch(/flow="password_change"[^\n]*code_verify/);
   });

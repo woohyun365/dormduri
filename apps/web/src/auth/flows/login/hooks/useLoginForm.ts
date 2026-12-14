@@ -40,6 +40,11 @@ interface UseLoginFormOptions {
   onLogin?: LoginFn;
   onSuccess?: LoginSuccessHandler;
   redirectTarget?: string;
+  /**
+   * Whether the journey watches this screen: the page says so once its session check finds a visitor who is not
+   * signed in. A signed-in member only passes through the screen on the way to the arrival screen.
+   */
+  watchJourney?: boolean;
 }
 
 export interface UseLoginFormResult {
@@ -65,6 +70,7 @@ export function useLoginForm({
   onLogin = authApi.login,
   onSuccess,
   redirectTarget = AUTH_ARRIVAL_PATH,
+  watchJourney = false,
 }: UseLoginFormOptions = {}): UseLoginFormResult {
   const [values, setValues] = useState<LoginFormValues>(INITIAL_LOGIN_FORM_VALUES);
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
@@ -128,14 +134,13 @@ export function useLoginForm({
     setValues((current) => ({ ...current, rememberMe }));
   }, []);
 
-  useEffect(
-    () =>
-      watchJourneyScreen({
-        entered: () => 'login_entered',
-        left: () => (submittedRef.current ? null : 'login_left'),
-      }),
-    [],
-  );
+  useEffect(() => {
+    if (!watchJourney) return undefined;
+    return watchJourneyScreen({
+      entered: () => 'login_entered',
+      left: () => (submittedRef.current ? null : 'login_left'),
+    });
+  }, [watchJourney]);
 
   const submit = useCallback(async () => {
     if (isSubmitDisabled) return;

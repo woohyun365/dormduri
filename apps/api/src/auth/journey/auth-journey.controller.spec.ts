@@ -153,6 +153,9 @@ describe('AuthJourneyController', () => {
     await send({ step: 'not_a_step' });
 
     const logged = JSON.stringify(logs());
+    // The refused step was logged, so the absences below are read from a log that holds the request.
+    expect(logged).toContain('http_exception');
+    expect(logged).toContain('"statusCode":400');
     expect(logged).not.toContain(PUBLIC_EDGE_IP);
     expect(logged).not.toContain('secret-session-value');
     expect(logged).not.toContain('secret-access-token');

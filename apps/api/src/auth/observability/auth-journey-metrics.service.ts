@@ -9,7 +9,7 @@ import {
 
 export type AuthJourneyFlow = 'signup' | 'login' | 'password_change';
 export type AuthSignupJourneyStep = 'code_send' | 'code_verify' | 'complete';
-/** The code steps are counted by the email-confirmed password change once it exists (node B). */
+/** The series list holds the password change code steps too, so they start at 0 whether or not a caller counts them. */
 export type AuthPasswordChangeJourneyStep = 'code_send' | 'code_verify' | 'complete';
 export type AuthLoginJourneyOutcome = 'success' | 'failure';
 

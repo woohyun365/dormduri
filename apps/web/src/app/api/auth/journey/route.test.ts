@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { POST as postJourneySignal } from '../journey/route';
+import { POST as postJourneySignal } from './route';
 
 const EDGE_IP = '203.0.113.10';
 const CALLER_IP = '198.51.100.77';

@@ -42,6 +42,7 @@ Stack은 symbolication에 필요한 위치 필드만 유지하고 source context
 - route: `landing`, `login`, `signup`, `password_reset`, `main_home`, `main_roommate`, `main_matching`, `main_chat`, `other`
 - server 요청 span 이름: `POST /api/chat/threads/[id]/leave`처럼 method와 Next.js route template. Template을 모르면 method만 남긴다.
 - BFF 내부 span 이름: `bff.upstream`(API 호출), `bff.session_cookie`(인증 cookie 쓰기·지우기). Attribute는 operation, outcome, status class만 둔다.
+- FE 동작 span: op `ui.action`, 이름 `auth.login.submit`·`auth.signup.submit`·`auth.password_change.submit`. Attribute는 outcome(`success`·`rejected`·`failed`)만 둔다.
 - device: `mobile`, `tablet`, `desktop`
 - environment: `local`, `preview`, `production`
 

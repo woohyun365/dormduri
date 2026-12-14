@@ -10,7 +10,7 @@ import {
 import { withActionSpan } from '@/observability/sentry/action-span';
 import type { SignupAccountData } from '@/screens/auth/signup';
 import { ALL_CONSENT_CHECKS } from '@/screens/auth/model/signupConsent';
-import { useSignupFlow, type SignupFn } from '../useSignupFlow';
+import { useSignupFlow, type SignupFn } from './useSignupFlow';
 
 vi.mock('@/observability/journey/journey-signal.client', () => ({
   sendJourneySignal: vi.fn(),
@@ -35,7 +35,7 @@ const FILLED_ACCOUNT = {
 } as const satisfies SignupAccountData;
 
 function renderFlow(signup: SignupFn = vi.fn<SignupFn>()) {
-  const view = renderHook(() => useSignupFlow({ signup }));
+  const view = renderHook(() => useSignupFlow({ signup, watchJourney: true }));
   return { ...view, flow: () => view.result.current };
 }
 
@@ -82,6 +82,28 @@ describe('signup flow journey signals and action span', () => {
       'signup_email_verification_entered',
     ]);
     expect(watched().left()).toBe('signup_email_verification_left');
+  });
+
+  it('sends and watches nothing until the page says so, then watches from the step the member stands on', () => {
+    const signup = vi.fn<SignupFn>();
+    const view = renderHook(
+      ({ watchJourney }: { watchJourney?: boolean }) => useSignupFlow({ signup, watchJourney }),
+      { initialProps: {} },
+    );
+
+    act(() => view.result.current.verifyEmail('student@kangwon.ac.kr'));
+    view.rerender({ watchJourney: false });
+
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(mockWatch).not.toHaveBeenCalled();
+
+    view.rerender({ watchJourney: true });
+    const signals = watched();
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(signals.entered()).toBe('signup_legal_consent_entered');
+
+    act(() => view.result.current.goBack());
+    expect(sentSteps()).toEqual(['signup_email_verification_entered']);
   });
 
   it('runs the signup inside the signup action span, and has nothing to send once signup is complete', async () => {

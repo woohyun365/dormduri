@@ -3,7 +3,7 @@ import {
   JOURNEY_SIGNAL_PATH,
   sendJourneySignal,
   watchJourneyScreen,
-} from '../journey-signal.client';
+} from './journey-signal.client';
 
 const fetchMock = vi.fn<typeof fetch>();
 const beacon = vi.fn<(url: string, body: string) => boolean>();
