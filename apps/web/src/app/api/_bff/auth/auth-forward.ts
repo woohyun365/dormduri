@@ -10,8 +10,13 @@ import {
   filterForwardHeaderRecord,
   readBffJsonResponse,
 } from '@/app/api/_bff/security';
+import { pickAuthMutationResponseBody } from './auth-request-guard';
 
 const ALLOWED_AUTH_METHODS = new Set(['GET', 'POST', 'DELETE']);
+
+// The API guard refuses before the endpoint runs: 401 when the session is gone, 403 for the reconsent gate or a missing
+// capability. Such a refusal is not the endpoint's answer, so its contract does not apply to it.
+const API_GUARD_REFUSAL_STATUSES = new Set([401, 403]);
 
 export type AuthUpstreamResponseSchema = {
   safeParse(
@@ -95,6 +100,7 @@ const AUTH_OPERATION_BY_PATH: Readonly<Record<string, string>> = {
   '/auth/logout': 'auth.session.logout',
   '/auth/session': 'auth.session.read',
   '/auth/sessions': 'auth.session.list',
+  '/auth/sessions/revoke-others': 'auth.session.revoke_others',
   '/auth/renew-session': 'auth.session.renew',
   '/auth/signup': 'auth.signup.create',
   '/auth/signup/validate-nickname': 'auth.signup.validate_nickname',
@@ -232,6 +238,16 @@ export async function forwardAuthRequest(
   const safeJsonFailure = classifySafeJsonFailure(safeResult.json);
   if (safeJsonFailure) {
     return complete({ ...safeResult, failureKind: safeJsonFailure });
+  }
+
+  if (options.responseSchema && API_GUARD_REFUSAL_STATUSES.has(safeResult.response.status)) {
+    // Passed as the refusal it is, before the answer's contract, with only the safe error fields: the screen renews the
+    // session after a 401 and sends a member who owes reconsent to the reconsent screen.
+    const refusal: Record<string, unknown> = {};
+    for (const [field, value] of Object.entries(pickAuthMutationResponseBody(safeResult.json))) {
+      if (value !== undefined) refusal[field] = value;
+    }
+    return complete({ response: safeResult.response, json: refusal });
   }
 
   if (options.responseSchema) {
