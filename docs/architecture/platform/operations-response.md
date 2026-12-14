@@ -21,11 +21,13 @@
 ```text
 1. 감지        Prometheus·Loki rule, health, RDS CloudWatch 경보, 외부 가용성 경보
       ↓
-2. 알림        Alertmanager → Slack (진입 신호. 판단 화면이 아님), Grafana 조회
+2. 알림        Prometheus·Loki rule → Alertmanager → Slack (진입 신호. 판단 화면이 아님), Grafana 조회
+               RDS 지표·외부 가용성 → CloudWatch alarm → SNS → email (관측 stack을 지나지 않음)
       ↓
 3. 판단        백오피스(Web BFF → API): 대상 상태를 권한 안에서 본다
       ↓
-4. 조치        백오피스 API command: 감사 행 → domain 함수 → 다른 domain writer (한 transaction)
+4. 조치        백오피스 API command: 행동과 감사 행을 한 transaction에서 쓴다
+               (여러 domain을 묶으면 감사 행 → domain 함수 → 다른 domain writer)
       ↓
 5. 기록        백오피스 감사(AdminAuditEvent), 사용자 domain table의 감사 사건 참조
 
@@ -34,15 +36,15 @@
 
 ## 계층별 책임
 
-| 계층        | 맡는 것                                                                 | 자리                                                                                                                              | 맡지 않는 것                                       |
-| ----------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| 감지        | 이상 징후와 처리 대기를 수로 잡는다(지표·log·health)                    | `infra/observability/prometheus/rules/`, `infra/observability/loki/rules/`, RDS CloudWatch 경보, 외부 가용성 경보                 | 개별 사용자·대상 식별                              |
-| 알림        | "봐야 할 일이 생겼다"는 신호를 사람에게 보낸다                          | Alertmanager → Slack(지금 channel 하나), Grafana dashboard                                                                        | 판단·조치, 원문 전달                               |
-| 판단·조치   | 운영자가 정책에 따라 대상 상태를 보고 domain command를 실행한다         | 백오피스 Web BFF와 API, 두 API가 함께 쓰는 domain data-access library([BE 결정](../decisions/be.md#bedomainowner-unitbackoffice)) | 인프라 장애 복구, Loki·Prometheus 원본 query proxy |
-| 기록        | 누가·언제·무엇을·왜 했는지 남긴다                                       | `AdminAuditEvent`(행동과 같은 transaction, 감사가 실패하면 행동도 rollback, `OA-R7`), 사용자 domain table에는 감사 사건 id 값만   | 운영자 계정 id·이름을 사용자 domain table에 둠     |
-| 긴급·인프라 | host·container·DB·관측 stack·secret·배포 장애를 infra 권한으로 처리한다 | runbook, SSM port forwarding·session, RDS console, CloudWatch, 백업·복원                                                          | 앱 안 domain 조치                                  |
+| 계층        | 맡는 것                                                                 | 자리                                                                                                                                                                | 맡지 않는 것                                       |
+| ----------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 감지        | 이상 징후와 처리 대기를 수로 잡는다(지표·log·health)                    | `infra/observability/prometheus/rules/`, `infra/observability/loki/rules/`, RDS CloudWatch 경보, 외부 가용성 경보                                                   | 개별 사용자·대상 식별                              |
+| 알림        | "봐야 할 일이 생겼다"는 신호를 사람에게 보낸다                          | Alertmanager → Slack(지금 channel 하나), Grafana dashboard, RDS·외부 가용성은 CloudWatch alarm → SNS → email([Observability topology](./observability-topology.md)) | 판단·조치, 원문 전달                               |
+| 판단·조치   | 운영자가 정책에 따라 대상 상태를 보고 domain command를 실행한다         | 백오피스 Web BFF와 API, 두 API가 함께 쓰는 domain data-access library([BE 결정](../decisions/be.md#bedomainowner-unitbackoffice))                                   | 인프라 장애 복구, Loki·Prometheus 원본 query proxy |
+| 기록        | 누가·언제·무엇을·왜 했는지 남긴다                                       | `AdminAuditEvent`(행동과 같은 transaction, 감사가 실패하면 행동도 rollback, `OA-R7`), 사용자 domain table에는 감사 사건 id 값만                                     | 운영자 계정 id·이름을 사용자 domain table에 둠     |
+| 긴급·인프라 | host·container·DB·관측 stack·secret·배포 장애를 infra 권한으로 처리한다 | runbook, SSM port forwarding·session, RDS console, CloudWatch, 백업·복원                                                                                            | 앱 안 domain 조치                                  |
 
-Slack·Grafana·Alertmanager는 감지와 알림 계층이다. Slack 메시지는 고정 문구·고정 label의 진입 신호이고, 무엇을 할지는 백오피스나 runbook에서
+Slack·Grafana·Alertmanager와 CloudWatch alarm·SNS email은 감지와 알림 계층이다. email 경로는 관측 stack이 멈춰도 남는 알림이다. Slack 메시지는 고정 문구·고정 label의 진입 신호이고, 무엇을 할지는 백오피스나 runbook에서
 정한다. 백오피스는 판단·조치·기록 계층이고 지표·log를 새로 모으거나 경보를 보내지 않는다(백오피스 API가 Slack webhook을 직접 부르지 않음).
 관측 stack이 멈춰도 사용자 요청과 백오피스 조치는 계속된다(fail-open, [운영 관측 정책](../../policies/operational-observability.md)).
 
@@ -54,32 +56,40 @@ Slack·Grafana·Alertmanager는 감지와 알림 계층이다. Slack 메시지�
 - 공개 법적 문서의 초안·게시·철회 승인(지금 있음)
 - 신고 검토·제재 결정·이의 처리, 문의 답변, 공지·FAQ 같은 운영 콘텐츠, 사용자 상태 복구(그 기능을 만드는 변경이 더함)
 
-모든 조치는 백오피스 API command가 한 transaction에서 감사 행을 먼저 쓰고 domain 함수와 다른 domain writer를 부른다. domain 함수는 감사 사건
-id를 actor로 받고, 사용자 domain table에는 그 값만 남긴다.
+모든 조치는 백오피스 API command가 행동과 감사 행을 한 transaction에서 쓴다(감사가 실패하면 행동도 rollback, `OA-R7`). 여러 domain을
+묶는 조치는 그 transaction에서 감사 행을 먼저 쓰고 domain 함수와 다른 domain writer를 부른다. domain 함수는 감사 사건 id를 actor로 받고,
+사용자 domain table에는 그 값만 남긴다.
 
 runbook·infra 권한으로 처리하는 것(백오피스가 해결하지 않음):
 
 - host·container·memory·disk, ingress·TLS, 관측 stack 장애([운영 관측 runbook](../../../infra/observability/runbooks/production-stack.md))
 - 배포 실패와 rollback, DB migration 되돌림([Release rollback](../../../infra/release/runbooks/release-rollback.md))
 - RDS CPU·IOPS·저장 공간·연결 수, 백업·PITR·복원 시험([Backup restore](../../../infra/database/runbooks/backup-restore.md))
-- Slack webhook·관측 secret 교체, 백오피스 내림·break-glass([백오피스 단계 배포 runbook](../../../infra/release/runbooks/backoffice-stage-deploy.md#비상-절차))
+- Slack webhook·관측 secret 교체([Slack alert setup](../../../infra/observability/runbooks/slack-delivery.md#2-secret-주입),
+  [Slack alert troubleshooting](../../../infra/observability/runbooks/observability-alert-delivery.md))
+- 백오피스 내림과 host 교체([백오피스 단계 배포 runbook 비상 절차](../../../infra/release/runbooks/backoffice-stage-deploy.md#비상-절차)),
+  break-glass([같은 runbook Break-glass](../../../infra/release/runbooks/backoffice-stage-deploy.md#break-glass))
 - 보존 key·archive 실패처럼 앱이 스스로 끝내지 못하는 background 작업 복구
 
 ## domain 사건 × 계층
 
-"없음"은 지금 그 계층의 자리가 없다는 뜻이다. 자리를 만드는 변경이 이 표의 행을 고친다.
+"없음"은 지금 그 계층의 자리가 없다는 뜻이다. 자리를 만드는 변경이 이 표의 행을 고친다. 경보는 Prometheus·Loki rule 전체를 행에 배정하고
+(울리지 않는 smoke guard `SlackAlertSmokeNonFiring`만 뺀다), 경보마다의 심각도와 먼저 볼 것은 rule의 `runbook` annotation이 가리키는
+runbook 경보 대응 표가 소유한다.
 
-| 사건                        | 감지                                                                                                                                                                                               | 알림                  | 판단·조치                                        | 기록                        | 긴급·인프라                                      |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------ | --------------------------- | ------------------------------------------------ |
-| 문의 대기                   | 없음                                                                                                                                                                                               | 없음                  | 없음(백오피스 문의 화면 없음)                    | 사용자 API 문의 기록        | —                                                |
-| 신고 접수·고위험            | 사용자 API가 고위험 신고 후보를 운영자 경보 기록으로 만듦(외부 sink 기본 꺼짐)                                                                                                                     | 없음(Slack 경보 없음) | 없음(백오피스 신고 queue 없음)                   | 사용자 API 신고 기록        | —                                                |
-| 제재·이의                   | 없음                                                                                                                                                                                               | 없음                  | 없음(백오피스 제재·이의 화면 없음)               | 사용자 API 제재 기록        | —                                                |
-| 보존(retention) 실패        | `RetentionKeyUnavailable`·`RetentionRetryExhausted`·`RetentionArchiveManualReviewPending`·`RetentionTaskOverdue`·`RetentionWithdrawalAnchorOverdue`, `BackofficeRetention*`                        | Slack                 | 없음                                             | `ArchiveJob`·보존 작업 기록 | 운영 관측 runbook 경보 대응, key·archive 복구    |
-| 실시간 연결·dispatcher 지연 | `RealtimeOutboxLagHigh`(대화 안 실시간 outbox)                                                                                                                                                     | Slack                 | 없음                                             | —                           | 운영 관측 runbook 경보 대응, API 재시작·rollback |
-| auth 정리·보안 사건         | `Auth*` 경보, `BackgroundJobStalled`·`BackgroundJobRepeatedFailures`·`BackgroundJobTaskRepeatedFailures`                                                                                           | Slack                 | 없음                                             | 사용자 API 보안 사건        | Auth session runbook, background job 복구        |
-| 백오피스 보안               | `BackofficeRecoveryLogin`·`BackofficeBootstrapOwnerUsed`·`BackofficeAuditWriteFailed`·`BackofficeRoleChanged`·`BackofficeSelfApproval`·`BackofficePermissionDeniedBurst`·`BackofficeAccountLocked` | Slack                 | 백오피스 감사 기록 조회, 계정 비활성화·역할 회수 | `AdminAuditEvent`           | 백오피스 내림, break-glass                       |
-| API·Web 장애와 성능         | `ApiHigh5xxRate`·`ApiP95LatencyHigh`·`PrismaPoolWaitingHigh`·`ApiLegalReadDegraded`, `IngressRenderRateLimited`, 외부 가용성                                                                       | Slack, Grafana        | 없음                                             | —                           | 운영 관측 runbook, Release rollback              |
-| host·DB·관측 stack          | `Host*`·`BackofficeHost*`·`DatabaseTableDeadTuplesHigh`·`ObservabilityTargetDown`·`AlertmanagerNotificationsFailing`, RDS CloudWatch                                                               | Slack, CloudWatch     | 없음                                             | —                           | 운영 관측 runbook, Backup restore, RDS console   |
+| 사건                             | 감지                                                                                                                                                                                                                                               | 알림                                    | 판단·조치                                        | 기록                        | 긴급·인프라                                                                                            |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 문의 대기                        | 없음                                                                                                                                                                                                                                               | 없음                                    | 없음(백오피스 문의 화면 없음)                    | 사용자 API 문의 기록        | —                                                                                                      |
+| 신고 접수·고위험                 | 사용자 API가 고위험 신고 후보를 운영자 경보 기록으로 만듦(외부 sink 기본 꺼짐)                                                                                                                                                                     | 없음(Slack 경보 없음)                   | 없음(백오피스 신고 queue 없음)                   | 사용자 API 신고 기록        | —                                                                                                      |
+| 제재·이의                        | 없음                                                                                                                                                                                                                                               | 없음                                    | 없음(백오피스 제재·이의 화면 없음)               | 사용자 API 제재 기록        | —                                                                                                      |
+| 보존(retention) 실패             | `RetentionKeyUnavailable`·`RetentionRetryExhausted`·`RetentionArchiveManualReviewPending`·`RetentionTaskOverdue`·`RetentionWithdrawalAnchorOverdue`, `retention_sweep` 작업 경보(아래 background 작업 행)                                          | Slack                                   | 없음                                             | `ArchiveJob`·보존 작업 기록 | 운영 관측 runbook 경보 대응, key·archive 복구                                                          |
+| 실시간 연결·dispatcher 지연      | `RealtimeOutboxLagHigh`(대화 안 실시간 outbox), `chat_realtime_dispatcher` 작업 경보(아래 background 작업 행)                                                                                                                                      | Slack                                   | 없음                                             | —                           | 운영 관측 runbook 경보 대응, API 재시작·rollback                                                       |
+| auth 보안 사건                   | `Auth*` 경보                                                                                                                                                                                                                                       | Slack                                   | 없음                                             | 사용자 API 보안 사건        | Auth session runbook                                                                                   |
+| background 작업 정체·반복 실패   | `BackgroundJobStalled`·`BackgroundJobRepeatedFailures`·`BackgroundJobTaskRepeatedFailures`(`exported_job`: `lifecycle_sweep`·`retention_sweep`·`database_table_stats`·`auth_mail_dispatcher`·`notification_dispatcher`·`chat_realtime_dispatcher`) | Slack                                   | 없음                                             | —                           | 운영 관측 runbook 경보 대응, [background-jobs README](../../../apps/api/src/background-jobs/README.md) |
+| 백오피스 보안                    | `BackofficeRecoveryLogin`·`BackofficeBootstrapOwnerUsed`·`BackofficeAuditWriteFailed`·`BackofficeRoleChanged`·`BackofficeSelfApproval`·`BackofficePermissionDeniedBurst`·`BackofficeAccountLocked`                                                 | Slack                                   | 백오피스 감사 기록 조회, 계정 비활성화·역할 회수 | `AdminAuditEvent`           | 백오피스 내림, break-glass                                                                             |
+| 백오피스 가용성·관리자 기록 정리 | `BackofficeNotReady`·`BackofficeApiMetricsDown`·`BackofficeTelemetryAbsent`·`BackofficeHost*`·`BackofficeRetention*`                                                                                                                               | Slack                                   | 없음                                             | —                           | 백오피스 단계 배포 runbook 경보 대응, rollback·백오피스 내림                                           |
+| API·Web 장애와 성능              | `ApiHigh5xxRate`·`ApiP95LatencyHigh`·`PrismaPoolWaitingHigh`·`ApiLegalReadDegraded`·`ApiMetricsTargetDown`, `IngressRenderRateLimited`·`WebBffFailureRateHigh`, 외부 가용성                                                                        | Slack, Grafana. 외부 가용성은 SNS email | 없음                                             | —                           | 운영 관측 runbook, Release rollback                                                                    |
+| user host·DB·관측 stack          | `Host*`·`DatabaseTableDeadTuplesHigh`·`ObservabilityTargetDown`·`AlertmanagerNotificationsFailing`·`PrometheusAlertmanagerUnreachable`, RDS CloudWatch                                                                                             | Slack. RDS CloudWatch는 SNS email       | 없음                                             | —                           | 운영 관측 runbook, Backup restore, RDS console                                                         |
 
 ## 경보 privacy guard
 

@@ -97,7 +97,8 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   2026-12-01(library 둘 `contract`·`util`, 표 원본은 이 기록, project graph 검사). 재검토 판정과 근거·재검토 조건 고침, 표에 없는
   tag 실패와 contract·util 이름·외부 의존 검사는 #1084, Owner 확인 2026-12-02. 계정·프로필 library 표와 account·profile scope는
   #1161, Owner 확인 2026-12-06(library 셋, 성별·캠퍼스·단과대·생활 습관은 profile contract로 옮기고 현재 사용자 응답은 공유 package에
-  남김). 그 재검토 판정과 근거 고침은 #1161, Owner 확인 2026-12-06
+  남김). 그 재검토 판정과 근거 고침은 #1161, Owner 확인 2026-12-06. domain data-access library 행, `scope:shared`+`type:data-access-api`
+  묶음 허용과 그 고정(`@repo/database` 하나), data-access 이름·외부 의존 검사는 #1243, Owner 확인 2026-12-14
 - pack 결정: [infra.arch.code-unit](../../development/agent-workflows/domain/swe-web/infra.md#infraarchcode-unit)
 
 #### infra.arch.test-placement
