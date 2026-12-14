@@ -1,17 +1,18 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { legalDocumentKindSchema } from '@repo/legal-contract';
 import { describe, expect, it } from 'vitest';
 import type { AuthMailInput } from '../../../src/auth/mail/auth-mail-content.js';
 import { legalRevisionNoticeMailInput } from '../../../src/auth/mail/auth-mail-legal-notice.js';
 import { renderAuthMail } from '../../../src/auth/mail/auth-mail-render.js';
 
-// The rendered mails the Web mail preview stories draw: each confirmed mail as renderAuthMail sends
-// it (subject, HTML and text part), one JSON file per mail in src/auth/mail/__fixtures__ beside the
-// renderer. The Web reads these files instead of keeping a renderer of its own, so a render change
-// fails here until the same PR rewrites the fixtures. Rewrite them from apps/api with:
+// The rendered mails kept for the Web mail preview stories: each confirmed mail as renderAuthMail
+// sends it (subject, HTML and text part), one JSON file per mail in src/auth/mail/__fixtures__ beside
+// the renderer, so the Web needs no renderer of its own. A render change fails here until the same PR
+// rewrites the fixtures. Rewrite them from apps/api with:
 //   pnpm exec vitest run --config ./vitest.config.unit.ts test/operations/auth-mail/auth-mail-render-fixtures.spec.ts -u
-// Vitest writes the files when this spec ends, so after adding or removing a mail run it once more for
-// the fixture list check.
+// Vitest writes the files when this spec ends, so after adding a mail run it once more for the fixture
+// list check. Vitest does not delete the file of a mail this spec stops rendering: delete it by hand.
 // The fixtures are data: nest build compiles .ts files only, so they never reach the runtime image.
 
 const FIXTURES = new URL('../../../src/auth/mail/__fixtures__/', import.meta.url);
@@ -52,7 +53,7 @@ describe('auth mail render fixtures', () => {
     const mail = renderAuthMail(input);
 
     await expect(`${JSON.stringify(mail, null, 2)}\n`).toMatchFileSnapshot(
-      new URL(`${name}.json`, FIXTURES).pathname,
+      fileURLToPath(new URL(`${name}.json`, FIXTURES)),
     );
   });
 
