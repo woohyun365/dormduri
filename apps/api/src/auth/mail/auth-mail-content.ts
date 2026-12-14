@@ -6,7 +6,7 @@
 
 export type AuthMailInput =
   | {
-      kind: 'SIGNUP_VERIFICATION' | 'PASSWORD_RESET_VERIFICATION';
+      kind: 'SIGNUP_VERIFICATION' | 'PASSWORD_RESET_VERIFICATION' | 'PASSWORD_CHANGE_VERIFICATION';
       code: string;
       expiresInSeconds: number;
     }
@@ -45,6 +45,31 @@ export const AUTH_MAIL_SERVICE_NAME = '돔두리';
 export const AUTH_MAIL_SITE_LABEL = 'dormduri.com';
 
 const NOT_REQUESTED = '본인이 요청하지 않았다면 이 메일을 무시해 주세요.';
+// The change code is asked for from a signed-in session, so a request nobody made means someone else is signed in
+// (docs/policies/authentication.md AU-R157).
+const CHANGE_NOT_REQUESTED =
+  '본인이 요청하지 않았다면 다른 사람이 계정에 로그인했을 수 있어요. 로그인한 기기를 확인하고 비밀번호를 바꿔 주세요.';
+
+const VERIFICATION_MAIL_WORDS = {
+  SIGNUP_VERIFICATION: {
+    subject: '[돔두리] 이메일 인증 코드',
+    title: '이메일 인증 코드',
+    lead: '돔두리 이메일 인증 코드입니다.',
+    safety: NOT_REQUESTED,
+  },
+  PASSWORD_RESET_VERIFICATION: {
+    subject: '[돔두리] 비밀번호 재설정 인증 코드',
+    title: '비밀번호 재설정 인증 코드',
+    lead: '돔두리 비밀번호 재설정 인증 코드입니다.',
+    safety: NOT_REQUESTED,
+  },
+  PASSWORD_CHANGE_VERIFICATION: {
+    subject: '[돔두리] 비밀번호 변경 인증 코드',
+    title: '비밀번호 변경 인증 코드',
+    lead: '돔두리 비밀번호 변경 인증 코드입니다.',
+    safety: CHANGE_NOT_REQUESTED,
+  },
+} as const;
 const SUMMARY_MARKER = '주요 변경:';
 const footer = [AUTH_MAIL_SITE_LABEL];
 
@@ -89,21 +114,19 @@ export function splitChangeSummary(text: string): AuthMailSummary {
 export function buildAuthMailContent(input: AuthMailInput): AuthMailContent {
   switch (input.kind) {
     case 'SIGNUP_VERIFICATION':
-    case 'PASSWORD_RESET_VERIFICATION': {
-      const signup = input.kind === 'SIGNUP_VERIFICATION';
+    case 'PASSWORD_RESET_VERIFICATION':
+    case 'PASSWORD_CHANGE_VERIFICATION': {
+      const words = VERIFICATION_MAIL_WORDS[input.kind];
       const expiry = `만료 시간: ${formatExpiresIn(input.expiresInSeconds)}`;
-      const lead = signup
-        ? '돔두리 이메일 인증 코드입니다.'
-        : '돔두리 비밀번호 재설정 인증 코드입니다.';
       return {
-        subject: signup ? '[돔두리] 이메일 인증 코드' : '[돔두리] 비밀번호 재설정 인증 코드',
-        preheader: `${lead} ${expiry}`,
-        title: signup ? '이메일 인증 코드' : '비밀번호 재설정 인증 코드',
-        lead: [lead],
+        subject: words.subject,
+        preheader: `${words.lead} ${expiry}`,
+        title: words.title,
+        lead: [words.lead],
         code: { label: '인증 코드', value: input.code, expiry },
         summary: null,
         action: null,
-        safety: [NOT_REQUESTED],
+        safety: [words.safety],
         footer,
       };
     }

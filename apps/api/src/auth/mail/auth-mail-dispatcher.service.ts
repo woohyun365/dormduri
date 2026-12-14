@@ -221,6 +221,13 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
           expiresInSeconds: payload.expiresInSeconds,
           correlationId: eventId,
         });
+      case 'PASSWORD_CHANGE_VERIFICATION':
+        return this.emailSender.sendPasswordChangeCode({
+          email: payload.email,
+          code: payload.code,
+          expiresInSeconds: payload.expiresInSeconds,
+          correlationId: eventId,
+        });
       case 'PASSWORD_CHANGED':
         return this.emailSender.sendPasswordChanged({
           email: payload.email,

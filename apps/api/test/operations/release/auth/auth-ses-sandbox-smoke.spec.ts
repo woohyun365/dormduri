@@ -108,6 +108,7 @@ describe('auth SES sandbox smoke', () => {
         .fn<EmailSender['sendPasswordResetCode']>()
         .mockResolvedValue({ providerMessageId: 'm-2' }),
       sendPasswordChanged: vi.fn().mockResolvedValue({ providerMessageId: null }),
+      sendPasswordChangeCode: vi.fn(),
       sendLegalRevisionNotice: vi.fn(),
     };
 
@@ -151,6 +152,7 @@ describe('auth SES sandbox smoke', () => {
           new SesEmailSenderError('MESSAGE_REJECTED', 'raw provider detail', false),
         ),
       sendPasswordChanged: vi.fn(),
+      sendPasswordChangeCode: vi.fn(),
       sendLegalRevisionNotice: vi.fn(),
     };
 

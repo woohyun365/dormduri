@@ -44,6 +44,28 @@ exports[`rollout HTTP contract > legacy exact invalid envelope and no service: A
 }
 `;
 
+exports[`rollout HTTP contract > legacy exact invalid envelope and no service: AuthController.changePasswordWithEmailC… 1`] = `
+{
+  "code": "INVALID_REQUEST_BODY",
+  "details": [
+    {
+      "code": "unrecognized_keys",
+      "message": "알 수 없는 필드가 포함되어 있습니다: extra",
+      "path": "",
+      "sourceMessage": "Unrecognized key: "extra"",
+    },
+  ],
+  "error": "요청 본문이 올바르지 않습니다.",
+  "fieldErrors": {},
+  "formErrors": [
+    "알 수 없는 필드가 포함되어 있습니다: extra",
+  ],
+  "path": "/auth/change-password/email-code",
+  "statusCode": 400,
+  "success": false,
+}
+`;
+
 exports[`rollout HTTP contract > legacy exact invalid envelope and no service: AuthController.login 1`] = `
 {
   "code": "INVALID_REQUEST_BODY",
@@ -171,6 +193,28 @@ exports[`rollout HTTP contract > legacy exact invalid envelope and no service: A
     "알 수 없는 필드가 포함되어 있습니다: extra",
   ],
   "path": "/auth/send-signup-code",
+  "statusCode": 400,
+  "success": false,
+}
+`;
+
+exports[`rollout HTTP contract > legacy exact invalid envelope and no service: AuthController.verifyChangePasswordCode 1`] = `
+{
+  "code": "INVALID_REQUEST_BODY",
+  "details": [
+    {
+      "code": "unrecognized_keys",
+      "message": "알 수 없는 필드가 포함되어 있습니다: extra",
+      "path": "",
+      "sourceMessage": "Unrecognized key: "extra"",
+    },
+  ],
+  "error": "요청 본문이 올바르지 않습니다.",
+  "fieldErrors": {},
+  "formErrors": [
+    "알 수 없는 필드가 포함되어 있습니다: extra",
+  ],
+  "path": "/auth/verify-change-password-code",
   "statusCode": 400,
   "success": false,
 }
@@ -1038,6 +1082,32 @@ exports[`rollout HTTP contract > legacy missing body: AuthController.changePassw
 }
 `;
 
+exports[`rollout HTTP contract > legacy missing body: AuthController.changePasswordWithEmailC… 1`] = `
+{
+  "body": {
+    "code": "INVALID_REQUEST_BODY",
+    "details": [
+      {
+        "code": "invalid_type",
+        "message": "필수 값이 누락되었습니다.",
+        "path": "",
+        "sourceMessage": "필수 값이 누락되었습니다.",
+      },
+    ],
+    "error": "요청 본문이 올바르지 않습니다.",
+    "fieldErrors": {},
+    "formErrors": [
+      "필수 값이 누락되었습니다.",
+    ],
+    "path": "/auth/change-password/email-code",
+    "statusCode": 400,
+    "success": false,
+  },
+  "calls": [],
+  "status": 400,
+}
+`;
+
 exports[`rollout HTTP contract > legacy missing body: AuthController.login 1`] = `
 {
   "body": {
@@ -1179,6 +1249,32 @@ exports[`rollout HTTP contract > legacy missing body: AuthController.sendSignupC
       "필수 값이 누락되었습니다.",
     ],
     "path": "/auth/send-signup-code",
+    "statusCode": 400,
+    "success": false,
+  },
+  "calls": [],
+  "status": 400,
+}
+`;
+
+exports[`rollout HTTP contract > legacy missing body: AuthController.verifyChangePasswordCode 1`] = `
+{
+  "body": {
+    "code": "INVALID_REQUEST_BODY",
+    "details": [
+      {
+        "code": "invalid_type",
+        "message": "필수 값이 누락되었습니다.",
+        "path": "",
+        "sourceMessage": "필수 값이 누락되었습니다.",
+      },
+    ],
+    "error": "요청 본문이 올바르지 않습니다.",
+    "fieldErrors": {},
+    "formErrors": [
+      "필수 값이 누락되었습니다.",
+    ],
+    "path": "/auth/verify-change-password-code",
     "statusCode": 400,
     "success": false,
   },

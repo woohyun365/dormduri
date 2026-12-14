@@ -163,6 +163,34 @@ describe('SesEmailSenderService', () => {
     });
   });
 
+  it('비밀번호 변경 인증 메일은 확정 제목과 변경 mail kind tag로 보낸다', async () => {
+    const send = vi.fn<SesEmailClient['send']>().mockResolvedValue({
+      MessageId: 'ses-message-id',
+      $metadata: {},
+    });
+    const service = new SesEmailSenderService(settings, { send });
+
+    await expect(
+      service.sendPasswordChangeCode({
+        email: 'student@kangwon.ac.kr',
+        code: '246810',
+        expiresInSeconds: 600,
+        correlationId: 'outbox-event-2',
+      }),
+    ).resolves.toEqual({ providerMessageId: 'ses-message-id' });
+
+    const [command] = send.mock.calls[0] ?? [];
+    expect(command?.input).toMatchObject({
+      Destination: { ToAddresses: ['student@kangwon.ac.kr'] },
+      EmailTags: [
+        { Name: 'auth-mail-kind', Value: 'PASSWORD_CHANGE_VERIFICATION' },
+        { Name: 'auth-outbox-id', Value: 'outbox-event-2' },
+      ],
+    });
+    expect(command?.input.Content?.Simple?.Subject?.Data).toBe('[돔두리] 비밀번호 변경 인증 코드');
+    expect(command?.input.Content?.Simple?.Subject?.Data).not.toContain('246810');
+  });
+
   it('password changed notice는 code 없이 별도 mail kind로 구성한다', () => {
     const commandInput = buildPasswordChangedEmailInput(
       {

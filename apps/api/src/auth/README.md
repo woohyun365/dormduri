@@ -36,7 +36,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `verification/`: controller-facing use case/facade, eligibility와 verification metric recorder는 root에 둔다.
   - `verification/request/`: 요청 cooldown/backstop, request log, pending code와 encrypted mail outbox의 원자적 append를 소유한다.
   - `verification/challenge/`: active code 조회, 실패 횟수와 consume, code verified와 grant issue transition을 소유한다.
-  - `verification/grant/`: opaque purpose/subject-bound grant 조회·검증과 signup/reset owning transaction에서 사용하는 consume helper를 소유한다.
+  - `verification/grant/`: opaque purpose/subject-bound grant 조회·검증과 signup/reset/비밀번호 변경 owning transaction에서 사용하는 consume helper를 소유한다.
 - `credentials/`: `auth-credential-use-cases.service.ts`, login/reset/change password command, credential admission과 credential transition/policy metric recorder를 둔다.
   - `credentials/password-hashing/`: Argon2id hash/verify, hash profile adapter, process-local capacity admission과 hash capacity/duration metric recorder를 함께 소유한다.
   - `credentials/password-policy/`: Shared structure policy mapping, API-private common/contextual policy와 blocklist lookup을 함께 소유한다.
@@ -73,7 +73,11 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - HMAC lookup dimension은 `AUTH_PERSISTENCE_HMAC_KEY_VERSION:digest` 형식이며 key version과 secret을 함께 rotation한다. raw email/IP/UA를 metric label이나 security event dimension에 저장하지 않는다.
 - Signup(가입 command는 `account-lifecycle/registration/`)은 account/display identity/academic identity/legal acceptance/grant consume/initial session/필수 audit을 하나의 serializable transaction으로 commit한다.
 - Change Password는 password CAS, 기존 session 전체 revoke, replacement session, mail outbox, 필수 audit을 하나의 serializable transaction으로 commit한다. 두 흐름 모두 credential만 반영되는 부분 성공 contract를 만들지 않는다.
-- Change Password는 actor/session 기준 10회/10분 admission을 expensive password hash/verify 전에 적용한다(가입 admission은 `account-lifecycle` README). Global trusted-IP throttle은 보조 경계이며 login account lock과 상태를 공유하지 않는다.
+- 이메일 확인 비밀번호 변경(AU-R157)은 로그인 회원의 자기 확인된 주소로 code를 보내고(`send-change-password-code`), 확인하면 그
+  회원·주소·목적 `CHANGE_PASSWORD`에 묶인 grant를 주며(`verify-change-password-code`), `change-password/email-code`가 그 grant를
+  지금 비밀번호 변경과 같은 transaction 핵심(`credentials/change-password.command.ts`) 첫 단계에서 한 번 소비한다. 로그인 실패
+  기록은 지우지 않고 두 보안 사건에 방법 `email_code`를 남긴다.
+- Change Password는 actor/session 기준 10회/10분 admission을 expensive password hash/verify 전에 적용한다(이메일 확인 변경 route와 같은 key, 가입 admission은 `account-lifecycle` README). Global trusted-IP throttle은 보조 경계이며 login account lock과 상태를 공유하지 않는다.
 - Auth mail `ACCEPTED`는 provider 접수 상태다. 최종 delivery/bounce/complaint는 SES Configuration Set event publishing owner가 담당한다.
 - 새 `forwardRef()`로 boundary 문제를 봉합하지 않는다.
 - 계정 module 밖 production·spec code는 auth 접근 port만 import한다. raw password hash(`credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth 정책 export는 auth 밖에서 쓰지 않는다(ESLint, [API README 모듈 경계](../../README.md#9-모듈-경계)).

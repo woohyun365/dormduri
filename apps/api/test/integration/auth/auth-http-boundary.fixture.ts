@@ -20,6 +20,13 @@ import { insertSignupLegalDocumentVersions } from '../_support/fixtures/legal-do
 
 export type VerificationPurpose = 'SIGNUP' | 'RESET_PASSWORD';
 
+/** The code mail of each purpose; the change code is asked for by a signed-in member (AU-R157). */
+const CODE_MAIL_KIND = {
+  SIGNUP: 'SIGNUP_VERIFICATION',
+  RESET_PASSWORD: 'PASSWORD_RESET_VERIFICATION',
+  CHANGE_PASSWORD: 'PASSWORD_CHANGE_VERIFICATION',
+} as const;
+
 export const SIGNUP_LEGAL_IDS = {
   termsVersionId: 'auth-http-terms',
   privacyPolicyVersionIdShown: 'auth-http-privacy',
@@ -180,12 +187,12 @@ export function createAuthHttpBoundary(suite: IntegrationTestSuiteHandle) {
      * Reads the code of the newest pending mail of the purpose from its encrypted envelope, then delivers
      * the pending mail through the stub sender so the code becomes active.
      */
-    async takeIssuedCode(purpose: VerificationPurpose, email: string): Promise<string> {
+    async takeIssuedCode(
+      purpose: VerificationPurpose | 'CHANGE_PASSWORD',
+      email: string,
+    ): Promise<string> {
       const event = await suite.prisma.authMailOutboxEvent.findFirstOrThrow({
-        where: {
-          mailKind: purpose === 'SIGNUP' ? 'SIGNUP_VERIFICATION' : 'PASSWORD_RESET_VERIFICATION',
-          status: 'PENDING',
-        },
+        where: { mailKind: CODE_MAIL_KIND[purpose], status: 'PENDING' },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
       const envelope = suite.app.get(AuthMailEnvelopeReader).decrypt({

@@ -14,6 +14,13 @@ export interface PasswordResetMailInput {
   correlationId?: string;
 }
 
+export interface PasswordChangeCodeMailInput {
+  email: string;
+  code: string;
+  expiresInSeconds: number;
+  correlationId?: string;
+}
+
 export interface PasswordChangedMailInput {
   email: string;
   correlationId?: string;
@@ -35,6 +42,7 @@ export interface EmailSendReceipt {
 export interface EmailSender {
   sendVerificationCode(input: VerificationCodeMailInput): Promise<EmailSendReceipt>;
   sendPasswordResetCode(input: PasswordResetMailInput): Promise<EmailSendReceipt>;
+  sendPasswordChangeCode(input: PasswordChangeCodeMailInput): Promise<EmailSendReceipt>;
   sendPasswordChanged(input: PasswordChangedMailInput): Promise<EmailSendReceipt>;
   sendLegalRevisionNotice(input: LegalRevisionNoticeMailInput): Promise<EmailSendReceipt>;
 }

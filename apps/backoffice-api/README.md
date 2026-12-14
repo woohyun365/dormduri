@@ -7,11 +7,14 @@
 ## 1. 경계
 
 - 사용자 API(`apps/api`)와 같은 DB(`@repo/database`)를 쓰지만 code를 import하지 않는다(ESLint `no-restricted-imports`가
-  막는다). 둘이 함께 쓸 server code가 생기면 공유 server package를 둔다. 계약은 `@repo/shared/backoffice`다.
+  막는다). 둘이 함께 쓰는 server code는 domain data-access library(`packages/<domain>/data-access`, `@repo/<domain>-data-access`)에
+  둔다. 여러 domain을 묶는 운영자 조치는 이 API의 command가 한 transaction에서 ① 감사 행 ② domain 함수 ③ 다른 domain writer 순서로
+  조립하고 library는 이 API code를 import하지 않는다([BE 결정 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice),
+  의존 표와 검사는 [infra 결정 `infra.arch.code-unit`](../../docs/architecture/decisions/infra.md#infraarchcode-unit)). 계약은 `@repo/shared/backoffice`다.
 - DB에는 LOGIN user 둘로 접속한다. API 요청은 `dormduri_backoffice`(`backoffice_runtime`), 정리 작업은
-  `dormduri_backoffice_retention`(`backoffice_retention`)이다. 둘 다 사용자 table과 RRPD table에는 권한이 없다. 관리자 table
-  밖에서 `backoffice_runtime`이 닿는 것은 공개 법적 문서의 초안·판 table(판은 철회 시각만 고침)뿐이다
-  ([grant 표](../../infra/database/README.md#grant-표), §8).
+  `dormduri_backoffice_retention`(`backoffice_retention`)이다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
+  `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 둘 다 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
+  법적 문서의 초안·판 table(판은 철회 시각만 고침)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표), §8).
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
 - 화면(`apps/backoffice-web`)은 이 API가 준 session token을 `dormduri_bo_session` cookie에 두고 `Authorization: Bearer`로

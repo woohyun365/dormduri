@@ -8,17 +8,17 @@ import prettier from 'eslint-config-prettier/flat';
 import shared from '@repo/eslint-config/base';
 
 // The backoffice API owns its platform wiring and never reaches into the user API (README §1):
-// a shared server package is the way to reuse that code, not a path into apps/api.
+// code both API apps share lives in a domain data-access library (packages/<domain>/data-access), not a path into apps/api.
 const userApiImportPatterns = [
   {
     group: ['api', 'api/**', '**/apps/api/**', '../../api/**', '../../../api/**'],
     message:
-      '백오피스 API는 사용자 API(apps/api) code를 import하지 않습니다. 공유가 필요하면 공유 server package를 둡니다(apps/backoffice-api/README.md).',
+      '백오피스 API는 사용자 API(apps/api) code를 import하지 않습니다. 두 API가 함께 쓸 code는 domain data-access library(packages/<domain>/data-access)에 둡니다(apps/backoffice-api/README.md).',
   },
   {
     group: ['../../../../api/**', '../../../../../api/**'],
     message:
-      '백오피스 API는 사용자 API(apps/api) code를 import하지 않습니다. 공유가 필요하면 공유 server package를 둡니다(apps/backoffice-api/README.md).',
+      '백오피스 API는 사용자 API(apps/api) code를 import하지 않습니다. 두 API가 함께 쓸 code는 domain data-access library(packages/<domain>/data-access)에 둡니다(apps/backoffice-api/README.md).',
   },
 ];
 
