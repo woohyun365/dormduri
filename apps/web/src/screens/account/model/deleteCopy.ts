@@ -2,7 +2,9 @@ import { requestCopy } from '../../ui/model/requestCopy';
 
 // The words of leaving the service (src/screens/account/README.md). What happens afterwards is said as what the
 // service does (Owner 2026-12-09); a member in a season is told why they cannot leave now and when they can
-// (Owner 2026-12-09). The words after leaving are the screen's own.
+// (Owner 2026-12-09). Withdrawing from the season is not open to every such member (not after the matching, not
+// with a confirmed roommate: docs/policies/season-participation.md), so the box asks them to check it first and
+// otherwise to leave after the season (Owner 2026-12-13). The words after leaving are the screen's own.
 export const deleteCopy = {
   title: '탈퇴하기',
   description: '탈퇴하기 전에 아래 내용을 확인해 주세요.',
@@ -14,7 +16,8 @@ export const deleteCopy = {
   },
   seasonBlocked: {
     title: '시즌 참여 중에는 탈퇴할 수 없어요.',
-    detail: '참여를 철회하거나 시즌이 끝나면 탈퇴할 수 있어요.',
+    detail:
+      '시즌 참여를 철회할 수 있는지 먼저 확인하고, 철회할 수 없으면 시즌이 끝난 뒤 탈퇴해 주세요.',
   },
   passwordLabel: '비밀번호',
   passwordHint: '본인 확인을 위해 비밀번호를 다시 입력해 주세요.',

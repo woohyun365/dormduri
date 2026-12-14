@@ -10,7 +10,7 @@ function CalloutTones() {
       <Callout
         tone="danger"
         title="시즌 참여 중에는 탈퇴할 수 없어요."
-        detail="참여를 철회하거나 시즌이 끝나면 탈퇴할 수 있어요."
+        detail="시즌 참여를 철회할 수 있는지 먼저 확인하고, 철회할 수 없으면 시즌이 끝난 뒤 탈퇴해 주세요."
       />
       <Callout
         tone="caution"
