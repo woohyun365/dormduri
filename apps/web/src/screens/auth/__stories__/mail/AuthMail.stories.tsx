@@ -25,15 +25,15 @@ const mailNames: Record<AuthMailFixtureName, string> = {
 
 const mailOptions = Object.keys(AUTH_MAIL_FIXTURES) as AuthMailFixtureName[];
 
-// The frame takes the height of the mail it holds. The sandbox runs no script and opens no link from the mail; the
-// same origin lets the frame read that height.
+// The frame takes the height of the mail it holds, read from its document. It has no sandbox: the mail is the API's own
+// rendered HTML in this repository with no script, and the Storybook check's axe reads inside the frame, which a
+// sandbox that runs no script would block.
 function MailFrame({ html, width, title }: { html: string; width: number; title: string }) {
   const [height, setHeight] = useState(480);
   return (
     <iframe
       title={title}
       srcDoc={html}
-      sandbox="allow-same-origin"
       width={width}
       height={height}
       className="box-content block shrink-0 border border-stroke-subtle bg-layer-default"
