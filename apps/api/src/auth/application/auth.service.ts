@@ -3,9 +3,11 @@ import type {
   AuthSessionListResponse,
   AuthSessionRevokeOthersResponse,
   ChangePasswordResponse,
+  ChangePasswordWithEmailCodeResponse,
   GenericErrorResponse,
   LoginResponse,
   RenewSessionResponse,
+  VerifyChangePasswordCodeTransportResponse,
   VerifyResetCodeTransportResponse,
   VerifySignupCodeTransportResponse,
   ApiSessionResponse,
@@ -54,6 +56,21 @@ export class AuthService {
     return this.verificationUseCases.verifyResetCode(email, code, requestContext);
   }
 
+  sendChangePasswordCode(
+    authUser: AuthenticatedUserContext,
+    requestContext: AuthRequestContext = {},
+  ): Promise<GenericErrorResponse> {
+    return this.verificationUseCases.sendChangePasswordCode(authUser, requestContext);
+  }
+
+  verifyChangePasswordCode(
+    authUser: AuthenticatedUserContext,
+    code: string,
+    requestContext: AuthRequestContext = {},
+  ): Promise<VerifyChangePasswordCodeTransportResponse> {
+    return this.verificationUseCases.verifyChangePasswordCode(authUser, code, requestContext);
+  }
+
   getSession(
     token: string | null,
     requestContext: AuthRequestContext = {},
@@ -87,6 +104,20 @@ export class AuthService {
     return this.credentialUseCases.changePassword(
       authUser,
       currentPassword,
+      newPassword,
+      requestContext,
+    );
+  }
+
+  changePasswordWithEmailCode(
+    authUser: AuthenticatedUserContext,
+    verificationGrant: string | null,
+    newPassword: string,
+    requestContext: AuthRequestContext = {},
+  ): Promise<ChangePasswordWithEmailCodeResponse> {
+    return this.credentialUseCases.changePasswordWithEmailCode(
+      authUser,
+      verificationGrant,
       newPassword,
       requestContext,
     );

@@ -5,6 +5,7 @@ import type { VerificationCodePurpose } from '@repo/database/enums';
 import {
   AUTH_VERIFICATION_CODE_MAX_ATTEMPTS,
   AUTH_VERIFICATION_GRANT_TTL_SECONDS,
+  CHANGE_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
   RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
   SIGNUP_VERIFICATION_CODE_TTL_SECONDS,
 } from '@repo/account-contract';
@@ -14,6 +15,7 @@ import {
 } from './request/auth-verification-timing.policy.js';
 import type {
   GenericErrorResponse,
+  VerifyChangePasswordCodeTransportResponse,
   VerifyResetCodeTransportResponse,
   VerifySignupCodeTransportResponse,
 } from '@repo/account-contract';
@@ -40,6 +42,7 @@ import {
 } from './grant/auth-verification-grant.repository.js';
 import { hashAuthPersistenceDimension } from '../persistence/auth-persistence-dimension.js';
 import { AuthMailEnvelopeWriter } from '../mail/auth-mail-envelope-writer.service.js';
+import { verificationMailKindFor } from '../mail/auth-mail-envelope.types.js';
 import {
   AuthVerificationRequestRepository,
   VerificationRequestThrottledError,
@@ -49,10 +52,20 @@ import { AuthVerificationMetricsService } from './auth-verification-metrics.serv
 const VERIFICATION_CODE_TTL_BY_PURPOSE = {
   SIGNUP: SIGNUP_VERIFICATION_CODE_TTL_SECONDS,
   RESET_PASSWORD: RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
+  CHANGE_PASSWORD: CHANGE_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
 } as const satisfies Record<VerificationCodePurpose, number>;
 
+// The security event of a code request names the request by purpose (AU-R112).
+const CODE_REQUEST_METRIC_BY_PURPOSE = {
+  SIGNUP: 'auth.signup.code.request',
+  RESET_PASSWORD: AUTH_SECURITY_EVENT_METRICS.resetRequest,
+  CHANGE_PASSWORD: 'auth.change_password.code.request',
+} as const satisfies Record<VerificationCodePurpose, string>;
+
 type VerificationTransportResponse =
-  VerifySignupCodeTransportResponse | VerifyResetCodeTransportResponse;
+  | VerifySignupCodeTransportResponse
+  | VerifyResetCodeTransportResponse
+  | VerifyChangePasswordCodeTransportResponse;
 
 @Injectable()
 export class AuthVerificationService {
@@ -117,6 +130,14 @@ export class AuthVerificationService {
     return this.maybeSendCode('RESET_PASSWORD', emailNormalized, userExists, requestIpOrContext);
   }
 
+  /** The caller found the signed-in member's own verified address, so a code always goes out. */
+  async maybeSendChangePasswordCode(
+    emailNormalized: string,
+    requestIpOrContext: string | null | AuthRequestContext,
+  ): Promise<GenericErrorResponse> {
+    return this.maybeSendCode('CHANGE_PASSWORD', emailNormalized, true, requestIpOrContext);
+  }
+
   private async maybeSendCode(
     purpose: VerificationCodePurpose,
     emailNormalized: string,
@@ -140,10 +161,7 @@ export class AuthVerificationService {
       userAgent: requestContext.userAgent,
       metadata: {
         purpose,
-        metricName:
-          purpose === 'RESET_PASSWORD'
-            ? AUTH_SECURITY_EVENT_METRICS.resetRequest
-            : 'auth.signup.code.request',
+        metricName: CODE_REQUEST_METRIC_BY_PURPOSE[purpose],
       },
     } as const;
     const candidate = this.shouldIssueVerificationCode(purpose, userExists)
@@ -199,6 +217,16 @@ export class AuthVerificationService {
     return this.verifyCode(email, 'RESET_PASSWORD', code, requestContext, eligibleUserId);
   }
 
+  /** The grant is bound to the member's address, the change purpose and the member (AU-R157). */
+  async verifyChangePasswordCode(
+    emailNormalized: string,
+    code: string,
+    userId: string,
+    requestContext: AuthRequestContext = {},
+  ): Promise<VerifyChangePasswordCodeTransportResponse> {
+    return this.verifyCode(emailNormalized, 'CHANGE_PASSWORD', code, requestContext, userId);
+  }
+
   resolveVerificationGrant(
     rawGrant: string | null,
     purpose: VerificationCodePurpose,
@@ -238,7 +266,7 @@ export class AuthVerificationService {
 
     const emailEnvelope = this.mailEnvelopeWriter.encrypt({
       schemaVersion: 1,
-      mailKind: purpose === 'SIGNUP' ? 'SIGNUP_VERIFICATION' : 'PASSWORD_RESET_VERIFICATION',
+      mailKind: verificationMailKindFor(purpose),
       email: emailNormalized,
       code,
       expiresInSeconds: ttlSeconds,
@@ -299,6 +327,13 @@ export class AuthVerificationService {
     requestContext: AuthRequestContext,
     eligibleUserId: string,
   ): Promise<VerifyResetCodeTransportResponse>;
+  private verifyCode(
+    email: string,
+    purpose: 'CHANGE_PASSWORD',
+    code: string,
+    requestContext: AuthRequestContext,
+    eligibleUserId: string,
+  ): Promise<VerifyChangePasswordCodeTransportResponse>;
   private async verifyCode(
     email: string,
     purpose: VerificationCodePurpose,
@@ -355,17 +390,15 @@ export class AuthVerificationService {
     }
 
     await this.recordVerificationCodeResult(emailNormalized, purpose, true, requestContext);
-    return purpose === 'SIGNUP'
-      ? {
-          success: true,
-          signupGrant: rawGrant,
-          grantExpiresInSeconds: AUTH_VERIFICATION_GRANT_TTL_SECONDS,
-        }
-      : {
-          success: true,
-          resetGrant: rawGrant,
-          grantExpiresInSeconds: AUTH_VERIFICATION_GRANT_TTL_SECONDS,
-        };
+    const grantExpiresInSeconds = AUTH_VERIFICATION_GRANT_TTL_SECONDS;
+    switch (purpose) {
+      case 'SIGNUP':
+        return { success: true, signupGrant: rawGrant, grantExpiresInSeconds };
+      case 'RESET_PASSWORD':
+        return { success: true, resetGrant: rawGrant, grantExpiresInSeconds };
+      case 'CHANGE_PASSWORD':
+        return { success: true, changePasswordGrant: rawGrant, grantExpiresInSeconds };
+    }
   }
 
   private async recordVerificationCodeResult(

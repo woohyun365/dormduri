@@ -8,12 +8,14 @@ import type { EmailSender } from './email-sender.interface.js';
 const stub = {
   sendVerificationCode: vi.fn(),
   sendPasswordResetCode: vi.fn(),
+  sendPasswordChangeCode: vi.fn(),
   sendPasswordChanged: vi.fn(),
   sendLegalRevisionNotice: vi.fn(),
 } satisfies EmailSender;
 const ses = {
   sendVerificationCode: vi.fn(),
   sendPasswordResetCode: vi.fn(),
+  sendPasswordChangeCode: vi.fn(),
   sendPasswordChanged: vi.fn(),
   sendLegalRevisionNotice: vi.fn(),
 } satisfies EmailSender;

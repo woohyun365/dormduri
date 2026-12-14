@@ -63,4 +63,40 @@ describe('AuthVerificationEligibilityQuery', () => {
       select: { id: true, deletedAt: true, emailVerifiedAt: true },
     });
   });
+
+  it.each([
+    ['missing user', null, null],
+    [
+      'deleted user',
+      {
+        emailNormalized: 'member@kangwon.ac.kr',
+        deletedAt: new Date('2026-05-12T00:00:00.000Z'),
+        emailVerifiedAt: new Date('2026-04-23T00:00:00.000Z'),
+      },
+      null,
+    ],
+    [
+      'unverified user',
+      { emailNormalized: 'member@kangwon.ac.kr', deletedAt: null, emailVerifiedAt: null },
+      null,
+    ],
+    [
+      'active verified user',
+      {
+        emailNormalized: 'member@kangwon.ac.kr',
+        deletedAt: null,
+        emailVerifiedAt: new Date('2026-04-23T00:00:00.000Z'),
+      },
+      'member@kangwon.ac.kr',
+    ],
+  ])('change code address는 %s의 session id로만 찾는다', async (_label, user, expected) => {
+    prisma.userAccount.findUnique.mockResolvedValue(user);
+
+    await expect(query.findChangePasswordEmail('user-1')).resolves.toBe(expected);
+
+    expect(prisma.userAccount.findUnique).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      select: { emailNormalized: true, deletedAt: true, emailVerifiedAt: true },
+    });
+  });
 });

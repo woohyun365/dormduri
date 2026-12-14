@@ -2,7 +2,7 @@ import { hash as argonHash } from '@node-rs/argon2';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js';
 import { SerializableTransactionRetryExhaustedError } from '../../platform/database/serializable-transaction-retry.js';
-import { changePassword } from './change-password.command.js';
+import { changePassword, changePasswordWithEmailCode } from './change-password.command.js';
 
 const hashPasswordForTest = (password: string) =>
   argonHash(password, {
@@ -432,5 +432,205 @@ describe('changePassword command', () => {
       'change_password',
       'audit_append_failed',
     );
+  });
+
+  it('현재 비밀번호 변경의 보안 사건에는 확인 방법을 붙이지 않는다', async () => {
+    await changePassword(deps as never, authUser, 'OldPass1234', 'NewPass1234');
+
+    const [revokeAll, succeeded] = securityEvents.recordInTransaction.mock.calls.map(
+      (call) => call[1] as { type: string; metadata?: Record<string, unknown> },
+    );
+    expect(revokeAll).toMatchObject({ type: 'SESSION_REVOKE_ALL' });
+    expect(revokeAll?.metadata).toEqual({ reason: 'change_password', revokedCount: 2 });
+    expect(succeeded).toMatchObject({ type: 'CHANGE_PASSWORD_SUCCEEDED' });
+    expect(succeeded).not.toHaveProperty('metadata');
+  });
+
+  describe('email-code change (AU-R157)', () => {
+    const resolvedGrant = {
+      id: 'code-1',
+      subjectKey: 'subject-key-1',
+      purpose: 'CHANGE_PASSWORD',
+      eligibleUserId: 'user-1',
+      tokenHash: 'grant-token-hash',
+      expiresAt: new Date('2026-04-23T00:15:00.000Z'),
+    } as const;
+    const verificationService = {
+      resolveVerificationGrant: vi.fn(),
+      matchesVerificationGrantSubject: vi.fn(),
+    };
+    const grantConsume = vi.fn();
+    const queryRawTyped = vi.fn();
+    const emailDeps = { ...deps, verificationService };
+    const order: string[] = [];
+
+    beforeEach(() => {
+      order.length = 0;
+      userSeed.mockResolvedValue({
+        id: 'user-1',
+        email: 'test@kangwon.ac.kr',
+        emailNormalized: 'test@kangwon.ac.kr',
+        passwordHash: currentPasswordHash,
+        deletedAt: null,
+        displayIdentity: { nickname: '테스터' },
+      });
+      verificationService.resolveVerificationGrant.mockResolvedValue(resolvedGrant);
+      verificationService.matchesVerificationGrantSubject.mockReturnValue(true);
+      queryRawTyped.mockImplementation(() => {
+        order.push('lock');
+        return Promise.resolve([]);
+      });
+      grantConsume.mockImplementation(() => {
+        order.push('consume');
+        return Promise.resolve({ count: 1 });
+      });
+      prisma.userPasswordCredential.updateMany.mockImplementation(() => {
+        order.push('password');
+        return Promise.resolve({ count: 1 });
+      });
+      prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
+        callback({
+          $queryRawTyped: queryRawTyped,
+          verificationCode: { updateMany: grantConsume },
+          userPasswordCredential: { updateMany: prisma.userPasswordCredential.updateMany },
+          accountChangeEvent: prisma.accountChangeEvent,
+          authSession: {
+            findFirst: prisma.authSession.findFirst,
+            updateMany: prisma.authSession.updateMany,
+          },
+        }),
+      );
+    });
+
+    it('변경 grant를 transaction 첫 단계에서 한 번 소비하고 보안 사건 둘에 email_code를 남긴다', async () => {
+      await expect(
+        changePasswordWithEmailCode(emailDeps as never, authUser, 'raw-grant', 'NewPass1234', {
+          requestIp: '127.0.0.1',
+          userAgent: 'vitest',
+        }),
+      ).resolves.toEqual({
+        success: true,
+        accessToken: 'rotated-access-token',
+        renewalToken: 'rotated-renewal-token',
+        rememberMe: true,
+      });
+
+      expect(verificationService.resolveVerificationGrant).toHaveBeenCalledWith(
+        'raw-grant',
+        'CHANGE_PASSWORD',
+      );
+      expect(verificationService.matchesVerificationGrantSubject).toHaveBeenCalledWith(
+        resolvedGrant,
+        'test@kangwon.ac.kr',
+      );
+      expect(order).toEqual(['lock', 'consume', 'password']);
+      expect(grantConsume).toHaveBeenCalledWith({
+        where: {
+          id: 'code-1',
+          purpose: 'CHANGE_PASSWORD',
+          grantTokenHash: 'grant-token-hash',
+          verifiedAt: { not: null },
+          grantExpiresAt: { gt: databaseNow },
+          consumedAt: null,
+        },
+        data: { consumedAt: databaseNow },
+      });
+      const [revokeAll, succeeded] = securityEvents.recordInTransaction.mock.calls.map(
+        (call) => call[1] as { type: string; metadata?: Record<string, unknown> },
+      );
+      expect(revokeAll).toMatchObject({
+        type: 'SESSION_REVOKE_ALL',
+        metadata: { reason: 'change_password', revokedCount: 2, method: 'email_code' },
+      });
+      expect(succeeded).toMatchObject({
+        type: 'CHANGE_PASSWORD_SUCCEEDED',
+        metadata: { method: 'email_code' },
+      });
+      expect(mailOutboxWriter.appendPasswordChanged).toHaveBeenCalledTimes(1);
+      expect(metrics.recordSensitiveMutation).toHaveBeenCalledWith('change_password', 'committed');
+    });
+
+    it.each([
+      [
+        'grant가 없거나 풀리지 않음',
+        () => verificationService.resolveVerificationGrant.mockResolvedValue(null),
+      ],
+      [
+        '다른 회원에게 발급된 grant',
+        () =>
+          verificationService.resolveVerificationGrant.mockResolvedValue({
+            ...resolvedGrant,
+            eligibleUserId: 'user-2',
+          }),
+      ],
+      [
+        '다른 주소로 발급된 grant',
+        () => verificationService.matchesVerificationGrantSubject.mockReturnValue(false),
+      ],
+    ])('%s이면 변경 없이 처음부터 다시 하게 한다', async (_label, arrange) => {
+      arrange();
+
+      await expect(
+        changePasswordWithEmailCode(emailDeps as never, authUser, 'raw-grant', 'NewPass1234'),
+      ).resolves.toMatchObject({
+        success: false,
+        code: 'AUTH_CHANGE_PASSWORD_RESTART_REQUIRED',
+      });
+      expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
+      expect(sessionService.prepareSessionIssue).not.toHaveBeenCalled();
+    });
+
+    it('같은 grant가 이미 소비됐으면 password·session 변경 없이 처음부터 다시 하게 한다', async () => {
+      grantConsume.mockImplementation(() => {
+        order.push('consume');
+        return Promise.resolve({ count: 0 });
+      });
+
+      await expect(
+        changePasswordWithEmailCode(emailDeps as never, authUser, 'raw-grant', 'NewPass1234'),
+      ).resolves.toMatchObject({
+        success: false,
+        code: 'AUTH_CHANGE_PASSWORD_RESTART_REQUIRED',
+      });
+      expect(order).toEqual(['lock', 'consume']);
+      expect(prisma.authSession.updateMany).not.toHaveBeenCalled();
+      expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
+      expect(mailOutboxWriter.appendPasswordChanged).not.toHaveBeenCalled();
+      expect(securityEvents.recordInTransaction).not.toHaveBeenCalled();
+      expect(metrics.recordSensitiveMutation).toHaveBeenCalledWith('change_password', 'stale');
+    });
+
+    it('현재 비밀번호 변경과 같은 admission을 먼저 쓴다 (AU-R116)', async () => {
+      admission.consume.mockResolvedValue(42);
+
+      await expect(
+        changePasswordWithEmailCode(emailDeps as never, authUser, 'raw-grant', 'NewPass1234'),
+      ).resolves.toMatchObject({
+        success: false,
+        code: 'AUTH_CHANGE_PASSWORD_THROTTLED',
+        retryAfterSeconds: 42,
+      });
+      expect(admission.consume).toHaveBeenCalledWith('user-1', 'session-1');
+      expect(verificationService.resolveVerificationGrant).not.toHaveBeenCalled();
+    });
+
+    it('대체 session 실패는 grant 소비와 함께 transaction 밖으로 전파한다', async () => {
+      sessionService.appendPreparedSession.mockRejectedValue(
+        new Error('replacement session unavailable'),
+      );
+
+      await expect(
+        changePasswordWithEmailCode(emailDeps as never, authUser, 'raw-grant', 'NewPass1234'),
+      ).rejects.toThrow('replacement session unavailable');
+      expect(order).toEqual(['lock', 'consume', 'password']);
+      expect(mailOutboxWriter.appendPasswordChanged).not.toHaveBeenCalled();
+    });
+
+    it('새 비밀번호가 지금 비밀번호와 같으면 grant를 소비하지 않고 거부한다', async () => {
+      await expect(
+        changePasswordWithEmailCode(emailDeps as never, authUser, 'raw-grant', 'OldPass1234'),
+      ).resolves.toMatchObject({ success: false, code: 'AUTH_PASSWORD_UNCHANGED' });
+      expect(grantConsume).not.toHaveBeenCalled();
+    });
   });
 });
