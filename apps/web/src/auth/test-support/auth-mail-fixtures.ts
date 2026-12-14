@@ -5,7 +5,7 @@
 // own. A fixture change alone selects the Web unit test, typecheck, lint and Storybook targets (nx.json
 // webAuthMailFixtures). The product type program that next build checks leaves test-support out
 // (tsconfig.product.json), so the Web image builds from apps/web and its workspace packages without apps/api
-// (test/contracts/web-image-type-program.test.mjs).
+// (test/architecture/web-image-type-program.spec.ts).
 import legalRevisionNotice from '../../../../api/src/auth/mail/__fixtures__/legal-revision-notice.json';
 import passwordChanged from '../../../../api/src/auth/mail/__fixtures__/password-changed.json';
 import passwordResetVerification from '../../../../api/src/auth/mail/__fixtures__/password-reset-verification.json';

@@ -140,7 +140,7 @@ the sole renewal/cleanup owner. Requests with no auth material redirect before p
   type 있는 module로 읽어 모양을 검사하기 때문이다.
 - 제품 형식 검사 program(`tsconfig.product.json`, `next build`가 검사)은 `test-support/`를 뺀다. Web image build 단계에는
   `apps/web`과 workspace package만 있어 `apps/api` fixture가 없다. 그 program이 build context 밖 파일을 읽지 않는지는
-  `test/contracts/web-image-type-program.test.mjs`가 본다.
+  `test/architecture/web-image-type-program.spec.ts`가 본다.
 
 ## Security and accessibility invariants
 
