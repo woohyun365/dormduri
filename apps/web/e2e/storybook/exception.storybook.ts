@@ -3,9 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 // The exception screens paint the outside of the page with CSS alone (src/screens/ui/frame/pageBackdrop.ts): their
 // root's ::before is a fixed layer of the root's own background reaching one screen past the screen on every side.
 // How a browser paints an overscroll or the strip its bars uncover cannot be driven from here, so this checks the
-// layer itself in both palettes. A fixed layer's insets are lengths of the layout viewport, which leaves out a classic
-// scrollbar (Linux Chromium keeps 15px of it with the app's stable scrollbar gutter), so the screen is measured as
-// the root element's client box and not as window.innerWidth. No class name is pinned.
+// layer itself in both palettes. A fixed layer's insets are lengths of its containing block, the layout viewport,
+// which leaves out a classic scrollbar's gutter (Linux Chromium reserves 15px of it under the app's stable scrollbar
+// gutter even when nothing scrolls, while window.innerWidth and the root element's clientWidth there still count it).
+// So the screen is measured as a hidden fixed probe with zero insets in the body, whose containing block is the layout
+// viewport itself and not any wrapper around the root. No class name is pinned.
 const STORIES = [
   'exception-page-not-found--dark',
   'exception-page-not-found--light',
@@ -28,6 +30,11 @@ for (const id of STORIES) {
       .locator('#storybook-root [data-palette]')
       .first()
       .evaluate((root) => {
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none';
+        document.body.append(probe);
+        const viewport = probe.getBoundingClientRect();
+        probe.remove();
         const before = getComputedStyle(root, '::before');
         return {
           content: before.content,
@@ -40,8 +47,8 @@ for (const id of STORIES) {
           right: Number.parseFloat(before.right),
           bottom: Number.parseFloat(before.bottom),
           left: Number.parseFloat(before.left),
-          width: document.documentElement.clientWidth,
-          height: document.documentElement.clientHeight,
+          width: viewport.width,
+          height: viewport.height,
         };
       });
 
