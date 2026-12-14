@@ -21,6 +21,19 @@ export const BFF_SPAN_OP = 'bff.step';
 export const BFF_SPAN_NAMES = ['bff.upstream', 'bff.session_cookie'] as const;
 export type BffSpanName = (typeof BFF_SPAN_NAMES)[number];
 
+/** The op of the spans a browser controller opens around one action of the member, such as a form submit. */
+export const ACTION_SPAN_OP = 'ui.action';
+export const ACTION_SPAN_NAMES = [
+  'auth.login.submit',
+  'auth.signup.submit',
+  'auth.password_change.submit',
+] as const;
+export type ActionSpanName = (typeof ACTION_SPAN_NAMES)[number];
+
+function actionSpanName(name: unknown): ActionSpanName | undefined {
+  return ACTION_SPAN_NAMES.find((allowed) => allowed === name);
+}
+
 const SEGMENT_NAME = 'sentry.segment.name';
 const FALLBACK_NAME = 'other';
 
@@ -54,7 +67,7 @@ const ROUTE_TEMPLATE = /^\/(?:(?:_?[a-z]+(?:-[a-z]+)*|\[[A-Za-z]+\])(?:\/|$))*$/
  */
 export const SENTRY_IGNORED_SPANS = [
   {
-    op: /^(?!(?:pageload|navigation|middleware|bff\.step|http\.(?:client|server)|ui\.webvital\.(?:lcp|cls)|ui\.interaction\.[a-z]+)$)/u,
+    op: /^(?!(?:pageload|navigation|middleware|bff\.step|ui\.action|http\.(?:client|server)|ui\.webvital\.(?:lcp|cls)|ui\.interaction\.[a-z]+)$)/u,
   },
   { attributes: { 'next.span_type': /^(?!(?:BaseServer\.handleRequest|Middleware\.execute)$)/u } },
 ];
@@ -94,9 +107,9 @@ export function safeServerSpanName({
 function safeSegmentName(value: unknown): string | undefined {
   const name = text(value);
   if (!name) return undefined;
-  // Browser segments are paths or the fixed names `Pageload` and `Navigation`.
+  // Browser segments are paths, the fixed names `Pageload` and `Navigation`, or an action span that began a trace.
   if (name.startsWith('/')) return resolveOperationalRouteGroup(name);
-  return safeBuiltName(name);
+  return actionSpanName(name) ?? safeBuiltName(name);
 }
 
 function spanName(span: StreamedSpan, attributes: SpanAttributes): string {
@@ -118,6 +131,7 @@ function spanName(span: StreamedSpan, attributes: SpanAttributes): string {
   if (op === BFF_SPAN_OP) {
     return BFF_SPAN_NAMES.find((name) => name === span.name) ?? FALLBACK_NAME;
   }
+  if (op === ACTION_SPAN_OP) return actionSpanName(span.name) ?? FALLBACK_NAME;
   if (op?.startsWith('ui.interaction.')) return 'INP';
   return (op && FIXED_NAMES[op]) ?? FALLBACK_NAME;
 }

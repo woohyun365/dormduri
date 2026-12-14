@@ -124,6 +124,14 @@ curl -H "Authorization: Bearer $(cat infra/observability/prometheus/secrets/api-
 3. `돔두리 API` folder에서 다음 dashboard를 확인한다.
    - `돔두리 API Overview`
    - `돔두리 API Realtime/Auth/Retention`
+   - `돔두리 계정 여정`
+
+`돔두리 계정 여정`(UID `dormduri-account-journey`)은 가입·로그인·비밀번호 변경의 단계별 수를 1시간 단위로 본다. 제품 counter
+`api_auth_journey_steps_total` 하나만 쓰고 label은 `flow`·`step`·`outcome`뿐이다. API 칸(가입 code 발송·확인·완료, 로그인 결과,
+비밀번호 변경 완료)은 계정을 찾은 뒤에는 `MEMBER`만 세어 합성 계정을 뺀다. 그래서 `돔두리 API Realtime/Auth/Retention`의 Auth 운영
+지표(login outcome 등, 합성 계정 포함)와 수가 다를 수 있다. browser 칸은 화면 진입과 그 단계를 마치기 전 떠남이고 Web이 BFF를 거쳐 보낸다(단계 이름만,
+IP·cookie·사용자 식별자 없음). 새 API process는 시작 때 모든 칸을 0으로 등록하므로, 비밀번호 변경 code 발송·확인처럼 아직 세는 곳이
+없는 칸도 0으로 보인다. 보존은 Prometheus 보존 기간(기본 15일)을 따른다.
 
 ### Loki log query
 

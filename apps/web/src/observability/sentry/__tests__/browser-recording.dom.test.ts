@@ -124,6 +124,32 @@ describe('Sentry browser SDK 기록', () => {
     expect(JSON.stringify(recordedEnvelopes())).not.toMatch(PRIVATE_VALUES);
   });
 
+  it('FE 동작 span은 이름·결과 종류·시간만 싣고 나간다', async () => {
+    Sentry.getActiveSpan()?.end();
+    const { withActionSpan } = await import('../action-span');
+    await withActionSpan(
+      'auth.login.submit',
+      async () => ({ success: false }),
+      () => 'rejected',
+    );
+    await Sentry.flush(1_000);
+
+    const action = recordedSpans().find(
+      (span) => span.attributes['sentry.op']?.value === 'ui.action',
+    );
+    expect(action?.name).toBe('auth.login.submit');
+    expect(action?.attributes['dormduri.outcome']?.value).toBe('rejected');
+    expect(action?.attributes['sentry.segment.name']?.value).toBe('auth.login.submit');
+    const sdkCommon =
+      /^sentry\.(?:op|origin|release|environment|segment\.(?:id|name)|trace_lifecycle|sdk\.(?:name|version))$/u;
+    const extra = Object.keys(action?.attributes ?? {}).filter(
+      (key) =>
+        !sdkCommon.test(key) && key !== 'dormduri.outcome' && key !== 'dormduri.device_class',
+    );
+    expect(extra).toEqual([]);
+    expect(JSON.stringify(recordedEnvelopes())).not.toMatch(PRIVATE_VALUES);
+  });
+
   it('trace header는 같은 origin의 BFF 경로로만 나간다', async () => {
     await fetch('/api/chat/threads/thread-42');
     await fetch('/main/chat');

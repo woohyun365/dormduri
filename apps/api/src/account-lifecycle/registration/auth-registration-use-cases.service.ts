@@ -17,6 +17,7 @@ import { SignupSubmissionAdmissionService } from './signup-submission-admission.
 import { AuthSecurityEventService } from '../../auth/security-events/auth-security-event.service.js';
 import { AuthPasswordPolicyService } from '../../auth/credentials/password-policy/auth-password-policy.service.js';
 import { AuthPasswordHasher } from '../../auth/application/auth-password-hasher.service.js';
+import { AuthJourneyMetricsService } from '../../auth/observability/auth-journey-metrics.service.js';
 
 @Injectable()
 export class AuthRegistrationUseCases {
@@ -32,6 +33,7 @@ export class AuthRegistrationUseCases {
     private readonly securityEvents: AuthSecurityEventService,
     private readonly registrationMetrics?: AuthRegistrationMetricsService,
     private readonly credentialMetrics?: AuthCredentialMetricsService,
+    private readonly journeyMetrics?: AuthJourneyMetricsService,
   ) {}
 
   validateSignupNickname(
@@ -65,6 +67,9 @@ export class AuthRegistrationUseCases {
         requestContext,
       );
       this.credentialMetrics?.recordTransition('signup', result.success ? 'committed' : 'rejected');
+      if (result.success) {
+        this.journeyMetrics?.recordSignupStep('complete');
+      }
       return result;
     } catch (error) {
       this.credentialMetrics?.recordTransition('signup', 'failed');

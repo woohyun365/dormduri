@@ -1,5 +1,6 @@
 import { RequestMethod } from '@nestjs/common';
 import { AuthController } from '../../../src/auth/auth.controller.js';
+import { AuthJourneyController } from '../../../src/auth/journey/auth-journey.controller.js';
 import { AUTH_CAPABILITIES } from '../../../src/auth/access/auth-capability.js';
 import {
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
@@ -155,6 +156,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     path: 'auth/sessions/revoke-others',
     access: 'protected',
     capabilities: [AUTH_CAPABILITIES.AUTH_SESSION_REVOKE_SELF],
+  },
+  {
+    controller: AuthJourneyController,
+    handler: 'recordSignal',
+    method: RequestMethod.POST,
+    path: 'auth/journey/signal',
+    access: 'public',
   },
   {
     controller: CurrentUserController,

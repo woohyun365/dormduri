@@ -2,6 +2,7 @@ import type { LoginResponse } from '@repo/account-contract';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type { AuthLoginAttemptService } from '../login-attempts/account-lock/auth-login-attempt.service.js';
 import type { AuthLoginMetricsService } from '../login-attempts/auth-login-metrics.service.js';
+import type { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
 import type { AuthSessionService } from '../sessions/auth-session.service.js';
 import { toLoginSuccessResult } from '../mappers/auth-response.builder.js';
 import { toAuthenticatedSessionUser } from '../mappers/auth-user-view.js';
@@ -32,6 +33,8 @@ interface AuthLoginOwnerDeps {
   >;
   sessionService: Pick<AuthSessionService, 'issueAuthResult'>;
   securityEvents?: AuthSecurityEventService;
+  /** The product journey counter (D-PO7); optional like `securityEvents`, so a command built without it works. */
+  journeyMetrics?: Pick<AuthJourneyMetricsService, 'recordLoginResult'>;
 }
 
 export async function login(
@@ -47,6 +50,7 @@ export async function login(
     : deps.loginAttemptService.getActiveLock(emailNormalized));
   if (activeLock) {
     deps.loginMetrics.recordAttempt('locked');
+    deps.journeyMetrics?.recordLoginResult('failure', null);
     return activeLock;
   }
 
@@ -56,6 +60,7 @@ export async function login(
       : deps.loginAttemptService.recordLoginFailure(emailNormalized);
     const result = await failure;
     deps.loginMetrics.recordAttempt(result.code === 'AUTH_LOGIN_LOCKED' ? 'locked' : 'invalid');
+    deps.journeyMetrics?.recordLoginResult('failure', null);
     return result;
   }
 
@@ -65,6 +70,7 @@ export async function login(
       id: true,
       email: true,
       deletedAt: true,
+      kind: true,
       status: true,
       suspendedUntil: true,
       passwordCredential: {
@@ -98,6 +104,8 @@ export async function login(
       : deps.loginAttemptService.recordLoginFailure(emailNormalized);
     const result = await failure;
     deps.loginMetrics.recordAttempt(result.code === 'AUTH_LOGIN_LOCKED' ? 'locked' : 'invalid');
+    // A row that exists but cannot sign in still has a kind, so a synthetic one stays out of the counter.
+    deps.journeyMetrics?.recordLoginResult('failure', user?.kind ?? null);
     return result;
   }
 
@@ -119,6 +127,7 @@ export async function login(
       : deps.loginAttemptService.recordLoginFailure(emailNormalized);
     const result = await failure;
     deps.loginMetrics.recordAttempt(result.code === 'AUTH_LOGIN_LOCKED' ? 'locked' : 'invalid');
+    deps.journeyMetrics?.recordLoginResult('failure', user.kind);
     return result;
   }
 
@@ -146,6 +155,7 @@ export async function login(
       },
     });
     deps.loginMetrics.recordAttempt('restricted');
+    deps.journeyMetrics?.recordLoginResult('failure', user.kind);
     return authFailures.accountRestricted(restriction);
   }
 
@@ -169,6 +179,7 @@ export async function login(
     },
   });
   deps.loginMetrics.recordAttempt('success');
+  deps.journeyMetrics?.recordLoginResult('success', user.kind);
 
   return toLoginSuccessResult(
     authResult.accessToken,
