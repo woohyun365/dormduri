@@ -33,8 +33,8 @@ const requiredRehearsalFiles = [
 
 const ingressPolicyEnvNames = [
   'HTTP_CORS_ALLOWED_ORIGINS',
-  'CHAT_REALTIME_ALLOWED_ORIGINS',
-  'CHAT_REALTIME_TRUST_PROXY',
+  'REALTIME_ALLOWED_ORIGINS',
+  'REALTIME_TRUST_PROXY',
 ];
 
 const nginxTlsExampleKnobNames = [
@@ -208,7 +208,7 @@ describe('deployment infra', () => {
     const envExample = readRepoFile('infra/user-host/api/.env.api.example');
 
     for (const envName of ingressPolicyEnvNames) {
-      expect(envExample).toContain(`${envName}=`);
+      expect(envExample).toMatch(new RegExp(`^${envName}=`, 'mu'));
     }
   });
 

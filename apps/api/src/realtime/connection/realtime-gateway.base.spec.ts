@@ -1,0 +1,433 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { registerRealtimeNamespace } from '../namespaces/register-realtime-namespace.js';
+import { RealtimeMetricsService } from '../observability/realtime.metrics.js';
+import { REALTIME_ERROR_EVENT_NAME } from '../realtime.constants.js';
+import type { RealtimeConnectionLimiterService } from './realtime-connection-limiter.service.js';
+import { RealtimeGatewayBase } from './realtime-gateway.base.js';
+import type { RealtimeTicketConsumerPort } from './realtime-ticket-consumer.port.js';
+
+type TestSocket = {
+  id: string;
+  conn: { remoteAddress: string };
+  handshake: {
+    address: string;
+    auth: { ticket?: string };
+    headers: Record<string, string>;
+    query: Record<string, string>;
+  };
+  data: {
+    authUser?: {
+      id: string;
+      gender: 'M';
+      campus: 'CHUNCHEON';
+    };
+    registeredRealtimeUserId?: string;
+  };
+  join: (room: string) => Promise<void>;
+  leave: (room: string) => Promise<void>;
+  emit: (event: string, payload: unknown) => void;
+  disconnect: (close: boolean) => void;
+};
+
+function createSocket(ticket: string | null = 'ticket-1'): TestSocket {
+  const join = vi.fn((_room: string) => Promise.resolve());
+  const leave = vi.fn((_room: string) => Promise.resolve());
+  const emit = vi.fn((_event: string, _payload: unknown) => undefined);
+  const disconnect = vi.fn((_close: boolean) => undefined);
+
+  return {
+    id: 'socket-1',
+    conn: { remoteAddress: '10.0.0.2' },
+    handshake: {
+      address: '203.0.113.10',
+      auth: ticket ? { ticket } : {},
+      headers: { 'x-forwarded-for': '203.0.113.10' },
+      query: {},
+    },
+    data: {},
+    join,
+    leave,
+    emit,
+    disconnect,
+  } satisfies TestSocket;
+}
+
+function createQueryTicketSocket(ticket: string): TestSocket {
+  return {
+    ...createSocket(null),
+    handshake: {
+      address: '203.0.113.10',
+      auth: {},
+      headers: { 'x-forwarded-for': '203.0.113.10' },
+      query: { ticket },
+    },
+  };
+}
+
+class TestGateway extends RealtimeGatewayBase {
+  constructor(
+    connectionLimiter: RealtimeConnectionLimiterService,
+    metrics: RealtimeMetricsService,
+    ticketConsumer: RealtimeTicketConsumerPort,
+  ) {
+    super(connectionLimiter, metrics, ticketConsumer);
+  }
+}
+registerRealtimeNamespace({ namespace: '/test', gateway: TestGateway });
+
+describe('RealtimeGatewayBase', () => {
+  const authUser = {
+    id: 'user-1',
+    gender: 'M' as const,
+    campus: 'CHUNCHEON' as const,
+  };
+  const ticketConsumer = {
+    consumeTicket: vi.fn(),
+  };
+  const connectionLimiter = {
+    resolveRequestIp: vi.fn(),
+    consumeConnectIp: vi.fn(),
+    consumeConnectUser: vi.fn(),
+    tryRegisterUserSocket: vi.fn(),
+    unregisterUserSocket: vi.fn(),
+  };
+  let metrics: RealtimeMetricsService;
+  let gateway: TestGateway;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    connectionLimiter.consumeConnectIp.mockReturnValue({
+      allowed: true,
+      retryAfterSeconds: 0,
+      scope: 'realtime:connect:ip',
+    });
+    connectionLimiter.consumeConnectUser.mockReturnValue({
+      allowed: true,
+      retryAfterSeconds: 0,
+      scope: 'realtime:connect:user',
+    });
+    connectionLimiter.tryRegisterUserSocket.mockReturnValue({
+      allowed: true,
+      retryAfterSeconds: 0,
+      scope: 'realtime:connect:concurrent-user',
+    });
+    connectionLimiter.resolveRequestIp.mockReturnValue('203.0.113.10');
+    metrics = new RealtimeMetricsService();
+    gateway = new TestGateway(connectionLimiter as never, metrics, ticketConsumer);
+  });
+
+  it('직접 주입한 duplicate disconnect는 다른 counted socket의 gauge를 감소시키지 않는다', async () => {
+    const a = { ...createSocket('ticket-a'), id: 'socket-a' };
+    const b = { ...createSocket('ticket-b'), id: 'socket-b' };
+    ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser).mockResolvedValueOnce(authUser);
+    await gateway.handleConnection(a as never);
+    await gateway.handleConnection(b as never);
+    expect(metrics.snapshot()).toMatchObject({ connectedSockets: 2, totalConnections: 2 });
+    gateway.handleDisconnect(a as never);
+    expect(metrics.snapshot().connectedSockets).toBe(1);
+    gateway.handleDisconnect(a as never);
+    expect(metrics.snapshot()).toMatchObject({ connectedSockets: 1, totalConnections: 2 });
+    expect(connectionLimiter.unregisterUserSocket).toHaveBeenCalledTimes(1);
+    gateway.handleDisconnect(b as never);
+    gateway.handleDisconnect(b as never);
+    expect(metrics.snapshot()).toMatchObject({ connectedSockets: 0, totalConnections: 2 });
+    expect(connectionLimiter.unregisterUserSocket).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['auth', 'ip', 'user', 'concurrent'] as const)(
+    '%s rejected socket의 직접 주입 disconnect는 counted B를 감소시키지 않는다',
+    async (rejectedAt) => {
+      const b = { ...createSocket('ticket-b'), id: 'socket-b' };
+      const a = { ...createSocket('ticket-a'), id: 'socket-a' };
+      ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser);
+      await gateway.handleConnection(b as never);
+      if (rejectedAt === 'auth') ticketConsumer.consumeTicket.mockResolvedValueOnce(null);
+      else if (rejectedAt !== 'ip') ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser);
+      const rejected = { allowed: false, retryAfterSeconds: 1 };
+      if (rejectedAt === 'ip')
+        connectionLimiter.consumeConnectIp.mockReturnValueOnce({
+          ...rejected,
+          scope: 'realtime:connect:ip',
+        });
+      if (rejectedAt === 'user')
+        connectionLimiter.consumeConnectUser.mockReturnValueOnce({
+          ...rejected,
+          scope: 'realtime:connect:user',
+        });
+      if (rejectedAt === 'concurrent')
+        connectionLimiter.tryRegisterUserSocket.mockReturnValueOnce({
+          ...rejected,
+          scope: 'realtime:connect:concurrent-user',
+        });
+      await gateway.handleConnection(a as never);
+      expect(a.disconnect).toHaveBeenCalledWith(true);
+      expect(a.join).not.toHaveBeenCalled();
+      expect(a.data.registeredRealtimeUserId).toBeUndefined();
+      // This direct call is defensive ordering evidence, not framework reachability evidence.
+      gateway.handleDisconnect(a as never);
+      gateway.handleDisconnect(a as never);
+      expect(metrics.snapshot()).toMatchObject({ connectedSockets: 1, totalConnections: 1 });
+      expect(connectionLimiter.unregisterUserSocket).not.toHaveBeenCalled();
+      gateway.handleDisconnect(b as never);
+      expect(metrics.snapshot().connectedSockets).toBe(0);
+    },
+  );
+
+  it.each(['undefined', 'unregistered'] as const)(
+    '%s callback은 살아 있는 counted socket에 영향을 주지 않는다',
+    async (kind) => {
+      ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser);
+      const b = createSocket('ticket-b');
+      await gateway.handleConnection(b as never);
+      const client = kind === 'undefined' ? undefined : createSocket(null);
+      gateway.handleDisconnect(client as never);
+      gateway.handleDisconnect(client as never);
+      expect(metrics.snapshot()).toMatchObject({ connectedSockets: 1, totalConnections: 1 });
+      expect(connectionLimiter.unregisterUserSocket).not.toHaveBeenCalled();
+      gateway.handleDisconnect(b as never);
+      expect(metrics.snapshot().connectedSockets).toBe(0);
+    },
+  );
+
+  it.each([
+    ...(['auth', 'join'] as const).flatMap((point) =>
+      (['resolve', 'reject'] as const).map((outcome) => ({ point, outcome })),
+    ),
+    { point: 'auth', outcome: 'invalid' } as const,
+  ])(
+    'pending $point / $outcome: disconnect 이후 gauge가 부활하지 않는다',
+    async ({ point, outcome }) => {
+      ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser);
+      const b = { ...createSocket('ticket-b'), id: 'socket-b' };
+      const a = { ...createSocket('ticket-a'), id: 'socket-a' };
+      await gateway.handleConnection(b as never);
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let entered!: () => void;
+      const started = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const error = new Error('pending connection failed');
+      const wait = async () => {
+        entered();
+        await pending;
+        if (outcome === 'reject') throw error;
+      };
+      if (point === 'auth') {
+        ticketConsumer.consumeTicket.mockImplementationOnce(async () => {
+          await wait();
+          return outcome === 'invalid' ? null : authUser;
+        });
+      } else {
+        ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser);
+        vi.mocked(a.join).mockImplementationOnce(wait);
+      }
+      const settled = gateway.handleConnection(a as never).then(
+        () => null,
+        (reason: unknown) => reason,
+      );
+      try {
+        await started;
+        expect(a.data.registeredRealtimeUserId).toBe(point === 'join' ? authUser.id : undefined);
+        gateway.handleDisconnect(a as never);
+        const duringDisconnect = metrics.snapshot();
+        release();
+        expect(await settled).toBe(outcome === 'reject' ? error : null);
+        if (outcome === 'invalid') {
+          expect(metrics.snapshot().authFailures).toEqual({ ticket_invalid: 1 });
+          expect(a.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, {
+            code: 'REALTIME_UNAUTHENTICATED',
+          });
+          expect(a.disconnect).toHaveBeenCalledWith(true);
+        }
+        // A recorded disconnect is terminal: successful late auth must not admit a dead socket.
+        expect.soft(a.data.registeredRealtimeUserId).toBeUndefined();
+        expect
+          .soft(connectionLimiter.consumeConnectUser)
+          .toHaveBeenCalledTimes(point === 'join' ? 2 : 1);
+        expect
+          .soft(connectionLimiter.tryRegisterUserSocket)
+          .toHaveBeenCalledTimes(point === 'join' ? 2 : 1);
+        expect
+          .soft(connectionLimiter.unregisterUserSocket)
+          .toHaveBeenCalledTimes(point === 'join' ? 1 : 0);
+        if (point === 'auth') expect.soft(a.join).not.toHaveBeenCalled();
+        expect.soft(duringDisconnect).toMatchObject({ connectedSockets: 1, totalConnections: 1 });
+        expect(metrics.snapshot()).toMatchObject({ connectedSockets: 1, totalConnections: 1 });
+        gateway.handleDisconnect(a as never);
+        expect(metrics.snapshot().connectedSockets).toBe(1);
+        gateway.handleDisconnect(b as never);
+        expect(metrics.snapshot()).toMatchObject({ connectedSockets: 0, totalConnections: 1 });
+      } finally {
+        release();
+        await settled;
+      }
+    },
+  );
+
+  it('일반 두 connect/disconnect의 gauge와 누적 counter는 균형을 유지한다', async () => {
+    ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser).mockResolvedValueOnce(authUser);
+    const a = { ...createSocket('ticket-a'), id: 'socket-a' };
+    const b = { ...createSocket('ticket-b'), id: 'socket-b' };
+    await gateway.handleConnection(a as never);
+    await gateway.handleConnection(b as never);
+    gateway.handleDisconnect(a as never);
+    expect(metrics.snapshot()).toMatchObject({ connectedSockets: 1, totalConnections: 2 });
+    gateway.handleDisconnect(b as never);
+    expect(metrics.snapshot()).toMatchObject({ connectedSockets: 0, totalConnections: 2 });
+  });
+
+  it.each(['setGauge', 'incrementCounter'] as const)(
+    '%s bridge 실패에도 gateway connection bookkeeping은 유지된다',
+    async (method) => {
+      const bridge = { setGauge: vi.fn(), incrementCounter: vi.fn(), observeHistogram: vi.fn() };
+      bridge[method].mockImplementation(() => {
+        throw new Error('metric rejected');
+      });
+      metrics = new RealtimeMetricsService(bridge);
+      gateway = new TestGateway(connectionLimiter as never, metrics, ticketConsumer);
+      ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser).mockResolvedValueOnce(authUser);
+      const a = { ...createSocket('ticket-a'), id: 'socket-a' };
+      const b = { ...createSocket('ticket-b'), id: 'socket-b' };
+      await gateway.handleConnection(a as never);
+      await gateway.handleConnection(b as never);
+      expect(metrics.snapshot()).toMatchObject({ connectedSockets: 2, totalConnections: 2 });
+      gateway.handleDisconnect(a as never);
+      expect(metrics.snapshot()).toMatchObject({ connectedSockets: 1, totalConnections: 2 });
+      gateway.handleDisconnect(a as never);
+      expect(metrics.snapshot()).toMatchObject({ connectedSockets: 1, totalConnections: 2 });
+      gateway.handleDisconnect(b as never);
+      expect(metrics.snapshot()).toMatchObject({ connectedSockets: 0, totalConnections: 2 });
+      expect(connectionLimiter.unregisterUserSocket).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('valid ticket connection은 user room에 join하고 metrics를 증가시킨다', async () => {
+    ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser);
+    const socket = createSocket('ticket-1');
+
+    await gateway.handleConnection(socket as never);
+
+    expect(connectionLimiter.resolveRequestIp).toHaveBeenCalledWith({
+      headers: socket.handshake.headers,
+      peerAddress: socket.conn.remoteAddress,
+    });
+    expect(connectionLimiter.consumeConnectIp).toHaveBeenCalledWith({ ip: '203.0.113.10' });
+    expect(ticketConsumer.consumeTicket).toHaveBeenCalledWith('ticket-1');
+    expect(connectionLimiter.consumeConnectUser).toHaveBeenCalledWith({ userId: 'user-1' });
+    expect(connectionLimiter.tryRegisterUserSocket).toHaveBeenCalledWith({ userId: 'user-1' });
+    expect(socket.data.authUser).toBe(authUser);
+    expect(socket.data.registeredRealtimeUserId).toBe('user-1');
+    expect(socket.join).toHaveBeenCalledWith('user:user-1');
+    expect(metrics.snapshot().connectedSockets).toBe(1);
+
+    gateway.handleDisconnect(socket as never);
+    expect(connectionLimiter.unregisterUserSocket).toHaveBeenCalledWith({ userId: 'user-1' });
+    expect(metrics.snapshot().connectedSockets).toBe(0);
+  });
+
+  it('gateway connection은 HTTP global throttler에 의존하지 않고 자체 IP limiter를 ticket consume 전에 호출한다', async () => {
+    connectionLimiter.consumeConnectIp.mockReturnValueOnce({
+      allowed: false,
+      retryAfterSeconds: 12,
+      scope: 'realtime:connect:ip',
+    });
+    const socket = createSocket('ticket-1');
+
+    await gateway.handleConnection(socket as never);
+
+    expect(ticketConsumer.consumeTicket).not.toHaveBeenCalled();
+    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, {
+      code: 'REALTIME_RATE_LIMITED',
+      retryAfterSeconds: 12,
+    });
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+    expect(socket.join).not.toHaveBeenCalled();
+    expect(metrics.snapshot().rateLimitRejections).toMatchObject({
+      'realtime:connect:ip': 1,
+    });
+  });
+
+  it('ticket consume 후 user limiter 초과 시 user room에 join하지 않는다', async () => {
+    ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser);
+    connectionLimiter.consumeConnectUser.mockReturnValueOnce({
+      allowed: false,
+      retryAfterSeconds: 8,
+      scope: 'realtime:connect:user',
+    });
+    const socket = createSocket('ticket-1');
+
+    await gateway.handleConnection(socket as never);
+
+    expect(connectionLimiter.consumeConnectUser).toHaveBeenCalledWith({ userId: 'user-1' });
+    expect(connectionLimiter.tryRegisterUserSocket).not.toHaveBeenCalled();
+    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, {
+      code: 'REALTIME_RATE_LIMITED',
+      retryAfterSeconds: 8,
+    });
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+    expect(socket.join).not.toHaveBeenCalled();
+  });
+
+  it('invalid/expired ticket connection은 error를 emit하고 disconnect한다', async () => {
+    ticketConsumer.consumeTicket.mockResolvedValueOnce(null);
+    const socket = createSocket('expired-ticket');
+
+    await gateway.handleConnection(socket as never);
+
+    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, {
+      code: 'REALTIME_UNAUTHENTICATED',
+    });
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+    expect(socket.join).not.toHaveBeenCalled();
+    expect(metrics.snapshot().authFailures).toMatchObject({
+      ticket_invalid: 1,
+    });
+  });
+
+  it('URL query ticket은 access log 노출 위험 때문에 connection 인증에 사용하지 않는다', async () => {
+    const socket = createQueryTicketSocket('query-ticket');
+
+    await gateway.handleConnection(socket as never);
+
+    expect(ticketConsumer.consumeTicket).toHaveBeenCalledWith(null);
+    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, {
+      code: 'REALTIME_UNAUTHENTICATED',
+    });
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+    expect(socket.join).not.toHaveBeenCalled();
+  });
+
+  it('연결 거부 metric은 등록한 namespace label을 단다', async () => {
+    const bridge = { setGauge: vi.fn(), incrementCounter: vi.fn(), observeHistogram: vi.fn() };
+    metrics = new RealtimeMetricsService(bridge);
+    gateway = new TestGateway(connectionLimiter as never, metrics, ticketConsumer);
+    ticketConsumer.consumeTicket.mockResolvedValueOnce(null);
+    connectionLimiter.consumeConnectUser.mockReturnValueOnce({
+      allowed: false,
+      retryAfterSeconds: 3,
+      scope: 'realtime:connect:user',
+    });
+
+    await gateway.handleConnection(createSocket('expired-ticket') as never);
+    ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser);
+    await gateway.handleConnection(createSocket('ticket-1') as never);
+
+    expect(bridge.incrementCounter.mock.calls).toEqual([
+      [
+        {
+          name: 'api_realtime_rejections_total',
+          labels: { namespace: '/test', reason: 'ticket_invalid', scope: 'auth' },
+        },
+      ],
+      [
+        {
+          name: 'api_realtime_rejections_total',
+          labels: { namespace: '/test', reason: 'rate_limit', scope: 'realtime:connect:user' },
+        },
+      ],
+    ]);
+  });
+});

@@ -2,9 +2,9 @@ import type { Provider } from '@nestjs/common';
 import chatRealtimeConfig from '../realtime/chat-realtime.config.js';
 import { NOTIFICATION_REALTIME_PUBLISHER } from '../../notifications/application/ports/notification-realtime-publisher.port.js';
 import { NOTIFICATION_OUTBOX_DISPATCHER_PROVIDERS } from '../../notifications/composition/notifications.providers.js';
+import { registerRealtimeNamespace } from '../../realtime/namespaces/register-realtime-namespace.js';
 import {
   REALTIME_DISPATCHER_CONFIG_PORT,
-  REALTIME_DISPATCH_METRICS_PORT,
   REALTIME_USER_ROOM_PUBLISHER_PORT,
 } from '../../realtime/realtime.tokens.js';
 import { ChatNotificationRealtimePublisherAdapter } from '../adapters/chat-notification-realtime-publisher.adapter.js';
@@ -31,6 +31,7 @@ import { ChatRealtimeMetricsService } from '../realtime/chat-realtime.metrics.js
 import { ChatRealtimePublisher } from '../realtime/chat-realtime-publisher.js';
 import { ChatRealtimeRateLimiterService } from '../realtime/chat-realtime-rate-limiter.service.js';
 import { ChatRealtimeTicketService } from '../realtime/chat-realtime-ticket.service.js';
+import { CHAT_REALTIME_NAMESPACE } from '../realtime/chat-realtime.constants.js';
 
 export const CHAT_APPLICATION_PROVIDERS: Provider[] = [
   ChatService,
@@ -81,7 +82,11 @@ export const CHAT_NOTIFICATION_ADAPTER_PROVIDERS: Provider[] = [
 export const CHAT_REALTIME_PROVIDERS: Provider[] = [
   ChatRealtimeAuthService,
   ChatRealtimeDispatcherService,
-  ChatRealtimeGateway,
+  ...registerRealtimeNamespace({
+    namespace: CHAT_REALTIME_NAMESPACE,
+    gateway: ChatRealtimeGateway,
+    ticketConsumer: ChatRealtimeAuthService,
+  }),
   ChatRealtimeMetricsService,
   ChatRealtimePublisher,
   ChatRealtimeRateLimiterService,
@@ -89,10 +94,6 @@ export const CHAT_REALTIME_PROVIDERS: Provider[] = [
   {
     provide: REALTIME_DISPATCHER_CONFIG_PORT,
     useExisting: chatRealtimeConfig.KEY,
-  },
-  {
-    provide: REALTIME_DISPATCH_METRICS_PORT,
-    useExisting: ChatRealtimeMetricsService,
   },
   {
     provide: REALTIME_USER_ROOM_PUBLISHER_PORT,

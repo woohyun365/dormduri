@@ -41,7 +41,7 @@ for (const path of [
   if (
     !/^HTTP_TRUST_PROXY_HOPS=0$/mu.test(example) ||
     !/^HTTP_TRUST_PROXY_CIDRS=$/mu.test(example) ||
-    !/^CHAT_REALTIME_TRUST_PROXY=false$/mu.test(example)
+    !/^REALTIME_TRUST_PROXY=false$/mu.test(example)
   ) {
     failures.push(
       `${path} must keep forwarding inactive until explicit ingress peers are supplied`,

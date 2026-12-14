@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { NotificationOutboxDispatcherService } from './notification-dispatcher.service.js';
-import { ChatRealtimeMetricsService } from '../../chat/realtime/chat-realtime.metrics.js';
+import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
 
 type PublisherMock = {
   isBound: Mock<() => boolean>;
@@ -89,7 +89,7 @@ describe('NotificationOutboxDispatcherService', () => {
       prisma as never,
       publisher,
       createSettings({ dispatcherEnabled }),
-      new ChatRealtimeMetricsService(),
+      new RealtimeMetricsService(),
       backgroundJobMetrics as never,
     );
     return { dispatcher, prisma, publisher };
@@ -222,7 +222,7 @@ describe('NotificationOutboxDispatcherService', () => {
 
   it('publisher가 unbound이면 claim하지 않고 skip한다', async () => {
     const prisma = createPrismaMock();
-    const metrics = new ChatRealtimeMetricsService();
+    const metrics = new RealtimeMetricsService();
     const now = new Date('2026-06-02T00:00:00.000Z');
     const publisher: PublisherMock = {
       isBound: vi.fn(() => false),
@@ -252,7 +252,7 @@ describe('NotificationOutboxDispatcherService', () => {
 
   it('claim된 notification.created를 recipient user room publisher에 전달하고 published로 전이한다', async () => {
     const prisma = createPrismaMock();
-    const metrics = new ChatRealtimeMetricsService();
+    const metrics = new RealtimeMetricsService();
     const publisher: PublisherMock = {
       isBound: vi.fn(() => true),
       publishNotificationCreated:
@@ -292,7 +292,7 @@ describe('NotificationOutboxDispatcherService', () => {
   });
 
   it('unsafe payload는 publisher 호출 없이 failed/backoff로 전이한다', async () => {
-    const metrics = new ChatRealtimeMetricsService();
+    const metrics = new RealtimeMetricsService();
     const prisma = createPrismaMock({
       notification: {
         id: 'notification-1',

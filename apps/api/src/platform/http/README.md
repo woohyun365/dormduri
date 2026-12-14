@@ -82,7 +82,7 @@ Auth metadata extraction belongs to `auth/access/auth-request-context.decorator.
 `chat/realtime/chat-request-ip.decorator.ts`. Controllers receive context values/IP strings rather than native requests. Actor and
 domain-context carriers are structural; only guards that read path values require a `params` field.
 [`request-context-binding.spec.ts`](../../request-context-binding.spec.ts) (assembly-root test beside `app.module.ts`) locks the
-independent HTTP/chat proxy settings, metadata and token forwarding, actor identity and ticket rate-limit behavior.
+independent HTTP/realtime proxy settings, metadata and token forwarding, actor identity and ticket rate-limit behavior.
 
 ## Response and native lifecycle ownership
 
@@ -173,6 +173,6 @@ git diff --check
 ### Explicit transport peer matching
 
 `trusted-proxy-peer.ts` owns Node-only canonical IP parsing and immutable explicit IP/CIDR matchers.
-It is not a general request facade or a TCP firewall. Chat consumes this stricter activation contract;
+It is not a general request facade or a TCP firewall. The realtime platform consumes this stricter activation contract;
 HTTP-only hop/preset compatibility remains owned by `http.config.ts` and `http-adapter.ts`. A trusted peer match
 is meaningful only with separately verified ingress sanitation and network membership.

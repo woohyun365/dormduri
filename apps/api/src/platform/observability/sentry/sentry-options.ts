@@ -41,7 +41,7 @@ const EXCLUDED_INTEGRATIONS = new Set([
   'Http',
 ]);
 
-// Probes, the metrics scrape and the chat transport's long polling are not API requests a user waits for.
+// Probes, the metrics scrape and the realtime websocket handshake are not API requests a user waits for.
 const UNTRACED_PATH = /^\/(?:health|internal\/metrics|socket\.io)(?:\/|$)/u;
 
 /** The template the global guard recorded, unless no route matched. A raw path never stands in for it. */

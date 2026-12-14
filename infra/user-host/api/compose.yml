@@ -53,8 +53,8 @@ services:
       LOG_LEVEL: info
       LOG_PRETTY: 'false'
       OBSERVABILITY_SERVICE_NAME: api
-      CHAT_REALTIME_ALLOWED_ORIGINS: https://app.example.com
-      CHAT_REALTIME_TRUST_PROXY: 'false'
+      REALTIME_ALLOWED_ORIGINS: https://app.example.com
+      REALTIME_TRUST_PROXY: 'false'
       LIFECYCLE_SWEEP_ENABLED: 'true'
       METRICS_ENABLED: 'true'
       AUTH_PERSISTENCE_HMAC_KEY_VERSION: v1

@@ -14,8 +14,9 @@ async function bootstrap() {
     { createHttpAdapter },
     { AppLoggerService },
     { configureHttpRuntime },
-    { default: chatRealtimeConfig },
-    { ChatRealtimeIoAdapter },
+    { default: realtimePlatformConfig },
+    { RealtimeIoAdapter },
+    { RealtimeMetricsService },
   ] = await Promise.all([
     import('@nestjs/core'),
     import('./app.module.js'),
@@ -24,8 +25,9 @@ async function bootstrap() {
     import('./platform/http/http-adapter.js'),
     import('./platform/observability/logging/app-logger.service.js'),
     import('./platform/http/http-runtime.js'),
-    import('./chat/realtime/chat-realtime.config.js'),
-    import('./chat/realtime/chat-realtime-io.adapter.js'),
+    import('./realtime/realtime-platform.config.js'),
+    import('./realtime/transport/realtime-io.adapter.js'),
+    import('./realtime/observability/realtime.metrics.js'),
   ]);
   // The adapter reads the trust-proxy env with the HTTP config reader, after the environment is prepared.
   const httpAdapter = createHttpAdapter(readHttpTrustProxy(process.env));
@@ -34,8 +36,12 @@ async function bootstrap() {
     app.useLogger(app.get(AppLoggerService));
     const appSettings = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
     const httpSettings = app.get<ConfigType<typeof httpConfig>>(httpConfig.KEY);
-    const chatSettings = app.get<ConfigType<typeof chatRealtimeConfig>>(chatRealtimeConfig.KEY);
-    app.useWebSocketAdapter(new ChatRealtimeIoAdapter(app, chatSettings));
+    const realtimeSettings = app.get<ConfigType<typeof realtimePlatformConfig>>(
+      realtimePlatformConfig.KEY,
+    );
+    app.useWebSocketAdapter(
+      new RealtimeIoAdapter(app, realtimeSettings, app.get(RealtimeMetricsService)),
+    );
     configureHttpRuntime(app, httpSettings);
     app.enableShutdownHooks();
     await app.listen(appSettings.port);

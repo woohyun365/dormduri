@@ -1,16 +1,16 @@
 import type { IncomingMessage } from 'node:http';
-import type { ConfigType } from '@nestjs/config';
-import type chatRealtimeConfig from './chat-realtime.config.js';
-import { resolveChatRealtimeRequestIp } from './chat-realtime-rate-limiter.service.js';
+import type { RealtimePlatformSettings } from '../realtime-platform.config.js';
+import { resolveRealtimeRequestIp } from './realtime-request-ip.js';
 
 type Bucket = {
   count: number;
   windowStartMs: number;
 };
 
-export function createChatRealtimeAllowRequestIpRateLimiter(
+/** Pre-auth IP budget for the Engine.IO handshake (before a namespace or ticket exists). */
+export function createRealtimeAllowRequestIpRateLimiter(
   settings: Pick<
-    ConfigType<typeof chatRealtimeConfig>,
+    RealtimePlatformSettings,
     'proxyProfile' | 'wsConnectIpLimit' | 'wsConnectIpWindowMs'
   >,
   clock: () => number = () => Date.now(),
@@ -19,7 +19,7 @@ export function createChatRealtimeAllowRequestIpRateLimiter(
 
   return (request: IncomingMessage) => {
     const nowMs = clock();
-    const ip = resolveChatRealtimeRequestIp(
+    const ip = resolveRealtimeRequestIp(
       {
         headers: request.headers,
         peerAddress: request.socket.remoteAddress,

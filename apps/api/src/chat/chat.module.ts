@@ -13,12 +13,14 @@ import { CHAT_EXPORTS } from './composition/chat.exports.js';
 import { CHAT_PROVIDERS } from './composition/chat.providers.js';
 import { ChatLifecycleModule } from './lifecycle/chat-lifecycle.module.js';
 import { CHAT_REALTIME_METRIC_DEFINITIONS } from './realtime/chat-realtime-metric.definitions.js';
+import { RealtimeModule } from '../realtime/realtime.module.js';
 
 @Module({
   imports: [
     PrismaModule,
     BackgroundJobsModule,
     DomainMetricDefinitionsModule.register('chat/realtime', CHAT_REALTIME_METRIC_DEFINITIONS),
+    RealtimeModule,
     SeasonsModule,
     SeasonParticipantsModule,
     AuthModule,

@@ -1,42 +1,44 @@
 import type { IncomingMessage } from 'node:http';
 import type { TLSSocket } from 'node:tls';
 import { URL } from 'node:url';
-import type { ChatRealtimeProxyProfile } from './chat-realtime.config.js';
-import { readSingleChatHeader } from './chat-realtime-rate-limiter.service.js';
+import type { RealtimeAllowedOrigins, RealtimeProxyProfile } from '../realtime-platform.config.js';
+import { readSingleRealtimeHeader } from './realtime-request-ip.js';
 
 type HeaderValue = string | string[] | null | undefined;
-export type ChatRealtimeAllowedOrigins = readonly string[] | false;
-export type ChatRealtimeOriginPolicyInput = {
+export type RealtimeOriginPolicyInput = {
   requestOrigin?: HeaderValue;
-  allowedOrigins: ChatRealtimeAllowedOrigins;
+  allowedOrigins: RealtimeAllowedOrigins;
   host?: HeaderValue;
   forwardedHost?: HeaderValue;
   forwardedProto?: HeaderValue;
   encrypted?: boolean;
   peerAddress?: string | null;
-  proxyProfile?: ChatRealtimeProxyProfile;
+  proxyProfile?: RealtimeProxyProfile;
 };
-export type ChatRealtimeAllowRequestOptions = {
+export type RealtimeAllowRequestOptions = {
   preAuthRateLimit?: (request: IncomingMessage) => boolean;
-  proxyProfile?: ChatRealtimeProxyProfile;
+  proxyProfile?: RealtimeProxyProfile;
+  /** Called once for each handshake the Origin check refuses, before any rate budget is spent. */
+  onOriginRejected?: () => void;
 };
 
-export function createChatRealtimeAllowRequest(
-  allowedOrigins: ChatRealtimeAllowedOrigins,
-  options: ChatRealtimeAllowRequestOptions = {},
+export function createRealtimeAllowRequest(
+  allowedOrigins: RealtimeAllowedOrigins,
+  options: RealtimeAllowRequestOptions = {},
 ) {
   return (request: IncomingMessage, callback: (error: string | null, success: boolean) => void) => {
-    const originAllowed = isChatRealtimeRequestOriginAllowed({
-      requestOrigin: readSingleChatHeader(request.headers, 'origin'),
+    const originAllowed = isRealtimeRequestOriginAllowed({
+      requestOrigin: readSingleRealtimeHeader(request.headers, 'origin'),
       allowedOrigins,
-      host: readSingleChatHeader(request.headers, 'host'),
-      forwardedHost: readSingleChatHeader(request.headers, 'x-forwarded-host'),
-      forwardedProto: readSingleChatHeader(request.headers, 'x-forwarded-proto'),
+      host: readSingleRealtimeHeader(request.headers, 'host'),
+      forwardedHost: readSingleRealtimeHeader(request.headers, 'x-forwarded-host'),
+      forwardedProto: readSingleRealtimeHeader(request.headers, 'x-forwarded-proto'),
       encrypted: Boolean((request.socket as TLSSocket | undefined)?.encrypted),
       peerAddress: request.socket?.remoteAddress,
       proxyProfile: options.proxyProfile,
     });
     if (!originAllowed) {
+      options.onOriginRejected?.();
       callback(null, false);
       return;
     }
@@ -44,7 +46,7 @@ export function createChatRealtimeAllowRequest(
   };
 }
 
-export function isChatRealtimeRequestOriginAllowed(input: ChatRealtimeOriginPolicyInput): boolean {
+export function isRealtimeRequestOriginAllowed(input: RealtimeOriginPolicyInput): boolean {
   const requestOrigin = normalizeOrigin(singleValue(input.requestOrigin));
   if (!requestOrigin) return false;
   if (input.allowedOrigins !== false) {
