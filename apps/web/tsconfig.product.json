@@ -28,6 +28,7 @@
     "src/**/__stories__/**",
     "src/**/*.stories.ts",
     "src/**/*.stories.tsx",
-    "src/__fixtures__/**"
+    "src/__fixtures__/**",
+    "src/**/test-support/**"
   ]
 }

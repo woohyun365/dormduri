@@ -31,8 +31,12 @@
 
 `components/AccountFrame.tsx`는 골격 K입니다(Owner 2026-12-09). 로그인 뒤 상단 막대(로고) 아래 골격 A의 화면 카드를 두고,
 계정 메뉴(`components/AccountMenu.tsx`, 지금 화면은 `aria-current`)를 받으면 1024 이상에서 카드 왼쪽에 704px 한 묶음으로 세우며
-그보다 좁으면 돌아가기(`components/FrameBack.tsx`)를 그 자리에 둡니다. 화면 root는 문서 배경과 화면 높이를
-[화면 root와 큰 창](../README.md#화면-root와-큰-창)대로 둡니다. 상단 막대와
+그보다 좁으면 돌아가기(`components/FrameBack.tsx`)를 그 자리에 둡니다. 상단 막대(`AccountBar`)는 1024 이상에서 늘 그 묶음
+폭(`accountGroupWidth`)을 따라, 도착 화면·탈퇴 완료 화면에서 계정 화면으로 넘어가도 로고 자리가 같습니다(Owner 2026-12-14). 도착
+화면의 개정 예고 띠도 같은 폭이라 1024 이상에서 줄마다 한 줄에 듭니다. 1024 이상이고 높이 600~799px인 노트북 창에서는 카드 위
+page 여백과 카드 안 여백을 40px에서 24px로 줄여, 가장 긴 탈퇴 화면(시즌 참여 상자가 있을 때)의 단추도 768 높이의 첫 화면에
+듭니다(Owner 2026-12-14). 높이 600 미만 창은 카드 테두리를 그리지 않아 이 축소가 해당하지 않습니다. 화면 root는
+문서 배경과 화면 높이를 [화면 root와 큰 창](../README.md#화면-root와-큰-창)대로 둡니다. 상단 막대와
 메뉴 자리는 Main 겉틀이 정해질 때 다시 봅니다. palette·글꼴 문맥과 화면 열, 카드의 높이 분기는 `@/screens/ui/form`·
 `@/screens/ui/frame`을 씁니다. Storybook은 `Account/Page/<화면>`과 `Account/Components/Account Frame`·`Account Menu`입니다.
 
@@ -70,7 +74,9 @@
   제목은 기능 하나가 아니라 서비스 전체를 말하고 설명은 기다려 달라는 한 줄입니다(Owner 2026-12-12). test와 story는 문구를 글자로
   되풀이하지 않고 이 상수를 가져옵니다.
 - 계정 메뉴의 이름은 각 화면 제목 그대로입니다. 탈퇴 처리 세 줄은 서비스가 하는 일로 말하고(Owner 2026-12-09), 시즌 참여 중인 사람에게는
-  지금 탈퇴할 수 없는 이유와 언제 할 수 있는지를 말합니다(Owner 2026-12-09).
+  지금 탈퇴할 수 없는 이유와 언제 할 수 있는지를 말합니다(Owner 2026-12-09). 매칭이 끝났거나 확정 상대가 있으면 시즌 참여를 철회할
+  수 없으므로([시즌 참여](../../../../../docs/policies/season-participation.md)) 모두에게 철회를 권하지 않고, 철회할 수 있는지 먼저
+  확인하고 아니면 시즌이 끝난 뒤 탈퇴하라고 말합니다(Owner 2026-12-13).
 
 ## model
 
@@ -85,7 +91,8 @@
 
 ## 검사
 
-- model unit: `model/*.test.ts`(거절 변환, 기기 순서와 날짜 표기, 모든 문구에 내부 낱말 없음).
+- model unit: `model/*.test.ts`(거절 변환, 기기 순서와 날짜 표기, 모든 문구에 내부 낱말 없음, 시즌 참여 막힘 상자가 철회할 수 없는 경우와
+  시즌 끝을 말함).
 - component: `components/ArrivalScreen.test.tsx`(안내와 계정 메뉴 link, 로그아웃, 로그아웃 중·실패, 개정 예고 띠, 액자 그림은 두 판
   모두 dark), `PasswordChangeScreen.test.tsx`·`DevicesScreen.test.tsx`·`DeleteAccountScreen.test.tsx`(칸·초점·실패 안내·다시 로그인 link,
   줄 안 확인과 초점 되돌림, 막힘 상자와 꺼진 단추, 완료 화면).

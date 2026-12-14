@@ -20,6 +20,9 @@
   막대(`@/screens/ui/frame/LogoBar`), 가운데 그림 카드(`@/screens/ui/frame/PictureCard`)의 액자에 입주 날 새벽 그림을, 그 아래 카드
   면에 제목, 두 줄 안내, 새로고침 단추를 둡니다. 페이지와 카드는 OS 색 설정을 따르고 그림 액자만 두 판 모두 dark이며 글꼴은 본문
   글꼴입니다.
+- root는 404와 같이 [화면 root와 큰 창](../README.md#화면-root와-큰-창)을 따릅니다. 높이는 `min-h-svh`이고, page 밖은 root의
+  `::before` 고정 층(`@/screens/ui/frame/pageBackdrop`)이 root 배경으로 칠합니다. 모든 page와 함께 내려받는 code를 늘리지 않게
+  `DocumentBackground`를 쓰지 않습니다.
 - 새로고침 단추는 돌아가는 화살표 아이콘을 앞에 둔 brand 채움 알약 모양입니다(Owner 2026-12-12 "단순 border-radius 버튼말고", 후보 셋
   가운데 "B 알약 채움"). 누르면 아이콘이 돕니다(움직임 줄이기 설정이면 돌지 않음). 회전 시간이 token 밖인 이유는
   [Motion 문서](../../styles/tokens/__stories__/Motion.mdx)에 있습니다.
@@ -46,4 +49,5 @@
 - route: [`src/app/error-routes.test.ts`](../../app/error-routes.test.ts)(두 route 파일은 공개 entry만 import하고 오류를 기록하며,
   서비스 오류 문서는 global CSS·글꼴을 직접 불러오고, 두 파일이 닿는 module에 `next/link`·`next/image`가 없음), [`src/app/error-boundaries.test.tsx`](../../app/error-boundaries.test.tsx)(오류
   정보를 보이지 않음, 두 화면 모두 새로고침 기록 뒤 page를 다시 받음).
-- Storybook `Exception/Page/Route Error`·`Exception/Page/Service Error`(dark·light·auto): 렌더·axe.
+- Storybook `Exception/Page/Route Error`·`Exception/Page/Service Error`(dark·light·auto): 렌더·axe, page 밖 배경 층의 계산 style
+  (`apps/web/e2e/storybook/exception.storybook.ts`, dark·light).

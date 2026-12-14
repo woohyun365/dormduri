@@ -23,7 +23,7 @@ export type LoginScreenProps = {
   preparing?: boolean;
   values: LoginFormValues;
   fieldErrors: LoginFieldErrors;
-  /** The last submit's result (a failure, a lock, a wait, a server or network failure). */
+  /** The last submit's result (a failure, a lock, a wait, a restricted account, a server or network failure). */
   uiError: LoginUiErrorState | null;
   /** A notice the login address carries (the password was reset). */
   routeStatus: LoginRouteStatus | null;
@@ -55,10 +55,11 @@ export type LoginScreenProps = {
 // ('4분 32초'), and the counting does not repeat the message aloud. Too many requests from one network (429) hold
 // the button the same way with their exact time left (Owner 2026-12-12). The password-hash capacity (503) asks to
 // try again a little later and rests the button for the service's short wait without a count (Owner
-// 2026-12-12). A server or network failure keeps what was typed and the button stays on for another try. The
-// login state that could not be confirmed is one caution line with no retry (Owner 2026-12-09) in the
-// caution box, at the place the changed-password notice shows in the success box (Owner 2026-12-12). The
-// independent-service notice and the legal links sit under the column.
+// 2026-12-12). A suspended or banned account (told only after the right password) says how long and where to
+// appeal, in the same box as a failed login. A server or network failure keeps what was typed and the button stays
+// on for another try. The login state that could not be confirmed is one caution line with no retry (Owner
+// 2026-12-09) in the caution box, at the place the changed-password notice shows in the success box (Owner
+// 2026-12-12). The independent-service notice and the legal links sit under the column.
 export function LoginScreen({
   preparing = false,
   values,
@@ -252,6 +253,22 @@ function LoginResult({
         title={error.message}
         detail={loginCopy.retryLater}
       />
+    );
+  }
+  if (error.status === 'restricted') {
+    return (
+      <FormMessage
+        id={id}
+        focusRef={focusRef}
+        detail={
+          <div className="flex flex-col gap-1">
+            <p>{error.period}</p>
+            <p className="break-words">{loginCopy.restrictedAppeal}</p>
+          </div>
+        }
+      >
+        {error.message}
+      </FormMessage>
     );
   }
   if (error.status === 'throttled') {

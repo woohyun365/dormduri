@@ -4,7 +4,7 @@
 // root.
 export { DocumentBackground } from './DocumentBackground';
 export { FormColumn, formStack } from './FormColumn';
-export { cardFromMd, cardPageCenter, cardPageMargin } from './frameLayout';
+export { cardFromMd, cardPageCenter, cardPageMargin, cardShapeFromMd } from './frameLayout';
 export { HomeLink } from './HomeLink';
 export { moveInPicture } from './moveInPicture';
 export { PictureCard, pictureCardPage } from './PictureCard';

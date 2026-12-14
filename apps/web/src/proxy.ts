@@ -15,8 +15,8 @@ import {
 
 const AUTH_ROUTES = ['/login', '/signup', '/password-reset'] as const;
 // The screens a signed-out member is sent to login from, with `next` naming the screen to come back to. The login
-// screen's allow list (LOGIN_RETURN_PATH_ROOTS, src/screens/auth/model/loginRedirect.ts) is the same list; the test
-// keeps the two equal.
+// screen's allow list (LOGIN_RETURN_PATH_ROOTS, src/screens/auth/model/loginRedirect.ts) is the same list, kept by hand:
+// proxy.test.ts checks that every root of that allow list is protected here, not that this list has no other root.
 const PROTECTED_PREFIXES = [
   '/account',
   '/main',

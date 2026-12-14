@@ -8,6 +8,7 @@ import { paletteRootProps, type AuthPalette } from '@/screens/ui/form/authRoot';
 import moveInDawn from '@/screens/ui/frame/art/move-in-dawn-tall.webp';
 import { LogoBar } from '@/screens/ui/frame/LogoBar';
 import { PictureCard, pictureCardPage } from '@/screens/ui/frame/PictureCard';
+import { pageBackdrop } from '@/screens/ui/frame/pageBackdrop';
 import { errorCopy, type ErrorScope } from '../model/errorCopy';
 
 // The reload, the screen's one action: a brand pill with the turning-arrow mark rather than a plain square
@@ -51,7 +52,7 @@ export function ErrorScreen({
   }
 
   return (
-    <div {...root} className={`${className} flex min-h-screen flex-col`}>
+    <div {...root} className={`${className} ${pageBackdrop} flex min-h-svh flex-col`}>
       <LogoBar logo={<BrandLogoDrawing mark={{ src: logoMark.src }} />} />
       <main className={pictureCardPage}>
         <PictureCard picture={{ src: moveInDawn.src }}>

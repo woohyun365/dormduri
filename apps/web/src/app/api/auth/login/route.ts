@@ -1,5 +1,9 @@
 import type { NextRequest } from 'next/server';
-import { loginRequestSchema, loginResponseSchema } from '@repo/account-contract';
+import {
+  AUTH_ACCOUNT_RESTRICTED_CODE,
+  loginRequestSchema,
+  loginResponseSchema,
+} from '@repo/account-contract';
 import {
   buildJsonResponse,
   forwardAuthRequest,
@@ -69,6 +73,13 @@ export async function POST(request: NextRequest) {
     // The reconsent mark reaches the browser only on a successful login that owes reconsent (absent otherwise).
     ...(json.success === true && json.reconsentRequired === true
       ? { reconsentRequired: true }
+      : {}),
+    // The restriction of a suspended or banned account goes with its own code only; the screen says how long and how to
+    // appeal (AU-R40).
+    ...(json.success === false &&
+    json.code === AUTH_ACCOUNT_RESTRICTED_CODE &&
+    json.restriction !== undefined
+      ? { restriction: json.restriction }
       : {}),
   });
 

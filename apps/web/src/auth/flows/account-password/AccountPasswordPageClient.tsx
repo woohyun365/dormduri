@@ -12,9 +12,9 @@ import {
   useSignedInPage,
   useSubmitWait,
 } from '@/auth/hooks';
-import { validatePasswordConfirm } from '@/auth/model/authFormValidation';
 import { watchJourneyScreen } from '@/observability/journey/journey-signal.client';
 import { withActionSpan } from '@/observability/sentry/action-span';
+import { validatePasswordConfirm } from '@/screens/ui/model/passwordConfirm';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import {
   PasswordChangeScreen,

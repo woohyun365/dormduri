@@ -14,7 +14,7 @@ import { accountPaths, type AccountPage } from '@/screens/ui/model/accountPaths'
 import { toRevisionLines } from '@/screens/ui/model/revisionNotices';
 import { accountMenuCopy } from '../model/accountCopy';
 import { arrivalCopy } from '../model/arrivalCopy';
-import { AccountBar } from './AccountFrame';
+import { AccountBar, accountGroupWidth } from './AccountFrame';
 
 export type LogoutState = 'idle' | 'pending' | 'failed';
 
@@ -71,8 +71,8 @@ export function ArrivalScreen({
   );
 }
 
-// The band's lines over the account bar's column.
-const bandInner = 'mx-auto box-content max-w-110 px-gutter lg:px-10';
+// The band's lines over the account bar's column, from lg the account group's width, where each line fits on one line.
+const bandInner = `mx-auto box-content max-w-110 px-gutter lg:px-10 ${accountGroupWidth}`;
 
 const linkPages = ['password', 'devices', 'delete'] as const satisfies readonly AccountPage[];
 
