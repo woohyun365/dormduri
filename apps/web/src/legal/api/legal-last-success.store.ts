@@ -90,8 +90,8 @@ export const LEGAL_LAST_SUCCESS_REWRITE_INTERVAL_MS = 10_000;
 interface LastWrite {
   readonly digest: string;
   readonly writtenAtMs: number;
-  /** The file this process wrote, so a file removed or replaced since is written again. */
-  readonly file: { readonly ino: number; readonly mtimeMs: number; readonly size: number };
+  /** The file this process wrote ({@link fileIdentityOf}), so a file removed or replaced since is written again. */
+  readonly file: string;
 }
 
 // What this process last wrote to each file. One entry per kept file, so it stays as small as the directory.
@@ -101,10 +101,12 @@ function digestOf(response: unknown): string {
   return createHash('sha256').update(JSON.stringify(response)).digest('hex');
 }
 
-async function fileOf(path: string): Promise<LastWrite['file'] | null> {
+// A write renames a new file over the name, so another write (this process or another) changes the inode and the
+// modification time; a removed file has none.
+async function fileIdentityOf(path: string): Promise<string | null> {
   try {
     const { ino, mtimeMs, size } = await stat(/* turbopackIgnore: true */ path);
-    return { ino, mtimeMs, size };
+    return `${ino}:${mtimeMs}:${size}`;
   } catch {
     return null;
   }
@@ -120,7 +122,7 @@ export async function keepLegalLastSuccess<T>(
   response: T,
   checkedAt: Date,
   options: LegalLastSuccessStoreOptions = {},
-): Promise<'written' | 'skipped'> {
+): Promise<void> {
   const target = filePathOf(key, options);
   const digest = digestOf(response);
   const at = checkedAt.getTime();
@@ -130,21 +132,14 @@ export async function keepLegalLastSuccess<T>(
     at >= last.writtenAtMs &&
     at - last.writtenAtMs < LEGAL_LAST_SUCCESS_REWRITE_INTERVAL_MS
   ) {
-    const file = await fileOf(target);
-    if (
-      file &&
-      file.ino === last.file.ino &&
-      file.mtimeMs === last.file.mtimeMs &&
-      file.size === last.file.size
-    ) {
-      return 'skipped';
+    if ((await fileIdentityOf(target)) === last.file) {
+      return;
     }
   }
   lastWrites.delete(target);
   await writeLegalLastSuccess(key, response, checkedAt, options);
-  const file = await fileOf(target);
-  if (file) lastWrites.set(target, { digest, writtenAtMs: at, file });
-  return 'written';
+  const file = await fileIdentityOf(target);
+  if (file !== null) lastWrites.set(target, { digest, writtenAtMs: at, file });
 }
 
 /** The kept response of a request, or null when there is none or it no longer passes the public contract. */
