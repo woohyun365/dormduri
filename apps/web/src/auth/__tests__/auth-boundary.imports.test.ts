@@ -82,6 +82,7 @@ const appRouterEntrypoints = [
   'app/api/auth/session/resolve/route.ts',
   'app/api/auth/sessions/route.ts',
   'app/api/auth/sessions/[sessionId]/route.ts',
+  'app/api/auth/sessions/revoke-others/route.ts',
   'app/api/auth/signup/route.ts',
   'app/api/auth/signup/validate-nickname/route.ts',
   'app/api/auth/verify-email-code/route.ts',

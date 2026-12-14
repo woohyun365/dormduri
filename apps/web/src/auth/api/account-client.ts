@@ -1,6 +1,7 @@
 import {
   accountDeletionRequestAcceptedSchema,
   authSessionListResponseSchema,
+  authSessionRevokeOthersResponseSchema,
   type AccountDeletionRequestAccepted,
   type AuthSessionDevice,
 } from '@repo/account-contract';
@@ -15,10 +16,10 @@ import { withSessionRenewal } from './session-renewal';
 
 type Body = Record<string, unknown> & { retryAfterSeconds?: number };
 
-// The account screens' calls through the BFF (/api/auth/*): the device list and ending another device, the password
-// change, leaving the service. Each answers the data or the refusal's status and code; the screen's model says what a
-// refusal means there (a session that ended, the reconsent gate, a field to fix). A 401 is asked of the session check
-// once first, as the access cookie may only have expired (./session-renewal.ts).
+// The account screens' calls through the BFF (/api/auth/*): the device list, ending another device or every other
+// device, the password change, leaving the service. Each answers the data or the refusal's status and code; the
+// screen's model says what a refusal means there (a session that ended, the reconsent gate, a field to fix). A 401 is
+// asked of the session check once first, as the access cookie may only have expired (./session-renewal.ts).
 export const accountApi = {
   listSessions: (signal?: AbortSignal): Promise<AccountResult<AuthSessionDevice[]>> =>
     withSessionRenewal(async () => {
@@ -39,6 +40,20 @@ export const accountApi = {
         { method: 'DELETE' },
       );
       return status >= 400 ? refusalOf(status, data, retryAfterSeconds) : { ok: true, data: null };
+    }),
+
+  // Every other device of the member ends; zero ended (no other device left) is still a success.
+  revokeOtherSessions: (): Promise<AccountResult<{ revokedCount: number }>> =>
+    withSessionRenewal(async () => {
+      const { status, data, retryAfterSeconds } = await requestJson<Body>(
+        '/api/auth/sessions/revoke-others',
+        { method: 'POST' },
+      );
+      if (status >= 400) return refusalOf(status, data, retryAfterSeconds);
+      const parsed = authSessionRevokeOthersResponseSchema.safeParse(data);
+      return parsed.success
+        ? { ok: true, data: { revokedCount: parsed.data.revokedCount } }
+        : invalidAnswer;
     }),
 
   changePassword: (currentPassword: string, newPassword: string): Promise<AccountResult<null>> =>

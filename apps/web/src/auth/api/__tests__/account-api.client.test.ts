@@ -92,6 +92,38 @@ describe('account API client', () => {
     );
   });
 
+  it('ends every other device and reads how many ended, refusing an answer that is not the contract', async () => {
+    const fetchMock = answer(200, { success: true, revokedCount: 2 });
+    await expect(accountApi.revokeOtherSessions()).resolves.toEqual({
+      ok: true,
+      data: { revokedCount: 2 },
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/sessions/revoke-others',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    answer(200, { success: true, revokedCount: 0 });
+    await expect(accountApi.revokeOtherSessions()).resolves.toEqual({
+      ok: true,
+      data: { revokedCount: 0 },
+    });
+
+    answer(200, { success: true });
+    await expect(accountApi.revokeOtherSessions()).resolves.toEqual({
+      ok: false,
+      status: 502,
+      code: 'BFF_RESPONSE_INVALID',
+    });
+
+    answer(403, { success: false, code: 'AUTH_RECONSENT_REQUIRED', error: '재동의 필요' });
+    await expect(accountApi.revokeOtherSessions()).resolves.toEqual({
+      ok: false,
+      status: 403,
+      code: 'AUTH_RECONSENT_REQUIRED',
+    });
+  });
+
   it('sends the password change and keeps the field reason and the wait of a refusal', async () => {
     const fetchMock = answer(200, { success: true });
     await expect(accountApi.changePassword('old-pass-1', 'new-pass-22')).resolves.toEqual({
