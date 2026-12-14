@@ -373,7 +373,6 @@ const eslintConfig = defineConfig([
       'src/**/__tests__/**',
       'src/**/*.stories.{ts,tsx}',
       'src/**/__stories__/**',
-      'src/auth/stories/**',
       'src/legal/test-support/**',
       'src/auth/test-support/**',
       `${screensTestSupport}/**`,

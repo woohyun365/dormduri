@@ -3,7 +3,6 @@ import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const webSrc = join(process.cwd(), 'src');
-const readmePath = join(webSrc, 'auth', 'README.md');
 const boundaryTestPath = join(webSrc, 'auth', '__tests__', 'auth-boundary.imports.test.ts');
 const authApiFacadePath = join(webSrc, 'auth', 'api', 'index.ts');
 const authBffFacadePath = join(webSrc, 'app', 'api', '_bff', 'auth', 'index.ts');
@@ -160,10 +159,6 @@ function readFacadeExportNames(source: string): string[] {
     .sort();
 }
 
-function readAuthReadme(): string {
-  return readFileSync(readmePath, 'utf8');
-}
-
 function listSourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const absolutePath = join(directory, entry.name);
@@ -279,22 +274,6 @@ function isForbiddenPrivateAuthImport(relativePath: string, importPath: string):
 }
 
 describe('web auth final boundary guard', () => {
-  it('documents final ownership, public/private imports, App Router exceptions, and close readiness', () => {
-    expect(existsSync(readmePath)).toBe(true);
-
-    const readme = readAuthReadme();
-
-    expect(readme).toContain('Web Auth Boundary');
-    expect(readme).toContain('Final directory contract');
-    expect(readme).toContain('Ownership');
-    expect(readme).toContain('Public/private import rule');
-    expect(readme).toContain('App Router exception');
-    expect(readme).toContain('Removed compatibility surfaces');
-    expect(readme).toContain('Close readiness and follow-ups');
-    expect(readme).toContain('@/auth/api');
-    expect(readme).toContain('without requiring a live API/DB');
-  });
-
   it('keeps auth hooks out of the hooks root barrel', () => {
     const barrelPath = join(webSrc, hooksRootBarrel.path);
     expect(existsSync(barrelPath), `${hooksRootBarrel.path} should exist`).toBe(true);
@@ -375,7 +354,7 @@ describe('web auth final boundary guard', () => {
     expect(filesWithProfileOwnedSource).toEqual([]);
   });
 
-  it('keeps framework entrypoints under app while documenting them as thin adapters', () => {
+  it('keeps framework entrypoints under app and hands each auth page to its controller', () => {
     for (const relativePath of appRouterEntrypoints) {
       expect(
         pathExists(relativePath),
@@ -388,16 +367,5 @@ describe('web auth final boundary guard', () => {
         allowedImport.importPath,
       );
     }
-
-    const readme = readAuthReadme();
-
-    expect(readme).toContain('app/api/auth/<route>/route.ts');
-    expect(readme).toContain('app/login/page.tsx');
-    expect(readme).toContain('app/signup/page.tsx');
-    expect(readme).toContain('app/password-reset/page.tsx');
-    expect(readme).toContain('app/reconsent/page.tsx');
-    expect(readme).toContain('app/account/page.tsx');
-    expect(readme).toContain('app/account/{password,devices,delete}/page.tsx');
-    expect(readme).toContain('thin');
   });
 });

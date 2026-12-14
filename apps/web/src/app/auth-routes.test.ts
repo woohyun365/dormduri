@@ -2,11 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// The auth routes on the new screen layer (fe.comp.route-entry-import-guard): `/login`, `/signup`, `/password-reset`
-// and `/account` hand the page to a controller in src/auth (the auth boundary test keeps that pair), and the route
-// files and the auth controller reach the screens only through a feature's public entry (@/screens/auth and its flows',
-// @/screens/account) or @/screens/ui. The screens lint blocks deep imports only inside src/screens, so this test reads
-// the files outside it.
+// The auth routes on the new screen layer (fe.comp.route-entry-import-guard): `/login`, `/signup`, `/password-reset`,
+// `/reconsent`, `/account` and `/account/{password,devices,delete}` hand the page to a controller in src/auth (the auth
+// boundary test keeps that pair), and the route files and the auth controller reach the screens only through a
+// feature's public entry (@/screens/auth and its flows', @/screens/account and its pages') or @/screens/ui. The screens
+// lint blocks deep imports only inside src/screens, so this test reads the files outside it.
 const webSrc = path.join(process.cwd(), 'src');
 const nonProduct = /(?:^|\/)(?:__tests__|__stories__|stories)\/|\.(?:test|spec|stories)\.tsx?$/;
 

@@ -1,7 +1,8 @@
 # 새 화면 계층
 
-`apps/web/src/screens/`는 새 화면의 표현 계층 한 root입니다. 기존 기능 디렉터리(`src/main`, `src/auth` …)의 화면은
-여기로 옮기지 않고 그대로 둡니다. URL을 정하는 route 파일은 `src/app/`에 남고 이 계층의 공개 entry를 import합니다.
+`apps/web/src/screens/`는 새 화면의 표현 계층 한 root입니다. 아직 옮기지 않은 기존 기능 디렉터리(`src/main` …)의 화면은 그대로
+둡니다. 인증·계정 화면은 이 계층으로 옮겼고, `src/auth`에는 상태를 정해 화면에 넘기는 controller만 남았습니다
+([Web auth](../auth/README.md)). URL을 정하는 route 파일은 `src/app/`에 남고 이 계층의 공개 entry를 import합니다.
 
 ## 구조
 

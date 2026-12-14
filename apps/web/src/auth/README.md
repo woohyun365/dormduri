@@ -1,44 +1,47 @@
 # Web Auth Boundary
 
-`apps/web/src/auth`는 Web 클라이언트의 auth feature boundary다.
-로그인·회원가입·비밀번호 재설정·약관 재동의·도착 화면·계정 화면(비밀번호 변경·로그인한 기기·탈퇴)의 controller와 auth API client, auth 전용
-hook/model을 소유한다. 화면(view)과 문구, 화면 판단에
-쓰는 순수 규칙은 [`@/screens/auth`](../screens/auth/README.md)·[`@/screens/account`](../screens/account/README.md)가 소유한다.
-auth BFF helper는 BFF 공용 helper와 같은 층인 `apps/web/src/app/api/_bff/auth/`에 둔다.
-API/NestJS auth domain, DB/session/token/SES/Redis/BackOffice 구현은 이 경계의 소유 범위가 아니다.
+`apps/web/src/auth`는 사용자 Web의 인증·계정 controller 경계다. 로그인·회원가입·비밀번호 찾기·약관 재동의·로그인 뒤 도착
+화면·계정 화면(비밀번호 변경·로그인한 기기·탈퇴)의 page client와 hook, browser auth API client, server render의 session 읽기를
+소유한다. 화면(view)과 문구, 단계와 전환·칸 검사·결과 변환·이동 대상 같은 순수 규칙은
+[`@/screens/auth`](../screens/auth/README.md)·[`@/screens/account`](../screens/account/README.md)가 소유하고, controller는 그 공개
+entry만 import해 상태를 정한 뒤 화면에 props로 넘긴다. auth BFF helper는 BFF 공용 helper와 같은 층인 `apps/web/src/app/api/_bff/auth/`에
+둔다. API/NestJS auth domain, DB/session/token/메일 발송/Redis/BackOffice 구현은 이 경계의 소유 범위가 아니다.
 
-Migration history는 Git commit history에 남긴다.
-이 README는 새 작업자가 따라야 할 **최종 auth Web boundary contract**만 설명한다.
+이 README는 지금 지켜야 할 경계만 적는다. 옮겨 온 내력은 Git history에 있다.
 
 ## Final directory contract
 
 ```text
 apps/web/src/auth/
   README.md
-  api/                 # browser-side auth API facade
-  server/              # RSC 전용 read-only session facade
-  hooks/               # auth-only session/redirect/countdown/school-email code hooks
-  model/               # auth-wide policy constants/model helpers
+  api/                 # browser auth·계정·재동의 API client (공개 facade @/auth/api)
+  server/              # RSC 전용 read-only session 읽기 (공개 facade @/auth/server)
+  hooks/               # 여러 흐름이 함께 쓰는 session·page gate·redirect·대기 시간·이메일 코드·초점 hook과 page 이동
+  model/               # session 확인 상수 (칸 검사는 화면 model: 비밀번호 확인 칸은 @/screens/ui/model/passwordConfirm)
+  test-support/        # test·story 전용 인증 메일 렌더 결과 (제품 code는 import하지 않음)
   flows/
-    login/             # login controller (page client·hook). 화면은 @/screens/auth
-    account-arrival/   # 로그인 뒤 도착 화면 controller(/account). 화면은 @/screens/account
-    signup/            # 가입 controller. 화면은 @/screens/auth
-    password-reset/    # 비밀번호 재설정 controller. 화면은 @/screens/auth
-    reconsent/         # 약관 재동의 controller(/reconsent). 화면은 @/screens/auth
-    account-password/  # 비밀번호 변경 controller(/account/password). 화면은 @/screens/account
-    account-devices/   # 로그인한 기기 controller(/account/devices). 화면은 @/screens/account
-    account-delete/    # 탈퇴 controller(/account/delete). 화면은 @/screens/account
+    login/             # /login controller
+    signup/            # /signup controller
+    password-reset/    # /password-reset controller
+    reconsent/         # /reconsent controller
+    account-arrival/   # /account controller (로그인 뒤 도착 화면)
+    account-password/  # /account/password controller
+    account-devices/   # /account/devices controller
+    account-delete/    # /account/delete controller
 ```
 
-내부 파일명은 리팩터링 과정에서 바뀔 수 있다.
-안정적으로 지켜야 하는 것은 `auth/api`, `auth/hooks`, `auth/model`, `auth/flows/*`의 소유권과 import boundary다.
-
-`CAMPUS_OPTIONS`는 signup/account identity UI data이므로 [`@/screens/auth`](../screens/auth/README.md) model(`campusOptions.ts`)에 둔다. 흐름의 다른 순수 규칙과 문구도
-그 model이 소유하고, controller는 그 공개 entry만 import한다.
+- 흐름 디렉터리에는 page client(`<이름>PageClient.tsx`)와 그 흐름만 쓰는 hook(`hooks/`)·단계 controller(`steps/`)를 둔다. 단계
+  controller는 단계 하나의 상태와 동작을 화면 하나에 잇고, 그리는 일은 화면 계층의 view가 한다.
+- 화면 부품·story·화면 전용 hook은 이 경계에 두지 않는다. 로그인·가입·비밀번호 찾기·약관 재동의·로그인 상태 확인 실패 화면은
+  `@/screens/auth`, 도착 화면과 계정 화면은 `@/screens/account`가 그리고 [새 화면 계층](../screens/README.md)의 규칙을 따른다. story는
+  controller를 복제하지 않고 production 화면에 상태를 주입해 router·session 확인·API 호출 없이 그린다.
+- 흐름의 단계와 전환도 화면 model에 있다(가입 `signupFlowReducer`, 비밀번호 찾기 `passwordResetFlowReducer`). controller hook은 그
+  reducer를 돌리고 지금 시각이나 BFF 응답처럼 순수 함수 밖의 값만 넘긴다.
+- 파일 이름은 바뀔 수 있다. 지킬 것은 위 디렉터리의 소유와 아래 import 규칙이다.
 
 ## Ownership
 
-- `auth`는 인증 화면의 controller와 account identity/session gate를 소유한다.
+- `auth`는 인증·계정 화면의 controller와 account identity/session gate를 소유한다.
 - `useAuthSession`은 `POST /api/auth/session/resolve`의 browser tri-state를 계정 identity로 다룬다. authenticated user는 `AuthenticatedSessionUser` 범위이며 `UserProfile`이 아니다.
 - 재동의를 기다리는 session(AU-R156)은 로그인 응답·browser session 확인·API 403 `AUTH_RECONSENT_REQUIRED`·server render session
   read·Main bootstrap 어디서 알아도 `/reconsent?next=<돌아올 경로>`로 보낸다. 로그인한 page의 gate(`useSignedInPage`)가 이를 맡고, 그
@@ -49,10 +52,12 @@ apps/web/src/auth/
   session 확인을 한 번 거쳐 다시 부른다(`api/session-renewal.ts`). 401은 확인이 로그아웃을 말할 때만 남고, 확인이 답하지 못하면 로그인이
   아니라 요청 실패다(AU-R54).
 - Main과 계정 화면은 unavailable recovery를 표시하고, Login/Signup/Password Reset은 nonblocking notice와 기존 flow를 함께 제공한다.
+- 이용 정지·영구 정지 계정의 로그인은 로그인 BFF가 넘긴 `restriction`으로 기간과 이의 신청 주소를 보이고, 내용을 읽지 못하면 서버
+  실패 문장으로 둔다(`flows/login`, `@/screens/auth` `mapLoginResponseToErrorState`).
 - `auth`는 Display Identity와 Academic Identity를 signup/account setup 입력 및 account/session response 표시 범위로만 다룬다. 생성·검증의 source-of-truth는 API auth/user identity owner다.
 - `UserProfile`, 생활패턴, 자기소개, 기숙사 선택, 시즌 참여 상태는 Main/profile/season read path가 소유한다.
 - `/main`은 auth session gate 이후 Home dashboard/current-user read path를 Main owner가 별도로 수행한다. profile/season 데이터를 auth 성공 조건으로 합성하지 않고, 각 Main/profile/season owner가 자신의 fallback/error state를 표시한다.
-- `auth/to-user-profile.ts` 같은 compatibility mapper는 두지 않는다. mock/dev profile 변환이 필요하면 profile/main owner 쪽에 둔다.
+- profile 변환 mapper(`toUserProfile` 같은 것)는 두지 않는다. mock/dev profile 변환이 필요하면 profile/main owner 쪽에 둔다.
 
 ## Public/private import rule
 
@@ -70,6 +75,8 @@ Private implementation areas should not be deep-imported by non-auth features:
 - `@/auth/flows/*/hooks/*`
 
 External browser consumers use public facades instead of deep private paths.
+The screen layer (`src/screens/**`) never imports `@/auth`: the controller hands it state as props (screens lint).
+`@/auth/test-support` is for tests and stories only (see [Test support](#test-support)).
 Only App Router auth route adapters (`app/api/auth/**/route.ts`) import the auth BFF, and only through the facade
 `@/app/api/_bff/auth`, never a file under it; auth UI code and other routes never import it.
 The shared upstream core `sendBffUpstreamRequest` (`app/api/_bff/forward.ts`) is called only by the generic forward
@@ -78,6 +85,7 @@ App Router page adapters may import their single route client entrypoint under `
 `app/api/_bff/auth/index.ts`는 route adapter가 실제 사용하는 helper만 명시적으로 export하고, boundary test가 그 이름 목록을
 정확히 단언한다.
 wildcard export와 route 미사용 transport type export는 허용하지 않는다.
+옛 import 경로를 지키려는 compatibility re-export나 wrapper는 두지 않는다. 밖 feature가 auth 동작이 필요하면 공개 facade로 내보낸다.
 
 ## App Router exception
 
@@ -92,8 +100,7 @@ Do not move these files into `auth/`:
 - `app/account/page.tsx`
 - `app/account/{password,devices,delete}/page.tsx`
 
-Instead, keep route/page files thin.
-Final shape should be:
+Instead, keep route/page files thin: each auth page hands the request to its controller.
 
 ```text
 app/login/page.tsx -> auth/flows/login/LoginPageClient
@@ -107,6 +114,9 @@ app/account/delete/page.tsx -> auth/flows/account-delete/AccountDeletePageClient
 app/api/auth/<route>/route.ts -> app/api/_bff/auth helpers + route-local schema/policy
 ```
 
+The boundary test keeps these entrypoints in place and checks each page's controller import; a new auth route adds its
+pair to that list and here. Route files and controllers import the screens only through their public entries
+(`src/app/auth-routes.test.ts`).
 Route handlers must preserve upstream status, `Retry-After`, cookie mutation, and token-like response redaction.
 
 ## Protected server reads
@@ -117,30 +127,15 @@ set cookies, expose tokens, or turn transport/schema/timeout failures into logou
 material renders a token-free client recovery boundary; the existing response-capable auth BFF remains
 the sole renewal/cleanup owner. Requests with no auth material redirect before private content.
 
-## Removed compatibility surfaces
+## Test support
 
-The final auth boundary does not keep compatibility re-export files only to preserve old import paths.
-The removed surfaces and their owners (no test keeps them absent; Git history keeps the old files):
+`test-support/auth-mail-fixtures.ts`는 API가 렌더한 인증 메일의 결과 fixture(`apps/api/src/auth/mail/__fixtures__/*.json`)를 이름으로
+묶어 메일 미리보기 story(`@/screens/auth`의 `Auth/Mail`)와 test에 준다. 메일은 API가 렌더해 보내므로 제품 code는 이 디렉터리를 읽지
+않는다(`apps/web/eslint.config.mjs` 제한 zone, `test/architecture/auth-mail-fixtures-import-lint.spec.ts`).
 
-| Removed surface                           | Replacement / owner                                             |
-| ----------------------------------------- | --------------------------------------------------------------- |
-| `src/api/auth.ts`, `@/api/auth`           | `src/auth/api/*`, `@/auth/api`                                  |
-| `src/app/api/auth/_shared.ts`             | `src/app/api/_bff/auth/*`                                       |
-| `src/app/api/auth/_post-route.ts`         | `src/app/api/_bff/auth/*`                                       |
-| `src/app/api/auth/_request-guard.ts`      | `src/app/api/_bff/auth/*`                                       |
-| `src/components/AuthHeader.tsx`           | `@/screens/auth` (`components/*`)                               |
-| `src/components/auth/*`                   | `@/screens/auth` (`components/*`)                               |
-| `src/hooks/useCurrentUser.ts`             | `src/auth/hooks/useAuthSession.ts`                              |
-| `src/hooks/useRedirectIfAuthenticated.ts` | `src/auth/hooks/*`                                              |
-| `src/hooks/useCountdown.ts`               | `src/auth/hooks/useAuthCountdown.ts`                            |
-| `src/constants/auth.ts`                   | `src/auth/model/*`, `@/screens/auth` (`model/campusOptions.ts`) |
-| `src/login`, `@/login`                    | `src/auth/flows/login` + `app/login/page.tsx`                   |
-| `src/signup`, `@/signup`                  | `src/auth/flows/signup` + `app/signup/page.tsx`                 |
-| `src/password-reset`, `@/password-reset`  | `src/auth/flows/password-reset` + `app/password-reset/page.tsx` |
-| `src/auth/to-user-profile.ts`             | Main/profile owner mock/dev profile mapping if needed           |
-| `src/auth/hooks/useCurrentUser.ts`        | `src/auth/hooks/useAuthSession.ts` account identity only        |
-
-If an external feature still needs auth behavior, expose that behavior through the auth public facade instead of adding a compatibility wrapper.
+- 이 파일의 이름 목록과 내용이 API fixture 디렉터리와 같은지는 `test-support/auth-mail-fixtures.test.ts`가 본다. 새 메일은 API
+  fixture와 이 파일의 항목을 함께 더한다.
+- fixture가 바뀌면 Web test와 Storybook target이 함께 돈다(`nx.json` `webAuthMailFixtures`).
 
 ## Security and accessibility invariants
 
@@ -160,48 +155,25 @@ If an external feature still needs auth behavior, expose that behavior through t
 - A request that sets or clears the auth cookies (login, signup, password reset, password change, account
   deletion, logout) first cancels a running session check (`useAuthSession` `cancel`): that check's late answer can renew or clear the cookies.
 
-## Screens and Storybook
-
-이 경계에는 화면 부품과 story가 없다. 로그인·가입·비밀번호 재설정·약관 재동의·로그인 상태 확인 실패 화면은
-[`@/screens/auth`](../screens/auth/README.md), 도착 화면과 계정 화면은 [`@/screens/account`](../screens/account/README.md)가 그리고
-[새 화면 계층](../screens/README.md)의 규칙을 따른다. story는 `Auth/Page/<화면>`·`Account/Page/<화면>`이고, controller를 복제하지 않고
-production 화면에 상태를 주입해 router·session 확인·API 호출 없이 그린다.
-
 ## Verification map
 
-Focused architecture and route boundary guard:
+Boundary guards (auth imports and entrypoints, route and screen entries, the test-only mail fixtures):
 
 ```bash
 pnpm --dir apps/web exec vitest run \
   src/auth/__tests__/auth-boundary.imports.test.ts \
-  src/app/main/__tests__/main-route-boundary.test.ts
+  src/app/auth-routes.test.ts \
+  src/app/main/__tests__/main-route-boundary.test.ts \
+  test/architecture/auth-mail-fixtures-import-lint.spec.ts
 ```
 
-Auth regression suites:
+Controller and BFF regression suites (screens and their model are checked in their own READMEs):
 
 ```bash
 pnpm --dir apps/web exec vitest run \
   src/app/api/auth/__tests__ \
   src/app/api/_bff/auth \
-  src/auth/api \
-  src/auth/hooks \
-  src/screens/auth \
-  src/screens/account \
-  src/auth/flows/login \
-  src/auth/flows/signup \
-  src/auth/flows/password-reset \
-  src/auth/flows/reconsent \
-  src/auth/flows/account-arrival \
-  src/auth/flows/account-password \
-  src/auth/flows/account-devices \
-  src/auth/flows/account-delete
-```
-
-Storybook type/build:
-
-```bash
-pnpm --dir apps/web typecheck:storybook
-pnpm --dir apps/web storybook:build
+  src/auth
 ```
 
 Web-only auth smoke:
@@ -223,28 +195,14 @@ pnpm exec prettier --check --ignore-unknown apps/web/src/auth apps/web/src/app/a
 git diff --check
 ```
 
-## Close readiness and follow-ups
-
-#260 can be considered close-ready when these final boundary checks pass:
-
-- only auth route adapters import the auth BFF, through its facade, and non-auth code cannot deep-import flow internals.
-- App Router entries stay thin and are the only allowed framework exceptions.
-- auth session hook returns account identity only and does not synthesize Main/profile/season view models.
-- Web-only smoke proves public auth route shells and unauthenticated `/main` redirect.
-- BFF/security regression proves token-like redaction, cookie transport, `Retry-After`, and sensitive storage invariants.
-
-Remaining follow-up candidates are explicitly outside this boundary cleanup:
-
-- full API-backed signup/reset E2E with mail code seam and DB seed.
-- `profileApi.getMyProfile()` non-development real endpoint implementation.
-- broader visual/manual QA for auth pages.
-
 ## Source documents
 
 - `apps/web/src/auth/api/*`
 - `apps/web/src/auth/flows/login/README.md`
 - `apps/web/src/auth/flows/signup/README.md`
 - `apps/web/src/auth/flows/password-reset/README.md`
+- `apps/web/src/screens/auth/README.md`
+- `apps/web/src/screens/account/README.md`
 - `docs/policies/account.md`
 - `docs/policies/authentication.md`
 - `docs/policies/profile-model.md`

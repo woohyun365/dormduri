@@ -11,7 +11,6 @@ const config: StorybookConfig = {
     options: {},
   },
   stories: [
-    '../src/auth/**/*.stories.@(ts|tsx)',
     '../src/main/tabs/home/**/*.stories.@(ts|tsx)',
     '../src/main/tabs/chat/**/*.stories.@(ts|tsx)',
     '../src/main/tabs/matching/**/*.stories.@(ts|tsx)',
