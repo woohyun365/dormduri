@@ -57,7 +57,7 @@ describe('auth mail render fixtures', () => {
     );
   });
 
-  it('keeps no fixture for a mail it does not render', () => {
+  it('keeps exactly one fixture per rendered mail', () => {
     expect(readdirSync(FIXTURES).sort()).toEqual(mails.map(([name]) => `${name}.json`).sort());
   });
 });
