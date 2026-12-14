@@ -32,7 +32,7 @@ const config: StorybookConfig = {
         // Foundations (token docs, then the samples), then the parts features share, then the
         // Landing sections and parts in page order, then the exception pages (not found, a screen or the
         // service that could not load), the legal pages and the auth and account screens (each screen's
-        // page, then the frames and parts).
+        // page, then the frames and parts; the auth mails after them).
         'Foundations',
         [
           'Overview',
@@ -84,6 +84,7 @@ const config: StorybookConfig = {
           ['Login', 'Signup', 'Password Reset', 'Reconsent', 'Session Recovery'],
           'Components',
           ['Frames', 'Value', 'Choices', 'Select'],
+          'Mail',
         ],
         'Account',
         [

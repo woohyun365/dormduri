@@ -65,6 +65,7 @@
       "{workspaceRoot}/apps/api/test/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
       "{workspaceRoot}/apps/api/**/*.{spec,test}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
       "{workspaceRoot}/apps/web/src/legal/test-support/legal-seed-source.mjs",
+      "{workspaceRoot}/apps/web/src/auth/test-support/auth-mail-fixtures.ts",
       "{workspaceRoot}/e2e/tsconfig.json",
       "{workspaceRoot}/apps/backoffice-web/playwright.config.ts",
       "{workspaceRoot}/apps/backoffice-web/playwright.storybook.config.ts",
@@ -79,6 +80,7 @@
       "{workspaceRoot}/apps/api/prisma/seed-data/reference/legal/terms-of-service-first-revision.draft.json",
       "{workspaceRoot}/apps/api/prisma/seed-data/reference/legal/version-seed-rows.json"
     ],
+    "webAuthMailFixtures": ["{workspaceRoot}/apps/api/src/auth/mail/__fixtures__/**/*"],
     "projectSources": ["{projectRoot}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
     "testRunnerConfigs": [
       "{workspaceRoot}/**/vitest.config*.{ts,mts,mjs,js}",
@@ -184,6 +186,7 @@
       "{projectRoot}/src/styles/**/*",
       "{projectRoot}/src/screens/**/*",
       "{projectRoot}/src/legal/test-support/**/*",
+      "{projectRoot}/src/auth/test-support/**/*",
       "{projectRoot}/e2e/storybook/**/*",
       "{projectRoot}/playwright.storybook.config.ts",
       "{projectRoot}/src/app/globals.css",
@@ -191,6 +194,7 @@
       "{projectRoot}/react-compiler.config.ts",
       "{projectRoot}/package.json",
       "webTestSeeds",
+      "webAuthMailFixtures",
       "ciPipeline"
     ],
     "infraLaneReads": [

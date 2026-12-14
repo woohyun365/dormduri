@@ -97,6 +97,7 @@
           "default",
           "^production",
           "webTestSeeds",
+          "webAuthMailFixtures",
           "{workspaceRoot}/apps/web/docker/Dockerfile",
           "{workspaceRoot}/infra/user-host/compose.yml",
           "{workspaceRoot}/infra/rehearsal/compose.web.yml",
