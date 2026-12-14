@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type {
   AuthSessionListResponse,
+  AuthSessionRevokeOthersResponse,
   GenericErrorResponse,
   RenewSessionResponse,
   ApiSessionResponse,
@@ -14,6 +15,7 @@ import { RenewSessionCommand } from './renew-session.command.js';
 import { LogoutSessionCommand } from './logout-session.command.js';
 import { ListSessionsQuery } from './list-sessions.query.js';
 import { RevokeOtherSessionCommand } from './revoke-other-session.command.js';
+import { RevokeOtherDevicesCommand } from './revoke-other-devices.command.js';
 import type { ResolvedAuthActorContext } from '../application/auth-actor-context.types.js';
 export type {
   AuthenticatedUserContext,
@@ -29,6 +31,7 @@ export class AuthSessionService {
     private readonly logoutSessionCommand: LogoutSessionCommand,
     private readonly listSessionsQuery: ListSessionsQuery,
     private readonly revokeOtherSessionCommand: RevokeOtherSessionCommand,
+    private readonly revokeOtherDevicesCommand: RevokeOtherDevicesCommand,
   ) {}
 
   getSession(
@@ -95,5 +98,12 @@ export class AuthSessionService {
     requestContext: AuthRequestContext = {},
   ): Promise<GenericErrorResponse> {
     return this.revokeOtherSessionCommand.execute(actor, targetSessionId, requestContext);
+  }
+
+  revokeOtherDevices(
+    actor: { id: string; sessionId: string },
+    requestContext: AuthRequestContext = {},
+  ): Promise<AuthSessionRevokeOthersResponse> {
+    return this.revokeOtherDevicesCommand.execute(actor, requestContext);
   }
 }

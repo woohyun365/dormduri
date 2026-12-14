@@ -38,6 +38,16 @@ export const AUTH_SESSION_NOT_FOUND_CODE = 'AUTH_SESSION_NOT_FOUND' as const;
 /** Ending another device: the id is the requesting session, which ends by logout instead. */
 export const AUTH_SESSION_IS_CURRENT_CODE = 'AUTH_SESSION_IS_CURRENT' as const;
 
+/**
+ * `POST /auth/sessions/revoke-others`: every other active session of the member ended at once, the requesting one
+ * kept. `revokedCount` is how many ended; zero (no other device) is still a success.
+ */
+export const authSessionRevokeOthersResponseSchema = z.strictObject({
+  success: z.literal(true),
+  revokedCount: z.number().int().nonnegative(),
+});
+
 export type AuthClientKind = z.infer<typeof authClientKindSchema>;
 export type AuthSessionDevice = z.infer<typeof authSessionDeviceSchema>;
 export type AuthSessionListResponse = z.infer<typeof authSessionListResponseSchema>;
+export type AuthSessionRevokeOthersResponse = z.infer<typeof authSessionRevokeOthersResponseSchema>;

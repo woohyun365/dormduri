@@ -149,6 +149,14 @@ export const expectedRoutes: ExpectedRoute[] = [
     capabilities: [AUTH_CAPABILITIES.AUTH_SESSION_REVOKE_SELF],
   },
   {
+    controller: AuthController,
+    handler: 'revokeOtherDevices',
+    method: RequestMethod.POST,
+    path: 'auth/sessions/revoke-others',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.AUTH_SESSION_REVOKE_SELF],
+  },
+  {
     controller: CurrentUserController,
     handler: 'getCurrentUser',
     method: RequestMethod.GET,
@@ -681,6 +689,7 @@ export const syntheticAccountAllowedRoutes: readonly string[] = [
   'POST auth/change-password',
   'GET auth/sessions',
   'DELETE auth/sessions/:sessionId',
+  'POST auth/sessions/revoke-others',
   'GET api/users/me',
   'PATCH api/users/me/onboarding',
   'GET api/legal/consents/pending',
