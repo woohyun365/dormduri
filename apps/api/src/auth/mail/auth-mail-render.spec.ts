@@ -55,7 +55,7 @@ describe('renderAuthMail', () => {
     },
   );
 
-  // The confirmed words of each code mail (the change mail's are BAR-Q4): subject line, title, first line and the
+  // The confirmed words of each code mail (the change mail's are in AU-R157): subject line, title, first line and the
   // safety line, in the HTML and the text part alike.
   it.each([
     [

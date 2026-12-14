@@ -46,7 +46,7 @@ export const AUTH_MAIL_SITE_LABEL = 'dormduri.com';
 
 const NOT_REQUESTED = '본인이 요청하지 않았다면 이 메일을 무시해 주세요.';
 // The change code is asked for from a signed-in session, so a request nobody made means someone else is signed in
-// (Owner BAR-Q4).
+// (docs/policies/authentication.md AU-R157).
 const CHANGE_NOT_REQUESTED =
   '본인이 요청하지 않았다면 다른 사람이 계정에 로그인했을 수 있어요. 로그인한 기기를 확인하고 비밀번호를 바꿔 주세요.';
 

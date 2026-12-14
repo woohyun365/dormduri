@@ -25,7 +25,7 @@ import {
 
 const NEW_PASSWORD = 'Changed13579';
 
-// The email-code password change (authentication AU-R157, catalog VP-30·VP-32·VP-33) through the HTTP routes with
+// The email-code password change (authentication AU-R157) through the HTTP routes with
 // the production code request limits: a signed-in member asks for a code at their own address, trades it for a change
 // grant and changes the password with the grant instead of the current password.
 describe('Email-code password change HTTP boundary', () => {
@@ -132,7 +132,7 @@ describe('Email-code password change HTTP boundary', () => {
     ).toBe(0);
   }
 
-  describe('VP-30: a member who does not know the current password', () => {
+  describe('a member who does not know the current password', () => {
     it('changes it with a code from their own address, keeps this device and signs the others out', async () => {
       const email = 'change-code-member@kangwon.ac.kr';
       const account = await sessions.createAccount(email);
@@ -246,7 +246,7 @@ describe('Email-code password change HTTP boundary', () => {
     });
   });
 
-  describe('VP-32: a grant of another purpose, member or time', () => {
+  describe('a grant of another purpose, member or time', () => {
     it('refuses a reset grant here and a change grant on the reset route', async () => {
       const email = 'change-code-purpose@kangwon.ac.kr';
       const account = await sessions.createAccount(email);
@@ -359,7 +359,7 @@ describe('Email-code password change HTTP boundary', () => {
     });
   });
 
-  describe('VP-33: change code limits and wrong codes', () => {
+  describe('change code limits and wrong codes', () => {
     it('applies the reset code cooldown and 10 minute limit to change codes', async () => {
       const email = 'change-code-limits@kangwon.ac.kr';
       await sessions.createAccount(email);

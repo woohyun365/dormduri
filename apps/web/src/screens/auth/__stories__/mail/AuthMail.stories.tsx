@@ -118,6 +118,11 @@ export const Reset: Story = {
   args: { mail: 'password-reset-verification' },
 };
 
+export const ChangeCode: Story = {
+  name: '비밀번호 변경 인증 코드',
+  args: { mail: 'password-change-verification' },
+};
+
 export const Changed: Story = { name: '비밀번호 변경 알림', args: { mail: 'password-changed' } };
 
 export const Revision: Story = {
