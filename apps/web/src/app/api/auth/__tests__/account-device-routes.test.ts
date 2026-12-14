@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createBffRequest, firstFetchInit, firstFetchInput, stubJsonFetch } from '@/test/bff-route';
 import { GET as listSessions } from '../sessions/route';
 import { DELETE as revokeSession } from '../sessions/[sessionId]/route';
+import { POST as revokeOtherSessions } from '../sessions/revoke-others/route';
 
 // Phase B6 device BFF: the device list and ending another device forward the signed-in member's access token to the
 // API session routes, answer no-store, and pass only the contract body or the safe error fields.
@@ -43,6 +44,14 @@ function deviceRequest(
 
 function revokeContext(sessionId: string) {
   return { params: Promise.resolve({ sessionId }) };
+}
+
+// Ending every other device posts with no body: the API knows the requesting session from the access token.
+function revokeOthersRequest() {
+  return createBffRequest('/api/auth/sessions/revoke-others', {
+    method: 'POST',
+    headers: { Cookie: `auth-token=${ACCESS_TOKEN}`, 'user-agent': 'vitest' },
+  });
 }
 
 describe('auth device BFF routes', () => {
@@ -177,6 +186,68 @@ describe('auth device BFF routes', () => {
       success: false,
       code: 'AUTH_SESSION_IS_CURRENT',
       error: '지금 쓰는 기기는 로그아웃으로 끝내 주세요.',
+    });
+  });
+
+  it.each([2, 0])(
+    '다른 기기 모두 로그아웃은 POST /auth/sessions/revoke-others를 Bearer와 body 없이 부르고 끝낸 수(%i)를 no-store로 넘긴다',
+    async (revokedCount) => {
+      const fetchMock = stubJsonFetch({ success: true, revokedCount });
+
+      const response = await revokeOtherSessions(revokeOthersRequest());
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(firstFetchInput(fetchMock)).toBe('http://localhost:4000/auth/sessions/revoke-others');
+      const init = firstFetchInit(fetchMock);
+      expect(init).toEqual(expect.objectContaining({ method: 'POST', cache: 'no-store' }));
+      expect(init.body).toBeUndefined();
+      expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${ACCESS_TOKEN}`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      await expect(response.json()).resolves.toEqual({ success: true, revokedCount });
+    },
+  );
+
+  it('다른 기기 모두 로그아웃 성공 응답이 계약과 다르면 그 body를 넘기지 않고 502로 답한다', async () => {
+    stubJsonFetch({ success: true, revokedCount: 1, sessionIds: [OTHER_SESSION_ID] });
+
+    const response = await revokeOtherSessions(revokeOthersRequest());
+
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      code: 'BFF_UPSTREAM_SCHEMA_MISMATCH',
+    });
+  });
+
+  it.each([
+    [401, 'UNAUTHENTICATED', '로그인이 필요합니다.'],
+    [403, 'AUTH_RECONSENT_REQUIRED', '약관 재동의가 필요합니다.'],
+  ])(
+    '다른 기기 모두 로그아웃 거절 %i(%s)은 안전한 오류 field만 같은 status로 넘긴다',
+    async (status, code, error) => {
+      stubJsonFetch(
+        { success: false, statusCode: status, code, error, path: '/auth/sessions/revoke-others' },
+        status,
+      );
+
+      const response = await revokeOtherSessions(revokeOthersRequest());
+
+      expect(response.status).toBe(status);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      await expect(response.json()).resolves.toEqual({ success: false, code, error });
+    },
+  );
+
+  it('다른 기기 모두 로그아웃 upstream 5xx는 서비스 불가 503으로 답한다', async () => {
+    stubJsonFetch({ success: false, error: 'internal', stack: 'secret' }, 500);
+
+    const response = await revokeOtherSessions(revokeOthersRequest());
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      code: 'BFF_UPSTREAM_UNAVAILABLE',
     });
   });
 });

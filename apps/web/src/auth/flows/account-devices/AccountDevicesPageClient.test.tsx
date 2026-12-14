@@ -27,12 +27,13 @@ vi.mock('next/image', () => ({
 }));
 
 vi.mock('@/auth/api', () => ({
-  accountApi: { listSessions: vi.fn(), revokeSession: vi.fn() },
+  accountApi: { listSessions: vi.fn(), revokeSession: vi.fn(), revokeOtherSessions: vi.fn() },
 }));
 
 const mockSession = vi.mocked(useAuthSession);
 const mockList = vi.mocked(accountApi.listSessions);
 const mockRevoke = vi.mocked(accountApi.revokeSession);
+const mockRevokeOthers = vi.mocked(accountApi.revokeOtherSessions);
 
 const devices: AuthSessionDevice[] = [
   {
@@ -60,6 +61,14 @@ async function endSafari() {
   const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
   await act(async () => {
     fireEvent.click(within(question).getByRole('button', { name: devicesCopy.logout }));
+  });
+}
+
+async function endOthers() {
+  fireEvent.click(await screen.findByRole('button', { name: devicesCopy.logoutOthers }));
+  const question = screen.getByRole('group', { name: devicesCopy.othersConfirmTitle });
+  await act(async () => {
+    fireEvent.click(within(question).getByRole('button', { name: devicesCopy.othersConfirm }));
   });
 }
 
@@ -191,4 +200,75 @@ describe('AccountDevicesPageClient', () => {
     fireEvent.click(screen.getByRole('button', { name: sessionRecoveryCopy.retry }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
+
+  it('ends every other device after the question, says how many ended and reads the list again', async () => {
+    mockRevokeOthers.mockResolvedValue({ ok: true, data: { revokedCount: 1 } });
+    render(<AccountDevicesPageClient />);
+    await screen.findByText('Safari · iOS');
+    mockList.mockResolvedValue({ ok: true, data: devices.slice(0, 1) });
+
+    await endOthers();
+
+    expect(mockRevokeOthers).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toHaveTextContent(devicesCopy.loggedOutOthers(1));
+    expect(screen.queryByText('Safari · iOS')).toBeNull();
+    expect(screen.queryByRole('button', { name: devicesCopy.logoutOthers })).toBeNull();
+    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
+    expect(screen.getByText(devicesCopy.loggedOutOthers(1))).toBeInTheDocument();
+  });
+
+  it('says no other device was left when the service ended none, still a success', async () => {
+    mockRevokeOthers.mockResolvedValue({ ok: true, data: { revokedCount: 0 } });
+    render(<AccountDevicesPageClient />);
+
+    await endOthers();
+
+    expect(document.activeElement).toHaveTextContent(devicesCopy.noOthers);
+    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps the list it shows when reading it again after the logout fails', async () => {
+    mockRevokeOthers.mockResolvedValue({ ok: true, data: { revokedCount: 1 } });
+    render(<AccountDevicesPageClient />);
+    await screen.findByText('Safari · iOS');
+    mockList.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    await endOthers();
+
+    await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('Chrome · macOS')).toBeInTheDocument();
+    expect(screen.getByText(devicesCopy.loggedOutOthers(1))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: devicesCopy.loadFailed.retry })).toBeNull();
+  });
+
+  it('keeps the devices and says a failed logout of the other devices', async () => {
+    mockRevokeOthers.mockResolvedValue({ ok: false, status: 503 });
+    render(<AccountDevicesPageClient />);
+
+    await endOthers();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(devicesCopy.logoutFailed.title);
+    expect(screen.getByText('Safari · iOS')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: devicesCopy.logoutOthers })).toBeInTheDocument();
+    expect(mockList).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['has ended (401)', { ok: false, status: 401 }, '/login?next=%2Faccount%2Fdevices'],
+    [
+      'waits for reconsent (403)',
+      { ok: false, status: 403, code: 'AUTH_RECONSENT_REQUIRED' },
+      '/reconsent?next=%2Faccount%2Fdevices',
+    ],
+  ] as const)(
+    'sends a session that %s away when it ends the other devices',
+    async (_name, refusal, to) => {
+      mockRevokeOthers.mockResolvedValue(refusal);
+      render(<AccountDevicesPageClient />);
+
+      await endOthers();
+
+      expect(mockReplace).toHaveBeenCalledWith(to);
+    },
+  );
 });

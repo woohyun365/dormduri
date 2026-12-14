@@ -34,13 +34,21 @@ const devices: AuthSessionDevice[] = [
 ];
 
 function renderScreen(props: Partial<DevicesScreenProps> = {}) {
-  const handlers = { onAsk: vi.fn(), onCancel: vi.fn(), onConfirm: vi.fn(), onRetry: vi.fn() };
+  const handlers = {
+    onAsk: vi.fn(),
+    onCancel: vi.fn(),
+    onConfirm: vi.fn(),
+    onRetry: vi.fn(),
+    onAskOthers: vi.fn(),
+    onConfirmOthers: vi.fn(),
+  };
   const view = render(
     <DevicesScreen
       list={{ status: 'ready', devices }}
       now={new Date('2026-12-10T03:00:00Z')}
       confirming={null}
       ending={null}
+      othersQuestion="closed"
       notice={null}
       focus={null}
       {...handlers}
@@ -87,12 +95,15 @@ describe('DevicesScreen', () => {
         now={new Date('2026-12-10T03:00:00Z')}
         confirming="safari"
         ending={null}
+        othersQuestion="closed"
         notice={null}
         focus={null}
         onAsk={onAsk}
         onCancel={onCancel}
         onConfirm={onConfirm}
         onRetry={vi.fn()}
+        onAskOthers={vi.fn()}
+        onConfirmOthers={vi.fn()}
       />,
     );
     const question = screen.getByRole('group', { name: devicesCopy.confirmTitle });
@@ -137,5 +148,99 @@ describe('DevicesScreen', () => {
     expect(screen.queryByRole('list', { name: devicesCopy.listName })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: devicesCopy.loadFailed.retry }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to end every other device under the list only while another device is listed', () => {
+    const { onAskOthers } = renderScreen();
+    const all = screen.getByRole('button', { name: devicesCopy.logoutOthers });
+    expect(screen.getByRole('list', { name: devicesCopy.listName })).not.toContainElement(all);
+    fireEvent.click(all);
+    expect(onAskOthers).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    renderScreen({ list: { status: 'ready', devices: devices.filter((d) => d.current) } });
+    expect(screen.queryByRole('button', { name: devicesCopy.logoutOthers })).toBeNull();
+  });
+
+  it('asks before ending every other device, naming how many, with the focus on its cancel button', () => {
+    const { onConfirmOthers, onCancel, rerender } = renderScreen();
+    rerender(
+      <DevicesScreen
+        list={{ status: 'ready', devices }}
+        now={new Date('2026-12-10T03:00:00Z')}
+        confirming={null}
+        ending={null}
+        othersQuestion="asking"
+        notice={null}
+        focus={null}
+        onAsk={vi.fn()}
+        onCancel={onCancel}
+        onConfirm={vi.fn()}
+        onRetry={vi.fn()}
+        onAskOthers={vi.fn()}
+        onConfirmOthers={onConfirmOthers}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: devicesCopy.logoutOthers })).toBeNull();
+    const question = screen.getByRole('group', { name: devicesCopy.othersConfirmTitle });
+    expect(question).toHaveTextContent(devicesCopy.othersConfirmBody(2));
+    expect(within(question).getByRole('button', { name: devicesCopy.cancel })).toHaveFocus();
+    fireEvent.click(within(question).getByRole('button', { name: devicesCopy.othersConfirm }));
+    expect(onConfirmOthers).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(question).getByRole('button', { name: devicesCopy.cancel }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('brings the focus back to the button when the question about every other device closes', () => {
+    const { rerender } = renderScreen({ othersQuestion: 'asking' });
+    rerender(
+      <DevicesScreen
+        list={{ status: 'ready', devices }}
+        now={new Date('2026-12-10T03:00:00Z')}
+        confirming={null}
+        ending={null}
+        othersQuestion="closed"
+        notice={null}
+        focus={null}
+        onAsk={vi.fn()}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+        onRetry={vi.fn()}
+        onAskOthers={vi.fn()}
+        onConfirmOthers={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: devicesCopy.logoutOthers })).toHaveFocus();
+  });
+
+  it('takes no second press while every other device logs out', () => {
+    const { onConfirmOthers, onCancel } = renderScreen({ othersQuestion: 'ending' });
+    const question = screen.getByRole('group', { name: devicesCopy.othersConfirmTitle });
+    const confirm = within(question).getByRole('button', { name: devicesCopy.othersConfirm });
+    const cancel = within(question).getByRole('button', { name: devicesCopy.cancel });
+
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(confirm);
+    fireEvent.click(cancel);
+    expect(onConfirmOthers).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(screen.getByText(devicesCopy.loggingOutOthers)).toHaveAttribute('role', 'status');
+  });
+
+  it('says how many other devices logged out, or that none was left', () => {
+    renderScreen({
+      list: { status: 'ready', devices: devices.filter((d) => d.current) },
+      notice: { kind: 'ended-others', count: 2 },
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(devicesCopy.loggedOutOthers(2));
+    cleanup();
+
+    renderScreen({
+      list: { status: 'ready', devices: devices.filter((d) => d.current) },
+      notice: { kind: 'ended-others', count: 0 },
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(devicesCopy.noOthers);
   });
 });

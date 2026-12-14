@@ -1,7 +1,8 @@
 import { requestCopy } from '../../ui/model/requestCopy';
 
 // The words of the device list (src/screens/account/README.md). The drawn sentences stay as they are; a device
-// that was already gone says what the service says of it.
+// that was already gone says what the service says of it. Ending every other device at once has the drawn button's
+// words; its question and result say how many devices, and a failure reads as one device's.
 export const devicesCopy = {
   title: '로그인한 기기',
   description:
@@ -18,6 +19,14 @@ export const devicesCopy = {
   loggingOut: (device: string) => `${device}에서 로그아웃하고 있어요.`,
   loggedOut: (device: string) => `${device}에서 로그아웃했어요.`,
   gone: '이미 끝났거나 없는 기기 로그인이에요.',
+  logoutOthers: '다른 기기 모두 로그아웃',
+  othersConfirmTitle: '다른 기기에서 모두 로그아웃할까요?',
+  othersConfirmBody: (count: number) =>
+    `다른 기기 ${count}대에서는 다음에 다시 로그인해야 해요. 지금 쓰는 이 기기는 그대로예요.`,
+  othersConfirm: '모두 로그아웃',
+  loggingOutOthers: '다른 기기에서 로그아웃하고 있어요.',
+  loggedOutOthers: (count: number) => `다른 기기 ${count}대에서 로그아웃했어요.`,
+  noOthers: '로그아웃할 다른 기기가 없었어요.',
   logoutFailed: { title: '기기에서 로그아웃하지 못했어요', detail: requestCopy.retryLater },
   logoutNetwork: { title: '기기에서 로그아웃하지 못했어요', detail: requestCopy.network },
   loading: { title: '로그인한 기기를 불러오고 있어요.', detail: '잠시만 기다려 주세요.' },

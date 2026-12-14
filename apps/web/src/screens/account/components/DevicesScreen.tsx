@@ -8,16 +8,20 @@ import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import { formatLastUsed, orderDevices, type DeviceList } from '../model/devices';
+import { countOtherDevices, formatLastUsed, orderDevices, type DeviceList } from '../model/devices';
 import { devicesCopy } from '../model/devicesCopy';
 import { AccountFrame } from './AccountFrame';
 import { AccountMenu } from './AccountMenu';
 
-/** What the last logout from another device left to say, over the list. */
+/** What the last logout from another device, or from every other device, left to say, over the list. */
 export type DevicesNotice =
   | { readonly kind: 'ended'; readonly device: string }
+  | { readonly kind: 'ended-others'; readonly count: number }
   | { readonly kind: 'gone' }
   | { readonly kind: 'failed' | 'network' };
+
+/** Ending every other device: no question open, the question asked, or the logout running. */
+export type OthersQuestion = 'closed' | 'asking' | 'ending';
 
 export type DevicesScreenProps = {
   list: DeviceList;
@@ -27,31 +31,39 @@ export type DevicesScreenProps = {
   confirming: string | null;
   /** The device whose logout runs. */
   ending: string | null;
+  /** Where ending every other device at once stands. */
+  othersQuestion: OthersQuestion;
   notice: DevicesNotice | null;
   focus: FocusRequest<'notice'> | null;
   onAsk: (id: string) => void;
   onCancel: () => void;
   onConfirm: (id: string) => void;
   onRetry: () => void;
+  onAskOthers: () => void;
+  onConfirmOthers: () => void;
   palette?: AuthPalette;
 };
 
 // The devices signed in (frame K): this device first with its mark, then the others by their latest use, each
 // with its kind and last use in Korean time. Another device's login ends from its own row after a question in the row
 // (cancel, or log out in danger red: the other device has to log in again); this device ends by logging out, so it
-// has no button. The last logout's result stands over the list. Without the list the screen stops at a way to read it
-// again.
+// has no button. Under the list, while another device is listed, every other device ends at once after the same kind of
+// question naming how many. The last logout's result stands over the list. Without the list the screen stops at
+// a way to read it again.
 export function DevicesScreen({
   list,
   now,
   confirming,
   ending,
+  othersQuestion,
   notice,
   focus,
   onAsk,
   onCancel,
   onConfirm,
   onRetry,
+  onAskOthers,
+  onConfirmOthers,
   palette = 'auto',
 }: DevicesScreenProps) {
   const copy = devicesCopy;
@@ -79,6 +91,15 @@ export function DevicesScreen({
                 />
               ))}
             </ul>
+            {countOtherDevices(list.devices) > 0 ? (
+              <OthersLogout
+                count={countOtherDevices(list.devices)}
+                question={othersQuestion}
+                onAsk={onAskOthers}
+                onCancel={onCancel}
+                onConfirm={onConfirmOthers}
+              />
+            ) : null}
           </div>
         ) : list.status === 'loading' ? (
           <Callout
@@ -118,6 +139,18 @@ function Notice({ notice, focusRef }: { notice: DevicesNotice; focusRef: Ref<HTM
         focusRef={focusRef}
         title={copy.loggedOut(notice.device)}
       />
+    );
+  }
+  if (notice.kind === 'ended-others') {
+    return notice.count > 0 ? (
+      <Callout
+        tone="positive"
+        role="status"
+        focusRef={focusRef}
+        title={copy.loggedOutOthers(notice.count)}
+      />
+    ) : (
+      <Callout tone="info" role="status" focusRef={focusRef} title={copy.noOthers} />
     );
   }
   if (notice.kind === 'gone') {
@@ -224,5 +257,75 @@ function DeviceRow({
         </div>
       ) : null}
     </li>
+  );
+}
+
+// Every other device at once. The question takes the button's place with the focus on 취소, and closing it brings the
+// focus back to the button; while the logout runs neither of its buttons takes a press but the focus stays.
+function OthersLogout({
+  count,
+  question,
+  onAsk,
+  onCancel,
+  onConfirm,
+}: {
+  count: number;
+  question: OthersQuestion;
+  onAsk: () => void;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const copy = devicesCopy;
+  const askRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const open = question !== 'closed';
+  const ending = question === 'ending';
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (open && !wasOpen.current) cancelRef.current?.focus();
+    if (!open && wasOpen.current) askRef.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+
+  if (!open) {
+    return (
+      <button type="button" ref={askRef} onClick={onAsk} className={`${secondaryButton} w-full`}>
+        {copy.logoutOthers}
+      </button>
+    );
+  }
+  return (
+    <div
+      role="group"
+      aria-label={copy.othersConfirmTitle}
+      className="flex flex-col gap-3 rounded-control border border-stroke-subtle bg-layer-default p-4 text-body-sm"
+    >
+      <div className="flex flex-col gap-1">
+        <p className="font-medium">{copy.othersConfirmTitle}</p>
+        <p className="text-fg-muted break-keep">{copy.othersConfirmBody(count)}</p>
+      </div>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          ref={cancelRef}
+          onClick={ending ? undefined : onCancel}
+          aria-disabled={ending ? 'true' : undefined}
+          className={`${secondaryButton} flex-1`}
+        >
+          {copy.cancel}
+        </button>
+        <button
+          type="button"
+          onClick={ending ? undefined : onConfirm}
+          aria-disabled={ending ? 'true' : undefined}
+          className={`${dangerButton} flex-1`}
+        >
+          {copy.othersConfirm}
+        </button>
+      </div>
+      <p role="status" className="sr-only">
+        {ending ? copy.loggingOutOthers : ''}
+      </p>
+    </div>
   );
 }
