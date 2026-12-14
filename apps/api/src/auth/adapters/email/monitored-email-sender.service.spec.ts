@@ -8,6 +8,7 @@ describe('MonitoredEmailSenderService', () => {
   const delegate = {
     sendVerificationCode: vi.fn(),
     sendPasswordResetCode: vi.fn(),
+    sendPasswordChangeCode: vi.fn(),
     sendPasswordChanged: vi.fn(),
     sendLegalRevisionNotice: vi.fn(),
   };
@@ -95,6 +96,27 @@ describe('MonitoredEmailSenderService', () => {
       }),
     );
     expect(JSON.stringify(securityEvents.record.mock.calls)).not.toContain('654321');
+  });
+
+  it('change mail success를 변경 목적으로 기록하고 code는 남기지 않는다', async () => {
+    delegate.sendPasswordChangeCode.mockResolvedValue({ providerMessageId: 'ses-3' });
+
+    await expect(
+      service.sendPasswordChangeCode({
+        email: 'student@kangwon.ac.kr',
+        code: '246810',
+        expiresInSeconds: 600,
+      }),
+    ).resolves.toEqual({ providerMessageId: 'ses-3' });
+
+    expect(securityEvents.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'MAIL_SEND_SUCCESS',
+        emailNormalized: 'student@kangwon.ac.kr',
+        metadata: expect.objectContaining({ purpose: 'CHANGE_PASSWORD' }) as unknown,
+      }),
+    );
+    expect(JSON.stringify(securityEvents.record.mock.calls)).not.toContain('246810');
   });
 
   it('SES bounded provider category를 raw provider message 없이 기록한다', async () => {

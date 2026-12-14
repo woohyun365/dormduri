@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type {
   GenericErrorResponse,
+  VerifyChangePasswordCodeTransportResponse,
   VerifyResetCodeTransportResponse,
   VerifySignupCodeTransportResponse,
 } from '@repo/account-contract';
@@ -10,6 +11,7 @@ import { hasAuthRequestContext, type AuthRequestContext } from '../domain/auth-r
 import { AuthVerificationEligibilityQuery } from './auth-verification-eligibility.query.js';
 import { AuthVerificationService } from './auth-verification.service.js';
 import { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
+import type { AuthenticatedUserContext } from '../application/auth-actor-context.types.js';
 
 @Injectable()
 export class AuthVerificationUseCases {
@@ -88,5 +90,54 @@ export class AuthVerificationUseCases {
       return this.verificationService.verifyResetCode(email, code, eligibleUserId);
     }
     return this.verificationService.verifyResetCode(email, code, eligibleUserId, requestContext);
+  }
+
+  /**
+   * Mails a change code to the signed-in member's own address (AU-R157). The cooldown and backstop are the reset
+   * code's. A session whose account has no usable address (withdrawn meanwhile) signs in again.
+   */
+  async sendChangePasswordCode(
+    authUser: AuthenticatedUserContext,
+    requestContext: AuthRequestContext = {},
+  ): Promise<GenericErrorResponse> {
+    const emailNormalized = await this.verificationEligibilityQuery.findChangePasswordEmail(
+      authUser.id,
+    );
+    if (!emailNormalized) {
+      return authFailures.reauthenticationRequired();
+    }
+
+    const result = await this.verificationService.maybeSendChangePasswordCode(
+      emailNormalized,
+      requestContext,
+    );
+    if (result.success) {
+      this.journeyMetrics?.recordPasswordChangeStep('code_send', authUser.accountKind);
+    }
+    return result;
+  }
+
+  async verifyChangePasswordCode(
+    authUser: AuthenticatedUserContext,
+    code: string,
+    requestContext: AuthRequestContext = {},
+  ): Promise<VerifyChangePasswordCodeTransportResponse> {
+    const emailNormalized = await this.verificationEligibilityQuery.findChangePasswordEmail(
+      authUser.id,
+    );
+    if (!emailNormalized) {
+      return authFailures.verificationCodeInvalid();
+    }
+
+    const result = await this.verificationService.verifyChangePasswordCode(
+      emailNormalized,
+      code,
+      authUser.id,
+      requestContext,
+    );
+    if (result.success) {
+      this.journeyMetrics?.recordPasswordChangeStep('code_verify', authUser.accountKind);
+    }
+    return result;
   }
 }

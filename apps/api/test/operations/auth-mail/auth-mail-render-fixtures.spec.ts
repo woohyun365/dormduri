@@ -44,6 +44,10 @@ const mails: ReadonlyArray<readonly [string, AuthMailInput]> = [
     'password-reset-verification',
     { kind: 'PASSWORD_RESET_VERIFICATION', code: CODE, expiresInSeconds: 600 },
   ],
+  [
+    'password-change-verification',
+    { kind: 'PASSWORD_CHANGE_VERIFICATION', code: CODE, expiresInSeconds: 600 },
+  ],
   ['password-changed', { kind: 'PASSWORD_CHANGED' }],
   ['legal-revision-notice', seedRevisionNoticeInput()],
 ];

@@ -14,6 +14,7 @@ import type {
   EmailSender,
   LegalRevisionNoticeMailInput,
   PasswordChangedMailInput,
+  PasswordChangeCodeMailInput,
   PasswordResetMailInput,
   VerificationCodeMailInput,
 } from './email-sender.interface.js';
@@ -62,6 +63,12 @@ export class SesEmailSenderService implements EmailSender {
   async sendPasswordResetCode(input: PasswordResetMailInput): Promise<EmailSendReceipt> {
     return this.sendEmail(
       buildPasswordResetEmailInput(input, resolveSesEmailConfig(this.settings)),
+    );
+  }
+
+  async sendPasswordChangeCode(input: PasswordChangeCodeMailInput): Promise<EmailSendReceipt> {
+    return this.sendEmail(
+      buildPasswordChangeCodeEmailInput(input, resolveSesEmailConfig(this.settings)),
     );
   }
 
@@ -148,6 +155,23 @@ export function buildPasswordResetEmailInput(
     config,
     correlationId: input.correlationId,
     mailKind: 'PASSWORD_RESET_VERIFICATION',
+  });
+}
+
+export function buildPasswordChangeCodeEmailInput(
+  input: PasswordChangeCodeMailInput,
+  config: ResolvedSesEmailConfig,
+): SendEmailCommandInput {
+  return buildSimpleEmailInput({
+    toEmail: input.email,
+    mail: renderAuthMail({
+      kind: 'PASSWORD_CHANGE_VERIFICATION',
+      code: input.code,
+      expiresInSeconds: input.expiresInSeconds,
+    }),
+    config,
+    correlationId: input.correlationId,
+    mailKind: 'PASSWORD_CHANGE_VERIFICATION',
   });
 }
 

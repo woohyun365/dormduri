@@ -56,6 +56,7 @@ function createFixture(
   const emailSender = {
     sendVerificationCode: vi.fn(),
     sendPasswordResetCode: vi.fn().mockResolvedValue({ providerMessageId: 'ses-1' }),
+    sendPasswordChangeCode: vi.fn().mockResolvedValue({ providerMessageId: 'ses-1' }),
     sendPasswordChanged: vi.fn(),
     sendLegalRevisionNotice: vi.fn().mockResolvedValue({ providerMessageId: 'ses-3' }),
   };
@@ -174,6 +175,30 @@ describe('AuthMailDispatcherService', () => {
     await expect(service.dispatchOnce(now)).resolves.toMatchObject({ acceptedCount: 1 });
     expect(emailSender.sendPasswordChanged).toHaveBeenCalledWith({
       email: 'student@kangwon.ac.kr',
+      correlationId: 'mail-1',
+    });
+    expect(emailSender.sendVerificationCode).not.toHaveBeenCalled();
+    expect(emailSender.sendPasswordResetCode).not.toHaveBeenCalled();
+  });
+
+  it('비밀번호 변경 인증 envelope은 변경 code 발송으로 보낸다', async () => {
+    const { service, repository, emailSender, envelopeReader } = createFixture(1_000);
+    repository.claimBatch.mockResolvedValue([
+      { ...event, mailKind: 'PASSWORD_CHANGE_VERIFICATION', purpose: 'CHANGE_PASSWORD' },
+    ]);
+    envelopeReader.decrypt.mockReturnValue({
+      schemaVersion: 1,
+      mailKind: 'PASSWORD_CHANGE_VERIFICATION',
+      email: 'student@kangwon.ac.kr',
+      code: '123456',
+      expiresInSeconds: 600,
+    });
+
+    await expect(service.dispatchOnce(now)).resolves.toMatchObject({ acceptedCount: 1 });
+    expect(emailSender.sendPasswordChangeCode).toHaveBeenCalledWith({
+      email: 'student@kangwon.ac.kr',
+      code: '123456',
+      expiresInSeconds: 600,
       correlationId: 'mail-1',
     });
     expect(emailSender.sendVerificationCode).not.toHaveBeenCalled();

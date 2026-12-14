@@ -19,6 +19,7 @@ const frames = [
 const mailNames: Record<AuthMailFixtureName, string> = {
   'signup-verification': '가입 인증 코드',
   'password-reset-verification': '비밀번호 재설정 인증 코드',
+  'password-change-verification': '비밀번호 변경 인증 코드',
   'password-changed': '비밀번호 변경 알림',
   'legal-revision-notice': '처리방침 개정 안내',
 };

@@ -184,6 +184,84 @@ describe('AuthVerificationService', () => {
     });
   });
 
+  it('change code는 변경 목적·600초 TTL·변경 메일 종류로 항상 발급한다 (AU-R157)', async () => {
+    await expect(
+      service.maybeSendChangePasswordCode('test@kangwon.ac.kr', {
+        requestIp: '127.0.0.1',
+        userAgent: 'vitest',
+      }),
+    ).resolves.toEqual({ success: true });
+
+    expect(verificationRequests.append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subjectKey,
+        requestIpKey,
+        purpose: 'CHANGE_PASSWORD',
+        candidate: expect.objectContaining({ ttlSeconds: 600 }) as unknown,
+      }),
+    );
+    expect(mailEnvelopeWriter.encrypt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mailKind: 'PASSWORD_CHANGE_VERIFICATION',
+        email: 'test@kangwon.ac.kr',
+        expiresInSeconds: 600,
+      }),
+    );
+    expect(securityEvents.toPersistenceData).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'VERIFICATION_CODE_REQUESTED',
+        metadata: { purpose: 'CHANGE_PASSWORD', metricName: 'auth.change_password.code.request' },
+      }),
+    );
+    expect(metrics.record).toHaveBeenCalledWith('CHANGE_PASSWORD', 'request', 'accepted');
+  });
+
+  it('change code 확인은 회원에 묶인 변경 grant를 응답한다', async () => {
+    verificationChallenges.findActive.mockResolvedValue({
+      id: 'code-2',
+      codeHash: hashVerificationCode(
+        'test@kangwon.ac.kr',
+        'CHANGE_PASSWORD',
+        '123456',
+        DEFAULT_VERIFICATION_CODE_HMAC_SECRET,
+      ),
+      failedAttempts: 0,
+    });
+
+    const result = await service.verifyChangePasswordCode('test@kangwon.ac.kr', '123456', 'user-1');
+
+    expect(result).toMatchObject({ success: true, grantExpiresInSeconds: 900 });
+    expect(result).not.toHaveProperty('resetGrant');
+    expect(result.success && result.changePasswordGrant).toMatch(/^v1\.code-2\.[A-Za-z0-9_-]{43}$/);
+    expect(verificationChallenges.markVerifiedAndIssueGrant).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'code-2',
+        subjectKey,
+        purpose: 'CHANGE_PASSWORD',
+        grantTtlSeconds: 900,
+        eligibleUserId: 'user-1',
+      }),
+    );
+  });
+
+  it('reset code로 만든 hash는 change code 확인을 통과하지 못한다', async () => {
+    verificationChallenges.findActive.mockResolvedValue({
+      id: 'code-3',
+      codeHash: hashVerificationCode(
+        'test@kangwon.ac.kr',
+        'RESET_PASSWORD',
+        '123456',
+        DEFAULT_VERIFICATION_CODE_HMAC_SECRET,
+      ),
+      failedAttempts: 0,
+    });
+
+    await expect(
+      service.verifyChangePasswordCode('test@kangwon.ac.kr', '123456', 'user-1'),
+    ).resolves.toMatchObject({ success: false, code: 'AUTH_VERIFICATION_CODE_INVALID' });
+    expect(verificationChallenges.markVerifiedAndIssueGrant).not.toHaveBeenCalled();
+  });
+
   it('메일 provider lifecycle과 분리된 요청 append 뒤 공개 응답은 중립 성공을 유지한다', async () => {
     await expect(
       service.maybeSendResetCode('test@kangwon.ac.kr', true, '127.0.0.1'),

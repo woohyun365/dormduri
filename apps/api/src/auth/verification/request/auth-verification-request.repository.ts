@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
-import type { AuthMailKind, VerificationCodePurpose } from '@repo/database/enums';
+import type { VerificationCodePurpose } from '@repo/database/enums';
 import {
   acquireTransactionAdvisoryLock,
   getVerificationBackstopRetryAfterSeconds,
   getVerificationRetryAfterSeconds,
 } from '@repo/database/sql';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { verificationMailKindFor } from '../../mail/auth-mail-envelope.types.js';
 import {
   getVerificationCodePurposeLockKey,
   VERIFICATION_CODE_PURPOSE_LOCK_NAMESPACE,
@@ -134,7 +135,7 @@ export class AuthVerificationRequestRepository {
           requestIpKey: input.candidate.requestIpKey,
           mailEvents: {
             create: {
-              mailKind: toVerificationMailKind(input.purpose),
+              mailKind: verificationMailKindFor(input.purpose),
               purpose: input.purpose,
               payloadCiphertext: toPrismaBytes(input.candidate.emailEnvelope.payloadCiphertext),
               payloadIv: toPrismaBytes(input.candidate.emailEnvelope.payloadIv),
@@ -237,10 +238,6 @@ export class AuthVerificationRequestRepository {
       },
     });
   }
-}
-
-function toVerificationMailKind(purpose: VerificationCodePurpose): AuthMailKind {
-  return purpose === 'SIGNUP' ? 'SIGNUP_VERIFICATION' : 'PASSWORD_RESET_VERIFICATION';
 }
 
 function toPrismaBytes(input: Uint8Array): Uint8Array<ArrayBuffer> {

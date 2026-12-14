@@ -1,4 +1,8 @@
-import type { ChangePasswordResponse } from '@repo/account-contract';
+import type {
+  ChangePasswordResponse,
+  ChangePasswordWithEmailCodeResponse,
+} from '@repo/account-contract';
+import type { Prisma } from '@repo/database/client';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type {
   AuthenticatedUserContext,
@@ -13,6 +17,13 @@ import type { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.servi
 import type { ChangePasswordAdmissionService } from './change-password-admission.service.js';
 import type { AuthCredentialMetricsService } from './auth-credential-metrics.service.js';
 import type { AuthPasswordPolicyService } from './password-policy/auth-password-policy.service.js';
+import type { AuthVerificationService } from '../verification/auth-verification.service.js';
+import type { ResolvedVerificationGrant } from '../verification/grant/auth-verification-grant.repository.js';
+import {
+  acquireVerificationCodePurposeLock,
+  CHANGE_PASSWORD_VERIFICATION_GRANT_UNAVAILABLE,
+  consumeVerificationGrantOrThrow,
+} from '../verification/grant/verification-grant-consumption.js';
 import { appendAccountChangeEvent } from '../../accounts/events/account-change-event.writer.js';
 
 const CHANGE_PASSWORD_SESSION_UNAVAILABLE =
@@ -32,6 +43,47 @@ interface AuthChangePasswordOwnerDeps {
   >;
 }
 
+interface AuthChangePasswordWithEmailCodeDeps extends AuthChangePasswordOwnerDeps {
+  verificationService: Pick<
+    AuthVerificationService,
+    'resolveVerificationGrant' | 'matchesVerificationGrantSubject'
+  >;
+}
+
+interface ChangePasswordAccount {
+  id: string;
+  email: string;
+  emailNormalized: string;
+  passwordHash: string;
+  nickname: string | null | undefined;
+}
+
+/**
+ * How the member proved the change: the current password, or a change grant from a code mailed to their own
+ * address (AU-R157). Everything else about the change is the same for both (AU-R68·AU-R100·AU-R116).
+ */
+interface ChangePasswordProof<TFailure> {
+  /** The answer when the account or its credential is gone. */
+  accountUnavailable(): TFailure;
+  /** Null when the proof holds, otherwise the answer. */
+  check(account: ChangePasswordAccount): Promise<TFailure | null>;
+  /** Runs first in the change transaction; it throws when the proof is no longer usable. */
+  consumeInTransaction(tx: Prisma.TransactionClient, now: Date): Promise<void>;
+  /** The answer when the transaction found the proof no longer usable. */
+  unavailableInTransaction(error: unknown): TFailure | null;
+  /** Added to the two security events of the change. */
+  eventMetadata: Record<string, string>;
+}
+
+type SharedChangePasswordFailure =
+  | ReturnType<typeof authFailures.reauthenticationRequired>
+  | ReturnType<typeof authFailures.changePasswordThrottled>
+  | ReturnType<typeof authFailures.passwordHashCapacityUnavailable>
+  | ReturnType<typeof authFailures.passwordPolicyViolation>
+  | ReturnType<typeof authFailures.samePasswordNotAllowed>;
+
+type ChangePasswordSuccess = Extract<ChangePasswordResponse, { success: true }>;
+
 export async function changePassword(
   deps: AuthChangePasswordOwnerDeps,
   authUser: AuthenticatedUserContext,
@@ -39,11 +91,131 @@ export async function changePassword(
   newPassword: string,
   requestContext: AuthRequestContext = {},
 ): Promise<ChangePasswordResponse> {
+  return commitPasswordChange(
+    deps,
+    authUser,
+    newPassword,
+    requestContext,
+    currentPasswordProof(deps, currentPassword),
+  );
+}
+
+/**
+ * The email-code change (AU-R157): the change grant must be of the change purpose, issued for this member's
+ * address and this member, unexpired and unused. It is consumed inside the change transaction, so a failed
+ * replacement session or outbox write leaves it usable. Login failures are not cleared, as with the current-password
+ * change.
+ */
+export async function changePasswordWithEmailCode(
+  deps: AuthChangePasswordWithEmailCodeDeps,
+  authUser: AuthenticatedUserContext,
+  verificationGrant: string | null,
+  newPassword: string,
+  requestContext: AuthRequestContext = {},
+): Promise<ChangePasswordWithEmailCodeResponse> {
+  return commitPasswordChange(
+    deps,
+    authUser,
+    newPassword,
+    requestContext,
+    emailCodeProof(deps, authUser, verificationGrant),
+  );
+}
+
+function currentPasswordProof(
+  deps: AuthChangePasswordOwnerDeps,
+  currentPassword: string,
+): ChangePasswordProof<
+  | ReturnType<typeof authFailures.currentPasswordInvalid>
+  | ReturnType<typeof authFailures.passwordHashCapacityUnavailable>
+> {
+  return {
+    accountUnavailable: () => authFailures.currentPasswordInvalid(),
+    async check(account) {
+      let matches: boolean;
+      try {
+        matches = await verifyPasswordHash(account.passwordHash, currentPassword, 'change_verify');
+      } catch (error) {
+        if (isPasswordHashCapacityUnavailableError(error)) {
+          return authFailures.passwordHashCapacityUnavailable(error.retryAfterSeconds);
+        }
+        throw error;
+      }
+      if (!matches) {
+        deps.metrics?.recordSensitiveMutation('change_password', 'rejected');
+        return authFailures.currentPasswordInvalid();
+      }
+      return null;
+    },
+    consumeInTransaction: () => Promise.resolve(),
+    unavailableInTransaction: () => null,
+    eventMetadata: {},
+  };
+}
+
+function emailCodeProof(
+  deps: AuthChangePasswordWithEmailCodeDeps,
+  authUser: AuthenticatedUserContext,
+  verificationGrant: string | null,
+): ChangePasswordProof<ReturnType<typeof authFailures.changePasswordRestartRequired>> {
+  let resolvedGrant: ResolvedVerificationGrant | null = null;
+  return {
+    accountUnavailable: () => authFailures.changePasswordRestartRequired(),
+    async check(account) {
+      resolvedGrant = await deps.verificationService.resolveVerificationGrant(
+        verificationGrant,
+        'CHANGE_PASSWORD',
+      );
+      if (
+        !resolvedGrant ||
+        resolvedGrant.eligibleUserId !== authUser.id ||
+        !deps.verificationService.matchesVerificationGrantSubject(
+          resolvedGrant,
+          account.emailNormalized,
+        )
+      ) {
+        deps.metrics?.recordSensitiveMutation('change_password', 'rejected');
+        return authFailures.changePasswordRestartRequired();
+      }
+      return null;
+    },
+    async consumeInTransaction(tx, now) {
+      if (!resolvedGrant) {
+        throw new Error(CHANGE_PASSWORD_VERIFICATION_GRANT_UNAVAILABLE);
+      }
+      await acquireVerificationCodePurposeLock(tx, resolvedGrant.subjectKey, 'CHANGE_PASSWORD');
+      await consumeVerificationGrantOrThrow(
+        tx,
+        {
+          id: resolvedGrant.id,
+          purpose: resolvedGrant.purpose,
+          tokenHash: resolvedGrant.tokenHash,
+        },
+        now,
+        CHANGE_PASSWORD_VERIFICATION_GRANT_UNAVAILABLE,
+      );
+    },
+    unavailableInTransaction: (error) =>
+      error instanceof Error && error.message === CHANGE_PASSWORD_VERIFICATION_GRANT_UNAVAILABLE
+        ? authFailures.changePasswordRestartRequired()
+        : null,
+    eventMetadata: { method: 'email_code' },
+  };
+}
+
+async function commitPasswordChange<TFailure>(
+  deps: AuthChangePasswordOwnerDeps,
+  authUser: AuthenticatedUserContext,
+  newPassword: string,
+  requestContext: AuthRequestContext,
+  proof: ChangePasswordProof<TFailure>,
+): Promise<ChangePasswordSuccess | SharedChangePasswordFailure | TFailure> {
   if (!authUser.sessionId) {
     deps.metrics?.recordSensitiveMutation('change_password', 'session_required');
     return authFailures.reauthenticationRequired();
   }
 
+  // Both ways share one member and session admission key (AU-R116).
   const retryAfterSeconds = await deps.admission.consume(authUser.id, authUser.sessionId);
   if (retryAfterSeconds) {
     return authFailures.changePasswordThrottled(retryAfterSeconds);
@@ -54,6 +226,7 @@ export async function changePassword(
     select: {
       id: true,
       email: true,
+      emailNormalized: true,
       deletedAt: true,
       passwordCredential: {
         select: { passwordHash: true },
@@ -67,30 +240,24 @@ export async function changePassword(
   const credential = user?.passwordCredential;
   if (!user || user.deletedAt || !credential) {
     deps.metrics?.recordSensitiveMutation('change_password', 'rejected');
-    return authFailures.currentPasswordInvalid();
+    return proof.accountUnavailable();
   }
+  const account: ChangePasswordAccount = {
+    id: user.id,
+    email: user.email,
+    emailNormalized: user.emailNormalized,
+    passwordHash: credential.passwordHash,
+    nickname: user.displayIdentity?.nickname,
+  };
 
-  let currentPasswordMatches: boolean;
-  try {
-    currentPasswordMatches = await verifyPasswordHash(
-      credential.passwordHash,
-      currentPassword,
-      'change_verify',
-    );
-  } catch (error) {
-    if (isPasswordHashCapacityUnavailableError(error)) {
-      return authFailures.passwordHashCapacityUnavailable(error.retryAfterSeconds);
-    }
-    throw error;
-  }
-  if (!currentPasswordMatches) {
-    deps.metrics?.recordSensitiveMutation('change_password', 'rejected');
-    return authFailures.currentPasswordInvalid();
+  const proofFailure = await proof.check(account);
+  if (proofFailure !== null) {
+    return proofFailure;
   }
 
   const passwordDecision = deps.passwordPolicy.evaluateNewPassword(newPassword, {
-    email: user.email,
-    nickname: user.displayIdentity?.nickname,
+    email: account.email,
+    nickname: account.nickname,
   });
   if (!passwordDecision.ok) {
     deps.metrics?.recordPasswordPolicyRejected('change_password', passwordDecision.reason);
@@ -100,7 +267,7 @@ export async function changePassword(
 
   let samePassword: boolean;
   try {
-    samePassword = await verifyPasswordHash(credential.passwordHash, newPassword, 'change_verify');
+    samePassword = await verifyPasswordHash(account.passwordHash, newPassword, 'change_verify');
   } catch (error) {
     if (isPasswordHashCapacityUnavailableError(error)) {
       return authFailures.passwordHashCapacityUnavailable(error.retryAfterSeconds);
@@ -116,7 +283,7 @@ export async function changePassword(
   const observedSession = await deps.prisma.authSession.findFirst({
     where: {
       id: authUser.sessionId,
-      userId: user.id,
+      userId: account.id,
       revokedAt: null,
       expiresAt: { gt: databaseNow },
     },
@@ -137,18 +304,20 @@ export async function changePassword(
     throw error;
   }
   const preparedSession = await deps.sessionService.prepareSessionIssue(
-    user.id,
-    user.email,
+    account.id,
+    account.email,
     observedSession.rememberMe,
     requestContext,
   );
 
   try {
     const commit = await deps.prisma.runSerializableTransaction(async (tx) => {
+      await proof.consumeInTransaction(tx, databaseNow);
+
       const currentSession = await tx.authSession.findFirst({
         where: {
           id: authUser.sessionId,
-          userId: user.id,
+          userId: account.id,
           rememberMe: observedSession.rememberMe,
           revokedAt: null,
           expiresAt: {
@@ -164,8 +333,8 @@ export async function changePassword(
 
       const passwordUpdate = await tx.userPasswordCredential.updateMany({
         where: {
-          userId: user.id,
-          passwordHash: credential.passwordHash,
+          userId: account.id,
+          passwordHash: account.passwordHash,
           user: { deletedAt: null },
         },
         data: { passwordHash, passwordChangedAt: databaseNow },
@@ -174,14 +343,14 @@ export async function changePassword(
         throw new Error(CHANGE_PASSWORD_OWNER_STALE);
       }
       await appendAccountChangeEvent(tx, {
-        userId: user.id,
+        userId: account.id,
         type: 'PASSWORD_CHANGED',
         actorType: 'USER',
-        actorUserId: user.id,
+        actorUserId: account.id,
       });
 
       const revokeResult = await tx.authSession.updateMany({
-        where: { userId: user.id, revokedAt: null },
+        where: { userId: account.id, revokedAt: null },
         data: { revokedAt: databaseNow },
       });
       try {
@@ -192,8 +361,8 @@ export async function changePassword(
       }
       try {
         await deps.mailOutboxWriter.appendPasswordChanged(tx, {
-          targetUserId: user.id,
-          email: user.email,
+          targetUserId: account.id,
+          email: account.email,
           now: databaseNow,
         });
       } catch (error) {
@@ -204,26 +373,30 @@ export async function changePassword(
         await deps.securityEvents.recordInTransaction(tx, {
           type: 'SESSION_REVOKE_ALL',
           severity: 'INFO',
-          actorUserId: user.id,
-          targetUserId: user.id,
+          actorUserId: account.id,
+          targetUserId: account.id,
           sessionId: authUser.sessionId,
-          emailNormalized: user.email,
+          emailNormalized: account.email,
           requestIp: requestContext.requestIp,
           userAgent: requestContext.userAgent,
           metadata: {
             reason: 'change_password',
             revokedCount: revokeResult.count,
+            ...proof.eventMetadata,
           },
         });
         await deps.securityEvents.recordInTransaction(tx, {
           type: 'CHANGE_PASSWORD_SUCCEEDED',
           severity: 'INFO',
-          actorUserId: user.id,
-          targetUserId: user.id,
+          actorUserId: account.id,
+          targetUserId: account.id,
           sessionId: preparedSession.result.sessionId,
-          emailNormalized: user.email,
+          emailNormalized: account.email,
           requestIp: requestContext.requestIp,
           userAgent: requestContext.userAgent,
+          ...(Object.keys(proof.eventMetadata).length > 0
+            ? { metadata: { ...proof.eventMetadata } }
+            : {}),
         });
       } catch (error) {
         deps.metrics?.recordSensitiveMutation('change_password', 'audit_append_failed');
@@ -251,6 +424,11 @@ export async function changePassword(
     ) {
       deps.metrics?.recordSensitiveMutation('change_password', 'stale');
       return authFailures.reauthenticationRequired();
+    }
+    const proofUnavailable = proof.unavailableInTransaction(error);
+    if (proofUnavailable !== null) {
+      deps.metrics?.recordSensitiveMutation('change_password', 'stale');
+      return proofUnavailable;
     }
 
     deps.metrics?.recordSensitiveMutation('change_password', 'failed');

@@ -29,7 +29,9 @@ export async function discardPendingVerificationMails(
 ): Promise<number> {
   const { count } = await client.authMailOutboxEvent.updateMany({
     where: {
-      mailKind: { in: ['SIGNUP_VERIFICATION', 'PASSWORD_RESET_VERIFICATION'] },
+      mailKind: {
+        in: ['SIGNUP_VERIFICATION', 'PASSWORD_RESET_VERIFICATION', 'PASSWORD_CHANGE_VERIFICATION'],
+      },
       status: { in: ['PENDING', 'PROCESSING'] },
     },
     data: {

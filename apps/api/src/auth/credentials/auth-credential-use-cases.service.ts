@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type {
   ChangePasswordResponse,
+  ChangePasswordWithEmailCodeResponse,
   GenericErrorResponse,
   LoginResponse,
 } from '@repo/account-contract';
@@ -12,7 +13,7 @@ import { AuthLoginAttemptService } from '../login-attempts/account-lock/auth-log
 import { AuthLoginMetricsService } from '../login-attempts/auth-login-metrics.service.js';
 import { AuthSecurityEventService } from '../security-events/auth-security-event.service.js';
 import { AuthVerificationService } from '../verification/auth-verification.service.js';
-import { changePassword } from './change-password.command.js';
+import { changePassword, changePasswordWithEmailCode } from './change-password.command.js';
 import { AuthPasswordHashPolicy } from './password-hashing/auth-password-hash.adapter.js';
 import { login } from './login.command.js';
 import { resetPassword } from './reset-password.command.js';
@@ -121,6 +122,44 @@ export class AuthCredentialUseCases {
       );
       if (result.success) {
         // Counted after the change whatever way it was confirmed; members only (D-PO7, Owner DJ-Q1).
+        this.journeyMetrics?.recordPasswordChangeStep('complete', authUser.accountKind);
+      }
+      return result;
+    } catch (error) {
+      this.credentialMetrics?.recordTransition('change_password', 'failed');
+      throw error;
+    }
+  }
+
+  /** The email-code change (AU-R157): its own route, the same change core and admission as the current-password one. */
+  async changePasswordWithEmailCode(
+    authUser: AuthenticatedUserContext,
+    verificationGrant: string | null,
+    newPassword: string,
+    requestContext: AuthRequestContext = {},
+  ): Promise<ChangePasswordWithEmailCodeResponse> {
+    try {
+      const result = await changePasswordWithEmailCode(
+        {
+          prisma: this.prisma,
+          sessionService: this.sessionService,
+          securityEvents: this.securityEvents,
+          mailOutboxWriter: this.mailOutboxWriter,
+          admission: this.changePasswordAdmission,
+          passwordPolicy: this.passwordPolicy,
+          verificationService: this.verificationService,
+          metrics: this.credentialMetrics,
+        },
+        authUser,
+        verificationGrant,
+        newPassword,
+        hasAuthRequestContext(requestContext) ? requestContext : undefined,
+      );
+      this.credentialMetrics?.recordTransition(
+        'change_password',
+        result.success ? 'committed' : 'rejected',
+      );
+      if (result.success) {
         this.journeyMetrics?.recordPasswordChangeStep('complete', authUser.accountKind);
       }
       return result;
