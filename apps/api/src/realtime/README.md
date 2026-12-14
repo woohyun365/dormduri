@@ -10,7 +10,7 @@
 - `namespaces/register-realtime-namespace.ts`: `registerRealtimeNamespace({ namespace, gateway, ticketConsumer })`. 제품 module이 자기 gateway를 namespace에 묶고 ticket 소비 class를 `REALTIME_TICKET_CONSUMER_PORT`에 연결한다.
 - `connection/realtime-gateway.base.ts`: `RealtimeGatewayBase`. 제품 gateway가 상속해 공통 연결 순서를 쓴다.
 - `connection/realtime-ticket-consumer.port.ts`: 연결 ticket을 소비해 `RealtimeConnectionUser`를 돌려주는 port.
-- `realtime.tokens.ts`: dispatcher metric port token.
+- `realtime.tokens.ts`: dispatcher config·dispatch metric·user room publisher port token. 제품 composition이 config·publisher port를 provide하고 dispatch metric port는 `RealtimeModule`이 export한다.
 
 ## Directory responsibilities
 

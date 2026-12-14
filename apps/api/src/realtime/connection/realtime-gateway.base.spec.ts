@@ -74,6 +74,8 @@ class TestGateway extends RealtimeGatewayBase {
   }
 }
 registerRealtimeNamespace({ namespace: '/test', gateway: TestGateway });
+// The registry is keyed by the exact class, so a subclass outside the registration API has no label.
+class UnregisteredGateway extends TestGateway {}
 
 describe('RealtimeGatewayBase', () => {
   const authUser = {
@@ -430,4 +432,34 @@ describe('RealtimeGatewayBase', () => {
       ],
     ]);
   });
+  it.each([
+    ['invalid ticket', 'ticket'],
+    ['connection IP rate', 'ip'],
+  ] as const)(
+    'a gateway outside the registration API still closes a socket rejected for %s before the label error',
+    async (_name, reason) => {
+      const unregistered = new UnregisteredGateway(
+        connectionLimiter as never,
+        metrics,
+        ticketConsumer,
+      );
+      if (reason === 'ticket') ticketConsumer.consumeTicket.mockResolvedValueOnce(null);
+      if (reason === 'ip')
+        connectionLimiter.consumeConnectIp.mockReturnValueOnce({
+          allowed: false,
+          retryAfterSeconds: 3,
+          scope: 'realtime:connect:ip',
+        });
+      const socket = createSocket('ticket-1');
+
+      await expect(unregistered.handleConnection(socket as never)).rejects.toThrow(
+        'gateway is not registered with registerRealtimeNamespace',
+      );
+
+      expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, expect.any(Object));
+      expect(socket.disconnect).toHaveBeenCalledWith(true);
+      expect(socket.join).not.toHaveBeenCalled();
+      expect(socket.data.authUser).toBeUndefined();
+    },
+  );
 });

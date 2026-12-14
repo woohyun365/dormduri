@@ -61,9 +61,11 @@ export abstract class RealtimeGatewayBase implements OnGatewayConnection, OnGate
 
     const consumed = await this.ticketConsumer.consumeTicket(extractTicket(client));
     if (!consumed) {
-      this.realtimeMetrics.recordConnectionAuthFailure(this.namespaceLabel(), 'ticket_invalid');
+      // Close first: the metric label lookup throws for a gateway outside the registration API,
+      // and that must not leave a rejected socket open.
       client.emit(REALTIME_ERROR_EVENT_NAME, { code: REALTIME_UNAUTHENTICATED_CODE });
       client.disconnect(true);
+      this.realtimeMetrics.recordConnectionAuthFailure(this.namespaceLabel(), 'ticket_invalid');
       return;
     }
     if (client.data.realtimeDisconnected) return;
@@ -111,12 +113,12 @@ export abstract class RealtimeGatewayBase implements OnGatewayConnection, OnGate
     client: Pick<Socket, 'disconnect' | 'emit'>,
     rateLimit: RealtimeConnectionRateLimitResult,
   ) {
-    this.realtimeMetrics.recordConnectionRateLimitRejection(this.namespaceLabel(), rateLimit.scope);
     client.emit(REALTIME_ERROR_EVENT_NAME, {
       code: REALTIME_RATE_LIMITED_CODE,
       retryAfterSeconds: rateLimit.retryAfterSeconds,
     });
     client.disconnect(true);
+    this.realtimeMetrics.recordConnectionRateLimitRejection(this.namespaceLabel(), rateLimit.scope);
   }
 
   private namespaceLabel() {
