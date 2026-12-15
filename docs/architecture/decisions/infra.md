@@ -214,14 +214,20 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   [#1094 관측 댓글](https://github.com/woohyun365/dormduri/issues/1094#issuecomment-7371023840)), 부른 CD는 build 뒤 runtime이 지금 serving 기록과
   같으면 승인 요청 없이 배포를 건너뛴다(가장 최근 기록이 `maintenance`면 배포). CD 자체 dispatch(기록된 묶음의 `deploy`·`rollback`·`maintenance`)는 그대로다. 같은 DB schema를 쓰므로 승인
   전에 schema gate job(`contents: read`)이 이 commit의 `packages/database/prisma`가 마지막 build 경로 API 배포 기록(상위 workflow가 부른 `api-cd`의 deploy Release)의 source commit과
-  같은지 보고 다르면 멈춘다(rollback·dispatch 기록은 schema를 바꾸지 않아 세지 않는다)
+  같은지 보고 다르면 멈춘다(rollback·dispatch 기록은 schema를 바꾸지 않아 세지 않는다). Web·API CD에는 Sentry source map upload
+  job이 있다. 승인자 없이 `main`만 허용한 업로드 전용 environment `sentry-upload`의 secret(token·조직·project)만 읽고
+  `contents: read` 말고 권한과 AWS role이 없으며, build의 배포 판정이 배포이고 build job이 꺼낸 source map이 있을 때만 돈다.
+  deploy·tag·record는 그 job을 기다리지 않는다. 부르는 job은 그 업로드 secret도 이름으로 넘긴다(`web-cd`는 Web DSN repository
+  secret도). Build job은 그 environment를 참조하지 않아 publish role의 OIDC trust가 그대로다
 - 근거: 검증 권한과 배포 권한이 갈리고, 되돌릴 수 없는 적용 전에 Owner가 build log의 mask와 실행을 본다. 승인 지점 하나가 image
   rollout과 migration을 함께 지킨다. Migration은 앞으로만 가므로(forward-fix) 되돌리는 대신 승인 전에 변경을 본다. 승인은 직무
   분리가 아니라 의도적으로 멈추는 지점이라 self-approval을 허용한다. Long-lived access key 없이 OIDC 단기 credential만 쓴다
 - 기각한 대안: 검증 job이 바로 배포(검증 단계가 운영 쓰기 권한을 갖는다), `main` push 자동 배포(승인 없이 적용된다), 모든
   `main` merge마다 build(배포 입력이 바뀌지 않은 merge도 image를 만든다), release tag push trigger, 장기 key나 SSH로 배포,
   migrate만 따로 승인하는 job·environment(승인과 host 명령이 둘로 나뉜다), 서비스 사이 environment·role 공유(서비스별 승인과
-  최소 권한이 없다)
+  최소 권한이 없다. Web·API upload job이 함께 쓰는 `sentry-upload`는 승인·deploy role 없이 업로드 secret만 담아 이 대안이 아니다),
+  Sentry 업로드 token을 repository secret이나 production environment에 둠(모든 workflow가 읽거나 승인 gate가 build 앞으로
+  옮겨진다), build job이 업로드 environment를 참조하고 publish role trust를 넓힘
 - 재검토 조건: 배포하는 사람이 Owner 밖으로 늘어 직무 분리가 필요할 때, 다른 서비스 CD가 같은 DB schema를 쓰게 될 때(migrate
   완료 확인과 순서), 사용자 release 선언 뒤 expand-contract가 한 배포를 여러 단계로 나눌 때
 - 출처: #696, #890(재검토 조건 "API 단계가 DB migration을 CD에 넣을 때"가 걸려 다시 보고 같은 선택지를 유지), #974(재검토 조건
@@ -229,7 +235,8 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   2026-10-27·2026-11-04(서비스별 workflow, schema가 바뀐 push는 `api-cd` migrate 뒤 백오피스 rollout)·2026-11-11·2026-12-01(#1094:
   `main` push는 상위 배포 workflow 하나가 받아 서비스별 CD를 부름, 서비스별 environment·role은 그대로, schema gate 원천은 build 경로
   API 배포 기록)·2026-12-03(#1094: 첫 상위 배포 run에서 넘기지 않은 deploy role secret이 빈 값이라 deploy job이 role assume 전에
-  멈춰 그 secret을 이름으로 넘김)
+  멈춰 그 secret을 이름으로 넘김)·2026-12-09(Sentry source map 업로드 전용 environment와 upload job, token·조직·project는 그
+  environment secret)
 - pack 결정: [infra.ci.deploy-authority](../../development/agent-workflows/domain/swe-web/infra.md#infracideploy-authority)
 
 ## observability

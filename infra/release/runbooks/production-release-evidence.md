@@ -56,6 +56,7 @@ redaction_confirmed: false
 | Lightsail runtime       | [Runtime evidence](./components/lightsail-runtime/evidence.md)                              | `PENDING` |                     |          |              |                        |
 | Observability collector | [Collector evidence](./components/observability-collector/evidence.md)                      | `PENDING` |                     |          |              |                        |
 | Web Sentry              | [Sentry evidence](./components/web-sentry/evidence.md)                                      | `PENDING` |                     |          |              |                        |
+| API Sentry              | [API Sentry evidence](./components/api-sentry/evidence.md)                                  | `PENDING` |                     |          |              |                        |
 | DB backup/restore       | [Restore drill](../../database/runbooks/backup-restore.md)                                  | `PENDING` |                     |          |              |                        |
 | Observability stack     | [Operations runbook](../../observability/runbooks/production-stack.md)                      | `PENDING` |                     |          |              |                        |
 | Password Reset          | [Reset evidence](./components/auth/password-reset-evidence.md)                              | `PENDING` |                     |          |              |                        |

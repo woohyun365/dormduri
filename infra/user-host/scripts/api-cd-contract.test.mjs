@@ -52,9 +52,9 @@ const JOBS = jobs(workflow);
 const WEB_JOBS = jobs(webWorkflow);
 const IMAGES = STAGES.api.images;
 
-test('only the designated jobs hold write scopes and only deploy references the production-api environment', () => {
+test('only the designated jobs hold write scopes, only deploy references the production-api environment and only the upload job the Sentry upload environment', () => {
   assert.match(workflow, /^permissions:\n {2}contents: read\n\n/mu);
-  assert.deepEqual(Object.keys(JOBS), ['build', 'deploy', 'tag', 'record']);
+  assert.deepEqual(Object.keys(JOBS), ['build', 'upload-source-maps', 'deploy', 'tag', 'record']);
   for (const name of Object.keys(JOBS))
     assert.deepEqual(permissions(JOBS[name]), permissions(WEB_JOBS[name]), name);
   assert.deepEqual(permissions(JOBS.deploy), {
@@ -63,6 +63,7 @@ test('only the designated jobs hold write scopes and only deploy references the 
     attestations: 'write',
   });
   assert.match(JOBS.deploy, /^ {4}environment: production-api$/mu);
+  assert.match(JOBS['upload-source-maps'], /^ {4}environment: sentry-upload$/mu);
   for (const name of ['build', 'tag', 'record'])
     assert.doesNotMatch(JOBS[name], /environment:/u, name);
 });
@@ -172,7 +173,19 @@ test('every assumed role ID is masked by the web-cd mask script before the actio
   }
   assert.equal(count, 3);
   assert.doesNotMatch(workflow, /\$\{\{\s*vars\./u, 'a variable value prints in the step header');
-  assert.doesNotMatch(workflow, /secrets\.(?!AWS_API_(?:PUBLISH|DEPLOY)_ROLE_ARN\b)/u);
+  // role ARN 둘 밖의 secret은 upload job의 업로드 step만 읽는 Sentry 업로드 secret이다(Phase D8). API DSN은 workflow에 없다.
+  assert.doesNotMatch(
+    workflow,
+    /secrets\.(?!AWS_API_(?:PUBLISH|DEPLOY)_ROLE_ARN\b|SENTRY_(?:AUTH_TOKEN|ORG|API_PROJECT)\b)/u,
+  );
+  for (const [name, job] of Object.entries(JOBS))
+    for (const step of steps(job))
+      assert.equal(
+        /secrets\.SENTRY_/u.test(step.body),
+        name === 'upload-source-maps' && step.name === 'Upload the source maps to Sentry',
+        `${name}: ${step.name}`,
+      );
+  assert.doesNotMatch(workflow, /SENTRY_DSN/u);
 });
 
 // image마다 build 명령(Dockerfile·target·build context)과 OCI layout 이름. 관측 설정 image는 FROM scratch 한 stage다(D-AB14).
@@ -229,7 +242,27 @@ test('the build job builds the API bundle images with a pinned SBOM generator an
     'the config image carries files only',
   );
   assert.match(build, /--driver-opt "image=\$BUILDKIT_IMAGE"/u);
-  assert.doesNotMatch(build, /--sbom=|--build-arg|secret/u);
+  assert.doesNotMatch(build, /--sbom=|secret/u);
+  // build 인자는 API image의 오류 event release(commit SHA) 하나다(D-PO6). 배포 판정의 API manifest는 packages 종류라 그 값이
+  // 판정에 들지 않는다.
+  assert.deepEqual(
+    buildImages(env.IMAGES).map(({ name, buildArgs }) => [name, buildArgs.length]),
+    [
+      ['api', 1],
+      ['api-migrate', 0],
+      ['observability-config', 0],
+    ],
+  );
+  assert.ok(
+    env.IMAGES.split('\n').includes(
+      'api . --file apps/api/docker/Dockerfile --target runtime --build-arg SENTRY_RELEASE=${{ github.sha }}',
+    ),
+  );
+  assert.equal(SERVICES.api.manifests.api.kind, 'packages');
+  assert.match(
+    read('apps/api/docker/Dockerfile'),
+    /^ARG SENTRY_RELEASE=development\nENV SENTRY_RELEASE=\$\{SENTRY_RELEASE\}$/mu,
+  );
   const scan = stepIndex(list, /image-secret-scan\.mjs/u);
   assert.deepEqual(
     buildImages(stepEnv(list[scan].body).IMAGES).map(({ name }) => name),
@@ -617,8 +650,18 @@ test('the host command carries only the action and the API bundle digests under 
   );
 });
 
-test('no workflow artifact is uploaded, no per-node SSM invocation is read and dispatch inputs reach shells only through env', () => {
-  assert.doesNotMatch(workflow, /upload-artifact|download-artifact/u);
+test('the only workflow artifact is the source maps of a deploy build, no per-node SSM invocation is read and dispatch inputs reach shells only through env', () => {
+  assert.equal((workflow.match(/actions\/upload-artifact@/gu) ?? []).length, 1);
+  const keep = steps(JOBS.build).find(({ body }) => /actions\/upload-artifact@/u.test(body));
+  assert.ok(keep, 'the build job keeps the source maps');
+  assert.match(
+    keep.body,
+    /^ {8}if: \$\{\{ steps\.source-maps\.outputs\.source_maps == 'true' \}\}$/mu,
+  );
+  assert.match(keep.body, /^ {10}name: api-source-maps$/mu);
+  assert.match(keep.body, /^ {10}retention-days: 1$/mu);
+  for (const [name, job] of Object.entries(JOBS))
+    if (name !== 'upload-source-maps') assert.doesNotMatch(job, /download-artifact/u, name);
   assert.doesNotMatch(workflow, /list-command-invocations|get-command-invocation/u);
   for (const { name, body } of Object.values(JOBS).flatMap(steps)) {
     const run = /^ {8}run: ([\s\S]*)$/mu.exec(body)?.[1] ?? '';
@@ -873,4 +916,54 @@ test('the newer-change check compares the same paths as the api-cd trigger', () 
       .map((path) => path.replace(/\/\*\*$/u, '').replace(/^!/u, ':(exclude)'))
       .sort(),
   );
+});
+
+// Phase D8: API source map은 배포 build 줄과 같은 build 인자로 내보내기 target에서 꺼내고, upload job은 web-cd와 같은 모양이다
+// (artifact 이름과 project secret만 다름).
+test('the export step builds the source-maps target with the deploy build arguments before any credential', () => {
+  const list = steps(JOBS.build);
+  const exportIndex = list.findIndex(
+    ({ name }) => name === 'Export the source maps of the deploy build',
+  );
+  assert.ok(exportIndex > 0);
+  const exportStep = list[exportIndex].body;
+  const build = list[stepIndex(list, /docker buildx build --builder "\$BUILDER"/u)].body;
+  const line = stepEnv(build)
+    .IMAGES.split('\n')
+    .find((entry) => entry.startsWith('api '));
+  const [, context, ...flags] = line.split(' ');
+  assert.equal(context, '.');
+  assert.equal(
+    stepEnv(exportStep).FLAGS,
+    flags.join(' ').replace('--target runtime', '--target source-maps'),
+  );
+  const script = runScript(exportStep);
+  assert.match(
+    script,
+    /docker buildx build --builder api-cd --platform linux\/amd64 --provenance=false "\$\{flags\[@\]\}"/u,
+  );
+  assert.match(script, /--output "type=local,dest=\$RUNNER_TEMP\/source-maps" \.$/mu);
+  assert.doesNotMatch(script, /--attest|--sbom|--push|secret/u);
+  assert.match(exportStep, /^ {8}if: \$\{\{ steps\.decide\.outputs\.deploy == 'true' \}\}$/mu);
+  const decide = stepIndex(list, /deploy-plan\.mjs decide/u);
+  const assume = stepIndex(list, /configure-aws-credentials@/u);
+  assert.ok(decide < exportIndex && exportIndex < assume);
+  assert.match(
+    JOBS.build,
+    /^ {6}source_maps: \$\{\{ steps\.source-maps\.outputs\.source_maps \}\}$/mu,
+  );
+  assert.match(read('apps/api/docker/Dockerfile'), /^FROM scratch AS source-maps$/mu);
+});
+
+test('the upload job is the web-cd upload job with the API artifact and project', () => {
+  assert.equal(
+    JOBS['upload-source-maps'],
+    WEB_JOBS['upload-source-maps']
+      .replace(/^ {2}# [\s\S]*?(?=^ {2}upload-source-maps:)/mu, '')
+      .replace('name: web-source-maps', 'name: api-source-maps')
+      .replace('secrets.SENTRY_WEB_PROJECT', 'secrets.SENTRY_API_PROJECT')
+      .concat(''),
+  );
+  assert.match(JOBS.deploy, /^ {4}needs: build$/mu, 'the deploy does not wait on the upload');
+  assert.doesNotMatch(`${JOBS.deploy}${JOBS.tag}${JOBS.record}`, /upload-source-maps/u);
 });

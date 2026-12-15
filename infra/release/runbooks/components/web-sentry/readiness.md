@@ -11,9 +11,11 @@
 - account-free Sentry SDK·privacy·sampling·release contract 구현은 완료되어 있다.
 - Account-free 검사는 외부 Sentry account 없이 CI가 Web 행을 고른 PR마다 돈다(`web-unit` 행의 unit test와 `web` 행의 `ci:sentry:verify`
   target, 로컬 `pnpm web:sentry:verify-build`).
-- Production capture와 source-map upload는 managed evidence가 없으면 no-op이다.
-- 실제 managed intake, source-map symbolication, provider-side privacy 설정은 아직 검증하지 않았다.
-- 현재 component 상태는 실패가 아니라 배포 대상이 정해지지 않은 `PENDING_TARGET`다.
+- 운영 Web build는 `web-cd.yml`이 Sentry 스위치 다섯을 모두 `1`로 두고 DSN을 repository secret `SENTRY_WEB_DSN`에서 build 인자로
+  넘긴다. 운영 capture와 source map 업로드는 이 설정을 담은 `dev → main` 승격 배포부터 켜진다.
+- Sentry 조직과 Web project, 업로드 environment `sentry-upload`와 그 secret은 준비되어 있다. 실제 managed intake, source-map
+  symbolication, provider-side privacy 확인은 그 배포 뒤 아래 순서로 한다.
+- 현재 component 상태는 계정과 배포 target이 준비되어 managed smoke를 기다리는 `READY_FOR_VALIDATION`이다.
 
 ## 미래 배포 세션 읽기 순서
 
@@ -56,23 +58,23 @@
 
 ## Secret과 공개 설정 경계
 
-| 값                             | 공개 여부         | 주입 위치                    | 문서 기록                                    |
-| ------------------------------ | ----------------- | ---------------------------- | -------------------------------------------- |
-| `NEXT_PUBLIC_SENTRY_DSN`       | public            | Web build/runtime public env | 전체 값 기록 금지; project identifier만 기록 |
-| `NEXT_PUBLIC_SENTRY_ENABLED`   | public            | Web build/runtime public env | `0` 또는 `1` 기록 가능                       |
-| `NEXT_PUBLIC_SENTRY_*_ENABLED` | public            | Web build/runtime public env | 상태 기록 가능                               |
-| `NEXT_PUBLIC_WEB_RELEASE`      | public            | Web build env                | immutable ID 기록 가능                       |
-| `SENTRY_ORG`, `SENTRY_PROJECT` | server/build only | CI build env                 | identifier 기록 가능                         |
-| `SENTRY_RELEASE`               | server/build only | CI build env                 | public release와 동일한 ID 기록 가능         |
-| `SENTRY_AUTH_TOKEN`            | secret            | 보호된 CI secret             | 값·prefix·길이 기록 금지                     |
+| 값                                 | 공개 여부         | 주입 위치                                                                 | 문서 기록                            |
+| ---------------------------------- | ----------------- | ------------------------------------------------------------------------- | ------------------------------------ |
+| `NEXT_PUBLIC_SENTRY_DSN`           | public            | repository secret `SENTRY_WEB_DSN` → Web build 인자                       | 전체 값 기록 금지                    |
+| `NEXT_PUBLIC_SENTRY_ENABLED`       | public            | Web build/runtime public env                                              | `0` 또는 `1` 기록 가능               |
+| `NEXT_PUBLIC_SENTRY_*_ENABLED`     | public            | Web build/runtime public env                                              | 상태 기록 가능                       |
+| `NEXT_PUBLIC_WEB_RELEASE`          | public            | Web build env                                                             | immutable ID 기록 가능               |
+| `SENTRY_ORG`, `SENTRY_WEB_PROJECT` | upload only       | `sentry-upload` environment secret(upload job만 읽음)                     | 실제 값의 기록 위치에만              |
+| `SENTRY_RELEASE`                   | server/build only | Dockerfile 기본값 `NEXT_PUBLIC_WEB_RELEASE`                               | public release와 동일한 ID 기록 가능 |
+| `SENTRY_AUTH_TOKEN`                | secret            | `sentry-upload` environment secret(upload job만 읽음), Organization token | 값·prefix·길이 기록 금지             |
 
-`SENTRY_AUTH_TOKEN`은 `NEXT_PUBLIC_*`, Docker build ARG, image ENV, terminal transcript, artifact, evidence 문서에 넣지 않는다.
+Upload token·조직·project 이름은 image build(`NEXT_PUBLIC_*`, Docker build ARG·secret mount, image ENV)에 넘기지 않고, token은 terminal transcript, artifact, evidence 문서에도 넣지 않는다.
 
 ## Release validation 순서
 
 ### 1. Account-free baseline 재확인
 
-- 배포할 commit의 CI 결과에서 `web-unit` 행(SDK, privacy, sampling)과 `web` 행(upload-disabled build의 `ci:sentry:verify`
+- 배포할 commit의 CI 결과에서 `web-unit` 행(SDK, privacy, sampling)과 `web` 행(upload gate를 닫은 build의 `ci:sentry:verify`
   target, 로컬 `pnpm web:sentry:verify-build`)이 통과했는지 본다. Storybook 산출물의 Sentry 설정은 자동 검사가 없다.
 - BFF stdout → Alloy → Loki 경로는 [Web 운영 관측 runbook의 Local 확인](../../../../observability/runbooks/web-bff.md#local-확인)을 따른다.
 - 이 결과는 managed Sentry intake 성공을 의미하지 않는다.
@@ -85,13 +87,13 @@
 - email, token, cookie, request body 등 data scrub rule 확인
 - region, retention, operator role, 2FA 기록
 
-### 3. Preview release 구성
+### 3. Release 구성
 
-- public DSN과 immutable public release 주입
+- public DSN과 commit SHA release를 `web-cd.yml` build 인자로 주입
 - runtime error와 performance switch 활성화
 - performance sample은 초기 `0.1` 사용
-- 최소 권한 upload token을 build step에만 주입
-- `SENTRY_RELEASE`와 `NEXT_PUBLIC_WEB_RELEASE` 일치
+- upload token은 `sentry-upload` environment의 upload job만 읽고 build job과 image에는 없음
+- `SENTRY_RELEASE`와 `NEXT_PUBLIC_WEB_RELEASE` 일치(Dockerfile 기본값)
 - 응답 header의 CSP `connect-src`가 Sentry ingest origin과 방문 통계 origin(`https://cloudflareinsights.com`)을 함께 허용하는지 확인. 값은 Sentry를 켠 build가 `apps/web/src/observability/sentry/csp.ts`로 만든다
 
 ### 4. Build artifact 검증
@@ -101,8 +103,12 @@ pnpm web:build
 pnpm web:sentry:verify-build
 ```
 
-- source map upload 성공 여부는 CI/provider release 화면에서 identifier로 확인한다.
-- public Web artifact와 image에는 `.map`과 token이 없어야 한다.
+위 둘은 upload gate를 닫은 build다. Gate를 연 배포 판은 같은 build 인자로 `docker buildx build --target source-maps --output type=local,dest=<디렉터리>`로
+꺼낸 산출물과 실행 image의 `.next`를 `node infra/observability/scripts/sentry/check-build.mjs --exported=<디렉터리> --runtime=<디렉터리>`로
+본다(실행 산출물 `.map` 0, 꺼낸 browser·server `.map`과 그 JS의 debug ID 짝).
+
+- source map upload 성공 여부는 `web-cd.yml` upload job 결과와 provider release 화면에서 확인한다.
+- public Web artifact와 실행 image에는 `.map`과 token이 없어야 한다. `.map`은 보존 1일 workflow artifact에만 있다.
 - upload token이나 원본 source map을 evidence에 첨부하지 않는다.
 
 ### 5. Managed smoke

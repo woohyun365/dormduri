@@ -113,7 +113,7 @@ AI가 실제 팀 협업이나 운영 경험을 대신한다고 보지 않습니�
 
 ## 운영과 관측
 
-지금 단계에는 아래 구성 가운데 Loki·Prometheus·Grafana와 Slack 경보(백오피스 host의 log·지표 포함), CloudWatch DB 경보, 외부 가용성 경보(Route 53 HTTPS health check → CloudWatch alarm → SNS email)를 켰고 브라우저 Sentry는 아직 끕니다.
+지금 단계에는 아래 구성 가운데 Loki·Prometheus·Grafana와 Slack 경보(백오피스 host의 log·지표 포함), CloudWatch DB 경보, 외부 가용성 경보(Route 53 HTTPS health check → CloudWatch alarm → SNS email)를 켰고, Sentry(브라우저·Web server·API)는 처리방침 둘째 개정 시행 뒤 그 설정을 담은 승격 배포부터 켭니다.
 
 관측은 배포 뒤 **사용자가 겪은 실패를 재현하고 변경의 영향을 판단하기 위한 제품 경계**로 설계했습니다. API·BFF 구조화 로그는 Loki, 런타임·도메인 지표는 Prometheus, 브라우저 오류·성능은 Sentry, 관리형 DB 자원은 CloudWatch로 나누고, 수집기 장애가 제품 요청을 막지 않게 합니다. 로그와 지표는 매칭 성공률 같은 제품 분석을 대신하지 않습니다. 도구 책임은 [관측 구성](./docs/architecture/platform/observability-topology.md), 개인정보·보존·접근 범위는 [운영 관측 정책](./docs/policies/operational-observability.md)이 정합니다.
 

@@ -12,31 +12,31 @@ release의 최종 `GO`를 선언하지 않는다.
 
 ## 현재 상태
 
-| Field              | Value                                                               |
-| ------------------ | ------------------------------------------------------------------- |
-| Status             | `PENDING_TARGET`                                                    |
-| Reason             | Managed Sentry account/project와 deploy target이 아직 결정되지 않음 |
-| Release            |                                                                     |
-| Environment        |                                                                     |
-| Operator           |                                                                     |
-| Evidence timestamp |                                                                     |
+| Field              | Value                                                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status             | `READY_FOR_VALIDATION`                                                                                                                                          |
+| Reason             | Sentry 조직·Web project, 업로드 environment와 secret, `web-cd.yml` 설정이 준비됨. 운영 capture는 이 설정을 담은 `dev → main` 승격 배포부터이고 managed smoke 전 |
+| Release            |                                                                                                                                                                 |
+| Environment        |                                                                                                                                                                 |
+| Operator           |                                                                                                                                                                 |
+| Evidence timestamp |                                                                                                                                                                 |
 
 허용 component 상태는 `PENDING_TARGET`, `READY_FOR_VALIDATION`, `PASS`, `FAIL`,
 `ACCEPTED_RISK`다.
 
 ## 사용자 준비물 확인
 
-| Check                                            | Evidence identifier | Decision |
-| ------------------------------------------------ | ------------------- | -------- |
-| Sentry organization과 Web project 생성 권한      |                     | Pending  |
-| 실제 선택된 project region                       |                     | Pending  |
-| 실제 적용되는 retention                          |                     | Pending  |
-| DPA/subprocessor 검토 책임자                     |                     | Pending  |
-| 운영자 role과 2FA                                |                     | Pending  |
-| token 발급·rotation·폐기 책임자                  |                     | Pending  |
-| Preview/Production hosting target과 HTTPS domain |                     | Pending  |
-| 보호된 CI secret 주입 위치                       |                     | Pending  |
-| Immutable release 기준                           |                     | Pending  |
+| Check                                       | Evidence identifier | Decision |
+| ------------------------------------------- | ------------------- | -------- |
+| Sentry organization과 Web project 생성 권한 |                     | Pending  |
+| 실제 선택된 project region                  |                     | Pending  |
+| 실제 적용되는 retention                     |                     | Pending  |
+| DPA/subprocessor 검토 책임자                |                     | Pending  |
+| 운영자 role과 2FA                           |                     | Pending  |
+| token 발급·rotation·폐기 책임자             |                     | Pending  |
+| Production hosting target과 HTTPS domain    |                     | Pending  |
+| 보호된 CI secret 주입 위치                  |                     | Pending  |
+| Immutable release 기준                      |                     | Pending  |
 
 ## Account·privacy evidence
 
@@ -52,13 +52,13 @@ release의 최종 `GO`를 선언하지 않는다.
 
 ## Release·artifact evidence
 
-| Check                      | 확인 위치/명령                 | 합격 기준                                                                                                 | Evidence identifier | Decision |
-| -------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------- | ------------------- | -------- |
-| Public/server release 일치 | CI env identifier              | 같은 immutable release                                                                                    |                     | Pending  |
-| Source-map upload          | CI/Sentry release artifact     | upload 성공                                                                                               |                     | Pending  |
-| Public source map          | `pnpm web:sentry:verify-build` | `.map` 0건                                                                                                |                     | Pending  |
-| CI secret boundary         | artifact/image/log scan        | token·sentinel 0건                                                                                        |                     | Pending  |
-| CSP                        | deployed response header       | `connect-src`가 `'self'`, Sentry ingest origin, 방문 통계 origin(`https://cloudflareinsights.com`)만 허용 |                     | Pending  |
+| Check                      | 확인 위치/명령                                                                             | 합격 기준                                                                                                 | Evidence identifier | Decision |
+| -------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ------------------- | -------- |
+| Public/server release 일치 | CI env identifier                                                                          | 같은 immutable release                                                                                    |                     | Pending  |
+| Source-map upload          | `web-cd.yml` upload job과 Sentry release                                                   | 배포 commit SHA release에 upload 성공                                                                     |                     | Pending  |
+| Public source map          | `pnpm web:sentry:verify-build`(gate 닫힘), `check-build.mjs --exported --runtime`(gate 엶) | 실행 산출물 `.map` 0건, 꺼낸 `.map`과 JS의 debug ID 짝                                                    |                     | Pending  |
+| CI secret boundary         | artifact/image/log scan                                                                    | token·sentinel 0건, token은 `sentry-upload` upload job만 읽음                                             |                     | Pending  |
+| CSP                        | deployed response header                                                                   | `connect-src`가 `'self'`, Sentry ingest origin, 방문 통계 origin(`https://cloudflareinsights.com`)만 허용 |                     | Pending  |
 
 ## Managed intake evidence
 

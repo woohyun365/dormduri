@@ -68,6 +68,8 @@ const componentOwners = [
   './components/observability-collector/evidence.md',
   './components/web-sentry/readiness.md',
   './components/web-sentry/evidence.md',
+  './components/api-sentry/readiness.md',
+  './components/api-sentry/evidence.md',
   '../../database/runbooks/backup-restore.md',
   '../../observability/runbooks/production-stack.md',
   './components/auth/password-reset-evidence.md',

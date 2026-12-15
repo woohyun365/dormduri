@@ -28,6 +28,17 @@ on:
         required: true
       CLOUDFLARE_WEB_ANALYTICS_TOKEN:
         required: false
+      # Web DSN(공개 build 값, repository secret). 없으면 build는 성공하고 Sentry SDK가 켜지지 않는다.
+      SENTRY_WEB_DSN:
+        required: false
+      # Sentry 업로드 전용 environment(sentry-upload)의 secret. 호출하는 workflow가 이름으로 넘겨야 upload job이 그
+      # environment 값을 받는다. token이 없으면 upload job은 올리지 않고 성공한다.
+      SENTRY_AUTH_TOKEN:
+        required: false
+      SENTRY_ORG:
+        required: false
+      SENTRY_WEB_PROJECT:
+        required: false
   workflow_dispatch:
     inputs:
       action:
@@ -81,6 +92,7 @@ jobs:
       ingress_digest: ${{ steps.push.outputs.ingress_digest }}
       deploy: ${{ steps.decide.outputs.deploy }}
       manifest_web: ${{ steps.decide.outputs.manifest_web }}
+      source_maps: ${{ steps.source-maps.outputs.source_maps }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,20 +108,24 @@ jobs:
 
       # 두 image를 build하고 credential을 받기 전에 검사한다. CD 공통 단계는 .github/actions/cd-*가 원본이다. `web-comparison`은
       # 배포 판정용 비교 build다: 배포 image는 build 인자 NEXT_PUBLIC_WEB_RELEASE에 commit SHA를 받아 출력이 commit마다
-      # 다르므로 release만 고정 자리표시로 둔 같은 build의 출력으로 runtime manifest를 잰다(push하지 않음, source map upload는
-      # Dockerfile 기본값대로 끔). commit마다 바뀌는 build 인자가 더 생기면 이 줄에서 함께 고정한다.
+      # 다르므로 release만 고정 자리표시로 둔 같은 build의 출력으로 runtime manifest를 잰다(push하지 않음). commit마다 바뀌는
+      # build 인자가 더 생기면 이 줄에서 함께 고정한다. Sentry 스위치 다섯(공개 셋과 source map gate의 build server 둘)은 두
+      # 줄 모두 1이다. Dockerfile 기본값은 모두 0이라 하나라도 빠지면 조용히 꺼진다. server release는 Dockerfile 기본값이
+      # NEXT_PUBLIC_WEB_RELEASE를 따라 gate가 열리고, 실행 image에는 `.map`이 없다(내보내기 target으로만 나감).
       - name: Build both images and scan them before push
         uses: ./.github/actions/cd-oci-build
         env:
           # Landing 방문 통계 token(privacy-web-facts D-PW9). 공개 HTML에 나오는 값이지만 log에 남기지 않게 repository
           # secret으로 둔다(secret은 자동으로 가려진다). 없으면 build는 성공하고 script가 없다. 값 없는 build 인자가 이 env를 읽는다.
           NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_WEB_ANALYTICS_TOKEN }}
+          # Web DSN은 browser bundle에 들어가는 공개 build 값이다. 방문 통계 token처럼 이름만 build 인자로 넘기고 값은 이 env다.
+          NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.SENTRY_WEB_DSN }}
         with:
           builder: web-cd
           images: |
-            web . --file apps/web/docker/Dockerfile --build-arg NEXT_PUBLIC_APP_URL=https://dormduri.com --build-arg NEXT_PUBLIC_SENTRY_ENABLED=0 --build-arg NEXT_PUBLIC_WEB_OBSERVABILITY_ENVIRONMENT=production --build-arg NEXT_PUBLIC_WEB_RELEASE=${{ github.sha }} --build-arg NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN
+            web . --file apps/web/docker/Dockerfile --build-arg NEXT_PUBLIC_APP_URL=https://dormduri.com --build-arg NEXT_PUBLIC_SENTRY_ENABLED=1 --build-arg NEXT_PUBLIC_SENTRY_PRIVACY_APPROVED=1 --build-arg NEXT_PUBLIC_SENTRY_RELEASE_EVIDENCE_APPROVED=1 --build-arg SENTRY_SOURCE_MAP_UPLOAD_ENABLED=1 --build-arg SENTRY_RELEASE_EVIDENCE_APPROVED=1 --build-arg NEXT_PUBLIC_SENTRY_DSN --build-arg NEXT_PUBLIC_WEB_OBSERVABILITY_ENVIRONMENT=production --build-arg NEXT_PUBLIC_WEB_RELEASE=${{ github.sha }} --build-arg NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN
             ingress infra/user-host/ingress
-            web-comparison . --file apps/web/docker/Dockerfile --build-arg NEXT_PUBLIC_APP_URL=https://dormduri.com --build-arg NEXT_PUBLIC_SENTRY_ENABLED=0 --build-arg NEXT_PUBLIC_WEB_OBSERVABILITY_ENVIRONMENT=production --build-arg NEXT_PUBLIC_WEB_RELEASE=comparison --build-arg NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN
+            web-comparison . --file apps/web/docker/Dockerfile --build-arg NEXT_PUBLIC_APP_URL=https://dormduri.com --build-arg NEXT_PUBLIC_SENTRY_ENABLED=1 --build-arg NEXT_PUBLIC_SENTRY_PRIVACY_APPROVED=1 --build-arg NEXT_PUBLIC_SENTRY_RELEASE_EVIDENCE_APPROVED=1 --build-arg SENTRY_SOURCE_MAP_UPLOAD_ENABLED=1 --build-arg SENTRY_RELEASE_EVIDENCE_APPROVED=1 --build-arg NEXT_PUBLIC_SENTRY_DSN --build-arg NEXT_PUBLIC_WEB_OBSERVABILITY_ENVIRONMENT=production --build-arg NEXT_PUBLIC_WEB_RELEASE=comparison --build-arg NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN
 
       # 배포 판정(infra/release/scripts/deploy-plan.mjs): serving 기록 대비 lockfile 밖 배포 입력이 같고 runtime manifest도 같으면
       # publish role·push와 deploy·tag·record job을 건너뛴다(승인 요청 없음, 같은 commit의 뒤 강제 배포가 `sha-<commit>` tag를
@@ -122,6 +138,35 @@ jobs:
         run: |
           node infra/release/scripts/deploy-plan.mjs decide --service=web --head="$GITHUB_SHA" --layouts="$RUNNER_TEMP" \
             --force="$FORCE" >> "$GITHUB_OUTPUT"
+
+      # 배포하는 build의 source map을 같은 builder와 배포 build 줄(`web`)과 같은 build 인자로 내보내기 target에서 runner temp에
+      # 꺼낸다(build stage는 cache에서 온다. 값 없는 build 인자는 이 step env를 읽는다). image 목록·SBOM·scan과 따로이고
+      # credential을 받기 전이다. `.map`이 있을 때만 보존 1일 workflow artifact로 넘기고 upload job이 그 output을 본다.
+      - name: Export the source maps of the deploy build
+        if: ${{ steps.decide.outputs.deploy == 'true' }}
+        id: source-maps
+        env:
+          NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_WEB_ANALYTICS_TOKEN }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.SENTRY_WEB_DSN }}
+          FLAGS: --file apps/web/docker/Dockerfile --build-arg NEXT_PUBLIC_APP_URL=https://dormduri.com --build-arg NEXT_PUBLIC_SENTRY_ENABLED=1 --build-arg NEXT_PUBLIC_SENTRY_PRIVACY_APPROVED=1 --build-arg NEXT_PUBLIC_SENTRY_RELEASE_EVIDENCE_APPROVED=1 --build-arg SENTRY_SOURCE_MAP_UPLOAD_ENABLED=1 --build-arg SENTRY_RELEASE_EVIDENCE_APPROVED=1 --build-arg NEXT_PUBLIC_SENTRY_DSN --build-arg NEXT_PUBLIC_WEB_OBSERVABILITY_ENVIRONMENT=production --build-arg NEXT_PUBLIC_WEB_RELEASE=${{ github.sha }} --build-arg NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN
+        run: |
+          read -ra flags <<<"$FLAGS"
+          docker buildx build --builder web-cd --platform linux/amd64 --provenance=false "${flags[@]}" \
+            --target source-maps --output "type=local,dest=$RUNNER_TEMP/source-maps" .
+          if [ -n "$(find "$RUNNER_TEMP/source-maps" -name '*.map' -print -quit)" ]; then
+            echo 'source_maps=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'source_maps=false' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Keep the source maps for the upload job
+        if: ${{ steps.source-maps.outputs.source_maps == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-source-maps
+          path: ${{ runner.temp }}/source-maps
+          retention-days: 1
+          if-no-files-found: error
 
       - name: Assume the publish role
         if: ${{ steps.decide.outputs.deploy == 'true' }}
@@ -142,6 +187,64 @@ jobs:
         with:
           registry: ${{ steps.ecr.outputs.registry }}
           images: web ingress
+
+  # 승인자 없이 main만 허용한 Sentry 업로드 전용 environment. AWS role·OIDC 권한이 없고 build만 기다린다. deploy·tag·record는
+  # 이 job을 기다리지 않아 업로드 실패가 배포를 막지 않는다.
+  upload-source-maps:
+    name: Upload the source maps to Sentry
+    needs: build
+    if: ${{ github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.build.outputs.source_maps == 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    environment: sentry-upload
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+
+      # 업로드 도구는 lockfile이 고정한 `@sentry/cli` 판이다. 그 판의 tarball이 lockfile integrity와 같을 때만 쓴다.
+      - name: Fetch the lockfile version of the Sentry CLI
+        run: |
+          version=$(sed -n "s/^  '@sentry\/cli@\([0-9][0-9.]*\)':$/\1/p" pnpm-lock.yaml | sort -u)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'pnpm-lock.yaml does not pin one @sentry/cli version.' >&2; exit 1; }
+          integrity=$(awk -v key="  '@sentry/cli@$version':" '$0 == key { getline; print; exit }' pnpm-lock.yaml \
+            | sed -n 's/^    resolution: {integrity: \(sha512-[A-Za-z0-9+\/=]*\)}$/\1/p')
+          [ -n "$integrity" ] || { echo 'pnpm-lock.yaml has no @sentry/cli integrity.' >&2; exit 1; }
+          cli="$RUNNER_TEMP/sentry-cli"
+          mkdir "$cli"
+          tarball=$(npm pack --silent --pack-destination "$cli" "@sentry/cli@$version")
+          [ "sha512-$(openssl dgst -sha512 -binary "$cli/$tarball" | openssl base64 -A)" = "$integrity" ] \
+            || { echo 'The @sentry/cli tarball differs from the lockfile integrity.' >&2; exit 1; }
+          tar -xzf "$cli/$tarball" -C "$cli"
+
+      - name: Download the source maps of the deploy build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-source-maps
+          path: ${{ runner.temp }}/source-maps
+
+      # token은 이 step env에만 있다. environment에 token이 없으면 올리지 않고 성공한다(source map 해석은 OD3에서 확인).
+      - name: Upload the source maps to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_WEB_PROJECT }}
+          RELEASE: ${{ github.sha }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo 'The sentry-upload environment has no upload token; nothing is uploaded.'
+            exit 0
+          fi
+          SENTRY_CLI_NO_TELEMETRY=1 SENTRY_CLI_NO_UPDATE_CHECK=1 \
+            node "$RUNNER_TEMP/sentry-cli/package/dist/bin.cjs" sourcemap upload --release "$RELEASE" "$RUNNER_TEMP/source-maps"
 
   deploy:
     name: Verify and deploy to the user host

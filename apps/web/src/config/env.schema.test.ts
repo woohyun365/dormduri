@@ -3,19 +3,23 @@ import {
   parseWebServerEnv,
   WEB_BUILD_PUBLIC_ENV_KEYS,
   WEB_BUILD_SECRET_ENV_KEYS,
+  WEB_ENV_KEYS,
   WEB_RUNTIME_SERVER_ENV_KEYS,
   WebEnvValidationError,
   webEnvDefaults,
 } from './env.schema';
 
 describe('web env schema', () => {
-  it('browser-public build input과 server runtime, build secret을 분리한다', () => {
+  it('browser-public build input과 server runtime을 분리하고 build secret은 두지 않는다', () => {
     expect(WEB_BUILD_PUBLIC_ENV_KEYS).toContain('NEXT_PUBLIC_APP_URL');
     expect(WEB_RUNTIME_SERVER_ENV_KEYS).toContain('WEB_APP_URL');
     expect(WEB_RUNTIME_SERVER_ENV_KEYS).toContain('API_URL');
     expect(WEB_RUNTIME_SERVER_ENV_KEYS).not.toContain('NEXT_PUBLIC_APP_URL');
-    expect(WEB_BUILD_SECRET_ENV_KEYS).toContain('SENTRY_AUTH_TOKEN');
-    expect(WEB_BUILD_PUBLIC_ENV_KEYS).not.toContain('SENTRY_AUTH_TOKEN');
+    // source map 업로드 token·조직·project는 CD upload job의 environment secret이라 Web env 정의에 없다.
+    expect(WEB_BUILD_SECRET_ENV_KEYS).toEqual([]);
+    for (const key of ['SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT']) {
+      expect(WEB_ENV_KEYS.map((entry) => entry.key)).not.toContain(key);
+    }
   });
 
   it('Landing 방문 통계 token은 공개 build input이고 runtime·secret 입력이 아니다', () => {
