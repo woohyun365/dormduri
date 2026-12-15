@@ -10,7 +10,7 @@ import {
   signupFlowCopy,
 } from '@web/screens/auth/model/signupCopy';
 import { runAuthE2eSql, uniqueAuthE2eEmail, uniqueAuthE2eNickname } from './support/auth-accounts';
-import { markStubMail, stubMailCode } from './support/stub-mail';
+import { markStubMail, stubMailCode, waitForCodeCheckRoom } from './support/stub-mail';
 
 /**
  * Signup journeys of the Auth scenario catalog (VS-01, VS-06): the screen asks the user API for a code, the stub sender
@@ -28,6 +28,7 @@ async function requestCode(page: Page, email: string) {
 async function verifyCode(page: Page, code: string) {
   const field = page.getByRole('textbox', { name: emailCodeCopy.codeLabel, exact: true });
   await field.fill(code);
+  await waitForCodeCheckRoom('signup');
   await page.getByRole('button', { name: emailCodeCopy.verify }).click();
 }
 

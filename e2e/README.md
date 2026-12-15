@@ -28,7 +28,11 @@
 Auth spec 넷(`auth-*.spec.ts`)은 seed 사용자 storage state를 쓰지 않고 로그아웃한 browser에서 시작하며, retry 없이 돈다. 여정마다
 새 회원을 쓴다. 화면으로 code를 확인하는 가입·재설정 여정은 화면에서 가입·요청하고, 다른 여정의 회원은 `support/auth-accounts.ts`가
 run schema에 seed와 같은 행으로 만든다(비밀번호 hash는 seed 사용자 행에서 복사, code 확인 route의 IP당 제한을 피함). 인증 code와
-비밀번호 변경 알림은 사용자 API의 stub 메일 줄에서 읽는다(`support/stub-mail.ts`, 요청 직전 log 위치 뒤의 같은 용도 새 줄).
+비밀번호 변경 알림은 사용자 API의 stub 메일 줄에서 읽는다(`support/stub-mail.ts`, 요청 직전 log 위치 뒤의 같은 용도 새 줄). Stub 줄은
+mail dispatcher가 새 code를 활성화하고 앞 code를 끝내는 수락 기록보다 먼저 써지므로, code는 run의 가장 새 code 메일이 `ACCEPTED`로
+기록된 뒤에 넘긴다(줄을 보자마자 확인하면 앞 code가 아직 통과할 수 있음). Code 확인 직전에는 API log에서 같은 확인 route의 1분 요청
+수를 세어 한도(5)에 닿으면 창이 빌 때까지 기다리고 그만큼 test 시간을 늘린다. 전체 실행은 desktop·mobile 확인이 1분 넘게 떨어져 기다리지
+않고, 가입 spec 하나만 두 project로 돌리면 1분 안에 여섯 번 확인해 기다린다.
 
 ## 한 번의 실행이 띄우는 것
 
