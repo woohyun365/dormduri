@@ -18,6 +18,17 @@ const ALLOWED_AUTH_METHODS = new Set(['GET', 'POST', 'DELETE']);
 // capability. Such a refusal is not the endpoint's answer, so its contract does not apply to it.
 const API_GUARD_REFUSAL_STATUSES = new Set([401, 403]);
 
+// The API error filter (apps/api/src/platform/http/api-exception.filter.ts) adds these to every refusal body. They are
+// the filter's envelope, not the endpoint's answer, so a refusal is checked against the answer's contract without them:
+// a 429 then reaches the screen with its code and wait instead of turning into a 502.
+const API_ERROR_ENVELOPE_FIELDS = ['statusCode', 'timestamp', 'path'] as const;
+
+function withoutApiErrorEnvelope(json: Record<string, unknown>): Record<string, unknown> {
+  const answer = { ...json };
+  for (const field of API_ERROR_ENVELOPE_FIELDS) delete answer[field];
+  return answer;
+}
+
 export type AuthUpstreamResponseSchema = {
   safeParse(
     value: unknown,
@@ -259,7 +270,11 @@ export async function forwardAuthRequest(
   }
 
   if (options.responseSchema) {
-    const parsed = options.responseSchema.safeParse(safeResult.json);
+    const parsed = options.responseSchema.safeParse(
+      safeResult.response.status >= 400
+        ? withoutApiErrorEnvelope(safeResult.json)
+        : safeResult.json,
+    );
     if (!parsed.success) {
       return complete(
         buildSafeAuthForwardResult('BFF_UPSTREAM_SCHEMA_MISMATCH', 502, 'invalid-response'),
