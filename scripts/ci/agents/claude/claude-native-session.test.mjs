@@ -199,6 +199,24 @@ for (const patch of [
       false,
     );
   });
+// A host sentinel in modelsUsed is not a model the child ran on (#1259); a real model must remain.
+test('completion reads modelsUsed without host sentinels', (t) => {
+  for (const [modelsUsed, valid] of [
+    [['<synthetic>', 'EXPECTED'], true],
+    [['<synthetic>'], false],
+    [['<synthetic>', 'claude-opus-4-6'], false],
+  ]) {
+    const f = setup(t);
+    handle(f);
+    const used = modelsUsed.map((m) => (m === 'EXPECTED' ? f.options.expectedResolvedModel : m));
+    finish(f, { modelsUsed: used });
+    assert.equal(
+      completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root }).observation.valid,
+      valid,
+      JSON.stringify(used),
+    );
+  }
+});
 test('posttool without healthy pretool cannot complete', (t) => {
   const f = setup(t);
   finish(f);

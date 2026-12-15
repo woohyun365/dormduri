@@ -47,6 +47,7 @@ import {
   readClaudeStoppedTranscript,
   readClaudeTranscriptEfforts,
   isClaudeCompletedNotification,
+  isClaudeHarnessModel,
 } from './native-session-evidence.mjs';
 import { runClaudePreflight, withClaudeHookDeadline } from './session-preflight.mjs';
 
@@ -523,11 +524,16 @@ function responseErrors(record, r) {
   if (!r || r.status !== 'completed' || typeof r.agentId !== 'string' || !r.agentId)
     errors.push('incomplete-child');
   if (r?.resolvedModel !== record.expectedResolvedModel) errors.push('effective-model-mismatch');
+  // A host sentinel such as '<synthetic>' (see isClaudeHarnessModel) is not a model the child ran on;
+  // the models that remain must exist and all be the expected one.
+  const modelsUsed = Array.isArray(r?.modelsUsed)
+    ? r.modelsUsed.filter((m) => !isClaudeHarnessModel(m))
+    : r?.modelsUsed;
   if (
     r?.modelsUsed !== undefined &&
-    (!Array.isArray(r.modelsUsed) ||
-      !r.modelsUsed.length ||
-      !r.modelsUsed.every((m) => m === record.expectedResolvedModel))
+    (!Array.isArray(modelsUsed) ||
+      !modelsUsed.length ||
+      !modelsUsed.every((m) => m === record.expectedResolvedModel))
   )
     errors.push('model-changed');
   if (!Array.isArray(r?.content) || !r.content.length) errors.push('missing-child-content');

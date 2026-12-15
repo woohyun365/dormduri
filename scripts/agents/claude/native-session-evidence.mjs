@@ -12,10 +12,12 @@ export const childTranscriptLimitReason = (bytes) =>
 // model name on a harness row still has to be the expected one, and the model rows must exist.
 const HARNESS_ROW_FLAGS = ['isVirtual', 'isMeta'];
 const HARNESS_MODEL = /^<[^<>]+>$/u;
+// A model value the host writes for its own rows and replies, never a model the task ran on.
+export const isClaudeHarnessModel = (model) =>
+  typeof model === 'string' && HARNESS_MODEL.test(model);
 export function isClaudeHarnessRow(row) {
   if (HARNESS_ROW_FLAGS.some((flag) => row?.[flag] === true)) return true;
-  const model = row?.message?.model;
-  return typeof model === 'string' && HARNESS_MODEL.test(model);
+  return isClaudeHarnessModel(row?.message?.model);
 }
 const modelLabel = (model) => {
   const text = typeof model === 'string' ? model : (JSON.stringify(model) ?? String(model));
@@ -41,10 +43,7 @@ function assistantModelRows(messages, expectedModel) {
     ...modelRows.filter((r) => r.message?.model !== expectedModel),
     ...harnessRows.filter((r) => {
       const model = r.message?.model;
-      return (
-        model !== undefined &&
-        !(typeof model === 'string' && (HARNESS_MODEL.test(model) || model === expectedModel))
-      );
+      return model !== undefined && !(isClaudeHarnessModel(model) || model === expectedModel);
     }),
   ];
   const mismatch =
@@ -78,10 +77,13 @@ export function readClaudeStoppedTranscript(bytes, { sessionId, agentId, prompt,
   const { assistants, modelRows, mismatch } = assistantModelRows(messages, expectedModel);
   if (mismatch) throw new TypeError(mismatch);
   // A harness reply after the last model row (an API error, an interrupted turn) means the model did
-  // not finish; reading an earlier model text as its answer would settle a cut-off child.
-  if (isClaudeHarnessRow(assistants.at(-1)))
+  // not finish; reading an earlier model text as its answer would settle a cut-off child. Virtual rows
+  // are tool calls a REPL script ran, not replies, and a script still running after the final answer
+  // can write them after it, so they do not end the transcript.
+  const lastReply = assistants.filter((r) => r.isVirtual !== true).at(-1);
+  if (isClaudeHarnessRow(lastReply))
     throw new TypeError(
-      `transcript ends with harness row: ${modelLabel(assistants.at(-1).message?.model)}`,
+      `transcript ends with harness row: ${modelLabel(lastReply.message?.model)}`,
     );
   const calls = new Map();
   let deliveredText = null;

@@ -183,12 +183,13 @@ test('a future angle-bracket sentinel or marked row is a harness row without a v
   for (const change of [
     (rows) =>
       rows.splice(2, 0, { ...virtualCall('f-1', 'Read', '<harness-v9>'), isVirtual: undefined }),
-    (rows) =>
-      rows.splice(2, 0, {
-        ...virtualCall('f-1', 'Read', undefined),
-        isVirtual: undefined,
-        isMeta: true,
-      }),
+    (rows) => {
+      // A marked row with no model at all, not the '<synthetic>' default of virtualCall.
+      const meta = { ...virtualCall('f-1', 'Read'), isVirtual: undefined, isMeta: true };
+      meta.message = { ...meta.message };
+      delete meta.message.model;
+      rows.splice(2, 0, meta);
+    },
     (rows) => rows.splice(2, 0, virtualCall('f-1', 'Read', context.expectedModel)),
   ]) {
     const rows = replShape(2);
@@ -279,4 +280,18 @@ test('harness text between model rows is not the final answer', () => {
     effortRow([{ type: 'tool_use', id: 'repl-2', name: 'REPL', input: { code: '…' } }]),
   );
   assert.equal(readClaudeStoppedTranscript(encode(rows), context).content[0].text, 'verdict');
+});
+test('virtual rows a still-running REPL script writes after the final answer do not cut it off', () => {
+  const rows = replShape(1);
+  rows.push(virtualCall('late-1', 'Read'), virtualResult('late-1'));
+  assert.equal(readClaudeStoppedTranscript(encode(rows), context).content[0].text, 'verdict');
+  rows.push({
+    ...row('assistant', [{ type: 'text', text: 'API Error: overloaded' }]),
+    isApiErrorMessage: true,
+  });
+  rows.at(-1).message.model = '<synthetic>';
+  assert.throws(
+    () => readClaudeStoppedTranscript(encode(rows), context),
+    /^TypeError: transcript ends with harness row: <synthetic>$/u,
+  );
 });
