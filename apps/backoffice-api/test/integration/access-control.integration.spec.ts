@@ -477,17 +477,23 @@ describe('roles, approval requests and separation of duties (OA-R6, OA-R9)', () 
       absoluteExpiresAt: now,
       lastActivityAt: now,
     };
-    await expect(
-      test.app.get(ApprovalRequestsService).create(
-        session,
-        {
-          kind: 'ROLE_GRANT',
-          targetAccountId: target.accountId,
-          targetRole: 'NOT_A_ROLE' as BackofficeRole,
-        },
-        randomUUID(),
-      ),
-    ).rejects.toMatchObject({ name: 'BackofficeApiError', code: 'invalid_request' });
+    const service = test.app.get(ApprovalRequestsService);
+    // Inside the transaction a revoke of a role the target lacks is a conflict and an unknown target
+    // is not found; the refusal comes first for every request.
+    const requests = [
+      { kind: 'ROLE_GRANT', targetAccountId: target.accountId },
+      { kind: 'ROLE_REVOKE', targetAccountId: target.accountId },
+      { kind: 'ROLE_GRANT', targetAccountId: randomUUID() },
+    ] as const;
+    for (const request of requests) {
+      await expect(
+        service.create(
+          session,
+          { ...request, targetRole: 'NOT_A_ROLE' as BackofficeRole },
+          randomUUID(),
+        ),
+      ).rejects.toMatchObject({ name: 'BackofficeApiError', code: 'invalid_request' });
+    }
     const { rows } = await sandbox.admin.query<{ requests: number; audits: number }>(
       `SELECT
          (SELECT COUNT(*)::int FROM ${sandbox.table('AdminApprovalRequest')}
