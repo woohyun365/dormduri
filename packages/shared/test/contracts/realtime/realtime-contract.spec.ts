@@ -70,6 +70,9 @@ describe('realtime shared contract', () => {
         'https://dormduri.com/socket.io/',
         'https://dormduri.com?x=1',
         'https://dormduri.com#a',
+        'https://dormduri.com\\socket.io',
+        'https://user:secret@dormduri.com',
+        'https://dormduri.com:443',
         'wss://dormduri.com',
         'dormduri.com',
       ]) {
@@ -120,6 +123,9 @@ describe('realtime shared contract', () => {
         'REALTIME_UNAUTHENTICATED',
         'REALTIME_RATE_LIMITED',
       ]);
+      expect(realtimeErrorEventSchema.options.map((option) => option.shape.code.value)).toEqual(
+        realtimeErrorCodeSchema.options,
+      );
     });
 
     it('인증 실패는 code만, 빈도 거부는 1 이상 정수 retryAfterSeconds를 함께 받는다', () => {
@@ -135,6 +141,7 @@ describe('realtime shared contract', () => {
         { code: 'REALTIME_RATE_LIMITED', retryAfterSeconds: 0 },
         { code: 'REALTIME_RATE_LIMITED', retryAfterSeconds: 1.5 },
         { code: 'REALTIME_UNAUTHENTICATED', retryAfterSeconds: 1 },
+        { code: 'REALTIME_RATE_LIMITED', retryAfterSeconds: 1, userId: 'user-1' },
         { code: 'CHAT_REALTIME_UNAUTHENTICATED' },
         { code: 'SESSION_ENDED' },
       ]) {

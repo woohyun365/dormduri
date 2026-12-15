@@ -17,8 +17,9 @@ export const realtimeTicketResponseSchema = z.strictObject({
 });
 
 /**
- * The Web BFF ticket route response: the API ticket and the origin the browser opens the socket on. The origin
- * carries no path; the client adds the namespace and the default `/socket.io/` path.
+ * The Web BFF ticket route response: the API ticket and the origin the browser opens the socket on. The origin is
+ * exactly what the URL parser gives back as its origin (no path, query, hash, credentials or default port); the
+ * client adds the namespace and the default `/socket.io/` path.
  */
 export const realtimeBrowserTicketResponseSchema = z.strictObject({
   ticket: realtimeTicketSchema,
@@ -26,8 +27,8 @@ export const realtimeBrowserTicketResponseSchema = z.strictObject({
   socketOrigin: z
     .url({ protocol: /^https?$/ })
     .refine(
-      (value) => /^https?:\/\/[^/?#]+$/.test(value),
-      'socketOrigin carries no path, query or hash',
+      (value) => URL.canParse(value) && new URL(value).origin === value,
+      'socketOrigin is exactly an origin',
     ),
 });
 
@@ -50,10 +51,10 @@ export const realtimeErrorCodeSchema = z.enum([
  */
 export const realtimeErrorEventSchema = z.discriminatedUnion('code', [
   z.strictObject({
-    code: z.literal('REALTIME_UNAUTHENTICATED'),
+    code: z.literal(realtimeErrorCodeSchema.enum.REALTIME_UNAUTHENTICATED),
   }),
   z.strictObject({
-    code: z.literal('REALTIME_RATE_LIMITED'),
+    code: z.literal(realtimeErrorCodeSchema.enum.REALTIME_RATE_LIMITED),
     retryAfterSeconds: z.int().min(1),
   }),
 ]);
