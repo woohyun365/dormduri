@@ -45,7 +45,7 @@ test('the static build has new screen or token stories', () => {
 });
 
 // The preview decorator renders only knu-layer stories on the new layer background and fonts, so axe
-// contrast and screenshots of a story without the tag would be judged on the legacy wrapper.
+// contrast and token values of a story without the tag would be judged on the legacy wrapper.
 test('every checked story renders on the new layer', () => {
   expect(
     stories.filter((story) => !story.tags?.includes('knu-layer')).map((story) => story.id),
@@ -74,17 +74,35 @@ for (const story of stories) {
       expect(violations).toEqual([]);
     });
 
-    if (story.tags?.includes('visual')) {
-      test('matches the Linux screenshot', async ({ page }) => {
-        test.skip(
-          process.platform !== 'linux',
-          'Screenshots are compared on Linux only; other platforms check render and axe.',
-        );
+    // Token samples are compared by the values the browser computed, not by pixels: glyph edges move with
+    // each Chromium release, so a screenshot baseline failed on every Playwright update (#1249).
+    if (story.tags?.includes('token-values')) {
+      test('shows the expected computed token values', async ({ page }) => {
         await openStory(page, story.id);
-        await expect(page).toHaveScreenshot(`${story.id}.png`, {
-          fullPage: true,
-          animations: 'disabled',
+        const values = await page
+          .locator('#storybook-root li')
+          .evaluateAll((items) =>
+            items.map(
+              (item) =>
+                `${item.querySelector('p')?.textContent ?? ''}: ${item.querySelector('code')?.textContent ?? ''}`,
+            ),
+          );
+        expect(values.length).toBeGreaterThan(0);
+        expect(`${values.join('\n')}\n`).toMatchSnapshot(`${story.id}.txt`);
+
+        // The samples are judged in the layer font, not a fallback the font request left behind.
+        const font = await page.evaluate(() => {
+          const unquote = (name: string) => name.trim().replace(/^['"]|['"]$/g, '');
+          const heading = document.querySelector('#storybook-root h1');
+          const family = heading
+            ? unquote(getComputedStyle(heading).fontFamily.split(',')[0] ?? '')
+            : '';
+          const loaded = [...document.fonts].some(
+            (face) => unquote(face.family) === family && face.status === 'loaded',
+          );
+          return { family, loaded };
         });
+        expect(font.loaded, `font ${font.family}`).toBe(true);
       });
     }
   });

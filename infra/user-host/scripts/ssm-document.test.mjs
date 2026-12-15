@@ -71,12 +71,11 @@ test('the deploy documents carry no external image pin and the observability pin
     readFileSync(resolve(repoRoot, 'infra/observability/Dockerfile'), 'utf8'),
     /^COPY compose\.images\.yml \/dormduri-observability\/$/mu,
   );
-  // 판 하나를 바꾼 판 조각은 document 원본이 아니라 생성본이 그대로다.
-  const changed = pins.replace(
-    /v3\.16\.0@sha256:[a-f0-9]{64}/u,
-    `v3.16.1@sha256:${'0'.repeat(64)}`,
-  );
-  assert.notEqual(changed, pins);
+  // 판 조각의 판은 document 생성 입력 어디에도 없으니 판을 바꿔도 생성본이 그대로다. 판 문자열을 파일에서 읽어
+  // Renovate가 판을 올려도 같은 뜻으로 돈다(특정 판을 적은 정규식은 판이 오르면 대상이 사라져 실패했다, #1245).
+  const apiSources = Object.values(readApiSources(repoRoot)).join('\n');
+  for (const pin of externalImageReferences(pins))
+    assert.equal(apiSources.includes(pin), false, pin);
   assert.equal(buildApiDocument(readApiSources(repoRoot)), api.committed);
   assert.deepEqual(
     externalImageReferences('image: nginx:1.31.10-alpine@sha256:' + 'a'.repeat(64)),
