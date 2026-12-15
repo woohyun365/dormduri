@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
     error: json.error,
     code: json.code,
     userActionable: json.userActionable,
+    retryAfterSeconds: json.retryAfterSeconds,
     retryAfterMilliseconds: json.retryAfterMilliseconds,
   });
 
@@ -64,6 +65,13 @@ export async function POST(request: NextRequest) {
     return nextResponse;
   }
 
-  clearAuthCookie(nextResponse);
+  // Only the service's answer that this renewal is over clears the login cookies (AU-R25). A request limit, an
+  // unreachable service or an answer the BFF could not read settles nothing, so the cookies stay (AU-R26).
+  if (
+    json.success === false &&
+    (json.code === 'AUTH_SESSION_RENEWAL_REQUIRED' || json.code === 'AUTH_SESSION_RENEWAL_REUSED')
+  ) {
+    clearAuthCookie(nextResponse);
+  }
   return nextResponse;
 }

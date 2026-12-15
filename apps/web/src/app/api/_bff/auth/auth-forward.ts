@@ -1,5 +1,8 @@
 import type { NextRequest } from 'next/server';
-import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
+import {
+  AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
+  genericErrorResponseSchema,
+} from '@repo/account-contract';
 import { sendBffUpstreamRequest } from '@/app/api/_bff/forward';
 import {
   startBffReliabilityMeasurement,
@@ -261,15 +264,21 @@ export async function forwardAuthRequest(
     PASSED_REFUSAL_STATUSES.has(safeResult.response.status) &&
     typeof safeResult.json.code === 'string'
   ) {
-    // Passed as the refusal it is, before the answer's contract, with only the safe error fields: the screen renews the
-    // session after a 401, sends a member who owes reconsent to the reconsent screen and waits out a 429 (its wait and
-    // Retry-After header go with it). A 401, 403 or 429 without a code did not come from the API and still meets the
-    // contract check.
+    // Passed as the refusal it is, before the answer's contract, with only the safe error fields checked against the
+    // common error shape: the screen renews the session after a 401, sends a member who owes reconsent to the reconsent
+    // screen and waits out a 429 (its wait and Retry-After header go with it). A 401, 403 or 429 without a code did not
+    // come from the API and still meets the contract check.
     const refusal: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(pickAuthMutationResponseBody(safeResult.json))) {
       if (value !== undefined) refusal[field] = value;
     }
-    return complete({ response: safeResult.response, json: refusal });
+    const checked = genericErrorResponseSchema.safeParse(refusal);
+    if (!checked.success) {
+      return complete(
+        buildSafeAuthForwardResult('BFF_UPSTREAM_SCHEMA_MISMATCH', 502, 'invalid-response'),
+      );
+    }
+    return complete({ response: safeResult.response, json: checked.data });
   }
 
   if (options.responseSchema) {

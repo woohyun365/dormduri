@@ -119,6 +119,27 @@ describe('auth BFF refusals with the API error envelope', () => {
     });
   });
 
+  it('answers 502 for a passed refusal whose fields break the common error shape', async () => {
+    stubRefusal(
+      429,
+      {
+        success: false,
+        error: '요청이 너무 많습니다.',
+        code: 'TOO_MANY_REQUESTS',
+        ...envelope(429, '/auth/change-password'),
+        retryAfterSeconds: 'soon',
+      },
+      { 'Retry-After': '30' },
+    );
+
+    const result = await forwardAuthRequest('POST', '/auth/change-password', {}, undefined, {
+      responseSchema: schema(changePasswordResponseSchema),
+    });
+
+    expect(result.failureKind).toBe('invalid-response');
+    expect(result.response.status).toBe(502);
+  });
+
   it('still answers 502 for a 429 without a code where the answer needs one', async () => {
     stubRefusal(429, { success: false, error: '요청이 너무 많습니다.' }, { 'Retry-After': '30' });
 

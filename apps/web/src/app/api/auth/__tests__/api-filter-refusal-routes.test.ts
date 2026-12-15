@@ -5,6 +5,7 @@ import { POST as changePasswordWithEmailCode } from '../change-password/email-co
 import { POST as changePassword } from '../change-password/route';
 import { POST as login } from '../login/route';
 import { POST as renewSession } from '../renew-session/route';
+import { POST as resolveSession } from '../session/resolve/route';
 import { POST as signup } from '../signup/route';
 import { POST as verifyChangePasswordCode } from '../verify-change-password-code/route';
 import { POST as verifyEmailCode } from '../verify-email-code/route';
@@ -52,8 +53,6 @@ function post(path: string, body: unknown, cookie?: string) {
 type AuthRoute = {
   apiPath: string;
   send: () => Promise<NextResponse>;
-  // The renewal route answers the browser without retryAfterSeconds; its wait goes in the Retry-After header only.
-  bodyKeepsWait?: false;
 };
 
 const ROUTES: Record<string, AuthRoute> = {
@@ -124,7 +123,6 @@ const ROUTES: Record<string, AuthRoute> = {
     apiPath: '/auth/renew-session',
     send: () =>
       renewSession(post('/api/auth/renew-session', {}, `auth-renewal-token=${RENEWAL_TOKEN}`)),
-    bodyKeepsWait: false,
   },
 };
 
@@ -247,12 +245,31 @@ describe('auth BFF routes with the API error filter refusals', () => {
       success: false,
       error: refusal.error,
       code: refusal.code,
-      ...(refusal.wait !== undefined && route.bodyKeepsWait !== false
-        ? { retryAfterSeconds: refusal.wait }
-        : {}),
+      ...(refusal.wait !== undefined ? { retryAfterSeconds: refusal.wait } : {}),
     });
-    expect(response.cookies.get('auth-token')?.value).toBeFalsy();
+    // A refusal settles nothing about the login or a grant (AU-R26), so no cookie is set or cleared.
+    expect(response.headers.get('set-cookie')).toBeNull();
   });
+
+  // The session check reads the IP limit on the session or renewal answer as unavailable, and keeps the cookies.
+  it.each([
+    ['/auth/session', `auth-token=${ACCESS_TOKEN}`],
+    ['/auth/renew-session', `auth-renewal-token=${RENEWAL_TOKEN}`],
+  ])(
+    'the session check answers unavailable for the IP limit on %s and keeps the cookies',
+    async (apiPath, cookie) => {
+      stubApiFilterRefusal(apiPath, IP_LIMIT);
+
+      const response = await resolveSession(post('/api/auth/session/resolve', {}, cookie));
+
+      expect(response.status).toBe(503);
+      await expect(response.json()).resolves.toEqual({
+        status: 'unavailable',
+        code: 'AUTH_SESSION_UNAVAILABLE',
+      });
+      expect(response.headers.get('set-cookie')).toBeNull();
+    },
+  );
 
   it.each(['change-password', 'change-password/email-code', 'login', 'signup'])(
     '%s keeps the wait of the password hash delay',
@@ -306,4 +323,52 @@ describe('auth BFF routes with the API error filter refusals', () => {
       expect(body).not.toHaveProperty('details');
     },
   );
+});
+
+// The renewal route clears the login cookies only when the service answers that this renewal is over (AU-R25); an
+// answer that settles nothing, such as an unreachable service, keeps them (AU-R26).
+describe('auth renewal route cookies', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function renew() {
+    return renewSession(post('/api/auth/renew-session', {}, `auth-renewal-token=${RENEWAL_TOKEN}`));
+  }
+
+  it.each(['AUTH_SESSION_RENEWAL_REQUIRED', 'AUTH_SESSION_RENEWAL_REUSED'])(
+    'clears the login cookies when the service answers %s',
+    async (code) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response(JSON.stringify({ success: false, code, error: '다시 로그인해 주세요.' }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+        ),
+      );
+
+      const response = await renew();
+
+      await expect(response.json()).resolves.toMatchObject({ success: false, code });
+      expect(response.cookies.get('auth-token')).toMatchObject({ value: '', maxAge: 0 });
+      expect(response.cookies.get('auth-renewal-token')).toMatchObject({ value: '', maxAge: 0 });
+    },
+  );
+
+  it('keeps the login cookies when the service cannot be reached', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('fetch failed');
+      }),
+    );
+
+    const response = await renew();
+
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(response.headers.get('set-cookie')).toBeNull();
+  });
 });
