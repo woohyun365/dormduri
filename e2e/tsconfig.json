@@ -6,7 +6,23 @@
       "@web/screens/account/model/arrivalCopy": [
         "../apps/web/src/screens/account/model/arrivalCopy.ts"
       ],
+      "@web/screens/account/model/devicesCopy": [
+        "../apps/web/src/screens/account/model/devicesCopy.ts"
+      ],
+      "@web/screens/account/model/passwordChangeCopy": [
+        "../apps/web/src/screens/account/model/passwordChangeCopy.ts"
+      ],
+      "@web/screens/auth/model/emailCodeCopy": [
+        "../apps/web/src/screens/auth/model/emailCodeCopy.ts"
+      ],
       "@web/screens/auth/model/loginCopy": ["../apps/web/src/screens/auth/model/loginCopy.ts"],
+      "@web/screens/auth/model/passwordResetCopy": [
+        "../apps/web/src/screens/auth/model/passwordResetCopy.ts"
+      ],
+      "@web/screens/auth/model/reconsentCopy": [
+        "../apps/web/src/screens/auth/model/reconsentCopy.ts"
+      ],
+      "@web/screens/auth/model/signupCopy": ["../apps/web/src/screens/auth/model/signupCopy.ts"],
       "@web/screens/legal/model/legalScreenCopy": [
         "../apps/web/src/screens/legal/model/legalScreenCopy.ts"
       ],

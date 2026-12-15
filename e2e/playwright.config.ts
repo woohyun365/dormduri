@@ -24,8 +24,9 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   // Playwright: "Always set a global timeout in CI." A run past it stops itself and fails, so the CI e2e row's job
-  // still uploads the report and traces before its own timeout-minutes.
-  globalTimeout: process.env.CI ? 20 * 60_000 : undefined,
+  // still uploads the report and traces before its own timeout-minutes. The Auth journeys add about a minute and a half
+  // to a run (three local runs of the whole config, 2026-12-15), so the bound has two minutes more than before them.
+  globalTimeout: process.env.CI ? 22 * 60_000 : undefined,
   workers: 1,
   globalSetup: './global-setup.ts',
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
