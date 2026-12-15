@@ -3,6 +3,7 @@ import {
   AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE,
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
   AUTH_RESET_RESTART_REQUIRED_CODE,
+  AUTH_SIGNUP_NOT_INVITED_CODE,
   type GenericErrorResponse,
   type LoginResponse,
 } from '@repo/account-contract';
@@ -45,6 +46,15 @@ export const authFailures = {
         userActionable: false,
         retryAfterSeconds,
       },
+    );
+  },
+
+  /** A school address outside the beta allowlist (authentication beta allowlist rule). */
+  signupNotInvited() {
+    return createFailure(
+      AUTH_SIGNUP_NOT_INVITED_CODE,
+      '베타 기간이라 초대된 계정만 가입할 수 있어요.',
+      { userActionable: false },
     );
   },
 

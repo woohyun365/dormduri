@@ -38,6 +38,7 @@ describe('AuthRegistrationUseCases', () => {
   const verificationService = {
     resolveVerificationGrant: vi.fn(),
     matchesVerificationGrantSubject: vi.fn(),
+    isSignupAdmitted: vi.fn().mockReturnValue(true),
   };
   const sessionService = {
     prepareSessionIssue: vi.fn(),

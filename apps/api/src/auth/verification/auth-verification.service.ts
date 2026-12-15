@@ -20,6 +20,7 @@ import type {
   VerifySignupCodeTransportResponse,
 } from '@repo/account-contract';
 import { normalizeAuthEmail } from '../domain/auth-email-identity.policy.js';
+import { isSignupAdmitted } from '../domain/auth-signup-allowlist.policy.js';
 import {
   generateVerificationCode,
   hashVerificationCode,
@@ -114,6 +115,14 @@ export class AuthVerificationService {
     throw authErrors.codeRequestThrottled(retryAfterSeconds);
   }
 
+  /**
+   * Whether sign-up admits this address: every school address when open, only the beta allowlist when allowlist
+   * (authentication beta allowlist rule).
+   */
+  isSignupAdmitted(emailNormalized: string): boolean {
+    return isSignupAdmitted(this.authSettings, emailNormalized);
+  }
+
   async maybeSendSignupCode(
     emailNormalized: string,
     userExists: boolean,
@@ -164,9 +173,13 @@ export class AuthVerificationService {
         metricName: CODE_REQUEST_METRIC_BY_PURPOSE[purpose],
       },
     } as const;
-    const candidate = this.shouldIssueVerificationCode(purpose, userExists)
-      ? this.createPendingVerificationCandidate(emailNormalized, purpose, requestContext)
-      : null;
+    // An address outside the beta allowlist still takes the request limits and leaves its request row, but gets no
+    // code and no mail.
+    const admitted = purpose !== 'SIGNUP' || this.isSignupAdmitted(emailNormalized);
+    const candidate =
+      admitted && this.shouldIssueVerificationCode(purpose, userExists)
+        ? this.createPendingVerificationCandidate(emailNormalized, purpose, requestContext)
+        : null;
 
     try {
       await this.verificationRequests.append({
@@ -192,12 +205,12 @@ export class AuthVerificationService {
       this.metrics?.record(purpose, 'request', 'failed');
       throw error;
     }
-    this.metrics?.record(purpose, 'request', 'accepted');
+    this.metrics?.record(purpose, 'request', admitted ? 'accepted' : 'rejected');
     await ensureMinVerificationResponseDuration(
       startedAt,
       AUTH_CODE_REQUEST_MIN_RESPONSE_MILLISECONDS,
     );
-    return { success: true };
+    return admitted ? { success: true } : authFailures.signupNotInvited();
   }
 
   async verifyEmailCode(

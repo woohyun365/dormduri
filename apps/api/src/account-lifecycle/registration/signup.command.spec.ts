@@ -54,6 +54,7 @@ describe('signup command', () => {
     resolveVerificationGrant: vi.fn(),
     matchesVerificationGrantSubject: vi.fn(),
     wasVerificationGrantIssuedFor: vi.fn(),
+    isSignupAdmitted: vi.fn(),
   };
   const sessionService = {
     prepareSessionIssue: vi.fn(),
@@ -139,6 +140,7 @@ describe('signup command', () => {
     );
     verificationService.resolveVerificationGrant.mockResolvedValue(resolvedGrant);
     verificationService.matchesVerificationGrantSubject.mockReturnValue(true);
+    verificationService.isSignupAdmitted.mockReturnValue(true);
     nicknamePolicy.validate.mockImplementation((nickname: string) => {
       const parsed = parseDisplayIdentityNickname(nickname);
       if (!parsed.ok) {
@@ -165,6 +167,19 @@ describe('signup command', () => {
     );
     sessionService.appendPreparedSession.mockResolvedValue(undefined);
     securityEvents.recordInTransaction.mockResolvedValue(undefined);
+  });
+
+  it('베타 허용 목록 밖 주소는 grant를 보기 전에 가입 거절 code로 막는다', async () => {
+    verificationService.isSignupAdmitted.mockReturnValue(false);
+
+    await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
+      success: false,
+      code: 'AUTH_SIGNUP_NOT_INVITED',
+      userActionable: false,
+    });
+    expect(verificationService.isSignupAdmitted).toHaveBeenCalledWith(input.email.toLowerCase());
+    expect(verificationService.resolveVerificationGrant).not.toHaveBeenCalled();
+    expect(prisma.runSerializableTransaction).not.toHaveBeenCalled();
   });
 
   it('signup grant의 email subject가 입력 email과 다르면 가입 검증 전에 거부한다', async () => {

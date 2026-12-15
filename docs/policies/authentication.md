@@ -124,6 +124,14 @@
   - 세 route는 capability `auth:password:change:self`이고 합성 계정 허용 표시가 없으며(합성 계정은 code를 받지 못한다) 재동의 허용 목록 밖이다.
   - 변경 확인 메일(`PASSWORD_CHANGE_VERIFICATION`)은 가입·재설정 code 메일처럼 누르는 link 없이 code와 만료 시간만 싣고 제목과 미리보기 줄에 code를 넣지 않는다.
 
+### 베타 가입 허용 목록
+
+- **AU-R158** 사용자 API의 가입 방식(`AUTH_SIGNUP_MODE`)이 `allowlist`면 운영 runtime secret의 허용 목록(`AUTH_SIGNUP_ALLOWLIST`, 정규화한 학교 주소의 JSON 배열, 초대가 없으면 `[]`)에 있는 주소만 가입한다. `open`은 모든 학교 주소가 가입하는 값이다.
+  - 가입 code 요청은 형식·학교 domain 검사와 요청 제한(전역 auth throttle, 주소별 cooldown·backstop 요청 기록) 뒤에 판정한다. 목록 밖 주소면 code와 메일을 만들지 않고 최소 응답 시간을 지킨 뒤 `AUTH_SIGNUP_NOT_INVITED`(403, '베타 기간이라 초대된 계정만 가입할 수 있어요.')로 답한다.
+  - 가입 완료도 같은 판정으로 막아, 목록에서 뺀 주소가 이미 받은 code·grant로 가입하지 않는다.
+  - 재설정·로그인·비밀번호 변경은 이미 가입한 계정이라 판정하지 않는다.
+  - 목록 값은 운영자가 runtime secret에서 바꾸고 API 배포 document를 다시 실행해야 반영된다. 목록 값과 주소는 tracked 파일과 기록에 두지 않는다.
+
 ### Session renewal baseline
 
 - **AU-R70** Remember Me는 cookie flag가 아니라 `AuthSession.refreshTokenHash` 기반 renewal token family로 동작한다. 별도 migration 없이 기존 nullable `refreshTokenHash`를 family seed/current renewal token hash로 사용한다.
@@ -176,7 +184,7 @@
 
 ### Verification code/proof ACID baseline
 
-- **AU-R93** signup/reset/비밀번호 변경 verification code 발급은 `emailNormalized + purpose` 단위 advisory lock과 serializable transaction 안에서 기존 unconsumed code/proof를 consume 처리한 뒤 새 code를 생성한다. Reset code도 더 이상 insert-only path를 사용하지 않는다.
+- **AU-R93** signup/reset/비밀번호 변경 verification code 발급은 `emailNormalized + purpose` 단위 advisory lock과 serializable transaction 안에서 아직 메일 provider가 받지 않은(대기) 앞 code와 그 메일을 끝내고 새 code를 대기로 만든다. 이미 provider가 받은 앞 code는 새 code의 provider 수락 transaction이 같은 lock 아래에서 끝내므로, 새 code가 수락되기 전까지 앞 code가 유효하다. Reset code도 더 이상 insert-only path를 사용하지 않는다.
 - **AU-R94** code 검증 대상은 `verifiedAt IS NULL`, `consumedAt IS NULL`, `codeExpiresAt > CURRENT_TIMESTAMP`, `failedAttempts < max` 조건을 만족하는 최신 active code로 제한한다. 이미 verified/consumed/expired 상태인 code는 같은 invalid-code contract로 fail-closed한다.
 - **AU-R95** 올바른 code 검증은 TypedSQL `markVerificationCodeVerified.sql` conditional update로 처리하며, 동시 검증에서도 verified transition은 최대 1회만 성공한다.
 - **AU-R96** 잘못된 code 검증은 TypedSQL `recordVerificationCodeFailure.sql` conditional update로 처리한다. `failedAttempts` 증가와 max-attempt 도달 시 `consumedAt` 설정은 같은 atomic update 안에서 일어나며, 동시 실패 시도 후 max에 도달한 code는 active 상태로 남지 않는다.
@@ -335,3 +343,4 @@
 | 2026-12-15 | 이메일 확인 비밀번호 변경 규칙 `AU-R157`(로그인 회원의 자기 주소로 변경 확인 code를 보내고, 그 회원·주소·목적에 묶인 15분 grant를 변경 transaction 안에서 한 번 소비하며, 실패하면 처음부터 다시)을 더하고 `AU-R50` route 목록, `AU-R67`·`AU-R68`·`AU-R100`의 이메일 확인 변경, `AU-R93`·`AU-R97`·`AU-R112`의 변경 목적, `AU-R116`의 같은 제한 key, `AU-R125`의 step-up 아님을 고쳤다(Owner 확인)                                                                       |
 | 2026-12-15 | `AU-R97` grant 소비를 실제 owner(목적별 advisory lock 뒤 `VerificationCode` conditional update, `grantExpiresAt` 기한)로, `AU-R94` code 기한 열을 `codeExpiresAt`로 바로잡았다. 앞 문장은 없는 TypedSQL 파일과 열을 적었다(Owner 확인)                                                                                                                                                                                                                                  |
 | 2026-12-15 | `AU-R69` Web 변경 범위에 이메일 확인 변경의 BFF route 셋과 변경 확인 grant cookie를 더했다                                                                                                                                                                                                                                                                                                                                                                              |
+| 2026-12-16 | 베타 가입 허용 목록 규칙 `AU-R158`(가입 방식 `allowlist`면 runtime secret 목록의 주소만 가입 code를 받고 가입하며, 목록 밖은 code·메일 없이 `AUTH_SIGNUP_NOT_INVITED`)을 더하고, `AU-R93` 발급 문장을 실제 동작(발급은 대기 앞 code만 끝내고 새 code를 대기로 두며, provider 수락 transaction이 앞 수락 code를 끝내 수락 전까지 앞 code가 유효)으로 고쳤다(Owner 확인)                                                                                                  | #820                            |

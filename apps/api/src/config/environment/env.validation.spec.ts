@@ -25,6 +25,7 @@ function productionEnv(overrides: Record<string, string | undefined> = {}) {
     AUTH_PERSISTENCE_HMAC_SECRET: 'production-auth-persistence-secret',
     AUTH_MAIL_ENVELOPE_ENCRYPTION_KEY_BASE64: validBase64Key,
     AUTH_MAIL_ENVELOPE_KEY_VERSION: 'production-v1',
+    AUTH_SIGNUP_ALLOWLIST: '[]',
     RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64: validBase64Key,
     RETENTION_VAULT_CHAT_BODY_ENCRYPTION_KEY_BASE64: validBase64Key,
     RETENTION_VAULT_NICKNAME_AUDIT_ENCRYPTION_KEY_BASE64: validBase64Key,
@@ -38,6 +39,7 @@ function productionEnv(overrides: Record<string, string | undefined> = {}) {
     EMAIL_PROVIDER: 'ses',
     SES_REGION: 'ap-northeast-2',
     SES_FROM_EMAIL: 'no-reply@example.com',
+    SES_REPLY_TO_EMAIL: 'support@example.com',
     ...overrides,
   };
 }
@@ -186,6 +188,15 @@ describe('envValidationSchema', () => {
   it('requires SES region and sender when SES is selected', () => {
     expect(errorPaths(productionEnv({ SES_REGION: undefined }))).toContain('SES_REGION');
     expect(errorPaths(productionEnv({ SES_FROM_EMAIL: undefined }))).toContain('SES_FROM_EMAIL');
+  });
+
+  it('requires the SES Reply-To mailbox when SES is selected', () => {
+    expect(errorPaths(productionEnv({ SES_REPLY_TO_EMAIL: undefined }))).toContain(
+      'SES_REPLY_TO_EMAIL',
+    );
+    expect(
+      errorPaths(productionEnv({ SES_REPLY_TO_EMAIL: 'REPLACE_WITH_PUBLIC_INQUIRY_MAILBOX' })),
+    ).toContain('SES_REPLY_TO_EMAIL');
   });
 
   it('allows only supported secret sources', () => {

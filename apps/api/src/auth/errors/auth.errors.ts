@@ -1,5 +1,6 @@
 import {
   conflictError,
+  forbiddenError,
   notFoundError,
   serviceUnavailableError,
   tooManyRequestsError,
@@ -8,6 +9,7 @@ import {
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
   AUTH_SESSION_IS_CURRENT_CODE,
   AUTH_SESSION_NOT_FOUND_CODE,
+  AUTH_SIGNUP_NOT_INVITED_CODE,
 } from '@repo/account-contract';
 
 export const authErrors = {
@@ -40,6 +42,14 @@ export const authErrors = {
       'AUTH_SIGNUP_SUBMISSION_THROTTLED',
       '가입 요청이 잠시 제한됐어요.',
       { retryAfterSeconds },
+    );
+  },
+
+  signupNotInvited() {
+    return forbiddenError(
+      AUTH_SIGNUP_NOT_INVITED_CODE,
+      '베타 기간이라 초대된 계정만 가입할 수 있어요.',
+      { userActionable: false },
     );
   },
 

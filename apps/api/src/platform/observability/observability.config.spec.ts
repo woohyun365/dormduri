@@ -26,6 +26,7 @@ function productionEnv(overrides: Record<string, string | undefined> = {}) {
     VERIFICATION_CODE_HMAC_SECRET: 'production-verification-secret',
     AUTH_PERSISTENCE_HMAC_SECRET: 'production-auth-persistence-secret',
     AUTH_MAIL_ENVELOPE_ENCRYPTION_KEY_BASE64: validBase64Key,
+    AUTH_SIGNUP_ALLOWLIST: '[]',
     RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64: validBase64Key,
     RETENTION_VAULT_CHAT_BODY_ENCRYPTION_KEY_BASE64: validBase64Key,
     RETENTION_VAULT_NICKNAME_AUDIT_ENCRYPTION_KEY_BASE64: validBase64Key,
@@ -39,6 +40,7 @@ function productionEnv(overrides: Record<string, string | undefined> = {}) {
     EMAIL_PROVIDER: 'ses',
     SES_REGION: 'ap-northeast-2',
     SES_FROM_EMAIL: 'no-reply@example.com',
+    SES_REPLY_TO_EMAIL: 'support@example.com',
     ...overrides,
   };
 }

@@ -45,7 +45,10 @@ interface AuthSignupOwnerDeps {
   prisma: PrismaService;
   verificationService: Pick<
     AuthVerificationService,
-    'resolveVerificationGrant' | 'matchesVerificationGrantSubject' | 'wasVerificationGrantIssuedFor'
+    | 'resolveVerificationGrant'
+    | 'matchesVerificationGrantSubject'
+    | 'wasVerificationGrantIssuedFor'
+    | 'isSignupAdmitted'
   >;
   sessionService: Pick<AuthSessionService, 'prepareSessionIssue' | 'appendPreparedSession'>;
   passwordPolicy: Pick<AuthPasswordPolicyService, 'evaluateNewPassword'>;
@@ -75,6 +78,10 @@ export async function signup(
   const emailNormalized = normalizeAuthEmail(input.email);
   if (!isKnuAuthEmail(emailNormalized)) {
     return authFailures.invalidKnuEmail();
+  }
+  // An address taken off the beta allowlist cannot finish sign-up with a code it already received.
+  if (!deps.verificationService.isSignupAdmitted(emailNormalized)) {
+    return authFailures.signupNotInvited();
   }
   if (!isCollegeAvailableForCampus(input.campus, input.collegeCode)) {
     return authFailures.signupCollegeUnavailable();

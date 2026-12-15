@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConfigType } from '@nestjs/config';
 import { AuthVerificationService } from './auth-verification.service.js';
-import { AUTH_VERIFICATION_CODE_MAX_ATTEMPTS } from '@repo/account-contract';
+import {
+  AUTH_SIGNUP_NOT_INVITED_CODE,
+  AUTH_VERIFICATION_CODE_MAX_ATTEMPTS,
+} from '@repo/account-contract';
 import { hashVerificationCode } from './challenge/verification-code.crypto.js';
 import authConfig, {
   DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET,
@@ -90,6 +93,8 @@ describe('AuthVerificationService', () => {
     authPasswordHashQueueLimit: 32,
     authPasswordHashWaitTimeoutMs: 2_000,
     renewalPreviousTokenGraceEnabled: true,
+    signupMode: 'open',
+    signupAllowlist: new Set<string>(),
   };
 
   const service = new AuthVerificationService(
@@ -267,6 +272,69 @@ describe('AuthVerificationService', () => {
       service.maybeSendResetCode('test@kangwon.ac.kr', true, '127.0.0.1'),
     ).resolves.toEqual({ success: true });
     expect(verificationRequests.append).toHaveBeenCalledOnce();
+  });
+
+  describe('베타 허용 목록(allowlist 가입 방식)', () => {
+    const allowlistService = new AuthVerificationService(
+      verificationRequests as never,
+      verificationChallenges as never,
+      verificationGrants as never,
+      mailEnvelopeWriter as never,
+      {
+        ...authSettings,
+        signupMode: 'allowlist',
+        signupAllowlist: new Set(['invited@kangwon.ac.kr']),
+      },
+      securityEvents as never,
+      metrics,
+    );
+
+    it('목록 밖 주소의 가입 code 요청은 요청 기록만 남기고 code·메일 없이 거절 code를 낸다', async () => {
+      await expect(
+        allowlistService.maybeSendSignupCode('test@kangwon.ac.kr', false, '127.0.0.1'),
+      ).resolves.toMatchObject({
+        success: false,
+        code: AUTH_SIGNUP_NOT_INVITED_CODE,
+        userActionable: false,
+      });
+      expect(verificationRequests.append).toHaveBeenCalledWith(
+        expect.objectContaining({ purpose: 'SIGNUP', subjectKey, requestIpKey, candidate: null }),
+      );
+      expect(mailEnvelopeWriter.encrypt).not.toHaveBeenCalled();
+      expect(metrics.record).toHaveBeenCalledWith('SIGNUP', 'request', 'rejected');
+    });
+
+    it('목록 밖 주소도 주소별 요청 제한을 먼저 받는다', async () => {
+      verificationRequests.findRetryAfterSeconds.mockResolvedValue(30);
+
+      await expect(
+        allowlistService.maybeSendSignupCode('test@kangwon.ac.kr', false, '127.0.0.1'),
+      ).rejects.toMatchObject({ response: { code: 'AUTH_CODE_REQUEST_THROTTLED' } });
+      expect(verificationRequests.append).not.toHaveBeenCalled();
+    });
+
+    it('목록 안 주소는 지금 흐름대로 code를 만든다', async () => {
+      await expect(
+        allowlistService.maybeSendSignupCode('invited@kangwon.ac.kr', false, '127.0.0.1'),
+      ).resolves.toEqual({ success: true });
+      const invitedRequest = verificationRequests.append.mock.calls[0]?.[0] as
+        { candidate: { ttlSeconds: number } | null } | undefined;
+      expect(invitedRequest?.candidate?.ttlSeconds).toBe(600);
+      expect(mailEnvelopeWriter.encrypt).toHaveBeenCalledOnce();
+    });
+
+    it('재설정 code 요청은 목록과 무관하다', async () => {
+      await expect(
+        allowlistService.maybeSendResetCode('test@kangwon.ac.kr', true, '127.0.0.1'),
+      ).resolves.toEqual({ success: true });
+      expect(mailEnvelopeWriter.encrypt).toHaveBeenCalledOnce();
+    });
+
+    it('가입 허용 여부는 가입 방식과 목록으로 정한다', () => {
+      expect(allowlistService.isSignupAdmitted('invited@kangwon.ac.kr')).toBe(true);
+      expect(allowlistService.isSignupAdmitted('test@kangwon.ac.kr')).toBe(false);
+      expect(service.isSignupAdmitted('test@kangwon.ac.kr')).toBe(true);
+    });
   });
 
   it('email+purpose backstop 제한이 걸리면 code 요청을 차단한다', async () => {

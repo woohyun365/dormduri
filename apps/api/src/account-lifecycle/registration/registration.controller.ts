@@ -1,5 +1,6 @@
 import { Body, Controller, Headers, HttpCode, Post } from '@nestjs/common';
 import {
+  AUTH_SIGNUP_NOT_INVITED_CODE,
   AUTH_VERIFICATION_GRANT_HEADER,
   signupNicknameValidationRequestSchema,
   signupRequestSchema,
@@ -59,6 +60,9 @@ export class RegistrationController {
     );
     if (!result.success && result.code === 'AUTH_SIGNUP_SUBMISSION_THROTTLED') {
       throw authErrors.signupSubmissionThrottled(result.retryAfterSeconds ?? 1);
+    }
+    if (!result.success && result.code === AUTH_SIGNUP_NOT_INVITED_CODE) {
+      throw authErrors.signupNotInvited();
     }
     throwIfPasswordHashCapacityUnavailable(result);
     return result;
