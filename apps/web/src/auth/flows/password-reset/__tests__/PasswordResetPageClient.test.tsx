@@ -10,8 +10,8 @@ import {
 } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 import { useRedirectIfAuthenticated } from '@/auth/hooks';
-import { CODE_RESEND_WAIT_SECONDS } from '@/screens/auth/model/emailCode';
-import { emailCodeCopy } from '@/screens/auth/model/emailCodeCopy';
+import { CODE_RESEND_WAIT_SECONDS } from '@/screens/ui/model/emailCode';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
 import {
   newPasswordCopy,

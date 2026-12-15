@@ -3,7 +3,7 @@ import { AUTH_VERIFICATION_GRANT_TTL_SECONDS } from '@repo/account-contract';
 import { normalizeWebRuntimeMode, type WebRuntimeMode } from '@/config/env';
 import { withBffSpan } from '@/observability/sentry/bff-span';
 
-export type AuthVerificationGrantPurpose = 'signup' | 'password-reset';
+export type AuthVerificationGrantPurpose = 'signup' | 'password-reset' | 'change-password';
 
 const COOKIE_NAMES = {
   signup: {
@@ -13,6 +13,11 @@ const COOKIE_NAMES = {
   'password-reset': {
     production: '__Host-password-reset-grant',
     development: 'password-reset-grant',
+  },
+  // The signed-in member's email-code password change (AU-R157): bound to that member, so it is its own cookie.
+  'change-password': {
+    production: '__Host-change-password-grant',
+    development: 'change-password-grant',
   },
 } as const;
 

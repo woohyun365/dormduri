@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { inAuthRoot } from '@/screens/ui/__stories__/authRootDecorator';
-import { AuthValue } from '../../components/AuthValue';
-import { emailCodeCopy } from '../../model/emailCodeCopy';
+import { AuthValue } from '@/screens/ui/form/AuthValue';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { signupEmailCopy } from '../../model/signupCopy';
 
 // A value the screen states instead of a field: the address a code was asked for, and the verified one.

@@ -5,16 +5,12 @@ import { useEffect, useRef, type Ref } from 'react';
 import { inlineLink, primaryButton } from '@/screens/ui/controls';
 import { Callout } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
-import type { EmailCodeState } from '../../model/emailCode';
-import { emailCodeCopy } from '../../model/emailCodeCopy';
+import type { EmailCodeState } from '@/screens/ui/model/emailCode';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { signupEmailCopy, signupFlowCopy } from '../../model/signupCopy';
-import { AuthValue } from '../AuthValue';
-import {
-  DeliveryHelp,
-  EmailCodeForm,
-  EmailRequestForm,
-  type EmailCodeHandlers,
-} from '../EmailCodeForms';
+import { AuthValue } from '@/screens/ui/form/AuthValue';
+import { EmailCodeForm } from '@/screens/ui/form/EmailCodeForm';
+import { DeliveryHelp, EmailRequestForm, type EmailCodeHandlers } from '../EmailCodeForms';
 import { useArrivalTitle } from '@/screens/ui/form/focus';
 import { SessionNotice } from '../SessionNotice';
 import { textLink } from '../textLink';

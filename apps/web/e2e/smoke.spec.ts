@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { emailCodeCopy } from '@/screens/auth/model/emailCodeCopy';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { loginCopy } from '@/screens/auth/model/loginCopy';
 import { passwordResetEmailCopy } from '@/screens/auth/model/passwordResetCopy';
 import { signupEmailCopy } from '@/screens/auth/model/signupCopy';

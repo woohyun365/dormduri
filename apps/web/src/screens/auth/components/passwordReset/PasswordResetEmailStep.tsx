@@ -5,14 +5,10 @@ import { useEffect, useRef } from 'react';
 import { inlineLink } from '@/screens/ui/controls';
 import { Callout } from '@/screens/ui/form';
 import { FormColumn } from '@/screens/ui/frame';
-import type { EmailCodeState } from '../../model/emailCode';
+import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { passwordResetEmailCopy } from '../../model/passwordResetCopy';
-import {
-  DeliveryHelp,
-  EmailCodeForm,
-  EmailRequestForm,
-  type EmailCodeHandlers,
-} from '../EmailCodeForms';
+import { EmailCodeForm } from '@/screens/ui/form/EmailCodeForm';
+import { DeliveryHelp, EmailRequestForm, type EmailCodeHandlers } from '../EmailCodeForms';
 import { useArrivalTitle } from '@/screens/ui/form/focus';
 import { SessionNotice } from '../SessionNotice';
 import { textLink } from '../textLink';

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { arrivalCopy } from '@web/screens/account/model/arrivalCopy';
-import { emailCodeCopy } from '@web/screens/auth/model/emailCodeCopy';
+import { emailCodeCopy } from '@web/screens/ui/model/emailCodeCopy';
 import { loginCopy } from '@web/screens/auth/model/loginCopy';
 import {
   newPasswordCopy,

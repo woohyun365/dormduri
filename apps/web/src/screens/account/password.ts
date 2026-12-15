@@ -2,14 +2,16 @@
 // only this file.
 export {
   PasswordChangeScreen,
+  type PasswordChangeEmailStep,
   type PasswordChangeFocusTarget,
   type PasswordChangeScreenProps,
   type PasswordChangeSubmitState,
-  type PasswordForgotState,
 } from './components/PasswordChangeScreen';
 export {
   mapPasswordChangeRefusal,
+  maskAccountEmail,
   type PasswordChangeFailure,
   type PasswordChangeField,
+  type PasswordChangeMode,
 } from './model/passwordChange';
 export { passwordChangeCopy } from './model/passwordChangeCopy';

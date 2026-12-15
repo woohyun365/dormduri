@@ -8,7 +8,7 @@ import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { newPasswordCopy, newPasswordResultCopy } from '../../model/passwordResetCopy';
 import { signupEmailCopy } from '../../model/signupCopy';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
-import { AuthValue } from '../AuthValue';
+import { AuthValue } from '@/screens/ui/form/AuthValue';
 import { useArrivalTitle, useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
