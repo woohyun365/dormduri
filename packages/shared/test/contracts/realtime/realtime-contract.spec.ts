@@ -83,6 +83,27 @@ describe('realtime shared contract', () => {
       );
     });
 
+    it('BFF ticket 응답은 session id 같은 여분 key를 거부한다', () => {
+      const socketOrigin = 'https://dormduri.com';
+      expect(
+        realtimeBrowserTicketResponseSchema.safeParse({ ticket, expiresAt, socketOrigin }).success,
+      ).toBe(true);
+      for (const extra of [
+        { sessionId: 'session-1' },
+        { scope: 'chat:realtime' },
+        { socketPath: '/socket.io/' },
+      ]) {
+        expect(
+          realtimeBrowserTicketResponseSchema.safeParse({
+            ticket,
+            expiresAt,
+            socketOrigin,
+            ...extra,
+          }).success,
+        ).toBe(false);
+      }
+    });
+
     it('handshake auth는 ticket 하나만 받는다', () => {
       expect(realtimeHandshakeAuthSchema.safeParse({ ticket }).success).toBe(true);
       expect(realtimeHandshakeAuthSchema.safeParse({ ticket, token: 'access' }).success).toBe(

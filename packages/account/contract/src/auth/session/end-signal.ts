@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Session end signal (node RT D-RT6): a transaction that revokes or expires sessions, suspends or deletes an account,
+ * Session end signal: a transaction that revokes or expires sessions, suspends, bans or deletes an account,
  * or marks a session as owing reconsent sends `pg_notify(ACCOUNT_SESSION_END_CHANNEL, payload)` inside that same
  * transaction, so a rollback sends nothing. Every API instance listens and re-checks the open realtime connections of
  * those users. The payload names users only; the receiver decides the reason itself. Writers in the user API and the

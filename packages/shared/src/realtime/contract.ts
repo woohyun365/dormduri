@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { isoDateTimeStringSchema } from '../date/primitives.js';
 
 /**
- * Realtime platform contracts read by the API, the Web BFF and browser clients (node RT, D-RT3·D-RT6·D-RT10).
+ * Realtime platform contracts read by the API, the Web BFF and browser clients.
  * The platform serves Socket.IO over websocket only at the same-origin `/socket.io/` path; a client takes a
  * single-use ticket first and presents it in the handshake.
  */
@@ -62,9 +62,12 @@ export const realtimeErrorEventSchema = z.discriminatedUnion('code', [
 export const REALTIME_DISCONNECT_EVENT = 'realtime.disconnect' as const;
 
 /**
- * `SESSION_ENDED`: the session was revoked or expired, or the account was deleted; sign in again.
- * `RECONSENT_REQUIRED`: the member owes reconsent; send them to the reconsent screen.
- * `ACCOUNT_RESTRICTED`: the account was suspended. The client does not reconnect for any of these.
+ * `SESSION_ENDED`: the session the connection was opened with was revoked or expired, or the account was deleted.
+ * The browser may already hold a newer session (a password change on this device revokes every session and issues a
+ * new one), so the client takes one new ticket and reconnects; when the ticket route refuses, it follows that refusal
+ * (sign in again, reconsent or restricted screen) and does not retry.
+ * `RECONSENT_REQUIRED`: the member owes reconsent; send them to the reconsent screen without reconnecting.
+ * `ACCOUNT_RESTRICTED`: the account is suspended or banned; do not reconnect.
  */
 export const realtimeDisconnectReasonSchema = z.enum([
   'SESSION_ENDED',
