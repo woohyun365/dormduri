@@ -9,7 +9,7 @@ export type PasswordChangeField = 'currentPassword' | 'password' | 'passwordConf
 
 /**
  * How the member proves the change: the current password, or a code mailed to the account's own address for a member
- * who does not know it (VP-30, AU-R157).
+ * who does not know it (AU-R157).
  */
 export type PasswordChangeMode = 'current' | 'email';
 
@@ -53,7 +53,7 @@ export function mapPasswordChangeRefusal(refusal: AccountRefusal): PasswordChang
 }
 
 /**
- * The account's address as the email-code change shows it (VP-30): the first letters of the name before `@` (one for a
+ * The account's address as the email-code change shows it: the first letters of the name before `@` (one for a
  * name of three letters or fewer) and the whole domain, so the member knows which mailbox to open without the screen
  * spelling the address out. Something without `@` is hidden whole.
  */

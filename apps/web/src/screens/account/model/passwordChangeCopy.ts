@@ -3,7 +3,7 @@ import { requestCopy } from '../../ui/model/requestCopy';
 
 // The words of the password change (src/screens/account/README.md). The drawn sentences stay as they are (Owner
 // 2026-12-09: the message after the session ended sits right above the button). A member who does not know the current
-// password proves the change with a code mailed to the account's address instead (VP-30); the code step's own words are
+// password proves the change with a code mailed to the account's address instead; the code step's own words are
 // the shared emailCodeCopy's.
 // The failures of the whole request have the password reset's shape: the capacity sentence names the action and no
 // time, the limit's time is on the button.

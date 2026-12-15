@@ -151,7 +151,7 @@ describe('PasswordChangeScreen', () => {
   });
 });
 
-// The email-code change (VP-30): the account's address partly hidden, the shared code step, then the new password.
+// The email-code change: the account's address partly hidden, the shared code step, then the new password.
 describe('PasswordChangeScreen by email code', () => {
   it('shows the account address partly hidden as a value and asks for the code, with no current password', () => {
     const { onRequestCode, onUseCurrent } = renderScreen({ mode: 'email' });

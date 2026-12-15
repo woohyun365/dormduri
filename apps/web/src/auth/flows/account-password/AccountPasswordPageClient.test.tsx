@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE } from '@repo/account-contract';
 import { accountApi, authApi } from '@/auth/api';
 import { useAuthSession } from '@/auth/hooks';
+import { passwordChangeResultCopy } from '@/screens/account/model/passwordChangeCopy';
 import { passwordChangeCopy } from '@/screens/account/password';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import AccountPasswordPageClient from './AccountPasswordPageClient';
@@ -201,7 +202,7 @@ function fillNew(next: string) {
   });
 }
 
-// The email-code change for a member who does not know the current password (VP-30, VP-33).
+// The email-code change for a member who does not know the current password.
 describe('AccountPasswordPageClient by email code', () => {
   beforeEach(() => {
     sessionIs('authenticated');
@@ -303,6 +304,34 @@ describe('AccountPasswordPageClient by email code', () => {
       'href',
       '/login?next=%2Faccount%2Fpassword',
     );
+  });
+
+  it('says a delay of the change by email code as it says one of the current password', async () => {
+    mockEmailChange.mockResolvedValue({
+      ok: false,
+      status: 503,
+      code: 'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE',
+      retryAfterSeconds: 2,
+    });
+    await verifiedByEmail();
+    fillNew('new-password-22');
+    await press(passwordChangeCopy.submit);
+
+    expect(document.activeElement).toHaveTextContent(passwordChangeResultCopy.capacity.title);
+    expect(screen.getByLabelText(passwordChangeCopy.label)).toBeInTheDocument();
+  });
+
+  it('asks to log in again when the service says the session no longer counts for the code', async () => {
+    mockSendCode.mockResolvedValue({
+      ok: false,
+      status: 200,
+      code: 'AUTH_REAUTHENTICATION_REQUIRED',
+    });
+    render(<AccountPasswordPageClient />);
+    await press(passwordChangeCopy.forgot.action);
+    await press(emailCodeCopy.request);
+
+    expect(document.activeElement).toHaveTextContent(passwordChangeCopy.reauthenticate);
   });
 
   it('sends a member who owes reconsent during the code step to the reconsent screen', async () => {

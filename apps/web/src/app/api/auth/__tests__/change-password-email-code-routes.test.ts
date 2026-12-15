@@ -8,9 +8,9 @@ import { POST as changePasswordWithEmailCode } from '../change-password/email-co
 import { POST as sendChangePasswordCode } from '../send-change-password-code/route';
 import { POST as verifyChangePasswordCode } from '../verify-change-password-code/route';
 
-// The email-code password change (VP-30, AU-R157): the code goes to the signed-in member's own address, so no request
+// The email-code password change (AU-R157): the code goes to the signed-in member's own address, so no request
 // carries an email. The change grant the code check gives stays in an httpOnly cookie the BFF turns into the grant
-// header; the new session's tokens become cookies. Neither reaches the browser's JSON (VP-22, AU-R69).
+// header; the new session's tokens become cookies. Neither reaches the browser's JSON (AU-R69).
 
 const ACCESS_TOKEN = `v1.password-access.${'a'.repeat(43)}`;
 const CHANGE_GRANT = `v1.change-password.${'g'.repeat(43)}`;
@@ -104,6 +104,40 @@ describe('email-code password change BFF routes', () => {
         success: false,
         code: 'UNAUTHENTICATED',
         error: '로그인이 필요합니다.',
+      });
+    });
+
+    it.each([
+      [403, 'AUTH_RECONSENT_REQUIRED', '약관 재동의가 필요합니다.'],
+      [403, 'AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED', '요청을 수행할 수 없는 계정입니다.'],
+    ])(
+      'passes the API guard %i (%s) with only the safe error fields',
+      async (status, code, error) => {
+        stubJsonFetch({ success: false, statusCode: status, code, error, path: '/auth/x' }, status);
+
+        const response = await sendChangePasswordCode(post('/api/auth/send-change-password-code'));
+
+        expect(response.status).toBe(status);
+        await expect(response.json()).resolves.toEqual({ success: false, code, error });
+      },
+    );
+
+    it('passes a session that no longer counts for the change as it is', async () => {
+      stubJsonFetch({
+        success: false,
+        code: 'AUTH_REAUTHENTICATION_REQUIRED',
+        error: '다시 로그인한 뒤 시도해주세요.',
+        userActionable: true,
+      });
+
+      const response = await sendChangePasswordCode(post('/api/auth/send-change-password-code'));
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({
+        success: false,
+        code: 'AUTH_REAUTHENTICATION_REQUIRED',
+        error: '다시 로그인한 뒤 시도해주세요.',
+        userActionable: true,
       });
     });
   });
@@ -208,6 +242,47 @@ describe('email-code password change BFF routes', () => {
         error: '약관 재동의가 필요합니다.',
       });
     });
+
+    it('passes the API guard 401 and sets no cookie', async () => {
+      stubJsonFetch(
+        { success: false, code: 'UNAUTHENTICATED', error: '로그인이 필요합니다.' },
+        401,
+      );
+
+      const response = await verifyChangePasswordCode(
+        post('/api/auth/verify-change-password-code', { code: '123456' }),
+      );
+
+      expect(response.status).toBe(401);
+      await expect(response.json()).resolves.toEqual({
+        success: false,
+        code: 'UNAUTHENTICATED',
+        error: '로그인이 필요합니다.',
+      });
+      expect(response.cookies.get(GRANT_COOKIE)).toBeUndefined();
+    });
+
+    it('passes a session that no longer counts for the change and sets no cookie', async () => {
+      stubJsonFetch({
+        success: false,
+        code: 'AUTH_REAUTHENTICATION_REQUIRED',
+        error: '다시 로그인한 뒤 시도해주세요.',
+        userActionable: true,
+      });
+
+      const response = await verifyChangePasswordCode(
+        post('/api/auth/verify-change-password-code', { code: '123456' }),
+      );
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({
+        success: false,
+        code: 'AUTH_REAUTHENTICATION_REQUIRED',
+        error: '다시 로그인한 뒤 시도해주세요.',
+        userActionable: true,
+      });
+      expect(response.cookies.get(GRANT_COOKIE)).toBeUndefined();
+    });
   });
 
   describe('change-password/email-code', () => {
@@ -293,15 +368,14 @@ describe('email-code password change BFF routes', () => {
       expect(forwardedHeaders(fetchMock).get(AUTH_VERIFICATION_GRANT_HEADER)).toBeNull();
     });
 
-    it('refuses a body with the current password or the grant before asking the service', async () => {
+    it.each([
+      ['the current password', { newPassword: 'NewPass1234', currentPassword: 'OldPass1234' }],
+      ['the grant', { newPassword: 'NewPass1234', changePasswordGrant: CHANGE_GRANT }],
+    ])('refuses a body with %s before asking the service', async (_what, body) => {
       const fetchMock = stubJsonFetch({ success: true });
 
       const response = await changePasswordWithEmailCode(
-        post(
-          '/api/auth/change-password/email-code',
-          { newPassword: 'NewPass1234', changePasswordGrant: CHANGE_GRANT },
-          CHANGE_GRANT,
-        ),
+        post('/api/auth/change-password/email-code', body, CHANGE_GRANT),
       );
 
       expect(fetchMock).not.toHaveBeenCalled();
@@ -329,6 +403,88 @@ describe('email-code password change BFF routes', () => {
       });
       expect(response.cookies.get('auth-token')).toBeUndefined();
       expect(response.cookies.get(GRANT_COOKIE)).toBeUndefined();
+    });
+
+    it('keeps the grant for a session that no longer counts, and for a new password the policy refuses', async () => {
+      for (const answer of [
+        {
+          success: false,
+          code: 'AUTH_REAUTHENTICATION_REQUIRED',
+          error: '다시 로그인한 뒤 시도해주세요.',
+          userActionable: true,
+        },
+        {
+          success: false,
+          code: 'AUTH_PASSWORD_POLICY_VIOLATION',
+          error: '비밀번호 규칙에 맞지 않습니다.',
+          fieldErrors: { newPassword: '비밀번호 규칙에 맞지 않습니다.' },
+        },
+      ]) {
+        stubJsonFetch(answer);
+
+        const response = await changePasswordWithEmailCode(
+          post(
+            '/api/auth/change-password/email-code',
+            { newPassword: 'NewPass1234' },
+            CHANGE_GRANT,
+          ),
+        );
+
+        expect(response.status).toBe(200);
+        await expect(response.json()).resolves.toEqual(answer);
+        expect(response.cookies.get(GRANT_COOKIE)).toBeUndefined();
+        expect(response.cookies.get('auth-token')).toBeUndefined();
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('passes the reconsent gate 403 without touching the cookies', async () => {
+      stubJsonFetch(
+        { success: false, code: 'AUTH_RECONSENT_REQUIRED', error: '약관 재동의가 필요합니다.' },
+        403,
+      );
+
+      const response = await changePasswordWithEmailCode(
+        post('/api/auth/change-password/email-code', { newPassword: 'NewPass1234' }, CHANGE_GRANT),
+      );
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        success: false,
+        code: 'AUTH_RECONSENT_REQUIRED',
+        error: '약관 재동의가 필요합니다.',
+      });
+      expect(response.cookies.get(GRANT_COOKIE)).toBeUndefined();
+    });
+
+    it('passes a delay of the password hashing with its wait and keeps the grant', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              success: false,
+              code: 'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE',
+              retryAfterSeconds: 2,
+            }),
+            { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': '2' } },
+          ),
+        ),
+      );
+
+      const response = await changePasswordWithEmailCode(
+        post('/api/auth/change-password/email-code', { newPassword: 'NewPass1234' }, CHANGE_GRANT),
+      );
+
+      expect(response.status).toBe(503);
+      expect(response.headers.get('Retry-After')).toBe('2');
+      await expect(response.json()).resolves.toMatchObject({
+        success: false,
+        code: 'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE',
+        retryAfterSeconds: 2,
+      });
+      expect(response.cookies.get(GRANT_COOKIE)).toBeUndefined();
+      expect(response.cookies.get('auth-token')).toBeUndefined();
     });
   });
 });

@@ -46,7 +46,7 @@ const noAddressCheck = () => '';
 // The password change's controller (/account/password). The signed-in page gate decides the screen. The fields are
 // checked here first (the current one entered, the new one against the policy, the two new ones equal); the service's
 // refusal then says where to look (src/screens/account/model/passwordChange.ts). A member who does not know the current
-// password proves the change with a code mailed to the account's own address (VP-30): the shared code hook asks for and
+// password proves the change with a code mailed to the account's own address: the shared code hook asks for and
 // checks it through the BFF, which keeps the change grant in its cookie, and the new password follows. A proof that is
 // gone by then starts again at the code. The change keeps this device signed in and ends the others; the fields empty
 // afterwards and the screen is back at the current password.

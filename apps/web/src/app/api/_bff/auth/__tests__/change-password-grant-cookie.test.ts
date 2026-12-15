@@ -6,7 +6,7 @@ import {
 } from '@/app/api/_bff/auth/auth-verification-grant-cookie';
 import { redactSensitiveBffJson } from '@/app/api/_bff/security';
 
-// The account's email-code password change (VP-30, AU-R69): the change grant the code check gives stays in its own
+// The account's email-code password change (AU-R69): the change grant the code check gives stays in its own
 // httpOnly cookie, host-only in production, and the grant never survives into a JSON body the BFF logs or returns.
 
 const CHANGE_GRANT = `v1.change-password.${'g'.repeat(43)}`;

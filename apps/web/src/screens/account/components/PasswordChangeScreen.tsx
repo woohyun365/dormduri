@@ -35,7 +35,7 @@ export type PasswordChangeSubmitState = 'idle' | 'pending' | 'changed';
 export type PasswordChangeFocusTarget =
   PasswordChangeField | 'result' | 'changed' | 'reauthenticate' | 'request' | 'restarted';
 
-/** The email-code change's proof (VP-30): the code step until the code checks, then the new password. */
+/** The email-code change's proof: the code step until the code checks, then the new password. */
 export type PasswordChangeEmailStep = {
   /** The account's address as the screen shows it, partly hidden. */
   address: string;
@@ -72,7 +72,7 @@ export type PasswordChangeScreenProps = {
 // A wrong current password says so at that field and nothing else happens (no lock, no logout); a refused new password
 // says the service's reason at its field. When the session behind the change no longer counts, the message sits right
 // above the button that resolves it, which becomes the way to log in again (Owner 2026-12-09). A member who does not
-// know the current password proves the change with a code mailed to the account's address instead (VP-30): the address
+// know the current password proves the change with a code mailed to the account's address instead: the address
 // partly hidden, the shared code step, then the new password; a proof that is gone by then starts again at the code.
 // Either way the change ends the other devices' logins, which the success box says.
 export function PasswordChangeScreen({

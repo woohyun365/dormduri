@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountApi } from '..';
 
-// The email-code password change's calls (VP-30): no request names an address, and none of the answers carries the
+// The email-code password change's calls: no request names an address, and none of the answers carries the
 // change grant, which stays in the BFF's cookie.
 function answer(status: number, body: unknown, headers: Record<string, string> = {}) {
   const fetchMock = vi.fn(
