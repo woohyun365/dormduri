@@ -1,0 +1,15 @@
+text-label: 13px / 19.5px / 400
+text-body-sm: 14px / 21px / 400
+text-body: 16px / 25.6px / 400
+text-title-3: 20px / 28px / 700
+text-title-2: 24px / 32.4px / 700
+text-title-1: 28px / 36.4px / 700
+text-display-3: 32px / 40px / 700
+text-display-2: 40px / 48px / 700
+text-display-1: 48px / 55.2px / 700
+font-body · font-normal: 16px / 25.6px / 400
+font-body · font-medium: 16px / 25.6px / 500
+font-body · font-bold: 16px / 25.6px / 700
+fg-neutral: rgb(16, 19, 31)
+fg-muted: rgb(71, 76, 94)
+fg-brand: rgb(67, 83, 255)

@@ -1,0 +1,10 @@
+spacing (배수 기준) · w-4: 16px
+spacing-gutter: 20px
+spacing-section: 40px
+spacing-section-desktop: 64px
+container-page: 1152px
+container-reading: 720px
+radius-input: 4px
+radius-control: 8px
+radius-panel: 12px
+radius-sheet: 16px

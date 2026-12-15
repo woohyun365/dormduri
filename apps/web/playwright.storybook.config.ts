@@ -13,6 +13,9 @@ export default defineConfig({
   expect: {
     timeout: 10_000,
   },
+  // Token value baselines are text the browser computed, the same on every platform and viewport, so
+  // one file per story serves both projects on any OS.
+  snapshotPathTemplate: '{testDir}/{testFileName}-snapshots/{arg}{ext}',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

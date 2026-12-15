@@ -180,7 +180,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 
 - 새 token은 그것을 처음 쓰는 화면이 semantic(또는 component) 층에 더하고(다크 값이 다르면 `palette-dark.tokens.json`에도), 이 문서의
   해당 묶음에 판단을 적고, CSS를 다시 만듭니다. 새 글자·배경 조합은 대비 짝 test와 Palettes 견본에 더합니다.
-- 화면이 더 쓰지 않게 된 token은 지웁니다. 견본(`Samples/Tokens`)이 바뀌면 Linux 기준 스크린샷도 다시 만듭니다
+- 화면이 더 쓰지 않게 된 token은 지웁니다. 견본(`Samples/Tokens`)의 값이 바뀌면 계산값 기준 파일도 다시 만듭니다
   ([`e2e/README.md`](../../../e2e/README.md)).
 - 이름은 역할이고 값이 아닙니다(`fg-muted`, `radius-panel`). Tailwind 기본 theme 이름과 기존 `globals.css` theme 이름(`primary`,
   `muted`, `border` 등)과 겹치지 않게 짓습니다. 새 화면 lint가 그 이름들을 막습니다([`screens/README.md`](../../screens/README.md)).
