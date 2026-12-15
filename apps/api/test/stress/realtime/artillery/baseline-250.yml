@@ -24,6 +24,7 @@ config:
       maxVusers: 250
   socketio:
     path: '/socket.io'
+    transports: ['websocket']
     extraHeaders:
       Origin: '{{ $env.STRESS_REALTIME_ORIGIN }}'
     auth:

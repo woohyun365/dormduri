@@ -273,9 +273,16 @@ describe('cross-domain chat architecture boundary', () => {
 
     expect(source).toContain('CHAT_MATCH_THREAD_LIFECYCLE_PORT');
     expect(source).toContain('CHAT_LIFECYCLE_SWEEP_PORT');
-    expect(source).toContain('REALTIME_DISPATCH_METRICS_PORT');
     expect(source).not.toMatch(/\bChatService\b/);
     expect(source).not.toMatch(/\bChatRealtimeMetricsService\b/);
+  });
+
+  it('exports the realtime dispatch metrics port from the platform module, not ChatModule', () => {
+    const chatExports = readSource(join(apiSourceRoot, 'chat/composition/chat.exports.ts'));
+    const realtimeModule = readSource(join(apiSourceRoot, 'realtime/realtime.module.ts'));
+
+    expect(chatExports).not.toContain('REALTIME_DISPATCH_METRICS_PORT');
+    expect(realtimeModule).toMatch(/exports:\s*\[[^\]]*\bREALTIME_DISPATCH_METRICS_PORT\b/);
   });
 
   it('keeps future social-safety integration on chat ports instead of chat persistence or concrete services', () => {

@@ -5,11 +5,8 @@ import type {
   ChatRealtimeOutboxRecipient,
   ClaimedChatRealtimeOutboxEvent,
 } from '../outbox/chat-realtime-outbox.repository.js';
-import {
-  CHAT_REALTIME_EVENT_NAME,
-  chatRealtimeThreadRoom,
-  chatRealtimeUserRoom,
-} from './chat-realtime.constants.js';
+import { realtimeUserRoom } from '../../realtime/realtime.constants.js';
+import { CHAT_REALTIME_EVENT_NAME, chatRealtimeThreadRoom } from './chat-realtime.constants.js';
 import {
   type ChatRealtimeEventType,
   toChatRealtimeEventEnvelope,
@@ -36,7 +33,7 @@ export class ChatRealtimePublisher implements RealtimeUserRoomPublisherPort {
       throw new Error('[ChatRealtimePublisher] server is not bound');
     }
 
-    this.server.to(chatRealtimeUserRoom(input.userId)).emit(input.eventName, input.payload);
+    this.server.to(realtimeUserRoom(input.userId)).emit(input.eventName, input.payload);
   }
 
   publishOutboxEvent(input: {
@@ -54,7 +51,7 @@ export class ChatRealtimePublisher implements RealtimeUserRoomPublisherPort {
 
     for (const recipient of input.recipients) {
       this.server
-        .to(chatRealtimeUserRoom(recipient.userId))
+        .to(realtimeUserRoom(recipient.userId))
         .emit(CHAT_REALTIME_EVENT_NAME, this.toEnvelope(input.event, recipient.cursor));
     }
 
@@ -111,6 +108,6 @@ export class ChatRealtimePublisher implements RealtimeUserRoomPublisherPort {
       return;
     }
 
-    this.server.in(chatRealtimeUserRoom(userId)).socketsLeave(chatRealtimeThreadRoom(threadId));
+    this.server.in(realtimeUserRoom(userId)).socketsLeave(chatRealtimeThreadRoom(threadId));
   }
 }

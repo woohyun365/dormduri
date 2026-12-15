@@ -7,6 +7,7 @@ import { BACKGROUND_JOB_METRIC_DEFINITIONS } from '../../../src/background-jobs/
 import { CHAT_REALTIME_METRIC_DEFINITIONS } from '../../../src/chat/realtime/chat-realtime-metric.definitions.js';
 import { HEALTH_METRIC_DEFINITIONS } from '../../../src/health/health-metric.definitions.js';
 import { PRISMA_METRIC_DEFINITIONS } from '../../../src/platform/database/prisma-metric.definitions.js';
+import { REALTIME_METRIC_DEFINITIONS } from '../../../src/realtime/observability/realtime-metric.definitions.js';
 import { RETENTION_METRIC_DEFINITIONS } from '../../../src/retention/observability/retention-metric.definitions.js';
 import { ROOMMATE_SEARCH_METRIC_DEFINITIONS } from '../../../src/roommate-search/observability/roommate-search-metric.definitions.js';
 import { SEASON_METRIC_DEFINITIONS } from '../../../src/seasons/operations/season-metric.definitions.js';
@@ -19,6 +20,7 @@ const ownerDefinitions = [
   ...CHAT_REALTIME_METRIC_DEFINITIONS,
   ...HEALTH_METRIC_DEFINITIONS,
   ...PRISMA_METRIC_DEFINITIONS,
+  ...REALTIME_METRIC_DEFINITIONS,
   ...RETENTION_METRIC_DEFINITIONS,
   ...ROOMMATE_SEARCH_METRIC_DEFINITIONS,
   ...SEASON_METRIC_DEFINITIONS,

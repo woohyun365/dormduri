@@ -1,18 +1,18 @@
-import { readChatRealtimeProxyProfile } from './chat-realtime.config.js';
-const proxyProfile = readChatRealtimeProxyProfile({
-  CHAT_REALTIME_TRUST_PROXY: 'true',
+import { readRealtimeProxyProfile } from '../realtime-platform.config.js';
+const proxyProfile = readRealtimeProxyProfile({
+  REALTIME_TRUST_PROXY: 'true',
   HTTP_TRUST_PROXY_CIDRS: '10.0.0.2',
 });
 import { describe, expect, it, vi } from 'vitest';
 import {
-  createChatRealtimeAllowRequest,
-  isChatRealtimeRequestOriginAllowed,
-} from './chat-realtime-origin-policy.js';
+  createRealtimeAllowRequest,
+  isRealtimeRequestOriginAllowed,
+} from './realtime-origin-policy.js';
 
-describe('chat realtime origin policy', () => {
+describe('realtime origin policy', () => {
   it('does not admit an untrusted peer through forged forwarding metadata', () => {
     const callback = vi.fn();
-    createChatRealtimeAllowRequest(false, { proxyProfile })(
+    createRealtimeAllowRequest(false, { proxyProfile })(
       {
         headers: {
           origin: 'https://evil.example',
@@ -28,7 +28,7 @@ describe('chat realtime origin policy', () => {
   });
   it('allowlist origin과 정확히 일치하는 browser request만 허용한다', () => {
     expect(
-      isChatRealtimeRequestOriginAllowed({
+      isRealtimeRequestOriginAllowed({
         requestOrigin: 'https://dormduri.example.com',
         allowedOrigins: ['https://dormduri.example.com'],
         host: 'api.example.com',
@@ -36,7 +36,7 @@ describe('chat realtime origin policy', () => {
     ).toBe(true);
 
     expect(
-      isChatRealtimeRequestOriginAllowed({
+      isRealtimeRequestOriginAllowed({
         requestOrigin: 'https://evil.example.com',
         allowedOrigins: ['https://dormduri.example.com'],
         host: 'api.example.com',
@@ -46,7 +46,7 @@ describe('chat realtime origin policy', () => {
 
   it('Origin 없는 non-browser/CLI handshake는 ticket auth 이전에 거절한다', () => {
     expect(
-      isChatRealtimeRequestOriginAllowed({
+      isRealtimeRequestOriginAllowed({
         requestOrigin: undefined,
         allowedOrigins: ['https://dormduri.example.com'],
         host: 'api.example.com',
@@ -56,7 +56,7 @@ describe('chat realtime origin policy', () => {
 
   it('allowlist가 없으면 same-origin reverse proxy 요청만 허용한다', () => {
     expect(
-      isChatRealtimeRequestOriginAllowed({
+      isRealtimeRequestOriginAllowed({
         requestOrigin: 'https://dormduri.example.com',
         allowedOrigins: false,
         forwardedHost: 'dormduri.example.com',
@@ -68,7 +68,7 @@ describe('chat realtime origin policy', () => {
     ).toBe(true);
 
     expect(
-      isChatRealtimeRequestOriginAllowed({
+      isRealtimeRequestOriginAllowed({
         requestOrigin: 'https://evil.example.com',
         allowedOrigins: false,
         forwardedHost: 'dormduri.example.com',
@@ -82,13 +82,13 @@ describe('chat realtime origin policy', () => {
 
   it('trust proxy가 꺼져 있으면 forwarded host spoofing으로 same-origin fallback을 통과할 수 없다', () => {
     expect(
-      isChatRealtimeRequestOriginAllowed({
+      isRealtimeRequestOriginAllowed({
         requestOrigin: 'https://dormduri.example.com',
         allowedOrigins: false,
         forwardedHost: 'dormduri.example.com',
         forwardedProto: 'https',
         host: 'internal-api:4000',
-        proxyProfile: readChatRealtimeProxyProfile({}),
+        proxyProfile: readRealtimeProxyProfile({}),
         peerAddress: '10.0.0.2',
       }),
     ).toBe(false);
@@ -96,7 +96,7 @@ describe('chat realtime origin policy', () => {
 
   it('origin 허용 후 allowRequest pre-auth rate limit 초과 시 callback false를 반환한다', () => {
     const preAuthRateLimit = vi.fn(() => false);
-    const allowRequest = createChatRealtimeAllowRequest(['https://dormduri.example.com'], {
+    const allowRequest = createRealtimeAllowRequest(['https://dormduri.example.com'], {
       preAuthRateLimit,
     });
     const callback = vi.fn();
@@ -115,7 +115,7 @@ describe('chat realtime origin policy', () => {
   });
 
   it('Socket.IO allowRequest callback은 origin policy 결과를 반환한다', () => {
-    const allowRequest = createChatRealtimeAllowRequest(['https://dormduri.example.com']);
+    const allowRequest = createRealtimeAllowRequest(['https://dormduri.example.com']);
     const callback = vi.fn();
 
     allowRequest(
@@ -144,7 +144,7 @@ describe('same-origin provenance pairs', () => {
     { forwardedHost: 'evil@api.example', forwardedProto: 'https' },
   ])('rejects partial/malformed pair %j without mixing provenance', (headers) => {
     expect(
-      isChatRealtimeRequestOriginAllowed({
+      isRealtimeRequestOriginAllowed({
         ...headers,
         requestOrigin: 'https://api.example',
         host: 'api.example',
@@ -155,7 +155,7 @@ describe('same-origin provenance pairs', () => {
       }),
     ).toBe(false);
     expect(
-      isChatRealtimeRequestOriginAllowed({
+      isRealtimeRequestOriginAllowed({
         ...headers,
         requestOrigin: 'http://api.example',
         host: 'api.example',
@@ -169,7 +169,7 @@ describe('same-origin provenance pairs', () => {
   it('rejects duplicate forwarding spellings before spending the pre-auth budget', () => {
     const preAuthRateLimit = vi.fn(() => true);
     const callback = vi.fn();
-    createChatRealtimeAllowRequest(false, { proxyProfile, preAuthRateLimit })(
+    createRealtimeAllowRequest(false, { proxyProfile, preAuthRateLimit })(
       {
         headers: {
           host: 'internal',
@@ -185,6 +185,37 @@ describe('same-origin provenance pairs', () => {
     expect(callback).toHaveBeenCalledWith(null, false);
     expect(preAuthRateLimit).not.toHaveBeenCalled();
   });
+  it('reports an Origin rejection once without spending the pre-auth budget', () => {
+    const preAuthRateLimit = vi.fn(() => true);
+    const onOriginRejected = vi.fn();
+    const allowRequest = createRealtimeAllowRequest(['https://dormduri.example.com'], {
+      preAuthRateLimit,
+      onOriginRejected,
+    });
+    const callback = vi.fn();
+
+    allowRequest(
+      {
+        headers: { origin: 'https://evil.example', host: 'api.example' },
+        socket: { remoteAddress: '10.0.0.99' },
+      } as never,
+      callback,
+    );
+    expect(callback).toHaveBeenLastCalledWith(null, false);
+    expect(onOriginRejected).toHaveBeenCalledTimes(1);
+    expect(preAuthRateLimit).not.toHaveBeenCalled();
+
+    allowRequest(
+      {
+        headers: { origin: 'https://dormduri.example.com', host: 'api.example' },
+        socket: { remoteAddress: '10.0.0.99' },
+      } as never,
+      callback,
+    );
+    expect(callback).toHaveBeenLastCalledWith(null, true);
+    expect(onOriginRejected).toHaveBeenCalledTimes(1);
+    expect(preAuthRateLimit).toHaveBeenCalledTimes(1);
+  });
   it.each([
     'null',
     'file:///etc/passwd',
@@ -193,7 +224,7 @@ describe('same-origin provenance pairs', () => {
     'https://a@api.example',
   ])('rejects invalid Origin %s', (requestOrigin) => {
     expect(
-      isChatRealtimeRequestOriginAllowed({
+      isRealtimeRequestOriginAllowed({
         requestOrigin,
         allowedOrigins: false,
         host: 'api.example',

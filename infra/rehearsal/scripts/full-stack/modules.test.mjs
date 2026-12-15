@@ -260,7 +260,7 @@ test('legacy runtime file disables forwarding trust without changing its DB URLs
     const source = readFileSync(runtimeEnvPath, 'utf8');
     assert.match(source, /^HTTP_TRUST_PROXY_HOPS=0$/mu);
     assert.match(source, /^HTTP_TRUST_PROXY_CIDRS=$/mu);
-    assert.match(source, /^CHAT_REALTIME_TRUST_PROXY=false$/mu);
+    assert.match(source, /^REALTIME_TRUST_PROXY=false$/mu);
     assert.ok(source.includes(`DATABASE_URL=${urls.container.runtime}`));
     assert.ok(source.includes(`MIGRATION_DATABASE_URL=${urls.container.migration}`));
   } finally {

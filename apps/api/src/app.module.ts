@@ -22,6 +22,7 @@ import { API_CONFIG_MODULE_OPTIONS } from './config/composition/api-config.regis
 import { DatabaseTableStatsModule } from './platform/database/database-table-stats.module.js';
 import { ObservabilityModule } from './platform/observability/observability.module.js';
 import { NoticesModule } from './notices/notices.module.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { NoticesModule } from './notices/notices.module.js';
     ScheduleModule.forRoot(),
     ObservabilityModule,
     DatabaseTableStatsModule,
+    RealtimeModule,
     AuthModule,
     ChatModule,
     DormitoriesModule,

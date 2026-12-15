@@ -1,4 +1,4 @@
-import { readChatRealtimeProxyProfile } from './chat-realtime.config.js';
+import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
 import { describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { ChatRealtimeDispatcherService } from './chat-realtime-dispatcher.service.js';
@@ -56,10 +56,9 @@ function createDispatcher(input: {
         })
       : vi.fn(() => undefined),
   };
-  const metrics = new ChatRealtimeMetricsService();
+  const metrics = new RealtimeMetricsService();
+  const chatMetrics = new ChatRealtimeMetricsService();
   const settings = {
-    allowedOrigins: false as const,
-    proxyProfile: readChatRealtimeProxyProfile({}),
     dispatcherEnabled: input.dispatcherEnabled ?? false,
     dispatcherIntervalMs: 1_000,
     dispatcherBatchSize: 50,
@@ -76,11 +75,6 @@ function createDispatcher(input: {
     ticketUserWindowMs: 60_000,
     ticketIpLimit: 60,
     ticketIpWindowMs: 60_000,
-    wsConnectIpLimit: 30,
-    wsConnectIpWindowMs: 60_000,
-    wsConnectUserLimit: 10,
-    wsConnectUserWindowMs: 60_000,
-    wsConcurrentUserLimit: 5,
     wsSubscribeSocketLimit: 60,
     wsSubscribeSocketWindowMs: 60_000,
     wsSubscribeFailureLimit: 10,
@@ -91,10 +85,12 @@ function createDispatcher(input: {
     prisma,
     publisher,
     metrics,
+    chatMetrics,
     dispatcher: new ChatRealtimeDispatcherService(
       prisma as never,
       publisher as never,
       metrics,
+      chatMetrics,
       settings,
       input.backgroundJobMetrics as never,
     ),
@@ -133,7 +129,7 @@ describe('ChatRealtimeDispatcherService', () => {
     async (failurePoint) => {
       vi.useFakeTimers();
       const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-      const { dispatcher, prisma, publisher, metrics } = createDispatcher({
+      const { dispatcher, prisma, publisher, metrics, chatMetrics } = createDispatcher({
         dispatcherEnabled: true,
       });
       const error = new Error(`${failurePoint} unavailable`);
@@ -155,7 +151,7 @@ describe('ChatRealtimeDispatcherService', () => {
         expect(publisher.publishOutboxEvent).toHaveBeenCalledOnce();
         expect(prisma.chatRealtimeOutboxEvent.update).toHaveBeenCalledOnce();
         expect(metrics.snapshot().dispatchers.chat.totalPublished).toBe(1);
-        expect(metrics.snapshot().outboxPrune.totalFailures).toBe(0);
+        expect(chatMetrics.snapshot().outboxPrune.totalFailures).toBe(0);
         expect(warn).toHaveBeenCalledOnce();
       } finally {
         dispatcher.onModuleDestroy();
@@ -309,7 +305,8 @@ describe('ChatRealtimeDispatcherService', () => {
         update: vi.fn().mockResolvedValue({ id: 'event-1' }),
       },
     };
-    const metrics = new ChatRealtimeMetricsService();
+    const metrics = new RealtimeMetricsService();
+    const chatMetrics = new ChatRealtimeMetricsService();
     let dispatcher: ChatRealtimeDispatcherService | null = null;
     let nestedDispatch: Promise<unknown> | null = null;
     const publisher = {
@@ -322,8 +319,6 @@ describe('ChatRealtimeDispatcherService', () => {
       }),
     };
     const settings = {
-      allowedOrigins: false as const,
-      proxyProfile: readChatRealtimeProxyProfile({}),
       dispatcherEnabled: false,
       dispatcherIntervalMs: 1_000,
       dispatcherBatchSize: 50,
@@ -340,11 +335,6 @@ describe('ChatRealtimeDispatcherService', () => {
       ticketUserWindowMs: 60_000,
       ticketIpLimit: 60,
       ticketIpWindowMs: 60_000,
-      wsConnectIpLimit: 30,
-      wsConnectIpWindowMs: 60_000,
-      wsConnectUserLimit: 10,
-      wsConnectUserWindowMs: 60_000,
-      wsConcurrentUserLimit: 5,
       wsSubscribeSocketLimit: 60,
       wsSubscribeSocketWindowMs: 60_000,
       wsSubscribeFailureLimit: 10,
@@ -354,6 +344,7 @@ describe('ChatRealtimeDispatcherService', () => {
       prisma as never,
       publisher as never,
       metrics,
+      chatMetrics,
       settings,
     );
 
@@ -425,7 +416,7 @@ describe('ChatRealtimeDispatcherService', () => {
   });
 
   it('replay window prune은 dispatcher가 주기적으로 호출하고 너무 잦은 delete를 피한다', async () => {
-    const { dispatcher, prisma, metrics } = createDispatcher({
+    const { dispatcher, prisma, chatMetrics } = createDispatcher({
       queryRows: [[], [{ deletedCount: 2 }], []],
     });
 
@@ -443,7 +434,7 @@ describe('ChatRealtimeDispatcherService', () => {
     });
 
     expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(3);
-    expect(metrics.snapshot().outboxPrune).toMatchObject({
+    expect(chatMetrics.snapshot().outboxPrune).toMatchObject({
       totalDeleted: 2,
       lastDeletedCount: 2,
       lastPrunedAt: now.toISOString(),
@@ -453,7 +444,7 @@ describe('ChatRealtimeDispatcherService', () => {
 
   it('replay window prune 실패는 dispatch 결과를 깨지 않고 no-PII failure metric으로 남긴다', async () => {
     const loggerSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { dispatcher, prisma, metrics } = createDispatcher({
+    const { dispatcher, prisma, chatMetrics } = createDispatcher({
       queryRows: [[]],
     });
     prisma.$queryRawTyped.mockRejectedValueOnce(new Error('delete failed: 원문 body 노출 금지'));
@@ -466,7 +457,7 @@ describe('ChatRealtimeDispatcherService', () => {
     });
 
     try {
-      expect(metrics.snapshot().outboxPrune).toMatchObject({
+      expect(chatMetrics.snapshot().outboxPrune).toMatchObject({
         totalDeleted: 0,
         totalFailures: 1,
         lastDeletedCount: 0,

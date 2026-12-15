@@ -177,8 +177,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'report list cursor decodes an ISO receivedAt timestamp string for pagination only.',
   }),
   entry({
-    path: 'src/chat/realtime/chat-realtime-allow-request-limiter.ts',
-    owner: 'chat/realtime',
+    path: 'src/realtime/transport/realtime-allow-request-limiter.ts',
+    owner: 'realtime',
     category: 'cache-ttl',
     rationale:
       'in-memory realtime allow limiter uses a monotonic-ish process clock for local rate limiting only.',
@@ -197,6 +197,12 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'in-memory realtime rate limiter uses process time for local throttling only.',
   }),
   entry({
+    path: 'src/realtime/connection/realtime-connection-limiter.service.ts',
+    owner: 'realtime',
+    category: 'cache-ttl',
+    rationale: 'in-memory realtime connection limiter uses process time for local throttling only.',
+  }),
+  entry({
     path: 'src/chat/realtime/chat-realtime-ticket.service.ts',
     owner: 'chat/realtime',
     category: 'date-arithmetic',
@@ -204,8 +210,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'realtime ticket TTL is derived from an injectable now and is covered by ticket contract tests.',
   }),
   entry({
-    path: 'src/chat/realtime/chat-realtime.metrics.ts',
-    owner: 'chat/realtime',
+    path: 'src/realtime/observability/realtime.metrics.ts',
+    owner: 'realtime',
     category: 'response-timestamp',
     rationale:
       'metrics last-failure timestamp is an operational response/telemetry value, not domain state.',

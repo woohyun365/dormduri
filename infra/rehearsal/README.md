@@ -145,7 +145,7 @@ latency/capacity evidence가 아니며 실제 production DB에 이 명령을 실
 ## Forwarded-client identity 검증 경계
 
 기존 DB-backed full-stack은 **no-forwarding-trust functional fixture**다. 생성 runtime 입력은
-`HTTP_TRUST_PROXY_HOPS=0`, 빈 `HTTP_TRUST_PROXY_CIDRS`, `CHAT_REALTIME_TRUST_PROXY=false`를 사용한다.
+`HTTP_TRUST_PROXY_HOPS=0`, 빈 `HTTP_TRUST_PROXY_CIDRS`, `REALTIME_TRUST_PROXY=false`를 사용한다.
 기존 PostgreSQL/DB role, workload, resource budget, direct loopback Web smoke, observability network와
 `WEB_REHEARSAL_API_URL=http://nginx`는 이 local functional fixture의 계약으로 유지한다. 여기서 통과한
 시나리오는 distinct client IP abuse/capacity나 production ingress trust의 증거가 아니다.
