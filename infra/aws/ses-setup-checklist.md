@@ -155,6 +155,8 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts \
 | bounce           | Bounce 1                 | SNS 구독 email                                                            |
 | complaint        | Delivery 1 + Complaint 1 | Complaint는 SNS 구독 email, Delivery는 구성 세트 CloudWatch Delivery 지표 |
 
+합성 계정(배포 smoke·cron 점검·Owner 점검)의 메일 주소도 simulator `success` 주소(`success+<label>@simulator.amazonses.com`)라 배포 smoke의 비밀번호 변경 알림은 배포마다 위 success 행처럼 Delivery 1로 보인다([합성 계정 runbook](../release/runbooks/components/auth/synthetic-accounts.md)).
+
 Simulator 발송도 일반 발송과 같은 단가로 청구되고, 일일 발송 한도(sending quota)에는 세지 않는다. 초당 최대 발송률에는 묶인다. Simulator는 bounce 주소를 suppression list에 넣지 않고, bounce·complaint 비율과 reputation 지표에도 반영하지 않는다. Reject는 simulator 주소가 없다.
 
 6. 실제 받는 메일함 시험은 simulator로 확인한 뒤 한다. 가입·로그인을 열기 전 Owner 확인은 Owner 학교 메일로 세 종류를 보낸다: `pnpm --dir apps/api auth:ses:smoke -- --kind all --recipient <Owner 주소>`. 받은편지함 도착, 스팸함 여부, 표시(코드 카드, 누르는 link 없음, 미리보기 줄에 코드 없음)를 보고, 받은 메일 header의 SPF·DKIM·DMARC 결과를 본다. 주소는 기록하지 않는다. Sandbox에서는 그 받는 주소를 SES email identity로 만들고 확인 메일의 link로 확인한 뒤 보낸다. 시험이 끝나면 그 email identity를 지운다. 남겨 두면 그 주소를 From으로 쓸 수 있다.

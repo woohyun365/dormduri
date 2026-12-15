@@ -115,7 +115,7 @@ for (const [profileName, expectation] of Object.entries({
   }
 }
 
-// The bundle render enables the migrate profile so the one-off service is checked too.
+// The bundle render enables the migrate and synthetic-account profiles so the one-off services are checked too.
 function renderUserHost(profileName, profiles = []) {
   const result = spawnSync(
     'docker',
@@ -133,8 +133,12 @@ function renderUserHost(profileName, profiles = []) {
 }
 const userHost = renderUserHost('user-host');
 // 묶음 profile은 관측 설정 image의 판 조각(infra/observability/compose.images.yml)까지 넘기고 관측 단계처럼 observability profile을
-// 켠다(API document 관측 단계의 compose 인자와 같다).
-const userHostBundle = renderUserHost('user-host-bundle', ['migrate', 'observability']);
+// 켠다(API document 관측 단계의 compose 인자와 같다). 합성 계정 one-off(synthetic-account profile)도 같이 켜 묶음 검사가 본다.
+const userHostBundle = renderUserHost('user-host-bundle', [
+  'migrate',
+  'observability',
+  'synthetic-account',
+]);
 const userHostRehearsal = renderUserHost('user-host-rehearsal');
 if (userHost) {
   for (const problem of checkUserHostCompose(userHost)) failures.push(`user-host: ${problem}`);
@@ -190,6 +194,33 @@ for (const profiles of [[], ['migrate']]) {
     failures.push(`${label}: services ${names.join(', ')} are not ${expected.join(', ')}`);
   for (const name of Object.keys(OBSERVABILITY_SERVICES))
     if (names.includes(name)) failures.push(`${label}: ${name} runs without the image pins`);
+}
+// 합성 계정 document(infra/user-host/api/ssm/synthetic-account.sh)는 판 조각 없이 API 조각 하나와 synthetic-account profile만
+// 넘긴다. 그 모양이 web 조각 없이 render되고 관측 service 없이 api와 그 one-off만 남는지 본다.
+{
+  const label = 'user-host API fragment alone (--profile synthetic-account)';
+  const result = spawnSync(
+    'docker',
+    [
+      'compose',
+      '-p',
+      'dormduri-web',
+      '-f',
+      'infra/user-host/api/compose.yml',
+      '--profile',
+      'synthetic-account',
+      'config',
+      '--format',
+      'json',
+    ],
+    { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...userHostEnvironment } },
+  );
+  if (result.status !== 0) failures.push(`${label}: ${(result.stderr || result.stdout).trim()}`);
+  else {
+    const names = Object.keys(JSON.parse(result.stdout).services ?? {}).sort();
+    if (JSON.stringify(names) !== JSON.stringify(['api', 'synthetic-account']))
+      failures.push(`${label}: services ${names.join(', ')} are not api, synthetic-account`);
+  }
 }
 for (const problem of transitSubnetProblems(
   readFileSync(resolve(repoRoot, 'infra/user-host/ssm/lib.sh'), 'utf8'),

@@ -58,6 +58,26 @@ groups:
           summary: 인증 메일 전달 실패가 10분 기준치를 초과했습니다.
           runbook: docs/runbooks/auth-session.md#auth-mail-delivery
 
+      # 적은 발송량 공백(auth e2e verification D-AEV6, Owner V-PR2-Q2): 1시간 안 terminal 실패·unknown이 1건이라도 있으면 울린다.
+      # 실패 outcome counter는 첫 실패 때 처음 생기므로(미리 0으로 두지 않음) increase만으로는 창 안에 새로 생긴 series의 첫 값을
+      # 세지 못한다. 그래서 1시간 전에 없던 series의 지금 값도 센다(배포로 container가 바뀐 뒤 첫 실패 포함).
+      - alert: AuthMailFailureObserved
+        expr: |
+          sum(increase(api_auth_mail_dispatch_total{outcome=~"failed|unknown"}[1h])) >= 1
+          or
+          sum(
+            api_auth_mail_dispatch_total{outcome=~"failed|unknown"}
+            unless
+            api_auth_mail_dispatch_total{outcome=~"failed|unknown"} offset 1h
+          ) >= 1
+        for: 0m
+        labels:
+          severity: warning
+          service: api
+        annotations:
+          summary: 인증 메일 전달 실패·unknown이 1시간 안에 1건 이상 있었습니다.
+          runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+
       - alert: AuthMailOutboxLagHigh
         expr: api_auth_mail_outbox_lag_seconds > 60
         for: 2m

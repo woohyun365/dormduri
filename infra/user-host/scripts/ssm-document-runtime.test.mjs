@@ -10,7 +10,9 @@ import {
   judgeApiGuardOutput,
   judgeDeployPathOutput,
   judgeGuardOutput,
+  judgeSyntheticAccountOutput,
   parseCaseLines,
+  SYNTHETIC_ACCOUNT_CASES,
 } from './ssm-document-runtime.mjs';
 
 // The harness prints `case=<name> <key>=<value> ... out=<last RESULT line>`; a RESULT line from `say` starts with a UTC time.
@@ -51,6 +53,7 @@ test('each judgment accepts the expected exit codes, RESULT lines and host state
     [judgeDeployPathOutput, DEPLOY_PATH_CASES],
     [judgeApiGuardOutput, API_GUARD_CASES],
     [judgeApiDeployPathOutput, API_DEPLOY_PATH_CASES],
+    [judgeSyntheticAccountOutput, SYNTHETIC_ACCOUNT_CASES],
   ]) {
     assert.deepEqual(judge(passingOutput(cases)), []);
   }
@@ -174,5 +177,36 @@ test('the API deploy path judgment fails closed on a rollout after a failed step
       (out) => out.replace('found=no', 'found=yes'),
       /secret-values-stay-off-output: found yes != no/u,
     ],
+  ]);
+});
+
+test('the synthetic account judgment fails closed on a one-off before a guard, a lost refusal reason or a leaked address', () => {
+  assertCaught(judgeSyntheticAccountOutput, passingOutput(SYNTHETIC_ACCOUNT_CASES), [
+    [
+      (out) => out.replace(/(case=hash-newline .*?)docker=no/u, '$1docker=yes'),
+      /hash-newline: docker yes != no/u,
+    ],
+    [
+      (out) => out.replace(/(case=no-current .*?)docker=no/u, '$1docker=yes'),
+      /no-current: docker yes != no/u,
+    ],
+    [
+      (out) => out.replace(/(case=reset .*?)args=reset/u, '$1args=other'),
+      /reset: args other != reset/u,
+    ],
+    [
+      (out) => out.replace(/(case=created .*?)event=yes/u, '$1event=no'),
+      /created: event no != yes/u,
+    ],
+    [
+      (out) => out.replace('reason=refused-EMAIL_TAKEN', 'reason=refused-unknown'),
+      /refused: .* does not start with/u,
+    ],
+    [
+      (out) => out.replace('case=app-input exit=64', 'case=app-input exit=1'),
+      /app-input: exit 1 != 64/u,
+    ],
+    [(out) => out.replace('email=no', 'email=yes'), /synthetic-leak: email yes != no/u],
+    [(out) => out.replace(/^case=locked.*$/mu, ''), /locked: no result/u],
   ]);
 });

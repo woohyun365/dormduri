@@ -10,6 +10,7 @@ import {
   API_DOCUMENT_PATH,
   buildApiDocument,
   buildDocument,
+  buildSyntheticAccountDocument,
   DIGEST_PATTERN,
   DOCUMENT_NAME,
   DOCUMENT_PATH,
@@ -17,8 +18,15 @@ import {
   externalImageReferences,
   readApiSources,
   readSources,
+  readSyntheticAccountSources,
   sha256,
   stripCommentLines,
+  SYNTHETIC_ACCOUNT_ACTIONS,
+  SYNTHETIC_ACCOUNT_DOCUMENT_NAME,
+  SYNTHETIC_ACCOUNT_DOCUMENT_PATH,
+  SYNTHETIC_ACCOUNT_EMAIL_PATTERN,
+  SYNTHETIC_ACCOUNT_HASH_PATTERN,
+  SYNTHETIC_ACCOUNT_SLOTS,
 } from './ssm-document.mjs';
 import { PAGE_TITLES, previousTitleFormat } from './ingress-smoke.mjs';
 
@@ -443,4 +451,113 @@ test('stripping comment lines removes only comments from the embedded sources', 
   }
   for (const compose of [webSources.compose, apiSources.compose])
     assert.doesNotMatch(compose, /:\s*[|>][-+0-9]*\s*$/mu, 'no YAML block scalar');
+});
+
+// 합성 계정 one-off document(auth e2e verification D-AEV5): Owner가 보내는 document이고 비밀번호 원문을 받지 않는다.
+const synthetic = load(SYNTHETIC_ACCOUNT_DOCUMENT_PATH);
+
+test('the synthetic account document is the generator output and takes only the action, slot, address and hash', () => {
+  assert.equal(SYNTHETIC_ACCOUNT_DOCUMENT_NAME, 'dormduri-api-synthetic-account');
+  assert.equal(
+    synthetic.committed,
+    buildSyntheticAccountDocument(readSyntheticAccountSources(repoRoot)),
+  );
+  assert.ok(Buffer.byteLength(synthetic.committed) <= DOCUMENT_SIZE_LIMIT);
+  const { document } = synthetic;
+  assert.equal(document.schemaVersion, '2.2');
+  assert.deepEqual(Object.keys(document.parameters).sort(), [
+    'action',
+    'email',
+    'passwordHash',
+    'slot',
+  ]);
+  for (const parameter of Object.values(document.parameters)) {
+    assert.equal(parameter.type, 'String');
+    assert.equal(parameter.interpolationType, 'ENV_VAR');
+    assert.equal(parameter.default, undefined);
+  }
+  assert.deepEqual(document.parameters.action.allowedValues, ['create', 'reset-password']);
+  assert.deepEqual(SYNTHETIC_ACCOUNT_ACTIONS, ['create', 'reset-password']);
+  assert.deepEqual(document.parameters.slot.allowedValues, [
+    'web-smoke',
+    'api-smoke',
+    'cron',
+    'owner-check',
+    'none',
+  ]);
+  assert.deepEqual(document.parameters.slot.allowedValues, [...SYNTHETIC_ACCOUNT_SLOTS]);
+  assert.equal(document.parameters.email.allowedPattern, SYNTHETIC_ACCOUNT_EMAIL_PATTERN);
+  assert.equal(document.parameters.passwordHash.allowedPattern, SYNTHETIC_ACCOUNT_HASH_PATTERN);
+  assert.equal(document.mainSteps.length, 1);
+  assert.equal(document.mainSteps[0].action, 'aws:runShellScript');
+  assert.deepEqual(document.mainSteps[0].precondition, { StringEquals: ['platformType', 'Linux'] });
+  assert.ok(Number(document.mainSteps[0].inputs.timeoutSeconds) <= 600);
+});
+
+test('the synthetic account patterns admit only a random simulator label and a hash with the current Auth parameters', () => {
+  const email = new RegExp(SYNTHETIC_ACCOUNT_EMAIL_PATTERN, 'u');
+  const label = (length) => `success+${'a1-'.repeat(11).slice(0, length)}@simulator.amazonses.com`;
+  for (const length of [20, 32]) assert.ok(email.test(label(length)), String(length));
+  for (const rejected of [
+    label(19),
+    label(33),
+    'success@simulator.amazonses.com',
+    'success+abcdefghijklmnopqrstu@simulator.amazonses.com.evil',
+    'bounce+abcdefghijklmnopqrstuvwxyz@simulator.amazonses.com',
+    'success+ABCDEFGHIJKLMNOPQRSTUVWXYZ@simulator.amazonses.com',
+    `${label(20)}\nx`,
+  ]) {
+    assert.equal(email.test(rejected), false, rejected);
+  }
+  const hash = new RegExp(SYNTHETIC_ACCOUNT_HASH_PATTERN, 'u');
+  const encoded = (parameters, salt = 22, digest = 43) =>
+    `$argon2id$v=19$${parameters}$${'s'.repeat(salt)}$${'h'.repeat(digest)}`;
+  assert.ok(hash.test(encoded('m=19456,t=2,p=1')));
+  for (const rejected of [
+    encoded('m=65536,t=3,p=4'),
+    encoded('m=19456,t=1,p=1'),
+    encoded('m=19456,t=2,p=1', 21),
+    encoded('m=19456,t=2,p=1', 22, 44),
+    encoded('m=19456,t=2,p=1').replace('argon2id', 'argon2i'),
+    `${encoded('m=19456,t=2,p=1')}\n`,
+    'not-a-hash',
+  ]) {
+    assert.equal(hash.test(rejected), false, rejected);
+  }
+  // 같은 형식을 script도 다시 본다(document를 거치지 않은 실행에서도).
+  const { script } = readSyntheticAccountSources(repoRoot);
+  assert.ok(script.includes(`email_re='${SYNTHETIC_ACCOUNT_EMAIL_PATTERN}'`));
+  assert.ok(script.includes(`hash_re='${SYNTHETIC_ACCOUNT_HASH_PATTERN}'`));
+});
+
+test('the synthetic account script runs only the profiled one-off of the current API record and never prints the address or hash', () => {
+  const { body, lines } = synthetic;
+  assert.ok(body.includes('document_name=dormduri-api-synthetic-account'));
+  assert.match(body, /^document_source=[a-f0-9]{64}$/mu);
+  // 배포 document와 같은 host lock이라 배포 중에는 돌지 않는다.
+  assert.ok(body.includes('exec 9>"${state}/lock"'));
+  assert.ok(firstLine(lines, /flock -n 9/u) < firstLine(lines, /docker compose/u));
+  assert.ok(firstLine(lines, /use_api_record "\$\{api_state\}\/current"/u) > 0);
+  const { script } = readSyntheticAccountSources(repoRoot);
+  const compose = script
+    .split('\n')
+    .filter((line) => !/^\s*#/u.test(line) && /docker /u.test(line));
+  assert.equal(compose.length, 1, compose.join('\n'));
+  for (const option of [
+    '-p "${project}"',
+    '-f "${api_fragment}"',
+    '--profile synthetic-account',
+    'run --rm --no-deps --pull never -T',
+  ]) {
+    assert.ok(compose[0].includes(option), option);
+  }
+  // 주소와 hash는 one-off 인자로만 간다: 표준 출력·host log로 가는 say·echo·fail 줄에 없다.
+  for (const line of lines.filter((text) => /\b(say|echo|printf|fail)\b/u.test(text))) {
+    assert.equal(
+      /\$\{?(email|password_hash|SSM_email|SSM_passwordHash)\b/u.test(line),
+      false,
+      line,
+    );
+  }
+  assert.equal(/set -x|xtrace/u.test(body), false);
 });

@@ -41,6 +41,8 @@ import {
   SCRIPT_PATH,
   SECRET_BUNDLE_PATH,
   SECRET_CONTRACT_PATH,
+  SYNTHETIC_ACCOUNT_DOCUMENT_PATH,
+  SYNTHETIC_ACCOUNT_SCRIPT_PATH,
 } from './ssm-document.mjs';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
@@ -849,6 +851,10 @@ const INPUTS = {
     SECRET_BUNDLE_PATH,
     SECRET_CONTRACT_PATH,
     API_DOCUMENT_PATH,
+    // 합성 계정 one-off document는 Owner가 보내지만 같은 API 기록의 image·조각으로 돌므로 백오피스 첫 owner 등록 document처럼
+    // API 배포 입력 경로 안에 둔다(그 원본·생성본이 바뀌면 API CD가 다시 돈다).
+    SYNTHETIC_ACCOUNT_SCRIPT_PATH,
+    SYNTHETIC_ACCOUNT_DOCUMENT_PATH,
     '.github/workflows/api-cd.yml',
     DEPLOY_WORKFLOW,
     ...expand(localActions(read('.github/workflows/api-cd.yml'))),

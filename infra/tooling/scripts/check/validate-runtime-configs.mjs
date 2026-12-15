@@ -122,9 +122,10 @@ async function validateUserHostIngress() {
   });
 }
 
-// User host SSM document 둘(web 묶음·API 묶음): 허용 밖 입력 거부와 host lock(겹친 실행은 75)이 Docker·AWS에 닿기 전에
+// User host SSM document 셋(web 묶음·API 묶음·합성 계정): 허용 밖 입력 거부와 host lock(겹친 실행은 75)이 Docker·AWS에 닿기 전에
 // 끝나는지, 그리고 가짜 docker·aws(·curl) 위에서 배포·자동 복귀·점검 mode·rollback 대조·옛 기록 채택(web)과 migrate
-// 순서·rollout 전 실패·secret 설치 검사(API)가 exit code와 host 상태로 맞는지. harness image는 web-build-node + python3다.
+// 순서·rollout 전 실패·secret 설치 검사(API)가 exit code와 host 상태로 맞는지. 합성 계정 one-off document는 입력·lock·API 기록
+// 거부와 one-off 결과·누설 없음을 본다. harness image는 web-build-node + python3다.
 function validateUserHostDocument() {
   const image = requiredImage('web-build-node');
   const results = runAllDocumentChecks({ repoRoot, baseImage: image });

@@ -8,8 +8,9 @@ import {
   type ResetSyntheticAccountPasswordInput,
 } from './synthetic-account.commands.js';
 
-// Synthetic account commands for an operations entry point (no HTTP route). The entry point, how it runs on the user
-// host and how the password is entered belong to the auth e2e verification work.
+// Synthetic account commands for an operations entry point (no HTTP route). The entry point is the one-off CLI
+// (synthetic-account.cli.ts) that the user host SSM document dormduri-api-synthetic-account runs; it receives an Argon2id
+// hash made on the Owner PC, never the plain password.
 @Injectable()
 export class SyntheticAccountService {
   constructor(

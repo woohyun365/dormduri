@@ -18,6 +18,7 @@
     "start:dev": "export NODE_ENV=development && pnpm run prisma:generate && nest start --watch",
     "start:debug": "export NODE_ENV=development && pnpm run prisma:generate && nest start --debug --watch",
     "start:prod": "node --import ./dist/instrument.js dist/main.js",
+    "synthetic-account": "node dist/synthetic-account-cli.js",
     "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck",
     "typecheck:product": "pnpm run ci:prepare && pnpm run ci:typecheck:product",
     "typecheck:test": "pnpm run ci:prepare && pnpm run ci:typecheck:test",
