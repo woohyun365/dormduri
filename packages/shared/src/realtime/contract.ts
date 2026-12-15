@@ -24,12 +24,13 @@ export const realtimeTicketResponseSchema = z.strictObject({
 export const realtimeBrowserTicketResponseSchema = z.strictObject({
   ticket: realtimeTicketSchema,
   expiresAt: isoDateTimeStringSchema,
-  socketOrigin: z
-    .url({ protocol: /^https?$/ })
-    .refine(
-      (value) => URL.canParse(value) && new URL(value).origin === value,
-      'socketOrigin is exactly an origin',
-    ),
+  socketOrigin: z.url({ protocol: /^https?$/ }).refine((value) => {
+    try {
+      return new URL(value).origin === value;
+    } catch {
+      return false;
+    }
+  }, 'socketOrigin is exactly an origin'),
 });
 
 /** The Socket.IO handshake `auth` object a client sends. */

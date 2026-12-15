@@ -86,6 +86,25 @@ describe('realtime shared contract', () => {
       );
     });
 
+    it('URL.canParse가 없는 browser에서도 socket origin을 판정한다', () => {
+      const canParse = Object.getOwnPropertyDescriptor(URL, 'canParse');
+      Reflect.deleteProperty(URL, 'canParse');
+      try {
+        for (const [socketOrigin, accepted] of [
+          ['https://dormduri.com', true],
+          ['https://user:secret@dormduri.com', false],
+          ['not a url', false],
+        ] as const) {
+          expect(
+            realtimeBrowserTicketResponseSchema.safeParse({ ticket, expiresAt, socketOrigin })
+              .success,
+          ).toBe(accepted);
+        }
+      } finally {
+        if (canParse) Object.defineProperty(URL, 'canParse', canParse);
+      }
+    });
+
     it('BFF ticket 응답은 session id 같은 여분 key를 거부한다', () => {
       const socketOrigin = 'https://dormduri.com';
       expect(
