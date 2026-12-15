@@ -14,13 +14,15 @@ import { pickAuthMutationResponseBody } from './auth-request-guard';
 
 const ALLOWED_AUTH_METHODS = new Set(['GET', 'POST', 'DELETE']);
 
-// The API guard refuses before the endpoint runs: 401 when the session is gone, 403 for the reconsent gate or a missing
-// capability. Such a refusal is not the endpoint's answer, so its contract does not apply to it.
-const API_GUARD_REFUSAL_STATUSES = new Set([401, 403]);
+// Refusals the API answers before or beside the endpoint's own answer: 401 when the session is gone, 403 for the reconsent
+// gate or a missing capability, and 429 when a request limit is spent, the IP limit of the throttler guard on every route
+// as well as the endpoint's own limits. The answer's contract does not list them all (the IP limit's TOO_MANY_REQUESTS is
+// in none of the enumerated failure codes), so they reach the screen as the refusal they are.
+const PASSED_REFUSAL_STATUSES = new Set([401, 403, 429]);
 
 // The API error filter (apps/api/src/platform/http/api-exception.filter.ts) adds these to every refusal body. They are
-// the filter's envelope, not the endpoint's answer, so a refusal is checked against the answer's contract without them:
-// a 429 then reaches the screen with its code and wait instead of turning into a 502.
+// the filter's envelope, not the endpoint's answer, so any other refusal is checked against the answer's contract without
+// them: one whose code the contract knows then reaches the screen instead of turning into a 502.
 const API_ERROR_ENVELOPE_FIELDS = ['statusCode', 'timestamp', 'path'] as const;
 
 function withoutApiErrorEnvelope(json: Record<string, unknown>): Record<string, unknown> {
@@ -256,12 +258,13 @@ export async function forwardAuthRequest(
 
   if (
     options.responseSchema &&
-    API_GUARD_REFUSAL_STATUSES.has(safeResult.response.status) &&
+    PASSED_REFUSAL_STATUSES.has(safeResult.response.status) &&
     typeof safeResult.json.code === 'string'
   ) {
     // Passed as the refusal it is, before the answer's contract, with only the safe error fields: the screen renews the
-    // session after a 401 and sends a member who owes reconsent to the reconsent screen. A 401 or 403 without a code
-    // did not come from the API guard and still meets the contract check.
+    // session after a 401, sends a member who owes reconsent to the reconsent screen and waits out a 429 (its wait and
+    // Retry-After header go with it). A 401, 403 or 429 without a code did not come from the API and still meets the
+    // contract check.
     const refusal: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(pickAuthMutationResponseBody(safeResult.json))) {
       if (value !== undefined) refusal[field] = value;

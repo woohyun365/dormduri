@@ -12,8 +12,8 @@ import { buildJsonResponse, forwardAuthRequest } from '@/app/api/_bff/auth';
 import type { AuthUpstreamResponseSchema } from '@/app/api/_bff/auth/auth-forward';
 
 // The API error filter (apps/api/src/platform/http/api-exception.filter.ts) adds statusCode, timestamp and path to every
-// refusal body. Those three are the filter's envelope, not the endpoint's answer, so an auth refusal reaches the screen
-// with its own status, code and wait once they are dropped; the answer's contract still decides the rest.
+// refusal body. A request limit (429) with a code passes with its safe error fields and wait whether or not the answer's
+// contract lists its code; any other refusal is checked against the contract without those three envelope fields.
 
 function stubRefusal(
   status: number,
@@ -89,6 +89,71 @@ describe('auth BFF refusals with the API error envelope', () => {
       });
     },
   );
+
+  it('passes the IP limit 429 the answer does not list, with only the safe error fields and its wait', async () => {
+    stubRefusal(
+      429,
+      {
+        success: false,
+        error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.',
+        code: 'TOO_MANY_REQUESTS',
+        ...envelope(429, '/auth/change-password'),
+        accessToken: 'v1.leaked-access-token',
+        retryAfterSeconds: 30,
+      },
+      { 'Retry-After': '30' },
+    );
+
+    const result = await forwardAuthRequest('POST', '/auth/change-password', {}, undefined, {
+      responseSchema: schema(changePasswordResponseSchema),
+    });
+
+    expect(result.failureKind).toBeUndefined();
+    expect(result.response.status).toBe(429);
+    expect(result.response.headers.get('Retry-After')).toBe('30');
+    expect(result.json).toEqual({
+      success: false,
+      error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.',
+      code: 'TOO_MANY_REQUESTS',
+      retryAfterSeconds: 30,
+    });
+  });
+
+  it('still answers 502 for a 429 without a code where the answer needs one', async () => {
+    stubRefusal(429, { success: false, error: '요청이 너무 많습니다.' }, { 'Retry-After': '30' });
+
+    const result = await forwardAuthRequest('POST', '/auth/change-password', {}, undefined, {
+      responseSchema: schema(changePasswordResponseSchema),
+    });
+
+    expect(result.failureKind).toBe('invalid-response');
+    expect(result.response.status).toBe(502);
+  });
+
+  it('passes another refusal whose code the answer knows, without the envelope', async () => {
+    stubRefusal(400, {
+      success: false,
+      error: '인증 코드가 올바르지 않습니다.',
+      code: 'AUTH_VERIFICATION_CODE_INVALID',
+      userActionable: true,
+      fieldErrors: { code: '인증 코드가 올바르지 않습니다.' },
+      ...envelope(400, '/auth/verify-email-code'),
+    });
+
+    const result = await forwardAuthRequest('POST', '/auth/verify-email-code', {}, undefined, {
+      responseSchema: schema(verifySignupCodeTransportResponseSchema),
+    });
+
+    expect(result.failureKind).toBeUndefined();
+    expect(result.response.status).toBe(400);
+    expect(result.json).toEqual({
+      success: false,
+      error: '인증 코드가 올바르지 않습니다.',
+      code: 'AUTH_VERIFICATION_CODE_INVALID',
+      userActionable: true,
+      fieldErrors: { code: '인증 코드가 올바르지 않습니다.' },
+    });
+  });
 
   it('still answers 502 for a 401 without a code where the answer needs one, as for one without the envelope', async () => {
     stubRefusal(401, {
