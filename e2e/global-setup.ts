@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { startBackofficeApi, type BackofficeApi } from '@backoffice-web/e2e/support/api-server';
 import { createCrossAppDatabase } from './support/database';
 import { BACKOFFICE_API_PORT, BACKOFFICE_OWNER, USER_API_PORT } from './support/ports';
@@ -11,6 +14,10 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   await assertPortFree(USER_API_PORT);
   await assertPortFree(BACKOFFICE_API_PORT);
   const database = await createCrossAppDatabase();
+  // The user API output of this run, where the stub mail sender writes the codes (support/stub-mail.ts). It stays out of
+  // test-results and the report, which CI uploads.
+  const logDir = mkdtempSync(join(tmpdir(), 'dormduri-e2e-'));
+  const stubLog = join(logDir, 'user-api.log');
   let userApi: UserApi | undefined;
   let backofficeApi: BackofficeApi | undefined;
   const teardown = async () => {
@@ -18,11 +25,12 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       await backofficeApi?.stop();
       await userApi?.stop();
     } finally {
+      rmSync(logDir, { recursive: true, force: true });
       await database.drop();
     }
   };
   try {
-    userApi = await startUserApi(database.ownerUrl, { port: USER_API_PORT });
+    userApi = await startUserApi(database.ownerUrl, { port: USER_API_PORT, logPath: stubLog });
     backofficeApi = await startBackofficeApi(database, {
       port: BACKOFFICE_API_PORT,
       owner: BACKOFFICE_OWNER,
@@ -35,5 +43,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // within 15 minutes.
   process.env.HOME_E2E_DATABASE_URL = database.ownerPgUrl;
   process.env.BACKOFFICE_E2E_BOOTSTRAP_CODE = backofficeApi.bootstrapCode;
+  process.env.AUTH_E2E_STUB_MAIL_LOG = stubLog;
   return teardown;
 }
