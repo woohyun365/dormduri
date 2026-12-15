@@ -7,8 +7,8 @@ import { NewPasswordStep } from '../components/passwordReset/NewPasswordStep';
 import { PasswordResetCompleteStep } from '../components/passwordReset/PasswordResetCompleteStep';
 import { PasswordResetEmailStep } from '../components/passwordReset/PasswordResetEmailStep';
 import { PasswordResetFrame } from '../components/passwordReset/PasswordResetFrame';
-import { initialEmailCodeState } from '../model/emailCode';
-import { emailCodeCopy } from '../model/emailCodeCopy';
+import { initialEmailCodeState } from '@/screens/ui/model/emailCode';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 
 // The password reset steps in frame H in the states their controller draws
 // (src/auth/flows/password-reset/PasswordResetPageClient.tsx), in step order: each step's main state first, then its

@@ -17,7 +17,8 @@ import { withSessionRenewal } from './session-renewal';
 type Body = Record<string, unknown> & { retryAfterSeconds?: number };
 
 // The account screens' calls through the BFF (/api/auth/*): the device list, ending another device or every other
-// device, the password change, leaving the service. Each answers the data or the refusal's status and code; the
+// device, the password change with the current password or with a code mailed to the account's address, leaving the
+// service. Each answers the data or the refusal's status and code; the
 // screen's model says what a refusal means there (a session that ended, the reconsent gate, a field to fix). A 401 is
 // asked of the session check once first, as the access cookie may only have expired (./session-renewal.ts).
 export const accountApi = {
@@ -64,6 +65,52 @@ export const accountApi = {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ currentPassword, newPassword }),
+        },
+      );
+      if (status >= 400 || data.success !== true) {
+        return refusalOf(status, data, retryAfterSeconds);
+      }
+      return { ok: true, data: null };
+    }),
+
+  // The email-code change (AU-R157): a code to the account's own address, its check, then the new password. The change
+  // grant the check gives stays in the BFF's cookie, so none of these answers carries it.
+  sendChangePasswordCode: (): Promise<AccountResult<null>> =>
+    withSessionRenewal(async () => {
+      const { status, data, retryAfterSeconds } = await requestJson<Body>(
+        '/api/auth/send-change-password-code',
+        { method: 'POST' },
+      );
+      if (status >= 400 || data.success !== true) {
+        return refusalOf(status, data, retryAfterSeconds);
+      }
+      return { ok: true, data: null };
+    }),
+
+  verifyChangePasswordCode: (code: string): Promise<AccountResult<null>> =>
+    withSessionRenewal(async () => {
+      const { status, data, retryAfterSeconds } = await requestJson<Body>(
+        '/api/auth/verify-change-password-code',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code }),
+        },
+      );
+      if (status >= 400 || data.success !== true) {
+        return refusalOf(status, data, retryAfterSeconds);
+      }
+      return { ok: true, data: null };
+    }),
+
+  changePasswordWithEmailCode: (newPassword: string): Promise<AccountResult<null>> =>
+    withSessionRenewal(async () => {
+      const { status, data, retryAfterSeconds } = await requestJson<Body>(
+        '/api/auth/change-password/email-code',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ newPassword }),
         },
       );
       if (status >= 400 || data.success !== true) {

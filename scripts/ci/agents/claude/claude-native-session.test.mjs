@@ -199,6 +199,24 @@ for (const patch of [
       false,
     );
   });
+// A host sentinel in modelsUsed is not a model the child ran on (#1259); a real model must remain.
+test('completion reads modelsUsed without host sentinels', (t) => {
+  for (const [modelsUsed, valid] of [
+    [['<synthetic>', 'EXPECTED'], true],
+    [['<synthetic>'], false],
+    [['<synthetic>', 'claude-opus-4-6'], false],
+  ]) {
+    const f = setup(t);
+    handle(f);
+    const used = modelsUsed.map((m) => (m === 'EXPECTED' ? f.options.expectedResolvedModel : m));
+    finish(f, { modelsUsed: used });
+    assert.equal(
+      completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root }).observation.valid,
+      valid,
+      JSON.stringify(used),
+    );
+  }
+});
 test('posttool without healthy pretool cannot complete', (t) => {
   const f = setup(t);
   finish(f);
@@ -3224,8 +3242,13 @@ test('complete names the stopped-task settlement failure instead of hiding it', 
   );
   const result = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
   assert.ok(result.errors.includes('no-completion-observation'), result.errors.join());
+  // The refusal names the expected and the unexpected model with row counts (#1259).
   assert.ok(
-    result.errors.includes('stopped-task-settlement-failed: transcript model mismatch'),
+    result.errors.some((e) =>
+      /^stopped-task-settlement-failed: transcript model mismatch: expected claude-haiku[^;]*; model rows [1-9]\d*, unexpected claude-sonnet[^×;]*×[1-9]\d*; harness rows 0$/u.test(
+        e,
+      ),
+    ),
     result.errors.join(),
   );
 });

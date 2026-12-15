@@ -8,7 +8,7 @@ import { FormColumn, formStack } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { signupCredentialsCopy, signupEmailCopy } from '../../model/signupCopy';
 import type { SignupNicknameValidationState } from '../../model/signupNicknameValidation';
-import { AuthValue } from '../AuthValue';
+import { AuthValue } from '@/screens/ui/form/AuthValue';
 import { useArrivalTitle, useFocusRequest } from '@/screens/ui/form/focus';
 import { PreviousStep, SignupStepBar } from './SignupFrame';
 

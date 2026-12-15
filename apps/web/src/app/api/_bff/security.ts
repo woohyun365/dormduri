@@ -5,6 +5,7 @@ const SENSITIVE_BODY_KEY_PARTS = [
   'accesstoken',
   'renewaltoken',
   'authorization',
+  'changepasswordgrant',
   'cookie',
   'resetgrant',
   'secret',
