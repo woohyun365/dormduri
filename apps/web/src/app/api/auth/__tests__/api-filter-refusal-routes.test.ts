@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, type NextResponse } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
 import { POST as changePasswordWithEmailCode } from '../change-password/email-code/route';
@@ -51,7 +51,7 @@ function post(path: string, body: unknown, cookie?: string) {
 
 type AuthRoute = {
   apiPath: string;
-  send: () => Promise<Response>;
+  send: () => Promise<NextResponse>;
   // The renewal route answers the browser without retryAfterSeconds; its wait goes in the Retry-After header only.
   bodyKeepsWait?: false;
 };
@@ -228,30 +228,31 @@ describe('auth BFF routes with the API error filter refusals', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(PASSED_REFUSALS)(
-    '%s passes %o with its status, code, error and wait',
-    async (routeName, refusal) => {
-      const route = ROUTES[routeName]!;
-      stubApiFilterRefusal(route.apiPath, refusal);
+  it.each(
+    PASSED_REFUSALS.map(
+      ([name, refusal]) => [name, `${refusal.status} ${refusal.code}`, refusal] as const,
+    ),
+  )('%s passes %s with its status, code, error and wait', async (routeName, _label, refusal) => {
+    const route = ROUTES[routeName]!;
+    stubApiFilterRefusal(route.apiPath, refusal);
 
-      const response = await route.send();
+    const response = await route.send();
 
-      expect(response.status).toBe(refusal.status);
-      expect(response.headers.get('Cache-Control')).toBe('no-store');
-      expect(response.headers.get('Retry-After')).toBe(
-        refusal.wait !== undefined ? String(refusal.wait) : null,
-      );
-      await expect(response.json()).resolves.toEqual({
-        success: false,
-        error: refusal.error,
-        code: refusal.code,
-        ...(refusal.wait !== undefined && route.bodyKeepsWait !== false
-          ? { retryAfterSeconds: refusal.wait }
-          : {}),
-      });
-      expect(response.cookies.get('auth-token')?.value).toBeFalsy();
-    },
-  );
+    expect(response.status).toBe(refusal.status);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Retry-After')).toBe(
+      refusal.wait !== undefined ? String(refusal.wait) : null,
+    );
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      error: refusal.error,
+      code: refusal.code,
+      ...(refusal.wait !== undefined && route.bodyKeepsWait !== false
+        ? { retryAfterSeconds: refusal.wait }
+        : {}),
+    });
+    expect(response.cookies.get('auth-token')?.value).toBeFalsy();
+  });
 
   it.each(['change-password', 'change-password/email-code', 'login', 'signup'])(
     '%s keeps the wait of the password hash delay',
