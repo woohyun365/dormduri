@@ -78,10 +78,12 @@
 [legal basis](../policies/legal-basis.md) `LB-R2`가 소유한다.
 
 1. 통지를 받는다. Sentry 하위 처리자 변경 email(30일 전)과 AWS 하위 처리자 쪽 갱신 email(새 하위 처리자 30일 전)은 운영
-   메일함으로 온다. Sentry·Cloudflare 하위 처리자 목록은 구독하지 않고 월 점검 때 목록 페이지를 직접 연다.
+   메일함으로 온다. Sentry·Cloudflare 하위 처리자 목록은 구독하지 않고 월 점검 때 목록 페이지를 직접 연다. AWS email 구독은 확인
+   메일이 없으므로, 첫 월 점검 때 AWS 갱신 email이 한 번이라도 왔는지 보고 오지 않았으면 그 뒤 점검부터 AWS 하위 처리자 목록
+   페이지도 직접 연다.
 2. 월 1회 점검한다. 운영자가 매달 한 번 다음을 본다.
    - 지난 점검 뒤 받은 Sentry·AWS 통지
-   - Sentry·Cloudflare 하위 처리자 목록 페이지
+   - Sentry·Cloudflare 하위 처리자 목록 페이지(AWS 갱신 email이 오지 않는 동안은 AWS 하위 처리자 목록 페이지도)
    - 재수탁자 위치와 이전 국가를 정한 위치 공개 쪽(Cloudflare 네트워크, Google 데이터 센터와 개인정보처리방침, Sentry 저장
      위치, 재수탁자 Zendesk·Mailgun의 hosting 위치)
 

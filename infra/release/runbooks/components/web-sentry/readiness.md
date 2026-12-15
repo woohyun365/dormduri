@@ -52,7 +52,8 @@
 ### 관측 운영
 
 - runtime error와 performance alert를 확인할 운영자
-- 초기 quota와 성능 trace 10% sampling 수용 여부
+- 초기 quota와 성능 trace 10% sampling 수용 여부(경보·수집 제한 값은 Web·API project에 같은 값으로
+  [API Sentry readiness의 경보와 수집 제한](../api-sentry/readiness.md#경보와-수집-제한)이 소유)
 - incident 연락 경로
 - 개인정보 발견 시 ingest 중단·삭제 요청 책임자
 

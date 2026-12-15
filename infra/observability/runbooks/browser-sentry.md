@@ -67,7 +67,7 @@ Upload token·조직·project 이름은 image build에 넘기지 않는다(`NEXT
 
 이 문서는 현재 구현과 운영 경계를 설명한다. 미래 배포 세션은 먼저 [web-sentry-managed-release-readiness.md](../../release/runbooks/components/web-sentry/readiness.md)에서 사용자 준비물과 실행 순서를 확인하고, 실제 검증 결과는 [web-sentry-managed-release-evidence.md](../../release/runbooks/components/web-sentry/evidence.md)에 secret-free evidence로 남긴다.
 
-`web-cd.yml`은 Sentry 스위치 다섯(`NEXT_PUBLIC_SENTRY_ENABLED`·`NEXT_PUBLIC_SENTRY_PRIVACY_APPROVED`·`NEXT_PUBLIC_SENTRY_RELEASE_EVIDENCE_APPROVED`·`SENTRY_SOURCE_MAP_UPLOAD_ENABLED`·`SENTRY_RELEASE_EVIDENCE_APPROVED`)을 모두 `1`로, DSN을 repository secret `SENTRY_WEB_DSN`에서 build 인자로 넘긴다. 운영 capture와 source map 업로드는 이 설정을 담은 `dev → main` 승격 배포부터 켜진다. 1~3과 경보·quota 값은 그 배포 승인 전에 Sentry 화면에서 확인하고, 나머지는 배포 뒤 실제 환경에서 확인한다. 확인 전 evidence 상태는 `PENDING_RELEASE`다.
+`web-cd.yml`은 Sentry 스위치 다섯(`NEXT_PUBLIC_SENTRY_ENABLED`·`NEXT_PUBLIC_SENTRY_PRIVACY_APPROVED`·`NEXT_PUBLIC_SENTRY_RELEASE_EVIDENCE_APPROVED`·`SENTRY_SOURCE_MAP_UPLOAD_ENABLED`·`SENTRY_RELEASE_EVIDENCE_APPROVED`)을 모두 `1`로, DSN을 repository secret `SENTRY_WEB_DSN`에서 build 인자로 넘긴다. 운영 capture와 source map 업로드는 이 설정을 담은 `dev → main` 승격 배포부터 켜진다. 1~3과 경보·quota 값([API Sentry readiness의 경보와 수집 제한](../../release/runbooks/components/api-sentry/readiness.md#경보와-수집-제한), Web·API project에 같은 값)은 그 배포 승인 전에 Sentry 화면에서 확인하고, 나머지는 배포 뒤 실제 환경에서 확인한다. 확인 전 evidence 상태는 `READY_FOR_VALIDATION`이다.
 
 1. account/project region, retention, DPA/subprocessor
 2. operator role, 2FA, token owner·rotation
