@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import type { BackofficeRole } from '@repo/shared/backoffice';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ApprovalRequestsService } from '../../src/access-control/approval/approval-requests.service.js';
+import type { AdminRequestSession } from '../../src/platform/http/request-context.js';
 import {
   bearer,
   bootstrapOwner,
@@ -457,5 +460,42 @@ describe('roles, approval requests and separation of duties (OA-R6, OA-R9)', () 
       .send({ reason: 'left the team' })
       .expect(204);
     secondOwner = null;
+  });
+
+  it('refuses a role outside both role enums before writing the request or its audit row', async () => {
+    // The controller parses the shared schema first, so only a direct service call reaches this guard
+    // with a value outside both enums.
+    const target = await inviteOperator(test, owner, 'outside-role@backoffice.test');
+    const now = test.clock.now();
+    const session: AdminRequestSession = {
+      sessionId: randomUUID(),
+      accountId: owner.accountId,
+      scope: 'FULL',
+      roles: ['OWNER'],
+      permissions: new Set(['admin:access:request']),
+      reauthenticatedAt: now,
+      absoluteExpiresAt: now,
+      lastActivityAt: now,
+    };
+    await expect(
+      test.app.get(ApprovalRequestsService).create(
+        session,
+        {
+          kind: 'ROLE_GRANT',
+          targetAccountId: target.accountId,
+          targetRole: 'NOT_A_ROLE' as BackofficeRole,
+        },
+        randomUUID(),
+      ),
+    ).rejects.toMatchObject({ name: 'BackofficeApiError', code: 'invalid_request' });
+    const { rows } = await sandbox.admin.query<{ requests: number; audits: number }>(
+      `SELECT
+         (SELECT COUNT(*)::int FROM ${sandbox.table('AdminApprovalRequest')}
+           WHERE "targetAccountId" = $1) AS requests,
+         (SELECT COUNT(*)::int FROM ${sandbox.table('AdminAuditEvent')}
+           WHERE "action" = 'ACCESS_REQUEST_CREATE' AND "metadata"->>'accountId' = $1) AS audits`,
+      [target.accountId],
+    );
+    expect(rows).toEqual([{ requests: 0, audits: 0 }]);
   });
 });

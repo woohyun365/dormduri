@@ -15,6 +15,8 @@ export const ROLE_LABELS: Record<BackofficeRole, string> = {
   AUDITOR: '감사 열람(auditor)',
   LEGAL_EDITOR: '법적 문서 편집(legal-editor)',
   LEGAL_APPROVER: '법적 문서 승인(legal-approver)',
+  CONTENT_EDITOR: '콘텐츠 운영(content-editor)',
+  SUPPORT_OPERATOR: '사건 처리(support-operator)',
 };
 
 export const REQUEST_KIND_LABELS: Record<AccessRequest['kind'], string> = {

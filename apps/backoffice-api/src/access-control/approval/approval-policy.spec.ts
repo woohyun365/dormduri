@@ -1,5 +1,7 @@
+import { AdminRole } from '@repo/database/enums';
+import { backofficeRoleSchema, type BackofficeRole } from '@repo/shared/backoffice';
 import { describe, expect, it } from 'vitest';
-import { approvalContentDigest, decideApproval } from './approval-policy.js';
+import { adminRoleOf, approvalContentDigest, decideApproval } from './approval-policy.js';
 
 describe('approval decision policy (OA-R9)', () => {
   it('allows a decision by an account other than the requester', () => {
@@ -72,5 +74,24 @@ describe('approval decision policy (OA-R9)', () => {
     expect(approvalContentDigest({ ...base, targetAccountId: 'y' })).not.toBe(
       approvalContentDigest(base),
     );
+  });
+});
+
+describe('database role of a requested shared role', () => {
+  const databaseRoles: readonly string[] = Object.values(AdminRole);
+
+  it.each(backofficeRoleSchema.options)('gives %s only when the database has that role', (role) => {
+    expect(adminRoleOf(role)).toBe(databaseRoles.includes(role) ? role : undefined);
+  });
+
+  it('gives nothing for a value outside both role enums', () => {
+    expect(adminRoleOf('NOT_A_ROLE' as BackofficeRole)).toBeUndefined();
+  });
+
+  it('keeps every database role inside the shared role enum', () => {
+    // The shared enum widens first: a database role the contract lacks would break the role catalog
+    // parse in the backoffice Web.
+    const shared: readonly string[] = backofficeRoleSchema.options;
+    expect(databaseRoles.filter((role) => !shared.includes(role))).toEqual([]);
   });
 });

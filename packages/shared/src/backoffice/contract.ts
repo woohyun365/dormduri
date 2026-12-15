@@ -16,10 +16,28 @@ export const backofficePermissionSchema = z.enum([
   'admin:audit:review',
   'admin:legal:edit',
   'admin:legal:approve',
+  'admin:notice:edit',
+  'admin:notice:publish',
+  'admin:faq:edit',
+  'admin:faq:publish',
+  'admin:operations:read',
+  'admin:support:read',
+  'admin:support:reply',
+  'admin:report:read',
+  'admin:report:decide',
+  'admin:appeal:decide',
 ]);
 export type BackofficePermission = z.infer<typeof backofficePermissionSchema>;
 
-export const backofficeRoleSchema = z.enum(['OWNER', 'AUDITOR', 'LEGAL_EDITOR', 'LEGAL_APPROVER']);
+// The permissions each role holds are `ROLE_PERMISSIONS` in the backoffice API (`permissions.ts`).
+export const backofficeRoleSchema = z.enum([
+  'OWNER',
+  'AUDITOR',
+  'LEGAL_EDITOR',
+  'LEGAL_APPROVER',
+  'CONTENT_EDITOR',
+  'SUPPORT_OPERATOR',
+]);
 export type BackofficeRole = z.infer<typeof backofficeRoleSchema>;
 
 export const backofficeSessionScopeSchema = z.enum(['FULL', 'RECOVERY']);

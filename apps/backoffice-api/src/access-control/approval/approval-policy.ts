@@ -1,10 +1,21 @@
 import { createHash } from 'node:crypto';
-import type { AdminRole } from '@repo/database/enums';
-import type { AccessRequestKind } from '@repo/shared/backoffice';
+import { AdminRole } from '@repo/database/enums';
+import type { AccessRequestKind, BackofficeRole } from '@repo/shared/backoffice';
 import { DAY_MS } from '../../platform/time/clock.js';
 
 /** A request waits seven days for a decision, then expires (OA-R9). */
 export const APPROVAL_REQUEST_TTL_MS = 7 * DAY_MS;
+
+const DATABASE_ROLES: ReadonlySet<string> = new Set(Object.values(AdminRole));
+
+/**
+ * The database role of a requested shared role. The shared role enum may list a role the database
+ * does not have; that role, like any value outside both enums, has no database role and the request
+ * is refused as invalid.
+ */
+export function adminRoleOf(role: BackofficeRole): AdminRole | undefined {
+  return DATABASE_ROLES.has(role) ? (role as AdminRole) : undefined;
+}
 
 /**
  * Digest of what the request changes. The decider sends the digest they saw, and the decision is a
