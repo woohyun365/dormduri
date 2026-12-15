@@ -268,6 +268,15 @@ test('a harness row before the prompt does not move the prompt check', () => {
   const rows = replShape(1);
   rows.unshift({ ...row('user', 'injected context'), isMeta: true });
   assert.equal(readClaudeStoppedTranscript(encode(rows), context).content[0].text, 'verdict');
+  assert.equal(readClaudeTranscriptEfforts(encode(rows), context).status, 'observed');
   rows[1].message.content = 'other';
   assert.throws(() => readClaudeStoppedTranscript(encode(rows), context), /prompt mismatch/u);
+});
+test('harness text between model rows is not the final answer', () => {
+  const rows = replShape(1);
+  rows.push(
+    { ...row('assistant', [{ type: 'text', text: 'injected' }]), isMeta: true },
+    effortRow([{ type: 'tool_use', id: 'repl-2', name: 'REPL', input: { code: '…' } }]),
+  );
+  assert.equal(readClaudeStoppedTranscript(encode(rows), context).content[0].text, 'verdict');
 });
