@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
 import { createConnection } from 'node:net';
 import { API_DIR } from './database';
 
@@ -20,10 +21,17 @@ export interface UserApi {
   stop(): Promise<void>;
 }
 
-/** The user API dev server (`pnpm --dir apps/api dev`) on the run's schema, as its owner. */
+/**
+ * The user API dev server (`pnpm --dir apps/api dev`) on the run's schema, as its owner. Its output still reaches this
+ * process's output, and also `logPath`: the stub mail sender writes the codes there (support/stub-mail.ts).
+ */
 export async function startUserApi(
   databaseUrl: string,
-  { port, deadline = Date.now() + 180_000 }: { port: number; deadline?: number },
+  {
+    port,
+    logPath,
+    deadline = Date.now() + 180_000,
+  }: { port: number; logPath: string; deadline?: number },
 ): Promise<UserApi> {
   const api = spawn('pnpm', ['run', 'dev'], {
     cwd: API_DIR,
@@ -35,10 +43,23 @@ export async function startUserApi(
       // A public page right after a backoffice approval shows the new version: no reuse window of the published
       // version read (LEGAL_PUBLIC_READ_REUSE_WINDOW_MS, apps/api/src/legal/config/legal.config.ts).
       LEGAL_PUBLIC_READ_REUSE_WINDOW_MS: '0',
+      // The Auth journeys of one run sign in from one address more often than the default login burst allows
+      // (AUTH_LOGIN_BURST_LIMIT, apps/api/src/auth/config/auth.env.ts).
+      AUTH_LOGIN_BURST_LIMIT: '300',
     },
-    stdio: ['ignore', 'inherit', 'inherit'],
+    stdio: ['ignore', 'pipe', 'pipe'],
     detached: true,
   });
+  const log = createWriteStream(logPath, { flags: 'a', mode: 0o600 });
+  api.stdout.on('data', (chunk: Buffer) => {
+    process.stdout.write(chunk);
+    log.write(chunk);
+  });
+  api.stderr.on('data', (chunk: Buffer) => {
+    process.stderr.write(chunk);
+    log.write(chunk);
+  });
+  api.once('exit', () => log.end());
   const stop = async () => {
     if (api.exitCode !== null || api.signalCode !== null || api.pid === undefined) return;
     const exited = new Promise((resolve) => api.once('exit', resolve));
