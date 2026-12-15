@@ -49,7 +49,7 @@ API 실패는 문구가 아니라 error code로 나눕니다(`@/screens/auth` `m
 | `hooks/useSignupFlow.ts`               | 단계·입력 값·동의·인증 만료·가입 요청 결과를 한 상태로 두는 흐름. 가입 요청은 `submit` 하나가 보냄 |
 | `hooks/useSignupNicknameValidation.ts` | 닉네임 중복 확인과 늦은 응답 버리기                                                                |
 | `hooks/useSignupExitGuard.ts`          | 로고·뒤로 가기의 확인 창과 `beforeunload`                                                          |
-| `../../hooks/useEmailCode.ts`          | 학교 이메일 코드의 요청·재전송 대기·확인. 비밀번호 찾기와 함께 씀                                  |
+| `../../hooks/useEmailCode.ts`          | 학교 이메일 코드의 요청·재전송 대기·확인. 비밀번호 찾기·비밀번호 변경과 함께 씀                    |
 
 ## BFF
 

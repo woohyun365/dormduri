@@ -79,15 +79,15 @@ props로 넘깁니다.
 ([가입](../../auth/flows/signup/README.md)·[비밀번호 찾기](../../auth/flows/password-reset/README.md))가 props로 넘기고, 단계가 바뀌면
 제목이 초점을 받습니다(`@/screens/ui/form`의 `focus.ts` `useArrivalTitle`).
 
-| 파일                                              | 책임                                                                                               |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `components/signup/*.tsx`                         | 가입의 골격과 다섯 단계(학교 이메일, 필수 동의, 로그인 정보, 학교·기본 정보, 완료), 나가기 확인 창 |
-| `components/LegalDocumentWindow.tsx`              | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창                                                   |
-| `components/passwordReset/*.tsx`                  | 비밀번호 찾기의 골격과 두 단계(학교 이메일, 새 비밀번호), 완료                                     |
-| `components/EmailCodeForms.tsx`                   | 두 흐름이 함께 쓰는 학교 이메일·인증 코드 form과 메일 도움말                                       |
-| `components/SessionNotice.tsx`·`AuthValue.tsx`    | 로그인 상태 주의 한 줄, 칸이 아닌 값(요청한 주소, 인증한 이메일)                                   |
-| `components/AuthChoiceGroup.tsx`·`AuthSelect.tsx` | 선택지 묶음(native radio)과 직접 그린 선택 창                                                      |
-| `components/AuthDialog.tsx`·`ModalLayer.tsx`      | 확인 창과 읽기 창, 창이 서는 native modal dialog                                                   |
+| 파일                                              | 책임                                                                                                                              |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `components/signup/*.tsx`                         | 가입의 골격과 다섯 단계(학교 이메일, 필수 동의, 로그인 정보, 학교·기본 정보, 완료), 나가기 확인 창                                |
+| `components/LegalDocumentWindow.tsx`              | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창                                                                                  |
+| `components/passwordReset/*.tsx`                  | 비밀번호 찾기의 골격과 두 단계(학교 이메일, 새 비밀번호), 완료                                                                    |
+| `components/EmailCodeForms.tsx`                   | 두 흐름이 함께 쓰는 학교 이메일 form과 메일 도움말. 인증 코드 form·결과 상자는 계정 화면도 써서 `@/screens/ui/form/EmailCodeForm` |
+| `components/SessionNotice.tsx`                    | 로그인 상태 주의 한 줄. 칸이 아닌 값(요청한 주소, 인증한 이메일)은 계정 화면도 써서 `@/screens/ui/form/AuthValue`                 |
+| `components/AuthChoiceGroup.tsx`·`AuthSelect.tsx` | 선택지 묶음(native radio)과 직접 그린 선택 창                                                                                     |
+| `components/AuthDialog.tsx`·`ModalLayer.tsx`      | 확인 창과 읽기 창, 창이 서는 native modal dialog                                                                                  |
 
 - 코드를 요청하면 이메일은 고칠 수 없는 값이 되고, 바꾸려면 메일 도움말의 '이메일 다시 입력'을 씁니다. 코드를 요청했다는 말만 하고 메일이
   갔다거나 그 이메일로 가입한 계정이 있는지는 말하지 않습니다(AU-R39·AU-R64). 재전송은 30초와 서비스가 준 시간을 단추에 둡니다.
@@ -138,7 +138,7 @@ props로 넘깁니다.
 | `model/loginResult.ts`                                 | BFF 응답·요청 실패의 결과 상태(실패·잠금·요청 제한·처리 용량·이용 제한·서버·연결)  |
 | `model/loginRedirect.ts`                               | 로그인 뒤 `next` 허용 목록                                                         |
 | `model/loginRouteStatus.ts`                            | 로그인 주소의 `reset=success` 안내                                                 |
-| `model/emailCode.ts`·`emailCodeCopy.ts`                | 학교 이메일 코드 단계의 상태와 문구                                                |
+| `@/screens/ui/model/emailCode.ts`·`emailCodeCopy.ts`   | 이메일 코드 단계의 상태와 문구(계정 화면의 비밀번호 변경도 씀)                     |
 | `model/signup*.ts`                                     | 가입 단계와 전환, 입력 값 검사, 동의, 가입 요청 변환, 실패 변환, 문구              |
 | `model/campusOptions.ts`                               | 가입의 캠퍼스 선택지                                                               |
 | `model/passwordResetCopy.ts`·`passwordResetFailure.ts` | 비밀번호 찾기의 문구와 실패 변환                                                   |

@@ -110,6 +110,9 @@ const AUTH_OPERATION_BY_PATH: Readonly<Record<string, string>> = {
   '/auth/verify-reset-code': 'auth.password_reset.verify_code',
   '/auth/reset-password': 'auth.password_reset.complete',
   '/auth/change-password': 'auth.change_password',
+  '/auth/send-change-password-code': 'auth.change_password.send_code',
+  '/auth/verify-change-password-code': 'auth.change_password.verify_code',
+  '/auth/change-password/email-code': 'auth.change_password.email_code',
   '/auth/dev/users': 'auth.dev_users',
 };
 

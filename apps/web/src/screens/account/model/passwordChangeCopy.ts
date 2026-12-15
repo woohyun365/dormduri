@@ -3,7 +3,8 @@ import { requestCopy } from '../../ui/model/requestCopy';
 
 // The words of the password change (src/screens/account/README.md). The drawn sentences stay as they are (Owner
 // 2026-12-09: the message after the session ended sits right above the button). A member who does not know the current
-// password logs out and resets it: the reset is for a member who is not signed in, so the way there logs out first.
+// password proves the change with a code mailed to the account's address instead (VP-30); the code step's own words are
+// the shared emailCodeCopy's.
 // The failures of the whole request have the password reset's shape: the capacity sentence names the action and no
 // time, the limit's time is on the button.
 export const passwordChangeCopy = {
@@ -27,9 +28,20 @@ export const passwordChangeCopy = {
   },
   forgot: {
     before: '현재 비밀번호가 기억나지 않나요? ',
-    action: '로그아웃하고 비밀번호 재설정',
-    leaving: '로그아웃하고 비밀번호 재설정으로 가고 있어요.',
-    failed: '로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    action: '이메일 인증으로 변경',
+  },
+  email: {
+    description: '가입한 이메일로 받은 인증 코드를 확인한 뒤 새 비밀번호로 바꿔요.',
+    addressLabel: '가입 이메일',
+    verifiedBadge: '인증 완료',
+    back: {
+      before: '현재 비밀번호를 알고 있나요? ',
+      action: '현재 비밀번호로 변경',
+    },
+    restarted: {
+      title: '인증 시간이 지났어요',
+      detail: '인증 코드를 다시 받아 주세요.',
+    },
   },
 } as const;
 

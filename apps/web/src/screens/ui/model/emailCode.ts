@@ -1,6 +1,7 @@
-import type { FocusRequest } from '../../ui/model/focusRequest';
+import type { FocusRequest } from './focusRequest';
 
-// The school-email code step signup and password reset share: ask for a code, wait out the resend limit, enter it.
+// The email code step signup, password reset and the account's password change share: ask for a code, wait out the
+// resend limit, enter it.
 
 /**
  * The seconds before another code can be asked for, the production cooldown of the API (apps/api auth.config). When

@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE } from '@repo/account-contract';
 import { accountApi, authApi } from '@/auth/api';
-import { leaveFor, useAuthSession } from '@/auth/hooks';
+import { useAuthSession } from '@/auth/hooks';
 import { passwordChangeCopy } from '@/screens/account/password';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import AccountPasswordPageClient from './AccountPasswordPageClient';
 
 const mockReplace = vi.fn();
@@ -18,13 +20,20 @@ vi.mock('@/auth/hooks', async (importOriginal) => {
 
 vi.mock('@/auth/api', () => ({
   authApi: { logout: vi.fn() },
-  accountApi: { changePassword: vi.fn() },
+  accountApi: {
+    changePassword: vi.fn(),
+    sendChangePasswordCode: vi.fn(),
+    verifyChangePasswordCode: vi.fn(),
+    changePasswordWithEmailCode: vi.fn(),
+  },
 }));
 
 const mockSession = vi.mocked(useAuthSession);
 const mockChange = vi.mocked(accountApi.changePassword);
 const mockLogout = vi.mocked(authApi.logout);
-const mockLeave = vi.mocked(leaveFor);
+const mockSendCode = vi.mocked(accountApi.sendChangePasswordCode);
+const mockVerifyCode = vi.mocked(accountApi.verifyChangePasswordCode);
+const mockEmailChange = vi.mocked(accountApi.changePasswordWithEmailCode);
 const cancel = vi.fn();
 
 function sessionIs(
@@ -154,32 +163,6 @@ describe('AccountPasswordPageClient', () => {
     expect(mockReplace).toHaveBeenCalledWith('/reconsent?next=%2Faccount%2Fpassword');
   });
 
-  it('logs out and opens the reset for a member who does not know the current password', async () => {
-    mockLogout.mockResolvedValue({ success: true });
-    render(<AccountPasswordPageClient />);
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: passwordChangeCopy.forgot.action }));
-    });
-
-    expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(
-      mockLogout.mock.invocationCallOrder[0]!,
-    );
-    expect(mockLeave).toHaveBeenCalledWith('/password-reset');
-  });
-
-  it('stays and says so when that logout fails', async () => {
-    mockLogout.mockResolvedValue({ success: false });
-    render(<AccountPasswordPageClient />);
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: passwordChangeCopy.forgot.action }));
-    });
-
-    expect(mockLeave).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent(passwordChangeCopy.forgot.failed);
-  });
-
   it('sends a member who is not signed in to the login and one who owes reconsent to the reconsent screen', () => {
     sessionIs('unauthenticated');
     const { unmount } = render(<AccountPasswordPageClient />);
@@ -190,5 +173,162 @@ describe('AccountPasswordPageClient', () => {
     render(<AccountPasswordPageClient />);
     expect(mockReplace).toHaveBeenLastCalledWith('/reconsent?next=%2Faccount%2Fpassword');
     expect(screen.queryByRole('heading', { name: passwordChangeCopy.title })).toBeNull();
+  });
+});
+
+async function press(name: string | RegExp) {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name }));
+  });
+}
+
+async function verifiedByEmail() {
+  mockSendCode.mockResolvedValue({ ok: true, data: null });
+  mockVerifyCode.mockResolvedValue({ ok: true, data: null });
+  render(<AccountPasswordPageClient />);
+  await press(passwordChangeCopy.forgot.action);
+  await press(emailCodeCopy.request);
+  fireEvent.change(screen.getByLabelText(emailCodeCopy.codeLabel), {
+    target: { value: '123456' },
+  });
+  await press(emailCodeCopy.verify);
+}
+
+function fillNew(next: string) {
+  fireEvent.change(screen.getByLabelText(passwordChangeCopy.label), { target: { value: next } });
+  fireEvent.change(screen.getByLabelText(passwordChangeCopy.confirmLabel), {
+    target: { value: next },
+  });
+}
+
+// The email-code change for a member who does not know the current password (VP-30, VP-33).
+describe('AccountPasswordPageClient by email code', () => {
+  beforeEach(() => {
+    sessionIs('authenticated');
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('asks for a code to the account address shown partly hidden, focusing the request', async () => {
+    render(<AccountPasswordPageClient />);
+    await press(passwordChangeCopy.forgot.action);
+
+    expect(screen.getByText('st****@kangwon.ac.kr')).toBeInTheDocument();
+    expect(screen.queryByText('student@kangwon.ac.kr')).toBeNull();
+    expect(screen.queryByLabelText(passwordChangeCopy.currentLabel)).toBeNull();
+    expect(screen.getByRole('button', { name: emailCodeCopy.request })).toHaveFocus();
+  });
+
+  it('changes the password after the code checks, with the same result as the current password', async () => {
+    mockEmailChange.mockResolvedValue({ ok: true, data: null });
+    await verifiedByEmail();
+
+    expect(mockSendCode).toHaveBeenCalledTimes(1);
+    expect(mockVerifyCode).toHaveBeenCalledWith('123456');
+    expect(screen.getByLabelText(passwordChangeCopy.label)).toHaveFocus();
+    expect(screen.getByText(passwordChangeCopy.email.verifiedBadge)).toBeInTheDocument();
+
+    fillNew('new-password-22');
+    await press(passwordChangeCopy.submit);
+
+    expect(mockEmailChange).toHaveBeenCalledWith('new-password-22');
+    expect(mockChange).not.toHaveBeenCalled();
+    expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(
+      mockEmailChange.mock.invocationCallOrder[0]!,
+    );
+    expect(document.activeElement).toHaveTextContent(passwordChangeCopy.changed.title);
+    expect(screen.getByLabelText(passwordChangeCopy.currentLabel)).toHaveValue('');
+  });
+
+  it('starts again at the code when the proof is gone by the time the new password is sent', async () => {
+    mockEmailChange.mockResolvedValue({
+      ok: false,
+      status: 200,
+      code: AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE,
+    });
+    await verifiedByEmail();
+    fillNew('new-password-22');
+    await press(passwordChangeCopy.submit);
+
+    expect(document.activeElement).toHaveTextContent(passwordChangeCopy.email.restarted.title);
+    expect(screen.queryByLabelText(passwordChangeCopy.label)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: new RegExp(`^${emailCodeCopy.request}`) }),
+    ).toBeInTheDocument();
+  });
+
+  it('says a wrong code at the code field', async () => {
+    mockSendCode.mockResolvedValueOnce({ ok: true, data: null });
+    mockVerifyCode.mockResolvedValue({
+      ok: false,
+      status: 200,
+      code: 'AUTH_VERIFICATION_CODE_INVALID',
+    });
+    render(<AccountPasswordPageClient />);
+    await press(passwordChangeCopy.forgot.action);
+    await press(emailCodeCopy.request);
+    fireEvent.change(screen.getByLabelText(emailCodeCopy.codeLabel), {
+      target: { value: '000000' },
+    });
+    await press(emailCodeCopy.verify);
+
+    expect(screen.getByLabelText(emailCodeCopy.codeLabel)).toHaveAccessibleDescription(
+      expect.stringContaining(emailCodeCopy.codeInvalid),
+    );
+    expect(screen.queryByLabelText(passwordChangeCopy.label)).toBeNull();
+  });
+
+  it('holds the request for the wait the service asks for', async () => {
+    mockSendCode.mockResolvedValue({ ok: false, status: 429, retryAfterSeconds: 24 });
+    render(<AccountPasswordPageClient />);
+    await press(passwordChangeCopy.forgot.action);
+    await press(emailCodeCopy.request);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(emailCodeCopy.notice['request-wait'].title);
+    expect(
+      screen.getByRole('button', { name: new RegExp(`^${emailCodeCopy.request}`) }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('asks to log in again when the session ended during the code step', async () => {
+    mockSendCode.mockResolvedValue({ ok: false, status: 401, code: 'UNAUTHENTICATED' });
+    render(<AccountPasswordPageClient />);
+    await press(passwordChangeCopy.forgot.action);
+    await press(emailCodeCopy.request);
+
+    expect(document.activeElement).toHaveTextContent(passwordChangeCopy.reauthenticate);
+    expect(screen.getByRole('link', { name: passwordChangeCopy.login })).toHaveAttribute(
+      'href',
+      '/login?next=%2Faccount%2Fpassword',
+    );
+  });
+
+  it('sends a member who owes reconsent during the code step to the reconsent screen', async () => {
+    mockSendCode.mockResolvedValue({ ok: true, data: null });
+    mockVerifyCode.mockResolvedValue({ ok: false, status: 403, code: 'AUTH_RECONSENT_REQUIRED' });
+    render(<AccountPasswordPageClient />);
+    await press(passwordChangeCopy.forgot.action);
+    await press(emailCodeCopy.request);
+    fireEvent.change(screen.getByLabelText(emailCodeCopy.codeLabel), {
+      target: { value: '123456' },
+    });
+    await press(emailCodeCopy.verify);
+
+    expect(mockReplace).toHaveBeenCalledWith('/reconsent?next=%2Faccount%2Fpassword');
+  });
+
+  it('goes back to the current password, dropping what the code step had', async () => {
+    mockSendCode.mockResolvedValue({ ok: true, data: null });
+    render(<AccountPasswordPageClient />);
+    await press(passwordChangeCopy.forgot.action);
+    await press(emailCodeCopy.request);
+    await press(passwordChangeCopy.email.back.action);
+
+    expect(screen.getByLabelText(passwordChangeCopy.currentLabel)).toHaveFocus();
+    await press(passwordChangeCopy.forgot.action);
+    expect(screen.queryByLabelText(emailCodeCopy.codeLabel)).toBeNull();
+    expect(screen.getByRole('button', { name: /^인증 코드 받기/ })).toBeInTheDocument();
   });
 });

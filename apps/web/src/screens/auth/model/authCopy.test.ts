@@ -4,7 +4,7 @@ import {
   INTERNAL_COPY_PATTERN,
   RAW_ID_PATTERN,
 } from '@/screens/ui/test-support/userCopyChecks';
-import * as emailCodeCopy from './emailCodeCopy';
+import * as emailCodeCopy from '@/screens/ui/model/emailCodeCopy';
 import * as frameCopy from './frameCopy';
 import * as loginCopy from './loginCopy';
 import * as passwordResetCopy from './passwordResetCopy';

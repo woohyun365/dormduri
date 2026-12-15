@@ -11,8 +11,8 @@ import { SignupCredentialsStep } from '../components/signup/SignupCredentialsSte
 import { SignupEmailStep } from '../components/signup/SignupEmailStep';
 import { SignupExitDialog } from '../components/signup/SignupExitDialog';
 import { SignupFrame } from '../components/signup/SignupFrame';
-import { initialEmailCodeState } from '../model/emailCode';
-import { emailCodeCopy } from '../model/emailCodeCopy';
+import { initialEmailCodeState } from '@/screens/ui/model/emailCode';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { NO_CONSENT_CHECKS } from '../model/signupConsent';
 import {
   signupAcademicCopy,

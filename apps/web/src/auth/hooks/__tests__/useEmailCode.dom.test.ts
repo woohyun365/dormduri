@@ -2,8 +2,8 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VerifyCodeResponse } from '@repo/account-contract';
 import type { AuthCodeRequestResult } from '@/auth/api/auth-api.types';
-import { CODE_RESEND_WAIT_SECONDS } from '@/screens/auth/model/emailCode';
-import { emailCodeCopy } from '@/screens/auth/model/emailCodeCopy';
+import { CODE_RESEND_WAIT_SECONDS } from '@/screens/ui/model/emailCode';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { useEmailCode } from '../useEmailCode';
 
 const EMAIL = 'student@kangwon.ac.kr';

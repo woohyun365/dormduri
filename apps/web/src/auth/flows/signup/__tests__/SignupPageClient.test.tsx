@@ -14,8 +14,8 @@ import { getSignupLegalDocumentsBundle } from '@/legal/api/legal-documents-bundl
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { CAMPUS_OPTIONS } from '@/screens/auth/model/campusOptions';
-import { CODE_RESEND_WAIT_SECONDS } from '@/screens/auth/model/emailCode';
-import { emailCodeCopy } from '@/screens/auth/model/emailCodeCopy';
+import { CODE_RESEND_WAIT_SECONDS } from '@/screens/ui/model/emailCode';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { pickerCopy, sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
 import {
   signupAcademicCopy,
