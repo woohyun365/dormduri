@@ -3224,8 +3224,13 @@ test('complete names the stopped-task settlement failure instead of hiding it', 
   );
   const result = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
   assert.ok(result.errors.includes('no-completion-observation'), result.errors.join());
+  // The refusal names the expected and the unexpected model with row counts (#1259).
   assert.ok(
-    result.errors.includes('stopped-task-settlement-failed: transcript model mismatch'),
+    result.errors.some((e) =>
+      /^stopped-task-settlement-failed: transcript model mismatch: expected claude-haiku[^;]*; model rows [1-9]\d*, unexpected claude-sonnet[^×;]*×[1-9]\d*; harness rows 0$/u.test(
+        e,
+      ),
+    ),
     result.errors.join(),
   );
 });

@@ -3,6 +3,59 @@
 export const CHILD_TRANSCRIPT_BYTE_LIMIT = 32 * 1024 * 1024;
 export const childTranscriptLimitReason = (bytes) =>
   `transcript byte limit: ${bytes} > ${CHILD_TRANSCRIPT_BYTE_LIMIT}`;
+// Claude Code also writes rows no model turn produced: tool calls a model ran inside a REPL call
+// (`isVirtual`, model `<synthetic>` since 2.1.347), injected context (`isMeta`) and the host's own
+// stand-in replies, whose model is an angle-bracket sentinel such as `<synthetic>`. The row shape is
+// the host's, not a documented contract, so a harness row is told by those marks rather than by a list
+// of known names: a later version that adds a marked row or a new sentinel does not refuse settlement.
+// A harness row is never evidence: no model, effort, handback or final text is read from it. A real
+// model name on a harness row still has to be the expected one, and the model rows must exist.
+const HARNESS_ROW_FLAGS = ['isVirtual', 'isMeta'];
+const HARNESS_MODEL = /^<[^<>]+>$/u;
+export function isClaudeHarnessRow(row) {
+  if (HARNESS_ROW_FLAGS.some((flag) => row?.[flag] === true)) return true;
+  const model = row?.message?.model;
+  return typeof model === 'string' && HARNESS_MODEL.test(model);
+}
+const modelLabel = (model) => {
+  const text = typeof model === 'string' ? model : (JSON.stringify(model) ?? String(model));
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+};
+const countLabels = (rows) => {
+  const counts = new Map();
+  for (const r of rows) {
+    const label = modelLabel(r.message?.model);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const shown = [...counts].slice(0, 5).map(([label, n]) => `${label}×${n}`);
+  if (counts.size > 5) shown.push(`+${counts.size - 5} more`);
+  return shown.join(', ');
+};
+// The assistant rows of one child transcript split by who wrote them. `mismatch` names, with counts,
+// the models that are not the expected one so the next host change is readable from the refusal.
+function assistantModelRows(messages, expectedModel) {
+  const assistants = messages.filter((r) => r.type === 'assistant');
+  const modelRows = assistants.filter((r) => !isClaudeHarnessRow(r));
+  const harnessRows = assistants.filter(isClaudeHarnessRow);
+  const wrong = [
+    ...modelRows.filter((r) => r.message?.model !== expectedModel),
+    ...harnessRows.filter((r) => {
+      const model = r.message?.model;
+      return (
+        model !== undefined &&
+        !(typeof model === 'string' && (HARNESS_MODEL.test(model) || model === expectedModel))
+      );
+    }),
+  ];
+  const mismatch =
+    modelRows.length && !wrong.length
+      ? null
+      : `transcript model mismatch: expected ${modelLabel(expectedModel)}; model rows ${modelRows.length}` +
+        (wrong.length ? `, unexpected ${countLabels(wrong)}` : '') +
+        `; harness rows ${harnessRows.length}` +
+        (harnessRows.length ? ` (${countLabels(harnessRows)})` : '');
+  return { assistants, modelRows, harnessRows, wrong, mismatch };
+}
 // Bounded normalization of an observed SubagentStop transcript, not a host grant.
 export function readClaudeStoppedTranscript(bytes, { sessionId, agentId, prompt, expectedModel }) {
   if (!Buffer.isBuffer(bytes)) throw new TypeError('transcript bytes required');
@@ -18,15 +71,21 @@ export function readClaudeStoppedTranscript(bytes, { sessionId, agentId, prompt,
   const messages = rows.filter((r) => ['assistant', 'user'].includes(r.type));
   if (!messages.length || messages.some((r) => r.sessionId !== sessionId || r.agentId !== agentId))
     throw new TypeError('foreign transcript');
-  const first = messages[0];
-  if (first.type !== 'user' || first.message?.content !== prompt)
+  const evidence = messages.filter((r) => !isClaudeHarnessRow(r));
+  const first = evidence[0];
+  if (first?.type !== 'user' || first.message?.content !== prompt)
     throw new TypeError('transcript prompt mismatch');
-  const assistants = messages.filter((r) => r.type === 'assistant');
-  if (!assistants.length || assistants.some((r) => r.message?.model !== expectedModel))
-    throw new TypeError('transcript model mismatch');
+  const { assistants, modelRows, mismatch } = assistantModelRows(messages, expectedModel);
+  if (mismatch) throw new TypeError(mismatch);
+  // A harness reply after the last model row (an API error, an interrupted turn) means the model did
+  // not finish; reading an earlier model text as its answer would settle a cut-off child.
+  if (isClaudeHarnessRow(assistants.at(-1)))
+    throw new TypeError(
+      `transcript ends with harness row: ${modelLabel(assistants.at(-1).message?.model)}`,
+    );
   const calls = new Map();
   let deliveredText = null;
-  for (const row of messages) {
+  for (const row of evidence) {
     const content = Array.isArray(row.message?.content) ? row.message.content : [];
     for (const c of content) {
       if (row.type === 'assistant' && c.type === 'tool_use' && c.name === 'SubagentHandback') {
@@ -51,7 +110,7 @@ export function readClaudeStoppedTranscript(bytes, { sessionId, agentId, prompt,
     throw new TypeError('undelivered handback');
   const text =
     deliveredText ??
-    assistants
+    modelRows
       .flatMap((r) => r.message?.content ?? [])
       .filter((c) => c.type === 'text')
       .at(-1)?.text;
@@ -60,7 +119,7 @@ export function readClaudeStoppedTranscript(bytes, { sessionId, agentId, prompt,
     status: 'completed',
     agentId,
     resolvedModel: expectedModel,
-    modelsUsed: [...new Set(assistants.map((r) => r.message.model))],
+    modelsUsed: [...new Set(modelRows.map((r) => r.message.model))],
     prompt,
     content: [{ type: 'text', text }],
   };
@@ -101,7 +160,8 @@ export function isClaudeCompletedNotification(row, { sessionId, agentId, toolUse
 
 // Effort on the assistant rows of a finished child transcript. A transcript still being written
 // (absent, partial last row, no assistant row yet) is pending; rows from another child, prompt or
-// model are foreign. `missing` reports an assistant row without the field, which no flush adds.
+// model are foreign. `missing` reports a model row without the field, which no flush adds. Harness
+// rows (see isClaudeHarnessRow) carry no effort and are not read.
 export function readClaudeTranscriptEfforts(bytes, { sessionId, agentId, prompt, expectedModel }) {
   if (bytes === null) return { status: 'pending' };
   if (!Buffer.isBuffer(bytes)) return { status: 'foreign' };
@@ -121,12 +181,13 @@ export function readClaudeTranscriptEfforts(bytes, { sessionId, agentId, prompt,
   const messages = rows.filter((r) => ['assistant', 'user'].includes(r?.type));
   if (messages.some((r) => r.sessionId !== sessionId || r.agentId !== agentId))
     return { status: 'foreign' };
-  if (messages.length && (messages[0].type !== 'user' || messages[0].message?.content !== prompt))
+  const evidence = messages.filter((r) => !isClaudeHarnessRow(r));
+  if (evidence.length && (evidence[0].type !== 'user' || evidence[0].message?.content !== prompt))
     return { status: 'foreign' };
-  const assistants = messages.filter((r) => r.type === 'assistant');
-  if (!assistants.length) return { status: 'pending' };
-  if (assistants.some((r) => r.message?.model !== expectedModel)) return { status: 'foreign' };
-  const efforts = assistants.map((r) => r.effort);
+  const { modelRows, wrong } = assistantModelRows(messages, expectedModel);
+  if (wrong.length) return { status: 'foreign' };
+  if (!modelRows.length) return { status: 'pending' };
+  const efforts = modelRows.map((r) => r.effort);
   return {
     status: 'observed',
     efforts: [...new Set(efforts.filter((e) => typeof e === 'string'))].sort(),
