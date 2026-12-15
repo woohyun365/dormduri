@@ -7,7 +7,7 @@ import {
   passwordResetCompleteCopy,
 } from '@web/screens/auth/model/passwordResetCopy';
 import { createAuthE2eAccount, loginOnScreen, type AuthE2eAccount } from './support/auth-accounts';
-import { markStubMail, stubMailCode } from './support/stub-mail';
+import { markStubMail, stubMailCode, waitForCodeCheckRoom } from './support/stub-mail';
 
 /**
  * Password reset journeys of the Auth scenario catalog (VP-01, VP-11): the code comes from the stub sender's line
@@ -24,6 +24,7 @@ async function resetPassword(page: Page, account: AuthE2eAccount) {
   await page.getByRole('button', { name: emailCodeCopy.request }).click();
   const code = await stubMailCode('reset', mark);
   await page.getByRole('textbox', { name: emailCodeCopy.codeLabel, exact: true }).fill(code);
+  await waitForCodeCheckRoom('reset');
   await page.getByRole('button', { name: emailCodeCopy.verify }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: newPasswordCopy.title })).toBeVisible();
