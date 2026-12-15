@@ -42,6 +42,13 @@ Write 범위가 빈 task는 의존 집합 밖 변경으로는 이 사유가 나�
 Child transcript 한도(`CHILD_TRANSCRIPT_BYTE_LIMIT`, 32 MiB)는 메모리 보호입니다. 그 아래에서는 크기와 관계없이 전체 bytes와 모든 행의
 session·child id, 첫 prompt, assistant 행 모델, hand-back 전달을 검사합니다. 관측된 가장 긴 child는 웹 조사가 긴 researcher의
 10.39 MiB였습니다.
+Claude Code가 쓴 harness 행(`isVirtual`·`isMeta` 표시가 있거나 model이 `<synthetic>`처럼 꺾쇠로 감싼 값인 행. 2.1.347부터 REPL 안
+도구 호출이 이 모양으로 남음)은 모델·effort·hand-back·최종 응답의 근거에서 빠집니다. Model이 쓴 행이 하나 이상 있고 모두 기대
+모델이어야 하며, harness 행에 실제 모델 이름이 있으면 그것도 기대 모델이어야 합니다. 거부 사유는
+`transcript model mismatch: expected <모델>; model rows <수>, unexpected <값>×<수>; harness rows <수> (<값>×<수>)`처럼 걸린 값과 행
+수를 적습니다. 마지막 응답 행(가상 행 제외)이 harness 행(API 오류 등)이면 끊긴 child로 보고
+`transcript ends with harness row: <값>`으로 거부합니다. 새 판이 표시도 꺾쇠도 없는 값을 쓰면 이 사유로 드러나니 그 값과 행 모양을
+evidence에 남기고 정산 도구를 고치는 이슈로 넘깁니다.
 `--resume`한 세션의 알림 행은 `sessionId`가 등록 세션이고 `session_id`가 새 process ID입니다. 등록 세션의 transcript 파일 안에서
 행 `sessionId`가 일치하면 이 차이는 정산을 막지 않습니다.
 
