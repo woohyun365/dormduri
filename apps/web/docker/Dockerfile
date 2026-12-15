@@ -77,16 +77,21 @@ RUN pnpm --dir apps/web exec tsc -p ../../packages/profile/util/tsconfig.json
 RUN pnpm --dir apps/web exec tsc -p ../../packages/shared/tsconfig.json
 # END workspace compile (web)
 RUN pnpm --dir apps/web run ci:build
-# source map gate가 열린 build의 JS `.map`(browser `.next/static`, server `.next/server`)과 `sourceMappingURL` 주석으로 map을
-# 가리키는 JS를 /workspace/source-maps로 내보낸다(Turbopack의 browser JS는 map과 파일 이름이 달라 이름으로 짝을 찾지 않는다).
-# 그 뒤 `next build`가 만든 standalone 안 사본까지 `.map`을 모두 지우고 standalone을 준비한다. 실행 image에는 `.map`이 없고
-# gate가 닫힌 build에서는 내보낼 것도 없다(빈 디렉터리). 올리기는 CD의 upload job이 한다.
+# source map gate가 열린 build(next.config.ts와 같은 판정 함수 resolveSentryBuildConfig를 node로 다시 부른다)의 JS `.map`(browser
+# `.next/static`, server `.next/server`)과 `sourceMappingURL` 주석으로 map을 가리키는 JS를 /workspace/source-maps로 내보낸다
+# (Turbopack의 browser JS는 map과 파일 이름이 달라 이름으로 짝을 찾지 않는다). Turbopack은 gate가 닫혀도 server `.map`을
+# 만들므로, gate가 닫힌 build는 아무것도 내보내지 않는다(빈 디렉터리, CD upload job도 돌지 않음). 판정이 둘 중 하나가 아니면
+# build가 실패한다. 그 뒤 `next build`가 만든 standalone 안 사본까지 `.map`을 모두 지우고 standalone을 준비한다. 실행 image에는
+# `.map`이 없다. 올리기는 CD의 upload job이 한다.
 RUN mkdir -p /workspace/source-maps \
+  && gate=$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --input-type=module -e 'import { resolveSentryBuildConfig } from "./apps/web/src/observability/sentry/build-config.ts"; console.log(resolveSentryBuildConfig(process.env).sourceMapsEnabled ? "open" : "closed")') \
   && cd apps/web/.next \
-  && find static server -name '*.js.map' -exec cp --parents -t /workspace/source-maps/ {} + \
-  && { grep -rlZ --include='*.js' -e '^//# sourceMappingURL=' static server > /tmp/js-with-maps || test $? -eq 1; } \
-  && xargs -0 -r cp --parents -t /workspace/source-maps/ < /tmp/js-with-maps \
-  && rm /tmp/js-with-maps \
+  && if [ "$gate" = open ]; then \
+    find static server -name '*.js.map' -exec cp --parents -t /workspace/source-maps/ {} + \
+    && { grep -rlZ --include='*.js' -e '^//# sourceMappingURL=' static server > /tmp/js-with-maps || test $? -eq 1; } \
+    && xargs -0 -r cp --parents -t /workspace/source-maps/ < /tmp/js-with-maps \
+    && rm /tmp/js-with-maps; \
+  elif [ "$gate" != closed ]; then exit 1; fi \
   && find static server standalone -name '*.map' -delete \
   && remaining=$(find static server standalone -name '*.map') \
   && test -z "$remaining"
