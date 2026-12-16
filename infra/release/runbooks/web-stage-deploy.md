@@ -12,12 +12,13 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 
 ## Workflow 구성
 
-| Job      | 실행 조건                                                                                         | 권한·principal                                                           | 하는 일                                                                                                                                                                                                                                                                        |
-| -------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `build`  | 상위 배포 workflow가 build 경로로 부름(`main` push에서 Web 배포 입력 경로가 바뀜, 또는 강제 배포) | `id-token: write`, publish role(repository secret)                       | Web·ingress image와 비교용 build(`web-comparison`, release 인자만 고정, push하지 않음)를 SBOM과 함께 OCI layout으로 build, image filesystem secret scan, 배포 판정(runtime이 serving 기록과 같으면 publish role·push 없이 끝남), digest 그대로 ECR에 `sha-<commit>` tag로 push |
-| `deploy` | build 성공과 배포 판정 배포, 또는 `main`의 dispatch. `production` 승인                            | `id-token: write`·`attestations: write`, deploy role(environment secret) | 더 새 변경 확인, provenance 생성(build 경로만)·검증, SBOM 확인, 배포 기록으로 직전 쌍 계산, document 해시 대조, SendCommand, 외부 smoke, 실패 시 rollback 또는 점검 mode                                                                                                       |
-| `tag`    | deploy 성공, 동작이 `maintenance`가 아님                                                          | `id-token: write`, publish role                                          | 배포한 쌍에 `deploy-<UTC YYYYMMDD>T<HHmm>-<run>`(build 경로는 `b<상위 workflow run>`) image tag를 더한다(ECR lifecycle의 최근 배포 보존)                                                                                                                                       |
-| `record` | deploy 성공(tag 결과와 상관없이)                                                                  | `contents: write`                                                        | 단계 기록(실행 경로·runtime manifest 줄 포함)을 만들어 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-web-<UTC YYYYMMDD>-<run>`(build 경로는 `b<상위 workflow run>`, 실행 commit에 tag, build 경로 실행은 source commit) 본문에 쓴다                                 |
+| Job                  | 실행 조건                                                                                         | 권한·principal                                                                        | 하는 일                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`              | 상위 배포 workflow가 build 경로로 부름(`main` push에서 Web 배포 입력 경로가 바뀜, 또는 강제 배포) | `id-token: write`, publish role(repository secret)                                    | Web·ingress image와 비교용 build(`web-comparison`, release 인자만 고정, push하지 않음)를 SBOM과 함께 OCI layout으로 build, image filesystem secret scan, 배포 판정(runtime이 serving 기록과 같으면 publish role·push 없이 끝남), digest 그대로 ECR에 `sha-<commit>` tag로 push. 배포 판정이 배포면 같은 builder·같은 build 인자로 Dockerfile `source-maps` target을 꺼내고 `.map`이 있으면 보존 1일 workflow artifact `web-source-maps`로 둔다 |
+| `upload-source-maps` | `main`에서 build 성공, 배포 판정 배포, 내보낸 source map 있음                                     | `contents: read`만, environment `sentry-upload`(승인자 없음, `main`만), AWS role 없음 | build job이 남긴 `web-source-maps` artifact를 받아 lockfile의 `@sentry/cli` 판(integrity 대조)으로 project `SENTRY_WEB_PROJECT`의 Sentry release(commit SHA)에 올린다. Token이 없으면 올리지 않고 성공한다. deploy·tag·record는 이 job을 기다리지 않아 업로드 실패가 배포를 막지 않는다                                                                                                                                                        |
+| `deploy`             | build 성공과 배포 판정 배포, 또는 `main`의 dispatch. `production` 승인                            | `id-token: write`·`attestations: write`, deploy role(environment secret)              | 더 새 변경 확인, provenance 생성(build 경로만)·검증, SBOM 확인, 배포 기록으로 직전 쌍 계산, document 해시 대조, SendCommand, 외부 smoke, 실패 시 rollback 또는 점검 mode                                                                                                                                                                                                                                                                       |
+| `tag`                | deploy 성공, 동작이 `maintenance`가 아님                                                          | `id-token: write`, publish role                                                       | 배포한 쌍에 `deploy-<UTC YYYYMMDD>T<HHmm>-<run>`(build 경로는 `b<상위 workflow run>`) image tag를 더한다(ECR lifecycle의 최근 배포 보존)                                                                                                                                                                                                                                                                                                       |
+| `record`             | deploy 성공(tag 결과와 상관없이)                                                                  | `contents: write`                                                                     | 단계 기록(실행 경로·runtime manifest 줄 포함)을 만들어 공개 기록 scanner로 검사한 뒤 run 요약과 Release `deploy-web-<UTC YYYYMMDD>-<run>`(build 경로는 `b<상위 workflow run>`, 실행 commit에 tag, build 경로 실행은 source commit) 본문에 쓴다                                                                                                                                                                                                 |
 
 - Workflow 최상위 권한은 `contents: read`이고 write는 위 job에만 있다(`scripts/ci/contracts/github-workflow-trust.test.mjs`).
   Workflow 글의 신뢰 경계는 `infra/user-host/scripts/web-cd-contract.test.mjs`가 CD 공통 단계 composite action
@@ -46,7 +47,9 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
    검증과 SBOM 확인이 두 repository의 manifest를 읽는다). Publish role도 그 template과 같다.
 3. GitHub: environment `production`(required reviewer Owner, deployment branch `main`만), environment secret
    `AWS_DEPLOY_ROLE_ARN`, repository secret `AWS_PUBLISH_ROLE_ARN`. Landing 방문 통계를 켜려면 repository secret
-   `CLOUDFLARE_WEB_ANALYTICS_TOKEN`을 넣는다(없으면 build는 성공하고 script가 없다. 다음 Web build부터 반영된다).
+   `CLOUDFLARE_WEB_ANALYTICS_TOKEN`을 넣는다(없으면 build는 성공하고 script가 없다. 다음 Web build부터 반영된다). Web Sentry는
+   repository secret `SENTRY_WEB_DSN`과 environment `sentry-upload`(승인자 없음, deployment branch `main`만)의 secret
+   `SENTRY_AUTH_TOKEN`·`SENTRY_ORG`·`SENTRY_WEB_PROJECT`를 쓴다([Web Sentry readiness](./components/web-sentry/readiness.md)).
 4. ECR lifecycle preview로 `deploy-` image와 그 index의 하위 manifest(platform image·SBOM attestation)가 만료 대상이 아님을
    본다(Amazon ECR > Repositories > Lifecycle policy > preview). 결과만 기록하고 식별자는 적지 않는다.
 
@@ -55,7 +58,7 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 1. Web 배포 입력을 바꾼 PR이 `main`에 들어가면 상위 배포 workflow가 api·backoffice 호출 뒤 Web CD를 부른다. `build`의 배포
    판정이 배포면 `deploy`가 `production` 승인을 기다리고, runtime이 serving 기록과 같으면 승인 요청 없이 끝난다(run 요약에 이유.
    가장 최근 기록이 `maintenance`면 배포).
-2. 첫 실행은 build job log를 연다. Account ID(role unique ID 앞부분 포함, `Authenticated as assumedRoleId ***…`)와 registry host가 `***`로 가려졌고 workflow artifact가 없음을 본 뒤 승인한다.
+2. 첫 실행은 build job log를 연다. Account ID(role unique ID 앞부분 포함, `Authenticated as assumedRoleId ***…`)와 registry host가 `***`로 가려졌고 workflow artifact가 source map(`web-source-maps`, 보존 1일. 같은 run에서 API도 배포면 앞서 올린 `api-source-maps`도) 말고 없음을 본 뒤 승인한다.
 3. 승인하면 deploy job이 차례로 확인한다. 하나라도 실패하면 host에 아무것도 보내지 않는다.
    - 승인을 기다리는 동안 `main`의 배포 입력이 바뀌었는가(이 실행 commit과 `main` 끝의 배포 입력 경로 tree를 비교한다.
      `main`은 merge commit으로만 받으므로 history가 아니라 tree를 본다. 바뀌었으면 더 새 실행을 승인한다)
@@ -71,7 +74,7 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
    evidence(이 run, ECR attestation manifest, 경보 확인)를 본 뒤 Release 본문을 고친다. 증거가 빠진 component는 `PASS`로 적지
    않는다.
 7. 첫 실행 뒤에는 그 run log·Release·attestation을 내려받아 `node infra/release/scripts/public-record-scan.mjs <파일>`
-   로 검사하고(exit 0이어야 한다) 그 실행의 workflow artifact가 0개인지 본다. Attestation API 응답의 `bundle_url`은 GitHub이
+   로 검사하고(exit 0이어야 한다) 그 실행의 workflow artifact가 source map(`web-source-maps`. 같은 run에서 API도 배포면 `api-source-maps`도) 말고 없는지 본다. Attestation API 응답의 `bundle_url`은 GitHub이
    요청자에게 주는 임시 다운로드 링크라 지우고 검사한다. 성공한 실행의 run 요약은 record job이 Release 본문과 같은 stage record를
    붙인 것이고 workflow 안에서 같은 scanner를 거친다(API로 내려받을 수 없다). 실패한 실행의 stop condition 요약은 run 화면에서
    본다. Run log는 7일 뒤 지워지므로 그 안에 한다. 내려받은

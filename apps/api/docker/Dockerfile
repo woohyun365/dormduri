@@ -67,10 +67,12 @@ RUN pnpm --dir apps/api exec tsc -p ../../packages/shared/tsconfig.json
 # END workspace compile (api)
 RUN pnpm --dir apps/api exec nest build
 # 오류 위치를 되살릴 source map과 실행 JS를 debug ID로 잇는다. 둘을 함께 /workspace/source-maps에 남기고 실행 image가 가져갈
-# dist에서는 `.map`을 지운다. CLI는 이 단계에서 외부로 아무것도 보내지 않는다(사용 통계와 새 판 확인을 끈다).
+# dist에서는 `.map`을 지운다. 남긴 map에서는 원본 code(`sourcesContent`)를 지워 Sentry가 원본 file·줄까지만 보이고 code
+# 줄(source context)은 받지 않게 한다. CLI는 이 단계에서 외부로 아무것도 보내지 않는다(사용 통계와 새 판 확인을 끈다).
 RUN SENTRY_CLI_NO_TELEMETRY=1 SENTRY_CLI_NO_UPDATE_CHECK=1 \
   pnpm --dir apps/api exec sentry-cli sourcemap inject dist > /dev/null \
   && cp -R apps/api/dist /workspace/source-maps \
+  && node -e 'const fs = require("node:fs"); const root = process.argv[1]; for (const name of fs.readdirSync(root, { recursive: true })) { if (!name.endsWith(".map")) continue; const file = root + "/" + name; const map = JSON.parse(fs.readFileSync(file, "utf8")); delete map.sourcesContent; for (const section of map.sections ?? []) delete section.map?.sourcesContent; fs.writeFileSync(file, JSON.stringify(map)); }' /workspace/source-maps \
   && find apps/api/dist -name '*.map' -delete \
   && remaining=$(find apps/api/dist -name '*.map') \
   && test -z "$remaining"

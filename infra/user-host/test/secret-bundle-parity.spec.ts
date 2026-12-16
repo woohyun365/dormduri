@@ -27,6 +27,7 @@ const pythonBundle = join(repoRoot, 'infra/user-host/api/ssm/secret_bundle.py');
 
 interface Contract {
   readonly requiredFiles: string[];
+  readonly optionalFiles?: string[];
   readonly maximumFileBytes: number;
 }
 const contract = JSON.parse(readFileSync(contractPath, 'utf8')) as Contract;
@@ -55,6 +56,8 @@ function bundle(change: (directory: string) => void = () => {}): string {
   return directory;
 }
 const first = contract.requiredFiles[0] ?? '';
+// 선택 key(API Sentry DSN, Phase D8)는 있어도 없어도 되고, 그 밖의 key는 지금처럼 거부한다.
+const optional = contract.optionalFiles?.[0] ?? '';
 const replace = (directory: string, name: string, write: (path: string) => void) => {
   const path = join(directory, name);
   chmodSync(path, 0o600);
@@ -98,6 +101,25 @@ const FIXTURES: ReadonlyArray<readonly [string, () => string, boolean]> = [
   ['valid 0400 bundle', () => bundle(), true],
   ['valid 0440 bundle', () => bundle((d) => chmodSync(join(d, first), 0o440)), true],
   ['missing key', () => bundle((d) => replace(d, first, () => {})), false],
+  [
+    'optional key present',
+    () => bundle((d) => writeFileSync(join(d, optional), 'fixture-optional', { mode: 0o400 })),
+    true,
+  ],
+  [
+    'optional key present but a required key missing',
+    () =>
+      bundle((d) => {
+        writeFileSync(join(d, optional), 'fixture-optional', { mode: 0o400 });
+        replace(d, first, () => {});
+      }),
+    false,
+  ],
+  [
+    'blank optional key',
+    () => bundle((d) => writeFileSync(join(d, optional), ' \n', { mode: 0o400 })),
+    false,
+  ],
   [
     'extra key',
     () => bundle((d) => writeFileSync(join(d, 'EXTRA_KEY'), 'x', { mode: 0o400 })),
@@ -169,8 +191,34 @@ describe('API secret bundle checks on the host (python3) and in rehearsal (Node)
     expect(nodePasses(directory)).toBe(true);
   });
 
+  it('lists the API Sentry DSN as the only optional key, apart from the required keys', () => {
+    expect(contract.optionalFiles).toEqual(['SENTRY_DSN']);
+    expect(contract.requiredFiles).not.toContain('SENTRY_DSN');
+  });
+
+  it('installs a JSON bundle with the optional key as one more 0400 file that the Node check accepts', () => {
+    const result = install(
+      bundleJson((value) => (value[optional] = 'json-optional')),
+      'release-optional',
+    );
+    const directory = join(root, 'releases', 'release-optional');
+
+    expect(result.status).toBe(0);
+    expect(`${result.stdout}${result.stderr}`).not.toContain('json-');
+    expect(readdirSync(directory).sort()).toEqual([...contract.requiredFiles, optional].sort());
+    expect((statSync(join(directory, optional)).mode & 0o777).toString(8)).toBe('400');
+    expect(nodePasses(directory)).toBe(true);
+  });
+
   it.each([
     ['a missing key', (value: Record<string, unknown>) => delete value[first]],
+    [
+      'the optional key but a missing required key',
+      (value: Record<string, unknown>) => {
+        value[optional] = 'json-optional';
+        delete value[first];
+      },
+    ],
     ['an extra key', (value: Record<string, unknown>) => (value.EXTRA_KEY = 'x')],
     ['a non-string value', (value: Record<string, unknown>) => (value[first] = 7)],
     ['a blank value', (value: Record<string, unknown>) => (value[first] = '  ')],

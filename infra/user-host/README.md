@@ -174,6 +174,8 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
 - `api/ssm/deploy-api.sh`가 원본이다. 같은 생성 script가 이 파일, 공통 `ssm/lib.sh`, `api/compose.yml`,
   `secret_bundle.py`와 `apps/api/docker/secret-mount.contract.json`을 묶어 `api/ssm/dormduri-api-deploy.json`을 만든다. 두
   document는 64 KB 한도 안이어야 하고, 생성 script가 넘으면 멈춘다.
+- `secret_bundle.py`는 contract의 `requiredFiles`를 모두 요구하고 `optionalFiles`(지금 `SENTRY_DSN`)는 있어도 없어도 받으며
+  그 밖의 key는 거부한다. 백오피스 contract처럼 `optionalFiles`가 없으면 빈 목록이다.
 - 입력은 `action`(`deploy`·`rollback`·`maintenance`)과 digest 셋 `apiDigest`·`apiMigrateDigest`·`observabilityConfigDigest`다.
   셋 중 하나라도 없거나 형식이 틀리면 `RESULT=rejected reason=digest`(exit 2)다. Web document와 같은 host lock을 쓴다.
 - `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → secret 꺼내기·설치 → migrate image one-off
@@ -292,8 +294,9 @@ realtime origin처럼 target topology에 의존하는 key는 local 기본값을 
 
 Web image는 공개 가능한 `NEXT_PUBLIC_*`만 build arg로 고정한다. Server runtime은 `WEB_APP_URL`,
 `API_URL`, `WEB_OBSERVABILITY_ENVIRONMENT`, `WEB_RELEASE`와 BFF log 설정을 주입한다.
-`SENTRY_AUTH_TOKEN`은 image layer나 build arg가 아니라 BuildKit secret mount로 source map upload
-동안에만 제공한다.
+Web image build는 Sentry 업로드 token·조직·project를 받지 않는다. Source map은 Dockerfile `source-maps` target으로 image 밖에
+꺼내고 `web-cd.yml`의 upload job이 `sentry-upload` environment secret으로 올린다
+([Build·CI secret 경계](../observability/runbooks/browser-sentry.md#buildci-secret-경계)).
 
 ## Candidate 검증
 

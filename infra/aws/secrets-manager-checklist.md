@@ -32,7 +32,7 @@ Lightsail instance는 EC2 instance profile과 같은 workload service role을 �
 
 | Secret 이름                          | Key                                                                                                              | 읽는 주체                                   |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 18개                                              | host role(API 배포 document, restore drill) |
+| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 18개, 선택 `optionalFiles`(`SENTRY_DSN`)          | host role(API 배포 document, restore drill) |
 | `/dormduri/production/api/migration` | `MIGRATION_DATABASE_URL`                                                                                         | host role(migrate one-off, restore drill)   |
 | `/dormduri/production/observability` | `SLACK_ALERT_WEBHOOK_URL`, `GRAFANA_ADMIN_PASSWORD`, 선택 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` | host role(관측 배포)                        |
 | `/dormduri/production/backoffice`    | `apps/backoffice-api/docker/secret-mount.contract.json`의 `requiredFiles` 6개                                    | 백오피스 host role(백오피스 배포 document)  |
@@ -42,7 +42,9 @@ Lightsail instance는 EC2 instance profile과 같은 workload service role을 �
 - runtime 묶음의 key 목록은 contract가 원본이고, contract는 `apps/api/src/config/composition/api-config.registry.ts`의 production
   required secret과 같다(`apps/api/test/operations/platform/lightsail-secret-delivery.spec.ts`).
 - contract의 `requiredFiles`가 바뀐 변경을 `main`에 올리면 runtime 묶음의 key 변경과 AWS document `dormduri-api-deploy` 새 버전을
-  같은 때(그 변경을 담은 `api-cd` 실행의 deploy 승인 전)에 한다. Document의 묶음 설치는 빠진 key와 여분 key를 모두 거부하므로(아래
+  같은 때(그 변경을 담은 `api-cd` 실행의 deploy 승인 전)에 한다. `optionalFiles`의 key는 그 key를 아는 document 판이 기본이 된
+  뒤에만 넣는다(앞 판 document는 여분 key로 거부한다). 빼는 것은 언제든 되고, Sentry를 되돌릴 때는 key를 먼저 빼고 재배포한 뒤
+  document를 앞 판으로 돌린다([API Sentry readiness](../release/runbooks/components/api-sentry/readiness.md)). Document의 묶음 설치는 빠진 key와 여분 key를 모두 거부하므로(아래
   Host 전달 2) 한쪽만 바뀐 동안의 deploy·rollback은 `secret-invalid`로 멈춘다(돌고 있는 API는 그대로). API는 자기 image가 요구하는
   파일만 읽으므로 새 document로 이전 image를 rollback해도 뜬다.
 - DB URL 형식: runtime 셋은 `sslmode=verify-full&sslrootcert=/etc/dormduri/rds-ca/root.pem`, migration은

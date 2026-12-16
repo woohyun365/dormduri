@@ -4,19 +4,12 @@ import { reactCompilerOptions } from './react-compiler.config';
 import { resolveSentryBuildConfig } from './src/observability/sentry/build-config';
 import { buildSentryCsp } from './src/observability/sentry/csp';
 
-const sentryUploadRequested = process.env.SENTRY_SOURCE_MAP_UPLOAD_ENABLED === '1';
-const sentryReleaseEvidenceApproved = process.env.SENTRY_RELEASE_EVIDENCE_APPROVED === '1';
+// build env 목록은 업로드·evidence 승인 flag와 release 둘뿐이다. 업로드 token·조직·project는 build에 들어오지 않는다.
 const sentryBuild = resolveSentryBuildConfig({
   SENTRY_SOURCE_MAP_UPLOAD_ENABLED: process.env.SENTRY_SOURCE_MAP_UPLOAD_ENABLED,
   SENTRY_RELEASE_EVIDENCE_APPROVED: process.env.SENTRY_RELEASE_EVIDENCE_APPROVED,
-  SENTRY_ORG: process.env.SENTRY_ORG,
-  SENTRY_PROJECT: process.env.SENTRY_PROJECT,
   SENTRY_RELEASE: process.env.SENTRY_RELEASE,
   NEXT_PUBLIC_WEB_RELEASE: process.env.NEXT_PUBLIC_WEB_RELEASE,
-  SENTRY_AUTH_TOKEN:
-    sentryUploadRequested && sentryReleaseEvidenceApproved
-      ? process.env.SENTRY_AUTH_TOKEN
-      : undefined,
 });
 
 const nextConfig: NextConfig = {
@@ -27,7 +20,7 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   output: 'standalone',
   reactCompiler: reactCompilerOptions,
-  productionBrowserSourceMaps: sentryBuild.uploadEnabled,
+  productionBrowserSourceMaps: sentryBuild.sourceMapsEnabled,
   typescript: {
     tsconfigPath: 'tsconfig.product.json',
   },
