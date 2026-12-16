@@ -19,7 +19,7 @@ const COMING_SOON = {
   retryAfter: '3600',
   staticPage: true,
 };
-function answer(expect) {
+function ingressAnswer(expect) {
   if (expect.closed) return { closed: true, error: 'closed' };
   const headers = { 'x-robots-tag': 'noindex', 'strict-transport-security': 'max-age=300' };
   if (expect.web)
@@ -281,17 +281,17 @@ test('the external smoke takes the previous coming-soon answer below an opened A
   assert.deepEqual(closedBelow.map(({ path }) => path).sort(), ['/account/x', '/signup/x']);
   const external = { previousTitleForm: true };
   for (const testCase of closedBelow) {
-    const notFound = answer(testCase.expect);
+    const notFound = ingressAnswer(testCase.expect);
     assert.deepEqual(checkResponse(testCase, notFound), []);
     assert.deepEqual(checkResponse(testCase, notFound, external), []);
     for (const title of [PAGE_TITLES.comingSoon, previousTitleFormat(PAGE_TITLES.comingSoon)])
       assert.deepEqual(
-        checkResponse(testCase, answer({ ...COMING_SOON, title }), external),
+        checkResponse(testCase, ingressAnswer({ ...COMING_SOON, title }), external),
         [],
         title,
       );
     assert.notDeepEqual(
-      checkResponse(testCase, answer(COMING_SOON)),
+      checkResponse(testCase, ingressAnswer(COMING_SOON)),
       [],
       'the local smoke wants not found',
     );
@@ -301,15 +301,15 @@ test('the external smoke takes the previous coming-soon answer below an opened A
       { ...COMING_SOON, retryAfter: null },
     ])
       assert.notDeepEqual(
-        checkResponse(testCase, answer(expect), external),
+        checkResponse(testCase, ingressAnswer(expect), external),
         [],
         JSON.stringify(expect),
       );
   }
 });
 
-// The previous pair's ingress (before the Auth screens opened) closed every path in PREVIOUS_COMING_SOON_SEGMENTS as
-// coming-soon and answered the rest as this ingress does (the promotion fix evidence compares both images path by path).
+// The previous pair's ingress (the fourth promotion's, before #1274 opened the Auth screens) closed every path in
+// PREVIOUS_COMING_SOON_SEGMENTS as coming-soon and answered the rest of this table as this ingress does.
 // The API CD meets it when it deploys before the Web CD, and the Web CD meets it again after a rollback; the external
 // smoke has to pass on it and on this ingress.
 test('the external smoke passes on the previous pair ingress and on this one', async () => {
@@ -334,7 +334,7 @@ test('the external smoke passes on the previous pair ingress and on this one', a
     });
   const failed = (rows) => rows.filter((row) => row.problems.length);
   const previousRows = await run((testCase) =>
-    previousClosed(testCase) ? answer(COMING_SOON) : answer(testCase.expect),
+    previousClosed(testCase) ? ingressAnswer(COMING_SOON) : ingressAnswer(testCase.expect),
   );
   assert.equal(previousRows.length, cases.length);
   assert.deepEqual(failed(previousRows), []);
@@ -343,7 +343,7 @@ test('the external smoke passes on the previous pair ingress and on this one', a
       10,
     'the previous pair answers the Auth screens and the paths below them differently',
   );
-  assert.deepEqual(failed(await run((testCase) => answer(testCase.expect))), []);
+  assert.deepEqual(failed(await run((testCase) => ingressAnswer(testCase.expect))), []);
 });
 
 // The previous form is the one the ingress images recorded before the `돔두리 | <화면>` titles carry: the static page
