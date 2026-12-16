@@ -32,7 +32,7 @@ Lightsail instance는 EC2 instance profile과 같은 workload service role을 �
 
 | Secret 이름                          | Key                                                                                                              | 읽는 주체                                   |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 18개, 선택 `optionalFiles`(`SENTRY_DSN`)          | host role(API 배포 document, restore drill) |
+| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 21개, 선택 `optionalFiles`(`SENTRY_DSN`)          | host role(API 배포 document, restore drill) |
 | `/dormduri/production/api/migration` | `MIGRATION_DATABASE_URL`                                                                                         | host role(migrate one-off, restore drill)   |
 | `/dormduri/production/observability` | `SLACK_ALERT_WEBHOOK_URL`, `GRAFANA_ADMIN_PASSWORD`, 선택 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` | host role(관측 배포)                        |
 | `/dormduri/production/backoffice`    | `apps/backoffice-api/docker/secret-mount.contract.json`의 `requiredFiles` 6개                                    | 백오피스 host role(백오피스 배포 document)  |
@@ -47,6 +47,14 @@ Lightsail instance는 EC2 instance profile과 같은 workload service role을 �
   document를 앞 판으로 돌린다([API Sentry readiness](../release/runbooks/components/api-sentry/readiness.md)). Document의 묶음 설치는 빠진 key와 여분 key를 모두 거부하므로(아래
   Host 전달 2) 한쪽만 바뀐 동안의 deploy·rollback은 `secret-invalid`로 멈춘다(돌고 있는 API는 그대로). API는 자기 image가 요구하는
   파일만 읽으므로 새 document로 이전 image를 rollback해도 뜬다.
+- runtime 묶음의 `AUTH_SIGNUP_ALLOWLIST`는 베타 가입 허용 목록이다([인증 정책](../../docs/policies/authentication.md) AU-R158). 값은
+  학교 이메일 주소 문자열의 JSON 배열이고, 빈 배열(`[]`)이면 아무도 가입할 수 없다. API는 가입 방식이 `allowlist`(API compose
+  `AUTH_SIGNUP_MODE`)일 때만 이 목록으로 가입 code 요청과 가입 완료를 판정한다. 목록을 바꾸는 것은 Owner 일이고 아래
+  [Rotation / rollback](#rotation--rollback)의 값 교체와 같다(새 version을 `AWSCURRENT`로 만든 뒤 API 배포 document를 지금 digest로
+  다시 실행). Key 집합은 그대로이므로 document 새 버전은 필요 없고, 목록에서 뺀 주소로 이미 가입한 계정은 그대로다.
+- runtime 묶음의 `SES_FROM_EMAIL`(SES에서 확인한 domain의 발신 주소)과 `SES_REPLY_TO_EMAIL`(공개 문의 메일함, 답장이 가는 곳)도
+  같은 값 교체로 바꾼다.
+- 허용 목록·메일 주소 값은 저장소·계획·증거·issue·PR에 쓰지 않는다.
 - DB URL 형식: runtime 셋은 `sslmode=verify-full&sslrootcert=/etc/dormduri/rds-ca/root.pem`, migration은
   `sslmode=require&sslcert=/etc/dormduri/rds-ca/root.pem&sslaccept=strict`(`infra/database/README.md` RDS SSL / CA bundle).
 - Prometheus scrape token은 runtime 묶음의 `METRICS_BEARER_TOKEN` 값을 같이 쓴다.
