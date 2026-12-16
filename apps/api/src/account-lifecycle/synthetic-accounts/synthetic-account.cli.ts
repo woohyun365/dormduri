@@ -112,12 +112,17 @@ async function hashCommand(deps: SyntheticAccountCliDeps): Promise<number> {
     deps.stderr(JSON.stringify({ event: 'synthetic_account_hash_refused', reason: 'MISMATCH' }));
     return 64;
   }
-  const hash =
-    password.length < SYNTHETIC_ACCOUNT_PASSWORD_MIN_LENGTH
-      ? null
-      : await deps.hasher.hashOperatorPassword(password);
-  if (hash === null) {
+  if (password.length < SYNTHETIC_ACCOUNT_PASSWORD_MIN_LENGTH) {
     deps.stderr(JSON.stringify({ event: 'synthetic_account_hash_refused', reason: 'LENGTH' }));
+    return 64;
+  }
+  // The deploy smoke changes the password and sends this one back as a new password, so it must pass the Auth
+  // new-password rules, not only login.
+  const hash = await deps.hasher.hashOperatorPassword(password);
+  if (hash === null) {
+    deps.stderr(
+      JSON.stringify({ event: 'synthetic_account_hash_refused', reason: 'PASSWORD_POLICY' }),
+    );
     return 64;
   }
   deps.stdout(hash);
@@ -139,7 +144,20 @@ async function runCommand(
     );
     return 64;
   }
-  const opened = await deps.openService();
+  let opened: Awaited<ReturnType<SyntheticAccountCliDeps['openService']>>;
+  try {
+    opened = await deps.openService();
+  } catch (error) {
+    // Runtime environment, configuration or database start failed before any command ran.
+    deps.stderr(
+      JSON.stringify({
+        event: 'synthetic_account_failed',
+        stage: 'open',
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      }),
+    );
+    return 1;
+  }
   try {
     await call(opened.service);
     deps.stdout(JSON.stringify(slot ? { event, slot } : { event }));

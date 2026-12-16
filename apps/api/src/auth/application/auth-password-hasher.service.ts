@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PASSWORD_MAX_LENGTH } from '@repo/account-contract';
+import { parseNewPasswordStructure } from '@repo/account-contract';
 import { isPasswordHashCapacityUnavailableError } from '../credentials/password-hashing/password-hash-admission.service.js';
 import {
   hashPassword,
@@ -17,9 +17,10 @@ export class AuthPasswordHasher {
   }
 
   // The synthetic account CLI on the Owner's computer: one process, so no server hash admission.
-  // null when Auth would not take the password at login (longer than the policy maximum).
+  // null when Auth would not take the password as a new password (length up to the policy maximum, printable ASCII,
+  // no whitespace): the deploy smoke changes the password and sends it back through change-password.
   async hashOperatorPassword(password: string): Promise<string | null> {
-    if (password.length > PASSWORD_MAX_LENGTH) return null;
+    if (!parseNewPasswordStructure(password).ok) return null;
     return hashPasswordOutsideServer(password);
   }
 

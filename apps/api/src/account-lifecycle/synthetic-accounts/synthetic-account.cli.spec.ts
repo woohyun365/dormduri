@@ -57,12 +57,15 @@ describe('synthetic account CLI', () => {
     expect(h.err.join('\n')).not.toContain(passwords[0]);
   });
 
-  it('hash refuses a password Auth would not take at login', async () => {
-    const long = 'x'.repeat(129);
-    const h = harness({ passwords: [long, long], hashResult: null });
+  it('hash refuses a password Auth would not take as a new password', async () => {
+    const spaced = 'Q7m!x2Lp9 vR4tZ8kW1n0';
+    const h = harness({ passwords: [spaced, spaced], hashResult: null });
 
     await expect(runSyntheticAccountCli(['hash'], h.deps)).resolves.toBe(64);
     expect(h.out).toEqual([]);
+    expect(h.err).toEqual([
+      JSON.stringify({ event: 'synthetic_account_hash_refused', reason: 'PASSWORD_POLICY' }),
+    ]);
   });
 
   it.each([
@@ -184,6 +187,22 @@ describe('synthetic account CLI', () => {
       expect(h.close).toHaveBeenCalledOnce();
     },
   );
+
+  it('reports a failure to open the runtime environment or database by stage and error name only', async () => {
+    const h = harness();
+    h.openService.mockRejectedValue(new Error(`Config validation error for ${EMAIL}`));
+
+    await expect(
+      runSyntheticAccountCli(['reset-password', '--email', EMAIL, '--hash', HASH], h.deps),
+    ).resolves.toBe(1);
+
+    expect(h.err).toEqual([
+      JSON.stringify({ event: 'synthetic_account_failed', stage: 'open', errorName: 'Error' }),
+    ]);
+    expect(h.out).toEqual([]);
+    expect(h.service.resetPassword).not.toHaveBeenCalled();
+    expect(h.close).not.toHaveBeenCalled();
+  });
 
   it('reports an unexpected failure by error name only', async () => {
     const h = harness();

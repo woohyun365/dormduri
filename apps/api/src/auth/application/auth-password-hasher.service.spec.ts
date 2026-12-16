@@ -42,7 +42,7 @@ describe('AuthPasswordHasher', () => {
   });
 
   it('accepts only an argon2id hash with the current Auth parameters', async () => {
-    const hash = await hasher.hashOperatorPassword('a strong random password');
+    const hash = await hasher.hashOperatorPassword('a-strong-random-password');
     if (hash === null) throw new Error('expected a hash');
 
     expect(hasher.isCurrentParameterHash(hash)).toBe(true);
@@ -54,7 +54,7 @@ describe('AuthPasswordHasher', () => {
       AUTH_LOGIN_CANONICAL_DUMMY_HASH.replace('v=19', 'v=16'),
       `${AUTH_LOGIN_CANONICAL_DUMMY_HASH}A`,
       `${AUTH_LOGIN_CANONICAL_DUMMY_HASH}\n`,
-      'a strong random password',
+      'a-strong-random-password',
       '',
     ]) {
       expect(hasher.isCurrentParameterHash(other)).toBe(false);
@@ -66,4 +66,15 @@ describe('AuthPasswordHasher', () => {
     await expect(hasher.hashOperatorPassword('x'.repeat(129))).resolves.toBeNull();
     await expect(hasher.hashOperatorPassword('x'.repeat(128))).resolves.toMatch(/^\$argon2id\$/);
   });
+
+  it.each([
+    ['a space', 'Q7m!x2Lp9 vR4tZ8kW1n0'],
+    ['a tab', 'Q7m!x2Lp9\tvR4tZ8kW1n0'],
+    ['a non-ASCII letter', 'Q7m!x2Lp9#vR4tZ8kW1n가'],
+  ])(
+    'does not hash an operator password with %s, which change-password refuses',
+    async (_name, password) => {
+      await expect(hasher.hashOperatorPassword(password)).resolves.toBeNull();
+    },
+  );
 });

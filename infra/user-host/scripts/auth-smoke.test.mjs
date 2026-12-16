@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
 import {
+  AUTH_CLOSED_RESPONSE,
   AUTH_COOKIE_NAMES,
   AUTH_SMOKE_PATHS,
   cookieAttributeProblems,
@@ -15,11 +16,17 @@ import {
   summaryLine,
 } from './auth-smoke.mjs';
 import { evaluate, readAction } from './cd-workflow-text.mjs';
+import { loadIngressResponses } from './ingress-responses.mjs';
+import { INGRESS_SMOKE_CASES } from './ingress-smoke.mjs';
 
 const EMAIL = 'success+fakelabel0123456789ab@simulator.amazonses.com';
 const ORIGINAL = 'original-password-value-0001';
 const NEXT = 'generated-password-value-0002';
 const ATTRIBUTES = 'Path=/; HttpOnly; Secure; SameSite=lax';
+
+const REPO_ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
+// Auth 닫힘 응답은 ingress 원본 표의 행 그대로 낸다(가짜 BFF가 smoke와 같은 literal을 따로 갖지 않게).
+const CLOSED_ROW = loadIngressResponses(REPO_ROOT).rows.find((row) => row.id === 'api-coming-soon');
 
 // 가짜 Web BFF: 비밀번호 하나와 발급한 token 집합. override(path, call) → 응답이 있으면 그 응답을 낸다.
 function fakeBff({
@@ -52,7 +59,7 @@ function fakeBff({
     const index = state.calls.filter((call) => call === path).length;
     const forced = override(path, index, init);
     if (forced) return typeof forced === 'function' ? forced(reply) : forced;
-    if (closed) return reply(503, { status: 'coming-soon' });
+    if (closed) return reply(CLOSED_ROW.status, JSON.parse(CLOSED_ROW.body));
     const authenticated = token && state.tokens.has(token);
     switch (path) {
       case AUTH_SMOKE_PATHS.session:
@@ -310,4 +317,21 @@ test('the smoke action runs the Auth step only in serving mode with a label and 
     run.trim(),
     'run: node infra/user-host/scripts/auth-smoke.mjs --mode=deploy --label="$AUTH_LABEL"',
   );
+});
+
+test('the Auth closed response is the ingress api-coming-soon row that the ingress image smoke checks for the login path', () => {
+  assert.deepEqual(AUTH_CLOSED_RESPONSE, {
+    status: CLOSED_ROW.status,
+    bodyStatus: JSON.parse(CLOSED_ROW.body).status,
+  });
+  for (const path of [...Object.values(AUTH_SMOKE_PATHS), FORCED_FAILURE_PATH]) {
+    assert.ok(path.startsWith('/api/'), path);
+  }
+  const loginCase = INGRESS_SMOKE_CASES.find(
+    (item) =>
+      item.mode === 'serving' && item.method === 'POST' && item.path === AUTH_SMOKE_PATHS.login,
+  );
+  assert.ok(loginCase, 'ingress smoke has a serving case for the Auth login path');
+  assert.equal(loginCase.expect.status, AUTH_CLOSED_RESPONSE.status);
+  assert.equal(JSON.parse(loginCase.expect.json).status, AUTH_CLOSED_RESPONSE.bodyStatus);
 });

@@ -22,7 +22,9 @@
 
 ## 계정 만들기
 
-Auth 열기 승격 전, 합성 계정 one-off가 든 API 묶음이 배포된 뒤 한다.
+Auth 열기 승격 전, 합성 계정 one-off가 든 API 묶음이 배포된 뒤 한다. 그 묶음을 싣는 승격의 API CD 전에 AWS document
+`dormduri-api-deploy`를 `main`의 생성본으로 갱신한다(이 변경이 그 생성본에 one-off service를 더한다. 갱신하지 않으면 API CD가
+document 해시 대조에서 멈춘다. [API 단계 배포](../../api-stage-deploy.md)의 확인 4).
 
 1. **합성 계정이 아직 없는지 본다.** 자기 사람 조회 user(`dormduri_ro_<별칭>`)로 SSM 포트 포워딩해 읽기 전용 transaction에서
    본다([사람 조회 경로](../../../../database/runbooks/backup-restore.md)의 3과 같은 접속).
@@ -44,15 +46,18 @@ Auth 열기 승격 전, 합성 계정 one-off가 든 API 묶음이 배포된 뒤
 3. **계정마다(slot 넷) 반복한다.**
    1. 비밀번호 관리자에서 새 항목을 만들고 무작위 label(20~32자)과 무작위 비밀번호(32자 이상)를 만든다.
    2. Owner PC의 저장소 `apps/api`에서 `pnpm build` 뒤 `node dist/synthetic-account-cli.js hash`를 실행해 비밀번호를 두 번
-      붙여 넣는다(화면에 보이지 않음). 두 입력이 같고 20자 이상이면 Auth 인자의 argon2id hash 한 줄이 나온다. 이 명령은 DB나
-      환경 변수를 쓰지 않는다.
+      붙여 넣는다(화면에 보이지 않음). 두 입력이 같고 20자 이상이며 Auth 새 비밀번호 규칙(영문·숫자·기호, 공백 없음)을 지키면
+      Auth 인자의 argon2id hash 한 줄이 나온다. 규칙 밖이면 `PASSWORD_POLICY`로 거부한다(배포 smoke가 이 비밀번호를
+      change-password로 되돌려 보내기 때문). 이 명령은 DB나 환경 변수를 쓰지 않는다.
    3. Systems Manager > 명령 실행(Run Command) > 명령 실행(Run command)에서 `dormduri-api-synthetic-account`를 고르고 parameter를
       채운다: `action` `create`, `slot` 그 계정의 slot, `email` 주소, `passwordHash` hash 한 줄. 대상은 user host tag
       (`dormduri-deploy-target` = `user-app`) 하나, 출력 S3 저장은 끈다.
    4. 결과 출력에 `RESULT=succeeded action=create slot=<slot>`과 `{"event":"synthetic_account_created","slot":"<slot>"}`이
       있어야 한다. `RESULT=failed … reason=refused-<이유>`(exit 2)는 command 거부(`EMAIL_TAKEN`·`NICKNAME_TAKEN` 등),
       `app-input-PASSWORD_HASH_PARAMETERS`(exit 64)는 hash가 지금 Auth 인자와 다름, `RESULT=locked`(exit 75)은 배포가 host lock을
-      잡고 있음이다. 거부면 이유를 고쳐 다시 보낸다.
+      잡고 있음이다. `reason=one-off`(exit 1)는 one-off가 runtime 환경(비밀 묶음)·설정·DB를 열지 못했거나 command 중 예상하지
+      못한 오류가 난 것이고, host log에 `synthetic_account_failed`(열기 실패면 `stage` `open`)와 오류 이름만 남는다. 거부면 이유를
+      고쳐 다시 보내고, `one-off`면 API 묶음이 `serving`인지와 runtime secret 묶음을 확인한 뒤 다시 보낸다.
    5. 무인 계정이면 GitHub > Settings > Environments > 그 environment > Environment secrets에 메일 주소와 비밀번호를 넣는다(표의
       이름). `auth-synthetic-check` environment는 아래 [cron 점검 켜기](#cron-점검-켜기)의 1이 먼저다. Owner 점검 계정은 비밀번호
       관리자에만 둔다.

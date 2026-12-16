@@ -10,7 +10,7 @@
 // 건다. 출력은 단계 이름과 결과 분류(인증 실패·서버 오류·시간 초과·cookie 속성·Auth 닫힘)뿐이고 메일·비밀번호·cookie·응답
 // 본문을 쓰지 않는다.
 import { randomBytes } from 'node:crypto';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,6 +27,15 @@ export const FAILURE_KINDS = Object.freeze({
   closed: 'Auth 닫힘',
   config: '계정 secret 없음',
 });
+// Auth 닫힘: ingress가 BFF 경로(`/api` 아래)에 내는 '준비 중' JSON 503. 원본 표 ingress-responses.json의 api-coming-soon 행을
+// 읽는다(그 표와 nginx 설정·ingress image smoke의 대조는 ingress-responses.test.mjs가 한다).
+export const AUTH_CLOSED_RESPONSE = (() => {
+  const table = JSON.parse(
+    readFileSync(new URL('./ingress-responses.json', import.meta.url), 'utf8'),
+  );
+  const row = table.rows.find((item) => item.id === 'api-coming-soon');
+  return Object.freeze({ status: row.status, bodyStatus: JSON.parse(row.body).status });
+})();
 export const AUTH_SMOKE_PATHS = Object.freeze({
   session: '/api/auth/session/resolve',
   login: '/api/auth/login',
@@ -127,7 +136,11 @@ const failureOf = ({ status, json }) =>
 
 async function probe(context, path) {
   const response = await post(context, path);
-  if (response.status === 503 && response.json?.status === 'coming-soon') return 'closed';
+  if (
+    response.status === AUTH_CLOSED_RESPONSE.status &&
+    response.json?.status === AUTH_CLOSED_RESPONSE.bodyStatus
+  )
+    return 'closed';
   if (response.status === 200 && response.json?.status === 'unauthenticated') return 'open';
   throw new StepFailure('server');
 }

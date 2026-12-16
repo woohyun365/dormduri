@@ -28,7 +28,7 @@
 - `synthetic-accounts/`: 합성 계정 command와 service. 입력(종류·simulator 메일 주소·`운영자점검` 닉네임·catalog 안 캠퍼스·단과대·
   출생연도·Argon2id hash)을 transaction 전에 검사하고, 계정·자격 증명·프로필 기본 정보·표시·학업 identity와 계정 변경 기록을 한
   serializable transaction으로 쓴다. 비밀번호 다시 두기는 합성 계정만 받고 그 계정의 session을 모두 끝낸다. 운영 진입은 API image의
-  one-off(`synthetic-account.cli.ts`, 조립 root `src/synthetic-account-cli.ts`, route 없음)이고 user host SSM document
+  one-off(`synthetic-account.cli.ts`, 조립 root `src/synthetic-account-cli.ts`와 그 Nest module `src/synthetic-account-cli.module.ts`, route 없음)이고 user host SSM document
   `dormduri-api-synthetic-account`가 부른다. 비밀번호 hash는 Owner PC에서 같은 CLI의 `hash`로 만들어 넘기며 평문은 host에 가지 않는다
   (`infra/release/runbooks/components/auth/synthetic-accounts.md`).
 - `restore-replay/`: 백업 복원 뒤 트래픽 전에 도는 API image의 one-off(`restore-replay.cli.ts`, route 없음). 계정 파일의 탈퇴를 탈퇴

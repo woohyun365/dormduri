@@ -164,6 +164,21 @@ tests:
       - eval_time: 100m
         alertname: AuthMailFailureObserved
         exp_alerts: []
+  # 오래전 실패로 1이 된 counter에 10분 scrape 공백이 있어도(Prometheus 재시작 등) 새 실패가 없으면 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_mail_dispatch_total{outcome="failed"}'
+        values: '1x200 _x10 1x100'
+    alert_rule_test:
+      - eval_time: 150m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+      - eval_time: 215m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+      - eval_time: 268m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
   # 인증 메일 outbox 지연: 60초를 넘은 채 2분이 지나면 울리고 60초 이하로 내려오면 그친다.
   - interval: 1m
     input_series:
