@@ -126,8 +126,17 @@ deploy second-deploy 2
 deploy start-failure-rolls-back 3 BAD_UP="$(pair 3)"
 deploy smoke-failure-rolls-back 4 BAD_SMOKE="$(pair 4)"
 rollback rollback-mismatch 3
+# 가입 판정 장치: previous 조각에 가입 방식 key가 없고 current 조각에 있으면 rollback은 secret·image·rollout 없이 멈춘다.
+gate_fragment=$(sed -n 's/^fragment=//p' "${api_state}/previous" | tail -n 1)
+cp "${gate_fragment}" /tmp/gate-fragment.keep
+sed -i '/AUTH_SIGNUP_MODE:/d' "${gate_fragment}"
+rollback rollback-signup-gate-missing 1
+cp /tmp/gate-fragment.keep "${gate_fragment}"
 printf '# fragment written by an older document\n' >>"$(sed -n 's/^fragment=//p' "${api_state}/previous" | tail -n 1)"
 rollback rollback-start-failure-keeps-current 1 BAD_UP="$(pair 1)"
+# 두 조각 모두 가입 방식 key가 없으면(가입 판정 전 묶음끼리) rollback은 장치에 걸리지 않고 그대로 된다.
+sed -i '/AUTH_SIGNUP_MODE:/d' "$(sed -n 's/^fragment=//p' "${api_state}/current" | tail -n 1)" \
+  "$(sed -n 's/^fragment=//p' "${api_state}/previous" | tail -n 1)"
 rollback rollback 1
 rollback rollback-without-previous 2
 deploy deploy-and-current-failure-stops-api 5 "BAD_UP=$(pair 5) $(pair 1)"

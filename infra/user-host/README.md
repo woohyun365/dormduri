@@ -192,6 +192,8 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
 - `rollback`은 host의 `previous`와 세 digest가 모두 같을 때만, migrate 단계 없이 되돌리고 관측도 그 묶음의 설정으로 다시
   만든다(수신 gateway를 처음 들인 묶음의 앞 묶음으로 되돌릴 때는 관측이 그대로 남고 `observability=failed`다, 운영 관측 runbook.
   판 조각이 없는 옛 설정 image의 묶음으로 되돌리면 앱 image만 바뀌고 관측은 지금 것 그대로다, `observability=kept`).
+  지금 묶음 조각에 `AUTH_SIGNUP_MODE`가 있고 `previous` 조각에 없으면 아무것도 바꾸지 않고 `signup-gate-missing`(exit 2)으로
+  멈춘다(가입 판정 전 API로 돌아가지 않는다, `infra/release/runbooks/release-rollback.md`의 User host 경계).
   `maintenance`는 API를 내리고 관측 stack은 건드리지 않는다. 관측 배치·접근·대응은
   [운영 관측 runbook](../observability/runbooks/production-stack.md)이 소유한다.
 

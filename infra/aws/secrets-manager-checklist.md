@@ -132,7 +132,9 @@ pnpm --dir apps/api secrets:inventory
 ## Rotation / rollback
 
 - 값 교체: `put-secret-value`로 새 version을 `AWSCURRENT`로 만든 뒤 API 배포 document를 지금 digest로 다시 실행한다(`deploy`).
-  Document는 `deploy`·`rollback` 모두 `AWSCURRENT`를 다시 꺼내 새 secret release로 설치한다.
+  Document는 `deploy`·`rollback` 모두 `AWSCURRENT`를 다시 꺼내 새 secret release로 설치한다. Auth를 연 뒤 host `previous`가
+  가입 판정 전 묶음인 동안 이 다시 실행의 외부 smoke가 실패하면 CD는 되돌리지 않고 API를 내린다(`signup-gate-missing`,
+  release-rollback runbook의 User host 경계 절).
 - 보존 data 암호화 key(`RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64`·`RETENTION_VAULT_*_ENCRYPTION_KEY_BASE64`)는 위 값 교체로 바꾸지
   않는다. API는 용도마다 key 하나와 version 하나만 읽고 이전 key로 여는 경로가 없어, 바꾸면 이미 보존한 암호문(식별 anchor·vault
   payload)을 열지 못한다. 이 key의 회전은 key 보관·회전 절차(#950)가 정한다.

@@ -417,6 +417,13 @@ case "${action}" in
       && [ "$(record_get "${api_state}/previous" api-migrate)" = "${api_migrate}" ] \
       && [ "$(record_get "${api_state}/previous" observability-config)" = "${obs}" ] || fail previous-mismatch 2
     [ -f "${api_state}/current" ] || fail no-current 2
+    # 가입 허용 목록 판정(API compose의 AUTH_SIGNUP_MODE)이 있는 묶음에서 그 key가 없는 묶음으로는 되돌리지 않는다. 판정 없는
+    # API가 Auth를 연 ingress 뒤에서 돌면 허용 목록 밖 학교 주소도 가입하므로, 아무것도 바꾸지 않고 멈춘다(CD의 외부 smoke 실패
+    # 되돌림은 이 거부에서 API를 내린다).
+    if grep -qs 'AUTH_SIGNUP_MODE:' "$(record_get "${api_state}/current" fragment)" \
+      && ! grep -qs 'AUTH_SIGNUP_MODE:' "$(record_get "${api_state}/previous" fragment)"; then
+      fail signup-gate-missing 2
+    fi
     pull_bundle || abort pull
     install_runtime_secret "${new_release}"
     rollback_record=${api_state}/.rollback-record
