@@ -14,6 +14,7 @@ import { getSignupLegalDocumentsBundle } from '@/legal/api/legal-documents-bundl
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { CAMPUS_OPTIONS } from '@/screens/auth/model/campusOptions';
+import { Callout } from '@/screens/ui/form/Callout';
 import { CODE_RESEND_WAIT_SECONDS } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { pickerCopy, sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
@@ -278,6 +279,13 @@ describe('SignupPageClient', () => {
       expect(notice).toHaveFocus();
       expect(screen.queryByLabelText(emailCodeCopy.codeLabel)).not.toBeInTheDocument();
       expect(field(emailCodeCopy.emailLabel)).toHaveValue(EMAIL);
+      // A caution box with its triangle (as for the resend wait), not the plain error line: the address is fine, the beta is closed.
+      const icon = (box: Element) =>
+        [...(box.querySelector('svg')?.classList ?? [])].find(
+          (name) => name.startsWith('lucide-') && name !== 'lucide',
+        );
+      const { container: caution } = render(<Callout tone="caution" title="주의" />);
+      expect(icon(notice)).toBe(icon(caution));
     });
 
     it('holds another code for the resend wait and then asks again for the same address', async () => {
