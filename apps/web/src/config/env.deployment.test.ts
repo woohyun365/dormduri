@@ -56,9 +56,16 @@ describe('Web deployment env projection', () => {
     }
   });
 
-  it('injects the Sentry auth token only through an ephemeral BuildKit secret', () => {
-    expect(WEB_BUILD_SECRET_ENV_KEYS).toEqual(['SENTRY_AUTH_TOKEN']);
-    expect(dockerfile).toContain('type=secret,id=sentry_auth_token');
-    expect(dockerfile).not.toMatch(/^(?:ARG|ENV) SENTRY_AUTH_TOKEN/mu);
+  it('takes no Sentry upload secret, organization or project into the image build', () => {
+    expect(WEB_BUILD_SECRET_ENV_KEYS).toEqual([]);
+    expect(dockerfile).not.toContain('type=secret');
+    expect(dockerfile).not.toMatch(/^(?:ARG|ENV) SENTRY_(?:AUTH_TOKEN|ORG|PROJECT)\b/mu);
+  });
+
+  it('defaults the server release to the browser release so the source map gate sees one value', () => {
+    expect(dockerfile).toMatch(/^ARG SENTRY_RELEASE=\$\{NEXT_PUBLIC_WEB_RELEASE\}$/mu);
+    expect(dockerfile.indexOf('ARG NEXT_PUBLIC_WEB_RELEASE')).toBeLessThan(
+      dockerfile.indexOf('ARG SENTRY_RELEASE='),
+    );
   });
 });

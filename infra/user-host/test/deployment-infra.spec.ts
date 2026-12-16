@@ -1,4 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -170,6 +172,83 @@ describe('deployment infra', () => {
       [...stages].filter(([, stage]) => stage.includes('SENTRY_RELEASE')).map(([name]) => name),
     ).toEqual(['runtime']);
     expect(stages.get('runtime')).toContain('ARG SENTRY_RELEASE=development');
+  });
+
+  it('drops the original source from every exported source map of both images', () => {
+    // Owner 2026-12-16: Sentry shows the original file and line only, never the code lines (no source context).
+    const strip = /node -e '([^']+)' \/workspace\/source-maps/u;
+    const web = readRepoFile('apps/web/docker/Dockerfile');
+    const api = readRepoFile('apps/api/docker/Dockerfile');
+    const command = strip.exec(web)?.[1];
+    expect(command).toBeDefined();
+    expect(strip.exec(api)?.[1]).toBe(command);
+    const webOrder = [
+      'xargs -0 -r cp --parents -t /workspace/source-maps/',
+      "node -e '",
+      'elif [ "$gate" != closed ]; then exit 1; fi',
+    ].map((step) => web.indexOf(step));
+    expect(webOrder).not.toContain(-1);
+    expect(webOrder).toEqual([...webOrder].sort((left, right) => left - right));
+    const apiOrder = [
+      'cp -R apps/api/dist /workspace/source-maps',
+      "node -e '",
+      "find apps/api/dist -name '*.map' -delete",
+    ].map((step) => api.indexOf(step));
+    expect(apiOrder).not.toContain(-1);
+    expect(apiOrder).toEqual([...apiOrder].sort((left, right) => left - right));
+
+    const root = mkdtempSync(join(tmpdir(), 'source-map-strip-'));
+    try {
+      mkdirSync(join(root, 'server/chunks'), { recursive: true });
+      writeFileSync(
+        join(root, 'server/chunks/a.js.map'),
+        JSON.stringify({
+          version: 3,
+          debugId: 'debug-id-1',
+          sources: ['a.ts'],
+          sourcesContent: ['original code a'],
+          mappings: 'AAAA',
+        }),
+      );
+      const section = { offset: { line: 0, column: 0 } };
+      writeFileSync(
+        join(root, 'b.js.map'),
+        JSON.stringify({
+          version: 3,
+          sections: [
+            {
+              ...section,
+              map: {
+                version: 3,
+                sources: ['b.ts'],
+                sourcesContent: ['original code b'],
+                mappings: 'AAAA',
+              },
+            },
+          ],
+        }),
+      );
+      writeFileSync(join(root, 'server/chunks/a.js'), '//# sourceMappingURL=a.js.map\n');
+
+      const result = spawnSync(process.execPath, ['-e', command ?? '', root], { encoding: 'utf8' });
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(JSON.parse(readFileSync(join(root, 'server/chunks/a.js.map'), 'utf8'))).toEqual({
+        version: 3,
+        debugId: 'debug-id-1',
+        sources: ['a.ts'],
+        mappings: 'AAAA',
+      });
+      expect(JSON.parse(readFileSync(join(root, 'b.js.map'), 'utf8'))).toEqual({
+        version: 3,
+        sections: [{ ...section, map: { version: 3, sources: ['b.ts'], mappings: 'AAAA' } }],
+      });
+      expect(readFileSync(join(root, 'server/chunks/a.js'), 'utf8')).toBe(
+        '//# sourceMappingURL=a.js.map\n',
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('checks generated runtime requirements without echoing secret values', () => {

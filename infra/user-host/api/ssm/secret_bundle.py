@@ -7,8 +7,8 @@
                                                    include(GATEWAY_FILES)로 쓴다(그 파일을 읽는 container UID 소유 0400,
                                                    compose 조각의 관측 secret mount와 같은 이름)
 
-판정 규칙은 secret-mount contract(apps/api/docker/secret-mount.contract.json)가 소유한다: 파일 이름 = requiredFiles,
-일반 파일(symlink 아님), 크기 1..maximumFileBytes, mode는 allowedFileModes, 빈 값 아님. 설치 모양은 파일 0400, 디렉터리
+판정 규칙은 secret-mount contract(apps/api/docker/secret-mount.contract.json)가 소유한다: 파일 이름 = requiredFiles 모두와
+optionalFiles 가운데 묶음에 있는 것(없으면 빈 목록, 그 밖의 이름은 거부), 일반 파일(symlink 아님), 크기 1..maximumFileBytes, mode는 allowedFileModes, 빈 값 아님. 설치 모양은 파일 0400, 디렉터리
 0500, 소유는 contract의 runtimeUid:runtimeGid(root로 돌 때만 바꾼다). 값은 출력하지 않는다. 오류 문구는 고정이다.
 """
 
@@ -45,9 +45,13 @@ def read_contract(path):
     with open(path, encoding="utf-8") as handle:
         contract = json.load(handle)
     names = contract.get("requiredFiles")
-    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+    optional = contract.setdefault("optionalFiles", [])
+    for group in (names, optional):
+        if not isinstance(group, list) or not all(isinstance(name, str) for name in group):
+            raise BundleError("invalid secret mount contract")
+    if set(names) & set(optional):
         raise BundleError("invalid secret mount contract")
-    for name in names:
+    for name in names + optional:
         if not name or not all(c.isupper() or c.isdigit() or c == "_" for c in name) or not name[0].isupper():
             raise BundleError("invalid secret file name")
     if not isinstance(contract.get("maximumFileBytes"), int):
@@ -93,10 +97,16 @@ def write_file(path, data, ids):
         os.close(fd)
 
 
+def bundle_names(contract, names):
+    required = set(contract["requiredFiles"])
+    if not required <= set(names) or not set(names) <= required | set(contract["optionalFiles"]):
+        return None
+    return sorted(names)
+
+
 def verify(contract, directory):
-    expected = sorted(contract["requiredFiles"])
-    actual = sorted(os.listdir(directory))
-    if actual != expected:
+    expected = bundle_names(contract, os.listdir(directory))
+    if expected is None:
         raise BundleError("secret bundle inventory mismatch")
     for name in expected:
         path = os.path.join(directory, name)
@@ -117,8 +127,8 @@ def install(contract, releases, release):
     if not release or any(not (c.isalnum() or c in "._-") for c in release):
         raise BundleError("invalid release id")
     bundle = read_object()
-    names = sorted(contract["requiredFiles"])
-    if sorted(bundle) != names:
+    names = bundle_names(contract, bundle)
+    if names is None:
         raise BundleError("secret bundle keys differ from the contract")
     files = {name: encoded_value(contract, bundle[name]) for name in names}
     destination = os.path.join(releases, release)

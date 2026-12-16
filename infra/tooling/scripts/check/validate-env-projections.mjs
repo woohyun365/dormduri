@@ -95,6 +95,29 @@ if (JSON.stringify(mountedFileEntries) !== JSON.stringify([...mountedFileEntries
   failures.push('secret mount contract requiredFiles must be sorted');
 }
 reportInventoryDrift('mounted-file inventory', requiredRuntimeSecretKeys, mountedFileKeys);
+// 선택 파일(optionalFiles, 없으면 빈 목록)은 production에서 필요하지 않은 runtime secret만 둔다. 묶음 검사는 그 파일이
+// 있어도 없어도 받는다(infra/user-host/api/ssm/secret_bundle.py).
+const optionalFileEntries = secretMountContract.optionalFiles ?? [];
+if (!Array.isArray(optionalFileEntries)) {
+  failures.push('secret mount contract optionalFiles must be an array');
+} else {
+  if (new Set(optionalFileEntries).size !== optionalFileEntries.length) {
+    failures.push('secret mount contract contains duplicate optional files');
+  }
+  if (JSON.stringify(optionalFileEntries) !== JSON.stringify([...optionalFileEntries].sort())) {
+    failures.push('secret mount contract optionalFiles must be sorted');
+  }
+  reportMissing(
+    'secret mount contract optional files that are also required',
+    optionalFileEntries.filter((key) => mountedFileKeys.has(key)).sort(),
+  );
+  reportMissing(
+    'secret mount contract optional files that are not optional runtime secrets',
+    optionalFileEntries
+      .filter((key) => !runtimeSecretKeys.has(key) || requiredRuntimeSecretKeys.has(key))
+      .sort(),
+  );
+}
 const lightsailRequired = new Set(
   [...startupRequired]
     .filter((key) => !runtimeSecretKeys.has(key))
@@ -141,12 +164,13 @@ if (!apiCompose.includes('API_RUNTIME_ENV_FILE')) {
   failures.push('API compose does not expose an explicit runtime env file projection');
 }
 
+// Web image build는 Sentry 업로드 secret·조직·project를 받지 않는다(올리기는 CD의 upload job, Phase D8).
 const webDockerfile = readRepoFile('apps/web/docker/Dockerfile');
-if (!webDockerfile.includes('type=secret,id=sentry_auth_token')) {
-  failures.push('Web build secret is not injected through BuildKit secret mount');
+if (webDockerfile.includes('type=secret')) {
+  failures.push('Web build must not mount a build secret');
 }
-if (/^(?:ARG|ENV) SENTRY_AUTH_TOKEN/mu.test(webDockerfile)) {
-  failures.push('Web build secret must not be persisted as ARG or ENV');
+if (/^(?:ARG|ENV) SENTRY_(?:AUTH_TOKEN|ORG|PROJECT)\b/mu.test(webDockerfile)) {
+  failures.push('Web build must not take the Sentry upload token, organization or project');
 }
 
 if (failures.length) {

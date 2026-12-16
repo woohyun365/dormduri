@@ -73,7 +73,8 @@ GitHub Actions backoffice-cd (main, schema gate, production-backoffice 승인)
   API container에는 AWS credential이 없다. 준비·시험 절차는 [SES setup checklist](../../../infra/aws/ses-setup-checklist.md)가
   소유한다.
 - 이 단계는 아래 이후 목표의 User App host 구성(ingress·Web·API·관측 stack)을 4 GB host 하나에, BackOffice host 구성(admin
-  ingress·BackOffice Web·API·collector)을 2 GB host 하나에 올린 단계다. Sentry는 아직 없다.
+  ingress·BackOffice Web·API·collector)을 2 GB host 하나에 올린 단계다. Sentry(Web·API)는 처리방침 둘째 개정 시행 뒤 그 설정을 담은
+  승격 배포부터 켜진다([Observability topology](./observability-topology.md#지금-단계)).
 
 ## 이후 목표
 
@@ -110,7 +111,7 @@ Managed PostgreSQL
 [지금 단계](#지금-단계)의 User App host와 BackOffice host 구성이다. Web 단계에서 apex의 TLS 종료를, API 단계(2026-11-20 배포
 기록)에서 공개 ingress의 Web·API 경로 분리(공개 `/api/**` JSON 503, private listener), DB·secret 전달과 관측 경로를, 백오피스
 단계(2026-11-23 배포 기록)에서 BackOffice host 묶음·SSM 포트 포워딩 접속·관측 수신을 실제 운영 환경으로 확인했다. 그림의 Sentry는
-아직 켜지 않았다.
+둘째 개정 시행 뒤 그 설정을 담은 승격 배포부터 켜진다.
 
 다이어그램 색은 역할을 뜻한다: <b>청록</b> 사용자 화면 · <b>초록</b> 서버 애플리케이션 · <b>보라</b> 데이터베이스 · <b>주황</b> 관리형 클라우드 · <b>장미색</b> 보안·경계 · <b>회색</b> 사용자·운영 도구.
 
@@ -156,6 +157,8 @@ flowchart TB
 
     Browser -->|HTTPS| Ingress
     Browser -. 런타임 오류 · 표본 성능 .-> Sentry
+    Web -. 서버 오류 · 표본 span .-> Sentry
+    API -. 5xx 오류 · 표본 span .-> Sentry
     Secrets -->|출시 시점 조회| SecretDelivery
     API -->|private network + TLS| RDS
     Grafana -. 대시보드 .-> Operator
@@ -374,3 +377,4 @@ Release gate가 쓰는 container limit과 이후 단계 planning budget은
 | 2026-11-22 | 백오피스 host 묶음의 접속·publish 경계, 관측 수신 gateway, repository 구조를 실제 구성으로 바꿨다.                               |
 | 2026-11-23 | 백오피스 단계 첫 배포 뒤 첫 절을 지금 단계(BackOffice host·운영자 포트 포워딩·backoffice-cd·사람 DB 조회 경로)로 고쳤다.         |
 | 2026-11-27 | 구조 목표에 배포 shell인 app 넷, 기능 code의 domain library 목표, 최상위 `e2e/` workspace와 저장소 구조 결정 기록 링크를 더했다. |
+| 2026-12-15 | 지금 단계의 Sentry 줄을 둘째 개정 시행 뒤 승격 배포부터 켜는 구성으로 고치고, 목표 그림에 Web server·API → Sentry 선을 더했다.   |

@@ -110,15 +110,7 @@ export const WEB_ENV_KEYS = [
     scope: 'build-server',
     requirement: 'safe-default',
   },
-  { key: 'SENTRY_ORG', scope: 'build-server', requirement: 'target-required' },
-  { key: 'SENTRY_PROJECT', scope: 'build-server', requirement: 'target-required' },
   { key: 'SENTRY_RELEASE', scope: 'build-server', requirement: 'target-required' },
-  {
-    key: 'SENTRY_AUTH_TOKEN',
-    scope: 'build-secret',
-    requirement: 'target-required',
-    secret: true,
-  },
 ] as const satisfies readonly WebEnvDefinition[];
 
 function webEnvKeysForScope(scope: WebEnvScope): readonly string[] {
@@ -126,6 +118,7 @@ function webEnvKeysForScope(scope: WebEnvScope): readonly string[] {
 }
 
 export const WEB_BUILD_PUBLIC_ENV_KEYS = webEnvKeysForScope('build-public');
+// Web build는 secret 입력을 받지 않는다(source map 업로드 token은 CD의 upload job만 받음). 비어 있음을 test가 지킨다.
 export const WEB_BUILD_SECRET_ENV_KEYS = webEnvKeysForScope('build-secret');
 export const WEB_BUILD_SERVER_ENV_KEYS = webEnvKeysForScope('build-server');
 export const WEB_RUNTIME_SERVER_ENV_KEYS = webEnvKeysForScope('runtime-server');
