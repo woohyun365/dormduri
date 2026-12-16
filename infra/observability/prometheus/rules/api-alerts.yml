@@ -60,9 +60,12 @@ groups:
 
       # 적은 발송량 공백(auth e2e verification D-AEV6, Owner V-PR2-Q2): 1시간 안 terminal 실패·unknown이 1건이라도 있으면 울린다.
       # 실패 outcome counter는 첫 실패 때 처음 생기므로(미리 0으로 두지 않음) increase만으로는 창 안에 새로 생긴 series의 첫 값을
-      # 세지 못한다. 그래서 그 앞 1시간(1~2시간 전) 동안 sample이 하나도 없던 series의 지금 값도 센다(배포로 container가 바뀐 뒤 첫
-      # 실패 포함). 한 시점이 아니라 1시간 창을 보므로 그보다 짧은 scrape 공백·Prometheus 재시작은 오래된 counter를 새 series로 보지
-      # 않는다.
+      # 세지 못한다. 그래서 셋을 더 본다. (1) 그 앞 1시간(1~2시간 전) 동안 sample이 하나도 없던 series의 지금 값. 한 시점이 아니라
+      # 1시간 창을 보므로 그보다 짧은 scrape 공백·Prometheus 재시작은 오래된 counter를 새 series로 보지 않는다. (2) API process가
+      # 1시간 안에 시작했으면 그 process의 실패 counter 값. scrape가 instance를 API 주소로 고정해 배포 전후 container가 한 series라,
+      # 직전 container가 같은 값으로 끝났으면 increase가 reset을 보지 못하고 (1)의 앞 창에도 직전 sample이 남기 때문이다. (3) process가
+      # 3시간 안에 시작했으면 1시간 전 시점에 없던 series의 지금 값. 직전 container의 series는 process가 바뀐 첫 scrape에서 stale이 되므로
+      # 1시간 전 시점이 새 process 안이면 그 시점 값은 새 process의 것이고, (1)이 직전 sample을 벗어나는 시작 뒤 2시간까지 이어받는다.
       - alert: AuthMailFailureObserved
         expr: |
           sum(increase(api_auth_mail_dispatch_total{outcome=~"failed|unknown"}[1h])) >= 1
@@ -72,6 +75,22 @@ groups:
             unless
             max_over_time(api_auth_mail_dispatch_total{outcome=~"failed|unknown"}[1h] offset 1h)
           ) >= 1
+          or
+          (
+            sum(api_auth_mail_dispatch_total{outcome=~"failed|unknown"}) >= 1
+            and on()
+            (time() - max(process_start_time_seconds{job="api"})) < 3600
+          )
+          or
+          (
+            sum(
+              api_auth_mail_dispatch_total{outcome=~"failed|unknown"}
+              unless
+              api_auth_mail_dispatch_total{outcome=~"failed|unknown"} offset 1h
+            ) >= 1
+            and on()
+            (time() - max(process_start_time_seconds{job="api"})) < 10800
+          )
         for: 0m
         labels:
           severity: warning

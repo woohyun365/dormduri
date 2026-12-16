@@ -85,6 +85,7 @@ const trackedPrometheusQueryMetricFamilies = [
   'api_retention_task_disposed_total',
   'api_retention_task_overdue_seconds',
   'process_resident_memory_bytes',
+  'process_start_time_seconds',
 ] as const;
 
 function collectPrometheusQueryMetricFamilies(): string[] {
