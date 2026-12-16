@@ -267,6 +267,19 @@ describe('SignupPageClient', () => {
       ).toHaveAttribute('href', '/login');
     });
 
+    it('tells an address outside the beta allowlist that only invited accounts sign up, at the address (AU-R158)', async () => {
+      mockSendCode.mockResolvedValueOnce({ success: false, notInvited: true });
+      render(<SignupPageClient />);
+      await askForCode();
+
+      const notice = screen.getByRole('alert');
+      expect(notice).toHaveTextContent(emailCodeCopy.notice['request-not-invited'].title);
+      expect(notice).toHaveTextContent(emailCodeCopy.notice['request-not-invited'].detail);
+      expect(notice).toHaveFocus();
+      expect(screen.queryByLabelText(emailCodeCopy.codeLabel)).not.toBeInTheDocument();
+      expect(field(emailCodeCopy.emailLabel)).toHaveValue(EMAIL);
+    });
+
     it('holds another code for the resend wait and then asks again for the same address', async () => {
       vi.useFakeTimers();
       render(<SignupPageClient />);
@@ -615,6 +628,20 @@ describe('SignupPageClient', () => {
       expect(notice).toHaveTextContent(signupEmailCopy.registered.title);
       expect(notice).toHaveFocus();
       expect(within(notice).getByRole('link')).toHaveAttribute('href', '/login');
+      // The proof is used up, so the address is typed and verified again.
+      expect(button(emailCodeCopy.request)).toBeInTheDocument();
+    });
+
+    it('starts over at the email with the beta notice when the allowlist refused the submit (AU-R158)', async () => {
+      render(<SignupPageClient />);
+      await toAcademic();
+      await fillAcademic();
+      await submitSignup({ success: false, code: 'AUTH_SIGNUP_NOT_INVITED' } as SignupResponse);
+
+      expect(title()).toHaveTextContent(signupEmailCopy.title);
+      const notice = screen.getByRole('alert');
+      expect(notice).toHaveTextContent(emailCodeCopy.notice['request-not-invited'].title);
+      expect(notice).toHaveFocus();
       // The proof is used up, so the address is typed and verified again.
       expect(button(emailCodeCopy.request)).toBeInTheDocument();
     });
