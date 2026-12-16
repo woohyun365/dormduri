@@ -318,11 +318,11 @@ Read-only reviewer는 명령을 실행하지 않습니다. Packet `authority.run
 PASS를 거부합니다. Parent는 필요한 runner 증거를 같은 source digest와 함께 packet에 먼저 제공하고, 실행되지 않은 검증을
 PASS로 바꾸거나 reviewer에게 기대 결론을 전달하지 않습니다.
 
-Builder complete 입력은 연결된 `reviewerTaskId`를 받습니다. Registry는 해당 reviewer의 실제 task·완료·result가 이
-builder의 subject binding/full request/response/snapshot과 일치할 때만 공통 review wrapper를 파생합니다. Caller가 만든
+Builder complete 입력은 연결된 `reviewerTaskId`를 받습니다. Registry는 해당 reviewer의 실제 task·완료·result(완료 기록
+응답의 결과 JSON text를 [정산 결과 파일과 packet 닫힘](#정산-결과-파일과-packet-닫힘)과 같이 읽음)가 이 builder의 subject binding/full request/response/snapshot과 일치할 때만 공통 review wrapper를 파생합니다. Caller가 만든
 별도 PASS 객체나 unrelated reviewer result로 대체하지 않습니다. Reviewer FAIL이면 Parent가 finding을 판정하고 builder는
 PASS할 수 없습니다. 같은 subject를 실제로 dispatch한 다른 reviewer가 PASS가 아닌 receipt를 남겼거나, 완료 기록에 PASS가 아닌
-결과를 전달했거나, 정산 전에 release되어 결과가 기록되지 않았다면 다른 reviewer의 PASS를 연결해도 builder는 완료되지 않습니다
+결과를 전달했거나(전달한 결과는 [정산 결과 파일과 packet 닫힘](#정산-결과-파일과-packet-닫힘)의 결과 JSON text로 읽음), 정산 전에 release되어 결과가 기록되지 않았다면 다른 reviewer의 PASS를 연결해도 builder는 완료되지 않습니다
 (PASS가 아닌 결과를 처분 기록으로 마감하는 1회차 그룹 예외만 아래에 둡니다).
 읽을 수 없는 native task·receipt·완료 기록도 완료를 막습니다. 예외는 다른 checkout에서 복사된 task 기록(task.json의 `root`가 이 checkout과
 다른 절대 경로)이 이 subject를 가리키지 않을 때뿐이며 그 기록은 건너뜁니다. Agent 호출 자체가 실패해 결과 없이 오류만 돌아온 시도와 등록만 하고
@@ -367,13 +367,24 @@ transcript의 Read 대상 가운데 read 범위(등록 read scope와 native subj
 
 ### 정산 결과 파일과 packet 닫힘
 
-Parent reviewer의 `settle --task`는 응답을 결과 JSON으로 읽습니다. 응답이 text 한 조각이고 그 전체가 이 review 결과 template
-모양의 JSON 객체(`schemaVersion` `cross-model-handoff/v1`, 같은 `packetId`, `verdict` 문자열, `findings` 배열)이면
+Parent reviewer의 `settle --task`는 응답을 결과 JSON으로 읽습니다. 응답이 text 한 조각이고 그 결과 JSON text가 이 review 결과
+template 모양의 JSON 객체(`schemaVersion` `cross-model-handoff/v1`, 같은 `packetId`, `verdict` 문자열, `findings` 배열)이면
 `.artifacts/state/claude-review-packets/<reviewId>.result.json`에 한 번 쓰고 출력 `resultPath`에 그 경로를 둡니다. 읽지 못하면
 `resultPath`는 null이고 `observationErrors`에 `review-result-unparsed`(native subject 경로의 결과 없음과 같은 뜻)를 넣습니다.
-응답이 JSON이 아니면 출력 `resultParseError`에 JSON.parse 오류와 멈춘 자리(`at line <L> column <C> (offset <N>)`)를 둡니다. Native
-subject reviewer의 완료는 전달한 결과가 JSON이 아니면 같은 자리를 `review-result-unparsed: <오류>; at line …` 오류로 냅니다.
-JSON이지만 결과 template 모양이 아닌 응답은 자리 없이 `review-result-unparsed`입니다.
+
+결과 JSON text는 울타리 줄(공백 뒤 ` ``` `나 `~~~`로 시작하는 줄)이 없으면 text 전체이고, 있으면 text를 끝내는 울타리 하나의 안입니다.
+그 울타리는 여는 줄이 ` ``` `나 ` ```json `, 닫는 줄이 ` ``` `이고, 닫는 줄 뒤에는 공백만 있으며 다른 울타리 줄이 없습니다. 울타리 앞 글은
+읽지 않으므로 그 안에 쓴 JSON은 결과가 아닙니다. 그 밖의 모양(울타리 둘, 앞 글 안 울타리, 닫는 줄 뒤 글, ` ```js `·`~~~` 같은 다른
+울타리, 들여 쓰거나 닫히지 않은 울타리)은 결과 JSON text가 없어 읽지 못합니다. 울타리 없는 앞 글 뒤 JSON은 text 전체가 결과 JSON
+text라 JSON이 아니어서 읽지 못합니다(아래 `resultParseError`). Reviewer prompt는 결과
+JSON 하나만 울타리와 앞뒤 글 없이 보내라고 지시합니다. 응답이 text 한 조각이고 울타리에서 읽었거나 결과를 읽지 못하면 출력 `resultShape`에 모양을 둡니다(text 한 조각이 아닌 응답은 `resultShape` 없이 `review-result-unparsed`):
+`fenceLines`(울타리 줄 수), `textBefore`·`textAfter`(첫 울타리 줄 앞·마지막 울타리 줄 뒤 글의 앞뒤 공백을 뺀 문자 수). 결과 JSON
+text가 JSON이 아니면 출력 `resultParseError`에 JSON.parse 오류와 그 text 안에서 멈춘 자리(`at line <L> column <C> (offset <N>)`)를
+둡니다. Native subject reviewer의 완료도 같은 결과 JSON text를 읽습니다. 그 text가 없으면
+`review-result-unparsed: fence lines <N>, text before <B>, text after <A>`, JSON이 아니면 같은 자리를
+`review-result-unparsed: <오류>; at line …`(울타리에서 읽었으면 끝에 `; fence lines …` 모양) 오류로 냅니다. JSON이지만 결과
+template 모양이 아닌 응답은 자리 없이 `review-result-unparsed`입니다.
+
 처분 기록 `reviews[].resultPath`는 그 결과 파일이고, 출력 `response` 문자열을 그대로 저장하지 않습니다. 결과 파일과 닫힘 기록은
 packet을 처음 정산한 Parent reviewer task의 것입니다. 같은 packet을 가리키는 다른 Parent reviewer task(같은 reviewerSpec을 다시
 등록한 task)의 `settle --task`는 둘 다 쓰지 않고 `resultPath` null과 `review-packet-settled`를 냅니다. 다시 리뷰할 때는

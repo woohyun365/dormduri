@@ -65,6 +65,7 @@ import {
   literalPathspec,
   gitIgnored,
   claudeJsonFailure,
+  claudeResultJsonText,
   claudeReviewInputs,
   claudeReviewInputCopiesDirectory,
   claudeReviewInputErrors,
@@ -2106,7 +2107,7 @@ function reviewerPrompt(
           ]),
     ]),
     ...tag('instructions', [
-      '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL.',
+      '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL. Send only that JSON as the whole message: no Markdown code fence and no text before or after it.',
     ]),
     ...tag('files', [
       `${REVIEW_TEMPLATE_FILE_LINE}${templateFile.path} ${templateFile.digest}`,
@@ -3876,25 +3877,35 @@ const OPEN_SUFFIX = '.open.json';
 // The opening record names the closing record, so a packet with it is open until <reviewId>.settled.json exists.
 const openingRecord = (reviewId) =>
   `${JSON.stringify({ reviewId, closedBy: `${reviewId}${SETTLED_SUFFIX}` }, null, 2)}\n`;
-// A Parent reviewer's response is its result when it is one text holding one JSON object of this review's result
-// template (schemaVersion, packet id, verdict, findings); anything else is no result, as on the native subject path.
+// A Parent reviewer's response is its result when it is one text whose result JSON text (the whole text, or the one
+// fenced block that ends it: claudeResultJsonText) is one JSON object of this review's result template (schemaVersion,
+// packet id, verdict, findings); anything else is no result, as on the native subject path. The read names the JSON
+// text and the shape it was read from; a response that is not one text has none.
 function parentReviewResult(content, reviewId) {
-  if (!Array.isArray(content) || content.length !== 1 || content[0]?.type !== 'text') return null;
+  if (
+    !Array.isArray(content) ||
+    content.length !== 1 ||
+    content[0]?.type !== 'text' ||
+    typeof content[0].text !== 'string'
+  )
+    return { result: null, read: null };
+  const read = claudeResultJsonText(content[0].text);
+  if (read.json === null) return { result: null, read };
   let result;
   try {
-    result = JSON.parse(content[0].text);
+    result = JSON.parse(read.json);
   } catch {
-    return null;
+    return { result: null, read };
   }
-  return result !== null &&
+  const valid =
+    result !== null &&
     typeof result === 'object' &&
     !Array.isArray(result) &&
     result.schemaVersion === 'cross-model-handoff/v1' &&
     result.packetId === `review-${reviewId}` &&
     typeof result.verdict === 'string' &&
-    Array.isArray(result.findings)
-    ? result
-    : null;
+    Array.isArray(result.findings);
+  return { result: valid ? result : null, read };
 }
 // The task the packet's closing record names: undefined without the record, null when it cannot be read.
 function packetSettledBy(root, reviewId) {
@@ -4065,6 +4076,7 @@ function settlementStatus(taskId, root) {
   // and the packet is closed. A native subject reviewer is settled by its judgment.
   let resultPath;
   let resultParseError = null;
+  let resultShape = null;
   let settledPath;
   const parentReviewer =
     record.input.nativeRequest.task.role === 'knu_reviewer' && !record.independentReview;
@@ -4082,10 +4094,11 @@ function settlementStatus(taskId, root) {
     const carryErrors =
       parentReviewId === undefined ? [] : carryConfirmErrors(root, record.prompt, parentReviewId);
     state.errors.push(...carryErrors);
-    const result =
+    const parsed =
       parentReviewId === undefined || carryErrors.length
-        ? null
+        ? { result: null, read: null }
         : parentReviewResult(content, parentReviewId);
+    const { result } = parsed;
     resultPath = result
       ? writeClaudeReviewPacket(
           root,
@@ -4096,10 +4109,14 @@ function settlementStatus(taskId, root) {
       : null;
     if (!result && !carryErrors.length) {
       state.errors.push('review-result-unparsed');
-      // A response that is not JSON names where JSON.parse stopped (KNU-CFG 14③ goal 19).
-      const text = content?.length === 1 && content[0]?.type === 'text' ? content[0].text : null;
-      if (typeof text === 'string') resultParseError = claudeJsonFailure(text);
+      // A result JSON text that is not JSON names where JSON.parse stopped (KNU-CFG 14③ goal 19), inside the fenced
+      // block when it was read from one.
+      if (typeof parsed.read?.json === 'string')
+        resultParseError = claudeJsonFailure(parsed.read.json);
     }
+    // The shape a result was read from is named when it was fenced or when no result was read (#1268).
+    if (parsed.read && (parsed.read.shape.fenceLines > 0 || !result))
+      resultShape = parsed.read.shape;
   }
   let judgmentTemplatePath = null;
   let quoteCheckResponsePath = null;
@@ -4168,6 +4185,7 @@ function settlementStatus(taskId, root) {
     ...(quoteCheckResponsePath ? { quoteCheckResponsePath } : {}),
     ...(parentReviewer ? { resultPath } : {}),
     ...(resultParseError ? { resultParseError } : {}),
+    ...(resultShape ? { resultShape } : {}),
     ...(settledPath ? { settledPath } : {}),
     dispatchAuthorized: false,
   };
@@ -4275,7 +4293,9 @@ export function settleClaudeNativeTask(taskId, judgment, { root = process.cwd() 
   };
   if (record.independentReview) {
     try {
-      submitted.reviewResult = JSON.parse(observation.response.content[0].text);
+      // Read as the completion reads it: the whole text or the one fenced block that ends it (#1268).
+      const { json } = claudeResultJsonText(observation.response.content[0].text);
+      if (json !== null) submitted.reviewResult = JSON.parse(json);
     } catch {
       /* complete reports the missing delivered JSON result. */
     }
