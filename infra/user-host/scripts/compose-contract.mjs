@@ -49,8 +49,8 @@ export const API_TRANSIT = Object.freeze({
   gateway: '10.217.11.1',
 });
 // API의 HTTP forwarding trust(#1137). hop 수로 믿지 않고, 켜면 ingress private listener가 API transit에서 받는 동적 주소
-// 범위 하나만 믿는다(API 자신·obs-gateway도 그 범위지만 X-Forwarded-For를 만들지 않거나 비운다). 켜는 것은 가입·로그인을 여는
-// 승격이 실제 target 증거와 함께 한다(docs/architecture/platform/production-runtime-topology.md). 그 전에는 빈 값이다.
+// 범위 하나만 믿는다(API 자신·obs-gateway도 그 범위지만 X-Forwarded-For를 만들지 않거나 비운다). 가입·로그인을 여는 변경이 이
+// 범위를 켰고, 실제 target 증거는 그 배포를 승격할 때 남긴다(docs/architecture/platform/production-runtime-topology.md).
 export function apiForwardingTrustProblems(environment = {}) {
   const problems = [];
   const hops = environment.HTTP_TRUST_PROXY_HOPS;

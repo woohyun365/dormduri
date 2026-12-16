@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { API_TRANSIT } from '../../../user-host/scripts/compose-contract.mjs';
+
 const repoRoot = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const readRepoFile = (path) => readFileSync(resolve(repoRoot, path), 'utf8');
 const manifest = JSON.parse(readRepoFile('apps/api/docker/env.manifest.json'));
@@ -40,11 +42,11 @@ for (const path of [
   const example = readRepoFile(path);
   if (
     !/^HTTP_TRUST_PROXY_HOPS=0$/mu.test(example) ||
-    !/^HTTP_TRUST_PROXY_CIDRS=$/mu.test(example) ||
+    !example.split(/\r?\n/u).includes(`HTTP_TRUST_PROXY_CIDRS=${API_TRANSIT.ipRange}`) ||
     !/^REALTIME_TRUST_PROXY=false$/mu.test(example)
   ) {
     failures.push(
-      `${path} must keep forwarding inactive until explicit ingress peers are supplied`,
+      `${path} must trust only the ingress range of the API transit, never a hop count or Socket.IO proxy`,
     );
   }
 }

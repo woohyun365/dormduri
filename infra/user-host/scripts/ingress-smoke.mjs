@@ -148,6 +148,13 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     expect: jsonComingSoon(),
   })),
   { mode: 'serving', method: 'POST', path: '/api/reports', expect: jsonComingSoon() },
+  // cron 합성 로그인 점검의 강제 실패 경로(auth-smoke.mjs FORCED_FAILURE_PATH)는 route가 없어 Auth를 연 뒤에도 닫힘 응답이다.
+  {
+    mode: 'serving',
+    method: 'POST',
+    path: '/api/auth/synthetic-check-forced-failure',
+    expect: jsonComingSoon(),
+  },
   { mode: 'serving', path: '/apix', expect: page(PAGE_TITLES.notFound, 404, null) },
   {
     mode: 'serving',

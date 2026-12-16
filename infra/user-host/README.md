@@ -98,16 +98,16 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
 - Web의 `API_URL`은 ingress의 private listener `http://ingress:8081`이다. 받는 peer(`allow`·`deny all`)와 닫는 API 운영 경로는
   위 표의 private(8081) 행이고, 나머지를 API(`api:4000`)로 넘긴다. 공개 edge가 `X-Forwarded-For`를 접속 주소로 덮어쓰고 Web
   BFF가 그 단일 IP만 실어 보내므로, private listener는 Web peer가 보낸 `X-Forwarded-For`를 덧붙이지 않고 그대로 넘기고 다른
-  forwarding header는 비운다. API는 아직 그 값을 믿지 않는다(`HTTP_TRUST_PROXY_CIDRS` 빈 값). 가입·로그인을 여는 승격이 실제
-  target 증거와 함께 API transit의 동적 주소 범위(ingress가 받는 주소) 하나만 믿게 켜고, compose 계약 검사가 그 밖의 값과 hop
-  수를 거부한다(#1137).
+  forwarding header는 비운다. API는 API transit의 동적 주소 범위(ingress가 받는 주소) 하나에서 온 그 값만 믿고
+  (`HTTP_TRUST_PROXY_CIDRS`), compose 계약 검사가 그 밖의 값과 hop 수를 거부한다(#1137). 켠 값의 실제 target 증거는 그
+  배포를 승격할 때 남긴다([운영 topology](../../docs/architecture/platform/production-runtime-topology.md)).
 - 접속 log는 client IP를 가린 값(IPv4 /24·IPv6 /48), query string을 뗀 경로, user agent, `X-Request-Id`만 남기고 referer를
   남기지 않는다(`ingress/nginx.conf`, 정책은 `docs/policies/operational-observability.md` OO-R1). Error log는 nginx가 줄마다
   원본 client 주소·요청 줄·referrer를 붙이므로 alert 이상만 쓴다. Web·API 실패 원인은 접속 log 상태와 각 service log로 본다.
 
 ### 렌더 경로 요청 한도
 
-Web이 화면을 그리는 렌더 경로(Landing·법적 문서 화면과 이미지 최적화)는 요청마다 Web 렌더와 API 읽기를 부른다. 공격이 아니어도
+Web이 화면을 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정 화면과 이미지 최적화)는 요청마다 Web 렌더와 API 읽기를 부른다. 공격이 아니어도
 crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 법적 문서 마지막 성공본으로 떨어지므로, ingress가 Web에 보내기
 전에 방문자 주소마다 한도를 건다(`ingress/snippets/limit-rendered.conf`, zone은 `ingress/conf.d/dormduri.conf`). 한도를 넘은
 요청의 응답은 [경로와 응답](#경로와-응답) 표가 정한다.
