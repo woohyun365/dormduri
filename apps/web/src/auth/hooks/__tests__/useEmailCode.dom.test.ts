@@ -2,8 +2,8 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VerifyCodeResponse } from '@repo/account-contract';
 import type { AuthCodeRequestResult } from '@/auth/api/auth-api.types';
-import { CODE_RESEND_WAIT_SECONDS } from '@/screens/auth/model/emailCode';
-import { emailCodeCopy } from '@/screens/auth/model/emailCodeCopy';
+import { CODE_RESEND_WAIT_SECONDS } from '@/screens/ui/model/emailCode';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { useEmailCode } from '../useEmailCode';
 
 const EMAIL = 'student@kangwon.ac.kr';
@@ -134,6 +134,24 @@ describe('useEmailCode', () => {
         notice: 'request-network',
         focus: { target: 'notice' },
       });
+    });
+
+    it('says the beta takes only invited addresses when the allowlist refused this one, at the address', async () => {
+      request.mockResolvedValueOnce({ success: false, notInvited: true });
+      const { result } = renderEmailCode();
+      await run(() => result.current.requestCode());
+
+      expect(result.current.state).toMatchObject({
+        phase: 'request',
+        requesting: false,
+        requestWaitSeconds: 0,
+        notice: 'request-not-invited',
+        focus: { target: 'notice' },
+      });
+
+      // Another address may be invited: typing it lets the notice go.
+      act(() => result.current.editEmail());
+      expect(result.current.state.notice).toBeNull();
     });
 
     it('drops an answer that comes after the member went back to the address', async () => {

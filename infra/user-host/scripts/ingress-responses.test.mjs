@@ -616,6 +616,19 @@ test('every smoke case expects what its table row says and every row except the 
         `private ${testCase.from} ${testCase.path} (API ${testCase.api}) → ${id}: ${problem}`,
       );
   }
+  // previousExpect: what the previous ingress pair answered on a path this ingress opens to Web, the coming-soon page row.
+  for (const testCase of INGRESS_SMOKE_CASES.filter((item) => item.previousExpect)) {
+    const id = classifyPublic(testCase);
+    if (rowById.get(id)?.form !== 'web')
+      problems.push(
+        `${testCase.path}: previousExpect on a path this ingress does not open (${id})`,
+      );
+    for (const problem of publicCaseProblems(
+      { ...testCase, expect: testCase.previousExpect },
+      rowById.get('coming-soon'),
+    ))
+      problems.push(`previous ${testCase.path} → coming-soon: ${problem}`);
+  }
   assert.deepEqual(problems, []);
   const declared = table.rows.filter((row) => row.noSmoke).map((row) => row.id);
   // nginx 자체 500만 smoke로 만들 수 없다(Owner S5a-Q2). 다른 행을 예외로 더하면 여기서 멈춘다.

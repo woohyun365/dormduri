@@ -1,0 +1,3 @@
+spacing-target-min: 24px / 24px
+spacing-target-primary: 44px / 44px
+focus-ring (stroke-focus · focus-ring-width · focus-ring-offset): 2px / 2px / rgb(67, 83, 255)

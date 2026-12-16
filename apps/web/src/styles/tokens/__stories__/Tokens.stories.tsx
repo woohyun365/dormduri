@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
-// Token samples for review and screenshot comparison. Each sample shows the token name and the
+// Token samples for review and value comparison. Each sample shows the token name and the
 // value the browser computed from the generated CSS, so the story never repeats a literal value.
 // Text pairs are the contrast pairs that tokens/__tests__/build-tokens.test.ts checks. The Foundations
 // docs pages (*.mdx beside this file) explain each group and show these samples.
@@ -220,7 +220,7 @@ function SampleSheet({ title, children }: { title: string; children: ReactNode }
 
 const meta = {
   title: 'Foundations/Samples/Tokens',
-  tags: ['visual', 'knu-layer'],
+  tags: ['token-values', 'knu-layer'],
 } satisfies Meta;
 export default meta;
 
@@ -332,9 +332,9 @@ export const TargetAndFocus: Story = {
   ),
 };
 
-// Not visual-tagged: no Linux baseline yet. The motion reduced context shows every duration as 0ms.
+// Not value-checked: no value baseline yet. The motion reduced context shows every duration as 0ms.
 export const Motion: Story = {
-  tags: ['!visual'],
+  tags: ['!token-values'],
   render: () => (
     <SampleSheet title="motion">
       <SampleGroup

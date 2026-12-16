@@ -18,6 +18,7 @@ import {
   type RealtimeDispatchMetricsPort,
 } from '../../realtime/realtime.tokens.js';
 import { ChatRealtimeOutboxRepository } from '../outbox/chat-realtime-outbox.repository.js';
+import { ChatRealtimeMetricsService } from './chat-realtime.metrics.js';
 import { ChatRealtimePublisher } from './chat-realtime-publisher.js';
 
 const CHAT_REALTIME_REPLAY_WINDOW_DAYS = 7;
@@ -45,6 +46,7 @@ export class ChatRealtimeDispatcherService implements OnApplicationBootstrap, On
     private readonly publisher: ChatRealtimePublisher,
     @Inject(REALTIME_DISPATCH_METRICS_PORT)
     private readonly metrics: RealtimeDispatchMetricsPort,
+    private readonly chatMetrics: ChatRealtimeMetricsService,
     @Inject(REALTIME_DISPATCHER_CONFIG_PORT)
     private readonly settings: RealtimeDispatcherConfigPort,
     @Optional()
@@ -184,10 +186,10 @@ export class ChatRealtimeDispatcherService implements OnApplicationBootstrap, On
         replayWindowDays: CHAT_REALTIME_REPLAY_WINDOW_DAYS,
       });
       this.lastPrunedAt = now;
-      this.metrics.recordOutboxPrune({ deletedCount, now });
+      this.chatMetrics.recordOutboxPrune({ deletedCount, now });
       return false;
     } catch (error) {
-      this.metrics.recordOutboxPruneFailure({ now });
+      this.chatMetrics.recordOutboxPruneFailure({ now });
       this.logger.warn(`[ChatRealtimeDispatcher] prune failed errorType=${toErrorLogType(error)}`);
       return true;
     }

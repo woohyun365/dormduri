@@ -1,7 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { normalizePeerIp } from '../../platform/http/trusted-proxy-peer.js';
-import type { ChatRealtimeProxyProfile } from './chat-realtime.config.js';
+import realtimePlatformConfig, {
+  type RealtimePlatformSettings,
+} from '../../realtime/realtime-platform.config.js';
+import {
+  resolveRealtimeRequestIp,
+  type RealtimeRequestPeer,
+} from '../../realtime/transport/realtime-request-ip.js';
 import chatRealtimeConfig from './chat-realtime.config.js';
 import { tooManyRequestsError } from '../../platform/http/api-error.js';
 
@@ -11,9 +16,6 @@ export type ChatRealtimeRateLimitScope =
   | 'chat:message:burst'
   | 'chat:ticket:user'
   | 'chat:ticket:ip'
-  | 'chat:ws:connect:ip'
-  | 'chat:ws:connect:user'
-  | 'chat:ws:connect:concurrent-user'
   | 'chat:ws:subscribe:socket'
   | 'chat:ws:subscribe:failure';
 
@@ -35,22 +37,18 @@ type Bucket = {
   windowStartMs: number;
 };
 
-export type ChatRequestPeer = {
-  headers?: Record<string, string | string[] | undefined>;
-  peerAddress?: string | null;
-};
-
 const DEFAULT_RETRY_AFTER_SECONDS = 1;
 
 @Injectable()
 export class ChatRealtimeRateLimiterService {
   private readonly buckets = new Map<string, Bucket>();
-  private readonly userSocketCounts = new Map<string, number>();
   private clock = () => Date.now();
 
   constructor(
     @Inject(chatRealtimeConfig.KEY)
     private readonly settings: ConfigType<typeof chatRealtimeConfig>,
+    @Inject(realtimePlatformConfig.KEY)
+    private readonly platform: Pick<RealtimePlatformSettings, 'proxyProfile'>,
   ) {}
 
   setClockForTest(clock: () => number) {
@@ -59,7 +57,6 @@ export class ChatRealtimeRateLimiterService {
 
   resetForTest() {
     this.buckets.clear();
-    this.userSocketCounts.clear();
     this.clock = () => Date.now();
   }
 
@@ -104,62 +101,9 @@ export class ChatRealtimeRateLimiterService {
     ]);
   }
 
-  consumeGatewayConnectIp(input: { ip: string }) {
-    return this.consumeAll([
-      {
-        key: `ws:connect:ip:${input.ip}`,
-        limit: this.settings.wsConnectIpLimit,
-        windowMs: this.settings.wsConnectIpWindowMs,
-        scope: 'chat:ws:connect:ip',
-      },
-    ]);
-  }
-
-  consumeGatewayConnectUser(input: { userId: string }) {
-    return this.consumeAll([
-      {
-        key: `ws:connect:user:${input.userId}`,
-        limit: this.settings.wsConnectUserLimit,
-        windowMs: this.settings.wsConnectUserWindowMs,
-        scope: 'chat:ws:connect:user',
-      },
-    ]);
-  }
-
-  tryRegisterUserSocket(input: { userId: string }): ChatRealtimeRateLimitResult {
-    const currentCount = this.userSocketCounts.get(input.userId) ?? 0;
-    if (currentCount >= this.settings.wsConcurrentUserLimit) {
-      return {
-        allowed: false,
-        retryAfterSeconds: DEFAULT_RETRY_AFTER_SECONDS,
-        scope: 'chat:ws:connect:concurrent-user',
-      };
-    }
-
-    this.userSocketCounts.set(input.userId, currentCount + 1);
-    return {
-      allowed: true,
-      retryAfterSeconds: 0,
-      scope: 'chat:ws:connect:concurrent-user',
-    };
-  }
-
-  unregisterUserSocket(input: { userId: string }) {
-    const currentCount = this.userSocketCounts.get(input.userId) ?? 0;
-    if (currentCount <= 1) {
-      this.userSocketCounts.delete(input.userId);
-      return;
-    }
-
-    this.userSocketCounts.set(input.userId, currentCount - 1);
-  }
-
-  getUserSocketCountForTest(userId: string) {
-    return this.userSocketCounts.get(userId) ?? 0;
-  }
-
-  resolveRequestIp(source: ChatRequestPeer | undefined): string {
-    return resolveChatRealtimeRequestIp(source, this.settings.proxyProfile);
+  /** Ticket route IP: the platform resolver with the platform proxy profile. */
+  resolveRequestIp(source: RealtimeRequestPeer | undefined): string {
+    return resolveRealtimeRequestIp(source, this.platform.proxyProfile);
   }
 
   consumeThreadSubscription(input: { failed?: boolean; socketId: string }) {
@@ -236,28 +180,4 @@ export function throwChatRealtimeRateLimitError(result: ChatRealtimeRateLimitRes
       scope: result.scope,
     },
   );
-}
-
-export function resolveChatRealtimeRequestIp(
-  source: ChatRequestPeer | undefined,
-  profile?: ChatRealtimeProxyProfile,
-): string {
-  const peer = normalizePeerIp(source?.peerAddress);
-  if (!peer) return 'unknown';
-  if (profile?.enabled && profile.isTrustedPeer(peer)) {
-    const forwarded = normalizePeerIp(readSingleChatHeader(source?.headers, 'x-forwarded-for'));
-    if (forwarded) return forwarded;
-  }
-  return peer;
-}
-
-/** Reject competing spellings and wire-level duplicates (Node joins those with commas). */
-export function readSingleChatHeader(
-  headers: ChatRequestPeer['headers'],
-  name: string,
-): string | undefined {
-  const entries = Object.entries(headers ?? {}).filter(([key]) => key.toLowerCase() === name);
-  if (entries.length !== 1) return undefined;
-  const value = entries[0]?.[1];
-  return typeof value === 'string' && !value.includes(',') ? value.trim() : undefined;
 }

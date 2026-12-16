@@ -39,7 +39,7 @@ else
       code=200
       title=
       ;;
-    /signup)
+    /main)
       code=503
       title_var=TITLE_COMING_SOON${suffix}
       title=${!title_var}

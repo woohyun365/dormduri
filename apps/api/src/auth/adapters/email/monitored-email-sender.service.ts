@@ -4,6 +4,7 @@ import type {
   EmailSender,
   LegalRevisionNoticeMailInput,
   PasswordChangedMailInput,
+  PasswordChangeCodeMailInput,
   PasswordResetMailInput,
   VerificationCodeMailInput,
 } from './email-sender.interface.js';
@@ -46,6 +47,12 @@ export class MonitoredEmailSenderService implements EmailSender {
     );
   }
 
+  async sendPasswordChangeCode(input: PasswordChangeCodeMailInput): Promise<EmailSendReceipt> {
+    return this.sendWithMonitoring('CHANGE_PASSWORD', input, () =>
+      this.delegate.sendPasswordChangeCode(input),
+    );
+  }
+
   async sendPasswordChanged(input: PasswordChangedMailInput): Promise<EmailSendReceipt> {
     return this.sendWithMonitoring('PASSWORD_CHANGED', input, () =>
       this.delegate.sendPasswordChanged(input),
@@ -59,10 +66,16 @@ export class MonitoredEmailSenderService implements EmailSender {
   }
 
   private async sendWithMonitoring(
-    purpose: 'SIGNUP' | 'RESET_PASSWORD' | 'PASSWORD_CHANGED' | 'LEGAL_REVISION_NOTICE',
+    purpose:
+      | 'SIGNUP'
+      | 'RESET_PASSWORD'
+      | 'CHANGE_PASSWORD'
+      | 'PASSWORD_CHANGED'
+      | 'LEGAL_REVISION_NOTICE',
     input:
       | VerificationCodeMailInput
       | PasswordResetMailInput
+      | PasswordChangeCodeMailInput
       | PasswordChangedMailInput
       | LegalRevisionNoticeMailInput,
     send: () => Promise<EmailSendReceipt>,

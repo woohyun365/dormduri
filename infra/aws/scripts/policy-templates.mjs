@@ -8,7 +8,8 @@
 // 백오피스(backoffice-foundation D-BF16): backoffice-cd(`backoffice-publish-role.*`·`backoffice-deploy-role.*`, 백오피스 세
 // repository와 `dormduri-backoffice-deploy`, 대상 tag `backoffice-app`)와 백오피스 host role(`backoffice-host-role.*`, 세
 // repository pull과 `/dormduri/production/backoffice` 하나). 백오피스 host role의 신뢰 정책은 host-role.trust.json과 같다.
-// 첫 owner 등록 code document(`dormduri-backoffice-bootstrap-owner`)는 어느 CD role도 보낼 수 없다(Owner 관리 권한만).
+// 첫 owner 등록 code document(`dormduri-backoffice-bootstrap-owner`)와 합성 계정 one-off document(`dormduri-api-synthetic-account`)는
+// 어느 CD role도 보낼 수 없다(Owner 관리 권한만, deploy role의 SendCommand는 자기 document 하나).
 // 관측 도구 접속(`ssm/dormduri-obs-*.json`·`iam/observability-forward.permissions.json`): 관측 permission set은 user host
 // (tag `user-app`)에 관측 session document 셋으로만 session을 열고, document마다 관측 loopback port 하나를 고정한다. 기본
 // shell document는 AWS 문서가 권하는 ssm:SessionDocumentAccessCheck로도 막는다(조건 없는 운영자 permission set도 document 없는

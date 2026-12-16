@@ -3,7 +3,8 @@ import type { ConfigType } from '@nestjs/config';
 import { createDecipheriv } from 'node:crypto';
 import { legalDocumentKindSchema } from '@repo/legal-contract';
 import authConfig from '../config/auth.config.js';
-import type { AuthMailEnvelope } from './auth-mail-envelope.types.js';
+import type { AuthMailKind } from '@repo/database/enums';
+import { isVerificationAuthMailKind, type AuthMailEnvelope } from './auth-mail-envelope.types.js';
 
 const AES_GCM_ALGORITHM = 'aes-256-gcm';
 const LEGAL_NOTICE_DATE = /^\d{4}-\d{2}-\d{2}$/u;
@@ -80,9 +81,10 @@ function parseAuthMailEnvelope(plaintext: string): AuthMailEnvelope {
     throw new Error('[AuthMailEnvelopeReader] invalid payload');
   }
 
+  const mailKind = typeof value.mailKind === 'string' ? (value.mailKind as AuthMailKind) : null;
   if (
-    (value.mailKind === 'SIGNUP_VERIFICATION' ||
-      value.mailKind === 'PASSWORD_RESET_VERIFICATION') &&
+    mailKind !== null &&
+    isVerificationAuthMailKind(mailKind) &&
     typeof value.code === 'string' &&
     typeof value.expiresInSeconds === 'number' &&
     Number.isSafeInteger(value.expiresInSeconds) &&
@@ -90,7 +92,7 @@ function parseAuthMailEnvelope(plaintext: string): AuthMailEnvelope {
   ) {
     return {
       schemaVersion: 1,
-      mailKind: value.mailKind,
+      mailKind,
       email: value.email,
       code: value.code,
       expiresInSeconds: value.expiresInSeconds,

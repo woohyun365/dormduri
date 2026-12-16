@@ -23,6 +23,7 @@ import { ROLE_CHANGE_APPROVER_ROLES } from '../permissions.js';
 import type { RoleAssignmentStore } from '../roles/role-assignment.store.js';
 import {
   APPROVAL_REQUEST_TTL_MS,
+  adminRoleOf,
   approvalContentDigest,
   decideApproval,
 } from './approval-policy.js';
@@ -152,8 +153,16 @@ export class ApprovalRequestsService {
   }
 
   async create(session: AdminRequestSession, input: AccessRequestCreateRequest, requestId: string) {
+    const targetRole = adminRoleOf(input.targetRole);
+    if (!targetRole) {
+      throw new BackofficeApiError('invalid_request', 'the role cannot be assigned');
+    }
     const now = this.clock.now();
-    const contentDigest = approvalContentDigest(input);
+    const contentDigest = approvalContentDigest({
+      kind: input.kind,
+      targetAccountId: input.targetAccountId,
+      targetRole,
+    });
     const row = await this.prisma.serializable(async (tx) => {
       const target = await tx.adminAccount.findUnique({
         where: { id: input.targetAccountId },
@@ -162,9 +171,7 @@ export class ApprovalRequestsService {
       if (!target || target.status !== 'ACTIVE') {
         throw new BackofficeApiError('not_found');
       }
-      const held = (await this.roles.activeRoles(tx, input.targetAccountId)).includes(
-        input.targetRole,
-      );
+      const held = (await this.roles.activeRoles(tx, input.targetAccountId)).includes(targetRole);
       if ((input.kind === 'ROLE_GRANT') === held) {
         throw new BackofficeApiError('conflict', 'the target already has (or lacks) that role');
       }
@@ -185,7 +192,7 @@ export class ApprovalRequestsService {
           kind: input.kind,
           contentDigest,
           targetAccountId: input.targetAccountId,
-          targetRole: input.targetRole,
+          targetRole,
           requestedByAccountId: session.accountId,
           requestReason: input.reason ?? null,
           expiresAt: addMs(now, APPROVAL_REQUEST_TTL_MS),
@@ -200,7 +207,7 @@ export class ApprovalRequestsService {
         approvalRequestId: created.id,
         result: 'SUCCEEDED',
         reason: input.reason ?? null,
-        metadata: { kind: input.kind, role: input.targetRole, accountId: input.targetAccountId },
+        metadata: { kind: input.kind, role: targetRole, accountId: input.targetAccountId },
       });
       return created;
     });

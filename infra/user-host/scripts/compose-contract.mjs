@@ -15,6 +15,7 @@ export const USER_HOST_MEMORY_LIMITS = Object.freeze({
   ingress: 96 * MiB,
   api: 1408 * MiB,
   migrate: 384 * MiB,
+  'synthetic-account': 384 * MiB,
   prometheus: 256 * MiB,
   loki: 320 * MiB,
   alloy: 160 * MiB,
@@ -48,8 +49,8 @@ export const API_TRANSIT = Object.freeze({
   gateway: '10.217.11.1',
 });
 // API의 HTTP forwarding trust(#1137). hop 수로 믿지 않고, 켜면 ingress private listener가 API transit에서 받는 동적 주소
-// 범위 하나만 믿는다(API 자신·obs-gateway도 그 범위지만 X-Forwarded-For를 만들지 않거나 비운다). 켜는 것은 가입·로그인을 여는
-// 승격이 실제 target 증거와 함께 한다(docs/architecture/platform/production-runtime-topology.md). 그 전에는 빈 값이다.
+// 범위 하나만 믿는다(API 자신·obs-gateway도 그 범위지만 X-Forwarded-For를 만들지 않거나 비운다). 가입·로그인을 여는 변경이 이
+// 범위를 켰고, 실제 target 증거는 그 배포를 승격할 때 남긴다(docs/architecture/platform/production-runtime-topology.md).
 export function apiForwardingTrustProblems(environment = {}) {
   const problems = [];
   const hops = environment.HTTP_TRUST_PROXY_HOPS;
@@ -217,6 +218,7 @@ const SERVICE_NETWORKS = Object.freeze({
   ingress: [API_TRANSIT.key, WEB_TRANSIT.key],
   api: [API_TRANSIT.key],
   migrate: [API_TRANSIT.key],
+  'synthetic-account': [API_TRANSIT.key],
   ...Object.fromEntries(
     Object.entries(OBSERVABILITY_SERVICES).map(([name, { networks }]) => [name, networks]),
   ),
@@ -236,6 +238,7 @@ function hardeningProblems(
     allowRoot = false,
     allowSocket = false,
     loopbackPorts = false,
+    logDriver = 'json-file',
   } = {},
 ) {
   const problems = [];
@@ -282,7 +285,10 @@ function hardeningProblems(
   if ((service.restart ?? 'no') !== restart)
     problems.push(`${name}: restart policy is not ${restart}`);
   const logging = service.logging ?? {};
-  if (
+  if (logDriver === 'none') {
+    if (logging.driver !== 'none' || Object.keys(logging.options ?? {}).length)
+      problems.push(`${name}: keeps container logs`);
+  } else if (
     logging.driver !== 'json-file' ||
     logging.options?.['max-size'] !== '10m' ||
     logging.options?.['max-file'] !== '3'
@@ -524,9 +530,16 @@ const BUNDLE_SERVICES = [
   'api',
   'ingress',
   'migrate',
+  'synthetic-account',
   'web',
   ...Object.keys(OBSERVABILITY_SERVICES),
 ].sort();
+// 합성 계정 one-off(D-AEV5)의 진입. image의 env 확인 entrypoint 뒤 CLI만 돈다.
+export const SYNTHETIC_ACCOUNT_ENTRYPOINT = Object.freeze([
+  '/app/entrypoint.sh',
+  'node',
+  '/app/dist/synthetic-account-cli.js',
+]);
 export function checkUserHostBundleCompose(config, expectedEnvironment, pins = {}) {
   const services = config.services ?? {};
   if (JSON.stringify(Object.keys(services).sort()) !== JSON.stringify(BUNDLE_SERVICES)) {
@@ -536,10 +549,15 @@ export function checkUserHostBundleCompose(config, expectedEnvironment, pins = {
   }
   const webOnly = { ...config, services: { web: services.web, ingress: services.ingress } };
   const problems = checkUserHostCompose(webOnly);
-  const { api, migrate } = services;
+  const { api, migrate, 'synthetic-account': syntheticAccount } = services;
   problems.push(
     ...hardeningProblems('api', api),
     ...hardeningProblems('migrate', migrate, { restart: 'no' }),
+    ...hardeningProblems('synthetic-account', syntheticAccount, {
+      restart: 'no',
+      logDriver: 'none',
+    }),
+    ...syntheticAccountProblems(syntheticAccount, api),
   );
   if (!(seconds(api.stop_grace_period) >= 30))
     problems.push('api: stop_grace_period is shorter than 30s');
@@ -584,7 +602,11 @@ export function checkUserHostBundleCompose(config, expectedEnvironment, pins = {
   for (const volume of apiVolumes) {
     if (/migrat/u.test(volume.source ?? '')) problems.push('api: mounts the migration secret');
   }
-  for (const [name, service] of Object.entries({ api, migrate })) {
+  for (const [name, service] of Object.entries({
+    api,
+    migrate,
+    'synthetic-account': syntheticAccount,
+  })) {
     for (const volume of service.volumes ?? []) {
       if ((volume.source ?? '').startsWith(OBSERVABILITY_SECRET_DIRECTORY))
         problems.push(`${name}: mounts an observability secret`);
@@ -610,6 +632,24 @@ export function checkUserHostBundleCompose(config, expectedEnvironment, pins = {
     if (!(key in (expectedEnvironment ?? {})))
       problems.push(`api: env ${key} is not in the Lightsail example`);
   }
+  return problems;
+}
+
+// 합성 계정 one-off는 API와 같은 image·비밀 아닌 env·runtime secret release 하나만 받는다(migration secret 없음, D-AEV5).
+function syntheticAccountProblems(service, api) {
+  const problems = [];
+  if (JSON.stringify(service.profiles ?? []) !== '["synthetic-account"]')
+    problems.push('synthetic-account: is not a synthetic-account-profile one-off');
+  if (service.image !== api.image) problems.push('synthetic-account: image is not the API image');
+  if (JSON.stringify(service.entrypoint) !== JSON.stringify(SYNTHETIC_ACCOUNT_ENTRYPOINT))
+    problems.push('synthetic-account: entrypoint is not the synthetic account CLI');
+  if (service.command !== undefined && service.command !== null)
+    problems.push('synthetic-account: sets a command');
+  if (JSON.stringify(service.environment ?? {}) !== JSON.stringify(api.environment ?? {}))
+    problems.push('synthetic-account: env differs from the API env');
+  if (JSON.stringify(service.volumes ?? []) !== JSON.stringify(api.volumes ?? []))
+    problems.push('synthetic-account: mounts something other than the API secret release');
+  if (service.ports?.length) problems.push('synthetic-account: publishes a host port');
   return problems;
 }
 

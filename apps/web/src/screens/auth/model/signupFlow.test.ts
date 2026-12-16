@@ -80,6 +80,22 @@ describe('signupFlowReducer', () => {
     },
   );
 
+  it('베타 허용 목록 밖 거절(not_invited)은 인증 proof를 버리고 이메일 단계에서 다시 시작한다', () => {
+    const failure = { kind: 'not_invited' } satisfies SignupFailure;
+    const failed = reduce([
+      { type: 'EMAIL_VERIFIED', verifiedAt: VERIFIED_AT },
+      { type: 'GO_NEXT' },
+      { type: 'SUBMIT_FAILED', failure },
+    ]);
+
+    expect(failed).toMatchObject({
+      currentStepId: 'EMAIL_VERIFICATION',
+      isEmailVerified: false,
+      emailVerifiedAt: null,
+      failure,
+    });
+  });
+
   it('다른 이메일로 다시 시작하면 앞 이메일의 인증과 안내를 버린다', () => {
     const restarted = reduce([
       { type: 'EMAIL_PROOF_EXPIRED' },

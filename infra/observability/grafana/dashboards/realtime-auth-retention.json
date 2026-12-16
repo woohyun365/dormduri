@@ -11,7 +11,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "Chat connected sockets",
+      "title": "Realtime connected sockets",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -29,7 +29,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "api_chat_realtime_connected_sockets",
+          "expr": "api_realtime_connected_sockets",
           "legendFormat": "{{status_class}}{{domain}}{{code}}{{dispatcher}}{{outcome}}{{target}}{{state}}",
           "refId": "A"
         }
@@ -136,7 +136,7 @@
     },
     {
       "id": 4,
-      "title": "Chat realtime rejections",
+      "title": "Realtime rejections",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -154,9 +154,18 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (reason, scope) (rate(api_chat_realtime_rejections_total[5m]))",
-          "legendFormat": "{{status_class}}{{domain}}{{code}}{{dispatcher}}{{outcome}}{{target}}{{state}}",
+          "expr": "sum by (namespace, reason, scope) (rate(api_realtime_rejections_total[5m]))",
+          "legendFormat": "{{namespace}} {{reason}} {{scope}}",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (reason, scope) (rate(api_chat_realtime_rejections_total[5m]))",
+          "legendFormat": "chat {{reason}} {{scope}}",
+          "refId": "B"
         }
       ],
       "fieldConfig": {

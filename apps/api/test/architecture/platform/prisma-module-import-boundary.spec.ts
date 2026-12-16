@@ -34,6 +34,7 @@ const prismaModuleImportBaseline = [
   'src/social-safety/enforcements/enforcement-notice.module.ts',
   'src/social-safety/reports/report.module.ts',
   'src/support/support.module.ts',
+  'src/synthetic-account-cli.module.ts',
 ] as const;
 
 describe('Prisma module dependency boundary', () => {

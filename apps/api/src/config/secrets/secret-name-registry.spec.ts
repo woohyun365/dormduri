@@ -17,6 +17,12 @@ describe('secret name registry', () => {
     expect(secretEnvKeyNames).toContain('AUTH_MAIL_ENVELOPE_ENCRYPTION_KEY_BASE64');
   });
 
+  it('keeps the beta sign-up allowlist and SES addresses in the runtime secret', () => {
+    expect(secretEnvKeyNames).toEqual(
+      expect.arrayContaining(['AUTH_SIGNUP_ALLOWLIST', 'SES_FROM_EMAIL', 'SES_REPLY_TO_EMAIL']),
+    );
+  });
+
   it('builds the default production convention from NODE_ENV and env key', () => {
     expect(secretNameForEnvKey('DATABASE_URL', { nodeEnv: 'production' })).toBe(
       '/dormduri/production/api/DATABASE_URL',

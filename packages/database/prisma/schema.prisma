@@ -48,6 +48,7 @@ enum AccountChangeActorType {
 enum VerificationCodePurpose {
   SIGNUP
   RESET_PASSWORD
+  CHANGE_PASSWORD
 }
 
 enum VerificationCodeDeliveryStatus {
@@ -63,6 +64,7 @@ enum AuthMailKind {
   PASSWORD_RESET_VERIFICATION
   PASSWORD_CHANGED
   LEGAL_REVISION_NOTICE
+  PASSWORD_CHANGE_VERIFICATION
 }
 
 enum AuthMailOutboxStatus {

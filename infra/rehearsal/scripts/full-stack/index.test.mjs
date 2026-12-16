@@ -94,5 +94,5 @@ test('legacy DB-backed full-stack is explicitly a no-forwarding-trust fixture', 
   const runtime = readRepoFile('infra/rehearsal/scripts/full-stack/runtime-inputs.mjs');
   assert.match(runtime, /HTTP_TRUST_PROXY_HOPS=0/u);
   assert.match(runtime, /HTTP_TRUST_PROXY_CIDRS=/u);
-  assert.match(runtime, /CHAT_REALTIME_TRUST_PROXY=false/u);
+  assert.match(runtime, /(?<![A-Z_])REALTIME_TRUST_PROXY=false/u);
 });

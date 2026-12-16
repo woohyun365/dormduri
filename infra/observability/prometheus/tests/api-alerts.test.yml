@@ -103,6 +103,151 @@ tests:
       - eval_time: 12m
         alertname: AuthMailFailureSpike
         exp_alerts: []
+  # 인증 메일 실패 1건(1시간 창): 실패가 없으면 조용하고, 한 건이 늘면 울리고, 창이 지나면 그친다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_mail_dispatch_total{outcome="failed"}'
+        values: '0x10 1x100'
+      - series: 'api_auth_mail_dispatch_total{outcome="sent"}'
+        values: '0+1x110'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: AuthMailFailureObserved
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 인증 메일 전달 실패·unknown이 1시간 안에 1건 이상 있었습니다.
+              runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+      - eval_time: 65m
+        alertname: AuthMailFailureObserved
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 인증 메일 전달 실패·unknown이 1시간 안에 1건 이상 있었습니다.
+              runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+      - eval_time: 80m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+  # 실패 outcome series가 없다가 1로 처음 나타나면(배포 뒤 첫 실패) 울리고, 1시간이 지나면 그친다. 성공 발송만 있으면 조용하다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_mail_dispatch_total{outcome="unknown"}'
+        values: '_x20 1x100'
+      - series: 'api_auth_mail_dispatch_total{outcome="sent"}'
+        values: '0+1x120'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: AuthMailFailureObserved
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 인증 메일 전달 실패·unknown이 1시간 안에 1건 이상 있었습니다.
+              runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+      - eval_time: 90m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+  # 실패 series가 0으로 계속 있으면(이미 생긴 counter) 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_mail_dispatch_total{outcome="failed"}'
+        values: '0x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+  # 오래전 실패로 1이 된 counter에 10분 scrape 공백이 있어도(Prometheus 재시작 등, 같은 API process) 새 실패가 없으면 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_mail_dispatch_total{outcome="failed"}'
+        values: '1x200 _x10 1x100'
+      - series: 'process_start_time_seconds{job="api"}'
+        values: '-86400x200 _x10 -86400x100'
+    alert_rule_test:
+      - eval_time: 150m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+      - eval_time: 215m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+      - eval_time: 268m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+  # 배포로 API process가 바뀌고(직전 container의 실패 counter 1은 stale) 새 container의 첫 실패가 같은 값 1로 3분 뒤 나면
+  # 울리고, 그 실패에서 1시간이 지나면 그친다. 배포만 하고 새 실패가 없을 때는 조용하다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_mail_dispatch_total{outcome="failed"}'
+        values: '1x120 stale _x2 1x116'
+      - series: 'process_start_time_seconds{job="api"}'
+        values: '-86400x120 7260x120'
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+      - eval_time: 122m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+      - eval_time: 130m
+        alertname: AuthMailFailureObserved
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 인증 메일 전달 실패·unknown이 1시간 안에 1건 이상 있었습니다.
+              runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+      - eval_time: 180m
+        alertname: AuthMailFailureObserved
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 인증 메일 전달 실패·unknown이 1시간 안에 1건 이상 있었습니다.
+              runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+      - eval_time: 200m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+  # 같은 배포 뒤 새 container의 첫 실패가 1시간 반 뒤에 나도 울리고(process 시작 1~2시간 사이와 2시간 뒤 경계 포함), 1시간 뒤 그친다.
+  - interval: 1m
+    input_series:
+      - series: 'api_auth_mail_dispatch_total{outcome="failed"}'
+        values: '1x120 stale _x88 1x100'
+      - series: 'process_start_time_seconds{job="api"}'
+        values: '-86400x120 7260x200'
+    alert_rule_test:
+      - eval_time: 205m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
+      - eval_time: 215m
+        alertname: AuthMailFailureObserved
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 인증 메일 전달 실패·unknown이 1시간 안에 1건 이상 있었습니다.
+              runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+      - eval_time: 241m
+        alertname: AuthMailFailureObserved
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 인증 메일 전달 실패·unknown이 1시간 안에 1건 이상 있었습니다.
+              runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+      - eval_time: 265m
+        alertname: AuthMailFailureObserved
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 인증 메일 전달 실패·unknown이 1시간 안에 1건 이상 있었습니다.
+              runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+      - eval_time: 275m
+        alertname: AuthMailFailureObserved
+        exp_alerts: []
   # 인증 메일 outbox 지연: 60초를 넘은 채 2분이 지나면 울리고 60초 이하로 내려오면 그친다.
   - interval: 1m
     input_series:

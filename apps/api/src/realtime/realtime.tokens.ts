@@ -31,10 +31,6 @@ export interface RealtimeDispatchMetricsPort {
     oldestOccurredAt: Date | null;
     now: Date;
   }): void;
-
-  recordOutboxPrune(input: { deletedCount: number; now: Date }): void;
-
-  recordOutboxPruneFailure(input: { now: Date }): void;
 }
 
 export interface RealtimeUserRoomPublisherPort {

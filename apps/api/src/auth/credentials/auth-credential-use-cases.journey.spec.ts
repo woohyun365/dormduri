@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { changePassword } from './change-password.command.js';
+import { changePassword, changePasswordWithEmailCode } from './change-password.command.js';
 import { login } from './login.command.js';
 import { AuthCredentialUseCases } from './auth-credential-use-cases.service.js';
 
-vi.mock('./change-password.command.js', () => ({ changePassword: vi.fn() }));
+vi.mock('./change-password.command.js', () => ({
+  changePassword: vi.fn(),
+  changePasswordWithEmailCode: vi.fn(),
+}));
 vi.mock('./login.command.js', () => ({ login: vi.fn() }));
 
 describe('AuthCredentialUseCases product journey counter (D-PO7)', () => {
@@ -63,6 +66,34 @@ describe('AuthCredentialUseCases product journey counter (D-PO7)', () => {
     );
 
     expect(journeyMetrics.recordPasswordChangeStep).not.toHaveBeenCalled();
+  });
+
+  it('이메일 code 변경이 끝나도 같은 완료 단계를 한 번 센다', async () => {
+    vi.mocked(changePasswordWithEmailCode).mockResolvedValueOnce({ success: true } as never);
+
+    await useCases.changePasswordWithEmailCode(member, 'raw-grant', 'NewPass1234');
+
+    expect(journeyMetrics.recordPasswordChangeStep.mock.calls).toEqual([['complete', 'MEMBER']]);
+    expect(credentialMetrics.recordTransition).toHaveBeenCalledWith('change_password', 'committed');
+  });
+
+  it('거부되거나 실패한 이메일 code 변경은 세지 않는다', async () => {
+    vi.mocked(changePasswordWithEmailCode).mockResolvedValueOnce({
+      success: false,
+      code: 'AUTH_CHANGE_PASSWORD_RESTART_REQUIRED',
+    } as never);
+    vi.mocked(changePasswordWithEmailCode).mockRejectedValueOnce(new Error('database down'));
+
+    await useCases.changePasswordWithEmailCode(member, 'raw-grant', 'NewPass1234');
+    await expect(
+      useCases.changePasswordWithEmailCode(member, 'raw-grant', 'NewPass1234'),
+    ).rejects.toThrow('database down');
+
+    expect(journeyMetrics.recordPasswordChangeStep).not.toHaveBeenCalled();
+    expect(credentialMetrics.recordTransition.mock.calls).toEqual([
+      ['change_password', 'rejected'],
+      ['change_password', 'failed'],
+    ]);
   });
 
   it('login command에 여정 counter를 넘긴다', async () => {

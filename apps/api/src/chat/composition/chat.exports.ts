@@ -6,7 +6,6 @@ import { CHAT_THREAD_SEARCH_METADATA_READER_PORT } from '../application/ports/ch
 import { ChatLifecycleModule } from '../lifecycle/chat-lifecycle.module.js';
 import {
   REALTIME_DISPATCHER_CONFIG_PORT,
-  REALTIME_DISPATCH_METRICS_PORT,
   REALTIME_USER_ROOM_PUBLISHER_PORT,
 } from '../../realtime/realtime.tokens.js';
 
@@ -18,6 +17,5 @@ export const CHAT_EXPORTS = [
   CHAT_THREAD_SEARCH_METADATA_READER_PORT,
   ChatLifecycleModule,
   REALTIME_DISPATCHER_CONFIG_PORT,
-  REALTIME_DISPATCH_METRICS_PORT,
   REALTIME_USER_ROOM_PUBLISHER_PORT,
 ];

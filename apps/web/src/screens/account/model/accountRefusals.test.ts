@@ -6,7 +6,7 @@ import {
 } from '@repo/account-contract';
 import { describe, expect, it } from 'vitest';
 import { mapDeleteAccountRefusal } from './deleteAccount';
-import { mapDeviceLogoutRefusal } from './devices';
+import { mapDeviceLogoutRefusal, mapOthersLogoutRefusal } from './devices';
 import { mapPasswordChangeRefusal } from './passwordChange';
 
 const reconsent = { status: 403, code: AUTH_RECONSENT_REQUIRED_CODE };
@@ -115,6 +115,15 @@ describe('mapDeleteAccountRefusal', () => {
     ).toEqual({ kind: 'season-blocked' });
   });
 
+  it('keeps an operator check account that the service refused to delete on the screen with its box (403)', () => {
+    expect(
+      mapDeleteAccountRefusal({
+        status: 403,
+        code: 'AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED',
+      }),
+    ).toEqual({ kind: 'synthetic' });
+  });
+
   it.each([
     ['an earlier request removed the account', { status: 409, code: 'ACCOUNT_ALREADY_DELETED' }],
     [
@@ -146,5 +155,22 @@ describe('mapDeleteAccountRefusal', () => {
     expect(mapDeleteAccountRefusal({ status: 502, code: 'BFF_UPSTREAM_UNAVAILABLE' })).toEqual({
       kind: 'server',
     });
+  });
+});
+
+describe('mapOthersLogoutRefusal', () => {
+  it('sends a session that ended to the login and one that waits for reconsent to the reconsent screen', () => {
+    expect(mapOthersLogoutRefusal({ status: 401, code: 'UNAUTHENTICATED' })).toEqual({
+      kind: 'signed-out',
+    });
+    expect(mapOthersLogoutRefusal(reconsent)).toEqual({ kind: 'reconsent' });
+  });
+
+  it.each([
+    ['a capability it lacks', { status: 403, code: 'INSUFFICIENT_CAPABILITY' }],
+    ['a service that failed', { status: 503, code: 'BFF_UPSTREAM_UNAVAILABLE' }],
+    ['an answer that is not the contract', { status: 502, code: 'BFF_RESPONSE_INVALID' }],
+  ])('keeps the list for another try after %s', (_name, refusal) => {
+    expect(mapOthersLogoutRefusal(refusal)).toEqual({ kind: 'server' });
   });
 });

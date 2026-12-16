@@ -35,6 +35,7 @@ export const DOMAIN_METRIC_LABEL_NAMES = [
   'endpoint',
   'flow',
   'job',
+  'namespace',
   'operation',
   'outcome',
   'phase',

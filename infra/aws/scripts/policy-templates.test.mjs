@@ -181,6 +181,16 @@ test('each widened trust or permission is rejected', () => {
       (p) => (p.Statement.find((s) => s.Resource === apiDocument).Resource = webDocument),
       /api deploy permissions: ssm:SendCommand reaches more than/u,
     ],
+    // 합성 계정 one-off document(auth e2e verification D-AEV5)는 Owner 관리 권한으로만 보낸다.
+    [
+      'infra/aws/iam/api-deploy-role.permissions.json',
+      (p) =>
+        (p.Statement.find((s) => s.Resource === apiDocument).Resource = [
+          apiDocument,
+          'arn:aws:ssm:ap-northeast-2:<ACCOUNT_ID>:document/dormduri-api-synthetic-account',
+        ]),
+      /api deploy permissions: ssm:SendCommand reaches more than/u,
+    ],
     [
       'infra/aws/iam/api-deploy-role.permissions.json',
       (p) =>
@@ -433,6 +443,13 @@ test('the committed backoffice role templates name the backoffice-cd workflow, e
     files['infra/aws/iam/backoffice-deploy-role.permissions.json'],
     /bootstrap-owner/u,
   );
+});
+
+test('no CD role template names the synthetic account document', () => {
+  const files = readPolicyTemplates(repoRoot);
+  const roles = Object.keys(files).filter((path) => path.startsWith('infra/aws/iam/'));
+  assert.ok(roles.includes('infra/aws/iam/api-deploy-role.permissions.json'));
+  for (const path of roles) assert.doesNotMatch(files[path], /synthetic-account/u, path);
 });
 
 test('the observability forward documents open only the loopback ports the API bundle binds for the three tools', () => {

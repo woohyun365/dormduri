@@ -1,4 +1,4 @@
-import { readChatRealtimeProxyProfile } from './chat/realtime/chat-realtime.config.js';
+import { readRealtimeProxyProfile } from './realtime/realtime-platform.config.js';
 import {
   afterAll,
   beforeAll,
@@ -59,17 +59,21 @@ describe.each([
   const tickets = { issueTicketFromAccessToken: vi.fn() };
   const metrics = { recordRateLimitRejection: vi.fn() };
   let consumeTicket: MockInstance<ChatRealtimeRateLimiterService['consumeRealtimeTicket']>;
-  const limiter = new ChatRealtimeRateLimiterService({
-    ...chatRealtimeConfig(),
-    proxyProfile: readChatRealtimeProxyProfile({
-      CHAT_REALTIME_TRUST_PROXY: String(chatTrust),
-      HTTP_TRUST_PROXY_CIDRS: localIp,
-    }),
-    ticketUserLimit: 1,
-    ticketUserWindowMs: 60_000,
-    ticketIpLimit: 10,
-    ticketIpWindowMs: 60_000,
-  });
+  const limiter = new ChatRealtimeRateLimiterService(
+    {
+      ...chatRealtimeConfig(),
+      ticketUserLimit: 1,
+      ticketUserWindowMs: 60_000,
+      ticketIpLimit: 10,
+      ticketIpWindowMs: 60_000,
+    },
+    {
+      proxyProfile: readRealtimeProxyProfile({
+        REALTIME_TRUST_PROXY: String(chatTrust),
+        HTTP_TRUST_PROXY_CIDRS: localIp,
+      }),
+    },
+  );
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({

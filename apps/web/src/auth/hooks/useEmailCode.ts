@@ -20,8 +20,14 @@ import { useAuthCountdown } from './useAuthCountdown';
 import { useFocusRequests } from './useFocusRequests';
 
 export interface UseEmailCodeInput {
-  /** The address typed in the first field; the caller keeps it. */
+  /** The address typed in the first field, or the shown form of the account's own address; the caller keeps it. */
   email: string;
+  /**
+   * What is wrong with the address before a code is asked for ('' when nothing is). The school-email format by
+   * default; the account's own address (the password change) is not checked here, as the service reads it from the
+   * session.
+   */
+  checkAddress?: (address: string) => string;
   /** Why the service refused this address when the form was sent, for a step the member is sent back to. */
   refusedEmail?: string;
   /** How long a code can be used (the account contract's lifetime for this purpose). */
@@ -38,13 +44,14 @@ type Kept = Omit<
 >;
 
 /**
- * The school-email code step of signup and password reset: asks for a code, counts its time and the wait before
- * another one, and checks it. An answer that comes after the member went back to the address, or after the step
+ * The email code step of signup, password reset and the account's password change: asks for a code, counts its time and
+ * the wait before another one, and checks it. An answer that comes after the member went back to the address, or after the step
  * closed, is dropped: it belongs to an address the screen no longer shows.
  */
 export function useEmailCode({
   email,
   refusedEmail = '',
+  checkAddress = validateKnuEmailFormat,
   lifetimeSeconds,
   request,
   verify,
@@ -94,7 +101,7 @@ export function useEmailCode({
 
   const requestCode = async () => {
     if (kept.requesting || kept.verifying || requestWaitSeconds > 0) return;
-    const formatError = validateKnuEmailFormat(address);
+    const formatError = checkAddress(address);
     if (formatError) {
       change({ emailError: formatError, notice: null }, 'email');
       return;
@@ -123,6 +130,8 @@ export function useEmailCode({
           },
           'code',
         );
+      } else if (result.notInvited) {
+        change({ requesting: false, notice: 'request-not-invited' }, 'notice');
       } else if (result.retryAfterSeconds) {
         requestWait.start(Math.ceil(result.retryAfterSeconds));
         setWaitingEmail(address);
@@ -178,13 +187,18 @@ export function useEmailCode({
     }
   };
 
-  /** Back to typing an address, dropping the code and any answer still on its way. */
-  const reenterEmail = () => {
+  /** Back to the start, dropping the code and any answer still on its way; the resend wait of the address stays. */
+  const reset = () => {
     nextTurn();
     wrongTriesRef.current = 0;
     codeLife.stop();
     verifyWait.stop();
     setKept(initialEmailCodeState);
+  };
+
+  /** Back to typing an address. */
+  const reenterEmail = () => {
+    reset();
     askFocus('email');
   };
 
@@ -196,5 +210,7 @@ export function useEmailCode({
     /** Another address is being typed: what was said of the one before goes. */
     editEmail: () => change({ emailError: '', notice: null }),
     reenterEmail,
+    /** Back to the start without moving the focus, for a caller that says why itself. */
+    reset,
   };
 }

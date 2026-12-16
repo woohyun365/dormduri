@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   changePasswordRequestSchema,
+  changePasswordVerificationCodeRequestSchema,
+  changePasswordWithEmailCodeRequestSchema,
+  changePasswordWithEmailCodeFailureCodeSchema,
+  changePasswordWithEmailCodeResponseSchema,
+  verifyChangePasswordCodeTransportResponseSchema,
+  AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE,
+  CHANGE_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
   emailRequestSchema,
   verificationCodeRequestSchema,
   logoutRequestSchema,
@@ -26,6 +33,7 @@ import {
   authSessionListResponseSchema,
   authSessionRevokeOthersResponseSchema,
   AUTH_ACCOUNT_RESTRICTED_CODE,
+  AUTH_SIGNUP_NOT_INVITED_CODE,
   AUTH_RECONSENT_REQUIRED_CODE,
   AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE,
   AUTH_SESSION_ID_INVALID_CODE,
@@ -293,6 +301,100 @@ describe('auth shared contract guards', () => {
         email: 'student@kangwon.ac.kr',
         code: '123456',
         newPassword: 'NewPass1234',
+      }).success,
+    ).toBe(false);
+  });
+
+  // AU-R157: the email-code change. The session names the address, so neither request carries an email, and the
+  // grant travels in the X-Auth-Verification-Grant header, never in the body.
+  it('이메일 code 변경 요청은 code와 newPassword만 받고 email·grant·currentPassword를 거부한다', () => {
+    expect(changePasswordVerificationCodeRequestSchema.parse({ code: ' 123456 ' })).toEqual({
+      code: '123456',
+    });
+    for (const body of [
+      { code: '12345' },
+      { code: '123456', email: 'student@kangwon.ac.kr' },
+      {},
+    ]) {
+      expect(changePasswordVerificationCodeRequestSchema.safeParse(body).success).toBe(false);
+    }
+
+    expect(changePasswordWithEmailCodeRequestSchema.parse({ newPassword: 'NewPass1234' })).toEqual({
+      newPassword: 'NewPass1234',
+    });
+    for (const body of [
+      { newPassword: 'NewPass1234', currentPassword: 'OldPass1234' },
+      { newPassword: 'NewPass1234', changePasswordGrant: `v1.code-1.${'g'.repeat(43)}` },
+      { newPassword: 'NewPass1234', email: 'student@kangwon.ac.kr' },
+      { newPassword: 'p'.repeat(129) },
+    ]) {
+      expect(changePasswordWithEmailCodeRequestSchema.safeParse(body).success).toBe(false);
+    }
+  });
+
+  it('변경 code 확인 응답은 성공일 때 변경 grant와 만료를 함께 요구하고 다른 목적 grant 이름을 받지 않는다', () => {
+    const opaqueGrant = `v1.verification-code.${'g'.repeat(43)}`;
+
+    expect(
+      verifyChangePasswordCodeTransportResponseSchema.safeParse({
+        success: true,
+        changePasswordGrant: opaqueGrant,
+        grantExpiresInSeconds: 900,
+      }).success,
+    ).toBe(true);
+    expect(
+      verifyChangePasswordCodeTransportResponseSchema.safeParse({
+        success: true,
+        grantExpiresInSeconds: 900,
+      }).success,
+    ).toBe(false);
+    expect(
+      verifyChangePasswordCodeTransportResponseSchema.safeParse({
+        success: true,
+        resetGrant: opaqueGrant,
+        grantExpiresInSeconds: 900,
+      }).success,
+    ).toBe(false);
+    expect(
+      verifyChangePasswordCodeTransportResponseSchema.safeParse({
+        success: false,
+        code: 'AUTH_VERIFICATION_CODE_INVALID',
+      }).success,
+    ).toBe(true);
+    expect(CHANGE_PASSWORD_VERIFICATION_CODE_TTL_SECONDS).toBe(600);
+  });
+
+  it('이메일 code 변경 응답은 지금 변경 성공 모양과 자기 실패 code만 받는다', () => {
+    expect(changePasswordWithEmailCodeFailureCodeSchema.options).toEqual([
+      'AUTH_REAUTHENTICATION_REQUIRED',
+      AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE,
+      'AUTH_PASSWORD_POLICY_VIOLATION',
+      'AUTH_PASSWORD_UNCHANGED',
+      'AUTH_CHANGE_PASSWORD_THROTTLED',
+      'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE',
+    ]);
+    expect(AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE).toBe(
+      'AUTH_CHANGE_PASSWORD_RESTART_REQUIRED',
+    );
+    expect(
+      changePasswordWithEmailCodeResponseSchema.safeParse({
+        success: true,
+        accessToken: `v1.session-1.${'a'.repeat(43)}`,
+        renewalToken: `v1.session-1.${'b'.repeat(43)}`,
+        rememberMe: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      changePasswordWithEmailCodeResponseSchema.safeParse({
+        success: false,
+        code: AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE,
+        error: '이메일 인증을 처음부터 다시 진행해주세요.',
+      }).success,
+    ).toBe(true);
+    expect(
+      changePasswordWithEmailCodeResponseSchema.safeParse({
+        success: false,
+        code: 'AUTH_CURRENT_PASSWORD_INVALID',
       }).success,
     ).toBe(false);
   });
@@ -618,6 +720,18 @@ describe('auth shared contract guards', () => {
         .success,
     ).toBe(false);
     expect(AUTH_RECONSENT_REQUIRED_CODE).toBe('AUTH_RECONSENT_REQUIRED');
+  });
+
+  it('베타 허용 목록 밖 주소의 가입 거절 code는 가입 실패 contract가 받는다', () => {
+    expect(AUTH_SIGNUP_NOT_INVITED_CODE).toBe('AUTH_SIGNUP_NOT_INVITED');
+    expect(
+      signupFailureResponseSchema.safeParse({
+        success: false,
+        code: AUTH_SIGNUP_NOT_INVITED_CODE,
+        error: '베타 기간이라 초대된 계정만 가입할 수 있어요.',
+        userActionable: false,
+      }).success,
+    ).toBe(true);
   });
 
   it('정지 계정 로그인 제한 응답은 상태와 끝 시각만 싣는다', () => {

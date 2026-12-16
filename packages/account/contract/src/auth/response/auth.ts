@@ -8,8 +8,19 @@ import { genericErrorResponseSchema } from './base.js';
 
 const verificationGrantExpirySchema = z.number().int().positive();
 export const AUTH_RESET_RESTART_REQUIRED_CODE = 'AUTH_RESET_RESTART_REQUIRED' as const;
+/**
+ * The email-code password change needs a new code: the change grant is missing, of another purpose or member,
+ * expired or already used (authentication AU-R157).
+ */
+export const AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE =
+  'AUTH_CHANGE_PASSWORD_RESTART_REQUIRED' as const;
 export const AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE =
   'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE' as const;
+/**
+ * During the beta, a school address outside the operator's allowlist gets no sign-up code and cannot finish
+ * sign-up (authentication beta allowlist rule).
+ */
+export const AUTH_SIGNUP_NOT_INVITED_CODE = 'AUTH_SIGNUP_NOT_INVITED' as const;
 /** Sign-in with the right password on a suspended or banned account (authentication AU-R40·AU-R46). */
 export const AUTH_ACCOUNT_RESTRICTED_CODE = 'AUTH_ACCOUNT_RESTRICTED' as const;
 
@@ -74,6 +85,19 @@ export const verifyResetCodeTransportResponseSchema = genericErrorResponseSchema
       });
     }
   });
+export const verifyChangePasswordCodeTransportResponseSchema = genericErrorResponseSchema
+  .extend({
+    changePasswordGrant: opaqueAuthTokenSchema.optional(),
+    grantExpiresInSeconds: verificationGrantExpirySchema.optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.success && (!value.changePasswordGrant || !value.grantExpiresInSeconds)) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Successful change password code verification requires a bounded grant.',
+      });
+    }
+  });
 export const signupFailureCodeSchema = z.enum([
   'AUTH_INVALID_EMAIL_FORMAT',
   'AUTH_SIGNUP_COLLEGE_UNAVAILABLE',
@@ -84,6 +108,7 @@ export const signupFailureCodeSchema = z.enum([
   'AUTH_EMAIL_ALREADY_REGISTERED',
   'AUTH_LEGAL_ACCEPTANCE_STALE',
   'AUTH_SIGNUP_SUBMISSION_THROTTLED',
+  AUTH_SIGNUP_NOT_INVITED_CODE,
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
 ]);
 export const signupFailureResponseSchema = genericErrorResponseSchema.extend({
@@ -123,6 +148,23 @@ export const changePasswordSuccessResponseSchema = z.strictObject({
 export const changePasswordResponseSchema = z.discriminatedUnion('success', [
   changePasswordSuccessResponseSchema,
   changePasswordFailureResponseSchema,
+]);
+/** The current-password change answers stay as they are; the email-code change has its own failure codes. */
+export const changePasswordWithEmailCodeFailureCodeSchema = z.enum([
+  'AUTH_REAUTHENTICATION_REQUIRED',
+  AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE,
+  'AUTH_PASSWORD_POLICY_VIOLATION',
+  'AUTH_PASSWORD_UNCHANGED',
+  'AUTH_CHANGE_PASSWORD_THROTTLED',
+  AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
+]);
+export const changePasswordWithEmailCodeFailureResponseSchema = genericErrorResponseSchema.extend({
+  success: z.literal(false),
+  code: changePasswordWithEmailCodeFailureCodeSchema,
+});
+export const changePasswordWithEmailCodeResponseSchema = z.discriminatedUnion('success', [
+  changePasswordSuccessResponseSchema,
+  changePasswordWithEmailCodeFailureResponseSchema,
 ]);
 export const authSessionRenewalFailureCodeSchema = z.enum([
   'AUTH_SESSION_RENEWAL_STALE',
@@ -168,6 +210,15 @@ export type ResetPasswordResponse = z.infer<typeof resetPasswordResponseSchema>;
 export type ChangePasswordResponse = z.infer<typeof changePasswordResponseSchema>;
 export type ChangePasswordFailureCode = z.infer<typeof changePasswordFailureCodeSchema>;
 export type ChangePasswordFailureResponse = z.infer<typeof changePasswordFailureResponseSchema>;
+export type VerifyChangePasswordCodeTransportResponse = z.infer<
+  typeof verifyChangePasswordCodeTransportResponseSchema
+>;
+export type ChangePasswordWithEmailCodeFailureCode = z.infer<
+  typeof changePasswordWithEmailCodeFailureCodeSchema
+>;
+export type ChangePasswordWithEmailCodeResponse = z.infer<
+  typeof changePasswordWithEmailCodeResponseSchema
+>;
 export type AuthSessionRenewalFailureCode = z.infer<typeof authSessionRenewalFailureCodeSchema>;
 export type RenewSessionStaleResponse = z.infer<typeof renewSessionStaleResponseSchema>;
 export type RenewSessionResponse = z.infer<typeof renewSessionResponseSchema>;

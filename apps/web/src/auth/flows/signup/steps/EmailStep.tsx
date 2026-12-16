@@ -40,14 +40,20 @@ export function EmailStep({ flow, sessionUnavailable, redirecting, preparing }: 
           ? 'proof-expired'
           : state.failure?.kind === 'already_registered'
             ? 'already-registered'
-            : null
+            : state.failure?.kind === 'not_invited'
+              ? 'not-invited'
+              : null
       }
       sessionUnavailable={sessionUnavailable}
       redirecting={redirecting}
       preparing={preparing}
       arrived={state.hasMoved}
       onNext={flow.goNext}
-      onRequestCode={code.requestCode}
+      onRequestCode={() => {
+        // The code request answers the beta refusal again in its own box, so the box of the submit goes.
+        if (state.failure?.kind === 'not_invited') flow.clearFailure();
+        code.requestCode();
+      }}
       onVerifyCode={code.verifyCode}
       onCodeChange={code.changeCode}
       onReenterEmail={() => {

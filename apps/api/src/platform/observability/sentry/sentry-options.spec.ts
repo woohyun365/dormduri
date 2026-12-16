@@ -19,7 +19,7 @@ describe('Sentry trace 표본', () => {
   });
 
   it.each(['/health/ready', '/health', '/internal/metrics', '/socket.io/'])(
-    '운영 확인·scrape·채팅 polling 경로 %s는 고르지 않는다',
+    '운영 확인·scrape·실시간 연결 경로 %s는 고르지 않는다',
     (path) => {
       expect(rate('http.server', path)).toBe(0);
     },

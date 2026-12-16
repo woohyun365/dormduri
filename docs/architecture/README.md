@@ -47,3 +47,4 @@ host 공통 `.plans/`, 실행 증거는 `.artifacts/`, 과거 구현 기록과 �
 - [Monorepo CI architecture](./platform/monorepo-ci.md)
 - [Production runtime topology](./platform/production-runtime-topology.md)
 - [Observability topology](./platform/observability-topology.md)
+- [Operations response](./platform/operations-response.md)

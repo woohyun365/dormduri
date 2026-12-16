@@ -58,6 +58,16 @@ export const changePasswordRequestSchema = z.strictObject({
   newPassword: passwordSchema,
 });
 
+/** The code mailed to the signed-in member's own address; the address comes from the session, not the body. */
+export const changePasswordVerificationCodeRequestSchema = z.strictObject({
+  code: verificationCodeSchema,
+});
+
+/** The email-code change: the change grant travels in the verification grant header, never in the body. */
+export const changePasswordWithEmailCodeRequestSchema = z.strictObject({
+  newPassword: passwordSchema,
+});
+
 export const renewSessionRequestSchema = z.strictObject({
   renewalToken: z.string().min(1),
 });
@@ -73,6 +83,12 @@ export type SignupNicknameValidationRequest = z.infer<typeof signupNicknameValid
 export type SignupRequest = z.infer<typeof signupRequestSchema>;
 export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
 export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
+export type ChangePasswordVerificationCodeRequest = z.infer<
+  typeof changePasswordVerificationCodeRequestSchema
+>;
+export type ChangePasswordWithEmailCodeRequest = z.infer<
+  typeof changePasswordWithEmailCodeRequestSchema
+>;
 export type RenewSessionRequest = z.infer<typeof renewSessionRequestSchema>;
 export type LogoutRequest = z.infer<typeof logoutRequestSchema>;
 

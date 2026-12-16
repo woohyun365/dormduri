@@ -10,11 +10,15 @@ const { resolve } = require('node:path');
 
 const [contractPath, bundleDirectory] = process.argv.slice(2);
 const contract = JSON.parse(readFileSync(contractPath, 'utf8'));
-const expected = [...contract.requiredFiles].sort();
+// 필수 파일은 모두 있어야 하고 선택 파일(optionalFiles, 없으면 빈 목록)은 있어도 없어도 되며 그 밖의 파일은 거부한다.
+const required = new Set(contract.requiredFiles);
+const allowed = new Set([...contract.requiredFiles, ...(contract.optionalFiles ?? [])]);
 const actual = readdirSync(bundleDirectory).sort();
-if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error('secret bundle inventory mismatch');
+if ([...required].some((name) => !actual.includes(name)) || actual.some((name) => !allowed.has(name))) {
+  throw new Error('secret bundle inventory mismatch');
+}
 
-for (const name of expected) {
+for (const name of actual) {
   const path = resolve(bundleDirectory, name);
   const metadata = lstatSync(path);
   if (!metadata.isFile() || metadata.isSymbolicLink()) throw new Error('unsafe secret bundle file');

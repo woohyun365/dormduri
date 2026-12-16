@@ -5,18 +5,34 @@
 
 ## 흐름
 
-| spec                        | 흐름                                                                                                                                          |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `legal-publication.spec.ts` | 백오피스 owner가 처리방침 새 판을 게시 요청하고 1인 자기 승인(사유·passkey 재인증) → 사용자 Web `/privacy`에 시행 예정 판과 그 판 본문        |
-| `legal.spec.ts`             | 사용자 API 게시본이 `/privacy`에 출처 표지 `published`로 보이고 마지막 성공본 파일로 남음, 적용 기간·이전 판, 판 주소, `/terms`의 없는 판 404 |
-| `auth-session.spec.ts`      | remember-off browser-session cookie, access 만료 뒤 renewal rotation, logout 뒤 unauthenticated 수렴                                          |
-| `main-home.spec.ts`         | `/login` UI 입력 → session cookie → 도착 화면 `/account` handoff와 seed한 Home dashboard 상태                                                 |
-| `main-roommate.spec.ts`     | Roommate 조건 필터 query가 실제 BFF·API 요청으로 감                                                                                           |
-| `main-routes.spec.ts`       | `/main` 다섯 목적지의 deep link·새로고침·뒤로가기, 로그아웃 뒤 닫힘                                                                           |
+| spec                            | 흐름                                                                                                                                                                                                                                                                                                      |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `legal-publication.spec.ts`     | 백오피스 owner가 처리방침 새 판을 게시 요청하고 1인 자기 승인(사유·passkey 재인증) → 사용자 Web `/privacy`에 시행 예정 판과 그 판 본문. 이어서 재동의가 필요한 이용약관 중대 판을 게시·승인하고 시행일을 오늘로 옮기면 로그인한 회원이 desktop·mobile context마다 재동의 화면을 거쳐 도착 화면으로(VL-23) |
+| `legal.spec.ts`                 | 사용자 API 게시본이 `/privacy`에 출처 표지 `published`로 보이고 마지막 성공본 파일로 남음, 적용 기간·이전 판, 판 주소, `/terms`의 없는 판 404                                                                                                                                                             |
+| `auth-session.spec.ts`          | remember-off browser-session cookie, access 만료 뒤 renewal rotation, logout 뒤 unauthenticated 수렴                                                                                                                                                                                                      |
+| `main-home.spec.ts`             | `/login` UI 입력 → session cookie → 도착 화면 `/account` handoff와 seed한 Home dashboard 상태                                                                                                                                                                                                             |
+| `main-roommate.spec.ts`         | Roommate 조건 필터 query가 실제 BFF·API 요청으로 감                                                                                                                                                                                                                                                       |
+| `main-routes.spec.ts`           | `/main` 다섯 목적지의 deep link·새로고침·뒤로가기, 로그아웃 뒤 닫힘                                                                                                                                                                                                                                       |
+| `auth-signup.spec.ts`           | 학교 이메일 code·필수 동의·로그인 정보·학적 정보로 가입하면 계정과 첫 session이 생김(VS-01), 다시 받은 code만 통과하고 앞 code는 틀림(VS-06)                                                                                                                                                              |
+| `auth-login.spec.ts`            | 로그인 유지의 7일 renewal cookie와 browser를 다시 연 뒤 로그인 상태(VL-10), 보호 화면은 로그인 뒤 그 화면으로·밖 주소 `next`는 도착 화면으로(VL-21)                                                                                                                                                       |
+| `auth-password-reset.spec.ts`   | 재설정 뒤 새 비밀번호만 로그인(VP-01), 재설정이 모든 기기 session을 끝내고 어느 기기도 로그인시키지 않음(VP-11)                                                                                                                                                                                           |
+| `auth-account-security.spec.ts` | 비밀번호 변경이 이 기기는 유지·다른 기기는 로그아웃·알림 메일(VP-16), 기기 목록에서 다른 기기 로그아웃(VL-19), 다른 기기 모두 로그아웃(VL-33)                                                                                                                                                             |
 
 `setup/main-home-auth.setup.ts`가 Home seed 사용자로 로그인한 상태를 `playwright/.auth/`에 남기고(git에 올리지 않음), 사용자
-흐름 다섯은 Chromium desktop·mobile project에서 돈다. 게시 journey는 그 둘이 끝난 뒤 desktop 하나에서 돈다. 새 판을 게시하면
-`legal.spec.ts`가 보는 처리방침 판 목록과 새 판 공지가 바뀌기 때문이다.
+흐름 아홉은 Chromium desktop·mobile project에서 돈다. 게시 journey는 그 둘이 끝난 뒤 desktop 하나에서 돈다. 새 판을 게시하면
+`legal.spec.ts`가 보는 처리방침 판 목록과 새 판 공지가 바뀌고, 재동의가 필요한 이용약관 판은 다른 spec의 로그인을 재동의 화면으로
+보내기 때문이다. 백오피스 owner 등록 code는 run마다 하나라 게시 journey 둘은 한 파일에서 `beforeAll`로 등록한 owner를 함께 쓰고
+순서대로 retry 없이 돈다(retry는 이미 쓴 code로 다시 등록하게 된다). 재동의 회원은 판을 시행하기 전에 device context마다 하나씩
+만든다(한 회원이 동의하면 그 판에 동의 기록이 남는다).
+
+Auth spec 넷(`auth-*.spec.ts`)은 seed 사용자 storage state를 쓰지 않고 로그아웃한 browser에서 시작하며, retry 없이 돈다. 여정마다
+새 회원을 쓴다. 화면으로 code를 확인하는 가입·재설정 여정은 화면에서 가입·요청하고, 다른 여정의 회원은 `support/auth-accounts.ts`가
+run schema에 seed와 같은 행으로 만든다(비밀번호 hash는 seed 사용자 행에서 복사, code 확인 route의 IP당 제한을 피함). 인증 code와
+비밀번호 변경 알림은 사용자 API의 stub 메일 줄에서 읽는다(`support/stub-mail.ts`, 요청 직전 log 위치 뒤의 같은 용도 새 줄). Stub 줄은
+mail dispatcher가 새 code를 활성화하고 앞 code를 끝내는 수락 기록보다 먼저 써지므로, code는 run의 가장 새 code 메일이 `ACCEPTED`로
+기록된 뒤에 넘긴다(줄을 보자마자 확인하면 앞 code가 아직 통과할 수 있음). Code 확인 직전에는 API log에서 같은 확인 route의 1분 요청
+수를 세어 한도(5)에 닿으면 창이 빌 때까지 기다리고 그만큼 test 시간을 늘린다. 전체 실행은 desktop·mobile 확인이 1분 넘게 떨어져 기다리지
+않고, 가입 spec 하나만 두 project로 돌리면 1분 안에 여섯 번 확인해 기다린다.
 
 ## 한 번의 실행이 띄우는 것
 
@@ -34,6 +50,9 @@
   만듦)과 그 local login 비밀번호, `public` schema·database의 기본 권한을 운영 bootstrap과 같게 맞춘다. 백오피스 API는 운영
   grant가 적용된 DB만 보고, 게시 journey가 남긴 판은 다음 run의 판 목록을 바꾸므로 run마다 schema를 새로 만든다(옮기기 전 Web
   full-stack config는 개발 DB에 `db:push`·`db:seed`했다).
+- 사용자 API의 출력은 terminal과 함께 run마다 만드는 임시 디렉터리의 log 파일에도 쓴다. Global setup이 그 경로를
+  `AUTH_E2E_STUB_MAIL_LOG`로 test worker에 넘기고 끝나면 지운다. 사용자 API는 Auth spec이 한 IP에서 여러 번 로그인하므로
+  `AUTH_LOGIN_BURST_LIMIT`를 넓혀 띄운다.
 - 네 port 가운데 하나라도 다른 server가 쓰고 있으면 시작하지 않는다(그 server가 이 run 대신 답하지 않게). 백오피스 e2e와 같은
   port를 쓰므로 둘은 하나씩 돌린다.
 - Admin DB URL은 `DORMDURI_BACKOFFICE_E2E_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`, 없으면 local `dormduri` DB다. loopback이
@@ -101,7 +120,7 @@ pnpm e2e:test
 
 - 여러 app·DB를 잇는 흐름만 둔다. 한 app과 가짜 upstream으로 확인되는 흐름은 그 app의 e2e다.
 - App code는 `tsconfig.json` `paths`가 가리키는 것만 import한다: 사용자 Web의 상수·설정 module(그 module 안 import가 상대
-  경로인 것)과 백오피스 e2e support. 화면 부품·server code는 import하지 않는다(ESLint가 app 안 상대 경로와 Web `@/` alias를
+  경로이거나 e2e `ci:prepare`가 build하는 workspace package인 것)과 백오피스 e2e support. 화면 부품·server code는 import하지 않는다(ESLint가 app 안 상대 경로와 Web `@/` alias를
   정적·동적 import 모두 막는다). 새 module이 필요하면 `paths`에 한 줄을 더한다. target inputs 대조 test가 그 `paths`를 읽으므로
   그 변경은 repository policy 행도 고른다.
 - 사용자 Web 새 화면 계층의 문구는 그 기능의 content 상수(`model/*Copy.ts`)에서 import한다. 문구 상수가 없는 화면(지금 백오피스

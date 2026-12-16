@@ -4,6 +4,13 @@ export {
   DevicesScreen,
   type DevicesNotice,
   type DevicesScreenProps,
+  type OthersQuestion,
 } from './components/DevicesScreen';
-export { mapDeviceLogoutRefusal, type DeviceList, type DeviceLogoutFailure } from './model/devices';
+export {
+  mapDeviceLogoutRefusal,
+  mapOthersLogoutRefusal,
+  type DeviceList,
+  type DeviceLogoutFailure,
+  type OthersLogoutFailure,
+} from './model/devices';
 export { devicesCopy } from './model/devicesCopy';

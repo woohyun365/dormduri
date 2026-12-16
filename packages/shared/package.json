@@ -75,6 +75,14 @@
       "types": "./dist/support/contract.d.ts",
       "default": "./dist/support/contract.js"
     },
+    "./realtime": {
+      "types": "./dist/realtime/index.d.ts",
+      "default": "./dist/realtime/index.js"
+    },
+    "./realtime/contract": {
+      "types": "./dist/realtime/contract.d.ts",
+      "default": "./dist/realtime/contract.js"
+    },
     "./chat": {
       "types": "./dist/chat/index.d.ts",
       "default": "./dist/chat/index.js"

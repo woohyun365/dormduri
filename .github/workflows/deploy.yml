@@ -6,7 +6,10 @@ name: Deploy
 # 같으면 승인 요청 없이 배포를 건너뛴다. 서비스별 environment 승인, 배포 role, rollback 단계(CD 자체 workflow_dispatch의
 # deploy·rollback·maintenance, 외부 smoke 실패 뒤 되돌림)는 각 CD가 그대로 갖는다(docs/architecture/decisions/infra.md
 # `infra.ci.deploy-authority`). 이 workflow는 environment·secret 값을 직접 쓰지 않고 CD에 그 CD의 repository secret(publish role,
-# web-cd는 Web Analytics token도)과 deploy role secret(environment secret, 값은 호출된 CD의 deploy job만 받음)만 이름으로 넘긴다.
+# web-cd는 Web Analytics token과 Web Sentry DSN도), deploy role secret(environment secret, 값은 호출된 CD의 deploy job만 받음),
+# Sentry 업로드 secret(업로드 전용 environment secret, 값은 호출된 CD의 upload job만 받음), Auth 합성 계정 secret(deploy
+# environment secret, 값은 호출된 CD의 deploy job 외부 smoke Auth 단계만 받음)만 이름으로 넘긴다. backoffice에는 Sentry 값과
+# Auth 합성 계정을 넘기지 않는다.
 on:
   push:
     branches: [main]
@@ -167,6 +170,11 @@ jobs:
     secrets:
       AWS_API_PUBLISH_ROLE_ARN: ${{ secrets.AWS_API_PUBLISH_ROLE_ARN }}
       AWS_API_DEPLOY_ROLE_ARN: ${{ secrets.AWS_API_DEPLOY_ROLE_ARN }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_API_PROJECT: ${{ secrets.SENTRY_API_PROJECT }}
+      DORMDURI_AUTH_SMOKE_API_EMAIL: ${{ secrets.DORMDURI_AUTH_SMOKE_API_EMAIL }}
+      DORMDURI_AUTH_SMOKE_API_PASSWORD: ${{ secrets.DORMDURI_AUTH_SMOKE_API_PASSWORD }}
 
   # api가 실패·거절·건너뜀이어도 돈다. schema gate가 마지막 build 경로 API 배포 기록으로 지나갈지 정한다.
   backoffice:
@@ -208,3 +216,9 @@ jobs:
       AWS_PUBLISH_ROLE_ARN: ${{ secrets.AWS_PUBLISH_ROLE_ARN }}
       AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
       CLOUDFLARE_WEB_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_WEB_ANALYTICS_TOKEN }}
+      SENTRY_WEB_DSN: ${{ secrets.SENTRY_WEB_DSN }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_WEB_PROJECT: ${{ secrets.SENTRY_WEB_PROJECT }}
+      DORMDURI_AUTH_SMOKE_WEB_EMAIL: ${{ secrets.DORMDURI_AUTH_SMOKE_WEB_EMAIL }}
+      DORMDURI_AUTH_SMOKE_WEB_PASSWORD: ${{ secrets.DORMDURI_AUTH_SMOKE_WEB_PASSWORD }}

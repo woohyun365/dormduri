@@ -1,0 +1,40 @@
+#!/bin/bash
+# 합성 계정 document harness의 가짜 docker. compose run은 `synthetic-account` profile·service·`--pull never`와 지금 API 기록의
+# image·secret release로만 받고, SYNTHETIC_EXIT에 따라 CLI처럼 event 줄을 낸다(0: 표준 출력 성공 줄, 2: 거부 이유, 64: 앱 입력
+# 거부, 그 밖: 실패). CLI 인자는 /tmp/synthetic-args.log에 남긴다(누설 검사는 SSM 출력·host log만 본다).
+. /work/common.sh
+echo "docker $*" >>/tmp/docker.log
+docker_common "$@"
+[ "$1" = compose ] || exit 0
+compose_args "$@"
+require_fragments
+echo "${sub}:${services}" >>/tmp/services.log
+[ "${sub}" = run ] || exit 9
+[ "${services}" = synthetic-account ] || exit 9
+case " ${profiles} " in *" synthetic-account "*) ;; *) exit 9 ;; esac
+case " $* " in *" --pull never "*) ;; *) exit 9 ;; esac
+[ "${API_IMAGE##*@}" = "$(pair 1)" ] || exit 9
+[ "${API_SECRET_RELEASE_DIR:-}" = /opt/dormduri/secrets/api/releases/api-recorded ] || exit 9
+# `run` 뒤 첫 service 이름(같은 이름의 profile 값은 `run` 앞에 있다) 다음이 CLI 인자다.
+while [ "$1" != run ]; do shift; done
+while [ "$1" != synthetic-account ]; do shift; done
+shift
+printf '%s\n' "$*" >>/tmp/synthetic-args.log
+case "${SYNTHETIC_EXIT:-0}" in
+  0)
+    if [ "$1" = create ]; then echo "{\"event\":\"synthetic_account_created\",\"slot\":\"$3\"}"
+    else echo '{"event":"synthetic_account_password_reset"}'; fi
+    ;;
+  2)
+    echo '{"event":"synthetic_account_refused","reason":"EMAIL_TAKEN"}' >&2
+    exit 2
+    ;;
+  64)
+    echo '{"event":"synthetic_account_refused","reason":"PASSWORD_HASH_PARAMETERS"}' >&2
+    exit 64
+    ;;
+  *)
+    echo '{"event":"synthetic_account_failed","errorName":"Error"}' >&2
+    exit 1
+    ;;
+esac

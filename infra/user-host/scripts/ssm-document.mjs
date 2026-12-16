@@ -1,15 +1,18 @@
 #!/usr/bin/env node
-// user host 배포 SSM Command document 둘(schema 2.2)을 만든다(D-AB11).
+// user host SSM Command document 셋(schema 2.2)을 만든다: 배포 둘(D-AB11)과 Owner만 보내는 합성 계정 one-off 하나(auth e2e
+// verification D-AEV5).
 // - `dormduri-web-deploy`: infra/user-host/ssm/deploy.sh + lib.sh + infra/user-host/compose.yml(web 묶음 조각)
 // - `dormduri-api-deploy`: infra/user-host/api/ssm/deploy-api.sh + 같은 lib.sh + infra/user-host/api/compose.yml(API 묶음
 //   조각) + secret_bundle.py + apps/api/docker/secret-mount.contract.json
-// 결과 JSON은 tracked 파일이고 그 바이트의 sha256이 AWS document Hash와 같다. CD는 배포 전에 AWS document Hash와 이 파일의
-// sha256을 대조한다. document 생성·갱신은 Owner가 한다(CD role에는 갱신 권한이 없다). 본문의 `documentSource`는 원본 파일들의
+// - `dormduri-api-synthetic-account`: infra/user-host/api/ssm/synthetic-account.sh + 같은 lib.sh(지금 API 기록의 조각으로
+//   `synthetic-account` one-off를 실행한다)
+// 결과 JSON은 tracked 파일이고 그 바이트의 sha256이 AWS document Hash와 같다. CD는 배포 전에 배포 document의 AWS document
+// Hash와 이 파일의 sha256을 대조한다(합성 계정 document는 Owner가 보내기 전에 같은 대조를 한다, runbook). document 생성·갱신은 Owner가 한다(CD role에는 갱신 권한이 없다). 본문의 `documentSource`는 원본 파일들의
 // sha256이라 host release 기록이 어느 원본으로 띄웠는지 남긴다. Systems Manager document 크기 한도는 64 KB다(AWS General
 // Reference, Systems Manager quotas "Document size"). 본문에는 원본의 주석 줄을 담지 않는다(stripCommentLines, 한도 안에 두려고).
 // 설명은 저장소 원본이 소유한다.
 //
-//   node infra/user-host/scripts/ssm-document.mjs          # 파일 둘을 다시 쓴다
+//   node infra/user-host/scripts/ssm-document.mjs          # 파일 셋을 다시 쓴다
 //   node infra/user-host/scripts/ssm-document.mjs --check  # 파일이 원본과 같은지만 본다
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -28,6 +31,24 @@ export const API_SCRIPT_PATH = 'infra/user-host/api/ssm/deploy-api.sh';
 export const API_COMPOSE_PATH = 'infra/user-host/api/compose.yml';
 export const SECRET_BUNDLE_PATH = 'infra/user-host/api/ssm/secret_bundle.py';
 export const SECRET_CONTRACT_PATH = 'apps/api/docker/secret-mount.contract.json';
+export const SYNTHETIC_ACCOUNT_DOCUMENT_NAME = 'dormduri-api-synthetic-account';
+export const SYNTHETIC_ACCOUNT_DOCUMENT_PATH =
+  'infra/user-host/api/ssm/dormduri-api-synthetic-account.json';
+export const SYNTHETIC_ACCOUNT_SCRIPT_PATH = 'infra/user-host/api/ssm/synthetic-account.sh';
+export const SYNTHETIC_ACCOUNT_ACTIONS = Object.freeze(['create', 'reset-password']);
+// create는 slot 넷 가운데 하나, reset-password는 none(주소로 계정을 찾는다).
+export const SYNTHETIC_ACCOUNT_SLOTS = Object.freeze([
+  'web-smoke',
+  'api-smoke',
+  'cron',
+  'owner-check',
+  'none',
+]);
+// 주소 label은 Owner의 무작위 20~32자(공개된 주소 형식으로 계정을 잠그지 못하게), hash는 지금 Auth 인자의 argon2id.
+export const SYNTHETIC_ACCOUNT_EMAIL_PATTERN =
+  '^success\\+[a-z0-9-]{20,32}@simulator\\.amazonses\\.com$';
+export const SYNTHETIC_ACCOUNT_HASH_PATTERN =
+  '^\\$argon2id\\$v=19\\$m=19456,t=2,p=1\\$[A-Za-z0-9+/]{22}\\$[A-Za-z0-9+/]{43}$';
 export const DIGEST_PATTERN = '^sha256:[a-f0-9]{64}$';
 export const ACTIONS = Object.freeze(['deploy', 'rollback', 'maintenance']);
 export const DOCUMENT_SIZE_LIMIT = 64 * 1024;
@@ -146,6 +167,57 @@ export function buildApiDocument({ script, lib, compose, secretBundle, contract 
 
 const read = (repoRoot, path) => readFileSync(resolve(repoRoot, path), 'utf8');
 
+export function buildSyntheticAccountDocument({ script, lib }) {
+  const body = embed(stripCommentLines(script), '#__USER_HOST_LIB__', stripCommentLines(lib));
+  const document = {
+    schemaVersion: '2.2',
+    description:
+      'dormduri synthetic account one-off: create a synthetic account or rotate its password hash. Owner only; no free-form commands.',
+    parameters: {
+      action: {
+        type: 'String',
+        description: 'create | reset-password',
+        interpolationType: 'ENV_VAR',
+        allowedValues: [...SYNTHETIC_ACCOUNT_ACTIONS],
+      },
+      slot: {
+        type: 'String',
+        description: 'create: web-smoke | api-smoke | cron | owner-check; reset-password: none',
+        interpolationType: 'ENV_VAR',
+        allowedValues: [...SYNTHETIC_ACCOUNT_SLOTS],
+      },
+      email: {
+        type: 'String',
+        description: 'SES mailbox simulator success address with the random label',
+        interpolationType: 'ENV_VAR',
+        allowedPattern: SYNTHETIC_ACCOUNT_EMAIL_PATTERN,
+      },
+      passwordHash: {
+        type: 'String',
+        description:
+          'argon2id hash from the synthetic account CLI hash command (never the password)',
+        interpolationType: 'ENV_VAR',
+        allowedPattern: SYNTHETIC_ACCOUNT_HASH_PATTERN,
+      },
+    },
+    mainSteps: [
+      {
+        action: 'aws:runShellScript',
+        name: 'syntheticAccount',
+        precondition: { StringEquals: ['platformType', 'Linux'] },
+        inputs: {
+          timeoutSeconds: '300',
+          runCommand: finish(body, { script, lib }).split('\n'),
+        },
+      },
+    ],
+  };
+  const json = `${JSON.stringify(document, null, 2)}\n`;
+  if (Buffer.byteLength(json) > DOCUMENT_SIZE_LIMIT)
+    throw new Error(`document is larger than ${DOCUMENT_SIZE_LIMIT} bytes`);
+  return json;
+}
+
 export function readSources(repoRoot = defaultRepoRoot) {
   return {
     script: read(repoRoot, SCRIPT_PATH),
@@ -164,10 +236,21 @@ export function readApiSources(repoRoot = defaultRepoRoot) {
   };
 }
 
+export function readSyntheticAccountSources(repoRoot = defaultRepoRoot) {
+  return {
+    script: read(repoRoot, SYNTHETIC_ACCOUNT_SCRIPT_PATH),
+    lib: read(repoRoot, LIB_PATH),
+  };
+}
+
 export function expectedDocuments(repoRoot = defaultRepoRoot) {
   return [
     { path: DOCUMENT_PATH, text: buildDocument(readSources(repoRoot)) },
     { path: API_DOCUMENT_PATH, text: buildApiDocument(readApiSources(repoRoot)) },
+    {
+      path: SYNTHETIC_ACCOUNT_DOCUMENT_PATH,
+      text: buildSyntheticAccountDocument(readSyntheticAccountSources(repoRoot)),
+    },
   ];
 }
 

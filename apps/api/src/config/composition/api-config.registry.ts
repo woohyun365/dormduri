@@ -10,10 +10,15 @@ import {
   authOperationsEnvSchema,
 } from '../../auth/operations/config/auth-operations.env.js';
 import { chatEnvKeys, chatEnvSchema } from '../../chat/config/chat.env.js';
-import chatRealtimeConfig, {
-  readChatRealtimeProxyProfile,
-} from '../../chat/realtime/chat-realtime.config.js';
+import chatRealtimeConfig from '../../chat/realtime/chat-realtime.config.js';
 import { realtimeEnvKeys, realtimeEnvSchema } from '../../chat/realtime/chat-realtime.env.js';
+import realtimePlatformConfig, {
+  readRealtimeProxyProfile,
+} from '../../realtime/realtime-platform.config.js';
+import {
+  realtimePlatformEnvKeys,
+  realtimePlatformEnvSchema,
+} from '../../realtime/realtime-platform.env.js';
 import legalConfig from '../../legal/config/legal.config.js';
 import { legalEnvKeys, legalEnvSchema } from '../../legal/config/legal.env.js';
 import lifecycleConfig from '../../lifecycle/config/lifecycle.config.js';
@@ -85,6 +90,12 @@ export const API_CONFIG_SLICES = [
     factory: httpConfig,
     schema: httpEnvSchema,
     envKeys: httpEnvKeys,
+  }),
+  defineApiConfigSlice({
+    owner: 'realtime',
+    factory: realtimePlatformConfig,
+    schema: realtimePlatformEnvSchema,
+    envKeys: realtimePlatformEnvKeys,
   }),
   defineApiConfigSlice({
     owner: 'chat/realtime',
@@ -173,15 +184,15 @@ export const API_CONFIG_FACTORIES = apiConfigRegistry.factories;
 export const API_ENV_VALIDATION_SCHEMA = apiConfigRegistry.validationSchema.custom(
   (
     value: {
-      CHAT_REALTIME_TRUST_PROXY?: boolean;
+      REALTIME_TRUST_PROXY?: boolean;
       HTTP_TRUST_PROXY_HOPS?: number;
       HTTP_TRUST_PROXY_CIDRS?: string;
     },
     helpers,
   ) => {
     try {
-      readChatRealtimeProxyProfile({
-        CHAT_REALTIME_TRUST_PROXY: String(value.CHAT_REALTIME_TRUST_PROXY ?? false),
+      readRealtimeProxyProfile({
+        REALTIME_TRUST_PROXY: String(value.REALTIME_TRUST_PROXY ?? false),
         HTTP_TRUST_PROXY_HOPS: String(value.HTTP_TRUST_PROXY_HOPS ?? 0),
         HTTP_TRUST_PROXY_CIDRS: String(value.HTTP_TRUST_PROXY_CIDRS ?? ''),
       });
@@ -189,11 +200,11 @@ export const API_ENV_VALIDATION_SCHEMA = apiConfigRegistry.validationSchema.cust
     } catch {
       return helpers.message({
         'any.custom':
-          'Chat forwarding requires explicit valid proxy peers and zero HTTP proxy hops.',
+          'Realtime forwarding requires explicit valid proxy peers and zero HTTP proxy hops.',
       });
     }
   },
-  'chat proxy activation profile',
+  'realtime proxy activation profile',
 );
 export const API_ENV_KEYS: readonly EnvKeyDefinition[] = apiConfigRegistry.envKeys;
 // The root ConfigModule options. Validation reports every invalid key and leaves process keys the API

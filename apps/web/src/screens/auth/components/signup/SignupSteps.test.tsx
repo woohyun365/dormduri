@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AUTH_ARRIVAL_PATH } from '../../model/arrival';
 import { CAMPUS_OPTIONS } from '../../model/campusOptions';
-import { initialEmailCodeState, type EmailCodeState } from '../../model/emailCode';
-import { emailCodeCopy } from '../../model/emailCodeCopy';
+import { initialEmailCodeState, type EmailCodeState } from '@/screens/ui/model/emailCode';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
 import { EMPTY_SIGNUP_ACCOUNT } from '../../model/signupAccount';
 import {

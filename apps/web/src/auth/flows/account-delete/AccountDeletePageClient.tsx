@@ -38,6 +38,7 @@ export default function AccountDeletePageClient() {
   const [error, setError] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [synthetic, setSynthetic] = useState(false);
   const [done, setDone] = useState(false);
   const [failure, setFailure] = useState<SubmitFailure | null>(null);
   const wait = useSubmitWait();
@@ -55,6 +56,7 @@ export default function AccountDeletePageClient() {
   async function handleSubmit() {
     if (submitting || blocked) return;
     setFailure(null);
+    setSynthetic(false);
     if (!password) {
       setError(deleteCopy.passwordEmpty);
       askFocus('password');
@@ -75,6 +77,9 @@ export default function AccountDeletePageClient() {
     } else if (failed.kind === 'season-blocked') {
       setBlocked(true);
       askFocus('blocked');
+    } else if (failed.kind === 'synthetic') {
+      setSynthetic(true);
+      askFocus('result');
     } else {
       setFailure(failed);
       wait.start(failed);
@@ -93,12 +98,14 @@ export default function AccountDeletePageClient() {
       error={error}
       result={wait.resultOf(failure)}
       blocked={blocked}
+      synthetic={synthetic}
       submitting={submitting}
       focus={focus}
       onChange={(value) => {
         setPassword(value);
         setError(undefined);
         setFailure(null);
+        setSynthetic(false);
       }}
       onSubmit={() => void handleSubmit()}
     />

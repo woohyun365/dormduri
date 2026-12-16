@@ -8,16 +8,20 @@ import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import { formatLastUsed, orderDevices, type DeviceList } from '../model/devices';
+import { countOtherDevices, formatLastUsed, orderDevices, type DeviceList } from '../model/devices';
 import { devicesCopy } from '../model/devicesCopy';
 import { AccountFrame } from './AccountFrame';
 import { AccountMenu } from './AccountMenu';
 
-/** What the last logout from another device left to say, over the list. */
+/** What the last logout from another device, or from every other device, left to say, over the list. */
 export type DevicesNotice =
   | { readonly kind: 'ended'; readonly device: string }
+  | { readonly kind: 'ended-others'; readonly count: number }
   | { readonly kind: 'gone' }
   | { readonly kind: 'failed' | 'network' };
+
+/** Ending every other device: no question open, the question asked, or the logout running. */
+export type OthersQuestion = 'closed' | 'asking' | 'ending';
 
 export type DevicesScreenProps = {
   list: DeviceList;
@@ -27,31 +31,39 @@ export type DevicesScreenProps = {
   confirming: string | null;
   /** The device whose logout runs. */
   ending: string | null;
+  /** Where ending every other device at once stands. */
+  othersQuestion: OthersQuestion;
   notice: DevicesNotice | null;
   focus: FocusRequest<'notice'> | null;
   onAsk: (id: string) => void;
   onCancel: () => void;
   onConfirm: (id: string) => void;
   onRetry: () => void;
+  onAskOthers: () => void;
+  onConfirmOthers: () => void;
   palette?: AuthPalette;
 };
 
 // The devices signed in (frame K): this device first with its mark, then the others by their latest use, each
 // with its kind and last use in Korean time. Another device's login ends from its own row after a question in the row
 // (cancel, or log out in danger red: the other device has to log in again); this device ends by logging out, so it
-// has no button. The last logout's result stands over the list. Without the list the screen stops at a way to read it
-// again.
+// has no button. Under the list, while another device is listed, every other device ends at once after the same kind of
+// question naming how many. The last logout's result stands over the list. Without the list the screen stops at
+// a way to read it again.
 export function DevicesScreen({
   list,
   now,
   confirming,
   ending,
+  othersQuestion,
   notice,
   focus,
   onAsk,
   onCancel,
   onConfirm,
   onRetry,
+  onAskOthers,
+  onConfirmOthers,
   palette = 'auto',
 }: DevicesScreenProps) {
   const copy = devicesCopy;
@@ -73,12 +85,23 @@ export function DevicesScreen({
                   now={now}
                   confirming={confirming === device.id}
                   ending={ending === device.id}
+                  busy={othersQuestion === 'ending'}
                   onAsk={() => onAsk(device.id)}
                   onCancel={onCancel}
                   onConfirm={() => onConfirm(device.id)}
                 />
               ))}
             </ul>
+            {countOtherDevices(list.devices) > 0 ? (
+              <OthersLogout
+                count={countOtherDevices(list.devices)}
+                question={othersQuestion}
+                busy={ending !== null}
+                onAsk={onAskOthers}
+                onCancel={onCancel}
+                onConfirm={onConfirmOthers}
+              />
+            ) : null}
           </div>
         ) : list.status === 'loading' ? (
           <Callout
@@ -120,6 +143,18 @@ function Notice({ notice, focusRef }: { notice: DevicesNotice; focusRef: Ref<HTM
       />
     );
   }
+  if (notice.kind === 'ended-others') {
+    return notice.count > 0 ? (
+      <Callout
+        tone="positive"
+        role="status"
+        focusRef={focusRef}
+        title={copy.loggedOutOthers(notice.count)}
+      />
+    ) : (
+      <Callout tone="info" role="status" focusRef={focusRef} title={copy.noOthers} />
+    );
+  }
   if (notice.kind === 'gone') {
     return <Callout tone="info" role="status" focusRef={focusRef} title={copy.gone} />;
   }
@@ -132,12 +167,14 @@ function Notice({ notice, focusRef }: { notice: DevicesNotice; focusRef: Ref<HTM
 }
 
 // One device. The question opens in the row with the focus on 취소, and closing it brings the focus back to the row's
-// button; while the logout runs its button takes no second press but keeps the focus.
+// button; while the logout runs its button takes no second press but keeps the focus. While every other device logs
+// out, the row's button takes no press.
 function DeviceRow({
   device,
   now,
   confirming,
   ending,
+  busy,
   onAsk,
   onCancel,
   onConfirm,
@@ -146,19 +183,13 @@ function DeviceRow({
   now: Date;
   confirming: boolean;
   ending: boolean;
+  busy: boolean;
   onAsk: () => void;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
   const copy = devicesCopy;
-  const askRef = useRef<HTMLButtonElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const wasConfirming = useRef(confirming);
-  useEffect(() => {
-    if (confirming && !wasConfirming.current) cancelRef.current?.focus();
-    if (!confirming && wasConfirming.current) askRef.current?.focus();
-    wasConfirming.current = confirming;
-  }, [confirming]);
+  const { askRef, cancelRef } = useQuestionFocus(confirming);
   const Icon = device.clientKind === 'WEB' ? Monitor : Smartphone;
 
   return (
@@ -184,45 +215,157 @@ function DeviceRow({
           </p>
         </div>
         {device.current || confirming ? null : (
-          <button type="button" ref={askRef} onClick={onAsk} className={secondaryButton}>
+          <button
+            type="button"
+            ref={askRef}
+            onClick={busy ? undefined : onAsk}
+            aria-disabled={busy ? 'true' : undefined}
+            className={secondaryButton}
+          >
             {copy.logout} <span className="sr-only">({device.deviceName})</span>
           </button>
         )}
       </div>
       {confirming ? (
-        <div
-          role="group"
-          aria-label={copy.confirmTitle}
-          className="flex flex-col gap-3 border-t border-stroke-subtle pt-3 text-body-sm"
-        >
-          <div className="flex flex-col gap-1">
-            <p className="font-medium">{copy.confirmTitle}</p>
-            <p className="text-fg-muted break-keep">{copy.confirmBody(device.deviceName)}</p>
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              ref={cancelRef}
-              onClick={ending ? undefined : onCancel}
-              aria-disabled={ending ? 'true' : undefined}
-              className={`${secondaryButton} flex-1`}
-            >
-              {copy.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={ending ? undefined : onConfirm}
-              aria-disabled={ending ? 'true' : undefined}
-              className={`${dangerButton} flex-1`}
-            >
-              {copy.logout}
-            </button>
-          </div>
-          <p role="status" className="sr-only">
-            {ending ? copy.loggingOut(device.deviceName) : ''}
-          </p>
-        </div>
+        <Question
+          title={copy.confirmTitle}
+          body={copy.confirmBody(device.deviceName)}
+          confirm={copy.logout}
+          running={ending ? copy.loggingOut(device.deviceName) : null}
+          cancelRef={cancelRef}
+          onCancel={onCancel}
+          onConfirm={onConfirm}
+          className="border-t border-stroke-subtle pt-3"
+        />
       ) : null}
     </li>
   );
+}
+
+// Every other device at once. The question takes the button's place with the focus on 취소, and closing it brings the
+// focus back to the button; while the logout runs neither of its buttons takes a press but the focus stays. While one
+// device logs out, the button takes no press.
+function OthersLogout({
+  count,
+  question,
+  busy,
+  onAsk,
+  onCancel,
+  onConfirm,
+}: {
+  count: number;
+  question: OthersQuestion;
+  busy: boolean;
+  onAsk: () => void;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const copy = devicesCopy;
+  const open = question !== 'closed';
+  const { askRef, cancelRef } = useQuestionFocus(open);
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        ref={askRef}
+        onClick={busy ? undefined : onAsk}
+        aria-disabled={busy ? 'true' : undefined}
+        className={`${secondaryButton} w-full`}
+      >
+        {copy.logoutOthers}
+      </button>
+    );
+  }
+  return (
+    <Question
+      title={copy.othersConfirmTitle}
+      body={copy.othersConfirmBody(count)}
+      confirm={copy.othersConfirm}
+      running={question === 'ending' ? copy.loggingOutOthers : null}
+      cancelRef={cancelRef}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+      className="rounded-control border border-stroke-subtle bg-layer-default p-4"
+    />
+  );
+}
+
+// A logout question: what ends and for whom, 취소, and the logout in danger red. While the logout runs (`running` says
+// what runs, for a screen reader) neither button takes a press but the focus stays.
+function Question({
+  title,
+  body,
+  confirm,
+  running,
+  cancelRef,
+  onCancel,
+  onConfirm,
+  className,
+}: {
+  title: string;
+  body: string;
+  confirm: string;
+  running: string | null;
+  cancelRef: Ref<HTMLButtonElement>;
+  onCancel: () => void;
+  onConfirm: () => void;
+  className: string;
+}) {
+  const locked = running !== null;
+  return (
+    <div
+      role="group"
+      aria-label={title}
+      className={`flex flex-col gap-3 text-body-sm ${className}`}
+    >
+      <div className="flex flex-col gap-1">
+        <p className="font-medium">{title}</p>
+        <p className="text-fg-muted break-keep">{body}</p>
+      </div>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          ref={cancelRef}
+          onClick={locked ? undefined : onCancel}
+          aria-disabled={locked ? 'true' : undefined}
+          className={`${secondaryButton} flex-1`}
+        >
+          {devicesCopy.cancel}
+        </button>
+        <button
+          type="button"
+          onClick={locked ? undefined : onConfirm}
+          aria-disabled={locked ? 'true' : undefined}
+          className={`${dangerButton} flex-1`}
+        >
+          {confirm}
+        </button>
+      </div>
+      <p role="status" className="sr-only">
+        {running ?? ''}
+      </p>
+    </div>
+  );
+}
+
+// Opening a question puts the focus on its 취소; closing it brings the focus back to the button that opened it, unless
+// the focus already went on (another question opened in the same answer took it), so closing one question never pulls
+// the focus away from the next.
+function useQuestionFocus(open: boolean) {
+  const askRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (open && !wasOpen.current) cancelRef.current?.focus();
+    if (!open && wasOpen.current && focusWasLost()) askRef.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+  return { askRef, cancelRef };
+}
+
+// The focused control left the page with the question that held it.
+function focusWasLost() {
+  const active = document.activeElement;
+  return active === null || active === document.body;
 }

@@ -10,6 +10,8 @@ export const SIGNUP_VERIFICATION_GRANT_UNAVAILABLE =
   '[AuthService] signup verification grant unavailable';
 export const RESET_VERIFICATION_GRANT_UNAVAILABLE =
   '[AuthService] reset verification grant unavailable';
+export const CHANGE_PASSWORD_VERIFICATION_GRANT_UNAVAILABLE =
+  '[AuthService] change password verification grant unavailable';
 
 type VerificationCodeConsumer = Pick<
   Prisma.TransactionClient,

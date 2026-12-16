@@ -3,6 +3,8 @@ import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './application/auth.service.js';
 import {
   changePasswordRequestSchema,
+  changePasswordVerificationCodeRequestSchema,
+  changePasswordWithEmailCodeRequestSchema,
   emailRequestSchema,
   loginRequestSchema,
   logoutRequestSchema,
@@ -17,8 +19,11 @@ import {
   type LoginRequest,
   type ResetPasswordRequest,
   type ChangePasswordRequest,
+  type ChangePasswordVerificationCodeRequest,
+  type ChangePasswordWithEmailCodeRequest,
   type RenewSessionRequest,
   type LogoutRequest,
+  AUTH_SIGNUP_NOT_INVITED_CODE,
 } from '@repo/account-contract';
 import { parsePathParam, parseRequestBody } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
@@ -49,7 +54,11 @@ export class AuthController {
     parsed: EmailRequest,
     @AuthRequestMetadata() requestContext: AuthRequestContext,
   ) {
-    return this.authService.sendSignupCode(parsed.email, requestContext);
+    const result = await this.authService.sendSignupCode(parsed.email, requestContext);
+    if (!result.success && result.code === AUTH_SIGNUP_NOT_INVITED_CODE) {
+      throw authErrors.signupNotInvited();
+    }
+    return result;
   }
 
   @Post('send-reset-code')
@@ -151,6 +160,62 @@ export class AuthController {
     const result = await this.authService.changePassword(
       authUser,
       parsed.currentPassword,
+      parsed.newPassword,
+      requestContext,
+    );
+    if (!result.success && result.code === 'AUTH_CHANGE_PASSWORD_THROTTLED') {
+      throw authErrors.changePasswordThrottled(result.retryAfterSeconds ?? 1);
+    }
+    throwIfPasswordHashCapacityUnavailable(result);
+    return result;
+  }
+
+  // The email-code change (AU-R157). The three routes keep the default synthetic-account refusal (a synthetic
+  // account receives no code, AC-R19) and stay outside the reconsent allow list.
+  @Post('send-change-password-code')
+  @RequireCapability(AUTH_CAPABILITIES.AUTH_PASSWORD_CHANGE_SELF)
+  @HttpCode(200)
+  async sendChangePasswordCode(
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @AuthRequestMetadata() requestContext: AuthRequestContext,
+  ) {
+    return this.authService.sendChangePasswordCode(authUser, requestContext);
+  }
+
+  @Post('verify-change-password-code')
+  @RequireCapability(AUTH_CAPABILITIES.AUTH_PASSWORD_CHANGE_SELF)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(200)
+  async verifyChangePasswordCode(
+    @Body(
+      new ZodRequestPipe((body: unknown) =>
+        parseRequestBody(changePasswordVerificationCodeRequestSchema, body),
+      ),
+    )
+    parsed: ChangePasswordVerificationCodeRequest,
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @AuthRequestMetadata() requestContext: AuthRequestContext,
+  ) {
+    return this.authService.verifyChangePasswordCode(authUser, parsed.code, requestContext);
+  }
+
+  @Post('change-password/email-code')
+  @RequireCapability(AUTH_CAPABILITIES.AUTH_PASSWORD_CHANGE_SELF)
+  @HttpCode(200)
+  async changePasswordWithEmailCode(
+    @Body(
+      new ZodRequestPipe((body: unknown) =>
+        parseRequestBody(changePasswordWithEmailCodeRequestSchema, body),
+      ),
+    )
+    parsed: ChangePasswordWithEmailCodeRequest,
+    @Headers(AUTH_VERIFICATION_GRANT_HEADER) verificationGrant: string | undefined,
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @AuthRequestMetadata() requestContext: AuthRequestContext,
+  ) {
+    const result = await this.authService.changePasswordWithEmailCode(
+      authUser,
+      verificationGrant ?? null,
       parsed.newPassword,
       requestContext,
     );

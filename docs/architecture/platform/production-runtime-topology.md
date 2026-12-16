@@ -73,7 +73,8 @@ GitHub Actions backoffice-cd (main, schema gate, production-backoffice 승인)
   API container에는 AWS credential이 없다. 준비·시험 절차는 [SES setup checklist](../../../infra/aws/ses-setup-checklist.md)가
   소유한다.
 - 이 단계는 아래 이후 목표의 User App host 구성(ingress·Web·API·관측 stack)을 4 GB host 하나에, BackOffice host 구성(admin
-  ingress·BackOffice Web·API·collector)을 2 GB host 하나에 올린 단계다. Sentry는 아직 없다.
+  ingress·BackOffice Web·API·collector)을 2 GB host 하나에 올린 단계다. Sentry(Web·API)는 처리방침 둘째 개정 시행 뒤 그 설정을 담은
+  승격 배포부터 켜진다([Observability topology](./observability-topology.md#지금-단계)).
 
 ## 이후 목표
 
@@ -110,7 +111,7 @@ Managed PostgreSQL
 [지금 단계](#지금-단계)의 User App host와 BackOffice host 구성이다. Web 단계에서 apex의 TLS 종료를, API 단계(2026-11-20 배포
 기록)에서 공개 ingress의 Web·API 경로 분리(공개 `/api/**` JSON 503, private listener), DB·secret 전달과 관측 경로를, 백오피스
 단계(2026-11-23 배포 기록)에서 BackOffice host 묶음·SSM 포트 포워딩 접속·관측 수신을 실제 운영 환경으로 확인했다. 그림의 Sentry는
-아직 켜지 않았다.
+둘째 개정 시행 뒤 그 설정을 담은 승격 배포부터 켜진다.
 
 다이어그램 색은 역할을 뜻한다: <b>청록</b> 사용자 화면 · <b>초록</b> 서버 애플리케이션 · <b>보라</b> 데이터베이스 · <b>주황</b> 관리형 클라우드 · <b>장미색</b> 보안·경계 · <b>회색</b> 사용자·운영 도구.
 
@@ -156,6 +157,8 @@ flowchart TB
 
     Browser -->|HTTPS| Ingress
     Browser -. 런타임 오류 · 표본 성능 .-> Sentry
+    Web -. 서버 오류 · 표본 span .-> Sentry
+    API -. 5xx 오류 · 표본 span .-> Sentry
     Secrets -->|출시 시점 조회| SecretDelivery
     API -->|private network + TLS| RDS
     Grafana -. 대시보드 .-> Operator
@@ -212,17 +215,18 @@ Public edge는 caller forwarded identity를 무시하고 원본 socket IP로 XFF
 검증해 전달하고 private listener는 exact Web peer ACL 통과 후 그 identity를 유지한다. Private 경유
 scheme/authority는 외부 HTTPS와 canonical API authority이며 내부 HTTP나 임의 Host로 바뀌지 않는다.
 
-Public edge는 Web이 그리는 렌더 경로(`/`·`/privacy`·`/terms`·`/_next/image`)에 원본 socket IP별 요청 한도를 두고 넘으면 429
-안내 화면과 `Retry-After`로 답한다. Trust가 꺼진 동안 API의 IP 한도는 Web 주소 하나로 세므로 방문자를 가르는 한도는 이것이다
-([렌더 경로 요청 한도](../../../infra/user-host/README.md#렌더-경로-요청-한도)).
+Public edge는 Web이 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정 화면과 `/_next/image`)에 원본 socket IP별 요청 한도를
+두고 넘으면 429 안내 화면과 `Retry-After`로 답한다. API의 IP 한도는 forwarding trust로 받은 방문자 주소로 세고, 렌더 경로의
+한도는 그 앞 ingress에서 센다([렌더 경로 요청 한도](../../../infra/user-host/README.md#렌더-경로-요청-한도)).
 
 API와 Web은 각각 전용 transit만 사용하며 application port를 host에 publish하지 않는다. Nginx만
 public/API/Web/observer network를 연결하고 upstream source를 명시적으로 bind한다. Observer는 exact
 collector peer의 token-protected metrics만 중계하며 API trust CIDR에 observer network를 포함하지 않는다.
 Public IPv6는 explicit dual-stack IPAM/listener로 지원하고 내부 transit은 IPv4를 유지할 수 있다.
 
-API 단계 첫 구성은 user host ingress(`infra/user-host/ingress/`)에 private listener와 Web·API transit만 둔다. 공개 API host와
-forwarding trust는 이용자 API를 여는 단계가 더한다([repository 구조](#repository와-deploy-구조-목표)).
+API 단계 첫 구성은 user host ingress(`infra/user-host/ingress/`)에 private listener와 Web·API transit만 둔다. 가입·로그인을 여는
+변경이 API의 forwarding trust를 그 private listener의 API transit 주소 범위 하나로 켠다(`HTTP_TRUST_PROXY_CIDRS`, #1137). 공개 API
+host는 이용자 API를 여는 단계가 더한다([repository 구조](#repository와-deploy-구조-목표)).
 실제 hostname/TLS/peer 관찰·network isolation·distinct-client/transport 검증 및 rollout/rollback
 증거가 없으면 forwarding trust 활성화는 승인되지 않는다. Source/정적 검증은 release evidence를 대신하지 않는다.
 
@@ -324,7 +328,8 @@ infra/                       # 구성 요소마다 설정과 scripts/·test/·ru
   때 옮긴다(Legal이 첫 영역). Legal은 contract와 순수 규칙 library 둘(`packages/legal/contract`·`packages/legal/util`)이 있고 app 안
   Legal 기능 code는 app에 있다. 계정·프로필은 contract library 둘(`packages/account/contract`·`packages/profile/contract`)과 순수 규칙
   library 하나(`packages/profile/util`)가 있다. 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. 두 domain 이상이 쓰는 것만
-  `packages/shared`에 둔다. library 이름·type·tag 표와 만들지 않은 type의 만들 조건은 [code 단위](../decisions/infra.md#infraarchcode-unit)
+  `packages/shared`에 둔다. 사용자 API와 백오피스 API가 함께 쓰는 server code는 domain data-access library(`packages/<domain>/data-access`)에
+  두고 첫 library는 그것을 쓰는 기능이 만든다. library 이름·type·tag 표와 만들지 않은 type의 만들 조건은 [code 단위](../decisions/infra.md#infraarchcode-unit)
   결정 기록이 원본이다.
 - Image Dockerfile의 workspace package COPY·build 줄은 Nx project graph에서 image마다 고른 project로
   `infra/tooling/scripts/check/docker-workspace-packages.mjs`가 만들고 `--check`로 검사한다. 외부 dependency는 API image가 `pnpm deploy`,
@@ -373,3 +378,4 @@ Release gate가 쓰는 container limit과 이후 단계 planning budget은
 | 2026-11-22 | 백오피스 host 묶음의 접속·publish 경계, 관측 수신 gateway, repository 구조를 실제 구성으로 바꿨다.                               |
 | 2026-11-23 | 백오피스 단계 첫 배포 뒤 첫 절을 지금 단계(BackOffice host·운영자 포트 포워딩·backoffice-cd·사람 DB 조회 경로)로 고쳤다.         |
 | 2026-11-27 | 구조 목표에 배포 shell인 app 넷, 기능 code의 domain library 목표, 최상위 `e2e/` workspace와 저장소 구조 결정 기록 링크를 더했다. |
+| 2026-12-15 | 지금 단계의 Sentry 줄을 둘째 개정 시행 뒤 승격 배포부터 켜는 구성으로 고치고, 목표 그림에 Web server·API → Sentry 선을 더했다.   |

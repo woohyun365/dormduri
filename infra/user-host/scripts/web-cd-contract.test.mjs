@@ -1,6 +1,6 @@
 // web-cd.yml의 결정적 검사(D-WB5·D-WB7). 실제 AWS·GitHub 동작은 Phase 4 첫 실행이 확인하고, 여기서는 workflow 글이
 // 신뢰 경계를 지키는지 본다: job별 권한과 environment, 직렬화, attestation 이름·조건·순서, provenance 검증 조건과 순서,
-// mask 순서, role secret 위치, artifact upload 없음, node별 SSM 조회 없음, 배포 입력 경로 목록(배포 계획
+// mask 순서, role secret 위치, artifact upload은 build job의 source map 하나뿐, node별 SSM 조회 없음, 배포 입력 경로 목록(배포 계획
 // infra/release/scripts/deploy-plan.mjs 원본)과 두 Dockerfile 입력의 일치, 비교용 build가 push·배포되지 않음.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -35,10 +35,12 @@ const index = stepIndex;
 
 const JOBS = jobs(workflow);
 
-test('only the designated jobs hold write scopes and only deploy references the production environment', () => {
+test('only the designated jobs hold write scopes, only deploy references the production environment and only the upload job the Sentry upload environment', () => {
   assert.match(workflow, /^permissions:\n {2}contents: read\n\n/mu);
-  assert.deepEqual(Object.keys(JOBS), ['build', 'deploy', 'tag', 'record']);
+  assert.deepEqual(Object.keys(JOBS), ['build', 'upload-source-maps', 'deploy', 'tag', 'record']);
   assert.deepEqual(permissions(JOBS.build), { contents: 'read', 'id-token': 'write' });
+  assert.deepEqual(permissions(JOBS['upload-source-maps']), { contents: 'read' });
+  assert.match(JOBS['upload-source-maps'], /^ {4}environment: sentry-upload$/mu);
   assert.deepEqual(permissions(JOBS.deploy), {
     contents: 'read',
     'id-token': 'write',
@@ -303,8 +305,19 @@ test('the deploy tag goes on the run commit and the stage record names the deplo
   assert.match(record, /^ {10}SOURCE: \$\{\{ needs\.deploy\.outputs\.source_commit \}\}$/mu);
 });
 
-test('no workflow artifact is uploaded and no per-node SSM invocation is read', () => {
-  assert.doesNotMatch(workflow, /upload-artifact/u);
+test('the only workflow artifact is the source maps of a deploy build, kept for a day, and no per-node SSM invocation is read', () => {
+  assert.equal((workflow.match(/actions\/upload-artifact@/gu) ?? []).length, 1);
+  const keep = steps(JOBS.build).find(({ body }) => /actions\/upload-artifact@/u.test(body));
+  assert.ok(keep, 'the build job keeps the source maps');
+  assert.match(
+    keep.body,
+    /^ {8}if: \$\{\{ steps\.source-maps\.outputs\.source_maps == 'true' \}\}$/mu,
+  );
+  assert.match(keep.body, /^ {10}name: web-source-maps$/mu);
+  assert.match(keep.body, /^ {10}path: \$\{\{ runner\.temp \}\}\/source-maps$/mu);
+  assert.match(keep.body, /^ {10}retention-days: 1$/mu);
+  for (const [name, job] of Object.entries(JOBS))
+    if (name !== 'upload-source-maps') assert.doesNotMatch(job, /download-artifact/u, name);
   for (const source of [workflow, sender]) {
     assert.doesNotMatch(source, /list-command-invocations|get-command-invocation/u);
   }
@@ -555,4 +568,159 @@ test('the build tools are pinned images from the inventory', async () => {
   assert.deepEqual(stepEnv(push).IMAGES.split(' '), ['web', 'ingress']);
   assert.doesNotMatch(workflow, /web[-_]comparison_digest|dormduri\/web-comparison/u);
   assert.doesNotMatch(JOBS.build, /--sbom=/u, 'the default SBOM generator is a moving tag');
+});
+
+// Phase D8(Owner DRR-Q4·DRR-Q5): 배포 build와 비교 build가 Sentry 스위치 다섯을 켜고 Web DSN은 이름만 넘긴다. build job에는
+// 업로드 token·조직·project가 없고, source map은 내보내기 target으로 꺼내 업로드 전용 environment의 job이 올린다.
+const SENTRY_SWITCHES = [
+  'NEXT_PUBLIC_SENTRY_ENABLED=1',
+  'NEXT_PUBLIC_SENTRY_PRIVACY_APPROVED=1',
+  'NEXT_PUBLIC_SENTRY_RELEASE_EVIDENCE_APPROVED=1',
+  'SENTRY_SOURCE_MAP_UPLOAD_ENABLED=1',
+  'SENTRY_RELEASE_EVIDENCE_APPROVED=1',
+];
+const buildStep = () =>
+  steps(JOBS.build).find(({ body }) => /docker buildx build --builder "\$BUILDER"/u.test(body));
+const imageLines = () => stepEnv(buildStep().body).IMAGES.split('\n').filter(Boolean);
+
+test('the deploy and comparison builds turn on all five Sentry switches and take the Web DSN by name only', () => {
+  for (const line of [imageLines()[0], imageLines()[2]]) {
+    const args = line
+      .split(' --build-arg ')
+      .slice(1)
+      .map((arg) => arg.split(' ')[0]);
+    for (const value of SENTRY_SWITCHES)
+      assert.ok(args.includes(value), `${line.split(' ')[0]}: ${value}`);
+    assert.ok(args.includes('NEXT_PUBLIC_SENTRY_DSN'), 'the DSN build argument reads the step env');
+    assert.doesNotMatch(
+      line,
+      /NEXT_PUBLIC_SENTRY_DSN=|SENTRY_RELEASE=|SENTRY_(?:AUTH_TOKEN|ORG|PROJECT)|--secret/u,
+    );
+  }
+  assert.equal(stepEnv(buildStep().body).NEXT_PUBLIC_SENTRY_DSN, '${{ secrets.SENTRY_WEB_DSN }}');
+  assert.doesNotMatch(JOBS.build, /secrets\.SENTRY_(?!WEB_DSN\b)|environment:/u);
+});
+
+test('the export step builds the source-maps target with the deploy build arguments before any credential', () => {
+  const list = steps(JOBS.build);
+  const exportIndex = list.findIndex(
+    ({ name }) => name === 'Export the source maps of the deploy build',
+  );
+  assert.ok(exportIndex > 0);
+  const exportStep = list[exportIndex].body;
+  const [name, context, ...flags] = imageLines()[0].split(' ');
+  assert.equal(name, 'web');
+  assert.equal(stepEnv(exportStep).FLAGS, flags.join(' '));
+  for (const key of ['NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN', 'NEXT_PUBLIC_SENTRY_DSN'])
+    assert.equal(stepEnv(exportStep)[key], stepEnv(buildStep().body)[key], key);
+  const script = runScript(exportStep);
+  assert.match(
+    script,
+    /docker buildx build --builder web-cd --platform linux\/amd64 --provenance=false "\$\{flags\[@\]\}"/u,
+  );
+  assert.match(
+    script,
+    /--target source-maps --output "type=local,dest=\$RUNNER_TEMP\/source-maps" \.$/mu,
+  );
+  assert.equal(context, '.');
+  assert.doesNotMatch(script, /--attest|--sbom|--push|secret/u);
+  assert.match(exportStep, /^ {8}if: \$\{\{ steps\.decide\.outputs\.deploy == 'true' \}\}$/mu);
+  assert.match(script, /echo 'source_maps=true' >> "\$GITHUB_OUTPUT"/u);
+  const decide = list.findIndex(({ body }) => /deploy-plan\.mjs decide/u.test(body));
+  const assume = list.findIndex(({ body }) => /configure-aws-credentials@/u.test(body));
+  assert.ok(decide < exportIndex && exportIndex < assume);
+  assert.match(
+    JOBS.build,
+    /^ {6}source_maps: \$\{\{ steps\.source-maps\.outputs\.source_maps \}\}$/mu,
+  );
+  // 실행 image(`web` 줄, target 없음 = 마지막 stage)는 runtime이고 내보내기 target은 그 앞 stage다.
+  const dockerfile = read('apps/web/docker/Dockerfile');
+  const stages = [...dockerfile.matchAll(/^FROM \S+ AS (\S+)$/gmu)].map((match) => match[1]);
+  assert.equal(stages.at(-1), 'runtime');
+  assert.ok(stages.includes('source-maps'));
+});
+
+test('the upload job runs on main only after a deploy build with source maps and reads the upload secrets only in its upload step', () => {
+  const job = JOBS['upload-source-maps'];
+  assert.match(job, /^ {4}needs: build$/mu);
+  assert.equal(
+    /^ {4}if: (.+)$/mu.exec(job)[1],
+    "${{ github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.build.outputs.source_maps == 'true' }}",
+  );
+  assert.match(job, /^ {4}timeout-minutes: \d+$/mu);
+  assert.doesNotMatch(job, /role-to-assume|id-token|aws-actions/u);
+  assert.match(JOBS.deploy, /^ {4}needs: build$/mu, 'the deploy does not wait on the upload');
+  assert.doesNotMatch(`${JOBS.deploy}${JOBS.tag}${JOBS.record}`, /upload-source-maps/u);
+  for (const [name, other] of Object.entries(JOBS))
+    if (name !== 'upload-source-maps')
+      assert.doesNotMatch(other, /secrets\.SENTRY_(?:AUTH_TOKEN|ORG|WEB_PROJECT)\b/u, name);
+  const list = steps(job);
+  for (const step of list) {
+    const upload = step.name === 'Upload the source maps to Sentry';
+    assert.equal(/secrets\.SENTRY_/u.test(step.body), upload, step.name);
+  }
+  const upload = list.find(({ name }) => name === 'Upload the source maps to Sentry');
+  assert.deepEqual(stepEnv(upload.body), {
+    SENTRY_AUTH_TOKEN: '${{ secrets.SENTRY_AUTH_TOKEN }}',
+    SENTRY_ORG: '${{ secrets.SENTRY_ORG }}',
+    SENTRY_PROJECT: '${{ secrets.SENTRY_WEB_PROJECT }}',
+    RELEASE: '${{ github.sha }}',
+  });
+  assert.match(
+    runScript(upload.body),
+    /^if \[ -z "\$SENTRY_AUTH_TOKEN" \]; then\n.*\n {2}exit 0\nfi$/mu,
+  );
+  assert.match(
+    runScript(upload.body),
+    /sourcemap upload --release "\$RELEASE" "\$RUNNER_TEMP\/source-maps"$/mu,
+  );
+  const download = list.find(({ body }) => /actions\/download-artifact@/u.test(body));
+  assert.match(download.body, /^ {10}name: web-source-maps$/mu);
+  const fetch = runScript(
+    list.find(({ name }) => name === 'Fetch the lockfile version of the Sentry CLI').body,
+  );
+  assert.match(fetch, /pnpm-lock\.yaml/u);
+  assert.match(fetch, /openssl dgst -sha512 -binary/u);
+  assert.match(fetch, /= "\$integrity" \]/u);
+});
+
+// Auth 합성 계정 smoke(auth e2e verification D-AEV3, VO-13): 외부 smoke action의 Auth 단계는 같은 composite step 안에서 host
+// smoke 다음에 돌고 자기 continue-on-error가 없다. 그래서 Auth 실패가 caller step(id smoke)의 실패가 되어 위 되돌림·실패 step으로
+// 이어진다. Auth 단계는 새 배포(deploy)에서만 label을 받고 rollback·maintenance에서는 label이 비어 돌지 않는다.
+test('the Auth smoke runs inside the recovering smoke step only for a deploy and reads its own smoke account', () => {
+  const caller = /^ {6}- name: Smoke the public host from outside\n((?: {8}.*\n)+)/mu.exec(
+    read('.github/workflows/web-cd.yml'),
+  )?.[1];
+  assert.ok(caller, 'the smoke caller step exists');
+  assert.match(caller, /^ {8}id: smoke$/mu);
+  assert.match(caller, /^ {8}continue-on-error: true$/mu);
+  assert.match(caller, /^ {8}uses: \.\/\.github\/actions\/cd-external-smoke$/mu);
+  const given = (name) => new RegExp(`^ {10}${name}: (.+)$`, 'mu').exec(caller)?.[1];
+  assert.equal(given('auth-email'), '${{ secrets.DORMDURI_AUTH_SMOKE_WEB_EMAIL }}');
+  assert.equal(given('auth-password'), '${{ secrets.DORMDURI_AUTH_SMOKE_WEB_PASSWORD }}');
+  const labelFor = (action) =>
+    evaluate(given('auth-label'), { steps: { request: { outputs: { action } } } });
+  assert.equal(labelFor('deploy'), 'Web CD Auth 단계');
+  assert.equal(labelFor('rollback'), '');
+  assert.equal(labelFor('maintenance'), '');
+
+  const list = steps(JOBS.deploy);
+  const at = (name) => list.findIndex((step) => step.name === name);
+  const auth = at('Smoke the Auth flow with the synthetic account');
+  assert.equal(
+    auth,
+    at('Smoke the public host from outside') + 1,
+    'the Auth step follows the host smoke',
+  );
+  assert.ok(auth < at('Roll back after a failed external smoke'));
+  assert.equal(
+    list[auth].body.match(/continue-on-error:/gu)?.length,
+    1,
+    'only the caller continue-on-error, so an Auth failure fails the smoke step',
+  );
+  const action = read('.github/actions/cd-external-smoke/action.yml');
+  assert.doesNotMatch(
+    action.slice(action.indexOf('    - name: Smoke the Auth flow with the synthetic account')),
+    /continue-on-error/u,
+  );
 });

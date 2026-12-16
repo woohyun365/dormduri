@@ -4,6 +4,11 @@ import {
   readNumberEnv,
   readStringEnv,
 } from '../../config/environment/env.helpers.js';
+import {
+  parseSignupAllowlist,
+  parseSignupMode,
+  type SignupMode,
+} from '../domain/auth-signup-allowlist.policy.js';
 
 const nodeEnv = process.env.NODE_ENV?.trim() || 'development';
 const isProduction = nodeEnv === 'production';
@@ -16,7 +21,7 @@ export const DEFAULT_AUTH_MAIL_ENVELOPE_ENCRYPTION_KEY_BASE64 =
 export const DEFAULT_AUTH_MAIL_ENVELOPE_KEY_VERSION = 'local-v1';
 export const DEFAULT_AUTH_MAIL_DISPATCHER_ENABLED = true;
 export const DEFAULT_AUTH_MAIL_DISPATCHER_INTERVAL_MS = 1_000;
-export const DEFAULT_AUTH_MAIL_DISPATCHER_BATCH_SIZE = 20;
+export const DEFAULT_AUTH_MAIL_DISPATCHER_BATCH_SIZE = 10;
 export const DEFAULT_AUTH_MAIL_DISPATCHER_CLAIM_LEASE_MS = 30_000;
 export const DEFAULT_AUTH_MAIL_SEND_TIMEOUT_MS = 5_000;
 export const DEFAULT_CODE_REQUEST_COOLDOWN_SECONDS = isProduction ? 30 : 5;
@@ -33,6 +38,10 @@ export const DEFAULT_AUTH_RENEWAL_PREVIOUS_TOKEN_GRACE_ENABLED = true;
 export const DEFAULT_AUTH_PASSWORD_HASH_CONCURRENCY = 4;
 export const DEFAULT_AUTH_PASSWORD_HASH_QUEUE_LIMIT = 32;
 export const DEFAULT_AUTH_PASSWORD_HASH_WAIT_TIMEOUT_MS = 2_000;
+/** Sign-up admits every school address unless the production compose pins the beta allowlist (D-AST16). */
+export const DEFAULT_AUTH_SIGNUP_MODE: SignupMode = 'open';
+/** No invited address: the allowlist is a JSON array, so an empty beta is `[]`. */
+export const DEFAULT_AUTH_SIGNUP_ALLOWLIST = '[]';
 
 export default registerAs('auth', () => ({
   verificationCodeHmacSecret: readStringEnv(
@@ -171,5 +180,11 @@ export default registerAs('auth', () => ({
     'AUTH_PASSWORD_HASH_WAIT_TIMEOUT_MS',
     DEFAULT_AUTH_PASSWORD_HASH_WAIT_TIMEOUT_MS,
     { min: 1 },
+  ),
+  signupMode: parseSignupMode(
+    readStringEnv(process.env, 'AUTH_SIGNUP_MODE', DEFAULT_AUTH_SIGNUP_MODE),
+  ),
+  signupAllowlist: parseSignupAllowlist(
+    readStringEnv(process.env, 'AUTH_SIGNUP_ALLOWLIST', DEFAULT_AUTH_SIGNUP_ALLOWLIST),
   ),
 }));

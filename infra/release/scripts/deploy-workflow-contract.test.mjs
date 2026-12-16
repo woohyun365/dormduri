@@ -29,23 +29,32 @@ const CD_JOBS = Object.fromEntries(ORDER.map((name) => [name, jobs(CD[name])]));
 
 // 서비스마다 environment(승인), 배포 role secret(environment secret, 상위 workflow가 이름으로 넘김), publish role secret
 // (repository secret, 상위 workflow가 넘김), host group. 바꾸면 멈추는 값이다(environment 이름·보호 규칙, 배포 role 분리).
+// `upload`는 승인자 없는 Sentry 업로드 전용 environment(sentry-upload)의 secret이고 그 CD의 upload job만 읽는다(Phase D8).
+// 백오피스에는 Sentry 값을 넘기지 않는다(Owner DR-Q2). `authSmoke`는 deploy environment의 Auth 합성 계정 secret이고 그 CD deploy
+// job의 외부 smoke Auth 단계만 읽는다(auth e2e verification D-AEV3). 백오피스에는 넘기지 않는다.
 const SERVICE = {
   api: {
     environment: 'production-api',
     deploySecret: 'AWS_API_DEPLOY_ROLE_ARN',
     passed: ['AWS_API_PUBLISH_ROLE_ARN'],
+    upload: ['SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_API_PROJECT'],
+    authSmoke: ['DORMDURI_AUTH_SMOKE_API_EMAIL', 'DORMDURI_AUTH_SMOKE_API_PASSWORD'],
     group: 'user-host-production',
   },
   backoffice: {
     environment: 'production-backoffice',
     deploySecret: 'AWS_BACKOFFICE_DEPLOY_ROLE_ARN',
     passed: ['AWS_BACKOFFICE_PUBLISH_ROLE_ARN'],
+    upload: [],
+    authSmoke: [],
     group: 'backoffice-host-production',
   },
   web: {
     environment: 'production',
     deploySecret: 'AWS_DEPLOY_ROLE_ARN',
-    passed: ['AWS_PUBLISH_ROLE_ARN', 'CLOUDFLARE_WEB_ANALYTICS_TOKEN'],
+    passed: ['AWS_PUBLISH_ROLE_ARN', 'CLOUDFLARE_WEB_ANALYTICS_TOKEN', 'SENTRY_WEB_DSN'],
+    upload: ['SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_WEB_PROJECT'],
+    authSmoke: ['DORMDURI_AUTH_SMOKE_WEB_EMAIL', 'DORMDURI_AUTH_SMOKE_WEB_PASSWORD'],
     group: 'user-host-production',
   },
 };
@@ -90,13 +99,14 @@ test('the upper workflow takes main pushes on the deploy input union and a main-
 // 그 secret을 `required: true`로 선언해 호출이 그 secret을 넘겨야 한다고 정한다(2026-12-03 첫 상위 배포 run의 deploy job이 빈
 // role ARN으로 멈춤, #1094). 이 선언은 넘김만 보고 값이 비었는지는 보지 않으므로(workflow syntax의
 // on.workflow_call.secrets.<secret_id>.required, 같은 날 재승격 run 관측) 이 test가 이름으로 넘기는지를 직접 본다.
-test('approval and deploy roles stay in each CD and the upper workflow passes each CD only its own publish secrets and deploy role secret', () => {
+test('approval and deploy roles stay in each CD and the upper workflow passes each CD only its own publish, deploy role and Sentry upload secrets', () => {
   assert.doesNotMatch(upper, /environment:/u, 'the upper workflow holds no environment');
   assert.doesNotMatch(upper, /secrets: inherit/u);
   assert.match(upper, /^permissions:\n {2}contents: read\n\n/mu);
   assert.deepEqual(permissions(callJob('plan')), { contents: 'read' });
   for (const name of ORDER) {
-    const { environment, deploySecret, passed } = SERVICE[name];
+    const { environment, deploySecret, upload, authSmoke } = SERVICE[name];
+    const passed = [...SERVICE[name].passed, ...upload, ...authSmoke];
     const job = callJob(name);
     assert.match(
       job,
@@ -134,9 +144,24 @@ test('approval and deploy roles stay in each CD and the upper workflow passes ea
     const deploy = CD_JOBS[name].deploy;
     assert.match(deploy, new RegExp(`^ {4}environment: ${environment}$`, 'mu'), name);
     assert.match(deploy, new RegExp(`secrets\\.${deploySecret}\\b`, 'u'), name);
-    for (const [job, text] of Object.entries(CD_JOBS[name]))
+    for (const [job, text] of Object.entries(CD_JOBS[name])) {
+      if (job === 'upload-source-maps') {
+        assert.match(text, /^ {4}environment: sentry-upload$/mu, name);
+        assert.doesNotMatch(text, /_ROLE_ARN/u, `${name} ${job}`);
+        continue;
+      }
       if (job !== 'deploy')
         assert.doesNotMatch(text, /environment:|_DEPLOY_ROLE_ARN/u, `${name} ${job}`);
+      for (const secret of upload)
+        assert.doesNotMatch(text, new RegExp(`secrets\\.${secret}\\b`, 'u'), `${name} ${job}`);
+      for (const secret of authSmoke)
+        assert.equal(
+          new RegExp(`secrets\\.${secret}\\b`, 'u').test(text),
+          job === 'deploy',
+          `${name} ${job} ${secret}`,
+        );
+    }
+    assert.equal('upload-source-maps' in CD_JOBS[name], upload.length > 0, name);
   }
 });
 

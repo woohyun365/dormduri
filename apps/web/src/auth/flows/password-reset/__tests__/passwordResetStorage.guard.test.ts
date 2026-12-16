@@ -3,11 +3,12 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // The code, the new password and the proof of the code check never reach browser storage or the address
-// (src/auth/README.md, Security and accessibility invariants). This reads the product files of the reset: the
-// controller, the code step's hook, the screens and their models.
+// (src/auth/README.md, Security and accessibility invariants). This reads the product files of the reset and of the
+// account's email-code password change, which shares the code step: the controllers, the code step's hook, the screens
+// and their models.
 const webSrc = join(process.cwd(), 'src');
 const passwordResetFiles =
-  /^(?:auth\/flows\/password-reset\/|auth\/hooks\/use(?:EmailCode|SubmitWait)|screens\/auth\/components\/(?:passwordReset\/|EmailCodeForms)|screens\/ui\/form\/NewPasswordFields|screens\/auth\/model\/(?:passwordReset|emailCode)|screens\/ui\/model\/submitResult)/;
+  /^(?:auth\/flows\/(?:password-reset|account-password)\/|auth\/hooks\/use(?:EmailCode|SubmitWait)|screens\/auth\/components\/(?:passwordReset\/|EmailCodeForms)|screens\/account\/(?:components\/PasswordChangeScreen|model\/passwordChange)|screens\/ui\/form\/(?:NewPasswordFields|EmailCodeForm)|screens\/auth\/model\/passwordReset|screens\/ui\/model\/(?:emailCode|submitResult))/;
 const storageWrites = [
   /\blocalStorage\b/,
   /\bsessionStorage\b/,
@@ -34,6 +35,11 @@ describe('password reset storage guard', () => {
         'screens/auth/components/passwordReset/NewPasswordStep.tsx',
         'screens/auth/components/EmailCodeForms.tsx',
         'screens/auth/model/passwordResetFailure.ts',
+        'screens/ui/form/EmailCodeForm.tsx',
+        'screens/ui/model/emailCode.ts',
+        'auth/flows/account-password/AccountPasswordPageClient.tsx',
+        'screens/account/components/PasswordChangeScreen.tsx',
+        'screens/account/model/passwordChange.ts',
       ]),
     );
   });

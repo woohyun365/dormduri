@@ -6,8 +6,10 @@
 
 ## Required env
 
-API env에는 아래 값이 있어야 한다. 비밀이 아니므로 secret 묶음에 넣지 않는다. Local은 private `.env.api`, user host는 API compose
-조각(`infra/user-host/api/compose.yml`, 값은 `infra/user-host/api/.env.api.lightsail.example`과 같음)이 준다.
+API env에는 아래 값이 있어야 한다. Local은 private `.env.api`가 모두 준다. User host는 발신·답장 주소 둘(`SES_FROM_EMAIL`·
+`SES_REPLY_TO_EMAIL`)을 runtime secret 묶음 key로 받고([Secrets Manager 점검](secrets-manager-checklist.md)), 나머지는 API compose
+조각(`infra/user-host/api/compose.yml`, 값은 `infra/user-host/api/.env.api.lightsail.example`과 같음)이 준다. 주소 값은 Git에 쓰지
+않는다.
 
 ```bash
 EMAIL_PROVIDER=ses
@@ -155,6 +157,8 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts \
 | bounce           | Bounce 1                 | SNS 구독 email                                                            |
 | complaint        | Delivery 1 + Complaint 1 | Complaint는 SNS 구독 email, Delivery는 구성 세트 CloudWatch Delivery 지표 |
 
+합성 계정(배포 smoke·cron 점검·Owner 점검)의 메일 주소도 simulator `success` 주소(`success+<label>@simulator.amazonses.com`)라 배포 smoke의 비밀번호 변경 알림은 배포마다 위 success 행처럼 Delivery 1로 보인다([합성 계정 runbook](../release/runbooks/components/auth/synthetic-accounts.md)).
+
 Simulator 발송도 일반 발송과 같은 단가로 청구되고, 일일 발송 한도(sending quota)에는 세지 않는다. 초당 최대 발송률에는 묶인다. Simulator는 bounce 주소를 suppression list에 넣지 않고, bounce·complaint 비율과 reputation 지표에도 반영하지 않는다. Reject는 simulator 주소가 없다.
 
 6. 실제 받는 메일함 시험은 simulator로 확인한 뒤 한다. 가입·로그인을 열기 전 Owner 확인은 Owner 학교 메일로 세 종류를 보낸다: `pnpm --dir apps/api auth:ses:smoke -- --kind all --recipient <Owner 주소>`. 받은편지함 도착, 스팸함 여부, 표시(코드 카드, 누르는 link 없음, 미리보기 줄에 코드 없음)를 보고, 받은 메일 header의 SPF·DKIM·DMARC 결과를 본다. 주소는 기록하지 않는다. Sandbox에서는 그 받는 주소를 SES email identity로 만들고 확인 메일의 link로 확인한 뒤 보낸다. 시험이 끝나면 그 email identity를 지운다. 남겨 두면 그 주소를 From으로 쓸 수 있다.
@@ -172,7 +176,7 @@ Simulator 발송도 일반 발송과 같은 단가로 청구되고, 일일 발�
 - `EMAIL_PROVIDER=stub`은 production에서 허용하지 않는다.
 - `SES_FROM_EMAIL`은 verified identity여야 한다.
 - Production access 해제 전에는 실제 사용자 발송을 release complete로 보지 않는다.
-- Production access 뒤 SES console 계정 dashboard의 초당 최대 발송률(maximum send rate)이 dispatcher가 1초에 보낼 수 있는 최대 수보다 큰지 본다. 그 수는 tick마다 집는 수(`AUTH_MAIL_DISPATCHER_BATCH_SIZE`)를 tick 간격(`AUTH_MAIL_DISPATCHER_INTERVAL_MS`)으로 나눈 값이고 production compose(`infra/user-host/api/compose.yml`)에서 초당 20통이다. 개정 안내 메일은 초당 5통씩 처리 가능해지지만, 배포나 장애로 API가 멈춘 사이 처리 가능 시각이 지난 메일은 다시 뜬 dispatcher가 이 최대 수로 보낸다. 발송률이 그보다 낮으면 release 전에 tick마다 집는 수를 발송률 아래로 낮춘다. 낮추지 않으면 SES가 넘친 발송을 throttle하고, 그 메일은 `THROTTLED`로 `FAILED`가 되어 다시 보내지 않는다.
+- Production access 뒤 SES console 계정 dashboard의 초당 최대 발송률(maximum send rate)이 dispatcher가 1초에 보낼 수 있는 최대 수보다 큰지 본다. 그 수는 tick마다 집는 수(`AUTH_MAIL_DISPATCHER_BATCH_SIZE`)를 tick 간격(`AUTH_MAIL_DISPATCHER_INTERVAL_MS`)으로 나눈 값이고 production compose(`infra/user-host/api/compose.yml`)에서 초당 10통이다. 개정 안내 메일은 초당 5통씩 처리 가능해지지만, 배포나 장애로 API가 멈춘 사이 처리 가능 시각이 지난 메일은 다시 뜬 dispatcher가 이 최대 수로 보낸다. 발송률이 그보다 낮으면 release 전에 tick마다 집는 수를 발송률 아래로 낮춘다. 낮추지 않으면 SES가 넘친 발송을 throttle하고, 그 메일은 `THROTTLED`로 `FAILED`가 되어 다시 보내지 않는다.
 - Production release에는 bounce·complaint·reject·delivery delay·rendering failure event destination과 Delivery CloudWatch event destination이 연결된 구성 세트를 둔다. 이 구성 세트가 없으면 release complete로 보지 않는다. delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고 받는 사람 주소가 없는 CloudWatch 지표로 본다.
 - 구성 세트에 열기·클릭 추적(open·click tracking)을 켜지 않는다. 인증 메일에는 누르는 link가 없고, 개정 안내 메일의 link 하나는 공개 문서 판 주소 그대로다. App은 발송 입력에 추적 설정을 두지 않는다(`ses-email-sender.service.spec.ts`).
 - 상세 command와 secret-free evidence 형식은 `infra/release/runbooks/components/auth/password-reset-evidence.md`를 따른다.

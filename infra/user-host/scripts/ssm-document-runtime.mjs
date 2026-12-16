@@ -5,6 +5,8 @@
 // - deploy path: `aws`·`docker`(web은 `curl`도)를 기록만 하는 가짜 명령으로 바꾸고 배포·자동 복귀·점검 mode·rollback
 //   입력 대조·옛 기록 채택(web), migrate 순서·rollout 전 실패·secret 설치 검사(API)를 실행해 exit code, RESULT 줄, host
 //   상태 파일을 판정한다. API document의 secret 설치기는 실제 python3로 돈다.
+// - synthetic account: 합성 계정 document의 입력 거부·host lock·API 기록 없음과 가짜 docker 위 one-off 결과(성공·거부·앱 입력
+//   거부·실패)를 실행하고 메일 주소·hash가 SSM 출력·host log에 나오지 않는지 본다.
 // harness image는 `web-build-node`(Debian)에 Debian python3만 더한 일회용 image다(host Ubuntu처럼 python3가 있다).
 // node 내장 module만 쓴다(runtime gate에는 package 설치가 없다).
 import { spawnSync } from 'node:child_process';
@@ -14,7 +16,12 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { PAGE_TITLES, previousTitleFormat } from './ingress-smoke.mjs';
-import { API_DOCUMENT_PATH, DOCUMENT_PATH, SECRET_CONTRACT_PATH } from './ssm-document.mjs';
+import {
+  API_DOCUMENT_PATH,
+  DOCUMENT_PATH,
+  SECRET_CONTRACT_PATH,
+  SYNTHETIC_ACCOUNT_DOCUMENT_PATH,
+} from './ssm-document.mjs';
 
 const HARNESS_DIRECTORY = fileURLToPath(new URL('./document-harness', import.meta.url));
 export const HARNESS_LABEL =
@@ -282,6 +289,55 @@ export const API_GUARD_CASES = Object.freeze([
   },
 ]);
 
+// 합성 계정 document: 입력·lock·API 기록 거부는 compose 전에 끝나고, one-off 결과는 CLI exit와 거부 이유를 RESULT 줄로 옮긴다.
+const synthetic = (name, exit, result, fields = {}) => ({
+  name,
+  exit,
+  docker: 'no',
+  args: 'none',
+  event: 'no',
+  result,
+  ...fields,
+});
+const ranOneOff = (args, event = 'no') => ({ docker: 'yes', args, event });
+export const SYNTHETIC_ACCOUNT_CASES = Object.freeze([
+  synthetic('action', 2, 'RESULT=rejected reason=action'),
+  synthetic('create-without-slot', 2, 'RESULT=rejected reason=action'),
+  synthetic('reset-with-slot', 2, 'RESULT=rejected reason=action'),
+  synthetic('email', 2, 'RESULT=rejected reason=input'),
+  synthetic('hash-parameters', 2, 'RESULT=rejected reason=input'),
+  synthetic('hash-newline', 2, 'RESULT=rejected reason=input'),
+  synthetic('locked', 75, 'RESULT=locked action=create'),
+  synthetic('no-current', 2, 'RESULT=failed action=create reason=no-api-current'),
+  synthetic('api-record', 2, 'RESULT=failed action=create reason=api-record'),
+  synthetic(
+    'created',
+    0,
+    'RESULT=succeeded action=create slot=cron',
+    ranOneOff('create-cron', 'yes'),
+  ),
+  synthetic(
+    'reset',
+    0,
+    'RESULT=succeeded action=reset-password slot=none',
+    ranOneOff('reset', 'yes'),
+  ),
+  synthetic(
+    'refused',
+    2,
+    'RESULT=failed action=create reason=refused-EMAIL_TAKEN',
+    ranOneOff('create-cron'),
+  ),
+  synthetic(
+    'app-input',
+    64,
+    'RESULT=failed action=create reason=app-input-PASSWORD_HASH_PARAMETERS',
+    ranOneOff('create-cron'),
+  ),
+  synthetic('one-off', 1, 'RESULT=failed action=create reason=one-off', ranOneOff('create-cron')),
+  { name: 'synthetic-leak', exit: 0, email: 'no', hash: 'no', result: 'none' },
+]);
+
 const ALL_STEPS = 'migrate,grant,smoke,outbox';
 // rollout 전 실패: 지금 API(1)는 멈추지 않고, 이번 secret release·migrate 임시 디렉터리·release 디렉터리가 남지 않는다.
 const beforeRollout = (name, reason, steps) => ({
@@ -402,6 +458,19 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
     fetched: 'no',
     stopped: 'no',
   },
+  // 가입 판정 장치: current 조각에 가입 방식 key가 있고 previous 조각에 없으면 secret·image·rollout 없이 멈춘다(CD의 외부 smoke
+  // 실패 되돌림은 이 거부에서 maintenance로 간다).
+  {
+    name: 'rollback-signup-gate-missing',
+    exit: 2,
+    result: 'RESULT=failed action=rollback reason=signup-gate-missing',
+    current: '2',
+    previous: '1',
+    running: '2',
+    fetched: 'no',
+    stopped: 'no',
+    steps: 'none',
+  },
   {
     name: 'rollback-start-failure-keeps-current',
     exit: 1,
@@ -414,7 +483,8 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
     order: 'yes',
   },
   // rollback은 migrate를 다시 돌지 않고, secret은 지금 값을 다시 꺼내며, 조각은 previous 기록의 것(첫 배포 release)을 내용
-  // 그대로 쓴다(harness가 rollback 전에 그 조각에 옛 document 표지를 더한다, fromprev).
+  // 그대로 쓴다(harness가 rollback 전에 그 조각에 옛 document 표지를 더한다, fromprev). 두 조각 모두 가입 방식 key가 없어
+  // 가입 판정 장치에 걸리지 않는다.
   {
     name: 'rollback',
     exit: 0,
@@ -712,6 +782,7 @@ export const judgeGuardOutput = (output) => judgeCases(output, DOCUMENT_GUARD_CA
 export const judgeDeployPathOutput = (output) => judgeCases(output, DEPLOY_PATH_CASES);
 export const judgeApiGuardOutput = (output) => judgeCases(output, API_GUARD_CASES);
 export const judgeApiDeployPathOutput = (output) => judgeCases(output, API_DEPLOY_PATH_CASES);
+export const judgeSyntheticAccountOutput = (output) => judgeCases(output, SYNTHETIC_ACCOUNT_CASES);
 
 const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
 
@@ -802,11 +873,21 @@ export function runApiDocumentGuardChecks({ repoRoot, image }) {
   return runHarness({ repoRoot, image, ...apiHarness('api-guard.sh', judgeApiGuardOutput) });
 }
 
+export function runSyntheticAccountChecks({ repoRoot, image }) {
+  return runHarness({
+    repoRoot,
+    image,
+    documentPath: SYNTHETIC_ACCOUNT_DOCUMENT_PATH,
+    harness: 'api-synthetic.sh',
+    judge: judgeSyntheticAccountOutput,
+  });
+}
+
 export function runApiDeployPathChecks({ repoRoot, image }) {
   return runHarness({ repoRoot, image, ...apiHarness('api-deploy.sh', judgeApiDeployPathOutput) });
 }
 
-// 네 검사를 한 harness image로 돌린다. image는 끝나면 지운다.
+// 다섯 검사를 한 harness image로 돌린다. image는 끝나면 지운다.
 export function runAllDocumentChecks({ repoRoot, baseImage }) {
   const image = buildHarnessImage(baseImage);
   try {
@@ -815,13 +896,14 @@ export function runAllDocumentChecks({ repoRoot, baseImage }) {
       ['user-host-document-deploy-paths', runDeployPathChecks],
       ['user-host-api-document-guards', runApiDocumentGuardChecks],
       ['user-host-api-document-deploy-paths', runApiDeployPathChecks],
+      ['user-host-synthetic-account-document', runSyntheticAccountChecks],
     ].map(([name, check]) => ({ name, ...check({ repoRoot, image }) }));
   } finally {
     removeHarnessImage(image);
   }
 }
 
-// CLI: 네 검사를 실행하고 어긋난 점이 있으면 exit 1(mutation 검사와 수동 확인에 쓴다). `--output`이면 harness 줄도 낸다.
+// CLI: 다섯 검사를 실행하고 어긋난 점이 있으면 exit 1(mutation 검사와 수동 확인에 쓴다). `--output`이면 harness 줄도 낸다.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { loadImageInventory, resolveImageReference } =
     await import('../../tooling/scripts/artifacts/image-inventory.mjs');

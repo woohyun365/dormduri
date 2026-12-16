@@ -1,8 +1,8 @@
 # Infra 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-09
-**확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(repository-structure의 `infra.arch.code-unit` Legal library 표·경계 수단, 2026-12-01), [#1084의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7317774374)(`infra.arch.code-unit` 재검토 조건 판정, 2026-12-02), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(`infra.arch.code-unit` 표에 없는 tag와 contract·util 이름·외부 의존 검사, 2026-12-02), [#1161의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7459407473)(`infra.arch.code-unit` 계정·프로필 library 재검토 판정, 2026-12-06), [#289의 Sentry 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/289#issuecomment-7615474932)(observability의 `infra.obs.stack`·`infra.obs.retention-access`: 관리형 Sentry EU·Developer와 오류·span 30일, 2026-12-09)
+**확인일**: 2026-12-14
+**확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(repository-structure의 `infra.arch.code-unit` Legal library 표·경계 수단, 2026-12-01), [#1084의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7317774374)(`infra.arch.code-unit` 재검토 조건 판정, 2026-12-02), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(`infra.arch.code-unit` 표에 없는 tag와 contract·util 이름·외부 의존 검사, 2026-12-02), [#1161의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7459407473)(`infra.arch.code-unit` 계정·프로필 library 재검토 판정, 2026-12-06), [#289의 Sentry 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/289#issuecomment-7615474932)(observability의 `infra.obs.stack`·`infra.obs.retention-access`: 관리형 Sentry EU·Developer와 오류·span 30일, 2026-12-09), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(repository-structure의 `infra.arch.code-unit` domain data-access library 행·tag 허용·검사, 2026-12-14)
 **근거**: [Production runtime topology](../platform/production-runtime-topology.md), [Web 단계 배포](../../../infra/release/runbooks/web-stage-deploy.md), [API 단계 배포](../../../infra/release/runbooks/api-stage-deploy.md), [백오피스 단계 배포](../../../infra/release/runbooks/backoffice-stage-deploy.md), [Production environment](../../../infra/README.md#production-environment), [Observability topology](../platform/observability-topology.md), [Domain/SWE/Web/infra pack](../../development/agent-workflows/domain/swe-web/infra.md)
 
 `Domain/SWE/Web/infra` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -41,28 +41,32 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   안에는 domain 폴더와 기술 폴더가 섞여 있다. library 이름·type·tag와 만들지 않은 type의 만들
   조건은 아래 표가 원본이다. tag는 project `package.json`의 `nx.tags`이고, 모든 project(app·library·`e2e`·infra 계약 test)가 tag를 갖는다
 
-  | type                               | 경로                        | package                  | tag                             | 의존                                                  | 상태                                                                                                                                                                                                      |
-  | ---------------------------------- | --------------------------- | ------------------------ | ------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | contract                           | `packages/legal/contract`   | `@repo/legal-contract`   | `scope:legal`·`type:contract`   | `zod`                                                 | 있음                                                                                                                                                                                                      |
-  | util(순수 규칙)                    | `packages/legal/util`       | `@repo/legal-util`       | `scope:legal`·`type:util`       | `@repo/legal-contract`                                | 있음                                                                                                                                                                                                      |
-  | contract                           | `packages/profile/contract` | `@repo/profile-contract` | `scope:profile`·`type:contract` | `zod`                                                 | 있음                                                                                                                                                                                                      |
-  | util(순수 규칙)                    | `packages/profile/util`     | `@repo/profile-util`     | `scope:profile`·`type:util`     | `@repo/profile-contract`                              | 있음                                                                                                                                                                                                      |
-  | contract                           | `packages/account/contract` | `@repo/account-contract` | `scope:account`·`type:contract` | `zod`·`@repo/profile-contract`·`@repo/legal-contract` | 있음                                                                                                                                                                                                      |
-  | feature-web·ui-web·data-access-web | `packages/legal/<type>`     | `@repo/legal-<type>`     | —                               | —                                                     | 만들지 않음(만들 조건: Web Legal code가 import하는 app 내부 module(사용자 Web `screens/ui`·`config/env`·관측, 백오피스 Web `ui/*`·`client/*`)이 library가 될 때)                                          |
-  | feature-api·data-access-api        | `packages/legal/<type>`     | `@repo/legal-<type>`     | —                               | —                                                     | 만들지 않음(만들 조건: API Legal code가 import하는 platform·인증·접근 제어·감사 module이 library가 될 때. 두 API가 함께 쓰는 server library는 BE 결정 `be.domain.owner-unit/backoffice`를 먼저 다시 본다) |
+  | type                               | 경로                            | package                      | tag                                     | 의존                                                                               | 상태                                                                                                                                                                                                   |
+  | ---------------------------------- | ------------------------------- | ---------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | contract                           | `packages/legal/contract`       | `@repo/legal-contract`       | `scope:legal`·`type:contract`           | `zod`                                                                              | 있음                                                                                                                                                                                                   |
+  | util(순수 규칙)                    | `packages/legal/util`           | `@repo/legal-util`           | `scope:legal`·`type:util`               | `@repo/legal-contract`                                                             | 있음                                                                                                                                                                                                   |
+  | contract                           | `packages/profile/contract`     | `@repo/profile-contract`     | `scope:profile`·`type:contract`         | `zod`                                                                              | 있음                                                                                                                                                                                                   |
+  | util(순수 규칙)                    | `packages/profile/util`         | `@repo/profile-util`         | `scope:profile`·`type:util`             | `@repo/profile-contract`                                                           | 있음                                                                                                                                                                                                   |
+  | contract                           | `packages/account/contract`     | `@repo/account-contract`     | `scope:account`·`type:contract`         | `zod`·`@repo/profile-contract`·`@repo/legal-contract`                              | 있음                                                                                                                                                                                                   |
+  | feature-web·ui-web·data-access-web | `packages/legal/<type>`         | `@repo/legal-<type>`         | —                                       | —                                                                                  | 만들지 않음(만들 조건: Web Legal code가 import하는 app 내부 module(사용자 Web `screens/ui`·`config/env`·관측, 백오피스 Web `ui/*`·`client/*`)이 library가 될 때)                                       |
+  | data-access-api                    | `packages/<domain>/data-access` | `@repo/<domain>-data-access` | `scope:<domain>`·`type:data-access-api` | 자기 contract·util, `@repo/database`, 그 scope 행이 연 다른 domain contract, `zod` | 첫 library는 그것을 쓰는 기능 변경이 만듦(두 API가 함께 쓰는 server code, BE 결정 `be.domain.owner-unit/backoffice`)                                                                                   |
+  | feature-api                        | `packages/legal/<type>`         | `@repo/legal-<type>`         | —                                       | —                                                                                  | 만들지 않음(만들 조건: API Legal code가 import하는 platform·인증·접근 제어·감사 module이 library가 될 때. 같은 조립 순서가 세 app 넘게 반복되면 BE 결정 `be.domain.owner-unit/backoffice`를 다시 본다) |
 
   tag 허용 표는 project graph 검사(`scripts/ci/lanes/project-graph-boundary.mjs`)의 상수다. type은 contract → contract·config,
-  util → util·contract·config, data-access-api → contract·util·config, app-web → contract·util·config, app-api →
+  util → util·contract·config, data-access-api → contract·util·config와 `scope:shared`+`type:data-access-api` 묶음, app-web → contract·util·config, app-api →
   contract·util·data-access-api·config, e2e → app·contract·util·config, test·config → config, tooling(`scripts/*` 도구
   project) → tooling·config를 의존할 수 있다. scope는 legal → legal·tooling, profile → profile·tooling, account → account·tooling과
-  profile·Legal contract, shared → shared·tooling과 Legal·account·profile contract(전환 예외: 공유 package의 백오피스 Legal API
+  profile·Legal contract(이 domain scope 셋은 `scope:shared`+`type:data-access-api` 묶음도 연다), shared → shared·tooling과 Legal·account·profile contract(전환 예외: 공유 package의 백오피스 Legal API
   contract가 Legal contract를, 현재 사용자·home·season·roommate search·campus·dormitory contract가 account·profile contract를 쓴다. 그 갈래가 자기 domain
   library로 옮겨지면 지운다), user·backoffice → 자기 scope·legal·account·profile·shared·tooling이다. tooling·e2e·infra scope는 scope 제약
   없이 type 제약만 받는다. project마다 scope·type tag가 하나씩이고 이 표가 이름 붙인 값이어야 해서, 표에 없는 tag나 오타는 실패한다.
   같은 검사가 `@repo/<domain>-contract`·`@repo/<domain>-util` 이름에 그 type tag를 요구하고, contract·util type의 외부 runtime 의존
   (`dependencies`·`peerDependencies`·`optionalDependencies`)을 `zod`로 제한한다(나머지는 workspace project). 사용자 Web 화면
   `model/`이 이 두 type을 이름으로 열기 때문이다(FE 결정 `fe.comp.renderer-neutral-import-allowlist`). 다른 외부 package가 필요하면
-  이 기록을 개정한다
+  이 기록을 개정한다. `scope:shared`+`type:data-access-api` 묶음은 `@repo/database`를 domain data-access library에만 여는 수단이다. type 행이 contract·util을
+  막고 scope 행이 `@repo/shared` 같은 shared의 다른 project를 막으며, 묶음을 함께 단 project가 `@repo/database` 밖이면 검사가 실패한다.
+  같은 검사가 `@repo/<domain>-data-access` 이름에 `type:data-access-api`를 요구하고 그 외부 runtime 의존을 `zod`로 제한한다(Nest 같은
+  framework 없이 `@repo/database/client`의 transaction client를 받음). 다른 domain contract가 필요한 library를 그 scope에 처음 만드는 변경이 그 scope 행에 그 contract 묶음을 더하고, 새 domain scope 행은 같은 모양으로 더한다. scope 행은 그 scope의 contract·util에도 걸려 그 묶음이 같은 scope의 contract·util도 그 contract에 닿게 하므로, 그 contract가 이미 이 scope를 의존해 package 순환이 되는 묶음은 더하지 않고 type과 scope를 함께 거는 행을 먼저 다시 본다
 
 - 근거: domain 경계를 project graph의 tag 허용 표 검사가 CI에서 막고(graph의 모든 의존, tag가 없거나 표에 없는 project는 실패), image의
   workspace COPY·build 줄을 같은 graph에서 만들고 검사한다. 바뀐 library만 검사해 lane이 주는 것은 그 library에 app 일부만 기댈 때다
@@ -93,7 +97,8 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   2026-12-01(library 둘 `contract`·`util`, 표 원본은 이 기록, project graph 검사). 재검토 판정과 근거·재검토 조건 고침, 표에 없는
   tag 실패와 contract·util 이름·외부 의존 검사는 #1084, Owner 확인 2026-12-02. 계정·프로필 library 표와 account·profile scope는
   #1161, Owner 확인 2026-12-06(library 셋, 성별·캠퍼스·단과대·생활 습관은 profile contract로 옮기고 현재 사용자 응답은 공유 package에
-  남김). 그 재검토 판정과 근거 고침은 #1161, Owner 확인 2026-12-06
+  남김). 그 재검토 판정과 근거 고침은 #1161, Owner 확인 2026-12-06. domain data-access library 행, `scope:shared`+`type:data-access-api`
+  묶음 허용과 그 고정(`@repo/database` 하나), data-access 이름·외부 의존 검사는 #1243, Owner 확인 2026-12-14
 - pack 결정: [infra.arch.code-unit](../../development/agent-workflows/domain/swe-web/infra.md#infraarchcode-unit)
 
 #### infra.arch.test-placement
@@ -209,14 +214,23 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   [#1094 관측 댓글](https://github.com/woohyun365/dormduri/issues/1094#issuecomment-7371023840)), 부른 CD는 build 뒤 runtime이 지금 serving 기록과
   같으면 승인 요청 없이 배포를 건너뛴다(가장 최근 기록이 `maintenance`면 배포). CD 자체 dispatch(기록된 묶음의 `deploy`·`rollback`·`maintenance`)는 그대로다. 같은 DB schema를 쓰므로 승인
   전에 schema gate job(`contents: read`)이 이 commit의 `packages/database/prisma`가 마지막 build 경로 API 배포 기록(상위 workflow가 부른 `api-cd`의 deploy Release)의 source commit과
-  같은지 보고 다르면 멈춘다(rollback·dispatch 기록은 schema를 바꾸지 않아 세지 않는다)
+  같은지 보고 다르면 멈춘다(rollback·dispatch 기록은 schema를 바꾸지 않아 세지 않는다). Web·API CD에는 Sentry source map upload
+  job이 있다. 승인자 없이 `main`만 허용한 업로드 전용 environment `sentry-upload`의 secret(token·조직·project)만 읽고
+  `contents: read` 말고 권한과 AWS role이 없으며, build의 배포 판정이 배포이고 build job이 꺼낸 source map이 있을 때만 돈다.
+  deploy·tag·record는 그 job을 기다리지 않는다. 부르는 job은 그 업로드 secret도 이름으로 넘긴다(`web-cd`는 Web DSN repository
+  secret도). Build job은 그 environment를 참조하지 않아 publish role의 OIDC trust가 그대로다. Web·API CD deploy job의 외부 smoke는
+  `deploy`일 때 Auth 단계를 합성 계정으로 돌리고(실패하면 같은 job이 되돌림), 그 계정의 메일·비밀번호는 그 서비스 deploy
+  environment(`production`·`production-api`)의 secret이다. 부르는 job은 그 secret도 이름으로 넘기고 값은 승인 뒤 deploy job만
+  받는다
 - 근거: 검증 권한과 배포 권한이 갈리고, 되돌릴 수 없는 적용 전에 Owner가 build log의 mask와 실행을 본다. 승인 지점 하나가 image
   rollout과 migration을 함께 지킨다. Migration은 앞으로만 가므로(forward-fix) 되돌리는 대신 승인 전에 변경을 본다. 승인은 직무
   분리가 아니라 의도적으로 멈추는 지점이라 self-approval을 허용한다. Long-lived access key 없이 OIDC 단기 credential만 쓴다
 - 기각한 대안: 검증 job이 바로 배포(검증 단계가 운영 쓰기 권한을 갖는다), `main` push 자동 배포(승인 없이 적용된다), 모든
   `main` merge마다 build(배포 입력이 바뀌지 않은 merge도 image를 만든다), release tag push trigger, 장기 key나 SSH로 배포,
   migrate만 따로 승인하는 job·environment(승인과 host 명령이 둘로 나뉜다), 서비스 사이 environment·role 공유(서비스별 승인과
-  최소 권한이 없다)
+  최소 권한이 없다. Web·API upload job이 함께 쓰는 `sentry-upload`는 승인·deploy role 없이 업로드 secret만 담아 이 대안이 아니다),
+  Sentry 업로드 token을 repository secret이나 production environment에 둠(모든 workflow가 읽거나 승인 gate가 build 앞으로
+  옮겨진다), build job이 업로드 environment를 참조하고 publish role trust를 넓힘
 - 재검토 조건: 배포하는 사람이 Owner 밖으로 늘어 직무 분리가 필요할 때, 다른 서비스 CD가 같은 DB schema를 쓰게 될 때(migrate
   완료 확인과 순서), 사용자 release 선언 뒤 expand-contract가 한 배포를 여러 단계로 나눌 때
 - 출처: #696, #890(재검토 조건 "API 단계가 DB migration을 CD에 넣을 때"가 걸려 다시 보고 같은 선택지를 유지), #974(재검토 조건
@@ -224,7 +238,9 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   2026-10-27·2026-11-04(서비스별 workflow, schema가 바뀐 push는 `api-cd` migrate 뒤 백오피스 rollout)·2026-11-11·2026-12-01(#1094:
   `main` push는 상위 배포 workflow 하나가 받아 서비스별 CD를 부름, 서비스별 environment·role은 그대로, schema gate 원천은 build 경로
   API 배포 기록)·2026-12-03(#1094: 첫 상위 배포 run에서 넘기지 않은 deploy role secret이 빈 값이라 deploy job이 role assume 전에
-  멈춰 그 secret을 이름으로 넘김)
+  멈춰 그 secret을 이름으로 넘김)·2026-12-09(Sentry source map 업로드 전용 environment와 upload job, token·조직·project는 그
+  environment secret), #1271(auth e2e verification D-AEV3: 배포 뒤 Auth smoke 합성 계정의 메일·비밀번호는 그 서비스 deploy
+  environment secret)
 - pack 결정: [infra.ci.deploy-authority](../../development/agent-workflows/domain/swe-web/infra.md#infracideploy-authority)
 
 ## observability

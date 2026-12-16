@@ -349,6 +349,38 @@ describe('restore replay integration', () => {
     expect(reportedErrors).toEqual([]);
   });
 
+  // The change code mail (AU-R157) is a verification mail too: a replay discards it while it waits and the retention
+  // sweep disposes of it after its 90 days, like the signup and reset code mails (DR-R14·DR-R19).
+  it('discards a waiting change code mail and disposes of an old one like the other code mails', async () => {
+    const member = await seedMember('change-code-member');
+    const now = await fixture.prisma.getDatabaseNow();
+    const waitingChangeCode = await seedMail({
+      mailKind: 'PASSWORD_CHANGE_VERIFICATION',
+      status: 'PENDING',
+      targetUserId: member.userId,
+    });
+    const sentChangeCode = await seedMail({
+      mailKind: 'PASSWORD_CHANGE_VERIFICATION',
+      status: 'ACCEPTED',
+      targetUserId: member.userId,
+      completedAt: new Date(now.getTime() - 91 * DAY_MS),
+    });
+
+    const summary = await runRestoreReplay(replayDeps(), { accounts: null });
+
+    expect(summary).toMatchObject({ complete: true, verificationMailsDiscarded: 1 });
+    await expect(
+      fixture.prisma.authMailOutboxEvent.findUniqueOrThrow({
+        where: { id: waitingChangeCode.id },
+        select: { status: true, payloadCiphertext: true },
+      }),
+    ).resolves.toEqual({ status: 'SUPERSEDED', payloadCiphertext: null });
+    await expect(
+      fixture.prisma.authMailOutboxEvent.count({ where: { id: sentChangeCode.id } }),
+    ).resolves.toBe(0);
+    expect(reportedErrors).toEqual([]);
+  });
+
   it('runs the retention sweep until no row is due and the disposal is on the disposal record', async () => {
     const now = await fixture.prisma.getDatabaseNow();
     const expiredMail = await seedMail({

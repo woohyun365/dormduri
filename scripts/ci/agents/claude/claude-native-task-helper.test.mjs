@@ -1607,7 +1607,7 @@ test('the native subject reviewer prompt keeps its fixed lines and gets no packe
     NO_GRADE_LINE,
     `- ${responsePathOf(r.subject.taskId)} is the read-only subject's response under review; its claims and self-assessment are not evidence. Check them against the other read paths.`,
     `- Read the result template file with the Read tool before judging: ${review.templateFile.path}. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.`,
-    '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL.',
+    '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL. Send only that JSON as the whole message: no Markdown code fence and no text before or after it.',
   ]);
   assert.deepEqual(review.resultTemplate.unjudgedBehaviors, []);
   assert.ok(!review.reviewerPrompt.includes('KNU_REVIEW_PACKET'));
@@ -5605,7 +5605,7 @@ const COPY_SHAPE_KEPT = [
   NO_GRADE_LINE,
   '- Read the packet file first with the Read tool: .artifacts/state/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.',
   '- Read the result template file with the Read tool before judging: .artifacts/state/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.',
-  '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL.',
+  '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL. Send only that JSON as the whole message: no Markdown code fence and no text before or after it.',
 ];
 
 test('a held-out copy subject keeps its prompt outside the runner record and input copy lines (RL-P2 RED 9)', (t) => {
@@ -5694,7 +5694,6 @@ test('settle --task writes a Parent reviewer result file or names an unparsed re
   assert.equal(again.resultPath, resultPath);
   for (const response of [
     () => 'Overall verdict: PASS',
-    (template) => `\`\`\`json\n${JSON.stringify(template)}\n\`\`\``,
     (template) => `Final result:\n${JSON.stringify(template)}`,
     () => JSON.stringify({ verdict: 'PASS', findings: [] }),
     (template) => JSON.stringify({ ...template, packetId: 'review-00000000-00000000' }),
@@ -5731,6 +5730,132 @@ test('settle --task names where an unparsed Parent reviewer response stops being
     `Bad escaped character in JSON at position ${offset} (line ${line} column ${column}); at line ${line} column ${column} (offset ${offset})`,
     'goal 19: the settle output names no parse position',
   );
+});
+
+// #1268·V-PR2 r2 (Owner TSR-Q1): a Parent reviewer's final message is its result as the whole text, as one fenced
+// block (``` or ```json) that is the whole text, or as one fenced block that ends the text after prose. A fenced result
+// writes the same result file as the bare JSON and settle names its shape (resultShape); the prose is not read, so a
+// result JSON written in it is not the result.
+test('settle --task reads a Parent reviewer result from the one fenced block that ends the response (#1268)', (t) => {
+  const bare = settledParentReview(t);
+  assert.deepEqual(bare.status.observationErrors, []);
+  assert.equal(Object.hasOwn(bare.status, 'resultShape'), false, 'the bare JSON names no shape');
+  const prose =
+    'I found no blocking findings in round 2, so the verdict is PASS.\nThe round 1 findings are closed: `a.mjs` was fixed.';
+  const fence = (body, info = 'json') => `\`\`\`${info}\n${body}\n\`\`\``;
+  // null: the characters before the fence are counted, not fixed here.
+  for (const [response, textBefore] of [
+    [(template) => fence(JSON.stringify(template)), 0],
+    [(template) => `${fence(JSON.stringify(template, null, 2), '')}\n`, 0],
+    [(template) => `${prose}\n\n${fence(JSON.stringify(template))}`, prose.length],
+    [
+      (template) =>
+        `Draft: ${JSON.stringify({ ...template, verdict: 'FAIL' })}\n${fence(JSON.stringify(template))}`,
+      null,
+    ],
+  ]) {
+    const fenced = settledParentReview(t, { response });
+    const label = response.toString();
+    assert.deepEqual(fenced.status.observationErrors, [], label);
+    const resultPath = `${PACKET_DIR}/${reviewIdOf(fenced.review)}.result.json`;
+    assert.equal(fenced.status.resultPath, resultPath, label);
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(fenced.r.root, resultPath), 'utf8')),
+      { ...fenced.review.resultTemplate, verdict: 'PASS' },
+      label,
+    );
+    const { fenceLines, textBefore: before, textAfter } = fenced.status.resultShape;
+    assert.deepEqual([fenceLines, textAfter], [2, 0], label);
+    if (textBefore === null) assert.ok(before > 0, label);
+    else assert.equal(before, textBefore, label);
+    assert.equal(Object.hasOwn(fenced.status, 'resultParseError'), false, label);
+  }
+});
+
+// #1268·V-PR2 r2 (Owner TSR-Q1): any other shape is review-result-unparsed with no result file, and settle names the
+// shape (fence lines, non-space characters before the first and after the last fence line). Two result blocks, a fence
+// in the prose, text after the closing fence, a fence other than ``` or ```json, an indented or unclosed fence and an
+// unfenced JSON after prose are refused, as are prose only and a fenced JSON that is not this review's result. A JSON
+// error inside the one fenced block is placed in that block.
+test('settle --task refuses any other Parent reviewer response shape and names it (#1268)', (t) => {
+  const fence = (body, info = 'json') => `\`\`\`${info}\n${body}\n\`\`\``;
+  // null: the characters are counted, not fixed here.
+  for (const [response, shape, parseError] of [
+    [
+      (template) =>
+        `Result:\n${fence(JSON.stringify(template))}\n${fence(JSON.stringify(template))}`,
+      [4, 7, 0],
+      false,
+    ],
+    [
+      (template) =>
+        `Quoted from the packet:\n${fence(JSON.stringify({ ...template, verdict: 'FAIL' }))}\nMine:\n${fence(JSON.stringify(template))}`,
+      [4, 23, 0],
+      false,
+    ],
+    [(template) => `${fence(JSON.stringify(template))}\nDone.`, [2, 0, 5], false],
+    [(template) => `~~~json\n${JSON.stringify(template)}\n~~~`, [2, 0, 0], false],
+    [(template) => fence(JSON.stringify(template), 'js'), [2, 0, 0], false],
+    [(template) => `  ${fence(JSON.stringify(template))}`, [2, 0, 0], false],
+    [(template) => `\`\`\`json\n${JSON.stringify(template)}`, [1, 0, null], false],
+    [(template) => `Final result:\n${JSON.stringify(template)}`, [0, 0, 0], true],
+    [() => 'I found no blocking findings, so the verdict is PASS.', [0, 0, 0], true],
+    [() => fence('{"verdict": PASS}'), [2, 0, 0], true],
+    [(template) => fence(JSON.stringify({ ...template, findings: null })), [2, 0, 0], false],
+    [
+      (template) => fence(JSON.stringify({ ...template, packetId: 'review-00000000-00000000' })),
+      [2, 0, 0],
+      false,
+    ],
+  ]) {
+    const unparsed = settledParentReview(t, { response });
+    const label = response.toString();
+    assert.ok(unparsed.status.observationErrors.includes('review-result-unparsed'), label);
+    assert.equal(unparsed.status.resultPath, null, label);
+    assert.equal(
+      existsSync(join(unparsed.r.root, `${PACKET_DIR}/${reviewIdOf(unparsed.review)}.result.json`)),
+      false,
+      label,
+    );
+    const { fenceLines, textBefore, textAfter } = unparsed.status.resultShape;
+    assert.deepEqual([fenceLines, textBefore], shape.slice(0, 2), label);
+    if (shape[2] === null) assert.ok(textAfter > 0, label);
+    else assert.equal(textAfter, shape[2], label);
+    assert.equal(Object.hasOwn(unparsed.status, 'resultParseError'), parseError, label);
+  }
+  // A JSON error inside the one fenced block is placed in the block (line 1), not in the whole response (line 2).
+  const broken = settledParentReview(t, { response: () => fence('{"verdict": PASS}') });
+  assert.match(broken.status.resultParseError, /; at line 1 column \d+ \(offset \d+\)$/u);
+});
+
+// #1268: a native subject reviewer settled through the helper is read as its completion reads it: the whole text or
+// the one fenced block that ends it. The builder that links that reviewer reads the same block from its receipt.
+test('settle reads a native subject reviewer result from its closing fenced block, and the linked builder settles (#1268)', (t) => {
+  const r = settledSubject(t);
+  const review = reviewOf(r);
+  const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
+  dispatch(
+    r,
+    reviewer,
+    'review-1',
+    `No blocking findings.\n\n\`\`\`json\n${passing(review)}\n\`\`\``,
+  );
+  const reviewed = settleClaudeNativeTask(
+    reviewer.taskId,
+    judgment(reviewer, 'terminal review result delivered for the frozen packet'),
+    { root: r.root },
+  );
+  assert.equal(
+    reviewed.valid,
+    true,
+    `#1268 native subject reviewer: ${reviewed.errors.join('; ')}`,
+  );
+  const settled = settleClaudeNativeTask(
+    r.subject.taskId,
+    judgment(r.subject, 'sample.txt analyzed', { reviewerTaskId: reviewer.taskId }),
+    { root: r.root },
+  );
+  assert.equal(settled.valid, true, `#1268 linked builder: ${settled.errors.join('; ')}`);
 });
 
 // P6 ② RED 4: a finished reviewer settlement closes its packet: settle --task of a Parent reviewer and the judgment
@@ -8588,7 +8713,7 @@ const COPY_SHAPED_PROMPT = [
   '- Read the packet file first with the Read tool: .artifacts/state/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.',
   '- Read the result template file with the Read tool before judging: .artifacts/state/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.',
   '- Ignored inputs (plans, evidence, runner outputs) are frozen copies: for an ignored path named here or in a file named here, read .artifacts/state/claude-review-packets/<reviewId>.inputs/<that path>. The originals are outside your read scope.',
-  '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL.',
+  '- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL. Send only that JSON as the whole message: no Markdown code fence and no text before or after it.',
   'KNU_REVIEW_RESULT_TEMPLATE_FILE:.artifacts/state/claude-review-packets/<reviewId>.template.json sha256:<digest>',
   'KNU_REVIEW_PACKET_FILE:.artifacts/state/claude-review-packets/<reviewId>.json sha256:<digest>',
   'KNU_REVIEW_RUNNER_FILE:.artifacts/state/claude-review-packets/<reviewId>.runner.json sha256:<digest>',

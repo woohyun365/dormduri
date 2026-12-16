@@ -1,7 +1,5 @@
 import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
 import {
-  CHAT_REALTIME_ALLOWED_ORIGINS_ENV,
-  CHAT_REALTIME_TRUST_PROXY_ENV,
   DEFAULT_CHAT_REALTIME_DISPATCHER_BATCH_SIZE,
   DEFAULT_CHAT_REALTIME_DISPATCHER_CLAIM_LEASE_MS,
   DEFAULT_CHAT_REALTIME_DISPATCHER_ENABLED,
@@ -18,11 +16,6 @@ import {
   DEFAULT_CHAT_REALTIME_TICKET_IP_WINDOW_SECONDS,
   DEFAULT_CHAT_REALTIME_TICKET_USER_LIMIT,
   DEFAULT_CHAT_REALTIME_TICKET_USER_WINDOW_SECONDS,
-  DEFAULT_CHAT_REALTIME_WS_CONCURRENT_USER_LIMIT,
-  DEFAULT_CHAT_REALTIME_WS_CONNECT_IP_LIMIT,
-  DEFAULT_CHAT_REALTIME_WS_CONNECT_IP_WINDOW_SECONDS,
-  DEFAULT_CHAT_REALTIME_WS_CONNECT_USER_LIMIT,
-  DEFAULT_CHAT_REALTIME_WS_CONNECT_USER_WINDOW_SECONDS,
   DEFAULT_CHAT_REALTIME_WS_SUBSCRIBE_FAILURE_LIMIT,
   DEFAULT_CHAT_REALTIME_WS_SUBSCRIBE_FAILURE_WINDOW_SECONDS,
   DEFAULT_CHAT_REALTIME_WS_SUBSCRIBE_SOCKET_LIMIT,
@@ -31,13 +24,10 @@ import {
 import {
   booleanEnv,
   numberEnv,
-  optionalTrimmedString,
   type EnvSchemaDefinition,
 } from '../../config/environment/joi-helpers.js';
 
 export const realtimeEnvSchema = {
-  [CHAT_REALTIME_ALLOWED_ORIGINS_ENV]: optionalTrimmedString(),
-  [CHAT_REALTIME_TRUST_PROXY_ENV]: booleanEnv(false),
   CHAT_REALTIME_DISPATCHER_ENABLED: booleanEnv(DEFAULT_CHAT_REALTIME_DISPATCHER_ENABLED),
   CHAT_REALTIME_DISPATCHER_INTERVAL_MS: numberEnv(DEFAULT_CHAT_REALTIME_DISPATCHER_INTERVAL_MS, {
     min: 100,
@@ -89,26 +79,6 @@ export const realtimeEnvSchema = {
     DEFAULT_CHAT_REALTIME_TICKET_IP_WINDOW_SECONDS,
     { min: 1 },
   ),
-  CHAT_REALTIME_WS_CONNECT_IP_LIMIT: numberEnv(DEFAULT_CHAT_REALTIME_WS_CONNECT_IP_LIMIT, {
-    min: 1,
-  }),
-  CHAT_REALTIME_WS_CONNECT_IP_WINDOW_SECONDS: numberEnv(
-    DEFAULT_CHAT_REALTIME_WS_CONNECT_IP_WINDOW_SECONDS,
-    { min: 1 },
-  ),
-  CHAT_REALTIME_WS_CONNECT_USER_LIMIT: numberEnv(DEFAULT_CHAT_REALTIME_WS_CONNECT_USER_LIMIT, {
-    min: 1,
-  }),
-  CHAT_REALTIME_WS_CONNECT_USER_WINDOW_SECONDS: numberEnv(
-    DEFAULT_CHAT_REALTIME_WS_CONNECT_USER_WINDOW_SECONDS,
-    { min: 1 },
-  ),
-  CHAT_REALTIME_WS_CONCURRENT_USER_LIMIT: numberEnv(
-    DEFAULT_CHAT_REALTIME_WS_CONCURRENT_USER_LIMIT,
-    {
-      min: 1,
-    },
-  ),
   CHAT_REALTIME_WS_SUBSCRIBE_SOCKET_LIMIT: numberEnv(
     DEFAULT_CHAT_REALTIME_WS_SUBSCRIBE_SOCKET_LIMIT,
     { min: 1 },
@@ -128,25 +98,6 @@ export const realtimeEnvSchema = {
 } satisfies EnvSchemaDefinition;
 
 export const realtimeEnvKeys = defineEnvKeys([
-  {
-    key: 'CHAT_REALTIME_ALLOWED_ORIGINS',
-    owner: 'chat-realtime',
-    category: 'ingress',
-    source: 'process-env',
-    defaultPolicy: 'optional',
-    targetRequired: true,
-    description: 'Socket.IO origin allowlist.',
-  },
-  {
-    key: 'CHAT_REALTIME_TRUST_PROXY',
-    owner: 'chat-realtime',
-    category: 'ingress',
-    source: 'process-env',
-    defaultPolicy: 'safe-local-default',
-    targetRequired: true,
-    description:
-      'Opt-in realtime forwarding; requires explicit HTTP proxy peer IP/CIDRs and zero hops.',
-  },
   ...[
     'CHAT_REALTIME_DISPATCHER_ENABLED',
     'CHAT_REALTIME_DISPATCHER_INTERVAL_MS',
@@ -164,11 +115,6 @@ export const realtimeEnvKeys = defineEnvKeys([
     'CHAT_REALTIME_TICKET_USER_WINDOW_SECONDS',
     'CHAT_REALTIME_TICKET_IP_LIMIT',
     'CHAT_REALTIME_TICKET_IP_WINDOW_SECONDS',
-    'CHAT_REALTIME_WS_CONNECT_IP_LIMIT',
-    'CHAT_REALTIME_WS_CONNECT_IP_WINDOW_SECONDS',
-    'CHAT_REALTIME_WS_CONNECT_USER_LIMIT',
-    'CHAT_REALTIME_WS_CONNECT_USER_WINDOW_SECONDS',
-    'CHAT_REALTIME_WS_CONCURRENT_USER_LIMIT',
     'CHAT_REALTIME_WS_SUBSCRIBE_SOCKET_LIMIT',
     'CHAT_REALTIME_WS_SUBSCRIBE_SOCKET_WINDOW_SECONDS',
     'CHAT_REALTIME_WS_SUBSCRIBE_FAILURE_LIMIT',

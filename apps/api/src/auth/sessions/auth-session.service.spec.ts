@@ -64,6 +64,8 @@ describe('AuthSessionService', () => {
   const issueSessionCommand = new IssueSessionCommand(repository);
   const authSettings = {
     renewalPreviousTokenGraceEnabled: true,
+    signupMode: 'open',
+    signupAllowlist: new Set<string>(),
   };
   const renewSessionCommand = new RenewSessionCommand(
     repository,

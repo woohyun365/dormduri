@@ -1,5 +1,8 @@
 import type { NextRequest } from 'next/server';
-import { AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE } from '@repo/account-contract';
+import {
+  AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
+  genericErrorResponseSchema,
+} from '@repo/account-contract';
 import { sendBffUpstreamRequest } from '@/app/api/_bff/forward';
 import {
   startBffReliabilityMeasurement,
@@ -10,8 +13,26 @@ import {
   filterForwardHeaderRecord,
   readBffJsonResponse,
 } from '@/app/api/_bff/security';
+import { pickAuthMutationResponseBody } from './auth-request-guard';
 
 const ALLOWED_AUTH_METHODS = new Set(['GET', 'POST', 'DELETE']);
+
+// Refusals the API answers before or beside the endpoint's own answer: 401 when the session is gone, 403 for the reconsent
+// gate or a missing capability, and 429 when a request limit is spent, the IP limit of the throttler guard on every route
+// as well as the endpoint's own limits. The answer's contract does not list them all (the IP limit's TOO_MANY_REQUESTS is
+// in none of the enumerated failure codes), so they reach the screen as the refusal they are.
+const PASSED_REFUSAL_STATUSES = new Set([401, 403, 429]);
+
+// The API error filter (apps/api/src/platform/http/api-exception.filter.ts) adds these to every refusal body. They are
+// the filter's envelope, not the endpoint's answer, so any other refusal is checked against the answer's contract without
+// them: one whose code the contract knows then reaches the screen instead of turning into a 502.
+const API_ERROR_ENVELOPE_FIELDS = ['statusCode', 'timestamp', 'path'] as const;
+
+function withoutApiErrorEnvelope(json: Record<string, unknown>): Record<string, unknown> {
+  const answer = { ...json };
+  for (const field of API_ERROR_ENVELOPE_FIELDS) delete answer[field];
+  return answer;
+}
 
 export type AuthUpstreamResponseSchema = {
   safeParse(
@@ -95,6 +116,7 @@ const AUTH_OPERATION_BY_PATH: Readonly<Record<string, string>> = {
   '/auth/logout': 'auth.session.logout',
   '/auth/session': 'auth.session.read',
   '/auth/sessions': 'auth.session.list',
+  '/auth/sessions/revoke-others': 'auth.session.revoke_others',
   '/auth/renew-session': 'auth.session.renew',
   '/auth/signup': 'auth.signup.create',
   '/auth/signup/validate-nickname': 'auth.signup.validate_nickname',
@@ -104,6 +126,9 @@ const AUTH_OPERATION_BY_PATH: Readonly<Record<string, string>> = {
   '/auth/verify-reset-code': 'auth.password_reset.verify_code',
   '/auth/reset-password': 'auth.password_reset.complete',
   '/auth/change-password': 'auth.change_password',
+  '/auth/send-change-password-code': 'auth.change_password.send_code',
+  '/auth/verify-change-password-code': 'auth.change_password.verify_code',
+  '/auth/change-password/email-code': 'auth.change_password.email_code',
   '/auth/dev/users': 'auth.dev_users',
 };
 
@@ -234,8 +259,34 @@ export async function forwardAuthRequest(
     return complete({ ...safeResult, failureKind: safeJsonFailure });
   }
 
+  if (
+    options.responseSchema &&
+    PASSED_REFUSAL_STATUSES.has(safeResult.response.status) &&
+    typeof safeResult.json.code === 'string'
+  ) {
+    // Passed as the refusal it is, before the answer's contract, with only the safe error fields checked against the
+    // common error shape: the screen renews the session after a 401, sends a member who owes reconsent to the reconsent
+    // screen and waits out a 429 (its wait and Retry-After header go with it). A 401, 403 or 429 without a code did not
+    // come from the API and still meets the contract check.
+    const refusal: Record<string, unknown> = {};
+    for (const [field, value] of Object.entries(pickAuthMutationResponseBody(safeResult.json))) {
+      if (value !== undefined) refusal[field] = value;
+    }
+    const checked = genericErrorResponseSchema.safeParse(refusal);
+    if (!checked.success) {
+      return complete(
+        buildSafeAuthForwardResult('BFF_UPSTREAM_SCHEMA_MISMATCH', 502, 'invalid-response'),
+      );
+    }
+    return complete({ response: safeResult.response, json: checked.data });
+  }
+
   if (options.responseSchema) {
-    const parsed = options.responseSchema.safeParse(safeResult.json);
+    const parsed = options.responseSchema.safeParse(
+      safeResult.response.status >= 400
+        ? withoutApiErrorEnvelope(safeResult.json)
+        : safeResult.json,
+    );
     if (!parsed.success) {
       return complete(
         buildSafeAuthForwardResult('BFF_UPSTREAM_SCHEMA_MISMATCH', 502, 'invalid-response'),

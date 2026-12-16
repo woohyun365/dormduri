@@ -10,7 +10,7 @@
 ## 지금 단계
 
 지금 운영 관측은 user host의 관측 stack 다섯(Alloy·Loki·Prometheus·Grafana·Alertmanager)과 Slack 경보, RDS CloudWatch 경보,
-외부 가용성 경보다. 백오피스 host Alloy가 백오피스 log·지표를 user host 수신 gateway로 보낸다. Web과 API에는 Sentry SDK가 있지만 운영 DSN을 넣지 않아 아무것도 보내지 않는다. 배치·보존·접근·가림·경보 대응 절차는
+외부 가용성 경보다. 백오피스 host Alloy가 백오피스 log·지표를 user host 수신 gateway로 보낸다. Web과 API에는 Sentry SDK가 있고, 처리방침 둘째 개정 시행 뒤 그 설정을 담은 승격 배포부터 운영에서 보낸다(Web은 `web-cd.yml` build 인자의 DSN, API는 secret 묶음의 선택 key `SENTRY_DSN`을 넣은 뒤). 켜는 순서와 확인은 [Web Sentry readiness](../../../infra/release/runbooks/components/web-sentry/readiness.md)와 [API Sentry readiness](../../../infra/release/runbooks/components/api-sentry/readiness.md)가 소유한다. 배치·보존·접근·가림·경보 대응 절차는
 [Observability production operations](../../../infra/observability/runbooks/production-stack.md)가 소유한다.
 
 ```text
@@ -46,8 +46,8 @@ Route 53 HTTPS health check (apex /, SNI)
 ## 이후 목표
 
 API 단계부터 BackOffice까지의 관측 구성이다. 아래 구성은 2026-08-08·2026-08-11에 정했다. 관측 stack의 위치와 접근
-경로, 경보 채널(Slack channel 하나), Web Sentry 끔은 API 단계 준비에서 정했고(Owner 2026-11-05) 위
-[지금 단계](#지금-단계)가 적용한 구성이다. BackOffice 수집 흐름은 백오피스 단계 배포(2026-11-23)가 적용했다. 아래 표의 Sentry 행 넷은 운영 DSN을 넣어 Sentry를 켤 때의 목표다.
+경로, 경보 채널(Slack channel 하나)은 API 단계 준비에서 정했고(Owner 2026-11-05) 위
+[지금 단계](#지금-단계)가 적용한 구성이다. BackOffice 수집 흐름은 백오피스 단계 배포(2026-11-23)가 적용했다. 아래 표의 Sentry 행 넷은 위 지금 단계의 켜는 순서를 마친 뒤의 구성이다.
 
 ### 목표 구성
 
@@ -104,7 +104,8 @@ RDS CPU / connection / memory / IOPS
   단계(API 호출·인증 cookie 처리)의 표본 span은 managed Sentry가 production owner다.
 - API는 응답 5xx와 process를 끝내는 오류만 Sentry로 보낸다. 4xx와 요청 완료는 API structured log가 소유한다.
 - Local manual Web Vital reporter와 recording transport는 개발 진단용이며 production owner가 아니다.
-- Sentry source map upload와 production intake는 managed account, privacy와 release evidence가 확인될 때만 활성화한다.
+- Sentry production intake와 source map upload는 처리방침 둘째 개정 시행 뒤 켜고, 켠 뒤 수집 표본·symbolication·email 경보
+  확인을 release evidence로 남긴다. Source map은 image 밖으로 꺼내 `sentry-upload` environment의 upload job이 올린다.
 
 ### 배치와 접근 경계
 
@@ -160,13 +161,14 @@ Ingress(nginx)와 Web의 요청 log는 [운영 관측 정책](../../policies/ope
 
 ## 변경 이력
 
-| 날짜       | 변경 내용                                                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------------------- |
-| 2026-08-08 | Browser=Sentry, server log=Loki, metric=Prometheus, UI=Grafana 책임을 확정했다.                                     |
-| 2026-08-11 | 정책에서 도구 선택과 데이터 흐름을 분리하고 BackOffice·제품 데이터 경계를 명확히 했다.                              |
-| 2026-09-03 | API metric client를 공식 successor인 `@prometheus-io/client`로 교체했다.                                            |
-| 2026-10-31 | 지금 Web 단계의 외부 가용성 경보 경로를 첫 절로 두고 수집 stack·Sentry·DB 지표 구성을 이후 목표 절로 옮겼다.        |
-| 2026-11-20 | API 단계 첫 배포 뒤 첫 절을 지금 API 단계(관측 stack 다섯·Slack·RDS 경보·외부 가용성 경보, Web Sentry 끔)로 고쳤다. |
-| 2026-11-08 | nginx·Web 요청 log를 운영 log로 분류하고 지금과 이후의 원본 IP 위치, 목표 구성의 ingress 수집을 적었다(#759·#869).  |
-| 2026-11-22 | BackOffice 관측을 Alloy push와 user host 수신 gateway로 정하고 API scrape를 gateway 경유로 바꿨다(#974).            |
-| 2026-11-23 | 백오피스 단계 첫 배포 뒤 첫 절을 지금 단계(백오피스 Alloy push·gateway 경유 API scrape)로 고쳤다.                   |
+| 날짜       | 변경 내용                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-08-08 | Browser=Sentry, server log=Loki, metric=Prometheus, UI=Grafana 책임을 확정했다.                                                             |
+| 2026-08-11 | 정책에서 도구 선택과 데이터 흐름을 분리하고 BackOffice·제품 데이터 경계를 명확히 했다.                                                      |
+| 2026-09-03 | API metric client를 공식 successor인 `@prometheus-io/client`로 교체했다.                                                                    |
+| 2026-10-31 | 지금 Web 단계의 외부 가용성 경보 경로를 첫 절로 두고 수집 stack·Sentry·DB 지표 구성을 이후 목표 절로 옮겼다.                                |
+| 2026-11-20 | API 단계 첫 배포 뒤 첫 절을 지금 API 단계(관측 stack 다섯·Slack·RDS 경보·외부 가용성 경보, Web Sentry 끔)로 고쳤다.                         |
+| 2026-11-08 | nginx·Web 요청 log를 운영 log로 분류하고 지금과 이후의 원본 IP 위치, 목표 구성의 ingress 수집을 적었다(#759·#869).                          |
+| 2026-11-22 | BackOffice 관측을 Alloy push와 user host 수신 gateway로 정하고 API scrape를 gateway 경유로 바꿨다(#974).                                    |
+| 2026-11-23 | 백오피스 단계 첫 배포 뒤 첫 절을 지금 단계(백오피스 Alloy push·gateway 경유 API scrape)로 고쳤다.                                           |
+| 2026-12-15 | 지금 단계의 Sentry 줄을 둘째 개정 시행 뒤 승격 배포부터 켜는 구성(Web build 인자 DSN, API 묶음 선택 key, source map upload job)으로 고쳤다. |

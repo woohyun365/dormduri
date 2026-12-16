@@ -30,7 +30,7 @@ overrides:
   # and the Tailwind, Vite, Storybook, and Sentry ranges on a single PostCSS
   # instead of a Next-only duplicate; 8.5.28 is the repository floor, not an
   # advisory fix. Remove it when every build parent resolves 8.5.28+ without it.
-  postcss: 8.5.34
+  postcss: 8.5.35
   # @prisma/config 7.10.1 (the Prisma CLI config loader, shipped in the API,
   # backoffice API and migrate images) pins effect 3.20.0 exactly, below the
   # GHSA-7589-6fvf-x4pw fix. Its config schema never calls Schema.TemplateLiteral,
@@ -71,7 +71,7 @@ overrides:
   '@sentry/bundler-plugins>webpack': '-'
 
 catalog:
-  '@types/node': 26.6.11
+  '@types/node': 26.6.12
   '@eslint/js': 10.0.1
   '@playwright/test': 1.65.2
   '@sentry/cli': 4.8.0
@@ -85,9 +85,9 @@ catalog:
   '@vitejs/plugin-react': 6.3.1
   '@vitest/coverage-v8': 5.1.2
   eslint: 10.16.0
-  eslint-config-next: 16.5.0
+  eslint-config-next: 16.5.1
   eslint-config-prettier: 10.2.0
-  next: 16.5.0
+  next: 16.5.1
   prettier: 3.10.2
   react: 19.3.1
   react-dom: 19.3.1

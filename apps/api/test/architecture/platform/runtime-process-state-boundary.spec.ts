@@ -57,7 +57,7 @@ describe('combined runtime documentation boundary', () => {
 
     expect(main.match(/NestFactory\.create\s*\(/g)).toHaveLength(1);
     expect(main).toMatch(/NestFactory\.create\(AppModule\b/);
-    expect(main).toMatch(/useWebSocketAdapter\(new ChatRealtimeIoAdapter\(app, chatSettings\)\)/);
+    expect(main).toMatch(/useWebSocketAdapter\(\s*new RealtimeIoAdapter\(app, realtimeSettings,/);
     expect(main).not.toContain('createApplicationContext');
     expect(appModule).toMatch(/ScheduleModule\.forRoot\(\)/);
     for (const owner of ['AuthModule', 'ChatModule', 'LifecycleModule']) {
@@ -93,8 +93,9 @@ describe('combined runtime documentation boundary', () => {
     for (const owner of [
       'ChatRealtimeTicketService',
       'ChatRealtimeRateLimiterService.buckets',
+      'RealtimeConnectionLimiterService.buckets',
       'userSocketCounts / gateway registration',
-      'ChatRealtimeIoAdapter pre-auth closure',
+      'RealtimeIoAdapter pre-auth closure',
       'ChatRealtimePublisher',
       'AuthMailDispatcherService',
       'ChatRealtimeDispatcherService',
