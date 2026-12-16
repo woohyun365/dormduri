@@ -104,7 +104,7 @@ page_ok() {
 
 smoke_serving() {
   page_ok / 200 && page_ok /privacy 200 && page_ok /terms 200 \
-    && page_ok /signup 503 '준비 중' \
+    && page_ok /main 503 '준비 중' \
     && page_ok /__smoke_not_allowed 404 '페이지를 찾을 수 없어요'
 }
 

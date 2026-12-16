@@ -97,30 +97,72 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/_next/static/%252e%252e/%252e%252e/x',
     '/_next/static/a%3Fb',
   ].map((path) => ({ mode: 'serving', path, expect: { status: 400, notWeb: true } })),
-  ...['/login', '/signup', '/password-reset', '/main', '/main/chat', '/notices/1', '/support'].map(
-    (path) => ({ mode: 'serving', path, expect: page(PAGE_TITLES.comingSoon, 503, '3600') }),
-  ),
+  // Auth 화면. CD는 rollback 뒤에도 외부 smoke를 돌고 그때 뜬 직전 ingress는 이 경로를 아직 '준비 중'으로 닫았을 수 있으므로,
+  // 직전 쌍이 떠 있을 수 있는 외부 smoke만 그 응답(previousExpect)도 받는다(checkResponse).
+  ...[
+    '/account',
+    '/account/delete',
+    '/account/devices',
+    '/account/password',
+    '/login',
+    '/password-reset',
+    '/reconsent',
+    '/signup',
+  ].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: web(),
+    previousExpect: page(PAGE_TITLES.comingSoon, 503, '3600'),
+  })),
+  // Auth 화면이 부르는 BFF(정확 경로와 기기 하나 끝내기의 접두). 실제 Web은 API 응답(인증 실패 등)을 넘기므로 stub에서만 본다.
+  ...[
+    { path: '/api/auth/session/resolve' },
+    { path: '/api/auth/sessions' },
+    { method: 'POST', path: '/api/auth/sessions/revoke-others' },
+    { method: 'POST', path: '/api/auth/login' },
+    { method: 'DELETE', path: '/api/auth/sessions/session-1' },
+    { method: 'POST', path: '/api/legal/consents' },
+    { path: '/api/legal/consents/pending' },
+    { path: '/api/legal/documents/active-bundle?x=1' },
+  ].map((request) => ({ mode: 'serving', ...request, expect: web(), stubOnly: true })),
+  ...['/main', '/main/chat', '/notices/1', '/notifications', '/support'].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: page(PAGE_TITLES.comingSoon, 503, '3600'),
+  })),
   // API 단계에도 공개 API 주소는 없다(production-api-baseline D-AB1). api-cd 외부 smoke가 API health 경로도 본다(D-AB12).
-  ...['/api', '/api/health', '/api/legal/documents/active-bundle', '/api/auth/session?x=1'].map(
-    (path) => ({
-      mode: 'serving',
-      path,
-      expect: jsonComingSoon(),
-    }),
-  ),
-  { mode: 'serving', method: 'POST', path: '/api/auth/login', expect: jsonComingSoon() },
+  // 연 BFF 밖의 `/api/**`(닫은 Auth BFF 둘, 없는 Auth 경로, 열지 않은 법적 문서 BFF와 끝 slash 포함)는 그대로 JSON '준비 중'이다.
+  ...[
+    '/api',
+    '/api/health',
+    '/api/auth',
+    '/api/auth/dev-users',
+    '/api/auth/renew-session',
+    '/api/auth/unknown',
+    '/api/legal/consents/',
+    '/api/legal/documents/privacy',
+    '/api/matches/requests?x=1',
+  ].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: jsonComingSoon(),
+  })),
+  { mode: 'serving', method: 'POST', path: '/api/reports', expect: jsonComingSoon() },
   { mode: 'serving', path: '/apix', expect: page(PAGE_TITLES.notFound, 404, null) },
   {
     mode: 'serving',
     method: 'PUT',
-    path: '/signup',
+    path: '/main',
     expect: page(PAGE_TITLES.comingSoon, 503, '3600'),
   },
-  ...['/abc', '/loginx', '/privacy/x', '/__pages/coming-soon.html'].map((path) => ({
-    mode: 'serving',
-    path,
-    expect: page(PAGE_TITLES.notFound, 404, null),
-  })),
+  // Auth 화면은 정확 경로만 열었으므로 그 조각 아래 다른 경로는 nginx '찾을 수 없음'이다.
+  ...['/abc', '/loginx', '/privacy/x', '/signup/x', '/account/x', '/__pages/coming-soon.html'].map(
+    (path) => ({
+      mode: 'serving',
+      path,
+      expect: page(PAGE_TITLES.notFound, 404, null),
+    }),
+  ),
   { mode: 'serving', method: 'POST', path: '/abc', expect: page(PAGE_TITLES.notFound, 404, null) },
   {
     mode: 'serving',
@@ -171,8 +213,13 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     headers: { Referer: LOG_PROBE_REFERER },
     expect: page(PAGE_TITLES.unavailable, 503, '60'),
   },
-  { mode: 'web-down', path: '/signup', expect: page(PAGE_TITLES.comingSoon, 503, '3600') },
-  { mode: 'web-down', method: 'POST', path: '/api/auth/login', expect: jsonComingSoon() },
+  ...[{ path: '/signup' }, { method: 'POST', path: '/api/auth/login' }].map((request) => ({
+    mode: 'web-down',
+    ...request,
+    expect: page(PAGE_TITLES.unavailable, 503, '60'),
+  })),
+  { mode: 'web-down', path: '/main', expect: page(PAGE_TITLES.comingSoon, 503, '3600') },
+  { mode: 'web-down', method: 'POST', path: '/api/reports', expect: jsonComingSoon() },
   { mode: 'web-down', path: '/abc', expect: page(PAGE_TITLES.notFound, 404, null) },
   ...['/', '/privacy', '/signup', '/abc', '/_next/static/chunks/app.js'].map((path) => ({
     mode: 'maintenance',
@@ -193,10 +240,17 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
   },
 ]);
 
-// previousTitleForm: 정적 page 제목을 지금 형식과 이전 형식(previousTitleFormat) 둘 다 받는다. 이전 쌍이 떠 있을 수 있는
-// production 외부 smoke만 켠다. local smoke는 지금 저장소의 page를 띄우므로 지금 형식만 받는다.
+// previousTitleForm: 이전 쌍이 떠 있을 수 있는 production 외부 smoke만 켠다. 정적 page 제목을 지금 형식과 이전
+// 형식(previousTitleFormat) 둘 다 받고, case에 previousExpect가 있으면 직전 ingress가 그 경로에 내던 응답도 받는다. local
+// smoke는 지금 저장소의 ingress와 page를 띄우므로 지금 기대만 받는다.
 export function checkResponse(testCase, response, { previousTitleForm = false } = {}) {
-  const expect = testCase.expect;
+  const problems = expectationProblems(testCase, testCase.expect, response, previousTitleForm);
+  if (!problems.length || !previousTitleForm || !testCase.previousExpect) return problems;
+  const previous = expectationProblems(testCase, testCase.previousExpect, response, true);
+  return previous.length ? problems : [];
+}
+
+function expectationProblems(testCase, expect, response, previousTitleForm) {
   const staticTitles = (title) =>
     previousTitleForm ? [title, previousTitleFormat(title)] : [title];
   const problems = [];

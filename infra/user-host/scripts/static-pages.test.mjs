@@ -154,10 +154,13 @@ test('the pages share one design', () => {
   for (const style of rest) assert.equal(style, first);
 });
 
-test('the coming-soon page says sign-up and login open soon', () => {
+// After the Auth opening only the features after login stay coming-soon: the page says sign-up, login and the account
+// are open now and the rest opens later.
+test('the coming-soon page says the feature opens soon while sign-up, login and the account are open', () => {
   const text = visibleText(read('coming-soon.html'));
-  assert.match(text, /가입/u);
-  assert.match(text, /로그인/u);
+  assert.match(text, /이 기능은 곧 열려요/u);
+  assert.match(text, /가입·로그인과 계정 관리를 쓸 수 있어요/u);
+  assert.doesNotMatch(text, /가입과 로그인은 곧 열려요/u);
 });
 
 // ingress가 허용 목록 밖 주소에 내보내는 404 화면은 production에서 Web의 404 화면을 대신하므로 탭 제목이 같아야 한다.

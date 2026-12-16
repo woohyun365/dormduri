@@ -13,7 +13,16 @@ import {
   readRenderLimit,
   RENDER_LIMIT_DRAIN_MS,
 } from './ingress-smoke.mjs';
-import { expectedIngressRoutes, OPENED_PAGES, readWebRoutes } from './web-routes.mjs';
+import {
+  BFF_SEGMENT,
+  CLOSED_BFF_PATHS,
+  expectedIngressRoutes,
+  OPENED_BFF_PATHS,
+  OPENED_BFF_ROOTS,
+  OPENED_PAGES,
+  openedBffRoutes,
+  readWebRoutes,
+} from './web-routes.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const ingressRoot = resolve(repoRoot, 'infra/user-host/ingress');
@@ -145,6 +154,67 @@ test('the allow list sends only the opened pages, Next.js assets and the Web met
   assert.ok(guard.index < proxyWeb.indexOf('proxy_pass '), 'the guard runs before proxy_pass');
 });
 
+// The Auth opening sends the Auth screens and the BFF they call from the browser to Web (#820 Auth part, D-AST12). An
+// opened path that is no Web route would reach Web's not-found instead of nginx's, a new page under an opened segment
+// would answer nginx's not-found until the allow list decides it, and a new Auth BFF route opens with the next ingress
+// unless it is listed closed.
+test('the opened pages and BFF paths are Web routes, and every page under an opened segment is opened', () => {
+  const routes = readWebRoutes(repoRoot);
+  for (const page of OPENED_PAGES) assert.ok(routes.pages.includes(page), `${page} is a Web page`);
+  for (const path of [...OPENED_BFF_PATHS, ...CLOSED_BFF_PATHS])
+    assert.ok(routes.handlers.includes(path), `${path} is a BFF route`);
+  for (const root of OPENED_BFF_ROOTS)
+    assert.ok(root.startsWith(`/${BFF_SEGMENT}/`) && root.endsWith('/'), root);
+  assert.deepEqual(
+    routes.handlers.filter((handler) => !handler.startsWith(`/${BFF_SEGMENT}/`)),
+    [],
+    'every route handler is a BFF route, opened or answered with JSON coming-soon',
+  );
+  const openedSegments = new Set(OPENED_PAGES.map((page) => page.split('/')[1]).filter(Boolean));
+  assert.deepEqual(
+    routes.pages.filter(
+      (page) => openedSegments.has(page.split('/')[1]) && !OPENED_PAGES.includes(page),
+    ),
+    [],
+    'a new page under an opened segment needs an ingress decision',
+  );
+});
+
+// A prefix location ending in `/` that proxies answers the same path without the slash with a 301 to the slash form
+// (nginx location docs), and Next.js redirects that back. So each opened BFF prefix opens its path without the slash too.
+test('every opened BFF prefix ends in a slash after a dynamic segment and its path without the slash is opened exactly', () => {
+  const routes = readWebRoutes(repoRoot);
+  const bff = openedBffRoutes(routes);
+  assert.deepEqual(bff.prefix, ['/api/auth/sessions/']);
+  for (const prefix of bff.prefix) {
+    assert.ok(prefix.endsWith('/'), prefix);
+    assert.ok(bff.exact.includes(prefix.slice(0, -1)), `${prefix.slice(0, -1)} is opened exactly`);
+    assert.ok(
+      routes.handlers.some((handler) => handler.startsWith(prefix) && handler.includes('[')),
+      `${prefix} has a dynamic route`,
+    );
+  }
+  for (const closed of CLOSED_BFF_PATHS) {
+    assert.ok(!bff.exact.includes(closed), closed);
+    assert.ok(!bff.prefix.some((prefix) => closed.startsWith(prefix)), closed);
+  }
+  const fake = {
+    handlers: [
+      '/api/auth/a',
+      '/api/auth/dev-users',
+      '/api/auth/items',
+      '/api/auth/items/[id]',
+      '/api/auth/items/x',
+      '/api/legal/consents',
+      '/api/other',
+    ],
+  };
+  assert.deepEqual(openedBffRoutes(fake), {
+    exact: ['/api/auth/a', '/api/auth/items', ...OPENED_BFF_PATHS].sort(),
+    prefix: ['/api/auth/items/'],
+  });
+});
+
 test('every Web route the stage does not open is a coming-soon path, and nothing else is', () => {
   const expected = expectedIngressRoutes(readWebRoutes(repoRoot));
   assert.equal(comingSoon.length, 1);
@@ -153,36 +223,62 @@ test('every Web route the stage does not open is a coming-soon path, and nothing
   assert.equal(regexLocations.length, 2, 'only the page and BFF coming-soon locations use a regex');
 });
 
-// Before signup opens, the back office lets a revision of a legal document take effect the day after its approval. The
-// notice periods members are promised (legal-basis LB-R10) must be back in the change that opens signup.
-function missingNoticePeriod({ closedSegments, source }) {
+// The back office lets a revision of a legal document take effect the day after its approval while nobody but the
+// operator's invited accounts can sign up (legal-basis LB-R10, line before release). Once the public address takes every
+// school address (AUTH_SIGNUP_MODE open, the API default), the notice periods members are promised must be back: 7 and 30
+// days. The production sign-up mode is the API compose environment; a missing value is the API default.
+function productionSignupMode(compose) {
+  const modes = [...compose.matchAll(/^\s+AUTH_SIGNUP_MODE:\s*'?([a-z]+)'?\s*$/gmu)].map(
+    (match) => match[1],
+  );
+  assert.ok(new Set(modes).size <= 1, 'one production sign-up mode');
+  return modes[0] ?? 'open';
+}
+
+function missingNoticePeriod({ closedSegments, signupMode, source }) {
   const days =
     /LEGAL_NOTICE_DAYS = \{ GENERAL: (?<general>\d+), SIGNIFICANT: (?<significant>\d+) \}/u.exec(
       source,
     )?.groups;
   assert.ok(days, 'LEGAL_NOTICE_DAYS is readable');
-  const promised = Number(days.general) === 7 && Number(days.significant) === 30;
-  return !closedSegments.includes('signup') && !promised;
+  if (closedSegments.includes('signup')) return null;
+  const wanted = signupMode === 'allowlist' ? [1, 1] : [7, 30];
+  return Number(days.general) === wanted[0] && Number(days.significant) === wanted[1]
+    ? null
+    : `signup is open in ${signupMode} mode: set LEGAL_NOTICE_DAYS to { GENERAL: ${wanted[0]}, SIGNIFICANT: ${wanted[1]} }`;
 }
 
-test('signup opens on the public address only with the 7 and 30 day notice periods of legal revisions', () => {
+test('signup opens on the public address with the notice periods its sign-up mode promises', () => {
   const source = readFileSync(
     resolve(repoRoot, 'packages/shared/src/backoffice/legal/notice-period.ts'),
     'utf8',
   );
-  const closedSegments = comingSoon.flatMap(comingSoonSegments);
-  assert.equal(
-    missingNoticePeriod({ closedSegments, source }),
-    false,
-    'signup is open: set LEGAL_NOTICE_DAYS to { GENERAL: 7, SIGNIFICANT: 30 }',
+  const signupMode = productionSignupMode(
+    readFileSync(resolve(repoRoot, 'infra/user-host/api/compose.yml'), 'utf8'),
   );
+  const closedSegments = comingSoon.flatMap(comingSoonSegments);
+  assert.equal(missingNoticePeriod({ closedSegments, signupMode, source }), null);
 
   const opened = closedSegments.filter((segment) => segment !== 'signup');
+  const closed = [...opened, 'signup'];
   const days = (general, significant) =>
     `export const LEGAL_NOTICE_DAYS = { GENERAL: ${general}, SIGNIFICANT: ${significant} }`;
-  assert.equal(missingNoticePeriod({ closedSegments: opened, source: days(1, 1) }), true);
-  assert.equal(missingNoticePeriod({ closedSegments: opened, source: days(7, 1) }), true);
-  assert.equal(missingNoticePeriod({ closedSegments: opened, source: days(7, 30) }), false);
+  const missing = (segments, mode, general, significant) =>
+    missingNoticePeriod({
+      closedSegments: segments,
+      signupMode: mode,
+      source: days(general, significant),
+    }) !== null;
+  assert.equal(missing(closed, 'open', 1, 1), false);
+  assert.equal(missing(opened, 'allowlist', 1, 1), false);
+  assert.equal(missing(opened, 'allowlist', 7, 30), true);
+  assert.equal(missing(opened, 'open', 1, 1), true);
+  assert.equal(missing(opened, 'open', 7, 1), true);
+  assert.equal(missing(opened, 'open', 7, 30), false);
+  const compose = (line) => `services:\n  api:\n    environment:\n${line}\n`;
+  assert.equal(productionSignupMode(compose('      NODE_ENV: production')), 'open');
+  assert.equal(productionSignupMode(compose('      AUTH_SIGNUP_MODE: allowlist')), 'allowlist');
+  assert.equal(productionSignupMode(compose("      AUTH_SIGNUP_MODE: 'open'")), 'open');
 });
 
 // The BFF prefix stays closed on the public host: there is no public API address (D-AB1), and a browser fetch reads JSON.
@@ -230,8 +326,16 @@ test('the route reader fails closed on conventions it does not map', () => {
     );
     assert.deepEqual(routes.metadata, ['/robots.txt']);
     assert.deepEqual(routes.unknownMetadata, ['opengraph-image.png']);
+    assert.deepEqual(routes.pages, ['/login'], 'a private folder page is not a URL');
+    assert.deepEqual(routes.handlers, []);
     mkdirSync(join(app, '(group)'));
     assert.throws(() => readWebRoutes(root), /unsupported app directory convention/u);
+    rmSync(join(app, '(group)'), { recursive: true });
+    mkdirSync(join(app, 'login/@panel'));
+    assert.throws(
+      () => readWebRoutes(root),
+      /unsupported app directory convention: \/login\/@panel/u,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -300,7 +404,11 @@ const limitRendered = () => read('snippets/limit-rendered.conf');
 
 function renderLocations() {
   const routes = readWebRoutes(repoRoot);
-  const files = new Set([...routes.metadata, ...routes.publicFiles]);
+  const files = new Set([
+    ...routes.metadata,
+    ...routes.publicFiles,
+    ...expectedIngressRoutes(routes).bff.exact,
+  ]);
   return proxied.filter((location) => location.modifier === '=' && !files.has(location.path));
 }
 
