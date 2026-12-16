@@ -63,6 +63,37 @@ describe('auth signup nickname and email verification BFF routes', () => {
     await expect(response.json()).resolves.toEqual({ success: true });
   });
 
+  it('send-signup-code는 베타 허용 목록 거절(403 AUTH_SIGNUP_NOT_INVITED)의 code를 그대로 넘기고 grant cookie를 지운다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json(
+          {
+            success: false,
+            statusCode: 403,
+            code: 'AUTH_SIGNUP_NOT_INVITED',
+            error: '베타 기간에는 초대받은 계정만 가입할 수 있습니다.',
+            userActionable: true,
+          },
+          { status: 403 },
+        ),
+      ),
+    );
+
+    const response = await postSendSignupCode(
+      request('/api/auth/send-signup-code', { email: VALID_EMAIL }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      code: 'AUTH_SIGNUP_NOT_INVITED',
+      error: '베타 기간에는 초대받은 계정만 가입할 수 있습니다.',
+      userActionable: true,
+    });
+    expect(response.cookies.get('signup-verification-grant')?.maxAge).toBe(0);
+  });
+
   it('verify-email-code는 bounded signup grant를 HttpOnly cookie로만 저장한다', async () => {
     const fetchMock = vi.fn(
       async () =>

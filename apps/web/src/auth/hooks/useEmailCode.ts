@@ -130,6 +130,8 @@ export function useEmailCode({
           },
           'code',
         );
+      } else if (result.notInvited) {
+        change({ requesting: false, notice: 'request-not-invited' }, 'notice');
       } else if (result.retryAfterSeconds) {
         requestWait.start(Math.ceil(result.retryAfterSeconds));
         setWaitingEmail(address);

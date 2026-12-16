@@ -19,11 +19,16 @@ export function normalizeEmailCode(value: string): string {
 /** `request`: the address is being typed. `code`: a code was asked for and the address is a value. */
 export type EmailCodePhase = 'request' | 'code';
 
-/** The result box of the step: what went wrong, a wait the service asked for, or that a new code was asked for. */
+/**
+ * The result box of the step: what went wrong, a wait the service asked for, or that a new code was asked for.
+ * `request-not-invited`: signup during the beta takes only the school addresses the operator invited (AU-R158), and
+ * the service refused this one without a mail.
+ */
 export type EmailCodeNotice =
   | 'request-network'
   | 'request-server'
   | 'request-wait'
+  | 'request-not-invited'
   | 'verify-network'
   | 'verify-server'
   | 'verify-wait'

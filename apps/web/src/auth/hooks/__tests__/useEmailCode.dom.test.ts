@@ -136,6 +136,24 @@ describe('useEmailCode', () => {
       });
     });
 
+    it('says the beta takes only invited addresses when the allowlist refused this one, at the address', async () => {
+      request.mockResolvedValueOnce({ success: false, notInvited: true });
+      const { result } = renderEmailCode();
+      await run(() => result.current.requestCode());
+
+      expect(result.current.state).toMatchObject({
+        phase: 'request',
+        requesting: false,
+        requestWaitSeconds: 0,
+        notice: 'request-not-invited',
+        focus: { target: 'notice' },
+      });
+
+      // Another address may be invited: typing it lets the notice go.
+      act(() => result.current.editEmail());
+      expect(result.current.state.notice).toBeNull();
+    });
+
     it('drops an answer that comes after the member went back to the address', async () => {
       const { result } = renderEmailCode();
       await askForCode(result);

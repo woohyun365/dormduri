@@ -14,6 +14,7 @@ import { getSignupLegalDocumentsBundle } from '@/legal/api/legal-documents-bundl
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { CAMPUS_OPTIONS } from '@/screens/auth/model/campusOptions';
+import { Callout } from '@/screens/ui/form/Callout';
 import { CODE_RESEND_WAIT_SECONDS } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import { pickerCopy, sessionNoticeCopy } from '@/screens/auth/model/frameCopy';
@@ -265,6 +266,26 @@ describe('SignupPageClient', () => {
       expect(
         screen.getByRole('link', { name: signupEmailCopy.existingAccount.login }),
       ).toHaveAttribute('href', '/login');
+    });
+
+    it('tells an address outside the beta allowlist that only invited accounts sign up, at the address (AU-R158)', async () => {
+      mockSendCode.mockResolvedValueOnce({ success: false, notInvited: true });
+      render(<SignupPageClient />);
+      await askForCode();
+
+      const notice = screen.getByRole('alert');
+      expect(notice).toHaveTextContent(emailCodeCopy.notice['request-not-invited'].title);
+      expect(notice).toHaveTextContent(emailCodeCopy.notice['request-not-invited'].detail);
+      expect(notice).toHaveFocus();
+      expect(screen.queryByLabelText(emailCodeCopy.codeLabel)).not.toBeInTheDocument();
+      expect(field(emailCodeCopy.emailLabel)).toHaveValue(EMAIL);
+      // A caution box with its triangle (as for the resend wait), not the plain error line: the address is fine, the beta is closed.
+      const icon = (box: Element) =>
+        [...(box.querySelector('svg')?.classList ?? [])].find(
+          (name) => name.startsWith('lucide-') && name !== 'lucide',
+        );
+      const { container: caution } = render(<Callout tone="caution" title="주의" />);
+      expect(icon(notice)).toBe(icon(caution));
     });
 
     it('holds another code for the resend wait and then asks again for the same address', async () => {
@@ -617,6 +638,38 @@ describe('SignupPageClient', () => {
       expect(within(notice).getByRole('link')).toHaveAttribute('href', '/login');
       // The proof is used up, so the address is typed and verified again.
       expect(button(emailCodeCopy.request)).toBeInTheDocument();
+    });
+
+    it('starts over at the email with the beta notice when the allowlist refused the submit (AU-R158)', async () => {
+      render(<SignupPageClient />);
+      await toAcademic();
+      await fillAcademic();
+      await submitSignup({ success: false, code: 'AUTH_SIGNUP_NOT_INVITED' } as SignupResponse);
+
+      expect(title()).toHaveTextContent(signupEmailCopy.title);
+      const notice = screen.getByRole('alert');
+      expect(notice).toHaveTextContent(emailCodeCopy.notice['request-not-invited'].title);
+      expect(notice).toHaveFocus();
+      // The proof is used up, so the address is typed and verified again.
+      expect(button(emailCodeCopy.request)).toBeInTheDocument();
+    });
+
+    it('keeps one beta notice when the member asks again for the address the submit was refused for', async () => {
+      render(<SignupPageClient />);
+      await toAcademic();
+      await fillAcademic();
+      await submitSignup({ success: false, code: 'AUTH_SIGNUP_NOT_INVITED' } as SignupResponse);
+      // Back at the email first, so the queued answer below is used by this test alone.
+      expect(title()).toHaveTextContent(signupEmailCopy.title);
+      mockSendCode.mockResolvedValueOnce({ success: false, notInvited: true });
+
+      await press(emailCodeCopy.request);
+
+      // The code request answers in its own box at the address; the box of the submit goes.
+      const notices = screen.getAllByRole('alert');
+      expect(notices).toHaveLength(1);
+      expect(notices[0]).toHaveTextContent(emailCodeCopy.notice['request-not-invited'].title);
+      expect(notices[0]).toHaveFocus();
     });
 
     it('marks a college the service does not take any more', async () => {

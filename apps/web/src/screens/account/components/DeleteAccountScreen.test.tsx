@@ -83,6 +83,21 @@ describe('DeleteAccountScreen', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('an operator check account (403) gets the box at the button, the field and the button stay on', () => {
+    const { onSubmit } = renderScreen({ synthetic: true });
+
+    const box = screen.getByRole('alert');
+    expect(box).toHaveTextContent(deleteCopy.synthetic.title);
+    expect(box).toHaveTextContent(deleteCopy.synthetic.detail);
+    expect(screen.getByLabelText(deleteCopy.passwordLabel)).toBeEnabled();
+    expect(submitButton()).toBeEnabled();
+    expect(submitButton()).toHaveAccessibleDescription(
+      `${deleteCopy.synthetic.title} ${deleteCopy.synthetic.detail}`,
+    );
+    fireEvent.click(submitButton());
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it('holds the button while the request runs', () => {
     const { onSubmit } = renderScreen({ submitting: true });
 

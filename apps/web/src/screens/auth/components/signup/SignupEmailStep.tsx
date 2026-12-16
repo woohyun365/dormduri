@@ -16,6 +16,9 @@ import { SessionNotice } from '../SessionNotice';
 import { textLink } from '../textLink';
 import { SignupStepBar } from './SignupFrame';
 
+/** `not-invited`: the beta allowlist refused the address at the last step (AU-R158). */
+export type SignupReturnReason = 'proof-expired' | 'already-registered' | 'not-invited';
+
 export type SignupEmailStepProps = {
   email: string;
   onEmailChange: (value: string) => void;
@@ -24,7 +27,7 @@ export type SignupEmailStepProps = {
   verified: boolean;
   onNext: () => void;
   /** Why the member is back at the first step. */
-  returned: 'proof-expired' | 'already-registered' | null;
+  returned: SignupReturnReason | null;
   sessionUnavailable: boolean;
   redirecting: boolean;
   preparing?: boolean;
@@ -128,11 +131,15 @@ function ReturnedNotice({
   reason,
   focusRef,
 }: {
-  reason: 'proof-expired' | 'already-registered';
+  reason: SignupReturnReason;
   focusRef: Ref<HTMLDivElement>;
 }) {
   const registered = reason === 'already-registered';
-  const { title, detail } = registered ? signupEmailCopy.registered : signupEmailCopy.proofExpired;
+  const { title, detail } = registered
+    ? signupEmailCopy.registered
+    : reason === 'not-invited'
+      ? emailCodeCopy.notice['request-not-invited']
+      : signupEmailCopy.proofExpired;
   return (
     <Callout
       tone="caution"

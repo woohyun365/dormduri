@@ -127,6 +127,7 @@ export function CodeNotice({
         <Callout tone="positive" role="status" focusRef={focusRef} title={title} detail={detail} />
       );
     case 'request-wait':
+    case 'request-not-invited':
     case 'verify-wait':
     case 'attempts-exhausted':
       return (

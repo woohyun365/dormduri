@@ -91,6 +91,27 @@ describe('authApi', () => {
     });
   });
 
+  it('sendSignupCode는 베타 허용 목록 거절(403 AUTH_SIGNUP_NOT_INVITED)을 notInvited로 알린다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'AUTH_SIGNUP_NOT_INVITED',
+            error: '베타 기간에는 초대받은 계정만 가입할 수 있습니다.',
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } },
+        );
+      }),
+    );
+
+    await expect(authApi.sendSignupCode('test@kangwon.ac.kr')).resolves.toMatchObject({
+      success: false,
+      notInvited: true,
+    });
+  });
+
   it('validateSignupNickname은 현재 입력 확인을 취소할 수 있도록 AbortSignal을 연결한다', async () => {
     const fetchMock = vi.fn(async () => {
       return new Response(JSON.stringify({ success: true, nickname: '감자친구' }), {

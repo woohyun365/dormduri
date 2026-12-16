@@ -100,6 +100,29 @@ describe('account deletion BFF route', () => {
     },
   );
 
+  it('운영 점검용(합성) 계정의 탈퇴 거절(403 AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED)은 code를 그대로 넘기고 cookie를 지우지 않는다', async () => {
+    stubJsonFetch(
+      {
+        success: false,
+        statusCode: 403,
+        code: 'AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED',
+        error: '이 계정으로는 할 수 없는 요청입니다.',
+        path: '/api/users/me/delete',
+      },
+      403,
+    );
+
+    const response = await deleteAccount(deletionRequest({ password: 'pass1234' }));
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      success: false,
+      code: 'AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED',
+      error: '이 계정으로는 할 수 없는 요청입니다.',
+    });
+    expectAuthCookiesKept(response);
+  });
+
   it('받아들인 응답이 탈퇴 contract와 달라도 탈퇴는 끝났으니 cookie를 지우고 502로 답한다', async () => {
     stubJsonFetch(
       { state: 'DELETED', deletedAt: ACCEPTED.deletedAt, retentionEndsAt: 'later' },

@@ -30,6 +30,8 @@ export type DeleteAccountScreenProps = {
   result: SubmitResult | null;
   /** The member is registered in the current season, which the service answered (409). */
   blocked: boolean;
+  /** The account is an operator's check account, which the service refused to delete (403). */
+  synthetic?: boolean;
   submitting: boolean;
   focus: FocusRequest<DeleteAccountFocusTarget> | null;
   onChange: (value: string) => void;
@@ -54,6 +56,7 @@ export function DeleteAccountScreen({
   error,
   result,
   blocked,
+  synthetic = false,
   submitting,
   focus,
   onChange,
@@ -123,6 +126,16 @@ export function DeleteAccountScreen({
             disabled={blocked || submitting}
             inputRef={passwordRef}
           />
+          {synthetic ? (
+            <Callout
+              id={resultId}
+              tone="danger"
+              role="alert"
+              focusRef={resultRef}
+              title={copy.synthetic.title}
+              detail={copy.synthetic.detail}
+            />
+          ) : null}
           {result ? (
             <SubmitResultMessage
               id={resultId}
@@ -135,7 +148,7 @@ export function DeleteAccountScreen({
             type="submit"
             disabled={blocked}
             aria-disabled={!blocked && holding ? 'true' : undefined}
-            aria-describedby={blocked ? blockedId : result ? resultId : undefined}
+            aria-describedby={blocked ? blockedId : result || synthetic ? resultId : undefined}
             className={dangerButton}
           >
             {result?.kind === 'throttled' ? (

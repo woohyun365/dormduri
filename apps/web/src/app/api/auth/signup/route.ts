@@ -93,9 +93,11 @@ export async function POST(request: NextRequest) {
     });
     clearVerificationGrantCookie(nextResponse, 'signup');
   } else if (
-    // The proof of the address has no use left: the service did not take it, or the address has an account.
+    // The proof of the address has no use left: the service did not take it, the address has an account, or the
+    // beta allowlist does not take the address (the screen asks for a new code from the first step).
     json.code === 'AUTH_SIGNUP_EMAIL_VERIFICATION_REQUIRED' ||
-    json.code === 'AUTH_EMAIL_ALREADY_REGISTERED'
+    json.code === 'AUTH_EMAIL_ALREADY_REGISTERED' ||
+    json.code === 'AUTH_SIGNUP_NOT_INVITED'
   ) {
     clearVerificationGrantCookie(nextResponse, 'signup');
   }

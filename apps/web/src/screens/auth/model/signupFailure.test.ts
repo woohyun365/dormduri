@@ -20,6 +20,10 @@ describe('mapSignupFailure', () => {
     });
   });
 
+  it('sends an address the beta allowlist refused at the submit back to the first step (AU-R158)', () => {
+    expect(refusal({ code: 'AUTH_SIGNUP_NOT_INVITED' })).toEqual({ kind: 'not_invited' });
+  });
+
   it('puts a refused nickname, password and college at their own field and step', () => {
     expect(refusal({ code: 'AUTH_NICKNAME_ALREADY_TAKEN' })).toEqual({
       kind: 'field_error',

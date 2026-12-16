@@ -13,6 +13,7 @@ import type {
   VerifyCodeResponse,
 } from '@repo/account-contract';
 import {
+  AUTH_SIGNUP_NOT_INVITED_CODE,
   validateKnuEmailFormat,
   validatePasswordStructure,
   browserSessionResolutionSchema,
@@ -291,6 +292,7 @@ async function sendCode(
       success: false,
       error: mapAuthRequestError(status, data, retryAfterSeconds),
       ...(seconds !== undefined ? { retryAfterSeconds: seconds } : {}),
+      ...(data.code === AUTH_SIGNUP_NOT_INVITED_CODE ? { notInvited: true as const } : {}),
     };
   }
 

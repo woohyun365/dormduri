@@ -17,4 +17,6 @@ export type AuthCodeRequestResult = {
   success: boolean;
   error?: string;
   retryAfterSeconds?: number;
+  /** The beta allowlist refused the address (`AUTH_SIGNUP_NOT_INVITED`, AU-R158): no code mail was sent. */
+  notInvited?: true;
 };
