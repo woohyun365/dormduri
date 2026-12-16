@@ -3,7 +3,7 @@
 # Eval trial image. Build context: `repo/` (the repository copy at the base commit, repo-copy.mjs) and `runner/` (the
 # runner files). The default Node pin is the app Dockerfile pin (a test binds them); `build` passes the pin of the base
 # copy's app Dockerfile as NODE_IMAGE.
-ARG NODE_IMAGE=node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+ARG NODE_IMAGE=node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
 
 FROM ${NODE_IMAGE}
 ARG CLAUDE_CODE_VERSION

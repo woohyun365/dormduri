@@ -60,8 +60,8 @@ overrides:
   # a production image. The regression is the Nx project graph and affected set and both API
   # builds under the old and new minimatch. Remove each line when that parent declares
   # minimatch 11.0.10 or newer.
-  '@nestjs/cli>minimatch': 11.0.12
-  'nx>minimatch': 11.0.12
+  '@nestjs/cli>minimatch': 11.0.13
+  'nx>minimatch': 11.0.13
   # The Sentry bundler plugins name rollup and webpack as optional peers and never import
   # them. pnpm fills those peers with the copies that Vite and the Nest CLI bring, which put
   # webpack, Rollup, esbuild and SWC into the API production image through @sentry/node. The
@@ -73,13 +73,13 @@ overrides:
 catalog:
   '@types/node': 26.6.12
   '@eslint/js': 10.0.1
-  '@playwright/test': 1.65.2
+  '@playwright/test': 1.66.0
   '@sentry/cli': 4.8.0
   '@sentry/nestjs': 11.27.0
   '@sentry/nextjs': 11.27.0
   '@tailwindcss/postcss': 4.3.5
-  '@storybook/addon-docs': 11.0.3
-  '@storybook/nextjs-vite': 11.0.3
+  '@storybook/addon-docs': 11.0.5
+  '@storybook/nextjs-vite': 11.0.5
   '@typescript-eslint/eslint-plugin': 8.75.0
   '@typescript-eslint/parser': 8.75.0
   '@vitejs/plugin-react': 6.3.1
@@ -91,7 +91,7 @@ catalog:
   prettier: 3.10.2
   react: 19.3.1
   react-dom: 19.3.1
-  storybook: 11.0.3
+  storybook: 11.0.5
   tailwindcss: 4.3.5
   typescript: 6.0.3
   typescript-eslint: 8.75.0

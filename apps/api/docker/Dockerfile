@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-ARG NODE_IMAGE=node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389
+ARG NODE_IMAGE=node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
 # RDS 서버 인증서를 검증하는 CA(D-AB5). AWS 공식 truststore의 서울 regional bundle을 받아, 저장소에 둔 sha256과 대조한 뒤
 # 그 안의 단일 루트(RSA2048 G1)만 image에 넣는다. 값이 바뀌면 rds-ca-bundle.sha256을 고치는 PR로 갱신한다.
 ARG RDS_CA_BUNDLE_URL=https://truststore.pki.rds.amazonaws.com/ap-northeast-2/ap-northeast-2-bundle.pem
