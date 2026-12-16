@@ -2,13 +2,69 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { externalSmokeCases, runExternalSmoke } from './external-smoke.mjs';
+import { normalizeUri } from './ingress-responses.mjs';
 import {
   CANONICAL_HOST,
   INGRESS_SMOKE_CASES,
   PAGE_TITLES,
+  PREVIOUS_COMING_SOON_SEGMENTS,
   checkResponse,
   previousTitleFormat,
 } from './ingress-smoke.mjs';
+
+// A response the way the ingress answers an expectation of the smoke table.
+const COMING_SOON = {
+  status: 503,
+  title: PAGE_TITLES.comingSoon,
+  retryAfter: '3600',
+  staticPage: true,
+};
+function answer(expect) {
+  if (expect.closed) return { closed: true, error: 'closed' };
+  const headers = { 'x-robots-tag': 'noindex', 'strict-transport-security': 'max-age=300' };
+  if (expect.web)
+    return { closed: false, status: 200, headers, body: '', title: '회원가입 | 돔두리' };
+  if (expect.location)
+    return {
+      closed: false,
+      status: expect.status,
+      headers: { ...headers, location: expect.location },
+      body: '',
+      title: null,
+    };
+  if (expect.json !== undefined)
+    return {
+      closed: false,
+      status: expect.status,
+      headers: {
+        ...headers,
+        'content-type': 'application/json',
+        'retry-after': expect.retryAfter,
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      },
+      body: expect.json,
+      title: null,
+    };
+  if (expect.staticPage)
+    return {
+      closed: false,
+      status: expect.status,
+      headers: {
+        ...headers,
+        ...(expect.retryAfter ? { 'retry-after': expect.retryAfter } : {}),
+        'cache-control': 'no-store',
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+        'content-type': 'text/html; charset=utf-8',
+      },
+      body: '',
+      title: expect.title,
+    };
+  // A bare status (the encoded path guard's 400) never reaches Web.
+  if (expect.status !== undefined && expect.body === undefined)
+    return { closed: false, status: expect.status, headers, body: '', title: null };
+  throw new Error(`no answer for ${JSON.stringify(expect)}`);
+}
 
 test('the external smoke uses the local ingress smoke table for the public host only', () => {
   for (const mode of ['serving', 'maintenance']) {
@@ -169,7 +225,9 @@ test('the external smoke takes the previous static page title form of an older p
 // CD smokes again after a rollback to the previous pair, whose ingress may still close the Auth screens this one opens.
 // Only the external smoke takes that previous answer, and only the coming-soon page it was.
 test('the external smoke takes the previous coming-soon answer on a path this ingress opens, the local smoke does not', () => {
-  const opened = externalSmokeCases('serving').filter((testCase) => testCase.previousExpect);
+  const opened = externalSmokeCases('serving').filter(
+    (testCase) => testCase.previousExpect && testCase.expect.web,
+  );
   assert.deepEqual(opened.map(({ path }) => path).sort(), [
     '/account',
     '/account/delete',
@@ -212,6 +270,80 @@ test('the external smoke takes the previous coming-soon answer on a path this in
     ])
       assert.notDeepEqual(checkResponse(testCase, answer, external), [], answer.title);
   }
+});
+
+// Below an opened Auth screen this ingress answers not found, where the previous pair closed the whole segment as
+// coming-soon. The fifth promotion's API CD met that ingress (API before Web) and failed on these two paths (#1278).
+test('the external smoke takes the previous coming-soon answer below an opened Auth screen, the local smoke does not', () => {
+  const closedBelow = externalSmokeCases('serving').filter(
+    (testCase) => testCase.previousExpect && !testCase.expect.web,
+  );
+  assert.deepEqual(closedBelow.map(({ path }) => path).sort(), ['/account/x', '/signup/x']);
+  const external = { previousTitleForm: true };
+  for (const testCase of closedBelow) {
+    const notFound = answer(testCase.expect);
+    assert.deepEqual(checkResponse(testCase, notFound), []);
+    assert.deepEqual(checkResponse(testCase, notFound, external), []);
+    for (const title of [PAGE_TITLES.comingSoon, previousTitleFormat(PAGE_TITLES.comingSoon)])
+      assert.deepEqual(
+        checkResponse(testCase, answer({ ...COMING_SOON, title }), external),
+        [],
+        title,
+      );
+    assert.notDeepEqual(
+      checkResponse(testCase, answer(COMING_SOON)),
+      [],
+      'the local smoke wants not found',
+    );
+    for (const expect of [
+      { web: true },
+      { ...COMING_SOON, title: PAGE_TITLES.unavailable, retryAfter: '60' },
+      { ...COMING_SOON, retryAfter: null },
+    ])
+      assert.notDeepEqual(
+        checkResponse(testCase, answer(expect), external),
+        [],
+        JSON.stringify(expect),
+      );
+  }
+});
+
+// The previous pair's ingress (before the Auth screens opened) closed every path in PREVIOUS_COMING_SOON_SEGMENTS as
+// coming-soon and answered the rest as this ingress does (the promotion fix evidence compares both images path by path).
+// The API CD meets it when it deploys before the Web CD, and the Web CD meets it again after a rollback; the external
+// smoke has to pass on it and on this ingress.
+test('the external smoke passes on the previous pair ingress and on this one', async () => {
+  const cases = externalSmokeCases('serving');
+  const previousClosed = (testCase) =>
+    (testCase.scheme ?? 'https') === 'https' &&
+    (testCase.host ?? CANONICAL_HOST) === CANONICAL_HOST &&
+    PREVIOUS_COMING_SOON_SEGMENTS.includes(normalizeUri(testCase.path).split('/')[1]);
+  const run = (answerOf) =>
+    runExternalSmoke({
+      mode: 'serving',
+      send: async (options) => {
+        const testCase = cases.find(
+          (candidate) =>
+            candidate.path === options.path &&
+            (candidate.method ?? 'GET') === (options.method ?? 'GET') &&
+            (candidate.scheme ?? 'https') === (options.scheme ?? 'https') &&
+            (candidate.host ?? CANONICAL_HOST) === options.host,
+        );
+        return answerOf(testCase);
+      },
+    });
+  const failed = (rows) => rows.filter((row) => row.problems.length);
+  const previousRows = await run((testCase) =>
+    previousClosed(testCase) ? answer(COMING_SOON) : answer(testCase.expect),
+  );
+  assert.equal(previousRows.length, cases.length);
+  assert.deepEqual(failed(previousRows), []);
+  assert.ok(
+    cases.filter((testCase) => previousClosed(testCase) && testCase.expect.status !== 503).length >=
+      10,
+    'the previous pair answers the Auth screens and the paths below them differently',
+  );
+  assert.deepEqual(failed(await run((testCase) => answer(testCase.expect))), []);
 });
 
 // The previous form is the one the ingress images recorded before the `돔두리 | <화면>` titles carry: the static page

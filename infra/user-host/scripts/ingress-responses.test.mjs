@@ -11,6 +11,7 @@ import {
   PAGE_FILES,
   PAGE_TITLES,
   INGRESS_SMOKE_CASES,
+  PREVIOUS_COMING_SOON_SEGMENTS,
   PRIVATE_LISTENER_SMOKE_CASES,
 } from './ingress-smoke.mjs';
 import {
@@ -616,13 +617,38 @@ test('every smoke case expects what its table row says and every row except the 
         `private ${testCase.from} ${testCase.path} (API ${testCase.api}) → ${id}: ${problem}`,
       );
   }
-  // previousExpect: what the previous ingress pair answered on a path this ingress opens to Web, the coming-soon page row.
-  for (const testCase of INGRESS_SMOKE_CASES.filter((item) => item.previousExpect)) {
+  // previousExpect: what the previous ingress pair answered in a segment it closed as coming-soon and this ingress opens
+  // (PREVIOUS_COMING_SOON_SEGMENTS), the coming-soon page row. Every public serving case in those segments that this
+  // ingress does not answer with that page carries it, so the external smoke passes on either pair (API CD before Web
+  // CD, a Web rollback); no other case does, and each segment holds a screen this ingress opens.
+  const previousSegment = (testCase) =>
+    PREVIOUS_COMING_SOON_SEGMENTS.includes(normalizeUri(testCase.path).split('/')[1]);
+  for (const segment of PREVIOUS_COMING_SOON_SEGMENTS) {
+    const opened = INGRESS_SMOKE_CASES.some(
+      (testCase) =>
+        testCase.mode === 'serving' &&
+        normalizeUri(testCase.path).split('/')[1] === segment &&
+        rowById.get(classifyPublic(testCase))?.form === 'web',
+    );
+    if (!opened) problems.push(`previous segment ${segment}: this ingress opens no screen in it`);
+  }
+  for (const testCase of INGRESS_SMOKE_CASES) {
     const id = classifyPublic(testCase);
-    if (rowById.get(id)?.form !== 'web')
+    const wanted =
+      testCase.mode === 'serving' &&
+      (testCase.scheme ?? 'https') === 'https' &&
+      (testCase.host ?? table.host) === table.host &&
+      previousSegment(testCase) &&
+      id !== 'coming-soon';
+    if (wanted && !testCase.previousExpect)
       problems.push(
-        `${testCase.path}: previousExpect on a path this ingress does not open (${id})`,
+        `${testCase.path}: no previousExpect in a segment the previous pair closed (${id})`,
       );
+    if (!wanted && testCase.previousExpect)
+      problems.push(
+        `${testCase.path}: previousExpect outside a segment the previous pair closed (${id})`,
+      );
+    if (!testCase.previousExpect) continue;
     for (const problem of publicCaseProblems(
       { ...testCase, expect: testCase.previousExpect },
       rowById.get('coming-soon'),
