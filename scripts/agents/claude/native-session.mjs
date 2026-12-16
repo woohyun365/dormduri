@@ -1673,6 +1673,38 @@ function effortObservation({ dir, record, invocation }, observation) {
     return { errors: ['effort-mismatch'], observedEfforts };
   return { errors: [], observedEfforts };
 }
+// The result JSON text of a reviewer's final message (#1268, Owner TSR-Q1): the whole text when it has no fence line,
+// else the one fenced block that ends it: an opening line ``` or ```json, a closing line ```, only white space after it
+// and no other fence line, so text before the block (prose) is never read. Any other shape has no JSON text (json null).
+// The shape counts the fence lines (a line starting, after white space, with ``` or ~~~) and the characters, white
+// space trimmed, before the first and after the last fence line.
+const FENCE_LINE = /^\s*(?:`{3}|~{3})/u;
+const OPENING_FENCE = /^`{3}(?:json)?\s*$/u;
+const CLOSING_FENCE = /^`{3}\s*$/u;
+export function claudeResultJsonText(text) {
+  const lines = text.split('\n');
+  const fences = lines.flatMap((line, index) => (FENCE_LINE.test(line) ? [index] : []));
+  if (fences.length === 0)
+    return { json: text, shape: { fenceLines: 0, textBefore: 0, textAfter: 0 } };
+  const first = fences[0];
+  const last = fences.at(-1);
+  const shape = {
+    fenceLines: fences.length,
+    textBefore: lines.slice(0, first).join('\n').trim().length,
+    textAfter: lines
+      .slice(last + 1)
+      .join('\n')
+      .trim().length,
+  };
+  const enclosed =
+    fences.length === 2 &&
+    shape.textAfter === 0 &&
+    OPENING_FENCE.test(lines[first]) &&
+    CLOSING_FENCE.test(lines[last]);
+  return { json: enclosed ? lines.slice(first + 1, last).join('\n') : null, shape };
+}
+export const claudeResultShapeText = ({ fenceLines, textBefore, textAfter }) =>
+  `fence lines ${fenceLines}, text before ${textBefore}, text after ${textAfter}`;
 // Where a text stops being JSON (KNU-CFG 14③ goal 19): null for JSON, else the JSON.parse message and the line,
 // column and offset it stopped at. JSON.parse names the offset for most errors but not for an unexpected token or the
 // end of the input, so the grammar is walked here to find it; the walk stops where JSON.parse names its offset.
@@ -2930,9 +2962,16 @@ export function completeClaudeNativeTask(
         'review response must contain one JSON text result',
       );
       const text = observation.response.content[0].text;
-      const failure = typeof text === 'string' ? claudeJsonFailure(text) : null;
-      check(failure === null, `review-result-unparsed: ${failure}`);
-      delivered = JSON.parse(text);
+      // A fenced result is read from its block and an error names the shape (#1268); a bare one is read whole.
+      const read = typeof text === 'string' ? claudeResultJsonText(text) : null;
+      check(
+        read === null || read.json !== null,
+        `review-result-unparsed: ${read && claudeResultShapeText(read.shape)}`,
+      );
+      const failure = read ? claudeJsonFailure(read.json) : null;
+      const shown = read?.shape.fenceLines ? `; ${claudeResultShapeText(read.shape)}` : '';
+      check(failure === null, `review-result-unparsed: ${failure}${shown}`);
+      delivered = JSON.parse(read ? read.json : text);
       check(
         delivered !== null && typeof delivered === 'object' && !Array.isArray(delivered),
         'review result must be a delivered JSON object',
@@ -3097,7 +3136,10 @@ export function completeClaudeNativeTask(
         try {
           const content = response?.content;
           if (content?.length === 1 && content[0]?.type === 'text') {
-            sibling.result = JSON.parse(content[0].text);
+            // Read as the completion reads a delivered result (#1268): the whole text or its one closing fenced block.
+            const read =
+              typeof content[0].text === 'string' ? claudeResultJsonText(content[0].text) : null;
+            sibling.result = read?.json == null ? null : JSON.parse(read.json);
             verdict = sibling.result?.verdict;
           }
         } catch {
@@ -3181,13 +3223,16 @@ export function completeClaudeNativeTask(
           isDeepStrictEqual(receipt.packet, reviewer.record.independentReview.packet),
         'reviewer scope mismatch',
       );
-      check(
+      // The receipt result was read from the whole text or the one fenced block that ends it (#1268).
+      const [reviewerContent] = reviewerObservation.response.content;
+      const deliveredJson =
         reviewerObservation.response.content.length === 1 &&
-          reviewerObservation.response.content[0]?.type === 'text' &&
-          isDeepStrictEqual(
-            JSON.parse(reviewerObservation.response.content[0].text),
-            receipt.result,
-          ),
+        reviewerContent?.type === 'text' &&
+        typeof reviewerContent.text === 'string'
+          ? claudeResultJsonText(reviewerContent.text).json
+          : null;
+      check(
+        deliveredJson !== null && isDeepStrictEqual(JSON.parse(deliveredJson), receipt.result),
         'review result is not the delivered reviewer response',
       );
       const derivedResult = structuredClone(receipt.result);
