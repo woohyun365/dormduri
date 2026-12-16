@@ -15,7 +15,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '탈퇴하기(`/account/delete`, 골격 K). 탈퇴 뒤 돔두리가 하는 일을 항목마다 테두리 행으로 두고(Owner 2026-12-09) 비밀번호를 다시 받습니다. 시즌에 참여 중이면(409) 위에 한 줄씩 막힌 이유와 풀리는 때를 두고 입력·단추를 막습니다(Owner 2026-12-09). 재동의를 기다리는 회원도 이 화면은 열 수 있습니다(AU-R156).',
+          '탈퇴하기(`/account/delete`, 골격 K). 탈퇴 뒤 돔두리가 하는 일을 항목마다 테두리 행으로 두고(Owner 2026-12-09) 비밀번호를 다시 받습니다. 시즌에 참여 중이면(409) 위에 한 줄씩 막힌 이유와 풀리는 때를 두고 입력·단추를 막습니다(Owner 2026-12-09). 재동의를 기다리는 회원도 이 화면은 열 수 있습니다(AU-R156). 운영 점검용 계정은 탈퇴가 거절되면(403) 단추 위에 그 이유를 두고 입력·단추는 그대로 둡니다(Owner B-PR6b-Q2).',
       },
     },
   },
@@ -48,6 +48,10 @@ export const SeasonBlocked: Story = {
 export const SeasonBlockedLight: Story = {
   name: '시즌 참여 중 · light',
   args: { password: 'sample-password', blocked: true, palette: 'light' },
+};
+export const Synthetic: Story = {
+  name: '운영 점검용 계정(403)',
+  args: { password: 'sample-password', synthetic: true },
 };
 export const Submitting: Story = {
   name: '처리 중',

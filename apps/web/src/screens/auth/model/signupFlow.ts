@@ -129,6 +129,7 @@ function reduceSignupFlow(state: SignupFlowState, action: SignupFlowAction): Sig
       if (!canMoveFromComplete(state)) return state;
       if (
         action.failure.kind === 'already_registered' ||
+        action.failure.kind === 'not_invited' ||
         (action.failure.kind === 'field_error' &&
           action.failure.targetStepId === 'EMAIL_VERIFICATION')
       ) {

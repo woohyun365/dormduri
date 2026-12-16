@@ -115,6 +115,15 @@ describe('mapDeleteAccountRefusal', () => {
     ).toEqual({ kind: 'season-blocked' });
   });
 
+  it('keeps an operator check account that the service refused to delete on the screen with its box (403)', () => {
+    expect(
+      mapDeleteAccountRefusal({
+        status: 403,
+        code: 'AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED',
+      }),
+    ).toEqual({ kind: 'synthetic' });
+  });
+
   it.each([
     ['an earlier request removed the account', { status: 409, code: 'ACCOUNT_ALREADY_DELETED' }],
     [

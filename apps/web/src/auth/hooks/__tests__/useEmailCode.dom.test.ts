@@ -136,6 +136,27 @@ describe('useEmailCode', () => {
       });
     });
 
+    it('says the beta takes only invited addresses when the allowlist refused this one, at the address', async () => {
+      request.mockResolvedValueOnce({ success: false, notInvited: true });
+      const { result } = renderEmailCode();
+      await run(() => result.current.requestCode());
+
+      expect(result.current.state).toMatchObject({
+        phase: 'request',
+        requesting: false,
+        requestWaitSeconds: 0,
+        notice: 'request-not-invited',
+        focus: { target: 'notice' },
+      });
+      expect(emailCodeCopy.notice['request-not-invited'].title).toBe(
+        '베타 기간에는 초대받은 계정만 가입할 수 있어요',
+      );
+
+      // Another address may be invited: typing it lets the notice go.
+      act(() => result.current.editEmail());
+      expect(result.current.state.notice).toBeNull();
+    });
+
     it('drops an answer that comes after the member went back to the address', async () => {
       const { result } = renderEmailCode();
       await askForCode(result);

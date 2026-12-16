@@ -40,7 +40,9 @@ export function EmailStep({ flow, sessionUnavailable, redirecting, preparing }: 
           ? 'proof-expired'
           : state.failure?.kind === 'already_registered'
             ? 'already-registered'
-            : null
+            : state.failure?.kind === 'not_invited'
+              ? 'not-invited'
+              : null
       }
       sessionUnavailable={sessionUnavailable}
       redirecting={redirecting}

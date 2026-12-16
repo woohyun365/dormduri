@@ -1,5 +1,6 @@
 import {
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
+  AUTH_SIGNUP_NOT_INVITED_CODE,
   type SignupResponse,
 } from '@repo/account-contract';
 import { signupAcademicCopy, signupCredentialsCopy } from './signupCopy';
@@ -14,13 +15,14 @@ export type SignupFieldErrors = Partial<Record<SignupRecoveryField, string>>;
 /**
  * Where a failed submit leaves the member: on the last step with what was typed (`network`, `server`), the same with a
  * wait before the next try (`capacity`, `throttled`), back at the step whose field was refused (`field_error`), or at
- * the first step because the email has to be verified again (`verification_expired`) or already has an account
- * (`already_registered`).
+ * the first step because the email has to be verified again (`verification_expired`), already has an account
+ * (`already_registered`) or is not on the beta allowlist any more (`not_invited`, AU-R158).
  */
 export type SignupFailure =
   | SubmitFailure
   | { readonly kind: 'verification_expired' }
   | { readonly kind: 'already_registered' }
+  | { readonly kind: 'not_invited' }
   | {
       readonly kind: 'field_error';
       readonly targetStepId: SignupStepId;
@@ -67,6 +69,8 @@ export function mapSignupFailure(
       return { kind: 'verification_expired' };
     case 'AUTH_EMAIL_ALREADY_REGISTERED':
       return { kind: 'already_registered' };
+    case AUTH_SIGNUP_NOT_INVITED_CODE:
+      return { kind: 'not_invited' };
     case 'AUTH_NICKNAME_ALREADY_TAKEN':
       return fieldFailure({
         nickname: result.fieldErrors?.nickname ?? signupCredentialsCopy.nicknameTaken,
