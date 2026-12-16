@@ -659,6 +659,8 @@ describe('SignupPageClient', () => {
       await toAcademic();
       await fillAcademic();
       await submitSignup({ success: false, code: 'AUTH_SIGNUP_NOT_INVITED' } as SignupResponse);
+      // Back at the email first, so the queued answer below is used by this test alone.
+      expect(title()).toHaveTextContent(signupEmailCopy.title);
       mockSendCode.mockResolvedValueOnce({ success: false, notInvited: true });
 
       await press(emailCodeCopy.request);
