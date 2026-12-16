@@ -32,7 +32,7 @@ export const emailCodeCopy = {
     'request-network': { title: '인증 코드를 보내지 못했어요', detail: requestCopy.network },
     'request-server': { title: '인증 코드를 보내지 못했어요', detail: requestCopy.retryLater },
     'request-wait': { title: '잠시 후 다시 요청할 수 있어요', detail: null },
-    // The beta allowlist's refusal (Owner B-PR6b-Q1): the one answer that does say something of the typed address.
+    // The beta allowlist's refusal (Owner 2026-12-16): the one answer that does say something of the typed address.
     'request-not-invited': {
       title: '베타 기간에는 초대받은 계정만 가입할 수 있어요',
       detail: '초대받은 학교 이메일로 다시 시도해 주세요.',

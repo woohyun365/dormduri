@@ -19,7 +19,7 @@ export const deleteCopy = {
     detail:
       '시즌 참여를 철회할 수 있는지 먼저 확인하고, 철회할 수 없으면 시즌이 끝난 뒤 탈퇴해 주세요.',
   },
-  // An operator's check account (Owner B-PR6b-Q2): the service refuses its deletion (403).
+  // An operator's check account (Owner 2026-12-16): the service refuses its deletion (403).
   synthetic: {
     title: '이 계정은 탈퇴할 수 없어요',
     detail: '운영 점검용 계정은 운영자가 관리해요.',

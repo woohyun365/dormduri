@@ -87,8 +87,8 @@ describe('DeleteAccountScreen', () => {
     const { onSubmit } = renderScreen({ synthetic: true });
 
     const box = screen.getByRole('alert');
-    expect(box).toHaveTextContent('이 계정은 탈퇴할 수 없어요');
-    expect(box).toHaveTextContent('운영 점검용 계정은 운영자가 관리해요.');
+    expect(box).toHaveTextContent(deleteCopy.synthetic.title);
+    expect(box).toHaveTextContent(deleteCopy.synthetic.detail);
     expect(screen.getByLabelText(deleteCopy.passwordLabel)).toBeEnabled();
     expect(submitButton()).toBeEnabled();
     expect(submitButton()).toHaveAccessibleDescription(

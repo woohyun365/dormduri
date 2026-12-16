@@ -222,6 +222,8 @@ export function useSignupFlow({
       dispatch({ type: 'GO_NEXT' });
     },
     restartEmailEntry: () => dispatch({ type: 'EMAIL_ENTRY_RESTARTED' }),
+    /** Lets the refusal of the submit go: a newer answer for the address takes its place. */
+    clearFailure: () => dispatch({ type: 'FAILURE_CLEARED' }),
     expireEmailProof,
     changeChecks: (checks: SignupConsentChecks) => {
       setConsent((current) => ({ ...current, checks }));

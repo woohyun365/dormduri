@@ -654,6 +654,22 @@ describe('SignupPageClient', () => {
       expect(button(emailCodeCopy.request)).toBeInTheDocument();
     });
 
+    it('keeps one beta notice when the member asks again for the address the submit was refused for', async () => {
+      render(<SignupPageClient />);
+      await toAcademic();
+      await fillAcademic();
+      await submitSignup({ success: false, code: 'AUTH_SIGNUP_NOT_INVITED' } as SignupResponse);
+      mockSendCode.mockResolvedValueOnce({ success: false, notInvited: true });
+
+      await press(emailCodeCopy.request);
+
+      // The code request answers in its own box at the address; the box of the submit goes.
+      const notices = screen.getAllByRole('alert');
+      expect(notices).toHaveLength(1);
+      expect(notices[0]).toHaveTextContent(emailCodeCopy.notice['request-not-invited'].title);
+      expect(notices[0]).toHaveFocus();
+    });
+
     it('marks a college the service does not take any more', async () => {
       render(<SignupPageClient />);
       await toAcademic();

@@ -241,6 +241,25 @@ describe('auth signup BFF route', () => {
     expect(grant?.maxAge).toBe(spent ? 0 : undefined);
   });
 
+  it('AUTH_SIGNUP_NOT_INVITED: 베타 허용 목록 밖 주소의 인증 증명은 화면이 버리므로 cookie도 지운다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json(
+          { success: false, code: 'AUTH_SIGNUP_NOT_INVITED', userActionable: true },
+          { status: 403 },
+        ),
+      ),
+    );
+
+    const response = await postSignup(
+      request(VALID_SIGNUP_BODY, `signup-verification-grant=${SIGNUP_GRANT}`),
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.cookies.get('signup-verification-grant')?.maxAge).toBe(0);
+  });
+
   it('final signup admission 제한은 retry metadata와 header를 browser에 전달한다', async () => {
     vi.stubGlobal(
       'fetch',

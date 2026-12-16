@@ -8,7 +8,7 @@ import { isSignedOutRefusal, type AccountRefusal } from './accountRefusal';
  * 2026-12-09), on the screen that says the account is gone (`gone`: an earlier request already removed it, or the
  * service accepted this one and only its answer was not the contract, when the BFF clears the cookies all the same),
  * at the login screen (`signed-out`), with a box that says an operator's check account cannot leave (`synthetic`, 403,
- * Owner B-PR6b-Q2; the field and the button stay as they are), or on the screen for another try. The reconsent gate lets this request through
+ * Owner 2026-12-16; the field and the button stay as they are), or on the screen for another try. The reconsent gate lets this request through
  * (AU-R156), so a reconsent refusal is a server failure here.
  */
 export type DeleteAccountFailure =
