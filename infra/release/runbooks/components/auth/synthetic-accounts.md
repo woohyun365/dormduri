@@ -107,7 +107,8 @@ run 요약에 `저장된 비밀번호와 다를 수 있음(VP-28 회전 복구)`
 3. GitHub > Settings > Secrets and variables > Actions > Variables에 저장소 변수 `DORMDURI_AUTH_SYNTHETIC_CHECK_ENABLED` =
    `true`를 만든다. 정확히 `true`일 때만 켜진다.
 4. 확인: Actions > Auth synthetic check > Run workflow를 한 번(성공), `force-failure`를 켜고 두 번 돌린다. 둘째 강제 실패 run에서만
-   Slack 한 줄이 와야 한다. 결과(성공 1회, 강제 실패 2회, Slack 1회)를 날짜와 함께 기록한다(식별자 없이).
+   Slack 한 줄이 와야 한다. 강제 실패 경로는 ingress가 닫힘 응답을 내므로 그 run의 분류는 'Auth 닫힘'이다. 결과(성공 1회, 강제 실패
+   2회, Slack 1회)를 날짜와 함께 기록한다(식별자 없이).
 
 끄기는 변수를 `false`로 바꾸거나 지운다. 공개 저장소의 예약 workflow는 60일 동안 저장소 활동이 없으면 GitHub가 끈다. 늦어지거나
 빠진 run과 꺼짐은 연속 실패로 세지 않는다.

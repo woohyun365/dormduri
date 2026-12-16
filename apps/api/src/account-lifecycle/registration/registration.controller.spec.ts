@@ -134,6 +134,45 @@ describe('RegistrationController', () => {
     });
   });
 
+  it('베타 허용 목록 밖 가입 거절은 403으로 변환한다', async () => {
+    registrationUseCases.signup.mockResolvedValue({
+      success: false,
+      code: 'AUTH_SIGNUP_NOT_INVITED',
+      error: '베타 기간이라 초대된 계정만 가입할 수 있어요.',
+      userActionable: false,
+    });
+    const body = {
+      email: 'test@kangwon.ac.kr',
+      password: 'Test1234',
+      nickname: '테스터',
+      gender: 'M',
+      campus: 'CHUNCHEON',
+      collegeCode: 'CHUNCHEON_IT',
+      birthYear: 2002,
+      legalAcceptances: {
+        termsVersionId: 'terms-of-service-2026-06-22',
+        personalDataConsentVersionId: 'personal-data-collection-use-consent-2026-06-22',
+        ageNoticeVersionId: 'age-14-or-above-notice-2026-06-22',
+        privacyPolicyVersionIdShown: 'privacy-policy-2026-06-22',
+      },
+    } as const;
+
+    let failure: unknown;
+    try {
+      await controller.signup(body, 'signup-grant', requestContext);
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toBeInstanceOf(HttpException);
+    expect((failure as HttpException).getStatus()).toBe(403);
+    expect((failure as HttpException).getResponse()).toMatchObject({
+      success: false,
+      code: 'AUTH_SIGNUP_NOT_INVITED',
+      userActionable: false,
+    });
+  });
+
   it('signup nickname validation budget 초과는 Retry-After가 있는 429로 변환한다', async () => {
     registrationUseCases.validateSignupNickname.mockResolvedValue({
       success: false,

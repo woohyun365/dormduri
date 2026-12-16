@@ -26,8 +26,9 @@ services:
   api:
     image: ${API_IMAGE:?API_IMAGE must be a registry digest reference}
     # 비밀 아닌 env는 infra/user-host/api/.env.api.lightsail.example과 그 예시가 따르는 .env.api.example의 key·값 그대로다
-    # (infra/user-host/scripts/compose-contract.mjs가 대조한다). SES·CORS 값은 예시의 자리 값이다. API 단계에는 SES 발송
-    # credential과 브라우저 직접 호출이 없고, 실제 값은 가입·로그인을 여는 Auth 축이 정한다. 합성 계정 one-off가 같은 값을 쓴다.
+    # (infra/user-host/scripts/compose-contract.mjs가 대조한다). CORS 값은 예시의 자리 값이다(브라우저 직접 호출이 없다). SES
+    # 발신·답장 주소와 가입 허용 목록은 runtime secret 묶음의 key다(apps/api/docker/secret-mount.contract.json). 합성 계정
+    # one-off가 같은 값을 쓴다.
     environment: &api-environment
       NODE_ENV: production
       PORT: '4000'
@@ -41,13 +42,12 @@ services:
       DATABASE_ADAPTER_IDLE_TIMEOUT_MS: '300000'
       EMAIL_PROVIDER: ses
       SES_REGION: ap-northeast-2
-      SES_FROM_EMAIL: no-reply@example.com
       SES_FROM_NAME: 돔두리
       SES_CONFIGURATION_SET: dormduri-production
-      SES_REPLY_TO_EMAIL: support@example.com
-      # forwarding trust는 끈다(D-AB1). 활성화와 실제 검증은 Auth 축이다.
+      # forwarding trust(#1137): hop 수로 믿지 않고 ingress private listener가 API transit에서 받는 동적 주소 범위 하나만
+      # 믿는다(compose-contract.mjs apiForwardingTrustProblems).
       HTTP_TRUST_PROXY_HOPS: '0'
-      HTTP_TRUST_PROXY_CIDRS: ''
+      HTTP_TRUST_PROXY_CIDRS: 10.217.11.8/29
       HTTP_CORS_ALLOWED_ORIGINS: https://app.example.com
       TZ: Asia/Seoul
       LOG_LEVEL: info
@@ -61,7 +61,7 @@ services:
       AUTH_MAIL_ENVELOPE_KEY_VERSION: v1
       AUTH_MAIL_DISPATCHER_ENABLED: 'true'
       AUTH_MAIL_DISPATCHER_INTERVAL_MS: '1000'
-      AUTH_MAIL_DISPATCHER_BATCH_SIZE: '20'
+      AUTH_MAIL_DISPATCHER_BATCH_SIZE: '10'
       AUTH_MAIL_DISPATCHER_CLAIM_LEASE_MS: '30000'
       AUTH_MAIL_SEND_TIMEOUT_MS: '5000'
       AUTH_LOGIN_BURST_LIMIT: '30'
@@ -71,6 +71,8 @@ services:
       AUTH_LOGIN_BURST_WINDOW_SECONDS: '60'
       AUTH_LOGIN_SUSTAINED_LIMIT: '120'
       AUTH_LOGIN_SUSTAINED_WINDOW_SECONDS: '600'
+      # 베타 가입: runtime secret AUTH_SIGNUP_ALLOWLIST에 있는 학교 주소만 받는다(AU-R158).
+      AUTH_SIGNUP_MODE: allowlist
     # runtime secret release(파일 0400, 소유 10001, 디렉터리 0500). document가 이번 release 디렉터리를 정한다.
     volumes: &api-secret-release
       - type: bind

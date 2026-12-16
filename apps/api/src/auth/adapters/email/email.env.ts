@@ -3,7 +3,6 @@ import { defineEnvKeys } from '../../../config/environment/env-key.definition.js
 import { DEFAULT_EMAIL_PROVIDER } from './email.config.js';
 import {
   emailWhenProviderIsSes,
-  optionalEmailString,
   stringWhenProviderIsSes,
   type EnvSchemaDefinition,
 } from '../../../config/environment/joi-helpers.js';
@@ -17,7 +16,7 @@ export const emailEnvSchema = {
   SES_REGION: stringWhenProviderIsSes(),
   SES_FROM_EMAIL: emailWhenProviderIsSes(),
   SES_FROM_NAME: Joi.string().trim().optional(),
-  SES_REPLY_TO_EMAIL: optionalEmailString(),
+  SES_REPLY_TO_EMAIL: emailWhenProviderIsSes(),
   SES_CONFIGURATION_SET: Joi.string().trim().optional(),
 } satisfies EnvSchemaDefinition;
 
@@ -45,11 +44,12 @@ export const emailEnvKeys = defineEnvKeys([
     key: 'SES_FROM_EMAIL',
     owner: 'auth-mail',
     category: 'email',
-    source: 'process-env',
+    source: 'secret-store',
     defaultPolicy: 'production-required',
     requiredInProduction: true,
+    secret: true,
     forbidProductionPlaceholder: true,
-    description: 'Verified SES sender email address.',
+    description: 'Verified SES sender email address, kept in the runtime secret.',
   },
   {
     key: 'SES_FROM_NAME',
@@ -63,9 +63,13 @@ export const emailEnvKeys = defineEnvKeys([
     key: 'SES_REPLY_TO_EMAIL',
     owner: 'auth-mail',
     category: 'email',
-    source: 'process-env',
-    defaultPolicy: 'optional',
-    description: 'Optional reply-to email address for SES messages.',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Public inquiry mailbox used as the SES Reply-To address, kept in the runtime secret.',
   },
   {
     key: 'SES_CONFIGURATION_SET',

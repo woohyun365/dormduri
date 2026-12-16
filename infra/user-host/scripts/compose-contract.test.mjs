@@ -793,17 +793,14 @@ test('the API environment is the Lightsail example and the runtime example keys 
   assert.equal(environment.AUTH_MAIL_DISPATCHER_ENABLED, 'true');
 });
 
-// HTTP forwarding trust (#1137): off until the promotion that opens signup and login turns it on with target evidence,
-// and then only the API transit dynamic range of the ingress private listener, never a hop count or a wider range.
-test('API forwarding trust is off now and can be turned on only for the ingress range of the API transit', () => {
+// HTTP forwarding trust (#1137): the change that opens signup and login trusts only the API transit dynamic range of the
+// ingress private listener, never a hop count or a wider range. Empty (off) stays an accepted value.
+test('API forwarding trust is only the ingress range of the API transit', () => {
   const environment = apiEnvironmentFromExamples(repoRoot);
   assert.equal(environment.HTTP_TRUST_PROXY_HOPS, '0');
-  assert.equal(environment.HTTP_TRUST_PROXY_CIDRS, '');
+  assert.equal(environment.HTTP_TRUST_PROXY_CIDRS, API_TRANSIT.ipRange);
   assert.deepEqual(apiForwardingTrustProblems(environment), []);
-  assert.deepEqual(
-    apiForwardingTrustProblems({ ...environment, HTTP_TRUST_PROXY_CIDRS: API_TRANSIT.ipRange }),
-    [],
-  );
+  assert.deepEqual(apiForwardingTrustProblems({ ...environment, HTTP_TRUST_PROXY_CIDRS: '' }), []);
   for (const change of [
     { HTTP_TRUST_PROXY_CIDRS: API_TRANSIT.subnet },
     { HTTP_TRUST_PROXY_CIDRS: `${API_TRANSIT.ipRange},10.217.10.0/28` },
@@ -833,6 +830,27 @@ test('API forwarding trust is off now and can be turned on only for the ingress 
       HTTP_TRUST_PROXY_CIDRS: API_TRANSIT.ipRange,
     }),
     [],
+  );
+});
+
+// The observability gateway is on the API transit, inside the range the API trusts (#1137). Every location it proxies clears
+// X-Forwarded-For, so no address a client sent the gateway reaches the API as a trusted forwarding value.
+test('the observability gateway clears X-Forwarded-For on every location it proxies', () => {
+  const config = readFileSync(resolve(repoRoot, 'infra/observability/gateway/nginx.conf'), 'utf8');
+  const proxied = [
+    ...config.matchAll(/location\s+=\s+(\S+)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/gu),
+  ].filter(([, , body]) => /\bproxy_pass\b/u.test(body));
+  assert.deepEqual(proxied.map(([, path]) => path).sort(), [
+    '/api/v1/write',
+    '/internal/metrics',
+    '/loki/api/v1/push',
+  ]);
+  for (const [, path, body] of proxied)
+    assert.match(body, /^\s*proxy_set_header X-Forwarded-For '';$/mu, path);
+  assert.equal(
+    (config.match(/\bproxy_pass\b/gu) ?? []).length,
+    proxied.length,
+    'every proxy_pass is in an exact location',
   );
 });
 

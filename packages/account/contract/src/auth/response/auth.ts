@@ -16,6 +16,11 @@ export const AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE =
   'AUTH_CHANGE_PASSWORD_RESTART_REQUIRED' as const;
 export const AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE =
   'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE' as const;
+/**
+ * During the beta, a school address outside the operator's allowlist gets no sign-up code and cannot finish
+ * sign-up (authentication beta allowlist rule).
+ */
+export const AUTH_SIGNUP_NOT_INVITED_CODE = 'AUTH_SIGNUP_NOT_INVITED' as const;
 /** Sign-in with the right password on a suspended or banned account (authentication AU-R40·AU-R46). */
 export const AUTH_ACCOUNT_RESTRICTED_CODE = 'AUTH_ACCOUNT_RESTRICTED' as const;
 
@@ -103,6 +108,7 @@ export const signupFailureCodeSchema = z.enum([
   'AUTH_EMAIL_ALREADY_REGISTERED',
   'AUTH_LEGAL_ACCEPTANCE_STALE',
   'AUTH_SIGNUP_SUBMISSION_THROTTLED',
+  AUTH_SIGNUP_NOT_INVITED_CODE,
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
 ]);
 export const signupFailureResponseSchema = genericErrorResponseSchema.extend({

@@ -33,6 +33,7 @@ import {
   authSessionListResponseSchema,
   authSessionRevokeOthersResponseSchema,
   AUTH_ACCOUNT_RESTRICTED_CODE,
+  AUTH_SIGNUP_NOT_INVITED_CODE,
   AUTH_RECONSENT_REQUIRED_CODE,
   AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE,
   AUTH_SESSION_ID_INVALID_CODE,
@@ -719,6 +720,18 @@ describe('auth shared contract guards', () => {
         .success,
     ).toBe(false);
     expect(AUTH_RECONSENT_REQUIRED_CODE).toBe('AUTH_RECONSENT_REQUIRED');
+  });
+
+  it('베타 허용 목록 밖 주소의 가입 거절 code는 가입 실패 contract가 받는다', () => {
+    expect(AUTH_SIGNUP_NOT_INVITED_CODE).toBe('AUTH_SIGNUP_NOT_INVITED');
+    expect(
+      signupFailureResponseSchema.safeParse({
+        success: false,
+        code: AUTH_SIGNUP_NOT_INVITED_CODE,
+        error: '베타 기간이라 초대된 계정만 가입할 수 있어요.',
+        userActionable: false,
+      }).success,
+    ).toBe(true);
   });
 
   it('정지 계정 로그인 제한 응답은 상태와 끝 시각만 싣는다', () => {

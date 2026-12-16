@@ -20,8 +20,8 @@ describe('API config registry', () => {
 
     expect(API_CONFIG_SLICES).toHaveLength(16);
     expect(API_CONFIG_FACTORIES).toHaveLength(12);
-    expect(API_ENV_KEYS).toHaveLength(117);
-    expect(Object.keys(schemaDescription.keys ?? {})).toHaveLength(117);
+    expect(API_ENV_KEYS).toHaveLength(119);
+    expect(Object.keys(schemaDescription.keys ?? {})).toHaveLength(119);
   });
 
   it('rejects duplicate env metadata keys', () => {

@@ -18,6 +18,7 @@ import {
 import { evaluate, readAction } from './cd-workflow-text.mjs';
 import { loadIngressResponses } from './ingress-responses.mjs';
 import { INGRESS_SMOKE_CASES } from './ingress-smoke.mjs';
+import { openedBffRoutes, readWebRoutes } from './web-routes.mjs';
 
 const EMAIL = 'success+fakelabel0123456789ab@simulator.amazonses.com';
 const ORIGINAL = 'original-password-value-0001';
@@ -319,7 +320,9 @@ test('the smoke action runs the Auth step only in serving mode with a label and 
   );
 });
 
-test('the Auth closed response is the ingress api-coming-soon row that the ingress image smoke checks for the login path', () => {
+// The ingress forwards the Auth paths the checks call to Web, and answers the forced-failure path (no route) with the closed
+// response, so a forced cron run ends as Auth closed. Before the opening ingress, every one of them was closed.
+test('the Auth closed response is the ingress api-coming-soon row that the ingress image smoke checks for a closed Auth path', () => {
   assert.deepEqual(AUTH_CLOSED_RESPONSE, {
     status: CLOSED_ROW.status,
     bodyStatus: JSON.parse(CLOSED_ROW.body).status,
@@ -327,11 +330,19 @@ test('the Auth closed response is the ingress api-coming-soon row that the ingre
   for (const path of [...Object.values(AUTH_SMOKE_PATHS), FORCED_FAILURE_PATH]) {
     assert.ok(path.startsWith('/api/'), path);
   }
+  const forcedCase = INGRESS_SMOKE_CASES.find(
+    (item) =>
+      item.mode === 'serving' && item.method === 'POST' && item.path === FORCED_FAILURE_PATH,
+  );
+  assert.ok(forcedCase, 'ingress smoke has a serving case for the forced-failure path');
+  assert.equal(forcedCase.expect.status, AUTH_CLOSED_RESPONSE.status);
+  assert.equal(JSON.parse(forcedCase.expect.json).status, AUTH_CLOSED_RESPONSE.bodyStatus);
+  const opened = openedBffRoutes(readWebRoutes(REPO_ROOT)).exact;
+  for (const path of Object.values(AUTH_SMOKE_PATHS)) assert.ok(opened.includes(path), path);
+  assert.equal(opened.includes(FORCED_FAILURE_PATH), false);
   const loginCase = INGRESS_SMOKE_CASES.find(
     (item) =>
       item.mode === 'serving' && item.method === 'POST' && item.path === AUTH_SMOKE_PATHS.login,
   );
-  assert.ok(loginCase, 'ingress smoke has a serving case for the Auth login path');
-  assert.equal(loginCase.expect.status, AUTH_CLOSED_RESPONSE.status);
-  assert.equal(JSON.parse(loginCase.expect.json).status, AUTH_CLOSED_RESPONSE.bodyStatus);
+  assert.equal(loginCase?.expect.web, true, 'ingress smoke forwards the Auth login path to Web');
 });

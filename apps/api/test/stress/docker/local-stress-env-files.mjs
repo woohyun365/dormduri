@@ -52,6 +52,8 @@ export function createLocalStressEnvFiles(options) {
         'EMAIL_PROVIDER=ses',
         'SES_REGION=ap-northeast-2',
         'SES_FROM_EMAIL=no-reply@stress.invalid',
+        'SES_REPLY_TO_EMAIL=support@stress.invalid',
+        'AUTH_SIGNUP_ALLOWLIST=[]',
         `ROOMMATE_SEARCH_CURSOR_HMAC_SECRET=${randomSecret()}`,
         `PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET=${randomSecret()}`,
         `CHAT_THREAD_LIST_CURSOR_HMAC_SECRET=${randomSecret()}`,
@@ -90,6 +92,8 @@ export function createLocalStressEnvFiles(options) {
       ['EMAIL_PROVIDER', () => 'ses'],
       ['SES_REGION', () => 'ap-northeast-2'],
       ['SES_FROM_EMAIL', () => 'no-reply@stress.invalid'],
+      ['SES_REPLY_TO_EMAIL', () => 'support@stress.invalid'],
+      ['AUTH_SIGNUP_ALLOWLIST', () => '[]'],
       ['TZ', () => 'Asia/Seoul'],
     ];
     const missingLines = candidates

@@ -309,6 +309,7 @@ export function registerAuthUserTransactionCases(
                     passwordHasher: new AuthPasswordHasher(),
                     prisma,
                     verificationService: {
+                      isSignupAdmitted: () => true,
                       resolveVerificationGrant: () =>
                         Promise.resolve(
                           resolvedGrant({
@@ -389,6 +390,7 @@ export function registerAuthUserTransactionCases(
                 passwordHasher: new AuthPasswordHasher(),
                 prisma,
                 verificationService: {
+                  isSignupAdmitted: () => true,
                   async resolveVerificationGrant() {
                     await gate.block();
                     return resolvedGrant({

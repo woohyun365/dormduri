@@ -458,6 +458,19 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
     fetched: 'no',
     stopped: 'no',
   },
+  // 가입 판정 장치: current 조각에 가입 방식 key가 있고 previous 조각에 없으면 secret·image·rollout 없이 멈춘다(CD의 외부 smoke
+  // 실패 되돌림은 이 거부에서 maintenance로 간다).
+  {
+    name: 'rollback-signup-gate-missing',
+    exit: 2,
+    result: 'RESULT=failed action=rollback reason=signup-gate-missing',
+    current: '2',
+    previous: '1',
+    running: '2',
+    fetched: 'no',
+    stopped: 'no',
+    steps: 'none',
+  },
   {
     name: 'rollback-start-failure-keeps-current',
     exit: 1,
@@ -470,7 +483,8 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
     order: 'yes',
   },
   // rollback은 migrate를 다시 돌지 않고, secret은 지금 값을 다시 꺼내며, 조각은 previous 기록의 것(첫 배포 release)을 내용
-  // 그대로 쓴다(harness가 rollback 전에 그 조각에 옛 document 표지를 더한다, fromprev).
+  // 그대로 쓴다(harness가 rollback 전에 그 조각에 옛 document 표지를 더한다, fromprev). 두 조각 모두 가입 방식 key가 없어
+  // 가입 판정 장치에 걸리지 않는다.
   {
     name: 'rollback',
     exit: 0,

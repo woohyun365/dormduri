@@ -256,7 +256,7 @@ test('the web host smoke expects the screen names of the static page files, not 
     { path: '/', code: '200', screen: null },
     { path: '/privacy', code: '200', screen: null },
     { path: '/terms', code: '200', screen: null },
-    { path: '/signup', code: '503', screen: screenOf(PAGE_TITLES.comingSoon) },
+    { path: '/main', code: '503', screen: screenOf(PAGE_TITLES.comingSoon) },
     { path: '/__smoke_not_allowed', code: '404', screen: screenOf(PAGE_TITLES.notFound) },
   ]);
   assert.deepEqual(calls(functionBody(web.body, 'smoke_maintenance')), [
@@ -290,7 +290,7 @@ test('the host smoke page check takes the screen name in either title form and r
       encoding: 'utf8',
     }).status;
   const page = (title) => `<!doctype html><html><head><title>${title}</title></head></html>`;
-  const comingSoon = ['/signup', '503', '준비 중'];
+  const comingSoon = ['/main', '503', '준비 중'];
   assert.equal(run('503', page(PAGE_TITLES.comingSoon), comingSoon), 0, 'current form');
   assert.equal(
     run('503', page(previousTitleFormat(PAGE_TITLES.comingSoon)), comingSoon),

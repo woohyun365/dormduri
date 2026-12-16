@@ -174,6 +174,10 @@ test('the API deploy path judgment fails closed on a rollout after a failed step
     ],
     [(out) => out.replace(/(case=rollback .*?)cfrag=1/u, '$1cfrag=3'), /rollback: cfrag 3 != 1/u],
     [
+      (out) => out.replace(/(case=rollback-signup-gate-missing .*?)fetched=no/u, '$1fetched=yes'),
+      /rollback-signup-gate-missing: fetched yes != no/u,
+    ],
+    [
       (out) => out.replace('found=no', 'found=yes'),
       /secret-values-stay-off-output: found yes != no/u,
     ],

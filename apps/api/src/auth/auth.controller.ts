@@ -23,6 +23,7 @@ import {
   type ChangePasswordWithEmailCodeRequest,
   type RenewSessionRequest,
   type LogoutRequest,
+  AUTH_SIGNUP_NOT_INVITED_CODE,
 } from '@repo/account-contract';
 import { parsePathParam, parseRequestBody } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
@@ -53,7 +54,11 @@ export class AuthController {
     parsed: EmailRequest,
     @AuthRequestMetadata() requestContext: AuthRequestContext,
   ) {
-    return this.authService.sendSignupCode(parsed.email, requestContext);
+    const result = await this.authService.sendSignupCode(parsed.email, requestContext);
+    if (!result.success && result.code === AUTH_SIGNUP_NOT_INVITED_CODE) {
+      throw authErrors.signupNotInvited();
+    }
+    return result;
   }
 
   @Post('send-reset-code')

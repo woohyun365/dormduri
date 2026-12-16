@@ -35,8 +35,9 @@ test('the external smoke uses the local ingress smoke table for the public host 
     'GET /terms',
     'GET /api/health',
     'GET /signup',
+    'GET /main',
     'GET /abc',
-    'POST /api/auth/login',
+    'POST /api/reports',
   ]) {
     assert.ok(serving.includes(expected), expected);
   }
@@ -163,6 +164,54 @@ test('the external smoke takes the previous static page title form of an older p
     ),
   );
   assert.deepEqual(checkResponse(first, staticResponse(first, first.expect.title)), []);
+});
+
+// CD smokes again after a rollback to the previous pair, whose ingress may still close the Auth screens this one opens.
+// Only the external smoke takes that previous answer, and only the coming-soon page it was.
+test('the external smoke takes the previous coming-soon answer on a path this ingress opens, the local smoke does not', () => {
+  const opened = externalSmokeCases('serving').filter((testCase) => testCase.previousExpect);
+  assert.deepEqual(opened.map(({ path }) => path).sort(), [
+    '/account',
+    '/account/delete',
+    '/account/devices',
+    '/account/password',
+    '/login',
+    '/password-reset',
+    '/reconsent',
+    '/signup',
+  ]);
+  const response = (status, title, retryAfter) => ({
+    closed: false,
+    status,
+    headers: {
+      'x-robots-tag': 'noindex',
+      'strict-transport-security': 'max-age=300',
+      ...(retryAfter ? { 'retry-after': retryAfter } : {}),
+      'cache-control': 'no-store',
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+      'content-type': 'text/html; charset=utf-8',
+    },
+    body: '',
+    title,
+  });
+  const external = { previousTitleForm: true };
+  for (const testCase of opened) {
+    assert.deepEqual(checkResponse(testCase, response(200, '회원가입 | 돔두리')), []);
+    assert.deepEqual(checkResponse(testCase, response(200, '회원가입 | 돔두리'), external), []);
+    for (const title of [PAGE_TITLES.comingSoon, previousTitleFormat(PAGE_TITLES.comingSoon)])
+      assert.deepEqual(checkResponse(testCase, response(503, title, '3600'), external), [], title);
+    assert.notDeepEqual(
+      checkResponse(testCase, response(503, PAGE_TITLES.comingSoon, '3600')),
+      [],
+      'the local smoke wants Web',
+    );
+    for (const answer of [
+      response(503, PAGE_TITLES.unavailable, '60'),
+      response(404, PAGE_TITLES.notFound),
+      response(503, PAGE_TITLES.comingSoon, null),
+    ])
+      assert.notDeepEqual(checkResponse(testCase, answer, external), [], answer.title);
+  }
 });
 
 // The previous form is the one the ingress images recorded before the `돔두리 | <화면>` titles carry: the static page

@@ -37,7 +37,6 @@ describe('prepareRuntimeEnvironment', () => {
       SECRET_MOUNT_DIRECTORY: mountDirectory,
       EMAIL_PROVIDER: 'ses',
       SES_REGION: 'ap-northeast-2',
-      SES_FROM_EMAIL: 'no-reply@example.com',
     };
     const reader: SecretReaderPort = {
       readSecret: (name) => Promise.resolve(validSecretValue(name)),
@@ -55,7 +54,7 @@ describe('prepareRuntimeEnvironment', () => {
       version: 1,
       status: 'prepared',
       secretSource: 'mounted-files',
-      materializedSecretCount: 18,
+      materializedSecretCount: 21,
     });
     expect(JSON.stringify(receipt)).not.toContain(mountDirectory);
   });
@@ -93,7 +92,6 @@ describe('prepareRuntimeEnvironment', () => {
       SECRET_NAME_PREFIX: '/dormduri/production/api',
       EMAIL_PROVIDER: 'ses',
       SES_REGION: 'ap-northeast-2',
-      SES_FROM_EMAIL: 'no-reply@example.com',
     };
     const reader = fakeAwsReader();
 
@@ -110,7 +108,7 @@ describe('prepareRuntimeEnvironment', () => {
       version: 1,
       status: 'prepared',
       secretSource: 'aws-secrets-manager',
-      materializedSecretCount: 18,
+      materializedSecretCount: 21,
       completedAt: '2026-08-12T05:30:00.000Z',
     });
     expect(Object.isFrozen(receipt)).toBe(true);
@@ -198,7 +196,6 @@ function productionAwsEnvironment(): NodeJS.ProcessEnv {
     SECRET_NAME_PREFIX: '/dormduri/production/api',
     EMAIL_PROVIDER: 'ses',
     SES_REGION: 'ap-northeast-2',
-    SES_FROM_EMAIL: 'no-reply@example.com',
   };
 }
 
@@ -227,6 +224,12 @@ function validSecretValue(secretName: string): string {
     case 'RETENTION_VAULT_MATCH_HISTORY_ENCRYPTION_KEY_BASE64':
     case 'RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64':
       return validBase64Key;
+    case 'SES_FROM_EMAIL':
+      return 'no-reply@example.com';
+    case 'SES_REPLY_TO_EMAIL':
+      return 'support@example.com';
+    case 'AUTH_SIGNUP_ALLOWLIST':
+      return '[]';
     default:
       return `production-${envKey?.toLowerCase() ?? 'secret'}-value`;
   }

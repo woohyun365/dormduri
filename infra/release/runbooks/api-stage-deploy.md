@@ -61,6 +61,7 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 | exit 0 `RESULT=succeeded`                                                                                               | 끝까지 통과                                                                                   | `deploy`: 새 묶음이 `current`, 이전 묶음이 `previous`. `rollback`: 직전 묶음이 `current`, `previous`는 비움. `maintenance`: API를 내림 |
 | exit 2 `RESULT=failed reason=web-record-legacy`·`web-maintenance`·`web-record`                                          | Web 기록이 옛 형식이거나 Web이 점검 mode이거나 Web 기록을 읽지 못해 secret을 꺼내기 전에 멈춤 | 바뀌지 않음                                                                                                                            |
 | exit 2 `RESULT=rejected`(입력), `reason=no-previous`·`previous-mismatch`·`no-current`·`api-record`(상태)                | 입력이나 host 기록 상태가 맞지 않아 거부                                                      | 바뀌지 않음                                                                                                                            |
+| exit 2 `RESULT=failed reason=signup-gate-missing`(`rollback`)                                                           | 지금 묶음에 가입 판정(`AUTH_SIGNUP_MODE`)이 있고 직전 묶음에 없어 되돌리지 않음               | 바뀌지 않음. CD의 외부 smoke 실패 되돌림이면 이어서 API를 내림                                                                         |
 | exit 75 `RESULT=locked`                                                                                                 | 다른 배포(Web 포함)가 host lock을 잡음                                                        | 바뀌지 않음                                                                                                                            |
 | exit 1 `reason=migrate`·`grant`·`smoke`·`outbox`·`secret-fetch`·`secret-invalid`·`migration-secret`·`pull`·`api-record` | rollout 전 실패                                                                               | 이전 API가 계속 돈다. migrate 실패면 부분 적용을 가정한다                                                                              |
 | exit 1 `reason=rolled-back-to-current`(`deploy`)                                                                        | 새 API가 readiness·host 안 smoke에서 실패                                                     | 지금 묶음을 다시 띄움                                                                                                                  |
@@ -167,6 +168,7 @@ DB migration은 되돌리지 않는다(forward-fix). 옛 API image가 새 schema
 배포한다. 데이터가 망가졌을 때만 기록한 `migrateStarted` 시각으로 PITR한다([Backup and restore drill runbook](../../database/runbooks/backup-restore.md)).
 Host는 `rollback` 입력이 host의 직전 묶음과 같을 때만 받는다. CD가 외부 smoke 실패로 자동 되돌린 뒤처럼 기록과 host가 어긋나면
 host가 exit 2로 거부하고 아무것도 바꾸지 않는다. 그때는 원하는 Release의 `images` 묶음을 `deploy`로 올린다.
+Host는 지금 묶음 조각에 가입 허용 목록 판정(`AUTH_SIGNUP_MODE`)이 있고 `previous` 조각에 없으면 `rollback`을 `signup-gate-missing`(exit 2)으로 거부한다. 그때는 `maintenance`로 내리거나 고친 묶음을 `deploy`하고 판정 전 묶음을 `deploy`로 다시 올리지 않는다([User host의 Web·API·DB 경계](./release-rollback.md#user-host의-webapidb-경계)).
 
 ## 실패 대응
 
@@ -185,7 +187,7 @@ host가 exit 2로 거부하고 아무것도 바꾸지 않는다. 그때는 원�
 - secret 꺼내기·형식 실패(`secret-fetch`·`secret-invalid`·`migration-secret`): Owner가 console에서 host role 정책과 묶음 key를
   [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와 대조한다. 값은 기록하지 않는다.
 - 외부 smoke 실패: deploy job이 기록의 직전 묶음으로 `rollback`을 보낸다. 직전 묶음이 없거나 host가 그 rollback을 받지 않으면
-  `maintenance`로 API를 내린다(공개 법적 문서는 Web의 마지막 성공본). 결과는 run 요약의 `recovered:` 줄이다.
+  (가입 판정 전 묶음으로의 되돌림 거부 `signup-gate-missing` 포함) `maintenance`로 API를 내린다(공개 법적 문서는 Web의 마지막 성공본). 결과는 run 요약의 `recovered:` 줄이다.
 - Host는 바뀌었는데 `tag`나 `record` job이 실패했거나 `record`가 403으로 실패했으면 Web 단계 배포의
   [실패 대응](./web-stage-deploy.md#실패-대응)과 같이 Re-run failed jobs, 그다음 실행 종류별 재전송으로 기록과 host를 맞춘다.
 - 결과 줄 없이 끝난 command(`TimedOut`·`Cancelled` 등): CD는 외부 smoke·자동 되돌림·단계 기록을 건너뛴다. 관측 단계는 상한 안에서

@@ -42,7 +42,8 @@ export const AUTH_SMOKE_PATHS = Object.freeze({
   changePassword: '/api/auth/change-password',
   logout: '/api/auth/logout',
 });
-// workflow_dispatch 강제 실패: 점검이 없는 경로라 서버 오류로 끝난다(merge 뒤 연속 실패 경보 증거, D-AEV4).
+// workflow_dispatch 강제 실패: route가 없는 경로라 ingress가 닫힘 응답을 내고, login mode에서 'Auth 닫힘' 실패로 끝난다(merge 뒤
+// 연속 실패 경보 증거, D-AEV4).
 export const FORCED_FAILURE_PATH = '/api/auth/synthetic-check-forced-failure';
 export const DEFAULT_TIMEOUT_MS = 15000;
 

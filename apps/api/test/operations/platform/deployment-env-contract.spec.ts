@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_AUTH_MAIL_DISPATCHER_BATCH_SIZE,
+  DEFAULT_AUTH_MAIL_DISPATCHER_INTERVAL_MS,
+} from '../../../src/auth/config/auth.config.js';
 import { API_ENV_VALIDATION_SCHEMA } from '../../../src/config/composition/api-config.registry.js';
 import {
   createApiDeploymentEnvManifest,
@@ -50,6 +54,12 @@ function envEntries(path: string): Record<string, string> {
 const fakeBase64Key = Buffer.alloc(32, 7).toString('base64');
 
 function fakeSecretValue(key: string): string {
+  if (key.endsWith('_EMAIL')) {
+    return 'mailbox@example.com';
+  }
+  if (key === 'AUTH_SIGNUP_ALLOWLIST') {
+    return '[]';
+  }
   if (key.endsWith('_BASE64')) {
     return fakeBase64Key;
   }
@@ -68,9 +78,6 @@ function fillPlaceholders(env: Record<string, string>): Record<string, string> {
       }
       if (key === 'SES_REGION') {
         return [key, 'ap-northeast-2'];
-      }
-      if (key === 'SES_FROM_EMAIL') {
-        return [key, 'no-reply@example.com'];
       }
       return [key, fakeSecretValue(key)];
     }),
@@ -99,6 +106,23 @@ describe('API deployment env examples', () => {
     expect(envValidationMessages({ ...mountedEnv(), ...fillPlaceholders(example) })).toEqual([]);
     expect(example.SES_FROM_NAME).toBe('돔두리');
     expect(example.SES_CONFIGURATION_SET).toBe('dormduri-production');
+  });
+});
+
+describe('API auth mail send rate', () => {
+  // SES production access (W4) allows 14 messages per second; one dispatcher tick sends at most one batch.
+  const sesProductionSendRatePerSecond = 14;
+
+  it('keeps the runtime example and the default batch under the SES production send rate', () => {
+    const example = envEntries(envExamplePath);
+    const exampleRate =
+      (Number(example.AUTH_MAIL_DISPATCHER_BATCH_SIZE) * 1000) /
+      Number(example.AUTH_MAIL_DISPATCHER_INTERVAL_MS);
+    const defaultRate =
+      (DEFAULT_AUTH_MAIL_DISPATCHER_BATCH_SIZE * 1000) / DEFAULT_AUTH_MAIL_DISPATCHER_INTERVAL_MS;
+
+    expect(exampleRate).toBeLessThan(sesProductionSendRatePerSecond);
+    expect(defaultRate).toBeLessThan(sesProductionSendRatePerSecond);
   });
 });
 

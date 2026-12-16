@@ -25,6 +25,8 @@ import {
   DEFAULT_CODE_REQUEST_BACKSTOP_WINDOW_SECONDS,
   DEFAULT_CODE_REQUEST_COOLDOWN_SECONDS,
   DEFAULT_VERIFICATION_CODE_HMAC_SECRET,
+  DEFAULT_AUTH_SIGNUP_ALLOWLIST,
+  DEFAULT_AUTH_SIGNUP_MODE,
 } from './auth.config.js';
 import {
   booleanEnv,
@@ -88,6 +90,13 @@ export const authEnvSchema = {
   AUTH_PASSWORD_HASH_QUEUE_LIMIT: numberEnv(DEFAULT_AUTH_PASSWORD_HASH_QUEUE_LIMIT, { min: 0 }),
   AUTH_PASSWORD_HASH_WAIT_TIMEOUT_MS: numberEnv(DEFAULT_AUTH_PASSWORD_HASH_WAIT_TIMEOUT_MS, {
     min: 1,
+  }),
+  AUTH_SIGNUP_MODE: Joi.string()
+    .trim()
+    .valid('open', 'allowlist')
+    .default(DEFAULT_AUTH_SIGNUP_MODE),
+  AUTH_SIGNUP_ALLOWLIST: productionRequiredString({
+    nonProductionDefault: DEFAULT_AUTH_SIGNUP_ALLOWLIST,
   }),
 } satisfies EnvSchemaDefinition;
 
@@ -293,5 +302,24 @@ export const authEnvKeys = defineEnvKeys([
     source: 'process-env',
     defaultPolicy: 'safe-local-default',
     description: 'Maximum wait before an Argon password operation is rejected.',
+  },
+  {
+    key: 'AUTH_SIGNUP_MODE',
+    owner: 'auth',
+    category: 'runtime',
+    source: 'process-env',
+    defaultPolicy: 'safe-local-default',
+    description:
+      'Sign-up admission: open admits every school address, allowlist only the beta allowlist.',
+  },
+  {
+    key: 'AUTH_SIGNUP_ALLOWLIST',
+    owner: 'auth',
+    category: 'secret',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    description: 'JSON array of the school addresses the operator invited to the beta sign-up.',
   },
 ] as const);
