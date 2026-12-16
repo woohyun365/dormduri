@@ -1,7 +1,7 @@
 // api-cd.yml의 결정적 검사(production-api-baseline D-AB12, web-cd와 같은 신뢰 구조). 실제 AWS·GitHub 동작은 API 단계 배포
 // 첫 실행이 확인하고, 여기서는 workflow 글이 신뢰 경계를 지키는지 본다: job별 권한과 environment, web-cd와 같은 직렬화,
-// attestation 이름·조건·순서, provenance 검증 조건과 순서, mask 순서, role secret 위치와 IAM trust 대조, artifact upload
-// 없음, node별 SSM 조회 없음, 단계 기록 helper의 API stage 호출, 배포 입력 경로 목록과 배포 입력(배포 입력 파일마다 그 입력을
+// attestation 이름·조건·순서, provenance 검증 조건과 순서, mask 순서, role secret 위치와 IAM trust 대조, artifact upload은
+// build job의 source map 하나뿐, node별 SSM 조회 없음, 단계 기록 helper의 API stage 호출, 배포 입력 경로 목록과 배포 입력(배포 입력 파일마다 그 입력을
 // 배포하는 서비스만 걸림). 경로 목록의 원본은 배포 계획(infra/release/scripts/deploy-plan.mjs)이고 상위 배포 workflow가 그
 // 합집합으로 main push를 받는다.
 import assert from 'node:assert/strict';

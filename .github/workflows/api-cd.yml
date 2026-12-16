@@ -206,6 +206,8 @@ jobs:
           path: ${{ runner.temp }}/source-maps
           retention-days: 1
           if-no-files-found: error
+          # 같은 run을 다시 돌리면 앞 시도가 올린 같은 이름의 artifact를 바꾼다(없으면 그냥 올린다).
+          overwrite: true
 
       - name: Assume the publish role
         if: ${{ steps.decide.outputs.deploy == 'true' }}

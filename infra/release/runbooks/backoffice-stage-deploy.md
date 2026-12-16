@@ -120,7 +120,8 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
 1. 백오피스 배포 입력을 바꾼 PR이 `main`에 들어가면 상위 배포 workflow가 api 호출 뒤 Backoffice CD를 부른다. `build`의 배포
    판정이 배포면 `schema`가 schema gate를 보고, 지나면 `deploy`가 `production-backoffice` 승인을 기다린다. runtime이 serving 기록과
    같으면 승인 요청 없이 끝난다(가장 최근 기록이 `maintenance`면 배포). 같은 승격이 schema를 바꿨으면 api 승인·배포가 먼저 끝나야 gate가 지난다.
-2. 첫 실행은 build job log를 연다. Account ID와 registry host가 `***`로 가려졌고 workflow artifact가 없음을 본 뒤 승인한다.
+2. 첫 실행은 build job log를 연다. Account ID와 registry host가 `***`로 가려졌고 workflow artifact가 없음(같은 run에서 API도 배포면
+   앞서 올린 source map `api-source-maps`만 있음)을 본 뒤 승인한다.
 3. 승인하면 deploy job이 더 새 변경, attestation, SBOM, 배포 기록, document 해시를 차례로 본다. 하나라도 실패하면 host에
    아무것도 보내지 않는다.
 4. SendCommand는 command 단위 상태만 기다린다. Host가 [Host가 하는 일](#host가-하는-일)을 끝까지 통과하면 Success다.

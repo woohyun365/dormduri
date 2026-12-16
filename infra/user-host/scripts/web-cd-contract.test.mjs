@@ -1,6 +1,6 @@
 // web-cd.yml의 결정적 검사(D-WB5·D-WB7). 실제 AWS·GitHub 동작은 Phase 4 첫 실행이 확인하고, 여기서는 workflow 글이
 // 신뢰 경계를 지키는지 본다: job별 권한과 environment, 직렬화, attestation 이름·조건·순서, provenance 검증 조건과 순서,
-// mask 순서, role secret 위치, artifact upload 없음, node별 SSM 조회 없음, 배포 입력 경로 목록(배포 계획
+// mask 순서, role secret 위치, artifact upload은 build job의 source map 하나뿐, node별 SSM 조회 없음, 배포 입력 경로 목록(배포 계획
 // infra/release/scripts/deploy-plan.mjs 원본)과 두 Dockerfile 입력의 일치, 비교용 build가 push·배포되지 않음.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

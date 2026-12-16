@@ -79,7 +79,8 @@ RUN pnpm --dir apps/web exec tsc -p ../../packages/shared/tsconfig.json
 RUN pnpm --dir apps/web run ci:build
 # source map gate가 열린 build(next.config.ts와 같은 판정 함수 resolveSentryBuildConfig를 node로 다시 부른다)의 JS `.map`(browser
 # `.next/static`, server `.next/server`)과 `sourceMappingURL` 주석으로 map을 가리키는 JS를 /workspace/source-maps로 내보낸다
-# (Turbopack의 browser JS는 map과 파일 이름이 달라 이름으로 짝을 찾지 않는다). Turbopack은 gate가 닫혀도 server `.map`을
+# (Turbopack의 browser JS는 map과 파일 이름이 달라 이름으로 짝을 찾지 않는다). 내보낸 map에서는 원본 code(`sourcesContent`,
+# index map은 section마다)를 지워 Sentry가 원본 file·줄까지만 보이고 code 줄(source context)은 받지 않게 한다. Turbopack은 gate가 닫혀도 server `.map`을
 # 만들므로, gate가 닫힌 build는 아무것도 내보내지 않는다(빈 디렉터리, CD upload job도 돌지 않음). 판정이 둘 중 하나가 아니면
 # build가 실패한다. 그 뒤 `next build`가 만든 standalone 안 사본까지 `.map`을 모두 지우고 standalone을 준비한다. 실행 image에는
 # `.map`이 없다. 올리기는 CD의 upload job이 한다.
@@ -90,7 +91,8 @@ RUN mkdir -p /workspace/source-maps \
     find static server -name '*.js.map' -exec cp --parents -t /workspace/source-maps/ {} + \
     && { grep -rlZ --include='*.js' -e '^//# sourceMappingURL=' static server > /tmp/js-with-maps || test $? -eq 1; } \
     && xargs -0 -r cp --parents -t /workspace/source-maps/ < /tmp/js-with-maps \
-    && rm /tmp/js-with-maps; \
+    && rm /tmp/js-with-maps \
+    && node -e 'const fs = require("node:fs"); const root = process.argv[1]; for (const name of fs.readdirSync(root, { recursive: true })) { if (!name.endsWith(".map")) continue; const file = root + "/" + name; const map = JSON.parse(fs.readFileSync(file, "utf8")); delete map.sourcesContent; for (const section of map.sections ?? []) delete section.map?.sourcesContent; fs.writeFileSync(file, JSON.stringify(map)); }' /workspace/source-maps; \
   elif [ "$gate" != closed ]; then exit 1; fi \
   && find static server standalone -name '*.map' -delete \
   && remaining=$(find static server standalone -name '*.map') \

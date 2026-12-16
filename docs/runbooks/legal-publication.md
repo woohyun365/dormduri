@@ -83,7 +83,7 @@
    페이지도 직접 연다.
 2. 월 1회 점검한다. 운영자가 매달 한 번 다음을 본다.
    - 지난 점검 뒤 받은 Sentry·AWS 통지
-   - Sentry·Cloudflare 하위 처리자 목록 페이지(AWS 갱신 email이 오지 않는 동안은 AWS 하위 처리자 목록 페이지도)
+   - Sentry·Cloudflare 하위 처리자 목록 페이지(첫 월 점검 때까지 AWS 갱신 email이 한 번도 오지 않았으면 그 뒤로는 AWS 하위 처리자 목록 페이지도)
    - 재수탁자 위치와 이전 국가를 정한 위치 공개 쪽(Cloudflare 네트워크, Google 데이터 센터와 개인정보처리방침, Sentry 저장
      위치, 재수탁자 Zendesk·Mailgun의 hosting 위치)
 

@@ -116,7 +116,8 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
    옮겨 적는다(데이터가 망가졌을 때의 PITR 기준 시각). `rollback`·`maintenance` 기록의 DB 항목은 `해당 없음(이 실행은 DB를
 바꾸지 않음)`이다. 증거가 빠진 component는 `PASS`로 적지 않는다.
 7. 첫 실행 뒤에는 Web 단계 배포의 [배포](./web-stage-deploy.md#배포) 7과 같이 run log·Release·attestation을 내려받아 공개 기록
-   scanner로 검사하고 workflow artifact가 0개인지 본다.
+   scanner로 검사하고 workflow artifact가 source map(`api-source-maps`. 같은 run에서 Web도 배포면 `web-source-maps`도) 말고
+   없는지 본다.
 
 ## 대기 실행
 

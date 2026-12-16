@@ -58,7 +58,7 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 1. Web 배포 입력을 바꾼 PR이 `main`에 들어가면 상위 배포 workflow가 api·backoffice 호출 뒤 Web CD를 부른다. `build`의 배포
    판정이 배포면 `deploy`가 `production` 승인을 기다리고, runtime이 serving 기록과 같으면 승인 요청 없이 끝난다(run 요약에 이유.
    가장 최근 기록이 `maintenance`면 배포).
-2. 첫 실행은 build job log를 연다. Account ID(role unique ID 앞부분 포함, `Authenticated as assumedRoleId ***…`)와 registry host가 `***`로 가려졌고 workflow artifact가 source map(`web-source-maps`, 보존 1일) 말고 없음을 본 뒤 승인한다.
+2. 첫 실행은 build job log를 연다. Account ID(role unique ID 앞부분 포함, `Authenticated as assumedRoleId ***…`)와 registry host가 `***`로 가려졌고 workflow artifact가 source map(`web-source-maps`, 보존 1일. 같은 run에서 API도 배포면 앞서 올린 `api-source-maps`도) 말고 없음을 본 뒤 승인한다.
 3. 승인하면 deploy job이 차례로 확인한다. 하나라도 실패하면 host에 아무것도 보내지 않는다.
    - 승인을 기다리는 동안 `main`의 배포 입력이 바뀌었는가(이 실행 commit과 `main` 끝의 배포 입력 경로 tree를 비교한다.
      `main`은 merge commit으로만 받으므로 history가 아니라 tree를 본다. 바뀌었으면 더 새 실행을 승인한다)
@@ -74,7 +74,7 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
    evidence(이 run, ECR attestation manifest, 경보 확인)를 본 뒤 Release 본문을 고친다. 증거가 빠진 component는 `PASS`로 적지
    않는다.
 7. 첫 실행 뒤에는 그 run log·Release·attestation을 내려받아 `node infra/release/scripts/public-record-scan.mjs <파일>`
-   로 검사하고(exit 0이어야 한다) 그 실행의 workflow artifact가 source map 하나뿐인지 본다. Attestation API 응답의 `bundle_url`은 GitHub이
+   로 검사하고(exit 0이어야 한다) 그 실행의 workflow artifact가 source map(`web-source-maps`. 같은 run에서 API도 배포면 `api-source-maps`도) 말고 없는지 본다. Attestation API 응답의 `bundle_url`은 GitHub이
    요청자에게 주는 임시 다운로드 링크라 지우고 검사한다. 성공한 실행의 run 요약은 record job이 Release 본문과 같은 stage record를
    붙인 것이고 workflow 안에서 같은 scanner를 거친다(API로 내려받을 수 없다). 실패한 실행의 stop condition 요약은 run 화면에서
    본다. Run log는 7일 뒤 지워지므로 그 안에 한다. 내려받은
