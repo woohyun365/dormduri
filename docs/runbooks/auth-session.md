@@ -63,7 +63,7 @@ Reset abuse는 `api_auth_verification_operations_total`의 reset request `accept
 
 ## Auth mail delivery
 
-`AuthMailFailureSpike`는 owner-local dispatch counter에서 10분 동안 `failed`/`unknown` outcome이 3회 이상, `AuthMailOutboxLagHigh`는 dispatcher가 관측한 가장 오래된 처리 가능 outbox가 60초를 넘긴 상태다.
+`AuthMailFailureSpike`는 owner-local dispatch counter에서 10분 동안 `failed`/`unknown` outcome이 3회 이상, `AuthMailOutboxLagHigh`는 dispatcher가 관측한 가장 오래된 처리 가능 outbox가 60초를 넘긴 상태다. `AuthMailFailureObserved`는 1시간 안에 `failed`/`unknown`이 한 건이라도 있으면 울린다. 발송량이 적어(배포마다 smoke의 변경 알림 한두 통) 10분 3회 기준이 SES 발송 정지를 놓칠 수 있어 둔 경보이고, 배포로 container가 바뀐 뒤 처음 생긴 실패 series도 센다. 배포 직후 울리면 그 배포의 smoke 변경 알림(합성 계정 주소, SES mailbox simulator)이 실패한 것이므로 아래 3의 SES 계정 상태(발송 정지·sandbox)와 발신 주소 설정부터 본다.
 
 중대 판의 개정 안내 메일(메일 종류 `LEGAL_REVISION_NOTICE`)도 같은 dispatcher·지표·경보로 나간다. 처리 가능 시각을 줄 선 안내 메일 전체로 초당 5통씩 늦춰 넣으므로 지연은 그 시각부터 잰다. 안내 메일의 대상과 확인 절차는 [개정 안내 메일](legal-publication.md#개정-안내-메일)이 소유한다.
 
@@ -72,6 +72,25 @@ Reset abuse는 `api_auth_verification_operations_total`의 reset request `accept
 3. SES Configuration Set event publishing에서 delivery, bounce, complaint를 확인한다. API의 `ACCEPTED`는 provider 접수이며 최종 전달 성공과 동일하지 않다.
 4. provider 원문 오류·수신 이메일·message id를 Slack/Grafana label에 노출하지 않고 bounded error category와 outbox event id만 제한된 운영 로그에서 사용한다.
 5. `UNKNOWN` payload는 중복 메일 위험 때문에 자동 재전송하지 않는다(개정 안내 메일도 같다). 인증 코드는 사용자가 새 코드를 요청하도록 유지하고 provider 상태를 먼저 확인한다.
+
+## 사용자 Auth 문의(백오피스 화면 전)
+
+백오피스 회원 화면이 생기기 전(Auth 열기 뒤 ~ 운영자 화면)에는 사용자의 로그인·코드 문의를 읽기 전용 DB 사람 경로로 짧게 확인한다.
+DB 행을 고치지 않고(잠금을 풀거나 코드를 다시 보내지 않음), 메일 주소·계정 id·IP를 문의 기록·Slack에 옮기지 않는다.
+
+1. 문의가 그 계정의 메일 주소에서 왔는지 확인한다(다른 주소의 문의에는 계정 존재 여부를 답하지 않는다).
+2. 자기 사람 조회 user(`dormduri_ro_<별칭>`)로 SSM 포트 포워딩해 `BEGIN READ ONLY` transaction에서 본다(접속 경로는
+   [백업·복원 runbook](../../infra/database/runbooks/backup-restore.md)의 사람 조회와 같다).
+   - 계정: `"UserAccount"`의 `status`·`kind`·`"suspendedUntil"`·`"deletedAt"`(`"emailNormalized"` = 소문자·앞뒤 공백 없는 주소).
+   - 로그인 잠금: `"LoginAttempt"`의 `"failureCount"`·`"lockedUntil"`·`"lastFailedAt"`(같은 `"emailNormalized"`). `"lockedUntil"`이
+     지금보다 뒤면 그 시각까지 잠겼다고 안내한다(운영자가 풀지 않는다).
+   - 코드 요청·발송 결과: `"AuthMailOutboxEvent"`의 `"mailKind"`·`status`·`"attemptCount"`·`"providerErrorCategory"`·
+     `"createdAt"`·`"completedAt"`. 계정이 있는 메일은 `"targetUserId"`가 그 계정이거나, 재설정 코드처럼
+     `"verificationCodeId"`의 `"VerificationCode"`.`"eligibleUserId"`가 그 계정이다. 가입 코드(계정 전)는 주소로 찾지 않는다
+     (요청 주체는 HMAC key라 사람 조회로 계산하지 않는다). 메일 본문과 코드 hash는 사람 조회 권한 밖이다.
+3. `ACCEPTED`는 SES 접수다. 받은편지함에 없으면 스팸함과 학교 메일 차단을 먼저 안내하고, `FAILED`·`UNKNOWN`이면 위
+   [Auth mail delivery](#auth-mail-delivery)를 따른다. 새 코드는 사용자가 다시 요청한다.
+4. 확인한 것은 분류(잠금·발송 실패·스팸함 등)와 날짜만 문의 기록에 남긴다.
 
 ## Sensitive mutation admission
 

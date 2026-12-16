@@ -683,3 +683,44 @@ test('the upload job runs on main only after a deploy build with source maps and
   assert.match(fetch, /openssl dgst -sha512 -binary/u);
   assert.match(fetch, /= "\$integrity" \]/u);
 });
+
+// Auth 합성 계정 smoke(auth e2e verification D-AEV3, VO-13): 외부 smoke action의 Auth 단계는 같은 composite step 안에서 host
+// smoke 다음에 돌고 자기 continue-on-error가 없다. 그래서 Auth 실패가 caller step(id smoke)의 실패가 되어 위 되돌림·실패 step으로
+// 이어진다. Auth 단계는 새 배포(deploy)에서만 label을 받고 rollback·maintenance에서는 label이 비어 돌지 않는다.
+test('the Auth smoke runs inside the recovering smoke step only for a deploy and reads its own smoke account', () => {
+  const caller = /^ {6}- name: Smoke the public host from outside\n((?: {8}.*\n)+)/mu.exec(
+    read('.github/workflows/web-cd.yml'),
+  )?.[1];
+  assert.ok(caller, 'the smoke caller step exists');
+  assert.match(caller, /^ {8}id: smoke$/mu);
+  assert.match(caller, /^ {8}continue-on-error: true$/mu);
+  assert.match(caller, /^ {8}uses: \.\/\.github\/actions\/cd-external-smoke$/mu);
+  const given = (name) => new RegExp(`^ {10}${name}: (.+)$`, 'mu').exec(caller)?.[1];
+  assert.equal(given('auth-email'), '${{ secrets.DORMDURI_AUTH_SMOKE_WEB_EMAIL }}');
+  assert.equal(given('auth-password'), '${{ secrets.DORMDURI_AUTH_SMOKE_WEB_PASSWORD }}');
+  const labelFor = (action) =>
+    evaluate(given('auth-label'), { steps: { request: { outputs: { action } } } });
+  assert.equal(labelFor('deploy'), 'Web CD Auth 단계');
+  assert.equal(labelFor('rollback'), '');
+  assert.equal(labelFor('maintenance'), '');
+
+  const list = steps(JOBS.deploy);
+  const at = (name) => list.findIndex((step) => step.name === name);
+  const auth = at('Smoke the Auth flow with the synthetic account');
+  assert.equal(
+    auth,
+    at('Smoke the public host from outside') + 1,
+    'the Auth step follows the host smoke',
+  );
+  assert.ok(auth < at('Roll back after a failed external smoke'));
+  assert.equal(
+    list[auth].body.match(/continue-on-error:/gu)?.length,
+    1,
+    'only the caller continue-on-error, so an Auth failure fails the smoke step',
+  );
+  const action = read('.github/actions/cd-external-smoke/action.yml');
+  assert.doesNotMatch(
+    action.slice(action.indexOf('    - name: Smoke the Auth flow with the synthetic account')),
+    /continue-on-error/u,
+  );
+});

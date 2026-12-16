@@ -15,6 +15,7 @@ apps/api/docker/env.manifest.json
 # Generated SSM documents; their bytes are the AWS document hashes that the CD workflows compare.
 infra/user-host/ssm/dormduri-web-deploy.json
 infra/user-host/api/ssm/dormduri-api-deploy.json
+infra/user-host/api/ssm/dormduri-api-synthetic-account.json
 infra/backoffice-host/ssm/dormduri-backoffice-deploy.json
 infra/backoffice-host/ssm/dormduri-backoffice-bootstrap-owner.json
 

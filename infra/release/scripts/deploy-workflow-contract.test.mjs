@@ -30,13 +30,15 @@ const CD_JOBS = Object.fromEntries(ORDER.map((name) => [name, jobs(CD[name])]));
 // 서비스마다 environment(승인), 배포 role secret(environment secret, 상위 workflow가 이름으로 넘김), publish role secret
 // (repository secret, 상위 workflow가 넘김), host group. 바꾸면 멈추는 값이다(environment 이름·보호 규칙, 배포 role 분리).
 // `upload`는 승인자 없는 Sentry 업로드 전용 environment(sentry-upload)의 secret이고 그 CD의 upload job만 읽는다(Phase D8).
-// 백오피스에는 Sentry 값을 넘기지 않는다(Owner DR-Q2).
+// 백오피스에는 Sentry 값을 넘기지 않는다(Owner DR-Q2). `authSmoke`는 deploy environment의 Auth 합성 계정 secret이고 그 CD deploy
+// job의 외부 smoke Auth 단계만 읽는다(auth e2e verification D-AEV3). 백오피스에는 넘기지 않는다.
 const SERVICE = {
   api: {
     environment: 'production-api',
     deploySecret: 'AWS_API_DEPLOY_ROLE_ARN',
     passed: ['AWS_API_PUBLISH_ROLE_ARN'],
     upload: ['SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_API_PROJECT'],
+    authSmoke: ['DORMDURI_AUTH_SMOKE_API_EMAIL', 'DORMDURI_AUTH_SMOKE_API_PASSWORD'],
     group: 'user-host-production',
   },
   backoffice: {
@@ -44,6 +46,7 @@ const SERVICE = {
     deploySecret: 'AWS_BACKOFFICE_DEPLOY_ROLE_ARN',
     passed: ['AWS_BACKOFFICE_PUBLISH_ROLE_ARN'],
     upload: [],
+    authSmoke: [],
     group: 'backoffice-host-production',
   },
   web: {
@@ -51,6 +54,7 @@ const SERVICE = {
     deploySecret: 'AWS_DEPLOY_ROLE_ARN',
     passed: ['AWS_PUBLISH_ROLE_ARN', 'CLOUDFLARE_WEB_ANALYTICS_TOKEN', 'SENTRY_WEB_DSN'],
     upload: ['SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_WEB_PROJECT'],
+    authSmoke: ['DORMDURI_AUTH_SMOKE_WEB_EMAIL', 'DORMDURI_AUTH_SMOKE_WEB_PASSWORD'],
     group: 'user-host-production',
   },
 };
@@ -101,8 +105,8 @@ test('approval and deploy roles stay in each CD and the upper workflow passes ea
   assert.match(upper, /^permissions:\n {2}contents: read\n\n/mu);
   assert.deepEqual(permissions(callJob('plan')), { contents: 'read' });
   for (const name of ORDER) {
-    const { environment, deploySecret, upload } = SERVICE[name];
-    const passed = [...SERVICE[name].passed, ...upload];
+    const { environment, deploySecret, upload, authSmoke } = SERVICE[name];
+    const passed = [...SERVICE[name].passed, ...upload, ...authSmoke];
     const job = callJob(name);
     assert.match(
       job,
@@ -150,6 +154,12 @@ test('approval and deploy roles stay in each CD and the upper workflow passes ea
         assert.doesNotMatch(text, /environment:|_DEPLOY_ROLE_ARN/u, `${name} ${job}`);
       for (const secret of upload)
         assert.doesNotMatch(text, new RegExp(`secrets\\.${secret}\\b`, 'u'), `${name} ${job}`);
+      for (const secret of authSmoke)
+        assert.equal(
+          new RegExp(`secrets\\.${secret}\\b`, 'u').test(text),
+          job === 'deploy',
+          `${name} ${job} ${secret}`,
+        );
     }
     assert.equal('upload-source-maps' in CD_JOBS[name], upload.length > 0, name);
   }

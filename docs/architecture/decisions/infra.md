@@ -218,7 +218,10 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   job이 있다. 승인자 없이 `main`만 허용한 업로드 전용 environment `sentry-upload`의 secret(token·조직·project)만 읽고
   `contents: read` 말고 권한과 AWS role이 없으며, build의 배포 판정이 배포이고 build job이 꺼낸 source map이 있을 때만 돈다.
   deploy·tag·record는 그 job을 기다리지 않는다. 부르는 job은 그 업로드 secret도 이름으로 넘긴다(`web-cd`는 Web DSN repository
-  secret도). Build job은 그 environment를 참조하지 않아 publish role의 OIDC trust가 그대로다
+  secret도). Build job은 그 environment를 참조하지 않아 publish role의 OIDC trust가 그대로다. Web·API CD deploy job의 외부 smoke는
+  `deploy`일 때 Auth 단계를 합성 계정으로 돌리고(실패하면 같은 job이 되돌림), 그 계정의 메일·비밀번호는 그 서비스 deploy
+  environment(`production`·`production-api`)의 secret이다. 부르는 job은 그 secret도 이름으로 넘기고 값은 승인 뒤 deploy job만
+  받는다
 - 근거: 검증 권한과 배포 권한이 갈리고, 되돌릴 수 없는 적용 전에 Owner가 build log의 mask와 실행을 본다. 승인 지점 하나가 image
   rollout과 migration을 함께 지킨다. Migration은 앞으로만 가므로(forward-fix) 되돌리는 대신 승인 전에 변경을 본다. 승인은 직무
   분리가 아니라 의도적으로 멈추는 지점이라 self-approval을 허용한다. Long-lived access key 없이 OIDC 단기 credential만 쓴다
@@ -236,6 +239,7 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   `main` push는 상위 배포 workflow 하나가 받아 서비스별 CD를 부름, 서비스별 environment·role은 그대로, schema gate 원천은 build 경로
   API 배포 기록)·2026-12-03(#1094: 첫 상위 배포 run에서 넘기지 않은 deploy role secret이 빈 값이라 deploy job이 role assume 전에
   멈춰 그 secret을 이름으로 넘김)·2026-12-09(Sentry source map 업로드 전용 environment와 upload job, token·조직·project는 그
+  environment secret), #1271(auth e2e verification D-AEV3: 배포 뒤 Auth smoke 합성 계정의 메일·비밀번호는 그 서비스 deploy
   environment secret)
 - pack 결정: [infra.ci.deploy-authority](../../development/agent-workflows/domain/swe-web/infra.md#infracideploy-authority)
 

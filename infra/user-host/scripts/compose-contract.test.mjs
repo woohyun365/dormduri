@@ -18,6 +18,7 @@ import {
   OBSERVABILITY_SECRET_TARGET,
   OBSERVABILITY_SERVICES,
   rehearsalDifferenceProblems,
+  SYNTHETIC_ACCOUNT_ENTRYPOINT,
   transitSubnetProblems,
   USER_HOST_MEMORY_LIMITS,
   WEB_LEGAL_LAST_SUCCESS_VOLUME,
@@ -154,6 +155,16 @@ function validBundle() {
       MIGRATE_SECRET_DIRECTORY: '/run/secrets/dormduri-migrate',
     },
     volumes: MIGRATE_SECRET_FILES.map(fileMount),
+  };
+  config.services['synthetic-account'] = {
+    ...hardened(402653184, 256, { [API_TRANSIT.key]: {} }),
+    restart: 'no',
+    profiles: ['synthetic-account'],
+    entrypoint: [...SYNTHETIC_ACCOUNT_ENTRYPOINT],
+    logging: { driver: 'none' },
+    tmpfs: ['/tmp:size=64m,mode=1777'],
+    environment: { ...API_ENVIRONMENT },
+    volumes: structuredClone(config.services.api.volumes),
   };
   config.networks[OBSERVABILITY_NETWORK.key] = {
     name: `dormduri-web_${OBSERVABILITY_NETWORK.key}`,
@@ -396,6 +407,50 @@ test('each weakened API bundle boundary is rejected', () => {
     [(s) => delete s.api.stop_grace_period, /api: stop_grace_period is shorter than 30s/u],
     [(s) => (s.api.networks['web-transit'] = {}), /api: networks .* differ/u],
     [(s) => (s.migrate.profiles = []), /migrate: is not a migrate-profile one-off/u],
+    // The synthetic account one-off (D-AEV5): the API image, env and secret release only, and no container log.
+    [
+      (s) => (s['synthetic-account'].profiles = []),
+      /synthetic-account: is not a synthetic-account-profile one-off/u,
+    ],
+    [
+      (s) =>
+        (s['synthetic-account'].logging = {
+          driver: 'json-file',
+          options: { 'max-file': '3', 'max-size': '10m' },
+        }),
+      /synthetic-account: keeps container logs/u,
+    ],
+    [
+      (s) => (s['synthetic-account'].image = `dormduri/api-migrate@sha256:${'0'.repeat(64)}`),
+      /synthetic-account: image is not the API image/u,
+    ],
+    [
+      (s) => (s['synthetic-account'].entrypoint = ['node', 'dist/main.js']),
+      /synthetic-account: entrypoint is not the synthetic account CLI/u,
+    ],
+    [(s) => (s['synthetic-account'].command = ['create']), /synthetic-account: sets a command/u],
+    [
+      (s) => (s['synthetic-account'].environment.LOG_LEVEL = 'debug'),
+      /synthetic-account: env differs from the API env/u,
+    ],
+    [
+      (s) =>
+        s['synthetic-account'].volumes.push({
+          type: 'bind',
+          source: '/opt/dormduri/secrets/migrate.render/MIGRATION_DATABASE_URL',
+          target: '/run/secrets/dormduri-migrate/MIGRATION_DATABASE_URL',
+          read_only: true,
+        }),
+      /synthetic-account: mounts something other than the API secret release/u,
+    ],
+    [
+      (s) => (s['synthetic-account'].restart = 'unless-stopped'),
+      /synthetic-account: restart policy is not no/u,
+    ],
+    [
+      (s) => (s['synthetic-account'].ports = [{ target: 4000, published: '4000' }]),
+      /synthetic-account: publishes a host port/u,
+    ],
     [(s) => (s.migrate.restart = 'unless-stopped'), /migrate: restart policy is not no/u],
     [
       (s) => (s.api.volumes[0].read_only = false),
@@ -770,6 +825,8 @@ test('API forwarding trust is off now and can be turned on only for the ingress 
     /HTTP_TRUST_PROXY_CIDRS trusts 10\.217\.11\.0\/28/u,
   );
   bundle.services.api.environment.HTTP_TRUST_PROXY_CIDRS = API_TRANSIT.ipRange;
+  // The synthetic account one-off renders the same env as the API (one YAML anchor).
+  bundle.services['synthetic-account'].environment = { ...bundle.services.api.environment };
   assert.deepEqual(
     checkUserHostBundleCompose(bundle, {
       ...API_ENVIRONMENT,

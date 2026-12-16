@@ -37,6 +37,12 @@ on:
         required: false
       SENTRY_API_PROJECT:
         required: false
+      # Auth 합성 계정(api-smoke)의 environment(production-api) secret. 호출하는 workflow가 이름으로 넘겨야 deploy job의 외부
+      # smoke Auth 단계가 받는다. Auth가 열렸는데 비어 있으면 Auth 단계가 '계정 secret 없음'으로 실패한다(Auth 합성 계정 runbook).
+      DORMDURI_AUTH_SMOKE_API_EMAIL:
+        required: false
+      DORMDURI_AUTH_SMOKE_API_PASSWORD:
+        required: false
   workflow_dispatch:
     inputs:
       action:
@@ -461,13 +467,17 @@ jobs:
           hash: ${{ steps.document.outputs.hash }}
 
       # 공개 API 주소가 없으므로(D-AB1) API를 내린 maintenance에서도 공개 경로는 serving과 같다(`/privacy`·`/terms`는 Web의
-      # 마지막 성공본, `/api/**`는 JSON '준비 중').
+      # 마지막 성공본, `/api/**`는 JSON '준비 중'). 합성 계정 Auth 흐름(D-AEV3)은 새 묶음 배포(deploy)에서만 돈다. API를 내린
+      # maintenance와 rollback은 label을 비워 Auth 단계를 건너뛴다. Auth 단계 실패도 이 step의 실패라 아래 되돌림으로 이어진다.
       - name: Smoke the public host from outside
         id: smoke
         continue-on-error: true
         uses: ./.github/actions/cd-external-smoke
         with:
           mode: serving
+          auth-label: ${{ steps.request.outputs.action == 'deploy' && 'API CD Auth 단계' || '' }}
+          auth-email: ${{ secrets.DORMDURI_AUTH_SMOKE_API_EMAIL }}
+          auth-password: ${{ secrets.DORMDURI_AUTH_SMOKE_API_PASSWORD }}
 
       # 새 API 묶음이 host 안 검사는 통과했지만 밖에서 실패했다. 기록의 직전 묶음으로 되돌리고, 직전 묶음이 없거나 host가 그
       # 되돌림을 받지 않으면 API를 내려(maintenance) 공개 법적 문서는 Web의 마지막 성공본으로 둔다. migration은 되돌리지 않는다.
