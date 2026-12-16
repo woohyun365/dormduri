@@ -872,6 +872,54 @@ test('a reviewer FAIL receipt cannot be bypassed by linking another reviewer of 
   assert.equal(shopped.valid, false);
   assert.ok(shopped.errors.some((error) => /FAIL review receipt/.test(error)));
 });
+// #1268: a sibling review delivered but not settled is read as the completion reads its result: the whole text or the
+// one fenced block that ends it after prose. A fenced PASS does not block linking another reviewer; a fenced FAIL and a
+// response of another shape (two result blocks) still do.
+test('a delivered sibling review is read from its closing fenced block when linking another reviewer (#1268)', (t) => {
+  const fence = (body) => `\`\`\`json\n${body}\n\`\`\``;
+  const linkedWith = (text) => {
+    const subject = subjectTask(t);
+    handle(subject);
+    finish(subject);
+    const observation = JSON.parse(
+      readFileSync(join(subject.registered.evidenceDirectory, 'completion.json')),
+    );
+    const packet = reviewPacket(subject, observation.finalSnapshot);
+    const sibling = reviewer(t, subject, packet);
+    handle(sibling);
+    finish(sibling, { content: [{ type: 'text', text: text(packet) }] });
+    const qa = reviewer(t, subject, packet);
+    const result = reviewResult(packet, 'unknown');
+    handle(qa);
+    finish(qa, { content: [{ type: 'text', text: JSON.stringify(result) }] });
+    const semantic = semanticResult(qa);
+    semantic.reviewResult = result;
+    assert.equal(
+      completeClaudeNativeTask(qa.registered.taskId, semantic, { root: qa.root }).valid,
+      true,
+    );
+    const builder = semanticResult(subject);
+    builder.reviewerTaskId = qa.registered.taskId;
+    return completeClaudeNativeTask(subject.registered.taskId, builder, { root: subject.root });
+  };
+  const pass = (packet) => JSON.stringify(reviewResult(packet, 'unknown'));
+  const fail = (packet) => JSON.stringify(reviewResult(packet, 'unknown', 'FAIL'));
+  const bare = linkedWith(pass);
+  assert.equal(bare.valid, true, bare.errors.join(' | '));
+  const fenced = linkedWith((packet) => `No blocking findings.\n\n${fence(pass(packet))}`);
+  assert.equal(fenced.valid, true, fenced.errors.join(' | '));
+  for (const text of [
+    (packet) => `No blocking findings.\n\n${fence(fail(packet))}`,
+    (packet) => `A\n${fence(fail(packet))}\n${fence(pass(packet))}`,
+  ]) {
+    const blocked = linkedWith(text);
+    assert.equal(blocked.valid, false, text.toString());
+    assert.ok(
+      blocked.errors.some((error) => /delivered non-PASS review/.test(error)),
+      blocked.errors.join(' | '),
+    );
+  }
+});
 test('a delivered non-PASS or unsettled review of the subject blocks linking another reviewer', (t) => {
   const subject = subjectTask(t);
   handle(subject);
@@ -1495,6 +1543,90 @@ test('a native subject reviewer result that is not JSON names where it stops bei
   assert.ok(
     completion.errors.includes(unparsed),
     `goal 19: no parse position in ${completion.errors.join(' | ')}`,
+  );
+});
+// #1268·V-PR2 r2 (Owner TSR-Q1): a reviewer's final message is read as its result JSON from the whole text, or from the
+// one fenced block (``` or ```json) that ends it after any prose. The prose is not read; any other shape has no JSON
+// text and names its fence lines and the non-space characters before the first and after the last fence line.
+test('a reviewer result is the whole text or the one fenced block that ends it (#1268)', () => {
+  const read = sessionModule.claudeResultJsonText;
+  assert.equal(typeof read, 'function', '#1268: no result JSON reader');
+  const json = '{"verdict":"PASS","findings":[]}';
+  const fence = (body, info = 'json') => `\`\`\`${info}\n${body}\n\`\`\``;
+  assert.deepEqual(read(json), { json, shape: { fenceLines: 0, textBefore: 0, textAfter: 0 } });
+  assert.deepEqual(read('Overall: PASS'), {
+    json: 'Overall: PASS',
+    shape: { fenceLines: 0, textBefore: 0, textAfter: 0 },
+  });
+  assert.deepEqual(read(fence(json)), {
+    json,
+    shape: { fenceLines: 2, textBefore: 0, textAfter: 0 },
+  });
+  assert.deepEqual(read(`${fence(json, '')}\r\n`), {
+    json,
+    shape: { fenceLines: 2, textBefore: 0, textAfter: 0 },
+  });
+  assert.deepEqual(read(`No blocking findings.\n\n${fence(json)}`), {
+    json,
+    shape: { fenceLines: 2, textBefore: 21, textAfter: 0 },
+  });
+  // Prose holding a result JSON is not read: the fenced block is the result.
+  assert.equal(read(`Draft: {"verdict":"FAIL","findings":[]}\n${fence(json)}`).json, json);
+  for (const [text, shape] of [
+    [`A\n${fence(json)}\n${fence(json)}`, [4, 1, 0]],
+    [`${fence(json)}\nDone.`, [2, 0, 5]],
+    [`~~~json\n${json}\n~~~`, [2, 0, 0]],
+    [fence(json, 'js'), [2, 0, 0]],
+    [`\`\`\`json\n${json}\n\`\`\`json`, [2, 0, 0]],
+    [fence(json, 'JSON'), [2, 0, 0]],
+    [`  ${fence(json)}`, [2, 0, 0]],
+    [`\`\`\`json\n${json}`, [1, 0, json.length]],
+    [`${fence(json)}\n\`\`\``, [3, 0, 0]],
+  ]) {
+    const [fenceLines, textBefore, textAfter] = shape;
+    assert.deepEqual(
+      read(text),
+      { json: null, shape: { fenceLines, textBefore, textAfter } },
+      text,
+    );
+  }
+});
+test('a native subject reviewer result is read from a closing fenced block, and another shape is named (#1268)', (t) => {
+  const subject = subjectTask(t);
+  handle(subject);
+  finish(subject);
+  const observation = JSON.parse(
+    readFileSync(join(subject.registered.evidenceDirectory, 'completion.json')),
+  );
+  const packet = reviewPacket(subject, observation.finalSnapshot);
+  const fence = (body) => `\`\`\`json\n${body}\n\`\`\``;
+  const settle = (text, result) => {
+    const qa = reviewer(t, subject, packet);
+    handle(qa);
+    finish(qa, { content: [{ type: 'text', text }] });
+    const semantic = semanticResult(qa);
+    semantic.reviewResult = result;
+    return completeClaudeNativeTask(qa.registered.taskId, semantic, { root: qa.root });
+  };
+  const result = reviewResult(packet, 'unknown');
+  const fenced = settle(`No blocking findings.\n\n${fence(JSON.stringify(result))}`, result);
+  assert.equal(fenced.valid, true, fenced.errors.join(' | '));
+  const twice = settle(
+    `A\n${fence(JSON.stringify(result))}\n${fence(JSON.stringify(result))}`,
+    result,
+  );
+  assert.equal(twice.valid, false);
+  assert.ok(
+    twice.errors.includes('review-result-unparsed: fence lines 4, text before 1, text after 0'),
+    twice.errors.join(' | '),
+  );
+  const inner = '{\n  "verdict": "PA\\qSS"\n}';
+  const broken = settle(fence(inner), result);
+  assert.equal(broken.valid, false);
+  const failure = `review-result-unparsed: ${parseMessage(inner)}; at ${lineColumn(inner, inner.indexOf('\\q') + 1)}`;
+  assert.ok(
+    broken.errors.includes(`${failure}; fence lines 2, text before 0, text after 0`),
+    broken.errors.join(' | '),
   );
 });
 test('the place a text stops being JSON is the one JSON.parse names, or found where it names none (KNU-CFG 14③ goal 19)', () => {

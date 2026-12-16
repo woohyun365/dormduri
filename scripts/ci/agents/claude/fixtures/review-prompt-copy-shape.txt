@@ -21,7 +21,7 @@ KNU_REVIEW_EVIDENCE_SUMMARY_FILE:.artifacts/state/claude-review-packets/<reviewI
 - Read the packet file first with the Read tool: .artifacts/state/claude-review-packets/<reviewId>.json. It holds the objective, sources and read boundaries. If it cannot be read or is not JSON, end with a blocker.
 - Read the result template file with the Read tool before judging: .artifacts/state/claude-review-packets/<reviewId>.template.json. Your final message is that object filled in; if it cannot be read or is not JSON, end with a blocker.
 - Ignored inputs (plans, evidence, runner outputs) are frozen copies: for an ignored path named here or in a file named here, read .artifacts/state/claude-review-packets/<reviewId>.inputs/<that path>. The originals are outside your read scope.
-- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL.
+- Final message: exactly one JSON object from the result template file, status "complete", verdict PASS or FAIL. Send only that JSON as the whole message: no Markdown code fence and no text before or after it.
 KNU_REVIEW_RESULT_TEMPLATE_FILE:.artifacts/state/claude-review-packets/<reviewId>.template.json sha256:<digest>
 KNU_REVIEW_PACKET_FILE:.artifacts/state/claude-review-packets/<reviewId>.json sha256:<digest>
 KNU_REVIEW_RUNNER_FILE:.artifacts/state/claude-review-packets/<reviewId>.runner.json sha256:<digest>
