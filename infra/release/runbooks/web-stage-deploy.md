@@ -58,7 +58,7 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 1. Web 배포 입력을 바꾼 PR이 `main`에 들어가면 상위 배포 workflow가 api·backoffice 호출 뒤 Web CD를 부른다. `build`의 배포
    판정이 배포면 `deploy`가 `production` 승인을 기다리고, runtime이 serving 기록과 같으면 승인 요청 없이 끝난다(run 요약에 이유.
    가장 최근 기록이 `maintenance`면 배포).
-2. 첫 실행은 build job log를 연다. Account ID(role unique ID 앞부분 포함, `Authenticated as assumedRoleId ***…`)와 registry host가 `***`로 가려졌고 workflow artifact가 source map(`web-source-maps`, 보존 1일. 같은 run에서 API도 배포면 앞서 올린 `api-source-maps`도) 말고 없음을 본 뒤 승인한다.
+2. 첫 실행은 build job log를 연다. Account ID(role unique ID 앞부분 포함, `Authenticated as assumedRoleId ***…`)와 registry host가 `***`로 가려졌고 workflow artifact가 source map(`web-source-maps`, 보존 1일. 같은 run에서 API도 배포면 앞서 올린 `api-source-maps`도) 말고 없음을 본 뒤 승인한다. 같은 실행에서 API CD가 성공하지 않았으면 Auth를 여는 Web을 승인하기 전에 [User host의 Web·API·DB 경계](./release-rollback.md#user-host의-webapidb-경계)의 가입 판정 조건을 본다.
 3. 승인하면 deploy job이 차례로 확인한다. 하나라도 실패하면 host에 아무것도 보내지 않는다.
    - 승인을 기다리는 동안 `main`의 배포 입력이 바뀌었는가(이 실행 commit과 `main` 끝의 배포 입력 경로 tree를 비교한다.
      `main`은 merge commit으로만 받으므로 history가 아니라 tree를 본다. 바뀌었으면 더 새 실행을 승인한다)

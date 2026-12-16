@@ -33,6 +33,13 @@ Evidence에는 secret value, DB URL, Authorization header, bearer token, raw pro
 - Web 기록이 옛 형식인 동안(새 형식 이전 release로 Web을 되돌린 동안)과 Web 점검 mode 동안에는 API `deploy`·`rollback`이
   secret을 꺼내기 전에 멈춘다(`web-record-legacy`·`web-maintenance`, exit 2). API `maintenance`는 된다. Web을 새 document로
   다시 배포하거나 점검 mode를 끝낸 뒤 API를 배포한다.
+- 가입 허용 목록 판정(`AUTH_SIGNUP_MODE`, [authentication.md AU-R158](../../../docs/policies/authentication.md))은 API 묶음에
+  있고 Auth 화면과 그 BFF를 여는 경로는 Web 묶음의 ingress에 있다. 그 판정이 없는 API 묶음(compose 조각에
+  `AUTH_SIGNUP_MODE`가 없는 묶음)이 Auth를 연 ingress 뒤에서 돌면 허용 목록 밖 학교 주소도 가입 code를 받고 가입을 마친다
+  ([access-eligibility.md AE-R1](../../../docs/policies/access-eligibility.md) 위반). 그래서 API `rollback` 대상(`previous_safe`)이
+  그런 묶음이면 먼저 Web을 Auth를 닫은 직전 쌍으로 되돌린 뒤 API를 되돌린다(Web 점검 mode는 API `rollback`을 막는다). Web
+  직전 쌍도 Auth를 연 판이면 API를 되돌리지 않고 `maintenance`로 내리거나 고친 묶음을 `deploy`한다. Auth를 처음 여는 승격에서
+  API CD가 성공하지 않았으면(실패·거절·건너뜀) 상위 배포 workflow가 그 뒤에 부르는 Web CD의 `production` 승인을 거절한다.
 - migrate·grant·role smoke·auth mail outbox 확인 가운데 하나라도 실패하면 rollout하지 않고 이전 API container가 계속 돈다
   (exit 1). 새 API container가 readiness나 host 안 smoke를 통과하지 못하면 지금 release를 다시 띄우고(`rolled-back-to-current`),
   지금 release가 없거나 다시 띄우지 못하면 API를 내린 채 끝낸다(`entered-maintenance`). API `rollback`의 대상이 실패하면 지금

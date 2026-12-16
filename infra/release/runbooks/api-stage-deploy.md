@@ -167,6 +167,7 @@ DB migration은 되돌리지 않는다(forward-fix). 옛 API image가 새 schema
 배포한다. 데이터가 망가졌을 때만 기록한 `migrateStarted` 시각으로 PITR한다([Backup and restore drill runbook](../../database/runbooks/backup-restore.md)).
 Host는 `rollback` 입력이 host의 직전 묶음과 같을 때만 받는다. CD가 외부 smoke 실패로 자동 되돌린 뒤처럼 기록과 host가 어긋나면
 host가 exit 2로 거부하고 아무것도 바꾸지 않는다. 그때는 원하는 Release의 `images` 묶음을 `deploy`로 올린다.
+`previous_safe`가 가입 허용 목록 판정(`AUTH_SIGNUP_MODE`)이 없는 묶음이면 Web을 먼저 되돌린다([User host의 Web·API·DB 경계](./release-rollback.md#user-host의-webapidb-경계)).
 
 ## 실패 대응
 
