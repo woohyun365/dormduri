@@ -9,10 +9,12 @@ import {
   API_DOCUMENT_NAME,
   API_COMPOSE_PATH,
   DOCUMENT_NAME,
+  SES_CREDENTIALS_DOCUMENT_NAME,
 } from '../../user-host/scripts/ssm-document.mjs';
 import { DEPLOY_DOCUMENT_NAME } from '../../backoffice-host/scripts/ssm-document.mjs';
 import {
   API_DEPLOY_DOCUMENT,
+  API_SES_SEND_ROLE,
   BACKOFFICE_DEPLOY_DOCUMENT,
   BACKOFFICE_HOST_TARGET,
   DEPLOY_DOCUMENT,
@@ -490,5 +492,71 @@ test('the ssm directory read takes every .json file on disk and nothing else', (
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// API SES 발신(메일 발신 실패의 고침): user host role만 발신 전용 role을 assume하고, 그 role은 dormduri.com From 주소와 구성 세트
+// 하나로만 보내며 배포 전 메일 설정 확인의 읽기 셋만 한다. 갱신 document는 어느 CD role도 보내지 못한다.
+test('the API SES sending role is assumed only by the user host role and sends only from the domain', () => {
+  const files = readPolicyTemplates(repoRoot);
+  const refresh = readFileSync(
+    resolve(repoRoot, 'infra/user-host/api/ses-credentials/ses-credentials-refresh.sh'),
+    'utf8',
+  );
+  assert.match(refresh, new RegExp(`^role=${API_SES_SEND_ROLE}$`, 'mu'));
+  assert.match(
+    files['infra/aws/iam/host-role.ses-assume.json'],
+    new RegExp(`role/${API_SES_SEND_ROLE}"`, 'u'),
+  );
+  const roles = Object.keys(files).filter((path) => path.startsWith('infra/aws/iam/'));
+  for (const path of roles) assert.ok(!files[path].includes(SES_CREDENTIALS_DOCUMENT_NAME), path);
+  const configSet = 'arn:aws:ses:ap-northeast-2:<ACCOUNT_ID>:configuration-set/dormduri-production';
+  for (const [path, change, expected] of [
+    [
+      'infra/aws/iam/api-ses-send-role.trust.json',
+      (p) => (p.Statement[0].Principal.AWS = 'arn:aws:iam::<ACCOUNT_ID>:root'),
+      /ses send trust: principal is not only the user host role/u,
+    ],
+    [
+      'infra/aws/iam/api-ses-send-role.trust.json',
+      (p) => (p.Statement[0].Action = ['sts:AssumeRole', 'sts:TagSession']),
+      /ses send trust: action is not only sts:AssumeRole/u,
+    ],
+    [
+      'infra/aws/iam/api-ses-send-role.permissions.json',
+      (p) => delete p.Statement[0].Condition,
+      /ses send permissions: ses:SendEmail resource or condition is wider/u,
+    ],
+    [
+      'infra/aws/iam/api-ses-send-role.permissions.json',
+      (p) => (p.Statement[0].Condition.StringLike['ses:FromAddress'] = '*'),
+      /ses send permissions: ses:SendEmail resource or condition is wider/u,
+    ],
+    [
+      'infra/aws/iam/api-ses-send-role.permissions.json',
+      (p) => (p.Statement[0].Resource = [configSet, 'arn:aws:ses:*:<ACCOUNT_ID>:identity/*']),
+      /ses send permissions: ses:SendEmail resource or condition is wider/u,
+    ],
+    [
+      'infra/aws/iam/api-ses-send-role.permissions.json',
+      (p) => (p.Statement[2].Resource = '*'),
+      /ses send permissions: ses:GetConfigurationSet resource or condition is wider/u,
+    ],
+    [
+      'infra/aws/iam/api-ses-send-role.permissions.json',
+      (p) => p.Statement.push({ Effect: 'Allow', Action: 'ses:SendRawEmail', Resource: '*' }),
+      /ses send permissions: action ses:SendRawEmail is not allowed/u,
+    ],
+    [
+      'infra/aws/iam/host-role.ses-assume.json',
+      (p) => (p.Statement[0].Resource = 'arn:aws:iam::<ACCOUNT_ID>:role/*'),
+      /host ses assume: sts:AssumeRole resource or condition is wider/u,
+    ],
+  ]) {
+    const problems = mutated(path, change);
+    assert.ok(
+      problems.some((problem) => expected.test(problem)),
+      `${expected}: ${problems.join(' | ')}`,
+    );
   }
 });

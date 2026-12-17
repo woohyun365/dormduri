@@ -1,6 +1,16 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const dbRoot = join(repoRoot, 'infra/database');
@@ -162,5 +172,138 @@ describe('production database deploy boundary', () => {
     expect(dbReadme).toContain('bootstrap은 비밀번호를 정하지 않는다');
     expect(dbReadme).toContain('`\\password`');
     expect(policy).toContain('schema/table privilege baseline 적용을 소유한다');
+  });
+});
+
+const script = join(repoRoot, 'infra/database/check-auth-mail-outbox.sh');
+const LOCAL_URL = 'postgresql://dormduri_migrator:pw@localhost:5432/dormduri';
+const CLOSED_SINCE = '2026-12-16T09:00:00Z';
+
+// psql stand-in: records every query and answers the two the outbox check sends. FAKE_AFTER·FAKE_BEFORE are the row counts
+// at or after and before the closed time; the grouped query answers one enum line per non-empty group.
+const FAKE_PSQL = `#!/bin/sh
+shift
+query=
+while [ "$#" -gt 0 ]; do
+  case "$1" in -c) printf '%s\\n' "$2" >>"$FAKE_PSQL_LOG"; query=$2; shift 2 ;; *) shift ;; esac
+done
+case "$query" in
+  *'FILTER (WHERE'*) echo "$FAKE_AFTER $FAKE_BEFORE" ;;
+  *'GROUP BY'*) echo 'mailKind=PASSWORD_CHANGED status=FAILED category=CONFIG_INVALID count=2' ;;
+esac
+exit 0
+`;
+
+let directory: string | undefined;
+afterEach(() => {
+  if (directory) rmSync(directory, { recursive: true, force: true });
+  directory = undefined;
+});
+
+function check(env: Record<string, string>, counts = { after: '0', before: '2' }) {
+  directory = mkdtempSync(join(tmpdir(), 'outbox-check-'));
+  const log = join(directory, 'psql.log');
+  writeFileSync(join(directory, 'psql'), FAKE_PSQL);
+  chmodSync(join(directory, 'psql'), 0o755);
+  writeFileSync(log, '');
+  const result = spawnSync('sh', [script], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: {
+      PATH: `${directory}:${process.env.PATH ?? ''}`,
+      FAKE_PSQL_LOG: log,
+      FAKE_AFTER: counts.after,
+      FAKE_BEFORE: counts.before,
+      MIGRATION_DATABASE_URL: LOCAL_URL,
+      ...env,
+    },
+  });
+  const queries = readFileSync(log, 'utf8').split('\n').filter(Boolean);
+  return { status: result.status, output: `${result.stdout}${result.stderr}`, queries };
+}
+
+// API 배포 document의 outbox 단계(rollout 전): Auth가 닫힌 단계면 닫힌 뒤 만든 메일 행만 막고 그 전(Auth가 열려 있던 때)의 행은
+// 수만 낸다. 열린 단계는 행 수만 내고 통과한다. 출력에는 수와 enum 값만 있다.
+describe('auth mail outbox check by Auth stage', () => {
+  it('Auth 닫힌 단계에서 닫힌 시각 전의 행(예: 열려 있던 때의 FAILED 행)은 수만 내고 통과한다', () => {
+    const result = check({
+      AUTH_MAIL_OUTBOX_STAGE: 'closed',
+      AUTH_MAIL_OUTBOX_CLOSED_SINCE: CLOSED_SINCE,
+    });
+    expect(result.status, result.output).toBe(0);
+    expect(result.output).toContain('2 rows from before Auth closed (not a stop)');
+    expect(result.output).toContain(
+      'earlier row mailKind=PASSWORD_CHANGED status=FAILED category=CONFIG_INVALID count=2',
+    );
+    expect(result.output).toContain('no row since Auth closed');
+  });
+
+  it('Auth 닫힌 단계에서 닫힌 뒤 만든 행이 하나라도 있으면 상태와 관계없이 실패한다', () => {
+    const result = check(
+      { AUTH_MAIL_OUTBOX_STAGE: 'closed', AUTH_MAIL_OUTBOX_CLOSED_SINCE: CLOSED_SINCE },
+      { after: '1', before: '0' },
+    );
+    expect(result.status, result.output).toBe(1);
+    expect(result.output).toContain(`has 1 rows created since Auth closed (${CLOSED_SINCE})`);
+    expect(
+      result.queries.some((query) =>
+        query.includes(`"createdAt" >= TIMESTAMPTZ '${CLOSED_SINCE}'`),
+      ),
+    ).toBe(true);
+  });
+
+  it('Auth 열린 단계는 종류·상태·오류 분류별 수만 내고 통과한다', () => {
+    const result = check({ AUTH_MAIL_OUTBOX_STAGE: 'open' }, { after: '5', before: '5' });
+    expect(result.status, result.output).toBe(0);
+    expect(result.output).toContain('stage=open (rows do not stop the deploy)');
+    expect(result.output).toContain(
+      'row mailKind=PASSWORD_CHANGED status=FAILED category=CONFIG_INVALID count=2',
+    );
+  });
+
+  it('모든 조회는 읽기 전용 transaction이다', () => {
+    const result = check({
+      AUTH_MAIL_OUTBOX_STAGE: 'closed',
+      AUTH_MAIL_OUTBOX_CLOSED_SINCE: CLOSED_SINCE,
+    });
+    expect(result.status, result.output).toBe(0);
+    const reads = result.queries.filter((query) => query.startsWith('SELECT'));
+    const guards = result.queries.filter(
+      (query) => query === 'SET default_transaction_read_only = on',
+    );
+    expect(reads.length).toBeGreaterThan(0);
+    expect(guards).toHaveLength(reads.length);
+  });
+
+  it('단계가 없거나 다르면, 닫힌 시각이 정해진 모양이 아니면 DB에 닿기 전에 64로 끝난다', () => {
+    for (const env of [
+      {},
+      { AUTH_MAIL_OUTBOX_STAGE: 'paused' },
+      { AUTH_MAIL_OUTBOX_STAGE: 'closed' },
+      { AUTH_MAIL_OUTBOX_STAGE: 'closed', AUTH_MAIL_OUTBOX_CLOSED_SINCE: '2026-12-16 09:00:00' },
+      {
+        AUTH_MAIL_OUTBOX_STAGE: 'closed',
+        AUTH_MAIL_OUTBOX_CLOSED_SINCE: "2026-12-16T09:00:00Z' OR 'a'='a",
+      },
+    ]) {
+      const result = check(env);
+      expect(result.status, JSON.stringify(env)).toBe(64);
+      expect(result.queries, JSON.stringify(env)).toEqual([]);
+    }
+  });
+
+  it('dry-run은 단계를 검사하고 DB에 닿지 않는다', () => {
+    const closed = spawnSync('sh', [script, '--dry-run'], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH ?? '',
+        MIGRATION_DATABASE_URL: LOCAL_URL,
+        AUTH_MAIL_OUTBOX_STAGE: 'closed',
+        AUTH_MAIL_OUTBOX_CLOSED_SINCE: CLOSED_SINCE,
+      },
+    });
+    expect(closed.status).toBe(0);
+    expect(closed.stdout).toContain(`created at or after ${CLOSED_SINCE}`);
+    expect(closed.stdout).not.toContain('pw@');
   });
 });

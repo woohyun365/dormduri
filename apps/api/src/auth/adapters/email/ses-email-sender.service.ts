@@ -18,6 +18,7 @@ import type {
   PasswordResetMailInput,
   VerificationCodeMailInput,
 } from './email-sender.interface.js';
+import { sesCredentialsFromFile, type SesCredentialsFileOptions } from './ses-credentials-file.js';
 import { SesEmailSenderError, toSesEmailSenderError } from './ses-email-error.js';
 
 const UTF8 = 'UTF-8';
@@ -40,6 +41,21 @@ interface ResolvedSesEmailConfig {
   fromName: string | null;
   replyToEmail: string | null;
   configurationSet: string | null;
+  credentialsFile: string | null;
+}
+
+// Production passes SES_CREDENTIALS_FILE: the client signs only with that short-lived credential and never falls
+// through the default provider chain (which inside the user host container reaches no credential of ours).
+export function createSesEmailClient(
+  config: Pick<ResolvedSesEmailConfig, 'region' | 'credentialsFile'>,
+  fileOptions?: SesCredentialsFileOptions,
+): SESv2Client {
+  return new SESv2Client({
+    region: config.region,
+    ...(config.credentialsFile
+      ? { credentials: sesCredentialsFromFile(config.credentialsFile, fileOptions) }
+      : {}),
+  });
 }
 
 @Injectable()
@@ -100,7 +116,7 @@ export class SesEmailSenderService implements EmailSender {
       return this.clientOverride;
     }
 
-    this.client ??= new SESv2Client({ region: config.region });
+    this.client ??= createSesEmailClient(config);
     return this.client;
   }
 }
@@ -121,6 +137,7 @@ export function resolveSesEmailConfig(
     fromName: settings.ses.fromName?.trim() || null,
     replyToEmail: settings.ses.replyToEmail?.trim() || null,
     configurationSet: settings.ses.configurationSet?.trim() || null,
+    credentialsFile: settings.ses.credentialsFile?.trim() || null,
   };
 }
 

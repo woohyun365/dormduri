@@ -54,8 +54,16 @@ function main() {
     { path: 'infra/database/smoke-role-grants.sh', env: {} },
     { path: 'infra/database/restore-drill-smoke.sh', env: {} },
     {
-      path: 'infra/database/check-auth-mail-outbox-empty.sh',
-      env: { MIGRATION_DATABASE_URL: migrationUrl },
+      path: 'infra/database/check-auth-mail-outbox.sh',
+      env: {
+        MIGRATION_DATABASE_URL: migrationUrl,
+        AUTH_MAIL_OUTBOX_STAGE: 'closed',
+        AUTH_MAIL_OUTBOX_CLOSED_SINCE: '2026-01-01T00:00:00Z',
+      },
+    },
+    {
+      path: 'infra/database/check-auth-mail-outbox.sh',
+      env: { MIGRATION_DATABASE_URL: migrationUrl, AUTH_MAIL_OUTBOX_STAGE: 'open' },
     },
   ];
 

@@ -17,6 +17,7 @@ import {
   OBSERVABILITY_SECRET_DIRECTORY,
   OBSERVABILITY_SECRET_TARGET,
   OBSERVABILITY_SERVICES,
+  API_SES_CREDENTIALS,
   rehearsalDifferenceProblems,
   SYNTHETIC_ACCOUNT_ENTRYPOINT,
   transitSubnetProblems,
@@ -925,4 +926,69 @@ test('the rehearsal may change only the build source, loopback ports, host path 
       `${expected}: ${problems.join(' | ')}`,
     );
   }
+});
+
+// SES 발신 credential(promotion-5 메일 발신 실패의 고침): 운영 env 예시가 credential 파일 경로를 주면 API는 host 갱신 timer가 쓰는
+// 디렉터리를 secret release 다음에 읽기 전용으로 받고, 합성 계정 one-off도 같은 mount를 받는다. 예시에 key가 없으면(fixture)
+// secret release 하나만 받는 기존 계약 그대로다.
+test('the production API environment reads the SES sending credential from the refreshed directory mount', () => {
+  const environment = apiEnvironmentFromExamples(repoRoot);
+  assert.equal(
+    environment.SES_CREDENTIALS_FILE,
+    `${API_SES_CREDENTIALS.target}/${API_SES_CREDENTIALS.file}`,
+  );
+  const sesMount = {
+    type: 'bind',
+    source: API_SES_CREDENTIALS.source,
+    target: API_SES_CREDENTIALS.target,
+    read_only: true,
+    bind: { create_host_path: false },
+  };
+  const withSes = (change = () => {}) => {
+    const bundle = validBundle();
+    for (const name of ['api', 'synthetic-account']) {
+      bundle.services[name].environment.SES_CREDENTIALS_FILE = environment.SES_CREDENTIALS_FILE;
+      bundle.services[name].volumes.push(structuredClone(sesMount));
+    }
+    change(bundle.services);
+    return checkUserHostBundleCompose(bundle, {
+      ...API_ENVIRONMENT,
+      SES_CREDENTIALS_FILE: environment.SES_CREDENTIALS_FILE,
+    });
+  };
+  assert.deepEqual(withSes(), []);
+  for (const [change, expected] of [
+    [(s) => s.api.volumes.pop(), /api: mounts something other than one read-only secret release/u],
+    [(s) => (s.api.volumes[1].read_only = false), /api: the SES credential mount is not/u],
+    [
+      (s) => (s.api.volumes[1].source = '/opt/dormduri/secrets/api/releases/render'),
+      /api: the SES credential mount is not/u,
+    ],
+    [(s) => (s.api.volumes[1].target = '/run/aws'), /api: the SES credential mount is not/u],
+    [
+      (s) => s['synthetic-account'].volumes.pop(),
+      /synthetic-account: mounts something other than the API secret release/u,
+    ],
+  ]) {
+    const problems = withSes(change);
+    assert.ok(
+      problems.some((problem) => expected.test(problem)),
+      `${expected}: ${problems.join(' | ')}`,
+    );
+  }
+  // The real fragment carries the mount and the env the contract expects.
+  const compose = readFileSync(resolve(repoRoot, 'infra/user-host/api/compose.yml'), 'utf8');
+  assert.match(compose, /SES_CREDENTIALS_FILE: \/run\/aws\/dormduri-api-ses\/credentials\.json/u);
+  assert.ok(
+    compose.includes(
+      `source: ${API_SES_CREDENTIALS.source}\n        target: ${API_SES_CREDENTIALS.target}`,
+    ),
+  );
+});
+
+// outbox 단계(promotion-5 outbox 고침): migrate one-off는 배포 document가 정한 Auth 단계와 닫힌 시각을 compose 보간으로만 받는다.
+test('the migrate one-off takes the Auth stage and the closed time from the deploy document', () => {
+  const compose = readFileSync(resolve(repoRoot, 'infra/user-host/api/compose.yml'), 'utf8');
+  assert.ok(compose.includes('AUTH_MAIL_OUTBOX_STAGE: ${AUTH_MAIL_OUTBOX_STAGE:-}'));
+  assert.ok(compose.includes('AUTH_MAIL_OUTBOX_CLOSED_SINCE: ${AUTH_MAIL_OUTBOX_CLOSED_SINCE:-}'));
 });

@@ -44,6 +44,9 @@ services:
       SES_REGION: ap-northeast-2
       SES_FROM_NAME: 돔두리
       SES_CONFIGURATION_SET: dormduri-production
+      # SES 발신 credential(전용 role dormduri-api-ses-send의 임시 credential, credential_process JSON). host의 갱신 timer(SSM document
+      # dormduri-api-ses-credentials가 설치)가 아래 읽기 전용 mount 디렉터리에 원자적으로 바꿔 쓰고 API가 SDK 호출마다 다시 읽는다.
+      SES_CREDENTIALS_FILE: /run/aws/dormduri-api-ses/credentials.json
       # forwarding trust(#1137): hop 수로 믿지 않고 ingress private listener가 API transit에서 받는 동적 주소 범위 하나만
       # 믿는다(compose-contract.mjs apiForwardingTrustProblems).
       HTTP_TRUST_PROXY_HOPS: '0'
@@ -74,10 +77,17 @@ services:
       # 베타 가입: runtime secret AUTH_SIGNUP_ALLOWLIST에 있는 학교 주소만 받는다(AU-R158).
       AUTH_SIGNUP_MODE: allowlist
     # runtime secret release(파일 0400, 소유 10001, 디렉터리 0500). document가 이번 release 디렉터리를 정한다.
+    # 그 뒤는 SES 발신 credential 디렉터리(파일 0400, 소유 10001, 디렉터리 0500, 원자적 교체가 보이도록 디렉터리째).
     volumes: &api-secret-release
       - type: bind
         source: ${API_SECRET_RELEASE_DIR:?API_SECRET_RELEASE_DIR must name the installed secret release}
         target: /run/secrets/dormduri-api
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /opt/dormduri/secrets/api/ses-credentials
+        target: /run/aws/dormduri-api-ses
         read_only: true
         bind:
           create_host_path: false
@@ -151,6 +161,9 @@ services:
       # Prisma CLI의 update 확인(외부 통신)을 끈다.
       CHECKPOINT_DISABLE: '1'
       MIGRATE_SECRET_DIRECTORY: /run/secrets/dormduri-migrate
+      # outbox 단계의 Auth 단계(closed|open)와 닫힌 시각(UTC). 배포 document가 ingress 응답과 Web 기록으로 정해 넘긴다.
+      AUTH_MAIL_OUTBOX_STAGE: ${AUTH_MAIL_OUTBOX_STAGE:-}
+      AUTH_MAIL_OUTBOX_CLOSED_SINCE: ${AUTH_MAIL_OUTBOX_CLOSED_SINCE:-}
     # migration 묶음과 이번 runtime 묶음의 DB URL 셋. document가 root 전용 임시 디렉터리에 0400·10001 소유로 쓰고 단계가
     # 끝나면 지운다. 파일 단위로만 mount한다(그 디렉터리와 runtime release 디렉터리는 mount하지 않는다).
     volumes:

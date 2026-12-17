@@ -19,7 +19,11 @@ import {
   type EmailSendReceipt,
   type EmailSender,
 } from '../adapters/email/email-sender.interface.js';
-import { isEmailProviderCategorizedError } from '../adapters/email/ses-email-error.js';
+import {
+  SesEmailSenderError,
+  formatSesProviderErrorFields,
+  isEmailProviderCategorizedError,
+} from '../adapters/email/ses-email-error.js';
 import { AuthMailEnvelopeReader } from './auth-mail-envelope-reader.service.js';
 import type { AuthMailEnvelope } from './auth-mail-envelope.types.js';
 import {
@@ -186,11 +190,12 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
       }
     } catch (error) {
       const status = isAmbiguousDelivery(error) ? 'UNKNOWN' : 'FAILED';
+      const category = providerErrorCategory(error);
       await this.repository.markDeliveryFailure(this.prisma, {
         eventId: event.id,
         now,
         status,
-        providerErrorCategory: providerErrorCategory(error),
+        providerErrorCategory: category,
       });
       if (status === 'UNKNOWN') {
         result.unknownCount += 1;
@@ -200,7 +205,9 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
         this.recordDispatchMetric('failed');
       }
       this.logger.warn(
-        `[AuthMailDispatcher] provider send failed eventId=${event.id} outcome=${status} errorType=${toErrorType(error)}`,
+        // The outbox row keeps the bounded category only; the provider's own error name, HTTP status and a summary
+        // without addresses or ids go to this log line (docs/runbooks/auth-session.md Auth mail delivery).
+        `[AuthMailDispatcher] provider send failed eventId=${event.id} outcome=${status} errorType=${toErrorType(error)} category=${category} ${formatSesProviderErrorFields(error instanceof SesEmailSenderError ? error.providerError : null)}`,
       );
     }
   }

@@ -5,7 +5,8 @@
 # SSM_apiMigrateDigest·SSM_observabilityConfigDigest 환경 변수로만 받는다. 임의 명령을 받지 않는다.
 # 표준 출력은 SSM 결과로 deploy role에 보이므로 RESULT·단계 줄과 digest만 쓴다. registry 주소·compose 출력은 root 전용
 # host log(/opt/dormduri/state/deploy-api.log)에만 남긴다. secret 값은 어디에도 쓰지 않는다(Secrets Manager → pipe → 0400 파일).
-# 순서(D-AB12): lock → secret 꺼내기·설치 → migrate·reference data·grant·role smoke·auth mail outbox 확인(one-off) → 옛 API 정지 →
+# 순서(D-AB12): lock → secret 꺼내기·설치 → 메일 설정 확인(새 API image one-off) → Auth 단계 판정 → migrate·reference data·grant·
+# role smoke·auth mail outbox 확인(one-off) → 옛 API 정지 →
 # 새 API 시작 → readiness → host 안 smoke → current 갱신 → 관측(설정 펼침·관측 secret·판 조각으로 관측 container). rollout 전 실패면
 # rollout하지 않는다. rollout 뒤 실패면 직전 API 묶음으로 되돌리고(migration은 되돌리지 않음), 직전이 없으면 API를 내린 채
 # 둔다(private listener는 JSON 503). 관측 단계 실패는 API 결과를 바꾸지 않는다(fail-open, RESULT의 observability=failed).
@@ -186,6 +187,37 @@ run_migrate() {
     say "MIGRATE step=${step} ok"
   done
   cleanup_migrate
+}
+
+# 메일 설정 확인: 새 API image·이번 env·secret release·SES credential mount(compose의 api service 그대로)로 rollout 전에 SES를
+# 읽기 전용으로 본다(apps/api/src/ses-preflight-cli.ts: credential·계정 발송·구성 세트·발신 domain). 확인 줄 전체는 host log에,
+# summary를 뗀 줄은 SSM 출력에 쓴다. SES credential 디렉터리가 없으면(갱신 document를 아직 보내지 않음) mount가 실패해 멈추고, 확인
+# CLI가 없는 옛 image도 멈춘다(옛 묶음은 rollback으로만 되돌리고 rollback은 이 확인을 돌지 않는다).
+mail_preflight() {
+  local rc=0 from line
+  from=$(wc -l <"${log}")
+  run_compose run --rm --no-deps --entrypoint /app/entrypoint.sh api node /app/dist/ses-preflight-cli.js || rc=$?
+  tail -n +"$((from + 1))" "${log}" | sed -n 's/ summary=.*//; /^MAIL_CONFIG /p' >"${api_state}/.mail"
+  while IFS= read -r line; do say "${line}"; done <"${api_state}/.mail"
+  rm -f "${api_state}/.mail"
+  return "${rc}"
+}
+
+# outbox 단계의 Auth 단계: host ingress가 Auth 경로에 '준비 중' JSON 503(ingress-responses.json api-coming-soon)을 내면 닫힘, 다른
+# 응답이면 열림, 응답이 없으면 멈춘다. 닫힌 시각은 Web 기록(current)이 마지막으로 바뀐 시각이다(Web 배포·되돌림이 원자적으로 바꾼다).
+auth_host=dormduri.com
+auth_stage() {
+  local body=${api_state}/.auth code
+  code=$(curl -s -o "${body}" -w '%{http_code}' --max-time 10 --resolve "${auth_host}:443:127.0.0.1" \
+    "https://${auth_host}/api/auth/session/resolve" || true)
+  export AUTH_MAIL_OUTBOX_STAGE=open AUTH_MAIL_OUTBOX_CLOSED_SINCE=''
+  if [ "${code}" = 503 ] && grep -qF '"status":"coming-soon"' "${body}"; then
+    AUTH_MAIL_OUTBOX_STAGE=closed
+    AUTH_MAIL_OUTBOX_CLOSED_SINCE=$(date -u -d "@$(stat -c %Y "${web_record}")" +%Y-%m-%dT%H:%M:%SZ) || code=000
+  fi
+  rm -f "${body}"
+  [ "${code:-000}" != 000 ] || return 1
+  say "AUTH_STAGE stage=${AUTH_MAIL_OUTBOX_STAGE} closedSince=${AUTH_MAIL_OUTBOX_CLOSED_SINCE:-none}"
 }
 
 # host 안 smoke: private listener를 거쳐 API의 공개 열람 응답이 오는지(문서 묶음 200, 또는 DB에 아직 활성 문서가 없을 때
@@ -382,6 +414,8 @@ case "${action}" in
     install_runtime_secret "${new_release}"
     write_api_record "${new_dir}/record" "${new_release}" "${new_dir}/compose.yml" "${new_release}"
     use_api_record "${new_dir}/record" || abort api-record
+    mail_preflight || abort mail-config
+    auth_stage || abort auth-stage
     run_migrate
     had_current=0
     old_secret=''

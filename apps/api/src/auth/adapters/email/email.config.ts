@@ -7,6 +7,7 @@ export const SES_FROM_EMAIL_ENV = 'SES_FROM_EMAIL';
 export const SES_FROM_NAME_ENV = 'SES_FROM_NAME';
 export const SES_REPLY_TO_EMAIL_ENV = 'SES_REPLY_TO_EMAIL';
 export const SES_CONFIGURATION_SET_ENV = 'SES_CONFIGURATION_SET';
+export const SES_CREDENTIALS_FILE_ENV = 'SES_CREDENTIALS_FILE';
 
 export const DEFAULT_EMAIL_PROVIDER = 'stub' as const;
 
@@ -21,7 +22,20 @@ export function readEmailProvider(env: NodeJS.ProcessEnv = process.env): EmailPr
   throw new Error(`[config] ${EMAIL_PROVIDER_ENV} must be one of stub, ses.`);
 }
 
-export default registerAs('email', () => {
+export interface EmailSettings {
+  provider: EmailProvider;
+  ses: {
+    region: string | null;
+    fromEmail: string | null;
+    fromName: string | null;
+    replyToEmail: string | null;
+    configurationSet: string | null;
+    // Absent in settings built by hand (tests, the local smoke) means the default AWS provider chain.
+    credentialsFile?: string | null;
+  };
+}
+
+export default registerAs('email', (): EmailSettings => {
   const provider = readEmailProvider(process.env);
 
   return {
@@ -32,6 +46,7 @@ export default registerAs('email', () => {
       fromName: process.env[SES_FROM_NAME_ENV]?.trim() || null,
       replyToEmail: process.env[SES_REPLY_TO_EMAIL_ENV]?.trim() || null,
       configurationSet: process.env[SES_CONFIGURATION_SET_ENV]?.trim() || null,
+      credentialsFile: process.env[SES_CREDENTIALS_FILE_ENV]?.trim() || null,
     },
   };
 });

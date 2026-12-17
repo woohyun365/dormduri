@@ -185,8 +185,11 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   그 밖의 key는 거부한다. 백오피스 contract처럼 `optionalFiles`가 없으면 빈 목록이다.
 - 입력은 `action`(`deploy`·`rollback`·`maintenance`)과 digest 셋 `apiDigest`·`apiMigrateDigest`·`observabilityConfigDigest`다.
   셋 중 하나라도 없거나 형식이 틀리면 `RESULT=rejected reason=digest`(exit 2)다. Web document와 같은 host lock을 쓴다.
-- `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → secret 꺼내기·설치 → migrate image one-off
-  `migrate`·`reference`·`grant`·`smoke`·`outbox` → 옛 API 정지 → 새 API 시작 → readiness → host 안 smoke(private listener를 거친 공개 열람
+- `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → secret 꺼내기·설치 → 메일 설정 확인(compose의 `api` service
+  그대로 새 image의 `ses-preflight-cli`를 one-off로 실행: SES credential·계정 발송·구성 세트·발신 domain, 실패면 `mail-config`) →
+  Auth 단계 판정(host ingress가 `/api/auth/session/resolve`에 '준비 중' JSON 503을 내면 닫힘이고 닫힌 시각은 Web 기록이 마지막으로
+  바뀐 시각, 응답이 없으면 `auth-stage`) → migrate image one-off
+  `migrate`·`reference`·`grant`·`smoke`·`outbox`(outbox는 그 단계와 시각을 받는다) → 옛 API 정지 → 새 API 시작 → readiness → host 안 smoke(private listener를 거친 공개 열람
   응답, `/internal/metrics`가 닫혔는지) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 셋, 펼친
   판 조각으로 upstream 관측 image 받기, 관측 다섯 다시 만들기). 판 조각이 없는 설정 image(판을 document가 담던 때의 묶음)로
   배포하거나 되돌리면 관측 container는 지금 것 그대로 두고 관측 secret만 다시 쓴다(`observability=kept`). 세 digest 가운데
@@ -201,6 +204,13 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   멈춘다(가입 판정 전 API로 돌아가지 않는다, `infra/release/runbooks/release-rollback.md`의 User host 경계).
   `maintenance`는 API를 내리고 관측 stack은 건드리지 않는다. 관측 배치·접근·대응은
   [운영 관측 runbook](../observability/runbooks/production-stack.md)이 소유한다.
+- SES 발신 credential: API container는 AWS credential을 env나 장기 파일로 받지 않는다. Owner만 보내는 SSM document
+  `dormduri-api-ses-credentials`(원본 `api/ses-credentials/`: 본문 `ses-credentials.sh`, 갱신 script `ses-credentials-refresh.sh`. API 배포 입력 경로 밖이라 바꿔도 API CD가 돌지 않는다)가 갱신 script와
+  systemd timer(15분마다)를 설치하고, 갱신은 host role로 발신 전용 role `dormduri-api-ses-send`를 1시간 assume해 credential_process
+  JSON을 `/opt/dormduri/secrets/api/ses-credentials/credentials.json`(디렉터리 0500·파일 0400, 소유 10001)에 원자적으로 바꿔
+  쓴다. API compose는 그 디렉터리를 읽기 전용으로 mount하고 `SES_CREDENTIALS_FILE`로 SDK 호출마다 다시 읽는다. 갱신이 실패하면
+  지금 파일을 그대로 두고 남은 유효 시간 안에 다음 timer가 다시 한다. 정책 원본과 Owner 절차는
+  [AWS SES setup checklist](../aws/ses-setup-checklist.md#iam)가 소유한다.
 
 ### Local rehearsal과 검사
 
@@ -215,7 +225,8 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   status·title·header·Location을 실제로 요청하는 smoke(렌더 경로 요청 한도의 burst 포함), 일회용 container에서 document 실행(입력 거부와 host lock, 그리고 가짜 `docker`·`aws`·`curl` 위에서 배포
   성공·기동 실패와 smoke 실패의 자동 복귀·rollback 입력 대조·첫 배포 실패의 점검 mode, 그리고 rollback 대상 기동 실패·
   새 쌍과 현재 쌍이 모두 실패·점검 mode의 ingress 기동 실패를 exit code와 host 상태 파일로 판정).
-  API document도 같은 방식으로 Web 상태·입력 거부, secret 꺼내기·설치 실패, migrate·outbox 실패의 rollout 없음, 기동·smoke
+  API document도 같은 방식으로 Web 상태·입력 거부, secret 꺼내기·설치 실패, 메일 설정 확인 실패·SES credential 디렉터리 없음·Auth
+  응답 없음의 migrate 없음, outbox가 받는 Auth 단계와 닫힌 시각, migrate·outbox 실패의 rollout 없음, 기동·smoke
   실패의 되돌림, rollback, 단계 순서, 출력의 secret 값 없음과 두 묶음의 서로 건드리지 않음을 판정한다. 관측 단계는 설정
   digest 기록과 rollback의 설정 복원, 관측 설정만 바뀐 배포의 `previous`, 설정 펼침·관측 secret·image 받기·up 실패와 시간
   상한·남은 시간 없음에도 API 결과가 그대로인지, 다시 만든 관측 container의 설정 경로가 정리에서 남는지를 판정한다. 같은 document 실행은

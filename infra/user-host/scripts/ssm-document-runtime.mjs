@@ -7,6 +7,8 @@
 //   상태 파일을 판정한다. API document의 secret 설치기는 실제 python3로 돈다.
 // - synthetic account: 합성 계정 document의 입력 거부·host lock·API 기록 없음과 가짜 docker 위 one-off 결과(성공·거부·앱 입력
 //   거부·실패)를 실행하고 메일 주소·hash가 SSM 출력·host log에 나오지 않는지 본다.
+// - SES credentials: SES 발신 credential 갱신 document의 설치(credential 파일·디렉터리 mode, 갱신 script, unit, timer), 갱신·timer
+//   실패, host lock을 가짜 aws·systemctl 위에서 실행하고 가짜 credential 값이 SSM 출력·host log에 나오지 않는지 본다.
 // harness image는 `web-build-node`(Debian)에 Debian python3만 더한 일회용 image다(host Ubuntu처럼 python3가 있다).
 // node 내장 module만 쓴다(runtime gate에는 package 설치가 없다).
 import { spawnSync } from 'node:child_process';
@@ -20,6 +22,7 @@ import {
   API_DOCUMENT_PATH,
   DOCUMENT_PATH,
   SECRET_CONTRACT_PATH,
+  SES_CREDENTIALS_DOCUMENT_PATH,
   SYNTHETIC_ACCOUNT_DOCUMENT_PATH,
 } from './ssm-document.mjs';
 
@@ -377,6 +380,16 @@ const obsCase = (
   obsresult,
   obsstopped: 'no',
 });
+// 메일 발신 경로 case: [API current, previous, running]과 메일 확인·outbox 단계 key.
+const mailCase = (name, exit, result, [current, previous, running], fields) => ({
+  name,
+  exit,
+  result,
+  current,
+  previous,
+  running,
+  ...fields,
+});
 export const API_DEPLOY_PATH_CASES = Object.freeze([
   {
     name: 'first-deploy',
@@ -728,6 +741,55 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
     obsdir: 'yes',
     fromprev: 'yes',
   },
+  // 메일 발신 경로와 outbox 단계: 새 API image의 SES 설정 확인이 rollout 전에 돌고(SSM 출력에는 summary 없는 줄), outbox 단계는
+  // host ingress의 Auth 응답으로 정한 단계와 닫힌 시각(Web 기록이 바뀐 시각)을 받는다. 확인 실패·credential 디렉터리 없음·Auth 응답
+  // 없음은 migrate 없이 멈추고, rollback은 두 확인 없이 되돌린다.
+  mailCase('mail-closed-stage', 0, 'RESULT=succeeded action=deploy', ['7', '6', '7'], {
+    steps: ALL_STEPS,
+    preflight: 'ok',
+    stage: 'closed',
+    since: 'web-record',
+    mailcfg: 'ok',
+  }),
+  mailCase('mail-open-stage', 0, 'RESULT=succeeded action=deploy', ['8', '7', '8'], {
+    steps: ALL_STEPS,
+    preflight: 'ok',
+    stage: 'open',
+    since: 'none',
+    mailcfg: 'ok',
+  }),
+  mailCase(
+    'auth-stage-unknown-stops-before-migrate',
+    1,
+    'RESULT=failed action=deploy reason=auth-stage',
+    ['8', '7', '8'],
+    { steps: 'none', preflight: 'ok', stage: 'none', migratedir: '0', stopped: 'no' },
+  ),
+  mailCase(
+    'mail-config-failure-stops-before-migrate',
+    1,
+    'RESULT=failed action=deploy reason=mail-config',
+    ['8', '7', '8'],
+    { steps: 'none', preflight: 'failed', stage: 'none', mailcfg: 'failed', stopped: 'no' },
+  ),
+  mailCase(
+    'ses-credentials-missing-stops-before-migrate',
+    1,
+    'RESULT=failed action=deploy reason=mail-config',
+    ['8', '7', '8'],
+    { steps: 'none', preflight: 'mount', stage: 'none', stopped: 'no' },
+  ),
+  mailCase(
+    'rollback-skips-mail-checks',
+    0,
+    'RESULT=succeeded action=rollback',
+    ['7', 'none', '7'],
+    {
+      steps: 'none',
+      preflight: 'none',
+      stage: 'none',
+    },
+  ),
   { name: 'secret-values-stay-off-output', exit: 0, found: 'no', result: 'none' },
   {
     name: 'bundle-isolation',
@@ -739,6 +801,32 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
     missing: 'no',
     result: 'none',
   },
+]);
+
+// SES 발신 credential 갱신 document(Owner만 보냄). 첫 실행의 갱신 실패는 파일·timer 없이 멈추고, 설치는 credential 파일(0400·10001,
+// credential_process JSON)·디렉터리(0500·10001)·갱신 script(0700)·unit 둘·timer를 남기며, 그 뒤 갱신 실패는 지금 파일을 그대로 둔다.
+const sesCase = (name, exit, result, fields) => ({ name, exit, result, ...fields });
+export const SES_CREDENTIALS_CASES = Object.freeze([
+  sesCase('assume-failure-first', 1, 'RESULT=failed action=install reason=refresh', {
+    file: 'none',
+    timer: 'no',
+  }),
+  sesCase('installed', 0, 'RESULT=succeeded action=install', {
+    file: 'ok',
+    dir: 'ok',
+    script: 'ok',
+    units: 'yes',
+    timer: 'yes',
+  }),
+  sesCase('assume-failure-keeps-file', 1, 'RESULT=failed action=install reason=refresh', {
+    file: 'ok',
+    dir: 'ok',
+    timer: 'no',
+  }),
+  { name: 'failure-keeps-current', exit: 0, kept: 'yes', result: 'none' },
+  sesCase('timer-failure', 1, 'RESULT=failed action=install reason=timer', { file: 'ok' }),
+  sesCase('locked', 75, 'RESULT=locked action=install', {}),
+  { name: 'ses-credential-values-stay-off-output', exit: 0, found: 'no', result: 'none' },
 ]);
 
 // `case=<이름> <key>=<값> ... out=<RESULT 줄>`. RESULT 줄 앞의 UTC 시각은 뗀다.
@@ -786,6 +874,7 @@ export const judgeDeployPathOutput = (output) => judgeCases(output, DEPLOY_PATH_
 export const judgeApiGuardOutput = (output) => judgeCases(output, API_GUARD_CASES);
 export const judgeApiDeployPathOutput = (output) => judgeCases(output, API_DEPLOY_PATH_CASES);
 export const judgeSyntheticAccountOutput = (output) => judgeCases(output, SYNTHETIC_ACCOUNT_CASES);
+export const judgeSesCredentialsOutput = (output) => judgeCases(output, SES_CREDENTIALS_CASES);
 
 const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
 
@@ -886,6 +975,16 @@ export function runSyntheticAccountChecks({ repoRoot, image }) {
   });
 }
 
+export function runSesCredentialsChecks({ repoRoot, image }) {
+  return runHarness({
+    repoRoot,
+    image,
+    documentPath: SES_CREDENTIALS_DOCUMENT_PATH,
+    harness: 'api-ses-credentials.sh',
+    judge: judgeSesCredentialsOutput,
+  });
+}
+
 export function runApiDeployPathChecks({ repoRoot, image }) {
   return runHarness({ repoRoot, image, ...apiHarness('api-deploy.sh', judgeApiDeployPathOutput) });
 }
@@ -900,6 +999,7 @@ export function runAllDocumentChecks({ repoRoot, baseImage }) {
       ['user-host-api-document-guards', runApiDocumentGuardChecks],
       ['user-host-api-document-deploy-paths', runApiDeployPathChecks],
       ['user-host-synthetic-account-document', runSyntheticAccountChecks],
+      ['user-host-ses-credentials-document', runSesCredentialsChecks],
     ].map(([name, check]) => ({ name, ...check({ repoRoot, image }) }));
   } finally {
     removeHarnessImage(image);
