@@ -1,6 +1,6 @@
 # Web 단계 ingress image. 고정 nginx base 위에 Web 단계 설정과 정적 안내 화면을 담아 Web image와 쌍으로 배포한다.
 # base pin은 Renovate가 갱신한다(infra/tooling/image-inventory.json `user-host-ingress`).
-FROM nginx:1.31.11-alpine@sha256:05bbdd396baa23e1a0d84ea5d8794b5fc2ff3f1039570159041fd859d7fec96e
+FROM nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 
 RUN rm -f /etc/nginx/conf.d/*.conf
 COPY nginx.conf /etc/nginx/nginx.conf
