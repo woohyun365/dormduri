@@ -54,9 +54,8 @@ migration credential로 한 transaction에 적용한다. 같은 image의 migrati
 - 기존 unprefixed 단과대 code는 동일 캠퍼스·한글명 기준으로 canonical code로 먼저 전환한다.
   FK는 `ON UPDATE CASCADE`로 연결된 사용자·시즌 프로필 참조를 함께 보존한다.
 - reference에서 제거된 생활관·단과대는 삭제하지 않고 `isActive = false`로 전환한다.
-- moderation seed는 stable `referenceKey`로 upsert하고 제거된 `REFERENCE` row만 비활성화한다. `OPERATIONS` row는 비활성화하지
-  않는다. 다만 `referenceKey`가 없는 row가 manifest 항목과 정규화 term·category·matchMode·surface가 같으면 그 row를 `REFERENCE`로
-  넘겨받는다.
+- moderation seed는 stable `referenceKey`로 upsert하고 제거된 `REFERENCE` row만 비활성화한다. `OPERATIONS` row는 바꾸지
+  않고, 같은 정규화 term·category·matchMode·surface의 `OPERATIONS` row가 있으면 그 manifest 항목을 넣지 않는다.
 - 생활관은 `matchingSupported = false`도 함께 적용해 stale season operation이 action을 열지 못하게 한다.
 - 실패 시 전체 transaction을 rollback하고 DB URL, credential, row payload를 로그에 출력하지 않는다.
 - runtime app role이 아니라 migration/reference write 권한을 가진 direct connection으로 실행한다.

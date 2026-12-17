@@ -142,7 +142,8 @@ ROLLBACK;
 
 기대값은 배포한 commit에서 `node apps/api/prisma/seeds/reference/export-sql.js --out <임시 파일>`이 출력하는 요약과 같다. 캠퍼스는 3,
 단과대 수와 활성 수는 `colleges`(`packages/profile/contract` catalog의 수), 활성 생활관은 `dormitories`, 활성 `REFERENCE` term은
-`moderationTerms - deactivatedModerationTerms`다(manifest 항목이 모두 활성인 지금 기준). `rollback`은 이 단계를 돌지 않고 이미 넣은 행을 되돌리지 않는다.
+`moderationTerms - deactivatedModerationTerms`다(manifest 항목이 모두 활성인 지금 기준. 운영자 `OPERATIONS` term이 같은 항목을 가지면
+그만큼 적다). `rollback`은 이 단계를 돌지 않고 이미 넣은 행을 되돌리지 않는다.
 
 ## 대기 실행
 

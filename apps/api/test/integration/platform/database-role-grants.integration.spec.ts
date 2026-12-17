@@ -1453,6 +1453,33 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       const second = await countRows();
       expect({ ...second, updatedAt: undefined }).toEqual({ ...first, updatedAt: undefined });
 
+      // 운영자 term(OPERATIONS)이 manifest 항목과 같은 행을 가지면 배포 reference 단계는 그 행을 넘겨받거나 바꾸지 않는다.
+      const operatorTermId = await asMigrator(async (client) => {
+        const { rows } = await client.query<{ id: string }>(
+          `UPDATE ${table('ModerationTerm')}
+             SET source = 'OPERATIONS', "referenceKey" = NULL, "isActive" = FALSE
+           WHERE id = (SELECT id FROM ${table('ModerationTerm')} WHERE source = 'REFERENCE' ORDER BY "referenceKey" LIMIT 1)
+           RETURNING id`,
+        );
+        return rows[0]?.id;
+      });
+      expect(operatorTermId).toBeDefined();
+      await applyReferenceSeed();
+      const afterOperatorTerm = await countRows();
+      expect(afterOperatorTerm?.referenceTerms).toBe((first?.referenceTerms ?? 0) - 1);
+      const operatorTerm = await asMigrator(async (client) => {
+        const { rows } = await client.query<{
+          source: string;
+          referenceKey: string | null;
+          isActive: boolean;
+        }>(
+          `SELECT source::text AS source, "referenceKey", "isActive" FROM ${table('ModerationTerm')} WHERE id = $1`,
+          [operatorTermId],
+        );
+        return rows[0];
+      });
+      expect(operatorTerm).toEqual({ source: 'OPERATIONS', referenceKey: null, isActive: false });
+
       // 가입(signup.command.ts)이 runtime LOGIN user로 활성 단과대를 찾는다.
       await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
         const { rows } = await client.query<{ code: string }>(
