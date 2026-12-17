@@ -601,6 +601,48 @@ test('the deploy and comparison builds turn on all five Sentry switches and take
   assert.doesNotMatch(JOBS.build, /secrets\.SENTRY_(?!WEB_DSN\b)|environment:/u);
 });
 
+// #820: 다섯째 승격 셋째 PR #1284의 Web CD 외부 smoke가 보호 화면 다섯의 307을 Web 200으로 기대해 되돌렸으므로, push 전에 배포할
+// 쌍을 local ingress 뒤에서 실제로 요청한다. 배포 build 줄과 같은 build 인자, ingress 줄과 같은 context로 다시 build해 cache에서 꺼내고, 배포할 때만
+// credential·push보다 앞에서 돈다.
+test('the build job smokes the deploy pair behind a local ingress before any credential or push', () => {
+  const list = steps(JOBS.build);
+  const at = (name) => list.findIndex((step) => step.name === name);
+  const smokeIndex = at('Smoke the built pair behind a local ingress before push');
+  assert.ok(
+    smokeIndex > at('Decide the deploy from the runtime manifests'),
+    'after the deploy decision',
+  );
+  const credential = list.findIndex(({ body }) =>
+    /cd-assume-role|configure-aws-credentials@/u.test(body),
+  );
+  const push = list.findIndex(({ body }) => /docker:\/\/\$REGISTRY/u.test(body));
+  assert.ok(credential > smokeIndex, 'before any credential');
+  assert.ok(push > smokeIndex, 'before the push');
+  const smoke = list[smokeIndex].body;
+  assert.match(smoke, /^ {8}if: \$\{\{ steps\.decide\.outputs\.deploy == 'true' \}\}$/mu);
+  const [name, context, ...flags] = imageLines()[0].split(' ');
+  assert.deepEqual([name, context], ['web', '.']);
+  assert.equal(stepEnv(smoke).FLAGS, flags.join(' '));
+  for (const key of ['NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN', 'NEXT_PUBLIC_SENTRY_DSN'])
+    assert.equal(stepEnv(smoke)[key], stepEnv(buildStep().body)[key], key);
+  const [ingressName, ingressContext, ...ingressFlags] = imageLines()[1].split(' ');
+  assert.deepEqual([ingressName, ingressFlags], ['ingress', []]);
+  const script = runScript(smoke);
+  assert.match(
+    script,
+    /docker buildx build --builder web-cd --platform linux\/amd64 --provenance=false "\$\{flags\[@\]\}" \\\n\s+--load --tag dormduri-web:cd-smoke \.\n/u,
+  );
+  const ingressBuild =
+    /docker buildx build --builder web-cd --platform linux\/amd64 --provenance=false \\\n\s+--load --tag dormduri-ingress:cd-smoke (\S+)\n/u.exec(
+      script,
+    );
+  assert.equal(ingressBuild?.[1], ingressContext, 'the ingress image is the ingress line context');
+  assert.match(
+    script,
+    /node infra\/user-host\/scripts\/ingress-smoke\.mjs --web-image=dormduri-web:cd-smoke \\\n\s+--ingress-image=dormduri-ingress:cd-smoke /u,
+  );
+});
+
 test('the export step builds the source-maps target with the deploy build arguments before any credential', () => {
   const list = steps(JOBS.build);
   const exportIndex = list.findIndex(
