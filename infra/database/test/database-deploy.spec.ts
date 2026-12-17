@@ -276,7 +276,7 @@ describe('auth mail outbox check by Auth stage', () => {
   });
 
   it('단계가 없거나 다르면, 닫힌 시각이 정해진 모양이 아니면 DB에 닿기 전에 64로 끝난다', () => {
-    for (const env of [
+    const envs: Record<string, string>[] = [
       {},
       { AUTH_MAIL_OUTBOX_STAGE: 'paused' },
       { AUTH_MAIL_OUTBOX_STAGE: 'closed' },
@@ -285,7 +285,8 @@ describe('auth mail outbox check by Auth stage', () => {
         AUTH_MAIL_OUTBOX_STAGE: 'closed',
         AUTH_MAIL_OUTBOX_CLOSED_SINCE: "2026-12-16T09:00:00Z' OR 'a'='a",
       },
-    ]) {
+    ];
+    for (const env of envs) {
       const result = check(env);
       expect(result.status, JSON.stringify(env)).toBe(64);
       expect(result.queries, JSON.stringify(env)).toEqual([]);
