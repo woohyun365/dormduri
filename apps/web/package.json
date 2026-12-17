@@ -57,7 +57,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@babel/core": "7.29.17",
+    "@babel/core": "7.29.19",
     "@playwright/test": "catalog:",
     "@repo/eslint-config": "workspace:*",
     "@repo/tsconfig": "workspace:*",

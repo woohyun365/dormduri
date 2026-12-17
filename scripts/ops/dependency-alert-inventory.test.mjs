@@ -292,6 +292,7 @@ const ADVISORY_RANGES = [
   ['qs', '>= 6.7.0, <= 6.16.0', ['GHSA-6pq8-jhm2-2vcw']],
   ['qs', '>= 6.11.1, <= 6.15.1', ['GHSA-q8mj-m7cp-5q26']],
   ['qs', '>= 6.14.2, <= 6.15.3', ['GHSA-x5fp-wj9c-mxmx']],
+  ['semver', '>= 7.0.0, < 7.8.6', ['GHSA-rfgr-cjwv-66j6']],
   ['sharp', '< 0.35.5', ['GHSA-wq5f-xc86-pv6w']],
   ['socket.io-parser', '>= 4.0.0, < 4.2.7', ['GHSA-2m8v-j782-fhvr']],
   ['source-map-js', '>= 1.0.0, < 1.2.2', ['GHSA-68fv-2mgg-jv7q']],
