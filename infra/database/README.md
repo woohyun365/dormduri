@@ -22,7 +22,7 @@ LOGIN user는 group 권한을 상속하고(INHERIT) 다른 app group의 member�
 
 | Group role(NOLOGIN)    | LOGIN user                                                               | 쓰는 곳                                             | Env key                             | CONNECTION LIMIT |
 | ---------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- | ----------------------------------- | ---------------- |
-| `migration_owner`      | `dormduri_migrator`(`SET role = migration_owner`)                        | migration·grant·smoke one-off                       | `MIGRATION_DATABASE_URL`            | 3                |
+| `migration_owner`      | `dormduri_migrator`(`SET role = migration_owner`)                        | migration·reference data·grant·smoke one-off        | `MIGRATION_DATABASE_URL`            | 3                |
 | `app_runtime`          | `dormduri_api`                                                           | 사용자 API                                          | `DATABASE_URL`                      | 16               |
 | `retention_worker`     | `dormduri_retention_worker`                                              | 사용자 API의 정리·파기·계정 삭제                    | `RETENTION_WORKER_DATABASE_URL`     | 8                |
 | `retention_disclosure` | `dormduri_api_disclosure`(사용자 API), 백오피스용 user는 백오피스가 더함 | RRPD 제한 열람                                      | `RETENTION_DISCLOSURE_DATABASE_URL` | 4                |
@@ -436,5 +436,6 @@ git diff --check
 
 `database-role-grants.integration.spec.ts`는 일회용 PostgreSQL에서 bootstrap → `dormduri_migrator`의
 `migrate deploy` → grant → LOGIN user별 smoke를 production 순서로 한 번 돌리고, 표 밖 권한·표에 없는 table·
-분류되지 않은 열이 실패하는지 본다. API integration 전체도 role마다 다른 LOGIN user로 접속하는 mode에서 돈다
+분류되지 않은 열이 실패하는지 본다. 마지막 case는 build 때 만드는 reference seed SQL을 migrator로 두 번 적용해 행 수가 그대로이고
+runtime role이 활성 단과대를 읽는지 본다. API integration 전체도 role마다 다른 LOGIN user로 접속하는 mode에서 돈다
 (`apps/api/test/integration/_support/integration-db-roles.ts`).

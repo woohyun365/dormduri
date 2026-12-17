@@ -3,7 +3,7 @@ name: API CD
 # API 단계 배포(infra/release/runbooks/api-stage-deploy.md). 상위 배포 workflow가 build 경로로 부르면 API·migrate image 둘을 같은
 # Dockerfile에서, 관측 설정 image를 infra/observability/Dockerfile에서 build·검사·push하고 배포 판정(runtime이 serving 기록과
 # 같으면 건너뜀)을 거쳐 production-api 승인 뒤 provenance를
-# 만들어 검증한 다음 SSM document로 host에 배포한다(host가 secret을 꺼내고 migrate·grant·role smoke·outbox 확인 뒤 rollout하고,
+# 만들어 검증한 다음 SSM document로 host에 배포한다(host가 secret을 꺼내고 migrate·reference data·grant·role smoke·outbox 확인 뒤 rollout하고,
 # 관측 설정을 펼쳐 관측 stack을 다시 띄운다. 이 workflow는 secret과 운영 DB에 닿지 않는다).
 # workflow_dispatch는 기록된 묶음의 재배포·rollback·API 내림(maintenance)용이다. 공개 저장소라 account ID·registry host·ARN·
 # node ID·IP를 log와 기록에 남기지 않는다(D-WB7). 신뢰 구조는 web-cd.yml과 같다(production-api-baseline D-AB12).
@@ -452,7 +452,7 @@ jobs:
         with:
           document: infra/user-host/api/ssm/dormduri-api-deploy.json
 
-      # host가 secret 꺼내기 → migrate·grant·role smoke·auth mail outbox 확인 → 옛 API 정지 뒤 새 API 시작 → readiness·host 안
+      # host가 secret 꺼내기 → migrate·reference data·grant·role smoke·auth mail outbox 확인 → 옛 API 정지 뒤 새 API 시작 → readiness·host 안
       # smoke → 관측 설정 펼침·관측 stack 다시 띄움을 한다. rollout 전 실패면 rollout하지 않고, 관측 단계 실패는 API 결과를 바꾸지
       # 않는다(fail-open, document 원본 infra/user-host/api/ssm/deploy-api.sh).
       - name: Send the deploy command and wait for its command-level status

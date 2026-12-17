@@ -60,7 +60,7 @@ export const STAGES = Object.freeze({
     images: Object.freeze(['api', 'api-migrate', 'observability-config']),
     gitTag: /^deploy-api-[0-9]{8}-b?[0-9]+$/u,
     workflow: '.github/workflows/api-cd.yml',
-    // deploy만 migrate·grant·role smoke·auth mail outbox 확인을 돈다(rollback은 돌지 않고, maintenance는 API를 내린다).
+    // deploy만 migrate·reference data·grant·role smoke·auth mail outbox 확인을 돈다(rollback은 돌지 않고, maintenance는 API를 내린다).
     // migrate 시작 시각(UTC)은 host RESULT 줄에만 있어(node별 결과를 읽지 않음, D-WB7) operator가 옮겨 적는다.
     components: (action) => [
       ...[

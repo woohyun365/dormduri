@@ -316,7 +316,7 @@ infra/                       # 구성 요소마다 설정과 scripts/·test/·ru
 ├── backoffice-host/         # 백오피스 host 한 대의 실행 묶음(compose·admin ingress·Alloy 설정·SSM document)
 │   └── scripts/             # 묶음의 구조 계약·ingress smoke·SSM document 생성·schema gate
 ├── observability/           # 관측 stack 설정(Prometheus·Loki·Grafana·Alloy·Alertmanager)과 관측 설정 image
-├── database/                # migration·role grant·credential smoke operator script
+├── database/                # migration·reference data·role grant·credential smoke operator script
 ├── aws/                     # 계정 resource: IAM·ECR 정책 template과 설정 checklist
 ├── rehearsal/               # local rehearsal 덮어쓰기와 API rehearsal 후보(compose.api.yml·nginx/)
 ├── release/                 # 배포 계획·배포 기록·runtime manifest·공개 기록 scanner와 release runbook
