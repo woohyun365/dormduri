@@ -142,7 +142,7 @@ services:
           memory: 384M
           pids: 256
 
-  # migrate·grant·role smoke·auth mail outbox 확인 one-off(D-AB10). 배포 document가 rollout 전에만 `run`으로 부른다.
+  # migrate·reference data·grant·role smoke·auth mail outbox 확인 one-off(D-AB10). 배포 document가 rollout 전에만 `run`으로 부른다.
   migrate:
     image: ${API_MIGRATE_IMAGE:?API_MIGRATE_IMAGE must be a registry digest reference}
     profiles: ['migrate']

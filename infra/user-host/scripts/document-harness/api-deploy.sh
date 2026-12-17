@@ -112,6 +112,10 @@ obs() { printf 'SSM_observabilityConfigDigest=%s' "$(pair "$1")"; }
 deploy first-deploy 1
 deploy outbox-rows-stop-before-rollout 2 BAD_STEP=outbox
 deploy migrate-failure-stops-before-rollout 2 BAD_STEP=migrate
+deploy reference-failure-stops-before-rollout 2 BAD_STEP=reference
+deploy reference-probe-failure-stops-before-rollout 2 BAD_PROBE=1
+# reference 단계 전 묶음(SQL 없는 migrate image)은 reference를 건너뛴다. grant에서 멈춰 상태를 바꾸지 않고 건너뜀만 본다.
+deploy legacy-migrate-image-skips-reference 2 LEGACY_MIGRATE=1 BAD_STEP=grant
 deploy grant-failure-stops-before-rollout 2 BAD_STEP=grant
 deploy smoke-failure-stops-before-rollout 2 BAD_STEP=smoke
 deploy secret-invalid-stops-before-migrate 2 BAD_SECRET=1

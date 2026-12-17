@@ -47,6 +47,10 @@ function main() {
       path: 'infra/database/apply-role-grants.sh',
       env: { MIGRATION_DATABASE_URL: migrationUrl },
     },
+    {
+      path: 'infra/database/apply-reference-seed.sh',
+      env: { MIGRATION_DATABASE_URL: migrationUrl },
+    },
     { path: 'infra/database/smoke-role-grants.sh', env: {} },
     { path: 'infra/database/restore-drill-smoke.sh', env: {} },
     {

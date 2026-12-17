@@ -181,7 +181,7 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
 - 입력은 `action`(`deploy`·`rollback`·`maintenance`)과 digest 셋 `apiDigest`·`apiMigrateDigest`·`observabilityConfigDigest`다.
   셋 중 하나라도 없거나 형식이 틀리면 `RESULT=rejected reason=digest`(exit 2)다. Web document와 같은 host lock을 쓴다.
 - `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → secret 꺼내기·설치 → migrate image one-off
-  `migrate`·`grant`·`smoke`·`outbox` → 옛 API 정지 → 새 API 시작 → readiness → host 안 smoke(private listener를 거친 공개 열람
+  `migrate`·`reference`·`grant`·`smoke`·`outbox` → 옛 API 정지 → 새 API 시작 → readiness → host 안 smoke(private listener를 거친 공개 열람
   응답, `/internal/metrics`가 닫혔는지) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 셋, 펼친
   판 조각으로 upstream 관측 image 받기, 관측 다섯 다시 만들기). 판 조각이 없는 설정 image(판을 document가 담던 때의 묶음)로
   배포하거나 되돌리면 관측 container는 지금 것 그대로 두고 관측 secret만 다시 쓴다(`observability=kept`). 세 digest 가운데

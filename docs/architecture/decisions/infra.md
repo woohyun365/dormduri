@@ -202,7 +202,7 @@ CI와 CD의 책임 경계는 [Monorepo CI](../platform/monorepo-ci.md#책임)가
   `PRS-R47`(CI는 production deploy 권한이 없다)·`PRS-R48`(단계 범위 CD)이다. 서비스마다 같은 job 구조다. Web 단계는
   `web-cd.yml`의 deploy job이 environment `production`의, API 단계는 `api-cd.yml`의 deploy job이 environment
   `production-api`의 승인(required reviewer Owner, `main`만) 뒤에만 그 서비스의 OIDC deploy role을 받는다. build·tag job은 그
-  서비스의 publish role만, record job은 `contents: write`만 갖는다. API 단계의 migrate·grant·role smoke는 승인 뒤 host의 SSM
+  서비스의 publish role만, record job은 `contents: write`만 갖는다. API 단계의 migrate·reference data·grant·role smoke는 승인 뒤 host의 SSM
   document가 rollout 전에 one-off container로 돌리고, secret은 host role이 꺼내므로 workflow는 secret과 DB에 닿지 않는다. 백오피스
   단계는 `backoffice-cd.yml`의 deploy job이 environment `production-backoffice`의 승인 뒤에만 백오피스 deploy role을 받는다. 백오피스
   API는 migration을 돌리지 않는다. `main` push는 상위 배포 workflow `deploy.yml`이 받아 배포 입력이 바뀐 서비스의 CD를 api(migrate

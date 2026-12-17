@@ -1,11 +1,11 @@
 import 'dotenv/config';
 import pg from 'pg';
+import { REFERENCE_SEED_LOCK_KEY } from './reference-seed-lock.js';
 
 const { Client } = pg;
 
 const LOCAL_DATABASE_URL =
   'postgresql://dormduri_dev:dormduri_dev_password@localhost:5432/dormduri?schema=public';
-const REFERENCE_SEED_LOCK_KEY = 'dormduri:reference-seed:v1';
 
 function resolveReferenceSeedDatabaseUrl() {
   const configuredUrl = process.env.DIRECT_URL ?? process.env.DATABASE_URL;

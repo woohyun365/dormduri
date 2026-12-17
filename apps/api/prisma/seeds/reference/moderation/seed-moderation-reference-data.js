@@ -13,7 +13,7 @@ export async function seedModerationReferenceData(client) {
           "referenceKey" = $1,
           "isActive" = $7,
           "updatedAt" = NOW()
-        WHERE (source = 'REFERENCE'::"ModerationTermSource" OR "referenceKey" IS NULL)
+        WHERE source = 'REFERENCE'::"ModerationTermSource"
           AND "normalizedTerm" = $3
           AND category = $4::"ModerationTermCategory"
           AND "matchMode" = $5::"ModerationMatchMode"
@@ -45,18 +45,27 @@ export async function seedModerationReferenceData(client) {
           "createdAt",
           "updatedAt"
         )
-        VALUES (
+        SELECT
           gen_random_uuid()::text,
-          $2,
-          $3,
+          $2::text,
+          $3::text,
           $4::"ModerationTermCategory",
           $5::"ModerationMatchMode",
           $6::"ModerationSurface",
           'REFERENCE'::"ModerationTermSource",
-          $1,
-          $7,
+          $1::text,
+          $7::boolean,
           NOW(),
           NOW()
+        -- 운영자 term(OPERATIONS)이 같은 항목을 가지면 그 행은 운영자 소유로 두고 이 manifest 항목을 넣지 않는다.
+        WHERE NOT EXISTS (
+          SELECT 1
+          FROM "ModerationTerm"
+          WHERE source = 'OPERATIONS'::"ModerationTermSource"
+            AND "normalizedTerm" = $3::text
+            AND category = $4::"ModerationTermCategory"
+            AND "matchMode" = $5::"ModerationMatchMode"
+            AND surface = $6::"ModerationSurface"
         )
         ON CONFLICT ("referenceKey")
         DO UPDATE SET

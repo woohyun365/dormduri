@@ -12,7 +12,7 @@ image의 Dockerfile과 image 입력은 그 app의 `apps/<app>/docker/`가 소유
 | `backoffice-host/` | 백오피스 host 묶음(compose, ingress, Alloy 관측 설정 image, SSM document), 그 계약 도구                     | 백오피스 app image, 백오피스 화면·API                                                  |
 | `observability/`   | Prometheus·Loki·Grafana·Alloy·Alertmanager configuration asset, 관측 검사 도구와 계약 test                  | 제품 기능 incident 대응(`docs/runbooks/`), release 판정, managed Sentry 저장소         |
 | `aws/`             | AWS setup checklist, release-gated 입력, CD의 IAM·ECR 정책 template과 그 검사                               | IaC, 지금 적용한 구성의 설명([운영 환경과 비용](#운영-환경과-비용)), release 완료 증거 |
-| `database/`        | migration·role grant·credential smoke operator script와 그 계약 test                                        | DB 생성, credential 발급, backup 승인                                                  |
+| `database/`        | migration·reference data·role grant·credential smoke operator script와 그 계약 test                         | DB 생성, credential 발급, backup 승인                                                  |
 | `rehearsal/`       | API rehearsal 후보(`compose.api.yml`·`nginx/`)와 그 위에만 합성하는 local overlay, full-stack rehearsal     | 실제 release evidence, production DB 성능                                              |
 | `release/`         | 배포 계획·배포 기록·runtime manifest·공개 기록 scanner, release evidence 계약 test                          | 승인·배포 실행(CD workflow), 제품 정책                                                 |
 | `tooling/`         | infra 정적·runtime 검사, Compose 합성 순서, image inventory·runtime hardening 원본                          | 구성 요소별 계약(그 구성 요소의 test)                                                  |
