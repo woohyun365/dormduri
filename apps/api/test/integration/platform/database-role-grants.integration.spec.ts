@@ -1,9 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@repo/database/client';
+import { COLLEGE_CATALOG } from '@repo/profile-contract';
 import { Client } from 'pg';
 import { SeasonOperationsAuditRepository } from '../../../src/seasons/operations/season-operations-audit.repository.js';
 import { runPrismaMigrateDeploy } from '../_support/integration-db.js';
@@ -1393,6 +1395,71 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       } finally {
         await admin.query(`DROP ROLE ${quoteIdentifier(human)}`);
       }
+      await expect(smokeAsMigrator()).resolves.toContain('role grant smoke ok');
+    });
+
+    // 다른 case가 CampusMaster 행을 직접 넣고 지우므로 reference data를 채우는 이 case는 마지막에 둔다.
+    it('migrator가 배포 reference seed SQL(migrate image reference 단계)을 두 번 적용해도 같은 행이고 runtime이 가입 단과대를 읽는다', async () => {
+      // Docker reference-seed stage와 같은 CLI로 만든다(apps/api/docker/Dockerfile).
+      const sql = execFileSync(
+        process.execPath,
+        [resolve(import.meta.dirname, '../../../prisma/seeds/reference/export-sql.js')],
+        { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+      );
+      // psql --single-transaction(infra/database/apply-reference-seed.sh)과 같은 한 transaction.
+      const applyReferenceSeed = () =>
+        asMigrator(async (client) => {
+          await client.query('BEGIN');
+          try {
+            await client.query(sql);
+            await client.query('COMMIT');
+          } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+          }
+        });
+      const countRows = () =>
+        asMigrator(async (client) => {
+          const result = await client.query<{
+            campuses: number;
+            colleges: number;
+            activeColleges: number;
+            dormitories: number;
+            referenceTerms: number;
+            updatedAt: string;
+          }>(
+            `SELECT
+               (SELECT count(*)::int FROM ${table('CampusMaster')}) AS campuses,
+               (SELECT count(*)::int FROM ${table('CollegeMaster')}) AS colleges,
+               (SELECT count(*)::int FROM ${table('CollegeMaster')} WHERE "isActive") AS "activeColleges",
+               (SELECT count(*)::int FROM ${table('Dormitory')}) AS dormitories,
+               (SELECT count(*)::int FROM ${table('ModerationTerm')} WHERE source = 'REFERENCE') AS "referenceTerms",
+               (SELECT max("updatedAt")::text FROM ${table('CollegeMaster')}) AS "updatedAt"`,
+          );
+          return result.rows[0];
+        });
+
+      await applyReferenceSeed();
+      const first = await countRows();
+      expect(first).toMatchObject({
+        campuses: 3,
+        colleges: COLLEGE_CATALOG.length,
+        activeColleges: COLLEGE_CATALOG.filter((college) => college.isActive).length,
+      });
+      expect(first?.dormitories).toBeGreaterThan(0);
+      expect(first?.referenceTerms).toBeGreaterThan(0);
+
+      await applyReferenceSeed();
+      const second = await countRows();
+      expect({ ...second, updatedAt: undefined }).toEqual({ ...first, updatedAt: undefined });
+
+      // 가입(signup.command.ts)이 runtime LOGIN user로 활성 단과대를 찾는다.
+      await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
+        const { rows } = await client.query<{ code: string }>(
+          `SELECT code FROM ${table('CollegeMaster')} WHERE code = 'CHUNCHEON_IT' AND "campusCode" = 'CHUNCHEON' AND "isActive"`,
+        );
+        expect(rows).toEqual([{ code: 'CHUNCHEON_IT' }]);
+      });
       await expect(smokeAsMigrator()).resolves.toContain('role grant smoke ok');
     });
   },

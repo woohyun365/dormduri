@@ -5,7 +5,7 @@
 # SSM_apiMigrateDigest·SSM_observabilityConfigDigest 환경 변수로만 받는다. 임의 명령을 받지 않는다.
 # 표준 출력은 SSM 결과로 deploy role에 보이므로 RESULT·단계 줄과 digest만 쓴다. registry 주소·compose 출력은 root 전용
 # host log(/opt/dormduri/state/deploy-api.log)에만 남긴다. secret 값은 어디에도 쓰지 않는다(Secrets Manager → pipe → 0400 파일).
-# 순서(D-AB12): lock → secret 꺼내기·설치 → migrate·grant·role smoke·auth mail outbox 확인(one-off) → 옛 API 정지 →
+# 순서(D-AB12): lock → secret 꺼내기·설치 → migrate·reference data·grant·role smoke·auth mail outbox 확인(one-off) → 옛 API 정지 →
 # 새 API 시작 → readiness → host 안 smoke → current 갱신 → 관측(설정 펼침·관측 secret·판 조각으로 관측 container). rollout 전 실패면
 # rollout하지 않는다. rollout 뒤 실패면 직전 API 묶음으로 되돌리고(migration은 되돌리지 않음), 직전이 없으면 API를 내린 채
 # 둔다(private listener는 JSON 503). 관측 단계 실패는 API 결과를 바꾸지 않는다(fail-open, RESULT의 observability=failed).
@@ -170,7 +170,7 @@ run_migrate() {
   export MIGRATE_SECRET_DIR=${migrate_dir}
   migrate_started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   say "MIGRATE started=${migrate_started}"
-  for step in migrate grant smoke outbox; do
+  for step in migrate reference grant smoke outbox; do
     run_compose --profile migrate run --rm --no-deps migrate "${step}" || abort "${step}"
     say "MIGRATE step=${step} ok"
   done

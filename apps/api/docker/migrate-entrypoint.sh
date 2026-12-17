@@ -1,9 +1,10 @@
 #!/usr/bin/env sh
 # migrate image entrypoint(D-AB10). API 배포 document가 rollout 전에 단계마다 one-off로 부른다:
-#   migrate  Prisma migrate deploy(MIGRATION_DATABASE_URL)
-#   grant    grant 표 적용(MIGRATION_DATABASE_URL)
-#   smoke    LOGIN user별 role smoke(넷 모두)
-#   outbox   auth mail outbox 행이 상태와 관계없이 0건인지(MIGRATION_DATABASE_URL)
+#   migrate    Prisma migrate deploy(MIGRATION_DATABASE_URL)
+#   reference  reference data(캠퍼스·생활관·단과대·moderation term) upsert(MIGRATION_DATABASE_URL, image의 build 때 만든 SQL)
+#   grant      grant 표 적용(MIGRATION_DATABASE_URL)
+#   smoke      LOGIN user별 role smoke(넷 모두)
+#   outbox     auth mail outbox 행이 상태와 관계없이 0건인지(MIGRATION_DATABASE_URL)
 # operator가 restore drill에서 user host의 임시 복원 DB에 부른다(infra/database/runbooks/backup-restore.md):
 #   restore-drill  PostgreSQL major·마지막 migration·pgaudit 확인 뒤 LOGIN user별 role smoke(넷 모두, host는 복원 endpoint)
 #                  RESTORE_DRILL_EXPECTED_HOST(복원 endpoint)와 RESTORE_DRILL_SOURCE_HOST(원본 endpoint)를 env로 받아, 둘이
@@ -15,6 +16,7 @@ set -eu
 
 secret_directory="${MIGRATE_SECRET_DIRECTORY:-/run/secrets/dormduri-migrate}"
 db_scripts="${MIGRATE_DB_SCRIPTS:-/app/infra/db}"
+reference_seed_sql="${MIGRATE_REFERENCE_SEED_SQL:-/app/reference-seed/reference-seed.sql}"
 . "$db_scripts/psql-tls.sh"
 
 # read_secret <key> <prisma|any>
@@ -71,6 +73,10 @@ case "${1:-}" in
     read_secret MIGRATION_DATABASE_URL prisma
     exec sh "$db_scripts/migrate-deploy.sh"
     ;;
+  reference)
+    read_secret MIGRATION_DATABASE_URL prisma
+    exec sh "$db_scripts/apply-reference-seed.sh" --file "$reference_seed_sql"
+    ;;
   grant)
     read_secret MIGRATION_DATABASE_URL prisma
     exec sh "$db_scripts/apply-role-grants.sh"
@@ -100,7 +106,7 @@ case "${1:-}" in
     exec sh "$db_scripts/restore-drill-smoke.sh"
     ;;
   *)
-    echo 'usage: migrate-entrypoint.sh migrate|grant|smoke|outbox|restore-drill' >&2
+    echo 'usage: migrate-entrypoint.sh migrate|reference|grant|smoke|outbox|restore-drill' >&2
     exit 64
     ;;
 esac

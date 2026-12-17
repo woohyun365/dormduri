@@ -355,7 +355,7 @@ test('the API document guards the web record, fetches secrets only through a pip
   assert.match(api.body, /^runtime_secret=\/dormduri\/production\/api\/runtime$/mu);
   assert.match(api.body, /^migration_secret=\/dormduri\/production\/api\/migration$/mu);
   const migrate = functionBody(api.body, 'run_migrate');
-  assert.match(migrate, /for step in migrate grant smoke outbox; do/u);
+  assert.match(migrate, /for step in migrate reference grant smoke outbox; do/u);
   assert.match(migrate, /run_compose --profile migrate run --rm --no-deps migrate "\$\{step\}"/u);
   const rollout = functionBody(api.body, 'rollout_record');
   const stop = rollout.indexOf('run_compose stop api');

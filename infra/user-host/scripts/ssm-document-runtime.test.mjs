@@ -163,13 +163,17 @@ test('the API deploy path judgment fails closed on a rollout after a failed step
     [
       (out) =>
         out.replace(
-          /(case=first-deploy .*?)steps=migrate,grant,smoke,outbox/u,
-          '$1steps=migrate,grant,smoke',
+          /(case=first-deploy .*?)steps=migrate,reference,grant,smoke,outbox/u,
+          '$1steps=migrate,reference,grant,smoke',
         ),
-      /first-deploy: steps migrate,grant,smoke != migrate,grant,smoke,outbox/u,
+      /first-deploy: steps migrate,reference,grant,smoke != migrate,reference,grant,smoke,outbox/u,
     ],
     [
-      (out) => out.replace(/(case=rollback .*?)steps=none/u, '$1steps=migrate,grant,smoke,outbox'),
+      (out) =>
+        out.replace(
+          /(case=rollback .*?)steps=none/u,
+          '$1steps=migrate,reference,grant,smoke,outbox',
+        ),
       /rollback: steps .* != none/u,
     ],
     [(out) => out.replace(/(case=rollback .*?)cfrag=1/u, '$1cfrag=3'), /rollback: cfrag 3 != 1/u],

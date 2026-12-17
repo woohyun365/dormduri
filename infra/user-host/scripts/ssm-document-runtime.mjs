@@ -338,7 +338,7 @@ export const SYNTHETIC_ACCOUNT_CASES = Object.freeze([
   { name: 'synthetic-leak', exit: 0, email: 'no', hash: 'no', result: 'none' },
 ]);
 
-const ALL_STEPS = 'migrate,grant,smoke,outbox';
+const ALL_STEPS = 'migrate,reference,grant,smoke,outbox';
 // rollout 전 실패: 지금 API(1)는 멈추지 않고, 이번 secret release·migrate 임시 디렉터리·release 디렉터리가 남지 않는다.
 const beforeRollout = (name, reason, steps) => ({
   name,
@@ -401,8 +401,9 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
   },
   beforeRollout('outbox-rows-stop-before-rollout', 'outbox', ALL_STEPS),
   beforeRollout('migrate-failure-stops-before-rollout', 'migrate', 'migrate'),
-  beforeRollout('grant-failure-stops-before-rollout', 'grant', 'migrate,grant'),
-  beforeRollout('smoke-failure-stops-before-rollout', 'smoke', 'migrate,grant,smoke'),
+  beforeRollout('reference-failure-stops-before-rollout', 'reference', 'migrate,reference'),
+  beforeRollout('grant-failure-stops-before-rollout', 'grant', 'migrate,reference,grant'),
+  beforeRollout('smoke-failure-stops-before-rollout', 'smoke', 'migrate,reference,grant,smoke'),
   beforeRollout('secret-invalid-stops-before-migrate', 'secret-invalid', 'none'),
   beforeRollout('secret-mode-violation-stops-before-migrate', 'secret-invalid', 'none'),
   beforeRollout('secret-fetch-failure', 'secret-fetch', 'none'),

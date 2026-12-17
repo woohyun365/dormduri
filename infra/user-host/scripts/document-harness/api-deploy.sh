@@ -112,6 +112,7 @@ obs() { printf 'SSM_observabilityConfigDigest=%s' "$(pair "$1")"; }
 deploy first-deploy 1
 deploy outbox-rows-stop-before-rollout 2 BAD_STEP=outbox
 deploy migrate-failure-stops-before-rollout 2 BAD_STEP=migrate
+deploy reference-failure-stops-before-rollout 2 BAD_STEP=reference
 deploy grant-failure-stops-before-rollout 2 BAD_STEP=grant
 deploy smoke-failure-stops-before-rollout 2 BAD_STEP=smoke
 deploy secret-invalid-stops-before-migrate 2 BAD_SECRET=1

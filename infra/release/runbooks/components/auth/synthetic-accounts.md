@@ -25,6 +25,9 @@
 Auth 열기 승격 전, 합성 계정 one-off가 든 API 묶음이 배포된 뒤 한다. 그 묶음을 싣는 승격의 API CD 전에 AWS document
 `dormduri-api-deploy`를 `main`의 생성본으로 갱신한다(이 변경이 그 생성본에 one-off service를 더한다. 갱신하지 않으면 API CD가
 document 해시 대조에서 멈춘다. [API 단계 배포](../../api-stage-deploy.md)의 확인 4).
+합성 계정은 춘천캠퍼스 단과대 학적으로 만들므로 단과대 reference data가 있어야 한다. 빈 DB에서는 `reference` 단계를 지난 API
+`deploy`가 성공하고 [Reference data 확인](../../api-stage-deploy.md#reference-data-확인)의 읽기를 마친 뒤 만든다(없으면 `create`가
+단과대 FK에서 `reason=one-off`로 실패한다).
 
 1. **합성 계정이 아직 없는지 본다.** 자기 사람 조회 user(`dormduri_ro_<별칭>`)로 SSM 포트 포워딩해 읽기 전용 transaction에서
    본다([사람 조회 경로](../../../../database/runbooks/backup-restore.md)의 3과 같은 접속).
