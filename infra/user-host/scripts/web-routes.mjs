@@ -149,11 +149,17 @@ export function openedBffRoutes(routes) {
 
 export const WEB_PROXY_FILE = 'apps/web/src/proxy.ts';
 // redirect를 만드는 줄의 꼴. proxy.ts의 로그인 redirect가 이 꼴(보호 경로 접두와 auth cookie 없음 → 로그인 경로에 `next`=요청
-// pathname만, query 없음)이 아니게 바뀌면 여기서 멈춰 smoke 기대값(ingress-smoke.mjs)과 stub Web을 다시 정하게 한다.
+// pathname만, query 없음)이 아니게 바뀌면 여기서 멈춰 smoke 기대값(ingress-smoke.mjs)과 stub Web을 다시 정하게 한다. 꼴은
+// `pathname` 정의부터 redirect까지이고, 그 사이에 `return`(보호 경로를 먼저 내보냄)이나 `pathname` 재대입이 생겨도 멈춘다.
+// 그 앞 code(legal 경로 판정)는 읽지 않으므로 Web CD가 push 전에 실제 image로 도는 smoke가 받는다.
+const BETWEEN_WITHOUT_EXIT = String.raw`(?:(?!\breturn\b|\bpathname\s*=(?!=))[\s\S])*?`;
 const PROXY_REDIRECT_SHAPE = new RegExp(
   [
+    String.raw`const pathname = request\.nextUrl\.pathname;`,
+    BETWEEN_WITHOUT_EXIT,
     String.raw`const isProtectedRoute = PROTECTED_PREFIXES\.some\(\(prefix\) => pathname\.startsWith\(prefix\)\);`,
-    String.raw`[\s\S]*?if \(isProtectedRoute && !hasAuthTransport\) \{`,
+    BETWEEN_WITHOUT_EXIT,
+    String.raw`if \(isProtectedRoute && !hasAuthTransport\) \{`,
     String.raw`\s*const loginUrl = new URL\('(?<login>\/[^']*)', request\.url\);`,
     String.raw`\s*loginUrl\.searchParams\.set\('(?<next>[^']+)', pathname\);`,
     String.raw`\s*return NextResponse\.redirect\(loginUrl\);\s*\}`,

@@ -129,8 +129,8 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     expect: web(),
     previousExpect: previousComingSoon(),
   })),
-  // 로그인 뒤 화면은 smoke가 로그인 cookie 없이 부르므로 Web Proxy가 로그인 화면으로 보낸다(셋째 승격 Web CD 외부 smoke가 이
-  // 다섯을 200으로 기대해 막혔다). query가 붙어도 `next`에는 pathname만 간다.
+  // 로그인 뒤 화면은 smoke가 로그인 cookie 없이 부르므로 Web Proxy가 로그인 화면으로 보낸다(다섯째 승격 셋째 PR #1284의 Web CD
+  // 외부 smoke가 이 다섯을 200으로 기대해 막혔다). query가 붙어도 `next`에는 pathname만 간다.
   ...[
     '/account',
     '/account/delete',

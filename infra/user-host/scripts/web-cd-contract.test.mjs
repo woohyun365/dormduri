@@ -601,8 +601,8 @@ test('the deploy and comparison builds turn on all five Sentry switches and take
   assert.doesNotMatch(JOBS.build, /secrets\.SENTRY_(?!WEB_DSN\b)|environment:/u);
 });
 
-// Owner WS-Q1(셋째 승격 Web CD 외부 smoke가 보호 화면 다섯의 307을 Web 200으로 기대해 되돌림): push 전에 배포할 쌍을 local ingress
-// 뒤에서 실제로 요청한다. 배포 build 줄과 같은 build 인자, ingress 줄과 같은 context로 다시 build해 cache에서 꺼내고, 배포할 때만
+// #820: 다섯째 승격 셋째 PR #1284의 Web CD 외부 smoke가 보호 화면 다섯의 307을 Web 200으로 기대해 되돌렸으므로, push 전에 배포할
+// 쌍을 local ingress 뒤에서 실제로 요청한다. 배포 build 줄과 같은 build 인자, ingress 줄과 같은 context로 다시 build해 cache에서 꺼내고, 배포할 때만
 // credential·push보다 앞에서 돈다.
 test('the build job smokes the deploy pair behind a local ingress before any credential or push', () => {
   const list = steps(JOBS.build);

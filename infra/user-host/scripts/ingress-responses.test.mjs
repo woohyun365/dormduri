@@ -774,8 +774,8 @@ test('the README path and response table is the table rendered, and its prose re
 
 // Web Proxy(apps/web/src/proxy.ts)는 로그인 cookie 없는 요청을 보호 경로에서 로그인 화면으로 보낸다(307). smoke는 cookie 없이
 // 요청하므로, ingress가 Web으로 보내는 serving case(행 form web)는 proxy.ts에서 읽은 규칙이 redirect하면 그 Location의 307을,
-// 아니면 Web 응답을 기대해야 한다. 셋째 승격 Web CD 외부 smoke가 보호 화면 다섯을 Web 200으로 기대해 막혔다(stub Web은 모든 경로
-// 200이라 CI가 보지 못했다). 열린 page마다 그 기대의 serving case가 있어야 하므로 보호 경로가 늘거나 줄면 표를 함께 고친다.
+// 아니면 Web 응답을 기대해야 한다. 다섯째 승격 셋째 PR #1284의 Web CD 외부 smoke가 보호 화면 다섯을 Web 200으로 기대해
+// 막혔다(stub Web은 모든 경로 200이라 CI가 보지 못했다). 열린 page마다 그 기대의 serving case가 있어야 하므로 보호 경로가 늘거나 줄면 표를 함께 고친다.
 function webProxyCaseProblems(cases, rules) {
   const problems = [];
   for (const testCase of cases) {
@@ -858,6 +858,15 @@ test('the Web Proxy reader stops when the login redirect changes its form', () =
     ),
     source.replace("new URL('/login', request.url)", 'new URL(LOGIN_PATH, request.url)'),
     source.replace('if (isProtectedRoute && !hasAuthTransport) {', 'if (isProtectedRoute) {'),
+    // a pathname that carries the query, or a protected path let through before the redirect
+    source.replace(
+      'const pathname = request.nextUrl.pathname;',
+      'const pathname = request.nextUrl.pathname + request.nextUrl.search;',
+    ),
+    source.replace(
+      'const hasAuthTransport',
+      "if (pathname === '/reconsent') return NextResponse.next();\n  const hasAuthTransport",
+    ),
   ]) {
     assert.notEqual(changed, source);
     assert.throws(() => parseWebProxyRedirect(changed), /login redirect is not in the form/u);

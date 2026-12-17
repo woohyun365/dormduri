@@ -264,8 +264,9 @@ test('the external smoke takes the previous coming-soon answer on a path this in
   }
 });
 
-// The screens after login: the smoke has no login cookie, so the Web Proxy sends them to the login screen (the third
-// promotion's Web CD external smoke expected Web 200 here and rolled back). The previous pair still closed them.
+// The screens after login: the smoke has no login cookie, so the Web Proxy sends them to the login screen (the Web CD
+// external smoke of the fifth promotion's third pull request, #1284, expected Web 200 here and rolled back). The previous
+// pair still closed them.
 test('the external smoke takes the login redirect or the previous coming-soon answer on a protected screen, the local smoke only the redirect', () => {
   const protectedScreens = externalSmokeCases('serving').filter(
     (testCase) => testCase.previousExpect && testCase.expect.webRedirect,

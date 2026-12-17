@@ -223,7 +223,9 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
 - 실제 Web image로 같은 smoke를 돌릴 때: `node infra/user-host/scripts/ingress-smoke.mjs --web-image=<local image>`
   (`--ingress-image=<local image>`를 더하면 ingress를 build하지 않고 그 image를 쓴다). Web CD build job은 push 전에 방금 build한
   Web·ingress 쌍으로 이 smoke를 돌려, stub이 아닌 실제 Web 응답이 smoke 표와 다르면 배포하지 않는다(stub 전용 case와 query 요청의
-  접속 log 행 판정은 뺀다).
+  접속 log 행 판정은 뺀다). 그 Web은 배포 image와 같은 build 인자(운영 Sentry DSN, environment production, 그 commit의 release)로
+  build되고 smoke network는 바깥으로 나갈 수 있으므로, API 없이 도는 동안 생긴 Web 서버 오류나 표본 trace가 아직 배포하지 않은 그
+  release로 운영 Sentry에 갈 수 있다.
 
 ## 정적 안내 화면
 
