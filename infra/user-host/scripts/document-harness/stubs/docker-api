@@ -61,14 +61,16 @@ case "${sub}" in
           exit 1
         fi
         if [ "$(stat -c '%u:%a' "${ses}/credentials.json" 2>/dev/null)" != 10001:400 ]; then
-          echo 'MAIL_CONFIG check=credentials result=failed category=ACCESS_DENIED providerError=SesCredentialsFileError httpStatus=none summary="SES credentials file is missing."'
+          echo 'MAIL_CONFIG check=credentials result=failed category=ACCESS_DENIED providerError=SesCredentialsFileError httpStatus=none hint=credentials-file-missing'
           echo failed >/tmp/preflight.log
           exit 1
         fi
         echo 'MAIL_CONFIG check=credentials result=ok source=file'
         echo 'MAIL_CONFIG check=account result=ok sending=enabled productionAccess=yes'
         if [ -n "${BAD_MAIL:-}" ]; then
-          echo 'MAIL_CONFIG check=configuration-set result=failed category=CONFIG_INVALID providerError=NotFoundException httpStatus=404 summary="Configuration set <dormduri-production> does not exist."'
+          echo 'MAIL_CONFIG check=configuration-set result=failed category=CONFIG_INVALID providerError=NotFoundException httpStatus=404 hint=configuration-set-missing'
+          # 확인 CLI 밖의 줄(예: node 경고)은 host log에만 남고 SSM 출력으로 나가지 않아야 한다.
+          echo 'Warning: provider said the configuration set does not exist'
           echo failed >/tmp/preflight.log
           exit 1
         fi

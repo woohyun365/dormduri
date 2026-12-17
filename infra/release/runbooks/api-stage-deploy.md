@@ -214,11 +214,13 @@ Host는 지금 묶음 조각에 가입 허용 목록 판정(`AUTH_SIGNUP_MODE`)�
   닫힌 단계(host ingress가 Auth 경로에 '준비 중' JSON 503)인데 닫힌 시각(Web 기록이 마지막으로 바뀐 시각) 뒤에 auth mail outbox 행이
   생겼다는 뜻이다(닫힌 단계는 가입·로그인·재설정이 없어 메일 행이 없어야 한다). host log의 `closed-stage row` 줄(메일 종류·상태·
   오류 분류별 수)로 무엇이 메일을 만들었는지 본다. 닫힌 시각 전(Auth가 열려 있던 때)의 행은 막지 않고 `earlier row` 줄로 수만
-  남는다. Auth가 열린 단계에서는 이 단계가 행 수만 남기고 막지 않는다. 원인을 고친 뒤 같은 묶음을 `deploy`로 다시 보낸다
+  남는다. 한계: 닫힌 채로 Web을 다시 배포하면 닫힌 시각이 그 배포 시각으로 옮겨져, 그 전에 생긴 닫힌 단계 행도 `earlier row`로만
+  남는다(정확한 닫힘 전환 시각은 Web 배포 document만 안다). 닫힌 단계에서 Web을 다시 배포한 뒤의 API 배포는 host log의 `earlier
+row` 줄도 본다. Auth가 열린 단계에서는 이 단계가 행 수만 남기고 막지 않는다. 원인을 고친 뒤 같은 묶음을 `deploy`로 다시 보낸다
   ([DB operator scripts](../../database/README.md#release-order) 5).
 - 메일 설정 확인 실패(`reason=mail-config`): SSM 출력의 `MAIL_CONFIG check=<항목> result=failed` 줄(`category`·`providerError`·
-  `httpStatus`)과 host log의 같은 줄(`summary`, 주소·ARN·account·id는 가림)로 무엇이 어긋났는지 본다. `MAIL_CONFIG` 줄이 하나도
-  없으면 API container가 뜨지 못한 것이다: SES credential 디렉터리(`/opt/dormduri/secrets/api/ses-credentials`)가 없으면 SES 발신
+  `httpStatus`·`hint`, provider 원문 없음)로 무엇이 어긋났는지 본다. SES 호출마다 10초, 확인 CLI 전체는 60초 상한이라 SES가
+  답하지 않으면 `hint=timeout` 줄이나 `check=setup result=failed reason=timeout` 줄로 멈춘다. `MAIL_CONFIG` 줄이 하나도 없으면 API container가 뜨지 못했거나 상한에 걸린 것이다: SES credential 디렉터리(`/opt/dormduri/secrets/api/ses-credentials`)가 없으면 SES 발신
   credential 갱신 document를 아직 보내지 않은 것이다([AWS SES setup checklist](../../aws/ses-setup-checklist.md#iam)). 항목별 대응도
   그 checklist의 IAM 절이 소유한다. AWS 설정을 고친 뒤 같은 묶음을 `deploy`로 다시 보낸다.
 - Auth 단계 판정 실패(`reason=auth-stage`): host의 ingress가 `https://dormduri.com/api/auth/session/resolve`(host 안 `--resolve`

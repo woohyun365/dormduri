@@ -667,7 +667,8 @@ export function sesCredentialMountProblems(volume, credentialsFile) {
   return problems;
 }
 
-// 합성 계정 one-off는 API와 같은 image·비밀 아닌 env·runtime secret release 하나만 받는다(migration secret 없음, D-AEV5).
+// 합성 계정 one-off는 API와 같은 image·비밀 아닌 env·runtime secret release 하나만 받는다(migration secret 없음, D-AEV5). 메일을
+// 보내지 않으므로 API의 SES 발신 credential mount는 받지 않는다.
 function syntheticAccountProblems(service, api) {
   const problems = [];
   if (JSON.stringify(service.profiles ?? []) !== '["synthetic-account"]')
@@ -679,7 +680,10 @@ function syntheticAccountProblems(service, api) {
     problems.push('synthetic-account: sets a command');
   if (JSON.stringify(service.environment ?? {}) !== JSON.stringify(api.environment ?? {}))
     problems.push('synthetic-account: env differs from the API env');
-  if (JSON.stringify(service.volumes ?? []) !== JSON.stringify(api.volumes ?? []))
+  const secretRelease = (api.volumes ?? []).filter(
+    (volume) => volume?.target !== API_SES_CREDENTIALS.target,
+  );
+  if (JSON.stringify(service.volumes ?? []) !== JSON.stringify(secretRelease))
     problems.push('synthetic-account: mounts something other than the API secret release');
   if (service.ports?.length) problems.push('synthetic-account: publishes a host port');
   return problems;

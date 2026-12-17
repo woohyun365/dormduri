@@ -572,7 +572,7 @@ test('the synthetic account script runs only the profiled one-off of the current
   assert.equal(/set -x|xtrace/u.test(body), false);
 });
 
-// 메일 발신 경로(promotion-5 메일 발신 실패의 고침): rollout 전에 새 API image로 SES 설정을 확인하고, outbox 단계는 host ingress의
+// 메일 발신 경로: rollout 전에 새 API image로 SES 설정을 확인하고, outbox 단계는 host ingress의
 // Auth 응답으로 정한 단계와 닫힌 시각을 받는다. 둘 다 migrate 전이고 rollback은 돌지 않는다.
 test('the API document checks the mail config with the new image and reads the Auth stage before migrate', () => {
   const lines = api.lines;
@@ -591,8 +591,8 @@ test('the API document checks the mail config with the new image and reads the A
     check,
     /run_compose run --rm --no-deps --entrypoint \/app\/entrypoint\.sh api node \/app\/dist\/ses-preflight-cli\.js/u,
   );
-  // SSM output gets the check lines without the provider summary.
-  assert.match(check, /sed -n 's\/ summary=\.\*\/\/; \/\^MAIL_CONFIG \/p'/u);
+  // SSM output gets only the MAIL_CONFIG lines (bounded fields); other CLI output stays in the host log.
+  assert.match(check, /sed -n '\/\^MAIL_CONFIG \/p'/u);
   const auth = functionBody(api.body, 'auth_stage');
   assert.match(auth, /--resolve "\$\{auth_host\}:443:127\.0\.0\.1"/u);
   assert.match(auth, /"https:\/\/\$\{auth_host\}\/api\/auth\/session\/resolve"/u);

@@ -114,7 +114,7 @@ run() {
     fi
   fi
   # 메일 설정 확인 결과(preflight: ok·failed·mount·none), outbox 단계가 받은 Auth 단계(stage)와 닫힌 시각(since: Web 기록이 바뀐
-  # 시각이면 web-record), SSM 출력의 MAIL_CONFIG 줄(mailcfg: ok·failed, summary가 새면 summary).
+  # 시각이면 web-record), SSM 출력의 MAIL_CONFIG 줄(mailcfg: ok·failed, 확인 CLI의 provider 원문 줄이 새면 leak).
   preflight=none
   [ -s /tmp/preflight.log ] && preflight=$(cat /tmp/preflight.log)
   stage=none
@@ -127,7 +127,7 @@ run() {
   mailcfg=none
   grep -q ' MAIL_CONFIG ' /tmp/out && mailcfg=ok
   grep -q ' MAIL_CONFIG .*result=failed' /tmp/out && mailcfg=failed
-  grep -q 'summary=' /tmp/out && mailcfg=summary
+  grep -q 'provider said' /tmp/out && mailcfg=leak
   printf 'case=%s exit=%s current=%s previous=%s running=%s steps=%s secrets=%s link=%s migratedir=%s fetched=%s stopped=%s cfrag=%s apidirs=%s order=%s fromprev=%s obs=%s obsrec=%s obsdirs=%s obssecret=%s obsresult=%s obsstopped=%s obslimit=%s obsup=%s obsdir=%s preflight=%s stage=%s since=%s mailcfg=%s out=%s\n' \
     "${name}" "${code}" "${current}" "${previous}" "${running}" "${steps:-none}" "$(count "${secrets}/releases" -type d)" \
     "${link}" "$(count /opt/dormduri/secrets -name 'migrate.*')" "${fetched}" "${stopped}" "${cfrag:-none}" \
@@ -221,8 +221,8 @@ deploy obs-pins-recreate 5 "$(obs 1)"
 deploy obs-legacy-config-keeps-containers 6 "$(obs 2)" LEGACY_CONFIG=2
 deploy obs-after-legacy-config 7 "$(obs 3)"
 rollback obs-rollback-to-legacy-keeps-observability 6 "$(obs 2)" LEGACY_CONFIG=2
-# 메일 발신 경로와 outbox 단계: rollout 전에 새 API image로 SES 설정을 확인하고(실패·credential 없음이면 migrate 없이 멈춤, SSM 출력에는
-# summary 없는 확인 줄), host ingress의 Auth 응답으로 outbox 단계를 정한다(닫힘이면 Web 기록이 바뀐 시각을 닫힌 시각으로 넘기고,
+# 메일 발신 경로와 outbox 단계: rollout 전에 새 API image로 SES 설정을 확인하고(실패·credential 없음이면 migrate 없이 멈춤, SSM
+# 출력에는 MAIL_CONFIG 줄만), host ingress의 Auth 응답으로 outbox 단계를 정한다(닫힘이면 Web 기록이 바뀐 시각을 닫힌 시각으로 넘기고,
 # 열림이면 시각 없이, 응답이 없으면 migrate 없이 멈춤). rollback은 두 확인 없이 되돌린다.
 deploy mail-closed-stage 7
 deploy mail-open-stage 8 AUTH_STAGE=open

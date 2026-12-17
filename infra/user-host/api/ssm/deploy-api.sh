@@ -190,14 +190,15 @@ run_migrate() {
 }
 
 # 메일 설정 확인: 새 API image·이번 env·secret release·SES credential mount(compose의 api service 그대로)로 rollout 전에 SES를
-# 읽기 전용으로 본다(apps/api/src/ses-preflight-cli.ts: credential·계정 발송·구성 세트·발신 domain). 확인 줄 전체는 host log에,
-# summary를 뗀 줄은 SSM 출력에 쓴다. SES credential 디렉터리가 없으면(갱신 document를 아직 보내지 않음) mount가 실패해 멈추고, 확인
+# 읽기 전용으로 본다(apps/api/src/ses-preflight-cli.ts: credential·계정 발송·구성 세트·발신 domain, SES 호출마다 시간 상한). 확인
+# 줄은 고정 값(오류 이름·HTTP 상태·hint)뿐이라 host log와 SSM 출력에 그대로 쓴다. 확인 CLI는 전체 60초 상한 안에서 끝난다(넘으면
+# mail-config로 멈춘다). SES credential 디렉터리가 없으면(갱신 document를 아직 보내지 않음) mount가 실패해 멈추고, 확인
 # CLI가 없는 옛 image도 멈춘다(옛 묶음은 rollback으로만 되돌리고 rollback은 이 확인을 돌지 않는다).
 mail_preflight() {
   local rc=0 from line
   from=$(wc -l <"${log}")
   run_compose run --rm --no-deps --entrypoint /app/entrypoint.sh api node /app/dist/ses-preflight-cli.js || rc=$?
-  tail -n +"$((from + 1))" "${log}" | sed -n 's/ summary=.*//; /^MAIL_CONFIG /p' >"${api_state}/.mail"
+  tail -n +"$((from + 1))" "${log}" | sed -n '/^MAIL_CONFIG /p' >"${api_state}/.mail"
   while IFS= read -r line; do say "${line}"; done <"${api_state}/.mail"
   rm -f "${api_state}/.mail"
   return "${rc}"

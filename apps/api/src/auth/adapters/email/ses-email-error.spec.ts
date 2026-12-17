@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   SesEmailSenderError,
+  describeSesProviderError,
+  formatSesProviderErrorFields,
   mapSesEmailErrorCategory,
-  sanitizeSesProviderSummary,
+  sesProviderErrorHint,
   toSesEmailSenderError,
 } from './ses-email-error.js';
+import { SesCredentialsFileError } from './ses-credentials-file.js';
 
 function awsError(name: string) {
   return Object.assign(new Error(`raw ${name} provider detail`), { name });
@@ -41,7 +44,7 @@ describe('SES provider error detail', () => {
     });
   }
 
-  it('keeps the provider error name, HTTP status and a safe summary next to the category', () => {
+  it('keeps the provider error name, HTTP status and a fixed hint next to the category', () => {
     const error = toSesEmailSenderError(
       serviceError(
         'NotFoundException',
@@ -54,32 +57,61 @@ describe('SES provider error detail', () => {
     expect(error.providerError).toEqual({
       name: 'NotFoundException',
       httpStatus: 404,
-      summary: 'Configuration set <dormduri-production> does not exist.',
+      hint: 'configuration-set-missing',
     });
     expect(error.message).toBe('SES email send failed: CONFIG_INVALID');
   });
 
-  it('removes addresses, ARNs, account numbers, ids and key ids from the summary', () => {
-    const summary = sanitizeSesProviderSummary(
-      'Email address is not verified. The following identities failed the check in region AP-NORTHEAST-2: ' +
-        'sender@dormduri.example, arn:aws:ses:ap-northeast-2:123456789012:identity/dormduri.com ' +
-        'request 0f8fad5b-d9cb-469f-a165-70867728950e from 192.0.2.10 key ASIAEXAMPLEKEY123456 account 123456789012',
-    );
-
-    expect(summary).not.toMatch(/@|arn:|123456789012|0f8fad5b|192\.0\.2|ASIAEXAMPLE/u);
-    expect(summary).toContain('<email>');
-    expect(summary).toContain('<arn>');
-    expect(summary).toContain('<id>');
-    expect(summary).toContain('<ip>');
-    expect(summary).toContain('<key-id>');
-    expect(summary).toContain('<number>');
+  it.each([
+    ['NotFoundException', 'Configuration set <x> does not exist.', 'configuration-set-missing'],
+    ['NotFoundException', 'Resource not found.', 'not-found'],
+    ['MessageRejected', 'Email address is not verified.', 'identity-not-verified'],
+    ['MailFromDomainNotVerifiedException', 'any', 'identity-not-verified'],
+    ['AccessDeniedException', 'any', 'not-authorized'],
+    ['Unknown', 'User is not authorized to perform ses:SendEmail', 'not-authorized'],
+    ['UnrecognizedClientException', 'any', 'invalid-credentials'],
+    ['Unknown', 'The security token included in the request is expired', 'credentials-expired'],
+    ['ExpiredTokenException', 'any', 'credentials-expired'],
+    ['SignatureDoesNotMatch', 'any', 'signature-mismatch'],
+    [
+      'CredentialsProviderError',
+      'Could not load credentials from any providers',
+      'credentials-missing',
+    ],
+    ['SendingPausedException', 'any', 'sending-paused'],
+    ['TooManyRequestsException', 'any', 'quota'],
+    ['AbortError', 'The operation was aborted', 'timeout'],
+    ['BadRequestException', 'any', 'bad-request'],
+    ['ServiceUnavailableException', 'any', 'other'],
+  ] as const)('gives %s (%s) the hint %s', (name, message, hint) => {
+    expect(sesProviderErrorHint(serviceError(name, message))).toBe(hint);
   });
 
-  it('bounds the summary length and folds control characters', () => {
-    const summary = sanitizeSesProviderSummary(`line one\nline two\t${'x'.repeat(400)}`);
+  it.each(['missing', 'unreadable', 'malformed', 'expired'] as const)(
+    'gives a credential file %s error its own hint',
+    (reason) => {
+      expect(describeSesProviderError(new SesCredentialsFileError(reason))).toEqual({
+        name: 'SesCredentialsFileError',
+        httpStatus: null,
+        hint: `credentials-file-${reason}`,
+      });
+    },
+  );
 
-    expect(summary).not.toMatch(/[\n\t]/u);
-    expect(summary?.length).toBeLessThanOrEqual(200);
+  it('keeps no provider text: addresses, ARNs, ids and odd error names do not reach the log fields', () => {
+    const fields = formatSesProviderErrorFields(
+      describeSesProviderError(
+        serviceError(
+          'Weird Name <sender@dormduri.example>',
+          'Email address is not verified. sender@dormduri.example, ' +
+            'arn:aws:ses:ap-northeast-2:123456789012:identity/dormduri.com ' +
+            'request 0f8fad5b-d9cb-469f-a165-70867728950e from 192.0.2.10 key ASIAEXAMPLEKEY123456',
+          400,
+        ),
+      ),
+    );
+
+    expect(fields).toBe('providerError=Other httpStatus=400 hint=identity-not-verified');
   });
 
   it('has no provider detail for its own config error and an unknown thrown value', () => {
@@ -87,7 +119,7 @@ describe('SES provider error detail', () => {
     expect(toSesEmailSenderError('boom').providerError).toEqual({
       name: 'UNKNOWN',
       httpStatus: null,
-      summary: null,
+      hint: 'other',
     });
   });
 

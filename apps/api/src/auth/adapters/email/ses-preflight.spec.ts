@@ -83,7 +83,7 @@ describe('runSesPreflight', () => {
     expect(sendSpy(fake)).not.toHaveBeenCalled();
   });
 
-  it('names the SES error with status and a safe summary when the configuration set is not in the account the credential reaches', async () => {
+  it('names the SES error with status and a fixed hint when the configuration set is not in the account the credential reaches', async () => {
     const result = await runSesPreflight(
       settings,
       client({
@@ -94,7 +94,7 @@ describe('runSesPreflight', () => {
 
     expect(result.ok).toBe(false);
     expect(result.lines).toContain(
-      'MAIL_CONFIG check=configuration-set result=failed category=CONFIG_INVALID providerError=NotFoundException httpStatus=404 summary="Configuration set <dormduri-production> does not exist."',
+      'MAIL_CONFIG check=configuration-set result=failed category=CONFIG_INVALID providerError=NotFoundException httpStatus=404 hint=configuration-set-missing',
     );
   });
 
@@ -148,5 +148,27 @@ describe('runSesPreflight', () => {
     expect(result.ok).toBe(true);
     expect(result.lines).toContain('MAIL_CONFIG check=credentials result=ok source=default-chain');
     expect(result.lines).toContain('MAIL_CONFIG check=configuration-set result=skipped');
+  });
+
+  it('ends each SES call at its time limit and reports a failed check instead of waiting', async () => {
+    const silent = {
+      send: vi.fn(
+        (_command: unknown, options?: { abortSignal?: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            options?.abortSignal?.addEventListener('abort', () =>
+              reject(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })),
+            );
+          }),
+      ),
+    } as unknown as SesPreflightClient;
+
+    const result = await runSesPreflight(settings, silent, { production: true, callTimeoutMs: 20 });
+
+    expect(result.ok).toBe(false);
+    for (const check of ['account', 'configuration-set', 'sender-domain']) {
+      expect(result.lines).toContain(
+        `MAIL_CONFIG check=${check} result=failed category=TRANSIENT providerError=AbortError httpStatus=none hint=timeout`,
+      );
+    }
   });
 });

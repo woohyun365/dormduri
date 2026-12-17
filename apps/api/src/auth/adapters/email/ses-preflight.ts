@@ -15,15 +15,31 @@ import {
 } from './ses-email-error.js';
 import { resolveSesEmailConfig } from './ses-email-sender.service.js';
 
-// Mail config check before an API rollout (user host deploy document, one-off `mail-preflight`). It uses the new
-// API image with the same environment and the same SES credential file as the API container and asks SES three
-// read-only questions: can the account send, does the configuration set exist and send, is the sender domain
-// verified for sending. No mail is sent. Output lines carry no address, account number or ARN.
-export interface SesPreflightClient {
-  send(command: GetAccountCommand): Promise<GetAccountCommandOutput>;
-  send(command: GetConfigurationSetCommand): Promise<GetConfigurationSetCommandOutput>;
-  send(command: GetEmailIdentityCommand): Promise<GetEmailIdentityCommandOutput>;
+// Mail config check before an API rollout (user host deploy document: a one-off run of the api compose service). It
+// uses the new API image with the same environment and the same SES credential file as the API container and asks SES
+// three read-only questions: can the account send, does the configuration set exist and send, is the sender domain
+// verified for sending. No mail is sent. Each call has its own time limit, so a silent endpoint ends as a failed check
+// instead of holding the deploy. Output lines carry no address, account number, ARN or provider text.
+export interface SesPreflightSendOptions {
+  readonly abortSignal?: AbortSignal;
 }
+
+export interface SesPreflightClient {
+  send(
+    command: GetAccountCommand,
+    options?: SesPreflightSendOptions,
+  ): Promise<GetAccountCommandOutput>;
+  send(
+    command: GetConfigurationSetCommand,
+    options?: SesPreflightSendOptions,
+  ): Promise<GetConfigurationSetCommandOutput>;
+  send(
+    command: GetEmailIdentityCommand,
+    options?: SesPreflightSendOptions,
+  ): Promise<GetEmailIdentityCommandOutput>;
+}
+
+export const SES_PREFLIGHT_CALL_TIMEOUT_MS = 10_000;
 
 export interface SesPreflightResult {
   readonly ok: boolean;
@@ -35,9 +51,12 @@ const PREFIX = 'MAIL_CONFIG';
 export async function runSesPreflight(
   settings: ConfigType<typeof emailConfig>,
   client: SesPreflightClient,
-  options: { readonly production: boolean },
+  options: { readonly production: boolean; readonly callTimeoutMs?: number },
 ): Promise<SesPreflightResult> {
   const config = resolveSesEmailConfig(settings);
+  const limit = () => ({
+    abortSignal: AbortSignal.timeout(options.callTimeoutMs ?? SES_PREFLIGHT_CALL_TIMEOUT_MS),
+  });
   const lines: string[] = [];
   let ok = true;
   const fail = (line: string) => {
@@ -53,7 +72,7 @@ export async function runSesPreflight(
   );
 
   await check('account', fail, async () => {
-    const account = await client.send(new GetAccountCommand({}));
+    const account = await client.send(new GetAccountCommand({}), limit());
     if (account.SendingEnabled !== true) {
       return 'reason=sending-disabled';
     }
@@ -66,7 +85,10 @@ export async function runSesPreflight(
   if (config.configurationSet) {
     const name = config.configurationSet;
     await check('configuration-set', fail, async () => {
-      const set = await client.send(new GetConfigurationSetCommand({ ConfigurationSetName: name }));
+      const set = await client.send(
+        new GetConfigurationSetCommand({ ConfigurationSetName: name }),
+        limit(),
+      );
       if (set.SendingOptions?.SendingEnabled === false) {
         return 'reason=sending-disabled';
       }
@@ -81,7 +103,10 @@ export async function runSesPreflight(
 
   const domain = config.fromEmail.slice(config.fromEmail.lastIndexOf('@') + 1);
   await check('sender-domain', fail, async () => {
-    const identity = await client.send(new GetEmailIdentityCommand({ EmailIdentity: domain }));
+    const identity = await client.send(
+      new GetEmailIdentityCommand({ EmailIdentity: domain }),
+      limit(),
+    );
     if (identity.VerifiedForSendingStatus !== true) {
       return 'reason=not-verified';
     }

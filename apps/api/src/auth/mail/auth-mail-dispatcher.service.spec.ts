@@ -380,7 +380,7 @@ describe('AuthMailDispatcherService', () => {
     );
   });
 
-  it('provider 실패 log에 SES 오류 이름·HTTP status·안전한 요약을 남기고 주소·식별자는 남기지 않는다', async () => {
+  it('provider 실패 log에 SES 오류 이름·HTTP status·고정 hint를 남기고 provider 원문·주소·식별자는 남기지 않는다', async () => {
     const { service, emailSender } = createFixture();
     emailSender.sendPasswordResetCode.mockRejectedValue(
       toSesEmailSenderError(
@@ -401,10 +401,8 @@ describe('AuthMailDispatcherService', () => {
       expect(line).toContain('category=CONFIG_INVALID');
       expect(line).toContain('providerError=NotFoundException');
       expect(line).toContain('httpStatus=404');
-      expect(line).toContain(
-        'summary="Configuration set <dormduri-production> does not exist for <email> in <number>."',
-      );
-      expect(line).not.toMatch(/kangwon|123456789012/u);
+      expect(line).toContain('hint=configuration-set-missing');
+      expect(line).not.toMatch(/kangwon|123456789012|dormduri-production|does not exist/u);
     } finally {
       warn.mockRestore();
     }

@@ -77,9 +77,11 @@ services:
       # 베타 가입: runtime secret AUTH_SIGNUP_ALLOWLIST에 있는 학교 주소만 받는다(AU-R158).
       AUTH_SIGNUP_MODE: allowlist
     # runtime secret release(파일 0400, 소유 10001, 디렉터리 0500). document가 이번 release 디렉터리를 정한다.
-    # 그 뒤는 SES 발신 credential 디렉터리(파일 0400, 소유 10001, 디렉터리 0500, 원자적 교체가 보이도록 디렉터리째).
-    volumes: &api-secret-release
-      - type: bind
+    # 그 뒤는 SES 발신 credential 디렉터리(파일 0400, 소유 10001, 디렉터리 0500, 원자적 교체가 보이도록 디렉터리째). 합성 계정
+    # one-off는 메일을 보내지 않아 첫 항목(secret release)만 받는다.
+    volumes:
+      - &api-secret-release
+        type: bind
         source: ${API_SECRET_RELEASE_DIR:?API_SECRET_RELEASE_DIR must name the installed secret release}
         target: /run/secrets/dormduri-api
         read_only: true
@@ -133,7 +135,8 @@ services:
     profiles: ['synthetic-account']
     entrypoint: ['/app/entrypoint.sh', 'node', '/app/dist/synthetic-account-cli.js']
     environment: *api-environment
-    volumes: *api-secret-release
+    volumes:
+      - *api-secret-release
     restart: 'no'
     read_only: true
     tmpfs:

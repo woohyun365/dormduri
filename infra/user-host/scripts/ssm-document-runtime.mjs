@@ -741,7 +741,8 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
     obsdir: 'yes',
     fromprev: 'yes',
   },
-  // 메일 발신 경로와 outbox 단계: 새 API image의 SES 설정 확인이 rollout 전에 돌고(SSM 출력에는 summary 없는 줄), outbox 단계는
+  // 메일 발신 경로와 outbox 단계: 새 API image의 SES 설정 확인이 rollout 전에 돌고(SSM 출력에는 MAIL_CONFIG 줄만,
+  // 확인 CLI의 다른 줄은 새지 않음), outbox 단계는
   // host ingress의 Auth 응답으로 정한 단계와 닫힌 시각(Web 기록이 바뀐 시각)을 받는다. 확인 실패·credential 디렉터리 없음·Auth 응답
   // 없음은 migrate 없이 멈추고, rollback은 두 확인 없이 되돌린다.
   mailCase('mail-closed-stage', 0, 'RESULT=succeeded action=deploy', ['7', '6', '7'], {
@@ -763,14 +764,26 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
     1,
     'RESULT=failed action=deploy reason=auth-stage',
     ['8', '7', '8'],
-    { steps: 'none', preflight: 'ok', stage: 'none', migratedir: '0', stopped: 'no' },
+    {
+      steps: 'none',
+      preflight: 'ok',
+      stage: 'none',
+      migratedir: '0',
+      stopped: 'no',
+    },
   ),
   mailCase(
     'mail-config-failure-stops-before-migrate',
     1,
     'RESULT=failed action=deploy reason=mail-config',
     ['8', '7', '8'],
-    { steps: 'none', preflight: 'failed', stage: 'none', mailcfg: 'failed', stopped: 'no' },
+    {
+      steps: 'none',
+      preflight: 'failed',
+      stage: 'none',
+      mailcfg: 'failed',
+      stopped: 'no',
+    },
   ),
   mailCase(
     'ses-credentials-missing-stops-before-migrate',

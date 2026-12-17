@@ -928,9 +928,9 @@ test('the rehearsal may change only the build source, loopback ports, host path 
   }
 });
 
-// SES 발신 credential(promotion-5 메일 발신 실패의 고침): 운영 env 예시가 credential 파일 경로를 주면 API는 host 갱신 timer가 쓰는
-// 디렉터리를 secret release 다음에 읽기 전용으로 받고, 합성 계정 one-off도 같은 mount를 받는다. 예시에 key가 없으면(fixture)
-// secret release 하나만 받는 기존 계약 그대로다.
+// SES 발신 credential: 운영 env 예시가 credential 파일 경로를 주면 API는 host 갱신 timer가 쓰는 디렉터리를 secret release 다음에
+// 읽기 전용으로 받는다. 합성 계정 one-off는 메일을 보내지 않아 secret release만 받는다. 예시에 key가 없으면(fixture) secret release
+// 하나만 받는 기존 계약 그대로다.
 test('the production API environment reads the SES sending credential from the refreshed directory mount', () => {
   const environment = apiEnvironmentFromExamples(repoRoot);
   assert.equal(
@@ -948,8 +948,8 @@ test('the production API environment reads the SES sending credential from the r
     const bundle = validBundle();
     for (const name of ['api', 'synthetic-account']) {
       bundle.services[name].environment.SES_CREDENTIALS_FILE = environment.SES_CREDENTIALS_FILE;
-      bundle.services[name].volumes.push(structuredClone(sesMount));
     }
+    bundle.services.api.volumes.push(structuredClone(sesMount));
     change(bundle.services);
     return checkUserHostBundleCompose(bundle, {
       ...API_ENVIRONMENT,
@@ -965,6 +965,10 @@ test('the production API environment reads the SES sending credential from the r
       /api: the SES credential mount is not/u,
     ],
     [(s) => (s.api.volumes[1].target = '/run/aws'), /api: the SES credential mount is not/u],
+    [
+      (s) => s['synthetic-account'].volumes.push(structuredClone(sesMount)),
+      /synthetic-account: mounts something other than the API secret release/u,
+    ],
     [
       (s) => s['synthetic-account'].volumes.pop(),
       /synthetic-account: mounts something other than the API secret release/u,
@@ -986,7 +990,7 @@ test('the production API environment reads the SES sending credential from the r
   );
 });
 
-// outbox 단계(promotion-5 outbox 고침): migrate one-off는 배포 document가 정한 Auth 단계와 닫힌 시각을 compose 보간으로만 받는다.
+// outbox 단계: migrate one-off는 배포 document가 정한 Auth 단계와 닫힌 시각을 compose 보간으로만 받는다.
 test('the migrate one-off takes the Auth stage and the closed time from the deploy document', () => {
   const compose = readFileSync(resolve(repoRoot, 'infra/user-host/api/compose.yml'), 'utf8');
   assert.ok(compose.includes('AUTH_MAIL_OUTBOX_STAGE: ${AUTH_MAIL_OUTBOX_STAGE:-}'));
