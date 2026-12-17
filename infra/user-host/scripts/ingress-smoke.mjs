@@ -62,6 +62,18 @@ const STUB_TITLE = 'stub web';
 const LABEL = 'dormduri.local.created-by=user-host-ingress-smoke';
 
 const page = (title, status, retryAfter) => ({ status, title, retryAfter, staticPage: true });
+// 직전 쌍(Auth 화면을 열기 전 ingress)이 그 조각 전체를 '준비 중'으로 닫던 경로 조각. 이 ingress는 그 안의 Auth 화면만 정확 경로로
+// 연다. CD는 API를 Web보다 먼저 배포하고 Web rollback 뒤에도 외부 smoke를 돌아 그 ingress를 만날 수 있으므로, 이 조각 안에서 지금
+// '준비 중'이 아닌 공개 경로는 그 응답(previousExpect)도 받는다(ingress-responses.test.mjs가 빠짐없이 붙었는지 본다). production
+// 기록의 직전 쌍도 Auth 화면을 연 판이 되면 이 목록과 previousExpect를 함께 지운다.
+export const PREVIOUS_COMING_SOON_SEGMENTS = Object.freeze([
+  'account',
+  'login',
+  'password-reset',
+  'reconsent',
+  'signup',
+]);
+const previousComingSoon = () => page(PAGE_TITLES.comingSoon, 503, '3600');
 // BFF `/api/**`: 공개 API 주소가 없으므로 Web·API에 보내지 않고 JSON '준비 중' 503으로 끝낸다.
 const jsonComingSoon = () => ({
   status: 503,
@@ -97,8 +109,8 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/_next/static/%252e%252e/%252e%252e/x',
     '/_next/static/a%3Fb',
   ].map((path) => ({ mode: 'serving', path, expect: { status: 400, notWeb: true } })),
-  // Auth 화면. CD는 rollback 뒤에도 외부 smoke를 돌고 그때 뜬 직전 ingress는 이 경로를 아직 '준비 중'으로 닫았을 수 있으므로,
-  // 직전 쌍이 떠 있을 수 있는 외부 smoke만 그 응답(previousExpect)도 받는다(checkResponse).
+  // Auth 화면. 직전 쌍의 ingress는 이 경로를 아직 '준비 중'으로 닫았으므로(PREVIOUS_COMING_SOON_SEGMENTS), 직전 쌍이 떠 있을 수
+  // 있는 외부 smoke만 그 응답(previousExpect)도 받는다(checkResponse).
   ...[
     '/account',
     '/account/delete',
@@ -112,7 +124,7 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     mode: 'serving',
     path,
     expect: web(),
-    previousExpect: page(PAGE_TITLES.comingSoon, 503, '3600'),
+    previousExpect: previousComingSoon(),
   })),
   // Auth 화면이 부르는 BFF(정확 경로와 기기 하나 끝내기의 접두). 실제 Web은 API 응답(인증 실패 등)을 넘기므로 stub에서만 본다.
   ...[
@@ -162,14 +174,19 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     path: '/main',
     expect: page(PAGE_TITLES.comingSoon, 503, '3600'),
   },
-  // Auth 화면은 정확 경로만 열었으므로 그 조각 아래 다른 경로는 nginx '찾을 수 없음'이다.
-  ...['/abc', '/loginx', '/privacy/x', '/signup/x', '/account/x', '/__pages/coming-soon.html'].map(
-    (path) => ({
-      mode: 'serving',
-      path,
-      expect: page(PAGE_TITLES.notFound, 404, null),
-    }),
-  ),
+  // Auth 화면은 정확 경로만 열었으므로 그 조각 아래 다른 경로는 nginx '찾을 수 없음'이다. 직전 쌍은 그 조각 전체를 '준비 중'으로
+  // 닫았으므로 외부 smoke는 그 응답도 받는다.
+  ...['/signup/x', '/account/x'].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: page(PAGE_TITLES.notFound, 404, null),
+    previousExpect: previousComingSoon(),
+  })),
+  ...['/abc', '/loginx', '/privacy/x', '/__pages/coming-soon.html'].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: page(PAGE_TITLES.notFound, 404, null),
+  })),
   { mode: 'serving', method: 'POST', path: '/abc', expect: page(PAGE_TITLES.notFound, 404, null) },
   {
     mode: 'serving',
