@@ -92,6 +92,11 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
 - Web 허용 목록과 준비 중 경로는 `apps/web/src/app`의 route 파일에서 유도해 대조한다(`infra/user-host/scripts/web-routes.mjs`,
   `ingress-config.test.mjs`). Web에 page를 더하면 이 test가 실패하므로 ingress 설정도 함께 고친다. Route 파일은 user host test target의
   input이라(`nx.json`의 `webIngressSources`) 바뀌면 CI `infra-tests` 행도 돈다.
+- Web으로 보낸 page라도 Web Proxy(`apps/web/src/proxy.ts`)가 로그인 cookie 없는 요청을 보호 경로(`PROTECTED_PREFIXES`)에서
+  로그인 화면으로 보낸다(`next`에 요청 pathname만 담고 query는 넘기지 않는 상대 Location). 외부 smoke는 cookie 없이 요청하므로
+  로그인 뒤 Auth 화면은 Web page가 아니라 그 redirect를 기대한다. smoke 표 기대값과 stub Web은 이 규칙을 proxy.ts에서 읽어 대조하므로(`web-routes.mjs` `readWebProxyRedirect`,
+  `ingress-responses.test.mjs`) 보호 경로나 redirect 꼴이 바뀌면 smoke 표도 함께 고친다. proxy.ts는 user host test와 runtime
+  검사의 input이다(`nx.json`의 `webProxySources`).
 - 공개 API 주소는 없다. Web으로 보내는 BFF는 Auth 화면이 브라우저에서 부르는 것뿐이고, 그 밖의 BFF 요청은 JSON 준비 중으로 끝난다(위
   표). API는 공개 listener에 닿지 않는다. Auth BFF 목록은 `apps/web/src/app/api/auth` 아래 route 파일에서 닫는 목록
   (`web-routes.mjs` `CLOSED_BFF_PATHS`)을 빼고 유도하므로, Auth BFF route를 더하면 ingress 설정을 함께 고치거나 닫는 목록에 둔다.
@@ -206,8 +211,8 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   compose 구조 계약(`infra/user-host/scripts/compose-contract.mjs`. Web publish 없음, read-only
   root, capability 모두 제거, memory Web 320MiB·ingress 96MiB, log 회전, Web의 mount는 법적 문서 마지막 성공본 named
   volume 하나이고 다른 service는 그 volume을 mount하지 않음), ingress 설정 test, document 생성본 일치.
-- `pnpm infra:check:runtime`: ingress image build와 `nginx -t`, stub Web 뒤에서 경로마다 status·title·header를 실제로
-  요청하는 smoke(렌더 경로 요청 한도의 burst 포함), 일회용 container에서 document 실행(입력 거부와 host lock, 그리고 가짜 `docker`·`aws`·`curl` 위에서 배포
+- `pnpm infra:check:runtime`: ingress image build와 `nginx -t`, stub Web(보호 화면은 proxy.ts 규칙대로 307) 뒤에서 경로마다
+  status·title·header·Location을 실제로 요청하는 smoke(렌더 경로 요청 한도의 burst 포함), 일회용 container에서 document 실행(입력 거부와 host lock, 그리고 가짜 `docker`·`aws`·`curl` 위에서 배포
   성공·기동 실패와 smoke 실패의 자동 복귀·rollback 입력 대조·첫 배포 실패의 점검 mode, 그리고 rollback 대상 기동 실패·
   새 쌍과 현재 쌍이 모두 실패·점검 mode의 ingress 기동 실패를 exit code와 host 상태 파일로 판정).
   API document도 같은 방식으로 Web 상태·입력 거부, secret 꺼내기·설치 실패, migrate·outbox 실패의 rollout 없음, 기동·smoke
@@ -215,7 +220,10 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   digest 기록과 rollback의 설정 복원, 관측 설정만 바뀐 배포의 `previous`, 설정 펼침·관측 secret·image 받기·up 실패와 시간
   상한·남은 시간 없음에도 API 결과가 그대로인지, 다시 만든 관측 container의 설정 경로가 정리에서 남는지를 판정한다. 같은 document 실행은
   `node infra/user-host/scripts/ssm-document-runtime.mjs`로 따로 돌릴 수 있다.
-- 실제 Web image로 같은 smoke를 돌릴 때: `node infra/user-host/scripts/ingress-smoke.mjs --web-image=<local image>`.
+- 실제 Web image로 같은 smoke를 돌릴 때: `node infra/user-host/scripts/ingress-smoke.mjs --web-image=<local image>`
+  (`--ingress-image=<local image>`를 더하면 ingress를 build하지 않고 그 image를 쓴다). Web CD build job은 push 전에 방금 build한
+  Web·ingress 쌍으로 이 smoke를 돌려, stub이 아닌 실제 Web 응답이 smoke 표와 다르면 배포하지 않는다(stub 전용 case와 query 요청의
+  접속 log 행 판정은 뺀다).
 
 ## 정적 안내 화면
 

@@ -11,7 +11,9 @@
 //   (공개 API 주소 없음).
 // - metadata: Next.js metadata 파일 규칙으로 app 루트에서 만들어지는 경로. 모르는 metadata 파일은 오류로 알려 허용
 //   목록을 다시 정하게 한다.
-import { readdirSync, statSync } from 'node:fs';
+// - Web Proxy의 로그인 redirect(readWebProxyRedirect): ingress가 Web으로 보낸 page라도 Web Proxy(apps/web/src/proxy.ts)가 로그인
+//   없는 요청을 로그인 화면으로 보내는 경로는 Web 200이 아니라 307이다. smoke 기대값과 stub Web이 이 규칙을 source에서 읽는다.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export const WEB_APP_DIRECTORY = 'apps/web/src/app';
@@ -143,6 +145,76 @@ export function openedBffRoutes(routes) {
     ...OPENED_BFF_PATHS,
   ].sort();
   return { exact, prefix };
+}
+
+export const WEB_PROXY_FILE = 'apps/web/src/proxy.ts';
+// redirect를 만드는 줄의 꼴. proxy.ts의 로그인 redirect가 이 꼴(보호 경로 접두와 auth cookie 없음 → 로그인 경로에 `next`=요청
+// pathname만, query 없음)이 아니게 바뀌면 여기서 멈춰 smoke 기대값(ingress-smoke.mjs)과 stub Web을 다시 정하게 한다.
+const PROXY_REDIRECT_SHAPE = new RegExp(
+  [
+    String.raw`const isProtectedRoute = PROTECTED_PREFIXES\.some\(\(prefix\) => pathname\.startsWith\(prefix\)\);`,
+    String.raw`[\s\S]*?if \(isProtectedRoute && !hasAuthTransport\) \{`,
+    String.raw`\s*const loginUrl = new URL\('(?<login>\/[^']*)', request\.url\);`,
+    String.raw`\s*loginUrl\.searchParams\.set\('(?<next>[^']+)', pathname\);`,
+    String.raw`\s*return NextResponse\.redirect\(loginUrl\);\s*\}`,
+  ].join(''),
+  'u',
+);
+
+function stringArray(source, pattern, label) {
+  const match = pattern.exec(source);
+  if (!match) throw new Error(`${WEB_PROXY_FILE}: ${label} is not in the form this reader knows`);
+  // 주석(`//` 줄)의 따옴표는 값이 아니다.
+  const values = [...match[1].replace(/\/\/.*$/gmu, '').matchAll(/'([^']*)'/gu)].map(
+    (value) => value[1],
+  );
+  if (!values.length) throw new Error(`${WEB_PROXY_FILE}: ${label} is empty`);
+  return values;
+}
+
+// Web Proxy의 로그인 redirect 규칙: 보호 경로 접두(PROTECTED_PREFIXES), Proxy가 도는 경로(config.matcher), 로그인 경로와
+// 돌아올 화면을 담는 query 이름. smoke는 로그인 cookie 없이 요청하므로 보호 경로는 늘 redirect다.
+export function readWebProxyRedirect(repoRoot) {
+  return parseWebProxyRedirect(readFileSync(resolve(repoRoot, WEB_PROXY_FILE), 'utf8'));
+}
+
+export function parseWebProxyRedirect(source) {
+  const shape = PROXY_REDIRECT_SHAPE.exec(source);
+  if (!shape)
+    throw new Error(`${WEB_PROXY_FILE}: the login redirect is not in the form this reader knows`);
+  return Object.freeze({
+    protectedPrefixes: Object.freeze(
+      stringArray(
+        source,
+        /^const PROTECTED_PREFIXES = \[([^\]]*)\] as const;$/mu,
+        'PROTECTED_PREFIXES',
+      ),
+    ),
+    matcher: Object.freeze(
+      stringArray(source, /^ {2}matcher: \[([\s\S]*?)^ {2}\],$/mu, 'config.matcher'),
+    ),
+    loginPath: shape.groups.login,
+    nextParameter: shape.groups.next,
+  });
+}
+
+// Next.js matcher 가운데 proxy.ts가 쓰는 두 꼴(정확 경로, `/<조각>/:path*`)만 안다. 다른 꼴이 생기면 멈춘다.
+function matcherCovers(pattern, pathname) {
+  const wildcard = /^(\/[^:*()?]+)\/:path\*$/u.exec(pattern);
+  if (wildcard) return pathname === wildcard[1] || pathname.startsWith(`${wildcard[1]}/`);
+  if (/[:*()?]/u.test(pattern)) throw new Error(`unknown proxy matcher form: ${pattern}`);
+  return pathname === pattern;
+}
+
+// 로그인 cookie 없는 요청 경로(pathname, query 포함 가능)에 Web Proxy가 내는 Location. redirect하지 않으면 null이다. Next.js는 같은
+// origin의 redirect URL을 상대 경로로 내므로 pathname과 query만 돌려준다(origin은 무엇이든 같다).
+export function webProxyRedirect(rules, path) {
+  const pathname = new URL(path, 'http://web.invalid').pathname;
+  if (!rules.matcher.some((pattern) => matcherCovers(pattern, pathname))) return null;
+  if (!rules.protectedPrefixes.some((prefix) => pathname.startsWith(prefix))) return null;
+  const login = new URL(rules.loginPath, 'http://web.invalid');
+  login.searchParams.set(rules.nextParameter, pathname);
+  return `${login.pathname}${login.search}`;
 }
 
 export function expectedIngressRoutes(routes) {

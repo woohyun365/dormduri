@@ -9,8 +9,11 @@
 // API가 없으면 JSON 503, API stub이 있으면 forwarding header를 지우고 보내며 `/internal/`(대소문자 무관)은 닫는다. 끝에 접속
 // log 행에 원 client 주소·query string·referer가 없는지, error log(stderr)에 요청 문맥 줄이 없는지 본다.
 //
-// Web은 기본으로 stub(모든 경로 200, `X-Powered-By`를 붙임)이고, `--web-image=<로컬 image>`를 주면 그 Web image를
-// 운영 compose(infra/user-host/compose.yml)를 render한 Web environment 그대로 띄운다. node 내장 module만 쓴다(runtime gate에는 package 설치가 없다).
+// Web은 기본으로 stub(`X-Powered-By`를 붙임)이다. stub은 Web Proxy가 로그인 없는 요청을 로그인 화면으로 보내는 경로
+// (apps/web/src/proxy.ts에서 읽은 규칙, web-routes.mjs readWebProxyRedirect)에 실제 Web처럼 307을 내고 그 밖은 200이다.
+// `--web-image=<로컬 image>`를 주면 그 Web image를 운영 compose(infra/user-host/compose.yml)를 render한 Web environment 그대로
+// 띄운다. `--ingress-image=<로컬 image>`를 주면 ingress image를 build하지 않고 그 image를 쓴다(Web CD가 push 전에 방금 build한
+// 쌍으로 돌린다). node 내장 module만 쓴다(runtime gate에는 package 설치가 없다).
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -27,6 +30,7 @@ import {
 } from '../../tooling/scripts/artifacts/image-inventory.mjs';
 import { buildComposeArgs, loadComposeInventory } from '../../tooling/scripts/compose/profile.mjs';
 import { USER_HOST_RENDER_ENVIRONMENT, WEB_TRANSIT } from './compose-contract.mjs';
+import { readWebProxyRedirect } from './web-routes.mjs';
 
 const defaultRepoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 export const CANONICAL_HOST = 'dormduri.com';
@@ -84,6 +88,14 @@ const jsonComingSoon = () => ({
 export const LOG_PROBE_REFERER = 'https://referer.invalid/from?token=probe';
 // sameAs: Web이 그 경로와 같은 page를 내야 한다(stub Web은 받은 URI를 X-Stub-Uri로 돌려준다).
 const web = (sameAs) => ({ status: 200, web: true, ...(sameAs ? { sameAs } : {}) });
+// Web Proxy가 로그인 cookie 없는 요청을 로그인 화면으로 보내는 보호 화면: 307과 `/login?next=<요청 pathname>`(query는 넘기지
+// 않는다, Next.js는 같은 origin redirect를 상대 경로로 낸다). 이 기대값은 손으로 쓰고, ingress-responses.test.mjs가 proxy.ts에서
+// 읽은 규칙(web-routes.mjs webProxyRedirect)과 대조한다. 보호 경로가 늘거나 줄면 그 test가 이 표를 고치게 한다.
+export const loginRedirect = (path) => ({
+  status: 307,
+  webRedirect: true,
+  location: `/login?next=${encodeURIComponent(new URL(path, 'http://web.invalid').pathname)}`,
+});
 
 // 경로별 기대값. mode: serving(Web 응답), rate-limit(한 주소가 렌더 경로 요청 한도를 넘김), web-down(Web 무응답),
 // maintenance(점검 flag). 기대값은 원본 표(ingress-responses.json) 행과 ingress-responses.test.mjs가 대조한다.
@@ -110,20 +122,26 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/_next/static/a%3Fb',
   ].map((path) => ({ mode: 'serving', path, expect: { status: 400, notWeb: true } })),
   // Auth 화면. 직전 쌍의 ingress는 이 경로를 아직 '준비 중'으로 닫았으므로(PREVIOUS_COMING_SOON_SEGMENTS), 직전 쌍이 떠 있을 수
-  // 있는 외부 smoke만 그 응답(previousExpect)도 받는다(checkResponse).
+  // 있는 외부 smoke만 그 응답(previousExpect)도 받는다(checkResponse). 로그인 전 화면은 Web page다.
+  ...['/login', '/password-reset', '/signup'].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: web(),
+    previousExpect: previousComingSoon(),
+  })),
+  // 로그인 뒤 화면은 smoke가 로그인 cookie 없이 부르므로 Web Proxy가 로그인 화면으로 보낸다(셋째 승격 Web CD 외부 smoke가 이
+  // 다섯을 200으로 기대해 막혔다). query가 붙어도 `next`에는 pathname만 간다.
   ...[
     '/account',
     '/account/delete',
     '/account/devices',
     '/account/password',
-    '/login',
-    '/password-reset',
     '/reconsent',
-    '/signup',
+    '/account?x=1',
   ].map((path) => ({
     mode: 'serving',
     path,
-    expect: web(),
+    expect: loginRedirect(path),
     previousExpect: previousComingSoon(),
   })),
   // Auth 화면이 부르는 BFF(정확 경로와 기기 하나 끝내기의 접두). 실제 Web은 API 응답(인증 실패 등)을 넘기므로 stub에서만 본다.
@@ -423,7 +441,7 @@ function writeSelfSignedCertificate(directory) {
   if (result.status !== 0) throw new Error(`openssl failed: ${result.stderr}`);
 }
 
-function prepareHostDirectories() {
+function prepareHostDirectories(repoRoot) {
   const root = mkdtempSync(join(tmpdir(), 'dormduri-ingress-smoke-'));
   const directories = {
     root,
@@ -436,11 +454,33 @@ function prepareHostDirectories() {
   mkdirSync(join(directories.acme, '.well-known/acme-challenge'), { recursive: true });
   writeFileSync(join(directories.acme, '.well-known/acme-challenge/smoke-token'), 'smoke-acme\n');
   writeSelfSignedCertificate(directories.tls);
-  // stub Web: 모든 경로 200, 받은 URI를 X-Stub-Uri로 돌려주고 X-Powered-By를 붙인다. node라 private listener probe도 이
-  // container 안 fetch로 한다(운영 Web container와 같은 자리).
+  // stub Web: 받은 URI를 X-Stub-Uri로 돌려주고 X-Powered-By를 붙인다. 로그인 cookie 없는 요청이 Web Proxy의 보호 경로면
+  // proxy.ts에서 읽은 규칙(web-routes.mjs를 함께 mount)대로 307과 Location을 내고, 그 밖은 200 page다. node라 private listener
+  // probe도 이 container 안 fetch로 한다(운영 Web container와 같은 자리).
   writeFileSync(
     join(directories.stub, 'web.mjs'),
-    `import http from 'node:http';\nhttp.createServer((req, res) => {\n  res.setHeader('X-Powered-By', 'stub-web');\n  res.setHeader('X-Stub-Uri', req.url);\n  res.setHeader('Content-Type', 'text/html');\n  res.end('<!doctype html><title>${STUB_TITLE}</title>');\n}).listen(3000);\n`,
+    [
+      `import http from 'node:http';`,
+      `import { webProxyRedirect } from './web-routes.mjs';`,
+      `const rules = ${JSON.stringify(readWebProxyRedirect(repoRoot))};`,
+      `http.createServer((req, res) => {`,
+      `  res.setHeader('X-Powered-By', 'stub-web');`,
+      `  res.setHeader('X-Stub-Uri', req.url);`,
+      `  const location = req.headers.cookie ? null : webProxyRedirect(rules, req.url);`,
+      `  if (location) {`,
+      `    res.writeHead(307, { Location: location });`,
+      `    res.end();`,
+      `    return;`,
+      `  }`,
+      `  res.setHeader('Content-Type', 'text/html');`,
+      `  res.end('<!doctype html><title>${STUB_TITLE}</title>');`,
+      `}).listen(3000);`,
+      '',
+    ].join('\n'),
+  );
+  writeFileSync(
+    join(directories.stub, 'web-routes.mjs'),
+    readFileSync(resolve(repoRoot, 'infra/user-host/scripts/web-routes.mjs')),
   );
   // API stub: 받은 URI와 forwarding header를 돌려준다(빈 header는 nginx가 내보내지 않는다).
   writeFileSync(
@@ -461,6 +501,7 @@ function prepareHostDirectories() {
     'tls/fullchain.pem',
     'acme/.well-known/acme-challenge/smoke-token',
     'stub/web.mjs',
+    'stub/web-routes.mjs',
     'stub/api.conf',
   ]) {
     chmodSync(join(root, file), 0o644);
@@ -754,7 +795,9 @@ async function privateListenerChecks({ names, directories, nginxImage }) {
 }
 
 // 접속 log 행(OO-R1): client 주소는 IPv4 /24·IPv6 /48로 가린 값, 요청 경로에 query string 없음, referer 없음.
-export function checkAccessLog(text) {
+// queryRow: query가 붙은 요청(stub 전용 `/_next/image` case)도 행이 남는지 본다. 실제 Web image에서는 그 case를 보내지 않으므로
+// 끈다(log 형식은 Web과 무관하게 stub smoke가 본다).
+export function checkAccessLog(text, { queryRow = true } = {}) {
   const rows = text
     .split('\n')
     .map((line) => /^(\S+) - \[[^\]]+\] "(\S+) (\S+) (\S+)" (\d{3}) /u.exec(line))
@@ -767,7 +810,7 @@ export function checkAccessLog(text) {
     if (path.includes('?')) problems.push(`query string kept: ${line}`);
   }
   if (text.includes('referer.invalid')) problems.push('referer kept in the access log');
-  if (!rows.some(([, , , path]) => path === '/_next/image'))
+  if (queryRow && !rows.some(([, , , path]) => path === '/_next/image'))
     problems.push('the request with a query string has no row');
   for (const address of [WEB_TRANSIT.web, '203.0.113.9'])
     if (text.includes(address)) problems.push(`full address ${address} in the log`);
@@ -806,6 +849,7 @@ export function userHostWebEnvironment(repoRoot = defaultRepoRoot) {
 export async function runIngressSmoke({
   repoRoot = defaultRepoRoot,
   webImage,
+  ingressImage,
   keepImage = false,
 } = {}) {
   const inventory = loadImageInventory(repoRoot);
@@ -829,18 +873,21 @@ export async function runIngressSmoke({
     apiPeer: `dormduri-ingress-smoke-api-peer-${suffix}`,
     api: `dormduri-ingress-smoke-api-${suffix}`,
   };
-  const directories = prepareHostDirectories();
+  // 주어진 ingress image(Web CD가 push 전에 build한 것)는 build하지 않고 그대로 쓰며 끝나도 지우지 않는다.
+  if (ingressImage) names.image = ingressImage;
+  const directories = prepareHostDirectories(repoRoot);
   const rows = [];
   try {
-    docker([
-      'build',
-      '--quiet',
-      '--label',
-      LABEL,
-      '-t',
-      names.image,
-      resolve(repoRoot, 'infra/user-host/ingress'),
-    ]);
+    if (!ingressImage)
+      docker([
+        'build',
+        '--quiet',
+        '--label',
+        LABEL,
+        '-t',
+        names.image,
+        resolve(repoRoot, 'infra/user-host/ingress'),
+      ]);
     const mounts = [
       '-v',
       `${directories.tls}:/etc/dormduri-tls:ro`,
@@ -884,6 +931,8 @@ export async function runIngressSmoke({
       : [
           '-v',
           `${directories.stub}/web.mjs:/stub/web.mjs:ro`,
+          '-v',
+          `${directories.stub}/web-routes.mjs:/stub/web-routes.mjs:ro`,
           '--entrypoint',
           'node',
           nodeImage,
@@ -1002,7 +1051,7 @@ export async function runIngressSmoke({
       }
     }
     const ingressLog = docker(['logs', names.ingress]);
-    const log = checkAccessLog(ingressLog.stdout);
+    const log = checkAccessLog(ingressLog.stdout, { queryRow: !webImage });
     rows.push({
       mode: 'all',
       scheme: 'log',
@@ -1027,7 +1076,8 @@ export async function runIngressSmoke({
       allowFailure: true,
     });
     docker(['network', 'rm', names.network, names.apiNetwork], { allowFailure: true });
-    if (!keepImage) docker(['image', 'rm', '-f', names.image], { allowFailure: true });
+    if (!keepImage && !ingressImage)
+      docker(['image', 'rm', '-f', names.image], { allowFailure: true });
     rmSync(directories.root, { recursive: true, force: true });
   }
   return { webUpstream: webImage ? 'web-image' : 'stub', nginxBase: nginxImage, rows };
@@ -1066,7 +1116,10 @@ function isDirectExecution() {
 if (isDirectExecution()) {
   const option = (name) =>
     process.argv.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
-  const result = await runIngressSmoke({ webImage: option('web-image') });
+  const result = await runIngressSmoke({
+    webImage: option('web-image'),
+    ingressImage: option('ingress-image'),
+  });
   const outputPath = option('output')
     ? resolve(defaultRepoRoot, option('output'))
     : resolveArtifactPath(defaultRepoRoot, ['infra', 'user-host-ingress-smoke.json']);

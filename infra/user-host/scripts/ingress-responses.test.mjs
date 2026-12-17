@@ -11,6 +11,7 @@ import {
   PAGE_FILES,
   PAGE_TITLES,
   INGRESS_SMOKE_CASES,
+  loginRedirect,
   PREVIOUS_COMING_SOON_SEGMENTS,
   PRIVATE_LISTENER_SMOKE_CASES,
 } from './ingress-smoke.mjs';
@@ -26,7 +27,14 @@ import {
   rowPaths,
   screenOf,
 } from './ingress-responses.mjs';
-import { readWebRoutes } from './web-routes.mjs';
+import {
+  OPENED_PAGES,
+  parseWebProxyRedirect,
+  readWebProxyRedirect,
+  readWebRoutes,
+  webProxyRedirect,
+  WEB_PROXY_FILE,
+} from './web-routes.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const table = loadIngressResponses(repoRoot);
@@ -434,6 +442,8 @@ function publicCaseProblems(testCase, row) {
     actual === wanted ? [] : [`${label} ${JSON.stringify(actual)} != ${JSON.stringify(wanted)}`];
   if (expect.closed) return same('form', row.form, 'close');
   if (expect.web) return same('form', row.form, 'web');
+  // Web Proxy의 로그인 redirect: ingress는 Web으로 보내고(행 form web) 307은 Web이 낸다. 그 값은 아래 Web Proxy test가 본다.
+  if (expect.webRedirect) return same('form', row.form, 'web');
   if (expect.staticPage)
     return [
       ...same('form', row.form, 'page'),
@@ -760,4 +770,96 @@ test('the README path and response table is the table rendered, and its prose re
     ),
     'README states the common headers rule of the table',
   );
+});
+
+// Web Proxy(apps/web/src/proxy.ts)는 로그인 cookie 없는 요청을 보호 경로에서 로그인 화면으로 보낸다(307). smoke는 cookie 없이
+// 요청하므로, ingress가 Web으로 보내는 serving case(행 form web)는 proxy.ts에서 읽은 규칙이 redirect하면 그 Location의 307을,
+// 아니면 Web 응답을 기대해야 한다. 셋째 승격 Web CD 외부 smoke가 보호 화면 다섯을 Web 200으로 기대해 막혔다(stub Web은 모든 경로
+// 200이라 CI가 보지 못했다). 열린 page마다 그 기대의 serving case가 있어야 하므로 보호 경로가 늘거나 줄면 표를 함께 고친다.
+function webProxyCaseProblems(cases, rules) {
+  const problems = [];
+  for (const testCase of cases) {
+    if (testCase.mode !== 'serving' && testCase.mode !== 'rate-limit') continue;
+    if (rowById.get(classifyPublic(testCase))?.form !== 'web') continue;
+    const location = webProxyRedirect(rules, normalizeUri(testCase.path));
+    const label = `${testCase.mode} ${testCase.method ?? 'GET'} ${testCase.path}`;
+    if (location === null) {
+      if (testCase.expect.webRedirect)
+        problems.push(`${label}: expects a login redirect the Web Proxy does not make`);
+      continue;
+    }
+    if (
+      !testCase.expect.webRedirect ||
+      testCase.expect.status !== 307 ||
+      testCase.expect.location !== location
+    )
+      problems.push(`${label}: the Web Proxy answers 307 ${location} without a login cookie`);
+  }
+  for (const page of OPENED_PAGES) {
+    const location = webProxyRedirect(rules, page);
+    const covered = cases.some(
+      (testCase) =>
+        testCase.mode === 'serving' &&
+        testCase.path === page &&
+        testCase.scheme === undefined &&
+        testCase.host === undefined &&
+        (location === null ? testCase.expect.web : testCase.expect.location === location),
+    );
+    if (!covered)
+      problems.push(
+        `opened page ${page}: no serving case expecting ${location === null ? 'the Web page' : `307 ${location}`}`,
+      );
+  }
+  return problems;
+}
+
+test('every smoke case that reaches Web expects what the Web Proxy answers a request without a login cookie', () => {
+  const rules = readWebProxyRedirect(repoRoot);
+  assert.ok(rules.protectedPrefixes.includes('/account'), 'the protected prefixes are read');
+  assert.deepEqual(webProxyCaseProblems(INGRESS_SMOKE_CASES, rules), []);
+  // the smoke table's own rule (loginRedirect) and the source rule agree on a path with a query
+  assert.equal(loginRedirect('/account?x=1').location, webProxyRedirect(rules, '/account?x=1'));
+});
+
+test('a protected path added to or dropped from the Web Proxy fails the smoke table check', () => {
+  const rules = readWebProxyRedirect(repoRoot);
+  const dropped = {
+    ...rules,
+    protectedPrefixes: rules.protectedPrefixes.filter((p) => p !== '/reconsent'),
+  };
+  assert.ok(
+    webProxyCaseProblems(INGRESS_SMOKE_CASES, dropped).some((problem) =>
+      problem.includes('/reconsent'),
+    ),
+  );
+  const added = { ...rules, protectedPrefixes: [...rules.protectedPrefixes, '/signup'] };
+  assert.ok(
+    webProxyCaseProblems(INGRESS_SMOKE_CASES, added).some((problem) =>
+      problem.includes('/signup: the Web Proxy answers 307 /login?next=%2Fsignup'),
+    ),
+  );
+  // a matcher that no longer covers a protected screen means the Proxy does not run there
+  const unmatched = { ...rules, matcher: rules.matcher.filter((p) => p !== '/account/:path*') };
+  assert.ok(
+    webProxyCaseProblems(INGRESS_SMOKE_CASES, unmatched).some((problem) =>
+      problem.includes('/account/devices: expects a login redirect the Web Proxy does not make'),
+    ),
+  );
+});
+
+test('the Web Proxy reader stops when the login redirect changes its form', () => {
+  const source = readFileSync(resolve(repoRoot, WEB_PROXY_FILE), 'utf8');
+  assert.deepEqual(parseWebProxyRedirect(source), readWebProxyRedirect(repoRoot));
+  // next carrying the query, or another redirect target form, is a change the smoke expectations must follow
+  for (const changed of [
+    source.replace(
+      "loginUrl.searchParams.set('next', pathname);",
+      "loginUrl.searchParams.set('next', pathname + request.nextUrl.search);",
+    ),
+    source.replace("new URL('/login', request.url)", 'new URL(LOGIN_PATH, request.url)'),
+    source.replace('if (isProtectedRoute && !hasAuthTransport) {', 'if (isProtectedRoute) {'),
+  ]) {
+    assert.notEqual(changed, source);
+    assert.throws(() => parseWebProxyRedirect(changed), /login redirect is not in the form/u);
+  }
 });
