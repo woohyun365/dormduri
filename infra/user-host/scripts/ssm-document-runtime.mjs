@@ -402,6 +402,8 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
   beforeRollout('outbox-rows-stop-before-rollout', 'outbox', ALL_STEPS),
   beforeRollout('migrate-failure-stops-before-rollout', 'migrate', 'migrate'),
   beforeRollout('reference-failure-stops-before-rollout', 'reference', 'migrate,reference'),
+  beforeRollout('reference-probe-failure-stops-before-rollout', 'reference', 'migrate'),
+  beforeRollout('legacy-migrate-image-skips-reference', 'grant', 'migrate,grant'),
   beforeRollout('grant-failure-stops-before-rollout', 'grant', 'migrate,reference,grant'),
   beforeRollout('smoke-failure-stops-before-rollout', 'smoke', 'migrate,reference,grant,smoke'),
   beforeRollout('secret-invalid-stops-before-migrate', 'secret-invalid', 'none'),

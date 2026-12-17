@@ -356,6 +356,12 @@ test('the API document guards the web record, fetches secrets only through a pip
   assert.match(api.body, /^migration_secret=\/dormduri\/production\/api\/migration$/mu);
   const migrate = functionBody(api.body, 'run_migrate');
   assert.match(migrate, /for step in migrate reference grant smoke outbox; do/u);
+  // A migrate image built before the reference step has no SQL: the probe's exit 42 skips the step, any other failure aborts it.
+  assert.match(
+    migrate,
+    /--entrypoint sh migrate -c \\\n\s+'test -f \/app\/reference-seed\/reference-seed\.sql \|\| exit 42' \|\| rc=\$\?/u,
+  );
+  assert.match(migrate, /\[ "\$\{rc\}" = 0 \] \|\| abort reference/u);
   assert.match(migrate, /run_compose --profile migrate run --rm --no-deps migrate "\$\{step\}"/u);
   const rollout = functionBody(api.body, 'rollout_record');
   const stop = rollout.indexOf('run_compose stop api');

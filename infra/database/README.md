@@ -230,9 +230,14 @@ MIGRATION_DATABASE_URL='postgresql://...' sh infra/database/apply-reference-seed
 - `apply-reference-seed.sh`는 migration credential(`dormduri_migrator`, 표 소유자 `migration_owner`)로 psql
   `--single-transaction`에서 적용한다. TLS는 다른 script와 같은 형식 C다. runtime role(`app_runtime` 등)로는 돌리지 않는다.
 - 모든 문은 reference code·`referenceKey`로 upsert하고, reference에서 빠진 생활관·단과대·`REFERENCE` term은 지우지 않고
-  비활성으로 둔다. 운영자가 더한 `OPERATIONS` term은 건드리지 않는다. advisory lock으로 로컬 seed와 동시 실행을 막는다.
+  비활성으로 둔다. 운영자가 더한 `OPERATIONS` term은 비활성화하지 않는다. 다만 `referenceKey`가 없는 행이 manifest 항목과
+  정규화 term·category·matchMode·surface가 같으면 그 행을 `REFERENCE`로 넘겨받는다(옛 seed 행 정리). advisory lock으로 로컬
+  seed와 동시 실행을 막는다.
 - 개발·test seed(`apps/api/prisma/seed.js`의 시즌·사용자·FAQ·법적 문서 판, fixture)는 싣지 않는다. 운영 법적 문서 판은
   백오피스 가져오기·승인으로만 생긴다([Legal basis](../../docs/policies/legal-basis.md)).
+- 옛 묶음을 `deploy`로 다시 올리면 그 image의 reference SQL이 다시 적용된다(그 묶음 catalog에 없는 code는 비활성). 뒤 단계에서
+  멈춰도 이 단계의 commit은 남으므로 지금 묶음을 다시 `deploy`해 맞춘다. 이 단계 전에 build한 migrate image에는 SQL이 없어
+  deploy document가 확인한 뒤 건너뛰고 `MIGRATE step=reference skipped image-without-reference-data`를 남긴다.
 - 운영 one-off는 API 배포 document의 `reference` 단계다. rollback은 이 단계를 다시 돌지 않으며 이미 넣은 reference 행을 되돌리지
   않는다(지운 code는 비활성 행으로 남아 이전 image도 읽을 수 있다).
 

@@ -157,7 +157,7 @@ abort() {
   fail "$1"
 }
 run_migrate() {
-  local step key
+  local step key rc
   migrate_dir=$(mktemp -d "${base}/secrets/migrate.XXXXXX")
   rm -f "${api_state}/.fetch-failed"
   secret_json "${migration_secret}" \
@@ -171,6 +171,17 @@ run_migrate() {
   migrate_started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   say "MIGRATE started=${migrate_started}"
   for step in migrate reference grant smoke outbox; do
+    # reference 단계 전 묶음의 migrate image에는 SQL과 entrypoint reference가 없다: exit 42면 건너뛴다(옛 묶음 deploy 호환).
+    if [ "${step}" = reference ]; then
+      rc=0
+      run_compose --profile migrate run --rm --no-deps --entrypoint sh migrate -c \
+        'test -f /app/reference-seed/reference-seed.sql || exit 42' || rc=$?
+      if [ "${rc}" = 42 ]; then
+        say "MIGRATE step=reference skipped image-without-reference-data"
+        continue
+      fi
+      [ "${rc}" = 0 ] || abort reference
+    fi
     run_compose --profile migrate run --rm --no-deps migrate "${step}" || abort "${step}"
     say "MIGRATE step=${step} ok"
   done

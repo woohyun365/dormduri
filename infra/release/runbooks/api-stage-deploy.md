@@ -128,7 +128,7 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 ([DB operator scripts](../../database/README.md#reference-data)). 가입은 활성 단과대가 없으면 모두 `signupCollegeUnavailable`로
 거절되므로, 빈 production DB에는 이 단계를 지난 `deploy`가 Auth를 열기 전과 합성 계정 `create`
 ([합성 계정](./components/auth/synthetic-accounts.md)) 전에 한 번 성공해야 한다. 성공한 `deploy`의 host 출력에
-`MIGRATE step=reference ok`가 있다. 그 뒤 Owner가 사람 조회 user(`app_readonly`)로 읽기만 해서 본다(식별자·연결 문자열은 적지 않음).
+`MIGRATE step=reference ok`가 있다. (`reference` 단계 전에 build한 묶음은 `MIGRATE step=reference skipped image-without-reference-data`이고 data를 바꾸지 않는다.) 그 뒤 Owner가 자기 사람 조회 user(`dormduri_ro_<별칭>`)로 읽기만 해서 본다(식별자·연결 문자열은 적지 않음).
 
 ```sql
 BEGIN READ ONLY;
@@ -140,8 +140,9 @@ SELECT count(*) AS reference_terms FROM "ModerationTerm" WHERE source = 'REFEREN
 ROLLBACK;
 ```
 
-기대값은 배포한 commit에서 `node apps/api/prisma/seeds/reference/export-sql.js --out <임시 파일>`이 출력하는 요약(캠퍼스 3,
-단과대 수는 `packages/profile/contract` catalog의 수)과 같다. `rollback`은 이 단계를 돌지 않고 이미 넣은 행을 되돌리지 않는다.
+기대값은 배포한 commit에서 `node apps/api/prisma/seeds/reference/export-sql.js --out <임시 파일>`이 출력하는 요약과 같다. 캠퍼스는 3,
+단과대 수와 활성 수는 `colleges`(`packages/profile/contract` catalog의 수), 활성 생활관은 `dormitories`, 활성 `REFERENCE` term은
+`moderationTerms - deactivatedModerationTerms`다(manifest 항목이 모두 활성인 지금 기준). `rollback`은 이 단계를 돌지 않고 이미 넣은 행을 되돌리지 않는다.
 
 ## 대기 실행
 
@@ -177,11 +178,11 @@ Dispatch는 build와 attestation 생성을 하지 않고, 세 digest의 attestat
 입력과 같을 때만 진행한다(대조 범위는
 `deploy-api-*` Release의 최근 100개. Web Release는 세지 않는다).
 
-| `action`      | 넣는 묶음                                                          | 결과                                                                                                                                                                                                                                                                                                                                               |
-| ------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rollback`    | 가장 최근 `deploy-api-*` deploy·rollback Release의 `previous_safe` | migrate 단계 없이 그 묶음으로 되돌린다. secret은 지금 값을 다시 꺼내 새 release로 설치한다. host와 기록 모두 직전 묶음을 비운다                                                                                                                                                                                                                    |
-| `deploy`      | 기록이 있는 아무 묶음                                              | 그 묶음을 다시 올린다. migrate one-off도 다시 돈다(적용할 migration이 없으면 그대로 통과). 지금 묶음과 다르면 지금 묶음이 새 `previous_safe`가 된다. 그 묶음 뒤에 schema를 바꾼 migration이 있으면 옛 grant 표가 새 relation·column을 덮지 못해 `grant`에서 멈춘다(한 transaction이라 권한은 그대로, 이전 API가 계속 돈다). 그때는 forward-fix한다 |
-| `maintenance` | 기록이 있는 묶음(보통 지금 묶음)                                   | API container를 내린다. Ingress private listener는 JSON 503이고 `/privacy`·`/terms`는 Web의 마지막 성공본을 낸다(없으면 '<문서 이름>을 지금 표시할 수 없습니다'). 끝내려면 지금 묶음을 `deploy`로 다시 올린다                                                                                                                                      |
+| `action`      | 넣는 묶음                                                          | 결과                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rollback`    | 가장 최근 `deploy-api-*` deploy·rollback Release의 `previous_safe` | migrate 단계 없이 그 묶음으로 되돌린다. secret은 지금 값을 다시 꺼내 새 release로 설치한다. host와 기록 모두 직전 묶음을 비운다                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `deploy`      | 기록이 있는 아무 묶음                                              | 그 묶음을 다시 올린다. migrate one-off도 다시 돈다(적용할 migration이 없으면 그대로 통과). `reference`는 그 묶음 image의 reference data를 다시 적용하고(그 묶음 catalog에 없는 행은 비활성), 뒤 단계에서 멈춰도 이미 적용한 행은 남으므로 지금 묶음을 다시 `deploy`해 맞춘다. `reference` 단계 전에 build한 묶음은 이 단계를 건너뛴다. 지금 묶음과 다르면 지금 묶음이 새 `previous_safe`가 된다. 그 묶음 뒤에 schema를 바꾼 migration이 있으면 옛 grant 표가 새 relation·column을 덮지 못해 `grant`에서 멈춘다(한 transaction이라 권한은 그대로, 이전 API가 계속 돈다). 그때는 forward-fix한다 |
+| `maintenance` | 기록이 있는 묶음(보통 지금 묶음)                                   | API container를 내린다. Ingress private listener는 JSON 503이고 `/privacy`·`/terms`는 Web의 마지막 성공본을 낸다(없으면 '<문서 이름>을 지금 표시할 수 없습니다'). 끝내려면 지금 묶음을 `deploy`로 다시 올린다                                                                                                                                                                                                                                                                                                                                                                                  |
 
 Web이 점검 mode인 동안 `maintenance`를 보내면 host는 API를 내리지만, 외부 smoke(serving)가 Web 점검 화면(503)에서 실패해 run이
 실패로 끝나고 단계 기록이 남지 않는다. 그때는 host `RESULT=succeeded action=maintenance` 줄을 단계 이슈 댓글로 옮기고, Web 점검을
