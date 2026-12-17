@@ -27,7 +27,7 @@
 
 1. `dev` → `main` 승격 PR을 merge한다(승격 직전 확인은 [단계 배포](./production-release-readiness.md#단계-배포)). 상위 배포
    workflow가 `api-cd` → `backoffice-cd` → `web-cd` 순서로 부른다([상위 배포 workflow](./production-release-readiness.md#상위-배포-workflow)).
-2. `api-cd`(migrate·grant·role smoke) → `backoffice-cd` 순서로 승인한다. 둘 다 각 runbook의 성공 확인까지 본다.
+2. `api-cd`(migrate·reference data·grant·role smoke) → `backoffice-cd` 순서로 승인한다. 둘 다 각 runbook의 성공 확인까지 본다.
 3. 백오피스에서 문서마다 첫 게시를 올린다([법적 문서 게시 runbook의 첫 게시](../../../docs/runbooks/legal-publication.md#첫-게시)).
    처리방침은 이전 판 기록(적용 2026-06-22~2026-11-19)을 먼저 승인하고 지금 판(시행일 2026-11-20)을 승인한다. 나머지 셋은
    2026-06-22 판 하나다.

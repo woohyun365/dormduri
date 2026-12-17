@@ -92,14 +92,14 @@ Release 순서와 실패 처리는 [Database operator scripts](../../../infra/da
 
 - 판정: Ask
 - 상태: validated
-- 고른 선택지: CD 단계는 migrate → grant 적용 → LOGIN user별 smoke → rollout이다. 어느 단계든 실패하면 rollout하지 않고 멈추며
+- 고른 선택지: CD 단계는 migrate → reference data → grant 적용 → LOGIN user별 smoke → rollout이다. 어느 단계든 실패하면 rollout하지 않고 멈추며
   사람이 원인을 보고 다음 migration으로 고친다(forward-fix). 자동 복원은 없다. 데이터가 망가졌을 때만 migrate 시작 시각으로
   PITR한다. 규칙은 [Database operator scripts](../../../infra/database/README.md#release-order) 실패 처리다
 - 근거: 실패해도 이전 container가 계속 돌아 사용자 영향이 없다. RDS 복원은 새 instance·새 endpoint라 secret·security group을
   바꿔야 하고 CD에 RDS 생성 권한이 필요하다. 14일 PITR이 있어 release마다 snapshot을 따로 남기지 않는다
 - 기각한 대안: schema 변경 release마다 직전 manual snapshot(PITR과 겹치고 snapshot 비용·삭제 관리가 늚), 자동 복원
 - 재검토 조건: 사용자 release 뒤 무중단 목표가 생겨 rollout 실패 시간을 줄여야 할 때
-- 출처: #237, Owner 확인 2026-11-04
+- 출처: #237, Owner 확인 2026-11-04, #820(reference data 단계, Owner 확인 2026-12-17)
 - pack 결정: [db.migration.rollback-path](../../development/agent-workflows/domain/swe-web/db.md#dbmigrationrollback-path)
 
 ## integrity-retention-lifecycle

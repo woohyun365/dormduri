@@ -84,8 +84,20 @@ describe('reference seed scripts', () => {
       client.query.mock.calls.some(
         ([sql]) =>
           typeof sql === 'string' &&
-          sql.includes(`source = 'REFERENCE'::"ModerationTermSource" OR "referenceKey" IS NULL`) &&
-          sql.includes('"normalizedTerm" = $3'),
+          sql.includes('UPDATE "ModerationTerm"') &&
+          sql.includes(`WHERE source = 'REFERENCE'::"ModerationTermSource"`) &&
+          sql.includes('"normalizedTerm" = $3') &&
+          !sql.includes('"referenceKey" IS NULL'),
+      ),
+    ).toBe(true);
+    // 운영자 term이 같은 항목을 가지면 넣지 않는다(community-safety.md OPERATIONS 행 보존).
+    expect(
+      client.query.mock.calls.some(
+        ([sql]) =>
+          typeof sql === 'string' &&
+          sql.includes('INSERT INTO "ModerationTerm"') &&
+          sql.includes('WHERE NOT EXISTS') &&
+          sql.includes(`source = 'OPERATIONS'::"ModerationTermSource"`),
       ),
     ).toBe(true);
     expect(

@@ -53,6 +53,14 @@ case "${sub}" in
     for file in MIGRATION_DATABASE_URL DATABASE_URL RETENTION_WORKER_DATABASE_URL RETENTION_DISCLOSURE_DATABASE_URL; do
       [ "$(stat -c '%u:%a' "${MIGRATE_SECRET_DIR:-/nonexistent}/${file}" 2>/dev/null)" = 10001:400 ] || exit 3
     done
+    # --entrypoint는 reference SQL 확인이다: LEGACY_MIGRATE는 SQL 없는 옛 image(exit 42), BAD_PROBE는 확인 실패.
+    case " $* " in
+      *" --entrypoint "*)
+        [ -z "${BAD_PROBE:-}" ] || exit 1
+        [ -z "${LEGACY_MIGRATE:-}" ] || exit 42
+        exit 0
+        ;;
+    esac
     echo "${step}" >>/tmp/steps.log
     [ "${BAD_STEP:-}" != "${step}" ]
     ;;

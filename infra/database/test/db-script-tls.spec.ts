@@ -215,7 +215,7 @@ describe('migrate image entrypoint TLS 강제 (D-AB5)', () => {
   });
 
   it('TLS 인자가 없거나 Prisma가 검증하지 않는 형식의 migration URL은 어느 단계도 client를 부르지 않고 64로 끝난다', () => {
-    for (const step of ['migrate', 'grant', 'smoke', 'outbox', 'restore-drill']) {
+    for (const step of ['migrate', 'reference', 'grant', 'smoke', 'outbox', 'restore-drill']) {
       for (const url of [
         local('dormduri_migrator'),
         `${local('dormduri_migrator')}?schema=public`,
@@ -229,6 +229,58 @@ describe('migrate image entrypoint TLS 강제 (D-AB5)', () => {
         expect(result.output).not.toContain('pw@');
       }
     }
+  });
+
+  it('reference 단계는 형식 B migration URL로 verify-full psql을 한 번 부르고, image의 SQL 파일이 없으면 client를 부르지 않는다', () => {
+    const seedDirectory = mkdtempSync(join(tmpdir(), 'reference-seed-'));
+    try {
+      const seedSql = join(seedDirectory, 'reference-seed.sql');
+      writeFileSync(seedSql, 'SELECT 1;\n');
+      const result = runEntrypoint(
+        'reference',
+        { MIGRATION_DATABASE_URL: PRISMA_FORM_B },
+        { MIGRATE_REFERENCE_SEED_SQL: seedSql },
+      );
+      expect(result.status, result.output).toBe(0);
+      expect(result.calls).toEqual([
+        `url=postgresql://dormduri_migrator:pw@${HOST} mode=verify-full root=${ROOT_CA}`,
+      ]);
+      expect(result.output).toContain('reference seed applied');
+      expect(result.output).not.toContain('pw@');
+
+      const missing = runEntrypoint(
+        'reference',
+        { MIGRATION_DATABASE_URL: PRISMA_FORM_B },
+        { MIGRATE_REFERENCE_SEED_SQL: join(seedDirectory, 'missing.sql') },
+      );
+      expect(missing.status, missing.output).toBe(66);
+      expect(missing.calls).toEqual([]);
+    } finally {
+      rmSync(seedDirectory, { recursive: true, force: true });
+    }
+  });
+
+  // COPY --chmod는 새로 만드는 디렉터리에도 같은 mode를 줘서(0444면 non-root 10001이 들어가지 못함) 디렉터리를 RUN에서 먼저
+  // 0755로 만든다. image의 SQL 자리는 entrypoint 기본값과 같아야 한다.
+  it('migrate image는 build 때 만든 reference seed SQL을 entrypoint 기본 자리에 non-root가 읽게 싣는다', () => {
+    const dockerfile = readFileSync(join(repoRoot, 'apps/api/docker/Dockerfile'), 'utf8');
+    const entrypoint = readFileSync(
+      join(repoRoot, 'apps/api/docker/migrate-entrypoint.sh'),
+      'utf8',
+    );
+    const migrateStage = dockerfile.slice(dockerfile.indexOf('FROM base AS migrate\n'));
+    const sqlPath = '/app/reference-seed/reference-seed.sql';
+
+    expect(dockerfile).toMatch(
+      /^FROM build AS reference-seed\nRUN node apps\/api\/prisma\/seeds\/reference\/export-sql\.js --out \/workspace\/reference-seed\.sql$/mu,
+    );
+    const mkdir = migrateStage.search(/install -d -m 0755 [^\n]*\/app\/reference-seed(?:\s|$)/u);
+    const copy = migrateStage.indexOf(
+      `COPY --from=reference-seed --chown=root:root --chmod=0444 /workspace/reference-seed.sql ${sqlPath}\n`,
+    );
+    expect(mkdir).toBeGreaterThan(0);
+    expect(copy).toBeGreaterThan(mkdir);
+    expect(entrypoint).toContain(`reference_seed_sql="\${MIGRATE_REFERENCE_SEED_SQL:-${sqlPath}}"`);
   });
 
   it('role smoke는 runtime URL 셋도 검증 형식이어야 한다', () => {

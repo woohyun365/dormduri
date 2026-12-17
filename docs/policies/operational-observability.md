@@ -104,7 +104,8 @@ Transaction·span 이름은 route template이고 4xx 응답은 오류로 보내�
 
 - Stress test의 기본 허용 target은 local과 staging이다.
 - Production stress는 명시적 운영 승인과 explicit environment guard가 있을 때만 가능하다.
-- Production DB seed, fixture reset과 destructive cleanup은 금지한다.
+- Production DB에 개발·test seed와 fixture를 넣거나 reset하는 일, destructive cleanup은 금지한다. 운영 reference data(캠퍼스·생활관·
+  단과대·moderation term)는 API 배포의 migrate image `reference` 단계만 적용한다([DB operator scripts](../../infra/database/README.md#reference-data)).
 - Threshold 실패는 release evidence에서 숨기지 않으며 blocker 또는 owner가 지정된 follow-up으로 분류한다.
 - Dashboard, alert, retention과 target별 검증 목록은 release readiness에서 관리하고 이 정책에 고정하지 않는다.
 
@@ -119,3 +120,4 @@ Transaction·span 이름은 route template이고 4xx 응답은 오류로 보내�
 | 2026-11-08 | Ingress 접속 log의 운영 관측 저장소 필드와 host json-file의 예외 범위를 `OO-R1`로 정했다.                | #759 / #869               |
 | 2026-11-10 | Ingress가 referer를 남기지 않게 바꾸면서 옛 형식 rollback 동안의 referer를 host json-file 예외에 더했다. | #759 / #886               |
 | 2026-12-11 | Auth 여정 집계 `OO-R2`, browser 표본 span `OO-R3`, 서버 SDK `OO-R4`와 Sentry 보존 30일을 정했다.         | #289                      |
+| 2026-12-17 | 운영 DB 금지 대상을 개발·test seed·fixture로 좁히고 reference data는 배포 `reference` 단계가 맡는다.     | #820                      |

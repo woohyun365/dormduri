@@ -1,6 +1,6 @@
 # Database operator scripts
 
-`infra/database`는 API container startup 밖에서 실행하는 role bootstrap, migration, role grant, credential smoke
+`infra/database`는 API container startup 밖에서 실행하는 role bootstrap, migration, reference data, role grant, credential smoke
 **operator script**와 그 입력 계약을 소유한다. 실제 release 순서, 승인, backup·restore evidence는
 `infra/release/runbooks/`·`infra/database/runbooks/`가 소유하며 API image와 user host Compose(`infra/user-host/`)는 migration이나 role grant를 자동
 실행하지 않는다.
@@ -22,7 +22,7 @@ LOGIN user는 group 권한을 상속하고(INHERIT) 다른 app group의 member�
 
 | Group role(NOLOGIN)    | LOGIN user                                                               | 쓰는 곳                                             | Env key                             | CONNECTION LIMIT |
 | ---------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- | ----------------------------------- | ---------------- |
-| `migration_owner`      | `dormduri_migrator`(`SET role = migration_owner`)                        | migration·grant·smoke one-off                       | `MIGRATION_DATABASE_URL`            | 3                |
+| `migration_owner`      | `dormduri_migrator`(`SET role = migration_owner`)                        | migration·reference data·grant·smoke one-off        | `MIGRATION_DATABASE_URL`            | 3                |
 | `app_runtime`          | `dormduri_api`                                                           | 사용자 API                                          | `DATABASE_URL`                      | 16               |
 | `retention_worker`     | `dormduri_retention_worker`                                              | 사용자 API의 정리·파기·계정 삭제                    | `RETENTION_WORKER_DATABASE_URL`     | 8                |
 | `retention_disclosure` | `dormduri_api_disclosure`(사용자 API), 백오피스용 user는 백오피스가 더함 | RRPD 제한 열람                                      | `RETENTION_DISCLOSURE_DATABASE_URL` | 4                |
@@ -113,7 +113,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 ## Release order
 
 0. RDS를 만든 뒤 한 번(그리고 role을 더할 때마다) master user로 role을 bootstrap한다. 관리 role(grant 표의 role)을 더한
-   commit은 처음 승격하기 전에 bootstrap을 다시 실행해야 한다. 그 role이 없으면 3의 grant가
+   commit은 처음 승격하기 전에 bootstrap을 다시 실행해야 한다. 그 role이 없으면 4의 grant가
    `role … does not exist (run bootstrap-roles.sql first)`로 아무 권한도 바꾸지 않고 멈추고 rollout도 하지 않는다. 그 전에 parameter group의
    `shared_preload_libraries`에 `pgaudit`를 두고 reboot한 뒤 `CREATE EXTENSION pgaudit`를 실행한다.
 
@@ -133,13 +133,21 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
    MIGRATION_DATABASE_URL='postgresql://...' pnpm api:db:deploy:migrate
    ```
 
-3. 같은 migration credential로 grant 표를 적용한다.
+3. 같은 migration credential로 제품 reference data(캠퍼스·생활관·단과대·moderation term)를 적용한다. 가입이 활성 단과대를
+   찾으므로(`signupCollegeUnavailable`) 빈 DB에 Auth를 열기 전에 반드시 지나야 한다. 아래 "Reference data"를 본다.
+
+   ```bash
+   node apps/api/prisma/seeds/reference/export-sql.js --out <reference-seed.sql>
+   MIGRATION_DATABASE_URL='postgresql://...' sh infra/database/apply-reference-seed.sh --file <reference-seed.sql>
+   ```
+
+4. 같은 migration credential로 grant 표를 적용한다.
 
    ```bash
    MIGRATION_DATABASE_URL='postgresql://...' pnpm api:db:deploy:role-grants
    ```
 
-4. LOGIN user별 credential boundary를 smoke하고, auth mail outbox에 행이 하나도 없는지 본다(읽기 전용). 가입·비밀번호
+5. LOGIN user별 credential boundary를 smoke하고, auth mail outbox에 행이 하나도 없는지 본다(읽기 전용). 가입·비밀번호
    재설정이 닫혀 있고 SES 발신 credential이 없는 단계라 행이 있으면 안 된다. 발신 credential이 없는 dispatcher는 행을
    `FAILED`·`UNKNOWN`으로 끝내므로 상태와 관계없이 센다.
 
@@ -152,14 +160,14 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
    MIGRATION_DATABASE_URL='postgresql://...' sh infra/database/check-auth-mail-outbox-empty.sh
    ```
 
-5. API/nginx를 rollout한다. 옛 API container를 멈춘 뒤 새 container를 시작해 정리 작업·outbox dispatcher가 두
+6. API/nginx를 rollout한다. 옛 API container를 멈춘 뒤 새 container를 시작해 정리 작업·outbox dispatcher가 두
    container에서 겹쳐 돌지 않게 한다.
-6. `/health/ready`를 확인한다.
-7. CloudWatch `DatabaseConnections`, `CPUUtilization`, `FreeableMemory`, `ReadIOPS`, `WriteIOPS`, `DiskQueueDepth`,
+7. `/health/ready`를 확인한다.
+8. CloudWatch `DatabaseConnections`, `CPUUtilization`, `FreeableMemory`, `ReadIOPS`, `WriteIOPS`, `DiskQueueDepth`,
    `FreeStorageSpace`를 확인한다.
 
-운영 user host에서는 2~6을 API 배포 SSM document(`dormduri-api-deploy`, 본문 `infra/user-host/api/ssm/deploy-api.sh`)가
-한 번에 실행한다. migrate image의 one-off 넷(`migrate` → `grant` → `smoke` → `outbox`,
+운영 user host에서는 2~7을 API 배포 SSM document(`dormduri-api-deploy`, 본문 `infra/user-host/api/ssm/deploy-api.sh`)가
+한 번에 실행한다. migrate image의 one-off 다섯(`migrate` → `reference` → `grant` → `smoke` → `outbox`,
 `apps/api/docker/migrate-entrypoint.sh`)이 모두 통과해야 옛 API container를 멈추고 새 container를 시작한다. 새
 container가 readiness나 host 안 smoke(ingress private listener를 거친 공개 열람 응답)를 통과하지 못하면 직전 release로
 되돌리고, 직전 release가 없으면 API를 내린 채 끝낸다. 2의 시작 시각은 root 전용 host log
@@ -167,11 +175,13 @@ container가 readiness나 host 안 smoke(ingress private listener를 거친 공�
 
 실패 처리:
 
-- 2~4 어느 단계든 실패하면(outbox 확인 포함) rollout하지 않고 이전 container가 계속 돈다. 자동 복원은 없다. 사람이 원인을 본다.
+- 2~5 어느 단계든 실패하면(outbox 확인 포함) rollout하지 않고 이전 container가 계속 돈다. 자동 복원은 없다. 사람이 원인을 본다.
 - migration 실패: `_prisma_migrations`의 실패 행과 log, 부분 적용 여부를 확인한다(Prisma가 migration마다
   transaction으로 감싸는지 공식 문서 근거가 없어 부분 적용을 가정한다). 손으로 되돌렸으면
   `prisma migrate resolve --rolled-back`, 손으로 끝냈으면 `--applied`를 실행하고 고친 migration으로 다시 배포한다
   (forward-fix). 데이터가 망가졌을 때만 2의 시각으로 PITR한다.
+- reference data 실패: 한 transaction이라 실패하면 아무 행도 바뀌지 않는다. 원인(대개 같은 commit의 migration과 seed SQL의
+  불일치)을 고쳐 다시 배포한다. 적용된 뒤 다시 돌려도 같은 행이 된다.
 - grant·smoke 실패: SQL이나 표를 고쳐 같은 run을 다시 돌린다. grant 적용은 한 transaction이라 실패하면 아무 권한도
   바뀌지 않는다.
 - 사용자 release 선언 전에는 이전 image가 새 schema에서 깨질 수 있음을 받아들인다. 선언 뒤에는 expand-contract가
@@ -201,7 +211,35 @@ pnpm api:db:deploy:migrate
 
 - 내부적으로 `MIGRATION_DATABASE_URL`을 Prisma CLI의 `DIRECT_URL`과 `DATABASE_URL`로 주입한다.
 - `packages/database`에서 `prisma migrate deploy --schema prisma/schema.prisma`만 실행한다.
-- Production deploy path에서 `prisma db push`, development migration, seed를 실행하지 않는다.
+- Production deploy path에서 `prisma db push`, development migration, 개발·test seed(`apps/api/prisma/seed.js`·fixture)를
+  실행하지 않는다. 운영 reference data는 아래 "Reference data"의 `reference` 단계만 적용한다.
+
+### Reference data
+
+```bash
+node apps/api/prisma/seeds/reference/export-sql.js --out <reference-seed.sql>
+MIGRATION_DATABASE_URL='postgresql://...' sh infra/database/apply-reference-seed.sh --file <reference-seed.sql>
+```
+
+- 대상 표: `CampusMaster`·`Dormitory`·`CollegeMaster`·`ModerationTerm`(`REFERENCE` 행). 값과 SQL의 원천은 로컬 seed와 같은
+  `apps/api/prisma/seeds/reference/`이고 단과대는 `packages/profile/contract` catalog다(책임과 의미는
+  [Product reference data seeding](../../apps/api/prisma/seeds/reference/README.md)). 저장소에는 SQL을 두지 않는다.
+- `export-sql.js`는 seed 함수를 기록용 client로 돌려 query와 값을 `PREPARE`·`EXECUTE` 문으로 옮긴다. API Dockerfile의
+  `reference-seed` stage가 build 때 만들어 migrate image의 `/app/reference-seed/reference-seed.sql`에 싣는다. 같은 commit의
+  migration과 한 image에 있으므로 schema와 seed가 어긋나지 않는다.
+- `apply-reference-seed.sh`는 migration credential(`dormduri_migrator`, 표 소유자 `migration_owner`)로 psql
+  `--single-transaction`에서 적용한다. TLS는 다른 script와 같은 형식 C다. runtime role(`app_runtime` 등)로는 돌리지 않는다.
+- 모든 문은 reference code·`referenceKey`로 upsert하고, reference에서 빠진 생활관·단과대·`REFERENCE` term은 지우지 않고
+  비활성으로 둔다. 운영자가 더한 `OPERATIONS` term은 바꾸지 않고, 그 term이 manifest 항목과 정규화 term·category·matchMode·
+  surface가 같으면 그 항목을 넣지 않는다([Community safety](../../docs/policies/community-safety.md)). advisory lock으로 로컬 seed와
+  동시 실행을 막는다.
+- 개발·test seed(`apps/api/prisma/seed.js`의 시즌·사용자·FAQ·법적 문서 판, fixture)는 싣지 않는다. 운영 법적 문서 판은
+  백오피스 가져오기·승인으로만 생긴다([Legal basis](../../docs/policies/legal-basis.md)).
+- 옛 묶음을 `deploy`로 다시 올리면 그 image의 reference SQL이 다시 적용된다(그 묶음 catalog에 없는 code는 비활성). 뒤 단계에서
+  멈춰도 이 단계의 commit은 남으므로 지금 묶음을 다시 `deploy`해 맞춘다. 이 단계 전에 build한 migrate image에는 SQL이 없어
+  deploy document가 확인한 뒤 건너뛰고 `MIGRATE step=reference skipped image-without-reference-data`를 남긴다.
+- 운영 one-off는 API 배포 document의 `reference` 단계다. rollback은 이 단계를 다시 돌지 않으며 이미 넣은 reference 행을 되돌리지
+  않는다(지운 code는 비활성 행으로 남아 이전 image도 읽을 수 있다).
 
 ### Role grant apply
 
@@ -403,5 +441,6 @@ git diff --check
 
 `database-role-grants.integration.spec.ts`는 일회용 PostgreSQL에서 bootstrap → `dormduri_migrator`의
 `migrate deploy` → grant → LOGIN user별 smoke를 production 순서로 한 번 돌리고, 표 밖 권한·표에 없는 table·
-분류되지 않은 열이 실패하는지 본다. API integration 전체도 role마다 다른 LOGIN user로 접속하는 mode에서 돈다
+분류되지 않은 열이 실패하는지 본다. 마지막 case는 build 때 만드는 reference seed SQL을 migrator로 두 번 적용해 행 수가 그대로이고
+runtime role이 활성 단과대를 읽는지 본다. API integration 전체도 role마다 다른 LOGIN user로 접속하는 mode에서 돈다
 (`apps/api/test/integration/_support/integration-db-roles.ts`).

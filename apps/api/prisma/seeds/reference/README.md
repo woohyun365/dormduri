@@ -27,10 +27,24 @@ pnpm db:seed:reference:colleges
 pnpm db:seed:reference:moderation
 ```
 
-- 전체 seed는 campus prerequisite를 포함해 생활관, 단과대, moderation term을 한 transaction에서 적용한다.
+- 전체 seed(`seed-all-reference-data.js`)는 campus prerequisite를 포함해 생활관, 단과대, moderation term을 한 transaction에서
+  적용한다. 로컬 runner(`run.js`)와 배포 SQL 생성(`export-sql.js`)이 같은 함수를 부른다.
 - 개별 seed도 campus prerequisite를 먼저 upsert하므로 독립적으로 실행할 수 있다.
-- production에서는 `DIRECT_URL`을 우선 사용하고, 없으면 `DATABASE_URL`을 사용한다.
-- production에서 두 환경 변수가 모두 없으면 local fallback 없이 즉시 실패한다.
+- 로컬 runner는 `DIRECT_URL`을 우선 사용하고, 없으면 `DATABASE_URL`을 사용한다. `NODE_ENV=production`에서 두 환경
+  변수가 모두 없으면 local fallback 없이 즉시 실패한다.
+
+## 운영 배포
+
+운영 DB에는 로컬 runner를 쓰지 않는다. API Dockerfile의 `reference-seed` stage가 build 때 `export-sql.js`로 seed 함수의
+query와 값을 `PREPARE`·`EXECUTE` SQL 하나로 옮겨 migrate image에 싣고, API 배포 document가 `migrate` 다음 `reference` 단계에서
+migration credential로 한 transaction에 적용한다. 같은 image의 migration과 함께 가므로 schema와 seed가 어긋나지 않고, 단과대
+값의 원천은 `packages/profile/contract` catalog 하나다(저장소에 SQL을 두지 않는다). 절차와 확인은
+[DB operator scripts](../../../../../infra/database/README.md#reference-data)와
+[API 단계 배포](../../../../../infra/release/runbooks/api-stage-deploy.md#reference-data-확인)가 소유한다.
+
+- 운영에 싣는 것은 이 디렉터리의 캠퍼스·생활관·단과대·moderation term뿐이다. `apps/api/prisma/seed.js`의 support FAQ·법적
+  문서 판·시즌·사용자와 `seed-data/fixtures/`는 개발·test용이고 운영 배포에 싣지 않는다.
+- seed 함수는 query 결과 행을 읽지 않아야 한다(배포 SQL은 결과 없이 미리 기록한다). 요약의 `rowCount`만 로그용이다.
 
 ## 동시성·보안·실패 처리
 
@@ -40,7 +54,8 @@ pnpm db:seed:reference:moderation
 - 기존 unprefixed 단과대 code는 동일 캠퍼스·한글명 기준으로 canonical code로 먼저 전환한다.
   FK는 `ON UPDATE CASCADE`로 연결된 사용자·시즌 프로필 참조를 함께 보존한다.
 - reference에서 제거된 생활관·단과대는 삭제하지 않고 `isActive = false`로 전환한다.
-- moderation seed는 stable `referenceKey`로 upsert하고 제거된 `REFERENCE` row만 비활성화한다. `OPERATIONS` row는 보존한다.
+- moderation seed는 stable `referenceKey`로 upsert하고 제거된 `REFERENCE` row만 비활성화한다. `OPERATIONS` row는 바꾸지
+  않고, 같은 정규화 term·category·matchMode·surface의 `OPERATIONS` row가 있으면 그 manifest 항목을 넣지 않는다.
 - 생활관은 `matchingSupported = false`도 함께 적용해 stale season operation이 action을 열지 못하게 한다.
 - 실패 시 전체 transaction을 rollback하고 DB URL, credential, row payload를 로그에 출력하지 않는다.
 - runtime app role이 아니라 migration/reference write 권한을 가진 direct connection으로 실행한다.
@@ -54,9 +69,10 @@ pnpm db:seed:reference:moderation
 pnpm db:push
 pnpm db:seed:reference
 
-# 배포 환경
+# 배포 환경과 같은 경로(migrate image의 migrate → reference 단계)
 pnpm api:db:deploy:migrate
-pnpm db:seed:reference
+node apps/api/prisma/seeds/reference/export-sql.js --out <reference-seed.sql>
+sh infra/database/apply-reference-seed.sh --file <reference-seed.sql>
 ```
 
 - `prisma db push`는 빈 DB에서도 현재 schema를 생성할 수 있어야 하지만 migration 이력을 만들지는 않는다.
@@ -114,7 +130,8 @@ pnpm db:seed:reference
 pnpm --dir apps/api test --run \
   test/operations/reference-data/college-reference-data.spec.ts \
   test/operations/reference-data/dormitory-reference-data.spec.ts \
-  test/operations/reference-data/reference-seed-scripts.spec.ts
+  test/operations/reference-data/reference-seed-scripts.spec.ts \
+  test/operations/reference-data/reference-seed-sql-export.spec.ts
 pnpm --dir packages/database prisma:validate
 pnpm api:typecheck
 ```
