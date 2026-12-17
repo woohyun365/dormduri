@@ -179,6 +179,7 @@
       "{workspaceRoot}/apps/web/src/screens/ui/brand/art/logo-mark.png",
       "{workspaceRoot}/apps/web/src/styles/tokens/tokens.generated.css"
     ],
+    "webProxySources": ["{workspaceRoot}/apps/web/src/proxy.ts"],
     "webStorybookSources": [
       "{projectRoot}/**/.storybook/**/*",
       "{projectRoot}/**/__stories__/**/*",
@@ -202,6 +203,7 @@
       "{workspaceRoot}/apps/*/docker/**/*",
       "{workspaceRoot}/.github/**/*",
       "webIngressSources",
+      "webProxySources",
       "{workspaceRoot}/docker-compose.dev.yml",
       "{workspaceRoot}/.dockerignore",
       "lintConfig",

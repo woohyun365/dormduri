@@ -228,16 +228,8 @@ test('the external smoke takes the previous coming-soon answer on a path this in
   const opened = externalSmokeCases('serving').filter(
     (testCase) => testCase.previousExpect && testCase.expect.web,
   );
-  assert.deepEqual(opened.map(({ path }) => path).sort(), [
-    '/account',
-    '/account/delete',
-    '/account/devices',
-    '/account/password',
-    '/login',
-    '/password-reset',
-    '/reconsent',
-    '/signup',
-  ]);
+  // The screens before login are Web pages; the screens after login redirect (next test).
+  assert.deepEqual(opened.map(({ path }) => path).sort(), ['/login', '/password-reset', '/signup']);
   const response = (status, title, retryAfter) => ({
     closed: false,
     status,
@@ -272,11 +264,74 @@ test('the external smoke takes the previous coming-soon answer on a path this in
   }
 });
 
+// The screens after login: the smoke has no login cookie, so the Web Proxy sends them to the login screen (the Web CD
+// external smoke of the fifth promotion's third pull request, #1284, expected Web 200 here and rolled back). The previous
+// pair still closed them.
+test('the external smoke takes the login redirect or the previous coming-soon answer on a protected screen, the local smoke only the redirect', () => {
+  const protectedScreens = externalSmokeCases('serving').filter(
+    (testCase) => testCase.previousExpect && testCase.expect.webRedirect,
+  );
+  assert.deepEqual(protectedScreens.map(({ path }) => path).sort(), [
+    '/account',
+    '/account/delete',
+    '/account/devices',
+    '/account/password',
+    '/account?x=1',
+    '/reconsent',
+  ]);
+  const response = (status, title, extra = {}) => ({
+    closed: false,
+    status,
+    headers: {
+      'x-robots-tag': 'noindex',
+      'strict-transport-security': 'max-age=300',
+      'cache-control': 'no-store',
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+      'content-type': 'text/html; charset=utf-8',
+      ...extra,
+    },
+    body: '',
+    title,
+  });
+  const external = { previousTitleForm: true };
+  for (const testCase of protectedScreens) {
+    const next = encodeURIComponent(new URL(testCase.path, 'https://dormduri.com').pathname);
+    const redirect = response(307, null, { location: `/login?next=${next}` });
+    assert.equal(testCase.expect.location, `/login?next=${next}`, testCase.path);
+    assert.deepEqual(checkResponse(testCase, redirect), [], testCase.path);
+    assert.deepEqual(checkResponse(testCase, redirect, external), [], testCase.path);
+    for (const title of [PAGE_TITLES.comingSoon, previousTitleFormat(PAGE_TITLES.comingSoon)])
+      assert.deepEqual(
+        checkResponse(testCase, response(503, title, { 'retry-after': '3600' }), external),
+        [],
+        title,
+      );
+    assert.notDeepEqual(
+      checkResponse(testCase, response(503, PAGE_TITLES.comingSoon, { 'retry-after': '3600' })),
+      [],
+      'the local smoke wants the redirect',
+    );
+    for (const answer of [
+      response(200, '계정 | 돔두리'),
+      response(307, null, { location: '/login' }),
+      response(307, null, { location: `https://dormduri.com/login?next=${next}` }),
+      response(308, null, { location: `/login?next=${next}` }),
+      response(503, PAGE_TITLES.unavailable, { 'retry-after': '60' }),
+      response(404, PAGE_TITLES.notFound),
+    ])
+      assert.notDeepEqual(
+        checkResponse(testCase, answer, external),
+        [],
+        `${answer.status} ${answer.headers.location}`,
+      );
+  }
+});
+
 // Below an opened Auth screen this ingress answers not found, where the previous pair closed the whole segment as
 // coming-soon. The fifth promotion's API CD met that ingress (API before Web) and failed on these two paths (#1278).
 test('the external smoke takes the previous coming-soon answer below an opened Auth screen, the local smoke does not', () => {
   const closedBelow = externalSmokeCases('serving').filter(
-    (testCase) => testCase.previousExpect && !testCase.expect.web,
+    (testCase) => testCase.previousExpect && !testCase.expect.web && !testCase.expect.webRedirect,
   );
   assert.deepEqual(closedBelow.map(({ path }) => path).sort(), ['/account/x', '/signup/x']);
   const external = { previousTitleForm: true };
