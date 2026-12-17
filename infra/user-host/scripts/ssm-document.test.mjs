@@ -10,6 +10,7 @@ import {
   API_DOCUMENT_PATH,
   buildApiDocument,
   buildDocument,
+  buildSesCredentialsDocument,
   buildSyntheticAccountDocument,
   DIGEST_PATTERN,
   DOCUMENT_NAME,
@@ -17,8 +18,11 @@ import {
   DOCUMENT_SIZE_LIMIT,
   externalImageReferences,
   readApiSources,
+  readSesCredentialsSources,
   readSources,
   readSyntheticAccountSources,
+  SES_CREDENTIALS_DOCUMENT_NAME,
+  SES_CREDENTIALS_DOCUMENT_PATH,
   sha256,
   stripCommentLines,
   SYNTHETIC_ACCOUNT_ACTIONS,
@@ -566,4 +570,63 @@ test('the synthetic account script runs only the profiled one-off of the current
     );
   }
   assert.equal(/set -x|xtrace/u.test(body), false);
+});
+
+// 메일 발신 경로: rollout 전에 새 API image로 SES 설정을 확인하고, outbox 단계는 host ingress의
+// Auth 응답으로 정한 단계와 닫힌 시각을 받는다. 둘 다 migrate 전이고 rollback은 돌지 않는다.
+test('the API document checks the mail config with the new image and reads the Auth stage before migrate', () => {
+  const lines = api.lines;
+  const deploy = caseBody(api.body, 'deploy');
+  const preflight = deploy.indexOf('mail_preflight || abort mail-config');
+  const stage = deploy.indexOf('auth_stage || abort auth-stage');
+  const migrate = deploy.indexOf('run_migrate');
+  assert.ok(
+    preflight >= 0 && preflight < stage && stage < migrate,
+    'mail config, then Auth stage, then migrate',
+  );
+  assert.doesNotMatch(caseBody(api.body, 'rollback'), /mail_preflight|auth_stage/u);
+  const check = functionBody(api.body, 'mail_preflight');
+  // The api service itself (its env, secret release and SES credential mount), not a copy of them.
+  assert.match(
+    check,
+    /run_compose run --rm --no-deps --entrypoint \/app\/entrypoint\.sh api node \/app\/dist\/ses-preflight-cli\.js/u,
+  );
+  // SSM output gets only the MAIL_CONFIG lines (bounded fields); other CLI output stays in the host log.
+  assert.match(check, /sed -n '\/\^MAIL_CONFIG \/p'/u);
+  const auth = functionBody(api.body, 'auth_stage');
+  assert.match(auth, /--resolve "\$\{auth_host\}:443:127\.0\.0\.1"/u);
+  assert.match(auth, /"https:\/\/\$\{auth_host\}\/api\/auth\/session\/resolve"/u);
+  assert.match(auth, /grep -qF '"status":"coming-soon"'/u);
+  assert.match(auth, /stat -c %Y "\$\{web_record\}"/u);
+  // The Auth probe goes to the same host name the Web document's smoke uses.
+  const webHost = /^host=(\S+)$/mu.exec(web.body)?.[1];
+  assert.ok(webHost);
+  assert.ok(lines.includes(`auth_host=${webHost}`));
+  // The closed-stage body is the ingress api-coming-soon row.
+  const responses = JSON.parse(
+    readFileSync(resolve(repoRoot, 'infra/user-host/scripts/ingress-responses.json'), 'utf8'),
+  );
+  const row = responses.rows.find((item) => item.id === 'api-coming-soon');
+  assert.equal(row.status, 503);
+  assert.equal(row.body, '{"status":"coming-soon"}');
+});
+
+// SES 발신 credential 갱신 document: Owner만 보내고 파라미터가 없다. 갱신 script·unit을 쓰고 한 번 갱신한 뒤 timer를 켠다.
+test('the SES credential document installs the refresh script and timer and is the generator output', () => {
+  const committed = readFileSync(resolve(repoRoot, SES_CREDENTIALS_DOCUMENT_PATH), 'utf8');
+  assert.equal(committed, buildSesCredentialsDocument(readSesCredentialsSources(repoRoot)));
+  assert.equal(SES_CREDENTIALS_DOCUMENT_NAME, 'dormduri-api-ses-credentials');
+  const document = JSON.parse(committed);
+  assert.equal(document.parameters, undefined);
+  const body = document.mainSteps[0].inputs.runCommand.join('\n');
+  assert.match(body, /role=dormduri-api-ses-send$/mu);
+  assert.match(body, /^dir=\/opt\/dormduri\/secrets\/api\/ses-credentials$/mu);
+  assert.match(body, /--duration-seconds 3600/u);
+  assert.match(body, /^OnUnitActiveSec=15min$/mu);
+  const refresh = body.indexOf('if ! bash "${refresh}"');
+  const timer = body.indexOf('systemctl enable --now "${unit}.timer"');
+  assert.ok(refresh >= 0 && refresh < timer, 'refresh once before enabling the timer');
+  // The credential file is replaced atomically in the mounted directory and never printed.
+  assert.match(body, /mv -f "\$\{tmp\}" "\$\{dir\}\/credentials\.json"/u);
+  assert.doesNotMatch(body, /echo .*\$\{account\}|printf .*\$\{account\}/u);
 });

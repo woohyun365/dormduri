@@ -6,6 +6,8 @@
 //   조각) + secret_bundle.py + apps/api/docker/secret-mount.contract.json
 // - `dormduri-api-synthetic-account`: infra/user-host/api/ssm/synthetic-account.sh + 같은 lib.sh(지금 API 기록의 조각으로
 //   `synthetic-account` one-off를 실행한다)
+// - `dormduri-api-ses-credentials`: infra/user-host/api/ses-credentials/ses-credentials.sh + ses-credentials-refresh.sh(API SES 발신
+//   credential 갱신 script와 systemd timer를 설치하고 한 번 갱신한다, Owner만 보낸다)
 // 결과 JSON은 tracked 파일이고 그 바이트의 sha256이 AWS document Hash와 같다. CD는 배포 전에 배포 document의 AWS document
 // Hash와 이 파일의 sha256을 대조한다(합성 계정 document는 Owner가 보내기 전에 같은 대조를 한다, runbook). document 생성·갱신은 Owner가 한다(CD role에는 갱신 권한이 없다). 본문의 `documentSource`는 원본 파일들의
 // sha256이라 host release 기록이 어느 원본으로 띄웠는지 남긴다. Systems Manager document 크기 한도는 64 KB다(AWS General
@@ -35,6 +37,12 @@ export const SYNTHETIC_ACCOUNT_DOCUMENT_NAME = 'dormduri-api-synthetic-account';
 export const SYNTHETIC_ACCOUNT_DOCUMENT_PATH =
   'infra/user-host/api/ssm/dormduri-api-synthetic-account.json';
 export const SYNTHETIC_ACCOUNT_SCRIPT_PATH = 'infra/user-host/api/ssm/synthetic-account.sh';
+export const SES_CREDENTIALS_DOCUMENT_NAME = 'dormduri-api-ses-credentials';
+export const SES_CREDENTIALS_DOCUMENT_PATH =
+  'infra/user-host/api/ses-credentials/dormduri-api-ses-credentials.json';
+export const SES_CREDENTIALS_SCRIPT_PATH = 'infra/user-host/api/ses-credentials/ses-credentials.sh';
+export const SES_CREDENTIALS_REFRESH_PATH =
+  'infra/user-host/api/ses-credentials/ses-credentials-refresh.sh';
 export const SYNTHETIC_ACCOUNT_ACTIONS = Object.freeze(['create', 'reset-password']);
 // create는 slot 넷 가운데 하나, reset-password는 none(주소로 계정을 찾는다).
 export const SYNTHETIC_ACCOUNT_SLOTS = Object.freeze([
@@ -218,6 +226,36 @@ export function buildSyntheticAccountDocument({ script, lib }) {
   return json;
 }
 
+// API SES 발신 credential 갱신 설치(파라미터 없음). 갱신 script는 그대로 heredoc에 담아 host가 timer로 부른다.
+export function buildSesCredentialsDocument({ script, refresh }) {
+  const body = embed(
+    stripCommentLines(script),
+    '#__SES_CREDENTIALS_REFRESH_SH__',
+    stripCommentLines(refresh),
+    'SH',
+  );
+  const document = {
+    schemaVersion: '2.2',
+    description:
+      'dormduri API SES sending credential refresh: install the refresh script and its systemd timer, then refresh once. Owner only; no parameters.',
+    mainSteps: [
+      {
+        action: 'aws:runShellScript',
+        name: 'sesCredentials',
+        precondition: { StringEquals: ['platformType', 'Linux'] },
+        inputs: {
+          timeoutSeconds: '120',
+          runCommand: finish(body, { script, refresh }).split('\n'),
+        },
+      },
+    ],
+  };
+  const json = `${JSON.stringify(document, null, 2)}\n`;
+  if (Buffer.byteLength(json) > DOCUMENT_SIZE_LIMIT)
+    throw new Error(`document is larger than ${DOCUMENT_SIZE_LIMIT} bytes`);
+  return json;
+}
+
 export function readSources(repoRoot = defaultRepoRoot) {
   return {
     script: read(repoRoot, SCRIPT_PATH),
@@ -236,6 +274,13 @@ export function readApiSources(repoRoot = defaultRepoRoot) {
   };
 }
 
+export function readSesCredentialsSources(repoRoot = defaultRepoRoot) {
+  return {
+    script: read(repoRoot, SES_CREDENTIALS_SCRIPT_PATH),
+    refresh: read(repoRoot, SES_CREDENTIALS_REFRESH_PATH),
+  };
+}
+
 export function readSyntheticAccountSources(repoRoot = defaultRepoRoot) {
   return {
     script: read(repoRoot, SYNTHETIC_ACCOUNT_SCRIPT_PATH),
@@ -250,6 +295,10 @@ export function expectedDocuments(repoRoot = defaultRepoRoot) {
     {
       path: SYNTHETIC_ACCOUNT_DOCUMENT_PATH,
       text: buildSyntheticAccountDocument(readSyntheticAccountSources(repoRoot)),
+    },
+    {
+      path: SES_CREDENTIALS_DOCUMENT_PATH,
+      text: buildSesCredentialsDocument(readSesCredentialsSources(repoRoot)),
     },
   ];
 }

@@ -130,6 +130,9 @@ FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production
 ENV PORT=4000
 ENV TZ=Asia/Seoul
+# The AWS SDK in this image never asks the host's instance metadata for a credential: on the user host that answers
+# with a credential outside our account. SES sending reads only the mounted file (SES_CREDENTIALS_FILE).
+ENV AWS_EC2_METADATA_DISABLED=true
 WORKDIR /app
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl tzdata \

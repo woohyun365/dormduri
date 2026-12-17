@@ -10,8 +10,10 @@ import {
   judgeApiGuardOutput,
   judgeDeployPathOutput,
   judgeGuardOutput,
+  judgeSesCredentialsOutput,
   judgeSyntheticAccountOutput,
   parseCaseLines,
+  SES_CREDENTIALS_CASES,
   SYNTHETIC_ACCOUNT_CASES,
 } from './ssm-document-runtime.mjs';
 
@@ -216,5 +218,53 @@ test('the synthetic account judgment fails closed on a one-off before a guard, a
     ],
     [(out) => out.replace('email=no', 'email=yes'), /synthetic-leak: email yes != no/u],
     [(out) => out.replace(/^case=locked.*$/mu, ''), /locked: no result/u],
+  ]);
+});
+
+// SES 발신 credential 갱신 document와 API 배포 document의 메일 확인·outbox 단계 판정도 빠진 case·다른 결과를 놓치지 않는다.
+test('the SES credential and mail stage judgments fail closed on a lost file, an enabled timer after a failure or a skipped check', () => {
+  assert.deepEqual(judgeSesCredentialsOutput(passingOutput(SES_CREDENTIALS_CASES)), []);
+  assertCaught(judgeSesCredentialsOutput, passingOutput(SES_CREDENTIALS_CASES), [
+    [
+      (out) => out.replace(/(case=installed .*?)file=ok/u, '$1file=bad'),
+      /installed: file bad != ok/u,
+    ],
+    [
+      (out) => out.replace(/(case=assume-failure-keeps-file .*?)timer=no/u, '$1timer=yes'),
+      /assume-failure-keeps-file: timer yes != no/u,
+    ],
+    [(out) => out.replace('kept=yes', 'kept=no'), /failure-keeps-current: kept no != yes/u],
+    [
+      (out) => out.replace(/found=no/u, 'found=yes'),
+      /ses-credential-values-stay-off-output: found yes != no/u,
+    ],
+    [(out) => out.replace(/^case=locked.*$/mu, ''), /locked: no result/u],
+  ]);
+  assertCaught(judgeApiDeployPathOutput, passingOutput(API_DEPLOY_PATH_CASES), [
+    [
+      (out) => out.replace(/(case=mail-closed-stage .*?)stage=closed/u, '$1stage=open'),
+      /mail-closed-stage: stage open != closed/u,
+    ],
+    [
+      (out) => out.replace(/(case=mail-closed-stage .*?)since=web-record/u, '$1since=other'),
+      /mail-closed-stage: since other != web-record/u,
+    ],
+    [
+      (out) =>
+        out.replace(
+          /(case=mail-config-failure-stops-before-migrate .*?)steps=none/u,
+          '$1steps=migrate',
+        ),
+      /mail-config-failure-stops-before-migrate: steps migrate != none/u,
+    ],
+    [
+      (out) => out.replace(/(case=mail-open-stage .*?)mailcfg=ok/u, '$1mailcfg=summary'),
+      /mail-open-stage: mailcfg summary != ok/u,
+    ],
+    [
+      (out) =>
+        out.replace(/(case=rollback-skips-mail-checks .*?)preflight=none/u, '$1preflight=ok'),
+      /rollback-skips-mail-checks: preflight ok != none/u,
+    ],
   ]);
 });

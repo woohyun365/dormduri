@@ -57,7 +57,7 @@ planning budget)은
 - **PRS-R18** 인증·비밀번호 재설정 메일은 승인된 production mail adapter를 사용한다.
 - **PRS-R19** Sender identity, DKIM과 production access를 실제 provider에서 검증한다.
 - **PRS-R20** Verification/reset code, proof와 auth token은 sender log나 security event metadata에 원문으로 남기지 않는다.
-- **PRS-R21** Provider 결과는 bounded category로 기록하고 raw provider message를 저장하지 않는다.
+- **PRS-R21** Provider 결과는 bounded category로 기록하고 raw provider message를 저장하지 않는다. 진단에 더하는 값은 오류 이름(영숫자 code 모양)·HTTP status·정해진 목록의 hint처럼 값의 범위가 정해진 field로 한정한다.
 - **PRS-R22** Provider가 메시지를 접수한 상태와 최종 delivery, bounce, complaint를 구분한다.
 - **PRS-R23** Provider 설정 오류는 listener 전 bootstrap failure이며 일시적 delivery 오류와 분리한다.
 
@@ -142,3 +142,4 @@ blocker로 승격한다.
 | 2026-11-11 | `PRS-R32`의 restore drill 경로를 GitHub-hosted runner workflow에서 user host 경유 수동 실행(credential은 host role)으로 바꿨다.                                                        | restore drill (#894)      |
 | 2026-11-22 | `PRS-R32`의 RDS security group 문장에 백오피스 host 주소를 더했다(runner가 닿지 않는다는 뜻은 그대로).                                                                                 | backoffice host (#974)    |
 | 2026-11-24 | `PRS-R32`의 사람 조회 경로를 백오피스 host 경유로 적고(user host 경유는 관리 permission set의 Deny로 막음) 주절의 user host 경유를 뺐다. `PRS-R14` host role에 백오피스 host를 더했다. | backoffice stage (#82)    |
+| 2026-12-17 | `PRS-R21`에 진단에 더하는 값을 오류 이름(code 모양)·HTTP status·정해진 hint처럼 범위가 정해진 field로 한정한다는 문장을 더했다.                                                        | SES 진단 (#820)           |

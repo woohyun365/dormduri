@@ -1,0 +1,37 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SendFromDormduriDomain",
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": [
+        "arn:aws:ses:ap-northeast-2:<ACCOUNT_ID>:configuration-set/dormduri-production",
+        "arn:aws:ses:ap-northeast-2:<ACCOUNT_ID>:identity/*"
+      ],
+      "Condition": {
+        "StringLike": {
+          "ses:FromAddress": "*@dormduri.com"
+        }
+      }
+    },
+    {
+      "Sid": "ReadSendingState",
+      "Effect": "Allow",
+      "Action": "ses:GetAccount",
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadConfigurationSet",
+      "Effect": "Allow",
+      "Action": "ses:GetConfigurationSet",
+      "Resource": "arn:aws:ses:ap-northeast-2:<ACCOUNT_ID>:configuration-set/dormduri-production"
+    },
+    {
+      "Sid": "ReadSenderDomain",
+      "Effect": "Allow",
+      "Action": "ses:GetEmailIdentity",
+      "Resource": "arn:aws:ses:ap-northeast-2:<ACCOUNT_ID>:identity/dormduri.com"
+    }
+  ]
+}

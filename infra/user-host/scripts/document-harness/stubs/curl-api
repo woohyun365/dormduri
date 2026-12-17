@@ -1,0 +1,28 @@
+#!/bin/bash
+# API document harness의 가짜 curl: host ingress가 Auth 경로에 내는 응답. AUTH_STAGE=closed(기본)면 '준비 중' JSON 503(ingress
+# 원본 표 api-coming-soon 행의 본문), open이면 API의 401 JSON, down이면 연결 실패(000, exit 7)다.
+out=/dev/null
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o)
+      out=$2
+      shift 2
+      ;;
+    -w | --max-time | --resolve) shift 2 ;;
+    *) shift ;;
+  esac
+done
+case "${AUTH_STAGE:-closed}" in
+  closed)
+    printf '{"status":"coming-soon"}' >"${out}"
+    printf 503
+    ;;
+  open)
+    printf '{"code":"AUTH_SESSION_REQUIRED"}' >"${out}"
+    printf 401
+    ;;
+  *)
+    printf 000
+    exit 7
+    ;;
+esac

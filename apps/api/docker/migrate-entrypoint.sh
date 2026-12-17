@@ -4,7 +4,8 @@
 #   reference  reference data(캠퍼스·생활관·단과대·moderation term) upsert(MIGRATION_DATABASE_URL, image의 build 때 만든 SQL)
 #   grant      grant 표 적용(MIGRATION_DATABASE_URL)
 #   smoke      LOGIN user별 role smoke(넷 모두)
-#   outbox     auth mail outbox 행이 상태와 관계없이 0건인지(MIGRATION_DATABASE_URL)
+#   outbox     auth mail outbox 확인(MIGRATION_DATABASE_URL): Auth 닫힌 단계면 닫힌 뒤 만든 행이 상태와 관계없이 0건인지, 열린
+#              단계면 종류·상태·오류 분류별 행 수만(AUTH_MAIL_OUTBOX_STAGE·AUTH_MAIL_OUTBOX_CLOSED_SINCE, 배포 document가 정함)
 # operator가 restore drill에서 user host의 임시 복원 DB에 부른다(infra/database/runbooks/backup-restore.md):
 #   restore-drill  PostgreSQL major·마지막 migration·pgaudit 확인 뒤 LOGIN user별 role smoke(넷 모두, host는 복원 endpoint)
 #                  RESTORE_DRILL_EXPECTED_HOST(복원 endpoint)와 RESTORE_DRILL_SOURCE_HOST(원본 endpoint)를 env로 받아, 둘이
@@ -90,7 +91,7 @@ case "${1:-}" in
     ;;
   outbox)
     read_secret MIGRATION_DATABASE_URL prisma
-    exec sh "$db_scripts/check-auth-mail-outbox-empty.sh"
+    exec sh "$db_scripts/check-auth-mail-outbox.sh"
     ;;
   restore-drill)
     read_secret MIGRATION_DATABASE_URL prisma

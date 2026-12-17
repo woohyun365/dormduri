@@ -189,6 +189,14 @@ export function transitSubnetProblems(
   return problems;
 }
 export const API_SECRET_TARGET = '/run/secrets/dormduri-api';
+// API의 SES 발신 credential(전용 role의 임시 credential, credential_process JSON). host 갱신 timer(SSM document
+// dormduri-api-ses-credentials)가 source 디렉터리에 원자적으로 바꿔 쓰고, API는 그 디렉터리를 읽기 전용으로 받아 SES_CREDENTIALS_FILE로
+// 읽는다. 비밀 아닌 env 예시에 SES_CREDENTIALS_FILE이 있으면 API는 이 mount를 secret release 다음에 둔다.
+export const API_SES_CREDENTIALS = Object.freeze({
+  source: '/opt/dormduri/secrets/api/ses-credentials',
+  target: '/run/aws/dormduri-api-ses',
+  file: 'credentials.json',
+});
 export const MIGRATE_SECRET_TARGET = '/run/secrets/dormduri-migrate';
 export const MIGRATE_SECRET_FILES = Object.freeze([
   'DATABASE_URL',
@@ -565,8 +573,9 @@ export function checkUserHostBundleCompose(config, expectedEnvironment, pins = {
   if (JSON.stringify(migrate.profiles ?? []) !== '["migrate"]')
     problems.push('migrate: is not a migrate-profile one-off');
   const apiVolumes = api.volumes ?? [];
+  const sesCredentialsFile = expectedEnvironment?.SES_CREDENTIALS_FILE;
   if (
-    apiVolumes.length !== 1 ||
+    apiVolumes.length !== (sesCredentialsFile ? 2 : 1) ||
     apiVolumes[0].type !== 'bind' ||
     apiVolumes[0].target !== API_SECRET_TARGET ||
     apiVolumes[0].read_only !== true ||
@@ -577,6 +586,8 @@ export function checkUserHostBundleCompose(config, expectedEnvironment, pins = {
       `api: mounts something other than one read-only secret release at ${API_SECRET_TARGET}`,
     );
   }
+  if (sesCredentialsFile)
+    problems.push(...sesCredentialMountProblems(apiVolumes[1], sesCredentialsFile));
   const migrateVolumes = migrate.volumes ?? [];
   const targets = migrateVolumes.map((volume) => volume.target).sort();
   if (
@@ -635,7 +646,29 @@ export function checkUserHostBundleCompose(config, expectedEnvironment, pins = {
   return problems;
 }
 
-// 합성 계정 one-off는 API와 같은 image·비밀 아닌 env·runtime secret release 하나만 받는다(migration secret 없음, D-AEV5).
+// SES 발신 credential mount: host 갱신 timer가 쓰는 디렉터리 하나를 읽기 전용으로, env의 파일 경로는 그 안의 credential 파일이다.
+export function sesCredentialMountProblems(volume, credentialsFile) {
+  const problems = [];
+  if (
+    volume?.type !== 'bind' ||
+    volume.source !== API_SES_CREDENTIALS.source ||
+    volume.target !== API_SES_CREDENTIALS.target ||
+    volume.read_only !== true ||
+    volume.bind?.create_host_path !== false
+  ) {
+    problems.push(
+      `api: the SES credential mount is not the read-only directory ${API_SES_CREDENTIALS.source} at ${API_SES_CREDENTIALS.target}`,
+    );
+  }
+  if (credentialsFile !== `${API_SES_CREDENTIALS.target}/${API_SES_CREDENTIALS.file}`)
+    problems.push(
+      `api: SES_CREDENTIALS_FILE is not ${API_SES_CREDENTIALS.target}/${API_SES_CREDENTIALS.file}`,
+    );
+  return problems;
+}
+
+// 합성 계정 one-off는 API와 같은 image·비밀 아닌 env·runtime secret release 하나만 받는다(migration secret 없음, D-AEV5). 메일을
+// 보내지 않으므로 API의 SES 발신 credential mount는 받지 않는다.
 function syntheticAccountProblems(service, api) {
   const problems = [];
   if (JSON.stringify(service.profiles ?? []) !== '["synthetic-account"]')
@@ -647,7 +680,10 @@ function syntheticAccountProblems(service, api) {
     problems.push('synthetic-account: sets a command');
   if (JSON.stringify(service.environment ?? {}) !== JSON.stringify(api.environment ?? {}))
     problems.push('synthetic-account: env differs from the API env');
-  if (JSON.stringify(service.volumes ?? []) !== JSON.stringify(api.volumes ?? []))
+  const secretRelease = (api.volumes ?? []).filter(
+    (volume) => volume?.target !== API_SES_CREDENTIALS.target,
+  );
+  if (JSON.stringify(service.volumes ?? []) !== JSON.stringify(secretRelease))
     problems.push('synthetic-account: mounts something other than the API secret release');
   if (service.ports?.length) problems.push('synthetic-account: publishes a host port');
   return problems;

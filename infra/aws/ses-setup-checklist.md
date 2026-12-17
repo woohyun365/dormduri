@@ -6,7 +6,7 @@
 
 ## Required env
 
-API env에는 아래 값이 있어야 한다. Local은 private `.env.api`가 모두 준다. User host는 발신·답장 주소 둘(`SES_FROM_EMAIL`·
+API env에는 아래 값이 있어야 한다(user host는 `SES_CREDENTIALS_FILE`도, 아래 [IAM](#iam)). Local은 private `.env.api`가 모두 준다. User host는 발신·답장 주소 둘(`SES_FROM_EMAIL`·
 `SES_REPLY_TO_EMAIL`)을 runtime secret 묶음 key로 받고([Secrets Manager 점검](secrets-manager-checklist.md)), 나머지는 API compose
 조각(`infra/user-host/api/compose.yml`, 값은 `infra/user-host/api/.env.api.lightsail.example`과 같음)이 준다. 주소 값은 Git에 쓰지
 않는다.
@@ -107,22 +107,42 @@ Delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고, �
 
 ## IAM
 
-API runtime role 또는 deploy-time credential에는 최소한 아래 권한만 부여한다.
+User host API container는 SES 발신 전용 role의 임시 credential만 쓴다. Lightsail host에는 EC2 instance profile이 없고 container에는
+AWS credential env·장기 key가 없다. SDK 기본 credential chain에 맡기면 container가 host 밖의 credential을 집거나 아무것도 찾지 못해,
+발신이 우리 account의 구성 세트·발신 domain과 어긋난 채 실패할 수 있다(`CONFIG_INVALID`·`ACCESS_DENIED`). 그래서 credential
+경로를 아래 하나로 고정한다.
 
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": ["ses:SendEmail"],
-      "Resource": "*"
-    }
-  ]
-}
-```
+- 정책 원본(`<ACCOUNT_ID>`·`<USER_HOST_ROLE_NAME>`은 Owner가 console에서 채운다, `infra/aws/scripts/policy-templates.mjs`가
+  계약을 검사한다):
+  - [`iam/api-ses-send-role.trust.json`](iam/api-ses-send-role.trust.json): 발신 전용 role `dormduri-api-ses-send`는 user host
+    role(SSM hybrid activation에 등록한 role) 하나만 assume한다.
+  - [`iam/api-ses-send-role.permissions.json`](iam/api-ses-send-role.permissions.json): `ses:SendEmail`은 From 주소가
+    `*@dormduri.com`일 때 구성 세트 `dormduri-production`으로만(sandbox의 받는 쪽 identity 확인 때문에 identity는 `*`이고 From 조건으로
+    좁힌다), 읽기는 배포 전 메일 설정 확인이 부르는 `ses:GetAccount`·`ses:GetConfigurationSet`·`ses:GetEmailIdentity`(발신 domain)만.
+  - [`iam/host-role.ses-assume.json`](iam/host-role.ses-assume.json): user host role에 더하는 inline 정책. 발신 전용 role assume 하나다.
+- 갱신: SSM document `dormduri-api-ses-credentials`(원본 `infra/user-host/api/ses-credentials/`)가 갱신 script와 systemd timer(15분마다)를
+  설치하고 한 번 갱신한다. 갱신은 1시간짜리 credential을 credential_process JSON으로
+  `/opt/dormduri/secrets/api/ses-credentials/credentials.json`에 원자적으로 바꿔 쓰고, API는 `SES_CREDENTIALS_FILE`로 SDK 호출마다
+  다시 읽는다([User host](../user-host/README.md)).
+- 배포 전 확인: API 배포 document는 rollout 전에 새 API image로 `ses-preflight-cli`를 compose의 `api` service 그대로 실행한다.
+  `MAIL_CONFIG check=credentials`(운영에서 credential 파일이 없으면 실패), `check=account`(발송 정지면 실패,
+  `productionAccess`는 sandbox 여부), `check=configuration-set`(없거나 발송을 끈 구성 세트면 실패), `check=sender-domain`(발신
+  domain identity가 발송 확인 전이면 실패) 가운데 하나라도 실패하면 `RESULT=failed reason=mail-config`로 migrate 전에 멈춘다. 실패
+  줄은 `category`·`providerError`·`httpStatus`·`hint`만 담고 provider 원문은 담지 않는다.
 
-초기에는 identity/resource ARN 조건을 운영 환경에 맞게 좁히는 것을 권장한다. IAM deny/invalid credential은 app security event에서 `ACCESS_DENIED` category로만 남긴다.
+Owner 절차(처음 한 번, 그리고 위 정책 원본이나 갱신 document를 바꾼 판이 merge된 뒤):
+
+1. IAM에서 role `dormduri-api-ses-send`를 만들고 trust 정책과 permissions 정책을 원본대로 붙인다.
+2. User host role에 `host-role.ses-assume.json`을 inline 정책으로 더한다.
+3. Systems Manager > Documents에서 `main`의 `infra/user-host/api/ses-credentials/dormduri-api-ses-credentials.json`으로 document
+   `dormduri-api-ses-credentials`(형식 JSON)를 만들거나 새 버전을 기본으로 둔다. 파일 sha256과 AWS document Hash가 같은지 본다.
+4. Run Command로 그 document를 user host(tag `dormduri-deploy-target=user-app`)에 보낸다. 출력의 `RESULT=succeeded action=install`을
+   본다. `reason=refresh`면 1·2를 다시 본다(오류 원문은 host의 root 전용 `/opt/dormduri/state/ses-credentials.log`).
+5. 그 뒤 API 배포(`api-cd`)의 `MAIL_CONFIG` 줄이 모두 `result=ok`인지 본다.
+
+IAM deny·잘못된 credential·credential 파일 문제는 app security event와 outbox에 `ACCESS_DENIED` category로만 남는다. Dispatcher의
+provider 실패 log에는 SES 오류 이름(영숫자 code 모양만, 아니면 `Other`)·HTTP status·정해진 목록의 `hint`만 더해지고 provider 원문·주소·
+식별자는 남지 않는다(AU-R38, [Auth mail delivery](../../docs/runbooks/auth-session.md#auth-mail-delivery)).
 
 ## Local/unit smoke
 

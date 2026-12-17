@@ -27,6 +27,10 @@ Web 단계 CD가 쓰는 계정 resource와 관측 도구 접속의 정책 원본
 - `iam/backoffice-host-role.ecr-pull.json`·`iam/backoffice-host-role.secrets-read.json`: 백오피스 host role
   (`dormduri-backoffice-host-ssm`, trust는 `host-role.trust.json`과 같음)이 네 백오피스 repository에서 image를 받고 Secrets Manager
   `/dormduri/production/backoffice` 하나만 읽는 권한. User host role과 서로의 repository·secret에 닿지 않는다
+- `iam/api-ses-send-role.trust.json`·`iam/api-ses-send-role.permissions.json`·`iam/host-role.ses-assume.json`: API SES 발신 전용
+  role `dormduri-api-ses-send`(user host role만 assume, `dormduri.com` From 주소·구성 세트 하나로 SendEmail과 배포 전 메일 설정
+  확인의 읽기 셋)와 user host role의 그 assume 권한. user host role 이름은 `<USER_HOST_ROLE_NAME>` placeholder다
+  ([SES checklist IAM](ses-setup-checklist.md#iam))
 - `iam/github-oidc-sub-template.json`: 저장소의 GitHub OIDC `sub` claim 설정. 여섯 OIDC role trust가 이 형식으로 대조한다
 - `ecr/lifecycle-policy.json`: 아홉 ECR repository에 같이 쓰는 image 보존 규칙
 - 백오피스 관측 설정 repository(`dormduri/backoffice-observability-config`, Alloy 설정과 Alloy image 판 조각을 담는 FROM scratch

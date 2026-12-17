@@ -1,0 +1,4 @@
+#!/bin/bash
+# 가짜 systemctl: 호출만 기록하고 BAD_SYSTEMCTL이면 실패한다.
+echo "systemctl $*" >>/tmp/systemctl.log
+[ -z "${BAD_SYSTEMCTL:-}" ]

@@ -147,9 +147,16 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
    MIGRATION_DATABASE_URL='postgresql://...' pnpm api:db:deploy:role-grants
    ```
 
-5. LOGIN user별 credential boundary를 smoke하고, auth mail outbox에 행이 하나도 없는지 본다(읽기 전용). 가입·비밀번호
-   재설정이 닫혀 있고 SES 발신 credential이 없는 단계라 행이 있으면 안 된다. 발신 credential이 없는 dispatcher는 행을
-   `FAILED`·`UNKNOWN`으로 끝내므로 상태와 관계없이 센다.
+5. LOGIN user별 credential boundary를 smoke하고, auth mail outbox를 Auth 단계에 맞춰 본다(읽기 전용).
+   - Auth 닫힌 단계(`AUTH_MAIL_OUTBOX_STAGE=closed`): 가입·로그인·비밀번호 재설정이 닫혀 있어 메일 행이 생기면 안 된다.
+     닫힌 시각(`AUTH_MAIL_OUTBOX_CLOSED_SINCE`, UTC) 뒤에 만든 행이 하나라도 있으면 실패한다. 발신하지 못한 dispatcher는
+     행을 `FAILED`·`UNKNOWN`으로 끝내므로 상태와 관계없이 센다. 그 전(Auth가 열려 있던 때)의 행은 상태별 수만 출력하고
+     막지 않는다.
+   - Auth 열린 단계(`AUTH_MAIL_OUTBOX_STAGE=open`): 행은 가입·로그인의 정상 결과라 메일 종류·상태·provider 오류 분류별 수만
+     출력하고 통과한다.
+
+   운영 배포 document는 host의 ingress가 `/api/auth/session/resolve`에 '준비 중' JSON 503을 내면 닫힌 단계로, 그 밖의 응답이면
+   열린 단계로 정하고, 닫힌 시각은 Web 기록(`current`)이 마지막으로 바뀐 시각으로 정한다. 출력에는 수와 enum 값만 있다.
 
    ```bash
    MIGRATION_DATABASE_URL='postgresql://...' \
@@ -157,7 +164,8 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
    RETENTION_WORKER_DATABASE_URL='postgresql://...' \
    RETENTION_DISCLOSURE_DATABASE_URL='postgresql://...' \
      pnpm api:db:deploy:smoke
-   MIGRATION_DATABASE_URL='postgresql://...' sh infra/database/check-auth-mail-outbox-empty.sh
+   MIGRATION_DATABASE_URL='postgresql://...' AUTH_MAIL_OUTBOX_STAGE=closed AUTH_MAIL_OUTBOX_CLOSED_SINCE=2026-12-16T00:00:00Z \
+     sh infra/database/check-auth-mail-outbox.sh
    ```
 
 6. API/nginx를 rollout한다. 옛 API container를 멈춘 뒤 새 container를 시작해 정리 작업·outbox dispatcher가 두
