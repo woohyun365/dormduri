@@ -17,7 +17,8 @@
 
 Lightsail instance는 EC2 instance profile과 같은 workload service role을 제공하지 않는다. Host role credential은 SSM Agent가
 받아 쓰는 임시 credential이고, host나 container에 `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` 같은 장기 credential을 저장하지
-않는다.
+않는다. API의 SES 발신 credential은 Secrets Manager 묶음이 아니라 host role로 발신 전용 role을 assume한 1시간짜리 임시
+credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바꿔 쓴다([AWS SES setup checklist](ses-setup-checklist.md#iam)).
 
 ## Source boundary
 

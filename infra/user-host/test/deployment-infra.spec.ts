@@ -363,4 +363,12 @@ describe('deployment infra', () => {
     expect(proxyNginxLocations(tlsExample)).toEqual(proxyNginxLocations(apiConf));
     expect(proxyNginxLocations(apiConf)).toContain('/auth/');
   });
+
+  it('turns off the instance metadata credential source in the API runtime image', () => {
+    const runtime = readRepoFile('apps/api/docker/Dockerfile')
+      .split(/^FROM /mu)
+      .find((stage) => stage.startsWith('${NODE_IMAGE} AS runtime'));
+
+    expect(runtime).toMatch(/^ENV AWS_EC2_METADATA_DISABLED=true$/mu);
+  });
 });

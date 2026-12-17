@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
-import { SesEmailSenderError } from '../adapters/email/ses-email-error.js';
+import { SesEmailSenderError, toSesEmailSenderError } from '../adapters/email/ses-email-error.js';
 import { AuthMailDispatcherService } from './auth-mail-dispatcher.service.js';
 
 const now = new Date('2026-07-30T00:00:00.000Z');
@@ -378,6 +378,34 @@ describe('AuthMailDispatcherService', () => {
       expect.anything(),
       expect.objectContaining({ status: 'FAILED' }),
     );
+  });
+
+  it('provider 실패 log에 SES 오류 이름·HTTP status·고정 hint를 남기고 provider 원문·주소·식별자는 남기지 않는다', async () => {
+    const { service, emailSender } = createFixture();
+    emailSender.sendPasswordResetCode.mockRejectedValue(
+      toSesEmailSenderError(
+        Object.assign(
+          new Error(
+            'Configuration set <dormduri-production> does not exist for student@kangwon.ac.kr in 123456789012.',
+          ),
+          { name: 'NotFoundException', $metadata: { httpStatusCode: 404 } },
+        ),
+      ),
+    );
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      await service.dispatchOnce(now);
+      expect(warn).toHaveBeenCalledOnce();
+      const line = String(warn.mock.calls[0]?.[0]);
+      expect(line).toContain('outcome=FAILED');
+      expect(line).toContain('category=CONFIG_INVALID');
+      expect(line).toContain('providerError=NotFoundException');
+      expect(line).toContain('httpStatus=404');
+      expect(line).toContain('hint=configuration-set-missing');
+      expect(line).not.toMatch(/kangwon|123456789012|dormduri-production|does not exist/u);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('동일 process의 overlapping tick은 두 번째 claim을 시작하지 않는다', async () => {

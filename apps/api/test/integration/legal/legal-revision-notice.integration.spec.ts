@@ -298,7 +298,7 @@ describe('legal revision notice integration', () => {
   });
 
   it('회원이 없으면 대상 수 0인 안내 기록만 남고 메일 행은 없다', async () => {
-    // Before Auth opens the API stage has no member, and its deploy check expects an empty outbox.
+    // While Auth is closed the API stage has no member, and its deploy check stops on a mail row made since it closed.
     await suite.prisma.userAccount.updateMany({ data: { deletedAt: databaseNow } });
 
     await expect(task.run(databaseNow)).resolves.toEqual({ noticedVersions: 1, queuedMails: 0 });

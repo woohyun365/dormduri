@@ -10,6 +10,9 @@
 // repository pull과 `/dormduri/production/backoffice` 하나). 백오피스 host role의 신뢰 정책은 host-role.trust.json과 같다.
 // 첫 owner 등록 code document(`dormduri-backoffice-bootstrap-owner`)와 합성 계정 one-off document(`dormduri-api-synthetic-account`)는
 // 어느 CD role도 보낼 수 없다(Owner 관리 권한만, deploy role의 SendCommand는 자기 document 하나).
+// API SES 발신(`api-ses-send-role.*`·`host-role.ses-assume.json`): user host role(이름은 `<USER_HOST_ROLE_NAME>`)만 발신 전용 role
+// `dormduri-api-ses-send`를 assume하고, 그 role은 `dormduri.com` 주소에서 구성 세트 `dormduri-production`으로 보내는 SendEmail과
+// 배포 전 메일 설정 확인의 읽기 셋(계정 발송 상태·구성 세트·발신 domain)만 한다. host role의 SES 권한은 그 assume 하나다.
 // 관측 도구 접속(`ssm/dormduri-obs-*.json`·`iam/observability-forward.permissions.json`): 관측 permission set은 user host
 // (tag `user-app`)에 관측 session document 셋으로만 session을 열고, document마다 관측 loopback port 하나를 고정한다. 기본
 // shell document는 AWS 문서가 권하는 ssm:SessionDocumentAccessCheck로도 막는다(조건 없는 운영자 permission set도 document 없는
@@ -53,7 +56,11 @@ export const PLACEHOLDERS = Object.freeze([
   '<ACCOUNT_ID>',
   '<GITHUB_OWNER_ID>',
   '<GITHUB_REPO_ID>',
+  '<USER_HOST_ROLE_NAME>',
 ]);
+export const API_SES_SEND_ROLE = 'dormduri-api-ses-send';
+export const SES_FROM_DOMAIN = 'dormduri.com';
+export const SES_CONFIGURATION_SET = 'dormduri-production';
 const OIDC_PROVIDER = 'token.actions.githubusercontent.com';
 const workflowRef = (workflow) =>
   `woohyun365/dormduri/.github/workflows/${workflow}@refs/heads/main`;
@@ -245,6 +252,49 @@ export function hostPermissionProblems(
   });
 }
 
+const sesArn = (resource) => `arn:aws:ses:${REGION}:<ACCOUNT_ID>:${resource}`;
+const sesSendRoleArn = `arn:aws:iam::<ACCOUNT_ID>:role/${API_SES_SEND_ROLE}`;
+
+// 발신 전용 role은 user host role 하나만 assume한다(account 전체·다른 principal·조건부 위임 없음).
+export function sesSendTrustProblems(policy) {
+  const statements = asList(policy.Statement);
+  const [statement] = statements;
+  const problems = [];
+  if (
+    statements.length !== 1 ||
+    statement.Effect !== 'Allow' ||
+    !sameSet(Object.keys(statement.Principal ?? {}), ['AWS']) ||
+    !sameSet(statement.Principal.AWS, ['arn:aws:iam::<ACCOUNT_ID>:role/<USER_HOST_ROLE_NAME>'])
+  )
+    problems.push('ses send trust: principal is not only the user host role');
+  if (!sameSet(statement?.Action, ['sts:AssumeRole']))
+    problems.push('ses send trust: action is not only sts:AssumeRole');
+  return problems;
+}
+
+// 발신은 `dormduri.com` From 주소와 구성 세트 하나로만(sandbox 수신 identity 확인 때문에 identity는 `*`, From 조건으로 좁힌다),
+// 읽기는 배포 전 메일 설정 확인이 부르는 셋만.
+export function sesSendPermissionProblems(policy) {
+  const configurationSet = sesArn(`configuration-set/${SES_CONFIGURATION_SET}`);
+  return allowedStatements('ses send permissions', policy, {
+    'ses:SendEmail': (resources, condition) =>
+      sameSet(resources, [configurationSet, sesArn('identity/*')]) &&
+      sameSet(Object.keys(condition ?? {}), ['StringLike']) &&
+      sameSet(Object.keys(condition.StringLike), ['ses:FromAddress']) &&
+      condition.StringLike['ses:FromAddress'] === `*@${SES_FROM_DOMAIN}`,
+    'ses:GetAccount': anyResource,
+    'ses:GetConfigurationSet': exactly([configurationSet]),
+    'ses:GetEmailIdentity': exactly([sesArn(`identity/${SES_FROM_DOMAIN}`)]),
+  });
+}
+
+// host role의 SES 권한은 발신 전용 role assume 하나다(SES를 직접 부르지 않는다).
+export function hostSesAssumeProblems(policy) {
+  return allowedStatements('host ses assume', policy, {
+    'sts:AssumeRole': exactly([sesSendRoleArn]),
+  });
+}
+
 // host role은 user host 묶음 secret 셋만 읽는다. Secrets Manager가 이름 뒤에 붙이는 `-` + 6자 suffix만 `?`로 받는다
 // (`*`이면 같은 접두의 다른 secret, RDS 관리 master secret까지 닿을 수 있다).
 export function hostSecretProblems(policy, { name = 'host secrets', secrets = HOST_SECRETS } = {}) {
@@ -372,6 +422,8 @@ export function checkPolicyTemplates(files) {
     'iam/api-deploy-role.trust.json',
     'iam/api-publish-role.permissions.json',
     'iam/api-publish-role.trust.json',
+    'iam/api-ses-send-role.permissions.json',
+    'iam/api-ses-send-role.trust.json',
     'iam/backoffice-deploy-role.permissions.json',
     'iam/backoffice-deploy-role.trust.json',
     'iam/backoffice-host-role.ecr-pull.json',
@@ -383,6 +435,7 @@ export function checkPolicyTemplates(files) {
     'iam/github-oidc-sub-template.json',
     'iam/host-role.ecr-pull.json',
     'iam/host-role.secrets-read.json',
+    'iam/host-role.ses-assume.json',
     'iam/host-role.trust.json',
     'iam/observability-forward.permissions.json',
     'iam/publish-role.permissions.json',
@@ -434,6 +487,9 @@ export function checkPolicyTemplates(files) {
     ...hostTrustProblems(json('iam/host-role.trust.json')),
     ...hostPermissionProblems(json('iam/host-role.ecr-pull.json')),
     ...hostSecretProblems(json('iam/host-role.secrets-read.json')),
+    ...hostSesAssumeProblems(json('iam/host-role.ses-assume.json')),
+    ...sesSendTrustProblems(json('iam/api-ses-send-role.trust.json')),
+    ...sesSendPermissionProblems(json('iam/api-ses-send-role.permissions.json')),
     ...lifecycleProblems(json('ecr/lifecycle-policy.json')),
     ...Object.keys(OBSERVABILITY_FORWARD_DOCUMENTS).flatMap((document) =>
       observabilityDocumentProblems(document, json(`ssm/${document}.json`)),

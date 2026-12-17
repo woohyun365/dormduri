@@ -7,6 +7,7 @@ install -m 0755 /work/stubs/aws /usr/local/bin/aws
 install -m 0755 /work/stubs/docker-api /usr/local/bin/docker
 install -m 0755 /work/stubs/python3-shim /usr/local/bin/python3
 install -m 0755 /work/stubs/timeout /usr/local/bin/timeout
+install -m 0755 /work/stubs/curl-api /usr/local/bin/curl
 state=/opt/dormduri/state
 api_state=${state}/api
 secrets=/opt/dormduri/secrets/api
@@ -18,9 +19,18 @@ printf 'recordFormat=2\nrelease=web-recorded\nweb=%s\ningress=%s\nfragment=%s\n'
 M=$(pair f)
 O=$(pair c)
 count() { find "$1" -mindepth 1 -maxdepth 1 "${@:2}" 2>/dev/null | wc -l; }
+ses_dir=${secrets}/ses-credentials
+ses_ready() {
+  [ -f "${ses_dir}/credentials.json" ] && return 0
+  install -d -m 0500 -o 10001 -g 10001 "${ses_dir}"
+  printf '{"Version":1}\n' >"${ses_dir}/credentials.json"
+  chown 10001:10001 "${ses_dir}/credentials.json"
+  chmod 0400 "${ses_dir}/credentials.json"
+}
 run() {
   local name=$1 code current previous running steps link release fetched stopped cfrag dir order prevfrag prevsum fromprev upline
   local obs obsrec obssecret obsresult obsstopped obslimit obsup obsdir
+  local preflight stage since since_value mailcfg
   shift
   # rollback 판별: 실행 전 previous 기록의 조각 경로와 내용 hash. 실행 뒤 current가 그 조각을 그대로(내용도 같게) 가리키고 마지막 api
   # `up`이 그 조각을 넘겼을 때만 fromprev=yes다(새 document 조각을 쓰는 rollback이면 no).
@@ -31,6 +41,12 @@ run() {
   : >/tmp/steps.log
   : >/tmp/aws.log
   : >/tmp/timeout.log
+  rm -f /tmp/preflight.log /tmp/outbox.log
+  # SES credential 갱신 document를 보낸 host(갱신 timer가 쓰는 디렉터리 0500·파일 0400, 10001). NO_SES=1이면 보내지 않은 host다.
+  case " $* " in
+    *" NO_SES=1 "*) rm -rf "${ses_dir}" ;;
+    *) ses_ready ;;
+  esac
   env "$@" bash /work/deploy.sh >/tmp/out 2>/tmp/err
   code=$?
   cat /tmp/out /tmp/err /tmp/docker.log >>/tmp/seen
@@ -97,12 +113,27 @@ run() {
       case "${upline} " in *" -f ${prevfrag} "*) fromprev=yes ;; esac
     fi
   fi
-  printf 'case=%s exit=%s current=%s previous=%s running=%s steps=%s secrets=%s link=%s migratedir=%s fetched=%s stopped=%s cfrag=%s apidirs=%s order=%s fromprev=%s obs=%s obsrec=%s obsdirs=%s obssecret=%s obsresult=%s obsstopped=%s obslimit=%s obsup=%s obsdir=%s out=%s\n' \
+  # 메일 설정 확인 결과(preflight: ok·failed·mount·none), outbox 단계가 받은 Auth 단계(stage)와 닫힌 시각(since: Web 기록이 바뀐
+  # 시각이면 web-record), SSM 출력의 MAIL_CONFIG 줄(mailcfg: ok·failed, 확인 CLI의 provider 원문 줄이 새면 leak).
+  preflight=none
+  [ -s /tmp/preflight.log ] && preflight=$(cat /tmp/preflight.log)
+  stage=none
+  since=none
+  if [ -s /tmp/outbox.log ]; then
+    read -r stage since_value </tmp/outbox.log
+    [ "${since_value}" = none ] || since=other
+    [ "${since_value}" = "$(date -u -d "@$(stat -c %Y "${state}/current")" +%Y-%m-%dT%H:%M:%SZ)" ] && since=web-record
+  fi
+  mailcfg=none
+  grep -q ' MAIL_CONFIG ' /tmp/out && mailcfg=ok
+  grep -q ' MAIL_CONFIG .*result=failed' /tmp/out && mailcfg=failed
+  grep -q 'provider said' /tmp/out && mailcfg=leak
+  printf 'case=%s exit=%s current=%s previous=%s running=%s steps=%s secrets=%s link=%s migratedir=%s fetched=%s stopped=%s cfrag=%s apidirs=%s order=%s fromprev=%s obs=%s obsrec=%s obsdirs=%s obssecret=%s obsresult=%s obsstopped=%s obslimit=%s obsup=%s obsdir=%s preflight=%s stage=%s since=%s mailcfg=%s out=%s\n' \
     "${name}" "${code}" "${current}" "${previous}" "${running}" "${steps:-none}" "$(count "${secrets}/releases" -type d)" \
     "${link}" "$(count /opt/dormduri/secrets -name 'migrate.*')" "${fetched}" "${stopped}" "${cfrag:-none}" \
     "$(count /opt/dormduri/releases/api -type d)" "${order}" "${fromprev}" "${obs}" "${obsrec}" \
     "$(count /opt/dormduri/observability/config -type d)" "${obssecret}" "${obsresult:-none}" "${obsstopped}" "${obslimit}" "${obsup}" "${obsdir}" \
-    "$(result_line /tmp/out)"
+    "${preflight}" "${stage}" "${since}" "${mailcfg}" "$(result_line /tmp/out)"
 }
 # 관측 설정 digest는 기본 c이고, 뒤에 붙인 SSM_observabilityConfigDigest가 이긴다(env는 마지막 값을 쓴다).
 deploy() { run "$1" SSM_action=deploy SSM_apiDigest="$(pair "$2")" SSM_apiMigrateDigest="${M}" SSM_observabilityConfigDigest="${O}" "${@:3}"; }
@@ -190,6 +221,15 @@ deploy obs-pins-recreate 5 "$(obs 1)"
 deploy obs-legacy-config-keeps-containers 6 "$(obs 2)" LEGACY_CONFIG=2
 deploy obs-after-legacy-config 7 "$(obs 3)"
 rollback obs-rollback-to-legacy-keeps-observability 6 "$(obs 2)" LEGACY_CONFIG=2
+# 메일 발신 경로와 outbox 단계: rollout 전에 새 API image로 SES 설정을 확인하고(실패·credential 없음이면 migrate 없이 멈춤, SSM
+# 출력에는 MAIL_CONFIG 줄만), host ingress의 Auth 응답으로 outbox 단계를 정한다(닫힘이면 Web 기록이 바뀐 시각을 닫힌 시각으로 넘기고,
+# 열림이면 시각 없이, 응답이 없으면 migrate 없이 멈춤). rollback은 두 확인 없이 되돌린다.
+deploy mail-closed-stage 7
+deploy mail-open-stage 8 AUTH_STAGE=open
+deploy auth-stage-unknown-stops-before-migrate 9 AUTH_STAGE=down
+deploy mail-config-failure-stops-before-migrate 9 BAD_MAIL=1
+deploy ses-credentials-missing-stops-before-migrate 9 NO_SES=1
+rollback rollback-skips-mail-checks 7
 cat "${state}/deploy-api.log" >>/tmp/seen 2>/dev/null
 found=no
 grep -q fakesecretvalue /tmp/seen && found=yes

@@ -4,6 +4,14 @@ printf 'aws %s %s %s\n' "$1" "$2" "${4:-}" >>/tmp/aws.log
 case "$1 $2" in
   "sts get-caller-identity") echo 000000000000 ;;
   "ecr get-login-password") echo stub-password ;;
+  # SES 발신 전용 role의 임시 credential(--query Credentials 결과 모양). BAD_ASSUME이면 권한 없음으로 실패한다.
+  "sts assume-role")
+    if [ -n "${BAD_ASSUME:-}" ]; then
+      echo 'An error occurred (AccessDenied) when calling the AssumeRole operation' >&2
+      exit 254
+    fi
+    echo '{"AccessKeyId":"ASIAFAKESECRETVALUE","SecretAccessKey":"fakesecretvalue-ses-secret","SessionToken":"fakesecretvalue-ses-token","Expiration":"2026-12-17T14:00:00+00:00"}'
+    ;;
   "secretsmanager get-secret-value")
     id=$4
     case " ${BAD_FETCH:-} " in *" ${id} "*)

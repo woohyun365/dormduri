@@ -1,0 +1,13 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UserHostRoleOnly",
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "arn:aws:iam::<ACCOUNT_ID>:role/<USER_HOST_ROLE_NAME>"
+      },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}
