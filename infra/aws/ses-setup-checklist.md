@@ -127,7 +127,8 @@ AWS credential env·장기 key가 없다. SDK 기본 credential chain에 맡기�
 - 배포 전 확인: API 배포 document는 rollout 전에 새 API image로 `ses-preflight-cli`를 compose의 `api` service 그대로 실행한다.
   `MAIL_CONFIG check=credentials`(운영에서 credential 파일이 없으면 실패), `check=account`(발송 정지면 실패,
   `productionAccess`는 sandbox 여부), `check=configuration-set`(없거나 발송을 끈 구성 세트면 실패), `check=sender-domain`(발신
-  domain identity가 발송 확인 전이면 실패) 가운데 하나라도 실패하면 `RESULT=failed reason=mail-config`로 migrate 전에 멈춘다.
+  domain identity가 발송 확인 전이면 실패) 가운데 하나라도 실패하면 `RESULT=failed reason=mail-config`로 migrate 전에 멈춘다. 실패
+  줄은 `category`·`providerError`·`httpStatus`·`hint`만 담고 provider 원문은 담지 않는다.
 
 Owner 절차(처음 한 번, 그리고 위 정책 원본이나 갱신 document를 바꾼 판이 merge된 뒤):
 
@@ -140,7 +141,8 @@ Owner 절차(처음 한 번, 그리고 위 정책 원본이나 갱신 document�
 5. 그 뒤 API 배포(`api-cd`)의 `MAIL_CONFIG` 줄이 모두 `result=ok`인지 본다.
 
 IAM deny·잘못된 credential·credential 파일 문제는 app security event와 outbox에 `ACCESS_DENIED` category로만 남는다. Dispatcher의
-provider 실패 log에는 SES 오류 이름·HTTP status·주소·ARN·account·id를 가린 요약만 남는다([Auth mail delivery](../../docs/runbooks/auth-session.md#auth-mail-delivery)).
+provider 실패 log에는 SES 오류 이름(영숫자 code 모양만, 아니면 `Other`)·HTTP status·정해진 목록의 `hint`만 더해지고 provider 원문·주소·
+식별자는 남지 않는다(AU-R38, [Auth mail delivery](../../docs/runbooks/auth-session.md#auth-mail-delivery)).
 
 ## Local/unit smoke
 
