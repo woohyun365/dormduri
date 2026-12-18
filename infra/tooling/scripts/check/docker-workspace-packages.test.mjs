@@ -13,6 +13,7 @@ import {
   selectImages,
   workspaceClosure,
 } from './docker-workspace-packages.mjs';
+import { INFRA_CHECK_MODES, infraCheckTestCommand, infraCheckTypecheckCommand } from './run.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const read = (path) => readFileSync(`${repoRoot}${path}`, 'utf8');
@@ -298,4 +299,22 @@ test('a run checks every image or the one Dockerfile it names', () => {
   );
   assert.throws(() => selectImages(['--dockerfile', 'infra/deploy/web/Dockerfile']), TypeError);
   assert.throws(() => selectImages(['--dockerfile']), TypeError);
+});
+
+// Vitest runs the TypeScript contract specs without checking their types, so the local static check has to run the same
+// typecheck as the infra project's `ci:typecheck`.
+test('every mode that runs the component tests also typechecks them with the CI command', () => {
+  const { scripts } = JSON.parse(read('infra/package.json'));
+  for (const mode of [undefined, ...INFRA_CHECK_MODES]) {
+    const typecheck = infraCheckTypecheckCommand(mode);
+    assert.equal(Boolean(typecheck), Boolean(infraCheckTestCommand(mode)), String(mode));
+    if (typecheck) assert.deepEqual(typecheck, { cwd: 'infra', command: scripts['ci:typecheck'] });
+  }
+  assert.ok(infraCheckTypecheckCommand('--static'));
+  assert.equal(infraCheckTypecheckCommand('--static-checks'), null);
+  // The runner runs the command, not only names it.
+  assert.match(
+    read('infra/tooling/scripts/check/run.mjs'),
+    /for \(const check of \[infraCheckTypecheckCommand\(mode\), infraCheckTestCommand\(mode\)\]\)/u,
+  );
 });

@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { test } from 'vitest';
 
 import {
+  hasDefaultRoute,
   PAGE_FILES,
   PAGE_TITLES,
   INGRESS_SMOKE_CASES,
@@ -871,4 +872,16 @@ test('the Web Proxy reader stops when the login redirect changes its form', () =
     assert.notEqual(changed, source);
     assert.throws(() => parseWebProxyRedirect(changed), /login redirect is not in the form/u);
   }
+});
+
+// smoke Web은 바깥 경로가 없는 network에서만 돈다(운영 Sentry로 보내지 않음). container의 /proc/net/route에 기본 경로가 있으면
+// smoke가 멈추고, 모르는 출력이면 경로 없음으로 넘기지 않는다.
+test('the smoke Web route check finds a default route and refuses output it does not know', () => {
+  const header = 'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask';
+  const own = 'eth0\t0050A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF';
+  const outside = 'eth0\t00000000\t0150A8C0\t0003\t0\t0\t0\t00000000';
+  assert.equal(hasDefaultRoute(`${header}\n${own}\n`), false);
+  assert.equal(hasDefaultRoute(`${header}\n${outside}\n${own}\n`), true);
+  assert.equal(hasDefaultRoute(`${header}\n`), false);
+  assert.throws(() => hasDefaultRoute(''), /unexpected/u);
 });

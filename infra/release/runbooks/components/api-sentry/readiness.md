@@ -12,8 +12,8 @@
 - API image는 `api-cd.yml`이 build 인자 `SENTRY_RELEASE`로 배포 commit SHA를 넣는다. API runtime manifest는 `packages` 종류라
   release 인자가 배포 판정을 바꾸지 않는다.
 - DSN은 GitHub와 image에 두지 않는다. API secret 묶음(Secrets Manager)의 선택 key `SENTRY_DSN`이고(`apps/api/docker/secret-mount.contract.json`의
-  `optionalFiles`), 배포 document의 `secret_bundle.py`가 다른 key처럼 release 디렉터리에 0400 파일로 쓴다. 그 파일이 없거나
-  비면 SDK는 켜지지 않는다.
+  `optionalFiles`), 배포 document가 host에 깔린 `secret_bundle.py`로 다른 key처럼 release 디렉터리에 0400 파일로 쓴다. 그 파일이
+  없거나 비면 SDK는 켜지지 않는다.
 - Image build가 `dist`에 debug ID를 넣고 `.map`을 실행 image에서 지운다. `api-cd.yml` build job이 같은 builder·build 인자로
   `source-maps` target을 꺼내 보존 1일 workflow artifact로 두고, `sentry-upload` environment의 upload job이 lockfile의 `@sentry/cli`
   판으로 project `SENTRY_API_PROJECT`의 release(commit SHA)에 올린다. Token이 없으면 올리지 않고 성공하고, 배포는 upload job을
@@ -28,7 +28,8 @@
 1. 이 문서를 담은 `dev → main` 승격을 merge한다. CD는 `main` push에서만 돈다. 백오피스 배포 document 생성본도 바뀌어 백오피스
    CD가 함께 깨어난다.
 2. Sentry 화면에서 아래 [경보와 수집 제한](#경보와-수집-제한) 값을 두고 운영자 2FA 적용 여부를 확인한다.
-3. AWS의 API 배포·백오피스 배포 document 새 버전을 기본으로 둔다
+3. 설치 도구(`secret_bundle.py`·contract)를 담은 host 도구 document를 먼저 보낸 뒤([Host 도구 document](../../api-stage-deploy.md#host-도구-document))
+   AWS의 API 배포·백오피스 배포 document 새 버전을 기본으로 둔다
    ([API 배포 명령](../../../../user-host/README.md#api-배포-명령ssm-document), 새 버전을 만들고 기본 버전으로 두는 방법은
    [API 단계 배포](../../api-stage-deploy.md#첫-실행-전-owner-확인) 4).
 4. API secret 묶음에 선택 key `SENTRY_DSN`을 넣는다(값은 NestJS project의 Client Keys DSN). 값은 어디에도 적지 않는다.
@@ -75,12 +76,13 @@ Synthetic error는 실제 사용자 데이터를 쓰지 않는다. DSN 전체 �
 ## Kill switch와 되돌림
 
 API에는 runtime flag가 없다. 끄는 것은 API secret 묶음에서 `SENTRY_DSN` key를 빼고 재배포하는 것이다. Sentry 변경 전체를
-되돌릴 때도 이것이 먼저다. DSN key를 뺀 묶음이 배포된 뒤에만 AWS document 둘의 기본을 앞 판으로 돌린다. Sentry project 정리는
-Owner가 한다.
+되돌릴 때도 이것이 먼저다. DSN key를 뺀 묶음이 배포된 뒤에만 AWS document 둘의 기본을 앞 판으로 돌리고, 그 앞 판이
+설치 도구를 host에서 읽는 판이면 host 도구도 같은 앞 판 document 버전으로 다시 보낸다([Host 도구 document](../../api-stage-deploy.md#host-도구-document)).
+Sentry project 정리는 Owner가 한다.
 
 ## 중단 조건
 
-- DSN key를 넣기 전에 document 새 버전이 기본이 아님
+- DSN key를 넣기 전에 host 도구를 새 판으로 다시 보내지 않았거나 document 새 버전이 기본이 아님
 - release가 image와 Sentry에서 다름
 - 수집 표본에 위 금지 항목이 있음
 - token이 image·artifact·log에 있음

@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 
-// No mode runs everything (local `pnpm infra:check`). `--static` runs the infra component tests and the static
-// validators (local `pnpm infra:check:static`). `--static-checks` runs the validators but not the component tests and
-// the Dockerfile workspace check: in CI those belong to their own Nx targets (each infra component project's `ci:test`,
-// each app's `ci:image`), so each runs once per CI run.
+// No mode runs everything (local `pnpm infra:check`). `--static` runs the infra component tests, the typecheck of their
+// TypeScript specs and the static validators (local `pnpm infra:check:static`). `--static-checks` runs the validators
+// but not the component tests, the typecheck and the Dockerfile workspace check: in CI those belong to their own Nx
+// targets (each infra component project's `ci:test`, the infra project's `ci:typecheck`, each app's `ci:image`), so each
+// runs once per CI run.
 export const INFRA_CHECK_MODES = Object.freeze(['--static', '--static-checks', '--runtime']);
 
 // The test command a mode runs, as { cwd, command } (cwd repository-relative): every Vitest project of the infra
@@ -17,16 +18,24 @@ export function infraCheckTestCommand(mode) {
   return mode === undefined || mode === '--static' ? { cwd: 'infra', command: 'vitest run' } : null;
 }
 
+// The typecheck of the component contract specs (infra/tsconfig.json), in the modes that run those specs. Vitest strips
+// the types, so a type error passes the tests. In CI it is the infra project's `ci:typecheck`.
+export function infraCheckTypecheckCommand(mode) {
+  return infraCheckTestCommand(mode)
+    ? { cwd: 'infra', command: 'tsc -p tsconfig.json --noEmit' }
+    : null;
+}
+
 function main(mode) {
   if (mode !== undefined && !INFRA_CHECK_MODES.includes(mode)) {
     fail(`Unsupported infrastructure check mode: ${mode}`);
   }
 
   if (mode !== '--runtime') {
-    const tests = infraCheckTestCommand(mode);
-    if (tests) {
-      const [binary, ...args] = tests.command.split(' ');
-      run(join(repoRoot, tests.cwd, 'node_modules/.bin', binary), args, join(repoRoot, tests.cwd));
+    for (const check of [infraCheckTypecheckCommand(mode), infraCheckTestCommand(mode)]) {
+      if (!check) continue;
+      const [binary, ...args] = check.command.split(' ');
+      run(join(repoRoot, check.cwd, 'node_modules/.bin', binary), args, join(repoRoot, check.cwd));
     }
     run(process.execPath, ['infra/tooling/scripts/check/validate-compose.mjs']);
     run('pnpm', ['infra:env:check']);

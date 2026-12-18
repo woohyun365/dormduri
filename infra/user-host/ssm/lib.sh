@@ -53,10 +53,56 @@ record_put() {
   mv "$1.tmp" "$1"
 }
 
+# aws 오류 원문에는 account와 role ARN이 들어간다. 부르는 명령의 stderr를 임시 파일로 받아 오류 이름과 작업 이름만 host log에
+# 남긴다(PRS-R16). 시간 상한을 쓰는 호출은 그 함수까지 넘긴다(`quiet_aws obs_within … aws …`). SES credential 갱신 script
+# (../api/ses-credentials/ses-credentials-refresh.sh)가 같은 함수를 담는다.
+aws_error_line() { printf '%s AWS_ERROR %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >>"${log}"; }
+quiet_aws() {
+  local errors code rc=0
+  errors=$(mktemp) || return 1
+  "$@" 2>"${errors}" || rc=$?
+  if [ "${rc}" != 0 ]; then
+    code=$(sed -n 's/.*An error occurred (\([A-Za-z0-9.]*\)) when calling the \([A-Za-z0-9]*\) operation.*/code=\1 operation=\2/p' "${errors}" | head -n 1)
+    if [ -z "${code}" ]; then
+      code=code=unclassified
+      if grep -qi 'locate credentials' "${errors}"; then code=code=no-credentials; fi
+      if grep -qiE 'could not connect|connection (was|timed|reset)|timeout' "${errors}"; then code=code=connect; fi
+    fi
+    aws_error_line "${code} exit=${rc}"
+  fi
+  rm -f "${errors}"
+  return "${rc}"
+}
+
+# Auth 단계: host ingress가 Auth 경로에 '준비 중' JSON 503(ingress-responses.json api-coming-soon)을 내면 closed, 다른 응답이면
+# open, 응답이 없으면 unknown이다. 점검 mode의 503은 이 본문이 아니므로 부르는 쪽이 점검 mode를 먼저 거른다.
+auth_stage_now() {
+  local body code stage=open
+  body=$(mktemp)
+  code=$(curl -s -o "${body}" -w '%{http_code}' --max-time 10 --resolve "dormduri.com:443:127.0.0.1" \
+    "https://dormduri.com/api/auth/session/resolve" || true)
+  if [ "${code:-000}" = 000 ]; then
+    stage=unknown
+  elif [ "${code}" = 503 ] && grep -qF '"status":"coming-soon"' "${body}"; then
+    stage=closed
+  fi
+  rm -f "${body}"
+  printf '%s' "${stage}"
+}
+# Auth가 닫힌 시각 기록. web document만 쓰고(닫힐 때 적고 열리면 지움) API document의 outbox 단계가 읽는다. 형식이 틀리면 없는 것이다.
+auth_closed_file=${state}/auth-closed-since
+auth_closed_time() {
+  local since
+  since=$(cat "${auth_closed_file}" 2>/dev/null) || return 1
+  [[ ${since} =~ ^[0-9]{4}-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z$ ]] || return 1
+  printf '%s' "${since}"
+}
+utc_mtime() { date -u -d "@$(stat -c %Y "$1")" +%Y-%m-%dT%H:%M:%SZ; }
+
 # registry login(host credential, ECR). 주소는 host log에만 남는다.
 registry_init() {
   local account
-  account=$(aws sts get-caller-identity --query Account --output text 2>>"${log}") || fail sts
+  account=$(quiet_aws aws sts get-caller-identity --query Account --output text) || fail sts
   registry="${account}.dkr.ecr.${AWS_REGION}.amazonaws.com"
   trap registry_cleanup EXIT
 }
@@ -65,7 +111,7 @@ registry_cleanup() {
   if [ -n "${cleanup_hook:-}" ]; then "${cleanup_hook}" || true; fi
 }
 registry_login() {
-  aws ecr get-login-password 2>>"${log}" | docker login --username AWS --password-stdin "${registry}" >>"${log}" 2>&1
+  quiet_aws aws ecr get-login-password | docker login --username AWS --password-stdin "${registry}" >>"${log}" 2>&1
 }
 ref() { printf '%s/dormduri/%s@%s' "${registry}" "$1" "$2"; }
 

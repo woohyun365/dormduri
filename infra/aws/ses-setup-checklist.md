@@ -100,7 +100,7 @@ Delivery는 메일마다 생기므로 사람 메일함으로 보내지 않고, �
 - Custom MAIL FROM은 `bounce.dormduri.com`이다(2026-12-09 적용, 상태 `SUCCESS`). SES 기본 MAIL FROM은 `amazonses.com` 아래 domain이라 SPF가 From domain과 정렬되지 않기 때문이다. MAIL FROM domain은 확인된 identity의 하위 domain이고 메일을 보내거나 받는 데 쓰지 않는다.
   - Hosted zone record: `bounce.dormduri.com` MX `10 feedback-smtp.ap-northeast-2.amazonses.com`(MX는 정확히 하나), TXT `"v=spf1 include:amazonses.com ~all"`.
   - MX 실패 동작은 `USE_DEFAULT_VALUE`다. MX를 찾지 못해도 `amazonses.com` MAIL FROM으로 보내 인증 메일이 막히지 않는다.
-- DMARC는 `_dmarc.dormduri.com` TXT `"v=DMARC1; p=none"`(감시 모드)이다(2026-12-09 적용). DMARC는 SPF와 DKIM 중 하나만 From domain과 정렬돼도 통과하고, From 주소가 `dormduri.com`이면 Easy DKIM 서명 domain과 정렬된다. 보고 주소(`rua`)는 `dormduri.com`에 받는 메일함이 없어 두지 않고, apex는 envelope로 쓰지 않아 SPF를 두지 않는다. `quarantine`으로 올릴지는 받은 메일 header에서 SPF·DKIM 정렬 통과를 본 뒤 Owner가 정한다.
+- DMARC는 `_dmarc.dormduri.com` TXT `"v=DMARC1; p=quarantine"`이다(2026-12-09 `p=none`으로 시작, 2026-12-19 올림). 정렬되지 않은 메일은 받는 쪽이 스팸으로 다루게 한다. DMARC는 SPF와 DKIM 중 하나만 From domain과 정렬돼도 통과하고, From 주소가 `dormduri.com`이면 Easy DKIM 서명 domain과 정렬된다. 보고 주소(`rua`)는 `dormduri.com`에 받는 메일함이 없어 두지 않고, apex는 envelope로 쓰지 않아 SPF를 두지 않는다. 올리기 전 근거는 받은 메일 한 통의 header(SPF·DKIM·DMARC 모두 pass, DKIM domain이 From과 정렬, 2026-12-15)와 적용 직전 SES의 DKIM·MAIL FROM 상태 `SUCCESS`다. 올린 뒤 받은 메일의 header는 아직 보지 않았다. 베타 뒤에도 `quarantine`을 유지하고, `reject`로 올릴지는 출시 준비 때 Owner가 정한다.
 - 바꾸면 이 절과 [Production environment](../README.md#production-environment) 메일 행을 함께 고친다.
 
 근거: [Email feedback forwarding](https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity-using-notifications-email.html), [SendEmail API v2](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html)(2026-10-31 확인), [Custom MAIL FROM](https://docs.aws.amazon.com/ses/latest/dg/mail-from.html), [DMARC](https://docs.aws.amazon.com/ses/latest/dg/send-email-authentication-dmarc.html)(2026-12-08 확인).
@@ -120,8 +120,8 @@ AWS credential env·장기 key가 없다. SDK 기본 credential chain에 맡기�
     `*@dormduri.com`일 때 구성 세트 `dormduri-production`으로만(sandbox의 받는 쪽 identity 확인 때문에 identity는 `*`이고 From 조건으로
     좁힌다), 읽기는 배포 전 메일 설정 확인이 부르는 `ses:GetAccount`·`ses:GetConfigurationSet`·`ses:GetEmailIdentity`(발신 domain)만.
   - [`iam/host-role.ses-assume.json`](iam/host-role.ses-assume.json): user host role에 더하는 inline 정책. 발신 전용 role assume 하나다.
-- 갱신: SSM document `dormduri-api-ses-credentials`(원본 `infra/user-host/api/ses-credentials/`)가 갱신 script와 systemd timer(15분마다)를
-  설치하고 한 번 갱신한다. 갱신은 1시간짜리 credential을 credential_process JSON으로
+- 갱신: SSM document `dormduri-api-ses-credentials`(원본 `infra/user-host/api/ses-credentials/`)가 갱신 script와 systemd timer(15분마다)·부팅
+  unit(Docker보다 먼저 갱신)을 설치하고 한 번 갱신한다. 갱신은 1시간짜리 credential을 credential_process JSON으로
   `/opt/dormduri/secrets/api/ses-credentials/credentials.json`에 원자적으로 바꿔 쓰고, API는 `SES_CREDENTIALS_FILE`로 SDK 호출마다
   다시 읽는다([User host](../user-host/README.md)).
 - 배포 전 확인: API 배포 document는 rollout 전에 새 API image로 `ses-preflight-cli`를 compose의 `api` service 그대로 실행한다.
@@ -137,7 +137,7 @@ Owner 절차(처음 한 번, 그리고 위 정책 원본이나 갱신 document�
 3. Systems Manager > Documents에서 `main`의 `infra/user-host/api/ses-credentials/dormduri-api-ses-credentials.json`으로 document
    `dormduri-api-ses-credentials`(형식 JSON)를 만들거나 새 버전을 기본으로 둔다. 파일 sha256과 AWS document Hash가 같은지 본다.
 4. Run Command로 그 document를 user host(tag `dormduri-deploy-target=user-app`)에 보낸다. 출력의 `RESULT=succeeded action=install`을
-   본다. `reason=refresh`면 1·2를 다시 본다(오류 원문은 host의 root 전용 `/opt/dormduri/state/ses-credentials.log`).
+   본다. `reason=refresh`면 1·2를 다시 본다(오류 이름과 작업 이름은 host의 root 전용 `/opt/dormduri/state/ses-credentials.log`에 `aws-error` 줄로 남는다).
 5. 그 뒤 API 배포(`api-cd`)의 `MAIL_CONFIG` 줄이 모두 `result=ok`인지 본다.
 
 IAM deny·잘못된 credential·credential 파일 문제는 app security event와 outbox에 `ACCESS_DENIED` category로만 남는다. Dispatcher의

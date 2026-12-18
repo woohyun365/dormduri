@@ -165,7 +165,7 @@ services:
       # Prisma CLI의 update 확인(외부 통신)을 끈다.
       CHECKPOINT_DISABLE: '1'
       MIGRATE_SECRET_DIRECTORY: /run/secrets/dormduri-migrate
-      # outbox 단계의 Auth 단계(closed|open)와 닫힌 시각(UTC). 배포 document가 ingress 응답과 Web 기록으로 정해 넘긴다.
+      # outbox 단계의 Auth 단계(closed|open)와 닫힌 시각(UTC). 배포 document가 ingress 응답과 Web 배포 document의 기록으로 정해 넘긴다.
       AUTH_MAIL_OUTBOX_STAGE: ${AUTH_MAIL_OUTBOX_STAGE:-}
       AUTH_MAIL_OUTBOX_CLOSED_SINCE: ${AUTH_MAIL_OUTBOX_CLOSED_SINCE:-}
     # migration 묶음과 이번 runtime 묶음의 DB URL 셋. document가 root 전용 임시 디렉터리에 0400·10001 소유로 쓰고 단계가

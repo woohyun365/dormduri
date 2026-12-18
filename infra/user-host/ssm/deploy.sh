@@ -53,6 +53,10 @@ say "START action=${action} web=${web} ingress=${ingress}"
 
 [ -s "${base}/tls/fullchain.pem" ] && [ -s "${base}/tls/privkey.pem" ] || fail tls-missing 2
 
+# 이 배포 전부터 Auth가 닫혀 있었는데 닫힌 시각 기록이 없으면 쓸 시각(지금 Web 기록이 마지막으로 바뀐 시각).
+current_since=''
+if [ -f "${web_state}/current" ]; then current_since=$(utc_mtime "${web_state}/current"); fi
+
 registry_init
 adopt_legacy_web_records
 ensure_api_transit
@@ -155,6 +159,21 @@ enter_maintenance() {
   return 1
 }
 
+# Auth 닫힘 전환 시각을 적는다: 닫혀 있고 기록이 없으면 $1을 적고, 이미 있으면 그대로 두고(닫힌 채 다시 배포해도 밀리지 않음),
+# 열려 있으면 지운다. 응답이 없거나 점검 mode면 바꾸지 않는다. 배포 결과를 바꾸지 않는다.
+note_auth_stage() {
+  if [ -e "${mode_dir}/maintenance" ]; then return 0; fi
+  case "$(auth_stage_now)" in
+    closed)
+      if ! auth_closed_time >/dev/null; then
+        printf '%s\n' "$1" >"${auth_closed_file}.tmp" && mv "${auth_closed_file}.tmp" "${auth_closed_file}"
+      fi
+      ;;
+    open) rm -f "${auth_closed_file}" ;;
+  esac
+  return 0
+}
+
 prune_images() {
   local keep=' ' record digest name
   for record in "$@"; do
@@ -174,6 +193,7 @@ finish_records() {
 case "${action}" in
   deploy)
     pull_pair "${web}" "${ingress}" || fail pull
+    if [ -n "${current_since}" ]; then note_auth_stage "${current_since}"; fi
     had_current=0
     if [ -f "${web_state}/current" ]; then
       had_current=1
@@ -186,6 +206,7 @@ case "${action}" in
         record_put "${web_state}/previous" "${state}/.current-before"
       fi
       record_put "${web_state}/current" "${new_dir}/record"
+      note_auth_stage "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       rm -f "${state}/.current-before"
       finish_records
       say "RESULT=succeeded action=deploy web=${web} ingress=${ingress}"
@@ -209,10 +230,12 @@ case "${action}" in
       && [ "$(record_get "${web_state}/previous" ingress)" = "${ingress}" ] || fail previous-mismatch 2
     [ -f "${web_state}/current" ] || fail no-current 2
     pull_pair "${web}" "${ingress}" || fail pull
+    note_auth_stage "${current_since}"
     # previous 기록을 그대로 current로 쓴다. 옛 형식 기록(형식 표지 없음)으로 돌아가면 current도 옛 형식이고, 그동안 API
     # document의 deploy·rollback은 멈춘다(옛 ingress는 private listener를 API로 보내지 않는다).
     if start_record "${web_state}/previous"; then
       record_put "${web_state}/current" "${web_state}/previous"
+      note_auth_stage "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       # 되돌린 쌍은 다시 rollback 대상이 되지 않는다. host는 그보다 이전 안전 쌍을 모르므로 previous를 비운다.
       rm -f "${web_state}/previous"
       finish_records

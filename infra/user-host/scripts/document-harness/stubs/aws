@@ -1,13 +1,21 @@
 #!/bin/bash
 # 가짜 aws CLI: 호출 이름만 기록하고(값 없음) 고정 응답을 낸다. runtime 묶음 값은 contract의 key마다 다른 가짜 값이다.
 printf 'aws %s %s %s\n' "$1" "$2" "${4:-}" >>/tmp/aws.log
+denied='User: arn:aws:sts::000000000000:assumed-role/stub-host-role/stub is not authorized'
 case "$1 $2" in
-  "sts get-caller-identity") echo 000000000000 ;;
+  # BAD_STS이면 실제 CLI처럼 account·role ARN이 든 오류 원문을 낸다.
+  "sts get-caller-identity")
+    if [ -n "${BAD_STS:-}" ]; then
+      echo "An error occurred (AccessDenied) when calling the GetCallerIdentity operation: ${denied}" >&2
+      exit 254
+    fi
+    echo 000000000000
+    ;;
   "ecr get-login-password") echo stub-password ;;
   # SES 발신 전용 role의 임시 credential(--query Credentials 결과 모양). BAD_ASSUME이면 권한 없음으로 실패한다.
   "sts assume-role")
     if [ -n "${BAD_ASSUME:-}" ]; then
-      echo 'An error occurred (AccessDenied) when calling the AssumeRole operation' >&2
+      echo "An error occurred (AccessDenied) when calling the AssumeRole operation: ${denied}" >&2
       exit 254
     fi
     echo '{"AccessKeyId":"ASIAFAKESECRETVALUE","SecretAccessKey":"fakesecretvalue-ses-secret","SessionToken":"fakesecretvalue-ses-token","Expiration":"2026-12-17T14:00:00+00:00"}'
@@ -15,7 +23,7 @@ case "$1 $2" in
   "secretsmanager get-secret-value")
     id=$4
     case " ${BAD_FETCH:-} " in *" ${id} "*)
-      echo 'An error occurred (AccessDeniedException)' >&2
+      echo "An error occurred (AccessDeniedException) when calling the GetSecretValue operation: ${denied}" >&2
       exit 255
       ;;
     esac

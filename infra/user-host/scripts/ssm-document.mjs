@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// user host SSM Command document 셋(schema 2.2)을 만든다: 배포 둘(D-AB11)과 Owner만 보내는 합성 계정 one-off 하나(auth e2e
-// verification D-AEV5).
+// user host SSM Command document 다섯(schema 2.2)을 만든다: 배포 둘(D-AB11)과 Owner만 보내는 셋(합성 계정 one-off(auth e2e
+// verification D-AEV5), API secret 설치 도구, SES 발신 credential 갱신).
 // - `dormduri-web-deploy`: infra/user-host/ssm/deploy.sh + lib.sh + infra/user-host/compose.yml(web 묶음 조각)
 // - `dormduri-api-deploy`: infra/user-host/api/ssm/deploy-api.sh + 같은 lib.sh + infra/user-host/api/compose.yml(API 묶음
-//   조각) + secret_bundle.py + apps/api/docker/secret-mount.contract.json
+//   조각). host에 깔린 secret 설치 도구 둘의 sha256을 담아 다르면 멈춘다
+// - `dormduri-api-host-tools`: infra/user-host/api/host-tools/host-tools.sh + secret_bundle.py +
+//   apps/api/docker/secret-mount.contract.json(두 파일을 원본 바이트 그대로 host에 설치한다, Owner만 보낸다)
 // - `dormduri-api-synthetic-account`: infra/user-host/api/ssm/synthetic-account.sh + 같은 lib.sh(지금 API 기록의 조각으로
 //   `synthetic-account` one-off를 실행한다)
 // - `dormduri-api-ses-credentials`: infra/user-host/api/ses-credentials/ses-credentials.sh + ses-credentials-refresh.sh(API SES 발신
@@ -14,7 +16,7 @@
 // Reference, Systems Manager quotas "Document size"). 본문에는 원본의 주석 줄을 담지 않는다(stripCommentLines, 한도 안에 두려고).
 // 설명은 저장소 원본이 소유한다.
 //
-//   node infra/user-host/scripts/ssm-document.mjs          # 파일 셋을 다시 쓴다
+//   node infra/user-host/scripts/ssm-document.mjs          # 파일 다섯을 다시 쓴다
 //   node infra/user-host/scripts/ssm-document.mjs --check  # 파일이 원본과 같은지만 본다
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -33,6 +35,10 @@ export const API_SCRIPT_PATH = 'infra/user-host/api/ssm/deploy-api.sh';
 export const API_COMPOSE_PATH = 'infra/user-host/api/compose.yml';
 export const SECRET_BUNDLE_PATH = 'infra/user-host/api/ssm/secret_bundle.py';
 export const SECRET_CONTRACT_PATH = 'apps/api/docker/secret-mount.contract.json';
+export const HOST_TOOLS_DOCUMENT_NAME = 'dormduri-api-host-tools';
+export const HOST_TOOLS_DOCUMENT_PATH =
+  'infra/user-host/api/host-tools/dormduri-api-host-tools.json';
+export const HOST_TOOLS_SCRIPT_PATH = 'infra/user-host/api/host-tools/host-tools.sh';
 export const SYNTHETIC_ACCOUNT_DOCUMENT_NAME = 'dormduri-api-synthetic-account';
 export const SYNTHETIC_ACCOUNT_DOCUMENT_PATH =
   'infra/user-host/api/ssm/dormduri-api-synthetic-account.json';
@@ -156,11 +162,16 @@ export function buildDocument({ script, lib, compose }) {
   });
 }
 
+// secret 설치 도구 두 파일의 sha256 자리를 채운다. 설치 document가 원본 바이트 그대로 쓰므로 host 파일의 sha256이 저장소 파일의 것이다.
+function withToolDigests(body, { secretBundle, contract }) {
+  const filled = embed(body, '__SECRET_BUNDLE_SHA256__', sha256(secretBundle));
+  return embed(filled, '__SECRET_CONTRACT_SHA256__', sha256(contract));
+}
+
 export function buildApiDocument({ script, lib, compose, secretBundle, contract }) {
   let body = embed(stripCommentLines(script), '#__USER_HOST_LIB__', stripCommentLines(lib));
   body = embed(body, '#__COMPOSE_YML__', stripCommentLines(compose), 'COMPOSE');
-  body = embed(body, '#__SECRET_BUNDLE_PY__', stripCommentLines(secretBundle), 'PY');
-  body = embed(body, '#__SECRET_CONTRACT_JSON__', contract, 'JSON');
+  body = withToolDigests(body, { secretBundle, contract });
   return documentJson({
     description:
       'dormduri API bundle deploy: deploy, rollback or maintenance with the API image digests. No free-form commands.',
@@ -226,6 +237,41 @@ export function buildSyntheticAccountDocument({ script, lib }) {
   return json;
 }
 
+// 파라미터 없는 Owner 전용 설치 document(schema 2.2).
+function ownerDocumentJson({ description, name, body }) {
+  const document = {
+    schemaVersion: '2.2',
+    description,
+    mainSteps: [
+      {
+        action: 'aws:runShellScript',
+        name,
+        precondition: { StringEquals: ['platformType', 'Linux'] },
+        inputs: { timeoutSeconds: '120', runCommand: body.split('\n') },
+      },
+    ],
+  };
+  const json = `${JSON.stringify(document, null, 2)}\n`;
+  if (Buffer.byteLength(json) > DOCUMENT_SIZE_LIMIT)
+    throw new Error(`document is larger than ${DOCUMENT_SIZE_LIMIT} bytes`);
+  return json;
+}
+
+// API secret 설치 도구(파라미터 없음). 원본 끝은 줄바꿈 하나여야 heredoc이 같은 바이트를 쓴다.
+export function buildHostToolsDocument({ script, secretBundle, contract }) {
+  for (const text of [secretBundle, contract])
+    if (!/[^\n]\n$/u.test(text)) throw new Error('a host tool must end with exactly one newline');
+  let body = withToolDigests(stripCommentLines(script), { secretBundle, contract });
+  body = embed(body, '#__SECRET_BUNDLE_PY__', secretBundle, 'PY');
+  body = embed(body, '#__SECRET_CONTRACT_JSON__', contract, 'JSON');
+  return ownerDocumentJson({
+    description:
+      'dormduri API deploy host tools: install the secret installer and its contract. Owner only; no parameters.',
+    name: 'hostTools',
+    body: finish(body, { script, secretBundle, contract }),
+  });
+}
+
 // API SES 발신 credential 갱신 설치(파라미터 없음). 갱신 script는 그대로 heredoc에 담아 host가 timer로 부른다.
 export function buildSesCredentialsDocument({ script, refresh }) {
   const body = embed(
@@ -234,26 +280,12 @@ export function buildSesCredentialsDocument({ script, refresh }) {
     stripCommentLines(refresh),
     'SH',
   );
-  const document = {
-    schemaVersion: '2.2',
+  return ownerDocumentJson({
     description:
       'dormduri API SES sending credential refresh: install the refresh script and its systemd timer, then refresh once. Owner only; no parameters.',
-    mainSteps: [
-      {
-        action: 'aws:runShellScript',
-        name: 'sesCredentials',
-        precondition: { StringEquals: ['platformType', 'Linux'] },
-        inputs: {
-          timeoutSeconds: '120',
-          runCommand: finish(body, { script, refresh }).split('\n'),
-        },
-      },
-    ],
-  };
-  const json = `${JSON.stringify(document, null, 2)}\n`;
-  if (Buffer.byteLength(json) > DOCUMENT_SIZE_LIMIT)
-    throw new Error(`document is larger than ${DOCUMENT_SIZE_LIMIT} bytes`);
-  return json;
+    name: 'sesCredentials',
+    body: finish(body, { script, refresh }),
+  });
 }
 
 export function readSources(repoRoot = defaultRepoRoot) {
@@ -269,6 +301,14 @@ export function readApiSources(repoRoot = defaultRepoRoot) {
     script: read(repoRoot, API_SCRIPT_PATH),
     lib: read(repoRoot, LIB_PATH),
     compose: read(repoRoot, API_COMPOSE_PATH),
+    secretBundle: read(repoRoot, SECRET_BUNDLE_PATH),
+    contract: read(repoRoot, SECRET_CONTRACT_PATH),
+  };
+}
+
+export function readHostToolsSources(repoRoot = defaultRepoRoot) {
+  return {
+    script: read(repoRoot, HOST_TOOLS_SCRIPT_PATH),
     secretBundle: read(repoRoot, SECRET_BUNDLE_PATH),
     contract: read(repoRoot, SECRET_CONTRACT_PATH),
   };
@@ -292,6 +332,10 @@ export function expectedDocuments(repoRoot = defaultRepoRoot) {
   return [
     { path: DOCUMENT_PATH, text: buildDocument(readSources(repoRoot)) },
     { path: API_DOCUMENT_PATH, text: buildApiDocument(readApiSources(repoRoot)) },
+    {
+      path: HOST_TOOLS_DOCUMENT_PATH,
+      text: buildHostToolsDocument(readHostToolsSources(repoRoot)),
+    },
     {
       path: SYNTHETIC_ACCOUNT_DOCUMENT_PATH,
       text: buildSyntheticAccountDocument(readSyntheticAccountSources(repoRoot)),

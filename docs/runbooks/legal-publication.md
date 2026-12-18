@@ -122,6 +122,9 @@
   `FAILED`·`UNKNOWN`은 [Auth mail delivery](auth-session.md#auth-mail-delivery)로 원인을 본다. 다시 보내는 기능은 없으므로
   `status`별 수와 원인을 운영 기록에 남기고, 받지 못한 회원에게 다른 안내를 할지는 Owner가 정한다.
 
+- Auth가 닫힌 단계('준비 중')에 이 메일을 보내면 다음 API 배포가 outbox 확인에서 멈춘다. 배포 전에
+  [닫힌 단계에 의도한 메일 행](../../infra/release/runbooks/api-stage-deploy.md#닫힌-단계에-의도한-메일-행)을 따른다.
+
 ## 철회
 
 - 시행일 전의 일반·중대 판만 철회한다. 시행된 판, 첫 게시, 이전 판 기록은 철회하지 않고 다음 개정으로 바꾼다.

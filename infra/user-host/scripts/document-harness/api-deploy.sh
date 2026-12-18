@@ -18,6 +18,9 @@ printf 'recordFormat=2\nrelease=web-recorded\nweb=%s\ningress=%s\nfragment=%s\n'
   /opt/dormduri/releases/web/web-recorded/compose.yml >"${state}/current"
 M=$(pair f)
 O=$(pair c)
+# secret 설치 도구는 host 도구 document 본문으로 설치한다(API 상태 디렉터리를 지우면 다시 설치한다).
+install_tools() { bash /work/host-tools.sh >>/tmp/stdout-all 2>&1 || echo 'host tools install failed' >&2; }
+install_tools
 count() { find "$1" -mindepth 1 -maxdepth 1 "${@:2}" 2>/dev/null | wc -l; }
 ses_dir=${secrets}/ses-credentials
 ses_ready() {
@@ -114,7 +117,7 @@ run() {
     fi
   fi
   # 메일 설정 확인 결과(preflight: ok·failed·mount·none), outbox 단계가 받은 Auth 단계(stage)와 닫힌 시각(since: Web 기록이 바뀐
-  # 시각이면 web-record), SSM 출력의 MAIL_CONFIG 줄(mailcfg: ok·failed, 확인 CLI의 provider 원문 줄이 새면 leak).
+  # 시각이면 web-record, web document가 적은 닫힌 시각이면 closed-record), SSM 출력의 MAIL_CONFIG 줄(mailcfg: ok·failed, 확인 CLI의 provider 원문 줄이 새면 leak).
   preflight=none
   [ -s /tmp/preflight.log ] && preflight=$(cat /tmp/preflight.log)
   stage=none
@@ -123,6 +126,7 @@ run() {
     read -r stage since_value </tmp/outbox.log
     [ "${since_value}" = none ] || since=other
     [ "${since_value}" = "$(date -u -d "@$(stat -c %Y "${state}/current")" +%Y-%m-%dT%H:%M:%SZ)" ] && since=web-record
+    [ "${since_value}" = "$(cat "${state}/auth-closed-since" 2>/dev/null)" ] && since=closed-record
   fi
   mailcfg=none
   grep -q ' MAIL_CONFIG ' /tmp/out && mailcfg=ok
@@ -176,6 +180,7 @@ rollback rollback 1
 rollback rollback-without-previous 2
 deploy deploy-and-current-failure-stops-api 5 "BAD_UP=$(pair 5) $(pair 1)"
 rm -rf "${api_state}" "${secrets}" /opt/dormduri/releases/api /tmp/running_api
+install_tools
 deploy first-deploy-failure-stops-api 6 BAD_UP="$(pair 6)"
 deploy deploy-after-failure 7
 maintenance maintenance 7
@@ -194,6 +199,7 @@ printf 'recordFormat=2\nrelease=web-recorded\nweb=%s\ningress=%s\nfragment=%s\n'
   /opt/dormduri/releases/web/web-recorded/compose.yml >"${state}/current"
 rm -rf "${api_state}" "${secrets}" /opt/dormduri/releases/api /opt/dormduri/observability /opt/dormduri/secrets/observability \
   /tmp/running_api /tmp/running_obs
+install_tools
 deploy obs-first-deploy 1
 deploy obs-config-change 2 "$(obs d)"
 rollback obs-rollback-restores-config 1
@@ -230,7 +236,21 @@ deploy auth-stage-unknown-stops-before-migrate 9 AUTH_STAGE=down
 deploy mail-config-failure-stops-before-migrate 9 BAD_MAIL=1
 deploy ses-credentials-missing-stops-before-migrate 9 NO_SES=1
 rollback rollback-skips-mail-checks 7
+# 닫힌 시각은 web document가 적은 기록이 먼저이고, 기록 형식이 틀리면 Web 기록이 바뀐 시각이다.
+printf '2026-01-02T03:04:05Z\n' >"${state}/auth-closed-since"
+deploy mail-closed-stage-recorded-time 8
+printf 'not a time\n' >"${state}/auth-closed-since"
+deploy mail-closed-stage-broken-time 9
+rm -f "${state}/auth-closed-since"
+# host에 깔린 secret 설치 도구가 document와 다른 판이면 secret을 꺼내기 전에 멈추고, maintenance는 도구 없이 된다.
+printf '# other version\n' >>"${api_state}/tools/secret_bundle.py"
+deploy host-tools-mismatch-blocks-deploy 1
+rollback host-tools-mismatch-blocks-rollback 8
+maintenance host-tools-mismatch-allows-maintenance 9
+install_tools
+deploy deploy-after-host-tools-install 1
 cat "${state}/deploy-api.log" >>/tmp/seen 2>/dev/null
+aws_error_case 'AWS_ERROR code=AccessDeniedException operation=GetSecretValue exit=255' /tmp/seen
 found=no
 grep -q fakesecretvalue /tmp/seen && found=yes
 printf 'case=secret-values-stay-off-output exit=0 found=%s out=none\n' "${found}"

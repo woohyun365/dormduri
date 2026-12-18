@@ -328,6 +328,10 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* A screen of 320px or less in height: a desktop screen enlarged to 400% (1280x1024 becomes 320x256) or a small phone
+   on its side. A window over the screen spends less of it on its title and the room above it there. */
+@custom-variant short (@media (max-height: 20rem));
+
 /* The tallest a window over the screen gets: a sheet from the bottom leaves a tenth of the screen above it, a window
    in the middle (md) a little more around it. On a short screen the room its layer leaves is less than that (100%).
    What is longer scrolls inside the window. */

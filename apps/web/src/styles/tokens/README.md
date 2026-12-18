@@ -144,6 +144,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 폭: `max-w-page`(1152px)는 page 본문, `max-w-content`(1080px)는 랜딩 section 안 내용, `max-w-reading`(720px)은 긴 글 읽기 폭입니다.
 - 화면 위 창의 높이: `max-h-window`는 화면의 90%(md 이상 85%)이고 창이 서는 층의 남은 자리보다 크지 않습니다. 더 긴 내용은 창 안에서
   스크롤합니다. `dvh`와 `min()`은 token 값이 될 수 없어 `utilities.css`의 `@utility`로 둡니다.
+- 낮은 화면: `short:`는 높이 320px 이하(400% 확대한 화면, 작은 휴대폰을 눕힌 화면)입니다. 화면 위 창의 여백과 머리줄을 줄이는 데만 씁니다.
 - radius는 역할별로 고정합니다: `rounded-input`(4px), `rounded-control`(8px), `rounded-panel`(12px), `rounded-sheet`(16px). 둥근
   pill은 `rounded-full`입니다.
 - 그림자는 창 틀·카드·떠 있는 글자에만 씁니다. `utilities.css`의 `depth-card`·`depth-window`·`depth-glow`·

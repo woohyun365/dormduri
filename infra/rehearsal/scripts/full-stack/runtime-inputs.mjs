@@ -116,6 +116,8 @@ export function writeApiRuntimeInputs({ runtimeEnvPath, metricsTokenPath, urls, 
     'SES_REGION=ap-northeast-2',
     'SES_FROM_EMAIL=no-reply@rehearsal.invalid',
     'SES_REPLY_TO_EMAIL=support@rehearsal.invalid',
+    // Production requires the path. The rehearsal sends no mail, so no file is mounted there.
+    'SES_CREDENTIALS_FILE=/run/aws/dormduri-api-ses/credentials.json',
     'AUTH_SIGNUP_ALLOWLIST=[]',
     `ROOMMATE_SEARCH_CURSOR_HMAC_SECRET=${secrets.roommateCursor}`,
     `PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET=${secrets.profileEntry}`,

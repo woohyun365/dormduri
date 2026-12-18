@@ -41,6 +41,7 @@ function productionEnv(overrides: Record<string, string | undefined> = {}) {
     SES_REGION: 'ap-northeast-2',
     SES_FROM_EMAIL: 'no-reply@example.com',
     SES_REPLY_TO_EMAIL: 'support@example.com',
+    SES_CREDENTIALS_FILE: '/run/aws/dormduri-api-ses/credentials.json',
     ...overrides,
   };
 }

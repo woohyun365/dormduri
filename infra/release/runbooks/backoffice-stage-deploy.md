@@ -97,8 +97,9 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
    ([원격 저장소 설정](../../../docs/development/github/remote-repository-settings.md)). Environment는 `backoffice-cd.yml`이 든 `main`
    승격보다 먼저 만든다.
 4. AWS document `dormduri-backoffice-deploy`·`dormduri-backoffice-bootstrap-owner`를 `main`의
-   `infra/backoffice-host/ssm/*.json`으로 만든다. `secret_bundle.py`를 바꾼 PR은 API document와 백오피스 deploy document를 함께
-   바꾸므로 둘을 함께 갱신한다.
+   `infra/backoffice-host/ssm/*.json`으로 만든다. `secret_bundle.py`를 바꾼 PR은 API document·host 도구 document와 백오피스
+   deploy document를 함께 바꾸므로 셋을 함께 갱신하고, host 도구 document는 API 배포 전에 user host에 보낸다
+   ([Host 도구 document](./api-stage-deploy.md#host-도구-document)).
 5. Secrets Manager `/dormduri/production/backoffice`의 key 여섯이 [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와
    같다. 관측 secret 묶음 `/dormduri/production/observability`에 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` 둘을 더했고,
    그 token이 백오피스 묶음의 `OBSERVABILITY_INGEST_TOKEN`과 같다. 둘이 없으면 user host 수신 gateway가 모두 거부한다(백오피스

@@ -6,10 +6,12 @@ import {
   API_GUARD_CASES,
   DEPLOY_PATH_CASES,
   DOCUMENT_GUARD_CASES,
+  HOST_TOOLS_CASES,
   judgeApiDeployPathOutput,
   judgeApiGuardOutput,
   judgeDeployPathOutput,
   judgeGuardOutput,
+  judgeHostToolsOutput,
   judgeSesCredentialsOutput,
   judgeSyntheticAccountOutput,
   parseCaseLines,
@@ -56,6 +58,7 @@ test('each judgment accepts the expected exit codes, RESULT lines and host state
     [judgeApiGuardOutput, API_GUARD_CASES],
     [judgeApiDeployPathOutput, API_DEPLOY_PATH_CASES],
     [judgeSyntheticAccountOutput, SYNTHETIC_ACCOUNT_CASES],
+    [judgeHostToolsOutput, HOST_TOOLS_CASES],
   ]) {
     assert.deepEqual(judge(passingOutput(cases)), []);
   }
@@ -266,5 +269,52 @@ test('the SES credential and mail stage judgments fail closed on a lost file, an
         out.replace(/(case=rollback-skips-mail-checks .*?)preflight=none/u, '$1preflight=ok'),
       /rollback-skips-mail-checks: preflight ok != none/u,
     ],
+  ]);
+});
+
+// Auth 닫힌 시각 기록, host 도구 판 대조, aws 오류 줄 판정도 밀린 시각·지나간 거부·새는 원문을 놓치지 않는다.
+test('the Auth closing time, host tools and aws error judgments fail closed on a moved time, a skipped refusal or a leaked ARN', () => {
+  assertCaught(judgeDeployPathOutput, passingOutput(DEPLOY_PATH_CASES), [
+    [
+      (out) =>
+        out.replace(/(case=auth-closed-redeploy-keeps-time .*?)closed=same/u, '$1closed=now'),
+      /auth-closed-redeploy-keeps-time: closed now != same/u,
+    ],
+    [
+      (out) => out.replace(/(case=auth-open-clears-time .*?)closed=none/u, '$1closed=same'),
+      /auth-open-clears-time: closed same != none/u,
+    ],
+    [(out) => out.replace('arn=no', 'arn=yes'), /aws-errors-keep-names-only: arn yes != no/u],
+  ]);
+  assertCaught(judgeApiGuardOutput, passingOutput(API_GUARD_CASES), [
+    [
+      (out) => out.replace(/(case=host-tools-missing .*?)aws=no/u, '$1aws=yes'),
+      /host-tools-missing: aws yes != no/u,
+    ],
+  ]);
+  assertCaught(judgeApiDeployPathOutput, passingOutput(API_DEPLOY_PATH_CASES), [
+    [
+      (out) =>
+        out.replace(
+          /(case=mail-closed-stage-recorded-time .*?)since=closed-record/u,
+          '$1since=web-record',
+        ),
+      /mail-closed-stage-recorded-time: since web-record != closed-record/u,
+    ],
+    [
+      (out) =>
+        out.replace(/(case=host-tools-mismatch-blocks-deploy .*?)fetched=no/u, '$1fetched=yes'),
+      /host-tools-mismatch-blocks-deploy: fetched yes != no/u,
+    ],
+  ]);
+  assertCaught(judgeSesCredentialsOutput, passingOutput(SES_CREDENTIALS_CASES), [
+    [(out) => out.replace('boot=yes', 'boot=no'), /installed: boot no != yes/u],
+  ]);
+  assertCaught(judgeHostToolsOutput, passingOutput(HOST_TOOLS_CASES), [
+    [
+      (out) => out.replace(/(case=digest-mismatch-keeps-files .*?)files=ok/u, '$1files=bad'),
+      /digest-mismatch-keeps-files: files bad != ok/u,
+    ],
+    [(out) => out.replace(/^case=locked.*$/mu, ''), /locked: no result/u],
   ]);
 });

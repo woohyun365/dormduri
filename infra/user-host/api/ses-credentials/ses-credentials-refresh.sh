@@ -18,8 +18,26 @@ dir=/opt/dormduri/secrets/api/ses-credentials
 role=dormduri-api-ses-send
 runtime_uid=10001
 note() { printf '%s SES_CREDENTIALS %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+# aws 오류 원문(account·role ARN)은 남기지 않고 오류 이름과 작업 이름만 쓴다(../../ssm/lib.sh와 같은 함수).
+aws_error_line() { note "aws-error $1"; } >&2
+quiet_aws() {
+  local errors code rc=0
+  errors=$(mktemp) || return 1
+  "$@" 2>"${errors}" || rc=$?
+  if [ "${rc}" != 0 ]; then
+    code=$(sed -n 's/.*An error occurred (\([A-Za-z0-9.]*\)) when calling the \([A-Za-z0-9]*\) operation.*/code=\1 operation=\2/p' "${errors}" | head -n 1)
+    if [ -z "${code}" ]; then
+      code=code=unclassified
+      if grep -qi 'locate credentials' "${errors}"; then code=code=no-credentials; fi
+      if grep -qiE 'could not connect|connection (was|timed|reset)|timeout' "${errors}"; then code=code=connect; fi
+    fi
+    aws_error_line "${code} exit=${rc}"
+  fi
+  rm -f "${errors}"
+  return "${rc}"
+}
 
-account=$(aws sts get-caller-identity --query Account --output text) || {
+account=$(quiet_aws aws sts get-caller-identity --query Account --output text) || {
   note 'result=failed reason=sts'
   exit 1
 }
@@ -31,7 +49,7 @@ install -d -m 0700 /opt/dormduri/secrets /opt/dormduri/secrets/api
 install -d -m 0500 -o "${runtime_uid}" -g "${runtime_uid}" "${dir}"
 tmp=$(mktemp "${dir}/.credentials.XXXXXX")
 trap 'rm -f "${tmp}"' EXIT
-if ! aws sts assume-role --role-arn "arn:aws:iam::${account}:role/${role}" --role-session-name dormduri-api-ses \
+if ! quiet_aws aws sts assume-role --role-arn "arn:aws:iam::${account}:role/${role}" --role-session-name dormduri-api-ses \
   --duration-seconds 3600 --query Credentials --output json | python3 -I -c '
 import json, sys
 credentials = json.load(sys.stdin)

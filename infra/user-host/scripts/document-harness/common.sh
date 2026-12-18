@@ -120,6 +120,16 @@ isolation_line() {
     "${project}" "${registry}" "${missing}"
 }
 
+# aws 실패가 host log·SSM 출력에 오류 이름과 작업 이름으로만 남는지: 인자는 있어야 할 `code=… operation=…`, 이어 볼 파일들. 가짜 aws의
+# 오류 원문에는 가짜 role ARN이 든다.
+aws_error_case() {
+  local wanted=$1 arn=no named=no
+  shift
+  cat "$@" 2>/dev/null | grep -q 'arn:aws' && arn=yes
+  cat "$@" 2>/dev/null | grep -q -- "${wanted}" && named=yes
+  printf 'case=aws-errors-keep-names-only exit=0 arn=%s named=%s out=none\n' "${arn}" "${named}"
+}
+
 # api 묶음 container 정지가 새 container 시작보다 앞서는지: up:api마다 그 전에 stop:api가 있어야 한다.
 stop_before_up() {
   awk -F: '$1 == "stop" && $2 ~ /(^| )api( |$)/ { stopped = 1 }

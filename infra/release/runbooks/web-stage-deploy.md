@@ -42,7 +42,7 @@ Web 단계(ingress와 Web만 올린 단계)의 배포·재배포·rollback·점�
 
 1. AWS document `dormduri-web-deploy`가 `main`의 `infra/user-host/ssm/dormduri-web-deploy.json`과 같다. 다르면 deploy job의
    해시 대조가 멈춘다. 고칠 때는 그 파일 내용으로 새 버전을 만들고 기본 버전으로 둔다(Systems Manager > Documents). 배포 입력
-   PR이 `deploy.sh`나 `compose.yml`을 바꾸면 그 PR이 생성본도 바꾸므로, 그 PR의 실행을 승인하기 전에 document를 먼저 갱신한다.
+   PR이 `deploy.sh`·`lib.sh`나 `compose.yml`을 바꾸면 그 PR이 생성본도 바꾸므로, 그 PR의 실행을 승인하기 전에 document를 먼저 갱신한다.
 2. Deploy role 권한이 [`infra/aws/iam/deploy-role.permissions.json`](../../aws/iam/deploy-role.permissions.json)과 같다(provenance
    검증과 SBOM 확인이 두 repository의 manifest를 읽는다). Publish role도 그 template과 같다.
 3. GitHub: environment `production`(required reviewer Owner, deployment branch `main`만), environment secret

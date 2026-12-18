@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-15",
-    "basis": "#1180"
+    "date": "2026-12-18",
+    "basis": "#1298"
   },
   "productRoots": [
     "apps/**",
@@ -22,6 +22,7 @@
     {
       "globs": [
         "apps/api/src/auth/**",
+        "apps/api/src/ses-preflight-cli.ts",
         "apps/api/src/identity/**",
         "apps/api/src/accounts/**",
         "apps/api/src/members/**",

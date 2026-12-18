@@ -454,6 +454,19 @@ test('no CD role template names the synthetic account document', () => {
   for (const path of roles) assert.doesNotMatch(files[path], /synthetic-account/u, path);
 });
 
+// secret 설치 도구와 SES credential 갱신 script는 root로 도는 파일을 host에 남기므로 Owner만 보낸다.
+test('no CD role template names the host tools or SES credential documents', () => {
+  const files = readPolicyTemplates(repoRoot);
+  const roles = Object.keys(files).filter((path) => path.startsWith('infra/aws/iam/'));
+  assert.ok(roles.includes('infra/aws/iam/api-deploy-role.permissions.json'));
+  for (const path of roles)
+    assert.doesNotMatch(
+      files[path],
+      /document\/dormduri-api-(?:host-tools|ses-credentials)/u,
+      path,
+    );
+});
+
 test('the observability forward documents open only the loopback ports the API bundle binds for the three tools', () => {
   const files = readPolicyTemplates(repoRoot);
   for (const document of Object.keys(OBSERVABILITY_FORWARD_DOCUMENTS))

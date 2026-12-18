@@ -156,7 +156,8 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
      출력하고 통과한다.
 
    운영 배포 document는 host의 ingress가 `/api/auth/session/resolve`에 '준비 중' JSON 503을 내면 닫힌 단계로, 그 밖의 응답이면
-   열린 단계로 정하고, 닫힌 시각은 Web 기록(`current`)이 마지막으로 바뀐 시각으로 정한다. 출력에는 수와 enum 값만 있다.
+   열린 단계로 정하고, 닫힌 시각은 Web 배포 document가 적은 전환 시각(`auth-closed-since`)으로, 그 기록이 없으면 Web 기록(`current`)이 마지막으로 바뀐
+   시각으로 정한다. 출력에는 수와 enum 값만 있다.
 
    ```bash
    MIGRATION_DATABASE_URL='postgresql://...' \

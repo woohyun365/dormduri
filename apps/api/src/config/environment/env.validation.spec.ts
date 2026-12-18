@@ -40,6 +40,7 @@ function productionEnv(overrides: Record<string, string | undefined> = {}) {
     SES_REGION: 'ap-northeast-2',
     SES_FROM_EMAIL: 'no-reply@example.com',
     SES_REPLY_TO_EMAIL: 'support@example.com',
+    SES_CREDENTIALS_FILE: '/run/aws/dormduri-api-ses/credentials.json',
     ...overrides,
   };
 }
@@ -187,6 +188,15 @@ describe('envValidationSchema', () => {
 
   it('requires SES region and sender when SES is selected', () => {
     expect(errorPaths(productionEnv({ SES_REGION: undefined }))).toContain('SES_REGION');
+    // Without the host credential file the SDK would fall back to the default AWS provider chain.
+    expect(errorPaths(productionEnv({ SES_CREDENTIALS_FILE: undefined }))).toEqual([
+      'SES_CREDENTIALS_FILE',
+    ]);
+    expect(errorPaths(productionEnv({ SES_CREDENTIALS_FILE: 'credentials.json' }))).toEqual([
+      'SES_CREDENTIALS_FILE',
+    ]);
+    expect(errorPaths({ NODE_ENV: 'test' })).toEqual([]);
+    expect(errorPaths({ NODE_ENV: 'development' })).not.toContain('SES_CREDENTIALS_FILE');
     expect(errorPaths(productionEnv({ SES_FROM_EMAIL: undefined }))).toContain('SES_FROM_EMAIL');
   });
 

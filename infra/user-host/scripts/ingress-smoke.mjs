@@ -12,8 +12,8 @@
 // Web은 기본으로 stub(`X-Powered-By`를 붙임)이다. stub은 Web Proxy가 로그인 없는 요청을 로그인 화면으로 보내는 경로
 // (apps/web/src/proxy.ts에서 읽은 규칙, web-routes.mjs readWebProxyRedirect)에 실제 Web처럼 307을 내고 그 밖은 200이다.
 // `--web-image=<로컬 image>`를 주면 그 Web image를 운영 compose(infra/user-host/compose.yml)를 render한 Web environment 그대로
-// 띄운다. `--ingress-image=<로컬 image>`를 주면 ingress image를 build하지 않고 그 image를 쓴다(Web CD가 push 전에 방금 build한
-// 쌍으로 돌린다). node 내장 module만 쓴다(runtime gate에는 package 설치가 없다).
+// 띄운다. Web은 바깥 경로가 없는 network에만 있다(운영 Sentry로 보내지 못함). `--ingress-image=<로컬 image>`를 주면 ingress image를
+// build하지 않고 그 image를 쓴다(Web CD가 push 전에 방금 build한 쌍으로 돌린다). node 내장 module만 쓴다(runtime gate에는 package 설치가 없다).
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -596,6 +596,13 @@ async function waitForIngress(ports) {
   throw new Error('ingress did not accept HTTPS requests within 30 seconds');
 }
 
+// /proc/net/route에 기본 경로(Destination 00000000)가 있는지. 표 머리줄이 없으면 읽지 못한 것이라 멈춘다.
+export function hasDefaultRoute(routes) {
+  const [header, ...rows] = routes.trim().split('\n');
+  if (!/^Iface\s+Destination\s/u.test(header)) throw new Error('unexpected /proc/net/route output');
+  return rows.some((row) => row.trim().split(/\s+/u)[1] === '00000000');
+}
+
 function publishedPort(container, port) {
   const output = docker(['port', container, `${port}/tcp`])
     .stdout.trim()
@@ -906,9 +913,12 @@ export async function runIngressSmoke({
       'no-new-privileges:true',
     ];
     docker(['run', '--rm', ...hardening, ...mounts, names.image, 'nginx', '-t']);
+    // Web은 바깥으로 나가는 경로가 없는 network에만 둔다. 실제 Web image(운영 Sentry 설정)가 이 smoke에서 만든 오류·trace를
+    // 바깥으로 보내지 못한다.
     docker([
       'network',
       'create',
+      '--internal',
       '--label',
       LABEL,
       '--subnet',
@@ -953,17 +963,16 @@ export async function runIngressSmoke({
       'web',
       ...webArgs,
     ]);
+    // host port는 바깥 경로가 없는 network에서 열리지 않으므로 API network에서 연다. private listener가 Web transit 주소에
+    // bind하므로 두 network를 다 붙인 뒤 시작한다.
     docker([
-      'run',
-      '-d',
+      'create',
       '--label',
       LABEL,
       '--name',
       names.ingress,
       '--network',
-      names.network,
-      '--ip',
-      WEB_TRANSIT.ingress,
+      names.apiNetwork,
       '--network-alias',
       'ingress',
       ...hardening,
@@ -974,7 +983,19 @@ export async function runIngressSmoke({
       '127.0.0.1::8443',
       names.image,
     ]);
-    docker(['network', 'connect', '--alias', 'ingress', names.apiNetwork, names.ingress]);
+    docker([
+      'network',
+      'connect',
+      '--ip',
+      WEB_TRANSIT.ingress,
+      '--alias',
+      'ingress',
+      names.network,
+      names.ingress,
+    ]);
+    docker(['start', names.ingress]);
+    const routes = docker(['exec', names.web, 'cat', '/proc/net/route']).stdout;
+    if (hasDefaultRoute(routes)) throw new Error('the smoke Web has a route to the outside');
     for (const [name, network] of [
       [names.webPeer, names.network],
       [names.apiPeer, names.apiNetwork],

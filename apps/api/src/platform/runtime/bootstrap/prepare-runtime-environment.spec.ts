@@ -37,6 +37,7 @@ describe('prepareRuntimeEnvironment', () => {
       SECRET_MOUNT_DIRECTORY: mountDirectory,
       EMAIL_PROVIDER: 'ses',
       SES_REGION: 'ap-northeast-2',
+      SES_CREDENTIALS_FILE: '/run/aws/dormduri-api-ses/credentials.json',
     };
     const reader: SecretReaderPort = {
       readSecret: (name) => Promise.resolve(validSecretValue(name)),
@@ -92,6 +93,7 @@ describe('prepareRuntimeEnvironment', () => {
       SECRET_NAME_PREFIX: '/dormduri/production/api',
       EMAIL_PROVIDER: 'ses',
       SES_REGION: 'ap-northeast-2',
+      SES_CREDENTIALS_FILE: '/run/aws/dormduri-api-ses/credentials.json',
     };
     const reader = fakeAwsReader();
 
