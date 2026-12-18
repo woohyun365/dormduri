@@ -21,7 +21,7 @@ export const emailEnvSchema = {
   SES_CREDENTIALS_FILE: Joi.string()
     .trim()
     .pattern(/^\/[^\s]+$/u)
-    .optional(),
+    .when('NODE_ENV', { is: 'production', then: Joi.required(), otherwise: Joi.optional() }),
 } satisfies EnvSchemaDefinition;
 
 export const emailEnvKeys = defineEnvKeys([
@@ -88,7 +88,8 @@ export const emailEnvKeys = defineEnvKeys([
     owner: 'auth-mail',
     category: 'email',
     source: 'process-env',
-    defaultPolicy: 'optional',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
     description:
       'Absolute path of the short-lived SES credential file (credential_process JSON) the user host refresher writes. Unset uses the default AWS provider chain (local smoke only).',
   },
