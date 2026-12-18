@@ -1,36 +1,37 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import type { LegalPendingConsent } from '@repo/legal-contract';
-import { fn } from 'storybook/test';
+import type { LegalDocumentResponse, LegalPendingConsent } from '@repo/legal-contract';
+import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
 import '@/styles/authFont';
 import { ReconsentScreen } from '../components/reconsent/ReconsentScreen';
 import { reconsentCopy } from '../model/reconsentCopy';
 
+// The API seed's documents, as long as the ones in effect, under a version that takes effect later.
 function owed(
   kind: LegalPendingConsent['kind'],
-  title: string,
+  seed: LegalDocumentResponse,
   version: string,
 ): LegalPendingConsent {
   return {
     kind,
     document: {
+      ...seed,
       id: `${kind.toLowerCase()}-${version}`,
-      kind,
       version,
-      title,
       effectiveAt: `${version}T00:00:00+09:00`,
       lastModifiedAt: `${version}T00:00:00+09:00`,
-      summaryItems: ['바뀐 조항과 이유를 첫머리에 적었어요.'],
-      sections: [
-        { type: 'heading', level: 2, text: '제1조 목적' },
-        { type: 'paragraph', text: '이 문서는 돔두리 이용에 관한 사항을 정합니다.' },
-      ],
     },
   };
 }
 
+const bundle = seedActiveLegalDocumentsBundle();
 const pending = [
-  owed('TERMS_OF_SERVICE', '돔두리 이용약관', '2027-01-15'),
-  owed('PERSONAL_DATA_COLLECTION_USE_CONSENT', '개인정보 수집·이용 동의', '2027-01-15'),
+  owed('TERMS_OF_SERVICE', bundle.termsOfService, '2027-01-15'),
+  owed(
+    'PERSONAL_DATA_COLLECTION_USE_CONSENT',
+    bundle.personalDataCollectionUseConsent,
+    '2027-01-15',
+  ),
 ];
 const ready = { status: 'ready', pending } as const;
 const allChecked = Object.fromEntries(pending.map(({ document }) => [document.id, true]));
@@ -76,6 +77,22 @@ export const OneChecked: Story = {
   args: { checks: { [pending[0]!.document.id]: true } },
 };
 export const AllChecked: Story = { name: '모두 동의', args: { checks: allChecked } };
+export const ReadDocument: Story = {
+  name: '문서 내용 보기',
+  play: async ({ canvasElement }) => {
+    const { title } = pending[0]!.document;
+    const [view] = within(canvasElement).getAllByRole('button', {
+      name: new RegExp(reconsentCopy.view),
+    });
+    await userEvent.click(view!);
+    await expect(screen.getByRole('dialog', { name: title })).toBeVisible();
+  },
+};
+export const ReadDocumentLight: Story = {
+  ...ReadDocument,
+  name: '문서 내용 보기 · light',
+  args: { palette: 'light' },
+};
 export const Pending: Story = {
   name: '동의 기록 중',
   args: { checks: allChecked, submit: 'pending' },
