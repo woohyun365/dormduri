@@ -35,7 +35,7 @@ export function AuthSplitFrame({
     <div {...root} className={`${className} min-h-svh lg:grid lg:grid-cols-2 lg:bg-layer-default`}>
       <div className="flex min-h-svh flex-col items-center px-gutter py-8 md:max-lg:[@media(min-height:37.5rem)]:justify-center md:max-lg:[@media(min-height:37.5rem)]:py-section lg:px-10 lg:[@media(max-height:49.99rem)]:py-6">
         <header className="mb-8 flex w-full max-w-110 justify-center lg:[@media(max-height:49.99rem)]:mb-6">
-          <HomeLink onClick={onHomeClick} />
+          <HomeLink href="/" onClick={onHomeClick} />
         </header>
         <main className="flex w-full max-w-110 flex-col gap-6 md:max-lg:[@media(min-height:37.5rem)]:rounded-sheet md:max-lg:[@media(min-height:37.5rem)]:border md:max-lg:[@media(min-height:37.5rem)]:border-stroke-subtle md:max-lg:[@media(min-height:37.5rem)]:bg-layer-default md:max-lg:[@media(min-height:37.5rem)]:p-10 md:max-lg:[@media(min-height:37.5rem)]:depth-card lg:flex-1 lg:justify-center">
           {children}

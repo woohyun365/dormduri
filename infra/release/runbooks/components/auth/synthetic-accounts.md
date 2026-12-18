@@ -14,6 +14,8 @@
 | `owner-check` | Owner의 운영 화면 점검(다른 회원 data가 없는 화면만)                | 합성(Owner 점검) | Owner 비밀번호 관리자                                                                                                      |
 
 - 무인 셋은 재동의 gate에서 빠지고 Owner 점검 계정은 gate에 남는다(재동의 화면을 Owner가 보고 동의한다).
+- Owner 점검 계정은 사용자 Web의 로그인 화면에서 그 메일 주소와 비밀번호로 로그인한다. 로그인 화면은 메일 형식만 보고, 학교 메일 제한은
+  가입과 인증 코드 요청에만 있다. 그래서 이 계정으로 비밀번호 찾기와 이메일 인증으로 하는 비밀번호 변경은 할 수 없다.
 - 메일 주소는 SES mailbox simulator success 주소에 계정마다 다른 무작위 label을 붙인 것이다: `success+<label>@simulator.amazonses.com`,
   label은 소문자·숫자·`-` 20~32자. 주소 형식이 공개돼도 label을 짐작할 수 없어야 하므로(공개된 주소로 누가 로그인 잠금을 일으키면 배포
   smoke가 실패한다) 비밀번호 관리자의 무작위 생성으로 만든다. Simulator로 가는 메일은 받는 사람이 없고 SES 일일 한도·평판·suppression

@@ -168,6 +168,22 @@ describe('LoginPageClient', () => {
     expect(mockLogin).not.toHaveBeenCalled();
   });
 
+  // The operations check account signs in on this screen and its address is not a school one (account.md AC-R20).
+  it('sends an address outside the school domain to the service', async () => {
+    mockLogin.mockResolvedValue({
+      success: false,
+      code: 'AUTH_INVALID_CREDENTIALS',
+      error: '이메일 또는 비밀번호가 올바르지 않습니다.',
+    });
+    render(<LoginPageClient />);
+
+    await submitWith('checker@example.com', 'wrongpass');
+
+    expect(mockLogin).toHaveBeenCalledTimes(1);
+    expect(emailField()).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByRole('alert')).toHaveTextContent(loginCopy.invalidCredentials);
+  });
+
   it('logs in with what was typed and goes to the arrival screen when the address has no next', async () => {
     render(<LoginPageClient />);
     fireEvent.click(screen.getByRole('checkbox', { name: loginCopy.keepSignedIn }));

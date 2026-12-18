@@ -12,7 +12,11 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
 
 - 로그인한 사람이 도착하는 곳은 model 상수 `AUTH_ARRIVAL_PATH` 하나입니다(`model/arrival.ts`). Main 화면이 열릴 때까지 계정 영역의
   준비 중 화면 `/account`이고, Main을 여는 작업이 이 상수를 `/main`으로 바꿉니다. 로그인 성공, 로그인한 사람이 로그인·가입·비밀번호
-  찾기를 열었을 때 모두 이 상수로 갑니다.
+  찾기를 열었을 때, 로그인 cookie가 있는 요청이 랜딩(`/`)을 열었을 때([`src/proxy.ts`](../../proxy.ts)) 모두 이 상수로 갑니다.
+- 화면 위 로고는 로그인 전 화면(로그인·가입·비밀번호 찾기)과 로그인 상태 확인 실패 화면에서 랜딩(`/`), 로그인한 사람의 재동의 화면에서
+  `AUTH_ARRIVAL_PATH`로 갑니다. 재동의를 마치지 않은 사람은 도착 화면의 gate가 재동의 화면으로 되돌립니다.
+- 로그인 칸은 메일 형식만 봅니다(API 로그인과 같은 `emailSchema`). 학교 메일 제한은 가입과 인증 코드 요청의 규칙이고, 학교 메일이 아닌
+  운영 점검 계정(`account.md` AC-R20)도 이 화면으로 로그인합니다. 없는 주소는 틀린 비밀번호와 같은 답을 받습니다(AU-R28).
 - 로그인 뒤 `next`는 보호 화면(`LOGIN_RETURN_PATH_ROOTS`, [`src/proxy.ts`](../../proxy.ts)의 보호 경로와 같음)과 그 아래 경로만
   따릅니다. 다른 사이트·API·인증 경로, 빈·점 조각, encode 글자, query, backslash는 도착 화면으로 갑니다(`model/loginRedirect.ts`).
 - 로그인 실패 문구는 계정이 있는지와 상태를 드러내지 않는 한 문장입니다(AU-R28). 이메일·비밀번호를 확인하라는 문장은 서비스가
@@ -134,7 +138,7 @@ props로 넘깁니다.
 | `model/arrival.ts`                                     | 로그인한 사람의 도착 경로                                                          |
 | `model/frameCopy.ts`                                   | 법적 안내 link, 단계 막대, 로그인 상태 안내와 확인 실패                            |
 | `model/loginCopy.ts`                                   | 로그인 화면 문구                                                                   |
-| `model/loginForm.ts`                                   | 로그인 form 값·칸 오류·결과 상태 type, 칸 검사(`@repo/account-contract` 학교 메일) |
+| `model/loginForm.ts`                                   | 로그인 form 값·칸 오류·결과 상태 type, 칸 검사(`@repo/account-contract` 메일 형식) |
 | `model/loginResult.ts`                                 | BFF 응답·요청 실패의 결과 상태(실패·잠금·요청 제한·처리 용량·이용 제한·서버·연결)  |
 | `model/loginRedirect.ts`                               | 로그인 뒤 `next` 허용 목록                                                         |
 | `model/loginRouteStatus.ts`                            | 로그인 주소의 `reset=success` 안내                                                 |

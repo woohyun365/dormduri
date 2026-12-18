@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LegalDocumentKind } from '@repo/legal-contract';
 import { LEGAL_VERSION_CHECK_HEADER } from '@/legal/api/legal-version-address.server';
-import { LOGIN_RETURN_PATH_ROOTS } from '@/screens/auth';
+import { AUTH_ARRIVAL_PATH, LOGIN_RETURN_PATH_ROOTS } from '@/screens/auth';
 import { config, proxy } from './proxy';
 
 // The API check itself has its own tests (src/legal/api/legal-version-address.server.test.ts).
@@ -54,8 +54,35 @@ describe('proxy route/session boundary', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
-  it('public root route는 proxy matcher 책임이 아니다', () => {
-    expect(config.matcher).not.toContain('/');
+  // The landing introduces the service to a visitor; a signed-in member stays inside it (Owner 2026-12-18).
+  it.each([
+    'auth-token=opaque-session',
+    'auth-renewal-token=opaque-renewal',
+    '__Host-auth-token=opaque-session',
+    '__Host-auth-renewal-token=opaque-renewal',
+  ])('auth cookie(%s)가 있으면 랜딩 대신 도착 경로로 임시 이동한다', async (cookie) => {
+    const response = await proxy(
+      new NextRequest('http://localhost/?from=share', { headers: { Cookie: cookie } }),
+    );
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(`http://localhost${AUTH_ARRIVAL_PATH}`);
+  });
+
+  it.each([undefined, 'theme=dark'])(
+    'auth cookie가 없으면(%s) 랜딩을 그대로 연다',
+    async (cookie) => {
+      const response = await proxy(
+        new NextRequest('http://localhost/', { headers: cookie ? { Cookie: cookie } : {} }),
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('location')).toBeNull();
+    },
+  );
+
+  it('랜딩과 보호 화면은 proxy를 거치고 공지 화면은 거치지 않는다', () => {
+    expect(config.matcher).toContain('/');
     for (const root of LOGIN_RETURN_PATH_ROOTS) {
       expect(config.matcher).toContain(`${root}/:path*`);
     }

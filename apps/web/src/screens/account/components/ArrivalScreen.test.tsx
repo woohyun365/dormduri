@@ -2,6 +2,7 @@ import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contrac
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
+import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
 import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
@@ -63,7 +64,10 @@ describe('ArrivalScreen', () => {
       <ArrivalScreen logout="idle" onLogout={vi.fn()} palette="light" />,
     );
 
-    expect(screen.getByRole('link', { name: frameCopy.home })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: frameCopy.home })).toHaveAttribute(
+      'href',
+      AUTH_ARRIVAL_PATH,
+    );
     expect(container.firstElementChild).toHaveAttribute('data-palette', 'light');
     expect(container).not.toHaveTextContent(INTERNAL_COPY_PATTERN);
   });
