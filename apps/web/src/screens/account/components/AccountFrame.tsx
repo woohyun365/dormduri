@@ -1,4 +1,6 @@
+import type { Route } from 'next';
 import type { MouseEventHandler, ReactNode } from 'react';
+import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { authRootProps, type AuthPalette } from '@/screens/ui/form';
 import { cardShapeFromMd, DocumentBackground, HomeLink } from '@/screens/ui/frame';
 import { FrameBack } from './FrameBack';
@@ -64,19 +66,22 @@ const accountCard = `${cardShapeFromMd} md:max-lg:[@media(min-height:37.5rem)]:p
  */
 export const accountGroupWidth = 'lg:w-176 lg:max-w-none';
 
-// The bar on top of the account screens with the logo home, over the column's width and from lg over the menu and
-// card group's. The arrival screen and the screen after leaving keep the same bar over their picture card, which
-// stays in the middle.
+// The bar on top of the account screens with the logo home (the arrival screen for a signed-in member), over the
+// column's width and from lg over the menu and card group's. The arrival screen and the screen after leaving keep the
+// same bar over their picture card, which stays in the middle.
 export function AccountBar({
+  homeHref = AUTH_ARRIVAL_PATH,
   onHomeClick,
 }: {
+  /** Where the logo goes; the screen after leaving, no longer signed in, names the landing. */
+  homeHref?: Route;
   /** Runs before the logo's link is followed (the screen after leaving goes home with a full load instead). */
   onHomeClick?: MouseEventHandler<HTMLAnchorElement>;
 }) {
   return (
     <header className="border-b border-stroke-subtle bg-layer-default px-gutter lg:px-10">
       <div className={`mx-auto flex h-14 w-full max-w-110 items-center ${accountGroupWidth}`}>
-        <HomeLink onClick={onHomeClick} />
+        <HomeLink href={homeHref} onClick={onHomeClick} />
       </div>
     </header>
   );

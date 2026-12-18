@@ -6,6 +6,15 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* The same ring drawn inside its box, for a box whose edge is the screen's or clips what is drawn past it (the text
+   that scrolls inside a window). */
+@utility focus-ring-inset {
+  outline-style: solid;
+  outline-width: var(--focus-ring-width);
+  outline-color: var(--band-focus-color, var(--color-stroke-focus));
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
 /* A band whose surface can match stroke-focus (inverse, photo) sets the ring color for everything
    inside it. */
 @utility focus-on-inverse {
@@ -317,4 +326,15 @@
 
 @utility pb-safe-area {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* The tallest a window over the screen gets: a sheet from the bottom leaves a tenth of the screen above it, a window
+   in the middle (md) a little more around it. On a short screen the room its layer leaves is less than that (100%).
+   What is longer scrolls inside the window. */
+@utility max-h-window {
+  max-height: min(100%, 90dvh);
+
+  @variant md {
+    max-height: min(100%, 85dvh);
+  }
 }

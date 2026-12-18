@@ -9,7 +9,7 @@ import {
 } from '@repo/account-contract';
 import { getCollegeCatalog } from '@repo/profile-contract';
 import { authApi } from '@/auth/api';
-import { useRedirectIfAuthenticated } from '@/auth/hooks';
+import { leaveForLanding, useRedirectIfAuthenticated } from '@/auth/hooks';
 import { getSignupLegalDocumentsBundle } from '@/legal/api/legal-documents-bundle.api';
 import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
@@ -33,10 +33,8 @@ import { requestCopy } from '@/screens/ui/model/requestCopy';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import SignupPageClient from '../SignupPageClient';
 
-const mockReplace = vi.fn();
-
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
 
 type ImageSource = string | { src: string };
@@ -58,7 +56,7 @@ vi.mock('next/image', () => ({
 
 vi.mock('@/auth/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/auth/hooks')>();
-  return { ...actual, useRedirectIfAuthenticated: vi.fn() };
+  return { ...actual, useRedirectIfAuthenticated: vi.fn(), leaveForLanding: vi.fn() };
 });
 
 vi.mock('@/auth/api', () => ({
@@ -800,7 +798,7 @@ describe('SignupPageClient', () => {
 
       fireEvent.click(screen.getByRole('link', { name: frameCopy.home }));
       await press(signupExitCopy.leave);
-      expect(mockReplace).toHaveBeenCalledWith('/');
+      expect(leaveForLanding).toHaveBeenCalledTimes(1);
     });
 
     it('keeps nothing typed in browser storage', async () => {

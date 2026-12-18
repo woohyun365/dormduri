@@ -12,7 +12,11 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
 
 - 로그인한 사람이 도착하는 곳은 model 상수 `AUTH_ARRIVAL_PATH` 하나입니다(`model/arrival.ts`). Main 화면이 열릴 때까지 계정 영역의
   준비 중 화면 `/account`이고, Main을 여는 작업이 이 상수를 `/main`으로 바꿉니다. 로그인 성공, 로그인한 사람이 로그인·가입·비밀번호
-  찾기를 열었을 때 모두 이 상수로 갑니다.
+  찾기를 열었을 때, 로그인 cookie가 있는 요청이 랜딩(`/`)을 열었을 때([`src/proxy.ts`](../../proxy.ts)) 모두 이 상수로 갑니다.
+- 화면 위 로고는 로그인 전 화면(로그인·가입·비밀번호 찾기)과 로그인 상태 확인 실패 화면에서 랜딩(`/`), 로그인한 사람의 재동의 화면에서
+  `AUTH_ARRIVAL_PATH`로 갑니다. 재동의를 마치지 않은 사람은 도착 화면의 gate가 재동의 화면으로 되돌립니다.
+- 로그인 칸은 메일 형식만 봅니다(API 로그인과 같은 `emailSchema`). 학교 메일 제한은 가입과 인증 코드 요청의 규칙이고, 학교 메일이 아닌
+  운영 점검 계정(`account.md` AC-R20)도 이 화면으로 로그인합니다. 없는 주소는 틀린 비밀번호와 같은 답을 받습니다(AU-R28).
 - 로그인 뒤 `next`는 보호 화면(`LOGIN_RETURN_PATH_ROOTS`, [`src/proxy.ts`](../../proxy.ts)의 보호 경로와 같음)과 그 아래 경로만
   따릅니다. 다른 사이트·API·인증 경로, 빈·점 조각, encode 글자, query, backslash는 도착 화면으로 갑니다(`model/loginRedirect.ts`).
 - 로그인 실패 문구는 계정이 있는지와 상태를 드러내지 않는 한 문장입니다(AU-R28). 이메일·비밀번호를 확인하라는 문장은 서비스가
@@ -98,6 +102,9 @@ props로 넘깁니다.
 - 선택 창은 md 미만에서 아래에서 올라오는 창, md 이상에서 칸 옆 목록(최대 240px)입니다. 목록은 열 때와 스크롤할 때 자리를 다시 재고
   남은 자리보다 크지 않습니다(`components/selectList.ts`). 화살표·Home·End·Enter·Space로 고르고 Esc·바깥 누름·뒤로 가기로 닫습니다
   (`components/useBackDismiss.ts`).
+- 문서 내용 보기 창(`LegalDocumentWindow`, 재동의와 함께 씀)은 높이가 화면의 90%(md 이상 85%)를 넘지 않습니다(`max-h-window`).
+  제목·시행일·닫기는 위에 남고 본문만 창 안에서 스크롤합니다. 열면 초점은 닫기 단추에 있고, Tab으로 본문에 가면 화살표·Page
+  Down·End로 내립니다.
 - 제출 실패의 모양은 로그인과 같습니다. 요청 반복 제한(429)은 남은 시간을 단추에, 처리 용량 초과(503)는 시간 없이 '잠시 후'입니다.
   입력은 그대로 둡니다.
 - 가입 화면의 이용약관·개인정보 처리방침 link는 새 탭입니다. 같은 탭에서 열면 입력한 값을 잃습니다.
@@ -134,7 +141,7 @@ props로 넘깁니다.
 | `model/arrival.ts`                                     | 로그인한 사람의 도착 경로                                                          |
 | `model/frameCopy.ts`                                   | 법적 안내 link, 단계 막대, 로그인 상태 안내와 확인 실패                            |
 | `model/loginCopy.ts`                                   | 로그인 화면 문구                                                                   |
-| `model/loginForm.ts`                                   | 로그인 form 값·칸 오류·결과 상태 type, 칸 검사(`@repo/account-contract` 학교 메일) |
+| `model/loginForm.ts`                                   | 로그인 form 값·칸 오류·결과 상태 type, 칸 검사(`@repo/account-contract` 메일 형식) |
 | `model/loginResult.ts`                                 | BFF 응답·요청 실패의 결과 상태(실패·잠금·요청 제한·처리 용량·이용 제한·서버·연결)  |
 | `model/loginRedirect.ts`                               | 로그인 뒤 `next` 허용 목록                                                         |
 | `model/loginRouteStatus.ts`                            | 로그인 주소의 `reset=success` 안내                                                 |
@@ -158,4 +165,6 @@ props로 넘깁니다.
   가입과 비밀번호 찾기의 흐름은 controller의 page test가 실제 단계 화면으로 봅니다.
 - route: [`src/app/auth-routes.test.ts`](../../app/auth-routes.test.ts)(route 파일과 인증 controller는 공개 entry만 import,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
+- browser: [`e2e/storybook/auth-reading-window.storybook.ts`](../../../e2e/storybook/auth-reading-window.storybook.ts)(가입 동의와 재동의의
+  문서 창 높이, 남는 제목과 닫기, 키보드로 본문 끝까지 내리기).
 - Storybook: `Auth/Page/<화면>`(재동의는 `Auth/Page/Reconsent`), `Auth/Components/Frames`(골격 H·A, dark·light).

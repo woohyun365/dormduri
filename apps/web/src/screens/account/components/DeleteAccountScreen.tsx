@@ -186,6 +186,7 @@ export function DeleteAccountDoneScreen({
   return (
     <div {...root} className={`${className} flex min-h-svh flex-col`}>
       <AccountBar
+        homeHref="/"
         onHomeClick={(event) => {
           event.preventDefault();
           onHome();

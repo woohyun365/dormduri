@@ -124,6 +124,8 @@ describe('DeleteAccountScreen', () => {
     render(<DeleteAccountDoneScreen onHome={onHome} />);
 
     const logo = screen.getByRole('link', { name: frameCopy.home });
+    // The account is gone, so its address is the landing's, not the arrival screen's.
+    expect(logo).toHaveAttribute('href', '/');
     expect(fireEvent.click(logo)).toBe(false);
     expect(onHome).toHaveBeenCalledTimes(1);
   });
