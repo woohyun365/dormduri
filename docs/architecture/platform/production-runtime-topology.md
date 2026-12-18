@@ -216,17 +216,17 @@ Public edge는 caller forwarded identity를 무시하고 원본 socket IP로 XFF
 scheme/authority는 외부 HTTPS와 canonical API authority이며 내부 HTTP나 임의 Host로 바뀌지 않는다.
 
 Public edge는 Web이 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정 화면과 `/_next/image`)에 원본 socket IP별 요청 한도를
-두고 넘으면 429 안내 화면과 `Retry-After`로 답한다. API의 IP 한도는 forwarding trust로 받은 방문자 주소로 세고, 렌더 경로의
-한도는 그 앞 ingress에서 센다([렌더 경로 요청 한도](../../../infra/user-host/README.md#렌더-경로-요청-한도)).
+두고 넘으면 429 안내 화면과 `Retry-After`로 답한다. API의 IP 한도는 forwarding trust가 켜져 있을 때만 방문자 주소로 세고,
+렌더 경로의 한도는 그 앞 ingress에서 센다([렌더 경로 요청 한도](../../../infra/user-host/README.md#렌더-경로-요청-한도)).
 
 API와 Web은 각각 전용 transit만 사용하며 application port를 host에 publish하지 않는다. Nginx만
 public/API/Web/observer network를 연결하고 upstream source를 명시적으로 bind한다. Observer는 exact
 collector peer의 token-protected metrics만 중계하며 API trust CIDR에 observer network를 포함하지 않는다.
 Public IPv6는 explicit dual-stack IPAM/listener로 지원하고 내부 transit은 IPv4를 유지할 수 있다.
 
-API 단계 첫 구성은 user host ingress(`infra/user-host/ingress/`)에 private listener와 Web·API transit만 둔다. 가입·로그인을 여는
-변경이 API의 forwarding trust를 그 private listener의 API transit 주소 범위 하나로 켠다(`HTTP_TRUST_PROXY_CIDRS`, #1137). 공개 API
-host는 이용자 API를 여는 단계가 더한다([repository 구조](#repository와-deploy-구조-목표)).
+API 단계 첫 구성은 user host ingress(`infra/user-host/ingress/`)에 private listener와 Web·API transit만 둔다. API의
+forwarding trust는 지금 꺼져 있고(`HTTP_TRUST_PROXY_CIDRS` 빈 값, #1137), 켤 때는 그 private listener의 API transit 주소 범위
+하나만 믿는다. 공개 API host는 이용자 API를 여는 단계가 더한다([repository 구조](#repository와-deploy-구조-목표)).
 실제 hostname/TLS/peer 관찰·network isolation·distinct-client/transport 검증 및 rollout/rollback
 증거가 없으면 forwarding trust 활성화는 승인되지 않는다. Source/정적 검증은 release evidence를 대신하지 않는다.
 
