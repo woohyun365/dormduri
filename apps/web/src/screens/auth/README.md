@@ -98,6 +98,9 @@ props로 넘깁니다.
 - 선택 창은 md 미만에서 아래에서 올라오는 창, md 이상에서 칸 옆 목록(최대 240px)입니다. 목록은 열 때와 스크롤할 때 자리를 다시 재고
   남은 자리보다 크지 않습니다(`components/selectList.ts`). 화살표·Home·End·Enter·Space로 고르고 Esc·바깥 누름·뒤로 가기로 닫습니다
   (`components/useBackDismiss.ts`).
+- 문서 내용 보기 창(`LegalDocumentWindow`, 재동의와 함께 씀)은 높이가 화면의 90%(md 이상 85%)를 넘지 않습니다(`max-h-window`).
+  제목·시행일·닫기는 위에 남고 본문만 창 안에서 스크롤합니다. 열면 초점은 닫기 단추에 있고, Tab으로 본문에 가면 화살표·Page
+  Down·End로 내립니다.
 - 제출 실패의 모양은 로그인과 같습니다. 요청 반복 제한(429)은 남은 시간을 단추에, 처리 용량 초과(503)는 시간 없이 '잠시 후'입니다.
   입력은 그대로 둡니다.
 - 가입 화면의 이용약관·개인정보 처리방침 link는 새 탭입니다. 같은 탭에서 열면 입력한 값을 잃습니다.
@@ -158,4 +161,6 @@ props로 넘깁니다.
   가입과 비밀번호 찾기의 흐름은 controller의 page test가 실제 단계 화면으로 봅니다.
 - route: [`src/app/auth-routes.test.ts`](../../app/auth-routes.test.ts)(route 파일과 인증 controller는 공개 entry만 import,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
+- browser: [`e2e/storybook/auth-reading-window.storybook.ts`](../../../e2e/storybook/auth-reading-window.storybook.ts)(가입 동의와 재동의의
+  문서 창 높이, 남는 제목과 닫기, 키보드로 본문 끝까지 내리기).
 - Storybook: `Auth/Page/<화면>`(재동의는 `Auth/Page/Reconsent`), `Auth/Components/Frames`(골격 H·A, dark·light).

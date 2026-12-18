@@ -117,6 +117,20 @@ describe('SignupConsentStep', () => {
       }
     });
 
+    it('keeps the title and the close button out of the text that scrolls, which takes the keyboard', () => {
+      show();
+      const dialog = open();
+      const { title } = bundle.personalDataCollectionUseConsent;
+      const text = within(dialog).getByRole('region', { name: title });
+
+      expect(text).toHaveAttribute('tabindex', '0');
+      expect(within(text).queryByRole('heading', { name: title })).not.toBeInTheDocument();
+      expect(within(text).queryByRole('button')).not.toBeInTheDocument();
+      expect(
+        within(dialog).getByRole('button', { name: legalDocumentWindowCopy.close }),
+      ).toBeInTheDocument();
+    });
+
     it('closes with its button and on going back, with the focus where it was opened', async () => {
       show();
       fireEvent.click(within(open()).getByRole('button', { name: legalDocumentWindowCopy.close }));
