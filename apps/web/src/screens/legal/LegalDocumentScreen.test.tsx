@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   LegalDocumentKind,
@@ -6,7 +7,6 @@ import {
   type LegalVersionComparison,
 } from '@repo/legal-contract';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
-import { opensDocument } from '@/screens/ui/test-support/opensDocument';
 import {
   LegalDocumentScreen,
   LegalUnavailableScreen,
@@ -40,6 +40,20 @@ import {
   legalScreenCopy,
   legalShellCopy,
 } from './model/legalScreenCopy';
+
+// Marks the links that move inside the page: without a router, as here, next/link leaves a click to the browser, so a
+// click cannot tell them from a plain link.
+vi.mock('next/link', () => ({
+  default: ({
+    replace: _replace,
+    children,
+    ...props
+  }: ComponentProps<'a'> & { replace?: boolean }) => (
+    <a {...props} data-client-link="">
+      {children}
+    </a>
+  ),
+}));
 
 const PRIVACY = LegalDocumentKind.PRIVACY_POLICY;
 const TERMS = LegalDocumentKind.TERMS_OF_SERVICE;
@@ -731,15 +745,20 @@ describe('legal document screen', () => {
     expect(within(logo).getAllByRole('img')).toHaveLength(1);
   });
 
-  // The landing is always a document of its own (screens/landing/README.md).
+  // The landing is always a document of its own (screens/landing/README.md); the two documents switch inside the page.
   it('opens the landing with a document load', () => {
     const { unmount } = renderScreen();
-    expect(opensDocument(screen.getByRole('link', { name: legalScreenCopy.homeLabel }))).toBe(true);
+    expect(screen.getByRole('link', { name: legalScreenCopy.homeLabel })).not.toHaveAttribute(
+      'data-client-link',
+    );
+    expect(screen.getByRole('link', { name: legalDocumentNames[TERMS] })).toHaveAttribute(
+      'data-client-link',
+    );
     unmount();
 
     render(<LegalUnavailableScreen kind={PRIVACY} />);
-    expect(opensDocument(screen.getByRole('link', { name: legalScreenCopy.homeActionLabel }))).toBe(
-      true,
+    expect(screen.getByRole('link', { name: legalScreenCopy.homeActionLabel })).not.toHaveAttribute(
+      'data-client-link',
     );
   });
 
