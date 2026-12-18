@@ -23,13 +23,14 @@ export function LegalShellHeader({ current }: { current: PublicLegalDocumentKind
   return (
     <header className="border-b border-stroke-subtle bg-layer-default lg:sticky lg:top-0 lg:z-20 print:hidden">
       <div className="mx-auto flex w-full max-w-page flex-wrap items-center justify-between gap-x-4 px-gutter py-2">
-        <Link
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the landing opens as a document of its own (screens/landing/README.md). */}
+        <a
           href="/"
           aria-label={legalScreenCopy.homeLabel}
           className="flex min-h-target-primary shrink-0 items-center rounded-control focus-visible:focus-ring"
         >
           <BrandLogo />
-        </Link>
+        </a>
         <span aria-hidden="true" className="basis-full sm:hidden" />
         <nav
           aria-label={legalScreenCopy.documentNavLabel}

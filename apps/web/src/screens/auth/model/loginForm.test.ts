@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { loginCopy } from './loginCopy';
 import { hasLoginFieldErrors, validateLoginForm } from './loginForm';
 
 describe('validateLoginForm', () => {
@@ -16,7 +17,7 @@ describe('validateLoginForm', () => {
     '메일 형식이 아닌 %s는 email error를 반환한다',
     (email) => {
       expect(validateLoginForm({ email, password: 'password123', rememberMe: false })).toEqual({
-        email: '이메일 주소를 정확히 입력해주세요.',
+        email: loginCopy.emailFormat,
       });
     },
   );

@@ -6,6 +6,7 @@ import {
   type LegalVersionComparison,
 } from '@repo/legal-contract';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
+import { opensDocument } from '@/screens/ui/test-support/opensDocument';
 import {
   LegalDocumentScreen,
   LegalUnavailableScreen,
@@ -728,6 +729,18 @@ describe('legal document screen', () => {
     const logo = screen.getByRole('link', { name: legalScreenCopy.homeLabel });
     expect(homeLinks[0]).toBe(logo);
     expect(within(logo).getAllByRole('img')).toHaveLength(1);
+  });
+
+  // The landing is always a document of its own (screens/landing/README.md).
+  it('opens the landing with a document load', () => {
+    const { unmount } = renderScreen();
+    expect(opensDocument(screen.getByRole('link', { name: legalScreenCopy.homeLabel }))).toBe(true);
+    unmount();
+
+    render(<LegalUnavailableScreen kind={PRIVACY} />);
+    expect(opensDocument(screen.getByRole('link', { name: legalScreenCopy.homeActionLabel }))).toBe(
+      true,
+    );
   });
 
   it('marks only a shown document with its source for the Web deploy check', () => {

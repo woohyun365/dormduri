@@ -1,4 +1,5 @@
 import { emailSchema } from '@repo/account-contract';
+import { loginCopy } from './loginCopy';
 
 export interface LoginFormValues {
   email: string;
@@ -46,7 +47,7 @@ export const INITIAL_LOGIN_FORM_VALUES: LoginFormValues = {
 // signs in on this screen too. The service answers an unknown address like a wrong password (AU-R28).
 function validateLoginEmail(email: string): string {
   if (!email.trim()) return '이메일을 입력해주세요.';
-  return emailSchema.safeParse(email).success ? '' : '이메일 주소를 정확히 입력해주세요.';
+  return emailSchema.safeParse(email).success ? '' : loginCopy.emailFormat;
 }
 
 export function validateLoginForm(values: LoginFormValues): LoginFieldErrors {

@@ -1,9 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
 import { authApi } from '@/auth/api';
-import { useHydrated, useRedirectIfAuthenticated } from '@/auth/hooks';
+import { leaveForLanding, useHydrated, useRedirectIfAuthenticated } from '@/auth/hooks';
 import { SignupCompleteStep, SignupExitDialog, SignupFrame } from '@/screens/auth/signup';
 import { useSignupExitGuard } from './hooks/useSignupExitGuard';
 import { useSignupFlow, type SignupFn } from './hooks/useSignupFlow';
@@ -18,7 +17,6 @@ import { EmailStep } from './steps/EmailStep';
 // just set. The journey watches the page only once the check finds a visitor who is not signed in (or cannot tell), so a
 // member passing through to the arrival screen is not counted as entering and leaving the first step.
 export default function SignupPageClient() {
-  const router = useRouter();
   const hydrated = useHydrated();
   const { sessionStatus, cancelSessionCheck } = useRedirectIfAuthenticated();
   const signup = useCallback<SignupFn>(
@@ -34,7 +32,7 @@ export default function SignupPageClient() {
   });
   const exit = useSignupExitGuard({
     shouldWarn: flow.hasProgress,
-    goHome: () => router.replace('/'),
+    goHome: leaveForLanding,
   });
 
   return (
