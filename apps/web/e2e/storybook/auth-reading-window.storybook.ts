@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signupConsentCopy } from '@/screens/auth/model/signupCopy';
+import { pickerCopy } from '@/screens/auth/model/frameCopy';
+import { signupAcademicCopy, signupConsentCopy } from '@/screens/auth/model/signupCopy';
 
 // The window a legal document is read in, over the signup's consent step and the reconsent screen (Owner 2026-12-18):
 // a long document does not make the window taller than its part of the screen, only its text scrolls, so the title, the
@@ -19,6 +20,9 @@ const VIEWPORTS = [
   { width: 768, height: 1024, most: 0.85 },
   { width: 1280, height: 800, most: 0.85 },
 ];
+
+// A 1280×1024 screen enlarged to 400% (WCAG 1.4.10): the text keeps at least half of the screen's height there.
+const ENLARGED = { width: 320, height: 256 };
 
 async function openStory(page: Page, id: string) {
   await page.goto(`/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
@@ -82,5 +86,39 @@ for (const { most, ...viewport } of VIEWPORTS) {
       .click();
     await expect(page.getByRole('dialog').getByRole('table').first()).toBeAttached();
     await expectOnlyTheTextToScroll(page, most);
+  });
+}
+
+for (const id of STORIES) {
+  test(`${id} keeps half of the screen for the text at 400%`, async ({ page }) => {
+    await page.setViewportSize(ENLARGED);
+    await openStory(page, id);
+    await expectOnlyTheTextToScroll(page, 0.9);
+    const text = await page.getByRole('dialog').getByRole('region').boundingBox();
+    expect(text!.height).toBeGreaterThanOrEqual(ENLARGED.height / 2);
+  });
+}
+
+// The list a phone opens from the bottom is a window over the screen too: the same part of the screen, its title and
+// close button in view.
+for (const viewport of [{ width: 390, height: 844 }, { width: 390, height: 480 }, ENLARGED]) {
+  const size = `${viewport.width}×${viewport.height}`;
+
+  test(`the select sheet stays within the window's height at ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openStory(page, 'auth-components-select--dark');
+    await page.getByRole('combobox').first().click();
+    const dialog = page.getByRole('dialog', {
+      name: pickerCopy.title(signupAcademicCopy.collegeLabel),
+    });
+    const window = await dialog.locator('> *').boundingBox();
+    expect(window!.height).toBeLessThanOrEqual(viewport.height * 0.9 + 1);
+    await expect(dialog.getByRole('heading', { level: 2 })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole('button')).toBeInViewport({ ratio: 1 });
+    const list = dialog.getByRole('listbox');
+    expect(
+      await list.evaluate((element) => element.scrollHeight - element.clientHeight),
+    ).toBeGreaterThan(0);
+    expect(await dialog.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
   });
 }

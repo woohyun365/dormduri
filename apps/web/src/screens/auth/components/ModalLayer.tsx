@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 // rendered while open. A window that can be long (a document, a list of choices) keeps itself within the layer and
 // scrolls its own content under its title and close control; the layer scrolls only what still does not fit, such as a
 // question on a very short screen. It stands from the bottom on phones and in the middle from md; the box it holds
-// draws that.
+// draws that. The room above it is for the press outside; a short screen gives most of it to the window.
 export function ModalLayer({
   role,
   labelledBy,
@@ -63,7 +63,7 @@ export function ModalLayer({
       onClick={(event) => {
         if (dismissOnOutside && event.target === event.currentTarget) onDismiss();
       }}
-      className={`fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 pt-16 text-fg-neutral ${className}`}
+      className={`fixed inset-0 z-50 flex h-full max-h-none w-full max-w-none flex-col items-center overflow-y-auto overscroll-contain bg-media-scrim/60 pt-16 text-fg-neutral short:pt-4 ${className}`}
     >
       {children}
     </dialog>
