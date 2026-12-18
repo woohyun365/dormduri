@@ -48,10 +48,10 @@ services:
       # SES 발신 credential(전용 role dormduri-api-ses-send의 임시 credential, credential_process JSON). host의 갱신 timer(SSM document
       # dormduri-api-ses-credentials가 설치)가 아래 읽기 전용 mount 디렉터리에 원자적으로 바꿔 쓰고 API가 SDK 호출마다 다시 읽는다.
       SES_CREDENTIALS_FILE: /run/aws/dormduri-api-ses/credentials.json
-      # forwarding trust(#1137): 빈 값이라 꺼져 있다. 켤 때는 hop 수로 믿지 않고 ingress private listener가 API transit에서
-      # 받는 동적 주소 범위 하나만 둔다(compose-contract.mjs apiForwardingTrustProblems).
+      # forwarding trust(#1137): hop 수로 믿지 않고 ingress private listener가 API transit에서 받는 동적 주소 범위 하나만
+      # 믿는다(compose-contract.mjs apiForwardingTrustProblems).
       HTTP_TRUST_PROXY_HOPS: '0'
-      HTTP_TRUST_PROXY_CIDRS: ''
+      HTTP_TRUST_PROXY_CIDRS: 10.217.11.8/29
       HTTP_CORS_ALLOWED_ORIGINS: https://app.example.com
       TZ: Asia/Seoul
       LOG_LEVEL: info
