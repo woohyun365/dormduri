@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { LegalDocumentPageResponse, LegalVersionComparison } from '@repo/legal-contract';
 import { controlButton, quietButton } from '@/screens/ui/controls/buttons';
 import {
@@ -194,9 +193,10 @@ function LegalMessageScreen({
           <a href={action.href} className={controlButton}>
             {action.label}
           </a>
-          <Link href="/" className={quietButton}>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the landing opens as a document of its own (screens/landing/README.md). */}
+          <a href="/" className={quietButton}>
             {legalScreenCopy.homeActionLabel}
-          </Link>
+          </a>
         </div>
         <p className="mt-12 border-t border-stroke-subtle pt-6 text-body-sm text-fg-muted break-keep">
           {contactLead}{' '}

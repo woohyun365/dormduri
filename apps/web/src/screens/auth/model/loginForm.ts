@@ -1,4 +1,5 @@
-import { validateKnuEmailFormat as validateKnuEmail } from '@repo/account-contract';
+import { emailSchema } from '@repo/account-contract';
+import { loginCopy } from './loginCopy';
 
 export interface LoginFormValues {
   email: string;
@@ -41,8 +42,16 @@ export const INITIAL_LOGIN_FORM_VALUES: LoginFormValues = {
   rememberMe: false,
 };
 
+// Login checks the address's form only, as the API does (emailSchema): which addresses may join is the rule of signup
+// and the code requests, and an account that is not a school address (the operations check account, account.md AC-R20)
+// signs in on this screen too. The service answers an unknown address like a wrong password (AU-R28).
+function validateLoginEmail(email: string): string {
+  if (!email.trim()) return '이메일을 입력해주세요.';
+  return emailSchema.safeParse(email).success ? '' : loginCopy.emailFormat;
+}
+
 export function validateLoginForm(values: LoginFormValues): LoginFieldErrors {
-  const email = validateKnuEmail(values.email);
+  const email = validateLoginEmail(values.email);
   const password = values.password ? '' : '비밀번호를 입력해주세요.';
 
   return {

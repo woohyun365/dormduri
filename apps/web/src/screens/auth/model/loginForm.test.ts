@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { loginCopy } from './loginCopy';
 import { hasLoginFieldErrors, validateLoginForm } from './loginForm';
 
 describe('validateLoginForm', () => {
@@ -12,14 +13,21 @@ describe('validateLoginForm', () => {
     expect(hasLoginFieldErrors(errors)).toBe(true);
   });
 
-  it('강원대 이메일 형식과 password required만 검증한다', () => {
-    expect(
-      validateLoginForm({
-        email: 'student@example.com',
-        password: 'password123',
-        rememberMe: false,
-      }),
-    ).toEqual({ email: '강원대학교 이메일(@kangwon.ac.kr)을 입력해주세요.' });
+  it.each(['student', 'student@', '@kangwon.ac.kr', 'stu dent@kangwon.ac.kr'])(
+    '메일 형식이 아닌 %s는 email error를 반환한다',
+    (email) => {
+      expect(validateLoginForm({ email, password: 'password123', rememberMe: false })).toEqual({
+        email: loginCopy.emailFormat,
+      });
+    },
+  );
+
+  // The school domain is signup's and the code requests' rule; login checks what the API checks (emailSchema), so an
+  // account that is not a school address, the operations check account, reaches the service.
+  it('학교 domain이 아닌 이메일과 앞뒤 공백은 막지 않고 password required를 검증한다', () => {
+    for (const email of ['checker+label@example.com', ' Student@kangwon.ac.kr ']) {
+      expect(validateLoginForm({ email, password: 'password123', rememberMe: false })).toEqual({});
+    }
     expect(
       validateLoginForm({
         email: 'student@kangwon.ac.kr',

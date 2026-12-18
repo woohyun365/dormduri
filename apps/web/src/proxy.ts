@@ -12,6 +12,7 @@ import {
   legalVersionAddressKind,
   type LegalVersionCheck,
 } from '@/legal/api/legal-version-address.server';
+import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 
 const AUTH_ROUTES = ['/login', '/signup', '/password-reset'] as const;
 // The screens a signed-out member is sent to login from, with `next` naming the screen to come back to. The login
@@ -73,6 +74,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // The landing introduces the service to a visitor, with login and signup; a signed-in member goes to the arrival
+  // screen instead (Owner 2026-12-18). The cookie only says a login may be there: the arrival screen checks the session,
+  // and one that ended clears the cookies, after which the landing opens again.
+  if (pathname === '/' && hasAuthTransport) {
+    return NextResponse.redirect(new URL(AUTH_ARRIVAL_PATH, request.url));
+  }
+
   // Auth route redirect와 authoritative session 판정은 client session resolve가 담당한다.
   // 인증 판정에서 Proxy는 dependency 장애를 logout으로 오인하지 않도록 cookie 존재 여부만 optimistic gate로 사용한다.
   if (isAuthRoute || isProtectedRoute) {
@@ -84,6 +92,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/',
     // Legal documents: every request, so a request's own version mark is dropped even where a query condition would
     // not match (such as an empty `?version=`).
     '/terms',

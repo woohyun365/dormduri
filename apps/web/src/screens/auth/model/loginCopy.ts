@@ -23,6 +23,8 @@ export const loginCopy = {
   lockedSubmit: '계정 잠금 중',
   throttledSubmit: '로그인 제한 중',
   remaining: requestCopy.remaining,
+  // The address is not a mail address at all; whether it is a member's is the service's answer (invalidCredentials).
+  emailFormat: '이메일 주소를 정확히 입력해주세요.',
   invalidCredentials: '이메일 또는 비밀번호를 확인해 주세요.',
   locked: '반복된 로그인 실패로 계정이 잠겼어요.',
   throttled: '로그인 요청이 반복되어 로그인이 제한됐어요.',

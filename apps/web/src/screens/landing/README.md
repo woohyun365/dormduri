@@ -16,6 +16,11 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
 - 개인정보 처리방침·이용약관에 시행 예정 판이 공지되어 있으면 header 위 띠에 문서마다 한 줄로 알립니다(법이 정한 개정 고지). 랜딩이
   부르는 API는 이 공개 열람 개정 예고(`/api/legal/revision-notices`) 하나입니다.
 - 랜딩은 이용 권한을 판단하지 않습니다. 기능 허용·거부는 API와 도메인 정책이 판단합니다.
+- 로그인한 사람은 랜딩 대신 도착 화면으로 갑니다(Owner 2026-12-18). 로그인 cookie가 있는 요청을 [`src/proxy.ts`](../../proxy.ts)가
+  `AUTH_ARRIVAL_PATH`([Auth](../auth/README.md))로 보내므로, 이 화면은 로그인 상태를 읽지 않고 로그인·가입 행동을 늘 그립니다.
+- 랜딩은 늘 자기 문서로 열립니다. 다른 화면에서 `/`로 가는 link와 랜딩에서 나가는 link는 client 이동(`next/link`)이 아니라 일반
+  link이고, 가입을 그만두고 나갈 때도 문서를 새로 엽니다(`leaveForLanding`). 로그인한 뒤 뒤로·앞으로 이동이 랜딩을 router 기억에서
+  되살리지 않고 다시 요청해 위 판정을 받게 하기 위해서입니다.
 - 방문 통계(Cloudflare Web Analytics)를 이 화면에서만 불러옵니다(`components/LandingVisitAnalytics.tsx`, build 때
   `NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN`이 없으면 아무것도 넣지 않음, SPA 자동 추적 끔). 목적·항목·수탁자는 결정 기록
   [`sec.privacy.landing-visit-analytics`](../../../../../docs/architecture/decisions/security-privacy.md#secprivacylanding-visit-analytics)이,

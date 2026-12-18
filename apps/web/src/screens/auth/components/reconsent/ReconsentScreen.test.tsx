@@ -2,6 +2,7 @@ import type { LegalPendingConsent } from '@repo/legal-contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
+import { AUTH_ARRIVAL_PATH } from '../../model/arrival';
 import { legalDocumentWindowCopy } from '../../model/frameCopy';
 import { reconsentCopy } from '../../model/reconsentCopy';
 import { ReconsentScreen, type ReconsentScreenProps } from './ReconsentScreen';
@@ -112,13 +113,10 @@ describe('ReconsentScreen', () => {
       'href',
       accountPaths.delete,
     );
-    // Besides the logo home, leaving is the only link.
-    expect(
-      screen
-        .queryAllByRole('link')
-        .map((link) => link.getAttribute('href'))
-        .filter((href) => href !== '/'),
-    ).toEqual([accountPaths.delete]);
+    // Besides the logo, which goes to the arrival screen, leaving is the only link.
+    const hrefs = screen.queryAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(hrefs).toContain(AUTH_ARRIVAL_PATH);
+    expect(hrefs.filter((href) => href !== AUTH_ARRIVAL_PATH)).toEqual([accountPaths.delete]);
   });
 
   it('says a changed document and keeps the list to agree again (LB-R11)', () => {
