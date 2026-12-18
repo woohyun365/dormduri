@@ -37,7 +37,7 @@ describe('MatchesController', () => {
       serverNow: '2026-02-10T03:00:00.000Z',
     });
 
-    await expect(controller.getOverview(authUser as never)).resolves.toEqual({
+    await expect(controller.getOverview(authUser)).resolves.toEqual({
       serverNow: '2026-02-10T03:00:00.000Z',
     });
     expect(matchesService.getMatchOverview).toHaveBeenCalledWith(authUser);
@@ -49,7 +49,7 @@ describe('MatchesController', () => {
     });
 
     await expect(
-      controller.requestUnmatch(authUser as never, 'active-1', {
+      controller.requestUnmatch(authUser, 'active-1', {
         activeMatchId: 'active-1',
         actorUserId: 'user-1',
       } as never),
@@ -62,7 +62,7 @@ describe('MatchesController', () => {
 
   it('unmatch 요청은 active match context와 auth actor가 다르면 fail-closed 처리한다', async () => {
     await expect(
-      controller.requestUnmatch(authUser as never, 'active-1', {
+      controller.requestUnmatch(authUser, 'active-1', {
         activeMatchId: 'active-1',
         actorUserId: 'other-user',
       } as never),
@@ -73,7 +73,7 @@ describe('MatchesController', () => {
 
   it('unmatch 요청은 active match context와 route param이 다르면 fail-closed 처리한다', async () => {
     await expect(
-      controller.requestUnmatch(authUser as never, 'active-1', {
+      controller.requestUnmatch(authUser, 'active-1', {
         activeMatchId: 'active-2',
         actorUserId: 'user-1',
       } as never),
@@ -88,7 +88,7 @@ describe('MatchesController', () => {
     });
 
     await expect(
-      controller.cancelUnmatchRequest(authUser as never, 'active-1', {
+      controller.cancelUnmatchRequest(authUser, 'active-1', {
         activeMatchId: 'active-1',
         actorUserId: 'user-1',
       } as never),
@@ -101,7 +101,7 @@ describe('MatchesController', () => {
 
   it('unmatch 취소는 active match context와 route param이 다르면 fail-closed 처리한다', async () => {
     await expect(
-      controller.cancelUnmatchRequest(authUser as never, 'active-1', {
+      controller.cancelUnmatchRequest(authUser, 'active-1', {
         activeMatchId: 'active-2',
         actorUserId: 'user-1',
       } as never),

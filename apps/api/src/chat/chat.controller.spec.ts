@@ -92,7 +92,7 @@ describe('ChatController', () => {
       pageInfo: { hasNextPage: false, nextCursor: null },
     });
 
-    await expect(controller.getThreads(authUser as never, '25', ' cursor-1 ')).resolves.toEqual({
+    await expect(controller.getThreads(authUser, '25', ' cursor-1 ')).resolves.toEqual({
       items: [],
       pageInfo: { hasNextPage: false, nextCursor: null },
     });
@@ -141,7 +141,7 @@ describe('ChatController', () => {
       past: [],
     });
 
-    await expect(controller.getConversationStats(authUser as never)).resolves.toEqual({
+    await expect(controller.getConversationStats(authUser)).resolves.toEqual({
       current: {
         seasonId: 'season-current',
         seasonName: '2026-1',
@@ -161,7 +161,7 @@ describe('ChatController', () => {
     });
 
     await expect(
-      controller.sendMessage(authUser as never, {
+      controller.sendMessage(authUser, {
         targetUserId: 'user-2',
         body: '안녕하세요',
         clientMessageId: 'client-message-1',
@@ -190,7 +190,7 @@ describe('ChatController', () => {
     });
 
     await expect(
-      controller.sendMessage(authUser as never, {
+      controller.sendMessage(authUser, {
         targetUserId: 'user-2',
         body: '안녕하세요',
         clientMessageId: 'client-message-rate-limited',
@@ -222,7 +222,7 @@ describe('ChatController', () => {
     });
 
     await expect(
-      controller.getThreadDetail(authUser as never, 'thread-1', {
+      controller.getThreadDetail(authUser, 'thread-1', {
         threadId: 'thread-1',
         actorUserId: 'user-1',
       } as never),
@@ -236,7 +236,7 @@ describe('ChatController', () => {
 
   it('thread detail은 chat thread context와 auth actor가 다르면 fail-closed 처리한다', async () => {
     await expect(
-      controller.getThreadDetail(authUser as never, 'thread-1', {
+      controller.getThreadDetail(authUser, 'thread-1', {
         threadId: 'thread-1',
         actorUserId: 'other-user',
       } as never),
@@ -247,7 +247,7 @@ describe('ChatController', () => {
 
   it('thread detail은 chat thread context와 route param이 다르면 fail-closed 처리한다', async () => {
     await expect(
-      controller.getThreadDetail(authUser as never, 'thread-1', {
+      controller.getThreadDetail(authUser, 'thread-1', {
         threadId: 'thread-2',
         actorUserId: 'user-1',
       } as never),
@@ -262,7 +262,7 @@ describe('ChatController', () => {
       archived: false,
     });
 
-    await expect(controller.leaveThread(authUser as never, 'thread-1')).resolves.toEqual({
+    await expect(controller.leaveThread(authUser, 'thread-1')).resolves.toEqual({
       threadId: 'thread-1',
       archived: false,
     });
@@ -279,7 +279,7 @@ describe('ChatController', () => {
 
     await expect(
       controller.updateReadMarker(
-        authUser as never,
+        authUser,
         'thread-1',
         {
           lastReadMessageId: 'message-1',
@@ -304,9 +304,7 @@ describe('ChatController', () => {
       hasMore: false,
     });
 
-    await expect(
-      controller.replayRealtimeEvents(authUser as never, ' cursor-1 ', '25'),
-    ).resolves.toEqual({
+    await expect(controller.replayRealtimeEvents(authUser, ' cursor-1 ', '25')).resolves.toEqual({
       ok: true,
       events: [],
       nextCursor: null,
@@ -327,7 +325,7 @@ describe('ChatController', () => {
       resyncRequired: true,
     });
 
-    await expect(controller.replayRealtimeEvents(authUser as never)).resolves.toEqual({
+    await expect(controller.replayRealtimeEvents(authUser)).resolves.toEqual({
       ok: false,
       reason: 'CURSOR_EXPIRED',
       resyncRequired: true,
@@ -354,7 +352,7 @@ describe('ChatController', () => {
     });
 
     await expect(
-      controller.issueRealtimeTicket(authUser as never, 'Bearer access-token-1', '203.0.113.20'),
+      controller.issueRealtimeTicket(authUser, 'Bearer access-token-1', '203.0.113.20'),
     ).resolves.toEqual({
       ticket: 'ticket-1',
       scope: 'chat:realtime',
@@ -372,7 +370,7 @@ describe('ChatController', () => {
     realtimeTicketService.issueTicketFromAccessToken.mockResolvedValueOnce(null);
 
     await expect(
-      controller.issueRealtimeTicket(authUser as never, undefined, 'unknown'),
+      controller.issueRealtimeTicket(authUser, undefined, 'unknown'),
     ).rejects.toMatchObject({
       response: { code: 'UNAUTHENTICATED' },
     });
@@ -386,7 +384,7 @@ describe('ChatController', () => {
     });
 
     await expect(
-      controller.issueRealtimeTicket(authUser as never, 'Bearer access-token-1', 'unknown'),
+      controller.issueRealtimeTicket(authUser, 'Bearer access-token-1', 'unknown'),
     ).rejects.toMatchObject({
       response: {
         code: 'CHAT_REALTIME_RATE_LIMITED',
