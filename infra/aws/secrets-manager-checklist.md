@@ -42,8 +42,8 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
 - 각 묶음의 `SecretString`은 key를 이름으로 갖는 JSON object다. 값은 비어 있지 않은 문자열이다.
 - runtime 묶음의 key 목록은 contract가 원본이고, contract는 `apps/api/src/config/composition/api-config.registry.ts`의 production
   required secret과 같다(`apps/api/test/operations/platform/lightsail-secret-delivery.spec.ts`).
-- contract의 `requiredFiles`가 바뀐 변경을 `main`에 올리면 runtime 묶음의 key 변경과 AWS document `dormduri-api-deploy` 새 버전을
-  같은 때(그 변경을 담은 `api-cd` 실행의 deploy 승인 전)에 한다. `optionalFiles`의 key는 그 key를 아는 document 판이 기본이 된
+- contract의 `requiredFiles`가 바뀐 변경을 `main`에 올리면 runtime 묶음의 key 변경, AWS document `dormduri-api-deploy` 새 버전,
+  [Host 도구 document](../release/runbooks/api-stage-deploy.md#host-도구-document) 새 버전과 재전송을 같은 때(그 변경을 담은 `api-cd` 실행의 deploy 승인 전)에 한다. `optionalFiles`의 key는 그 key를 아는 document 판이 기본이 된
   뒤에만 넣는다(앞 판 document는 여분 key로 거부한다). 빼는 것은 언제든 되고, Sentry를 되돌릴 때는 key를 먼저 빼고 재배포한 뒤
   document를 앞 판으로 돌린다([API Sentry readiness](../release/runbooks/components/api-sentry/readiness.md)). Document의 묶음 설치는 빠진 key와 여분 key를 모두 거부하므로(아래
   Host 전달 2) 한쪽만 바뀐 동안의 deploy·rollback은 `secret-invalid`로 멈춘다(돌고 있는 API는 그대로). API는 자기 image가 요구하는
@@ -74,7 +74,8 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
 
 ## Host 전달
 
-API 배포 document(`infra/user-host/api/ssm/deploy-api.sh`)가 rollout 전에 다음을 한다.
+API 배포 document(`infra/user-host/api/ssm/deploy-api.sh`)가 rollout 전에 다음을 한다. 쓰는 도구 둘(`secret_bundle.py`와 contract)은
+Owner가 미리 깐 host 도구이고, 배포 document와 다른 판이면 1 전에 `host-tools`로 멈춘다.
 
 1. Host role로 `get-secret-value`를 부르고 받은 JSON은 pipe로만 넘긴다. SSM 출력과 host log에 값이 남지 않는다.
 2. `secret_bundle.py`(host의 `python3`, contract를 읽음)가 `/opt/dormduri/secrets/api/releases/<release>`에 key별 파일을 쓴다.

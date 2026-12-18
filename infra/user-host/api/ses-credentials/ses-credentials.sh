@@ -3,9 +3,11 @@
 # role은 이 document를 보낼 수 없다, infra/aws/scripts/policy-templates.mjs). infra/user-host/scripts/ssm-document.mjs가 이 파일과
 # ses-credentials-refresh.sh로 dormduri-api-ses-credentials.json을 만든다. 파라미터는 없다.
 # 갱신 script를 root 전용 경로에 쓰고 systemd service·timer(부팅 1분 뒤, 그 뒤 15분마다)를 설치한 다음 한 번 바로 갱신하고 timer를
-# 켠다. 갱신이 실패하면(발신 전용 role이나 host role의 assume 권한이 없음 등) timer를 켜지 않고 끝내며 지금 credential 파일은 그대로
-# 둔다. API 배포 document는 이 디렉터리를 API container에 mount하고 rollout 전 메일 설정 확인이 credential을 읽으므로, 처음 한 번은
-# API 배포 전에 보낸다. 갱신 script·unit을 바꾼 판이 merge되면 다시 보낸다.
+# 켠다. host가 꺼진 동안 credential(1시간)이 끝나면 첫 timer 전에 API가 집은 메일이 실패하므로, 부팅 때는 boot service가 Docker보다
+# 먼저 갱신한다(SSM agent가 host role credential을 되살릴 때까지 5초마다, 최대 2분). 실패해도 Docker는 그 뒤 시작한다(순서만 정함).
+# 갱신이 실패하면(발신 전용 role이나 host role의 assume 권한이 없음 등) timer를 켜지 않고 끝내며 지금 credential 파일은 그대로 둔다.
+# API 배포 document는 이 디렉터리를 API container에 mount하고 rollout 전 메일 설정 확인이 credential을 읽으므로, 처음 한 번은 API 배포
+# 전에 보낸다. 갱신 script·unit을 바꾼 판이 merge되면 다시 보낸다.
 # 표준 출력에는 RESULT 줄만 쓰고 aws 오류는 root 전용 host log(/opt/dormduri/state/ses-credentials.log)에만 쓴다.
 # 종료 코드: 0 성공, 1 실패, 75 다른 배포가 실행 중(host lock).
 set -euo pipefail
@@ -64,12 +66,27 @@ RandomizedDelaySec=30s
 [Install]
 WantedBy=timers.target
 UNIT
+cat >"${units}/${unit}-boot.service" <<UNIT
+[Unit]
+Description=dormduri API SES sending credential refresh before Docker starts
+Wants=network-online.target
+After=network-online.target
+Before=docker.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=120
+ExecStart=/bin/bash -c 'until /bin/bash ${refresh}; do sleep 5; done'
+
+[Install]
+WantedBy=multi-user.target
+UNIT
 
 if ! bash "${refresh}" >>"${log}" 2>&1; then
   say "RESULT=failed action=install reason=refresh"
   exit 1
 fi
-if ! { systemctl daemon-reload && systemctl enable --now "${unit}.timer"; } >>"${log}" 2>&1; then
+if ! { systemctl daemon-reload && systemctl enable "${unit}-boot.service" && systemctl enable --now "${unit}.timer"; } >>"${log}" 2>&1; then
   say "RESULT=failed action=install reason=timer"
   exit 1
 fi

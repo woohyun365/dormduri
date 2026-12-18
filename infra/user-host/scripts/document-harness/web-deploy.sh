@@ -1,5 +1,5 @@
 # web document 배포 경로: 가짜 aws·docker·curl 위에서 배포·자동 복귀·점검 mode·rollback 대조, 옛 기록 채택, API 묶음
-# 조각 동반, API transit 불일치를 차례로 실행한다.
+# 조각 동반, API transit 불일치, Auth 닫힌 시각 기록을 차례로 실행한다.
 set -u
 . /work/common.sh
 install -d /opt/dormduri/tls
@@ -11,7 +11,12 @@ install -m 0755 /work/stubs/docker-web /usr/local/bin/docker
 state=/opt/dormduri/state
 run() {
   local name=$1 code current previous flag format cfrag pfrag apifrag orphans composed apisvc apivar obsvar
+  local closed closed_before closed_current started
   shift
+  closed_before=$(cat "${state}/auth-closed-since" 2>/dev/null)
+  closed_current=none
+  [ -f "${state}/current" ] && closed_current=$(date -u -d "@$(stat -c %Y "${state}/current")" +%Y-%m-%dT%H:%M:%SZ)
+  started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   : >/tmp/docker.log
   : >/tmp/services.log
   : >/tmp/apivars.log
@@ -40,9 +45,16 @@ run() {
   grep -Eq '^[a-z]+:(.* )?(api|migrate)( |$)' /tmp/services.log && apisvc=yes
   apivar=$(cut -c8 /tmp/apivars.log | sort -u | paste -sd, -)
   obsvar=$(cut -c1 /tmp/obsvars.log | sort -u | paste -sd, -)
-  printf 'case=%s exit=%s current=%s previous=%s flag=%s format=%s cfrag=%s pfrag=%s apifrag=%s orphans=%s composed=%s apisvc=%s apivar=%s obsvar=%s out=%s\n' \
+  # Auth 닫힌 시각 기록(closed): none(없음)·same(실행 전 기록 그대로)·current(실행 전 Web 기록이 바뀐 시각)·now(이번 실행 시각).
+  closed=$(cat "${state}/auth-closed-since" 2>/dev/null)
+  if [ -z "${closed}" ]; then closed=none
+  elif [ "${closed}" = "${closed_before}" ]; then closed=same
+  elif [ "${closed}" = "${closed_current}" ]; then closed=current
+  elif [[ ! ${closed} < ${started} ]]; then closed=now
+  else closed=other; fi
+  printf 'case=%s exit=%s current=%s previous=%s flag=%s format=%s cfrag=%s pfrag=%s apifrag=%s orphans=%s composed=%s apisvc=%s apivar=%s obsvar=%s closed=%s out=%s\n' \
     "${name}" "${code}" "${current}" "${previous}" "${flag}" "${format}" "${cfrag}" "${pfrag}" "${apifrag}" "${orphans}" \
-    "${composed}" "${apisvc}" "${apivar:-none}" "${obsvar:-none}" "$(result_line /tmp/out)"
+    "${composed}" "${apisvc}" "${apivar:-none}" "${obsvar:-none}" "${closed}" "$(result_line /tmp/out)"
 }
 deploy() { run "$1" "${@:3}" SSM_action=deploy SSM_webDigest="$(pair "$2")" SSM_ingressDigest="${I}"; }
 rollback() { run "$1" "${@:3}" SSM_action=rollback SSM_webDigest="$(pair "$2")" SSM_ingressDigest="${I}"; }
@@ -101,4 +113,30 @@ rollback legacy-rollback-with-api-current 5
 # 같은 이름의 API transit network가 다른 subnet으로 있으면 compose 전에 멈춘다.
 printf '172.30.0.0/16' >/tmp/net
 deploy network-mismatch 9
+
+# Auth 닫힌 시각 기록(state/auth-closed-since): 새 쌍이 Auth를 닫으면 그 배포 시각을 적고, 닫힌 채 다시 배포·rollback·점검 mode·무응답이면
+# 그대로 두고, 열리면 지운다. 기록이 없거나 형식이 틀린 채 닫혀 있으면 배포 전 Web 기록이 바뀐 시각을 적는다. 되돌려진 새 쌍은 적지 않는다.
+rm -rf "${state}" /opt/dormduri/mode /opt/dormduri/releases /tmp/running_web /tmp/net
+age_current() { touch -d 2026-01-01T00:00:00Z "${state}/current"; }
+deploy auth-open-records-nothing 1
+deploy auth-closing-pair-rolled-back-records-nothing 2 AUTH_CLOSED="$(pair 2)" BAD_SMOKE="$(pair 2)"
+age_current
+deploy auth-closing-records-deploy-time 2 AUTH_CLOSED="$(pair 2)"
+printf '2026-01-02T03:04:05Z\n' >"${state}/auth-closed-since"
+deploy auth-closed-redeploy-keeps-time 3 AUTH_CLOSED="$(pair 2) $(pair 3)"
+deploy auth-no-answer-keeps-time 4 AUTH_DOWN=1
+run auth-maintenance-keeps-time SSM_action=maintenance SSM_webDigest="$(pair 4)" SSM_ingressDigest="${I}"
+deploy auth-closed-after-maintenance-keeps-time 5 AUTH_CLOSED="$(pair 5)"
+rollback auth-closed-rollback-keeps-time 4 AUTH_CLOSED="$(pair 4) $(pair 5)"
+rm -f "${state}/auth-closed-since"
+age_current
+deploy auth-closed-without-record-uses-web-record 6 AUTH_CLOSED="$(pair 4) $(pair 6)"
+printf 'not a time\n' >"${state}/auth-closed-since"
+age_current
+deploy auth-closed-broken-record-uses-web-record 7 AUTH_CLOSED="$(pair 6) $(pair 7)"
+deploy auth-open-clears-time 8 AUTH_CLOSED="$(pair 7)"
+
+# aws 실패는 오류 이름만 host log에 남는다.
+deploy sts-failure 9 BAD_STS=1
+aws_error_case 'AWS_ERROR code=AccessDenied operation=GetCallerIdentity exit=254' "${state}/deploy.log" /tmp/stdout-all
 isolation_line 'api|migrate|prometheus|loki|alloy|alertmanager|grafana'

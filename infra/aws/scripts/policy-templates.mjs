@@ -8,8 +8,8 @@
 // 백오피스(backoffice-foundation D-BF16): backoffice-cd(`backoffice-publish-role.*`·`backoffice-deploy-role.*`, 백오피스 세
 // repository와 `dormduri-backoffice-deploy`, 대상 tag `backoffice-app`)와 백오피스 host role(`backoffice-host-role.*`, 세
 // repository pull과 `/dormduri/production/backoffice` 하나). 백오피스 host role의 신뢰 정책은 host-role.trust.json과 같다.
-// 첫 owner 등록 code document(`dormduri-backoffice-bootstrap-owner`)와 합성 계정 one-off document(`dormduri-api-synthetic-account`)는
-// 어느 CD role도 보낼 수 없다(Owner 관리 권한만, deploy role의 SendCommand는 자기 document 하나).
+// 첫 owner 등록 code document(`dormduri-backoffice-bootstrap-owner`), 합성 계정 one-off document(`dormduri-api-synthetic-account`),
+// SES credential 갱신 document(`dormduri-api-ses-credentials`)와 host 도구 document(`dormduri-api-host-tools`)는 어느 CD role도 보낼 수 없다(Owner 관리 권한만, deploy role의 SendCommand는 자기 document 하나).
 // API SES 발신(`api-ses-send-role.*`·`host-role.ses-assume.json`): user host role(이름은 `<USER_HOST_ROLE_NAME>`)만 발신 전용 role
 // `dormduri-api-ses-send`를 assume하고, 그 role은 `dormduri.com` 주소에서 구성 세트 `dormduri-production`으로 보내는 SendEmail과
 // 배포 전 메일 설정 확인의 읽기 셋(계정 발송 상태·구성 세트·발신 domain)만 한다. host role의 SES 권한은 그 assume 하나다.

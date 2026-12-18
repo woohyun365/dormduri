@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # dormduri-api-deploy 본문(API 묶음: api·migrate one-off·관측 다섯·수신 gateway). infra/user-host/scripts/ssm-document.mjs가 이 파일, web 묶음
-# document와 같은 ../../ssm/lib.sh, ../compose.yml(API 묶음 조각), secret_bundle.py, secret-mount contract로 SSM Command
-# document(dormduri-api-deploy.json)를 만든다. 파라미터는 interpolationType ENV_VAR로 SSM_action·SSM_apiDigest·
-# SSM_apiMigrateDigest·SSM_observabilityConfigDigest 환경 변수로만 받는다. 임의 명령을 받지 않는다.
+# document와 같은 ../../ssm/lib.sh, ../compose.yml(API 묶음 조각)로 SSM Command document(dormduri-api-deploy.json)를 만든다.
+# secret 설치 도구 둘(secret_bundle.py, secret-mount contract)은 document dormduri-api-host-tools가 host에 깔고 여기서는 sha256만
+# 대조한다. 파라미터는 interpolationType ENV_VAR로 SSM_action·SSM_apiDigest·SSM_apiMigrateDigest·
+# SSM_observabilityConfigDigest 환경 변수로만 받는다. 임의 명령을 받지 않는다.
 # 표준 출력은 SSM 결과로 deploy role에 보이므로 RESULT·단계 줄과 digest만 쓴다. registry 주소·compose 출력은 root 전용
 # host log(/opt/dormduri/state/deploy-api.log)에만 남긴다. secret 값은 어디에도 쓰지 않는다(Secrets Manager → pipe → 0400 파일).
 # 순서(D-AB12): lock → secret 꺼내기·설치 → 메일 설정 확인(새 API image one-off) → Auth 단계 판정 → migrate·reference data·grant·
@@ -79,16 +80,13 @@ case "${action}" in
   deploy | rollback)
     record_is_current_format "${web_record}" || fail web-record-legacy 2
     [ ! -e "${base}/mode/maintenance" ] || fail web-maintenance 2
+    # host에 깔린 secret 설치 도구가 이 document와 같은 판인지 본다. 다르면 secret을 꺼내기 전에 멈춘다.
+    sha256sum --check --status 2>/dev/null <<SUMS || fail host-tools 2
+__SECRET_BUNDLE_SHA256__  ${tools}/secret_bundle.py
+__SECRET_CONTRACT_SHA256__  ${tools}/secret-mount.contract.json
+SUMS
     ;;
 esac
-
-cat >"${tools}/secret_bundle.py" <<'PY'
-#__SECRET_BUNDLE_PY__
-PY
-cat >"${tools}/secret-mount.contract.json" <<'JSON'
-#__SECRET_CONTRACT_JSON__
-JSON
-chmod 0600 "${tools}/secret_bundle.py" "${tools}/secret-mount.contract.json"
 
 registry_init
 ensure_api_transit
@@ -110,7 +108,7 @@ mv "${new_dir}/compose.yml.tmp" "${new_dir}/compose.yml"
 
 # Secrets Manager 값은 pipe로만 python3에 넘긴다. 조회 실패와 묶음 형식 실패를 구분하려고 조회 실패만 표시 파일을 둔다.
 secret_json() {
-  aws secretsmanager get-secret-value --secret-id "$1" --query SecretString --output text 2>>"${log}" || {
+  quiet_aws aws secretsmanager get-secret-value --secret-id "$1" --query SecretString --output text || {
     : >"${api_state}/.fetch-failed"
     return 1
   }
@@ -204,20 +202,16 @@ mail_preflight() {
   return "${rc}"
 }
 
-# outbox 단계의 Auth 단계: host ingress가 Auth 경로에 '준비 중' JSON 503(ingress-responses.json api-coming-soon)을 내면 닫힘, 다른
-# 응답이면 열림, 응답이 없으면 멈춘다. 닫힌 시각은 Web 기록(current)이 마지막으로 바뀐 시각이다(Web 배포·되돌림이 원자적으로 바꾼다).
-auth_host=dormduri.com
+# outbox 단계에 Auth 단계를 넘긴다(auth_stage_now). 응답이 없으면 멈춘다. 닫힌 시각은 web document가 적은 전환 시각이고, 기록이
+# 없으면(그 기록을 쓰지 않던 web document로 닫은 뒤) Web 기록(current)이 마지막으로 바뀐 시각이다.
 auth_stage() {
-  local body=${api_state}/.auth code
-  code=$(curl -s -o "${body}" -w '%{http_code}' --max-time 10 --resolve "${auth_host}:443:127.0.0.1" \
-    "https://${auth_host}/api/auth/session/resolve" || true)
-  export AUTH_MAIL_OUTBOX_STAGE=open AUTH_MAIL_OUTBOX_CLOSED_SINCE=''
-  if [ "${code}" = 503 ] && grep -qF '"status":"coming-soon"' "${body}"; then
-    AUTH_MAIL_OUTBOX_STAGE=closed
-    AUTH_MAIL_OUTBOX_CLOSED_SINCE=$(date -u -d "@$(stat -c %Y "${web_record}")" +%Y-%m-%dT%H:%M:%SZ) || code=000
-  fi
-  rm -f "${body}"
-  [ "${code:-000}" != 000 ] || return 1
+  export AUTH_MAIL_OUTBOX_STAGE AUTH_MAIL_OUTBOX_CLOSED_SINCE=''
+  AUTH_MAIL_OUTBOX_STAGE=$(auth_stage_now)
+  case "${AUTH_MAIL_OUTBOX_STAGE}" in
+    open) ;;
+    closed) AUTH_MAIL_OUTBOX_CLOSED_SINCE=$(auth_closed_time || utc_mtime "${web_record}") || return 1 ;;
+    *) return 1 ;;
+  esac
   say "AUTH_STAGE stage=${AUTH_MAIL_OUTBOX_STAGE} closedSince=${AUTH_MAIL_OUTBOX_CLOSED_SINCE:-none}"
 }
 
@@ -322,8 +316,8 @@ fill_obs_config() {
 write_obs_secrets() {
   local tmp name status=0
   tmp=$(mktemp -d "${base}/secrets/.obs.XXXXXX") || return 1
-  obs_within secret-fetch aws secretsmanager get-secret-value --secret-id "${obs_secret}" --query SecretString \
-    --output text 2>>"${log}" | secret_py observability "${tools}/secret-mount.contract.json" "${tmp}" \
+  quiet_aws obs_within secret-fetch aws secretsmanager get-secret-value --secret-id "${obs_secret}" --query SecretString \
+    --output text | secret_py observability "${tools}/secret-mount.contract.json" "${tmp}" \
     && install -m 0400 -o 65534 -g 65534 "${secret_releases}/$1/METRICS_BEARER_TOKEN" "${tmp}/api-metrics-bearer-token" \
     || status=1
   for name in slack-webhook-url grafana-admin-password api-metrics-bearer-token gateway-access.conf; do

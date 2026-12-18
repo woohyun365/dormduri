@@ -10,7 +10,7 @@ state=/opt/dormduri/state
 dir=/opt/dormduri/secrets/api/ses-credentials
 install -d /etc/systemd/system
 run() {
-  local name=$1 code file dirmode script units timer
+  local name=$1 code file dirmode script units timer boot
   shift
   : >/tmp/systemctl.log
   env "$@" bash /work/deploy.sh >/tmp/out 2>/tmp/err
@@ -37,8 +37,12 @@ sys.exit(0 if sorted(value) == sorted(keys) and value["Version"] == 1 else 1)
     && grep -qx 'OnUnitActiveSec=15min' /etc/systemd/system/dormduri-api-ses-credentials.timer 2>/dev/null && units=yes
   timer=no
   grep -qx 'systemctl enable --now dormduri-api-ses-credentials.timer' /tmp/systemctl.log && timer=yes
-  printf 'case=%s exit=%s file=%s dir=%s script=%s units=%s timer=%s out=%s\n' "${name}" "${code}" "${file}" "${dirmode}" \
-    "${script}" "${units}" "${timer}" "$(result_line /tmp/out)"
+  # 부팅 갱신(boot): unit이 Docker보다 먼저 돌게 적혀 있고 켜졌으면 yes다(켜는 것은 부팅 때만, --now 없음).
+  boot=no
+  grep -qx 'Before=docker.service' /etc/systemd/system/dormduri-api-ses-credentials-boot.service 2>/dev/null \
+    && grep -qx 'systemctl enable dormduri-api-ses-credentials-boot.service' /tmp/systemctl.log && boot=yes
+  printf 'case=%s exit=%s file=%s dir=%s script=%s units=%s timer=%s boot=%s out=%s\n' "${name}" "${code}" "${file}" "${dirmode}" \
+    "${script}" "${units}" "${timer}" "${boot}" "$(result_line /tmp/out)"
 }
 run assume-failure-first BAD_ASSUME=1
 run installed
@@ -60,6 +64,7 @@ while [ ! -e /tmp/held ]; do sleep 0.1; done
 run locked
 wait
 cat "${state}/ses-credentials.log" >>/tmp/seen 2>/dev/null
+aws_error_case 'aws-error code=AccessDenied operation=AssumeRole exit=254' /tmp/seen
 found=no
 grep -q fakesecretvalue /tmp/seen && found=yes
 printf 'case=ses-credential-values-stay-off-output exit=0 found=%s out=none\n' "${found}"

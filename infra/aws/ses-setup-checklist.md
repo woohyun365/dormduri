@@ -120,8 +120,8 @@ AWS credential env·장기 key가 없다. SDK 기본 credential chain에 맡기�
     `*@dormduri.com`일 때 구성 세트 `dormduri-production`으로만(sandbox의 받는 쪽 identity 확인 때문에 identity는 `*`이고 From 조건으로
     좁힌다), 읽기는 배포 전 메일 설정 확인이 부르는 `ses:GetAccount`·`ses:GetConfigurationSet`·`ses:GetEmailIdentity`(발신 domain)만.
   - [`iam/host-role.ses-assume.json`](iam/host-role.ses-assume.json): user host role에 더하는 inline 정책. 발신 전용 role assume 하나다.
-- 갱신: SSM document `dormduri-api-ses-credentials`(원본 `infra/user-host/api/ses-credentials/`)가 갱신 script와 systemd timer(15분마다)를
-  설치하고 한 번 갱신한다. 갱신은 1시간짜리 credential을 credential_process JSON으로
+- 갱신: SSM document `dormduri-api-ses-credentials`(원본 `infra/user-host/api/ses-credentials/`)가 갱신 script와 systemd timer(15분마다)·부팅
+  unit(Docker보다 먼저 갱신)을 설치하고 한 번 갱신한다. 갱신은 1시간짜리 credential을 credential_process JSON으로
   `/opt/dormduri/secrets/api/ses-credentials/credentials.json`에 원자적으로 바꿔 쓰고, API는 `SES_CREDENTIALS_FILE`로 SDK 호출마다
   다시 읽는다([User host](../user-host/README.md)).
 - 배포 전 확인: API 배포 document는 rollout 전에 새 API image로 `ses-preflight-cli`를 compose의 `api` service 그대로 실행한다.
@@ -137,7 +137,7 @@ Owner 절차(처음 한 번, 그리고 위 정책 원본이나 갱신 document�
 3. Systems Manager > Documents에서 `main`의 `infra/user-host/api/ses-credentials/dormduri-api-ses-credentials.json`으로 document
    `dormduri-api-ses-credentials`(형식 JSON)를 만들거나 새 버전을 기본으로 둔다. 파일 sha256과 AWS document Hash가 같은지 본다.
 4. Run Command로 그 document를 user host(tag `dormduri-deploy-target=user-app`)에 보낸다. 출력의 `RESULT=succeeded action=install`을
-   본다. `reason=refresh`면 1·2를 다시 본다(오류 원문은 host의 root 전용 `/opt/dormduri/state/ses-credentials.log`).
+   본다. `reason=refresh`면 1·2를 다시 본다(오류 이름과 작업 이름은 host의 root 전용 `/opt/dormduri/state/ses-credentials.log`에 `aws-error` 줄로 남는다).
 5. 그 뒤 API 배포(`api-cd`)의 `MAIL_CONFIG` 줄이 모두 `result=ok`인지 본다.
 
 IAM deny·잘못된 credential·credential 파일 문제는 app security event와 outbox에 `ACCESS_DENIED` category로만 남는다. Dispatcher의

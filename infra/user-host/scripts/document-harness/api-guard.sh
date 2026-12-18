@@ -39,3 +39,6 @@ printf 'recordFormat=2\nrelease=web-recorded\nweb=%s\ningress=%s\nfragment=%s\n'
   /opt/dormduri/releases/web/web-recorded/compose.yml >"${state}/current"
 touch /opt/dormduri/mode/maintenance
 run web-maintenance SSM_action=deploy SSM_apiDigest="${A}" SSM_apiMigrateDigest="${M}" SSM_observabilityConfigDigest="${O}"
+# secret 설치 도구를 깔지 않은 host는 AWS에 닿기 전에 멈춘다.
+rm -f /opt/dormduri/mode/maintenance
+run host-tools-missing SSM_action=deploy SSM_apiDigest="${A}" SSM_apiMigrateDigest="${M}" SSM_observabilityConfigDigest="${O}"
