@@ -103,9 +103,10 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
 - Web의 `API_URL`은 ingress의 private listener `http://ingress:8081`이다. 받는 peer(`allow`·`deny all`)와 닫는 API 운영 경로는
   위 표의 private(8081) 행이고, 나머지를 API(`api:4000`)로 넘긴다. 공개 edge가 `X-Forwarded-For`를 접속 주소로 덮어쓰고 Web
   BFF가 그 단일 IP만 실어 보내므로, private listener는 Web peer가 보낸 `X-Forwarded-For`를 덧붙이지 않고 그대로 넘기고 다른
-  forwarding header는 비운다. API는 API transit의 동적 주소 범위(ingress가 받는 주소) 하나에서 온 그 값만 믿고
-  (`HTTP_TRUST_PROXY_CIDRS`), compose 계약 검사가 그 밖의 값과 hop 수를 거부한다(#1137). 켠 값의 실제 target 증거는 그
-  배포를 승격할 때 남긴다([운영 topology](../../docs/architecture/platform/production-runtime-topology.md)).
+  forwarding header는 비운다. 지금 API는 그 값을 믿지 않아(`HTTP_TRUST_PROXY_CIDRS` 빈 값, #1137) Web을 거친 요청을 모두
+  ingress 주소 하나로 센다. 켤 때 둘 수 있는 값은 API transit의 동적 주소 범위(ingress가 받는 주소) 하나이고, compose 계약
+  검사가 그 밖의 값과 hop 수를 거부한다. 켠 값의 실제 target 증거는 그 배포를 승격할 때 남긴다([운영
+  topology](../../docs/architecture/platform/production-runtime-topology.md)).
 - 접속 log는 client IP를 가린 값(IPv4 /24·IPv6 /48), query string을 뗀 경로, user agent, `X-Request-Id`만 남기고 referer를
   남기지 않는다(`ingress/nginx.conf`, 정책은 `docs/policies/operational-observability.md` OO-R1). Error log는 nginx가 줄마다
   원본 client 주소·요청 줄·referrer를 붙이므로 alert 이상만 쓴다. Web·API 실패 원인은 접속 log 상태와 각 service log로 본다.
