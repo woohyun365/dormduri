@@ -76,12 +76,13 @@ Synthetic error는 실제 사용자 데이터를 쓰지 않는다. DSN 전체 �
 ## Kill switch와 되돌림
 
 API에는 runtime flag가 없다. 끄는 것은 API secret 묶음에서 `SENTRY_DSN` key를 빼고 재배포하는 것이다. Sentry 변경 전체를
-되돌릴 때도 이것이 먼저다. DSN key를 뺀 묶음이 배포된 뒤에만 AWS document 둘의 기본을 앞 판으로 돌린다. Sentry project 정리는
-Owner가 한다.
+되돌릴 때도 이것이 먼저다. DSN key를 뺀 묶음이 배포된 뒤에만 AWS document 둘의 기본을 앞 판으로 돌리고, 그 앞 판이
+설치 도구를 host에서 읽는 판이면 host 도구도 같은 앞 판 document 버전으로 다시 보낸다([Host 도구 document](../../api-stage-deploy.md#host-도구-document)).
+Sentry project 정리는 Owner가 한다.
 
 ## 중단 조건
 
-- DSN key를 넣기 전에 document 새 버전이 기본이 아님
+- DSN key를 넣기 전에 host 도구를 새 판으로 다시 보내지 않았거나 document 새 버전이 기본이 아님
 - release가 image와 Sentry에서 다름
 - 수집 표본에 위 금지 항목이 있음
 - token이 image·artifact·log에 있음
