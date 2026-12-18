@@ -42,16 +42,21 @@
 Developer 요금제 한도(오류 월 5,000건, span 월 5M) 안에 두고, 경보는 email만 쓴다(Slack 경보는 요금제에 없음). Web·API
 project에 같은 값을 둔다.
 
-| 항목               | 값                                                          |
-| ------------------ | ----------------------------------------------------------- |
-| 새 issue 경보      | 새 issue가 생기면 운영자 email(조직을 만들 때 켠 기본 경보) |
-| 빈도 경보          | 같은 issue가 1시간에 100건을 넘으면 email                   |
-| 재발 경보          | 해결로 둔 issue가 다시 생기면 email                         |
-| Spike protection   | 조직 설정에서 켬                                            |
-| DSN key rate limit | key마다 1분에 30건                                          |
-| Quota 알림         | 조직 구독 알림(사용량 경고)을 운영자 email로 받음           |
+| 항목               | 값                                                                                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 새 issue 경보      | 우선순위가 high인 새 issue와 기존 issue만 운영자 email(조직을 만들 때 켠 기본 경보). 그 밖의 새 issue는 email 없이 Sentry issue 목록에만 남음 |
+| 빈도 경보          | 같은 issue가 1시간에 100건을 넘으면 email                                                                                                     |
+| 재발 경보          | 해결로 둔 issue가 다시 생기면 email                                                                                                           |
+| Spike protection   | 조직 설정에서 켬                                                                                                                              |
+| DSN key rate limit | key마다 1분에 30건                                                                                                                            |
+| Quota 알림         | 조직 구독 알림(사용량 경고)을 운영자 email로 받음                                                                                             |
+| IP 저장            | 조직 설정에서 끔                                                                                                                              |
+| 지역 정보 가림     | 조직 설정의 고급 가림 규칙 `[Remove] [Anything] from [$user.geo.**]`(dataset Errors·Transactions·Attachments)                                 |
 
 한도에 닿으면 수집만 멈추고 사용자 요청은 영향을 받지 않는다. Quota 압박이 이어지면 performance sample을 먼저 낮춘다.
+
+SDK가 접속 IP를 추정하지 않게 보내도 Sentry는 전송 IP로 지역을 계산해 오류 event의 `user.geo`에 붙인 뒤 IP만 버린다. IP 저장을 끈
+것만으로는 지역 정보가 남으므로 조직 가림 규칙으로 지운다. 조직 하나에 두는 규칙이라 Web·API project에 함께 걸린다.
 
 ## 확인 항목
 
@@ -59,7 +64,10 @@ project에 같은 값을 둔다.
 - Server synthetic exception 1건이 그 release·environment로 조회되고 stack이 원본 `src` file/line으로 해석된다.
 - 표본 trace가 bounded route로 남는다.
 - event·span에 header·cookie·body·IP·지역 정보·오류 메시지 원문·경로 속 식별자·local variable·source context가 없다.
-- 조직 설정의 IP 저장·생성형 AI 기능이 꺼져 있다.
+- 조직 설정의 IP 저장·생성형 AI 기능이 꺼져 있고, 지역 정보 가림 규칙이 위 표와 같다.
+- Web·API project마다 저장된 synthetic 오류 event 1건에 IP가 없고 `user.geo`에 채워진 값(도시·국가·지역)이 없다. SDK 기록 test는
+  SDK가 보내는 내용만 보므로 Sentry 서버가 붙이는 값은 잡지 못한다. 켤 때와 조직 privacy 설정·가림 규칙을 바꾼 뒤에 Sentry에 저장된
+  event로 확인하고, 채워진 key가 있는지만 남기고 값은 기록하지 않는다.
 - Sentry provider 실패가 API 응답을 실패시키지 않는다.
 
 Synthetic error는 실제 사용자 데이터를 쓰지 않는다. DSN 전체 값, token, raw event payload는 기록하지 않는다.

@@ -47,7 +47,8 @@ release의 최종 `GO`를 선언하지 않는다.
 | Symbolication              | 원본 `src` file/line                                                                 |                     | Pending  |
 | Trace sample               | bounded route                                                                        |                     | Pending  |
 | Privacy negative search    | header·cookie·body·IP·지역·메시지 원문·경로 식별자·local variable·source context 0건 |                     | Pending  |
-| 조직 privacy 설정          | IP 저장·생성형 AI 기능 끔                                                            |                     | Pending  |
+| 조직 privacy 설정          | IP 저장·생성형 AI 기능 끔, 지역 정보 가림 규칙이 readiness 표와 같음                 |                     | Pending  |
+| 지역 정보 부재             | Web·API project의 저장된 synthetic event에 `user.geo` 값 없음(값 기록 없음)          |                     | Pending  |
 | Email 경보 도착            | synthetic issue의 email 도착                                                         |                     | Pending  |
 
 ## Fail-open·operation evidence

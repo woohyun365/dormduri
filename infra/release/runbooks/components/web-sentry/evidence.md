@@ -40,15 +40,15 @@ release의 최종 `GO`를 선언하지 않는다.
 
 ## Account·privacy evidence
 
-| Check            | 확인 위치                       | 합격 기준                 | Evidence identifier | Decision |
-| ---------------- | ------------------------------- | ------------------------- | ------------------- | -------- |
-| Project region   | Sentry account/project settings | 선택된 실제 region 기록   |                     | Pending  |
-| Retention        | Sentry plan/project settings    | 실제 보존 기간 기록       |                     | Pending  |
-| Operator access  | Organization member settings    | 최소 권한과 2FA 확인      |                     | Pending  |
-| IP storage/scrub | Project privacy settings        | 저장 또는 scrub 결정 기록 |                     | Pending  |
-| Data scrub       | Project privacy settings        | 금지 field scrub 확인     |                     | Pending  |
-| Session Replay   | Project/SDK settings            | 비활성화                  |                     | Pending  |
-| User identity    | Managed event inspection        | identity 미수집           |                     | Pending  |
+| Check           | 확인 위치                       | 합격 기준                                                                                                       | Evidence identifier | Decision |
+| --------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------- | -------- |
+| Project region  | Sentry account/project settings | 선택된 실제 region 기록                                                                                         |                     | Pending  |
+| Retention       | Sentry plan/project settings    | 실제 보존 기간 기록                                                                                             |                     | Pending  |
+| Operator access | Organization member settings    | 최소 권한과 2FA 확인                                                                                            |                     | Pending  |
+| IP·지역 정보    | Organization privacy settings   | IP 저장 끔, 지역 정보 가림 규칙이 [API Sentry readiness](../api-sentry/readiness.md#경보와-수집-제한) 표와 같음 |                     | Pending  |
+| Data scrub      | Organization privacy settings   | data scrubber와 기본 scrubber 켬                                                                                |                     | Pending  |
+| Session Replay  | Project/SDK settings            | 비활성화                                                                                                        |                     | Pending  |
+| User identity   | Managed event inspection        | identity 미수집                                                                                                 |                     | Pending  |
 
 ## Release·artifact evidence
 
@@ -62,14 +62,14 @@ release의 최종 `GO`를 선언하지 않는다.
 
 ## Managed intake evidence
 
-| Check                      | 합격 기준                                   | Evidence identifier | Decision |
-| -------------------------- | ------------------------------------------- | ------------------- | -------- |
-| Client synthetic exception | release/environment/routeGroup으로 1건 조회 |                     | Pending  |
-| Server synthetic exception | 동일 release에서 1건 조회                   |                     | Pending  |
-| Performance sample         | bounded route/device와 Core Web Vitals 조회 |                     | Pending  |
-| Source-map symbolication   | 원본 file/line 확인                         |                     | Pending  |
-| Duplicate prevention       | 같은 Error의 불필요한 중복 없음             |                     | Pending  |
-| Privacy negative search    | email/token/body/query 등 0건               |                     | Pending  |
+| Check                      | 합격 기준                                              | Evidence identifier | Decision |
+| -------------------------- | ------------------------------------------------------ | ------------------- | -------- |
+| Client synthetic exception | release/environment/routeGroup으로 1건 조회            |                     | Pending  |
+| Server synthetic exception | 동일 release에서 1건 조회                              |                     | Pending  |
+| Performance sample         | bounded route/device와 Core Web Vitals 조회            |                     | Pending  |
+| Source-map symbolication   | 원본 file/line 확인                                    |                     | Pending  |
+| Duplicate prevention       | 같은 Error의 불필요한 중복 없음                        |                     | Pending  |
+| Privacy negative search    | email/token/body/query/IP/지역 정보(`user.geo`) 등 0건 |                     | Pending  |
 
 ## Fail-open·operation evidence
 
