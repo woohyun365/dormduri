@@ -4,9 +4,10 @@ import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 
 // The layer an opened window stands on: the native modal dialog over the dimmed screen, so the browser keeps the
 // keyboard inside, makes the page behind inert, answers Esc and gives the focus back to what opened it. It is
-// rendered while open. The whole window scrolls inside the dimmed screen (its close control and answers scroll
-// with it), so a long document stays reachable by keyboard without a focusable region of its own. It stands from
-// the bottom on phones and in the middle from md; the box it holds draws that.
+// rendered while open. A window that can be long (a document, a list of choices) keeps itself within the layer and
+// scrolls its own content under its title and close control; the layer scrolls only what still does not fit, such as a
+// question on a very short screen. It stands from the bottom on phones and in the middle from md; the box it holds
+// draws that.
 export function ModalLayer({
   role,
   labelledBy,

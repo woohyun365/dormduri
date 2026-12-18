@@ -44,7 +44,8 @@ export function AuthQuestionDialog({
 }
 
 // A window to read over the screen (a legal document): the close control in the corner, Esc, a press outside and
-// going back close it.
+// going back close it. It is never taller than its part of the screen: the text scrolls inside it, under a title and
+// a close control that stay. The text takes the keyboard after the close control, so the arrow keys scroll it.
 export function AuthReadingDialog({
   closeLabel,
   onDismiss,
@@ -63,6 +64,7 @@ export function AuthReadingDialog({
       <DialogBox
         id={id}
         {...box}
+        className="max-h-window"
         corner={
           <button
             type="button"
@@ -74,7 +76,17 @@ export function AuthReadingDialog({
           </button>
         }
       >
-        <div className="flex flex-col gap-5 border-t border-stroke-subtle p-5">{children}</div>
+        {/* relative: a table's caption for screen readers is placed absolutely and stays in the text's scroll. */}
+        <div
+          role="region"
+          aria-labelledby={`${id}-title`}
+          // Safari does not let the keyboard into a scrolled box by itself.
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          tabIndex={0}
+          className="relative flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain border-t border-stroke-subtle p-5 focus-visible:focus-ring-inset md:rounded-b-sheet"
+        >
+          {children}
+        </div>
       </DialogBox>
     </ModalLayer>
   );
@@ -88,13 +100,16 @@ function DialogBox({
   description,
   wide = false,
   corner,
+  className = '',
   children,
-}: DialogBoxProps & { id: string; corner?: ReactNode }) {
+}: DialogBoxProps & { id: string; corner?: ReactNode; className?: string }) {
   return (
     <div
-      className={`mt-auto flex w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area md:my-auto md:rounded-sheet md:pb-0 ${wide ? 'md:max-w-160' : 'md:max-w-100'}`}
+      className={`mt-auto flex w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area md:my-auto md:rounded-sheet md:pb-0 ${wide ? 'md:max-w-160' : 'md:max-w-100'} ${className}`}
     >
-      <div className={`flex items-start justify-between gap-4 p-5 ${corner ? '' : 'pb-0'}`}>
+      <div
+        className={`flex shrink-0 items-start justify-between gap-4 p-5 ${corner ? '' : 'pb-0'}`}
+      >
         <div className="flex min-w-0 flex-col gap-1">
           {eyebrow ? <p className="text-label font-medium text-fg-brand">{eyebrow}</p> : null}
           <h2 id={`${id}-title`} className="text-title-3 font-bold">
