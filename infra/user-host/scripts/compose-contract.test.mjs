@@ -794,14 +794,17 @@ test('the API environment is the Lightsail example and the runtime example keys 
   assert.equal(environment.AUTH_MAIL_DISPATCHER_ENABLED, 'true');
 });
 
-// HTTP forwarding trust (#1137): the change that opens signup and login trusts only the API transit dynamic range of the
-// ingress private listener, never a hop count or a wider range. Empty (off) stays an accepted value.
+// HTTP forwarding trust (#1137) is off: the examples carry an empty value. The only other accepted value is the API transit
+// dynamic range of the ingress private listener, never a hop count or a wider range.
 test('API forwarding trust is only the ingress range of the API transit', () => {
   const environment = apiEnvironmentFromExamples(repoRoot);
   assert.equal(environment.HTTP_TRUST_PROXY_HOPS, '0');
-  assert.equal(environment.HTTP_TRUST_PROXY_CIDRS, API_TRANSIT.ipRange);
+  assert.equal(environment.HTTP_TRUST_PROXY_CIDRS, '');
   assert.deepEqual(apiForwardingTrustProblems(environment), []);
-  assert.deepEqual(apiForwardingTrustProblems({ ...environment, HTTP_TRUST_PROXY_CIDRS: '' }), []);
+  assert.deepEqual(
+    apiForwardingTrustProblems({ ...environment, HTTP_TRUST_PROXY_CIDRS: API_TRANSIT.ipRange }),
+    [],
+  );
   for (const change of [
     { HTTP_TRUST_PROXY_CIDRS: API_TRANSIT.subnet },
     { HTTP_TRUST_PROXY_CIDRS: `${API_TRANSIT.ipRange},10.217.10.0/28` },
