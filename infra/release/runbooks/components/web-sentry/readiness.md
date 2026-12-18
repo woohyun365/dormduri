@@ -84,8 +84,8 @@ Upload token·조직·project 이름은 image build(`NEXT_PUBLIC_*`, Docker buil
 
 - Session Replay 비활성화
 - user identity 설정 비활성화
-- provider-side IP 저장 또는 scrub 정책 확인
-- email, token, cookie, request body 등 data scrub rule 확인
+- 조직 설정의 IP 저장 끔과 지역 정보 가림 규칙 확인(값은 [API Sentry readiness의 경보와 수집 제한](../api-sentry/readiness.md#경보와-수집-제한))
+- 조직 설정의 data scrubber와 기본 scrubber 켬 확인
 - region, retention, operator role, 2FA 기록
 
 ### 3. Release 구성
@@ -132,6 +132,7 @@ Managed event 검색에서 다음 값이 없어야 한다.
 - URL query/hash와 request/response body
 - profile·intro·chat·support/report 본문
 - console argument와 Session Replay
+- 접속 IP와 Sentry가 전송 IP로 계산하는 지역 정보(`user.geo`). 확인 방법은 [API Sentry readiness의 확인 항목](../api-sentry/readiness.md#확인-항목)
 
 ### 7. Fail-open과 kill switch
 

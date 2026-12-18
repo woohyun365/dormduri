@@ -22,7 +22,9 @@ Gate를 연 build는 CI 검사 행이 없다. 같은 build 인자로 `docker bui
 산출물과 실행 image의 `.next`를 `node infra/observability/scripts/sentry/check-build.mjs --exported=<디렉터리> --runtime=<디렉터리>`로
 본다(실행 산출물 `.map` 0, 꺼낸 browser·server `.map`과 그 JS의 debug ID 짝).
 
-이 결과는 managed intake나 source-map symbolication 성공을 의미하지 않는다.
+이 결과는 managed intake나 source-map symbolication 성공을 의미하지 않는다. SDK 기록 test는 SDK가 보내는 내용만 보므로 Sentry 서버가
+전송 IP로 계산해 붙이는 지역 정보(`user.geo`)도 잡지 못한다. 그 값은 조직 가림 규칙으로 지우고 저장된 synthetic event로 확인한다
+([API Sentry readiness의 확인 항목](../../release/runbooks/components/api-sentry/readiness.md#확인-항목)).
 
 ### 도입 때 측정값(기록)
 
@@ -71,7 +73,7 @@ Upload token·조직·project 이름은 image build에 넘기지 않는다(`NEXT
 
 1. account/project region, retention, DPA/subprocessor
 2. operator role, 2FA, token owner·rotation
-3. provider-side IP/data scrub, no Replay, no user identity
+3. 조직 설정의 IP 저장 끔·지역 정보 가림 규칙·data scrubber, no Replay, no user identity
 4. client/server synthetic event ID와 release/environment/routeGroup
 5. source-map symbolication의 원본 file/line 확인
 6. performance sample과 quota/alert 기준

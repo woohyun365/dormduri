@@ -86,7 +86,7 @@ Transaction·span 이름은 route template이고 4xx 응답은 오류로 보내�
 ## 보존 정책
 
 - Application operational log의 기본 보존 목표는 30일이다.
-- Browser와 서버의 오류 event와 표본 span은 Sentry EU 지역(Frankfurt)에 받은 뒤 30일 보존하고 접속 IP를 저장하지 않는다([data-retention.md DR-R9](./data-retention.md)).
+- Browser와 서버의 오류 event와 표본 span은 Sentry EU 지역(Frankfurt)에 받은 뒤 30일 보존하고, 접속 IP와 Sentry가 접속 IP로 계산하는 지역 정보를 저장하지 않는다([data-retention.md DR-R9](./data-retention.md)). IP 저장은 Sentry 조직 설정으로 끄고 지역 정보는 조직 가림 규칙으로 지우며, 저장된 시험 event로 확인한다([API Sentry readiness](../../infra/release/runbooks/components/api-sentry/readiness.md#확인-항목)).
 - Security, audit와 retention access log는 각 owning domain의 공식 보존 정책을 따른다.
 - Release·stress evidence는 해당 release cycle 동안 재검증 가능한 형태로 보존한다.
 - Raw stress credential, token과 사용자 payload는 report에 저장하지 않는다.
@@ -111,13 +111,14 @@ Transaction·span 이름은 route template이고 4xx 응답은 오류로 보내�
 
 ## 변경 이력
 
-| 날짜       | 변경 내용                                                                                                | 관련 범위                 |
-| ---------- | -------------------------------------------------------------------------------------------------------- | ------------------------- |
-| 2026-06-13 | 로그·metric 개인정보, 접근과 stress 실행 안전 경계를 신설했다.                                           | operational observability |
-| 2026-08-06 | Browser runtime error, BFF reliability와 Web Vitals의 수집 목적·privacy·fail-open 경계를 추가했다.       | Web observability         |
-| 2026-08-08 | Browser와 BFF 관측 owner를 분리하고 managed provider release evidence 경계를 추가했다.                   | provider responsibility   |
-| 2026-08-11 | 도구 topology, 서버 선택, 비용과 실행 절차를 architecture 및 release/rehearsal 문서로 분리했다.          | documentation ownership   |
-| 2026-11-08 | Ingress 접속 log의 운영 관측 저장소 필드와 host json-file의 예외 범위를 `OO-R1`로 정했다.                | #759 / #869               |
-| 2026-11-10 | Ingress가 referer를 남기지 않게 바꾸면서 옛 형식 rollback 동안의 referer를 host json-file 예외에 더했다. | #759 / #886               |
-| 2026-12-11 | Auth 여정 집계 `OO-R2`, browser 표본 span `OO-R3`, 서버 SDK `OO-R4`와 Sentry 보존 30일을 정했다.         | #289                      |
-| 2026-12-17 | 운영 DB 금지 대상을 개발·test seed·fixture로 좁히고 reference data는 배포 `reference` 단계가 맡는다.     | #820                      |
+| 날짜       | 변경 내용                                                                                                                                              | 관련 범위                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| 2026-06-13 | 로그·metric 개인정보, 접근과 stress 실행 안전 경계를 신설했다.                                                                                         | operational observability |
+| 2026-08-06 | Browser runtime error, BFF reliability와 Web Vitals의 수집 목적·privacy·fail-open 경계를 추가했다.                                                     | Web observability         |
+| 2026-08-08 | Browser와 BFF 관측 owner를 분리하고 managed provider release evidence 경계를 추가했다.                                                                 | provider responsibility   |
+| 2026-08-11 | 도구 topology, 서버 선택, 비용과 실행 절차를 architecture 및 release/rehearsal 문서로 분리했다.                                                        | documentation ownership   |
+| 2026-11-08 | Ingress 접속 log의 운영 관측 저장소 필드와 host json-file의 예외 범위를 `OO-R1`로 정했다.                                                              | #759 / #869               |
+| 2026-11-10 | Ingress가 referer를 남기지 않게 바꾸면서 옛 형식 rollback 동안의 referer를 host json-file 예외에 더했다.                                               | #759 / #886               |
+| 2026-12-11 | Auth 여정 집계 `OO-R2`, browser 표본 span `OO-R3`, 서버 SDK `OO-R4`와 Sentry 보존 30일을 정했다.                                                       | #289                      |
+| 2026-12-17 | 운영 DB 금지 대상을 개발·test seed·fixture로 좁히고 reference data는 배포 `reference` 단계가 맡는다.                                                   | #820                      |
+| 2026-12-18 | 오류 event·표본 span의 보존 문장에 Sentry가 접속 IP로 계산하는 지역 정보도 저장하지 않는다는 것과 조직 가림 규칙·시험 event 확인을 더했다(Owner 확인). | #1269                     |
