@@ -42,16 +42,16 @@
 Developer 요금제 한도(오류 월 5,000건, span 월 5M) 안에 두고, 경보는 email만 쓴다(Slack 경보는 요금제에 없음). Web·API
 project에 같은 값을 둔다.
 
-| 항목               | 값                                                                                                                                            |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 새 issue 경보      | 우선순위가 high인 새 issue와 기존 issue만 운영자 email(조직을 만들 때 켠 기본 경보). 그 밖의 새 issue는 email 없이 Sentry issue 목록에만 남음 |
-| 빈도 경보          | 같은 issue가 1시간에 100건을 넘으면 email                                                                                                     |
-| 재발 경보          | 해결로 둔 issue가 다시 생기면 email                                                                                                           |
-| Spike protection   | 조직 설정에서 켬                                                                                                                              |
-| DSN key rate limit | key마다 1분에 30건                                                                                                                            |
-| Quota 알림         | 조직 구독 알림(사용량 경고)을 운영자 email로 받음                                                                                             |
-| IP 저장            | 조직 설정에서 끔                                                                                                                              |
-| 지역 정보 가림     | 조직 설정의 고급 가림 규칙 `[Remove] [Anything] from [$user.geo.**]`(dataset Errors·Transactions·Attachments)                                 |
+| 항목               | 값                                                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 새 issue 경보      | 우선순위가 high인 새 issue와 기존 issue만 운영자 email(조직을 만들 때 켠 기본 경보). 그 밖의 새 issue에는 이 경보가 email을 보내지 않아 Sentry issue 목록에서 봄 |
+| 빈도 경보          | 같은 issue가 1시간에 100건을 넘으면 email                                                                                                                        |
+| 재발 경보          | 해결로 둔 issue가 다시 생기면 email                                                                                                                              |
+| Spike protection   | 조직 설정에서 켬                                                                                                                                                 |
+| DSN key rate limit | key마다 1분에 30건                                                                                                                                               |
+| Quota 알림         | 조직 구독 알림(사용량 경고)을 운영자 email로 받음                                                                                                                |
+| IP 저장            | 조직 설정에서 끔                                                                                                                                                 |
+| 지역 정보 가림     | 조직 설정의 고급 가림 규칙 `[Remove] [Anything] from [$user.geo.**]`(dataset Errors·Transactions·Attachments)                                                    |
 
 한도에 닿으면 수집만 멈추고 사용자 요청은 영향을 받지 않는다. Quota 압박이 이어지면 performance sample을 먼저 낮춘다.
 
