@@ -217,7 +217,7 @@ export function createChatSeasonLifecycleOwner(deps: ChatSeasonLifecycleOwnerDep
 
       if (client === deps.prisma) {
         return deps.prisma.runSerializableTransaction((tx) =>
-          updateThreadAndAppendOutbox(tx, thread, nextData as Record<string, unknown>, now),
+          updateThreadAndAppendOutbox(tx, thread, nextData, now),
         );
       }
 
