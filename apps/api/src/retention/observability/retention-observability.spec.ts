@@ -154,6 +154,62 @@ describe('retention-observability', () => {
     }
   });
 
+  it('식별·보관 key version마다 남은 행 수를 target별 gauge로 내고 앞 sweep에 있다가 사라진 version은 0으로 쓴다', async () => {
+    vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const domainMetrics = makeDomainMetrics();
+    const service = new RetentionObservabilityService(domainMetrics);
+    const prisma = makeBacklogPrisma({ archiveDueCount: 0, keyUnavailableCount: 0 });
+    prisma.retainedIdentity.groupBy.mockResolvedValue([
+      { identifierKeyVersion: 'local-v1', _count: { _all: 3 } },
+      { identifierKeyVersion: 'x25519-20261220', _count: { _all: 2 } },
+    ]);
+    prisma.retainedVaultObject.groupBy.mockResolvedValue([
+      { keyVersion: 'local-v1', _count: { _all: 5 } },
+    ]);
+    const sweep = () =>
+      service.emitSweep({
+        prisma: prisma as never,
+        now: new Date('2026-05-26T00:00:00.000Z'),
+        durationMs: 1,
+      });
+
+    await sweep();
+
+    for (const [target, state, value] of [
+      ['identity_key_version', 'local-v1', 3],
+      ['identity_key_version', 'x25519-20261220', 2],
+      ['vault_key_version', 'local-v1', 5],
+    ] as const) {
+      expect(domainMetrics.setGauge).toHaveBeenCalledWith({
+        name: 'api_retention_backlog_total',
+        labels: { target, state },
+        value,
+      });
+    }
+
+    prisma.retainedIdentity.groupBy.mockResolvedValue([
+      { identifierKeyVersion: 'x25519-20261220', _count: { _all: 4 } },
+    ]);
+    prisma.retainedVaultObject.groupBy.mockResolvedValue([]);
+    domainMetrics.setGauge.mockClear();
+
+    await sweep();
+
+    for (const [target, state, value] of [
+      ['identity_key_version', 'local-v1', 0],
+      ['identity_key_version', 'x25519-20261220', 4],
+      ['vault_key_version', 'local-v1', 0],
+    ] as const) {
+      expect(domainMetrics.setGauge).toHaveBeenCalledWith({
+        name: 'api_retention_backlog_total',
+        labels: { target, state },
+        value,
+      });
+    }
+  });
+
   it('Prometheus bridge 기록 실패는 retention metric/alert logging을 깨지 않는다', async () => {
     vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
@@ -248,6 +304,8 @@ function makeBacklogPrisma(input: { archiveDueCount: number; keyUnavailableCount
         })),
       ),
     },
+    retainedIdentity: { groupBy: vi.fn().mockResolvedValue([]) },
+    retainedVaultObject: { groupBy: vi.fn().mockResolvedValue([]) },
   };
 }
 

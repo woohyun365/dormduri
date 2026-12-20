@@ -6,11 +6,11 @@ import { retentionEnvKeys } from '../../../src/retention/config/retention.env.js
 import {
   parseRetentionVaultKeyPurpose,
   RETENTION_VAULT_KEY_PURPOSES,
-} from '../../../src/retention/vault/retained-vault-keyring.js';
+} from '../../../src/retention/config/retention-keys.js';
 
-// Every vault key purpose the keyring serves must have an encryption key and a key version in the env schema and in
-// every deployment contract. The env keyring has no fallback key, so a purpose without a delivered key makes its
-// archive job fail with `key unavailable` (#951). The purpose type comes from the keyring list, so a purpose passed
+// Every vault key purpose the keyring serves must have a public key and a key version in the env schema and in every
+// deployment contract, and the identity HMAC key and its version name go with them (data-retention.md DR-R24). The env keyring has
+// no fallback key, so a purpose without a delivered key makes its archive job fail with `key unavailable` (#951). The purpose type comes from the keyring list, so a purpose passed
 // through a constant or a variable is still checked against the deployment contracts. The source scan only sees
 // `keyPurpose: '<NAME>'` literals; it checks that production code retains payloads with exactly the listed purposes.
 
@@ -23,7 +23,11 @@ const secretMountContractPath = resolve(
 const envExamplePath = resolve(process.cwd(), '../../infra/user-host/api/.env.api.example');
 
 const KEY_PURPOSE_LITERAL = /\bkeyPurpose:\s*'([A-Z][A-Z0-9_]*)'/gu;
-const VAULT_ENCRYPTION_KEY = /^RETENTION_VAULT_([A-Z][A-Z0-9_]*)_ENCRYPTION_KEY_BASE64$/u;
+const VAULT_PUBLIC_KEY = /^RETENTION_VAULT_([A-Z][A-Z0-9_]*)_PUBLIC_KEY_BASE64$/u;
+const IDENTITY_HMAC_KEYS = [
+  'RETENTION_IDENTITY_HMAC_KEY_BASE64',
+  'RETENTION_IDENTITY_HMAC_KEY_VERSION',
+];
 const validBase64Key = Buffer.alloc(32, 9).toString('base64');
 
 function productionSourceFiles(directory: string): string[] {
@@ -45,7 +49,7 @@ function purposesInUse(): string[] {
 }
 
 function encryptionKey(purpose: string): string {
-  return `RETENTION_VAULT_${purpose}_ENCRYPTION_KEY_BASE64`;
+  return `RETENTION_VAULT_${purpose}_PUBLIC_KEY_BASE64`;
 }
 
 function keyVersionKey(purpose: string): string {
@@ -53,7 +57,7 @@ function keyVersionKey(purpose: string): string {
 }
 
 function vaultEncryptionKeys(keys: Iterable<string>): string[] {
-  return [...new Set([...keys].filter((key) => VAULT_ENCRYPTION_KEY.test(key)))].sort();
+  return [...new Set([...keys].filter((key) => VAULT_PUBLIC_KEY.test(key)))].sort();
 }
 
 function envExampleKeys(path: string): string[] {
@@ -83,7 +87,7 @@ describe('retention vault key contract', () => {
     expect(inUse).toEqual(keyringPurposes);
   });
 
-  it('declares a production-required encryption key and a key version for every keyring purpose', () => {
+  it('declares a production-required public key and key version for every keyring purpose', () => {
     const definitions = new Map<string, (typeof retentionEnvKeys)[number]>(
       retentionEnvKeys.map((definition) => [definition.key, definition]),
     );
@@ -100,8 +104,17 @@ describe('retention vault key contract', () => {
       });
       expect(definitions.get(keyVersionKey(purpose))).toMatchObject({
         owner: 'retention',
-        source: 'process-env',
-        defaultPolicy: 'safe-local-default',
+        source: 'secret-store',
+        defaultPolicy: 'production-required',
+        requiredInProduction: true,
+      });
+    }
+    for (const key of IDENTITY_HMAC_KEYS) {
+      expect(definitions.get(key)).toMatchObject({
+        owner: 'retention',
+        source: 'secret-store',
+        defaultPolicy: 'production-required',
+        requiredInProduction: true,
       });
     }
   });
@@ -137,6 +150,10 @@ describe('retention vault key contract', () => {
       expectedEncryptionKeys,
     );
     expect(vaultEncryptionKeys(contract.requiredFiles)).toEqual(expectedEncryptionKeys);
+    for (const key of [...keyringPurposes.map(keyVersionKey), ...IDENTITY_HMAC_KEYS]) {
+      expect(manifest.projections.runtimeSecrets).toContain(key);
+      expect(contract.requiredFiles).toContain(key);
+    }
     expect(vaultEncryptionKeys(envExampleKeys(envExamplePath))).toEqual(expectedEncryptionKeys);
   });
 
@@ -144,7 +161,7 @@ describe('retention vault key contract', () => {
     for (const purpose of keyringPurposes) {
       expect(parseRetentionVaultKeyPurpose(purpose)).toBe(purpose);
     }
-    // Retained identity anchors use the RETENTION_IDENTITY_* cipher, not a vault key purpose.
+    // Retained identity anchors use the RETENTION_IDENTITY_* keys, not a vault key purpose.
     expect(() => parseRetentionVaultKeyPurpose('IDENTITY')).toThrow('unsupported key purpose');
     expect(() => parseRetentionVaultKeyPurpose('chat_body')).toThrow('unsupported key purpose');
   });

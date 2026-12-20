@@ -33,7 +33,7 @@ host의 one-off container가 한다.
   [`infra/aws/iam/`](../../aws/iam/)).
 - API 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 api 목록)는 API Dockerfile이 복사하는 경로(`apps/api/**`, `packages/database/**`,
   `packages/legal/contract/**`, `packages/legal/util/**`, `packages/profile/contract/**`, `packages/profile/util/**`,
-  `packages/account/contract/**`, `packages/shared/**`, `packages/tsconfig/**`,
+  `packages/account/contract/**`, `packages/retention/data-access/**`, `packages/shared/**`, `packages/tsconfig/**`,
   `packages/eslint-config/package.json`, root lockfile·workspace 파일,
   `apps/api/docker/**`, `infra/database/*.sh`·`infra/database/README.md`), `.dockerignore`, 관측 설정 image가 복사하는 운영 관측 설정(`infra/observability/Dockerfile`
   `COPY` 원본, local compose·예시·README는 빠짐), API 묶음 조각·document 원본(`infra/user-host/api/compose.yml`·`infra/user-host/api/ssm/**`), 두 document가 같이 담는
@@ -125,6 +125,35 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 7. 첫 실행 뒤에는 Web 단계 배포의 [배포](./web-stage-deploy.md#배포) 7과 같이 run log·Release·attestation을 내려받아 공개 기록
    scanner로 검사하고 workflow artifact가 source map(`api-source-maps`. 같은 run에서 Web도 배포면 `web-source-maps`도) 말고
    없는지 본다.
+
+## 보존 key 바꾸기
+
+보존 data key([data-retention.md](../../../docs/policies/data-retention.md) DR-R24)를 바꾸는 배포(옛 대칭 key에서 공개키 봉투로 바꾸는
+판과 뒤의 key version 회전)는 다음 순서로 한다. key 값·version 이름은 화면·저장소·기록에 내지 않는다.
+
+1. 옛 대칭 key 판에서 바꿀 때는 runtime 묶음의 옛 key(`RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64`·
+   `RETENTION_VAULT_<용도>_ENCRYPTION_KEY_BASE64` 여섯)와 그 version 이름(옛 판은 env에 version을 두지 않았으면 기본값 `local-v1`)을
+   Owner가 먼저 오프라인 사본으로 옮긴다. 옛 봉투(schema version 1)는 이 사본을 백오피스 열람 key에 더한
+   `{"type":"legacy-aes-256-gcm","keyVersion":…,"keyBase64":…}` 항목으로만 열린다.
+2. Owner 기기에서 `node scripts/ops/retention-keys/generate.mjs --out <새 디렉터리> --legacy-version <옛 version 이름>`(옛 이름마다
+   반복)으로 새 key를 만든다. 도구는 `local-` 이름, 옛 이름과 겹치는 이름, 봉투 version과 같은 HMAC version을 거부한다. `api/` 파일
+   열여섯은 runtime 묶음 값이고 `offline/` 파일 일곱은 개인키 오프라인 사본이다.
+3. runtime 묶음에서 옛 key와 `RETENTION_DISCLOSURE_DATABASE_URL`을 빼고 `api/` 값 열여섯을 넣는 일을, contract `requiredFiles`가
+   바뀐 변경의 순서([Secrets Manager checklist](../../aws/secrets-manager-checklist.md#secret-묶음))대로 그 변경을 담은 `api-cd` 실행의
+   deploy 승인 전에 document·host 도구 새 판과 같이 한다.
+4. 배포가 성공한 뒤 사용자 API가 더 쓰지 않는 LOGIN user `dormduri_api_disclosure`를 bootstrap과 같은 master user로 지운다
+   (`DROP ROLE IF EXISTS dormduri_api_disclosure`, NOLOGIN group `retention_disclosure`는 남김). bootstrap은 이 user를 더 만들지
+   않는다. 권한 말소는 [권한 내역](../../database/README.md#권한-내역과-break-glass) 이슈에 남긴다.
+5. 배포 뒤 정리 작업이 한 번 돈 다음 `api_retention_backlog_total{target="identity_key_version"}`·`{target="vault_key_version"}`에서
+   version별 행 수를 읽어 단계 이슈 댓글에 수만 남긴다. 옛 version 행이 0이 될 때까지 그 version 개인키·옛 key 사본을 지우지 않는다.
+
+되돌림: 3단계 뒤의 runtime 묶음에는 직전 image가 요구하는 옛 key와 `RETENTION_DISCLOSURE_DATABASE_URL`이 없다. `rollback`은 지금
+묶음을 다시 설치하므로([재배포, rollback, API 내림](#재배포-rollback-api-내림)) 직전 image가 시작하지 못하고 결과는
+`rollback-failed-kept-current`(지금 묶음을 다시 띄움)다. 외부 smoke 실패 뒤 자동 rollback도 같다. 이 배포 뒤에는 forward-fix가
+먼저다. 꼭 직전 image로 가야 하면 오프라인 사본의 옛 key와 disclosure URL을 runtime 묶음에 되돌리고(4단계를 했으면 같은 master
+user로 `dormduri_api_disclosure`를 직전 판 bootstrap SQL로 다시 만든다) document·host 도구를 직전 판으로 돌린 뒤 직전 묶음을 `deploy`한다.
+그 뒤에는 새 판이 봉인한 보존 행(schema version 2)을 직전 image의 열람 경로가 열지 못하고, 식별 행의 `emailHash`가 HMAC과 key 없는
+SHA-256으로 섞인다.
 
 ## Host 도구 document
 

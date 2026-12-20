@@ -201,7 +201,6 @@ export const MIGRATE_SECRET_TARGET = '/run/secrets/dormduri-migrate';
 export const MIGRATE_SECRET_FILES = Object.freeze([
   'DATABASE_URL',
   'MIGRATION_DATABASE_URL',
-  'RETENTION_DISCLOSURE_DATABASE_URL',
   'RETENTION_WORKER_DATABASE_URL',
 ]);
 // 운영 compose는 배포 document가 넣는 registry digest 참조와 release 경로를 받는다. local render는 같은 형식의 placeholder를 쓴다.

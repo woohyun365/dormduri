@@ -21,7 +21,6 @@ const DISPOSABLE_ENV = 'DORMDURI_BACKOFFICE_E2E_DISPOSABLE_DATABASE';
 const LOGIN_PASSWORDS: Record<string, string> = {
   dormduri_api: 'dormduri_api_integration_password',
   dormduri_retention_worker: 'dormduri_retention_worker_integration_password',
-  dormduri_api_disclosure: 'dormduri_api_disclosure_integration_password',
   dormduri_migrator: 'dormduri_migrator_integration_password',
   dormduri_backoffice: 'dormduri_backoffice_integration_password',
   dormduri_backoffice_retention: 'dormduri_backoffice_retention_integration_password',

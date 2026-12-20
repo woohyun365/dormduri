@@ -20,16 +20,16 @@
 권한은 NOLOGIN group role이 갖고, 접속은 서비스·사람마다 따로 둔 LOGIN user가 그 group의 member로 한다.
 LOGIN user는 group 권한을 상속하고(INHERIT) 다른 app group의 member가 아니다.
 
-| Group role(NOLOGIN)    | LOGIN user                                                               | 쓰는 곳                                             | Env key                             | CONNECTION LIMIT |
-| ---------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- | ----------------------------------- | ---------------- |
-| `migration_owner`      | `dormduri_migrator`(`SET role = migration_owner`)                        | migration·reference data·grant·smoke one-off        | `MIGRATION_DATABASE_URL`            | 3                |
-| `app_runtime`          | `dormduri_api`                                                           | 사용자 API                                          | `DATABASE_URL`                      | 16               |
-| `retention_worker`     | `dormduri_retention_worker`                                              | 사용자 API의 정리·파기·계정 삭제                    | `RETENTION_WORKER_DATABASE_URL`     | 8                |
-| `retention_disclosure` | `dormduri_api_disclosure`(사용자 API), 백오피스용 user는 백오피스가 더함 | RRPD 제한 열람                                      | `RETENTION_DISCLOSURE_DATABASE_URL` | 4                |
-| `backoffice_runtime`   | `dormduri_backoffice`                                                    | 백오피스 API(백오피스 host)                         | `BACKOFFICE_DATABASE_URL`           | 12               |
-| `backoffice_retention` | `dormduri_backoffice_retention`                                          | 백오피스 API의 관리자 기록 정리 작업(백오피스 host) | `BACKOFFICE_RETENTION_DATABASE_URL` | 4                |
-| `app_readonly`         | `dormduri_ro_<운영자 별칭>`                                              | 사람 조회(SSM 포트 포워딩)                          | 사람 접속                           | 4                |
-| (master)               | RDS master user                                                          | bootstrap·비상(break-glass)                         | Secrets Manager, 일상 사용 안 함    | —                |
+| Group role(NOLOGIN)    | LOGIN user                                                         | 쓰는 곳                                             | Env key                             | CONNECTION LIMIT |
+| ---------------------- | ------------------------------------------------------------------ | --------------------------------------------------- | ----------------------------------- | ---------------- |
+| `migration_owner`      | `dormduri_migrator`(`SET role = migration_owner`)                  | migration·reference data·grant·smoke one-off        | `MIGRATION_DATABASE_URL`            | 3                |
+| `app_runtime`          | `dormduri_api`                                                     | 사용자 API                                          | `DATABASE_URL`                      | 16               |
+| `retention_worker`     | `dormduri_retention_worker`                                        | 사용자 API의 정리·파기·계정 삭제                    | `RETENTION_WORKER_DATABASE_URL`     | 8                |
+| `retention_disclosure` | 없음(사용자 API는 열지 않음, 백오피스 열람 user는 백오피스가 더함) | RRPD 제한 열람                                      | —                                   | —                |
+| `backoffice_runtime`   | `dormduri_backoffice`                                              | 백오피스 API(백오피스 host)                         | `BACKOFFICE_DATABASE_URL`           | 12               |
+| `backoffice_retention` | `dormduri_backoffice_retention`                                    | 백오피스 API의 관리자 기록 정리 작업(백오피스 host) | `BACKOFFICE_RETENTION_DATABASE_URL` | 4                |
+| `app_readonly`         | `dormduri_ro_<운영자 별칭>`                                        | 사람 조회(SSM 포트 포워딩)                          | 사람 접속                           | 4                |
+| (master)               | RDS master user                                                    | bootstrap·비상(break-glass)                         | Secrets Manager, 일상 사용 안 함    | —                |
 
 - `migration_owner`가 schema의 모든 객체를 소유한다. `dormduri_migrator`는 접속하면 `migration_owner`가 되므로
   Prisma가 만드는 객체도 그 소유다. `migration_owner`는 대상 schema의 USAGE·CREATE와 database CREATE를 받는다
@@ -85,7 +85,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 | `_prisma_migrations`                        | `finished_at`·`rolled_back_at` 열 SELECT(readiness) | —                                        | —                      | SELECT              |
 | 관리자 table(11, `Admin*`)                  | —                                                   | —                                        | —                      | secret·content 제외 |
 
-관리자 table은 백오피스 role 둘만 쓰고 사용자 API role 셋(`app_runtime`·`retention_worker`·`retention_disclosure`)은 권한이 없다.
+관리자 table은 백오피스 role 둘만 쓰고 사용자 API role 둘(`app_runtime`·`retention_worker`)과 `retention_disclosure`는 권한이 없다.
 
 - `retention_worker`: 메일 outbox `AuthMailOutboxEvent`는 탈퇴 transaction이 그 회원의 대기 중 개정 안내 메일을 끝내는 열과
   인증 code 메일 행을 90일 뒤 지우는 열만 받는다(id·대상 회원·메일 종류·상태·완료·만료 시각 SELECT, 상태·암호화 사본·완료
@@ -163,7 +163,6 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
    MIGRATION_DATABASE_URL='postgresql://...' \
    DATABASE_URL='postgresql://...' \
    RETENTION_WORKER_DATABASE_URL='postgresql://...' \
-   RETENTION_DISCLOSURE_DATABASE_URL='postgresql://...' \
      pnpm api:db:deploy:smoke
    MIGRATION_DATABASE_URL='postgresql://...' AUTH_MAIL_OUTBOX_STAGE=closed AUTH_MAIL_OUTBOX_CLOSED_SINCE=2026-12-16T00:00:00Z \
      sh infra/database/check-auth-mail-outbox.sh
@@ -292,10 +291,10 @@ pnpm api:db:restore-drill:smoke
 Restore drill smoke는 migration 연결로 PostgreSQL major(기본 18), 마지막 적용 migration(저장소
 `packages/database/prisma/migrations`의 마지막 디렉터리와 같아야 함), `pgaudit` extension과 preload를 먼저 본 뒤
 `RESTORE_DRILL_*` credential을 기존 role grant smoke의 `MIGRATION_DATABASE_URL`, `DATABASE_URL`,
-`RETENTION_WORKER_DATABASE_URL`, `RETENTION_DISCLOSURE_DATABASE_URL`로 매핑해 재사용한다. 이 smoke는 temporary restored DB에서
+`RETENTION_WORKER_DATABASE_URL`로 매핑해 재사용한다. 이 smoke는 temporary restored DB에서
 실행하며 production source DB를 수정하지 않는다. 실제 실행 전에는 `infra/database/runbooks/backup-restore.md`에
 따라 restore source와 cleanup evidence를 준비한다. Production drill은 user host에서 배포한 migrate image의 `restore-drill`
-명령으로 부른다. 그 명령이 host role이 쓴 secret 파일 넷을 읽고, URL 넷의 host가 `RESTORE_DRILL_EXPECTED_HOST`(복원 endpoint)이며
+명령으로 부른다. 그 명령이 host role이 쓴 secret 파일 셋을 읽고, URL 셋의 host가 `RESTORE_DRILL_EXPECTED_HOST`(복원 endpoint)이며
 `RESTORE_DRILL_SOURCE_HOST`(원본 endpoint)와 다른지 본 뒤 아래 이름으로 넘긴다(`apps/api/docker/migrate-entrypoint.sh`).
 
 Required env for real smoke:
@@ -303,7 +302,6 @@ Required env for real smoke:
 - `RESTORE_DRILL_MIGRATION_DATABASE_URL`
 - `RESTORE_DRILL_DATABASE_URL`
 - `RESTORE_DRILL_RETENTION_WORKER_DATABASE_URL`
-- `RESTORE_DRILL_RETENTION_DISCLOSURE_DATABASE_URL`
 
 Secret value는 출력하지 않고 env key name과 pass/fail status만 남긴다.
 
@@ -366,7 +364,7 @@ RDS parameter group의 `rds.force_ssl = 1`이 평문 연결을 거부하고, 모
 - `psql-tls.sh`는 검증하지 않는 설정(CA 없는 `require`·`prefer`, `strict`가 아닌 `sslaccept`, client key)을 psql 실행
   전에 exit 64로 거부하고, libpq가 모르는 Prisma 전용 인자(`schema` 등)를 뗀다. CA 없는 `sslmode=require`는 쓰지 않는다.
   TLS 인자가 없는 URL(local·CI)은 호출자 libpq env 그대로 넘기지만, migrate image entrypoint(운영 one-off)는 secret을 읽을 때
-  네 URL이 위 표의 검증 형식인지 보고(migration은 형식 B만) 아니면 어느 client도 부르지 않고 exit 64로 끝난다.
+  세 URL이 위 표의 검증 형식인지 보고(migration은 형식 B만) 아니면 어느 client도 부르지 않고 exit 64로 끝난다.
 - 노트북에서 SSM 포트 포워딩으로 붙을 때는 URL host를 RDS endpoint 그대로 두고 연결 주소만 바꾼다(psql은 libpq
   `hostaddr=127.0.0.1`, Prisma CLI는 Linux container의 `--add-host <endpoint>:host-gateway`). 이름 검증이 endpoint로
   이루어진다.
@@ -375,22 +373,22 @@ RDS parameter group의 `rds.force_ssl = 1`이 평문 연결을 거부하고, 모
 
 Pool은 Prisma role마다 따로다(#238).
 
-| 접속                                     | pool max  | Env key                                                                                               |
-| ---------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| 사용자 API runtime / worker / disclosure | 7 / 3 / 1 | `DATABASE_POOL_MAX` / `RETENTION_WORKER_DATABASE_POOL_MAX` / `RETENTION_DISCLOSURE_DATABASE_POOL_MAX` |
-| 백오피스 API runtime / 정리 / disclosure | 5 / 1 / 1 | 백오피스 API env(disclosure는 쓰는 기능이 생길 때까지 비워 둔 예약)                                   |
-| migration(one-off)                       | 2         | —                                                                                                     |
-| 사람 조회                                | 3         | —                                                                                                     |
+| 접속                                     | pool max  | Env key                                                             |
+| ---------------------------------------- | --------- | ------------------------------------------------------------------- |
+| 사용자 API runtime / worker              | 7 / 3     | `DATABASE_POOL_MAX` / `RETENTION_WORKER_DATABASE_POOL_MAX`          |
+| 백오피스 API runtime / 정리 / disclosure | 5 / 1 / 1 | 백오피스 API env(disclosure는 쓰는 기능이 생길 때까지 비워 둔 예약) |
+| migration(one-off)                       | 2         | —                                                                   |
+| 사람 조회                                | 3         | —                                                                   |
 
 규칙: 옛·새 container가 겹칠 수 있으므로 서비스 pool 합을 2배로 센다(사용자 API rollout은 옛 container를 멈춘 뒤 새
 container를 시작하지만 계획은 겹침을 가정한다).
 
 ```txt
-(사용자 API 11 + 백오피스 7) × 2 + migration 2 + 사람 3 + RDS 예약 연결 5 ≤ max_connections × 0.6
+(사용자 API 10 + 백오피스 7) × 2 + migration 2 + 사람 3 + RDS 예약 연결 5 ≤ max_connections × 0.6
 ```
 
 Target(RDS PostgreSQL 18, `db.t4g.micro`)은 `max_connections` 78, 예약 연결 5(`superuser_reserved_connections` 3 +
-`reserved_connections` 2)다(2026-11-09 실측, #238). 합은 46이고 상한은 46.8이다. 사용자 API runtime pool이 10이면 합이
+`reserved_connections` 2)다(2026-11-09 실측, #238). 합은 44이고 상한은 46.8이다(사용자 API는 봉투를 열지 않아 disclosure pool 1을 뺐다). 사용자 API runtime pool이 10이면 합이
 52라 넘치므로 instance class는 그대로 두고 runtime pool을 7로 줄였다(Owner 결정, 2026-11-09).
 
 `× 0.6`은 계획 상한이고 경보 기준이 아니다. CloudWatch `DatabaseConnections` 경보는 `max_connections × 0.8`(78이면

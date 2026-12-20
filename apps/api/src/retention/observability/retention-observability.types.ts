@@ -30,8 +30,19 @@ export interface RetentionBacklogSnapshot {
   keyUnavailableCount: number;
 }
 
+/** Rows that still hold a sealed payload, per key version (the backoffice keeps a private key until its count is 0). */
+export interface RetentionKeyVersionCount {
+  keyVersion: string;
+  count: number;
+}
+
+export interface RetentionKeyVersionCounts {
+  identity: RetentionKeyVersionCount[];
+  vault: RetentionKeyVersionCount[];
+}
+
 export interface RetentionObservabilitySweepInput {
-  prisma: Pick<ManagedPrismaClient, 'archiveJob'>;
+  prisma: Pick<ManagedPrismaClient, 'archiveJob' | 'retainedIdentity' | 'retainedVaultObject'>;
   now: Date;
   durationMs: number;
 }
@@ -40,4 +51,5 @@ export interface RetentionObservabilitySweepEmission {
   metrics: RetentionMetric[];
   alerts: RetentionOperationalAlert[];
   snapshot: RetentionBacklogSnapshot;
+  keyVersions: RetentionKeyVersionCounts;
 }

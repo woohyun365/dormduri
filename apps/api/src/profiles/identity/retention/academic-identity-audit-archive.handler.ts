@@ -1,8 +1,8 @@
 import type { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { RetainedAcademicIdentityAuditPayloadV2 } from '@repo/retention-data-access';
 import {
   buildJobMetadata,
   buildVaultAad,
-  toVaultJson,
 } from '../../../retention/archive-jobs/archive-job.payload.js';
 import { toArchiveStorageError } from '../../../retention/archive-jobs/archive-job-transition.policy.js';
 import type {
@@ -65,8 +65,18 @@ export async function archiveAcademicIdentityAuditJob(
             subjectRetainedIdentityId: retainedIdentityId,
             subjectRole: 'USER',
             keyPurpose: 'ACADEMIC_IDENTITY_AUDIT',
-            payloadSchemaVersion: 1,
-            plaintext: toVaultJson({ schemaVersion: 1, event }),
+            payloadSchemaVersion: 2,
+            // The subject's own change only: who else changed it (operator, report, sanction) stays out (data-retention.md DR-R24).
+            plaintext: {
+              schemaVersion: 2,
+              eventId: event.id,
+              previousCollegeCode: event.previousCollegeCode,
+              nextCollegeCode: event.nextCollegeCode,
+              previousBirthYear: event.previousBirthYear,
+              nextBirthYear: event.nextBirthYear,
+              changedAt: event.changedAt.toISOString(),
+              changedBySubject: event.actorType === 'USER' && event.actorId === userId,
+            } satisfies RetainedAcademicIdentityAuditPayloadV2,
             aad: buildVaultAad('ACADEMIC_IDENTITY_AUDIT_EVENT', event.id),
             retainedAt: now,
             metadata: buildJobMetadata(job),

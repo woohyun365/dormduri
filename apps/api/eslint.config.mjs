@@ -103,7 +103,7 @@ const AUTH_POLICY_EXPORTS = [
   'validatePasswordStructure',
 ];
 const AUTH_ACCESS_PORT = String.raw`(?:auth\.module(?:\.js)?$|access/|application/auth-actor-context)`;
-const RETENTION_PARTICIPATION_PORT = String.raw`(?:archive-jobs/archive-job(?:\.types|\.payload|-transition\.policy)|vault/(?:retained-vault\.service|retained-vault-keyring|retention-case\.repository)|retained-identities/retained-identity-hold\.query|crypto/retention-cipher|composition/retention-target-handler\.registry|retention\.module)(?:\.js)?$`;
+const RETENTION_PARTICIPATION_PORT = String.raw`(?:archive-jobs/archive-job(?:\.types|\.payload|-transition\.policy)|vault/(?:retained-vault\.service|retention-case\.repository)|config/retention-keys|retained-identities/retained-identity-hold\.query|composition/retention-target-handler\.registry|retention\.module)(?:\.js)?$`;
 const RETENTION_CONTRACT = String.raw`(?:catalogue|disposal)/`;
 const DELETION_HOLD_SOURCE_PORT = String.raw`ports/account-deletion-hold-source\.port(?:\.js)?$`;
 const BOUNDARY_DOC = 'apps/api/README.md 모듈 경계';
@@ -128,7 +128,7 @@ function retentionEntry(depth) {
     ban(
       depth,
       `retention/(?!${RETENTION_PARTICIPATION_PORT})(?!${RETENTION_CONTRACT})`,
-      'retention 밖에서는 보존 참여 port(archive job 형식·전이·payload, vault·keyring, 보존 case, hold 조회, cipher, 처리기 registry)와 보존 contract(보존 목록·파기 작업 port)만 import합니다.',
+      'retention 밖에서는 보존 참여 port(archive job 형식·전이·payload, vault·봉인 key, 보존 case, hold 조회, 처리기 registry)와 보존 contract(보존 목록·파기 작업 port)만 import합니다.',
     ),
   ];
 }

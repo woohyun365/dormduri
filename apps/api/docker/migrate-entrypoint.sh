@@ -9,7 +9,7 @@
 # operator가 restore drill에서 user host의 임시 복원 DB에 부른다(infra/database/runbooks/backup-restore.md):
 #   restore-drill  PostgreSQL major·마지막 migration·pgaudit 확인 뒤 LOGIN user별 role smoke(넷 모두, host는 복원 endpoint)
 #                  RESTORE_DRILL_EXPECTED_HOST(복원 endpoint)와 RESTORE_DRILL_SOURCE_HOST(원본 endpoint)를 env로 받아, 둘이
-#                  같거나 URL 넷 중 하나라도 host가 복원 endpoint가 아니거나 hostaddr를 두면 client를 부르기 전에 64로 끝난다.
+#                  같거나 URL 셋 중 하나라도 host가 복원 endpoint가 아니거나 hostaddr를 두면 client를 부르기 전에 64로 끝난다.
 # secret은 read-only로 mount된 파일(MIGRATE_SECRET_DIRECTORY 아래 key 이름)에서 읽어 같은 이름 env로만 넘긴다. 값은 출력하지 않는다.
 # 읽을 때 URL이 서버 인증서와 host 이름을 검증하는 형식인지 보고(migration은 Prisma CLI가 검증하는 형식 B만), 아니면 어느
 # client도 부르지 않고 64로 끝난다. local·CI의 "TLS 인자 없는 URL은 호출자 env 그대로"는 이 운영 one-off에 없다.
@@ -53,7 +53,7 @@ require_restore_target() {
     echo 'restore drill needs RESTORE_DRILL_SOURCE_HOST (source endpoint) different from the expected host' >&2
     exit 64
   fi
-  for key in MIGRATION_DATABASE_URL DATABASE_URL RETENTION_WORKER_DATABASE_URL RETENTION_DISCLOSURE_DATABASE_URL; do
+  for key in MIGRATION_DATABASE_URL DATABASE_URL RETENTION_WORKER_DATABASE_URL; do
     eval "url=\${$key}"
     case "$url" in
       *hostaddr=*)
@@ -86,7 +86,6 @@ case "${1:-}" in
     read_secret MIGRATION_DATABASE_URL prisma
     read_secret DATABASE_URL any
     read_secret RETENTION_WORKER_DATABASE_URL any
-    read_secret RETENTION_DISCLOSURE_DATABASE_URL any
     exec sh "$db_scripts/smoke-role-grants.sh"
     ;;
   outbox)
@@ -97,13 +96,11 @@ case "${1:-}" in
     read_secret MIGRATION_DATABASE_URL prisma
     read_secret DATABASE_URL any
     read_secret RETENTION_WORKER_DATABASE_URL any
-    read_secret RETENTION_DISCLOSURE_DATABASE_URL any
     require_restore_target
     export RESTORE_DRILL_MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" \
       RESTORE_DRILL_DATABASE_URL="$DATABASE_URL" \
-      RESTORE_DRILL_RETENTION_WORKER_DATABASE_URL="$RETENTION_WORKER_DATABASE_URL" \
-      RESTORE_DRILL_RETENTION_DISCLOSURE_DATABASE_URL="$RETENTION_DISCLOSURE_DATABASE_URL"
-    unset MIGRATION_DATABASE_URL DATABASE_URL RETENTION_WORKER_DATABASE_URL RETENTION_DISCLOSURE_DATABASE_URL
+      RESTORE_DRILL_RETENTION_WORKER_DATABASE_URL="$RETENTION_WORKER_DATABASE_URL"
+    unset MIGRATION_DATABASE_URL DATABASE_URL RETENTION_WORKER_DATABASE_URL
     exec sh "$db_scripts/restore-drill-smoke.sh"
     ;;
   *)

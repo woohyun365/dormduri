@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ArchiveJobWorkItem } from '../../../retention/archive-jobs/archive-job.types.js';
-import {
-  createRetentionVaultCipher,
-  createStaticRetentionVaultKeyring,
-} from '../../../retention/vault/retained-vault-keyring.js';
+import { createRetentionSealKey, generateRetentionKeyPair } from '@repo/retention-data-access';
+import { createStaticRetentionVaultSealKeyring } from '../../../retention/config/retention-keys.js';
 import { IDENTITY_ARCHIVE_TARGET_HANDLERS } from './identity-retention-targets.js';
 
 describe('identity retention target handlers', () => {
@@ -100,8 +98,8 @@ describe('identity retention target handlers', () => {
       ),
     };
 
-    const cipher = createRetentionVaultCipher({
-      key: Buffer.alloc(32, 17),
+    const sealKey = createRetentionSealKey({
+      publicKey: generateRetentionKeyPair().publicKeyBase64,
       keyVersion: 'academic-test-v1',
     });
 
@@ -110,7 +108,7 @@ describe('identity retention target handlers', () => {
       job,
       now,
       retainedVaultOptions: {
-        keyring: createStaticRetentionVaultKeyring({ ACADEMIC_IDENTITY_AUDIT: cipher }),
+        keyring: createStaticRetentionVaultSealKeyring({ ACADEMIC_IDENTITY_AUDIT: sealKey }),
       },
     });
 

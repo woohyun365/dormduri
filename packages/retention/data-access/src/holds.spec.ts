@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   extendHoldUntil,
   placeRetentionHoldTx,
+  releaseRetentionHoldTx,
   resolveDisposeAfter,
   type PlaceRetentionHoldInput,
-} from './retention-holds.js';
+} from './holds.js';
 
 type TypedSqlLike = { sql: string; values: readonly unknown[] };
 type HoldRow = { holdUntil: Date | null; releasedAt: Date | null };
@@ -21,6 +22,7 @@ function makeTx(options: {
   const holdModel = () => ({
     findUnique: vi.fn().mockResolvedValue(options.existing ?? null),
     upsert: vi.fn().mockResolvedValue({}),
+    update: vi.fn().mockResolvedValue({}),
     findMany: vi.fn().mockResolvedValue(options.unreleasedOthers ?? []),
   });
   return {
@@ -184,5 +186,100 @@ describe('placeRetentionHoldTx', () => {
       data: { disposeAfter: may10 },
     });
     expect(tx.retainedIdentityHold.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('releaseRetentionHoldTx', () => {
+  const release = {
+    subject: { kind: 'retained-identity', id: 'held-1' },
+    retentionCaseId: 'case-1',
+    releaseReason: 'LEGAL_HOLD_ENDED',
+    releasedAt: may10,
+  } as const;
+
+  it('행을 잠근 뒤 hold에 해제 시각·사유를 쓰고 남은 hold로 disposeAfter를 다시 쓴다', async () => {
+    const tx = makeTx({
+      existing: { holdUntil: null, releasedAt: null },
+      unreleasedOthers: [{ holdUntil: may20 }],
+    });
+
+    await expect(releaseRetentionHoldTx(tx as never, release)).resolves.toEqual({ released: true });
+
+    expect(tx.$queryRawTyped.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.retainedIdentityHold.update.mock.invocationCallOrder[0]!,
+    );
+    expect(tx.retainedIdentityHold.update).toHaveBeenCalledWith({
+      where: {
+        retainedIdentityId_retentionCaseId: {
+          retainedIdentityId: 'held-1',
+          retentionCaseId: 'case-1',
+        },
+      },
+      data: { releasedAt: may10, releaseReason: 'LEGAL_HOLD_ENDED' },
+    });
+    expect(tx.retainedIdentity.update).toHaveBeenCalledWith({
+      where: { id: 'held-1' },
+      data: { disposeAfter: may20 },
+    });
+  });
+
+  it('남은 hold가 없으면 해제 시각을 disposeAfter로 써서 다음 정리가 가져가게 한다', async () => {
+    const tx = makeTx({ existing: { holdUntil: null, releasedAt: null } });
+
+    await releaseRetentionHoldTx(tx as never, release);
+
+    expect(tx.retainedIdentity.update).toHaveBeenCalledWith({
+      where: { id: 'held-1' },
+      data: { disposeAfter: may10 },
+    });
+  });
+
+  it('이미 풀린 hold는 그대로 두고 released false를 돌려준다', async () => {
+    const tx = makeTx({ existing: { holdUntil: may20, releasedAt: may1 } });
+
+    await expect(releaseRetentionHoldTx(tx as never, release)).resolves.toEqual({
+      released: false,
+    });
+    expect(tx.retainedIdentityHold.update).not.toHaveBeenCalled();
+    expect(tx.retainedIdentity.update).not.toHaveBeenCalled();
+  });
+
+  it('없는 hold·없는 행·자유 문장 사유는 쓰지 않고 실패한다', async () => {
+    await expect(releaseRetentionHoldTx(makeTx({}) as never, release)).rejects.toThrow(
+      '[retention-hold] hold not found',
+    );
+    await expect(
+      releaseRetentionHoldTx(makeTx({ locked: false }) as never, release),
+    ).rejects.toThrow('[retention-hold] retained identity not found');
+    const tx = makeTx({ existing: { holdUntil: null, releasedAt: null } });
+    await expect(
+      releaseRetentionHoldTx(tx as never, { ...release, releaseReason: '수사 종료' }),
+    ).rejects.toThrow('release reason');
+    expect(tx.$queryRawTyped).not.toHaveBeenCalled();
+  });
+
+  it('보관 객체 hold도 같은 규칙으로 푼다', async () => {
+    const tx = makeTx({ existing: { holdUntil: null, releasedAt: null } });
+
+    await releaseRetentionHoldTx(tx as never, {
+      ...release,
+      subject: { kind: 'retained-vault-object', id: 'object-1' },
+    });
+
+    const [[query]] = tx.$queryRawTyped.mock.calls as [[TypedSqlLike]];
+    expect(query.sql).toContain('"RetainedVaultObject"');
+    expect(tx.retainedVaultObjectHold.update).toHaveBeenCalledWith({
+      where: {
+        retainedVaultObjectId_retentionCaseId: {
+          retainedVaultObjectId: 'object-1',
+          retentionCaseId: 'case-1',
+        },
+      },
+      data: { releasedAt: may10, releaseReason: 'LEGAL_HOLD_ENDED' },
+    });
+    expect(tx.retainedVaultObject.update).toHaveBeenCalledWith({
+      where: { id: 'object-1' },
+      data: { disposeAfter: may10 },
+    });
   });
 });

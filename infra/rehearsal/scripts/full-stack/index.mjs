@@ -203,8 +203,6 @@ function configureCompose() {
     REHEARSAL_DB_RUNTIME_PASSWORD: secrets.runtimePassword,
     REHEARSAL_DB_RETENTION_USER: 'rehearsal_retention',
     REHEARSAL_DB_RETENTION_PASSWORD: secrets.retentionPassword,
-    REHEARSAL_DB_DISCLOSURE_USER: 'rehearsal_disclosure',
-    REHEARSAL_DB_DISCLOSURE_PASSWORD: secrets.disclosurePassword,
     OBSERVABILITY_ENV: 'local',
     API_METRICS_TARGET: 'api:4000',
     API_METRICS_SCHEME: 'http',

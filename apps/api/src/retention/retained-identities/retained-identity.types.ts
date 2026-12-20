@@ -1,14 +1,5 @@
-import type { RetentionAccessReason, RetentionCaseReason } from '@repo/database/enums';
-import type { EncryptedRetentionPayload, RetentionCipher } from '../crypto/retention-cipher.js';
-
-export interface RetainedIdentifierPlaintext {
-  schemaVersion: 1;
-  originalUserId: string;
-  email: string;
-  emailNormalized: string;
-}
-
-export type EncryptedRetainedIdentifierPayload = EncryptedRetentionPayload;
+import type { RetentionCaseReason } from '@repo/database/enums';
+import type { RetentionIdentityHmacKey, RetentionSealKey } from '@repo/retention-data-access';
 
 export interface RetainedIdentityDecisionInput {
   deletedAt: Date;
@@ -35,26 +26,9 @@ export interface RetainedIdentitySnapshotInput extends RetainedIdentityDecisionI
   metadata?: unknown;
 }
 
-export type RetainedIdentityCipher = RetentionCipher;
-
 export interface RetainedIdentityOwnerOptions {
-  identifierCipher?: RetainedIdentityCipher | null;
-}
-
-export interface RetainedIdentityDisclosureInput {
-  retainedIdentityId: string;
-  accessedBy: string;
-  accessReason: RetentionAccessReason;
-  approvalReference: string;
-  purpose: string;
-  now?: Date;
-}
-
-export interface RetainedIdentityDisclosure {
-  retainedIdentityId: string;
-  originalUserId: string;
-  email: string;
-  emailNormalized: string;
-  keyVersion: string;
-  disclosedAt: Date;
+  /** null: store no identifier payload. Unset: the public key of the runtime bundle. */
+  identifierSealKey?: RetentionSealKey | null;
+  /** Unset: the HMAC key of the runtime bundle (a fixed local key outside production). */
+  identityHmacKey?: RetentionIdentityHmacKey;
 }
