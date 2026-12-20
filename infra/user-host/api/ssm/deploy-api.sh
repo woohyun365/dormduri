@@ -162,7 +162,7 @@ run_migrate() {
   secret_json "${migration_secret}" \
     | secret_py extract "${tools}/secret-mount.contract.json" MIGRATION_DATABASE_URL "${migrate_dir}/MIGRATION_DATABASE_URL" \
     || abort migration-secret
-  for key in DATABASE_URL RETENTION_WORKER_DATABASE_URL RETENTION_DISCLOSURE_DATABASE_URL; do
+  for key in DATABASE_URL RETENTION_WORKER_DATABASE_URL; do
     install -m 0400 -o "${runtime_uid}" -g "${runtime_uid}" "${secret_releases}/${new_release}/${key}" "${migrate_dir}/${key}" \
       || abort migration-secret
   done

@@ -15,7 +15,6 @@ Required env for a real smoke:
   RESTORE_DRILL_MIGRATION_DATABASE_URL
   RESTORE_DRILL_DATABASE_URL
   RESTORE_DRILL_RETENTION_WORKER_DATABASE_URL
-  RESTORE_DRILL_RETENTION_DISCLOSURE_DATABASE_URL
 Optional:
   DB_GRANT_SCHEMA (default: public)
   EXPECTED_POSTGRES_MAJOR (default: 18)
@@ -65,7 +64,6 @@ if [ "$dry_run" = true ]; then
   echo 'dry-run: would map RESTORE_DRILL_MIGRATION_DATABASE_URL to MIGRATION_DATABASE_URL'
   echo 'dry-run: would map RESTORE_DRILL_DATABASE_URL to DATABASE_URL'
   echo 'dry-run: would map RESTORE_DRILL_RETENTION_WORKER_DATABASE_URL to RETENTION_WORKER_DATABASE_URL'
-  echo 'dry-run: would map RESTORE_DRILL_RETENTION_DISCLOSURE_DATABASE_URL to RETENTION_DISCLOSURE_DATABASE_URL'
   echo 'dry-run: would reuse infra/database/smoke-role-grants.sh without printing URL values'
   echo 'dry-run: would require the restored database to use PostgreSQL major 18 by default'
   echo 'dry-run: would require the last applied migration to be the last repository migration directory'
@@ -77,7 +75,6 @@ fi
 require_env RESTORE_DRILL_MIGRATION_DATABASE_URL
 require_env RESTORE_DRILL_DATABASE_URL
 require_env RESTORE_DRILL_RETENTION_WORKER_DATABASE_URL
-require_env RESTORE_DRILL_RETENTION_DISCLOSURE_DATABASE_URL
 
 expected_postgres_major="${EXPECTED_POSTGRES_MAJOR:-18}"
 drill_value() {
@@ -112,6 +109,5 @@ echo 'restore drill pgaudit verified'
 export MIGRATION_DATABASE_URL="$RESTORE_DRILL_MIGRATION_DATABASE_URL"
 export DATABASE_URL="$RESTORE_DRILL_DATABASE_URL"
 export RETENTION_WORKER_DATABASE_URL="$RESTORE_DRILL_RETENTION_WORKER_DATABASE_URL"
-export RETENTION_DISCLOSURE_DATABASE_URL="$RESTORE_DRILL_RETENTION_DISCLOSURE_DATABASE_URL"
 
 exec "$role_smoke_script"

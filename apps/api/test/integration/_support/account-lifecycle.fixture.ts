@@ -17,29 +17,46 @@ import {
   toCompleteLifestyleColumnData,
 } from './fixtures/lifestyle-profile.fixture.js';
 import { seedBaseSeasonFixtures } from './fixtures/reference-data.fixture.js';
+import { createRetentionTestKey, createRetentionTestOpenKeyring } from './retention-test-keys.js';
+
+// The API gets the public keys; tests open what it stored with the private keys (data-retention.md DR-R24).
+const retentionTestKeys = {
+  IDENTITY: createRetentionTestKey('account-deletion-identity-v1'),
+  NICKNAME_AUDIT: createRetentionTestKey('account-deletion-nickname-v1'),
+  ACADEMIC_IDENTITY_AUDIT: createRetentionTestKey('account-deletion-academic-v1'),
+  SEASON_PROFILE_HISTORY: createRetentionTestKey('account-deletion-profile-v1'),
+  MATCH_HISTORY: createRetentionTestKey('account-deletion-match-v1'),
+  CHAT_BODY: createRetentionTestKey('account-deletion-chat-v1'),
+  AUTH_SECURITY_RECORD: createRetentionTestKey('account-deletion-auth-v1'),
+};
+
+export const accountLifecycleRetentionOpenKeyring = createRetentionTestOpenKeyring(
+  Object.values(retentionTestKeys),
+);
 
 const retainedVaultEnv = {
-  RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 20).toString('base64'),
-  RETENTION_IDENTITY_KEY_VERSION: 'account-deletion-identity-v1',
-  RETENTION_VAULT_NICKNAME_AUDIT_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 21).toString('base64'),
-  RETENTION_VAULT_NICKNAME_AUDIT_KEY_VERSION: 'account-deletion-nickname-v1',
-  RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 25).toString(
-    'base64',
-  ),
-  RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_KEY_VERSION: 'account-deletion-academic-v1',
-  RETENTION_VAULT_SEASON_PROFILE_HISTORY_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 22).toString(
-    'base64',
-  ),
-  RETENTION_VAULT_SEASON_PROFILE_HISTORY_KEY_VERSION: 'account-deletion-profile-v1',
-  RETENTION_VAULT_MATCH_HISTORY_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 23).toString('base64'),
-  RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION: 'account-deletion-match-v1',
-  RETENTION_VAULT_CHAT_BODY_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 24).toString('base64'),
-  RETENTION_VAULT_CHAT_BODY_KEY_VERSION: 'account-deletion-chat-v1',
-  RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 26).toString(
-    'base64',
-  ),
-  RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION: 'account-deletion-auth-v1',
-} as const;
+  RETENTION_IDENTITY_PUBLIC_KEY_BASE64: retentionTestKeys.IDENTITY.publicKeyBase64,
+  RETENTION_IDENTITY_KEY_VERSION: retentionTestKeys.IDENTITY.keyVersion,
+  RETENTION_VAULT_NICKNAME_AUDIT_PUBLIC_KEY_BASE64:
+    retentionTestKeys.NICKNAME_AUDIT.publicKeyBase64,
+  RETENTION_VAULT_NICKNAME_AUDIT_KEY_VERSION: retentionTestKeys.NICKNAME_AUDIT.keyVersion,
+  RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_PUBLIC_KEY_BASE64:
+    retentionTestKeys.ACADEMIC_IDENTITY_AUDIT.publicKeyBase64,
+  RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_KEY_VERSION:
+    retentionTestKeys.ACADEMIC_IDENTITY_AUDIT.keyVersion,
+  RETENTION_VAULT_SEASON_PROFILE_HISTORY_PUBLIC_KEY_BASE64:
+    retentionTestKeys.SEASON_PROFILE_HISTORY.publicKeyBase64,
+  RETENTION_VAULT_SEASON_PROFILE_HISTORY_KEY_VERSION:
+    retentionTestKeys.SEASON_PROFILE_HISTORY.keyVersion,
+  RETENTION_VAULT_MATCH_HISTORY_PUBLIC_KEY_BASE64: retentionTestKeys.MATCH_HISTORY.publicKeyBase64,
+  RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION: retentionTestKeys.MATCH_HISTORY.keyVersion,
+  RETENTION_VAULT_CHAT_BODY_PUBLIC_KEY_BASE64: retentionTestKeys.CHAT_BODY.publicKeyBase64,
+  RETENTION_VAULT_CHAT_BODY_KEY_VERSION: retentionTestKeys.CHAT_BODY.keyVersion,
+  RETENTION_VAULT_AUTH_SECURITY_RECORD_PUBLIC_KEY_BASE64:
+    retentionTestKeys.AUTH_SECURITY_RECORD.publicKeyBase64,
+  RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION:
+    retentionTestKeys.AUTH_SECURITY_RECORD.keyVersion,
+};
 
 export function useAccountLifecycleIntegrationFixture(sandboxName: string) {
   let previousEnv: Partial<Record<keyof typeof retainedVaultEnv, string | undefined>>;

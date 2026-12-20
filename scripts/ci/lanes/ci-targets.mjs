@@ -32,6 +32,7 @@ const sharedStatic = target('static', { prepare: 'shared' });
 // checks: their sources and tests import the packages by name, whose entry is the built dist, and a CI checkout has none.
 const sharedLibrary = sharedStatic;
 const apiDb = target('db', { schema: true, prepare: 'api' });
+const retentionLibrary = target('db', { schema: true, prepare: 'database' });
 const backofficeApiDb = target('db', { schema: true, prepare: 'backoffice-api' });
 const libraryStatic = target('static');
 const governance = target('governance');
@@ -114,6 +115,13 @@ export const CI_TARGETS = Object.freeze({
     'ci:lint': sharedLibrary,
     'ci:typecheck': sharedLibrary,
     'ci:test': sharedLibrary,
+  }),
+  // The retention data-access library imports the database client by name: its checks run after the client generation from
+  // the migrated schema, and their dependsOn builds the library and the packages it imports.
+  '@repo/retention-data-access': Object.freeze({
+    'ci:lint': retentionLibrary,
+    'ci:typecheck': retentionLibrary,
+    'ci:test': retentionLibrary,
   }),
   // The database lint is type-aware: it reads the Prisma client that TypedSQL generation writes from the migrated schema.
   '@repo/database': Object.freeze({

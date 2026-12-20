@@ -433,7 +433,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockRetainedIdentityRow.sql',
-    owner: 'retention/vault',
+    owner: 'retention/data-access',
     category: 'row-lock',
     requiredPatterns: [
       /FROM\s+"RetainedIdentity"/i,
@@ -445,7 +445,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockRetainedVaultObjectRow.sql',
-    owner: 'retention/vault',
+    owner: 'retention/data-access',
     category: 'row-lock',
     requiredPatterns: [
       /FROM\s+"RetainedVaultObject"/i,

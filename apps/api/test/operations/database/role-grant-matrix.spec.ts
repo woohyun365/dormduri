@@ -3,7 +3,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_DATABASE_POOL_MAX,
-  DEFAULT_RETENTION_DISCLOSURE_DATABASE_POOL_MAX,
   DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
 } from '../../../src/platform/database/database.config.js';
 import {
@@ -609,7 +608,6 @@ describe('DB role grant SQL artifacts', () => {
       "ARRAY['dormduri_migrator', 'migration_owner', '3', 'set']",
       "ARRAY['dormduri_api', 'app_runtime', '16', 'noset']",
       "ARRAY['dormduri_retention_worker', 'retention_worker', '8', 'noset']",
-      "ARRAY['dormduri_api_disclosure', 'retention_disclosure', '4', 'noset']",
       "ARRAY['dormduri_backoffice', 'backoffice_runtime', '12', 'noset']",
       "ARRAY['dormduri_backoffice_retention', 'backoffice_retention', '4', 'noset']",
     ]) {
@@ -721,11 +719,6 @@ describe('DB connection budget', () => {
         'RETENTION_WORKER_DATABASE_POOL_MAX',
         DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
       ],
-      [
-        'dormduri_api_disclosure',
-        'RETENTION_DISCLOSURE_DATABASE_POOL_MAX',
-        DEFAULT_RETENTION_DISCLOSURE_DATABASE_POOL_MAX,
-      ],
     ] as const;
     // Owner 2026-11-09(#238): db.t4g.micro max_connections 78이라 사용자 API runtime pool은 7이다.
     expect(DEFAULT_DATABASE_POOL_MAX).toBe(7);
@@ -742,7 +735,6 @@ describe('DB connection budget', () => {
       'dormduri_migrator',
       'dormduri_api',
       'dormduri_retention_worker',
-      'dormduri_api_disclosure',
       'dormduri_backoffice',
       'dormduri_backoffice_retention',
     ]) {
@@ -761,14 +753,13 @@ describe('DB connection budget', () => {
       if (!cell || !/^\d+( \/ \d+)*$/u.test(cell)) throw new Error(`no budget row for ${label}`);
       return cell.split(' / ').map(Number);
     };
-    const userApi = budgetPools('사용자 API runtime / worker / disclosure');
+    const userApi = budgetPools('사용자 API runtime / worker');
     const backoffice = budgetPools('백오피스 API runtime / 정리 / disclosure');
     const [migration] = budgetPools('migration(one-off)');
     const [human] = budgetPools('사람 조회');
     expect(userApi).toEqual([
       DEFAULT_DATABASE_POOL_MAX,
       DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
-      DEFAULT_RETENTION_DISCLOSURE_DATABASE_POOL_MAX,
     ]);
     const [backofficeRuntime, backofficeRetention] = backoffice as [number, number, number];
     expect(bootstrapLimit('dormduri_backoffice')).toBe(backofficeRuntime * 2 + 2);

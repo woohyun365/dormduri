@@ -94,7 +94,6 @@ DATABASE_URL='postgresql://<disposable-target>' \
 DIRECT_URL='postgresql://<disposable-target>' \
 MIGRATION_DATABASE_URL='postgresql://<disposable-target>' \
 RETENTION_WORKER_DATABASE_URL='postgresql://<disposable-target>' \
-RETENTION_DISCLOSURE_DATABASE_URL='postgresql://<disposable-target>' \
 pnpm --dir apps/api prisma:seed:reference
 ```
 

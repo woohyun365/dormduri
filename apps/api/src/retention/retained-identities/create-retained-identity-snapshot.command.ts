@@ -1,18 +1,23 @@
-import { createHash } from 'node:crypto';
 import { findAccountIdentifiers } from '../../accounts/records/account-records.reader.js';
 import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../privacy/deidentification/deidentified-display.policy.js';
 import { Prisma } from '@repo/database/client';
+import {
+  placeRetentionHoldTx,
+  RETAINED_IDENTIFIER_AAD,
+  retainedAnonymizedActorKey,
+  retainedEmailHash,
+  sealRetentionEnvelope,
+  type RetainedIdentifierPayload,
+  type RetentionSealKey,
+} from '@repo/retention-data-access';
+import {
+  readRetainedIdentitySealKey,
+  readRetentionIdentityHmacKey,
+} from '../config/retention-keys.js';
 import { ensureRetentionCaseTx } from '../vault/retention-case.repository.js';
-import { placeRetentionHoldTx } from '../vault/retention-holds.js';
 import { validateRetainedIdentityMetadata } from './retained-identity-metadata.validator.js';
 import { resolveRetainedIdentityDecision } from './retained-identity-decision.policy.js';
-import {
-  encryptRetainedIdentifierPayload,
-  resolveRetainedIdentityCipher,
-} from './retained-identity-cipher.js';
 import type {
-  RetainedIdentifierPlaintext,
-  RetainedIdentityCipher,
   RetainedIdentityOwnerOptions,
   RetainedIdentitySnapshotInput,
 } from './retained-identity.types.js';
@@ -25,6 +30,7 @@ export async function createRetainedIdentitySnapshotTx(
   const metadata = validateRetainedIdentityMetadata(input.metadata);
   const decision = resolveRetainedIdentityDecision(input);
   const user = await findAccountIdentifiers(tx, input.userId);
+  const hmacKey = options.identityHmacKey ?? readRetentionIdentityHmacKey();
 
   if (!user) {
     throw new Error('[retained-identity-owner] user not found');
@@ -36,7 +42,7 @@ export async function createRetainedIdentitySnapshotTx(
       where: {
         OR: [
           { originalUserId: user.id },
-          { anonymizedActorKey: buildAnonymizedActorKey(user.id, user.deletedAt) },
+          { anonymizedActorKey: retainedAnonymizedActorKey(hmacKey, user.id, user.deletedAt) },
         ],
       },
       select: {
@@ -57,7 +63,9 @@ export async function createRetainedIdentitySnapshotTx(
       email: user.email,
       emailNormalized: user.emailNormalized,
     },
-    resolveRetainedIdentityCipher(options.identifierCipher),
+    options.identifierSealKey === undefined
+      ? readRetainedIdentitySealKey()
+      : options.identifierSealKey,
   );
 
   const retainedIdentity = await tx.retainedIdentity.upsert({
@@ -65,16 +73,16 @@ export async function createRetainedIdentitySnapshotTx(
     update: {
       displayLabel: DEIDENTIFIED_USER_DISPLAY_NAME,
       deletedAt: input.deletedAt,
-      emailHash: hashText(user.emailNormalized),
+      emailHash: retainedEmailHash(hmacKey, user.emailNormalized),
       ...encryptedIdentifierData,
       metadata: (metadata ?? undefined) as Prisma.InputJsonValue | undefined,
     },
     create: {
       originalUserId: user.id,
-      anonymizedActorKey: buildAnonymizedActorKey(user.id, input.deletedAt),
+      anonymizedActorKey: retainedAnonymizedActorKey(hmacKey, user.id, input.deletedAt),
       displayLabel: DEIDENTIFIED_USER_DISPLAY_NAME,
       deletedAt: input.deletedAt,
-      emailHash: hashText(user.emailNormalized),
+      emailHash: retainedEmailHash(hmacKey, user.emailNormalized),
       ...encryptedIdentifierData,
       metadata: (metadata ?? undefined) as Prisma.InputJsonValue | undefined,
     },
@@ -107,26 +115,19 @@ export async function createRetainedIdentitySnapshotTx(
 }
 
 function resolveEncryptedIdentifierData(
-  plaintext: RetainedIdentifierPlaintext,
-  cipher: RetainedIdentityCipher | null,
+  plaintext: RetainedIdentifierPayload,
+  sealKey: RetentionSealKey | null,
 ) {
-  if (!cipher) {
+  if (!sealKey) {
     return {};
   }
 
   return {
-    encryptedIdentifierPayload: encryptRetainedIdentifierPayload(
-      cipher,
+    encryptedIdentifierPayload: sealRetentionEnvelope({
+      sealKey,
       plaintext,
-    ) as unknown as Prisma.InputJsonValue,
-    identifierKeyVersion: cipher.keyVersion,
+      aad: Buffer.from(RETAINED_IDENTIFIER_AAD),
+    }) as unknown as Prisma.InputJsonValue,
+    identifierKeyVersion: sealKey.keyVersion,
   };
-}
-
-function buildAnonymizedActorKey(userId: string, deletedAt: Date) {
-  return hashText(`${userId}:${deletedAt.toISOString()}`).slice(0, 24);
-}
-
-function hashText(value: string) {
-  return createHash('sha256').update(value).digest('hex');
 }

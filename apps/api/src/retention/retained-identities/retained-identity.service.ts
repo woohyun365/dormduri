@@ -1,8 +1,6 @@
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import { createRetainedIdentitySnapshotTx } from './create-retained-identity-snapshot.command.js';
-import { discloseRetainedIdentityIdentifiers } from './retained-identity-disclosure.service.js';
 import type {
-  RetainedIdentityDisclosureInput,
   RetainedIdentityOwnerOptions,
   RetainedIdentitySnapshotInput,
 } from './retained-identity.types.js';
@@ -16,9 +14,6 @@ export function createRetainedIdentityOwner(
       return prisma.runSerializableTransaction(async (tx) => {
         return createRetainedIdentitySnapshotTx(tx, input, options);
       });
-    },
-    discloseRetainedIdentityIdentifiers(input: RetainedIdentityDisclosureInput) {
-      return discloseRetainedIdentityIdentifiers(prisma, input, options);
     },
   };
 }

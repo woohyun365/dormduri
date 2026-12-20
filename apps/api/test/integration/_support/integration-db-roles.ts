@@ -30,10 +30,6 @@ export const INTEGRATION_LOGIN_USERS = {
     user: 'dormduri_retention_worker',
     password: 'dormduri_retention_worker_integration_password',
   },
-  retentionDisclosure: {
-    user: 'dormduri_api_disclosure',
-    password: 'dormduri_api_disclosure_integration_password',
-  },
   migrator: { user: 'dormduri_migrator', password: 'dormduri_migrator_integration_password' },
   // The backoffice API connects with these; the user API never does (infra/database/README.md Credential boundary).
   backoffice: { user: 'dormduri_backoffice', password: 'dormduri_backoffice_integration_password' },

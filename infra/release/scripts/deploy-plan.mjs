@@ -52,6 +52,7 @@ export const SERVICES = Object.freeze({
       'packages/profile/contract/**',
       'packages/profile/util/**',
       'packages/account/contract/**',
+      'packages/retention/data-access/**',
       'packages/shared/**',
       'packages/tsconfig/**',
       'packages/eslint-config/package.json',

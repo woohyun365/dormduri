@@ -33,7 +33,6 @@ export const BACKOFFICE_LOGIN_USERS = {
 const OTHER_LOGIN_USERS = {
   dormduri_api: 'dormduri_api_integration_password',
   dormduri_retention_worker: 'dormduri_retention_worker_integration_password',
-  dormduri_api_disclosure: 'dormduri_api_disclosure_integration_password',
   dormduri_migrator: 'dormduri_migrator_integration_password',
 };
 

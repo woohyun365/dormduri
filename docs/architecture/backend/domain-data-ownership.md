@@ -83,9 +83,9 @@ W2는 실제 match/participant owner 계약과 command-flow assertions를 함께
 | Account deletion / archive dispatch | account-lifecycle 탈퇴 command → 탈퇴 hold 원천 port 구현(support 이의 신청, social-safety 신고, season-participants·chat 제재 기록)과 profiles 닉네임 정책 집행 기록 조회, retention snapshot/job 함수; archive dispatch → owner module이 retention 처리기 registry에 등록한 account/participant/matches/chat source handlers | 삭제는 worker transaction이고 보존 판정 입력 조회도 그 안에서 한다([data-retention.md DR-R7](../../policies/data-retention.md)). 각 archive handler의 source 최소화와 retention case/vault/hold helper는 같은 transaction. Claim/retry/disposal 전체 batch가 하나의 transaction인 것은 아님 |
 | Notification / chat outbox          | notifications create command, chat append-event 함수 → 각 owner outbox 및 recipient                                                                                                                                                                                                                                            | Source event와 outbox append의 caller transaction 보존. 구조적 client type의 `create/update/deleteMany`도 실제 DB write로 검토                                                                                                                                                              |
 
-Retention의 실제 Nest export는 `RETENTION_SWEEP_PORT`와 처리기 registry `RetentionTargetHandlerRegistry`다. Vault/disclosure라는 가상의 DI port를 전제하지 않는다. Source handler는 명시된 retention 함수(보존
-참여 port)로 협업하고, owner module이 처리기를 registry에 등록하면 `retention/archive-jobs/targets/archive-target-handlers.ts`가 넘긴다. 함수가 있다는 사실은 운영 disclosure API에
-연결되어 있다는 증거가 아니다. `RetentionWorkerPrismaService`/`RetentionDisclosurePrismaService`의 credential 경계와
+Retention의 실제 Nest export는 `RETENTION_SWEEP_PORT`와 처리기 registry `RetentionTargetHandlerRegistry`다. Vault 열람이라는 가상의 DI port를 전제하지 않는다. Source handler는 명시된 retention 함수(보존
+참여 port)로 협업하고, owner module이 처리기를 registry에 등록하면 `retention/archive-jobs/targets/archive-target-handlers.ts`가 넘긴다. 사용자 API는 공개키로
+봉인만 하고 봉투를 열지 않는다(열람은 백오피스, `data-retention.md` DR-R24). `RetentionWorkerPrismaService`의 credential 경계와
 업무 owner 경계는 별도다. Type이 `PrismaService`와 호환되어도 실제 주입된 credential을 추적해야 하며, 이 문서는 live DB GRANT를 증명하지 않는다.
 
 ### 조회 경로에 숨은 쓰기

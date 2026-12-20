@@ -233,7 +233,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   RetainedIdentity: {
     group: 'G07',
     personalData: true,
-    policyRows: ['#1', 'DR-R7'],
+    policyRows: ['#1', 'DR-R7', 'DR-R24'],
     privacyPolicyRows: [WITHDRAWAL_IDENTITY, RETAINED_ACCOUNT_RECORDS],
     rules: [
       {
@@ -262,7 +262,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   RetainedVaultObject: {
     group: 'G08',
     personalData: true,
-    policyRows: ['DR-R18', 'DR-R7', 'DR-R12'],
+    policyRows: ['DR-R18', 'DR-R7', 'DR-R12', 'DR-R24'],
     privacyPolicyRows: [RETAINED_ACCOUNT_RECORDS, CHAT],
     rules: [
       {

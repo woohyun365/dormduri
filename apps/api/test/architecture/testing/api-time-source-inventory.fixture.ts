@@ -382,13 +382,6 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'KST helper converts explicit dates and local date strings without owning product time policy.',
   }),
   entry({
-    path: 'src/retention/access-logs/create-retention-access-log.command.ts',
-    owner: 'retention/access-logs',
-    category: 'date-arithmetic',
-    rationale:
-      'access log creation accepts createdAt and derives retention hold dates from that explicit value.',
-  }),
-  entry({
     path: 'src/retention/archive-jobs/archive-job-transition.policy.ts',
     owner: 'retention/archive-jobs',
     category: 'date-arithmetic',
@@ -425,20 +418,6 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     owner: 'retention/retained-identities',
     category: 'date-arithmetic',
     rationale: 'retained identity hold dates are derived from explicit deletion date input.',
-  }),
-  entry({
-    path: 'src/retention/retained-identities/retained-identity-disclosure.service.ts',
-    owner: 'retention/retained-identities',
-    category: 'date-arithmetic',
-    rationale:
-      'retained identity disclosure accepts now and passes it through to access-log creation.',
-  }),
-  entry({
-    path: 'src/retention/vault/retained-vault.service.ts',
-    owner: 'retention/vault',
-    category: 'date-arithmetic',
-    rationale:
-      'retained vault disclosure/disposal accepts now and derives retention dates from explicit inputs.',
   }),
   entry({
     path: 'src/seasons/operations/clear-season-override.command.ts',
