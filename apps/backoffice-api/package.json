@@ -69,6 +69,18 @@
       "type:app-api"
     ],
     "targets": {
+      "ci:test:unit": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/infra/observability/prometheus/rules/operations-alerts.yml",
+          {
+            "externalDependencies": [
+              "nx"
+            ]
+          }
+        ]
+      },
       "ci:lint": {
         "inputs": [
           "default",

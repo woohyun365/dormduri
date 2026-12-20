@@ -37,3 +37,23 @@ export function formatKstDetail(iso: string | null): string {
 export function shortId(id: string | null): string {
   return id ? id.slice(0, 8) : '—';
 }
+
+/**
+ * A wait in seconds in its two largest units, rounded down (`3시간 20분`, `2일 4시간`); under a minute reads `1분 미만`
+ * and no wait reads `—`.
+ */
+export function formatWait(seconds: number | null): string {
+  if (seconds === null) return '—';
+  if (seconds < 60) return '1분 미만';
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (hours === 0) return `${minutes}분`;
+  if (days === 0) return minutes % 60 ? `${hours}시간 ${minutes % 60}분` : `${hours}시간`;
+  return hours % 24 ? `${days}일 ${hours % 24}시간` : `${days}일`;
+}
+
+/** A threshold in whole hours (`24시간`, `4시간`), as the alert rules and the policy name them. */
+export function formatThreshold(seconds: number): string {
+  return seconds % 3_600 === 0 ? `${seconds / 3_600}시간` : formatWait(seconds);
+}

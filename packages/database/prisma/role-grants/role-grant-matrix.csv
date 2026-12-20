@@ -28,12 +28,14 @@ ReportCase,app_runtime,SELECT INSERT UPDATE DELETE,
 ReportCase,retention_worker,SELECT,id reporterUserId targetUserId targetThreadId targetMessageId targetMatchRequestId status closedAt createdAt
 ReportCase,retention_worker,DELETE,
 ReportCase,app_readonly,SELECT,-secret -content
+ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt
 ReportCaseEvent,app_runtime,SELECT INSERT,
 ReportCaseEvent,app_readonly,SELECT,-secret -content
 SupportTicket,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt
 SupportTicket,retention_worker,DELETE,
 SupportTicket,app_readonly,SELECT,-secret -content
+SupportTicket,backoffice_runtime,SELECT,status lastMessageAt
 SupportTicketMessage,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicketMessage,app_readonly,SELECT,-secret -content
 SupportFaqArticle,app_runtime,SELECT INSERT UPDATE DELETE,

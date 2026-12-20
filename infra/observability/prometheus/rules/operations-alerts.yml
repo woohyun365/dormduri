@@ -1,0 +1,80 @@
+# 백오피스 운영 경보(backoffice-operations-foundation D-BOF6, Owner BO-Q5·BO-Q6·BO-Q10·BO-Q13). 지표는 백오피스 API 수집기가 1분마다
+# 열 SELECT로 읽어 낸 gauge이고(job backoffice-api, 백오피스 host Alloy remote write), 계정·문의·신고 id는 label이 아니다. 기준 값은
+# apps/backoffice-api/src/operations/operations-thresholds.ts의 상수와 같다(그 옆 unit test가 이 파일을 대조한다).
+# channel="operations"인 경보는 운영 channel receiver로 가고(alertmanager.production.yml), 수집기 멈춤은 label 없이 장애 channel로 간다.
+groups:
+  - name: dormduri-backoffice-operations
+    rules:
+      # 미검토 고위험 신고가 생기면 기다리지 않고 알린다(BO-Q10). 검토되면(SUBMITTED가 아니게 되면) 풀린다.
+      - alert: HighRiskReportUnreviewed
+        expr: max(backoffice_report_case_unreviewed{job="backoffice-api",risk_tier="high"}) > 0
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+          channel: operations
+        annotations:
+          summary: 검토하지 않은 고위험 신고가 있습니다.
+          runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+
+      # 경보가 이미 울리는 동안 들어온 고위험 신고(BO-Q13): 가장 최근 접수 시각이 3분 전 값보다 크고 3분 전에도 미검토 고위험 신고가
+      # 있었으면 울린다. 첫 고위험 신고는 위 경보만 알리고, 새 접수가 3분 없으면 풀림 알림 없이 풀린다.
+      - alert: HighRiskReportAdded
+        expr: |
+          max(backoffice_report_case_unreviewed_newest_received_timestamp_seconds{job="backoffice-api",risk_tier="high"})
+            > max(backoffice_report_case_unreviewed_newest_received_timestamp_seconds{job="backoffice-api",risk_tier="high"} offset 3m)
+          and on ()
+          max(backoffice_report_case_unreviewed{job="backoffice-api",risk_tier="high"} offset 3m) > 0
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+          channel: operations
+        annotations:
+          summary: 검토하지 않은 고위험 신고가 더 들어왔습니다.
+          runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+
+      - alert: HighRiskReportWaitExceeded
+        expr: max(backoffice_report_case_unreviewed_oldest_seconds{job="backoffice-api",risk_tier="high"}) > 14400
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+          channel: operations
+        annotations:
+          summary: 고위험 신고가 4시간 넘게 검토되지 않았습니다.
+          runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+
+      - alert: ReportCaseWaitExceeded
+        expr: max(backoffice_report_case_unreviewed_oldest_seconds{job="backoffice-api"}) > 86400
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+          channel: operations
+        annotations:
+          summary: 신고가 24시간 넘게 검토되지 않았습니다.
+          runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+
+      - alert: SupportTicketWaitExceeded
+        expr: max(backoffice_support_ticket_wait_oldest_seconds{job="backoffice-api"}) > 86400
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+          channel: operations
+        annotations:
+          summary: 운영자 답을 24시간 넘게 기다리는 문의가 있습니다.
+          runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+
+      # 수집기가 멈추면 위 경보가 조용히 빠진다. 마지막 성공 시각은 process 시작 시각에서 출발하므로, 재시작 뒤 한 번도 성공하지 못해도
+      # 10분 뒤 울린다.
+      - alert: BackofficeOperationsCollectorStale
+        expr: time() - max(backoffice_operations_collector_last_success_timestamp_seconds{job="backoffice-api"}) > 600
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+        annotations:
+          summary: 백오피스 운영 대기 수집기가 10분 넘게 성공하지 않았습니다.
+          runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응

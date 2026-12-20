@@ -63,6 +63,14 @@ export function validateProductionObservabilityEnvironment(
     if (!/^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]+$/u.test(webhook)) {
       failures.push('enabled Slack delivery requires a Slack Incoming Webhook URL');
     }
+    // The operations channel webhook is optional; without it operations alerts use the alert channel.
+    const operations = environment.SLACK_OPERATIONS_WEBHOOK_URL?.trim();
+    if (
+      operations &&
+      !/^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]+$/u.test(operations)
+    ) {
+      failures.push('the operations channel webhook must be a Slack Incoming Webhook URL');
+    }
   }
 
   if (failures.length) {

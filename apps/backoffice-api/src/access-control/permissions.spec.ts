@@ -11,10 +11,18 @@ import {
 
 describe('backoffice permissions', () => {
   it('gives no role a restricted RRPD permission (#236, OA-R11)', () => {
+    // The contract lists the three restricted permissions so a bundle can name them; no bundle holds one yet.
+    expect(RESTRICTED_PERMISSIONS).toEqual([
+      'admin:restricted:retained-vault-read',
+      'admin:restricted:retained-vault-export',
+      'admin:restricted:retention-hold',
+    ]);
+    expect(
+      BACKOFFICE_PERMISSIONS.filter((permission) => permission.startsWith('admin:restricted:')),
+    ).toEqual(RESTRICTED_PERMISSIONS);
     const granted = Object.values(ROLE_PERMISSIONS).flat() as string[];
     for (const restricted of RESTRICTED_PERMISSIONS) {
       expect(granted).not.toContain(restricted);
-      expect(BACKOFFICE_PERMISSIONS as readonly string[]).not.toContain(restricted);
     }
     expect(granted.filter((permission) => permission.startsWith('admin:restricted:'))).toEqual([]);
   });

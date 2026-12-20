@@ -2,6 +2,9 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import {
   activeOwner,
   activeOwnerWithoutRecovery,
+  operationsOverviewExceeded,
+  operationsOverviewQuiet,
+  operationsReaderSession,
   ownerWithoutRecovery,
 } from '../../../ui/__stories__/fixtures';
 import { consoleFrame } from '../../../ui/__stories__/frames';
@@ -44,3 +47,18 @@ export const PendingUnread: Story = { args: { pending: 'unavailable' } };
 
 /** The pending legal requests could not be read: their own line says so and links to 게시 요청. */
 export const LegalPendingUnread: Story = { args: { legalPending: 'unavailable' } };
+
+/** A session with `admin:operations:read`: 운영 현황 lists what is past its threshold, then the waiting counts. */
+export const OperationsExceeded: Story = {
+  args: { session: operationsReaderSession, operations: operationsOverviewExceeded },
+};
+
+/** Waiting items all within their thresholds. */
+export const OperationsQuiet: Story = {
+  args: { session: operationsReaderSession, operations: operationsOverviewQuiet },
+};
+
+/** The operations summary could not be read: its card says so; the rest of the home stays. */
+export const OperationsUnread: Story = {
+  args: { session: operationsReaderSession, operations: 'unavailable' },
+};
