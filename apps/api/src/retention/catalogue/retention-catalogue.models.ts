@@ -510,6 +510,30 @@ export const RETENTION_MODEL_CATALOGUE = {
     ],
   },
 
+  AuthRealtimeTicket: {
+    group: 'G10',
+    personalData: true,
+    policyRows: ['DR-R12'],
+    privacyPolicyRows: [AUTH_RECORDS],
+    rules: [
+      {
+        // A used ticket is deleted when the socket handshake consumes it; only unused tickets reach this rule.
+        scope: '쓰지 않고 만료된 실시간 연결 ticket',
+        basis: { kind: 'column', column: 'expiresAt', index: 'leading' },
+        period: { kind: 'immediate' },
+        action: 'delete',
+        execution: {
+          kind: 'sweep-task',
+          task: 'auth-realtime-ticket',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
+      },
+      withParent('AuthSession', '지워진 세션의 ticket'),
+      withParent('UserAccount', '지워진 계정의 ticket'),
+    ],
+  },
+
   // G11 인증·안내 메일 발송 기록
   AuthMailOutboxEvent: {
     group: 'G11',

@@ -17,7 +17,12 @@ import {
 } from '../security-events/auth-security-event.service.js';
 import { parseOpaqueToken } from './opaque-token.js';
 import { AuthSessionRepository } from './auth-session.repository.js';
-import { isReconsentCheckDue, resolveSessionRejectionReason } from './session-lifecycle.policy.js';
+import {
+  isReconsentCheckDue,
+  resolveSessionRejectionReason,
+  resolveSessionStandingRejectionReason,
+} from './session-lifecycle.policy.js';
+import type { AuthenticatedSessionRecord } from './auth-session.repository.js';
 import {
   resolveAccountRestriction,
   type AccountRestrictionState,
@@ -87,19 +92,25 @@ export class CurrentSessionQuery {
     if (!resolution.authenticated) {
       return null;
     }
-    const session = resolution.session;
+    return toResolvedActorContext(resolution.session);
+  }
 
-    return {
-      id: session.user.id,
-      sessionId: session.sessionId,
-      gender: session.user.gender,
-      campus: session.user.campus,
-      accountKind: session.user.kind,
-      actorType: 'USER',
-      actorId: session.user.id,
-      capabilities: SELF_SERVICE_AUTH_CAPABILITIES,
-      reconsentRequired: session.reconsentRequired,
-    };
+  /**
+   * The actor of a session by its id, judged like the HTTP guard (revoked, absolute expiry, deleted account,
+   * suspension or ban, reconsent gate) but without an access token. The realtime ticket consumption reads it on the
+   * instance that opens the socket (realtime platform plan D-RT3). A rejected session returns null; a member who owes
+   * reconsent comes back with `reconsentRequired` and the caller refuses them.
+   */
+  async resolveSessionActorContext(sessionId: string): Promise<ResolvedAuthActorContext | null> {
+    const session = await this.repository.findAuthenticatedSessionById(sessionId);
+    const rejectedReason =
+      resolveSessionStandingRejectionReason(session) ??
+      (await this.resolveAccountRestrictionReason(session));
+    if (rejectedReason || !session) {
+      return null;
+    }
+    const authenticated = await this.toAuthenticatedSessionRef(session);
+    return authenticated ? toResolvedActorContext(authenticated) : null;
   }
 
   private toSessionUserSummary(session: AuthenticatedSessionRef): AuthenticatedSessionUser {
@@ -144,10 +155,20 @@ export class CurrentSessionQuery {
       };
     }
 
-    const displayIdentity = session?.user.displayIdentity;
-    const profileBasics = session?.user.profileBasics;
-    if (!session || !hasUserDisplayIdentity(session.user) || !displayIdentity || !profileBasics) {
+    const authenticated = session ? await this.toAuthenticatedSessionRef(session) : null;
+    if (!authenticated) {
       return { authenticated: false, reason: 'ACCOUNT_IDENTITY_INCOMPLETE' };
+    }
+    return { authenticated: true, session: authenticated };
+  }
+
+  private async toAuthenticatedSessionRef(
+    session: AuthenticatedSessionRecord,
+  ): Promise<AuthenticatedSessionRef | null> {
+    const displayIdentity = session.user.displayIdentity;
+    const profileBasics = session.user.profileBasics;
+    if (!hasUserDisplayIdentity(session.user) || !displayIdentity || !profileBasics) {
+      return null;
     }
 
     // Sign-in and renewal stored the gate; it is read again only after an approved version that asks again took
@@ -157,20 +178,17 @@ export class CurrentSessionQuery {
       : session.reconsentRequired;
 
     return {
-      authenticated: true,
-      session: {
-        userId: session.userId,
-        sessionId: session.id,
-        reconsentRequired,
-        user: {
-          id: session.user.id,
-          email: session.user.email,
-          kind: session.user.kind,
-          gender: profileBasics.gender,
-          campus: profileBasics.campus,
-          deletedAt: session.user.deletedAt,
-          displayIdentity,
-        },
+      userId: session.userId,
+      sessionId: session.id,
+      reconsentRequired,
+      user: {
+        id: session.user.id,
+        email: session.user.email,
+        kind: session.user.kind,
+        gender: profileBasics.gender,
+        campus: profileBasics.campus,
+        deletedAt: session.user.deletedAt,
+        displayIdentity,
       },
     };
   }
@@ -211,4 +229,18 @@ export class CurrentSessionQuery {
       },
     });
   }
+}
+
+function toResolvedActorContext(session: AuthenticatedSessionRef): ResolvedAuthActorContext {
+  return {
+    id: session.user.id,
+    sessionId: session.sessionId,
+    gender: session.user.gender,
+    campus: session.user.campus,
+    accountKind: session.user.kind,
+    actorType: 'USER',
+    actorId: session.user.id,
+    capabilities: SELF_SERVICE_AUTH_CAPABILITIES,
+    reconsentRequired: session.reconsentRequired,
+  };
 }

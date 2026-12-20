@@ -44,6 +44,7 @@ const RETENTION_SWEEP_TASKS = [
   'auth-login-attempt',
   'auth-security-event',
   'auth-verification-mail',
+  'auth-realtime-ticket',
 ] as const;
 
 type MetricSample = { labels: Record<string, string | number>; value: number };

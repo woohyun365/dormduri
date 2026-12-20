@@ -31,6 +31,9 @@ import { ClearLoginFailuresCommand } from '../login-attempts/account-lock/clear-
 import { GetActiveLoginLockQuery } from '../login-attempts/account-lock/get-active-login-lock.query.js';
 import { LoginAttemptRepository } from '../login-attempts/account-lock/login-attempt.repository.js';
 import { RecordLoginFailureCommand } from '../login-attempts/account-lock/record-login-failure.command.js';
+import { AuthRealtimeTicketRepository } from '../realtime-tickets/auth-realtime-ticket.repository.js';
+import { AuthRealtimeTicketService } from '../realtime-tickets/auth-realtime-ticket.service.js';
+import { REALTIME_TICKET_CONSUMER_PORT } from '../../realtime/connection/realtime-ticket-consumer.port.js';
 import { AuthSecurityEventRepository } from '../security-events/auth-security-event.repository.js';
 import { AuthSecurityEventService } from '../security-events/auth-security-event.service.js';
 import { AuthSessionRepository } from '../sessions/auth-session.repository.js';
@@ -147,6 +150,16 @@ export const AUTH_EMAIL_ADAPTER_PROVIDERS: Provider[] = [
 // The product journey counter (D-PO7): the signal route and the signup, login and password change use cases.
 export const AUTH_JOURNEY_PROVIDERS: Provider[] = [AuthJourneyMetricsService];
 
+// The realtime connection ticket (D-RT3): auth owns its table and binds the platform consumer port for every namespace.
+export const AUTH_REALTIME_TICKET_PROVIDERS: Provider[] = [
+  AuthRealtimeTicketRepository,
+  AuthRealtimeTicketService,
+  {
+    provide: REALTIME_TICKET_CONSUMER_PORT,
+    useExisting: AuthRealtimeTicketService,
+  },
+];
+
 export const AUTH_ACCESS_PROVIDERS: Provider[] = [
   AuthenticatedUserGuard,
   {
@@ -168,5 +181,6 @@ export const AUTH_PROVIDERS: Provider[] = [
   ...AUTH_SECURITY_EVENT_PROVIDERS,
   ...AUTH_EMAIL_ADAPTER_PROVIDERS,
   ...AUTH_JOURNEY_PROVIDERS,
+  ...AUTH_REALTIME_TICKET_PROVIDERS,
   ...AUTH_ACCESS_PROVIDERS,
 ];

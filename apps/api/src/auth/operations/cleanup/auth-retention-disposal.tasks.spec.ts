@@ -31,6 +31,7 @@ function makeTx() {
     loginAttempt: { findFirst: vi.fn().mockResolvedValue(null) },
     authSecurityEvent: { findFirst: vi.fn().mockResolvedValue(null) },
     authMailOutboxEvent: { findFirst: vi.fn().mockResolvedValue(null) },
+    authRealtimeTicket: { findFirst: vi.fn().mockResolvedValue(null) },
   };
 }
 
@@ -43,7 +44,7 @@ function task(name: string) {
 }
 
 describe('AuthRetentionDisposalTasks', () => {
-  it('보존 목록의 auth 파기 작업 여섯을 sweep 순서로 둔다', () => {
+  it('보존 목록의 auth 파기 작업 일곱을 sweep 순서로 둔다', () => {
     expect(new AuthRetentionDisposalTasks(settings).all.map((t) => t.name)).toEqual([
       'auth-expired-session',
       'auth-verification-code',
@@ -51,6 +52,7 @@ describe('AuthRetentionDisposalTasks', () => {
       'auth-login-attempt',
       'auth-security-event',
       'auth-verification-mail',
+      'auth-realtime-ticket',
     ]);
   });
 
@@ -61,6 +63,7 @@ describe('AuthRetentionDisposalTasks', () => {
     ['auth-login-attempt', 14, '"LoginAttempt"'],
     ['auth-security-event', 365, '"AuthSecurityEvent"'],
     ['auth-verification-mail', AUTH_VERIFICATION_MAIL_RETENTION_DAYS, '"AuthMailOutboxEvent"'],
+    ['auth-realtime-ticket', 0, '"AuthRealtimeTicket"'],
   ] as const)(
     '%s는 보존 기간 전 기준 시각과 받은 한도로 한 batch를 지우고 지운 수를 같은 문장에서 기록한다',
     async (name, days, table) => {
@@ -148,5 +151,20 @@ describe('AuthRetentionDisposalTasks', () => {
     await expect(
       task('auth-security-event').findOldestDueAt({ tx: tx as never, now }),
     ).resolves.toEqual(new Date(createdAt.getTime() + 365 * RETENTION_DAY_MS));
+  });
+
+  it('실시간 연결 ticket은 지금 전에 만료된 가장 오래된 행의 만료 시각을 기한으로 낸다', async () => {
+    const tx = makeTx();
+    const expiresAt = new Date('2026-05-31T23:00:00.000Z');
+    tx.authRealtimeTicket.findFirst.mockResolvedValueOnce({ expiresAt });
+
+    await expect(
+      task('auth-realtime-ticket').findOldestDueAt({ tx: tx as never, now }),
+    ).resolves.toEqual(expiresAt);
+    expect(tx.authRealtimeTicket.findFirst).toHaveBeenCalledWith({
+      where: { expiresAt: { lt: now } },
+      orderBy: { expiresAt: 'asc' },
+      select: { expiresAt: true },
+    });
   });
 });

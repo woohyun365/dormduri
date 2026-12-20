@@ -162,6 +162,9 @@ VerificationCodeRequestLog,app_readonly,SELECT,-secret -content
 AuthSession,app_runtime,SELECT INSERT UPDATE DELETE,
 AuthSession,retention_worker,SELECT UPDATE DELETE,
 AuthSession,app_readonly,SELECT,-secret -content
+AuthRealtimeTicket,app_runtime,SELECT INSERT DELETE,
+AuthRealtimeTicket,retention_worker,SELECT DELETE,
+AuthRealtimeTicket,app_readonly,SELECT,-secret -content
 AuthSecurityEvent,app_runtime,SELECT INSERT,
 AuthSecurityEvent,retention_worker,SELECT DELETE,
 AuthSecurityEvent,app_readonly,SELECT,-secret -content

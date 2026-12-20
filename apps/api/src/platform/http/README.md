@@ -78,8 +78,8 @@ from a redacted issue. Other issue codes keep their existing localization; `deta
 contains the resolved localized message. Actual shared-schema and HTTP privacy tests protect this contract; golden changes must
 be reviewed field-by-field rather than regenerated to hide differences.
 
-Auth metadata extraction belongs to `auth/access/auth-request-context.decorator.ts`; chat ticket IP binding belongs to
-`chat/realtime/chat-request-ip.decorator.ts`. Controllers receive context values/IP strings rather than native requests. Actor and
+Auth metadata extraction belongs to `auth/access/auth-request-context.decorator.ts`; the realtime ticket route
+(`auth/realtime-tickets/`) reads its rate-limit IP through the same extraction, so it is the HTTP trust address. Controllers receive context values/IP strings rather than native requests. Actor and
 domain-context carriers are structural; only guards that read path values require a `params` field.
 [`request-context-binding.spec.ts`](../../request-context-binding.spec.ts) (assembly-root test beside `app.module.ts`) locks the
 independent HTTP/realtime proxy settings, metadata and token forwarding, actor identity and ticket rate-limit behavior.

@@ -8,7 +8,6 @@ import { AuthenticatedUserGuard } from '../../auth/access/authenticated-user.gua
 import { ChatController } from '../../chat/chat.controller.js';
 import { ChatService } from '../../chat/application/chat.service.js';
 import { ChatThreadContextResolver } from '../../chat/context/chat-thread-context.resolver.js';
-import { ChatRealtimeTicketService } from '../../chat/realtime/chat-realtime-ticket.service.js';
 import { ChatRealtimeRateLimiterService } from '../../chat/realtime/chat-realtime-rate-limiter.service.js';
 import { ChatRealtimeMetricsService } from '../../chat/realtime/chat-realtime.metrics.js';
 import { ApiExceptionFilter } from './api-exception.filter.js';
@@ -29,7 +28,6 @@ describe('authenticated chat query binding', () => {
         { provide: AuthActorContextResolver, useValue: resolver },
         { provide: ChatService, useValue: chat },
         { provide: ChatThreadContextResolver, useValue: {} },
-        { provide: ChatRealtimeTicketService, useValue: {} },
         { provide: ChatRealtimeRateLimiterService, useValue: {} },
         { provide: ChatRealtimeMetricsService, useValue: metrics },
         AuthenticatedUserGuard,
