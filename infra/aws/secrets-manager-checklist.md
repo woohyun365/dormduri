@@ -47,7 +47,8 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
   보내고 배포 document 판이 기본이 된 뒤에만 넣는다(앞 판은 여분 key로 거부한다). 빼는 것은 언제든 되고, Sentry를 되돌릴 때는 key를 먼저 빼고 재배포한 뒤
   배포 document와 host 도구를 같은 앞 판으로 돌린다([API Sentry readiness](../release/runbooks/components/api-sentry/readiness.md)). Document의 묶음 설치는 빠진 key와 여분 key를 모두 거부하므로(아래
   Host 전달 2) 한쪽만 바뀐 동안의 deploy·rollback은 `secret-invalid`로 멈춘다(돌고 있는 API는 그대로). API는 자기 image가 요구하는
-  파일만 읽으므로 새 document로 이전 image를 rollback해도 뜬다.
+  파일만 읽으므로 이전 image가 요구하는 key가 묶음에 남아 있으면 새 document로 이전 image를 rollback해도 뜬다. 보존 key 바꾸기처럼
+  이전 image의 필수 key를 빼는 변경 뒤에는 뜨지 않는다([보존 key 바꾸기](../release/runbooks/api-stage-deploy.md#보존-key-바꾸기) 되돌림).
 - runtime 묶음의 `AUTH_SIGNUP_ALLOWLIST`는 베타 가입 허용 목록이다([인증 정책](../../docs/policies/authentication.md) AU-R158). 값은
   학교 이메일 주소 문자열의 JSON 배열이고, 빈 배열(`[]`)이면 아무도 가입할 수 없다. API는 가입 방식이 `allowlist`(API compose
   `AUTH_SIGNUP_MODE`)일 때만 이 목록으로 가입 code 요청과 가입 완료를 판정한다. 목록을 바꾸는 것은 Owner 일이고 아래

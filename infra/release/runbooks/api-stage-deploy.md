@@ -147,6 +147,14 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 5. 배포 뒤 정리 작업이 한 번 돈 다음 `api_retention_backlog_total{target="identity_key_version"}`·`{target="vault_key_version"}`에서
    version별 행 수를 읽어 단계 이슈 댓글에 수만 남긴다. 옛 version 행이 0이 될 때까지 그 version 개인키·옛 key 사본을 지우지 않는다.
 
+되돌림: 3단계 뒤의 runtime 묶음에는 직전 image가 요구하는 옛 key와 `RETENTION_DISCLOSURE_DATABASE_URL`이 없다. `rollback`은 지금
+묶음을 다시 설치하므로([재배포, rollback, API 내림](#재배포-rollback-api-내림)) 직전 image가 시작하지 못하고 결과는
+`rollback-failed-kept-current`(지금 묶음을 다시 띄움)다. 외부 smoke 실패 뒤 자동 rollback도 같다. 이 배포 뒤에는 forward-fix가
+먼저다. 꼭 직전 image로 가야 하면 오프라인 사본의 옛 key와 disclosure URL을 runtime 묶음에 되돌리고(4단계를 했으면 같은 master
+user로 `dormduri_api_disclosure`를 직전 판 bootstrap SQL로 다시 만든다) document·host 도구를 직전 판으로 돌린 뒤 직전 묶음을 `deploy`한다.
+그 뒤에는 새 판이 봉인한 보존 행(schema version 2)을 직전 image의 열람 경로가 열지 못하고, 식별 행의 `emailHash`가 HMAC과 key 없는
+SHA-256으로 섞인다.
+
 ## Host 도구 document
 
 API 배포 document는 secret 설치 도구 둘(`infra/user-host/api/ssm/secret_bundle.py`, `apps/api/docker/secret-mount.contract.json`)을 담지
