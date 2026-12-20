@@ -108,7 +108,7 @@ describe('Auth realtime ticket across two API instances', () => {
     expect(results.filter((result) => result !== null)).toHaveLength(1);
   });
 
-  it('a ticket past its expiry on the database clock is refused and removed', async () => {
+  it('a ticket past its expiry on the database clock is refused and left for the retention sweep', async () => {
     const { session } = await signedInMember();
     const issued = await issueOnInstanceA(session.accessToken);
     await adminPrisma().$executeRaw`

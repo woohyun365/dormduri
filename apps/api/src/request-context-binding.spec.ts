@@ -230,3 +230,84 @@ describe.each([
     expect(tickets.issueTicket).not.toHaveBeenCalled();
   });
 });
+
+// The ticket IP budget is split only by the HTTP trust address (D-RT13): the forwarded IP the realtime trust accepts
+// for the socket handshake never splits it when HTTP trust is off.
+describe.each([{ httpTrust: false }, { httpTrust: true }])(
+  'ticket IP budget under realtime trust: %j',
+  ({ httpTrust }) => {
+    let app: INestApplication;
+    let url: string;
+    const resolver = { resolveCurrentUserContext: vi.fn() };
+    const tickets = { issueTicket: vi.fn() };
+    const metrics = { recordTicketRateLimitRejection: vi.fn() };
+    const limiter = new RealtimeConnectionLimiterService(
+      createRealtimePlatformSettings({
+        REALTIME_TRUST_PROXY: 'true',
+        HTTP_TRUST_PROXY_CIDRS: localIp,
+        REALTIME_TICKET_USER_LIMIT: '100',
+        REALTIME_TICKET_IP_LIMIT: '1',
+      }),
+    );
+
+    beforeAll(async () => {
+      const module = await Test.createTestingModule({
+        controllers: [AuthRealtimeTicketController],
+        providers: [
+          { provide: AuthActorContextResolver, useValue: resolver },
+          { provide: AuthRealtimeTicketService, useValue: tickets },
+          { provide: RealtimeConnectionLimiterService, useValue: limiter },
+          { provide: RealtimeMetricsService, useValue: metrics },
+          AuthenticatedUserGuard,
+          Reflector,
+        ],
+      }).compile();
+      app = module.createNestApplication(
+        createHttpAdapter(httpTrust ? TRUSTED_HTTP_PROXY_HOPS : false),
+        { logger: false },
+      );
+      app.useGlobalGuards(module.get(AuthenticatedUserGuard));
+      app.useGlobalFilters(
+        new ApiExceptionFilter(
+          { write: vi.fn() } as never,
+          { recordException: vi.fn() } as never,
+          module.get(HttpAdapterHost),
+        ),
+      );
+      await app.listen(0, localIp);
+      url = await app.getUrl();
+    });
+    afterAll(async () => {
+      if (app) await app.close();
+    });
+    beforeEach(() => {
+      vi.clearAllMocks();
+      limiter.resetForTest();
+      limiter.setClockForTest(() => 1_000);
+      resolver.resolveCurrentUserContext.mockImplementation((token: string | null) =>
+        token ? { ...actor, id: token, actorId: token, sessionId: token } : null,
+      );
+      tickets.issueTicket.mockImplementation(({ userId }: { userId: string }) =>
+        Promise.resolve({ ticket: userId, expiresAt: '2026-12-20T00:01:00.000Z' }),
+      );
+    });
+
+    it('a second user behind the same address is refused and another address splits the budget only under HTTP trust', async () => {
+      const ticket = (ip: string, user: string) =>
+        request(url)
+          .post('/api/realtime/tickets')
+          .auth(user, { type: 'bearer' })
+          .set('x-forwarded-for', ip);
+
+      expect((await ticket('203.0.113.1', 'u1')).status).toBe(201);
+      const refused = await ticket('203.0.113.1', 'u2');
+      expect(refused.status).toBe(429);
+      expect(refused.body).toMatchObject({
+        code: 'REALTIME_RATE_LIMITED',
+        scope: 'realtime:ticket:ip',
+      });
+      expect((await ticket('203.0.113.2', 'u3')).status).toBe(httpTrust ? 201 : 429);
+      expect(tickets.issueTicket).toHaveBeenCalledTimes(httpTrust ? 2 : 1);
+    });
+  },
+);
