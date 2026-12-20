@@ -488,6 +488,7 @@ describe('DB role grant table', () => {
       'VerificationCode,retention_worker,SELECT DELETE,',
       'VerificationCodeRequestLog,retention_worker,SELECT DELETE,',
       'AuthSession,retention_worker,SELECT UPDATE DELETE,',
+      'AuthRealtimeTicket,retention_worker,SELECT DELETE,',
       'AuthSecurityEvent,retention_worker,SELECT DELETE,',
       'SeasonOperationAuditEvent,retention_worker,SELECT,id createdAt',
       'SeasonOperationAuditEvent,retention_worker,DELETE,',
