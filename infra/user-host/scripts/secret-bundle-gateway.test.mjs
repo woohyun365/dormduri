@@ -38,7 +38,12 @@ function install(bundle) {
 test('without the backoffice keys the gateway include denies every sender and token', () => {
   const { status, files, access } = install(base);
   assert.equal(status, 0);
-  assert.deepEqual(files, ['gateway-access.conf', 'grafana-admin-password', 'slack-webhook-url']);
+  assert.deepEqual(files, [
+    'gateway-access.conf',
+    'grafana-admin-password',
+    'slack-operations-webhook-url',
+    'slack-webhook-url',
+  ]);
   assert.match(access, /^geo \$dormduri_backoffice_peer \{\n {2}default 0;\n\}$/mu);
   assert.match(
     access,

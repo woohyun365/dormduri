@@ -344,6 +344,13 @@ services:
           read_only: true,
           bind: { create_host_path: false },
         }
+      - {
+          type: bind,
+          source: /opt/dormduri/secrets/observability/slack-operations-webhook-url,
+          target: /run/secrets/dormduri-observability/slack-operations-webhook-url,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
       - { type: volume, source: alertmanager-data, target: /alertmanager }
     ports: ['127.0.0.1:9093:9093']
     healthcheck:
