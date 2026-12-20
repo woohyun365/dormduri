@@ -459,8 +459,13 @@ export function validateHostedRenovateConfig(config) {
       'configMigration PRs must stay off; renovate.json changes only through reviewed PRs',
     );
   }
-  if (config.dependencyDashboard !== true) {
-    throw new TypeError('dependencyDashboard must remain enabled');
+  // Renovate's config migration moved the dashboard switch into an object; the boolean form is the pre-migration shape.
+  if (
+    config.dependencyDashboard === null ||
+    typeof config.dependencyDashboard !== 'object' ||
+    config.dependencyDashboard.enabled !== true
+  ) {
+    throw new TypeError('dependencyDashboard must remain enabled as { enabled: true }');
   }
   if (!Number.isInteger(config.prConcurrentLimit) || config.prConcurrentLimit < 1) {
     throw new TypeError('prConcurrentLimit must be a positive integer');
