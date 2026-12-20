@@ -8,8 +8,7 @@ import type {
   SupportTicketDetailResponse,
   SupportTicketResponse,
 } from '@repo/shared/support';
-import type { EnforcementNotice } from '@repo/shared/social-safety/enforcement';
-import type { ReportListItem } from '@repo/shared/social-safety/report';
+import type { EnforcementNotice, ReportListItem } from '@repo/safety-contract';
 import { BrandLogo } from '@/screens/ui/brand';
 import { supportPageApi } from './api/support-page.api';
 import { SupportEnforcementNoticeList } from './components/SupportEnforcementNoticeList';

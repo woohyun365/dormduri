@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Archive, MessageCircle, Send } from 'lucide-react';
 import type { ConversationThreadDetailResponse } from '@repo/shared/chat';
-import type { ReportReason } from '@repo/shared/social-safety/report';
+import type { ReportReason } from '@repo/safety-contract';
 import { chatApi } from './api/chat.api';
 import { ChatReportSheet } from './ChatReportSheet';
 

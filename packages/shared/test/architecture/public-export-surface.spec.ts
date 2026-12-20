@@ -36,7 +36,6 @@ describe('shared public export surface', () => {
         './season/participation',
         './social-safety/block',
         './social-safety/bookmark',
-        './social-safety/report',
       ]),
     );
   });

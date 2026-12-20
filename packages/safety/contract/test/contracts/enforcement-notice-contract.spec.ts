@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   enforcementNoticeListResponseSchema,
   listEnforcementNoticesQuerySchema,
-} from '@repo/shared/social-safety/enforcement';
+} from '@repo/safety-contract';
 
 const serverTime = '2026-07-03T00:00:00.000Z';
 

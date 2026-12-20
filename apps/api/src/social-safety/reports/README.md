@@ -45,8 +45,8 @@
 
 ## Where to change
 
-- API shape/response allowlist: `packages/shared/src/social-safety/report.ts` + `presenters/`.
-- Report contract regression: `contracts/report-contract.spec.ts`.
+- API shape/response allowlist: `packages/safety/contract/src/report.ts` + `presenters/`.
+- Report contract regression: `packages/safety/contract/test/contracts/report-contract.spec.ts`.
 - Target pointer resolution: `resolvers/report-target-context.resolver.ts`; chat thread/message target 검증은 chat `reports/` port 구현.
 - Risk/profile-feedback/attachment policy: `policies/`.
 - Reporter receipt notification handoff: `notifications/`.

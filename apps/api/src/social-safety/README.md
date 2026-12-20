@@ -36,7 +36,7 @@ Social-safety 도메인의 server-side boundary map이다. 이 문서는 bookmar
 ## Where to change
 
 - Bookmark API and season-end cleanup implementation: `bookmarks/` and `bookmarks/README.md`.
-- Report reason/shared contract: `packages/shared/src/social-safety/report.ts`.
+- Report reason/safety contract: `packages/safety/contract/src/report.ts`(`@repo/safety-contract`, 조치 고지는 같은 package `src/enforcement.ts`).
 - Bookmark shared contract: `packages/shared/src/social-safety/bookmark.ts`.
 - Roommate-search bookmark state projection: `apps/api/src/profiles/roommate-search-owner.ts` reads active `UserBookmark` rows and exposes coarse `{ bookmarked, bookmarkedAt? }` metadata only for already-visible candidates.
 - Block shared contract: `packages/shared/src/social-safety/block.ts`.

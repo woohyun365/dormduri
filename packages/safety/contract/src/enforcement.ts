@@ -1,12 +1,22 @@
 import { z } from 'zod';
-import { isoDateTimeStringSchema } from '../date/primitives.js';
+import { memberAppealTicketSchema } from './appeal.js';
+import { isoDateTimeStringSchema } from './date.js';
 
+// The first five values are the notice values of the season participation hide rows. The sanction ledger and the
+// content measure of Report operations D-RP3 add the rest: sanction kinds FEEDBACK, WARNING (the same value),
+// CONTENT_RESTRICTION, SUSPENSION and PERMANENT_BAN map to the value of the same name, and a content measure maps to
+// CONTENT_HIDDEN. The values the ledger does not write leave with the narrowing contract change (Phase RP5).
 export const enforcementActionTypeSchema = z.enum([
   'WARNING',
   'MATCHING_RESTRICTION',
   'CHAT_RESTRICTION',
   'ACCOUNT_RESTRICTION',
   'CONTENT_VISIBILITY_RESTRICTION',
+  'FEEDBACK',
+  'CONTENT_RESTRICTION',
+  'SUSPENSION',
+  'PERMANENT_BAN',
+  'CONTENT_HIDDEN',
 ]);
 export const EnforcementActionType = enforcementActionTypeSchema.enum;
 
@@ -33,6 +43,8 @@ const enforcementCursorSchema = z.string().trim().min(1).max(512);
 export const listEnforcementNoticesQuerySchema = z.strictObject({
   cursor: enforcementCursorSchema.optional().nullable(),
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
+  status: enforcementNoticeStatusSchema.optional(),
+  seasonId: z.string().trim().min(1).max(128).optional(),
 });
 
 export const enforcementNoticeSchema = z.strictObject({
@@ -56,9 +68,22 @@ export const enforcementNoticeListResponseSchema = z.strictObject({
   }),
 });
 
+// One enforcement notice of the member (GET /api/enforcements/:enforcementNoticeId, Report operations D-RP3) with
+// the member's appeal ticket that points at it. The id is sanction:<id> or content-measure:<id> once the ledger exists.
+export const enforcementNoticeDetailSchema = z.strictObject({
+  ...enforcementNoticeSchema.shape,
+  appeal: memberAppealTicketSchema.nullable(),
+});
+
+export const enforcementNoticeDetailResponseSchema = z.strictObject({
+  notice: enforcementNoticeDetailSchema,
+});
+
 export type EnforcementActionType = z.infer<typeof enforcementActionTypeSchema>;
 export type EnforcementReasonCategory = z.infer<typeof enforcementReasonCategorySchema>;
 export type EnforcementNoticeStatus = z.infer<typeof enforcementNoticeStatusSchema>;
 export type ListEnforcementNoticesQuery = z.infer<typeof listEnforcementNoticesQuerySchema>;
 export type EnforcementNotice = z.infer<typeof enforcementNoticeSchema>;
 export type EnforcementNoticeListResponse = z.infer<typeof enforcementNoticeListResponseSchema>;
+export type EnforcementNoticeDetail = z.infer<typeof enforcementNoticeDetailSchema>;
+export type EnforcementNoticeDetailResponse = z.infer<typeof enforcementNoticeDetailResponseSchema>;

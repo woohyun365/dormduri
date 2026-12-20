@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { isoDateTimeStringSchema } from '../date/primitives.js';
+import { memberAppealTicketSchema } from './appeal.js';
+import { isoDateTimeStringSchema } from './date.js';
 
 export const REPORT_DETAIL_MAX_LENGTH = 2_000;
 
@@ -25,6 +26,16 @@ export const reportTargetTypeSchema = z.enum([
 export const reportRiskTierSchema = z.enum(['LOW', 'MEDIUM', 'HIGH']);
 export const reportOptionalActionSchema = z.enum(['BLOCK_TARGET']);
 export const reportOptionalActionResultStatusSchema = z.enum(['SUCCEEDED', 'FAILED', 'SKIPPED']);
+
+// Member-facing report stage. RECEIVED is the stage before review (DB SUBMITTED); IN_REVIEW and RESOLVED are the
+// review states of the report status model (Report operations D-RP2). The API writes the new stages from the report
+// state migration on; until then every report is RECEIVED.
+export const reportMemberStatusSchema = z.enum(['RECEIVED', 'IN_REVIEW', 'RESOLVED']);
+// Member-facing outcome of a resolved report. The operator resolution DISMISSED and NO_ACTION both read as NO_ACTION,
+// so the member never sees DISMISSED or the action taken on the other member (incident-enforcement.md reporter notice).
+export const reportMemberOutcomeSchema = z.enum(['ACTION_TAKEN', 'NO_ACTION']);
+// Report list filter: OPEN is RECEIVED and IN_REVIEW, RESOLVED is RESOLVED.
+export const reportProgressFilterSchema = z.enum(['OPEN', 'RESOLVED']);
 
 export const createReportRequestSchema = z.strictObject({
   targetType: reportTargetTypeSchema,
@@ -57,10 +68,13 @@ export const createReportResponseSchema = z.strictObject({
 });
 
 const reportListCursorSchema = z.string().trim().min(1).max(512);
+const seasonIdSchema = z.string().trim().min(1).max(128);
 
 export const listReportsQuerySchema = z.strictObject({
   cursor: reportListCursorSchema.optional().nullable(),
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
+  progress: reportProgressFilterSchema.optional(),
+  seasonId: seasonIdSchema.optional(),
 });
 
 export const reportListItemSchema = z.strictObject({
@@ -69,7 +83,10 @@ export const reportListItemSchema = z.strictObject({
   targetLabel: z.string().trim().min(1).max(80),
   reason: reportReasonSchema,
   receivedAt: isoDateTimeStringSchema,
-  status: z.literal('RECEIVED'),
+  status: reportMemberStatusSchema,
+  reviewStartedAt: isoDateTimeStringSchema.nullable().optional(),
+  closedAt: isoDateTimeStringSchema.nullable().optional(),
+  outcome: reportMemberOutcomeSchema.nullable().optional(),
 });
 
 export const reportListResponseSchema = z.strictObject({
@@ -78,6 +95,36 @@ export const reportListResponseSchema = z.strictObject({
     hasNextPage: z.boolean(),
     nextCursor: reportListCursorSchema.nullable(),
   }),
+});
+
+// What the member sent with the report. The detail and the block result are the member's own submission.
+export const reportSubmissionSchema = z.strictObject({
+  detail: z.string().trim().max(REPORT_DETAIL_MAX_LENGTH).nullable(),
+  evidenceAttachmentCount: z.number().int().min(0).max(10),
+  optionalActionResult: reportOptionalActionResultSchema.nullable(),
+  seasonId: seasonIdSchema.nullable(),
+  seasonLabel: z.string().trim().min(1).max(80).nullable(),
+});
+
+// One report of the member (GET /api/reports/:reportId, Report operations D-RP2). It carries the stage, the stage
+// times, the member outcome, the member's own submission and the member's appeal ticket that points at this report.
+// It never carries the action type or period on the other member, the risk tier or operator notes.
+export const reportDetailSchema = z.strictObject({
+  id: z.string().min(1),
+  targetType: reportTargetTypeSchema,
+  targetLabel: z.string().trim().min(1).max(80),
+  reason: reportReasonSchema,
+  receivedAt: isoDateTimeStringSchema,
+  status: reportMemberStatusSchema,
+  reviewStartedAt: isoDateTimeStringSchema.nullable(),
+  closedAt: isoDateTimeStringSchema.nullable(),
+  outcome: reportMemberOutcomeSchema.nullable(),
+  submission: reportSubmissionSchema,
+  appeal: memberAppealTicketSchema.nullable(),
+});
+
+export const reportDetailResponseSchema = z.strictObject({
+  report: reportDetailSchema,
 });
 
 export type ReportReason = z.infer<typeof reportReasonSchema>;
@@ -94,3 +141,9 @@ export type CreateReportResponse = z.infer<typeof createReportResponseSchema>;
 export type ListReportsQuery = z.infer<typeof listReportsQuerySchema>;
 export type ReportListItem = z.infer<typeof reportListItemSchema>;
 export type ReportListResponse = z.infer<typeof reportListResponseSchema>;
+export type ReportMemberStatus = z.infer<typeof reportMemberStatusSchema>;
+export type ReportMemberOutcome = z.infer<typeof reportMemberOutcomeSchema>;
+export type ReportProgressFilter = z.infer<typeof reportProgressFilterSchema>;
+export type ReportSubmission = z.infer<typeof reportSubmissionSchema>;
+export type ReportDetail = z.infer<typeof reportDetailSchema>;
+export type ReportDetailResponse = z.infer<typeof reportDetailResponseSchema>;

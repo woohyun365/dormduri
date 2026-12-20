@@ -5,7 +5,7 @@ import type {
   EnforcementNoticeListResponse,
   EnforcementNoticeStatus,
   EnforcementReasonCategory,
-} from '@repo/shared/social-safety/enforcement';
+} from '@repo/safety-contract';
 import { encodeEnforcementNoticeListCursor } from '../queries/enforcement-notice-list.cursor.js';
 import {
   toEnforcementNoticeId,

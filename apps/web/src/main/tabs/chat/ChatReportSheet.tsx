@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { REPORT_DETAIL_MAX_LENGTH } from '@repo/shared/social-safety/report';
+import { REPORT_DETAIL_MAX_LENGTH } from '@repo/safety-contract';
 import { getReportReasonOptions } from '@/social-safety/model/reportPresentation';
-import type { ReportReason } from '@repo/shared/social-safety/report';
+import type { ReportReason } from '@repo/safety-contract';
 
 export function ChatReportSheet({
   onClose,
