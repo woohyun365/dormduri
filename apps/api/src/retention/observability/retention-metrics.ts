@@ -1,4 +1,7 @@
-import { collectRetentionBacklogSnapshot } from './retention-backlog-snapshot.query.js';
+import {
+  collectRetentionBacklogSnapshot,
+  collectRetentionKeyVersionCounts,
+} from './retention-backlog-snapshot.query.js';
 import { buildRetentionOperationalAlerts } from './retention-alerts.js';
 import type {
   RetentionMetric,
@@ -10,7 +13,10 @@ import type {
 export async function buildRetentionSweepEmission(
   input: RetentionObservabilitySweepInput,
 ): Promise<RetentionObservabilitySweepEmission> {
-  const snapshot = await collectRetentionBacklogSnapshot(input.prisma, input.now);
+  const [snapshot, keyVersions] = await Promise.all([
+    collectRetentionBacklogSnapshot(input.prisma, input.now),
+    collectRetentionKeyVersionCounts(input.prisma),
+  ]);
   const observedAt = input.now.toISOString();
   const metrics: RetentionMetric[] = [
     metric('retention.archive.jobs.due', snapshot.archiveDueCount, observedAt),
@@ -25,6 +31,7 @@ export async function buildRetentionSweepEmission(
 
   return {
     snapshot,
+    keyVersions,
     metrics,
     alerts: buildRetentionOperationalAlerts(snapshot, observedAt),
   };

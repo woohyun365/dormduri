@@ -92,6 +92,7 @@
       "@repo/legal-util",
       "@repo/profile-contract",
       "@repo/profile-util",
+      "@repo/retention-data-access",
       "@repo/shared",
       "@repo/tsconfig"
     ],
@@ -200,6 +201,7 @@
     "@repo/legal-util",
     "@repo/profile-contract",
     "@repo/profile-util",
+    "@repo/retention-data-access",
     "@repo/shared",
     "@repo/tsconfig"
   ]

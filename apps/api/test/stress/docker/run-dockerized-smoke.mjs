@@ -536,7 +536,6 @@ function buildHostDbEnv() {
     DIRECT_URL: localDatabaseUrl,
     MIGRATION_DATABASE_URL: localDatabaseUrl,
     RETENTION_WORKER_DATABASE_URL: localDatabaseUrl,
-    RETENTION_DISCLOSURE_DATABASE_URL: localDatabaseUrl,
   };
 }
 

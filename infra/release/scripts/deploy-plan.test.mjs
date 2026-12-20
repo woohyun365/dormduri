@@ -311,6 +311,22 @@ test('the service lists are git pathspecs for the newer-change check and the upp
     );
 });
 
+// 보존 data-access library는 지금 API image에만 들어간다. 백오피스 image는 백오피스 API가 처음 import할 때 이 경로를 받는다.
+test('the retention data-access library is a deploy input of the API only', () => {
+  const upper = pushPaths(readFileSync(resolve(repoRoot, DEPLOY_WORKFLOW), 'utf8'));
+  for (const path of [
+    'packages/retention/data-access/package.json',
+    'packages/retention/data-access/src/envelope.ts',
+  ]) {
+    assert.deepEqual(
+      ORDER.filter((name) => triggers(path, SERVICES[name].paths)),
+      ['api'],
+      path,
+    );
+    assert.ok(triggers(path, upper), path);
+  }
+});
+
 // 구성 요소 안에 함께 두는 test·검사 script·runbook과 Nx project 설정은 배포 입력이 아니다. 배포 입력은 image 입력과 host 설정만이라
 // 구성 요소 디렉터리 전체 glob으로 넓히면 여기서 실패한다.
 test('no component test, script, runbook or project file is a deploy input of any service', () => {

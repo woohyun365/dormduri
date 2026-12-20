@@ -55,7 +55,7 @@ describe('prepareRuntimeEnvironment', () => {
       version: 1,
       status: 'prepared',
       secretSource: 'mounted-files',
-      materializedSecretCount: 21,
+      materializedSecretCount: 29,
     });
     expect(JSON.stringify(receipt)).not.toContain(mountDirectory);
   });
@@ -110,7 +110,7 @@ describe('prepareRuntimeEnvironment', () => {
       version: 1,
       status: 'prepared',
       secretSource: 'aws-secrets-manager',
-      materializedSecretCount: 21,
+      materializedSecretCount: 29,
       completedAt: '2026-08-12T05:30:00.000Z',
     });
     expect(Object.isFrozen(receipt)).toBe(true);
@@ -215,17 +215,25 @@ function validSecretValue(secretName: string): string {
       return 'postgresql://api:password@db.internal:5432/api';
     case 'RETENTION_WORKER_DATABASE_URL':
       return 'postgresql://retention_worker:password@db.internal:5432/api';
-    case 'RETENTION_DISCLOSURE_DATABASE_URL':
-      return 'postgresql://retention_disclosure:password@db.internal:5432/api';
     case 'AUTH_MAIL_ENVELOPE_ENCRYPTION_KEY_BASE64':
-    case 'RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64':
-    case 'RETENTION_VAULT_CHAT_BODY_ENCRYPTION_KEY_BASE64':
-    case 'RETENTION_VAULT_NICKNAME_AUDIT_ENCRYPTION_KEY_BASE64':
-    case 'RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_ENCRYPTION_KEY_BASE64':
-    case 'RETENTION_VAULT_SEASON_PROFILE_HISTORY_ENCRYPTION_KEY_BASE64':
-    case 'RETENTION_VAULT_MATCH_HISTORY_ENCRYPTION_KEY_BASE64':
-    case 'RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64':
+    case 'RETENTION_IDENTITY_PUBLIC_KEY_BASE64':
+    case 'RETENTION_IDENTITY_HMAC_KEY_BASE64':
+    case 'RETENTION_VAULT_CHAT_BODY_PUBLIC_KEY_BASE64':
+    case 'RETENTION_VAULT_NICKNAME_AUDIT_PUBLIC_KEY_BASE64':
+    case 'RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_PUBLIC_KEY_BASE64':
+    case 'RETENTION_VAULT_SEASON_PROFILE_HISTORY_PUBLIC_KEY_BASE64':
+    case 'RETENTION_VAULT_MATCH_HISTORY_PUBLIC_KEY_BASE64':
+    case 'RETENTION_VAULT_AUTH_SECURITY_RECORD_PUBLIC_KEY_BASE64':
       return validBase64Key;
+    case 'RETENTION_IDENTITY_KEY_VERSION':
+    case 'RETENTION_IDENTITY_HMAC_KEY_VERSION':
+    case 'RETENTION_VAULT_CHAT_BODY_KEY_VERSION':
+    case 'RETENTION_VAULT_NICKNAME_AUDIT_KEY_VERSION':
+    case 'RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_KEY_VERSION':
+    case 'RETENTION_VAULT_SEASON_PROFILE_HISTORY_KEY_VERSION':
+    case 'RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION':
+    case 'RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION':
+      return 'production-v1';
     case 'SES_FROM_EMAIL':
       return 'no-reply@example.com';
     case 'SES_REPLY_TO_EMAIL':

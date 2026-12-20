@@ -65,11 +65,7 @@ describe('API lifecycle hook order', () => {
       cleanupDatabase: () => sandbox.cleanup(),
     });
 
-    const prismaClients = [
-      'PrismaService',
-      'RetentionWorkerPrismaService',
-      'RetentionDisclosurePrismaService',
-    ];
+    const prismaClients = ['PrismaService', 'RetentionWorkerPrismaService'];
     const workers = WORKERS.map((worker) => worker.name);
     expect(indices(events, 'onModuleInit:end', prismaClients)).toHaveLength(prismaClients.length);
     expect(indices(events, 'onModuleDestroy:begin', prismaClients)).toHaveLength(

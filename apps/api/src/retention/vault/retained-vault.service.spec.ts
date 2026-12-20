@@ -1,33 +1,39 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@repo/database/client';
 import {
-  createEnvRetentionVaultKeyring,
-  createRetentionVaultCipher,
-  createStaticRetentionVaultKeyring,
-} from './retained-vault-keyring.js';
-import { ensureRetentionCaseTx } from './retention-case.repository.js';
-import {
-  parseRetainedAcademicIdentityAuditPayload,
-  parseRetainedAuthSecurityRecordPayload,
-  parseRetainedMatchHistoryPayload,
+  createRetentionIdentityHmacKey,
+  createRetentionOpenKeyring,
+  createRetentionSealKey,
+  generateRetentionKeyPair,
+  openRetentionEnvelope,
   parseRetainedNicknameAuditPayload,
-  parseRetainedSeasonProfileHistoryPayload,
-} from './retained-vault-payload-codecs.js';
-import { discloseRetainedVaultPayload, retainVaultPayloadTx } from './retained-vault.service.js';
+  retainedPayloadDigest,
+} from '@repo/retention-data-access';
+import {
+  createEnvRetentionVaultSealKeyring,
+  createStaticRetentionVaultSealKeyring,
+} from '../config/retention-keys.js';
+import { ensureRetentionCaseTx } from './retention-case.repository.js';
+import { retainVaultPayloadTx } from './retained-vault.service.js';
 
 describe('retained-vault.service', () => {
   const now = new Date('2026-05-18T00:00:00.000Z');
-  const cipher = createRetentionVaultCipher({
-    key: Buffer.alloc(32, 31),
+  const keyPair = generateRetentionKeyPair();
+  const sealKey = createRetentionSealKey({
+    publicKey: keyPair.publicKeyBase64,
     keyVersion: 'vault-test-v1',
   });
-  const keyring = createStaticRetentionVaultKeyring({ NICKNAME_AUDIT: cipher });
+  const keyring = createStaticRetentionVaultSealKeyring({ NICKNAME_AUDIT: sealKey });
+  const identityHmacKey = createRetentionIdentityHmacKey({
+    key: Buffer.alloc(32, 31),
+    keyVersion: 'hmac-test-v1',
+  });
 
-  it('env keyring은 RETENTION_VAULT_* canonical key만 사용하고 legacy fallback을 읽지 않는다', () => {
+  it('env keyring은 RETENTION_VAULT_* canonical 공개키만 사용하고 legacy fallback을 읽지 않는다', () => {
     const envKeys = [
-      'RETENTION_VAULT_CHAT_BODY_ENCRYPTION_KEY_BASE64',
+      'RETENTION_VAULT_CHAT_BODY_PUBLIC_KEY_BASE64',
       'RETENTION_VAULT_CHAT_BODY_KEY_VERSION',
-      'RETENTION_CHAT_BODY_ENCRYPTION_KEY_BASE64',
+      'RETENTION_CHAT_BODY_PUBLIC_KEY_BASE64',
       'RETENTION_CHAT_BODY_KEY_VERSION',
     ] as const;
     const previous = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
@@ -36,19 +42,16 @@ describe('retained-vault.service', () => {
       for (const key of envKeys) {
         delete process.env[key];
       }
-      process.env.RETENTION_CHAT_BODY_ENCRYPTION_KEY_BASE64 = Buffer.alloc(32, 11).toString(
-        'base64',
-      );
+      process.env.RETENTION_CHAT_BODY_PUBLIC_KEY_BASE64 =
+        generateRetentionKeyPair().publicKeyBase64;
       process.env.RETENTION_CHAT_BODY_KEY_VERSION = 'legacy-chat-v1';
 
-      expect(createEnvRetentionVaultKeyring().getCipher('CHAT_BODY')).toBeNull();
+      expect(createEnvRetentionVaultSealKeyring().getSealKey('CHAT_BODY')).toBeNull();
 
-      process.env.RETENTION_VAULT_CHAT_BODY_ENCRYPTION_KEY_BASE64 = Buffer.alloc(32, 12).toString(
-        'base64',
-      );
+      process.env.RETENTION_VAULT_CHAT_BODY_PUBLIC_KEY_BASE64 = keyPair.publicKeyBase64;
       process.env.RETENTION_VAULT_CHAT_BODY_KEY_VERSION = 'canonical-chat-v1';
 
-      expect(createEnvRetentionVaultKeyring().getCipher('CHAT_BODY')).toMatchObject({
+      expect(createEnvRetentionVaultSealKeyring().getSealKey('CHAT_BODY')).toMatchObject({
         keyVersion: 'canonical-chat-v1',
       });
     } finally {
@@ -135,7 +138,7 @@ describe('retained-vault.service', () => {
         holdReason: 'ACCOUNT_DELETION',
         holdUntil: new Date('2026-05-23T00:00:00.000Z'),
       },
-      { keyring },
+      { keyring, identityHmacKey },
     );
     const second = await retainVaultPayloadTx(
       tx,
@@ -158,7 +161,7 @@ describe('retained-vault.service', () => {
         holdReason: 'ACCOUNT_DELETION',
         holdUntil: new Date('2026-05-23T00:00:00.000Z'),
       },
-      { keyring },
+      { keyring, identityHmacKey },
     );
 
     expect(first).toEqual({ id: 'vault-1', created: true });
@@ -178,11 +181,32 @@ describe('retained-vault.service', () => {
       keyVersion: 'vault-test-v1',
     });
     expect(createdObjects[0]?.encryptedPayload).toMatchObject({
-      schemaVersion: 1,
-      algorithm: 'aes-256-gcm',
+      schemaVersion: 2,
+      algorithm: 'x25519-hkdf-sha256-aes-256-gcm',
       keyVersion: 'vault-test-v1',
     });
-    expect(createdObjects[0]?.payloadDigest).toEqual(expect.stringMatching(/^[a-f0-9]{64}$/));
+    const plaintext = {
+      schemaVersion: 1,
+      event: { id: 'event-a', previousNickname: '이전', nextNickname: '다음' },
+    };
+    // Only the private key, which the user API does not hold, opens what it sealed.
+    expect(
+      openRetentionEnvelope({
+        keyring: createRetentionOpenKeyring([
+          {
+            type: 'x25519',
+            keyVersion: 'vault-test-v1',
+            privateKeyBase64: keyPair.privateKeyBase64,
+          },
+        ]),
+        envelope: createdObjects[0]?.encryptedPayload,
+        aad: Buffer.from('dormduri:test:event-a'),
+        parsePlaintext: parseRetainedNicknameAuditPayload,
+      }),
+    ).toEqual(plaintext);
+    expect(createdObjects[0]?.payloadDigest).toBe(
+      retainedPayloadDigest(identityHmacKey, plaintext),
+    );
     expect(upsertedHolds).toHaveLength(2);
     const firstHold = upsertedHolds[0] as { create?: Record<string, unknown> };
     expect(firstHold.create).toMatchObject({
@@ -196,209 +220,4 @@ describe('retained-vault.service', () => {
       { disposeAfter: new Date('2026-05-23T00:00:00.000Z') },
     ]);
   });
-
-  it('disclosure는 approval reference를 요구하고 성공/거부 접근 로그를 남긴다', async () => {
-    const encryptedPayload = await createEncryptedNicknamePayload();
-    const accessLogs: Array<Record<string, unknown>> = [];
-    const prisma = {
-      retainedVaultObject: {
-        findUnique: vi.fn().mockResolvedValue({
-          id: 'vault-1',
-          target: 'NICKNAME_AUDIT_EVENT',
-          sourceTable: 'UserDisplayIdentityNicknameChangeEvent',
-          sourceId: 'event-a',
-          subjectRole: 'USER',
-          subjectRetainedIdentityId: 'identity-a',
-          encryptedPayload,
-          keyPurpose: 'NICKNAME_AUDIT',
-          keyVersion: 'vault-test-v1',
-          aad: 'dormduri:test:event-a',
-        }),
-      },
-      retentionAccessLog: {
-        create: vi.fn().mockImplementation(({ data }) => {
-          accessLogs.push(data as Record<string, unknown>);
-          return Promise.resolve({ id: `log-${accessLogs.length}` });
-        }),
-      },
-    };
-
-    await expect(
-      discloseRetainedVaultPayload(
-        prisma as never,
-        {
-          retainedVaultObjectId: 'vault-1',
-          accessedBy: 'ops-1',
-          accessReason: 'REPORT_REVIEW',
-          approvalReference: '',
-          purpose: '신고 검토',
-          parsePlaintext: parseRetainedNicknameAuditPayload,
-        },
-        { keyring },
-      ),
-    ).rejects.toThrow('approvalReference is required');
-
-    const disclosure = await discloseRetainedVaultPayload(
-      prisma as never,
-      {
-        retainedVaultObjectId: 'vault-1',
-        accessedBy: 'ops-1',
-        accessReason: 'REPORT_REVIEW',
-        approvalReference: 'report-1',
-        purpose: '신고 검토',
-        now,
-        parsePlaintext: parseRetainedNicknameAuditPayload,
-      },
-      { keyring },
-    );
-
-    expect(disclosure.payload).toEqual({
-      schemaVersion: 1,
-      event: { id: 'event-a', previousNickname: '이전', nextNickname: '다음' },
-    });
-    expect(accessLogs).toEqual([
-      expect.objectContaining({
-        retainedVaultObjectId: 'vault-1',
-        retainedIdentityId: 'identity-a',
-        targetType: 'VAULT_OBJECT',
-        vaultTarget: 'NICKNAME_AUDIT_EVENT',
-        accessedBy: 'ops-1',
-        accessReason: 'REPORT_REVIEW',
-        approvalReference: 'report-1',
-        result: 'DISCLOSED',
-        disclosedFields: ['payload'],
-      }),
-    ]);
-
-    await expect(
-      discloseRetainedVaultPayload(
-        prisma as never,
-        {
-          retainedVaultObjectId: 'vault-1',
-          accessedBy: 'ops-1',
-          accessReason: 'REPORT_REVIEW',
-          approvalReference: 'report-2',
-          purpose: '키 누락 검증',
-          parsePlaintext: parseRetainedNicknameAuditPayload,
-        },
-        { keyring: createStaticRetentionVaultKeyring({ NICKNAME_AUDIT: null }) },
-      ),
-    ).rejects.toThrow('disclosure key unavailable');
-    expect(accessLogs.at(-1)).toMatchObject({ result: 'DENIED', disclosedFields: [] });
-  });
-
-  it('target별 retained payload parser는 canonical schema wrapper만 허용한다', () => {
-    expect(
-      parseRetainedNicknameAuditPayload({
-        schemaVersion: 1,
-        event: { id: 'event-a', previousNickname: '이전', nextNickname: '다음' },
-      }),
-    ).toMatchObject({ schemaVersion: 1, event: { id: 'event-a' } });
-    expect(
-      parseRetainedAcademicIdentityAuditPayload({
-        schemaVersion: 1,
-        event: {
-          id: 'academic-event-a',
-          previousCollegeCode: 'CHUNCHEON_ARTS_ENGINEERING',
-          nextCollegeCode: 'CHUNCHEON_NURSING',
-        },
-      }),
-    ).toMatchObject({ schemaVersion: 1, event: { id: 'academic-event-a' } });
-    expect(
-      parseRetainedSeasonProfileHistoryPayload({
-        schemaVersion: 1,
-        history: { id: 'history-a', participantId: 'participant-a' },
-      }),
-    ).toMatchObject({ schemaVersion: 1, history: { participantId: 'participant-a' } });
-    expect(
-      parseRetainedMatchHistoryPayload({
-        schemaVersion: 1,
-        subjectRole: 'VIEWER',
-        entry: { id: 'match-history-a' },
-      }),
-    ).toMatchObject({ schemaVersion: 1, subjectRole: 'VIEWER' });
-    expect(
-      parseRetainedAuthSecurityRecordPayload({ schemaVersion: 1, sessions: [{ id: 'session-a' }] }),
-    ).toEqual({ schemaVersion: 1, sessions: [{ id: 'session-a' }] });
-    expect(
-      parseRetainedAuthSecurityRecordPayload({ schemaVersion: 1, events: [{ id: 'event-a' }] }),
-    ).toEqual({ schemaVersion: 1, events: [{ id: 'event-a' }] });
-
-    expect(() =>
-      parseRetainedNicknameAuditPayload({ schemaVersion: 1, event: { nextNickname: '다음' } }),
-    ).toThrow('nickname audit payload invalid');
-    expect(() =>
-      parseRetainedAcademicIdentityAuditPayload({
-        schemaVersion: 1,
-        event: { id: 'academic-event-a', previousCollegeCode: 'CHUNCHEON_ARTS_ENGINEERING' },
-      }),
-    ).toThrow('academic identity audit payload invalid');
-    expect(() =>
-      parseRetainedSeasonProfileHistoryPayload({ schemaVersion: 1, history: { id: 'history-a' } }),
-    ).toThrow('profile history payload invalid');
-    expect(() =>
-      parseRetainedMatchHistoryPayload({
-        schemaVersion: 1,
-        subjectRole: 'MESSAGE_SENDER',
-        entry: { id: 'match-history-a' },
-      }),
-    ).toThrow('match history payload invalid');
-    for (const payload of [
-      { schemaVersion: 1 },
-      { schemaVersion: 1, sessions: [], events: [] },
-      { schemaVersion: 1, sessions: [{ lastSeenIp: null }] },
-      { schemaVersion: 2, events: [{ id: 'event-a' }] },
-    ]) {
-      expect(() => parseRetainedAuthSecurityRecordPayload(payload)).toThrow(
-        'auth security record payload invalid',
-      );
-    }
-  });
-
-  async function createEncryptedNicknamePayload() {
-    let encryptedPayload: unknown;
-    const createRetainedVaultObject = vi.fn((input: { data: { encryptedPayload?: unknown } }) => {
-      encryptedPayload = input.data.encryptedPayload;
-      return Promise.resolve({ id: 'vault-1' });
-    });
-    const tx = {
-      $queryRawTyped: vi.fn().mockResolvedValue([{ id: 'vault-1' }]),
-      retainedVaultObject: {
-        findFirst: vi.fn().mockResolvedValue(null),
-        create: createRetainedVaultObject,
-        update: vi.fn().mockResolvedValue({ id: 'vault-1' }),
-      },
-      retainedVaultObjectHold: {
-        findUnique: vi.fn().mockResolvedValue(null),
-        upsert: vi.fn().mockResolvedValue({ id: 'hold-1' }),
-        findMany: vi.fn().mockResolvedValue([]),
-      },
-    } as unknown as Prisma.TransactionClient;
-
-    await retainVaultPayloadTx(
-      tx,
-      {
-        target: 'NICKNAME_AUDIT_EVENT',
-        sourceTable: 'UserDisplayIdentityNicknameChangeEvent',
-        sourceId: 'event-a',
-        subjectUserId: 'user-a',
-        subjectRetainedIdentityId: 'identity-a',
-        subjectRole: 'USER',
-        keyPurpose: 'NICKNAME_AUDIT',
-        payloadSchemaVersion: 1,
-        plaintext: {
-          schemaVersion: 1,
-          event: { id: 'event-a', previousNickname: '이전', nextNickname: '다음' },
-        },
-        aad: 'dormduri:test:event-a',
-        retainedAt: now,
-        retentionCaseId: 'case-1',
-        holdReason: 'ACCOUNT_DELETION',
-        holdUntil: new Date('2026-05-23T00:00:00.000Z'),
-      },
-      { keyring },
-    );
-
-    return encryptedPayload;
-  }
 });

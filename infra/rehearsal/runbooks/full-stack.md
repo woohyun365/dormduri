@@ -31,7 +31,7 @@ orbctl start
 실행기는 빈 volume에 PostgreSQL 18을 시작하고 다음 순서로 검증한다.
 
 1. Prisma migration baseline을 `migrate deploy`로 적용한다.
-2. migration/runtime/retention/disclosure credential과 DB grant 경계를 검사한다.
+2. migration/runtime/retention credential과 DB grant 경계를 검사한다.
 3. API/nginx와 Web/BFF의 readiness 및 Web→API 요청을 검사한다.
 4. metrics 인증, Prometheus scrape, API stdout의 Alloy→Loki 수집을 검사한다.
 5. Alloy, Loki, Prometheus, Grafana를 하나씩 중단해도 제품 요청이 유지되는지 확인한다.
@@ -80,7 +80,7 @@ Local PostgreSQL 18이 기본이며 권장 경로다. 별도 disposable test DB�
 - `FULL_STACK_REHEARSAL_DB_MODE=external`
 - `FULL_STACK_REHEARSAL_EXTERNAL_DB_CLASSIFICATION=disposable-test`
 - `FULL_STACK_REHEARSAL_EXTERNAL_DB_APPROVAL=I_ACKNOWLEDGE_DESTRUCTIVE_TEST_DB`
-- migration/runtime/retention/disclosure용 `FULL_STACK_REHEARSAL_EXTERNAL_*_DATABASE_URL`
+- migration/runtime/retention용 `FULL_STACK_REHEARSAL_EXTERNAL_*_DATABASE_URL`
 
 URL에 `prod` 또는 `production`이 포함되면 실행을 거부한다. 이 opt-in은 disposable test DB에
 대해서만 migration과 grant를 실행하며 실제 production/RDS 대상으로 사용하지 않는다.

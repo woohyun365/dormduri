@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { Prisma } from '@repo/database/client';
+import { parseRetainedAuthSecurityRecordPayload } from '@repo/retention-data-access';
 import {
   DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
   DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET,
@@ -9,14 +10,16 @@ import { hashAuthPersistenceDimension } from '../../../src/auth/persistence/auth
 import { archiveAuthSecurityRecordJob } from '../../../src/account-lifecycle/retention/auth-security-record-archive.handler.js';
 import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
 import { archiveJobWorkItemSelect } from '../../../src/retention/archive-jobs/archive-job.types.js';
-import { createEnvRetentionVaultKeyring } from '../../../src/retention/vault/retained-vault-keyring.js';
-import { parseRetainedAuthSecurityRecordPayload } from '../../../src/retention/vault/retained-vault-payload-codecs.js';
-import { discloseRetainedVaultPayload } from '../../../src/retention/vault/retained-vault.service.js';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+import { createEnvRetentionVaultSealKeyring } from '../../../src/retention/config/retention-keys.js';
+import {
+  accountLifecycleRetentionOpenKeyring,
+  useAccountLifecycleIntegrationFixture,
+} from '../_support/account-lifecycle.fixture.js';
+import { openRetainedVaultObjectForTest } from '../_support/retention-test-keys.js';
 
 const HOUR_MS = 60 * 60 * 1_000;
 const DAY_MS = 24 * HOUR_MS;
-const VAULT_KEY_ENV = 'RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64';
+const VAULT_KEY_ENV = 'RETENTION_VAULT_AUTH_SECURITY_RECORD_PUBLIC_KEY_BASE64';
 
 type DeletionResponse = { state: string; deletedAt: string };
 
@@ -127,23 +130,14 @@ describe('withdrawn member auth record retention integration', () => {
       include: { holds: true },
       orderBy: [{ sourceTable: 'desc' }, { retainedAt: 'asc' }, { id: 'asc' }],
     });
-    const records = [];
-    for (const object of objects) {
-      const disclosure = await discloseRetainedVaultPayload(
-        fixture.adminPrisma as never,
-        {
-          retainedVaultObjectId: object.id,
-          accessedBy: 'integration-test',
-          accessReason: 'LAW_ENFORCEMENT_REQUEST',
-          approvalReference: 'integration',
-          purpose: '보관 값 확인',
-          parsePlaintext: parseRetainedAuthSecurityRecordPayload,
-        },
-        { keyring: createEnvRetentionVaultKeyring() },
-      );
-      records.push({ object, payload: disclosure.payload });
-    }
-    return records;
+    return objects.map((object) => ({
+      object,
+      payload: openRetainedVaultObjectForTest(
+        accountLifecycleRetentionOpenKeyring,
+        object,
+        parseRetainedAuthSecurityRecordPayload,
+      ),
+    }));
   }
 
   function eventIds(where: Prisma.AuthSecurityEventWhereInput) {
@@ -469,7 +463,7 @@ describe('withdrawn member auth record retention integration', () => {
     const { deletedAt, retainedIdentityId } = await withdraw('leaver');
     const job = await findRecordJob(retainedIdentityId);
     const worker = fixture.app.get(RetentionWorkerPrismaService);
-    const keyring = createEnvRetentionVaultKeyring();
+    const keyring = createEnvRetentionVaultSealKeyring();
 
     // The key goes missing after the first batch.
     let calls = 0;
@@ -480,7 +474,7 @@ describe('withdrawn member auth record retention integration', () => {
         now: deletedAt,
         retainedVaultOptions: {
           keyring: {
-            getCipher: (purpose) => ((calls += 1) === 1 ? keyring.getCipher(purpose) : null),
+            getSealKey: (purpose) => ((calls += 1) === 1 ? keyring.getSealKey(purpose) : null),
           },
         },
       },
@@ -572,7 +566,7 @@ describe('withdrawn member auth record retention integration', () => {
     const { deletedAt, retainedIdentityId } = await withdraw('leaver');
     const job = await findRecordJob(retainedIdentityId);
     const worker = fixture.app.get(RetentionWorkerPrismaService);
-    const keyring = createEnvRetentionVaultKeyring();
+    const keyring = createEnvRetentionVaultSealKeyring();
 
     // The key goes missing after the first batch.
     let calls = 0;
@@ -584,7 +578,7 @@ describe('withdrawn member auth record retention integration', () => {
           now: deletedAt,
           retainedVaultOptions: {
             keyring: {
-              getCipher: (purpose) => ((calls += 1) === 1 ? keyring.getCipher(purpose) : null),
+              getSealKey: (purpose) => ((calls += 1) === 1 ? keyring.getSealKey(purpose) : null),
             },
           },
         },
