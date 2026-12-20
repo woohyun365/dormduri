@@ -48,6 +48,7 @@ describe('DB column privacy classes', () => {
       'AuthSession.sessionTokenHash',
       'AuthSession.refreshTokenHash',
       'AuthSession.previousRefreshTokenHash',
+      'AuthRealtimeTicket.ticketHash',
       'VerificationCode.codeHash',
       'VerificationCode.grantTokenHash',
       'AuthMailOutboxEvent.payloadCiphertext',

@@ -224,6 +224,27 @@ Alertmanager → Slack 고정 형식으로 온다(규칙 `infra/observability/pr
 | `BackofficeRetentionFailed`·`BackofficeRetentionStalled`         | warning          | 관리자 기록 정리가 실패하거나 3시간 성공하지 않았다. DB 연결과 `backoffice_retention` 권한을 본다. 다음 실행이 밀린 것을 따라잡는다                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `BackofficeHostDiskUsageHigh`·`BackofficeHostMemoryAvailableLow` | warning·critical | 백오피스 host image·log 정리, container memory 표([readiness](./components/backoffice/readiness.md))와 대조                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
+## 운영 경보 대응
+
+운영 처리 요청은 백오피스 API 수집기가 1분마다 대기 문의·미검토 신고의 수와 가장 오래 기다린 시간을 열 SELECT로 읽어 낸 지표에서
+온다(규칙 `infra/observability/prometheus/rules/operations-alerts.yml`, 기준 값은 `apps/backoffice-api/src/operations/operations-thresholds.ts`).
+`channel="operations"` 경보는 운영 channel(`#dormduri-operations`)로 간다. 관측 묶음에 운영 webhook key(`SLACK_OPERATIONS_WEBHOOK_URL`)가
+없으면 장애 channel로 가고, key를 더한 다음 배포부터 운영 channel로 갈라진다. 접수에서 Slack까지는 약 2분이고 경보는 모두 warning이라
+`@channel`이 붙지 않는다. 알림에는 수와 시간만 있고 문의·신고·회원 정보는 없으므로, 내용은 백오피스 첫 화면의 운영 요약과 각 업무 화면에서
+본다.
+
+| 경보                                 | 대응                                                                                                                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HighRiskReportUnreviewed`           | 미검토 고위험 신고가 생겼다. 신고 화면에서 고위험 신고를 먼저 검토한다. 검토하면(신고가 접수 상태를 벗어나면) 다음 수집에서 풀린다                                      |
+| `HighRiskReportAdded`                | 위 경보가 울리는 동안 고위험 신고가 더 들어왔다. 새 접수가 3분 안 간격으로 이어지면 5분마다 다시 오고, 새 접수가 3분 없으면 풀림 알림 없이 풀린다                       |
+| `HighRiskReportWaitExceeded`         | 고위험 신고가 4시간 넘게 검토되지 않았다. 담당자를 정해 바로 검토한다                                                                                                   |
+| `ReportCaseWaitExceeded`             | 위험도와 상관없이 신고가 24시간 넘게 검토되지 않았다. 신고 queue를 오래된 순으로 처리한다                                                                               |
+| `SupportTicketWaitExceeded`          | 운영자 답을 24시간 넘게 기다리는 문의가 있다. 문의 화면에서 오래된 문의부터 답한다                                                                                      |
+| `BackofficeOperationsCollectorStale` | 장애 channel로 온다. 수집기가 10분 넘게 성공하지 않아 위 경보가 빠질 수 있다. 백오피스 API log의 `backoffice_operations_collector_failed`(오류 종류만)와 DB 연결을 본다 |
+
+백오피스 API를 배포하거나 다시 시작하는 동안에는 지표가 잠깐 비거나 0이 되어, 울리던 운영 경보가 풀림 알림을 보낸 뒤 다음 수집에서 다시
+울릴 수 있다. 배포 중에 온 풀림 알림은 처리되었다는 뜻이 아니므로, 배포가 끝나면 백오피스 첫 화면의 운영 요약에서 대기가 남았는지 본다.
+
 ## 비상 절차
 
 - 백오피스 host는 sshd(`ssh.socket`·`ssh.service`)를 끄고 mask했고 Lightsail 방화벽 규칙이 없다. SSM agent 연결이 끊기면 host 안으로

@@ -1,13 +1,13 @@
+import { Logger } from '@nestjs/common';
 import type { OnGatewayConnection, OnGatewayDisconnect } from '@nestjs/websockets';
 import type { Socket } from 'socket.io';
-import { realtimeNamespaceOf } from '../namespaces/realtime-namespace-registry.js';
-import type { RealtimeMetricsService } from '../observability/realtime.metrics.js';
+import { REALTIME_ERROR_EVENT, realtimeErrorCodeSchema } from '@repo/shared/realtime';
 import {
-  REALTIME_ERROR_EVENT_NAME,
-  REALTIME_RATE_LIMITED_CODE,
-  REALTIME_UNAUTHENTICATED_CODE,
-  realtimeUserRoom,
-} from '../realtime.constants.js';
+  realtimeNamespaceAllowsSyntheticAccount,
+  realtimeNamespaceOf,
+} from '../namespaces/realtime-namespace-registry.js';
+import type { RealtimeMetricsService } from '../observability/realtime.metrics.js';
+import { realtimeUserRoom } from '../realtime.constants.js';
 import type {
   RealtimeConnectionLimiterService,
   RealtimeConnectionRateLimitResult,
@@ -30,11 +30,14 @@ export type RealtimeSocket<TData extends object = object> = Omit<Socket, 'data'>
 
 /**
  * Platform connection admission for a namespace gateway. Order: connection IP rate →
- * ticket consumption → user rate → concurrent sockets per user (all namespaces) →
- * `user:<id>` room → connection gauge. Rejections emit `realtime.error` and disconnect.
+ * ticket consumption → account kind (a synthetic account only where the namespace admits it) → user rate →
+ * concurrent sockets per user (all namespaces) → `user:<id>` room → connection gauge. Rejections emit
+ * `realtime.error` (the shared contract event) and disconnect.
  * A namespace gateway extends this class and implements only the post-connection hook.
  */
 export abstract class RealtimeGatewayBase implements OnGatewayConnection, OnGatewayDisconnect {
+  private readonly realtimeLogger = new Logger('RealtimeGateway');
+
   protected constructor(
     protected readonly connectionLimiter: RealtimeConnectionLimiterService,
     protected readonly realtimeMetrics: RealtimeMetricsService,
@@ -59,17 +62,33 @@ export abstract class RealtimeGatewayBase implements OnGatewayConnection, OnGate
       return;
     }
 
-    const consumed = await this.ticketConsumer.consumeTicket(extractTicket(client));
+    let consumed: RealtimeConnectionUser | null;
+    try {
+      consumed = await this.ticketConsumer.consumeTicket(extractTicket(client));
+    } catch (error) {
+      // Nest does not await this hook, so a rejection here would end the process. A consumer that fails (its database
+      // is unavailable) refuses only this socket; the client takes a new ticket and connects again.
+      this.disconnectUnauthenticated(client);
+      this.realtimeMetrics.recordConnectionAuthFailure(this.namespaceLabel(), 'ticket_unavailable');
+      this.realtimeLogger.warn(
+        `[RealtimeGateway] ticket consumption failed errorType=${error instanceof Error ? error.name : typeof error}`,
+      );
+      return;
+    }
     if (!consumed) {
       // Close first: the metric label lookup throws for a gateway outside the registration API,
       // and that must not leave a rejected socket open.
-      client.emit(REALTIME_ERROR_EVENT_NAME, { code: REALTIME_UNAUTHENTICATED_CODE });
-      client.disconnect(true);
+      this.disconnectUnauthenticated(client);
       this.realtimeMetrics.recordConnectionAuthFailure(this.namespaceLabel(), 'ticket_invalid');
       return;
     }
     if (client.data.realtimeDisconnected) return;
     const authUser: RealtimeConnectionUser = consumed;
+
+    if (authUser.accountKind === 'synthetic' && !this.admitsSyntheticAccount(client)) {
+      this.realtimeMetrics.recordConnectionAuthFailure(this.namespaceLabel(), 'synthetic_account');
+      return;
+    }
 
     const userRateLimit = this.connectionLimiter.consumeConnectUser({ userId: authUser.id });
     if (!userRateLimit.allowed) {
@@ -109,12 +128,34 @@ export abstract class RealtimeGatewayBase implements OnGatewayConnection, OnGate
     }
   }
 
+  /**
+   * The ticket was valid but the namespace refuses synthetic accounts (D-RT15). The client sees the same code as an
+   * invalid ticket; synthetic clients connect only to namespaces that admit them, so they never loop on it. A
+   * namespace outside the registration API is refused too (the lookup throws), after the socket is closed.
+   */
+  private admitsSyntheticAccount(client: RealtimeSocket): boolean {
+    let admits = false;
+    try {
+      admits = realtimeNamespaceAllowsSyntheticAccount(this.constructor);
+    } finally {
+      if (!admits) this.disconnectUnauthenticated(client);
+    }
+    return admits;
+  }
+
+  private disconnectUnauthenticated(client: Pick<Socket, 'disconnect' | 'emit'>) {
+    client.emit(REALTIME_ERROR_EVENT, {
+      code: realtimeErrorCodeSchema.enum.REALTIME_UNAUTHENTICATED,
+    });
+    client.disconnect(true);
+  }
+
   private disconnectConnectionRateLimited(
     client: Pick<Socket, 'disconnect' | 'emit'>,
     rateLimit: RealtimeConnectionRateLimitResult,
   ) {
-    client.emit(REALTIME_ERROR_EVENT_NAME, {
-      code: REALTIME_RATE_LIMITED_CODE,
+    client.emit(REALTIME_ERROR_EVENT, {
+      code: realtimeErrorCodeSchema.enum.REALTIME_RATE_LIMITED,
       retryAfterSeconds: rateLimit.retryAfterSeconds,
     });
     client.disconnect(true);

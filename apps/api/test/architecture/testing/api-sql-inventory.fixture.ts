@@ -107,6 +107,19 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     rationale: 'retention archive jobs are claimed in bounded deterministic batches.',
   }),
   sqlEntry({
+    path: 'prisma/sql/consumeAuthRealtimeTicket.sql',
+    owner: 'auth/realtime-tickets',
+    category: 'db-time',
+    requiredPatterns: [
+      /DELETE\s+FROM\s+"AuthRealtimeTicket"/i,
+      /"ticketHash"\s+=\s+\$1/i,
+      /"expiresAt"\s+>\s+CURRENT_TIMESTAMP/i,
+      /RETURNING\s+"sessionId",\s*"userId"/i,
+    ],
+    rationale:
+      'realtime ticket consumption deletes the row once before its expiry on DB time, so two instances cannot both admit it.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/disposeDueRetainedIdentities.sql',
     owner: 'retention/application',
     category: 'worker-claim',
@@ -538,6 +551,20 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     ],
     rationale:
       'backoffice cleanup step 6 deletes WebAuthn challenges used or expired before the seven-day cutoff in bounded batches.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/pruneExpiredAuthRealtimeTickets.sql',
+    owner: 'auth/operations',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /FROM\s+"AuthRealtimeTicket"/i,
+      /ORDER\s+BY\s+"expiresAt"\s+ASC,\s*"ticketHash"\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"AuthRealtimeTicket"/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+    ],
+    rationale:
+      'expired realtime ticket cleanup deletes bounded deterministic batches and records the count.',
   }),
   sqlEntry({
     path: 'prisma/sql/pruneExpiredAuthSessions.sql',

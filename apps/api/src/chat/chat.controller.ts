@@ -1,13 +1,4 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  Headers,
-  Param,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import {
   sendConversationMessageRequestSchema,
   updateChatReadMarkerRequestSchema,
@@ -18,18 +9,16 @@ import {
 import { RequireCapability } from '../auth/access/auth-access.decorator.js';
 import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
-import { forbiddenError, unauthorizedError } from '../platform/http/api-error.js';
+import { forbiddenError } from '../platform/http/api-error.js';
 import { parseRequestBody } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
 import { ChatThread, RequireChatThreadMember } from './context/chat-thread-context.decorator.js';
 import type { ChatThreadContext } from './context/chat-thread-context.types.js';
 import { ChatRealtimeMetricsService } from './realtime/chat-realtime.metrics.js';
-import { ChatRealtimeTicketService } from './realtime/chat-realtime-ticket.service.js';
 import {
   ChatRealtimeRateLimiterService,
   throwChatRealtimeRateLimitError,
 } from './realtime/chat-realtime-rate-limiter.service.js';
-import { ChatRequestIp } from './realtime/chat-request-ip.decorator.js';
 import { ChatService } from './application/chat.service.js';
 
 function parseReplayLimit(rawLimit: string | undefined): number {
@@ -84,7 +73,6 @@ function parseOptionalCursor(value: unknown, field: 'cursor' | 'after'): string 
 export class ChatController {
   constructor(
     private readonly chatService: ChatService,
-    private readonly realtimeTicketService: ChatRealtimeTicketService,
     private readonly rateLimiter: ChatRealtimeRateLimiterService,
     private readonly metrics: ChatRealtimeMetricsService,
   ) {}
@@ -142,30 +130,6 @@ export class ChatController {
     }
 
     return response;
-  }
-
-  @Post('realtime/tickets')
-  async issueRealtimeTicket(
-    @CurrentUser() authUser: AuthenticatedUserContext,
-    @Headers('authorization') authorization: string | undefined,
-    @ChatRequestIp() ip: string,
-  ) {
-    const rateLimit = this.rateLimiter.consumeRealtimeTicket({
-      userId: authUser.id,
-      ip,
-    });
-    if (!rateLimit.allowed) {
-      this.metrics.recordRateLimitRejection(rateLimit.scope);
-      throwChatRealtimeRateLimitError(rateLimit);
-    }
-
-    const accessToken = authorization?.startsWith('Bearer ') ? authorization.slice(7) : null;
-    const ticket = await this.realtimeTicketService.issueTicketFromAccessToken(accessToken);
-    if (!ticket) {
-      throw unauthorizedError('UNAUTHENTICATED', '로그인이 필요합니다.');
-    }
-
-    return ticket;
   }
 
   @Post('threads/:threadId/leave')

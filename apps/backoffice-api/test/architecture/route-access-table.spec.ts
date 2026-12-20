@@ -62,6 +62,7 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /legal/requests/:requestId/approve': 'admin:legal:approve+reauth',
   'POST /legal/requests/:requestId/reject': 'admin:legal:approve+reauth',
   'POST /legal/requests/:requestId/cancel': 'admin:legal:edit',
+  'GET /operations/overview': 'admin:operations:read',
 };
 
 interface RouteEntry {

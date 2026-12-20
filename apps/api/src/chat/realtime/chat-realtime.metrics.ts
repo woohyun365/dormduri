@@ -17,7 +17,7 @@ type OutboxPruneMetrics = {
   lastFailureAt: string | null;
 };
 
-/** Chat-only realtime metrics: message/ticket/subscribe rejections, replay and outbox prune. */
+/** Chat-only realtime metrics: message/subscribe rejections, replay and outbox prune. */
 @Injectable()
 export class ChatRealtimeMetricsService {
   constructor(

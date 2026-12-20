@@ -16,6 +16,7 @@ describe('auth operational cleanup SQL', () => {
       'pruneOldVerificationCodeRequestLogs.sql',
       'pruneOldLoginAttempts.sql',
       'pruneOldAuthSecurityEvents.sql',
+      'pruneExpiredAuthRealtimeTickets.sql',
     ]) {
       const sql = readSql(file);
 
@@ -34,6 +35,13 @@ describe('auth operational cleanup SQL', () => {
     expect(sql).toContain('WHERE "expiresAt" < $1');
     expect(sql).toContain('OR "revokedAt" < $1');
     expect(sql).toContain('ORDER BY COALESCE("revokedAt", "expiresAt") ASC, id ASC');
+  });
+
+  it('realtime ticket cleanup은 쓰지 않고 만료된 ticket만 만료 순서로 지운다', () => {
+    const sql = readSql('pruneExpiredAuthRealtimeTickets.sql');
+
+    expect(sql).toContain('WHERE "expiresAt" < $1');
+    expect(sql).toContain('ORDER BY "expiresAt" ASC, "ticketHash" ASC');
   });
 
   it('verification cleanup은 code TTL과 consume 시점을 분리한다', () => {

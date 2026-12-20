@@ -15,10 +15,6 @@ export const DEFAULT_CHAT_REALTIME_MESSAGE_PAIR_LIMIT = 20;
 export const DEFAULT_CHAT_REALTIME_MESSAGE_PAIR_WINDOW_SECONDS = 60;
 export const DEFAULT_CHAT_REALTIME_MESSAGE_BURST_LIMIT = 5;
 export const DEFAULT_CHAT_REALTIME_MESSAGE_BURST_WINDOW_SECONDS = 10;
-export const DEFAULT_CHAT_REALTIME_TICKET_USER_LIMIT = 10;
-export const DEFAULT_CHAT_REALTIME_TICKET_USER_WINDOW_SECONDS = 60;
-export const DEFAULT_CHAT_REALTIME_TICKET_IP_LIMIT = 60;
-export const DEFAULT_CHAT_REALTIME_TICKET_IP_WINDOW_SECONDS = 60;
 export const DEFAULT_CHAT_REALTIME_WS_SUBSCRIBE_SOCKET_LIMIT = 60;
 export const DEFAULT_CHAT_REALTIME_WS_SUBSCRIBE_SOCKET_WINDOW_SECONDS = 60;
 export const DEFAULT_CHAT_REALTIME_WS_SUBSCRIBE_FAILURE_LIMIT = 10;
@@ -99,32 +95,6 @@ export function createChatRealtimeSettings(env: NodeJS.ProcessEnv = process.env)
         env,
         'CHAT_REALTIME_MESSAGE_BURST_WINDOW_SECONDS',
         DEFAULT_CHAT_REALTIME_MESSAGE_BURST_WINDOW_SECONDS,
-        { min: 1 },
-      ) * 1_000,
-    ticketUserLimit: readNumberEnv(
-      env,
-      'CHAT_REALTIME_TICKET_USER_LIMIT',
-      DEFAULT_CHAT_REALTIME_TICKET_USER_LIMIT,
-      { min: 1 },
-    ),
-    ticketUserWindowMs:
-      readNumberEnv(
-        env,
-        'CHAT_REALTIME_TICKET_USER_WINDOW_SECONDS',
-        DEFAULT_CHAT_REALTIME_TICKET_USER_WINDOW_SECONDS,
-        { min: 1 },
-      ) * 1_000,
-    ticketIpLimit: readNumberEnv(
-      env,
-      'CHAT_REALTIME_TICKET_IP_LIMIT',
-      DEFAULT_CHAT_REALTIME_TICKET_IP_LIMIT,
-      { min: 1 },
-    ),
-    ticketIpWindowMs:
-      readNumberEnv(
-        env,
-        'CHAT_REALTIME_TICKET_IP_WINDOW_SECONDS',
-        DEFAULT_CHAT_REALTIME_TICKET_IP_WINDOW_SECONDS,
         { min: 1 },
       ) * 1_000,
     wsSubscribeSocketLimit: readNumberEnv(

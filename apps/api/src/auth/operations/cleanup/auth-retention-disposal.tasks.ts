@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { Prisma } from '@repo/database/client';
 import {
+  pruneExpiredAuthRealtimeTickets,
   pruneExpiredAuthSessions,
   pruneExpiredVerificationCodes,
   pruneOldAuthSecurityEvents,
@@ -196,6 +197,23 @@ export class AuthRetentionDisposalTasks {
         AUTH_VERIFICATION_MAIL_RETENTION_DAYS,
         pruneAuthVerificationMailsBefore,
         findOldestAuthVerificationMailBases,
+      ),
+      // An unused realtime ticket has no period after it expires (DR-R12): the first sweep after expiry deletes it.
+      new AuthRetentionDisposalTask(
+        'auth-realtime-ticket',
+        0,
+        (tx, { cutoff, limit, task, now }) =>
+          tx.$queryRawTyped<pruneExpiredAuthRealtimeTickets.Result>(
+            pruneExpiredAuthRealtimeTickets(cutoff, limit, task, now),
+          ),
+        async (tx, cutoff) => {
+          const oldest = await tx.authRealtimeTicket.findFirst({
+            where: { expiresAt: { lt: cutoff } },
+            orderBy: { expiresAt: 'asc' },
+            select: { expiresAt: true },
+          });
+          return [oldest?.expiresAt];
+        },
       ),
     ];
   }

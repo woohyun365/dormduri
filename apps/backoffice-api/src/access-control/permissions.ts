@@ -8,16 +8,18 @@ import { backofficePermissionSchema, type BackofficePermission } from '@repo/sha
 export const BACKOFFICE_PERMISSIONS: readonly BackofficePermission[] =
   backofficePermissionSchema.options;
 
+export type RestrictedPermission = Extract<BackofficePermission, `admin:restricted:${string}`>;
+
+function isRestricted(permission: BackofficePermission): permission is RestrictedPermission {
+  return permission.startsWith('admin:restricted:');
+}
+
 /**
- * Restricted permissions (RRPD retained vault read, export and hold, #236). They exist as names so
- * a later RRPD plan can refer to them, but no role holds them and no route accepts them here.
+ * Restricted permissions (RRPD retained vault read, export and hold, #236, OA-R11), the `admin:restricted:*` names of the
+ * shared contract. They open retained personal data, so a bundle that holds them is the retention officer's alone.
  */
-export const RESTRICTED_PERMISSIONS = [
-  'admin:restricted:retained-vault-read',
-  'admin:restricted:retained-vault-export',
-  'admin:restricted:retention-hold',
-] as const;
-export type RestrictedPermission = (typeof RESTRICTED_PERMISSIONS)[number];
+export const RESTRICTED_PERMISSIONS: readonly RestrictedPermission[] =
+  backofficePermissionSchema.options.filter(isRestricted);
 
 /** Notices and FAQs: backoffice-owned content without member personal data. */
 const CONTENT_PERMISSIONS: readonly BackofficePermission[] = [

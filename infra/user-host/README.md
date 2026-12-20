@@ -157,7 +157,7 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   계정 사설 IP traffic은 방화벽이 거르지 않는다, F7).
 - Host 경로: `/opt/dormduri/state`(root 0700, 기록·lock·host log), `/opt/dormduri/releases/{web,api}/<release>`(release마다
   쓴 compose 조각), `/opt/dormduri/secrets/api/releases/<release>`(API secret, `infra/aws/secrets-manager-checklist.md`),
-  `/opt/dormduri/secrets/observability/`(관측 secret 파일 셋과 gateway 접근 include, 파일마다 읽는 container UID 소유 0400),
+  `/opt/dormduri/secrets/observability/`(관측 secret 파일 넷과 gateway 접근 include, 파일마다 읽는 container UID 소유 0400),
   `/opt/dormduri/observability/config/<digest>/`(관측 설정 image에서 꺼낸 설정, root 소유), `/opt/dormduri/{tls,acme-webroot,mode}`
   (Web 묶음). 운영 관측은 [운영 관측 runbook](../observability/runbooks/production-stack.md)이 소유한다.
 
@@ -202,7 +202,7 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   Auth 단계 판정(host ingress가 `/api/auth/session/resolve`에 '준비 중' JSON 503을 내면 닫힘이고 닫힌 시각은 `auth-closed-since`
   기록, 기록이 없거나 형식이 틀리면 Web 기록이 마지막으로 바뀐 시각, 응답이 없으면 `auth-stage`) → migrate image one-off
   `migrate`·`reference`·`grant`·`smoke`·`outbox`(outbox는 그 단계와 시각을 받는다) → 옛 API 정지 → 새 API 시작 → readiness → host 안 smoke(private listener를 거친 공개 열람
-  응답, `/internal/metrics`가 닫혔는지) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 셋, 펼친
+  응답, `/internal/metrics`가 닫혔는지) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 넷, 펼친
   판 조각으로 upstream 관측 image 받기, 관측 다섯 다시 만들기). 판 조각이 없는 설정 image(판을 document가 담던 때의 묶음)로
   배포하거나 되돌리면 관측 container는 지금 것 그대로 두고 관측 secret만 다시 쓴다(`observability=kept`). 세 digest 가운데
   하나라도 다르면 지금 묶음을 `previous`로 남긴다(관측 설정만 바뀐

@@ -21,6 +21,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `AuthPasswordHasher`: 가입(`account-lifecycle`)이 hash 구현을 알지 않고 가입 비밀번호 hash와 hash 용량 거절 판정만 사용하는 public application boundary다. raw hash(`credentials/password-hashing/`)는 auth 밖에서 import하지 않는다.
 - 가입 지원 provider(`AuthPasswordHasher`, `AuthVerificationService`, `AuthSessionService`, `AuthPasswordPolicyService`, `AuthSecurityEventService`, `AuthCredentialMetricsService`)는 `composition/auth.exports.ts`의 가입 export로 내보내 `account-lifecycle` 가입이 한 transaction으로 조립한다.
 - `RevokeUserSessionsCommand`(`sessions/revoke-user-sessions.command.ts`): 한 회원의 모든 session을 끝내고 계정 상태는 바꾸지 않는 사용자 API command다(AU-R155). 백오피스 사용자 운영이 부르는 port라 `AUTH_EXPORTS`로 내보낸다.
+- `REALTIME_TICKET_CONSUMER_PORT`: auth가 실시간 platform의 ticket 소비 port를 `realtime-tickets/`의 ticket service로 묶어 `AUTH_EXPORTS`로 내보낸다. 실시간 namespace를 등록하는 module은 `AuthModule`을 import해 gateway가 이 port를 주입받는다. platform은 auth를 import하지 않는다.
 - `operations/`는 ops boundary다. `AuthOperationsModule`은 non-global module이며 필요한 module이 명시 import한다. 외부 export는 lifecycle module이 retention sweep에 넘기는 auth 파기 작업(`AuthRetentionDisposalTasks`)으로 제한한다.
 
 ## Directory responsibilities
@@ -32,6 +33,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `contracts/`: shared auth contract behavior regression spec. Shared package layout fitness는 architecture가 소유한다.
 - `domain/`: request context와 auth email identity policy처럼 여러 auth flow가 공유하는 pure domain owner. Generic `utils.ts`·`types.ts` bucket은 두지 않고 request/response type은 shared contract, internal result는 owning slice에 둔다. Opaque session token primitive는 `sessions/opaque-token.ts`가 canonical owner다.
 - `observability/`: `AuthModule`이 한 번에 등록하는 Auth 일반 metric definition catalog다. Metric recorder는 각 owning slice에 두며 이 디렉토리에 recorder/service를 모으지 않는다.
+- `realtime-tickets/`: 실시간 연결 ticket(`POST /api/realtime/tickets`). 발급은 전역 인증 guard 뒤 인증 context의 session id로 DB 행 하나(ticket sha256 hash·session·user·DB 시각 60초 만료)를 쓰고, IP 빈도 key는 HTTP trust 주소(`req.ip`)다. 소비는 hash로 `DELETE … RETURNING`(만료 전 한 번, instance 무관) 뒤 `CurrentSessionQuery.resolveSessionActorContext`로 HTTP guard와 같은 session·계정 판정(access token 없이)을 하고 재동의 대기 회원을 거부한다. 합성 계정도 발급받고(`@AllowSyntheticAccount()`), 소비 결과의 계정 종류로 namespace가 연결을 가른다. ticket 행은 session·사용자와 함께 지워진다.
 - `sessions/`: opaque DB-backed session lifecycle. `auth-session-use-cases.service.ts`, opaque token primitive, current actor/session query, issue/renew/logout/revoke command, 기기 목록 query와 다른 기기 하나·다른 기기 모두·전체 종료 command, 기기 이름 표(`session-device.policy.ts`), repository, renewal/reuse/revoke policy와 low-cardinality renewal metric recorder를 함께 둔다.
 - `verification/`: controller-facing use case/facade, eligibility와 verification metric recorder는 root에 둔다.
   - `verification/request/`: 요청 cooldown/backstop, request log, pending code와 encrypted mail outbox의 원자적 append를 소유한다.

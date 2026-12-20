@@ -315,6 +315,10 @@ function validateProductionObservability(config) {
     join(secrets, 'slack-webhook-url'),
     'https://hooks.slack.com/services/fixture/fixture/fixture',
   );
+  writeFileSync(
+    join(secrets, 'slack-operations-webhook-url'),
+    'https://hooks.slack.com/services/fixture/fixture/operations',
+  );
   const secret = (name) => [
     '--volume',
     `${join(secrets, name)}:/run/secrets/dormduri-observability/${name}:ro`,
@@ -357,6 +361,7 @@ function validateProductionObservability(config) {
     '--volume',
     `${join(config, 'alertmanager')}:/etc/alertmanager:ro`,
     ...secret('slack-webhook-url'),
+    ...secret('slack-operations-webhook-url'),
     '--entrypoint',
     '/bin/amtool',
     requiredImage('alertmanager'),
@@ -442,6 +447,12 @@ function validateAlertmanager() {
     )
       .replaceAll('__SLACK_ALERT_WEBHOOK_URL__', webhook)
       .replaceAll('__SLACK_ALERT_CHANNEL__', '#ci-alerts')
+      // 운영 channel receiver 둘(channel="operations")도 같은 검사를 받는다.
+      .replaceAll(
+        '__SLACK_OPERATIONS_WEBHOOK_URL__',
+        webhook && 'https://hooks.slack.com/services/fixture/fixture/operations',
+      )
+      .replaceAll('__SLACK_OPERATIONS_CHANNEL__', '#ci-operations')
       .replaceAll('__OBSERVABILITY_ENV__', 'ci');
     const configPath = resolve(temporaryDirectory, `${name}.yml`);
     writeFileSync(configPath, rendered);

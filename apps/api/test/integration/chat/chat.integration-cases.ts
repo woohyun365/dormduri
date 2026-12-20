@@ -311,7 +311,7 @@ export function registerChatCases(ownerInput: ChatCaseOwner | readonly ChatCaseO
         const issuedTickets: string[] = [];
         for (let index = 0; index < 10; index += 1) {
           const response = await request(httpServer)
-            .post('/api/chat/realtime/tickets')
+            .post('/api/realtime/tickets')
             .set('Authorization', `Bearer ${accessToken}`);
 
           expect(response.status).toBeLessThan(300);
@@ -324,13 +324,13 @@ export function registerChatCases(ownerInput: ChatCaseOwner | readonly ChatCaseO
         }
 
         const rejected = await request(httpServer)
-          .post('/api/chat/realtime/tickets')
+          .post('/api/realtime/tickets')
           .set('Authorization', `Bearer ${accessToken}`);
 
         expect(rejected.status).toBe(429);
         expect(rejected.body).toMatchObject({
-          code: 'CHAT_REALTIME_RATE_LIMITED',
-          scope: 'chat:ticket:user',
+          code: 'REALTIME_RATE_LIMITED',
+          scope: 'realtime:ticket:user',
         });
         const serializedBody = JSON.stringify(rejected.body);
         expect(serializedBody).not.toContain(accessToken);

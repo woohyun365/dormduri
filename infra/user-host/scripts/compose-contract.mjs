@@ -96,7 +96,7 @@ export const OBSERVABILITY_SERVICES = Object.freeze({
   alertmanager: {
     user: '65534:65534',
     config: ['alertmanager'],
-    secrets: ['slack-webhook-url'],
+    secrets: ['slack-webhook-url', 'slack-operations-webhook-url'],
     ports: ['127.0.0.1:9093:9093'],
     networks: ['observability'],
   },

@@ -7,23 +7,23 @@
 제품 domain은 아래 surface로 realtime을 쓰며, message policy와 notification policy를 realtime으로 옮기지 않는다.
 
 - `realtime.module.ts`: `RealtimeModule`. 연결 limiter, realtime metric recorder, `REALTIME_DISPATCH_METRICS_PORT`를 export한다.
-- `namespaces/register-realtime-namespace.ts`: `registerRealtimeNamespace({ namespace, gateway, ticketConsumer })`. 제품 module이 자기 gateway를 namespace에 묶고 ticket 소비 class를 `REALTIME_TICKET_CONSUMER_PORT`에 연결한다.
+- `namespaces/register-realtime-namespace.ts`: `registerRealtimeNamespace({ namespace, gateway, allowSyntheticAccount? })`. 제품 module이 자기 gateway를 namespace에 묶고 합성 계정 허용 여부(기본 거부)를 정한다. gateway가 주입받는 `REALTIME_TICKET_CONSUMER_PORT`는 auth가 모든 namespace에 묶어 `AuthModule`로 내보낸다.
 - `connection/realtime-gateway.base.ts`: `RealtimeGatewayBase`. 제품 gateway가 상속해 공통 연결 순서를 쓴다.
-- `connection/realtime-ticket-consumer.port.ts`: 연결 ticket을 소비해 `RealtimeConnectionUser`를 돌려주는 port.
+- `connection/realtime-ticket-consumer.port.ts`: 연결 ticket을 소비해 `RealtimeConnectionUser`(사용자 id, ticket을 발급한 session id, 계정 종류 `member`·`synthetic`)를 돌려주는 port.
 - `realtime.tokens.ts`: dispatcher config·dispatch metric·user room publisher port token. 제품 composition이 config·publisher port를 provide하고 dispatch metric port는 `RealtimeModule`이 export한다.
 
 ## Directory responsibilities
 
-- `realtime-platform.config.ts`·`realtime-platform.env.ts`: `REALTIME_*` 설정 slice(허용 Origin, forwarding profile, 연결 빈도·동시 연결 한도).
+- `realtime-platform.config.ts`·`realtime-platform.env.ts`: `REALTIME_*` 설정 slice(허용 Origin, forwarding profile, 연결 빈도·동시 연결 한도, ticket 발급 사용자·IP 빈도 `REALTIME_TICKET_*`).
 - `transport/`: `RealtimeIoAdapter`(websocket 전용, CORS 없음, `allowRequest`로 Origin과 접속 전 IP 빈도 검사), 요청 IP 해석.
-- `connection/`: 연결 limiter(`realtime:connect:ip|user|concurrent-user`), gateway base, ticket 소비 port.
+- `connection/`: 연결 limiter(`realtime:connect:ip|user|concurrent-user`와 ticket 발급의 `realtime:ticket:user|ip`), gateway base, ticket 소비 port.
 - `namespaces/`: namespace 등록 API와 gateway class별 namespace 기록.
 - `observability/`: `api_realtime_*` metric 정의와 recorder.
-- `realtime.constants.ts`: `realtime.error` 연결 거부 event, 거부 code, `user:<id>` room.
+- `realtime.constants.ts`: `user:<id>` room. 연결 거부 event `realtime.error`와 거부 code는 공유 계약 `@repo/shared/realtime`(`REALTIME_ERROR_EVENT`·`realtimeErrorCodeSchema`)을 쓴다.
 
 ## Connection order
 
-`RealtimeGatewayBase.handleConnection`은 IP 빈도 → ticket 소비 → user 빈도 → 동시 연결 한도 → `user:<id>` room join → 연결 gauge → 제품 gateway의 `onRealtimeConnected` 순서로 진행한다. 거부는 `realtime.error`를 emit하고 연결을 끊는다. 제품 event 처리(chat thread 구독 등)의 오류 event는 제품 gateway가 소유한다.
+`RealtimeGatewayBase.handleConnection`은 IP 빈도 → ticket 소비(소비가 실패하면 `REALTIME_UNAUTHENTICATED`, metric 이유 `ticket_unavailable`) → 합성 계정 허용(허용하지 않은 namespace는 `REALTIME_UNAUTHENTICATED`, metric 이유 `synthetic_account`) → user 빈도 → 동시 연결 한도 → `user:<id>` room join → 연결 gauge → 제품 gateway의 `onRealtimeConnected` 순서로 진행한다. 거부는 `realtime.error`를 emit하고 연결을 끊는다. 제품 event 처리(chat thread 구독 등)의 오류 event는 제품 gateway가 소유한다.
 
 ## Hard rules
 
@@ -45,7 +45,8 @@
 - Origin·forwarding·접속 전 빈도: `transport/`와 `realtime-platform.config.ts`.
 - 연결 인증 순서와 연결 한도: `connection/`.
 - 새 namespace: 제품 module provider에 `registerRealtimeNamespace(...)`.
-- Chat realtime ticket and message flow: chat realtime owner.
+- Realtime ticket 발급·소비(route, DB 행, 판정): auth `realtime-tickets/` owner.
+- Chat realtime thread subscription and message flow: chat realtime owner.
 - Notification realtime delivery and outbox: notifications realtime/outbox owner.
 - Auth session transport and ticket validation: auth sessions/access owner.
 

@@ -150,6 +150,13 @@ export class AuthSessionRepository {
     });
   }
 
+  findAuthenticatedSessionById(sessionId: string): Promise<AuthenticatedSessionRecord | null> {
+    return this.prisma.authSession.findUnique({
+      where: { id: sessionId },
+      select: authenticatedSessionSelect,
+    });
+  }
+
   findRenewalSessionById(
     client: AuthSessionClient,
     sessionId: string,

@@ -6,6 +6,7 @@ import { Icon } from '@/ui/icons';
 import { ROLE_LABELS } from '@/ui/labels';
 import { StatusBadge } from '@/ui/status';
 import { TextLink } from '@/ui/TextLink';
+import { type OperationsOverview, OperationsSummary } from './OperationsSummary';
 
 /**
  * The first page of pending requests the home page read: null without the permission to decide them
@@ -140,18 +141,22 @@ function PendingRows({ line }: { readonly line: PendingLine }) {
 }
 
 /**
- * The home dashboard (design guide ④): what waits for the operator, from values the API already gives — the session,
- * its recovery means and the first page of pending access and legal requests. No new API, no statistics. A line waits
- * only when there is something to do; otherwise the card says so in one sentence.
+ * The home dashboard (design guide ④): what waits for the operator — the session, its recovery means, the first page of
+ * pending access and legal requests and, for a session with `admin:operations:read`, the operations summary (waiting
+ * counts, oldest waits and what is past its threshold; no KPI tiles). A line waits only when there is something to do;
+ * otherwise the card says so in one sentence. Without the operations summary (`operations` left out or null) there is
+ * no operations card.
  */
 export function HomeDashboard({
   session,
   pending,
   legalPending,
+  operations = null,
 }: {
   readonly session: SessionInfoResponse;
   readonly pending: PendingRequests;
   readonly legalPending: PendingRequests;
+  readonly operations?: OperationsOverview;
 }) {
   const recoveryMissing = !session.totpConfirmed || session.recoveryCodesRemaining === 0;
   const lines: readonly PendingLine[] = [
@@ -184,29 +189,32 @@ export function HomeDashboard({
         {session.account.displayName}님, 안녕하세요
       </h1>
       <div className="grid items-start gap-stack lg:grid-cols-3">
-        <Card id="home-todo" title="처리할 일" className="lg:col-span-2">
-          {ordered.length || recoveryMissing ? (
-            <ul className="flex flex-col divide-y divide-stroke-row">
-              {ordered.map((line) => (
-                <PendingRows key={line.key} line={line} />
-              ))}
-              {recoveryMissing ? (
-                <li className={LINE}>
-                  <span className="w-14 shrink-0">
-                    <StatusBadge meaning="warning">주의</StatusBadge>
-                  </span>
-                  <span role="status" className="min-w-0 flex-1 text-body text-fg-label">
-                    passkey를 잃었을 때 쓸 복구 수단이 준비되지 않았습니다. TOTP를 확인하고 복구
-                    code를 발급하세요.
-                  </span>
-                  <CardLink href="/security">내 보안 설정</CardLink>
-                </li>
-              ) : null}
-            </ul>
-          ) : (
-            <p className="text-body text-fg-description">지금 처리할 일이 없습니다.</p>
-          )}
-        </Card>
+        <div className="flex min-w-0 flex-col gap-stack lg:col-span-2">
+          <Card id="home-todo" title="처리할 일">
+            {ordered.length || recoveryMissing ? (
+              <ul className="flex flex-col divide-y divide-stroke-row">
+                {ordered.map((line) => (
+                  <PendingRows key={line.key} line={line} />
+                ))}
+                {recoveryMissing ? (
+                  <li className={LINE}>
+                    <span className="w-14 shrink-0">
+                      <StatusBadge meaning="warning">주의</StatusBadge>
+                    </span>
+                    <span role="status" className="min-w-0 flex-1 text-body text-fg-label">
+                      passkey를 잃었을 때 쓸 복구 수단이 준비되지 않았습니다. TOTP를 확인하고 복구
+                      code를 발급하세요.
+                    </span>
+                    <CardLink href="/security">내 보안 설정</CardLink>
+                  </li>
+                ) : null}
+              </ul>
+            ) : (
+              <p className="text-body text-fg-description">지금 처리할 일이 없습니다.</p>
+            )}
+          </Card>
+          {operations === null ? null : <OperationsSummary overview={operations} />}
+        </div>
         <div className="flex flex-col gap-stack">
           <Card id="home-session" title="내 접속">
             <SessionList session={session} />

@@ -230,6 +230,13 @@ function validateUserHostStack(config, operations) {
     alertmanagerConfig.includes(`api_url_file: ${OBSERVABILITY_SECRET_TARGET}/slack-webhook-url`),
     'Alertmanager webhook path differs from its secret mount',
   );
+  // 운영 처리 요청 receiver(channel="operations")는 따로 mount한 운영 webhook 파일을 읽는다.
+  assert(
+    alertmanagerConfig.includes(
+      `api_url_file: ${OBSERVABILITY_SECRET_TARGET}/slack-operations-webhook-url`,
+    ),
+    'Alertmanager operations webhook path differs from its secret mount',
+  );
   assert(!/api_url:\s/u.test(alertmanagerConfig), 'Alertmanager config holds a webhook URL');
   // host 경보 기준이 운영 계약과 같다(warning은 critical 구간을 뺀다).
   const host = readInfra('prometheus/rules/host-alerts.yml');

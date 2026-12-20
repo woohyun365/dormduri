@@ -12,7 +12,6 @@ import { AuthActorContextResolver } from './auth/application/auth-actor-context.
 import { AuthenticatedUserGuard } from './auth/access/authenticated-user.guard.js';
 import { ChatController } from './chat/chat.controller.js';
 import { ChatService } from './chat/application/chat.service.js';
-import { ChatRealtimeTicketService } from './chat/realtime/chat-realtime-ticket.service.js';
 import { ChatRealtimeRateLimiterService } from './chat/realtime/chat-realtime-rate-limiter.service.js';
 import { ChatRealtimeMetricsService } from './chat/realtime/chat-realtime.metrics.js';
 import { ChatThreadContextResolver } from './chat/context/chat-thread-context.resolver.js';
@@ -563,7 +562,6 @@ describe('rollout HTTP contract', () => {
         { provide: CurrentSeasonParticipantContextResolver, useValue: participantResolver },
         { provide: ChatThreadContextResolver, useValue: threadResolver },
         { provide: ChatRealtimeRateLimiterService, useValue: limiter },
-        { provide: ChatRealtimeTicketService, useValue: {} },
         { provide: ChatRealtimeMetricsService, useValue: metrics },
         AuthenticatedUserGuard,
         Reflector,

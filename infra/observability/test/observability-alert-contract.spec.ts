@@ -88,6 +88,22 @@ const trackedPrometheusQueryMetricFamilies = [
   'process_start_time_seconds',
 ] as const;
 
+// Alertmanager duration(`10s`·`5m`·`4h`)를 초로 바꾼다.
+function durationSeconds(value: string): number {
+  const match = /^(\d+)(s|m|h)$/u.exec(value.trim());
+  if (!match) throw new Error(`unsupported duration ${value}`);
+  return Number(match[1]) * { s: 1, m: 60, h: 3_600 }[match[2] as 's' | 'm' | 'h'];
+}
+
+// route 목록(`  routes:` 아래 `    - receiver:` 항목)을 순서대로 읽는다.
+function alertmanagerRoutes(source: string): Array<{ receiver: string; block: string }> {
+  const routes = source.slice(source.indexOf('\n  routes:\n'), source.indexOf('\nreceivers:'));
+  return routes
+    .split(/^ {4}- receiver: /mu)
+    .slice(1)
+    .map((block) => ({ receiver: block.split('\n')[0]!.trim(), block }));
+}
+
 function collectPrometheusQueryMetricFamilies(): string[] {
   const querySources = [
     ...readPrometheusRuleFiles(),
@@ -142,6 +158,58 @@ describe('observability alert contract', () => {
     expect(readInfraFile('alertmanager/alertmanager.noop.yml.template')).toContain(
       'receiver: noop',
     );
+    // 운영 channel webhook 자리(D-BOF6): local은 비어 있으면 장애 channel로 가고, 운영은 관측 secret 파일로 읽는다.
+    expect(env).toMatch(/^SLACK_OPERATIONS_WEBHOOK_URL=$/mu);
+    expect(template).toContain('__SLACK_OPERATIONS_WEBHOOK_URL__');
+    const production = readInfraFile('alertmanager/alertmanager.production.yml');
+    expect(production).toContain(
+      'api_url_file: /run/secrets/dormduri-observability/slack-operations-webhook-url',
+    );
+    expect(production).not.toMatch(/api_url:\s/u);
+  });
+
+  // 운영 경보(channel="operations")는 운영 receiver로 가고 severity route보다 먼저 고른다. 풀린 운영 경보가 다시 울리는 데는 30초
+  // 넘게 걸리므로(수집 1분·scrape·평가 15초) group_interval을 그보다 짧게 두어 풀림이 먼저 나가게 하고, 추가 접수 경보는 창(3분)보다
+  // 긴 간격으로만 되풀이하며 풀림을 보내지 않는다(D-BOF6, BO-F28).
+  it('routes operations alerts to their receivers with a short flush and a repeat past the added window', () => {
+    for (const file of [
+      'alertmanager/alertmanager.production.yml',
+      'alertmanager/alertmanager.yml.template',
+    ]) {
+      const source = readInfraFile(file);
+      const routes = alertmanagerRoutes(source);
+      expect(
+        routes.slice(0, 2).map((route) => route.receiver),
+        file,
+      ).toEqual(['slack-operations-no-resolve', 'slack-operations']);
+      for (const route of routes.slice(2)) expect(route.block, file).not.toContain('operations');
+      for (const route of routes.slice(0, 2)) {
+        expect(route.block, file).toContain('- channel="operations"');
+        const interval = /group_interval: (\S+)/u.exec(route.block)?.[1] ?? '';
+        expect(durationSeconds(interval), file).toBeLessThan(30);
+      }
+      const [added] = routes;
+      expect(added!.block, file).toContain('- alertname="HighRiskReportAdded"');
+      const repeat = /repeat_interval: (\S+)/u.exec(added!.block)?.[1] ?? '';
+      expect(durationSeconds(repeat), file).toBeGreaterThan(3 * 60);
+      const receivers = source.slice(source.indexOf('\nreceivers:'));
+      expect(receivers, file).toMatch(/- name: slack-operations\n[\s\S]*?send_resolved: true\n/u);
+      expect(receivers, file).toMatch(
+        /- name: slack-operations-no-resolve\n[\s\S]*?send_resolved: false\n/u,
+      );
+    }
+    // channel label은 운영 경보 파일만 단다. 수집기 멈춤 경보는 장애 channel로 간다.
+    for (const file of alertRuleFileNames()) {
+      const source = readInfraFile(file);
+      if (file === 'prometheus/rules/operations-alerts.yml') {
+        const collector = source.slice(
+          source.indexOf('- alert: BackofficeOperationsCollectorStale'),
+        );
+        expect(collector).not.toContain('channel:');
+      } else {
+        expect(source, file).not.toMatch(/^\s+channel:/mu);
+      }
+    }
   });
 
   it('does not use request-scoped labels in queries or alert rules', () => {

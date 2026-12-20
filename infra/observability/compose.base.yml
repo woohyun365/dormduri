@@ -155,6 +155,8 @@ services:
       SLACK_ALERTMANAGER_ENABLED: ${SLACK_ALERTMANAGER_ENABLED:-false}
       SLACK_ALERT_WEBHOOK_URL: '${SLACK_ALERT_WEBHOOK_URL:-}'
       SLACK_ALERT_CHANNEL: '${SLACK_ALERT_CHANNEL:-#dormduri-alerts}'
+      SLACK_OPERATIONS_WEBHOOK_URL: '${SLACK_OPERATIONS_WEBHOOK_URL:-}'
+      SLACK_OPERATIONS_CHANNEL: '${SLACK_OPERATIONS_CHANNEL:-#dormduri-operations}'
     volumes:
       - ./alertmanager:/etc/alertmanager:ro
       - alertmanager-data:/alertmanager

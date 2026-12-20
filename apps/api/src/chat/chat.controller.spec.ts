@@ -42,12 +42,8 @@ describe('ChatController', () => {
     replayRealtimeEvents: vi.fn(),
     sendMessage: vi.fn(),
   };
-  const realtimeTicketService = {
-    issueTicketFromAccessToken: vi.fn(),
-  };
   const rateLimiter = {
     consumeMessageSend: vi.fn(),
-    consumeRealtimeTicket: vi.fn(),
   };
   const metrics = {
     recordRateLimitRejection: vi.fn(),
@@ -56,7 +52,6 @@ describe('ChatController', () => {
 
   const controller = new ChatController(
     chatService as never,
-    realtimeTicketService as never,
     rateLimiter as never,
     metrics as never,
   );
@@ -74,11 +69,6 @@ describe('ChatController', () => {
       allowed: true,
       retryAfterSeconds: 0,
       scope: 'chat:message:user',
-    });
-    rateLimiter.consumeRealtimeTicket.mockReturnValue({
-      allowed: true,
-      retryAfterSeconds: 0,
-      scope: 'chat:ticket:user',
     });
   });
 
@@ -342,58 +332,5 @@ describe('ChatController', () => {
     expect(response.code).toBe('INVALID_QUERY');
     expect(response.fieldErrors?.limit).toEqual(expect.arrayContaining([expect.any(String)]));
     expect(chatService.replayRealtimeEvents).not.toHaveBeenCalled();
-  });
-
-  it('realtime ticket endpoint는 bearer access token으로 60초 ticket을 발급한다', async () => {
-    realtimeTicketService.issueTicketFromAccessToken.mockResolvedValueOnce({
-      ticket: 'ticket-1',
-      scope: 'chat:realtime',
-      expiresAt: '2026-02-10T03:01:00.000Z',
-    });
-
-    await expect(
-      controller.issueRealtimeTicket(authUser, 'Bearer access-token-1', '203.0.113.20'),
-    ).resolves.toEqual({
-      ticket: 'ticket-1',
-      scope: 'chat:realtime',
-      expiresAt: '2026-02-10T03:01:00.000Z',
-    });
-
-    expect(rateLimiter.consumeRealtimeTicket).toHaveBeenCalledWith({
-      userId: 'user-1',
-      ip: '203.0.113.20',
-    });
-    expect(realtimeTicketService.issueTicketFromAccessToken).toHaveBeenCalledWith('access-token-1');
-  });
-
-  it('realtime ticket 발급 실패는 unauthenticated로 거절한다', async () => {
-    realtimeTicketService.issueTicketFromAccessToken.mockResolvedValueOnce(null);
-
-    await expect(
-      controller.issueRealtimeTicket(authUser, undefined, 'unknown'),
-    ).rejects.toMatchObject({
-      response: { code: 'UNAUTHENTICATED' },
-    });
-  });
-
-  it('realtime ticket rate limit 초과 시 새 ticket을 발급하지 않는다', async () => {
-    rateLimiter.consumeRealtimeTicket.mockReturnValueOnce({
-      allowed: false,
-      retryAfterSeconds: 30,
-      scope: 'chat:ticket:user',
-    });
-
-    await expect(
-      controller.issueRealtimeTicket(authUser, 'Bearer access-token-1', 'unknown'),
-    ).rejects.toMatchObject({
-      response: {
-        code: 'CHAT_REALTIME_RATE_LIMITED',
-        retryAfterSeconds: 30,
-        scope: 'chat:ticket:user',
-      },
-    });
-
-    expect(metrics.recordRateLimitRejection).toHaveBeenCalledWith('chat:ticket:user');
-    expect(realtimeTicketService.issueTicketFromAccessToken).not.toHaveBeenCalled();
   });
 });

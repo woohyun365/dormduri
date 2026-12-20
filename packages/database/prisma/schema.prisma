@@ -917,6 +917,7 @@ model UserAccount {
   recoveryEmail            UserRecoveryEmail?
   accountChangeEvents      AccountChangeEvent[]
   authSessions             AuthSession[]
+  authRealtimeTickets      AuthRealtimeTicket[]
   displayIdentity          UserDisplayIdentity?
   academicIdentity         UserAcademicIdentity?
   academicChangeAllowance  UserAcademicIdentityChangeAllowance?
@@ -2315,11 +2316,30 @@ model AuthSession {
   createdAt                      DateTime              @default(now()) @db.Timestamptz(3)
   updatedAt                      DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
   user                           UserAccount           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  realtimeTickets                AuthRealtimeTicket[]
 
   @@index([userId])
   @@index([userId, revokedAt, expiresAt])
   @@index([expiresAt])
   @@index([revokedAt])
+}
+
+// One-time realtime connection ticket (D-RT3 of the realtime platform plan): the ticket route writes one row bound to
+// the signed-in session, and the socket handshake on any API instance deletes it once before it expires. Only the
+// sha256 hash of the ticket is stored; the raw access token is never stored. Expired rows that were never used go with
+// the auth retention sweep (DR-R12), and the rows of a session or account go with it.
+model AuthRealtimeTicket {
+  ticketHash String      @id
+  sessionId  String
+  userId     String
+  expiresAt  DateTime    @db.Timestamptz(3)
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
+  session    AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user       UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([sessionId])
+  @@index([userId])
 }
 
 model AuthSecurityEvent {

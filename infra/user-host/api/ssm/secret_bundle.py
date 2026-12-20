@@ -3,9 +3,9 @@
   install <contract> <releases dir> <release id>   표준 입력의 묶음 JSON을 release 디렉터리에 key별 파일로 쓴다
   verify <contract> <bundle dir>                   기존 Node 검사(infra/user-host/api/verify-api-secret-bundle.sh)와 같은 판정
   extract <contract> <key> <file>                  표준 입력의 JSON object에서 key 하나만 있는지 보고 그 값을 0400 파일로 쓴다
-  observability <contract> <dir>                   표준 입력의 관측 묶음을 OBSERVABILITY_FILES의 파일과 수신 gateway 접근
-                                                   include(GATEWAY_FILES)로 쓴다(그 파일을 읽는 container UID 소유 0400,
-                                                   compose 조각의 관측 secret mount와 같은 이름)
+  observability <contract> <dir>                   표준 입력의 관측 묶음을 OBSERVABILITY_FILES·OPTIONAL_OBSERVABILITY_FILES의 파일과
+                                                   수신 gateway 접근 include(GATEWAY_FILES)로 쓴다(그 파일을 읽는 container UID 소유
+                                                   0400, compose 조각의 관측 secret mount와 같은 이름)
 
 판정 규칙은 secret-mount contract(apps/api/docker/secret-mount.contract.json)가 소유한다: 파일 이름 = requiredFiles 모두와
 optionalFiles 가운데 묶음에 있는 것(없으면 빈 목록, 그 밖의 이름은 거부), 일반 파일(symlink 아님), 크기 1..maximumFileBytes, mode는 allowedFileModes, 빈 값 아님. 설치 모양은 파일 0400, 디렉터리
@@ -29,6 +29,16 @@ class BundleError(Exception):
 OBSERVABILITY_FILES = {
     "GRAFANA_ADMIN_PASSWORD": ("grafana-admin-password", 472, 0),
     "SLACK_ALERT_WEBHOOK_URL": ("slack-webhook-url", 65534, 65534),
+}
+
+# 관측 묶음의 선택 key → (파일 이름, 소유 UID, GID). 파일은 늘 쓰고, key가 없으면 OBSERVABILITY_FALLBACKS의 key 값을 쓴다. 백오피스
+# 운영 처리 요청 경보의 webhook(Alertmanager slack-operations receiver)이 없으면 장애·보안 webhook을 써 운영 경보가 장애 channel로
+# 간다(Owner 2026-12-20).
+OPTIONAL_OBSERVABILITY_FILES = {
+    "SLACK_OPERATIONS_WEBHOOK_URL": ("slack-operations-webhook-url", 65534, 65534),
+}
+OBSERVABILITY_FALLBACKS = {
+    "SLACK_OPERATIONS_WEBHOOK_URL": "SLACK_ALERT_WEBHOOK_URL",
 }
 
 # 관측 수신 gateway(obs-gateway, nginx 101:101)의 접근 include(backoffice-foundation D-BF15). 관측 묶음의 선택 key 둘
@@ -185,12 +195,15 @@ def gateway_access(bundle):
 
 def observability(contract, directory):
     bundle = read_object()
-    if sorted(key for key in bundle if key not in GATEWAY_KEYS) != sorted(OBSERVABILITY_FILES):
+    optional = set(GATEWAY_KEYS) | set(OPTIONAL_OBSERVABILITY_FILES)
+    if sorted(key for key in bundle if key not in optional) != sorted(OBSERVABILITY_FILES):
         raise BundleError("secret bundle keys differ from the observability keys")
     files = {key: encoded_value(contract, bundle[key]) for key in OBSERVABILITY_FILES}
+    for key in OPTIONAL_OBSERVABILITY_FILES:
+        files[key] = encoded_value(contract, bundle[key] if key in bundle else bundle[OBSERVABILITY_FALLBACKS[key]])
     access = gateway_access(bundle).encode("utf-8")
     root = os.geteuid() == 0
-    for key, (name, uid, gid) in OBSERVABILITY_FILES.items():
+    for key, (name, uid, gid) in {**OBSERVABILITY_FILES, **OPTIONAL_OBSERVABILITY_FILES}.items():
         write_file(os.path.join(directory, name), files[key], (uid, gid) if root else None)
     for name, uid, gid in GATEWAY_FILES.values():
         write_file(os.path.join(directory, name), access, (uid, gid) if root else None)

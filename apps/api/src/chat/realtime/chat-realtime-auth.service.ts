@@ -1,22 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  RealtimeConnectionUser,
-  RealtimeTicketConsumerPort,
-} from '../../realtime/connection/realtime-ticket-consumer.port.js';
+import type { RealtimeConnectionUser } from '../../realtime/connection/realtime-ticket-consumer.port.js';
 import { ChatSubscriptionQueryService } from '../queries/chat-subscription-query.service.js';
-import { ChatRealtimeTicketService } from './chat-realtime-ticket.service.js';
 
+/** Chat thread subscription admission; the connection ticket is consumed by the auth-bound platform port. */
 @Injectable()
-/** Binds the platform ticket consumer port to the current chat ticket service (RT2 moves it to auth). */
-export class ChatRealtimeAuthService implements RealtimeTicketConsumerPort {
-  constructor(
-    private readonly ticketService: ChatRealtimeTicketService,
-    private readonly subscriptionQueryService: ChatSubscriptionQueryService,
-  ) {}
-
-  consumeTicket(ticket: string | null | undefined) {
-    return this.ticketService.consumeTicket(ticket);
-  }
+export class ChatRealtimeAuthService {
+  constructor(private readonly subscriptionQueryService: ChatSubscriptionQueryService) {}
 
   async canSubscribeThread(authUser: RealtimeConnectionUser, threadId: string): Promise<boolean> {
     try {

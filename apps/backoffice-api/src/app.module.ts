@@ -4,6 +4,7 @@ import { AdminIdentityModule } from './admin-identity/admin-identity.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { HealthController } from './health/health.controller.js';
 import { LegalModule } from './legal/legal.module.js';
+import { OperationsModule } from './operations/operations.module.js';
 import {
   MetricsController,
   MetricsTokenGuard,
@@ -21,6 +22,7 @@ export class BackofficeAppModule {
         AdminIdentityModule,
         AccessControlModule,
         LegalModule,
+        OperationsModule,
       ],
       controllers: [HealthController, MetricsController],
       providers: [MetricsTokenGuard],

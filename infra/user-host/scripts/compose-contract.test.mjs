@@ -727,8 +727,8 @@ test('the observability secret files are owned by the UID of the one container t
     ),
   );
   assert.deepEqual(owners, readers);
-  // 관측 secret 셋과 수신 gateway 접근 include(backoffice-foundation D-BF15).
-  assert.equal(Object.keys(readers).length, 4);
+  // 관측 secret 넷과 수신 gateway 접근 include(backoffice-foundation D-BF15).
+  assert.equal(Object.keys(readers).length, 5);
   for (const file of Object.keys(readers))
     assert.match(
       script,
