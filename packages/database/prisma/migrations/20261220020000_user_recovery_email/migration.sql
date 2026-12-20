@@ -28,5 +28,11 @@ CREATE TABLE "UserRecoveryEmail" (
 -- CreateIndex
 CREATE UNIQUE INDEX "UserRecoveryEmail_emailNormalized_key" ON "UserRecoveryEmail"("emailNormalized");
 
+-- CreateIndex
+CREATE INDEX "UserRecoveryEmail_consentPrivacyPolicyVersionId_idx" ON "UserRecoveryEmail"("consentPrivacyPolicyVersionId");
+
 -- AddForeignKey
 ALTER TABLE "UserRecoveryEmail" ADD CONSTRAINT "UserRecoveryEmail_userId_fkey" FOREIGN KEY ("userId") REFERENCES "UserAccount"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey: the consent proof names a published privacy policy version, which is never deleted (legal-basis LB-R6).
+ALTER TABLE "UserRecoveryEmail" ADD CONSTRAINT "UserRecoveryEmail_consentPrivacyPolicyVersionId_fkey" FOREIGN KEY ("consentPrivacyPolicyVersionId") REFERENCES "LegalDocumentVersion"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;

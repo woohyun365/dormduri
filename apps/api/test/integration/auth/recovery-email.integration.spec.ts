@@ -243,6 +243,65 @@ describe('Recovery email and find-email HTTP boundary', () => {
     });
   });
 
+  describe('network limits (AU-R162) and the same find-email limit (AU-R160)', () => {
+    it('answers the sixth member code request from one network in ten minutes with 429', async () => {
+      const signedIn = await member('recovery-network-code@kangwon.ac.kr');
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        await requestCode(signedIn.accessToken, {
+          email: `network-code-${attempt}@example.com`,
+          consent: true,
+        }).expect(200, { success: true });
+      }
+
+      const limited = await requestCode(signedIn.accessToken, {
+        email: 'network-code-6@example.com',
+        consent: true,
+      }).expect(429);
+
+      expect(limited.body).not.toMatchObject({ code: 'AUTH_CODE_REQUEST_THROTTLED' });
+      expect(await addressRecords('network-code-6@example.com')).toEqual({
+        codes: 0,
+        requestLogs: 0,
+      });
+    });
+
+    it('answers the sixth save in a minute from one network with 429', async () => {
+      const signedIn = await member('recovery-network-save@kangwon.ac.kr');
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        await save(signedIn.accessToken, 'network-save@example.com', '000000').expect(200);
+      }
+
+      await save(signedIn.accessToken, 'network-save@example.com', '000000').expect(429);
+    });
+
+    it('answers the sixth find-email check in a minute from one network with 429', async () => {
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        await findVerify('network-find@example.com', '000000').expect(200);
+      }
+
+      await findVerify('network-find@example.com', '000000').expect(429);
+    });
+
+    it('limits find-email code requests for a registered and an unregistered address alike', async () => {
+      const signedIn = await member('find-limit-owner@kangwon.ac.kr');
+      const registeredEmail = 'find-limit-backup@example.com';
+      await register(signedIn.accessToken, registeredEmail);
+      const unregisteredEmail = 'find-limit-nobody@example.com';
+
+      const answers: { code: unknown; keys: string[] }[] = [];
+      for (const email of [registeredEmail, unregisteredEmail]) {
+        await findCode(email).expect(200, { success: true });
+        const limited = await findCode(email).expect(429);
+        const body = limited.body as Record<string, unknown>;
+        answers.push({ code: body.code, keys: Object.keys(body).sort() });
+      }
+
+      expect(answers[0]).toEqual({ code: 'AUTH_CODE_REQUEST_THROTTLED', keys: answers[0].keys });
+      expect(answers[1]).toEqual(answers[0]);
+      expect(await addressRecords(unregisteredEmail)).toEqual({ codes: 0, requestLogs: 1 });
+    });
+  });
+
   describe('deleting', () => {
     it('reads NONE afterwards and leaves no find-email code to that address', async () => {
       const signedIn = await member('recovery-delete@kangwon.ac.kr');

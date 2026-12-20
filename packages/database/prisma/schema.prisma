@@ -954,16 +954,19 @@ model UserPasswordCredential {
 // data-retention.md DR-R25). It is a contact for recovery, not a sign-in method. One address belongs to one account;
 // the row goes when the member deletes it or withdraws.
 model UserRecoveryEmail {
-  userId                        String      @id
+  userId                        String                @id
   email                         String
-  emailNormalized               String      @unique
-  verifiedAt                    DateTime    @db.Timestamptz(3)
-  consentedAt                   DateTime    @db.Timestamptz(3)
+  emailNormalized               String                @unique
+  verifiedAt                    DateTime              @db.Timestamptz(3)
+  consentedAt                   DateTime              @db.Timestamptz(3)
   // The privacy policy version in effect at consent (LegalDocumentVersion id); null when none was in effect.
   consentPrivacyPolicyVersionId String?
-  createdAt                     DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt                     DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
-  user                          UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt                     DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt                     DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
+  user                          UserAccount           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentPrivacyPolicyVersion   LegalDocumentVersion? @relation(fields: [consentPrivacyPolicyVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([consentPrivacyPolicyVersionId])
 }
 
 model UserProfileBasics {
@@ -1438,6 +1441,7 @@ model LegalDocumentVersion {
   drafts               LegalDocumentDraft[]
   withdrawalRequests   AdminApprovalRequest[]  @relation("AdminApprovalRequestTargetLegalVersion")
   revisionNotice       LegalRevisionNotice?
+  recoveryEmails       UserRecoveryEmail[]
 
   @@unique([kind, version])
   @@index([kind, effectiveDate])
