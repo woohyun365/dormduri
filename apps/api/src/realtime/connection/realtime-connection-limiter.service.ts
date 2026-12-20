@@ -8,7 +8,18 @@ import {
 } from '../transport/realtime-request-ip.js';
 
 export type RealtimeConnectionRateLimitScope =
-  'realtime:connect:ip' | 'realtime:connect:user' | 'realtime:connect:concurrent-user';
+  | 'realtime:ticket:user'
+  | 'realtime:ticket:ip'
+  | 'realtime:connect:ip'
+  | 'realtime:connect:user'
+  | 'realtime:connect:concurrent-user';
+
+type RateLimitSpec = {
+  key: string;
+  limit: number;
+  windowMs: number;
+  scope: RealtimeConnectionRateLimitScope;
+};
 
 export type RealtimeConnectionRateLimitResult = {
   allowed: boolean;
@@ -23,7 +34,10 @@ type Bucket = {
 
 const DEFAULT_RETRY_AFTER_SECONDS = 1;
 
-/** Instance-local connection rate limits and per-user concurrent socket counts (all namespaces). */
+/**
+ * Instance-local ticket and connection rate limits and per-user concurrent socket counts (all namespaces). The ticket
+ * route keys its IP limit on the HTTP trust address (`req.ip`); the socket handshake keys on the realtime trust.
+ */
 @Injectable()
 export class RealtimeConnectionLimiterService {
   private readonly buckets = new Map<string, Bucket>();
@@ -47,6 +61,24 @@ export class RealtimeConnectionLimiterService {
 
   resolveRequestIp(source: RealtimeRequestPeer | undefined): string {
     return resolveRealtimeRequestIp(source, this.settings.proxyProfile);
+  }
+
+  /** Both ticket limits pass or neither counts: a refused request does not spend the other budget. */
+  consumeTicket(input: { userId: string; ip: string }): RealtimeConnectionRateLimitResult {
+    return this.consumeAll([
+      {
+        key: `ticket:user:${input.userId}`,
+        limit: this.settings.ticketUserLimit,
+        windowMs: this.settings.ticketUserWindowMs,
+        scope: 'realtime:ticket:user',
+      },
+      {
+        key: `ticket:ip:${input.ip}`,
+        limit: this.settings.ticketIpLimit,
+        windowMs: this.settings.ticketIpWindowMs,
+        scope: 'realtime:ticket:ip',
+      },
+    ]);
   }
 
   consumeConnectIp(input: { ip: string }): RealtimeConnectionRateLimitResult {
@@ -99,31 +131,38 @@ export class RealtimeConnectionLimiterService {
     return this.userSocketCounts.get(userId) ?? 0;
   }
 
-  private consume(spec: {
-    key: string;
-    limit: number;
-    windowMs: number;
-    scope: RealtimeConnectionRateLimitScope;
-  }): RealtimeConnectionRateLimitResult {
-    const nowMs = this.clock();
-    const current = this.buckets.get(spec.key);
-    const bucket =
-      !current || nowMs - current.windowStartMs >= spec.windowMs
-        ? { windowStartMs: nowMs, count: 0 }
-        : current;
+  private consume(spec: RateLimitSpec): RealtimeConnectionRateLimitResult {
+    return this.consumeAll([spec]);
+  }
 
-    if (bucket.count >= spec.limit) {
+  private consumeAll(
+    specs: readonly [RateLimitSpec, ...RateLimitSpec[]],
+  ): RealtimeConnectionRateLimitResult {
+    const nowMs = this.clock();
+    const snapshots = specs.map((spec) => {
+      const current = this.buckets.get(spec.key);
+      const bucket =
+        !current || nowMs - current.windowStartMs >= spec.windowMs
+          ? { windowStartMs: nowMs, count: 0 }
+          : current;
+      return { spec, bucket };
+    });
+
+    const denied = snapshots.find(({ spec, bucket }) => bucket.count >= spec.limit);
+    if (denied) {
       return {
         allowed: false,
         retryAfterSeconds: Math.max(
           DEFAULT_RETRY_AFTER_SECONDS,
-          Math.ceil((bucket.windowStartMs + spec.windowMs - nowMs) / 1_000),
+          Math.ceil((denied.bucket.windowStartMs + denied.spec.windowMs - nowMs) / 1_000),
         ),
-        scope: spec.scope,
+        scope: denied.spec.scope,
       };
     }
 
-    this.buckets.set(spec.key, { windowStartMs: bucket.windowStartMs, count: bucket.count + 1 });
-    return { allowed: true, retryAfterSeconds: 0, scope: spec.scope };
+    for (const { spec, bucket } of snapshots) {
+      this.buckets.set(spec.key, { windowStartMs: bucket.windowStartMs, count: bucket.count + 1 });
+    }
+    return { allowed: true, retryAfterSeconds: 0, scope: specs[0].scope };
   }
 }

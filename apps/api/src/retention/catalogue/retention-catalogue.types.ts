@@ -96,7 +96,8 @@ export type RetentionTaskName =
   | 'auth-verification-request-log'
   | 'auth-login-attempt'
   | 'auth-security-event'
-  | 'auth-verification-mail';
+  | 'auth-verification-mail'
+  | 'auth-realtime-ticket';
 
 /** Work issues of the disposal code that does not exist yet. */
 export type RetentionWorkIssue = 1219 | 1220;

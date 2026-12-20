@@ -12,9 +12,11 @@ import { RevokeUserSessionsCommand } from '../sessions/revoke-user-sessions.comm
 import { AuthVerificationService } from '../verification/auth-verification.service.js';
 import { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.service.js';
 import { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
+import { REALTIME_TICKET_CONSUMER_PORT } from '../../realtime/connection/realtime-ticket-consumer.port.js';
 
 // RevokeUserSessionsCommand is the user API command the back office user operations call to end every
-// session of one member.
+// session of one member. A module that registers a realtime namespace imports AuthModule for the ticket
+// consumer port its gateway injects (D-RT3).
 export const AUTH_EXPORTS = [
   AuthService,
   AuthActorContextResolver,
@@ -22,6 +24,7 @@ export const AUTH_EXPORTS = [
   AuthAddressRecordEraser,
   AuthenticatedUserGuard,
   RevokeUserSessionsCommand,
+  REALTIME_TICKET_CONSUMER_PORT,
 ];
 
 // Auth capabilities that account-lifecycle registration composes in one signup transaction. Outside the

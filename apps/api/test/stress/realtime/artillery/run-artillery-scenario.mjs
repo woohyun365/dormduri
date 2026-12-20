@@ -164,7 +164,7 @@ async function prepareRealtimeSmokeEnvironment({ artifactPath, csvPath, targetUr
 }
 
 async function issueRealtimeTicket({ actor, targetUrl }) {
-  const response = await fetch(`${targetUrl.href.replace(/\/$/u, '')}/api/chat/realtime/tickets`, {
+  const response = await fetch(`${targetUrl.href.replace(/\/$/u, '')}/api/realtime/tickets`, {
     method: 'POST',
     headers: {
       Accept: 'application/json',

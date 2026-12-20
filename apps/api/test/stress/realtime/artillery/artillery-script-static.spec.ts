@@ -67,7 +67,7 @@ describe('Artillery realtime stress scripts static contract', () => {
     expect(source).toContain('STRESS_REALTIME_TICKET');
     expect(source).toContain('STRESS_REALTIME_THREAD_ID');
     expect(source).toContain('STRESS_REALTIME_SOCKET_URL');
-    expect(source).toContain('/api/chat/realtime/tickets');
+    expect(source).toContain('/api/realtime/tickets');
     expect(source).toContain('Only the smoke realtime scenario is executable by this runner');
     expect(source).toContain('STRESS_ALLOW_PRODUCTION');
     expect(source).toContain('STRESS_ALLOWED_HOSTS');

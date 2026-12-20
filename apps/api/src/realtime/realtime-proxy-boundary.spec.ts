@@ -23,9 +23,9 @@ import { ChatRealtimeAuthService } from '../chat/realtime/chat-realtime-auth.ser
 import { ChatRealtimePublisher } from '../chat/realtime/chat-realtime-publisher.js';
 import { ChatRealtimeRateLimiterService } from '../chat/realtime/chat-realtime-rate-limiter.service.js';
 import { ChatRealtimeMetricsService } from '../chat/realtime/chat-realtime.metrics.js';
-import { ChatRealtimeTicketService } from '../chat/realtime/chat-realtime-ticket.service.js';
 import { createHttpAdapter } from '../platform/http/http-adapter.js';
 import { RealtimeConnectionLimiterService } from './connection/realtime-connection-limiter.service.js';
+import { REALTIME_TICKET_CONSUMER_PORT } from './connection/realtime-ticket-consumer.port.js';
 import { registerRealtimeNamespace } from './namespaces/register-realtime-namespace.js';
 import { RealtimeMetricsService } from './observability/realtime.metrics.js';
 import realtimePlatformConfig from './realtime-platform.config.js';
@@ -60,8 +60,6 @@ async function initialize(overrides: Record<string, string | undefined> = {}) {
     HTTP_TRUST_PROXY_HOPS: '0',
     HTTP_TRUST_PROXY_CIDRS: '127.0.0.1',
     REALTIME_ALLOWED_ORIGINS: origin,
-    CHAT_REALTIME_TICKET_IP_LIMIT: '1',
-    CHAT_REALTIME_TICKET_USER_LIMIT: '100',
     REALTIME_WS_CONNECT_IP_LIMIT: '1',
     METRICS_ENABLED: 'true',
     ...overrides,
@@ -82,24 +80,21 @@ async function initialize(overrides: Record<string, string | undefined> = {}) {
       ...registerRealtimeNamespace({
         namespace: CHAT_REALTIME_NAMESPACE,
         gateway: ChatRealtimeGateway,
-        ticketConsumer: ChatRealtimeAuthService,
       }),
       ChatRealtimeRateLimiterService,
       ChatRealtimeMetricsService,
       { provide: ChatService, useValue: {} },
       { provide: ChatThreadContextResolver, useValue: {} },
       {
-        provide: ChatRealtimeTicketService,
+        provide: REALTIME_TICKET_CONSUMER_PORT,
         useValue: {
-          issueTicketFromAccessToken: (token: string) => Promise.resolve({ ticket: token }),
+          consumeTicket: (token: string) =>
+            Promise.resolve(token ? { id: token, sessionId: token, accountKind: 'member' } : null),
         },
       },
       {
         provide: ChatRealtimeAuthService,
-        useValue: {
-          consumeTicket: (token: string) => Promise.resolve(token ? actor(token) : null),
-          canSubscribeThread: () => Promise.resolve(false),
-        },
+        useValue: { canSubscribeThread: () => Promise.resolve(false) },
       },
       { provide: ChatRealtimePublisher, useValue: { bindServer: vi.fn() } },
       {
@@ -293,7 +288,7 @@ describe('actual Nest realtime proxy initialization and transport boundaries', (
       const running = await initialize();
       const connect = websocket;
       const gatewayLimit = vi.spyOn(running.limiter, 'consumeConnectIp');
-      // Changing env after assembly must not alter only one transport or the HTTP ticket path.
+      // Changing env after assembly must not alter only one transport.
       vi.stubEnv('REALTIME_TRUST_PROXY', 'false');
       vi.stubEnv('REALTIME_ALLOWED_ORIGINS', 'https://evil.example');
       const first = await connect(running.url, '203.0.113.1');
@@ -301,14 +296,6 @@ describe('actual Nest realtime proxy initialization and transport boundaries', (
       expect(gatewayLimit).toHaveBeenCalledWith({ ip: '203.0.113.1' });
       expect((await connect(running.url, '203.0.113.1')).status).toBe(400);
       expect((await connect(running.url, '203.0.113.2')).packet).toContain('40/chat,');
-      const ticket = (ip: string, user: string) =>
-        request(running.url)
-          .post('/api/chat/realtime/tickets')
-          .auth(user, { type: 'bearer' })
-          .set('x-forwarded-for', ip);
-      expect((await ticket('203.0.113.1', 'u1')).status).toBe(201);
-      expect((await ticket('203.0.113.1', 'u2')).status).toBe(429);
-      expect((await ticket('203.0.113.2', 'u3')).status).toBe(201);
     },
   );
   it.each(['websocket'] as const)(

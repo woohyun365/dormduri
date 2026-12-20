@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { REALTIME_ERROR_EVENT } from '@repo/shared/realtime';
 import { registerRealtimeNamespace } from '../namespaces/register-realtime-namespace.js';
 import { RealtimeMetricsService } from '../observability/realtime.metrics.js';
-import { REALTIME_ERROR_EVENT_NAME } from '../realtime.constants.js';
 import type { RealtimeConnectionLimiterService } from './realtime-connection-limiter.service.js';
 import { RealtimeGatewayBase } from './realtime-gateway.base.js';
 import type { RealtimeTicketConsumerPort } from './realtime-ticket-consumer.port.js';
@@ -18,8 +18,8 @@ type TestSocket = {
   data: {
     authUser?: {
       id: string;
-      gender: 'M';
-      campus: 'CHUNCHEON';
+      sessionId: string;
+      accountKind: 'member' | 'synthetic';
     };
     registeredRealtimeUserId?: string;
   };
@@ -74,14 +74,28 @@ class TestGateway extends RealtimeGatewayBase {
   }
 }
 registerRealtimeNamespace({ namespace: '/test', gateway: TestGateway });
+class SyntheticAdmittingGateway extends RealtimeGatewayBase {
+  constructor(
+    connectionLimiter: RealtimeConnectionLimiterService,
+    metrics: RealtimeMetricsService,
+    ticketConsumer: RealtimeTicketConsumerPort,
+  ) {
+    super(connectionLimiter, metrics, ticketConsumer);
+  }
+}
+registerRealtimeNamespace({
+  namespace: '/test-synthetic',
+  gateway: SyntheticAdmittingGateway,
+  allowSyntheticAccount: true,
+});
 // The registry is keyed by the exact class, so a subclass outside the registration API has no label.
 class UnregisteredGateway extends TestGateway {}
 
 describe('RealtimeGatewayBase', () => {
   const authUser = {
     id: 'user-1',
-    gender: 'M' as const,
-    campus: 'CHUNCHEON' as const,
+    sessionId: 'session-1',
+    accountKind: 'member' as const,
   };
   const ticketConsumer = {
     consumeTicket: vi.fn(),
@@ -236,10 +250,18 @@ describe('RealtimeGatewayBase', () => {
         gateway.handleDisconnect(a as never);
         const duringDisconnect = metrics.snapshot();
         release();
-        expect(await settled).toBe(outcome === 'reject' ? error : null);
+        // A failed ticket consumption refuses the socket (the hook is not awaited by Nest); a failed join propagates.
+        expect(await settled).toBe(outcome === 'reject' && point === 'join' ? error : null);
+        if (outcome === 'reject' && point === 'auth') {
+          expect(metrics.snapshot().authFailures).toEqual({ ticket_unavailable: 1 });
+          expect(a.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT, {
+            code: 'REALTIME_UNAUTHENTICATED',
+          });
+          expect(a.disconnect).toHaveBeenCalledWith(true);
+        }
         if (outcome === 'invalid') {
           expect(metrics.snapshot().authFailures).toEqual({ ticket_invalid: 1 });
-          expect(a.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, {
+          expect(a.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT, {
             code: 'REALTIME_UNAUTHENTICATED',
           });
           expect(a.disconnect).toHaveBeenCalledWith(true);
@@ -341,7 +363,7 @@ describe('RealtimeGatewayBase', () => {
     await gateway.handleConnection(socket as never);
 
     expect(ticketConsumer.consumeTicket).not.toHaveBeenCalled();
-    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, {
+    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT, {
       code: 'REALTIME_RATE_LIMITED',
       retryAfterSeconds: 12,
     });
@@ -365,7 +387,7 @@ describe('RealtimeGatewayBase', () => {
 
     expect(connectionLimiter.consumeConnectUser).toHaveBeenCalledWith({ userId: 'user-1' });
     expect(connectionLimiter.tryRegisterUserSocket).not.toHaveBeenCalled();
-    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, {
+    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT, {
       code: 'REALTIME_RATE_LIMITED',
       retryAfterSeconds: 8,
     });
@@ -379,7 +401,7 @@ describe('RealtimeGatewayBase', () => {
 
     await gateway.handleConnection(socket as never);
 
-    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, {
+    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT, {
       code: 'REALTIME_UNAUTHENTICATED',
     });
     expect(socket.disconnect).toHaveBeenCalledWith(true);
@@ -395,7 +417,7 @@ describe('RealtimeGatewayBase', () => {
     await gateway.handleConnection(socket as never);
 
     expect(ticketConsumer.consumeTicket).toHaveBeenCalledWith(null);
-    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, {
+    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT, {
       code: 'REALTIME_UNAUTHENTICATED',
     });
     expect(socket.disconnect).toHaveBeenCalledWith(true);
@@ -456,10 +478,68 @@ describe('RealtimeGatewayBase', () => {
         'gateway is not registered with registerRealtimeNamespace',
       );
 
-      expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT_NAME, expect.any(Object));
+      expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT, expect.any(Object));
       expect(socket.disconnect).toHaveBeenCalledWith(true);
       expect(socket.join).not.toHaveBeenCalled();
       expect(socket.data.authUser).toBeUndefined();
     },
   );
+
+  it('a namespace registered without the synthetic opt-in refuses a synthetic account after the ticket is consumed', async () => {
+    const bridge = { setGauge: vi.fn(), incrementCounter: vi.fn(), observeHistogram: vi.fn() };
+    metrics = new RealtimeMetricsService(bridge);
+    gateway = new TestGateway(connectionLimiter as never, metrics, ticketConsumer);
+    ticketConsumer.consumeTicket.mockResolvedValueOnce({ ...authUser, accountKind: 'synthetic' });
+    const socket = createSocket('ticket-1');
+
+    await gateway.handleConnection(socket as never);
+
+    expect(ticketConsumer.consumeTicket).toHaveBeenCalledExactlyOnceWith('ticket-1');
+    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT, {
+      code: 'REALTIME_UNAUTHENTICATED',
+    });
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+    expect(socket.join).not.toHaveBeenCalled();
+    expect(socket.data.authUser).toBeUndefined();
+    expect(connectionLimiter.consumeConnectUser).not.toHaveBeenCalled();
+    expect(connectionLimiter.tryRegisterUserSocket).not.toHaveBeenCalled();
+    expect(metrics.snapshot()).toMatchObject({ connectedSockets: 0, totalConnections: 0 });
+    expect(bridge.incrementCounter.mock.calls).toEqual([
+      [
+        {
+          name: 'api_realtime_rejections_total',
+          labels: { namespace: '/test', reason: 'synthetic_account', scope: 'auth' },
+        },
+      ],
+    ]);
+  });
+
+  it('a namespace registered with the synthetic opt-in admits a synthetic account like a member', async () => {
+    const admitting = new SyntheticAdmittingGateway(
+      connectionLimiter as never,
+      metrics,
+      ticketConsumer,
+    );
+    const syntheticUser = { ...authUser, id: 'synthetic-1', accountKind: 'synthetic' as const };
+    ticketConsumer.consumeTicket.mockResolvedValueOnce(syntheticUser);
+    const socket = createSocket('ticket-1');
+
+    await admitting.handleConnection(socket as never);
+
+    expect(socket.emit).not.toHaveBeenCalled();
+    expect(socket.disconnect).not.toHaveBeenCalled();
+    expect(socket.join).toHaveBeenCalledWith('user:synthetic-1');
+    expect(socket.data.authUser).toBe(syntheticUser);
+    expect(metrics.snapshot()).toMatchObject({ connectedSockets: 1, totalConnections: 1 });
+  });
+
+  it('a member account connects to a namespace without the synthetic opt-in', async () => {
+    ticketConsumer.consumeTicket.mockResolvedValueOnce(authUser);
+    const socket = createSocket('ticket-1');
+
+    await gateway.handleConnection(socket as never);
+
+    expect(socket.disconnect).not.toHaveBeenCalled();
+    expect(socket.data.authUser).toBe(authUser);
+  });
 });

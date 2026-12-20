@@ -6,6 +6,10 @@ import { compileTrustedProxyPeers } from '../platform/http/trusted-proxy-peer.js
 export const REALTIME_ALLOWED_ORIGINS_ENV = 'REALTIME_ALLOWED_ORIGINS';
 export const REALTIME_TRUST_PROXY_ENV = 'REALTIME_TRUST_PROXY';
 
+export const DEFAULT_REALTIME_TICKET_USER_LIMIT = 10;
+export const DEFAULT_REALTIME_TICKET_USER_WINDOW_SECONDS = 60;
+export const DEFAULT_REALTIME_TICKET_IP_LIMIT = 60;
+export const DEFAULT_REALTIME_TICKET_IP_WINDOW_SECONDS = 60;
 export const DEFAULT_REALTIME_WS_CONNECT_IP_LIMIT = 30;
 export const DEFAULT_REALTIME_WS_CONNECT_IP_WINDOW_SECONDS = 60;
 export const DEFAULT_REALTIME_WS_CONNECT_USER_LIMIT = 10;
@@ -60,6 +64,34 @@ export function createRealtimePlatformSettings(env: NodeJS.ProcessEnv = process.
   return Object.freeze({
     allowedOrigins: origins === false ? false : Object.freeze(origins),
     proxyProfile: readRealtimeProxyProfile(env),
+    ticketUserLimit: readNumberEnv(
+      env,
+      'REALTIME_TICKET_USER_LIMIT',
+      DEFAULT_REALTIME_TICKET_USER_LIMIT,
+      { min: 1 },
+    ),
+    ticketUserWindowMs:
+      readNumberEnv(
+        env,
+        'REALTIME_TICKET_USER_WINDOW_SECONDS',
+        DEFAULT_REALTIME_TICKET_USER_WINDOW_SECONDS,
+        { min: 1 },
+      ) * 1_000,
+    ticketIpLimit: readNumberEnv(
+      env,
+      'REALTIME_TICKET_IP_LIMIT',
+      DEFAULT_REALTIME_TICKET_IP_LIMIT,
+      {
+        min: 1,
+      },
+    ),
+    ticketIpWindowMs:
+      readNumberEnv(
+        env,
+        'REALTIME_TICKET_IP_WINDOW_SECONDS',
+        DEFAULT_REALTIME_TICKET_IP_WINDOW_SECONDS,
+        { min: 1 },
+      ) * 1_000,
     wsConnectIpLimit: readNumberEnv(
       env,
       'REALTIME_WS_CONNECT_IP_LIMIT',
