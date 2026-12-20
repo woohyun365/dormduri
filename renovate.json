@@ -23,7 +23,9 @@
   ],
   "baseBranchPatterns": ["dev"],
   "useBaseBranchConfig": "merge",
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "automerge": false,
   "automergeType": "pr",
   "automergeStrategy": "squash",
@@ -178,7 +180,13 @@
       "description": "Group compatible API persistence minor/patch updates.",
       "matchManagers": ["npm"],
       "matchUpdateTypes": ["minor", "patch"],
-      "matchPackageNames": ["@prisma/adapter-pg", "@prisma/client", "@types/pg", "pg", "prisma"],
+      "matchPackageNames": [
+        "@prisma/adapter-pg",
+        "@prisma/client",
+        "@types/pg",
+        "pg",
+        "prisma"
+      ],
       "groupName": "api-persistence",
       "groupSlug": "api-persistence"
     },
