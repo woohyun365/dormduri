@@ -36,6 +36,7 @@ import {
 import { AccountDeletionController } from '../../../src/account-lifecycle/account-deletion/account-deletion.controller.js';
 import { RegistrationController } from '../../../src/account-lifecycle/registration/registration.controller.js';
 import { CurrentUserController } from '../../../src/profiles/current-user/current-user.controller.js';
+import { CurrentUserNicknameCheckController } from '../../../src/profiles/current-user/current-user-nickname-check.controller.js';
 
 export type AccessMode = 'public' | 'optional' | 'protected';
 
@@ -210,6 +211,14 @@ export const expectedRoutes: ExpectedRoute[] = [
     handler: 'dismissCurrentUserOnboardingNotice',
     method: RequestMethod.PATCH,
     path: 'api/users/me/onboarding',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
+  },
+  {
+    controller: CurrentUserNicknameCheckController,
+    handler: 'checkCurrentUserNickname',
+    method: RequestMethod.POST,
+    path: 'api/users/me/nickname/check',
     access: 'protected',
     capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
   },

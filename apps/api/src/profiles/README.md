@@ -12,6 +12,9 @@ nothing from profiles and read its public contracts through `members`; the accou
 - `CurrentUserController`: `GET`·`PATCH /api/users/me`, `PATCH /api/users/me/onboarding` delegation. `CurrentUserService` is its thin
   controller-facing facade, not a cross-domain user data access point. Account deletion (`POST /api/users/me/delete`) is
   `account-lifecycle`.
+- `CurrentUserNicknameCheckController`: `POST /api/users/me/nickname/check`, the signed-in member's nickname check before a
+  save. `CurrentUserNicknameCheckQuery` spends the member's budget, then asks `DisplayIdentityNicknamePolicyService` in the
+  save order without the season lock and change cooldown; it saves and reserves nothing.
 - `CurrentUserViewModule` / `CurrentUserViewService`: the current authenticated user read model assembly (no mutation), re-exported to
   feature read models by `members/current-user/current-user-view*.ts`.
 - `DisplayIdentityModule`: the canonical nickname parse/moderation/current availability provider. Signup (`account-lifecycle`) and the
@@ -83,7 +86,9 @@ Architecture specs own cross-cutting fitness rules:
 - User-facing profile errors: `errors/`.
 - Roommate-search summary/search behavior: `apps/api/src/roommate-search`.
 - Season profile draft/write/registration completeness: `apps/api/src/season-participants`.
-- Current-user routes and facade: `current-user/current-user.controller.ts`, `current-user/current-user.service.ts`; read model:
+- Current-user routes and facade: `current-user/current-user.controller.ts`, `current-user/current-user.service.ts`; nickname
+  check: `current-user/current-user-nickname-check.controller.ts`, `current-user/current-user-nickname-check.query.ts`,
+  `current-user/current-user-nickname-check-admission.service.ts`; read model:
   `current-user/current-user-view.service.ts`, `current-user/current-user.query.ts`, `current-user/current-user.presenter.ts`.
 - Display nickname update: `identity/display/update-display-identity.command.ts`, `identity/display/display-identity.repository.ts`,
   `identity/display/display-identity-edit.policy.ts`, `identity/display/nickname-cooldown.policy.ts`; shared nickname invariant
