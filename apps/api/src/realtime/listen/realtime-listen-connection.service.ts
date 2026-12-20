@@ -41,9 +41,22 @@ export type RealtimeListenClientFactory = (config: ClientConfig) => RealtimeList
 export const REALTIME_LISTEN_APPLICATION_NAME_SUFFIX = '-listen';
 export const REALTIME_LISTEN_RECONNECT_BASE_DELAY_MS = 1_000;
 export const REALTIME_LISTEN_RECONNECT_MAX_DELAY_MS = 30_000;
+/**
+ * A LISTEN connection only reads, so a peer that went away without a FIN or RST (a failover, a dropped NAT entry)
+ * leaves it open and silent. A ping on this interval that does not answer within the timeout counts as a loss.
+ */
+export const REALTIME_LISTEN_PING_INTERVAL_MS = 30_000;
+export const REALTIME_LISTEN_PING_TIMEOUT_MS = 10_000;
 // A PostgreSQL channel is an identifier: at most 63 bytes. The quoted LISTEN takes no double quote.
 const CHANNEL_PATTERN = /^[A-Za-z0-9_.:#/@-]+$/u;
 const CHANNEL_MAX_BYTES = 63;
+
+export class RealtimeListenPingTimeoutError extends Error {
+  constructor() {
+    super('[RealtimeListen] ping timed out');
+    this.name = 'RealtimeListenPingTimeoutError';
+  }
+}
 
 interface Subscriber {
   readonly handlers: RealtimeListenHandlers;
@@ -65,10 +78,10 @@ function errorType(error: unknown) {
 }
 
 /**
- * The platform LISTEN connection of this instance (realtime platform plan D-RT4): one `pg.Client` on the runtime
+ * The platform LISTEN connection of this instance: one `pg.Client` on the runtime
  * role, outside the runtime pool. It routes each notification to the subscribers of its channel, and after an
  * `error` or `end` it reconnects with backoff, listens every channel again and calls `onReconnected`; the
- * connected gauge is 0 while it is down. It starts after the Prisma clients connect and stops before they disconnect.
+ * connected gauge is 0 while it is down. A periodic ping finds a connection whose peer went away silently. It starts after the Prisma clients connect and stops before they disconnect.
  */
 @Injectable()
 export class RealtimeListenConnectionService
@@ -83,6 +96,7 @@ export class RealtimeListenConnectionService
   private stopped = false;
   private attempt = 0;
   private reconnectTimer: NodeJS.Timeout | null = null;
+  private pingTimer: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(databaseConfig.KEY)
@@ -128,6 +142,7 @@ export class RealtimeListenConnectionService
     this.stopped = true;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
+    this.stopPing();
     const client = this.client;
     this.client = null;
     if (!client) return;
@@ -195,6 +210,7 @@ export class RealtimeListenConnectionService
       // No await between the last pending check and this: a later subscribe sees the client and listens itself.
       this.client = client;
       this.attempt = 0;
+      this.startPing(client);
       this.metrics.recordListenConnectionState(true);
       const reconnected = this.connectedOnce;
       this.connectedOnce = true;
@@ -214,6 +230,7 @@ export class RealtimeListenConnectionService
     // A failure while connecting belongs to `connect`, which schedules the next attempt itself.
     if (client !== this.client) return;
     this.client = null;
+    this.stopPing();
     this.metrics.recordListenConnectionState(false);
     this.metrics.recordListenConnectionLost();
     this.logger.warn(
@@ -223,6 +240,37 @@ export class RealtimeListenConnectionService
     client.removeAllListeners('notification');
     void client.end().catch(() => undefined);
     this.scheduleReconnect();
+  }
+
+  private startPing(client: RealtimeListenClient) {
+    this.stopPing();
+    this.pingTimer = setInterval(() => void this.ping(client), REALTIME_LISTEN_PING_INTERVAL_MS);
+    this.pingTimer.unref();
+  }
+
+  private stopPing() {
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    this.pingTimer = null;
+  }
+
+  private async ping(client: RealtimeListenClient) {
+    let timeout: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        client.query('SELECT 1'),
+        new Promise((_, reject) => {
+          timeout = setTimeout(
+            () => reject(new RealtimeListenPingTimeoutError()),
+            REALTIME_LISTEN_PING_TIMEOUT_MS,
+          );
+          timeout.unref();
+        }),
+      ]);
+    } catch (error) {
+      this.handleConnectionLost(client, error instanceof Error ? error : new Error(String(error)));
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   private scheduleReconnect() {

@@ -22,7 +22,7 @@ const WORKERS = [
   LifecycleSweepService,
   RetentionSweepScheduler,
   DatabaseTableStatsService,
-  // The realtime platform LISTEN connection runs on the runtime role outside the Prisma pool (D-RT4).
+  // The realtime platform LISTEN connection runs on the runtime role outside the Prisma pool.
   RealtimeListenConnectionService,
 ] as const;
 

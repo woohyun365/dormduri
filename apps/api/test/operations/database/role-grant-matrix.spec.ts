@@ -714,7 +714,7 @@ describe('DB connection budget', () => {
   };
 
   it('service user CONNECTION LIMIT은 (code 기본 pool + pool 밖 연결) × 2 + 2이고 env 예시 둘이 같은 pool을 쓴다', () => {
-    // The runtime user also holds the realtime platform LISTEN connection, outside its pool (D-RT4).
+    // The runtime user also holds the realtime platform LISTEN connection, outside its pool (#1180).
     const pools = [
       ['dormduri_api', 'DATABASE_POOL_MAX', DEFAULT_DATABASE_POOL_MAX, RUNTIME_LISTEN_CONNECTIONS],
       [
@@ -725,7 +725,7 @@ describe('DB connection budget', () => {
       ],
     ] as const;
     // Owner 2026-11-09(#238): db.t4g.micro max_connections 78이라 사용자 API runtime pool은 7이었고,
-    // 실시간 LISTEN 연결 1을 더하면서 6으로 줄여 합을 그대로 두었다(Owner RTR-Q4, D-RT4).
+    // 실시간 LISTEN 연결 1을 더하면서 6으로 줄여 합을 그대로 두었다(Owner 2026-12-14, #1180).
     expect(DEFAULT_DATABASE_POOL_MAX).toBe(6);
     expect(RUNTIME_LISTEN_CONNECTIONS).toBe(1);
     for (const [user, key, pool, outsidePool] of pools) {

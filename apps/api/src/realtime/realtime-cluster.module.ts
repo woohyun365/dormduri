@@ -6,7 +6,7 @@ import { RealtimeModule } from './realtime.module.js';
 import { RealtimeClusterAdapterService } from './transport/realtime-cluster-adapter.service.js';
 
 /**
- * The instance's share of the realtime cluster (realtime platform plan D-RT4·D-RT5): its one LISTEN connection and
+ * The instance's share of the realtime cluster: its one LISTEN connection and
  * the Socket.IO Postgres adapter on it. AppModule imports it for the IoAdapter; a domain module that wakes on a
  * NOTIFY imports it for `REALTIME_LISTEN_PORT`. It imports PrismaModule so the LISTEN connection starts after the
  * Prisma clients connect and both stop before they disconnect.

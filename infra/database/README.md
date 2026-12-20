@@ -110,6 +110,9 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   append-only 기록 table의 UPDATE·DELETE는 주지 않는다. 행은 `role-grant-matrix.csv`에 더하고 백오피스 정확 목록 test로 고정한다.
   RRPD table과 secret class 열에는 두 role 모두 권한이 없고(백오피스의 RRPD 열람은 #950), `backoffice_retention`은 관리자 table 밖
   권한이 없다.
+- Grant 표는 LISTEN·NOTIFY를 막지 못한다. PostgreSQL에는 channel 권한이 없어 database에 login하는 모든 role이 어느 channel이든
+  듣고 보낼 수 있다. 그래서 channel payload에는 다른 role이 읽어도 되는 값(id·신호)만 싣거나, 실시간 platform의 Socket.IO adapter처럼
+  전용 key로 봉인해 받는 쪽이 인증한다([apps/api/src/realtime/README.md](../../apps/api/src/realtime/README.md)).
 
 ## Release order
 
@@ -391,8 +394,8 @@ container를 시작하지만 계획은 겹침을 가정한다).
 Target(RDS PostgreSQL 18, `db.t4g.micro`)은 `max_connections` 78, 예약 연결 5(`superuser_reserved_connections` 3 +
 `reserved_connections` 2)다(2026-11-09 실측, #238). 합은 44이고 상한은 46.8이다(사용자 API는 봉투를 열지 않아 disclosure pool 1을 뺐다). 사용자 API runtime pool이 10이면 합이
 52라 넘치므로 instance class는 그대로 두고 runtime pool을 7로 줄였다(Owner 결정, 2026-11-09). 실시간 LISTEN
-연결 하나가 runtime user에 더해질 때 runtime pool을 6으로 줄여 사용자 API 합 10과 이 식을 그대로 두었다(Owner RTR-Q4,
-실시간 platform 계획 D-RT4).
+연결 하나가 runtime user에 더해질 때 runtime pool을 6으로 줄여 사용자 API 합 10과 이 식을 그대로 두었다(Owner 결정,
+2026-12-14, #1180).
 
 `× 0.6`은 계획 상한이고 경보 기준이 아니다. CloudWatch `DatabaseConnections` 경보는 `max_connections × 0.8`(78이면
 62)이다(`infra/aws/rds-setup-checklist.md` Alarms 절). 계획 합과 경보 사이가 순간 증가·사람 break-glass·RDS 관리

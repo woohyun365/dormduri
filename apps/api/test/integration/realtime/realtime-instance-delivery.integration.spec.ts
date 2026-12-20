@@ -16,12 +16,15 @@ import {
   type RealtimeListenPort,
 } from '../../../src/realtime/listen/realtime-listen.port.js';
 import { RealtimeMetricsService } from '../../../src/realtime/observability/realtime.metrics.js';
-import realtimePlatformConfig from '../../../src/realtime/realtime-platform.config.js';
+import realtimePlatformConfig, {
+  DEFAULT_REALTIME_ADAPTER_MESSAGE_KEY_BASE64,
+} from '../../../src/realtime/realtime-platform.config.js';
 import { realtimeUserRoom } from '../../../src/realtime/realtime.constants.js';
 import {
   REALTIME_ADAPTER_CHANNEL_BASE,
   RealtimeClusterAdapterService,
 } from '../../../src/realtime/transport/realtime-cluster-adapter.service.js';
+import { RealtimeAdapterMessageSeal } from '../../../src/realtime/transport/realtime-adapter-message-seal.js';
 import { RealtimeIoAdapter } from '../../../src/realtime/transport/realtime-io.adapter.js';
 import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
@@ -94,8 +97,7 @@ async function startInstance(
 }
 
 /**
- * Socket.IO adapter delivery across two API instances on one database (realtime platform plan D-RT4·D-RT5, FN-08·
- * FN-09·FN-14·FN-15). Coverage: security-boundary, concurrency-race.
+ * Socket.IO adapter delivery across two API instances on one database (FN-08·FN-09·FN-14·FN-15). Coverage: security-boundary, concurrency-race.
  */
 describe('Realtime delivery across two API instances', () => {
   const suite = useIntegrationTestSuite('realtime_instance_delivery', {
@@ -192,12 +194,13 @@ describe('Realtime delivery across two API instances', () => {
     expect(bobOnB).toEqual([]);
   });
 
-  it('a payload over 8000 bytes and a binary payload reach the other instance through the attachment table', async () => {
+  it('a payload whose JSON is over 5000 bytes and a binary payload reach the other instance through sealed attachment rows', async () => {
     const carol = await member();
     const carolSocket = await connect(b, carol);
     const carolOnB = received(carolSocket);
     const binaries = received(carolSocket, `${EVENT}.binary`);
-    const large = { text: 'x'.repeat(9_000) };
+    // Over the 5000-byte boundary and under the old 8000-byte one.
+    const large = { text: `attachment-marker-${'x'.repeat(6_000)}` };
     const binary = Buffer.from([0, 1, 2, 250, 251, 252]);
 
     a.publish(carol.id, large);
@@ -206,15 +209,22 @@ describe('Realtime delivery across two API instances', () => {
     await vi.waitFor(() => expect(carolOnB).toEqual([large]));
     await vi.waitFor(() => expect(binaries).toHaveLength(1));
     expect(Buffer.from(binaries[0] as ArrayBuffer)).toEqual(binary);
-    // The sending instance wrote both as attachments; only the row id went through NOTIFY.
-    expect(await admin.socketIoAttachment.count()).toBeGreaterThanOrEqual(2);
+    // The sending instance wrote both as attachments; only the row id went through NOTIFY. A role that reads the
+    // table sees sealed bytes, not the event.
+    const rows = await admin.socketIoAttachment.findMany({ select: { payload: true } });
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    for (const row of rows) {
+      expect(Buffer.from(row.payload).includes('attachment-marker')).toBe(false);
+      expect(Buffer.from(row.payload).includes(binary)).toBe(false);
+    }
   });
 
-  it('the adapter client gets adapter channels only: an adapter-shaped NOTIFY on another channel opens no room', async () => {
+  it('an adapter message that is not sealed for the adapter channel opens no room, on another channel or on the adapter channel itself', async () => {
     const dave = await member();
     const daveOnB = received(await connect(b, dave), 'realtime.forged');
     const listen = b.app.get<RealtimeListenPort>(REALTIME_LISTEN_PORT);
     const otherChannel = listen.channelName('realtime_probe');
+    const adapterChannel = `${listen.channelName(REALTIME_ADAPTER_CHANNEL_BASE)}#${CHAT_REALTIME_NAMESPACE}`;
     const otherSubscriber = vi.fn();
     await listen.subscribe(otherChannel, { onNotification: otherSubscriber });
     const forged = JSON.stringify({
@@ -230,16 +240,44 @@ describe('Realtime delivery across two API instances', () => {
         opts: { rooms: [realtimeUserRoom(dave.id)], except: [], flags: {} },
       },
     });
+    const seal = new RealtimeAdapterMessageSeal(DEFAULT_REALTIME_ADAPTER_MESSAGE_KEY_BASE64);
+    const rejectedBefore = b.metrics().adapterMessageRejections.notification ?? 0;
 
+    // Another channel, even sealed: the adapter client never gets it.
     await admin.$executeRaw`SELECT pg_notify(${otherChannel}, ${forged})`;
-    await vi.waitFor(() => expect(otherSubscriber).toHaveBeenCalledWith(forged));
+    await admin.$executeRaw`SELECT pg_notify(${otherChannel}, ${seal.sealText(otherChannel, forged)})`;
+    await vi.waitFor(() => expect(otherSubscriber).toHaveBeenCalledTimes(2));
+    // The adapter channel itself, as any role in the database can send: plaintext, and sealed for another channel.
+    await admin.$executeRaw`SELECT pg_notify(${adapterChannel}, ${forged})`;
+    await admin.$executeRaw`SELECT pg_notify(${adapterChannel}, ${seal.sealText(otherChannel, forged)})`;
+    await vi.waitFor(() =>
+      expect(b.metrics().adapterMessageRejections.notification).toBe(rejectedBefore + 2),
+    );
     await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
     expect(daveOnB).toEqual([]);
 
-    // Positive control: the same message on the adapter channel is a broadcast.
-    const adapterChannel = `${listen.channelName(REALTIME_ADAPTER_CHANNEL_BASE)}#${CHAT_REALTIME_NAMESPACE}`;
-    await admin.$executeRaw`SELECT pg_notify(${adapterChannel}, ${forged})`;
+    // Positive control: the same message sealed for the adapter channel is a broadcast.
+    await admin.$executeRaw`SELECT pg_notify(${adapterChannel}, ${seal.sealText(adapterChannel, forged)})`;
     await vi.waitFor(() => expect(daveOnB).toEqual([{ forged: true }]));
+  });
+
+  it('what a listener of the adapter channel receives is sealed, not the event', async () => {
+    const grace = await member();
+    const graceOnB = received(await connect(b, grace));
+    const listen = b.app.get<RealtimeListenPort>(REALTIME_LISTEN_PORT);
+    const adapterChannel = `${listen.channelName(REALTIME_ADAPTER_CHANNEL_BASE)}#${CHAT_REALTIME_NAMESPACE}`;
+    const raw: string[] = [];
+    await listen.subscribe(adapterChannel, { onNotification: (payload) => raw.push(payload) });
+
+    a.publish(grace.id, { marker: 'notify-marker' });
+
+    await vi.waitFor(() => expect(graceOnB).toEqual([{ marker: 'notify-marker' }]));
+    expect(raw.length).toBeGreaterThan(0);
+    for (const payload of raw) {
+      expect(payload.startsWith('v1.')).toBe(true);
+      expect(payload).not.toContain('notify-marker');
+      expect(payload).not.toContain(grace.id);
+    }
   });
 
   it('after its LISTEN backend is killed the instance reconnects, listens every channel again, calls onReconnected and delivers again', async () => {

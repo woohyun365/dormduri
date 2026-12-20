@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type databaseConfig from '../../platform/database/database.config.js';
 import { RealtimeMetricsService } from '../observability/realtime.metrics.js';
 import {
+  REALTIME_LISTEN_PING_INTERVAL_MS,
+  REALTIME_LISTEN_PING_TIMEOUT_MS,
   REALTIME_LISTEN_RECONNECT_MAX_DELAY_MS,
   RealtimeListenConnectionService,
   realtimeListenChannelName,
@@ -15,6 +17,8 @@ class FakeClient extends EventEmitter implements RealtimeListenClient {
   readonly queries: string[] = [];
   ended = false;
   connectError: Error | null = null;
+  /** 'hang': the peer went away silently; 'fail': the query errors. */
+  ping: 'answer' | 'hang' | 'fail' = 'answer';
   constructor(readonly config: ClientConfig) {
     super();
   }
@@ -23,6 +27,8 @@ class FakeClient extends EventEmitter implements RealtimeListenClient {
   }
   query(text: string) {
     this.queries.push(text);
+    if (text === 'SELECT 1' && this.ping === 'hang') return new Promise<void>(() => undefined);
+    if (text === 'SELECT 1' && this.ping === 'fail') return Promise.reject(new Error('ping'));
     return Promise.resolve();
   }
   end() {
@@ -251,5 +257,43 @@ describe('RealtimeListenConnectionService', () => {
     expect(scoped).toMatch(/^socket\.io@[0-9a-f]{12}$/u);
     expect(realtimeListenChannelName('socket.io', 'it_suite_other')).not.toBe(scoped);
     expect(setup({ runtimeSchema: 'it_suite_0123' }).service.channelName('socket.io')).toBe(scoped);
+  });
+
+  it('a ping that answers keeps the connection; one that hangs past the timeout counts as a loss and reconnects', async () => {
+    const { service, clients, metrics } = setup();
+    await service.onApplicationBootstrap();
+    await service.subscribe('c1', { onNotification: vi.fn() });
+
+    await vi.advanceTimersByTimeAsync(REALTIME_LISTEN_PING_INTERVAL_MS);
+    expect(clients[0]!.queries).toContain('SELECT 1');
+    expect(service.snapshot().connected).toBe(true);
+
+    clients[0]!.ping = 'hang';
+    await vi.advanceTimersByTimeAsync(
+      REALTIME_LISTEN_PING_INTERVAL_MS + REALTIME_LISTEN_PING_TIMEOUT_MS,
+    );
+    expect(clients[0]!.ended).toBe(true);
+    expect(metrics.snapshot()).toMatchObject({ listenConnected: false, listenConnectionLosses: 1 });
+
+    await vi.advanceTimersByTimeAsync(REALTIME_LISTEN_RECONNECT_MAX_DELAY_MS);
+    expect(clients).toHaveLength(2);
+    expect(clients[1]!.queries).toContain('LISTEN "c1"');
+    expect(service.snapshot().connected).toBe(true);
+  });
+
+  it('a failing ping counts as a loss; destroy stops the ping', async () => {
+    const { service, clients, metrics } = setup();
+    await service.onApplicationBootstrap();
+    clients[0]!.ping = 'fail';
+    await vi.advanceTimersByTimeAsync(REALTIME_LISTEN_PING_INTERVAL_MS);
+    expect(metrics.snapshot().listenConnectionLosses).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(REALTIME_LISTEN_RECONNECT_MAX_DELAY_MS);
+    expect(clients).toHaveLength(2);
+    await service.onModuleDestroy();
+    const queries = clients[1]!.queries.length;
+    await vi.advanceTimersByTimeAsync(REALTIME_LISTEN_PING_INTERVAL_MS * 2);
+    expect(clients[1]!.queries).toHaveLength(queries);
+    expect(clients).toHaveLength(2);
   });
 });

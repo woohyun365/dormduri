@@ -55,7 +55,7 @@ describe('prepareRuntimeEnvironment', () => {
       version: 1,
       status: 'prepared',
       secretSource: 'mounted-files',
-      materializedSecretCount: 29,
+      materializedSecretCount: 30,
     });
     expect(JSON.stringify(receipt)).not.toContain(mountDirectory);
   });
@@ -110,7 +110,7 @@ describe('prepareRuntimeEnvironment', () => {
       version: 1,
       status: 'prepared',
       secretSource: 'aws-secrets-manager',
-      materializedSecretCount: 29,
+      materializedSecretCount: 30,
       completedAt: '2026-08-12T05:30:00.000Z',
     });
     expect(Object.isFrozen(receipt)).toBe(true);
@@ -216,6 +216,7 @@ function validSecretValue(secretName: string): string {
     case 'RETENTION_WORKER_DATABASE_URL':
       return 'postgresql://retention_worker:password@db.internal:5432/api';
     case 'AUTH_MAIL_ENVELOPE_ENCRYPTION_KEY_BASE64':
+    case 'REALTIME_ADAPTER_MESSAGE_KEY_BASE64':
     case 'RETENTION_IDENTITY_PUBLIC_KEY_BASE64':
     case 'RETENTION_IDENTITY_HMAC_KEY_BASE64':
     case 'RETENTION_VAULT_CHAT_BODY_PUBLIC_KEY_BASE64':

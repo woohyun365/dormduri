@@ -32,6 +32,12 @@ export const REALTIME_METRIC_DEFINITIONS = [
     labelNames: [],
   },
   {
+    name: 'api_realtime_adapter_message_rejections_total',
+    kind: 'counter',
+    help: 'Total Socket.IO adapter messages dropped because they did not open with the adapter message key, by source.',
+    labelNames: ['source'],
+  },
+  {
     name: 'api_realtime_dispatch_batches_total',
     kind: 'counter',
     help: 'Total realtime outbox dispatcher batches by dispatcher and outcome.',

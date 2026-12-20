@@ -1916,9 +1916,10 @@ model ChatRealtimeEventRecipient {
   @@index([threadId, createdAt, eventId])
 }
 
-// Attachments of the Socket.IO Postgres adapter (realtime platform plan D-RT5, RT2-Q1): a broadcast of 8000 bytes or
-// more, or with binary, is stored here and its NOTIFY carries only the row id. The adapter writes and reads the table by
-// these exact column names and deletes rows older than 30 seconds every 30 seconds; app code does not use the model.
+// Attachments of the Socket.IO Postgres adapter: a broadcast too large for one NOTIFY, or with binary, is stored here
+// sealed and its NOTIFY carries only the row id. The adapter writes and reads the table by these exact column names and
+// deletes rows older than 30 seconds every 30 seconds, so a row lasts about a minute at most; app code does not use the
+// model.
 model SocketIoAttachment {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   created_at DateTime @default(now()) @db.Timestamptz(3)
@@ -2312,7 +2313,7 @@ model AuthSession {
   @@index([revokedAt])
 }
 
-// One-time realtime connection ticket (D-RT3 of the realtime platform plan): the ticket route writes one row bound to
+// One-time realtime connection ticket: the ticket route writes one row bound to
 // the signed-in session, and the socket handshake on any API instance deletes it once before it expires. Only the
 // sha256 hash of the ticket is stored; the raw access token is never stored. Expired rows that were never used go with
 // the auth retention sweep (DR-R12), and the rows of a session or account go with it.

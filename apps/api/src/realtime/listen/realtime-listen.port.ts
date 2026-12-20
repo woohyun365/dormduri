@@ -1,4 +1,4 @@
-/** Injection token of the instance's platform LISTEN connection (realtime platform plan D-RT4). */
+/** Injection token of the instance's platform LISTEN connection. */
 export const REALTIME_LISTEN_PORT = Symbol('REALTIME_LISTEN_PORT');
 
 /** What one subscriber of a channel receives from the platform LISTEN connection. */

@@ -923,7 +923,7 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: {
           kind: 'column',
           column: 'created_at',
-          index: { exception: '30초 분량만 남는 table이라 순차 조회로 지운다' },
+          index: { exception: '길어야 약 1분 분량만 남는 table이라 순차 조회로 지운다' },
         },
         period: { kind: 'app-setting', owner: 'Socket.IO Postgres adapter cleanupInterval' },
         action: 'delete',

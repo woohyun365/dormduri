@@ -16,7 +16,7 @@ export interface RealtimeClusterAdapterSource {
  * The one realtime root server shares the DI snapshot, not gateway import-time env. It serves
  * websocket only: a polling request gets Engine.IO's 400 `Transport unknown`, and a refused Origin
  * or pre-auth IP budget gets the 400 of a refused upgrade with no CORS headers to read. With a cluster adapter
- * source, a room broadcast reaches that room's sockets on every API instance (realtime platform plan D-RT5).
+ * source, a room broadcast reaches that room's sockets on every API instance.
  */
 export class RealtimeIoAdapter extends IoAdapter {
   private readonly boundaryOptions: Partial<ServerOptions>;
