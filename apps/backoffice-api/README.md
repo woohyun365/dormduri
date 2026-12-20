@@ -59,6 +59,15 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 - 세부 권한(`admin:<자원>:<행동>`)은 `@repo/shared/backoffice`, 역할 묶음은 `src/access-control/permissions.ts`가 정한다.
   DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는 상수로만 있고 어느
   역할에도 없다(`OA-R11`).
+- 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지·FAQ 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의와
+  운영 요약)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
+  `admin:operations:read`)이 없고 owner는 모든 운영 권한을 갖는다(`OA-R9`, `permissions.spec.ts`). 운영 권한에 route를 붙이는 것은
+  그 업무 module이다.
+- 회원 개인정보(`column-classes.csv`의 content 열)를 응답에 담는 route는 대상을 읽는 transaction 안에서 응답 전에
+  `TargetViewAudit.record`(`src/audit/target-view-audit.ts`)를 부른다. 감사 행(`TARGET_VIEW`, 대상 종류·id, 업무 목적 code)이
+  실패하면 읽기도 rollback되고 응답하지 않는다. 같은 운영자의 지난 1시간 대상 열람이 30건을 넘으면 그 뒤 열람마다
+  `backoffice_security_events_total{event="bulk_target_view"}`가 늘고 경보 `BackofficeBulkTargetView`가 울린다(`OA-R12`). 대상
+  종류는 `SUPPORT_TICKET`·`REPORT_CASE`이고 다른 종류는 그것을 여는 module이 enum과 함께 더한다.
 - 전역 guard(`AdminAccessGuard`)는 접근 규칙(`@PublicRoute`·`@SessionRoute`·`@RequirePermission`)이 없는 route를 거부한다.
   모든 route와 규칙은 `test/architecture/route-access-table.spec.ts`의 표와 같아야 한다. 새 route는 규칙과 표 행을 함께 더한다.
 - 역할 부여·회수는 승인 요청(`/access/requests`)을 거친다. 이 경로는 역할 요청(`ROLE_GRANT`·`ROLE_REVOKE`)만 내고 결정하며,

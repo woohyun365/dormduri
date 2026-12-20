@@ -2384,6 +2384,8 @@ enum AdminRole {
   AUDITOR
   LEGAL_EDITOR
   LEGAL_APPROVER
+  CONTENT_EDITOR
+  SUPPORT_OPERATOR
 }
 
 enum AdminApprovalRequestKind {
@@ -2442,6 +2444,7 @@ enum AdminAuditAction {
   LEGAL_WITHDRAW_APPROVE
   LEGAL_WITHDRAW_REJECT
   LEGAL_REQUEST_CANCEL
+  TARGET_VIEW
 }
 
 enum AdminAuditTargetType {
@@ -2453,6 +2456,8 @@ enum AdminAuditTargetType {
   ADMIN_APPROVAL_REQUEST
   LEGAL_DOCUMENT_DRAFT
   LEGAL_DOCUMENT_VERSION
+  SUPPORT_TICKET
+  REPORT_CASE
 }
 
 enum AdminAuditResult {

@@ -98,6 +98,26 @@ tests:
         alertname: BackofficePermissionDeniedBurst
         exp_alerts: []
 
+  # 대량 열람: 31번째 열람에서 사건이 늘면 10분 창 동안 울리고 그 뒤 그친다. 사건이 없으면 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_security_events_total{job="backoffice-api",service="backoffice-api",env="production",event="bulk_target_view"}'
+        values: '0x10 1x30'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: BackofficeBulkTargetView
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: BackofficeBulkTargetView
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice }
+            exp_annotations:
+              summary: 백오피스 운영자 한 명이 1시간 동안 개인정보가 든 대상을 30건 넘게 열었습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#경보-대응
+      - eval_time: 25m
+        alertname: BackofficeBulkTargetView
+        exp_alerts: []
+
   # 가용성: probe가 3분 실패하면 critical이고, 백오피스 job은 user host의 ObservabilityTargetDown에 들지 않는다.
   - interval: 1m
     input_series:

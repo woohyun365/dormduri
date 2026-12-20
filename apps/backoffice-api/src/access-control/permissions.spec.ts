@@ -32,7 +32,51 @@ describe('backoffice permissions', () => {
   it('computes permissions from roles and nothing else', () => {
     expect([...permissionsForRoles([])]).toEqual([]);
     expect([...permissionsForRoles(['AUDITOR'])]).toEqual(['admin:audit:read']);
-    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(8);
+    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(18);
+  });
+
+  it('gives the content role notices and FAQs and no permission that opens member personal data (D-BOF2)', () => {
+    expect([...permissionsForRoles(['CONTENT_EDITOR'])]).toEqual([
+      'admin:notice:edit',
+      'admin:notice:publish',
+      'admin:faq:edit',
+      'admin:faq:publish',
+    ]);
+    const personalData = /^admin:(support|report|appeal):|^admin:operations:read$/u;
+    expect(
+      ROLE_PERMISSIONS.CONTENT_EDITOR.filter((permission) => personalData.test(permission)),
+    ).toEqual([]);
+  });
+
+  it('gives the support role inquiries, reports, appeals and the operations summary, and no content edit', () => {
+    expect([...permissionsForRoles(['SUPPORT_OPERATOR'])]).toEqual([
+      'admin:operations:read',
+      'admin:support:read',
+      'admin:support:reply',
+      'admin:report:read',
+      'admin:report:decide',
+      'admin:appeal:decide',
+    ]);
+    expect(
+      ROLE_PERMISSIONS.SUPPORT_OPERATOR.filter((permission) =>
+        /^admin:(notice|faq):/u.test(permission),
+      ),
+    ).toEqual([]);
+  });
+
+  it('gives the owner role every operation permission', () => {
+    const owner = permissionsForRoles(['OWNER']);
+    for (const permission of [
+      ...ROLE_PERMISSIONS.CONTENT_EDITOR,
+      ...ROLE_PERMISSIONS.SUPPORT_OPERATOR,
+    ]) {
+      expect(owner.has(permission), permission).toBe(true);
+    }
+  });
+
+  it('leaves no permission without a role, apart from the restricted ones outside the contract', () => {
+    const granted = new Set(Object.values(ROLE_PERMISSIONS).flat());
+    expect(BACKOFFICE_PERMISSIONS.filter((permission) => !granted.has(permission))).toEqual([]);
   });
 
   it('gives the owner role both legal permissions', () => {

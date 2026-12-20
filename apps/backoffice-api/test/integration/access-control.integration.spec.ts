@@ -504,4 +504,61 @@ describe('roles, approval requests and separation of duties (OA-R6, OA-R9)', () 
     );
     expect(rows).toEqual([{ requests: 0, audits: 0 }]);
   });
+
+  it('grants the two operation roles through requests; each session holds only its bundle (D-BOF2)', async () => {
+    const catalog = await test.http.get('/access/roles').set(bearer(owner.token)).expect(200);
+    expect(
+      (catalog.body as { roles: { role: string }[] }).roles.map((entry) => entry.role),
+    ).toEqual([
+      'OWNER',
+      'AUDITOR',
+      'LEGAL_EDITOR',
+      'LEGAL_APPROVER',
+      'CONTENT_EDITOR',
+      'SUPPORT_OPERATOR',
+    ]);
+    const grants = [
+      [
+        'content@backoffice.test',
+        'CONTENT_EDITOR',
+        ['admin:faq:edit', 'admin:faq:publish', 'admin:notice:edit', 'admin:notice:publish'],
+      ],
+      [
+        'support@backoffice.test',
+        'SUPPORT_OPERATOR',
+        [
+          'admin:appeal:decide',
+          'admin:operations:read',
+          'admin:report:decide',
+          'admin:report:read',
+          'admin:support:read',
+          'admin:support:reply',
+        ],
+      ],
+    ] as const;
+    for (const [email, role, permissions] of grants) {
+      const target = await inviteOperator(test, owner, email);
+      const request = await requestRole(owner, 'ROLE_GRANT', target, role);
+      // The owner is the only approver left, so the grant is a self approval with a reason.
+      await test.http
+        .post(`/access/requests/${request.id}/approve`)
+        .set(bearer(owner.token))
+        .send({ contentDigest: request.contentDigest, reason: 'operation role setup' })
+        .expect(200);
+      const token = await loginWithPasskey(test, target);
+      const session = await test.http.get('/auth/session').set(bearer(token)).expect(200);
+      const body = session.body as { roles: string[]; permissions: string[] };
+      expect(body.roles).toEqual([role]);
+      expect([...body.permissions].sort()).toEqual(permissions);
+      // Neither operation role reads the audit list or the accounts.
+      await test.http.get('/audit/events').set(bearer(token)).expect(403);
+      await test.http.get('/accounts').set(bearer(token)).expect(403);
+    }
+    const { rows } = await sandbox.admin.query<{ role: string }>(
+      `SELECT "role"::text AS role FROM ${sandbox.table('AdminRoleAssignment')}
+       WHERE "revokedAt" IS NULL AND "role"::text IN ('CONTENT_EDITOR', 'SUPPORT_OPERATOR')
+       ORDER BY "role"::text`,
+    );
+    expect(rows).toEqual([{ role: 'CONTENT_EDITOR' }, { role: 'SUPPORT_OPERATOR' }]);
+  });
 });
