@@ -73,6 +73,8 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
     notification: createDispatcherMetrics(),
   };
   private originRejections = 0;
+  private listenConnected = false;
+  private listenConnectionLosses = 0;
   private readonly rateLimitRejections = new Map<string, number>();
   private readonly authFailures = new Map<RealtimeAuthFailureReason, number>();
 
@@ -123,6 +125,21 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
   recordConnectionAuthFailure(namespace: string, reason: RealtimeAuthFailureReason) {
     this.authFailures.set(reason, (this.authFailures.get(reason) ?? 0) + 1);
     this.recordRejection({ namespace, reason, scope: 'auth' });
+  }
+
+  /** The platform LISTEN connection is up (1) or down (0); it reads 0 until the first connect. */
+  recordListenConnectionState(connected: boolean) {
+    this.listenConnected = connected;
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.setGauge({ name: 'api_realtime_listen_connected', value: connected ? 1 : 0 }),
+    );
+  }
+
+  recordListenConnectionLost() {
+    this.listenConnectionLosses += 1;
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.incrementCounter({ name: 'api_realtime_listen_connection_losses_total' }),
+    );
   }
 
   recordPublishFailure(dispatcher: RealtimeDispatcherName = 'chat') {
@@ -221,6 +238,8 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
       originRejections: this.originRejections,
       rateLimitRejections: Object.fromEntries(this.rateLimitRejections),
       authFailures: Object.fromEntries(this.authFailures),
+      listenConnected: this.listenConnected,
+      listenConnectionLosses: this.listenConnectionLosses,
     };
   }
 

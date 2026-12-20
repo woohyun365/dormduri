@@ -117,7 +117,7 @@ function validConfig() {
 const API_ENVIRONMENT = Object.freeze({
   NODE_ENV: 'production',
   SECRET_SOURCE: 'mounted-files',
-  DATABASE_POOL_MAX: '7',
+  DATABASE_POOL_MAX: '6',
 });
 
 function validBundle() {
@@ -785,7 +785,7 @@ test('the API environment is the Lightsail example and the runtime example keys 
   for (const key of contract.requiredFiles) assert.equal(key in environment, false, key);
   assert.equal(environment.SECRET_SOURCE, 'mounted-files');
   assert.equal(environment.SECRET_MOUNT_DIRECTORY, '/run/secrets/dormduri-api');
-  assert.equal(environment.DATABASE_POOL_MAX, '7');
+  assert.equal(environment.DATABASE_POOL_MAX, '6');
   assert.equal(environment.HTTP_TRUST_PROXY_HOPS, '0');
   assert.equal(environment.SES_CONFIGURATION_SET, 'dormduri-production');
   assert.equal('API_SECRET_HOST_CURRENT' in environment, false);

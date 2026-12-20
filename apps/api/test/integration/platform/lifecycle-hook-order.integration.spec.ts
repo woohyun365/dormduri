@@ -6,6 +6,8 @@ import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.
 import { NotificationOutboxDispatcherService } from '../../../src/notifications/outbox/notification-dispatcher.service.js';
 import { DatabaseTableStatsService } from '../../../src/platform/database/database-table-stats.service.js';
 import { ManagedPrismaClient } from '../../../src/platform/database/prisma.service.js';
+import { RealtimeListenConnectionService } from '../../../src/realtime/listen/realtime-listen-connection.service.js';
+import { RealtimeClusterAdapterService } from '../../../src/realtime/transport/realtime-cluster-adapter.service.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import { createIntegrationDatabaseSandbox } from '../_support/integration-db.js';
 import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
@@ -20,6 +22,8 @@ const WORKERS = [
   LifecycleSweepService,
   RetentionSweepScheduler,
   DatabaseTableStatsService,
+  // The realtime platform LISTEN connection runs on the runtime role outside the Prisma pool (D-RT4).
+  RealtimeListenConnectionService,
 ] as const;
 
 const restores: Array<() => void> = [];
@@ -79,6 +83,38 @@ describe('API lifecycle hook order', () => {
     );
     expect(Math.max(...indices(events, 'onModuleDestroy:end', workers))).toBeLessThan(
       Math.min(...indices(events, 'onModuleDestroy:begin', prismaClients)),
+    );
+  });
+
+  it('closes the Socket.IO cluster adapter and its last queries before the Prisma clients disconnect', async () => {
+    const events: string[] = [];
+    recordHook(ManagedPrismaClient.prototype, 'onModuleDestroy', 'prisma', events);
+    recordHook(
+      RealtimeClusterAdapterService.prototype,
+      'onModuleDestroy',
+      RealtimeClusterAdapterService.name,
+      events,
+    );
+
+    const sandbox = await createIntegrationDatabaseSandbox('lifecycle_cluster_adapter');
+    const { app } = await createIntegrationApp().catch(async (error: unknown) => {
+      await sandbox.cleanup();
+      throw error;
+    });
+    await cleanupIntegrationTestResources({
+      closeApp: () => app.close(),
+      cleanupDatabase: () => sandbox.cleanup(),
+    });
+
+    const adapterEnd = events.indexOf(`${RealtimeClusterAdapterService.name}:onModuleDestroy:end`);
+    expect(adapterEnd).toBeGreaterThanOrEqual(0);
+    expect(adapterEnd).toBeLessThan(
+      Math.min(
+        ...indices(events, 'onModuleDestroy:begin', [
+          'PrismaService',
+          'RetentionWorkerPrismaService',
+        ]),
+      ),
     );
   });
 

@@ -25,6 +25,7 @@ const prismaModuleImportBaseline = [
   'src/profiles/current-user/current-user-view.module.ts',
   'src/profiles/identity/display/display-identity.module.ts',
   'src/profiles/profiles.module.ts',
+  'src/realtime/realtime-cluster.module.ts',
   'src/retention/retention.module.ts',
   'src/roommate-search/roommate-search.module.ts',
   'src/season-participants/season-participants.module.ts',

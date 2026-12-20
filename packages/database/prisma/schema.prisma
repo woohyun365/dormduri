@@ -1916,6 +1916,15 @@ model ChatRealtimeEventRecipient {
   @@index([threadId, createdAt, eventId])
 }
 
+// Attachments of the Socket.IO Postgres adapter (realtime platform plan D-RT5, RT2-Q1): a broadcast of 8000 bytes or
+// more, or with binary, is stored here and its NOTIFY carries only the row id. The adapter writes and reads the table by
+// these exact column names and deletes rows older than 30 seconds every 30 seconds; app code does not use the model.
+model SocketIoAttachment {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(3)
+  payload    Bytes
+}
+
 model GlobalNotice {
   id              String    @id @default(cuid())
   title           String

@@ -604,6 +604,9 @@ ChatRealtimeEventRecipient,threadId,reference
 ChatRealtimeEventRecipient,cursor,operational
 ChatRealtimeEventRecipient,deliveredAt,operational
 ChatRealtimeEventRecipient,createdAt,operational
+SocketIoAttachment,id,reference
+SocketIoAttachment,created_at,operational
+SocketIoAttachment,payload,content
 GlobalNotice,id,reference
 GlobalNotice,title,operational
 GlobalNotice,summary,content

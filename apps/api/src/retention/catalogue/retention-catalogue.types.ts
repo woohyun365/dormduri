@@ -61,7 +61,7 @@ export type RetentionPeriod =
   | { readonly kind: 'hold' }
   | { readonly kind: 'season-end' }
   | { readonly kind: 'with-parent' }
-  /** The period is owned by another app's settings (the backoffice API). */
+  /** The period is owned by another app's or library's settings (the backoffice API, the Socket.IO adapter). */
   | { readonly kind: 'app-setting'; readonly owner: string };
 
 export type RetentionEvent = 'account-withdrawal' | 'mail-sent';

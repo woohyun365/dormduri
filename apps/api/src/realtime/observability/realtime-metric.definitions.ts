@@ -20,6 +20,18 @@ export const REALTIME_METRIC_DEFINITIONS = [
     labelNames: ['namespace', 'reason', 'scope'],
   },
   {
+    name: 'api_realtime_listen_connected',
+    kind: 'gauge',
+    help: 'Whether the platform LISTEN connection of this instance is up (1) or reconnecting (0).',
+    labelNames: [],
+  },
+  {
+    name: 'api_realtime_listen_connection_losses_total',
+    kind: 'counter',
+    help: 'Total losses of the platform LISTEN connection (error or end) that started a reconnect.',
+    labelNames: [],
+  },
+  {
     name: 'api_realtime_dispatch_batches_total',
     kind: 'counter',
     help: 'Total realtime outbox dispatcher batches by dispatcher and outcome.',

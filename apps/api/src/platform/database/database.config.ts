@@ -10,8 +10,10 @@ export const DEFAULT_DATABASE_URL =
 export const DEFAULT_DATABASE_ADAPTER_CONNECT_TIMEOUT_MS = 5_000;
 export const DEFAULT_DATABASE_ADAPTER_IDLE_TIMEOUT_MS = 300_000;
 // Pool max per Prisma role (infra/database/README.md Connection budget, #238). Each LOGIN user's
-// CONNECTION LIMIT is pool x 2 + 2 so an old and a new container can overlap.
-export const DEFAULT_DATABASE_POOL_MAX = 7;
+// CONNECTION LIMIT is pool x 2 + 2 so an old and a new container can overlap. The runtime user also holds the
+// realtime platform LISTEN connection, outside its pool: (pool + 1) x 2 + 2 (realtime platform plan D-RT4).
+export const DEFAULT_DATABASE_POOL_MAX = 6;
+export const RUNTIME_LISTEN_CONNECTIONS = 1;
 export const DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX = 3;
 export const DEFAULT_DATABASE_POOL_MIN = 0;
 export const DEFAULT_DATABASE_QUERY_TIMEOUT_MS = 0;
