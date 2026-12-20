@@ -315,6 +315,10 @@ function validateProductionObservability(config) {
     join(secrets, 'slack-webhook-url'),
     'https://hooks.slack.com/services/fixture/fixture/fixture',
   );
+  writeFileSync(
+    join(secrets, 'slack-operations-webhook-url'),
+    'https://hooks.slack.com/services/fixture/fixture/operations',
+  );
   const secret = (name) => [
     '--volume',
     `${join(secrets, name)}:/run/secrets/dormduri-observability/${name}:ro`,
@@ -357,6 +361,7 @@ function validateProductionObservability(config) {
     '--volume',
     `${join(config, 'alertmanager')}:/etc/alertmanager:ro`,
     ...secret('slack-webhook-url'),
+    ...secret('slack-operations-webhook-url'),
     '--entrypoint',
     '/bin/amtool',
     requiredImage('alertmanager'),
