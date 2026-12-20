@@ -74,9 +74,13 @@ describe('backoffice permissions', () => {
     }
   });
 
-  it('leaves no permission without a role, apart from the restricted ones outside the contract', () => {
-    const granted = new Set(Object.values(ROLE_PERMISSIONS).flat());
-    expect(BACKOFFICE_PERMISSIONS.filter((permission) => !granted.has(permission))).toEqual([]);
+  it('gives roles only contract permissions and never a restricted one', () => {
+    // The shared contract may name a permission before any bundle holds it (contract first), so this
+    // checks the bundles against the contract and not the other way round.
+    const contract: readonly string[] = BACKOFFICE_PERMISSIONS;
+    const granted = Object.values(ROLE_PERMISSIONS).flat();
+    expect(granted.filter((permission) => !contract.includes(permission))).toEqual([]);
+    expect(granted.filter((permission) => permission.startsWith('admin:restricted:'))).toEqual([]);
   });
 
   it('gives the owner role both legal permissions', () => {

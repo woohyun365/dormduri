@@ -103,26 +103,28 @@ describe('target-view audit and the bulk view signal (OA-R7, OA-R12)', () => {
   });
 
   it("raises one bulk view event at an operator's 31st view in an hour, counting each operator apart", async () => {
-    // The owner has one committed view from the first case.
-    for (let index = 0; index < 29; index += 1) {
-      await view(viewOf(owner));
+    // A fresh operator, so the count does not lean on views the other cases committed.
+    const heavy = await inviteOperator(test, owner, 'heavy-viewer@backoffice.test');
+    const before = await bulkViews();
+    for (let index = 0; index < 30; index += 1) {
+      await view(viewOf(heavy));
     }
-    expect(await bulkViews()).toBe(0);
+    expect(await bulkViews()).toBe(before);
     await view(viewOf(operator));
-    expect(await bulkViews()).toBe(0);
+    expect(await bulkViews()).toBe(before);
 
-    await view(viewOf(owner));
-    expect(await bulkViews()).toBe(1);
+    await view(viewOf(heavy));
+    expect(await bulkViews()).toBe(before + 1);
     await view(viewOf(operator));
-    expect(await bulkViews()).toBe(1);
+    expect(await bulkViews()).toBe(before + 1);
 
     // Views older than an hour no longer count.
     await sandbox.admin.query(
       `UPDATE ${sandbox.table('AdminAuditEvent')} SET "occurredAt" = "occurredAt" - INTERVAL '2 hours'
        WHERE "action" = 'TARGET_VIEW' AND "actorAccountId" = $1`,
-      [owner.accountId],
+      [heavy.accountId],
     );
-    await view(viewOf(owner));
-    expect(await bulkViews()).toBe(1);
+    await view(viewOf(heavy));
+    expect(await bulkViews()).toBe(before + 1);
   });
 });
