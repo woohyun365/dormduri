@@ -1002,11 +1002,13 @@ export function registerRetentionCases(
         }
         expect(nicknameVault.payloadSchemaVersion).toBe(2);
         expect(academicVault.payloadSchemaVersion).toBe(2);
+        // Opened raw (no parser) so a stored field the parser would drop still shows here.
         const nicknamePayload = openRetainedVaultObjectForTest(
           vaultOpenKeyring,
           nicknameVault,
-          parseRetainedNicknameAuditPayload,
+          (plaintext) => plaintext,
         );
+        expect(parseRetainedNicknameAuditPayload(nicknamePayload)).toEqual(nicknamePayload);
         expect(nicknamePayload).toEqual({
           schemaVersion: 2,
           eventId: 'nickname-event-a',
@@ -1018,8 +1020,9 @@ export function registerRetentionCases(
         const academicPayload = openRetainedVaultObjectForTest(
           vaultOpenKeyring,
           academicVault,
-          parseRetainedAcademicIdentityAuditPayload,
+          (plaintext) => plaintext,
         );
+        expect(parseRetainedAcademicIdentityAuditPayload(academicPayload)).toEqual(academicPayload);
         expect(academicPayload).toEqual({
           schemaVersion: 2,
           eventId: 'academic-event-a',
