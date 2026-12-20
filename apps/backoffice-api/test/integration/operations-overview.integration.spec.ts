@@ -3,6 +3,10 @@ import { operationsOverviewResponseSchema } from '@repo/shared/backoffice';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { OperationsCollector } from '../../src/operations/operations-collector.js';
 import {
+  BACKOFFICE_MAINTENANCE_TABLES,
+  BackofficeTableStats,
+} from '../../src/platform/observability/backoffice-table-stats.js';
+import {
   bearer,
   bootstrapOwner,
   inviteOperator,
@@ -182,5 +186,21 @@ describe('operations overview and queue collector', () => {
     expect(
       await gauge('backoffice_operations_collector_last_success_timestamp_seconds'),
     ).toBeLessThanOrEqual(rows[0]!.now + 1);
+  });
+
+  // The runtime user reads pg_stat_user_tables of its own schema; a table name PostgreSQL does not
+  // store that way would leave its gauges out without an error.
+  it('sets the table gauges of every admin cleanup table from the database statistics', async () => {
+    await test.app.get(BackofficeTableStats).collectOnce();
+    for (const table of BACKOFFICE_MAINTENANCE_TABLES) {
+      expect(
+        await gauge('backoffice_db_table_dead_tuples', `table="${table}"`),
+        table,
+      ).toBeGreaterThanOrEqual(0);
+      expect(
+        await gauge('backoffice_db_table_dead_tuple_ratio', `table="${table}"`),
+        table,
+      ).toBeGreaterThanOrEqual(0);
+    }
   });
 });

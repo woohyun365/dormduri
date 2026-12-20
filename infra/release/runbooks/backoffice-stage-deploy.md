@@ -242,6 +242,9 @@ Alertmanager → Slack 고정 형식으로 온다(규칙 `infra/observability/pr
 | `SupportTicketWaitExceeded`          | 운영자 답을 24시간 넘게 기다리는 문의가 있다. 문의 화면에서 오래된 문의부터 답한다                                                                                      |
 | `BackofficeOperationsCollectorStale` | 장애 channel로 온다. 수집기가 10분 넘게 성공하지 않아 위 경보가 빠질 수 있다. 백오피스 API log의 `backoffice_operations_collector_failed`(오류 종류만)와 DB 연결을 본다 |
 
+백오피스 API를 배포하거나 다시 시작하는 동안에는 지표가 잠깐 비거나 0이 되어, 울리던 운영 경보가 풀림 알림을 보낸 뒤 다음 수집에서 다시
+울릴 수 있다. 배포 중에 온 풀림 알림은 처리되었다는 뜻이 아니므로, 배포가 끝나면 백오피스 첫 화면의 운영 요약에서 대기가 남았는지 본다.
+
 ## 비상 절차
 
 - 백오피스 host는 sshd(`ssh.socket`·`ssh.service`)를 끄고 mask했고 Lightsail 방화벽 규칙이 없다. SSM agent 연결이 끊기면 host 안으로
