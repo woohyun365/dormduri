@@ -12,7 +12,7 @@ import { ZodRequestPipe } from '../../platform/http/zod-request.pipe.js';
 import { CurrentUserNicknameCheckQuery } from './current-user-nickname-check.query.js';
 
 // The settings screen's nickname check before a save. No synthetic account or reconsent allowance: both guards refuse
-// first (authentication AC-R19, AU-R156).
+// first (account AC-R19, authentication AU-R156).
 @Controller('api/users')
 @RequireCapability()
 export class CurrentUserNicknameCheckController {

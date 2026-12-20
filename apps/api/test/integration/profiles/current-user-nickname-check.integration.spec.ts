@@ -12,7 +12,7 @@ const CHECK_PATH = '/api/users/me/nickname/check';
 const TERMS_INITIAL_ID = 'nick-terms-initial';
 const TERMS_RECONSENT_ID = 'nick-terms-reconsent';
 
-// The signed-in member's nickname check (settings hub D-ST3, authentication AU-R50·AU-R116) through the real route:
+// The signed-in member's nickname check (authentication AU-R50·AU-R116) through the real route:
 // the shared nickname policy judges the value, nothing is saved, the reconsent and synthetic account guards refuse
 // before the check, and each member has a 20 per minute budget of their own.
 describe('Current user nickname check HTTP boundary', () => {
