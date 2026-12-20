@@ -191,6 +191,37 @@ describe('SesEmailSenderService', () => {
     expect(command?.input.Content?.Simple?.Subject?.Data).not.toContain('246810');
   });
 
+  it.each([
+    ['sendRecoveryEmailCode', 'RECOVERY_EMAIL_VERIFICATION', '[돔두리] 복구 이메일 인증 코드'],
+    ['sendFindEmailCode', 'FIND_EMAIL_VERIFICATION', '[돔두리] 이메일 찾기 인증 코드'],
+  ] as const)('%s는 확정 제목과 %s mail kind tag로 보낸다', async (method, mailKind, subject) => {
+    const send = vi.fn<SesEmailClient['send']>().mockResolvedValue({
+      MessageId: 'ses-message-id',
+      $metadata: {},
+    });
+    const service = new SesEmailSenderService(settings, { send });
+
+    await expect(
+      service[method]({
+        email: 'backup@example.com',
+        code: '246810',
+        expiresInSeconds: 600,
+        correlationId: 'outbox-event-3',
+      }),
+    ).resolves.toEqual({ providerMessageId: 'ses-message-id' });
+
+    const [command] = send.mock.calls[0] ?? [];
+    expect(command?.input).toMatchObject({
+      Destination: { ToAddresses: ['backup@example.com'] },
+      EmailTags: [
+        { Name: 'auth-mail-kind', Value: mailKind },
+        { Name: 'auth-outbox-id', Value: 'outbox-event-3' },
+      ],
+    });
+    expect(command?.input.Content?.Simple?.Subject?.Data).toBe(subject);
+    expect(command?.input.Content?.Simple?.Subject?.Data).not.toContain('246810');
+  });
+
   it('password changed notice는 code 없이 별도 mail kind로 구성한다', () => {
     const commandInput = buildPasswordChangedEmailInput(
       {

@@ -10,6 +10,8 @@ const stub = {
   sendPasswordResetCode: vi.fn(),
   sendPasswordChangeCode: vi.fn(),
   sendPasswordChanged: vi.fn(),
+  sendRecoveryEmailCode: vi.fn(),
+  sendFindEmailCode: vi.fn(),
   sendLegalRevisionNotice: vi.fn(),
 } satisfies EmailSender;
 const ses = {
@@ -17,6 +19,8 @@ const ses = {
   sendPasswordResetCode: vi.fn(),
   sendPasswordChangeCode: vi.fn(),
   sendPasswordChanged: vi.fn(),
+  sendRecoveryEmailCode: vi.fn(),
+  sendFindEmailCode: vi.fn(),
   sendLegalRevisionNotice: vi.fn(),
 } satisfies EmailSender;
 

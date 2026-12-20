@@ -2,10 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   EmailSendReceipt,
   EmailSender,
+  FindEmailCodeMailInput,
   LegalRevisionNoticeMailInput,
   PasswordChangedMailInput,
   PasswordChangeCodeMailInput,
   PasswordResetMailInput,
+  RecoveryEmailCodeMailInput,
   VerificationCodeMailInput,
 } from './email-sender.interface.js';
 import { EMAIL_SENDER_DELEGATE } from './email-sender.interface.js';
@@ -53,6 +55,18 @@ export class MonitoredEmailSenderService implements EmailSender {
     );
   }
 
+  async sendRecoveryEmailCode(input: RecoveryEmailCodeMailInput): Promise<EmailSendReceipt> {
+    return this.sendWithMonitoring('RECOVERY_EMAIL', input, () =>
+      this.delegate.sendRecoveryEmailCode(input),
+    );
+  }
+
+  async sendFindEmailCode(input: FindEmailCodeMailInput): Promise<EmailSendReceipt> {
+    return this.sendWithMonitoring('FIND_EMAIL', input, () =>
+      this.delegate.sendFindEmailCode(input),
+    );
+  }
+
   async sendPasswordChanged(input: PasswordChangedMailInput): Promise<EmailSendReceipt> {
     return this.sendWithMonitoring('PASSWORD_CHANGED', input, () =>
       this.delegate.sendPasswordChanged(input),
@@ -70,12 +84,16 @@ export class MonitoredEmailSenderService implements EmailSender {
       | 'SIGNUP'
       | 'RESET_PASSWORD'
       | 'CHANGE_PASSWORD'
+      | 'RECOVERY_EMAIL'
+      | 'FIND_EMAIL'
       | 'PASSWORD_CHANGED'
       | 'LEGAL_REVISION_NOTICE',
     input:
       | VerificationCodeMailInput
       | PasswordResetMailInput
       | PasswordChangeCodeMailInput
+      | RecoveryEmailCodeMailInput
+      | FindEmailCodeMailInput
       | PasswordChangedMailInput
       | LegalRevisionNoticeMailInput,
     send: () => Promise<EmailSendReceipt>,

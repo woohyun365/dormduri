@@ -475,6 +475,7 @@ describe('DB role grant table', () => {
       'AuthMailOutboxEvent,retention_worker,DELETE,',
       'UserAccount,retention_worker,SELECT UPDATE DELETE,',
       'UserPasswordCredential,retention_worker,SELECT DELETE,',
+      'UserRecoveryEmail,retention_worker,SELECT DELETE,',
       'UserProfileBasics,retention_worker,SELECT DELETE,',
       'UserAcademicIdentity,retention_worker,SELECT DELETE,',
       'UserAcademicIdentityChangeAllowance,retention_worker,SELECT DELETE,',

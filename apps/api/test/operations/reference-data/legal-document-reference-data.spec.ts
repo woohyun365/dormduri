@@ -64,6 +64,7 @@ const FIRST_REVISION_DRAFT_FILES = {
 // The privacy policy revision that adds the SES delivery result notices and Sentry, and names the
 // re-processors and transfer countries of every processor (#289).
 const PRIVACY_SECOND_REVISION_DRAFT_FILE = 'privacy-policy-second-revision.draft.json';
+const PRIVACY_THIRD_REVISION_DRAFT_FILE = 'privacy-policy-third-revision.draft.json';
 
 function readDraftFile(file: string): Record<string, unknown> {
   // The backoffice import file itself: plain JSON, not a module export.
@@ -210,6 +211,7 @@ describe('legal document reference seed data', () => {
       'privacy-policy-first-revision.draft.json',
       'privacy-policy-historical-2026-06-22.json',
       'privacy-policy-second-revision.draft.json',
+      'privacy-policy-third-revision.draft.json',
       'terms-of-service-first-revision.draft.json',
       'version-seed-rows.json',
     ]);
@@ -225,6 +227,7 @@ describe('legal document reference seed data', () => {
         ...contentFiles,
         ...Object.values(FIRST_REVISION_DRAFT_FILES),
         PRIVACY_SECOND_REVISION_DRAFT_FILE,
+        PRIVACY_THIRD_REVISION_DRAFT_FILE,
         'version-seed-rows.json',
       ].sort(),
     ).toEqual(files);
