@@ -84,6 +84,35 @@ test('the CI targets of the libraries the shared build builds run after that bui
     }
 });
 
+// A row runs a preparation once and skips the ones another preparation includes (PREPARE_INCLUDES), so a preparation that
+// includes the shared build builds every library the root `shared:build` filters: the cross-app e2e row runs only the
+// backoffice API preparation and then starts the user API, which imports those libraries by their built dist.
+test('a preparation that includes the shared build builds every library the shared build builds', () => {
+  const rootScripts = JSON.parse(
+    readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
+  ).scripts;
+  const filtersOf = (script) =>
+    [...script.matchAll(/--filter\s+"?([^"\s]+)"?/gu)].map((match) => match[1]);
+  const sharedFilters = filtersOf(rootScripts['shared:build']);
+  assert.ok(sharedFilters.length > 0, 'shared:build filters');
+  const includers = Object.entries(PREPARE_INCLUDES).filter(([, included]) =>
+    included.includes('shared'),
+  );
+  assert.ok(includers.length > 0, 'preparations that include the shared build');
+  for (const [name] of includers) {
+    const rootScript = /^pnpm (\S+)$/u.exec(PREPARE_COMMANDS[name])?.[1];
+    assert.ok(rootScript, `${name} prepare command (${PREPARE_COMMANDS[name]})`);
+    const directory = /^pnpm --dir (\S+) ci:prepare$/u.exec(rootScripts[rootScript] ?? '')?.[1];
+    assert.ok(directory, `${rootScript} (${rootScripts[rootScript]})`);
+    const prepare = JSON.parse(
+      readFileSync(new URL(`../../../${directory}/package.json`, import.meta.url), 'utf8'),
+    ).scripts['ci:prepare'];
+    const filters = filtersOf(prepare);
+    const missing = sharedFilters.filter((filter) => !filters.includes(filter));
+    assert.deepEqual(missing, [], `${directory} ci:prepare`);
+  }
+});
+
 // Without an externalDependencies input Nx hashes every external package of the workspace into the target, so a lockfile
 // change would select every CI target. Project inputs replace the nx.json targetDefaults, so the resolved inputs of each
 // target must carry the entry.
