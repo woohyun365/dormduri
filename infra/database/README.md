@@ -404,7 +404,10 @@ Procedure 14).
 
 - autovacuum: 삭제·갱신이 잦은 table(outbox 3개, auth 정리 5개, `ArchiveJob`·`RetentionAccessLog`·
   `DataDisposalRecord`)의 `pg_stat_user_tables` dead tuple 비율과 마지막 autovacuum 시각을 본다. 사용자 API가 같은 값을
-  15분마다 `api_db_table_*` gauge로 낸다(`table` label은 소문자 table 이름, `apps/api/src/platform/database/README.md`). dead tuple이 live의
+  15분마다 `api_db_table_*` gauge로 낸다(`table` label은 소문자 table 이름, `apps/api/src/platform/database/README.md`). 백오피스 API는
+  관리자 기록 정리 작업이 지우거나 고치는 관리자 table 일곱(`AdminAuditEvent`·`AdminRoleAssignment`·`AdminApprovalRequest`·
+  `AdminAccount`·`AdminSession`·`AdminWebAuthnChallenge`·`AdminInvitation`)의 같은 값을 15분마다 `backoffice_db_table_*` gauge로
+  낸다(`table` label은 PostgreSQL이 저장한 table 이름, `apps/backoffice-api/src/platform/observability/backoffice-table-stats.ts`). dead tuple이 live의
   20%를 넘는 상태가 하루 넘게 이어지는 table만 table별 storage parameter(낮은 `autovacuum_vacuum_scale_factor`)를
   migration으로 둔다.
 - bloat: 위 table의 `pg_total_relation_size`와 live 행 수 추세를 본다. 크기가 live 추정의 2배를 넘으면

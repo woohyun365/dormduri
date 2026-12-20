@@ -71,3 +71,27 @@ test('rejects enabled Slack delivery without an approved webhook', () => {
     );
   });
 });
+
+// 운영 channel webhook은 선택 값이다(Owner BO-PR3-Q1). 없으면 받고, 있으면 Slack Incoming Webhook이어야 한다.
+test('accepts enabled Slack delivery without an operations webhook and rejects an operations webhook of another host', () => {
+  withFixture(({ directory, environment }) => {
+    const enabled = {
+      ...environment,
+      SLACK_ALERTMANAGER_ENABLED: 'true',
+      SLACK_ALERT_WEBHOOK_URL: 'https://hooks.slack.com/services/T000/B000/fixture',
+    };
+    assert.equal(
+      validateProductionObservabilityEnvironment(enabled, { baseDirectory: directory })
+        .slackDeliveryEnabled,
+      true,
+    );
+    assert.throws(
+      () =>
+        validateProductionObservabilityEnvironment(
+          { ...enabled, SLACK_OPERATIONS_WEBHOOK_URL: 'https://example.invalid/operations' },
+          { baseDirectory: directory },
+        ),
+      /operations channel webhook/u,
+    );
+  });
+});

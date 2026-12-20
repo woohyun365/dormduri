@@ -311,8 +311,8 @@ fill_obs_config() {
   fi
   chown -R 0:0 "${tmp}" && chmod -R u=rwX,go=rX "${tmp}" && mv -T "${tmp}" "${dir}"
 }
-# 파일 넷(관측 secret 셋과 수신 gateway 접근 include)을 하나씩 바꾼다. 중간에 실패하면 새 값과 옛 값이 섞일 수 있으나 container는
-# 다시 만들지 않고, 다음 배포가 넷을 다시 쓴다.
+# 파일 다섯(관측 secret 넷과 수신 gateway 접근 include)을 하나씩 바꾼다. 중간에 실패하면 새 값과 옛 값이 섞일 수 있으나 container는
+# 다시 만들지 않고, 다음 배포가 다섯을 다시 쓴다.
 write_obs_secrets() {
   local tmp name status=0
   tmp=$(mktemp -d "${base}/secrets/.obs.XXXXXX") || return 1
@@ -320,7 +320,7 @@ write_obs_secrets() {
     --output text | secret_py observability "${tools}/secret-mount.contract.json" "${tmp}" \
     && install -m 0400 -o 65534 -g 65534 "${secret_releases}/$1/METRICS_BEARER_TOKEN" "${tmp}/api-metrics-bearer-token" \
     || status=1
-  for name in slack-webhook-url grafana-admin-password api-metrics-bearer-token gateway-access.conf; do
+  for name in slack-webhook-url slack-operations-webhook-url grafana-admin-password api-metrics-bearer-token gateway-access.conf; do
     [ "${status}" = 0 ] && mv -f "${tmp}/${name}" "${obs_secrets}/${name}" || status=1
   done
   rm -rf "${tmp}"

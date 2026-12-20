@@ -7,6 +7,7 @@ import {
   type LegalRequestKind,
   type LegalVersionState,
   type LegalWithdrawalRefusal,
+  type OperationsReportRiskTier,
 } from '@repo/shared/backoffice';
 import type { LegalDocumentKind, LegalNoticeClass } from '@repo/legal-contract';
 
@@ -18,6 +19,13 @@ export const ROLE_LABELS: Record<BackofficeRole, string> = {
   CONTENT_EDITOR: '콘텐츠 운영(content-editor)',
   SUPPORT_OPERATOR: '사건 처리(support-operator)',
   RETENTION_OFFICER: '보존 정보 담당(retention-officer)',
+};
+
+/** Report risk tiers as the home's operations summary names them. */
+export const OPERATIONS_RISK_TIER_LABELS: Record<OperationsReportRiskTier, string> = {
+  HIGH: '고위험',
+  MEDIUM: '중위험',
+  LOW: '저위험',
 };
 
 export const REQUEST_KIND_LABELS: Record<AccessRequest['kind'], string> = {

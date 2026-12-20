@@ -18,7 +18,10 @@ stack은 1~6절을 따른다. 본문 형식과 금지 값은 [payload 정책](..
 OBSERVABILITY_ENV=production ./infra/observability/slack/send-alertmanager-smoke.sh
 ```
 
-4. 전달 실패는 `AlertmanagerNotificationsFailing` 경보와 [alert delivery incident](./observability-alert-delivery.md)를
+4. 백오피스 운영 처리 요청 경보(`channel="operations"`)는 같은 묶음의 선택 key `SLACK_OPERATIONS_WEBHOOK_URL`(운영 channel을
+   골라 만든 webhook)로 간다. Key가 없으면 장애 webhook으로 가므로 운영 channel을 따로 쓰려면 key를 넣고 API 묶음을 다시
+   배포한다(key를 넣어도 되는 때는 [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)). Route는 [Alertmanager 설정](../alertmanager/README.md#경보-channel)이 소유한다.
+5. 전달 실패는 `AlertmanagerNotificationsFailing` 경보와 [alert delivery incident](./observability-alert-delivery.md)를
    따른다.
 
 ## 1. Slack 준비

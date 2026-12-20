@@ -2,8 +2,10 @@
 // baseline D-AB16, issue #240). 실제 Alertmanager가 webhook URL 파일이 가리키는 capture server로 보낸 body를 judge가 대조한다.
 // fixture label·annotation 이름은 DB의 secret·content·identifier 열 이름이고(packages/database/prisma/role-grants/column-classes.csv),
 // 그 값과 닫힌 label에 넣은 허용 밖 값이 payload 어디에도(fallback·title·text·footer) 없어야 한다. critical firing에만
-// `<!channel>`이 붙는다. 판정(judge)은 container 없이 돌고(alertmanager-render.test.mjs), 실행은
-// infra/tooling/scripts/check/validate-runtime-configs.mjs가 부른다.
+// `<!channel>`이 붙는다. 운영 경보(channel="operations", backoffice-operations-foundation D-BOF6)는 운영 webhook 파일로 가고,
+// 고위험 추가 접수 경보는 풀림 알림을 보내지 않으며, 풀린 운영 경보를 30초 안에 같은 label로 다시 보내면 둘째 알림이 온다(BO-F28).
+// 판정(judge)은 container 없이 돌고(alertmanager-render.test.mjs), 실행은 infra/tooling/scripts/check/validate-runtime-configs.mjs가
+// 부른다.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -72,6 +74,61 @@ export function buildFixtures(columns) {
   };
   const sentinels = [...Object.values(extraLabels), ...Object.values(extraAnnotations), ...leaked];
   return { alerts: [critical, warning], sentinels };
+}
+
+export const ALERT_WEBHOOK_PATH = '/services/fixture';
+export const OPERATIONS_WEBHOOK_PATH = '/services/operations';
+export const OPERATIONS_REFIRE_LIMIT_MS = 30_000;
+const OPERATIONS_RUNBOOK = 'infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응';
+
+// 운영 fixture 둘: 일반 운영 경보와 고위험 추가 접수 경보(풀림 없는 receiver). label은 rule과 같은 고정 값이다.
+export function buildOperationsFixtures() {
+  const labels = {
+    severity: 'warning',
+    service: 'backoffice',
+    env: 'production',
+    channel: 'operations',
+  };
+  const annotations = (summary) => ({ summary, runbook: OPERATIONS_RUNBOOK });
+  return {
+    operations: {
+      labels: { ...labels, alertname: 'DormduriFixtureOperations' },
+      annotations: annotations('fixture operations summary'),
+    },
+    added: {
+      labels: { ...labels, alertname: 'HighRiskReportAdded' },
+      annotations: annotations('fixture added summary'),
+    },
+  };
+}
+
+// payloads: 운영 webhook이 받은 body를 받은 순서대로. refireDelayMs: 풀림을 보낸 뒤 다시 보내기까지 걸린 시간.
+export function judgeOperationsPayloads(payloads, refireDelayMs) {
+  const problems = [];
+  const titles = payloads.map((payload) => payload.attachments?.[0]?.title ?? '');
+  const count = (title) => titles.filter((value) => value === title).length;
+  const firing = '[FIRING] warning backoffice/DormduriFixtureOperations';
+  const resolved = '[RESOLVED] warning backoffice/DormduriFixtureOperations';
+  if (count(firing) !== 2)
+    problems.push(`expected two operations firing payloads, got ${count(firing)}`);
+  if (count(resolved) !== 1)
+    problems.push(`expected one operations resolved payload, got ${count(resolved)}`);
+  if (count('[FIRING] warning backoffice/HighRiskReportAdded') !== 1)
+    problems.push('expected one added-report firing payload');
+  if (count('[RESOLVED] warning backoffice/HighRiskReportAdded') !== 0)
+    problems.push('the added-report alert sent a resolved payload');
+  const resolvedAt = titles.indexOf(resolved);
+  if (resolvedAt === -1 || titles.indexOf(firing, resolvedAt) === -1)
+    problems.push('no operations firing payload after the resolved one');
+  if (!(refireDelayMs < OPERATIONS_REFIRE_LIMIT_MS))
+    problems.push(`the operations alert was sent again after ${refireDelayMs}ms, not within 30s`);
+  for (const payload of payloads) {
+    if (payload.channel !== '#dormduri-operations')
+      problems.push('operations payload channel differs');
+    if (/<!channel>/u.test(payload.attachments?.[0]?.text ?? ''))
+      problems.push('operations payload mentions the channel');
+  }
+  return problems;
 }
 
 const textOf = (payload) =>
@@ -157,7 +214,11 @@ export async function runAlertmanagerRenderCheck({
   const capture = `dormduri-am-check-capture-${run}`;
   const alertmanager = `dormduri-am-check-am-${run}`;
   const secrets = mkdtempSync(join(tmpdir(), 'dormduri-am-check-'));
-  writeFileSync(join(secrets, 'slack-webhook-url'), 'http://capture:8080/services/fixture\n');
+  writeFileSync(join(secrets, 'slack-webhook-url'), `http://capture:8080${ALERT_WEBHOOK_PATH}\n`);
+  writeFileSync(
+    join(secrets, 'slack-operations-webhook-url'),
+    `http://capture:8080${OPERATIONS_WEBHOOK_PATH}\n`,
+  );
   try {
     docker(['network', 'create', '--label', FIXTURE_LABEL, network]);
     docker([
@@ -192,6 +253,8 @@ export async function runAlertmanagerRenderCheck({
       `${configDirectory}:/etc/alertmanager:ro`,
       '-v',
       `${join(secrets, 'slack-webhook-url')}:/run/secrets/dormduri-observability/slack-webhook-url:ro`,
+      '-v',
+      `${join(secrets, 'slack-operations-webhook-url')}:/run/secrets/dormduri-observability/slack-operations-webhook-url:ro`,
       alertmanagerImage,
       '--config.file=/etc/alertmanager/alertmanager.production.yml',
       '--storage.path=/tmp/alertmanager',
@@ -203,38 +266,85 @@ export async function runAlertmanagerRenderCheck({
       .split(':')
       .pop();
     const base = `http://127.0.0.1:${port}`;
-    const startsAt = new Date().toISOString();
-    let posted = false;
-    for (let attempt = 0; attempt < 60 && !posted; attempt += 1) {
-      try {
-        const response = await fetch(`${base}/api/v2/alerts`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(alerts.map((alert) => ({ ...alert, startsAt }))),
-        });
-        posted = response.ok;
-      } catch {
-        // Alertmanager가 아직 듣지 않는다.
+    const post = async (list, attempts = 1) => {
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
+        try {
+          const response = await fetch(`${base}/api/v2/alerts`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(list),
+          });
+          if (response.ok) return true;
+        } catch {
+          // Alertmanager가 아직 듣지 않는다.
+        }
+        await sleep(1_000);
       }
-      if (!posted) await sleep(1_000);
-    }
-    if (!posted)
-      return { problems: ['Alertmanager did not accept the fixture alerts'], payloads: 0 };
-    let payloads = [];
-    for (let attempt = 0; attempt < 90; attempt += 1) {
-      payloads = docker(['logs', capture])
+      return false;
+    };
+    const captured = (path) =>
+      docker(['logs', capture])
         .stdout.split('\n')
         .filter((line) => line.startsWith('CAPTURED '))
-        .map((line) => JSON.parse(JSON.parse(line.slice('CAPTURED '.length)).body));
-      if (payloads.length >= alerts.length) break;
-      await sleep(1_000);
-    }
+        .map((line) => JSON.parse(line.slice('CAPTURED '.length)))
+        .filter((entry) => entry.path === path)
+        .map((entry) => JSON.parse(entry.body));
+    const waitFor = async (path, done, seconds) => {
+      for (let attempt = 0; attempt < seconds && !done(captured(path)); attempt += 1)
+        await sleep(1_000);
+      return captured(path);
+    };
+    const startsAt = new Date().toISOString();
+    if (
+      !(await post(
+        alerts.map((alert) => ({ ...alert, startsAt })),
+        60,
+      ))
+    )
+      return { problems: ['Alertmanager did not accept the fixture alerts'], payloads: 0 };
+    await waitFor(ALERT_WEBHOOK_PATH, (list) => list.length >= alerts.length, 90);
     await sleep(2_000);
-    payloads = docker(['logs', capture])
-      .stdout.split('\n')
-      .filter((line) => line.startsWith('CAPTURED '))
-      .map((line) => JSON.parse(JSON.parse(line.slice('CAPTURED '.length)).body));
-    return { problems: judgeSlackPayloads(payloads, sentinels), payloads: payloads.length };
+    const payloads = captured(ALERT_WEBHOOK_PATH);
+
+    // 운영 경보: 둘이 울리고 → 둘을 풀고 → 일반 운영 경보만 30초 안에 다시 울린다.
+    const { operations, added } = buildOperationsFixtures();
+    const title = (status, alertname) => `[${status}] warning backoffice/${alertname}`;
+    const has = (list, wanted) =>
+      list.filter((payload) => payload.attachments?.[0]?.title === wanted).length;
+    const fired = new Date().toISOString();
+    await post([operations, added].map((alert) => ({ ...alert, startsAt: fired })));
+    await waitFor(
+      OPERATIONS_WEBHOOK_PATH,
+      (list) =>
+        has(list, title('FIRING', operations.labels.alertname)) >= 1 &&
+        has(list, title('FIRING', added.labels.alertname)) >= 1,
+      60,
+    );
+    const resolvedAt = Date.now();
+    const endsAt = new Date(resolvedAt).toISOString();
+    await post([operations, added].map((alert) => ({ ...alert, startsAt: fired, endsAt })));
+    await waitFor(
+      OPERATIONS_WEBHOOK_PATH,
+      (list) => has(list, title('RESOLVED', operations.labels.alertname)) >= 1,
+      25,
+    );
+    const refireDelayMs = Date.now() - resolvedAt;
+    await post([{ ...operations, startsAt: new Date().toISOString() }]);
+    await waitFor(
+      OPERATIONS_WEBHOOK_PATH,
+      (list) => has(list, title('FIRING', operations.labels.alertname)) >= 2,
+      60,
+    );
+    // 풀림 없는 receiver가 늦게라도 풀림을 보내는지 group_interval 한 번 넘게 더 본다.
+    await sleep(12_000);
+    const operationsPayloads = captured(OPERATIONS_WEBHOOK_PATH);
+    return {
+      problems: [
+        ...judgeSlackPayloads(payloads, sentinels),
+        ...judgeOperationsPayloads(operationsPayloads, refireDelayMs),
+      ],
+      payloads: payloads.length + operationsPayloads.length,
+    };
   } finally {
     docker(['rm', '-f', alertmanager, capture], { allowFailure: true });
     docker(['network', 'rm', network], { allowFailure: true });

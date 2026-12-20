@@ -30,6 +30,29 @@ describe('backoffice settings', () => {
     expect(settings.retentionJob.enabled).toBe(true);
   });
 
+  it('runs the operations collector by default only in production, with an override', () => {
+    expect(loadBackofficeSettings({ ...base, NODE_ENV: 'test' }).operationsCollector).toEqual({
+      enabled: false,
+    });
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      BACKOFFICE_METRICS_BEARER_TOKEN: 'm'.repeat(32),
+    };
+    expect(loadBackofficeSettings(production).operationsCollector.enabled).toBe(true);
+    expect(
+      loadBackofficeSettings({ ...production, BACKOFFICE_OPERATIONS_COLLECTOR_ENABLED: 'false' })
+        .operationsCollector.enabled,
+    ).toBe(false);
+    expect(
+      loadBackofficeSettings({
+        ...base,
+        NODE_ENV: 'development',
+        BACKOFFICE_OPERATIONS_COLLECTOR_ENABLED: '1',
+      }).operationsCollector.enabled,
+    ).toBe(true);
+  });
+
   it('refuses one URL for both LOGIN users and a key of another length, naming fields only', () => {
     const rejected = (env: Record<string, string>) => {
       try {
